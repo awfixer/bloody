@@ -18,6 +18,12 @@ as migration exceptions) per `ROADMAP.md` and `MAPPING.md`.
      `TSInstall blood`, `parser_config.blood`, `parsers").blood`) to be
      idempotent and added a unit test for repeated application.
    - Removed the now-empty `editors/zed/languages/blood` directory.
+   - Repaired mechanical false positives where a `.blood` member access
+     (struct field or method such as `s.blood`, `opts.blood`, `ctx.blood`,
+     `dl.blood`, `id.blood()`) was treated as a file extension and rewritten to
+     `.bd`, plus suffix-length assumptions left over from the 6-byte `.blood`
+     extension (`_tests.bd`, `/package.bd`, `/workspace.bd`, and bare file
+     stems).
 2. **Manual review completed**:
    - Extension logic: suffix lengths/checks updated for `.bd` in
      `compiler/bir/symbol_id.bd`, `compiler/drive/cli/resolve.bd`,

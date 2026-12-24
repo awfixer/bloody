@@ -507,7 +507,7 @@ main() {
     smoke_first=$(printf '%s\n' "$smoke_out" | head -n 1)
     case "$smoke_first" in
       "bdc $ver" | "bdc $ver "* | "blood $ver" | "blood $ver "*) ;;
-      *) die "staged blood --version produced unexpected output: ${smoke_first:-<empty>}" ;;
+      *) die "staged bdc --version produced unexpected output: ${smoke_first:-<empty>}" ;;
     esac
     rm -f "$stage_tmp/.source-repo"
     printf '%s\n' "$repo" > "$stage_tmp/.source-repo"

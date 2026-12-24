@@ -1,8 +1,20 @@
 # Bloody migration tooling
 
-Pre-Phase 1a artifacts live here. The rules and manual-review lists are in
+Phase 1a migration artifacts live here. The rules and manual-review lists are in
 [`MAPPING.md`](MAPPING.md); the deterministic helper is
-[`bloody-migrate.zig`](bloody-migrate.zig).
+[`bloody-migrate.zig`](bloody-migrate.zig); execution and validation results
+(including the stale-name exception report for deferred 1b surfaces) are in
+[`PHASE-1A-REPORT.md`](PHASE-1A-REPORT.md).
+
+## Phase 1a status (done)
+
+- [x] Mechanical core applied with `bloody-migrate.zig apply 1a`; `audit 1a`
+      reports clean (0 path changes, 0 content-changed files).
+- [x] Manual review completed for extensions, manifests, CLI display, docs,
+      skills, editors, CI filters, gates, and test fixtures; accidental
+      mechanical member-access damage and `.bd` suffix lengths repaired.
+- [x] Validation run and recorded in [`PHASE-1A-REPORT.md`](PHASE-1A-REPORT.md).
+- [ ] Phase 1b internal / ABI / state cutover (not started).
 
 ## Preflight status (done)
 

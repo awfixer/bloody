@@ -23,7 +23,7 @@ The parser can report a specific code such as `unclosed_delimiter` or fall back 
 | Code | Raised when | Fix |
 |---|---|---|
 | `store_error` | the store refused a read or write | retry, and report it if it repeats |
-| `internal_error` | a compiler invariant broke: a Blood bug, not your program | report it with the definition |
+| `internal_error` | a compiler invariant broke: a Bloody bug, not your program | report it with the definition |
 | `unsupported_def_kind` | a definition of the wrong kind here (a `test` used by code, a non-layer in `provide`) | use a fn, const, type or layer |
 | `unsupported_type` | a type this position or backend does not support | use a scalar, struct, enum, slice, buf or `str` |
 | `unsupported_pattern` | a pattern this position does not take | write a variant, literal, binding or `_` |
@@ -82,7 +82,7 @@ The parser can report a specific code such as `unclosed_delimiter` or fall back 
 | `let_else_falls_through` | a `let ... else` block that does not diverge | end it in `fail`, `break` or `continue` |
 | `unbound_name` | a name nothing declares, or a private name outside its home | fix the spelling or the full path |
 | `unclosed_delimiter` | a `(`, `[` or `{` with no partner | close it |
-| `old_syntax` | a form Blood replaced (e.g. an `as` cast) | write the form the message names |
+| `old_syntax` | a form Bloody replaced (e.g. an `as` cast) | write the form the message names |
 | `unterminated_string` | a string literal with no closing quote | close it |
 | `duplicate_definition` | one name declared twice in a scope | rename or delete one |
 | `not_built_yet` | a construct that parses but is not implemented | use the shape the message names |

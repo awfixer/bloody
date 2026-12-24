@@ -1,6 +1,6 @@
 # Bloody Migration Roadmap
 
-**Status:** Decisions recorded 2026-12-23 (owner: iResolved / maintainer). Phase 0 is complete. Phase 1 preflight is complete (seed re-host, legacy-name seed bridge with tests, mapping spec and deterministic tooling, pre-rename baseline verification). Phase 1a execution has not started.
+**Status:** Decisions recorded 2026-12-23 (owner: iResolved / maintainer). Phase 0 is complete. Phase 1 preflight is complete (seed re-host, legacy-name seed bridge with tests, mapping spec and deterministic tooling, pre-rename baseline verification). Phase 1a user-facing rename is complete; validation and the deferred-1b stale-name exception report are in [`migration/PHASE-1A-REPORT.md`](migration/PHASE-1A-REPORT.md). Phase 1b has not started.
 
 **Archive of removed pre-migration guidelines:** [`OLD_GUIDELINES.md`](OLD_GUIDELINES.md)
 

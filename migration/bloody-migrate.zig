@@ -312,6 +312,16 @@ const hidden_cues = [_][]const u8{
     "exclude", "Test-Path", "Remove-Item", "temp",      "tmp",
 };
 
+fn inLineComment(data: []const u8, at: usize) bool {
+    var start = at;
+    while (start > 0 and data[start - 1] != '\n') : (start -= 1) {}
+    var i = start;
+    while (i + 1 < at) : (i += 1) {
+        if (data[i] == '/' and data[i + 1] == '/') return true;
+    }
+    return false;
+}
+
 fn lineAround(data: []const u8, at: usize) []const u8 {
     var start = at;
     while (start > 0 and data[start - 1] != '\n') : (start -= 1) {}
@@ -332,9 +342,21 @@ fn extensionShouldReplace(data: []const u8, at: usize, path: []const u8) bool {
     if (prev == '/' or prev == '\\' or prev == '~') return false;
     if (next == '/') return isWordChar(prev) or prev == '*';
 
+    const line = lineAround(data, at);
+    // In `.bd` sources, an unquoted code identifier `.blood` without an
+    // extension cue is a reviewed member access (`s.blood`, `opts.blood`,
+    // `id.blood()`), not a file extension; leave it for the Phase 1b cutover.
+    const close_prev = prev == ')' or prev == ']' or prev == '}';
+    if (std.mem.endsWith(u8, path, ".bd") and !containsAny(line, &extension_cues) and
+        !inLineComment(data, at) and (isWordChar(prev) or close_prev) and
+        (close_prev or (next != 0 and next != '\n' and next != '\r')) and
+        next != '"' and next != '\'' and next != '`' and next != '/' and next != '\\' and next != '*')
+    {
+        return false;
+    }
+
     if (isWordChar(prev) or prev == '*' or prev == ')' or prev == ']' or prev == '}') return true;
 
-    const line = lineAround(data, at);
     if (containsAny(line, &extension_cues)) return true;
 
     if (std.mem.startsWith(u8, path, "editors/")) return true;
@@ -430,7 +452,7 @@ fn rewriteBloodDisplay(arena: Allocator, input: []const u8, count: *usize) ![]co
         try out.appendSlice(arena, input[i..pos]);
         const prev: u8 = if (pos > 0) input[pos - 1] else 0;
         const next: u8 = if (pos + 5 < input.len) input[pos + 5] else 0;
-        if (!isAsciiLetter(prev) and !isAsciiLetter(next)) {
+        if (prev != '.' and !isAsciiLetter(prev) and !isAsciiLetter(next)) {
             try out.appendSlice(arena, "Bloody");
             count.* += 1;
         } else {
