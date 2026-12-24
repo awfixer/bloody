@@ -2,7 +2,8 @@ name: build-bdc-final
 
 # Build this commit's bdc-final binary through the pinned seed bridge on push and
 # same-repository pull requests. Only repository-owner-triggered runs execute, and
-# the workflow uses only local actions defined in .github/actions.
+# the workflow uses only local actions defined in .github/actions (the checkout runs
+# inline because local actions are not available in the workspace before checkout).
 #
 # The binary and its .sha256 checksum are attached to a prerelease asset:
 #   push:     tag bdc-final            -> bdc-final-linux-x86_64
@@ -35,9 +36,32 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout source
-        uses: ./.github/actions/checkout-source
-        with:
-          token: ${{ github.token }}
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE"
+          find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+          git init -q
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\r\n')
+          fetched=0
+          for ref in "${GITHUB_REF:-}" "${GITHUB_SHA:-}"; do
+            [ -n "$ref" ] || continue
+            if git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
+                fetch --depth=1 origin "$ref" >/dev/null 2>&1; then
+              git checkout -q --detach FETCH_HEAD
+              if [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]; then
+                fetched=1
+                break
+              fi
+            fi
+          done
+          [ "$fetched" -eq 1 ] || { echo "::error::failed to fetch commit $GITHUB_SHA"; exit 1; }
+          git remote remove origin
+          echo "checked out $(git rev-parse HEAD)"
 
       - name: Build bdc-final
         id: build
