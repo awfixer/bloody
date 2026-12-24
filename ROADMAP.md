@@ -76,7 +76,23 @@ Mechanical and script-friendly, but broad. Split into two gated passes so failur
 - [x] Capture the clean pre-rename baseline with the pinned seed (seed download from `awfixer/bloody`, staged bootstrap workspace, `--dev` Stage-1 compiler build in 415s, smoke build/run with the produced compiler — details in `migration/README.md`).
 - [x] Verify the bridge end to end: `stage-bootstrap-ws-test.sh` passes; a synthetic `.bd` package tree stages to the legacy view and compiles/runs with the pinned seed; a temp 1a-renamed copy of the full bootstrap closure stages to 2,919 `.blood` files with zero `.bd` leaks and manifests identical to the pre-rename staged workspace.
 
-### Phase 1a — User-facing rename (`.blood` → `.bd`, `blood` → `bdc`, Blood → Bloody)
+### Phase 1a — User-facing rename (`.blood` → `.bd`, `blood` → `bdc`, Blood → Bloody) — complete
+
+- [x] **Phase 1a complete** — user-facing rename landed, validated, and reported.
+- [x] Inventory and mapping spec
+- [x] File and manifest renames
+- [x] Manifest and extension correctness
+- [x] CLI, display, docs, and editor surfaces
+- [x] Seed bridge for 1a
+- [x] Verification gates 1a
+
+#### Summary of what was done
+
+- Applied the deterministic Phase 1a migration: `.blood` → `.bd`, `package.blood`/`workspace.blood` → `package.bd`/`workspace.bd`, CLI `blood` → `bdc`, `Blood` → `Bloody` display, and the Phase 1a editor/doc path renames, with mechanical rules made idempotent and `audit 1a` clean.
+- Completed the manual-review pass for extensions, suffix lengths, generated artifacts, docs/skills, editor configs (including removing external tree-sitter mirror references), CI filters, release/smoke/install compatibility checks, and site display references.
+- Repaired accidental mechanical damage to `.blood` member accesses (including string interpolations), `.Blood` enum docs, raw-identifier test expectations, and hardcoded `.blood` suffix-length assumptions.
+- Rebuilt the compiler through the pinned `v0.0.21` seed bridge, built `bdev` with the new compiler, and regenerated `compiler/drive/guide_data.bd` and `skills/blood/references/errors.md`.
+- Verified with `tools/kaizen-check` (exit 0), `tools/kaizen-check-test.sh` (402/402), migration tests (5/5 plus integration fixture), install test (34/34), release tarball test (167/167, 1 skipped), full repository `bdc check .` (`ok: check`), and focused compiler/tool tests; the remaining host-specific failures and all deferred Phase 1b surfaces are documented in [`migration/PHASE-1A-REPORT.md`](migration/PHASE-1A-REPORT.md).
 
 1. **Inventory and mapping spec**
    - Record each token/path pattern and its replacement from D1–D6, split into 1a and 1b, including the review inventory additions.
