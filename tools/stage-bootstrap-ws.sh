@@ -2,6 +2,13 @@
 # tools/stage-bootstrap-ws.sh <dst> [root] — stage the minimal compiler bootstrap
 # workspace listed in tools/bootstrap-members.txt into <dst> using real directory
 # copies (never symlinks), leaving the git checkout untouched.
+#
+# The pinned seed only understands the legacy .blood names. A post-rename source
+# tree (.bd sources, package.bd/workspace.bd manifests) is therefore staged as a
+# legacy old-name view: .bd files are renamed to .blood and manifest path
+# extensions are translated back to .blood. Pre-rename trees are copied as-is.
+# This translation is temporary migration scaffolding for Phase 1; remove it
+# once the seed-free Zig bootstrap replaces the pinned seed in Phase 4.
 set -eu
 LC_ALL=C; export LC_ALL
 
@@ -111,7 +118,23 @@ root=${2:-$(cd_phys "$here/..")}
 members_file=$here/bootstrap-members.txt
 
 [ -d "$root" ] || die "source root is not a directory: $root"
-[ -f "$root/package.blood" ] && [ ! -L "$root/package.blood" ] || die "missing or symlinked $root/package.blood"
+if [ -f "$root/package.bd" ] && [ ! -L "$root/package.bd" ]; then
+    if [ -e "$root/package.blood" ] || [ -L "$root/package.blood" ]; then
+        die "ambiguous root manifests: both package.blood and package.bd exist in $root"
+    fi
+    source_ext=bd
+    root_manifest=package.bd
+elif [ -f "$root/package.blood" ] && [ ! -L "$root/package.blood" ]; then
+    source_ext=blood
+    root_manifest=package.blood
+else
+    die "missing or symlinked $root/package.blood or $root/package.bd"
+fi
+if [ "$source_ext" = bd ]; then
+    member_manifest=package.bd
+else
+    member_manifest=package.blood
+fi
 [ -f "$members_file" ] && [ ! -L "$members_file" ] || die "missing or symlinked $members_file"
 
 root_abs=$(cd_phys "$root") || die "cannot resolve source root: $root"
@@ -151,7 +174,7 @@ while IFS= read -r member || [ -n "$member" ]; do
     [ -d "$root/$member" ] && [ ! -L "$root/$member" ] || die "missing or symlinked member directory: $root/$member"
     member_abs=$(cd_phys "$root/$member") || die "cannot resolve member directory: $root/$member"
     [ "$member_abs" = "$root_abs/$member" ] || die "member directory traverses symlink outside layout: $root/$member"
-    [ -f "$root/$member/package.blood" ] && [ ! -L "$root/$member/package.blood" ] || die "missing or symlinked $root/$member/package.blood"
+    [ -f "$root/$member/$member_manifest" ] && [ ! -L "$root/$member/$member_manifest" ] || die "missing or symlinked $root/$member/$member_manifest"
     members="$members$member$nl"
     count=$((count + 1))
 done < "$members_file"
@@ -161,16 +184,16 @@ done < "$members_file"
 rm -rf -- "$dst"
 mkdir -p -- "$dst"
 
-# Probe --reflink=auto (GNU/Linux) then -cp (BSD/macOS APFS clonefile) on root
-# package.blood, falling back cleanly to portable cp -Rp without hiding real copy errors
-# on member directories.
+# Probe --reflink=auto (GNU/Linux) then -cp (BSD/macOS APFS clonefile) on the root
+# manifest, falling back cleanly to portable cp -Rp without hiding real copy errors
+# on member directories. The staged root manifest always uses the legacy name.
 copy_mode=portable
-if cp -a --reflink=auto -- "$root/package.blood" "$dst/package.blood" 2>/dev/null; then
+if cp -a --reflink=auto -- "$root/$root_manifest" "$dst/package.blood" 2>/dev/null; then
     copy_mode=reflink
-elif cp -cp -- "$root/package.blood" "$dst/package.blood" 2>/dev/null; then
+elif cp -cp -- "$root/$root_manifest" "$dst/package.blood" 2>/dev/null; then
     copy_mode=clone
 else
-    cp -p -- "$root/package.blood" "$dst/package.blood"
+    cp -p -- "$root/$root_manifest" "$dst/package.blood"
 fi
 
 while IFS= read -r member || [ -n "$member" ]; do
@@ -186,4 +209,45 @@ while IFS= read -r member || [ -n "$member" ]; do
 done <<EOF
 ${members%"$nl"}
 EOF
+
+if [ "$source_ext" = bd ]; then
+    # Translate staged .bd files and manifests into the legacy .blood view the
+    # pinned seed loads. Rename first, then rewrite path literals in manifests.
+    bd_list="$dst/.stage-bd-files.$$"
+    find "$dst" -type f -name '*.bd' -print > "$bd_list" || die "cannot enumerate .bd files in $dst"
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        legacy=${f%.bd}.blood
+        if [ -e "$legacy" ] || [ -L "$legacy" ]; then
+            rm -f -- "$bd_list"
+            die "cannot translate $f: legacy path $legacy already exists"
+        fi
+        mv -- "$f" "$legacy" || {
+            rm -f -- "$bd_list"
+            die "cannot rename $f to $legacy"
+        }
+    done < "$bd_list"
+    rm -f -- "$bd_list"
+
+    manifest_list="$dst/.stage-manifests.$$"
+    find "$dst" -type f -name 'package.blood' -print > "$manifest_list" ||
+        die "cannot enumerate staged manifests in $dst"
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        tmp="$f.stage-tmp.$$"
+        # Path literals in manifests end in .bd followed by a quote, delimiter or
+        # line end; .bdc/.bdx identifiers are left alone by the delimiter check.
+        if ! sed -e 's/\.bd\([^A-Za-z0-9_]\)/\.blood\1/g' -e 's/\.bd$/.blood/' -- "$f" > "$tmp"; then
+            rm -f -- "$tmp" "$manifest_list"
+            die "cannot translate manifest $f"
+        fi
+        cat -- "$tmp" > "$f" || {
+            rm -f -- "$tmp" "$manifest_list"
+            die "cannot replace manifest $f"
+        }
+        rm -f -- "$tmp"
+    done < "$manifest_list"
+    rm -f -- "$manifest_list"
+fi
+
 printf 'Workspace { members: ["std", "compiler", "pkg/*"] }\n' > "$dst/workspace.blood"

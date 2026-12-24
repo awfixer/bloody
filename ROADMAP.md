@@ -1,6 +1,6 @@
 # Bloody Migration Roadmap
 
-**Status:** Decisions recorded 2026-12-23 (owner: iResolved / maintainer). Phase 0 is complete. No migration work has been executed beyond repository preparation; Phase 1 is ready to start after its preflight.
+**Status:** Decisions recorded 2026-12-23 (owner: iResolved / maintainer). Phase 0 is complete. Phase 1 preflight is complete (seed re-host, legacy-name seed bridge with tests, mapping spec and deterministic tooling, pre-rename baseline verification). Phase 1a execution has not started.
 
 **Archive of removed pre-migration guidelines:** [`OLD_GUIDELINES.md`](OLD_GUIDELINES.md)
 
@@ -15,11 +15,11 @@ This repository becomes **Bloody** (formerly Blood), with:
 - **Internal names:** fully renamed to Bloody forms: namespace `blood.*` → `bloody.*`, package `"blood"` → `"bloody"`, entry `blood.drive.main` → `bloody.drive.main`, runtime/codegen symbols (`__blood_*` → `__bloody_*`, `@blood$$` → `@bloody$$`), tool names `blood-*` → `bdc-*`, URLs, and external repo references (D1). Hidden state uses `.bdc/`, `.bdc-db/`, `~/.bdc`, `~/.cache/bdc`; environment variables use `BDC_*` (D3).
 - **Language/toolchain policy:** first-party implementation code is written in Bloody wherever it can be written in Bloody, otherwise in Zig; no other outside implementation languages. Use Zig micro toolchains as much as practical: small Zig tools for build, release, migration, and checks, and Zig's bundled Clang/lld/libc for C compilation, linking, and cross-compilation where practical. Platform-required configuration and data formats (workflow YAML, editor grammar metadata, docs, fixtures, assets) remain in their required form (D12).
 
-We are not contributing upstream. Backward compatibility with the old names, seed binaries, release channels, or external repositories is not a requirement unless this roadmap explicitly keeps a compatibility step for migration safety. The intentional old-name exceptions are: the pinned `v0.0.21` seed re-hosted under the new repository for the Phase 1 seed bridge and a bounded test-only oracle lane (D11, D17); `OLD_GUIDELINES.md` as a historical archive; the original MIT copyright notice in `LICENSE`; and any further exception recorded in the Phase 1 stale-name report.
+We are not contributing upstream. Backward compatibility with the old names, seed binaries, release channels, or external repositories is not a requirement unless this roadmap explicitly keeps a compatibility step for migration safety. The intentional old-name exceptions are: the pinned `v0.0.21` seed re-hosted under the new repository for the Phase 1 seed bridge and a bounded test-only oracle lane (D11, D17); `OLD_GUIDELINES.md` as a historical archive; the original MIT copyright notice in `LICENSE`; `README.md` (deliberately credits the old `blood` base/repo); `migration/` tooling/spec while the migration is in progress; and any further exception recorded in the Phase 1 stale-name report.
 
 ## Baseline before migration
 
-Repository snapshot at the start of this plan (verified 2026-12-23; 7,341 tracked files at the snapshot, 7,327 after the Phase 0 removals):
+Repository snapshot at the start of this plan (verified 2026-12-23; 7,341 tracked files at the snapshot, 7,327 after the Phase 0 removals and before the Phase 1 preflight additions):
 
 - 6,003 `.blood` files (~82% of the tree), including 181 `package.blood`, 10 `workspace.blood`, 3,642 production files, and 2,361 tests/specs.
 - Production bootstrap closure: ~1,527 files / ~935,000 lines across `compiler/` (1,099 files, 666,820 lines), `std/` (376 files, 243,958 lines), and `pkg/core`, `pkg/binfmt`, `pkg/diff`, `pkg/verify` (52 files, ~24,284 lines).
@@ -67,11 +67,14 @@ Decisions recorded 2026-12-23; owner: iResolved / maintainer.
 
 Mechanical and script-friendly, but broad. Split into two gated passes so failures are attributable and the internal ABI/state cutover gets its own cache boundary (D11). Both land before Phase 2 so bootstrap work targets the final names.
 
-**Preflight (before 1a):**
+**Preflight (done):**
 
-- Re-host the pinned `v0.0.21` seed archive under the new repository (preserving tag/archive names and verified SHA-256), repoint `.github/release/seed.sh`, and remove the `anomalyco/blood` fallback. Keep the seed asset as a migration-only exception until Phase 4 / oracle-window end (D11, D17).
-- Refresh the baseline snapshot and rename inventory, including `.gitignore`, CI cache keys, `THIRD-PARTY-NOTICES.md`, `site/vendor` wasm assets, and dead `README.md`/`AGENTS.md` CI path filters.
-- Create deterministic migration tooling under `migration/` (small Zig tools where practical per D12) and the 1a/1b mapping spec.
+- [x] Re-host the pinned `v0.0.21` seed archives under `awfixer/bloody` release `v0.0.21` (original filenames, verified SHA-256), repoint `.github/release/seed.sh` to `awfixer/bloody`, and remove the `anomalyco/blood` fallback. Seed asset stays a migration-only exception until Phase 4 / oracle-window end (D11, D17).
+- [x] Refresh the baseline snapshot and rename inventory, including `.gitignore`, CI cache keys, `THIRD-PARTY-NOTICES.md`, `site/vendor` wasm assets, and dead `README.md`/`AGENTS.md` CI path filters.
+- [x] Implement and test the legacy-name seed bridge in `tools/stage-bootstrap-ws.sh` (`tools/stage-bootstrap-ws-test.sh`), so post-rename `.bd`/`package.bd` trees stage as the `.blood`/`package.blood` view the pinned seed loads.
+- [x] Create deterministic migration tooling and the 1a/1b mapping spec under `migration/` (`MAPPING.md`, `README.md`, `bloody-migrate.zig` with `plan`/`apply`/`audit` and unit tests).
+- [x] Capture the clean pre-rename baseline with the pinned seed (seed download from `awfixer/bloody`, staged bootstrap workspace, `--dev` Stage-1 compiler build in 415s, smoke build/run with the produced compiler — details in `migration/README.md`).
+- [x] Verify the bridge end to end: `stage-bootstrap-ws-test.sh` passes; a synthetic `.bd` package tree stages to the legacy view and compiles/runs with the pinned seed; a temp 1a-renamed copy of the full bootstrap closure stages to 2,919 `.blood` files with zero `.bd` leaks and manifests identical to the pre-rename staged workspace.
 
 ### Phase 1a — User-facing rename (`.blood` → `.bd`, `blood` → `bdc`, Blood → Bloody)
 
@@ -81,7 +84,8 @@ Mechanical and script-friendly, but broad. Split into two gated passes so failur
    - Keep scripts deterministic and checked in under `migration/` until the migration lands.
 2. **File and manifest renames**
    - Use `git mv` where practical to rename `.blood` source/test/spec/bench/docs files to `.bd`, and `package.blood`/`workspace.blood` to `package.bd`/`workspace.bd`.
-   - Directory paths containing `blood` (`skills/blood`, `editors/zed/languages/blood`, `apps/blood-*`, `tools/blood-*`, `bench/blood-test`, etc.) are renamed in Phase 1b.
+   - User-facing editor/doc paths needed for the rename land in 1a: `editors/zed/languages/blood` → `editors/zed/languages/bloody`, `editors/textmate/blood.tmLanguage.json` → `bloody.tmLanguage.json`, `editors/nvim/ftdetect/blood.lua` → `bloody.lua`, `docs/blood-defaults.md` / `docs/blood-style.md` → `docs/bloody-*.md`, `docs/assets/blood.svg` → `bloody.svg`.
+   - Other directory/tool paths containing `blood` (`skills/blood`, `apps/blood-*`, `tools/blood-*`, `bench/blood-test`, etc.) are renamed in Phase 1b. Exact rules and manual-review lists are in `migration/MAPPING.md`.
 3. **Manifest and extension correctness**
    - Update extension logic sites (suffix checks, `package.bd`/`workspace.bd` protection rules, test-file naming conventions `_tests.bd`, `_test.bd`, `_spec.bd`, `_bench.bd`, `tests.bd`, `_fixtures.bd`).
    - Fix hardcoded length assumptions tied to `.blood` being 6 characters (known sites: `compiler/bir/symbol_id.blood`, `compiler/drive/cli/resolve.blood`, `apps/bdev/gates/shape.blood`; audit for more).
@@ -92,9 +96,9 @@ Mechanical and script-friendly, but broad. Split into two gated passes so failur
    - Display strings, docs prose/examples, `docs/guide/examples.bd` (renamed from `examples.blood`), `docs/package.bd`, skills docs, editor language IDs/scopes (`source.bloody`, language id `bloody`), tree-sitter config, local queries, and site display references; delete external `tree-sitter-blood` mirror references (D5).
    - Rewrite test fixture paths and inline examples to `.bd`/`bdc`/Bloody; regenerate derived artifacts and guides from source rather than hand-editing generated files.
    - Do not yet rename internal namespace/package/entry, runtime/codegen symbols, env vars, hidden stores, tool names, or internal directory paths (Phase 1b).
-5. **Seed bridge for 1a**
-   - Extend `tools/stage-bootstrap-ws.sh` to present an old-name view to the pinned seed: translate `.bd` → `.blood`, `package.bd` → `package.blood`, `workspace.bd` → `workspace.blood`, and manifest includes/workspace members/`tools/bootstrap-members.txt` paths while compiling the renamed `.bd` source. The produced compiler must natively use `.bd`/`package.bd`.
-   - Add focused tests for the translation; keep it temporary and remove it in Phase 4 after the seed-free bootstrap lands.
+5. **Seed bridge for 1a (implemented in preflight)**
+   - `tools/stage-bootstrap-ws.sh` already presents the old-name view to the pinned seed: it translates `.bd` → `.blood`, `package.bd` → `package.blood`, manifest path extensions, and workspace manifests while compiling the renamed `.bd` source. The produced compiler natively uses `.bd`/`package.bd`.
+   - `tools/stage-bootstrap-ws-test.sh` covers identity staging, translation, delimiter cases, and refusal of ambiguous/missing manifests. Keep the bridge temporary and remove it in Phase 4 after the seed-free bootstrap lands.
 6. **Verification gates 1a**
    - Fresh clean-store rebuild through the seed bridge with zero undocumented `.blood`/manifest/CLI/docs/editor stale-name hits in 1a scope.
    - Full repository parse/check; focused and full test suites as feasible; drift tests, gate/style checks, editor drift tests; inspect rename diff for accidental prose/identifier damage.
@@ -225,5 +229,6 @@ Implement in thin vertical slices, each with a runnable gate. Do not wait for fu
 - [x] Confirm policy for old docs/skills/examples/editor grammar and external mirror references — docs/skills updated in place (D10); local editor configs updated and external `tree-sitter-blood` mirror references removed (D5); examples updated in Phase 1a.
 - [x] Confirm seed bridge and old-name exceptions — re-host pinned `v0.0.21` seed under new repo; staged-workspace translation for Phase 1; bounded test-only oracle window (D11, D17).
 - [x] Confirm closure reduction, end-to-end spike, toolchain trust, stage naming, and slice criteria — D4, D13, D14, D15, D18.
+- [x] Complete Phase 1 preflight — seed re-hosted at `awfixer/bloody` `v0.0.21` and `seed.sh` repointed; legacy-name seed bridge implemented and tested; mapping spec and migration tooling added under `migration/`; pre-rename baseline verified (2026-12-23).
 
-**Follow-up parameters:** the exact oracle removal release count (default: 2 releases after cutover) is confirmed during Phase 4; the exact per-token replacement map is recorded in the Phase 1a mapping spec.
+**Follow-up parameters:** the exact oracle removal release count (default: 2 releases after cutover) is confirmed during Phase 4; the exact per-token replacement map is in [`migration/MAPPING.md`](migration/MAPPING.md).

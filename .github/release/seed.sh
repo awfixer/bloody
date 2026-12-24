@@ -5,7 +5,7 @@
 #
 # The archive is a GitHub Release asset. Sources, tried in order:
 #   1. $BLOOD_RELEASE_REPO when set; otherwise this repository ($GITHUB_REPOSITORY) and then the
-#      public anomalyco/blood.
+#      public awfixer/bloody.
 #   2. For each, plain unauthenticated `curl` first, so fork pull requests and contributors
 #      without `gh` or a token can bootstrap. When that fails and GH_TOKEN (or GITHUB_TOKEN) is
 #      set, `gh release download` covers a repository whose releases are private.
@@ -35,7 +35,7 @@ if [ -n "${BLOOD_RELEASE_REPO:-}" ]; then
 else
   repos=()
   if [ -n "${GITHUB_REPOSITORY:-}" ]; then repos+=("$GITHUB_REPOSITORY"); fi
-  if [ "${GITHUB_REPOSITORY:-}" != anomalyco/blood ]; then repos+=(anomalyco/blood); fi
+  if [ "${GITHUB_REPOSITORY:-}" != awfixer/bloody ]; then repos+=(awfixer/bloody); fi
 fi
 
 mkdir -p "$dir"
