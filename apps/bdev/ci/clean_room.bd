@@ -3,7 +3,7 @@
 /// `ld.bfd` linker enforcement and warning verification.
 namespace bdev;
 
-priv const CI_CLEAN_ROOM_USAGE: str = "usage: bdc-dev ci clean-room --blood BIN [--std-store DIR] [--root DIR] [--pkgs LIST] [--linker ld.bfd|default] [--keep-temp]\n\nCopies pkg/ into a temporary Git mirror tagged v<version>, adds each package to a fresh\nexternal consumer project via `bdc pkg add`, and runs `bdc check` + `bdc build --dev`.\n\nExit codes: 0 ok, 1 check/build/warning failure, 2 usage/setup error.\n"
+priv const CI_CLEAN_ROOM_USAGE: str = "usage: bdc-dev ci clean-room --bdc BIN [--std-store DIR] [--root DIR] [--pkgs LIST] [--linker ld.bfd|default] [--keep-temp]\n\nCopies pkg/ into a temporary Git mirror tagged v<version>, adds each package to a fresh\nexternal consumer project via `bdc pkg add`, and runs `bdc check` + `bdc build --dev`.\n\nExit codes: 0 ok, 1 check/build/warning failure, 2 usage/setup error.\n"
 
 priv const CI_CLEAN_ROOM_CC_CANDIDATES: [str; 10] = [
     "clang-23", "clang-22", "clang-21", "clang-20",
@@ -385,7 +385,7 @@ priv fn ci_clean_room_finish(tmp: str, keep_temp: bool, code: u8) -> u8 needs { 
 
 /// Runs `bdev ci clean-room`.
 pub fn run_ci_clean_room(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.ProcSys, std.sys.Stdio } {
-    let bloody_opt: Option<str> = .None
+    let bdc_opt: Option<str> = .None
     let std_store_opt: Option<str> = .None
     let root: str = "."
     let pkgs_opt: Option<str> = .None
@@ -395,12 +395,12 @@ pub fn run_ci_clean_room(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std
     while i < args.len {
         let tok: str = args[i]
         if tok == "-h" || tok == "--help" { return ci_write_out(CI_CLEAN_ROOM_USAGE) }
-        if tok == "--blood" {
-            if i + 1u64 >= args.len { std.sys.Stdio.eprintln("bdc-dev ci clean-room: --blood requires a value"); return 2u8 }
-            bloody_opt = .Some(args[i + 1u64].clone())
+        if tok == "--bdc" {
+            if i + 1u64 >= args.len { std.sys.Stdio.eprintln("bdc-dev ci clean-room: --bdc requires a value"); return 2u8 }
+            bdc_opt = .Some(args[i + 1u64].clone())
             i += 2u64
-        } else if ci_split_flag_eq(tok, "--blood") is .Some(v) {
-            bloody_opt = .Some(v)
+        } else if ci_split_flag_eq(tok, "--bdc") is .Some(v) {
+            bdc_opt = .Some(v)
             i += 1u64
         } else if tok == "--std-store" {
             if i + 1u64 >= args.len { std.sys.Stdio.eprintln("bdc-dev ci clean-room: --std-store requires a value"); return 2u8 }
@@ -438,10 +438,10 @@ pub fn run_ci_clean_room(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std
             return 2u8
         }
     }
-    let bloody_raw: str = match bloody_opt {
+    let bdc_raw: str = match bdc_opt {
         .Some(b) => b,
         .None => {
-            std.sys.Stdio.eprintln("bdc-dev ci clean-room: --blood is required")
+            std.sys.Stdio.eprintln("bdc-dev ci clean-room: --bdc is required")
             return 2u8
         },
     }
@@ -480,7 +480,7 @@ pub fn run_ci_clean_room(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std
         },
     }
 
-    let bloody_bin: str = match ci_resolve_tool_bin(bloody_raw) {
+    let bdc_bin: str = match ci_resolve_tool_bin(bdc_raw) {
         .Ok(p) => p,
         .Err(e) => {
             std.sys.Stdio.eprintln("bdc-dev ci clean-room: ${e}")
@@ -499,7 +499,7 @@ pub fn run_ci_clean_room(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std
         ["BDC_TOOLCHAIN", "NO_COLOR"],
         ["local", "1"],
     )
-    let ver_run: CiRun = ci_exec(bloody_bin, ["--version"], ".", .Some(ver_env.view_of()))
+    let ver_run: CiRun = ci_exec(bdc_bin, ["--version"], ".", .Some(ver_env.view_of()))
     if !ver_run.spawned || ver_run.code != 0u64 {
         std.sys.Stdio.eprintln("bdc-dev ci clean-room: failed to query bdc --version: ${ci_first_output(ver_run.stderr, ver_run.stdout)}")
         return 2u8
@@ -604,7 +604,7 @@ pub fn run_ci_clean_room(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std
         for extra in ci_clean_room_pkg_args(pkg) { add_args.push(extra.clone()) }
         add_args.push("--")
         add_args.push(pkg.clone())
-        let run: CiRun = ci_exec(bloody_bin, add_args.view_of(), consumer, .Some(env.view_of()))
+        let run: CiRun = ci_exec(bdc_bin, add_args.view_of(), consumer, .Some(env.view_of()))
         if !run.spawned || run.code != 0u64 {
             std.sys.Stdio.eprintln("clean-room: `bdc pkg add ${pkg}` failed (exit=${run.code})")
             let detail: str = ci_first_output(run.stderr, run.stdout)
@@ -617,7 +617,7 @@ pub fn run_ci_clean_room(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std
         return ci_clean_room_finish(tmp, keep_temp, 2u8)
     }
 
-    let chk: CiRun = ci_exec(bloody_bin, ["check"], consumer, .Some(env.view_of()))
+    let chk: CiRun = ci_exec(bdc_bin, ["check"], consumer, .Some(env.view_of()))
     if !chk.spawned || chk.code != 0u64 {
         std.sys.Stdio.eprintln("clean-room: `bdc check` failed (exit=${chk.code})")
         let detail: str = ci_first_output(chk.stderr, chk.stdout)
@@ -625,7 +625,7 @@ pub fn run_ci_clean_room(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std
         return ci_clean_room_finish(tmp, keep_temp, if chk.spawned { 1u8 } else { 2u8 })
     }
     let out_bin: str = ci_clean_room_out_bin(tmp, flavor)
-    let bld: CiRun = ci_exec(bloody_bin, ["build", "--dev", "consumer.main", "-o", out_bin], consumer, .Some(env.view_of()))
+    let bld: CiRun = ci_exec(bdc_bin, ["build", "--dev", "consumer.main", "-o", out_bin], consumer, .Some(env.view_of()))
     if !bld.spawned || bld.code != 0u64 {
         std.sys.Stdio.eprintln("clean-room: `bdc build --dev` failed (exit=${bld.code})")
         let detail: str = ci_first_output(bld.stderr, bld.stdout)

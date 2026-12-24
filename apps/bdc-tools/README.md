@@ -168,4 +168,4 @@ want coding agents and subprocesses to pick them up.
 |---|---|
 | `BDC_SHIM_OFF=1` | Bypass shims and run the upstream tool on `PATH` directly |
 | `BDC_SHIM_DIR` | Default shim directory when `--dir` is not passed (`~/.bdc/shims`) |
-| `BDC_SHIM_LOG` | Fallback log file (`~/.local/state/bloody/shim-fallback.log`) |
+| `BDC_SHIM_LOG` | Fallback log file (`~/.local/state/bdc/shim-fallback.log`) |

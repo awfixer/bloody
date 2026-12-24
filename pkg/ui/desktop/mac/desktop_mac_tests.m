@@ -341,7 +341,7 @@ static NSString *poll_click_string(int32_t *outRc) {
     uint64_t len = 0;
     int32_t rc = bloody_ui_desktop_poll_notification_click(&tok, &len);
     if (outRc != NULL) *outRc = rc;
-    if (rc != BLOOD_DESKTOP_OK || tok == 0 || len == 0) {
+    if (rc != BLOODY_DESKTOP_OK || tok == 0 || len == 0) {
         CHECK(tok == 0 && len == 0, "empty or failed poll must zero out-params");
         return nil;
     }
@@ -498,18 +498,18 @@ static void test_result_slots_exhaustion_and_copy_errors(void) {
     /* Empty payloads return OK with zeroed token and length even when pre-filled. */
     uint64_t tok = 0xdeadbeefULL;
     uint64_t len = 0xcafebabeULL;
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOOD_DESKTOP_OK, "empty png ok");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOODY_DESKTOP_OK, "empty png ok");
     CHECK(tok == 0 && len == 0, "empty png zeros out-params");
 
     tok = 0xdeadbeefULL;
     len = 0xcafebabeULL;
-    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOOD_DESKTOP_OK, "empty files ok");
+    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOODY_DESKTOP_OK, "empty files ok");
     CHECK(tok == 0 && len == 0, "empty files zeros out-params");
 
     /* Invalid/unknown/NULL/zero/short copy errors preserve buffer and slot (ABI returns 0). */
     const uint8_t payload[] = { 'h', 'e', 'l', 'l', 'o', 0u, 'w', 'o', 'r', 'l', 'd' };
     pb.dataByType[NSPasteboardTypePNG] = [NSData dataWithBytes:payload length:sizeof(payload)];
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOOD_DESKTOP_OK, "seed slot ok");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOODY_DESKTOP_OK, "seed slot ok");
     CHECK(tok != 0 && len == sizeof(payload), "seed slot token and len");
 
     uint8_t buf[32];
@@ -548,7 +548,7 @@ static void test_result_slots_exhaustion_and_copy_errors(void) {
     bloody_ui_desktop_test_set_notification_center(center);
     bloody_ui_desktop_test_set_has_bundle(1);
     int32_t rc = 0;
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_OK, "attach delegate before filling slots");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_OK, "attach delegate before filling slots");
 
     enum { SLOT_CAP = 64 };
     uint64_t toks[SLOT_CAP];
@@ -560,7 +560,7 @@ static void test_result_slots_exhaustion_and_copy_errors(void) {
         pb.dataByType[NSPasteboardTypePNG] = [NSData dataWithBytes:msg length:(NSUInteger)n];
         toks[i] = 0xdeadULL;
         lens[i] = 0xbeefULL;
-        CHECK(bloody_ui_desktop_clipboard_read_png(&toks[i], &lens[i]) == BLOOD_DESKTOP_OK, "allocate slot");
+        CHECK(bloody_ui_desktop_clipboard_read_png(&toks[i], &lens[i]) == BLOODY_DESKTOP_OK, "allocate slot");
         CHECK(toks[i] != 0 && lens[i] == (uint64_t)n, "slot token/len valid");
         for (int j = 0; j < i; j++) {
             CHECK(toks[i] != toks[j], "slot tokens must be distinct");
@@ -570,19 +570,19 @@ static void test_result_slots_exhaustion_and_copy_errors(void) {
     /* 65th fails closed across PNG, file-URL, and notification-click callers. */
     tok = 0xdeadULL;
     len = 0xbeefULL;
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOOD_DESKTOP_ERR_FAILED, "65th png fails");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOODY_DESKTOP_ERR_FAILED, "65th png fails");
     CHECK(tok == 0 && len == 0, "65th png zeros out-params");
 
     pb.objectsToRead = @[[NSURL fileURLWithPath:@"/tmp/full.txt"]];
     tok = 0xdeadULL;
     len = 0xbeefULL;
-    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOOD_DESKTOP_ERR_FAILED, "65th files fails");
+    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOODY_DESKTOP_ERR_FAILED, "65th files fails");
     CHECK(tok == 0 && len == 0, "65th files zeros out-params");
 
     [center simulateClick:@"preserve-fifo" action:UNNotificationDefaultActionIdentifier];
     tok = 0xdeadULL;
     len = 0xbeefULL;
-    CHECK(bloody_ui_desktop_poll_notification_click(&tok, &len) == BLOOD_DESKTOP_ERR_FAILED, "65th poll fails");
+    CHECK(bloody_ui_desktop_poll_notification_click(&tok, &len) == BLOODY_DESKTOP_ERR_FAILED, "65th poll fails");
     CHECK(tok == 0 && len == 0, "65th poll zeros out-params");
 
     /* Freeing one slot lets the preserved click succeed with a fresh token; no stale data leaks. */
@@ -590,7 +590,7 @@ static void test_result_slots_exhaustion_and_copy_errors(void) {
     bloody_ui_desktop_result_free(freedTok);
     uint64_t reuseTok = 0;
     uint64_t reuseLen = 0;
-    CHECK(bloody_ui_desktop_poll_notification_click(&reuseTok, &reuseLen) == BLOOD_DESKTOP_OK, "poll after free ok");
+    CHECK(bloody_ui_desktop_poll_notification_click(&reuseTok, &reuseLen) == BLOODY_DESKTOP_OK, "poll after free ok");
     CHECK(reuseTok != 0 && reuseTok != freedTok, "reused slot receives fresh token");
     CHECK(bloody_ui_desktop_result_copy(freedTok, buf, sizeof(buf)) == 0, "stale freed token stays invalid");
     NSData *clickData = copy_and_free_token(reuseTok, reuseLen);
@@ -606,7 +606,7 @@ static void test_result_slots_exhaustion_and_copy_errors(void) {
         CHECK(got.length == (NSUInteger)n && memcmp(got.bytes, expected, (size_t)n) == 0,
               "remaining slot payload intact");
     }
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOOD_DESKTOP_OK && tok != 0,
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOODY_DESKTOP_OK && tok != 0,
           "allocation succeeds after freeing all 64 slots");
     bloody_ui_desktop_result_free(tok);
 }
@@ -637,12 +637,12 @@ static void test_clipboard_files_and_png(void) {
     uint64_t len = 0;
 
     /* Invalid out-params. */
-    CHECK(bloody_ui_desktop_clipboard_read_files(NULL, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG, "files read NULL tok");
-    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, NULL) == BLOOD_DESKTOP_ERR_INVALID_ARG, "files read NULL len");
-    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &tok) == BLOOD_DESKTOP_ERR_INVALID_ARG, "files read aliased");
-    CHECK(bloody_ui_desktop_clipboard_read_png(NULL, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG, "png read NULL tok");
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, NULL) == BLOOD_DESKTOP_ERR_INVALID_ARG, "png read NULL len");
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &tok) == BLOOD_DESKTOP_ERR_INVALID_ARG, "png read aliased");
+    CHECK(bloody_ui_desktop_clipboard_read_files(NULL, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG, "files read NULL tok");
+    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, NULL) == BLOODY_DESKTOP_ERR_INVALID_ARG, "files read NULL len");
+    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &tok) == BLOODY_DESKTOP_ERR_INVALID_ARG, "files read aliased");
+    CHECK(bloody_ui_desktop_clipboard_read_png(NULL, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG, "png read NULL tok");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, NULL) == BLOODY_DESKTOP_ERR_INVALID_ARG, "png read NULL len");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &tok) == BLOODY_DESKTOP_ERR_INVALID_ARG, "png read aliased");
 
     /* Invalid file-list write args do not mutate the pasteboard. */
     const uint8_t dummy[] = { '/', 'a' };
@@ -651,19 +651,19 @@ static void test_clipboard_files_and_png(void) {
     const uint8_t trailNul[] = { '/', 'a', 0u };
     const uint8_t dblNul[] = { '/', 'a', 0u, 0u, '/', 'b' };
     const uint8_t badUtf8[] = { 0xffu, 0xfeu };
-    CHECK(bloody_ui_desktop_clipboard_write_files(NULL, 0) == BLOOD_DESKTOP_ERR_INVALID_ARG, "files NULL 0");
-    CHECK(bloody_ui_desktop_clipboard_write_files(NULL, 2) == BLOOD_DESKTOP_ERR_INVALID_ARG, "files NULL nonzero");
-    CHECK(bloody_ui_desktop_clipboard_write_files(dummy, 0) == BLOOD_DESKTOP_ERR_INVALID_ARG, "files empty");
-    CHECK(bloody_ui_desktop_clipboard_write_files(loneNul, sizeof(loneNul)) == BLOOD_DESKTOP_ERR_INVALID_ARG, "files lone NUL");
-    CHECK(bloody_ui_desktop_clipboard_write_files(leadNul, sizeof(leadNul)) == BLOOD_DESKTOP_ERR_INVALID_ARG, "files lead NUL");
-    CHECK(bloody_ui_desktop_clipboard_write_files(trailNul, sizeof(trailNul)) == BLOOD_DESKTOP_ERR_INVALID_ARG, "files trail NUL");
-    CHECK(bloody_ui_desktop_clipboard_write_files(dblNul, sizeof(dblNul)) == BLOOD_DESKTOP_ERR_INVALID_ARG, "files double NUL");
-    CHECK(bloody_ui_desktop_clipboard_write_files(badUtf8, sizeof(badUtf8)) == BLOOD_DESKTOP_ERR_INVALID_ARG, "files bad UTF-8");
-    CHECK(bloody_ui_desktop_clipboard_write_files(dummy, BLOOD_DESKTOP_MAX_RESULT_BYTES + 1u) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_clipboard_write_files(NULL, 0) == BLOODY_DESKTOP_ERR_INVALID_ARG, "files NULL 0");
+    CHECK(bloody_ui_desktop_clipboard_write_files(NULL, 2) == BLOODY_DESKTOP_ERR_INVALID_ARG, "files NULL nonzero");
+    CHECK(bloody_ui_desktop_clipboard_write_files(dummy, 0) == BLOODY_DESKTOP_ERR_INVALID_ARG, "files empty");
+    CHECK(bloody_ui_desktop_clipboard_write_files(loneNul, sizeof(loneNul)) == BLOODY_DESKTOP_ERR_INVALID_ARG, "files lone NUL");
+    CHECK(bloody_ui_desktop_clipboard_write_files(leadNul, sizeof(leadNul)) == BLOODY_DESKTOP_ERR_INVALID_ARG, "files lead NUL");
+    CHECK(bloody_ui_desktop_clipboard_write_files(trailNul, sizeof(trailNul)) == BLOODY_DESKTOP_ERR_INVALID_ARG, "files trail NUL");
+    CHECK(bloody_ui_desktop_clipboard_write_files(dblNul, sizeof(dblNul)) == BLOODY_DESKTOP_ERR_INVALID_ARG, "files double NUL");
+    CHECK(bloody_ui_desktop_clipboard_write_files(badUtf8, sizeof(badUtf8)) == BLOODY_DESKTOP_ERR_INVALID_ARG, "files bad UTF-8");
+    CHECK(bloody_ui_desktop_clipboard_write_files(dummy, BLOODY_DESKTOP_MAX_RESULT_BYTES + 1u) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "files over aggregate cap");
-    NSMutableData *overSingle = [NSMutableData dataWithLength:(NSUInteger)BLOOD_DESKTOP_MAX_INPUT_BYTES + 1u];
+    NSMutableData *overSingle = [NSMutableData dataWithLength:(NSUInteger)BLOODY_DESKTOP_MAX_INPUT_BYTES + 1u];
     memset(overSingle.mutableBytes, 'a', overSingle.length);
-    CHECK(bloody_ui_desktop_clipboard_write_files((const uint8_t *)overSingle.bytes, overSingle.length) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_clipboard_write_files((const uint8_t *)overSingle.bytes, overSingle.length) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "files over single path cap");
     CHECK(pb.clearCount == 0, "invalid file writes must not clear pasteboard");
 
@@ -672,11 +672,11 @@ static void test_clipboard_files_and_png(void) {
     pb.dataByType[NSPasteboardTypePNG] = [NSData dataWithBytes:seedPng length:sizeof(seedPng)];
     const char multi[] = "/tmp/caf\xc3\xa9/\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e/doc.txt\0/tmp/with space\nline.bin";
     size_t multiLen = sizeof(multi) - 1u;
-    CHECK(bloody_ui_desktop_clipboard_write_files((const uint8_t *)multi, multiLen) == BLOOD_DESKTOP_OK,
+    CHECK(bloody_ui_desktop_clipboard_write_files((const uint8_t *)multi, multiLen) == BLOODY_DESKTOP_OK,
           "write UTF-8 files ok");
     CHECK(pb.clearCount == 1, "write files cleared contents");
     CHECK(pb.dataByType[NSPasteboardTypePNG] == nil, "write files cleared prior PNG");
-    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOOD_DESKTOP_OK, "read UTF-8 files ok");
+    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOODY_DESKTOP_OK, "read UTF-8 files ok");
     CHECK([pb.lastReadOptions[NSPasteboardURLReadingFileURLsOnlyKey] isEqual:@YES],
           "read files requests file URLs only");
     NSData *gotFiles = copy_and_free_token(tok, len);
@@ -697,9 +697,9 @@ static void test_clipboard_files_and_png(void) {
 
     /* Relative paths resolve to absolute file URLs. */
     const char rel[] = "rel_probe.txt";
-    CHECK(bloody_ui_desktop_clipboard_write_files((const uint8_t *)rel, strlen(rel)) == BLOOD_DESKTOP_OK,
+    CHECK(bloody_ui_desktop_clipboard_write_files((const uint8_t *)rel, strlen(rel)) == BLOODY_DESKTOP_OK,
           "write relative path ok");
-    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOOD_DESKTOP_OK, "read relative path ok");
+    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOODY_DESKTOP_OK, "read relative path ok");
     NSData *gotRel = copy_and_free_token(tok, len);
     NSString *relStr = [[NSString alloc] initWithData:gotRel encoding:NSUTF8StringEncoding];
     CHECK([relStr hasPrefix:@"/"] && [relStr hasSuffix:@"/rel_probe.txt"], "relative path resolved");
@@ -715,69 +715,69 @@ static void test_clipboard_files_and_png(void) {
         badRef,
         goodRef,
     ];
-    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOOD_DESKTOP_OK, "filtered read files ok");
+    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOODY_DESKTOP_OK, "filtered read files ok");
     NSData *filtered = copy_and_free_token(tok, len);
     NSString *filteredStr = [[NSString alloc] initWithData:filtered encoding:NSUTF8StringEncoding];
     CHECK([filteredStr isEqualToString:@"/tmp/resolved.txt"], "filtered read keeps only resolved file URL");
 
     /* PNG invalid args. */
-    CHECK(bloody_ui_desktop_clipboard_write_png(NULL, 0) == BLOOD_DESKTOP_ERR_INVALID_ARG, "png NULL 0");
-    CHECK(bloody_ui_desktop_clipboard_write_png(NULL, 4) == BLOOD_DESKTOP_ERR_INVALID_ARG, "png NULL nonzero");
-    CHECK(bloody_ui_desktop_clipboard_write_png(seedPng, 0) == BLOOD_DESKTOP_ERR_INVALID_ARG, "png empty");
-    CHECK(bloody_ui_desktop_clipboard_write_png(seedPng, BLOOD_DESKTOP_MAX_CLIPBOARD_PNG_BYTES + 1u) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_clipboard_write_png(NULL, 0) == BLOODY_DESKTOP_ERR_INVALID_ARG, "png NULL 0");
+    CHECK(bloody_ui_desktop_clipboard_write_png(NULL, 4) == BLOODY_DESKTOP_ERR_INVALID_ARG, "png NULL nonzero");
+    CHECK(bloody_ui_desktop_clipboard_write_png(seedPng, 0) == BLOODY_DESKTOP_ERR_INVALID_ARG, "png empty");
+    CHECK(bloody_ui_desktop_clipboard_write_png(seedPng, BLOODY_DESKTOP_MAX_CLIPBOARD_PNG_BYTES + 1u) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "png over cap");
 
     /* PNG round-trip (with embedded NUL) clears prior files; PNG beats TIFF when both present. */
     const uint8_t pngBytes[] = { 0x89u, 'P', 'N', 'G', 0x0du, 0x0au, 0x1au, 0x0au, 0x00u, 0x42u };
-    CHECK(bloody_ui_desktop_clipboard_write_png(pngBytes, sizeof(pngBytes)) == BLOOD_DESKTOP_OK, "write png ok");
+    CHECK(bloody_ui_desktop_clipboard_write_png(pngBytes, sizeof(pngBytes)) == BLOODY_DESKTOP_OK, "write png ok");
     CHECK(pb.objectsToRead == nil, "write png cleared prior files");
     pb.dataByType[NSPasteboardTypeTIFF] = make_1x1_tiff_data();
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOOD_DESKTOP_OK, "read png ok");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOODY_DESKTOP_OK, "read png ok");
     NSData *gotPng = copy_and_free_token(tok, len);
     CHECK(gotPng.length == sizeof(pngBytes) && memcmp(gotPng.bytes, pngBytes, sizeof(pngBytes)) == 0,
           "PNG preferred over TIFF and bytes match");
 
     /* TIFF fallback converts 1x1 TIFF to PNG; corrupt TIFF and oversized payloads fail closed. */
     [pb.dataByType removeObjectForKey:NSPasteboardTypePNG];
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOOD_DESKTOP_OK && tok != 0, "tiff fallback ok");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOODY_DESKTOP_OK && tok != 0, "tiff fallback ok");
     NSData *convPng = copy_and_free_token(tok, len);
     const uint8_t pngSig[8] = { 0x89u, 'P', 'N', 'G', 0x0du, 0x0au, 0x1au, 0x0au };
     CHECK(convPng.length >= 8u && memcmp(convPng.bytes, pngSig, 8u) == 0, "tiff converted to valid PNG");
 
     pb.dataByType[NSPasteboardTypeTIFF] = [NSData dataWithBytes:"not-a-tiff" length:10];
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOOD_DESKTOP_ERR_FAILED, "corrupt tiff fails");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOODY_DESKTOP_ERR_FAILED, "corrupt tiff fails");
     CHECK(tok == 0 && len == 0, "corrupt tiff zeros out-params");
 
     FakeOversizedData *hugePng = [[FakeOversizedData alloc] init];
-    hugePng.fakeLength = (NSUInteger)BLOOD_DESKTOP_MAX_CLIPBOARD_PNG_BYTES + 1u;
+    hugePng.fakeLength = (NSUInteger)BLOODY_DESKTOP_MAX_CLIPBOARD_PNG_BYTES + 1u;
     pb.dataByType[NSPasteboardTypePNG] = hugePng;
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOOD_DESKTOP_ERR_FAILED, "oversized png fails");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOODY_DESKTOP_ERR_FAILED, "oversized png fails");
     [pb.dataByType removeObjectForKey:NSPasteboardTypePNG];
 
     FakeOversizedData *hugeTiff = [[FakeOversizedData alloc] init];
-    hugeTiff.fakeLength = (NSUInteger)BLOOD_DESKTOP_MAX_CLIPBOARD_TIFF_BYTES + 1u;
+    hugeTiff.fakeLength = (NSUInteger)BLOODY_DESKTOP_MAX_CLIPBOARD_TIFF_BYTES + 1u;
     pb.dataByType[NSPasteboardTypeTIFF] = hugeTiff;
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOOD_DESKTOP_ERR_FAILED, "oversized tiff fails");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOODY_DESKTOP_ERR_FAILED, "oversized tiff fails");
 
     /* Failure returns and exceptions from pasteboard. */
     pb.writeObjectsReturnsNo = YES;
-    CHECK(bloody_ui_desktop_clipboard_write_files(dummy, sizeof(dummy)) == BLOOD_DESKTOP_ERR_FAILED, "writeObjects NO");
+    CHECK(bloody_ui_desktop_clipboard_write_files(dummy, sizeof(dummy)) == BLOODY_DESKTOP_ERR_FAILED, "writeObjects NO");
     pb.writeObjectsReturnsNo = NO;
     pb.setDataReturnsNo = YES;
-    CHECK(bloody_ui_desktop_clipboard_write_png(pngBytes, sizeof(pngBytes)) == BLOOD_DESKTOP_ERR_FAILED, "setData NO");
+    CHECK(bloody_ui_desktop_clipboard_write_png(pngBytes, sizeof(pngBytes)) == BLOODY_DESKTOP_ERR_FAILED, "setData NO");
     pb.setDataReturnsNo = NO;
 
     pb.throwOnReadObjects = YES;
-    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOOD_DESKTOP_ERR_FAILED, "readObjects throw");
+    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOODY_DESKTOP_ERR_FAILED, "readObjects throw");
     pb.throwOnReadObjects = NO;
     pb.throwOnWriteObjects = YES;
-    CHECK(bloody_ui_desktop_clipboard_write_files(dummy, sizeof(dummy)) == BLOOD_DESKTOP_ERR_FAILED, "writeObjects throw");
+    CHECK(bloody_ui_desktop_clipboard_write_files(dummy, sizeof(dummy)) == BLOODY_DESKTOP_ERR_FAILED, "writeObjects throw");
     pb.throwOnWriteObjects = NO;
     pb.throwOnDataForType = YES;
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOOD_DESKTOP_ERR_FAILED, "dataForType throw");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOODY_DESKTOP_ERR_FAILED, "dataForType throw");
     pb.throwOnDataForType = NO;
     pb.throwOnSetData = YES;
-    CHECK(bloody_ui_desktop_clipboard_write_png(pngBytes, sizeof(pngBytes)) == BLOOD_DESKTOP_ERR_FAILED, "setData throw");
+    CHECK(bloody_ui_desktop_clipboard_write_png(pngBytes, sizeof(pngBytes)) == BLOODY_DESKTOP_ERR_FAILED, "setData throw");
     pb.throwOnSetData = NO;
 
     /* Off-main without NSApp returns ERR_NO_APP; off-main with NSApp dispatches to main queue. */
@@ -794,8 +794,8 @@ static void test_clipboard_files_and_png(void) {
     });
     CHECK(dispatch_semaphore_wait(noAppDone, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0,
           "off-main clipboard without NSApp returns");
-    CHECK(bgRc0 == BLOOD_DESKTOP_ERR_NO_APP && bgRc1 == BLOOD_DESKTOP_ERR_NO_APP &&
-          bgRc2 == BLOOD_DESKTOP_ERR_NO_APP && bgRc3 == BLOOD_DESKTOP_ERR_NO_APP,
+    CHECK(bgRc0 == BLOODY_DESKTOP_ERR_NO_APP && bgRc1 == BLOODY_DESKTOP_ERR_NO_APP &&
+          bgRc2 == BLOODY_DESKTOP_ERR_NO_APP && bgRc3 == BLOODY_DESKTOP_ERR_NO_APP,
           "off-main clipboard without NSApp returns NO_APP");
 
     bloody_ui_desktop_test_set_has_app(1);
@@ -808,7 +808,7 @@ static void test_clipboard_files_and_png(void) {
         uint8_t out[4] = { 0 };
         uint64_t got = (t != 0) ? bloody_ui_desktop_result_copy(t, out, sizeof(out)) : 0;
         bloody_ui_desktop_result_free(t);
-        bool ok = (wrc == BLOOD_DESKTOP_OK && rrc == BLOOD_DESKTOP_OK && l == 4u && got == 4u && memcmp(out, p, 4u) == 0);
+        bool ok = (wrc == BLOODY_DESKTOP_OK && rrc == BLOODY_DESKTOP_OK && l == 4u && got == 4u && memcmp(out, p, 4u) == 0);
         atomic_store_explicit(&bgOk, ok, memory_order_release);
     });
     pump_main_until(^BOOL { return atomic_load_explicit(&bgOk, memory_order_acquire); },
@@ -816,10 +816,10 @@ static void test_clipboard_files_and_png(void) {
 
     /* nil pasteboard fails closed. */
     bloody_ui_desktop_test_set_pasteboard(nil);
-    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOOD_DESKTOP_ERR_FAILED, "nil pb read files");
-    CHECK(bloody_ui_desktop_clipboard_write_files(dummy, sizeof(dummy)) == BLOOD_DESKTOP_ERR_FAILED, "nil pb write files");
-    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOOD_DESKTOP_ERR_FAILED, "nil pb read png");
-    CHECK(bloody_ui_desktop_clipboard_write_png(pngBytes, sizeof(pngBytes)) == BLOOD_DESKTOP_ERR_FAILED, "nil pb write png");
+    CHECK(bloody_ui_desktop_clipboard_read_files(&tok, &len) == BLOODY_DESKTOP_ERR_FAILED, "nil pb read files");
+    CHECK(bloody_ui_desktop_clipboard_write_files(dummy, sizeof(dummy)) == BLOODY_DESKTOP_ERR_FAILED, "nil pb write files");
+    CHECK(bloody_ui_desktop_clipboard_read_png(&tok, &len) == BLOODY_DESKTOP_ERR_FAILED, "nil pb read png");
+    CHECK(bloody_ui_desktop_clipboard_write_png(pngBytes, sizeof(pngBytes)) == BLOODY_DESKTOP_ERR_FAILED, "nil pb write png");
 }
 
 static void test_shared_url_vectors_and_opener(void) {
@@ -862,7 +862,7 @@ static void test_shared_url_vectors_and_opener(void) {
     for (size_t i = 0; i < sizeof(validUrls) / sizeof(validUrls[0]); i++) {
         NSUInteger before = opened.count;
         int32_t rc = bloody_ui_desktop_open_url((const uint8_t *)validUrls[i], strlen(validUrls[i]));
-        CHECK(rc == BLOOD_DESKTOP_OK && opened.count == before + 1u, validUrls[i]);
+        CHECK(rc == BLOODY_DESKTOP_OK && opened.count == before + 1u, validUrls[i]);
     }
 
     [opened removeAllObjects];
@@ -946,33 +946,33 @@ static void test_shared_url_vectors_and_opener(void) {
     };
     for (size_t i = 0; i < sizeof(invalidUrls) / sizeof(invalidUrls[0]); i++) {
         int32_t rc = bloody_ui_desktop_open_url((const uint8_t *)invalidUrls[i], strlen(invalidUrls[i]));
-        CHECK(rc == BLOOD_DESKTOP_ERR_INVALID_URL, invalidUrls[i]);
+        CHECK(rc == BLOODY_DESKTOP_ERR_INVALID_URL, invalidUrls[i]);
     }
 
     /* C-only boundary cases: embedded NUL, NULL pointers, invalid UTF-8, exact & over MAX_URL_BYTES. */
     const uint8_t withNul[] = "https://example.com/a\0b";
-    CHECK(bloody_ui_desktop_open_url(withNul, sizeof(withNul) - 1u) == BLOOD_DESKTOP_ERR_INVALID_URL, "url embedded NUL");
-    CHECK(bloody_ui_desktop_open_url(NULL, 0) == BLOOD_DESKTOP_ERR_INVALID_URL, "url NULL 0");
-    CHECK(bloody_ui_desktop_open_url(NULL, 5) == BLOOD_DESKTOP_ERR_INVALID_URL, "url NULL nonzero");
+    CHECK(bloody_ui_desktop_open_url(withNul, sizeof(withNul) - 1u) == BLOODY_DESKTOP_ERR_INVALID_URL, "url embedded NUL");
+    CHECK(bloody_ui_desktop_open_url(NULL, 0) == BLOODY_DESKTOP_ERR_INVALID_URL, "url NULL 0");
+    CHECK(bloody_ui_desktop_open_url(NULL, 5) == BLOODY_DESKTOP_ERR_INVALID_URL, "url NULL nonzero");
     const uint8_t badUtf8[] = { 'h', 't', 't', 'p', 's', ':', '/', '/', 'a', '.', 'c', '/', 0xffu };
-    CHECK(bloody_ui_desktop_open_url(badUtf8, sizeof(badUtf8)) == BLOOD_DESKTOP_ERR_INVALID_URL, "url invalid UTF-8");
+    CHECK(bloody_ui_desktop_open_url(badUtf8, sizeof(badUtf8)) == BLOODY_DESKTOP_ERR_INVALID_URL, "url invalid UTF-8");
     const uint8_t mixedC1[] = "https://example.com\xc2%85evil.com";
-    CHECK(bloody_ui_desktop_open_url(mixedC1, sizeof(mixedC1) - 1u) == BLOOD_DESKTOP_ERR_INVALID_URL, "url split C1");
+    CHECK(bloody_ui_desktop_open_url(mixedC1, sizeof(mixedC1) - 1u) == BLOODY_DESKTOP_ERR_INVALID_URL, "url split C1");
     CHECK(opened.count == 0, "rejected URLs must never reach opener");
 
     const char *prefix = "https://example.com/";
     size_t plen = strlen(prefix);
-    NSMutableData *limitBuf = [NSMutableData dataWithLength:(NSUInteger)BLOOD_DESKTOP_MAX_URL_BYTES + 1u];
+    NSMutableData *limitBuf = [NSMutableData dataWithLength:(NSUInteger)BLOODY_DESKTOP_MAX_URL_BYTES + 1u];
     memcpy(limitBuf.mutableBytes, prefix, plen);
     memset((uint8_t *)limitBuf.mutableBytes + plen, 'a', limitBuf.length - plen);
-    CHECK(bloody_ui_desktop_open_url((const uint8_t *)limitBuf.bytes, BLOOD_DESKTOP_MAX_URL_BYTES) == BLOOD_DESKTOP_OK,
+    CHECK(bloody_ui_desktop_open_url((const uint8_t *)limitBuf.bytes, BLOODY_DESKTOP_MAX_URL_BYTES) == BLOODY_DESKTOP_OK,
           "url at MAX_URL_BYTES accepted");
-    CHECK(bloody_ui_desktop_open_url((const uint8_t *)limitBuf.bytes, BLOOD_DESKTOP_MAX_URL_BYTES + 1u) == BLOOD_DESKTOP_ERR_INVALID_URL,
+    CHECK(bloody_ui_desktop_open_url((const uint8_t *)limitBuf.bytes, BLOODY_DESKTOP_MAX_URL_BYTES + 1u) == BLOODY_DESKTOP_ERR_INVALID_URL,
           "url over MAX_URL_BYTES rejected");
 
     /* Opener failure and off-main async dispatch. */
     openerResult = NO;
-    CHECK(bloody_ui_desktop_open_url((const uint8_t *)"https://example.com/fail", 24) == BLOOD_DESKTOP_ERR_FAILED,
+    CHECK(bloody_ui_desktop_open_url((const uint8_t *)"https://example.com/fail", 24) == BLOODY_DESKTOP_ERR_FAILED,
           "opener NO returns ERR_FAILED on main");
 
     openerResult = YES;
@@ -984,7 +984,7 @@ static void test_shared_url_vectors_and_opener(void) {
         dispatch_semaphore_signal(done);
     });
     CHECK(dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0, "bg open_url returned");
-    CHECK(bgRc == BLOOD_DESKTOP_OK, "bg open_url returns OK once queued");
+    CHECK(bgRc == BLOODY_DESKTOP_OK, "bg open_url returns OK once queued");
     drain_main_queue();
     CHECK(opened.count == 1 && [opened[0] isEqualToString:@"https://example.com/bg"], "bg open_url ran on main");
 }
@@ -997,32 +997,32 @@ static void test_dialogs_badge_and_shared_extension_vectors(void) {
     uint64_t len = 0;
 
     /* Invalid out-params, flags, and text args fail before NSApp check. */
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, BLOOD_DESKTOP_OPEN_FILES, NULL, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, BLOODY_DESKTOP_OPEN_FILES, NULL, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "open NULL tok");
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, BLOOD_DESKTOP_OPEN_FILES, &tok, NULL) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, BLOODY_DESKTOP_OPEN_FILES, &tok, NULL) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "open NULL len");
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, BLOOD_DESKTOP_OPEN_FILES, &tok, &tok) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, BLOODY_DESKTOP_OPEN_FILES, &tok, &tok) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "open aliased out");
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, 0u, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, 0u, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "open empty flags");
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, 8u, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, 8u, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "open unknown flag");
-    CHECK(bloody_ui_desktop_save_file(NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, &tok, &tok) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_save_file(NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, &tok, &tok) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "save aliased out");
 
     const uint8_t nulTxt[] = { 'a', 0u, 'b' };
     const uint8_t badUtf8[] = { 0xffu, 0xfeu };
-    CHECK(bloody_ui_desktop_open_files(nulTxt, sizeof(nulTxt), NULL, 0, NULL, 0, NULL, 0, BLOOD_DESKTOP_OPEN_FILES, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(nulTxt, sizeof(nulTxt), NULL, 0, NULL, 0, NULL, 0, BLOODY_DESKTOP_OPEN_FILES, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "open title NUL");
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, badUtf8, sizeof(badUtf8), NULL, 0, NULL, 0, BLOOD_DESKTOP_OPEN_FILES, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, badUtf8, sizeof(badUtf8), NULL, 0, NULL, 0, BLOODY_DESKTOP_OPEN_FILES, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "open prompt bad UTF-8");
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, nulTxt, sizeof(nulTxt), NULL, 0, BLOOD_DESKTOP_OPEN_FILES, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, nulTxt, sizeof(nulTxt), NULL, 0, BLOODY_DESKTOP_OPEN_FILES, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "open dir NUL");
-    CHECK(bloody_ui_desktop_save_file(NULL, 0, NULL, 0, NULL, 0, nulTxt, sizeof(nulTxt), NULL, 0, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_save_file(NULL, 0, NULL, 0, NULL, 0, nulTxt, sizeof(nulTxt), NULL, 0, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "save default_name NUL");
-    CHECK(bloody_ui_desktop_open_files(NULL, 1, NULL, 0, NULL, 0, NULL, 0, BLOOD_DESKTOP_OPEN_FILES, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 1, NULL, 0, NULL, 0, NULL, 0, BLOODY_DESKTOP_OPEN_FILES, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "open NULL nonzero title");
-    CHECK(bloody_ui_desktop_open_files((const uint8_t *)"x", BLOOD_DESKTOP_MAX_INPUT_BYTES + 1u, NULL, 0, NULL, 0, NULL, 0, BLOOD_DESKTOP_OPEN_FILES, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files((const uint8_t *)"x", BLOODY_DESKTOP_MAX_INPUT_BYTES + 1u, NULL, 0, NULL, 0, NULL, 0, BLOODY_DESKTOP_OPEN_FILES, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "open oversized title");
 
     /* Kept in lockstep with `shared_valid_exts` / `shared_invalid_exts` in `desktop_tests.bd`. */
@@ -1041,15 +1041,15 @@ static void test_dialogs_badge_and_shared_extension_vectors(void) {
         tok = 0xdeadULL; len = 0xbeefULL;
         int32_t orc = bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0,
                                                   (const uint8_t *)validExts[i], strlen(validExts[i]),
-                                                  BLOOD_DESKTOP_OPEN_FILES, &tok, &len);
-        CHECK(orc == BLOOD_DESKTOP_ERR_NO_APP && tok == 0 && len == 0, validExts[i]);
+                                                  BLOODY_DESKTOP_OPEN_FILES, &tok, &len);
+        CHECK(orc == BLOODY_DESKTOP_ERR_NO_APP && tok == 0 && len == 0, validExts[i]);
         tok = 0xdeadULL; len = 0xbeefULL;
         int32_t src = bloody_ui_desktop_save_file(NULL, 0, NULL, 0, NULL, 0, NULL, 0,
                                                  (const uint8_t *)validExts[i], strlen(validExts[i]),
                                                  &tok, &len);
-        CHECK(src == BLOOD_DESKTOP_ERR_NO_APP && tok == 0 && len == 0, validExts[i]);
+        CHECK(src == BLOODY_DESKTOP_ERR_NO_APP && tok == 0 && len == 0, validExts[i]);
     }
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, BLOOD_DESKTOP_OPEN_FILES, &tok, &len) == BLOOD_DESKTOP_ERR_NO_APP,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 0, BLOODY_DESKTOP_OPEN_FILES, &tok, &len) == BLOODY_DESKTOP_ERR_NO_APP,
           "empty extension list reaches NO_APP");
 
     const char *invalidExts[] = {
@@ -1075,44 +1075,44 @@ static void test_dialogs_badge_and_shared_extension_vectors(void) {
         tok = 0xdeadULL; len = 0xbeefULL;
         int32_t orc = bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0,
                                                   (const uint8_t *)invalidExts[i], strlen(invalidExts[i]),
-                                                  BLOOD_DESKTOP_OPEN_FILES, &tok, &len);
-        CHECK(orc == BLOOD_DESKTOP_ERR_INVALID_ARG && tok == 0 && len == 0, invalidExts[i]);
+                                                  BLOODY_DESKTOP_OPEN_FILES, &tok, &len);
+        CHECK(orc == BLOODY_DESKTOP_ERR_INVALID_ARG && tok == 0 && len == 0, invalidExts[i]);
         tok = 0xdeadULL; len = 0xbeefULL;
         int32_t src = bloody_ui_desktop_save_file(NULL, 0, NULL, 0, NULL, 0, NULL, 0,
                                                  (const uint8_t *)invalidExts[i], strlen(invalidExts[i]),
                                                  &tok, &len);
-        CHECK(src == BLOOD_DESKTOP_ERR_INVALID_ARG && tok == 0 && len == 0, invalidExts[i]);
+        CHECK(src == BLOODY_DESKTOP_ERR_INVALID_ARG && tok == 0 && len == 0, invalidExts[i]);
     }
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, nulTxt, sizeof(nulTxt), BLOOD_DESKTOP_OPEN_FILES, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, nulTxt, sizeof(nulTxt), BLOODY_DESKTOP_OPEN_FILES, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "ext NUL");
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, badUtf8, sizeof(badUtf8), BLOOD_DESKTOP_OPEN_FILES, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, badUtf8, sizeof(badUtf8), BLOODY_DESKTOP_OPEN_FILES, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "ext bad UTF-8");
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 3, BLOOD_DESKTOP_OPEN_FILES, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, NULL, 3, BLOODY_DESKTOP_OPEN_FILES, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "ext NULL nonzero");
-    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, (const uint8_t *)"a", BLOOD_DESKTOP_MAX_INPUT_BYTES + 1u, BLOOD_DESKTOP_OPEN_FILES, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_open_files(NULL, 0, NULL, 0, NULL, 0, (const uint8_t *)"a", BLOODY_DESKTOP_MAX_INPUT_BYTES + 1u, BLOODY_DESKTOP_OPEN_FILES, &tok, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "ext over cap");
 
     /* Dock badge validation & headless NO_APP on main thread. */
-    CHECK(bloody_ui_desktop_set_dock_badge(0u, (const uint8_t *)"1", 1) == BLOOD_DESKTOP_ERR_INVALID_ARG, "badge has_label=0 len!=0");
-    CHECK(bloody_ui_desktop_set_dock_badge(1u, nulTxt, sizeof(nulTxt)) == BLOOD_DESKTOP_ERR_INVALID_ARG, "badge NUL");
-    CHECK(bloody_ui_desktop_set_dock_badge(1u, badUtf8, sizeof(badUtf8)) == BLOOD_DESKTOP_ERR_INVALID_ARG, "badge bad UTF-8");
-    CHECK(bloody_ui_desktop_set_dock_badge(1u, (const uint8_t *)"3", 1) == BLOOD_DESKTOP_ERR_NO_APP, "badge valid NO_APP");
-    CHECK(bloody_ui_desktop_set_dock_badge(0u, NULL, 0) == BLOOD_DESKTOP_ERR_NO_APP, "badge clear NO_APP");
+    CHECK(bloody_ui_desktop_set_dock_badge(0u, (const uint8_t *)"1", 1) == BLOODY_DESKTOP_ERR_INVALID_ARG, "badge has_label=0 len!=0");
+    CHECK(bloody_ui_desktop_set_dock_badge(1u, nulTxt, sizeof(nulTxt)) == BLOODY_DESKTOP_ERR_INVALID_ARG, "badge NUL");
+    CHECK(bloody_ui_desktop_set_dock_badge(1u, badUtf8, sizeof(badUtf8)) == BLOODY_DESKTOP_ERR_INVALID_ARG, "badge bad UTF-8");
+    CHECK(bloody_ui_desktop_set_dock_badge(1u, (const uint8_t *)"3", 1) == BLOODY_DESKTOP_ERR_NO_APP, "badge valid NO_APP");
+    CHECK(bloody_ui_desktop_set_dock_badge(0u, NULL, 0) == BLOODY_DESKTOP_ERR_NO_APP, "badge clear NO_APP");
 
     /* Notification & poll argument validation. */
-    CHECK(bloody_ui_desktop_notify((const uint8_t *)"T", 1, (const uint8_t *)"B", 1, 0u, (const uint8_t *)"S", 1, 0u, NULL, 0) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_notify((const uint8_t *)"T", 1, (const uint8_t *)"B", 1, 0u, (const uint8_t *)"S", 1, 0u, NULL, 0) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "notify has_sub=0 len!=0");
-    CHECK(bloody_ui_desktop_notify((const uint8_t *)"T", 1, (const uint8_t *)"B", 1, 0u, NULL, 0, 0u, (const uint8_t *)"I", 1) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_notify((const uint8_t *)"T", 1, (const uint8_t *)"B", 1, 0u, NULL, 0, 0u, (const uint8_t *)"I", 1) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "notify has_id=0 len!=0");
-    CHECK(bloody_ui_desktop_notify((const uint8_t *)"T", 1, (const uint8_t *)"B", 1, 0u, NULL, 0, 1u, (const uint8_t *)"", 0) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_notify((const uint8_t *)"T", 1, (const uint8_t *)"B", 1, 0u, NULL, 0, 1u, (const uint8_t *)"", 0) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "notify has_id=1 len==0");
-    CHECK(bloody_ui_desktop_notify(nulTxt, sizeof(nulTxt), (const uint8_t *)"B", 1, 0u, NULL, 0, 0u, NULL, 0) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_notify(nulTxt, sizeof(nulTxt), (const uint8_t *)"B", 1, 0u, NULL, 0, 0u, NULL, 0) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "notify title NUL");
-    CHECK(bloody_ui_desktop_notify((const uint8_t *)"T", 1, badUtf8, sizeof(badUtf8), 0u, NULL, 0, 0u, NULL, 0) == BLOOD_DESKTOP_ERR_INVALID_ARG,
+    CHECK(bloody_ui_desktop_notify((const uint8_t *)"T", 1, badUtf8, sizeof(badUtf8), 0u, NULL, 0, 0u, NULL, 0) == BLOODY_DESKTOP_ERR_INVALID_ARG,
           "notify body bad UTF-8");
-    CHECK(bloody_ui_desktop_poll_notification_click(NULL, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG, "poll NULL tok");
-    CHECK(bloody_ui_desktop_poll_notification_click(&tok, NULL) == BLOOD_DESKTOP_ERR_INVALID_ARG, "poll NULL len");
-    CHECK(bloody_ui_desktop_poll_notification_click(&tok, &tok) == BLOOD_DESKTOP_ERR_INVALID_ARG, "poll aliased out");
+    CHECK(bloody_ui_desktop_poll_notification_click(NULL, &len) == BLOODY_DESKTOP_ERR_INVALID_ARG, "poll NULL tok");
+    CHECK(bloody_ui_desktop_poll_notification_click(&tok, NULL) == BLOODY_DESKTOP_ERR_INVALID_ARG, "poll NULL len");
+    CHECK(bloody_ui_desktop_poll_notification_click(&tok, &tok) == BLOODY_DESKTOP_ERR_INVALID_ARG, "poll aliased out");
 }
 
 static FakeNotifCenter *setup_bundled(void) {
@@ -1128,14 +1128,14 @@ static FakeNotifCenter *setup_bundled(void) {
 static void test_bundle_guard_and_nil_center(void) {
     bloody_ui_desktop_test_reset();
     /* Real unbundled CLI process fails fast without touching UNUserNotificationCenter. */
-    CHECK(post_note("u1", "T", "B", NULL) == BLOOD_DESKTOP_ERR_NO_BUNDLE, "unbundled notify");
+    CHECK(post_note("u1", "T", "B", NULL) == BLOODY_DESKTOP_ERR_NO_BUNDLE, "unbundled notify");
     int32_t rc = 0;
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_ERR_NO_BUNDLE, "unbundled poll");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_ERR_NO_BUNDLE, "unbundled poll");
 
     bloody_ui_desktop_test_set_has_bundle(1);
     bloody_ui_desktop_test_set_notification_center(nil);
-    CHECK(post_note("u2", "T", "B", NULL) == BLOOD_DESKTOP_ERR_FAILED, "nil center notify");
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_ERR_FAILED, "nil center poll");
+    CHECK(post_note("u2", "T", "B", NULL) == BLOODY_DESKTOP_ERR_FAILED, "nil center notify");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_ERR_FAILED, "nil center poll");
 }
 
 static void test_denial_recheck_restore_revoke_and_reset(void) {
@@ -1144,7 +1144,7 @@ static void test_denial_recheck_restore_revoke_and_reset(void) {
     c.grantOnRequest = NO;
 
     /* 1. Initial notify: NotDetermined -> requestAuthorization -> denied, 0 delivered. */
-    CHECK(post_note("n1", "T1", "B1", "S1") == BLOOD_DESKTOP_OK, "n1 queued");
+    CHECK(post_note("n1", "T1", "B1", "S1") == BLOODY_DESKTOP_OK, "n1 queued");
     CHECK(c.settingsCalls == 1 && c.requestAuthCalls == 0, "n1 checks settings first");
     CHECK(c.delegate != nil, "delegate attached on first notify");
     [c completeSettings];
@@ -1156,7 +1156,7 @@ static void test_denial_recheck_restore_revoke_and_reset(void) {
     CHECK(c.deliveredIds.count == 0, "n1 dropped on denial");
 
     /* 2. Subsequent notify while still denied: rechecks settings, does NOT re-prompt, 0 delivered. */
-    CHECK(post_note("n2", "T2", "B2", NULL) == BLOOD_DESKTOP_OK, "n2 queued");
+    CHECK(post_note("n2", "T2", "B2", NULL) == BLOODY_DESKTOP_OK, "n2 queued");
     CHECK(c.settingsCalls == 2 && c.requestAuthCalls == 1, "n2 rechecks settings without re-prompting");
     [c completeSettings];
     drain_main_queue();
@@ -1164,7 +1164,7 @@ static void test_denial_recheck_restore_revoke_and_reset(void) {
 
     /* 3. User restores permission (Denied -> Authorized): next notify rechecks and delivers n3 only. */
     c.status = UNAuthorizationStatusAuthorized;
-    CHECK(post_note("n3", "T3", "B3", "Sub3") == BLOOD_DESKTOP_OK, "n3 queued");
+    CHECK(post_note("n3", "T3", "B3", "Sub3") == BLOODY_DESKTOP_OK, "n3 queued");
     CHECK(c.settingsCalls == 3 && c.requestAuthCalls == 1, "n3 rechecks settings without re-prompting");
     [c completeSettings];
     drain_main_queue();
@@ -1176,7 +1176,7 @@ static void test_denial_recheck_restore_revoke_and_reset(void) {
 
     /* 4. User revokes permission (Authorized -> Denied): next notify does NOT deliver. */
     c.status = UNAuthorizationStatusDenied;
-    CHECK(post_note("n4", "T4", "B4", NULL) == BLOOD_DESKTOP_OK, "n4 queued");
+    CHECK(post_note("n4", "T4", "B4", NULL) == BLOODY_DESKTOP_OK, "n4 queued");
     CHECK(c.settingsCalls == 4 && c.requestAuthCalls == 1, "n4 rechecks settings");
     [c completeSettings];
     drain_main_queue();
@@ -1184,7 +1184,7 @@ static void test_denial_recheck_restore_revoke_and_reset(void) {
 
     /* 5. User restores to Provisional: delivers without re-prompting. */
     c.status = UNAuthorizationStatusProvisional;
-    CHECK(post_note("n5", "T5", "B5", NULL) == BLOOD_DESKTOP_OK, "n5 queued");
+    CHECK(post_note("n5", "T5", "B5", NULL) == BLOODY_DESKTOP_OK, "n5 queued");
     [c completeSettings];
     drain_main_queue();
     CHECK(c.requestAuthCalls == 1 && c.deliveredIds.count == 2, "n5 delivered under Provisional");
@@ -1193,7 +1193,7 @@ static void test_denial_recheck_restore_revoke_and_reset(void) {
     /* 6. Permission reset to NotDetermined: re-prompts once and delivers on grant. */
     c.status = UNAuthorizationStatusNotDetermined;
     c.grantOnRequest = YES;
-    CHECK(post_note("n6", "T6", "B6", NULL) == BLOOD_DESKTOP_OK, "n6 queued");
+    CHECK(post_note("n6", "T6", "B6", NULL) == BLOODY_DESKTOP_OK, "n6 queued");
     [c completeSettings];
     drain_main_queue();
     CHECK(c.requestAuthCalls == 2, "n6 re-prompts after reset");
@@ -1208,7 +1208,7 @@ static void test_duplicate_callbacks_errors_and_nil_settings(void) {
     c.errorOnRequest = YES;
 
     /* requestAuthorization error drops queued notifications and does not wedge state. */
-    CHECK(post_note("e1", "T", "B", NULL) == BLOOD_DESKTOP_OK, "e1 queued");
+    CHECK(post_note("e1", "T", "B", NULL) == BLOODY_DESKTOP_OK, "e1 queued");
     [c completeSettings];
     drain_main_queue();
     [c completeAuth];
@@ -1218,7 +1218,7 @@ static void test_duplicate_callbacks_errors_and_nil_settings(void) {
     /* nil settings drops queued notifications without crashing or wedging. */
     c.errorOnRequest = NO;
     c.returnNilSettings = YES;
-    CHECK(post_note("e2", "T", "B", NULL) == BLOOD_DESKTOP_OK, "e2 queued");
+    CHECK(post_note("e2", "T", "B", NULL) == BLOODY_DESKTOP_OK, "e2 queued");
     [c completeSettings];
     drain_main_queue();
     CHECK(c.deliveredIds.count == 0, "e2 dropped on nil settings");
@@ -1226,7 +1226,7 @@ static void test_duplicate_callbacks_errors_and_nil_settings(void) {
     /* Duplicate completion handler invocation is ignored (no double delivery or clobbering). */
     c.returnNilSettings = NO;
     c.status = UNAuthorizationStatusAuthorized;
-    CHECK(post_note("e3", "T", "B", NULL) == BLOOD_DESKTOP_OK, "e3 queued");
+    CHECK(post_note("e3", "T", "B", NULL) == BLOODY_DESKTOP_OK, "e3 queued");
     fake_settings_cb_t saved = c.pendingSettingsCb;
     c.pendingSettingsCb = nil;
     UNNotificationSettings *snap = [c currentSettingsSnapshot];
@@ -1235,7 +1235,7 @@ static void test_duplicate_callbacks_errors_and_nil_settings(void) {
     drain_main_queue();
     CHECK(c.deliveredIds.count == 1 && [c.deliveredIds[0] isEqualToString:@"e3"], "dup settings cb ignored");
     /* Stale callback invoked during a later in-flight cycle is also ignored. */
-    CHECK(post_note("e4", "T", "B", NULL) == BLOOD_DESKTOP_OK, "e4 queued");
+    CHECK(post_note("e4", "T", "B", NULL) == BLOODY_DESKTOP_OK, "e4 queued");
     saved(snap);
     drain_main_queue();
     CHECK(c.deliveredIds.count == 1, "stale settings cb from prior epoch ignored");
@@ -1247,7 +1247,7 @@ static void test_duplicate_callbacks_errors_and_nil_settings(void) {
     c = setup_bundled();
     c.status = UNAuthorizationStatusNotDetermined;
     c.grantOnRequest = YES;
-    CHECK(post_note("a1", "T", "B", NULL) == BLOOD_DESKTOP_OK, "a1 queued");
+    CHECK(post_note("a1", "T", "B", NULL) == BLOODY_DESKTOP_OK, "a1 queued");
     [c completeSettings];
     drain_main_queue();
     fake_auth_cb_t savedAuth = c.pendingAuthCb;
@@ -1259,7 +1259,7 @@ static void test_duplicate_callbacks_errors_and_nil_settings(void) {
     drain_main_queue();
     CHECK(c.deliveredIds.count == 1 && [c.deliveredIds[0] isEqualToString:@"a1"], "dup auth cb ignored");
 
-    CHECK(post_note("a2", "T", "B", NULL) == BLOOD_DESKTOP_OK, "a2 queued");
+    CHECK(post_note("a2", "T", "B", NULL) == BLOODY_DESKTOP_OK, "a2 queued");
     savedAuth(YES, nil);
     drain_main_queue();
     CHECK(c.deliveredIds.count == 1, "stale auth cb from prior epoch ignored");
@@ -1270,7 +1270,7 @@ static void test_duplicate_callbacks_errors_and_nil_settings(void) {
     /* Stale settings and auth callbacks fired across test_reset are ignored. */
     c = setup_bundled();
     c.status = UNAuthorizationStatusNotDetermined;
-    CHECK(post_note("pre", "T", "B", NULL) == BLOOD_DESKTOP_OK, "pre queued");
+    CHECK(post_note("pre", "T", "B", NULL) == BLOODY_DESKTOP_OK, "pre queued");
     fake_settings_cb_t preResetSettings = c.pendingSettingsCb;
     CHECK(preResetSettings != nil, "pre-reset settings cb");
     [c completeSettings];
@@ -1281,7 +1281,7 @@ static void test_duplicate_callbacks_errors_and_nil_settings(void) {
 
     FakeNotifCenter *c2 = setup_bundled();
     c2.status = UNAuthorizationStatusAuthorized;
-    CHECK(post_note("r1", "T", "B", NULL) == BLOOD_DESKTOP_OK, "r1 queued after reset");
+    CHECK(post_note("r1", "T", "B", NULL) == BLOODY_DESKTOP_OK, "r1 queued after reset");
     UNNotificationSettings *authSnap = [c2 currentSettingsSnapshot];
     preResetSettings(authSnap);
     preResetAuth(YES, nil);
@@ -1297,13 +1297,13 @@ static void test_pending_queue_coalescing_and_cap(void) {
     c.status = UNAuthorizationStatusNotDetermined;
     c.grantOnRequest = YES;
 
-    CHECK(post_note("q0", "T", "B", NULL) == BLOOD_DESKTOP_OK, "q0 queued");
-    CHECK(post_note("q1", "T", "B", NULL) == BLOOD_DESKTOP_OK, "q1 queued during settings");
+    CHECK(post_note("q0", "T", "B", NULL) == BLOODY_DESKTOP_OK, "q0 queued");
+    CHECK(post_note("q1", "T", "B", NULL) == BLOODY_DESKTOP_OK, "q1 queued during settings");
     CHECK(c.settingsCalls == 1, "coalesced into one settings check");
     [c completeSettings];
     drain_main_queue();
     CHECK(c.requestAuthCalls == 1, "prompt started");
-    CHECK(post_note("q2", "T", "B", NULL) == BLOOD_DESKTOP_OK, "q2 queued during prompt");
+    CHECK(post_note("q2", "T", "B", NULL) == BLOODY_DESKTOP_OK, "q2 queued during prompt");
     [c completeAuth];
     drain_main_queue();
     CHECK(c.deliveredIds.count == 3, "all three coalesced notifications delivered");
@@ -1317,7 +1317,7 @@ static void test_pending_queue_coalescing_and_cap(void) {
     for (int i = 0; i < 67; i++) {
         char idbuf[16];
         snprintf(idbuf, sizeof(idbuf), "b%d", i);
-        CHECK(post_note(idbuf, "T", "B", NULL) == BLOOD_DESKTOP_OK, "burst queued");
+        CHECK(post_note(idbuf, "T", "B", NULL) == BLOODY_DESKTOP_OK, "burst queued");
     }
     CHECK(c.settingsCalls == 2, "burst uses single settings check");
     [c completeSettings];
@@ -1340,7 +1340,7 @@ static void test_callback_threading_modes_and_exceptions(void) {
         c.status = UNAuthorizationStatusNotDetermined;
         c.grantOnRequest = NO;
 
-        CHECK(post_note("m1", "T", "B", NULL) == BLOOD_DESKTOP_OK, "mode m1");
+        CHECK(post_note("m1", "T", "B", NULL) == BLOODY_DESKTOP_OK, "mode m1");
         pump_main_until(^BOOL { return c.status == UNAuthorizationStatusDenied && c.requestAuthCalls == 1; },
                         2.0, "mode denial");
         CHECK(dispatch_group_wait(c.bgGroup, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0,
@@ -1350,7 +1350,7 @@ static void test_callback_threading_modes_and_exceptions(void) {
         CHECK(c.deliveredIds.count == 0, "mode denial delivered 0");
 
         c.status = UNAuthorizationStatusAuthorized;
-        CHECK(post_note("m2", "T", "B", NULL) == BLOOD_DESKTOP_OK, "mode m2");
+        CHECK(post_note("m2", "T", "B", NULL) == BLOODY_DESKTOP_OK, "mode m2");
         pump_main_until(^BOOL { return c.deliveredIds.count == 1; }, 2.0, "mode restore");
         CHECK([c.deliveredIds[0] isEqualToString:@"m2"], "mode restore delivered m2");
     }
@@ -1358,12 +1358,12 @@ static void test_callback_threading_modes_and_exceptions(void) {
     /* Exceptions in getSettings, requestAuth, and addRequest must not crash or wedge. */
     FakeNotifCenter *c = setup_bundled();
     c.throwOnGetSettings = YES;
-    CHECK(post_note("x1", "T", "B", NULL) == BLOOD_DESKTOP_ERR_FAILED, "getSettings throw returns FAILED");
+    CHECK(post_note("x1", "T", "B", NULL) == BLOODY_DESKTOP_ERR_FAILED, "getSettings throw returns FAILED");
     c.throwOnGetSettings = NO;
 
     c.status = UNAuthorizationStatusNotDetermined;
     c.throwOnRequestAuth = YES;
-    CHECK(post_note("x2", "T", "B", NULL) == BLOOD_DESKTOP_OK, "x2 queued");
+    CHECK(post_note("x2", "T", "B", NULL) == BLOODY_DESKTOP_OK, "x2 queued");
     [c completeSettings];
     drain_main_queue();
     c.throwOnRequestAuth = NO;
@@ -1371,12 +1371,12 @@ static void test_callback_threading_modes_and_exceptions(void) {
 
     c.status = UNAuthorizationStatusAuthorized;
     c.throwOnAddRequest = YES;
-    CHECK(post_note("x3", "T", "B", NULL) == BLOOD_DESKTOP_OK, "x3 queued");
+    CHECK(post_note("x3", "T", "B", NULL) == BLOODY_DESKTOP_OK, "x3 queued");
     [c completeSettings];
     drain_main_queue();
     c.throwOnAddRequest = NO;
 
-    CHECK(post_note("x4", "T", "B", NULL) == BLOOD_DESKTOP_OK, "x4 queued after recovery");
+    CHECK(post_note("x4", "T", "B", NULL) == BLOODY_DESKTOP_OK, "x4 queued after recovery");
     [c completeSettings];
     drain_main_queue();
     CHECK(c.deliveredIds.count == 1 && [c.deliveredIds[0] isEqualToString:@"x4"], "recovered cleanly");
@@ -1386,7 +1386,7 @@ static void test_off_main_poll_sync_and_cold_start_click(void) {
     /* 1. Off-main poll with no NSApp fails fast with ERR_NO_APP without pumping main queue. */
     FakeNotifCenter *c = setup_bundled();
     bloody_ui_desktop_test_set_has_app(0);
-    __block int32_t noAppRc = BLOOD_DESKTOP_OK;
+    __block int32_t noAppRc = BLOODY_DESKTOP_OK;
     __block NSString *noAppId = nil;
     dispatch_semaphore_t noAppDone = dispatch_semaphore_create(0);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
@@ -1395,7 +1395,7 @@ static void test_off_main_poll_sync_and_cold_start_click(void) {
     });
     long waited = dispatch_semaphore_wait(noAppDone, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
     CHECK(waited == 0, "off-main poll without NSApp must not block");
-    CHECK(noAppRc == BLOOD_DESKTOP_ERR_NO_APP && noAppId == nil, "off-main poll without NSApp returns NO_APP");
+    CHECK(noAppRc == BLOODY_DESKTOP_ERR_NO_APP && noAppId == nil, "off-main poll without NSApp returns NO_APP");
     CHECK(c.delegate == nil, "delegate still nil when NSApp absent");
 
     /* 2. Two concurrent off-main polls with NSApp block until main queue installs delegate,
@@ -1445,7 +1445,7 @@ static void test_off_main_poll_sync_and_cold_start_click(void) {
                atomic_load_explicit(&done1, memory_order_acquire);
     }, 2.0, "concurrent off-main polls");
 
-    CHECK(rc0 == BLOOD_DESKTOP_OK && rc1 == BLOOD_DESKTOP_OK, "both polls succeeded");
+    CHECK(rc0 == BLOODY_DESKTOP_OK && rc1 == BLOODY_DESKTOP_OK, "both polls succeeded");
     CHECK(atomic_load_explicit(&sawDel0, memory_order_acquire), "worker 0 saw installed delegate");
     CHECK(atomic_load_explicit(&sawDel1, memory_order_acquire), "worker 1 saw installed delegate");
     CHECK(c.delegate != nil && c.setDelegateCalls == 1, "delegate installed exactly once");
@@ -1466,7 +1466,7 @@ static void test_off_main_poll_sync_and_cold_start_click(void) {
     });
     waited = dispatch_semaphore_wait(warmDone, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
     CHECK(waited == 0, "post-install off-main poll must not require main queue");
-    CHECK(warmRc == BLOOD_DESKTOP_OK && [warmId isEqualToString:@"warm-click"], "warm click received");
+    CHECK(warmRc == BLOODY_DESKTOP_OK && [warmId isEqualToString:@"warm-click"], "warm click received");
 }
 
 static void test_delegate_replacement_refusal_and_click_fifo(void) {
@@ -1475,29 +1475,29 @@ static void test_delegate_replacement_refusal_and_click_fifo(void) {
     DummyPriorDelegate *prior = [[DummyPriorDelegate alloc] init];
     c.delegate = prior;
     int32_t rc = 0;
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_OK, "on-main poll attaches delegate");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_OK, "on-main poll attaches delegate");
     CHECK(c.delegate != nil && c.delegate != prior, "prior delegate replaced");
 
     /* Dismiss action ignored; regular clicks follow FIFO and cap 64 drop-oldest. */
     [c simulateClick:@"dismissed" action:UNNotificationDismissActionIdentifier];
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_OK, "dismiss action ignored");
-    for (int i = 0; i < (int)BLOOD_DESKTOP_NOTIF_CLICK_CAP + 2; i++) {
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_OK, "dismiss action ignored");
+    for (int i = 0; i < (int)BLOODY_DESKTOP_NOTIF_CLICK_CAP + 2; i++) {
         [c simulateClick:[NSString stringWithFormat:@"c%d", i]
                   action:UNNotificationDefaultActionIdentifier];
     }
-    for (int i = 2; i < (int)BLOOD_DESKTOP_NOTIF_CLICK_CAP + 2; i++) {
+    for (int i = 2; i < (int)BLOODY_DESKTOP_NOTIF_CLICK_CAP + 2; i++) {
         NSString *got = poll_click_string(&rc);
-        CHECK(rc == BLOOD_DESKTOP_OK, "fifo poll ok");
+        CHECK(rc == BLOODY_DESKTOP_OK, "fifo poll ok");
         NSString *expected = [NSString stringWithFormat:@"c%d", i];
         CHECK([got isEqualToString:expected], "fifo order and drop-oldest");
     }
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_OK, "fifo drained");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_OK, "fifo drained");
 
     /* Delegate refusal returns ERR_FAILED on-main and off-main. */
     c = setup_bundled();
     c.rejectDelegate = YES;
     bloody_ui_desktop_test_set_has_app(1);
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_ERR_FAILED, "refused delegate on-main");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_ERR_FAILED, "refused delegate on-main");
 
     __block _Atomic bool refDone = false;
     __block int32_t refRc = 0;
@@ -1506,14 +1506,14 @@ static void test_delegate_replacement_refusal_and_click_fifo(void) {
         atomic_store_explicit(&refDone, true, memory_order_release);
     });
     pump_main_until(^BOOL { return atomic_load_explicit(&refDone, memory_order_acquire); }, 2.0, "refused off-main");
-    CHECK(refRc == BLOOD_DESKTOP_ERR_FAILED, "refused delegate off-main");
+    CHECK(refRc == BLOODY_DESKTOP_ERR_FAILED, "refused delegate off-main");
 
     /* setDelegate throwing returns ERR_FAILED without crashing. */
     c = setup_bundled();
     c.throwOnSetDelegate = YES;
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_ERR_FAILED, "setDelegate throw on-main");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_ERR_FAILED, "setDelegate throw on-main");
     c.throwOnSetDelegate = NO;
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_OK, "setDelegate recovers");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_OK, "setDelegate recovers");
 
     /* Off-main notify validates and queues asynchronously. */
     c = setup_bundled();
@@ -1528,7 +1528,7 @@ static void test_delegate_replacement_refusal_and_click_fifo(void) {
     pump_main_until(^BOOL {
         return atomic_load_explicit(&notifyDone, memory_order_acquire) && c.deliveredIds.count == 1;
     }, 2.0, "off-main notify");
-    CHECK(notifyRc == BLOOD_DESKTOP_OK && [c.deliveredIds[0] isEqualToString:@"bg1"], "off-main notify delivered");
+    CHECK(notifyRc == BLOODY_DESKTOP_OK && [c.deliveredIds[0] isEqualToString:@"bg1"], "off-main notify delivered");
 }
 
 static void test_off_main_poll_bounded_timeout_and_coalesced_retry(void) {
@@ -1537,7 +1537,7 @@ static void test_off_main_poll_bounded_timeout_and_coalesced_retry(void) {
     bloody_ui_desktop_test_set_delegate_install_timeout_ns(50 * (int64_t)NSEC_PER_MSEC);
 
     /* Main thread blocks joining the worker without pumping the main queue (deadlock repro). */
-    __block int32_t rc = BLOOD_DESKTOP_OK;
+    __block int32_t rc = BLOODY_DESKTOP_OK;
     __block NSString *ident = nil;
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
     uint64_t t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
@@ -1548,7 +1548,7 @@ static void test_off_main_poll_bounded_timeout_and_coalesced_retry(void) {
     long waited = dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
     double elapsed = (double)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - t0) / (double)NSEC_PER_SEC;
     CHECK(waited == 0, "off-main poll must return after bounded timeout without deadlock");
-    CHECK(rc == BLOOD_DESKTOP_ERR_FAILED && ident == nil, "timed-out cold poll returns ERR_FAILED");
+    CHECK(rc == BLOODY_DESKTOP_ERR_FAILED && ident == nil, "timed-out cold poll returns ERR_FAILED");
     CHECK(elapsed >= 0.02, "timeout must wait near the configured 50 ms bound");
     CHECK(elapsed < 1.5, "timeout must stay bounded");
     CHECK(c.delegate == nil, "delegate remains uninstalled while main queue is unpumped");
@@ -1560,8 +1560,8 @@ static void test_off_main_poll_bounded_timeout_and_coalesced_retry(void) {
     __block int failedCount = 0;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
         for (int i = 0; i < 50; i++) {
-            int32_t r = BLOOD_DESKTOP_OK;
-            if (poll_click_string(&r) == nil && r == BLOOD_DESKTOP_ERR_FAILED) {
+            int32_t r = BLOODY_DESKTOP_OK;
+            if (poll_click_string(&r) == nil && r == BLOODY_DESKTOP_ERR_FAILED) {
                 failedCount += 1;
             }
         }
@@ -1586,7 +1586,7 @@ static void test_off_main_poll_bounded_timeout_and_coalesced_retry(void) {
     });
     CHECK(dispatch_semaphore_wait(okDone, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0,
           "post-install off-main poll must not block");
-    CHECK(okRc == BLOOD_DESKTOP_OK, "post-install off-main poll returns OK");
+    CHECK(okRc == BLOODY_DESKTOP_OK, "post-install off-main poll returns OK");
     CHECK(bloody_ui_desktop_test_delegate_install_dispatches() == 1u, "no extra dispatch after install");
 
     /* A stale queued install block drained after test_reset must be a safe no-op. */
@@ -1601,7 +1601,7 @@ static void test_off_main_poll_bounded_timeout_and_coalesced_retry(void) {
     });
     CHECK(dispatch_semaphore_wait(staleDone, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0,
           "stale timeout poll returned");
-    CHECK(staleRc == BLOOD_DESKTOP_ERR_FAILED, "stale timeout poll returns ERR_FAILED");
+    CHECK(staleRc == BLOODY_DESKTOP_ERR_FAILED, "stale timeout poll returns ERR_FAILED");
     CHECK(bloody_ui_desktop_test_delegate_install_dispatches() == 1u, "stale timeout dispatched once");
     FakeNotifCenter *c2 = setup_bundled();
     drain_main_queue();
@@ -1614,81 +1614,81 @@ static void test_warm_to_failed_clears_installed_flag(void) {
     FakeNotifCenter *c = setup_bundled();
     bloody_ui_desktop_test_set_has_app(1);
     int32_t rc = 0;
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_OK, "warm install succeeded");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_OK, "warm install succeeded");
     CHECK(c.delegate != nil, "delegate attached");
 
     bloody_ui_desktop_test_set_notification_center(nil);
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_ERR_FAILED, "on-main poll fails when center nil");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_ERR_FAILED, "on-main poll fails when center nil");
 
     __block _Atomic bool done = false;
-    __block int32_t offRc = BLOOD_DESKTOP_OK;
+    __block int32_t offRc = BLOODY_DESKTOP_OK;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
         (void)poll_click_string(&offRc);
         atomic_store_explicit(&done, true, memory_order_release);
     });
     pump_main_until(^BOOL { return atomic_load_explicit(&done, memory_order_acquire); }, 2.0, "warm-to-nil off-main");
-    CHECK(offRc == BLOOD_DESKTOP_ERR_FAILED, "off-main poll must not return stale OK after nil center");
+    CHECK(offRc == BLOODY_DESKTOP_ERR_FAILED, "off-main poll must not return stale OK after nil center");
 
     /* 2. center.delegate getter throws after a prior successful install. */
     c = setup_bundled();
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_OK, "warm install 2 succeeded");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_OK, "warm install 2 succeeded");
     c.throwOnGetDelegate = YES;
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_ERR_FAILED, "on-main poll fails on getter throw");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_ERR_FAILED, "on-main poll fails on getter throw");
     bloody_ui_desktop_test_set_has_app(0);
     dispatch_semaphore_t noAppDone = dispatch_semaphore_create(0);
-    __block int32_t noAppRc = BLOOD_DESKTOP_OK;
+    __block int32_t noAppRc = BLOODY_DESKTOP_OK;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
         (void)poll_click_string(&noAppRc);
         dispatch_semaphore_signal(noAppDone);
     });
     CHECK(dispatch_semaphore_wait(noAppDone, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0,
           "off-main no-app poll returned");
-    CHECK(noAppRc == BLOOD_DESKTOP_ERR_NO_APP, "installed flag cleared on getter throw");
+    CHECK(noAppRc == BLOODY_DESKTOP_ERR_NO_APP, "installed flag cleared on getter throw");
     c.throwOnGetDelegate = NO;
 
     /* 3. notify(), deliver(), and NotDetermined callback clear installed flag on nil center. */
     c = setup_bundled();
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_OK, "warm install 3 succeeded");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_OK, "warm install 3 succeeded");
     bloody_ui_desktop_test_set_notification_center(nil);
-    CHECK(post_note("wn1", "T", "B", NULL) == BLOOD_DESKTOP_ERR_FAILED, "notify fails on nil center");
+    CHECK(post_note("wn1", "T", "B", NULL) == BLOODY_DESKTOP_ERR_FAILED, "notify fails on nil center");
     bloody_ui_desktop_test_set_has_app(0);
-    CHECK(off_main_poll_rc_no_pump() == BLOOD_DESKTOP_ERR_NO_APP, "notify nil cleared installed flag");
+    CHECK(off_main_poll_rc_no_pump() == BLOODY_DESKTOP_ERR_NO_APP, "notify nil cleared installed flag");
 
     c = setup_bundled();
     c.status = UNAuthorizationStatusAuthorized;
-    CHECK(post_note("wn2", "T", "B", NULL) == BLOOD_DESKTOP_OK, "wn2 queued");
+    CHECK(post_note("wn2", "T", "B", NULL) == BLOODY_DESKTOP_OK, "wn2 queued");
     bloody_ui_desktop_test_set_notification_center(nil);
     [c completeSettings];
     drain_main_queue();
     bloody_ui_desktop_test_set_has_app(0);
-    CHECK(off_main_poll_rc_no_pump() == BLOOD_DESKTOP_ERR_NO_APP, "deliver nil cleared installed flag");
+    CHECK(off_main_poll_rc_no_pump() == BLOODY_DESKTOP_ERR_NO_APP, "deliver nil cleared installed flag");
 
     c = setup_bundled();
     c.status = UNAuthorizationStatusNotDetermined;
-    CHECK(post_note("wn3", "T", "B", NULL) == BLOOD_DESKTOP_OK, "wn3 queued");
+    CHECK(post_note("wn3", "T", "B", NULL) == BLOODY_DESKTOP_OK, "wn3 queued");
     bloody_ui_desktop_test_set_notification_center(nil);
     [c completeSettings];
     drain_main_queue();
     bloody_ui_desktop_test_set_has_app(0);
-    CHECK(off_main_poll_rc_no_pump() == BLOOD_DESKTOP_ERR_NO_APP, "NotDetermined nil cleared installed flag");
+    CHECK(off_main_poll_rc_no_pump() == BLOODY_DESKTOP_ERR_NO_APP, "NotDetermined nil cleared installed flag");
 
     /* 4. center.delegate cleared + getter throws during main-thread notify must clear installed flag
      * so a subsequent worker poll does not return stale OK without reinstalling the delegate. */
     c = setup_bundled();
     bloody_ui_desktop_test_set_has_app(1);
-    CHECK(poll_click_string(&rc) == nil && rc == BLOOD_DESKTOP_OK, "warm install 4 succeeded");
+    CHECK(poll_click_string(&rc) == nil && rc == BLOODY_DESKTOP_OK, "warm install 4 succeeded");
     c.delegate = nil;
     c.throwOnGetDelegate = YES;
-    CHECK(post_note("wn4", "T", "B", NULL) == BLOOD_DESKTOP_ERR_FAILED, "notify fails on getter throw");
+    CHECK(post_note("wn4", "T", "B", NULL) == BLOODY_DESKTOP_ERR_FAILED, "notify fails on getter throw");
     c.throwOnGetDelegate = NO;
     __block _Atomic bool done4 = false;
-    __block int32_t offRc4 = BLOOD_DESKTOP_ERR_FAILED;
+    __block int32_t offRc4 = BLOODY_DESKTOP_ERR_FAILED;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
         (void)poll_click_string(&offRc4);
         atomic_store_explicit(&done4, true, memory_order_release);
     });
     pump_main_until(^BOOL { return atomic_load_explicit(&done4, memory_order_acquire); }, 2.0, "worker reinstall after notify throw");
-    CHECK(offRc4 == BLOOD_DESKTOP_OK, "worker poll succeeds after reinstalling delegate");
+    CHECK(offRc4 == BLOODY_DESKTOP_OK, "worker poll succeeds after reinstalling delegate");
     CHECK(c.delegate != nil, "delegate reinstalled by worker poll after notify getter throw");
 }
 
@@ -1708,18 +1708,18 @@ static void test_reveal_file_and_dismiss_notification(void) {
     /* Reveal validation (rejected before checking NSApp). */
     const uint8_t nulPath[] = { '/', 't', 0u, 'a' };
     const uint8_t badUtf8[] = { '/', 0xffu };
-    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"", 0) == BLOOD_DESKTOP_ERR_INVALID_ARG, "reveal empty");
-    CHECK(bloody_ui_desktop_reveal_file(NULL, 0) == BLOOD_DESKTOP_ERR_INVALID_ARG, "reveal NULL 0");
-    CHECK(bloody_ui_desktop_reveal_file(NULL, 4) == BLOOD_DESKTOP_ERR_INVALID_ARG, "reveal NULL nonzero");
-    CHECK(bloody_ui_desktop_reveal_file(nulPath, sizeof(nulPath)) == BLOOD_DESKTOP_ERR_INVALID_ARG, "reveal NUL");
-    CHECK(bloody_ui_desktop_reveal_file(badUtf8, sizeof(badUtf8)) == BLOOD_DESKTOP_ERR_INVALID_ARG, "reveal bad UTF-8");
-    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"/a", BLOOD_DESKTOP_MAX_INPUT_BYTES + 1u) == BLOOD_DESKTOP_ERR_INVALID_ARG, "reveal over cap");
-    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"rel/path", 8) == BLOOD_DESKTOP_ERR_INVALID_ARG, "reveal relative");
-    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"C:\\foo", 6) == BLOOD_DESKTOP_ERR_INVALID_ARG, "reveal windows path");
-    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"\\foo", 4) == BLOOD_DESKTOP_ERR_INVALID_ARG, "reveal backslash");
+    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"", 0) == BLOODY_DESKTOP_ERR_INVALID_ARG, "reveal empty");
+    CHECK(bloody_ui_desktop_reveal_file(NULL, 0) == BLOODY_DESKTOP_ERR_INVALID_ARG, "reveal NULL 0");
+    CHECK(bloody_ui_desktop_reveal_file(NULL, 4) == BLOODY_DESKTOP_ERR_INVALID_ARG, "reveal NULL nonzero");
+    CHECK(bloody_ui_desktop_reveal_file(nulPath, sizeof(nulPath)) == BLOODY_DESKTOP_ERR_INVALID_ARG, "reveal NUL");
+    CHECK(bloody_ui_desktop_reveal_file(badUtf8, sizeof(badUtf8)) == BLOODY_DESKTOP_ERR_INVALID_ARG, "reveal bad UTF-8");
+    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"/a", BLOODY_DESKTOP_MAX_INPUT_BYTES + 1u) == BLOODY_DESKTOP_ERR_INVALID_ARG, "reveal over cap");
+    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"rel/path", 8) == BLOODY_DESKTOP_ERR_INVALID_ARG, "reveal relative");
+    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"C:\\foo", 6) == BLOODY_DESKTOP_ERR_INVALID_ARG, "reveal windows path");
+    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"\\foo", 4) == BLOODY_DESKTOP_ERR_INVALID_ARG, "reveal backslash");
 
     /* Headless NO_APP on both main and background threads. */
-    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"/tmp", 4) == BLOOD_DESKTOP_ERR_NO_APP, "reveal main NO_APP");
+    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)"/tmp", 4) == BLOODY_DESKTOP_ERR_NO_APP, "reveal main NO_APP");
     __block int32_t bgNoApp = 0;
     dispatch_semaphore_t semNoApp = dispatch_semaphore_create(0);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
@@ -1727,13 +1727,13 @@ static void test_reveal_file_and_dismiss_notification(void) {
         dispatch_semaphore_signal(semNoApp);
     });
     CHECK(dispatch_semaphore_wait(semNoApp, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0, "bg reveal NO_APP returned");
-    CHECK(bgNoApp == BLOOD_DESKTOP_ERR_NO_APP, "reveal bg NO_APP");
+    CHECK(bgNoApp == BLOODY_DESKTOP_ERR_NO_APP, "reveal bg NO_APP");
     CHECK(revealed.count == 0, "rejected/headless reveal must not invoke revealer");
 
     /* With active app: missing fails, existing succeeds, throwing fails, off-main dispatches to main. */
     bloody_ui_desktop_test_set_has_app(1);
     const char *missing = "/nonexistent-bloody-ui-desktop-reveal-test-path";
-    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)missing, strlen(missing)) == BLOOD_DESKTOP_ERR_FAILED, "reveal missing");
+    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)missing, strlen(missing)) == BLOODY_DESKTOP_ERR_FAILED, "reveal missing");
     CHECK(revealed.count == 0, "missing path must not invoke revealer");
 
     char tmpl[] = "/tmp/bloody_desktop_reveal_XXXXXX";
@@ -1742,11 +1742,11 @@ static void test_reveal_file_and_dismiss_notification(void) {
     close(fd);
     NSString *tmpStr = [NSString stringWithUTF8String:tmpl];
 
-    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)tmpl, strlen(tmpl)) == BLOOD_DESKTOP_OK, "reveal existing");
+    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)tmpl, strlen(tmpl)) == BLOODY_DESKTOP_OK, "reveal existing");
     CHECK(revealed.count == 1 && [revealed[0] isEqualToString:tmpStr], "reveal passed exact path");
 
     throwOnReveal = YES;
-    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)tmpl, strlen(tmpl)) == BLOOD_DESKTOP_ERR_FAILED, "reveal throw");
+    CHECK(bloody_ui_desktop_reveal_file((const uint8_t *)tmpl, strlen(tmpl)) == BLOODY_DESKTOP_ERR_FAILED, "reveal throw");
     throwOnReveal = NO;
 
     [revealed removeAllObjects];
@@ -1759,32 +1759,32 @@ static void test_reveal_file_and_dismiss_notification(void) {
         dispatch_semaphore_signal(semRev);
     });
     CHECK(dispatch_semaphore_wait(semRev, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0, "bg reveal returned");
-    CHECK(bgReveal == BLOOD_DESKTOP_OK, "bg reveal OK once queued");
+    CHECK(bgReveal == BLOODY_DESKTOP_OK, "bg reveal OK once queued");
     drain_main_queue();
     CHECK(revealed.count == 1 && [revealed[0] isEqualToString:tmpStr], "bg reveal ran on main");
     unlink(tmpl);
 
     /* Dismiss notification validation and bundle/center guards. */
     bloody_ui_desktop_test_reset();
-    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"", 0) == BLOOD_DESKTOP_ERR_INVALID_ARG, "dismiss empty");
-    CHECK(bloody_ui_desktop_dismiss_notification(NULL, 0) == BLOOD_DESKTOP_ERR_INVALID_ARG, "dismiss NULL 0");
-    CHECK(bloody_ui_desktop_dismiss_notification(NULL, 2) == BLOOD_DESKTOP_ERR_INVALID_ARG, "dismiss NULL nonzero");
-    CHECK(bloody_ui_desktop_dismiss_notification(nulPath, sizeof(nulPath)) == BLOOD_DESKTOP_ERR_INVALID_ARG, "dismiss NUL");
-    CHECK(bloody_ui_desktop_dismiss_notification(badUtf8, sizeof(badUtf8)) == BLOOD_DESKTOP_ERR_INVALID_ARG, "dismiss bad UTF-8");
-    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"a", BLOOD_DESKTOP_MAX_INPUT_BYTES + 1u) == BLOOD_DESKTOP_ERR_INVALID_ARG, "dismiss over cap");
-    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"d1", 2) == BLOOD_DESKTOP_ERR_NO_BUNDLE, "dismiss unbundled");
+    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"", 0) == BLOODY_DESKTOP_ERR_INVALID_ARG, "dismiss empty");
+    CHECK(bloody_ui_desktop_dismiss_notification(NULL, 0) == BLOODY_DESKTOP_ERR_INVALID_ARG, "dismiss NULL 0");
+    CHECK(bloody_ui_desktop_dismiss_notification(NULL, 2) == BLOODY_DESKTOP_ERR_INVALID_ARG, "dismiss NULL nonzero");
+    CHECK(bloody_ui_desktop_dismiss_notification(nulPath, sizeof(nulPath)) == BLOODY_DESKTOP_ERR_INVALID_ARG, "dismiss NUL");
+    CHECK(bloody_ui_desktop_dismiss_notification(badUtf8, sizeof(badUtf8)) == BLOODY_DESKTOP_ERR_INVALID_ARG, "dismiss bad UTF-8");
+    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"a", BLOODY_DESKTOP_MAX_INPUT_BYTES + 1u) == BLOODY_DESKTOP_ERR_INVALID_ARG, "dismiss over cap");
+    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"d1", 2) == BLOODY_DESKTOP_ERR_NO_BUNDLE, "dismiss unbundled");
 
     bloody_ui_desktop_test_set_has_bundle(1);
     bloody_ui_desktop_test_set_notification_center(nil);
-    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"d1", 2) == BLOOD_DESKTOP_ERR_FAILED, "dismiss nil center");
+    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"d1", 2) == BLOODY_DESKTOP_ERR_FAILED, "dismiss nil center");
 
     /* Pending queue filtering + UNUserNotificationCenter removal. */
     FakeNotifCenter *c = setup_bundled();
     c.status = UNAuthorizationStatusAuthorized;
-    CHECK(post_note("d1", "T1", "B1", NULL) == BLOOD_DESKTOP_OK, "post d1 first");
-    CHECK(post_note("d2", "T2", "B2", NULL) == BLOOD_DESKTOP_OK, "post d2");
-    CHECK(post_note("d1", "T1b", "B1b", NULL) == BLOOD_DESKTOP_OK, "post d1 dup");
-    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"d1", 2) == BLOOD_DESKTOP_OK, "dismiss d1");
+    CHECK(post_note("d1", "T1", "B1", NULL) == BLOODY_DESKTOP_OK, "post d1 first");
+    CHECK(post_note("d2", "T2", "B2", NULL) == BLOODY_DESKTOP_OK, "post d2");
+    CHECK(post_note("d1", "T1b", "B1b", NULL) == BLOODY_DESKTOP_OK, "post d1 dup");
+    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"d1", 2) == BLOODY_DESKTOP_OK, "dismiss d1");
     [c completeSettings];
     drain_main_queue();
     CHECK(c.deliveredIds.count == 1 && [c.deliveredIds[0] isEqualToString:@"d2"], "only d2 delivered after dismissing d1");
@@ -1792,12 +1792,12 @@ static void test_reveal_file_and_dismiss_notification(void) {
     CHECK([c.removedDeliveredIds isEqualToArray:@[@"d1"]], "removedDeliveredIds has d1");
 
     /* Dismiss already-delivered id and verify throw still filters pending queue. */
-    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"d2", 2) == BLOOD_DESKTOP_OK, "dismiss d2");
+    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"d2", 2) == BLOODY_DESKTOP_OK, "dismiss d2");
     CHECK(([c.removedDeliveredIds isEqualToArray:@[@"d1", @"d2"]]), "removedDeliveredIds has d1 and d2");
 
-    CHECK(post_note("d3", "T3", "B3", NULL) == BLOOD_DESKTOP_OK, "post d3");
+    CHECK(post_note("d3", "T3", "B3", NULL) == BLOODY_DESKTOP_OK, "post d3");
     c.throwOnRemove = YES;
-    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"d3", 2) == BLOOD_DESKTOP_ERR_FAILED, "dismiss throw");
+    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"d3", 2) == BLOODY_DESKTOP_ERR_FAILED, "dismiss throw");
     c.throwOnRemove = NO;
     [c completeSettings];
     drain_main_queue();
@@ -1807,14 +1807,14 @@ static void test_reveal_file_and_dismiss_notification(void) {
     FakeNotifCenter *c2 = setup_bundled();
     c2.status = UNAuthorizationStatusNotDetermined;
     c2.grantOnRequest = YES;
-    CHECK(post_note("only", "T", "B", NULL) == BLOOD_DESKTOP_OK, "post only while NotDetermined");
+    CHECK(post_note("only", "T", "B", NULL) == BLOODY_DESKTOP_OK, "post only while NotDetermined");
     CHECK(c2.settingsCalls == 1 && c2.requestAuthCalls == 0, "only started settings check");
-    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"only", 4) == BLOOD_DESKTOP_OK, "dismiss only");
+    CHECK(bloody_ui_desktop_dismiss_notification((const uint8_t *)"only", 4) == BLOODY_DESKTOP_OK, "dismiss only");
     [c2 completeSettings];
     drain_main_queue();
     CHECK(c2.requestAuthCalls == 0, "dismissing all queued notifications skips auth prompt");
     CHECK(c2.deliveredIds.count == 0, "no notification delivered after dismiss");
-    CHECK(post_note("after", "T2", "B2", NULL) == BLOOD_DESKTOP_OK, "post after skipped prompt");
+    CHECK(post_note("after", "T2", "B2", NULL) == BLOODY_DESKTOP_OK, "post after skipped prompt");
     CHECK(c2.settingsCalls == 2 && c2.requestAuthCalls == 0, "subsequent notify starts fresh settings check");
     [c2 completeSettings];
     drain_main_queue();
@@ -1834,7 +1834,7 @@ static void test_reveal_file_and_dismiss_notification(void) {
         dispatch_semaphore_signal(semDis);
     });
     CHECK(dispatch_semaphore_wait(semDis, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0, "bg dismiss returned");
-    CHECK(bgDismiss == BLOOD_DESKTOP_OK, "bg dismiss OK once queued");
+    CHECK(bgDismiss == BLOODY_DESKTOP_OK, "bg dismiss OK once queued");
     drain_main_queue();
     CHECK([c.removedPendingIds.lastObject isEqualToString:@"d4"], "bg dismiss removed pending on main");
     CHECK([c.removedDeliveredIds.lastObject isEqualToString:@"d4"], "bg dismiss removed delivered on main");

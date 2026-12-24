@@ -4,7 +4,7 @@
 #
 # Usage:
 #   ./tools/verify/windows-abi/emit_ir_cross.sh [OUT_DIR] [TARGET]
-#   TARGET=aarch64-pc-windows-msvc BLOOD=/path/to/bloody BDC_STD_STORE=/path/to/std-store \
+#   TARGET=aarch64-pc-windows-msvc BLOOD=/path/to/bdc BDC_STD_STORE=/path/to/std-store \
 #       ./tools/verify/windows-abi/emit_ir_cross.sh /tmp/win-m1-out
 set -euo pipefail
 
@@ -18,16 +18,16 @@ case "$TARGET" in
         exit 1
         ;;
 esac
-BLOOD="${BLOOD:-$(command -v bdc || true)}"
-if [[ -z "$BLOOD" && -x "$HOME/.local/bin/bloody" ]]; then
-    BLOOD="$HOME/.local/bin/bloody"
+BDC_BIN="${BDC_BIN:-$(command -v bdc || true)}"
+if [[ -z "$BDC_BIN" && -x "$HOME/.local/bin/bdc" ]]; then
+    BDC_BIN="$HOME/.local/bin/bdc"
 fi
-if [[ -z "$BLOOD" || ! -x "$BLOOD" ]]; then
-    echo "error: could not find bloody binary (set BLOOD=/path/to/bloody)" >&2
+if [[ -z "$BDC_BIN" || ! -x "$BDC_BIN" ]]; then
+    echo "error: could not find bdc binary (set BDC_BIN=/path/to/bdc)" >&2
     exit 1
 fi
 
-echo "==> Bloody binary: $BLOOD ($("$BLOOD" --version))"
+echo "==> Bloody binary: $BDC_BIN ($("$BDC_BIN" --version))"
 if [[ -n "${BDC_STD_STORE:-}" ]]; then
     echo "==> std-store:    $BDC_STD_STORE"
 fi
@@ -47,13 +47,13 @@ rm -rf "$STAGE_DIR/exe/.bdc" "$STAGE_DIR/dll/.bdc"
 # 1. Verify win_m1_exe (load, check, lint, emit Win64 LLVM IR).
 echo "==> [1/4] win_m1_exe: load + check + lint"
 pushd "$STAGE_DIR/exe" >/dev/null
-"$BLOOD" load .
-"$BLOOD" check src/
-"$BLOOD" lint src/
+"$BDC_BIN" load .
+"$BDC_BIN" check src/
+"$BDC_BIN" lint src/
 
 echo "==> [2/4] win_m1_exe: emit $TARGET LLVM IR"
 rm -rf "$OUT_DIR/exe-ir"
-"$BLOOD" build --emit-ir win_m1_exe.main --target "$TARGET" -o "$OUT_DIR/exe-ir"
+"$BDC_BIN" build --emit-ir win_m1_exe.main --target "$TARGET" -o "$OUT_DIR/exe-ir"
 if ! grep -q "call ptr @__bloody_cell_alloc(i64 [0-9]*, i64 64," "$OUT_DIR/exe-ir"/*.ll; then
     echo "error: expected @__bloody_cell_alloc(..., i64 64, ...) in emitted Win64 IR" >&2
     exit 1
@@ -68,9 +68,9 @@ popd >/dev/null
 # 2. Verify win_m1_dll (load, check, lint, generate C11 header, emit Win64 CDylib IR, host smoke).
 echo "==> [3/4] win_m1_dll: load + check + lint + --emit-header + Win64 CDylib IR"
 pushd "$STAGE_DIR/dll" >/dev/null
-"$BLOOD" load .
-"$BLOOD" check src/
-"$BLOOD" lint src/
+"$BDC_BIN" load .
+"$BDC_BIN" check src/
+"$BDC_BIN" lint src/
 
 HOST_OS="$(uname -s)"
 if [[ "$HOST_OS" == "Darwin" ]]; then
@@ -81,12 +81,12 @@ else
     RPATH_FLAG="-Wl,-rpath,$OUT_DIR"
 fi
 
-"$BLOOD" build win_m1_dll --cdylib --dev \
+"$BDC_BIN" build win_m1_dll --cdylib --dev \
     --emit-header "$OUT_DIR/win_m1_dll.h" \
     -o "$HOST_LIB"
 
 rm -rf "$OUT_DIR/dll-ir"
-"$BLOOD" build --emit-ir win_m1_dll --cdylib --target "$TARGET" -o "$OUT_DIR/dll-ir"
+"$BDC_BIN" build --emit-ir win_m1_dll --cdylib --target "$TARGET" -o "$OUT_DIR/dll-ir"
 if ! grep -q "dllexport" "$OUT_DIR/dll-ir"/*.ll; then
     echo "error: expected dllexport symbols in emitted Win64 CDylib IR" >&2
     exit 1

@@ -471,8 +471,8 @@ test "FlatClass orders numbers, flat records, handles and Bloody-only types, one
     assert fo_class(env, 0) == FlatClass.BitExact && fo_class(env, 6) == FlatClass.BitExact
     assert fo_class(env, 2) == FlatClass.Flat && fo_class(env, 7) == FlatClass.Flat
     assert fo_class(env, 8) == FlatClass.CPtrSafe && fo_class(env, 9) == FlatClass.CPtrSafe
-    assert flat_class_at(env, 0, env.sigs[0].types, fo_ty(8), 0, ForeignFlow.FromC) == FlatClass.BloodOnly
-    assert fo_class(env, 4) == FlatClass.BloodOnly && fo_class(env, 10) == FlatClass.BloodOnly && fo_class(env, 1) == FlatClass.BloodOnly
+    assert flat_class_at(env, 0, env.sigs[0].types, fo_ty(8), 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
+    assert fo_class(env, 4) == FlatClass.BloodyOnly && fo_class(env, 10) == FlatClass.BloodyOnly && fo_class(env, 1) == FlatClass.BloodyOnly
     assert flat_crosses(FlatClass.Flat) && !flat_crosses(FlatClass.CPtrSafe)
 }
 
@@ -530,7 +530,7 @@ test "a nopad record of simd vectors is bit-exact, so a slice of it crosses to C
     let env = fo_simd_env([])
     let types = env.sigs[0].types
     assert flat_class(env, 0, types, fo_ty(4)) == FlatClass.BitExact
-    assert flat_class(env, 0, types, fo_ty(10)) == FlatClass.BloodOnly && flat_class(env, 0, types, fo_ty(11)) == FlatClass.BloodOnly
+    assert flat_class(env, 0, types, fo_ty(10)) == FlatClass.BloodyOnly && flat_class(env, 0, types, fo_ty(11)) == FlatClass.BloodyOnly
     let draw = fo_op("draw", [fo_view(5)], 8, false)
     assert fo_shape_in(fo_simd_env([draw.clone()]), draw)? == "slice -> i32"
     let names = fo_op("names", [fo_view(7)], 8, false)
@@ -824,7 +824,7 @@ test "@repr(C) records of a non-linear C handle cross whole by value and view, w
     let edges: Vec<Vec<Option<u32>>> = [[Option.Some(2), Option.Some(4), Option.Some(6), Option.Some(5)], [], [Option.Some(1)], [], [Option.Some(1), Option.Some(3)], [], [Option.Some(5)]]
     let defs: Vec<bloody.Hash> = [bloody.Hash { a: i + 40, b: 0, c: 0, d: 0 } for i in 0..7]
     let env = bloody.Sigs { slot: [2, 4, 3, 5, 6], defs, sigs: [svc, id_h, held, option, opt_held, linear_h, lin_held], edges }
-    assert fo_class(env.clone(), 0) == FlatClass.CPtrSafe && fo_class(env.clone(), 2) == FlatClass.BloodOnly && fo_class(env.clone(), 5) == FlatClass.BloodOnly
+    assert fo_class(env.clone(), 0) == FlatClass.CPtrSafe && fo_class(env.clone(), 2) == FlatClass.BloodyOnly && fo_class(env.clone(), 5) == FlatClass.BloodyOnly
     assert fo_shape_in(env.clone(), op_value.clone())? == "record by value -> record by value"
     assert fo_refused_in(env.clone(), op_ptr.clone(), ForeignAt.Param { index: 1 }, ForeignNeed.WritableRecord)
     assert fo_shape_in(env.clone(), op_peek.clone())? == "record -> void"
@@ -867,7 +867,7 @@ test "@c_symbol takes a C function's address in the shape a table stores, and re
     let types = env.sigs[0].types
     assert flat_class(env, 0, types, fo_ty(3)) == FlatClass.CPtrSafe
     assert flat_class(env, 0, types, fo_ty(1)) == FlatClass.CPtrSafe
-    assert flat_class(env, 0, types, fo_ty(4)) == FlatClass.BloodOnly
+    assert flat_class(env, 0, types, fo_ty(4)) == FlatClass.BloodyOnly
     let get = fo_op("c_symbol:labs", [], 3, false)
     let sig = fo_shape_in(fo_cfn_env([get.clone()]), get)?
     assert sig == " -> handle"
@@ -1072,7 +1072,7 @@ test "@export admits direct @repr(C) struct returns and mut struct out-params, a
     assert try { let _ = export_signature(env.clone(), tys, [fo_p(bloody.Binder.Mut, 11)], fo_ty(0))?; false } catch { ForeignRefused { at: ForeignAt.Param { index: 0 }, need: ForeignNeed.Lent } => true, _ => ? }
     assert try { let _ = export_signature(env.clone(), tys, [fo_p(bloody.Binder.Mut, 12)], fo_ty(0))?; false } catch { ForeignRefused { at: ForeignAt.Param { index: 0 }, need: ForeignNeed.Lent } => true, _ => ? }
     assert fo_shape_in(env.clone(), fo_op("ext_mut_h", [fo_p(bloody.Binder.Mut, 9), fo_p(bloody.Binder.Mut, 11), fo_p(bloody.Binder.Mut, 12)], 0, false))? == "handle C writes, handle C writes or null, handle C writes or null -> void"
-    assert flat_class_at(env, 0, tys, fo_ty(deep_opt), 0, ForeignFlow.ToC) == FlatClass.BloodOnly
+    assert flat_class_at(env, 0, tys, fo_ty(deep_opt), 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
 }
 
 /// `std.ffi.CLong` and kin cross as the target's own C integer, chosen at `Emit`; a `mut` one is
@@ -1103,7 +1103,7 @@ priv fn fo_ti_sig(name: str) -> bloody.Sig {
 
 /// `CLong..COff` classify as `FlatClass.Flat` inside `@repr(C)` structs, slices, and arrays
 /// (their 64-bit layout match is enforced per target at emit), while `Ptr<T>`/`MutPtr<T>` over
-/// target-sized ints stay `FlatClass.BloodOnly` (erased to `u64` in BIR, so emit cannot inspect
+/// target-sized ints stay `FlatClass.BloodyOnly` (erased to `u64` in BIR, so emit cannot inspect
 /// `T`). Direct `TargetInt` parameters/returns cross `extern service` and `@export`, while `Ptr`,
 /// `Option<CLong>`, `mut CLong` on `@export`, and direct `TargetInt` in C callbacks stay refused.
 test "foreign: target-sized ints are Flat in structs/slices while Ptr, Option, export mut, and callbacks stay refused" {
@@ -1150,7 +1150,7 @@ test "foreign: target-sized ints are Flat in structs/slices while Ptr, Option, e
     let tys = env.sigs[0].types
 
     // All 6 C_TARGET_INTS, arrays of them, and @repr(C) structs holding them are FlatClass.Flat;
-    // Ptr<CLong> stays FlatClass.BloodOnly because BIR erases its pointee to u64.
+    // Ptr<CLong> stays FlatClass.BloodyOnly because BIR erases its pointee to u64.
     for r: u32 in 1..7 {
         assert flat_row(env, r, 0, ForeignFlow.ToC) == FlatClass.Flat
         assert flat_row(env, r, 0, ForeignFlow.FromC) == FlatClass.Flat
@@ -1159,8 +1159,8 @@ test "foreign: target-sized ints are Flat in structs/slices while Ptr, Option, e
         assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.ToC) == FlatClass.Flat
         assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.FromC) == FlatClass.Flat
     }
-    assert flat_class_at(env, 0, tys, fo_ty(11), 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-    assert flat_class_at(env, 0, tys, fo_ty(11), 0, ForeignFlow.FromC) == FlatClass.BloodOnly
+    assert flat_class_at(env, 0, tys, fo_ty(11), 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+    assert flat_class_at(env, 0, tys, fo_ty(11), 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
     assert flat_row(env, 9, 0, ForeignFlow.ToC) == FlatClass.Flat
     assert flat_row(env, 10, 0, ForeignFlow.ToC) == FlatClass.Flat
 
@@ -1245,15 +1245,15 @@ test "foreign: Ptr/MutPtr reaching target-sized ints are refused across extern, 
     let tys = env.sigs[0].types
 
     for idx in [12u32, 13u32, 14u32, 15u32, 17u32, 18u32, 19u32, 20u32, 21u32] {
-        assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-        assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.FromC) == FlatClass.BloodOnly
+        assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+        assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
     }
     assert flat_row(env, 9, 0, ForeignFlow.ToC) == FlatClass.CPtrSafe
     assert flat_row(env, 9, 0, ForeignFlow.FromC) == FlatClass.CPtrSafe
-    assert flat_row(env, 10, 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-    assert flat_row(env, 10, 0, ForeignFlow.FromC) == FlatClass.BloodOnly
-    assert flat_row(env, 11, 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-    assert flat_row(env, 11, 0, ForeignFlow.FromC) == FlatClass.BloodOnly
+    assert flat_row(env, 10, 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+    assert flat_row(env, 10, 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
+    assert flat_row(env, 11, 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+    assert flat_row(env, 11, 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
     assert flat_row(env, 12, 0, ForeignFlow.ToC) == FlatClass.CPtrSafe
     assert flat_row(env, 12, 0, ForeignFlow.FromC) == FlatClass.CPtrSafe
 
@@ -1417,7 +1417,7 @@ test "foreign: direct target-sized ints in CFn signatures cross while nested one
     let env = bloody.Sigs { slot: [0], defs, sigs: [svc, clong, cnfds, cfn_s, timespec, r_ok, r_bad, wrap_ok, wrap_bad], edges }
     let tys = env.sigs[0].types
     for idx in [12u32, cfn_bad_fwd, cfn_bad_rev] {
-        assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.ToC) == FlatClass.BloodOnly
+        assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
         assert fo_refused_in(env, fo_op("bad_cfn", [fo_view(idx)], 0, false), ForeignAt.Param { index: 0 }, ForeignNeed.PtrElem)
     }
     for idx in [10u32, 11u32, 13u32, 14u32, cfn_ok_fwd, cfn_ok_rev] {
@@ -1434,13 +1434,13 @@ test "foreign: direct target-sized ints in CFn signatures cross while nested one
     assert !foreign_has_target_int(env, 0, tys, fo_ty(deep_ok))
     assert foreign_has_target_int(env, 0, tys, fo_ty(deep_bad))
     // Pointee depth past FOREIGN_DEPTH is still rejected by flat_class_at_seen.
-    assert flat_class_at(env, 0, tys, fo_ty(ptr_deep_ok), 0, ForeignFlow.ToC) == FlatClass.BloodOnly
+    assert flat_class_at(env, 0, tys, fo_ty(ptr_deep_ok), 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
 }
 
 /// Regression (Round 24): direct and nested `@repr(C)` struct fields holding `CLong`/`CULong`/
 /// `CSize`/`CSsize`/`CNfds`/`COff` cross `extern service` and `@export` by value and pointer, while
-/// non-`@repr(C)` structs and Bloody-only (`str`/`Vec`) nested fields still fail `BloodOnly`.
-test "foreign: nested CLong/CULong/CSize/CSsize/CNfds/COff struct fields cross extern and @export, negative controls stay BloodOnly" {
+/// non-`@repr(C)` structs and Bloody-only (`str`/`Vec`) nested fields still fail `BloodyOnly`.
+test "foreign: nested CLong/CULong/CSize/CSsize/CNfds/COff struct fields cross extern and @export, negative controls stay BloodyOnly" {
     let u8t = bloody.TyNode.Int { signed: false, bits: 8 }
     let u32t = bloody.TyNode.Int { signed: false, bits: 32 }
     let u64t = bloody.TyNode.Int { signed: false, bits: 64 }
@@ -1466,22 +1466,22 @@ test "foreign: nested CLong/CULong/CSize/CSsize/CNfds/COff struct fields cross e
     // row 12: `@repr(C) struct ByteSpan { data: Ptr<u8>, len: CSize }` (CPtrSafe)
     let byte_span = fo_sig([u8t.clone(), fo_named(0, [fo_ty(0)]), fo_named(1, [])],
         bloody.SigNode.Struct { origin: fo_origin(275), fields: [fo_field("data", 1), fo_field("len", 2)], ownership: bloody.DeclOwnership.Copy, repr: bloody.StructRepr.C { nopad: false } }, 0)
-    // row 13: non-`@repr(C)` `struct NativeSize { n: CSize }` -> BloodOnly
+    // row 13: non-`@repr(C)` `struct NativeSize { n: CSize }` -> BloodyOnly
     let native_size = fo_sig([fo_named(0, [])],
         bloody.SigNode.Struct { origin: fo_origin(276), fields: [fo_field("n", 0)], ownership: bloody.DeclOwnership.Copy, repr: bloody.StructRepr.Default }, 0)
-    // row 14: `@repr(C) struct OuterBadRepr { inner: NativeSize }` -> BloodOnly
+    // row 14: `@repr(C) struct OuterBadRepr { inner: NativeSize }` -> BloodyOnly
     let outer_bad_repr = fo_sig([fo_named(0, [])],
         bloody.SigNode.Struct { origin: fo_origin(277), fields: [fo_field("inner", 0)], ownership: bloody.DeclOwnership.Copy, repr: bloody.StructRepr.C { nopad: false } }, 0)
-    // row 15: `@repr(C) struct BadStr { n: CSize, text: str }` -> BloodOnly
+    // row 15: `@repr(C) struct BadStr { n: CSize, text: str }` -> BloodyOnly
     let bad_str = fo_sig([fo_named(0, []), bloody.TyNode.Str],
         bloody.SigNode.Struct { origin: fo_origin(278), fields: [fo_field("n", 0), fo_field("text", 1)], ownership: bloody.DeclOwnership.Affine, repr: bloody.StructRepr.C { nopad: false } }, 0)
-    // row 16: `@repr(C) struct OuterBadStr { inner: BadStr }` -> BloodOnly
+    // row 16: `@repr(C) struct OuterBadStr { inner: BadStr }` -> BloodyOnly
     let outer_bad_str = fo_sig([fo_named(0, [])],
         bloody.SigNode.Struct { origin: fo_origin(279), fields: [fo_field("inner", 0)], ownership: bloody.DeclOwnership.Affine, repr: bloody.StructRepr.C { nopad: false } }, 0)
-    // row 17: `@repr(C) struct BadVec { n: CLong, xs: Vec<u8> }` -> BloodOnly
+    // row 17: `@repr(C) struct BadVec { n: CLong, xs: Vec<u8> }` -> BloodyOnly
     let bad_vec = fo_sig([fo_named(0, []), u8t, fo_named(1, [fo_ty(1)])],
         bloody.SigNode.Struct { origin: fo_origin(280), fields: [fo_field("n", 0), fo_field("xs", 2)], ownership: bloody.DeclOwnership.Affine, repr: bloody.StructRepr.C { nopad: false } }, 0)
-    // row 18: `@repr(C) struct OuterBadVec { inner: BadVec }` -> BloodOnly
+    // row 18: `@repr(C) struct OuterBadVec { inner: BadVec }` -> BloodyOnly
     let outer_bad_vec = fo_sig([fo_named(0, [])],
         bloody.SigNode.Struct { origin: fo_origin(281), fields: [fo_field("inner", 0)], ownership: bloody.DeclOwnership.Affine, repr: bloody.StructRepr.C { nopad: false } }, 0)
 
@@ -1550,10 +1550,10 @@ test "foreign: nested CLong/CULong/CSize/CSsize/CNfds/COff struct fields cross e
     let exp_span = export_signature(exp_env, tys, [fo_p(bloody.Binder.Move, 3), fo_view(3)], fo_ty(3))?
     assert exp_span.params[0] is ForeignParam.Record && exp_span.params[1] is ForeignParam.C { param: compiler.CParam.StructPtr { writable: false, nullable: false } } && exp_span.ret is ForeignRet.Record
 
-    // Negative controls: non-@repr(C) and Bloody-only (str / Vec) nested fields stay BloodOnly.
+    // Negative controls: non-@repr(C) and Bloody-only (str / Vec) nested fields stay BloodyOnly.
     for r in [13u32, 14u32, 16u32, 18u32] {
-        assert flat_row(env, r, 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-        assert flat_row(env, r, 0, ForeignFlow.FromC) == FlatClass.BloodOnly
+        assert flat_row(env, r, 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+        assert flat_row(env, r, 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
     }
     for idx in [4u32, 5u32, 6u32, 7u32] {
         assert fo_refused_in(env, fo_op("bad_ext", [fo_view(idx)], 0, false), ForeignAt.Param { index: 0 }, ForeignNeed.Flat)
@@ -1598,10 +1598,10 @@ test "foreign: signed TargetInt admits fails Errno, unsigned refuses, and variad
     assert io.params[1] is ForeignParam.C { param: compiler.CParam.TargetInt { kind: compiler.CTargetIntKind.Long, signed: false } }
     assert io.params[2] is ForeignParam.C { param: compiler.CParam.TargetInt { kind: compiler.CTargetIntKind.Long, signed: true } }
 }
-/// S54-P2-1: `std.Option<T>` is a Bloody tagged enum (`FlatClass.BloodOnly`), never a flat C type,
+/// S54-P2-1: `std.Option<T>` is a Bloody tagged enum (`FlatClass.BloodyOnly`), never a flat C type,
 /// so `Ptr<Option<u32>>`, `MutPtr<Option<u32>>`, `mut Vec<Option<u32>>`, nested `Ptr<Ptr<...>>`,
 /// and arrays/structs holding `Option<T>` are all refused while valid flat C types still cross.
-test "foreign: Option<T> is BloodOnly in Ptr/MutPtr, mut Vec, slices, arrays, and structs while flat C types cross" {
+test "foreign: Option<T> is BloodyOnly in Ptr/MutPtr, mut Vec, slices, arrays, and structs while flat C types cross" {
     let u32t = bloody.TyNode.Int { signed: false, bits: 32 }
     let u64t = bloody.TyNode.Int { signed: false, bits: 64 }
     let u8t = bloody.TyNode.Int { signed: false, bits: 8 }
@@ -1649,10 +1649,10 @@ test "foreign: Option<T> is BloodOnly in Ptr/MutPtr, mut Vec, slices, arrays, an
     let env = bloody.Sigs { slot: [1, 2, 3, 4, 5, 6, 7, 8], defs, sigs: [svc, ptr_s, mut_ptr_s, opt_s, vec_s, flat_s, rec_ptr_opt, rec_ptr_ptr_str, cnfds_u64], edges }
     let tys = env.sigs[0].types
 
-    // Option<T>, arrays of Option<T>, and Ptr/MutPtr to non-C-nameable types are FlatClass.BloodOnly.
+    // Option<T>, arrays of Option<T>, and Ptr/MutPtr to non-C-nameable types are FlatClass.BloodyOnly.
     for idx in [5u32, 6u32, 10u32, 11u32, 13u32, 14u32, 15u32, 16u32, 25u32, 26u32] {
-        assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-        assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.FromC) == FlatClass.BloodOnly
+        assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+        assert flat_class_at(env, 0, tys, fo_ty(idx), 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
     }
     // CNfds even with priv bits: u64 is Flat (target-sized int), never a CPtrSafe handle.
     assert flat_class_at(env, 0, tys, fo_ty(27), 0, ForeignFlow.ToC) == FlatClass.Flat
@@ -1706,9 +1706,9 @@ test "foreign: self-referential and mutually recursive @repr(C) structs cross vi
     let rec_a = fo_sig([fo_named(1, []), fo_named(0, [fo_ty(0)])], bloody.SigNode.Struct { origin: fo_origin(952), fields: [fo_field("b", 1)], ownership: bloody.DeclOwnership.Copy, repr: bloody.StructRepr.C { nopad: false } }, 0)
     // row 5: RecB { a: Ptr<RecA> } (edges: 0 -> Ptr(1), 1 -> RecA(4))
     let rec_b = fo_sig([fo_named(1, []), fo_named(0, [fo_ty(0)])], bloody.SigNode.Struct { origin: fo_origin(953), fields: [fo_field("a", 1)], ownership: bloody.DeclOwnership.Copy, repr: bloody.StructRepr.C { nopad: false } }, 0)
-    // row 6: BadByVal { x: BadByVal } (by-value self cycle -> BloodOnly)
+    // row 6: BadByVal { x: BadByVal } (by-value self cycle -> BloodyOnly)
     let bad_byval = fo_sig([self_ref.clone()], bloody.SigNode.Struct { origin: fo_origin(954), fields: [fo_field("x", 0)], ownership: bloody.DeclOwnership.Copy, repr: bloody.StructRepr.C { nopad: false } }, 0)
-    // row 7: BadNode { next: Ptr<BadNode>, s: str } (pointer cycle + Bloody-only str field -> BloodOnly)
+    // row 7: BadNode { next: Ptr<BadNode>, s: str } (pointer cycle + Bloody-only str field -> BloodyOnly)
     let bad_node = fo_sig([self_ref, fo_named(0, [fo_ty(0)]), bloody.TyNode.Str], bloody.SigNode.Struct { origin: fo_origin(955), fields: [fo_field("next", 1), fo_field("s", 2)], ownership: bloody.DeclOwnership.Copy, repr: bloody.StructRepr.C { nopad: false } }, 0)
 
     // row 0 (service): edges 0->Ptr(1), 1->Option(2), 2->LinkNode(3), 3->RecA(4), 4->BadByVal(6), 5->BadNode(7)
@@ -1742,8 +1742,8 @@ test "foreign: self-referential and mutually recursive @repr(C) structs cross vi
     assert flat_row(env, 3, 0, ForeignFlow.ToC) == FlatClass.CPtrSafe
     assert flat_row(env, 3, 0, ForeignFlow.FromC) == FlatClass.CPtrSafe
     assert flat_row(env, 4, 0, ForeignFlow.FromC) == FlatClass.CPtrSafe
-    assert flat_row(env, 6, 0, ForeignFlow.FromC) == FlatClass.BloodOnly
-    assert flat_row(env, 7, 0, ForeignFlow.FromC) == FlatClass.BloodOnly
+    assert flat_row(env, 6, 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
+    assert flat_row(env, 7, 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
 
     assert fo_shape_in(env.clone(), fo_op("link_ok", [fo_view(2), fo_view(3)], 1, false))? == "handle, handle or null -> record by value"
     assert fo_shape_in(env.clone(), fo_op("link_ret", [fo_view(5)], 3, false))? == "handle -> handle or null"
@@ -1761,7 +1761,7 @@ test "foreign: a Ptr<Self> cycle closes only under the flow C reads pointees in,
 
     // row 1: Ptr<T>
     let ptr_s = fo_sig([bloody.TyNode.Int { signed: false, bits: 64 }], bloody.SigNode.Struct { origin: fo_origin(970), fields: [bloody.SigField { name: "addr", ty: fo_ty(0), has_default: false, private: true }], ownership: bloody.DeclOwnership.Copy, repr: bloody.StructRepr.Transparent }, 1)
-    // row 2: NonZeroU32 (CPtrSafe ToC, BloodOnly FromC)
+    // row 2: NonZeroU32 (CPtrSafe ToC, BloodyOnly FromC)
     let nonzero = fo_sig([u32t.clone()], bloody.SigNode.Refined { origin: fo_origin(971), base: fo_ty(0), law: bloody.SigLaw { clauses: [] } }, 0)
     // row 3: RefNode { nz: NonZeroU32, next: Ptr<RefNode> } (slot 0 -> NonZeroU32, slot 1 -> Ptr)
     let ref_node = fo_sig([fo_named(0, []), self_ref.clone(), fo_named(1, [fo_ty(1)])], bloody.SigNode.Struct { origin: fo_origin(972), fields: [fo_field("nz", 0), fo_field("next", 2)], ownership: bloody.DeclOwnership.Copy, repr: c_repr }, 0)
@@ -1794,11 +1794,11 @@ test "foreign: a Ptr<Self> cycle closes only under the flow C reads pointees in,
     let env = bloody.Sigs { slot: [1, 2, 3, 4, 5, 6], defs, sigs: [svc, ptr_s, nonzero, ref_node, ok_node, ref_a, ref_b], edges }
 
     // The ToC frame for RefNode must not vouch for the Ptr<RefNode> pointee, which C reads FromC.
-    assert flat_row(env, 3, 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-    assert flat_row(env, 3, 0, ForeignFlow.FromC) == FlatClass.BloodOnly
+    assert flat_row(env, 3, 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+    assert flat_row(env, 3, 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
     // Same hole through a mutual cycle: RefA ToC -> Ptr<RefB> -> Ptr<RefA> must recheck RefA FromC.
-    assert flat_row(env, 5, 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-    assert flat_row(env, 6, 0, ForeignFlow.FromC) == FlatClass.BloodOnly
+    assert flat_row(env, 5, 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+    assert flat_row(env, 6, 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
     // A self-referential @repr(C) struct of plain fields still crosses both ways.
     assert flat_row(env, 4, 0, ForeignFlow.ToC) == FlatClass.CPtrSafe
     assert flat_row(env, 4, 0, ForeignFlow.FromC) == FlatClass.CPtrSafe
@@ -2237,8 +2237,8 @@ test "foreign: deep cyclic COM-style vtable graphs cross without exhausting dept
     assert flat_row(env, deep_base, 0, ForeignFlow.ToC) == FlatClass.CPtrSafe
     assert fo_derive_in(env, fo_op("use_com", [fo_view(2), fo_view(3)], 3, false))?.params.len() == 2
     assert fo_derive_in(env, fo_op("c_symbol:vtbl0", [], 5, false))?.kind is compiler.FfiKind.Address
-    assert flat_class_at(env, 0, env.sigs[0].types, fo_ty(6), 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-    assert flat_class_at(env, 0, env.sigs[0].types, fo_ty(9), 0, ForeignFlow.ToC) == FlatClass.BloodOnly
+    assert flat_class_at(env, 0, env.sigs[0].types, fo_ty(6), 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+    assert flat_class_at(env, 0, env.sigs[0].types, fo_ty(9), 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
     // Adding an invalid nested bare function pointee inside a CFn parameter at the deepest vtable fails.
     let last_vtbl: u64 = 4u64 + 2u64 * (n.to_u64() - 1u64) + 1u64
     env.sigs[last_vtbl].types.nodes.push(bloody.TyNode.Fn { params: [], ret: fo_ty(0) })
@@ -2252,8 +2252,8 @@ test "foreign: deep cyclic COM-style vtable graphs cross without exhausting dept
         ownership: bloody.DeclOwnership.Copy,
         repr: c_repr,
     }
-    assert flat_row(env, 4, 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-    assert flat_row(env, 4, 0, ForeignFlow.FromC) == FlatClass.BloodOnly
+    assert flat_row(env, 4, 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+    assert flat_row(env, 4, 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
     assert fo_refused_in(env, fo_op("use_com", [fo_view(3)], 0, false), ForeignAt.Param { index: 0 }, ForeignNeed.PtrElem)
     assert fo_refused_in(env, fo_op("c_symbol:vtbl0", [], 5, false), ForeignAt.Result, ForeignNeed.PtrElem)
 }
@@ -2492,8 +2492,8 @@ test "foreign: pointer-broken by-value cycles are order-independent and keep dep
         assert flat_row(env, r, 0, ForeignFlow.FromC) == FlatClass.CPtrSafe
     }
     for r in [7u32, 8u32, 9u32, 10u32, 11u32, 12u32] {
-        assert flat_row(env, r, 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-        assert flat_row(env, r, 0, ForeignFlow.FromC) == FlatClass.BloodOnly
+        assert flat_row(env, r, 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+        assert flat_row(env, r, 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
     }
     // `A { b: Ptr<B> }, B { a: A }` crosses in either parameter order, singly, by value, and in @export.
     assert fo_derive_in(env, fo_op("ba", [fo_view(5), fo_view(3)], 0, false))?.params.len() == 2
@@ -3018,7 +3018,7 @@ test "foreign: recursive repr(C) structs crossing CFn advance and restore ptr_ge
             bloody.SigNode.Struct { origin: fo_origin(4013), fields: [fo_field("cb", 3)], ownership: copy, repr: c_repr },
             0,
         ),
-        // 14: BadDirect (must stay BloodOnly even after valid CFn field advances ptr_gen)
+        // 14: BadDirect (must stay BloodyOnly even after valid CFn field advances ptr_gen)
         fo_sig(
             [bloody.TyNode.Unit, bloody.TyNode.Named { slot: bloody.SlotPath { slots: [] }, args: [] }, bloody.TyNode.Fn { params: [fo_view(1)], ret: fo_ty(0) }, fo_named(0, [fo_ty(2)])],
             bloody.SigNode.Struct { origin: fo_origin(4014), fields: [fo_field("cb", 3), fo_field("self_val", 1)], ownership: copy, repr: c_repr },
@@ -3076,8 +3076,8 @@ test "foreign: recursive repr(C) structs crossing CFn advance and restore ptr_ge
 
     // Row 5 (`SelfMut`) stays refused because `mut` forbids `CPtrSafe` records containing a `CFn` handle.
     for r in [5u32, 14u32, 15u32, 16u32, 17u32] {
-        assert flat_row(env, r, 0, ForeignFlow.ToC) == FlatClass.BloodOnly
-        assert flat_row(env, r, 0, ForeignFlow.FromC) == FlatClass.BloodOnly
+        assert flat_row(env, r, 0, ForeignFlow.ToC) == FlatClass.BloodyOnly
+        assert flat_row(env, r, 0, ForeignFlow.FromC) == FlatClass.BloodyOnly
     }
     assert fo_refused_in(env, fo_op("bad_direct", [fo_view(2)], 0, false), ForeignAt.Param { index: 0 }, ForeignNeed.Flat)
     assert fo_refused_in(env, fo_op("bad_refined", [fo_view(5)], 0, false), ForeignAt.Param { index: 0 }, ForeignNeed.Flat)

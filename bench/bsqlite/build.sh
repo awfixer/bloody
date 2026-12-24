@@ -8,7 +8,7 @@ SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd) || exit 2
 REPO=$(cd "$SCRIPT_DIR/../.." && pwd) || exit 2
 
 OUT_DIR=$SCRIPT_DIR/out
-BDC_ARG=${BLOOD:-}
+BDC_ARG=${BDC_BIN:-}
 BSQLITE_SO=
 HEADER_ARG=
 CC_ARG=${CC:-}
@@ -22,9 +22,9 @@ bench_v2_sqlite, and bench_v2_driver into --out-dir.
 
 options:
   --out-dir DIR       output directory (default: bench/bsqlite/out)
-  --blood PATH        bdc compiler binary path (default: $BLOOD, bdc, ~/bdc-head)
+  --bdc PATH        bdc compiler binary path (default: $BDC_BIN, bdc, ~/bdc-head)
   --bsqlite-so PATH   reuse a prebuilt libbsqlite.so instead of building pkg/bsqlite
-  --header PATH       path to bloody_sqlite.h when using --bsqlite-so
+  --header PATH       path to bdc_sqlite.h when using --bsqlite-so
   --cc PATH           C11 compiler (default: $CC, clang-23, clang, gcc)
   -h, --help          show this help
 EOF
@@ -49,8 +49,8 @@ while [ $# -gt 0 ]; do
     case $1 in
         --out-dir) [ $# -ge 2 ] || die "--out-dir needs a value"; OUT_DIR=$2; shift 2 ;;
         --out-dir=*) OUT_DIR=${1#*=}; shift ;;
-        --blood) [ $# -ge 2 ] || die "--blood needs a value"; BDC_ARG=$2; shift 2 ;;
-        --blood=*) BDC_ARG=${1#*=}; shift ;;
+        --bdc) [ $# -ge 2 ] || die "--bdc needs a value"; BDC_ARG=$2; shift 2 ;;
+        --bdc=*) BDC_ARG=${1#*=}; shift ;;
         --bsqlite-so) [ $# -ge 2 ] || die "--bsqlite-so needs a value"; BSQLITE_SO=$2; shift 2 ;;
         --bsqlite-so=*) BSQLITE_SO=${1#*=}; shift ;;
         --header) [ $# -ge 2 ] || die "--header needs a value"; HEADER_ARG=$2; shift 2 ;;
@@ -119,7 +119,7 @@ resolve_bdc() {
         printf '%s\n' "$HOME/bdc-head"
         return 0
     fi
-    die "no bdc compiler found (pass --blood or set BLOOD)"
+    die "no bdc compiler found (pass --bdc or set BDC_BIN)"
 }
 
 CC_BIN=$(resolve_cc)
@@ -159,16 +159,16 @@ if [ -n "$BSQLITE_SO" ]; then
         HEADER_ARG=$(to_abs_path "$HEADER_ARG")
         [ -f "$HEADER_ARG" ] || die "header not found: $HEADER_ARG"
         hdr_src=$(canon_file "$HEADER_ARG") || die "cannot resolve $HEADER_ARG"
-        if [ "$hdr_src" != "$OUT_DIR/bloody_sqlite.h" ]; then
-            cp "$hdr_src" "$OUT_DIR/bloody_sqlite.h" || die "cannot copy $hdr_src"
+        if [ "$hdr_src" != "$OUT_DIR/bdc_sqlite.h" ]; then
+            cp "$hdr_src" "$OUT_DIR/bdc_sqlite.h" || die "cannot copy $hdr_src"
         fi
-    elif [ -f "$(dirname "$so_src")/bloody_sqlite.h" ]; then
-        hdr_src=$(dirname "$so_src")/bloody_sqlite.h
-        if [ "$hdr_src" != "$OUT_DIR/bloody_sqlite.h" ]; then
-            cp "$hdr_src" "$OUT_DIR/bloody_sqlite.h" || die "cannot copy $hdr_src"
+    elif [ -f "$(dirname "$so_src")/bdc_sqlite.h" ]; then
+        hdr_src=$(dirname "$so_src")/bdc_sqlite.h
+        if [ "$hdr_src" != "$OUT_DIR/bdc_sqlite.h" ]; then
+            cp "$hdr_src" "$OUT_DIR/bdc_sqlite.h" || die "cannot copy $hdr_src"
         fi
-    elif [ ! -f "$OUT_DIR/bloody_sqlite.h" ]; then
-        die "bloody_sqlite.h not found next to $so_src or in $OUT_DIR (pass --header PATH)"
+    elif [ ! -f "$OUT_DIR/bdc_sqlite.h" ]; then
+        die "bdc_sqlite.h not found next to $so_src or in $OUT_DIR (pass --header PATH)"
     fi
     note "reusing $so_src"
 else
@@ -196,14 +196,14 @@ else
     if ! (
         cd "$STAGE/ws" || exit 2
         "$BDC_BIN" --db "$STAGE/db" build --release --cdylib bsqlite.cabi \
-            --emit-header "$OUT_DIR/bloody_sqlite.h" \
+            --emit-header "$OUT_DIR/bdc_sqlite.h" \
             -o "$OUT_DIR/libbsqlite.so"
     ) >"$STAGE/build.log" 2>&1; then
         cat "$STAGE/build.log" >&2
         die "failed to build libbsqlite.so"
     fi
     [ -f "$OUT_DIR/libbsqlite.so" ] || die "libbsqlite.so was not produced"
-    [ -f "$OUT_DIR/bloody_sqlite.h" ] || die "bloody_sqlite.h was not produced"
+    [ -f "$OUT_DIR/bdc_sqlite.h" ] || die "bdc_sqlite.h was not produced"
 fi
 
 SQLITE_CFLAGS=

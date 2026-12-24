@@ -38,16 +38,16 @@
 #include "image_store.h"
 #include "font_assets.h"
 
-#define BLOOD_ANDROID_LOG_TAG            "BloodyAndroid"
+#define BLOODY_ANDROID_LOG_TAG            "BloodyAndroid"
 // Keep instance-state snapshots safely below Android's shared ~1 MiB per-process Binder
 // transaction buffer (TransactionTooLargeException); persist larger state externally under
 // `activity->internalDataPath`.
-#define BLOOD_ANDROID_MAX_SNAPSHOT_BYTES    (512u * 1024u)
-#define BLOOD_ANDROID_MAX_CONFIGURE_REPLAYS 4u
-#define BLOOD_ANDROID_DRAG_SLOP_DP          7.0f
-#define BLOOD_ANDROID_WHEEL_NOTCH_DP        24.0f
-#define BLOOD_ANDROID_MIN_SCALE             0.5f
-#define BLOOD_ANDROID_MAX_SCALE             8.0f
+#define BLOODY_ANDROID_MAX_SNAPSHOT_BYTES    (512u * 1024u)
+#define BLOODY_ANDROID_MAX_CONFIGURE_REPLAYS 4u
+#define BLOODY_ANDROID_DRAG_SLOP_DP          7.0f
+#define BLOODY_ANDROID_WHEEL_NOTCH_DP        24.0f
+#define BLOODY_ANDROID_MIN_SCALE             0.5f
+#define BLOODY_ANDROID_MAX_SCALE             8.0f
 
 #ifndef AMOTION_EVENT_FLAG_CANCELED
 #define AMOTION_EVENT_FLAG_CANCELED 0x20
@@ -57,26 +57,26 @@
 #define AKEY_EVENT_FLAG_CANCELED 0x20
 #endif
 
-#ifndef BLOOD_ANDROID_EXPORT
+#ifndef BLOODY_ANDROID_EXPORT
 #if defined(__GNUC__) || defined(__clang__)
-#define BLOOD_ANDROID_EXPORT __attribute__((visibility("default")))
+#define BLOODY_ANDROID_EXPORT __attribute__((visibility("default")))
 #else
-#define BLOOD_ANDROID_EXPORT
+#define BLOODY_ANDROID_EXPORT
 #endif
 #endif
 
 _Static_assert(sizeof(uintptr_t) >= sizeof(uint64_t), "frame token requires 64-bit uintptr_t");
 _Static_assert(UI_MAX_WINDOWS >= 1u, "UI_MAX_WINDOWS must be >= 1");
 _Static_assert(UI_MAX_WINDOWS <= 0xFFFFu, "UI_MAX_WINDOWS must be <= 0xFFFF");
-_Static_assert(BLOOD_ANDROID_REQ_DRAGGING == 16u, "BLOOD_ANDROID_REQ_DRAGGING must be bit 4 (16u)");
+_Static_assert(BLOODY_ANDROID_REQ_DRAGGING == 16u, "BLOODY_ANDROID_REQ_DRAGGING must be bit 4 (16u)");
 _Static_assert(
-    (BLOOD_ANDROID_REQ_DRAGGING &
-     (BLOOD_ANDROID_REQ_WANTS_FRAME | BLOOD_ANDROID_REQ_WANTS_KEYBOARD |
-      BLOOD_ANDROID_REQ_SNAPSHOT | BLOOD_ANDROID_REQ_HANDLED)) == 0u,
-    "BLOOD_ANDROID_REQ_DRAGGING must not overlap bits 0..3");
+    (BLOODY_ANDROID_REQ_DRAGGING &
+     (BLOODY_ANDROID_REQ_WANTS_FRAME | BLOODY_ANDROID_REQ_WANTS_KEYBOARD |
+      BLOODY_ANDROID_REQ_SNAPSHOT | BLOODY_ANDROID_REQ_HANDLED)) == 0u,
+    "BLOODY_ANDROID_REQ_DRAGGING must not overlap bits 0..3");
 _Static_assert(
-    BLOOD_ANDROID_REQ_DRAGGING < (1u << BLOOD_ANDROID_EDITOR_BYTES_SHIFT),
-    "BLOOD_ANDROID_REQ_DRAGGING must fit below editor byte budget shift");
+    BLOODY_ANDROID_REQ_DRAGGING < (1u << BLOODY_ANDROID_EDITOR_BYTES_SHIFT),
+    "BLOODY_ANDROID_REQ_DRAGGING must fit below editor byte budget shift");
 
 typedef struct BloodyAndroidRetiredNode {
     BloodyAndroidRenderer           *renderer;
@@ -118,7 +118,7 @@ typedef struct BloodyAndroidHost {
     BloodyAndroidFonts           fonts;
     bool                        has_renderer;
     bool                        dragging;
-    // `grabbed`: EV_DOWN returned BLOOD_ANDROID_REQ_DRAGGING (active View.on_drag).
+    // `grabbed`: EV_DOWN returned BLOODY_ANDROID_REQ_DRAGGING (active View.on_drag).
     // `sliding`: sideways movement locked this touch to the control instead of scrolling.
     bool                        grabbed;
     bool                        sliding;
@@ -147,11 +147,11 @@ typedef struct BloodyAndroidHost {
     uint64_t                    keyboard_dismiss_seq;
     // Snapshotted at AMOTION_EVENT_ACTION_DOWN; deliberately not reset by bloody_android_reset_pointer (which runs right before EV_UP).
     uint64_t                    tap_keyboard_dismiss_seq;
-    // BLOOD_ANDROID_REQ_HANDLED from the latest BLOOD_ANDROID_EV_KEY.
+    // BLOODY_ANDROID_REQ_HANDLED from the latest BLOODY_ANDROID_EV_KEY.
     bool                        key_handled;
     // The app used the current Back press, so its repeats and UP stay away from Android too.
     bool                        back_captured;
-#ifdef BLOOD_ANDROID_VIEW
+#ifdef BLOODY_ANDROID_VIEW
     // Local references borrowed only during the JNI tick call.
     JNIEnv                     *view_env;
     jbooleanArray               surface_live;
@@ -183,7 +183,7 @@ static pthread_mutex_t      g_slot_mu = PTHREAD_MUTEX_INITIALIZER;
 static BloodyAndroidHostSlot g_host_slots[UI_MAX_WINDOWS];
 static uint32_t             g_host_next_gen = 1u;
 
-BLOOD_ANDROID_EXPORT void bloody_android_set_renderer_ops(const BloodyAndroidRendererOps *ops) {
+BLOODY_ANDROID_EXPORT void bloody_android_set_renderer_ops(const BloodyAndroidRendererOps *ops) {
     pthread_mutex_lock(&g_ops_mu);
     if (ops != NULL) {
         g_renderer_ops = *ops;
@@ -339,8 +339,8 @@ static float bloody_android_read_scale(AConfiguration *config) {
         return 1.0f;
     }
     float scale = (float)density / 160.0f;
-    if (scale < BLOOD_ANDROID_MIN_SCALE) return BLOOD_ANDROID_MIN_SCALE;
-    if (scale > BLOOD_ANDROID_MAX_SCALE) return BLOOD_ANDROID_MAX_SCALE;
+    if (scale < BLOODY_ANDROID_MIN_SCALE) return BLOODY_ANDROID_MIN_SCALE;
+    if (scale > BLOODY_ANDROID_MAX_SCALE) return BLOODY_ANDROID_MAX_SCALE;
     return scale;
 }
 
@@ -508,10 +508,10 @@ static bool bloody_android_unpin(BloodyAndroidHost *host) {
         if (host->configure_pending && !host->stopped && !host->destroyed &&
             !host->event_in_flight && !host->configure_in_flight &&
             !host->draining_retired && !host->trapped && host->window != NULL) {
-            if (configure_replays >= BLOOD_ANDROID_MAX_CONFIGURE_REPLAYS) {
+            if (configure_replays >= BLOODY_ANDROID_MAX_CONFIGURE_REPLAYS) {
                 __android_log_print(
                     ANDROID_LOG_WARN,
-                    BLOOD_ANDROID_LOG_TAG,
+                    BLOODY_ANDROID_LOG_TAG,
                     "Deferring window configure after %u consecutive replays",
                     configure_replays);
                 bloody_android_post_frame(host);
@@ -531,17 +531,17 @@ static bool bloody_android_unpin(BloodyAndroidHost *host) {
             blur_dispatched = true;
             host->blur_pending = false;
             (void)bloody_android_dispatch_pinned(
-                host, BLOOD_ANDROID_EV_BLUR, 0u, 0, 0, bloody_android_mono_ns(), NULL, 0, true);
+                host, BLOODY_ANDROID_EV_BLUR, 0u, 0, 0, bloody_android_mono_ns(), NULL, 0, true);
             continue;
         }
-        if (keyboard_sync_replays < BLOOD_ANDROID_MAX_CONFIGURE_REPLAYS &&
+        if (keyboard_sync_replays < BLOODY_ANDROID_MAX_CONFIGURE_REPLAYS &&
             bloody_android_sync_keyboard(host)) {
             keyboard_sync_replays++;
             continue;
         }
         break;
     }
-    bool pending_keyboard = keyboard_sync_replays >= BLOOD_ANDROID_MAX_CONFIGURE_REPLAYS &&
+    bool pending_keyboard = keyboard_sync_replays >= BLOODY_ANDROID_MAX_CONFIGURE_REPLAYS &&
                             bloody_android_pending_keyboard_action(host) != 0;
     if (!host->paused && !host->stopped && !host->destroyed && !host->trapped &&
         host->configured && host->window != NULL &&
@@ -792,7 +792,7 @@ static bool bloody_android_dispatch_pinned(
         const char *msg = bloody_last_trap_msg();
         __android_log_print(
             ANDROID_LOG_ERROR,
-            BLOOD_ANDROID_LOG_TAG,
+            BLOODY_ANDROID_LOG_TAG,
             "Bloody frame failed: %s",
             msg != NULL ? msg : "");
         host->trapped = true;
@@ -811,8 +811,8 @@ static bool bloody_android_dispatch_pinned(
         return true;
     }
 
-    if (kind == BLOOD_ANDROID_EV_KEY) {
-        host->key_handled = (req & BLOOD_ANDROID_REQ_HANDLED) != 0u;
+    if (kind == BLOODY_ANDROID_EV_KEY) {
+        host->key_handled = (req & BLOODY_ANDROID_REQ_HANDLED) != 0u;
     }
 
     if (host->stopped || !host->configured ||
@@ -824,26 +824,26 @@ static bool bloody_android_dispatch_pinned(
         return true;
     }
 
-    if (kind == BLOOD_ANDROID_EV_DOWN && host->active_pointer_id >= 0) {
-        host->grabbed = (req & BLOOD_ANDROID_REQ_DRAGGING) != 0u;
+    if (kind == BLOODY_ANDROID_EV_DOWN && host->active_pointer_id >= 0) {
+        host->grabbed = (req & BLOODY_ANDROID_REQ_DRAGGING) != 0u;
         if (!host->grabbed) {
             host->sliding = false;
         }
-    } else if (kind == BLOOD_ANDROID_EV_BLUR || kind == BLOOD_ANDROID_EV_UP ||
-               kind == BLOOD_ANDROID_EV_RESIZE || kind == BLOOD_ANDROID_EV_SCROLL ||
+    } else if (kind == BLOODY_ANDROID_EV_BLUR || kind == BLOODY_ANDROID_EV_UP ||
+               kind == BLOODY_ANDROID_EV_RESIZE || kind == BLOODY_ANDROID_EV_SCROLL ||
                host->active_pointer_id < 0) {
         host->grabbed = false;
         host->sliding = false;
     }
 
-    bool new_wants_keyboard = (req & BLOOD_ANDROID_REQ_WANTS_KEYBOARD) != 0u;
+    bool new_wants_keyboard = (req & BLOODY_ANDROID_REQ_WANTS_KEYBOARD) != 0u;
     host->wants_keyboard = new_wants_keyboard;
     if (!new_wants_keyboard) {
         host->keyboard_dismissed = false;
         if (!host->keyboard_open) {
             host->keyboard_retry_show = false;
         }
-    } else if (kind == BLOOD_ANDROID_EV_UP && host->window_focused &&
+    } else if (kind == BLOODY_ANDROID_EV_UP && host->window_focused &&
                !host->paused && !host->stopped && !host->keyboard_shown_in_tap &&
                host->keyboard_dismiss_seq == tap_dismiss_seq) {
         // Explicit non-drag tap while an editor still wants the keyboard retries
@@ -854,7 +854,7 @@ static bool bloody_android_dispatch_pinned(
         host->keyboard_dismissed = false;
         host->keyboard_retry_show = true;
     }
-    if (kind == BLOOD_ANDROID_EV_UP) {
+    if (kind == BLOODY_ANDROID_EV_UP) {
         host->keyboard_shown_in_tap = false;
     }
 
@@ -865,7 +865,7 @@ static bool bloody_android_dispatch_pinned(
         return !host->destroyed;
     }
 
-    host->wants_frame = host->retry || ((req & BLOOD_ANDROID_REQ_WANTS_FRAME) != 0u);
+    host->wants_frame = host->retry || ((req & BLOODY_ANDROID_REQ_WANTS_FRAME) != 0u);
     if (host->wants_frame && !host->frame_posted) {
         bloody_android_schedule_frame(host);
         if (host->destroyed || host->stopped ||
@@ -879,7 +879,7 @@ static bool bloody_android_dispatch_pinned(
     }
 
     (void)bloody_android_sync_keyboard(host);
-    // BLOOD_ANDROID_REQ_SNAPSHOT is fulfilled synchronously in onSaveInstanceState.
+    // BLOODY_ANDROID_REQ_SNAPSHOT is fulfilled synchronously in onSaveInstanceState.
     return !host->destroyed;
 }
 
@@ -903,7 +903,7 @@ static void bloody_android_on_frame_ns(int64_t frame_time_ns, void *data) {
             !host->configure_in_flight && !host->draining_retired) {
             bool retry = host->retry;
             host->retry = false;
-            uint32_t kind = retry ? BLOOD_ANDROID_EV_RESIZE : BLOOD_ANDROID_EV_TICK;
+            uint32_t kind = retry ? BLOODY_ANDROID_EV_RESIZE : BLOODY_ANDROID_EV_TICK;
             int32_t w = bloody_android_fixed16_px((float)host->width_px, host->scale);
             int32_t h = bloody_android_fixed16_px((float)host->height_px, host->scale);
             (void)bloody_android_dispatch_pinned(
@@ -986,7 +986,7 @@ static void bloody_android_configure_window_pinned(BloodyAndroidHost *host, bool
             const char *msg = bloody_last_trap_msg();
             __android_log_print(
                 ANDROID_LOG_ERROR,
-                BLOOD_ANDROID_LOG_TAG,
+                BLOODY_ANDROID_LOG_TAG,
                 "Cannot open Bloody surface: %s",
                 msg != NULL ? msg : "");
             if (h != 0uLL) {
@@ -1042,7 +1042,7 @@ static void bloody_android_configure_window_pinned(BloodyAndroidHost *host, bool
         if (node == NULL) {
             __android_log_print(
                 ANDROID_LOG_ERROR,
-                BLOOD_ANDROID_LOG_TAG,
+                BLOODY_ANDROID_LOG_TAG,
                 "Out of memory allocating Android renderer retirement node");
             host->configured = false;
             host->wants_frame = false;
@@ -1077,7 +1077,7 @@ static void bloody_android_configure_window_pinned(BloodyAndroidHost *host, bool
             free(node);
             __android_log_print(
                 ANDROID_LOG_ERROR,
-                BLOOD_ANDROID_LOG_TAG,
+                BLOODY_ANDROID_LOG_TAG,
                 "Cannot initialize Android renderer (%ux%u, scale=%.2f)",
                 w_px,
                 h_px,
@@ -1165,7 +1165,7 @@ static void bloody_android_configure_window_pinned(BloodyAndroidHost *host, bool
         host->window_gen == wgen && host->window == win) {
         (void)bloody_android_dispatch_pinned(
             host,
-            BLOOD_ANDROID_EV_RESIZE,
+            BLOODY_ANDROID_EV_RESIZE,
             0u,
             bloody_android_fixed16_px((float)w_px, scale),
             bloody_android_fixed16_px((float)h_px, scale),
@@ -1184,7 +1184,7 @@ done:
 
 // --- WindowHost ABI bridge (matching pkg/ui/ios/BloodyViewController.m) ---
 
-BLOOD_ANDROID_EXPORT uint64_t bloody_ui_font(
+BLOODY_ANDROID_EXPORT uint64_t bloody_ui_font(
     uint64_t host, uint64_t face, const uint8_t *path, uint64_t len, uint64_t style) {
     BloodyAndroidHost *s = bloody_android_borrow_lookup_pinned(host);
     if (!s) return 0;
@@ -1194,7 +1194,7 @@ BLOOD_ANDROID_EXPORT uint64_t bloody_ui_font(
     return ok;
 }
 
-BLOOD_ANDROID_EXPORT float bloody_ui_measure_text(
+BLOODY_ANDROID_EXPORT float bloody_ui_measure_text(
     uint64_t host,
     const uint8_t *text_ptr,
     uint64_t text_len,
@@ -1218,7 +1218,7 @@ BLOOD_ANDROID_EXPORT float bloody_ui_measure_text(
     return width;
 }
 
-BLOOD_ANDROID_EXPORT uint64_t bloody_ui_image(uint64_t host, uint64_t id,
+BLOODY_ANDROID_EXPORT uint64_t bloody_ui_image(uint64_t host, uint64_t id,
     const uint8_t *rgba, uint64_t len, uint64_t w, uint64_t h) {
     BloodyAndroidHost *s = bloody_android_borrow_lookup_pinned(host);
     if (!s) return 0;
@@ -1227,7 +1227,7 @@ BLOOD_ANDROID_EXPORT uint64_t bloody_ui_image(uint64_t host, uint64_t id,
     return result;
 }
 
-BLOOD_ANDROID_EXPORT uint64_t bloody_ui_image_release(uint64_t host, uint64_t id) {
+BLOODY_ANDROID_EXPORT uint64_t bloody_ui_image_release(uint64_t host, uint64_t id) {
     BloodyAndroidHost *s = bloody_android_borrow_lookup_pinned(host);
     if (!s) return 0;
     uint64_t result = android_image_release(&s->images, id);
@@ -1235,7 +1235,7 @@ BLOOD_ANDROID_EXPORT uint64_t bloody_ui_image_release(uint64_t host, uint64_t id
     return result;
 }
 
-BLOOD_ANDROID_EXPORT uint64_t bloody_ui_font_metrics(
+BLOODY_ANDROID_EXPORT uint64_t bloody_ui_font_metrics(
     uint64_t host,
     float size_pt,
     uint64_t face,
@@ -1258,7 +1258,7 @@ BLOOD_ANDROID_EXPORT uint64_t bloody_ui_font_metrics(
     return written;
 }
 
-BLOOD_ANDROID_EXPORT uint64_t bloody_ui_window_display(
+BLOODY_ANDROID_EXPORT uint64_t bloody_ui_window_display(
     uint64_t host,
     DisplayMetrics *out_ptr,
     uint64_t out_len) {
@@ -1284,12 +1284,12 @@ BLOOD_ANDROID_EXPORT uint64_t bloody_ui_window_display(
     return written;
 }
 
-BLOOD_ANDROID_EXPORT uint64_t bloody_ui_toggle_fullscreen(uint64_t host) {
+BLOODY_ANDROID_EXPORT uint64_t bloody_ui_toggle_fullscreen(uint64_t host) {
     (void)host;
     return 0uLL;
 }
 
-BLOOD_ANDROID_EXPORT uint64_t bloody_ui_present_frame(
+BLOODY_ANDROID_EXPORT uint64_t bloody_ui_present_frame(
     uint64_t host,
     const QuadInst *quads_ptr,
     uint64_t quads_len,
@@ -1346,7 +1346,7 @@ BLOOD_ANDROID_EXPORT uint64_t bloody_ui_present_frame(
             goto done;
         }
     }
-#ifdef BLOOD_ANDROID_VIEW
+#ifdef BLOODY_ANDROID_VIEW
     if (s->view_env && !s->surface_live) goto done;
     JNIEnv *env = s->view_env;
     if (s->surface_live) {
@@ -1393,7 +1393,7 @@ done:
     return us;
 }
 
-BLOOD_ANDROID_EXPORT uint64_t bloody_ui_a11y_update(
+BLOODY_ANDROID_EXPORT uint64_t bloody_ui_a11y_update(
     uint64_t host,
     const A11yNode *nodes_ptr,
     uint64_t nodes_len,
@@ -1453,7 +1453,7 @@ static bool bloody_android_track_touch(
     float dx_dp = x_dp - host->origin_x_dp;
     float dy_dp = y_dp - host->origin_y_dp;
     if (!host->dragging && !host->sliding &&
-        hypotf(dx_dp, dy_dp) > BLOOD_ANDROID_DRAG_SLOP_DP) {
+        hypotf(dx_dp, dy_dp) > BLOODY_ANDROID_DRAG_SLOP_DP) {
         // A sideways drag on a grabbed View.on_drag control belongs to the control;
         // a vertical drag (or any drag on a non-draggable control) scrolls the list.
         if (host->grabbed && fabsf(dx_dp) > fabsf(dy_dp)) {
@@ -1463,7 +1463,7 @@ static bool bloody_android_track_touch(
             host->grabbed = false;
             if (!bloody_android_dispatch_pinned(
                     host,
-                    BLOOD_ANDROID_EV_BLUR,
+                    BLOODY_ANDROID_EV_BLUR,
                     0u,
                     bloody_android_fixed16_dp(host->origin_x_dp),
                     bloody_android_fixed16_dp(host->origin_y_dp),
@@ -1485,7 +1485,7 @@ static bool bloody_android_track_touch(
         host->previous_y_dp = y_dp;
         if (dy != 0) {
             if (!bloody_android_dispatch_pinned(
-                    host, BLOOD_ANDROID_EV_SCROLL, 0u, 0, dy, now_ns, NULL, 0, false)) {
+                    host, BLOODY_ANDROID_EV_SCROLL, 0u, 0, dy, now_ns, NULL, 0, false)) {
                 return false;
             }
         }
@@ -1496,7 +1496,7 @@ static bool bloody_android_track_touch(
         }
         if (!bloody_android_dispatch_pinned(
                 host,
-                BLOOD_ANDROID_EV_MOVE,
+                BLOODY_ANDROID_EV_MOVE,
                 0u,
                 bloody_android_fixed16_dp(x_dp),
                 bloody_android_fixed16_dp(y_dp),
@@ -1525,7 +1525,7 @@ static int bloody_android_handle_scroll(
     uint64_t wgen = host->window_gen;
     if (!bloody_android_dispatch_pinned(
             host,
-            BLOOD_ANDROID_EV_MOVE,
+            BLOODY_ANDROID_EV_MOVE,
             0u,
             bloody_android_fixed16_dp(x_dp),
             bloody_android_fixed16_dp(y_dp),
@@ -1541,11 +1541,11 @@ static int bloody_android_handle_scroll(
     }
     // Android reports VSCROLL +1 up / -1 down and HSCROLL +1 right / -1 left.
     // EV_SCROLL uses content-motion sign (+a content right, +b content down).
-    int32_t a = bloody_android_fixed16_dp((isfinite(h) ? -h : 0.0f) * BLOOD_ANDROID_WHEEL_NOTCH_DP);
-    int32_t b = bloody_android_fixed16_dp((isfinite(v) ? v : 0.0f) * BLOOD_ANDROID_WHEEL_NOTCH_DP);
+    int32_t a = bloody_android_fixed16_dp((isfinite(h) ? -h : 0.0f) * BLOODY_ANDROID_WHEEL_NOTCH_DP);
+    int32_t b = bloody_android_fixed16_dp((isfinite(v) ? v : 0.0f) * BLOODY_ANDROID_WHEEL_NOTCH_DP);
     if (a != 0 || b != 0) {
         (void)bloody_android_dispatch_pinned(
-            host, BLOOD_ANDROID_EV_SCROLL, 0u, a, b, now_ns, NULL, 0, false);
+            host, BLOODY_ANDROID_EV_SCROLL, 0u, a, b, now_ns, NULL, 0, false);
     }
     return 1;
 }
@@ -1578,7 +1578,7 @@ static int bloody_android_handle_motion(
             host->tap_keyboard_dismiss_seq = host->keyboard_dismiss_seq;
             if (!bloody_android_dispatch_pinned(
                     host,
-                    BLOOD_ANDROID_EV_DOWN,
+                    BLOODY_ANDROID_EV_DOWN,
                     0u,
                     bloody_android_fixed16_dp(x_dp),
                     bloody_android_fixed16_dp(y_dp),
@@ -1618,7 +1618,7 @@ static int bloody_android_handle_motion(
                 int32_t oy = bloody_android_fixed16_dp(host->origin_y_dp);
                 bloody_android_reset_pointer(host);
                 if (!bloody_android_dispatch_pinned(
-                        host, BLOOD_ANDROID_EV_BLUR, 0u, ox, oy, now_ns, NULL, 0, false)) {
+                        host, BLOODY_ANDROID_EV_BLUR, 0u, ox, oy, now_ns, NULL, 0, false)) {
                     return 1;
                 }
                 return 1;
@@ -1638,7 +1638,7 @@ static int bloody_android_handle_motion(
             if (!was_dragging) {
                 if (!bloody_android_dispatch_pinned(
                         host,
-                        BLOOD_ANDROID_EV_UP,
+                        BLOODY_ANDROID_EV_UP,
                         0u,
                         bloody_android_fixed16_dp(x_dp),
                         bloody_android_fixed16_dp(y_dp),
@@ -1656,7 +1656,7 @@ static int bloody_android_handle_motion(
             int32_t oy = bloody_android_fixed16_dp(host->origin_y_dp);
             bloody_android_reset_pointer(host);
             if (!bloody_android_dispatch_pinned(
-                    host, BLOOD_ANDROID_EV_BLUR, 0u, ox, oy, now_ns, NULL, 0, false)) {
+                    host, BLOODY_ANDROID_EV_BLUR, 0u, ox, oy, now_ns, NULL, 0, false)) {
                 return 1;
             }
             return 1;
@@ -1671,7 +1671,7 @@ static int bloody_android_handle_motion(
             float y_dp = AMotionEvent_getY(ev, 0) / scale;
             if (!bloody_android_dispatch_pinned(
                     host,
-                    BLOOD_ANDROID_EV_MOVE,
+                    BLOODY_ANDROID_EV_MOVE,
                     0u,
                     bloody_android_fixed16_dp(x_dp),
                     bloody_android_fixed16_dp(y_dp),
@@ -1686,7 +1686,7 @@ static int bloody_android_handle_motion(
         case AMOTION_EVENT_ACTION_HOVER_EXIT: {
             if (host->active_pointer_id >= 0) return 0;
             if (!bloody_android_dispatch_pinned(
-                    host, BLOOD_ANDROID_EV_MOVE, 0u, -16, -16, now_ns, NULL, 0, false)) {
+                    host, BLOODY_ANDROID_EV_MOVE, 0u, -16, -16, now_ns, NULL, 0, false)) {
                 return 1;
             }
             return 1;
@@ -1760,7 +1760,7 @@ static int bloody_android_handle_character_key(
     int32_t key_code = AKeyEvent_getKeyCode(ev);
     int32_t meta = AKeyEvent_getMetaState(ev);
     uint32_t mods = bloody_android_map_mods(meta);
-    if (kind == BLOOD_ANDROID_EV_KEY && AKeyEvent_getRepeatCount(ev) > 0) {
+    if (kind == BLOODY_ANDROID_EV_KEY && AKeyEvent_getRepeatCount(ev) > 0) {
         mods |= UI_MOD_REPEAT;
     }
     int32_t scan_code = AKeyEvent_getScanCode(ev);
@@ -1769,13 +1769,13 @@ static int bloody_android_handle_character_key(
     // Space is a named key on every host. Other Ctrl/Meta/Alt chords are shortcuts, never text;
     // their key is the lowercase unshifted character even when Shift is held.
     bool shortcut = (mods & (UI_MOD_CMD | UI_MOD_CTRL | UI_MOD_OPT)) != 0u;
-    if (kind == BLOOD_ANDROID_EV_KEY_UP || base == UI_KEY_SPACE || shortcut) {
+    if (kind == BLOODY_ANDROID_EV_KEY_UP || base == UI_KEY_SPACE || shortcut) {
         (void)bloody_android_dispatch_pinned(
             host, kind, mods, base, scan_code, now_ns, NULL, 0, false);
     } else {
         int32_t ch = bloody_android_text_character(key_code, meta, base);
         (void)bloody_android_dispatch_pinned(
-            host, BLOOD_ANDROID_EV_TEXT, mods, 0, ch, now_ns, NULL, 0, false);
+            host, BLOODY_ANDROID_EV_TEXT, mods, 0, ch, now_ns, NULL, 0, false);
     }
     return 1;
 }
@@ -1793,7 +1793,7 @@ static uint32_t bloody_android_map_mods(int32_t meta) {
 static void bloody_android_dispatch_key(
     BloodyAndroidHost *host, const AInputEvent *ev, uint32_t kind, int32_t wire_key) {
     uint32_t mods = bloody_android_map_mods(AKeyEvent_getMetaState(ev));
-    if (kind == BLOOD_ANDROID_EV_KEY && AKeyEvent_getRepeatCount(ev) > 0) {
+    if (kind == BLOODY_ANDROID_EV_KEY && AKeyEvent_getRepeatCount(ev) > 0) {
         mods |= UI_MOD_REPEAT;
     }
     int32_t scan_code = AKeyEvent_getScanCode(ev);
@@ -1813,7 +1813,7 @@ static int bloody_android_handle_back(BloodyAndroidHost *host, const AInputEvent
             host->key_handled = false;
             host->back_captured = false;
             if (deliver) {
-                bloody_android_dispatch_key(host, ev, BLOOD_ANDROID_EV_KEY, UI_KEY_ESCAPE);
+                bloody_android_dispatch_key(host, ev, BLOODY_ANDROID_EV_KEY, UI_KEY_ESCAPE);
             }
             if (host->input_queue != NULL && host->input_queue_gen == qgen && !host->trapped) {
                 host->back_captured = host->key_handled;
@@ -1825,7 +1825,7 @@ static int bloody_android_handle_back(BloodyAndroidHost *host, const AInputEvent
     if (host->back_captured) {
         host->back_captured = false;
         if (deliver) {
-            bloody_android_dispatch_key(host, ev, BLOOD_ANDROID_EV_KEY_UP, UI_KEY_ESCAPE);
+            bloody_android_dispatch_key(host, ev, BLOODY_ANDROID_EV_KEY_UP, UI_KEY_ESCAPE);
         }
         return 1;
     }
@@ -1842,9 +1842,9 @@ static int bloody_android_handle_key(BloodyAndroidHost *host, const AInputEvent 
     int32_t action = AKeyEvent_getAction(ev);
     uint32_t kind = 0u;
     if (action == AKEY_EVENT_ACTION_DOWN) {
-        kind = BLOOD_ANDROID_EV_KEY;
+        kind = BLOODY_ANDROID_EV_KEY;
     } else if (action == AKEY_EVENT_ACTION_UP) {
-        kind = BLOOD_ANDROID_EV_KEY_UP;
+        kind = BLOODY_ANDROID_EV_KEY_UP;
     } else {
         return 0;
     }
@@ -2011,20 +2011,20 @@ static void *bloody_android_on_save_instance_state(ANativeActivity *activity, si
         if (host->saved_state == NULL || host->saved_state_len == 0) {
             goto done;
         }
-        if (host->saved_state_len > BLOOD_ANDROID_MAX_SNAPSHOT_BYTES) {
+        if (host->saved_state_len > BLOODY_ANDROID_MAX_SNAPSHOT_BYTES) {
             __android_log_print(
                 ANDROID_LOG_ERROR,
-                BLOOD_ANDROID_LOG_TAG,
+                BLOODY_ANDROID_LOG_TAG,
                 "Saved state exceeds snapshot limit (%zu > %u bytes)",
                 host->saved_state_len,
-                BLOOD_ANDROID_MAX_SNAPSHOT_BYTES);
+                BLOODY_ANDROID_MAX_SNAPSHOT_BYTES);
             goto done;
         }
         uint8_t *copy = (uint8_t *)malloc(host->saved_state_len);
         if (copy == NULL) {
             __android_log_print(
                 ANDROID_LOG_ERROR,
-                BLOOD_ANDROID_LOG_TAG,
+                BLOODY_ANDROID_LOG_TAG,
                 "Out of memory copying saved state (%zu bytes)",
                 host->saved_state_len);
             goto done;
@@ -2046,7 +2046,7 @@ static void *bloody_android_on_save_instance_state(ANativeActivity *activity, si
         const char *msg = bloody_last_trap_msg();
         __android_log_print(
             ANDROID_LOG_ERROR,
-            BLOOD_ANDROID_LOG_TAG,
+            BLOODY_ANDROID_LOG_TAG,
             "Snapshot size query failed: %s",
             msg != NULL ? msg : "");
         goto done;
@@ -2054,20 +2054,20 @@ static void *bloody_android_on_save_instance_state(ANativeActivity *activity, si
     if (n == 0uLL) {
         goto done;
     }
-    if (n > BLOOD_ANDROID_MAX_SNAPSHOT_BYTES) {
+    if (n > BLOODY_ANDROID_MAX_SNAPSHOT_BYTES) {
         __android_log_print(
             ANDROID_LOG_ERROR,
-            BLOOD_ANDROID_LOG_TAG,
+            BLOODY_ANDROID_LOG_TAG,
             "Snapshot exceeds Binder limit (%llu > %u bytes); store larger state externally",
             (unsigned long long)n,
-            BLOOD_ANDROID_MAX_SNAPSHOT_BYTES);
+            BLOODY_ANDROID_MAX_SNAPSHOT_BYTES);
         goto done;
     }
     uint8_t *buf = (uint8_t *)malloc((size_t)n);
     if (buf == NULL) {
         __android_log_print(
             ANDROID_LOG_ERROR,
-            BLOOD_ANDROID_LOG_TAG,
+            BLOODY_ANDROID_LOG_TAG,
             "Out of memory allocating snapshot (%llu bytes)",
             (unsigned long long)n);
         goto done;
@@ -2081,7 +2081,7 @@ static void *bloody_android_on_save_instance_state(ANativeActivity *activity, si
         const char *msg = bloody_last_trap_msg();
         __android_log_print(
             ANDROID_LOG_ERROR,
-            BLOOD_ANDROID_LOG_TAG,
+            BLOODY_ANDROID_LOG_TAG,
             "Snapshot serialization failed: %s",
             msg != NULL ? msg : "");
         free(buf);
@@ -2090,7 +2090,7 @@ static void *bloody_android_on_save_instance_state(ANativeActivity *activity, si
     if (got != n) {
         __android_log_print(
             ANDROID_LOG_ERROR,
-            BLOOD_ANDROID_LOG_TAG,
+            BLOODY_ANDROID_LOG_TAG,
             "Snapshot size mismatch (got %llu bytes, expected %llu)",
             (unsigned long long)got,
             (unsigned long long)n);
@@ -2197,7 +2197,7 @@ static void bloody_android_on_window_focus_changed(ANativeActivity *activity, in
         } else {
             host->blur_pending = false;
             (void)bloody_android_dispatch_pinned(
-                host, BLOOD_ANDROID_EV_BLUR, 0u, 0, 0, bloody_android_mono_ns(), NULL, 0, true);
+                host, BLOODY_ANDROID_EV_BLUR, 0u, 0, 0, bloody_android_mono_ns(), NULL, 0, true);
         }
     } else {
         bool was_focused = host->window_focused;
@@ -2210,7 +2210,7 @@ static void bloody_android_on_window_focus_changed(ANativeActivity *activity, in
             }
         }
         (void)bloody_android_dispatch_pinned(
-            host, BLOOD_ANDROID_EV_FOCUS, 0u, 0, 0, bloody_android_mono_ns(), NULL, 0, false);
+            host, BLOODY_ANDROID_EV_FOCUS, 0u, 0, 0, bloody_android_mono_ns(), NULL, 0, false);
         (void)bloody_android_sync_keyboard(host);
     }
     (void)bloody_android_unpin(host);
@@ -2358,25 +2358,25 @@ static void bloody_android_on_low_memory(ANativeActivity *activity) {
     (void)activity;
 }
 
-BLOOD_ANDROID_EXPORT void ANativeActivity_onCreate(
+BLOODY_ANDROID_EXPORT void ANativeActivity_onCreate(
     ANativeActivity *activity, void *saved_state, size_t saved_state_size) {
     if (activity == NULL || activity->callbacks == NULL) return;
 
     BloodyAndroidHost *host = (BloodyAndroidHost *)calloc(1, sizeof(*host));
     if (host == NULL) {
-        __android_log_print(ANDROID_LOG_ERROR, BLOOD_ANDROID_LOG_TAG, "Out of memory allocating host");
+        __android_log_print(ANDROID_LOG_ERROR, BLOODY_ANDROID_LOG_TAG, "Out of memory allocating host");
         return;
     }
 
     host->frame_token = bloody_android_slot_alloc(host);
     if (host->frame_token == 0uLL) {
-        __android_log_print(ANDROID_LOG_ERROR, BLOOD_ANDROID_LOG_TAG, "Active host table full");
+        __android_log_print(ANDROID_LOG_ERROR, BLOODY_ANDROID_LOG_TAG, "Active host table full");
         free(host);
         return;
     }
 
     if (saved_state != NULL && saved_state_size > 0) {
-        if (saved_state_size <= BLOOD_ANDROID_MAX_SNAPSHOT_BYTES) {
+        if (saved_state_size <= BLOODY_ANDROID_MAX_SNAPSHOT_BYTES) {
             host->saved_state = (uint8_t *)malloc(saved_state_size);
             if (host->saved_state != NULL) {
                 memcpy(host->saved_state, saved_state, saved_state_size);
@@ -2384,17 +2384,17 @@ BLOOD_ANDROID_EXPORT void ANativeActivity_onCreate(
             } else {
                 __android_log_print(
                     ANDROID_LOG_ERROR,
-                    BLOOD_ANDROID_LOG_TAG,
+                    BLOODY_ANDROID_LOG_TAG,
                     "Out of memory copying initial saved state (%zu bytes)",
                     saved_state_size);
             }
         } else {
             __android_log_print(
                 ANDROID_LOG_ERROR,
-                BLOOD_ANDROID_LOG_TAG,
+                BLOODY_ANDROID_LOG_TAG,
                 "Ignoring oversized saved state (%zu > %u bytes)",
                 saved_state_size,
-                BLOOD_ANDROID_MAX_SNAPSHOT_BYTES);
+                BLOODY_ANDROID_MAX_SNAPSHOT_BYTES);
         }
     }
 
@@ -2440,6 +2440,6 @@ BLOOD_ANDROID_EXPORT void ANativeActivity_onCreate(
     }
 }
 
-#ifdef BLOOD_ANDROID_VIEW
+#ifdef BLOODY_ANDROID_VIEW
 #include "view_jni.inc"
 #endif

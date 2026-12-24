@@ -3,7 +3,7 @@
 namespace bdev;
 
 /// Help text printed by `bdev ab -h` / `bdev ab --help`.
-pub const AB_USAGE: str = "usage: bdc-dev ab [options] <base-bin> <cand-bin> -- <bdc args...>\n\nRun isolated, interleaved AB/BA benchmarks for two bdc binaries.\n\nOptions:\n  --rounds N              Number of interleaved AB/BA pairs (default: 3)\n  --workdir DIR           Working directory for child runs (default: .)\n  --std-from-source       Set BDC_STD_STORE=0 for every invocation\n  --no-isolate-obj-cache  Keep caller's BDC_OBJ_CACHE (or original\n                          $$HOME/.cache/bloody/objs when unset)\n  --top N                 Max stages/slowest rows in summary table (default: 12; 0 = all)\n  --json                  Emit deterministic machine-readable JSON to stdout\n  -h, --help              Show this help and exit\n\nEach invocation runs in its own temporary directory with fresh HOME,\nXDG_CACHE_HOME, BDC_CACHE_DIR, BDC_OBJ_CACHE (unless disabled), and\n--db <tmp>/db (unless already passed), plus --self-profile-json (unless\nalready passed) and BDC_CALLS=off. Temporary directories are deleted\nimmediately after each invocation.\n\nExit codes: 0 all runs succeeded, 1 one or more runs exited non-zero, 2 usage/setup error.\n"
+pub const AB_USAGE: str = "usage: bdc-dev ab [options] <base-bin> <cand-bin> -- <bdc args...>\n\nRun isolated, interleaved AB/BA benchmarks for two bdc binaries.\n\nOptions:\n  --rounds N              Number of interleaved AB/BA pairs (default: 3)\n  --workdir DIR           Working directory for child runs (default: .)\n  --std-from-source       Set BDC_STD_STORE=0 for every invocation\n  --no-isolate-obj-cache  Keep caller's BDC_OBJ_CACHE (or original\n                          $$HOME/.cache/bdc/objs when unset)\n  --top N                 Max stages/slowest rows in summary table (default: 12; 0 = all)\n  --json                  Emit deterministic machine-readable JSON to stdout\n  -h, --help              Show this help and exit\n\nEach invocation runs in its own temporary directory with fresh HOME,\nXDG_CACHE_HOME, BDC_CACHE_DIR, BDC_OBJ_CACHE (unless disabled), and\n--db <tmp>/db (unless already passed), plus --self-profile-json (unless\nalready passed) and BDC_CALLS=off. Temporary directories are deleted\nimmediately after each invocation.\n\nExit codes: 0 all runs succeeded, 1 one or more runs exited non-zero, 2 usage/setup error.\n"
 
 /// Parsed CLI options for `bdev ab`.
 pub struct AbOpts {
@@ -15,7 +15,7 @@ pub struct AbOpts {
     json: bool,
     base_bin: str,
     cand_bin: str,
-    bloody_args: Vec<str>,
+    bdc_args: Vec<str>,
 }
 
 /// Outcome of parsing raw `bdev ab` arguments.
@@ -157,8 +157,8 @@ pub fn ab_parse_args(argv: [str]) -> AbParse {
         return AbParse.Err { msg: "missing <bdc args...> after '--'" }
     }
 
-    let bloody_args: Vec<str> = Vec.with_capacity(argv.len - sep - 1u64)
-    for k in (sep + 1u64)..argv.len { bloody_args.push(argv[k].clone()) }
+    let bdc_args: Vec<str> = Vec.with_capacity(argv.len - sep - 1u64)
+    for k in (sep + 1u64)..argv.len { bdc_args.push(argv[k].clone()) }
     AbParse.Run {
         opts: AbOpts {
             rounds,
@@ -169,7 +169,7 @@ pub fn ab_parse_args(argv: [str]) -> AbParse {
             json,
             base_bin: pos[0u64].clone(),
             cand_bin: pos[1u64].clone(),
-            bloody_args,
+            bdc_args,
         },
     }
 }
@@ -237,14 +237,14 @@ priv fn ab_plan_env(
 ) -> Vec<str> {
     let home_dir: str = std.path.join_in(flavor, tmp_dir, "home")
     let xdg_dir: str = std.path.join_in(flavor, tmp_dir, "xdg-cache")
-    let bloody_cache_dir: str = std.path.join_in(flavor, tmp_dir, "bdc-cache")
+    let bdc_cache_dir: str = std.path.join_in(flavor, tmp_dir, "bdc-cache")
     let orig_home: str = ab_env_get(base_env, "HOME", casing) ?? ""
 
     let unsets: Vec<str> = []
     if inject_db { unsets.push("BDC_DB") }
 
     let keys: Vec<str> = ["HOME", "XDG_CACHE_HOME", "BDC_CACHE_DIR", "BDC_CALLS"]
-    let vals: Vec<str> = [home_dir, xdg_dir, bloody_cache_dir, "off"]
+    let vals: Vec<str> = [home_dir, xdg_dir, bdc_cache_dir, "off"]
 
     if isolate_obj_cache {
         keys.push("BDC_OBJ_CACHE")
@@ -256,9 +256,9 @@ priv fn ab_plan_env(
         }
         if !has_obj && orig_home.len() > 0u64 {
             let dot_cache: str = std.path.join_in(flavor, orig_home, ".cache")
-            let bloody_dir: str = std.path.join_in(flavor, dot_cache, "bloody")
+            let bdc_dir: str = std.path.join_in(flavor, dot_cache, "bdc")
             keys.push("BDC_OBJ_CACHE")
-            vals.push(std.path.join_in(flavor, bloody_dir, "objs"))
+            vals.push(std.path.join_in(flavor, bdc_dir, "objs"))
         }
     }
 
@@ -367,7 +367,7 @@ priv struct AbRunSpec {
 
 priv fn ab_run_once(
     spec: AbRunSpec,
-    bloody_args: [str],
+    bdc_args: [str],
     base_env: [str],
 ) -> Result<AbRun, str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } {
     let load_before: Option<AbLoadAvg> = ab_read_loadavg()
@@ -393,7 +393,7 @@ priv fn ab_run_once(
         argv.push(db_dir)
     }
     if spec.inject_profile { argv.push("--self-profile-json") }
-    for a in bloody_args { argv.push(a.clone()) }
+    for a in bdc_args { argv.push(a.clone()) }
 
     let env: Vec<str> = ab_plan_env(
         base_env,
@@ -481,8 +481,8 @@ pub fn ab_execute(words: [str], base_env: [str]) -> BenchRun needs { std.sys.Fs,
         return bench_run(2u8, "", "bdc-ab: workdir does not exist or is not a directory: ${opts.workdir}\n")
     }
 
-    let inject_db: bool = !ab_has_flag_before_sep(opts.bloody_args.view_of(), "--db", true)
-    let inject_profile: bool = !ab_has_flag_before_sep(opts.bloody_args.view_of(), "--self-profile-json", false)
+    let inject_db: bool = !ab_has_flag_before_sep(opts.bdc_args.view_of(), "--db", true)
+    let inject_profile: bool = !ab_has_flag_before_sep(opts.bdc_args.view_of(), "--self-profile-json", false)
     let isolate_obj_cache: bool = !opts.no_isolate_obj_cache
     let cpu_count: u64 = ab_cpu_count()
 
@@ -524,7 +524,7 @@ pub fn ab_execute(words: [str], base_env: [str]) -> BenchRun needs { std.sys.Fs,
                 seq,
                 side,
             }
-            let rec: AbRun = match ab_run_once(spec, opts.bloody_args.view_of(), base_env) {
+            let rec: AbRun = match ab_run_once(spec, opts.bdc_args.view_of(), base_env) {
                 .Ok(r) => r,
                 .Err(msg) => {
                     err_out.push("bdc-ab: ${msg}\n")
@@ -553,7 +553,7 @@ pub fn ab_execute(words: [str], base_env: [str]) -> BenchRun needs { std.sys.Fs,
         rounds: opts.rounds,
         order: order_seq,
         workdir,
-        args: opts.bloody_args,
+        args: opts.bdc_args,
         injected_db: inject_db,
         injected_self_profile_json: inject_profile,
         isolate_obj_cache,

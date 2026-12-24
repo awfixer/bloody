@@ -22,7 +22,7 @@ Compile `java/org/bloodylang/ui/*.java` with the app (compile SDK 30+,
 minimum 28). With R8 use `-keep class org.bloodylang.ui.BloodyView { native <methods>; }`.
 
 Use the native host manifest below without `bootstrap_android.c`. Add
-`-DBLOOD_ANDROID_VIEW` to `c_flags` and `JNI_OnLoad` to `symbols`. Register
+`-DBLOODY_ANDROID_VIEW` to `c_flags` and `JNI_OnLoad` to `symbols`. Register
 the View when Android loads the app library:
 
 ```bd
@@ -97,7 +97,7 @@ with the reply to `EV_DOWN` on the handle. Every move, including vertical
 motion below touch slop, goes to Bloody until release or cancellation. Leave
 the bit clear elsewhere so the enclosing list can scroll.
 
-`Surface.requests` reports an active `View.on_drag` gesture (such as `ui.kit.slider`) in `REQ_DRAGGING` (`BLOOD_ANDROID_REQ_DRAGGING`). When that bit is set on press, sideways movement past touch slop stays with the control as `EV_MOVE` / `EV_UP`, while vertical movement still scrolls the enclosing list. Touch-down on a plain text field defers focus until release so starting a scroll on a field never focuses it or opens the soft keyboard.
+`Surface.requests` reports an active `View.on_drag` gesture (such as `ui.kit.slider`) in `REQ_DRAGGING` (`BLOODY_ANDROID_REQ_DRAGGING`). When that bit is set on press, sideways movement past touch slop stays with the control as `EV_MOVE` / `EV_UP`, while vertical movement still scrolls the enclosing list. Touch-down on a plain text field defers focus until release so starting a scroll on a field never focuses it or opens the soft keyboard.
 
 ## Keys and Back
 

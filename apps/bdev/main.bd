@@ -65,7 +65,7 @@ pub enum Cmd {
     /// Run 3-stage self-hosting fixed-point verification (`B0 -> B1 -> B2 -> B3`, gating on `B2 == B3`).
     @cli.Command(help: "Run 3-stage self-hosting fixed-point check (B0 -> B1 -> B2 -> B3, gating on B2 == B3)")
     Bootstrap {
-        @cli.Command(help: "Seed Bloody compiler binary (B0)", value_name: "BLOOD-BIN")
+        @cli.Command(help: "Seed Bloody compiler binary (B0)", value_name: "BDC-BIN")
         seed: str,
         @cli.Command(help: "Output directory for stage1..3 binaries and isolated stores", value_name: "DIR")
         out_dir: str,
@@ -82,7 +82,7 @@ pub enum Cmd {
     @cli.Command(help: "Run tiered bdc check, lint, and test with per-stage timings")
     Verify {
         @cli.Command(help: "Path to bdc compiler binary (default: bdc[.exe])", value_name: "BIN")
-        bloody: Option<str>,
+        bdc: Option<str>,
         @cli.Command(help: "Also run bdc test with BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1")
         scrub: bool,
         @cli.Command(help: "Comma-separated directories or files to verify (default: std/,compiler/)", value_name: "LIST")
@@ -257,8 +257,8 @@ pub enum Cmd {
     CheckExamples {
         @cli.Command(help: "Check examples/idioms.bd alone")
         idioms: bool,
-        @cli.Command(help: "bdc compiler to run (default: the BLOOD env var, else bdc on PATH)", value_name: "BIN")
-        bloody: Option<str>,
+        @cli.Command(help: "bdc compiler to run (default: the BDC_BIN env var, else bdc on PATH)", value_name: "BIN")
+        bdc: Option<str>,
         @cli.Command(help: "Repository root (default: .)", value_name: "DIR")
         root: Option<str>,
         @cli.Command(positional: true, help: "Refused: check-examples takes no operands", value_name: "ARG")
@@ -318,7 +318,7 @@ pub struct VerifyStage {
 /// Complete receipt for `bdev verify`.
 @derive(std.Eq, std.Show, std.Json)
 pub struct VerifyReceipt {
-    bloody: str,
+    bdc: str,
     mode: VerifyMode,
     passed: u64,
     failed: u64,
@@ -375,7 +375,7 @@ pub struct StrobeDelegatedReceipt {
 /// The child `bdc` environment a `bdev` stage runs under, so the color, store and scrub facts
 /// are stated once here instead of at every spawn site.
 @derive(std.Eq, std.Show, Copy)
-pub enum BloodEnvKind {
+pub enum BdcEnvKind {
     /// `check`, `lint`, `test`: color forcing stripped and `NO_COLOR=1`, nothing else touched.
     Plain,
     /// Bootstrap `load` / `build`: also strips ambient `BDC_DB` and pins
@@ -395,17 +395,17 @@ pub fn no_color_plan(unset: [str], set_keys: [str], set_vals: [str]) -> (Vec<str
 }
 
 /// The `(unset, set_keys, set_vals)` plan for `kind`'s child environment, stated once per kind.
-pub fn bloody_env_plan(kind: BloodEnvKind) -> (Vec<str>, Vec<str>, Vec<str>) {
+pub fn bdc_env_plan(kind: BdcEnvKind) -> (Vec<str>, Vec<str>, Vec<str>) {
     match kind {
-        BloodEnvKind.Plain => no_color_plan([], [], []),
-        BloodEnvKind.CleanStore => no_color_plan(["BDC_DB"], ["BDC_OBJ_CACHE"], ["0"]),
-        BloodEnvKind.Scrub => no_color_plan([], ["BDC_RT_SCRUB", "BDC_RT_NOCACHE"], ["1", "1"]),
+        BdcEnvKind.Plain => no_color_plan([], [], []),
+        BdcEnvKind.CleanStore => no_color_plan(["BDC_DB"], ["BDC_OBJ_CACHE"], ["0"]),
+        BdcEnvKind.Scrub => no_color_plan([], ["BDC_RT_SCRUB", "BDC_RT_NOCACHE"], ["1", "1"]),
     }
 }
 
-/// The inherited host environment prepared for one child `bloody` stage of `kind`.
-pub fn bloody_env(kind: BloodEnvKind) -> Vec<str> needs { std.sys.ProcSys } {
-    let (unsets, keys, vals): (Vec<str>, Vec<str>, Vec<str>) = bloody_env_plan(kind)
+/// The inherited host environment prepared for one child `bdc` stage of `kind`.
+pub fn bdc_env(kind: BdcEnvKind) -> Vec<str> needs { std.sys.ProcSys } {
+    let (unsets, keys, vals): (Vec<str>, Vec<str>, Vec<str>) = bdc_env_plan(kind)
     env_with_overrides(unsets.view_of(), keys.view_of(), vals.view_of())
 }
 
@@ -454,10 +454,10 @@ pub fn exec_words(words: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sy
             let fmt: OutputFormat = if json { OutputFormat.Json } else { OutputFormat.Human }
             run_bootstrap(seed, src, out_dir, target, profile, fmt)
         },
-        Cmd.Verify { bloody, scrub, dirs, json } => {
+        Cmd.Verify { bdc, scrub, dirs, json } => {
             let mode: VerifyMode = if scrub { VerifyMode.WithScrub } else { VerifyMode.Normal }
             let fmt: OutputFormat = if json { OutputFormat.Json } else { OutputFormat.Human }
-            run_verify(bloody, mode, dirs, fmt)
+            run_verify(bdc, mode, dirs, fmt)
         },
         Cmd.ReleaseCheck { paths, strict, target, name, max_glibc, aarch64_sysroot, json } => {
             let fmt: OutputFormat = if json { OutputFormat.Json } else { OutputFormat.Human }
@@ -486,7 +486,7 @@ pub fn exec_words(words: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sy
         Cmd.GenStdSig { mode, root, exclude_from } => run_gen_std_sig(root, exclude_from, mode.view_of()),
         Cmd.GenErrors { root, out } => run_gen_errors(root, out),
         Cmd.GenGuide { root, check, out } => run_gen_guide(root, check, out),
-        Cmd.CheckExamples { idioms, bloody, root, extra } => run_check_examples(root, bloody, idioms, extra.view_of()),
+        Cmd.CheckExamples { idioms, bdc, root, extra } => run_check_examples(root, bdc, idioms, extra.view_of()),
         Cmd.Strobe { cmd_a, cmd_b, runs, strobe, use_strobe, json } => {
             let fmt: OutputFormat = if json { OutputFormat.Json } else { OutputFormat.Human }
             let mode: StrobeMode = if use_strobe || (strobe is .Some(p) && p.len > 0u64) {

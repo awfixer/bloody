@@ -86,7 +86,7 @@ or release archives.
 /tmp/ctgrind --root . --out /tmp/ctgrind-logs --include-known-leaks
 ```
 
-Optional flags: `--blood PATH`, `--cpu CPU` (defaults to `BDC_CPU` or `x86-64-v3`), `--lto
+Optional flags: `--bdc PATH`, `--cpu CPU` (defaults to `BDC_CPU` or `x86-64-v3`), `--lto
 off|thin|full` (defaults to `BDC_LTO` or `off`), `--arm64-div` (also cross-compile the
 harness IR to `aarch64-unknown-linux-gnu` and run the fail-closed `udiv`/`sdiv` disassembly
 gate), `--arm64-div-only` (run driver/harness checks and the `aarch64` `udiv`/`sdiv` gate

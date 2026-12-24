@@ -142,20 +142,20 @@ else
     OUT_DIR="$SCRIPT_DIR"
 fi
 
-if [ -z "${BLOOD:-}" ]; then
+if [ -z "${BDC_BIN:-}" ]; then
     if command -v bdc >/dev/null 2>&1; then
-        BLOOD=bdc
+        BDC_BIN=bdc
     else
-        echo "build_fuzz.sh: set BLOOD or put bdc on PATH (needs cdylib trap recovery)" >&2
+        echo "build_fuzz.sh: set BDC_BIN or put bdc on PATH (needs cdylib trap recovery)" >&2
         exit 1
     fi
 fi
-case "$BLOOD" in
+case "$BDC_BIN" in
     /*) ;;
-    */*) BLOOD="${CALL_DIR%/}/${BLOOD#./}" ;;
+    */*) BDC_BIN="${CALL_DIR%/}/${BDC_BIN#./}" ;;
 esac
-if ! command -v "$BLOOD" >/dev/null 2>&1; then
-    echo "build_fuzz.sh: BLOOD compiler not found or not executable: $BLOOD" >&2
+if ! command -v "$BDC_BIN" >/dev/null 2>&1; then
+    echo "build_fuzz.sh: BLOOD compiler not found or not executable: $BDC_BIN" >&2
     exit 1
 fi
 
@@ -193,8 +193,8 @@ cp -R "$SCRIPT_DIR/fuzz_pkg" "$WS/tools/bsqlite-trust/fuzz_pkg"
 printf 'Workspace { members: ["std", "pkg/bsqlite", "tools/bsqlite-trust/fuzz_pkg"] }\n' >"$WS/workspace.bd"
 cd -- "$WS"
 
-echo "build_fuzz.sh: emitting IR ($BLOOD)"
-"$BLOOD" --db "$DB" build bsqlite_fuzz --cdylib --emit-ir -o "$IR" >"$TMP/ir.log" 2>&1 || {
+echo "build_fuzz.sh: emitting IR ($BDC_BIN)"
+"$BDC_BIN" --db "$DB" build bsqlite_fuzz --cdylib --emit-ir -o "$IR" >"$TMP/ir.log" 2>&1 || {
     cat "$TMP/ir.log" >&2
     exit 1
 }
@@ -324,7 +324,7 @@ for t in $TARGETS; do
         echo "build_fuzz.sh: trap self-test returned normally for $t" >&2
         exit 1
     fi
-    if ! grep -q 'BLOOD TRAP' "$TMP/trap-${t}.err"; then
+    if ! grep -q 'BLOODY TRAP' "$TMP/trap-${t}.err"; then
         cat "$TMP/trap-${t}.err" >&2
         echo "build_fuzz.sh: trap self-test did not report a Bloody trap for $t" >&2
         exit 1

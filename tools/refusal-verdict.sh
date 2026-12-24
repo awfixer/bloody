@@ -80,25 +80,25 @@ _rv_grep() {
 
 # Resolves a `bloody` executable path containing `/` to its canonical parent directory plus
 # basename, leaving bare command names untouched for PATH lookup. Writes the result into
-# `rv_blood` (avoiding a caller-side subshell; `dirname`/`basename`/`pwd` still strip trailing
+# `rv_bdc` (avoiding a caller-side subshell; `dirname`/`basename`/`pwd` still strip trailing
 # newlines on paths containing `/`). Guards against `parent = "-"`
 # (which `cd -- -` would interpret as `$OLDPWD`) and `base = "/"`.
-refusal_resolve_blood() {
-    rv_blood=$1
-    case "$rv_blood" in
+refusal_resolve_bdc() {
+    rv_bdc=$1
+    case "$rv_bdc" in
         */*)
-            rv_parent=$(dirname -- "$rv_blood") || return 1
-            rv_base=$(basename -- "$rv_blood") || return 1
+            rv_parent=$(dirname -- "$rv_bdc") || return 1
+            rv_base=$(basename -- "$rv_bdc") || return 1
             if [ "$rv_parent" = "-" ]; then
                 rv_parent="./-"
             fi
             rv_dir=$(unset CDPATH && cd -- "$rv_parent" && pwd -P) || return 1
             if [ "$rv_base" = "/" ]; then
-                rv_blood="/"
+                rv_bdc="/"
             elif [ "$rv_dir" = "/" ]; then
-                rv_blood="/$rv_base"
+                rv_bdc="/$rv_base"
             else
-                rv_blood="$rv_dir/$rv_base"
+                rv_bdc="$rv_dir/$rv_base"
             fi
             ;;
     esac

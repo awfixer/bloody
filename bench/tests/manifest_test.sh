@@ -122,7 +122,7 @@ fi
 for bad_args in "--cases ," "--cases toml-warm,toml-warm" "--cases '*'" "--runs 08"; do
     rc=0
     # shellcheck disable=SC2086
-    sh "$REPO/bench/bdc-test/run.sh" --blood "$REPO/bench/bdc-test/run.sh" $bad_args >"$WORK/out" 2>"$WORK/err" || rc=$?
+    sh "$REPO/bench/bdc-test/run.sh" --bdc "$REPO/bench/bdc-test/run.sh" $bad_args >"$WORK/out" 2>"$WORK/err" || rc=$?
     if [ "$rc" -eq 2 ]; then
         ok "bdc-test/run.sh rejects $bad_args (exit 2)"
     else
@@ -131,11 +131,11 @@ for bad_args in "--cases ," "--cases toml-warm,toml-warm" "--cases '*'" "--runs 
 done
 
 # 11. Exported BDC_BIN / BDC_UTF8_LOCALE are not self-unset, and omitted --std-store auto-seals HEAD std/
-cat >"$WORK/fake-bloody.sh" <<'STUB'
+cat >"$WORK/fake-bdc.sh" <<'STUB'
 #!/bin/sh
 if [ "$1" = "-V" ]; then
     if [ "${STUB_HANG_VER:-0}" = "1" ]; then exec sleep 10; fi
-    printf 'bloody 0.0.0-stub\n'
+    printf 'bdc 0.0.0-stub\n'
     exit 0
 fi
 if [ "$1" = "build" ] && [ "$2" = "--std-store" ]; then
@@ -160,16 +160,16 @@ if [ "${STUB_SLEEP:-0}" = "1" ]; then exec sleep 10; fi
 if [ "${STUB_FAIL_PRIME:-0}" = "1" ] && [ -f "wh_prime.bd" ]; then exit 9; fi
 printf 'ok listed=0 picked=60 executed=60 passed=60 failed=0 skipped=0 refused=0 cached=0\n'
 STUB
-chmod +x "$WORK/fake-bloody.sh"
-if env BDC_STD_STORE= BDC_BIN=/nonexistent/bloody BDC_UTF8_LOCALE=C.UTF-8 BDC_VER=stale \
-    sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bloody.sh" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-stub.json" >"$WORK/out" 2>"$WORK/err" \
+chmod +x "$WORK/fake-bdc.sh"
+if env BDC_STD_STORE= BDC_BIN=/nonexistent/bdc BDC_UTF8_LOCALE=C.UTF-8 BDC_VER=stale \
+    sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc.sh" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-stub.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and .rows[0].counts.passed == 60 and .rows[0].profile_status == "ok" and .policy.std_store_source == "sealed-head" and .policy.timeout_enforced == true' "$WORK/bt-stub.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh ignores exported BDC_* during scrub and auto-seals HEAD std-store"
 else
     fail "bdc-test/run.sh exported BDC_* / auto-seal" "$(cat "$WORK/out" "$WORK/err")"
 fi
 rc=0
-env BDC_STD_STORE= STUB_SYSROOT_DIR=1 sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bloody.sh" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-sdir.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
+env BDC_STD_STORE= STUB_SYSROOT_DIR=1 sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc.sh" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-sdir.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
 if [ "$rc" -ne 0 ] && [ ! -f "$WORK/bt-sdir.json" ]; then
     ok "bdc-test/run.sh rejects sealed std-store whose sysroot.k2 is a directory"
 else
@@ -179,7 +179,7 @@ fi
 if command -v perl >/dev/null 2>&1; then
     mkdir -p "$WORK/stub-std"; printf 'k2\n' >"$WORK/stub-std/sysroot.k2"
     rc=0
-    env STUB_SLEEP=1 perl -MPOSIX -e 'POSIX::sigprocmask(POSIX::SIG_BLOCK(), POSIX::SigSet->new(POSIX::SIGALRM())); exec @ARGV'         sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bloody.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --timeout 1 --no-table --out "$WORK/bt-balrm.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
+    env STUB_SLEEP=1 perl -MPOSIX -e 'POSIX::sigprocmask(POSIX::SIG_BLOCK(), POSIX::SigSet->new(POSIX::SIGALRM())); exec @ARGV'         sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --timeout 1 --no-table --out "$WORK/bt-balrm.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
     if [ "$rc" -eq 1 ] && jq -e '.status == "error" and (.rows[0].error | contains("exited 124"))' "$WORK/bt-balrm.json" >/dev/null 2>&1; then
         ok "bdc-test/run.sh enforces --timeout 1 even when SIGALRM is inherited blocked"
     else
@@ -190,14 +190,14 @@ fi
 # 12. Profile probe mismatch / non-zero exit fails the row instead of attaching mismatched RSS
 mkdir -p "$WORK/stub-std"; printf 'k2\n' >"$WORK/stub-std/sysroot.k2"
 rc=0
-env STUB_PROF_BAD=count sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bloody.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-pbad.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
+env STUB_PROF_BAD=count sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-pbad.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
 if [ "$rc" -eq 1 ] && jq -e '.status == "parity_failed" and .parity.ok == false and .rows[0].status == "parity_failed" and .rows[0].profile_status == "parity_failed" and .rows[0].peak_rss_mib == null' "$WORK/bt-pbad.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh rejects mismatched --self-profile probe counts (parity_failed, null RSS)"
 else
     fail "bdc-test/run.sh profile probe count mismatch" "rc=$rc json=$(cat "$WORK/bt-pbad.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi
 rc=0
-env STUB_PROF_BAD=exit sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bloody.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-perr.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
+env STUB_PROF_BAD=exit sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-perr.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
 if [ "$rc" -eq 1 ] && jq -e '.status == "error" and .rows[0].status == "error" and .rows[0].profile_status == "error" and .rows[0].peak_rss_mib == null' "$WORK/bt-perr.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh records non-zero --self-profile probe exit as error"
 else
@@ -206,14 +206,14 @@ fi
 
 # 13. Timeout enforcement (including on hanging `bdc -V` and measured command) writes report and exits 1
 rc=0
-env STUB_HANG_VER=1 sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bloody.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --timeout 1 --no-table --out "$WORK/bt-hver.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
+env STUB_HANG_VER=1 sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --timeout 1 --no-table --out "$WORK/bt-hver.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
 if [ "$rc" -eq 1 ] && jq -e '.status == "error" and any(.errors[]; .case == "bdc-version")' "$WORK/bt-hver.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh bounds hanging bdc -V with --timeout and still writes report"
 else
     fail "bdc-test/run.sh hanging bdc -V" "rc=$rc json=$(cat "$WORK/bt-hver.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi
 rc=0
-env STUB_SLEEP=1 sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bloody.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --timeout 1 --no-table --out "$WORK/bt-to.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
+env STUB_SLEEP=1 sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --timeout 1 --no-table --out "$WORK/bt-to.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
 if [ "$rc" -eq 1 ] && jq -e '.status == "error" and (.rows[0].error | contains("exited 124"))' "$WORK/bt-to.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh enforces --timeout 1 on measured command (exit 124)"
 else
@@ -234,7 +234,7 @@ ZIG
 chmod +x "$WORK/fake-bin/zig"
 cat >"$WORK/fake-bdc-rival.sh" <<'RSTUB'
 #!/bin/sh
-if [ "$1" = "-V" ]; then printf 'bloody 0.0.0-stub\n'; exit 0; fi
+if [ "$1" = "-V" ]; then printf 'bdc 0.0.0-stub\n'; exit 0; fi
 st_dir=$(dirname -- "$0")/rb-state
 mkdir -p -- "$st_dir"
 is_filter=0
@@ -253,7 +253,7 @@ else
 fi
 RSTUB
 chmod +x "$WORK/fake-bdc-rival.sh"
-if env PATH="$WORK/fake-bin" sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-rival.sh" --std-store "$WORK/stub-std" --cases rivals --runs 1 --no-table --out "$WORK/bt-rv.json" >"$WORK/out" 2>"$WORK/err" \
+if env PATH="$WORK/fake-bin" sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-rival.sh" --std-store "$WORK/stub-std" --cases rivals --runs 1 --no-table --out "$WORK/bt-rv.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and any(.rivals[]; .name == "zig" and .available == false and .reason == "broken")' "$WORK/bt-rv.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh skips broken rival printing stdout + exit 1 (does not fail report)"
 else
@@ -262,19 +262,19 @@ fi
 
 # 15. --warm-home validation, prime success, and prime-failure fallback
 rc=0
-env BENCH_BDC_TEST_WARM_HOME=2 sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bloody.sh" --cases toml-cold-noload >"$WORK/out" 2>"$WORK/err" || rc=$?
+env BENCH_BDC_TEST_WARM_HOME=2 sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc.sh" --cases toml-cold-noload >"$WORK/out" 2>"$WORK/err" || rc=$?
 if [ "$rc" -eq 2 ]; then
     ok "bdc-test/run.sh rejects invalid BENCH_BDC_TEST_WARM_HOME (exit 2)"
 else
     fail "bdc-test/run.sh invalid BENCH_BDC_TEST_WARM_HOME" "rc=$rc err=$(cat "$WORK/err")"
 fi
-if sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bloody.sh" --std-store "$WORK/stub-std" --warm-home --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-wh-ok.json" >"$WORK/out" 2>"$WORK/err" \
+if sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc.sh" --std-store "$WORK/stub-std" --warm-home --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-wh-ok.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and .policy.warm_home == true and .rows[0].home_mode == "warm"' "$WORK/bt-wh-ok.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh --warm-home reports warm_home=true and home_mode=warm when prime succeeds"
 else
     fail "bdc-test/run.sh --warm-home prime ok" "json=$(cat "$WORK/bt-wh-ok.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi
-if env STUB_FAIL_PRIME=1 sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bloody.sh" --std-store "$WORK/stub-std" --warm-home --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-wh-fail.json" >"$WORK/out" 2>"$WORK/err" \
+if env STUB_FAIL_PRIME=1 sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc.sh" --std-store "$WORK/stub-std" --warm-home --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-wh-fail.json" >"$WORK/out" 2>"$WORK/err" \
     && grep -q 'falling back to fresh HOMEs for cold cases' "$WORK/err" \
     && ! grep -q 'first cold run may be unprimed' "$WORK/err" \
     && jq -e '.status == "ok" and .policy.warm_home == false and .rows[0].home_mode == "fresh"' "$WORK/bt-wh-fail.json" >/dev/null 2>&1; then
@@ -288,7 +288,7 @@ cat >"$WORK/fake-bdc-ext.sh" <<'ESTUB'
 #!/bin/sh
 set -eu
 if [ "${1:-}" = "-V" ]; then
-    printf 'bloody 0.0.0-stub\n'
+    printf 'bdc 0.0.0-stub\n'
     exit 0
 fi
 st_dir=$(dirname -- "$0")/ext-state
@@ -412,14 +412,14 @@ emit_profile
 ESTUB
 chmod +x "$WORK/fake-bdc-ext.sh"
 
-# 16. parse_bloody_profile stage-table scraping (+ unattributed) and legacy fallback
-if env STUB_PROF_MODE=table sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-ptab.json" >"$WORK/out" 2>"$WORK/err" \
+# 16. parse_bdc_profile stage-table scraping (+ unattributed) and legacy fallback
+if env STUB_PROF_MODE=table sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-ptab.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and .rows[0].peak_rss_mib == 42.5 and .rows[0].phases_ms.check == 12.5 and .rows[0].phases_ms.emit == 20 and .rows[0].phases_ms.custom_x == 3.5 and .rows[0].phases_ms.unattributed == 7.25 and .rows[0].phases_ms.link == null and .rows[0].phases_ms.dispatch == null and (.host | has("fsync_probe") | not)' "$WORK/bt-ptab.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh scrapes full --self-profile stage table plus unattributed (and omits fsync_probe by default)"
 else
     fail "bdc-test/run.sh stage-table scraping" "json=$(cat "$WORK/bt-ptab.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi
-if env STUB_PROF_MODE=legacy sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-pleg.json" >"$WORK/out" 2>"$WORK/err" \
+if env STUB_PROF_MODE=legacy sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-pleg.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and .rows[0].peak_rss_mib == 31 and .rows[0].phases_ms.check == 11.25 and .rows[0].phases_ms.link == 4.5 and .rows[0].phases_ms.emit == null and (.rows[0].phases_ms | has("unattributed") | not)' "$WORK/bt-pleg.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh falls back to legacy --self-profile lines when no stage table is emitted"
 else
@@ -427,25 +427,25 @@ else
 fi
 
 # 17. --dev-stats sets BDC_DEV_STATS only on untimed test probes and parses sidecar/fallback/empty/absent
-if env STUB_DEV_STATS_MODE=sidecar sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --dev-stats --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-ds-sc.json" >"$WORK/out" 2>"$WORK/err" \
+if env STUB_DEV_STATS_MODE=sidecar sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --dev-stats --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-ds-sc.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and .rows[0].dev_declines == { count: 3, lines: ["decline=foo", "decline=bar"], complete: true, source: "declines_sidecar" }' "$WORK/bt-ds-sc.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh --dev-stats reads .declines sidecar (deduplicated, complete=true, probe-only)"
 else
     fail "bdc-test/run.sh --dev-stats sidecar" "json=$(cat "$WORK/bt-ds-sc.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi
-if env STUB_DEV_STATS_MODE=fallback sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --dev-stats --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-ds-fb.json" >"$WORK/out" 2>"$WORK/err" \
+if env STUB_DEV_STATS_MODE=fallback sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --dev-stats --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-ds-fb.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and .rows[0].dev_declines == { count: 1, lines: ["ok=2 decline=baz"], complete: false, source: "last_stats_line" }' "$WORK/bt-ds-fb.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh --dev-stats falls back to BDC_DEV_STATS decline= lines (complete=false)"
 else
     fail "bdc-test/run.sh --dev-stats fallback" "json=$(cat "$WORK/bt-ds-fb.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi
-if env STUB_DEV_STATS_MODE=fallback_empty sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --dev-stats --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-ds-fe.json" >"$WORK/out" 2>"$WORK/err" \
+if env STUB_DEV_STATS_MODE=fallback_empty sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --dev-stats --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-ds-fe.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and .rows[0].dev_declines == { count: 0, lines: [], complete: false, source: "last_stats_line" }' "$WORK/bt-ds-fe.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh --dev-stats emits count=0 when BDC_DEV_STATS has no decline= lines"
 else
     fail "bdc-test/run.sh --dev-stats fallback_empty" "json=$(cat "$WORK/bt-ds-fe.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi
-if env STUB_DEV_STATS_MODE=none sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --dev-stats --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-ds-no.json" >"$WORK/out" 2>"$WORK/err" \
+if env STUB_DEV_STATS_MODE=none sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --dev-stats --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-ds-no.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and (.rows[0] | has("dev_declines") | not)' "$WORK/bt-ds-no.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh --dev-stats omits dev_declines when neither file is written"
 else
@@ -454,7 +454,7 @@ fi
 
 # 18. --fsync-probe attaches 50-sample host.fsync_probe stats when perl is available
 if command -v perl >/dev/null 2>&1; then
-    if sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --fsync-probe --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-fsync.json" >"$WORK/out" 2>"$WORK/err" \
+    if sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --fsync-probe --cases toml-cold-noload --runs 1 --no-table --out "$WORK/bt-fsync.json" >"$WORK/out" 2>"$WORK/err" \
         && jq -e '.status == "ok" and .host.fsync_probe.samples == 50 and (.host.fsync_probe.median_ms | type == "number") and (.host.fsync_probe.p95_ms | type == "number")' "$WORK/bt-fsync.json" >/dev/null 2>&1; then
         ok "bdc-test/run.sh --fsync-probe attaches 50-sample host.fsync_probe"
     else
@@ -463,7 +463,7 @@ if command -v perl >/dev/null 2>&1; then
 fi
 
 # 19. bsed-cold and bjq-cold stage pkg/verify in the generated workspace
-if env STUB_REQUIRE_VERIFY=1 sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases bsed-cold,bjq-cold --runs 1 --no-table --out "$WORK/bt-ver.json" >"$WORK/out" 2>"$WORK/err" \
+if env STUB_REQUIRE_VERIFY=1 sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases bsed-cold,bjq-cold --runs 1 --no-table --out "$WORK/bt-ver.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and ([.rows[].status] == ["ok", "ok"]) and ([.rows[].counts.passed] == [400, 500])' "$WORK/bt-ver.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh stages pkg/verify for bsed-cold and bjq-cold"
 else
@@ -472,7 +472,7 @@ fi
 
 # 20. batch-12-cold, batch-12-warm, and batch-12-edit-1 stage 12 files and enforce count contracts
 rm -rf "$WORK/ext-state"
-if sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases batch-12-cold,batch-12-warm,batch-12-edit-1 --runs 1 --no-table --out "$WORK/bt-b12.json" >"$WORK/out" 2>"$WORK/err" \
+if sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases batch-12-cold,batch-12-warm,batch-12-edit-1 --runs 1 --no-table --out "$WORK/bt-b12.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and (.rows | map({name, kind, status, p: .counts.passed, e: .counts.executed, c: .counts.cached}) == [
         {name: "batch-12-cold", kind: "cold-noload", status: "ok", p: 12, e: 12, c: 0},
         {name: "batch-12-warm", kind: "warm-load", status: "ok", p: 12, e: 0, c: 12},
@@ -484,7 +484,7 @@ else
 fi
 rm -rf "$WORK/ext-state"
 rc=0
-env STUB_BATCH_UNWARM=1 sh "$REPO/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases batch-12-warm --runs 1 --no-table --out "$WORK/bt-b12-bad.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
+env STUB_BATCH_UNWARM=1 sh "$REPO/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases batch-12-warm --runs 1 --no-table --out "$WORK/bt-b12-bad.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
 if [ "$rc" -eq 1 ] && jq -e '.status == "parity_failed" and .rows[0].status == "parity_failed"' "$WORK/bt-b12-bad.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh flags batch-12-warm executing >0 tests as parity_failed"
 else
@@ -496,7 +496,7 @@ rm -rf "$WORK/ext-state" "$WORK/se-repo"
 mkdir -p "$WORK/se-repo/bench/bdc-test" "$WORK/se-repo/compiler/drive"
 cp -- "$REPO/bench/bdc-test/run.sh" "$WORK/se-repo/bench/bdc-test/run.sh"
 printf 'pub fn main() -> u8 {\n    0u8\n}\n' >"$WORK/se-repo/compiler/drive/cli.bd"
-if env STUB_PROF_MODE=table STUB_DEV_STATS_MODE=sidecar sh "$WORK/se-repo/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --dev-stats --cases self-edit-build --runs 1 --no-table --out "$WORK/bt-se-ok.json" >"$WORK/out" 2>"$WORK/err" \
+if env STUB_PROF_MODE=table STUB_DEV_STATS_MODE=sidecar sh "$WORK/se-repo/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --dev-stats --cases self-edit-build --runs 1 --no-table --out "$WORK/bt-se-ok.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and .rows[0].name == "self-edit-build" and .rows[0].kind == "self-edit-build" and .rows[0].status == "ok" and .rows[0].home_mode == "warm" and .rows[0].counts == { passed: null, executed: null, cached: null, failed: null, refused: null } and .rows[0].phases_ms.custom_x == 3.5 and (.rows[0] | has("dev_declines") | not)' "$WORK/bt-se-ok.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh runs self-edit-build with all-null counts and skips BDC_DEV_STATS on build probes"
 else
@@ -504,7 +504,7 @@ else
 fi
 rm -f "$WORK/se-repo/compiler/drive/cli.bd"
 rc=0
-sh "$WORK/se-repo/bench/bdc-test/run.sh" --blood "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases self-edit-build --runs 1 --no-table --out "$WORK/bt-se-skip.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
+sh "$WORK/se-repo/bench/bdc-test/run.sh" --bdc "$WORK/fake-bdc-ext.sh" --std-store "$WORK/stub-std" --cases self-edit-build --runs 1 --no-table --out "$WORK/bt-se-skip.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
 if [ "$rc" -eq 1 ] && jq -e '.rows[0].status == "skipped" and .rows[0].home_mode == null and .rows[0].counts == { passed: null, executed: null, cached: null, failed: null, refused: null }' "$WORK/bt-se-skip.json" >/dev/null 2>&1; then
     ok "bdc-test/run.sh skips self-edit-build with null home_mode when compiler/drive/cli.bd is absent"
 else

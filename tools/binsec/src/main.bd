@@ -1,5 +1,5 @@
 /// CLI entrypoint for `bdc-binsec` (BINSEC/Rel constant-time verification driver).
-namespace bloody_binsec;
+namespace bdc_binsec;
 
 priv const DEFAULT_SOLVER: str = "bitwuzla:native"
 priv const DEFAULT_FEATURES: str = "control-flow,memory-access,dividend,divisor"
@@ -19,7 +19,7 @@ priv enum CommandKind {
 priv struct ParsedCli {
     priv cmd: CommandKind,
     priv root: Option<str>,
-    priv bloody: Option<str>,
+    priv bdc: Option<str>,
     priv bin: Option<str>,
     priv out: Option<str>,
     priv summary_md: Option<str>,
@@ -43,7 +43,7 @@ priv struct CliArgs {
 @derive(cli.Command)
 priv struct BuildArgs {
     @cli.Command(last_wins: true, value_name: "PATH", help: "Bloody compiler binary (env: BDC_BIN, default: bdc)")
-    priv bloody: Option<str>,
+    priv bdc: Option<str>,
     @cli.Command(last_wins: true, value_name: "PATH", help: "Harness ELF destination path")
     priv bin: Option<str>,
     @cli.Command(last_wins: true, value_name: "DIR", help: "Output directory (writes `harness` when --bin is omitted)")
@@ -97,7 +97,7 @@ priv fn empty_parsed(cmd: CommandKind, move root: Option<str>) -> ParsedCli {
     ParsedCli {
         cmd,
         root: move root,
-        bloody: .None,
+        bdc: .None,
         bin: .None,
         out: .None,
         summary_md: .None,
@@ -192,7 +192,7 @@ priv fn parse_cli_outcome(args: Vec<str>) -> CliOutcome fails { DriverError } {
             cli: ParsedCli {
                 cmd: .Build,
                 root: move root,
-                bloody: move opts.bdc,
+                bdc: move opts.bdc,
                 bin: move opts.bin,
                 out: move opts.out,
                 summary_md: .None,
@@ -208,7 +208,7 @@ priv fn parse_cli_outcome(args: Vec<str>) -> CliOutcome fails { DriverError } {
             cli: ParsedCli {
                 cmd: .Run,
                 root: move root,
-                bloody: .None,
+                bdc: .None,
                 bin: move opts.bin,
                 out: move opts.out,
                 summary_md: move opts.summary_md,
@@ -418,13 +418,13 @@ priv fn dispatch(args: Vec<str>) -> u8
             0u8
         },
         .Build => {
-            let bloody_cpu = env_nonempty("BDC_CPU", DEFAULT_BDC_CPU)
-            let bloody_lto = env_nonempty("BDC_LTO", DEFAULT_BDC_LTO)
-            if !is_safe_token(bloody_cpu) {
-                fail .Usage { message: "invalid BDC_CPU: $bloody_cpu" }
+            let bdc_cpu = env_nonempty("BDC_CPU", DEFAULT_BDC_CPU)
+            let bdc_lto = env_nonempty("BDC_LTO", DEFAULT_BDC_LTO)
+            if !is_safe_token(bdc_cpu) {
+                fail .Usage { message: "invalid BDC_CPU: $bdc_cpu" }
             }
-            if bloody_lto != "off" && bloody_lto != "thin" && bloody_lto != "full" {
-                fail .Usage { message: "invalid BDC_LTO (expected off|thin|full): $bloody_lto" }
+            if bdc_lto != "off" && bdc_lto != "thin" && bdc_lto != "full" {
+                fail .Usage { message: "invalid BDC_LTO (expected off|thin|full): $bdc_lto" }
             }
             let bin_out = match (cli.bin, cli.out) {
                 (.Some(b), _) => resolve_output_file_arg(b, "--bin", .None)?,
@@ -432,19 +432,19 @@ priv fn dispatch(args: Vec<str>) -> u8
                 (.None, .None) => fail .Usage { message: "`build` requires --bin PATH or --out DIR" },
             }
             check_output_file_arg(bin_out, "--bin destination")?
-            let bloody_bin = match cli.bdc {
+            let bdc_bin = match cli.bdc {
                 .Some(b) => b,
-                .None => env_nonempty("BDC_BIN", "bloody"),
+                .None => env_nonempty("BDC_BIN", "bdc"),
             }
             let root = find_repo_root(cli.root)?
             let targets = check_spec(root)?
             build_harness(
                 BuildConfig {
                     root,
-                    bloody_bin,
+                    bdc_bin,
                     bin_out,
-                    bloody_cpu,
-                    bloody_lto,
+                    bdc_cpu,
+                    bdc_lto,
                     skip_smoke: cli.skip_smoke,
                 },
                 targets,
@@ -518,16 +518,16 @@ priv fn dispatch(args: Vec<str>) -> u8
                     v
                 },
             }
-            let bloody_cpu = env_nonempty("BDC_CPU", "unknown")
-            let bloody_lto = env_nonempty("BDC_LTO", "unknown")
+            let bdc_cpu = env_nonempty("BDC_CPU", "unknown")
+            let bdc_lto = env_nonempty("BDC_LTO", "unknown")
             if !is_safe_token(solver) { fail .Usage { message: "invalid --solver: $solver" } }
             if !is_safe_token(features) { fail .Usage { message: "invalid --features: $features" } }
             if !feature_enabled(features, "control-flow") || !feature_enabled(features, "memory-access") {
                 fail .Usage { message: "--features must include both 'control-flow' and 'memory-access' for mandatory negative controls" }
             }
-            if !is_safe_token(bloody_cpu) { fail .Usage { message: "invalid BDC_CPU: $bloody_cpu" } }
-            if bloody_lto != "off" && bloody_lto != "thin" && bloody_lto != "full" && bloody_lto != "unknown" {
-                fail .Usage { message: "invalid BDC_LTO (expected off|thin|full|unknown): $bloody_lto" }
+            if !is_safe_token(bdc_cpu) { fail .Usage { message: "invalid BDC_CPU: $bdc_cpu" } }
+            if bdc_lto != "off" && bdc_lto != "thin" && bdc_lto != "full" && bdc_lto != "unknown" {
+                fail .Usage { message: "invalid BDC_LTO (expected off|thin|full|unknown): $bdc_lto" }
             }
 
             let spec = load_validated_spec(root)?
@@ -562,8 +562,8 @@ priv fn dispatch(args: Vec<str>) -> u8
                         solver,
                         features,
                         smt_timeout_s,
-                        bloody_cpu,
-                        bloody_lto,
+                        bdc_cpu,
+                        bdc_lto,
                     },
                     spec,
                     selected,
@@ -664,7 +664,7 @@ test "std.cli migration covers defaults, passthrough, help, unknown flags, and i
         .Parsed { .. } => assert false,
     }
     match parse_cli_outcome(["build", "--help"])? {
-        .Help { text } => assert text.contains("--skip-smoke") && text.contains("--blood") && !text.contains("--shard"),
+        .Help { text } => assert text.contains("--skip-smoke") && text.contains("--bdc") && !text.contains("--shard"),
         .Parsed { .. } => assert false,
     }
     match parse_cli_outcome(["--help"])? {
@@ -679,7 +679,7 @@ test "std.cli migration covers defaults, passthrough, help, unknown flags, and i
     assert (try parse_cli(["--version"])) is .Err(.Usage { .. })
     assert (try parse_cli(["--completions", "bash"])) is .Err(.Usage { .. })
     assert (try parse_cli(["run", "--bin"])) is .Err(.Usage { .. })
-    assert (try parse_cli(["run", "--blood", "/b"])) is .Err(.Usage { .. })
+    assert (try parse_cli(["run", "--bdc", "/b"])) is .Err(.Usage { .. })
     assert (try parse_cli(["run", "--skip-smoke"])) is .Err(.Usage { .. })
     assert (try parse_cli(["build", "--skip-smoke=1"])) is .Err(.Usage { .. })
     assert (try parse_cli(["run", "ct_eq", "--unknown"])) is .Err(.Usage { .. })
@@ -689,7 +689,7 @@ test "std.cli migration covers defaults, passthrough, help, unknown flags, and i
     assert (try parse_cli(["run", "--shard", "1/2", "--shard", "2/2"])) is .Err(.Usage { .. })
     assert (try parse_cli(["list", "--shard=1/2"])) is .Err(.Usage { .. })
     assert (try parse_cli(["build", "--shard=1/2"])) is .Err(.Usage { .. })
-    assert (try parse_cli(["run", "--blood=/b"])) is .Err(.Usage { .. })
+    assert (try parse_cli(["run", "--bdc=/b"])) is .Err(.Usage { .. })
     let build_dup_smoke = parse_cli(["build", "--skip-smoke", "--skip-smoke"])?
     assert build_dup_smoke.cmd == .Build && build_dup_smoke.skip_smoke
     let run_empty_dd = parse_cli(["run", "--"])?

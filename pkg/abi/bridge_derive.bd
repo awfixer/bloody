@@ -187,7 +187,7 @@ pub fn derive_wgsl(s: std.meta.Schema) -> std.meta.DerivePlan { plan(s, Dialect.
 pub fn derive_hlsl(s: std.meta.Schema) -> std.meta.DerivePlan { plan(s, Dialect.Hlsl, "hlsl_decl") }
 
 /// The Swift binding declaration of `Self`, or of a function being derived: the one typed fact
-/// `bloody_swift derive` reads to write the C wire shim and the Swift surface. A plain struct is
+/// `bdc_swift derive` reads to write the C wire shim and the Swift surface. A plain struct is
 /// `record Name flat` with one line per field, a fieldless enum is `enum Name u32 wire`, and a
 /// function is `fn name(params) -> ret as symbol` plus its `via` Bloody path. Records cross as
 /// their flattened fields, so no `@repr` and no hand-written shim are required.
@@ -205,15 +205,15 @@ priv fn swift_scalar(k: std.meta.Scalar) -> Option<str> {
     }
 }
 
-/// Members every Swift raw-value enum already has (`bloody_swift`'s `reserved_enum_member`).
+/// Members every Swift raw-value enum already has (`bdc_swift`'s `reserved_enum_member`).
 priv const SWIFT_RESERVED_CASES: [str; 3] = ["rawValue", "allCases", "init"]
 
-/// Maximum flat-record nesting, `bloody_swift`'s 64-level flat limit.
+/// Maximum flat-record nesting, `bdc_swift`'s 64-level flat limit.
 priv const SWIFT_DEPTH: u64 = 64
 
 /// Swift keywords a generated type cannot be named and a value name escapes with a trailing `_`,
 /// the same list as `tools/bdc-swift/src/swift.bd`'s `KEYWORDS`, so the derive refuses exactly
-/// what `bloody_swift` would refuse when it reads the schema.
+/// what `bdc_swift` would refuse when it reads the schema.
 priv fn swift_keyword(name: str) -> bool {
     let name_b: [u8] = name
     match name_b.len {
@@ -231,7 +231,7 @@ priv fn swift_keyword(name: str) -> bool {
     }
 }
 
-/// Type names the Swift runtime or the generated wrapper already uses (`bloody_swift`'s `reserved_type`).
+/// Type names the Swift runtime or the generated wrapper already uses (`bdc_swift`'s `reserved_type`).
 priv fn swift_reserved_type(name: str) -> bool {
     let name_b: [u8] = name
     match name_b.len {
@@ -251,7 +251,7 @@ priv fn swift_reserved_type(name: str) -> bool {
     }
 }
 
-/// File-scope values the generated wrapper declares (`bloody_swift`'s `reserved_file_value`).
+/// File-scope values the generated wrapper declares (`bdc_swift`'s `reserved_file_value`).
 priv fn swift_reserved_value(name: str) -> bool {
     match name {
         "bloodyQueue" | "bloodyStatus" | "bloodyOffload" | "withDataBytes"
@@ -268,10 +268,10 @@ priv fn swift_reserved_case(name: str) -> bool {
     false
 }
 
-/// Refuses a type name `bloody_swift` would refuse: not an UpperCamel identifier, a Swift keyword,
-/// a runtime or wrapper type, or the generator's `__blood` prefix.
+/// Refuses a type name `bdc_swift` would refuse: not an UpperCamel identifier, a Swift keyword,
+/// a runtime or wrapper type, or the generator's `__bloody` prefix.
 priv fn swift_type_name(name: str, field: str) -> () fails { std.meta.Refused } {
-    if name.starts_with("__blood") { fail refuse(field, "type name `${name}` uses the `__blood` prefix `bloody_swift` reserves for generated code") }
+    if name.starts_with("__bloody") { fail refuse(field, "type name `${name}` uses the `__bloody` prefix `bdc_swift` reserves for generated code") }
     if !is_ascii_ident(name) || !(name.byte(0) >= 'A' && name.byte(0) <= 'Z') {
         fail refuse(field, "type name `${name}` is not an UpperCamel Swift identifier")
     }
@@ -279,7 +279,7 @@ priv fn swift_type_name(name: str, field: str) -> () fails { std.meta.Refused } 
     if swift_reserved_type(name) { fail refuse(field, "type name `${name}` is reserved by the Swift runtime or the generated wrapper") }
 }
 
-/// snake_case to camelCase with the first byte kept, as `bloody_swift`'s `swift_name` spells it
+/// snake_case to camelCase with the first byte kept, as `bdc_swift`'s `swift_name` spells it
 /// before escaping: `frame_seq` is `frameSeq`, `_x` is `X`.
 priv fn swift_camel(name: str) -> str {
     let bs: [u8] = name
@@ -296,17 +296,17 @@ priv fn swift_camel(name: str) -> str {
     std.bytes.Bytes.into_str_lossy(move out)
 }
 
-/// The Swift spelling `bloody_swift` gives a field, parameter, case or function name: camelCase with
+/// The Swift spelling `bdc_swift` gives a field, parameter, case or function name: camelCase with
 /// a trailing `_` on a keyword, so `default` is `default_`.
 priv fn swift_value(name: str) -> str {
     let camel = swift_camel(name)
     if swift_keyword(camel) { "${camel}_" } else { camel }
 }
 
-/// Refuses a value name `bloody_swift` would refuse: not an identifier, not lowerCamel once spelled
-/// for Swift, a wrapper value, or the `__blood` prefix. Keywords are legal; Swift escapes them.
+/// Refuses a value name `bdc_swift` would refuse: not an identifier, not lowerCamel once spelled
+/// for Swift, a wrapper value, or the `__bloody` prefix. Keywords are legal; Swift escapes them.
 priv fn swift_value_name(name: str, what: str, field: str) -> () fails { std.meta.Refused } {
-    if name.starts_with("__blood") { fail refuse(field, "${what} `${name}` uses the `__blood` prefix `bloody_swift` reserves for generated code") }
+    if name.starts_with("__bloody") { fail refuse(field, "${what} `${name}` uses the `__bloody` prefix `bdc_swift` reserves for generated code") }
     if !is_ascii_ident(name) { fail refuse(field, "${what} `${name}` is not a legal Swift identifier") }
     let sw = swift_value(name)
     if sw.len == 0 || !((sw.byte(0) >= 'a' && sw.byte(0) <= 'z') || sw.byte(0) == '_') {
@@ -331,7 +331,7 @@ priv fn swift_walk(root: Option<std.meta.Def>) -> SwiftWalk {
     SwiftWalk { visiting, memo: std.Map.new<u64, SwiftMemo>() }
 }
 
-/// A record's field lines, checked as `bloody_swift` checks every record it reads, top-level or
+/// A record's field lines, checked as `bdc_swift` checks every record it reads, top-level or
 /// nested: each name spells as a lowerCamel Swift value no other field shares, and each type
 /// crosses flat. Returns the lines and the record's height, one more than its tallest field.
 priv fn swift_check_record_fields(s: std.meta.Schema, fields: Vec<std.meta.Field>, mut walk: SwiftWalk) -> (str, u64) fails { std.meta.Refused } {
@@ -349,9 +349,9 @@ priv fn swift_check_record_fields(s: std.meta.Schema, fields: Vec<std.meta.Field
     (lines, tallest + 1)
 }
 
-/// A fieldless enum's case lines, checked as `bloody_swift` checks every enum it reads, top-level
+/// A fieldless enum's case lines, checked as `bdc_swift` checks every enum it reads, top-level
 /// or nested: no payloads, and each variant spells as a distinct Swift case no raw-value enum
-/// already has. Keywords stay; `bloody_swift` escapes them, and no C constant is emitted.
+/// already has. Keywords stay; `bdc_swift` escapes them, and no C constant is emitted.
 priv fn swift_check_enum_variants(name: str, variants: Vec<std.meta.Variant>) -> str fails { std.meta.Refused } {
     let lines: str = ""
     let seen = std.Set.new<str>()
@@ -454,7 +454,7 @@ priv fn swift_symbol(path: str, field: str) -> str fails { std.meta.Refused } {
     let n: u64 = bs.len
     if n == 0u64 { fail refuse(field, "definition has no path to name its C symbol") }
     let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n + 11u64)
-    out.push_str("bloodswift_")
+    out.push_str("bdcswift_")
     let pos: u64 = 0u64
     while pos < n {
         let hit: u64 = std.bytes.find_byte3(bs, pos, n, '.', '$', '#')

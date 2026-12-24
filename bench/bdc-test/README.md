@@ -14,7 +14,7 @@ benchmark suite. Strict POSIX `sh` + `awk` + `jq` (zero Python; prefers a single
   `{check,emit,link,test_run,select,dispatch}` (`null` when absent), merged with every stage row
   scraped from the `--self-profile` `stage` table plus `unattributed` when reported (falling back
   to standalone legacy lines for those six keys when no stage table is emitted).
-- **Environment scrubbing:** Done before the timer starts. By default, all `BDC_*` and `B2_*`
+- **Environment scrubbing:** Done before the timer starts. By default, all `BDC_*` and `BD_*`
   variables except `BDC_STD_STORE` are scrubbed (`--keep-env` preserves them for explicit matrix
   runs), `LD_PRELOAD` / `DYLD_INSERT_LIBRARIES` are unset, and a UTF-8 `LC_CTYPE` is preserved so
   UTF-8 tests (such as `apps/bwc -m`) run accurately (`LC_ALL=C` is scoped strictly to `awk`/`sort`).
@@ -63,14 +63,14 @@ Bloody runs both raw (`warm`/`edit`, primed with one ordinary `bdc test`) and `p
 
 ```sh
 # Quick inner-loop check (toml + bwc)
-sh bench/bdc-test/run.sh --blood ./bloody --profile quick --runs 1
+sh bench/bdc-test/run.sh --bdc ./bloody --profile quick --runs 1
 
 # Head-to-head rivals (cargo, go, zig, bun; uninstalled rivals auto-skip)
-sh bench/bdc-test/run.sh --blood ./bloody --rivals --runs 3 --out /tmp/rivals.json
+sh bench/bdc-test/run.sh --bdc ./bloody --rivals --runs 3 --out /tmp/rivals.json
 
 # Generate baseline and candidate reports, then compare via bdc-dev bench-run
-bdc-dev bench-run --suite bdc-test --blood ./bdc-base --runs 3 --out /tmp/base.json
-bdc-dev bench-run --suite bdc-test --blood ./bdc-new  --runs 3 --out /tmp/cand.json
+bdc-dev bench-run --suite bdc-test --bdc ./bdc-base --runs 3 --out /tmp/base.json
+bdc-dev bench-run --suite bdc-test --bdc ./bdc-new  --runs 3 --out /tmp/cand.json
 bdc-dev bench-run --compare /tmp/base.json /tmp/cand.json --fail-on-regression
 ```
 
@@ -85,7 +85,7 @@ bdc-dev bench-run --compare /tmp/base.json /tmp/cand.json --fail-on-regression
   `"warm"`, or `null` (skipped `self-edit-build` and non-Bloody rival rows); `cold-noload` /
   `cold-load` rows report `"warm"` only when `--warm-home` is active, `warm-*` / `edit-*` /
   `self-edit-build` / Bloody
-  warm and edit rival rows report `"warm"`, and `rival-50-cold-blood` always uses `"fresh"`.
+  warm and edit rival rows report `"warm"`, and `rival-50-cold-bdc` always uses `"fresh"`.
 - **`--dev-stats`**: sets `BDC_DEV_STATS` on untimed `--self-profile` test probes only (never on
   timed runs, `--warm-home` priming, or `self-edit-build` build probes, because `BDC_DEV_STATS`
   bypasses the build-product cache). When an untimed probe passes parity and writes a non-empty

@@ -1,7 +1,7 @@
 /// bdc-tools: a tiny adoption switcher that flips everyday Unix tools (rg, fd, du, jq, awk)
 /// over to their pure-Bloody drop-ins with one line of shell or a directory of PATH shims.
 /// Zero unsafe, zero .copy(), no compiler required.
-namespace bloody_tools
+namespace bdc_tools
 
 /// The one release number every --version and --help line derives from.
 pub const VERSION: str = "0.2.1"
@@ -20,7 +20,7 @@ pub enum Tier {
 /// uncompilable filters with exit 3).
 pub struct ToolSpec {
     standard: str,
-    bloody: str,
+    bdc: str,
     tier: Tier,
     exit3: bool,
 }
@@ -28,11 +28,11 @@ pub struct ToolSpec {
 /// The one tool registry every subcommand reads. Order is the order --only/--all and the status
 /// table present tools in; Ready is the default drop-in set.
 pub const TOOLS: [ToolSpec; 5] = [
-    ToolSpec { standard: "rg", bloody: "bgrep", tier: Tier.Ready, exit3: false },
-    ToolSpec { standard: "fd", bloody: "bfd", tier: Tier.Ready, exit3: false },
-    ToolSpec { standard: "du", bloody: "bdu", tier: Tier.Ready, exit3: false },
-    ToolSpec { standard: "jq", bloody: "bjq", tier: Tier.Preview, exit3: true },
-    ToolSpec { standard: "awk", bloody: "bawk", tier: Tier.Preview, exit3: false },
+    ToolSpec { standard: "rg", bdc: "bgrep", tier: Tier.Ready, exit3: false },
+    ToolSpec { standard: "fd", bdc: "bfd", tier: Tier.Ready, exit3: false },
+    ToolSpec { standard: "du", bdc: "bdu", tier: Tier.Ready, exit3: false },
+    ToolSpec { standard: "jq", bdc: "bjq", tier: Tier.Preview, exit3: true },
+    ToolSpec { standard: "awk", bdc: "bawk", tier: Tier.Preview, exit3: false },
 ]
 
 /// A typed index into [[TOOLS]]. Only [[ToolId.named]], [[ToolId.all]] and [[ToolId.ready]] mint
@@ -71,7 +71,7 @@ pub fn ToolId.standard(id: ToolId) -> str {
 
 /// The Bloody drop-in's name, e.g. bgrep.
 pub fn ToolId.bdc(id: ToolId) -> str {
-    TOOLS[id.raw].bloody.clone()
+    TOOLS[id.raw].bdc.clone()
 }
 
 /// The tool's tier.
@@ -97,7 +97,7 @@ pub enum Fault {
 @derive(std.Json)
 pub struct StatusRow {
     standard: str,
-    bloody: str,
+    bdc: str,
     tier: str,
     installed: bool,
     shimmed: bool,
@@ -213,7 +213,7 @@ pub fn init_snippet(shell: str, ids: Vec<ToolId>) -> str fails { Fault } {
 
 // A second shim dir earlier on PATH would exec its own shim and bounce forever, so the tool search
 // skips a candidate whose line 2 is our header. Only the tool search probes at all: no shim is ever
-// written under a Bloody name, so the bloody lookup below never reads a candidate. dd bounds the read
+// written under a Bloody-tool name, so the bdc lookup below never reads a candidate. dd bounds the read
 // to one KiB, which is where line 2 of every shim we write ends, so a real binary costs one read
 // and a marker further down a file is never taken for a shim. Where dd is absent or fails, `read`
 // takes the first two lines through builtins alone so a candidate is never taken unread.
@@ -258,12 +258,12 @@ priv const SHIM_FIND_TAIL: str = r#"        fi
 // A shell reports a redirection it cannot open itself before applying that command's 2>/dev/null,
 // so the append is grouped: a log path under a missing directory or an unset HOME stays silent.
 priv const SHIM_FALLBACK_FN: str = r#"shim_fallback() {
-    log=${BDC_SHIM_LOG:-${HOME:+$HOME/.local/state/bloody/shim-fallback.log}}
+    log=${BDC_SHIM_LOG:-${HOME:+$HOME/.local/state/bdc/shim-fallback.log}}
     [ -n "$log" ] || return 0
     d=$(dirname "$log" 2>/dev/null) || d=''
     [ -n "$d" ] && mkdir -p "$d" 2>/dev/null
     ts=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null) || ts=unknown
-    { printf '%s tool=%s bloody=%s reason=%s\n' "$ts" "$tool" "$bloody" "$1" >> "$log"; } 2>/dev/null
+    { printf '%s tool=%s bdc=%s reason=%s\n' "$ts" "$tool" "$bdc" "$1" >> "$log"; } 2>/dev/null
     return 0
 }
 "#
@@ -300,13 +300,13 @@ priv const SHIM_BYPASS: str = r#"if [ "${BDC_SHIM_OFF:-0}" = "1" ]; then
     echo "bdc-tools: $tool not found on PATH" >&2
     exit 127
 fi
-bloody_path=$(find_cmd "$bloody")
+bdc_path=$(find_cmd "$bdc")
 "#
 
-priv const SHIM_MISSING_FALLBACK: str = r#"if [ -z "$bloody_path" ]; then
+priv const SHIM_MISSING_FALLBACK: str = r#"if [ -z "$bdc_path" ]; then
     real=$(find_cmd "$tool")
     if [ -n "$real" ]; then shim_fallback missing; exec "$real" "$@"; fi
-    echo "bdc-tools: neither $bloody nor $tool is on PATH" >&2
+    echo "bdc-tools: neither $bdc nor $tool is on PATH" >&2
     exit 127
 fi
 "#
@@ -348,7 +348,7 @@ elif [ -n "$in_fd" ] && [ -f "$in_fd" ] 2>/dev/null; then
     fi
 fi
 if [ "$in_mode" = "unsafe" ]; then
-    exec "$bloody_path" "$@"
+    exec "$bdc_path" "$@"
 fi
 tmpdir=${TMPDIR:-/tmp}
 while [ "$tmpdir" != "/" ] && [ "${tmpdir%/}" != "$tmpdir" ]; do tmpdir=${tmpdir%/}; done
@@ -365,7 +365,7 @@ if command -v mktemp >/dev/null 2>&1 && command -v dd >/dev/null 2>&1 && command
 fi
 if [ -z "$work" ]; then
     trap - EXIT INT TERM HUP
-    exec "$bloody_path" "$@"
+    exec "$bdc_path" "$@"
 fi
 errf="$work/err"
 outf="$work/out"
@@ -373,7 +373,7 @@ rcf="$work/rc"
 cleanf="$work/clean"
 relay_rc=0
 (
-    "$bloody_path" "$@" 2>"$errf"
+    "$bdc_path" "$@" 2>"$errf"
     { printf '%s\n' "$?" >"$rcf"; } 2>/dev/null
 ) | (
     if dd bs=1 count=1 of="$outf" 2>/dev/null; then
@@ -433,11 +433,11 @@ fi
 exit "$rc"
 "#
 
-priv const SHIM_NO_FALLBACK: str = r#"if [ -z "$bloody_path" ]; then
-    echo "bdc-tools: $bloody not found on PATH" >&2
+priv const SHIM_NO_FALLBACK: str = r#"if [ -z "$bdc_path" ]; then
+    echo "bdc-tools: $bdc not found on PATH" >&2
     exit 127
 fi
-exec "$bloody_path" "$@"
+exec "$bdc_path" "$@"
 "#
 
 /// Render the POSIX /bin/sh shim for tool id living in shim_dir. The shim resolves the
@@ -454,7 +454,7 @@ pub fn shim_script(id: ToolId, shim_dir: str, fallback: bool) -> str {
     let sname: str = id.standard()
     let bname: str = id.bdc()
     let qdir: str = shell_quote(shim_dir)
-    let b: str = "#!/bin/sh\n$MARKER v1 ($sname -> $bname)\n# Generated by bdc-tools; remove it with: bdc-tools unshim $sname\ntool='$sname'\nblood='$bname'\nshim_dir=$qdir\n"
+    let b: str = "#!/bin/sh\n$MARKER v1 ($sname -> $bname)\n# Generated by bdc-tools; remove it with: bdc-tools unshim $sname\ntool='$sname'\nbdc='$bname'\nshim_dir=$qdir\n"
     b.push(SHIM_FIND_HEAD)
     b.push("            case ")
     b.push(r#""$line2""#)
@@ -515,16 +515,16 @@ fn usage(msg: str) -> u8 needs { std.sys.Stdio } {
 /// The known-tools hint line derived directly from [[TOOLS]], so the registry stays the one list.
 pub fn known_tools_line() -> str {
     let stds: str = ""
-    let bloods: str = ""
+    let bdcs: str = ""
     for id in ToolId.all() {
         if stds.len > 0 {
             stds.push(" ")
-            bloods.push(" ")
+            bdcs.push(" ")
         }
         stds.push(id.standard())
-        bloods.push(id.bdc())
+        bdcs.push(id.bdc())
     }
-    "  known: $stds (or $bloods)"
+    "  known: $stds (or $bdcs)"
 }
 
 fn unknown_tool(name: str) -> u8 needs { std.sys.Stdio } {

@@ -5,7 +5,7 @@ set -eu
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 ROOT=$(CDPATH='' cd -- "$SCRIPT_DIR/../.." && pwd)
-BLOOD=${BLOOD:-bdc}
+BDC_BIN=${BDC_BIN:-bdc}
 BDC_CPU=${BDC_CPU:-}
 DB=${DB:-}
 HEADER=${HEADER:-}
@@ -44,7 +44,7 @@ fi
 
 cd "$ROOT"
 if [ -n "$HEADER" ]; then
-    BDC_CPU="$BDC_CPU" "$BLOOD" --db "$DB" build --cdylib --release --emit-header "$HEADER" grammar -o "$OUT"
+    BDC_CPU="$BDC_CPU" "$BDC_BIN" --db "$DB" build --cdylib --release --emit-header "$HEADER" grammar -o "$OUT"
 else
-    BDC_CPU="$BDC_CPU" "$BLOOD" --db "$DB" build --cdylib --release grammar -o "$OUT"
+    BDC_CPU="$BDC_CPU" "$BDC_BIN" --db "$DB" build --cdylib --release grammar -o "$OUT"
 fi

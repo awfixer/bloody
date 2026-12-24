@@ -7,7 +7,7 @@
 static void view_check_trap(void) {
     if (!bloody_last_trap_code()) return;
     const char *message = bloody_last_trap_msg();
-    __android_log_assert(NULL, BLOOD_ANDROID_LOG_TAG, "%s", message ? message : "Bloody trap");
+    __android_log_assert(NULL, BLOODY_ANDROID_LOG_TAG, "%s", message ? message : "Bloody trap");
 }
 
 static jlong view_open(JNIEnv *env, jclass cls, jobject context, jbyteArray state) {
@@ -109,9 +109,9 @@ static jint view_event(JNIEnv *env, jclass cls, jlong token, jint kind, jint mod
         s->event_in_flight = true;
         s->view_env = env;
         s->surface_live = live;
-        if (kind == BLOOD_ANDROID_EV_TICK && s->retry) {
+        if (kind == BLOODY_ANDROID_EV_TICK && s->retry) {
             s->retry = false;
-            bloody_android_event(s->handle, BLOOD_ANDROID_EV_RESIZE, 0,
+            bloody_android_event(s->handle, BLOODY_ANDROID_EV_RESIZE, 0,
                 bloody_android_fixed16_px(s->width_px, s->scale),
                 bloody_android_fixed16_px(s->height_px, s->scale), time_ns, reduced, NULL, 0);
             view_check_trap();
@@ -123,7 +123,7 @@ static jint view_event(JNIEnv *env, jclass cls, jlong token, jint kind, jint mod
         s->event_in_flight = false;
         bloody_android_borrow_remove(slot, s->handle, s);
         view_check_trap();
-        if (s->retry) flags |= BLOOD_ANDROID_REQ_WANTS_FRAME;
+        if (s->retry) flags |= BLOODY_ANDROID_REQ_WANTS_FRAME;
         (void)bloody_android_unpin(s);
     }
     if (bytes) (*env)->ReleaseByteArrayElements(env, text, bytes, JNI_ABORT);
@@ -139,7 +139,7 @@ static jbyteArray view_bytes(JNIEnv *env, jlong token, uint64_t (*read)(uint64_t
     if (!s) return NULL;
     uint64_t size = read(s->handle, NULL, 0);
     view_check_trap();
-    if (!size || size > (read == bloody_android_snapshot ? BLOOD_ANDROID_MAX_SNAPSHOT_BYTES : INT32_MAX)) return NULL;
+    if (!size || size > (read == bloody_android_snapshot ? BLOODY_ANDROID_MAX_SNAPSHOT_BYTES : INT32_MAX)) return NULL;
     uint8_t *data = malloc(size);
     if (!data) return NULL;
     jbyteArray state = NULL;

@@ -10,5 +10,5 @@ Separating these `@export` cdylib roots from `pkg/bsqlite` lets pure-Bloody pack
 ```sh
 bdc check pkg/bsqlite/cabi/
 bdc test pkg/bsqlite/cabi/
-bdc build bsqlite.cabi --cdylib --release --emit-header bloody_sqlite.h -o libbsqlite.so
+bdc build bsqlite.cabi --cdylib --release --emit-header bdc_sqlite.h -o libbsqlite.so
 ```

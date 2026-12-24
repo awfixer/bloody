@@ -24,7 +24,7 @@ priv struct Options {
     @cli.Command(default: "", last_wins: true, value_name: "DIR", help: "Output directory for logs and summary.md (default: temp dir)")
     priv out: str,
     @cli.Command(last_wins: true, value_name: "PATH", help: "Bloody compiler binary (env: BDC_BIN, default: bdc)")
-    priv bloody: Option<str>,
+    priv bdc: Option<str>,
     @cli.Command(last_wins: true, value_name: "CPU", help: "Target CPU profile for the harness build (env: BDC_CPU, default: x86-64-v3)")
     priv cpu: Option<str>,
     @cli.Command(last_wins: true, value_name: "off|thin|full", help: "LTO mode for the harness build (env: BDC_LTO, default: off)")
@@ -81,9 +81,9 @@ priv fn env_or(name: str, fallback: str) -> str needs { std.sys.Env } {
 }
 
 priv fn resolve_config(opts: Options) -> Result<Config, str> needs { std.sys.Env } {
-    let bloody = match opts.bdc {
+    let bdc = match opts.bdc {
         .Some(val) => val.clone(),
-        .None => env_or("BDC_BIN", "bloody"),
+        .None => env_or("BDC_BIN", "bdc"),
     }
     let cpu = match opts.cpu {
         .Some(val) => val.clone(),
@@ -97,13 +97,13 @@ priv fn resolve_config(opts: Options) -> Result<Config, str> needs { std.sys.Env
         .None => env_or("BDC_LTO", DEFAULT_LTO),
     }
     if opts.root.len() == 0 { return .Err("--root must not be empty") }
-    if bloody.len() == 0 { return .Err("--blood must not be empty") }
+    if bdc.len() == 0 { return .Err("--bdc must not be empty") }
     if !valid_cpu(cpu) { return .Err("invalid --cpu value: $cpu") }
     if !valid_lto(lto) { return .Err("invalid --lto value: $lto (expected off, thin, or full)") }
     .Ok(Config {
         root: opts.root.clone(),
         out: opts.out.clone(),
-        bloody,
+        bdc,
         cpu,
         lto,
         include_known_leaks: opts.include_known_leaks,
@@ -228,7 +228,7 @@ priv struct IrManifest {
 }
 
 priv struct Arm64GateCtx {
-    priv bloody: str,
+    priv bdc: str,
     priv ws: str,
     priv stage: str,
     priv out: str,
@@ -458,7 +458,7 @@ priv fn resolve_real_root(raw_root: str) -> str needs { std.sys.Fs } fails { std
     std.sys.Fs.resolve(trimmed)?
 }
 
-priv fn copy_tree_skip_blood(src: str, dst: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn copy_tree_skip_store(src: str, dst: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     require_real_dir(src)?
     std.sys.Fs.make_dir_all(dst)?
     let entries = std.sys.Fs.list(src)?
@@ -470,7 +470,7 @@ priv fn copy_tree_skip_blood(src: str, dst: str) needs { std.sys.Fs } fails { st
             std.sys.FileKind.File => {
                 let _ = std.sys.Fs.copy_file(sp, dp)?
             }
-            std.sys.FileKind.Dir => copy_tree_skip_blood(sp, dp)?
+            std.sys.FileKind.Dir => copy_tree_skip_store(sp, dp)?
             std.sys.FileKind.Symlink | std.sys.FileKind.Other => {
                 fail std.sys.io(std.sys.IoKind.Invalid, sp)
             }
@@ -810,10 +810,10 @@ priv fn stage_workspace(root: str, stage: str) needs { std.sys.Fs } fails { std.
     std.sys.Fs.make_dir_all("$ws/pkg")?
     let _ = std.sys.Fs.copy_file("$root/package.bd", "$ws/package.bd")?
     let _ = std.sys.Fs.copy_file("$tool_dir/package.bd", "$staged_driver/package.bd")?
-    copy_tree_skip_blood("$tool_dir/src", "$staged_driver/src")?
-    copy_tree_skip_blood("$root/std", "$ws/std")?
-    copy_tree_skip_blood("$root/pkg/verify", "$ws/pkg/verify")?
-    copy_tree_skip_blood("$root/pkg/tls", "$ws/pkg/tls")?
+    copy_tree_skip_store("$tool_dir/src", "$staged_driver/src")?
+    copy_tree_skip_store("$root/std", "$ws/std")?
+    copy_tree_skip_store("$root/pkg/verify", "$ws/pkg/verify")?
+    copy_tree_skip_store("$root/pkg/tls", "$ws/pkg/tls")?
     let _ = std.sys.Fs.copy_file("$harness_src/package.bd", "$staged_harness/package.bd")?
     let _ = std.sys.Fs.copy_file("$harness_src/main.bd", "$staged_harness/main.bd")?
     let _ = std.sys.Fs.copy_file("$harness_src/tls.bd", "$staged_harness/tls.bd")?
@@ -986,17 +986,17 @@ priv fn run(cfg: Config) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process,
             return 2
         }
     }
-    // Resolve explicit relative `--blood` paths once against the caller's cwd before spawning in
+    // Resolve explicit relative `--bdc` paths once against the caller's cwd before spawning in
     // different working directories (`tools/ctgrind` and the staged workspace).
-    let bloody_bin = if cfg.bloody.contains("/") {
+    let bdc_bin = if cfg.bdc.contains("/") {
         try { std.sys.Fs.resolve(cfg.bdc)? } catch {
             std.sys.IoError { kind, path } => {
-                std.sys.Stdio.eprintln("ctgrind: error: cannot resolve --blood $path: $kind")
+                std.sys.Stdio.eprintln("ctgrind: error: cannot resolve --bdc $path: $kind")
                 return 2
             }
         }
     } else {
-        cfg.bloody.clone()
+        cfg.bdc.clone()
     }
     let root = try { resolve_real_root(cfg.root)? } catch {
         std.sys.IoError { kind, path } => {
@@ -1063,11 +1063,11 @@ priv fn run(cfg: Config) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process,
     let driver_ov: [str; 4] = ["BDC_STD_STORE=0", "BDC_DB=$stage/driver-db", "BDC_LTO=off", "BDC_OBJ_CACHE=0"]
     let driver_env = build_env(driver_ov, no_strip)
     let lint_drv_args: [str; 2] = ["lint", "."]
-    if !run_logged_exit0(mut checks, "lint-driver", bloody_bin, lint_drv_args, driver_dir, .Some(driver_env.clone()), "$out_dir/lint-driver.log") {
+    if !run_logged_exit0(mut checks, "lint-driver", bdc_bin, lint_drv_args, driver_dir, .Some(driver_env.clone()), "$out_dir/lint-driver.log") {
         overall_ok = false
     }
     let test_drv_args: [str; 2] = ["test", "."]
-    if !run_logged_exit0(mut checks, "test-driver", bloody_bin, test_drv_args, driver_dir, .Some(move driver_env), "$out_dir/test-driver.log") {
+    if !run_logged_exit0(mut checks, "test-driver", bdc_bin, test_drv_args, driver_dir, .Some(move driver_env), "$out_dir/test-driver.log") {
         overall_ok = false
     }
 
@@ -1081,11 +1081,11 @@ priv fn run(cfg: Config) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process,
     ]
     let h_env = build_env(h_ov, no_strip)
     let lint_h_args: [str; 6] = ["lint", "harness/main.bd", "harness/tls.bd", "harness/extra.bd", "harness/more.bd", "harness/edges.bd"]
-    if !run_logged_exit0(mut checks, "lint-harness", bloody_bin, lint_h_args, ws, .Some(h_env.clone()), "$out_dir/lint-harness.log") {
+    if !run_logged_exit0(mut checks, "lint-harness", bdc_bin, lint_h_args, ws, .Some(h_env.clone()), "$out_dir/lint-harness.log") {
         overall_ok = false
     }
 
-    let arm64_ctx = Arm64GateCtx { bloody: bloody_bin.clone(), ws: ws.clone(), stage: stage.clone(), out: out_dir.clone() }
+    let arm64_ctx = Arm64GateCtx { bdc: bdc_bin.clone(), ws: ws.clone(), stage: stage.clone(), out: out_dir.clone() }
     if cfg.arm64_div_only {
         let arm64_div = run_arm64_div_gate(arm64_ctx)
         if arm64_div.status is .Failed { overall_ok = false }

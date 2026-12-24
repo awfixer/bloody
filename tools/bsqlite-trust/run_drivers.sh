@@ -6,7 +6,7 @@
 #   --repo DIR        Repository root (default: two levels above this script)
 #   --lib PATH        Path to libsqlite3 shared library (stages a temp prefix if --prefix omitted)
 #   --prefix DIR      Installed prefix containing lib/, include/, and lib/pkgconfig/sqlite3.pc
-#   --blood PATH      Bloody compiler binary used when building (default: $BLOOD or bdc)
+#   --bdc PATH      Bloody compiler binary used when building (default: $BDC_BIN or bdc)
 #   --out DIR         Output directory for per-driver logs and summary.json
 #   --drivers LIST    Comma-separated drivers or "all" (default: all)
 #                     Valid: c,python,python-stdlib,rusqlite,go-sqlite3,bun,better-sqlite3
@@ -32,7 +32,7 @@ ALL_DRIVERS="c python python-stdlib rusqlite go-sqlite3 bun better-sqlite3"
 REPO="$DEFAULT_REPO"
 LIB_PATH=""
 PREFIX=""
-BDC_BIN="${BLOOD:-}"
+BDC_BIN="${BDC_BIN:-}"
 OUT_DIR=""
 DRIVERS_ARG="all"
 SKIP_BUILD=0
@@ -76,8 +76,8 @@ while [ "$#" -gt 0 ]; do
         --lib=*)       LIB_PATH=${1#--lib=}; shift ;;
         --prefix)      need_arg "$#" "$1"; PREFIX=$2; shift 2 ;;
         --prefix=*)    PREFIX=${1#--prefix=}; shift ;;
-        --blood)       need_arg "$#" "$1"; BDC_BIN=$2; shift 2 ;;
-        --blood=*)     BDC_BIN=${1#--blood=}; shift ;;
+        --bdc)       need_arg "$#" "$1"; BDC_BIN=$2; shift 2 ;;
+        --bdc=*)     BDC_BIN=${1#--bdc=}; shift ;;
         --out)         need_arg "$#" "$1"; OUT_DIR=$2; shift 2 ;;
         --out=*)       OUT_DIR=${1#--out=}; shift ;;
         --drivers)     need_arg "$#" "$1"; DRIVERS_ARG=$2; shift 2 ;;
@@ -316,7 +316,7 @@ elif [ -n "$PREFIX" ]; then
             exit 1
         fi
         if [ -z "$BDC_BIN" ]; then
-            printf 'run_drivers.sh: pass --blood PATH or set BLOOD to build %s\n' "$LIB_NAME" >&2
+            printf 'run_drivers.sh: pass --bdc PATH or set BDC_BIN to build %s\n' "$LIB_NAME" >&2
             exit 1
         fi
         printf 'run_drivers.sh: building prefix into %s\n' "$PREFIX"
@@ -332,7 +332,7 @@ else
         exit 2
     fi
     if [ -z "$BDC_BIN" ]; then
-        printf 'run_drivers.sh: pass --blood PATH, --prefix DIR, or --lib PATH\n' >&2
+        printf 'run_drivers.sh: pass --bdc PATH, --prefix DIR, or --lib PATH\n' >&2
         exit 2
     fi
     PREFIX="$WORK/prefix"
@@ -488,7 +488,7 @@ HOME_RAW=${HOME:-}
 sanitize_text() {
     S_HOME="$HOME_RAW" S_HOST="$HOST_RAW" S_HSHORT="$HOST_SHORT" S_USER="$USER_RAW" \
     S_WORK="$WORK" S_PREFIX="$PREFIX" S_REPO="$REPO" S_OUT="$OUT_DIR" \
-    S_LIB="$LIB_PATH" S_BLOOD="$BDC_BIN" awk '
+    S_LIB="$LIB_PATH" S_BDC="$BDC_BIN" awk '
         function rep(s, pat, sub_s,   out, idx, plen) {
             if (pat == "") return s
             out = ""
@@ -522,8 +522,8 @@ sanitize_text() {
             line = rep(line, ENVIRON["S_PREFIX"], "<prefix>")
             line = rep(line, ENVIRON["S_OUT"], "<out>")
             line = rep(line, ENVIRON["S_REPO"], "<repo>")
-            if (ENVIRON["S_BLOOD"] != "" && index(ENVIRON["S_BLOOD"], "/") > 0) {
-                line = rep(line, ENVIRON["S_BLOOD"], "<bloody>")
+            if (ENVIRON["S_BDC"] != "" && index(ENVIRON["S_BDC"], "/") > 0) {
+                line = rep(line, ENVIRON["S_BDC"], "<bdc>")
             }
             line = rep(line, ENVIRON["S_HOME"], "<home>")
             line = rep(line, ENVIRON["S_HOST"], "<host>")

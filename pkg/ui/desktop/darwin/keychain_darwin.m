@@ -19,7 +19,7 @@
 
 static NSString *cred_copy_key_utf8(const uint8_t *ptr, uint64_t len) {
     if (ptr == NULL || len == 0 ||
-        len > (uint64_t)BLOOD_UI_CRED_MAX_KEY_BYTES ||
+        len > (uint64_t)BLOODY_UI_CRED_MAX_KEY_BYTES ||
         len > (uint64_t)SIZE_MAX ||
         len > (uint64_t)NSUIntegerMax) {
         return nil;
@@ -36,7 +36,7 @@ static NSString *cred_copy_key_utf8(const uint8_t *ptr, uint64_t len) {
 static bool cred_secret_len_valid(const uint8_t *ptr, uint64_t len) {
     return ptr != NULL &&
            len > 0 &&
-           len <= (uint64_t)BLOOD_UI_CRED_MAX_SECRET_BYTES &&
+           len <= (uint64_t)BLOODY_UI_CRED_MAX_SECRET_BYTES &&
            len <= (uint64_t)SIZE_MAX &&
            len <= (uint64_t)NSUIntegerMax;
 }
@@ -44,19 +44,19 @@ static bool cred_secret_len_valid(const uint8_t *ptr, uint64_t len) {
 static int32_t cred_map_osstatus(OSStatus status) {
     switch (status) {
         case errSecSuccess:
-            return BLOOD_UI_CRED_OK;
+            return BLOODY_UI_CRED_OK;
         case errSecItemNotFound:
-            return BLOOD_UI_CRED_ERR_NOT_FOUND;
+            return BLOODY_UI_CRED_ERR_NOT_FOUND;
         case errSecAuthFailed:
         case errSecInteractionNotAllowed:
         case errSecUserCanceled:
         case errSecNoAccessForItem:
         case errSecMissingEntitlement:
-            return BLOOD_UI_CRED_ERR_ACCESS_DENIED;
+            return BLOODY_UI_CRED_ERR_ACCESS_DENIED;
         case errSecParam:
-            return BLOOD_UI_CRED_ERR_INVALID_KEY;
+            return BLOODY_UI_CRED_ERR_INVALID_KEY;
         default:
-            return BLOOD_UI_CRED_ERR_FAILED;
+            return BLOODY_UI_CRED_ERR_FAILED;
     }
 }
 
@@ -75,7 +75,7 @@ int32_t bloody_ui_desktop_cred_get(
     uint64_t *out_len
 ) {
     if (out_len == NULL) {
-        return BLOOD_UI_CRED_ERR_FAILED;
+        return BLOODY_UI_CRED_ERR_FAILED;
     }
     *out_len = 0;
 
@@ -83,7 +83,7 @@ int32_t bloody_ui_desktop_cred_get(
         NSString *service = cred_copy_key_utf8(svc, svc_len);
         NSString *account = cred_copy_key_utf8(acct, acct_len);
         if (service == nil || account == nil) {
-            return BLOOD_UI_CRED_ERR_INVALID_KEY;
+            return BLOODY_UI_CRED_ERR_INVALID_KEY;
         }
 
         NSDictionary *query = @{
@@ -103,25 +103,25 @@ int32_t bloody_ui_desktop_cred_get(
             return cred_map_osstatus(status);
         }
         if (result == NULL) {
-            return BLOOD_UI_CRED_ERR_FAILED;
+            return BLOODY_UI_CRED_ERR_FAILED;
         }
 
         id obj = (__bridge_transfer id)result;
         if (![obj isKindOfClass:[NSData class]]) {
-            return BLOOD_UI_CRED_ERR_FAILED;
+            return BLOODY_UI_CRED_ERR_FAILED;
         }
         NSData *data = (NSData *)obj;
         uint64_t len = (uint64_t)data.length;
-        if (len == 0 || len > (uint64_t)BLOOD_UI_CRED_MAX_SECRET_BYTES || data.bytes == NULL) {
-            return BLOOD_UI_CRED_ERR_FAILED;
+        if (len == 0 || len > (uint64_t)BLOODY_UI_CRED_MAX_SECRET_BYTES || data.bytes == NULL) {
+            return BLOODY_UI_CRED_ERR_FAILED;
         }
 
         *out_len = len;
         if (out == NULL || out_cap < len) {
-            return BLOOD_UI_CRED_ERR_BUFFER_TOO_SMALL;
+            return BLOODY_UI_CRED_ERR_BUFFER_TOO_SMALL;
         }
         memcpy(out, data.bytes, (size_t)len);
-        return BLOOD_UI_CRED_OK;
+        return BLOODY_UI_CRED_OK;
     }
 }
 
@@ -134,10 +134,10 @@ int32_t bloody_ui_desktop_cred_set(
         NSString *service = cred_copy_key_utf8(svc, svc_len);
         NSString *account = cred_copy_key_utf8(acct, acct_len);
         if (service == nil || account == nil) {
-            return BLOOD_UI_CRED_ERR_INVALID_KEY;
+            return BLOODY_UI_CRED_ERR_INVALID_KEY;
         }
         if (!cred_secret_len_valid(secret, secret_len)) {
-            return BLOOD_UI_CRED_ERR_INVALID_SECRET;
+            return BLOODY_UI_CRED_ERR_INVALID_SECRET;
         }
 
         /* Borrow the caller's secret buffer directly for the synchronous SecItem* call
@@ -146,7 +146,7 @@ int32_t bloody_ui_desktop_cred_set(
                                             length:(NSUInteger)secret_len
                                       freeWhenDone:NO];
         if (data == nil) {
-            return BLOOD_UI_CRED_ERR_FAILED;
+            return BLOODY_UI_CRED_ERR_FAILED;
         }
 
         NSDictionary *query = cred_base_query(service, account);
@@ -183,7 +183,7 @@ int32_t bloody_ui_desktop_cred_delete(
         NSString *service = cred_copy_key_utf8(svc, svc_len);
         NSString *account = cred_copy_key_utf8(acct, acct_len);
         if (service == nil || account == nil) {
-            return BLOOD_UI_CRED_ERR_INVALID_KEY;
+            return BLOODY_UI_CRED_ERR_INVALID_KEY;
         }
 
         NSDictionary *query = cred_base_query(service, account);

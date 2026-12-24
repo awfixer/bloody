@@ -22,7 +22,7 @@
 ### Removed
 
 - Removed `--self-update` (along with `--check` and `--allow-downgrade`, shipped in 0.1.0); self-updates remain on
-  the `bloody` CLI only.
+  the `bdc` CLI only.
 
 ## 0.1.0 — 2026-12-10
 

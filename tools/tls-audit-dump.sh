@@ -6,7 +6,7 @@
 #
 # Options:
 #   --harness NAME   Verification target: binsec (default) or wycheproof
-#   --blood PATH     Path or command name for the bdc compiler (default: bdc)
+#   --bdc PATH     Path or command name for the bdc compiler (default: bdc)
 #   --cc PATH        C/LLVM compiler driver (default: $BDC_CC, clang, or cc)
 #   --objdump PATH   Disassembler (default: llvm-objdump, else objdump)
 #   --target TRIPLE  Target triple passed to `bdc build --target`
@@ -169,13 +169,13 @@ while [ "$#" -gt 0 ]; do
             harness=${1#--harness=}
             shift
             ;;
-        --blood)
+        --bdc)
             require_value "$1" "$#"
             bloody_spec=$2
             shift 2
             ;;
-        --blood=*)
-            bloody_spec=${1#--blood=}
+        --bdc=*)
+            bloody_spec=${1#--bdc=}
             shift
             ;;
         --cc)
@@ -386,7 +386,7 @@ if [ "$dry_run" -eq 1 ]; then
     printf 'opt: %s (ir: compiler-default)\n' "${opt:-compiler-default}"
     printf 'bloody_std_store: 0\n'
     printf 'bloody_obj_cache: 0\n'
-    printf 'bloody: %s\n' "$bloody_spec"
+    printf 'bdc: %s\n' "$bloody_spec"
     printf 'cc: %s\n' "$cc_label"
     if [ "$ir_only" -eq 0 ]; then
         printf 'objdump: %s\n' "$objdump_label"

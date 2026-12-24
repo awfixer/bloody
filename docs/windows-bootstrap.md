@@ -46,7 +46,7 @@ The first compiler comes from a machine that already runs Bloody.
 
    ```powershell
    powershell -File ir-win\bootstrap.ps1
-   $seed = (Resolve-Path .\ir-win\bloody0.exe).Path
+   $seed = (Resolve-Path .\ir-win\bdc0.exe).Path
    ```
 
 3. In a checkout on Windows, use it to build the real compiler, `bdev`, and its standard library:
@@ -114,7 +114,7 @@ bdc build my_lib --emit cdylib --emit-header my_lib.h -o my_lib.dll
   clocks, threads, allocation, traps and C calls. Its README explains the results.
 
   ```powershell
-  pwsh -File tools/verify/windows-abi/run_proof_windows.ps1 -BloodExe C:\path\to\bdc.exe
+  pwsh -File tools/verify/windows-abi/run_proof_windows.ps1 -BdcExe C:\path\to\bdc.exe
   ```
 
 - **The whole bootstrap:** run `.github/workflows/windows.yml` with `cold_bootstrap=true`. Its archive is

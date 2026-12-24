@@ -134,13 +134,13 @@ exec "$@"
 EOF
 chmod +x "$stub_time"
 
-fake_blood=$tmp/fake-blood
-cat > "$fake_blood" <<'EOF'
+fake_bdc=$tmp/fake-bdc
+cat > "$fake_bdc" <<'EOF'
 #!/bin/sh
 printf 'ok: 0 lint findings\n'
 exit 0
 EOF
-chmod +x "$fake_blood"
+chmod +x "$fake_bdc"
 
 fake_pkg=$tmp/fake-pkg
 mkdir -p "$fake_pkg"
@@ -150,7 +150,7 @@ patched=$tmp/smoke-real-pkg-patched.sh
 sed "s|/usr/bin/time|$stub_time|g" "$script" > "$patched"
 
 rc=0
-"$test_sh" "$patched" --min-passed 0 "$fake_blood" "$fake_pkg" > "$tmp/e2e.out" 2>&1 || rc=$?
+"$test_sh" "$patched" --min-passed 0 "$fake_bdc" "$fake_pkg" > "$tmp/e2e.out" 2>&1 || rc=$?
 if [ "$rc" -eq 1 ] && grep -q 'missing or unparsed wall time; missing or unparsed peak RSS' "$tmp/e2e.out" && ! grep -q '  ok$' "$tmp/e2e.out"; then
     pass=$((pass + 1))
     printf 'ok   end-to-end missing time file fails closed\n'

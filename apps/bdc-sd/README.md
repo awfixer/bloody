@@ -6,7 +6,7 @@ temp-file rename (`std.sys.Fs.write`).
 ## Build & run
 
 ```sh
-bdc build bloody_sd.main -o bdc-sd
+bdc build bdc_sd.main -o bdc-sd
 bdc-sd [OPTION]... FIND REPLACE [FILE]...
 ```
 

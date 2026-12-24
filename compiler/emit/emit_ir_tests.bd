@@ -50,7 +50,7 @@ test "emit_ir: bootstrap.ps1 carries Windows clang.exe, single-quoted @linkFlags
     assert ps1.contains("native-src: ")
     assert ps1.contains("Flags = $$nativeCflags")
     assert ps1.contains("'-Wl,/MANIFEST:NO'")
-    assert ps1.contains("& $$cc @linkFlags -o bloody0.exe \"@$$rsp\" bloody0.res @sysLibs")
+    assert ps1.contains("& $$cc @linkFlags -o bdc0.exe \"@$$rsp\" bdc0.res @sysLibs")
     assert ps1.contains("Remove-Item Env:LIB -ErrorAction SilentlyContinue")
     assert ps1_arm.contains("Remove-Item Env:LIB -ErrorAction SilentlyContinue")
     assert !ps1.contains("& $$cc -fms-runtime-lib=dll")
@@ -90,7 +90,7 @@ test "emit_ir: bootstrap.ps1 compiles in a bounded pool, stops on the first fail
     assert !ps1.contains("$$objs +=")
 }
 
-test "emit_ir: a Windows export writes bloody0.res with the longPathAware manifest of a normal link" {
+test "emit_ir: a Windows export writes bdc0.res with the longPathAware manifest of a normal link" {
     provide { std.os.Libc } {
         let u = EmittedUnit { name: "main", ir: "; shard\n", key: bloody.Hash.def(bloody.zero_hash()), bytes_hex: "abcd", shared: [] }
         for triple in ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"] {
@@ -98,7 +98,7 @@ test "emit_ir: a Windows export writes bloody0.res with the longPathAware manife
             let cc = CcIdentity { version: "clang 21", target: triple.clone(), flags: ["-O3"] }
             let man = "schema: b2.seed.ir.v1\ntarget: $triple\n"
             let _ = emit_ir_files(mut disk, "out", triple, cc, NativeLinkSpec {}, mut man, [u.clone()])?
-            let res = bloody.drive_core.disk_read(mut disk, "out/bloody0.res")?
+            let res = bloody.drive_core.disk_read(mut disk, "out/bdc0.res")?
             // The null entry that marks a 32-bit .res, then RT_VERSION, then RT_MANIFEST.
             assert std.bytes.load_u32_le(res.view_of(), 0u64) == 0u32 && std.bytes.load_u32_le(res.view_of(), 4u64) == bloody.drive_core.WIN_RES_HEADER_SIZE
             assert std.bytes.load_u16_le(res.view_of(), 42u64) == bloody.drive_core.WIN_RES_TYPE_VERSION
@@ -114,7 +114,7 @@ test "emit_ir: a Windows export writes bloody0.res with the longPathAware manife
         let cc = CcIdentity { version: "clang 21", target: "x86_64-unknown-linux-gnu", flags: ["-O3"] }
         let man = "schema: b2.seed.ir.v1\ntarget: x86_64-unknown-linux-gnu\n"
         let _ = emit_ir_files(mut linux, "out", "x86_64-unknown-linux-gnu", cc, NativeLinkSpec {}, mut man, [u])?
-        assert (try bloody.drive_core.disk_read(mut linux, "out/bloody0.res")).ok() is .None
+        assert (try bloody.drive_core.disk_read(mut linux, "out/bdc0.res")).ok() is .None
     }
 }
 
@@ -562,11 +562,11 @@ test "emit_ir: bootstrap.sh preserves manifest macOS --target at link time when 
         assert man_arm.contains("native-cflags: ") && man_arm.contains("--target=arm64-apple-macosx14.0")
         native_test_unsetenv("MACOSX_DEPLOYMENT_TARGET")
         let log_arm = emit_ir_test_run_bootstrap("$dir/out-arm/bootstrap.sh", "$dir/log-arm", .None)?
-        assert std.os.exists("$dir/out-arm/bloody0")?
+        assert std.os.exists("$dir/out-arm/bdc0")?
         assert log_arm.len() == 3u64
         assert log_arm[0].starts_with("env=UNSET ") && log_arm[0].contains("[-c]") && log_arm[0].contains("[--target=arm64-apple-macosx14.0]") && log_arm[0].contains("[0000-main.ll]")
         assert log_arm[1].starts_with("env=UNSET ") && log_arm[1].contains("[-c]") && log_arm[1].contains("[--target=arm64-apple-macosx14.0]") && log_arm[1].contains("[native/p0000/impl.c]")
-        assert log_arm[2] == "env=UNSET argc=6 [--target=arm64-apple-macosx14.0] [-o] [bloody0] [.obj/0000-main.ll.o] [.obj/native-0001.o] [-lm]"
+        assert log_arm[2] == "env=UNSET argc=6 [--target=arm64-apple-macosx14.0] [-o] [bdc0] [.obj/0000-main.ll.o] [.obj/native-0001.o] [-lm]"
 
         // 2. Export macOS x86_64 with 14.2.1 (no native C); bootstrap under a newer env still passes 14.2.1.
         bloody.drive_core.host_setenv("MACOSX_DEPLOYMENT_TARGET", "14.2.1")
@@ -575,7 +575,7 @@ test "emit_ir: bootstrap.sh preserves manifest macOS --target at link time when 
         let _ = emit_ir_files(mut sdisk, "$dir/out-x64", "x86_64-apple-darwin", cc_x64, NativeLinkSpec {}, mut man_x64, [u.clone()])?
         let log_x64 = emit_ir_test_run_bootstrap("$dir/out-x64/bootstrap.sh", "$dir/log-x64", .Some("26.0"))?
         assert log_x64.len() == 2u64
-        assert log_x64[1] == "env=26.0 argc=5 [--target=x86_64-apple-macosx14.2.1] [-o] [bloody0] [.obj/0000-main.ll.o] [-lm]"
+        assert log_x64[1] == "env=26.0 argc=5 [--target=x86_64-apple-macosx14.2.1] [-o] [bdc0] [.obj/0000-main.ll.o] [-lm]"
 
         // 3. Non-macOS targets leave the link argv unchanged with no empty argument under set -u.
         bloody.drive_core.host_setenv("MACOSX_DEPLOYMENT_TARGET", "14.0")
@@ -585,20 +585,20 @@ test "emit_ir: bootstrap.sh preserves manifest macOS --target at link time when 
         native_test_unsetenv("MACOSX_DEPLOYMENT_TARGET")
         let log_lin = emit_ir_test_run_bootstrap("$dir/out-lin/bootstrap.sh", "$dir/log-lin", .None)?
         assert log_lin.len() == 2u64
-        assert log_lin[1] == "env=UNSET argc=4 [-o] [bloody0] [.obj/0000-main.ll.o] [-lm]"
+        assert log_lin[1] == "env=UNSET argc=4 [-o] [bdc0] [.obj/0000-main.ll.o] [-lm]"
 
         // 4. Last --target= in cflags wins, and a trailing non-macOS --target= clears LINK_TARGET.
         let cc_last = CcIdentity { version: "mock", target: "arm64-apple-darwin", flags: ["-O3", "--target=arm64-apple-macosx15.0", "--target=arm64-apple-macosx14.0"] }
         let man_last = "schema: b2.seed.ir.v1\ntarget: arm64-apple-darwin\ncc-path: $mock_cc\ncflags: -O3 --target=arm64-apple-macosx15.0 --target=arm64-apple-macosx14.0\n"
         let _ = emit_ir_files(mut sdisk, "$dir/out-last", "arm64-apple-darwin", cc_last, NativeLinkSpec {}, mut man_last, [u.clone()])?
         let log_last = emit_ir_test_run_bootstrap("$dir/out-last/bootstrap.sh", "$dir/log-last", .None)?
-        assert log_last[1] == "env=UNSET argc=5 [--target=arm64-apple-macosx14.0] [-o] [bloody0] [.obj/0000-main.ll.o] [-lm]"
+        assert log_last[1] == "env=UNSET argc=5 [--target=arm64-apple-macosx14.0] [-o] [bdc0] [.obj/0000-main.ll.o] [-lm]"
 
         let cc_ios = CcIdentity { version: "mock", target: "arm64-apple-ios17.0", flags: ["-O3", "--target=arm64-apple-macosx14.0", "--target=arm64-apple-ios17.0"] }
         let man_ios = "schema: b2.seed.ir.v1\ntarget: arm64-apple-ios17.0\ncc-path: $mock_cc\ncflags: -O3 --target=arm64-apple-macosx14.0 --target=arm64-apple-ios17.0\n"
         let _ = emit_ir_files(mut sdisk, "$dir/out-ios", "arm64-apple-ios17.0", cc_ios, NativeLinkSpec {}, mut man_ios, [u])?
         let log_ios = emit_ir_test_run_bootstrap("$dir/out-ios/bootstrap.sh", "$dir/log-ios", .None)?
-        assert log_ios[1] == "env=UNSET argc=4 [-o] [bloody0] [.obj/0000-main.ll.o] [-lm]"
+        assert log_ios[1] == "env=UNSET argc=4 [-o] [bdc0] [.obj/0000-main.ll.o] [-lm]"
     }
 }
 

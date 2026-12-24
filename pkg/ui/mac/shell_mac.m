@@ -12,7 +12,7 @@
 // - inLiveResize synchronous presentsWithTransaction = YES (steady state async)
 // - CADisplayLink paused automatically when any_active == false (0 wakeups idle!)
 // - Headless offscreen Metal mode (--headless-render <png> [--frames N]); silent/inbox-only by
-//   default, or driven by a fixed smoke script when BLOOD_UI_HEADLESS_SCRIPT=1 (never wakes displays!)
+//   default, or driven by a fixed smoke script when BLOODY_UI_HEADLESS_SCRIPT=1 (never wakes displays!)
 //
 // G5 landed, but an @export takes scalars only and cannot reach the Bloody host it steps (ui.md G9),
 // so the Bloody-owned poll loop drains this inbox; NSWindow/NSView callbacks will call
@@ -2297,7 +2297,7 @@ uint64_t bloody_ui_open(uint64_t w, uint64_t h, const uint8_t *title, uint64_t t
     if (s->headless_daemon) {
         s->max_frames = 0;
     } else if (s->headless && !s->custom_headless) {
-        const char *script_env = getenv("BLOOD_UI_HEADLESS_SCRIPT");
+        const char *script_env = getenv("BLOODY_UI_HEADLESS_SCRIPT");
         if (script_env && strcmp(script_env, "1") == 0) {
             s->max_frames = 0;
         } else {
@@ -2652,7 +2652,7 @@ static uint32_t first_scalar(NSString *str) {
     return hi;
 }
 
-// Opt-in headless smoke script (enabled only when BLOOD_UI_HEADLESS_SCRIPT=1 without
+// Opt-in headless smoke script (enabled only when BLOODY_UI_HEADLESS_SCRIPT=1 without
 // --headless-daemon / UI_WINDOW_HEADLESS_DAEMON): a move to the centre, Tab, Space, Right, Down,
 // a typed 'a' and Ctrl+Cmd+F, then 120 Hz ticks until script_len events have run, and a quit.
 static uint64_t headless_next_event(MacShell *s, HostEvent *ev_buf) {

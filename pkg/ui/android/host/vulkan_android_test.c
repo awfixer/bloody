@@ -316,7 +316,7 @@ static jobject fake_NewObject(JNIEnv *env, jclass cls, jmethodID mid, ...) {
 
 static float fake_measure(const FakeObject *paint, const FakeObject *string) {
     float per_glyph = paint->as.paint.size * 0.52f;
-    if ((paint->as.paint.flags & BLOOD_PAINT_LINEAR_TEXT_FLAG) == 0) {
+    if ((paint->as.paint.flags & BLOODY_PAINT_LINEAR_TEXT_FLAG) == 0) {
         per_glyph = roundf(per_glyph);
     }
     return per_glyph * (float)string->as.string.len;
@@ -576,10 +576,10 @@ static int run_android_text_tests(void) {
     BloodyAndroidText *text = bloody_android_text_create(&g_fake_vm);
     CHECK(text != NULL);
     CHECK(g_created_paint_flags
-        == (BLOOD_PAINT_ANTI_ALIAS_FLAG | BLOOD_PAINT_LINEAR_TEXT_FLAG | BLOOD_PAINT_SUBPIXEL_TEXT_FLAG));
+        == (BLOODY_PAINT_ANTI_ALIAS_FLAG | BLOODY_PAINT_LINEAR_TEXT_FLAG | BLOODY_PAINT_SUBPIXEL_TEXT_FLAG));
 
     // The fake's hinted mode reproduces the original mismatch at 420 dpi (2.625x).
-    g_fake_paint->as.paint.flags &= ~BLOOD_PAINT_LINEAR_TEXT_FLAG;
+    g_fake_paint->as.paint.flags &= ~BLOODY_PAINT_LINEAR_TEXT_FLAG;
     float old_measure = bloody_android_text_measure(text, sample, sizeof(sample) - 1u, 19.5f, 0u, NULL, 0u);
     BloodyAndroidTextBitmap old_bmp;
     CHECK(bloody_android_text_rasterize(
@@ -590,7 +590,7 @@ static int run_android_text_tests(void) {
     bloody_android_text_destroy(text);
     text = bloody_android_text_create(&g_fake_vm);
     CHECK(text != NULL);
-    CHECK((g_fake_paint->as.paint.flags & BLOOD_PAINT_LINEAR_TEXT_FLAG) != 0);
+    CHECK((g_fake_paint->as.paint.flags & BLOODY_PAINT_LINEAR_TEXT_FLAG) != 0);
 
     // A second frame reuses the quantized width. Changing the face, size,
     // or even one byte must go back to Paint.
@@ -845,7 +845,7 @@ static bool prep_matches(const BloodyVkTextFramePrep *p, bool expect_device_lost
     if (p->upload_y0 != 0u || p->upload_y1 != 0u) return false;
     if (p->has_upload) return false;
     if (p->device_lost != expect_device_lost) return false;
-    for (uint32_t i = 0u; i < BLOOD_VK_TEXT_BUCKETS; i++) {
+    for (uint32_t i = 0u; i < BLOODY_VK_TEXT_BUCKETS; i++) {
         if (p->band_counts[i] != 0u) return false;
     }
     return true;
@@ -1522,7 +1522,7 @@ static int run_text_tests(void) {
     vt->atlas = saved_atlas;
 
     memset(&prep, 0x5A, sizeof(prep));
-    CHECK(bloody_vk_text_prepare(vt, BLOOD_VK_TEXT_FRAMES, &g_run_zero, 1u,
+    CHECK(bloody_vk_text_prepare(vt, BLOODY_VK_TEXT_FRAMES, &g_run_zero, 1u,
                                 g_byte_zero, 1u, &g_clip_zero, 1u, &prep) == false);
     CHECK(prep_is_zero(&prep));
 
@@ -1568,23 +1568,23 @@ static int run_text_tests(void) {
     shape_before = g_shape_calls;
     memset(&prep, 0x5A, sizeof(prep));
     CHECK(bloody_vk_text_prepare(vt, 0u, &g_run_zero,
-                                BLOOD_ANDROID_ATLAS_MAX_RUNS + 7u, NULL, 0u,
+                                BLOODY_ANDROID_ATLAS_MAX_RUNS + 7u, NULL, 0u,
                                 NULL, 0u, &prep) == true);
     CHECK(vt->run_cap_logged == true);
     CHECK(g_shape_calls == shape_before + 1);
-    CHECK(g_shape_run_count == BLOOD_ANDROID_ATLAS_MAX_RUNS);
-    CHECK(g_shape_out_cap == BLOOD_ANDROID_ATLAS_MAX_RUNS);
+    CHECK(g_shape_run_count == BLOODY_ANDROID_ATLAS_MAX_RUNS);
+    CHECK(g_shape_out_cap == BLOODY_ANDROID_ATLAS_MAX_RUNS);
     CHECK(g_shape_runs == &g_run_zero);
     CHECK(vt->scratch != NULL);
-    CHECK(vt->scratch_cap == BLOOD_ANDROID_ATLAS_MAX_RUNS);
+    CHECK(vt->scratch_cap == BLOODY_ANDROID_ATLAS_MAX_RUNS);
 
     memset(&prep, 0x5A, sizeof(prep));
     CHECK(bloody_vk_text_prepare(vt, 0u, &g_run_zero,
-                                BLOOD_ANDROID_ATLAS_MAX_RUNS + 7u, NULL, 0u,
+                                BLOODY_ANDROID_ATLAS_MAX_RUNS + 7u, NULL, 0u,
                                 NULL, 0u, &prep) == true);
     CHECK(vt->run_cap_logged == true);
     CHECK(g_shape_calls == shape_before + 2);
-    CHECK(g_shape_run_count == BLOOD_ANDROID_ATLAS_MAX_RUNS);
+    CHECK(g_shape_run_count == BLOODY_ANDROID_ATLAS_MAX_RUNS);
 
     // 4. vt_ensure_scratch OOM on first allocation and on growth preserves scratch.
     bool dl_oom = true;
@@ -1612,7 +1612,7 @@ static int run_text_tests(void) {
                                 0u, &prep) == true);
     CHECK(prep_is_zero(&prep));
     CHECK(vt_oom->scratch != NULL);
-    CHECK(vt_oom->scratch_cap == BLOOD_VK_TEXT_INITIAL_QUADS);
+    CHECK(vt_oom->scratch_cap == BLOODY_VK_TEXT_INITIAL_QUADS);
     BloodyAndroidTextQuad *old_scratch = vt_oom->scratch;
 
     g_fail_malloc = true;
@@ -1622,7 +1622,7 @@ static int run_text_tests(void) {
     CHECK(prep.device_lost == false);
     CHECK(prep_is_zero(&prep));
     CHECK(vt_oom->scratch == old_scratch);
-    CHECK(vt_oom->scratch_cap == BLOOD_VK_TEXT_INITIAL_QUADS);
+    CHECK(vt_oom->scratch_cap == BLOODY_VK_TEXT_INITIAL_QUADS);
     CHECK(g_stub_errors == 0);
     g_fail_malloc = false;
     bloody_vk_text_destroy(vt_oom, true);
@@ -2383,7 +2383,7 @@ static void init_renderer(struct BloodyAndroidRenderer *r) {
     r->image_views = g_views;
     r->render_finished = g_sems;
     r->images_in_flight = g_img_fences;
-    for (uint32_t i = 0u; i < BLOOD_VK_FRAMES; i++) {
+    for (uint32_t i = 0u; i < BLOODY_VK_FRAMES; i++) {
         BloodyVkFrame *f = &r->frames[i];
         f->cmd_pool = FAKE_HANDLE(VkCommandPool, 20u + i);
         f->cmd_buf = FAKE_HANDLE(VkCommandBuffer, 22u + i);

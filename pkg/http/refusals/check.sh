@@ -7,7 +7,7 @@
 # names from compiler/bir/types.bd, eval gaps, and workspaces whose TMPDIR has a .bdc
 # directory component.
 #
-# Usage: sh pkg/http/refusals/check.sh [--blood PATH] [--db DIR] [fixture ...]
+# Usage: sh pkg/http/refusals/check.sh [--bdc PATH] [--db DIR] [fixture ...]
 set -u
 unset CDPATH BDC_DB
 BDC_DAEMON=0
@@ -18,15 +18,15 @@ db=
 has_db=0
 while [ $# -gt 0 ]; do
     case "$1" in
-        --blood)
-            [ $# -ge 2 ] || { echo "FAIL: --blood needs a path" >&2; exit 2; }
+        --bdc)
+            [ $# -ge 2 ] || { echo "FAIL: --bdc needs a path" >&2; exit 2; }
             bdc=$2
-            [ -n "$bdc" ] || { echo "FAIL: --blood must not be empty" >&2; exit 2; }
+            [ -n "$bdc" ] || { echo "FAIL: --bdc must not be empty" >&2; exit 2; }
             shift 2
             ;;
         --bdc=*)
             bdc=${1#--bdc=}
-            [ -n "$bdc" ] || { echo "FAIL: --blood must not be empty" >&2; exit 2; }
+            [ -n "$bdc" ] || { echo "FAIL: --bdc must not be empty" >&2; exit 2; }
             shift
             ;;
         --db)
@@ -43,7 +43,7 @@ while [ $# -gt 0 ]; do
             shift
             ;;
         -h|--help)
-            echo "Usage: sh pkg/http/refusals/check.sh [--blood PATH] [--db DIR] [fixture ...]"
+            echo "Usage: sh pkg/http/refusals/check.sh [--bdc PATH] [--db DIR] [fixture ...]"
             exit 0
             ;;
         --)
@@ -66,9 +66,9 @@ repo=$(cd -- "$here/../../.." && pwd -P) || exit 1
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=../../../tools/refusal-verdict.sh
 . "$repo/tools/refusal-verdict.sh"
-refusal_resolve_blood "$bdc" || exit 1
-bdc=$rv_blood
-check_not_in_dot_blood() {
+refusal_resolve_bdc "$bdc" || exit 1
+bdc=$rv_bdc
+check_not_in_dot_bdc() {
     checked_path=$1
     case "/$checked_path" in
         */.bdc|*/.bdc/*)
@@ -91,10 +91,10 @@ resolve_existing_ancestor() {
     fi
 }
 if [ -n "${TMPDIR:-}" ]; then
-    check_not_in_dot_blood "$TMPDIR"
+    check_not_in_dot_bdc "$TMPDIR"
     tmpdir_anc=$(resolve_existing_ancestor "$TMPDIR" || true)
     if [ -n "$tmpdir_anc" ]; then
-        check_not_in_dot_blood "$tmpdir_anc"
+        check_not_in_dot_bdc "$tmpdir_anc"
     fi
 fi
 tmp_raw=$(mktemp -d) || exit 1
@@ -121,7 +121,7 @@ trap 'cleanup; trap - EXIT; exit 130' INT
 trap 'cleanup; trap - EXIT; exit 143' TERM
 tmp_abs=$(cd -- "$tmp_raw" && pwd -P) || exit 1
 tmp="$tmp_abs"
-check_not_in_dot_blood "$tmp_abs"
+check_not_in_dot_bdc "$tmp_abs"
 
 if [ "$has_db" -eq 1 ]; then
     [ -n "$db" ] && [ -d "$db" ] || { echo "FAIL: --db $db is not a directory" >&2; exit 2; }

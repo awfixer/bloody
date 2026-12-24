@@ -27,8 +27,8 @@
          containment and recovery on the calling thread.
 
 .EXAMPLE
-    # Mode A: Native bloody.exe on Windows:
-    pwsh -File tools/verify/windows-abi/run_proof_windows.ps1 -BloodExe C:\path\to\bloody.exe
+    # Mode A: Native bdc.exe on Windows:
+    pwsh -File tools/verify/windows-abi/run_proof_windows.ps1 -BdcExe C:\path\to\bdc.exe
 
 .EXAMPLE
     # Mode B: Cross-emitted Win64 LLVM IR shards (zero C shims):
@@ -36,7 +36,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$BloodExe = "",
+    [string]$BdcExe = "",
     [string]$ExeIrDir = "",
     [string]$DllIrDir = "",
     [string]$HeaderDir = "",
@@ -227,7 +227,7 @@ function Assert-TrapResult {
     if ($Res.ExitCode -ne 101) {
         throw "$Label expected trap exit code 101, got $($Res.ExitCode); stderr=$($Res.StderrText)"
     }
-    if (-not ($Res.StderrText.Contains("bounds_check") -or $Res.StderrText.Contains("bloody trap"))) {
+    if (-not ($Res.StderrText.Contains("bounds_check") -or $Res.StderrText.Contains("bdc trap"))) {
         throw "$Label expected Bloody trap message on stderr, got: $($Res.StderrText)"
     }
     $btFrames = [regex]::Matches($Res.StderrText, '(?m)^[ \t]+#\d+[ \t]+(?:0x[0-9a-fA-F]+|\S(?:.*\S)?(?: \+ |\+)0x[0-9a-fA-F]+ \(0x[0-9a-fA-F]+\))\r?$')
@@ -283,14 +283,14 @@ $drvPath = Join-Path $OutDir "c_abi_driver.exe"
 
 # ── Build Phase ───────────────────────────────────────────────────────────────
 
-$HasBloodExe = -not [string]::IsNullOrWhiteSpace($BloodExe)
+$HasBdcExe = -not [string]::IsNullOrWhiteSpace($BdcExe)
 $HasDllIrDir = -not [string]::IsNullOrWhiteSpace($DllIrDir)
 if ($HasDllIrDir -and [string]::IsNullOrWhiteSpace($HeaderDir)) {
     throw "-HeaderDir is required when -DllIrDir is set (must contain win_m1_dll.h)."
 }
-$ExpectDll = $HasBloodExe -or $HasDllIrDir
+$ExpectDll = $HasBdcExe -or $HasDllIrDir
 
-if ($HasBloodExe) {
+if ($HasBdcExe) {
     $stageDir = Join-Path $OutDir "stage"
     if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
     New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
@@ -298,38 +298,38 @@ if ($HasBloodExe) {
     Copy-Item -Recurse -Force (Join-Path $ScriptDir "dll") (Join-Path $stageDir "dll")
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $stageDir "exe\.bdc"), (Join-Path $stageDir "dll\.bdc")
 
-    Write-Host "==> Building win_m1_exe.exe via native bloody.exe (ZERO C shims)"
+    Write-Host "==> Building win_m1_exe.exe via native bdc.exe (ZERO C shims)"
     Push-Location (Join-Path $stageDir "exe")
     try {
-        & $BloodExe load .
+        & $BdcExe load .
         if ($LASTEXITCODE -ne 0) { throw "bdc load exe failed" }
-        & $BloodExe check src/
+        & $BdcExe check src/
         if ($LASTEXITCODE -ne 0) { throw "bdc check exe failed" }
-        & $BloodExe lint src/
+        & $BdcExe lint src/
         if ($LASTEXITCODE -ne 0) { throw "bdc lint exe failed" }
         $exeBuildArgs = @("build", "win_m1_exe.main", "-o", $exePath)
         if ($Target -ne $HostTarget) { $exeBuildArgs += @("--target", $Target) }
-        & $BloodExe @exeBuildArgs
+        & $BdcExe @exeBuildArgs
         if ($LASTEXITCODE -ne 0) { throw "bdc build win_m1_exe failed" }
     } finally { Pop-Location }
 
-    Write-Host "==> Building win_m1_dll.dll + .lib + .h via native bloody.exe ($Target, ZERO C shims)"
+    Write-Host "==> Building win_m1_dll.dll + .lib + .h via native bdc.exe ($Target, ZERO C shims)"
     Push-Location (Join-Path $stageDir "dll")
     try {
-        & $BloodExe load .
+        & $BdcExe load .
         if ($LASTEXITCODE -ne 0) { throw "bdc load dll failed" }
-        & $BloodExe check src/
+        & $BdcExe check src/
         if ($LASTEXITCODE -ne 0) { throw "bdc check dll failed" }
-        & $BloodExe lint src/
+        & $BdcExe lint src/
         if ($LASTEXITCODE -ne 0) { throw "bdc lint dll failed" }
         $dllBuildArgs = @("build", "win_m1_dll", "--cdylib", "--emit-header", $hdrPath, "-o", $dllPath)
         if ($Target -ne $HostTarget) { $dllBuildArgs += @("--target", $Target) }
-        & $BloodExe @dllBuildArgs
+        & $BdcExe @dllBuildArgs
         if ($LASTEXITCODE -ne 0) { throw "bdc build win_m1_dll failed" }
     } finally { Pop-Location }
 } else {
     if ([string]::IsNullOrWhiteSpace($ExeIrDir)) {
-        throw "Provide either -BloodExe <path\to\bloody.exe> OR -ExeIrDir <path\to\exe-ir>."
+        throw "Provide either -BdcExe <path\to\bdc.exe> OR -ExeIrDir <path\to\exe-ir>."
     }
     Write-Host "==> Compiling & linking win_m1_exe.exe from $Target IR shards (dynamic UCRT, ZERO C shims)"
     $exeObjs = Compile-IrDirToObjs -IrDir $ExeIrDir -ObjDir (Join-Path $OutDir "exe-obj") -TargetTriple $Target
@@ -427,7 +427,7 @@ if ((Test-Path $dllPath) -and (Test-Path $libPath) -and (Test-Path $hdrPath)) {
     $missingDllOutputs = @(@($dllPath, $libPath, $hdrPath) | Where-Object { -not (Test-Path $_) })
     throw "Expected DLL proof outputs are missing: $($missingDllOutputs -join ', ')"
 } else {
-    Write-Host "[SKIP] DLL proofs skipped (only -ExeIrDir passed; pass -BloodExe or -DllIrDir + -HeaderDir to run DLL proofs)"
+    Write-Host "[SKIP] DLL proofs skipped (only -ExeIrDir passed; pass -BdcExe or -DllIrDir + -HeaderDir to run DLL proofs)"
 }
 
 Write-Host ""

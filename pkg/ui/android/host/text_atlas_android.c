@@ -14,22 +14,22 @@
 #define UI_RUN_OVERLAY 0x80u
 #endif
 
-#define BLOOD_ATLAS_HASH_CAP      4096u
-#define BLOOD_ATLAS_HASH_MASK     (BLOOD_ATLAS_HASH_CAP - 1u)
-#define BLOOD_ATLAS_MAX_LOAD      2867u
-#define BLOOD_ATLAS_KEY_ARENA_CAP (1024u * 1024u)
-#define BLOOD_ATLAS_METRICS_CAP   32u
-#define BLOOD_ATLAS_BUCKETS       (2u * (UI_MAX_DRAW_BAND + 1u))
+#define BLOODY_ATLAS_HASH_CAP      4096u
+#define BLOODY_ATLAS_HASH_MASK     (BLOODY_ATLAS_HASH_CAP - 1u)
+#define BLOODY_ATLAS_MAX_LOAD      2867u
+#define BLOODY_ATLAS_KEY_ARENA_CAP (1024u * 1024u)
+#define BLOODY_ATLAS_METRICS_CAP   32u
+#define BLOODY_ATLAS_BUCKETS       (2u * (UI_MAX_DRAW_BAND + 1u))
 
-static_assert((BLOOD_ATLAS_HASH_CAP & (BLOOD_ATLAS_HASH_CAP - 1u)) == 0u,
+static_assert((BLOODY_ATLAS_HASH_CAP & (BLOODY_ATLAS_HASH_CAP - 1u)) == 0u,
               "hash capacity must be a power of two");
-static_assert(BLOOD_ATLAS_MAX_LOAD < BLOOD_ATLAS_HASH_CAP,
+static_assert(BLOODY_ATLAS_MAX_LOAD < BLOODY_ATLAS_HASH_CAP,
               "hash max load must leave at least one empty slot");
-static_assert((BLOOD_ATLAS_METRICS_CAP & (BLOOD_ATLAS_METRICS_CAP - 1u)) == 0u,
+static_assert((BLOODY_ATLAS_METRICS_CAP & (BLOODY_ATLAS_METRICS_CAP - 1u)) == 0u,
               "metrics cache capacity must be a power of two");
-static_assert(BLOOD_ANDROID_ATLAS_MAX_KEY_BYTES <= BLOOD_ATLAS_KEY_ARENA_CAP,
+static_assert(BLOODY_ANDROID_ATLAS_MAX_KEY_BYTES <= BLOODY_ATLAS_KEY_ARENA_CAP,
               "single key limit must fit within key arena");
-static_assert(BLOOD_ANDROID_ATLAS_MAX_DIM <= UINT16_MAX,
+static_assert(BLOODY_ANDROID_ATLAS_MAX_DIM <= UINT16_MAX,
               "atlas dimension must fit in uint16_t entry coordinates");
 
 typedef struct AtlasEntry {
@@ -78,21 +78,21 @@ struct BloodyAndroidTextAtlas {
     uint32_t dirty_bot;
     uint64_t generation;
 
-    AtlasEntry entries[BLOOD_ATLAS_HASH_CAP];
+    AtlasEntry entries[BLOODY_ATLAS_HASH_CAP];
     uint32_t entry_count;
     uint8_t *key_arena;
     uint32_t key_used;
     uint32_t key_cap;
 
-    MetricsSlot metrics[BLOOD_ATLAS_METRICS_CAP];
+    MetricsSlot metrics[BLOODY_ATLAS_METRICS_CAP];
 
     uint32_t *order;
     uint32_t order_cap;
 };
 
 static bool dim_valid(uint32_t dim) {
-    return dim >= BLOOD_ANDROID_ATLAS_MIN_DIM
-        && dim <= BLOOD_ANDROID_ATLAS_MAX_DIM
+    return dim >= BLOODY_ANDROID_ATLAS_MIN_DIM
+        && dim <= BLOODY_ANDROID_ATLAS_MAX_DIM
         && (dim & (dim - 1u)) == 0u;
 }
 
@@ -167,9 +167,9 @@ static BloodyAndroidTextAtlas *create_atlas(uint32_t dim, float scale,
 static AtlasEntry *find_slot(BloodyAndroidTextAtlas *a, uint64_t h, uint8_t face,
                              uint16_t size_milli, const uint8_t *text, uint32_t byte_len,
                              uint32_t ink) {
-    uint32_t idx = (uint32_t)h & BLOOD_ATLAS_HASH_MASK;
-    for (uint32_t probe = 0u; probe < BLOOD_ATLAS_HASH_CAP; ++probe) {
-        AtlasEntry *e = &a->entries[(idx + probe) & BLOOD_ATLAS_HASH_MASK];
+    uint32_t idx = (uint32_t)h & BLOODY_ATLAS_HASH_MASK;
+    for (uint32_t probe = 0u; probe < BLOODY_ATLAS_HASH_CAP; ++probe) {
+        AtlasEntry *e = &a->entries[(idx + probe) & BLOODY_ATLAS_HASH_MASK];
         if (!e->used) return e;
         if (e->hash == h && e->face == face && e->size_milli == size_milli
             && e->key_len == byte_len && memcmp(a->key_arena + e->key_off, text, byte_len) == 0
@@ -240,7 +240,7 @@ static LookupStatus atlas_get_or_insert(BloodyAndroidTextAtlas *a, uint8_t face,
     // Only color keys store the foreground. Keep the ordinary cache entry layout.
     uint32_t key_size = byte_len + (color ? sizeof(ink) : 0u);
     if (empty == NULL
-        || a->entry_count >= BLOOD_ATLAS_MAX_LOAD
+        || a->entry_count >= BLOODY_ATLAS_MAX_LOAD
         || key_size > a->key_cap - a->key_used) {
         a->src.free_bitmap(&bmp);
         return LOOKUP_FULL;
@@ -293,7 +293,7 @@ static LookupStatus atlas_get_or_insert(BloodyAndroidTextAtlas *a, uint8_t face,
 static bool atlas_font_metrics(BloodyAndroidTextAtlas *a, uint8_t face, uint16_t size_milli,
                                float out[4]) {
     if (a->src.font_metrics == NULL) return false;
-    uint32_t slot = (((uint32_t)face * 31u) ^ (uint32_t)size_milli) & (BLOOD_ATLAS_METRICS_CAP - 1u);
+    uint32_t slot = (((uint32_t)face * 31u) ^ (uint32_t)size_milli) & (BLOODY_ATLAS_METRICS_CAP - 1u);
     MetricsSlot *ms = &a->metrics[slot];
     if (ms->valid && ms->face == face && ms->size_milli == size_milli) {
         if (!ms->ok) return false;
@@ -326,7 +326,7 @@ static bool ensure_order_cap(BloodyAndroidTextAtlas *a, uint32_t need) {
     if (need <= a->order_cap) return true;
     uint32_t cap = a->order_cap == 0u ? 256u : a->order_cap;
     while (cap < need) {
-        cap = (cap >= BLOOD_ANDROID_ATLAS_MAX_RUNS / 2u) ? BLOOD_ANDROID_ATLAS_MAX_RUNS : (cap * 2u);
+        cap = (cap >= BLOODY_ANDROID_ATLAS_MAX_RUNS / 2u) ? BLOODY_ANDROID_ATLAS_MAX_RUNS : (cap * 2u);
     }
     uint32_t *buf = (uint32_t *)realloc(a->order, (size_t)cap * sizeof(uint32_t));
     if (buf == NULL) return false;
@@ -336,14 +336,14 @@ static bool ensure_order_cap(BloodyAndroidTextAtlas *a, uint32_t need) {
 }
 
 static void sort_runs_by_layer_band(const TextRun *runs, uint32_t scan_n, uint32_t *order) {
-    uint32_t counts[BLOOD_ATLAS_BUCKETS];
+    uint32_t counts[BLOODY_ATLAS_BUCKETS];
     memset(counts, 0, sizeof(counts));
     for (uint32_t i = 0u; i < scan_n; ++i) {
         uint32_t ov = (runs[i].align & UI_RUN_OVERLAY) != 0u ? 1u : 0u;
         counts[(ov << 8u) | ui_run_band(&runs[i])]++;
     }
     uint32_t acc = 0u;
-    for (uint32_t b = 0u; b < BLOOD_ATLAS_BUCKETS; ++b) {
+    for (uint32_t b = 0u; b < BLOODY_ATLAS_BUCKETS; ++b) {
         uint32_t c = counts[b];
         counts[b] = acc;
         acc += c;
@@ -441,7 +441,7 @@ BloodyAndroidTextAtlas *bloody_android_text_atlas_color(BloodyAndroidTextAtlas *
 
 static BloodyAndroidTextAtlas *create_atlas(uint32_t dim, float scale,
                                            const BloodyAndroidTextSource *src, bool color) {
-    if (dim == 0u) dim = BLOOD_ANDROID_ATLAS_DEFAULT_DIM;
+    if (dim == 0u) dim = BLOODY_ANDROID_ATLAS_DEFAULT_DIM;
     if (!dim_valid(dim) || !scale_valid(scale)
         || src == NULL || src->rasterize == NULL || src->free_bitmap == NULL) {
         return NULL;
@@ -455,7 +455,7 @@ static BloodyAndroidTextAtlas *create_atlas(uint32_t dim, float scale,
     a->stride = color ? 4u : 1u;
     a->pixels = calloc((size_t)dim * a->height, a->stride);
     for (unsigned c = 0; c < 256; ++c) a->linear[c] = srgb_u8_to_lin((uint8_t)c);
-    a->key_arena = (uint8_t *)malloc(BLOOD_ATLAS_KEY_ARENA_CAP);
+    a->key_arena = (uint8_t *)malloc(BLOODY_ATLAS_KEY_ARENA_CAP);
     if (a->pixels == NULL || a->key_arena == NULL) {
         bloody_android_text_atlas_destroy(a);
         return NULL;
@@ -467,7 +467,7 @@ static BloodyAndroidTextAtlas *create_atlas(uint32_t dim, float scale,
     a->src = *src;
     a->cursor_x = 1u;
     a->shelf_y = 1u;
-    a->key_cap = BLOOD_ATLAS_KEY_ARENA_CAP;
+    a->key_cap = BLOODY_ATLAS_KEY_ARENA_CAP;
     a->dirty_top = 0u;
     // The lazy color plane only needs rows touched by a run, even on first upload.
     a->dirty_bot = color ? 0u : a->height;
@@ -530,7 +530,7 @@ bool bloody_android_text_atlas_shape(
     if (out_base_count != NULL) *out_base_count = 0u;
     if (out_overlay_count != NULL) *out_overlay_count = 0u;
     if (a == NULL || out_base_count == NULL || out_overlay_count == NULL) return false;
-    if (run_count > BLOOD_ANDROID_ATLAS_MAX_RUNS) return false;
+    if (run_count > BLOODY_ANDROID_ATLAS_MAX_RUNS) return false;
     if (run_count == 0u || out_cap == 0u) return true;
     if (runs == NULL || (text_len > 0u && text_bytes == NULL) || out == NULL
         || (clip_count > 0u && clips == NULL)) {
@@ -559,7 +559,7 @@ restart:
         uint16_t size_milli = tr->size_milli;
         uint32_t byte_off = tr->byte_off;
         uint32_t byte_len = tr->byte_len;
-        if (size_milli == 0u || byte_len == 0u || byte_len > BLOOD_ANDROID_ATLAS_MAX_KEY_BYTES) continue;
+        if (size_milli == 0u || byte_len == 0u || byte_len > BLOODY_ANDROID_ATLAS_MAX_KEY_BYTES) continue;
         if ((uint64_t)byte_off > text_len || (uint64_t)byte_len > text_len - (uint64_t)byte_off) {
             continue;
         }

@@ -649,9 +649,9 @@ static inline void trace_width_inc(UiMetal *m, uint32_t slot) {
     atomic_fetch_add_explicit(&m->trace.width[slot], 1uLL, memory_order_relaxed);
 }
 
-// Opt-in via BLOOD_UI_METAL_TRACE=1 (interval 120) or <N> (clamped to UI_METAL_TRACE_CAP).
+// Opt-in via BLOODY_UI_METAL_TRACE=1 (interval 120) or <N> (clamped to UI_METAL_TRACE_CAP).
 static void trace_init(UiMetalTrace *t) {
-    const char *v = getenv("BLOOD_UI_METAL_TRACE");
+    const char *v = getenv("BLOODY_UI_METAL_TRACE");
     if (!v || v[0] < '0' || v[0] > '9') return;
     char *end = NULL;
     unsigned long n = strtoul(v, &end, 10);

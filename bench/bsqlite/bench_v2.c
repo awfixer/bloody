@@ -246,7 +246,7 @@ static const VSpec *vspec_find(const char *cell) {
 /* ---------------- engines ---------------- */
 
 #if defined(MODE_BSQLITE)
-#include "bloody_sqlite.h"
+#include "bdc_sqlite.h"
 
 typedef uint64_t Db;
 typedef uint64_t Stmt;

@@ -96,7 +96,7 @@ test "host_cache_validate_root_for and allowlists reject dangerous paths and str
         assert host_cache_validate_root_for(p, posix) is Option.None
     }
     assert host_cache_validate_root_for("/var/cache/bdc-objs/", posix) is Option.Some("/var/cache/bdc-objs")
-    assert host_cache_validate_root_for("/home/alice/.cache/bloody/objs", posix) is Option.Some("/home/alice/.cache/bloody/objs")
+    assert host_cache_validate_root_for("/home/alice/.cache/bdc/objs", posix) is Option.Some("/home/alice/.cache/bdc/objs")
 
     let win = HostCacheEnv {
         flavor: std.path.PathFlavor.Windows,
@@ -166,9 +166,9 @@ test "host_cache_roots_for_env: matches emit/xdg defaults, deduplicates, and iso
     }
     let def = host_cache_roots_for_env(xdg_env, true)
     assert def == [
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs", allow_objs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/object_receipt", allow_obj_receipts: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/thinlto", allow_thinlto: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs", allow_objs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/object_receipt", allow_obj_receipts: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/thinlto", allow_thinlto: true },
         HostCacheRoot { path: "/custom/xdg/bloody/k2-std", allow_k2_std: true },
         HostCacheRoot { path: "/custom/xdg/bloody/pkgs", allow_pkgs: true },
         HostCacheRoot { path: "/custom/xdg/bloody/pkgs/git", allow_pkg_git: true },
@@ -211,9 +211,9 @@ test "host_cache_roots_for_env: matches emit/xdg defaults, deduplicates, and iso
 
     // Opt-outs (trimmed exact lowercase 0/off/none) and dangerous override values are dropped cleanly.
     let only_xdg: Vec<HostCacheRoot> = [
-        HostCacheRoot { path: "/home/alice/.cache/bloody/k2-std", allow_k2_std: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/pkgs", allow_pkgs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/pkgs/git", allow_pkg_git: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/k2-std", allow_k2_std: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/pkgs", allow_pkgs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/pkgs/git", allow_pkg_git: true },
     ]
     assert host_cache_roots_for_env(HostCacheEnv { home: alice_home.clone(), obj_cache: "0" }, true) == only_xdg
     assert host_cache_roots_for_env(HostCacheEnv { home: alice_home.clone(), obj_cache: "none" }, true) == only_xdg
@@ -228,7 +228,7 @@ test "host_cache_roots_for_env: matches emit/xdg defaults, deduplicates, and iso
     assert host_cache_roots_for_env(HostCacheEnv { home: alice_home.clone(), obj_cache: "/var/.." }, true) == only_xdg
     assert host_cache_roots_for_env(HostCacheEnv { home: alice_home.clone(), obj_cache: alice_home }, true) == only_xdg
 
-    // Empty env yields no roots (never relative `./.cache/bloody`).
+    // Empty env yields no roots (never relative `./.cache/bdc`).
     assert host_cache_roots_for_env(HostCacheEnv {}, true).len() == 0u64
 
     // Windows: objs uses LOCALAPPDATA\bloody\cache\objs; k2-std, pkgs, and pkgs\git use LOCALAPPDATA\bloody.
@@ -643,9 +643,9 @@ test "cli cache prune: parsing, --frozen guard, XDG/HOME roots, BDC_RT_NOCACHE, 
         bloody.drive_core.host_setenv("BDC_CACHE_MAX_GB", "1")
         bloody.drive_core.host_setenv("BDC_RT_NOCACHE", "1")
         let cli_k2_key = hc_test_k2_key("cli-bundle")
-        std.sys.Fs.make_dir_all("$root/home/.cache/bloody/objs")?
+        std.sys.Fs.make_dir_all("$root/home/.cache/bdc/objs")?
         std.sys.Fs.make_dir_all("$root/xdg/bloody/k2-std/${cli_k2_key}")?
-        let obj_file = "$root/home/.cache/bloody/objs/o${HC_HEX_1}.o"
+        let obj_file = "$root/home/.cache/bdc/objs/o${HC_HEX_1}.o"
         let k2_file = "$root/xdg/bloody/k2-std/${cli_k2_key}/std.pack"
         hc_test_write_sized(obj_file.clone(), 512u64, 7u8)?
         hc_test_write_sized(k2_file.clone(), 256u64, 8u8)?
@@ -653,7 +653,7 @@ test "cli cache prune: parsing, --frozen guard, XDG/HOME roots, BDC_RT_NOCACHE, 
         // BDC_RT_NOCACHE=1 skips auto-prune completely (no .prune.lock created).
         host_cache_auto_prune_if_under("$root/xdg/bloody/k2-std/${cli_k2_key}")
         assert !(std.sys.Fs.exists("$root/xdg/bloody/.prune.lock") ?? true)
-        assert !(std.sys.Fs.exists("$root/home/.cache/bloody/.prune.lock") ?? true)
+        assert !(std.sys.Fs.exists("$root/home/.cache/bdc/.prune.lock") ?? true)
 
         // External override and non-k2-std sibling under XDG bloody/ do not trigger host_cache_auto_prune_if_under.
         bloody.drive_core.host_setenv("BDC_RT_NOCACHE", "")
@@ -833,7 +833,7 @@ test "cli cache prune: parsing, --frozen guard, XDG/HOME roots, BDC_RT_NOCACHE, 
         assert auto_forb_rep.removed_entries == 1u64 && !(std.sys.Fs.exists(forb_k2) ?? true)
 
         // hc_resolve_roots_with_ctx probes aliases only on mismatched Posix alias-candidate pairs.
-        let res_ov_env = HostCacheEnv { home: "$raw_tmp/rh", obj_cache: "$raw_tmp_real/rh/.cache/bloody/objs", xdg_cache_home: "$raw_tmp/rx" }
+        let res_ov_env = HostCacheEnv { home: "$raw_tmp/rh", obj_cache: "$raw_tmp_real/rh/.cache/bdc/objs", xdg_cache_home: "$raw_tmp/rx" }
         let res_ov_ctx = hc_ctx_new(move res_ov_env)
         let res_ov = hc_resolve_roots_with_ctx(mut res_ov_ctx, false)
         assert res_ov.len() == 6u64 && res_ov[0u64].allow_objs
@@ -845,7 +845,7 @@ test "cli cache prune: parsing, --frozen guard, XDG/HOME roots, BDC_RT_NOCACHE, 
         let no_probe_ctx = hc_ctx_new(move no_probe_env)
         let _ = hc_resolve_roots_with_ctx(mut no_probe_ctx, false)
         assert no_probe_ctx.alias_tmp == 0u8 && no_probe_ctx.alias_var == 0u8 && no_probe_ctx.alias_home == 0u8
-        let raw_match_env = HostCacheEnv { home: "/home/alice", obj_cache: "/home/alice/.cache/bloody/objs" }
+        let raw_match_env = HostCacheEnv { home: "/home/alice", obj_cache: "/home/alice/.cache/bdc/objs" }
         let raw_match_ctx = hc_ctx_new(move raw_match_env)
         let _ = hc_resolve_roots_with_ctx(mut raw_match_ctx, false)
         assert raw_match_ctx.alias_tmp == 0u8 && raw_match_ctx.alias_var == 0u8 && raw_match_ctx.alias_home == 0u8
@@ -870,7 +870,7 @@ test "host_cache: OS ancestor aliases, auto-prune match normalization, and path 
     let none = HcSystemAliases {}
     assert hc_apply_system_aliases(std.path.PathFlavor.Posix, "/tmp/x", all) == "/private/tmp/x"
     assert hc_apply_system_aliases(std.path.PathFlavor.Posix, "/var/folders/x", all) == "/private/var/folders/x"
-    assert hc_apply_system_aliases(std.path.PathFlavor.Posix, "/home/u/.cache/bloody", all) == "/var/home/u/.cache/bloody"
+    assert hc_apply_system_aliases(std.path.PathFlavor.Posix, "/home/u/.cache/bdc", all) == "/var/home/u/.cache/bdc"
     assert hc_apply_system_aliases(std.path.PathFlavor.Posix, "/tmp2/x", all) == "/tmp2/x"
     assert hc_apply_system_aliases(std.path.PathFlavor.Posix, "/var2/x", all) == "/var2/x"
     assert hc_apply_system_aliases(std.path.PathFlavor.Posix, "/home2/u", all) == "/home2/u"
@@ -904,35 +904,35 @@ test "host_cache: OS ancestor aliases, auto-prune match normalization, and path 
         flavor: std.path.PathFlavor.Posix,
         home: "/home/alice",
     }
-    assert !hc_dir_under_any_default("/var/home/alice/.cache/bloody/objs", ostree_env, none)
+    assert !hc_dir_under_any_default("/var/home/alice/.cache/bdc/objs", ostree_env, none)
     let home_alias = HcSystemAliases { home_var: true }
-    assert hc_dir_under_any_default("/var/home/alice/.cache/bloody/objs", ostree_env, home_alias)
+    assert hc_dir_under_any_default("/var/home/alice/.cache/bdc/objs", ostree_env, home_alias)
 
     // Alias-equivalent overrides match defaults and merge allow flags consistently with hc_dir_under_any_default.
     let ostree_ov_env = HostCacheEnv {
         flavor: std.path.PathFlavor.Posix,
         home: "/home/alice",
-        obj_cache: "/var/home/alice/.cache/bloody/objs",
+        obj_cache: "/var/home/alice/.cache/bdc/objs",
     }
     assert hc_roots_for_env_with_aliases(ostree_ov_env, false, none) == [
-        HostCacheRoot { path: "/home/alice/.cache/bloody/k2-std", allow_k2_std: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/pkgs", allow_pkgs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/pkgs/git", allow_pkg_git: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/k2-std", allow_k2_std: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/pkgs", allow_pkgs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/pkgs/git", allow_pkg_git: true },
     ]
     assert hc_roots_for_env_with_aliases(ostree_ov_env, false, home_alias) == [
-        HostCacheRoot { path: "/var/home/alice/.cache/bloody/objs", allow_objs: true },
-        HostCacheRoot { path: "/var/home/alice/.cache/bloody/objs/object_receipt", allow_obj_receipts: true },
-        HostCacheRoot { path: "/var/home/alice/.cache/bloody/objs/thinlto", allow_thinlto: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/k2-std", allow_k2_std: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/pkgs", allow_pkgs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/pkgs/git", allow_pkg_git: true },
+        HostCacheRoot { path: "/var/home/alice/.cache/bdc/objs", allow_objs: true },
+        HostCacheRoot { path: "/var/home/alice/.cache/bdc/objs/object_receipt", allow_obj_receipts: true },
+        HostCacheRoot { path: "/var/home/alice/.cache/bdc/objs/thinlto", allow_thinlto: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/k2-std", allow_k2_std: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/pkgs", allow_pkgs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/pkgs/git", allow_pkg_git: true },
     ]
     let var_alias = HcSystemAliases { var_private: true }
     let mac_ov_env = HostCacheEnv {
         flavor: std.path.PathFlavor.Posix,
         home: "/private/var/folders/xx/home",
         xdg_cache_home: "/var/folders/xx/xdg",
-        obj_cache: "/var/folders/xx/home/.cache/bloody/objs",
+        obj_cache: "/var/folders/xx/home/.cache/bdc/objs",
     }
     assert hc_roots_for_env_with_aliases(mac_ov_env, false, none).len() == 3u64
     let mac_ov_roots = hc_roots_for_env_with_aliases(mac_ov_env, false, var_alias)
@@ -1271,12 +1271,12 @@ test "host_cache_pkg: entry allowlists, root resolution, Windows paths, and unsa
     // Default POSIX roots without and with XDG_CACHE_HOME.
     let home_only = host_cache_roots_for_env(HostCacheEnv { home: "/home/alice" }, true)
     assert home_only == [
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs", allow_objs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/object_receipt", allow_obj_receipts: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/thinlto", allow_thinlto: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/k2-std", allow_k2_std: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/pkgs", allow_pkgs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/pkgs/git", allow_pkg_git: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs", allow_objs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/object_receipt", allow_obj_receipts: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/thinlto", allow_thinlto: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/k2-std", allow_k2_std: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/pkgs", allow_pkgs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/pkgs/git", allow_pkg_git: true },
     ]
     let xdg_only = host_cache_roots_for_env(HostCacheEnv { home: "/home/alice", xdg_cache_home: "/custom/xdg" }, true)
     assert xdg_only[4u64] == HostCacheRoot { path: "/custom/xdg/bloody/pkgs", allow_pkgs: true }
@@ -1286,39 +1286,39 @@ test "host_cache_pkg: entry allowlists, root resolution, Windows paths, and unsa
     let ov_env = HostCacheEnv { home: "/home/alice", xdg_cache_home: "/custom/xdg", pkg_cache: "/var/shared-pkgs/" }
     let ov_manual = host_cache_roots_for_env(ov_env, true)
     assert ov_manual == [
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs", allow_objs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/object_receipt", allow_obj_receipts: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/thinlto", allow_thinlto: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs", allow_objs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/object_receipt", allow_obj_receipts: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/thinlto", allow_thinlto: true },
         HostCacheRoot { path: "/custom/xdg/bloody/k2-std", allow_k2_std: true },
         HostCacheRoot { path: "/var/shared-pkgs", allow_pkgs: true },
         HostCacheRoot { path: "/var/shared-pkgs/git", allow_pkg_git: true },
     ]
     let ov_auto = host_cache_roots_for_env(ov_env, false)
     assert ov_auto == [
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs", allow_objs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/object_receipt", allow_obj_receipts: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/thinlto", allow_thinlto: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs", allow_objs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/object_receipt", allow_obj_receipts: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/thinlto", allow_thinlto: true },
         HostCacheRoot { path: "/custom/xdg/bloody/k2-std", allow_k2_std: true },
     ]
 
     // Alias-equivalent BDC_PKG_CACHE matching default is still included for auto-prune.
     let home_alias = HcSystemAliases { home_var: true }
-    let alias_pkg = HostCacheEnv { home: "/home/alice", pkg_cache: "/var/home/alice/.cache/bloody/pkgs" }
+    let alias_pkg = HostCacheEnv { home: "/home/alice", pkg_cache: "/var/home/alice/.cache/bdc/pkgs" }
     assert hc_roots_for_env_with_aliases(alias_pkg, false, HcSystemAliases {}).len() == 4u64
     let alias_roots = hc_roots_for_env_with_aliases(alias_pkg, false, home_alias)
     assert alias_roots.len() == 6u64
-    assert alias_roots[4u64] == HostCacheRoot { path: "/var/home/alice/.cache/bloody/pkgs", allow_pkgs: true }
-    assert alias_roots[5u64] == HostCacheRoot { path: "/var/home/alice/.cache/bloody/pkgs/git", allow_pkg_git: true }
-    assert hc_dir_under_any_default("/var/home/alice/.cache/bloody/pkgs/git", HostCacheEnv { home: "/home/alice" }, home_alias)
-    assert !hc_dir_under_any_default("/var/home/alice/.cache/bloody/custom", HostCacheEnv { home: "/home/alice" }, home_alias)
+    assert alias_roots[4u64] == HostCacheRoot { path: "/var/home/alice/.cache/bdc/pkgs", allow_pkgs: true }
+    assert alias_roots[5u64] == HostCacheRoot { path: "/var/home/alice/.cache/bdc/pkgs/git", allow_pkg_git: true }
+    assert hc_dir_under_any_default("/var/home/alice/.cache/bdc/pkgs/git", HostCacheEnv { home: "/home/alice" }, home_alias)
+    assert !hc_dir_under_any_default("/var/home/alice/.cache/bdc/custom", HostCacheEnv { home: "/home/alice" }, home_alias)
 
     // BDC_PKG_CACHE overlapping k2-std merges allow flags cleanly and classifies k2-std first.
     let merged_env = HostCacheEnv { home: "/home/alice", xdg_cache_home: "/custom/xdg", pkg_cache: "/custom/xdg/bloody/k2-std" }
     let merged = host_cache_roots_for_env(merged_env, true)
     assert merged == [
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs", allow_objs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/object_receipt", allow_obj_receipts: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/thinlto", allow_thinlto: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs", allow_objs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/object_receipt", allow_obj_receipts: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/thinlto", allow_thinlto: true },
         HostCacheRoot { path: "/custom/xdg/bloody/k2-std", allow_k2_std: true, allow_pkgs: true },
         HostCacheRoot { path: "/custom/xdg/bloody/k2-std/git", allow_pkg_git: true },
     ]
@@ -1340,10 +1340,10 @@ test "host_cache_pkg: entry allowlists, root resolution, Windows paths, and unsa
         assert ok
     }
     let no_pkgs: Vec<HostCacheRoot> = [
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs", allow_objs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/object_receipt", allow_obj_receipts: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/thinlto", allow_thinlto: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/k2-std", allow_k2_std: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs", allow_objs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/object_receipt", allow_obj_receipts: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/thinlto", allow_thinlto: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/k2-std", allow_k2_std: true },
     ]
     for bad_raw in [
         "/", "//", "/tmp", "/home/alice", "/var/..", "rel/pkgs", "   ", " /var/pkgs ",
@@ -1395,39 +1395,39 @@ test "host_cache_pkg: entry allowlists, root resolution, Windows paths, and unsa
     // literal, strip only flavor-matching trailing separators, and skip whitespace-padded bases
     // without redirecting to a sibling directory or falling through to a lower-precedence var.
     let xdg_slash = host_cache_roots_for_env(HostCacheEnv { home: "/home/alice", xdg_cache_home: "/work/cache/" }, true)
-    assert xdg_slash[4u64] == HostCacheRoot { path: "/work/cache/bloody/pkgs", allow_pkgs: true }
+    assert xdg_slash[4u64] == HostCacheRoot { path: "/work/cache/bdc/pkgs", allow_pkgs: true }
     let xdg_bs_env = HostCacheEnv { home: "/home/alice", xdg_cache_home: "/work/cache\\" }
     let xdg_bs = host_cache_roots_for_env(xdg_bs_env, true)
     assert xdg_bs == [
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs", allow_objs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/object_receipt", allow_obj_receipts: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/thinlto", allow_thinlto: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs", allow_objs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/object_receipt", allow_obj_receipts: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/thinlto", allow_thinlto: true },
         HostCacheRoot { path: "/work/cache\\/bloody/k2-std", allow_k2_std: true },
         HostCacheRoot { path: "/work/cache\\/bloody/pkgs", allow_pkgs: true },
         HostCacheRoot { path: "/work/cache\\/bloody/pkgs/git", allow_pkg_git: true },
     ]
-    assert !hc_dir_under_any_default("/work/cache/bloody/pkgs", xdg_bs_env, HcSystemAliases {})
+    assert !hc_dir_under_any_default("/work/cache/bdc/pkgs", xdg_bs_env, HcSystemAliases {})
     assert hc_dir_under_any_default("/work/cache\\/bloody/pkgs", xdg_bs_env, HcSystemAliases {})
     let xdg_bs_sl = host_cache_roots_for_env(HostCacheEnv { home: "/home/alice", xdg_cache_home: "/work/cache\\/" }, true)
     assert xdg_bs_sl[4u64] == HostCacheRoot { path: "/work/cache\\/bloody/pkgs", allow_pkgs: true }
     let only_objs: Vec<HostCacheRoot> = [
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs", allow_objs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/object_receipt", allow_obj_receipts: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/objs/thinlto", allow_thinlto: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs", allow_objs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/object_receipt", allow_obj_receipts: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/objs/thinlto", allow_thinlto: true },
     ]
     for bad_xdg in ["/work/cache ", "/work/cache /", "/work/cache\t/"] {
         let env_bad = HostCacheEnv { home: "/home/alice", xdg_cache_home: bad_xdg.clone() }
         assert host_cache_roots_for_env(env_bad, true) == only_objs
         assert host_cache_roots_for_env(env_bad, false) == only_objs
-        assert !hc_dir_under_any_default("/work/cache/bloody/pkgs", env_bad, HcSystemAliases {})
+        assert !hc_dir_under_any_default("/work/cache/bdc/pkgs", env_bad, HcSystemAliases {})
     }
     // Leading whitespace makes XDG_CACHE_HOME non-absolute on POSIX, falling back to HOME
     // (matching host_user_cache_dir) and never redirecting to /work/cache.
     let lead_xdg = host_cache_roots_for_env(HostCacheEnv { home: "/home/alice", xdg_cache_home: " /work/cache" }, true)
     assert lead_xdg == home_only
     let home_bs = host_cache_roots_for_env(HostCacheEnv { home: "/home/alice\\" }, true)
-    assert home_bs[3u64] == HostCacheRoot { path: "/home/alice\\/.cache/bloody/k2-std", allow_k2_std: true }
-    assert home_bs[4u64] == HostCacheRoot { path: "/home/alice\\/.cache/bloody/pkgs", allow_pkgs: true }
+    assert home_bs[3u64] == HostCacheRoot { path: "/home/alice\\/.cache/bdc/k2-std", allow_k2_std: true }
+    assert home_bs[4u64] == HostCacheRoot { path: "/home/alice\\/.cache/bdc/pkgs", allow_pkgs: true }
     assert hc_xdg_base_dir_for(HostCacheEnv { home: "/home/alice " }) is Option.None
     assert hc_xdg_base_dir_for(HostCacheEnv { home: "/home/alice /" }) is Option.None
     assert hc_xdg_base_dir_for(HostCacheEnv { home: " /home/alice" }) is Option.None
@@ -1454,7 +1454,7 @@ test "host_cache_pkg: LRU pruning of sealed pkgs, receipts, flock-guarded pkgs/g
         let xdg = "$root/xdg"
         let pkgs = "$xdg/bloody/pkgs"
         let pgit = "$pkgs/git"
-        let objs = "$home/.cache/bloody/objs"
+        let objs = "$home/.cache/bdc/objs"
         let outside = "$root/outside"
         std.sys.Fs.make_dir_all(objs)?
         std.sys.Fs.make_dir_all(pgit)?
@@ -1464,7 +1464,7 @@ test "host_cache_pkg: LRU pruning of sealed pkgs, receipts, flock-guarded pkgs/g
         std.sys.Fs.make_dir_all("$pgit/.mirror.bdc-tmp-1-0")?
         std.sys.Fs.make_dir_all("$outside/dir")?
 
-        let home_plan_key = "$home/.cache/bloody/plan.key"
+        let home_plan_key = "$home/.cache/bdc/plan.key"
         let xdg_plan_key = "$xdg/bloody/plan.key"
         hc_test_write_sized(home_plan_key, 32u64, 0x5au8)?
         hc_test_write_sized(xdg_plan_key, 32u64, 0xa5u8)?
@@ -1602,7 +1602,7 @@ test "host_cache_pkg: LRU pruning of sealed pkgs, receipts, flock-guarded pkgs/g
         assert std.sys.Fs.exists(sym_tree)? && std.sys.Fs.exists(sym_git)? && std.sys.Fs.exists(sym_rcpt)?
         assert std.sys.Fs.exists("$outside/victim")? && std.sys.Fs.exists("$outside/dir/keep.bin")?
         assert std.sys.Fs.exists(home_plan_key)? && std.sys.Fs.exists(xdg_plan_key)?
-        let hb_fd = std.os.DirFd.open_dir_nofollow("$home/.cache/bloody")?
+        let hb_fd = std.os.DirFd.open_dir_nofollow("$home/.cache/bdc")?
         defer std.os.DirFd.close_quiet(move hb_fd)
         assert hc_test_mode(hb_fd, "plan.key")? == 384u32
         assert std.sys.stat_meta(hb_fd.fstatat("plan.key", std.os.AT_SYMLINK_NOFOLLOW)?).len == 32u64
@@ -1744,8 +1744,8 @@ test "host_cache_pkg: LRU pruning of sealed pkgs, receipts, flock-guarded pkgs/g
         std.sys.Fs.make_dir_all("$real_xdg/bloody/pkgs/$HC_HEX_1")?
         hc_test_write_sized("$real_xdg/bloody/pkgs/$HC_HEX_1/package.bd", 128u64, 6u8)?
         let real_home = "$root/real-home"
-        std.sys.Fs.make_dir_all("$real_home/.cache/bloody/pkgs/$HC_HEX_1")?
-        hc_test_write_sized("$real_home/.cache/bloody/pkgs/$HC_HEX_1/package.bd", 128u64, 7u8)?
+        std.sys.Fs.make_dir_all("$real_home/.cache/bdc/pkgs/$HC_HEX_1")?
+        hc_test_write_sized("$real_home/.cache/bdc/pkgs/$HC_HEX_1/package.bd", 128u64, 7u8)?
         bloody.drive_core.host_setenv("BDC_PKG_CACHE", "")
         bloody.drive_core.host_setenv("HOME", "$root/absent-home")
         for xdg_val in ["$real_xdg\\", "$real_xdg ", "$real_xdg /"] {
@@ -1758,7 +1758,7 @@ test "host_cache_pkg: LRU pruning of sealed pkgs, receipts, flock-guarded pkgs/g
         for home_val in ["$real_home\\", "$real_home ", "$real_home /"] {
             bloody.drive_core.host_setenv("HOME", home_val)
             let hcli = exec_cache(CacheRequest.Prune { max_gb: Option.Some(0u64), dry_run: false }, false, bloody.diag.RenderFormat.Compact)
-            assert hcli.code == 0u8 && std.sys.Fs.exists("$real_home/.cache/bloody/pkgs/$HC_HEX_1/package.bd")?
+            assert hcli.code == 0u8 && std.sys.Fs.exists("$real_home/.cache/bdc/pkgs/$HC_HEX_1/package.bd")?
         }
 
         // Failed removal after `remove_tree_at_bytes` starts must leave `pkgs` and `pkgs/git`
@@ -1890,9 +1890,9 @@ test "host_cache_pkg: excluded BDC_PKG_CACHE and physical alias overlap keep k2-
         hc_test_cmd("chmod", ["0555", ao_d16])?
         let ao_env = HostCacheEnv { home: "$root/absent-home", xdg_cache_home: ao_xdg.clone(), pkg_cache: ao_k2.clone() }
         assert host_cache_roots_for_env(ao_env, false) == [
-            HostCacheRoot { path: "$root/absent-home/.cache/bloody/objs", allow_objs: true },
-            HostCacheRoot { path: "$root/absent-home/.cache/bloody/objs/object_receipt", allow_obj_receipts: true },
-            HostCacheRoot { path: "$root/absent-home/.cache/bloody/objs/thinlto", allow_thinlto: true },
+            HostCacheRoot { path: "$root/absent-home/.cache/bdc/objs", allow_objs: true },
+            HostCacheRoot { path: "$root/absent-home/.cache/bdc/objs/object_receipt", allow_obj_receipts: true },
+            HostCacheRoot { path: "$root/absent-home/.cache/bdc/objs/thinlto", allow_thinlto: true },
             HostCacheRoot { path: ao_k2.clone(), allow_k2_std: true },
         ]
         let ao_ctx = hc_ctx_new(HostCacheEnv { home: "$root/absent-home", xdg_cache_home: ao_xdg.clone(), pkg_cache: ao_k2.clone() })
@@ -2087,9 +2087,9 @@ test "host_cache: Windows FileId validity, excluded pkg override, and physical o
     let ov_k2 = HostCacheEnv { home: "/home/alice", xdg_cache_home: "/custom/xdg", pkg_cache: "/custom/xdg/bloody/k2-std" }
     assert hc_excluded_pkg_root(ov_k2, true, none_alias) is Option.None
     assert hc_excluded_pkg_root(ov_k2, false, none_alias) is Option.Some("/custom/xdg/bloody/k2-std")
-    let def_env = HostCacheEnv { home: "/home/alice", pkg_cache: "/var/home/alice/.cache/bloody/pkgs" }
+    let def_env = HostCacheEnv { home: "/home/alice", pkg_cache: "/var/home/alice/.cache/bdc/pkgs" }
     assert hc_excluded_pkg_root(def_env, false, home_alias) is Option.None
-    assert hc_excluded_pkg_root(def_env, false, none_alias) is Option.Some("/var/home/alice/.cache/bloody/pkgs")
+    assert hc_excluded_pkg_root(def_env, false, none_alias) is Option.Some("/var/home/alice/.cache/bdc/pkgs")
     let dotdot_env = HostCacheEnv { home: "/home/alice", xdg_cache_home: "/custom/xdg", pkg_cache: "/custom/xdg/bloody/pkgs/../k2-std" }
     assert hc_excluded_pkg_root(dotdot_env, false, none_alias) is Option.Some("/custom/xdg/bloody/pkgs/../k2-std")
     let win_ov = HostCacheEnv { flavor: std.path.PathFlavor.Windows, local_app_data: "C:\\Users\\alice\\AppData\\Local", pkg_cache: "C:\\Users\\alice\\AppData\\Local\\bloody\\k2-std" }
@@ -2185,13 +2185,13 @@ test "rejects Windows trailing dot or space forbidden cache root segments" {
         "C:\\cache\\...\\objs",
         "C:\\cache\\   \\objs",
         "C:\\cache\\.. .\\objs",
-        "C:\\proj\\.bloody.\\objs",
+        "C:\\proj\\.blood.\\objs",
         "C:\\proj\\.bdc \\objs",
-        "C:\\proj\\.bloody. .\\objs",
+        "C:\\proj\\.blood. .\\objs",
         "C:\\proj\\.BLOOD\\objs",
         "C:\\proj\\.BLOOD.\\objs",
         "C:\\proj\\.BLOOD \\objs",
-        "C:\\proj\\.bloody.",
+        "C:\\proj\\.blood.",
         "C:\\proj\\.BLOOD.",
     ]
     for p in bad_win.view_of() {
@@ -2208,18 +2208,18 @@ test "rejects Windows trailing dot or space forbidden cache root segments" {
     }
     assert hc_has_forbidden_segment(std.path.PathFlavor.Posix, "/cache/.BLOOD/objs", 1u64)
     assert !hc_has_forbidden_segment(std.path.PathFlavor.Posix, "/cache/.. /objs", 1u64)
-    assert !hc_has_forbidden_segment(std.path.PathFlavor.Posix, "/cache/.bloody./objs", 1u64)
-    assert host_cache_validate_root_for("/cache/.bloody./objs", posix) is Option.Some { .. }
+    assert !hc_has_forbidden_segment(std.path.PathFlavor.Posix, "/cache/.blood./objs", 1u64)
+    assert host_cache_validate_root_for("/cache/.blood./objs", posix) is Option.Some { .. }
 
     // Direct helper check shared with `hc_open_dir_chain_nofollow`.
-    for seg in [".", "..", ". ", ".. ", "...", "   ", ".bdc", ".BLOOD", ".bloody.", ".bdc ", ".BLOOD. "] {
+    for seg in [".", "..", ". ", ".. ", "...", "   ", ".bdc", ".BLOOD", ".blood.", ".bdc ", ".BLOOD. "] {
         assert hc_segment_forbidden(std.path.PathFlavor.Windows, seg)
     }
     assert !hc_segment_forbidden(std.path.PathFlavor.Windows, "bloody")
     assert !hc_segment_forbidden(std.path.PathFlavor.Windows, ".bdc-cache")
     assert hc_segment_forbidden(std.path.PathFlavor.Posix, ".BLOOD")
     assert !hc_segment_forbidden(std.path.PathFlavor.Posix, ".. ")
-    assert !hc_segment_forbidden(std.path.PathFlavor.Posix, ".bloody.")
+    assert !hc_segment_forbidden(std.path.PathFlavor.Posix, .blood.)
     if std.path.host_flavor() is std.path.PathFlavor.Posix {
         provide { std.os.Libc } {
             for p in ["/.", "/..", "/.bdc", "/.BLOOD"] {
@@ -3592,9 +3592,9 @@ test "host_cache_roots_for_env: BDC_OBJ_CACHE trailing backslash is literal on P
         HostCacheRoot { path: "/var/objs\\", allow_objs: true },
         HostCacheRoot { path: "/var/objs\\/object_receipt", allow_obj_receipts: true },
         HostCacheRoot { path: "/var/objs\\/thinlto", allow_thinlto: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/k2-std", allow_k2_std: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/pkgs", allow_pkgs: true },
-        HostCacheRoot { path: "/home/alice/.cache/bloody/pkgs/git", allow_pkg_git: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/k2-std", allow_k2_std: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/pkgs", allow_pkgs: true },
+        HostCacheRoot { path: "/home/alice/.cache/bdc/pkgs/git", allow_pkg_git: true },
     ]
     let win_env = HostCacheEnv {
         flavor: std.path.PathFlavor.Windows,
@@ -3680,9 +3680,9 @@ test "hc_excluded_thinlto_root: unset, disabled, default alias, dot-dot, and Win
     assert hc_excluded_thinlto_root(HostCacheEnv { home: "/home/alice", obj_cache: "off" }, false, none_alias) is Option.None
     assert hc_excluded_thinlto_root(HostCacheEnv { home: "/home/alice", obj_cache: "none" }, false, none_alias) is Option.None
     assert hc_excluded_thinlto_root(HostCacheEnv { home: "/home/alice", obj_cache: " 0 " }, false, none_alias) is Option.None
-    let def_env = HostCacheEnv { home: "/home/alice", obj_cache: "/var/home/alice/.cache/bloody/objs" }
+    let def_env = HostCacheEnv { home: "/home/alice", obj_cache: "/var/home/alice/.cache/bdc/objs" }
     assert hc_excluded_thinlto_root(def_env, false, home_alias) is Option.None
-    assert hc_excluded_thinlto_root(def_env, false, none_alias) is Option.Some("/var/home/alice/.cache/bloody/objs/thinlto")
+    assert hc_excluded_thinlto_root(def_env, false, none_alias) is Option.Some("/var/home/alice/.cache/bdc/objs/thinlto")
     let slash_env = HostCacheEnv { home: "/home/alice", obj_cache: "/custom/objs/" }
     assert hc_excluded_thinlto_root(slash_env, false, none_alias) is Option.Some("/custom/objs/thinlto")
     let dotdot_env = HostCacheEnv { home: "/home/alice", xdg_cache_home: "/custom/xdg", obj_cache: "/custom/xdg/bloody/objs/../k2-std" }

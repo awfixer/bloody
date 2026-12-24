@@ -59,19 +59,19 @@ jobject bloody_android_typeface(JNIEnv *env, struct BloodyAndroidFonts *fonts, u
 
 // Create a text backend bound to `vm` (API 28+). Caches class, method, field, and
 // default typeface references. Returns `NULL` on failure or pending JNI exception.
-BLOOD_ANDROID_EXPORT BloodyAndroidText *bloody_android_text_create(JavaVM *vm);
+BLOODY_ANDROID_EXPORT BloodyAndroidText *bloody_android_text_create(JavaVM *vm);
 
 // Release all cached JNI global references, synchronization state, and memory for `t`.
 // Must only be called while `vm` is attachable (or from an already-attached thread)
 // so global references can be deleted. Safe to call with `NULL`.
-BLOOD_ANDROID_EXPORT void bloody_android_text_destroy(BloodyAndroidText *t);
+BLOODY_ANDROID_EXPORT void bloody_android_text_destroy(BloodyAndroidText *t);
 
 // Measure UTF-8 `text` (`text_len` bytes, `1..1048576`) at logical `size_pt` (quantized
 // to 1/16 pt) and `face` slot, optionally requesting a UTF-8 `family` name (<= 4096
 // bytes, no embedded NUL; falls back to the built-in slot if unavailable or if Android
 // returns `Typeface.DEFAULT` for a name other than `sans-serif` / `roboto`). Returns advance
 // in logical dp, or `0.0f` on invalid input, error, or pending JNI exception.
-BLOOD_ANDROID_EXPORT float bloody_android_text_measure(
+BLOODY_ANDROID_EXPORT float bloody_android_text_measure(
     BloodyAndroidText *t,
     const uint8_t *text,
     uint64_t text_len,
@@ -83,7 +83,7 @@ BLOOD_ANDROID_EXPORT float bloody_android_text_measure(
 // Query vertical font metrics for `size_pt` and `face` slot in logical dp:
 // `out[4]` receives `{ ascent, descent, leading, cap_height }`, all `>= 0` with
 // `ascent > 0`. Returns `false` on invalid input, error, or pending JNI exception.
-BLOOD_ANDROID_EXPORT bool bloody_android_text_font_metrics(
+BLOODY_ANDROID_EXPORT bool bloody_android_text_font_metrics(
     BloodyAndroidText *t,
     float size_pt,
     uint32_t face,
@@ -93,7 +93,7 @@ BLOOD_ANDROID_EXPORT bool bloody_android_text_font_metrics(
 // Rasterize UTF-8 `text` at `size_pt * scale` physical pixels into `out` (zeroed on
 // entry). On success returns `true` and transfers ownership of the pixels to the
 // caller until `bloody_android_text_free_bitmap` is called.
-BLOOD_ANDROID_EXPORT bool bloody_android_text_rasterize(
+BLOODY_ANDROID_EXPORT bool bloody_android_text_rasterize(
     BloodyAndroidText *t,
     const uint8_t *text,
     uint64_t text_len,
@@ -106,7 +106,7 @@ BLOOD_ANDROID_EXPORT bool bloody_android_text_rasterize(
     BloodyAndroidTextBitmap *out);
 
 // Free the pixels and zero `*bmp`. Safe to call with `NULL` or an empty bitmap.
-BLOOD_ANDROID_EXPORT void bloody_android_text_free_bitmap(BloodyAndroidTextBitmap *bmp);
+BLOODY_ANDROID_EXPORT void bloody_android_text_free_bitmap(BloodyAndroidTextBitmap *bmp);
 
 #ifdef __cplusplus
 }

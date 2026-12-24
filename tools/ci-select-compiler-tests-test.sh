@@ -484,7 +484,7 @@ check_err_contains "host manifest: missing manifest stderr names caller" "compil
 
 # 18. No false positives on comments, strings, triple-quoted strings, char literals, fn defs, or substrings.
 seed_host_repo r18
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 // drive_copy_std("line")
 /// drive_copy_std("doc")
 /* drive_copy_std("blk") */
@@ -506,27 +506,27 @@ test "m" {
   my_drive_copy_std("ok")
   let _ = (a, e, b, q, dq, s)
 }
-BLOOD
+BDC
 commit_all r18 mentions-only
 check_select r18 "host manifest: comments/strings/triple-quotes/char-lits/fn-defs/substrings are not flagged" HEAD~1 HEAD 0 <<'EOF'
 compiler/drive/mentions_only_tests.bd
 EOF
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" { let q = '\''; drive_copy_std("real")?; let _ = q }
-BLOOD
+BDC
 commit_all r18 real-after-escaped-char
 check_select r18 "host manifest: real call after escaped char literal on same line is caught" HEAD~1 HEAD 2 <<'EOF'
 EOF
 check_err_contains "host manifest: escaped-char caller stderr names test" "compiler/drive/mentions_only_tests.bd"
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" { 'outer: for i in 0..1 { drive_copy_std("real")?; let _ = i } }
-BLOOD
+BDC
 commit_all r18 real-after-label
 check_select r18 "host manifest: real call after loop label apostrophe is caught" HEAD~1 HEAD 2 <<'EOF'
 EOF
 check_err_contains "host manifest: label caller stderr names test" "compiler/drive/mentions_only_tests.bd"
 
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
   let a = r#"drive_copy_std("fake")"#
   let b = r"drive_copy_std(fake0)"
@@ -548,23 +548,23 @@ test "m" {
   fn r#drive_copy_std(x: str) {}
   let _ = (a, b, c, d, e, f, g, h, j, k)
 }
-BLOOD
+BDC
 commit_all r18 raw-mentions-only
 check_select r18 "host manifest: raw/byte/C/interp strings and fn r#drive_copy_std are not flagged" HEAD~1 HEAD 0 <<'EOF'
 compiler/drive/mentions_only_tests.bd
 EOF
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
   let src = r#"let x = "/*""#
   let _ = src
   drive_copy_std("real")?
 }
-BLOOD
+BDC
 commit_all r18 raw-slash-star-repro
 check_select r18 "host manifest: real call after r#\"let x = \"/*\"\"# is caught" HEAD~1 HEAD 2 <<'EOF'
 EOF
 check_err_contains "host manifest: raw slash-star caller stderr names test" "compiler/drive/mentions_only_tests.bd"
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
   let src = r##"
     "/*
@@ -573,60 +573,60 @@ test "m" {
   let _ = src
   drive_copy_std("real")?
 }
-BLOOD
+BDC
 commit_all r18 raw-multiline-repro
 check_select r18 "host manifest: real call after multiline r##\"...\"## is caught" HEAD~1 HEAD 2 <<'EOF'
 EOF
 check_err_contains "host manifest: raw multiline caller stderr names test" "compiler/drive/mentions_only_tests.bd"
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
   let s1 = r#"\"#
   let s2 = r"\"
   let _ = (s1, s2)
   drive_copy_std("real")?
 }
-BLOOD
+BDC
 commit_all r18 raw-trailing-backslash
 check_select r18 "host manifest: trailing backslash in r#\"\\\"# and r\"\\\" does not hide call" HEAD~1 HEAD 2 <<'EOF'
 EOF
 check_err_contains "host manifest: raw backslash caller stderr names test" "compiler/drive/mentions_only_tests.bd"
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
   let foo_r = foo_r#"/*"
   let _ = 0r#"/*"
   let _ = foo_r
   drive_copy_std("real")?
 }
-BLOOD
+BDC
 commit_all r18 ident-ending-in-r
 check_select r18 "host manifest: identifier or digit ending in r is not misread as raw string prefix" HEAD~1 HEAD 2 <<'EOF'
 EOF
 check_err_contains "host manifest: foo_r caller stderr names test" "compiler/drive/mentions_only_tests.bd"
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
   let s = "wrap: ${r#"/*"#}"
   let t = "slash: ${r"\"}"
   let _ = (s, t)
   drive_copy_std("real")?
 }
-BLOOD
+BDC
 commit_all r18 raw-inside-interp
 check_select r18 "host manifest: raw string inside interpolation hole does not hide call" HEAD~1 HEAD 2 <<'EOF'
 EOF
 check_err_contains "host manifest: interp raw caller stderr names test" "compiler/drive/mentions_only_tests.bd"
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
   let r#fn = 1
   let _ = r#fn
   r#drive_copy_std("real")?
 }
-BLOOD
+BDC
 commit_all r18 raw-ident-call
 check_select r18 "host manifest: raw identifier r#drive_copy_std call is caught" HEAD~1 HEAD 2 <<'EOF'
 EOF
 check_err_contains "host manifest: raw ident caller stderr names test" "compiler/drive/mentions_only_tests.bd"
 
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
   let a = r"""drive_copy_std("fake")"""
   let b = r"""bloody
@@ -635,12 +635,12 @@ test "m" {
   """
   let _ = (a, b)
 }
-BLOOD
+BDC
 commit_all r18 raw-block-mentions-only
 check_select r18 "host manifest: r\"\"\"...\"\"\" raw block strings (including longer quote run) are ignored" HEAD~1 HEAD 0 <<'EOF'
 compiler/drive/mentions_only_tests.bd
 EOF
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
   let s = r"""bloody
 let x = "/*
@@ -648,12 +648,12 @@ let x = "/*
   let _ = s
   drive_copy_std("real")?
 }
-BLOOD
+BDC
 commit_all r18 raw-block-3-repro
 check_select r18 "host manifest: real call after r\"\"\"bloody...\"\"\" is caught" HEAD~1 HEAD 2 <<'EOF'
 EOF
 check_err_contains "host manifest: raw block 3 stderr names test" "compiler/drive/mentions_only_tests.bd"
-cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
+cat <<'BDC' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
   let s = r""""bloody
 """/*
@@ -661,7 +661,7 @@ test "m" {
   let _ = s
   drive_copy_std("real")?
 }
-BLOOD
+BDC
 commit_all r18 raw-block-4-repro
 check_select r18 "host manifest: real call after r\"\"\"\"bloody...\"\"\"\" is caught" HEAD~1 HEAD 2 <<'EOF'
 EOF
@@ -830,7 +830,7 @@ check_select r26 "host manifest: undeclared r#copy_std_sources exits 2" HEAD~1 H
 EOF
 check_err_contains "host manifest: undeclared r#copy_std_sources names test" "std/sync/shared_tests.bd"
 
-cat <<'BLOOD' > "$tmp/r26/std/sync/shared_tests.bd"
+cat <<'BDC' > "$tmp/r26/std/sync/shared_tests.bd"
 // copy_std_sources("line")
 /* copy_std_sources("blk") */
 pub fn copy_std_sources(src: str, dst: str) {}
@@ -845,7 +845,7 @@ test "s" {
   my_copy_std_sources("a", "b")
   let _ = (a, b, c)
 }
-BLOOD
+BDC
 commit_all r26 mentions-only-copy-std
 check_select r26 "host manifest: copy_std_sources comments/strings/fn-defs/substrings ignored" HEAD~1 HEAD 0 <<'EOF'
 std/sync/shared_tests.bd

@@ -15,8 +15,8 @@ repo=$(cd -- "$here/../../.." && pwd -P) || exit 1
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=../../../tools/refusal-verdict.sh
 . "$repo/tools/refusal-verdict.sh"
-refusal_resolve_blood "$bdc" || exit 1
-bdc=$rv_blood
+refusal_resolve_bdc "$bdc" || exit 1
+bdc=$rv_bdc
 tmp=$(mktemp -d) || exit 1
 [ -n "$tmp" ] || exit 1
 cleanup() {

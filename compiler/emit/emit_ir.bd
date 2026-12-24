@@ -1,17 +1,17 @@
 /// `bdc build --emit-ir ENTRY -o DIR`: write every emitted LLVM module as plain text
 /// (`NNNN-<shard>.ll`) plus any package native C sources (`native/pNNNN/<pkg-rel>` and their
 /// local headers and embedded resources) beside a `MANIFEST.txt`, a `bootstrap.sh` (and `bootstrap.ps1`
-/// with the `bloody0.res` it embeds when targeting Windows) that links them with clang alone.
+/// with the `bdc0.res` it embeds when targeting Windows) that links them with clang alone.
 namespace bloody.emit;
 
 pub struct EmitIrReport { out_dir: str, shards: u64, native_sources: u64 = 0u64 }
 
 /// `MANIFEST.txt`'s clang and cflags compile one object per shard (and any staged native C source)
-/// it lists, then `bloody0` (preserving the last macOS `--target=` flag from `cflags:` so the link
+/// it lists, then `bdc0` (preserving the last macOS `--target=` flag from `cflags:` so the link
 /// keeps the exported deployment target even when `MACOSX_DEPLOYMENT_TARGET` is unset), with `sh`,
 /// `sed` and `xargs`, so a stale `.ll` the run left behind never reaches the link.
 priv fn emit_ir_bootstrap() -> str {
-    let out = "#!/bin/sh\n# Rebuild bloody0 from these NNNN-<shard>.ll (and native C) files: clang alone, no bloody.\nset -eu\n"
+    let out = "#!/bin/sh\n# Rebuild bdc0 from these NNNN-<shard>.ll (and native C) files: clang alone, no bdc needed.\nset -eu\n"
     out.push("cd \"$$(dirname \"$$0\")\"\nCC=$${CC:-$$(sed -n 's/^cc-path: //p' MANIFEST.txt)}\n[ -n \"$$CC\" ] && command -v \"$$CC\" >/dev/null 2>&1 || CC=clang\nexport CC\n")
     out.push("CFLAGS=$$(sed -n 's/^cflags: //p' MANIFEST.txt)\nexport CFLAGS\n")
     out.push("LINK_TARGET=\"\"\nfor f in $$CFLAGS; do\n    case \"$$f\" in\n        --target=*-apple-macosx[0-9]*) LINK_TARGET=\"$$f\" ;;\n        --target=*) LINK_TARGET=\"\" ;;\n    esac\ndone\n")
@@ -27,7 +27,7 @@ priv fn emit_ir_bootstrap() -> str {
     out.push("                out=$$(printf '.obj/native-%04d.o' \"$$ni\")\n")
     out.push("                \"$$CC\" -c $$cur_flags \"$$c\" -o \"$$out\"\n")
     out.push("                ;;\n        esac\n    done < MANIFEST.txt\n)\n")
-    out.push("\"$$CC\" $${LINK_TARGET:+\"$$LINK_TARGET\"} -o bloody0 .obj/*.o -lm\necho \"bootstrap: linked bloody0 from $$(ls .obj/*.o | wc -l) objects\"\n")
+    out.push("\"$$CC\" $${LINK_TARGET:+\"$$LINK_TARGET\"} -o bdc0 .obj/*.o -lm\necho \"bootstrap: linked bdc0 from $$(ls .obj/*.o | wc -l) objects\"\n")
     out
 }
 
@@ -46,18 +46,18 @@ priv fn emit_ir_ps1_array(items: Vec<str>) -> str {
     out
 }
 
-/// The `.res` that `bootstrap.ps1` links into `bloody0.exe`: the same version info and
+/// The `.res` that `bootstrap.ps1` links into `bdc0.exe`: the same version info and
 /// `longPathAware` manifest a normal Windows executable link embeds, prebuilt so the script needs
 /// no `rc.exe` or `mt.exe`.
 priv fn emit_ir_bootstrap_res() -> Vec<u8> {
-    let spec = bloody.drive_core.WinResSpec.for_link("bloody0.exe", bloody.drive_core.LinkKind.Executable, bloody.drive_core.WinDpiMode.Default)
+    let spec = bloody.drive_core.WinResSpec.for_link("bdc0.exe", bloody.drive_core.LinkKind.Executable, bloody.drive_core.WinDpiMode.Default)
     bloody.drive_core.win_res_encode(spec).into_vec()
 }
 
 /// PowerShell seed script for Windows targets: compiles every `NNNN-<shard>.ll` and staged
 /// `native-src:` C file listed in `MANIFEST.txt` with up to `BDC_JOBS` (else one per CPU)
-/// `clang.exe` processes, stopping the rest when one fails, and links `bloody0.exe` in manifest
-/// order via an `@objects.rsp` response file plus `bloody0.res`, using properly quoted PowerShell
+/// `clang.exe` processes, stopping the rest when one fails, and links `bdc0.exe` in manifest
+/// order via an `@objects.rsp` response file plus `bdc0.res`, using properly quoted PowerShell
 /// splat arrays for the canonical Windows release flags, `--target=$target`, and system libraries
 /// from `bloody.drive_core.link_win_bootstrap_args`. Runs in Windows PowerShell 5.1 and PowerShell 7,
 /// and returns the caller to its own directory.
@@ -71,7 +71,7 @@ pub fn emit_ir_bootstrap_ps1(target: str) -> str {
     let arm64_arr = emit_ir_ps1_array(arm64_cands)
     let x64_arr = emit_ir_ps1_array(x64_cands)
     let scoop_clang = "${bloody.drive_core.WINDOWS_SCOOP_LLVM_BIN_REL}\\clang.exe"
-    let out = "# Rebuild bloody0.exe from these NNNN-<shard>.ll (and native C) files: clang.exe alone, no bloody.\n"
+    let out = "# Rebuild bdc0.exe from these NNNN-<shard>.ll (and native C) files: clang.exe alone, no bdc needed.\n"
     out.push("$$ErrorActionPreference = 'Stop'\n")
     out.push("Push-Location -LiteralPath $$PSScriptRoot\n")
     out.push("try {\n")
@@ -171,12 +171,12 @@ pub fn emit_ir_bootstrap_ps1(target: str) -> str {
     out.push("    $$savedLib = $$env:LIB\n")
     out.push("    if ($$isCross -and $$env:LIB) { Remove-Item Env:LIB -ErrorAction SilentlyContinue }\n")
     out.push("    try {\n")
-    out.push("        & $$cc @linkFlags -o bloody0.exe \"@$$rsp\" bloody0.res @sysLibs\n")
+    out.push("        & $$cc @linkFlags -o bdc0.exe \"@$$rsp\" bdc0.res @sysLibs\n")
     out.push("        if ($$LASTEXITCODE -ne 0) { throw \"bootstrap: link failed (exit $$LASTEXITCODE)\" }\n")
     out.push("    } finally {\n")
     out.push("        if ($$isCross -and $$null -ne $$savedLib) { $$env:LIB = $$savedLib }\n")
     out.push("    }\n")
-    out.push("    Write-Output \"bootstrap: linked bloody0.exe from $$($$objs.Count) objects\"\n")
+    out.push("    Write-Output \"bootstrap: linked bdc0.exe from $$($$objs.Count) objects\"\n")
     out.push("} finally {\n")
     out.push("    Pop-Location\n")
     out.push("}\n")
@@ -240,7 +240,7 @@ priv fn emit_ir_files(mut disk: bloody.drive_core.Disk, out_dir: str, target: st
     emit_ir_write(mut disk, "$out_dir/MANIFEST.txt", man)?
     emit_ir_write(mut disk, "$out_dir/bootstrap.sh", emit_ir_bootstrap())?
     if cc_target_resolved(target) is .Some(pt) && pt.is_windows() {
-        emit_ir_write_bytes(mut disk, "$out_dir/bloody0.res", emit_ir_bootstrap_res())?
+        emit_ir_write_bytes(mut disk, "$out_dir/bdc0.res", emit_ir_bootstrap_res())?
         emit_ir_write(mut disk, "$out_dir/bootstrap.ps1", emit_ir_bootstrap_ps1(target))?
     }
     EmitIrReport { out_dir: out_dir.clone(), shards: names.len(), native_sources: emitted_sources }
@@ -248,7 +248,7 @@ priv fn emit_ir_files(mut disk: bloody.drive_core.Disk, out_dir: str, target: st
 
 /// The compiler identity a portable `--emit-ir` export of `purpose` for `target` compiles under:
 /// the backend `emit_cc_digest` would pick with LTO and PGO both off, and their flags left out.
-/// `bootstrap.sh` and `bootstrap.ps1` link a plain `-o bloody0` with no `-flto` and no profile
+/// `bootstrap.sh` and `bootstrap.ps1` link a plain `-o bdc0` with no `-flto` and no profile
 /// runtime, so the `cflags:` they compile with never carry this build's `BDC_LTO` bitcode or
 /// `BDC_PGO_*` instrumentation, and the export never opens, snapshots or fails on a
 /// `BDC_PGO_USE` profile only this host has.

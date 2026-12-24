@@ -24,7 +24,7 @@
 #include <dlfcn.h>
 #endif
 
-#include "bloody_sqlite.h"
+#include "bdc_sqlite.h"
 #include "bsqlite_ext.h"
 
 extern int32_t bsqlite_trusted_schema(uint64_t db, int32_t val, uint32_t force_expire, uint32_t *out);

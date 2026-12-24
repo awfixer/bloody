@@ -19,7 +19,7 @@ Kept outside `workspace.bd` so the compiler workspace stays clean while still va
 ### 1. Check, lint, and emit Win64 artifacts on macOS/Linux
 
 ```sh
-BLOOD=/path/to/bloody BDC_STD_STORE=/path/to/std-store \
+BLOOD=/path/to/bdc BDC_STD_STORE=/path/to/std-store \
     ./tools/verify/windows-abi/emit_ir_cross.sh /tmp/win-m1-out
 ```
 
@@ -27,10 +27,10 @@ Set `TARBALL_OUT=/tmp/win-m1-out.tar.gz` to also write a portable archive (with 
 
 ### 2. Execute all empirical proofs on native Windows x64
 
-**With native `bloody.exe`:**
+**With native `bdc.exe`:**
 
 ```powershell
-pwsh -File tools/verify/windows-abi/run_proof_windows.ps1 -BloodExe C:\path\to\bloody.exe
+pwsh -File tools/verify/windows-abi/run_proof_windows.ps1 -BdcExe C:\path\to\bdc.exe
 ```
 
 **With cross-emitted `.ll` shards (zero C shims):**

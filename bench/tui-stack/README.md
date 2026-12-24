@@ -15,10 +15,10 @@ sh bench/tui-stack/run.sh --selftest
 sh bench/tui-stack/run.sh --dry-run
 
 # Append one `bloody.app-bench/1` JSONL row per app to bench/tui-stack/releases.jsonl
-sh bench/tui-stack/run.sh --blood /path/to/bloody --opt 2 --lto thin --runs 5 --warmup 1
+sh bench/tui-stack/run.sh --bdc /path/to/bloody --opt 2 --lto thin --runs 5 --warmup 1
 
 # Single app to stdout with Linux core pinning
-sh bench/tui-stack/run.sh --blood /path/to/bloody --apps bfzf --pin-core 0 --out -
+sh bench/tui-stack/run.sh --bdc /path/to/bloody --apps bfzf --pin-core 0 --out -
 ```
 
 ## Notes

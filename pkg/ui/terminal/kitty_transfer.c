@@ -30,26 +30,26 @@
 
 /* Status codes aligned with `vt.KittyTransferError` (plus `0` for OK). */
 enum {
-    BLOOD_KT_OK = 0,
-    BLOOD_KT_UNSUPPORTED = 1,
-    BLOOD_KT_NOT_FOUND = 2,
-    BLOOD_KT_ACCESS_DENIED = 3,
-    BLOOD_KT_TOO_LARGE = 4,
-    BLOOD_KT_INVALID_PATH = 5,
-    BLOOD_KT_INVALID_OFFSET = 6,
-    BLOOD_KT_IO_FAILED = 7,
+    BLOODY_KT_OK = 0,
+    BLOODY_KT_UNSUPPORTED = 1,
+    BLOODY_KT_NOT_FOUND = 2,
+    BLOODY_KT_ACCESS_DENIED = 3,
+    BLOODY_KT_TOO_LARGE = 4,
+    BLOODY_KT_INVALID_PATH = 5,
+    BLOODY_KT_INVALID_OFFSET = 6,
+    BLOODY_KT_IO_FAILED = 7,
 };
 
-#define BLOOD_KT_SLOTS 16u
-#define BLOOD_KT_MAX_PATH 4096u
-#define BLOOD_KT_READ_CHUNK 65536u
-#define BLOOD_KT_TEMP_MARKER "tty-graphics-protocol"
+#define BLOODY_KT_SLOTS 16u
+#define BLOODY_KT_MAX_PATH 4096u
+#define BLOODY_KT_READ_CHUNK 65536u
+#define BLOODY_KT_TEMP_MARKER "tty-graphics-protocol"
 
 /* Short-read/EOF policy for `kt_pread_to_slot`. */
 enum {
-    BLOOD_KT_EOF_TRUNCATE_OK = 0,
-    BLOOD_KT_EOF_INVALID_OFFSET = 1,
-    BLOOD_KT_EOF_IO_FAILED = 2,
+    BLOODY_KT_EOF_TRUNCATE_OK = 0,
+    BLOODY_KT_EOF_INVALID_OFFSET = 1,
+    BLOODY_KT_EOF_IO_FAILED = 2,
 };
 
 typedef struct {
@@ -59,30 +59,30 @@ typedef struct {
 } bloody_kt_slot;
 
 static pthread_mutex_t g_kt_mu = PTHREAD_MUTEX_INITIALIZER;
-static bloody_kt_slot g_kt_slots[BLOOD_KT_SLOTS];
+static bloody_kt_slot g_kt_slots[BLOODY_KT_SLOTS];
 static uint64_t g_kt_next_token = 1u;
 
 static int32_t kt_map_errno(int err) {
     switch (err) {
         case ENOENT:
         case ENOTDIR:
-            return BLOOD_KT_NOT_FOUND;
+            return BLOODY_KT_NOT_FOUND;
         case EACCES:
         case EPERM:
         case ELOOP:
         case EMLINK:
         case EISDIR:
-            return BLOOD_KT_ACCESS_DENIED;
+            return BLOODY_KT_ACCESS_DENIED;
         case EINVAL:
         case ENAMETOOLONG:
-            return BLOOD_KT_INVALID_PATH;
+            return BLOODY_KT_INVALID_PATH;
         case ENOSYS:
         case ENOTSUP:
-            return BLOOD_KT_UNSUPPORTED;
+            return BLOODY_KT_UNSUPPORTED;
         case EFBIG:
-            return BLOOD_KT_TOO_LARGE;
+            return BLOODY_KT_TOO_LARGE;
         default:
-            return BLOOD_KT_IO_FAILED;
+            return BLOODY_KT_IO_FAILED;
     }
 }
 
@@ -94,18 +94,18 @@ static int32_t kt_check_range(
     uint64_t *out_want
 ) {
     if (offset > fsize) {
-        return BLOOD_KT_INVALID_OFFSET;
+        return BLOODY_KT_INVALID_OFFSET;
     }
     uint64_t avail = fsize - offset;
     if (req_size > 0u && req_size > avail) {
-        return BLOOD_KT_INVALID_OFFSET;
+        return BLOODY_KT_INVALID_OFFSET;
     }
     uint64_t want = (req_size > 0u) ? req_size : avail;
     if (want > max_bytes || want > (uint64_t)SIZE_MAX) {
-        return BLOOD_KT_TOO_LARGE;
+        return BLOODY_KT_TOO_LARGE;
     }
     *out_want = want;
-    return BLOOD_KT_OK;
+    return BLOODY_KT_OK;
 }
 
 static int32_t kt_store_slot(
@@ -116,10 +116,10 @@ static int32_t kt_store_slot(
 ) {
     if (pthread_mutex_lock(&g_kt_mu) != 0) {
         free(buf);
-        return BLOOD_KT_IO_FAILED;
+        return BLOODY_KT_IO_FAILED;
     }
     uint64_t token = 0u;
-    for (size_t i = 0u; i < BLOOD_KT_SLOTS; i++) {
+    for (size_t i = 0u; i < BLOODY_KT_SLOTS; i++) {
         if (g_kt_slots[i].token == 0u) {
             token = g_kt_next_token++;
             if (token == 0u) {
@@ -135,12 +135,12 @@ static int32_t kt_store_slot(
 
     if (token == 0u) {
         free(buf);
-        return BLOOD_KT_IO_FAILED;
+        return BLOODY_KT_IO_FAILED;
     }
 
     *out_token = token;
     *out_len = len;
-    return BLOOD_KT_OK;
+    return BLOODY_KT_OK;
 }
 
 static int32_t kt_pread_to_slot(
@@ -154,25 +154,25 @@ static int32_t kt_pread_to_slot(
     if (want == 0u) {
         *out_token = 0u;
         *out_len = 0u;
-        return BLOOD_KT_OK;
+        return BLOODY_KT_OK;
     }
     uint64_t max_off = (sizeof(off_t) >= sizeof(int64_t)) ? (uint64_t)INT64_MAX : (uint64_t)INT32_MAX;
     if (offset > max_off || want > max_off - offset) {
-        return BLOOD_KT_INVALID_OFFSET;
+        return BLOODY_KT_INVALID_OFFSET;
     }
     if (want > (uint64_t)SIZE_MAX) {
-        return BLOOD_KT_TOO_LARGE;
+        return BLOODY_KT_TOO_LARGE;
     }
 
     uint8_t *buf = (uint8_t *)malloc((size_t)want);
     if (buf == NULL) {
-        return BLOOD_KT_IO_FAILED;
+        return BLOODY_KT_IO_FAILED;
     }
 
     uint64_t got = 0u;
     while (got < want) {
         uint64_t rem = want - got;
-        size_t step = (rem > BLOOD_KT_READ_CHUNK) ? (size_t)BLOOD_KT_READ_CHUNK : (size_t)rem;
+        size_t step = (rem > BLOODY_KT_READ_CHUNK) ? (size_t)BLOODY_KT_READ_CHUNK : (size_t)rem;
         ssize_t r;
         do {
             r = pread(fd, buf + (size_t)got, step, (off_t)(offset + got));
@@ -183,13 +183,13 @@ static int32_t kt_pread_to_slot(
             return kt_map_errno(err);
         }
         if (r == 0) {
-            if (eof_policy == BLOOD_KT_EOF_IO_FAILED) {
+            if (eof_policy == BLOODY_KT_EOF_IO_FAILED) {
                 free(buf);
-                return BLOOD_KT_IO_FAILED;
+                return BLOODY_KT_IO_FAILED;
             }
-            if (eof_policy == BLOOD_KT_EOF_INVALID_OFFSET) {
+            if (eof_policy == BLOODY_KT_EOF_INVALID_OFFSET) {
                 free(buf);
-                return BLOOD_KT_INVALID_OFFSET;
+                return BLOODY_KT_INVALID_OFFSET;
             }
             break;
         }
@@ -200,7 +200,7 @@ static int32_t kt_pread_to_slot(
         free(buf);
         *out_token = 0u;
         *out_len = 0u;
-        return BLOOD_KT_OK;
+        return BLOODY_KT_OK;
     }
     return kt_store_slot(buf, got, out_token, out_len);
 }
@@ -216,10 +216,10 @@ static int32_t kt_read_fd_to_slot(
 ) {
     uint64_t want = 0u;
     int32_t rc = kt_check_range(fsize, offset, req_size, max_bytes, &want);
-    if (rc != BLOOD_KT_OK) {
+    if (rc != BLOODY_KT_OK) {
         return rc;
     }
-    int eof_policy = (req_size > 0u) ? BLOOD_KT_EOF_INVALID_OFFSET : BLOOD_KT_EOF_TRUNCATE_OK;
+    int eof_policy = (req_size > 0u) ? BLOODY_KT_EOF_INVALID_OFFSET : BLOODY_KT_EOF_TRUNCATE_OK;
     return kt_pread_to_slot(fd, offset, want, eof_policy, out_token, out_len);
 }
 
@@ -270,7 +270,7 @@ static bool kt_is_blocked_file_path(const uint8_t *path, uint64_t path_len) {
 }
 
 static bool kt_valid_rel_path(const uint8_t *rel, uint64_t rel_len) {
-    if (rel == NULL || rel_len == 0u || rel_len > BLOOD_KT_MAX_PATH) {
+    if (rel == NULL || rel_len == 0u || rel_len > BLOODY_KT_MAX_PATH) {
         return false;
     }
     if (rel[0] == (uint8_t)'/' || rel[rel_len - 1u] == (uint8_t)'/') {
@@ -307,7 +307,7 @@ static bool kt_joined_contains_marker(
     const uint8_t *rel,
     uint64_t rel_len
 ) {
-    static const char marker[] = BLOOD_KT_TEMP_MARKER;
+    static const char marker[] = BLOODY_KT_TEMP_MARKER;
     const uint64_t marker_len = (uint64_t)(sizeof(marker) - 1u);
     uint64_t total = dir_len + 1u + rel_len;
     if (total < marker_len) {
@@ -351,23 +351,23 @@ int32_t bloody_ui_terminal_kt_file_take(
     uint64_t *out_len
 ) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) {
-        return BLOOD_KT_IO_FAILED;
+        return BLOODY_KT_IO_FAILED;
     }
     *out_token = 0u;
     *out_len = 0u;
 
-    if (path_ptr == NULL || path_len == 0u || path_len > BLOOD_KT_MAX_PATH
+    if (path_ptr == NULL || path_len == 0u || path_len > BLOODY_KT_MAX_PATH
         || path_ptr[0] != (uint8_t)'/'
         || memchr(path_ptr, '\0', (size_t)path_len) != NULL
         || kt_has_dot_segment(path_ptr, path_len))
     {
-        return BLOOD_KT_INVALID_PATH;
+        return BLOODY_KT_INVALID_PATH;
     }
     if (kt_is_blocked_file_path(path_ptr, path_len)) {
-        return BLOOD_KT_ACCESS_DENIED;
+        return BLOODY_KT_ACCESS_DENIED;
     }
 
-    char path[BLOOD_KT_MAX_PATH + 1u];
+    char path[BLOODY_KT_MAX_PATH + 1u];
     memcpy(path, path_ptr, (size_t)path_len);
     path[path_len] = '\0';
 
@@ -387,7 +387,7 @@ int32_t bloody_ui_terminal_kt_file_take(
     }
     if (!S_ISREG(st.st_mode) || st.st_size < 0) {
         (void)close(fd);
-        return BLOOD_KT_ACCESS_DENIED;
+        return BLOODY_KT_ACCESS_DENIED;
     }
 
     int32_t rc = kt_read_fd_to_slot(
@@ -415,28 +415,28 @@ int32_t bloody_ui_terminal_kt_temp_take(
     uint64_t *out_len
 ) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) {
-        return BLOOD_KT_IO_FAILED;
+        return BLOODY_KT_IO_FAILED;
     }
     *out_token = 0u;
     *out_len = 0u;
 
-    if (dir_ptr == NULL || dir_len == 0u || dir_len > BLOOD_KT_MAX_PATH
+    if (dir_ptr == NULL || dir_len == 0u || dir_len > BLOODY_KT_MAX_PATH
         || dir_ptr[0] != (uint8_t)'/'
         || memchr(dir_ptr, '\0', (size_t)dir_len) != NULL)
     {
-        return BLOOD_KT_INVALID_PATH;
+        return BLOODY_KT_INVALID_PATH;
     }
     if (!kt_valid_rel_path(rel_ptr, rel_len)) {
-        return BLOOD_KT_INVALID_PATH;
+        return BLOODY_KT_INVALID_PATH;
     }
-    if (dir_len + 1u + rel_len > BLOOD_KT_MAX_PATH) {
-        return BLOOD_KT_INVALID_PATH;
+    if (dir_len + 1u + rel_len > BLOODY_KT_MAX_PATH) {
+        return BLOODY_KT_INVALID_PATH;
     }
     if (!kt_joined_contains_marker(dir_ptr, dir_len, rel_ptr, rel_len)) {
-        return BLOOD_KT_INVALID_PATH;
+        return BLOODY_KT_INVALID_PATH;
     }
 
-    char seg[BLOOD_KT_MAX_PATH + 1u];
+    char seg[BLOODY_KT_MAX_PATH + 1u];
     memcpy(seg, dir_ptr, (size_t)dir_len);
     seg[dir_len] = '\0';
 
@@ -498,7 +498,7 @@ int32_t bloody_ui_terminal_kt_temp_take(
     if (!S_ISREG(st.st_mode) || st.st_size < 0) {
         (void)close(fd);
         (void)close(cur);
-        return BLOOD_KT_ACCESS_DENIED;
+        return BLOODY_KT_ACCESS_DENIED;
     }
 
     /* Unlink only after confirming a regular file opened `O_NOFOLLOW` under `dir`, even if the
@@ -529,27 +529,27 @@ int32_t bloody_ui_terminal_kt_shm_take(
     uint64_t *out_len
 ) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) {
-        return BLOOD_KT_IO_FAILED;
+        return BLOODY_KT_IO_FAILED;
     }
     *out_token = 0u;
     *out_len = 0u;
 
     if (name_ptr == NULL || name_len == 0u || name_len > 255u) {
-        return BLOOD_KT_INVALID_PATH;
+        return BLOODY_KT_INVALID_PATH;
     }
     uint64_t start = (name_ptr[0] == (uint8_t)'/') ? 1u : 0u;
     uint64_t rem_len = name_len - start;
     if (rem_len == 0u) {
-        return BLOOD_KT_INVALID_PATH;
+        return BLOODY_KT_INVALID_PATH;
     }
     if ((rem_len == 1u && name_ptr[start] == (uint8_t)'.')
         || (rem_len == 2u && name_ptr[start] == (uint8_t)'.' && name_ptr[start + 1u] == (uint8_t)'.'))
     {
-        return BLOOD_KT_INVALID_PATH;
+        return BLOODY_KT_INVALID_PATH;
     }
     for (uint64_t i = start; i < name_len; i++) {
         if (name_ptr[i] == (uint8_t)'/' || name_ptr[i] == 0u) {
-            return BLOOD_KT_INVALID_PATH;
+            return BLOODY_KT_INVALID_PATH;
         }
     }
 
@@ -584,25 +584,25 @@ int32_t bloody_ui_terminal_kt_shm_take(
     /* On Linux, `shm_open` opens `/dev/shm/<name>`; verify a regular file before unlinking. */
     if (!S_ISREG(st.st_mode)) {
         (void)close(fd);
-        return BLOOD_KT_ACCESS_DENIED;
+        return BLOODY_KT_ACCESS_DENIED;
     }
 #endif
     if (st.st_size < 0) {
         (void)close(fd);
-        return BLOOD_KT_IO_FAILED;
+        return BLOODY_KT_IO_FAILED;
     }
 
     uint64_t fsize = (uint64_t)st.st_size;
     uint64_t want = 0u;
     int32_t rc = kt_check_range(fsize, offset, req_size, max_bytes, &want);
-    if (rc != BLOOD_KT_OK) {
+    if (rc != BLOODY_KT_OK) {
         (void)close(fd);
         return rc;
     }
 #if defined(__APPLE__)
     if (fsize > (uint64_t)SIZE_MAX) {
         (void)close(fd);
-        return BLOOD_KT_TOO_LARGE;
+        return BLOODY_KT_TOO_LARGE;
     }
 #endif
 
@@ -614,7 +614,7 @@ int32_t bloody_ui_terminal_kt_shm_take(
         (void)close(fd);
         *out_token = 0u;
         *out_len = 0u;
-        return BLOOD_KT_OK;
+        return BLOODY_KT_OK;
     }
 
 #if defined(__APPLE__)
@@ -624,14 +624,14 @@ int32_t bloody_ui_terminal_kt_shm_take(
     void *map = mmap(NULL, (size_t)fsize, PROT_READ, MAP_SHARED, fd, 0);
     if (map == MAP_FAILED) {
         (void)close(fd);
-        return BLOOD_KT_IO_FAILED;
+        return BLOODY_KT_IO_FAILED;
     }
 
     uint8_t *buf = (uint8_t *)malloc((size_t)want);
     if (buf == NULL) {
         (void)munmap(map, (size_t)fsize);
         (void)close(fd);
-        return BLOOD_KT_IO_FAILED;
+        return BLOODY_KT_IO_FAILED;
     }
 
     memcpy(buf, (const uint8_t *)map + (size_t)offset, (size_t)want);
@@ -641,7 +641,7 @@ int32_t bloody_ui_terminal_kt_shm_take(
 #else
     /* Linux and other POSIX: read with `pread` so a peer concurrently truncating /dev/shm/<name>
      * yields a short read instead of `SIGBUS` from a stale mapping. */
-    rc = kt_pread_to_slot(fd, offset, want, BLOOD_KT_EOF_IO_FAILED, out_token, out_len);
+    rc = kt_pread_to_slot(fd, offset, want, BLOODY_KT_EOF_IO_FAILED, out_token, out_len);
     (void)close(fd);
     return rc;
 #endif
@@ -655,7 +655,7 @@ int32_t bloody_ui_terminal_kt_copy(uint64_t token, uint8_t *dst, uint64_t dst_le
         return 1;
     }
     int32_t rc = 1;
-    for (size_t i = 0u; i < BLOOD_KT_SLOTS; i++) {
+    for (size_t i = 0u; i < BLOODY_KT_SLOTS; i++) {
         if (g_kt_slots[i].token == token) {
             if (g_kt_slots[i].buf != NULL && g_kt_slots[i].len == dst_len) {
                 memcpy(dst, g_kt_slots[i].buf, (size_t)dst_len);
@@ -676,7 +676,7 @@ void bloody_ui_terminal_kt_free(uint64_t token) {
         return;
     }
     uint8_t *buf = NULL;
-    for (size_t i = 0u; i < BLOOD_KT_SLOTS; i++) {
+    for (size_t i = 0u; i < BLOODY_KT_SLOTS; i++) {
         if (g_kt_slots[i].token == token) {
             buf = g_kt_slots[i].buf;
             g_kt_slots[i].token = 0u;

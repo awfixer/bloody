@@ -13,8 +13,8 @@
 #   --install [DIR]        Copy the verified bundle into DIR (default: /Applications) and register
 #   --update-bin <path>    Atomically install a standalone signed copy of the binary at <path>
 #   --out <dir>            Output staging directory (default: `<repo>/target/bterm-mac`)
-#   --blood <path>         bdc compiler binary (default: BLOOD env, `bdc` on PATH, or
-#                          `~/.bdc/toolchains/<tag>/bloody` from `.github/release/seed.json`)
+#   --bdc <path>         bdc compiler binary (default: BDC_BIN env, `bdc` on PATH, or
+#                          `~/.bdc/toolchains/<tag>/bdc` from `.github/release/seed.json`)
 #   --db <dir>             Bloody store directory (default: `<out>/store`)
 #   --id <bundle-id>       Override CFBundleIdentifier (also reads BTERM_BUNDLE_ID)
 #   --version <ver>        Override CFBundleShortVersionString (default: 0.1.0; BTERM_VERSION)
@@ -73,7 +73,7 @@ DO_INSTALL=0
 INSTALL_DIR="/Applications"
 UPDATE_BIN=""
 OUT_DIR="$REPO_ROOT/target/bterm-mac"
-BDC_BIN="${BLOOD:-}"
+BDC_BIN="${BDC_BIN:-}"
 DB_DIR=""
 BUNDLE_ID_OVERRIDE="${BTERM_BUNDLE_ID:-}"
 APP_VERSION="${BTERM_VERSION:-0.1.0}"
@@ -108,9 +108,9 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 ]] || die_usage "missing value for --out"
       require_nonempty "--out" "$2"
       OUT_DIR="$2"; shift 2 ;;
-    --blood)
-      [[ $# -ge 2 ]] || die_usage "missing value for --blood"
-      require_nonempty "--blood" "$2"
+    --bdc)
+      [[ $# -ge 2 ]] || die_usage "missing value for --bdc"
+      require_nonempty "--bdc" "$2"
       BDC_BIN="$2"; shift 2 ;;
     --db)
       [[ $# -ge 2 ]] || die_usage "missing value for --db"
@@ -184,7 +184,7 @@ if [[ "$DO_INSTALL" == "1" ]]; then
   validate_app_dest "$INSTALL_DIR/$BUNDLE_NAME" "install destination"
 fi
 
-resolve_blood() {
+resolve_bdc() {
   local cand=""
   if [[ -n "$BDC_BIN" ]]; then
     if [[ "$BDC_BIN" == */* ]]; then
@@ -216,14 +216,14 @@ resolve_blood() {
       tag="$(sed -nE 's/^[[:space:]]*"tag"[[:space:]]*:[[:space:]]*"([^"]+)"[[:space:]]*,?[[:space:]]*$/\1/p' "$seed" | head -n 1)"
     fi
     if [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-      cand="$HOME/.bdc/toolchains/$tag/bloody"
+      cand="$HOME/.bdc/toolchains/$tag/bdc"
       if [[ -f "$cand" && -x "$cand" ]]; then
         BDC_BIN="$cand"
         return
       fi
     fi
   fi
-  die "could not locate bdc compiler (pass --blood, put bdc on PATH, or install the pinned toolchain)"
+  die "could not locate bdc compiler (pass --bdc, put bdc on PATH, or install the pinned toolchain)"
 }
 
 resolve_signing() {
@@ -349,7 +349,7 @@ replace_bundle() {
 resolve_signing
 
 if [[ "$DO_BUILD" == "1" ]]; then
-  resolve_blood
+  resolve_bdc
   mkdir -p "$OUT_DIR"
   export MACOSX_DEPLOYMENT_TARGET
   if [[ ! -d "$DB_DIR" ]]; then

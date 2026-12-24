@@ -36,7 +36,7 @@ public). It sits alongside complementary checks:
 
 - **ISA baseline:** compiled with `BDC_CPU=x86-64` (baseline SSE2, avoiding AVX2/AVX-512/BMI2)
   to target the instruction subset supported by BINSEC's x86-64 decoder.
-- **CPUID latches:** `bdc-binsec` verifies every `__bloody_cpuid_*` symbol is 1 byte (and fails
+- **CPUID latches:** `bdc-binsec` verifies every `__bdc_cpuid_*` symbol is 1 byte (and fails
   closed if `__bloody_sha256_dispatch`, `__bloody_has_aesni`/`__bloody_try_aes_ctr`, or
   `__bloody_has_pclmul`/`__bloody_try_ghash`/`__bloody_try_ghash_pows` is present without its matching latch) and latches them
   to `1` (software path), verifying the pure-Bloody/scalar compressors without executing `cpuid`,
@@ -73,7 +73,7 @@ exact digest parity across `src/spec.bd`, `.github/workflows/crypto-binsec.yml`,
 
 ## Layout
 
-- `package.bd`, `workspace.bd` — standalone pure-Bloody tool package (`bloody_binsec`, kept
+- `package.bd`, `workspace.bd` — standalone pure-Bloody tool package (`bdc_binsec`, kept
   outside the compiler's bootstrap workspace; zero `unsafe`, zero FFI).
 - `src/` — modular driver (`main.bd`, `spec.bd`, `spec_scan.bd`, `build.bd`,
   `elf_model.bd`, `verdict.bd`, `runner.bd`, `text_util.bd`, `binsec_tests.bd`,
@@ -88,7 +88,7 @@ exact digest parity across `src/spec.bd`, `.github/workflows/crypto-binsec.yml`,
 
 ```sh
 # Run unit tests and build the driver binary (Ubuntu 24.04 / Linux x86-64 for container reuse)
-(cd tools/binsec && bdc test && bdc build bloody_binsec.main -o /tmp/binsec-bin/bdc-binsec)
+(cd tools/binsec && bdc test && bdc build bdc_binsec.main -o /tmp/binsec-bin/bdc-binsec)
 
 # Validate targets.tsv, scripts/*.ini, secret tags, harness exports, and workflow image pins
 /tmp/binsec-bin/bdc-binsec check-spec
@@ -97,7 +97,7 @@ exact digest parity across `src/spec.bd`, `.github/workflows/crypto-binsec.yml`,
 /tmp/binsec-bin/bdc-binsec list
 
 # Build and smoke-test the Linux x86-64 harness ELF against this checkout's std/
-/tmp/binsec-bin/bdc-binsec build --blood "$(command -v bloody)" --bin /tmp/binsec-bin/harness
+/tmp/binsec-bin/bdc-binsec build --bdc "$(command -v bdc)" --bin /tmp/binsec-bin/harness
 
 # Run inside the digest-pinned Ubuntu 24.04 BINSEC image (network disabled, read-only repo mount)
 mkdir -p /tmp/binsec-out
@@ -120,10 +120,10 @@ pass it through to `run` to record the matching metadata).
 
 - `.github/workflows/crypto-binsec.yml` — builds the driver in a disposable workspace against the checkout's `std` with the pinned Linux seed; runs on path-filtered `push` to `dev` (see the workflow for the full filter), on `pull_request` touching
   `std/crypto/**`, `std/bits.bd`, `std/bytes.bd`, `std/hash.bd`, `std/mem.bd`, `std/cli/**`, `pkg/tls/**`, `tools/binsec/**`, or the workflow itself, and on manual
-  `workflow_dispatch` (optional `target` and `bloody_lto`).
+  `workflow_dispatch` (optional `target` and `bdc_lto`).
 - `.github/workflows/compiler-release.yml` — shards the `BINSEC/Rel` gate across 6 parallel
   `crypto-binsec-shard` jobs (`--shard K/6`, overlapping `docker pull` with the harness build)
-  after `build` using the newly built, digest-verified shipping Linux `bloody` compiler, then runs
+  after `build` using the newly built, digest-verified shipping Linux `bdc` compiler, then runs
   the `crypto-binsec` aggregator to verify every target in `targets.tsv` passed disjointly (with
   all 4 required negative controls passing on every shard) before `release` and `publish` proceed.
   Only in a verified private repository owned by `anomalyco` (never on `awfixer/bloody`,
@@ -139,7 +139,7 @@ pass it through to `run` to record the matching metadata).
 Each `run` writes per-target files under `--out` (uploaded as an Actions artifact on CI):
 
 - `summary.json` — machine-readable pass/fail verdict and check counts (`schema_version: 1`;
-  `bloody_cpu`/`bloody_lto` record caller-supplied metadata or `unknown` if unset).
+  `bdc_cpu`/`bdc_lto` record caller-supplied metadata or `unknown` if unset).
 - `summary.md` (when `--summary-md PATH` is passed) — Markdown summary table appended to
   `$GITHUB_STEP_SUMMARY` in CI.
 - `logs/<target>.log` — full BINSEC output including `Program status is :` and check totals.

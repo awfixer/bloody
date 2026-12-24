@@ -9,7 +9,7 @@ case "$out" in
     /*) ;;
     *) out="$(pwd)/$out" ;;
 esac
-bdc=${BLOOD:-bdc}
+bdc=${BDC_BIN:-bdc}
 case "$bdc" in
     /*) ;;
     */*) bdc="$(pwd)/$bdc" ;;

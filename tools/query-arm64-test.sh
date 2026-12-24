@@ -46,25 +46,25 @@ grep -q '^backend=arm64 mode=patch route=query' stats
 sed -i '' 's/== "hello from fail/== "hello from edit/' demo/main.bd
 BDC_DEV_JIT=0 BDC_DEV_CAPTURE="$tmp/signed" b test
 grep -q '^exec' signed
-cat >demo/host_tests.bd <<'BLOOD'
+cat >demo/host_tests.bd <<'BDC'
 namespace demo;
 test "host" {
     provide { std.sys.SystemEnv } {
         assert std.sys.Env.var("FUSION_HOST") == .Some("visible")
     }
 }
-BLOOD
+BDC
 FUSION_HOST=visible BDC_DEV_CAPTURE="$tmp/host" b test -k host
 grep -q '^exec' host
 if FUSION_HOST=visible BDC_DEV_JIT=1 b test -k host; then exit 1; fi
 # The VM and the cold dispatch builder must agree on the canonical std.Tape.
-cat >demo/tape_tests.bd <<'BLOOD'
+cat >demo/tape_tests.bd <<'BDC'
 namespace demo;
 test "seeded_tape" (seed: u64, mut t: std.Tape) {
     let _ = seed
     assert t.pick(2u64) < 2u64
 }
-BLOOD
+BDC
 b --json test -k seeded_tape >tape || { cat tape >&2; exit 1; }
 jq -e '.route == "query-v2" and .ok and .picked == 1 and .executed == 1 and
     .passed == 1 and .failed == 0 and .refused == 0 and .choices[0].name == "demo.seeded_tape"' tape >/dev/null ||

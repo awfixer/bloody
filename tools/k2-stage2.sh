@@ -12,7 +12,7 @@
 # able to hand a PASS to a run that fell back to the legacy driver.
 set -eu
 LC_ALL=C; export LC_ALL
-unset BDC_QUERY_V2 B2_QUERY_V2 || true
+unset BDC_QUERY_V2 BD_QUERY_V2 || true
 stage1=${1:?usage: tools/k2-stage2.sh STAGE1_BINARY WORK_DIR}
 work=${2:?usage: tools/k2-stage2.sh STAGE1_BINARY WORK_DIR}
 mkdir -p "$work"

@@ -5,7 +5,7 @@ against system `libsqlite3` in three configurations: `sq_stock` (default pragmas
 (64 MiB cache, `temp_store=MEMORY`, `synchronous=NORMAL` for writers, `mmap_size=0`), and
 `sq_mmap` (`sq_tuned` with `mmap_size=268435456`).
 
-Zero Python. Requires a Bloody compiler (or a prebuilt `libbsqlite.so` and `bloody_sqlite.h`),
+Zero Python. Requires a Bloody compiler (or a prebuilt `libbsqlite.so` and `bdc_sqlite.h`),
 a C11 compiler, `libsqlite3` development headers, `awk`, and `jq`.
 
 ## Build and run
@@ -14,7 +14,7 @@ a C11 compiler, `libsqlite3` development headers, `awk`, and `jq`.
 # Build libbsqlite.so and the C11 worker/driver binaries into bench/bsqlite/out/
 sh bench/bsqlite/build.sh
 
-# Reuse a prebuilt libbsqlite.so (expects bloody_sqlite.h beside it or via --header)
+# Reuse a prebuilt libbsqlite.so (expects bdc_sqlite.h beside it or via --header)
 sh bench/bsqlite/build.sh --bsqlite-so path/to/libbsqlite.so
 
 # Run 3 rounds (default) with SQLite FULLMUTEX and write bench/bsqlite/out/bsqlite.json

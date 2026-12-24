@@ -4,7 +4,7 @@
 #   tools/bsqlite-trust/run_dst.sh [--suite dst2|dst3|all] [--epochs N] [--steps N] [--seed U64] [--dump-dir DIR] [--dump-every N] [--max-failures N] [--only-epoch N] [--selftest-drop-sync] [--replay-check]
 #
 # Environment:
-#   BLOOD   Compiler binary (default: bdc on PATH)
+#   BDC_BIN compiler binary (default: bdc on PATH)
 #   BDC_CPU  Optional target CPU override forwarded to bdc (e.g. x86-64-v3)
 #   OUT     Optional path to keep the built release binary
 set -eu
@@ -64,20 +64,20 @@ if [ -n "$DUMP_DIR" ]; then
     DUMP_DIR=$(resolve_path "$DUMP_DIR")
 fi
 
-if [ -z "${BLOOD:-}" ]; then
+if [ -z "${BDC_BIN:-}" ]; then
     if command -v bdc >/dev/null 2>&1; then
-        BLOOD=bdc
+        BDC_BIN=bdc
     else
-        echo "run_dst.sh: set BLOOD or put bdc on PATH" >&2
+        echo "run_dst.sh: set BDC_BIN or put bdc on PATH" >&2
         exit 1
     fi
 fi
-case "$BLOOD" in
+case "$BDC_BIN" in
     /*) ;;
-    */*) BLOOD="${CALL_DIR%/}/${BLOOD#./}" ;;
+    */*) BDC_BIN="${CALL_DIR%/}/${BDC_BIN#./}" ;;
 esac
-if ! command -v "$BLOOD" >/dev/null 2>&1; then
-    echo "run_dst.sh: BLOOD compiler not found or not executable: $BLOOD" >&2
+if ! command -v "$BDC_BIN" >/dev/null 2>&1; then
+    echo "run_dst.sh: BLOOD compiler not found or not executable: $BDC_BIN" >&2
     exit 1
 fi
 
@@ -121,7 +121,7 @@ if [ -n "${BDC_CPU:-}" ]; then
 fi
 
 cd -- "$WS"
-"$BLOOD" --db "$DB" build --release bsqlite_dst.main -o "$BIN"
+"$BDC_BIN" --db "$DB" build --release bsqlite_dst.main -o "$BIN"
 
 # Remove stale dump subdirectories from earlier runs before invoking the binary.
 if [ "$SELFTEST" -eq 0 ] && [ -n "$DUMP_DIR" ] && [ -d "$DUMP_DIR" ]; then

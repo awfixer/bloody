@@ -148,11 +148,11 @@ Global flags: `--db`, `--store-branch` (not `test`), `--json`, `--color`, `--no-
 ## Install
 
 **Recommended (installer):**
-- **macOS 15+ arm64 / Linux x86-64-v3 (glibc 2.27+):** check [Releases](https://github.com/awfixer/bloody/releases) for a matching latest-release archive, then download, inspect, and run `https://raw.githubusercontent.com/awfixer/bloody/HEAD/tools/install/install.sh` (`sh install.sh`). It installs `bloody` and its precompiled `std-store` into `~/.bdc` (SHA-256 verified, atomic staging). Then run `export PATH="$HOME/.bdc/bin:$PATH"` and `bdc --version`. Update later with `bdc update` (`bdc update --check` only checks; manages installs under `~/.bdc/toolchains`).
+- **macOS 15+ arm64 / Linux x86-64-v3 (glibc 2.27+):** check [Releases](https://github.com/awfixer/bloody/releases) for a matching latest-release archive, then download, inspect, and run `https://raw.githubusercontent.com/awfixer/bloody/HEAD/tools/install/install.sh` (`sh install.sh`). It installs `bdc` (and `bdc-dev` when the archive carries it) and its precompiled `std-store` into `~/.bdc` (SHA-256 verified, atomic staging). Then run `export PATH="$HOME/.bdc/bin:$PATH"` and `bdc --version`. Update later with `bdc update` (`bdc update --check` only checks; manages installs under `~/.bdc/toolchains`).
 - **Linux arm64 (glibc 2.27+):** `install.sh`, `bdc update`, and downloads of missing pinned versions use the `linux-arm64` archive when a release has one.
 - **Windows 10/11 x86-64-v3 (experimental in `0.x`):** requires PowerShell 7 (native projects also require Clang 16+, `lld-link`, MSVC C++ Build Tools, and the Windows SDK). If [Releases](https://github.com/awfixer/bloody/releases) has a Windows ZIP, download, inspect, and run `https://raw.githubusercontent.com/awfixer/bloody/HEAD/tools/install/install.ps1` (`pwsh -File install.ps1 -Version latest`), add `$env:LOCALAPPDATA\Programs\Bloody\bin` to `PATH`, and run `bdc --version`. Otherwise build from source (`docs/windows-bootstrap.md` in the Bloody compiler repo).
 
-**Manual verified archive install (into `~/.local/bloody`):** one archive per host plus `SHA256SUMS.txt`; each archive holds `bloody` and its precompiled `std-store`, which must stay together in `~/.local/bloody`. No GitHub account or `gh` is needed:
+**Manual verified archive install (into `~/.local/bdc`):** one `bdc-<ver>-<host>.tar.gz` per host plus `SHA256SUMS.txt`; each archive holds `bdc` and its precompiled `std-store`, which must stay together in `~/.local/bdc`. No GitHub account or `gh` is needed:
 
 ```sh
 (
@@ -163,13 +163,13 @@ Global flags: `--db`, `--store-branch` (not `test`), `--json`, `--color`, `--no-
     "Darwin arm64") host=macos-arm64 ;;
     "Linux x86_64") host=linux-x86_64 ;;
     "Linux aarch64") host=linux-arm64 ;;
-    *) echo "no prebuilt bloody $ver for $platform" >&2; exit 1 ;;
+    *) echo "no prebuilt bdc $ver for $platform" >&2; exit 1 ;;
   esac
   [ -n "$HOME" ] || exit 1
-  dir="$HOME/.local/bloody"
+  dir="$HOME/.local/bdc"
   if [ -e "$dir" ] || [ -L "$dir" ]; then echo "$dir already exists" >&2; exit 1; fi
   mkdir -p "$HOME/.local" || exit 1
-  tmp=$(mktemp -d "$HOME/.local/bloody.XXXXXX") || exit 1
+  tmp=$(mktemp -d "$HOME/.local/bdc.XXXXXX") || exit 1
   [ -n "$tmp" ] || exit 1
   cleanup() {
     rc=$?
@@ -193,13 +193,13 @@ Global flags: `--db`, `--store-branch` (not `test`), `--json`, `--color`, `--no-
   ) || exit 1
   mkdir "$tmp/install" || exit 1
   tar -xzf "$tmp/$archive" -C "$tmp/install" || exit 1
-  if [ ! -x "$tmp/install/bloody" ] ||
+  if [ ! -x "$tmp/install/bdc" ] ||
      [ ! -s "$tmp/install/std-store/sysroot.k2" ]; then
-    echo "expected bloody and its standard library at the archive root" >&2
+    echo "expected bdc and its standard library at the archive root" >&2
     exit 1
   fi
   mv "$tmp/install" "$dir" || exit 1
-); [ $? -eq 0 ] && export PATH="$HOME/.local/bloody:$PATH" && "$HOME/.local/bloody/bloody" --version
+); [ $? -eq 0 ] && export PATH="$HOME/.local/bdc:$PATH" && "$HOME/.local/bdc/bdc" --version
 ```
 
 Intel macOS is a cross-compilation target only. `bdc guide` prints a

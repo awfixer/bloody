@@ -24,44 +24,44 @@
 #include <android/log.h>
 #endif
 
-#define BLOOD_TEXT_LOG_TAG             "BloodyAndroid"
-#define BLOOD_TEXT_FACE_SLOTS          7u
-#define BLOOD_TEXT_MAX_BYTES           1048576u
-#define BLOOD_TEXT_MAX_FAMILY_BYTES    4096u
-#define BLOOD_TEXT_STACK_UTF16         256u
-#define BLOOD_TEXT_MAX_PX_DIM          4096
-#define BLOOD_TEXT_MAX_PX_SIZE         4096.0
-#define BLOOD_TEXT_MAX_PIXELS          (4096uLL * 1024uLL)
-#define BLOOD_TEXT_PIXEL_CHUNK         4096
-#define BLOOD_PAINT_ANTI_ALIAS_FLAG    1
-#define BLOOD_PAINT_LINEAR_TEXT_FLAG   64
-#define BLOOD_PAINT_SUBPIXEL_TEXT_FLAG 128
+#define BLOODY_TEXT_LOG_TAG             "BloodyAndroid"
+#define BLOODY_TEXT_FACE_SLOTS          7u
+#define BLOODY_TEXT_MAX_BYTES           1048576u
+#define BLOODY_TEXT_MAX_FAMILY_BYTES    4096u
+#define BLOODY_TEXT_STACK_UTF16         256u
+#define BLOODY_TEXT_MAX_PX_DIM          4096
+#define BLOODY_TEXT_MAX_PX_SIZE         4096.0
+#define BLOODY_TEXT_MAX_PIXELS          (4096uLL * 1024uLL)
+#define BLOODY_TEXT_PIXEL_CHUNK         4096
+#define BLOODY_PAINT_ANTI_ALIAS_FLAG    1
+#define BLOODY_PAINT_LINEAR_TEXT_FLAG   64
+#define BLOODY_PAINT_SUBPIXEL_TEXT_FLAG 128
 
-static const jint k_face_weights[BLOOD_TEXT_FACE_SLOTS] = { 400, 500, 600, 700, 400, 300, 400 };
+static const jint k_face_weights[BLOODY_TEXT_FACE_SLOTS] = { 400, 500, 600, 700, 400, 300, 400 };
 
 // Widths that Android measured before. Every presented frame measures each visible line again, and
 // each of those is a call into Java. A full slot is replaced.
-#define BLOOD_TEXT_WIDTHS 1024u
-#define BLOOD_TEXT_WIDTH_BYTES 120u
+#define BLOODY_TEXT_WIDTHS 1024u
+#define BLOODY_TEXT_WIDTH_BYTES 120u
 
 typedef struct {
     float pt, width;
     uint32_t face;
     uint8_t len; // 0 when the slot is empty
-    uint8_t text[BLOOD_TEXT_WIDTH_BYTES];
+    uint8_t text[BLOODY_TEXT_WIDTH_BYTES];
 } TextWidth;
 
 struct BloodyAndroidText {
     pthread_mutex_t mu;
     bool mu_init;
     JavaVM *vm;
-    TextWidth widths[BLOOD_TEXT_WIDTHS]; // guarded by mu
+    TextWidth widths[BLOODY_TEXT_WIDTHS]; // guarded by mu
 
     // Cached global references (released in `text_release_refs`).
     jclass cls_paint, cls_fm, cls_typeface, cls_rect, cls_bitmap, cls_config, cls_canvas;
     jobject paint, fm, rect, argb_8888, default_tf;
     jstring tnum_str, cap_h_str;
-    jobject typefaces[BLOOD_TEXT_FACE_SLOTS];
+    jobject typefaces[BLOODY_TEXT_FACE_SLOTS];
     BloodyAndroidFonts *fonts;
 
     // Cached method and field IDs (not object references; never freed).
@@ -236,10 +236,10 @@ static jsize utf8_to_utf16(const uint8_t *src, size_t len, jchar *dst) {
 static jstring jni_new_string_utf8(
     JNIEnv *env, const uint8_t *src, size_t len, jsize *out_utf16_len) {
     if (out_utf16_len != NULL) *out_utf16_len = 0;
-    if (src == NULL || len == 0u || len > BLOOD_TEXT_MAX_BYTES) return NULL;
-    jchar stack[BLOOD_TEXT_STACK_UTF16];
-    jchar *heap = (len > BLOOD_TEXT_STACK_UTF16) ? (jchar *)malloc(len * sizeof(jchar)) : NULL;
-    if (len > BLOOD_TEXT_STACK_UTF16 && heap == NULL) return NULL;
+    if (src == NULL || len == 0u || len > BLOODY_TEXT_MAX_BYTES) return NULL;
+    jchar stack[BLOODY_TEXT_STACK_UTF16];
+    jchar *heap = (len > BLOODY_TEXT_STACK_UTF16) ? (jchar *)malloc(len * sizeof(jchar)) : NULL;
+    if (len > BLOODY_TEXT_STACK_UTF16 && heap == NULL) return NULL;
     jchar *buf = (heap != NULL) ? heap : stack;
     jsize n = utf8_to_utf16(src, len, buf);
     jstring s = (*env)->NewString(env, buf, n);
@@ -266,7 +266,7 @@ static void text_release_refs(BloodyAndroidText *t, JNIEnv *env) {
         &t->cls_canvas, &t->cls_config, &t->cls_bitmap, &t->cls_rect,
         &t->cls_typeface, &t->cls_fm, &t->cls_paint,
     };
-    for (uint32_t i = 0u; i < BLOOD_TEXT_FACE_SLOTS; ++i) {
+    for (uint32_t i = 0u; i < BLOODY_TEXT_FACE_SLOTS; ++i) {
         jni_unref_global(env, t->typefaces[i]);
         t->typefaces[i] = NULL;
     }
@@ -339,8 +339,8 @@ static bool text_init_objects(BloodyAndroidText *t, JNIEnv *env) {
         env, t->cls_paint, t->paint_init,
         // Measurement uses logical points while rasterization uses device pixels. Linear
         // advances keep the measured TextRun wide enough for the rasterized right edge.
-        (jint)(BLOOD_PAINT_ANTI_ALIAS_FLAG | BLOOD_PAINT_LINEAR_TEXT_FLAG
-            | BLOOD_PAINT_SUBPIXEL_TEXT_FLAG)));
+        (jint)(BLOODY_PAINT_ANTI_ALIAS_FLAG | BLOODY_PAINT_LINEAR_TEXT_FLAG
+            | BLOODY_PAINT_SUBPIXEL_TEXT_FLAG)));
     if (t->paint == NULL) goto done;
 
     if (!(t->fm = jni_take_global(env, (*env)->NewObject(env, t->cls_fm, t->fm_init)))
@@ -359,7 +359,7 @@ static bool text_init_objects(BloodyAndroidText *t, JNIEnv *env) {
     mono = (*env)->GetStaticObjectField(env, t->cls_typeface, t->tf_monospace);
     if (jni_clear_exc(env) || mono == NULL) goto done;
 
-    for (uint32_t i = 0u; i < BLOOD_TEXT_FACE_SLOTS; ++i) {
+    for (uint32_t i = 0u; i < BLOODY_TEXT_FACE_SLOTS; ++i) {
         jobject base = (i == 4u || i == 6u) ? mono : sans;
         jobject tf = (*env)->CallStaticObjectMethod(
             env, t->cls_typeface, t->tf_create_weight, base, k_face_weights[i], (jint)JNI_FALSE);
@@ -442,13 +442,13 @@ jobject bloody_android_typeface(JNIEnv *env, BloodyAndroidFonts *fonts, uint32_t
 static bool apply_paint(
     BloodyAndroidText *t, JNIEnv *env, float size, uint32_t face,
     const uint8_t *family, uint64_t family_len) {
-    uint32_t slot = face < BLOOD_TEXT_FACE_SLOTS ? face : 0u;
+    uint32_t slot = face < BLOODY_TEXT_FACE_SLOTS ? face : 0u;
     (*env)->CallVoidMethod(env, t->paint, t->paint_set_text_size, (jfloat)size);
     if (jni_clear_exc(env)) return false;
 
     jobject chosen = bloody_android_typeface(env, t->fonts, face), custom = NULL;
     if (!chosen) chosen = t->typefaces[slot];
-    if (family != NULL && family_len > 0u && family_len <= BLOOD_TEXT_MAX_FAMILY_BYTES &&
+    if (family != NULL && family_len > 0u && family_len <= BLOODY_TEXT_MAX_FAMILY_BYTES &&
         memchr(family, 0, (size_t)family_len) == NULL) {
         // AOSP Typeface.create(String, int) returns Typeface.DEFAULT (never NULL) when a
         // family is unknown; keep the built-in slot (e.g. MONOSPACE) unless the caller
@@ -484,7 +484,7 @@ static bool apply_paint(
 static bool valid_text_args(
     const BloodyAndroidText *t, const uint8_t *text, uint64_t text_len,
     const uint8_t *family, uint64_t family_len) {
-    return t != NULL && text != NULL && text_len > 0u && text_len <= BLOOD_TEXT_MAX_BYTES
+    return t != NULL && text != NULL && text_len > 0u && text_len <= BLOODY_TEXT_MAX_BYTES
         && (family_len == 0u || family != NULL);
 }
 
@@ -522,7 +522,7 @@ void bloody_android_text_destroy(BloodyAndroidText *t) {
     } else {
 #if defined(__ANDROID__)
         __android_log_print(
-            ANDROID_LOG_WARN, BLOOD_TEXT_LOG_TAG,
+            ANDROID_LOG_WARN, BLOODY_TEXT_LOG_TAG,
             "bloody_android_text_destroy: failed to attach JavaVM; skipping global ref release");
 #endif
     }
@@ -533,10 +533,10 @@ void bloody_android_text_destroy(BloodyAndroidText *t) {
 // The slot this text belongs in, or NULL for text that is not remembered.
 static TextWidth *width_slot(BloodyAndroidText *t, const uint8_t *text, uint64_t len, float pt, uint32_t face,
                              uint64_t family_len) {
-    if (len == 0u || len > BLOOD_TEXT_WIDTH_BYTES || family_len != 0u) return NULL;
+    if (len == 0u || len > BLOODY_TEXT_WIDTH_BYTES || family_len != 0u) return NULL;
     uint32_t hash = 2166136261u ^ face ^ (uint32_t)(pt * 1000.0f);
     for (uint64_t i = 0; i < len; ++i) hash = (hash ^ text[i]) * 16777619u;
-    return &t->widths[(hash ^ (hash >> 16)) % BLOOD_TEXT_WIDTHS];
+    return &t->widths[(hash ^ (hash >> 16)) % BLOODY_TEXT_WIDTHS];
 }
 
 static bool width_known(const TextWidth *w, const uint8_t *text, uint64_t len, float pt, uint32_t face) {
@@ -634,7 +634,7 @@ bool bloody_android_text_rasterize(
     float pt = size_milli_quantize(size_pt);
     if (pt == 0.0f) return false;
     double px_size_d = (double)pt * (double)scale;
-    if (!isfinite(px_size_d) || !(px_size_d > 0.0) || px_size_d > BLOOD_TEXT_MAX_PX_SIZE) {
+    if (!isfinite(px_size_d) || !(px_size_d > 0.0) || px_size_d > BLOODY_TEXT_MAX_PX_SIZE) {
         return false;
     }
     float px_size = (float)px_size_d;
@@ -685,11 +685,11 @@ bool bloody_android_text_rasterize(
     int64_t top_y = (int64_t)rt < -(int64_t)asc_d ? (int64_t)rt : -(int64_t)asc_d;
     int64_t bot_y = (int64_t)rb > (int64_t)desc_d ? (int64_t)rb : (int64_t)desc_d;
     int64_t w_px = max_x - min_x, h_px = bot_y - top_y;
-    if (w_px <= 0 || h_px <= 0 || w_px > BLOOD_TEXT_MAX_PX_DIM || h_px > BLOOD_TEXT_MAX_PX_DIM) {
+    if (w_px <= 0 || h_px <= 0 || w_px > BLOODY_TEXT_MAX_PX_DIM || h_px > BLOODY_TEXT_MAX_PX_DIM) {
         goto cleanup;
     }
     uint64_t total_px = (uint64_t)w_px * (uint64_t)h_px;
-    if (total_px > BLOOD_TEXT_MAX_PIXELS) goto cleanup;
+    if (total_px > BLOODY_TEXT_MAX_PIXELS) goto cleanup;
     int64_t baseline_y = -top_y;
 
     (*env)->CallVoidMethod(env, t->paint, t->paint_set_color, (jint)ink);
@@ -719,10 +719,10 @@ bool bloody_android_text_rasterize(
     if (!color) {
         alpha = malloc((size_t)total_px);
         if (!alpha) goto cleanup;
-        jint chunk[BLOOD_TEXT_PIXEL_CHUNK];
+        jint chunk[BLOODY_TEXT_PIXEL_CHUNK];
         for (size_t off = 0; off < total_px && !color;) {
             jsize n = (jsize)(total_px - off);
-            if (n > BLOOD_TEXT_PIXEL_CHUNK) n = BLOOD_TEXT_PIXEL_CHUNK;
+            if (n > BLOODY_TEXT_PIXEL_CHUNK) n = BLOODY_TEXT_PIXEL_CHUNK;
             (*env)->GetIntArrayRegion(env, arr, (jsize)off, n, chunk);
             if (jni_clear_exc(env)) goto cleanup;
             for (jsize k = 0; k < n; ++k) {

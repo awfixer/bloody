@@ -5,7 +5,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 view="${1:-$here/switches.bd}"
 out="${2:-$root/target/ui-preview}"
-bdc="${BLOOD:-bdc}"
+bdc="${BDC_BIN:-bdc}"
 stage="$root/.bdc/ui-preview"
 mkdir -p "$stage/pkg/preview" "$out"
 

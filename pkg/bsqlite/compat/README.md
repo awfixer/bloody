@@ -6,12 +6,12 @@ Pure-C11, ThinLTO-linked `libsqlite3` shared library backed by `pkg/bsqlite`. Ex
 
 ```sh
 mkdir -p build/inc
-BLOOD=/path/to/bdc
-"$BLOOD" build bsqlite.cabi --cdylib --dev -o build/libbsqlite_hdr.so --emit-header build/inc/bloody_sqlite.h
-BLOOD="$BLOOD" pkg/bsqlite/compat/build.sh --header build/inc/bloody_sqlite.h --symlink -o build/libsqlite3.so.0
+BDC_BIN=/path/to/bdc
+"$BDC_BIN" build bsqlite.cabi --cdylib --dev -o build/libbsqlite_hdr.so --emit-header build/inc/bdc_sqlite.h
+BDC_BIN="$BDC_BIN" pkg/bsqlite/compat/build.sh --header build/inc/bdc_sqlite.h --symlink -o build/libsqlite3.so.0
 ```
 
-`build.sh` stages `std/` and `pkg/bsqlite/` into a temporary workspace, emits release LLVM IR shards via `bdc build bsqlite.cabi --cdylib --release --emit-ir` (plus `bloody_sqlite.h` via a separate `--cdylib --dev --emit-header` build when `--header` is not supplied), compiles the shards and `sqlite3_shim.c` with `-flto=thin`, and links the shared library with:
+`build.sh` stages `std/` and `pkg/bsqlite/` into a temporary workspace, emits release LLVM IR shards via `bdc build bsqlite.cabi --cdylib --release --emit-ir` (plus `bdc_sqlite.h` via a separate `--cdylib --dev --emit-header` build when `--header` is not supplied), compiles the shards and `sqlite3_shim.c` with `-flto=thin`, and links the shared library with:
 
 - Linux: `SONAME=libsqlite3.so.0`, `-Wl,-z,nodelete`, `-Wl,--no-undefined`, `-Wl,--version-script=sqlite3.map` (only `sqlite3_*` exported globally).
 - macOS: `install_name=@rpath/libsqlite3.0.dylib`, `-compatibility_version 9.0.0`, `-current_version 9.6.0`, `-exported_symbols_list sqlite3.exp`, plus `dlopen(..., RTLD_NOLOAD | RTLD_NODELETE)` in the library constructor.
@@ -23,7 +23,7 @@ Pass `--dual` (`DUAL_EXPORT=1`) to also export `bsqlite_*` and the `bloody_*` em
 Pass `--prefix DIR` (or set `PREFIX=DIR`, optionally with `--install`) to stage a self-contained installation prefix without needing a system `sqlite3.h`:
 
 ```sh
-BLOOD=/path/to/bdc pkg/bsqlite/compat/build.sh --prefix /path/to/prefix
+BDC_BIN=/path/to/bdc pkg/bsqlite/compat/build.sh --prefix /path/to/prefix
 ```
 
 Installed layout:
@@ -84,7 +84,7 @@ clang -std=c11 -O2 -Wall -Wextra -Werror -Ibuild/inc -Ipkg/bsqlite/compat \
 ```sh
 sh tools/bsqlite-trust/run_drivers.sh \
   --prefix /path/to/prefix \
-  --blood /path/to/bloody \
+  --bdc /path/to/bdc \
   --out target/bsqlite-drivers
 ```
 

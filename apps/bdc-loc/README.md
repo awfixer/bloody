@@ -6,7 +6,7 @@ Code line counter written in Bloody (in the style of `tokei`/`scc`) built over `
 ## Build & run
 
 ```sh
-bdc build bloody_loc.main -o bdc-loc
+bdc build bdc_loc.main -o bdc-loc
 bdc-loc [OPTION]... [PATH]...
 ```
 

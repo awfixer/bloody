@@ -17,7 +17,7 @@
 
 ## Run
 
-Prerequisites: `awk`, `bloody`, `git`, `go`, `jq`, `tar`.
+Prerequisites: `awk`, `bdc`, `git`, `go`, `jq`, `tar`.
 
 ```sh
 tools/tls-bogo/run.sh
@@ -35,7 +35,7 @@ An empty variable, invalid option/value (including `--test ""` or `--skip ""`), 
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `BDC_BIN` | `bloody` | Compiler path (canonicalized if it contains `/`) or command name |
+| `BDC_BIN` | `bdc` | Compiler path (canonicalized if it contains `/`) or command name |
 | `BOGO_SHIM_BIN` | unset | Prebuilt shim path (canonicalized; skips `bdc build`) |
 | `BOGO_CACHE_DIR` | `${XDG_CACHE_HOME:-${HOME}/.cache}/bdc-tls-bogo` | Private BoringSSL cache (`umask 077`; non-symlink dir owned by current UID, mode `0700`). Without `HOME`, uses private temp dirs in `WORKDIR` for cache and (when unset) `GOCACHE`/`GOPATH`, cleaned on exit |
 | `BOGO_IDLE_TIMEOUT` | `5s` | Positive Go duration (e.g. `5s`, `500ms`) for BoGo `-idle-timeout` |

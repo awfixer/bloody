@@ -193,7 +193,7 @@ bool     ui_gpu_is_warp(const UiGpu *g);
 uint64_t ui_gpu_device_removed_count(const UiGpu *g);
 uint64_t ui_gpu_recover_backoff_us(const UiGpu *g);
 bool     ui_gpu_recover_device_removed(UiGpu *g);
-// Drains ID3D12InfoQueue (when BLOOD_UI_D3D12_DEBUG=1 is active), logs any messages to stderr,
+// Drains ID3D12InfoQueue (when BLOODY_UI_D3D12_DEBUG=1 is active), logs any messages to stderr,
 // and returns the number of Error/Corruption/Warning messages observed.
 uint64_t ui_gpu_debug_error_count(const UiGpu *g);
 

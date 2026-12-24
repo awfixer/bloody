@@ -193,11 +193,12 @@ printf 'not a real sidecar, just a stray file\n' > ad/._bgrep
 ( cd ad && tar --numeric-owner --owner=0 --group=0 -czf "$work/ad/$asset" bgrep LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE ._bgrep 2>/dev/null )
 
 # A README that names an org repository that is not public, with nothing else in the way: the
-# fixture proves the private-repo rule on its own. Every org repository other than the public
-# compiler and tap fails closed, so the fixtures use made-up names; one merely starts with the public
+# fixture proves the private-repo rule on its own. Every repository under either org other than the
+# public ones fails closed, so the fixtures use made-up names; one merely starts with the public
 # compiler's name, to prove the allowlist matches whole names only.
-org=$(printf '%s' 'anom''alyco')
-tool_cmd=$(printf '%s' 'bl''ood')
+org=$(printf '%s' 'awfi''xer')
+org3=$(printf '%s' 'anom''alyco')
+tool_cmd=$(printf '%s' 'bd''c')
 repo_private="https://github.com/$org/bdc-fork"
 repo_other="https://github.com/$org/some-tool"
 stage leaky bgrep-v3
@@ -208,15 +209,24 @@ stage leaky bgrep-v3
 cp NOTICE leaky/
 pack "leaky/$asset" leaky --owner=0 --group=0
 
-# Case must not bypass the private-repo rule.
-case_org=$(printf '%s' 'Anoma''LyCo')
+# Case must not bypass the private-repo rule, on either org.
+case_org=$(printf '%s' 'Awfi''Xer')
 repo_private_case="https://github.com/$case_org/bdc-fork"
+case_org3=$(printf '%s' 'Anoma''LyCo')
+repo_private_case3="https://github.com/$case_org3/bdc-fork"
 stage leakcase bgrep-v3
 {
     printf '# bgrep\n'
     printf 'Source: %s\n' "$repo_private_case"
 } > leakcase/README.md
 pack "leakcase/$asset" leakcase --owner=0 --group=0
+
+stage leakcase3 bgrep-v3
+{
+    printf '# bgrep\n'
+    printf 'Source: %s\n' "$repo_private_case3"
+} > leakcase3/README.md
+pack "leakcase3/$asset" leakcase3 --owner=0 --group=0
 
 # Any other org repository is caught by the same pattern.
 repo_release="https://github.com/$org/internal-tool"
@@ -268,9 +278,9 @@ pack "tpnleak/$asset" tpnleak --owner=0 --group=0
 stage publicdoc bgrep-v3
 {
     printf '# bgrep\n'
-    printf 'Source: https://github.com/%s/%s/issues/256\n' "$org" "$tool_cmd"
-    printf 'Install: brew install %s/tap/bgrep (formula in https://github.com/%s/homebrew-tap).\n' "$org" "$org"
-    printf 'Notices: https://github.com/%s/opencode and https://github.com/%s/opentui.git\n' "$org" "$org"
+    printf 'Source: https://github.com/%s/bloody/issues/256\n' "$org"
+    printf 'Install: brew install %s/tap/bgrep (formula in https://github.com/%s/homebrew-tap).\n' "$org3" "$org3"
+    printf 'Notices: https://github.com/%s/opencode and https://github.com/%s/opentui.git\n' "$org3" "$org3"
     printf 'Build it with %s bui''ld bgrep.main -o bgrep.\n' "$tool_cmd"
 } > publicdoc/README.md
 pack "publicdoc/$asset" publicdoc --owner=0 --group=0
@@ -545,7 +555,7 @@ pack_named "bdevdoc/bdev-0.0.0-linux-x86_64.tar.gz" bdevdoc bdev
 stage_named btoolsgood bgrep-v3 bdc-tools
 {
     printf '# bdc-tools\n'
-    printf 'Build it with %s bui''ld bloody_tools.main.\n' "$tool_cmd"
+    printf 'Build it with %s bui''ld bdc_tools.main.\n' "$tool_cmd"
 } > btoolsgood/README.md
 pack_named "btoolsgood/bdc-tools-0.2.0-linux-x86_64.tar.gz" btoolsgood bdc-tools
 
@@ -556,30 +566,30 @@ stage_named btoolsleak bgrep-v3 bdc-tools
 } > btoolsleak/README.md
 pack_named "btoolsleak/bdc-tools-0.2.0-linux-x86_64.tar.gz" btoolsleak bdc-tools
 
-# POSIX compiler tarballs must ship both bloody and bdc-dev at the archive root, and both must
+# POSIX compiler tarballs must ship both bdc and bdc-dev at the archive root, and both must
 # satisfy every manifest, ELF, GLIBC and leak check.
 compiler_tar=bdc-0.0.0-linux-x86_64.tar.gz
 printf '#include <stdio.h>\nint main(void) { puts("%s"); return 0; }\n' "$repo_private" > leaky.c
 gcc -O2 -march=x86-64-v3 -Wl,-z,x86-64-v3 -Wl,-z,nopack-relative-relocs leaky.c -o bgrep-leaky || exit 2
 stage_compiler() { # dir, bdc-bin, bdc-dev-bin
     mkdir -p "$1"
-    cp "$2" "$1/bloody"
+    cp "$2" "$1/bdc"
     cp "$3" "$1/bdc-dev"
     cp LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE "$1/"
 }
 pack_compiler() { # asset path under $work, dir
-    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" bloody bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" bdc bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 }
 stage_compiler compgood bgrep-v3 bgrep-v3
 chmod 0444 compgood/LICENSE compgood/README.md compgood/NOTICE
 pack_compiler "compgood/$compiler_tar" compgood
-stage_named compnobdev bgrep-v3 bloody
-pack_named "compnobdev/$compiler_tar" compnobdev bloody
+stage_named compnobdev bgrep-v3 bdc
+pack_named "compnobdev/$compiler_tar" compnobdev bdc
 mkdir -p compnestbdev/bin
-cp bgrep-v3 compnestbdev/bloody
+cp bgrep-v3 compnestbdev/bdc
 cp bgrep-v3 compnestbdev/bin/bdc-dev
 cp LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE compnestbdev/
-( cd compnestbdev && tar --numeric-owner --owner=0 --group=0 -czf "$work/compnestbdev/$compiler_tar" bloody bin/bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+( cd compnestbdev && tar --numeric-owner --owner=0 --group=0 -czf "$work/compnestbdev/$compiler_tar" bdc bin/bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 stage_compiler compnoexec bgrep-v3 bgrep-v3
 chmod 0644 compnoexec/bdc-dev
 pack_compiler "compnoexec/$compiler_tar" compnoexec
@@ -602,7 +612,7 @@ stage_compiler_store() { # dir
     find "$1/std-store" -type f -exec chmod 0644 {} +
 }
 pack_compiler_store() { # asset path under $work, dir
-    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" bloody bdc-dev std-store LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" bdc bdc-dev std-store LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 }
 stage_compiler_store compstore
 pack_compiler_store "compstore/$compiler_tar" compstore
@@ -615,7 +625,7 @@ pack_compiler_store "compstoregw/$compiler_tar" compstoregw
 stage_compiler_store compstorenest
 mkdir -p compstorenest/lib
 mv compstorenest/std-store compstorenest/lib/std-store
-( cd compstorenest && tar --numeric-owner --owner=0 --group=0 -czf "$work/compstorenest/$compiler_tar" bloody bdc-dev lib LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+( cd compstorenest && tar --numeric-owner --owner=0 --group=0 -czf "$work/compstorenest/$compiler_tar" bdc bdc-dev lib LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 
 # Compiler version pins and share/ text assets.
 version_asset=bdc-0.0.2-linux-x86_64.tar.gz
@@ -624,16 +634,16 @@ stage_compiler_share() {
     mkdir -p "$1/share/skill"
 }
 pack_compiler_share() {
-    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" bloody bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
+    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" bdc bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
 }
 stage_compiler_share shsigleak
 printf '# Bloody\n' > shsigleak/README.md
 printf 'Source: %s\n' "$repo_private" > shsigleak/share/skill/std.sig
 pack_compiler_share "shsigleak/$version_asset" shsigleak
-stage_compiler_share shbloodleak
-printf '# Bloody\n' > shbloodleak/README.md
-printf 'Built at %s/work\n' "$home_dir" > shbloodleak/share/skill/ex.bd
-pack_compiler_share "shbloodleak/$version_asset" shbloodleak
+stage_compiler_share shbdcleak
+printf '# Bloody\n' > shbdcleak/README.md
+printf 'Built at %s/work\n' "$home_dir" > shbdcleak/share/skill/ex.bd
+pack_compiler_share "shbdcleak/$version_asset" shbdcleak
 stage_compiler_share verreadme
 printf 'ver=0.0.1\n' > verreadme/README.md
 printf 'fn std.ok() -> u8\n' > verreadme/share/skill/std.sig
@@ -662,13 +672,13 @@ pack_compiler_share "verdir/$version_asset" verdir
 stage_compiler_share verdup
 printf 'ver=0.0.2\n' > verdup/README.md
 printf 'fn std.ok() -> u8\n' > verdup/share/skill/std.sig
-( cd verdup && tar --numeric-owner --owner=0 --group=0 -czf "$work/verdup/$version_asset" bloody bdc-dev LICENSE README.md ./README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
+( cd verdup && tar --numeric-owner --owner=0 --group=0 -czf "$work/verdup/$version_asset" bdc bdc-dev LICENSE README.md ./README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
 stage_compiler_share vernorm
 printf 'ver=0.0.2\n' > vernorm/README.md
 printf '  ver=0.0.2\n' > vernorm/share/skill/SKILL.md
 printf '0.0.2\n' > vernorm/share/skill/.version
 printf 'fn std.ok() -> u8\n' > vernorm/share/skill/std.sig
-( cd vernorm && tar --numeric-owner --owner=0 --group=0 -czf "$work/vernorm/$version_asset" bloody bdc-dev LICENSE ././README.md THIRD-PARTY-NOTICES.md NOTICE share/skill/SKILL.md share/./skill/.version ././share/skill/std.sig 2>/dev/null )
+( cd vernorm && tar --numeric-owner --owner=0 --group=0 -czf "$work/vernorm/$version_asset" bdc bdc-dev LICENSE ././README.md THIRD-PARTY-NOTICES.md NOTICE share/skill/SKILL.md share/./skill/.version ././share/skill/std.sig 2>/dev/null )
 stage_compiler_share versymlink
 printf 'ver=0.0.2\n' > versymlink/README.md
 printf '0.0.2\nSYMLINK_TARGET_SECRET\n' > versymlink/share/skill/secret.txt
@@ -702,7 +712,7 @@ stage_compiler_share vertok
 printf 'ver=0.0.2\n' > vertok/README.md
 printf 'fn std.ok() -> u8\n' > vertok/share/skill/std.sig
 mkdir -p "vertok/share/old README.md copies"
-( cd vertok && tar --numeric-owner --owner=0 --group=0 -czf "$work/vertok/$version_asset" share bloody bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+( cd vertok && tar --numeric-owner --owner=0 --group=0 -czf "$work/vertok/$version_asset" share bdc bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 stage_compiler_share verlinksib
 printf 'ver=0.0.2\n' > verlinksib/README.md
 printf 'fn std.ok() -> u8\n' > verlinksib/share/skill/std.sig
@@ -1060,27 +1070,27 @@ if command -v clang >/dev/null 2>&1 && command -v lld-link >/dev/null 2>&1 && co
         mkzip "$work/wingood/$win_asset" bgrep.exe=win/bgrep.exe LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md NOTICE=win/NOTICE
 
         compiler_zip=bdc-0.0.3-windows-x86_64.zip
-        mkzip "$work/wincompiler/$compiler_zip" bin/bloody.exe=win/bgrep.exe bin/bdev.exe=win/bgrep.exe \
+        mkzip "$work/wincompiler/$compiler_zip" bin/bdc.exe=win/bgrep.exe bin/bdev.exe=win/bgrep.exe \
             LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt=win/NOTICE
-        mkzip "$work/winnobdev/$compiler_zip" bin/bloody.exe=win/bgrep.exe \
+        mkzip "$work/winnobdev/$compiler_zip" bin/bdc.exe=win/bgrep.exe \
             LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt=win/NOTICE
 
         # Windows-native compiler zips (FAT origin, external_attr 0) with a matching and a
         # mismatched README ver= pin; unzip -Zl lists their mode as `?` from a non-unix host.
         mkdir -p winfatok
-        cp win/bgrep.exe winfatok/bloody.exe
+        cp win/bgrep.exe winfatok/bdc.exe
         cp win/bgrep.exe winfatok/bdev.exe
         cp LICENSE winfatok/LICENSE
         cp NOTICE winfatok/UNICODE-LICENSE.txt
         cp THIRD-PARTY-NOTICES.md winfatok/THIRD-PARTY-NOTICES.md
         printf 'ver=0.0.3\n' > winfatok/README.md
-        mkzip_fat "$work/winfatok/$compiler_zip" bin/bloody.exe=winfatok/bloody.exe \
+        mkzip_fat "$work/winfatok/$compiler_zip" bin/bdc.exe=winfatok/bdc.exe \
             bin/bdev.exe=winfatok/bdev.exe LICENSE=winfatok/LICENSE README.md=winfatok/README.md \
             THIRD-PARTY-NOTICES.md=winfatok/THIRD-PARTY-NOTICES.md \
             UNICODE-LICENSE.txt=winfatok/UNICODE-LICENSE.txt
         cp -R winfatok winfatbad
         printf 'ver=0.0.2\n' > winfatbad/README.md
-        mkzip_fat "$work/winfatbad/$compiler_zip" bin/bloody.exe=winfatbad/bloody.exe \
+        mkzip_fat "$work/winfatbad/$compiler_zip" bin/bdc.exe=winfatbad/bdc.exe \
             bin/bdev.exe=winfatbad/bdev.exe LICENSE=winfatbad/LICENSE README.md=winfatbad/README.md \
             THIRD-PARTY-NOTICES.md=winfatbad/THIRD-PARTY-NOTICES.md \
             UNICODE-LICENSE.txt=winfatbad/UNICODE-LICENSE.txt
@@ -1088,19 +1098,19 @@ if command -v clang >/dev/null 2>&1 && command -v lld-link >/dev/null 2>&1 && co
         # Windows compiler zips with a unix symlink entry pointing at an external file.
         printf '%s' "$work/host-secret.txt" > "$work/win-sym-target.txt"
         printf '%s' "$work/host-clean.txt" > "$work/win-clean-target.txt"
-        mkzip "$work/winsym/$compiler_zip" bin/bloody.exe=win/bgrep.exe \
+        mkzip "$work/winsym/$compiler_zip" bin/bdc.exe=win/bgrep.exe \
             bin/bdev.exe=win/bgrep.exe LICENSE=win/LICENSE README.md=win/README.md \
             THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md \
-            UNICODE-LICENSE.txt=win/NOTICE sym:share/bloody/skill/.version="$work/win-sym-target.txt"
-        mkzip "$work/winsigsym/$compiler_zip" bin/bloody.exe=win/bgrep.exe \
+            UNICODE-LICENSE.txt=win/NOTICE sym:share/bdc/skill/.version="$work/win-sym-target.txt"
+        mkzip "$work/winsigsym/$compiler_zip" bin/bdc.exe=win/bgrep.exe \
             bin/bdev.exe=win/bgrep.exe LICENSE=win/LICENSE README.md=win/README.md \
             THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md \
-            UNICODE-LICENSE.txt=win/NOTICE sym:share/bloody/skill/std.sig="$work/win-clean-target.txt"
+            UNICODE-LICENSE.txt=win/NOTICE sym:share/bdc/skill/std.sig="$work/win-clean-target.txt"
         # A host-OS-30 (AtheOS) symlink entry: bsdtar ignores its Unix mode nibble, unzip honors it.
-        mkzip "$work/winsymos/$compiler_zip" bin/bloody.exe=win/bgrep.exe \
+        mkzip "$work/winsymos/$compiler_zip" bin/bdc.exe=win/bgrep.exe \
             bin/bdev.exe=win/bgrep.exe LICENSE=win/LICENSE README.md=win/README.md \
             THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md \
-            UNICODE-LICENSE.txt=win/NOTICE sym30:share/bloody/skill/.version="$work/win-sym-target.txt"
+            UNICODE-LICENSE.txt=win/NOTICE sym30:share/bdc/skill/.version="$work/win-sym-target.txt"
         # A trailing fake EOCD (disk 1, zero entries) hidden inside the real EOCD's comment: a
         # naive backwards scan latches onto the spoofed header instead of the real central directory.
         mkdir -p winsymeocd
@@ -1183,7 +1193,7 @@ if command -v clang >/dev/null 2>&1 && command -v lld-link >/dev/null 2>&1 && co
         mkdir -p win32
         if clang --target=i686-pc-windows-msvc -fuse-ld=lld-link -nostdlib \
             -Wl,/entry:main -Wl,/subsystem:console -Wl,/nodefaultlib win.c -o win32/bgrep.exe 2>/dev/null; then
-            mkzip "$work/winbadbdev/$compiler_zip" bin/bloody.exe=win/bgrep.exe bin/bdev.exe=win32/bgrep.exe \
+            mkzip "$work/winbadbdev/$compiler_zip" bin/bdc.exe=win/bgrep.exe bin/bdev.exe=win32/bgrep.exe \
                 LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt=win/NOTICE
             cp LICENSE win32/LICENSE
             cp README.md win32/README.md
@@ -1302,10 +1312,10 @@ if command -v clang >/dev/null 2>&1 && command -v lld-link >/dev/null 2>&1 && co
                 LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md NOTICE=win/NOTICE
             mkzip "$work/winarm64plain/bgrep.zip" bgrep.exe=win/bgrep-arm64.exe \
                 LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md NOTICE=win/NOTICE
-            mkzip "$work/winarm64compiler/$compiler_arm64_zip" bin/bloody.exe=win/bgrep-arm64.exe \
+            mkzip "$work/winarm64compiler/$compiler_arm64_zip" bin/bdc.exe=win/bgrep-arm64.exe \
                 bin/bdev.exe=win/bgrep-arm64.exe LICENSE=win/LICENSE README.md=win/README.md \
                 THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt=win/NOTICE
-            mkzip "$work/winarm64badbdev/$compiler_arm64_zip" bin/bloody.exe=win/bgrep-arm64.exe \
+            mkzip "$work/winarm64badbdev/$compiler_arm64_zip" bin/bdc.exe=win/bgrep-arm64.exe \
                 bin/bdev.exe=win/bgrep.exe LICENSE=win/LICENSE README.md=win/README.md \
                 THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt=win/NOTICE
             mkzip "$work/winarm64asx64/$win_asset" bgrep.exe=win/bgrep-arm64.exe \
@@ -1632,6 +1642,7 @@ expect_fail "tarball tagged win-arm64 alias fails target check" "good/$asset" ta
 expect_fail "an AppleDouble sidecar fails" "ad/$asset" manifest
 expect_fail "a README naming a private repo fails" "leaky/$asset" leak
 expect_fail "a mixed-case private repo fails" "leakcase/$asset" leak
+expect_fail "a mixed-case private repo under the original org fails" "leakcase3/$asset" leak
 expect_fail "a README naming any other org repository fails" "releaseleak/$asset" leak
 expect_fail "a README naming a near miss of the public tap fails" "tapnear/$asset" leak
 expect_fail "a README naming a tailnet host fails" "tailleak/$asset" leak
@@ -1725,7 +1736,7 @@ expect_fail "a README naming public repo URL followed by double-slash home path 
 expect_fail "blanking Linuxbrew root with a space keeps an adjacent home path caught" "brewglue/$asset" leak
 expect_ok "a binary embedding a nested relative home repo path passes" "nestedbin/$asset"
 expect_fail "a binary embedding an attached -I home flag fails closed" "flagbin/$asset" leak
-expect_ok "the POSIX compiler tarball has both bloody and bdc-dev" "compgood/$compiler_tar" --max-glibc 2.34
+expect_ok "the POSIX compiler tarball has both bdc and bdc-dev" "compgood/$compiler_tar" --max-glibc 2.34
 expect_fail "a compiler tarball without bdc-dev fails" "compnobdev/$compiler_tar" manifest
 expect_fail "a compiler tarball with bdc-dev in a subdirectory fails" "compnestbdev/$compiler_tar" manifest
 expect_fail "a compiler tarball with non-executable bdc-dev fails" "compnoexec/$compiler_tar" manifest
@@ -1742,7 +1753,7 @@ expect_fail "a compiler tarball with a read-only std-store file fails" "compstor
 expect_fail "a compiler tarball with a group-writable std-store directory fails" "compstoregw/$compiler_tar" store
 expect_fail "a compiler tarball with std-store below the archive root fails" "compstorenest/$compiler_tar" store
 expect_fail "a private reference in share/skill/std.sig fails" "shsigleak/$version_asset" leak
-expect_fail "a private reference in share/skill/ex.bd fails" "shbloodleak/$version_asset" leak
+expect_fail "a private reference in share/skill/ex.bd fails" "shbdcleak/$version_asset" leak
 expect_fail "a ver= mismatch in README.md fails" "verreadme/$version_asset" manifest
 expect_fail "a ver= mismatch in share/skill/SKILL.md fails" "verskill/$version_asset" manifest
 expect_fail "a .version mismatch fails" "verfile/$version_asset" manifest
@@ -1921,11 +1932,11 @@ if [ "$pe_ok" = 1 ]; then
         cat > fakezip/bsdtar <<'ZIP'
 #!/bin/sh
 printf '%s\n' "$*" >> "$FAKEZIP_LOG"
-if [ "${FAKEZIP_FAIL_BLOOD:-0}" = 1 ]; then
+if [ "${FAKEZIP_FAIL_BDC:-0}" = 1 ]; then
     case " $* " in
         *" -xf "*)
             case " $* " in
-                *"bin/bloody.exe"*)
+                *"bin/bdc.exe"*)
                     printf 'boom: fake bsdtar extraction failed\n' >&2
                     exit 1
                     ;;
@@ -1941,11 +1952,11 @@ ZIP
         cat > fakezip/unzip <<'ZIP'
 #!/bin/sh
 printf '%s\n' "$*" >> "$FAKEZIP_LOG"
-if [ "${FAKEZIP_FAIL_BLOOD:-0}" = 1 ]; then
+if [ "${FAKEZIP_FAIL_BDC:-0}" = 1 ]; then
     case " $* " in
         *" -o -qq "*)
             case " $* " in
-                *"bin/bloody.exe"*)
+                *"bin/bdc.exe"*)
                     printf 'boom: fake unzip extraction failed\n' >&2
                     exit 1
                     ;;
@@ -1963,34 +1974,34 @@ ZIP
     : > "$FAKEZIP_LOG"
     PATH="$work/fakezip:$saved_path"
     export PATH
-    export FAKEZIP_FAIL_BLOOD=1
+    export FAKEZIP_FAIL_BDC=1
     _fzip_rc=0
     _fzip_out=$(sh "$gate" "wincompiler/$compiler_zip" 2>&1) || _fzip_rc=$?
-    unset FAKEZIP_FAIL_BLOOD
+    unset FAKEZIP_FAIL_BDC
     if [ "$_fzip_rc" -eq 0 ]; then
-        no "the gate accepted a compiler zip whose bloody.exe extraction failed"
+        no "the gate accepted a compiler zip whose bdc.exe extraction failed"
     else
         case $_fzip_out in
-            *"bdev.exe"*) no "a failed bloody.exe zip extraction still named bdev.exe" ;;
+            *"bdev.exe"*) no "a failed bdc.exe zip extraction still named bdev.exe" ;;
             *)
-                if printf '%s\n' "$_fzip_out" | grep -qE '^FAIL .*\[manifest\].*cannot unpack bin/bloody\.exe: boom: fake (bsdtar|unzip) extraction failed'; then
-                    ok "a failed bloody.exe zip extraction fails manifest"
+                if printf '%s\n' "$_fzip_out" | grep -qE '^FAIL .*\[manifest\].*cannot unpack bin/bdc.exe: boom: fake (bsdtar|unzip) extraction failed'; then
+                    ok "a failed bdc.exe zip extraction fails manifest"
                 else
-                    no "a failed bloody.exe zip extraction did not fail manifest on the injected error"
+                    no "a failed bdc.exe zip extraction did not fail manifest on the injected error"
                     show_out "$_fzip_out"
                 fi
                 ;;
         esac
     fi
-    if grep -q -e 'bin/bloody.exe' "$work/fakezip/args.log"; then
+    if grep -q -e 'bin/bdc.exe' "$work/fakezip/args.log"; then
         ok "the fake zip lister wrapper logged its arguments"
     else
-        no "the fake zip lister wrapper did not log bin/bloody.exe"
+        no "the fake zip lister wrapper did not log bin/bdc.exe"
     fi
     if grep -q -e 'bdev.exe' "$work/fakezip/args.log"; then
-        no "a failed bloody.exe zip extraction still asked the zip lister for bdev.exe"
+        no "a failed bdc.exe zip extraction still asked the zip lister for bdev.exe"
     else
-        ok "a failed bloody.exe zip extraction never asked the zip lister for bdev.exe"
+        ok "a failed bdc.exe zip extraction never asked the zip lister for bdev.exe"
     fi
     PATH=$saved_path
     export PATH

@@ -45,13 +45,13 @@ rt_workdir bin db logs stage
 
 printf 'build-macos-tarball: %s %s\n' "$tool" "$version"
 printf '  app        %s (entry %s)\n' "$pkg" "$entry"
-printf '  compiler   %s (%s)\n' "$bloody" "$("$bloody" --version 2>/dev/null | head -n 1)"
+printf '  compiler   %s (%s)\n' "$bdc" "$("$bdc" --version 2>/dev/null | head -n 1)"
 
 bin=$work/bin/$tool
 log=$work/logs/build.log
 printf '  build      %-22s ' macos-arm64
 rt_load "$work/db" "$log" macos-arm64
-"$bloody" --db "$db" build --target arm64-apple-darwin "$entry" -o "$bin" \
+"$bdc" --db "$db" build --target arm64-apple-darwin "$entry" -o "$bin" \
     >> "$log" 2>&1 || {
     printf 'FAILED\n'
     tail -n 20 "$log" >&2

@@ -79,7 +79,7 @@ bdc build bench.ui.main -o /tmp/ui-bench
 
 # Run through the unified benchmark runner
 bdc-dev bench-run --dry-run --suite ui
-bdc-dev bench-run --suite ui --blood bdc --out bench/out/ui.json
+bdc-dev bench-run --suite ui --bdc bdc --out bench/out/ui.json
 ```
 
 ### Inspecting shard counts and out-of-line tiny leaf calls

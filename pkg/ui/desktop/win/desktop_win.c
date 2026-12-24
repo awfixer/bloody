@@ -4,7 +4,7 @@
 // - Clipboard CF_HDROP (DROPFILES) and PNG read/write
 // - Generation-checked, SRWLOCK-guarded 64-slot result token table
 // - Taskbar badges and toast notifications validate inputs and return
-//   BLOOD_DESKTOP_ERR_UNSUPPORTED (require a host HWND / AppUserModelID / TrayHost).
+//   BLOODY_DESKTOP_ERR_UNSUPPORTED (require a host HWND / AppUserModelID / TrayHost).
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -165,33 +165,33 @@ static int32_t desktop_utf8_to_wide_opt(
 ) {
     *out_wide = NULL;
     if (out_wlen != NULL) *out_wlen = 0u;
-    if (len == 0u) return BLOOD_DESKTOP_OK;
+    if (len == 0u) return BLOODY_DESKTOP_OK;
     if (ptr == NULL || len > max_len || len > (uint64_t)SIZE_MAX || len > (uint64_t)INT_MAX) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     if (memchr(ptr, 0, (size_t)len) != NULL) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     int wlen = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)ptr, (int)len, NULL, 0);
     if (wlen <= 0) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     if ((size_t)wlen >= SIZE_MAX / sizeof(wchar_t)) {
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     wchar_t *buf = (wchar_t *)malloc(((size_t)wlen + 1u) * sizeof(wchar_t));
     if (buf == NULL) {
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     int got = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)ptr, (int)len, buf, wlen);
     if (got != wlen) {
         free(buf);
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     buf[wlen] = L'\0';
     *out_wide = buf;
     if (out_wlen != NULL) *out_wlen = (size_t)wlen;
-    return BLOOD_DESKTOP_OK;
+    return BLOODY_DESKTOP_OK;
 }
 
 static wchar_t *desktop_resolve_full_path_wide(const wchar_t *wpath, size_t *out_wlen) {
@@ -221,21 +221,21 @@ static bool desktop_buf_append_path_wide(desktop_buf_t *b, const wchar_t *wpath,
     if (wpath == NULL || wlen == 0u || wlen > (size_t)INT_MAX) return false;
     if (wmemchr(wpath, L'\0', wlen) != NULL) return false;
     int n = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wpath, (int)wlen, NULL, 0, NULL, NULL);
-    if (n <= 0 || (uint64_t)n > BLOOD_DESKTOP_MAX_INPUT_BYTES) return false;
+    if (n <= 0 || (uint64_t)n > BLOODY_DESKTOP_MAX_INPUT_BYTES) return false;
 
     size_t ulen = (size_t)n;
     size_t sep = (b->len > 0u) ? 1u : 0u;
-    if ((uint64_t)ulen > BLOOD_DESKTOP_MAX_RESULT_BYTES ||
-        (uint64_t)sep > BLOOD_DESKTOP_MAX_RESULT_BYTES - (uint64_t)ulen ||
-        (uint64_t)b->len > BLOOD_DESKTOP_MAX_RESULT_BYTES - (uint64_t)ulen - (uint64_t)sep) {
+    if ((uint64_t)ulen > BLOODY_DESKTOP_MAX_RESULT_BYTES ||
+        (uint64_t)sep > BLOODY_DESKTOP_MAX_RESULT_BYTES - (uint64_t)ulen ||
+        (uint64_t)b->len > BLOODY_DESKTOP_MAX_RESULT_BYTES - (uint64_t)ulen - (uint64_t)sep) {
         return false;
     }
     size_t need = b->len + sep + ulen;
     if (need > b->cap) {
         size_t new_cap = (b->cap == 0u) ? 256u : b->cap;
         while (new_cap < need) {
-            if (new_cap >= (size_t)BLOOD_DESKTOP_MAX_RESULT_BYTES / 2u) {
-                new_cap = (size_t)BLOOD_DESKTOP_MAX_RESULT_BYTES;
+            if (new_cap >= (size_t)BLOODY_DESKTOP_MAX_RESULT_BYTES / 2u) {
+                new_cap = (size_t)BLOODY_DESKTOP_MAX_RESULT_BYTES;
                 break;
             }
             new_cap *= 2u;
@@ -508,7 +508,7 @@ static bool desktop_url_authority_valid(const uint8_t *ptr, size_t auth_start, s
 }
 
 static bool desktop_url_syntax_valid(const uint8_t *ptr, uint64_t len) {
-    if (ptr == NULL || len == 0u || len > BLOOD_DESKTOP_MAX_URL_BYTES || len > (uint64_t)SIZE_MAX) {
+    if (ptr == NULL || len == 0u || len > BLOODY_DESKTOP_MAX_URL_BYTES || len > (uint64_t)SIZE_MAX) {
         return false;
     }
     size_t n = (size_t)len;
@@ -551,22 +551,22 @@ static bool desktop_url_syntax_valid(const uint8_t *ptr, uint64_t len) {
 
 int32_t bloody_ui_desktop_open_url(const uint8_t *url, uint64_t url_len) {
     if (!desktop_url_syntax_valid(url, url_len)) {
-        return BLOOD_DESKTOP_ERR_INVALID_URL;
+        return BLOODY_DESKTOP_ERR_INVALID_URL;
     }
     wchar_t *wurl = NULL;
-    int32_t wrc = desktop_utf8_to_wide_opt(url, url_len, BLOOD_DESKTOP_MAX_URL_BYTES, &wurl, NULL);
-    if (wrc == BLOOD_DESKTOP_ERR_INVALID_ARG) return BLOOD_DESKTOP_ERR_INVALID_URL;
-    if (wrc != BLOOD_DESKTOP_OK || wurl == NULL) return BLOOD_DESKTOP_ERR_FAILED;
+    int32_t wrc = desktop_utf8_to_wide_opt(url, url_len, BLOODY_DESKTOP_MAX_URL_BYTES, &wurl, NULL);
+    if (wrc == BLOODY_DESKTOP_ERR_INVALID_ARG) return BLOODY_DESKTOP_ERR_INVALID_URL;
+    if (wrc != BLOODY_DESKTOP_OK || wurl == NULL) return BLOODY_DESKTOP_ERR_FAILED;
 
     desktop_com_scope_t com = desktop_com_enter();
     if (!com.ok) {
         free(wurl);
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     HINSTANCE res = ShellExecuteW(NULL, L"open", wurl, NULL, NULL, SW_SHOWNORMAL);
     desktop_com_leave(com);
     free(wurl);
-    return ((INT_PTR)res > 32) ? BLOOD_DESKTOP_OK : BLOOD_DESKTOP_ERR_FAILED;
+    return ((INT_PTR)res > 32) ? BLOODY_DESKTOP_OK : BLOODY_DESKTOP_ERR_FAILED;
 }
 
 static bool desktop_win_is_absolute_path(const uint8_t *ptr, uint64_t len) {
@@ -580,16 +580,16 @@ static bool desktop_win_is_absolute_path(const uint8_t *ptr, uint64_t len) {
 
 int32_t bloody_ui_desktop_reveal_file(const uint8_t *path, uint64_t path_len) {
     if (path_len == 0u || !desktop_win_is_absolute_path(path, path_len)) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     wchar_t *wpath = NULL;
     size_t wlen = 0u;
-    int32_t wrc = desktop_utf8_to_wide_opt(path, path_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, &wpath, &wlen);
-    if (wrc != BLOOD_DESKTOP_OK) {
+    int32_t wrc = desktop_utf8_to_wide_opt(path, path_len, BLOODY_DESKTOP_MAX_INPUT_BYTES, &wpath, &wlen);
+    if (wrc != BLOODY_DESKTOP_OK) {
         return wrc;
     }
     if (wpath == NULL) {
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     for (size_t i = 0u; i < wlen; i++) {
         if (wpath[i] == L'/') {
@@ -600,7 +600,7 @@ int32_t bloody_ui_desktop_reveal_file(const uint8_t *path, uint64_t path_len) {
     wchar_t *full = desktop_resolve_full_path_wide(wpath, &full_len);
     free(wpath);
     if (full == NULL) {
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     bool full_is_drive = full_len >= 3u &&
                          ((full[0] >= L'A' && full[0] <= L'Z') ||
@@ -609,23 +609,23 @@ int32_t bloody_ui_desktop_reveal_file(const uint8_t *path, uint64_t path_len) {
                          full[2] == L'\\';
     if (!full_is_drive) {
         free(full);
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     desktop_com_scope_t com = desktop_com_enter();
     if (!com.ok) {
         free(full);
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(full);
     free(full);
     if (pidl == NULL) {
         desktop_com_leave(com);
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     HRESULT hr = SHOpenFolderAndSelectItems(pidl, 0u, NULL, 0u);
     ILFree(pidl);
     desktop_com_leave(com);
-    return SUCCEEDED(hr) ? BLOOD_DESKTOP_OK : BLOOD_DESKTOP_ERR_FAILED;
+    return SUCCEEDED(hr) ? BLOODY_DESKTOP_OK : BLOODY_DESKTOP_ERR_FAILED;
 }
 
 // ---- Extension filter parsing for IFileOpenDialog / IFileSaveDialog ----
@@ -664,12 +664,12 @@ static bool desktop_ext_filters_push_owned(desktop_ext_filters_t *f, wchar_t *s,
 
 static int32_t desktop_parse_extensions_wide(const uint8_t *ptr, uint64_t len, desktop_ext_filters_t *out) {
     memset(out, 0, sizeof(*out));
-    if (len == 0u) return BLOOD_DESKTOP_OK;
-    if (ptr == NULL || len > BLOOD_DESKTOP_MAX_INPUT_BYTES || len > (uint64_t)SIZE_MAX) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    if (len == 0u) return BLOODY_DESKTOP_OK;
+    if (ptr == NULL || len > BLOODY_DESKTOP_MAX_INPUT_BYTES || len > (uint64_t)SIZE_MAX) {
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     size_t n = (size_t)len;
-    if (memchr(ptr, 0, n) != NULL) return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    if (memchr(ptr, 0, n) != NULL) return BLOODY_DESKTOP_ERR_INVALID_ARG;
 
     // Validate all segments up front so invalid UTF-8/bytes always report INVALID_ARG.
     size_t ext_count = 0u;
@@ -680,24 +680,24 @@ static int32_t desktop_parse_extensions_wide(const uint8_t *ptr, uint64_t len, d
             end++;
         }
         size_t seg_len = end - start;
-        if (seg_len == 0u) return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        if (seg_len == 0u) return BLOODY_DESKTOP_ERR_INVALID_ARG;
         for (size_t i = start; i < end; i++) {
             uint8_t b = ptr[i];
             if (b <= 0x20u || b == 0x7fu || b == (uint8_t)'.' ||
                 b == (uint8_t)'/' || b == (uint8_t)'\\' ||
                 b == (uint8_t)';' || b == (uint8_t)'*' || b == (uint8_t)'?') {
-                return BLOOD_DESKTOP_ERR_INVALID_ARG;
+                return BLOODY_DESKTOP_ERR_INVALID_ARG;
             }
         }
-        if (!desktop_validate_utf8_no_nul(ptr + start, (uint64_t)seg_len, BLOOD_DESKTOP_MAX_INPUT_BYTES)) {
-            return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        if (!desktop_validate_utf8_no_nul(ptr + start, (uint64_t)seg_len, BLOODY_DESKTOP_MAX_INPUT_BYTES)) {
+            return BLOODY_DESKTOP_ERR_INVALID_ARG;
         }
         ext_count++;
         if (end == n) break;
         start = end + 1u;
     }
     if (ext_count == 0u || ext_count > (size_t)(UINT_MAX - 1u)) {
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
 
     size_t owned_cap = 0u;
@@ -711,25 +711,25 @@ static int32_t desktop_parse_extensions_wide(const uint8_t *ptr, uint64_t len, d
         }
         wchar_t *wext = NULL;
         size_t wlen = 0u;
-        int32_t rc = desktop_utf8_to_wide_opt(ptr + start, (uint64_t)(end - start), BLOOD_DESKTOP_MAX_INPUT_BYTES, &wext, &wlen);
-        if (rc != BLOOD_DESKTOP_OK || wext == NULL) {
+        int32_t rc = desktop_utf8_to_wide_opt(ptr + start, (uint64_t)(end - start), BLOODY_DESKTOP_MAX_INPUT_BYTES, &wext, &wlen);
+        if (rc != BLOODY_DESKTOP_OK || wext == NULL) {
             free(wext);
             free(combined.data);
             desktop_ext_filters_free(out);
-            return (rc == BLOOD_DESKTOP_ERR_INVALID_ARG) ? rc : BLOOD_DESKTOP_ERR_FAILED;
+            return (rc == BLOODY_DESKTOP_ERR_INVALID_ARG) ? rc : BLOODY_DESKTOP_ERR_FAILED;
         }
         if (wlen > (SIZE_MAX / sizeof(wchar_t)) - 3u) {
             free(wext);
             free(combined.data);
             desktop_ext_filters_free(out);
-            return BLOOD_DESKTOP_ERR_FAILED;
+            return BLOODY_DESKTOP_ERR_FAILED;
         }
         wchar_t *pat = (wchar_t *)malloc((wlen + 3u) * sizeof(wchar_t));
         if (pat == NULL) {
             free(wext);
             free(combined.data);
             desktop_ext_filters_free(out);
-            return BLOOD_DESKTOP_ERR_FAILED;
+            return BLOODY_DESKTOP_ERR_FAILED;
         }
         pat[0] = L'*';
         pat[1] = L'.';
@@ -743,7 +743,7 @@ static int32_t desktop_parse_extensions_wide(const uint8_t *ptr, uint64_t len, d
             free(pat);
             free(combined.data);
             desktop_ext_filters_free(out);
-            return BLOOD_DESKTOP_ERR_FAILED;
+            return BLOODY_DESKTOP_ERR_FAILED;
         }
         if (ext_count > 1u) {
             if (idx > 0u) {
@@ -751,13 +751,13 @@ static int32_t desktop_parse_extensions_wide(const uint8_t *ptr, uint64_t len, d
                 if (!desktop_wbuf_append(&combined, &semi, 1u)) {
                     free(combined.data);
                     desktop_ext_filters_free(out);
-                    return BLOOD_DESKTOP_ERR_FAILED;
+                    return BLOODY_DESKTOP_ERR_FAILED;
                 }
             }
             if (!desktop_wbuf_append(&combined, pat, wlen + 2u)) {
                 free(combined.data);
                 desktop_ext_filters_free(out);
-                return BLOOD_DESKTOP_ERR_FAILED;
+                return BLOODY_DESKTOP_ERR_FAILED;
             }
         }
         idx++;
@@ -770,7 +770,7 @@ static int32_t desktop_parse_extensions_wide(const uint8_t *ptr, uint64_t len, d
     if (out->specs == NULL) {
         free(combined.data);
         desktop_ext_filters_free(out);
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     if (ext_count == 1u) {
         out->specs[0].pszName = out->owned[0];
@@ -781,7 +781,7 @@ static int32_t desktop_parse_extensions_wide(const uint8_t *ptr, uint64_t len, d
             !desktop_ext_filters_push_owned(out, combined.data, &owned_cap)) {
             free(combined.data);
             desktop_ext_filters_free(out);
-            return BLOOD_DESKTOP_ERR_FAILED;
+            return BLOODY_DESKTOP_ERR_FAILED;
         }
         wchar_t *all_spec = combined.data;
         combined.data = NULL;
@@ -794,7 +794,7 @@ static int32_t desktop_parse_extensions_wide(const uint8_t *ptr, uint64_t len, d
     }
     free(combined.data);
     out->count = (UINT)spec_count;
-    return BLOOD_DESKTOP_OK;
+    return BLOODY_DESKTOP_OK;
 }
 
 static IShellItem *desktop_shell_item_for_dir(const wchar_t *wdir) {
@@ -820,38 +820,38 @@ int32_t bloody_ui_desktop_open_files(
     uint64_t *out_len
 ) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     *out_token = 0u;
     *out_len = 0u;
-    if ((flags & ~(BLOOD_DESKTOP_OPEN_FILES | BLOOD_DESKTOP_OPEN_DIRS | BLOOD_DESKTOP_OPEN_MULTI)) != 0u) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    if ((flags & ~(BLOODY_DESKTOP_OPEN_FILES | BLOODY_DESKTOP_OPEN_DIRS | BLOODY_DESKTOP_OPEN_MULTI)) != 0u) {
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
-    if ((flags & (BLOOD_DESKTOP_OPEN_FILES | BLOOD_DESKTOP_OPEN_DIRS)) == 0u) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    if ((flags & (BLOODY_DESKTOP_OPEN_FILES | BLOODY_DESKTOP_OPEN_DIRS)) == 0u) {
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
 
     wchar_t *wtitle = NULL;
     wchar_t *wprompt = NULL;
     wchar_t *wdir = NULL;
     desktop_ext_filters_t filters = { 0 };
-    int32_t status = BLOOD_DESKTOP_ERR_FAILED;
+    int32_t status = BLOODY_DESKTOP_ERR_FAILED;
 
-    int32_t rc = desktop_utf8_to_wide_opt(title, title_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, &wtitle, NULL);
-    if (rc != BLOOD_DESKTOP_OK) { status = rc; goto cleanup_args; }
-    rc = desktop_utf8_to_wide_opt(prompt, prompt_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, &wprompt, NULL);
-    if (rc != BLOOD_DESKTOP_OK) { status = rc; goto cleanup_args; }
-    rc = desktop_utf8_to_wide_opt(dir, dir_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, &wdir, NULL);
-    if (rc != BLOOD_DESKTOP_OK) { status = rc; goto cleanup_args; }
+    int32_t rc = desktop_utf8_to_wide_opt(title, title_len, BLOODY_DESKTOP_MAX_INPUT_BYTES, &wtitle, NULL);
+    if (rc != BLOODY_DESKTOP_OK) { status = rc; goto cleanup_args; }
+    rc = desktop_utf8_to_wide_opt(prompt, prompt_len, BLOODY_DESKTOP_MAX_INPUT_BYTES, &wprompt, NULL);
+    if (rc != BLOODY_DESKTOP_OK) { status = rc; goto cleanup_args; }
+    rc = desktop_utf8_to_wide_opt(dir, dir_len, BLOODY_DESKTOP_MAX_INPUT_BYTES, &wdir, NULL);
+    if (rc != BLOODY_DESKTOP_OK) { status = rc; goto cleanup_args; }
     rc = desktop_parse_extensions_wide(exts_nl, exts_nl_len, &filters);
-    if (rc != BLOOD_DESKTOP_OK) { status = rc; goto cleanup_args; }
+    if (rc != BLOODY_DESKTOP_OK) { status = rc; goto cleanup_args; }
 
     // IFileOpenDialog cannot select both files and folders in one modal dialog;
     // return Unsupported before initializing COM rather than dropping directories.
-    bool want_files = (flags & BLOOD_DESKTOP_OPEN_FILES) != 0u;
-    bool want_dirs = (flags & BLOOD_DESKTOP_OPEN_DIRS) != 0u;
+    bool want_files = (flags & BLOODY_DESKTOP_OPEN_FILES) != 0u;
+    bool want_dirs = (flags & BLOODY_DESKTOP_OPEN_DIRS) != 0u;
     if (want_files && want_dirs) {
-        status = BLOOD_DESKTOP_ERR_UNSUPPORTED;
+        status = BLOODY_DESKTOP_ERR_UNSUPPORTED;
         goto cleanup_args;
     }
 
@@ -875,7 +875,7 @@ int32_t bloody_ui_desktop_open_files(
     } else {
         opts |= FOS_FILEMUSTEXIST;
     }
-    if ((flags & BLOOD_DESKTOP_OPEN_MULTI) != 0u) {
+    if ((flags & BLOODY_DESKTOP_OPEN_MULTI) != 0u) {
         opts |= FOS_ALLOWMULTISELECT;
     }
     if (FAILED(IFileOpenDialog_SetOptions(dlg, opts))) goto cleanup_com;
@@ -894,7 +894,7 @@ int32_t bloody_ui_desktop_open_files(
 
     hr = IFileOpenDialog_Show(dlg, NULL);
     if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
-        status = BLOOD_DESKTOP_CANCELLED;
+        status = BLOODY_DESKTOP_CANCELLED;
         goto cleanup_com;
     }
     if (FAILED(hr)) goto cleanup_com;
@@ -918,9 +918,9 @@ int32_t bloody_ui_desktop_open_files(
         if (!ok) goto cleanup_com;
     }
 
-    if (desktop_slot_store_owned(encoded.data, encoded.len, BLOOD_DESKTOP_MAX_RESULT_BYTES, out_token, out_len)) {
+    if (desktop_slot_store_owned(encoded.data, encoded.len, BLOODY_DESKTOP_MAX_RESULT_BYTES, out_token, out_len)) {
         encoded.data = NULL;
-        status = BLOOD_DESKTOP_OK;
+        status = BLOODY_DESKTOP_OK;
     } else {
         encoded.data = NULL;
     }
@@ -948,7 +948,7 @@ int32_t bloody_ui_desktop_save_file(
     uint64_t *out_len
 ) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     *out_token = 0u;
     *out_len = 0u;
@@ -958,18 +958,18 @@ int32_t bloody_ui_desktop_save_file(
     wchar_t *wdir = NULL;
     wchar_t *wname = NULL;
     desktop_ext_filters_t filters = { 0 };
-    int32_t status = BLOOD_DESKTOP_ERR_FAILED;
+    int32_t status = BLOODY_DESKTOP_ERR_FAILED;
 
-    int32_t rc = desktop_utf8_to_wide_opt(title, title_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, &wtitle, NULL);
-    if (rc != BLOOD_DESKTOP_OK) { status = rc; goto cleanup_args; }
-    rc = desktop_utf8_to_wide_opt(prompt, prompt_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, &wprompt, NULL);
-    if (rc != BLOOD_DESKTOP_OK) { status = rc; goto cleanup_args; }
-    rc = desktop_utf8_to_wide_opt(dir, dir_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, &wdir, NULL);
-    if (rc != BLOOD_DESKTOP_OK) { status = rc; goto cleanup_args; }
-    rc = desktop_utf8_to_wide_opt(default_name, default_name_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, &wname, NULL);
-    if (rc != BLOOD_DESKTOP_OK) { status = rc; goto cleanup_args; }
+    int32_t rc = desktop_utf8_to_wide_opt(title, title_len, BLOODY_DESKTOP_MAX_INPUT_BYTES, &wtitle, NULL);
+    if (rc != BLOODY_DESKTOP_OK) { status = rc; goto cleanup_args; }
+    rc = desktop_utf8_to_wide_opt(prompt, prompt_len, BLOODY_DESKTOP_MAX_INPUT_BYTES, &wprompt, NULL);
+    if (rc != BLOODY_DESKTOP_OK) { status = rc; goto cleanup_args; }
+    rc = desktop_utf8_to_wide_opt(dir, dir_len, BLOODY_DESKTOP_MAX_INPUT_BYTES, &wdir, NULL);
+    if (rc != BLOODY_DESKTOP_OK) { status = rc; goto cleanup_args; }
+    rc = desktop_utf8_to_wide_opt(default_name, default_name_len, BLOODY_DESKTOP_MAX_INPUT_BYTES, &wname, NULL);
+    if (rc != BLOODY_DESKTOP_OK) { status = rc; goto cleanup_args; }
     rc = desktop_parse_extensions_wide(exts_nl, exts_nl_len, &filters);
-    if (rc != BLOOD_DESKTOP_OK) { status = rc; goto cleanup_args; }
+    if (rc != BLOODY_DESKTOP_OK) { status = rc; goto cleanup_args; }
 
     desktop_com_scope_t com = desktop_com_enter();
     if (!com.ok) goto cleanup_args;
@@ -1005,7 +1005,7 @@ int32_t bloody_ui_desktop_save_file(
 
     hr = IFileSaveDialog_Show(dlg, NULL);
     if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
-        status = BLOOD_DESKTOP_CANCELLED;
+        status = BLOODY_DESKTOP_CANCELLED;
         goto cleanup_com;
     }
     if (FAILED(hr)) goto cleanup_com;
@@ -1022,9 +1022,9 @@ int32_t bloody_ui_desktop_save_file(
     CoTaskMemFree(wpath);
     if (!ok) goto cleanup_com;
 
-    if (desktop_slot_store_owned(encoded.data, encoded.len, BLOOD_DESKTOP_MAX_RESULT_BYTES, out_token, out_len)) {
+    if (desktop_slot_store_owned(encoded.data, encoded.len, BLOODY_DESKTOP_MAX_RESULT_BYTES, out_token, out_len)) {
         encoded.data = NULL;
-        status = BLOOD_DESKTOP_OK;
+        status = BLOODY_DESKTOP_OK;
     } else {
         encoded.data = NULL;
     }
@@ -1050,12 +1050,12 @@ static int32_t desktop_parse_dropfiles_wide(const uint8_t *payload, size_t avail
     size_t pos = 0u;
     wchar_t *scratch = NULL;
     size_t scratch_cap = 0u;
-    int32_t rc = BLOOD_DESKTOP_OK;
+    int32_t rc = BLOODY_DESKTOP_OK;
     while (pos < wavail) {
         size_t start = pos;
         size_t limit = wavail - start;
-        if (limit > (size_t)BLOOD_DESKTOP_MAX_INPUT_BYTES + 1u) {
-            limit = (size_t)BLOOD_DESKTOP_MAX_INPUT_BYTES + 1u;
+        if (limit > (size_t)BLOODY_DESKTOP_MAX_INPUT_BYTES + 1u) {
+            limit = (size_t)BLOODY_DESKTOP_MAX_INPUT_BYTES + 1u;
         }
         size_t wlen = 0u;
         bool found_nul = false;
@@ -1070,17 +1070,17 @@ static int32_t desktop_parse_dropfiles_wide(const uint8_t *payload, size_t avail
         }
         if (wlen == 0u) break;
         if (!found_nul) {
-            rc = BLOOD_DESKTOP_ERR_FAILED;
+            rc = BLOODY_DESKTOP_ERR_FAILED;
             break;
         }
         if (wlen > scratch_cap) {
             if (wlen > SIZE_MAX / sizeof(wchar_t)) {
-                rc = BLOOD_DESKTOP_ERR_FAILED;
+                rc = BLOODY_DESKTOP_ERR_FAILED;
                 break;
             }
             wchar_t *next = (wchar_t *)realloc(scratch, wlen * sizeof(wchar_t));
             if (next == NULL) {
-                rc = BLOOD_DESKTOP_ERR_FAILED;
+                rc = BLOODY_DESKTOP_ERR_FAILED;
                 break;
             }
             scratch = next;
@@ -1088,7 +1088,7 @@ static int32_t desktop_parse_dropfiles_wide(const uint8_t *payload, size_t avail
         }
         memcpy(scratch, payload + start * sizeof(wchar_t), wlen * sizeof(wchar_t));
         if (!desktop_buf_append_path_wide(out, scratch, wlen)) {
-            rc = BLOOD_DESKTOP_ERR_FAILED;
+            rc = BLOODY_DESKTOP_ERR_FAILED;
             break;
         }
         pos = start + wlen + 1u;
@@ -1101,42 +1101,42 @@ static int32_t desktop_parse_dropfiles_ansi(const uint8_t *payload, size_t avail
     size_t pos = 0u;
     while (pos < avail) {
         size_t limit = avail - pos;
-        if (limit > (size_t)BLOOD_DESKTOP_MAX_INPUT_BYTES + 1u) {
-            limit = (size_t)BLOOD_DESKTOP_MAX_INPUT_BYTES + 1u;
+        if (limit > (size_t)BLOODY_DESKTOP_MAX_INPUT_BYTES + 1u) {
+            limit = (size_t)BLOODY_DESKTOP_MAX_INPUT_BYTES + 1u;
         }
         const uint8_t *nul = (const uint8_t *)memchr(payload + pos, 0, limit);
-        if (nul == NULL) return BLOOD_DESKTOP_ERR_FAILED;
+        if (nul == NULL) return BLOODY_DESKTOP_ERR_FAILED;
         size_t slen = (size_t)(nul - (payload + pos));
         if (slen == 0u) break;
-        if (slen > (size_t)INT_MAX) return BLOOD_DESKTOP_ERR_FAILED;
+        if (slen > (size_t)INT_MAX) return BLOODY_DESKTOP_ERR_FAILED;
         int wlen = MultiByteToWideChar(CP_ACP, MB_ERR_INVALID_CHARS, (const char *)(payload + pos), (int)slen, NULL, 0);
-        if (wlen <= 0 || (size_t)wlen > SIZE_MAX / sizeof(wchar_t)) return BLOOD_DESKTOP_ERR_FAILED;
+        if (wlen <= 0 || (size_t)wlen > SIZE_MAX / sizeof(wchar_t)) return BLOODY_DESKTOP_ERR_FAILED;
         wchar_t *wbuf = (wchar_t *)malloc((size_t)wlen * sizeof(wchar_t));
-        if (wbuf == NULL) return BLOOD_DESKTOP_ERR_FAILED;
+        if (wbuf == NULL) return BLOODY_DESKTOP_ERR_FAILED;
         int got = MultiByteToWideChar(CP_ACP, MB_ERR_INVALID_CHARS, (const char *)(payload + pos), (int)slen, wbuf, wlen);
         bool ok = (got == wlen) && desktop_buf_append_path_wide(out, wbuf, (size_t)wlen);
         free(wbuf);
-        if (!ok) return BLOOD_DESKTOP_ERR_FAILED;
+        if (!ok) return BLOODY_DESKTOP_ERR_FAILED;
         pos += slen + 1u;
     }
-    return BLOOD_DESKTOP_OK;
+    return BLOODY_DESKTOP_OK;
 }
 
 int32_t bloody_ui_desktop_clipboard_read_files(uint64_t *out_token, uint64_t *out_len) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     *out_token = 0u;
     *out_len = 0u;
-    if (!OpenClipboard(NULL)) return BLOOD_DESKTOP_ERR_FAILED;
+    if (!OpenClipboard(NULL)) return BLOODY_DESKTOP_ERR_FAILED;
 
     HANDLE hdrop = GetClipboardData(CF_HDROP);
     if (hdrop == NULL) {
         CloseClipboard();
-        return BLOOD_DESKTOP_OK;
+        return BLOODY_DESKTOP_OK;
     }
 
-    int32_t status = BLOOD_DESKTOP_ERR_FAILED;
+    int32_t status = BLOODY_DESKTOP_ERR_FAILED;
     desktop_buf_t encoded = { 0 };
     SIZE_T gsize = GlobalSize(hdrop);
     if (gsize >= sizeof(DROPFILES)) {
@@ -1156,14 +1156,14 @@ int32_t bloody_ui_desktop_clipboard_read_files(uint64_t *out_token, uint64_t *ou
     }
     CloseClipboard();
 
-    if (status != BLOOD_DESKTOP_OK) {
+    if (status != BLOODY_DESKTOP_OK) {
         free(encoded.data);
         return status;
     }
-    if (!desktop_slot_store_owned(encoded.data, encoded.len, BLOOD_DESKTOP_MAX_RESULT_BYTES, out_token, out_len)) {
-        return BLOOD_DESKTOP_ERR_FAILED;
+    if (!desktop_slot_store_owned(encoded.data, encoded.len, BLOODY_DESKTOP_MAX_RESULT_BYTES, out_token, out_len)) {
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
-    return BLOOD_DESKTOP_OK;
+    return BLOODY_DESKTOP_OK;
 }
 
 // EmptyClipboard requires a non-NULL clipboard owner HWND for SetClipboardData to succeed.
@@ -1172,12 +1172,12 @@ static int32_t desktop_clipboard_write_hmem(UINT fmt, HGLOBAL hmem) {
     HWND owner = CreateWindowExW(0u, L"STATIC", L"", 0u, 0, 0, 0, 0, HWND_MESSAGE, NULL, NULL, NULL);
     if (owner == NULL) {
         GlobalFree(hmem);
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
-    int32_t status = BLOOD_DESKTOP_ERR_FAILED;
+    int32_t status = BLOODY_DESKTOP_ERR_FAILED;
     if (OpenClipboard(owner)) {
         if (EmptyClipboard() && SetClipboardData(fmt, hmem) != NULL) {
-            status = BLOOD_DESKTOP_OK;
+            status = BLOODY_DESKTOP_OK;
         } else {
             GlobalFree(hmem);
         }
@@ -1191,8 +1191,8 @@ static int32_t desktop_clipboard_write_hmem(UINT fmt, HGLOBAL hmem) {
 
 int32_t bloody_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64_t paths_nul_len) {
     if (paths_nul == NULL || paths_nul_len == 0u ||
-        paths_nul_len > BLOOD_DESKTOP_MAX_RESULT_BYTES || paths_nul_len > (uint64_t)SIZE_MAX) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        paths_nul_len > BLOODY_DESKTOP_MAX_RESULT_BYTES || paths_nul_len > (uint64_t)SIZE_MAX) {
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     size_t n = (size_t)paths_nul_len;
 
@@ -1202,11 +1202,11 @@ int32_t bloody_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64
         const uint8_t *nul = (start < n) ? (const uint8_t *)memchr(paths_nul + start, 0, n - start) : NULL;
         size_t end = (nul != NULL) ? (size_t)(nul - paths_nul) : n;
         size_t seg_len = end - start;
-        if (seg_len == 0u || (uint64_t)seg_len > BLOOD_DESKTOP_MAX_INPUT_BYTES) {
-            return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        if (seg_len == 0u || (uint64_t)seg_len > BLOODY_DESKTOP_MAX_INPUT_BYTES) {
+            return BLOODY_DESKTOP_ERR_INVALID_ARG;
         }
-        if (!desktop_validate_utf8_no_nul(paths_nul + start, (uint64_t)seg_len, BLOOD_DESKTOP_MAX_INPUT_BYTES)) {
-            return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        if (!desktop_validate_utf8_no_nul(paths_nul + start, (uint64_t)seg_len, BLOODY_DESKTOP_MAX_INPUT_BYTES)) {
+            return BLOODY_DESKTOP_ERR_INVALID_ARG;
         }
         if (end == n) break;
         start = end + 1u;
@@ -1218,11 +1218,11 @@ int32_t bloody_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64
         const uint8_t *nul = (start < n) ? (const uint8_t *)memchr(paths_nul + start, 0, n - start) : NULL;
         size_t end = (nul != NULL) ? (size_t)(nul - paths_nul) : n;
         wchar_t *wraw = NULL;
-        int32_t rc = desktop_utf8_to_wide_opt(paths_nul + start, (uint64_t)(end - start), BLOOD_DESKTOP_MAX_INPUT_BYTES, &wraw, NULL);
-        if (rc != BLOOD_DESKTOP_OK || wraw == NULL) {
+        int32_t rc = desktop_utf8_to_wide_opt(paths_nul + start, (uint64_t)(end - start), BLOODY_DESKTOP_MAX_INPUT_BYTES, &wraw, NULL);
+        if (rc != BLOODY_DESKTOP_OK || wraw == NULL) {
             free(wraw);
             free(wbuf.data);
-            return (rc == BLOOD_DESKTOP_ERR_INVALID_ARG) ? rc : BLOOD_DESKTOP_ERR_FAILED;
+            return (rc == BLOODY_DESKTOP_ERR_INVALID_ARG) ? rc : BLOODY_DESKTOP_ERR_FAILED;
         }
         size_t rlen = 0u;
         wchar_t *wfull = desktop_resolve_full_path_wide(wraw, &rlen);
@@ -1230,7 +1230,7 @@ int32_t bloody_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64
         if (wfull == NULL || rlen == 0u || !desktop_wbuf_append(&wbuf, wfull, rlen + 1u)) {
             free(wfull);
             free(wbuf.data);
-            return BLOOD_DESKTOP_ERR_FAILED;
+            return BLOODY_DESKTOP_ERR_FAILED;
         }
         free(wfull);
         if (end == n) break;
@@ -1240,24 +1240,24 @@ int32_t bloody_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64
     if (!desktop_wbuf_append(&wbuf, &tail_nul, 1u) ||
         wbuf.len > SIZE_MAX / sizeof(wchar_t)) {
         free(wbuf.data);
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     size_t wbytes = wbuf.len * sizeof(wchar_t);
     if (sizeof(DROPFILES) > SIZE_MAX - wbytes) {
         free(wbuf.data);
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
 
     HGLOBAL hmem = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, (SIZE_T)(sizeof(DROPFILES) + wbytes));
     if (hmem == NULL) {
         free(wbuf.data);
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     uint8_t *dst = (uint8_t *)GlobalLock(hmem);
     if (dst == NULL) {
         GlobalFree(hmem);
         free(wbuf.data);
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     DROPFILES df = { 0 };
     df.pFiles = (DWORD)sizeof(DROPFILES);
@@ -1272,63 +1272,63 @@ int32_t bloody_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64
 
 int32_t bloody_ui_desktop_clipboard_read_png(uint64_t *out_token, uint64_t *out_len) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     *out_token = 0u;
     *out_len = 0u;
     UINT fmt = RegisterClipboardFormatW(L"PNG");
-    if (fmt == 0u) return BLOOD_DESKTOP_ERR_FAILED;
-    if (!OpenClipboard(NULL)) return BLOOD_DESKTOP_ERR_FAILED;
+    if (fmt == 0u) return BLOODY_DESKTOP_ERR_FAILED;
+    if (!OpenClipboard(NULL)) return BLOODY_DESKTOP_ERR_FAILED;
 
     HANDLE hdata = GetClipboardData(fmt);
     if (hdata == NULL) {
         CloseClipboard();
-        return BLOOD_DESKTOP_OK;
+        return BLOODY_DESKTOP_OK;
     }
     SIZE_T gsize = GlobalSize(hdata);
     if (gsize == 0u) {
         CloseClipboard();
-        return BLOOD_DESKTOP_OK;
+        return BLOODY_DESKTOP_OK;
     }
-    if ((uint64_t)gsize > BLOOD_DESKTOP_MAX_CLIPBOARD_PNG_BYTES) {
+    if ((uint64_t)gsize > BLOODY_DESKTOP_MAX_CLIPBOARD_PNG_BYTES) {
         CloseClipboard();
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     const void *src = GlobalLock(hdata);
     if (src == NULL) {
         CloseClipboard();
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     uint8_t *copy = (uint8_t *)malloc((size_t)gsize);
     if (copy == NULL) {
         GlobalUnlock(hdata);
         CloseClipboard();
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     memcpy(copy, src, (size_t)gsize);
     GlobalUnlock(hdata);
     CloseClipboard();
 
-    if (!desktop_slot_store_owned(copy, (size_t)gsize, BLOOD_DESKTOP_MAX_CLIPBOARD_PNG_BYTES, out_token, out_len)) {
-        return BLOOD_DESKTOP_ERR_FAILED;
+    if (!desktop_slot_store_owned(copy, (size_t)gsize, BLOODY_DESKTOP_MAX_CLIPBOARD_PNG_BYTES, out_token, out_len)) {
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
-    return BLOOD_DESKTOP_OK;
+    return BLOODY_DESKTOP_OK;
 }
 
 int32_t bloody_ui_desktop_clipboard_write_png(const uint8_t *png, uint64_t png_len) {
     if (png == NULL || png_len == 0u ||
-        png_len > BLOOD_DESKTOP_MAX_CLIPBOARD_PNG_BYTES || png_len > (uint64_t)SIZE_MAX) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        png_len > BLOODY_DESKTOP_MAX_CLIPBOARD_PNG_BYTES || png_len > (uint64_t)SIZE_MAX) {
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     UINT fmt = RegisterClipboardFormatW(L"PNG");
-    if (fmt == 0u) return BLOOD_DESKTOP_ERR_FAILED;
+    if (fmt == 0u) return BLOODY_DESKTOP_ERR_FAILED;
 
     HGLOBAL hmem = GlobalAlloc(GMEM_MOVEABLE, (SIZE_T)png_len);
-    if (hmem == NULL) return BLOOD_DESKTOP_ERR_FAILED;
+    if (hmem == NULL) return BLOODY_DESKTOP_ERR_FAILED;
     void *dst = GlobalLock(hmem);
     if (dst == NULL) {
         GlobalFree(hmem);
-        return BLOOD_DESKTOP_ERR_FAILED;
+        return BLOODY_DESKTOP_ERR_FAILED;
     }
     memcpy(dst, png, (size_t)png_len);
     GlobalUnlock(hmem);
@@ -1339,12 +1339,12 @@ int32_t bloody_ui_desktop_clipboard_write_png(const uint8_t *png, uint64_t png_l
 // ---- Unsupported desktop integrations ----
 
 int32_t bloody_ui_desktop_set_dock_badge(uint32_t has_label, const uint8_t *label, uint64_t label_len) {
-    if (has_label == 0u && label_len != 0u) return BLOOD_DESKTOP_ERR_INVALID_ARG;
-    if (has_label != 0u && !desktop_validate_utf8_no_nul(label, label_len, BLOOD_DESKTOP_MAX_INPUT_BYTES)) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    if (has_label == 0u && label_len != 0u) return BLOODY_DESKTOP_ERR_INVALID_ARG;
+    if (has_label != 0u && !desktop_validate_utf8_no_nul(label, label_len, BLOODY_DESKTOP_MAX_INPUT_BYTES)) {
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     // Taskbar overlay badges (ITaskbarList3::SetOverlayIcon) require a host HWND / TrayHost.
-    return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    return BLOODY_DESKTOP_ERR_UNSUPPORTED;
 }
 
 int32_t bloody_ui_desktop_notify(
@@ -1353,37 +1353,37 @@ int32_t bloody_ui_desktop_notify(
     uint32_t has_subtitle, const uint8_t *subtitle, uint64_t subtitle_len,
     uint32_t has_identifier, const uint8_t *identifier, uint64_t identifier_len
 ) {
-    if (has_subtitle == 0u && subtitle_len != 0u) return BLOOD_DESKTOP_ERR_INVALID_ARG;
-    if (has_identifier == 0u && identifier_len != 0u) return BLOOD_DESKTOP_ERR_INVALID_ARG;
-    if (has_identifier != 0u && identifier_len == 0u) return BLOOD_DESKTOP_ERR_INVALID_ARG;
-    if (!desktop_validate_utf8_no_nul(title, title_len, BLOOD_DESKTOP_MAX_INPUT_BYTES) ||
-        !desktop_validate_utf8_no_nul(body, body_len, BLOOD_DESKTOP_MAX_INPUT_BYTES)) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    if (has_subtitle == 0u && subtitle_len != 0u) return BLOODY_DESKTOP_ERR_INVALID_ARG;
+    if (has_identifier == 0u && identifier_len != 0u) return BLOODY_DESKTOP_ERR_INVALID_ARG;
+    if (has_identifier != 0u && identifier_len == 0u) return BLOODY_DESKTOP_ERR_INVALID_ARG;
+    if (!desktop_validate_utf8_no_nul(title, title_len, BLOODY_DESKTOP_MAX_INPUT_BYTES) ||
+        !desktop_validate_utf8_no_nul(body, body_len, BLOODY_DESKTOP_MAX_INPUT_BYTES)) {
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
-    if (has_subtitle != 0u && !desktop_validate_utf8_no_nul(subtitle, subtitle_len, BLOOD_DESKTOP_MAX_INPUT_BYTES)) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    if (has_subtitle != 0u && !desktop_validate_utf8_no_nul(subtitle, subtitle_len, BLOODY_DESKTOP_MAX_INPUT_BYTES)) {
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
-    if (has_identifier != 0u && !desktop_validate_utf8_no_nul(identifier, identifier_len, BLOOD_DESKTOP_MAX_INPUT_BYTES)) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    if (has_identifier != 0u && !desktop_validate_utf8_no_nul(identifier, identifier_len, BLOODY_DESKTOP_MAX_INPUT_BYTES)) {
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     // Windows toast notifications require an AppUserModelID and host HWND / TrayHost.
-    return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    return BLOODY_DESKTOP_ERR_UNSUPPORTED;
 }
 
 int32_t bloody_ui_desktop_dismiss_notification(const uint8_t *identifier, uint64_t identifier_len) {
-    if (identifier_len == 0u || !desktop_validate_utf8_no_nul(identifier, identifier_len, BLOOD_DESKTOP_MAX_INPUT_BYTES)) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    if (identifier_len == 0u || !desktop_validate_utf8_no_nul(identifier, identifier_len, BLOODY_DESKTOP_MAX_INPUT_BYTES)) {
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     // Windows toast notifications require an AppUserModelID and host HWND / TrayHost.
-    return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    return BLOODY_DESKTOP_ERR_UNSUPPORTED;
 }
 
 int32_t bloody_ui_desktop_poll_notification_click(uint64_t *out_token, uint64_t *out_len) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) {
-        return BLOOD_DESKTOP_ERR_INVALID_ARG;
+        return BLOODY_DESKTOP_ERR_INVALID_ARG;
     }
     *out_token = 0u;
     *out_len = 0u;
     // Windows toast click activation requires an AppUserModelID and host HWND / TrayHost.
-    return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    return BLOODY_DESKTOP_ERR_UNSUPPORTED;
 }

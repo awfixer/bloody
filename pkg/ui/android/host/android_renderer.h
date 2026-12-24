@@ -81,11 +81,11 @@ typedef struct BloodyAndroidRendererOps {
     void (*set_images)(BloodyAndroidRenderer *r, const struct AndroidImages *images);
 } BloodyAndroidRendererOps;
 
-#ifndef BLOOD_ANDROID_EXPORT
+#ifndef BLOODY_ANDROID_EXPORT
 #if defined(__GNUC__) || defined(__clang__)
-#define BLOOD_ANDROID_EXPORT __attribute__((visibility("default")))
+#define BLOODY_ANDROID_EXPORT __attribute__((visibility("default")))
 #else
-#define BLOOD_ANDROID_EXPORT
+#define BLOODY_ANDROID_EXPORT
 #endif
 #endif
 
@@ -93,7 +93,7 @@ typedef struct BloodyAndroidRendererOps {
 // creations. Must be called before `ANativeActivity_onCreate` for `on_activity_create`
 // to run (e.g. via `bootstrap_android.c` or `JNI_OnLoad`). Pass NULL to revert to the
 // inert headless fallback.
-BLOOD_ANDROID_EXPORT void bloody_android_set_renderer_ops(const BloodyAndroidRendererOps *ops);
+BLOODY_ANDROID_EXPORT void bloody_android_set_renderer_ops(const BloodyAndroidRendererOps *ops);
 
 #ifdef __cplusplus
 }

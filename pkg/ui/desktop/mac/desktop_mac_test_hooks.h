@@ -1,10 +1,10 @@
 /* Internal test-only seams for `pkg/ui_desktop/mac/desktop_mac_tests.m`.
- * Compiled only when `-DBLOOD_UI_DESKTOP_TESTING` is defined; not part of `desktop_abi.h`.
+ * Compiled only when `-DBLOODY_UI_DESKTOP_TESTING` is defined; not part of `desktop_abi.h`.
  */
-#ifndef BLOOD_UI_DESKTOP_MAC_TEST_HOOKS_H
-#define BLOOD_UI_DESKTOP_MAC_TEST_HOOKS_H
+#ifndef BLOODY_UI_DESKTOP_MAC_TEST_HOOKS_H
+#define BLOODY_UI_DESKTOP_MAC_TEST_HOOKS_H
 
-#ifdef BLOOD_UI_DESKTOP_TESTING
+#ifdef BLOODY_UI_DESKTOP_TESTING
 
 #import <Foundation/Foundation.h>
 #include <stdint.h>
@@ -30,6 +30,6 @@ void bloody_ui_desktop_test_set_file_revealer(void (^ _Nullable revealer)(NSURL 
  */
 void bloody_ui_desktop_test_reset(void);
 
-#endif /* BLOOD_UI_DESKTOP_TESTING */
+#endif /* BLOODY_UI_DESKTOP_TESTING */
 
-#endif /* BLOOD_UI_DESKTOP_MAC_TEST_HOOKS_H */
+#endif /* BLOODY_UI_DESKTOP_MAC_TEST_HOOKS_H */

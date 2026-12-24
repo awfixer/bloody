@@ -6,7 +6,7 @@
 #   sh pkg/bsqlite/oracle/acid.sh BSQLITE SQLITE3
 #
 # Environment:
-#   BLOOD  Compiler binary (default: bdc on PATH)
+#   BDC_BIN compiler binary (default: bdc on PATH)
 #   OUT    Optional path to keep the compiled oracle binary
 set -eu
 unset CDPATH
@@ -41,20 +41,20 @@ abspath() {
 BSQLITE=$(abspath "$BSQLITE_ARG")
 SQLITE3=$(abspath "$SQLITE3_ARG")
 
-if [ -z "${BLOOD:-}" ]; then
+if [ -z "${BDC_BIN:-}" ]; then
     if command -v bdc >/dev/null 2>&1; then
-        BLOOD=bdc
+        BDC_BIN=bdc
     else
-        printf 'acid.sh: set BLOOD or put bdc on PATH\n' >&2
+        printf 'acid.sh: set BDC_BIN or put bdc on PATH\n' >&2
         exit 1
     fi
 fi
-case "$BLOOD" in
+case "$BDC_BIN" in
     /*) ;;
-    */*) BLOOD=$(abspath "$BLOOD") ;;
+    */*) BLOOD=$(abspath "$BDC_BIN") ;;
 esac
-if ! command -v "$BLOOD" >/dev/null 2>&1; then
-    printf 'acid.sh: BLOOD compiler not found or not executable: %s\n' "$BLOOD" >&2
+if ! command -v "$BDC_BIN" >/dev/null 2>&1; then
+    printf 'acid.sh: BLOOD compiler not found or not executable: %s\n' "$BDC_BIN" >&2
     exit 1
 fi
 
@@ -83,7 +83,7 @@ cp -R "$SCRIPT_DIR/acid" "$WS/pkg/bsqlite/oracle/acid"
 printf 'Workspace { members: ["std", "pkg/bsqlite/oracle/acid"] }\n' >"$WS/workspace.bd"
 
 cd -- "$WS"
-"$BLOOD" --db "$DB" build --dev bsqlite.acid.main -o "$BIN"
+"$BDC_BIN" --db "$DB" build --dev bsqlite.acid.main -o "$BIN"
 
 cd -- "$CALL_DIR"
 rc=0

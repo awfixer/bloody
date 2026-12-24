@@ -7,7 +7,7 @@ From the Bloody checkout, use a current compiler (`pub` and `@derive(Copy)`),
 `rsync`, and Bun:
 
 ```sh
-BLOOD=/absolute/path/to/bloody tools/ui-preview/build.sh
+BDC_BIN=/absolute/path/to/bdc tools/ui-preview/build.sh
 bun tools/ui-preview/replay.js
 ```
 

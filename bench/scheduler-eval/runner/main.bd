@@ -24,7 +24,7 @@ fn die(msg: str) -> u8 needs { std.sys.Stdio } {
 }
 
 fn print_usage() needs { std.sys.Stdio } {
-    println("usage: scheduler-eval-runner [options]\n  --out FILE          JSON report path, or - for none (default)\n  --bin-dir DIR       build dir outside the repository (default: <tmp>/scheduler-eval-bin)\n  --suite-dir DIR     path to bench/scheduler-eval (default: cwd)\n  --runs N            timed runs per variant and row (default 6; <5 is a smoke test)\n  --warmups N         discarded warmup runs (default 1)\n  --timeout-s S       hard kill timeout in seconds (default 10)\n  --only w1,w5        comma-separated workloads\n  --rust auto|rt|std  Rust flavor (default auto)\n  --blood PATH        bdc compiler (default env BLOOD or bdc)\n  --bdc-wrap CMD    command prefix for bdc invocations\n  --build-only        build only (exit 0 all ok, 3 any unavailable)\n  --skip-build        reuse previously built binaries\n  --list              print rows with CPU budgets and exit")
+    println("usage: scheduler-eval-runner [options]\n  --out FILE          JSON report path, or - for none (default)\n  --bin-dir DIR       build dir outside the repository (default: <tmp>/scheduler-eval-bin)\n  --suite-dir DIR     path to bench/scheduler-eval (default: cwd)\n  --runs N            timed runs per variant and row (default 6; <5 is a smoke test)\n  --warmups N         discarded warmup runs (default 1)\n  --timeout-s S       hard kill timeout in seconds (default 10)\n  --only w1,w5        comma-separated workloads\n  --rust auto|rt|std  Rust flavor (default auto)\n  --bdc PATH        bdc compiler (default env BDC_BIN or bdc)\n  --bdc-wrap CMD    command prefix for bdc invocations\n  --build-only        build only (exit 0 all ok, 3 any unavailable)\n  --skip-build        reuse previously built binaries\n  --list              print rows with CPU budgets and exit")
 }
 
 fn parse_opts(args: Vec<str>) -> Result<Opts, str> needs { std.sys.Env } {
@@ -38,7 +38,7 @@ fn parse_opts(args: Vec<str>) -> Result<Opts, str> needs { std.sys.Env } {
         timeout_s: 10.0,
         only: [],
         rust_mode: "auto",
-        bloody: std.sys.Env.var("BLOOD") ?? "bdc",
+        bdc: std.sys.Env.var("BDC_BIN") ?? "bdc",
         bloody_wrap: std.sys.Env.var("BDC_WRAP") ?? "",
         build_only: false,
         skip_build: false,
@@ -73,7 +73,7 @@ fn parse_opts(args: Vec<str>) -> Result<Opts, str> needs { std.sys.Env } {
             } else if a == "--rust" {
                 if v != "auto" && v != "rt" && v != "std" { return Result.Err("--rust must be auto, rt, or std") }
                 opts.rust_mode = v
-            } else if a == "--blood" { opts.bdc = v }
+            } else if a == "--bdc" { opts.bdc = v }
             else if a == "--bdc-wrap" { opts.bloody_wrap = v }
             else { return Result.Err("unknown option: $a") }
         }
@@ -237,11 +237,11 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Cloc
         let mk_bin: bool = try { std.sys.Fs.make_dir_all(opts.bin_dir)?; true } catch { std.sys.IoError { .. } => false }
         if !mk_bin { return die("cannot create --bin-dir") }
         println("toolchains")
-        let t_blood = build_blood(opts.suite_dir, opts.bin_dir, opts.bdc, opts.bloody_wrap, opts.skip_build, inherited, priv_pairs)
+        let t_bdc = build_blood(opts.suite_dir, opts.bin_dir, opts.bdc, opts.bloody_wrap, opts.skip_build, inherited, priv_pairs)
         let t_go = build_go(opts.suite_dir, opts.bin_dir, opts.skip_build, inherited, priv_pairs)
         let t_rust = build_rust(opts.suite_dir, opts.bin_dir, opts.rust_mode, opts.skip_build, inherited, priv_pairs)
         let t_c = build_c(opts.suite_dir, opts.bin_dir, host.arch, opts.skip_build, inherited, priv_pairs)
-        let tools: Vec<ToolRecord> = [t_blood, t_go, t_rust, t_c]
+        let tools: Vec<ToolRecord> = [t_bdc, t_go, t_rust, t_c]
         let any_missing = false
         let any_purge_err = false
         for t in tools {

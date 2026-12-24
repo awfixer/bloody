@@ -9,7 +9,7 @@
 #   sh bench/bsqlite/native/run.sh build -o OUT
 #
 # Environment:
-#   BLOOD      Compiler binary or name on PATH (default: bdc)
+#   BDC_BIN  compiler binary or name on PATH (default: bdc)
 #   STAGE_DIR  Optional persistent directory holding both ws/ and db/ so a warm
 #              store matches its staged checkout root across repeated runs.
 set -eu
@@ -72,17 +72,17 @@ resolve_path_or_tag() {
     esac
 }
 
-if [ -z "${BLOOD:-}" ]; then
+if [ -z "${BDC_BIN:-}" ]; then
     found=$(command -v bdc || true)
-    [ -n "$found" ] || { printf 'run.sh: set BLOOD or put bdc on PATH\n' >&2; exit 1; }
-    BLOOD=$(resolve_path "$found")
+    [ -n "$found" ] || { printf 'run.sh: set BDC_BIN or put bdc on PATH\n' >&2; exit 1; }
+    BDC_BIN=$(resolve_path "$found")
 else
-    case "$BLOOD" in
-        */*) BLOOD=$(resolve_path "$BLOOD") ;;
+    case "$BDC_BIN" in
+        */*) BDC_BIN=$(resolve_path "$BDC_BIN") ;;
         *)
-            found=$(command -v "$BLOOD" || true)
-            [ -n "$found" ] || { printf 'run.sh: BLOOD command not found: %s\n' "$BLOOD" >&2; exit 1; }
-            BLOOD=$(resolve_path "$found")
+            found=$(command -v "$BDC_BIN" || true)
+            [ -n "$found" ] || { printf 'run.sh: BDC_BIN command not found: %s\n' "$BDC_BIN" >&2; exit 1; }
+            BDC_BIN=$(resolve_path "$found")
             ;;
     esac
 fi
@@ -246,23 +246,23 @@ cd -- "$WS"
 rc=0
 case "$CMD" in
     check)
-        "$BLOOD" --db "$USE_DB" check bench/bsqlite/native/ "$@" || rc=$?
+        "$BDC_BIN" --db "$USE_DB" check bench/bsqlite/native/ "$@" || rc=$?
         ;;
     bench)
-        "$BLOOD" --db "$USE_DB" bench bench/bsqlite/native/bench.bd "$@" || rc=$?
+        "$BDC_BIN" --db "$USE_DB" bench bench/bsqlite/native/bench.bd "$@" || rc=$?
         ;;
     profile)
         if [ "$PASS_RELEASE" -eq 1 ]; then
-            "$BLOOD" --db "$USE_DB" profile bsqlite_bench.main --release "$@" || rc=$?
+            "$BDC_BIN" --db "$USE_DB" profile bsqlite_bench.main --release "$@" || rc=$?
         else
-            "$BLOOD" --db "$USE_DB" profile bsqlite_bench.main "$@" || rc=$?
+            "$BDC_BIN" --db "$USE_DB" profile bsqlite_bench.main "$@" || rc=$?
         fi
         ;;
     build)
         if [ "$PASS_RELEASE" -eq 1 ]; then
-            "$BLOOD" --db "$USE_DB" build --release bsqlite_bench.main "$@" || rc=$?
+            "$BDC_BIN" --db "$USE_DB" build --release bsqlite_bench.main "$@" || rc=$?
         else
-            "$BLOOD" --db "$USE_DB" build bsqlite_bench.main "$@" || rc=$?
+            "$BDC_BIN" --db "$USE_DB" build bsqlite_bench.main "$@" || rc=$?
         fi
         ;;
 esac

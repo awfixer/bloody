@@ -298,23 +298,23 @@ expect_ok_grep "stale row in private ratchet warns" "warn stale folder-shape rat
 #     backwards-compatible, bare legacy/shim, and test files (except production test runners).
 new_repo
 mkdir -p "$repo/pkg/foo" "$repo/compiler/drive" "$repo/pkg/brotli"
-cat > "$repo/pkg/foo/ok.bd" <<'BLOOD'
+cat > "$repo/pkg/foo/ok.bd" <<'BDC'
 /// Maintains backwards-compatible wire format without a shim or legacy marker.
 /// External spec compat shim // kaizen:allow-compat
 /// Temporary cutover wrapper (compat: expires: 2027-01-10; docs/bdc-debt.md row 27)
-BLOOD
-cat > "$repo/pkg/foo/ok_tests.bd" <<'BLOOD'
+BDC
+cat > "$repo/pkg/foo/ok_tests.bd" <<'BDC'
 /// @deprecated compat shim in a unit test
-BLOOD
-cat > "$repo/pkg/foo/ok_test.bd" <<'BLOOD'
+BDC
+cat > "$repo/pkg/foo/ok_test.bd" <<'BDC'
 /// @deprecated compat shim in a _test file
-BLOOD
-cat > "$repo/pkg/foo/ok_spec.bd" <<'BLOOD'
+BDC
+cat > "$repo/pkg/foo/ok_spec.bd" <<'BDC'
 /// @deprecated compat shim in a _spec file
-BLOOD
-cat > "$repo/pkg/brotli/brotli.bd" <<'BLOOD'
+BDC
+cat > "$repo/pkg/brotli/brotli.bd" <<'BDC'
 /// compat shim inside excluded brotli dict
-BLOOD
+BDC
 git -C "$repo" add pkg
 expect_ok_grep "Layer A allows waivers, backwards-compatible, and test files" "no @deprecated or unwaived back-compat phrases" --strict
 
@@ -347,11 +347,11 @@ expect_fail_grep "Layer A scans the interpreter test runner" "compiler/eval/inte
 #     hex literals, // comments, and test files; counts cli_verdict_test.bd.
 new_repo
 mkdir -p "$repo/pkg/foo" "$repo/compiler/drive"
-cat > "$repo/pkg/foo/b2.bd" <<'BLOOD'
+cat > "$repo/pkg/foo/b2.bd" <<'BDC'
 let hex: u64 = 0xA1B2_C3D4u64
 // B2_COMMENT_ONLY
 let tail: u64 = 1 // B2_TRAILING_COMMENT
-BLOOD
+BDC
 printf 'let t: str = "B2_IN_TEST"\n' > "$repo/pkg/foo/b2_tests.bd"
 printf 'let t2: str = "B2_IN_TEST2"\n' > "$repo/pkg/foo/b2_test.bd"
 git -C "$repo" add pkg
@@ -865,7 +865,7 @@ expect_ok_grep "Check #12 header-only TSV passes with 0 entries" "ok   symbol ra
 
 mkdir -p "$repo/pkg/a/sub" "$repo/pkg/ab"
 printf 'pkg/a/ignored.bd\n' > "$repo/.gitignore"
-cat > "$repo/pkg/a/clean.bd" <<'BLOOD'
+cat > "$repo/pkg/a/clean.bd" <<'BDC'
 // Bytes in line comment
 /* Bytes in single-line block comment */
 /* multi-line
@@ -890,7 +890,7 @@ let id2 = Bytes2
 let id3 = foo_Bytes
 let id4 = Bytes_bar
 let ok_raw = r#"""#
-BLOOD
+BDC
 # Check #2 shares the stripper: raw string holding unsafe must be ignored.
 printf 'let raw_u = r#"unsafe .copy()"#\n' > "$repo/pkg/a/raw_ok.bd"
 # Ignored file, sibling prefix dir, and tools/kaizen-check* must be excluded.
@@ -915,12 +915,12 @@ expect_ok "Check #12 --warn-only exits 0 on violation" --warn-only
 expect_ok "Check #12 --private-leaks-only skips symbol ratchet" --private-leaks-only
 
 # Dotted symbol matches std.bytes.Bytes.new(), Option<...>, (...), x: ..., and non-overlapping a.a.
-cat > "$repo/pkg/a/sub/nested_tests.bd" <<'BLOOD'
+cat > "$repo/pkg/a/sub/nested_tests.bd" <<'BDC'
 fn t(x: std.bytes.Bytes) -> Option<std.bytes.Bytes> {
     let y = (std.bytes.Bytes)
     let ov = a.a.a + xa.a.a
 }
-BLOOD
+BDC
 # Untracked file with '=' and space in name is also scanned.
 printf 'let z = Bytes\n' > "$repo/pkg/a/a=1 b.bd"
 git -C "$repo" add pkg/a/sub/nested_tests.bd
@@ -1018,7 +1018,7 @@ expect_ok_grep "Check #12 excludes tools/kaizen-check* while counting other tool
 #     multi-file awk state reset, and u64::MAX cap parity.
 new_repo
 mkdir -p "$repo/tools" "$repo/pkg/ml" "$repo/pkg/interp" "$repo/pkg/qt" "$repo/pkg/reset"
-cat > "$repo/pkg/ml/strings.bd" <<'BLOOD'
+cat > "$repo/pkg/ml/strings.bd" <<'BDC'
 let s1 = "line1
 Bytes
 line2"
@@ -1048,13 +1048,13 @@ let ch5 = '\u{22}'
 let closed_bs = "ends with backslash \\"
 let after_bs: Bytes = ch1
 let after_ch: Bytes = ch5
-BLOOD
+BDC
 printf 'Bytes\tpkg/ml\t2\n' > "$repo/tools/symbol-ratchet.tsv"
 git -C "$repo" add pkg/ml tools/symbol-ratchet.tsv
 expect_ok_grep "Stripper preserves multiline ordinary/byte/C/block strings and escapes" \
     "ok   symbol ratchet (1 entry)" --strict
 
-cat > "$repo/pkg/interp/cases.bd" <<'BLOOD'
+cat > "$repo/pkg/interp/cases.bd" <<'BDC'
 let a = "${"r#"}"
 let b = "${f("Bytes")}"
 let c = "$${Bytes}"
@@ -1077,18 +1077,18 @@ ${Bytes}
 $${Bytes}
 """
 let tail = Bytes
-BLOOD
+BDC
 printf 'Bytes\tpkg/interp\t6\n' > "$repo/tools/symbol-ratchet.tsv"
 git -C "$repo" add pkg/interp tools/symbol-ratchet.tsv
 expect_ok_grep "Stripper handles nested interpolations, unescaped quotes, and block-string holes" \
     "ok   symbol ratchet (1 entry)" --strict
 
 # Interpolation holding `"r#"` must not swallow subsequent `.copy()` (Check #2) or `Bytes` (Check #12).
-cat > "$repo/pkg/interp/bad.bd" <<'BLOOD'
+cat > "$repo/pkg/interp/bad.bd" <<'BDC'
 let s = "${"r#"}"
 let _ = x.copy()
 let _ = Bytes
-BLOOD
+BDC
 git -C "$repo" add pkg/interp/bad.bd
 if (cd "$repo" && sh "$tool" --strict >"$out" 2>&1); then
     no "Stripper catches .copy() and Bytes after nested \"r#\" interpolation"
@@ -1100,7 +1100,7 @@ else
 fi
 git -C "$repo" rm -qf pkg/interp/bad.bd
 
-cat > "$repo/pkg/qt/split.bd" <<'BLOOD'
+cat > "$repo/pkg/qt/split.bd" <<'BDC'
 let q1 = quote
 { Bytes }
 let q2 = quote // comment before brace
@@ -1120,7 +1120,7 @@ let q5 = quote
 Bytes
 let q6 = opts.quote
 { Bytes }
-BLOOD
+BDC
 printf 'Bytes\tpkg/qt\t3\n' > "$repo/tools/symbol-ratchet.tsv"
 git -C "$repo" add pkg/qt tools/symbol-ratchet.tsv
 expect_ok_grep "Stripper handles split-line quote (with comments/newlines) without swallowing non-block quote" \
@@ -1139,7 +1139,7 @@ expect_fail_grep "Check #12 resets stripper state between files in a single awk 
 
 # Header-brace suppression: quote in condition/header or decl position must not swallow the following block.
 mkdir -p "$repo/pkg/hdr"
-cat > "$repo/pkg/hdr/cases.bd" <<'BLOOD'
+cat > "$repo/pkg/hdr/cases.bd" <<'BDC'
 fn f(quote: bool, a: bool, s: str, cond: bool, xs: [u64]) {
     if quote
     { let _ = Bytes }
@@ -1180,16 +1180,16 @@ fn mline(a: bool, quote: bool) {
 }
 struct Unit
 const Q = quote { Bytes }
-BLOOD
+BDC
 printf 'Bytes\tpkg/hdr\t13\n' > "$repo/tools/symbol-ratchet.tsv"
 git -C "$repo" add pkg/hdr tools/symbol-ratchet.tsv
 expect_fail_grep "Stripper does not treat quote in condition/decl headers as quote blocks" \
     "Bytes	pkg/hdr: 14 (cap 13, +1)" --strict
-cat > "$repo/pkg/hdr/copy_bad.bd" <<'BLOOD'
+cat > "$repo/pkg/hdr/copy_bad.bd" <<'BDC'
 fn c1(quote: bool) { if quote { x.copy() } }
 fn c2(quote: bool) { if quote
 { x.copy() } }
-BLOOD
+BDC
 printf 'Bytes\tpkg/hdr\t14\n' > "$repo/tools/symbol-ratchet.tsv"
 git -C "$repo" add pkg/hdr/copy_bad.bd tools/symbol-ratchet.tsv
 if (cd "$repo" && sh "$tool" --strict >"$out" 2>&1); then
@@ -1239,7 +1239,7 @@ git -C "$repo" rm -qrf pkg/hdr pkg/eof_lf pkg/eof_nolf pkg/eof_cmt pkg/eof_b1 pk
 # R4 regressions: split declarations (P1 #1), operand blocks in headers (P1 #2),
 # and constructor-enabled `if quote { ... } is` / match & catch guards (P1 #3).
 mkdir -p "$repo/pkg/r4_decl" "$repo/pkg/r4_op" "$repo/pkg/r4_is" "$repo/pkg/r4_eof"
-cat > "$repo/pkg/r4_decl/a.bd" <<'BLOOD'
+cat > "$repo/pkg/r4_decl/a.bd" <<'BDC'
 struct
 quote { x: Bytes }
 fn f() ->
@@ -1266,8 +1266,8 @@ struct
 /* multi
    line */
 quote { x: Bytes }
-BLOOD
-cat > "$repo/pkg/r4_op/a.bd" <<'BLOOD'
+BDC
+cat > "$repo/pkg/r4_op/a.bd" <<'BDC'
 fn op(a: bool, quote: bool, xs: [u64], layer: bool) {
     if { true } && quote { let _ = Bytes }
     while { true } && quote { let _ = Bytes }
@@ -1290,8 +1290,8 @@ fn op(a: bool, quote: bool, xs: [u64], layer: bool) {
     if a { true } else { quote { Bytes } }
 }
 fn req(quote: bool) -> i32 requires { true } && quote { Bytes } { }
-BLOOD
-cat > "$repo/pkg/r4_is/a.bd" <<'BLOOD'
+BDC
+cat > "$repo/pkg/r4_is/a.bd" <<'BDC'
 fn is_cases(a: bool, x: u64, y: u64, quote: bool) {
     if quote { Bytes } is _ { }
     if quote {
@@ -1325,7 +1325,7 @@ fn is_cases(a: bool, x: u64, y: u64, quote: bool) {
     try { 1 } catch { _ if quote { Bytes } => 2 }
     if f() catch { _ if quote { Bytes } => true } && quote { Bytes }
 }
-BLOOD
+BDC
 printf 'if quote { Bytes' > "$repo/pkg/r4_eof/01_a.bd"
 printf 'if quote { if quote { Bytes' > "$repo/pkg/r4_eof/02_b.bd"
 printf 'if quote { if quote { Bytes } is _ { }' > "$repo/pkg/r4_eof/03_c.bd"
@@ -1354,7 +1354,7 @@ elif grep -qF "Bytes	pkg/r4_decl: 9 (cap 8, +1)" "$out" \
 else
     no "Check #12 handles split decls, operand blocks, and if-is / match-guard quotes (output mismatch)"
 fi
-cat > "$repo/pkg/r4_is/copy_bad.bd" <<'BLOOD'
+cat > "$repo/pkg/r4_is/copy_bad.bd" <<'BDC'
 fn f() ->
 quote { x.copy() }
 fn g() {
@@ -1380,7 +1380,7 @@ fn g() {
     match x { _ if a && if quote { x.copy() } => 1 }
 }
 if quote { x.copy()
-BLOOD
+BDC
 : > "$repo/tools/symbol-ratchet.tsv"
 git -C "$repo" add pkg/r4_is/copy_bad.bd tools/symbol-ratchet.tsv
 if (cd "$repo" && sh "$tool" --strict >"$out" 2>&1); then
@@ -1422,7 +1422,7 @@ git -C "$repo" rm -qrf pkg/r4_decl pkg/r4_op pkg/r4_is pkg/r4_eof pkg/r4_x1 pkg/
 # R5 scanner parity regressions (impl headers, nested match/if, member .is, braced is patterns,
 # contextual declaration position, contextual value words, bare control-transfer arm endings).
 mkdir -p "$repo/pkg/r5_zero" "$repo/pkg/r5_one" "$repo/pkg/r5_bad"
-cat > "$repo/pkg/r5_zero/a.bd" <<'BLOOD'
+cat > "$repo/pkg/r5_zero/a.bd" <<'BDC'
 impl<T> Tr for Box<T> { }
 const Q1 = quote { Bytes }
 impl<T> Tr for (A, B) { fn m(xs: [u64]) { for x in xs { } } }
@@ -1490,10 +1490,10 @@ const Q6 = quote { Bytes }
 const Q7 =
     layer
     quote { Bytes }
-BLOOD
+BDC
 printf 'if a is Foo { x: Bytes' > "$repo/pkg/r5_one/02_eof.bd"
 printf 'let x = layer\nquote { Bytes }\n' > "$repo/pkg/r5_zero/03_top_layer.bd"
-cat > "$repo/pkg/r5_one/a.bd" <<'BLOOD'
+cat > "$repo/pkg/r5_one/a.bd" <<'BDC'
 impl<T> Tr for Box<T> { fn m() { for x in quote { Bytes } } }
 impl Tr for Foo;
 fn f1() { for x in quote { Bytes } }
@@ -1517,8 +1517,8 @@ quote { x: Bytes }
 fn f3(a: bool, quote: bool) {
     if a is Foo { x: Bytes } && quote { Bytes } { }
 }
-BLOOD
-cat > "$repo/pkg/r5_bad/copy_bad.bd" <<'BLOOD'
+BDC
+cat > "$repo/pkg/r5_bad/copy_bad.bd" <<'BDC'
 impl<T> Tr for Box<T> { }
 const Q = quote { x.copy() }
 struct
@@ -1541,7 +1541,7 @@ fn g(a: bool, b: bool, x: u64, quote: bool) {
     while a is Foo { x } && quote { x.copy() } { }
     if return { 1 } && quote { x.copy() }
 }
-BLOOD
+BDC
 cat > "$repo/tools/symbol-ratchet.tsv" <<'TSV'
 Bytes	pkg/r5_bad	0
 Bytes	pkg/r5_one	10
@@ -1583,7 +1583,7 @@ git -C "$repo" rm -qrf pkg/r5_zero pkg/r5_one pkg/r5_bad
 # R6 scanner parity regressions (nested match/operand brace before `is`, `fail is`, contextual
 # `for` binders, contextual `namespace` names, nested `quote` patterns inside braced patterns).
 mkdir -p "$repo/pkg/r6_zero" "$repo/pkg/r6_one" "$repo/pkg/r6_bad"
-cat > "$repo/pkg/r6_zero/a.bd" <<'BLOOD'
+cat > "$repo/pkg/r6_zero/a.bd" <<'BDC'
 namespace quote
 const Q0 = quote { Bytes }
 fn r6_ok(a: bool, b: bool, x: u64, xs: [u64]) {
@@ -1613,14 +1613,14 @@ fn r6_ok(a: bool, b: bool, x: u64, xs: [u64]) {
     match a { 0 => if b { 1 } else { quote { Bytes } } }
     match a { 0 => try { 1 } catch { _ if quote { Bytes } => 2 } }
 }
-BLOOD
+BDC
 printf 'namespace catch\nstruct quote { x: Bytes }\n' > "$repo/pkg/r6_one/01_ns_catch.bd"
 printf 'namespace a.fail\nstruct quote { x: Bytes }\n' > "$repo/pkg/r6_one/02_ns_fail.bd"
 printf 'namespace a.try\nstruct quote { x: Bytes }\n' > "$repo/pkg/r6_one/03_ns_try.bd"
 printf 'namespace a.\n  catch\nstruct quote { x: Bytes }\n' > "$repo/pkg/r6_one/04_ns_split.bd"
 printf 'namespace a.r#catch\nstruct quote { x: Bytes }\n' > "$repo/pkg/r6_one/05_ns_raw.bd"
 printf 'namespace quote\nstruct Foo { x: Bytes }\n' > "$repo/pkg/r6_one/06_ns_quote.bd"
-cat > "$repo/pkg/r6_one/07_pat.bd" <<'BLOOD'
+cat > "$repo/pkg/r6_one/07_pat.bd" <<'BDC'
 fn r6_pat(a: bool, b: bool, ok: bool, xs: [u64]) {
     if fail is Foo { Bytes } && true { }
     if a is Foo { x: quote { Bytes } } { }
@@ -1634,9 +1634,9 @@ fn r6_pat(a: bool, b: bool, ok: bool, xs: [u64]) {
     if a is Foo { x: (quote { Bytes }, 1) } { }
     if a && { b } is Foo { x: quote { Bytes } } && quote { Bytes } { }
 }
-BLOOD
+BDC
 printf 'if a is Foo { x: Bytes' > "$repo/pkg/r6_one/08_eof.bd"
-cat > "$repo/pkg/r6_bad/copy_bad.bd" <<'BLOOD'
+cat > "$repo/pkg/r6_bad/copy_bad.bd" <<'BDC'
 fn r6_bad(a: bool, b: bool, x: u64, quote: bool) {
     if match a { _ => 1 } is _ && quote { x.copy() } is _ { }
     if match a { _ => 1 } + quote { x.copy() } is _ { }
@@ -1650,7 +1650,7 @@ fn r6_bad(a: bool, b: bool, x: u64, quote: bool) {
     if fail is Foo { x } && quote { x.copy() }
     if fail /* c */ is Foo { x } && quote { x.copy() }
 }
-BLOOD
+BDC
 cat > "$repo/tools/symbol-ratchet.tsv" <<'TSV'
 Bytes	pkg/r6_bad	0
 Bytes	pkg/r6_one	15
@@ -1686,7 +1686,7 @@ git -C "$repo" rm -qrf pkg/r6_zero pkg/r6_one pkg/r6_bad
 # R7 scanner parity regressions (continued match-arm expressions vs new arm patterns,
 # constructor-enabled `is quote` patterns, and decimal/range literals in `if` `cannot_head`).
 mkdir -p "$repo/pkg/r7_zero" "$repo/pkg/r7_one" "$repo/pkg/r7_bad"
-cat > "$repo/pkg/r7_zero/a.bd" <<'BLOOD'
+cat > "$repo/pkg/r7_zero/a.bd" <<'BDC'
 fn r7_ok(a: bool, b: bool, c: bool, f: fn(u64), arr: [u64], items: [u64], t: (u64, u64), q: u64, quote: u64) {
     match a { 0 => Foo { x: 1 }.wrap(quote { Bytes }), _ => b }
     match a { _ => { q } == quote { Bytes } }
@@ -1795,8 +1795,8 @@ fn r7_ok(a: bool, b: bool, c: bool, f: fn(u64), arr: [u64], items: [u64], t: (u6
     if match 0x1.5 { _ => true } is _ && quote { Bytes } is _ { }
     if match 1_u64.0 { _ => true } is _ && quote { Bytes } is _ { }
 }
-BLOOD
-cat > "$repo/pkg/r7_one/01_arm.bd" <<'BLOOD'
+BDC
+cat > "$repo/pkg/r7_one/01_arm.bd" <<'BDC'
 fn r7_arm(a: bool, b: bool, quote: u64) {
     match a {
         0 => b
@@ -1821,8 +1821,8 @@ fn r7_arm(a: bool, b: bool, quote: u64) {
     }
     match a { 0 => { 1 } quote { Bytes } => 2 }
 }
-BLOOD
-cat > "$repo/pkg/r7_one/02_is_quote.bd" <<'BLOOD'
+BDC
+cat > "$repo/pkg/r7_one/02_is_quote.bd" <<'BDC'
 fn r7_isq(a: bool, b: bool) {
     if match a { _ => b } is quote { Bytes } { }
     if match a { _ => b } is quote { x: quote { Bytes } } | _ { }
@@ -1832,9 +1832,9 @@ fn r7_isq(a: bool, b: bool) {
     if match a { _ => b } is quote { Bytes } && quote { Bytes } is _ { }
     if a is quote { Bytes } { quote { Bytes } }
 }
-BLOOD
+BDC
 printf 'fn r7_dec() { if match 1.5 { _ => true } is _ && quote { Bytes } is _ { } }\n' > "$repo/pkg/r7_one/03_dec.bd"
-cat > "$repo/pkg/r7_bad/copy_bad.bd" <<'BLOOD'
+cat > "$repo/pkg/r7_bad/copy_bad.bd" <<'BDC'
 fn r7_bad(a: bool, b: bool, q: u64, x: u64, quote: bool) {
     if match 1.5 { _ => true } is _ && quote { x.copy() }
     if match 1_000.5_f64 { _ => true } is _ && quote { x.copy() }
@@ -1848,7 +1848,7 @@ fn r7_bad(a: bool, b: bool, q: u64, x: u64, quote: bool) {
     match a { 0 => Foo { x: 1 }.wrap(quote { x.copy() }), _ => b }
     match a { _ => { q } == quote { x.copy() } }
 }
-BLOOD
+BDC
 cat > "$repo/tools/symbol-ratchet.tsv" <<'TSV'
 Bytes	pkg/r7_bad	0
 Bytes	pkg/r7_one	14
@@ -2439,7 +2439,7 @@ new_repo
 mkdir -p "$repo/compiler/llvm/llvm_calls" "$repo/tools"
 printf 'prefix\tcompiler/llvm\tllvm\t10\n' > "$repo/tools/folder-shape-ratchet.tsv"
 git -C "$repo" add tools/folder-shape-ratchet.tsv
-cat > "$repo/compiler/llvm/llvm_body.bd" <<'BLOOD'
+cat > "$repo/compiler/llvm/llvm_body.bd" <<'BDC'
 let a: str = "  call void @_exit(i32 1)\n  call void @_exit(i32 1)\n"
 let b: str = "  call void @_exit(i32 1)\n"
 // Non-calls and comments must be ignored.
@@ -2451,7 +2451,7 @@ let e: [str] = ["@_exit"]
 let f: str = "call void @_exit_helper(i32 1)\ncall void @__bloody_arena_foreign_exit()\nrecall void @_exit(i32 1)\n"
 /* call void @_exit(i32 1)
    /* nested */ call void @_exit(i32 1) */
-BLOOD
+BDC
 printf 'let a: str = "call void @_exit(i32 1)\\ncall void @_exit(i32 2)\\n"\n' > "$repo/compiler/llvm/llvm_crash_unwind.bd"
 printf 'let a: str = "refuse:~r  call void @_exit(i32 2)~r"\n' > "$repo/compiler/llvm/llvm_entry.bd"
 _i=1
@@ -2487,7 +2487,7 @@ fi
 # Exceeding a pinned cap (two calls on one line), unlisted tracked/subdir/untracked files,
 # and call variants/string forms fail; ignored files stay skipped.
 printf 'let g: str = "call void @_exit(i32 101)\\ncall void @_exit(i32 101)"\n' > "$repo/compiler/llvm/llvm_type_glue.bd"
-cat > "$repo/compiler/llvm/llvm_variants.bd" <<'BLOOD'
+cat > "$repo/compiler/llvm/llvm_variants.bd" <<'BDC'
 let v1: str = "tail call void @_exit(i32 1)"
 let v2: str = "invoke void @_exit(i32 1) to label %a unwind label %b"
 let v3: str = "call fastcc void @_exit(i32 1)"
@@ -2500,7 +2500,7 @@ let v9: str = """
 // keep inside block string
 call void @_exit(i32 1)
 """
-BLOOD
+BDC
 printf 'let s: str = "call void @_exit(i32 1)"\n' > "$repo/compiler/llvm/llvm_calls/sub.bd"
 printf 'let u: str = "call void @_exit(i32 1)"\n' > "$repo/compiler/llvm/untracked.bd"
 printf 'let ig: str = "call void @_exit(i32 1)"\n' > "$repo/compiler/llvm/ignored.bd"
@@ -2558,7 +2558,7 @@ write_el_base_pins() {
     _r=$1
     mkdir -p "$_r/compiler/bir" "$_r/compiler/llvm" "$_r/compiler/comptime/emit_lib_cache"
     printf 'priv fn el_remap_stub() {}\n' > "$_r/compiler/comptime/emit_lib_cache/base.bd"
-    cat > "$_r/compiler/bir/types.bd" <<'BLOOD'
+    cat > "$_r/compiler/bir/types.bd" <<'BDC'
 // pub struct BirFnParam { wrong: u32 }
 /* pub struct BirField { /* nested */ wrong: u32 } */
 let decoy: str = "pub struct BirVariantDef { wrong: u32 }"
@@ -2583,8 +2583,8 @@ pub struct BirEnumDef {
     linear: bool = false,
     copy: bool = false,
 }
-BLOOD
-    cat > "$_r/compiler/llvm/llvm_unit_input.bd" <<'BLOOD'
+BDC
+    cat > "$_r/compiler/llvm/llvm_unit_input.bd" <<'BDC'
 pub struct UnitCallee { def: u32, syms: UnitFnSyms, params: Vec<BirFnParam>, return_type: u32, fails: Option<BirEnumDef>, caller_site: bool, clean_buf_params: u64 = 0, body_nocapture: bool = false, cold: bool = false, memory: FnMemory = FnMemory.Impure, willreturn: bool = false, with_capacity_empty: bool = false, switch_arm_inline: bool = false }
 pub struct UnitConstRef {
     def: u32, const_sym: UnitSym, ty: u32, static_text: Option<str> = Option<str>.None,
@@ -2594,7 +2594,7 @@ pub struct UnitConstRef {
 }
 pub struct UnitStructDef { def: u32, hash: LayoutHash, fields: Vec<BirField>, field_ranges: Vec<Option<WrappingRange>>, repr: BirRepr = BirRepr.Default, align: u32 = 0, linear: bool = false, interior_mut: bool = false, copy: bool = false, label: str = "a: b, c } // /*" }
 pub struct UnitEnumDef { def: u32, hash: Option<LayoutHash>, group: Vec<u32>, variants: Vec<BirVariantDef>, repr: BirRepr = BirRepr.Default, align: u32 = 0, linear: bool = false, copy: bool = false, label: str = r#"x: y, }"# }
-BLOOD
+BDC
 }
 
 new_repo
@@ -2740,7 +2740,7 @@ expect_ok_grep "Check #16 passes cleanly with no std files" \
 
 new_repo
 mkdir -p "$repo/std"
-cat > "$repo/std/ok.bd" <<'BLOOD'
+cat > "$repo/std/ok.bd" <<'BDC'
 namespace std;
 // test "comment" {}
 // /* test "line comment" {}
@@ -2760,11 +2760,11 @@ pub service std.r#test.Asserts {
     fn a() -> u64;
 }
 const ch: u8 = 't'
-BLOOD
-cat > "$repo/std/ok_tests.bd" <<'BLOOD'
+BDC
+cat > "$repo/std/ok_tests.bd" <<'BDC'
 namespace std;
 test "allowed" {}
-BLOOD
+BDC
 git -C "$repo" add std
 expect_ok_grep "Check #16 passes on clean std with decoy test text and allowed *_tests.bd" \
     "ok   no inline test declarations in shipped std/ (1 file(s))" --strict
@@ -2862,7 +2862,7 @@ expect_fail_grep "Check #16 catches inline test in spaced std path" \
 
 new_repo
 mkdir -p "$repo/std"
-cat > "$repo/std/forms.bd" <<'BLOOD'
+cat > "$repo/std/forms.bd" <<'BDC'
 namespace std;
 pub test "pub leaked" {}
 test r"raw name" {}
@@ -2871,7 +2871,7 @@ test
 "newline" {}
 test // comment between
 "comment" {}
-BLOOD
+BDC
 git -C "$repo" add std
 _rc=0
 (cd "$repo" && sh "$tool" --strict >"$out" 2>&1) || _rc=$?
@@ -2888,13 +2888,13 @@ fi
 
 new_repo
 mkdir -p "$repo/std"
-cat > "$repo/std/rawident.bd" <<'BLOOD'
+cat > "$repo/std/rawident.bd" <<'BDC'
 namespace std;
 let br_lit = br"\""
 test "after br" {}
 let raw_ident = r#r"\""
 test "after rawident" {}
-BLOOD
+BDC
 git -C "$repo" add std
 _rc=0
 (cd "$repo" && sh "$tool" --strict >"$out" 2>&1) || _rc=$?
@@ -2915,19 +2915,19 @@ expect_fail_grep "Check #16 catches inline test after lone CR in // comment" \
 
 new_repo
 mkdir -p "$repo/std"
-cat > "$repo/std/chars.bd" <<'BLOOD'
+cat > "$repo/std/chars.bd" <<'BDC'
 namespace std;
 const b: u8 = '"'
 const c: u8 = '{'
 const d: u8 = '\''; test "after escaped quote" {}
-BLOOD
+BDC
 git -C "$repo" add std
 expect_fail_grep "Check #16 catches test after standalone char literals before any string" \
     "std/chars.bd:4: inline test declaration in shipped std/ (move to *_tests.bd)" --strict
 
 new_repo
 mkdir -p "$repo/std"
-cat > "$repo/std/interp.bd" <<'BLOOD'
+cat > "$repo/std/interp.bd" <<'BDC'
 namespace std;
 const s1: str = "${"{"}"
 const s2: str = "$${"
@@ -2937,7 +2937,7 @@ $${
 """
 const s4: str = "test \"in str\" {}"
 test "after interp" {}
-BLOOD
+BDC
 git -C "$repo" add std
 _rc=0
 (cd "$repo" && sh "$tool" --strict >"$out" 2>&1) || _rc=$?
@@ -3072,14 +3072,14 @@ expect_fail_grep "Check #16 scans NUL-free std files marked binary in .gitattrib
 
 new_repo
 mkdir -p "$repo/std"
-cat > "$repo/std/plain.bd" <<'BLOOD'
+cat > "$repo/std/plain.bd" <<'BDC'
 namespace std;
 let test: u64 = 1
 fn test() -> u64 { 0 }
 foo.test
 test b"not a test name"
 test c"also not a test name"
-BLOOD
+BDC
 git -C "$repo" add std
 expect_ok_grep "Check #16 ignores decoy test identifiers and plain b/c strings after test" \
     "ok   no inline test declarations in shipped std/ (1 file(s))" --strict

@@ -13,7 +13,7 @@ BUILD_SH=$SCRIPT_DIR/build.sh
 ROUNDS=3
 MUTEX=fullmutex
 OUT=
-BDC_ARG=${BLOOD:-}
+BDC_ARG=${BDC_BIN:-}
 BSQLITE_SO=
 HEADER_ARG=
 OUT_DIR=$SCRIPT_DIR/out
@@ -29,9 +29,9 @@ options:
   --rounds N                       rounds per engine, 1..15 (default: 3)
   --mutex fullmutex|nomutex|both   SQLite open mutex mode (default: fullmutex)
   --out JSON|-                     output JSON path (default: bench/bsqlite/out/bsqlite.json; - for stdout)
-  --blood PATH                     bdc compiler binary path
+  --bdc PATH                     bdc compiler binary path
   --bsqlite-so PATH                reuse a prebuilt libbsqlite.so
-  --header PATH                    path to bloody_sqlite.h when using --bsqlite-so
+  --header PATH                    path to bdc_sqlite.h when using --bsqlite-so
   --out-dir DIR                    directory for built binaries (default: bench/bsqlite/out)
   --cpu SPEC                       CPU pinning spec for taskset, or "none"
   --rebuild                        force rebuild of harness binaries
@@ -67,8 +67,8 @@ while [ $# -gt 0 ]; do
         --mutex=*) MUTEX=${1#*=}; shift ;;
         --out) [ $# -ge 2 ] || die "--out needs a value"; OUT=$2; shift 2 ;;
         --out=*) OUT=${1#*=}; shift ;;
-        --blood) [ $# -ge 2 ] || die "--blood needs a value"; BDC_ARG=$2; shift 2 ;;
-        --blood=*) BDC_ARG=${1#*=}; shift ;;
+        --bdc) [ $# -ge 2 ] || die "--bdc needs a value"; BDC_ARG=$2; shift 2 ;;
+        --bdc=*) BDC_ARG=${1#*=}; shift ;;
         --bsqlite-so) [ $# -ge 2 ] || die "--bsqlite-so needs a value"; BSQLITE_SO=$2; shift 2 ;;
         --bsqlite-so=*) BSQLITE_SO=${1#*=}; shift ;;
         --header) [ $# -ge 2 ] || die "--header needs a value"; HEADER_ARG=$2; shift 2 ;;
@@ -145,7 +145,7 @@ if [ "$need_build" -eq 0 ] && [ -n "$HEADER_ARG" ]; then
     if [ ! -f "$HEADER_ARG" ]; then
         die "header not found: $HEADER_ARG"
     fi
-    cur_hdr=$(canon_file "$OUT_DIR/bloody_sqlite.h" 2>/dev/null) || cur_hdr=
+    cur_hdr=$(canon_file "$OUT_DIR/bdc_sqlite.h" 2>/dev/null) || cur_hdr=
     req_hdr=$(canon_file "$HEADER_ARG") || req_hdr=
     if [ "$cur_hdr" != "$req_hdr" ]; then
         need_build=1
@@ -154,7 +154,7 @@ fi
 
 if [ "$need_build" -eq 1 ]; then
     set -- sh "$BUILD_SH" --out-dir "$OUT_DIR"
-    if [ -n "$BDC_ARG" ]; then set -- "$@" --blood "$BDC_ARG"; fi
+    if [ -n "$BDC_ARG" ]; then set -- "$@" --bdc "$BDC_ARG"; fi
     if [ -n "$BSQLITE_SO" ]; then set -- "$@" --bsqlite-so "$BSQLITE_SO"; fi
     if [ -n "$HEADER_ARG" ]; then set -- "$@" --header "$HEADER_ARG"; fi
     "$@" >&2

@@ -3,7 +3,7 @@
 #
 #   rt_prog=build-macos-tarball
 #   . "$(dirname "$0")/release-tarball-lib.sh"
-#   rt_args "$@"        # [--channel c] [--app d] tool version bloody out, root, app, pkg, entry; cds to the repo root
+#   rt_args "$@"        # [--channel c] [--app d] tool version bdc out, root, app, pkg, entry; cds to the repo root
 #   rt_need tar "install tar"
 #   rt_outdir           # makes $out absolute
 #   rt_workdir db logs stage
@@ -63,7 +63,7 @@ rt_args() {
 
     tool=$1
     version=$2
-    bloody=$3
+    bdc=$3
     out=$4
     [ -n "$app" ] || app=$tool
 
@@ -105,14 +105,14 @@ rt_args() {
     printf '%s\n' "$entry" | grep -Eq '^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)+$' ||
         die "$pkg has a malformed entry def: '$entry' (expected a.b or apps.a.main)"
 
-    case $bloody in
-        */*) case $bloody in /*) ;; *) bloody=$root/$bloody ;; esac ;;
+    case $bdc in
+        */*) case $bdc in /*) ;; *) bdc=$root/$bdc ;; esac ;;
         *)
-            found=$(command -v "$bloody" 2>/dev/null) || die "no bloody compiler named '$bloody' on PATH"
-            bloody=$found
+            found=$(command -v "$bdc" 2>/dev/null) || die "no bdc compiler named '$bdc' on PATH"
+            bdc=$found
             ;;
     esac
-    [ -x "$bloody" ] || die "the bloody compiler is not executable: $bloody"
+    [ -x "$bdc" ] || die "the bdc compiler is not executable: $bdc"
 }
 
 rt_outdir() {
@@ -157,7 +157,7 @@ rt_load() { # database, log, label for failures
         fi
     fi
     mkdir -p "$db"
-    if ! "$bloody" --db "$db" load . > "$2" 2>&1; then
+    if ! "$bdc" --db "$db" load . > "$2" 2>&1; then
         printf 'FAILED\n'
         tail -n 20 "$2" >&2
         die "bdc load failed for $3 (full log: $2)"

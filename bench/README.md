@@ -46,7 +46,7 @@ bdc-dev bench-run --compare baseline.json candidate.json --fail-on-regression
 
 ## Relationship to underlying harnesses
 
-- `cli-suite` (`cli-bgrep`, `cli-bfd`, `cli-bjq`, `cli-bawk`, `cli-bdiff`, `cli-bwc`, `bsed`, `bsort`, `bdu`, `bhash`): delegates to `bdc-dev bench-cli-suite --tool <name> --runs <N>` with `BENCH_BIN` isolated to a per-run temporary directory (unless `BENCH_BIN` is set explicitly) so edits and `--blood` overrides never reuse stale binaries, and folds its full schema 1 JSON payload into `suites[].data`. See [CLI suite](#cli-suite-bdc-dev-bench-cli-suite) for its corpus, workloads, parity gate and JSON.
+- `cli-suite` (`cli-bgrep`, `cli-bfd`, `cli-bjq`, `cli-bawk`, `cli-bdiff`, `cli-bwc`, `bsed`, `bsort`, `bdu`, `bhash`): delegates to `bdc-dev bench-cli-suite --tool <name> --runs <N>` with `BENCH_BIN` isolated to a per-run temporary directory (unless `BENCH_BIN` is set explicitly) so edits and `--bdc` overrides never reuse stale binaries, and folds its full schema 1 JSON payload into `suites[].data`. See [CLI suite](#cli-suite-bdc-dev-bench-cli-suite) for its corpus, workloads, parity gate and JSON.
 - `bsqlite`: delegates to `bench/bsqlite/run.sh --rounds <N>` (default `3`, or `--runs` when set) with `--out-dir` isolated to a per-run temporary directory (unless `BENCH_BSQLITE_OUT_DIR` is set), builds `libbsqlite.so` and the C11 harness against `libsqlite3`, and folds its schema 1 JSON and `parity.ok` into `suites[].data`.
 - `compress`: builds and runs the workspace package `bench/compress` (`bench.compress.run.main`), captures its TSV rows, CRC-32 values, retired instructions, and peak RSS into `suites[].data`. Set `COMPRESS_BENCH_CHECK=1` to enable `--check` against `bench/compress/results/<label>.tsv`.
 - `ui` (`bdc-pkg`): builds and runs `bench/ui` (`bench.ui.main`) headless and validates its JSON payload.
@@ -101,7 +101,7 @@ The report defaults to `bench/cli-suite/out/cli-suite.json`; the runner creates 
 The harness itself is written in Bloody. It generates the corpus, hashes output, sorts lines and
 assembles the JSON in-process, so it needs no shell, `awk`, `jq` or `sha256sum` of its own. It needs:
 
-- The `bdc` compiler CLI (`BLOOD=/path/to/bdc`, else `bdc` on `PATH`, else `~/bdc-head`).
+- The `bdc` compiler CLI (`BDC_BIN=/path/to/bdc`, else `bdc` on `PATH`, else `~/bdc-head`).
   The runner builds `apps/bbench` and each Bloody tool with `bdc build` into `bin/` of a private
   per-run work directory (`$TMPDIR/cli-suite.XXXXXX`, mode `0700`, removed afterwards unless
   `BENCH_KEEP=1`), so it never times a stale binary. Set `BENCH_BIN` to reuse prebuilt tools from
@@ -120,8 +120,8 @@ expected rival flavor (for example GNU coreutils for `wc`, `sort` and `du`) is i
 ### Deterministic corpus
 
 The corpus is generated on first use into `BENCH_CORPUS`, which defaults to a per-user cache:
-`$XDG_CACHE_HOME/bloody/bench-corpus`, else `$HOME/.cache/bloody/bench-corpus`, else
-`$TMPDIR/bdc-bench-corpus-u<uid>` (`%LOCALAPPDATA%\bloody\bench-corpus` on Windows). The
+`$XDG_CACHE_HOME/bdc/bench-corpus`, else `$HOME/.cache/bdc/bench-corpus`, else
+`$TMPDIR/bdc-bench-corpus-u<uid>` (`%LOCALAPPDATA%\bdc\bench-corpus` on Windows). The
 fixed-seed generators live in `apps/bdev/bench/cli/corpus.bd`. Generation is versioned
 (`cli-suite-corpus-v3`); a mismatched or missing `.complete` marker regenerates every artifact, and
 `BENCH_REBUILD=1` forces it. The runner refuses to clear a directory without its ownership

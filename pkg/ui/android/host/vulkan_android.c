@@ -6,7 +6,7 @@
 // per-instance `VkQuadGpu` vertices, and draws them with embedded Vulkan 1.1 SPIR-V.
 //
 // Synchronisation contract:
-// - `BLOOD_VK_FRAMES` (2) frame slots each own a command pool, primary command buffer,
+// - `BLOODY_VK_FRAMES` (2) frame slots each own a command pool, primary command buffer,
 //   `image_available` semaphore, signaled-on-create `in_flight` fence, unsignaled
 //   `acquire_fence` (paired with `vkAcquireNextImageKHR` so recovery/teardown never
 //   destroy `image_available` while an async acquire signal is pending), and persistently
@@ -22,7 +22,7 @@
 // - `VK_ERROR_DEVICE_LOST` (or a failed `vkDeviceWaitIdle` during mid-flight recovery) is
 //   latched terminally so subsequent `present` calls return 0 without incrementing
 //   `dropped_frames` or rescheduling vsync retries.
-// - `BLOOD_VK_MAX_TEXT_PREPARE_FAILS` (3) consecutive non-`DEVICE_LOST` `bloody_vk_text_prepare` failures latch `text_disabled` and fall through to geometry-only rendering without incrementing `dropped_frames` on or after the degrading frame; any successful `bloody_vk_text_prepare` emitting `total_quads > 0` resets the counter.
+// - `BLOODY_VK_MAX_TEXT_PREPARE_FAILS` (3) consecutive non-`DEVICE_LOST` `bloody_vk_text_prepare` failures latch `text_disabled` and fall through to geometry-only rendering without incrementing `dropped_frames` on or after the degrading frame; any successful `bloody_vk_text_prepare` emitting `total_quads > 0` resets the counter.
 // - `window` is retained by the host across `create..destroy` per `android_renderer.h`.
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
@@ -56,12 +56,12 @@
 #include "shaders_spv.h"
 #include "vulkan_text_android.h"
 
-#define BLOOD_VK_FRAMES                     2u
-#define BLOOD_VK_INITIAL_QUADS              256u
-#define BLOOD_VK_MAX_QUADS                  262144u
-#define BLOOD_VK_ACQUIRE_TIMEOUT_NS         1000000000uLL
-#define BLOOD_VK_MAX_RECREATE_FAILS         3u
-#define BLOOD_VK_MAX_TEXT_PREPARE_FAILS     3u
+#define BLOODY_VK_FRAMES                     2u
+#define BLOODY_VK_INITIAL_QUADS              256u
+#define BLOODY_VK_MAX_QUADS                  262144u
+#define BLOODY_VK_ACQUIRE_TIMEOUT_NS         1000000000uLL
+#define BLOODY_VK_MAX_RECREATE_FAILS         3u
+#define BLOODY_VK_MAX_TEXT_PREPARE_FAILS     3u
 
 typedef struct VkQuadGpu {
     float rect[4], clip[4], radii[4], border[4], fill[4], second_ink[4], shadow[4];
@@ -92,10 +92,10 @@ typedef struct VkChosenFormat {
     bool mutable_format;
 } VkChosenFormat;
 
-#define BLOOD_VK_GLOBAL_FNS(X) \
+#define BLOODY_VK_GLOBAL_FNS(X) \
     X(EnumerateInstanceVersion) X(EnumerateInstanceExtensionProperties) X(CreateInstance)
 
-#define BLOOD_VK_INSTANCE_FNS(X) \
+#define BLOODY_VK_INSTANCE_FNS(X) \
     X(DestroyInstance) X(GetDeviceProcAddr) X(EnumeratePhysicalDevices) \
     X(GetPhysicalDeviceProperties) X(GetPhysicalDeviceFormatProperties) \
     X(GetPhysicalDeviceMemoryProperties) X(GetPhysicalDeviceQueueFamilyProperties) \
@@ -103,7 +103,7 @@ typedef struct VkChosenFormat {
     X(GetPhysicalDeviceSurfaceCapabilitiesKHR) X(GetPhysicalDeviceSurfaceFormatsKHR) \
     X(CreateAndroidSurfaceKHR) X(DestroySurfaceKHR) X(CreateDevice)
 
-#define BLOOD_VK_DEVICE_FNS(X) \
+#define BLOODY_VK_DEVICE_FNS(X) \
     X(DestroyDevice) X(DeviceWaitIdle) X(GetDeviceQueue) \
     X(CreateSwapchainKHR) X(DestroySwapchainKHR) X(GetSwapchainImagesKHR) \
     X(AcquireNextImageKHR) X(QueuePresentKHR) \
@@ -130,11 +130,11 @@ typedef struct VkChosenFormat {
 
 typedef struct BloodyVkDispatch {
     PFN_vkGetInstanceProcAddr GetInstanceProcAddr;
-#define BLOOD_VK_FIELD(s) PFN_vk##s s;
-    BLOOD_VK_GLOBAL_FNS(BLOOD_VK_FIELD)
-    BLOOD_VK_INSTANCE_FNS(BLOOD_VK_FIELD)
-    BLOOD_VK_DEVICE_FNS(BLOOD_VK_FIELD)
-#undef BLOOD_VK_FIELD
+#define BLOODY_VK_FIELD(s) PFN_vk##s s;
+    BLOODY_VK_GLOBAL_FNS(BLOODY_VK_FIELD)
+    BLOODY_VK_INSTANCE_FNS(BLOODY_VK_FIELD)
+    BLOODY_VK_DEVICE_FNS(BLOODY_VK_FIELD)
+#undef BLOODY_VK_FIELD
 } BloodyVkDispatch;
 
 typedef struct BloodyVkFrame {
@@ -184,17 +184,17 @@ struct BloodyAndroidRenderer {
     VkPipeline pipeline;
     BloodyVkText *text_pass;
     QuadInst *quad_scratch;
-    BloodyVkFrame frames[BLOOD_VK_FRAMES];
+    BloodyVkFrame frames[BLOODY_VK_FRAMES];
     uint64_t dropped_frames;
 };
 
-_Static_assert(BLOOD_VK_FRAMES == BLOOD_VK_TEXT_FRAMES, "frame slot count mismatch");
+_Static_assert(BLOODY_VK_FRAMES == BLOODY_VK_TEXT_FRAMES, "frame slot count mismatch");
 
 static pthread_mutex_t g_vk_jvm_mu = PTHREAD_MUTEX_INITIALIZER;
 static JavaVM *g_vk_jvm = NULL;
 static bool g_vk_jvm_explicit = false;
 
-BLOOD_ANDROID_EXPORT void bloody_android_vulkan_set_jvm(JavaVM *vm) {
+BLOODY_ANDROID_EXPORT void bloody_android_vulkan_set_jvm(JavaVM *vm) {
     pthread_mutex_lock(&g_vk_jvm_mu);
     g_vk_jvm = vm;
     g_vk_jvm_explicit = true;
@@ -218,7 +218,7 @@ static JavaVM *vk_copy_jvm(void) {
 
 // Always assigns every resolving entry (no early return) so destroy pointers stay
 // populated even if an unrelated entrypoint fails to resolve.
-#define BLOOD_VK_LOAD_ONE(s)                                                    \
+#define BLOODY_VK_LOAD_ONE(s)                                                    \
     do {                                                                        \
         _Static_assert(sizeof(r->vk.s) == sizeof(PFN_vkVoidFunction), "pfn");   \
         PFN_vkVoidFunction fn_ = loader_(handle_, "vk" #s);                     \
@@ -238,14 +238,14 @@ static void vk_note_err(BloodyAndroidRenderer *r, VkResult rc) {
     } else if (rc == VK_ERROR_SURFACE_LOST_KHR) {
         r->surface_lost = true;
         r->swapchain_dirty = true;
-        if (r->recreate_fails >= BLOOD_VK_MAX_RECREATE_FAILS) r->device_lost = true;
+        if (r->recreate_fails >= BLOODY_VK_MAX_RECREATE_FAILS) r->device_lost = true;
     }
 }
 
 // Waits for every frame slot's pending acquire fence without resetting it (callers reset
 // before re-acquiring). Returns false and latches device_lost if any wait fails unexpectedly.
 static bool vk_wait_all_acquire_fences(BloodyAndroidRenderer *r) {
-    for (uint32_t i = 0u; i < BLOOD_VK_FRAMES; i++) {
+    for (uint32_t i = 0u; i < BLOODY_VK_FRAMES; i++) {
         const BloodyVkFrame *f = &r->frames[i];
         if (!f->acquire_fence_pending || f->acquire_fence == VK_NULL_HANDLE) continue;
         if (r->vk.WaitForFences == NULL) { r->device_lost = true; return false; }
@@ -351,7 +351,7 @@ static void vk_unpack_f16x4(float out[4], const bloody_f16x4 *src) {
 
 static uint32_t vk_unpack_quads(
     VkQuadGpu *dst, const QuadInst *q, uint32_t nq, const ClipRect *clips, uint32_t fb_cn,
-    uint32_t quad_band_counts[BLOOD_VK_TEXT_BUCKETS]) {
+    uint32_t quad_band_counts[BLOODY_VK_TEXT_BUCKETS]) {
     static const float k_hidden_clip[4] = { -1.0f, -1.0f, 0.0f, 0.0f };
     static const float k_zero_radii[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     uint32_t out_n = 0u;
@@ -422,7 +422,7 @@ static bool vk_load_global(BloodyAndroidRenderer *r) {
     bool ok_ = true;
     PFN_vkGetInstanceProcAddr loader_ = r->vk.GetInstanceProcAddr;
     VkInstance handle_ = VK_NULL_HANDLE;
-    BLOOD_VK_GLOBAL_FNS(BLOOD_VK_LOAD_ONE)
+    BLOODY_VK_GLOBAL_FNS(BLOODY_VK_LOAD_ONE)
     uint32_t ver = 0u;
     return ok_ && r->vk.EnumerateInstanceVersion(&ver) == VK_SUCCESS && ver >= VK_API_VERSION_1_1;
 }
@@ -431,7 +431,7 @@ static bool vk_load_instance(BloodyAndroidRenderer *r) {
     bool ok_ = true;
     PFN_vkGetInstanceProcAddr loader_ = r->vk.GetInstanceProcAddr;
     VkInstance handle_ = r->instance;
-    BLOOD_VK_INSTANCE_FNS(BLOOD_VK_LOAD_ONE)
+    BLOODY_VK_INSTANCE_FNS(BLOODY_VK_LOAD_ONE)
     return ok_;
 }
 
@@ -439,7 +439,7 @@ static bool vk_load_device(BloodyAndroidRenderer *r) {
     bool ok_ = true;
     PFN_vkGetDeviceProcAddr loader_ = r->vk.GetDeviceProcAddr;
     VkDevice handle_ = r->device;
-    BLOOD_VK_DEVICE_FNS(BLOOD_VK_LOAD_ONE)
+    BLOODY_VK_DEVICE_FNS(BLOODY_VK_LOAD_ONE)
     return ok_;
 }
 
@@ -709,7 +709,7 @@ static bool vk_ensure_pipeline(BloodyAndroidRenderer *r, VkFormat view_fmt) {
             return false;
         }
 #if defined(__ANDROID__)
-        __android_log_print(ANDROID_LOG_WARN, BLOOD_VK_LOG_TAG,
+        __android_log_print(ANDROID_LOG_WARN, BLOODY_VK_LOG_TAG,
             "failed to rebuild Vulkan text pipeline; continuing in geometry-only mode");
 #endif
     }
@@ -744,7 +744,7 @@ static bool vk_recreate_swapchain(BloodyAndroidRenderer *r) {
     if (r->device == VK_NULL_HANDLE || r->device_lost) return false;
     bool need_surface = r->surface_lost || r->surface == VK_NULL_HANDLE;
     bool counted = r->surface_recreate_pending && !need_surface;
-    if (r->recreate_fails >= BLOOD_VK_MAX_RECREATE_FAILS && !counted) {
+    if (r->recreate_fails >= BLOODY_VK_MAX_RECREATE_FAILS && !counted) {
         r->device_lost = true;
         return false;
     }
@@ -872,7 +872,7 @@ fail:
     vk_destroy_swapchain(r);
     r->surface_recreate_pending = false;
     if (!counted && !r->device_lost) r->recreate_fails++;
-    if (r->recreate_fails >= BLOOD_VK_MAX_RECREATE_FAILS) r->device_lost = true;
+    if (r->recreate_fails >= BLOODY_VK_MAX_RECREATE_FAILS) r->device_lost = true;
     return false;
 }
 
@@ -888,7 +888,7 @@ static bool vk_check_suboptimal(BloodyAndroidRenderer *r) {
     if (!vk_pick_pre_transform(&caps, &want_t)) {
         r->surface_lost = true;
         r->swapchain_dirty = true;
-        if (r->recreate_fails >= BLOOD_VK_MAX_RECREATE_FAILS) {
+        if (r->recreate_fails >= BLOODY_VK_MAX_RECREATE_FAILS) {
             r->device_lost = true;
             return false;
         }
@@ -910,15 +910,15 @@ static bool vk_create_pixel_sets(BloodyAndroidRenderer *r) {
     VkDescriptorSetLayout layout_tmp = VK_NULL_HANDLE;
     if (r->vk.CreateDescriptorSetLayout(r->device, &layout, NULL, &layout_tmp) != VK_SUCCESS) return false;
     r->pixel_layout = layout_tmp;
-    VkDescriptorPoolSize size = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BLOOD_VK_FRAMES };
+    VkDescriptorPoolSize size = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BLOODY_VK_FRAMES };
     VkDescriptorPoolCreateInfo pool = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-        .maxSets = BLOOD_VK_FRAMES, .poolSizeCount = 1, .pPoolSizes = &size };
+        .maxSets = BLOODY_VK_FRAMES, .poolSizeCount = 1, .pPoolSizes = &size };
     VkDescriptorPool pool_tmp = VK_NULL_HANDLE;
     if (r->vk.CreateDescriptorPool(r->device, &pool, NULL, &pool_tmp) != VK_SUCCESS) return false;
     r->pixel_pool = pool_tmp;
     VkDescriptorSetAllocateInfo alloc = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
         .descriptorPool = r->pixel_pool, .descriptorSetCount = 1, .pSetLayouts = &r->pixel_layout };
-    for (uint32_t i = 0; i < BLOOD_VK_FRAMES; i++) {
+    for (uint32_t i = 0; i < BLOODY_VK_FRAMES; i++) {
         VkDescriptorSet alloc_tmp = VK_NULL_HANDLE;
         if (r->vk.AllocateDescriptorSets(r->device, &alloc, &alloc_tmp) != VK_SUCCESS) return false;
         r->frames[i].pixel_set = alloc_tmp;
@@ -931,7 +931,7 @@ static bool vk_create_frames(BloodyAndroidRenderer *r) {
     const VkSemaphoreCreateInfo sci = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
     const VkFenceCreateInfo fci = { .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, .flags = VK_FENCE_CREATE_SIGNALED_BIT };
     const VkFenceCreateInfo afci = { .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
-    for (uint32_t i = 0u; i < BLOOD_VK_FRAMES; i++) {
+    for (uint32_t i = 0u; i < BLOODY_VK_FRAMES; i++) {
         BloodyVkFrame *f = &r->frames[i];
         VkCommandPool cp_tmp = VK_NULL_HANDLE;
         if (r->vk.CreateCommandPool(r->device, &pci, NULL, &cp_tmp) != VK_SUCCESS) return false;
@@ -961,9 +961,9 @@ static_assert(sizeof(StrokeInst) <= sizeof(QuadInst) && _Alignof(StrokeInst) <= 
 
 static bool vk_ensure_scratch(BloodyAndroidRenderer *r, uint32_t needed) {
     if (needed == 0u || needed <= r->quad_scratch_cap) return true;
-    if (needed > BLOOD_VK_MAX_QUADS) return false;
-    uint32_t cap = r->quad_scratch_cap == 0u ? BLOOD_VK_INITIAL_QUADS : r->quad_scratch_cap;
-    while (cap < needed) cap = cap > BLOOD_VK_MAX_QUADS / 2u ? BLOOD_VK_MAX_QUADS : cap * 2u;
+    if (needed > BLOODY_VK_MAX_QUADS) return false;
+    uint32_t cap = r->quad_scratch_cap == 0u ? BLOODY_VK_INITIAL_QUADS : r->quad_scratch_cap;
+    while (cap < needed) cap = cap > BLOODY_VK_MAX_QUADS / 2u ? BLOODY_VK_MAX_QUADS : cap * 2u;
     if ((size_t)cap > SIZE_MAX / sizeof(QuadInst)) return false;
     size_t align = _Alignof(QuadInst) < sizeof(void *) ? sizeof(void *) : _Alignof(QuadInst);
     void *mem = NULL;
@@ -989,9 +989,9 @@ static bool vk_ensure_vb(BloodyAndroidRenderer *r, BloodyVkFrame *f, uint32_t ne
     if (needed == 0 || (needed <= f->vb_capacity && pixels <= f->pixel_capacity)) return true;
     uint32_t prefix = f->pixel_capacity ? f->pixel_capacity : 16;
     while (prefix < pixels) prefix *= 2;
-    if (needed > BLOOD_VK_MAX_QUADS) return false;
-    uint32_t cap = f->vb_capacity == 0u ? BLOOD_VK_INITIAL_QUADS : f->vb_capacity;
-    while (cap < needed) cap = cap > BLOOD_VK_MAX_QUADS / 2u ? BLOOD_VK_MAX_QUADS : cap * 2u;
+    if (needed > BLOODY_VK_MAX_QUADS) return false;
+    uint32_t cap = f->vb_capacity == 0u ? BLOODY_VK_INITIAL_QUADS : f->vb_capacity;
+    while (cap < needed) cap = cap > BLOODY_VK_MAX_QUADS / 2u ? BLOODY_VK_MAX_QUADS : cap * 2u;
 
     const VkBufferCreateInfo bci = { .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = prefix + (VkDeviceSize)cap * sizeof(VkQuadGpu), .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE };
     VkBuffer buf_tmp = VK_NULL_HANDLE;
@@ -1056,7 +1056,7 @@ static void vk_upload_images(BloodyVkFrame *f, const AndroidImages *images) {
 enum { RECT, TRIANGLE, IMAGE, STROKE, DRAW_TYPES };
 typedef struct VkDraws {
     uint32_t first[DRAW_TYPES];
-    uint32_t counts[DRAW_TYPES][BLOOD_VK_TEXT_BUCKETS];
+    uint32_t counts[DRAW_TYPES][BLOODY_VK_TEXT_BUCKETS];
 } VkDraws;
 
 // Additional kinds use the existing instance layout. Only the vertex shader
@@ -1155,7 +1155,7 @@ static bool vk_record_frame(
         const BloodyVkTextPush tpc = { { vp_w, vp_h }, s, rot };
         const VkDeviceSize off = f->pixel_capacity;
         uint32_t bound = 0u, t_off = 0u;
-        for (uint32_t b = 0u; b < BLOOD_VK_TEXT_BUCKETS; b++) {
+        for (uint32_t b = 0u; b < BLOODY_VK_TEXT_BUCKETS; b++) {
             for (uint32_t type = 0; type < DRAW_TYPES; type++) {
                 uint32_t count = draws->counts[type][b];
                 if (!count) continue;
@@ -1288,7 +1288,7 @@ static void bloody_vk_destroy(BloodyAndroidRenderer *r) {
             if (r->pixel_layout) r->vk.DestroyDescriptorSetLayout(r->device, r->pixel_layout, NULL);
             if (r->pipeline_layout != VK_NULL_HANDLE && r->vk.DestroyPipelineLayout != NULL) r->vk.DestroyPipelineLayout(r->device, r->pipeline_layout, NULL);
             if (r->render_pass != VK_NULL_HANDLE && r->vk.DestroyRenderPass != NULL) r->vk.DestroyRenderPass(r->device, r->render_pass, NULL);
-            for (uint32_t i = 0u; i < BLOOD_VK_FRAMES; i++) {
+            for (uint32_t i = 0u; i < BLOODY_VK_FRAMES; i++) {
                 BloodyVkFrame *f = &r->frames[i];
                 vk_destroy_vb(r, f);
                 if (f->in_flight != VK_NULL_HANDLE && r->vk.DestroyFence != NULL) r->vk.DestroyFence(r->device, f->in_flight, NULL);
@@ -1299,7 +1299,7 @@ static void bloody_vk_destroy(BloodyAndroidRenderer *r) {
             if (r->vk.DestroyDevice != NULL) r->vk.DestroyDevice(r->device, NULL);
         } else {
 #if defined(__ANDROID__)
-            __android_log_print(ANDROID_LOG_WARN, BLOOD_VK_LOG_TAG, "skipping Vulkan teardown: %s",
+            __android_log_print(ANDROID_LOG_WARN, BLOODY_VK_LOG_TAG, "skipping Vulkan teardown: %s",
                 r->vk.DestroyDevice == NULL ? "DestroyDevice missing" : "idle wait failed");
 #endif
             bloody_vk_text_destroy(r->text_pass, false);
@@ -1358,9 +1358,9 @@ static BloodyAndroidRenderer *bloody_vk_create(ANativeWindow *window, uint32_t w
     JavaVM *vm = vk_copy_jvm();
     if (vm != NULL) {
         BloodyVkTextVk tvk = { .device = r->device, .mem_props = r->mem_props };
-#define BLOOD_VK_COPY_TEXT_FN(s) tvk.s = r->vk.s;
-        BLOOD_VK_TEXT_FNS(BLOOD_VK_COPY_TEXT_FN)
-#undef BLOOD_VK_COPY_TEXT_FN
+#define BLOODY_VK_COPY_TEXT_FN(s) tvk.s = r->vk.s;
+        BLOODY_VK_TEXT_FNS(BLOODY_VK_COPY_TEXT_FN)
+#undef BLOODY_VK_COPY_TEXT_FN
         bool text_dev_lost = false;
         r->text_pass = bloody_vk_text_create(
             vm, scale, r->max_image_dim_2d, &tvk, r->render_pass, &text_dev_lost);
@@ -1370,7 +1370,7 @@ static BloodyAndroidRenderer *bloody_vk_create(ANativeWindow *window, uint32_t w
         }
 #if defined(__ANDROID__)
         if (r->text_pass == NULL) {
-            __android_log_print(ANDROID_LOG_WARN, BLOOD_VK_LOG_TAG,
+            __android_log_print(ANDROID_LOG_WARN, BLOODY_VK_LOG_TAG,
                 "failed to initialize Vulkan text pass; continuing in geometry-only mode");
         }
 #endif
@@ -1393,7 +1393,7 @@ static bool vk_icon_run(BloodyAndroidRenderer *r, const IconRun *ic, const uint8
     uint64_t nb, uint32_t nc, TextRun *tr, const char **glyph) {
     uint8_t kind = ic->kind & UI_ICON_KIND_MASK;
     if (kind == UI_ICON_PREWARM || !ic->rgba[3] || !ic->byte_len ||
-        (uint64_t)ic->byte_off + ic->byte_len > nb || ic->byte_len > BLOOD_ANDROID_ATLAS_MAX_KEY_BYTES ||
+        (uint64_t)ic->byte_off + ic->byte_len > nb || ic->byte_len > BLOODY_ANDROID_ATLAS_MAX_KEY_BYTES ||
         !vk_finite4((const float *)&ic->rect) || ic->rect[2] <= 1 || ic->rect[3] <= 1) return false;
     *tr = (TextRun){ .rect = ic->rect, .clip = ic->clip, .align = 1u | UI_RUN_TRIM_CAP,
                      .byte_off = ic->byte_off, .byte_len = ic->byte_len };
@@ -1432,10 +1432,10 @@ static bool vk_prepare_text(BloodyAndroidRenderer *r, const IconRun *icons, uint
     uint32_t nc, BloodyVkTextFramePrep *prep) {
     // Leave caller text intact when there is no room for the icon prefix.
     if (!icons || !ni || !bytes || nb > 16u * 1024u * 1024u || (nr && !runs) ||
-        nr >= BLOOD_ANDROID_ATLAS_MAX_RUNS) {
+        nr >= BLOODY_ANDROID_ATLAS_MAX_RUNS) {
         return bloody_vk_text_prepare(r->text_pass, r->frame_index, runs, nr, bytes, nb, clips, nc, prep);
     }
-    if (ni > BLOOD_ANDROID_ATLAS_MAX_RUNS - nr) ni = BLOOD_ANDROID_ATLAS_MAX_RUNS - nr;
+    if (ni > BLOODY_ANDROID_ATLAS_MAX_RUNS - nr) ni = BLOODY_ANDROID_ATLAS_MAX_RUNS - nr;
     TextRun *merged = malloc((ni + nr) * sizeof(TextRun));
     uint8_t *text = malloc(nb + ni * 4u);
     uint32_t cap = nc + ni < UI_CLIP_CAP ? nc + ni : UI_CLIP_CAP;
@@ -1492,12 +1492,12 @@ static uint64_t bloody_vk_present(
     struct timespec t0 = { 0 };
     bool have_t0 = clock_gettime(CLOCK_MONOTONIC, &t0) == 0;
     uint32_t dst_cap = nq;
-    if (dst_cap > BLOOD_VK_MAX_QUADS) {
-        dst_cap = BLOOD_VK_MAX_QUADS;
+    if (dst_cap > BLOODY_VK_MAX_QUADS) {
+        dst_cap = BLOODY_VK_MAX_QUADS;
         if (!r->quad_cap_logged) {
             r->quad_cap_logged = true;
 #if defined(__ANDROID__)
-            __android_log_print(ANDROID_LOG_WARN, BLOOD_VK_LOG_TAG, "clamping quad batch from %u to %u", nq, BLOOD_VK_MAX_QUADS);
+            __android_log_print(ANDROID_LOG_WARN, BLOODY_VK_LOG_TAG, "clamping quad batch from %u to %u", nq, BLOODY_VK_MAX_QUADS);
 #endif
         }
     }
@@ -1517,9 +1517,9 @@ static uint64_t bloody_vk_present(
     uint32_t fb_cn = (clips == NULL) ? 0u : (nc > UI_CLIP_CAP ? UI_CLIP_CAP : nc);
     VkDraws draws = {0};
     nq = dst_cap;
-    if (nt > BLOOD_VK_MAX_QUADS - nq) nt = BLOOD_VK_MAX_QUADS - nq;
-    if (nm > BLOOD_VK_MAX_QUADS - nq - nt) nm = BLOOD_VK_MAX_QUADS - nq - nt;
-    if (nl > BLOOD_VK_MAX_QUADS - nq - nt - nm) nl = BLOOD_VK_MAX_QUADS - nq - nt - nm;
+    if (nt > BLOODY_VK_MAX_QUADS - nq) nt = BLOODY_VK_MAX_QUADS - nq;
+    if (nm > BLOODY_VK_MAX_QUADS - nq - nt) nm = BLOODY_VK_MAX_QUADS - nq - nt;
+    if (nl > BLOODY_VK_MAX_QUADS - nq - nt - nm) nl = BLOODY_VK_MAX_QUADS - nq - nt - nm;
     uint32_t total = nq + nt + nm + nl;
     uint32_t draw_nq = 0;
     if (total) {
@@ -1536,11 +1536,11 @@ static uint64_t bloody_vk_present(
         }
         if (!text_ok) {
             memset(&tprep, 0, sizeof(tprep));
-            if (r->text_prepare_fails < BLOOD_VK_MAX_TEXT_PREPARE_FAILS) r->text_prepare_fails++;
-            if (r->text_prepare_fails >= BLOOD_VK_MAX_TEXT_PREPARE_FAILS) {
+            if (r->text_prepare_fails < BLOODY_VK_MAX_TEXT_PREPARE_FAILS) r->text_prepare_fails++;
+            if (r->text_prepare_fails >= BLOODY_VK_MAX_TEXT_PREPARE_FAILS) {
                 r->text_disabled = true;
 #if defined(__ANDROID__)
-                __android_log_print(ANDROID_LOG_WARN, BLOOD_VK_LOG_TAG,
+                __android_log_print(ANDROID_LOG_WARN, BLOODY_VK_LOG_TAG,
                     "Vulkan text prepare failed %u consecutive times; continuing in geometry-only mode",
                     r->text_prepare_fails);
 #endif
@@ -1560,7 +1560,7 @@ static uint64_t bloody_vk_present(
     }
     uint32_t img_idx = 0u;
     VkResult acq = r->vk.AcquireNextImageKHR(
-        r->device, r->swapchain, BLOOD_VK_ACQUIRE_TIMEOUT_NS, f->image_available, f->acquire_fence, &img_idx);
+        r->device, r->swapchain, BLOODY_VK_ACQUIRE_TIMEOUT_NS, f->image_available, f->acquire_fence, &img_idx);
     if (acq == VK_TIMEOUT || acq == VK_NOT_READY) goto drop;
     if (acq != VK_SUCCESS && acq != VK_SUBOPTIMAL_KHR) {
         vk_note_err(r, acq);
@@ -1618,7 +1618,7 @@ static uint64_t bloody_vk_present(
         .swapchainCount = 1u, .pSwapchains = &r->swapchain, .pImageIndices = &img_idx,
     };
     VkResult pres = r->vk.QueuePresentKHR(r->queue, &pres_ci);
-    r->frame_index = (r->frame_index + 1u) % BLOOD_VK_FRAMES;
+    r->frame_index = (r->frame_index + 1u) % BLOODY_VK_FRAMES;
     if (pres != VK_SUCCESS && pres != VK_SUBOPTIMAL_KHR) {
         vk_note_err(r, pres);
         if (!r->device_lost) r->swapchain_dirty = true;
@@ -1629,7 +1629,7 @@ static uint64_t bloody_vk_present(
     if (r->device_lost) return 0uLL;
     if (!r->surface_lost && !r->swapchain_dirty) r->recreate_fails = 0u;
     if (need_redraw) {
-        if (r->recreate_fails >= BLOOD_VK_MAX_RECREATE_FAILS) {
+        if (r->recreate_fails >= BLOODY_VK_MAX_RECREATE_FAILS) {
             r->device_lost = true;
             return 0uLL;
         }
@@ -1680,6 +1680,6 @@ static const BloodyAndroidRendererOps k_bloody_android_vulkan_ops = {
     .set_images = bloody_vk_set_images,
 };
 
-BLOOD_ANDROID_EXPORT const BloodyAndroidRendererOps *bloody_android_vulkan_renderer_ops(void) {
+BLOODY_ANDROID_EXPORT const BloodyAndroidRendererOps *bloody_android_vulkan_renderer_ops(void) {
     return &k_bloody_android_vulkan_ops;
 }

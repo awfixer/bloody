@@ -99,15 +99,15 @@ test "a pinned library publish reads through backing on reopen and refuses witho
                 k2_create(1, "library", b"body", [])
             ]
             let .Ok(tip) = s.prepare_layers(batch, shared, 29)? else { fail DiskFault.Corrupt }
-            s.seal_backing_in(seal, .Some("/cache/bloody"))
+            s.seal_backing_in(seal, .Some("/cache/bdc"))
             s.publish(mut cuts)?
             assert std.sys.Fs.exists("/k2/backing")?
             let back = recover_tip("/k2")?
             assert back.current() == tip
             // The catalog tree and the library's own form are pack pages: the
             // local objects hold the application page and the directory roots.
-            // `share` is the pack root itself: no second `bloody` level below it.
-            assert std.sys.Fs.exists("/cache/bloody/k2-std")? && !(std.sys.Fs.exists("/cache/bloody/bloody")?)
+            // `share` is the pack root itself: no second `bdc` level below it.
+            assert std.sys.Fs.exists("/cache/bdc/k2-std")? && !(std.sys.Fs.exists("/cache/bdc/bdc")?)
             let rows = back.admit_catalog()?
             assert rows.len() == 2
             let key = member(bloody_core.DefId { hi: 29, lo: 1 }, .Form)
@@ -306,7 +306,7 @@ test "a shared pack temp never truncates a sibling's file" {
             provide { TamperedPinFs } {
                 std.sys.Fs.make_dir_all("/k2")?
                 let seal = bloody_core.digest("test.seal", b"race")
-                let (pages, mark, path, raw) = pinned_pack("/cache/bloody", seal)?
+                let (pages, mark, path, raw) = pinned_pack("/cache/bdc", seal)?
                 let dir = std.path.parent(path) ?? "."
                 let leaf = std.path.file_name(path) ?? path.clone()
                 std.sys.Fs.make_dir_all(dir)?
@@ -314,7 +314,7 @@ test "a shared pack temp never truncates a sibling's file" {
                 let (pid, seed): (i32, u64) = std.sys.Fs.temp_seed(leaf)
                 let held = std.os.temp_name(dir, leaf, pid, seed)
                 std.sys.Fs.write(held, std.bytes.of_str("sibling"))?
-                assert pin_backing(.Some("/cache/bloody"), "/k2", pages, mark, seal)?
+                assert pin_backing(.Some("/cache/bdc"), "/k2", pages, mark, seal)?
                 assert std.sys.Fs.read_text(held)? == "sibling"
                 // The attempt that published was renamed into place, leaving no temp.
                 assert !(std.sys.Fs.exists(std.os.temp_name(dir, leaf, pid, std.u64.wrapping_add(seed, 1)))?)
@@ -324,7 +324,7 @@ test "a shared pack temp never truncates a sibling's file" {
                 ensure_backing_pack(path, raw.view_of())?
                 // `save_genesis` shares the same `CreateNew` durable writer.
                 let gen_seal = bloody_core.digest("test.seal", b"race-genesis")
-                let gen_dir = "/cache/bloody/k2-std/${std.text.to_hex(bloody_core.packed(gen_seal))}"
+                let gen_dir = "/cache/bdc/k2-std/${std.text.to_hex(bloody_core.packed(gen_seal))}"
                 std.sys.Fs.make_dir_all(gen_dir)?
                 let (gpid, gseed): (i32, u64) = std.sys.Fs.temp_seed(leaf)
                 let gheld = std.os.temp_name(gen_dir, leaf, gpid, gseed)
@@ -358,7 +358,7 @@ test "a pin that fails its post-link check fails the publish closed" {
                     k2_create(1, "library", b"body", [])
                 ]
                 let .Ok(tip) = s.prepare_layers(batch, shared, 29)? else { fail DiskFault.Corrupt }
-                s.seal_backing_in(seal, .Some("/cache/bloody"))
+                s.seal_backing_in(seal, .Some("/cache/bdc"))
                 let fatal: bool = try {
                     s.publish(mut cuts)?
                     false
@@ -395,7 +395,7 @@ test "a page over the shared page limit keeps the local WAL and still publishes"
                 k2_create(1, "library", body.into_vec(), [])
             ]
             let .Ok(tip) = s.prepare_layers(batch, shared, 29)? else { fail DiskFault.Corrupt }
-            s.seal_backing_in(seal, .Some("/cache/bloody"))
+            s.seal_backing_in(seal, .Some("/cache/bdc"))
             s.publish(mut cuts)?
             assert !(std.sys.Fs.exists("/k2/backing")?)
             let back = recover_tip("/k2")?
@@ -416,7 +416,7 @@ test "a short read on a cache pack returns false and a torn cache pack is repair
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test, ShortRead } {
             let seal = bloody_core.digest("test.seal", b"torn")
-            let (pages, mark, path, raw) = pinned_pack("/cache/bloody", seal)?
+            let (pages, mark, path, raw) = pinned_pack("/cache/bdc", seal)?
             std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
             std.sys.Fs.write(path, raw.clone())?
             provide { TamperedPinFs } {
@@ -424,7 +424,7 @@ test "a short read on a cache pack returns false and a torn cache pack is repair
             }
             std.sys.Fs.make_dir_all("/k2")?
             std.sys.Fs.write(path, raw.view_of()[0..raw.len() - 1].to_vec())?
-            assert pin_backing(.Some("/cache/bloody"), "/k2", pages, mark, seal)?
+            assert pin_backing(.Some("/cache/bdc"), "/k2", pages, mark, seal)?
             assert std.sys.Fs.read(path)? == raw
             assert std.sys.Fs.read("/k2/backing")? == raw
         }
@@ -438,7 +438,7 @@ test "a pack that cannot be linked falls back to the local WAL" {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             let seal = bloody_core.digest("test.seal", b"unlinked")
             let (pages, mark) = sealed_pages()?
-            assert !(pin_backing(.Some("/cache/bloody"), "/absent/store", pages, mark, seal)?)
+            assert !(pin_backing(.Some("/cache/bdc"), "/absent/store", pages, mark, seal)?)
             assert !(std.sys.Fs.exists("/absent/store/backing")?)
         }
     }
@@ -451,7 +451,7 @@ test "a symlinked pin never passes for the pack and fails the pin closed" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test, SymlinkPin } {
             let seal = bloody_core.digest("test.seal", b"symlink")
-            let (pages, mark, path, raw) = pinned_pack("/cache/bloody", seal)?
+            let (pages, mark, path, raw) = pinned_pack("/cache/bdc", seal)?
             std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
             std.sys.Fs.write(path, raw.clone())?
             std.sys.Fs.make_dir_all("/k2")?
@@ -460,7 +460,7 @@ test "a symlinked pin never passes for the pack and fails the pin closed" {
                 assert identical_pack(path, raw.view_of())?
                 assert !(identical_pack("/k2/backing", raw.view_of())?)
                 let fatal: bool = try {
-                    let _ = pin_backing(.Some("/cache/bloody"), "/k2", pages, mark, seal)?
+                    let _ = pin_backing(.Some("/cache/bdc"), "/k2", pages, mark, seal)?
                     false
                 } catch {
                     DiskFault.Corrupt => true
@@ -591,7 +591,7 @@ test "a checkout drops the staged library prefix and its seal" {
             assert s.prefix != 0
             s.checkout(genesis())?
             assert s.prefix == 0 && s.seal is .None
-            s.seal_backing_in(seal, .Some("/cache/bloody"))
+            s.seal_backing_in(seal, .Some("/cache/bdc"))
             assert s.seal is .None && s.share is .None
             s.publish(mut cuts)?
             assert !(std.sys.Fs.exists("/k2/backing")?)
@@ -621,7 +621,7 @@ test "an orphan pack from a crashed first publish never stands in for local byte
                 k2_create(1, "library", b"body", [])
             ]
             let .Ok(_) = s.prepare_layers(batch, shared, 29)? else { fail damaged() }
-            s.seal_backing_in(bloody_core.digest("test.seal", b"orphan"), .Some("/cache/bloody"))
+            s.seal_backing_in(bloody_core.digest("test.seal", b"orphan"), .Some("/cache/bdc"))
             let crash = Cuts { stop: 1 }
             assert try { s.publish(mut crash)?; false } catch { DiskFault.Interrupted => true, _ => ? }
             assert std.sys.Fs.exists("/k2/backing")?
@@ -684,7 +684,7 @@ test "a symlinked or dangling backing past genesis is refused as damage" {
                 k2_create(1, "library", b"body", [])
             ]
             let .Ok(_) = s.prepare_layers(batch, shared, 29)? else { fail damaged() }
-            s.seal_backing_in(bloody_core.digest("test.seal", b"linked"), .Some("/cache/bloody"))
+            s.seal_backing_in(bloody_core.digest("test.seal", b"linked"), .Some("/cache/bdc"))
             s.publish(mut cuts)?
             assert std.sys.Fs.exists("/k2/backing")?
             let honest = recover_tip("/k2")?
@@ -751,7 +751,7 @@ test "pin_backing and StdGenesis share one backing.pack inode under k2-std/<seal
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             for genesis_first in [true, false] {
-                let share = "/cache/bloody"
+                let share = "/cache/bdc"
                 let tag = if genesis_first { "gen-first" } else { "pin-first" }
                 let seal = bloody_core.digest("test.seal", std.bytes.of_str(tag))
                 let bundle = "$share/k2-std/${std.text.to_hex(bloody_core.packed(seal))}"
@@ -803,7 +803,7 @@ test "pin_backing and StdGenesis share one backing.pack inode under k2-std/<seal
     provide { std.sim.SimDisk } {
         std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0u64, space: 0u64, ordered_volatile: true })
         let seal = bloody_core.digest("test.seal", b"durable-reuse")
-        let share = "/cache/bloody"
+        let share = "/cache/bdc"
         let bundle = "$share/k2-std/${std.text.to_hex(bloody_core.packed(seal))}"
         let (pages, mark, path, raw) = pinned_pack(share, seal)?
         provide { std.sys.SimFs, std.sys.Process.Test } {
@@ -999,7 +999,7 @@ test "pin_backing before save_genesis writes Stable and survives ordered_volatil
     provide { std.sim.SimDisk, PackProbeStore } {
         std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0u64, space: 0u64, ordered_volatile: true })
         let seal = bloody_core.digest("test.seal", b"reverse-order")
-        let share = "/cache/bloody"
+        let share = "/cache/bdc"
         let bundle = "$share/k2-std/${std.text.to_hex(bloody_core.packed(seal))}"
         let (pages, mark, path, raw) = pinned_pack(share, seal)?
         let first_id: Option<std.sys.FileId> = .None
@@ -1047,7 +1047,7 @@ test "ensure_backing_pack promotes volatile identical pack and falls back on syn
     provide { std.sim.SimDisk, PackProbeStore } {
         std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0u64, space: 0u64, ordered_volatile: true })
         let seal = bloody_core.digest("test.seal", b"pre-ordered-durable")
-        let share = "/cache/bloody"
+        let share = "/cache/bdc"
         let bundle = "$share/k2-std/${std.text.to_hex(bloody_core.packed(seal))}"
         let (_, _, path, raw) = pinned_pack(share, seal)?
         let pre_id: Option<std.sys.FileId> = .None
@@ -1079,7 +1079,7 @@ test "ensure_backing_pack promotes volatile identical pack and falls back on syn
     provide { std.sim.SimDisk, PackProbeStore } {
         std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0u64, space: 0u64, ordered_volatile: true })
         let seal = bloody_core.digest("test.seal", b"pre-ordered-raw")
-        let share = "/cache/bloody"
+        let share = "/cache/bdc"
         let bundle = "$share/k2-std/${std.text.to_hex(bloody_core.packed(seal))}"
         let (_, _, path, raw) = pinned_pack(share, seal)?
         let vol_id: Option<std.sys.FileId> = .None
@@ -1111,7 +1111,7 @@ test "ensure_backing_pack promotes volatile identical pack and falls back on syn
         provide { std.sim.SimDisk, PackProbeStore } {
             std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0u64, space: 0u64, ordered_volatile: true })
             let seal = bloody_core.digest("test.seal", if deny_open { b"fallback-open" } else { b"fallback-sync" })
-            let share = "/cache/bloody"
+            let share = "/cache/bdc"
             let bundle = "$share/k2-std/${std.text.to_hex(bloody_core.packed(seal))}"
             let (_, _, path, raw) = pinned_pack(share, seal)?
             let before_id: Option<std.sys.FileId> = .None
@@ -1140,7 +1140,7 @@ test "ensure_backing_pack promotes volatile identical pack and falls back on syn
     }
 }
 
-/// `pin_pack` uses its explicit pack root directly (without adding a `bloody`
+/// `pin_pack` uses its explicit pack root directly (without adding a `bdc`
 /// segment) and fails `DiskFault.Unavailable` on an empty root; `pin_backing`
 /// declines `.None` and `.Some("")` without consulting ambient environment.
 test "pin_pack uses explicit share root and declines empty or absent roots" {
@@ -1152,7 +1152,7 @@ test "pin_pack uses explicit share root and declines empty or absent roots" {
             pin_pack("/custom/root", "/k2", pages, mark, seal)?
             assert std.sys.Fs.read(path)? == raw
             assert std.sys.Fs.read("/k2/backing")? == raw
-            assert !(std.sys.Fs.exists("/custom/root/bloody")?)
+            assert !(std.sys.Fs.exists("/custom/root/bdc")?)
 
             std.sys.Fs.make_dir_all("/k2-empty")?
             let (p_empty, m_empty) = sealed_pages()?
@@ -1207,14 +1207,14 @@ test "default_backing_share and seal_backing_in honor injected Env without host 
                 let cache_var = if is_win { "LOCALAPPDATA" } else { "XDG_CACHE_HOME" }
                 std.sys.Env.Test.set(home_var, "/mem-home")
                 let home_cache = std.path.join_in(flavor, "/mem-home", ".cache")
-                assert default_backing_share() == .Some("$home_cache/bloody")
+                assert default_backing_share() == .Some("$home_cache/bdc")
                 if !is_win {
                     std.sys.Env.Test.set(cache_var, "relative/cache")
-                    assert default_backing_share() == .Some("$home_cache/bloody")
+                    assert default_backing_share() == .Some("$home_cache/bdc")
                 }
                 std.sys.Env.Test.set(cache_var, "/mem-xdg")
                 let env_share = default_backing_share()
-                assert env_share == .Some("/mem-xdg/bloody")
+                assert env_share == .Some("/mem-xdg/bdc")
 
                 let cuts = Cuts {}
                 let seal_env = bloody_core.digest("test.seal", b"env-share")
@@ -1334,7 +1334,7 @@ test "has_backing_prefix avoids default_backing_share when unstaged or post-gene
                 let share = default_backing_share()
                 s_live.seal_backing_in(seal_live, share)
             }
-            assert s_live.seal == .Some(seal_live) && s_live.share == .Some("/lazy-xdg/bloody")
+            assert s_live.seal == .Some(seal_live) && s_live.share == .Some("/lazy-xdg/bdc")
             s_live.publish(mut cuts)?
             let pack = backing_pack_path("/lazy-xdg/bloody/k2-std/${std.text.to_hex(bloody_core.packed(seal_live))}")
             assert std.sys.Fs.exists(pack)? && std.sys.Fs.exists("/lazy-live/backing")?
@@ -1611,7 +1611,7 @@ priv fn seed_three_lib_session(dir: str, seal: bloody_core.ContentDigest) -> (Se
         k2_create(3, "lib_c", body_c.clone(), [])
     ]
     let .Ok(tip) = s.prepare_layers(batch, shared, 29)? else { fail DiskFault.Corrupt }
-    s.seal_backing_in(seal, .Some("/cache/bloody"))
+    s.seal_backing_in(seal, .Some("/cache/bdc"))
     s.publish(mut cuts)?
     (move s, tip, body_a, body_b, body_c)
 }
@@ -2291,7 +2291,7 @@ test "audit scrubs only durable revisions against a fresh forest" {
                 k2_create(0, "main", b"app", [.Local(bloody_core.DraftId { index: 1 })])
                 k2_create(1, "lib", b"shared-body", [])
             ], shared, 29)? else { fail damaged() }
-            pub_s.seal_backing_in(bloody_core.digest("test.seal", b"pub-warm"), .Some("/cache/bloody"))
+            pub_s.seal_backing_in(bloody_core.digest("test.seal", b"pub-warm"), .Some("/cache/bdc"))
             pub_s.publish(mut cuts)?
             assert pub_s.store.pages.mounted()
             assert pub_s.backing_admitted.len() == 0u64
@@ -2358,7 +2358,7 @@ test "audit scrubs only durable revisions against a fresh forest" {
             ], gl_shared, 29)? else { fail damaged() }
             let prefix_before = gl.prefix
             assert prefix_before > 0u64
-            gl.seal_backing_in(bloody_core.digest("test.seal", b"g-layers"), .Some("/cache/bloody"))
+            gl.seal_backing_in(bloody_core.digest("test.seal", b"g-layers"), .Some("/cache/bdc"))
             gl.audit()?
             assert gl.prefix == prefix_before
             gl.publish(mut cuts)?
@@ -2821,7 +2821,7 @@ test "try_sync_existing_pack and identical_pack_stat use no-follow opens and rej
     provide { std.sim.SimDisk, BackingIoProbeStore } {
         provide { std.sys.SimFs, BackingIoProbeFs } {
             let seal = bloody_core.digest("test.seal", b"q7-sim")
-            let (_, _, path, raw) = pinned_pack("/cache/bloody", seal)?
+            let (_, _, path, raw) = pinned_pack("/cache/bdc", seal)?
             std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
             std.sys.Fs.write(path, raw)?
 

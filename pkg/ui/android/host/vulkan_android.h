@@ -25,7 +25,7 @@ extern "C" {
 #endif
 
 // Returns the static Vulkan 1.1 renderer vtable (valid for the lifetime of the DSO).
-BLOOD_ANDROID_EXPORT const BloodyAndroidRendererOps *bloody_android_vulkan_renderer_ops(void);
+BLOODY_ANDROID_EXPORT const BloodyAndroidRendererOps *bloody_android_vulkan_renderer_ops(void);
 
 // Set the process-wide `JavaVM` used to initialize the JNI text backend for subsequent
 // renderer creations (mutex-protected). Calling this explicitly (including with `NULL`)
@@ -34,7 +34,7 @@ BLOOD_ANDROID_EXPORT const BloodyAndroidRendererOps *bloody_android_vulkan_rende
 // `ANativeActivity_onCreate`. Passing `NULL` disables text and icons on subsequent creations
 // (geometry-only mode). A non-`NULL` `vm` must remain alive and attachable until all
 // renderers created with it have been destroyed.
-BLOOD_ANDROID_EXPORT void bloody_android_vulkan_set_jvm(JavaVM *vm);
+BLOODY_ANDROID_EXPORT void bloody_android_vulkan_set_jvm(JavaVM *vm);
 
 #ifdef __cplusplus
 }

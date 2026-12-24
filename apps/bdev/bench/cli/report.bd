@@ -141,7 +141,7 @@ priv fn cli_rows_pass(rows: [std.json.Value], expect: u64) -> bool {
 }
 
 /// A rival row's `winner` under full parity: `null` when disqualified or without one verdict
-/// object carrying a numeric `ratio` that agrees with it, else `rival` (`Faster`), `bloody`
+/// object carrying a numeric `ratio` that agrees with it, else `rival` (`Faster`), `bdc`
 /// (`Slower`) or `inconclusive`.
 priv fn cli_row_winner(r: std.json.Value) -> std.json.Value {
     let sp: std.json.Value = jget(r, "speedup")
@@ -155,7 +155,7 @@ priv fn cli_row_winner(r: std.json.Value) -> std.json.Value {
         .None => return std.json.Value.Null,
     }
     if keys[0] == "Faster" { return if ratio <= 1.0 { std.json.Value.Null } else { jv_str("rival") } }
-    if keys[0] == "Slower" { return if ratio >= 1.0 { std.json.Value.Null } else { jv_str("bloody") } }
+    if keys[0] == "Slower" { return if ratio >= 1.0 { std.json.Value.Null } else { jv_str("bdc") } }
     jv_str("inconclusive")
 }
 
@@ -168,7 +168,7 @@ priv fn cli_cand(r: std.json.Value, parity_ok: bool, counters: [(str, std.json.V
     let o: std.json.ObjectBuilder = std.json.object()
     o.push("name", jget(r, "name"))
     o.push("command", jget(r, "command"))
-    o.push("role", jv_str(if base { "bloody" } else { "rival" }))
+    o.push("role", jv_str(if base { "bdc" } else { "rival" }))
     o.push("median_ms", cli_round((jnum(jalt(jget(stats, "median_s"), jv_u64(0u64))) ?? 0.0) * 1000.0, 1000.0))
     o.push("mean_ms", cli_round((jnum(jalt(jget(stats, "mean_s"), jv_u64(0u64))) ?? 0.0) * 1000.0, 1000.0))
     let rss: std.json.Value = jalt(jget(jget(r, "resources"), "peak_rss_mib"), std.json.Value.Null)
@@ -311,8 +311,8 @@ priv fn cli_cores() -> u64 needs { std.sys.Process } {
     0u64
 }
 
-/// The report's `runner` for options `o`, with the compiler and `bbench` blocks `bloody` and `bbench`.
-pub fn cli_runner_json(o: CliSuiteOpts, bloody: std.json.Value, bbench: std.json.Value) -> std.json.Value {
+/// The report's `runner` for options `o`, with the compiler and `bbench` blocks `bdc` and `bbench`.
+pub fn cli_runner_json(o: CliSuiteOpts, bdc: std.json.Value, bbench: std.json.Value) -> std.json.Value {
     let r: std.json.ObjectBuilder = std.json.object()
     r.push("name", jv_str("bdc-dev bench-cli-suite"))
     r.push("schema", jv_u64(1u64))
@@ -324,7 +324,7 @@ pub fn cli_runner_json(o: CliSuiteOpts, bloody: std.json.Value, bbench: std.json
     r.push("pin_core", if o.pin_core.len() == 0u64 { std.json.Value.Null } else { jv_str(o.pin_core) })
     r.push("counters", if o.libcnt.len() == 0u64 { std.json.Value.Null } else { jv_str("libcnt.so") })
     r.push("script", jv_str("bdc-dev bench-cli-suite"))
-    r.push("bloody", bloody.clone())
+    r.push("bdc", bdc.clone())
     r.push("bbench", bbench.clone())
     r.finish()
 }
@@ -383,7 +383,7 @@ pub fn cli_merge(meta: CliMeta, recs: [CliRec]) -> std.json.Value {
         comparisons += if pc > 0u64 { pc - 1u64 } else { 0u64 }
         if jfalsy(jget(jget(r.doc, "parity"), "ok")) { mismatches += 1u64 }
         let w: std.json.Value = jget(jget(r.doc, "workload"), "winner")
-        let labels: [str; 4] = ["bloody", "rival", "inconclusive", "mixed"]
+        let labels: [str; 4] = ["bdc", "rival", "inconclusive", "mixed"]
         for k in 0..4u64 {
             if jstr_is(w, labels[k]) { wins[k] += 1u64 }
         }
@@ -405,7 +405,7 @@ pub fn cli_merge(meta: CliMeta, recs: [CliRec]) -> std.json.Value {
     so.push("tools", jv_u64(tools.len()))
     so.push("workloads", jv_u64(order.len()))
     so.push("comparisons", jv_u64(comparisons))
-    so.push("bloody_wins", jv_u64(wins[0]))
+    so.push("bdc_wins", jv_u64(wins[0]))
     so.push("rival_wins", jv_u64(wins[1]))
     so.push("inconclusive", jv_u64(wins[2]))
     so.push("mixed", jv_u64(wins[3]))
@@ -438,7 +438,7 @@ priv fn cli_bin(bins: [(str, std.json.Value)], name: std.json.Value) -> std.json
 /// One `tools[]` entry for the records of one tool.
 priv fn cli_tool_group(recs: [CliRec], g: [u64], bins: [(str, std.json.Value)]) -> std.json.Value {
     let first_cands: Vec<std.json.Value> = jitems(jget(recs[g[0]].doc, "candidates"))
-    let bloody_name: std.json.Value = if first_cands.len() > 0u64 { jalt(jget(first_cands[0], "name"), std.json.Value.Null) } else { std.json.Value.Null }
+    let bdc_name: std.json.Value = if first_cands.len() > 0u64 { jalt(jget(first_cands[0], "name"), std.json.Value.Null) } else { std.json.Value.Null }
     let rivals: Vec<std.json.Value> = []
     let workloads: Vec<std.json.Value> = []
     for idx in g {
@@ -468,7 +468,7 @@ priv fn cli_tool_group(recs: [CliRec], g: [u64], bins: [(str, std.json.Value)]) 
     rivals.sort_by(|a, b| std.text.cmp(cli_name_key(a), cli_name_key(b)))
     let o: std.json.ObjectBuilder = std.json.object()
     o.push("tool", jget(recs[g[0]].doc, "tool"))
-    o.push("bloody", if bloody_name is std.json.Value.Null { std.json.Value.Null } else { jalt(cli_bin(bins, bloody_name), std.json.Value.Null) })
+    o.push("bdc", if bdc_name is std.json.Value.Null { std.json.Value.Null } else { jalt(cli_bin(bins, bdc_name), std.json.Value.Null) })
     o.push("rivals", jv_list(rivals.view_of()))
     o.push("workloads", jv_list(workloads.view_of()))
     o.finish()

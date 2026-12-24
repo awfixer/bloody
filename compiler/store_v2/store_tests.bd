@@ -61,13 +61,13 @@ test "a doc edit touches only the owner's form and conflicts with a concurrent b
     let store = Store.new(42, "docs")
     let base = store.head()
     let make = k2_create(0, "item", b"/// old\nitem", [])
-    let .Ok(a) = bloody_core.BloodStore.commit_batch(mut store, base, [make]) else { fail damaged() }
+    let .Ok(a) = bloody_core.BdcStore.commit_batch(mut store, base, [make]) else { fail damaged() }
     let rows = bloody_core.Catalog.definitions(store, a)?
     assert rows.len() == 1
     let id = rows[0].id
     let name = named("main", "sample", "item")
     let edit = k2_update(id, b"/// new\nitem")
-    let .Ok(b) = bloody_core.BloodStore.commit_batch(mut store, a, [edit]) else { fail damaged() }
+    let .Ok(b) = bloody_core.BdcStore.commit_batch(mut store, a, [edit]) else { fail damaged() }
     assert a.image.bindings == b.image.bindings && a.indexes == b.indexes
     let pin = bloody_core.SnapshotSource.pin(store, .Some(a.id()))?
     let .Changes { touched, events, .. } = pin.delta else { fail damaged() }
@@ -76,11 +76,11 @@ test "a doc edit touches only the owner's form and conflicts with a concurrent b
     let .Some(body) = k2_fetch<bloody_core.DefContent>(store, b.id(), member(id, .Form))? else { fail damaged() }
     assert body.form == b"/// new\nitem" && body.slots.len() == 0
     assert k2_fetch<bloody_core.DefName>(store, b.id(), member(id, .Binding))? == .Some(name)
-    let conflict = bloody_core.BloodStore.commit_batch(mut store, a, [k2_update(id, b"/// old\nchanged")])
+    let conflict = bloody_core.BdcStore.commit_batch(mut store, a, [k2_update(id, b"/// old\nchanged")])
     assert conflict == .Err(clash(id, .Body))
     assert store.head() == b
     let rename = bloody_core.EditOp.RenameDef { id, name: named("main", "sample", "other") }
-    let .Ok(c) = bloody_core.BloodStore.commit_batch(mut store, a, [rename]) else { fail damaged() }
+    let .Ok(c) = bloody_core.BdcStore.commit_batch(mut store, a, [rename]) else { fail damaged() }
     assert c.image.definitions == b.image.definitions
     let renamed = bloody_core.Catalog.definitions(store, c)?
     assert renamed.len() == 1 && renamed[0].id == id
@@ -96,7 +96,7 @@ test "deleting the last reader retires its repeated edges and empties its candid
     let target = k2_create(1, "target", b"body", [])
     let local = bloody_core.DraftTarget.Local(bloody_core.DraftId { index: 1 })
     let call = k2_create(2, "call", indexed_form(b"call", [bucket, bucket])?, [local, local])
-    let .Ok(at) = bloody_core.BloodStore.commit_batch(mut store, base, [call, target]) else { fail damaged() }
+    let .Ok(at) = bloody_core.BdcStore.commit_batch(mut store, base, [call, target]) else { fail damaged() }
     let rows = bloody_core.Catalog.definitions(store, at)?
     let caller = rows[0].id
     let callee = rows[1].id
@@ -104,14 +104,14 @@ test "deleting the last reader retires its repeated edges and empties its candid
     assert held.slots == [callee, callee]
     let key = bucket_key(bucket)
     assert k2_fetch<Vec<bloody_core.DefId>>(store, at.id(), key)? == .Some([caller])
-    let blocked = bloody_core.BloodStore.commit_batch(mut store, at, [.DeleteDef(callee)])
+    let blocked = bloody_core.BdcStore.commit_batch(mut store, at, [.DeleteDef(callee)])
     assert blocked == .Err(clash(callee, .MissingTarget))
-    let .Ok(next) = bloody_core.BloodStore.commit_batch(mut store, at, [.DeleteDef(caller)]) else { fail damaged() }
+    let .Ok(next) = bloody_core.BdcStore.commit_batch(mut store, at, [.DeleteDef(caller)]) else { fail damaged() }
     assert k2_fetch<Vec<bloody_core.DefId>>(store, next.id(), key)? is .None
     let pin = bloody_core.SnapshotSource.pin(store, .Some(at.id()))?
     let .Changes { touched, .. } = pin.delta else { fail damaged() }
     assert touched.contains(key)
-    assert bloody_core.BloodStore.commit_batch(mut store, next, [.DeleteDef(callee)]) is .Ok(_)
+    assert bloody_core.BdcStore.commit_batch(mut store, next, [.DeleteDef(callee)]) is .Ok(_)
 }
 
 test "the WAL recovers a single blob and the name from the accepted fence" {
@@ -119,7 +119,7 @@ test "the WAL recovers a single blob and the name from the accepted fence" {
     let first = publication(store, .None, 1, 0, 0)?
     let base = store.head()
     let item = k2_create(0, "entry", b"/// docs\nentry", [])
-    let .Ok(next) = bloody_core.BloodStore.commit_batch(mut store, base, [item]) else { fail damaged() }
+    let .Ok(next) = bloody_core.BdcStore.commit_batch(mut store, base, [item]) else { fail damaged() }
     let batch = publication(store, .Some(first.next), 1, first.next.extent, first.next.journal)?
     let log = move first.raw
     log.push_bytes(batch.raw)
@@ -594,22 +594,22 @@ test "prevent_guess rejects freshly issued bound ids for the same writer" {
     let root = store.head()
     let predicted = bloody_core.DefId { hi: writer, lo: 1 }
     let bad_create: Vec<bloody_core.EditOp> = [k2_create(0, "self_guess", b"x", [.Bound(predicted)])]
-    assert bloody_core.BloodStore.commit_batch(mut store, root, move bad_create) == .Err(clash(predicted, .MissingTarget))
-    let .Ok(a) = bloody_core.BloodStore.commit_batch(mut store, root, [k2_create(0, "base", b"v0", [])]) else { fail damaged() }
+    assert bloody_core.BdcStore.commit_batch(mut store, root, move bad_create) == .Err(clash(predicted, .MissingTarget))
+    let .Ok(a) = bloody_core.BdcStore.commit_batch(mut store, root, [k2_create(0, "base", b"v0", [])]) else { fail damaged() }
     let predicted_next = bloody_core.DefId { hi: writer, lo: 2 }
     let bad_update: Vec<bloody_core.EditOp> = [
         k2_create(0, "fresh", b"v1", []),
         .UpdateDef { id: predicted, body: bloody_core.DefDraft { form: b"v2", slots: [.Bound(predicted_next)] } },
     ]
-    assert bloody_core.BloodStore.commit_batch(mut store, a, move bad_update) == .Err(clash(predicted_next, .MissingTarget))
+    assert bloody_core.BdcStore.commit_batch(mut store, a, move bad_update) == .Err(clash(predicted_next, .MissingTarget))
 }
 
 test "check_capture rejects bound ids absent from the base snapshot" {
     let store = Store.new(11, "capture")
     let root = store.head()
-    let .Ok(a) = bloody_core.BloodStore.commit_batch(mut store, root, [k2_create(0, "first", b"v0", [])]) else { fail damaged() }
+    let .Ok(a) = bloody_core.BdcStore.commit_batch(mut store, root, [k2_create(0, "first", b"v0", [])]) else { fail damaged() }
     let first = bloody_core.DefId { hi: 11, lo: 1 }
-    let .Ok(b) = bloody_core.BloodStore.commit_batch(mut store, a, [k2_create(0, "second", b"v1", [])]) else { fail damaged() }
+    let .Ok(b) = bloody_core.BdcStore.commit_batch(mut store, a, [k2_create(0, "second", b"v1", [])]) else { fail damaged() }
     let second = bloody_core.DefId { hi: 11, lo: 2 }
     let asset_path = bloody_core.WorkspacePath.parse("doc.txt") ?? fail damaged()
     let asset_spec = bloody_core.AssetSpec { path: asset_path.clone(), kind: .Text, mode: .Regular, stability: .Sealed }
@@ -640,7 +640,7 @@ test "check_capture rejects bound ids absent from the base snapshot" {
     }
 
     // Stale commit_batch against `a` is refused even though `second` is live at tip `b`.
-    assert bloody_core.BloodStore.commit_batch(mut store, a, move bad_create) == .Err(clash(second, .MissingTarget))
+    assert bloody_core.BdcStore.commit_batch(mut store, a, move bad_create) == .Err(clash(second, .MissingTarget))
     assert store.head() == b
 }
 
@@ -673,7 +673,7 @@ test "rebase preserves asset content, hashes, and order across no-op, update, de
     let pe = bloody_core.WorkspacePath.parse("assets/e.txt") ?? fail damaged()
     let pf = bloody_core.WorkspacePath.parse("assets/f.txt") ?? fail damaged()
 
-    let .Ok(s0) = bloody_core.BloodStore.commit_batch(mut store, root, [
+    let .Ok(s0) = bloody_core.BdcStore.commit_batch(mut store, root, [
         put_asset_op(pa.clone(), .Regular, b"v0"),
         put_asset_op(pb.clone(), .Regular, b"keep"),
         put_asset_op(pc.clone(), .Regular, b"same-base"),
@@ -681,7 +681,7 @@ test "rebase preserves asset content, hashes, and order across no-op, update, de
     ]) else { fail damaged() }
 
     // Left advances mode on `a`, bytes on `c`, adds `d`, and deletes `f`.
-    let .Ok(s1) = bloody_core.BloodStore.commit_batch(mut store, s0, [
+    let .Ok(s1) = bloody_core.BdcStore.commit_batch(mut store, s0, [
         put_asset_op(pa.clone(), .Executable, b"v0"),
         put_asset_op(pc.clone(), .Regular, b"both"),
         put_asset_op(pd.clone(), .Regular, b"left-only"),
@@ -715,10 +715,10 @@ test "rebase preserves asset content, hashes, and order across no-op, update, de
     store.pages.rewind(direct_mark)
 
     // Committing the stale batch against `s0` rebases cleanly onto `s1` with identical asset hash and order.
-    let .Ok(s2) = bloody_core.BloodStore.commit_batch(mut store, s0, move right_ops) else { fail damaged() }
+    let .Ok(s2) = bloody_core.BdcStore.commit_batch(mut store, s0, move right_ops) else { fail damaged() }
     let ref_store = Store.new(23, "asset-rebase-ref")
     let ref_root = ref_store.head()
-    let .Ok(ref_snap) = bloody_core.BloodStore.commit_batch(mut ref_store, ref_root, [
+    let .Ok(ref_snap) = bloody_core.BdcStore.commit_batch(mut ref_store, ref_root, [
         put_asset_op(pa.clone(), .Executable, b"v1"),
         put_asset_op(pb.clone(), .Regular, b"v2"),
         put_asset_op(pc.clone(), .Regular, b"both"),
@@ -735,7 +735,7 @@ test "rebase preserves asset content, hashes, and order across no-op, update, de
     assert asset_bytes(store, s2.id(), pe.clone())? == .Some(b"right-only")
 
     // Rebasing a delete against `s1` succeeds when `s2` left that asset untouched (`d`).
-    let .Ok(s3) = bloody_core.BloodStore.commit_batch(mut store, s1, [.DeleteAsset(pd.clone())]) else { fail damaged() }
+    let .Ok(s3) = bloody_core.BdcStore.commit_batch(mut store, s1, [.DeleteAsset(pd.clone())]) else { fail damaged() }
     let after_delete = bloody_core.Catalog.assets(store, s3)?
     assert after_delete.len() == 4
     for entry in after_delete { assert entry.spec.path != pd }
@@ -754,30 +754,30 @@ test "rebase preserves asset content, hashes, and order across no-op, update, de
     store.pages.rewind(clash_mark)
 
     // Stale commit_batch conflicts leave `store.head()` untouched.
-    assert bloody_core.BloodStore.commit_batch(mut store, s0, [put_asset_op(pc.clone(), .Regular, b"right")]) == .Err(asset_clash(pc.clone(), .Contents))
-    assert bloody_core.BloodStore.commit_batch(mut store, s0, [put_asset_op(pf.clone(), .Regular, b"edited")]) == .Err(asset_clash(pf, .DeleteEdit))
-    assert bloody_core.BloodStore.commit_batch(mut store, s1, [put_asset_op(pe.clone(), .Regular, b"other-add")]) == .Err(asset_clash(pe, .Contents))
+    assert bloody_core.BdcStore.commit_batch(mut store, s0, [put_asset_op(pc.clone(), .Regular, b"right")]) == .Err(asset_clash(pc.clone(), .Contents))
+    assert bloody_core.BdcStore.commit_batch(mut store, s0, [put_asset_op(pf.clone(), .Regular, b"edited")]) == .Err(asset_clash(pf, .DeleteEdit))
+    assert bloody_core.BdcStore.commit_batch(mut store, s1, [put_asset_op(pe.clone(), .Regular, b"other-add")]) == .Err(asset_clash(pe, .Contents))
     assert store.head() == s3
 
     // Symlink mode transition concurrent with a byte update reports Mode during rebase.
     let sym_store = Store.new(24, "asset-rebase-sym")
     let sym_root = sym_store.head()
-    let .Ok(sym0) = bloody_core.BloodStore.commit_batch(mut sym_store, sym_root, [put_asset_op(pa.clone(), .Regular, b"v0")]) else { fail damaged() }
-    let .Ok(sym1) = bloody_core.BloodStore.commit_batch(mut sym_store, sym0, [put_asset_op(pa.clone(), .Symlink, b"v0")]) else { fail damaged() }
-    assert bloody_core.BloodStore.commit_batch(mut sym_store, sym0, [put_asset_op(pa.clone(), .Regular, b"v1")]) == .Err(asset_clash(pa, .Mode))
+    let .Ok(sym0) = bloody_core.BdcStore.commit_batch(mut sym_store, sym_root, [put_asset_op(pa.clone(), .Regular, b"v0")]) else { fail damaged() }
+    let .Ok(sym1) = bloody_core.BdcStore.commit_batch(mut sym_store, sym0, [put_asset_op(pa.clone(), .Symlink, b"v0")]) else { fail damaged() }
+    assert bloody_core.BdcStore.commit_batch(mut sym_store, sym0, [put_asset_op(pa.clone(), .Regular, b"v1")]) == .Err(asset_clash(pa, .Mode))
     assert sym_store.head() == sym1
 }
 
 test "ancestors traverses both merge parents and rejects a missing parent" {
     let store = Store.new(19, "ancestry")
     let root = store.head()
-    let .Ok(a) = bloody_core.BloodStore.commit_batch(mut store, root, [k2_create(0, "a", b"a", [])]) else { fail damaged() }
-    let .Ok(l1) = bloody_core.BloodStore.commit_batch(mut store, a, [k2_create(0, "l1", b"l1", [])]) else { fail damaged() }
-    let .Ok(l2) = bloody_core.BloodStore.commit_batch(mut store, l1, [k2_create(0, "l2", b"l2", [])]) else { fail damaged() }
+    let .Ok(a) = bloody_core.BdcStore.commit_batch(mut store, root, [k2_create(0, "a", b"a", [])]) else { fail damaged() }
+    let .Ok(l1) = bloody_core.BdcStore.commit_batch(mut store, a, [k2_create(0, "l1", b"l1", [])]) else { fail damaged() }
+    let .Ok(l2) = bloody_core.BdcStore.commit_batch(mut store, l1, [k2_create(0, "l2", b"l2", [])]) else { fail damaged() }
     store.select(a)?
-    let .Ok(r1) = bloody_core.BloodStore.commit_batch(mut store, a, [k2_create(0, "r1", b"r1", [])]) else { fail damaged() }
+    let .Ok(r1) = bloody_core.BdcStore.commit_batch(mut store, a, [k2_create(0, "r1", b"r1", [])]) else { fail damaged() }
     store.select(root)?
-    let .Ok(unrelated) = bloody_core.BloodStore.commit_batch(mut store, root, [k2_create(0, "u", b"u", [])]) else { fail damaged() }
+    let .Ok(unrelated) = bloody_core.BdcStore.commit_batch(mut store, root, [k2_create(0, "u", b"u", [])]) else { fail damaged() }
 
     let merged = bloody_core.Snapshot { image: l2.image, indexes: l2.indexes, parents: .Merge { left: l2.id(), right: r1.id() } }
     store.versions.insert(merged.id(), merged)
@@ -953,7 +953,7 @@ test "references_span and paths_span reject i64 overflow and negative prior as d
 test "materialize rejects retiring a live definition even when the plan keeps its existing entry" {
     let store = Store.new(7, "main")
     let root = store.head()
-    let .Ok(base) = bloody_core.BloodStore.commit_batch(mut store, root, [k2_create(0, "live", b"v1", [])]) else { fail damaged() }
+    let .Ok(base) = bloody_core.BdcStore.commit_batch(mut store, root, [k2_create(0, "live", b"v1", [])]) else { fail damaged() }
     let id = bloody_core.DefId { hi: 7, lo: 1 }
     let entry = store.pages.definition(base, id)? ?? fail damaged()
 

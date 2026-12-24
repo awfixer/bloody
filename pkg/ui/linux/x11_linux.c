@@ -1104,7 +1104,7 @@ UI_LINUX_INTERNAL bool open_x11(LinuxShell *s) {
         cs->atom_utf8 = utf8_str;
         cs->atom_text_plain_utf8 = intern(s->xcb, "text/plain;charset=utf-8");
         cs->atom_text_plain = intern(s->xcb, "text/plain");
-        cs->atom_prop = intern(s->xcb, "BLOOD_UI_CLIPBOARD");
+        cs->atom_prop = intern(s->xcb, "BLOODY_UI_CLIPBOARD");
         cs->atom_incr = intern(s->xcb, "INCR");
     }
     if (s->wm_protocols != XCB_ATOM_NONE && s->wm_delete != XCB_ATOM_NONE) {

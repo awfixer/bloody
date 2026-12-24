@@ -586,7 +586,7 @@ mkdir -p "$tmp/bin" "$tmp/out"
 )
 "$tmp/bin/bdc-binsec" check-spec
 BDC_CPU=x86-64 BDC_LTO=off "$tmp/bin/bdc-binsec" build \
-  --blood "$(command -v bloody)" --bin "$tmp/bin/harness"
+  --bdc "$(command -v bdc)" --bin "$tmp/bin/harness"
 
 docker run --rm --network none --user "$(id -u):$(id -g)" --group-add 1001 \
   -e BDC_CPU=x86-64 -e BDC_LTO=off \

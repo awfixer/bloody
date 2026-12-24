@@ -7,7 +7,7 @@
 #   --dual                Also export bsqlite_* and bloody_* runtime symbols (DUAL_EXPORT=1)
 #   --symlink             Create libsqlite3.so / libsqlite3.dylib symlink next to OUT (SYMLINK=1)
 #   --ir-dir DIR          Reuse an existing --emit-ir directory (IR_DIR)
-#   --header PATH         Generated bloody_sqlite.h path (BDC_HEADER)
+#   --header PATH         Generated bdc_sqlite.h path (BDC_HEADER)
 #   --obj-dir DIR         Persist/reuse compiled LLVM IR bitcode objects (OBJ_DIR)
 #   --db DIR              Reuse a Bloody store directory instead of a temporary one (DB)
 set -eu
@@ -156,28 +156,28 @@ mkdir -p "$INC"
 if [ -n "$IR_DIR" ]; then
     IR="$IR_DIR"
     if [ -z "$BDC_HEADER" ]; then
-        if [ -f "$IR/bloody_sqlite.h" ]; then
-            BDC_HEADER="$IR/bloody_sqlite.h"
+        if [ -f "$IR/bdc_sqlite.h" ]; then
+            BDC_HEADER="$IR/bdc_sqlite.h"
         else
-            echo "build.sh: --ir-dir set without bloody_sqlite.h; pass --header PATH" >&2
+            echo "build.sh: --ir-dir set without bdc_sqlite.h; pass --header PATH" >&2
             exit 1
         fi
     fi
 else
-    if [ -z "${BLOOD:-}" ]; then
+    if [ -z "${BDC_BIN:-}" ]; then
         if command -v bdc >/dev/null 2>&1; then
-            BLOOD=bdc
+            BDC_BIN=bdc
         else
-            echo "build.sh: set BLOOD or put bdc on PATH" >&2
+            echo "build.sh: set BDC_BIN or put bdc on PATH" >&2
             exit 1
         fi
     fi
-    case "$BLOOD" in
+    case "$BDC_BIN" in
         /*) ;;
-        */*) BLOOD=$(abs_path "$BLOOD") ;;
+        */*) BLOOD=$(abs_path "$BDC_BIN") ;;
     esac
-    if ! command -v "$BLOOD" >/dev/null 2>&1; then
-        echo "build.sh: BLOOD compiler not found: $BLOOD" >&2
+    if ! command -v "$BDC_BIN" >/dev/null 2>&1; then
+        echo "build.sh: BLOOD compiler not found: $BDC_BIN" >&2
         exit 1
     fi
 
@@ -190,23 +190,23 @@ else
     printf 'Workspace { members: ["std", "pkg/bsqlite", "pkg/bsqlite/cabi"] }\n' >"$WS/workspace.bd"
     USER_HEADER="$BDC_HEADER"
     if [ -z "$BDC_HEADER" ]; then
-        BDC_HEADER="$INC/bloody_sqlite.h"
+        BDC_HEADER="$INC/bdc_sqlite.h"
     fi
 
-    echo "build.sh: emitting IR ($BLOOD)"
+    echo "build.sh: emitting IR ($BDC_BIN)"
     (
         cd "$WS"
-        "$BLOOD" --db "$USE_DB" build bsqlite.cabi --cdylib --release --emit-ir \
+        "$BDC_BIN" --db "$USE_DB" build bsqlite.cabi --cdylib --release --emit-ir \
             -o "$IR" --emit-header "$BDC_HEADER"
     ) >"$TMP/ir.log" 2>&1 || {
         cat "$TMP/ir.log" >&2
         exit 1
     }
     if [ -z "$USER_HEADER" ] && [ ! -f "$BDC_HEADER" ]; then
-        echo "build.sh: emitting C header ($BLOOD)"
+        echo "build.sh: emitting C header ($BDC_BIN)"
         (
             cd "$WS"
-            "$BLOOD" --db "$USE_DB" build bsqlite.cabi --cdylib --dev \
+            "$BDC_BIN" --db "$USE_DB" build bsqlite.cabi --cdylib --dev \
                 -o "$TMP/libbsqlite_hdr.so" --emit-header "$BDC_HEADER"
         ) >"$TMP/hdr.log" 2>&1 || {
             cat "$TMP/hdr.log" >&2
@@ -219,8 +219,8 @@ if [ ! -f "$BDC_HEADER" ]; then
     echo "build.sh: generated header not found: $BDC_HEADER" >&2
     exit 1
 fi
-if [ "$BDC_HEADER" != "$INC/bloody_sqlite.h" ]; then
-    cp "$BDC_HEADER" "$INC/bloody_sqlite.h"
+if [ "$BDC_HEADER" != "$INC/bdc_sqlite.h" ]; then
+    cp "$BDC_HEADER" "$INC/bdc_sqlite.h"
 fi
 
 MANIFEST="$IR/MANIFEST.txt"
@@ -339,7 +339,7 @@ if [ "$OS" = "Darwin" ]; then
         INSTALL_NAME="@rpath/$(basename "$OUT")"
         cp "$SCRIPT_DIR/sqlite3.exp" "$EXP"
         sed -nE 's/^extern [^;]*[ *]((bsqlite|bloody)_[A-Za-z0-9_]*)\(.*/_\1/p' \
-            "$INC/bloody_sqlite.h" >>"$EXP"
+            "$INC/bdc_sqlite.h" >>"$EXP"
     fi
     "$CLANG" -dynamiclib -flto=thin $SHARED_FLAGS \
         -Wl,-dead_strip \

@@ -124,7 +124,7 @@ rt_workdir bin cc db logs stage
 
 printf 'build-linux-tarballs: %s %s\n' "$tool" "$version"
 printf '  app        %s (entry %s)\n' "$pkg" "$entry"
-printf '  compiler   %s (%s)\n' "$bloody" "$("$bloody" --version 2>/dev/null | head -n 1)"
+printf '  compiler   %s (%s)\n' "$bdc" "$("$bdc" --version 2>/dev/null | head -n 1)"
 printf '  sysroot    %s (gcc %s)\n' "$sysroot" "$gcc_dir"
 
 # One BDC_CC shim per target: forward probes unchanged, and append the link flags last so they
@@ -158,7 +158,7 @@ do_build() { # target, cpu, cc shim, triple ("" = host)
     rt_load "$work/db/$1" "$log" "$1"
     if [ -n "$4" ]; then
         BDC_OBJ_CACHE=0 BDC_CPU=$2 BDC_CC=$3 \
-            "$bloody" --db "$db" build --target "$4" "$entry" -o "$work/bin/$1/$tool" >> "$log" 2>&1 ||
+            "$bdc" --db "$db" build --target "$4" "$entry" -o "$work/bin/$1/$tool" >> "$log" 2>&1 ||
             {
                 printf 'FAILED\n'
                 tail -n 20 "$log" >&2
@@ -166,7 +166,7 @@ do_build() { # target, cpu, cc shim, triple ("" = host)
             }
     else
         BDC_OBJ_CACHE=0 BDC_CPU=$2 BDC_CC=$3 \
-            "$bloody" --db "$db" build "$entry" -o "$work/bin/$1/$tool" >> "$log" 2>&1 ||
+            "$bdc" --db "$db" build "$entry" -o "$work/bin/$1/$tool" >> "$log" 2>&1 ||
             {
                 printf 'FAILED\n'
                 tail -n 20 "$log" >&2

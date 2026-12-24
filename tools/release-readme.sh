@@ -13,7 +13,7 @@
 # `///` notes (build host paths, BDC_RT_SCRUB, internal directories stay in the checkout). A
 # tool with no row falls back to a clean generic line. The closing link is the tool's `homepage`
 # in .github/release/tools.json, the registry the release workflow reads, or
-# https://bloody-lang.org/<tool> when the tool has no row or no homepage there.
+# https://bloody.dev/<tool> when the tool has no row or no homepage there.
 #
 # Both tarball builders call this, so the verify line names the one place a release's checksums
 # are published: the tool's Anomaly Releases manifest. POSIX sh, zero Python.
@@ -155,7 +155,7 @@ if [ -f "$registry" ]; then
         *) die "$registry has a homepage for $tool that is not an https URL: '$homepage'" ;;
     esac
 fi
-[ -n "$homepage" ] || homepage=https://bloody-lang.org/$tool
+[ -n "$homepage" ] || homepage=https://bloody.dev/$tool
 
 printf '# %s\n\n' "$tool"
 printf '%s\n\n' "$about"

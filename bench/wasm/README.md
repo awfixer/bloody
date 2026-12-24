@@ -29,7 +29,7 @@ cp bench/wasm/rust/target/wasm32-unknown-unknown/release/bench_wasm_rust.wasm be
 # the duel:
 bun  bench/wasm/run.mjs          # JSC
 node bench/wasm/run.mjs          # V8
-node bench/wasm/run.mjs --blood bench/wasm/out/bloody_bench.wasm --rust bench/wasm/out/rust_bench.wasm
+node bench/wasm/run.mjs --bdc bench/wasm/out/bloody_bench.wasm --rust bench/wasm/out/rust_bench.wasm
 ```
 
 `run.mjs` writes `out/report-<runtime>.md` and `out/wasm-duel-<runtime>.json` (chart-ready).
@@ -39,7 +39,7 @@ node bench/wasm/run.mjs --blood bench/wasm/out/bloody_bench.wasm --rust bench/wa
 `resolver-probe/run.mjs` builds and executes the real parse→resolve path for numeric and
 non-numeric literals. It is a regression probe for the old 64 KiB default wasm stack, whose
 roughly 71 KiB resolver call chain trapped in `num_suffix_code`; current builds use an explicit
-1 MiB stack. Set `BLOOD` to select the compiler binary:
+1 MiB stack. Set `BDC_BIN` to select the compiler binary:
 
 ```sh
 BLOOD=/path/to/bloody node bench/wasm/resolver-probe/run.mjs

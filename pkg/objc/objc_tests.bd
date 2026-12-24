@@ -509,7 +509,7 @@ pub fn objc_try_raise_body(ctx: Option<std.ffi.Ptr<u8>>) needs { LiveObjcTestOps
     if p.raw() != 1u64 { return }
     let ns_cls = LiveObjcTestOps.nsstring_cls()
     let exc_cls = LiveObjcTestOps.nsexception_cls()
-    let nm = LiveObjcTestOps.nsstring_utf8(ns_cls, std.ffi.cstr_static("BloodTestBoom"))
+    let nm = LiveObjcTestOps.nsstring_utf8(ns_cls, std.ffi.cstr_static("BloodyTestBoom"))
     defer end_id<NsString>(move nm)
     let rs = LiveObjcTestOps.nsstring_utf8(ns_cls, std.ffi.cstr_static("deferred cleanup intact"))
     defer end_id<NsString>(move rs)
@@ -582,7 +582,7 @@ test "live Darwin objc_try catches NSException, copy_into_sendable snapshots NSM
                 try_c_fn(std.ffi.CFn.null<fn(Option<std.ffi.Ptr<u8>>) -> ()>(), 0u64)?
                 false
             } catch {
-                Exception { name, .. } => name == "BloodObjcNullCallback"
+                Exception { name, .. } => name == "BloodyObjcNullCallback"
             }
             assert null_refused
 
@@ -593,12 +593,12 @@ test "live Darwin objc_try catches NSException, copy_into_sendable snapshots NSM
             finish_try(rc_ok, move wrap_raw_exception(raw_ok))?
             try_c_fn(LiveObjcTestOps.raise_cb(), 0u64)?
 
-            // Unknown non-null-less rc != 0 path maps cleanly to BloodObjcUnknownException.
+            // Unknown non-null-less rc != 0 path maps cleanly to BloodyObjcUnknownException.
             let unk: bool = try {
                 finish_try(1i32, move Option.None)?
                 false
             } catch {
-                Exception { name, reason } => name == "BloodObjcUnknownException" && reason == ""
+                Exception { name, reason } => name == "BloodyObjcUnknownException" && reason == ""
             }
             assert unk
 
@@ -607,17 +607,17 @@ test "live Darwin objc_try catches NSException, copy_into_sendable snapshots NSM
                 raise_and_run_defer(mut defer_ran)?
                 false
             } catch {
-                Exception { name, reason } => name == "BloodTestBoom" && reason == "deferred cleanup intact"
+                Exception { name, reason } => name == "BloodyTestBoom" && reason == "deferred cleanup intact"
             }
             assert caught && defer_ran
 
-            // A thrown non-NSException object reports its description under BloodObjcUnknownException.
+            // A thrown non-NSException object reports its description under BloodyObjcUnknownException.
             if false { objc_try_throw_raw_body(Option.None) }
             let raw_caught: bool = try {
                 try_c_fn(LiveObjcTestOps.throw_raw_cb(), 0u64)?
                 false
             } catch {
-                Exception { name, reason } => name == "BloodObjcUnknownException" && reason == "raw-objc-throw"
+                Exception { name, reason } => name == "BloodyObjcUnknownException" && reason == "raw-objc-throw"
             }
             assert raw_caught
         }
@@ -715,7 +715,7 @@ priv fn objc_test_compiler() -> str needs { std.sys.Env } {
     std.sys.Env.var("BDC_BIN") ?? ""
 }
 
-priv fn objc_run_blood(compiler: str, db: str, cwd: str, verb: str, flag: str, target: str) -> std.sys.Output needs { std.sys.Process, std.sys.ProcSys } fails { std.sys.IoError } {
+priv fn objc_run_bdc(compiler: str, db: str, cwd: str, verb: str, flag: str, target: str) -> std.sys.Output needs { std.sys.Process, std.sys.ProcSys } fails { std.sys.IoError } {
     let cmd: std.sys.Command = std.sys.command(compiler)
     std.sys.in_dir(mut cmd, cwd)
     std.sys.arg(mut cmd, "--db")
@@ -819,14 +819,14 @@ test "external package rejects out-of-order and direct pool token operations whi
         std.sys.write_text("$ws/caller/main.bd", ok_src)?
         std.sys.write_text("$ws/caller/bad.bd", bad_src)?
 
-        let loaded = objc_run_blood(compiler, db, ws, "load", "--stage-only", ".")?
+        let loaded = objc_run_bdc(compiler, db, ws, "load", "--stage-only", ".")?
         if !(loaded.status is std.sys.Exit.Code { code: 0 }) {
             let _ = try std.os.eprint("${loaded.stdout}${loaded.stderr}")
         }
         assert loaded.status is std.sys.Exit.Code { code: 0 }
 
         for ok_target: str in ["caller.scoped_ok", "caller.scoped_fail"] {
-            let ok = objc_run_blood(compiler, db, ws, "check", "", ok_target)?
+            let ok = objc_run_bdc(compiler, db, ws, "check", "", ok_target)?
             if !(ok.status is std.sys.Exit.Code { code: 0 }) {
                 let _ = try std.os.eprint("${ok.stdout}${ok.stderr}")
             }
@@ -840,7 +840,7 @@ test "external package rejects out-of-order and direct pool token operations whi
             SealedPoolCase { target: "caller.raw_pop", op: "pool_pop", loc: "caller/bad.bd:19:", snippet: "objc.Runtime.pool_pop(0u64)" },
         ]
         for spec in cases {
-            let bad = objc_run_blood(compiler, db, ws, "check", "", spec.target)?
+            let bad = objc_run_bdc(compiler, db, ws, "check", "", spec.target)?
             let detail: str = "${bad.stdout}${bad.stderr}"
             let rejected: bool = !(bad.status is std.sys.Exit.Code { code: 0 })
                 && objc_has_diag_at(detail, "rejected sealed_field_write: ${spec.op}", spec.target, spec.loc)
@@ -852,7 +852,7 @@ test "external package rejects out-of-order and direct pool token operations whi
         }
 
         std.sys.write_text("$ws/caller/bad_tok.bd", "namespace caller;\n\npub fn name_token() -> Option<objc.PoolToken> { .None }\n")?
-        let tok_bad = objc_run_blood(compiler, db, ws, "load", "", ".")?
+        let tok_bad = objc_run_bdc(compiler, db, ws, "load", "", ".")?
         let tok_detail: str = "${tok_bad.stdout}${tok_bad.stderr}"
         let rejected_tok: bool = !(tok_bad.status is std.sys.Exit.Code { code: 0 })
             && objc_has_diag_at(tok_detail, "rejected unbound_name: objc.PoolToken", "(caller/bad_tok.bd)", "caller/bad_tok.bd:3:")

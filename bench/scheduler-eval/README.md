@@ -25,7 +25,7 @@ A missing toolchain drops its rows, the report says which, and the exit status i
 | `--runs N`, `--warmups N` | Timed and discarded runs per variant and row (default `6` and `1`). Fewer than 5 timed runs is a smoke test with no verdicts |
 | `--only w1,w5` | Run a subset |
 | `--rust auto\|rt\|std` | `auto` uses Tokio and Rayon when `cargo` can build them, else only the `std` flavor, and says why |
-| `--blood PATH`, `$BLOOD` | The compiler to measure |
+| `--bdc PATH`, `$BDC_BIN` | The compiler to measure |
 | `--bdc-wrap CMD`, `$BDC_WRAP` | A prefix for every `bloody` invocation, such as a build lock |
 | `--timeout-s S` | Hard kill for one run (default `10`) |
 | `--build-only`, `--skip-build` | Split building from measuring |

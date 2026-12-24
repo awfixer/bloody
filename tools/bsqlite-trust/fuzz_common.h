@@ -34,7 +34,7 @@ const char *__asan_default_options(void) {
  */
 static inline void fail_on_trap(int32_t rc) {
     if (rc == 0 || bloody_cdylib_last_trap()) {
-        fprintf(stderr, "BLOOD TRAP %d: %s\n", bloody_last_trap_code(), bloody_last_trap_msg());
+        fprintf(stderr, "BLOODY TRAP %d: %s\n", bloody_last_trap_code(), bloody_last_trap_msg());
         fflush(stderr);
         raise(SIGILL);
         __builtin_trap();

@@ -1,9 +1,9 @@
-/// `bloody_swift`: generate Swift bindings and SwiftPM packaging from a Bloody C ABI.
-namespace bloody_swift;
+/// `bdc_swift`: generate Swift bindings and SwiftPM packaging from a Bloody C ABI.
+namespace bdc_swift;
 
-pub const VERSION: str = "bloody_swift 0.1.0"
+pub const VERSION: str = "bdc_swift 0.1.0"
 
-/// Options for `bloody_swift validate`.
+/// Options for `bdc_swift validate`.
 @derive(cli.Command)
 pub struct ValidateOpts {
     @cli.Command(value_name: "PATH", help: "Binding schema file")
@@ -12,7 +12,7 @@ pub struct ValidateOpts {
     header: str,
 }
 
-/// Options for `bloody_swift generate`.
+/// Options for `bdc_swift generate`.
 @derive(cli.Command)
 pub struct GenerateOpts {
     @cli.Command(value_name: "PATH", help: "Binding schema file")
@@ -31,7 +31,7 @@ pub struct GenerateOpts {
     platforms: Option<str>,
 }
 
-/// Options for `bloody_swift package`.
+/// Options for `bdc_swift package`.
 @derive(cli.Command)
 pub struct PackageOpts {
     @cli.Command(value_name: "NAME", help: "Swift module name")
@@ -48,7 +48,7 @@ pub struct PackageOpts {
     allow_partial: bool,
 }
 
-/// Options for `bloody_swift derive`.
+/// Options for `bdc_swift derive`.
 @derive(cli.Command)
 pub struct DeriveOpts {
     @cli.Command(value_name: "DIR", help: "Bloody checkout directory containing std/ and pkg/abi/")
@@ -64,7 +64,7 @@ pub struct DeriveOpts {
     @cli.Command(value_name: "FILE", help: "Header file name (default: <Module>.h)")
     header: Option<str>,
     @cli.Command(default: "bdc", value_name: "PATH", help: "Bloody compiler binary")
-    bloody: str,
+    bdc: str,
     @cli.Command(value_name: "DIR", help: "Standard library directory (defaults to <checkout>/std)")
     std: Option<str>,
     @cli.Command(value_name: "DIR", help: "abi package directory (defaults to <checkout>/pkg/abi)")
@@ -77,14 +77,14 @@ pub struct DeriveOpts {
     work: Option<str>,
 }
 
-/// Options for `bloody_swift targets`.
+/// Options for `bdc_swift targets`.
 @derive(cli.Command)
 pub struct TargetsOpts {
     @cli.Command(value_name: "LIST", help: "Apple families (macos,ios,maccatalyst,tvos,watchos,visionos | all | default)")
     platforms: Option<str>,
 }
 
-/// Top-level `bloody_swift` subcommands.
+/// Top-level `bdc_swift` subcommands.
 @derive(cli.Command)
 pub enum Command {
     @cli.Command(help: "Validate a binding schema against the compiler header")
@@ -131,24 +131,24 @@ priv fn read_text(path: str) -> Option<str> needs { std.sys.Fs } {
 }
 
 priv fn print_fault(f: Fault) -> () needs { std.sys.Stdio } {
-    std.sys.Stdio.eprintln("bloody_swift: line ${f.line}: ${f.why}")
+    std.sys.Stdio.eprintln("bdc_swift: line ${f.line}: ${f.why}")
 }
 
 pub fn cmd_validate(opts: ValidateOpts) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
-    if opts.schema.len() == 0 { return fail_line("bloody_swift: validate needs --schema PATH", 2) }
-    if opts.header.len() == 0 { return fail_line("bloody_swift: validate needs --header PATH", 2) }
+    if opts.schema.len() == 0 { return fail_line("bdc_swift: validate needs --schema PATH", 2) }
+    if opts.header.len() == 0 { return fail_line("bdc_swift: validate needs --header PATH", 2) }
     let .Some(schema_text) = read_text(opts.schema) else {
-        return fail_line("bloody_swift: cannot read schema `${opts.schema}`", 2)
+        return fail_line("bdc_swift: cannot read schema `${opts.schema}`", 2)
     }
     let .Some(header_text) = read_text(opts.header) else {
-        return fail_line("bloody_swift: cannot read header `${opts.header}`", 2)
+        return fail_line("bdc_swift: cannot read header `${opts.header}`", 2)
     }
     try {
         let s: Schema = parse_schema(schema_text)?
         let h: Header = parse_header(header_text)
         let r: Report = validate(s, h)?
         if !write_stdout("ok: ${r.symbols} symbols, ${r.types} types match the compiler header\n") {
-            fail_line("bloody_swift: failed to write stdout", 1u8)
+            fail_line("bdc_swift: failed to write stdout", 1u8)
         } else {
             0u8
         }
@@ -339,9 +339,9 @@ pub fn cleanup_dir(path: str) needs { std.os.Libc } {
 }
 
 pub fn cmd_generate(opts: GenerateOpts) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.os.Libc } {
-    if opts.schema.len() == 0 { return fail_line("bloody_swift: generate needs --schema PATH", 2) }
-    if opts.header.len() == 0 { return fail_line("bloody_swift: generate needs --header PATH", 2) }
-    if opts.out.len() == 0 { return fail_line("bloody_swift: generate needs --out DIR", 2) }
+    if opts.schema.len() == 0 { return fail_line("bdc_swift: generate needs --schema PATH", 2) }
+    if opts.header.len() == 0 { return fail_line("bdc_swift: generate needs --header PATH", 2) }
+    if opts.out.len() == 0 { return fail_line("bdc_swift: generate needs --out DIR", 2) }
     let platforms: Vec<Platform> = try {
         resolve_platforms(opts.platforms, default_platforms())?
     } catch {
@@ -349,25 +349,25 @@ pub fn cmd_generate(opts: GenerateOpts) -> u8 needs { std.sys.Fs, std.sys.Stdio,
     }
     let dylib_opt: Option<str> = non_empty_opt(opts.dylib)
     if opts.release && dylib_opt is .Some(_) {
-        return fail_line("bloody_swift: choose --dylib for development or --release for an XCFramework, not both", 2)
+        return fail_line("bdc_swift: choose --dylib for development or --release for an XCFramework, not both", 2)
     }
     if !opts.release && dylib_opt is .None {
-        return fail_line("bloody_swift: generate needs --dylib PATH or --release", 2)
+        return fail_line("bdc_swift: generate needs --dylib PATH or --release", 2)
     }
     let .Some(schema_text) = read_text(opts.schema) else {
-        return fail_line("bloody_swift: cannot read schema `${opts.schema}`", 2)
+        return fail_line("bdc_swift: cannot read schema `${opts.schema}`", 2)
     }
     let .Some(header_text) = read_text(opts.header) else {
-        return fail_line("bloody_swift: cannot read header `${opts.header}`", 2)
+        return fail_line("bdc_swift: cannot read header `${opts.header}`", 2)
     }
     let s: Schema = try { parse_schema(schema_text)? } catch { err => { print_fault(err); return 1 } }
     if base_of(opts.header) != s.header {
-        return fail_line("bloody_swift: schema names header `${s.header}`, but `${opts.header}` is a different file", 2)
+        return fail_line("bdc_swift: schema names header `${s.header}`, but `${opts.header}` is a different file", 2)
     }
     let header_bytes: Vec<u8> = try {
         std.sys.Fs.read(opts.header)?
     } catch {
-        std.sys.IoError { .. } => return fail_line("bloody_swift: cannot read header bytes", 2),
+        std.sys.IoError { .. } => return fail_line("bdc_swift: cannot read header bytes", 2),
     }
     let h: Header = parse_header(header_text)
     let report: Report = try { validate(s.clone(), h)? } catch { err => { print_fault(err); return 1 } }
@@ -390,16 +390,16 @@ pub fn cmd_generate(opts: GenerateOpts) -> u8 needs { std.sys.Fs, std.sys.Stdio,
         write_text("${c_dir}/module.modulemap", emit_modulemap(s.clone()))?
         write_text("${swift_dir}/${s.module}.swift", swift_src)?
     } catch {
-        std.sys.IoError { .. } => return fail_line("bloody_swift: cannot write the staged package under `$stage_abs`", 2),
+        std.sys.IoError { .. } => return fail_line("bdc_swift: cannot write the staged package under `$stage_abs`", 2),
     }
     let has_tests: bool = match tests_dir {
         .Some(dir) => {
             let n: u64 = try {
                 copy_swift_tests(dir, tests_out, s.module.clone())?
             } catch {
-                std.sys.IoError { .. } => return fail_line("bloody_swift: cannot copy tests from `$dir`", 2),
+                std.sys.IoError { .. } => return fail_line("bdc_swift: cannot copy tests from `$dir`", 2),
             }
-            if n == 0 { return fail_line("bloody_swift: --tests `$dir` holds no .swift files", 2) }
+            if n == 0 { return fail_line("bdc_swift: --tests `$dir` holds no .swift files", 2) }
             true
         }
         .None => false,
@@ -421,7 +421,7 @@ pub fn cmd_generate(opts: GenerateOpts) -> u8 needs { std.sys.Fs, std.sys.Stdio,
     try {
         write_text("${stage_abs}/Package.swift", emit_package(s.clone(), pkg))?
     } catch {
-        std.sys.IoError { .. } => return fail_line("bloody_swift: cannot write the staged Package.swift", 2),
+        std.sys.IoError { .. } => return fail_line("bdc_swift: cannot write the staged Package.swift", 2),
     }
     let backup: str = try {
         unique_dir(out_abs, "bdc-swift-previous")?
@@ -441,7 +441,7 @@ pub fn cmd_generate(opts: GenerateOpts) -> u8 needs { std.sys.Fs, std.sys.Stdio,
     }
     cleanup_dir(backup.clone())
     if !write_stdout("ok: ${report.symbols} symbols, ${report.types} types -> ${s.module} Swift package at $out_abs\n") {
-        return fail_line("bloody_swift: failed to write stdout", 1)
+        return fail_line("bdc_swift: failed to write stdout", 1)
     }
     0
 }
@@ -469,9 +469,9 @@ priv fn parse_slices(raw_slices: Vec<str>) -> Vec<Slice> needs { std.sys.Fs } fa
 }
 
 pub fn cmd_package(opts: PackageOpts) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process } {
-    if opts.module.len() == 0 { return fail_line("bloody_swift: package needs --module NAME", 2) }
-    if opts.out.len() == 0 { return fail_line("bloody_swift: package needs --out DIR", 2) }
-    if opts.headers.len() == 0 { return fail_line("bloody_swift: package needs --headers DIR", 2) }
+    if opts.module.len() == 0 { return fail_line("bdc_swift: package needs --module NAME", 2) }
+    if opts.out.len() == 0 { return fail_line("bdc_swift: package needs --out DIR", 2) }
+    if opts.headers.len() == 0 { return fail_line("bdc_swift: package needs --headers DIR", 2) }
     let platforms: Vec<Platform> = try {
         resolve_platforms(opts.platforms, default_platforms())?
     } catch {
@@ -484,19 +484,19 @@ pub fn cmd_package(opts: PackageOpts) -> u8 needs { std.sys.Fs, std.sys.Stdio, s
     }
     let extra: Vec<str> = unselected_slices(slices.clone(), platforms.clone())
     if extra.len() > 0 {
-        return fail_line("bloody_swift: slice `${extra[0]}` is not selected by --platforms ${platforms_text(platforms.clone())}; add its family or drop the slice", 2)
+        return fail_line("bdc_swift: slice `${extra[0]}` is not selected by --platforms ${platforms_text(platforms.clone())}; add its family or drop the slice", 2)
     }
     if !opts.allow_partial {
         let missing: Vec<str> = missing_slices(slices.clone(), platforms.clone())
         if missing.len() > 0 {
-            return fail_line("bloody_swift: missing --slice ${missing[0]}=LIB for --platforms ${platforms_text(platforms.clone())} (or pass --allow-partial for a development proof)", 2)
+            return fail_line("bdc_swift: missing --slice ${missing[0]}=LIB for --platforms ${platforms_text(platforms.clone())} (or pass --allow-partial for a development proof)", 2)
         }
     }
     try {
         let path: str = create_xcframework(opts.module, resolve_or(opts.out), resolve_or(opts.headers), slices.clone())?
         let count: u64 = slices.len()
         if !write_stdout("ok: $count validated slices (${platforms_text(platforms)}) -> $path\n") {
-            fail_line("bloody_swift: failed to write stdout", 1u8)
+            fail_line("bdc_swift: failed to write stdout", 1u8)
         } else {
             0u8
         }
@@ -524,7 +524,7 @@ pub fn cmd_targets(opts: TargetsOpts) -> u8 needs { std.sys.Stdio } {
     } catch {
         err => { print_fault(err); return 2 }
     }
-    if !print_targets(platforms) { return fail_line("bloody_swift: failed to write stdout", 1) }
+    if !print_targets(platforms) { return fail_line("bdc_swift: failed to write stdout", 1) }
     0
 }
 
@@ -540,6 +540,6 @@ priv fn run_command(cmd: Command) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.s
 
 pub fn main() -> u8 {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemStdio, std.sys.SystemProcess, std.os.Libc } {
-        cli.run_as<Command>("bloody_swift", VERSION, |cmd: Command| -> u8 { run_command(cmd) })
+        cli.run_as<Command>("bdc_swift", VERSION, |cmd: Command| -> u8 { run_command(cmd) })
     }
 }

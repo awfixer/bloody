@@ -23,8 +23,8 @@
 #include "text_android.h"
 #include "text_atlas_android.h"
 
-#define BLOOD_VK_TEXT_INITIAL_QUADS   256u
-#define BLOOD_VK_TEXT_INITIAL_STAGING 65536u
+#define BLOODY_VK_TEXT_INITIAL_QUADS   256u
+#define BLOODY_VK_TEXT_INITIAL_STAGING 65536u
 
 typedef struct VkTextQuadGpu {
     float rect[4], uv[4], color[4], clip[4], clip_radii[4], fade[3], pad;
@@ -38,8 +38,8 @@ static_assert(offsetof(VkTextQuadGpu, clip) == 48u, "VkTextQuadGpu.clip offset")
 static_assert(offsetof(VkTextQuadGpu, clip_radii) == 64u, "VkTextQuadGpu.clip_radii offset");
 static_assert(offsetof(VkTextQuadGpu, fade) == 80u, "VkTextQuadGpu.fade offset");
 static_assert(offsetof(VkTextQuadGpu, pad) == 92u, "VkTextQuadGpu.pad offset");
-static_assert(BLOOD_ANDROID_ATLAS_MIN_DIM == 256u, "expected 256 px minimum atlas dim");
-static_assert(BLOOD_VK_TEXT_BUCKETS == 512u, "expected 512 (layer, band) buckets");
+static_assert(BLOODY_ANDROID_ATLAS_MIN_DIM == 256u, "expected 256 px minimum atlas dim");
+static_assert(BLOODY_VK_TEXT_BUCKETS == 512u, "expected 512 (layer, band) buckets");
 
 typedef struct VtMappedBuf {
     VkBuffer buf;
@@ -58,7 +58,7 @@ typedef struct VtPlane {
     VkImage atlas_img;
     VkDeviceMemory atlas_mem;
     VkImageView atlas_view;
-    VtMappedBuf staging[BLOOD_VK_TEXT_FRAMES];
+    VtMappedBuf staging[BLOODY_VK_TEXT_FRAMES];
 } VtPlane;
 
 struct BloodyVkText {
@@ -77,7 +77,7 @@ struct BloodyVkText {
     VkDescriptorSet desc_set;
     VkPipelineLayout pipeline_layout;
     VkPipeline pipeline;
-    VtFrame frames[BLOOD_VK_TEXT_FRAMES];
+    VtFrame frames[BLOODY_VK_TEXT_FRAMES];
 };
 
 static bool vt_src_rasterize(
@@ -93,9 +93,9 @@ static bool vt_src_font_metrics(void *ctx, float size_pt, uint32_t face, float o
 
 static bool vt_dispatch_complete(const BloodyVkTextVk *vk) {
     if (vk == NULL || vk->device == VK_NULL_HANDLE) return false;
-#define BLOOD_VK_TEXT_CHECK(s) if (vk->s == NULL) return false;
-    BLOOD_VK_TEXT_FNS(BLOOD_VK_TEXT_CHECK)
-#undef BLOOD_VK_TEXT_CHECK
+#define BLOODY_VK_TEXT_CHECK(s) if (vk->s == NULL) return false;
+    BLOODY_VK_TEXT_FNS(BLOODY_VK_TEXT_CHECK)
+#undef BLOODY_VK_TEXT_CHECK
     return true;
 }
 
@@ -197,11 +197,11 @@ static bool vt_ensure_buf(
 
 static bool vt_ensure_scratch(BloodyVkText *vt, uint32_t needed) {
     if (needed == 0u || needed <= vt->scratch_cap) return true;
-    if (needed > BLOOD_ANDROID_ATLAS_MAX_RUNS) return false;
+    if (needed > BLOODY_ANDROID_ATLAS_MAX_RUNS) return false;
 
-    uint32_t cap = vt->scratch_cap == 0u ? BLOOD_VK_TEXT_INITIAL_QUADS : vt->scratch_cap;
+    uint32_t cap = vt->scratch_cap == 0u ? BLOODY_VK_TEXT_INITIAL_QUADS : vt->scratch_cap;
     while (cap < needed) {
-        cap = cap > BLOOD_ANDROID_ATLAS_MAX_RUNS / 2u ? BLOOD_ANDROID_ATLAS_MAX_RUNS : cap * 2u;
+        cap = cap > BLOODY_ANDROID_ATLAS_MAX_RUNS / 2u ? BLOODY_ANDROID_ATLAS_MAX_RUNS : cap * 2u;
     }
     if ((size_t)cap > SIZE_MAX / sizeof(BloodyAndroidTextQuad)) return false;
 
@@ -269,7 +269,7 @@ static void vt_destroy_plane(const BloodyVkTextVk *vk, VtPlane *p) {
     if (p->atlas_view) vk->DestroyImageView(vk->device, p->atlas_view, NULL);
     if (p->atlas_img) vk->DestroyImage(vk->device, p->atlas_img, NULL);
     if (p->atlas_mem) vk->FreeMemory(vk->device, p->atlas_mem, NULL);
-    for (uint32_t i = 0; i < BLOOD_VK_TEXT_FRAMES; ++i) vt_destroy_buf(vk, &p->staging[i]);
+    for (uint32_t i = 0; i < BLOODY_VK_TEXT_FRAMES; ++i) vt_destroy_buf(vk, &p->staging[i]);
     *p = (VtPlane){0};
 }
 
@@ -349,7 +349,7 @@ static bool vt_create_descriptors_and_layout(BloodyVkText *vt, bool *out_device_
     return true;
 }
 
-BLOOD_VK_INTERNAL bool bloody_vk_text_rebuild_pipeline(
+BLOODY_VK_INTERNAL bool bloody_vk_text_rebuild_pipeline(
     BloodyVkText *vt, VkRenderPass render_pass, bool *out_device_lost) {
     if (out_device_lost != NULL) *out_device_lost = false;
     if (vt == NULL || vt->vk.device == VK_NULL_HANDLE) return false;
@@ -431,16 +431,16 @@ BLOOD_VK_INTERNAL bool bloody_vk_text_rebuild_pipeline(
     return true;
 }
 
-BLOOD_VK_INTERNAL BloodyVkText *bloody_vk_text_create(
+BLOODY_VK_INTERNAL BloodyVkText *bloody_vk_text_create(
     JavaVM *vm, float scale, uint32_t max_image_dim_2d,
     const BloodyVkTextVk *vk, VkRenderPass render_pass, bool *out_device_lost) {
     if (out_device_lost != NULL) *out_device_lost = false;
     if (vm == NULL || !vt_dispatch_complete(vk) || !isfinite(scale) || scale <= 0.0f ||
-        max_image_dim_2d < BLOOD_ANDROID_ATLAS_MIN_DIM) {
+        max_image_dim_2d < BLOODY_ANDROID_ATLAS_MIN_DIM) {
         return NULL;
     }
 
-    uint32_t dim = BLOOD_ANDROID_ATLAS_DEFAULT_DIM;
+    uint32_t dim = BLOODY_ANDROID_ATLAS_DEFAULT_DIM;
     while (dim > max_image_dim_2d) dim >>= 1u;
 
     BloodyVkText *vt = calloc(1u, sizeof(*vt));
@@ -477,7 +477,7 @@ fail:
     return NULL;
 }
 
-BLOOD_VK_INTERNAL void bloody_vk_text_destroy(BloodyVkText *vt, bool safe_to_destroy_gpu) {
+BLOODY_VK_INTERNAL void bloody_vk_text_destroy(BloodyVkText *vt, bool safe_to_destroy_gpu) {
     if (vt == NULL) return;
 
     // Destroy atlas before text backend so `src.ctx` remains valid until atlas teardown completes.
@@ -498,18 +498,18 @@ BLOOD_VK_INTERNAL void bloody_vk_text_destroy(BloodyVkText *vt, bool safe_to_des
         if (vt->atlas_sampler != VK_NULL_HANDLE) vk->DestroySampler(vk->device, vt->atlas_sampler, NULL);
         vt_destroy_plane(vk, &vt->mask);
         vt_destroy_plane(vk, &vt->color);
-        for (uint32_t i = 0u; i < BLOOD_VK_TEXT_FRAMES; i++) {
+        for (uint32_t i = 0u; i < BLOODY_VK_TEXT_FRAMES; i++) {
             vt_destroy_buf(vk, &vt->frames[i].vb);
         }
     }
     free(vt);
 }
 
-BLOOD_VK_INTERNAL void bloody_vk_text_set_fonts(BloodyVkText *vt, struct BloodyAndroidFonts *fonts) {
+BLOODY_VK_INTERNAL void bloody_vk_text_set_fonts(BloodyVkText *vt, struct BloodyAndroidFonts *fonts) {
     if (vt) bloody_android_text_set_fonts(vt->text, fonts);
 }
 
-BLOOD_VK_INTERNAL void bloody_vk_text_set_scale(BloodyVkText *vt, float scale) {
+BLOODY_VK_INTERNAL void bloody_vk_text_set_scale(BloodyVkText *vt, float scale) {
     if (vt != NULL && vt->atlas != NULL) (void)bloody_android_text_atlas_set_scale(vt->atlas, scale);
 }
 
@@ -533,7 +533,7 @@ static bool vt_stage(BloodyVkText *vt, VtPlane *p, BloodyAndroidTextAtlas *atlas
         if (pixels == NULL) return false;
         upload_bytes = (size_t)(p->pending_y1 - p->pending_y0) * row_bytes;
         if (!vt_ensure_buf(
-                &vt->vk, &p->staging[frame_idx], upload_bytes, BLOOD_VK_TEXT_INITIAL_STAGING,
+                &vt->vk, &p->staging[frame_idx], upload_bytes, BLOODY_VK_TEXT_INITIAL_STAGING,
                 row_bytes * p->height, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, lost)) {
             return false;
         }
@@ -542,26 +542,26 @@ static bool vt_stage(BloodyVkText *vt, VtPlane *p, BloodyAndroidTextAtlas *atlas
     return true;
 }
 
-BLOOD_VK_INTERNAL bool bloody_vk_text_prepare(
+BLOODY_VK_INTERNAL bool bloody_vk_text_prepare(
     BloodyVkText *vt, uint32_t frame_idx, const TextRun *runs, uint32_t nr,
     const uint8_t *bytes, uint64_t nb, const ClipRect *clips, uint32_t nc,
     BloodyVkTextFramePrep *out) {
     if (out == NULL) return false;
     memset(out, 0, sizeof(*out));
     if (vt == NULL || vt->atlas == NULL || vt->pipeline == VK_NULL_HANDLE) return true;
-    if (frame_idx >= BLOOD_VK_TEXT_FRAMES) return false;
+    if (frame_idx >= BLOODY_VK_TEXT_FRAMES) return false;
     if (nr == 0u || runs == NULL || (nb > 0u && bytes == NULL) ||
         (nc > 0u && clips == NULL)) {
         return true;
     }
     uint32_t run_n = nr;
-    if (run_n > BLOOD_ANDROID_ATLAS_MAX_RUNS) {
-        run_n = BLOOD_ANDROID_ATLAS_MAX_RUNS;
+    if (run_n > BLOODY_ANDROID_ATLAS_MAX_RUNS) {
+        run_n = BLOODY_ANDROID_ATLAS_MAX_RUNS;
         if (!vt->run_cap_logged) {
             vt->run_cap_logged = true;
 #if defined(__ANDROID__)
-            __android_log_print(ANDROID_LOG_WARN, BLOOD_VK_LOG_TAG,
-                "clamping text run batch from %u to %u", nr, BLOOD_ANDROID_ATLAS_MAX_RUNS);
+            __android_log_print(ANDROID_LOG_WARN, BLOODY_VK_LOG_TAG,
+                "clamping text run batch from %u to %u", nr, BLOODY_ANDROID_ATLAS_MAX_RUNS);
 #endif
         }
     }
@@ -599,8 +599,8 @@ BLOOD_VK_INTERNAL bool bloody_vk_text_prepare(
     size_t vb_needed = (size_t)total * sizeof(VkTextQuadGpu);
     if (!vt_ensure_buf(
             &vt->vk, &f->vb, vb_needed,
-            (size_t)BLOOD_VK_TEXT_INITIAL_QUADS * sizeof(VkTextQuadGpu),
-            (size_t)BLOOD_ANDROID_ATLAS_MAX_RUNS * sizeof(VkTextQuadGpu),
+            (size_t)BLOODY_VK_TEXT_INITIAL_QUADS * sizeof(VkTextQuadGpu),
+            (size_t)BLOODY_ANDROID_ATLAS_MAX_RUNS * sizeof(VkTextQuadGpu),
             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &out->device_lost)) {
         return false;
     }
@@ -637,7 +637,7 @@ BLOOD_VK_INTERNAL bool bloody_vk_text_prepare(
 static void vt_upload(const VtPlane *p,
     const BloodyVkText *vt, VkCommandBuffer cmd, uint32_t frame_idx,
     uint32_t row_y0, uint32_t row_y1) {
-    if (vt == NULL || cmd == VK_NULL_HANDLE || frame_idx >= BLOOD_VK_TEXT_FRAMES ||
+    if (vt == NULL || cmd == VK_NULL_HANDLE || frame_idx >= BLOODY_VK_TEXT_FRAMES ||
         row_y1 <= row_y0 || row_y1 > p->height) {
         return;
     }
@@ -669,7 +669,7 @@ static void vt_upload(const VtPlane *p,
     vk->CmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0u, 0u, NULL, 0u, NULL, 1u, &bar);
 }
 
-BLOOD_VK_INTERNAL void bloody_vk_text_record_upload(
+BLOODY_VK_INTERNAL void bloody_vk_text_record_upload(
     const BloodyVkText *vt, VkCommandBuffer cmd, uint32_t frame_idx,
     uint32_t row_y0, uint32_t row_y1) {
     if (!vt) return;
@@ -677,10 +677,10 @@ BLOOD_VK_INTERNAL void bloody_vk_text_record_upload(
     if (vt->color_ready) vt_upload(&vt->color, vt, cmd, frame_idx, vt->color.pending_y0, vt->color.pending_y1);
 }
 
-BLOOD_VK_INTERNAL void bloody_vk_text_bind(
+BLOODY_VK_INTERNAL void bloody_vk_text_bind(
     const BloodyVkText *vt, VkCommandBuffer cmd, uint32_t frame_idx, const BloodyVkTextPush *pc) {
     if (vt == NULL || cmd == VK_NULL_HANDLE || pc == NULL ||
-        frame_idx >= BLOOD_VK_TEXT_FRAMES || vt->pipeline == VK_NULL_HANDLE ||
+        frame_idx >= BLOODY_VK_TEXT_FRAMES || vt->pipeline == VK_NULL_HANDLE ||
         vt->frames[frame_idx].vb.buf == VK_NULL_HANDLE) {
         return;
     }
@@ -695,7 +695,7 @@ BLOOD_VK_INTERNAL void bloody_vk_text_bind(
     vk->CmdBindVertexBuffers(cmd, 0u, 1u, &vt->frames[frame_idx].vb.buf, &off);
 }
 
-BLOOD_VK_INTERNAL void bloody_vk_text_commit_submit(BloodyVkText *vt, bool had_upload) {
+BLOODY_VK_INTERNAL void bloody_vk_text_commit_submit(BloodyVkText *vt, bool had_upload) {
     if (vt != NULL && had_upload) {
         if (vt->color_ready && vt->color.pending_y1 > vt->color.pending_y0) {
             vt->color.atlas_initialized = true;
@@ -708,14 +708,14 @@ BLOOD_VK_INTERNAL void bloody_vk_text_commit_submit(BloodyVkText *vt, bool had_u
     }
 }
 
-BLOOD_VK_INTERNAL float bloody_vk_text_measure(
+BLOODY_VK_INTERNAL float bloody_vk_text_measure(
     BloodyVkText *vt, const uint8_t *p, uint64_t n, float pt,
     uint32_t weight, const uint8_t *family, uint64_t len) {
     if (vt == NULL || vt->text == NULL) return 0.0f;
     return bloody_android_text_measure(vt->text, p, n, pt, weight, family, len);
 }
 
-BLOOD_VK_INTERNAL bool bloody_vk_text_font_metrics(
+BLOODY_VK_INTERNAL bool bloody_vk_text_font_metrics(
     BloodyVkText *vt, float size_pt, uint32_t face, float out[4]) {
     if (vt == NULL || vt->text == NULL) return false;
     return bloody_android_text_font_metrics(vt->text, size_pt, face, out);

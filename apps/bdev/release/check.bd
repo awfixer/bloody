@@ -244,21 +244,24 @@ priv fn ascii_lower(text: str) -> str {
     std.text.from_utf8_lossy(bytes.view_of())
 }
 
-/// Whether `repo` (already ASCII-lowercased) is one of the public org repositories allowlisted by
-/// `tools/check-release-tarball.sh` (`bloody`, `homebrew-tap`, `tap`, `opencode`, `opentui`, with optional `.git`).
-priv fn is_public_repo(repo: str) -> bool {
-    repo == "bloody" || repo == "homebrew-tap" || repo == "tap"
-        || repo == "opencode" || repo == "opentui"
-        || repo == "bloody.git" || repo == "homebrew-tap.git" || repo == "tap.git"
+/// Whether `repo` (already ASCII-lowercased) is one of the public repositories allowlisted by
+/// `tools/check-release-tarball.sh` under the project org (`bloody`, optional `.git`).
+priv fn is_public_project_repo(repo: str) -> bool {
+    repo == "bloody" || repo == "bloody.git"
+}
+
+/// Whether `repo` (already ASCII-lowercased) is one of the public repositories allowlisted by
+/// `tools/check-release-tarball.sh` under the original org (`homebrew-tap`, `tap`, `opencode`,
+/// `opentui`, with optional `.git`).
+priv fn is_public_third_repo(repo: str) -> bool {
+    repo == "homebrew-tap" || repo == "tap" || repo == "opencode" || repo == "opentui"
+        || repo == "homebrew-tap.git" || repo == "tap.git"
         || repo == "opencode.git" || repo == "opentui.git"
 }
 
-/// The first non-public source repository under the project's GitHub org named in `text`.
-/// Matching is ASCII case-insensitive, and only the public repositories allowlisted in
-/// `tools/check-release-tarball.sh` (`bloody`, `homebrew-tap`, `tap`, `opencode`, `opentui`, optional `.git`) pass; every
-/// other `<org>/<repo>` fails closed.
-priv fn repo_hit(text: str) -> Option<str> {
-    let org: str = std.text.concat("anoma", "lyco/")
+/// The first non-public source repository under one GitHub org named in `text`. Matching is
+/// ASCII case-insensitive; `third` selects the original org's public-repo allowlist.
+priv fn repo_hit_org(text: str, org: str, third: bool) -> Option<str> {
     let lower: str = ascii_lower(text)
     let at: u64 = 0u64
     while at < lower.len {
@@ -269,7 +272,12 @@ priv fn repo_hit(text: str) -> Option<str> {
                 if name_at < lower.len && is_repo_byte(lower.byte(name_at)) {
                     let end: u64 = name_at
                     while end < lower.len && is_repo_byte(lower.byte(end)) { end += 1u64 }
-                    if !is_public_repo(lower[name_at..end]) {
+                    let public: bool = if third {
+                        is_public_third_repo(lower[name_at..end])
+                    } else {
+                        is_public_project_repo(lower[name_at..end])
+                    }
+                    if !public {
                         return .Some(text[hit..end].clone())
                     }
                     at = end
@@ -280,6 +288,19 @@ priv fn repo_hit(text: str) -> Option<str> {
         }
     }
     .None
+}
+
+/// The first non-public source repository under the project's GitHub org or the original org
+/// named in `text`. Matching is ASCII case-insensitive, and only the public repositories
+/// allowlisted in `tools/check-release-tarball.sh` (`awfixer/bloody`, plus `anomalyco`'s
+/// `homebrew-tap`, `tap`, `opencode`, `opentui`, optional `.git`) pass; every other
+/// `<org>/<repo>` fails closed.
+priv fn repo_hit(text: str) -> Option<str> {
+    match repo_hit_org(text, std.text.concat("awfi", "xer/"), false) {
+        .Some(hit) => return .Some(hit),
+        .None => (),
+    }
+    repo_hit_org(text, std.text.concat("anoma", "lyco/"), true)
 }
 
 /// Whether `c` continues a nested path-segment identifier (`[A-Za-z0-9_-]`, excluding `.` so `./`
@@ -505,7 +526,7 @@ priv fn is_text_doc(path: str) -> bool {
     }
     if !path.starts_with("share/") { return false }
     if path.ends_with(".sig") || path.ends_with(".json") || path.ends_with(".bd") { return true }
-    path == "share/skill/.version" || path == "share/bloody/skill/.version"
+    path == "share/skill/.version" || path == "share/bdc/skill/.version"
 }
 
 /// The container a file name names.
@@ -1479,7 +1500,7 @@ priv fn release_ver_pin(line: str) -> Option<str> {
 /// Compiler archives (`bdc-X.Y.Z-...`) must pin the same version in every `ver=X.Y.Z` line
 /// of README.md/SKILL.md and in the shipped `.version` files; archives with no pins emit nothing.
 priv fn check_version_stamp(mut report: AssetReport, name: str, stem: str, entries: [ArchiveEntry]) {
-    if name != "bloody" { return }
+    if name != "bdc" { return }
     let expected: str = match release_stem_version(stem) {
         .Some(v) => v,
         .None => return,
@@ -1496,9 +1517,9 @@ priv fn check_version_stamp(mut report: AssetReport, name: str, stem: str, entri
             let key: str = release_member_key(entry.path)
             let is_pin_doc: bool = key == "README.md"
                 || key == "share/skill/SKILL.md"
-                || key == "share/bloody/skill/SKILL.md"
+                || key == "share/bdc/skill/SKILL.md"
             let is_ver_file: bool = key == "share/skill/.version"
-                || key == "share/bloody/skill/.version"
+                || key == "share/bdc/skill/.version"
             if is_pin_doc || is_ver_file {
                 if !seen_pins.insert_str_view(key) {
                     failed = true
@@ -1543,7 +1564,7 @@ priv fn check_version_stamp(mut report: AssetReport, name: str, stem: str, entri
 }
 
 /// No private reference in the archive's text docs, and no unreleased tooling named by a public
-/// doc. `bdev` and `bloody` legitimately document the compiler.
+/// doc. `bdev` and `bdc` legitimately document the compiler.
 priv fn check_doc_leaks(mut report: AssetReport, name: str, entries: [ArchiveEntry]) {
     let scanned: u64 = 0u64
     let private_bad: u64 = 0u64
@@ -1627,7 +1648,7 @@ pub fn check_release_asset(path: str, bytes: [u8], want_name: Option<str>, want_
             .Ok(entries) => {
                 record(mut report, CheckTag.Container, CheckState.Pass, "${entries.len()} entr(y/ies) in a ${container_label(container)} archive")
                 check_owner(mut report, entries.view_of(), container)
-                if name == "bloody" && !(container is ContainerKind.Zip) {
+                if name == "bdc" && !(container is ContainerKind.Zip) {
                     check_store(mut report, entries.view_of())
                 }
                 let picked: Vec<u64> = check_manifest(mut report, entries.view_of(), name, container)

@@ -863,9 +863,9 @@ if [ "$release_pgo" = 1 ]; then
         [ -e "$work/logs/cc-flags/lto-thin" ] || die "BDC_LTO=thin did not reach the compiler wrapper"
     fi
     chmod -R u+rwX "$work/train-db" "$work/profraw" 2>/dev/null || :
-    # .cache/bloody is the compiler binary's own toolchain cache root (compiler/** side);
+    # .cache/bdc is the compiler binary's own toolchain cache root (compiler/** side);
     # update when the compiler moves it to ~/.cache/bdc.
-    rm -rf "$work/bin/bdc-pgo-gen" "$work/train-db" "$work/profraw" "$work/bdc.profdata" "$work/home/.cache/bloody/toolchain/pgo"
+    rm -rf "$work/bin/bdc-pgo-gen" "$work/train-db" "$work/profraw" "$work/bdc.profdata" "$work/home/.cache/bdc/toolchain/pgo"
 else
     printf '%s\n' '  build      seed builds Release blood.drive.main'
     if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/bdc" off ""; then

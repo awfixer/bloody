@@ -11,7 +11,7 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd) || exit 2
 REPO=$(cd -- "$SCRIPT_DIR/../.." && pwd) || exit 2
 CALLER_CWD=$(pwd) || exit 2
 
-BT_BDC_BIN=${BLOOD:-}
+BT_BDC_BIN=${BDC_BIN:-}
 case "${BDC_STD_STORE:-}" in
     '' | 0) STD_STORE= ;;
     *) STD_STORE=$BDC_STD_STORE ;;
@@ -38,7 +38,7 @@ usage() {
 usage: sh bench/bdc-test/run.sh [options]
 
 options:
-  --blood PATH          bdc compiler binary (default: $BLOOD or `bdc` on PATH)
+  --bdc PATH          bdc compiler binary (default: $BDC_BIN or `bdc` on PATH)
   --std-store DIR       std-store path (default: $BDC_STD_STORE; else sealed from HEAD std/)
   --runs N              timed repeats per case (default: 3, no leading zeros)
   --profile NAME        quick | default | full (default: default)
@@ -49,9 +49,9 @@ options:
                           full:    default + bjq (cold/warm/edit-1) + rivals
   --cases CSV           comma-separated case IDs (overrides --profile; no empty/dups)
   --rivals              append matched 51-test head-to-head rival suite
-                        (bloody, cargo, go, zig, bun; uninstalled rivals auto-skip)
+                        (bdc, cargo, go, zig, bun; uninstalled rivals auto-skip)
   --cargo-jobs N        optional CARGO_BUILD_JOBS override for cargo rival
-  --keep-env            keep caller BDC_* / B2_* env vars (default: scrub all
+  --keep-env            keep caller BDC_* / BD_* env vars (default: scrub all
                         except BDC_STD_STORE for true zero-flag measurement)
   --warm-home           reuse one shared warm HOME across cold-noload/cold-load runs
                         (default: fresh HOME per cold repeat; also
@@ -123,7 +123,7 @@ batch-12-cold      batch12 (12-file pure package): fresh DB, no prior load/check
 batch-12-warm      batch12: unchanged repeat, after `bdc load .` (requires 0 executed)
 batch-12-edit-1    batch12: 1-line filtered test-source edit
 self-edit-build    compiler self-edit build (--dev): clean staged copy, 1-line delta rebuild
-rivals             51-test matched fixture: bloody vs cargo, go, zig, bun (cold/warm/edit)
+rivals             51-test matched fixture: bdc vs cargo, go, zig, bun (cold/warm/edit)
 CASES
 }
 
@@ -142,8 +142,8 @@ is_known_case() {
 
 while [ $# -gt 0 ]; do
     case $1 in
-        --blood) [ $# -ge 2 ] || die "--blood needs a value"; BT_BDC_BIN=$2; shift 2 ;;
-        --blood=*) BT_BDC_BIN=${1#*=}; shift ;;
+        --bdc) [ $# -ge 2 ] || die "--bdc needs a value"; BT_BDC_BIN=$2; shift 2 ;;
+        --bdc=*) BT_BDC_BIN=${1#*=}; shift ;;
         --std-store) [ $# -ge 2 ] || die "--std-store needs a value"; STD_STORE=$2; shift 2 ;;
         --std-store=*) STD_STORE=${1#*=}; shift ;;
         --runs) [ $# -ge 2 ] || die "--runs needs a value"; RUNS=$2; shift 2 ;;
@@ -204,7 +204,7 @@ else
         *) BT_BDC_BIN=$(command -v "$BT_BDC_BIN" 2>/dev/null || true) ;;
     esac
 fi
-[ -n "$BT_BDC_BIN" ] || die "no bdc compiler found (pass --blood or set BLOOD)"
+[ -n "$BT_BDC_BIN" ] || die "no bdc compiler found (pass --bdc or set BDC_BIN)"
 BT_BDC_BIN=$(to_abs "$BT_BDC_BIN")
 [ -f "$BT_BDC_BIN" ] && [ -x "$BT_BDC_BIN" ] || die "bdc compiler is not an executable file: $BT_BDC_BIN"
 
@@ -413,10 +413,10 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 # Precompute env-scrub list ONCE outside all timed regions.
-SCRUB_BDC_FILE=$WORK/scrub-bloody.list
+SCRUB_BDC_FILE=$WORK/scrub-bdc.list
 : >"$SCRUB_BDC_FILE"
 if [ "$KEEP_ENV" -eq 0 ]; then
-    LC_ALL=C env | LC_ALL=C awk -F= '/^(BLOOD|B2)_[A-Za-z0-9_]*=/ { print $1 }' >"$SCRUB_BDC_FILE"
+    LC_ALL=C env | LC_ALL=C awk -F= '/^(BDC|BD)_|B2)_[A-Za-z0-9_]*=/ { print $1 }' >"$SCRUB_BDC_FILE"
 fi
 SCRUB_RIVAL_FILE=$WORK/scrub-rival.list
 LC_ALL=C env | LC_ALL=C awk -F= '/^(RUSTFLAGS|RUSTC_WRAPPER|RUSTC_WORKSPACE_WRAPPER|CARGO_ENCODED_RUSTFLAGS|CARGO_BUILD_JOBS|GOFLAGS|GOENV|GOWORK|LD_PRELOAD|DYLD_INSERT_LIBRARIES)=/ { print $1 }' >"$SCRUB_RIVAL_FILE"
@@ -693,14 +693,14 @@ write_probe() {
         else
             cat -- "$wp_base"
         fi
-        printf '\npriv fn bloody_bench_fold(seed: u64) -> u64 {\n'
+        printf '\npriv fn bdc_bench_fold(seed: u64) -> u64 {\n'
         printf '    let v: u64 = seed %% 65536u64\n'
         printf '    let i: u64 = 0u64\n'
         printf '    while i < 64u64 { v = (v * 1664525u64 + 1013904223u64) %% 65536u64; i = i + 1u64 }\n'
         printf '    let n: u64 = seed + 10u64\n'
         printf '    (v * 31u64 + ((n * (n + 1u64)) / 2u64) * 17u64) %% 65536u64\n'
         printf '}\n'
-        printf 'test "bloody_bench_probe" { assert bloody_bench_fold(%su64) == %su64 }\n' "$wp_seed" "$wp_exp"
+        printf 'test "bdc_bench_probe" { assert bdc_bench_fold(%su64) == %su64 }\n' "$wp_seed" "$wp_exp"
     } >"$wp_tmp"
     mv -f -- "$wp_tmp" "$wp_file"
 }
@@ -708,7 +708,7 @@ write_probe() {
 probe_byte_offset() {
     LC_ALL=C awk '
         BEGIN { off = 0 }
-        /test "bloody_bench_probe"/ { print off; found = 1; exit }
+        /test "bdc_bench_probe"/ { print off; found = 1; exit }
         { off += length($0) + 1 }
         END { if (!found) print -1 }
     ' "$1"
@@ -827,7 +827,7 @@ ensure_std_store() {
 
 # Run $BT_BDC_BIN with environment prepared BEFORE the timer starts.
 # Sets LAST_RC and LAST_MS (empty on clock error).
-run_blood() {
+run_bdc() {
     rb_cwd=$1; rb_db=$2; rb_log=$3; rb_home=$4
     shift 4
     mkdir -p -- "$rb_home/.cache" "$rb_home/tmp"
@@ -885,13 +885,13 @@ run_profile_probe() {
     else
         RB_DEV_STATS=
     fi
-    run_blood "$@"
+    run_bdc "$@"
     RB_DEV_STATS=
 }
 
 # Strictly parse anchored `ok listed=...` / `listed=...` summary line (no eval!).
 # Returns 0 if a complete valid summary line was found; 1 otherwise.
-parse_bloody_summary() {
+parse_bdc_summary() {
     P_LISTED=; P_PICKED=; P_EXECUTED=; P_PASSED=; P_FAILED=; P_SKIPPED=; P_REFUSED=; P_CACHED=
     pbs_out=$(LC_ALL=C awk '
         /^(ok )?listed=[0-9]+ / {
@@ -922,7 +922,7 @@ EOF
 }
 
 # Parse `--self-profile` output from an untimed probe log (null when absent).
-parse_bloody_profile() {
+parse_bdc_profile() {
     PR_RSS=null; PR_CHECK=null; PR_EMIT=null; PR_LINK=null; PR_TEST_RUN=null; PR_SELECT=null; PR_DISPATCH=null
     PR_STAGES_JSON='{}'
     pbp_out=$(LC_ALL=C awk '
@@ -1068,7 +1068,7 @@ verify_and_parse_profile() {
         PR_ERR="profile probe exited $vp_rc: $(log_tail "$vp_log")"
         return 1
     fi
-    if ! parse_bloody_summary "$vp_log"; then
+    if ! parse_bdc_summary "$vp_log"; then
         PR_STATUS=parity_failed
         PR_ERR="profile probe missing summary: $(log_tail "$vp_log")"
         return 1
@@ -1079,7 +1079,7 @@ verify_and_parse_profile() {
         PR_ERR="profile probe expected $vp_wp/$vp_we/$vp_wc (listed=0 failed=0 refused=0), got $P_PASSED/$P_EXECUTED/$P_CACHED (listed=$P_LISTED failed=$P_FAILED refused=$P_REFUSED)"
         return 1
     fi
-    parse_bloody_profile "$vp_log" || true
+    parse_bdc_profile "$vp_log" || true
     collect_dev_declines
     PR_STATUS=ok
     return 0
@@ -1199,8 +1199,8 @@ min_passed_for() {
     esac
 }
 
-# Validate Bloody summary counts against mode contract. Sets CHECK_ERR on failure.
-check_bloody_counts() {
+# Validate bdc summary counts against mode contract. Sets CHECK_ERR on failure.
+check_bdc_counts() {
     cb_pkg=$1; cb_mode=$2
     CHECK_ERR=
     if [ "$P_LISTED" -ne 0 ] || [ "$P_FAILED" -ne 0 ] || [ "$P_REFUSED" -ne 0 ]; then
@@ -1261,7 +1261,7 @@ check_bloody_counts() {
     return 0
 }
 
-run_bloody_case() {
+run_bdc_case() {
     rc_id=$1; rc_pkg=$2; rc_mode=$3
     rc_wfile=$WORK/stats/$rc_id.wall
     : >"$rc_wfile"
@@ -1278,12 +1278,12 @@ run_bloody_case() {
         warm-noload)
             clone_ws "$rc_pkg" "$rc_sws"; safe_rm "$rc_sdb"; safe_rm "$rc_shm"
             STEP_ID=$((STEP_ID + 1)); rc_plog=$WORK/logs/prime-$STEP_ID.log
-            run_blood "$rc_sws" "$rc_sdb" "$rc_plog" "$rc_shm" test
+            run_bdc "$rc_sws" "$rc_sdb" "$rc_plog" "$rc_shm" test
             if [ "$LAST_RC" -ne 0 ]; then
                 rc_status=error; rc_err="prime exited $LAST_RC: $(log_tail "$rc_plog")"
-            elif ! parse_bloody_summary "$rc_plog"; then
+            elif ! parse_bdc_summary "$rc_plog"; then
                 rc_status=parity_failed; rc_err="prime missing summary: $(log_tail "$rc_plog")"
-            elif ! check_bloody_counts "$rc_pkg" "cold-noload"; then
+            elif ! check_bdc_counts "$rc_pkg" "cold-noload"; then
                 rc_status=parity_failed; rc_err="prime: $CHECK_ERR"
             else
                 rc_exp_passed=$P_PASSED
@@ -1297,23 +1297,23 @@ run_bloody_case() {
                 rc_prev_off=$(probe_byte_offset "$rc_ef")
             fi
             STEP_ID=$((STEP_ID + 1)); rc_llog=$WORK/logs/load-$STEP_ID.log
-            run_blood "$rc_sws" "$rc_sdb" "$rc_llog" "$rc_shm" load .
+            run_bdc "$rc_sws" "$rc_sdb" "$rc_llog" "$rc_shm" load .
             if [ "$LAST_RC" -ne 0 ]; then
                 rc_status=error; rc_err="prime load exited $LAST_RC: $(log_tail "$rc_llog")"
             else
                 STEP_ID=$((STEP_ID + 1)); rc_plog=$WORK/logs/prime-$STEP_ID.log
                 if [ "$rc_mode" = "edit-1" ] || [ "$rc_mode" = "edit-ws" ]; then
-                    run_blood "$rc_sws" "$rc_sdb" "$rc_plog" "$rc_shm" test -k bloody_bench_probe
+                    run_bdc "$rc_sws" "$rc_sdb" "$rc_plog" "$rc_shm" test -k bdc_bench_probe
                     rc_pmode=edit-1
                 else
-                    run_blood "$rc_sws" "$rc_sdb" "$rc_plog" "$rc_shm" test
+                    run_bdc "$rc_sws" "$rc_sdb" "$rc_plog" "$rc_shm" test
                     rc_pmode=cold-load
                 fi
                 if [ "$LAST_RC" -ne 0 ]; then
                     rc_status=error; rc_err="prime test exited $LAST_RC: $(log_tail "$rc_plog")"
-                elif ! parse_bloody_summary "$rc_plog"; then
+                elif ! parse_bdc_summary "$rc_plog"; then
                     rc_status=parity_failed; rc_err="prime missing summary: $(log_tail "$rc_plog")"
-                elif ! check_bloody_counts "$rc_pkg" "$rc_pmode"; then
+                elif ! check_bdc_counts "$rc_pkg" "$rc_pmode"; then
                     rc_status=parity_failed; rc_err="prime: $CHECK_ERR"
                 else
                     rc_exp_passed=$P_PASSED
@@ -1338,7 +1338,7 @@ run_bloody_case() {
                         rc_hm=$WORK/h/$rc_id-$rc_i; safe_rm "$rc_hm"
                     fi
                     clone_ws "$rc_pkg" "$rc_ws"; safe_rm "$rc_db"
-                    run_blood "$rc_ws" "$rc_db" "$rc_log" "$rc_hm" test
+                    run_bdc "$rc_ws" "$rc_db" "$rc_log" "$rc_hm" test
                     safe_rm "$rc_ws"; safe_rm "$rc_db"
                     [ "$WARM_HOME" -eq 1 ] && [ "$WARM_HOME_OK" -eq 1 ] || safe_rm "$rc_hm"
                     ;;
@@ -1351,22 +1351,22 @@ run_bloody_case() {
                     fi
                     clone_ws "$rc_pkg" "$rc_ws"; safe_rm "$rc_db"
                     rc_cllog=$WORK/logs/cload-$STEP_ID.log
-                    run_blood "$rc_ws" "$rc_db" "$rc_cllog" "$rc_hm" load .
+                    run_bdc "$rc_ws" "$rc_db" "$rc_cllog" "$rc_hm" load .
                     if [ "$LAST_RC" -ne 0 ]; then
                         rc_active_log=$rc_cllog
                     else
-                        run_blood "$rc_ws" "$rc_db" "$rc_log" "$rc_hm" test
+                        run_bdc "$rc_ws" "$rc_db" "$rc_log" "$rc_hm" test
                     fi
                     safe_rm "$rc_ws"; safe_rm "$rc_db"
                     [ "$WARM_HOME" -eq 1 ] && [ "$WARM_HOME_OK" -eq 1 ] || safe_rm "$rc_hm"
                     ;;
                 warm-noload | warm-load)
-                    run_blood "$rc_sws" "$rc_sdb" "$rc_log" "$rc_shm" test
+                    run_bdc "$rc_sws" "$rc_sdb" "$rc_log" "$rc_shm" test
                     ;;
                 edit-1)
                     EDIT_SEQ=$((EDIT_SEQ + 1))
                     write_probe "$rc_base" "$(edit_target_for "$rc_pkg" "$rc_sws")" "$EDIT_SEQ"
-                    run_blood "$rc_sws" "$rc_sdb" "$rc_log" "$rc_shm" test -k bloody_bench_probe
+                    run_bdc "$rc_sws" "$rc_sdb" "$rc_log" "$rc_shm" test -k bdc_bench_probe
                     ;;
                 edit-ws)
                     EDIT_SEQ=$((EDIT_SEQ + 1))
@@ -1378,7 +1378,7 @@ run_bloody_case() {
                         break
                     fi
                     rc_prev_off=$rc_new_off
-                    run_blood "$rc_sws" "$rc_sdb" "$rc_log" "$rc_shm" test -k bloody_bench_probe
+                    run_bdc "$rc_sws" "$rc_sdb" "$rc_log" "$rc_shm" test -k bdc_bench_probe
                     ;;
             esac
 
@@ -1390,13 +1390,13 @@ run_bloody_case() {
                 rc_status=error; rc_err="run $rc_i invalid/negative clock sample"
                 break
             fi
-            if ! parse_bloody_summary "$rc_log"; then
+            if ! parse_bdc_summary "$rc_log"; then
                 rc_status=parity_failed; rc_err="run $rc_i missing summary: $(log_tail "$rc_log")"
                 break
             fi
             rc_passed=$P_PASSED; rc_exec=$P_EXECUTED; rc_cached=$P_CACHED
             rc_failed=$P_FAILED; rc_refused=$P_REFUSED
-            if ! check_bloody_counts "$rc_pkg" "$rc_mode"; then
+            if ! check_bdc_counts "$rc_pkg" "$rc_mode"; then
                 rc_status=parity_failed; rc_err="run $rc_i: $CHECK_ERR"
                 break
             fi
@@ -1445,7 +1445,7 @@ run_bloody_case() {
                 fi
                 rc_pllog=$WORK/logs/pload-$STEP_ID.log
                 clone_ws "$rc_pkg" "$rc_ws"; safe_rm "$rc_db"
-                run_blood "$rc_ws" "$rc_db" "$rc_pllog" "$rc_hm" load .
+                run_bdc "$rc_ws" "$rc_db" "$rc_pllog" "$rc_hm" load .
                 if [ "$LAST_RC" -eq 0 ]; then
                     run_profile_probe "$rc_ws" "$rc_db" "$rc_prof" "$rc_hm" --self-profile test
                 else
@@ -1463,12 +1463,12 @@ run_bloody_case() {
             edit-1)
                 EDIT_SEQ=$((EDIT_SEQ + 1))
                 write_probe "$rc_base" "$(edit_target_for "$rc_pkg" "$rc_sws")" "$EDIT_SEQ"
-                run_profile_probe "$rc_sws" "$rc_sdb" "$rc_prof" "$rc_shm" --self-profile test -k bloody_bench_probe
+                run_profile_probe "$rc_sws" "$rc_sdb" "$rc_prof" "$rc_shm" --self-profile test -k bdc_bench_probe
                 ;;
             edit-ws)
                 EDIT_SEQ=$((EDIT_SEQ + 1))
                 write_probe "$rc_base" "$(edit_target_for "$rc_pkg" "$rc_sws")" 1000 "$(ws_comment_for "$EDIT_SEQ")"
-                run_profile_probe "$rc_sws" "$rc_sdb" "$rc_prof" "$rc_shm" --self-profile test -k bloody_bench_probe
+                run_profile_probe "$rc_sws" "$rc_sdb" "$rc_prof" "$rc_shm" --self-profile test -k bdc_bench_probe
                 ;;
         esac
         if [ "$rc_pload_ok" -eq 1 ]; then
@@ -1490,7 +1490,7 @@ run_bloody_case() {
         *) PR_HOME_MODE=fresh ;;
     esac
     safe_rm "$rc_sws"; safe_rm "$rc_sdb"; safe_rm "$rc_shm"
-    emit_row "$rc_id" "bloody" "$rc_label" "$rc_mode" "$rc_status" "$rc_done" "$rc_wfile" \
+    emit_row "$rc_id" "bdc" "$rc_label" "$rc_mode" "$rc_status" "$rc_done" "$rc_wfile" \
         "$rc_passed" "$rc_exec" "$rc_cached" "$rc_failed" "$rc_refused" \
         "$PR_RSS" "$PR_CHECK" "$PR_EMIT" "$PR_LINK" "$PR_TEST_RUN" "$PR_SELECT" "$PR_DISPATCH" "$rc_err"
 }
@@ -1498,7 +1498,7 @@ run_bloody_case() {
 # ------------------------------------------------------------------ Head-to-head rivals (51 pure tests)
 # Uses independent precomputed LCG expected constants (no tautologies!).
 
-gen_rival_blood() {
+gen_rival_bdc() {
     gb_dir=$1; mkdir -p -- "$gb_dir"
     cat >"$gb_dir/package.bd" <<'PKG'
 Package {
@@ -1528,14 +1528,14 @@ LIB
             printf 'test "case_%02d" { assert fold_sum(%du64) == %su64 }\n' "$gb_i" "$gb_i" "$gb_e"
             gb_i=$((gb_i + 1))
         done
-    } >"$WORK/bases/rival-bloody.base"
-    write_rival_probe_blood "$gb_dir/lib_tests.bd" 1000
+    } >"$WORK/bases/rival-bdc.base"
+    write_rival_probe_bdc "$gb_dir/lib_tests.bd" 1000
 }
 
-write_rival_probe_blood() {
+write_rival_probe_bdc() {
     wb_e=$(lcg_expected "$2")
     wb_t=$(mktemp "${WORK}/tmp/rp.XXXXXX")
-    { cat -- "$WORK/bases/rival-bloody.base"; printf 'test "bloody_bench_probe" { assert fold_sum(%su64) == %su64 }\n' "$2" "$wb_e"; } >"$wb_t"
+    { cat -- "$WORK/bases/rival-bdc.base"; printf 'test "bdc_bench_probe" { assert fold_sum(%su64) == %su64 }\n' "$2" "$wb_e"; } >"$wb_t"
     mv -f -- "$wb_t" "$1"
 }
 
@@ -1574,7 +1574,7 @@ RS
 write_rival_probe_rust() {
     wr_e=$(lcg_expected "$2")
     wr_t=$(mktemp "${WORK}/tmp/rp.XXXXXX")
-    { cat -- "$WORK/bases/rival-cargo.base"; printf '#[test] fn bloody_bench_probe() { assert_eq!(fold_sum(%s), %s); }\n' "$2" "$wr_e"; } >"$wr_t"
+    { cat -- "$WORK/bases/rival-cargo.base"; printf '#[test] fn bdc_bench_probe() { assert_eq!(fold_sum(%s), %s); }\n' "$2" "$wr_e"; } >"$wr_t"
     mv -f -- "$wr_t" "$1"
 }
 
@@ -1608,7 +1608,7 @@ GO
 write_rival_probe_go() {
     wg_e=$(lcg_expected "$2")
     wg_t=$(mktemp "${WORK}/tmp/rp.XXXXXX")
-    printf 'package rbench\nimport "testing"\nfunc TestBloodBenchProbe(t *testing.T) { if FoldSum(%s) != %s { t.Fatal("bad") } }\n' "$2" "$wg_e" >"$wg_t"
+    printf 'package rbench\nimport "testing"\nfunc TestBDBenchProbe(t *testing.T) { if FoldSum(%s) != %s { t.Fatal("bad") } }\n' "$2" "$wg_e" >"$wg_t"
     mv -f -- "$wg_t" "$1"
 }
 
@@ -1641,7 +1641,7 @@ ZIG
 write_rival_probe_zig() {
     wz_e=$(lcg_expected "$2")
     wz_t=$(mktemp "${WORK}/tmp/rp.XXXXXX")
-    { cat -- "$WORK/bases/rival-zig.base"; printf 'test "bloody_bench_probe" { try std.testing.expectEqual(@as(u64, %s), foldSum(%s)); }\n' "$wz_e" "$2"; } >"$wz_t"
+    { cat -- "$WORK/bases/rival-zig.base"; printf 'test "bdc_bench_probe" { try std.testing.expectEqual(@as(u64, %s), foldSum(%s)); }\n' "$wz_e" "$2"; } >"$wz_t"
     mv -f -- "$wz_t" "$1"
 }
 
@@ -1669,7 +1669,7 @@ JS
 write_rival_probe_bun() {
     wn_e=$(lcg_expected "$2")
     wn_t=$(mktemp "${WORK}/tmp/rp.XXXXXX")
-    { cat -- "$WORK/bases/rival-bun.base"; printf 'test("bloody_bench_probe", () => { expect(foldSum(%s)).toBe(%s); });\n' "$2" "$wn_e"; } >"$wn_t"
+    { cat -- "$WORK/bases/rival-bun.base"; printf 'test("bdc_bench_probe", () => { expect(foldSum(%s)).toBe(%s); });\n' "$2" "$wn_e"; } >"$wn_t"
     mv -f -- "$wn_t" "$1"
 }
 
@@ -1730,8 +1730,8 @@ parse_rival_log() {
 $prl_o
 EOF
             RV_EXEC=$RV_PASSED; RV_CACHED=0
-            if [ -n "$prl_probe" ] && ! grep -Fq "test tests::bloody_bench_probe ... ok" "$prl_log"; then
-                CHECK_ERR="cargo did not run bloody_bench_probe"; return 1
+            if [ -n "$prl_probe" ] && ! grep -Fq "test tests::bdc_bench_probe ... ok" "$prl_log"; then
+                CHECK_ERR="cargo did not run bdc_bench_probe"; return 1
             fi
             ;;
         go)
@@ -1818,24 +1818,24 @@ probe_rival_version() {
     return 1
 }
 
-run_bloody_rival_pair() {
+run_bdc_rival_pair() {
     rbp_tag=$1     # "" (raw, primed with `bdc test`) | "postload-" (primed with `bdc load .` + `bdc test`)
     rbp_do_load=$2 # 0 | 1
 
     # Prime a dedicated fresh workspace/DB per mode so `edit` is never influenced by `RUNS` warm
     # iterations or the post-warm `--self-profile` probe.
     for rb_kind in warm edit; do
-        rb_rname="rival-50-${rb_kind}-${rbp_tag}bloody"
+        rb_rname="rival-50-${rb_kind}-${rbp_tag}bdc"
         rb_wf=$WORK/stats/$rb_rname.wall; : >"$rb_wf"
         rb_st=ok; rb_err=; rb_done=0
         rb_pa=null; rb_ex=null; rb_ca=null; rb_fa=null; rb_rf=null
         reset_profile_metrics
         rb_w=$WORK/rws/bdc-${rbp_tag}${rb_kind}; rb_d=$WORK/rdb/bdc-${rbp_tag}${rb_kind}; rb_h=$WORK/rh/bdc-${rbp_tag}${rb_kind}
-        safe_rm "$rb_w"; safe_rm "$rb_d"; safe_rm "$rb_h"; cp -R -- "$WORK/rsrc/bloody" "$rb_w"
+        safe_rm "$rb_w"; safe_rm "$rb_d"; safe_rm "$rb_h"; cp -R -- "$WORK/rsrc/bdc" "$rb_w"
         if [ "$rbp_do_load" -eq 1 ]; then
             STEP_ID=$((STEP_ID + 1))
             rb_llog=$WORK/logs/rv-bload-$STEP_ID.log
-            run_blood "$rb_w" "$rb_d" "$rb_llog" "$rb_h" load .
+            run_bdc "$rb_w" "$rb_d" "$rb_llog" "$rb_h" load .
             if [ "$LAST_RC" -ne 0 ]; then
                 rb_st=error; rb_err="load rc=$LAST_RC: $(log_tail "$rb_llog")"
             fi
@@ -1843,10 +1843,10 @@ run_bloody_rival_pair() {
         if [ "$rb_st" = "ok" ]; then
             STEP_ID=$((STEP_ID + 1))
             rb_prlog=$WORK/logs/rv-bprime-$STEP_ID.log
-            run_blood "$rb_w" "$rb_d" "$rb_prlog" "$rb_h" test
+            run_bdc "$rb_w" "$rb_d" "$rb_prlog" "$rb_h" test
             if [ "$LAST_RC" -ne 0 ]; then
                 rb_st=error; rb_err="prime rc=$LAST_RC: $(log_tail "$rb_prlog")"
-            elif ! parse_bloody_summary "$rb_prlog"; then
+            elif ! parse_bdc_summary "$rb_prlog"; then
                 rb_st=parity_failed; rb_err="prime missing summary: $(log_tail "$rb_prlog")"
             elif [ "$P_LISTED" -ne 0 ] || [ "$P_PASSED" -ne 51 ] || [ "$P_EXECUTED" -ne 51 ] || [ "$P_CACHED" -ne 0 ] || [ "$P_FAILED" -ne 0 ] || [ "$P_REFUSED" -ne 0 ]; then
                 rb_pa=$P_PASSED; rb_ex=$P_EXECUTED; rb_ca=$P_CACHED; rb_fa=$P_FAILED; rb_rf=$P_REFUSED
@@ -1857,17 +1857,17 @@ run_bloody_rival_pair() {
         while [ "$rb_st" = "ok" ] && [ "$rb_i" -le "$RUNS" ]; do
             STEP_ID=$((STEP_ID + 1)); rb_log=$WORK/logs/rv-$rb_rname-$rb_i.log
             if [ "$rb_kind" = "warm" ]; then
-                run_blood "$rb_w" "$rb_d" "$rb_log" "$rb_h" test
+                run_bdc "$rb_w" "$rb_d" "$rb_log" "$rb_h" test
                 rb_want=51; rb_want_ex=0; rb_want_ca=51
             else
                 EDIT_SEQ=$((EDIT_SEQ + 1))
-                write_rival_probe_blood "$rb_w/lib_tests.bd" "$EDIT_SEQ"
-                run_blood "$rb_w" "$rb_d" "$rb_log" "$rb_h" test -k bloody_bench_probe
+                write_rival_probe_bdc "$rb_w/lib_tests.bd" "$EDIT_SEQ"
+                run_bdc "$rb_w" "$rb_d" "$rb_log" "$rb_h" test -k bdc_bench_probe
                 rb_want=1; rb_want_ex=1; rb_want_ca=0
             fi
             if [ "$LAST_RC" -ne 0 ]; then rb_st=error; rb_err="rc=$LAST_RC: $(log_tail "$rb_log")"; break; fi
             [ -n "$LAST_MS" ] || { rb_st=error; rb_err="invalid clock sample"; break; }
-            if ! parse_bloody_summary "$rb_log"; then rb_st=parity_failed; rb_err="missing summary"; break; fi
+            if ! parse_bdc_summary "$rb_log"; then rb_st=parity_failed; rb_err="missing summary"; break; fi
             rb_pa=$P_PASSED; rb_ex=$P_EXECUTED; rb_ca=$P_CACHED; rb_fa=$P_FAILED; rb_rf=$P_REFUSED
             if [ "$P_LISTED" -ne 0 ] || [ "$P_PASSED" -ne "$rb_want" ] || [ "$P_EXECUTED" -ne "$rb_want_ex" ] || [ "$P_CACHED" -ne "$rb_want_ca" ] || [ "$P_FAILED" -ne 0 ] || [ "$P_REFUSED" -ne 0 ]; then
                 rb_st=parity_failed; rb_err="expected $rb_want/$rb_want_ex/$rb_want_ca, got $P_PASSED/$P_EXECUTED/$P_CACHED"; break
@@ -1880,8 +1880,8 @@ run_bloody_rival_pair() {
             if [ "$rb_kind" = "warm" ]; then
                 run_profile_probe "$rb_w" "$rb_d" "$rb_plog" "$rb_h" --self-profile test
             else
-                EDIT_SEQ=$((EDIT_SEQ + 1)); write_rival_probe_blood "$rb_w/lib_tests.bd" "$EDIT_SEQ"
-                run_profile_probe "$rb_w" "$rb_d" "$rb_plog" "$rb_h" --self-profile test -k bloody_bench_probe
+                EDIT_SEQ=$((EDIT_SEQ + 1)); write_rival_probe_bdc "$rb_w/lib_tests.bd" "$EDIT_SEQ"
+                run_profile_probe "$rb_w" "$rb_d" "$rb_plog" "$rb_h" --self-profile test -k bdc_bench_probe
             fi
             if ! verify_and_parse_profile "$rb_plog" "$LAST_RC" "$rb_pa" "$rb_ex" "$rb_ca"; then
                 rb_st=$PR_STATUS; rb_err=$PR_ERR
@@ -1889,17 +1889,17 @@ run_bloody_rival_pair() {
         fi
         PR_HOME_MODE=warm
         safe_rm "$rb_w"; safe_rm "$rb_d"; safe_rm "$rb_h"
-        emit_row "$rb_rname" "bloody" "synthetic-51" "rival-$rb_kind" "$rb_st" "$rb_done" "$rb_wf" \
+        emit_row "$rb_rname" "bdc" "synthetic-51" "rival-$rb_kind" "$rb_st" "$rb_done" "$rb_wf" \
             "$rb_pa" "$rb_ex" "$rb_ca" "$rb_fa" "$rb_rf" \
             "$PR_RSS" "$PR_CHECK" "$PR_EMIT" "$PR_LINK" "$PR_TEST_RUN" "$PR_SELECT" "$PR_DISPATCH" "$rb_err"
     done
 }
 
 run_rivals() {
-    gen_rival_blood "$WORK/rsrc/bloody"
+    gen_rival_bdc "$WORK/rsrc/bdc"
 
-    # Bloody cold (fresh DB, no prior load)
-    rb_wf=$WORK/stats/rival-50-cold-bloody.wall; : >"$rb_wf"
+    # bdc cold (fresh DB, no prior load)
+    rb_wf=$WORK/stats/rival-50-cold-bdc.wall; : >"$rb_wf"
     rb_st=ok; rb_err=; rb_done=0
     rb_pa=null; rb_ex=null; rb_ca=null; rb_fa=null; rb_rf=null
     reset_profile_metrics
@@ -1907,12 +1907,12 @@ run_rivals() {
     while [ "$rb_i" -le "$RUNS" ]; do
         STEP_ID=$((STEP_ID + 1)); rb_log=$WORK/logs/rv-bdc-c-$rb_i.log
         rb_w=$WORK/rws/bdc-c-$rb_i; rb_d=$WORK/rdb/bdc-c-$rb_i; rb_h=$WORK/rh/bdc-c-$rb_i
-        safe_rm "$rb_w"; safe_rm "$rb_d"; safe_rm "$rb_h"; cp -R -- "$WORK/rsrc/bloody" "$rb_w"
-        run_blood "$rb_w" "$rb_d" "$rb_log" "$rb_h" test
+        safe_rm "$rb_w"; safe_rm "$rb_d"; safe_rm "$rb_h"; cp -R -- "$WORK/rsrc/bdc" "$rb_w"
+        run_bdc "$rb_w" "$rb_d" "$rb_log" "$rb_h" test
         safe_rm "$rb_w"; safe_rm "$rb_d"; safe_rm "$rb_h"
         if [ "$LAST_RC" -ne 0 ]; then rb_st=error; rb_err="rc=$LAST_RC: $(log_tail "$rb_log")"; break; fi
         [ -n "$LAST_MS" ] || { rb_st=error; rb_err="invalid clock sample"; break; }
-        if ! parse_bloody_summary "$rb_log"; then rb_st=parity_failed; rb_err="missing summary"; break; fi
+        if ! parse_bdc_summary "$rb_log"; then rb_st=parity_failed; rb_err="missing summary"; break; fi
         rb_pa=$P_PASSED; rb_ex=$P_EXECUTED; rb_ca=$P_CACHED; rb_fa=$P_FAILED; rb_rf=$P_REFUSED
         if [ "$P_PASSED" -ne 51 ] || [ "$P_EXECUTED" -ne 51 ] || [ "$P_CACHED" -ne 0 ] || [ "$P_FAILED" -ne 0 ] || [ "$P_REFUSED" -ne 0 ]; then
             rb_st=parity_failed; rb_err="expected 51/51/0, got $P_PASSED/$P_EXECUTED/$P_CACHED"; break
@@ -1923,7 +1923,7 @@ run_rivals() {
     if [ "$rb_st" = "ok" ]; then
         STEP_ID=$((STEP_ID + 1)); rb_plog=$WORK/logs/rv-prof-bdc-c.log
         rb_w=$WORK/rws/bdc-cp; rb_d=$WORK/rdb/bdc-cp; rb_h=$WORK/rh/bdc-cp
-        safe_rm "$rb_w"; safe_rm "$rb_d"; safe_rm "$rb_h"; cp -R -- "$WORK/rsrc/bloody" "$rb_w"
+        safe_rm "$rb_w"; safe_rm "$rb_d"; safe_rm "$rb_h"; cp -R -- "$WORK/rsrc/bdc" "$rb_w"
         run_profile_probe "$rb_w" "$rb_d" "$rb_plog" "$rb_h" --self-profile test
         safe_rm "$rb_w"; safe_rm "$rb_d"; safe_rm "$rb_h"
         if ! verify_and_parse_profile "$rb_plog" "$LAST_RC" "$rb_pa" "$rb_ex" "$rb_ca"; then
@@ -1931,13 +1931,13 @@ run_rivals() {
         fi
     fi
     PR_HOME_MODE=fresh
-    emit_row "rival-50-cold-blood" "bloody" "synthetic-51" "rival-cold" "$rb_st" "$rb_done" "$rb_wf" \
+    emit_row "rival-50-cold-bdc" "bdc" "synthetic-51" "rival-cold" "$rb_st" "$rb_done" "$rb_wf" \
         "$rb_pa" "$rb_ex" "$rb_ca" "$rb_fa" "$rb_rf" \
         "$PR_RSS" "$PR_CHECK" "$PR_EMIT" "$PR_LINK" "$PR_TEST_RUN" "$PR_SELECT" "$PR_DISPATCH" "$rb_err"
 
     # Both default (primed with 1 ordinary `bdc test`) and post-load (`bdc load .` + `bdc test`)
-    run_bloody_rival_pair "" 0
-    run_bloody_rival_pair "postload-" 1
+    run_bdc_rival_pair "" 0
+    run_bdc_rival_pair "postload-" 1
 
     run_one_rival cargo gen_rival_rust write_rival_probe_rust
     run_one_rival go    gen_rival_go   write_rival_probe_go
@@ -1960,7 +1960,7 @@ run_one_rival() {
     jq -cn --arg name "$rv_name" --arg ver "$PRV_VER" '{ name: $name, available: true, version: $ver }' >>"$RIVALS_FILE"
     "$rv_gen" "$WORK/rsrc/$rv_name"
 
-    # Pre-warm Go stdlib archive once so Go cold compares project build (matching prebuilt std in Bloody/Rust/Zig).
+    # Pre-warm Go stdlib archive once so Go cold compares project build (matching prebuilt std in bdc/Rust/Zig).
     rv_go_std=
     if [ "$rv_name" = "go" ]; then
         if [ -z "$ORIG_GOROOT" ]; then
@@ -2033,7 +2033,7 @@ run_one_rival() {
         rv_want=51; rv_probe=
         if [ "$rv_k" = "edit" ]; then
             rv_want=1
-            if [ "$rv_name" = "go" ]; then rv_probe=TestBloodBenchProbe; else rv_probe=bloody_bench_probe; fi
+            if [ "$rv_name" = "go" ]; then rv_probe=TestBDBenchProbe; else rv_probe=bdc_bench_probe; fi
         fi
         rv_w=$WORK/rws/$rv_name-$rv_k; rv_c=$WORK/rcache/$rv_name-$rv_k; rv_h=$WORK/rh/$rv_name-$rv_k
         safe_rm "$rv_w"; safe_rm "$rv_c"; safe_rm "$rv_h"
@@ -2072,28 +2072,28 @@ run_one_rival() {
                     if [ "$rv_k" = "warm" ]; then
                         run_rival_cmd "$rv_w" "$rv_log" "$rv_h" env "CARGO_TARGET_DIR=$rv_c/t" cargo test --lib --offline
                     else
-                        run_rival_cmd "$rv_w" "$rv_log" "$rv_h" env "CARGO_TARGET_DIR=$rv_c/t" cargo test --lib --offline bloody_bench_probe
+                        run_rival_cmd "$rv_w" "$rv_log" "$rv_h" env "CARGO_TARGET_DIR=$rv_c/t" cargo test --lib --offline bdc_bench_probe
                     fi
                     ;;
                 go)
                     if [ "$rv_k" = "warm" ]; then
                         run_rival_cmd "$rv_w" "$rv_log" "$rv_h" env "GOCACHE=$rv_c/go" "GOMODCACHE=$rv_c/mod" go test -json .
                     else
-                        run_rival_cmd "$rv_w" "$rv_log" "$rv_h" env "GOCACHE=$rv_c/go" "GOMODCACHE=$rv_c/mod" go test -json -run '^TestBloodBenchProbe$' .
+                        run_rival_cmd "$rv_w" "$rv_log" "$rv_h" env "GOCACHE=$rv_c/go" "GOMODCACHE=$rv_c/mod" go test -json -run '^TestBDBenchProbe$' .
                     fi
                     ;;
                 zig)
                     if [ "$rv_k" = "warm" ]; then
                         run_rival_cmd "$rv_w" "$rv_log" "$rv_h" env "ZIG_GLOBAL_CACHE_DIR=$rv_c/zg" "ZIG_LOCAL_CACHE_DIR=$rv_c/zl" zig test lib.zig
                     else
-                        run_rival_cmd "$rv_w" "$rv_log" "$rv_h" env "ZIG_GLOBAL_CACHE_DIR=$rv_c/zg" "ZIG_LOCAL_CACHE_DIR=$rv_c/zl" zig test --test-filter bloody_bench_probe lib.zig
+                        run_rival_cmd "$rv_w" "$rv_log" "$rv_h" env "ZIG_GLOBAL_CACHE_DIR=$rv_c/zg" "ZIG_LOCAL_CACHE_DIR=$rv_c/zl" zig test --test-filter bdc_bench_probe lib.zig
                     fi
                     ;;
                 bun)
                     if [ "$rv_k" = "warm" ]; then
                         run_rival_cmd "$rv_w" "$rv_log" "$rv_h" bun test
                     else
-                        run_rival_cmd "$rv_w" "$rv_log" "$rv_h" bun test -t bloody_bench_probe
+                        run_rival_cmd "$rv_w" "$rv_log" "$rv_h" bun test -t bdc_bench_probe
                     fi
                     ;;
             esac
@@ -2137,7 +2137,7 @@ run_self_edit_build_case() {
     fi
     if [ -z "$se_cli_present" ]; then
         PR_HOME_MODE=null
-        emit_row "self-edit-build" "bloody" "bdc-compiler" "self-edit-build" "skipped" 0 "$se_wf" \
+        emit_row "self-edit-build" "bdc" "bdc-compiler" "self-edit-build" "skipped" 0 "$se_wf" \
             null null null null null null null null null null null null \
             "missing compiler/drive/cli.bd in repository"
         return 0
@@ -2145,7 +2145,7 @@ run_self_edit_build_case() {
     se_ws=$WORK/ws/self-edit-build
     se_db=$WORK/db/self-edit
     se_hm=$WORK/h/self-edit-build
-    se_bin=$WORK/tmp/self-edit-blood
+    se_bin=$WORK/tmp/self-edit-bdc
     se_cli_base=$WORK/bases/self-edit-cli.base
     se_status=ok; se_err=; se_done=0
     safe_rm "$se_ws"; safe_rm "$se_db"; safe_rm "$se_hm"; rm -f -- "$se_bin"
@@ -2183,14 +2183,14 @@ run_self_edit_build_case() {
     if [ "$se_status" = "ok" ]; then
         cp -- "$se_ws/compiler/drive/cli.bd" "$se_cli_base"
         STEP_ID=$((STEP_ID + 1)); se_llog=$WORK/logs/self-edit-load-$STEP_ID.log
-        run_blood "$se_ws" "$se_db" "$se_llog" "$se_hm" load --stage-only .
+        run_bdc "$se_ws" "$se_db" "$se_llog" "$se_hm" load --stage-only .
         if [ "$LAST_RC" -ne 0 ]; then
             se_status=error; se_err="prime load exited $LAST_RC: $(log_tail "$se_llog")"
         fi
     fi
     if [ "$se_status" = "ok" ]; then
         STEP_ID=$((STEP_ID + 1)); se_plog=$WORK/logs/self-edit-prime-$STEP_ID.log
-        run_blood "$se_ws" "$se_db" "$se_plog" "$se_hm" build --dev bloody.drive.main -o "$se_bin"
+        run_bdc "$se_ws" "$se_db" "$se_plog" "$se_hm" build --dev bloody.drive.main -o "$se_bin"
         if [ "$LAST_RC" -ne 0 ]; then
             se_status=error; se_err="prime build exited $LAST_RC: $(log_tail "$se_plog")"
         fi
@@ -2203,7 +2203,7 @@ run_self_edit_build_case() {
             se_status=error; se_err="compiler edit anchor not found or not replaced in compiler/drive/cli.bd"
             break
         fi
-        run_blood "$se_ws" "$se_db" "$se_log" "$se_hm" build --dev bloody.drive.main -o "$se_bin"
+        run_bdc "$se_ws" "$se_db" "$se_log" "$se_hm" build --dev bloody.drive.main -o "$se_bin"
         if [ "$LAST_RC" -ne 0 ]; then
             se_status=error; se_err="run $se_i exited $LAST_RC: $(log_tail "$se_log")"
             break
@@ -2227,20 +2227,20 @@ run_self_edit_build_case() {
             # BDC_DEV_STATS bypasses the build-product cache, so never set it for build probes.
             RB_DEV_STATS=
             LAST_PROFILE_STATS=
-            run_blood "$se_ws" "$se_db" "$se_prof" "$se_hm" --self-profile build --dev bloody.drive.main -o "$se_bin"
+            run_bdc "$se_ws" "$se_db" "$se_prof" "$se_hm" --self-profile build --dev bloody.drive.main -o "$se_bin"
             if [ "$LAST_RC" -ne 0 ]; then
                 PR_STATUS=error
                 PR_ERR="profile probe exited $LAST_RC: $(log_tail "$se_prof")"
                 se_status=$PR_STATUS; se_err=$PR_ERR
             else
-                parse_bloody_profile "$se_prof" || true
+                parse_bdc_profile "$se_prof" || true
                 PR_STATUS=ok
             fi
         fi
     fi
     PR_HOME_MODE=warm
     safe_rm "$se_ws"; safe_rm "$se_db"; safe_rm "$se_hm"; rm -f -- "$se_bin"
-    emit_row "self-edit-build" "bloody" "bdc-compiler" "self-edit-build" "$se_status" "$se_done" "$se_wf" \
+    emit_row "self-edit-build" "bdc" "bdc-compiler" "self-edit-build" "$se_status" "$se_done" "$se_wf" \
         null null null null null \
         "$PR_RSS" "$PR_CHECK" "$PR_EMIT" "$PR_LINK" "$PR_TEST_RUN" "$PR_SELECT" "$PR_DISPATCH" "$se_err"
 }
@@ -2269,7 +2269,7 @@ if [ "$WARM_HOME" -eq 1 ] && [ -n "${SHARED_WARM_HOME:-}" ]; then
         printf 'namespace whprime;\n\ntest "wh_prime" { assert 1u64 == 1u64 }\n' >"$wh_pkg/wh_prime.bd"
         RB_DEV_STATS=
         LAST_PROFILE_STATS=
-        run_blood "$wh_pkg" "$wh_db" "$wh_log" "$SHARED_WARM_HOME" test
+        run_bdc "$wh_pkg" "$wh_db" "$wh_log" "$SHARED_WARM_HOME" test
         if [ "${LAST_RC:-1}" -ne 0 ]; then
             WARM_HOME_OK=0
             printf 'bench/bdc-test: note: --warm-home prime exited %s; falling back to fresh HOMEs for cold cases\n' "$LAST_RC" >&2
@@ -2279,25 +2279,25 @@ if [ "$WARM_HOME" -eq 1 ] && [ -n "${SHARED_WARM_HOME:-}" ]; then
 fi
 for bt_case in $SELECTED_CASES; do
     case $bt_case in
-        toml-cold-noload) run_bloody_case "$bt_case" toml cold-noload ;;
-        toml-cold-load)   run_bloody_case "$bt_case" toml cold-load ;;
-        toml-warm)        run_bloody_case "$bt_case" toml warm-load ;;
-        toml-edit-1)      run_bloody_case "$bt_case" toml edit-1 ;;
-        toml-edit-ws)     run_bloody_case "$bt_case" toml edit-ws ;;
-        bwc-cold-noload)  run_bloody_case "$bt_case" bwc  cold-noload ;;
-        bwc-warm-noload)  run_bloody_case "$bt_case" bwc  warm-noload ;;
-        bwc-cold-load)    run_bloody_case "$bt_case" bwc  cold-load ;;
-        bwc-warm-load)    run_bloody_case "$bt_case" bwc  warm-load ;;
-        bwc-edit-1)       run_bloody_case "$bt_case" bwc  edit-1 ;;
-        bsed-cold)        run_bloody_case "$bt_case" bsed cold-load ;;
-        bsed-warm)        run_bloody_case "$bt_case" bsed warm-load ;;
-        bsed-edit-1)      run_bloody_case "$bt_case" bsed edit-1 ;;
-        bjq-cold)         run_bloody_case "$bt_case" bjq  cold-load ;;
-        bjq-warm)         run_bloody_case "$bt_case" bjq  warm-load ;;
-        bjq-edit-1)       run_bloody_case "$bt_case" bjq  edit-1 ;;
-        batch-12-cold)    run_bloody_case "$bt_case" batch12 cold-noload ;;
-        batch-12-warm)    run_bloody_case "$bt_case" batch12 warm-load ;;
-        batch-12-edit-1)  run_bloody_case "$bt_case" batch12 edit-1 ;;
+        toml-cold-noload) run_bdc_case "$bt_case" toml cold-noload ;;
+        toml-cold-load)   run_bdc_case "$bt_case" toml cold-load ;;
+        toml-warm)        run_bdc_case "$bt_case" toml warm-load ;;
+        toml-edit-1)      run_bdc_case "$bt_case" toml edit-1 ;;
+        toml-edit-ws)     run_bdc_case "$bt_case" toml edit-ws ;;
+        bwc-cold-noload)  run_bdc_case "$bt_case" bwc  cold-noload ;;
+        bwc-warm-noload)  run_bdc_case "$bt_case" bwc  warm-noload ;;
+        bwc-cold-load)    run_bdc_case "$bt_case" bwc  cold-load ;;
+        bwc-warm-load)    run_bdc_case "$bt_case" bwc  warm-load ;;
+        bwc-edit-1)       run_bdc_case "$bt_case" bwc  edit-1 ;;
+        bsed-cold)        run_bdc_case "$bt_case" bsed cold-load ;;
+        bsed-warm)        run_bdc_case "$bt_case" bsed warm-load ;;
+        bsed-edit-1)      run_bdc_case "$bt_case" bsed edit-1 ;;
+        bjq-cold)         run_bdc_case "$bt_case" bjq  cold-load ;;
+        bjq-warm)         run_bdc_case "$bt_case" bjq  warm-load ;;
+        bjq-edit-1)       run_bdc_case "$bt_case" bjq  edit-1 ;;
+        batch-12-cold)    run_bdc_case "$bt_case" batch12 cold-noload ;;
+        batch-12-warm)    run_bdc_case "$bt_case" batch12 warm-load ;;
+        batch-12-edit-1)  run_bdc_case "$bt_case" batch12 edit-1 ;;
         self-edit-build)  run_self_edit_build_case ;;
         rivals)           WITH_RIVALS=1 ;;
     esac
@@ -2378,7 +2378,7 @@ jq -n \
     --slurpfile rivals "$RIVALS_FILE" \
     '($errs | length) as $ne
      | ($pfails | length) as $np
-     | ([ $rows[] | select(.tool == "bloody" and .status == "ok") ] | length) as $nb
+     | ([ $rows[] | select(.tool == "bdc" and .status == "ok") ] | length) as $nb
      | {
          schema: 1,
          suite: "bdc-test",
@@ -2386,7 +2386,7 @@ jq -n \
          timestamp: $ts,
          host: ({ os: $os, arch: $arch, cpus: $cpus, clock: $clock, locale: $locale }
                 + (if $with_fsync then { fsync_probe: $fsync_probe } else {} end)),
-         bloody: { path: $bpath, version: $bver, std_store: $sstore, env_mode: $emode },
+         bdc: { path: $bpath, version: $bver, std_store: $sstore, env_mode: $emode },
          policy: {
            timed_self_profile: false,
            go_cold_prewarms_stdlib: true,
@@ -2408,7 +2408,7 @@ jq -n \
 if [ "$SHOW_TABLE" -eq 1 ]; then
     printf '\nbdc-test benchmark (%s %s, %s CPUs, runs=%s, env=%s, locale=%s)\n' \
         "$HOST_OS" "$HOST_ARCH" "$HOST_CPUS" "$RUNS" "$ENV_MODE" "$BT_UTF8_LOCALE" >&2
-    printf 'bloody: %s (%s)\n\n' "$BT_BDC_VER" "$BT_BDC_BIN" >&2
+    printf 'bdc: %s (%s)\n\n' "$BT_BDC_VER" "$BT_BDC_BIN" >&2
     jq -r '
         def fmt_ms: if . == null then "-" elif . >= 1000 then "\((. / 1000 * 100 | round) / 100) s" else "\((. * 10 | round) / 10) ms" end;
         def fmt_cnt: if . == null then "-" else tostring end;
@@ -2444,10 +2444,10 @@ if [ "$SHOW_TABLE" -eq 1 ]; then
                   | (if $rat < 0.1 then (($rat * 100 | round) / 100) else (($rat * 10 | round) / 10) end) as $rf
                   | "\((($r.median_ms * 10 | round) / 10))ms (\($rf)x)"
                 else "\((($r.median_ms * 10 | round) / 10))ms" end;
-              ["MODE", "BLOOD", "CARGO", "GO", "ZIG", "BUN"],
+              ["MODE", "BDC", "CARGO", "GO", "ZIG", "BUN"],
               (["cold", "warm", "warm-postload", "edit", "edit-postload"][] as $k
                | (if ($k | endswith("-postload")) then ($k | sub("-postload$"; "")) else $k end) as $rk
-               | $m["rival-50-\($k)-blood"] as $br
+               | $m["rival-50-\($k)-bdc"] as $br
                | [ $k,
                    (if ($br != null) and ($br.status == "ok") and ($br.median_ms != null) then "\((($br.median_ms * 10 | round) / 10))ms" else ($br.status // "-") end),
                    cell($m["rival-50-\($rk)-cargo"]; $br),

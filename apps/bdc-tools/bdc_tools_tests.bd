@@ -1,6 +1,6 @@
 /// bdc-tools proof: init snippets for zsh/bash/fish with the interactive-only guard and the
 /// ready/only/all selections, the shim+unshim lifecycle (mode, marker, foreign refusal), real
-/// POSIX execution of a generated shim (bloody hit, real no-match exit 1 that must NOT fall back,
+/// POSIX execution of a generated shim (bdc hit, real no-match exit 1 that must NOT fall back,
 /// exit 2 fallback with a log line, BDC_SHIM_OFF bypass, two shim dirs on PATH that must not
 /// ping-pong, with and without dd on PATH, wildcard entries on PATH), the stderr contract a
 /// fallback owes the caller (Bloody's diagnostic is dropped when the real tool answers, and
@@ -11,7 +11,7 @@
 /// a FIFO, a big file, a marker off line 2), a 0600 shim file repaired to executable, a symlink
 /// in the shim dir refused rather than replaced, CLI flag conflict validation, and status rows
 /// in both the human table and JSON.
-namespace bloody_tools
+namespace bdc_tools
 
 /// Write content to path and make sure it is executable without exposing an incomplete file or
 /// another binary at path. Stages into an exclusive private sibling (`0o600`), writes all bytes,
@@ -92,16 +92,16 @@ fn real_mock() -> str {
     dollars("#!/bin/sh\necho \"REAL \x01@\"\n")
 }
 
-fn bloody_mock() -> str {
-    dollars("#!/bin/sh\ncase \"\x011\" in\n  --boom) exit 2 ;;\n  nomatch) echo BLOODNOMATCH >&2; exit 1 ;;\n  *) echo \"BLOOD \x01@\" ;;\nesac\n")
+fn bdc_mock() -> str {
+    dollars("#!/bin/sh\ncase \"\x011\" in\n  --boom) exit 2 ;;\n  nomatch) echo BDCNOMATCH >&2; exit 1 ;;\n  *) echo \"BDC \x01@\" ;;\nesac\n")
 }
 
 /// A Bloody mock that also writes a diagnostic on stderr: --boom exits 2 (the fault every drop-in
 /// answers that way), --compile exits 3 (what bjq answers for a missing builtin or a filter that
 /// will not compile), --bad exits 1 (a real no-match) and --warn answers a hit on exit 0 after
 /// writing a diagnostic of its own.
-fn noisy_bloody_mock() -> str {
-    dollars("#!/bin/sh\ncase \"\x011\" in\n  --boom) echo BLOODERR2 >&2; exit 2 ;;\n  --compile) echo BLOODERR3 >&2; exit 3 ;;\n  --bad) echo BLOODERR1 >&2; exit 1 ;;\n  --warn) echo BLOODWARN >&2; echo \"BLOOD \x01@\" ;;\n  *) echo \"BLOOD \x01@\" ;;\nesac\n")
+fn noisy_bdc_mock() -> str {
+    dollars("#!/bin/sh\ncase \"\x011\" in\n  --boom) echo BDCERR2 >&2; exit 2 ;;\n  --compile) echo BDCERR3 >&2; exit 3 ;;\n  --bad) echo BDCERR1 >&2; exit 1 ;;\n  --warn) echo BDCWARN >&2; echo \"BDC \x01@\" ;;\n  *) echo \"BDC \x01@\" ;;\nesac\n")
 }
 
 /// A directory holding exactly the named host tools as symlinks, so a child PATH still carries
@@ -493,14 +493,14 @@ test "a generated shim runs the Bloody mock, and a real no-match exit 1 never fa
         let shims: str = td.join("shims")?
         std.sys.Fs.make_dir_all(shims.clone())?
         write_exec("$bin/rg".clone(), real_mock())?
-        write_exec("$bin/bgrep".clone(), bloody_mock())?
+        write_exec("$bin/bgrep".clone(), bdc_mock())?
         write_exec("$shims/rg".clone(), shim_script(tid("rg")?, shims.clone(), true))?
         let log: str = "$bin/log"
         let env: Vec<str> = strvec(["PATH=$shims:$bin:/usr/bin:/bin", "BDC_SHIM_LOG=$log"])
 
         let ok: std.sys.Output = exec_via_sh("$shims/rg".clone(), strvec(["hello"]), env.clone(), 10)?
         assert code(ok) == 0
-        assert ok.stdout.contains("BLOOD hello")
+        assert ok.stdout.contains("BDC hello")
 
         let nom: std.sys.Output = exec_via_sh("$shims/rg".clone(), strvec(["nomatch"]), env.clone(), 10)?
         assert code(nom) == 1
@@ -519,7 +519,7 @@ test "exit 2 falls back to the real tool and writes one log line; BDC_SHIM_OFF b
         let shims: str = td.join("shims")?
         std.sys.Fs.make_dir_all(shims.clone())?
         write_exec("$bin/rg".clone(), real_mock())?
-        write_exec("$bin/bgrep".clone(), bloody_mock())?
+        write_exec("$bin/bgrep".clone(), bdc_mock())?
         write_exec("$shims/rg".clone(), shim_script(tid("rg")?, shims.clone(), true))?
         let log: str = "$bin/fb.log"
         let env: Vec<str> = strvec(["PATH=$shims:$bin:/usr/bin:/bin", "BDC_SHIM_LOG=$log"])
@@ -549,7 +549,7 @@ test "an exit-2 fallback drops the Bloody diagnostic and still streams the real 
         let tmp: str = td.join("tmp")?
         std.sys.Fs.make_dir_all(tmp.clone())?
         write_exec("$bin/rg".clone(), real_mock())?
-        write_exec("$bin/bgrep".clone(), noisy_bloody_mock())?
+        write_exec("$bin/bgrep".clone(), noisy_bdc_mock())?
         write_exec("$shims/rg".clone(), shim_script(tid("rg")?, shims.clone(), true))?
         let log: str = "$bin/fb.log"
         let env: Vec<str> = strvec(["PATH=$shims:$bin:/usr/bin:/bin", "BDC_SHIM_LOG=$log", "TMPDIR=$tmp"])
@@ -560,7 +560,7 @@ test "an exit-2 fallback drops the Bloody diagnostic and still streams the real 
         // The caller asked rg for a search, not for bjq's/bgrep's view of a flag it could not read:
         // not one byte of Bloody's diagnostic survives a run the real tool answered.
         assert fb.stderr.len == 0
-        assert !fb.stderr.contains("BLOODERR2")
+        assert !fb.stderr.contains("BDCERR2")
         let logged: str = read_optional(log.clone())
         assert count_tool(logged, "rg") == 1
         assert logged.contains("reason=exit2")
@@ -581,7 +581,7 @@ test "a run that never falls back replays the Bloody binary's stderr verbatim, e
         let tmp: str = td.join("tmp")?
         std.sys.Fs.make_dir_all(tmp.clone())?
         write_exec("$bin/rg".clone(), real_mock())?
-        write_exec("$bin/bgrep".clone(), noisy_bloody_mock())?
+        write_exec("$bin/bgrep".clone(), noisy_bdc_mock())?
         write_exec("$shims/rg".clone(), shim_script(tid("rg")?, shims.clone(), true))?
         let log: str = "$bin/fb.log"
         let env: Vec<str> = strvec(["PATH=$shims:$bin:/usr/bin:/bin", "BDC_SHIM_LOG=$log", "TMPDIR=$tmp"])
@@ -590,7 +590,7 @@ test "a run that never falls back replays the Bloody binary's stderr verbatim, e
         // dropped and the caller reads it byte for byte.
         let bad: std.sys.Output = exec_via_sh("$shims/rg".clone(), strvec(["--bad"]), env, 10)?
         assert code(bad) == 1
-        assert bad.stderr == "BLOODERR1\n"
+        assert bad.stderr == "BDCERR1\n"
         assert !bad.stdout.contains("REAL")
         assert count_tool(read_optional(log.clone()), "rg") == 0
         let left: Vec<std.sys.DirEntry> = std.sys.Fs.list(tmp.clone())?
@@ -599,14 +599,14 @@ test "a run that never falls back replays the Bloody binary's stderr verbatim, e
         // Exit 2 with no real tool on PATH is still the Bloody tool's own failure: replay, not silence.
         let only: str = td.join("only")?
         std.sys.Fs.make_dir_all(only.clone())?
-        write_exec("$only/bgrep".clone(), noisy_bloody_mock())?
+        write_exec("$only/bgrep".clone(), noisy_bdc_mock())?
         let util: str = td.join("util")?
         std.sys.Fs.make_dir_all(util.clone())?
         assert link_tools(util.clone(), strvec(["mktemp", "dd", "cat", "rm"]))
         let no_real: Vec<str> = strvec(["PATH=$shims:$only:$util", "BDC_SHIM_LOG=$log", "TMPDIR=$tmp"])
         let unmatched: std.sys.Output = exec_via_sh("$shims/rg".clone(), strvec(["--boom"]), no_real, 10)?
         assert code(unmatched) == 2
-        assert unmatched.stderr == "BLOODERR2\n"
+        assert unmatched.stderr == "BDCERR2\n"
         assert !unmatched.stdout.contains("REAL")
         assert count_tool(read_optional(log.clone()), "rg") == 0
         let left2: Vec<std.sys.DirEntry> = std.sys.Fs.list(tmp.clone())?
@@ -625,7 +625,7 @@ test "an exit 0 hit replays its own diagnostic and leaves the Bloody stdout unto
         let tmp: str = td.join("tmp")?
         std.sys.Fs.make_dir_all(tmp.clone())?
         write_exec("$bin/rg".clone(), real_mock())?
-        write_exec("$bin/bgrep".clone(), noisy_bloody_mock())?
+        write_exec("$bin/bgrep".clone(), noisy_bdc_mock())?
         write_exec("$shims/rg".clone(), shim_script(tid("rg")?, shims.clone(), true))?
         let log: str = "$bin/fb.log"
         let env: Vec<str> = strvec(["PATH=$shims:$bin:/usr/bin:/bin", "BDC_SHIM_LOG=$log", "TMPDIR=$tmp"])
@@ -635,8 +635,8 @@ test "an exit 0 hit replays its own diagnostic and leaves the Bloody stdout unto
         // with the scratch file. Exit 0 parks stderr exactly as 1 and 2 do.
         let warn: std.sys.Output = exec_via_sh("$shims/rg".clone(), strvec(["--warn"]), env, 10)?
         assert code(warn) == 0
-        assert warn.stdout == "BLOOD --warn\n"
-        assert warn.stderr == "BLOODWARN\n"
+        assert warn.stdout == "BDC --warn\n"
+        assert warn.stderr == "BDCWARN\n"
         assert !warn.stdout.contains("REAL")
         assert count_tool(read_optional(log.clone()), "rg") == 0
         let left: Vec<std.sys.DirEntry> = std.sys.Fs.list(tmp.clone())?
@@ -653,7 +653,7 @@ test "with no mktemp the shim fails closed on exit 2 and still falls back silent
         let shims: str = td.join("shims")?
         std.sys.Fs.make_dir_all(shims.clone())?
         write_exec("$bin/rg".clone(), real_mock())?
-        write_exec("$bin/bgrep".clone(), noisy_bloody_mock())?
+        write_exec("$bin/bgrep".clone(), noisy_bdc_mock())?
         write_exec("$shims/rg".clone(), shim_script(tid("rg")?, shims.clone(), true))?
         // A PATH of nothing but the shim dir and the two mocks: no mktemp/dd/cat/rm to prove stdout
         // stayed empty, so exit 2 fails closed instead of risking replay, and Bloody's stderr passes
@@ -663,7 +663,7 @@ test "with no mktemp the shim fails closed on exit 2 and still falls back silent
         let no_fb: std.sys.Output = exec_via_sh("$shims/rg".clone(), strvec(["--boom"]), env.clone(), 10)?
         assert code(no_fb) == 2
         assert !no_fb.stdout.contains("REAL")
-        assert no_fb.stderr == "BLOODERR2\n"
+        assert no_fb.stderr == "BDCERR2\n"
         assert !(std.sys.Fs.exists(log.clone()) ?? true)
         assert !(std.sys.Fs.exists(td.join("nolog")?.clone()) ?? true)
 
@@ -694,8 +694,8 @@ test "the jq shim also falls back on exit 3, and no other shim reads 3 as a fall
         std.sys.Fs.make_dir_all(tmp.clone())?
         write_exec("$bin/jq".clone(), real_mock())?
         write_exec("$bin/rg".clone(), real_mock())?
-        write_exec("$bin/bjq".clone(), noisy_bloody_mock())?
-        write_exec("$bin/bgrep".clone(), noisy_bloody_mock())?
+        write_exec("$bin/bjq".clone(), noisy_bdc_mock())?
+        write_exec("$bin/bgrep".clone(), noisy_bdc_mock())?
         write_exec("$shims/jq".clone(), shim_script(tid("jq")?, shims.clone(), true))?
         write_exec("$shims/rg".clone(), shim_script(tid("rg")?, shims.clone(), true))?
         let log: str = "$bin/fb.log"
@@ -723,7 +723,7 @@ test "the jq shim also falls back on exit 3, and no other shim reads 3 as a fall
         // A shim whose tool is not jq leaves exit 3 alone: it is the Bloody tool's own answer.
         let other: std.sys.Output = exec_via_sh("$shims/rg".clone(), strvec(["--compile"]), env, 10)?
         assert code(other) == 3
-        assert other.stderr == "BLOODERR3\n"
+        assert other.stderr == "BDCERR3\n"
         assert !other.stdout.contains("REAL")
         assert count_tool(read_optional(log.clone()), "rg") == 0
         let left: Vec<std.sys.DirEntry> = std.sys.Fs.list(tmp.clone())?
@@ -742,7 +742,7 @@ test "a wildcard entry on PATH is not glob-expanded against the working director
 
         let bin: str = td.join("bin")?
         std.sys.Fs.make_dir_all(bin.clone())?
-        write_exec("$bin/bgrep".clone(), bloody_mock())?
+        write_exec("$bin/bgrep".clone(), bdc_mock())?
 
         let shims: str = td.join("shims")?
         std.sys.Fs.make_dir_all(shims.clone())?
@@ -754,7 +754,7 @@ test "a wildcard entry on PATH is not glob-expanded against the working director
         let env: Vec<str> = strvec(["PATH=$shims:*:$bin:/usr/bin:/bin"])
         let out: std.sys.Output = exec_via_shell(script, env, 10)?
         assert code(out) == 0
-        assert out.stdout.contains("BLOOD safe")
+        assert out.stdout.contains("BDC safe")
         assert !out.stdout.contains("TRAP")
     }
 }
@@ -776,11 +776,11 @@ test "a missing Bloody binary falls back and logs, and the shim never loops when
         assert miss.stdout.contains("REAL gone")
         assert std.text.contains(read_optional(log.clone()), "reason=missing")
 
-        write_exec("$bin/bgrep".clone(), bloody_mock())?
+        write_exec("$bin/bgrep".clone(), bdc_mock())?
         let looped: std.sys.Output = exec_via_shell("rg viash", env.clone(), 10)?
         assert !looped.timed_out
         assert code(looped) == 0
-        assert looped.stdout.contains("BLOOD viash")
+        assert looped.stdout.contains("BDC viash")
     }
 }
 
@@ -793,7 +793,7 @@ test "a --no-fallback shim never falls back on exit 2" {
         let shims: str = td.join("shims")?
         std.sys.Fs.make_dir_all(shims.clone())?
         write_exec("$bin/rg".clone(), real_mock())?
-        write_exec("$bin/bgrep".clone(), bloody_mock())?
+        write_exec("$bin/bgrep".clone(), bdc_mock())?
         write_exec("$shims/rg".clone(), shim_script(tid("rg")?, shims.clone(), false))?
         let env: Vec<str> = strvec(["PATH=$shims:$bin:/usr/bin:/bin"])
         let out: std.sys.Output = exec_via_sh("$shims/rg".clone(), strvec(["--boom"]), env, 10)?
@@ -813,7 +813,7 @@ test "a --no-fallback shim never parks stderr, so the Bloody diagnostic reaches 
         let tmp: str = td.join("tmp")?
         std.sys.Fs.make_dir_all(tmp.clone())?
         write_exec("$bin/rg".clone(), real_mock())?
-        write_exec("$bin/bgrep".clone(), noisy_bloody_mock())?
+        write_exec("$bin/bgrep".clone(), noisy_bdc_mock())?
         write_exec("$shims/rg".clone(), shim_script(tid("rg")?, shims.clone(), false))?
         let env: Vec<str> = strvec(["PATH=$shims:$bin:/usr/bin:/bin", "TMPDIR=$tmp"])
 
@@ -822,7 +822,7 @@ test "a --no-fallback shim never parks stderr, so the Bloody diagnostic reaches 
         // held back.
         let out: std.sys.Output = exec_via_sh("$shims/rg".clone(), strvec(["--boom"]), env, 10)?
         assert code(out) == 2
-        assert out.stderr == "BLOODERR2\n"
+        assert out.stderr == "BDCERR2\n"
         assert !out.stdout.contains("REAL")
         let left: Vec<std.sys.DirEntry> = std.sys.Fs.list(tmp.clone())?
         assert left.len() == 0
@@ -844,7 +844,7 @@ test "two shim dirs on PATH never ping-pong: the real tool past both runs, a bar
         let b: str = td.join("b")?
         std.sys.Fs.make_dir_all(b.clone())?
         write_exec("$bin/rg".clone(), real_mock())?
-        write_exec("$bin/bgrep".clone(), bloody_mock())?
+        write_exec("$bin/bgrep".clone(), bdc_mock())?
         write_exec("$a/rg".clone(), shim_script(tid("rg")?, a.clone(), true))?
         write_exec("$b/rg".clone(), shim_script(tid("rg")?, b.clone(), true))?
 
@@ -853,7 +853,7 @@ test "two shim dirs on PATH never ping-pong: the real tool past both runs, a bar
         let hit: std.sys.Output = exec_via_shell("rg viash", both, 10)?
         assert !hit.timed_out
         assert code(hit) == 0
-        assert hit.stdout.contains("BLOOD viash")
+        assert hit.stdout.contains("BDC viash")
 
         // BDC_SHIM_OFF=1 resolves the real tool through the same search.
         let off: Vec<str> = strvec(["PATH=$a:$b:$bin:/usr/bin:/bin", "BDC_SHIM_OFF=1"])
@@ -869,10 +869,10 @@ test "two shim dirs on PATH never ping-pong: the real tool past both runs, a bar
         assert make_symlink("/bin/echo", "$real/rg".clone())
         let log: str = td.join("log")?
         let only_real: Vec<str> = strvec(["PATH=$a:$b:$real", "BDC_SHIM_LOG=$log"])
-        let no_blood: std.sys.Output = exec_via_shell("rg realonly", only_real, 10)?
-        assert !no_bloody.timed_out
-        assert code(no_blood) == 0
-        assert no_bloody.stdout.contains("realonly")
+        let no_bdc: std.sys.Output = exec_via_shell("rg realonly", only_real, 10)?
+        assert !no_bdc.timed_out
+        assert code(no_bdc) == 0
+        assert no_bdc.stdout.contains("realonly")
 
         // A dd that refuses the read must not let the other dir's shim pass for a real tool: the
         // read fallback still spots it, so 127 comes at once instead of a ping-pong.
@@ -1013,7 +1013,7 @@ test "a symlink in the shim dir is refused, not replaced, so its target keeps th
 // ---------------------------------------------------------------------------------------------
 
 test "count_tool reads the tool= field per line and ignores other tools" {
-    let log: str = "2026-01-01T00:00:00Z tool=rg bloody=bgrep reason=exit2\n2026-01-01T00:00:01Z tool=fd bloody=bfd reason=missing\n2026-01-01T00:00:02Z tool=rg bloody=bgrep reason=missing\n"
+    let log: str = "2026-01-01T00:00:00Z tool=rg bdc=bgrep reason=exit2\n2026-01-01T00:00:01Z tool=fd bdc=bfd reason=missing\n2026-01-01T00:00:02Z tool=rg bdc=bgrep reason=missing\n"
     assert count_tool(log.clone(), "rg") == 2
     assert count_tool(log.clone(), "fd") == 1
     assert count_tool(log.clone(), "du") == 0
@@ -1027,10 +1027,10 @@ test "status rows pick up an installed Bloody tool, an active shim and fallback 
         std.sys.Fs.make_dir_all(bin.clone())?
         let shims: str = td.join("shims")?
         std.sys.Fs.make_dir_all(shims.clone())?
-        write_exec("$bin/bgrep".clone(), bloody_mock())?
+        write_exec("$bin/bgrep".clone(), bdc_mock())?
         let _ = shim_apply(shims.clone(), tids(["rg"])?, true)
         let log: str = "$bin/status.log"
-        std.sys.Fs.write(log.clone(), std.bytes.of_str("2026-01-01T00:00:00Z tool=rg bloody=bgrep reason=exit2\n"))?
+        std.sys.Fs.write(log.clone(), std.bytes.of_str("2026-01-01T00:00:00Z tool=rg bdc=bgrep reason=exit2\n"))?
         let lt: str = read_optional(log.clone())
 
         provide { std.sys.Env.Test } {
@@ -1065,7 +1065,7 @@ test "status rows pick up an installed Bloody tool, an active shim and fallback 
 @derive(std.Json)
 struct JsonToolRow {
     standard: str = "",
-    bloody: str = "",
+    bdc: str = "",
     tier: str = "",
     installed: bool = false,
     shimmed: bool = false,
@@ -1084,7 +1084,7 @@ test "status --json escapes control bytes, quotes and backslashes so std.json re
     let dir: str = "/tmp/bt\tdir\nline \"q\" \\back"
     let log: str = "$dir/fb\tlog\n"
     let rows: Vec<StatusRow> = Vec.new()
-    rows.push(StatusRow { standard: "rg", bloody: "bgrep", tier: "ready", installed: true, shimmed: false, fallbacks: 3 })
+    rows.push(StatusRow { standard: "rg", bdc: "bgrep", tier: "ready", installed: true, shimmed: false, fallbacks: 3 })
 
     let js: str = render_json(move rows, dir.clone(), log.clone())
     assert js.contains("\\t")
@@ -1109,7 +1109,7 @@ test "status --json for every registry tool is one valid std.json document in re
         let td: std.r#test.TempDir = std.r#test.TempDir.with_prefix("bt-json")?
         defer { std.r#test.TempDir.close_quiet(move td) }
         let dir: str = td.path()
-        let rows: Vec<StatusRow> = build_rows(dir.clone(), "x tool=jq bloody=bjq reason=exit3\n")
+        let rows: Vec<StatusRow> = build_rows(dir.clone(), "x tool=jq bdc=bjq reason=exit3\n")
         let js: str = render_json(move rows, dir.clone(), "$dir/fb.log")
         assert js.ends_with("}\n")
         let doc: JsonStatus = std.json.decode<JsonStatus>(js)?
@@ -1170,10 +1170,10 @@ test "mid-run exit 2 after stdout (including a single NUL byte) never replays or
         write_exec("$bin/jq".clone(), real_mock())?
         let partial_mock: str = r#"#!/bin/sh
 case "$1" in
-  --partial) echo PARTIAL; echo BLOODERR2 >&2; exit 2 ;;
-  --nul) printf '\0'; echo BLOODNUL >&2; exit 2 ;;
-  --partial3) echo PARTIAL3; echo BLOODERR3 >&2; exit 3 ;;
-  *) echo "BLOOD $@" ;;
+  --partial) echo PARTIAL; echo BDCERR2 >&2; exit 2 ;;
+  --nul) printf '\0'; echo BDCNUL >&2; exit 2 ;;
+  --partial3) echo PARTIAL3; echo BDCERR3 >&2; exit 3 ;;
+  *) echo "BDC $@" ;;
 esac
 "#
         write_exec("$bin/bgrep".clone(), partial_mock.clone())?
@@ -1186,7 +1186,7 @@ esac
         let part: std.sys.Output = exec_via_sh("$shims/rg".clone(), strvec(["--partial"]), env.clone(), 10)?
         assert code(part) == 2
         assert part.stdout == "PARTIAL\n"
-        assert part.stderr == "BLOODERR2\n"
+        assert part.stderr == "BDCERR2\n"
         assert count_tool(read_optional(log.clone()), "rg") == 0
 
         let nul_file: str = "$tmp/nul.out"
@@ -1194,7 +1194,7 @@ esac
         let qnul: str = shell_quote(nul_file.clone())
         let nul: std.sys.Output = exec_via_shell("$qshim --nul >$qnul", env.clone(), 10)?
         assert code(nul) == 2
-        assert nul.stderr == "BLOODNUL\n"
+        assert nul.stderr == "BDCNUL\n"
         let nbytes: Vec<u8> = std.sys.Fs.read(nul_file.clone())?
         assert nbytes.len() == 1
         assert nbytes[0] == 0u8
@@ -1203,7 +1203,7 @@ esac
         let p3: std.sys.Output = exec_via_sh("$shims/jq".clone(), strvec(["--partial3"]), env, 10)?
         assert code(p3) == 3
         assert p3.stdout == "PARTIAL3\n"
-        assert p3.stderr == "BLOODERR3\n"
+        assert p3.stderr == "BDCERR3\n"
         assert count_tool(read_optional(log.clone()), "jq") == 0
 
         // Only the test's own nul.out file remains in TMPDIR; every shim temp dir was cleaned up.
@@ -1225,15 +1225,15 @@ test "drained non-seekable stdin and consumed regular-file stdin never replay on
         let real_awk: str = r#"#!/bin/sh
 echo "REAL $(cat)"
 "#
-        let bloody_awk: str = r#"#!/bin/sh
+        let bdc_awk: str = r#"#!/bin/sh
 case "$1" in
   --drain) cat >/dev/null; echo BAWKERR >&2; exit 2 ;;
   --refuse) echo BAWKFLAG >&2; exit 2 ;;
-  *) echo "BLOOD $(cat)" ;;
+  *) echo "BDC $(cat)" ;;
 esac
 "#
         write_exec("$bin/awk".clone(), real_awk)?
-        write_exec("$bin/bawk".clone(), bloody_awk)?
+        write_exec("$bin/bawk".clone(), bdc_awk)?
         write_exec("$shims/awk".clone(), shim_script(tid("awk")?, shims.clone(), true))?
         let log: str = "$bin/fb.log"
         let env: Vec<str> = strvec(["PATH=$shims:$bin:/usr/bin:/bin", "BDC_SHIM_LOG=$log", "TMPDIR=$tmp"])
@@ -1304,10 +1304,10 @@ test "stdout relay and probe failures exit nonzero and never fall back" {
 case "$1" in
   --one) printf x ;;
   --many) printf 'hello world\n' ;;
-  --one-e2) printf x; echo BLOODERR2 >&2; exit 2 ;;
-  --empty-e2) echo BLOODERR2 >&2; exit 2 ;;
+  --one-e2) printf x; echo BDCERR2 >&2; exit 2 ;;
+  --empty-e2) echo BDCERR2 >&2; exit 2 ;;
   --empty-ok) exit 0 ;;
-  *) echo "BLOOD $@" ;;
+  *) echo "BDC $@" ;;
 esac
 "#
         write_exec("$bin/rg".clone(), real_mock())?
@@ -1331,7 +1331,7 @@ esac
             // Exit 2 with 1-byte output to /dev/full keeps exit 2, preserves stderr, never replays.
             let one_e2: std.sys.Output = exec_via_shell("$qshim --one-e2 </dev/null >/dev/full", env.clone(), 10)?
             assert code(one_e2) == 2
-            assert one_e2.stderr.contains("BLOODERR2")
+            assert one_e2.stderr.contains("BDCERR2")
             assert count_tool(read_optional(log.clone()), "rg") == 0
         }
 
@@ -1348,7 +1348,7 @@ esac
 
         let dd_e2: std.sys.Output = exec_via_sh("$shims/rg".clone(), strvec(["--empty-e2"]), bad_dd_env, 10)?
         assert code(dd_e2) == 2
-        assert dd_e2.stderr == "BLOODERR2\n"
+        assert dd_e2.stderr == "BDCERR2\n"
         assert count_tool(read_optional(log.clone()), "rg") == 0
 
         let left: Vec<std.sys.DirEntry> = std.sys.Fs.list(tmp.clone())?

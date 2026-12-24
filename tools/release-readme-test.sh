@@ -13,7 +13,7 @@
 #          the channel the tarball is built for (--channel dev or stable, default stable), the one
 #          place its checksums are published, never a SHA256SUMS file
 #   home   the closing link is the tool's `homepage` in .github/release/tools.json (bpm and
-#          bdc-tools link the site root), or https://bloody-lang.org/<tool> with no row or homepage
+#          bdc-tools link the site root), or https://bloody.dev/<tool> with no row or homepage
 #
 # Exits 0 when every control behaved, 1 naming the control that lied. POSIX sh, zero Python.
 set -u
@@ -160,8 +160,8 @@ home_of() { # tool -> the README's closing link, or nothing when it fails to ren
     sh "$readme" macos "$1" 1.0.0 "$1-1.0.0-macos-arm64.tar.gz" 2>/dev/null |
         sed -n 's/^Documentation and releases: //p'
 }
-for pair in bgrep=https://bloody-lang.org/bgrep bpm=https://bloody-lang.org \
-    bdc-tools=https://bloody-lang.org not-a-real-tool=https://bloody-lang.org/not-a-real-tool; do
+for pair in bgrep=https://bloody.dev/bgrep bpm=https://bloody.dev \
+    bdc-tools=https://bloody.dev not-a-real-tool=https://bloody.dev/not-a-real-tool; do
     t=${pair%%=*}
     want=${pair#*=}
     got=$(home_of "$t")
@@ -171,7 +171,7 @@ for pair in bgrep=https://bloody-lang.org/bgrep bpm=https://bloody-lang.org \
         bad "$t README links '$got', want $want"
     fi
 done
-if grep -qxF 'Documentation and releases: https://bloody-lang.org/bgrep' "$work/linux.md"; then
+if grep -qxF 'Documentation and releases: https://bloody.dev/bgrep' "$work/linux.md"; then
     pass "linux README links the tool's homepage"
 else
     bad "linux README does not link the tool's homepage"
@@ -346,11 +346,11 @@ fi
 mkdir -p "$work/fake/.github/release" "$work/fake/tools"
 cp "$readme" "$work/fake/tools/release-readme.sh"
 for bad_case in \
-    'unterminated:{"bgrep":{"homepage":"https://bloody-lang.org' \
+    'unterminated:{"bgrep":{"homepage":"https://bloody.dev' \
     'non-string:{"bgrep":{"homepage":null}}' \
     'bool:{"bgrep":{"homepage":true}}' \
     'empty:{"bgrep":{"homepage":""}}' \
-    'truncated:{"bgrep":{"homepage":"https://bloody-lang.org/bgrep"}'; do
+    'truncated:{"bgrep":{"homepage":"https://bloody.dev/bgrep"}'; do
     label=${bad_case%%:*}
     payload=${bad_case#*:}
     printf '%s' "$payload" > "$work/fake/.github/release/tools.json"

@@ -5,7 +5,7 @@ set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 bin_dir=${TMPDIR:-/tmp}/scheduler-eval-bin
-bdc=${BLOOD:-bdc}
+bdc=${BDC_BIN:-bdc}
 bdc_wrap=${BDC_WRAP:-}
 skip_build=0
 print_bin_dir=0
@@ -14,11 +14,11 @@ prev=
 for arg in "$@"; do
     case "$prev" in
         --bin-dir) bin_dir=$arg; prev=; continue ;;
-        --blood) bdc=$arg; prev=; continue ;;
+        --bdc) bdc=$arg; prev=; continue ;;
         --bdc-wrap) bdc_wrap=$arg; prev=; continue ;;
     esac
     case "$arg" in
-        --bin-dir|--blood|--bdc-wrap) prev=$arg ;;
+        --bin-dir|--bdc|--bdc-wrap) prev=$arg ;;
         --skip-build) skip_build=1 ;;
         --print-bin-dir) print_bin_dir=1 ;;
     esac

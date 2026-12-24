@@ -2051,7 +2051,7 @@ uint64_t bloody_ui_open(uint64_t w, uint64_t h, const uint8_t *title, uint64_t t
     s->scale = 1.0f;
     s->script_len = 240;
     s->hcursor = LoadCursorW(NULL, IDC_ARROW);
-    s->prefer_warp = env_flag_set(L"BLOOD_UI_PREFER_WARP");
+    s->prefer_warp = env_flag_set(L"BLOODY_UI_PREFER_WARP");
 
     size_t tl = 0u;
     if (title && title_len > 0uLL) {

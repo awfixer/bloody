@@ -21,27 +21,27 @@ bdc build --dev diff_fuzz.main -o /tmp/diff-fuzz
 /tmp/diff-fuzz --self-test
 
 # Fuzz 50 seeds across VM, LLVM dev, LLVM release, and direct x64
-/tmp/diff-fuzz --compiler "$(which bloody)" --seed 1 --count 50 --batch 10 --modes vm,llvm-dev,llvm-rel,x64 --out /tmp/repros
+/tmp/diff-fuzz --compiler "$(which bdc)" --seed 1 --count 50 --batch 10 --modes vm,llvm-dev,llvm-rel,x64 --out /tmp/repros
 
 # Fuzz a specific seed range with intentional traps (15%) and warm-vs-cold edit checks
 /tmp/diff-fuzz --seeds 100..120 --trap-pct 15 --edit-mode --out /tmp/repros
 
 # Fuzz fork/scope cleanup across native backends (vm cannot run PoolTasks)
-/tmp/diff-fuzz --compiler "$(which bloody)" --seed 1 --count 20 --batch 5 --fork-pct 100 --modes llvm-dev,llvm-rel,x64,guarded --out /tmp/repros
+/tmp/diff-fuzz --compiler "$(which bdc)" --seed 1 --count 20 --batch 5 --fork-pct 100 --modes llvm-dev,llvm-rel,x64,guarded --out /tmp/repros
 ```
 
 ## Flags
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `--compiler BIN` | `bloody` | Compiler binary to invoke. |
+| `--compiler BIN` | `bdc` | Compiler binary to invoke. |
 | `--seed U64` | `1` | Starting seed when `--seeds` is unset. |
 | `--count N` | `20` | Number of programs to generate when `--seeds` is unset. |
 | `--seeds START..END` | `""` | Half-open seed range overriding `--seed` and `--count`. |
 | `--modes LIST` | `vm,llvm-dev,llvm-rel,x64` | Comma-separated backends (`vm`, `llvm-dev`, `llvm-rel`, `x64`, `guarded`). |
 | `--batch K` | `10` | Cases packed into each batch invocation. |
 | `--timeout SEC` | `15` | Per-test timeout in seconds. |
-| `--out DIR` | temp dir | Output directory for `repro-seed-<S>.{bloody,json}`. |
+| `--out DIR` | temp dir | Output directory for `repro-seed-<S>.{bdc,json}`. |
 | `--trap-pct PCT` | `0` | Percentage (`0..=100`) of cases emitting an intentional trap. |
 | `--fork-pct PCT` | `0` | Percentage (`0..=100`) of cases emitting `scope`/`fork` blocks (under `std.tasks.PoolTasks`; cannot include `vm`). |
 | `--max-shrink-steps N` | `60` | Maximum oracle evaluations while shrinking one reproducer. |

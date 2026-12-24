@@ -354,7 +354,7 @@ int main(int argc, char **argv) {
  * (never SQLITE_OK = 0) and latches db->trapped.
  * ========================================================================= */
 
-#include "bloody_sqlite.h"
+#include "bdc_sqlite.h"
 #include "bsqlite_ext.h"
 
 extern int32_t bsqlite_trusted_schema(uint64_t db, int32_t val, uint32_t force_expire, uint32_t *out);

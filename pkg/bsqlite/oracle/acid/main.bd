@@ -758,7 +758,7 @@ priv fn cp_kill_wait(move cp: ChildPipe, timeout_sec: u64) -> std.sys.Exit needs
     }
 }
 
-priv fn cmd_blood(ctx: EnvCtx, db: str) -> Vec<str> {
+priv fn cmd_bdc(ctx: EnvCtx, db: str) -> Vec<str> {
     [ctx.bloody.clone(), db.clone()]
 }
 
@@ -778,28 +778,28 @@ priv fn cmd_sqlite(ctx: EnvCtx, db: str) -> Vec<str> {
     ]
 }
 
-priv fn run_bloody_opt(ctx: EnvCtx, db: str, sql: str, ok: bool) -> Vec<u8> needs { std.sys.Process } fails { Fail } {
+priv fn run_bdc_opt(ctx: EnvCtx, db: str, sql: str, ok: bool) -> Vec<u8> needs { std.sys.Process } fails { Fail } {
     let sv: Vec<u8> = bytes_of(sql)
-    let r: RunOut = run_raw(cmd_blood(ctx, db), sv.view_of(), "", .None, 120u64)?
+    let r: RunOut = run_raw(cmd_bdc(ctx, db), sv.view_of(), "", .None, 120u64)?
     ensure(is_ok(r.exit) == ok,
         "bloody expected ok=$ok got ${exit_str(r.exit)} sql='${preview(sv.view_of(), 200u64)}' err='${preview(r.stderr.view_of(), 600u64)}'")?
     r.stdout
 }
 
-priv fn run_blood(ctx: EnvCtx, db: str, sql: str) -> Vec<u8> needs { std.sys.Process } fails { Fail } {
-    run_bloody_opt(ctx, db, sql, true)?
+priv fn run_bdc(ctx: EnvCtx, db: str, sql: str) -> Vec<u8> needs { std.sys.Process } fails { Fail } {
+    run_bdc_opt(ctx, db, sql, true)?
 }
 
 /// Run a writable bsqlite script against `db` while holding a stock sqlite3
 /// read transaction open so `wal_close` leaves `-wal` intact, then copy `db`
 /// and `-wal` (without `-shm`) to `dst` before closing the sqlite3 reader.
-priv fn run_bloody_keep_wal(ctx: EnvCtx, db: str, dst: str, sql: str) needs { std.sys.Fs, std.sys.Process } fails { Fail } {
+priv fn run_bdc_keep_wal(ctx: EnvCtx, db: str, dst: str, sql: str) needs { std.sys.Fs, std.sys.Process } fails { Fail } {
     let suffixes: [str; 4] = ["", "-wal", "-shm", "-journal"]
     for i: u64 in 0u64..4u64 { fs_unlink_ok("$dst${suffixes[i]}") }
     let holder: ChildPipe = spawn_pipe([ctx.sqlite.clone(), "-batch", "-bail", db.clone()], "", 30u64, false)?
     let step_err: Option<str> = try {
         let _ = cp_send_until(mut holder, "BEGIN; SELECT count(*) FROM sqlite_schema;", "done", 15u64)?
-        let _ = run_blood(ctx, db, sql)?
+        let _ = run_bdc(ctx, db, sql)?
         fs_copy(db, dst)?
         if fs_exists("$db-wal")? { fs_copy("$db-wal", "$dst-wal")? }
         let _ = cp_send_until(mut holder, "COMMIT;", "done", 15u64)?
@@ -822,7 +822,7 @@ priv fn run_sqlite(ctx: EnvCtx, db: str, sql: str) -> Vec<u8> needs { std.sys.Pr
 }
 
 priv fn check(ctx: EnvCtx, db: str, query: str, expected: [u8]) needs { std.sys.Process } fails { Fail } {
-    let actual: Vec<u8> = run_blood(ctx, db, query)?
+    let actual: Vec<u8> = run_bdc(ctx, db, query)?
     ensure(std.bytes.eq(actual.view_of(), expected),
         "Bloody mismatch on '$query': got='${preview(actual.view_of(), 256u64)}' want='${preview(expected, 256u64)}'")?
     let data: Vec<u8> = run_sqlite(ctx, db, "PRAGMA integrity_check; PRAGMA foreign_key_check; $query")?
@@ -838,7 +838,7 @@ priv fn check_s(ctx: EnvCtx, db: str, query: str, expected: str) needs { std.sys
 
 priv fn both(ctx: EnvCtx, db: str, ref_db: str, sql: str) needs { std.sys.Process } fails { Fail } {
     let want: Vec<u8> = run_sqlite(ctx, ref_db, sql)?
-    let got: Vec<u8> = run_blood(ctx, db, sql)?
+    let got: Vec<u8> = run_bdc(ctx, db, sql)?
     ensure(bytes_eq_v(got, want),
         "parity mismatch on '${tail_str(sql, 200u64)}': got='${preview(got.view_of(), 256u64)}' want='${preview(want.view_of(), 256u64)}'")?
 }
@@ -940,7 +940,7 @@ priv fn oracle(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Process, st
         "BEGIN; DELETE FROM t; INSERT INTO t(a) VALUES(-3); COMMIT",
     ]
     for i: u64 in 0u64..5u64 {
-        ensure(run_bloody_opt(ctx, db, bad_sqls[i], false)?.len() == 0u64, "expected empty stdout on failure")?
+        ensure(run_bdc_opt(ctx, db, bad_sqls[i], false)?.len() == 0u64, "expected empty stdout on failure")?
     }
     let query: str = "SELECT id,code,a,hex(raw) FROM t ORDER BY id; SELECT v,a,b FROM w ORDER BY b,a;"
     let want_q: Vec<u8> = run_sqlite(ctx, ref_db, query)?
@@ -964,14 +964,14 @@ priv fn oracle(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Process, st
     ensure(is_ok(sr.exit), "snapshot sqlite failed: ${preview(sr.stderr.view_of(), 400u64)}")?
     let log: str = "$snap-wal"
     let prefix: Vec<u8> = fs_read(log)?
-    ensure(bytes_eq_s(run_blood(ctx, snap, "SELECT v FROM x")?, "c\n"), "snapshot read")?
+    ensure(bytes_eq_s(run_bdc(ctx, snap, "SELECT v FROM x")?, "c\n"), "snapshot read")?
     let snap_after: str = "$folder/snapshot-after.db"
-    run_bloody_keep_wal(ctx, snap, snap_after, "INSERT INTO x VALUES(2,'bloody')")?
+    run_bdc_keep_wal(ctx, snap, snap_after, "INSERT INTO x VALUES(2,'bloody')")?
     let after_log: Vec<u8> = fs_read("$snap_after-wal")?
     ensure(after_log.len() > prefix.len() && std.bytes.starts_with(after_log.view_of(), prefix.view_of()),
         "WAL prefix did not stay intact")?
-    check_s(ctx, snap_after, "SELECT id,v FROM x ORDER BY id", "1\tc\n2\tblood\n")?
-    check_s(ctx, snap, "SELECT id,v FROM x ORDER BY id", "1\tc\n2\tblood\n")?
+    check_s(ctx, snap_after, "SELECT id,v FROM x ORDER BY id", "1\tc\n2\tbloody\n")?
+    check_s(ctx, snap, "SELECT id,v FROM x ORDER BY id", "1\tc\n2\tbloody\n")?
     say("C WAL -> Bloody append -> C: intact prefix, parity, integrity_check=ok, foreign_key_check=empty")
 
     let sizes: [u64; 3] = [512u64, 4096u64, 65536u64]
@@ -992,20 +992,20 @@ priv fn oracle(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Process, st
         let pdb: str = "$folder/page$size.db"
         let init: str = "PRAGMA page_size=$size; CREATE TABLE seed(id INTEGER PRIMARY KEY, s TEXT, r REAL);\n          CREATE INDEX sort_s ON seed(s DESC);\n          WITH RECURSIVE x(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM x WHERE i<12000)\n          INSERT INTO seed SELECT i,printf('%07d',i)||hex(zeroblob(25)), i/8.0 FROM x;"
         let _ = run_sqlite(ctx, pdb, init)?
-        let _ = run_blood(ctx, pdb, "BEGIN EXCLUSIVE; UPDATE seed SET s=s||'!' WHERE id%3=0; DELETE FROM seed WHERE id%7=0; COMMIT;")?
+        let _ = run_bdc(ctx, pdb, "BEGIN EXCLUSIVE; UPDATE seed SET s=s||'!' WHERE id%3=0; DELETE FROM seed WHERE id%7=0; COMMIT;")?
         check_s(ctx, pdb, "SELECT count(*),sum(id),sum(length(s)) FROM seed;", want_seed)?
         let _ = run_sqlite(ctx, pdb, "INSERT INTO seed VALUES(14000,'c',1.25);")?
-        ensure(bytes_eq_s(run_blood(ctx, pdb, "PRAGMA journal_mode;")?, "delete\n"), "expected delete")?
+        ensure(bytes_eq_s(run_bdc(ctx, pdb, "PRAGMA journal_mode;")?, "delete\n"), "expected delete")?
         ensure(!fs_exists("$pdb-wal")?, "unexpected -wal")?
-        let tr_out: Vec<u8> = run_blood(ctx, pdb, "PRAGMA journal_mode=WAL; INSERT INTO seed VALUES(15000,'$large',3.25); PRAGMA wal_checkpoint(TRUNCATE);")?
+        let tr_out: Vec<u8> = run_bdc(ctx, pdb, "PRAGMA journal_mode=WAL; INSERT INTO seed VALUES(15000,'$large',3.25); PRAGMA wal_checkpoint(TRUNCATE);")?
         ensure(bytes_eq_s(tr_out, "wal\n0\t0\t0\n"), "expected truncate checkpoint output")?
         ensure(!fs_exists("$pdb-wal")? && !fs_exists("$pdb-shm")?, "expected wal and shm removed on close")?
         check_s(ctx, pdb, "SELECT id,length(s),r FROM seed WHERE id>=14000 ORDER BY id;", "14000\t1\t1.25\n15000\t130000\t3.25\n")?
-        let _ = run_blood(ctx, pdb, "DELETE FROM seed WHERE id>9;")?
+        let _ = run_bdc(ctx, pdb, "DELETE FROM seed WHERE id>9;")?
         let fc_s: Vec<u8> = run_sqlite(ctx, pdb, "PRAGMA freelist_count;")?
         let count: u64 = parse_u64_req(std.text.from_utf8_lossy(fc_s.view_of()), "freelist_count")?
         ensure(count > 0u64, "expected freelist_count > 0")?
-        let _ = run_blood(ctx, pdb, "VACUUM MAIN;")?
+        let _ = run_bdc(ctx, pdb, "VACUUM MAIN;")?
         check_s(ctx, pdb, "SELECT count(*) FROM seed;", "8\n")?
         ensure(bytes_eq_s(run_sqlite(ctx, pdb, "PRAGMA freelist_count;")?, "0\n"), "expected freelist 0")?
         say("C-created page_size=$size: parity, integrity_check=ok, foreign_key_check=empty, freelist=$count -> 0")

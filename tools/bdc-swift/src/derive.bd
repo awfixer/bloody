@@ -1,15 +1,15 @@
-/// `bloody_swift derive`: one typed `@derive(abi.Swift)` fact becomes the binding schema, a generated
+/// `bdc_swift derive`: one typed `@derive(abi.Swift)` fact becomes the binding schema, a generated
 /// C wire shim, arm64 static slices and the same Swift 6 package `generate` writes. The user names
 /// a package and its module; every derived symbol in the package is discovered from the compiler,
 /// so no schema, shim, driver, or symbol list is written by hand.
-namespace bloody_swift;
+namespace bdc_swift;
 
 priv struct DeriveInput {
     priv package_dir: str,
     priv package_name: str,
     priv module: str,
     priv out: str,
-    priv bloody: str,
+    priv bdc: str,
     priv std_dir: str,
     priv abi_dir: str,
     priv header: str,
@@ -142,10 +142,10 @@ priv fn d_tail(text: str) -> str {
     t[at..t.len].clone()
 }
 
-priv fn d_blood(work: view str, bloody: view str, args: Vec<str>) -> std.sys.Output needs { std.sys.Process } fails { Fault } {
+priv fn d_bdc(work: view str, bdc: view str, args: Vec<str>) -> std.sys.Output needs { std.sys.Process } fails { Fault } {
     let full: Vec<str> = ["--db", "${work}/db"]
     for a in args { full.push(a.clone()) }
-    d_run(bloody, full, "bdc ${args[0]}")?
+    d_run(bdc, full, "bdc ${args[0]}")?
 }
 
 priv fn d_ident_ok(s: str) -> bool {
@@ -228,13 +228,13 @@ priv fn d_swift_for(name: str) -> Option<SwiftFor> {
     .Some(SwiftFor { owner: owner, short: short })
 }
 
-priv fn d_map_names(work: view str, bloody: view str, kind: str) -> Vec<str> needs { std.sys.Process } fails { Fault } {
+priv fn d_map_names(work: view str, bdc: view str, kind: str) -> Vec<str> needs { std.sys.Process } fails { Fault } {
     let args: Vec<str> = ["map", "app/src", "--names", "--all", "--limit", "1000000"]
     if kind.len > 0u64 {
         args.push("--kind")
         args.push(kind.clone())
     }
-    let out: std.sys.Output = d_blood(work, bloody, args)?
+    let out: std.sys.Output = d_bdc(work, bdc, args)?
     let names: Vec<str> = Vec.new()
     for raw in std.text.lines_views(out.stdout) {
         let line: str = raw.trim()
@@ -249,9 +249,9 @@ priv fn d_has(names: [str], name: view str) -> bool {
 }
 
 /// Every `@derive(abi.Swift)` symbol in the staged package, read from the compiler's own name map.
-priv fn d_discover(work: view str, bloody: view str) -> Discovered needs { std.sys.Process } fails { Fault } {
-    let all: Vec<str> = d_map_names(work, bloody, "")?
-    let types: Vec<str> = d_map_names(work, bloody, "type")?
+priv fn d_discover(work: view str, bdc: view str) -> Discovered needs { std.sys.Process } fails { Fault } {
+    let all: Vec<str> = d_map_names(work, bdc, "")?
+    let types: Vec<str> = d_map_names(work, bdc, "type")?
     let found_types: Vec<str> = Vec.new()
     let found_funcs: Vec<str> = Vec.new()
     for name in all {
@@ -274,9 +274,9 @@ priv fn d_discover(work: view str, bloody: view str) -> Discovered needs { std.s
 }
 
 priv fn d_meta_source(inp: DeriveInput, found: Discovered) -> str {
-    let out: str = "namespace bloodswift_meta;\n"
+    let out: str = "namespace bdcswift_meta;\n"
     out.push("pub fn main() needs { std.sys.Stdio } {\n")
-    out.push("    std.sys.Stdio.eprintln(\"@@BLOODSWIFT-BEGIN@@\")\n")
+    out.push("    std.sys.Stdio.eprintln(\"@@BDCSWIFT-BEGIN@@\")\n")
     for name in found.types {
         out.push("    std.sys.Stdio.eprintln(abi.Swift.swift_decl(Option<${name}>.None))\n")
     }
@@ -285,7 +285,7 @@ priv fn d_meta_source(inp: DeriveInput, found: Discovered) -> str {
         let short: str = d_short(name)
         out.push("    std.sys.Stdio.eprintln(${owner}.Swift_for_${short}())\n")
     }
-    out.push("    std.sys.Stdio.eprintln(\"@@BLOODSWIFT-END@@\")\n")
+    out.push("    std.sys.Stdio.eprintln(\"@@BDCSWIFT-END@@\")\n")
     out.push("}\n")
     out
 }
@@ -302,7 +302,7 @@ priv fn d_between(text: str, begin: str, end: str) -> str fails { Fault } {
 }
 
 priv fn d_schema_text(inp: DeriveInput, body: str) -> str {
-    let out: str = "module ${inp.module}\nheader ${inp.header}\nsymbols bloodswift_\ntypes bloodswift_\nerror ${inp.module}Error\n"
+    let out: str = "module ${inp.module}\nheader ${inp.header}\nsymbols bdcswift_\ntypes bdcswift_\nerror ${inp.module}Error\n"
     out.push(body)
     out
 }
@@ -315,8 +315,8 @@ priv fn d_scalar(k: Scalar) -> str {
     }
 }
 
-priv fn d_enum_blood(c: EnumCase) -> str {
-    if c.bloody.len > 0u64 { c.bloody.clone() } else { c_variant(c.name) }
+priv fn d_enum_bloody_name(c: EnumCase) -> str {
+    if c.bloody_name.len > 0u64 { c.bloody_name.clone() } else { c_variant(c.name) }
 }
 
 priv fn d_enum_helpers(s: Schema, ns: str) -> str {
@@ -325,14 +325,14 @@ priv fn d_enum_helpers(s: Schema, ns: str) -> str {
         if !e.wire { continue }
         out.push("fn bs_tag_${e.name}(value: ${ns}.${e.name}) -> u32 {\n    match value {\n")
         for c in e.cases {
-            out.push("        ${ns}.${e.name}.${d_enum_blood(c)} => ${c.value.to_u64()}u32,\n")
+            out.push("        ${ns}.${e.name}.${d_enum_bloody_name(c)} => ${c.value.to_u64()}u32,\n")
         }
         out.push("    }\n}\n\n")
         out.push("fn bs_from_${e.name}(tag: u32) -> ${ns}.${e.name} {\n    match tag {\n")
         for c in e.cases {
-            out.push("        ${c.value.to_u64()}u32 => ${ns}.${e.name}.${d_enum_blood(c)},\n")
+            out.push("        ${c.value.to_u64()}u32 => ${ns}.${e.name}.${d_enum_bloody_name(c)},\n")
         }
-        let first: str = if e.cases.len() > 0u64 { d_enum_blood(e.cases[0]) } else { "" }
+        let first: str = if e.cases.len() > 0u64 { d_enum_bloody_name(e.cases[0]) } else { "" }
         out.push("        _ => ${ns}.${e.name}.${first},\n    }\n}\n\n")
     }
     out
@@ -506,7 +506,7 @@ priv fn join_args(args: Vec<str>) -> str {
 }
 
 pub fn d_shim_source(s: Schema, ns: str) -> str fails { Fault } {
-    let out: str = "namespace bloodswift_driver;\n\npub fn shim_root() { () }\n\n"
+    let out: str = "namespace bdcswift_driver;\n\npub fn shim_root() { () }\n\n"
     out.push(d_enum_helpers(s, ns))
     for f in s.funcs { out.push(d_shim_fn(s, f, ns)?) }
     out
@@ -539,9 +539,9 @@ priv fn d_stage(inp: DeriveInput, work: str) -> () needs { std.sys.Fs } fails { 
     try { std.sys.Fs.make_dir_all(d_join(work, "driver/src"))? } catch { std.sys.IoError { .. } => fail type_error("cannot create the driver package") }
     let ws: str = "Workspace { members: [\"std\", \"pkg/abi\", \"app\", \"driver\"] }\n"
     d_write(d_join(work, "workspace.bd"), ws)?
-    let pkg: str = "Package { name: \"bloodswift_driver\", deps: [Dep { name: \"${inp.package_name}\" }, Dep { name: \"abi\" }], ffi: .Some { value: Ffi { symbols: [\"bloodswift_*\"] } } }\n"
+    let pkg: str = "Package { name: \"bdcswift_driver\", deps: [Dep { name: \"${inp.package_name}\" }, Dep { name: \"abi\" }], ffi: .Some { value: Ffi { symbols: [\"bdcswift_*\"] } } }\n"
     d_write(d_join(work, "driver/package.bd"), pkg)?
-    d_write(d_join(work, "driver/src/main.bd"), "namespace bloodswift_meta;\npub fn main() { () }\n")?
+    d_write(d_join(work, "driver/src/main.bd"), "namespace bdcswift_meta;\npub fn main() { () }\n")?
 }
 
 priv fn d_same_text(a: str, b: str) -> bool needs { std.sys.Fs } fails { Fault } {
@@ -556,8 +556,8 @@ priv fn d_resolve_input(opts: DeriveOpts) -> (DeriveInput, Vec<Platform>) needs 
         .None => "",
     }
     let out: str = d_abs(d_require(opts.out, "--out")?)?
-    let bloody_arg: str = opts.bloody.clone()
-    let bloody: str = if bloody_arg.contains("/") { d_abs(bloody_arg)? } else { bloody_arg }
+    let bdc_arg: str = opts.bdc.clone()
+    let bdc: str = if bdc_arg.contains("/") { d_abs(bdc_arg)? } else { bdc_arg }
     let std_dir: str = match opts.std {
         .Some(value) => d_abs(value)?,
         .None => if checkout.len() > 0 {
@@ -585,7 +585,7 @@ priv fn d_resolve_input(opts: DeriveOpts) -> (DeriveInput, Vec<Platform>) needs 
     if !d_file_ok(header.clone()) { fail type_error("--header must be a plain file name like Geometry.h") }
     let platforms: Vec<Platform> = resolve_platforms(opts.platforms, default_platforms())?
     let inp: DeriveInput = DeriveInput {
-        package_dir, package_name, module, out, bloody,
+        package_dir, package_name, module, out, bdc,
         std_dir, abi_dir, header, tests,
     }
     d_check_layout(inp.clone())?
@@ -594,21 +594,21 @@ priv fn d_resolve_input(opts: DeriveOpts) -> (DeriveInput, Vec<Platform>) needs 
 
 priv fn d_run_pipeline(inp: DeriveInput, platforms: Vec<Platform>, work: str, mut keep_work: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.os.Libc } fails { Fault } {
     d_stage(inp, work)?
-    let _ = d_blood(work, inp.bdc, ["load", work.clone()])?
+    let _ = d_bdc(work, inp.bdc, ["load", work.clone()])?
     let found: Discovered = d_discover(work, inp.bdc)?
     d_write(d_join(work, "driver/src/main.bd"), d_meta_source(inp, found))?
-    let _ = d_blood(work, inp.bdc, ["load", work.clone()])?
+    let _ = d_bdc(work, inp.bdc, ["load", work.clone()])?
     let meta_bin: str = d_join(work, "meta")
-    let _ = d_blood(work, inp.bdc, ["build", "bloodswift_meta.main", "--dev", "-o", meta_bin.clone()])?
+    let _ = d_bdc(work, inp.bdc, ["build", "bdcswift_meta.main", "--dev", "-o", meta_bin.clone()])?
     let meta_out: std.sys.Output = d_run(meta_bin, [], "metadata driver")?
-    let body: str = d_between(meta_out.stderr, "@@BLOODSWIFT-BEGIN@@", "@@BLOODSWIFT-END@@")?
+    let body: str = d_between(meta_out.stderr, "@@BDCSWIFT-BEGIN@@", "@@BDCSWIFT-END@@")?
     let schema_text: str = d_schema_text(inp, body)
     let schema: Schema = parse_schema(schema_text)?
     let schema_file: str = d_join(work, "${inp.module}.binding")
     d_write(schema_file, schema_text)?
     let shim: str = d_shim_source(schema, found.owner)?
     d_write(d_join(work, "driver/src/shim.bd"), shim)?
-    let _ = d_blood(work, inp.bdc, ["load", work.clone()])?
+    let _ = d_bdc(work, inp.bdc, ["load", work.clone()])?
     let dests: Vec<Destination> = destinations_for(platforms)
     let include_root: str = d_join(work, "include")
     let first_header: str = ""
@@ -618,15 +618,15 @@ priv fn d_run_pipeline(inp: DeriveInput, platforms: Vec<Platform>, work: str, mu
         try {
             std.sys.Fs.make_dir_all(d_parent(header_path))?
         } catch {
-            std.sys.IoError { .. } => return fail_line("bloody_swift: cannot create the ${d.label} header directory", 2),
+            std.sys.IoError { .. } => return fail_line("bdc_swift: cannot create the ${d.label} header directory", 2),
         }
         let lib: str = d_join(work, "lib${inp.module}-${d.label}.a")
-        let build_args: Vec<str> = ["build", "bloodswift_driver.shim_root", "--staticlib", "--emit-header", header_path.clone(), "-o", lib.clone(), "--target", d.triple.clone()]
-        let _ = d_blood(work, inp.bdc, build_args)?
+        let build_args: Vec<str> = ["build", "bdcswift_driver.shim_root", "--staticlib", "--emit-header", header_path.clone(), "-o", lib.clone(), "--target", d.triple.clone()]
+        let _ = d_bdc(work, inp.bdc, build_args)?
         if i == 0 {
             first_header = header_path
         } else if !d_same_text(first_header, header_path)? {
-            return fail_line("bloody_swift: ${d.label} emitted a different header from ${dests[0].label}; slices must share one ABI", 1)
+            return fail_line("bdc_swift: ${d.label} emitted a different header from ${dests[0].label}; slices must share one ABI", 1)
         }
     }
     let header_text: str = d_read_text(first_header)?
@@ -670,14 +670,14 @@ priv fn d_run_pipeline(inp: DeriveInput, platforms: Vec<Platform>, work: str, mu
         }
     }
     if !write_stdout("ok: ${inp.module} derived from ${found.types.len() + found.funcs.len()} symbols -> ${inp.out}/Package.swift (${dests.len()} slices: ${platforms_text(platforms)})\n") {
-        return fail_line("bloody_swift: failed to write stdout", 1)
+        return fail_line("bdc_swift: failed to write stdout", 1)
     }
     0
 }
 
 pub fn cmd_derive(opts: DeriveOpts) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.os.Libc } {
     if opts.work is .Some(_) {
-        return fail_line("bloody_swift: derive owns its scratch; --work is gone (a unique directory is created under --out)", 2)
+        return fail_line("bdc_swift: derive owns its scratch; --work is gone (a unique directory is created under --out)", 2)
     }
     let (inp, platforms): (DeriveInput, Vec<Platform>) = try {
         d_resolve_input(opts)?
@@ -692,12 +692,12 @@ pub fn cmd_derive(opts: DeriveOpts) -> u8 needs { std.sys.Fs, std.sys.Stdio, std
     try {
         std.sys.Fs.make_dir_all(inp.out.clone())?
     } catch {
-        std.sys.IoError { .. } => return fail_line("bloody_swift: cannot create `${inp.out}`", 2),
+        std.sys.IoError { .. } => return fail_line("bdc_swift: cannot create `${inp.out}`", 2),
     }
     let work: str = try {
-        std.os.temp_dir(inp.out.clone(), "bloodswift-${inp.module}")?
+        std.os.temp_dir(inp.out.clone(), "bdcswift-${inp.module}")?
     } catch {
-        std.os.Errno { .. } => return fail_line("bloody_swift: cannot create a unique scratch directory under `${inp.out}`", 2),
+        std.os.Errno { .. } => return fail_line("bdc_swift: cannot create a unique scratch directory under `${inp.out}`", 2),
     }
     let keep_work: bool = false
     defer { if !keep_work { cleanup_dir(work.clone()) } }

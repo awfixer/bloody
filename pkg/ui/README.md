@@ -75,7 +75,7 @@ On Linux, a build without the development packages still supports headless tests
 
 ### Linux: install wgpu-native outside the system search paths
 
-Bloody clears `CPATH` and `C_INCLUDE_PATH` when compiling native packages. To use an unpacked wgpu-native v29 release, point `BLOOD_CC` at a Clang wrapper. Save this as `wgpu-cc` and set `prefix` to the directory containing `include/webgpu/` and `lib/libwgpu_native.so`:
+Bloody clears `CPATH` and `C_INCLUDE_PATH` when compiling native packages. To use an unpacked wgpu-native v29 release, point `BDC_CC` at a Clang wrapper. Save this as `wgpu-cc` and set `prefix` to the directory containing `include/webgpu/` and `lib/libwgpu_native.so`:
 
 ```sh
 #!/bin/sh
@@ -87,7 +87,7 @@ exec clang -DUI_LINUX_HAS_WGPU=1 -I"$prefix/include" -L"$prefix/lib" -Wl,-rpath,
 
 ```sh
 chmod +x wgpu-cc
-BLOOD_CC="$PWD/wgpu-cc" bdc build ui.smoke.main -o smoke
+BDC_CC="$PWD/wgpu-cc" bdc build ui.smoke.main -o smoke
 ./smoke --headless-render out.png --frames 2
 ```
 

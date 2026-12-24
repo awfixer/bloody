@@ -37,7 +37,7 @@ tools/tls-limbo/run.sh
 Reuse a cached download or prebuilt compiler binary:
 
 ```sh
-tools/tls-limbo/run.sh --limbo /path/to/limbo.json --blood /path/to/bloody
+tools/tls-limbo/run.sh --limbo /path/to/limbo.json --bdc /path/to/bdc
 tools/tls-limbo/run.sh -- --dump-failures
 tools/tls-limbo/run.sh --filter webpki::
 ```

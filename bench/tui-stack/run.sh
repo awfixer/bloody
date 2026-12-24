@@ -15,7 +15,7 @@ CALL_DIR=$(pwd 2>/dev/null) || { printf 'tui-stack/run: cannot determine working
 SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" 2>/dev/null && pwd 2>/dev/null) || { printf 'tui-stack/run: cannot resolve script directory\n' >&2; exit 2; }
 REPO=$(cd -- "$SCRIPT_DIR/../.." 2>/dev/null && pwd 2>/dev/null) || { printf 'tui-stack/run: cannot resolve repository directory\n' >&2; exit 2; }
 
-BDC_BIN=${BLOOD:-bdc}
+BDC_BIN=${BDC_BIN:-bdc}
 APPS=bfzf
 DEFAULT_OUT_REL=bench/tui-stack/releases.jsonl
 OUT=$SCRIPT_DIR/releases.jsonl
@@ -48,7 +48,7 @@ usage() {
 usage: bench/tui-stack/run.sh [options]
 
 options:
-  --blood PATH             bdc compiler binary (default: $BLOOD or `bdc`)
+  --bdc PATH             bdc compiler binary (default: $BDC_BIN or `bdc`)
   --apps LIST              comma-separated subset of: bfzf (default: bfzf)
   --out PATH|-             append JSONL rows to PATH, or `-` for stdout
                            (default: bench/tui-stack/releases.jsonl, gitignored)
@@ -92,8 +92,8 @@ is_safe_rev() {
 
 while [ $# -gt 0 ]; do
     case $1 in
-        --blood) need_val $# "$1"; BDC_BIN=$2; shift 2 ;;
-        --blood=*) BDC_BIN=${1#*=}; shift ;;
+        --bdc) need_val $# "$1"; BDC_BIN=$2; shift 2 ;;
+        --bdc=*) BDC_BIN=${1#*=}; shift ;;
         --apps) need_val $# "$1"; APPS=$2; shift 2 ;;
         --apps=*) APPS=${1#*=}; shift ;;
         --out) need_val $# "$1"; OUT=$2; OUT_DISPLAY=$2; OUT_SET=1; shift 2 ;;
@@ -595,19 +595,19 @@ if [ -n "$PIN_CORE" ] && [ "$OS_NAME" = Linux ]; then
     taskset -c "$PIN_CORE" true >/dev/null 2>&1 || die "cannot apply requested --pin-core affinity"
 fi
 
-# Resolve relative slash-containing `--blood` against CALL_DIR before running inside SRC_DIR.
+# Resolve relative slash-containing `--bdc` against CALL_DIR before running inside SRC_DIR.
 case $BDC_BIN in
     /*)
-        [ -x "$BDC_BIN" ] || die "--blood binary is not executable"
+        [ -x "$BDC_BIN" ] || die "--bdc binary is not executable"
         BDC_DIR=$(dirname -- "$BDC_BIN")
         ;;
     */*)
-        [ -x "$BDC_BIN" ] || die "--blood binary is not executable"
-        BDC_DIR=$(cd -- "$CALL_DIR" 2>/dev/null && cd -- "$(dirname -- "$BDC_BIN")" 2>/dev/null && pwd 2>/dev/null) || die "cannot resolve --blood directory"
+        [ -x "$BDC_BIN" ] || die "--bdc binary is not executable"
+        BDC_DIR=$(cd -- "$CALL_DIR" 2>/dev/null && cd -- "$(dirname -- "$BDC_BIN")" 2>/dev/null && pwd 2>/dev/null) || die "cannot resolve --bdc directory"
         BDC_BIN="$BDC_DIR/$(basename -- "$BDC_BIN")"
         ;;
     *)
-        _bpath=$(command -v "$BDC_BIN" 2>/dev/null) || die "--blood binary not found in PATH"
+        _bpath=$(command -v "$BDC_BIN" 2>/dev/null) || die "--bdc binary not found in PATH"
         case $_bpath in /*) BDC_DIR=$(dirname -- "$_bpath") ;; esac
         ;;
 esac

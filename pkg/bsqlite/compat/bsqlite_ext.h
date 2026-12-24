@@ -9,7 +9,7 @@ extern "C" {
 #endif
 
 /* Extended open flags matching SQLite public values plus high-bit Bloody flags.
- * Use the generated bloody_sqlite.h definition when available. */
+ * Use the generated bdc_sqlite.h definition when available. */
 #ifndef BSQLITE_OPEN_READONLY
 #define BSQLITE_OPEN_READONLY   1u
 #endif

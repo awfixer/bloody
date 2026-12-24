@@ -757,7 +757,7 @@ int main(int argc, char **argv) {
         return 2;
     }
     if (enable_debug) {
-        (void)SetEnvironmentVariableA("BLOOD_UI_D3D12_DEBUG", "1");
+        (void)SetEnvironmentVariableA("BLOODY_UI_D3D12_DEBUG", "1");
     }
 
     (void)CoInitializeEx(NULL, COINIT_MULTITHREADED);

@@ -29,12 +29,12 @@ Run these commands from the repository root. The tool has its own workspace.
 
 ```sh
 mkdir -p target
-(cd tools/bdc-suggest && bdc build bloody_suggest.main -o ../../target/bdc-suggest)
+(cd tools/bdc-suggest && bdc build bdc_suggest.main -o ../../target/bdc-suggest)
 ```
 
 If your compiler has no bundled standard library, run `bdc build --std-store target/suggest-std`
 from the repository root first. Set `BDC_STD_STORE` to that directory's absolute path for the
-build and subsequent runs. Use `--blood PATH` to choose the compiler that tries each edit. It must
+build and subsequent runs. Use `--bdc PATH` to choose the compiler that tries each edit. It must
 report test selection and coverage in its JSON output.
 
 ## What counts as a suggestion

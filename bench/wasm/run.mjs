@@ -318,13 +318,13 @@ function parseArgs(argv) {
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--blood') out.bd = resolve(argv[++i]);
+    if (a === '--bdc') out.bd = resolve(argv[++i]);
     else if (a === '--rust') out.rust = resolve(argv[++i]);
     else if (a === '--fixtures') out.fixtures = resolve(argv[++i]);
     else if (a === '--expected') out.expected = resolve(argv[++i]);
     else if (a === '--json') out.json = resolve(argv[++i]);
     else if (a === '--freeze') out.freeze = true;
-    else if (a === '--help' || a === '-h') { console.log('usage: run.mjs [--blood WASM] [--rust WASM] [--fixtures DIR] [--expected TSV] [--json PATH] [--freeze]'); process.exit(0); }
+    else if (a === '--help' || a === '-h') { console.log('usage: run.mjs [--bdc WASM] [--rust WASM] [--fixtures DIR] [--expected TSV] [--json PATH] [--freeze]'); process.exit(0); }
     else throw new Error(`unknown argument ${a}`);
   }
   return out;

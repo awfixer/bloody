@@ -604,7 +604,7 @@ static void *font_race_worker(void *raw) {
 }
 
 static bool verify_metal_trace(void) {
-    const char *prev_env = getenv("BLOOD_UI_METAL_TRACE");
+    const char *prev_env = getenv("BLOODY_UI_METAL_TRACE");
     char saved_env[64] = { 0 };
     bool had_env = prev_env != NULL;
     if (had_env) snprintf(saved_env, sizeof(saved_env), "%s", prev_env);
@@ -634,7 +634,7 @@ static bool verify_metal_trace(void) {
             break;
         }
         if (mode == 0) {
-            unsetenv("BLOOD_UI_METAL_TRACE");
+            unsetenv("BLOODY_UI_METAL_TRACE");
             UiMetal *m = ui_metal_create(NULL, 160, 48, 1.0f, true);
             ok = m && !ui_metal_trace_enabled(m);
             for (int f = 0; f < 2 && ok; f++) {
@@ -643,12 +643,12 @@ static bool verify_metal_trace(void) {
             }
             if (ok) ok = ui_metal_read_pixels(m, px_off, sizeof(px_off)) == sizeof(px_off);
             ui_metal_destroy(m);
-            setenv("BLOOD_UI_METAL_TRACE", "0", 1);
+            setenv("BLOODY_UI_METAL_TRACE", "0", 1);
             UiMetal *mz = ui_metal_create(NULL, 64, 32, 1.0f, true);
             ok = ok && mz && !ui_metal_trace_enabled(mz);
             ui_metal_destroy(mz);
         } else {
-            setenv("BLOOD_UI_METAL_TRACE", "2", 1);
+            setenv("BLOODY_UI_METAL_TRACE", "2", 1);
             UiMetal *m = ui_metal_create(NULL, 160, 48, 1.0f, true);
             ok = m && ui_metal_trace_enabled(m);
             if (ok) {
@@ -680,8 +680,8 @@ static bool verify_metal_trace(void) {
         fclose(cap);
     }
 
-    if (had_env) setenv("BLOOD_UI_METAL_TRACE", saved_env, 1);
-    else unsetenv("BLOOD_UI_METAL_TRACE");
+    if (had_env) setenv("BLOODY_UI_METAL_TRACE", saved_env, 1);
+    else unsetenv("BLOODY_UI_METAL_TRACE");
 
     ok = ok && memcmp(px_off, px_on, sizeof(px_off)) == 0 &&
          strstr(log_off, "ui metal trace:") == NULL &&
@@ -714,7 +714,7 @@ static bool verify_metal_trace(void) {
             fclose(cap);
             return false;
         }
-        setenv("BLOOD_UI_METAL_TRACE", "256", 1);
+        setenv("BLOODY_UI_METAL_TRACE", "256", 1);
         UiMetal *m = ui_metal_create(NULL, 32, 32, 1.0f, true);
         if (m) {
             for (uint32_t f = 0; f < 256u; f++) {
@@ -731,8 +731,8 @@ static bool verify_metal_trace(void) {
         size_t got = fread(log_cap, 1, sizeof(log_cap) - 1, cap);
         log_cap[got] = '\0';
         fclose(cap);
-        if (had_env) setenv("BLOOD_UI_METAL_TRACE", saved_env, 1);
-        else unsetenv("BLOOD_UI_METAL_TRACE");
+        if (had_env) setenv("BLOODY_UI_METAL_TRACE", saved_env, 1);
+        else unsetenv("BLOODY_UI_METAL_TRACE");
         ok = strstr(log_cap, "offscreen=1 n=256 drops=0 ") != NULL &&
              strstr(log_cap, "sync_tx=1 sync_flush=1 sync_reasons=0/0/0/1/0 ") != NULL &&
              strstr(log_cap, "n=0 drops=0 ") == NULL;
@@ -3880,13 +3880,13 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
 // Exercises custom headless inbox override, cross-thread bloody_ui_post_event coalescing,
 // bloody_mac_nswindow (NULL when headless), UI_WINDOW_START_HIDDEN, and bloody_mac_set_post_pass.
 static bool verify_hooks_headless(const char *png, int frames_arg) {
-    const char *prev_script = getenv("BLOOD_UI_HEADLESS_SCRIPT");
+    const char *prev_script = getenv("BLOODY_UI_HEADLESS_SCRIPT");
     char saved_script[32] = { 0 };
     bool had_script = false;
     if (prev_script) {
         had_script = true;
         (void)snprintf(saved_script, sizeof(saved_script), "%s", prev_script);
-        unsetenv("BLOOD_UI_HEADLESS_SCRIPT");
+        unsetenv("BLOODY_UI_HEADLESS_SCRIPT");
     }
     static const char htitle[] = "Hooks";
     uint64_t h = bloody_ui_open(W_PT, H_PT, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_FLOATING_PANEL | UI_WINDOW_START_HIDDEN);
@@ -3894,7 +3894,7 @@ static bool verify_hooks_headless(const char *png, int frames_arg) {
     if (frames_arg > 0) {
         hs = bloody_ui_open(W_PT, H_PT, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_FLOATING_PANEL | UI_WINDOW_START_HIDDEN);
     }
-    if (had_script) setenv("BLOOD_UI_HEADLESS_SCRIPT", saved_script, 1);
+    if (had_script) setenv("BLOODY_UI_HEADLESS_SCRIPT", saved_script, 1);
     if (!h) { if (hs) bloody_ui_close(hs); return false; }
     bool ok = bloody_mac_nswindow(h) == NULL && bloody_mac_nswindow(0) == NULL;
     if (frames_arg > 0) {
@@ -3910,7 +3910,7 @@ static bool verify_hooks_headless(const char *png, int frames_arg) {
             bloody_ui_close(hs);
         }
     }
-    // Headless defaults to silent/inbox-only without BLOOD_UI_HEADLESS_SCRIPT=1 (no canned events).
+    // Headless defaults to silent/inbox-only without BLOODY_UI_HEADLESS_SCRIPT=1 (no canned events).
     HostEvent pre_ev[4];
     ok = ok && bloody_ui_poll(h, 0, pre_ev, 4) == 0;
     // Headless has no window, so even a zero-length clipboard clear still returns 0.
@@ -4331,7 +4331,7 @@ int main(int argc, char **argv) {
         return verify_large_glyphs(png) ? 0 : 1;
     bool hooks_ok = verify_hooks_headless(png, frames_arg);
     bool shift_ok = verify_text_shift(png);
-    setenv("BLOOD_UI_HEADLESS_SCRIPT", "1", 1);
+    setenv("BLOODY_UI_HEADLESS_SCRIPT", "1", 1);
     static const char title[] = "UI Smoke";
     uint64_t host = bloody_ui_open(W_PT, H_PT, (const uint8_t *)title, sizeof(title) - 1, UI_WINDOW_STANDARD);
     if (!host) { fprintf(stderr, "smoke_mac: no host\n"); return 2; }

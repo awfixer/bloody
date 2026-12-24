@@ -1,6 +1,6 @@
 # bdc-swift
 
-`bloody_swift` turns a Bloody package's real C ABI into a Swift 6 package: the compiler-emitted C
+`bdc_swift` turns a Bloody package's real C ABI into a Swift 6 package: the compiler-emitted C
 header, a `module.modulemap`, an idiomatic Swift wrapper, a SwiftPM manifest, and an XCFramework
 built by Apple's own `xcodebuild`. Nothing in the generated API is hand-written per module: the
 schema names the surface, the compiler's header proves the ABI, and the generator emits both.
@@ -17,9 +17,9 @@ cp -R "$ROOT/std" "$WORK/std"
 cp -R "$ROOT/tools/bdc-swift" "$WORK/tools/bdc-swift"
 printf 'Workspace { members: ["std", "tools/bdc-swift"] }\n' > "$WORK/workspace.bd"
 
-BLOOD=/path/to/bloody
-$BLOOD --db $ROOT/target/db-apple load "$WORK"
-$BLOOD --db $ROOT/target/db-apple build bloody_swift.main --dev -o $ROOT/target/tool/bloody_swift
+BDC_BIN=/path/to/bdc
+$BDC_BIN --db $ROOT/target/db-apple load "$WORK"
+$BDC_BIN --db $ROOT/target/db-apple build bdc_swift.main --dev -o $ROOT/target/tool/bdc_swift
 ```
 
 A sealed std store (`bdc build --std-store DIR`) can be passed later with
@@ -31,7 +31,7 @@ A sealed std store (`bdc build --std-store DIR`) can be passed later with
 schema.binding       you write: the Swift surface and wire roles (one fact per line)
 c_api.bd          you write: @export shims implementing the documented wire convention
 compiler header      compiler writes: bdc build … --cdylib|--staticlib --emit-header
-bloody_swift          checks every schema fact against that header, then emits:
+bdc_swift          checks every schema fact against that header, then emits:
   Sources/C<Module>/<Module>.h        the compiler header, byte for byte
   Sources/C<Module>/module.modulemap  module C<Module>
   Sources/<Module>/<Module>.swift     the Swift 6 wrapper
@@ -47,16 +47,16 @@ second stateless module can share the same workflow.
 ## Commands
 
 ```sh
-bloody_swift validate --schema FILE.binding --header HEADER.h
-bloody_swift generate --schema FILE.binding --header HEADER.h --out DIR \
+bdc_swift validate --schema FILE.binding --header HEADER.h
+bdc_swift generate --schema FILE.binding --header HEADER.h --out DIR \
   --dylib /abs/libX.dylib [--tests DIR] [--platforms LIST]   # development: links the dylib in place
-bloody_swift generate … --release [--platforms LIST]          # release: Package.swift references Artifacts/CX.xcframework
-bloody_swift package --module X --out DIR --headers DIR/Sources/CX \
+bdc_swift generate … --release [--platforms LIST]          # release: Package.swift references Artifacts/CX.xcframework
+bdc_swift package --module X --out DIR --headers DIR/Sources/CX \
   --slice platform=/abs/libX-platform.a [--slice ...] \
   [--platforms LIST] [--allow-partial]
-bloody_swift derive --checkout DIR --package DIR --module X --out DIR \
-  [--blood PATH] [--tests DIR] [--platforms LIST]
-bloody_swift targets [--platforms LIST]
+bdc_swift derive --checkout DIR --package DIR --module X --out DIR \
+  [--bdc PATH] [--tests DIR] [--platforms LIST]
+bdc_swift targets [--platforms LIST]
 ```
 
 `--platforms` is a comma-separated family list: `macos,ios,maccatalyst,tvos,watchos,visionos`,
@@ -71,7 +71,7 @@ exact labels, triples, LC platforms, floors, SDKs and XCFramework members are ne
 slice whose family is not selected rather than packaging it silently. For every slice it checks
 that the file is exactly arm64 and carries the destination's exact Mach-O platform and minimum OS.
 It also requires a module map with exactly one `header "<Module>.h"` line, refuses a stale
-`BloodCDylib.h`, stages the new XCFramework, and only replaces the old product after `xcodebuild`
+`BdcCDylib.h`, stages the new XCFramework, and only replaces the old product after `xcodebuild`
 writes exactly the requested members, each carrying the validated header and module map and one
 `Info.plist` entry. A rejected slice leaves the previous XCFramework byte-for-byte intact.
 
@@ -112,7 +112,7 @@ selected SDK is not installed, nothing is written and the diagnostic names the f
 `--platforms`, for example:
 
 ```
-bloody_swift: line 0: the `appletvos` SDK is not available to xcrun: xcrun: error: missing DEVELOPER_DIR path: /nonexistent; install it in Xcode or drop its family from --platforms
+bdc_swift: line 0: the `appletvos` SDK is not available to xcrun: xcrun: error: missing DEVELOPER_DIR path: /nonexistent; install it in Xcode or drop its family from --platforms
 ```
 
 ## Derived mode: `@derive(abi.Swift)`
@@ -132,10 +132,10 @@ pub fn distance(a: Point, b: Point) -> f64 {
 ```
 
 ```sh
-bloody_swift derive --checkout /path/to/bloody \
+bdc_swift derive --checkout /path/to/bloody \
   --package /path/to/my_package \
-  --module MyModule --out /path/to/bloody/target/bloodswift/my_package \
-  --blood /path/to/bdc-dev
+  --module MyModule --out /path/to/bdc/target/bdcswift/my_package \
+  --bdc /path/to/bdc-dev
 ```
 
 Name the package and module, never the symbols. `derive` asks the compiler for the package's
@@ -143,7 +143,7 @@ Name the package and module, never the symbols. `derive` asks the compiler for t
 discovered from the typed facts; no `--type`, `--fn`, or namespace list is needed. A package must
 use the Bloody `src/` layout and one namespace per binding module. `--package-name` (default: the
 package directory's leaf) may be given when the manifest name differs; `--std` and `--abi` default
-under `--checkout`; `--blood` defaults to `bloody` on `PATH`. Repeated runs produce byte-identical
+under `--checkout`; `--bdc` defaults to `bdc` on `PATH`. Repeated runs produce byte-identical
 schema, shim, header, and Swift source.
 
 The staged workspace holds `std`, `pkg/abi`, and the selected package, so a derived package may
@@ -185,7 +185,7 @@ error case.
 static slice per row, refuses if any two slice headers differ, and packages only the members named
 in the table. To validate a new compiler target set:
 
-1. Run `bloody_swift targets --platforms all`; compare each triple, LC platform, floor and member
+1. Run `bdc_swift targets --platforms all`; compare each triple, LC platform, floor and member
    with the compiler's output.
 2. Run the derive command above with `--platforms all`; it must print
    `ok: … (10 slices: macos,ios,maccatalyst,tvos,watchos,visionos)`.
@@ -231,7 +231,7 @@ runtime declarations (`bloody_thread_enter`, `bloody_thread_leave`, `bloody_last
 `bloody_last_trap_msg`, `bloody_cdylib_last_trap`). Any other `extern` declaration is refused.
 
 The schema parser also refuses names that cannot become a safe Swift API: Swift keywords, the
-reserved `__blood` prefix used by generated locals, reserved types (`String`, `Data`, scalar names,
+reserved `__bloody` prefix used by generated locals, reserved types (`String`, `Data`, scalar names,
 …), duplicate Swift spellings after snake-to-camel folding,
 an `…Async` twin colliding with another function, handle members reserving `close`/`isClosed`/
 `raw`/`init`/`deinit`, error cases colliding with generated cases, and enum raw values outside the
@@ -280,11 +280,11 @@ declared repr.
 ```sh
 cd /path/to/my_package
 ROOT=/path/to/checkout
-BLOOD=/path/to/bloody
-BDC_STD_STORE=$ROOT/target/std-store $BLOOD --db $ROOT/target/db-apple \
+BDC_BIN=/path/to/bdc
+BDC_STD_STORE=$ROOT/target/std-store $BDC_BIN --db $ROOT/target/db-apple \
   build my_package.c_entry --staticlib --emit-header $ROOT/target/apple-bindings/build/include/mymodule.h \
   -o $ROOT/target/apple-bindings/build/libmymodule-macos.a --target arm64-apple-macos15.0
-# repeat with each triple from `bloody_swift targets`, writing the same header path
+# repeat with each triple from `bdc_swift targets`, writing the same header path
 ```
 
 The compiler's `--staticlib` header now carries the five embedding declarations itself; do not add

@@ -7,7 +7,7 @@
 # Options:
 #   --repo DIR                Repository root (default: parent of tools/bsqlite-trust)
 #   --out DIR                 Output report directory (default: ./bsqlite-trust-report)
-#   --blood BIN               Bloody compiler binary (default: $BLOOD or bdc on PATH)
+#   --bdc BIN               Bloody compiler binary (default: $BDC_BIN or bdc on PATH)
 #   --lib PATH                Prebuilt bsqlite libsqlite3 shared library
 #   --ref-lib PATH            Stock libsqlite3 shared library for diff_fuzz --mode ref
 #   --slt-dir DIR             Pre-fetched sqllogictest corpus directory
@@ -74,7 +74,7 @@ need_arg() {
 
 REPO=$DEFAULT_REPO
 OUT="./bsqlite-trust-report"
-BDC_ARG=${BLOOD:-}
+BDC_ARG=${BDC_BIN:-}
 LIB_ARG=""
 REF_LIB_ARG=""
 SLT_DIR_ARG=""
@@ -116,13 +116,13 @@ while [ "$#" -gt 0 ]; do
             OUT=${1#--out=}
             shift
             ;;
-        --blood)
+        --bdc)
             need_arg "$#" "$1"
             BDC_ARG=$2
             shift 2
             ;;
-        --blood=*)
-            BDC_ARG=${1#--blood=}
+        --bdc=*)
+            BDC_ARG=${1#--bdc=}
             shift
             ;;
         --lib)
@@ -490,12 +490,12 @@ if ! command -v awk >/dev/null 2>&1; then
     die_usage "required tool not found: awk"
 fi
 
-NEED_BLOOD=0
+NEED_BDC=0
 if [ "$SKIP_BUILD" -eq 0 ]; then
-    NEED_BLOOD=1
+    NEED_BDC=1
 fi
 BDC_BIN=""
-if [ "$NEED_BLOOD" -eq 1 ]; then
+if [ "$NEED_BDC" -eq 1 ]; then
     if [ -z "$BDC_ARG" ]; then
         BDC_BIN="bdc"
     else
@@ -971,7 +971,7 @@ if [ -n "$LIB_ARG" ] || [ "$SKIP_BUILD" -eq 1 ]; then
 else
     t0=$(now_s)
     rc=0
-    BLOOD="$BDC_BIN" JOBS="$JOBS" sh "$COMPAT_DIR/build.sh" -o "$LIB_PATH" \
+    BDC_BIN="$BDC_BIN" JOBS="$JOBS" sh "$COMPAT_DIR/build.sh" -o "$LIB_PATH" \
         > "$OUT/logs/build_lib.log" 2>&1 || rc=$?
     if [ "$rc" -ne 0 ] || [ ! -f "$LIB_PATH" ]; then
         LIB_READY=0
@@ -1031,7 +1031,7 @@ if [ "$SKIP_BUILD" -eq 1 ]; then
     "$DST_BIN" --selftest-drop-sync --seed 1 > "$log" 2>&1 || rc=$?
     DST_READY=1
 else
-    BLOOD="$BDC_BIN" OUT="$DST_BIN" sh "$TRUST_DIR/run_dst.sh" \
+    BDC_BIN="$BDC_BIN" OUT="$DST_BIN" sh "$TRUST_DIR/run_dst.sh" \
         --selftest-drop-sync --seed 1 > "$log" 2>&1 || rc=$?
     if [ -x "$DST_BIN" ]; then
         DST_READY=1
@@ -1147,7 +1147,7 @@ if [ "$SHOW_FUZZ_GATES" -eq 1 ]; then
     else
         t0=$(now_s)
         rc=0
-        BLOOD="$BDC_BIN" JOBS="$JOBS" sh "$TRUST_DIR/build_fuzz.sh" \
+        BDC_BIN="$BDC_BIN" JOBS="$JOBS" sh "$TRUST_DIR/build_fuzz.sh" \
             --target all --out-dir "$FUZZ_DIR" \
             > "$OUT/logs/build_fuzz.log" 2>&1 || rc=$?
         if [ "$rc" -eq 0 ]; then
