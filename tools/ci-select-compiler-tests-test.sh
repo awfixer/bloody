@@ -224,7 +224,7 @@ check_select r9 "nested dir picks own package-root only, not parent package-root
 compiler/drive/timings/timings_tests.bd
 EOF
 
-# 10. Unsupported character in .blood path exits 2.
+# 10. Unsupported character in .bd path exits 2.
 init_repo r10
 put_file r10 compiler/forge/trust.bd "fn a() -> u32 { 1 }"
 commit_all r10 base
@@ -328,7 +328,7 @@ check_select_os r11 "host manifest: invalid --os exits 2" plan9 HEAD~1 HEAD 2 <<
 EOF
 check_err_contains "host manifest: invalid --os stderr mentions invalid" "invalid --os"
 
-# 12. Unrelated edits do not select host tests; non-.blood edits inside std/** do.
+# 12. Unrelated edits do not select host tests; non-.bd edits inside std/** do.
 seed_host_repo r12
 put_file r12 docs/guide.md 'updated'
 commit_all r12 docs-only
@@ -344,7 +344,7 @@ check_select r12 "host manifest: unrelated compiler edit skips host tests" HEAD~
 EOF
 put_file r12 std/sync/helper.c 'int x = 1;'
 commit_all r12 non-blood-in-std
-check_select r12 "host manifest: non-.blood edit under std/** selects host tests" HEAD~1 HEAD 0 <<'EOF'
+check_select r12 "host manifest: non-.bd edit under std/** selects host tests" HEAD~1 HEAD 0 <<'EOF'
 compiler/drive/build_tests.bd
 compiler/drive/chan_unwind_tests.bd
 compiler/drive/stack_env_closure_tests.bd
@@ -689,7 +689,7 @@ check_bad_manifest "duplicate test" "$(printf 'compiler/drive/a_tests.bd\tlinux\
 check_bad_manifest "invalid required_os" "$(printf 'compiler/drive/a_tests.bd\tbsd\tstd/**\n')" "invalid required_os"
 check_bad_manifest "empty input_roots segment" "$(printf 'compiler/drive/a_tests.bd\tlinux\tstd/**,\n')" "invalid input root"
 check_bad_manifest "parent traversal in input_roots" "$(printf 'compiler/drive/a_tests.bd\tlinux\t../std/**\n')" "invalid input root"
-check_bad_manifest "non-.blood test" "$(printf 'compiler/drive/a_tests.txt\tlinux\tstd/**\n')" "must end in .blood"
+check_bad_manifest "non-.bd test" "$(printf 'compiler/drive/a_tests.txt\tlinux\tstd/**\n')" "must end in .bd"
 check_bad_manifest "CRLF line ending" "$(printf 'compiler/drive/a_tests.bd\tlinux\tstd/**\r\n')" "CRLF"
 
 # 20. Comment-only manifest with no callers passes cleanly.
@@ -885,7 +885,7 @@ else
   printf 'FAIL: tools/ci-host-test-inputs.tsv is empty or not strictly sorted by test in LC_ALL=C order\n' >&2
   fail=$((fail + 1))
 fi
-grep '^compiler/syntax/editor_drift_tests\.blood	' "$tmp/r27.rows" > "$tmp/r27.edrow" || true
+grep '^compiler/syntax/editor_drift_tests\.bd	' "$tmp/r27.rows" > "$tmp/r27.edrow" || true
 if [ "$(wc -l < "$tmp/r27.edrow" | tr -d ' ')" -eq 1 ]; then
   printf 'ok   live host manifest lists compiler/syntax/editor_drift_tests.bd\n'
   pass=$((pass + 1))
@@ -1187,7 +1187,7 @@ check_select r30b "query_prove selects prepare_readonly_tests" HEAD~1 HEAD 0 <<'
 compiler/drive/session/prepare_readonly_tests.bd
 EOF
 
-# 31. Editing only compiler/lint/rules/<rule>.blood still selects lint_tests.bd.
+# 31. Editing only compiler/lint/rules/<rule>.bd still selects lint_tests.bd.
 init_repo r31
 put_file r31 compiler/lint/rules/arena_view.bd 'fn arena_view() -> u32 { 1 }'
 put_file r31 compiler/lint/arena_view_tests.bd 'test "a" {}'
@@ -2228,8 +2228,8 @@ else
         bad(lineNo ": " target " (unexpanded loop variable)")
         return
       }
-      if (target !~ /\.blood$/) {
-        bad(lineNo ": " target " (pick target is not a .blood file)")
+      if (target !~ /\.bd$/) {
+        bad(lineNo ": " target " (pick target is not a .bd file)")
         return
       }
       if (!in_scope(target)) {
@@ -2472,10 +2472,10 @@ else
             re = glob_re(pat)
             found = 0
             for (t in tracked) {
-              if (in_scope(t) && (t ~ /\.blood$/) && (t ~ re)) { found = 1; break }
+              if (in_scope(t) && (t ~ /\.bd$/) && (t ~ re)) { found = 1; break }
             }
             if (!found) bad(FNR ": " pat)
-          } else if (!in_scope(pat) || pat !~ /\.blood$/ || !(pat in tracked)) {
+          } else if (!in_scope(pat) || pat !~ /\.bd$/ || !(pat in tracked)) {
             bad(FNR ": " pat)
           }
         }

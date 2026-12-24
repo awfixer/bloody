@@ -14,7 +14,7 @@ What Bloody picks when you don't say, what each choice costs, and how to change 
 | [Budgets](#budgets) | Compile-time code stops at 50 million steps or 1 million allocations | A long computation is refused | `@budget` |
 | [What a package may do](#what-a-package-may-do) | Fetched packages get no access or C calls | Grant access by hand | `Dep { caps, allow_ffi }`, `Grant` |
 | [TLS](#tls) | TLS 1.3 only | No check for revoked certificates | Don't use it in production |
-| [Standard library](#the-prebuilt-standard-library) | Compiled copy ships with `blood` | None (skips rebuilding `std`) | `BLOOD_STD_STORE` |
+| [Standard library](#the-prebuilt-standard-library) | Compiled copy ships with `bdc` | None (skips rebuilding `std`) | `BLOOD_STD_STORE` |
 
 ## Maps
 
@@ -143,6 +143,6 @@ They have no TLS 1.2 and don't check whether a certificate was revoked. They are
 
 ## The prebuilt standard library
 
-`blood` ships with `std` already compiled and checked, in a `std-store` directory. Inside a checkout
+`bdc` ships with `std` already compiled and checked, in a `std-store` directory. Inside a checkout
 of Bloody itself, it builds from the checkout's `std/`. `BLOOD_STD_STORE=DIR` uses another copy, and fails if
 it can't read it. `BLOOD_STD_STORE=0` uses none.

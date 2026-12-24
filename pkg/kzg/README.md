@@ -40,7 +40,7 @@ LIBRARY_PATH="$BLST_DIR" bdc --db /tmp/blood-kzg-db test pkg/kzg/
 
 Add `Dep { name: "kzg", allow_ffi: true }` in your package's `package.bd` (and `ffi: Ffi {}` on a root). Wire `provide { kzg.BlstSys }` inside `main()` (or a `test`):
 
-```blood
+```bd
 pub fn main() {
     let ok: bool = provide { kzg.BlstSys } {
         try {

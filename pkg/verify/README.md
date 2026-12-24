@@ -99,7 +99,7 @@ are empty.
 
 ### Exhaustive check, liveness, refinement, and mutation gate
 
-```blood
+```bd
 let sp = verify.spec<MyModel, MyState, MyAct>(MyModel {})
 let space = sp.explore(.{ name: "my_proto", deadlock: true })
 sp.liveness(space, .{ name: "my_proto" })
@@ -136,7 +136,7 @@ Draw choices directly on `std.Tape` using its companion methods (`t.draw<T>()`, 
 `t.pick(n)`, `t.uint_span(lo, hi)`, `t.int_span(lo, hi)`, `t.bytes(max)`, `t.ascii(max)`,
 `t.utf8(max)`, `t.vec(max, elem)`, `t.assume(cond)`, and final-replay-only `t.show(name, val)`):
 
-```blood
+```bd
 test "zigzag round-trips" {
     verify.property(seed: 494, trials: 200) { mut t =>
         let bits = t.draw<u64>()

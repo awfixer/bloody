@@ -7,7 +7,7 @@ mini-batch, k-means++ / random sample / random partition / given initial centroi
 Euclidean and histogram distance, the crate's two stop rules — with validated input and results
 that do not depend on the thread count.
 
-```blood
+```bd
 let m = provide { std.tasks.PoolTasks } {
     kmeans.fit(values, dims, kmeans.Options { k: 8, seed: 42 })?
 }

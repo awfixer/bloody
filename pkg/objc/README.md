@@ -17,7 +17,7 @@ A minimal macOS package that captures a value in a repeatable block, runs it on 
 
 `package.bd` (omit `source: .Bloody` when `objc` is a member of the same workspace):
 
-```blood
+```bd
 Package {
     name: "demo"
     entry: "demo.main"
@@ -37,7 +37,7 @@ Package {
 
 `main.bd`:
 
-```blood
+```bd
 namespace demo
 
 priv extern service Queue {

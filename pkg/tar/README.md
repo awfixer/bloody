@@ -6,7 +6,7 @@ formats into a caller-owned batch. Neither needs filesystem or process access
 
 ## Write an archive
 
-```blood
+```bd
 let out: Vec<u8> = []
 let w = tar.Writer.new()
 w.write_entry(tar.Header.dir("notes"), b"", mut out)?
@@ -50,7 +50,7 @@ size defaults are GNU extensions; prefer local records for portable archives.
 
 ## Drain every input chunk
 
-```blood
+```bd
 let r = tar.Reader.new()
 for chunk in archive_chunks {
     r.push(chunk)

@@ -134,7 +134,7 @@ marker, and refuses symlinked, group- or world-writable, or foreign-owned corpus
 | `json15m` | `array15m.json` | the same 100,000 records as one JSON array, ~15 MB |
 | `tsv500k` | `rows500k.tsv` | 500,000 tab-separated rows |
 | `csv500k` | `rows500k.csv` | the same rows as CSV with a header |
-| `tree10k` | `tree/` | 100 directories × 100 files, mixed `.log`/`.txt`/`.blood`/`.json` |
+| `tree10k` | `tree/` | 100 directories × 100 files, mixed `.log`/`.txt`/`.bd`/`.json` |
 | `diff_old50k`, `diff_new50k` | `old50k.txt`, `new50k.txt` | 50,000-line pair with changed, deleted and inserted lines |
 | `nums500k` | `nums500k.txt` | 500,000 unsorted integers in `-50000..50000` with duplicates |
 

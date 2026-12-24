@@ -49,7 +49,7 @@ Every type is `@repr(C)` with little-endian limb ordering (`limbs[0]` holds bits
 
 ## Example
 
-```blood
+```bd
 let a = uint.U256.from_halves(uint.U128.MAX, uint.U128.ONE)
 let b = uint.U256.parse("0x10000000000000000")?
 let wide = a.mul_wide(b)              // exact U512 product

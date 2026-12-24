@@ -1,5 +1,5 @@
 // Playback wrapper for the native UI drum machine. Every voice is synthesized to
-// interleaved stereo f32 samples by Blood (`BeatSound.bd`, using `pkg/audio`)
+// interleaved stereo f32 samples by Bloody (`BeatSound.bd`, using `pkg/audio`)
 // inside the same WebAssembly module. This file only copies finished samples
 // into cached AudioBuffers and schedules them through one shared gain bus.
 import {sfxAudible, sfxContext, subscribeSfx} from "./bloodSfx"
@@ -34,7 +34,7 @@ function freeScratch() {
   scratchFloats = 0
 }
 
-/** Bind (or detach) the instantiated Wasm exports that render Blood audio voices. */
+/** Bind (or detach) the instantiated Wasm exports that render Bloody audio voices. */
 export function attachBeatAudio(exports: BeatAudioExports | null) {
   if (exports === wasm) return
   freeScratch()
@@ -61,7 +61,7 @@ function voiceStepKey(track: number, step: number): number {
   return 0
 }
 
-/** Returns a cached stereo AudioBuffer rendered lazily from Blood on first request. */
+/** Returns a cached stereo AudioBuffer rendered lazily from Bloody on first request. */
 export function getBeatBuffer(ac: BaseAudioContext, track: number, step: number, kawaii: boolean): AudioBuffer | null {
   if (!wasm || typeof wasm.beat_voice_frames !== "function" || typeof wasm.render_beat_voice !== "function") return null
   const sr = Math.max(8000, Math.min(192000, Math.round(ac.sampleRate || 48000)))
@@ -117,7 +117,7 @@ function scheduleBuffer(
   src.start(t)
 }
 
-/** Play one Blood-rendered drum or bass voice into any BaseAudioContext (live or offline). */
+/** Play one Bloody-rendered drum or bass voice into any BaseAudioContext (live or offline). */
 export function renderBeatVoice(
   ac: BaseAudioContext,
   track: BeatTrack,
@@ -128,7 +128,7 @@ export function renderBeatVoice(
   scheduleBuffer(ac, track, step, opts, out)
 }
 
-/** Play the Blood-rendered quiet mechanical toggle tick into any BaseAudioContext. */
+/** Play the Bloody-rendered quiet mechanical toggle tick into any BaseAudioContext. */
 export function renderBeatTick(
   ac: BaseAudioContext,
   opts: BeatVoiceOptions = {},

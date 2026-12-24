@@ -42,7 +42,7 @@ Codecs:
 
 ## Example
 
-```blood
+```bd
 let price = decimal.Decimal.parse("19.99")?
 let qty = decimal.Decimal.parse("3.500")?
 let line_total = price.mul_rounded(qty, 2u8, .HalfEven)? // 69.96

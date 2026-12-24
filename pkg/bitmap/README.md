@@ -42,7 +42,7 @@ Pure-Bloody dense and Roaring (32-bit and 64-bit) bitmaps with SIMD-accelerated 
 
 ## Example
 
-```blood
+```bd
 let a = bitmap.Roaring.from_sorted([1u32, 2u32, 3u32, 100000u32])
 let b = bitmap.Roaring.from_range(2u64, 50000u64)?
 let inter = bitmap.Roaring.intersection(a, b)

@@ -356,7 +356,7 @@ export function Borrowing() {
         <Loan p={p} q={q} visible={visible}/>
       </button>
       <div className="loan-examples">
-        <h3><BloodStamp>Blood</BloodStamp></h3>
+        <h3><BloodStamp>Bloody</BloodStamp></h3>
         <div className="ink-scene loan-compare" aria-hidden={late} inert={late} style={{opacity:before(q),transform:`translateX(${-14*q}px)`}}>
           <LoanCode position={p}/>
           <h3><span>RUST</span></h3>

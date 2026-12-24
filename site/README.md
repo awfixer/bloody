@@ -112,7 +112,7 @@ EOF
   # Qualify the message type in the generic preview exports. Leave the app intact.
   sed 's/\bMsg\b/ui.beat.Msg/g' tools/ui-preview/frame.bd >pkg/preview/frame.bd
   printf '%s\n' 'Workspace { members: ["std", "pkg/verify", "pkg/abi", "pkg/ui", "pkg/ui/tokens", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/web", "pkg/audio", "pkg/audio/sfx", "pkg/preview"] }' >workspace.bd
-  blood load --stage-only .
+  bdc load --stage-only .
   bdc --frozen check pkg/preview/Ui.bd pkg/preview/BeatSound.bd pkg/preview/frame.bd
   bdc --frozen build preview --cdylib --target wasm32-unknown-unknown -o beat.wasm
 )

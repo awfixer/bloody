@@ -17,7 +17,7 @@ bdc build bsqlitecli.main -o /tmp/bsqlite
 
 Dependency: `Dep { name: "bsqlite", caps: [.Clock, .Fs, .Stdio] }`. `Database` owns one validated snapshot and catalog with typed `?`/`?NNN` binding (1–32,766; values are bound, never interpolated):
 
-```blood
+```bd
 let db: bsqlite.Database = bsqlite.Database.open("/path/to/app.db")?
 defer bsqlite.Database.close(move db)
 let params: Vec<bsqlite.OwnedVal> = [bsqlite.OwnedVal.Int(42)]
@@ -26,7 +26,7 @@ let rows: bsqlite.RowSet = db.query_params("SELECT id, name FROM items WHERE id 
 
 **Set the clock before using SQL dates.** Until you do, it is stopped at 2026-12-15 16:00:00 UTC, so results repeat exactly. That affects `'now'`, `CURRENT_DATE`, `CURRENT_TIME`, `CURRENT_TIMESTAMP` and columns that default to them. The clock stays at the time you set, so set it before each statement that needs the current time:
 
-```blood
+```bd
 db.set_clock_wall_ns(std.sys.Clock.wall().ns)
 ```
 

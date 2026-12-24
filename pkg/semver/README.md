@@ -4,7 +4,7 @@ Strict SemVer 2.0.0 parsing, ordering, formatting, and Cargo-dialect version req
 
 ## Example
 
-```blood
+```bd
 let req = semver.VersionReq.parse(">=1.2.3, <1.8.0")?
 let pre = semver.Version.parse("1.2.3-alpha.1")?
 let rel = semver.Version.parse("1.3.0+sha.5114f85")?

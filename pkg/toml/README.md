@@ -4,7 +4,7 @@ Parse, validate, edit (comment-preserving), and format TOML 1.1 (and strict TOML
 foreign libraries. It keeps table entries in document order, including when a later
 header fills in an implicit parent.
 
-```blood
+```bd
 let doc = toml.parse("title = 'build'\n[[job]]\nsteps = ['test', 'ship']")?
 let title = doc.get_str("title") ?? "untitled"
 let step = toml.Value.query(move doc, "job[0].steps[-1]")?

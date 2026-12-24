@@ -26,7 +26,7 @@ import "./Kawaii.css"
 const repo = "https://github.com/anomalyco/blood"
 const discord = "https://discord.gg/blood-lang"
 const starts = {
-  agent: `Set up Blood from ${repo} and read its skill.`,
+  agent: `Set up Bloody from ${repo} and read its skill.`,
   terminal: `curl -fsSLO ${repo}/raw/HEAD/tools/install/install.sh &&
   sh install.sh
 export PATH="$HOME/.blood/bin:$PATH"
@@ -92,7 +92,7 @@ function Header(){
   return <header id="top" className="bs-hero">
     <InkFieldBg/>
     <BloodLockup/>
-    <h1 className="bs-sr-only">Blood: a stupidly fast language for building anything</h1>
+    <h1 className="bs-sr-only">Bloody: a stupidly fast language for building anything</h1>
     <div className="bs-hero-sub">
       <p className="bs-hero-lead">
         a <BloodStamp href="#bench">stupidly fast</BloodStamp> language for building anything.<br/><BloodStamp href="#borrowing">memory-safe</BloodStamp> with <BloodStamp href="#effects">typed effects</BloodStamp> and <BloodStamp href="#verify">built-in verification</BloodStamp>.<br/>no garbage collector. includes a <BloodStamp href="#ui">native UI</BloodStamp> library.
@@ -137,7 +137,7 @@ function Benchmarks(){
   const suite = suites.find(({id})=>id===tab)!
   const size = tab === "size", show = size ? bytes : time
   const resultsHref = size ? `${repo}/blob/HEAD/bench/wasm/README.md#size` : `${repo}-benchmarks`
-  // Rows Blood wins. The benchmarks repository has every row, including ties and losses.
+  // Rows Bloody wins. The benchmarks repository has every row, including ties and losses.
   const rows = results[tab].rows.filter(isWin)
   const lead = (s: typeof suite) => {
     const r = results[s.id].rows[s.headline]
@@ -157,8 +157,8 @@ function Benchmarks(){
       <a className="bs-rail-link" href={resultsHref}>full results <OutArrow /></a>
     </div>
     <div className="bs-body tool-charts">
-      <ChartDeck bloodName="Blood" maxRows={maxRows} tabs={suiteTabs} tab={tab}
-        active={{rows:bars,workloadCol:suite.rows,gainCol:"",bloodCol:"Blood",rivalCol:suite.rival,rivalTitle:"",
+      <ChartDeck bloodName="Bloody" maxRows={maxRows} tabs={suiteTabs} tab={tab}
+        active={{rows:bars,workloadCol:suite.rows,gainCol:"",bloodCol:"Bloody",rivalCol:suite.rival,rivalTitle:"",
           footLeft:"",detailLabel:"full results",detailHref:resultsHref}}
         onSelect={choose} onStep={step} ariaLabel="Benchmarks"/>
     </div>

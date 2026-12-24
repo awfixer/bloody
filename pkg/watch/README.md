@@ -54,7 +54,7 @@ automatic per-root fallback to `ReadDirectoryChangesW`) + a private IOCP, and ma
 
 ## API
 
-```blood
+```bd
 let cfg: watch.Config = watch.Config.opencode()
 let w: watch.Watch = watch.Watch.open(move cfg)?
 defer watch.Watch.close(move w)

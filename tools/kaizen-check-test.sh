@@ -148,14 +148,14 @@ fi
 # 5. 61 files without ratchet fails; pinned at 61 passes; growing to 62 fails; shrinking to 60 warns stale.
 new_repo
 add_files "$repo" "pkg/big" 61 "item"
-expect_fail_grep "61 files unlisted fails" "breadth  pkg/big: 61 loose non-test .blood files (cap 60, unlisted)" --strict
+expect_fail_grep "61 files unlisted fails" "breadth  pkg/big: 61 loose non-test .bd files (cap 60, unlisted)" --strict
 mkdir -p "$repo/tools"
 printf 'breadth\tpkg/big\t-\t61\t# expires: 2027-01-10\n' > "$repo/tools/folder-shape-ratchet.tsv"
 git -C "$repo" add tools/folder-shape-ratchet.tsv
 expect_ok "61 files pinned with inline comment passes" --strict
 : > "$repo/pkg/big/item62.bd"
 git -C "$repo" add pkg/big/item62.bd
-expect_fail_grep "62 files exceeds cap 61" "breadth  pkg/big: 62 loose non-test .blood files (cap 61, +1)" --strict
+expect_fail_grep "62 files exceeds cap 61" "breadth  pkg/big: 62 loose non-test .bd files (cap 61, +1)" --strict
 git -C "$repo" rm -qf pkg/big/item62.bd pkg/big/item61.bd
 expect_ok_grep "60 files with cap 61 warns stale" "breadth  pkg/big: now 60 (<= 60; delete cap 61)" --strict
 if grep -qF "warn stale folder-shape ratchet (1 entry(s))" "$out"; then
@@ -170,7 +170,7 @@ add_files "$repo" "pkg/big" 62 "item"
 mkdir -p "$repo/tools"
 printf 'breadth\tpkg/big\t-\t63\n' > "$repo/tools/folder-shape-ratchet.tsv"
 git -C "$repo" add tools/folder-shape-ratchet.tsv
-expect_ok_grep "62 files with cap 63 warns stale" "breadth  pkg/big: 62 loose non-test .blood files (cap 63 -> lower to 62)" --strict
+expect_ok_grep "62 files with cap 63 warns stale" "breadth  pkg/big: 62 loose non-test .bd files (cap 63 -> lower to 62)" --strict
 
 # 7. Prefix family: 2 p_* passes; 3 p_* fails; single-char prefix ignored; trailing underscore ignored.
 new_repo
@@ -320,19 +320,19 @@ expect_ok_grep "Layer A allows waivers, backwards-compatible, and test files" "n
 
 printf '/// @deprecated("old")\n' > "$repo/pkg/foo/bad.bd"
 git -C "$repo" add pkg/foo/bad.bd
-expect_fail_grep "Layer A catches @deprecated" "back-compat phrase or @deprecated in prod .blood" --strict
+expect_fail_grep "Layer A catches @deprecated" "back-compat phrase or @deprecated in prod .bd" --strict
 
 printf '/// Keep a compat shim here.\n' > "$repo/pkg/foo/bad.bd"
 git -C "$repo" add pkg/foo/bad.bd
-expect_fail_grep "Layer A catches compat shim" "back-compat phrase or @deprecated in prod .blood" --strict
+expect_fail_grep "Layer A catches compat shim" "back-compat phrase or @deprecated in prod .bd" --strict
 
 printf '/// temporary alias for old name\n' > "$repo/pkg/foo/bad.bd"
 git -C "$repo" add pkg/foo/bad.bd
-expect_fail_grep "Layer A catches temporary alias" "back-compat phrase or @deprecated in prod .blood" --strict
+expect_fail_grep "Layer A catches temporary alias" "back-compat phrase or @deprecated in prod .bd" --strict
 
 printf '/// compat shim (compat: EXPIRES: 2020-01-01)\n' > "$repo/pkg/foo/bad.bd"
 git -C "$repo" add pkg/foo/bad.bd
-expect_fail_grep "Layer A rejects uppercase EXPIRES waiver" "back-compat phrase or @deprecated in prod .blood" --strict
+expect_fail_grep "Layer A rejects uppercase EXPIRES waiver" "back-compat phrase or @deprecated in prod .bd" --strict
 
 git -C "$repo" rm -qf pkg/foo/bad.bd
 printf '/// compat shim in a production test runner\n' > "$repo/compiler/drive/cli_verdict_test.bd"
@@ -343,7 +343,7 @@ mkdir -p "$repo/compiler/eval"
 git -C "$repo" mv compiler/drive/cli_verdict_test.bd compiler/eval/interp_test.bd
 expect_fail_grep "Layer A scans the interpreter test runner" "compiler/eval/interp_test.bd:" --strict
 
-# 15. Zero-back-compat Layer B: B2_* cap enforced on uncommented prod .blood lines (cap 0); ignores
+# 15. Zero-back-compat Layer B: B2_* cap enforced on uncommented prod .bd lines (cap 0); ignores
 #     hex literals, // comments, and test files; counts cli_verdict_test.bd.
 new_repo
 mkdir -p "$repo/pkg/foo" "$repo/compiler/drive"
@@ -355,20 +355,20 @@ BLOOD
 printf 'let t: str = "B2_IN_TEST"\n' > "$repo/pkg/foo/b2_tests.bd"
 printf 'let t2: str = "B2_IN_TEST2"\n' > "$repo/pkg/foo/b2_test.bd"
 git -C "$repo" add pkg
-expect_ok_grep "Layer B passes at cap 0 and ignores hex/comments/tests" "ok   prod .blood B2_* code lines (0 / cap 0)" --strict
+expect_ok_grep "Layer B passes at cap 0 and ignores hex/comments/tests" "ok   prod .bd B2_* code lines (0 / cap 0)" --strict
 
 printf 'let v1: str = "B2_V1"\n' >> "$repo/pkg/foo/b2.bd"
 git -C "$repo" add pkg/foo/b2.bd
-expect_fail_grep "Layer B fails above cap 0" "prod .blood B2_* code lines grew (1 > cap 0)" --strict
+expect_fail_grep "Layer B fails above cap 0" "prod .bd B2_* code lines grew (1 > cap 0)" --strict
 
 printf 'let v2: str = "B2_V2"\n' > "$repo/compiler/drive/cli_verdict_test.bd"
 git -C "$repo" add compiler/drive/cli_verdict_test.bd
-expect_fail_grep "Layer B fails above cap 0 and counts cli_verdict_test.bd" "prod .blood B2_* code lines grew (2 > cap 0)" --strict
+expect_fail_grep "Layer B fails above cap 0 and counts cli_verdict_test.bd" "prod .bd B2_* code lines grew (2 > cap 0)" --strict
 
 git -C "$repo" rm -qf compiler/drive/cli_verdict_test.bd
 printf 'let t3: str = "B2_UT"\n' > "$repo/pkg/foo/untracked_tests.bd"
 printf 'let v2: str = "B2_UNTRACKED"\n' > "$repo/pkg/foo/untracked_b2.bd"
-expect_fail_grep "Layer B counts untracked prod .blood and skips untracked tests" "prod .blood B2_* code lines grew (2 > cap 0)" --strict
+expect_fail_grep "Layer B counts untracked prod .bd and skips untracked tests" "prod .bd B2_* code lines grew (2 > cap 0)" --strict
 
 # 16. Zero-back-compat Layer C: diff-only guard catches new B2_* (incl. CI/scripts), legacy
 #     <compat-noun>, and deprecated outside spec dirs; skips when BASE_REF is unset.
@@ -395,7 +395,7 @@ else
     no "Layer C should skip when BASE_REF is unresolvable"
 fi
 
-# Add the prod .blood B2_* line after the skip checks so Layer B stays clean before testing Layer C.
+# Add the prod .bd B2_* line after the skip checks so Layer B stays clean before testing Layer C.
 printf 'let x: str = "B2_FOO"\n' >> "$repo/pkg/foo/a.bd"
 git -C "$repo" add pkg/foo/a.bd
 if (cd "$repo" && BASE_REF=main sh "$tool" --strict >"$out" 2>&1); then
@@ -423,8 +423,8 @@ else
 fi
 
 mkdir -p "$repo/scripts"
-# Waived lines stay out of Layer B (comment/script only, cap 0 on uncommented prod .blood B2_*): test Layer C waivers
-# via a waived .blood compat comment plus a waived B2_* export and unset in scripts/.
+# Waived lines stay out of Layer B (comment/script only, cap 0 on uncommented prod .bd B2_*): test Layer C waivers
+# via a waived .bd compat comment plus a waived B2_* export and unset in scripts/.
 printf 'fn base() {}\n/// legacy fallback // compat: expires: 2027-01-10 (docs/blood-debt.md row 27)\n' > "$repo/pkg/foo/a.bd"
 printf 'unset B2_FOO\nexport B2_WAIVED=1 # compat: expires: 2027-01-10 (docs/blood-debt.md row 27)\n' > "$repo/scripts/clean.sh"
 git -C "$repo" add pkg/foo/a.bd scripts/clean.sh
@@ -452,10 +452,10 @@ BASE_REF=main expect_fail_grep "Layer C ignores a fake file header in a hunk" \
 
 git -C "$repo" checkout -q HEAD -- pkg/foo/a.bd
 git -C "$repo" config core.quotepath true
-printf '/// deprecated helper\n' > "$repo/pkg/foo/日本語.blood"
-git -C "$repo" add pkg/foo/日本語.blood
+printf '/// deprecated helper\n' > "$repo/pkg/foo/日本語.bd"
+git -C "$repo" add pkg/foo/日本語.bd
 BASE_REF=main expect_fail_grep "Layer C scans non-ASCII paths even when Git quotes them" \
-    "pkg/foo/日本語.blood: new deprecated note:" --strict
+    "pkg/foo/日本語.bd: new deprecated note:" --strict
 
 # 17. Check #10 scans non-ignored untracked files, skipping tests, ignored, symlinks, binary, nested repos.
 new_repo
@@ -478,7 +478,7 @@ BASE_REF=HEAD expect_ok_grep "Check #10 skips untracked tests, ignored, binary, 
     "no new unwaived back-compat or B2_* in diff vs" --strict
 unset BASE_REF
 printf '/// @deprecated("old")\n' > "$repo/pkg/foo/日本語_new.bd"
-expect_fail_grep "Layer A catches untracked non-ASCII prod .blood" "pkg/foo/日本語_new.bd:1:" --strict
+expect_fail_grep "Layer A catches untracked non-ASCII prod .bd" "pkg/foo/日本語_new.bd:1:" --strict
 rm -f "$repo/pkg/foo/日本語_new.bd"
 printf 'let x: str = "B2_NEW"\n/// deprecated note\n' > "$repo/pkg/foo/new file.bd"
 printf '/// deprecated note\n' > "$repo/pkg/foo/日本語_diff.bd"
@@ -637,9 +637,9 @@ printf '/// compat: expires: 2099-12-31\n' > "$repo/pkg/foo/untracked file.bd"
 expect_fail_grep "Check #5 catches >30d in untracked spaced path" "pkg/foo/untracked file.bd:1:" --strict
 rm -f "$repo/pkg/foo/untracked file.bd"
 
-printf '/// compat: expires: 2026-02-31\n' > "$repo/pkg/foo/日本語.blood"
-expect_fail_grep "Check #5 catches invalid date in untracked non-ASCII path" "pkg/foo/日本語.blood:1:" --strict
-rm -f "$repo/pkg/foo/日本語.blood"
+printf '/// compat: expires: 2026-02-31\n' > "$repo/pkg/foo/日本語.bd"
+expect_fail_grep "Check #5 catches invalid date in untracked non-ASCII path" "pkg/foo/日本語.bd:1:" --strict
+rm -f "$repo/pkg/foo/日本語.bd"
 
 # 20. Check #5 diff-only debt reference for new/changed compat: expires lines.
 new_repo
@@ -1386,7 +1386,7 @@ git -C "$repo" add pkg/r4_is/copy_bad.bd tools/symbol-ratchet.tsv
 if (cd "$repo" && sh "$tool" --strict >"$out" 2>&1); then
     no "Check #2 reports exact lines for split decls, operand blocks, and speculative if-quote replay"
 else
-    r4_hits=$(grep -c '^  pkg/r4_is/copy_bad\.blood:' "$out" || true)
+    r4_hits=$(grep -c '^  pkg/r4_is/copy_bad\.bd:' "$out" || true)
     if [ "$r4_hits" = 16 ] \
         && grep -qF "pkg/r4_is/copy_bad.bd:2:" "$out" \
         && grep -qF "pkg/r4_is/copy_bad.bd:10:" "$out" \
@@ -1551,7 +1551,7 @@ git -C "$repo" add pkg/r5_zero pkg/r5_one pkg/r5_bad tools/symbol-ratchet.tsv
 if (cd "$repo" && sh "$tool" --strict >"$out" 2>&1); then
     no "Check #2 and #12 handle R5 scanner cases"
 else
-    r5_hits=$(grep -c '^  pkg/r5_bad/copy_bad\.blood:' "$out" || true)
+    r5_hits=$(grep -c '^  pkg/r5_bad/copy_bad\.bd:' "$out" || true)
     if [ "$r5_hits" = 16 ] \
         && ! grep -qF "pkg/r5_bad/copy_bad.bd:2:" "$out" \
         && grep -qF "pkg/r5_bad/copy_bad.bd:4:" "$out" \
@@ -1660,7 +1660,7 @@ git -C "$repo" add pkg/r6_zero pkg/r6_one pkg/r6_bad tools/symbol-ratchet.tsv
 if (cd "$repo" && sh "$tool" --strict >"$out" 2>&1); then
     no "Check #2 and #12 handle R6 scanner cases"
 else
-    r6_hits=$(grep -c '^  pkg/r6_bad/copy_bad\.blood:' "$out" || true)
+    r6_hits=$(grep -c '^  pkg/r6_bad/copy_bad\.bd:' "$out" || true)
     if [ "$r6_hits" = 10 ] \
         && ! grep -qF "pkg/r6_bad/copy_bad.bd:2:" "$out" \
         && grep -qF "pkg/r6_bad/copy_bad.bd:3:" "$out" \
@@ -1858,7 +1858,7 @@ git -C "$repo" add pkg/r7_zero pkg/r7_one pkg/r7_bad tools/symbol-ratchet.tsv
 if (cd "$repo" && sh "$tool" --strict >"$out" 2>&1); then
     no "Check #2 and #12 handle R7 scanner cases"
 else
-    r7_hits=$(grep -c '^  pkg/r7_bad/copy_bad\.blood:' "$out" || true)
+    r7_hits=$(grep -c '^  pkg/r7_bad/copy_bad\.bd:' "$out" || true)
     if [ "$r7_hits" = 9 ] \
         && grep -qF "pkg/r7_bad/copy_bad.bd:2:" "$out" \
         && grep -qF "pkg/r7_bad/copy_bad.bd:3:" "$out" \
@@ -1968,7 +1968,7 @@ else
     no "Check #2 expected exit 2 and stderr when scan.awk fails (got rc=$_kz_rc)"
 fi
 
-# Check #2: non-ASCII `.blood` paths are scanned even when core.quotepath=true, non-matching prefix
+# Check #2: non-ASCII `.bd` paths are scanned even when core.quotepath=true, non-matching prefix
 # (grep exit 1) stays clean, and grep error (exit > 1) fails closed with exit 2 preserving stderr.
 new_repo
 mkdir -p "$repo/pkg/foo" "$repo/docs"
@@ -1978,11 +1978,11 @@ git -C "$repo" add docs/ex.bd
 expect_ok_grep "Check #2 treats grep exit 1 (only outside-prefix match) as clean" \
     "ok   no unsafe or .copy() in std/ compiler/ pkg/ apps/ tools/ Blood sources" --strict
 
-printf 'fn bad() { let _ = x.copy() }\n' > "$repo/pkg/foo/日本語.blood"
-git -C "$repo" add pkg/foo/日本語.blood
-expect_fail_grep "Check #2 scans non-ASCII .blood paths when core.quotepath=true" \
-    "pkg/foo/日本語.blood:1:fn bad() { let _ = x.copy() }" --strict
-git -C "$repo" rm -qf pkg/foo/日本語.blood
+printf 'fn bad() { let _ = x.copy() }\n' > "$repo/pkg/foo/日本語.bd"
+git -C "$repo" add pkg/foo/日本語.bd
+expect_fail_grep "Check #2 scans non-ASCII .bd paths when core.quotepath=true" \
+    "pkg/foo/日本語.bd:1:fn bad() { let _ = x.copy() }" --strict
+git -C "$repo" rm -qf pkg/foo/日本語.bd
 
 fake_grep2_dir=$work/fakegrep2
 mkdir -p "$fake_grep2_dir"
@@ -3570,8 +3570,8 @@ drift_repo() {
     printf 'namespace ui.app.guide\n' > "$repo/pkg/ui/app/guide_tests.bd"
     printf '# Docs\n\n[a](a.md)\n' > "$repo/docs/README.md"
     printf '# A\n\nThe genesis.k2 file.\n' > "$repo/docs/a.md"
-    printf '# Guides\n\n[x](x.md)\n\n```blood\nfn z() {}\n```\n' > "$repo/docs/guide/README.md"
-    printf '# X\n\n```blood\nfn one() -> u64 {\n    1\n}\n```\n\n```blood\nPackage {\n    name: "app"\n}\n```\n' > "$repo/docs/guide/x.md"
+    printf '# Guides\n\n[x](x.md)\n\n```bd\nfn z() {}\n```\n' > "$repo/docs/guide/README.md"
+    printf '# X\n\n```bd\nfn one() -> u64 {\n    1\n}\n```\n\n```bd\nPackage {\n    name: "app"\n}\n```\n' > "$repo/docs/guide/x.md"
     printf 'namespace docs.guide.x\n\nfn one() -> u64 {\n    1\n}\n' > "$repo/docs/guide/examples.bd"
     printf '# id\nx\t110\tX\tAll about x\n' > "$repo/docs/guide/topics.tsv"
     printf '# Packages\n\n- `foo`: Foo\n' > "$repo/pkg/README.md"
@@ -3641,7 +3641,7 @@ drift_gen
 expect_fail_grep "Check #18 flags guide code that CI doesn't compile" "docs/guide/x.md:3: $drift_code" --strict
 
 drift_repo
-printf '# X\n\n````markdown\n```blood\nfn two() {}\n```\n````\n\n~~~blood\nfn two() {}\n~~~\n\n```blood\nfn one() -> u64 {\n' > "$repo/docs/guide/x.md"
+printf '# X\n\n````markdown\n```bd\nfn two() {}\n```\n````\n\n~~~bd\nfn two() {}\n~~~\n\n```bd\nfn one() -> u64 {\n' > "$repo/docs/guide/x.md"
 drift_gen
 expect_fail_grep "Check #18 reads tilde fences" "docs/guide/x.md:9: $drift_code" --strict
 expect_fail_grep "Check #18 flags an unclosed code block" "docs/guide/x.md:13: unclosed code block" --strict
@@ -3673,7 +3673,7 @@ printf '# X\n<!-- include: docs/a.md -->\n"#\n' > "$repo/docs/guide/x.md"
     printf '"#\n"##\n'
 } > "$repo/compiler/drive/guide_data.bd"
 expect_ok "Check #18 follows an include and longer raw strings" --strict
-printf '# X\n\n```blood\n<!-- include: docs/code.txt -->\n```\n' > "$repo/docs/guide/x.md"
+printf '# X\n\n```bd\n<!-- include: docs/code.txt -->\n```\n' > "$repo/docs/guide/x.md"
 printf 'fn two() {}\n' > "$repo/docs/code.txt"
 expect_fail_grep "Check #18 reads included code" "docs/guide/x.md:3: $drift_code" --strict
 printf '# X\n<!-- include: docs/none.md -->\n' > "$repo/docs/guide/x.md"

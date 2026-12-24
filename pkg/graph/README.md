@@ -21,7 +21,7 @@ Both representations use dense `0..node_count` `u32` node indices (`NodeId`) and
 
 ## Example
 
-```blood
+```bd
 let g: graph.DiGraph<(), u64> = graph.DiGraph.with_capacity<(), u64>(4, 4)
 let a: graph.NodeId = g.add_node(())?
 let b: graph.NodeId = g.add_node(())?

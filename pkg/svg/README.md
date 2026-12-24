@@ -10,7 +10,7 @@ Render an SVG directly to a tightly packed straight RGBA8 `Surface`. Pass `0` fo
 `height` to use the document's intrinsic size or `viewBox` (preserving aspect ratio when only one
 side is given).
 
-```blood
+```bd
 fn render_icon(doc: [u8]) -> svg.Surface fails { svg.Error } {
     svg.render(doc, 64, 64)?
 }
@@ -18,7 +18,7 @@ fn render_icon(doc: [u8]) -> svg.Surface fails { svg.Error } {
 
 To encode the rendered pixels as PNG, hand the straight RGBA8 buffer to `pkg/image`:
 
-```blood
+```bd
 fn render_png(doc: [u8]) -> Vec<u8> fails { svg.Error, image.Error } {
     let surf = svg.render(doc, 256, 256)?
     image.png_encode(image.Image {

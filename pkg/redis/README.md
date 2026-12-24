@@ -27,7 +27,7 @@ Pure-Bloody RESP2/RESP3 bounded incremental codec and Redis client (`namespace r
 
 ## Example
 
-```blood
+```bd
 let client = redis.Client.connect_url("redis://127.0.0.1:6379/0?protocol=3")?
 defer client.close()
 

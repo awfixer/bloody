@@ -6,7 +6,7 @@
 
 This window shows a count and two buttons:
 
-```blood
+```bd
 namespace counter
 
 @derive(Copy, Eq) enum Msg { Add, Reset }
@@ -51,7 +51,7 @@ The [examples](examples/) folder has that checklist, a [showcase](examples/smoke
 
 `ui` includes native code, so the dependency must allow it:
 
-```blood
+```bd
 Package {
     name: "counter"
     entry: "counter.main"
@@ -105,7 +105,7 @@ The first blocks are then 8 MiB and 4 MiB.
 
 Containers take a key, a `ui.Box` and a block with the children. A key names a node among its siblings. Use the same key each frame so the node keeps its state, such as focus and animation.
 
-```blood
+```bd
 v.col("list", ui.Box { gap: 4.0 }) { mut v =>
     for i in 0..3u64 {
         v.row_ix(i, ui.Box { align: .Center, gap: 8.0 }) { mut v =>
@@ -152,7 +152,7 @@ Most of these have a `*_styled` form that takes a style.
 
 Pass a `ui.Style` through `v.style(...)` to get a `ui.StyleId` for this frame. `hover_bg` and `pressed_bg` change the fill while the pointer is over or pressing the node. `overlay: true` draws a node above the rest of the window, and an overlay container blocks clicks and focus behind it unless you also set `blocks_input: false`.
 
-```blood
+```bd
 let t = ui.Theme.dark()
 let row = v.style(ui.Style {
     pad: ui.Insets.xy(10.0, 6.0)
@@ -169,7 +169,7 @@ To make a variant of a style, write `ui.Style { radius: 10.0, ..base }` or use a
 
 `v.on_click(msg)` makes the preceding leaf or container clickable, by pointer and by keyboard. Call it either first inside a container or immediately after the container closes to make the whole container clickable. `v.key(key, mods, msg)` adds a shortcut.
 
-```blood
+```bd
 v.row_ix(i, ui.Box { style: row, gap: 8.0 }) { mut v =>
     v.on_click(.Open(i))
     v.label("Item ${i}")
@@ -182,7 +182,7 @@ v.key(ui.KeyIn.Escape, ui.Mods {}, .Close)
 
 `ui.kit` has ready-made controls. Each takes the view and a key first, and most take a theme (`.Dark` or `.Light`), but the order of the other arguments differs, as here:
 
-```blood
+```bd
 ui.kit.switch(mut v, "dark", "Dark mode", s.dark, .Toggle, .Dark)
 ui.kit.button(mut v, "save", "Save", ui.kit.ButtonStyle { kind: .Primary }, .Dark, .Save)
 ```
@@ -193,7 +193,7 @@ It also has accordions, avatars, badges, cards, checkboxes, dialogs, dividers, d
 
 `on` gets a `ui.Cmds` to ask for things after the update. Some commands take an id, which names a node by its path of keys, such as `ui.key("root").child("buttons")`.
 
-```blood
+```bd
 fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match msg {
         .Save => cmds.after(std.time.millis(500), .Saved)
@@ -222,7 +222,7 @@ Set `animate: true` or `transition: .Curve(spring)` with a `ui.motion.Spring` on
 
 The same `draw` and `on` run in a test with no window. `ui.FakeShell` stands in for the GPU and `ui.OutlineText` for fonts.
 
-```blood
+```bd
 test "clicking Add counts up" {
     let s = State {}
     let w = ui.Scene.open<Msg>(64, 320.0, 160.0)

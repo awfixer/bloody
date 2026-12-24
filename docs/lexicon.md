@@ -4,13 +4,13 @@ One meaning, one word. One word, one promise.
 
 With `["Ada", "Bo", "Cam", "Dee"]` and `i = 1`, `remove` keeps order:
 
-```blood
+```bd
 let gone = names.remove(i)?
 ```
 
 That leaves Ada, Cam, Dee. `swap_remove` skips the shift:
 
-```blood
+```bd
 let gone = names.swap_remove(i)?
 ```
 

@@ -59,7 +59,7 @@ printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-limbo"]
 (
   cd "$WORK"
   export BLOOD_STD_STORE=0
-  blood load  --db .db .
+  bdc load  --db .db .
   bdc check --db .db --all-errors tools/tls-limbo/
   bdc lint  --db .db tools/tls-limbo/
   bdc test  --db .db tools/tls-limbo/

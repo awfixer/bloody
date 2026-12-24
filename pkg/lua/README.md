@@ -5,7 +5,7 @@ dependencies beyond `std`, zero FFI, and zero `unsafe`.
 
 ## Example
 
-```blood
+```bd
 namespace app
 
 pub fn main() needs { std.sys.Stdio } fails { lua.Error, std.sys.IoError } {
@@ -30,7 +30,7 @@ Because `pkg/lua` is `caps: []` and cannot read OS randomness, `Vm.new()`, `Vm.w
 `eval()` use a deterministic default SipHash-1-3 key. Callers feeding untrusted table or string
 keys should construct the VM with a random key for collision resistance:
 
-```blood
+```bd
 let key = std.crypto.SipKey.random()?
 let vm = lua.Vm.with_hash_key(key, lua.Limits { max_steps: 100_000 })?
 ```
@@ -46,7 +46,7 @@ Register named globals with `Vm.register_fn` and supply a `lua.Host` layer when 
 `ErrorKind.Host` when uncaught; other supplied error kinds remain catchable and are preserved when
 uncaught, except `ErrorKind.Limit`, which is not catchable and aborts execution.
 
-```blood
+```bd
 priv layer Host.Double: lua.Host {
     fn call(name: str, args: [lua.Value]) -> Vec<lua.Value> fails { lua.Error } {
         if name == "double" && args.len() >= 1 {

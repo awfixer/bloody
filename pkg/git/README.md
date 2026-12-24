@@ -21,7 +21,7 @@ require no capabilities, and malformed or oversized inputs fail closed with type
 
 ### Tracked files (index-only, zero worktree `stat` / `readdir`)
 
-```blood
+```bd
 let files: Vec<str> = git.index.tracked_under(cwd, git.index.Options.default())?
 
 // Byte-preserving listing (e.g. `bfd --tracked`)
@@ -34,7 +34,7 @@ for l in ix.list(repo.prefix, git.index.Options.all()) {
 
 ### Objects, refs, revision traversal, diffs, and status
 
-```blood
+```bd
 let repo: git.Repo = git.open(".")?
 let store: git.object.Store = git.object.Store.open(repo)?
 

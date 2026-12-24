@@ -5,7 +5,7 @@ no `unsafe`, and no allocation per candidate once a `Matcher` is warm.
 
 ## Quick start
 
-```blood
+```bd
 let m = fuzzy.Matcher.new(.Smart)
 let hit = m.match_indices(needle, hay)
 let top = m.rank_lines("foo bar", lines, 20, .Fuzzy)

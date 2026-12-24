@@ -11,7 +11,7 @@ the Bloody Parquet benchmark reader
 Callers supply the file bytes as a `[u8]` slice (for example, read or memory-mapped via
 `std.sys.Fs` in the calling application). Only the requested columns' chunks are decoded.
 
-```blood
+```bd
 fn sum_price_for_region(file: [u8], region_id: i64) -> parquet.FilterSumResult fails { parquet.Error } {
     let meta = parquet.read_metadata_slice(file)?
     let region_col = parquet.find_column(meta, "region")?

@@ -3,7 +3,7 @@
 Each entry has a `name: str` and an `ok: bool`. This loop collects the names of
 successful entries:
 
-```blood
+```bd
 let names: Vec<str> = []
 for entry in entries {
     if entry.ok {
@@ -14,7 +14,7 @@ for entry in entries {
 
 The comprehension says which names belong in the list:
 
-```blood
+```bd
 let names = [entry.name.clone() for entry in entries if entry.ok]
 ```
 
@@ -36,13 +36,13 @@ seeing.
 
 This door can be open and locked at once:
 
-```blood
+```bd
 @derive(Copy) pub struct Door { pub open: bool, pub locked: bool }
 ```
 
 This one cannot, so nobody has to check:
 
-```blood
+```bd
 @derive(Copy) pub enum Door { Open, Closed, Locked }
 ```
 
@@ -67,7 +67,7 @@ file.
 Pass the builder first in a helper or use it as the method receiver. Put options
 next and the callback last:
 
-```blood
+```bd
 ui.kit.card_toned(mut v, "account", .Elevated, theme) { v =>
     ui.kit.section_heading(mut v, "title", "Account", theme)
     v.text("name", name, ui.StyleId.none())
@@ -85,7 +85,7 @@ A configuration step like `with_confidence` returns a configured `Self`: a
 `Copy` receiver borrows so the base stays reusable, while an owning receiver
 takes `move`.
 
-```blood
+```bd
 let base = std.perf.stats.VerdictConfig.default()
 let ship = base.with_confidence(990).with_min_effect(30)
 ```

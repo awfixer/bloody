@@ -4,7 +4,7 @@
 parser. The package is pure Bloody (`caps: []`); the [bmd command](../../apps/bmd) owns file
 and terminal I/O.
 
-```blood
+```bd
 let page = md.to_html("# Notes")                             // <h1 id="notes">Notes</h1>
 let html = md.to_html_with("# Notes", md.Options.commonmark()) // <h1>Notes</h1>
 let tasks = md.to_html_with("- [x] Ship it", md.Options.gfm())
@@ -42,7 +42,7 @@ line and paragraph separators, and bidirectional formatting controls before addi
 
 ## A definition at EOF can change the first paragraph
 
-```blood
+```bd
 let stream = md.HtmlStream.new(md.Options.commonmark())
 let a = stream.render("Ready\n\n[guide]\n\n") // "<p>Ready</p>\n"
 let b = stream.render("[guide]: /start")      // ""

@@ -33,7 +33,7 @@ sha_of() {
 
 # Build valid payload tarball (0.0.99 with blood-dev)
 mkdir -p "$tmp/p99/std-store"
-printf '#!/bin/sh\necho "blood 0.0.99"\n' > "$tmp/p99/blood"
+printf '#!/bin/sh\necho "bdc 0.0.99"\n' > "$tmp/p99/blood"
 printf '#!/bin/sh\necho "blood-dev 0.0.99"\n' > "$tmp/p99/blood-dev"
 printf 'k2\n' > "$tmp/p99/std-store/sysroot.k2"
 chmod +x "$tmp/p99/blood" "$tmp/p99/blood-dev"
@@ -43,7 +43,7 @@ sha99=$(sha_of "$arch99")
 
 # Build second payload tarball (0.0.100 without blood-dev)
 mkdir -p "$tmp/p100/std-store"
-printf '#!/bin/sh\necho "blood 0.0.100"\n' > "$tmp/p100/blood"
+printf '#!/bin/sh\necho "bdc 0.0.100"\n' > "$tmp/p100/blood"
 printf 'k2\n' > "$tmp/p100/std-store/sysroot.k2"
 chmod +x "$tmp/p100/blood"
 arch100="$tmp/blood-0.0.100-$host.tar.gz"
@@ -140,7 +140,7 @@ printf '%s\n' "$out_prov" | grep -q "Installed blood 0.0.99" || { echo "FAIL: di
 
 # 12. latest resolution uses GitHub web redirect first without hitting api.github.com
 mkdir -p "$tmp/bin12" "$tmp/p17/std-store"
-printf '#!/bin/sh\necho "blood 0.0.17"\n' > "$tmp/p17/blood"
+printf '#!/bin/sh\necho "bdc 0.0.17"\n' > "$tmp/p17/blood"
 printf 'k2\n' > "$tmp/p17/std-store/sysroot.k2"
 chmod +x "$tmp/p17/blood"
 arch17="$tmp/blood-0.0.17-$host.tar.gz"
@@ -607,7 +607,7 @@ printf '%s\n' "$err29" | grep -q "unexpected output: <empty>" || { echo "FAIL: m
 [ "$(readlink "$tmp/r28/default")" = "toolchains/v0.0.99" ] || { echo "FAIL: default symlink changed after empty output" >&2; exit 1; }
 
 mkdir -p "$tmp/wrong29/std-store"
-printf '#!/bin/sh\necho "blood 0.0.1"\n' > "$tmp/wrong29/blood"
+printf '#!/bin/sh\necho "bdc 0.0.1"\n' > "$tmp/wrong29/blood"
 printf 'k2\n' > "$tmp/wrong29/std-store/sysroot.k2"
 chmod +x "$tmp/wrong29/blood"
 arch29_wrong="$tmp/blood-0.0.91-$host.tar.gz"
@@ -619,7 +619,7 @@ err29w=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.91 --root "$tmp/r28" --
 printf '%s\n' "$err29w" | grep -q "unexpected output: blood 0.0.1" || { echo "FAIL: missing mismatched output diagnostic: $err29w" >&2; exit 1; }
 
 mkdir -p "$tmp/env29/std-store" "$tmp/reltmp29"
-printf '#!/bin/sh\n[ "${BLOOD_TOOLCHAIN:-}" = "local" ] && [ "${BLOOD_TOOLCHAIN_AUTO:-}" = "0" ] && [ "${BLOOD_CALLS:-}" = "off" ] && [ -z "${BLOOD_HOME:-}" ] && [ -z "${BLOOD_DB:-}" ] && [ -z "${BLOOD_STD_STORE:-}" ] || exit 9\ncase "$TMPDIR" in /*) ;; *) exit 10 ;; esac\necho "harmless loader warning" >&2\necho "blood 0.0.92 (#abc123)"\n' > "$tmp/env29/blood"
+printf '#!/bin/sh\n[ "${BLOOD_TOOLCHAIN:-}" = "local" ] && [ "${BLOOD_TOOLCHAIN_AUTO:-}" = "0" ] && [ "${BLOOD_CALLS:-}" = "off" ] && [ -z "${BLOOD_HOME:-}" ] && [ -z "${BLOOD_DB:-}" ] && [ -z "${BLOOD_STD_STORE:-}" ] || exit 9\ncase "$TMPDIR" in /*) ;; *) exit 10 ;; esac\necho "harmless loader warning" >&2\necho "bdc 0.0.92 (#abc123)"\n' > "$tmp/env29/blood"
 printf 'k2\n' > "$tmp/env29/std-store/sysroot.k2"
 chmod +x "$tmp/env29/blood"
 arch29_ok="$tmp/blood-0.0.92-$host.tar.gz"
@@ -781,7 +781,7 @@ if [ "\${1:-}" = "--" ] && [ \$# -eq 3 ]; then
           case "\${MV33_MODE:-}" in
             complete)
               mkdir -p "\$3/std-store"
-              printf '#!/bin/sh\necho "blood 0.0.99"\n' > "\$3/blood"
+              printf '#!/bin/sh\necho "bdc 0.0.99"\n' > "\$3/blood"
               chmod +x "\$3/blood"
               printf 'k2\n' > "\$3/std-store/sysroot.k2"
               printf 'anomalyco/blood\n' > "\$3/.source-repo"
@@ -792,7 +792,7 @@ if [ "\${1:-}" = "--" ] && [ \$# -eq 3 ]; then
               ;;
             mismatch)
               mkdir -p "\$3/std-store"
-              printf '#!/bin/sh\necho "blood 0.0.99"\n' > "\$3/blood"
+              printf '#!/bin/sh\necho "bdc 0.0.99"\n' > "\$3/blood"
               chmod +x "\$3/blood"
               printf 'k2\n' > "\$3/std-store/sysroot.k2"
               printf 'other-org/blood\n' > "\$3/.source-repo"

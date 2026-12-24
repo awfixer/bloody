@@ -42,7 +42,7 @@ Key invariants:
 
 ### Constants & Core Types
 
-```blood
+```bd
 pub const DIGEST_LEN: u64 = 32
 pub const LEAF_PREFIX: u8 = 0x00
 pub const NODE_PREFIX: u8 = 0x01
@@ -78,7 +78,7 @@ pub enum Error {
 
 ### Digest & Domain-Separated Hashing
 
-```blood
+```bd
 pub fn Digest.zero() -> Digest
 pub fn Digest.from_bytes(bytes: [u8]) -> Digest fails { Error }
 pub fn Digest.from_hex(hex: str) -> Digest fails { Error }
@@ -92,7 +92,7 @@ pub fn expected_proof_len(leaf_index: u64, tree_size: u64) -> u64 fails { Error 
 
 ### Streaming Root Computation (`O(log n)` stack space, zero heap allocations)
 
-```blood
+```bd
 pub struct RootHasher {
     // private: a 64-slot power-of-two frontier
 }
@@ -113,7 +113,7 @@ pub fn root_from_strs(alg: HashAlg, leaves: [str]) -> Digest
 
 ### Tree Construction & Inclusion Proof Generation
 
-```blood
+```bd
 pub struct Builder {
     // private: a flat leaf/node buffer
 }
@@ -145,7 +145,7 @@ pub fn Tree.proof(t: Tree, index: u64) -> Proof fails { Error }
 
 ### Inclusion Proofs, Strict Verification & Wire Codec
 
-```blood
+```bd
 pub struct Proof {
     pub alg: HashAlg,
     pub leaf_index: u64,
@@ -185,7 +185,7 @@ and any trailing bytes.
 
 ## Example
 
-```blood
+```bd
 let b: merkle.Builder = merkle.Builder.new(.Sha256)
 b.push_leaf("record-0")
 b.push_leaf("record-1")

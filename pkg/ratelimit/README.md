@@ -13,7 +13,7 @@ Pure-Bloody, zero-`unsafe` token-bucket / GCRA rate limiting (`caps: []`; `test_
 
 ## Example
 
-```blood
+```bd
 let cfg: ratelimit.Config = ratelimit.Config.per_second(100, 10)
 let lim: ratelimit.Limiter = ratelimit.Limiter.new(cfg)
 

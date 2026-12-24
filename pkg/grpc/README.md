@@ -25,7 +25,7 @@ Operands are relative to `--proto-path`; `--out` gets deterministic `.pb.bd`, `.
 
 Open one reusable `Channel`, wrap it in the generated client, close when done; loopback/private addresses need `.with_private_ips()`:
 
-```blood
+```bd
 let cfg = grpc.ChannelConfig.cleartext("127.0.0.1", port)?
     .with_private_ips().with_default_timeout_ms(5_000)
 let channel = grpc.Channel.open(move cfg)?
@@ -55,7 +55,7 @@ Implement generated `<Service>Server`; pass generated `<Service>Dispatcher` to `
 - **Context.** `ServerContext` has `id()`, `path()`, `metadata()`, `encoding()`, `deadline_ns()`, `has_sent_headers()`, `is_finished()`, `send_initial_metadata(meta)` (once; repeat fails `Internal`), `set_trailing_metadata(meta)`, `finish(status)`, `check_deadline(now_ns)`. Recorded metadata commits even if the handler later fails, so trailing metadata and streamed prefixes survive a late error.
 - **Sync hooks.** Every hook runs synchronously on the connection's single `ServerConnection.poll` turn and must not block; response actions queue and flush after return; streaming hooks encode/send one sink message at a time. `ServerSink<T>` defaults to `SERVER_SINK_DEFAULT_MAX_MESSAGES = 64` (`ServerSink.new_bounded(max_messages)` overrides); call `out.send(ctx, msg)` so the sink checks finish state. Exceeding the sink bound fails `ResourceExhausted("server sink message limit exceeded")`; sending after `ctx.finish(...)` fails `FailedPrecondition("call already finished")`. Runtime caps one call at 64 queued response actions and 8 MiB queued payload; a sync server-stream/bidi hook queues at most its sink bound per invocation (no parallelism or mid-hook yielding). Response gzip is negotiated from peer `grpc-accept-encoding`; tiny/incompressible responses fall back per message to identity under the negotiated gzip header.
 
-```blood
+```bd
 let dispatcher = buildlog.v1.BuildLogDispatcher.new(BuildLogService.new())
 let conn = grpc.ServerConnection.new(move socket, move dispatcher)
 while !conn.is_closed() {

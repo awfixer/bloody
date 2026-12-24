@@ -401,10 +401,10 @@ export function Finale(){
   },[])
   return <section id="wasm" className="bs-band">
     <div className="bs-rail"><h2>WebAssembly</h2>
-      <p>Blood compiles to WebAssembly, so it can run in a browser.</p>
+      <p>Bloody compiles to WebAssembly, so it can run in a browser.</p>
     </div>
     <div className="bs-body bs-explain">
-      <Try act="click to splash it, hold to pull it.">a fluid simulation written in Blood. WebGL2 draws it.</Try>
+      <Try act="click to splash it, hold to pull it.">a fluid simulation written in Bloody. WebGL2 draws it.</Try>
       <canvas className="liquid" ref={canvas}/>
       <p ref={stats} className="liquid-stats" aria-live="off">{"\u00a0"}</p>
       <NeoBloodCode lines={lines} rows={lines.length}/>

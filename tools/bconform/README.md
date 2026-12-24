@@ -39,7 +39,7 @@ cp -R tools/bconform "$WORK/tools/bconform"
 mkdir -p tools/bconform/.build
 printf 'Workspace { members: ["std", "tools/bconform"] }\n' > "$WORK/workspace.bd"
 
-(cd "$WORK" && blood load . && bdc check tools/bconform/ && bdc test tools/bconform/src/)
+(cd "$WORK" && bdc load . && bdc check tools/bconform/ && bdc test tools/bconform/src/)
 ROOT="$PWD"
 (cd "$WORK" && bdc build bconform.main -o "$ROOT/tools/bconform/.build/bconform")
 ```

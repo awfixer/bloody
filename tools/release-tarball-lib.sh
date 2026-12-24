@@ -160,7 +160,7 @@ rt_load() { # database, log, label for failures
     if ! "$blood" --db "$db" load . > "$2" 2>&1; then
         printf 'FAILED\n'
         tail -n 20 "$2" >&2
-        die "blood load failed for $3 (full log: $2)"
+        die "bdc load failed for $3 (full log: $2)"
     fi
 }
 

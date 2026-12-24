@@ -20,7 +20,7 @@ and map non-finite input channels to `0.0`.
 
 ## Quick example
 
-```blood
+```bd
 let lin = color.from_rgba_u32(0x735244ffu32).rgb()
 let ap1 = color.convert_space(lin, color.ColorSpace.LinearSrgb, color.ColorSpace.AcesCg)
 let lit = color.exposure(ap1, 0.5)

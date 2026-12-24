@@ -52,14 +52,14 @@ If your OS package manager provides `libsecp256k1` (with `secp256k1_ecdsa_recove
 
 Downstream packages must opt into native FFI explicitly on their dependency edge: `Dep { name: "secp256k1", allow_ffi: true }`. A non-external root package that wires `provide { secp256k1.Native }` directly in its root `main` (matching `pkg.entry`) or a root `test` body needs only that direct ordinary dependency grant and no `ffi: Ffi {}` block. That waiver does not cover plain helpers, nested closures or tasks, `test_deps`, transitive dependencies (which may also need a root `Grant`), non-root or external packages, secondary `main`s, or `@export`/`@c_fn` functions. Adding `ffi: Ffi {}` does not by itself authorize a plain helper or nested closure/task to originate `provide { secp256k1.Native }` — instead, declare `needs { secp256k1.Native }` on helpers and provide it at the root outside the call or worker callback. Avoid adding an unnecessary `ffi: Ffi {}` block in the direct-root case, since it grants broader root FFI authority (such as the root's own FFI, `std.os.Libc`, and eligibility to provide `std.Unsafe` in a local non-external root; see `docs/bloody-defaults.md`) than the `allow_ffi: true` dependency edge alone.
 
-```blood
+```bd
 Package {
     name: "my_app"
     deps: [Dep { name: "secp256k1", allow_ffi: true }]
 }
 ```
 
-```blood
+```bd
 provide { secp256k1.Native } {
     let ctx = secp256k1.Context.open()?
     defer ctx.close()

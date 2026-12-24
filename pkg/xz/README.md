@@ -4,7 +4,7 @@ Pure-Bloody, zero-`unsafe` XZ stream codec with no capabilities and no FFI.
 
 ## Decoder
 
-```blood
+```bd
 let bytes: Vec<u8> = xz.decompress(input, max_out)?
 ```
 
@@ -29,7 +29,7 @@ Not supported: streaming decode (input must be in memory), building filter chain
 
 ## Encoder
 
-```blood
+```bd
 let archive: Vec<u8> = xz.compress(input)
 let archive_crc32: Vec<u8> = xz.compress_with(input, xz.EncodeOptions { check: xz.Check.Crc32 })
 ```

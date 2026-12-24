@@ -302,7 +302,7 @@ if ($HasBloodExe) {
     Push-Location (Join-Path $stageDir "exe")
     try {
         & $BloodExe load .
-        if ($LASTEXITCODE -ne 0) { throw "blood load exe failed" }
+        if ($LASTEXITCODE -ne 0) { throw "bdc load exe failed" }
         & $BloodExe check src/
         if ($LASTEXITCODE -ne 0) { throw "bdc check exe failed" }
         & $BloodExe lint src/
@@ -317,7 +317,7 @@ if ($HasBloodExe) {
     Push-Location (Join-Path $stageDir "dll")
     try {
         & $BloodExe load .
-        if ($LASTEXITCODE -ne 0) { throw "blood load dll failed" }
+        if ($LASTEXITCODE -ne 0) { throw "bdc load dll failed" }
         & $BloodExe check src/
         if ($LASTEXITCODE -ne 0) { throw "bdc check dll failed" }
         & $BloodExe lint src/

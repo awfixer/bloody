@@ -22,7 +22,7 @@ Every layer provides both `sql.Db` (reporting `sql.Dialect.Postgres`) and the Po
 
 ## Usage
 
-```blood
+```bd
 @derive(sql.Row)
 pub struct Item {
     pub id: i64,

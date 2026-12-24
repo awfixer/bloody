@@ -63,7 +63,7 @@ printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-bogo"] 
 
 (
   cd -- "$WORK" \
-    && BLOOD_STD_STORE=0 blood load --db .db . \
+    && BLOOD_STD_STORE=0 bdc load --db .db . \
     && BLOOD_STD_STORE=0 bdc check --db .db tools/tls-bogo/ \
     && BLOOD_STD_STORE=0 bdc lint --db .db --json tools/tls-bogo/main.bd \
     && BLOOD_STD_STORE=0 bdc build --db .db --release tls_bogo.main -o tls-bogo

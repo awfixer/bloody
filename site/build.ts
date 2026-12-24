@@ -103,11 +103,11 @@ const samples = {soa, json:jsonExample, cli, http}
 const checks = tests.trim().split(/\n\n(?=test ")/).slice(1)
 if(checks.length!==Object.keys(samples).length)throw Error("missing derive test")
 for (const [i,[id,text]] of Object.entries(samples).entries()) {
- await Bun.write(out+"/derive-"+id+".blood.txt", "namespace derived\n\n"+text+"\n\n"+checks[i]+"\n")
+ await Bun.write(out+"/derive-"+id+".bd.txt", "namespace derived\n\n"+text+"\n\n"+checks[i]+"\n")
 }
-// The page shows the declaration. The .blood.txt files keep the function that uses it.
+// The page shows the declaration. The .bd.txt files keep the function that uses it.
 await Bun.write(landing+"derive.json", JSON.stringify(Object.fromEntries(Object.entries(samples).map(([id,text])=>[id,text.split("\n\n")[0]]))))
-for(const file of ["Shrinking","Refinements","Concurrency","Incremental","examples","Orbit"])await cp(file+".blood",out+"/"+file.toLowerCase()+".blood.txt")
+for(const file of ["Shrinking","Refinements","Concurrency","Incremental","examples","Orbit"])await cp(file+".bd",out+"/"+file.toLowerCase()+".bd.txt")
 await cp("llms.txt",out+"/llms.txt")
 await cp("wasm-sizes.json",out+"/wasm-sizes.json")
 const demo=await Bun.file("examples.bd").text()

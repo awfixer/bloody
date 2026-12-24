@@ -1,6 +1,6 @@
 # Writing Bloody
 
-Every program is `.blood` files backed by a store directory (`--db DIR`). `bdc map --sig std/FILE.bd`
+Every program is `.bd` files backed by a store directory (`--db DIR`). `bdc map --sig std/FILE.bd`
 prints the public signatures in any `std` file, `std/` is their source, and `skills/blood/examples/` holds
 programs that `check-examples` keeps passing.
 
@@ -12,7 +12,7 @@ bare. Examples include `Vec`, `Box`, `Option`, `Result`, `Map`, `Set`, `Ordering
 `Eq`, `Copy`, `Storable`, `Shared`, `Mutex` and `Atomic`. `//` comments run to the end of their line. `///` above a definition
 is its doc, and `/* */` is refused.
 
-```blood
+```bd
 namespace shop.cart
 
 /// A line item.
@@ -162,7 +162,7 @@ shorthands a matching local. Variant fields may declare defaults too.
 - **Multi-field named variants** keep braces: `.Note { tag: "ok", score: 1 }`. Unit variants take no parentheses or braces: `.None`, `Option.None`, `.Empty`.
 - **Qualifiers:** in expressions, bare `Some(x)`/`None`/`Ok(x)`/`Err(e)` are refused (`unbound_name`); prefix `.` when the expected type is known, or the enum name (`Option.Some(x)`, `Option<u64>.None`). In `match`, `is`, and `let ... else` patterns, `.Some(v)`, `Option.Some(v)`, bare `Some(v)`, and `.Note { score, .. }` all work.
 
-```blood
+```bd
 struct Row { n: u64, tag: str = "" }
 let a: Row = Row { n: 5 }
 let b: Row = Row { n: 6, ..a }
@@ -192,7 +192,7 @@ Tuples are `(a, b)`; read fields with `.0`/`.1` or `match p { (a, b) => .. }`.
 An `if` is an expression. A `for` may carry an `else` for when it finds nothing, and `return`
 works anywhere inside it. `while` and `while expr is Pattern` exist; a `loop` passes typed state with `continue(..)`.
 
-```blood
+```bd
 fn first_even(xs: Vec<u64>) -> u64 {
     for i in 0..xs.len() {
         if xs[i] % 2 == 0 { return xs[i] }
@@ -222,7 +222,7 @@ Declare the failures a function propagates in its `fails` row. Tests infer their
 `Option`- or `Result`-shaped value, returns `.None` or `.Err(e)` early when the enclosing function
 returns the same enum. `??` turns any failure or `.None` into a default.
 
-```blood
+```bd
 struct TooBig { n: u64 }
 
 fn checked(n: u64) -> u64 fails { TooBig } {
@@ -244,7 +244,7 @@ A `main` ends in a `try` that prints a real message; an uncaught failure only pr
 Anything outside the program is a service named in `needs`; `provide` supplies the layer. Program entries and tests can wire host layers; helpers need authority for the host services they provide (`service_wiring`). A top-level export with empty `needs` in a
 local FFI-enabled package can also wire them within its package ceiling.
 
-```blood
+```bd
 test "fixed clock starts at zero" {
     provide { std.sys.Clock.Fixed } {
         assert std.sys.Clock.now() == 0
@@ -262,7 +262,7 @@ Name ordinary service implementations `Service.Impl` with the service name first
 
 A service may name its default layer, and a bundle groups layers under one name:
 
-```blood
+```bd
 pub service Greeter default Greeter.Plain { fn greet(name: str) -> str; }
 pub layer Greeter.Plain: Greeter { fn greet(name: str) -> str { "hi $name" } }
 pub bundle Quiet = { std.sys.Clock.Fixed, Greeter.Plain }
@@ -350,7 +350,7 @@ example,
 pass `cmp` by view and forward `fails E` (propagating with `?`) through the wrapper. The
 restriction on storing a closure in a local or field still applies.
 
-```blood
+```bd
 fn twice<T>(x: T, f: T -> T from { f }) -> T { f(f(x)) }
 v.sort_by { a, b => b.n.cmp(a.n) }
 v.sort_by { (a: Row, b: Row) -> Ordering => b.n.cmp(a.n) }
@@ -418,7 +418,7 @@ and slicing a `str`, `[T]`, `[T; N]` or `Vec<T>` takes either bound or neither (
 `b"AB"[..]`, `v[1..]`, `s[1..]`): an open end is the base's length, the base runs once, and `s[i..]`
 keeps the UTF-8 boundary check:
 
-```blood
+```bd
 const KEY: [u8; 3] = b":id"
 assert hash_key(b":id") == 3 && hash_key(KEY) == 3
 let v: Vec<u8> = b":id"

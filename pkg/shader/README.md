@@ -11,7 +11,7 @@ wgpu and WebGPU hosts compile `Shader.wgsl`. They bind `pack_frame` at `@binding
 Metal hosts can compile `Shader.msl()` directly (see `## Metal (MSL 3.x)` below) using the same
 `pack_frame`/`pack_params` buffers. This package contains no GPU code.
 
-```blood
+```bd
 let sh = shader.load("mesh_gradient")?                 // or shader.load_source(id, wgsl)
 let vals = shader.default_values(sh.schema)
 let rgba: Vec<u8> = []

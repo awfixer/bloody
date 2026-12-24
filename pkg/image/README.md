@@ -4,7 +4,7 @@
 A pixel occupies four bytes, including the RGB behind zero alpha. No EXIF rotation,
 gamma correction, ICC transform or automatic matte is applied.
 
-```blood
+```bd
 fn thumbnail(bytes: [u8]) -> Vec<u8> fails { image.Error } {
     let src = image.decode(bytes, image.Caps.default())?
     let thumb = image.resample(src, 320, 180, .Lanczos)?
@@ -70,7 +70,7 @@ absolute channel difference. `DiffOptions.exact()` passes only identical frames;
 `DiffOptions.within(n)` allows up to `n` per channel (for example, `DiffOptions.within(1)`
 absorbs ±1 LSB GPU/Metal rounding).
 
-```blood
+```bd
 fn frames_match(golden: image.Image, frame: image.Image) -> bool fails { image.Error } {
     let report = image.diff(golden, frame, image.DiffOptions.within(1))?
     report.passed()
@@ -97,7 +97,7 @@ A miss evicts the least recently loaded entries until the new raster fits both
 
 ## Read an animation one canvas at a time
 
-```blood
+```bd
 fn duration_ms(bytes: [u8]) -> u64 fails { image.Error } {
     let reader = image.gif_open(bytes, image.Caps.default())?
     let total: u64 = 0

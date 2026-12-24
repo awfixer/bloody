@@ -3,30 +3,30 @@
 #
 #   tools/ci-select-compiler-tests.sh [--os linux|macos|windows|any] BASE [HEAD]
 #
-# Prints, sorted and one per line, the .blood test files under compiler/, std/, pkg/verify/,
+# Prints, sorted and one per line, the .bd test files under compiler/, std/, pkg/verify/,
 # pkg/tls/, pkg/http/tls/, and pkg/ui/ selected for edits between BASE and HEAD (default HEAD):
-#   - Every edited .blood test file itself (`*_tests.bd`, `*_test.bd`, `*_spec.bd`,
-#     `tests.bd`), plus exact siblings of edited/deleted .blood sources
+#   - Every edited .bd test file itself (`*_tests.bd`, `*_test.bd`, `*_spec.bd`,
+#     `tests.bd`), plus exact siblings of edited/deleted .bd sources
 #     (dir/foo.bd -> dir/foo_{tests,test,spec}.bd) and, outside the full-package
 #     expansion prefixes below, package-root suites in the same directory
 #     (dir/foo.bd -> dir/<basename>_{tests,test,spec}.bd and dir/tests.bd), plus
 #     folded prefix-family suites along plain-subfolder ancestors (stopping before a nested
 #     `package.bd`/`workspace.bd` manifest or a non-package root `pkg`/`apps`).
-#   - Full-package expansion for any .blood edit under std/crypto/, pkg/tls/, or
+#   - Full-package expansion for any .bd edit under std/crypto/, pkg/tls/, or
 #     pkg/http/tls/.
 #   - Named test exceptions for std/os/ktls* (std/os/ktls_tests.bd) and std/sys/*tls_roots*
 #     (std/sys/tls_roots_tests.bd, std/sys/pal/win/tls_roots_tests.bd).
 #   - Host-input manifest entries from `tools/ci-host-test-inputs.tsv` (read from HEAD, format
 #     `test<TAB>required_os<TAB>input_roots`): selected when any changed, added, deleted, or
-#     renamed path (including non-.blood files) matches one of `input_roots`, or when
+#     renamed path (including non-.bd files) matches one of `input_roots`, or when
 #     `tools/ci-host-test-inputs.tsv` itself changes. Pass `--os <os>` to filter manifest-selected
 #     rows to `any` or `<os>`; the default is `any` (deterministic across hosts, matching the rest
-#     of this selector). Direct edits to a `.blood` test file are always emitted regardless of `--os`.
-# Non-.blood changes (e.g. READMEs) are ignored unless matched by `tools/ci-host-test-inputs.tsv`,
+#     of this selector). Direct edits to a `.bd` test file are always emitted regardless of `--os`.
+# Non-.bd changes (e.g. READMEs) are ignored unless matched by `tools/ci-host-test-inputs.tsv`,
 # and only paths present in HEAD's scoped roots are printed. Missing manifest tests warn to stderr
 # and are skipped so deletions do not fail selection. Prints nothing and exits 0 when nothing is selected.
 #
-# Also checks that every `.blood` test file in HEAD's scoped roots that invokes `drive_copy_std(`
+# Also checks that every `.bd` test file in HEAD's scoped roots that invokes `drive_copy_std(`
 # or `copy_std_sources(` (ignoring `fn` definitions, comments, ordinary/raw/byte/C/triple-quoted
 # string literals, and char literals) has a row in `tools/ci-host-test-inputs.tsv`, and that the
 # manifest is well-formed; exits 2 on error.
@@ -42,7 +42,7 @@
 #
 # The change starts at the merge base of BASE and HEAD. A shallow CI checkout has none, so there
 # BASE must be one of HEAD's recorded parents (the base side of a PR merge commit); otherwise the
-# two trees are compared and a warning says so. A .blood path with a byte outside [A-Za-z0-9._/-]
+# two trees are compared and a warning says so. A .bd path with a byte outside [A-Za-z0-9._/-]
 # is refused (exit 2) rather than passed to `bdc test`.
 set -eu
 LC_ALL=C; export LC_ALL
@@ -171,7 +171,7 @@ if manifest_type=$(git cat-file -t "$head:$manifest_path" 2>/dev/null); then
       if (t == "" || t ~ /[^A-Za-z0-9._\/-]/ || bad_relpath(t)) {
         fail("invalid test path: " t)
       }
-      if (t !~ /\.blood$/) fail("test path must end in .blood: " t)
+      if (t !~ /\.bd$/) fail("test path must end in .bd: " t)
       if (t in seen) fail("duplicate test entry: " t)
       seen[t] = 1
       if (os != "any" && os != "linux" && os != "macos" && os != "windows") {
@@ -198,7 +198,7 @@ if manifest_type=$(git cat-file -t "$head:$manifest_path" 2>/dev/null); then
   done < "$tmp/manifest_tests"
 fi
 
-# Verify no scoped .blood test invokes drive_copy_std( or copy_std_sources( without a manifest row.
+# Verify no scoped .bd test invokes drive_copy_std( or copy_std_sources( without a manifest row.
 grep_rc=0
 git -c core.quotePath=true grep -lI -w --full-name -e "drive_copy_std" -e "copy_std_sources" "$head" -- "$@" > "$tmp/host_cands" 2>/dev/null || grep_rc=$?
 [ "$grep_rc" -le 1 ] || die "git grep failed while scanning for drive_copy_std/copy_std_sources (exit $grep_rc)"
@@ -545,7 +545,7 @@ while IFS= read -r f; do
   if is_test_file "$f"; then
     pick_direct "$f"
   else
-      stem=${f%.blood}
+      stem=${f%.bd}
       pick_stem "$stem"
       dir=${f%/*}
       if [ "$expanded" -eq 0 ] && [ "$dir" != "$f" ]; then

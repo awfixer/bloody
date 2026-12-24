@@ -6,14 +6,14 @@ Syntax grammars and editor extensions for Bloody.
 
 | Path | Purpose |
 | --- | --- |
-| `editors/tree-sitter/` | Tree-sitter grammar (`grammar.js`), hand-written external scanner (`src/scanner.c`), and queries (`queries/*.scm`). Generated parser artifacts (`src/parser.c`, ABI 15) live in [`anomalyco/tree-sitter-blood`](https://github.com/anomalyco/tree-sitter-blood). |
+| `editors/tree-sitter/` | Tree-sitter grammar (`grammar.js`), hand-written external scanner (`src/scanner.c`), and queries (`queries/*.scm`). Generated parser artifacts (`src/parser.c`, ABI 15) are produced locally with `npx tree-sitter generate`. |
 | `editors/textmate/` | TextMate grammar (`source.bloody` in `bloody.tmLanguage.json`), `language-configuration.json`, VS Code extension manifest (`package.json`), `README.md`, and `LICENSE`. |
 | `editors/zed/` | Zed extension (`extension.toml`) and language configuration (`languages/bloody/`). The `*.scm` query files are plain byte-identical copies of `editors/tree-sitter/queries/`. |
 | `editors/nvim/` | Neovim filetype detection (`ftdetect/bloody.lua`) and `nvim-treesitter` setup instructions (`README.md`). |
 
 ## Tree-sitter
 
-`editors/tree-sitter/` stores the authoring grammar (`grammar.js`), hand-written external scanner (`src/scanner.c`), and queries (`queries/*.scm`). The generated parser artifacts (`src/parser.c`, `src/grammar.json`, `src/node-types.json`, and `src/tree_sitter/*.h`, ABI 15) are gitignored here and published to [`https://github.com/anomalyco/tree-sitter-blood`](https://github.com/anomalyco/tree-sitter-blood) so editors such as Zed and Neovim can compile the parser directly with a C compiler.
+`editors/tree-sitter/` stores the authoring grammar (`grammar.js`), hand-written external scanner (`src/scanner.c`), and queries (`queries/*.scm`). The generated parser artifacts (`src/parser.c`, `src/grammar.json`, `src/node-types.json`, and `src/tree_sitter/*.h`, ABI 15) are gitignored here; generate them locally with `npx tree-sitter generate` so editors such as Zed and Neovim can compile the parser directly with a C compiler.
 
 After editing `editors/tree-sitter/grammar.js`, regenerate and verify locally inside `editors/tree-sitter/` (with `tree-sitter-cli` installed, or `bunx tree-sitter-cli`):
 
@@ -46,20 +46,16 @@ See [editors/textmate/README.md](./textmate/README.md) for local symlink and `.v
 
 ## Zed
 
-`editors/zed/extension.toml` points `[grammars.bloody]` at `https://github.com/anomalyco/tree-sitter-blood`, which holds the generated `src/parser.c` at its repository root. Language server configuration (`bdc lsp`) is planned for a follow-up release; this extension provides syntax highlighting and language configuration only.
+`editors/zed/extension.toml` points `[grammars.bloody]` at this repository's `editors/tree-sitter/` directory. Language server configuration (`bdc lsp`) is planned for a follow-up release; this extension provides syntax highlighting and language configuration only.
 
-### SHA-pinning flow
+### Local development
 
-Whenever the grammar changes:
-
-1. Merge the change to `dev`. The `.github/workflows/sync-tree-sitter.yml` workflow regenerates `src/parser.c` and pushes the updated grammar to `https://github.com/anomalyco/tree-sitter-blood` (or regenerate locally with `npx tree-sitter generate` and update the mirror manually if needed).
-2. In a follow-up commit, bump `rev` in `editors/zed/extension.toml` to that new 40-character commit SHA.
+Whenever the grammar changes, regenerate the parser locally with `npx tree-sitter generate` in `editors/tree-sitter/`.
 
 To test locally in Zed:
 
-1. Regenerate `src/parser.c` locally with `npx tree-sitter generate` and commit it in a local clone of `tree-sitter-blood` (or a scratch git repository containing `editors/tree-sitter/`).
-2. Temporarily set `repository` in `editors/zed/extension.toml` to that local repository's `file://` URL and `rev` to the commit containing `src/parser.c`.
-3. In Zed, run **zed: install dev extension** and select `editors/zed/`.
+1. Regenerate `src/parser.c` locally with `npx tree-sitter generate`.
+2. Run **zed: install dev extension** and select `editors/zed/`.
 
 ## Neovim
 

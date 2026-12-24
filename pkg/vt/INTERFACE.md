@@ -50,7 +50,7 @@ Depends only on `std` and `ui.tokens` (for `ATTR_*`, `COLOR_TAG_*`, `MOD_*`, `KE
 ## 3. Module Behavioral Seams
 
 ### 3.1 `reflow` (`pkg/vt/screen/reflow.bd`)
-```blood
+```bd
 pub fn screen_reflow_resize(
     mut s: Screen,
     new_rows: u64,
@@ -125,7 +125,7 @@ pub fn screen_reflow_resize(
 - `PromptMarks.next_prompt(m, abs_row)`: returns the smallest `e.abs_row > abs_row` where `e.phase is .Prompt`, else `.None`.
 
 ### 3.3 `snapshot` (`pkg/vt/snapshot.bd`)
-```blood
+```bd
 pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
 ```
 - Reads the active screen (`t.primary` or `t.alt`) according to `t.modes.screen`.
@@ -342,7 +342,7 @@ pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
 
 ## 4. Call-Site Examples
 
-```blood
+```bd
 let cfg: vt.Config = vt.Config {
     size: vt.GridSize.new(24u64, 80u64),
     scrollback: .Lines(5000u64),

@@ -296,7 +296,7 @@ export function Derives() {
   return <section id="meta" className="bs-band">
     <div className="bs-rail">
       <h2>metaprogramming</h2>
-      <p><code>@derive</code> calls a Blood function to generate code at compile time.</p>
+      <p><code>@derive</code> calls a Bloody function to generate code at compile time.</p>
     </div>
     <div className="bs-body bs-explain">
       <div className="bs-charts-head bs-charts-head-only">

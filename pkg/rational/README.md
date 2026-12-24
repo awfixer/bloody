@@ -51,7 +51,7 @@ and arbitrary-precision `std.bigint.BigInt` spill. `caps: []`, zero dependencies
 
 ## Example
 
-```blood
+```bd
 let a = rational.Rational.from_ratio(1, 3)?
 let b = rational.Rational.parse("0.25")?
 let sum = a.add(b)                 // 7/12 (inline 64-bit, zero heap allocations)

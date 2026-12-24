@@ -4,7 +4,7 @@ Pure-Bloody MessagePack encoder, bounded decoder, zero-copy streaming cursor and
 
 ## Example
 
-```blood
+```bd
 // Streaming encode (reusable warm buffer, zero steady-state allocations)
 let w: msgpack.Writer = msgpack.Writer.with_capacity(256u64)
 w.write_map_len(3u32)

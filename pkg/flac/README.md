@@ -3,7 +3,7 @@
 Read and write native [FLAC streams](https://www.rfc-editor.org/rfc/rfc9639.html) in memory.
 Add `Dep { name: "flac" }` to a workspace package. The caller owns file I/O.
 
-```blood
+```bd
 fn transcode(file: [u8], byte_limit: u64) -> Vec<u8> fails { flac.Error } {
     let audio = flac.decode(file, byte_limit)?
     flac.encode(audio.format, audio.pcm_le)?

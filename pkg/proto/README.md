@@ -5,7 +5,7 @@ Bloody (`caps: []`), no FFI, no I/O, no schema parser or generator. The schema g
 message structs and calls this package; see [`pkg/proto/gen`](gen/) (`proto.gen`, invoked by `apps/bproto`) for schema parsing and
 code generation.
 
-```blood
+```bd
 let w = proto.Writer.new()
 w.string(1, "run-7")
 w.enum_i32(2, Stage.to_i32(.Test))
@@ -45,7 +45,7 @@ and in-place editing of retained fields in wire order.
 `Option<Field>`, stopping at the end of the reader's slice, and leaves the reader's cursor and field
 count unchanged on error.
 
-```blood
+```bd
 let r = proto.Reader.new(data, opts)?
 while r.next(data)? is .Some(f) {
     match f.number() {
@@ -113,7 +113,7 @@ absolute byte offsets.
 
 ## Generated codec shape
 
-```blood
+```bd
 @derive(Eq, Show, std.Default)
 pub struct Child {
     pub a: i32 = 0

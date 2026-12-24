@@ -64,7 +64,7 @@
 #             The same tag covers a second, dedicated rule over every text doc the archive carries
 #             (README.md, CHANGELOG.md, *.md, *.txt, and shipped share/ text assets): no URL into a private source repository, and no
 #             `bbench` (not published yet) in a tool that is not bbench. The compiler itself is
-#             public, so `bdc build`, `blood load`, `bdc check`, `bdc test` and
+#             public, so `bdc build`, `bdc load`, `bdc check`, `bdc test` and
 #             github.com/anomalyco/blood URLs are allowed in a released tool's docs
 #
 # --strict turns a skipped check (no otool, no qemu, no strings) into a failure, so CI can insist

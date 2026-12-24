@@ -386,8 +386,8 @@ if [ "$cross" = 1 ]; then
         hb_raw=$("$host_blood" --version 2>&1) || die "BLOOD_HOST_BLOOD --version failed"
         hb_ver=$(printf '%s\n' "$hb_raw" | head -n 1)
         case $hb_ver in
-            "blood $version "* | "blood $version") ;;
-            *) die "BLOOD_HOST_BLOOD printed '$hb_ver', expected blood $version ..." ;;
+            "bdc $version "* | "bdc $version" | "blood $version "* | "blood $version") ;;
+            *) die "BLOOD_HOST_BLOOD printed '$hb_ver', expected bdc $version ..." ;;
         esac
     fi
     host_bdev=${BLOOD_HOST_BDEV:-}
@@ -872,8 +872,8 @@ built_version=$(run_target "$work/bin/blood" --version 2>&1) || die "built bdc -
 built_first=$(printf '%s\n' "$built_version" | head -n 1)
 printf '%s\n' "$built_version" > "$work/logs/compiler-version.log"
 case $built_first in
-    "blood $version "* | "blood $version") ;;
-    *) die "built compiler --version printed '$built_first', expected blood $version ..." ;;
+    "bdc $version "* | "bdc $version") ;;
+    *) die "built compiler --version printed '$built_first', expected bdc $version ..." ;;
 esac
 printf '  compiler   %s\n' "$built_first"
 
@@ -906,8 +906,8 @@ stripped_version=$(run_target_clean "$stage/blood" --version 2>&1) ||
     die "stripped bdc --version failed"
 stripped_first=$(printf '%s\n' "$stripped_version" | head -n 1)
 case $stripped_first in
-    "blood $version "* | "blood $version") ;;
-    *) die "stripped compiler --version printed '$stripped_first', expected blood $version ..." ;;
+    "bdc $version "* | "bdc $version") ;;
+    *) die "stripped compiler --version printed '$stripped_first', expected bdc $version ..." ;;
 esac
 
 # The K2 seal binds the image. Strip first, then seal with the bytes in the archive.
@@ -1053,12 +1053,12 @@ if [ "$cross" = 1 ]; then
         _sv=$(env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" \
             "$qemu_arm" -L "$run_sysroot" "$smoke_dir/blood" --version) || exit 1
         _sv1=$(printf '%s\n' "$_sv" | head -n 1)
-        case $_sv1 in "blood $version "* | "blood $version") ;; *) printf 'unexpected runtime bdc --version: %s\n' "$_sv1"; exit 1 ;; esac
+        case $_sv1 in "bdc $version "* | "bdc $version") ;; *) printf 'unexpected runtime bdc --version: %s\n' "$_sv1"; exit 1 ;; esac
         printf 'smoke (runtime): %s\n' "$_sv1"
         _sa=$(env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" \
             "$qemu_arm" -L "$sysroot" "$smoke_dir/blood" --version) || exit 1
         _sa1=$(printf '%s\n' "$_sa" | head -n 1)
-        case $_sa1 in "blood $version "* | "blood $version") ;; *) printf 'unexpected almalinux8 bdc --version: %s\n' "$_sa1"; exit 1 ;; esac
+        case $_sa1 in "bdc $version "* | "bdc $version") ;; *) printf 'unexpected almalinux8 bdc --version: %s\n' "$_sa1"; exit 1 ;; esac
         printf 'smoke (almalinux8): %s\n' "$_sa1"
         _sd=$(env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" \
             "$qemu_arm" -L "$run_sysroot" "$smoke_dir/bdc-dev" --version) || exit 1

@@ -56,7 +56,7 @@ while forwarding every operation downstream. `drain_once` pops and exports one b
 worker, then shuts down, joins, and drains remaining items on the owner thread. Because
 `provide` is lexical, install `Exporter` inside `body`:
 
-```blood
+```bd
 provide { std.sys.Host, std.Log.Null, http.DnsLookup, http.ClientFetch(log.otlp.client_fetch_config(config.endpoint)), std.tasks.PoolTasks } {
     log.otlp.with_worker<u64>(queue, config, || -> u64 {
         provide { log.otlp.Exporter(queue, config.min_level) } {

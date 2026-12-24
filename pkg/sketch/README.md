@@ -2,7 +2,7 @@
 
 Probabilistic data structures and streaming sketches in pure Bloody. `caps: []`, zero FFI, zero `unsafe`.
 
-```blood
+```bd
 let bf = sketch.Bloom.with_fpr(100_000u64, 0.01, 42u64)?
 bf.insert_bytes("key")
 let hit = bf.contains_bytes("key")
@@ -10,7 +10,7 @@ let hit = bf.contains_bytes("key")
 
 All five structures are deterministic with an explicit `seed: u64`, serializable, and use `sketch.Error`:
 
-```blood
+```bd
 pub enum Error {
     InvalidParameter, IncompatibleSketch, FilterFull,
     EmptySketch, InvalidQuantile, InvalidSplitPoints, MalformedEncoding { at: u64 },
@@ -34,7 +34,7 @@ Same inputs + same seed produce bit-identical state, estimates, and `to_bytes()`
 
 ## API
 
-```blood
+```bd
 // Bloom
 let bf = sketch.Bloom.with_fpr(100_000u64, 0.01, 42u64)?
 bf.insert_u64(123u64)

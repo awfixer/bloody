@@ -686,7 +686,7 @@ function kawaiiFailStar() {
   kawaiiSparkle(c, 10, -10, 2.8, KAWAII.gold)
   return c.canvas
 }
-/** Crisp 45-degree Blood-red halftone cross-spark, distinct from the winner's white starlight. */
+/** Crisp 45-degree Bloody-red halftone cross-spark, distinct from the winner's white starlight. */
 export function failStar(kawaii = false) {
   if (kawaii) return (cachedFailKawaii ??= kawaiiFailStar())
   if (cachedFail) return cachedFail

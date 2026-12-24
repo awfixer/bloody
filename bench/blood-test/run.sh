@@ -104,14 +104,14 @@ safe_rm() {
 list_cases() {
     cat <<'CASES'
 toml-cold-noload   pkg/toml (pure): fresh DB, no prior load/check
-toml-cold-load     pkg/toml (pure): fresh DB, after `blood load .`
+toml-cold-load     pkg/toml (pure): fresh DB, after `bdc load .`
 toml-warm          pkg/toml (pure): unchanged repeat (requires 0 executed)
 toml-edit-1        pkg/toml: 1-line filtered test-source edit (requires 1 executed)
 toml-edit-ws       pkg/toml: top-of-file comment edit (requires 0 executed)
 bwc-cold-noload    apps/bwc (mixed pure + host): fresh DB, no load/check
 bwc-warm-noload    apps/bwc: unchanged repeat, no load/check (read-only cache cliff)
-bwc-cold-load      apps/bwc: fresh DB, after `blood load .`
-bwc-warm-load      apps/bwc: unchanged repeat, after `blood load .`
+bwc-cold-load      apps/bwc: fresh DB, after `bdc load .`
+bwc-warm-load      apps/bwc: unchanged repeat, after `bdc load .`
 bwc-edit-1         apps/bwc: 1-line filtered test-source edit
 bsed-cold          apps/bsed + pkg/regex + pkg/verify: fresh DB, post-load
 bsed-warm          apps/bsed + pkg/regex + pkg/verify: unchanged repeat
@@ -120,7 +120,7 @@ bjq-cold           apps/bjq + pkg/regex + pkg/verify: fresh DB, post-load
 bjq-warm           apps/bjq + pkg/regex + pkg/verify: unchanged repeat
 bjq-edit-1         apps/bjq + pkg/regex + pkg/verify: 1-line filtered test-source edit
 batch-12-cold      batch12 (12-file pure package): fresh DB, no prior load/check
-batch-12-warm      batch12: unchanged repeat, after `blood load .` (requires 0 executed)
+batch-12-warm      batch12: unchanged repeat, after `bdc load .` (requires 0 executed)
 batch-12-edit-1    batch12: 1-line filtered test-source edit
 self-edit-build    compiler self-edit build (--dev): clean staged copy, 1-line delta rebuild
 rivals             51-test matched fixture: blood vs cargo, go, zig, bun (cold/warm/edit)
@@ -1819,7 +1819,7 @@ probe_rival_version() {
 }
 
 run_blood_rival_pair() {
-    rbp_tag=$1     # "" (raw, primed with `bdc test`) | "postload-" (primed with `blood load .` + `bdc test`)
+    rbp_tag=$1     # "" (raw, primed with `bdc test`) | "postload-" (primed with `bdc load .` + `bdc test`)
     rbp_do_load=$2 # 0 | 1
 
     # Prime a dedicated fresh workspace/DB per mode so `edit` is never influenced by `RUNS` warm
@@ -1935,7 +1935,7 @@ run_rivals() {
         "$rb_pa" "$rb_ex" "$rb_ca" "$rb_fa" "$rb_rf" \
         "$PR_RSS" "$PR_CHECK" "$PR_EMIT" "$PR_LINK" "$PR_TEST_RUN" "$PR_SELECT" "$PR_DISPATCH" "$rb_err"
 
-    # Both default (primed with 1 ordinary `bdc test`) and post-load (`blood load .` + `bdc test`)
+    # Both default (primed with 1 ordinary `bdc test`) and post-load (`bdc load .` + `bdc test`)
     run_blood_rival_pair "" 0
     run_blood_rival_pair "postload-" 1
 

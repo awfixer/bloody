@@ -75,7 +75,7 @@ If your OS package manager provides `libblst` in standard linker search paths (`
 
 ## Example
 
-```blood
+```bd
 namespace example
 
 pub fn demo() -> () needs { bls.BlstSys } fails { bls.Error } {

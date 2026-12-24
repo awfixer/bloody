@@ -191,9 +191,9 @@ jobs:
           OUT_COMPILER=false; OUT_WORKSPACE_PKG=false; OUT_PR_TESTS=false; OUT_SKILL=false; OUT_UI=false; OUT_BENCH=false; OUT_INSTALL=false
           # Keep the bootstrap closure (tools/bootstrap-members.txt) plus pkg/toml/ (exercised by
           # compiler-build's smoke-real-pkg.sh gate).
-          if match_scope "$CODE_CHANGED_FILE" -e '^(compiler/|std/|pkg/(binfmt|core|diff|toml|verify)/|workspace\.blood$|package\.blood$|tools/bootstrap-members\.txt$|tools/stage-bootstrap-ws\.sh$|tools/k2-stage2\.sh$|tools/query-arm64-test\.sh$|tools/smoke-real-pkg\.sh$|\.github/actions/|\.github/release/(lib\.sh|seed\.(sh|json))$|\.github/workflows/ci\.yml$)'; then OUT_COMPILER=true; fi
+          if match_scope "$CODE_CHANGED_FILE" -e '^(compiler/|std/|pkg/(binfmt|core|diff|toml|verify)/|workspace\.bd$|package\.bd$|tools/bootstrap-members\.txt$|tools/stage-bootstrap-ws\.sh$|tools/k2-stage2\.sh$|tools/query-arm64-test\.sh$|tools/smoke-real-pkg\.sh$|\.github/actions/|\.github/release/(lib\.sh|seed\.(sh|json))$|\.github/workflows/ci\.yml$)'; then OUT_COMPILER=true; fi
           if match_scope "$CODE_CHANGED_FILE" -e '^(pkg/|apps/|bench/(compress|everyday/(etl|todobackend|webhook-hub)|ui|wasm/resolver-probe)/)'; then OUT_WORKSPACE_PKG=true; fi
-          if match_scope "$CHANGED_FILE" -e '^docs/.*\.blood$'; then OUT_WORKSPACE_PKG=true; fi
+          if match_scope "$CHANGED_FILE" -e '^docs/.*\.bd$'; then OUT_WORKSPACE_PKG=true; fi
           # Route pkg/{tls,http/tls,ui/terminal} to compiler-tests (pr) without triggering
           # k2-stage2, compiler-build, or the focused compiler shards (ui-preview excludes
           # pkg/ui/terminal/).
@@ -208,7 +208,7 @@ jobs:
           # syntax/, lint/), the pkg/syntax keyword/scalar parity sources, the guide parity
           # inputs, and the private-leak scan's roots. (The std/ service-wiring regression runs
           # in compiler-tests instead.)
-          if match_scope "$CHANGED_FILE" -e '^(skills/|docs/|README\.md$|AGENTS\.md$|LICENSE$|workspace\.blood$|compiler/drive/skill_drift_tests\.blood$|compiler/drive/cli\.blood$|compiler/drive/cli_guide\.blood$|compiler/drive/cli_parse\.blood$|compiler/ir/codes\.blood$|compiler/ir/diag\.blood$|compiler/drive_core/why_summary\.blood$|compiler/diag/|compiler/check/|compiler/resolve/|compiler/syntax/|compiler/lint/|compiler/codec/type/derive\.blood$|pkg/syntax/syntax\.blood$|compiler/drive/guide_data\.blood$|apps/bdev/skill/|tools/kaizen-check$|\.github/release/seed\.json$|\.github/workflows/ci\.yml$)'; then OUT_SKILL=true; fi
+          if match_scope "$CHANGED_FILE" -e '^(skills/|docs/|LICENSE$|workspace\.bd$|compiler/drive/skill_drift_tests\.bd$|compiler/drive/cli\.bd$|compiler/drive/cli_guide\.bd$|compiler/drive/cli_parse\.bd$|compiler/ir/codes\.bd$|compiler/ir/diag\.bd$|compiler/drive_core/why_summary\.bd$|compiler/diag/|compiler/check/|compiler/resolve/|compiler/syntax/|compiler/lint/|compiler/codec/type/derive\.bd$|pkg/syntax/syntax\.bd$|compiler/drive/guide_data\.bd$|apps/bdev/skill/|tools/kaizen-check$|\.github/release/seed\.json$|\.github/workflows/ci\.yml$)'; then OUT_SKILL=true; fi
           if match_scope "$CHANGED_FILE" -e '^(pkg/ui/|tools/ui-preview/|\.github/actions/|\.github/workflows/ci\.yml$)'; then OUT_UI=true; fi
           if match_scope "$CODE_CHANGED_FILE" -e '^(bench/everyday/|pkg/(bsqlite|csv|http|schedule|sql|tls|verify|diff)/)'; then OUT_BENCH=true; fi
           if match_scope "$CHANGED_FILE" -e '^(tools/install/install(\.sh|_sh_test\.sh)$|\.github/workflows/ci\.yml$)'; then OUT_INSTALL=true; fi
@@ -537,7 +537,7 @@ jobs:
           fi
       # `k2-stage2-macos` separately exercises the --dev bootstrap. Optimize this binary once and
       # upload immediately so `compiler-build`, `compiler-tests`, `skill-drift`, and Linux `k2-stage2` reuse it in parallel.
-      # Build directly without a prior `blood load .` (which eagerly checks all non-std defs/tests).
+      # Build directly without a prior `bdc load .` (which eagerly checks all non-std defs/tests).
       - name: Download Linux seed compiler (pinned in seed.json)
         if: steps.use-stage1-cache.outputs.hit != 'true'
         env:
@@ -553,7 +553,7 @@ jobs:
             sh tools/stage-bootstrap-ws.sh "$RUNNER_TEMP/bootstrap-ws"
           fi
           rm -rf -- "$RUNNER_TEMP/stage1-db"
-          (cd "$RUNNER_TEMP/bootstrap-ws" && SOURCE_DATE_EPOCH=0 bdc build --db "$RUNNER_TEMP/stage1-db" blood.drive.main -o "$RUNNER_TEMP/blood-pr")
+          (cd "$RUNNER_TEMP/bootstrap-ws" && SOURCE_DATE_EPOCH=0 "$RUNNER_TEMP/seed/blood" build --db "$RUNNER_TEMP/stage1-db" blood.drive.main -o "$RUNNER_TEMP/blood-pr")
       - name: Upload Stage-1 compiler artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -741,10 +741,10 @@ jobs:
           path: ${{ runner.temp }}/stage1
       - name: Put Stage-1 compiler on PATH
         run: |
-          mv "$RUNNER_TEMP/stage1/blood-pr" "$RUNNER_TEMP/stage1/blood"
-          chmod +x "$RUNNER_TEMP/stage1/blood"
+          mv "$RUNNER_TEMP/stage1/blood-pr" "$RUNNER_TEMP/stage1/bdc"
+          chmod +x "$RUNNER_TEMP/stage1/bdc"
           echo "$RUNNER_TEMP/stage1" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/stage1/blood" --version
+          "$RUNNER_TEMP/stage1/bdc" --version
       # Native comptime and K2-reachable outside-judge tests need LLVM 23 before Stage-1 loads.
       - name: Install clang-23, lld-23, and libclang-rt-23-dev
         uses: ./.github/actions/install-clang-23
@@ -754,9 +754,9 @@ jobs:
       - name: Stage-1 loads the PR's sources
         run: |
           mkdir -p apps
-          blood load .
-      # Expand the three directories to explicit `.blood` test files (matching `test_file_path`):
-      # K2 applies `WIDE_TEST_RUN_CAP` (500) to any run containing a non-`.blood` target, and the
+          bdc load .
+      # Expand the three directories to explicit `.bd` test files (matching `test_file_path`):
+      # K2 applies `WIDE_TEST_RUN_CAP` (500) to any run containing a non-`.bd` target, and the
       # focused suites' shared test helpers pull in >500 total picks without `--all-reaching`.
       - name: Focused compiler and std tests
         if: needs.scope.outputs.compiler == 'true'
@@ -801,28 +801,28 @@ jobs:
           # `parse_repo_support_tests.bd` under `--all-reaching`) requires `apps/` on disk
           # (`assert apps`), so restore the full checkout only when a PR touches either file.
           need_apps=0
-          if grep -qxE 'compiler/syntax/parse_repo(_support)?_tests\.blood' "$RUNNER_TEMP/pr-tests.txt" "$RUNNER_TEMP/pr-all-changed.txt"; then
+          if grep -qxE 'compiler/syntax/parse_repo(_support)?_tests\.bd' "$RUNNER_TEMP/pr-tests.txt" "$RUNNER_TEMP/pr-all-changed.txt"; then
             need_apps=1
           else
             rc=$?
             [ "$rc" -eq 1 ] || exit "$rc"
           fi
-          blood_frozen=(--frozen)
+          bdc_frozen=(--frozen)
           if [ "$need_apps" -eq 1 ]; then
             GIT_TERMINAL_PROMPT=0 git sparse-checkout disable
             test -f apps/bgrep/package.bd
-            # Restoring `apps/*` expands the workspace after the sparse `blood load .`, so drop
+            # Restoring `apps/*` expands the workspace after the sparse `bdc load .`, so drop
             # `--frozen` and let `bdc test` auto-sync (including any scrubbed crypto rerun below)
             # instead of refusing on checkout-digest drift.
-            blood_frozen=()
+            bdc_frozen=()
           fi
           # Explicit test files still reach shared test helpers across the tree; run every
           # reaching test instead of tripping WIDE_TEST_RUN_CAP on the helper closure.
-          blood ${blood_frozen[@]+"${blood_frozen[@]}"} test --all-reaching "${tests[@]}"
+          bdc ${bdc_frozen[@]+"${bdc_frozen[@]}"} test --all-reaching "${tests[@]}"
           grep -E '^(std/crypto/|std/os/ktls|std/sys/.*tls_roots|pkg/tls/|pkg/http/tls/)' "$RUNNER_TEMP/pr-tests.txt" > "$RUNNER_TEMP/crypto-tests.txt" || true
           if [ -s "$RUNNER_TEMP/crypto-tests.txt" ]; then
             mapfile -t ctests < "$RUNNER_TEMP/crypto-tests.txt"
-            BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 blood ${blood_frozen[@]+"${blood_frozen[@]}"} test --all-reaching "${ctests[@]}"
+            BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 bdc ${bdc_frozen[@]+"${bdc_frozen[@]}"} test --all-reaching "${ctests[@]}"
           fi
 
   # Full-workspace semantic check (every `apps/*` package plus `apps/bdev/ab`) on the PR's
@@ -1003,10 +1003,10 @@ jobs:
       - name: Put Stage-1 compiler on PATH
         run: |
           set -euo pipefail
-          mv "$RUNNER_TEMP/stage1/blood-pr" "$RUNNER_TEMP/stage1/blood"
-          chmod +x "$RUNNER_TEMP/stage1/blood"
+          mv "$RUNNER_TEMP/stage1/blood-pr" "$RUNNER_TEMP/stage1/bdc"
+          chmod +x "$RUNNER_TEMP/stage1/bdc"
           echo "$RUNNER_TEMP/stage1" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/stage1/blood" --version
+          "$RUNNER_TEMP/stage1/bdc" --version
       - name: Install clang-23, lld-23, and rsync
         uses: ./.github/actions/install-clang-23
         with:
@@ -1043,7 +1043,7 @@ jobs:
             ln -sf "$(command -v clang-23)" "$RUNNER_TEMP/ui-bin/clang"
             export PATH="$RUNNER_TEMP/ui-bin:$PATH"
           fi
-          # Explicit `.blood` test files (matching `compiler-tests`) so K2 syncs only the reachable
+          # Explicit `.bd` test files (matching `compiler-tests`) so K2 syncs only the reachable
           # closure without loading the full workspace or tripping `WIDE_TEST_RUN_CAP`.
           # macOS- and Windows-only assertions guard themselves on `std.os.target_os()`.
           find pkg/ui -type f ! -path 'pkg/ui/terminal/*' \
@@ -1306,10 +1306,10 @@ jobs:
       - name: Put Stage-1 compiler on PATH
         if: needs.stage1-build.result == 'success'
         run: |
-          mv "$RUNNER_TEMP/stage1/blood-pr" "$RUNNER_TEMP/stage1/blood"
-          chmod +x "$RUNNER_TEMP/stage1/blood"
+          mv "$RUNNER_TEMP/stage1/blood-pr" "$RUNNER_TEMP/stage1/bdc"
+          chmod +x "$RUNNER_TEMP/stage1/bdc"
           echo "$RUNNER_TEMP/stage1" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/stage1/blood" --version
+          "$RUNNER_TEMP/stage1/bdc" --version
       - name: Restore exact-key Stage-1 cache (same-repo PRs)
         id: restore-stage1
         if: needs.stage1-build.result == 'skipped' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != ''
@@ -1728,7 +1728,7 @@ jobs:
       - name: Seed builds this commit's compiler (Stage 1)
         run: |
           sh tools/stage-bootstrap-ws.sh "$RUNNER_TEMP/bootstrap-ws"
-          (cd "$RUNNER_TEMP/bootstrap-ws" && bdc build --dev blood.drive.main -o "$RUNNER_TEMP/blood-stage1")
+          (cd "$RUNNER_TEMP/bootstrap-ws" && "$RUNNER_TEMP/seed/blood" build --dev blood.drive.main -o "$RUNNER_TEMP/blood-stage1")
       - name: Verify full checkout and Stage-1 binary
         run: |
           test -f apps/bgrep/package.bd

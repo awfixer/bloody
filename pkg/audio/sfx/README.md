@@ -48,7 +48,7 @@ Cues that accept external audio (`Track.mix_buffer`, `Track.grains`,
 
 ## Quick Example
 
-```blood
+```bd
 let tr = audio.sfx.Track.new(audio.ms_to_ns(2000.0), audio.SR)
 tr.add_studio_bed(2.0, 55.0, -36.0)
 tr.add_anticipation_riser(0.5, 0.25, -14.0)

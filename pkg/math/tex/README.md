@@ -15,7 +15,7 @@ zero bundled font bytes.
 | `parser.bd` | `parse`, `parse_bytes` | bounded recursive-descent parser into flat `MathDoc` |
 | `layout.bd` | `layout` | Appendix G / OpenType `MATH` layouter emitting `MathBox` |
 
-```blood
+```bd
 let box = math.tex.typeset("x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}", math.tex.LayoutOptions.display(16.0))?
 ```
 
@@ -91,7 +91,7 @@ parentheses). Therefore:
 - A **`MathFont`** renderer MUST draw `glyph_id` directly from the exact loaded font face once
   `pkg/ui` exposes a glyph-ID `TextRun` mode.
 
-```blood
+```bd
 // Codepoint-only callers lay out with FallbackMetrics (glyph_id == 0, scaled sizes).
 // Glyph-ID callers lay out with MathFont and render glyph_id from that exact face.
 let baseline_y = origin_y + math_box.height

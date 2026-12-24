@@ -17,7 +17,7 @@ FFI, no dependencies, no UI or motion types.
 | `time_ramp.bd` | `TimeRamp`, `SecondsRamp`, `TimePin`, `time_pin`, `SourceExposure`, `SpeedChange` | monotone pinned source clocks, first crossings, boundary exposure sampling and speed changes |
 | | `Error` | typed `Timeline { detail }` refusal for clocks and ramps |
 
-```blood
+```bd
 let t = timeline.frame_to_ns(60, timeline.Fps(60u32))        // 1_000_000_000 ns
 let shot = timeline.ShotWindow.at([timeline.ms(1000)], timeline.ms(1500))
 let c = timeline.EditClock.capture(timeline.Fps(120u32), timeline.Fps(60u32), 80)?

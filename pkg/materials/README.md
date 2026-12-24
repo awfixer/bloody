@@ -4,7 +4,7 @@ Pure-Bloody, zero-FFI 20-material SI-metre OpenPBR 1.0 catalog and deterministic
 procedural surface recipes (`namespace materials`, `caps: []`, no `unsafe`). Depends downward
 only on `pkg/noise` and carries zero renderer, filesystem, or GPU imports.
 
-```blood
+```bd
 let all = materials.catalog()
 let .Some(spec) = materials.find("terrazzo_waxed") else { return }
 let sample = materials.eval_recipe(spec.recipe, x_m, y_m, 42u32)

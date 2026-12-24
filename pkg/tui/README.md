@@ -6,7 +6,7 @@ Whole-cell integer retained-frame TUI toolkit (`tui`, `tui.kit`, and low-level `
 
 In a project (`bdc new app` makes one), run `bdc pkg add tui`. It changes nothing yet, and prints what you need to approve: paste the `Dep { ... }` into a `deps` list and the `Grant { ... }` into a `grants` list in `package.bd` (in a workspace, `grants` go in `workspace.bd`). Add `ffi: Ffi {}` too, because `main` talks to the terminal through C calls. Then run `bdc pkg lock`. The manifest now looks like this:
 
-```blood
+```bd
 Package {
     name: "app"
     version: "0.1.0"
@@ -19,7 +19,7 @@ Package {
 
 This `main.bd` is a counter with one button. Start it with `bdc run`, in a terminal on macOS or Linux:
 
-```blood
+```bd
 namespace app
 
 @derive(Copy)

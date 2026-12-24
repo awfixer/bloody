@@ -11,7 +11,7 @@ and WASM. `caps: []`, no dependencies and no `unsafe`; every file is namespace `
 | `ease.bd` | Analytic `Ease` curves, presets (`snap`, `whip`, `glide`, `crisp`, `exit`), `ease_eval`, `ease_at`, and eased windows |
 | `flow.bd` | Measured `Reach` paths (`Knot`, `Mark`) and `Pulse` timing, with `FlowError` |
 
-```blood
+```bd
 let s = motion.POP.enter
 let v = motion.rest(0.0)
 motion.retarget(mut v, 100.0)

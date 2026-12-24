@@ -60,7 +60,7 @@ only to forward `Sys`, since wiring `provide { blas.cblas.Live }` in a plain hel
 an authorized package `ffi` block, reached via `allow_ffi: true` or a root `Grant` for non-root
 packages).
 
-```blood
+```bd
 Package {
     name: "my_app"
     deps: [
@@ -70,7 +70,7 @@ Package {
 }
 ```
 
-```blood
+```bd
 provide { blas.cblas.Sys, blas.cblas.Live } {
     let a: [f64; 4] = [1.0, 2.0, 3.0, 4.0]
     let b: [f64; 4] = [5.0, 6.0, 7.0, 8.0]

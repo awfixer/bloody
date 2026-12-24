@@ -496,7 +496,7 @@ function Search() {
   </div>
 }
 
-// The page's own has_byte: Blood 0.0.18, release, x86-64, from objdump. Registers and
+// The page's own has_byte: Bloody 0.0.18, release, x86-64, from objdump. Registers and
 // offsets are untouched; the two jump targets have names.
 const assembly = [
   ["loop:"],
@@ -519,7 +519,7 @@ export function Bounds() {
     <div className="bs-body bs-explain">
       <Search/>
       <div className="bs-charts-head bs-charts-head-only">
-        <Tabs items={[["blood", "Blood"], ["x86", "compiled"], ["rust", "Rust"]]} value={lang} onChange={pick} label="Byte search"/>
+        <Tabs items={[["blood", "Bloody"], ["x86", "compiled"], ["rust", "Rust"]]} value={lang} onChange={pick} label="Byte search"/>
       </div>
       <Pages className="ink-pages scan-versions" index={["blood","x86","rust"].indexOf(lang)}>
         <div>
@@ -527,7 +527,7 @@ export function Bounds() {
           <Code source={examples.simd} mark="pos + 32 <= data.len()"/>
         </div>
         <div>
-          <p className="model-use scan-from">Blood compiles <code>has_byte</code> to this x86-64 loop. it checks the length once per 32 bytes.</p>
+          <p className="model-use scan-from">Bloody compiles <code>has_byte</code> to this x86-64 loop. it checks the length once per 32 bytes.</p>
           <pre className="rust-example scan-asm">{assembly.map(([op,note])=><span key={op}>{op}{note && <em>{note}</em>}{"\n"}</span>)}</pre>
         </div>
         <div>

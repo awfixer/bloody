@@ -39,7 +39,7 @@ After `keep(move s)`, reading `s` is `use_after_move` until you assign it again.
 
 ### 3. A loan ends at the holder's last use
 
-```blood
+```bd
 let w = v[0]
 let n = w.len()
 v.push("x")     // fine: w is never used again
@@ -92,7 +92,7 @@ Plain numbers and other `Copy` values just copy.
 
 ### 11. A returned view stays tied to its source
 
-```blood
+```bd
 fn pick(a: view str, b: view str, first: bool) -> view str {
     if first { a } else { b }
 }
@@ -155,7 +155,7 @@ it's allowed. `compiler/own/scope_escape_tests.bd` has the cases.
 One pattern that Rust refuses works here. Return a view from one branch, and change the source in the
 other:
 
-```blood
+```bd
 pub fn Names.first_or_add(mut n: Names) -> view str {
     if n.first() is Option.Some(v) { return v }
     n.vals.push("none")

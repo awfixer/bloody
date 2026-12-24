@@ -6,7 +6,7 @@ Foundational pure-Bloody PDF 1.4–1.7 library for lexing, parsing, structural v
 
 ## Quick start
 
-```blood
+```bd
 fn inspect_and_extract(data: [u8]) -> (pdf.CheckSummary, std.bytes.Bytes) fails { pdf.Error } {
     let doc = pdf.parse_doc(data)?
     let summary = pdf.check_doc(data, mut doc)?

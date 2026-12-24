@@ -65,7 +65,7 @@ rules:
 
 ## Example
 
-```blood
+```bd
 let enc = cbor.Encoder.new()
 enc.map(2)
 enc.text("id")

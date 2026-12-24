@@ -1,11 +1,11 @@
 ---
 name: blood
-description: Write, test and ship Bloody code, or work on the Bloody compiler. Use when a task touches `.blood` files, a `package.bd` or `workspace.bd`, a Bloody store directory, `@derive`, the compiler under `compiler/`, or a Bloody diagnostic that needs decoding.
+description: Write, test and ship Bloody code, or work on the Bloody compiler. Use when a task touches `.bd` files, a `package.bd` or `workspace.bd`, a Bloody store directory, `@derive`, the compiler under `compiler/`, or a Bloody diagnostic that needs decoding.
 ---
 
 # Bloody
 
-Store-backed `.blood` language (`.blood/store` else `.blood/store-main`; `--db DIR` / `$BLOOD_DB`). Verdicts auto-sync disk edits on the default branch unless `--frozen`.
+Store-backed `.bd` language (`.blood/store` else `.blood/store-main`; `--db DIR` / `$BLOOD_DB`). Verdicts auto-sync disk edits on the default branch unless `--frozen`.
 
 - **Inner loop:** edit, then run `bdc test` (skip `check`/`lint`; checks selected tests & what they reach — may skip untested code like `main()`).
 - **Finish gate (once at end):** `bdc check` + `bdc lint` (plus `bdc build` for binaries).
@@ -131,9 +131,9 @@ No stutter (`csv.parse`), `Owner.Companion`, `Error`/`Owner.Error`/`FooError`, `
 
 ## The CLI
 
-`bdc --help` / `--help-all` / `blood VERB -h`. Piped output is compact. `check`, `test` (without `--update`), and `build` preserve files byte-for-byte. Non-test files run sibling `*_tests.bd` + 1-hop callers (widening if none match and none were refused). By default, a bare name picking `>500` tests, or widening by `>500`, needs `--all-reaching` (or `BLOOD_TEST_ALL_REACHING=1`). Outside `--list`, cache hits can lift the cap.
+`bdc --help` / `--help-all` / `bdc VERB -h`. Piped output is compact. `check`, `test` (without `--update`), and `build` preserve files byte-for-byte. Non-test files run sibling `*_tests.bd` + 1-hop callers (widening if none match and none were refused). By default, a bare name picking `>500` tests, or widening by `>500`, needs `--all-reaching` (or `BLOOD_TEST_ALL_REACHING=1`). Outside `--list`, cache hits can lift the cap.
 
-| Question | Command (`blood [--db DIR] [--store-branch NAME] ...`) |
+| Question | Command (`bdc [--db DIR] [--store-branch NAME] ...`) |
 |---|---|
 | Start, learn, inspect | `new [PATH] [--name PKG] [--lib \| --workspace]` / `guide [topic\|list]` / `show [--sig \| --docs \| --callers \| --expanded] SYM...` |
 | Bind the checkout | `load DIR` (a plain load checks the whole checkout) |

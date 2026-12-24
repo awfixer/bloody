@@ -4,15 +4,15 @@ One `package.bd` per package; `workspace.bd` groups members. `bdc show` and `bdc
 
 ## Manifest (`package.bd`)
 
-```blood
+```bd
 Package {
     name: "app"
     entry: "app.main" // `bdc run` starts this
     deps: [
-        Dep { name: "regex", source: .Bloody }
-        Dep { name: "http", source: .Bloody, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "regex", source: .Blood }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
     ]
-    test_deps: [Dep { name: "verify", source: .Bloody }]
+    test_deps: [Dep { name: "verify", source: .Blood }]
     grants: [
         Grant { via: ["http", "schedule"], caps: [.Clock] }
         Grant { via: ["http", "tls"], caps: [.Fs] }
@@ -24,7 +24,7 @@ Package {
 Only `name` is required: up to 128 ASCII letters, digits, `_`, `-` and `.`, such as `app` or `ui.app`. Each part between dots starts with a letter or `_`.
 
 - **Programs:** `entry` is the default. Public, parameterless, non-generic root-package `main`s run by name with `caps`. With `entry`, only it provides `std.Unsafe` among `main`s (`ffi`); tests and needs-free cdylib `@export`s differ.
-- **Sources:** `.Bloody` fetches at your compiler's `vX.Y.Z` tag. `.Path { path: "../shared" }` names a workspace folder relative to this package; without `source`, find the member by name. `.Git { url, tag | branch | rev, path? }` names a repository (`path` picks a subfolder). `package.lock` pins contents.
+- **Sources:** `.Blood` fetches at your compiler's `vX.Y.Z` tag. `.Path { path: "../shared" }` names a workspace folder relative to this package; without `source`, find the member by name. `.Git { url, tag | branch | rev, path? }` names a repository (`path` picks a subfolder). `package.lock` pins contents.
 - **Capabilities:** without `caps`, `needs` set the ceiling. Otherwise allow only some of `.Fs .Net .Process .Env .Stdio .Tty .Clock .Random .Db .Scheduler`; `[]` allows none. Tests also get `test_caps`. For a workspace dependency, your `caps` and its `Dep.caps` must cover what it declares and passes on (including your `test_caps` for `test_deps`).
 - **External packages get nothing by default.** Direct dependencies get their `Dep { caps }`. Others need a `Grant` for access; `via` starts at the package you added. `bdc pkg add http` prints these lines (`--caps` covers only the `Dep`). Run `bdc pkg lock`. A `deps` package can't also have a `Grant`.
 - **`grants`** go in `workspace.bd`, or in `package.bd` if there's no workspace. Those in a fetched package don't count, and its `test_deps` aren't fetched.
@@ -33,7 +33,7 @@ Only `name` is required: up to 128 ASCII letters, digits, `_`, `-` and `.`, such
 
 ## Workspace and tests
 
-```blood
+```bd
 Workspace { members: ["app", "pkg/*"] }
 ```
 
@@ -57,18 +57,18 @@ bdc pkg info NAME
 
 `add` also takes `--name`, `--test`, `--path`, `--hash`, `--caps`, `--allow-ffi`, `--allow-callback IDENT`, `--dry-run` and `--offline`; a Git URL takes one of `--tag`, `--branch` or `--rev`.
 
-`.Bloody` uses the release tag, so `csv@ref`, `--tag`, `--branch` and `--rev` are refused. Between releases a source build can keep the last version number while `std` changes. To match that build, use its full lowercase commit SHA for each direct dependency: change `http`'s `source` to `.Git { url: "https://github.com/anomalyco/blood.git", rev: "SHA", path: "pkg/http" }`, keep `caps` and `grants`, then run `bdc pkg lock`. Workspace siblings follow that commit.
+`.Blood` uses the release tag, so `csv@ref`, `--tag`, `--branch` and `--rev` are refused. Between releases a source build can keep the last version number while `std` changes. To match that build, use its full lowercase commit SHA for each direct dependency: change `http`'s `source` to `.Git { url: "https://github.com/anomalyco/blood.git", rev: "SHA", path: "pkg/http" }`, keep `caps` and `grants`, then run `bdc pkg lock`. Workspace siblings follow that commit.
 
 **Publishing:** there's no central registry. Run `bdc new mylib --lib`, push it to Git and tag it (`git tag v0.1.0 && git push --tags`). Others add `github:owner/mylib@v0.1.0`, with `--path` for a folder in a bigger repository.
 
 ## Compiler version
 
-`toolchain: "X.Y.Z"` pins the compiler (no `v`; if the pin is too old, the error names the oldest version allowed). It goes in `workspace.bd`, or in `package.bd` if there's no workspace. `blood` looks for it in the folder you're in and the ones above, switches to that version before it loads the project, and downloads it if you don't have it.
+`toolchain: "X.Y.Z"` pins the compiler (no `v`; if the pin is too old, the error names the oldest version allowed). It goes in `workspace.bd`, or in `package.bd` if there's no workspace. `bdc` looks for it in the folder you're in and the ones above, switches to that version before it loads the project, and downloads it if you don't have it.
 
 ```sh
 bdc toolchain use X.Y.Z      # write the pin
 bdc toolchain install X.Y.Z  # download a version
-bdc toolchain default X.Y.Z  # point ~/.blood/bin/blood at an installed version
+bdc toolchain default X.Y.Z  # point ~/.blood/bin/bdc at an installed version
 bdc toolchain list           # * marks the version you're running
 ```
 
@@ -79,10 +79,10 @@ Bloody's own packages lock to `refs/tags/vX.Y.Z`, so run `bdc pkg update` after 
 ## Environment variables
 
 - `BLOOD_TOOLCHAIN_REPO=owner/repo`: the GitHub repository for compilers and Bloody's own packages, normally `anomalyco/blood`. If it's unset, compiler downloads try `BLOOD_RELEASE_REPO`.
-- `BLOOD_PKG_OFFICIAL_REPO`: changes the official repository URL, keeping the release tag for `.Bloody`. Use `https://` or a clone's full path.
+- `BLOOD_PKG_OFFICIAL_REPO`: changes the official repository URL, keeping the release tag for `.Blood`. Use `https://` or a clone's full path.
 - `BLOOD_PKG_CACHE`: where fetched packages are kept, normally `~/.cache/blood/pkgs` (`%LOCALAPPDATA%\blood\pkgs` on Windows).
 - `BLOOD_PKG_ALLOW_LOCAL=1`: for testing, lets packages you fetch depend on local `file://` repositories. Your own `deps` never need it.
-- `BLOOD_STD_STORE`: the precompiled standard library, normally the `std-store` folder beside `blood`. `0` turns it off. A path is ignored when `blood` switches to another version.
+- `BLOOD_STD_STORE`: the precompiled standard library, normally the `std-store` folder beside `bdc`. `0` turns it off. A path is ignored when `bdc` switches to another version.
 
 Keep these set for `bdc check`, `test` and `build` too, not only for `bdc pkg`. For a private GitHub repository, run `gh auth login` for compilers, and set up Git credentials for packages, for example with `gh auth setup-git`.
 

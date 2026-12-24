@@ -17,7 +17,7 @@ It is kept separate from [`pkg/terminal`](../terminal/), the TUI client and host
 
 ## Quick start
 
-```blood
+```bd
 let t = vt.Terminal.new(24u64, 80u64)
 t.feed_str("hello \x1b[1;32mworld\x1b[0m\r\n")
 let line = t.row_text(0u64)

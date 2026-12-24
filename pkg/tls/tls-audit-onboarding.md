@@ -63,7 +63,7 @@ effects, checked error propagation, and an LLVM release backend.
 - **Checked errors (`fails`):** Functions declare fallible error types in `fails { E1, E2 }`. There
   are no exceptions or stack unwinding. The return type always precedes `needs` and `fails`:
 
-```blood
+```bd
 fn connect(cfg: ClientConfig, mut rx: std.bytes.Bytes) -> tls.Session
     needs { Net }
     fails { tls.Error }
@@ -209,7 +209,7 @@ call void @llvm.memset.p0.i64(ptr writeonly align 1 %base, i8 0, i64 %len, i1 tr
 
 ### 1.5 Mapping to LLVM IR and `std/crypto` Intrinsics
 
-Compilation proceeds from `.blood` source through the compiler's incremental store,
+Compilation proceeds from `.bd` source through the compiler's incremental store,
 type/effect/ownership checking, BIR (`compiler/bir/`), static range proving (`compiler/prove/`),
 sharded textual LLVM IR (`compiler/llvm/`), and Clang/LLVM code generation and linking.
 
@@ -549,7 +549,7 @@ printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/wycheproof"
   cd "$tmp"
   export BLOOD_STD_STORE=0
   export BLOOD_OBJ_CACHE=0
-  blood load --db .db .
+  bdc load --db .db .
   bdc check --db .db --all-errors tools/wycheproof/
   bdc lint --db .db tools/wycheproof/
   BLOOD_RT_SCRUB=1 bdc test --db .db tools/wycheproof/
@@ -741,15 +741,15 @@ uname -srm
 ```sh
 set -eu
 cat pkg/tls/package.bd
-git grep -n -E '\b(unsafe|extern)\b' -- pkg/tls/ | grep -v '_tests\.blood:' || true
+git grep -n -E '\b(unsafe|extern)\b' -- pkg/tls/ | grep -v '_tests\.bd:' || true
 ```
 
 4. **Re-confirm file counts for the frozen commit:**
 
 ```sh
 set -eu
-git ls-tree -r --name-only HEAD -- pkg/tls | grep '\.blood$' | grep -v '^pkg/tls/io/' | grep -v '_tests\.blood$' | grep -v 'package\.blood$' | wc -l
-git ls-tree -r --name-only HEAD -- pkg/tls/io | grep '\.blood$' | grep -v '_tests\.blood$' | grep -v 'package\.blood$' | wc -l
+git ls-tree -r --name-only HEAD -- pkg/tls | grep '\.bd$' | grep -v '^pkg/tls/io/' | grep -v '_tests\.bd$' | grep -v 'package\.bd$' | wc -l
+git ls-tree -r --name-only HEAD -- pkg/tls/io | grep '\.bd$' | grep -v '_tests\.bd$' | grep -v 'package\.bd$' | wc -l
 ```
 
 5. **Run checks, lint, and unit tests:**

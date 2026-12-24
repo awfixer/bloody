@@ -6,7 +6,7 @@ An incremental GLR parser runtime for Tree-sitter ABI 14/15 `.bstb` v2 tables, b
 
 ## Quick start
 
-```blood
+```bd
 fn parse_and_edit(table_bytes: [u8], old_src: [u8], new_src: [u8]) -> std.bytes.Bytes fails { tree_sitter.BadTable } {
     let lang = tree_sitter.load_language(table_bytes)?
     let p = tree_sitter.parser_new()

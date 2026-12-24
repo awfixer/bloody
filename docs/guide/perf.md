@@ -6,7 +6,7 @@ Measure first: same machine, one change, old and new runs interleaved.
 
 | Question | Command |
 |---|---|
-| Which `blood` stage is slow or heavy? | add `--self-profile` (or `--self-profile-json`, `--self-profile-trace FILE`) |
+| Which `bdc` stage is slow or heavy? | add `--self-profile` (or `--self-profile-json`, `--self-profile-trace FILE`) |
 | Where does my program spend its time? | `bdc profile ENTRY --lines`; `--callers SUBSTR` shows who calls a function |
 | What does a function compile to? | `bdc profile ENTRY --fn SUBSTR --asm` |
 | What allocates, and what's still live at exit? | `bdc profile ENTRY --alloc`, `--heap-live` |
@@ -23,7 +23,7 @@ In code: `std.perf.now_ns()`, and per-thread `heap_allocs()`, `heap_bytes()` and
 
 `bdc bench [-k SUBSTR] [--samples N] [--hw] [--save TAG] [--compare REF]` runs every public `bench_*` function (`mut b: std.perf.Bencher` -> `u64`, no `needs`, `fails`, `requires` or type params). Any matched benchmark declaring `needs` exits 1 (`unsupported_service_needs` in `--json`) before running any benchmark:
 
-```blood
+```bd
 pub fn bench_sum(mut b: std.perf.Bencher) -> u64 {
     let acc: u64 = 0u64
     while b.step() {

@@ -374,7 +374,7 @@ function bakePlates(w: number, h: number, kawaii = false): Plates {
         const tone = moonLight(spec, dx / moonR, dy / moonR, moonR)
         if (tone > 0.016) {
           dot(white.c, x, y, pitch, tone * 0.9, g, false)
-          // Preserve halftone dot texture in Blood red while keeping eclipsed crescents legible.
+          // Preserve halftone dot texture in Bloody red while keeping eclipsed crescents legible.
           dot(red.c, x, y, pitch, Math.min(0.99, tone * 0.99 + 0.05), g, true)
         }
         if (dist > moonR - 0.5 && dist <= reach) {

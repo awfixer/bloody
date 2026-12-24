@@ -74,7 +74,7 @@ are fallible via `fails { blas.Error }`:
 
 ## Example
 
-```blood
+```bd
 provide { blas.Ref } {
     let a: [f64; 4] = [1.0, 2.0, 3.0, 4.0]
     let b: [f64; 4] = [5.0, 6.0, 7.0, 8.0]

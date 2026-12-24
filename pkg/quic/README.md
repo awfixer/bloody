@@ -24,7 +24,7 @@ Zero bespoke cryptography and zero `std.Unsafe` in Bloody code: TLS 1.3 handshak
 [`pkg/http/h3`](../http/h3/README.md) is an HTTP/3 client and server built on this package. To write your own, build on either the sans-I/O `Connection` (for deterministic tests and custom reactors) or the live `Client` / `Server`:
 
 - **Manifest & capabilities:**
-  ```blood
+  ```bd
   Package {
       name: "h3"
       caps: [.Net, .Clock]

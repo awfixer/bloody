@@ -4,7 +4,7 @@ Todo-Backend REST API, XSS-escaped HTMX fragments, and a self-contained offline 
 
 ## Check, test, and run
 
-From the repository root (after `blood load .`):
+From the repository root (after `bdc load .`):
 
 ```sh
 bdc check bench/everyday/todobackend/

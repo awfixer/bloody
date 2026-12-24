@@ -6,7 +6,7 @@ candidate does. You decide whether to edit the file.
 
 For example, put this in `src/shop.bd` in a package named `shop`:
 
-```blood
+```bd
 namespace shop;
 
 pub fn total(net: u64, tax: u64) -> u64 { net + $extra }

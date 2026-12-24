@@ -37,7 +37,7 @@ The first compiler comes from a machine that already runs Bloody.
    or newer too, on `PATH` or named in `BLOOD_CC`:
 
    ```sh
-   blood load .
+   bdc load .
    bdc build blood.drive.main --emit-ir --target x86_64-pc-windows-msvc -o ir-win
    ```
 

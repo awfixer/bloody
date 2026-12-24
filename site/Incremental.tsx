@@ -603,8 +603,8 @@ export function Incremental() {
       <div className="bs-rail">
         <h2>incremental compilation</h2>
         <Pages index={Number(mode === "sig")}>
-          <p>when only the body changes, Blood reuses type checks for callers. affected tests rerun.</p>
-          <p>when the signature changes, Blood rechecks direct callers. affected tests rerun.</p>
+          <p>when only the body changes, Bloody reuses type checks for callers. affected tests rerun.</p>
+          <p>when the signature changes, Bloody rechecks direct callers. affected tests rerun.</p>
         </Pages>
       </div>
       <div className="bs-body bs-explain">

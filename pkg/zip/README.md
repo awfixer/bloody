@@ -7,7 +7,7 @@ outside this package.
 
 ## API
 
-```blood
+```bd
 let opts = zip.Options.default()
 let archive = zip.Archive.from_bytes_with(raw, opts)?
 let xml = archive.bytes("word/document.xml", opts)?

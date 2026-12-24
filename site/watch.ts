@@ -20,7 +20,7 @@ function schedule() {
   timer = setTimeout(rebuild,100)
 }
 watch(".",(_,name)=>{
-  if (name && /\.(tsx|css|ts|html|js|blood|txt|png)$/.test(name)) schedule()
+  if (name && /\.(tsx|css|ts|html|js|bd|txt|png)$/.test(name)) schedule()
 })
 for (const dir of ["airlock","derive","universe"]) watch(dir,(_,name)=>{
   if (name?.endsWith(".bd")) schedule()

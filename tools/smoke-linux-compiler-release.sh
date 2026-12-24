@@ -120,12 +120,12 @@ set -e
 }
 first=$(printf '%s\n' "$version_out" | head -n 1)
 case $first in
-    'blood '*) ;;
-    *) die "packaged bdc --version printed '$first', not a blood version line" ;;
+    'bdc '*) ;;
+    *) die "packaged bdc --version printed '$first', not a bdc version line" ;;
 esac
 if [ -n "$want" ]; then
     case $first in
-        "blood $want "* | "blood $want") ;;
+        "bdc $want "* | "bdc $want" | "blood $want "* | "blood $want") ;;
         *) die "packaged bdc --version printed '$first', expected version $want" ;;
     esac
 fi

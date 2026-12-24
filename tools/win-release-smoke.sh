@@ -42,8 +42,8 @@ bgrep)
     "$exe" -q "fn main" apps/bgrep/main.bd || fail "bgrep -q found no 'fn main'"
     ;;
 bfd)
-    found=$("$exe" -e blood . apps/bgrep --max-results 3) || fail "bfd search exited $?"
-    [ -n "$found" ] || fail "bfd found no .blood file"
+    found=$("$exe" -e bd . apps/bgrep --max-results 3) || fail "bfd search exited $?"
+    [ -n "$found" ] || fail "bfd found no .bd file"
     ;;
 bjq)
     got=$(printf '{"a":1}\n' | "$exe" .a) || fail "bjq .a exited $?"

@@ -36,7 +36,7 @@ authentication, `rsa_pss_pss_*` leaf signing or OCSP/CRL checking.
 `Net` is the transport: `read` appends arrived bytes and returns how many (0 at EOF);
 `write` sends a buffer and empties it.
 
-```blood
+```bd
 fn connect(move cfg: ClientConfig, seed: [u8; 32], now: std.time.Timestamp, mut rx: std.bytes.Bytes, mut tx: std.bytes.Bytes) -> Session needs { Net } fails { Error } {
     defer Net.write(mut tx) // a step that fails leaves its alert in `tx`: send it on every way out
     loop (hs: TlsHandshake = TlsHandshake.client(move cfg, seed, now)) {

@@ -196,7 +196,7 @@ void main() {
 // Fixed staggered square halftone screen (same language as Vacuum.ts and Cosmos.ts).
 // One upper-left light source sculpts the terraced balance monolith, the machined
 // overhead lock shutter casts a directional shadow across the locked vault, and the
-// illegal withdrawal opens a dark sheared void where crisp Blood-red grain falls out.
+// illegal withdrawal opens a dark sheared void where crisp Bloody-red grain falls out.
 const FRAG = `#version 300 es
 precision highp float;
 
@@ -507,7 +507,7 @@ void main() {
       body += 0.14 * rightLip * lockDrop * (1.0 - fracD * 0.5);
     }
 
-    // Restrained Blood-red rim reflection on the broken wall just left of badX.
+    // Restrained Bloody-red rim reflection on the broken wall just left of badX.
     float dropH = max(0.0, yBadHere - yLock);
     float dropAmt = smoothstep(2.0, 10.0, dropH) * badProg;
     if (dropAmt > 0.01) {
@@ -516,7 +516,7 @@ void main() {
         float yMask = smoothstep(yLock - 1.5, yLock + 2.5, q.y) * (1.0 - smoothstep(yBadHere - 2.0, yBadHere + 6.0, q.y));
         redTone += exp(-max(0.0, dBadLeft) / 3.4) * yMask * dropAmt * 0.36;
       }
-      // Crisp Blood-red impact crest along the lowered 81 balance edge below the breach.
+      // Crisp Bloody-red impact crest along the lowered 81 balance edge below the breach.
       if (s7 > 0.05 && depth >= -0.8 && depth < 10.0) {
         float xKeep = 1.0 - smoothstep(rightX - 2.5, rightX + 0.5, q.x);
         float impact = exp(-(depth * depth) / 1.9) * 0.92 + exp(-max(0.0, depth) / 5.2) * 0.22;
@@ -590,7 +590,7 @@ void main() {
         float pr = mix(2.9, 2.2, narrow);
         if (pinR < pr) steel = pinR < pr * 0.48 ? 1.0 : 0.04;
       }
-      // Whisper of reflected Blood-red light kissing the shutter's underside over the breach.
+      // Whisper of reflected Bloody-red light kissing the shutter's underside over the breach.
       float breachBounce = smoothstep(badX - 4.0, badX + 12.0, q.x) * (1.0 - smoothstep(rightX - 18.0, rightX + 2.0, q.x)) * botLip * badProg;
       if (breachBounce > 0.01) {
         redTone = max(redTone, breachBounce * 0.22);
@@ -617,7 +617,7 @@ void main() {
     }
   }
 
-  // ---- 5. Illegal Withdrawal: Dark Sheared Void with Sparse Falling Blood-Red Grain ----
+  // ---- 5. Illegal Withdrawal: Dark Sheared Void with Sparse Falling Bloody-Red Grain ----
   float dropH = max(0.0, yBad - yLock);
   if (dropH > 1.0 && badProg > 0.005) {
     float badRight = rev >= 0.999 ? rightX : mix(badX, rightX, badProg);
@@ -692,7 +692,7 @@ void main() {
       redHot = max(redHot, line * 0.24);
     }
 
-    // Crisp Blood-red bottom landing rim when yBad reaches yBase ("what matters"), plus sparse spilling motes.
+    // Crisp Bloody-red bottom landing rim when yBad reaches yBase ("what matters"), plus sparse spilling motes.
     float emptyFloor = smoothstep(yBase - 14.0, yBase - 1.0, yBad);
     if (emptyFloor > 0.01 && q.x >= badX - 0.8 && q.x <= badRight + 3.0) {
       float dBotS = q.y - yBad;
@@ -759,7 +759,7 @@ void main() {
   vec3 col = paperCol * wInk * (1.0 - rInk) + redCol * rInk;
   float alpha = clamp(wInk * (1.0 - rInk) + rInk, 0.0, 1.0);
 
-  // ---- 6. Crisp Blood-red 4-point endpoint spark at (rightX, yBad) (Comet.ts idiom) ----
+  // ---- 6. Crisp Bloody-red 4-point endpoint spark at (rightX, yBad) (Comet.ts idiom) ----
   if (endProg > 0.01) {
     vec2 sp = vPos - vec2(rightX, yBad);
     float sr = length(sp);

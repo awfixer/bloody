@@ -72,7 +72,7 @@ check_not_in_dot_blood() {
     checked_path=$1
     case "/$checked_path" in
         */.blood|*/.blood/*)
-            echo "FAIL: TMPDIR must not contain a .blood directory component ($checked_path)" >&2
+            echo "FAIL: TMPDIR must not contain a .bd directory component ($checked_path)" >&2
             exit 2
             ;;
     esac
@@ -150,7 +150,7 @@ if [ $# -gt 0 ]; then
                 fi
                 [ ! -L "$here/$arg_base" ] || { echo "FAIL: unknown fixture $arg" >&2; exit 2; }
                 case "$arg_base" in
-                    *.bd) [ -n "${arg_base%.blood}" ] || { echo "FAIL: unknown fixture $arg" >&2; exit 2; } ;;
+                    *.bd) [ -n "${arg_base%.bd}" ] || { echo "FAIL: unknown fixture $arg" >&2; exit 2; } ;;
                     *)
                         echo "FAIL: fixture must live in $here: $arg" >&2
                         exit 2
@@ -159,7 +159,7 @@ if [ $# -gt 0 ]; then
                 target="$here/$arg_base"
                 ;;
             *)
-                name=${arg%.blood}
+                name=${arg%.bd}
                 if [ -z "$name" ] || [ -L "$here/$name.bd" ] || [ ! -f "$here/$name.bd" ]; then
                     echo "FAIL: unknown fixture $arg" >&2
                     exit 2
@@ -326,7 +326,7 @@ fail=0
 checked=0
 probe="$ws/pkg/http/zz_refusal_probe.bd"
 while IFS= read -r f; do
-    name=$(basename -- "$f" .blood) || exit 1
+    name=$(basename -- "$f" .bd) || exit 1
     checked=$((checked + 1))
     kind=$(sed -n '1s/.*: \([a-z0-9_][a-z0-9_]*\)\.$/\1/p' "$f")
     if [ -z "$kind" ]; then

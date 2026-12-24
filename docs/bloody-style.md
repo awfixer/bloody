@@ -1,6 +1,6 @@
 # How the Bloody compiler writes Bloody
 
-```blood
+```bd
 namespace hello
 pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
     std.sys.Stdio.write_out("hello, world\n")?
@@ -13,7 +13,7 @@ Bloody leaves out what the compiler already knows, like a type the context fixes
 
 This loop says how to fill a list:
 
-```blood
+```bd
 let names: Vec<str> = []
 for entry in entries {
     if entry.ok {
@@ -24,7 +24,7 @@ for entry in entries {
 
 This says what is in it:
 
-```blood
+```bd
 let names = [entry.name.clone() for entry in entries if entry.ok]
 ```
 
@@ -57,13 +57,13 @@ A dot call drops the mark on its receiver: `names.sort()` edits `names`, and onl
 
 This door can be open and locked at the same time:
 
-```blood
+```bd
 pub struct Door { pub open: bool, pub locked: bool }
 ```
 
 This one can't, so nobody has to check:
 
-```blood
+```bd
 pub enum Door { Open, Closed, Locked }
 ```
 
@@ -248,7 +248,7 @@ No formatting/size lints (`compiler/print/` owns formatting); never lint functio
 
 Put the builder first, data and options next, and the content callback last. A library method takes the builder as its receiver; an app helper takes it as its first argument.
 
-```blood
+```bd
 ui.kit.card_toned(mut v, "account", .Elevated, theme) { v =>
     ui.kit.section_heading(mut v, "title", "Account", theme)
     v.text("name", name, ui.StyleId.none())
@@ -273,7 +273,7 @@ Prefer `with_*` steps when configuring a shared default with named optional choi
 
 `std.perf.stats.VerdictConfig` is `Copy`, and its `_permille` fields are thousandths (two-sided confidence defaults to `950`, minimum real speedup to `20`):
 
-```blood
+```bd
 let base = std.perf.stats.VerdictConfig.default()
 let smoke = base.with_min_effect(50)
 let ship = base.with_confidence(990).with_min_effect(30)

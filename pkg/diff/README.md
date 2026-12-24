@@ -3,7 +3,7 @@
 `pkg/diff` compares bytes, writes unified patches, applies one file's patch, and matches edits in
 pure Bloody with `caps: []`. `apps/bdiff` handles files, directories, and terminal output.
 
-```blood
+```bd
 let old = "port = 8000\n"
 let new = "port = 8080\n"
 let patch = diff.format_unified(old, new, "before", "after", 3)

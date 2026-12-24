@@ -28,7 +28,7 @@ C build: `Ffi` fields `common`, `macos`, `linux` and `windows`, each a `Link` wi
 
 `@repr(C)` structs/unions (union fields share offset 0) and `@repr(C, uN|iN)` payload enums are ABI shapes.
 
-```blood
+```bd
 @repr(C) @derive(abi.C, Copy)
 pub struct Quad {
     rect: simd<f32, 4>

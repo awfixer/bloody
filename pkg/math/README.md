@@ -45,7 +45,7 @@ Pure-Bloody 2D/3D vectors, column-major matrices, Hamilton quaternions, affine t
 
 ## Example
 
-```blood
+```bd
 let view = math.Mat4.look_at_rh(math.Vec3.new(0.0, 2.0, 5.0), math.Vec3.ZERO, math.Vec3.Y)
 let proj = math.Mat4.perspective_rh_zo(std.f32.PI * 0.25, 16.0 / 9.0, 0.1, 100.0)
 let rot = math.Quat.from_rotation_y(std.f32.PI * 0.5)

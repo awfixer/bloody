@@ -25,7 +25,7 @@ Use the native host manifest below without `bootstrap_android.c`. Add
 `-DBLOOD_ANDROID_VIEW` to `c_flags` and `JNI_OnLoad` to `symbols`. Register
 the View when Android loads the app library:
 
-```blood
+```bd
 extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_view"; }
 
 @export("JNI_OnLoad")
@@ -158,7 +158,7 @@ myapp/
 
 The app's `package.bd` lists all six host sources and grants the `ui` callback used for live relayout. `include_dirs` lets additional C or JNI sources include `AndroidApp.h` directly:
 
-```blood
+```bd
 Package {
     name: "myapp"
     entry: "myapp.main"
@@ -233,7 +233,7 @@ Message, set `max_height`; the editor scrolls past that height. Use
 `Editor.declare` to keep line breaks when the native editor loses focus.
 `View.field` converts them to spaces.
 
-```blood
+```bd
 s.entry.declare(mut v, "entry", "Message", ui.Style {})
 ```
 

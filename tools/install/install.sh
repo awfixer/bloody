@@ -506,7 +506,7 @@ main() {
     fi
     smoke_first=$(printf '%s\n' "$smoke_out" | head -n 1)
     case "$smoke_first" in
-      "blood $ver" | "blood $ver "*) ;;
+      "bdc $ver" | "bdc $ver "* | "blood $ver" | "blood $ver "*) ;;
       *) die "staged blood --version produced unexpected output: ${smoke_first:-<empty>}" ;;
     esac
     rm -f "$stage_tmp/.source-repo"

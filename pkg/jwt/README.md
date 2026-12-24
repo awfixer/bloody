@@ -66,7 +66,7 @@ Practices).
 
 ## API Overview
 
-```blood
+```bd
 // Keys (algorithm-pinned, redacted Show, std.crypto.Wipe)
 pub fn SigningKey.hs256(secret: [u8]) -> SigningKey fails { Error }
 pub fn SigningKey.hs384(secret: [u8]) -> SigningKey fails { Error }
@@ -113,7 +113,7 @@ pub fn verify_with(
 
 ## Example
 
-```blood
+```bd
 @derive(std.Json)
 struct SessionClaims {
     pub iss: str

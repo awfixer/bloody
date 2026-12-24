@@ -8,10 +8,10 @@ the two differ. [`SKILL.md`](../skills/blood/SKILL.md) teaches the language.
 Work in a Git worktree with its own store, and record its files once:
 
 ```sh
-blood load --stage-only .
+bdc load --stage-only .
 ```
 
-- `--stage-only` skips checking, so it's quick. `blood load .` checks the whole workspace.
+- `--stage-only` skips checking, so it's quick. `bdc load .` checks the whole workspace.
 - The store is in `.blood/`; `--db DIR` puts it somewhere else. Keep it between runs: a warm store is
   what makes the next check fast.
 - In this repository, Bloody uses the `std/` you're editing, not the copy that ships with your compiler.
@@ -112,6 +112,6 @@ tvOS 17, visionOS 1 and watchOS 26 (10 in the simulator), or newer.
 `--self-profile` to a command that uses the store, such as `check`, `test` or `build`.
 
 To try a `std/` change in another project, build it into an empty folder with
-`bdc build --std-store DIR`, then run that same `blood` there with `BLOOD_STD_STORE=DIR`.
+`bdc build --std-store DIR`, then run that same `bdc` there with `BLOOD_STD_STORE=DIR`.
 
 `bdc cache prune --max-gb N` trims the shared cache and the parts of this store that can be rebuilt.

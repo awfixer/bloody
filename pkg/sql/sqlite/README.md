@@ -12,7 +12,7 @@ Every layer provides both `sql.Db` and the SQLite-specific peer service `Sqlite`
 
 ## Usage
 
-```blood
+```bd
 @derive(sql.Row)
 pub struct Item {
     pub id: i64,

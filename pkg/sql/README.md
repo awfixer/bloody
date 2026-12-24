@@ -2,7 +2,7 @@
 
 `sql` is Bloody's interface for SQL databases. You write a query once, decode the rows into your own structs, and run it on SQLite or PostgreSQL by choosing which database layer to provide.
 
-```blood
+```bd
 @derive(sql.Row)
 pub struct Item {
     pub id: i64,
@@ -35,7 +35,7 @@ Use `sql.pg` instead of `sql.sqlite` for PostgreSQL. These packages ask for capa
 
 Any function that declares `needs { sql.Db }` runs against whichever layer is in scope.
 
-```blood
+```bd
 pub fn count_items() -> i64 needs { sql.Db } fails { sql.Error } {
     sql"SELECT count(*) FROM items".scalar<i64>()?
 }
@@ -84,7 +84,7 @@ Building a query never fails. A mistake such as an empty list is returned when y
 
 ## Transactions
 
-```blood
+```bd
 let total = sql.tx_write(|mut tx: sql.Tx| -> i64 {
     let _ = tx.exec(sql"INSERT INTO items(name) VALUES(${"beta"})")?
     tx.scalar<i64>(sql"SELECT count(*) FROM items")?
@@ -95,7 +95,7 @@ The transaction commits when the block returns and rolls back when it fails. `sq
 
 `sql.tx_retry` and `sql.tx_retry_write` take the total number of attempts. They run the block again, with no delay, when the database reports `Busy` or `Timeout`.
 
-```blood
+```bd
 let renamed = sql.tx_retry(3, |mut tx: sql.Tx| -> Result<i64, sql.Error> {
     try tx.exec(sql"UPDATE items SET name = ${"delta"} WHERE name = ${"alpha"}")
 })?
@@ -107,7 +107,7 @@ The block must return a `Result`, so wrap its body in `try`. A bare `?` in the b
 
 `@derive(sql.Table)` adds table helpers to a struct. It also derives `sql.Row`.
 
-```blood
+```bd
 @derive(sql.Table, Eq, Show)
 @sql.Table(name: "users")
 pub struct User {
@@ -129,7 +129,7 @@ You also get `User.update(u)` and `User.delete(id)`. The `@sql.Table(name: ...)`
 
 Optional filters drop out when they are `None`:
 
-```blood
+```bd
 pub fn find_items(name: Option<str>, min_id: Option<i64>) -> Vec<Item> needs { sql.Db } fails { sql.Error } {
     let filter = sql.where_all([
         sql.opt(name, |n| sql.eq(sql.ident("name"), n)),
@@ -143,7 +143,7 @@ Other helpers: `ne`, `lt`, `le`, `gt`, `like`, `is_null`, `is_not_null`, `in_lis
 
 `sql.Update` builds an `UPDATE`. It refuses to run without a `WHERE` unless you call `allow_unbounded()`.
 
-```blood
+```bd
 let u = sql.Update.new("items")?
 u.set("name", sql.text("gamma"))?
 u.where_eq("id", sql.int(1))?
@@ -154,7 +154,7 @@ For partial updates from a request body, derive `sql.Patch` on a struct of `std.
 
 ## Migrations
 
-```blood
+```bd
 let migrations: Vec<sql.Migration> = [
     sql.Migration { version: 1, name: "create_notes", up: "CREATE TABLE notes(id INTEGER PRIMARY KEY, body TEXT NOT NULL)" },
     sql.Migration { version: 2, name: "seed_note", up: "INSERT INTO notes(body) VALUES('boot')" },
@@ -168,7 +168,7 @@ let applied = sql.migrate(migrations)?
 
 `sql.batch()` queues several queries and runs them in order with one call to the database layer. You must run or discard a batch; the compiler rejects code that drops one. On SQLite a batch isn't atomic, so if one query fails, earlier writes stay. Use `b.run_in(tx)` inside a transaction when it must be all or nothing.
 
-```blood
+```bd
 let id: i64 = 1
 let b = sql.batch()
 let ins = b.exec(sql"INSERT INTO items(id, name) VALUES($id, ${"alpha"})")

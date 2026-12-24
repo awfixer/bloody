@@ -6,7 +6,7 @@
 #   --blood BIN        Blood compiler binary (default: blood)
 #   --base REF         Base git commit or ref to compare against (required)
 #   --head REF         Head git commit or ref for diff selection (default: HEAD)
-#   --scope DIR        Restrict diff-selected .blood files to DIR (repeatable)
+#   --scope DIR        Restrict diff-selected .bd files to DIR (repeatable)
 #   --db-dir DIR       Directory for scratch K2 stores (default: temporary directory)
 #   --include-advice   Ratchet advice findings in addition to warnings (default: warnings only)
 #   --summary FILE     Write a compact Markdown summary to FILE
@@ -777,7 +777,7 @@ if [ $# -gt 0 ]; then
         check_safe_path "$p"
         case $p in
             *.bd) ;;
-            *) die "explicit target must be a .blood file: $raw" ;;
+            *) die "explicit target must be a .bd file: $raw" ;;
         esac
         [ -f "$p" ] || die "target file does not exist in checkout: $p"
         printf '%s\n' "$p" >> "$head_files"
@@ -860,7 +860,7 @@ else
         esac
     done < "$tmp/diff"
 
-    # Map added `dir/foo/<rel>.blood` files to their nearest ancestor `dir/foo.bd` when
+    # Map added `dir/foo/<rel>.bd` files to their nearest ancestor `dir/foo.bd` when
     # that file was deleted (`D*`), or modified/renamed (`M*`/`R*`) with at least one deleted
     # line. `M*`/`R*` candidates only include entries accepted into `head_files` and
     # `base_files`, keeping baseline credit conserved across the parent and its split children.
@@ -912,16 +912,16 @@ else
 fi
 
 if [ "$skipped_scope" -gt 0 ]; then
-    printf 'lint-ratchet: skipped %d .blood file(s) outside --scope\n' "$skipped_scope"
+    printf 'lint-ratchet: skipped %d .bd file(s) outside --scope\n' "$skipped_scope"
 fi
 if [ "$skipped_outside" -gt 0 ]; then
-    printf 'lint-ratchet: skipped %d .blood file(s) outside root workspace\n' "$skipped_outside"
+    printf 'lint-ratchet: skipped %d .bd file(s) outside root workspace\n' "$skipped_outside"
 fi
 if [ "$skipped_unloaded" -gt 0 ]; then
-    printf 'lint-ratchet: skipped %d unloaded/unclaimed/hidden .blood file(s)\n' "$skipped_unloaded"
+    printf 'lint-ratchet: skipped %d unloaded/unclaimed/hidden .bd file(s)\n' "$skipped_unloaded"
 fi
 if [ "$skipped_missing" -gt 0 ]; then
-    printf 'lint-ratchet: skipped %d .blood file(s) absent from checkout\n' "$skipped_missing"
+    printf 'lint-ratchet: skipped %d .bd file(s) absent from checkout\n' "$skipped_missing"
 fi
 
 sort -u -o "$head_files" "$head_files"
@@ -988,10 +988,10 @@ if [ "$n_head" -eq 0 ]; then
         printf '%s\n' "$empty_report" > "$tmp/empty.json"
         if [ -n "$emit_head_json" ]; then
             write_emit_json "$tmp/empty.json" "$emit_head_json"
-            printf 'lint-ratchet: emitted empty head report (0 in-workspace changed .blood files)\n' >&2
+            printf 'lint-ratchet: emitted empty head report (0 in-workspace changed .bd files)\n' >&2
         else
             write_emit_json "$tmp/empty.json" "$emit_base_json"
-            printf 'lint-ratchet: emitted empty base report (0 in-workspace changed .blood files)\n' >&2
+            printf 'lint-ratchet: emitted empty base report (0 in-workspace changed .bd files)\n' >&2
         fi
         exit 0
     fi
@@ -1001,10 +1001,10 @@ if [ "$n_head" -eq 0 ]; then
         validate_lint_json "$tmp/head.json" || die "--head-json is not a valid single lint report: $head_json_in"
         _hf_len=$(jq -sr '.[0].findings | length' "$tmp/head.json")
         if [ "$_hf_len" -gt 0 ]; then
-            die "--head-json contains $_hf_len finding(s) even though 0 in-workspace changed .blood files were selected"
+            die "--head-json contains $_hf_len finding(s) even though 0 in-workspace changed .bd files were selected"
         fi
     fi
-    msg="ok: lint ratchet clean vs $base_ref (0 in-workspace changed .blood files)"
+    msg="ok: lint ratchet clean vs $base_ref (0 in-workspace changed .bd files)"
     printf '%s\n' "$msg"
     {
         printf '### Lint ratchet\n'
@@ -1110,7 +1110,7 @@ if [ "$n_base" -gt 0 ] && [ -z "$emit_head_json" ] && [ -z "$emit_base_json" ] &
     if [ -n "$cur_head" ] && [ "$head_sha" = "$cur_head" ]; then
         # Force --untracked-files=all (overriding status.showUntrackedFiles=no), reject
         # --assume-unchanged (lowercase) and any --skip-worktree (S) path except absent apps/*
-        # entries mirrored by omit_apps, and reject ignored .blood / blood-lint.json files so
+        # entries mirrored by omit_apps, and reject ignored .bd / blood-lint.json files so
         # the detached worktree matches the live package closure identically.
         if wt_status=$(git status --porcelain --untracked-files=all 2>/dev/null) && [ -z "$wt_status" ]; then
             if git -c core.quotePath=false ls-files -v > "$tmp/ls-files" 2>/dev/null; then

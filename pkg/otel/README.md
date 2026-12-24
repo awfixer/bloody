@@ -26,7 +26,7 @@ Zero `unsafe`, zero C FFI; builds on `std`, `pkg/proto`, and `pkg/http`.
 
 ## Quick start
 
-```blood
+```bd
 let res: otel.Resource = otel.Resource.with_service_name("checkout-api")
 let tracer: otel.Tracer = otel.Tracer.new(otel.TracerConfig {
     scope: otel.Scope.new("checkout.http", "1.0.0"),

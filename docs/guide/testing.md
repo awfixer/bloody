@@ -2,8 +2,8 @@
 
 ## Tests and assertions
 
-```blood
-test "greets" { assert greet("blood") == "hello, blood" }
+```bd
+test "greets" { assert greet("world") == "hello, world" }
 test "rt" (seed: u64) { provide { std.sys.MemFs } { assert round_trip()? == "hi" } }
 ```
 
@@ -44,7 +44,7 @@ No matching test exits `2`.
 
 ## `pkg/verify`
 
-```blood
+```bd
 test "zigzag" {
     verify.property(seed: 494, trials: 200) { mut t =>
         let bits = t.draw<u64>()

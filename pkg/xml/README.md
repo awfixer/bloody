@@ -3,7 +3,7 @@
 A bounded, incremental XML 1.0 token scanner with qualified-name attributes, entity decoding and
 escaping. Pure Bloody (`caps: []`), no FFI, no I/O, and no external entity loading.
 
-```blood
+```bd
 let s = xml.Scanner.new()
 s.push(part)
 s.finish()

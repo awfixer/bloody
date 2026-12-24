@@ -4,7 +4,7 @@ Each `.bd` file belongs to one package. `namespace a.b` runs to the next `namesp
 
 ## Definitions & visibility
 `pub` exports an item or field. `priv` hides an item; on a field it stops other packages building the struct or writing the field.
-```blood
+```bd
 namespace shop.cart
 pub struct Line { sku: str, qty: u64 = 1 }
 @derive(Copy, Eq) pub enum Status { Open, Paid { at: u64 } }
@@ -24,7 +24,7 @@ A `T.f` that takes a `T` first is a method. Constructors: `T.new`, `T.from_*`, `
 `if x is .Some(v)`, `k is .A | .B`, `let .Some(v) = x else { return }`, `match x { .Some(v) if v > 0 => v, .Some(_) => 0, .None => 0 }`. `match` is exhaustive; `Row { a, .. }` skips the rest; no range/slice patterns; guards only read. `is` binds tighter than `??`.
 
 ## Loops
-```blood
+```bd
 for i in 0..n { }     // or 1..=n
 for x in xs { }       // borrow
 for x in mut xs { }   // edit in place

@@ -17,7 +17,7 @@ Works in VS Code, Cursor, Windsurf, and VSCodium.
 ```sh
 cd editors/textmate
 bunx @vscode/vsce package
-code --install-extension blood-0.1.0.vsix
+code --install-extension bloody-0.1.0.vsix
 ```
 
 Substitute `cursor`, `windsurf`, or `codium` for `code` as needed.
@@ -25,7 +25,7 @@ Substitute `cursor`, `windsurf`, or `codium` for `code` as needed.
 ### Local symlink (development)
 
 ```sh
-ln -s "$(pwd)/editors/textmate" ~/.vscode/extensions/blood
+ln -s "$(pwd)/editors/textmate" ~/.vscode/extensions/bloody
 ```
 
 Reload the editor window after creating the symlink.

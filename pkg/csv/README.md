@@ -11,7 +11,7 @@ and a table of offsets; `field(i)` returns a view. Check `i < rec.len()` if you 
 distinguish a missing column from an empty one. `raw()` includes delimiters and outer quotes
 but excludes the record terminator. Only a successful pull replaces the previous record.
 
-```blood
+```bd
 let opts = csv.Options.rfc4180()
 let cur = csv.Cursor.new(csv.bom_len(data), 1)
 let rec = csv.OwnedRecord.new()
@@ -31,7 +31,7 @@ A split `""`, split CRLF, or newline inside quotes needs no special handling by 
 Drain after each `feed`, call `finish` once, then drain the last unterminated record. This
 example also skips whole comment lines. Omit `skip_comments` for ordinary CSV.
 
-```blood
+```bd
 let r = csv.StreamReader.new(csv.Options { delimiter: ';', strict_quotes: true })
 let rec = csv.OwnedRecord.new()
 for chunk in chunks {
@@ -80,7 +80,7 @@ without allocating field strings. `FieldSpan.slice(data)` excludes outer quotes 
 empty view for invalid bounds. For `Quoting.Escaped`, use `unescape_into` or `unescape_to_slice`
 to collapse doubled quotes. Pass the latter at least as much space as the raw field.
 
-```blood
+```bd
 let spans: Vec<csv.FieldSpan> = []
 let cur = csv.Cursor.new(0, 1)
 while cur.next_row(data, opts, mut spans)? is .Some(row) {

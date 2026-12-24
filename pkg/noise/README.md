@@ -6,7 +6,7 @@ test wrappers) and return analytic spatial derivatives alongside values, so fiel
 warped and chained without
 finite differences.
 
-```blood
+```bd
 let n = noise.Noise { seed: 17 }
 let p = n.perlin3(x, y, z)          // p.value, p.gradient (dx, dy, dz)
 let c = n.worley2(x, y)             // c.f1, c.f2, c.f2_minus_f1 (each a Sample)

@@ -30,13 +30,13 @@ fail=0
 checked=0
 for f in "$here"/*.bd; do
     if [ -L "$f" ]; then
-        name=$(basename -- "$f" .blood) || exit 1
+        name=$(basename -- "$f" .bd) || exit 1
         printf 'FAIL %s: fixture must not be a symlink\n' "$name"
         fail=1
         continue
     fi
     [ -f "$f" ] || continue
-    name=$(basename -- "$f" .blood) || exit 1
+    name=$(basename -- "$f" .bd) || exit 1
     checked=$((checked + 1))
     kind=$(sed -n '1s/.*: \([a-z0-9_][a-z0-9_]*\)\.$/\1/p' "$f")
     if [ -z "$kind" ]; then

@@ -119,7 +119,7 @@ blood_swift: line 0: the `appletvos` SDK is not available to xcrun: xcrun: error
 
 Write the public Bloody surface once, with no `@repr`, no `.binding` file, and no `@export` shim:
 
-```blood
+```bd
 @derive(Copy, Eq, abi.Swift)
 pub struct Point { x: f64, y: f64 }
 

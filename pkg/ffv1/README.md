@@ -5,7 +5,7 @@ to a workspace package. The container supplies the frame size, configuration
 record (Matroska `CodecPrivate`), and complete packets. It owns timestamps and
 seeking.
 
-```blood
+```bd
 fn read_frame(width: u64, height: u64, config: [u8], packet: [u8]) -> Vec<u8> fails { ffv1.Error } {
     let size = ffv1.Size { width, height }
     let decoder = ffv1.Decoder.new(size, config)?

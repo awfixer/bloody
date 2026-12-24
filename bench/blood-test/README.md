@@ -28,19 +28,19 @@ benchmark suite. Strict POSIX `sh` + `awk` + `jq` (zero Python; prefers a single
 | Case | Package | Prime | What it measures |
 |---|---|---|---|
 | `toml-cold-noload` | `pkg/toml` (pure) | none | Cold compile + run from fresh DB |
-| `toml-cold-load` | `pkg/toml` (pure) | `blood load .` | Cold compile + run after load |
+| `toml-cold-load` | `pkg/toml` (pure) | `bdc load .` | Cold compile + run after load |
 | `toml-warm` | `pkg/toml` (pure) | `load` + `test` | Full-run verdict replay (`executed == 0`) |
 | `toml-edit-1` | `pkg/toml` (pure) | `load` + `test -k` | Single-line filtered test-source edit (`executed == 1`) |
 | `toml-edit-ws` | `pkg/toml` (pure) | `load` + `test -k` | Top-of-file comment edit after `namespace` (`executed == 0`) |
 | `bwc-cold-noload` | `apps/bwc` (mixed) | none | Cold mixed pure + host-effectful run |
 | `bwc-warm-noload` | `apps/bwc` (mixed) | `bdc test` | Repeat mixed run without prior load (tracks read-only cache cliff) |
-| `bwc-cold-load` | `apps/bwc` (mixed) | `blood load .` | Cold mixed run after load |
+| `bwc-cold-load` | `apps/bwc` (mixed) | `bdc load .` | Cold mixed run after load |
 | `bwc-warm-load` | `apps/bwc` (mixed) | `load` + `test` | Repeat mixed run after load |
 | `bwc-edit-1` | `apps/bwc` (mixed) | `load` + `test -k` | Single-line filtered test-source edit in mixed app |
 | `bsed-cold` / `bsed-warm` / `bsed-edit-1` | `apps/bsed` + `pkg/regex` + `pkg/verify` | `load` (+ `test`) | Multi-package workspace (catches cohort shattering) |
 | `bjq-cold` / `bjq-warm` / `bjq-edit-1` | `apps/bjq` + `pkg/regex` + `pkg/verify` | `load` (+ `test`) | Larger multi-package workspace (`--profile full`) |
 | `batch-12-cold` | `batch12` (synthetic 12-file pure) | none | Cold compile + run from fresh DB, no prior load (`cold-noload`; via `--cases`) |
-| `batch-12-warm` | `batch12` (synthetic 12-file pure) | `load` + `test` | Full-run verdict replay after `blood load .` (`warm-load`, `executed == 0`; via `--cases`) |
+| `batch-12-warm` | `batch12` (synthetic 12-file pure) | `load` + `test` | Full-run verdict replay after `bdc load .` (`warm-load`, `executed == 0`; via `--cases`) |
 | `batch-12-edit-1` | `batch12` (synthetic 12-file pure) | `load` + `test -k` | Single-line filtered test-source edit (`executed == 1`; via `--cases`) |
 | `self-edit-build` | `blood-compiler` (staged repo) | `load --stage-only .` + `build --dev` | Repeated 1-line semantic delta rebuild of `compiler/drive/cli.bd` (`blood.drive.main`; skipped if absent; all `counts` keys `null`; via `--cases`) |
 | `rivals` (`--rivals`) | Matched 51-test pure LCG | per row | Cold, warm, and filtered 1-line test-source edit vs `cargo`, `go`, `zig`, `bun` |
@@ -57,7 +57,7 @@ times reflect the project build (matching prebuilt std in Bloody, Rust, and Zig)
 parsed from `go test -json` (`Cached: true`) and reported as cached rather than executed. Cargo runs
 `--lib --offline` (skipping doctests) with default concurrency unless `--cargo-jobs N` is passed.
 Bloody runs both raw (`warm`/`edit`, primed with one ordinary `bdc test`) and `postload`
-(`warm-postload`/`edit-postload`, primed with `blood load .` + `bdc test`) side by side.
+(`warm-postload`/`edit-postload`, primed with `bdc load .` + `bdc test`) side by side.
 
 ## Usage
 

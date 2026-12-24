@@ -12,7 +12,7 @@
 
 Roots (`main`, tests) wire `provide { L } { .. }`, and `main` leaves what it provides itself out of its `needs`. Helpers need authority for host services (`service_wiring`).
 
-```blood
+```bd
 test "clock" {
     provide { std.sys.Clock.Fixed } { assert std.sys.Clock.now() == 0 }
 }
@@ -24,7 +24,7 @@ test "clock" {
 
 ## Failures, `?`, `??`, try/catch
 
-```blood
+```bd
 @derive(Copy, Show) struct TooBig { n: u64 }
 
 fn checked(n: u64) -> u64 fails { TooBig } {
@@ -50,7 +50,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
 
 ## defer and errdefer
 
-```blood
+```bd
 fn write_line(path: str, line: str) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
     let fd: std.os.Fd = std.sys.Fs.open(path, std.sys.OpenHow.Truncate)?
     defer std.sys.Fs.close_quiet(move fd)

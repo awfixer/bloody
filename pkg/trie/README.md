@@ -4,7 +4,7 @@ Arena-backed adaptive compressed radix/Patricia tries (`RadixMap<V>`, `RadixSet`
 
 ## Example
 
-```blood
+```bd
 let routes: trie.RadixMap<str> = trie.RadixMap.new()
 routes.insert_str("/api/v1/", "v1-default")
 routes.insert_str("/api/v1/users/", "users-service")

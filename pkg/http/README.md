@@ -13,7 +13,7 @@ Run `bdc pkg add http`, paste the lines it prints into the `deps` and `grants` l
 
 This program prints a GitHub repository's star count, and its test runs the same code without the network:
 
-```blood
+```bd
 namespace app
 
 @derive(std.Json)
@@ -43,7 +43,7 @@ test "a repository is read from the response" {
 
 Timeouts and size limits belong to the request. To send single requests without a task pool, provide `ClientFetch` instead of `http.Client.Host`:
 
-```blood
+```bd
 namespace app
 
 pub fn main() fails { http.ClientError, std.sys.IoError } {
@@ -68,7 +68,7 @@ pub fn main() fails { http.ClientError, std.sys.IoError } {
 
 Write the API as a `service`. `@derive(http.Api)` generates its router and a typed client, and a layer answers the calls. This program keeps notes in memory:
 
-```blood
+```bd
 namespace app
 
 @derive(std.Json, Eq, Show)
@@ -132,7 +132,7 @@ test "a new note can be read back" {
 
 To stop cleanly on Ctrl-C or when a container is stopped, let `main` watch for the signals. Open requests then get up to 5 seconds to finish (`drain_ms` in `ServeOptions`). When the task scope around a server is cancelled, for example by `with_timeout`, the server ends at once. `http.listen` takes connections from this machine only, so in a container write `http.listen_on(http.ANY_ADDR, 8080)?`:
 
-```blood
+```bd
 pub fn main() fails { std.sys.IoError, http.RouteConflict } {
     provide { std.sys.Host, NotesInMemory, Notes.App } {
         let listener = http.listen(8080)?
@@ -146,7 +146,7 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict } {
 
 To read requests and build responses yourself, write an `http.App` layer. `routes` gives each path a number, and `handle` answers it:
 
-```blood
+```bd
 layer Hello: http.App {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/", 0)?

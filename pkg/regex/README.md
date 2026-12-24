@@ -4,7 +4,7 @@ A pure Bloody regular expression engine. It needs no capabilities or FFI. A spli
 compiled once into a `Scanner` (a pattern it can't compile fails `regex.Refused`) and then
 scanned without allocating:
 
-```blood
+```bd
 fn word_scanner() -> regex.Scanner fails { regex.Refused } {
     let word = regex.pattern("\\s+|\\p{L}+|[\\s\\S]", regex.ascii())?
     regex.scanner(word)

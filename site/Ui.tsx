@@ -208,7 +208,7 @@ function inkLuma(ink: string): number {
   return 0.2126 * Number(m[0]) + 0.7152 * Number(m[1]) + 0.0722 * Number(m[2])
 }
 
-// Parse the authoritative active column (0..7) and step/play state straight from Blood's frame.
+// Parse the authoritative active column (0..7) and step/play state straight from Bloody's frame.
 function readStepFromFrame(runs: Array<{text: string; ink: string}>): number {
   const seen = new Uint8Array(8)
   let found = 0, max = -1, best = -1, sum = 0
@@ -238,7 +238,7 @@ function readBpmFromFrame(runs: Array<{text: string}>): number | null {
   return null
 }
 
-// The web host projects Blood's hit rectangles onto real buttons. Their click,
+// The web host projects Bloody's hit rectangles onto real buttons. Their click,
 // focus and keyboard actions go back to the same surface, including on touch.
 function Live({near, active, platform, logicalW, failed, fail, mark}: {
   near: boolean, active: boolean, platform: Platform, logicalW: number,
@@ -314,7 +314,7 @@ function Live({near, active, platform, logicalW, failed, fail, mark}: {
         sync(frame, false)
         ready(true)
 
-        // Read authoritative pattern & transport state directly from Blood's semantic controls.
+        // Read authoritative pattern & transport state directly from Bloody's semantic controls.
         const ctrls = frame.controls as Array<{id: bigint; name: string; flags: number}>
         let playCtrl: {name: string; flags: number} | undefined
         let curBeat = -1
@@ -392,7 +392,7 @@ function Live({near, active, platform, logicalW, failed, fail, mark}: {
           }
         }
 
-        // Fire step audio only when Blood advances to a new column (never while the song plays,
+        // Fire step audio only when Bloody advances to a new column (never while the song plays,
         // right on resume, or on the tap that starts playback, which already ticks).
         if (!justResumed && gotGrid === 32 && nowPlaying && prevPlaying && !songActive && curStep >= 0 && curStep !== prevStep) {
           if (armed.current) {
@@ -495,17 +495,17 @@ function Live({near, active, platform, logicalW, failed, fail, mark}: {
     if (active) return resume.current?.()
   }, [active, app, failed])
 
-  // Switch the window chrome drawn inside Blood on tab change.
+  // Switch the window chrome drawn inside Bloody on tab change.
   useLayoutEffect(() => {
     if (app && !failed && active) dispatch.current?.(EV.hotkey, 0, windowHotkey(platform), 0)
   }, [app, failed, active, platform])
 
-  // Resize the live Blood surface when crossing the 440 px breakpoint.
+  // Resize the live Bloody surface when crossing the 440 px breakpoint.
   useLayoutEffect(() => {
     if (app && !failed && active) dispatch.current?.(EV.resize, 0, logicalW * 16, H * 16)
   }, [app, failed, active, logicalW])
 
-  // Push kawaii theme flag directly into the Blood app.
+  // Push kawaii theme flag directly into the Bloody app.
   useEffect(() => {
     if (!app || failed) return
     return subscribeKawaii(on => {
@@ -610,7 +610,7 @@ export function Ui() {
   return <section className="bs-band" id="ui">
     <div className="bs-rail">
       <h2>native ui</h2>
-      <p>build native apps in Blood. the same code runs on macOS, Linux and in the browser.</p>
+      <p>build native apps in Bloody. the same code runs on macOS, Linux and in the browser.</p>
       <a className="bs-rail-link" href="https://github.com/anomalyco/blood/tree/HEAD/pkg/ui">pkg/ui <OutArrow/></a>
     </div>
     <div className="bs-body bs-explain" data-failed={failed ? "" : undefined}>

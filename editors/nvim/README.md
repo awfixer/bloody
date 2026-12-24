@@ -1,6 +1,6 @@
 # Bloody for Neovim
 
-Filetype detection (`.bd` -> `blood`) for Neovim 0.10+, and setup instructions for Tree-sitter highlighting, which needs Neovim 0.11+.
+Filetype detection (`.bd` -> `bloody`) for Neovim 0.10+, and setup instructions for Tree-sitter highlighting, which needs Neovim 0.11+.
 
 Language server configuration (`bdc lsp`) is planned for a follow-up release; this directory provides filetype detection and syntax setup only.
 
@@ -10,7 +10,7 @@ Language server configuration (`bdc lsp`) is planned for a follow-up release; th
 
 ```lua
 {
-  dir = "/path/to/blood/editors/nvim",
+  dir = "/path/to/bloody/editors/nvim",
   name = "bloody.nvim",
 }
 ```
@@ -19,7 +19,7 @@ Language server configuration (`bdc lsp`) is planned for a follow-up release; th
 
 ```lua
 {
-  "anomalyco/blood",
+  "awfixer/bloody",
   rtp = "editors/nvim",
 }
 ```
@@ -49,9 +49,9 @@ vim.api.nvim_create_autocmd("FileType", {
 
 Neovim 0.10 can't load this parser: it uses Tree-sitter ABI 15, and 0.10 reads only 13 and 14.
 
-Register `https://github.com/anomalyco/tree-sitter-blood` with `nvim-treesitter` — that mirror repository holds the pre-generated `src/parser.c` alongside `src/scanner.c` and `queries/`. (If you point at a local `editors/tree-sitter/` checkout instead, `src/parser.c` is gitignored and can be regenerated locally with `npx tree-sitter generate`.)
+Generate the parser locally in `editors/tree-sitter/` with `npx tree-sitter generate` (`src/parser.c` is gitignored), then point `nvim-treesitter` at that local checkout.
 
-Install the queries from `editors/tree-sitter/queries/` (or `queries/` in `tree-sitter-blood`):
+Install the queries from `editors/tree-sitter/queries/`:
 
 ```sh
 mkdir -p ~/.config/nvim/queries/bloody
@@ -67,7 +67,7 @@ vim.api.nvim_create_autocmd("User", {
   callback = function()
     require("nvim-treesitter.parsers").bloody = {
       install_info = {
-        url = "https://github.com/anomalyco/tree-sitter-blood",
+        url = "/path/to/bloody/editors/tree-sitter",
         queries = "queries",
       },
     }
@@ -81,7 +81,7 @@ vim.api.nvim_create_autocmd("User", {
 local parser_config = require("nvim-treesitter.parsers").get_parser_configs()
 parser_config.bloody = {
   install_info = {
-    url = "https://github.com/anomalyco/tree-sitter-blood",
+    url = "/path/to/bloody/editors/tree-sitter",
     files = { "src/parser.c", "src/scanner.c" },
     generate_requires_npm = false,
     requires_generate_from_grammar = false,
@@ -90,6 +90,6 @@ parser_config.bloody = {
 }
 ```
 
-To build from a local `editors/tree-sitter/` checkout, first run `npx tree-sitter generate` there and replace `url` with `path = "/path/to/blood/editors/tree-sitter"` (`main`) or `url = "/path/to/blood/editors/tree-sitter"` (`master`).
+To build from a local `editors/tree-sitter/` checkout, first run `npx tree-sitter generate` there and replace `url` with `path = "/path/to/bloody/editors/tree-sitter"` (`main`) or `url = "/path/to/bloody/editors/tree-sitter"` (`master`).
 
 Then run `:TSInstall bloody` inside Neovim.
