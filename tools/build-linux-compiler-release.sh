@@ -12,7 +12,8 @@
 # so its ELF requires no GLIBC symbol version newer than 2.27. Steps:
 #   - validate the AlmaLinux 8 glibc 2.28 sysroot and probe the wrapper's link path;
 #   - stage the compiler bootstrap closure via tools/stage-bootstrap-ws.sh
-#     (tools/bootstrap-members.txt) and build bloody.drive.main directly with the seed in Release (no --dev):
+#     (tools/bootstrap-members.txt) and build blood.drive.main directly with the seed in Release (no --dev;
+#     the staged view keeps the pinned seed's realm names; see tools/stage-bootstrap-ws.sh):
 #     LLVM -O3, x86-64-v3 (linux-x86_64) or generic (linux-arm64), no DT_RELR, BDC_OBJ_CACHE=0, BDC_JOBS (2), plus optional ThinLTO (and PGO on linux-x86_64);
 #   - build the sealed std-store with the new compiler (bdc build --std-store);
 #   - build Release bdev.main (bdc-dev) with the new compiler in a minimal workspace and separate
@@ -649,9 +650,14 @@ export BDC_CALLS=off BDC_STD_STORE=0 BDC_OBJ_CACHE=0
 export BDC_CC="$wrapper" BDC_JOBS="$jobs"
 # Disable direct ld.lld dispatch so a wrapper named 'clang' is never bypassed on non-LTO links (e.g. bdc-dev).
 export BDC_CPU="$target_cpu" BDC_NO_RELR=1 BDC_DIRECT_LD=0
+# Seed window: the pinned v0.0.21 seed binary still reads the BLOOD_* spellings, so mirror
+# every seed-facing knob for it while the produced compiler reads BDC_* (see MAPPING.md).
+export BLOOD_CALLS=off BLOOD_STD_STORE=0 BLOOD_OBJ_CACHE=0
+export BLOOD_CC="$wrapper" BLOOD_JOBS="$jobs"
+export BLOOD_CPU="$target_cpu" BLOOD_NO_RELR=1 BLOOD_DIRECT_LD=0
 if [ "$cross" = 1 ]; then
     # Keep host comptime on the BIR VM so the host compiler never invokes the cross BDC_CC wrapper for host code.
-    export BDC_COMPTIME_NATIVE=0
+    export BDC_COMPTIME_NATIVE=0 BLOOD_COMPTIME_NATIVE=0
 fi
 
 run_target() {
@@ -768,16 +774,17 @@ run_seed_build() {
     rm -f "$work/logs/cc-flags"/*
     (
         unset BDC_LTO BDC_NO_LTO BDC_PGO_GENERATE BDC_PGO_USE LLVM_PROFILE_FILE 2>/dev/null || true
-        if [ "$release_lto" = thin ]; then export BDC_LTO=thin; fi
+        unset BLOOD_LTO BLOOD_NO_LTO BLOOD_PGO_GENERATE BLOOD_PGO_USE 2>/dev/null || true
+        if [ "$release_lto" = thin ]; then export BDC_LTO=thin BLOOD_LTO=thin; fi
         case $_pgo_mode in
-            gen) export BDC_PGO_GENERATE="$_pgo_arg" ;;
-            use) export BDC_PGO_USE="$_pgo_arg" ;;
+            gen) export BDC_PGO_GENERATE="$_pgo_arg" BLOOD_PGO_GENERATE="$_pgo_arg" ;;
+            use) export BDC_PGO_USE="$_pgo_arg" BLOOD_PGO_USE="$_pgo_arg" ;;
             off) ;;
         esac
         if [ "$cross" = 1 ]; then
-            exec "$seed" --db "$work/db" build --target "$target_triple" bloody.drive.main -o "$_bin"
+            exec "$seed" --db "$work/db" build --target "$target_triple" blood.drive.main -o "$_bin"
         fi
-        exec "$seed" --db "$work/db" build bloody.drive.main -o "$_bin"
+        exec "$seed" --db "$work/db" build blood.drive.main -o "$_bin"
     ) > "$_log" 2>&1
 }
 
@@ -789,7 +796,7 @@ if [ "$release_pgo" = 1 ] && [ -n "$profdata_in" ]; then
 elif [ "$release_pgo" = 1 ]; then
     rm -rf "$work/profraw" "$work/train-db" "$work/bdc.profdata" "$work/bin/bdc-pgo-gen"
     mkdir -p "$work/profraw" || die "cannot create PGO profraw directory"
-    printf '%s\n' '  pgo-gen    seed builds instrumented Release bloody.drive.main'
+    printf '%s\n' '  pgo-gen    seed builds instrumented Release blood.drive.main'
     if ! run_seed_build "$work/logs/pgo-gen-build.log" "$work/bin/bdc-pgo-gen" gen "$work/profraw"; then
         tail -n 40 "$work/logs/pgo-gen-build.log" >&2
         die "seed PGO-generate bdc build failed (log: $work/logs/pgo-gen-build.log)"
@@ -846,7 +853,7 @@ if [ "$release_pgo" = 1 ]; then
         fi
     fi
 
-    printf '%s\n' '  build      seed builds PGO-optimized Release bloody.drive.main'
+    printf '%s\n' '  build      seed builds PGO-optimized Release blood.drive.main'
     if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/bdc" use "$work/bdc.profdata"; then
         tail -n 40 "$work/logs/compiler-build.log" >&2
         die "seed PGO-use bdc build failed (log: $work/logs/compiler-build.log)"
@@ -860,7 +867,7 @@ if [ "$release_pgo" = 1 ]; then
     # update when the compiler moves it to ~/.cache/bdc.
     rm -rf "$work/bin/bdc-pgo-gen" "$work/train-db" "$work/profraw" "$work/bdc.profdata" "$work/home/.cache/bloody/toolchain/pgo"
 else
-    printf '%s\n' '  build      seed builds Release bloody.drive.main'
+    printf '%s\n' '  build      seed builds Release blood.drive.main'
     if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/bdc" off ""; then
         tail -n 40 "$work/logs/compiler-build.log" >&2
         die "seed bdc build failed (log: $work/logs/compiler-build.log)"
