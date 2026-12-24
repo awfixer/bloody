@@ -1,14 +1,14 @@
-# Blood for VS Code
+# Bloody for VS Code
 
-Syntax highlighting (`source.blood`) and bracket/comment editing rules for the Blood programming language, backed by TextMate (`blood.tmLanguage.json`).
+Syntax highlighting (`source.bloody`) and bracket/comment editing rules for the Bloody programming language, backed by TextMate (`bloody.tmLanguage.json`).
 
 Works in VS Code, Cursor, Windsurf, and VSCodium.
 
 ## Features
 
-- TextMate syntax highlighting for `.blood` files (keywords, contextual concurrency expressions, raw identifiers, scalars, nested `${...}` interpolation, line-aligned `"""` block strings, `r"..."`/`r#"..."#` raw strings, `b"..."`/`c"..."` literals, `0b`/`0o`/`0x` integer literals, attributes, and `//`/`///` comments).
+- TextMate syntax highlighting for `.bd` files (keywords, contextual concurrency expressions, raw identifiers, scalars, nested `${...}` interpolation, line-aligned `"""` block strings, `r"..."`/`r#"..."#` raw strings, `b"..."`/`c"..."` literals, `0b`/`0o`/`0x` integer literals, attributes, and `//`/`///` comments).
 - Auto-closing brackets and quotes, `//` line-comment toggling, and brace indentation rules.
-- Language server support (`blood lsp`) is planned for a follow-up release; this package provides syntax highlighting only.
+- Language server support (`bdc lsp`) is planned for a follow-up release; this package provides syntax highlighting only.
 
 ## Install
 
@@ -32,7 +32,7 @@ Reload the editor window after creating the symlink.
 
 ### Using the grammar elsewhere (Shiki, etc.)
 
-`blood.tmLanguage.json` is a standalone TextMate grammar with scope `source.blood` and can be loaded directly into Shiki or any compatible highlighter.
+`bloody.tmLanguage.json` is a standalone TextMate grammar with scope `source.bloody` and can be loaded directly into Shiki or any compatible highlighter.
 
 ## License
 

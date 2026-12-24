@@ -1,6 +1,6 @@
 # jsonrpc
 
-Pure-Blood, zero-`unsafe`, zero-FFI, transport-independent JSON-RPC 2.0 implementation
+Pure-Bloody, zero-`unsafe`, zero-FFI, transport-independent JSON-RPC 2.0 implementation
 (`namespace jsonrpc`, `caps: []`, `deps: []`).
 
 ## Scope & Design
@@ -59,11 +59,11 @@ Pure-Blood, zero-`unsafe`, zero-FFI, transport-independent JSON-RPC 2.0 implemen
 ## Verification
 
 ```sh
-BLOOD_JOBS=2 blood --db /tmp/blood-jsonrpc-db load --stage-only .
-BLOOD_JOBS=2 blood --db /tmp/blood-jsonrpc-db check pkg/jsonrpc/
-BLOOD_JOBS=2 blood --db /tmp/blood-jsonrpc-db lint pkg/jsonrpc/
-BLOOD_JOBS=2 blood --db /tmp/blood-jsonrpc-db test pkg/jsonrpc/
-BLOOD_JOBS=2 blood --db /tmp/blood-jsonrpc-db test --release pkg/jsonrpc/
+BLOOD_JOBS=2 bdc --db /tmp/blood-jsonrpc-db load --stage-only .
+BLOOD_JOBS=2 bdc --db /tmp/blood-jsonrpc-db check pkg/jsonrpc/
+BLOOD_JOBS=2 bdc --db /tmp/blood-jsonrpc-db lint pkg/jsonrpc/
+BLOOD_JOBS=2 bdc --db /tmp/blood-jsonrpc-db test pkg/jsonrpc/
+BLOOD_JOBS=2 bdc --db /tmp/blood-jsonrpc-db test --release pkg/jsonrpc/
 ```
 
 ## Limitations

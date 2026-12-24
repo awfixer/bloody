@@ -42,7 +42,7 @@ pub struct Quad {
 
 ## Builds
 
-`blood build`:
+`bdc build`:
 - `PKG --emit cdylib --emit-header out.h -o libfoo.so`: hidden-runtime shared lib.
 - `PKG --emit staticlib --target ios-arm64 -o libfoo.a`: Apple arm64 (per slice), Linux x86-64/arm64 (glibc/musl; not Android).
 - `app.tick --dev --emit dylib --state-type app.State -o tick.dylib`: hot-reload for `--export-rt` host.
@@ -51,10 +51,10 @@ pub struct Quad {
 
 ## WebAssembly
 
-`blood build app.main --target wasm32-wasip1 -o app.wasm` (or `wasm32-unknown-unknown --emit cdylib`, `--export-memory`). Single-threaded (`Tasks.width() == 1`; `PoolTasks` runs inline). WASI: `std.sys.Stdio` only. SIMD128 on (`BLOOD_CPU=-mno-simd128` off). Wasm `ld_flags`: `--allow-undefined`, `--export-memory`, `-L<dir>` (`-pthread`, `-Wl,-rpath,<dir>` native-only; `wasm-ld` rejects); else `BLOOD_WASM_LD`.
+`bdc build app.main --target wasm32-wasip1 -o app.wasm` (or `wasm32-unknown-unknown --emit cdylib`, `--export-memory`). Single-threaded (`Tasks.width() == 1`; `PoolTasks` runs inline). WASI: `std.sys.Stdio` only. SIMD128 on (`BLOOD_CPU=-mno-simd128` off). Wasm `ld_flags`: `--allow-undefined`, `--export-memory`, `-L<dir>` (`-pthread`, `-Wl,-rpath,<dir>` native-only; `wasm-ld` rejects); else `BLOOD_WASM_LD`.
 
 - Imports: `extern service` + `ffi.symbols`; Wasm `common: Link { ld_flags: ["--allow-undefined"] }` needs its own package.
 - Buffers: `[T]`/`mut [T]` or `Option<Ptr<T>>`/`MutPtr` + `CSize`. JS: `u32` signed (`x >>> 0`), `u64` `BigInt`; rebuild views on `memory.grow`.
 - Scratch: `e.blood_alloc(n, 16) >>> 0` (0 fails), `e.blood_free(p, n)`; call `__wasm_call_ctors()` once if exported.
 
-See also: `blood guide std`, `blood map --sig 'abi.*'`.
+See also: `bdc guide std`, `bdc map --sig 'abi.*'`.

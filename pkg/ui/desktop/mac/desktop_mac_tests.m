@@ -832,7 +832,7 @@ static void test_shared_url_vectors_and_opener(void) {
         return openerResult;
     });
 
-    /* Kept in lockstep with `shared_valid_urls` in `pkg/ui/desktop/desktop_tests.blood`. */
+    /* Kept in lockstep with `shared_valid_urls` in `pkg/ui/desktop/desktop_tests.bd`. */
     const char *validUrls[] = {
         "https://example.com",
         "https://example.com/a?b=1",
@@ -867,7 +867,7 @@ static void test_shared_url_vectors_and_opener(void) {
 
     [opened removeAllObjects];
 
-    /* Kept in lockstep with `shared_invalid_urls` in `pkg/ui/desktop/desktop_tests.blood`. */
+    /* Kept in lockstep with `shared_invalid_urls` in `pkg/ui/desktop/desktop_tests.bd`. */
     const char *invalidUrls[] = {
         "",
         "   ",
@@ -1025,7 +1025,7 @@ static void test_dialogs_badge_and_shared_extension_vectors(void) {
     CHECK(blood_ui_desktop_open_files((const uint8_t *)"x", BLOOD_DESKTOP_MAX_INPUT_BYTES + 1u, NULL, 0, NULL, 0, NULL, 0, BLOOD_DESKTOP_OPEN_FILES, &tok, &len) == BLOOD_DESKTOP_ERR_INVALID_ARG,
           "open oversized title");
 
-    /* Kept in lockstep with `shared_valid_exts` / `shared_invalid_exts` in `desktop_tests.blood`. */
+    /* Kept in lockstep with `shared_valid_exts` / `shared_invalid_exts` in `desktop_tests.bd`. */
     const char *validExts[] = {
         "png",
         "PDF",

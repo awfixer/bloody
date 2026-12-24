@@ -1,12 +1,12 @@
 # blood-loc
 
-Code line counter written in Blood (in the style of `tokei`/`scc`) built over `pkg/walk` with `allow_ffi: true` (which declares Darwin's optional `getattrlistbulk` metadata path), with quiet
+Code line counter written in Bloody (in the style of `tokei`/`scc`) built over `pkg/walk` with `allow_ffi: true` (which declares Darwin's optional `getattrlistbulk` metadata path), with quiet
 `EPIPE` exit `0`.
 
 ## Build & run
 
 ```sh
-blood build blood_loc.main -o blood-loc
+bdc build blood_loc.main -o blood-loc
 blood-loc [OPTION]... [PATH]...
 ```
 

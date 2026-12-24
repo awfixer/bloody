@@ -4,14 +4,14 @@ Pure, zero-FFI ordered, device-independent render pass graph and external textur
 
 ## Key files
 
-- `package.blood` — package manifest
-- `contract.blood` — public `RenderPlan`, `Pass`, `PassId`, `Texture`, `Fence`, `PlanError`, and `LeaseTracker` API
-- `plan.blood` — slot binding, generation retirement, and lease-tracking internals
-- `plan_tests.blood` — unit tests
+- `package.bd` — package manifest
+- `contract.bd` — public `RenderPlan`, `Pass`, `PassId`, `Texture`, `Fence`, `PlanError`, and `LeaseTracker` API
+- `plan.bd` — slot binding, generation retirement, and lease-tracking internals
+- `plan_tests.bd` — unit tests
 
 ## Check & test
 
 ```sh
-blood check pkg/ui/render_plan/
-blood test pkg/ui/render_plan/
+bdc check pkg/ui/render_plan/
+bdc test pkg/ui/render_plan/
 ```

@@ -66,7 +66,7 @@ for (const reduced of [false, true]) {
   }
   verify(first)
   const [cx, , cw] = c.rect
-  // REGULAR_SWITCH in pkg/ui/kit/switch.blood: w=44, h=20, thumb_w=26, right pad=16, inset=2.
+  // REGULAR_SWITCH in pkg/ui/kit/switch.bd: w=44, h=20, thumb_w=26, right pad=16, inset=2.
   const thumbOffX = cx + cw - 16 - 44 + 2
   const thumbOnX = cx + cw - 16 - 2 - 26
   assert.equal(reorderThumbX(first), thumbOffX)

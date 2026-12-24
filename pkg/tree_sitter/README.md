@@ -51,7 +51,7 @@ fn parse_and_edit(table_bytes: [u8], old_src: [u8], new_src: [u8]) -> std.bytes.
 | Minimum-cost error recovery | Missing | Uses deterministic panic-mode fallback rather than full minimum-cost repair. |
 | Non-contiguous included ranges | Missing | Parses a single contiguous byte slice (`[u8]`). |
 | UTF-16 input | Missing | Expects UTF-8 byte slices. |
-| Bundled external scanners beyond JS | Missing | Only the pure-Blood JavaScript scanner is bundled; other grammars requiring external scanners return `false` from `parser_set_scanner`. |
+| Bundled external scanners beyond JS | Missing | Only the pure-Bloody JavaScript scanner is bundled; other grammars requiring external scanners return `false` from `parser_set_scanner`. |
 | Runtime grammar compilation | Missing | Grammars must be pre-extracted into `.bstb` v2 tables ahead of time. |
 
 ## Choosing between `pkg/tree_sitter` and `pkg/syntax`

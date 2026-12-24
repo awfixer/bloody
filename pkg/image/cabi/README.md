@@ -2,7 +2,7 @@
 
 Exported C and WebAssembly ABI entry points over [`pkg/image`](../) (`caps: []`, exported symbol prefix `img_*`).
 
-## Key exports (`abi.blood`)
+## Key exports (`abi.bd`)
 
 - `c_probe` — probe image metadata into a caller-supplied output slice
 - `c_normalize` — decode and normalize an image
@@ -11,6 +11,6 @@ Exported C and WebAssembly ABI entry points over [`pkg/image`](../) (`caps: []`,
 ## Tests
 
 ```sh
-blood check pkg/image/cabi/
-blood test pkg/image/cabi/
+bdc check pkg/image/cabi/
+bdc test pkg/image/cabi/
 ```

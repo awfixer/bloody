@@ -750,7 +750,7 @@ int32_t blood_pty_spawn(
         goto fail;
     }
 #else
-    /* Darwin lacks `pipe2`; `sys_spawn` in `pty.blood` holds `std.sys.WatchedSpawn.hold()`
+    /* Darwin lacks `pipe2`; `sys_spawn` in `pty.bd` holds `std.sys.WatchedSpawn.hold()`
      * across the entire `blood_pty_spawn` call so no concurrent `std.sys` or `pty` spawn can
      * inherit `master_fd` or `err_pipe` before `FD_CLOEXEC` is applied. */
     if (pipe(err_pipe) < 0) {

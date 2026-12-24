@@ -110,7 +110,7 @@ All notable changes to `bdu` are recorded here. The format follows
 
 ## 0.1.0 — 2026-12-10
 
-First public release: a fast, pure-Blood interactive and scriptable disk-usage analyzer (`0`
+First public release: a fast, pure-Bloody interactive and scriptable disk-usage analyzer (`0`
 `unsafe`, `0` `.copy()`, no C files in `apps/bdu/`).
 
 ### Added

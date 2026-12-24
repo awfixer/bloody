@@ -1,6 +1,6 @@
 # vt
 
-A pure-Blood VT500/xterm terminal emulator (`namespace vt`, `caps: []`, zero FFI, zero `unsafe`) that depends only on `std` and `ui.tokens`.
+A pure-Bloody VT500/xterm terminal emulator (`namespace vt`, `caps: []`, zero FFI, zero `unsafe`) that depends only on `std` and `ui.tokens`.
 
 It is kept separate from [`pkg/terminal`](../terminal/), the TUI client and host library, so headless tests and CLI binaries pay no emulator overhead and no FFI capability is granted to untrusted PTY byte streams. It is consumed by [`pkg/ui/terminal`](../ui/terminal/), which backs the [`apps/bterm`](../../apps/bterm/) application.
 

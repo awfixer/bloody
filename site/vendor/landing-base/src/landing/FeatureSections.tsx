@@ -503,7 +503,7 @@ const TOOL_TABS: [ToolTab, string][] = [["edit", "edit"], ["test", "test"], ["pr
 /** Each pane: the exact command, what it does in one plain line, then what it prints. */
 const TOOL_OUT: Record<ToolTab, { cmd: string; say: string; lines: { text: string; tone?: "hi" | "red" }[] }> = {
   edit: {
-    cmd: "$ blood edit pkg/csv/parse.blood",
+    cmd: "$ blood edit pkg/csv/parse.bd",
     say: "# rechecks only what your edit can change, not the whole project",
     lines: [
       { text: "staged   1 definition changed (parse_row)", tone: "hi" },
@@ -512,7 +512,7 @@ const TOOL_OUT: Record<ToolTab, { cmd: string; say: string; lines: { text: strin
     ],
   },
   test: {
-    cmd: "$ blood test parse_row",
+    cmd: "$ bdc test parse_row",
     say: "# runs only the tests that reach the code you changed",
     lines: [
       { text: "reached  3 tests from parse_row, 412 unaffected tests cached" },
@@ -521,7 +521,7 @@ const TOOL_OUT: Record<ToolTab, { cmd: string; say: string; lines: { text: strin
     ],
   },
   prove: {
-    cmd: "$ blood profile --prove pkg/csv/csv.blood",
+    cmd: "$ bdc profile --prove pkg/csv/csv.bd",
     say: "# shows which bounds and overflow checks were proved away, and what is left",
     lines: [
       { text: "proved   148 / 148 loop sites", tone: "red" },
@@ -530,7 +530,7 @@ const TOOL_OUT: Record<ToolTab, { cmd: string; say: string; lines: { text: strin
     ],
   },
   vs: {
-    cmd: "$ blood profile apps/bgrep --vs \"rg --no-config\" -- \"fn \" .",
+    cmd: "$ bdc profile apps/bgrep --vs \"rg --no-config\" -- \"fn \" .",
     say: "# races your program against a rival and checks both print the same output",
     lines: [
       { text: "schedule ABBA · 5 runs · output checksums equal" },

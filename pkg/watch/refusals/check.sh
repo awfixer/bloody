@@ -28,7 +28,7 @@ trap 'cleanup; trap - EXIT; exit 130' INT
 trap 'cleanup; trap - EXIT; exit 143' TERM
 fail=0
 checked=0
-for f in "$here"/*.blood; do
+for f in "$here"/*.bd; do
     if [ -L "$f" ]; then
         name=$(basename -- "$f" .blood) || exit 1
         printf 'FAIL %s: fixture must not be a symlink\n' "$name"
@@ -46,8 +46,8 @@ for f in "$here"/*.blood; do
     fi
     pkg="$tmp/$name"
     mkdir -p -- "$pkg" || exit 1
-    printf 'Package {\n    name: "watch"\n}\n' > "$pkg/package.blood" || exit 1
-    cp -- "$f" "$pkg/$name.blood" || exit 1
+    printf 'Package {\n    name: "watch"\n}\n' > "$pkg/package.bd" || exit 1
+    cp -- "$f" "$pkg/$name.bd" || exit 1
     rc=0
     out=$(cd -- "$pkg" && "$blood" --color never check 2>&1) || rc=$?
     if ! refusal_check_verdict "$name" "$rc" "$out" "$kind"; then

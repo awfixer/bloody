@@ -4,14 +4,14 @@ Pure, zero-FFI committed UTF-8 document shared by independent editor sessions (`
 
 ## Key files
 
-- `package.blood` — package manifest
-- `contract.blood` — public `Document`, `EditorSession`, `Selection`, `ByteSpan`, `Edge`, `Edit`, `EditDelta`, `HistoryLimit`, and `remap_span` API
-- `doc.blood` — committed splice storage and undo/redo replay internals
-- `doc_tests.blood` — unit tests
+- `package.bd` — package manifest
+- `contract.bd` — public `Document`, `EditorSession`, `Selection`, `ByteSpan`, `Edge`, `Edit`, `EditDelta`, `HistoryLimit`, and `remap_span` API
+- `doc.bd` — committed splice storage and undo/redo replay internals
+- `doc_tests.bd` — unit tests
 
 ## Check & test
 
 ```sh
-blood check pkg/ui/doc/
-blood test pkg/ui/doc/
+bdc check pkg/ui/doc/
+bdc test pkg/ui/doc/
 ```

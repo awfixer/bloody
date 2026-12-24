@@ -19,7 +19,7 @@ All notable changes to `bwc` are recorded here. The format follows
 
 ## 0.1.0 — 2026-12-10
 
-First public release: a streaming `wc` drop-in in pure Blood (`0` `unsafe`, `0` `.copy()`, no C
+First public release: a streaming `wc` drop-in in pure Bloody (`0` `unsafe`, `0` `.copy()`, no C
 files in `apps/bwc/`).
 
 ### Added

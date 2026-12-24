@@ -4,15 +4,15 @@ Pure, zero-FFI kernel for synchronous control lifetimes, displayed input routes,
 
 ## Key files
 
-- `package.blood` — package manifest
-- `contract.blood` — public contract types (`ControlRegistry`, `DisplayedLatch`, `Owner`, `Target`, `Right`, `Ticket`, `RouteTable`)
-- `authority.blood` — `Registry` and `Pipeline` state backing owner lifetimes and request tickets
-- `picking.blood` — region picking (`pick_region`, `pick_region_below`), control/field lookup, and `check_right`
-- `authority_tests.blood` — unit tests
+- `package.bd` — package manifest
+- `contract.bd` — public contract types (`ControlRegistry`, `DisplayedLatch`, `Owner`, `Target`, `Right`, `Ticket`, `RouteTable`)
+- `authority.bd` — `Registry` and `Pipeline` state backing owner lifetimes and request tickets
+- `picking.bd` — region picking (`pick_region`, `pick_region_below`), control/field lookup, and `check_right`
+- `authority_tests.bd` — unit tests
 
 ## Check & test
 
 ```sh
-blood check pkg/ui/authority/
-blood test pkg/ui/authority/
+bdc check pkg/ui/authority/
+bdc test pkg/ui/authority/
 ```

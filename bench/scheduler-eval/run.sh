@@ -95,10 +95,10 @@ fi
 compute_key() {
     printf 'here=%s\nblood=%s\n' "$here" "$blood_real"
     if [ -f "$blood_real" ]; then ls -Ln "$blood_real" 2>/dev/null || :; fi
-    for src in "$here"/runner/*.blood; do
+    for src in "$here"/runner/*.bd; do
         [ -f "$src" ] || continue
         case "$src" in
-            *_tests.blood) continue ;;
+            *_tests.bd) continue ;;
         esac
         printf '%s ' "$(basename -- "$src")"
         cksum < "$src"
@@ -125,8 +125,8 @@ if [ "$need_build" -eq 1 ]; then
     stage="$bin_dir/runner-src"
     rm -rf "$stage"
     mkdir -p "$stage"
-    cp "$here"/runner/*.blood "$stage/"
-    rm -f "$stage"/*_tests.blood
+    cp "$here"/runner/*.bd "$stage/"
+    rm -f "$stage"/*_tests.bd
     tmp_db=
     db=${BLOOD_DB:-}
     if [ -z "$db" ]; then

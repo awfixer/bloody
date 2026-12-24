@@ -1,13 +1,13 @@
 # Standard library
 
 > [!WARNING]
-> **`std.crypto` and Blood's BLAKE3 implementation in `std.hash` are early pre-alpha and unaudited. Do not use them in production.** Their APIs will change. See [`crypto/`](crypto/README.md).
+> **`std.crypto` and Bloody's BLAKE3 implementation in `std.hash` are early pre-alpha and unaudited. Do not use them in production.** Their APIs will change. See [`crypto/`](crypto/README.md).
 
-Blood's standard library (`std`). Run `blood map 'std.path.*' --docs` to list a namespace. For services such as `std.sys.Fs`, see [`blood guide effects`](../docs/guide/effects.md); for conventions, see the [style guide](../docs/blood-style.md).
+Bloody's standard library (`std`). Run `bdc map 'std.path.*' --docs` to list a namespace. For services such as `std.sys.Fs`, see [`bdc guide effects`](../docs/guide/effects.md); for conventions, see the [style guide](../docs/bloody-style.md).
 
 ## Layout
 
-Core types, facades, and single-file modules live at the root of `std/` (such as `vec.blood`, `map.blood`, `sort.blood`, `log.blood`, `mime.blood`, `slot_map.blood`, `soa.blood`, and `worklist.blood`), alongside focused subdirectories:
+Core types, facades, and single-file modules live at the root of `std/` (such as `vec.bd`, `map.bd`, `sort.bd`, `log.bd`, `mime.bd`, `slot_map.bd`, `soa.bd`, and `worklist.bd`), alongside focused subdirectories:
 
 | Area | Subdirectories |
 | --- | --- |
@@ -21,6 +21,6 @@ Core types, facades, and single-file modules live at the root of `std/` (such as
 ## Tests
 
 ```sh
-blood check std/
-blood test std/sort_tests.blood
+bdc check std/
+bdc test std/sort_tests.bd
 ```

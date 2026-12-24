@@ -1,9 +1,9 @@
 # http.tls
 
 > [!WARNING]
-> **Blood TLS in `http.tls` is early pre-alpha and unaudited. Do not use it in production.** APIs will change.
+> **Bloody TLS in `http.tls` is early pre-alpha and unaudited. Do not use it in production.** APIs will change.
 
-Pure-Blood client TLS provider (`http.tls.Live`) implementing `pkg/http`'s
+Pure-Bloody client TLS provider (`http.tls.Live`) implementing `pkg/http`'s
 `service http.Tls` over `pkg/tls/io` and `pkg/tls`.
 
 Callers using `service http.Tls` (such as `http.HttpStream`) that provide `http.TlsNone`
@@ -21,7 +21,7 @@ want TLS 1.3 provide `http.tls.Live` alongside the host (or simulated)
 - `std.sys.TlsRoots`
 
 The package declares the `caps` ceiling of its `http` dependency (see
-`package.blood`, with no `provide` sites of its own) and zero FFI: every OS interaction passes through
+`package.bd`, with no `provide` sites of its own) and zero FFI: every OS interaction passes through
 those explicit service requirements.
 
 ## Surface
@@ -80,7 +80,7 @@ package-private helpers.
 ## Verification
 
 ```sh
-blood check pkg/http/tls
-blood lint pkg/http/tls
-blood test pkg/http/tls/native_tls_tests.blood
+bdc check pkg/http/tls
+bdc lint pkg/http/tls
+bdc test pkg/http/tls/native_tls_tests.bd
 ```

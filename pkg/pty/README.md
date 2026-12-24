@@ -94,7 +94,7 @@ behind a structurally linear `Pty` handle.
   `setsid`, `TIOCSCTTY`, `TIOCSWINSZ`, `FD_CLOEXEC` error pipe, session-wide signaling). Downstream
   packages opt in with `Dep { name: "pty", allow_ffi: true }` and wire `pty.PtySys` alongside
   `std.os.Libc`.
-- **Windows:** pure-Blood ConPTY (`win_conpty.blood`) via `kernel32.dll` (overlapped
+- **Windows:** pure-Bloody ConPTY (`win_conpty.bd`) via `kernel32.dll` (overlapped
   `CreateNamedPipeW` 64 KiB input pipe, 256 KiB `CreatePipe` output pipe, `CreatePseudoConsole`,
   `PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE`, `CREATE_SUSPENDED` +
   `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` Job Object before `ResumeThread`). Explicit

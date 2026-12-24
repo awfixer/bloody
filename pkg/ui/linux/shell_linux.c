@@ -537,7 +537,7 @@ UI_LINUX_INTERNAL void shell_die(LinuxShell *s) {
     pthread_mutex_unlock(&s->mu);
 }
 
-// The HostEvent key code of a named key (pkg/ui/shell_core.blood's mac_key reads the same table):
+// The HostEvent key code of a named key (pkg/ui/shell_core.bd's mac_key reads the same table):
 // Tab 9, Enter 13, Escape 27, Backspace 127, Space 32, arrows 0xF700..0xF703, function keys
 // 0xF704..0xF70F (F1..F12), and navigation/edit keys 0xF728..0xF72D (Delete, Home, End, PageUp,
 // PageDown); 0 for any other key.
@@ -2722,7 +2722,7 @@ uint64_t blood_ui_clipboard_write(uint64_t host, const uint8_t *text, uint64_t l
 }
 #endif
 
-// Linux has no native caret map: pkg/ui/field_offsets.blood lays the line out in Blood
+// Linux has no native caret map: pkg/ui/field_offsets.bd lays the line out in Blood
 // over blood_ui_measure_text when this returns 0.
 uint64_t blood_ui_field_offsets(uint64_t host, const uint8_t *text, uint64_t len, float size,
                                 uint64_t face, const uint64_t *bytes, uint64_t count,

@@ -304,13 +304,13 @@ if ($HasBloodExe) {
         & $BloodExe load .
         if ($LASTEXITCODE -ne 0) { throw "blood load exe failed" }
         & $BloodExe check src/
-        if ($LASTEXITCODE -ne 0) { throw "blood check exe failed" }
+        if ($LASTEXITCODE -ne 0) { throw "bdc check exe failed" }
         & $BloodExe lint src/
-        if ($LASTEXITCODE -ne 0) { throw "blood lint exe failed" }
+        if ($LASTEXITCODE -ne 0) { throw "bdc lint exe failed" }
         $exeBuildArgs = @("build", "win_m1_exe.main", "-o", $exePath)
         if ($Target -ne $HostTarget) { $exeBuildArgs += @("--target", $Target) }
         & $BloodExe @exeBuildArgs
-        if ($LASTEXITCODE -ne 0) { throw "blood build win_m1_exe failed" }
+        if ($LASTEXITCODE -ne 0) { throw "bdc build win_m1_exe failed" }
     } finally { Pop-Location }
 
     Write-Host "==> Building win_m1_dll.dll + .lib + .h via native blood.exe ($Target, ZERO C shims)"
@@ -319,13 +319,13 @@ if ($HasBloodExe) {
         & $BloodExe load .
         if ($LASTEXITCODE -ne 0) { throw "blood load dll failed" }
         & $BloodExe check src/
-        if ($LASTEXITCODE -ne 0) { throw "blood check dll failed" }
+        if ($LASTEXITCODE -ne 0) { throw "bdc check dll failed" }
         & $BloodExe lint src/
-        if ($LASTEXITCODE -ne 0) { throw "blood lint dll failed" }
+        if ($LASTEXITCODE -ne 0) { throw "bdc lint dll failed" }
         $dllBuildArgs = @("build", "win_m1_dll", "--cdylib", "--emit-header", $hdrPath, "-o", $dllPath)
         if ($Target -ne $HostTarget) { $dllBuildArgs += @("--target", $Target) }
         & $BloodExe @dllBuildArgs
-        if ($LASTEXITCODE -ne 0) { throw "blood build win_m1_dll failed" }
+        if ($LASTEXITCODE -ne 0) { throw "bdc build win_m1_dll failed" }
     } finally { Pop-Location }
 } else {
     if ([string]::IsNullOrWhiteSpace($ExeIrDir)) {

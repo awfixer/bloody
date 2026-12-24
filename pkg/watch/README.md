@@ -1,20 +1,20 @@
 # watch
 
-The recursive filesystem watcher behind a live file index, in pure Blood with **zero C files on
+The recursive filesystem watcher behind a live file index, in pure Bloody with **zero C files on
 every OS**. Linux uses `inotify` + `epoll`, Windows uses `ReadDirectoryChangesExW` (with
 automatic per-root fallback to `ReadDirectoryChangesW`) + a private IOCP, and macOS uses
-`FSEvents` on a serial `dispatch` queue, all routed through `std/sys/pal/watch.blood` and
-`std/sys/pal/watch/{linux,linux_guard,windows,darwin}.blood` under
+`FSEvents` on a serial `dispatch` queue, all routed through `std/sys/pal/watch.bd` and
+`std/sys/pal/watch/{linux,linux_guard,windows,darwin}.bd` under
 `std.sys.Fs`.
 
 ## Architecture
 
-- **`std/sys/pal/watch.blood` and `std/sys/pal/watch/{linux,linux_guard,windows,darwin}.blood`**:
+- **`std/sys/pal/watch.bd` and `std/sys/pal/watch/{linux,linux_guard,windows,darwin}.bd`**:
   shared constants and types (including `LinuxWatch*` and `WinWatch*`) plus
-  `LinuxInotifySys`/`WinWatchSys` extern services live in `std/sys/pal/watch.blood`, while the
-  target-guarded primitives live in `linux.blood` + `linux_guard.blood` (Linux), `darwin.blood`
+  `LinuxInotifySys`/`WinWatchSys` extern services live in `std/sys/pal/watch.bd`, while the
+  target-guarded primitives live in `linux.bd` + `linux_guard.bd` (Linux), `darwin.bd`
   (macOS, including `DarwinWatchRecord`/`DarwinWatchHandles`/`DarwinWatchCtx`/`DarwinWatchSys`),
-  and `windows.blood` (Windows) — Linux (`inotify` + `epoll`), macOS
+  and `windows.bd` (Windows) — Linux (`inotify` + `epoll`), macOS
   (`CoreServices`/`CoreFoundation` resolved with `dlopen`/`dlsym`, so a shared library still
   links only `libSystem`: `FSEventStreamCreate`/`SetDispatchQueue`/`Start`/`FlushSync`/`Stop`/
   `Invalidate`/`Release`, `dispatch_queue_create`/`dispatch_sync_f`/`dispatch_release`,
@@ -24,7 +24,7 @@ automatic per-root fallback to `ReadDirectoryChangesW`) + a private IOCP, and ma
   `GetFinalPathNameByHandleW`, `CreateFileW`, `GetFileInformationByHandle`, `CloseHandle`,
   `GetLastError`) PAL plus 64B-aligned pinned `OVERLAPPED` + 63 KiB (`64512` B) notify cells
   (`std.rt.cell_alloc_aligned`).
-- **`pkg/watch/darwin.blood`**: O(1) root attach (one `FSEvents` stream per root, so a subtree
+- **`pkg/watch/darwin.bd`**: O(1) root attach (one `FSEvents` stream per root, so a subtree
   costs one subscription instead of a watch per directory), one pinned 4096-record ring per stream
   written by the framework's callback and drained on the calling thread (an ordinary 400–2000-file
   burst arrives whole), roots canonicalized with `F_GETPATH` on their own descriptor — the kernel
@@ -38,18 +38,18 @@ automatic per-root fallback to `ReadDirectoryChangesW`) + a private IOCP, and ma
   stream, which `FSEvents` never fills again once the directory moves. Teardown is zero-UAF:
   `FSEventStreamStop` → `Invalidate` → `Release` per stream, one `dispatch_sync_f` no-op as a
   barrier, then the rings are freed and the queue released.
-- **`pkg/watch/watch.blood`**: shared `Watch`, `Config`, monotonic non-reused `u32` root
+- **`pkg/watch/watch.bd`**: shared `Watch`, `Config`, monotonic non-reused `u32` root
   IDs, per-root `walk.Ignore`, last-event-wins `Coalescer`, overflow queue, deadline-exact
   `next_batch`, and backend dispatch.
-- **`pkg/watch/linux.blood`** + **`pkg/watch/slab.blood`**: `DirSlab` directory table of 16-byte
+- **`pkg/watch/linux.bd`** + **`pkg/watch/slab.bd`**: `DirSlab` directory table of 16-byte
   `DirRec` entries with an open-addressed `wd -> dir` index, an open-addressed `(parent, name) -> id`
   lookup table, and intrusive per-parent child lists for `O(|subtree|)` walks.
-- **`pkg/watch/windows.blood`**: O(1) root attach (one kernel handle per root), pure
+- **`pkg/watch/windows.bd`**: O(1) root attach (one kernel handle per root), pure
   `FILE_NOTIFY_EXTENDED_INFORMATION` / `FILE_NOTIFY_INFORMATION` parsers, UTF-16LE decoding with
   lone-surrogate replacement (`U+FFFD`), ancestor-prefix `walk.Ignore` pruning, parent-directory
   `MODIFIED` suppression, `:stream` ADS filtering, `STATUS_NOTIFY_ENUM_DIR` overflow recovery,
   root delete / silent root-rename handling, and zero-UAF `CancelIoEx` + IOCP drain teardown.
-- **`pkg/watch/cabi/ffi.blood`** (nested `watch.cabi` package): OS-agnostic C11 `@export` wire ABI (`blood_watch_*`), providing `std.os.Libc`, `std.sys.SystemFs`, and `std.sys.Clock.Live` (with `std.os.Libc` used by
+- **`pkg/watch/cabi/ffi.bd`** (nested `watch.cabi` package): OS-agnostic C11 `@export` wire ABI (`blood_watch_*`), providing `std.os.Libc`, `std.sys.SystemFs`, and `std.sys.Clock.Live` (with `std.os.Libc` used by
   `blood_watch_next` / `next_into`).
 
 ## API
@@ -81,12 +81,12 @@ while true {
 ## Tests
 
 ```sh
-blood check pkg/watch/ && blood lint pkg/watch/
-BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 blood test pkg/watch/
+bdc check pkg/watch/ && bdc lint pkg/watch/
+BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 bdc test pkg/watch/
 sh pkg/watch/refusals/check.sh path/to/blood  # each fixture must be refused, outside the checkout
 ```
 
-`refusals/` holds code `blood check` must refuse (unloaded here): reaching the PAL's private
+`refusals/` holds code `bdc check` must refuse (unloaded here): reaching the PAL's private
 `dlsym` wrapper or `DarwinWatchHandles` fields, forging or passing a raw `u64` for a
 `DarwinWatchCtx` or `WinWatchCell`, and stopping or freeing a stream or cell without `std.sys.Fs`.
 
@@ -103,5 +103,5 @@ void     blood_watch_close(uint64_t handle);  /* safe on 0 and on an already-clo
 ```
 
 Build as a shared library with:
-`blood build pkg/watch/cabi --cdylib -o libbloodwatch.so --emit-header blood_watch.h`
+`bdc build pkg/watch/cabi --cdylib -o libbloodwatch.so --emit-header blood_watch.h`
 (or `--target x86_64-pc-windows-msvc` for `blood_watch.dll`).

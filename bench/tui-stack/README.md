@@ -2,7 +2,7 @@
 
 Standalone POSIX `sh` + `awk` + `jq` + `perl` (`Time::HiRes`, zero Python, zero `eval`) benchmark
 runner for tracking compile time, incremental check latency, binary size, peak RSS, and runtime
-throughput of the Blood TUI stack (`apps/bfzf`) across Blood compiler
+throughput of the Bloody TUI stack (`apps/bfzf`) across Bloody compiler
 releases.
 
 ## Usage
@@ -35,7 +35,7 @@ sh bench/tui-stack/run.sh --blood /path/to/blood --apps bfzf --pin-core 0 --out 
   `steal_jiffies`, and `peak_rss_floor_bytes` (`/usr/bin/time` baseline on `true`). Custom
   `--out` paths are displayed as their basename in `--dry-run`, `--keep-work` prints only the
   scratch directory basename under `TMPDIR`, and failed command log tails redact workspace,
-  scratch, compiler, home, temp, and host strings. `blood --version` is read from stdout only and
+  scratch, compiler, home, temp, and host strings. `bdc --version` is read from stdout only and
   parsed strictly (`blood_version`, `blood_image` from the compiler image hash, `store_vintage`
   from the store format digest); `--blood-rev` and `--blood-image` are validated against
   `[A-Za-z0-9._:+=-]`, and `blood_rev` defaults to `null` unless supplied.

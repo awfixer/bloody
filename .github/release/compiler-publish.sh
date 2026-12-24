@@ -119,7 +119,7 @@ if [ "$target_sha" != "$base_sha" ]; then
   verify_commit_ancestor "$repo" "$target_sha" "$base_sha"
   pinned_ver=$(compiler_version_at_ref "$repo" "$target_sha")
   [ "$pinned_ver" = "$version" ] ||
-    die "compiler/ir/version.blood at $target_sha is '$pinned_ver', expected '$version'."
+    die "compiler/ir/version.bd at $target_sha is '$pinned_ver', expected '$version'."
 fi
 verify_workflows_match_main "$repo" "$target_sha"
 

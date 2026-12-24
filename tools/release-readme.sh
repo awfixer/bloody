@@ -9,7 +9,7 @@
 # that channel's manifest, https://anoma.ly/release/<tool>/cli/<channel>.json.
 #
 # The one-line description is the public `about` column of tools/win-release-targets.tsv, the row
-# the Windows release reads too, so a shipped README never scrapes apps/<tool>/package.blood's
+# the Windows release reads too, so a shipped README never scrapes apps/<tool>/package.bd's
 # `///` notes (build host paths, BLOOD_RT_SCRUB, internal directories stay in the checkout). A
 # tool with no row falls back to a clean generic line. The closing link is the tool's `homepage`
 # in .github/release/tools.json, the registry the release workflow reads, or

@@ -3508,7 +3508,7 @@ function makeMockWindow() {
 }
 
 // 28. render.js isSuppressedQuad matches own_clip/layer/style for focused textField marks and
-//     exact gpu_encode.blood focus-ring geometry across Canvas 2D, WebGPU quadPass, and hasOverlayQuads.
+//     exact gpu_encode.bd focus-ring geometry across Canvas 2D, WebGPU quadPass, and hasOverlayQuads.
 {
   const QUAD_SQUIRCLE = 1
   const QUAD_FROST = 16
@@ -5948,7 +5948,7 @@ function makeMockWindow() {
     return [Math.round(pr / pa * 255), Math.round(pg / pa * 255), Math.round(pb / pa * 255), Math.round(pa * 255)]
   }
 
-  // --- 30c. Shared banded frames mirroring gpu_abi_tests.blood:1388-1398 ---
+  // --- 30c. Shared banded frames mirroring gpu_abi_tests.bd:1388-1398 ---
   const BLACK = [0, 0, 0, 1]
   const BLUE = [0, 0, 1, 1]
   const RED = [255, 0, 0, 255]

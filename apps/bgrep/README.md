@@ -2,7 +2,7 @@
 
 bgrep searches files for lines that match a pattern. It walks directories, skips files your
 `.gitignore` excludes, and uses ripgrep's (`rg`) flags and output, including `--json`, so it
-can stand in for `rg` on the command line and in tools that call it. It is written in Blood.
+can stand in for `rg` on the command line and in tools that call it. It is written in Bloody.
 
 ```sh
 bgrep TODO                     # search the current directory

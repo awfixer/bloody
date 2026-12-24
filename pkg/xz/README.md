@@ -1,6 +1,6 @@
 # xz
 
-Pure-Blood, zero-`unsafe` XZ stream codec with no capabilities and no FFI.
+Pure-Bloody, zero-`unsafe` XZ stream codec with no capabilities and no FFI.
 
 ## Decoder
 
@@ -49,10 +49,10 @@ Encoder subset and bounds:
 
 ## Tests
 
-`pkg/xz/xz_tests.blood` embeds real XZ Utils 5.8.4 fixtures: empty and stored streams, CRC64/CRC32/None/SHA-256, compressed LZMA2, multi-chunk state continuation over 3 MB output, 3-block indexes, non-default `lc=0, lp=2, pb=1`, malformed/truncated/limit cases, encoder compression/fallback roundtrips across chunk boundaries and checks, dictionary-continuity and rep-distance/reset-after-stored-chunk tests, and a byte truncation plus single-bit-flip sweep. External verification also covered 70 KiB–3 MB raw/compressed/mixed streams, 46-block files, all checks, and `xz -t` / `xz -dc` on encoder output for repeated text, prose, binary runs, patterned/mixed data, chunk-boundary sizes, and random fallback.
+`pkg/xz/xz_tests.bd` embeds real XZ Utils 5.8.4 fixtures: empty and stored streams, CRC64/CRC32/None/SHA-256, compressed LZMA2, multi-chunk state continuation over 3 MB output, 3-block indexes, non-default `lc=0, lp=2, pb=1`, malformed/truncated/limit cases, encoder compression/fallback roundtrips across chunk boundaries and checks, dictionary-continuity and rep-distance/reset-after-stored-chunk tests, and a byte truncation plus single-bit-flip sweep. External verification also covered 70 KiB–3 MB raw/compressed/mixed streams, 46-block files, all checks, and `xz -t` / `xz -dc` on encoder output for repeated text, prose, binary runs, patterned/mixed data, chunk-boundary sizes, and random fallback.
 
 ```sh
-blood check pkg/xz/
-blood test pkg/xz/
-blood lint pkg/xz/
+bdc check pkg/xz/
+bdc test pkg/xz/
+bdc lint pkg/xz/
 ```

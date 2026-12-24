@@ -107,7 +107,7 @@ if [ -d "$ROOT/pkg/diff" ]; then
 else
     MEMBERS='"std", "pkg/verify", "pkg/bsqlite", "tools/bsqlite-trust/dst_pkg"'
 fi
-printf 'Workspace { members: [%s] }\n' "$MEMBERS" >"$WS/workspace.blood"
+printf 'Workspace { members: [%s] }\n' "$MEMBERS" >"$WS/workspace.bd"
 
 if [ -n "${OUT:-}" ]; then
     BIN=$(resolve_path "$OUT")

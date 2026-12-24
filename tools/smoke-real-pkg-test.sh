@@ -144,7 +144,7 @@ chmod +x "$fake_blood"
 
 fake_pkg=$tmp/fake-pkg
 mkdir -p "$fake_pkg"
-printf 'Package { name: "fake" src: "." }\n' > "$fake_pkg/package.blood"
+printf 'Package { name: "fake" src: "." }\n' > "$fake_pkg/package.bd"
 
 patched=$tmp/smoke-real-pkg-patched.sh
 sed "s|/usr/bin/time|$stub_time|g" "$script" > "$patched"

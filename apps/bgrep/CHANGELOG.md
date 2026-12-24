@@ -32,7 +32,7 @@
 
 ## 0.1.5 — 2026-12-10
 
-- `-z` compression and decompression in pure Blood (`gzip` and `zstd`), with no C dependency.
+- `-z` compression and decompression in pure Bloody (`gzip` and `zstd`), with no C dependency.
 - Unicode 16.0: every one of the 170 scripts recognised by `\p{Script=...}`.
 - Aho–Corasick multi-pattern search with leftmost-first semantics.
 - `--null-data` and `--path-separator` for NUL-delimited and platform-neutral output.

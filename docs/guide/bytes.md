@@ -33,4 +33,4 @@ One owner. 64-bit `buf<T>`: 24B `{ptr,len,cap}`; `str` 24B, up to 23B inline. Re
 ## Framing
 `Vec<u8>`/`Bytes`: `push_u{16,32,64}_{le,be}(x)`, `put_u{16,32,64}_{le,be}(at, x)` (only within `0..len()`, else `bounds_check`). Frame: `let at = out.len()`, `out.push_u32_be(0)`, payload, `out.put_u32_be(at, length)`. `b.consume(count)` drops a prefix and moves the tail to 0 (all of it: O(1)); subtract `count` from offsets and `Span`s you saved.
 
-See also: `blood guide std`, `blood guide effects`, `blood map --sig std/bytes.blood`
+See also: `bdc guide std`, `bdc guide effects`, `bdc map --sig std/bytes.bd`

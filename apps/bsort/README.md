@@ -1,6 +1,6 @@
 # bsort
 
-A Blood sort for C-locale text and binary records (declares `sysctl` via FFI in `package.blood` for memory-budget probing). Sort by fields or byte offsets,
+A Bloody sort for C-locale text and binary records (declares `sysctl` via FFI in `package.bd` for memory-budget probing). Sort by fields or byte offsets,
 compare numbers and versions, check order, merge sorted inputs, and sort files larger
 than memory. `-o` can name an input, including through a hard link or symlink.
 

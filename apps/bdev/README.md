@@ -1,11 +1,11 @@
 # bdev
 
-Pure-Blood developer utility replacing ad-hoc shell and PowerShell scripts for building, verifying, benchmarking, and releasing this repository on Linux, macOS, and Windows.
+Pure-Bloody developer utility replacing ad-hoc shell and PowerShell scripts for building, verifying, benchmarking, and releasing this repository on Linux, macOS, and Windows.
 
 ## Build and run
 
 ```sh
-blood build bdev.main -o target/bdev
+bdc build bdev.main -o target/bdev
 ./target/bdev --help
 ```
 
@@ -29,6 +29,6 @@ blood build bdev.main -o target/bdev
 ## Tests
 
 ```sh
-blood check apps/bdev/
-blood test apps/bdev/
+bdc check apps/bdev/
+bdc test apps/bdev/
 ```

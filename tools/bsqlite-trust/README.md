@@ -16,7 +16,7 @@ fuzz-only package exercising `bsqlite` without touching the host filesystem:
 
 ## Build
 
-Requirements on Linux: a Blood compiler with cdylib trap recovery
+Requirements on Linux: a Bloody compiler with cdylib trap recovery
 (`blood_cdylib_last_trap` / `blood_last_trap_code` / `blood_last_trap_msg`),
 `clang-23` (or `CLANG=clang`), and POSIX `awk`/`sed`.
 
@@ -30,14 +30,14 @@ tools/bsqlite-trust/build_fuzz.sh --target record|sql|image|wal_shm|all [--out-d
 
 The script stages a temporary workspace (`std`, `pkg/bsqlite`, and
 `tools/bsqlite-trust/fuzz_pkg`), runs
-`blood build bsqlite_fuzz --cdylib --emit-ir`, adds `sanitize_address` to the
+`bdc build bsqlite_fuzz --cdylib --emit-ir`, adds `sanitize_address` to the
 function attribute groups in every non-runtime IR shard with POSIX `awk`
 (keeping the single `*-rt.ll` runtime shard uninstrumented because its
 arena/trap glue `_longjmp`s out of recovered exports), compiles each shard once
 with `-fsanitize=fuzzer-no-link,address`, and links each requested C harness
 with `-fsanitize=fuzzer,address`. The build fails if any shard fails to compile,
 if the IR objects have no undefined `__sanitizer_cov_*` / `__asan_report_*`
-references, or if any built binary does not report a Blood trap in its
+references, or if any built binary does not report a Bloody trap in its
 self-test.
 
 `BLOOD` overrides the compiler; otherwise `blood` must be on `PATH`. `CLANG`,
@@ -65,7 +65,7 @@ comparison.
 ## Trap firewall and ASan notes
 
 Every `bsqlite_fuzz_*` entry point returns `1` on normal completion or `0` when
-a Blood trap unwinds the `@export` boundary (`BSQLITE_TRAP`). Each C harness
+a Bloody trap unwinds the `@export` boundary (`BSQLITE_TRAP`). Each C harness
 checks the return code and `blood_cdylib_last_trap()`, prints
 `BLOOD TRAP <code>: <msg>`, and raises `SIGILL` via `raise(SIGILL)` before
 `__builtin_trap()` so libFuzzer saves a crash artifact on both x86_64 and
@@ -74,7 +74,7 @@ invokes `bsqlite_fuzz_trap_probe(2)` during `LLVMFuzzerInitialize`; `build_fuzz.
 runs this check on every built binary.
 
 `__asan_default_options` sets `detect_leaks=0:abort_on_error=1:handle_segv=1`.
-Blood's cdylib parks its thread-local arena and bounded scratch across calls, so
+Bloody's cdylib parks its thread-local arena and bounded scratch across calls, so
 LeakSanitizer reports a constant exit-time leak even with zero decoder bugs.
 Keep `-rss_limit_mb` enabled to catch unbounded growth; pass
 `ASAN_OPTIONS=detect_leaks=1` when diagnosing a suspected heap leak. Every
@@ -82,7 +82,7 @@ database and statement handle is closed or finalized before returning so
 `std.hot` slot capacity is never exhausted across long runs.
 
 AddressSanitizer does not instrument the `*-rt.ll` runtime shard; bounds traps
-in Blood code remain the primary memory guard, with ASan covering every
+in Bloody code remain the primary memory guard, with ASan covering every
 non-runtime shard and the C harness.
 
 ## sqllogictest harness
@@ -151,7 +151,7 @@ Standalone simulation runner (`tools/bsqlite-trust/dst_pkg/`, package
 `std.sim.SimFs` without touching the host filesystem (except when writing
 sampled crashed disk dumps via `--dump-dir`):
 
-- **DST-2 (`dst_model.blood`)**: randomized multi-epoch crash and fault
+- **DST-2 (`dst_model.bd`)**: randomized multi-epoch crash and fault
   state-machine driven by `std.Tape`, `verify.SwarmMask`, `verify.ReachTracker`
   (22 `sometimes` sites), and `verify.ShrinkCursor`. Covers `INSERT`,
   `INSERT OR REPLACE`, `UPDATE`, `DELETE` (including 4.5 KiB overflow payloads),
@@ -169,7 +169,7 @@ sampled crashed disk dumps via `--dump-dir`):
   admission, while the full-table scan checks row parity with model history
   and stock `sqlite3` optionally cross-checks dumps on
   `--dump-dir`).
-- **DST-3 (`dst_linear.blood`)**: multi-connection deterministic concurrency
+- **DST-3 (`dst_linear.bd`)**: multi-connection deterministic concurrency
   suite (2–6 connections sharing one `SimDisk` with OFD byte-range locks,
   including 5+ simultaneous staggered readers to exercise WAL read-mark slot
   sharing on slots 1–4). Interleaves `BEGIN DEFERRED`/`IMMEDIATE`/`EXCLUSIVE`,
@@ -243,7 +243,7 @@ tools/bsqlite-trust/nightly.sh --profile nightly --slt-dir target/slt --out targ
 
 - `--repo DIR`: repository root (default: parent of `tools/bsqlite-trust`).
 - `--out DIR`: report directory (default: `./bsqlite-trust-report`; rejects an existing non-directory).
-- `--blood BIN`: Blood compiler binary (default: `$BLOOD` or `blood` on `PATH`).
+- `--blood BIN`: Bloody compiler binary (default: `$BLOOD` or `blood` on `PATH`).
 - `--lib PATH`: reuse a prebuilt `bsqlite` `libsqlite3` shared library instead of running `pkg/bsqlite/compat/build.sh`.
 - `--ref-lib PATH`: stock `libsqlite3` shared library for `diff_fuzz --mode ref` (auto-detected on standard Linux/macOS paths when omitted).
 - `--slt-dir DIR`: pre-fetched `sqllogictest` corpus directory; `--with-slt` fetches it into temporary scratch via `fetch_slt.sh` when omitted.

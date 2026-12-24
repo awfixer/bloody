@@ -1,11 +1,11 @@
 # bfd
 
-`bfd` is a fast, `fd`-compatible file finder written in Blood.
+`bfd` is a fast, `fd`-compatible file finder written in Bloody.
 
 ## Build
 
 ```sh
-blood build bfd.main -o bfd
+bdc build bfd.main -o bfd
 ```
 
 ## Usage
@@ -13,7 +13,7 @@ blood build bfd.main -o bfd
 ```sh
 bfd                       # every path under .
 bfd 'fn main' compiler    # literal pattern, one root
-bfd -e blood -t f         # files with a .blood extension
+bfd -e bdc -t f         # files with a .bd extension
 bfd -p 'std/sys/' -d 3    # path pattern, three levels down
 bfd -H -I -t f | sort     # hidden files, no ignore files
 bfd -S +1m -t f           # files of at least 1 MB
@@ -41,7 +41,7 @@ Traversal runs on `pkg/walk` with work-stealing workers (auto: `min(cpus, 32)`, 
 
 ## Caps and FFI
 
-`package.blood` declares dependencies on `regex`, `walk` with `allow_ffi: true`, and `git`. FFI symbols are `mkfifo` and `mknod`, declared for tests that create special-file kinds only. No C sources are compiled and the app uses no `unsafe`.
+`package.bd` declares dependencies on `regex`, `walk` with `allow_ffi: true`, and `git`. FFI symbols are `mkfifo` and `mknod`, declared for tests that create special-file kinds only. No C sources are compiled and the app uses no `unsafe`.
 
 ## Differences and limits
 

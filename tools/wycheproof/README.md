@@ -3,18 +3,18 @@
 > [!WARNING]
 > **This is a test harness for `std.crypto`, `std.hash`, and `pkg/tls`, which are early pre-alpha and not yet independently audited. Do not use them in production.** Passing test vectors does not constitute a security audit.
 
-Standalone pure-Blood verifier running pinned [C2SP/wycheproof](https://github.com/C2SP/wycheproof)
+Standalone pure-Bloody verifier running pinned [C2SP/wycheproof](https://github.com/C2SP/wycheproof)
 `testvectors_v1/*.json` suites against `std.crypto` and `pkg/tls`, plus the built-in official
 [BLAKE3-team/BLAKE3](https://github.com/BLAKE3-team/BLAKE3) `test_vectors/test_vectors.json` suite
-(`src/runners_blake3.blood`) against `std.hash`.
+(`src/runners_blake3.bd`) against `std.hash`.
 
-It sits outside the root bootstrap workspace (`Workspace { members: ["."] }`). Each of the 52 files in `src/manifest.blood` is pinned at commit
+It sits outside the root bootstrap workspace (`Workspace { members: ["."] }`). Each of the 52 files in `src/manifest.bd` is pinned at commit
 `cb2308fa39a7451e03405ef4796d62dc9924d82d` with its SHA-256 digest, `expected_tests`, and
 `expected_skipped`. The SHA-256 digest is verified before decoding; `numberOfTests`, observed test
 case count, and `expected_skipped` are verified after decoding and traversal. The embedded
 `blake3_test_vectors.json` suite is pinned at commit `ae3e8e6b3a5ae3190ca5d62820789b17886a0038`
 (SHA-256 `dcb91ea8accc77e6d6e632af7cdc1a99a9f3ae78cf648da595c7d064db32f624`) and runs automatically
-(both in `blood test` and in the CLI, selectable with `--suite blake3`; execution runs still require a non-empty `--vectors-dir`).
+(both in `bdc test` and in the CLI, selectable with `--suite blake3`; execution runs still require a non-empty `--vectors-dir`).
 
 ## Build, test, and run
 
@@ -28,15 +28,15 @@ cp -R std "$WORK/std"
 cp -R pkg/verify "$WORK/pkg/verify"
 cp -R pkg/tls "$WORK/pkg/tls"
 cp -R tools/wycheproof "$WORK/tools/wycheproof"
-printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/wycheproof"] }\n' > "$WORK/workspace.blood"
+printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/wycheproof"] }\n' > "$WORK/workspace.bd"
 
 (
   cd "$WORK"
   export BLOOD_STD_STORE=0
   blood load  --db .db .
-  blood check --db .db tools/wycheproof/
-  blood test  --db .db tools/wycheproof/
-  blood build --db .db wycheproof.main -o wycheproof
+  bdc check --db .db tools/wycheproof/
+  bdc test  --db .db tools/wycheproof/
+  bdc build --db .db wycheproof.main -o wycheproof
 )
 ```
 

@@ -1,6 +1,6 @@
 # bsed
 
-A POSIX and GNU `sed` in pure Blood: one program joined from every `-e`/`-f` source, line
+A POSIX and GNU `sed` in pure Bloody: one program joined from every `-e`/`-f` source, line
 addresses and ranges, the hold space, branches and labels, and in-place editing through a temporary
 target that is committed only on success. Ten whole-buffer fast plans run ahead of the
 instruction VM (`0` `unsafe`, no C files).
@@ -15,7 +15,7 @@ are rejected as unrecognized.
 `bsed` has no release archives yet. Build it from a checkout of this repository:
 
 ```sh
-blood build bsed.main -o bsed
+bdc build bsed.main -o bsed
 ./bsed --version
 ```
 

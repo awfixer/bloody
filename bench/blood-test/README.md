@@ -1,6 +1,6 @@
 # blood-test
 
-End-to-end `blood test` latency, peak RSS, per-phase breakdown, and optional head-to-head rival
+End-to-end `bdc test` latency, peak RSS, per-phase breakdown, and optional head-to-head rival
 benchmark suite. Strict POSIX `sh` + `awk` + `jq` (zero Python; prefers a single-process `perl` `Time::HiRes` `CLOCK_MONOTONIC` wrapper (also enforcing `--timeout` when `timeout`/`gtimeout` is absent), falling back to `date +%s%N`, failing fast if neither sub-second clock is present).
 
 ## Isolation & Methodology
@@ -8,7 +8,7 @@ benchmark suite. Strict POSIX `sh` + `awk` + `jq` (zero Python; prefers a single
 - **Clean staging:** Copies only committed `HEAD` files via `git archive HEAD` (uncommitted local edits are ignored; the staged commit SHA is recorded in `policy.corpus_commit`) into an isolated
   scratch directory under normalized `TMPDIR` (falling back to `tar` excluding `.blood`/`.git`/`target`
   when outside a git repo). Probe `.base` templates live outside the scanned workspace tree.
-- **Uninstrumented timing:** Timed `blood test` invocations run **without** `--self-profile` so
+- **Uninstrumented timing:** Timed `bdc test` invocations run **without** `--self-profile` so
   profiler overhead never skews wall clock. Peak RSS (`peak_rss_mib`) and per-phase durations
   (`phases_ms`) come from a separate untimed run. `phases_ms` always includes the six base keys
   `{check,emit,link,test_run,select,dispatch}` (`null` when absent), merged with every stage row
@@ -33,7 +33,7 @@ benchmark suite. Strict POSIX `sh` + `awk` + `jq` (zero Python; prefers a single
 | `toml-edit-1` | `pkg/toml` (pure) | `load` + `test -k` | Single-line filtered test-source edit (`executed == 1`) |
 | `toml-edit-ws` | `pkg/toml` (pure) | `load` + `test -k` | Top-of-file comment edit after `namespace` (`executed == 0`) |
 | `bwc-cold-noload` | `apps/bwc` (mixed) | none | Cold mixed pure + host-effectful run |
-| `bwc-warm-noload` | `apps/bwc` (mixed) | `blood test` | Repeat mixed run without prior load (tracks read-only cache cliff) |
+| `bwc-warm-noload` | `apps/bwc` (mixed) | `bdc test` | Repeat mixed run without prior load (tracks read-only cache cliff) |
 | `bwc-cold-load` | `apps/bwc` (mixed) | `blood load .` | Cold mixed run after load |
 | `bwc-warm-load` | `apps/bwc` (mixed) | `load` + `test` | Repeat mixed run after load |
 | `bwc-edit-1` | `apps/bwc` (mixed) | `load` + `test -k` | Single-line filtered test-source edit in mixed app |
@@ -42,7 +42,7 @@ benchmark suite. Strict POSIX `sh` + `awk` + `jq` (zero Python; prefers a single
 | `batch-12-cold` | `batch12` (synthetic 12-file pure) | none | Cold compile + run from fresh DB, no prior load (`cold-noload`; via `--cases`) |
 | `batch-12-warm` | `batch12` (synthetic 12-file pure) | `load` + `test` | Full-run verdict replay after `blood load .` (`warm-load`, `executed == 0`; via `--cases`) |
 | `batch-12-edit-1` | `batch12` (synthetic 12-file pure) | `load` + `test -k` | Single-line filtered test-source edit (`executed == 1`; via `--cases`) |
-| `self-edit-build` | `blood-compiler` (staged repo) | `load --stage-only .` + `build --dev` | Repeated 1-line semantic delta rebuild of `compiler/drive/cli.blood` (`blood.drive.main`; skipped if absent; all `counts` keys `null`; via `--cases`) |
+| `self-edit-build` | `blood-compiler` (staged repo) | `load --stage-only .` + `build --dev` | Repeated 1-line semantic delta rebuild of `compiler/drive/cli.bd` (`blood.drive.main`; skipped if absent; all `counts` keys `null`; via `--cases`) |
 | `rivals` (`--rivals`) | Matched 51-test pure LCG | per row | Cold, warm, and filtered 1-line test-source edit vs `cargo`, `go`, `zig`, `bun` |
 
 *Note on `edit-1`:* changes a single test line calling a stable helper with a new input and its
@@ -53,11 +53,11 @@ production-code invalidation.
 `uint64`, and IEEE-754 double). Rivals get isolated scratch `HOME`/`TMPDIR`/`XDG_CACHE_HOME` and
 scrubbed `RUSTFLAGS`/`RUSTC_WRAPPER`/`GOFLAGS`/`GOENV`/`GOWORK`/`LD_PRELOAD` (preserving installed
 `RUSTUP_HOME`/`CARGO_HOME`/`GOROOT`). Go's cold `GOCACHE` is pre-warmed with `go build std` so cold
-times reflect the project build (matching prebuilt std in Blood, Rust, and Zig); Go warm hits are
+times reflect the project build (matching prebuilt std in Bloody, Rust, and Zig); Go warm hits are
 parsed from `go test -json` (`Cached: true`) and reported as cached rather than executed. Cargo runs
 `--lib --offline` (skipping doctests) with default concurrency unless `--cargo-jobs N` is passed.
-Blood runs both raw (`warm`/`edit`, primed with one ordinary `blood test`) and `postload`
-(`warm-postload`/`edit-postload`, primed with `blood load .` + `blood test`) side by side.
+Bloody runs both raw (`warm`/`edit`, primed with one ordinary `bdc test`) and `postload`
+(`warm-postload`/`edit-postload`, primed with `blood load .` + `bdc test`) side by side.
 
 ## Usage
 
@@ -68,23 +68,23 @@ sh bench/blood-test/run.sh --blood ./blood --profile quick --runs 1
 # Head-to-head rivals (cargo, go, zig, bun; uninstalled rivals auto-skip)
 sh bench/blood-test/run.sh --blood ./blood --rivals --runs 3 --out /tmp/rivals.json
 
-# Generate baseline and candidate reports, then compare via blood-dev bench-run
-blood-dev bench-run --suite blood-test --blood ./blood-base --runs 3 --out /tmp/base.json
-blood-dev bench-run --suite blood-test --blood ./blood-new  --runs 3 --out /tmp/cand.json
-blood-dev bench-run --compare /tmp/base.json /tmp/cand.json --fail-on-regression
+# Generate baseline and candidate reports, then compare via bdc-dev bench-run
+bdc-dev bench-run --suite blood-test --blood ./blood-base --runs 3 --out /tmp/base.json
+bdc-dev bench-run --suite blood-test --blood ./blood-new  --runs 3 --out /tmp/cand.json
+bdc-dev bench-run --compare /tmp/base.json /tmp/cand.json --fail-on-regression
 ```
 
 ### Optional flags & JSON fields
 
 - **`--warm-home`** (or `BENCH_BLOOD_TEST_WARM_HOME=0|1`): reuses one shared `HOME` across
-  `cold-noload` and `cold-load` Blood cases instead of allocating a fresh `HOME` per cold repeat.
+  `cold-noload` and `cold-load` Bloody cases instead of allocating a fresh `HOME` per cold repeat.
   When any `*-cold*` case is selected, the shared `HOME` is primed once (untimed, outside all rows);
   if priming fails, the harness logs a note and falls back to fresh `HOME`s for cold cases.
   `policy.warm_home` records effective usage (`true` when enabled and priming succeeded or no
   `*-cold*` case was selected; `false` otherwise). Each row records `home_mode`: `"fresh"`,
-  `"warm"`, or `null` (skipped `self-edit-build` and non-Blood rival rows); `cold-noload` /
+  `"warm"`, or `null` (skipped `self-edit-build` and non-Bloody rival rows); `cold-noload` /
   `cold-load` rows report `"warm"` only when `--warm-home` is active, `warm-*` / `edit-*` /
-  `self-edit-build` / Blood
+  `self-edit-build` / Bloody
   warm and edit rival rows report `"warm"`, and `rival-50-cold-blood` always uses `"fresh"`.
 - **`--dev-stats`**: sets `BLOOD_DEV_STATS` on untimed `--self-profile` test probes only (never on
   timed runs, `--warm-home` priming, or `self-edit-build` build probes, because `BLOOD_DEV_STATS`
@@ -100,4 +100,4 @@ blood-dev bench-run --compare /tmp/base.json /tmp/cand.json --fail-on-regression
 
 Set `BENCH_BLOOD_TEST_PROFILE` (`quick`/`default`/`full`), `BENCH_BLOOD_TEST_CASES`,
 `BENCH_BLOOD_TEST_RIVALS` (`0`/`1`), or `BENCH_BLOOD_TEST_WARM_HOME` (`0`/`1`) when invoking
-through `blood-dev bench-run`.
+through `bdc-dev bench-run`.

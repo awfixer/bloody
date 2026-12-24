@@ -1,12 +1,12 @@
 # bdiff
 
-A diff and unified-patch tool written in Blood over `pkg/diff`. Outputs normal diffs by default;
+A diff and unified-patch tool written in Bloody over `pkg/diff`. Outputs normal diffs by default;
 `-u` writes a unified patch, and `--apply` applies a unified patch to a base file.
 
 ## Build & run
 
 ```sh
-blood build bdiff.main -o bdiff
+bdc build bdiff.main -o bdiff
 bdiff [OPTION]... FILE1 FILE2
 bdiff --apply [OPTION]... PATCH BASE
 ```

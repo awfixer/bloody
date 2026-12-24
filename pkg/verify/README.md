@@ -1,13 +1,13 @@
 # verify
 
-Pure Blood verification library (`caps: []`; `test_caps: [.Clock, .Env, .Scheduler, .Stdio]` for its own test
+Pure Bloody verification library (`caps: []`; `test_caps: [.Clock, .Env, .Scheduler, .Stdio]` for its own test
 batch). Bind a model once with `verify.spec<M, S, A>(model)` and drive every engine as a method on
 it, or run single-closure property, differential, and simulation tests over `std.Tape`. Those
 engines share one `FailureId`, one `std.Tape`, one `bt1_` replay token codec, one `ShrinkCursor`,
-and one `Proof<A>` verdict; the stateless concurrency explorer in `conc.blood` is separate and
+and one `Proof<A>` verdict; the stateless concurrency explorer in `conc.bd` is separate and
 uses `ConcVerdict`, `ConcFailure`, and `shrink_choices` over schedule `choices` (`Vec<u16>`).
 
-## Core vocabulary (`model.blood`)
+## Core vocabulary (`model.bd`)
 
 - `Model<S, A>`: `init`, `actions`, `step` (`Option<S>`), and `check` (safety invariants `[]P`).
   `actions` and `check` write into caller-owned `mut Vec` buffers so walks reuse storage without
@@ -67,23 +67,23 @@ are empty.
 
 | File | Public API | Notes |
 | --- | --- | --- |
-| `space.blood` | `Spec.explore`, `Spec.try_explore`, `ExploreOptions`, `Space<S, A, C>`, `Explored<S, A, C>`, `StateId`, `Arrival<A>` | Breadth-first exploration over `Arena<StateId, S>` + `Map`. `Space` exposes `states_len`, `get_cloned`, `generated_edges`, `is_exhausted`, and `trace`. Folded mode (`spec.fold()`) certifies concrete safety, deadlocks, `canonical` idempotence, and 1-step canonical-successor multiset equivalence up to `max_states` / `max_depth` (returning `Bounded { reason: StopReason.MaxStates | MaxDepth, .. }` if hit) and the internal `SYM_CONCRETE_LIMIT = 32,768` concrete-state cap (returning `Unknown(.BudgetExceeded)` if hit). |
-| `liveness.blood` | `Spec.liveness`, `Spec.try_liveness`, `Spec.liveness_of`, `Spec.try_liveness_of`, `LivenessOptions`, `Temporal<S, A, P, K>`, `Property<P>`, `Fairness<K>` | Decides temporal properties under fairness; see [Liveness semantics](#liveness-semantics) below. |
-| `conform.blood` | `Spec.conform`, `Spec.try_conform`, `Spec.refine`, `Spec.try_refine`, `Spec.refine_out`, `Spec.try_refine_out`, `ConformOptions`, `RefineOptions`, `Sut<S, A>`, `Refused`, `Snapshot<Snap>` | Exact-only conformance replay and refinement; see [Conformance and refinement](#conformance-and-refinement) below. |
-| `linear.blood` | `Spec.linearizable`, `Spec.try_linearizable`, `LinearOptions`, `Call<A>` (`Call.completed`, `Call.indeterminate`) | Wing–Gong search with Lowe's memo over coupled key components, enforcing real-time and per-client program order (including tied timestamps). Indeterminate calls have `return_t: .None` (`:info`). Malformed calls (`return_t < invoke_t`) yield `Violated` (`HistoryMalformed`). Set `LinearOptions.replay` to strictly replay a saved `bt1_` witness. |
-| `conc.blood` | `explore_dfs`, `explore_dpor`, `ConcConfig`, `ConcEvent`, `ConcAccess`, `ConcRunEnd`, `ConcRunResult`, `ConcFailure`, `ConcVerdict`, `count_preemptions`, `shrink_choices`, `format_conc_failure`, `RelayDetector`, `RelayStatus`, `WeakMem`, `SC_OBJ` | Stateless pure-Blood concurrency exploration (exhaustive DFS and DPOR with sleep sets) over deterministic `Vec<u16>` schedule `choices`, plus non-progress wake detection (`RelayDetector`) and an explicit view-based memory model (`WeakMem`). Uses `ConcVerdict`, `ConcFailure`, and `shrink_choices` rather than `Proof<A>`, `std.Tape`, `FailureId`, `bt1_`, or `ShrinkCursor`. |
-| `pbt.blood` | `verify.property`, `verify.check`, `TrialOptions` | Single-closure tape property testing (`(mut std.Tape) -> bool`) with ShortLex shrinking, `replay:`, and `regress:`. Zero total accepted trials return `Unknown` (`AllRejected` or `NoTrials`). |
-| `compare.blood` | `verify.compare`, `verify.check_compare` | Differential testing of `fast` vs `full` oracle sharing `TrialOptions`, shrinking, `replay:`, and `regress:`. |
-| `run.blood` | `Spec.campaign`, `Spec.try_campaign`, `Spec.sweep`, `Spec.walk`, `campaign`, `sweep`, `simulate`, `simulate_with`, `replay_simulate`, `SweepMode`, `Harvest`, `Check` (takes `CampaignOptions` and `WalkOptions` from `model.blood`) | Randomized tape-backed campaigns and bug-harvesting sweeps over `Spec`, custom `Judge` impls (using `Trial` and returning `Check`), or closure-based simulations paired with `ReachTracker`. `Spec.walk` runs one `std.Gen` tape walk with `WalkOptions` (`max_steps = 64`, `deadlock = false`, `name = ""`), defaulting the suite name to `"walk"`. |
-| `shrink.blood` | `Judge`, `ShrinkCursor` (`new`, `best`, `stats`, `next_candidate`, `record_reject`, `record_tape`), `ShrinkStats`, `shrink` | Shared pull-based ShortLex shrinker (marked span deletion, ddmin chunks, zero, halve, swap, and boundary scan). Shrinking is heuristic (bounded by the internal `SCAN_LIMIT = 64` and the replay budget), so witnesses are small rather than guaranteed globally minimal. |
-| `reach.blood` | `ReachTracker` (`new`, `expect`, `always`, `always_or_unreachable`, `sometimes`, `reachable`, `unreachable`, `maximize`, `minimize`, `failed`, `immediate_failure`, `site`, `watermark`, `sites_len`, `merge`, `check_all`, `summary`), `SwarmMask` (`all`, `from_bits`, `bits`, `count`, `enabled`, `active_count`, `pick_enabled`), `swarm_mask`, `swarm_fault_mask` | Zero-ambient-state Antithesis-style reachability tracking, guidance watermarks, and Groce swarm masks (max 64 bits, enforced via private fields). Predeclare required sites with `rt.expect(.Always, name)` / `rt.expect(.Sometimes, name)` / `rt.expect(.Reachable, name)` to catch vacuous passes. |
-| `break_gate.blood` | `breaks`, `all_break`, `BreakOptions`, `BreakVerdict` (`render`), `SurvivedKind` | Fail-first mutation gate. Any non-`Violated` verdict (`Proved`, `Bounded`, `Sampled`, `Unknown`) reports `Survived`. `BreakOptions { op, kind }` pins the expected `FailureId`. |
-| `assert.blood` | `Proof.assert_ok`, `Proof.assert_proved`, `Proof.assert_violated`, `BreakVerdict.assert_caught`, `assert_all_break`, `ReachTracker.assert_all` | Consolidated test assertions delegating to `std.test.fail_msg` (`needs { std.test.Asserts }`). `assert_ok` accepts `Proved` or `Sampled`. |
-| `statechart.blood`, `mermaid.blood`, `trace.blood` | `@derive(verify.Statechart)`, `Statechart`, `ChartMark`, `ChartNode`, `StatechartAttrs`, `render_enum_statechart`, `Spec.render_statechart`, `Spec.replay_trace`, `Spec.format_proof`, `Spec.format_tape`, `ReplayTrace` | Projects enums/phase structs onto Mermaid `stateDiagram-v2` diagrams (`Statechart.chart_detail` defaults to `""`) and formats step-by-step graph and `bt1_` traces. Unreachable nodes are annotated only on `Proved` exact spaces; folded spaces are marked `representative-only`. |
+| `space.bd` | `Spec.explore`, `Spec.try_explore`, `ExploreOptions`, `Space<S, A, C>`, `Explored<S, A, C>`, `StateId`, `Arrival<A>` | Breadth-first exploration over `Arena<StateId, S>` + `Map`. `Space` exposes `states_len`, `get_cloned`, `generated_edges`, `is_exhausted`, and `trace`. Folded mode (`spec.fold()`) certifies concrete safety, deadlocks, `canonical` idempotence, and 1-step canonical-successor multiset equivalence up to `max_states` / `max_depth` (returning `Bounded { reason: StopReason.MaxStates | MaxDepth, .. }` if hit) and the internal `SYM_CONCRETE_LIMIT = 32,768` concrete-state cap (returning `Unknown(.BudgetExceeded)` if hit). |
+| `liveness.bd` | `Spec.liveness`, `Spec.try_liveness`, `Spec.liveness_of`, `Spec.try_liveness_of`, `LivenessOptions`, `Temporal<S, A, P, K>`, `Property<P>`, `Fairness<K>` | Decides temporal properties under fairness; see [Liveness semantics](#liveness-semantics) below. |
+| `conform.bd` | `Spec.conform`, `Spec.try_conform`, `Spec.refine`, `Spec.try_refine`, `Spec.refine_out`, `Spec.try_refine_out`, `ConformOptions`, `RefineOptions`, `Sut<S, A>`, `Refused`, `Snapshot<Snap>` | Exact-only conformance replay and refinement; see [Conformance and refinement](#conformance-and-refinement) below. |
+| `linear.bd` | `Spec.linearizable`, `Spec.try_linearizable`, `LinearOptions`, `Call<A>` (`Call.completed`, `Call.indeterminate`) | Wing–Gong search with Lowe's memo over coupled key components, enforcing real-time and per-client program order (including tied timestamps). Indeterminate calls have `return_t: .None` (`:info`). Malformed calls (`return_t < invoke_t`) yield `Violated` (`HistoryMalformed`). Set `LinearOptions.replay` to strictly replay a saved `bt1_` witness. |
+| `conc.bd` | `explore_dfs`, `explore_dpor`, `ConcConfig`, `ConcEvent`, `ConcAccess`, `ConcRunEnd`, `ConcRunResult`, `ConcFailure`, `ConcVerdict`, `count_preemptions`, `shrink_choices`, `format_conc_failure`, `RelayDetector`, `RelayStatus`, `WeakMem`, `SC_OBJ` | Stateless pure-Bloody concurrency exploration (exhaustive DFS and DPOR with sleep sets) over deterministic `Vec<u16>` schedule `choices`, plus non-progress wake detection (`RelayDetector`) and an explicit view-based memory model (`WeakMem`). Uses `ConcVerdict`, `ConcFailure`, and `shrink_choices` rather than `Proof<A>`, `std.Tape`, `FailureId`, `bt1_`, or `ShrinkCursor`. |
+| `pbt.bd` | `verify.property`, `verify.check`, `TrialOptions` | Single-closure tape property testing (`(mut std.Tape) -> bool`) with ShortLex shrinking, `replay:`, and `regress:`. Zero total accepted trials return `Unknown` (`AllRejected` or `NoTrials`). |
+| `compare.bd` | `verify.compare`, `verify.check_compare` | Differential testing of `fast` vs `full` oracle sharing `TrialOptions`, shrinking, `replay:`, and `regress:`. |
+| `run.bd` | `Spec.campaign`, `Spec.try_campaign`, `Spec.sweep`, `Spec.walk`, `campaign`, `sweep`, `simulate`, `simulate_with`, `replay_simulate`, `SweepMode`, `Harvest`, `Check` (takes `CampaignOptions` and `WalkOptions` from `model.bd`) | Randomized tape-backed campaigns and bug-harvesting sweeps over `Spec`, custom `Judge` impls (using `Trial` and returning `Check`), or closure-based simulations paired with `ReachTracker`. `Spec.walk` runs one `std.Gen` tape walk with `WalkOptions` (`max_steps = 64`, `deadlock = false`, `name = ""`), defaulting the suite name to `"walk"`. |
+| `shrink.bd` | `Judge`, `ShrinkCursor` (`new`, `best`, `stats`, `next_candidate`, `record_reject`, `record_tape`), `ShrinkStats`, `shrink` | Shared pull-based ShortLex shrinker (marked span deletion, ddmin chunks, zero, halve, swap, and boundary scan). Shrinking is heuristic (bounded by the internal `SCAN_LIMIT = 64` and the replay budget), so witnesses are small rather than guaranteed globally minimal. |
+| `reach.bd` | `ReachTracker` (`new`, `expect`, `always`, `always_or_unreachable`, `sometimes`, `reachable`, `unreachable`, `maximize`, `minimize`, `failed`, `immediate_failure`, `site`, `watermark`, `sites_len`, `merge`, `check_all`, `summary`), `SwarmMask` (`all`, `from_bits`, `bits`, `count`, `enabled`, `active_count`, `pick_enabled`), `swarm_mask`, `swarm_fault_mask` | Zero-ambient-state Antithesis-style reachability tracking, guidance watermarks, and Groce swarm masks (max 64 bits, enforced via private fields). Predeclare required sites with `rt.expect(.Always, name)` / `rt.expect(.Sometimes, name)` / `rt.expect(.Reachable, name)` to catch vacuous passes. |
+| `break_gate.bd` | `breaks`, `all_break`, `BreakOptions`, `BreakVerdict` (`render`), `SurvivedKind` | Fail-first mutation gate. Any non-`Violated` verdict (`Proved`, `Bounded`, `Sampled`, `Unknown`) reports `Survived`. `BreakOptions { op, kind }` pins the expected `FailureId`. |
+| `assert.bd` | `Proof.assert_ok`, `Proof.assert_proved`, `Proof.assert_violated`, `BreakVerdict.assert_caught`, `assert_all_break`, `ReachTracker.assert_all` | Consolidated test assertions delegating to `std.test.fail_msg` (`needs { std.test.Asserts }`). `assert_ok` accepts `Proved` or `Sampled`. |
+| `statechart.bd`, `mermaid.bd`, `trace.bd` | `@derive(verify.Statechart)`, `Statechart`, `ChartMark`, `ChartNode`, `StatechartAttrs`, `render_enum_statechart`, `Spec.render_statechart`, `Spec.replay_trace`, `Spec.format_proof`, `Spec.format_tape`, `ReplayTrace` | Projects enums/phase structs onto Mermaid `stateDiagram-v2` diagrams (`Statechart.chart_detail` defaults to `""`) and formats step-by-step graph and `bt1_` traces. Unreachable nodes are annotated only on `Proved` exact spaces; folded spaces are marked `representative-only`. |
 
 ### Liveness semantics
 
-- `liveness.blood` decides `Eventually` (`<>P`), `AlwaysEventually` (`[]<>P`), `EventuallyAlways` (`<>[]P`), and `LeadsTo` (`P ~> Q`) under `Weak`/`Strong` fairness via iterative Tarjan SCCs.
+- `liveness.bd` decides `Eventually` (`<>P`), `AlwaysEventually` (`[]<>P`), `EventuallyAlways` (`<>[]P`), and `LeadsTo` (`P ~> Q`) under `Weak`/`Strong` fairness via iterative Tarjan SCCs.
 - `Temporal.{law, law_bit, properties}` default to `.None`, `0u8`, and empty: unfair models using `liveness_of` only implement `holds`, `liveness` callers also implement `properties`, and single-law fair models only omit `law_bit` (two distinct laws sharing bit `0` in `fair` or checked graph edges fail closed with `DuplicateLawBit`).
 - Precondition failures return `Unknown` (`.EmptyProperties`, `.IncompleteSpace`, or `.InvalidSpec` for fairness law bits above 63) or `Violated` (`FailureKind.DuplicateLawBit` for shared bits or duplicate `fair` entries).
 - Folded spaces can never return `Proved` (so asserting `liveness`/`liveness_of` require `Exact<M, S>`; `try_liveness*` accept folded spaces and return `Violated` only when a quotient lasso replays concretely while staying fair and violating the property, otherwise `Unknown(.FoldedLiveness)` or the defensive `Unknown(.Internal)` fallback).
@@ -159,7 +159,7 @@ test "fast matches reference oracle" (seed: u64) {
 In-process asserting shells and formatters (`verify.property`, `verify.compare`, `Spec.campaign`,
 `Spec.linearizable`, `Proof.assert_*`, `BreakVerdict.render`, `Spec.format_proof` /
 `Spec.format_tape`, and `Spec.render_statechart`; pure drivers like `simulate` return the token inside
-`Proof`) emit `replay token: <quoted>` rather than `blood test --replay`, because the
+`Proof`) emit `replay token: <quoted>` rather than `bdc test --replay`, because the
 test runner replays only tests whose signature takes `(seed: u64)` (plus optional trailing
 `mut t: std.Tape`) with a token matching the exact test root name. Pass an in-process token back via
 `replay:` or `regress:` in `TrialOptions`, `LinearOptions.replay`, `verify.replay_simulate`, or
@@ -168,7 +168,7 @@ are printed separately.
 
 ## Allocation contract & caching
 
-- `pkg/verify/budget_tests.blood` checks `@budget(max_heap_allocs: 0)` on:
+- `pkg/verify/budget_tests.bd` checks `@budget(max_heap_allocs: 0)` on:
   1. Reused `Model.actions` and `Model.check` buffers with reserved capacity.
   2. `ReachTracker.{always, sometimes, maximize}` on already-registered sites.
   3. `SwarmMask.enabled` and in-range `std.Tape.pick` on pre-reserved storage.
@@ -176,6 +176,6 @@ are printed separately.
 - Cacheable (`needs {}`, fiber-free) tests are remembered in the store's verdict cache keyed by the compiler
   image, target, `BLOOD_*` settings, and transitive cone digest (`BLOOD_NO_VERDICT_CACHE=1` forces
   re-execution).
-- `pkg/verify/segstore_spec_tests.blood` exercises all four model-checking engines (safety,
+- `pkg/verify/segstore_spec_tests.bd` exercises all four model-checking engines (safety,
   liveness, byte-framed SUT refinement, linearizability + seeded sweeps, and mutation gates) on a
   standalone `SegStore` protocol model.

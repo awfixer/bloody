@@ -1,6 +1,6 @@
 # compress
 
-One pure-Blood program measures the codecs in `std/compress` and `pkg/brotli` on fixed corpora and fails when a
+One pure-Bloody program measures the codecs in `std/compress` and `pkg/brotli` on fixed corpora and fails when a
 change slows them down, grows their output, or changes a byte. It exists because a single BVR row
 is not a codec: ratio and speed on one 4 MiB frame say nothing about ordinary text, incompressible
 bytes, or a decoder's real cost.
@@ -10,7 +10,7 @@ bytes, or a decoder's real cost.
 From the repository root (the corpora paths are relative to it):
 
 ```sh
-blood build bench.compress.run.main -o /tmp/compress-bench --dev
+bdc build bench.compress.run.main -o /tmp/compress-bench --dev
 /tmp/compress-bench                 # measure and print; writes nothing
 COMPRESS_BENCH_LABEL=linux-x86_64 /tmp/compress-bench --update-baseline
                                     # rewrite bench/compress/results/<label>.tsv
@@ -32,9 +32,9 @@ leave it untouched, so a regression can never hide by overwriting the rows being
 Round-trip parity and system-decoder interop are hard gates before any timing: gzip members for
 stored, fixed and dynamic blocks must pass `gzip -t` and decode byte-for-byte back to their
 corpus (`std.bytes.eq`, never a length or CRC comparison); the zstd encoder's output must
-round-trip through Blood's decoder and pass `zstd -t` and `zstd -dc` byte-for-byte; the committed
+round-trip through Bloody's decoder and pass `zstd -t` and `zstd -dc` byte-for-byte; the committed
 BVR frame must decode to its pinned plaintext length and CRC-32 (from an independent decoder, since
-the corpus itself is that frame decoded by Blood); and the committed brotli fixture and its CRC
+the corpus itself is that frame decoded by Bloody); and the committed brotli fixture and its CRC
 must be present and agree. For the library rows, every warmup and timed pass must also reproduce
 its row's expected output length and CRC-32 (a decode that fails mid-timing yields empty bytes and
 is rejected, never timed as a fast no-op); the CLI rows are checked only for exit status. Parity
@@ -47,12 +47,12 @@ directory. Under `--check`, a missing or regressed baseline prints the report an
 | corpus | bytes | why |
 |---|---:|---|
 | BVR frame | 1,214,333 → 4,194,304 | the apples-to-apples zstd fixture (real Huffman + FSE), from `bench/bvr/fixtures` |
-| text | varies (531,279 B for the reference rows) | `README.md`, `AGENTS.md`, `docs/blood-style.md`, three `std/` sources, and `pkg/brotli/brotli.blood`, concatenated (see `corpora.blood`) |
+| text | varies (531,279 B for the reference rows) | `README.md`, `AGENTS.md`, `docs/bloody-style.md`, three `std/` sources, and `pkg/brotli/brotli.bd`, concatenated (see `corpora.bd`) |
 | binary | 1 MiB | structured fixed-width records: counters, ids, short names — index/log shaped, not prose |
 | random | 1 MiB | a 32-bit LCG with no matches, for the stored-block fallback |
 | brotli fixture | 58,194 → 188,392 | `corpora/brotli_text.br`, a committed snapshot of an earlier text corpus compressed by `brotli -q 5`; `brotli_text.crc` pins the plaintext CRC-32 |
 
-`corpora.blood` regenerates the synthetic corpora deterministically; nothing is downloaded. The
+`corpora.bd` regenerates the synthetic corpora deterministically; nothing is downloaded. The
 brotli fixture is committed because no system `brotli` binary is assumed at run time.
 
 ## Method
@@ -69,7 +69,7 @@ writes. The library rows time warmed, in-memory calls on resident input. These a
 timing boundaries**: the CLI rows are an end-to-end reference only, never a rival for the library
 rows, and no ratio, speedup or win should be formed between the two tables. How much of each CLI
 time is launch and file I/O is not measured here. A matched comparison would time libzstd/zlib
-in-process on the same resident input (or a Blood executable doing the same file-to-file work),
+in-process on the same resident input (or a Bloody executable doing the same file-to-file work),
 and is not part of this harness.
 
 ## Reference numbers (Linux x86-64, 2026-12-11)
@@ -117,4 +117,4 @@ here, so this harness does not measure the remaining gap to `zstd -3` or its cau
   A run is only comparable to a baseline from the same host class: set `COMPRESS_BENCH_LABEL=linux-x86_64` (or your class) so the file is named by class, never by the machine's private name.
 - A corpus is not a codec. Ratio on one text mix does not predict Silesia or enwik8; those are
   fetched by hand for depth work and never committed.
-- The brotli row is decode-only, by design (`pkg/brotli/brotli.blood` has no encoder).
+- The brotli row is decode-only, by design (`pkg/brotli/brotli.bd` has no encoder).

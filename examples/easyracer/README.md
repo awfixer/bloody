@@ -1,8 +1,8 @@
 # EasyRacer (15 structured-concurrency scenarios)
 
-Readable, standalone Blood implementations of all 15 [EasyRacer](https://github.com/jamesward/easyracer) scenarios on `std.tasks.PoolTasks` and `pkg/http` (`http.Client.Reactor` and `http.ClientReactorCore`).
+Readable, standalone Bloody implementations of all 15 [EasyRacer](https://github.com/jamesward/easyracer) scenarios on `std.tasks.PoolTasks` and `pkg/http` (`http.Client.Reactor` and `http.ClientReactorCore`).
 
-Per EasyRacer's `RULES.md`, scenarios under `src/scenario1.blood`..`src/scenario15.blood` do not share helper code beyond `easyracer.url`, the CLI entry point (`src/main.blood`), and the library-configured `http.Client` / `http.ClientReactorConfig`.
+Per EasyRacer's `RULES.md`, scenarios under `src/scenario1.bd`..`src/scenario15.bd` do not share helper code beyond `easyracer.url`, the CLI entry point (`src/main.bd`), and the library-configured `http.Client` / `http.ClientReactorConfig`.
 
 ## How each scenario runs
 
@@ -24,11 +24,11 @@ Per EasyRacer's `RULES.md`, scenarios under `src/scenario1.blood`..`src/scenario
 
 Documented `RULES.md` exception for `http.ClientReactorCore`: scenario 3 drives 10,000 concurrent GETs on one OS thread directly through `http.ClientReactorCore` because `PoolTasks` caps parallel fan-out at `PAR_MAX_RUNS = 64`. Scenario 3 passes `.None` for the TLS trust store, so pass a plain `http://` base URL (matching EasyRacer's local server).
 
-Scenario 10 reads process CPU ticks from `/proc/self/stat` (Linux) to stay zero-FFI. `src/easyracer_tests.blood` covers scenarios 1–9 and 11–15 offline over loopback (including real overlap on scenario 3, release counts on 8 and 12, release-before-after ordering on 12, peak concurrency on 13 and 14, and fail-fast cancellation on 15).
+Scenario 10 reads process CPU ticks from `/proc/self/stat` (Linux) to stay zero-FFI. `src/easyracer_tests.bd` covers scenarios 1–9 and 11–15 offline over loopback (including real overlap on scenario 3, release counts on 8 and 12, release-before-after ordering on 12, peak concurrency on 13 and 14, and fail-fast cancellation on 15).
 
 ## Build and verify
 
-From a checkout with `blood` on `PATH` (outside the root `workspace.blood`):
+From a checkout with `blood` on `PATH` (outside the root `workspace.bd`):
 
 ```sh
 examples/easyracer/build.sh /tmp/easyracer

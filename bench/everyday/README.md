@@ -1,6 +1,6 @@
 # Everyday API Benchmark Apps
 
-Small, self-contained Blood applications exercising everyday scripting, web API, and backend service contracts against `std`, `pkg/http`, `pkg/sql`, `pkg/bsqlite`, `pkg/csv`, and `pkg/schedule`.
+Small, self-contained Bloody applications exercising everyday scripting, web API, and backend service contracts against `std`, `pkg/http`, `pkg/sql`, `pkg/bsqlite`, `pkg/csv`, and `pkg/schedule`.
 
 | App | Package | Contract |
 | --- | --- | --- |
@@ -13,9 +13,9 @@ Small, self-contained Blood applications exercising everyday scripting, web API,
 All unit tests run offline using `std.sys.MemFs`, `sql.sqlite.Memory` / `bsqlite.Database.open_memory`, `http.Client.Stub`, in-memory `http.Conn` / `http.response_service`, and virtual clocks (no sockets; only the concurrent-drain tests use bounded `std.sync.WaitFlag` timed waits under `std.tasks.PoolTasks`):
 
 ```sh
-blood check bench/everyday/etl/ bench/everyday/todobackend/ bench/everyday/webhook-hub/
-blood test bench/everyday/etl/ bench/everyday/todobackend/ bench/everyday/webhook-hub/
-blood lint --json bench/everyday/etl/ bench/everyday/todobackend/ bench/everyday/webhook-hub/
+bdc check bench/everyday/etl/ bench/everyday/todobackend/ bench/everyday/webhook-hub/
+bdc test bench/everyday/etl/ bench/everyday/todobackend/ bench/everyday/webhook-hub/
+bdc lint --json bench/everyday/etl/ bench/everyday/todobackend/ bench/everyday/webhook-hub/
 ```
 
 Upstream CI runs `check`, offline unit `test`, `lint`, and `build --dev` for all three apps when `bench/everyday/` or its `pkg/` dependencies change.

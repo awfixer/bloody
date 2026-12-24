@@ -45,19 +45,19 @@ mut pcm)` reuses a `Vec<u8>` and returns the format. The vector is empty on erro
   with the sample count and MD5, then blocks of 4,096 samples per channel with
   a possibly shorter final block. It selects constant, verbatim, fixed (orders
   0–4) or linear (orders 8 and 12) subframes. Both linear fits share a
-  floating-point autocorrelation pass. Blood computes the residuals with
+  floating-point autocorrelation pass. Bloody computes the residuals with
   the integer coefficients it writes. It chooses order 12 only when the
   entire subframe takes fewer bits than the initial choice, including the
-  warm-up samples and coefficients. Blood checks every prediction error
+  warm-up samples and coefficients. Bloody checks every prediction error
   for the twelve-tap filter. If any magnitude reaches 2^31, it keeps the
   initial choice (RFC 9639 §9.2.7).
-  Blood estimates stereo layouts from first differences. On blocks of
+  Bloody estimates stereo layouts from first differences. On blocks of
   at least 128 samples per channel, it rechecks close calls that favor
   independent channels. It samples up to 128 positions. Second differences
   must reduce the estimated error by more than 20% in each channel. To
   switch to mid/side, fixed predictors of orders two and four must each
   estimate a drop of more than 20% in the product of the channel errors
-  compared with independent coding. Blood encodes only the selected layout.
+  compared with independent coding. Bloody encodes only the selected layout.
   For full blocks it selects up to 32 Rice partitions per predicted subframe.
   For a short final block the encoder searches power-of-two partition counts
   that divide the block and leave at least 16 samples per partition. It falls

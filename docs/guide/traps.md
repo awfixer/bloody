@@ -1,8 +1,8 @@
 # Traps, Gotchas and Current Gaps
 
 ## CLI and refusals
-- `blood --json check` prints `{ ok, diagnostics }`. Outside a `package.blood` or `workspace.blood` tree, `check`/`test`/`build` exit 2 (JSON: `no_project`).
-- `--frozen needs an accepted head`: run `blood check` first.
+- `bdc --json check` prints `{ ok, diagnostics }`. Outside a `package.bd` or `workspace.bd` tree, `check`/`test`/`build` exit 2 (JSON: `no_project`).
+- `--frozen needs an accepted head`: run `bdc check` first.
 
 | Refusal | Fix |
 |---|---|
@@ -11,11 +11,11 @@
 | `syntax_error` | No `/* */`; use `//`/`///`. `region`/`recur` are keywords: use `r#region`. Parenthesize trailing-brace closures in `if`/`while`/`for`/`match` headers. |
 | `loop_arity_mismatch`, `infinite_loop_without_type` | `continue(..)` passes all state; `loop` needs `break`/`return`. |
 | `moved_read_param`, `region_escape_return` | Read params need `move`/clone; views cannot outlive `provide { std.mem.Arena }`. |
-| `totality_violation` | For `requires a < b` on `K: Ord`, `blood check` verifies the trait signature. At specialization, `build`/`run`/`test` must prove the concrete method terminates without effects. |
+| `totality_violation` | For `requires a < b` on `K: Ord`, `bdc check` verifies the trait signature. At specialization, `build`/`run`/`test` must prove the concrete method terminates without effects. |
 | `service_wiring` | Declare `fn f() needs { std.os.Libc }`. Use `provide` at the root or in a helper with the service. |
 
 ## Runtime traps
-Traps: native `blood test` prints `blood trap: <code>` and exits 1. Built programs exit 101 on traps, 1 on uncaught failures.
+Traps: native `bdc test` prints `blood trap: <code>` and exits 1. Built programs exit 101 on traps, 1 on uncaught failures.
 - Checked: `+ - *` and unary `-` (`integer_overflow`), shift counts (`shift_out_of_bounds`), division (`division_by_zero`). `@overflow(wrap)` wraps arithmetic and masks shift counts; `/ 0` and signed `MIN / -1` still trap.
 - Integer conversions never trap; a value that doesn't fit wraps: with `let n: i64 = -4`, `n.to_u64()` is 18446744073709551612. Limit it first: `std.num.max(n, 0).to_u64()`, or `std.num.clamp(n, 0, 255).to_u8()`. A float stops at the type's limits instead, and NaN gives 0.
 - `bounds_check` (use `v.get(i)?`); contracts: `requires_violation`/`ensures_violation`; `assertion_failed` (native test: `blood failure: assert failed`); ownership: `empty_read`, `use_after_free`, `double_free`, `change_under_view`.
@@ -42,4 +42,4 @@ Traps: native `blood test` prints `blood trap: <code>` and exits 1. Built progra
 - Second-class closures cannot name failures. Pass literals directly. Inline `Shared.with_mutex` callbacks may `fail`/`?` via `fails E`.
 - No `String`/`Substring`: use `str` or `std.bytes.Bytes`. Binary encoding: `@derive(bind.Pack)`.
 
-See also: `blood guide effects`, `blood guide language`, `blood guide std`
+See also: `bdc guide effects`, `bdc guide language`, `bdc guide std`

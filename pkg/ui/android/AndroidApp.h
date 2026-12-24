@@ -17,7 +17,7 @@
 extern "C" {
 #endif
 
-// Wire HostEvent.kind constants (matching pkg/ui/window/core.blood,
+// Wire HostEvent.kind constants (matching pkg/ui/window/core.bd,
 // pkg/ui/ios/BloodViewController.m, and pkg/ui/ui_host_abi.h).
 #define BLOOD_ANDROID_EV_TICK        1u
 #define BLOOD_ANDROID_EV_RESIZE      2u

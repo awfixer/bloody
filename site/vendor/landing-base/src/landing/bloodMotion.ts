@@ -391,7 +391,7 @@ export class BloodInkField {
 
 const TAU = 6.2831855
 
-/** The same closed form as `pkg/ui/spring.blood`, in JS, for the side-by-side benchmark. */
+/** The same closed form as `pkg/ui/spring.bd`, in JS, for the side-by-side benchmark. */
 function jsSampleSpring(duration: number, bounce: number, x0: number, v0: number, target: number, t: number): [number, number] {
   const d = duration > 0.01 ? duration : 0.01
   const w = TAU / d

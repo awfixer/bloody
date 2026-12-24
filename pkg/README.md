@@ -1,8 +1,8 @@
-# Blood packages
+# Bloody packages
 
-Blood's own packages. With a released compiler, `blood pkg add csv` fetches the matching version, and `blood map 'csv.*' --docs` then lists what it offers. Most have a README. Packages marked *early* have had the least testing and use, so expect more bugs and changes there.
+Bloody's own packages. With a released compiler, `bdc pkg add csv` fetches the matching version, and `bdc map 'csv.*' --docs` then lists what it offers. Most have a README. Packages marked *early* have had the least testing and use, so expect more bugs and changes there.
 
-> **Warning:** Blood's cryptography and TLS are early pre-alpha and unaudited: `std.crypto`, BLAKE3 in `std.hash`, `bls`, `kzg`, `merkle`, `secp256k1`, `tls`, and anything built on them, such as `jwt`. Don't use them in production.
+> **Warning:** Bloody's cryptography and TLS are early pre-alpha and unaudited: `std.crypto`, BLAKE3 in `std.hash`, `bls`, `kzg`, `merkle`, `secp256k1`, `tls`, and anything built on them, such as `jwt`. Don't use them in production.
 
 ## Data formats
 
@@ -65,7 +65,7 @@ Gzip, Deflate and Zstandard are in `std.compress`.
 ## Collections and numbers
 
 - `bitmap` (early): dense and Roaring bitmaps
-- `blas`, `blas.cblas` (early): vector and matrix routines, in Blood or on Accelerate and OpenBLAS
+- `blas`, `blas.cblas` (early): vector and matrix routines, in Bloody or on Accelerate and OpenBLAS
 - `cache` (early): bounded caches with LRU or TinyLFU eviction and expiry
 - `decimal` (early): exact decimal arithmetic for money
 - `graph` (early): graphs, traversals and shortest paths
@@ -119,7 +119,7 @@ Gzip, Deflate and Zstandard are in `std.compress`.
 
 ## Systems and testing
 
-- `abi`: C, Metal, WGSL and HLSL headers from Blood structs
+- `abi`: C, Metal, WGSL and HLSL headers from Bloody structs
 - `binfmt`: ELF, Mach-O, PE, archives and DWARF line tables
 - `blood_core`: shared types for assets, snapshots and caches
 - `git` (early): reads a local Git repository: index, objects, refs, history, diffs and status

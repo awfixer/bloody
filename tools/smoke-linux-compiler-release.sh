@@ -4,9 +4,9 @@
 #
 #   tools/smoke-linux-compiler-release.sh [--compile-run] <archive> [expected-version]
 #
-# The archive must unpack flat: blood, blood-dev, std-store/, LICENSE, README.md,
+# The archive must unpack flat: blood, bdc-dev, std-store/, LICENSE, README.md,
 # THIRD-PARTY-NOTICES.md, UNICODE-LICENSE.txt. Both packaged binaries run with a clean environment (no BLOOD_STD_STORE
-# override), print their --version line (and blood-dev also runs --help), and the script fails
+# override), print their --version line (and bdc-dev also runs --help), and the script fails
 # closed when the layout, exit status or version is wrong.
 # --compile-run also requires Clang 16+ and ld.lld on PATH, tests and builds a scaffolded hello
 # project with the packaged compiler, and runs the resulting binary, checking its output.
@@ -102,8 +102,8 @@ mkdir -p "$work/home" "$work/tmp"
 tar -xzf "$archive" -C "$work" || die "cannot extract $archive"
 [ -f "$work/blood" ] || die "archive has no blood at its root"
 [ -x "$work/blood" ] || die "packaged blood is not executable"
-[ -f "$work/blood-dev" ] || die "archive has no blood-dev at its root"
-[ -x "$work/blood-dev" ] || die "packaged blood-dev is not executable"
+[ -f "$work/bdc-dev" ] || die "archive has no bdc-dev at its root"
+[ -x "$work/bdc-dev" ] || die "packaged bdc-dev is not executable"
 [ -s "$work/std-store/sysroot.k2" ] || die "archive has no K2 sysroot manifest"
 for doc in LICENSE README.md THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt; do
     [ -f "$work/$doc" ] || die "archive has no $doc at its root"
@@ -116,46 +116,46 @@ rc=$?
 set -e
 [ "$rc" -eq 0 ] || {
     printf '%s\n' "$version_out" >&2
-    die "packaged blood --version exited $rc"
+    die "packaged bdc --version exited $rc"
 }
 first=$(printf '%s\n' "$version_out" | head -n 1)
 case $first in
     'blood '*) ;;
-    *) die "packaged blood --version printed '$first', not a blood version line" ;;
+    *) die "packaged bdc --version printed '$first', not a blood version line" ;;
 esac
 if [ -n "$want" ]; then
     case $first in
         "blood $want "* | "blood $want") ;;
-        *) die "packaged blood --version printed '$first', expected version $want" ;;
+        *) die "packaged bdc --version printed '$first', expected version $want" ;;
     esac
 fi
 
 set +e
-bdev_out=$(cd "$work" && env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" ./blood-dev --version 2>&1)
+bdev_out=$(cd "$work" && env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" ./bdc-dev --version 2>&1)
 bdev_rc=$?
 set -e
 [ "$bdev_rc" -eq 0 ] || {
     printf '%s\n' "$bdev_out" >&2
-    die "packaged blood-dev --version exited $bdev_rc"
+    die "packaged bdc-dev --version exited $bdev_rc"
 }
 bdev_first=$(printf '%s\n' "$bdev_out" | head -n 1)
 case $bdev_first in
-    'bdev '* | 'blood-dev '*) ;;
-    *) die "packaged blood-dev --version printed '$bdev_first', expected bdev ... or blood-dev ..." ;;
+    'bdev '* | 'bdc-dev '*) ;;
+    *) die "packaged bdc-dev --version printed '$bdev_first', expected bdev ... or bdc-dev ..." ;;
 esac
 set +e
-bdev_help_out=$(cd "$work" && env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" ./blood-dev --help 2>&1)
+bdev_help_out=$(cd "$work" && env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" ./bdc-dev --help 2>&1)
 bdev_help_rc=$?
 set -e
 [ "$bdev_help_rc" -eq 0 ] || {
     printf '%s\n' "$bdev_help_out" >&2
-    die "packaged blood-dev --help exited $bdev_help_rc"
+    die "packaged bdc-dev --help exited $bdev_help_rc"
 }
 
 printf 'smoke: archive %s sha256 %s\n' "$(basename "$archive")" "$sha"
 printf 'smoke: runtime %s\n' "$libc"
-printf 'smoke: packaged blood --version: %s\n' "$first"
-printf 'smoke: packaged blood-dev --version: %s\n' "$bdev_first"
+printf 'smoke: packaged bdc --version: %s\n' "$first"
+printf 'smoke: packaged bdc-dev --version: %s\n' "$bdev_first"
 
 sh "$(dirname "$0")/check-packaged-std.sh" "$work/blood" || die "packaged standard-library proof rejected"
 
@@ -188,15 +188,15 @@ if [ "$compile_run" = 1 ]; then
     native_log=$work/native.log
     if ! (cd "$work/project" && env -i PATH="$path" HOME="$work/home" TMPDIR="$work/tmp" "$work/blood" new hello) > "$native_log" 2>&1; then
         cat "$native_log" >&2
-        die "packaged blood new hello failed"
+        die "packaged bdc new hello failed"
     fi
     if ! (cd "$work/project/hello" && env -i PATH="$path" HOME="$work/home" TMPDIR="$work/tmp" "$work/blood" test) >> "$native_log" 2>&1; then
         cat "$native_log" >&2
-        die "packaged blood test failed"
+        die "packaged bdc test failed"
     fi
     if ! (cd "$work/project/hello" && env -i PATH="$path" HOME="$work/home" TMPDIR="$work/tmp" "$work/blood" build hello.main -o hello) >> "$native_log" 2>&1; then
         cat "$native_log" >&2
-        die "packaged blood build hello.main failed"
+        die "packaged bdc build hello.main failed"
     fi
     [ -x "$work/project/hello/hello" ] || die "packaged blood did not write an executable hello"
     hello_out=$(cd "$work/project/hello" && env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" ./hello) ||

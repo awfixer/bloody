@@ -1,6 +1,6 @@
 # receipts
 
-Tables and lines between `bench:begin` and `bench:end` markers in tracked docs are generated from the JSON receipts in this directory by `blood-dev bench-render-docs`. Other numbers in the docs, including the CLI tool READMEs (`apps/bgrep`, `apps/bfd`, `apps/bjq` and others), are not backed by a receipt here and must state their own version, machine and run conditions.
+Tables and lines between `bench:begin` and `bench:end` markers in tracked docs are generated from the JSON receipts in this directory by `bdc-dev bench-render-docs`. Other numbers in the docs, including the CLI tool READMEs (`apps/bgrep`, `apps/bfd`, `apps/bjq` and others), are not backed by a receipt here and must state their own version, machine and run conditions.
 
 ## Files
 
@@ -51,11 +51,11 @@ Canonical top-level receipt files (`bvr41.json`, `build.json`, `csv.json`, `repo
   - `baseline_header`: optional non-empty string (defaults to `"Baseline"`).
   - `readme_row`: `{ workload, baseline, result, notes }`.
 - **`repo-stats`**:
-  - Non-negative integers: `tracked_files`, `blood_files`, `std_blood_files`, `compiler_blood_files`, `pkg_count` (`pkg/*/package.blood`), `app_count` (`apps/*/package.blood`).
+  - Non-negative integers: `tracked_files`, `blood_files`, `std_blood_files`, `compiler_blood_files`, `pkg_count` (`pkg/*/package.bd`), `app_count` (`apps/*/package.bd`).
 
 ### Privacy
 
-Never store private hostnames, tailnet domains, home directory paths, or usernames in any receipt. `blood-dev bench-check-receipts` scans both raw file text and decoded JSON keys/strings, rejecting private path prefixes, tailnet domains, SSH key/session markers, and any extra locally configured leak patterns.
+Never store private hostnames, tailnet domains, home directory paths, or usernames in any receipt. `bdc-dev bench-check-receipts` scans both raw file text and decoded JSON keys/strings, rejecting private path prefixes, tailnet domains, SSH key/session markers, and any extra locally configured leak patterns.
 
 ## Doc markers
 
@@ -71,7 +71,7 @@ Rules:
 
 - Markers inside fenced code blocks (`` ``` `` or `~~~`) are ignored.
 - Unclosed `begin`, stray `end`, nested `begin`, malformed markers, or unknown IDs exit with status `2` and print `file:line`.
-- If a document references a block ID whose required receipt file is missing, `blood-dev bench-render-docs` exits with status `2`.
+- If a document references a block ID whose required receipt file is missing, `bdc-dev bench-render-docs` exits with status `2`.
 - Surrounding prose, file permissions, and trailing newline behavior are preserved verbatim; unchanged files are not rewritten.
 
 ### Supported block IDs
@@ -84,20 +84,20 @@ Rules:
 | `build-times` | `build.json` | 3-column Markdown table from `results.rows` |
 | `csv-summary` | `csv.json` | 4-column Markdown table from `results.rows` |
 | `readme-perf-table` | `bvr41.json`, `csv.json` | 4-column table combining `readme_rows` and `readme_row`; with `historical`, only `readme_row` followed by the dated note |
-| `repo-stats-line` | `repo-stats.json` | Single-line count summary (e.g. `3,313 .blood files across 43 packages and 33 apps`) |
+| `repo-stats-line` | `repo-stats.json` | Single-line count summary (e.g. `3,313 .bd files across 43 packages and 33 apps`) |
 
 ## Commands
 
-Build the checkout’s renderer with `blood build --dev bdev.main -o ./blood-dev` and use that binary for the commands below. The copy bundled with an older compiler may predate changes to the receipt format. Neither rendering nor validation needs `jq`. Their tests are `apps/bdev/bench/receipts_tests.blood` and `apps/bdev/bench/receipts_live_tests.blood`.
+Build the checkout’s renderer with `bdc build --dev bdev.main -o ./bdc-dev` and use that binary for the commands below. The copy bundled with an older compiler may predate changes to the receipt format. Neither rendering nor validation needs `jq`. Their tests are `apps/bdev/bench/receipts_tests.bd` and `apps/bdev/bench/receipts_live_tests.bd`.
 
 ```sh
-./blood-dev bench-render-docs
-./blood-dev bench-render-docs --check
-./blood-dev bench-render-docs --list-ids
-./blood-dev bench-check-receipts
-./blood-dev bench-check-receipts --freshness
-./blood-dev bench-check-receipts --strict-freshness
-./blood-dev bench-check-receipts --update-repo-stats
+./bdc-dev bench-render-docs
+./bdc-dev bench-render-docs --check
+./bdc-dev bench-render-docs --list-ids
+./bdc-dev bench-check-receipts
+./bdc-dev bench-check-receipts --freshness
+./bdc-dev bench-check-receipts --strict-freshness
+./bdc-dev bench-check-receipts --update-repo-stats
 ```
 
-By default `blood-dev bench-check-receipts` validates all receipts and runs `bench-render-docs --check`, without failing when unrelated PRs add or remove `.blood` files. Pass `--check-repo-stats` to enforce exact `repo-stats.json` counts against `git ls-files`.
+By default `bdc-dev bench-check-receipts` validates all receipts and runs `bench-render-docs --check`, without failing when unrelated PRs add or remove `.bd` files. Pass `--check-repo-stats` to enforce exact `repo-stats.json` counts against `git ls-files`.

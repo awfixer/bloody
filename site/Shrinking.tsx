@@ -63,7 +63,7 @@ type Renderer = GlRenderer | FallbackRenderer | {kind: "none"}
 
 const views: [View, string][] = [["found", "failure"], ["smallest", "minimal repro"]]
 
-// From `blood test Shrinking.blood`: seed 5 fails on the sixth case with these
+// From `bdc test Shrinking.bd`: seed 5 fails on the sixth case with these
 // eight actions, and ends as Deposit(1), Lock, Withdraw(1).
 export const actions: Action[] = [
   {verb: "deposit", from: 71, to: 1, slot: 0},

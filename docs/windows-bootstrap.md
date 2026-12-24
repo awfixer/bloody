@@ -1,6 +1,6 @@
-# Blood on Windows
+# Bloody on Windows
 
-Windows x86-64 (`x86_64-pc-windows-msvc`) is experimental in `0.x`. Blood runs there as a native
+Windows x86-64 (`x86_64-pc-windows-msvc`) is experimental in `0.x`. Bloody runs there as a native
 program: no MinGW, no POSIX layer, no C shims.
 
 | Part | State |
@@ -11,7 +11,7 @@ program: no MinGW, no POSIX layer, no C shims.
 
 If the [latest release](https://github.com/anomalyco/blood/releases/latest) has a
 `blood-<version>-windows-x86_64.zip`, [install it from a release](#install-it). Otherwise, build
-Blood yourself.
+Bloody yourself.
 
 ## What you need
 
@@ -31,14 +31,14 @@ Blood yourself.
 
 ## Build it from source
 
-The first compiler comes from a machine that already runs Blood.
+The first compiler comes from a machine that already runs Bloody.
 
 1. On macOS, Linux or WSL2, write the compiler's LLVM IR from a checkout. That machine needs Clang 16
    or newer too, on `PATH` or named in `BLOOD_CC`:
 
    ```sh
    blood load .
-   blood build blood.drive.main --emit-ir --target x86_64-pc-windows-msvc -o ir-win
+   bdc build blood.drive.main --emit-ir --target x86_64-pc-windows-msvc -o ir-win
    ```
 
 2. Copy `ir-win` to Windows. In a Developer PowerShell for Visual Studio, build the first compiler.
@@ -85,30 +85,30 @@ pwsh -File tools/install/install.ps1 -ArchivePath "dist\blood-$version-windows-x
 ```
 
 The installer checks the archive's SHA-256 first, needs no administrator rights, installs into
-`%LOCALAPPDATA%\Programs\Blood`, and adds its `bin` to your user `PATH`. Open a new window to use it.
+`%LOCALAPPDATA%\Programs\Bloody`, and adds its `bin` to your user `PATH`. Open a new window to use it.
 `-InstallRoot <dir>` picks another directory and `-NoPathUpdate` leaves `PATH` alone. Unset
 `BLOOD_STD_STORE` if you set it above, so `blood` uses the library it was installed with.
 
 ## Write a program
 
 ```powershell
-blood new hello
+bdc new hello
 cd hello
-blood test
-blood build hello.main -o hello.exe
+bdc test
+bdc build hello.main -o hello.exe
 .\hello.exe
 ```
 
-`blood build` links with `lld-link.exe` against the Windows C runtime (UCRT). It embeds a manifest that
+`bdc build` links with `lld-link.exe` against the Windows C runtime (UCRT). It embeds a manifest that
 turns on UTF-8 and long paths, plus per-monitor scaling for desktop apps. For a DLL that C can call:
 
 ```powershell
-blood build my_lib --emit cdylib --emit-header my_lib.h -o my_lib.dll
+bdc build my_lib --emit cdylib --emit-header my_lib.h -o my_lib.dll
 ```
 
 ## Check a change
 
-- **ABI:** `std/os/sys_abi_tests.blood` compares the struct layouts and constants in `std` with the
+- **ABI:** `std/os/sys_abi_tests.bd` compares the struct layouts and constants in `std` with the
   Windows 11 SDK headers, for x86-64 and ARM64.
 - **Runtime and C calls:** `tools/verify/windows-abi/` builds a program and a DLL, then exercises output,
   clocks, threads, allocation, traps and C calls. Its README explains the results.
@@ -124,7 +124,7 @@ blood build my_lib --emit cdylib --emit-header my_lib.h -o my_lib.dll
 
 | Area | Where |
 |---|---|
-| Memory, threads and traps | `std/rt/win32.blood` |
+| Memory, threads and traps | `std/rt/win32.bd` |
 | Files, processes, network and console | `std/sys/pal/win/`, `std/sys/win_process/` |
 | Finding Clang, linking, the embedded manifest | `compiler/drive_core/toolchain/` |
 | Desktop UI: Direct3D 12, DirectWrite, accessibility | `pkg/ui/win/` |

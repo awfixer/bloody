@@ -4,7 +4,7 @@ Whole-cell integer retained-frame TUI toolkit (`tui`, `tui.kit`, and low-level `
 
 ## First program
 
-In a project (`blood new app` makes one), run `blood pkg add tui`. It changes nothing yet, and prints what you need to approve: paste the `Dep { ... }` into a `deps` list and the `Grant { ... }` into a `grants` list in `package.blood` (in a workspace, `grants` go in `workspace.blood`). Add `ffi: Ffi {}` too, because `main` talks to the terminal through C calls. Then run `blood pkg lock`. The manifest now looks like this:
+In a project (`bdc new app` makes one), run `bdc pkg add tui`. It changes nothing yet, and prints what you need to approve: paste the `Dep { ... }` into a `deps` list and the `Grant { ... }` into a `grants` list in `package.bd` (in a workspace, `grants` go in `workspace.bd`). Add `ffi: Ffi {}` too, because `main` talks to the terminal through C calls. Then run `bdc pkg lock`. The manifest now looks like this:
 
 ```blood
 Package {
@@ -12,12 +12,12 @@ Package {
     version: "0.1.0"
     entry: "app.main"
     ffi: Ffi {}
-    deps: [Dep { name: "tui", source: .Blood, caps: [.Env], allow_ffi: true }]
+    deps: [Dep { name: "tui", source: .Bloody, caps: [.Env], allow_ffi: true }]
     grants: [Grant { via: ["tui", "terminal"], caps: [.Env], allow_ffi: true }]
 }
 ```
 
-This `main.blood` is a counter with one button. Start it with `blood run`, in a terminal on macOS or Linux:
+This `main.bd` is a counter with one button. Start it with `bdc run`, in a terminal on macOS or Linux:
 
 ```blood
 namespace app
@@ -83,32 +83,32 @@ test "the button adds one" {
 - **Input:** the first control that can take the focus starts with it, and Tab moves it to the next. Enter, Space or a left click presses a button, and its message goes to `update`. Every event that sent no message goes to `on_key`. Some terminals also report when a key is released, which `tui.matches_chord` ignores. Ctrl-C quits if `on_key` returns `.None` for it.
 - **Size:** `80, 24` is only a starting size. `tui.run` reads the terminal's real size and follows it when the window changes.
 - **Updates from a task:** take `let waker = wake.waker()` before `tui.run`. The task sends a message to `inbox`, then calls `waker.wake()`. Put the `fork` and `tui.run` inside a `scope`. After `tui.run`, call `std.sync.Channel.close(inbox)`, then join the task: `send` now returns an error, which tells a task that loops to stop. `main` also provides `std.tasks.PoolTasks` and `terminal.TermWakeSys`.
-- **Tests:** `tui.TestApp` draws into memory, so `blood test` needs no terminal.
+- **Tests:** `tui.TestApp` draws into memory, so `bdc test` needs no terminal.
 
 ## Key files
 
-- `color.blood`, `id.blood` — 4-byte packed `Color` and SplitMix64 hierarchical `Id` (`NO_ID`, `ROOT_ID`)
-- `style.blood`, `theme.blood` — typed whole-cell `Sizing`, `Align`, `Justify`, `TextAlign`, `Anchor`, `Axis`, `Border`, `Insets`, `Style`, `Box`, `Scroll`, `Overlay`, leaf `*Options`, and pre-resolved non-`Copy` `Theme` (`InkPen`)
-- `view.blood`, `leaves.blood` — declarative `View<Msg>` builder with `defer`-scoped trailing-brace containers (transparent unkeyed `box`, `row`, `col`, explicit `box_keyed`, `row_keyed`, `col_keyed`, `scroll`, `overlay`, `rich`, `keyed`, `indexed`, `with_theme`), flat labeled options with full domain field names (`width`, `height`, `foreground`, `background`, `padding`, `border_color`), linear `Group`/`IdScope`, `RichGroup`, and `()`-returning leaves (including `canvas` and `input_box`; read `v.last_id()` when needed)
-- `runtime.blood` — headless and hosted `Runtime<Msg>`, getters/setters, and retained-frame query helpers
-- `commands.blood` — `KeyChord` matching and command-palette fuzzy filtering
-- `input.blood` — `ui.doc`-backed `TextInputState`, `TextInputOptions`, `text_input`, and `text_input_themed`
-- `vlist.blood` — Fenwick-tree virtualized variable-height list (`VList`, `Seek`, `VisibleRange`)
-- `harness.blood` — headless test driver (`TestApp<Msg>`) and layout/frame/focus audits
+- `color.bd`, `id.bd` — 4-byte packed `Color` and SplitMix64 hierarchical `Id` (`NO_ID`, `ROOT_ID`)
+- `style.bd`, `theme.bd` — typed whole-cell `Sizing`, `Align`, `Justify`, `TextAlign`, `Anchor`, `Axis`, `Border`, `Insets`, `Style`, `Box`, `Scroll`, `Overlay`, leaf `*Options`, and pre-resolved non-`Copy` `Theme` (`InkPen`)
+- `view.bd`, `leaves.bd` — declarative `View<Msg>` builder with `defer`-scoped trailing-brace containers (transparent unkeyed `box`, `row`, `col`, explicit `box_keyed`, `row_keyed`, `col_keyed`, `scroll`, `overlay`, `rich`, `keyed`, `indexed`, `with_theme`), flat labeled options with full domain field names (`width`, `height`, `foreground`, `background`, `padding`, `border_color`), linear `Group`/`IdScope`, `RichGroup`, and `()`-returning leaves (including `canvas` and `input_box`; read `v.last_id()` when needed)
+- `runtime.bd` — headless and hosted `Runtime<Msg>`, getters/setters, and retained-frame query helpers
+- `commands.bd` — `KeyChord` matching and command-palette fuzzy filtering
+- `input.bd` — `ui.doc`-backed `TextInputState`, `TextInputOptions`, `text_input`, and `text_input_themed`
+- `vlist.bd` — Fenwick-tree virtualized variable-height list (`VList`, `Seek`, `VisibleRange`)
+- `harness.bd` — headless test driver (`TestApp<Msg>`) and layout/frame/focus audits
 - `kit/` (`namespace tui.kit`) — reusable themed widgets:
-  - `chrome.blood` — `KeyHint`, `TabItem`, `panel`, `card`, `status_bar`, `key_hints`, `tabs`
-  - `dialog.blood` — `ConfirmOptions` (`modal` takes `tui.Overlay` directly), `modal`, `confirm_dialog`
-  - `feedback.blood` — `ToastKind`, `SpinnerStyle`, `spinner_glyph`, `toast`
-  - `table.blood` — `TableCol`, `TableSort`, `TableState`, width resolution, `table_header`, `table_row`, `table_cell`
+  - `chrome.bd` — `KeyHint`, `TabItem`, `panel`, `card`, `status_bar`, `key_hints`, `tabs`
+  - `dialog.bd` — `ConfirmOptions` (`modal` takes `tui.Overlay` directly), `modal`, `confirm_dialog`
+  - `feedback.bd` — `ToastKind`, `SpinnerStyle`, `spinner_glyph`, `toast`
+  - `table.bd` — `TableCol`, `TableSort`, `TableState`, width resolution, `table_header`, `table_row`, `table_cell`
 - `engine/` (`namespace tui.engine`, plus `namespace tui` canvas helpers & `Runtime` host/settle methods):
-  - `packed.blood`, `slab.blood` — 16-byte packed `TuiStyle`, SoA `Decl` (`aux_color`, `slot`, `pad_sides`), `Laid`, `NodeKind`, `RichSpan`, `Hit`, and slot tables
-  - `metrics.blood`, `measure.blood`, `flex.blood`, `place.blood`, `hit.blood` — whole-cell integer layout and overlay-aware hit testing
-  - `scratch.blood`, `text.blood`, `widgets.blood`, `raster.blood`, `surface.blood` — `terminal.Grid` rasterizer (allocation-free on warm frames with reused `PaintScratch`) and public canvas helpers
-  - `focus.blood` — `FocusState`, traversal, collapsed-focus sync, and overlay focus traps
-  - `host.blood` — terminal host open, flush state machine, rx decode, and resize/ground probes
-  - `settle.blood` — focus/hover settlement, render loop, canvas layering, event routing, and `run`
+  - `packed.bd`, `slab.bd` — 16-byte packed `TuiStyle`, SoA `Decl` (`aux_color`, `slot`, `pad_sides`), `Laid`, `NodeKind`, `RichSpan`, `Hit`, and slot tables
+  - `metrics.bd`, `measure.bd`, `flex.bd`, `place.bd`, `hit.bd` — whole-cell integer layout and overlay-aware hit testing
+  - `scratch.bd`, `text.bd`, `widgets.bd`, `raster.bd`, `surface.bd` — `terminal.Grid` rasterizer (allocation-free on warm frames with reused `PaintScratch`) and public canvas helpers
+  - `focus.bd` — `FocusState`, traversal, collapsed-focus sync, and overlay focus traps
+  - `host.bd` — terminal host open, flush state machine, rx decode, and resize/ground probes
+  - `settle.bd` — focus/hover settlement, render loop, canvas layering, event routing, and `run`
 - [`INTERFACE.md`](INTERFACE.md) — package interface contract
-- `*_tests.blood` — package test suites
+- `*_tests.bd` — package test suites
 
 ## Conventions & caveats
 
@@ -128,6 +128,6 @@ test "the button adds one" {
 ## Check & test
 
 ```sh
-blood check pkg/tui/
-blood test pkg/tui/
+bdc check pkg/tui/
+bdc test pkg/tui/
 ```

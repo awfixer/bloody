@@ -32,7 +32,7 @@ const MASK = (1n << 64n) - 1n;
 /** wasm i64 results cross into JS as *signed* BigInt; every kernel returns a u64. */
 const u64 = (v) => BigInt.asUintN(64, BigInt(v));
 
-// ── the fold both sides implement (bench/wasm/blood/bench.blood header) ────────────────────────
+// ── the fold both sides implement (bench/wasm/blood/bench.bd header) ────────────────────────
 function foldFrom(payload, seed, iters) {
   let h = 0n;
   for (let i = 0n; i < BigInt(iters); i++) h = ((h * P) & MASK) ^ ((payload ^ seed ^ i) & MASK);
@@ -318,7 +318,7 @@ function parseArgs(argv) {
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--blood') out.blood = resolve(argv[++i]);
+    if (a === '--blood') out.bd = resolve(argv[++i]);
     else if (a === '--rust') out.rust = resolve(argv[++i]);
     else if (a === '--fixtures') out.fixtures = resolve(argv[++i]);
     else if (a === '--expected') out.expected = resolve(argv[++i]);
@@ -365,7 +365,7 @@ function main() {
   const fixtures = ensureFixtures(args.fixtures, args.freeze);
   const pinned = readExpected(args.expected, args.freeze);
   // A missing Rust (or Blood) module is a refused run, never a one-sided table.
-  const modules = [loadModule(args.blood, 'blood'), loadModule(args.rust, 'rust')];
+  const modules = [loadModule(args.bd, 'blood'), loadModule(args.rust, 'rust')];
   // Two copies of one binary compare nothing: the modules must be different files.
   const digests = modules.map((m) => createHash('sha256').update(m.bytes).digest('hex'));
   if (digests[0] === digests[1]) {

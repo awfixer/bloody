@@ -1,24 +1,24 @@
 # bbat
 
-A `cat` clone with wings, written in Blood: syntax highlighting for 24 languages, git change marks in
+A `cat` clone with wings, written in Bloody: syntax highlighting for 24 languages, git change marks in
 the gutter, line ranges and a pager, behind `bat 0.26.1`'s command line (`0` `unsafe`,
-no C files; declares `setenv` and `unsetenv` via FFI in `package.blood` for tests).
+no C files; declares `setenv` and `unsetenv` via FFI in `package.bd` for tests).
 
 ## Install
 
 `bbat` has no release archives yet. Build it from a checkout of this repository:
 
 ```sh
-blood build bbat.main -o bbat
+bdc build bbat.main -o bbat
 ./bbat --version
 ```
 
 ## Run
 
 ```sh
-bbat main.blood             # highlight one file
+bbat main.bd             # highlight one file
 bbat -n -r 40:80 big.log    # lines 40 through 80, numbered
-bbat -d --diff-context 3 src/main.blood  # only the lines git changed, with three lines of context
+bbat -d --diff-context 3 src/main.bd  # only the lines git changed, with three lines of context
 git diff | bbat -l diff     # highlight a diff from standard input
 bbat --list-languages
 ```
@@ -62,7 +62,7 @@ The environment supplies defaults when a flag is absent: `BAT_THEME`, `BAT_STYLE
 
 ## Highlighting
 
-The grammars cover C, C++, Rust, Zig, Go, Java, Blood, JavaScript, TypeScript, Python, shell, SQL,
+The grammars cover C, C++, Rust, Zig, Go, Java, Bloody, JavaScript, TypeScript, Python, shell, SQL,
 JSON, YAML, TOML, INI, Markdown, HTML, XML, CSS, Dockerfile, Makefile, diff and plain text, chosen
 by file name, extension, shebang or `-l`. Each language family has one hand-written lexer over the
 same byte tables, so a line is classified by table lookup and a short stack walk, never by a regex

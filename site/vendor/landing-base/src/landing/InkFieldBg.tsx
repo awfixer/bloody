@@ -3,7 +3,7 @@
  *
  * A whisper of dark wine murk suspended in the sheet's own #0a0a0a ground: a few tall plumes and
  * silt that bloom in over fourteen seconds, then sink and drift slowly, lit only by the hero drop. The pointer drags the fluid it touches and a press pushes it
- * outward (a press on the drop pushes from the drop, harder, and sends one ring of wine out through the water), on ink.js's `FEEL.blood` viscous field: momentum diffuses and dies without overshoot,
+ * outward (a press on the drop pushes from the drop, harder, and sends one ring of wine out through the water), on ink.js's `FEEL.bd` viscous field: momentum diffuses and dies without overshoot,
  * and displaced ink creeps home. The field is a 48×48 grid stepped by Blood's
  * `blood_ink_field_step` when blood_motion.wasm exports it, and by the same math in JS until then.
  *
@@ -17,7 +17,7 @@ import { BloodInkField, loadBloodMotion, type BloodMotion } from "./bloodMotion"
 import { playSfx } from "./bloodSfx"
 import { getSheetKineticEnergy } from "./sheet"
 
-/** ink.js `FEEL.blood`. gain: fluid speed per unit hand speed; couple: 1/s to take the hand's speed;
+/** ink.js `FEEL.bd`. gain: fluid speed per unit hand speed; couple: 1/s to take the hand's speed;
  * radius/reach: U; visc, drag, relax: 1/s; kick: a press's peak outward speed (U/s); press: s. */
 const FEEL = { gain: 0.08, couple: 9, radius: 0.1, visc: 9, drag: 2.2, relax: 0.5, kick: 0.16, reach: 0.18, press: 0.5 }
 const GRID = 48

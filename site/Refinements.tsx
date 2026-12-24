@@ -111,7 +111,7 @@ function moonLight(spec: MoonSpec, nx: number, ny: number, radius: number) {
   const albedo = 1 - 0.34 * maria * (0.45 + 0.55 * detail) + rock
   let base = (earth + (0.88 * diffuse * limb + rimLit) * lit) * albedo
   if (detail > 0.05) {
-    // Multiplicative pit shading adapted from universe/light.blood so craters feel
+    // Multiplicative pit shading adapted from universe/light.bd so craters feel
     // carved in rock without punching jet-black holes into the face.
     const lh = Math.hypot(spec.lx, spec.ly) || 1
     const sx = spec.lx / lh, sy = spec.ly / lh

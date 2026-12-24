@@ -197,4 +197,4 @@ if [ "$has_windows" = true ]; then
 fi
 
 bash "$(dirname "$0")/release-client.sh" publish \
-  --app blood --artifact cli --release "$tmp/release.json" --verify-downloads "${args[@]}"
+  --app bdc --artifact cli --release "$tmp/release.json" --verify-downloads "${args[@]}"

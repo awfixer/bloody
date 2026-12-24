@@ -2058,7 +2058,7 @@ function speechMeter(slot: HTMLElement, progress: HemoProgress, hooks: HemoHooks
 
 /**
  * Thin Canvas2D command-stream executor: replays the zero-copy `Float32Array` draw buffer emitted
- * by `blood_hemo_rig.wasm` (`site/wasm/hemo_rig.blood`). The rig owns all geometry and poses.
+ * by `blood_hemo_rig.wasm` (`site/wasm/hemo_rig.bd`). The rig owns all geometry and poses.
  */
 export function replayHemoCommands(c: CanvasRenderingContext2D, cmds: Float32Array, len: number, awakened = false): void {
   let i = 0, previous = -1, eyeDepth = 0

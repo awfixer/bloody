@@ -1,0 +1,32 @@
+/// Unit tests for cross-platform `checkout_rel_fault` validation in
+/// `compiler/drive/session/checkout/read.bd`.
+namespace blood.drive;
+
+priv fn checkout_rel_with_nul(prefix: str, suffix: str) -> str {
+    let bs = std.bytes.Bytes.with_capacity(prefix.len() + 1u64 + suffix.len())
+    bs.push_str(prefix)
+    bs.push_byte(0u8)
+    bs.push_str(suffix)
+    let out = (try bs.to_str()).ok() ?? ""
+    assert out.len() == prefix.len() + 1u64 + suffix.len()
+    out
+}
+
+test "rejects Windows drive prefixes and embedded NUL bytes in checkout_rel_fault" {
+    for bad in ["C:", "c:", "C:foo", "c:foo/bar.bd", "C:/foo.bd", "Z:main.bd"] {
+        assert checkout_rel_fault(bad) is Option.Some(why) && why.contains("checkout-relative")
+    }
+    let nul_cases: Vec<str> = [
+        checkout_rel_with_nul("", ""),
+        checkout_rel_with_nul("", "a.bd"),
+        checkout_rel_with_nul("a", ".blood"),
+        checkout_rel_with_nul("a/b", "/c.bd"),
+        checkout_rel_with_nul("a.bd", ""),
+    ]
+    for bad in nul_cases.view_of() {
+        assert checkout_rel_fault(bad) is Option.Some(why) && why.contains("NUL")
+    }
+    for ok in ["main.bd", "src/lib.bd", "foo:bar.bd", "1:foo.bd", ".blood/pkgs/abc/main.bd"] {
+        assert checkout_rel_fault(ok) is Option.None
+    }
+}

@@ -1,6 +1,6 @@
 # cache
 
-Pure-Blood, zero-`unsafe`, zero-FFI bounded generic caches (`Lru`, `Cache`, `ShardedLru`, `ShardedCache`, and `Loading`) with no ambient capabilities (`caps: []`).
+Pure-Bloody, zero-`unsafe`, zero-FFI bounded generic caches (`Lru`, `Cache`, `ShardedLru`, `ShardedCache`, and `Loading`) with no ambient capabilities (`caps: []`).
 
 ## Types
 
@@ -17,17 +17,17 @@ Pure-Blood, zero-`unsafe`, zero-FFI bounded generic caches (`Lru`, `Cache`, `Sha
 
 ## Files
 
-- `types.blood` — `Config`, `Policy`, `Stats`, `Error`, `MAX_ENTRIES`, `MAX_SHARDS`, and direct-tagged hash table helpers
-- `lru.blood` - `Lru<K, V>` exact `O(1)` bounded LRU cache (plus borrowed-key `get_str` / `put_str` helpers; `get_str` clones `V` on hits without allocating the key, and `put_str` allocates an owned key only on misses)
-- `sketch.blood` — cache-line-blocked 4-bit Count-Min Sketch with periodic halving
-- `cache.blood` — `Cache<K, V>` (LRU & W-TinyLFU, weighted eviction, TTL/TTI/per-entry expiration)
-- `sharded.blood` — `ShardedLru<K, V>` and `ShardedCache<K, V>` concurrent 128-byte-padded sharded caches
-- `loading.blood` — `Loading<K, V, E>`, `Loading.Config`, and `Loading.Stats` (single-flight loading cache with SWR and negative-cache backoff)
-- `lru_tests.blood` — unit, edge-case, collision-stress, `O(N)` reference-model differential, and `Shared<Mutex<Lru>>` concurrency tests
-- `cache_tests.blood` — unit, weighted, TTL/TTI/custom-TTL, backwards-clock/`u64.MAX`, W-TinyLFU quality, `O(N)` reference-model differential, and `Shared<Mutex<Cache>>` concurrency tests
-- `sharded_tests.blood` — shard-bound validation and multi-threaded `ShardedLru` / `ShardedCache` concurrency tests
-- `loading_tests.blood` — config validation, single-flight coalescing, cancellation, SWR/background refresher, negative-cache backoff, eviction, and concurrency tests
-- `weight_overflow_tests.blood` - weight-accounting tests near `std.u64.MAX` under `Policy.Lru` and `Policy.TinyLfu`
+- `types.bd` — `Config`, `Policy`, `Stats`, `Error`, `MAX_ENTRIES`, `MAX_SHARDS`, and direct-tagged hash table helpers
+- `lru.bd` - `Lru<K, V>` exact `O(1)` bounded LRU cache (plus borrowed-key `get_str` / `put_str` helpers; `get_str` clones `V` on hits without allocating the key, and `put_str` allocates an owned key only on misses)
+- `sketch.bd` — cache-line-blocked 4-bit Count-Min Sketch with periodic halving
+- `cache.bd` — `Cache<K, V>` (LRU & W-TinyLFU, weighted eviction, TTL/TTI/per-entry expiration)
+- `sharded.bd` — `ShardedLru<K, V>` and `ShardedCache<K, V>` concurrent 128-byte-padded sharded caches
+- `loading.bd` — `Loading<K, V, E>`, `Loading.Config`, and `Loading.Stats` (single-flight loading cache with SWR and negative-cache backoff)
+- `lru_tests.bd` — unit, edge-case, collision-stress, `O(N)` reference-model differential, and `Shared<Mutex<Lru>>` concurrency tests
+- `cache_tests.bd` — unit, weighted, TTL/TTI/custom-TTL, backwards-clock/`u64.MAX`, W-TinyLFU quality, `O(N)` reference-model differential, and `Shared<Mutex<Cache>>` concurrency tests
+- `sharded_tests.bd` — shard-bound validation and multi-threaded `ShardedLru` / `ShardedCache` concurrency tests
+- `loading_tests.bd` — config validation, single-flight coalescing, cancellation, SWR/background refresher, negative-cache backoff, eviction, and concurrency tests
+- `weight_overflow_tests.bd` - weight-accounting tests near `std.u64.MAX` under `Policy.Lru` and `Policy.TinyLfu`
 
 ## Choosing a Type & Policy
 
@@ -48,8 +48,8 @@ Pure-Blood, zero-`unsafe`, zero-FFI bounded generic caches (`Lru`, `Cache`, `Sha
 ## Verification
 
 ```sh
-blood check pkg/cache/
-blood lint pkg/cache/
-blood test pkg/cache/
-BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 blood test --release pkg/cache/
+bdc check pkg/cache/
+bdc lint pkg/cache/
+bdc test pkg/cache/
+BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 bdc test --release pkg/cache/
 ```

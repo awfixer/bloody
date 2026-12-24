@@ -4,7 +4,7 @@
 # never touched. Line 2/3 `/// expect: ...` overrides the expected reason; it is optional for
 # fixtures listed in fixture_expect_reason and required for new fixtures absent from the table.
 # Line 2/3 `/// anchor: ...` overrides the expected diagnostic anchor. Rejects all 21 BIR trap
-# names from compiler/bir/types.blood, eval gaps, and workspaces whose TMPDIR has a .blood
+# names from compiler/bir/types.bd, eval gaps, and workspaces whose TMPDIR has a .blood
 # directory component.
 #
 # Usage: sh pkg/http/refusals/check.sh [--blood PATH] [--db DIR] [fixture ...]
@@ -150,7 +150,7 @@ if [ $# -gt 0 ]; then
                 fi
                 [ ! -L "$here/$arg_base" ] || { echo "FAIL: unknown fixture $arg" >&2; exit 2; }
                 case "$arg_base" in
-                    *.blood) [ -n "${arg_base%.blood}" ] || { echo "FAIL: unknown fixture $arg" >&2; exit 2; } ;;
+                    *.bd) [ -n "${arg_base%.blood}" ] || { echo "FAIL: unknown fixture $arg" >&2; exit 2; } ;;
                     *)
                         echo "FAIL: fixture must live in $here: $arg" >&2
                         exit 2
@@ -160,17 +160,17 @@ if [ $# -gt 0 ]; then
                 ;;
             *)
                 name=${arg%.blood}
-                if [ -z "$name" ] || [ -L "$here/$name.blood" ] || [ ! -f "$here/$name.blood" ]; then
+                if [ -z "$name" ] || [ -L "$here/$name.bd" ] || [ ! -f "$here/$name.bd" ]; then
                     echo "FAIL: unknown fixture $arg" >&2
                     exit 2
                 fi
-                target="$here/$name.blood"
+                target="$here/$name.bd"
                 ;;
         esac
         printf '%s\n' "$target" >> "$tmp/fixtures.list" || exit 1
     done
 else
-    for f in "$here"/*.blood; do
+    for f in "$here"/*.bd; do
         if [ -L "$f" ]; then
             echo "FAIL: fixture must not be a symlink: $f" >&2
             exit 2
@@ -256,11 +256,11 @@ fixture_expect_anchor() {
         api_lowercase_variant) printf '%s\n' '(Api_for_LowercaseVariantApi)' ;;
         api_missing_route) printf '%s\n' '(Api_for_MissingRoute)' ;;
         api_mount_with_bind) printf '%s\n' '(Api_for_MountWithBind)' ;;
-        api_non_service) printf '%s\n' 'at pkg/http/zz_refusal_probe.blood:' ;;
+        api_non_service) printf '%s\n' 'at pkg/http/zz_refusal_probe.bd:' ;;
         api_raw_and_mut_req) printf '%s\n' '(Api_for_RawAndMutReq)' ;;
         api_reserved_clone) printf '%s\n' '(Api_for_ReservedCloneApi)' ;;
         api_reserved_copy) printf '%s\n' '(Api_for_ReservedCopyApi)' ;;
-        api_reserved_of) printf '%s\n' 'at pkg/http/zz_refusal_probe.blood:' ;;
+        api_reserved_of) printf '%s\n' 'at pkg/http/zz_refusal_probe.bd:' ;;
         api_reserved_to_owned) printf '%s\n' '(Api_for_ReservedToOwnedApi)' ;;
         api_spool_no_max) printf '%s\n' '(Api_for_SpoolNoMax)' ;;
         api_static_prefix_param) printf '%s\n' '(Api_for_DynamicPrefix)' ;;
@@ -268,7 +268,7 @@ fixture_expect_anchor() {
         api_unknown_bind_param) printf '%s\n' '(Api_for_UnknownBindParam)' ;;
         api_view_param) printf '%s\n' '(Api_for_ViewParam)' ;;
         flight_id_read) printf '%s\n' '(http.refusals.read_flight_id)' ;;
-        *) printf '%s\n' 'at pkg/http/zz_refusal_probe.blood:' ;;
+        *) printf '%s\n' 'at pkg/http/zz_refusal_probe.bd:' ;;
     esac
 }
 
@@ -282,14 +282,14 @@ for entry in "$repo"/pkg/http/*; do
     [ -e "$entry" ] || continue
     base=$(basename -- "$entry") || exit 1
     case "$base" in
-        zz_refusal_probe.blood|*_tests.blood) continue ;;
+        zz_refusal_probe.bd|*_tests.bd) continue ;;
         tls)
             mkdir -p -- "$ws/pkg/http/tls" || exit 1
             for sub in "$entry"/*; do
                 [ -e "$sub" ] || continue
                 sbase=$(basename -- "$sub") || exit 1
                 case "$sbase" in
-                    zz_refusal_probe.blood|*_tests.blood) continue ;;
+                    zz_refusal_probe.bd|*_tests.bd) continue ;;
                 esac
                 copy_tree "$sub" "$ws/pkg/http/tls/$sbase" || exit 1
             done
@@ -300,14 +300,14 @@ done
 chmod -- u+w "$ws/pkg/http" 2>/dev/null || true
 
 members='"std", "pkg/schedule", "pkg/tls"'
-if [ -f "$repo/pkg/tls/io/package.blood" ]; then
+if [ -f "$repo/pkg/tls/io/package.bd" ]; then
     members="$members, \"pkg/tls/io\""
 fi
 members="$members, \"pkg/verify\", \"pkg/http\""
-if [ -f "$repo/pkg/http/tls/package.blood" ]; then
+if [ -f "$repo/pkg/http/tls/package.bd" ]; then
     members="$members, \"pkg/http/tls\""
 fi
-printf 'Workspace {\n    members: [%s]\n}\n' "$members" > "$ws/workspace.blood" || exit 1
+printf 'Workspace {\n    members: [%s]\n}\n' "$members" > "$ws/workspace.bd" || exit 1
 
 if [ "$has_db" -eq 1 ]; then
     copy_tree "$db_real" "$tmp/base.db" || exit 1
@@ -324,7 +324,7 @@ fi
 
 fail=0
 checked=0
-probe="$ws/pkg/http/zz_refusal_probe.blood"
+probe="$ws/pkg/http/zz_refusal_probe.bd"
 while IFS= read -r f; do
     name=$(basename -- "$f" .blood) || exit 1
     checked=$((checked + 1))
@@ -388,7 +388,7 @@ while IFS= read -r f; do
         fail=1
         continue
     fi
-    out=$(cd -- "$ws" && "$blood" --db "$tmp/one.db" --color never check pkg/http/zz_refusal_probe.blood 2>&1)
+    out=$(cd -- "$ws" && "$blood" --db "$tmp/one.db" --color never check pkg/http/zz_refusal_probe.bd 2>&1)
     rc=$?
     rm -f -- "$probe"
     remove_tree "$tmp/one.db"

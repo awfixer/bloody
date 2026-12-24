@@ -1,6 +1,6 @@
 # svg
 
-Pure-Blood SVG 1.1 parser and analytic anti-aliased RGBA8 CPU renderer (`namespace svg`).
+Pure-Bloody SVG 1.1 parser and analytic anti-aliased RGBA8 CPU renderer (`namespace svg`).
 
 **Status:** alpha · `caps: []` · zero `unsafe` · zero FFI · reuses `pkg/xml`
 
@@ -56,5 +56,5 @@ prefix and skips definition indexing (disabling gradients and `<use>`).
 ## Tests
 
 ```sh
-blood test pkg/svg/
+bdc test pkg/svg/
 ```

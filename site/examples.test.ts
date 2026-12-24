@@ -107,8 +107,8 @@ test("the month guard accepts exactly 1 through 12", () => {
   }
 })
 
-test("the incremental graph matches the calls in Incremental.blood and Incremental.tsx", async () => {
-  const blood = await Bun.file("Incremental.blood").text()
+test("the incremental graph matches the calls in Incremental.bd and Incremental.tsx", async () => {
+  const blood = await Bun.file("Incremental.bd").text()
   const tsx = await Bun.file("Incremental.tsx").text()
   const fnsBlock = tsx.match(/const FNS = \[([\s\S]*?)\] as const/)?.[1]
   expect(fnsBlock).toBeTruthy()

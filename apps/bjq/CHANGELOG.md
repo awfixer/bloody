@@ -70,7 +70,7 @@ Adversarial jq 1.7.1 parity: 5,300+ differential cases found no crashes and no g
 
 ## 0.1.0 — 2026-12-10
 
-First public release: a streaming JSON query tool in Blood, with jq's output bytes.
+First public release: a streaming JSON query tool in Bloody, with jq's output bytes.
 
 - **Query language:** `.`, fields and quoted fields, indexes, slices, `.[]`, `..`, pipes,
   commas, array and object constructors (computed and shorthand), `if`/`elif`/`else`,
@@ -82,7 +82,7 @@ First public release: a streaming JSON query tool in Blood, with jq's output byt
 - **User functions:** `def name: body;`, `def name(a; $b): body;` with filter and value
   parameters, recursion (guarded by a typed fault), lexical closures, local definitions, and
   definitions inside pipes.
-- **Regex:** `test`, `match`, `capture`, `scan`, `splits`, `sub`, `gsub` on the pure-Blood
+- **Regex:** `test`, `match`, `capture`, `scan`, `splits`, `sub`, `gsub` on the pure-Bloody
   `pkg/regex` engine, with jq's output shapes (codepoint offsets, named captures, `g`/`i`/`m`/`s`/
   `x`/`n` flags).
 - **Everyday builtins:** `walk`, `transpose`, `combinations`, `bsearch`, `indices`, `index`,

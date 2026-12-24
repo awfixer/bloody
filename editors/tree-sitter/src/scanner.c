@@ -3,9 +3,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/// External tokens for Blood (matching `compiler/syntax/parse/`):
+/// External tokens for Bloody (matching `compiler/syntax/parse/`):
 /// - `STRING_CONTENT`: plain fragment of `"..."`, stopping at `"`, `\`, or `$`
-///   (newlines are allowed in ordinary strings per `parse/string/scan.blood`).
+///   (newlines are allowed in ordinary strings per `parse/string/scan.bd`).
 ///   External so `//` / `///` extras cannot swallow text inside a string.
 /// - `RAW_STRING`: `r"..."`, `r#"..."#`, ... with matching `#` counts (verbatim,
 ///   no escapes or interpolation, newlines allowed).
@@ -14,7 +14,7 @@
 /// - `NO_NL_LPAREN`: `(` not preceded by a line break, so a line-leading `(...)`
 ///   starts a tuple/match arm rather than calling the prior expression.
 /// - `MEMBER_DOT`: `.` continuing a postfix/path expression, matching
-///   `expr_dot_literal_ahead` (`parse/expr.blood`): rejected after a line break
+///   `expr_dot_literal_ahead` (`parse/expr.bd`): rejected after a line break
 ///   when the next token begins with `[A-Z]` or `{` (implicit variant `.Some` or
 ///   inferred struct `.{ ... }`), and never splitting `..`, `..=`, or `...`.
 /// - `NO_POSTFIX_OPEN`: never emitted; valid immediately after contextual
@@ -25,11 +25,11 @@
 ///   `.` while attached `assert.member` / `fail.member` and indented
 ///   multiline chains like `assert\n  .foo()` / `fail\n  .foo()` stay member
 ///   accesses (`fail_is_name` and `assert_takes_operand` in
-///   `parse/expr.blood`; `grammar.js:1036-1037` keeps this sentinel on
+///   `parse/expr.bd`; `grammar.js:1036-1037` keeps this sentinel on
 ///   `assert_expr` / `fail_expr` without changing the grammar rules).
 /// - `NO_MEMBER_DOT`: never emitted; valid immediately after `try` so `.Variant`
 ///   and `.{` always start the `try` operand (`parse_try_kind` in
-///   `parse/control.blood`).
+///   `parse/control.bd`).
 /// - `ERROR_SENTINEL`: never emitted; lets the scanner back out cleanly during
 ///   Tree-sitter error recovery when all `valid_symbols` are enabled.
 

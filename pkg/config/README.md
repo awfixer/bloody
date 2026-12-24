@@ -1,6 +1,6 @@
 # config
 
-Pure-Blood configuration core: `.env` and TOML parsing, provenance-tracked snapshots, deterministic layered merging, and secret-safe accumulated error reporting over `std.Redacted<T>` and [`pkg/toml`](../toml/). No FFI; the in-memory parsers and snapshot merging require no capabilities, while file and environment loaders on `Loader` / `load_*` declare `std.sys.Fs` and `std.sys.Env`.
+Pure-Bloody configuration core: `.env` and TOML parsing, provenance-tracked snapshots, deterministic layered merging, and secret-safe accumulated error reporting over `std.Redacted<T>` and [`pkg/toml`](../toml/). No FFI; the in-memory parsers and snapshot merging require no capabilities, while file and environment loaders on `Loader` / `load_*` declare `std.sys.Fs` and `std.sys.Env`.
 
 ## Snapshots
 
@@ -19,15 +19,15 @@ Build a layered loader by chaining consuming `with_*` methods, for example `Load
 
 ## Files
 
-- `dotenv.blood`, `toml_source.blood` — `.env` and TOML source loaders
-- `loader.blood`, `snapshot.blood` — layered merge and immutable snapshots
-- `origin.blood`, `error.blood` — provenance tracking and error reporting
-- `derive_config.blood` — `@derive(config.Config)`, `ConfigAttrs`, `Config`, and `Value` decoders
-- `internal/derive.blood` — runtime helpers used by derived code (`new_err`, `req`, `opt`, `opt_if_present`, `finish_err`, `unwrap_req`, `apply_opt`)
+- `dotenv.bd`, `toml_source.bloody` — `.env` and TOML source loaders
+- `loader.bd`, `snapshot.bd` — layered merge and immutable snapshots
+- `origin.bd`, `error.bd` — provenance tracking and error reporting
+- `derive_config.bd` — `@derive(config.Config)`, `ConfigAttrs`, `Config`, and `Value` decoders
+- `internal/derive.bd` — runtime helpers used by derived code (`new_err`, `req`, `opt`, `opt_if_present`, `finish_err`, `unwrap_req`, `apply_opt`)
 
 ## Tests
 
 ```sh
-blood check pkg/config/
-blood test pkg/config/
+bdc check pkg/config/
+bdc test pkg/config/
 ```

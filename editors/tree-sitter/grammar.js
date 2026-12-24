@@ -1,12 +1,12 @@
 /**
- * Tree-sitter grammar for the Blood language.
+ * Tree-sitter grammar for the Bloody language.
  *
- * Mirrors the compiler's canonical syntax (compiler/syntax/parse_token_kinds.blood
- * and compiler/syntax/parse_*.blood).
+ * Mirrors the compiler's canonical syntax (compiler/syntax/parse_token_kinds.bd
+ * and compiler/syntax/parse_*.bd).
  *
- * Blood treats newlines as statement separators; whitespace (including newlines)
+ * Bloody treats newlines as statement separators; whitespace (including newlines)
  * stays in `extras`, while `src/scanner.c` enforces the compiler's line-break
- * guards for postfix `[`, `(`, and `.Variant`/`.{` (matching `parse/expr.blood`).
+ * guards for postfix `[`, `(`, and `.Variant`/`.{` (matching `parse/expr.bd`).
  * Line-leading `-`, `|`, and `{` remain lenient.
  *
  * Comments are `//` (line) and `///` (doc) to end of line; block comments do not exist.
@@ -34,7 +34,7 @@ const PREC = {
   POSTFIX: 18,
 };
 
-// 12 WIRE_SCALARS (compiler/codec/codec_type_derive.blood) plus prelude `str`.
+// 12 WIRE_SCALARS (compiler/codec/codec_type_derive.bd) plus prelude `str`.
 // TypeHead builtins (`simd`, `buf`) are matched in queries/highlights.scm.
 const SCALARS = [
   'bool', 'str',
@@ -90,7 +90,7 @@ module.exports = grammar({
     [$.all_expr, $._ident],
     [$.race_expr, $._ident],
     [$.with_timeout_expr, $._ident],
-    // Additional contextual words allowed in `_ident` (compiler/syntax/parse_words.blood).
+    // Additional contextual words allowed in `_ident` (compiler/syntax/parse_words.bd).
     [$.assert_expr, $._ident],
     [$.view_type, $._binder, $._ident],
     [$.path_segment, $.block_params],
@@ -415,7 +415,7 @@ module.exports = grammar({
 
     self_type: _ => 'Self',
 
-    // Mirrors `parse/type.blood:190-255`: `view <atom> -> B` binds as
+    // Mirrors `parse/type.bd:190-255`: `view <atom> -> B` binds as
     // `(view <atom>) -> B`, while explicit callable heads (`view fn(A) -> B`,
     // `view |A| -> B`, `view ||`, `view (mut A) -> B`) stay inside `view`.
     // The `*_nfa` variants suppress unenclosed trailing `=>` in brace-closure
@@ -990,7 +990,7 @@ module.exports = grammar({
 
     _provide_list: $ => seq('{', repeat(seq(optional(choice('mut', 'move')), $._expr, optional(','))), '}'),
 
-    // Contextual concurrency expression heads (compiler/syntax/parse_expr.blood).
+    // Contextual concurrency expression heads (compiler/syntax/parse_expr.bd).
     // `scope`, `fork`, `all`, `race`, `race_ok`, and `with_timeout` remain valid identifiers elsewhere via `_ident`.
     scope_expr: $ => prec.dynamic(1, seq(
       'scope',
@@ -1086,7 +1086,7 @@ module.exports = grammar({
     // Lexical
     // =====================================================================
 
-    // Contextual words accepted as plain identifiers (compiler/syntax/parse_words.blood).
+    // Contextual words accepted as plain identifiers (compiler/syntax/parse_words.bd).
     // Most stay at prec(-1) so the keyword form wins without a GLR fork when followed
     // by its construct; words still used as variables before `{`, `(`, or uncomma'd
     // match arms stay at default precedence with explicit `conflicts:` entries above.

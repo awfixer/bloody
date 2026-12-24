@@ -1,6 +1,6 @@
 # sketch
 
-Probabilistic data structures and streaming sketches in pure Blood. `caps: []`, zero FFI, zero `unsafe`.
+Probabilistic data structures and streaming sketches in pure Bloody. `caps: []`, zero FFI, zero `unsafe`.
 
 ```blood
 let bf = sketch.Bloom.with_fpr(100_000u64, 0.01, 42u64)?
@@ -89,7 +89,7 @@ All five types implement `clear()`, `memory_bytes()`, `to_bytes() -> Vec<u8>`, a
 ## Verification
 
 ```sh
-blood check pkg/sketch/
-blood test pkg/sketch/
-blood lint pkg/sketch/
+bdc check pkg/sketch/
+bdc test pkg/sketch/
+bdc lint pkg/sketch/
 ```

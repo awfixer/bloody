@@ -1,6 +1,6 @@
 # lua
 
-Pure-Blood, sandboxed Lua 5.1 interpreter (*early*). Zero capabilities (`caps: []`), zero external
+Pure-Bloody, sandboxed Lua 5.1 interpreter (*early*). Zero capabilities (`caps: []`), zero external
 dependencies beyond `std`, zero FFI, and zero `unsafe`.
 
 ## Example

@@ -1,9 +1,9 @@
 # secp256k1
 
 > [!WARNING]
-> **The Blood `pkg/secp256k1` bindings are early pre-alpha and unaudited. Do not use them in production.** APIs will change. Upstream `bitcoin-core/secp256k1` is maintained and reviewed separately (see upstream for its review status); these Blood bindings and wrappers have not yet been independently audited.
+> **The Bloody `pkg/secp256k1` bindings are early pre-alpha and unaudited. Do not use them in production.** APIs will change. Upstream `bitcoin-core/secp256k1` is maintained and reviewed separately (see upstream for its review status); these Bloody bindings and wrappers have not yet been independently audited.
 
-Narrow trusted Blood bindings to bitcoin-core [`libsecp256k1`](https://github.com/bitcoin-core/secp256k1) (`namespace secp256k1`) for:
+Narrow trusted Bloody bindings to bitcoin-core [`libsecp256k1`](https://github.com/bitcoin-core/secp256k1) (`namespace secp256k1`) for:
 
 - **Public key handling:** decoding compressed (33-byte), uncompressed (65-byte), and general SEC1 public keys; canonical compressed and uncompressed serialization; canonical equality and lexicographic ordering (`PublicKey.equals`, `PublicKey.compare`).
 - **ECDSA verification & normalization:** compact (64-byte) and strict ASN.1 DER signature decoding/serialization, lower-S normalization, and strict lower-S ECDSA verification (`std.crypto.SignatureCheck`).
@@ -15,7 +15,7 @@ This package is strictly curve-level secp256k1 + ECDSA. It does **not** include 
 
 ## Native dependency setup (`libsecp256k1`)
 
-`pkg/secp256k1/package.blood` links `libsecp256k1` (`linux`/`macos`: `secp256k1`, `windows`: `libsecp256k1`) with zero bundled C sources and zero headers required at compile time. The linked library must be built with the **ECDSA recovery module enabled** (`-DSECP256K1_ENABLE_MODULE_RECOVERY=ON` with CMake, or `--enable-module-recovery` with Autotools).
+`pkg/secp256k1/package.bd` links `libsecp256k1` (`linux`/`macos`: `secp256k1`, `windows`: `libsecp256k1`) with zero bundled C sources and zero headers required at compile time. The linked library must be built with the **ECDSA recovery module enabled** (`-DSECP256K1_ENABLE_MODULE_RECOVERY=ON` with CMake, or `--enable-module-recovery` with Autotools).
 
 ### Local / temporary build (no global install)
 
@@ -37,9 +37,9 @@ cmake --build "$SECP_DIR/build" -j
 cmake --install "$SECP_DIR/build"
 
 # Type-check, lint, and run tests against an isolated store DB:
-blood --db /tmp/blood-secp256k1-db check pkg/secp256k1/
-blood --db /tmp/blood-secp256k1-db lint pkg/secp256k1/
-LIBRARY_PATH="$SECP_DIR/prefix/lib" blood --db /tmp/blood-secp256k1-db test pkg/secp256k1/
+bdc --db /tmp/blood-secp256k1-db check pkg/secp256k1/
+bdc --db /tmp/blood-secp256k1-db lint pkg/secp256k1/
+LIBRARY_PATH="$SECP_DIR/prefix/lib" bdc --db /tmp/blood-secp256k1-db test pkg/secp256k1/
 ```
 
 If you build a shared library (`-DBUILD_SHARED_LIBS=ON`) instead of a static archive, also pass `DYLD_LIBRARY_PATH="$SECP_DIR/prefix/lib"` on macOS or `LD_LIBRARY_PATH="$SECP_DIR/prefix/lib"` on Linux at runtime.
@@ -50,7 +50,7 @@ If your OS package manager provides `libsecp256k1` (with `secp256k1_ecdsa_recove
 
 ## Using `pkg/secp256k1` from another package
 
-Downstream packages must opt into native FFI explicitly on their dependency edge: `Dep { name: "secp256k1", allow_ffi: true }`. A non-external root package that wires `provide { secp256k1.Native }` directly in its root `main` (matching `pkg.entry`) or a root `test` body needs only that direct ordinary dependency grant and no `ffi: Ffi {}` block. That waiver does not cover plain helpers, nested closures or tasks, `test_deps`, transitive dependencies (which may also need a root `Grant`), non-root or external packages, secondary `main`s, or `@export`/`@c_fn` functions. Adding `ffi: Ffi {}` does not by itself authorize a plain helper or nested closure/task to originate `provide { secp256k1.Native }` — instead, declare `needs { secp256k1.Native }` on helpers and provide it at the root outside the call or worker callback. Avoid adding an unnecessary `ffi: Ffi {}` block in the direct-root case, since it grants broader root FFI authority (such as the root's own FFI, `std.os.Libc`, and eligibility to provide `std.Unsafe` in a local non-external root; see `docs/blood-defaults.md`) than the `allow_ffi: true` dependency edge alone.
+Downstream packages must opt into native FFI explicitly on their dependency edge: `Dep { name: "secp256k1", allow_ffi: true }`. A non-external root package that wires `provide { secp256k1.Native }` directly in its root `main` (matching `pkg.entry`) or a root `test` body needs only that direct ordinary dependency grant and no `ffi: Ffi {}` block. That waiver does not cover plain helpers, nested closures or tasks, `test_deps`, transitive dependencies (which may also need a root `Grant`), non-root or external packages, secondary `main`s, or `@export`/`@c_fn` functions. Adding `ffi: Ffi {}` does not by itself authorize a plain helper or nested closure/task to originate `provide { secp256k1.Native }` — instead, declare `needs { secp256k1.Native }` on helpers and provide it at the root outside the call or worker callback. Avoid adding an unnecessary `ffi: Ffi {}` block in the direct-root case, since it grants broader root FFI authority (such as the root's own FFI, `std.os.Libc`, and eligibility to provide `std.Unsafe` in a local non-external root; see `docs/bloody-defaults.md`) than the `allow_ffi: true` dependency edge alone.
 
 ```blood
 Package {
@@ -90,9 +90,9 @@ provide { secp256k1.Native } {
 
 ## Trust boundaries and safety notes
 
-- **Trusted native code (`allow_ffi: true`):** `libsecp256k1` runs as native C code in the same process; Blood's capability system does not sandbox foreign C libraries. `pkg/secp256k1` declares `caps: []` (no ambient OS capabilities), uses zero `std.Unsafe`, and restricts `ffi.symbols` to the exact 14 C symbols required for context management, public key parsing/serialization, ECDSA signature parsing/serialization/normalization/verification, and ECDSA recovery. No secret-key, signing, RNG, or callback-mutation symbols are bound.
+- **Trusted native code (`allow_ffi: true`):** `libsecp256k1` runs as native C code in the same process; Bloody's capability system does not sandbox foreign C libraries. `pkg/secp256k1` declares `caps: []` (no ambient OS capabilities), uses zero `std.Unsafe`, and restricts `ffi.symbols` to the exact 14 C symbols required for context management, public key parsing/serialization, ECDSA signature parsing/serialization/normalization/verification, and ECDSA recovery. No secret-key, signing, RNG, or callback-mutation symbols are bound.
 - **No illegal-argument aborts from safe callers:** `libsecp256k1` invokes its default aborting illegal-argument callback if passed `NULL` pointers, invalid flags, undersized buffers, or recovery IDs outside `0..=3`. Every public wrapper in `pkg/secp256k1` validates slice lengths (`> 0` / exact fixed lengths), `RecoveryId` variants (`Id0..Id3`), and buffer capacities before calling C, and uses a `linear` `Context` handle so contexts cannot be used after destruction or double-freed.
 - **Thread safety:** `Native` is `shareable` because `Context.close` consumes `move ctx` exclusively while every verification, parsing, serialization, and recovery call takes a read-only `const secp256k1_context *`, which `libsecp256k1` guarantees is safe for concurrent use across threads. `Context` itself is a `linear` handle and not `std.Shareable`: concurrent read-only use is allowed through concrete scoped worker borrows such as a `std.tasks.par_map` callback, not through `std.Shareable`-bounded APIs.
 - **Pre-hashed digests:** `Message` holds a 32-byte digest. Callers are responsible for hashing application data with a cryptographic hash function (e.g. `std.crypto.sha256`) before verifying or recovering.
 - **Malleability (low-S vs. high-S):** `Context.verify` enforces `libsecp256k1`'s strict lower-S rule and rejects high-S signatures as `SignatureCheck.Invalid`. Matching `libsecp256k1`, `Context.recover` recovers keys from both lower-S and high-S signatures; callers that require non-malleable recovery should inspect `signature.to_signature(ctx).normalized(ctx).was_high_s`.
-- **Target support:** Requires a native `libsecp256k1` archive/shared library for the target platform. Auto-linking covers Linux, macOS, and Windows (MSVC) only; other targets (including `android-arm64`, Apple app `--staticlib` targets, and `wasm32-*` with a prebuilt archive) do not auto-link `libsecp256k1` because Blood's `Ffi` manifest schema does not yet declare a separate non-Windows fallback. Pure WebAssembly builds without a linked `libsecp256k1` object are not supported.
+- **Target support:** Requires a native `libsecp256k1` archive/shared library for the target platform. Auto-linking covers Linux, macOS, and Windows (MSVC) only; other targets (including `android-arm64`, Apple app `--staticlib` targets, and `wasm32-*` with a prebuilt archive) do not auto-link `libsecp256k1` because Bloody's `Ffi` manifest schema does not yet declare a separate non-Windows fallback. Pure WebAssembly builds without a linked `libsecp256k1` object are not supported.

@@ -1,6 +1,6 @@
 # yaml
 
-Pure-Blood, zero-`unsafe` YAML 1.2.2 parser and emitter (`namespace yaml`, no capabilities required,
+Pure-Bloody, zero-`unsafe` YAML 1.2.2 parser and emitter (`namespace yaml`, no capabilities required,
 no FFI).
 
 ## Design
@@ -26,7 +26,7 @@ no FFI).
 ## Conformance & Compatibility
 - Targets the official `yaml-test-suite` (`data-2022-01-17`) with exact `test.event` output via
   `Doc.to_events`. The full-suite runner and its case-level results, including how error cases
-  are scored, are not checked in, so no pass count is claimed here; `yaml_tests.blood` covers
+  are scored, are not checked in, so no pass count is claimed here; `yaml_tests.bd` covers
   `test.event` formatting and error cases.
 - Default `Options.default()` enables `allow_duplicate_keys: true` and `validate_aliases: false`
   (matching `yaml-test-suite`, `libyaml`, and `rapidyaml`); set `allow_duplicate_keys: false` or

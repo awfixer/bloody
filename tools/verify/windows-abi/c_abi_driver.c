@@ -76,7 +76,7 @@ static int32_t c_opt_cb(int32_t x) {
     return x * 7 + 1;
 }
 
-/* Reference computation matching `win_m1_thread_work(seed, count)` in `dll/src/abi.blood`. */
+/* Reference computation matching `win_m1_thread_work(seed, count)` in `dll/src/abi.bd`. */
 static uint64_t expected_thread_work(uint64_t seed, uint64_t count) {
     uint64_t n = count > 4096u ? 4096u : count;
     uint64_t arena_sum = 0;

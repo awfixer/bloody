@@ -7,21 +7,21 @@ Measure first: same machine, one change, old and new runs interleaved.
 | Question | Command |
 |---|---|
 | Which `blood` stage is slow or heavy? | add `--self-profile` (or `--self-profile-json`, `--self-profile-trace FILE`) |
-| Where does my program spend its time? | `blood profile ENTRY --lines`; `--callers SUBSTR` shows who calls a function |
-| What does a function compile to? | `blood profile ENTRY --fn SUBSTR --asm` |
-| What allocates, and what's still live at exit? | `blood profile ENTRY --alloc`, `--heap-live` |
-| Which traps and spills are left? | `blood profile ENTRY --static`; `--prove` counts checks before LLVM |
-| What runs most in a PGO profile? | `blood profile --profdata PATH` (counts, not time) |
+| Where does my program spend its time? | `bdc profile ENTRY --lines`; `--callers SUBSTR` shows who calls a function |
+| What does a function compile to? | `bdc profile ENTRY --fn SUBSTR --asm` |
+| What allocates, and what's still live at exit? | `bdc profile ENTRY --alloc`, `--heap-live` |
+| Which traps and spills are left? | `bdc profile ENTRY --static`; `--prove` counts checks before LLVM |
+| What runs most in a PGO profile? | `bdc profile --profdata PATH` (counts, not time) |
 | Did it get slower? | `--save TAG`, then `--compare TAG`: exits 2 if instructions, allocations or copies rise |
 | Which of two programs is faster? | `--against CMD` runs them in pairs (`--runs` even, 6 or more) |
 
-`blood profile` checks stdout across runs, rivals and baselines; add `--no-checksum` if it varies.
+`bdc profile` checks stdout across runs, rivals and baselines; add `--no-checksum` if it varies.
 
 In code: `std.perf.now_ns()`, and per-thread `heap_allocs()`, `heap_bytes()` and `buffer_copies()`. Keep a number or `bool` alive with `x.black_box()`.
 
 ## Benchmarks
 
-`blood bench [-k SUBSTR] [--samples N] [--hw] [--save TAG] [--compare REF]` runs every public `bench_*` function (`mut b: std.perf.Bencher` -> `u64`, no `needs`, `fails`, `requires` or type params). Any matched benchmark declaring `needs` exits 1 (`unsupported_service_needs` in `--json`) before running any benchmark:
+`bdc bench [-k SUBSTR] [--samples N] [--hw] [--save TAG] [--compare REF]` runs every public `bench_*` function (`mut b: std.perf.Bencher` -> `u64`, no `needs`, `fails`, `requires` or type params). Any matched benchmark declaring `needs` exits 1 (`unsupported_service_needs` in `--json`) before running any benchmark:
 
 ```blood
 pub fn bench_sum(mut b: std.perf.Bencher) -> u64 {
@@ -34,7 +34,7 @@ pub fn bench_sum(mut b: std.perf.Bencher) -> u64 {
 ```
 
 - Release builds keep overflow checks. Compare with a rival that does too (`rustc -O -C overflow-checks=yes`) for the same CPU.
-- Try `blood build` with `--lto thin`, `--opt 3`, or `--pgo generate` then `--pgo use=merged.profdata`. Re-profile after changes.
+- Try `bdc build` with `--lto thin`, `--opt 3`, or `--pgo generate` then `--pgo use=merged.profdata`. Re-profile after changes.
 - `BLOOD_THREADS` (`1..=4096`; `0`, invalid or `>4096` fall back to CPUs) sets `PoolTasks` width up to `Tasks.carrier_limit()`, `BLOOD_JOBS` compiler workers. `BLOOD_OBJ_CACHE=0` turns off the object cache.
 - To check hot-path allocations, warm up, then verify `heap_allocs()` and `buffer_copies()` stay flat (per worker in parallel code).
 
@@ -67,4 +67,4 @@ pub fn bench_sum(mut b: std.perf.Bencher) -> u64 {
 - `std.sys.Fs.mmap_ro_os`/`mmap_ro_fd` are for files nobody else writes. For memory another process may change, use `mmap_shm_ro_fd`.
 - `std.sys.caps_snapshot()` (needs `std.sys.Caps`, which isn't in `Host`) reports which optional kernel features really work. Don't go by version numbers.
 
-See also: `blood guide ownership`, `blood guide traps`, `blood guide std`
+See also: `bdc guide ownership`, `bdc guide traps`, `bdc guide std`

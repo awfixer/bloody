@@ -1,6 +1,6 @@
 # pdf
 
-Foundational pure-Blood PDF 1.4–1.7 library for lexing, parsing, structural validation, bounded raw text extraction, and page split/merge serialization over in-memory byte slices.
+Foundational pure-Bloody PDF 1.4–1.7 library for lexing, parsing, structural validation, bounded raw text extraction, and page split/merge serialization over in-memory byte slices.
 
 **Status:** `alpha` (early / foundational subset) · `caps: []` · zero `unsafe` · zero FFI
 
@@ -56,7 +56,7 @@ Inline images are skipped by scanning for a whitespace-delimited `EI`. If that b
 
 ## Built-in safety limits
 
-Font lookups charge `max(1, len)` entries per dictionary search (1 for empty or non-dictionary objects) plus 1 per indirect-reference hop (including cached and dangling references), up to a combined budget of 16,777,216 charged entries and hops per extraction, and equal-length compared key bytes are capped separately at 67,108,864 bytes (64 MiB) per extraction. Other default bounds live in `obj.blood`:
+Font lookups charge `max(1, len)` entries per dictionary search (1 for empty or non-dictionary objects) plus 1 per indirect-reference hop (including cached and dangling references), up to a combined budget of 16,777,216 charged entries and hops per extraction, and equal-length compared key bytes are capped separately at 67,108,864 bytes (64 MiB) per extraction. Other default bounds live in `obj.bd`:
 
 - `MAX_FILE_SIZE` (512 MiB), `MAX_PREALLOC` (16 MiB), `MAX_PAGES` (1,000,000)
 - `MAX_XREF_SIZE` (2,000,000), `MAX_XREF_CHAIN` (128)

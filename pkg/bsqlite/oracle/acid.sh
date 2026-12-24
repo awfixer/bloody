@@ -80,7 +80,7 @@ WS="$TMP/ws"
 mkdir -p "$DB" "$WS/pkg/bsqlite/oracle"
 cp -R "$ROOT/std" "$WS/std"
 cp -R "$SCRIPT_DIR/acid" "$WS/pkg/bsqlite/oracle/acid"
-printf 'Workspace { members: ["std", "pkg/bsqlite/oracle/acid"] }\n' >"$WS/workspace.blood"
+printf 'Workspace { members: ["std", "pkg/bsqlite/oracle/acid"] }\n' >"$WS/workspace.bd"
 
 cd -- "$WS"
 "$BLOOD" --db "$DB" build --dev bsqlite.acid.main -o "$BIN"

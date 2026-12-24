@@ -52,8 +52,8 @@ options:
   --apps LIST              comma-separated subset of: bfzf (default: bfzf)
   --out PATH|-             append JSONL rows to PATH, or `-` for stdout
                            (default: bench/tui-stack/releases.jsonl, gitignored)
-  --profile release|dev    blood build profile (default: release)
-  --opt 0|1|2|3            optimization level passed to `blood build` (default: 2)
+  --profile release|dev    bdc build profile (default: release)
+  --opt 0|1|2|3            optimization level passed to `bdc build` (default: 2)
   --lto off|thin|full      LTO mode (default: thin for release, off for dev)
   --target TRIPLE          optional `--target` triple (build/size only when cross-compiling)
   --runs N                 timed runtime runs per workload, median reported (default: 5)
@@ -63,8 +63,8 @@ options:
   --corpus-rev REV         git rev for `bfzf` 100k-line path corpus
                            (default: d58525c128, falling back to HEAD only if absent)
   --blood-rev ID           optional compiler source revision for `blood_rev`
-  --blood-image ID         override `blood_image` parsed from `blood --version`
-  --no-warm-1line          skip isolated 1-line incremental `blood check` measurement
+  --blood-image ID         override `blood_image` parsed from `bdc --version`
+  --no-warm-1line          skip isolated 1-line incremental `bdc check` measurement
   --dry-run                print planned configuration and exit 0
   --selftest               validate runner helpers and `blood.app-bench/1` schema, then exit
   --keep-work              keep temporary build/corpus scratch directory
@@ -461,10 +461,10 @@ run_pinned() {
     fi
 }
 
-# Parse `blood --version` stdout (never stderr) into strict sanitized fields:
+# Parse `bdc --version` stdout (never stderr) into strict sanitized fields:
 #   VER_CLEAN  (e.g. `blood 0.0.12`, else empty)
-#   IMG_CLEAN  (first `#<hex>` = compiler `value.image` per compiler/drive/cli.blood:339)
-#   VINT_CLEAN (`store vintage #<hex>` per compiler/drive/cli.blood:335-336)
+#   IMG_CLEAN  (first `#<hex>` = compiler `value.image` per compiler/drive/cli.bd:339)
+#   VINT_CLEAN (`store vintage #<hex>` per compiler/drive/cli.bd:335-336)
 parse_blood_version() {
     _line=$1
     VER_CLEAN=$(printf '%s\n' "$_line" | sed -n 's/^blood \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\([A-Za-z0-9.+-]*\)\{0,1\}\).*/blood \1/p')
@@ -722,13 +722,13 @@ measure_compile() {
     _bin=$WORK/bin-$_app
     rm -rf -- "$_db" "$_bin" 2>/dev/null || true
 
-    _pair=$(time_exec_ms_rc "$SRC_DIR" /dev/null "$WORK/ck-$_app.log" "=" "$BLOOD_BIN" --db "$_db" check "$_pkg/") || die "failed to time blood check for $_pkg"
+    _pair=$(time_exec_ms_rc "$SRC_DIR" /dev/null "$WORK/ck-$_app.log" "=" "$BLOOD_BIN" --db "$_db" check "$_pkg/") || die "failed to time bdc check for $_pkg"
     set -- $_pair
     _ck_cold_ms=$1
     _crc=$2
     if [ "$_crc" -ne 0 ]; then
         print_sanitized_log "$WORK/ck-$_app.log" 30
-        die "blood check failed for $_pkg (rc=$_crc)"
+        die "bdc check failed for $_pkg (rc=$_crc)"
     fi
 
     _prof_flag=--release
@@ -743,7 +743,7 @@ measure_compile() {
     _brc=$3
     if [ "$_brc" -ne 0 ]; then
         print_sanitized_log "$WORK/build-$_app.log" 30
-        die "blood build failed for $_entry (rc=$_brc)"
+        die "bdc build failed for $_entry (rc=$_brc)"
     fi
     is_uint "$_build_rss" || _build_rss=null
     [ -f "$_bin" ] || die "expected built binary missing for $_app"
@@ -768,7 +768,7 @@ measure_compile() {
             "$_src_phys" | "$_src_phys"/*) ;;
             *) die "cannot touch $_touch_rel: parent directory escapes scratch dir (symlinked tree?)" ;;
         esac
-        _orig="$WORK/orig-$_app.blood"
+        _orig="$WORK/orig-$_app.bd"
         cp -- "$_tf" "$_orig" 2>/dev/null || die "cannot snapshot $_touch_rel in scratch dir"
         rm -f -- "$_tf" 2>/dev/null || die "cannot unlink $_touch_rel in scratch dir"
         [ ! -e "$_tf" ] && [ ! -L "$_tf" ] || die "cannot unlink $_touch_rel in scratch dir"
@@ -864,7 +864,7 @@ run_bfzf_query() {
 
 run_bfzf() {
     note "building bfzf ($PROFILE, opt=$OPT, lto=$LTO)..."
-    measure_compile bfzf apps/bfzf bfzf.main apps/bfzf/main.blood
+    measure_compile bfzf apps/bfzf bfzf.main apps/bfzf/main.bd
     _bin=$(jq -r .bin "$WORK/compile-bfzf.json" 2>/dev/null) || die "cannot read compile metadata for bfzf"
     _load=$(host_load_1m)
     case $_load in '' | null | *[!0-9.]*) _load=null ;; esac

@@ -61,7 +61,7 @@
   on macOS, and `Other` follows the canonical errno rows.
 - A name that is not UTF-8 is now searched and printed instead of dropped: literal, glob and
   regex patterns read the entry's own bytes (`regex.find_bytes`, a new byte glob in
-  `pkg/walk/glob.blood`), so `bfd .`, `bfd '^'`, `bfd -g '*.txt'` and `bfd -p .` all find a raw
+  `pkg/walk/glob.bd`), so `bfd .`, `bfd '^'`, `bfd -g '*.txt'` and `bfd -p .` all find a raw
   `0xff` name and print it losslessly.
 - `-x`/`-X` hand a child the path's own bytes instead of refusing it: every word is built as
   bytes and run through the new `std.sys.RawCommand` by `std.sys.run_bytes_batch`, so a child can
@@ -121,7 +121,7 @@
 
 ## 0.1.0 — 2026-12-10
 
-First release. `bfd` is a file finder in 100% Blood, with `fd`'s command line.
+First release. `bfd` is a file finder in 100% Bloody, with `fd`'s command line.
 
 - **2.4–2.9× faster and under 0.5× the resident memory of `fd 10.5.2`** across the release
   benchmark trees, with identical result sets verified before timing.

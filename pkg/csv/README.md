@@ -1,6 +1,6 @@
 # csv
 
-A byte-oriented CSV and TSV reader and writer in pure Blood (`caps: []`). Pass a slice for
+A byte-oriented CSV and TSV reader and writer in pure Bloody (`caps: []`). Pass a slice for
 in-memory data or feed chunks from a file, pipe, or socket. No UTF-8 conversion is required.
 Pick an API by how long the fields need to live.
 

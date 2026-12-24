@@ -15,7 +15,7 @@
 # Every asset must pass all of these:
 #
 #   manifest  tools ship at the archive root; the POSIX compiler tarball ships both blood and
-#             blood-dev at the root, and the compiler zip ships both bin/blood.exe and
+#             bdc-dev at the root, and the compiler zip ships both bin/blood.exe and
 #             bin/bdev.exe to match the Windows installer. All archives include LICENSE,
 #             README.md, THIRD-PARTY-NOTICES.md and a Unicode notice (NOTICE*,
 #             LICENSE-UNICODE*, or UNICODE-LICENSE*);
@@ -55,7 +55,7 @@
 #             regard to case: any repository under the project's GitHub org other than the public
 #             compiler, Homebrew tap, opencode and opentui, a developer home directory, a tailnet
 #             name. The one allowed
-#             home path is /home/linuxbrew/.linuxbrew/ (mirrored in apps/bdev/release_check.blood);
+#             home path is /home/linuxbrew/.linuxbrew/ (mirrored in apps/bdev/release_check.bd);
 #             nested relative segments (e.g. compiler/llvm/home/...) are allowed while unprefixed
 #             /home/<user> or /Users/<user> paths (including attached flags, shell defaults like
 #             ${HOME:-/home/...} and ${HOME-/home/...}, ./ and ../, file:// URIs, and canonical
@@ -64,7 +64,7 @@
 #             The same tag covers a second, dedicated rule over every text doc the archive carries
 #             (README.md, CHANGELOG.md, *.md, *.txt, and shipped share/ text assets): no URL into a private source repository, and no
 #             `bbench` (not published yet) in a tool that is not bbench. The compiler itself is
-#             public, so `blood build`, `blood load`, `blood check`, `blood test` and
+#             public, so `bdc build`, `blood load`, `bdc check`, `bdc test` and
 #             github.com/anomalyco/blood URLs are allowed in a released tool's docs
 #
 # --strict turns a skipped check (no otool, no qemu, no strings) into a failure, so CI can insist
@@ -265,7 +265,7 @@ magic_target() {
     esac
 }
 
-# Normalizes an archive member path as release_member_key does in apps/bdev/release/check.blood:
+# Normalizes an archive member path as release_member_key does in apps/bdev/release/check.bd:
 # every empty and "." segment is dropped, joined by "/". The original spelling is kept for tar and
 # zip extraction.
 norm_path_awk='
@@ -974,7 +974,7 @@ isa_awk='
         for (i in t) nonvex[t[i]] = 1
         # tzcnt (F3 0F BC) is intentionally omitted: it encodes rep bsf, which LLVM emits under
         # -march=x86-64 / BLOOD_CPU=generic for non-zero cttz; pre-BMI1 CPUs run bsf with the same
-        # result on non-zero operands (matches apps/bdev/release_check.blood:1010).
+        # result on non-zero operands (matches apps/bdev/release_check.bd:1010).
         split("mulx bzhi shlx shrx sarx rorx pext pdep andn lzcnt blsi blsr blsmsk bextr adcx adox", t, " ")
         for (i in t) bmiset[t[i]] = 1
     }
@@ -1619,10 +1619,10 @@ EOF
 # (start of line or outside [A-Za-z0-9_-], excluding `.` so `./` and `../` fail closed) plus an
 # optional attached flag (`-...`, including bare `-`) or `file://` authority — or a directly
 # preceding `-` (catching `${HOME:-/home/...}` and `${HOME-/home/...}` while keeping interior
-# hyphens like `pkg/foo-1.0_bar/home/mod.blood` allowed) — and canonical prefixed OS home roots
+# hyphens like `pkg/foo-1.0_bar/home/mod.bd` allowed) — and canonical prefixed OS home roots
 # (`/var/home/`, `/usr/home/`, `/export/home/`, `/System/Volumes/Data/Users/`,
 # `/mnt/<drive>/Users/`, `/cygdrive/<drive>/Users/`, `/<drive>/Users/`), followed by `[a-z0-9_]` —
-# mirroring `path_hit` in apps/bdev/release_check.blood. Only the public repositories are named;
+# mirroring `path_hit` in apps/bdev/release_check.bd. Only the public repositories are named;
 # every other org repository fails closed, so this file never has to list a private one.
 org='anomaly''co'
 home_pfx='(-[A-Za-z0-9_-]*|file://[^/[:space:]"'\''<>]*)?'
@@ -1636,14 +1636,14 @@ leak_re="$org/[a-z0-9]|${home_lead}(${users_seg}|${home_seg})|[a-z0-9-]+\.ts\.ne
 public_repo_re="$org/(blood|homebrew-tap|tap|opencode|opentui)(\.git)?([^A-Za-z0-9_.-]|\$)"
 # The one allowed home prefix, assembled from pieces like the pattern above: replace Linuxbrew's
 # own root with a single space (escaped dot, trailing slash; mirrored by RELEASE_BREW_ROOT in
-# apps/bdev/release_check.blood) before the scan so surrounding fragments cannot join into or hide
+# apps/bdev/release_check.bd) before the scan so surrounding fragments cannot join into or hide
 # behind a path-ident boundary. /home/linuxbrewx (a near miss) and every other /home/<user> path is
 # left alone and still fails closed.
 brew_root="/ho""me/linuxbrew/\\.linuxbrew/"
 
 # Replaces the public org repositories with an inert two-segment path-ident placeholder, keeping
 # the byte that ended each one so `.../blood/home/...` (and prefixed `-I<org>/blood/home/...`)
-# keeps the same `/` boundary and trailing ident byte as release_check.blood while
+# keeps the same `/` boundary and trailing ident byte as release_check.bd while
 # `.../blood//home/...` and `.../blood /home/...` still hit the boundary.
 public_repos_blank() {
     sed -E "s#$public_repo_re#PUBLIC/REPO\\3#g"
@@ -1700,7 +1700,7 @@ tool_re="$org/[a-z0-9]"
 bench_re="bbe""nch([^a-z]|$)"
 
 # The text docs an archive carries: *.md, *.txt, README* and CHANGELOG* at any depth, plus the
-# shipped share/ text assets (*.sig, *.json, *.blood and the two skill .version pins). A release
+# shipped share/ text assets (*.sig, *.json, *.bd and the two skill .version pins). A release
 # archive's README is generated from the tool's own manifest, but a doc the build copies in still
 # has to pass the sweep, so the rule reads whatever the archive holds. Directory entries are skipped.
 doc_members() {
@@ -1737,7 +1737,7 @@ check_docs_leak() {
             *.md | *.txt | README* | CHANGELOG*) ;;
             *)
                 case $_rel in
-                    share/*.sig | share/*.json | share/*.blood | share/skill/.version | share/blood/skill/.version) ;;
+                    share/*.sig | share/*.json | share/*.bd | share/skill/.version | share/blood/skill/.version) ;;
                     *) continue ;;
                 esac
                 ;;
@@ -2106,7 +2106,7 @@ check_tar() {
     fi
     check_tar_member || return
     if [ "$tb_name" = blood ]; then
-        tb_member=blood-dev
+        tb_member=bdc-dev
         check_manifest "$tb_work/names" || return
         check_tar_member || return
     fi

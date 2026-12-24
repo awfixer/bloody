@@ -17,7 +17,7 @@
 // G5 landed, but an @export takes scalars only and cannot reach the Blood host it steps (ui.md G9),
 // so the Blood-owned poll loop drains this inbox; NSWindow/NSView callbacks will call
 // blood_ui_step(host) once G9 lands. HostEvent, QuadInst, ImageInst and TextRun keep the layouts
-// ui_types.h derives from pkg/ui/gpu_abi.blood.
+// ui_types.h derives from pkg/ui/gpu_abi.bd.
 #if !__has_feature(objc_arc)
 #error "pkg/ui/mac requires -fobjc-arc"
 #endif
@@ -2605,7 +2605,7 @@ static uint32_t pack_wheel_mods(
         | (precise ? UI_WHEEL_PRECISE : 0u);
 }
 
-// The HostEvent key code of a named key (pkg/ui/shell_core.blood's mac_key reads the same table):
+// The HostEvent key code of a named key (pkg/ui/shell_core.bd's mac_key reads the same table):
 // Tab 9, Enter 13, Escape 27, Backspace 127, Space 32, arrows 0xF700..0xF703, function keys F1..F12
 // 0xF704..0xF70F, and navigation/edit keys 0xF728..0xF72D; 0 for any other key (arrives as text).
 static int32_t named_key_code(unsigned short kc) {

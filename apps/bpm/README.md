@@ -4,7 +4,7 @@ A pulse check for your machine: every process in one list you can sort, filter, 
 signal. Not a `ps` or `top` clone; it has its own small set of flags.
 
 ```sh
-blood build bpm.main -o bpm
+bdc build bpm.main -o bpm
 ./bpm                      # interactive on a terminal
 ./bpm --once --sort mem    # one plain snapshot
 ./bpm --json --tree | jq   # one JSON snapshot
@@ -13,7 +13,7 @@ blood build bpm.main -o bpm
 ## Install
 
 `bpm` is published through Anomaly Releases as its own app with its own version, separate from
-the compiler and the other Blood tools:
+the compiler and the other Bloody tools:
 
 ```sh
 brew install anomalyco/tap/bpm   # macOS arm64, Linux x64
@@ -23,7 +23,7 @@ curl -fsSL https://anoma.ly/release/bpm/cli/stable/linux-x64 | tar -xz     # or 
 
 Releases run from `.github/workflows/release-tool.yml` on `main` by manual dispatch (tool `bpm`,
 channel `dev` or `stable`). Stable also updates `bpm-bin` on the AUR and `anomalyco/tap/bpm` on
-Homebrew. The version is `VERSION_TRIPLE` in `main.blood`; bump it there to release.
+Homebrew. The version is `VERSION_TRIPLE` in `main.bd`; bump it there to release.
 
 ## Interactive keys
 
@@ -80,5 +80,5 @@ shows it.
   show without CPU, memory, threads, arguments or descriptor details unless `bpm` runs as root.
 - Windows: not supported; `bpm` says so and exits 2.
 
-The process layer (`procs/*.blood`, namespace `bpm.procs`) is a `Procs` service with no ambient
+The process layer (`procs/*.bd`, namespace `bpm.procs`) is a `Procs` service with no ambient
 reads, kept apart so it can move into a standalone package later.

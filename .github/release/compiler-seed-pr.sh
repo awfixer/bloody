@@ -11,7 +11,7 @@ export LC_ALL=C
 
 # Pinned-seed lines, as EREs with three leading groups (before, X.Y.Z, after). Only group 2 is
 # rewritten, and only on these lines, so older version notes elsewhere in the docs are never
-# touched. compiler/drive/skill_drift_tests.blood asserts the SKILL.md ones.
+# touched. compiler/drive/skill_drift_tests.bd asserts the SKILL.md ones.
 v='[0-9]+\.[0-9]+\.[0-9]+'
 ver_line='^([[:space:]]*ver=)('"$v"')([[:space:]]*)$'
 skill_pins=(
@@ -297,7 +297,7 @@ got_body_sha=$(sha256_of "$tmp/want.notes")
 [ "$got_body_sha" = "$release_body_sha" ] ||
   die "Published release $tag body digest mismatch: got $got_body_sha, expected $release_body_sha."
 
-# The same lines skill_drift_tests.blood checks, so the PR never opens with a doc it would reject.
+# The same lines skill_drift_tests.bd checks, so the PR never opens with a doc it would reject.
 (check_release_metadata_parity \
   --version "$version" \
   --seed "$tmp/want.0" \

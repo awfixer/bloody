@@ -1,6 +1,6 @@
 # bcsv
 
-RFC 4180 CSV/TSV counter, selector, filter, slicer, numeric stats, converter, and row-offset indexer written in Blood. Build with `blood build bcsv.main -o bcsv`.
+RFC 4180 CSV/TSV counter, selector, filter, slicer, numeric stats, converter, and row-offset indexer written in Bloody. Build with `bdc build bcsv.main -o bcsv`.
 
 ```sh
 bcsv count data.csv

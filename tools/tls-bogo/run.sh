@@ -6,7 +6,7 @@
 #
 # Environment overrides (explicitly setting an empty value fails with exit 2):
 #   BLOOD_BIN              Path or command name for `blood` (default: blood)
-#   BOGO_SHIM_BIN          Prebuilt shim executable file path (skips `blood build` when set)
+#   BOGO_SHIM_BIN          Prebuilt shim executable file path (skips `bdc build` when set)
 #   BOGO_CACHE_DIR         User-private cache dir for the pinned BoringSSL clone (mode 0700;
 #                          default: ${XDG_CACHE_HOME:-${HOME}/.cache}/blood-tls-bogo when HOME is
 #                          set, or a private temporary directory inside WORKDIR when HOME is unset)
@@ -329,7 +329,7 @@ if [ "$HAS_SHIM_BIN" -eq 0 ]; then
     cp -RP -- "$REPO_ROOT/pkg/tls" "$STAGE/pkg/tls"
     cp -RP -- "$SCRIPT_DIR" "$STAGE/tools/tls-bogo"
     rm -rf -- "$STAGE/tools/tls-bogo/.blood"* "$STAGE/pkg/tls/.blood"* "$STAGE/pkg/verify/.blood"* "$STAGE/std/.blood"*
-    printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-bogo"] }\n' > "$STAGE/workspace.blood"
+    printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-bogo"] }\n' > "$STAGE/workspace.bd"
     SHIM_BIN="$WORKDIR/tls-bogo"
     printf 'tls-bogo: building shim with %s...\n' "$BLOOD_BIN"
     (

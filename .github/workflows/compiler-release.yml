@@ -31,10 +31,10 @@ on:
       - .github/release/seed.sh
       - .github/workflows/compiler-release.yml
       - .github/workflows/windows.yml
-      - apps/bdev/package.blood
-      - compiler/drive_core/link_policy.blood
-      - compiler/drive_core/link_policy_tests.blood
-      - compiler/ir/version.blood
+      - apps/bdev/package.bd
+      - compiler/drive_core/link_policy.bd
+      - compiler/drive_core/link_policy_tests.bd
+      - compiler/ir/version.bd
       - compiler/llvm/crypto/**
       - releases/pending/**
       - tools/bootstrap-members.txt
@@ -583,7 +583,7 @@ jobs:
           # Watch every file and directory executed or compiled into the shipping Linux compiler,
           # its pre-digest release checks, or the BINSEC/Rel harness.
           watched_files=(
-            ":package.blood"
+            ":package.bd"
             ".github/workflows:compiler-release.yml"
             "tools:bootstrap-members.txt"
             "tools:stage-bootstrap-ws.sh"
@@ -742,7 +742,7 @@ jobs:
               exit "$rc"
             '
 
-      - name: Smoke packaged blood and blood-dev on debian:12, ubuntu:22.04, almalinux:9 and almalinux:8
+      - name: Smoke packaged blood and bdc-dev on debian:12, ubuntu:22.04, almalinux:9 and almalinux:8
         run: |
           set -euo pipefail
           scratch="$RUNNER_TEMP/compiler-release"
@@ -950,8 +950,8 @@ jobs:
             chmod -R u+rwX "$unpack/std-store"
           fi
           [ -f "$unpack/blood" ] && [ ! -L "$unpack/blood" ] || die "Missing host blood binary."
-          [ -f "$unpack/blood-dev" ] && [ ! -L "$unpack/blood-dev" ] || die "Missing host blood-dev binary."
-          chmod +x "$unpack/blood" "$unpack/blood-dev"
+          [ -f "$unpack/bdc-dev" ] && [ ! -L "$unpack/bdc-dev" ] || die "Missing host bdc-dev binary."
+          chmod +x "$unpack/blood" "$unpack/bdc-dev"
 
       - name: Enable QEMU binfmt_misc for linux/arm64 containers
         run: |
@@ -1050,14 +1050,14 @@ jobs:
               export BLOOD_RELEASE_PGO=0
               export BLOOD_PREV_SIGS_DIR=/scratch/prev-sigs
               export BLOOD_HOST_BLOOD=/scratch/host-blood/blood
-              export BLOOD_HOST_BDEV=/scratch/host-blood/blood-dev
+              export BLOOD_HOST_BDEV=/scratch/host-blood/bdc-dev
               rc=0
               sh /workspace/tools/build-linux-compiler-release.sh --target linux-arm64 /scratch/host-blood/blood /scratch/sysroot-al8-arm64 /scratch/dist > /scratch/logs/build.log 2>&1 || rc=$?
               cat /scratch/logs/build.log
               exit "$rc"
             '
 
-      - name: Smoke packaged blood and blood-dev on debian:12, ubuntu:22.04, almalinux:9 and almalinux:8 (arm64)
+      - name: Smoke packaged blood and bdc-dev on debian:12, ubuntu:22.04, almalinux:9 and almalinux:8 (arm64)
         env:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
@@ -1191,7 +1191,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -sm)" = "Darwin arm64"
-          test -f apps/bdev/package.blood
+          test -f apps/bdev/package.bd
           unset BLOOD_LTO BLOOD_NO_LTO BLOOD_PGO_GENERATE BLOOD_PGO_USE LLVM_PROFILE_FILE
           xcrun --find llvm-profdata >/dev/null
           xcrun llvm-profdata --version | head -n 1
@@ -1210,7 +1210,7 @@ jobs:
           rm -rf "$stage" "$rel_db" "$pgo_gen" "$profraw" "$profdata" "$train_db" "$bdev_src" "$bdev_db" "$RUNNER_TEMP/dist"
           mkdir -p "$stage" "$profraw" "$bdev_src/pkg" "$bdev_src/apps" "$RUNNER_TEMP/dist"
           sh tools/stage-bootstrap-ws.sh "$boot_ws"
-          (cd "$boot_ws" && BLOOD_STD_STORE=0 BLOOD_LTO=thin BLOOD_PGO_GENERATE="$profraw" blood --db "$rel_db" build blood.drive.main -o "$pgo_gen")
+          (cd "$boot_ws" && BLOOD_STD_STORE=0 BLOOD_LTO=thin BLOOD_PGO_GENERATE="$profraw" bdc --db "$rel_db" build blood.drive.main -o "$pgo_gen")
           codesign --force --sign - --timestamp=none "$pgo_gen"
           (cd "$boot_ws" && BLOOD_STD_STORE=0 BLOOD_CALLS=off LLVM_PROFILE_FILE="$profraw/blood-%p-%m.profraw" "$pgo_gen" --db "$train_db" check .)
           profraw_count=$(find "$profraw" -maxdepth 1 -type f -name '*.profraw' -size +0c | wc -l | tr -d ' ')
@@ -1223,7 +1223,7 @@ jobs:
           pgo_max=$(awk -F': ' '/^Maximum function count:/ { gsub(/[^0-9]/, "", $2); print $2; exit }' "$RUNNER_TEMP/pgo-show.log")
           test "${pgo_funcs:-0}" -gt 0
           test "${pgo_max:-0}" -gt 0
-          (cd "$boot_ws" && BLOOD_STD_STORE=0 BLOOD_LTO=thin BLOOD_PGO_USE="$profdata" blood --db "$rel_db" build blood.drive.main -o "$stage/blood")
+          (cd "$boot_ws" && BLOOD_STD_STORE=0 BLOOD_LTO=thin BLOOD_PGO_USE="$profdata" bdc --db "$rel_db" build blood.drive.main -o "$stage/blood")
           for d in "$train_db" "$rel_db" "$profraw"; do
             if [ -d "$d" ]; then chmod -R u+rwX "$d" 2>/dev/null || true; fi
           done
@@ -1248,19 +1248,19 @@ jobs:
           cp -R std "$bdev_src/std"
           cp -R pkg/binfmt pkg/tar "$bdev_src/pkg/"
           cp -R apps/bdev "$bdev_src/apps/bdev"
-          printf 'Workspace { members: ["std", "pkg/binfmt", "pkg/tar", "apps/bdev"] }\n' > "$bdev_src/workspace.blood"
-          (cd "$bdev_src" && BLOOD_STD_STORE=0 "$stage/blood" --db "$bdev_db" build bdev.main -o "$stage/blood-dev")
-          chmod 0755 "$stage/blood-dev"
-          strip -x "$stage/blood-dev"
-          codesign --force --sign - --timestamp=none "$stage/blood-dev"
-          codesign --verify --strict "$stage/blood-dev"
+          printf 'Workspace { members: ["std", "pkg/binfmt", "pkg/tar", "apps/bdev"] }\n' > "$bdev_src/workspace.bd"
+          (cd "$bdev_src" && BLOOD_STD_STORE=0 "$stage/blood" --db "$bdev_db" build bdev.main -o "$stage/bdc-dev")
+          chmod 0755 "$stage/bdc-dev"
+          strip -x "$stage/bdc-dev"
+          codesign --force --sign - --timestamp=none "$stage/bdc-dev"
+          codesign --verify --strict "$stage/bdc-dev"
           if [ ! -f THIRD-PARTY-NOTICES.md ] || [ -L THIRD-PARTY-NOTICES.md ]; then
             echo "::error::missing THIRD-PARTY-NOTICES.md" >&2
             exit 1
           fi
           cp LICENSE UNICODE-LICENSE.txt THIRD-PARTY-NOTICES.md "$stage/"
           chmod 0644 "$stage/THIRD-PARTY-NOTICES.md"
-          stage_args=(--stage --root "$GITHUB_WORKSPACE" --version "$version" --bdev "$stage/blood-dev" --share-out "$stage/share" --readme-out "$stage/README.md" --prev-dir "$RUNNER_TEMP/prev-sigs")
+          stage_args=(--stage --root "$GITHUB_WORKSPACE" --version "$version" --bdev "$stage/bdc-dev" --share-out "$stage/share" --readme-out "$stage/README.md" --prev-dir "$RUNNER_TEMP/prev-sigs")
           if [ "$REQUIRE_UPGRADE" = 1 ]; then
             stage_args+=(--require-upgrade)
           fi
@@ -1269,8 +1269,8 @@ jobs:
           check_release_metadata_parity --allow-older-seed --root . --staged-skill "$stage/share/skill/SKILL.md"
           archive="blood-$version-macos-arm64.tar.gz"
           tar --format=pax --owner=0 --group=0 --numeric-owner --no-xattrs -czf "$RUNNER_TEMP/dist/$archive" \
-            -C "$stage" blood blood-dev std-store share LICENSE README.md THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt
-          sh tools/check-release-tarball.sh --strict --name blood --target macos-arm64 "$RUNNER_TEMP/dist/$archive"
+            -C "$stage" blood bdc-dev std-store share LICENSE README.md THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt
+          sh tools/check-release-tarball.sh --strict --name bdc --target macos-arm64 "$RUNNER_TEMP/dist/$archive"
           cd "$RUNNER_TEMP/dist"
           shasum -a 256 "$archive" > SHA256SUMS.txt
       - name: Extract and run outside the source checkout
@@ -1284,14 +1284,14 @@ jobs:
           cd "$unpack"
           tar -xzf "$RUNNER_TEMP"/dist/blood-*-macos-arm64.tar.gz
           codesign --verify --strict ./blood
-          codesign --verify --strict ./blood-dev
-          bdev_version=$(env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/unpack-home" TMPDIR="$RUNNER_TEMP" ./blood-dev --version | head -n 1)
-          echo "blood-dev --version: $bdev_version"
+          codesign --verify --strict ./bdc-dev
+          bdev_version=$(env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/unpack-home" TMPDIR="$RUNNER_TEMP" ./bdc-dev --version | head -n 1)
+          echo "bdc-dev --version: $bdev_version"
           case "$bdev_version" in
-            "bdev "* | "blood-dev "*) ;;
-            *) echo "unexpected blood-dev --version: $bdev_version" >&2; exit 1 ;;
+            "bdev "* | "bdc-dev "*) ;;
+            *) echo "unexpected bdc-dev --version: $bdev_version" >&2; exit 1 ;;
           esac
-          env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/unpack-home" TMPDIR="$RUNNER_TEMP" ./blood-dev --help >/dev/null
+          env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/unpack-home" TMPDIR="$RUNNER_TEMP" ./bdc-dev --help >/dev/null
           sh "$GITHUB_WORKSPACE/tools/check-packaged-std.sh" "$PWD/blood"
           sh "$GITHUB_WORKSPACE/tools/smoke-real-pkg.sh" "$PWD/blood" "$GITHUB_WORKSPACE/pkg/toml"
           ./blood new hello
@@ -1897,8 +1897,8 @@ jobs:
       - name: Check out pinned C2SP/wycheproof vectors
         run: |
           set -eu
-          grep -Eq "^pub const WYCHEPROOF_REV: str = \"${WYCHEPROOF_REV}\"$" tools/wycheproof/src/manifest.blood || {
-            echo "::error::WYCHEPROOF_REV (${WYCHEPROOF_REV}) does not match tools/wycheproof/src/manifest.blood"
+          grep -Eq "^pub const WYCHEPROOF_REV: str = \"${WYCHEPROOF_REV}\"$" tools/wycheproof/src/manifest.bd || {
+            echo "::error::WYCHEPROOF_REV (${WYCHEPROOF_REV}) does not match tools/wycheproof/src/manifest.bd"
             exit 1
           }
           rm -rf "$RUNNER_TEMP/wycheproof-vectors"
@@ -1921,7 +1921,7 @@ jobs:
           cp -R pkg/verify "$WORK/pkg/verify"
           cp -R pkg/tls "$WORK/pkg/tls"
           cp -R tools/wycheproof "$WORK/tools/wycheproof"
-          printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/wycheproof"] }\n' > "$WORK/workspace.blood"
+          printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/wycheproof"] }\n' > "$WORK/workspace.bd"
           (
             cd "$WORK"
             export BLOOD_STD_STORE=0
@@ -1992,12 +1992,12 @@ jobs:
       - name: Fetch and verify pinned C2SP/x509-limbo corpus
         run: |
           set -eu
-          grep -Eq "^pub const LIMBO_REV: str = \"${LIMBO_REV}\"$" tools/tls-limbo/main.blood || {
-            echo "::error::LIMBO_REV (${LIMBO_REV}) does not match tools/tls-limbo/main.blood"
+          grep -Eq "^pub const LIMBO_REV: str = \"${LIMBO_REV}\"$" tools/tls-limbo/main.bd || {
+            echo "::error::LIMBO_REV (${LIMBO_REV}) does not match tools/tls-limbo/main.bd"
             exit 1
           }
-          grep -Eq "^pub const LIMBO_SHA256: str = \"${LIMBO_SHA256}\"$" tools/tls-limbo/main.blood || {
-            echo "::error::LIMBO_SHA256 (${LIMBO_SHA256}) does not match tools/tls-limbo/main.blood"
+          grep -Eq "^pub const LIMBO_SHA256: str = \"${LIMBO_SHA256}\"$" tools/tls-limbo/main.bd || {
+            echo "::error::LIMBO_SHA256 (${LIMBO_SHA256}) does not match tools/tls-limbo/main.bd"
             exit 1
           }
           grep -Eq "^LIMBO_REV=\"${LIMBO_REV}\"$" tools/tls-limbo/run.sh || {
@@ -2026,7 +2026,7 @@ jobs:
           cp -R pkg/verify "$WORK/pkg/verify"
           cp -R pkg/tls "$WORK/pkg/tls"
           cp -R tools/tls-limbo "$WORK/tools/tls-limbo"
-          printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-limbo"] }\n' > "$WORK/workspace.blood"
+          printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-limbo"] }\n' > "$WORK/workspace.bd"
           (
             cd "$WORK"
             export BLOOD_STD_STORE=0

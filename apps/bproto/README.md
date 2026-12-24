@@ -1,7 +1,7 @@
 # bproto
 
-Protobuf v3 schema binding generator for Blood: emits deterministic message codecs (`.pb.blood`),
-optional typed gRPC service sidecars (`.grpc.blood`), and a sorted `bproto.manifest`; `check`
+Protobuf v3 schema binding generator for Bloody: emits deterministic message codecs (`.pb.bd`),
+optional typed gRPC service sidecars (`.grpc.bd`), and a sorted `bproto.manifest`; `check`
 verifies a generated tree byte for byte against the schemas and manifest.
 
 ## CLI
@@ -18,7 +18,7 @@ verifies a generated tree byte for byte against the schemas and manifest.
 - `--out DIR` is required for `generate` and for `check` without `--against`. `--proto-path DIR` defaults to `.`.
 - `<files...>` are schema paths relative to `--proto-path` (a leading `./` or the full
   `--proto-path/...` prefix is accepted). Imports load transitively from `--proto-path`.
-- `--grpc` adds `<stem>.grpc.blood` for schema files that declare services; generated sidecars
+- `--grpc` adds `<stem>.grpc.bd` for schema files that declare services; generated sidecars
   need the `grpc` package dependency. Message-only files get no sidecar.
 - `--descriptor-set FILE` reads a binary `FileDescriptorSet` instead of `.proto` operands and
   cannot be combined with `<files...>`.
@@ -41,7 +41,7 @@ verifies a generated tree byte for byte against the schemas and manifest.
 parent directories. One command owns an output tree: list every schema file for that tree in the
 same invocation, or pass `--prune` to safely replace the manifest's schema set and remove its
 verified stale outputs. `check` reports missing outputs, outdated bytes, a missing or outdated
-manifest, and stale `.pb.blood` / `.grpc.blood` files. `export --check` reports missing or
+manifest, and stale `.pb.bd` / `.grpc.bd` files. `export --check` reports missing or
 outdated exported `.proto` files and `--descriptor-out` without writing.
 
 - exit `0`: generated, or `check` clean
@@ -71,5 +71,5 @@ against concurrent filesystem mutation.
 ## Layout
 
 `testdata/` holds schemas; `generated/` holds checked-in outputs and the manifest;
-`bproto_tests.blood` exercises the checked-in tree. Build the executable with
-`blood build bproto.main -o <output>`.
+`bproto_tests.bd` exercises the checked-in tree. Build the executable with
+`bdc build bproto.main -o <output>`.

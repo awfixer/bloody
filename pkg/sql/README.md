@@ -1,6 +1,6 @@
 # sql
 
-`sql` is Blood's interface for SQL databases. You write a query once, decode the rows into your own structs, and run it on SQLite or PostgreSQL by choosing which database layer to provide.
+`sql` is Bloody's interface for SQL databases. You write a query once, decode the rows into your own structs, and run it on SQLite or PostgreSQL by choosing which database layer to provide.
 
 ```blood
 @derive(sql.Row)
@@ -25,11 +25,11 @@ Strings, numbers and other values written as `$name` or `${expr}` inside `sql"..
 `sql` holds the interface. The adapters are separate packages: `sql.sqlite` for SQLite and `sql.pg` for PostgreSQL.
 
 ```sh
-blood pkg add sql
-blood pkg add sql.sqlite
+bdc pkg add sql
+bdc pkg add sql.sqlite
 ```
 
-Use `sql.pg` instead of `sql.sqlite` for PostgreSQL. These packages ask for capabilities such as the clock and file access, so each command changes nothing at first and prints the `Dep` and `Grant` lines they need. Paste the first command's lines into `package.blood` (in a workspace, `grants` go in `workspace.blood`), run the second and paste its lines too, then run `blood pkg lock`. [Packages](../../docs/guide/packages.md) explains capabilities and grants.
+Use `sql.pg` instead of `sql.sqlite` for PostgreSQL. These packages ask for capabilities such as the clock and file access, so each command changes nothing at first and prints the `Dep` and `Grant` lines they need. Paste the first command's lines into `package.bd` (in a workspace, `grants` go in `workspace.bd`), run the second and paste its lines too, then run `bdc pkg lock`. [Packages](../../docs/guide/packages.md) explains capabilities and grants.
 
 ## Pick a database
 
@@ -188,7 +188,7 @@ Layers you can stack on any database:
 
 ## Limits
 
-- `sql.pg` uses Blood's cryptography and TLS, which are early pre-alpha and unaudited. Don't use them in production. See [sql.pg](pg/README.md).
+- `sql.pg` uses Bloody's cryptography and TLS, which are early pre-alpha and unaudited. Don't use them in production. See [sql.pg](pg/README.md).
 - `sql.sqlite.Open` can lose the last few commits if the machine loses power. To flush every commit, run `sql.sqlite.Sqlite.pragma_exec("synchronous = FULL")` after opening. It is slower.
 - `sql.sqlite` groups and joins with a fixed hash key, so crafted data can make queries slow. Take care with values from untrusted users.
 - Adapters exist for SQLite and PostgreSQL only. `Mysql` and `Duckdb` are dialects that queries can render for, with no adapter. `sql.migrate` can't apply migrations on MySQL.

@@ -22,7 +22,7 @@ extern "C" {
 #define BLOOD_UI_CRED_ERR_BUFFER_TOO_SMALL (-5)
 #define BLOOD_UI_CRED_ERR_FAILED           (-6)
 
-/* Byte limits matching `MAX_CREDENTIAL_KEY_BYTES` and `MAX_CREDENTIAL_SECRET_BYTES` in `cred.blood`. */
+/* Byte limits matching `MAX_CREDENTIAL_KEY_BYTES` and `MAX_CREDENTIAL_SECRET_BYTES` in `cred.bd`. */
 #define BLOOD_UI_CRED_MAX_KEY_BYTES    256u
 #define BLOOD_UI_CRED_MAX_SECRET_BYTES 65536u
 

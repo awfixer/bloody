@@ -1,6 +1,6 @@
 # snappy
 
-Pure-Blood, zero-`unsafe` Snappy raw block and Snappy framing format (`.sz`, 2013-10-25 spec)
+Pure-Bloody, zero-`unsafe` Snappy raw block and Snappy framing format (`.sz`, 2013-10-25 spec)
 compression and decompression with masked Castagnoli CRC-32C checksums, bounded decoding, no
 capabilities (`caps: []`), and no FFI.
 

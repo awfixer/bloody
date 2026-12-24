@@ -87,7 +87,7 @@ PRAGMA wal_checkpoint(TRUNCATE);
 ```
 
 The timed interval includes a final truncating checkpoint. The explicit threshold
-removes automatic checkpoints from both SQLite and Blood runs. Run
+removes automatic checkpoints from both SQLite and Bloody runs. Run
 `sh pkg/bsqlite/oracle/sync.sh target/bsqlite` on Linux to count actual sync calls
 during the 1,000 commits (requires strace). Turso accepts unknown pragmas silently;
 treat its timings as informational.

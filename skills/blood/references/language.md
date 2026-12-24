@@ -1,6 +1,6 @@
-# Writing Blood
+# Writing Bloody
 
-Every program is `.blood` files backed by a store directory (`--db DIR`). `blood map --sig std/FILE.blood`
+Every program is `.blood` files backed by a store directory (`--db DIR`). `bdc map --sig std/FILE.bd`
 prints the public signatures in any `std` file, `std/` is their source, and `skills/blood/examples/` holds
 programs that `check-examples` keeps passing.
 
@@ -67,7 +67,7 @@ starting with `Name.` can also put it outside. Plain reads of a user type's fiel
 elsewhere, but application code cannot read the private fields of standard library or compiler
 types.
 
-## Write Idiomatic Blood (Prefer → Avoid)
+## Write Idiomatic Bloody (Prefer → Avoid)
 
 Every form in the left column checks on `dev`:
 
@@ -85,12 +85,12 @@ Every form in the left column checks on `dev`:
 | `Vec`, `Option`, `Result`, `Map`, `Set`, `Ordering`, `Shared`, `Mutex`, `Atomic` | `std.Vec`, `std.Option`, `std.Result`, `std.Ordering`, `std.sync.Shared` | `@prelude` items resolve bare |
 | `pub fn`, `pub struct` for exports (`priv` for hidden items until bare flips) | leaving a new local helper bare | [Visibility](#visibility) covers the planned visibility rule and migration |
 | `@derive(Copy)` / `@derive(Copy, Eq)` | `copy struct`, `copy enum` | Bitwise-copy types derive `Copy` |
-| `let i: u64 = 0` | `let mut i: u64 = 0` | `let` is mutable by default until borrowed; `let mut` and `let assert mut` are rejected with `Code.OldSyntax` (`parse_brace_rest` / `let_mut_marker_follows` in `compiler/syntax/parse/control.blood`); `mut` is for params & call sites |
+| `let i: u64 = 0` | `let mut i: u64 = 0` | `let` is mutable by default until borrowed; `let mut` and `let assert mut` are rejected with `Code.OldSyntax` (`parse_brace_rest` / `let_mut_marker_follows` in `compiler/syntax/parse/control.bd`); `mut` is for params & call sites |
 | `continue(i + 1, acc)` | `recur(i + 1, acc)` | Passes a stateful `loop` its next state |
 | `provide { std.mem.Arena } { .. }` | `region { .. }` | Arena-allocated slices live inside the block |
 | `s.len()`, `xs.len()`, `v.len()` | `s.len` | The field form still works on text, slices and arrays |
 | `v.get_view(i)`, `m.get_view(k)`, `.get_cloned(..)` | `v.get(i)?` when absence is normal | `Option<view T>` borrows, `Option<T>` clones |
-| `dbg(expr)` | hand-written prints | On native targets, prints to stderr (discarded on Wasm), prefixed with `file:line` when source coordinates are present (omitting the prefix when unlocated); returns the value unchanged without cloning or requiring a service. Release builds (`blood build` without `--dev`, `blood run --release`, `blood test --release`, and `--emit ir` / `--emit-ir`, even with `--dev`) strip `std.dbg` even with `--symbols` (where supported), skipping `std.Show` and stderr output while still evaluating and returning `expr`, and emit `warning[dbg_in_release]` (warm standalone `blood run` cache hits do not replay it). In external dependencies, calling unshadowed `dbg(expr)` or `std.dbg`, or passing `std.dbg` as a callback/`fn` argument, fails `dbg_in_external` — remove it, or accept `needs { std.Log }` and log through `std.Log` (shadowed `dbg` is unaffected; stored generic `fn` values of `std.dbg` are rejected as unsupported) |
+| `dbg(expr)` | hand-written prints | On native targets, prints to stderr (discarded on Wasm), prefixed with `file:line` when source coordinates are present (omitting the prefix when unlocated); returns the value unchanged without cloning or requiring a service. Release builds (`bdc build` without `--dev`, `bdc run --release`, `bdc test --release`, and `--emit ir` / `--emit-ir`, even with `--dev`) strip `std.dbg` even with `--symbols` (where supported), skipping `std.Show` and stderr output while still evaluating and returning `expr`, and emit `warning[dbg_in_release]` (warm standalone `bdc run` cache hits do not replay it). In external dependencies, calling unshadowed `dbg(expr)` or `std.dbg`, or passing `std.dbg` as a callback/`fn` argument, fails `dbg_in_external` — remove it, or accept `needs { std.Log }` and log through `std.Log` (shadowed `dbg` is unaffected; stored generic `fn` values of `std.dbg` are rejected as unsupported) |
 | `for i in 0..n` / `for x in xs` | `for i: u64 in 0..n` / `for x: T in xs` | Also omit binder types in comprehensions (`[e * 2 for e in v]`) |
 | `[]` / `Map.new()` | `Vec.new<T>()` / `Map.new<K, V>()` | `[]` builds empty typed `Vec`, `Map`, or `Set` (`[:]` is refused) |
 | `return` / `break` | `return ()` / `break ()` | Bare exits return `()` |
@@ -100,7 +100,7 @@ Every form in the left column checks on `dev`:
 | `std.path.join(dir, name)`, `std.path.normalize(p)`, `std.path.relative(base, p)`, `p.join_str(seg)` on an `OsPath` | `"$dir/$name"` or a local `join_path` | `std.path.resolve(p)` follows symlinks (`needs { std.sys.Fs }`) |
 | `std.test.TempDir.with_prefix("t")?` + `defer std.test.TempDir.close_quiet(move t)` | `"/tmp/..."` literals in tests | `std.sim.NetEnv` gives tests in-memory sockets |
 | `std.json.Cursor.new(bytes)` + `.field(k)?` / `.next_elem()?` | a hand-written JSON scanner | Strict RFC 8259 and allocation-free walking; `as_str_raw()` is zero-copy, `as_str()` returns an owned unescaped `str` and may allocate; fails `std.json.Bad` |
-| `ui.app.run` (desktop) / `ui.App<Msg>` (iOS, Wasm) + `v.field(..)` / `ui.kit.switch(..)` | writing `sh.core.fb` or `sh.a11y_*` directly | The declared frame keeps hit targets and `A11yNode`s; see `blood guide ui` |
+| `ui.app.run` (desktop) / `ui.App<Msg>` (iOS, Wasm) + `v.field(..)` / `ui.kit.switch(..)` | writing `sh.core.fb` or `sh.a11y_*` directly | The declared frame keeps hit targets and `A11yNode`s; see `bdc guide ui` |
 | `provide { std.sys.Clock.Fixed }`, `provide { std.sys.Stdio.Null }` | `provide { std.sys.Clock = std.sys.Clock.Fixed }` | Uniform bare single-service `provide`; reserve `S = L` for disambiguation |
 | `std.sys.IoKind.BrokenPipe`, `kind is .BrokenPipe`, `std.sys.Stdio.write_out_or_broken_pipe` | `IoKind.Other { code: std.os.EPIPE }` | `std.sys.io_of(EPIPE, ...)` maps directly to `IoKind.BrokenPipe` |
 | `e.kind is std.sys.IoKind.WouldBlock` | `IoKind.Other { code } && code == std.os.EAGAIN` | `std.sys.io_of(EAGAIN, ...)` (Winsock `WSAEWOULDBLOCK` too) maps to `IoKind.WouldBlock` |
@@ -148,7 +148,7 @@ bytes inline. Heap storage has one owner; a deep clone makes independent storage
   `Clone`, or `Copy`. Failure types (`fails { E }`) must satisfy `Discard` (`invalid_error_type`)
   because unwinding can drop them.
 - `@interior_mut` (one bare marker on a non-`Copy` struct) is restricted to the `std` and
-  compiler realms (`nominal_attrs` in `compiler/resolve/items.blood`); application code uses `std.sync` types
+  compiler realms (`nominal_attrs` in `compiler/resolve/items.bd`); application code uses `std.sync` types
   instead.
 
 ## Types
@@ -172,7 +172,7 @@ let q: Option<u64> = .Some(42)
 
 A struct cannot contain itself inline (`unsupported_type`). Break the cycle with storage
 such as `Vec` or `Box`; wrapping the field in `Option` alone is not enough.
-`Box<T>` (`std/mem/box.blood`) is one value on the heap, owned by one handle: `Box.new(x)`,
+`Box<T>` (`std/mem/box.bd`) is one value on the heap, owned by one handle: `Box.new(x)`,
 `.get()` (a copy, `T: std.Clone`), `.view()` (a read where it lies), `.set(x)`, `.take()`.
 `where` refines a type (`type Percent = u64 where self <= 100`) and traps at the
 constructor when broken. Over an unsigned base the checker proves the rule for a literal or a value
@@ -274,16 +274,16 @@ swaps in its own layer.
 
 **Forwarding layers:** write `layer S.Wrap: S needs { S } { fn op(...) { ... } .. }` (extra needs may sit
 beside `S`) to override a subset of ops. Trailing `..` delegates every omitted non-`priv` op (even
-with a default body) to the outer `S`, never `priv` ops (`sn_layer_routes`, `compiler/check/sig/node/layer.blood`).
-The target must be one nonempty, non-foreign Blood service also in `needs`: with `..`,
-`sn_forward_need` (`compiler/check/sig/node/layer.blood`) rejects an `extern service` target earlier during
+with a default body) to the outer `S`, never `priv` ops (`sn_layer_routes`, `compiler/check/sig/node/layer.bd`).
+The target must be one nonempty, non-foreign Bloody service also in `needs`: with `..`,
+`sn_forward_need` (`compiler/check/sig/node/layer.bd`) rejects an `extern service` target earlier during
 signing with `layer_service_mismatch` because `Sig.takes_evidence` excludes foreign (and empty)
-services, while `layer_collect_service_ops` (`compiler/check/service/ops.blood`) rejects `extern service`
+services, while `layer_collect_service_ops` (`compiler/check/service/ops.bd`) rejects `extern service`
 targets even without `..`. With `..`, multiple targets fail `layer_service_mismatch` during signing
-(`sn_forward_need`, `compiler/check/sig/node/layer.blood`) regardless of operation names. Without `..`,
+(`sn_forward_need`, `compiler/check/sig/node/layer.bd`) regardless of operation names. Without `..`,
 bridging distinct services needs explicit method bodies, and distinct targets sharing an operation
-name fail `duplicate_definition` (`layer_ops_subject`, `compiler/check/service/ops.blood`). Explicit
-bodies can call a foreign dependency only from a layer targeting a Blood service.
+name fail `duplicate_definition` (`layer_ops_subject`, `compiler/check/service/ops.bd`). Explicit
+bodies can call a foreign dependency only from a layer targeting a Bloody service.
 
 **Stateful layers:** a layer may take `view` or `move` constructor params (`mut` is refused as
 `layer_captures_borrow`), declare `fails { .. }` for step failures, bind `let` steps evaluated in
@@ -436,14 +436,14 @@ decode non-UTF-8 byte slices with `std.text.from_utf8_lossy(bytes)`.
 
 `/` truncates toward zero and `%` takes the left operand's sign. `+ - *`, unary `-`,
 `MIN / -1`, `MIN % -1`, division by zero and a shift at or past the width are checked by default
-in both dev and release builds (`blood build` optimizes by default, `--dev` selects the unoptimized
+in both dev and release builds (`bdc build` optimizes by default, `--dev` selects the unoptimized
 build, and `--release` is accepted by `build`, `run`, `profile`, and `test` (`run` and `test` default to `--dev` / `-O0`); overflow checks stay on in
 every mode). `checked_add`/`checked_div`
 fail instead; `wrapping_add` wraps on purpose. `@overflow(wrap)` wraps integer addition,
 subtraction, multiplication and negation and masks shift counts; division and remainder stay checked. Compound assignment (`+=`, `-=`, `*=`, `/=`, `%=`,
 `|=`, `&=`, `^=`, `<<=`, `>>=`) works on locals and `mut` places.
 
-Integer-to-integer `to_*()` conversions (`std/num.blood`, between distinct signed or unsigned 8-,
+Integer-to-integer `to_*()` conversions (`std/num.bd`, between distinct signed or unsigned 8-,
 16-, 32-, and 64-bit integer types) keep the low bits when narrowing, preserve the bit pattern at
 equal width, and widen according to the **source** signedness: signed sources sign-extend and
 unsigned sources zero-extend. They are unchecked and never trap when the mathematical value does not
@@ -452,20 +452,20 @@ zero-extends it. `>>` is arithmetic on signed integers and logical on unsigned i
 signed field in the low `bits` of a `u32` (`1 <= bits <= 32`), write `let sh: u32 = 32 - bits` then
 `(x << sh).to_i32() >> sh.to_i32()`.
 
-`f32` and `f64` `to_*()` conversions to `i8`–`i64` and `u8`–`u64` (`std/num.blood`, no `needs` or
+`f32` and `f64` `to_*()` conversions to `i8`–`i64` and `u8`–`u64` (`std/num.bd`, no `needs` or
 `fails`) truncate toward zero and saturate to the destination range without trapping: any NaN
 yields `0`, and infinities (or out-of-range values) clamp to the nearest endpoint (including `0` for
 negative values converted to unsigned). `to_i32_sat()` and `to_u32_sat()` (defined on `f32` and
 `f64` only) call `to_i32()` and `to_u32()` directly to make saturation explicit at the call site.
 If a format requires a conversion error, check `is_nan()` and range before casting.
 
-`x.rotate_left(n)` and `x.rotate_right(n)` (`std/bits.blood`) accept signed and unsigned 8-, 16-,
+`x.rotate_left(n)` and `x.rotate_right(n)` (`std/bits.bd`) accept signed and unsigned 8-, 16-,
 32-, and 64-bit integers, with `n` of the same type as `x`. Counts are reduced modulo the bit width
 without trapping, even under default checked arithmetic: `0` and a full-width count return `x`, and
 a negative signed `n` rotates in the opposite direction. No explicit count mask or `@overflow(wrap)`
 is needed.
 
-`x.reverse_bits()` (`std/bits.blood`) reverses all bits across the operand's width for signed and
+`x.reverse_bits()` (`std/bits.bd`) reverses all bits across the operand's width for signed and
 unsigned 8-, 16-, 32-, and 64-bit integers (signed widths reverse the raw two's-complement bit
 pattern) without trapping; for example, `std.u8.reverse_bits(0x12u8) == 0x48u8`. `x.swap_bytes()`
 is provided on unsigned 8-, 16-, 32-, and 64-bit integers only (`u8`, `u16`, `u32`, `u64`; not
@@ -476,7 +476,7 @@ Tightest first, left-associative (except right-associative `??` and `=`): `-x !x
 `<< >>`, `&`, `^`, `|`, `< <= > >=`, `== !=`, `is`, `&&`, `||`, `??`, `=`.
 `a ?? b ?? c` groups as `a ?? (b ?? c)`.
 Binary operators normally require matching operand types, with two implicit widening rules over
-unsigned integers (`u8`, `u16`, `u32`, `u64`; Blood has no `usize`): comparisons (`==`, `!=`, `<`,
+unsigned integers (`u8`, `u16`, `u32`, `u64`; Bloody has no `usize`): comparisons (`==`, `!=`, `<`,
 `<=`, `>`, `>=`) zero-extend whichever side is narrower, and shifts (`<<`, `>>`) with an unsigned
 left operand zero-extend a narrower unsigned shift count (a wider shift count does not widen the
 left operand). For `i: u32` and `x: u64`, both `i < x` and `x >> i` work. Arithmetic, bitwise
@@ -497,12 +497,12 @@ list which failed with concrete value diffs (e.g. `"one" != "two"`, truncated wh
 
 `skills/blood/check-examples` keeps the example programs checking and passing their tests.
 
-- **Slices & bytes:** `[T; N]` literals/`const`s, `str`, `Vec<T>`, and `Bytes` auto-borrow to `[T]`/`[u8]`; `mut [T; N]` coerces to `mut [T]`; open/bounded slicing and `[u8]` dot-calls (`std.bytes.*`) work -> `blood guide bytes`.
-- **Resources & files:** `linear` `std.os.{Fd, DirFd}` and `std.ReadMap` (`Fs.{mmap_ro_os, mmap_ro_fd}`, `std.os.mmap_ro`), `BorrowedFd`, `Fs.write_atomic`, symlink-safe `std.os.remove_all` -> `blood show --docs std.sys.Fs std.sys.Fs.write_atomic std.os.remove_all`.
-- **Layout, SIMD, FFI & derives:** `size_of<T>()`, `align_of<T>()`, `@align(N)`, `std.sync.CachePadded<T>`, `@repr(C|transparent|uN|iN)` and `@repr(C, uN|iN)`, `f16`, `std.simd`, WASM32 `--target`, `--emit cdylib`/`--emit staticlib` with `--emit-header` (`blood guide ffi`), and `@derive(Copy, Eq, Ord, Hash, Show, Default, std.SoA, std.Draw, bind.Pack, cli.Command, abi.C, abi.Metal)` (`std.SoA` emits `{T}.SoA` with `priv std.Vec<F>` columns sealed to `T`'s home namespace, `{T}.SoA.View` via `view_of`/`view_of_mut`, `{T}.SoA.Ref` via `get_view`, `{T}.SoA.Iter` via `iter`/`next`, `push(move v)`, `pop() -> Option<T>`, `swap_remove(i) -> T fails { NotFound }`, `set(i, move v) fails { NotFound }`, `new`/`with_capacity`/`len`/`is_empty`/`reserve`/`clear`/`truncate`, and `Default`). Use `abi.C` for C FFI declarations/headers and `abi.Metal` for raw 3D or custom shaders (desktop/iOS UIs use `pkg/ui`).
-- **WASM32:** single-threaded (`Tasks.width() == 1`; `PoolTasks` runs inline with no OS threads). `--target wasm32-unknown-unknown` (`wasm32`) is freestanding; `wasm32-wasip1` (`wasm32-wasi`, `wasi`, `wasip1`) supports `std.sys.Stdio` I/O. SIMD128 defaults on (`BLOOD_CPU=-mno-simd128` disables). Linker: `wasm-ld` (`$BLOOD_WASM_LD`); `ld_flags`: `blood guide ffi`.
-- **Native UI:** `pkg/ui/app` (`ui.app.run`, `ui.app.Runner`) for desktop, `ui.App<Msg>` via `ui.ios.Surface<Msg>` / `ui.web.Surface<Msg>` for iOS/Wasm, and shared `pkg/ui` (`ui.Scene.step`, `ui.Window`, `ui.FakeShell`, `ui.kit.*` in `pkg/ui/kit/`); `pkg/tui` over slab-free `pkg/terminal` (`terminal.Screen`, `pkg/ui/tokens`). UI and TUI call sites use scoped builders; manual `open_*`/`begin_*`/`end` calls belong only inside primitive builders -> `blood guide ui`.
-- **Generic derives, concurrency & verification:** generic `Eq`/`Show` derives (`skills/blood/examples/tour.blood`); `scope`/`all`/`race`/`race_ok`/`fork`, `PoolTasks` (threads; inline on `wasm32`) & `Tasks.Deterministic` (`par_map`, `par_for`, `par_for_chunks_mut`, `par_map_dynamic`), linear `Task<T, E>`, `CancelToken`, `std.sync.{Shared, Mutex, WaitFlag}`; `std.Tape` + `@derive(std.Draw)`, `pkg/verify`, typed holes `?N: Type`, `blood test --trace` / `--fuzz`.
+- **Slices & bytes:** `[T; N]` literals/`const`s, `str`, `Vec<T>`, and `Bytes` auto-borrow to `[T]`/`[u8]`; `mut [T; N]` coerces to `mut [T]`; open/bounded slicing and `[u8]` dot-calls (`std.bytes.*`) work -> `bdc guide bytes`.
+- **Resources & files:** `linear` `std.os.{Fd, DirFd}` and `std.ReadMap` (`Fs.{mmap_ro_os, mmap_ro_fd}`, `std.os.mmap_ro`), `BorrowedFd`, `Fs.write_atomic`, symlink-safe `std.os.remove_all` -> `bdc show --docs std.sys.Fs std.sys.Fs.write_atomic std.os.remove_all`.
+- **Layout, SIMD, FFI & derives:** `size_of<T>()`, `align_of<T>()`, `@align(N)`, `std.sync.CachePadded<T>`, `@repr(C|transparent|uN|iN)` and `@repr(C, uN|iN)`, `f16`, `std.simd`, WASM32 `--target`, `--emit cdylib`/`--emit staticlib` with `--emit-header` (`bdc guide ffi`), and `@derive(Copy, Eq, Ord, Hash, Show, Default, std.SoA, std.Draw, bind.Pack, cli.Command, abi.C, abi.Metal)` (`std.SoA` emits `{T}.SoA` with `priv std.Vec<F>` columns sealed to `T`'s home namespace, `{T}.SoA.View` via `view_of`/`view_of_mut`, `{T}.SoA.Ref` via `get_view`, `{T}.SoA.Iter` via `iter`/`next`, `push(move v)`, `pop() -> Option<T>`, `swap_remove(i) -> T fails { NotFound }`, `set(i, move v) fails { NotFound }`, `new`/`with_capacity`/`len`/`is_empty`/`reserve`/`clear`/`truncate`, and `Default`). Use `abi.C` for C FFI declarations/headers and `abi.Metal` for raw 3D or custom shaders (desktop/iOS UIs use `pkg/ui`).
+- **WASM32:** single-threaded (`Tasks.width() == 1`; `PoolTasks` runs inline with no OS threads). `--target wasm32-unknown-unknown` (`wasm32`) is freestanding; `wasm32-wasip1` (`wasm32-wasi`, `wasi`, `wasip1`) supports `std.sys.Stdio` I/O. SIMD128 defaults on (`BLOOD_CPU=-mno-simd128` disables). Linker: `wasm-ld` (`$BLOOD_WASM_LD`); `ld_flags`: `bdc guide ffi`.
+- **Native UI:** `pkg/ui/app` (`ui.app.run`, `ui.app.Runner`) for desktop, `ui.App<Msg>` via `ui.ios.Surface<Msg>` / `ui.web.Surface<Msg>` for iOS/Wasm, and shared `pkg/ui` (`ui.Scene.step`, `ui.Window`, `ui.FakeShell`, `ui.kit.*` in `pkg/ui/kit/`); `pkg/tui` over slab-free `pkg/terminal` (`terminal.Screen`, `pkg/ui/tokens`). UI and TUI call sites use scoped builders; manual `open_*`/`begin_*`/`end` calls belong only inside primitive builders -> `bdc guide ui`.
+- **Generic derives, concurrency & verification:** generic `Eq`/`Show` derives (`skills/blood/examples/tour.bd`); `scope`/`all`/`race`/`race_ok`/`fork`, `PoolTasks` (threads; inline on `wasm32`) & `Tasks.Deterministic` (`par_map`, `par_for`, `par_for_chunks_mut`, `par_map_dynamic`), linear `Task<T, E>`, `CancelToken`, `std.sync.{Shared, Mutex, WaitFlag}`; `std.Tape` + `@derive(std.Draw)`, `pkg/verify`, typed holes `?N: Type`, `bdc test --trace` / `--fuzz`.
 
 ## Etiquette
 

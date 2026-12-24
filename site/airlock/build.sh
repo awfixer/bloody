@@ -11,15 +11,15 @@ if [ "${1:-}" = compile ]; then
 fi
 dir=../dist/airlock-build
 mkdir -p "$dir/airlock" "$dir/pkg/verify"
-cp airlock/*.blood "$dir/airlock/"
+cp airlock/*.bd "$dir/airlock/"
 {
     printf 'namespace airlock\n\n'
-    sed -n '/^fn has_byte/,/^}/p' examples.blood
+    sed -n '/^fn has_byte/,/^}/p' examples.bd
     cat airlock/scan.template
-} > "$dir/airlock/scan.blood"
-cp airlock/workspace.template "$dir/workspace.blood"
+} > "$dir/airlock/scan.bd"
+cp airlock/workspace.template "$dir/workspace.bd"
 cp airlock/build.sh "$dir/"
-rsync -a --delete --exclude='*_tests.blood' --exclude=verify_walks.blood ../../../pkg/verify/ "$dir/pkg/verify/"
+rsync -a --delete --exclude='*_tests.bd' --exclude=verify_walks.bd ../../../pkg/verify/ "$dir/pkg/verify/"
 if [ "${1:-}" = stage ]; then exit; fi
 (cd "$dir" && sh build.sh compile)
 cp "$dir/airlock.wasm" ../dist/airlock.wasm

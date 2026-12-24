@@ -1,6 +1,6 @@
 # `pkg/vt` Interface Contract
 
-Pure-Blood VT500/xterm emulator (`namespace vt`, `caps: []`, zero FFI, zero `unsafe`).
+Pure-Bloody VT500/xterm emulator (`namespace vt`, `caps: []`, zero FFI, zero `unsafe`).
 Depends only on `std` and `ui.tokens` (for `ATTR_*`, `COLOR_TAG_*`, `MOD_*`, `KEY_*`, `WidthMethod`, and text width helpers).
 
 ## 1. Layout & Performance Invariants (Do Not Break)
@@ -12,7 +12,7 @@ Depends only on `std` and `ui.tokens` (for `ATTR_*`, `COLOR_TAG_*`, `MOD_*`, `KE
   (`bold | dim | italic | blink | reverse | hidden | strike | overline`). Underline state lives
   solely in `Style.underline: Underline` (never mirrored into `ATTR_UNDERLINE` / `ATTR_UNDERCURL`).
 - `PackedColor.raw`, `RowId.raw`, `RowGen.raw`, and `KittyFlags.bits` are `priv`.
-- `feed.blood` keeps the `u8x32` SIMD printable-ASCII fast path (`widen_ascii_cells`) and zero-alloc
+- `feed.bd` keeps the `u8x32` SIMD printable-ASCII fast path (`widen_ascii_cells`) and zero-alloc
   steady-state page recycling (`vt_warm_feed_zero_alloc` budget: `max_heap_allocs: 0`).
   - `feed_active` falls back to `feed_one_byte` whenever `!(p.state is .Ground)`, `utf8_need != 0`,
     `modes.insert_mode`, `modes.left_right_margin`, or `s.active_is_dec_graphics()`. When
@@ -44,12 +44,12 @@ Depends only on `std` and `ui.tokens` (for `ATTR_*`, `COLOR_TAG_*`, `MOD_*`, `KE
   in place (`build_snapshot_into`, `Terminal.drain_events`).
 - **Ownership:** `Terminal.set_palette(move palette)` and `TermSink.push_event(move ev)` take ownership.
   All read accessors borrow `Terminal` / `Screen` and clone only the returned `str` / `Hyperlink` / `Snapshot`.
-- **Single-namespace helper naming:** all files in `pkg/vt/` share `namespace vt`. In Blood, free `priv fn`
+- **Single-namespace helper naming:** all files in `pkg/vt/` share `namespace vt`. In Bloody, free `priv fn`
   items obey the namespace's one-owner rule across sibling files. Give new free `priv fn` / `priv const` / `priv struct` / `priv enum` items distinct descriptive names (or attach helpers as `priv fn Type.helper(...)`, which stay file-local).
 
 ## 3. Module Behavioral Seams
 
-### 3.1 `reflow` (`pkg/vt/screen/reflow.blood`)
+### 3.1 `reflow` (`pkg/vt/screen/reflow.bd`)
 ```blood
 pub fn screen_reflow_resize(
     mut s: Screen,
@@ -108,13 +108,13 @@ pub fn screen_reflow_resize(
   - Keep `s.pages.total_rows >= new_rows` and respect `s.has_scrollback` / `s.max_bytes` (when `Scrollback.Disabled`,
   trim trailing blank rows below the cursor and retain the last `new_rows` emitted rows so `scrollback_len() == 0`).
 
-### 3.2 `marks` (`pkg/vt/protocol/marks.blood`)
+### 3.2 `marks` (`pkg/vt/protocol/marks.bd`)
 - `MAX_PROMPT_MARKS = 2000`. Entries stay sorted in ascending `(abs_row, col, seq)` order so navigation
   stays exact after backward cursor motion, while insertion sequence `seq` tracks chronological age.
 - `PromptMarks.record(mut m, mark)`: inserts `mark` in sorted order, replacing an existing mark with the same
   `(abs_row, col)` and phase kind in place (keeping distinct phase kinds); if `len() == MAX_PROMPT_MARKS`,
   drops the chronologically oldest `seq` entry first.
-- `PromptMarks.evict_before(mut m, evicted_rows)`: called automatically by `ops.blood` (`screen_scroll_up_ext`, `ED 3`)
+- `PromptMarks.evict_before(mut m, evicted_rows)`: called automatically by `ops.bd` (`screen_scroll_up_ext`, `ED 3`)
   and `Terminal.clear_scrollback` whenever rows are evicted from the front of `PageList` (only when `len() > 0`).
   No-op when `evicted_rows == 0` or empty. Drops entries with `abs_row < evicted_rows`; subtracts `evicted_rows` from survivors.
 - `PromptMarks.remap(mut m, targets: [Option<MarkTarget>])`: `targets.len() == m.len()` (if shorter, treat missing as `.None`).
@@ -124,7 +124,7 @@ pub fn screen_reflow_resize(
 - `PromptMarks.prev_prompt(m, abs_row)`: returns the largest `e.abs_row < abs_row` where `e.phase is .Prompt`, else `.None`.
 - `PromptMarks.next_prompt(m, abs_row)`: returns the smallest `e.abs_row > abs_row` where `e.phase is .Prompt`, else `.None`.
 
-### 3.3 `snapshot` (`pkg/vt/snapshot.blood`)
+### 3.3 `snapshot` (`pkg/vt/snapshot.bd`)
 ```blood
 pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
 ```
@@ -154,7 +154,7 @@ pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
   set `pinned = true` for non-ASCII scalars, wide cells, and graphemes; skip trailing default-empty cells.
 - `links`: merge adjacent columns with `has_hyperlink()` and identical `(id, uri)`.
 
-### 3.4 `encode` (`pkg/vt/encode.blood`)
+### 3.4 `encode` (`pkg/vt/encode.bd`)
 - All `*_into` functions **append** to `out` (do not clear `out`).
 - `KeySide { Either, Left, Right }` and `KeyMods.alt_side: KeySide` (defaulting to `.Either` in `KeyMods.none()`
   and `KeyMods.from_ui_bits()`; helper `KeyMods.with_alt_side(m, side)`) distinguish left vs right Alt/Option:
@@ -193,7 +193,7 @@ pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
   - `has_bracket_end`: contains `\x1b[201~`.
   - Returns `.Safe` iff all three are false.
 
-### 3.5 `select` (`pkg/vt/screen/select.blood`)
+### 3.5 `select` (`pkg/vt/screen/select.bd`)
 - `Selection.ordered()` returns `(start, end)` sorted by `(abs_row, col)`.
 - `selection_extract_text(s, sel)`:
   - Clamp endpoints to `0..s.pages.total_rows` and `0..s.cols` (return `""` if `total_rows == 0` or completely out of range).
@@ -212,7 +212,7 @@ pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
 - `selection_remap(sel, new_anchor, new_focus)`: if both are `.Some(a)` and `.Some(f)`, return
   `.Some(Selection { anchor: a, focus: f, kind: sel.kind })`; else `.None`.
 
-### 3.6 `search` (`pkg/vt/screen/search.blood`)
+### 3.6 `search` (`pkg/vt/screen/search.bd`)
 - Case-sensitive literal UTF-8 substring search across logical lines (rows joined by `ROW_WRAP` can match
   across soft-wrap boundaries, reporting `abs_row` and `[start_col, end_col)` of the match start row/columns).
 - Empty `needle` yields zero matches and returns `.Done` immediately.
@@ -228,7 +228,7 @@ pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
 - `search_find_all(s, needle)` returns all matches in `s`.
 - Private fields of `SearchState` may be changed freely by the `search` worker.
 
-### 3.7 `format` (`pkg/vt/format.blood`)
+### 3.7 `format` (`pkg/vt/format.bd`)
 - `DEFAULT_PERSIST_ROWS = 2000`.
 - Reads the active screen (`t.primary` or `t.alt`). On `primary`, starts at
   `start_row = if sb > max_scrollback_rows { sb - max_scrollback_rows } else { 0 }` through `total_rows - 1`.
@@ -244,8 +244,8 @@ pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
   active charsets/style, cursor shape/visibility, `DECOM`, `DECAWM`, and `?2027` restoration
   so feeding the output into a fresh `Terminal` of the same dimensions reproduces the visible text, styles, and cursor.
 
-### 3.8 `ops` (`pkg/vt/ops.blood`)
-- Locked dispatch signatures called by `feed.blood`:
+### 3.8 `ops` (`pkg/vt/ops.bd`)
+- Locked dispatch signatures called by `feed.bd`:
   - `screen_execute_c0(mut s: Screen, modes: Modes, mut sink: TermSink, b: u8)`
   - `screen_dispatch_esc(mut s: Screen, mut modes: Modes, csi: CsiParams, mut sink: TermSink, final_b: u8)`
   - `screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut sink: TermSink, pixel_size: Option<PixelSize>, final_b: u8)`
@@ -255,7 +255,7 @@ pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
   - `apply_sgr_basic(mut st: Style, code: u64)`
   - `decode_sgr_ext_semi(kind: u64, rem: u64, a: u64, b: u64, c: u64, mut target: PackedColor) -> u64` and
     `set_sgr_ext_color(mut st: Style, code: u64, col: PackedColor)`: shared semicolon-form extended-color
-    decoder used by `parse_sgr_ext_color` (`ops.blood`) and `try_fast_csi` (`feed.blood`). Truncated
+    decoder used by `parse_sgr_ext_color` (`ops.bd`) and `try_fast_csi` (`feed.bd`). Truncated
     colon-indexed forms (`38:5;1m`, `48:5;1m`, `58:5;1m`) stop the colon subparameter group at `;`,
     intentionally leaving the existing color unchanged and applying the trailing `;` attribute (unlike
     `libghostty-vt` 1.1.0, which accepts mixed colon/semicolon separators and parses `;1` as palette index `1`).
@@ -309,7 +309,7 @@ pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
      without `DECLRMM`), each actual scroll charges the pinned-row copy cost `cost = (rows - 1 - scroll_bottom) * cols` against the same
      `262144`-cell budget and stops before exceeding it.
 
-### 3.9 `compress` (`pkg/vt/page/compress.blood`)
+### 3.9 `compress` (`pkg/vt/page/compress.bd`)
 - Public types:
   - `ColdPage { row_count: u64, cols: u64, rows_cap: u64, live_bytes: u64, data: std.bytes.Bytes }`
   - `PageStorage`: `Live | Incompressible | Cold(ColdPage)` (stored on `Page.storage`; cleared to `.Live` on `Page.reset` / `Page.reset_for_cap`).
@@ -337,8 +337,8 @@ pub fn build_snapshot_into(t: Terminal, mut out: Snapshot)
   - `Screen.materialize_viewport` (called by `Terminal.scroll`, eviction while scrolled back, and same-width height resize) materializes any cold page covering the visible viewport plus one guard page above it and the live viewport plus one guard page above it (zero allocation when all protected pages are already live). On same-width height changes where the page-count budget is unchanged, screens with `!has_scrollback` would not acquire a nonzero `head_skip`, and any newly appended bottom rows fit within `max_pages * rows_cap` without changing eviction, `screen_resize` (and `screen_reflow_resize` / `screen_reflow_resize_with_kitty` on same-width resizes) resizes `PageList` in place; only rows inspected for trimming or trailing wrap cleanup plus pages in the final protected bands (after anchoring the scrolled viewport on reflow resizes) are materialized, leaving other cold pages compressed, and height-only `PromptMark` remapping keeps each mark's recorded `row_id` on still-cold rows while refreshing resident rows from row metadata (so a corrupt page replaced by a blank fallback during resize updates its marks to the fallback `RowId`s). Width-changing resizes, page-budget changes, `!has_scrollback` top-cropping shrinks, and full-capacity vertical grows that would exceed `max_pages * rows_cap` materialize all cold pages and rebuild a fresh `PageList`. Dropping whole cold pages from either end or during `PageList.acquire_page` releases them directly without decompressing (partial head trims advance `start_row` and unbind stale links lazily on decode; partial tail trims materialize only the trimmed tail page).
   - Range read-only paths (`build_snapshot_into`, `search_step` / `search_find_all`, `selection_extract_text` / `selection_extract_html`, `format_terminal_plain` / `format_terminal_vt`) decode cold pages transparently using a single-entry `PageReadCache` (zero allocation on the `cold_count == 0` live fast path). Single-item accessors (`Terminal.scrollback_row_text`, `Terminal.scrollback_cell`, `Screen.row_meta`, `copy_row_between`, and viewport cell accessors if ever pointed at a cold page) decode a cold page once per call; callers scanning large cold ranges should use `format_terminal_plain` / `format_terminal_vt` / `search_step` or call `decompress_all_scrollback` first.
 - Runtime page release:
-  - Replacing backing fields with zero-capacity buffers routes every buffer with `> 4096` B usable payload (`> 4104` B whole-block, per `BUF_CACHE_CLASS_MAX = 4104` and `BUF_GUARD_BYTES = 8` in `std/rt/mem.blood`) directly to `rt_host_free` via `std/rt/buf.blood`; 32/64 B blocks live in `std/rt/slab.blood` 16 KiB slabs released via `madvise` (`MADV_DONTNEED` / `MADV_FREE_REUSABLE`) / `VirtualAlloc(MEM_RESET)` and chunk `munmap`.
-  - On single-threaded Linux glibc, `tune_glibc_mmap` (`std/rt/buf.blood`) raises `M_MMAP_THRESHOLD` to 32 MiB + 64 KiB and `M_TRIM_THRESHOLD` to 64 MiB + 128 KiB (unless overridden by `MALLOC_MMAP_THRESHOLD_` / `MALLOC_TRIM_THRESHOLD_` / `GLIBC_TUNABLES`), so freed 256 KiB slabs remain on glibc's `brk` heap for reuse until trimmed. `std.rt.trim_heap()` (`std/rt/libc.blood`) stays fenced out of `pkg/*`, while callers can invoke `std.mem.trim_heap()` (`std/mem.blood`) to return freed `brk` pages promptly.
+  - Replacing backing fields with zero-capacity buffers routes every buffer with `> 4096` B usable payload (`> 4104` B whole-block, per `BUF_CACHE_CLASS_MAX = 4104` and `BUF_GUARD_BYTES = 8` in `std/rt/mem.bd`) directly to `rt_host_free` via `std/rt/buf.bd`; 32/64 B blocks live in `std/rt/slab.bd` 16 KiB slabs released via `madvise` (`MADV_DONTNEED` / `MADV_FREE_REUSABLE`) / `VirtualAlloc(MEM_RESET)` and chunk `munmap`.
+  - On single-threaded Linux glibc, `tune_glibc_mmap` (`std/rt/buf.bd`) raises `M_MMAP_THRESHOLD` to 32 MiB + 64 KiB and `M_TRIM_THRESHOLD` to 64 MiB + 128 KiB (unless overridden by `MALLOC_MMAP_THRESHOLD_` / `MALLOC_TRIM_THRESHOLD_` / `GLIBC_TUNABLES`), so freed 256 KiB slabs remain on glibc's `brk` heap for reuse until trimmed. `std.rt.trim_heap()` (`std/rt/libc.bd`) stays fenced out of `pkg/*`, while callers can invoke `std.mem.trim_heap()` (`std/mem.bd`) to return freed `brk` pages promptly.
 
 ## 4. Call-Site Examples
 

@@ -105,13 +105,13 @@ verify_sha256() {
     }
 }
 
-# Keep pinned commit and digest in lockstep with main.blood.
-grep -Fq "pub const LIMBO_REV: str = \"${LIMBO_REV}\"" "${SCRIPT_DIR}/main.blood" || {
-    echo "tls-limbo: LIMBO_REV in run.sh drifted from main.blood" >&2
+# Keep pinned commit and digest in lockstep with main.bd.
+grep -Fq "pub const LIMBO_REV: str = \"${LIMBO_REV}\"" "${SCRIPT_DIR}/main.bd" || {
+    echo "tls-limbo: LIMBO_REV in run.sh drifted from main.bd" >&2
     exit 1
 }
-grep -Fq "pub const LIMBO_SHA256: str = \"${LIMBO_SHA256}\"" "${SCRIPT_DIR}/main.blood" || {
-    echo "tls-limbo: LIMBO_SHA256 in run.sh drifted from main.blood" >&2
+grep -Fq "pub const LIMBO_SHA256: str = \"${LIMBO_SHA256}\"" "${SCRIPT_DIR}/main.bd" || {
+    echo "tls-limbo: LIMBO_SHA256 in run.sh drifted from main.bd" >&2
     exit 1
 }
 
@@ -180,7 +180,7 @@ if [ -z "$RUNNER_BIN" ]; then
     cp -R -- "${REPO_ROOT}/pkg/verify" "${WORK}/pkg/verify"
     cp -R -- "${REPO_ROOT}/pkg/tls" "${WORK}/pkg/tls"
     cp -R -- "${SCRIPT_DIR}" "${WORK}/tools/tls-limbo"
-    printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-limbo"] }\n' > "${WORK}/workspace.blood"
+    printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-limbo"] }\n' > "${WORK}/workspace.bd"
     (
         CDPATH='' cd -- "$WORK"
         export BLOOD_STD_STORE=0

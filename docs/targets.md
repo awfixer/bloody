@@ -1,8 +1,8 @@
 # Build targets
 
-Pass a short name or an LLVM triple to `--target` on `blood build`, `blood run` or `blood profile`.
+Pass a short name or an LLVM triple to `--target` on `bdc build`, `bdc run` or `bdc profile`.
 The compiler reads every target from `TARGET_PROFILES` in
-[`compiler/codegen/target_profile.blood`](../compiler/codegen/target_profile.blood).
+[`compiler/codegen/target_profile.bd`](../compiler/codegen/target_profile.bd).
 
 ## Supported targets
 
@@ -33,7 +33,7 @@ The compiler reads every target from `TARGET_PROFILES` in
 
 - **WebAssembly aliases:** `wasm32` maps to `wasm32-unknown-unknown`; `wasi` and `wasip1` map to `wasm32-wasip1`.
 - **Linux triples:** Distro vendor tokens from `clang -dumpmachine` (e.g. `x86_64-redhat-linux-gnu`, `x86_64-alpine-linux-musl`), `amd64` and `arm64` are accepted.
-- **Apple triples:** Omitted or newer versions normalize to the floor (macOS 15.0 / `darwin24`); lower `macos`/`macosx`, `darwin<N>` and Apple app versions are refused. Override macOS with `MACOSX_DEPLOYMENT_TARGET` ([defaults](blood-defaults.md#macos-version)). `arm64_32`, `arm64e` and 32-bit Apple targets are unsupported.
+- **Apple triples:** Omitted or newer versions normalize to the floor (macOS 15.0 / `darwin24`); lower `macos`/`macosx`, `darwin<N>` and Apple app versions are refused. Override macOS with `MACOSX_DEPLOYMENT_TARGET` ([defaults](bloody-defaults.md#macos-version)). `arm64_32`, `arm64e` and 32-bit Apple targets are unsupported.
 - **Android triples:** `android` defaults to API 28; `android<N>` is accepted for `N >= 28`. Set `ANDROID_NDK_HOME`, `ANDROID_HOME` or `BLOOD_CC` when linking.
 
 ## Notes

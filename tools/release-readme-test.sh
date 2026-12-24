@@ -7,7 +7,7 @@
 # builders depend on:
 #
 #   about  the one-line description is the public `about` column of tools/win-release-targets.tsv,
-#          never a `///` doc comment scraped from apps/<tool>/package.blood (bdu's own line
+#          never a `///` doc comment scraped from apps/<tool>/package.bd (bdu's own line
 #          names the internal `apps/bdu/` path); a tool with no row gets the clean fallback
 #   sums   the verify line hashes the archive and names the tool's Anomaly Releases manifest for
 #          the channel the tarball is built for (--channel dev or stable, default stable), the one
@@ -121,15 +121,15 @@ else
 fi
 
 # --- the manifest scrape control --------------------------------------------------------------
-if [ ! -r "$root/apps/bdu/package.blood" ]; then
-    skip "apps/bdu/package.blood is absent in this sparse checkout (scrape control skipped)"
-elif grep -qF 'apps/bdu/' "$root/apps/bdu/package.blood"; then
+if [ ! -r "$root/apps/bdu/package.bd" ]; then
+    skip "apps/bdu/package.bd is absent in this sparse checkout (scrape control skipped)"
+elif grep -qF 'apps/bdu/' "$root/apps/bdu/package.bd"; then
     sh "$readme" linux bdu 0.1.0 bdu-0.1.0-linux-x64.tar.gz "$note" \
         >"$work/bdu.md" 2>"$work/bdu.err"
     if grep -q 'apps/' "$work/bdu.md" || grep -q '///' "$work/bdu.md"; then
         bad "bdu README leaked an app's internal doc comment"
     else
-        pass "bdu README carries no scraped package.blood line"
+        pass "bdu README carries no scraped package.bd line"
     fi
     want=$(about_of bdu)
     if [ -n "$want" ] && grep -qxF "$want" "$work/bdu.md"; then
@@ -138,7 +138,7 @@ elif grep -qF 'apps/bdu/' "$root/apps/bdu/package.blood"; then
         bad "bdu README does not carry the TSV about line"
     fi
 else
-    skip "bdu package.blood names no internal path (scrape control skipped)"
+    skip "bdu package.bd names no internal path (scrape control skipped)"
 fi
 
 # --- the fallback -----------------------------------------------------------------------------
@@ -235,9 +235,9 @@ for b in build-linux-tarballs.sh build-macos-tarball.sh; do
         bad "$b does not call tools/release-readme.sh"
     fi
     if grep -q 'tagline=' "$here/$b"; then
-        bad "$b still scrapes a tagline out of package.blood"
+        bad "$b still scrapes a tagline out of package.bd"
     else
-        pass "$b scrapes no tagline out of package.blood"
+        pass "$b scrapes no tagline out of package.bd"
     fi
     if grep -q 'tools/release-readme.sh --channel "$channel"' "$here/$b"; then
         pass "$b passes its --channel to tools/release-readme.sh"
@@ -261,7 +261,7 @@ rt_probe() { # errfile args... -> rt_args's exit status, run as if from tools/
     sh -c 'set -eu; rt_prog=probe; . "$(dirname "$0")/release-tarball-lib.sh"; rt_args "$@"' \
         "$here/probe" "$@" >/dev/null 2>"$errf"
 }
-if [ ! -f "$root/apps/bgrep/package.blood" ]; then
+if [ ! -f "$root/apps/bgrep/package.bd" ]; then
     skip "apps/bgrep is absent in this sparse checkout (rt_args probe skipped)"
 else
     if rt_probe "$work/rt-dev.err" --channel dev bgrep 1.0.0 /bin/sh "$work/out"; then

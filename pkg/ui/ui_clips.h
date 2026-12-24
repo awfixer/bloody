@@ -25,7 +25,7 @@
 #define UI_FLAG_CLIP_INDEX 32u
 #endif
 // Bits 8..15: ascending 8-bit draw band (0..=255), honored independently on base and overlay layers
-// and ignored by all GPU shaders (matches *_DRAW_BAND_* / MAX_DRAW_BAND in pkg/ui/gpu/abi.blood).
+// and ignored by all GPU shaders (matches *_DRAW_BAND_* / MAX_DRAW_BAND in pkg/ui/gpu/abi.bd).
 #ifndef UI_FLAG_DRAW_BAND_SHIFT
 #define UI_FLAG_DRAW_BAND_SHIFT 8u
 #endif
@@ -95,7 +95,7 @@
 #define UI_BAND_MASK_WORDS 8u
 #endif
 
-// The clip-table ceiling, the same fact as `MAX_CLIPS` in pkg/ui/gpu/abi.blood and the three hosts
+// The clip-table ceiling, the same fact as `MAX_CLIPS` in pkg/ui/gpu/abi.bd and the three hosts
 // (a `_Static_assert` in each host keeps them equal). A frame may carry this many distinct clips;
 // one that names a slot past its `fb_cn` (or past this cap) is dropped by the host.
 #define UI_CLIP_CAP 16384u

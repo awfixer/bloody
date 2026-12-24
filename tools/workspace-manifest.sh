@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 # tools/workspace-manifest.sh — shared POSIX helper matching `blood.is_workspace_manifest_text`
-# (`compiler/syntax/parse/lex.blood`) and `PKG_MANIFEST_MAX_BYTES` (`16_777_216`): classifies
+# (`compiler/syntax/parse/lex.bd`) and `PKG_MANIFEST_MAX_BYTES` (`16_777_216`): classifies
 # whether a bounded (<= 16 MiB), NUL-free, strict RFC 3629 UTF-8 stream or regular file opens
 # with a `Workspace {` or `.Workspace {` manifest constructor after optional UTF-8 BOM, `#!`
 # shebang, ASCII whitespace (space, TAB, LF, VT, FF, CR), and `//` / `///` comment lines.

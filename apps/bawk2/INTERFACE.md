@@ -15,31 +15,31 @@ Binding-power table (lowest to highest): assign `(2,1)` right, ternary `(4,3)` r
 
 ## 2. Core Runtime & Compiler Invariants
 
-### `Val` & `StrPool` (`value.blood`)
+### `Val` & `StrPool` (`value.bd`)
 - `Val` is `@repr(C) @derive(Copy, std.Eq)`, **16 bytes, 8-byte aligned**: `{ tag: u8, flags: u8, aux: u16, id: u32, payload: u64 }`.
   - `Int`: `payload` = `i64` bits in `[-2^53, 2^53]`, never `-0.0`.
   - `Float`: `payload` = `f64.to_bits()` (including `-0.0`, `NaN`, infinities, `|x| > 2^53`).
   - `Str`: `id` = `StrId.raw`, `payload` = `0`.
   - `Strnum`: `id` = `StrId.raw`, `payload` = parsed `f64.to_bits()`.
-  - `RecSpan`: `id` = field index (`0` = `$0`, `1..=NF` = `$k`), `payload` = `rec_gen`. Ephemeral vreg-only; must be pinned via `pin_slot` in `record.blood` before escaping.
+  - `RecSpan`: `id` = field index (`0` = `$0`, `1..=NF` = `$k`), `payload` = `rec_gen`. Ephemeral vreg-only; must be pinned via `pin_slot` in `record.bd` before escaping.
 - `StrId` bit 31 (`0x8000_0000`) selects `CompiledProg.str_blob` constants (`STR_EMPTY = 0x8000_0000`). Dynamic IDs are `< 0x7fff_ffff`.
-- **Mandatory slot primitives:** Every mutation of `v_regs`, `g_v`, and `mod_fields` uses `copy_slot`, `move_slot`, `replace_slot`, `drop_slot`, or `pin_slot` (in `record.blood`). Never overwrite a live `Val` slot directly.
+- **Mandatory slot primitives:** Every mutation of `v_regs`, `g_v`, and `mod_fields` uses `copy_slot`, `move_slot`, `replace_slot`, `drop_slot`, or `pin_slot` (in `record.bd`). Never overwrite a live `Val` slot directly.
 - **`StrPool.concat_ids` ownership:**
   - Before calling `concat_ids(..., consume_lhs: true)`, the caller **must** extract `let lhs = move_slot(mut dst)` so `dst` holds `Val.uninit()`. Write the returned `StrId` into `dst` without calling `replace_slot`'s release on `dst`.
   - On `RuntimeError`, `concat_ids` releases `lhs_id` iff `consume_lhs && lhs_bytes_opt is .None && lhs_id.is_dyn()`.
   - Fast in-place append runs iff `owns_lhs_dyn && refs[lhs_id] == 1 && !same_dyn`, using `std.mem.replace` to borrow `rhs_buf` without aliasing `bufs[lhs_id]`.
 - **Immortal saturation:** `refs[id] == u32.MAX` pins the slot (`immortal_count += 1` once). `assert_str_pool_balanced` permits `reachable[id] >= 0` for saturated slots when `allow_immortal` is `true`, and requires exact `refs[id] == reachable[id]` otherwise.
 
-### `AwkArray` & `active_iters` (`array.blood`)
+### `AwkArray` & `active_iters` (`array.bd`)
 - `AwkArray` owns **no** string pool; `str_id_pages` holds `StrId`s owned by `Vm.str_pool`. Every write/delete/clear accepts `mut pool: StrPool` and hashes with `Vm.sip_key` (`SipKey.hash13`).
 - While `active_iters > 0`, entry indices are strictly append-only: deletions set `ARR_TAG_DEAD` and **must not** compact or call `clear()`. Reinsertions append at indices `>= limit`. Wholesale `clear()` / `delete arr` / `split(..., arr)` increments `clear_epoch` so open `ForInIter`s terminate cleanly on the next step. Deferred compaction runs once `active_iters` returns to `0`.
 
-### `VarRoot` & `LocalSlot` (`defs.blood`)
+### `VarRoot` & `LocalSlot` (`defs.bd`)
 - `VarRoot`: `Global { id } | Local { abs } | BuiltinArgv | BuiltinEnviron`.
 - `LocalSlot`: `Uninit | Scalar | UnresolvedArg { root } | OwnedArr { id } | AliasArr { root }`.
 - Bare-identifier call arguments path-compress to the canonical `VarRoot`. Only the frame owning `OwnedArr { id }` recycles `id` to `Vm.array_pool` on return or unwind.
 
-### `before_record_clobber` & `OutBuf` (`vm/record.blood`, `record.blood`, `streams.blood`)
+### `before_record_clobber` & `OutBuf` (`vm/record.bd`, `record.bd`, `streams.bd`)
 - `Vm.before_record_clobber(detach_rec0)` runs before every backing-byte or field mutation (field store/inc, `NF` write, `$0` rebuild, `sub`/`gsub` on `$k`/`$0`, any `getline`, buffer refill/compaction, `nextfile`, opening the next input file, and `CallFn` when callee `EffectMask` sets `EFF_MAY_CLOBBER_REC`).
   1. Pins every `RecSpan` across active `v_regs` (O(1) skip when `live_rec_spans == 0`).
   2. Calls `streams.stdout.flush_pending_borrow(reader.buf)`.
@@ -48,7 +48,7 @@ Binding-power table (lowest to highest): assign `(2,1)` right, ternary `(4,3)` r
 - `StreamTable` stores linear `Fd` / `PipeChild` / `InputReader` entries in stable vacant slots (using `free_*` lists + `std.mem.replace`, never `swap_remove`). `close_all(move st)` closes every owner even if an earlier close fails.
 - General regex `RS` buffers up to `MAX_REGEX_RS_BYTES` (256 MiB) and fails `RuntimeError` if exceeded; fixed literal multi-char `RS` uses a streaming `L - 1` carry scanner.
 
-### `Instr`, 68-Op `Op`, Wide Operands & `DeoptPoint` (`ir.blood`)
+### `Instr`, 68-Op `Op`, Wide Operands & `DeoptPoint` (`ir.bd`)
 - `Op` has **exact 68** variants (`0..=67`, zero benchmark-named opcodes, no `ArrAddField`, no `NumericLoop`).
 - `Instr` is `@repr(C) @derive(Copy, std.Eq)`, **8 bytes, 2-byte aligned**: `{ op: u8, flags: u8, dst: u16, a: u16, b: u16 }`.
 - Jumps (`Jmp`, `JmpTrue`, `JmpFalse`) pack a signed `i32` PC target directly in `(a, b)` via `encode_jump_target` / `decode_jump_target`.
@@ -59,14 +59,14 @@ Binding-power table (lowest to highest): assign `(2,1)` right, ternary `(4,3)` r
 
 ## 3. Leaf Module Entry Points
 
-- **`num.blood`:** `NumParse`, `parse_awk_num_bytes`, `parse_prefix_f64`, `parse_field_f64_fast`, `awk_mod`, `fmt_i64_into`, `fmt_u64_into`, `format_awk_num_into`, `format_float_spec_into`.
-- **`fmt.blood`:** `FmtCache` (`new`, `get_or_compile`, `is_live`, `pin`, `unpin`), `fmt_compile`, `fmt_render_with_rec`.
-- **`array.blood`:** `ArrKey`, `AwkArray` (`new`, `len`, `contains`, `get`, `get_or_vivify`, `set`, `add_num`, `delete_key`, `clear`, `iter_begin`, `iter_next_idx`, `copy_key_into`, `iter_end`), `ArrayPool` (`new`, `alloc`, `release`).
-- **`regex_ere.blood`:** `MatchSpan`, `AwkRegex`, `RegexCache` (`new`, `get_or_compile`, `is_live`, `pin`, `unpin`, `find_from`), `translate_ere`, `compile_ere`, `ere_subst_into`, `extract_regex_prefilter`.
-- **`record.blood`:** `FieldRef`, `ReaderSource`, `InputReader` (`closed`, `from_stdin`, `from_mem`, `close`, `reset_source`, `next_record`), `RecordState` (`new`, `reset`, `detach_rec0`, `ensure_field`, `ensure_rec0`), `pin_slot`.
-- **`streams.blood`:** `OutBuf` (`new`, `flush_pending_borrow`), `OutFileEntry`, `OutPipeEntry`, `InStreamEntry`, `StreamTable` (`new`, `flush_stdout`, `flush_all`, `write_redir`, `close_named`, `run_system`, `close_all`).
-- **`parser.blood`:** `parse_program_safe`.
-- **`opt.blood`:** `CompileOpts`, `compile_and_optimize`.
-- **`vm.blood`:** `ExecPhase`, `CallFrame`, `Vm` (`new`, `run`, `close`).
-- **`vm/record.blood`:** `Vm` (`before_record_clobber`, `init_cli_args`, `set_fs`, `assign_named_var`).
-- **`main.blood`:** `VERSION_TRIPLE`, `VERSION`, `exec_raw_args`, `exec_raw_args_seeded`, `exec_raw_args_sandboxed`, `program_argv0`, `main`.
+- **`num.bd`:** `NumParse`, `parse_awk_num_bytes`, `parse_prefix_f64`, `parse_field_f64_fast`, `awk_mod`, `fmt_i64_into`, `fmt_u64_into`, `format_awk_num_into`, `format_float_spec_into`.
+- **`fmt.bd`:** `FmtCache` (`new`, `get_or_compile`, `is_live`, `pin`, `unpin`), `fmt_compile`, `fmt_render_with_rec`.
+- **`array.bd`:** `ArrKey`, `AwkArray` (`new`, `len`, `contains`, `get`, `get_or_vivify`, `set`, `add_num`, `delete_key`, `clear`, `iter_begin`, `iter_next_idx`, `copy_key_into`, `iter_end`), `ArrayPool` (`new`, `alloc`, `release`).
+- **`regex_ere.bd`:** `MatchSpan`, `AwkRegex`, `RegexCache` (`new`, `get_or_compile`, `is_live`, `pin`, `unpin`, `find_from`), `translate_ere`, `compile_ere`, `ere_subst_into`, `extract_regex_prefilter`.
+- **`record.bd`:** `FieldRef`, `ReaderSource`, `InputReader` (`closed`, `from_stdin`, `from_mem`, `close`, `reset_source`, `next_record`), `RecordState` (`new`, `reset`, `detach_rec0`, `ensure_field`, `ensure_rec0`), `pin_slot`.
+- **`streams.bd`:** `OutBuf` (`new`, `flush_pending_borrow`), `OutFileEntry`, `OutPipeEntry`, `InStreamEntry`, `StreamTable` (`new`, `flush_stdout`, `flush_all`, `write_redir`, `close_named`, `run_system`, `close_all`).
+- **`parser.bd`:** `parse_program_safe`.
+- **`opt.bd`:** `CompileOpts`, `compile_and_optimize`.
+- **`vm.bd`:** `ExecPhase`, `CallFrame`, `Vm` (`new`, `run`, `close`).
+- **`vm/record.bd`:** `Vm` (`before_record_clobber`, `init_cli_args`, `set_fs`, `assign_named_var`).
+- **`main.bd`:** `VERSION_TRIPLE`, `VERSION`, `exec_raw_args`, `exec_raw_args_seeded`, `exec_raw_args_sandboxed`, `program_argv0`, `main`.

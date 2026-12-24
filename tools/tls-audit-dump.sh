@@ -9,7 +9,7 @@
 #   --blood PATH     Path or command name for the blood compiler (default: blood)
 #   --cc PATH        C/LLVM compiler driver (default: $BLOOD_CC, clang, or cc)
 #   --objdump PATH   Disassembler (default: llvm-objdump, else objdump)
-#   --target TRIPLE  Target triple passed to `blood build --target`
+#   --target TRIPLE  Target triple passed to `bdc build --target`
 #   --cpu CPU        CPU profile exported as BLOOD_CPU (default: $BLOOD_CPU or compiler default)
 #   --lto MODE       LTO mode for the binary build: off (default), thin, or full
 #   --opt LEVEL      Optimization level for the binary build: 0, 1, 2, or 3
@@ -20,7 +20,7 @@
 #   -h, --help       Show this help text and exit
 #
 # Notes:
-#   - Stages `package.blood`, `std/`, `pkg/verify/`, `pkg/tls/`, and the chosen harness into a temporary
+#   - Stages `package.bd`, `std/`, `pkg/verify/`, `pkg/tls/`, and the chosen harness into a temporary
 #     workspace with `cp -R -P` (without following symlinks) and a fresh `--db` store.
 #     The source checkout is never modified.
 #   - Rejects symlink <out-dir> (including dangling symlinks), `/`, the repository root,
@@ -29,11 +29,11 @@
 #     matching regular marker file.
 #   - Forces `BLOOD_STD_STORE=0` and `BLOOD_OBJ_CACHE=0` so builds compile directly from
 #     the staged checkout with no cached objects.
-#   - `--lto` and `--opt` apply only to the linked binary build; `blood build --emit-ir`
+#   - `--lto` and `--opt` apply only to the linked binary build; `bdc build --emit-ir`
 #     exports plain un-LTO'd release IR and rejects `--lto` and `--opt`.
 #   - Runs `objdump -d` and `nm -n` from inside <out-dir> on relative `bin/<harness>` so
 #     `asm/` outputs and `SHA256SUMS.txt` are independent of the output directory path.
-#   - `metadata.txt` records `git rev-parse HEAD`, working-tree cleanliness, `blood --version`,
+#   - `metadata.txt` records `git rev-parse HEAD`, working-tree cleanliness, `bdc --version`,
 #     `cc --version`, and the target triple. Wall-clock timestamps and absolute local paths
 #     are omitted from `metadata.txt` to preserve deterministic output across runs.
 #
@@ -316,7 +316,7 @@ if [ -n "${HOME:-}" ] && [ -d "$HOME" ]; then
     home_phys=$(CDPATH='' cd -P -- "$HOME" 2>/dev/null && pwd -P) || home_phys=""
 fi
 
-[ -f "$repo_root/package.blood" ] || die "missing package.blood in repository root"
+[ -f "$repo_root/package.bd" ] || die "missing package.bd in repository root"
 [ -d "$repo_root/std" ] || die "missing std/ in repository root"
 [ -d "$repo_root/pkg/verify" ] || die "missing pkg/verify/ in repository root"
 [ -d "$repo_root/pkg/tls" ] || die "missing pkg/tls/ in repository root"
@@ -502,7 +502,7 @@ stage_abs=$(CDPATH='' cd -P -- "$stage_dir" && pwd -P)
 ws_dir="$stage_abs/ws"
 db_dir="$stage_abs/db"
 mkdir -p -- "$ws_dir/pkg" "$(dirname -- "$ws_dir/$harness_dst")"
-cp -P -- "$repo_root/package.blood" "$ws_dir/package.blood"
+cp -P -- "$repo_root/package.bd" "$ws_dir/package.bd"
 cp -R -P -- "$repo_root/std" "$ws_dir/std"
 cp -R -P -- "$repo_root/pkg/verify" "$ws_dir/pkg/verify"
 cp -R -P -- "$repo_root/pkg/tls" "$ws_dir/pkg/tls"
@@ -519,7 +519,7 @@ for _staged in "$ws_dir/std" "$ws_dir/pkg/verify" "$ws_dir/pkg/tls" "$ws_dir/$ha
         rm -rf -- "${_staged_phys:?}/.blood"
     fi
 done
-printf 'Workspace {\n    members: ["std", "pkg/verify", "pkg/tls", "%s"]\n}\n' "$harness_dst" > "$ws_dir/workspace.blood"
+printf 'Workspace {\n    members: ["std", "pkg/verify", "pkg/tls", "%s"]\n}\n' "$harness_dst" > "$ws_dir/workspace.bd"
 
 git_head=$(git -C "$repo_root" rev-parse HEAD)
 if [ -n "$(git -C "$repo_root" status --porcelain --untracked-files=no)" ]; then

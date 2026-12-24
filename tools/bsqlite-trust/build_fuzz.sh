@@ -190,7 +190,7 @@ mkdir -p "$IR" "$DB" "$OBJ" "$TOBJ" "$WS/pkg" "$WS/tools/bsqlite-trust"
 cp -R "$ROOT/std" "$WS/std"
 cp -R "$ROOT/pkg/bsqlite" "$WS/pkg/bsqlite"
 cp -R "$SCRIPT_DIR/fuzz_pkg" "$WS/tools/bsqlite-trust/fuzz_pkg"
-printf 'Workspace { members: ["std", "pkg/bsqlite", "tools/bsqlite-trust/fuzz_pkg"] }\n' >"$WS/workspace.blood"
+printf 'Workspace { members: ["std", "pkg/bsqlite", "tools/bsqlite-trust/fuzz_pkg"] }\n' >"$WS/workspace.bd"
 cd -- "$WS"
 
 echo "build_fuzz.sh: emitting IR ($BLOOD)"

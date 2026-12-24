@@ -1,10 +1,10 @@
 #!/bin/sh
 # Stage std, pkg/bsqlite, and bench/bsqlite/native into a workspace and run
-# blood check / bench / profile / build without modifying root workspace.blood.
+# bdc check / bench / profile / build without modifying root workspace.bd.
 #
 # Usage:
-#   sh bench/bsqlite/native/run.sh bench [blood bench args...]
-#   sh bench/bsqlite/native/run.sh profile [blood profile args...]
+#   sh bench/bsqlite/native/run.sh bench [bdc bench args...]
+#   sh bench/bsqlite/native/run.sh profile [bdc profile args...]
 #   sh bench/bsqlite/native/run.sh check
 #   sh bench/bsqlite/native/run.sh build -o OUT
 #
@@ -240,7 +240,7 @@ mkdir -p "$WS/pkg" "$WS/bench/bsqlite" "$USE_DB"
 cp -R "$ROOT/std" "$WS/std"
 cp -R "$ROOT/pkg/bsqlite" "$WS/pkg/bsqlite"
 cp -R "$SCRIPT_DIR" "$WS/bench/bsqlite/native"
-printf 'Workspace { members: ["std", "pkg/bsqlite", "bench/bsqlite/native"] }\n' >"$WS/workspace.blood"
+printf 'Workspace { members: ["std", "pkg/bsqlite", "bench/bsqlite/native"] }\n' >"$WS/workspace.bd"
 
 cd -- "$WS"
 rc=0
@@ -249,7 +249,7 @@ case "$CMD" in
         "$BLOOD" --db "$USE_DB" check bench/bsqlite/native/ "$@" || rc=$?
         ;;
     bench)
-        "$BLOOD" --db "$USE_DB" bench bench/bsqlite/native/bench.blood "$@" || rc=$?
+        "$BLOOD" --db "$USE_DB" bench bench/bsqlite/native/bench.bd "$@" || rc=$?
         ;;
     profile)
         if [ "$PASS_RELEASE" -eq 1 ]; then

@@ -1,25 +1,25 @@
 # otel
 
-Pure-Blood OpenTelemetry distributed tracing SDK and OTLP/HTTP exporter (`namespace otel`).
+Pure-Bloody OpenTelemetry distributed tracing SDK and OTLP/HTTP exporter (`namespace otel`).
 Zero `unsafe`, zero C FFI; builds on `std`, `pkg/proto`, and `pkg/http`.
 
 ## What is included
 
-- **Identifiers & context (`id.blood`)**:
+- **Identifiers & context (`id.bd`)**:
   - 128-bit `TraceId` (`hi`, `lo`) and 64-bit `SpanId` (`raw`) with big-endian binary and strict lowercase hex codecs.
   - `TraceFlags` (`SAMPLED`, `RANDOM`), W3C `TraceState` (32-entry cap, vendor/tenant validation, update-to-front, delete), `SpanContext`, and fast SplitMix64 `IdGenerator` (`IdGenerator.from_random` seeded once from `std.sys.Random`, or deterministic `IdGenerator.seeded`).
-- **W3C propagation (`propagate.blood`)**:
+- **W3C propagation (`propagate.bd`)**:
   - W3C Trace Context Level 1/2 `traceparent` (`parse_traceparent`, `parse_traceparent_bytes`, `format_traceparent`, `format_traceparent_into`, stack-only zero-alloc `format_traceparent_array`) and `tracestate` (`parse_tracestate`, `parse_tracestate_bytes`).
   - W3C Baggage (`Baggage`, `parse_baggage`, percent-encoding/decoding, properties, 180-entry / 8 KiB limits).
   - Direct `http.ClientHeaders` adapters (`inject_trace_context`, `extract_trace_context`, `inject_baggage`, `extract_baggage`) that read and write raw header bytes without intermediate string copies.
-- **Head-based sampling (`sampler.blood`)**:
+- **Head-based sampling (`sampler.bd`)**:
   - Compact 48-byte `Copy` `Sampler` with precomputed 56-bit thresholds (zero heap allocation, zero dynamic dispatch): `Sampler.always_on`, `Sampler.always_off`, `Sampler.trace_id_ratio`, `Sampler.parent_based`, and `Sampler.parent_based_with`.
-- **Spans, limits & bounded batching (`span.blood`, `attribute.blood`)**:
+- **Spans, limits & bounded batching (`span.bd`, `attribute.bd`)**:
   - `Tracer` (`start_span`, `start_root`, `start_now`) and `Span` (`set_attribute`, `set_str`, `set_int`, `set_float`, `set_bool`, `add_event`, `record_error`, `add_link`, `set_status`, `finish`, `finish_now`).
   - Non-recording spans incur zero heap allocations and skip `Clock.wall()` on `start_now`.
   - OTel `SpanLimits` (128 attributes/events/links defaults, in-place attribute key updates without dropping, UTF-8 code-point boundary truncation, dropped counters) and OTel status precedence (`Ok` locks status).
   - Bounded FIFO `BatchProcessor` (`std.VecDeque`, default 2048 queue / 512 batch, drop-newest on overflow, unsampled filtering, `BatchStats`), thread-safe `SharedBatchProcessor` (`std.sync.Shared<std.sync.Mutex<BatchProcessor>>`), and `MemoryExporter`.
-- **Interoperable OTLP codecs & HTTP export (`otlp/proto.blood`, `otlp/json.blood`, `otlp/http.blood`)**:
+- **Interoperable OTLP codecs & HTTP export (`otlp/proto.bd`, `otlp/json.bd`, `otlp/http.bd`)**:
   - Single-pass OTLP/Protobuf v1.x encoder and decoder over `pkg/proto` (`encode_spans_proto`, `encode_spans_proto_into`, `encode_export_trace_request`, `decode_export_trace_request`, `decode_export_trace_response`), including proto3 `oneof` default preservation (`false`, `0`, `0.0`, `""`), OTLP v1.3+ `Span.flags` remote bits, multi-scope `ScopeSpans` grouping, and `ExportTracePartialSuccess`.
   - OTLP/HTTP JSON v1.x encoder (`encode_spans_json`, `encode_spans_json_into`) with lowerCamelCase keys, lowercase hex trace/span IDs, quoted int64/fixed64 timestamps, and standard base64 `bytesValue`.
   - `OtlpHttpExporter` over `http.Client` with protobuf or JSON encoding, reusable encoding & `std.compress.deflate.CompressScratch` gzip buffers, custom headers, bounded retry on `429`/`502`/`503`/`504` (honoring delta-seconds `Retry-After`) and retryable transport errors, plus `OtlpHttpConfig.from_env()` and `resource_from_env()` for standard `OTEL_*` variables.
@@ -55,10 +55,10 @@ let _ = exporter.flush_batch(mut batch)?
 ## Tests
 
 ```sh
-blood check pkg/otel/
-blood lint pkg/otel/
-blood test pkg/otel/
-blood test --release pkg/otel/
+bdc check pkg/otel/
+bdc lint pkg/otel/
+bdc test pkg/otel/
+bdc test --release pkg/otel/
 ```
 
 ## Validation

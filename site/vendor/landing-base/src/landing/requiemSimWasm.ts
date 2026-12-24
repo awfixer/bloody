@@ -1,5 +1,5 @@
 /**
- * Lazy zero-copy bridge to `/wasm/blood_requiem_sim.wasm` (compiled from `site/wasm/requiem_sim.blood`
+ * Lazy zero-copy bridge to `/wasm/blood_requiem_sim.wasm` (compiled from `site/wasm/requiem_sim.bd`
  * to `wasm32-unknown-unknown`, zero host imports, zero `unsafe`, zero heap allocations per tick).
  *
  * Powers the Requiem floating-word rigid-body simulation (`MAX_SIM_BODIES = 256`, `12` floats/body)

@@ -5,7 +5,7 @@
 // - Instanced 64-byte StrokeInst: quadratic Bezier and circle-arc distance fields, an arc-length
 //   window with a feathered tail, dashes, and round caps, so a canvas line is one instance.
 // - Instanced 64-byte ImageInst: an uploaded RGBA8 texture stretched over a rect, clipped and tinted.
-// The structs below are mac/ui_types.h (derived from libs/ui/gpu_abi.blood) byte for byte, with
+// The structs below are mac/ui_types.h (derived from libs/ui/gpu_abi.bd) byte for byte, with
 // each f16x4 read as two u32 halves and each f16x2 as one u32, since storage buffers here carry no
 // f16. Colours arrive linear and premultiplied; the sRGB target encodes them.
 

@@ -7,8 +7,8 @@ case "$blood" in /*) ;; *) exit 2 ;; esac
 work=$(mktemp -d "${TMPDIR:-/tmp}/blood-proof.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/app" "$work/home"
-printf '%s\n' 'Package { name: "probe" }' >"$work/app/package.blood"
-printf '%s\n' 'namespace probe;' 'fn size(text: str) -> u64 { text.len() }' >"$work/app/main.blood"
+printf '%s\n' 'Package { name: "probe" }' >"$work/app/package.bd"
+printf '%s\n' 'namespace probe;' 'fn size(text: str) -> u64 { text.len() }' >"$work/app/main.bd"
 if ! (cd "$work/app" && env -i PATH="$PATH" HOME="$work/home" XDG_CACHE_HOME="$work/home/.cache" \
     BLOOD_QUERY_PROFILE=1 "$blood" --db "$work/db" check) >"$work/profile" 2>&1; then
     cat "$work/profile" >&2

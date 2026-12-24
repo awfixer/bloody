@@ -39,13 +39,13 @@ pub fn main() -> u8 {
 
 `ui.run` opens a dark window, calls `draw` whenever the window needs a new frame, and calls `on` with each message. It returns `0` when the window closes, or `2` if the window could not be opened.
 
-To try a larger app from a clone of the Blood repository:
+To try a larger app from a clone of the Bloody repository:
 
 ```sh
-blood run ui.checklist.main
+bdc run ui.checklist.main
 ```
 
-The [examples](examples/) folder has that checklist, a [showcase](examples/smoke.blood) of text, canvas drawing, images and icons, and a motion lab.
+The [examples](examples/) folder has that checklist, a [showcase](examples/smoke.bd) of text, canvas drawing, images and icons, and a motion lab.
 
 ## Add it to a project
 
@@ -56,12 +56,12 @@ Package {
     name: "counter"
     entry: "counter.main"
     deps: [
-        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui", source: .Bloody, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
     ]
 }
 ```
 
-Or run `blood pkg add ui --allow-ffi --allow-callback blood_ui_live_relayout_cb`. The callback lets the window redraw while you drag its edge. `allow_callbacks` is accepted only on `.Blood` and `.Git` dependencies. See [Packages](../../docs/guide/packages.md) for the rest of the manifest.
+Or run `bdc pkg add ui --allow-ffi --allow-callback blood_ui_live_relayout_cb`. The callback lets the window redraw while you drag its edge. `allow_callbacks` is accepted only on `.Bloody` and `.Git` dependencies. See [Packages](../../docs/guide/packages.md) for the rest of the manifest.
 
 Your program needs these to build and open a window:
 
@@ -75,7 +75,7 @@ On Linux, a build without the development packages still supports headless tests
 
 ### Linux: install wgpu-native outside the system search paths
 
-Blood clears `CPATH` and `C_INCLUDE_PATH` when compiling native packages. To use an unpacked wgpu-native v29 release, point `BLOOD_CC` at a Clang wrapper. Save this as `wgpu-cc` and set `prefix` to the directory containing `include/webgpu/` and `lib/libwgpu_native.so`:
+Bloody clears `CPATH` and `C_INCLUDE_PATH` when compiling native packages. To use an unpacked wgpu-native v29 release, point `BLOOD_CC` at a Clang wrapper. Save this as `wgpu-cc` and set `prefix` to the directory containing `include/webgpu/` and `lib/libwgpu_native.so`:
 
 ```sh
 #!/bin/sh
@@ -87,7 +87,7 @@ exec clang -DUI_LINUX_HAS_WGPU=1 -I"$prefix/include" -L"$prefix/lib" -Wl,-rpath,
 
 ```sh
 chmod +x wgpu-cc
-BLOOD_CC="$PWD/wgpu-cc" blood build ui.smoke.main -o smoke
+BLOOD_CC="$PWD/wgpu-cc" bdc build ui.smoke.main -o smoke
 ./smoke --headless-render out.png --frames 2
 ```
 
@@ -238,7 +238,7 @@ test "clicking Add counts up" {
 
 ## More windows and other platforms
 
-- Several windows, panels and overlays: `ui.app.Runner` in the [`ui.app`](app/) package. Add it with `Dep { name: "ui.app", source: .Blood, allow_ffi: true }`. Its `on` takes `mut cmds: ui.Cmds<Msg>` and returns nothing.
+- Several windows, panels and overlays: `ui.app.Runner` in the [`ui.app`](app/) package. Add it with `Dep { name: "ui.app", source: .Bloody, allow_ffi: true }`. Its `on` takes `mut cmds: ui.Cmds<Msg>` and returns nothing.
 - File dialogs, notifications, the clipboard for files and PNG images, and stored credentials: [`ui.desktop`](desktop/README.md). On Linux it returns `Unsupported`, and Windows has no notifications or stored credentials.
 - Browser: [`ui.web`](web/README.md). Android: [`ui.android`](android/README.md). iOS: `ui.ios.Surface`.
 - A terminal pane inside a `ui` window: [`ui.terminal`](terminal/README.md).
@@ -260,5 +260,5 @@ test "clicking Add counts up" {
 
 ## Further reading
 
-- [Native UI guide](../../docs/guide/ui.md): the short reference, also printed by `blood guide ui`.
+- [Native UI guide](../../docs/guide/ui.md): the short reference, also printed by `bdc guide ui`.
 - [`ui.tokens`](tokens/README.md): shared themes, keys and text measurement.

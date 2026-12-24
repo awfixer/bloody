@@ -187,7 +187,7 @@ else
     mkdir -p "$IR" "$USE_DB" "$WS/pkg"
     cp -R "$ROOT/std" "$WS/std"
     cp -R "$ROOT/pkg/bsqlite" "$WS/pkg/bsqlite"
-    printf 'Workspace { members: ["std", "pkg/bsqlite", "pkg/bsqlite/cabi"] }\n' >"$WS/workspace.blood"
+    printf 'Workspace { members: ["std", "pkg/bsqlite", "pkg/bsqlite/cabi"] }\n' >"$WS/workspace.bd"
     USER_HEADER="$BLOOD_HEADER"
     if [ -z "$BLOOD_HEADER" ]; then
         BLOOD_HEADER="$INC/blood_sqlite.h"

@@ -1,6 +1,6 @@
 # rational
 
-Pure-Blood, zero-FFI exact normalized signed fractions (`Rational`) with an inline 64-bit fast path
+Pure-Bloody, zero-FFI exact normalized signed fractions (`Rational`) with an inline 64-bit fast path
 and arbitrary-precision `std.bigint.BigInt` spill. `caps: []`, zero dependencies beyond `std`, zero
 `unsafe`.
 

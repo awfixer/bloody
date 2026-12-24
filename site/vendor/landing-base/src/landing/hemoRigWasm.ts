@@ -1,5 +1,5 @@
 /**
- * Lazy zero-copy bridge to `/wasm/blood_hemo_rig.wasm` (compiled from `site/wasm/hemo_rig.blood`
+ * Lazy zero-copy bridge to `/wasm/blood_hemo_rig.wasm` (compiled from `site/wasm/hemo_rig.bd`
  * with `blood 0.0.2` to `wasm32-unknown-unknown`, zero host imports, zero `unsafe`, zero per-frame
  * heap allocations).
  *

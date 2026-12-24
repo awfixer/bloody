@@ -4,14 +4,14 @@ Pure, zero-FFI versioned state-record codec (`BUI1` framing) and resident motion
 
 ## Key files
 
-- `package.blood` — package manifest
-- `contract.blood` — public `Writer`, `Reader`, `Buf`, `Value`, `DecodeError`, `MorphSnapshot`, and `resume` API
-- `handoff.blood` — framing offsets, kind widths, and field-walk codec internals
-- `handoff_tests.blood` — unit tests
+- `package.bd` — package manifest
+- `contract.bd` — public `Writer`, `Reader`, `Buf`, `Value`, `DecodeError`, `MorphSnapshot`, and `resume` API
+- `handoff.bd` — framing offsets, kind widths, and field-walk codec internals
+- `handoff_tests.bd` — unit tests
 
 ## Check & test
 
 ```sh
-blood check pkg/ui/handoff/
-blood test pkg/ui/handoff/
+bdc check pkg/ui/handoff/
+bdc test pkg/ui/handoff/
 ```

@@ -1,6 +1,6 @@
 # msgpack
 
-Pure-Blood MessagePack encoder, bounded decoder, zero-copy streaming cursor and incremental chunked framer, owned flat-tape DOM (`Doc`), mutable value tree (`Value`), extension codec, and Timestamp (`ext -1`) implementation. `caps: []`, zero dependencies beyond `std`, zero FFI, and zero `unsafe`.
+Pure-Bloody MessagePack encoder, bounded decoder, zero-copy streaming cursor and incremental chunked framer, owned flat-tape DOM (`Doc`), mutable value tree (`Value`), extension codec, and Timestamp (`ext -1`) implementation. `caps: []`, zero dependencies beyond `std`, zero FFI, and zero `unsafe`.
 
 ## Example
 
@@ -65,5 +65,5 @@ let roundtrip: Vec<u8> = msgpack.encode_value(v)?
 ## Testing
 
 ```sh
-blood test pkg/msgpack/
+bdc test pkg/msgpack/
 ```

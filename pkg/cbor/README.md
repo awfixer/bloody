@@ -1,6 +1,6 @@
 # cbor
 
-Pure-Blood, zero-`unsafe` RFC 8949 Concise Binary Object Representation (CBOR) encoder, bounded
+Pure-Bloody, zero-`unsafe` RFC 8949 Concise Binary Object Representation (CBOR) encoder, bounded
 decoder, Core Deterministic Encoding (RFC 8949 §4.2) encoder/validator, flat-arena tape DOM
 (`Doc`), owned `Value` tree, and incremental chunked `StreamDecoder` (`namespace cbor`,
 `caps: []`, zero FFI, zero dependencies beyond `std`).
@@ -10,25 +10,25 @@ decoder, Core Deterministic Encoding (RFC 8949 §4.2) encoder/validator, flat-ar
 Four layers cover streaming, zero-copy DOM, and ergonomic tree workflows without duplicating wire
 rules:
 
-- **Pull / Zero-Copy Streaming Decoder (`decoder.blood`):** `Decoder` (`Copy`) iterates raw CBOR
+- **Pull / Zero-Copy Streaming Decoder (`decoder.bd`):** `Decoder` (`Copy`) iterates raw CBOR
   `Event`s via `next` or a block-expanded callback loop (`for_each`), plus typed readers (`u64`,
   `neg`, `i64`, `bool`, `null`, `f64`, `bytes_slice`, `bytes`, `str_slice`, `text`, `array`,
   `map`, `tag`, `break_code`, `peek_kind`, `skip`, `expect_end`) and single-pass
   `validate(data, options)` with zero heap allocations for depth `<= 64` unless unsorted duplicate-key tracking (`reject_duplicate_keys` without both `require_sorted_keys` and unique wire keys via `require_canonical && !allow_indefinite`) is enabled (verified for deterministic depth-1 input via `@budget(max_heap_allocs: 0)`).
-- **Flat-Arena Tape DOM (`doc.blood`):** `Doc` parses one complete CBOR item into a flat
+- **Flat-Arena Tape DOM (`doc.bd`):** `Doc` parses one complete CBOR item into a flat
   16-byte `TapeNode` buffer with zero-copy `(offset, len)` spans for definite byte/text strings,
   lazy `scratch` concatenation only when indefinite-length strings occur, `O(1)` container
   skipping (`subtree_end` / `next_sibling`), reusable capacity (`Doc.parse_into`), typed
   accessors (`as_u64`, `as_neg`, `as_i64`, `as_bool`, `as_f64`, `as_bytes`, `as_str_bytes`,
   `as_str`, `tag_number`, `tag_child`, `array_iter`, `map_iter`, `get_text`, `get_u64`),
   RFC 8742 sequence progress (`consumed_bytes`), and direct `Doc.encode` / `Doc.encode_deterministic`.
-- **Incremental Chunked Stream (`stream.blood`):** `StreamDecoder` accepts arbitrarily split
+- **Incremental Chunked Stream (`stream.bd`):** `StreamDecoder` accepts arbitrarily split
   chunks via `push` / `try_push` (with non-poisoning `BufferTooLarge` backpressure) and `finish()`,
   yielding events via `next` or a register-hoisted block-expanded `drain` callback (`Step.NeedMore`
   / `Step.Eof`) while enforcing container/tag framing, indefinite chunk rules, UTF-8 validity, exact
   `max_bytes`/`max_items` limits, bounded key memory, semantic duplicate-key rejection, and
   deterministic key ordering across 1-byte boundaries.
-- **Encoder & Owned Tree (`encoder.blood`, `value.blood`, `float16.blood`):**
+- **Encoder & Owned Tree (`encoder.bd`, `value.bd`, `float16.bd`):**
   - `Encoder` writes minimal-width headers across all 8 major types, definite and indefinite
     containers/strings, explicit `f16_bits` / `f32` / `f64` or RFC 8949 §4.1/4.2.1
     `float_preferred` (exact binary16/32/64 reduction with canonical NaN `0xf9 0x7e 0x00`),
@@ -84,8 +84,8 @@ if score_id is .Some(id) {
 ## Verification
 
 ```sh
-blood check pkg/cbor/
-blood lint pkg/cbor/
-blood test pkg/cbor/
-blood test --release pkg/cbor/
+bdc check pkg/cbor/
+bdc lint pkg/cbor/
+bdc test pkg/cbor/
+bdc test --release pkg/cbor/
 ```

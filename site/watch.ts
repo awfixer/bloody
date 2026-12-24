@@ -23,7 +23,7 @@ watch(".",(_,name)=>{
   if (name && /\.(tsx|css|ts|html|js|blood|txt|png)$/.test(name)) schedule()
 })
 for (const dir of ["airlock","derive","universe"]) watch(dir,(_,name)=>{
-  if (name?.endsWith(".blood")) schedule()
+  if (name?.endsWith(".bd")) schedule()
 })
 
 // On macOS copying the module into the preview can emit a change event for

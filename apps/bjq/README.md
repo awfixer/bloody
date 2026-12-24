@@ -83,7 +83,7 @@ effort.
   `"éé"` jq 1.8.2 can report a backwards offset and a replacement character for
   `match("(?<=é)"; "g")`. `bjq` keeps offsets in order and preserves both letters
   when replacing such matches.
-- The special math functions are implemented in Blood. Rounding and very large
+- The special math functions are implemented in Bloody. Rounding and very large
   Bessel arguments can differ from the system math library. `localtime` and
   `strflocaltime` read TZif data from `TZ` or `/etc/localtime`, falling back to UTC.
 - Some long options also accept an attached value, such as `--indent=2`. Use
@@ -100,10 +100,10 @@ From the repository root, build a local binary and pass the reference executable
 explicitly. Check `--version` on both first, especially when a shell alias wraps jq.
 
 ```sh
-blood check apps/bjq
-blood lint apps/bjq
-blood test apps/bjq
-blood build bjq.main -o /tmp/bjq
+bdc check apps/bjq
+bdc lint apps/bjq
+bdc test apps/bjq
+bdc build bjq.main -o /tmp/bjq
 /tmp/bjq --version
 "$JQ" --version
 tools/bconform/check --diff --tool /tmp/bjq --counterpart "$JQ" bjq
@@ -114,9 +114,9 @@ tools/bconform/check --diff --tool /tmp/bjq --counterpart "$JQ" bjq
 Run the interleaved benchmark against `jq` (and `jaq` if installed) with:
 
 ```sh
-blood-dev bench-cli-suite --tool bjq --runs 6
+bdc-dev bench-cli-suite --tool bjq --runs 6
 ```
 
 ## Layout
 
-Run `blood map apps/bjq` for the module layout and `blood show <symbol>` for signatures.
+Run `bdc map apps/bjq` for the module layout and `bdc show <symbol>` for signatures.

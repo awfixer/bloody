@@ -8,46 +8,46 @@ Every checker error code (`type_mismatch`, `unhandled_failure`, `service_wiring`
 Diagnostics can include a hint or the expression to write instead. A broken or unproved refined rule and an unhandled failure also name the places that
 explain it (the rule, the parameter, the call), each with `file`, `line`, `col` and a label, and
 a run that traps names the expression that stopped it and the values it had. For checker and
-source-load reports, `blood --json check` and `blood --json load .` (as well as checker or
-source-load diagnostics from `blood --json build`, and source-load or check refusals returned by
-`blood --json lint` before linting) emit a compiler diagnostic report with `ok: bool` and
+source-load reports, `bdc --json check` and `bdc --json load .` (as well as checker or
+source-load diagnostics from `bdc --json build`, and source-load or check refusals returned by
+`bdc --json lint` before linting) emit a compiler diagnostic report with `ok: bool` and
 `diagnostics: Vec<str>` containing sorted compact rendered diagnostic strings, with no separate
 `code`, `span`, or `fix` fields. Query-engine host refusals (such as workspace discovery or
 manifest failures) return a host refusal object with `route: "query-v2"`, `ok: false`,
 `error: "workspace_refused"`, and `message` (exit 1, no `diagnostics`) instead. Earlier refusals
 exit 2 with smaller shapes: outside a project under default store selection (`--db` absent,
-`$BLOOD_DB` unset or empty, and no existing `.blood/` store), `blood --json check` (and other
+`$BLOOD_DB` unset or empty, and no existing `.blood/` store), `bdc --json check` (and other
 store-opening verbs except `load` and standalone `--profdata` profiles) emits
 `{"ok":false,"error":"no_project","message":"..."}` with no `route`; past that check,
-`blood --json build` without `ENTRY` reads the nearest enclosing `package.blood` first and
+`bdc --json build` without `ENTRY` reads the nearest enclosing `package.bd` first and
 returns only `{"ok":false,"error":"..."}` on failures such as a missing, unreadable, or malformed
-manifest or missing `entry:`; and `blood --json load` requires a directory. CLI parse errors and
+manifest or missing `entry:`; and `bdc --json load` requires a directory. CLI parse errors and
 retired-verb refusals (such as omitting `DIR` on `load`, `{"ok":false,"error":"missing_operand","message":"load requires DIR","verb":"load"}`)
 also exit 2 with no `diagnostics`, using `{"ok":false,"error":"<code>","message":"..."}` plus
 optional `"verb"` and `"flag"` fields (`error` is a snake_case code such as `missing_command`,
 `unknown_command`, `retired_command`, `unknown_flag`, `missing_value`, `missing_operand`,
 `extra_operand`, or `bad_operand`, distinct from the uncoded post-parse `{"ok":false,"error":"..."}`
 usage-refusal shape above; `"flag"` appears on `unknown_flag` and `missing_value`). For lint findings,
-`blood --json lint` emits its own JSON schema with structured `findings` and `diagnostics`
+`bdc --json lint` emits its own JSON schema with structured `findings` and `diagnostics`
 (`ws.Diagnostic`) objects.
 
 Common diagnostics and CLI refusals:
 
-| Code | Blood says | Fix |
+| Code | Bloody says | Fix |
 |---|---|---|
-| `syntax_error` | Blood has no `/*` block comments; write each line as a `//` comment | write `//` lines, or a `///` doc above the definition |
+| `syntax_error` | Bloody has no `/*` block comments; write each line as a `//` comment | write `//` lines, or a `///` doc above the definition |
 | `syntax_error` | `` `region` is a keyword; use `r#region` to name it `` | legacy `region` and `recur` remain reserved keywords on `dev` — write `r#region` / `r#recur` for identifiers and field names (declarations, literals, patterns) |
 | `untyped_literal` | a bare literal with no type from its slot, suffix or use | write it (`let x: u64 = 5`, or `5u64`), or make an earlier use state it |
 | `loop_arity_mismatch` | `continue(..)` passes a different number of state values than the loop holds | pass every state variable, in order |
 | `unbound_name`, `dot_call` | `<name> is not bound; did you mean <near>?` | a near name is bound (typo, wrong case, an old name): use it; the hint lists up to three |
 | `dot_call` | `` `.copy()` is retired: write `.clone()` ... `` | strict ownership forbids `.copy()`; use `.clone()`, `.to_owned()` (views), or drop it on `std.Copy` |
-| (a CLI refusal, no code) | ``--frozen needs an accepted head; run `blood check` first`` | the selected store has no accepted snapshot; run `blood check` without `--frozen` first, or verify `--db` / `$BLOOD_DB` |
+| (a CLI refusal, no code) | ``--frozen needs an accepted head; run `bdc check` first`` | the selected store has no accepted snapshot; run `bdc check` without `--frozen` first, or verify `--db` / `$BLOOD_DB` |
 | `duplicate_definition` | one name declared twice in a scope | rename or delete one |
 | `second_class_closure` | `a closure is second-class: pass the literal directly as a call argument` | pass the literal at the call; drop the local or field that kept it |
 | `unsupported:closure` | `unsupported closure: a closure is second-class: ...` (also hit by closure calls inline inside `fork { ... }`) | pass a closure literal directly at a call site, or move closure calls (such as `Shared.with` / `Shared.with_mutex`) inside `fork { ... }` into a named `fn` |
 | `syntax_error` | ``trailing brace closure cannot be written unparenthesized in a condition`` (or ``in a `for` header``, ``in a `match` header``) | parenthesize the callback or call in `if`, `while`, `for`, and `match` headers: `if f({ x => ... }) { ... }` or `if (f { x => ... }) { ... }`; for a zero-arg trailing brace closure write `retry() { ... }` or `retry { => ... }` so `{ ... }` is not parsed as a struct literal or block |
 | `infinite_loop_without_type` | an `infinite loop without type` refusal | give the `loop` a `break` or a `return` path |
-| `moved_read_param` | `[access] rejected ... at file.blood:<line>:<col>` with a real span | a read parameter cannot be stored, returned, or passed as an owned value: `move` the parameter or copy the value, and see `references/language.md` |
+| `moved_read_param` | `[access] rejected ... at file.bd:<line>:<col>` with a real span | a read parameter cannot be stored, returned, or passed as an owned value: `move` the parameter or copy the value, and see `references/language.md` |
 | `region_escape_return` | a `[T]` slice or `buf` view outlived its `provide { std.mem.Arena } { .. }` | build the value inside the block, or return an owned copy |
 
 A file with a syntax error stops at the first refusal (one diagnostic per typo, with an unclosed
@@ -59,7 +59,7 @@ initializer failed keeps its declared type, and `[lower] unsupported construct: 
 
 ## Runtime traps
 
-A trap can surface through `blood test` as one failed row (`fail 101 blood trap: bounds_check in
+A trap can surface through `bdc test` as one failed row (`fail 101 blood trap: bounds_check in
 #<fn hash> (expr N)`) and a native binary exits 101 or 1. Some common codes:
 
 - `integer_overflow`: integer `+`, `-`, `*` and unary `-` are checked by default in dev and
@@ -75,7 +75,7 @@ A trap can surface through `blood test` as one failed row (`fail 101 blood trap:
 - `assertion_failed`: an `assert` was false. Production assertions trap without a test service;
   test diagnostics can include the operands.
 - `empty_read`, `use_after_free`, `double_free`, `change_under_view`: ownership trap names in
-  `compiler/bir/types.blood` (in the Blood compiler repo; a read of storage never written, a use after release, a second
+  `compiler/bir/types.bd` (in the Bloody compiler repo; a read of storage never written, a use after release, a second
   release, and a view used after a conflicting write or move). The checker rejects an escaping arena allocation before execution
   (`region_escape_return`).
 - `step_budget_exceeded`, `heap_budget_exceeded` and `buffer_copy_budget_exceeded` enforce
@@ -88,13 +88,13 @@ A trap can surface through `blood test` as one failed row (`fail 101 blood trap:
   `function_counts_heap_calls` true, emitting a runtime TLS/TLV (`@__blood_heap_deadline`)
   save/restore frame and suppressing `InlineAttr.Auto`'s size-heuristic
   `inlinehint`/`alwaysinline` (`function_counts_heap_calls`, `body_charges_no_heap`,
-  `budget_saves_deadline`, and `op_alloc_kind` in `compiler/llvm/llvm_deadlines.blood`,
-  `prepare_function` in `compiler/llvm/body/function.blood`, and `docs/blood-defaults.md` in the Blood
+  `budget_saves_deadline`, and `op_alloc_kind` in `compiler/llvm/llvm_deadlines.bd`,
+  `prepare_function` in `compiler/llvm/body/function.bd`, and `docs/bloody-defaults.md` in the Bloody
   compiler repo); mirrored `available_externally` leaves can still receive `InlineAttr.Always` or
   `InlineAttr.Hint` before that budget check (`emit_unit_leaves` in
-  `compiler/llvm/llvm_unit/batch.blood`), and cross-unit leaf eligibility excludes `max_steps` budgets
+  `compiler/llvm/llvm_unit/batch.bd`), and cross-unit leaf eligibility excludes `max_steps` budgets
   while allowing heap budgets (`leaf_budget_counts_steps` and `leaf_body_eligible` in
-  `compiler/bir/operands.blood`). Put `@budget(max_heap_allocs: 0)` on a private
+  `compiler/bir/operands.bd`). Put `@budget(max_heap_allocs: 0)` on a private
   test wrapper or outer loop rather than on a hot inner-loop leaf (exported or not) that crosses
   units, copies/swaps an owner, or otherwise may charge the heap counter.
 - `@c_fn("sym", signal_safe: true)`: traps in the body or C-ABI entry checks bypass
@@ -103,7 +103,7 @@ A trap can surface through `blood test` as one failed row (`fail 101 blood trap:
   still install a default crash-trace handler that can print a crash trace before re-raising
   unless disabled). Opening `provide` (arena or layer) or a task scope
   (`scope`/`fork`/`all`/`race`), or adding `@budget`, is rejected with `extern_signature`;
-  shared Blood callees are not checked for async-signal safety.
+  shared Bloody callees are not checked for async-signal safety.
 - **No guaranteed tail-call elimination:** ordinary calls in tail position (including mutually
   recursive handlers) have no portable constant-stack guarantee and can overflow the stack on
   unbounded dispatch; use a stateful `loop` with `continue(...)` when bounded stack use is required.
@@ -117,8 +117,8 @@ A trap can surface through `blood test` as one failed row (`fail 101 blood trap:
 - **HashDoS on unseeded maps (`std.Map`, `std.Set`, `std.OrderedMap`):** `std.Map` uses a
   deterministic unseeded hash shared by `std.Set` and `std.OrderedMap`; adversarial keys can degrade
   lookups to O(n). Use `std.SecureMap<K, V>` (keyed SipHash-1-3; `std.SecureMap<T, ()>` for sets)
-  for untrusted input (see `blood map --sig 'std.SecureMap*'` and `docs/blood-defaults.md`
-  in the Blood compiler repo).
+  for untrusted input (see `bdc map --sig 'std.SecureMap*'` and `docs/bloody-defaults.md`
+  in the Bloody compiler repo).
 
 A native `main` may declare `fails { .. }`. On the LLVM backend an uncaught failure prints
 `blood failure: ..` and a trace to stderr, then exits 1. Trace entries can include source
@@ -127,7 +127,7 @@ locations or expression IDs.
 ## Silent-clone defaults & ownership traps
 
 Several `std` collection methods carry a `std.Clone` bound under the shortest name and allocate or
-clone on every call (the full pinned list lives in `tools/std-silent-clone-ratchet.tsv` in the Blood compiler repo). Prefer a
+clone on every call (the full pinned list lives in `tools/std-silent-clone-ratchet.tsv` in the Bloody compiler repo). Prefer a
 borrowing or moving method unless you actually need an owned copy:
 
 | Clones or allocates | Prefer | Notes |
@@ -147,8 +147,8 @@ Other ownership and clone traps:
 - **Distinguish `.get()` and `.append()` receivers:** `std.buf.get<T>(b, i) -> T` borrows and traps
   `bounds_check` (no clone, no failure); `std.Vec.get<T: std.Clone>(v, i) -> T fails { std.NotFound }`
   clones on a hit (prefer `v.get_view(i)` -> `Option<view T>`). `std.json.Value.get(v, key)` and
-  `Value.at(v, i)` (`-> std.json.Value fails { NotFound }`, in `std/json/dom.blood`) also
-  clone on a hit; prefer `Value.get_view(v, key)` / `Value.at_view(v, i)` (`-> Option<view Value>`, in `std/json/value.blood`). `http.ClientHeaders.get(h, name) -> Option<str>` returns
+  `Value.at(v, i)` (`-> std.json.Value fails { NotFound }`, in `std/json/dom.bd`) also
+  clone on a hit; prefer `Value.get_view(v, key)` / `Value.at_view(v, i)` (`-> Option<view Value>`, in `std/json/value.bd`). `http.ClientHeaders.get(h, name) -> Option<str>` returns
   the first ASCII case-insensitive name match, decoded as UTF-8 (`None` if absent or that first value is invalid UTF-8 — never skips to a later value; `get_bytes` returns
   raw octets). Non-`Vec` `.append` methods such as `http.ClientHeaders.append(mut h, name, value)
   fails { InvalidHeader }` are not `Vec.append_cloned` — do not rewrite them to `append_move`.
@@ -167,7 +167,7 @@ Other ownership and clone traps:
   `.view_of()` slice or passing it across calls so the borrow stays tied to a live binding.
 - **Keep `: view str` on string-slice `let` bindings:** write `let tail: view str = s[a..b]` (or
   `s[a..]`) rather than dropping the annotation to `let tail = s[a..b]`. `byte_slice_with`
-  (`compiler/check/expr/coerce.blood`) emits a zero-alloc borrowed view slice only when the expected
+  (`compiler/check/expr/coerce.bd`) emits a zero-alloc borrowed view slice only when the expected
   type is `view str`; without it, synthesis yields an owned `str` (via `str_slice_v2`, which can allocate on
   the heap for slices `> 23` bytes whenever ownership cannot prove it slices a borrowed/static source and is strictly view-only). Helpers already returning `view str` (such as `.trim_view()`)
   do not need the annotation.
@@ -195,15 +195,15 @@ Other ownership and clone traps:
 - **Slicing large `const` arrays:** eligible read-only slices (and index reads) of baked `const`
   fixed arrays with no interior mutability, module `const` trap, mutation, whole move/read, or
   lending slot/ownership annotation read directly from `.rodata` via a GEP with no `alloca` or
-  stack copy (`staged_const_slot_use` in `compiler/codegen/module.blood`, `plan_staged_consts` in `compiler/llvm/body/places.blood`, and the
+  stack copy (`staged_const_slot_use` in `compiler/codegen/module.bd`, `plan_staged_consts` in `compiler/llvm/body/places.bd`, and the
   `plan_staged_consts` and read-only/writable const-array slice tests in
-  `compiler/llvm/llvm_const_index_tests.blood` in the Blood compiler repo,
+  `compiler/llvm/llvm_const_index_tests.bd` in the Bloody compiler repo,
   verified on 4 KiB arrays and nested slices). A stack copy is still kept for writable slices,
   unbaked arrays, or trap cases (and mutated, interior-mutable, moved, or lending slots).
 - **`for x in vec` inside `defer { ... }`:** can trigger `aliased_loop_source` (`cannot mutate …
   while iterating over it`) when the enclosing scope mutates `vec` (e.g. `.push(...)`), because
-  `check_loop_sources` tracks one `LoopSource` local (in `compiler/own/check/loops.blood` in the
-  Blood compiler repo). Use an index loop `for i in 0u64..vec.len()` or drain with
+  `check_loop_sources` tracks one `LoopSource` local (in `compiler/own/check/loops.bd` in the
+  Bloody compiler repo). Use an index loop `for i in 0u64..vec.len()` or drain with
   `while (try vec.pop()).ok() is .Some(x)` (`Vec.pop` returns `T fails { std.NotFound }`, not
   `Option<T>`).
 - **No `// hand:` comment stamps:** do not stamp `// hand:` or `/// hand:` comments on unavoidable
@@ -212,8 +212,8 @@ Other ownership and clone traps:
 
 ## Visibility, sweeps & scanner traps
 
-- **Bare `fn` is public (`unwired_export`):** in binary packages, `blood lint` (and
-  `tools/lint-ratchet.sh` in the Blood compiler repo) flags bare `fn` and `pub fn` helpers reached
+- **Bare `fn` is public (`unwired_export`):** in binary packages, `bdc lint` (and
+  `tools/lint-ratchet.sh` in the Bloody compiler repo) flags bare `fn` and `pub fn` helpers reached
   only by tests with `unwired_export`. Mark package-local test-only helpers `priv fn` — sibling
   test files in the same package and namespace call `priv fn` directly by short name.
 - **Private associated methods from sibling files:** `priv fn Type.method(...)` is visible only in
@@ -228,14 +228,14 @@ Other ownership and clone traps:
   `check`, or `verify` — and it also follows calls into same-file helpers that directly or
   transitively perform `assert` or a check call. Prefix cross-file assertion helpers with one of
   those words to avoid false positives.
-- **`str.clear()` taints `Pure` tests to `HostEffectful`:** `std.text.clear` (`std/text.blood`)
-  calls `std.rt.str_clear` (`str_clear` in `std/rt/str.blood`), which is outside
-  `blood.link.RT_HELPERS` (`compiler/link/rt.blood`) and executes raw runtime/atomic-cell ops marked
-  non-deterministic by `inst_bir_op_nondet` (`compiler/query/stage_inst.blood`), demoting reachable
-  tests to uncacheable `HostEffectful` (`TestTier.cacheable` in `compiler/query/close/test_schema.blood`).
+- **`str.clear()` taints `Pure` tests to `HostEffectful`:** `std.text.clear` (`std/text.bd`)
+  calls `std.rt.str_clear` (`str_clear` in `std/rt/str.bd`), which is outside
+  `blood.link.RT_HELPERS` (`compiler/link/rt.bd`) and executes raw runtime/atomic-cell ops marked
+  non-deterministic by `inst_bir_op_nondet` (`compiler/query/stage_inst.bd`), demoting reachable
+  tests to uncacheable `HostEffectful` (`TestTier.cacheable` in `compiler/query/close/test_schema.bd`).
   In pure code, start a fresh local `let fbuf: str = ""` (`<= 23` bytes stays inline SSO with zero
-  heap allocation; `SSO_MAX_LEN` in `compiler/codegen/layout.blood`) or reuse `std.bytes.Bytes`
-  (`std.bytes.Bytes.clear` in `std/bytes.blood` only sets `b.len = 0`).
+  heap allocation; `SSO_MAX_LEN` in `compiler/codegen/layout.bd`) or reuse `std.bytes.Bytes`
+  (`std.bytes.Bytes.clear` in `std/bytes.bd` only sets `b.len = 0`).
 - **Prelude sweep shadowing:** when stripping redundant `std.` prefixes, skip namespaces that
   declare local `Vec`, `Box`, `Option`, or `Result` structs or types (they shadow `@prelude`).
 - **Stale cached word in codecs and scanners:** after advancing `at` on a short match, reload the
@@ -255,7 +255,7 @@ Other ownership and clone traps:
 
 For the general summary of omitted features (no imports, no arithmetic operator overloading, no
 `as` casts, `std.Binary` replaced by `@derive(bind.Pack)`, and `str`/`std.bytes.Bytes` instead of
-`String`/`Substring`), see `blood guide traps`. Additional details not listed there:
+`String`/`Substring`), see `bdc guide traps`. Additional details not listed there:
 
 - **No positional rest in variant patterns:** `..` works in braced patterns (`.Note { score, .. }`),
   not positional ones — `Pt(a, ..)` is refused

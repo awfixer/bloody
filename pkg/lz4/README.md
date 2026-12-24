@@ -1,6 +1,6 @@
 # lz4
 
-Pure-Blood, zero-`unsafe` LZ4 block and LZ4 Frame Format v1.6.4 compression and decompression,
+Pure-Bloody, zero-`unsafe` LZ4 block and LZ4 Frame Format v1.6.4 compression and decompression,
 with one-shot and streaming XXH32 checksums (no capabilities required, no FFI).
 
 ## API

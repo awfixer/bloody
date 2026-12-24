@@ -1,6 +1,6 @@
 # semver
 
-Strict SemVer 2.0.0 parsing, ordering, formatting, and Cargo-dialect version requirements. Pure Blood: `caps: []`, no FFI, no `unsafe`, no dependencies beyond `std`.
+Strict SemVer 2.0.0 parsing, ordering, formatting, and Cargo-dialect version requirements. Pure Bloody: `caps: []`, no FFI, no `unsafe`, no dependencies beyond `std`.
 
 ## Example
 

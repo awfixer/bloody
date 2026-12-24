@@ -50,9 +50,9 @@ This one cannot, so nobody has to check:
 
 `Package { name: "ui.desktop" }` in `pkg/ui/desktop` matches
 `namespace ui.desktop` and the folder. Internal subfolders keep the parent
-namespace without a manifest. Child `package.blood` marks only capability, FFI,
+namespace without a manifest. Child `package.bd` marks only capability, FFI,
 or optional-dependency boundaries. Fold three or more `x_*` files into `x/`.
-Tests use `*_tests.blood` in `Batch "tests"`; app folders and app package names
+Tests use `*_tests.bd` in `Batch "tests"`; app folders and app package names
 use kebab-case.
 
 ## Visibility
@@ -100,13 +100,13 @@ lines after any license above `namespace`:
 
 ```text
 // Kernel: unescape_into uses SIMD to copy runs of non-quote bytes at once.
-// Reference: pkg/csv/csv_tests.blood#ref_unescape
-// Test: pkg/csv/csv_tests.blood#SIMD unescape_into matches scalar reference across short fields, lone quotes, and high bytes
+// Reference: pkg/csv/csv_tests.bd#ref_unescape
+// Test: pkg/csv/csv_tests.bd#SIMD unescape_into matches scalar reference across short fields, lone quotes, and high bytes
 ```
 
 `Kernel` names the operation and technique, `Reference` gives the scalar
 implementation as `path#symbol`, and `Test` gives the exact test title comparing
 both on the same inputs.
 
-See also: `blood guide language`, `blood guide naming`, `blood guide ownership`,
-`blood map --sig std.perf.stats.VerdictConfig`
+See also: `bdc guide language`, `bdc guide naming`, `bdc guide ownership`,
+`bdc map --sig std.perf.stats.VerdictConfig`

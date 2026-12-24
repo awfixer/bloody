@@ -2,7 +2,7 @@
 
 ## 0.2.0 — 2026-12-14
 
-- Added lossless, span- and trivia-aware TOML 1.0 / 1.1 CST (`pkg/toml/cst.blood`).
+- Added lossless, span- and trivia-aware TOML 1.0 / 1.1 CST (`pkg/toml/cst.bd`).
 - Added comment-preserving `--set PATH=VALUE`, `--set-str PATH=TEXT`, `--del PATH`,
   `--string`/`--raw`, `--if-exists`, and ergonomic `btoml set` / `btoml del` subcommands
   with repeatable in-order chaining, atomic permission-preserving `-i`/`--in-place`, and

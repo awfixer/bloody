@@ -33,7 +33,7 @@
  *             crisply under every kick so the low-end hits huge and clean.
  *   Layer 2 — High-passed (>98 Hz) snarling slap-funk / picked J-rock bass with a 4 ms metallic string
  *             snap + resonant low-pass envelope sweeping 2400 Hz → 420 Hz on slapped/popped notes.
- * `site/wasm/requiem_seq.blood` is the primary lock-free Blood wasm32 AudioWorklet engine; this file
+ * `site/wasm/requiem_seq.bd` is the primary lock-free Blood wasm32 AudioWorklet engine; this file
  * is its WebAudio fallback and mirrors it 1:1.
  */
 import { sfxContext } from "./bloodSfx"
@@ -205,7 +205,7 @@ const PHASE_START: Record<Phase, number> = {
 const END_BAR = 22
 /** Where a held arrow's lead-in starts: full 3-bar mysterious ramp from Bar -3 (Blood: `HELD_LEAD_BAR`). */
 const HELD_LEAD_BAR = -3
-/** The Blood sequencer's track for the same song from `HELD_LEAD_BAR` (`TRACK_ANIME_OP_HELD` in requiem_seq.blood). */
+/** The Blood sequencer's track for the same song from `HELD_LEAD_BAR` (`TRACK_ANIME_OP_HELD` in requiem_seq.bd). */
 const SEQ_TRACK_ANIME_OP_HELD = 2 as number as SeqTrackId
 const TAIL_SECONDS = 9.5
 const RELEASE_TAIL = 2.6
@@ -301,7 +301,7 @@ const BB = ch(46, [62, 65, 70, 74])
 // The dark turn: D Phrygian, a tritone under the C-major cheer (the ♭2 rubs on top).
 const D_DARK = ch(38, [50, 53, 57, 62, 63])
 
-/** Chords per bar (mirrors `chord_id_at` in `requiem_seq.blood` 1:1). */
+/** Chords per bar (mirrors `chord_id_at` in `requiem_seq.bd` 1:1). */
 const HARMONY: Record<number, readonly Chord[]> = {
   [-3]: [EB_M7], [-2]: [F_SUS, F7], [-1]: [G_M7],
   0: [EB_M7], 1: [F7], 2: [D_M7], 3: [G_M7],
@@ -334,7 +334,7 @@ function spanOf(bar: number, step: number): number {
 }
 
 /**
- * Dynamic step duration (`s16` in seconds) — mirrors `step_s16_at` in `requiem_seq.blood` 1:1!
+ * Dynamic step duration (`s16` in seconds) — mirrors `step_s16_at` in `requiem_seq.bd` 1:1!
  * Slows Bars 12..13 from 156..178 BPM down to an intimate ~81..84 BPM lush ballad (~5.58 s total)
  * and accelerates smoothly on Bar 13 steps 12..15 back into full BPM at Bar 14.0!
  */
@@ -448,7 +448,7 @@ interface VocNoteSpec {
 
 const RAIN_CELESTA_WALK = [0, 1, 2, 3, 2, 1, 3, 2, 0, 2, 1, 3, 4, 3, 2, 1] as const
 
-/** 7 Bespoke Slowed-Down (~82 BPM, ~5.58 s) Rainy Spotlight Vocoder Singing Solos across Bars 12..13 (mirrors `rain_solo_note` in `requiem_seq.blood`). */
+/** 7 Bespoke Slowed-Down (~82 BPM, ~5.58 s) Rainy Spotlight Vocoder Singing Solos across Bars 12..13 (mirrors `rain_solo_note` in `requiem_seq.bd`). */
 const RAIN_SOLO_BY_VARIANT: readonly (readonly [readonly VocNoteSpec[], readonly VocNoteSpec[]])[] = [
   // 0: 08 HEMO ANIME OP (/ — Porter Robinson *Shelter* / Studio Ghibli tender vocal ballad)
   [
@@ -735,7 +735,7 @@ function kitFor(bar: number): Kit | null {
   }
 }
 
-/** Authentic Japanese anime slap-funk / picked J-rock bass score across Bars -3..17 (mirrors `requiem_seq.blood`). */
+/** Authentic Japanese anime slap-funk / picked J-rock bass score across Bars -3..17 (mirrors `requiem_seq.bd`). */
 function bassEventAt(bar: number, step: number, chord: Chord): BassEventSpec | null {
   const r = chord.bass, oct = r + 12, fifth = r + chord.fifth
   if (bar === -3) return null
@@ -2167,7 +2167,7 @@ class Engine {
   /* ---------------------------------------------------------------- pitched voices */
 
   /**
-   * Dual-layer chest-thumping anime bass (WebAudio mirror of `requiem_seq.blood`):
+   * Dual-layer chest-thumping anime bass (WebAudio mirror of `requiem_seq.bd`):
    *   Layer 1 — Pitch-gliding sub-bass (46–87 Hz sine + 2nd harmonic warmth), sidechain-ducked on `subDuck`.
    *   Layer 2 — High-passed (>98 Hz) snarling slap-funk / picked J-rock bass with a 4 ms metallic fret-snap
    *             and resonant low-pass envelope sweeping 2400 Hz → 420 Hz on slapped/popped notes!
@@ -2943,7 +2943,7 @@ class Engine {
   }
 
   /**
-   * WebAudio mirror of `vocoder_step` in `site/wasm/requiem_seq.blood`:
+   * WebAudio mirror of `vocoder_step` in `site/wasm/requiem_seq.bd`:
    * Warm triangle-sine vocal core + 3.3 kHz silk-filtered detuned vocal saws + 4-voice vocoded harmony
    * chord bed (`root + 3rd + 5th + 9th`), 52 ms legato portamento glide, 180 ms delayed 5.5 Hz (±18c)
    * vibrato, and morphing 3-formant (`F1, F2, F3`) + breathy 6 kHz vocal air band!

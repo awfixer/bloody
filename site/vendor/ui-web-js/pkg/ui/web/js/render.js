@@ -127,9 +127,9 @@ function suppressionTargets(frame) {
 }
 
 // Suppress Blood's internal caret/selection/preedit marks for the focused single-line textField
-// (tagged `QUAD_FIELD_MARK` by `emit_paint_rect(..., own_clip = true)` in paint_rect.blood, on
+// (tagged `QUAD_FIELD_MARK` by `emit_paint_rect(..., own_clip = true)` in paint_rect.bd, on
 // the matching overlay layer) and the focus-ring quad when focus came from a pointer
-// (`gpu_encode.blood:449-461`: same overlay bit, clear fill, 1.5 pt border, outset 3.5 pt on all
+// (`gpu_encode.bd:449-461`: same overlay bit, clear fill, 1.5 pt border, outset 3.5 pt on all
 // four sides, radii >= 3.5 pt, zero shadow, no frost).
 export function isSuppressedQuad(data, p, field, pointerFocus = null) {
   const kind = data.getUint32(p + QUAD.kind, true)

@@ -1,5 +1,5 @@
 // A headless end-to-end judge of the Mac host (pkg/ui/mac/smoke_mac.m), linked against
-// shell_mac.m and metal_mac.m and run by pkg/ui/mac_smoke_tests.blood:
+// shell_mac.m and metal_mac.m and run by pkg/ui/mac_smoke_tests.bd:
 //   smoke_mac --metal-startup (UI_METAL_TEST: compiled library, live reload and staging growth)
 //   smoke_mac --headless-render out.png --frames 180
 //   smoke_mac --headless-render out.png --large-glyphs (per-glyph ink and bounded cache pressure)

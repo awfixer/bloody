@@ -1,6 +1,6 @@
 # The ownership rules
 
-Sixteen rules say what Blood's checker accepts and refuses. Read them once and you can predict its
+Sixteen rules say what Bloody's checker accepts and refuses. Read them once and you can predict its
 answer. Rules 1–14 and 16 are built; rule 15 is a design that isn't.
 
 The idea is Rust's: one writer or many readers, and a value has one owner. The difference is that
@@ -9,7 +9,7 @@ into and which places it can change. Callers are checked against that summary, s
 can make a caller fail, and the caller is rechecked in the same run.
 
 The programs named below are in [`examples/ownership-spec/`](examples/ownership-spec/). Some are refused
-on purpose, so [`docs/package.blood`](../package.blood) lists those as `unloaded`.
+on purpose, so [`docs/package.bd`](../package.bd) lists those as `unloaded`.
 
 ## Words
 
@@ -30,12 +30,12 @@ on purpose, so [`docs/package.blood`](../package.blood) lists those as `unloaded
 
 A function can't write to a parameter it only reads (`cannot_mutate_immutable_borrow`) or move out of
 one (`moved_read_param`). Say `mut` in the signature and at the call.
-([`r1`](examples/ownership-spec/r1.blood), [`r1_no`](examples/ownership-spec/r1_no.blood))
+([`r1`](examples/ownership-spec/r1.bd), [`r1_no`](examples/ownership-spec/r1_no.bd))
 
 ### 2. A moved value is gone
 
 After `keep(move s)`, reading `s` is `use_after_move` until you assign it again.
-([`r2`](examples/ownership-spec/r2.blood))
+([`r2`](examples/ownership-spec/r2.bd))
 
 ### 3. A loan ends at the holder's last use
 
@@ -45,25 +45,25 @@ let n = w.len()
 v.push("x")     // fine: w is never used again
 ```
 
-Use `w` after the push and the push is `live_view`. ([`r3`](examples/ownership-spec/r3.blood))
+Use `w` after the push and the push is `live_view`. ([`r3`](examples/ownership-spec/r3.bd))
 
 ### 4. A live view locks its place, not the places beside it
 
 With a view of `g.name` live, you can write `g.score`. Writing `g.name` is `live_view`.
-([`r4`](examples/ownership-spec/r4.blood), [`r4_refused`](examples/ownership-spec/r4_refused.blood))
+([`r4`](examples/ownership-spec/r4.bd), [`r4_refused`](examples/ownership-spec/r4_refused.bd))
 
 ### 5. A `mut` call conflicts only with what it can change
 
 `advance(mut g)` changes only `g.score`, so a view of `g.name` survives the call. `rename(mut g)` changes
 `g.name`, so the same view makes that call `live_view`. Rust refuses both.
-([`r5`](examples/ownership-spec/r5.blood), [`r5_refused`](examples/ownership-spec/r5_refused.blood),
-[`k_call`](examples/ownership-spec/k_call.blood))
+([`r5`](examples/ownership-spec/r5.bd), [`r5_refused`](examples/ownership-spec/r5_refused.bd),
+[`k_call`](examples/ownership-spec/k_call.bd))
 
 ### 6. An element is a place
 
 `rows[i].n = 5` writes the element. `let r = rows[i]` is a view of it, and writing `rows[i].n` while `r`
 is still used is `live_view`. **Assigning `r.n` changes your local copy and leaves `rows` alone.**
-([`r6`](examples/ownership-spec/r6.blood))
+([`r6`](examples/ownership-spec/r6.bd))
 
 ### 7. Arguments finish before the call takes `mut`
 
@@ -72,23 +72,23 @@ is still used is `live_view`. **Assigning `r.n` changes your local copy and leav
 or a `mut` argument in a later position, is locked from the start, so later arguments can't change it.
 
 Passing the same place twice, once as `mut`, is `call_aliases` or `aliased_call_arguments`.
-([`r7`](examples/ownership-spec/r7.blood))
+([`r7`](examples/ownership-spec/r7.bd))
 
 ### 8. A `mut` place can be empty for a while
 
 You can move `p.a` out and put a new value back, without Rust's `mem::replace`. If any exit leaves it
-empty, that's `mut_place_empty`. ([`r8`](examples/ownership-spec/r8.blood))
+empty, that's `mut_place_empty`. ([`r8`](examples/ownership-spec/r8.bd))
 
 ### 9. A moved struct is gone as a whole
 
 After `move p` you can assign all of `p` again. Writing one field is `use_after_move`.
-([`r9`](examples/ownership-spec/r9.blood))
+([`r9`](examples/ownership-spec/r9.bd))
 
 ### 10. Copy out of an element; don't move out of one
 
 `keep(v[0].clone())` works. `keep(move v[0])` is `move_from_index`, because it would leave a hole in `v`.
 Plain numbers and other `Copy` values just copy.
-([`r10`](examples/ownership-spec/r10.blood), [`r10_no`](examples/ownership-spec/r10_no.blood))
+([`r10`](examples/ownership-spec/r10.bd), [`r10_no`](examples/ownership-spec/r10_no.bd))
 
 ### 11. A returned view stays tied to its source
 
@@ -103,27 +103,27 @@ The caller can't change `a` or `b` while it uses the result. A view of a local c
 
 A `-> str` result is only as free as what the body returns. `s.trim()`, `a.clone()` and new text are
 owned. A slice such as `s[0..1]` still locks `s` in the caller; write `s[0..1].clone()` to return an
-owned one. ([`r11`](examples/ownership-spec/r11.blood), [`r13_no`](examples/ownership-spec/r13_no.blood),
-[`k_return`](examples/ownership-spec/k_return.blood))
+owned one. ([`r11`](examples/ownership-spec/r11.bd), [`r13_no`](examples/ownership-spec/r13_no.bd),
+[`k_return`](examples/ownership-spec/k_return.bd))
 
 ### 12. An arena slice stays inside its block
 
 A slice made under `provide { std.mem.Arena }` can't be returned or stored past the end of the block
 (`region_escape_return`).
-([`r12_ok`](examples/ownership-spec/r12_ok.blood), [`r12_no`](examples/ownership-spec/r12_no.blood))
+([`r12_ok`](examples/ownership-spec/r12_ok.bd), [`r12_no`](examples/ownership-spec/r12_no.bd))
 
 ### 13. A field can keep a view
 
 Spell the type `view str` or `view Place`. The source stays locked while the struct is used, even after
 you move or clone the struct.
-([`k_field_view`](examples/ownership-spec/k_field_view.blood) keeps a view,
-[`k_field`](examples/ownership-spec/k_field.blood) owns its value)
+([`k_field_view`](examples/ownership-spec/k_field_view.bd) keeps a view,
+[`k_field`](examples/ownership-spec/k_field.bd) owns its value)
 
 ### 14. A `Vec` of views says so
 
 `Vec<view str>` holds views; `std.text.split_views` returns one. `Vec<str>` holds only owned text:
 `w.trim()` returns that and can go in, `w.trim_view()` is `type_mismatch`, and a borrowed parameter is
-`convention_mismatch`. ([`k_vec`](examples/ownership-spec/k_vec.blood))
+`convention_mismatch`. ([`k_vec`](examples/ownership-spec/k_vec.bd))
 
 ### 15. A capturing closure can't be kept yet
 
@@ -133,13 +133,13 @@ unannotated or `fails` closure literal in a local or field is refused as `unsupp
 (`unsup:closure`). A failing body is `undeclared_failure`; `const` and refined contexts are
 `invalid_const_expression`. In the design, a closure is a struct of what it captures, and the
 parameter says how it may be called: `f`, `mut f` or `move f`.
-([`k_closure`](examples/ownership-spec/k_closure.blood))
+([`k_closure`](examples/ownership-spec/k_closure.bd))
 
 ### 16. A view can't outlive the block that owns its source
 
 A `let` ends with its block. A view of it that is still used afterwards, through an outer local, a
 container, a `mut` parameter, a result or a capture, is `view_escapes`. If nothing reads the view again,
-it's allowed. `compiler/own/scope_escape_tests.blood` has the cases.
+it's allowed. `compiler/own/scope_escape_tests.bd` has the cases.
 
 ## Where a view can go
 

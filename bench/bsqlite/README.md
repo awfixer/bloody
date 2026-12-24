@@ -5,7 +5,7 @@ against system `libsqlite3` in three configurations: `sq_stock` (default pragmas
 (64 MiB cache, `temp_store=MEMORY`, `synchronous=NORMAL` for writers, `mmap_size=0`), and
 `sq_mmap` (`sq_tuned` with `mmap_size=268435456`).
 
-Zero Python. Requires a Blood compiler (or a prebuilt `libbsqlite.so` and `blood_sqlite.h`),
+Zero Python. Requires a Bloody compiler (or a prebuilt `libbsqlite.so` and `blood_sqlite.h`),
 a C11 compiler, `libsqlite3` development headers, `awk`, and `jq`.
 
 ## Build and run
@@ -60,13 +60,13 @@ Every run must pass all four checks before any timing table or `parity.ok: true`
 - `rows[]`: every cell (`role` is `row`, `sub-phase`, `marker`, `excluded`, or `probe`), `rw`, median/min nanoseconds per engine, ratios against each SQLite configuration, and the shared 64-bit hex digest. Only `row` cells vote in summaries.
 - `families[]`: one entry per scoring family (23 total, including `WINDOW`: `win_count_page`, `win_row_number`, `win_prefix_sum`, `win_sliding_100` over `items WHERE id <= 1000`) with `rw`, `rows`, `bsqlite_geomean_ns`, ratios, `beats_stock_and_tuned`, and `beats_all_three`.
 
-## Native Blood benchmarks and profiling (`bench/bsqlite/native/`)
+## Native Bloody benchmarks and profiling (`bench/bsqlite/native/`)
 
-`bench/bsqlite/native/` is a standalone Blood package (`bsqlite_bench`) kept out of the root
-`workspace.blood`. It seeds a deterministic 1,000-row, 100-group in-memory table
+`bench/bsqlite/native/` is a standalone Bloody package (`bsqlite_bench`) kept out of the root
+`workspace.bd`. It seeds a deterministic 1,000-row, 100-group in-memory table
 `t(id INTEGER PRIMARY KEY, grp INTEGER, v INTEGER, tag TEXT)` (with `idx_t_grp ON t(grp, v)`)
 under `std.sys.MemFs` and exposes nine `pub fn bench_*(mut b: std.perf.Bencher) -> u64`
-benchmarks in `bench.blood`:
+benchmarks in `bench.bd`:
 
 - `bench_point_pk_select`
 - `bench_range_scan_1k`
@@ -81,7 +81,7 @@ benchmarks in `bench.blood`:
 This native harness is `bsqlite`-only (for profiling and relative `-O3` comparisons; it asserts
 non-empty results and calibration-independent checksums, while cross-engine digest parity against
 `libsqlite3` lives in `bench_v2` above). Use `bench/bsqlite/native/run.sh` to stage it alongside
-`std` and `pkg/bsqlite` without editing root `workspace.blood`. Set `STAGE_DIR` (outside `std/`,
+`std` and `pkg/bsqlite` without editing root `workspace.bd`. Set `STAGE_DIR` (outside `std/`,
 `pkg/bsqlite/`, and `bench/bsqlite/native/`) to reuse both `ws/` and `db/` across repeated runs.
 `profile` passes `--release` by default unless `--release`, `--prove`, `--profdata`, or `--static`
 is supplied (`build` likewise omits `--release` when `--dev` is supplied). Bare `--save`/`--compare`

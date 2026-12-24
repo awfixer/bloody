@@ -6,7 +6,7 @@ itself: callers provide `http.Client`, `std.sys.Clock`, and `std.tasks.Tasks`.
 
 ## Capabilities
 
-`package.blood` declares `caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]`.
+`package.bd` declares `caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]`.
 The package itself only uses `.Clock`, `.Env` and `.Scheduler` (for `std.tasks.Tasks`); the others are
 for `http` and `log`, which it depends on.
 
@@ -73,7 +73,7 @@ provide { std.sys.Host, std.Log.Null, http.DnsLookup, http.ClientFetch(log.otlp.
 
 ## Safety guards
 
-- Re-entrancy: Blood's `provide` is lexically scoped, and inside a single `provide { ... }`
+- Re-entrancy: Bloody's `provide` is lexically scoped, and inside a single `provide { ... }`
   distinct-service layers are topologically sorted (so a logging `http.Client` and `Exporter`
   in the *same* `provide { ... }` would wire the client to `Exporter` and recurse). Always put
   `std.Log.Null` and `http.Client` in an **enclosing outer** `provide { ... }` block, and

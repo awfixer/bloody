@@ -746,7 +746,7 @@ const uint8_t *ui_text_atlas(const UiText *t) {
     return t ? t->atlas : NULL;
 }
 
-// Matches ui.engine.size_pt_to_milli in pkg/ui/gpu/abi.blood for finite sizes; invalid/non-finite sizes return 0.
+// Matches ui.engine.size_pt_to_milli in pkg/ui/gpu/abi.bd for finite sizes; invalid/non-finite sizes return 0.
 static uint16_t ft_size_milli(float size_pt) {
     if (!(size_pt > 0.0f) || !isfinite(size_pt)) return 0u;
     if (size_pt >= 4095.9375f) return 65535u;

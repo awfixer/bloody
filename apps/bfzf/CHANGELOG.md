@@ -31,4 +31,4 @@ First public release.
   the contract scripts built on `fzf --filter` already check.
 - `--self-update[=X.Y.Z]` replaces the binary with a published release, verified against its
   SHA-256, with `--check`, `--version X.Y.Z` and `--allow-downgrade`.
-- Pure safe Blood: zero `unsafe`, zero C, and one binary for Linux, macOS and Windows.
+- Pure safe Bloody: zero `unsafe`, zero C, and one binary for Linux, macOS and Windows.

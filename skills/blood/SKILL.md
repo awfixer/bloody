@@ -1,15 +1,15 @@
 ---
 name: blood
-description: Write, test and ship Blood code, or work on the Blood compiler. Use when a task touches `.blood` files, a `package.blood` or `workspace.blood`, a Blood store directory, `@derive`, the compiler under `compiler/`, or a Blood diagnostic that needs decoding.
+description: Write, test and ship Bloody code, or work on the Bloody compiler. Use when a task touches `.blood` files, a `package.bd` or `workspace.bd`, a Bloody store directory, `@derive`, the compiler under `compiler/`, or a Bloody diagnostic that needs decoding.
 ---
 
-# Blood
+# Bloody
 
 Store-backed `.blood` language (`.blood/store` else `.blood/store-main`; `--db DIR` / `$BLOOD_DB`). Verdicts auto-sync disk edits on the default branch unless `--frozen`.
 
-- **Inner loop:** edit, then run `blood test` (skip `check`/`lint`; checks selected tests & what they reach — may skip untested code like `main()`).
-- **Finish gate (once at end):** `blood check` + `blood lint` (plus `blood build` for binaries).
-- **Compiler/repo work:** see `AGENTS.md`, `docs/compiler-workflow.md`, `docs/blood-style.md`, `docs/lexicon.md`.
+- **Inner loop:** edit, then run `bdc test` (skip `check`/`lint`; checks selected tests & what they reach — may skip untested code like `main()`).
+- **Finish gate (once at end):** `bdc check` + `bdc lint` (plus `bdc build` for binaries).
+- **Compiler/repo work:** see `AGENTS.md`, `docs/compiler-workflow.md`, `docs/bloody-style.md`, `docs/lexicon.md`.
 
 > **Pre-alpha:** No back-compat before 1.0. Crypto (`std.crypto`, `std.hash` BLAKE3, `pkg/bls`, `pkg/jwt`, `pkg/kzg`, `pkg/merkle`, `pkg/secp256k1`) and TLS (`pkg/tls`, `pkg/tls/io`, `pkg/http/tls`) are unaudited — **not for production**.
 
@@ -45,11 +45,11 @@ Closures (`v0.0.17`+): `retry() { ... }` for 0-arg; parens in `if`/`while`/`matc
 
 ## Everyday `std` signatures
 
-Same as `blood guide std` (regen via `blood.drive.sync_skill_std_doc_main`):
+Same as `bdc guide std` (regen via `blood.drive.sync_skill_std_doc_main`):
 
 <!-- BEGIN GENERATED: guide-std -->
 ```text
-Blood std (exact sigs; params borrow unless mut/move; `blood map --sig std/FILE.blood`)
+Bloody std (exact sigs; params borrow unless mut/move; `bdc map --sig std/FILE.bd`)
 CLI: provide { std.sys.Host } { let a = std.os.args(); let b = std.bytes.Bytes.new(); let s = try { if a.len() > 0 { std.sys.Fs.read_text(a[0])? } else { while std.sys.Stdio.read_in(mut b)? > 0 {}; b.to_str()? } } catch { std.sys.IoError { .. } => "", std.Malformed { .. } => "" } }
 str/std.text ("$x" "${e}"; .clone()->str; s[a..b]->view str traps utf8_boundary; see .chars()/.floor_char_boundary):
   .len()->u64 .byte(u64)->u8 .is_empty()->bool .starts_with(str)->bool .ends_with(str)->bool .contains(str)->bool
@@ -97,7 +97,7 @@ tests: std.r#test.TempDir.with_prefix(str)->TempDir needs { std.sys.Env, std.sys
 
 ## Already Exists
 
-Add a `Dep` instead of reimplementing (`blood guide packages` says what each one does):
+Add a `Dep` instead of reimplementing (`bdc guide packages` says what each one does):
 
 - **Data:** `pkg/bsqlite` `pkg/sql` `pkg/pg` `pkg/kv` `pkg/parquet` `pkg/gguf` `pkg/git` `pkg/arrow` `pkg/bitmap` `pkg/cache` `pkg/graph` `pkg/redis` `pkg/sketch` `pkg/trie`
 - **Formats:** `pkg/csv` `pkg/toml` `pkg/yaml` `pkg/xml` `pkg/md` `pkg/pdf` `pkg/svg` `pkg/mermaid` `pkg/binfmt` `pkg/proto` `pkg/config` `pkg/cbor` `pkg/msgpack` `pkg/semver`
@@ -110,7 +110,7 @@ Add a `Dep` instead of reimplementing (`blood guide packages` says what each one
 
 ## A project
 
-Needs **Clang 16+** (`$BLOOD_CC`); **macOS 15+** arm64, **Linux x86-64-v3**, or **Linux arm64** (optional archive). On Linux arm64, programs you build need Armv8.2 with dot product; `BLOOD_CPU=generic` drops that. Start: `blood new app && cd app && blood test`. Minimal manifest: `Package { name: "app" }`. Manifests, workspaces, `caps`, `std-store`: `blood guide packages`; C and `Ptr`: `blood guide ffi`; services and layers: `blood guide effects`.
+Needs **Clang 16+** (`$BLOOD_CC`); **macOS 15+** arm64, **Linux x86-64-v3**, or **Linux arm64** (optional archive). On Linux arm64, programs you build need Armv8.2 with dot product; `BLOOD_CPU=generic` drops that. Start: `bdc new app && cd app && bdc test`. Minimal manifest: `Package { name: "app" }`. Manifests, workspaces, `caps`, `std-store`: `bdc guide packages`; C and `Ptr`: `bdc guide ffi`; services and layers: `bdc guide effects`.
 
 ## Ownership
 
@@ -120,18 +120,18 @@ Needs **Clang 16+** (`$BLOOD_CC`); **macOS 15+** arm64, **Linux x86-64-v3**, or 
 
 ## Naming
 
-No stutter (`csv.parse`), `Owner.Companion`, `Error`/`Owner.Error`/`FooError`, `Options`/`Config`, `as_`/`to_`/`into_`/`from_*`, `blood-lint.json` `{"lexicon": true}` -> `blood guide naming`.
+No stutter (`csv.parse`), `Owner.Companion`, `Error`/`Owner.Error`/`FooError`, `Options`/`Config`, `as_`/`to_`/`into_`/`from_*`, `blood-lint.json` `{"lexicon": true}` -> `bdc guide naming`.
 
 ## Pitfalls
 
 - `Map`/`Set`/`OrderedMap` are unseeded (not HashDoS-safe); use `std.SecureMap` for untrusted keys.
 - `//`/`///` only (`/* */` refused); one statement/line; empty block is `{}`. `for x in mut xs` forbids aliasing `xs`.
 - Closures can't live in locals/fields; `layer` can't capture `mut` borrow. `defer` runs on structured exits (traps skip it).
-- `callee_facts` is a cascade (fix first fault); annotate one side of untyped literals; `match` copies enum payloads (use flat non-`Copy` struct/`std.crypto.Secret` for `volatile_zero`); `blood test` exits `2` on zero matches. [traps.md](references/traps.md).
+- `callee_facts` is a cascade (fix first fault); annotate one side of untyped literals; `match` copies enum payloads (use flat non-`Copy` struct/`std.crypto.Secret` for `volatile_zero`); `bdc test` exits `2` on zero matches. [traps.md](references/traps.md).
 
 ## The CLI
 
-`blood --help` / `--help-all` / `blood VERB -h`. Piped output is compact. `check`, `test` (without `--update`), and `build` preserve files byte-for-byte. Non-test files run sibling `*_tests.blood` + 1-hop callers (widening if none match and none were refused). By default, a bare name picking `>500` tests, or widening by `>500`, needs `--all-reaching` (or `BLOOD_TEST_ALL_REACHING=1`). Outside `--list`, cache hits can lift the cap.
+`bdc --help` / `--help-all` / `blood VERB -h`. Piped output is compact. `check`, `test` (without `--update`), and `build` preserve files byte-for-byte. Non-test files run sibling `*_tests.bd` + 1-hop callers (widening if none match and none were refused). By default, a bare name picking `>500` tests, or widening by `>500`, needs `--all-reaching` (or `BLOOD_TEST_ALL_REACHING=1`). Outside `--list`, cache hits can lift the cap.
 
 | Question | Command (`blood [--db DIR] [--store-branch NAME] ...`) |
 |---|---|
@@ -140,7 +140,7 @@ No stutter (`csv.parse`), `Owner.Companion`, `Error`/`Owner.Error`/`FooError`, `
 | Types, ownership and lints | `check [PATH\|SYM...]` / `lint [--fix [--dry-run]] [--dead [--entry NAME]...] [NAME\|FILE...]` |
 | Signatures and structure | `map [PATH\|GLOB...] [--sig] [--docs] [--all] [--deps] [--outline] [--kind fn\|type\|trait\|impl\|test]` |
 | Tests | `test [TARGET...] [-k TEXT] [--all-reaching] [--list] [--dev \| --release] [--guard[=underflow]] [--seed N \| --seeds N\|START:COUNT \| --fuzz N\|Ns \| --replay TOKEN] [--trials N] [--shrink-probes N] [--engine vm\|native] [--trace] [--timeout SEC\|TEST=SEC]... [--show-output] [--update] [--slowest N]` |
-| Build and measure | `build [ENTRY] [-o OUT] [--dev] [--emit exe\|dylib\|cdylib\|staticlib\|ir] [--target TRIPLE]` / `build --std-store DIR` / `run [--dev \| --release] [--symbols] [--target TRIPLE] [ENTRY \| FILE.blood] [-- ARGS...]` / `bench [-k SUBSTR] [--compare REF]` / `profile ENTRY [--alloc] [--heap-live] [--compare TAG\|PATH]` |
+| Build and measure | `build [ENTRY] [-o OUT] [--dev] [--emit exe\|dylib\|cdylib\|staticlib\|ir] [--target TRIPLE]` / `build --std-store DIR` / `run [--dev \| --release] [--symbols] [--target TRIPLE] [ENTRY \| FILE.bd] [-- ARGS...]` / `bench [-k SUBSTR] [--compare REF]` / `profile ENTRY [--alloc] [--heap-live] [--compare TAG\|PATH]` |
 | Packages, cache and toolchains | `pkg add\|remove\|update\|lock\|fetch\|why\|info` / `cache prune [--max-gb N] [--dry-run]` / `toolchain install <ver>\|list\|default <ver>\|use <ver>` / `update [--check] [--offline]` / `daemon start\|stop\|status\|serve [--stdio]` / `lsp` |
 
 Global flags: `--db`, `--store-branch` (not `test`), `--json`, `--color`, `--no-color`, `--format=tty|compact|json`, `--frozen`, `--self-profile[-json]`, `--self-profile-trace`, `--all-errors`. `BLOOD_DAEMON=1` opts into resident daemon (`check`/`build`).
@@ -148,9 +148,9 @@ Global flags: `--db`, `--store-branch` (not `test`), `--json`, `--color`, `--no-
 ## Install
 
 **Recommended (installer):**
-- **macOS 15+ arm64 / Linux x86-64-v3 (glibc 2.27+):** check [Releases](https://github.com/anomalyco/blood/releases) for a matching latest-release archive, then download, inspect, and run `https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh` (`sh install.sh`). It installs `blood` and its precompiled `std-store` into `~/.blood` (SHA-256 verified, atomic staging). Then run `export PATH="$HOME/.blood/bin:$PATH"` and `blood --version`. Update later with `blood update` (`blood update --check` only checks; manages installs under `~/.blood/toolchains`).
-- **Linux arm64 (glibc 2.27+):** `install.sh`, `blood update`, and downloads of missing pinned versions use the `linux-arm64` archive when a release has one.
-- **Windows 10/11 x86-64-v3 (experimental in `0.x`):** requires PowerShell 7 (native projects also require Clang 16+, `lld-link`, MSVC C++ Build Tools, and the Windows SDK). If [Releases](https://github.com/anomalyco/blood/releases) has a Windows ZIP, download, inspect, and run `https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1` (`pwsh -File install.ps1 -Version latest`), add `$env:LOCALAPPDATA\Programs\Blood\bin` to `PATH`, and run `blood --version`. Otherwise build from source (`docs/windows-bootstrap.md` in the Blood compiler repo).
+- **macOS 15+ arm64 / Linux x86-64-v3 (glibc 2.27+):** check [Releases](https://github.com/anomalyco/blood/releases) for a matching latest-release archive, then download, inspect, and run `https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh` (`sh install.sh`). It installs `blood` and its precompiled `std-store` into `~/.blood` (SHA-256 verified, atomic staging). Then run `export PATH="$HOME/.blood/bin:$PATH"` and `bdc --version`. Update later with `bdc update` (`bdc update --check` only checks; manages installs under `~/.blood/toolchains`).
+- **Linux arm64 (glibc 2.27+):** `install.sh`, `bdc update`, and downloads of missing pinned versions use the `linux-arm64` archive when a release has one.
+- **Windows 10/11 x86-64-v3 (experimental in `0.x`):** requires PowerShell 7 (native projects also require Clang 16+, `lld-link`, MSVC C++ Build Tools, and the Windows SDK). If [Releases](https://github.com/anomalyco/blood/releases) has a Windows ZIP, download, inspect, and run `https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1` (`pwsh -File install.ps1 -Version latest`), add `$env:LOCALAPPDATA\Programs\Bloody\bin` to `PATH`, and run `bdc --version`. Otherwise build from source (`docs/windows-bootstrap.md` in the Bloody compiler repo).
 
 **Manual verified archive install (into `~/.local/blood`):** one archive per host plus `SHA256SUMS.txt`; each archive holds `blood` and its precompiled `std-store`, which must stay together in `~/.local/blood`. No GitHub account or `gh` is needed:
 
@@ -202,17 +202,17 @@ Global flags: `--db`, `--store-branch` (not `test`), `--json`, `--color`, `--no-
 ); [ $? -eq 0 ] && export PATH="$HOME/.local/blood:$PATH" && "$HOME/.local/blood/blood" --version
 ```
 
-Intel macOS is a cross-compilation target only. `blood guide` prints a
+Intel macOS is a cross-compilation target only. `bdc guide` prints a
 canonical package, the workflow and the core laws on one screen.
 
 ## Where to read next
 
 | Need | Read |
 |---|---|
-| One topic, offline | `blood guide packages\|ffi\|effects\|bytes\|concurrency\|testing\|ui\|perf` |
-| A `std` function | The signatures above first. Then, inside a project, `blood map --sig 'std.text.*'` for a module, or `blood map --sig 'std.*gzip*'` to search by name |
-| How one definition behaves | `blood show --docs std.sys.run_bytes std.time.parse_rfc3339`; for a type, plain `blood show` adds its fields or variants |
-| What a package offers | Its `README.md` under `pkg/`, or `blood map --sig 'csv.*'` once it's added |
+| One topic, offline | `bdc guide packages\|ffi\|effects\|bytes\|concurrency\|testing\|ui\|perf` |
+| A `std` function | The signatures above first. Then, inside a project, `bdc map --sig 'std.text.*'` for a module, or `bdc map --sig 'std.*gzip*'` to search by name |
+| How one definition behaves | `bdc show --docs std.sys.run_bytes std.time.parse_rfc3339`; for a type, plain `bdc show` adds its fields or variants |
+| What a package offers | Its `README.md` under `pkg/`, or `bdc map --sig 'csv.*'` once it's added |
 | A whole program | `examples/` |
 | Language rules, errors, surprises | `references/{language,errors,traps}.md` |
-| Style and naming | `blood guide style\|naming` |
+| Style and naming | `bdc guide style\|naming` |

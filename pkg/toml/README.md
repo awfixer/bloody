@@ -1,6 +1,6 @@
 # toml
 
-Parse, validate, edit (comment-preserving), and format TOML 1.1 (and strict TOML 1.0 via `toml.Spec.V1_0`) in pure Blood. The package requires no capabilities or
+Parse, validate, edit (comment-preserving), and format TOML 1.1 (and strict TOML 1.0 via `toml.Spec.V1_0`) in pure Bloody. The package requires no capabilities or
 foreign libraries. It keeps table entries in document order, including when a later
 header fills in an implicit parent.
 
@@ -62,7 +62,7 @@ Path segments support the same basic and literal quotes, escapes and surrounding
 spaces as dotted keys. Arrays accept canonical unsigned decimal indices (`.0`, `[0]`)
 and negative bracket indices (`[-1]`).
 
-## Comment-preserving editing (`cst.blood`, `edit.blood`)
+## Comment-preserving editing (`cst.bd`, `edit.bd`)
 
 - `toml.set_value(text, path, raw_value)` / `toml.set_value_with(text, path, raw_value, spec)`
   updates an existing key, array element, or inline-table entry in place by replacing only its
@@ -76,7 +76,7 @@ and negative bracket indices (`[-1]`).
 - `toml.edit(text, ops)` / `toml.edit_bytes_with(bytes, ops, spec)` applies a sequence of
   `EditOp`s and re-validates the final output against `spec` so invalid TOML is never emitted.
 
-## Comment-preserving canonical formatting (`fmt.blood`)
+## Comment-preserving canonical formatting (`fmt.bd`)
 
 - `toml.format(text)` / `toml.format_with(text, FmtOptions { indent, sort_keys, spec })` /
   `toml.format_bytes_with(bytes, opts)` canonically formats TOML 1.0 and 1.1 documents while
@@ -136,4 +136,4 @@ appends to `out` after it has validated the whole document.
 - Parsing reads the whole input. Validation retains the keys and structure that
   later headers may address. It is not a constant-space stream parser.
 
-Run `blood test pkg/toml/ apps/btoml/` for the library and CLI regression suites.
+Run `bdc test pkg/toml/ apps/btoml/` for the library and CLI regression suites.

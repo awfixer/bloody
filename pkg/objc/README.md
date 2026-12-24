@@ -4,24 +4,24 @@ Objective-C interop handles, `MainThread` / main-queue dispatch helpers, and the
 
 ## Files
 
-- `objc.blood`, `retained.blood`, `block.blood` — Objective-C handles, retention, and blocks
-- `cg.blood` — CoreGraphics 64-bit Darwin geometry types (`CgPoint`, `CgSize`, `CgRect`)
-- `class_builder.blood` — runtime class registration
-- `main_thread.blood` — main-thread affinity and `libdispatch` main-queue helpers (`dispatch_get_main_queue`, `dispatch_async_f`, `dispatch_async_main_f`)
-- `try.blood` — `NSException` guard bridge over compiler-emitted `blood_objc_try`
-- `weak.blood` — address-stable zeroing weak references (`Weak<T>`, `WeakSys`, `weak_new`, `weak_upgrade`, `weak_drop`)
+- `objc.bd`, `retained.bd`, `block.bd` — Objective-C handles, retention, and blocks
+- `cg.bd` — CoreGraphics 64-bit Darwin geometry types (`CgPoint`, `CgSize`, `CgRect`)
+- `class_builder.bd` — runtime class registration
+- `main_thread.bd` — main-thread affinity and `libdispatch` main-queue helpers (`dispatch_get_main_queue`, `dispatch_async_f`, `dispatch_async_main_f`)
+- `try.bd` — `NSException` guard bridge over compiler-emitted `blood_objc_try`
+- `weak.bd` — address-stable zeroing weak references (`Weak<T>`, `WeakSys`, `weak_new`, `weak_upgrade`, `weak_drop`)
 
 ## Block example
 
 A minimal macOS package that captures a value in a repeatable block, runs it on an `NSOperationQueue` worker thread, and releases both the block and the queue (`ObjcBlock` and `Retained` are `linear`).
 
-`package.blood` (omit `source: .Blood` when `objc` is a member of the same workspace):
+`package.bd` (omit `source: .Bloody` when `objc` is a member of the same workspace):
 
 ```blood
 Package {
     name: "demo"
     entry: "demo.main"
-    deps: [Dep { name: "objc", source: .Blood, allow_ffi: true }]
+    deps: [Dep { name: "objc", source: .Bloody, allow_ffi: true }]
     ffi: Ffi {
         symbols: [
             "NSOperationQueue",
@@ -35,7 +35,7 @@ Package {
 }
 ```
 
-`main.blood`:
+`main.bd`:
 
 ```blood
 namespace demo
@@ -79,20 +79,20 @@ pub fn main() needs { std.sys.Stdio } {
 Run with:
 
 ```sh
-blood pkg lock
-blood check main.blood
-blood build demo.main -o demo && ./demo
+bdc pkg lock
+bdc check main.bd
+bdc build demo.main -o demo && ./demo
 # block: 42, main: 0
 ```
 
 - `objc` already links `Foundation` on macOS, so `demo` only lists its own selectors/classes, `pthread_main_np`, and `"_Block_copy"` (required by `@objc_block`).
 - The `@objc_block` parameter uses a closure type (`() -> ()`), while the `ObjcBlock<...>` / `OnceBlock<...>` type argument must be a function type (`fn() -> ()`) because closures are second-class.
 - For a single-shot block (traps on a second call; may also move owned captures), switch to `@objc_block("once")`, `objc.OnceBlock<fn() -> ()>`, and `objc.once_block_release(move b)`.
-- External packages currently hit `std.Unsafe` refusals on 7 unused helpers in `class_builder.blood` under bare `blood check`; check `main.blood` directly or run `blood build` (inside the workspace, `blood check demo/` passes).
+- External packages currently hit `std.Unsafe` refusals on 7 unused helpers in `class_builder.bd` under bare `bdc check`; check `main.bd` directly or run `bdc build` (inside the workspace, `bdc check demo/` passes).
 
 ## Tests
 
 ```sh
-blood check pkg/objc/
-blood test pkg/objc/
+bdc check pkg/objc/
+bdc test pkg/objc/
 ```

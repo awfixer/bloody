@@ -1,15 +1,15 @@
 # http
 
 > [!WARNING]
-> **The Blood TLS and cryptography used by `pkg/http` are early pre-alpha and unaudited. Do not use them in production. Their APIs will change.**
+> **The Bloody TLS and cryptography used by `pkg/http` are early pre-alpha and unaudited. Do not use them in production. Their APIs will change.**
 
 WebSocket handshakes use `std.crypto` even without TLS.
 
-`pkg/http` provides HTTP/1.1 and HTTP/2 clients and servers, HPACK, TLS 1.3 over `pkg/tls`, routing, forms, cookies, HTML and SSE, all in Blood over `std`, `pkg/tls`, `pkg/tls/io` and `pkg/schedule`; `Conn`, `Reader`, `H2Conn` and `Hpack` operate on bytes without sockets, clocks or randomness.
+`pkg/http` provides HTTP/1.1 and HTTP/2 clients and servers, HPACK, TLS 1.3 over `pkg/tls`, routing, forms, cookies, HTML and SSE, all in Bloody over `std`, `pkg/tls`, `pkg/tls/io` and `pkg/schedule`; `Conn`, `Reader`, `H2Conn` and `Hpack` operate on bytes without sockets, clocks or randomness.
 
 ## HTTP/1.1 client
 
-Run `blood pkg add http`, paste the lines it prints into the `deps` and `grants` lists in `package.blood` (in a workspace, `grants` go in `workspace.blood`), then run `blood pkg lock`. [Packages](../../docs/guide/packages.md) explains them.
+Run `bdc pkg add http`, paste the lines it prints into the `deps` and `grants` lists in `package.bd` (in a workspace, `grants` go in `workspace.bd`), then run `bdc pkg lock`. [Packages](../../docs/guide/packages.md) explains them.
 
 This program prints a GitHub repository's star count, and its test runs the same code without the network:
 
@@ -128,7 +128,7 @@ test "a new note can be read back" {
 
 - **Errors:** For derived handlers, typed `fails` errors stay scoped to the request: `std.NotFound` answers 404, `std.Malformed` and `std.Overflow` answer 400, `std.sys.IoError` answers 500, and a body that isn't the expected JSON answers 422. For your own error type, write an `impl http.Status`. Runtime traps are not caught; see [Traps and recoverable failures](#traps-and-recoverable-failures).
 - **Tests:** `http.Call.Loopback` hands the client's requests straight to the app, without a socket. `http.call(.Get, "/notes")` does the same for a raw request.
-- **Address:** `http.serve` listens on `127.0.0.1` only. To listen on every IPv4 address of the machine, call `http.serve_with(8080, http.ServeOptions { addr: http.ANY_ADDR }, { _ => .Continue })?`. The server calls the last argument while it runs, and stops once it returns `.Stop`. `blood show http.ServeOptions` says how often.
+- **Address:** `http.serve` listens on `127.0.0.1` only. To listen on every IPv4 address of the machine, call `http.serve_with(8080, http.ServeOptions { addr: http.ANY_ADDR }, { _ => .Continue })?`. The server calls the last argument while it runs, and stops once it returns `.Stop`. `bdc show http.ServeOptions` says how often.
 
 To stop cleanly on Ctrl-C or when a container is stopped, let `main` watch for the signals. Open requests then get up to 5 seconds to finish (`drain_ms` in `ServeOptions`). When the task scope around a server is cancelled, for example by `with_timeout`, the server ends at once. `http.listen` takes connections from this machine only, so in a container write `http.listen_on(http.ANY_ADDR, 8080)?`:
 
@@ -202,10 +202,10 @@ Call `socket.next(deadline)` until streams complete; match replies by stream ID.
 
 ## TLS 1.3, package shape and tests
 
-TLS 1.3 comes from `pkg/tls` and `pkg/tls/io`, used by `ClientFetch`, `HttpStream` (via `http.Tls`/`http.tls.Live`), `H2Socket`, `http.accept_tls` and `BoundServer.run_tls`/`run_tls_on_signals`; `http.TlsNone` omits native TLS. `pkg/http` declares `caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler]` and depends on `schedule`, `tls` and `tls.io`. Explore with `blood map pkg/http` / `blood show <sym>`.
+TLS 1.3 comes from `pkg/tls` and `pkg/tls/io`, used by `ClientFetch`, `HttpStream` (via `http.Tls`/`http.tls.Live`), `H2Socket`, `http.accept_tls` and `BoundServer.run_tls`/`run_tls_on_signals`; `http.TlsNone` omits native TLS. `pkg/http` declares `caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler]` and depends on `schedule`, `tls` and `tls.io`. Explore with `bdc map pkg/http` / `bdc show <sym>`.
 
 ```sh
-blood test pkg/http/
+bdc test pkg/http/
 ```
 
 Caveats: TLS and cryptography are pre-alpha and unaudited; WebSocket handshakes use `std.crypto` even without TLS. `ClientFetch` is single-hop and dials IPv4 only. gRPC framing and compression live outside `pkg/http`.

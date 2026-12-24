@@ -16,7 +16,7 @@
       share/blood/migrations/...
       uninstall.ps1
 
-    Matches compiler/drive/cli/resolve.blood's `..\share\blood\std-store` probe so `blood.exe`
+    Matches compiler/drive/cli/resolve.bd's `..\share\blood\std-store` probe so `blood.exe`
     works immediately outside a repository checkout without setting BLOOD_STD_STORE.
 
 .EXAMPLE

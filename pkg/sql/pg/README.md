@@ -1,11 +1,11 @@
 # sql.pg
 
 > [!WARNING]
-> **Blood's cryptography and TLS are early pre-alpha and unaudited. Do not use them in
+> **Bloody's cryptography and TLS are early pre-alpha and unaudited. Do not use them in
 > production.** APIs will change.
 >
 > SCRAM-SHA-256 authentication uses `std.crypto` even without TLS. `sql.pg` inherits that
-> behavior via `pkg/pg`, and optional TLS 1.3 via `pkg/tls/io` and [Blood's TLS 1.3
+> behavior via `pkg/pg`, and optional TLS 1.3 via `pkg/tls/io` and [Bloody's TLS 1.3
 > implementation](../../tls/README.md). See the
 > [security policy](../../../.github/SECURITY.md).
 

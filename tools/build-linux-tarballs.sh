@@ -9,7 +9,7 @@
 # --channel is the Anomaly Releases channel the tarball is cut for (dev or stable, default
 # stable); its README's verify line names that channel's manifest.
 #
-# Reads the app's entry def from apps/<tool>/package.blood (the same single source the Windows
+# Reads the app's entry def from apps/<tool>/package.bd (the same single source the Windows
 # release workflow reads), builds the three Linux release binaries with <blood-bin> at -O3, strips
 # each, packs a flat 0/0 tarball named <tool>-<version>-<target>.tar.gz, gates all three with
 # tools/check-release-tarball.sh --strict, and writes <out-dir>/SHA256SUMS-linux.txt. Each tarball's
@@ -162,7 +162,7 @@ do_build() { # target, cpu, cc shim, triple ("" = host)
             {
                 printf 'FAILED\n'
                 tail -n 20 "$log" >&2
-                die "blood build failed for $1 (full log: $log)"
+                die "bdc build failed for $1 (full log: $log)"
             }
     else
         BLOOD_OBJ_CACHE=0 BLOOD_CPU=$2 BLOOD_CC=$3 \
@@ -170,7 +170,7 @@ do_build() { # target, cpu, cc shim, triple ("" = host)
             {
                 printf 'FAILED\n'
                 tail -n 20 "$log" >&2
-                die "blood build failed for $1 (full log: $log)"
+                die "bdc build failed for $1 (full log: $log)"
             }
     fi
     printf 'ok\n'

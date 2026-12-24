@@ -4,13 +4,13 @@ Relocatable workspace member (`namespace blood_core`) providing shared value typ
 
 ## Files
 
-- `assets.blood` — relative UTF-8 asset paths and namespace path mapping
-- `cache.blood`, `store.blood` — content-addressed digests and storage helpers
-- `identity.blood`, `query.blood`, `snapshot.blood` — identifiers, queries, and snapshot records
+- `assets.bd` — relative UTF-8 asset paths and namespace path mapping
+- `cache.bd`, `store.bd` — content-addressed digests and storage helpers
+- `identity.bd`, `query.bd`, `snapshot.bd` — identifiers, queries, and snapshot records
 
 ## Tests
 
 ```sh
-blood check pkg/core/
-blood test pkg/core/
+bdc check pkg/core/
+bdc test pkg/core/
 ```

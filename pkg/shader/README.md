@@ -1,6 +1,6 @@
 # shader
 
-WGSL fragment shaders as data, in pure Blood with no FFI. A shader is one WGSL file. Its
+WGSL fragment shaders as data, in pure Bloody with no FFI. A shader is one WGSL file. Its
 annotated `struct Params` is its control schema. The package reflects the schema into typed
 controls and a packed uniform buffer, checks the body against a WGSL subset, and renders it
 deterministically on the CPU with a reference interpreter. No GPU is needed for headless images,

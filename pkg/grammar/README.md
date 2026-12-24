@@ -1,10 +1,10 @@
 # grammar
 
-Pure-Blood constrained-decoding engine with a C11 shared-library ABI (`bg_*`) supporting JSON Schema, regular expressions, EBNF grammars, and structural tags.
+Pure-Bloody constrained-decoding engine with a C11 shared-library ABI (`bg_*`) supporting JSON Schema, regular expressions, EBNF grammars, and structural tags.
 
 ## Layout
 
-- `package.blood`, `*.blood` — `grammar` package source at the package root
+- `package.bd`, `*.bd` — `grammar` package source at the package root
 - `include/blood_grammar.h` — C11 header (status/dialect/flag constants, lifetime contract, `bg_*` exports)
 - `build.sh` — builds `libblood_grammar.{so,dylib}`
 - `test_capi.c` — standalone C11 ABI and concurrency test
@@ -18,10 +18,10 @@ cc -std=c11 -Wall -Wextra -Werror -O2 -Ipkg/grammar/include pkg/grammar/test_cap
 ./target/test_capi
 ```
 
-Blood unit tests:
+Bloody unit tests:
 
 ```sh
-blood test pkg/grammar/
+bdc test pkg/grammar/
 ```
 
 ## Dialect and grammar contract

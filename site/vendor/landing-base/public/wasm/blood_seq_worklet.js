@@ -1,6 +1,6 @@
 /**
  * Real-time lock-free AudioWorkletProcessor hosting `/wasm/blood_requiem_seq.wasm`
- * (compiled from `site/wasm/requiem_seq.blood` via `blood-0.0.2 --target wasm32-unknown-unknown --cdylib`,
+ * (compiled from `site/wasm/requiem_seq.bd` via `blood-0.0.2 --target wasm32-unknown-unknown --cdylib`,
  * zero `unsafe`, zero host imports, zero heap allocations per 128-frame audio quantum).
  */
 

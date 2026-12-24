@@ -4,7 +4,7 @@ import {benchmarks, passPatterns, versus, type Run} from "./timings"
 const report = await benchmarks(process.env.HOME_TIMING_CACHE ?? "../dist/home-src")
 test("the results keep every loss and tie", () => {
   const suites = [report.grep, report.tools, report.compression, report.json, report.numbers, report.images]
-  const losses = [...suites, report.size].map(({rows}) => rows.filter(r => !r.tie && r.blood > r.rival).map(r => r.label))
+  const losses = [...suites, report.size].map(({rows}) => rows.filter(r => !r.tie && r.bd > r.rival).map(r => r.label))
   expect(suites.map(({rows}) => rows.filter(r => r.tie).map(r => r.label))).toEqual([["code","name","rare name"],[],[],["twitter"],["3D mesh"],["WebP photo","write a JPEG"]])
   expect(losses).toEqual([[],[],[],[],[],[],[]])
   expect(report.compression.rows.map(r => r.label)).toEqual(

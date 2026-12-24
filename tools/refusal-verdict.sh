@@ -1,10 +1,10 @@
 # shellcheck shell=sh
 # Shared refusal-verdict checker for `pkg/*/refusals/check.sh`. Sourced, never executed.
-# Requires `repo` to point at the checkout root (containing `compiler/bir/types.blood`).
+# Requires `repo` to point at the checkout root (containing `compiler/bir/types.bd`).
 # Pure POSIX sh (no `local`, arrays, or bashisms); all scratch variables use the `rv_` prefix.
 #
-# Derive REFUSAL_TRAP_RE from `pub const TRAPS` in compiler/bir/types.blood so the table has a
-# single source of truth. EvalGap is caught separately: wire.blood emits
+# Derive REFUSAL_TRAP_RE from `pub const TRAPS` in compiler/bir/types.bd so the table has a
+# single source of truth. EvalGap is caught separately: wire.bd emits
 # `[expand] rejected derive_attr: <what> (...)`, which fails either the single-expected-diagnostic
 # check or the expected-reason check.
 REFUSAL_TRAP_RE=
@@ -12,7 +12,7 @@ if [ -z "${repo:-}" ]; then
     printf 'refusal-verdict: repo must be set before sourcing tools/refusal-verdict.sh\n' >&2
     exit 1
 fi
-rv_traps_file=${repo%/}/compiler/bir/types.blood
+rv_traps_file=${repo%/}/compiler/bir/types.bd
 if [ ! -f "$rv_traps_file" ] || [ ! -r "$rv_traps_file" ]; then
     printf 'refusal-verdict: cannot read %s\n' "$rv_traps_file" >&2
     exit 1
@@ -189,7 +189,7 @@ refusal_check_verdict() {
     else
         rv_non_rej=
     fi
-    # `blood check` appends `error: 1 definition(s) refused` once on post-load single-definition refusals; any other error line or summary count fails closed
+    # `bdc check` appends `error: 1 definition(s) refused` once on post-load single-definition refusals; any other error line or summary count fails closed
     rv_refused_summary_count=$(printf '%s\n' "$rv_out" | _rv_grep -Fxc 'error: 1 definition(s) refused') || {
         printf 'FAIL %s: grep failed\n' "$rv_name"
         return 1

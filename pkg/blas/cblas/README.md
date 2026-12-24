@@ -5,12 +5,12 @@ native implementation of [`blas.Blas`](../) (`pkg/blas`).
 
 ## Native dependency setup
 
-`pkg/blas/cblas/package.blood` bundles zero C sources and requires no C headers at compile time:
+`pkg/blas/cblas/package.bd` bundles zero C sources and requires no C headers at compile time:
 
 - **macOS:** links the system `Accelerate` framework (`frameworks: ["Accelerate"]`).
 - **Linux:** links `-lopenblas` (`libs: ["openblas"]`, e.g. `libopenblas-dev` on Debian/Ubuntu,
   or point `LIBRARY_PATH` at a local LP64 `libopenblas.{a,so}`).
-- **Windows and other targets:** not auto-linked by `package.blood` (no `windows` `Link` entry).
+- **Windows and other targets:** not auto-linked by `package.bd` (no `windows` `Link` entry).
   On Windows, pair `LIB` for directories outside the package (or package-relative `lib_dirs` when
   vendored inside the package) with an explicit `ffi: Ffi { windows: Link { libs: ["..."] } }`
   entry in the root manifest matching your LP64 CBLAS import or static library basename without
@@ -19,15 +19,15 @@ native implementation of [`blas.Blas`](../) (`pkg/blas`).
   archive is not supported; use `blas.Ref` instead.
 
 Type-checking and linting do not invoke the linker and work without a native BLAS library
-installed. Running `blood test` links and executes against the native CBLAS library:
+installed. Running `bdc test` links and executes against the native CBLAS library:
 
 ```sh
 # Type-check and lint without a native library:
-blood check pkg/blas/cblas/
-blood lint pkg/blas/cblas/
+bdc check pkg/blas/cblas/
+bdc lint pkg/blas/cblas/
 
 # Run parity tests (macOS uses system Accelerate automatically; Linux needs libopenblas):
-blood test pkg/blas/cblas/cblas_tests.blood
+bdc test pkg/blas/cblas/cblas_tests.bd
 ```
 
 If using a non-system OpenBLAS build on Linux, pass `LIBRARY_PATH=/path/to/lib` (and
@@ -41,10 +41,10 @@ wires `provide { blas.cblas.Sys, blas.cblas.Live }` directly in its root `main` 
 `pkg.entry`) or a root `test` body needs only that `allow_ffi: true` dependency edge and no
 `ffi: Ffi {}` block. Avoid adding an unnecessary `ffi: Ffi {}` block in the direct-root case,
 since it grants broader root FFI authority (such as the root's own FFI, `std.os.Libc`, and
-eligibility for other root-only capabilities; see `docs/blood-defaults.md`) than the
+eligibility for other root-only capabilities; see `docs/bloody-defaults.md`) than the
 `allow_ffi: true` dependency edge alone. On Windows, a root
 `ffi: Ffi { windows: Link { libs: ["..."] } }` block is still needed to name the library
-when linking through `package.blood` (no `symbols` list is needed when the root declares no foreign
+when linking through `package.bd` (no `symbols` list is needed when the root declares no foreign
 symbols itself); because `ffi` presence is target-independent, adding it to a cross-platform
 manifest grants that broader root FFI authority on all targets, not only Windows. That direct-dep
 waiver does not cover plain helpers, nested closures or tasks, `test_deps`, transitive dependencies
@@ -82,7 +82,7 @@ provide { blas.cblas.Sys, blas.cblas.Live } {
 ## Trust boundaries and safety notes
 
 - **Trusted native code (`allow_ffi: true`):** CBLAS runs as native C/Fortran code in the same
-  process; Blood's capability system does not sandbox foreign libraries. `pkg/blas/cblas` declares
+  process; Bloody's capability system does not sandbox foreign libraries. `pkg/blas/cblas` declares
   `caps: []`, uses zero `std.Unsafe`, and restricts `ffi.symbols` to the exact 12 `cblas_*` entry
   points. All raw operations on `Sys` are `priv fn`.
 - **LP64 ABI only (NOT ILP64):** `Sys` binds the standard 32-bit `int` CBLAS ABI (`cblas_*`
@@ -102,7 +102,7 @@ provide { blas.cblas.Sys, blas.cblas.Live } {
     OpenBLAS `<= 0.3.34` `USE_SMALL_MATRIX_OPT` reading `A`/`B` and poisoning outputs with `NaN`,
     and avoiding Apple Accelerate writing `-0.0` for `alpha == 0.0, beta == -0.0`).
   - In `sscal`/`dscal`, `alpha == 1.0` returns early, and `alpha == 0.0` runs
-    `x[i * incx] = alpha * x[i * incx]` directly in Blood so `0.0 * NaN` and `0.0 * ±Inf` remain
+    `x[i * incx] = alpha * x[i * incx]` directly in Bloody so `0.0 * NaN` and `0.0 * ±Inf` remain
     `NaN` (matching `blas.Ref` and avoiding OpenBLAS `< 0.3.28` turning them into `0.0`).
   - In `snrm2`/`dnrm2`, `Live` delegates directly to CBLAS and falls back to `blas.Ref` only on the
     cold path where CBLAS returns `NaN`, so repeated `±Inf` elements without `NaN` return `+Inf`
@@ -110,5 +110,5 @@ provide { blas.cblas.Sys, blas.cblas.Live } {
     `NaN` propagation).
 - **Thread safety:** `Sys` is `shareable` under the assumption that the linked CBLAS library is a
   thread-safe build (for OpenBLAS, compiled with `USE_THREAD=1` or `USE_LOCKING=1`, as backends may
-  share internal thread pools or scratch state), and Blood's borrowing rules guarantee shared
+  share internal thread pools or scratch state), and Bloody's borrowing rules guarantee shared
   read-only inputs and disjoint mutable outputs.

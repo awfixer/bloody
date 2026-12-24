@@ -41,9 +41,9 @@ for ((i=0;i<=steps;i++)); do
     tag=$out/$i
     printf '%s %s %s %s %s\n' "$i" "$kind" "$line" "$mask" "$width" >>"$out/inputs"
     printf '%s %s\n' "$kind" "$expected" >"$tag.edit"
-    sed "s/Counts { lines: 0, words: 0, bytes: 0/Counts { lines: $line, words: 0, bytes: 0/" apps/bwc/count.blood >"$tag.count"
+    sed "s/Counts { lines: 0, words: 0, bytes: 0/Counts { lines: $line, words: 0, bytes: 0/" apps/bwc/count.bd >"$tag.count"
     printf '\npriv fn line_origin(n: u64) -> u64 { n ^ %su64 }\n' "$mask" >>"$tag.count"
-    sed "s/let minimum: u64 = 1u64/let minimum: u64 = ${width}u64/" apps/bwc/main.blood >"$tag.main"
+    sed "s/let minimum: u64 = 1u64/let minimum: u64 = ${width}u64/" apps/bwc/main.bd >"$tag.main"
 done
 
 # Command log, process output and exit status are recorded separately. Measure
@@ -68,7 +68,7 @@ for lane in live llvm fresh; do
     mkdir -p "$root/apps"
     cp -R std "$root/"
     cp -R apps/bwc "$root/apps/"
-    printf 'Workspace { members: ["std", "apps/bwc"] }\n' >"$root/workspace.blood"
+    printf 'Workspace { members: ["std", "apps/bwc"] }\n' >"$root/workspace.bd"
     printf 'one two three\né seven\n' >"$root/input"
     (
         cd "$root"
@@ -82,15 +82,15 @@ for lane in live llvm fresh; do
             export BLOOD_DEV_STATS="$log.stats"
             count=$(<"$tag.count"); main=$(<"$tag.main")
             start=$EPOCHREALTIME
-            if [[ $count != "$prev_count" ]]; then printf '%s\n' "$count" >apps/bwc/count.blood; fi
-            if [[ $main != "$prev_main" ]]; then printf '%s\n' "$main" >apps/bwc/main.blood; fi
+            if [[ $count != "$prev_count" ]]; then printf '%s\n' "$count" >apps/bwc/count.bd; fi
+            if [[ $main != "$prev_main" ]]; then printf '%s\n' "$main" >apps/bwc/main.bd; fi
             "$compiler" build --dev bwc.main -o program >"$log.build" 2>&1 || { tail -12 "$log.build"; exit 1; }
             built=$EPOCHREALTIME
             execute program "$log"
             printf '%s %s %s\n' "$start" "$built" "$end" >"$log.window"
             prev_count=$count; prev_main=$main
-            cmp "$tag.count" apps/bwc/count.blood
-            cmp "$tag.main" apps/bwc/main.blood
+            cmp "$tag.count" apps/bwc/count.bd
+            cmp "$tag.main" apps/bwc/main.bd
             start=${start/./}; built=${built/./}; end=${end/./}
             (( end>built && built>start )) || exit 1
             printf '%s %s %d %d %d %d' "$lane" "$kind" "$i" "$((built-start))" "$((end-built))" "$((end-start))"

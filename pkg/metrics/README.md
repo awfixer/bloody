@@ -1,6 +1,6 @@
 # metrics
 
-Thread-safe Prometheus-compatible counters, gauges, histograms, labeled metric families, registries, and Prometheus (`0.0.4`) / OpenMetrics (`1.0.0`) text exposition in pure Blood (`caps: []`, zero FFI, zero `unsafe`).
+Thread-safe Prometheus-compatible counters, gauges, histograms, labeled metric families, registries, and Prometheus (`0.0.4`) / OpenMetrics (`1.0.0`) text exposition in pure Bloody (`caps: []`, zero FFI, zero `unsafe`).
 
 ## Primitives
 
@@ -43,8 +43,8 @@ All metric handles and `Registry` are structurally linear (`Portable + Shareable
 ## Commands
 
 ```sh
-blood check pkg/metrics/
-blood lint pkg/metrics/
-blood test pkg/metrics/
-blood test --release pkg/metrics/
+bdc check pkg/metrics/
+bdc lint pkg/metrics/
+bdc test pkg/metrics/
+bdc test --release pkg/metrics/
 ```

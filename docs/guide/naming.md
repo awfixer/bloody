@@ -1,4 +1,4 @@
-# Naming (The Blood Lexicon)
+# Naming (The Bloody Lexicon)
 
 One meaning, one word. One word, one promise.
 
@@ -23,7 +23,7 @@ The path is the first word. Write `csv.parse_row`, `sql.Error`, and `noise.Basis
 The verb predicts ownership. Put failures in `fails` and services in `needs`.
 
 Use snake_case for files, functions, and fields, UpperCamel for types and
-variants, kebab-case for app folders and app package names, and `*_tests.blood`
+variants, kebab-case for app folders and app package names, and `*_tests.bd`
 for tests.
 
 ## Ownership and conversion
@@ -83,5 +83,5 @@ Put representation before encoding. `std.bytes.load_u32_le` is `load` (verb),
 `u32` (representation), and `_le` (little-endian encoding). `into_*` consumes
 the receiver and reuses storage; `_into` writes into a destination you pass.
 
-See: `blood guide style`, `blood guide language`, `blood guide ownership`,
-`blood map --sig std.Map.get_view`
+See: `bdc guide style`, `bdc guide language`, `bdc guide ownership`,
+`bdc map --sig std.Map.get_view`

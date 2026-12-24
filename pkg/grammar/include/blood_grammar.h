@@ -1,6 +1,6 @@
 /* blood_grammar C11 ABI header.
  *
- * Declarations match `blood build --cdylib --emit-header blood_grammar`.
+ * Declarations match `bdc build --cdylib --emit-header blood_grammar`.
  *
  * Ownership & lifetime:
  *   - All non-zero handles are opaque, generation-checked 64-bit tokens; 0 denotes failure.

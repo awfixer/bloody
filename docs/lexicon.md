@@ -1,4 +1,4 @@
-# The Blood Lexicon
+# The Bloody Lexicon
 
 One meaning, one word. One word, one promise.
 
@@ -18,28 +18,28 @@ That leaves Ada, Dee, Cam. Both return Bo; the extra word signals giving up orde
 
 ## 1. Core Laws
 
-> **Target state vs. live APIs:** *(target)* marks where `std/` and `pkg/` are going, not what compiles today. The [clean-up table](#clean-up-first) pairs today's names with the planned ones. Until a row lands, call today's name, and in the Blood compiler repo follow `docs/blood-style.md`. Check a name with `blood map` before you call it.
+> **Target state vs. live APIs:** *(target)* marks where `std/` and `pkg/` are going, not what compiles today. The [clean-up table](#clean-up-first) pairs today's names with the planned ones. Until a row lands, call today's name, and in the Bloody compiler repo follow `docs/bloody-style.md`. Check a name with `bdc map` before you call it.
 
-Blood's domain vocabulary is open. Its operation vocabulary is closed. Introduce `Handshake`, `Glyph`, or `Invoice` freely. Do not invent another word for retrieving, converting, or consuming one.
+Bloody's domain vocabulary is open. Its operation vocabulary is closed. Introduce `Handshake`, `Glyph`, or `Invoice` freely. Do not invent another word for retrieving, converting, or consuming one.
 
 1. **The path is the first word.** Qualification is mandatory. Write `csv.parse_row`, `sql.Error`, and `tls.Handshake.client`. Never repeat information the namespace already supplies.
 2. **The verb predicts ownership.** A dot call doesn't show whether it borrows, copies, changes, or consumes its receiver, so the verb has to. Where one verb does more than one of these, like `close`, [§5](#lifecycle-promises) names the exceptions.
 3. **The signature declares failure and effects.** `fails` and `needs` carry those promises. Never add `_exn`, `_async`, `io_`, or a generic `try_` to repeat them.
 4. **Name only the difference.** Give the type's default the shortest name (`Vec.remove` keeps order, `swap_remove` is O(1); `Map`/`Set.remove` swaps the last entry in O(1), `shift_remove` keeps order). Distinguish other variants with ordered modifiers: `read_u32`, `read_u32_le`, `read_u32_le_into`.
 
-Name tuned kernels by their behavior. Keep public APIs free of `_fast`. When tuning obscures the operation, use the file header in `docs/blood-style.md` (Tuned kernels).
+Name tuned kernels by their behavior. Keep public APIs free of `_fast`. When tuning obscures the operation, use the file header in `docs/bloody-style.md` (Tuned kernels).
 
 ## 2. Packages, Folders, Files & Errors
 
-**A folder is its own package and namespace only at real capability, FFI, or optional-dependency boundaries.** Plain subfolders inside a package stay in the parent package and keep its `namespace`; `docs/blood-style.md` (Packages, folders, and files) is the single authority for folder splits, breadth, file size, and `internal/` policy.
+**A folder is its own package and namespace only at real capability, FFI, or optional-dependency boundaries.** Plain subfolders inside a package stay in the parent package and keep its `namespace`; `docs/bloody-style.md` (Packages, folders, and files) is the single authority for folder splits, breadth, file size, and `internal/` policy.
 
 | Item | Rule | Example |
 |---|---|---|
 | Library folder | `snake_case`; names the package | `noise/` → `noise` |
-| Child package | Nested folder with its own `package.blood` | `tls/io/` → `tls.io` |
-| Plain subfolder | No `package.blood` | `tls/x509/` stays `tls` |
-| Source file | `snake_case`; does not add a namespace; `foo.blood` beside `foo/` is a standard facade | `basis.blood` |
-| Test file | Plural `*_tests.blood` beside the source | `basis_tests.blood` |
+| Child package | Nested folder with its own `package.bd` | `tls/io/` → `tls.io` |
+| Plain subfolder | No `package.bd` | `tls/x509/` stays `tls` |
+| Source file | `snake_case`; does not add a namespace; `foo.bd` beside `foo/` is a standard facade | `basis.bd` |
+| Test file | Plural `*_tests.bd` beside the source | `basis_tests.bd` |
 | Test batch | Always `"tests"` | `Batch "tests"` |
 | Apps and tools | `kebab-case` | `blood-fmt`, `image-probe` |
 | Types and variants | `UpperCamel` | `Handshake`, `.NotFound` |
@@ -342,7 +342,7 @@ Every operation follows one fixed grammar. Omit unused slots.
 | 6 | Copying `as_str` (6 byte-backed + 3 enum labels), `as_str_view` | Rename to `to_str`; borrow `as_str` on `json.Value`/`msgpack.Value` (and proven UTF-8 once `[u8] -> view str` lands) | `as_*` borrows only. |
 | 7 | `std.json.Bad`, `cap()`, 6 `Vec.*_linear` wrappers, 5 public `*Ctx`, flat `ClientRequest`/`ErrorKind`/`Fault` | `std.json.Error`, `capacity()`, ordinary `Vec` methods, `*Context`, `Client.Request`, `Error { kind: Error.Kind, .. }` | One canonical shape. |
 
-Update `docs/blood-style.md` alongside these APIs so examples teach the same rules as the compiler.
+Update `docs/bloody-style.md` alongside these APIs so examples teach the same rules as the compiler.
 
 ### Add to `compiler/lint/`
 
@@ -358,4 +358,4 @@ Maintain one vocabulary table for diagnostics, documentation, and automatic fixe
 
 ## 10. Enforcement
 
-Eleven rules run in `blood lint` (`compiler/lint/std_naming.blood`), skipping `blood`/`blood.*`: warnings (`lex_stutter_error`, `derive_output_concat`) and advice (`banned_knob_name`, `error_other_variant`, `multi_letter_generic`, `endian_suffix_missing`, `retired_std_alias`, `lex_stutter_type`, `lex_banned_suffix`, `lex_of_prefix`, `lex_make_constructor`). Today they check public items in non-test `std/` and `pkg/`; `{"lexicon": true}` in `blood-lint.json` opts a repo into ten of them across all paths (`multi_letter_generic` stays non-test `std/`). Suppress by code via `"allow"`. Locked direction: keep `lexicon` a 1-line opt-in preset (on in this repo and companions), bugs on by default, package-shared declarative rule packs via `package.blood`, and retire `Advice` plus hardcoded path gates once a Git merge-tip diff replaces shrinking debt ratchets (see `docs/blood-style.md`).
+Eleven rules run in `bdc lint` (`compiler/lint/std_naming.bd`), skipping `blood`/`blood.*`: warnings (`lex_stutter_error`, `derive_output_concat`) and advice (`banned_knob_name`, `error_other_variant`, `multi_letter_generic`, `endian_suffix_missing`, `retired_std_alias`, `lex_stutter_type`, `lex_banned_suffix`, `lex_of_prefix`, `lex_make_constructor`). Today they check public items in non-test `std/` and `pkg/`; `{"lexicon": true}` in `blood-lint.json` opts a repo into ten of them across all paths (`multi_letter_generic` stays non-test `std/`). Suppress by code via `"allow"`. Locked direction: keep `lexicon` a 1-line opt-in preset (on in this repo and companions), bugs on by default, package-shared declarative rule packs via `package.bd`, and retire `Advice` plus hardcoded path gates once a Git merge-tip diff replaces shrinking debt ratchets (see `docs/bloody-style.md`).

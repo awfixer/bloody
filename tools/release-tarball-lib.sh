@@ -82,8 +82,8 @@ rt_args() {
     root=$(CDPATH= cd "$(dirname "$0")/.." && pwd) || die "cannot locate the repository root"
     cd "$root" || die "cannot enter $root"
 
-    pkg=apps/$app/package.blood
-    [ -f "$pkg" ] || die "no such app: $pkg (apps/<app>/package.blood is the app's manifest)"
+    pkg=apps/$app/package.bd
+    [ -f "$pkg" ] || die "no such app: $pkg (apps/<app>/package.bd is the app's manifest)"
     [ -f tools/check-release-tarball.sh ] || die "tools/check-release-tarball.sh is missing"
     [ -f tools/release-readme.sh ] || die "tools/release-readme.sh is missing"
     # Render one README up front, so a bad channel or registry row fails before any build does;

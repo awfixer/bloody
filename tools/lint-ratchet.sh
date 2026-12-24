@@ -1,5 +1,5 @@
 #!/bin/sh
-# tools/lint-ratchet.sh — compare `blood lint --json` warnings against a base commit.
+# tools/lint-ratchet.sh — compare `bdc lint --json` warnings against a base commit.
 #
 #   tools/lint-ratchet.sh [options] [FILE...]
 #
@@ -17,20 +17,20 @@
 #   -h, --help         Show this help
 #
 # Temporary migration wrapper (compat: expires: 2027-01-17, #9705; delete once K2 admits
-# `blood lint --ratchet --base <ref>` against a git ref/snapshot or this helper is ported to a
+# `bdc lint --ratchet --base <ref>` against a git ref/snapshot or this helper is ported to a
 # seed-built Blood tool): `--ratchet` and `--base` were removed from `lint` in `VERB_SPECS`
-# (`compiler/drive/cli_parse.blood`) and are rejected as `UnknownFlag` because K2 has no second
-# branch snapshot to pin yet, and `blood fmt` is not a CLI verb.
+# (`compiler/drive/cli_parse.bd`) and are rejected as `UnknownFlag` because K2 has no second
+# branch snapshot to pin yet, and `bdc fmt` is not a CLI verb.
 #
-# Semantics match `claim_plan` and `pkg_walk_names` (`compiler/drive_core/workspace/manifest.blood`):
+# Semantics match `claim_plan` and `pkg_walk_names` (`compiler/drive_core/workspace/manifest.bd`):
 #   - Diff mode skips dot-prefixed entries, manifests, `unloaded` pathspecs, and files
-#     unclaimed by a member's `batches` (on both head and base) so `blood lint` never aborts
+#     unclaimed by a member's `batches` (on both head and base) so `bdc lint` never aborts
 #     with `not_found` on intentionally unloaded fixtures.
 #   - Counts findings per `(rule, file, def_name)` multiset (line shifts do not trigger noise;
 #     including `file` when present keeps same-named `priv` items in distinct files apart,
 #     and missing `span` values stay keyed by `def_name` instead of being dropped).
 #   - Renames (`R*`) map the base file path to the head file path before comparing; in diff
-#     mode, 1->N subfolder splits (`dir/foo.blood` -> `dir/foo/*.blood`) map added children's
+#     mode, 1->N subfolder splits (`dir/foo.bd` -> `dir/foo/*.bd`) map added children's
 #     non-empty `def_name` findings onto the nearest `D*`, line-deleting `M*`, or
 #     line-deleting `R*` ancestor bucket (including `D*` in the base lint) while keeping real
 #     head paths in regression output.
@@ -287,7 +287,7 @@ in_scope_raw() {
 
 is_manifest_file() {
     case $1 in
-        package.blood | */package.blood | workspace.blood) return 0 ;;
+        package.bd | */package.bd | workspace.bd) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -299,9 +299,9 @@ has_dot_segment() {
     esac
 }
 
-# Manifest evaluator shared by `workspace.blood` (`mode=workspace`) and `package.blood`
+# Manifest evaluator shared by `workspace.bd` (`mode=workspace`) and `package.bd`
 # (`mode=package`), mirroring `pkg_decode` and `pkg_workspace_decode` in
-# `compiler/drive_core/workspace/manifest/parse.blood` (which decode `blood.parse_data_expr` output).
+# `compiler/drive_core/workspace/manifest/parse.bd` (which decode `blood.parse_data_expr` output).
 printf '%s\n' "$workspace_manifest_prefix_awk" > "$tmp/manifest-loaded.awk"
 cat >> "$tmp/manifest-loaded.awk" <<'AWK_EOF'
 function glob_match(pat, text,    pn, tn, pi, ti, star, match_at) {
@@ -422,7 +422,7 @@ END {
 
     if (mode == "workspace") {
         if (wm_bad || wm_state != 3) {
-            print "lint-ratchet: workspace.blood must start with Workspace { or .Workspace {" > "/dev/stderr"
+            print "lint-ratchet: workspace.bd must start with Workspace { or .Workspace {" > "/dev/stderr"
             exit 2
         }
         found_members = 0
@@ -440,8 +440,8 @@ END {
             p++
         }
         if (bad_syntax || depth != 0 || !found_members) {
-            if (!found_members) print "lint-ratchet: workspace.blood missing members: [...]" > "/dev/stderr"
-            else print "lint-ratchet: malformed workspace.blood syntax" > "/dev/stderr"
+            if (!found_members) print "lint-ratchet: workspace.bd missing members: [...]" > "/dev/stderr"
+            else print "lint-ratchet: malformed workspace.bd syntax" > "/dev/stderr"
             exit 2
         }
         for (m = 1; m <= list_n["members"]; m++) print lists["members", m]
@@ -502,7 +502,7 @@ END {
         p++
     }
     if (bad_syntax || depth != 0) {
-        print "lint-ratchet: malformed package.blood syntax" > "/dev/stderr"
+        print "lint-ratchet: malformed package.bd syntax" > "/dev/stderr"
         exit 2
     }
 
@@ -539,34 +539,34 @@ END {
 }
 AWK_EOF
 
-# Returns 0 if DIR/workspace.blood exists as a regular file and parsed, 1 if absent or a
+# Returns 0 if DIR/workspace.bd exists as a regular file and parsed, 1 if absent or a
 # directory; dies (exit 2) on symlink, non-regular entry, or parse error.
 load_ws_patterns() {
     _dir=$1
     _out=$2
     : > "$_out"
-    if [ -L "$_dir/workspace.blood" ]; then
-        die "refusing symlinked workspace manifest: $_dir/workspace.blood"
+    if [ -L "$_dir/workspace.bd" ]; then
+        die "refusing symlinked workspace manifest: $_dir/workspace.bd"
     fi
-    if [ -d "$_dir/workspace.blood" ]; then
+    if [ -d "$_dir/workspace.bd" ]; then
         return 1
     fi
-    if [ -e "$_dir/workspace.blood" ] && [ ! -f "$_dir/workspace.blood" ]; then
-        die "refusing non-regular workspace manifest: $_dir/workspace.blood"
+    if [ -e "$_dir/workspace.bd" ] && [ ! -f "$_dir/workspace.bd" ]; then
+        die "refusing non-regular workspace manifest: $_dir/workspace.bd"
     fi
-    [ -f "$_dir/workspace.blood" ] || return 1
-    if ! is_regular_workspace_manifest "$_dir/workspace.blood"; then
-        die "failed to parse $_dir/workspace.blood (must be NUL-free valid UTF-8 <= 16 MiB starting with Workspace { or .Workspace {)"
+    [ -f "$_dir/workspace.bd" ] || return 1
+    if ! is_regular_workspace_manifest "$_dir/workspace.bd"; then
+        die "failed to parse $_dir/workspace.bd (must be NUL-free valid UTF-8 <= 16 MiB starting with Workspace { or .Workspace {)"
     fi
     _ws_rc=0
-    LC_ALL=C awk -v mode=workspace -v bom="$workspace_manifest_bom" -v ws="$workspace_manifest_ws" -f "$tmp/manifest-loaded.awk" "$_dir/workspace.blood" > "$_out" || _ws_rc=$?
+    LC_ALL=C awk -v mode=workspace -v bom="$workspace_manifest_bom" -v ws="$workspace_manifest_ws" -f "$tmp/manifest-loaded.awk" "$_dir/workspace.bd" > "$_out" || _ws_rc=$?
     if [ "$_ws_rc" -ne 0 ]; then
-        die "failed to parse $_dir/workspace.blood (awk exit $_ws_rc)"
+        die "failed to parse $_dir/workspace.bd (awk exit $_ws_rc)"
     fi
     return 0
 }
 
-# Returns 0 if file P under checkout DIR is loaded by a workspace member's package.blood.
+# Returns 0 if file P under checkout DIR is loaded by a workspace member's package.bd.
 # Sets `load_reject_reason` to `outside` or `unloaded` when returning 1.
 is_loaded_file_at() {
     _dir=$1
@@ -579,7 +579,7 @@ is_loaded_file_at() {
         return 1
     fi
     case $_p in
-        */workspace.blood)
+        */workspace.bd)
             if ! has_symlink_parent_under "$_dir" "$_p" && is_regular_workspace_manifest "$_dir/$_p"; then
                 load_reject_reason=unloaded
                 return 1
@@ -611,7 +611,7 @@ is_loaded_file_at() {
                                 "$_prefix"/*) _in_pre=1 ;;
                             esac
                         fi
-                        if [ "$_in_pre" -eq 1 ] && ! has_dot_segment "$_walk_d" && [ -f "$_dir/$_walk_d/package.blood" ]; then
+                        if [ "$_in_pre" -eq 1 ] && ! has_dot_segment "$_walk_d" && [ -f "$_dir/$_walk_d/package.bd" ]; then
                             _cand_m=$_walk_d
                             break
                         fi
@@ -627,7 +627,7 @@ is_loaded_file_at() {
                         "$_prefix"/*/*)
                             _rest=${_p#"$_prefix"/}
                             _pkg=${_rest%%/*}
-                            if ! has_dot_segment "$_pkg" && [ -f "$_dir/$_prefix/$_pkg/package.blood" ]; then
+                            if ! has_dot_segment "$_pkg" && [ -f "$_dir/$_prefix/$_pkg/package.bd" ]; then
                                 _cand_m="$_prefix/$_pkg"
                             fi
                             ;;
@@ -652,7 +652,7 @@ is_loaded_file_at() {
     # Skip descendants beneath a genuine nested workspace strictly inside $_member.
     _anc=${_p%/*}
     while [ -n "$_anc" ] && [ "$_anc" != "$_p" ] && [ "$_anc" != "$_member" ]; do
-        if ! has_symlink_parent_under "$_dir" "$_anc/workspace.blood" && is_regular_workspace_manifest "$_dir/$_anc/workspace.blood"; then
+        if ! has_symlink_parent_under "$_dir" "$_anc/workspace.bd" && is_regular_workspace_manifest "$_dir/$_anc/workspace.bd"; then
             load_reject_reason=unloaded
             return 1
         fi
@@ -662,8 +662,8 @@ is_loaded_file_at() {
         esac
     done
 
-    _manifest="$_dir/$_member/package.blood"
-    [ "$_member" = "." ] && _manifest="$_dir/package.blood"
+    _manifest="$_dir/$_member/package.bd"
+    [ "$_member" = "." ] && _manifest="$_dir/package.bd"
     if [ ! -f "$_manifest" ]; then
         if [ "$_has_file" -eq 0 ]; then return 0; fi
         return 1
@@ -776,7 +776,7 @@ if [ $# -gt 0 ]; then
         esac
         check_safe_path "$p"
         case $p in
-            *.blood) ;;
+            *.bd) ;;
             *) die "explicit target must be a .blood file: $raw" ;;
         esac
         [ -f "$p" ] || die "target file does not exist in checkout: $p"
@@ -792,7 +792,7 @@ else
     : > "$added_files"
     : > "$mod_files"
     : > "$del_files"
-    git -c core.quotePath=true diff --name-status --find-renames "$from_sha" "$head_sha" -- '*.blood' > "$tmp/diff"
+    git -c core.quotePath=true diff --name-status --find-renames "$from_sha" "$head_sha" -- '*.bd' > "$tmp/diff"
     while IFS= read -r line || [ -n "$line" ]; do
         [ -n "$line" ] || continue
         status=${line%%"$tab"*}
@@ -860,7 +860,7 @@ else
         esac
     done < "$tmp/diff"
 
-    # Map added `dir/foo/<rel>.blood` files to their nearest ancestor `dir/foo.blood` when
+    # Map added `dir/foo/<rel>.blood` files to their nearest ancestor `dir/foo.bd` when
     # that file was deleted (`D*`), or modified/renamed (`M*`/`R*`) with at least one deleted
     # line. `M*`/`R*` candidates only include entries accepted into `head_files` and
     # `base_files`, keeping baseline credit conserved across the parent and its split children.
@@ -878,7 +878,7 @@ else
                     */*) _anc=${_anc%/*} ;;
                     *) break ;;
                 esac
-                _cand="${_anc}.blood"
+                _cand="${_anc}.bd"
                 if grep -Fxq -- "$_cand" "$del_files"; then
                     printf '%s\n' "$_cand" >> "$base_files"
                     _bucket=$_cand
@@ -1015,7 +1015,7 @@ if [ "$n_head" -eq 0 ]; then
     exit 0
 fi
 
-# Run `blood --db DB lint --json <files>` inside DIR and strictly validate:
+# Run `bdc --db DB lint --json <files>` inside DIR and strictly validate:
 #   1. Exactly one JSON object on stdout with a well-typed `findings` array (and consistent
 #      optional `warnings` counter), via `jq -es` so concatenated documents never pass.
 #   2. Exit status matches `render_lint_with_contexts`: 0 iff 0 warnings, 1 iff >=1 warning.
@@ -1103,7 +1103,7 @@ mirror_omitted_apps() {
 
 # Reuse one detached worktree path and K2 store across HEAD and BASE when the live checkout
 # is clean and matches `head_sha`: K2 matches stores by canonical checkout root, so switching
-# the same worktree to BASE lets `blood lint` reuse HEAD's unchanged query products.
+# the same worktree to BASE lets `bdc lint` reuse HEAD's unchanged query products.
 reuse_wt=0
 if [ "$n_base" -gt 0 ] && [ -z "$emit_head_json" ] && [ -z "$emit_base_json" ] && [ -z "$head_json_in" ]; then
     cur_head=$(git rev-parse --verify -q HEAD 2>/dev/null || :)
@@ -1137,7 +1137,7 @@ $(grep '^S ' "$tmp/ls-files" || :)
 EOF_SKIP
                 fi
                 if [ "$reuse_ok" -eq 1 ]; then
-                    ign_inputs=$(git ls-files --others --ignored --exclude-standard -- '*.blood' 'blood-lint.json' '*/blood-lint.json' 2>/dev/null || printf 'ERR')
+                    ign_inputs=$(git ls-files --others --ignored --exclude-standard -- '*.bd' 'blood-lint.json' '*/blood-lint.json' 2>/dev/null || printf 'ERR')
                     if [ "$ign_inputs" = "ERR" ]; then
                         reuse_ok=0
                     elif [ -n "$ign_inputs" ]; then
@@ -1258,7 +1258,7 @@ if [ -n "$emit_base_json" ]; then
     exit 0
 fi
 
-# Build path map JSON objects: { "from/path.blood": "to/path.blood", ... }.
+# Build path map JSON objects: { "from/path.bd": "to/path.bd", ... }.
 tsv_to_json() {
     jq -Rn '
         reduce inputs as $line ({};

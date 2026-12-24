@@ -2,8 +2,8 @@
 
 ## 0.4.0 — 2026-12-10
 
-First public release. `bdev` is the pure-Blood developer utility that replaces the ad-hoc
-PowerShell and bash scripts around a Blood checkout, with zero `unsafe`, zero `.copy()` and zero C
+First public release. `bdev` is the pure-Bloody developer utility that replaces the ad-hoc
+PowerShell and bash scripts around a Bloody checkout, with zero `unsafe`, zero `.copy()` and zero C
 sources.
 
 - **Three-stage fixed-point bootstrap** (`bdev bootstrap`): `B0 -> B1 -> B2 -> B3` with isolated

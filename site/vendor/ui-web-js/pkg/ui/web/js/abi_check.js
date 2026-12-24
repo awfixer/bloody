@@ -1,6 +1,6 @@
 // Verifies `pkg/ui/web/js/abi.js` matches Blood's derived C ABI (`pkg/ui/mac/ui_types.h`),
-// `pkg/ui/*.blood`, `pkg/ui/linux/shaders.wgsl.inc`, `pkg/ui/web/surface.blood`, and
-// `tools/ui-preview/frame.blood`.
+// `pkg/ui/*.bd`, `pkg/ui/linux/shaders.wgsl.inc`, `pkg/ui/web/surface.bd`, and
+// `tools/ui-preview/frame.bd`.
 // Run directly (`bun pkg/ui/web/js/abi_check.js`) or imported by `tools/ui-preview/replay.js`.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -63,14 +63,14 @@ export async function assertAbiSync(repoRoot = resolve(dirname(fileURLToPath(imp
   const read = rel => readFile(resolve(repoRoot, rel), 'utf8')
   const [uiTypes, gpuAbi, gpuEncode, shellCore, a11y, textFieldInput, wgsl, surface, previewFrame] = await Promise.all([
     read('pkg/ui/mac/ui_types.h'),
-    read('pkg/ui/gpu/abi.blood'),
-    read('pkg/ui/gpu/encode.blood'),
-    read('pkg/ui/window/core.blood'),
-    read('pkg/ui/a11y.blood'),
-    read('pkg/ui/field/input.blood'),
+    read('pkg/ui/gpu/abi.bd'),
+    read('pkg/ui/gpu/encode.bd'),
+    read('pkg/ui/window/core.bd'),
+    read('pkg/ui/a11y.bd'),
+    read('pkg/ui/field/input.bd'),
     read('pkg/ui/linux/shaders.wgsl.inc'),
-    read('pkg/ui/web/surface.blood'),
-    read('tools/ui-preview/frame.blood'),
+    read('pkg/ui/web/surface.bd'),
+    read('tools/ui-preview/frame.bd'),
   ])
 
   const { sizes, offsets } = parseHeaderAsserts(uiTypes)

@@ -1,5 +1,5 @@
 // Playback wrapper for the native UI drum machine. Every voice is synthesized to
-// interleaved stereo f32 samples by Blood (`BeatSound.blood`, using `pkg/audio`)
+// interleaved stereo f32 samples by Blood (`BeatSound.bd`, using `pkg/audio`)
 // inside the same WebAssembly module. This file only copies finished samples
 // into cached AudioBuffers and schedules them through one shared gain bus.
 import {sfxAudible, sfxContext, subscribeSfx} from "./bloodSfx"

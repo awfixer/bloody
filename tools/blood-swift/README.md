@@ -1,6 +1,6 @@
 # blood-swift
 
-`blood_swift` turns a Blood package's real C ABI into a Swift 6 package: the compiler-emitted C
+`blood_swift` turns a Bloody package's real C ABI into a Swift 6 package: the compiler-emitted C
 header, a `module.modulemap`, an idiomatic Swift wrapper, a SwiftPM manifest, and an XCFramework
 built by Apple's own `xcodebuild`. Nothing in the generated API is hand-written per module: the
 schema names the surface, the compiler's header proves the ABI, and the generator emits both.
@@ -15,22 +15,22 @@ WORK=$ROOT/target/apple-bindings/work/checkout
 mkdir -p "$WORK/tools"
 cp -R "$ROOT/std" "$WORK/std"
 cp -R "$ROOT/tools/blood-swift" "$WORK/tools/blood-swift"
-printf 'Workspace { members: ["std", "tools/blood-swift"] }\n' > "$WORK/workspace.blood"
+printf 'Workspace { members: ["std", "tools/blood-swift"] }\n' > "$WORK/workspace.bd"
 
 BLOOD=/path/to/blood
 $BLOOD --db $ROOT/target/db-apple load "$WORK"
 $BLOOD --db $ROOT/target/db-apple build blood_swift.main --dev -o $ROOT/target/tool/blood_swift
 ```
 
-A sealed std store (`blood build --std-store DIR`) can be passed later with
+A sealed std store (`bdc build --std-store DIR`) can be passed later with
 `BLOOD_STD_STORE` when one is already built; it is not required for this layout.
 
 ## What it owns
 
 ```
 schema.binding       you write: the Swift surface and wire roles (one fact per line)
-c_api.blood          you write: @export shims implementing the documented wire convention
-compiler header      compiler writes: blood build … --cdylib|--staticlib --emit-header
+c_api.bd          you write: @export shims implementing the documented wire convention
+compiler header      compiler writes: bdc build … --cdylib|--staticlib --emit-header
 blood_swift          checks every schema fact against that header, then emits:
   Sources/C<Module>/<Module>.h        the compiler header, byte for byte
   Sources/C<Module>/module.modulemap  module C<Module>
@@ -77,7 +77,7 @@ writes exactly the requested members, each carrying the validated header and mod
 
 ## Apple destination matrix
 
-One table (`src/apple.blood`) is the only place these facts live; the deriver, packager,
+One table (`src/apple.bd`) is the only place these facts live; the deriver, packager,
 Package.swift emitter and `targets` all read it. Only 64-bit arm64 user-space app families are
 listed; no arm64_32, arm64e, kernel or DriverKit target is accepted.
 
@@ -94,7 +94,7 @@ listed; no arm64_32, arm64e, kernel or DriverKit target is accepted.
 | `visionos-arm64` | `arm64-apple-xros1.0` (`arm64-apple-xros`) | `visionos-arm64` | 11 | 1.0 | `xros` | `xros-arm64` |
 | `visionos-arm64-simulator` | `arm64-apple-xros1.0-simulator` | `visionos-sim-arm64` | 12 | 1.0 | `xrsimulator` | `xros-arm64-simulator` |
 
-The versioned triples are what `derive` passes to `blood build --target`; the compiler's triple
+The versioned triples are what `derive` passes to `bdc build --target`; the compiler's triple
 parser accepts the unversioned OS spelling too. The short names are the compiler's CLI aliases,
 not `--slice` labels. The watchOS arm64 device target is `arm64-apple-watchos26.0`: this Xcode's
 watchOS SDK stamps arm64 device builds at `minos 26.0`, so that is the only floor the table
@@ -117,7 +117,7 @@ blood_swift: line 0: the `appletvos` SDK is not available to xcrun: xcrun: error
 
 ## Derived mode: `@derive(abi.Swift)`
 
-Write the public Blood surface once, with no `@repr`, no `.binding` file, and no `@export` shim:
+Write the public Bloody surface once, with no `@repr`, no `.binding` file, and no `@export` shim:
 
 ```blood
 @derive(Copy, Eq, abi.Swift)
@@ -135,13 +135,13 @@ pub fn distance(a: Point, b: Point) -> f64 {
 blood_swift derive --checkout /path/to/blood \
   --package /path/to/my_package \
   --module MyModule --out /path/to/blood/target/bloodswift/my_package \
-  --blood /path/to/blood-dev
+  --blood /path/to/bdc-dev
 ```
 
 Name the package and module, never the symbols. `derive` asks the compiler for the package's
 `Swift_for_*` methods, so every derived struct, fieldless enum and function in the package is
 discovered from the typed facts; no `--type`, `--fn`, or namespace list is needed. A package must
-use the Blood `src/` layout and one namespace per binding module. `--package-name` (default: the
+use the Bloody `src/` layout and one namespace per binding module. `--package-name` (default: the
 package directory's leaf) may be given when the manifest name differs; `--std` and `--abi` default
 under `--checkout`; `--blood` defaults to `blood` on `PATH`. Repeated runs produce byte-identical
 schema, shim, header, and Swift source.
@@ -150,7 +150,7 @@ The staged workspace holds `std`, `pkg/abi`, and the selected package, so a deri
 depend on `abi` (and `std`); other workspace dependencies are not staged yet. The deriver emits
 one line-oriented schema from the typed fact, so no source is parsed for declarations. Structs
 are `record Name flat`, fieldless enums `enum Name u32 wire`, and functions carry their exact C
-symbol and `via` Blood path. `derive` stages into a unique scratch directory under `--out` and
+symbol and `via` Bloody path. `derive` stages into a unique scratch directory under `--out` and
 uses a fresh store under that directory. It writes the compiler header per selected destination,
 refuses if any two slice headers differ, builds one arm64 static slice per destination, validates
 the schema against that header before generating the Swift package, then reuses `generate` and
@@ -237,7 +237,7 @@ an `…Async` twin colliding with another function, handle members reserving `cl
 `raw`/`init`/`deinit`, error cases colliding with generated cases, and enum raw values outside the
 declared repr.
 
-## Wire convention (the c_api.blood side)
+## Wire convention (the c_api.bd side)
 
 - Fallible export: `int32_t symbol(inputs…, outputs…, uint8_t *err, size_t err_cap)`.
   `0` is success and a positive schema tag is failure; the err buffer holds a NUL-terminated UTF-8
@@ -305,7 +305,7 @@ mislabeled member. The visionOS slices are labelled `visionos-arm64{,-simulator}
 
 ## Verification
 
-The generator's Blood tests cover schema parsing, rejected names, header drift,
+The generator's Bloody tests cover schema parsing, rejected names, header drift,
 runtime-header drift, Swift emission, module maps, manifests, derived path safety, UTF-8 diagnostic
 boundaries, the derived no-error-case schema, every destination row (label, triple, LC platform,
 floor, SDK, member), `all`/`default`/subset parsing, SwiftPM platform projection (including

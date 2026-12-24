@@ -1,10 +1,10 @@
 # uint
 
-Pure-Blood, allocation-free fixed-width unsigned integers: `U128`, `U256`, and `U512`.
+Pure-Bloody, allocation-free fixed-width unsigned integers: `U128`, `U256`, and `U512`.
 `caps: []`, zero dependencies beyond `std`, zero FFI, zero `unsafe`, with zero heap allocations
-verified across all widths via `@budget(max_heap_allocs: 0)` wrappers in `uint_tests.blood`.
+verified across all widths via `@budget(max_heap_allocs: 0)` wrappers in `uint_tests.bd`.
 
-Blood provides native unsigned scalars up to `u64` (plus the 2-word `std.u64.Wide` product/dividend
+Bloody provides native unsigned scalars up to `u64` (plus the 2-word `std.u64.Wide` product/dividend
 pair). `pkg/uint` builds the wider fixed-width unsigned integers cleanly on top of `std`'s
 carrying/borrowing and wide-multiply intrinsics without duplicating any builtin scalar.
 
@@ -12,9 +12,9 @@ carrying/borrowing and wide-multiply intrinsics without duplicating any builtin 
 
 | Type | File | Limbs (`u64`, LE order) | Size (bytes) | Traits |
 | --- | --- | --- | --- | --- |
-| `U128` | `u128.blood` | `limbs: [u64; 2]` | 16 | `Copy`, `Eq`, `Ord`, `Hash`, `Default`, `Show` |
-| `U256` | `u256.blood` | `limbs: [u64; 4]` | 32 | `Copy`, `Eq`, `Ord`, `Hash`, `Default`, `Show` |
-| `U512` | `u512.blood` | `limbs: [u64; 8]` | 64 | `Copy`, `Eq`, `Ord`, `Hash`, `Default`, `Show` |
+| `U128` | `u128.bd` | `limbs: [u64; 2]` | 16 | `Copy`, `Eq`, `Ord`, `Hash`, `Default`, `Show` |
+| `U256` | `u256.bd` | `limbs: [u64; 4]` | 32 | `Copy`, `Eq`, `Ord`, `Hash`, `Default`, `Show` |
+| `U512` | `u512.bd` | `limbs: [u64; 8]` | 64 | `Copy`, `Eq`, `Ord`, `Hash`, `Default`, `Show` |
 
 Every type is `@repr(C)` with little-endian limb ordering (`limbs[0]` holds bits `0..64`).
 `std.Ord` compares most-significant limb first, matching numeric order.

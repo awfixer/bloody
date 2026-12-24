@@ -39,7 +39,7 @@ printf 'ok    %s --version: %s\n' "$tool" "$ver"
 # 2. It does one real job of its own.
 case $tool in
 bgrep)
-    "$exe" -q "fn main" apps/bgrep/main.blood || fail "bgrep -q found no 'fn main'"
+    "$exe" -q "fn main" apps/bgrep/main.bd || fail "bgrep -q found no 'fn main'"
     ;;
 bfd)
     found=$("$exe" -e blood . apps/bgrep --max-results 3) || fail "bfd search exited $?"
@@ -107,8 +107,8 @@ bmd)
     printf '# Hi\n' | "$exe" --html | grep -q '<h1' || fail "bmd --html printed no <h1>"
     ;;
 bbat)
-    printf 'fn main() {\n}\n' > "$tmp/b.blood"
-    got=$("$exe" --color=never --paging=never "$tmp/b.blood") || fail "bbat render exited $?"
+    printf 'fn main() {\n}\n' > "$tmp/b.bd"
+    got=$("$exe" --color=never --paging=never "$tmp/b.bd") || fail "bbat render exited $?"
     case $got in
         *'fn main()'*) ;;
         *) fail "bbat rendered '$got', expected the file's text" ;;

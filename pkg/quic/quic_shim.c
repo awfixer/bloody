@@ -43,7 +43,7 @@
 #include <openssl/x509v3.h>
 
 /* -------------------------------------------------------------------------- */
-/* Flat C-ABI status/error codes shared with `pkg/quic/ffi.blood`             */
+/* Flat C-ABI status/error codes shared with `pkg/quic/ffi.bd`             */
 /* -------------------------------------------------------------------------- */
 
 #define BQ_OK                     0
@@ -67,7 +67,7 @@
 #define BQ_ERR_INTERNAL          -18
 #define BQ_ERR_DISCARD           -19
 
-/* Event tags matching `pkg/quic/ffi.blood` */
+/* Event tags matching `pkg/quic/ffi.bd` */
 #define BQ_EV_HANDSHAKE_COMPLETED 1u
 #define BQ_EV_STREAM_OPENED       2u
 #define BQ_EV_STREAM_READABLE     3u

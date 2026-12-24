@@ -7,11 +7,11 @@
 
 ## Files
 
-- `package.blood` — `tls_bogo` package (depends on `tls`; POSIX `connect` FFI for IPv6 loopback).
-- `workspace.blood` — opt-in workspace boundary.
-- `main.blood` — BoGo shim driving `pkg/tls` sans-I/O.
-- `expectations.blood` — peer alerts, handshake checks, runner.
-- `tests.blood` — offline unit tests.
+- `package.bd` — `tls_bogo` package (depends on `tls`; POSIX `connect` FFI for IPv6 loopback).
+- `workspace.bd` — opt-in workspace boundary.
+- `main.bd` — BoGo shim driving `pkg/tls` sans-I/O.
+- `expectations.bd` — peer alerts, handshake checks, runner.
+- `tests.bd` — offline unit tests.
 - `config.json` — `ShimConfiguration` (`ErrorMap`, `DisabledTests`) plus `XFailTests`.
 - `run.sh` — POSIX `sh` runner: disposable build, pinned BoringSSL, strict BoGo, `XFailTests`.
 
@@ -36,7 +36,7 @@ An empty variable, invalid option/value (including `--test ""` or `--skip ""`), 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `BLOOD_BIN` | `blood` | Compiler path (canonicalized if it contains `/`) or command name |
-| `BOGO_SHIM_BIN` | unset | Prebuilt shim path (canonicalized; skips `blood build`) |
+| `BOGO_SHIM_BIN` | unset | Prebuilt shim path (canonicalized; skips `bdc build`) |
 | `BOGO_CACHE_DIR` | `${XDG_CACHE_HOME:-${HOME}/.cache}/blood-tls-bogo` | Private BoringSSL cache (`umask 077`; non-symlink dir owned by current UID, mode `0700`). Without `HOME`, uses private temp dirs in `WORKDIR` for cache and (when unset) `GOCACHE`/`GOPATH`, cleaned on exit |
 | `BOGO_IDLE_TIMEOUT` | `5s` | Positive Go duration (e.g. `5s`, `500ms`) for BoGo `-idle-timeout` |
 | `BOGO_NUM_WORKERS` | unset | Positive integer for BoGo `-num-workers` |
@@ -59,14 +59,14 @@ cp -RP -- std "$WORK/std"
 cp -RP -- pkg/verify "$WORK/pkg/verify"
 cp -RP -- pkg/tls "$WORK/pkg/tls"
 cp -RP -- tools/tls-bogo "$WORK/tools/tls-bogo"
-printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-bogo"] }\n' > "$WORK/workspace.blood"
+printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-bogo"] }\n' > "$WORK/workspace.bd"
 
 (
   cd -- "$WORK" \
     && BLOOD_STD_STORE=0 blood load --db .db . \
-    && BLOOD_STD_STORE=0 blood check --db .db tools/tls-bogo/ \
-    && BLOOD_STD_STORE=0 blood lint --db .db --json tools/tls-bogo/main.blood \
-    && BLOOD_STD_STORE=0 blood build --db .db --release tls_bogo.main -o tls-bogo
+    && BLOOD_STD_STORE=0 bdc check --db .db tools/tls-bogo/ \
+    && BLOOD_STD_STORE=0 bdc lint --db .db --json tools/tls-bogo/main.bd \
+    && BLOOD_STD_STORE=0 bdc build --db .db --release tls_bogo.main -o tls-bogo
 )
 ```
 
@@ -75,4 +75,4 @@ printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-bogo"] 
 - **`DisabledTests`** in `config.json` lists non-goal/out-of-scope suite areas skipped by BoGo.
 - **`XFailTests`** in `config.json` lists exact expected TLS 1.3 failures evaluated by `run.sh` (distinct from `DisabledTests` non-goals); see that file for rules and test names.
 
-See `main.blood` and `expectations.blood` for `KeyUpdate` tail retention, record-open behavior, error tokens, exit-`89` flags.
+See `main.bd` and `expectations.bd` for `KeyUpdate` tail retention, record-open behavior, error tokens, exit-`89` flags.

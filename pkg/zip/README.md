@@ -1,6 +1,6 @@
 # zip
 
-Pure-Blood bounded ZIP container reader and deterministic writer (`caps: []`). It uses
+Pure-Bloody bounded ZIP container reader and deterministic writer (`caps: []`). It uses
 `std.compress.deflate` for raw DEFLATE (method 8), `std.compress.deflate.deflate` for writing,
 and `std.hash.crc32` for integrity. OPC relationships, content types and app editing policy stay
 outside this package.
@@ -49,7 +49,7 @@ let wire = zip.Archive.to_bytes(out)
 
 ## Limits
 
-All five limits are fields of [Options](zip.blood) and can be lowered (or raised deliberately) per
+All five limits are fields of [Options](zip.bd) and can be lowered (or raised deliberately) per
 call:
 
 | Field | Default | Bounds |
@@ -100,7 +100,7 @@ rewrite.
 
 ## Verification
 
-`pkg/zip/zip_tests.blood` covers deterministic stored/deflated roundtrips, untouched compressed
+`pkg/zip/zip_tests.bd` covers deterministic stored/deflated roundtrips, untouched compressed
 bytes, consuming `into_entries` and precompressed `put_entry` insertion/replacement (including
 shape refusal and CRC verification on access), a ZIP64 + data-descriptor +
 archive-comment fixture, malformed/truncated/local header/overlap cases, unsupported

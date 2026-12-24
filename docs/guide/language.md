@@ -1,6 +1,6 @@
-# Blood Language
+# Bloody Language
 
-Each `.blood` file belongs to one package. `namespace a.b` runs to the next `namespace` or the file's end. No imports: write `p.thing`, or a bare `@prelude` name (`Vec`, `Option`, `Result`, `Map`, `Eq`). `//` and `///` only; omit `;`. Dot paths, never `::`.
+Each `.bd` file belongs to one package. `namespace a.b` runs to the next `namespace` or the file's end. No imports: write `p.thing`, or a bare `@prelude` name (`Vec`, `Option`, `Result`, `Map`, `Eq`). `//` and `///` only; omit `;`. Dot paths, never `::`.
 
 ## Definitions & visibility
 `pub` exports an item or field. `priv` hides an item; on a field it stops other packages building the struct or writing the field.
@@ -42,4 +42,4 @@ loop (i: u64 = 0, acc: u64 = 0) {
 ## Functions, failures, closures
 `fn f(x: T) -> U needs { S } fails { E }`: return type precedes `needs`/`fails`; optional `requires cond`, `ensures { r => cond }`. `fail .Bad { code: 42 }` picks the unique `fails` variant. `?` propagates, `??` defaults, `catch { E { .. } => v }` handles: name the variant of an enum error, join patterns with `|`, and pass other errors on with `_ => ?`. Closures are second-class (inline only): `xs.filter { x => x.ok }`, `{ (a: T, b: T) -> Ordering => b.n.cmp(a.n) }`; zero-arg `retry() { refresh() }` / `{ => refresh() }` (argument). Types: `A -> B` (bare read borrow, right-assoc), `() -> R`, `(A, B) -> R`, `(mut T) -> R`; clauses `from { ... }` then `fails E`.
 
-See also: `blood guide std`, `blood guide ownership`, `blood guide effects`
+See also: `bdc guide std`, `bdc guide ownership`, `bdc guide effects`

@@ -9,7 +9,7 @@
 // one call runs the kernel `iters` times and folds a per-call checksum with the iteration
 // index, so no optimizer can hoist the work out of the loop.
 //
-// The fold is bit-identical to `bench/wasm/blood/bench.blood` (see `README.md`):
+// The fold is bit-identical to `bench/wasm/blood/bench.bd` (see `README.md`):
 //   P    = 0x100000001b3, FNV0 = 0xcbf29ce484222325
 //   mix(h, v)     = (h ^ v) * P                         (wrapping)
 //   fold_bytes(h, b) = every byte: h = (h ^ b) * P

@@ -15,13 +15,13 @@ The optional async-batched OTLP/HTTP Protobuf exporter lives in the separate [`p
 
 ## Files
 
-- `record.blood`, `format.blood` — structured log records and formatting
-- `ring.blood`, `stderr.blood`, `file.blood` — in-memory ring, stderr, and JSONL file sinks
-- `filter.blood`, `with.blood` — filtering and contextual field combinators
+- `record.bd`, `format.bd` — structured log records and formatting
+- `ring.bd`, `stderr.bd`, `file.bd` — in-memory ring, stderr, and JSONL file sinks
+- `filter.bd`, `with.bd` — filtering and contextual field combinators
 
 ## Tests
 
 ```sh
-blood check pkg/log/
-blood test pkg/log/
+bdc check pkg/log/
+bdc test pkg/log/
 ```

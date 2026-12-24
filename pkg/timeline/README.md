@@ -1,20 +1,20 @@
 # timeline
 
-Deterministic nanosecond timebase and edit-clock primitives in pure Blood: no capabilities, no
+Deterministic nanosecond timebase and edit-clock primitives in pure Bloody: no capabilities, no
 FFI, no dependencies, no UI or motion types.
 
 | Module | Entry | Does |
 |---|---|---|
-| `time.blood` | `NS_PER_MS`, `NS_PER_S`, `ms`, `sec` | exact nanosecond conversions |
+| `time.bd` | `NS_PER_MS`, `NS_PER_S`, `ms`, `sec` | exact nanosecond conversions |
 | | `Fps`, `Timebase`, `SubSamples`, `ShutterDeg`, `ShutterKernel` | refined integer and checked rational frame/shutter units and exposure kernels |
 | | `frame_to_ns`, `frame_step_ns`, `total_frames_for`, `ns_to_frame` | drift-free exact integer and rational frame math |
 | | `subsample_ns`, `shutter_weight` | centered sub-frame shutter taps and normalized symmetric weights |
 | | `Span`, `Stagger` | choreographic beat intervals and ripple timing |
 | | `ramp`, `smoother`, `ease_window`, `flash`, `to_secs_f32` | pure scalar envelopes over nanoseconds |
 | | `loose_of_moves`, `loose_of_moves_shutter` | pure scalar motion-looseness envelopes |
-| `edit_clock.blood` | `EditClock` | continuous source-clock editing (`capture`, `capture_timebase`, `play`, `ramp`, `at`, `when`, `exposure`, `duration`) |
-| `shot_window.blood` | `ShotWindow`, `cut_frame` | inclusive shot intervals, pose clamping, exposure spans and cut-safe shutter taps |
-| `time_ramp.blood` | `TimeRamp`, `SecondsRamp`, `TimePin`, `time_pin`, `SourceExposure`, `SpeedChange` | monotone pinned source clocks, first crossings, boundary exposure sampling and speed changes |
+| `edit_clock.bd` | `EditClock` | continuous source-clock editing (`capture`, `capture_timebase`, `play`, `ramp`, `at`, `when`, `exposure`, `duration`) |
+| `shot_window.bd` | `ShotWindow`, `cut_frame` | inclusive shot intervals, pose clamping, exposure spans and cut-safe shutter taps |
+| `time_ramp.bd` | `TimeRamp`, `SecondsRamp`, `TimePin`, `time_pin`, `SourceExposure`, `SpeedChange` | monotone pinned source clocks, first crossings, boundary exposure sampling and speed changes |
 | | `Error` | typed `Timeline { detail }` refusal for clocks and ramps |
 
 ```blood

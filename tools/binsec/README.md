@@ -1,6 +1,6 @@
 # binsec
 
-Automated, binary-level relational symbolic execution (`binsec -sse -checkct`) over Blood's
+Automated, binary-level relational symbolic execution (`binsec -sse -checkct`) over Bloody's
 `std.crypto` and `pkg/tls` release machine code (x86-64 ELF, compiled from the current checkout's
 `std/` and `pkg/tls/`).
 
@@ -19,7 +19,7 @@ taint analysis, chosen-value sampling, and relational SMT queries (Bitwuzla):
   outside memory-erasure tracking).
 
 Verification is **bounded** to the fixed public input lengths, buffer addresses, and
-secret/public partitions in `harness/main.blood`, `targets.tsv`, and `scripts/*.ini` (for example,
+secret/public partitions in `harness/main.bd`, `targets.tsv`, and `scripts/*.ini` (for example,
 `ct_eq` and `ct_eq_fixed` mark `a` public and `b` secret while `ct_eq_both_secret` and
 `ct_eq_fixed_both_secret` mark both secret; `ct_select`
 marks `bit` and `a` secret with `b` public; `ct_copy_if` marks `bit` and `dst` secret with `src`
@@ -39,9 +39,9 @@ public). It sits alongside complementary checks:
 - **CPUID latches:** `blood-binsec` verifies every `__blood_cpuid_*` symbol is 1 byte (and fails
   closed if `__blood_sha256_dispatch`, `__blood_has_aesni`/`__blood_try_aes_ctr`, or
   `__blood_has_pclmul`/`__blood_try_ghash`/`__blood_try_ghash_pows` is present without its matching latch) and latches them
-  to `1` (software path), verifying the pure-Blood/scalar compressors without executing `cpuid`,
+  to `1` (software path), verifying the pure-Bloody/scalar compressors without executing `cpuid`,
   SHA-NI, AES-NI, or PCLMULQDQ opcodes.
-- **Exported entry points:** built with `blood build --release --symbols --export-rt`, keeping
+- **Exported entry points:** built with `bdc build --release --symbols --export-rt`, keeping
   every `@export("ct_*")` C-ABI wrapper and runtime symbol without `--cdylib`'s `_setjmp`
   firewall. BINSEC loads the PIE ELF at fixed base `0x0`, matching `nm`/`objdump` addresses.
 - **TLS & PLT boundaries:** `blood-binsec` checks the ELF x86-64 Variant II `PT_TLS` layout from
@@ -68,17 +68,17 @@ CI pins the official Docker Hub image `binsec/binsec:0.11.2` by digest
 (`sha256:09b9e4387d108777ded752dbb6ba3887dff2126656563c03db8c464e55bcd819`, Ubuntu 24.04.4 LTS,
 commit `dfe4739`), which bundles `unisim_archisec` and the native Bitwuzla C binding
 (`-smt-solver bitwuzla:native`) with zero OCaml compilation on CI runners. `check-spec` enforces
-exact digest parity across `src/spec.blood`, `.github/workflows/crypto-binsec.yml`, and
+exact digest parity across `src/spec.bd`, `.github/workflows/crypto-binsec.yml`, and
 `.github/workflows/compiler-release.yml`. `blood-binsec` also works with native `binsec`.
 
 ## Layout
 
-- `package.blood`, `workspace.blood` — standalone pure-Blood tool package (`blood_binsec`, kept
+- `package.bd`, `workspace.bd` — standalone pure-Bloody tool package (`blood_binsec`, kept
   outside the compiler's bootstrap workspace; zero `unsafe`, zero FFI).
-- `src/` — modular driver (`main.blood`, `spec.blood`, `spec_scan.blood`, `build.blood`,
-  `elf_model.blood`, `verdict.blood`, `runner.blood`, `text_util.blood`, `binsec_tests.blood`,
-  `spec_validator_tests.blood`).
-- `harness/package.blood`, `harness/main.blood`, and sibling wrapper modules under `harness/` — pure-Blood package (zero C files) exposing
+- `src/` — modular driver (`main.bd`, `spec.bd`, `spec_scan.bd`, `build.bd`,
+  `elf_model.bd`, `verdict.bd`, `runner.bd`, `text_util.bd`, `binsec_tests.bd`,
+  `spec_validator_tests.bd`).
+- `harness/package.bd`, `harness/main.bd`, and sibling wrapper modules under `harness/` — pure-Bloody package (zero C files) exposing
   `@export("ct_*")` wrappers anchored and smoke-tested from `main()`.
 - `targets.tsv` — target catalog (expected verdict, leak kind, erasure flag, required secret tags,
   depth, timeout).
@@ -88,7 +88,7 @@ exact digest parity across `src/spec.blood`, `.github/workflows/crypto-binsec.ym
 
 ```sh
 # Run unit tests and build the driver binary (Ubuntu 24.04 / Linux x86-64 for container reuse)
-(cd tools/binsec && blood test && blood build blood_binsec.main -o /tmp/binsec-bin/blood-binsec)
+(cd tools/binsec && bdc test && bdc build blood_binsec.main -o /tmp/binsec-bin/blood-binsec)
 
 # Validate targets.tsv, scripts/*.ini, secret tags, harness exports, and workflow image pins
 /tmp/binsec-bin/blood-binsec check-spec
@@ -119,7 +119,7 @@ pass it through to `run` to record the matching metadata).
 ## CI workflows
 
 - `.github/workflows/crypto-binsec.yml` — builds the driver in a disposable workspace against the checkout's `std` with the pinned Linux seed; runs on path-filtered `push` to `dev` (see the workflow for the full filter), on `pull_request` touching
-  `std/crypto/**`, `std/bits.blood`, `std/bytes.blood`, `std/hash.blood`, `std/mem.blood`, `std/cli/**`, `pkg/tls/**`, `tools/binsec/**`, or the workflow itself, and on manual
+  `std/crypto/**`, `std/bits.bd`, `std/bytes.bd`, `std/hash.bd`, `std/mem.bd`, `std/cli/**`, `pkg/tls/**`, `tools/binsec/**`, or the workflow itself, and on manual
   `workflow_dispatch` (optional `target` and `blood_lto`).
 - `.github/workflows/compiler-release.yml` — shards the `BINSEC/Rel` gate across 6 parallel
   `crypto-binsec-shard` jobs (`--shard K/6`, overlapping `docker pull` with the harness build)

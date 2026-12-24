@@ -3,7 +3,7 @@
 Exact base-10 money-grade 96-bit `Decimal` arithmetic with explicit scale, rounding modes, overflow policies, and buffer-backed zero-allocation text, binary, and JSON codecs (`to_str` and `encode_json_number` return owned `str`). `caps: []`; no FFI, no `unsafe`.
 
 ```sh
-blood test pkg/decimal/
+bdc test pkg/decimal/
 ```
 
 ## Representation

@@ -2064,7 +2064,7 @@ void ui_gpu_destroy(UiGpu *g) {
 #include <math.h>
 #include <string.h>
 
-// Matches ui.engine.size_pt_to_milli (pkg/ui/gpu/abi.blood) for finite sizes and ft_size_milli (text_linux.c); invalid/non-finite sizes return 0.
+// Matches ui.engine.size_pt_to_milli (pkg/ui/gpu/abi.bd) for finite sizes and ft_size_milli (text_linux.c); invalid/non-finite sizes return 0.
 static uint16_t ui_linux_size_milli(float size_pt) {
     if (!(size_pt > 0.0f) || !isfinite(size_pt)) return 0u;
     if (size_pt >= 4095.9375f) return 65535u;

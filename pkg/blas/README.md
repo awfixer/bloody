@@ -1,7 +1,7 @@
 # blas
 
-Pure-Blood Basic Linear Algebra Subprograms (BLAS) Level 1, 2, and 3 service contract (`blas.Blas`),
-shared overflow-safe validation and scaling helpers, and a pure-Blood reference provider (`blas.Ref`)
+Pure-Bloody Basic Linear Algebra Subprograms (BLAS) Level 1, 2, and 3 service contract (`blas.Blas`),
+shared overflow-safe validation and scaling helpers, and a pure-Bloody reference provider (`blas.Ref`)
 under `namespace blas`.
 
 - **Not cryptography:** `pkg/blas` is dense floating-point linear algebra, distinct from `pkg/bls`

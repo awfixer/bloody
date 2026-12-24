@@ -7,7 +7,7 @@ input order).
 ## Build & run
 
 ```sh
-blood build bfzf.main -o bfzf
+bdc build bfzf.main -o bfzf
 bfzf [OPTION]... [QUERY] [FILE]
 ```
 

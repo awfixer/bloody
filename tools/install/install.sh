@@ -516,9 +516,9 @@ main() {
     chmod 0755 "$stage_tmp"
 
     # Serialize install.sh publication per version using an atomic POSIX mkdir lock.
-    # Uses a distinct .lock.d directory so it does not collide with manage.blood's
+    # Uses a distinct .lock.d directory so it does not collide with manage.bd's
     # persistent flock file at .install-<ver>.lock; this serializes install.sh
-    # instances only (not manage.blood), so the nested-mv recovery below cleans up
+    # instances only (not manage.bd), so the nested-mv recovery below cleans up
     # any concurrent publish race with `blood update` / `blood toolchain install`.
     want_lock="$root/toolchains/.install-$ver.lock.d"
     tries=0

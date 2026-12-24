@@ -16,7 +16,7 @@ type Mode = "body" | "sig"
 type State = "idle" | "edited" | "cached" | "may" | "recheck" | "rerun"
 type EdgeKind = Exclude<State, "edited">
 
-// Kept in sync with Incremental.blood (checked by examples.test.ts).
+// Kept in sync with Incremental.bd (checked by examples.test.ts).
 const FNS = [
   ["price", "qty: u64", "u64", "if qty >= 10 { 20 } else { 25 }", "if qty >= 10 { 18 } else { 25 }", "bulk_at: u64 = 10", "if qty >= bulk_at { 20 } else { 25 }"],
   ["subtotal", "qty: u64", "u64", "price(qty) * qty", "price(qty) * qty * 9 / 10", "pct_off: u64 = 0", "price(qty) * qty * (100 - pct_off) / 100"],

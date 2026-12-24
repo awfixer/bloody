@@ -1,6 +1,6 @@
 # ratelimit
 
-Pure-Blood, zero-`unsafe` token-bucket / GCRA rate limiting (`caps: []`; `test_caps: [.Scheduler]` for threaded tests). Supports exact rational replenishment rates, explicit monotonic timestamps, burst and weighted requests, pacing reservations with cancellation, keyed limiting with idle pruning and optional key caps, lock-free single-key concurrency, and cache-line-padded sharded concurrent keyed limiting.
+Pure-Bloody, zero-`unsafe` token-bucket / GCRA rate limiting (`caps: []`; `test_caps: [.Scheduler]` for threaded tests). Supports exact rational replenishment rates, explicit monotonic timestamps, burst and weighted requests, pacing reservations with cancellation, keyed limiting with idle pruning and optional key caps, lock-free single-key concurrency, and cache-line-padded sharded concurrent keyed limiting.
 
 ## Types
 
@@ -50,19 +50,19 @@ match lim.reserve_n(now_ns, 2, 50 * ratelimit.NS_PER_MS) {
 
 ## Files
 
-- `types.blood` — `Rate`, `Config`, `KeyedConfig`, `Error`, `Decision`, `Reservation`, `ReserveDecision`
-- `math.blood` — exact 128-bit rational nanosecond arithmetic, `RateParams`, `BucketState`
-- `limiter.blood` — `Limiter`
-- `atomic.blood` — lock-free `AtomicLimiter`
-- `keyed.blood` — `KeyedLimiter<K>`
-- `sharded.blood` — `Shard<K>` and `ShardedKeyedLimiter<K>`
-- `limiter_tests.blood`, `atomic_tests.blood`, `keyed_tests.blood`, `model_tests.blood` — unit, overflow, zero-alloc `@budget`, threaded contention, and `pkg/verify` exhaustive model, differential property, and Wing–Gong linearizability tests
+- `types.bd` — `Rate`, `Config`, `KeyedConfig`, `Error`, `Decision`, `Reservation`, `ReserveDecision`
+- `math.bd` — exact 128-bit rational nanosecond arithmetic, `RateParams`, `BucketState`
+- `limiter.bd` — `Limiter`
+- `atomic.bd` — lock-free `AtomicLimiter`
+- `keyed.bd` — `KeyedLimiter<K>`
+- `sharded.bd` — `Shard<K>` and `ShardedKeyedLimiter<K>`
+- `limiter_tests.bd`, `atomic_tests.bd`, `keyed_tests.bd`, `model_tests.bd` — unit, overflow, zero-alloc `@budget`, threaded contention, and `pkg/verify` exhaustive model, differential property, and Wing–Gong linearizability tests
 
 ## Verification
 
 ```sh
-blood check pkg/ratelimit/
-blood lint pkg/ratelimit/
-blood test pkg/ratelimit/
-blood test --engine release pkg/ratelimit/
+bdc check pkg/ratelimit/
+bdc lint pkg/ratelimit/
+bdc test pkg/ratelimit/
+bdc test --engine release pkg/ratelimit/
 ```

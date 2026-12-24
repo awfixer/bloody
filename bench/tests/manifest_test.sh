@@ -1,9 +1,9 @@
 #!/bin/sh
 # bench/tests/manifest_test.sh — self-tests for the remaining shell benchmark harnesses:
 # bench/bsqlite/run.sh, bench/bsqlite/build.sh and bench/blood-test/run.sh.
-# The manifest checker, unified runner and CLI suite live in blood-dev now (blood-dev
-# bench-validate, bench-run and bench-cli-suite); apps/bdev/bench/{run,cli}/*_tests.blood cover them, and the bench-receipts
-# workflow runs blood-dev bench-validate on the real manifest.
+# The manifest checker, unified runner and CLI suite live in bdc-dev now (bdc-dev
+# bench-validate, bench-run and bench-cli-suite); apps/bdev/bench/{run,cli}/*_tests.bd cover them, and the bench-receipts
+# workflow runs bdc-dev bench-validate on the real manifest.
 set -u
 unset CDPATH
 
@@ -139,7 +139,7 @@ if [ "$1" = "-V" ]; then
     exit 0
 fi
 if [ "$1" = "build" ] && [ "$2" = "--std-store" ]; then
-    [ "${BLOOD_STD_STORE:-}" = "0" ] && [ -f std/package.blood ] && [ -f workspace.blood ] || exit 9
+    [ "${BLOOD_STD_STORE:-}" = "0" ] && [ -f std/package.bd ] && [ -f workspace.bd ] || exit 9
     mkdir -p -- "$3"
     if [ "${STUB_SYSROOT_DIR:-0}" = "1" ]; then
         mkdir -p -- "$3/sysroot.k2"
@@ -157,7 +157,7 @@ for a in "$@"; do
     fi
 done
 if [ "${STUB_SLEEP:-0}" = "1" ]; then exec sleep 10; fi
-if [ "${STUB_FAIL_PRIME:-0}" = "1" ] && [ -f "wh_prime.blood" ]; then exit 9; fi
+if [ "${STUB_FAIL_PRIME:-0}" = "1" ] && [ -f "wh_prime.bd" ]; then exit 9; fi
 printf 'ok listed=0 picked=60 executed=60 passed=60 failed=0 skipped=0 refused=0 cached=0\n'
 STUB
 chmod +x "$WORK/fake-blood.sh"
@@ -204,13 +204,13 @@ else
     fail "blood-test/run.sh profile probe exit error" "rc=$rc json=$(cat "$WORK/bt-perr.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi
 
-# 13. Timeout enforcement (including on hanging `blood -V` and measured command) writes report and exits 1
+# 13. Timeout enforcement (including on hanging `bdc -V` and measured command) writes report and exits 1
 rc=0
 env STUB_HANG_VER=1 sh "$REPO/bench/blood-test/run.sh" --blood "$WORK/fake-blood.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --timeout 1 --no-table --out "$WORK/bt-hver.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
 if [ "$rc" -eq 1 ] && jq -e '.status == "error" and any(.errors[]; .case == "blood-version")' "$WORK/bt-hver.json" >/dev/null 2>&1; then
-    ok "blood-test/run.sh bounds hanging blood -V with --timeout and still writes report"
+    ok "blood-test/run.sh bounds hanging bdc -V with --timeout and still writes report"
 else
-    fail "blood-test/run.sh hanging blood -V" "rc=$rc json=$(cat "$WORK/bt-hver.json" 2>/dev/null) err=$(cat "$WORK/err")"
+    fail "blood-test/run.sh hanging bdc -V" "rc=$rc json=$(cat "$WORK/bt-hver.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi
 rc=0
 env STUB_SLEEP=1 sh "$REPO/bench/blood-test/run.sh" --blood "$WORK/fake-blood.sh" --std-store "$WORK/stub-std" --cases toml-cold-noload --runs 1 --timeout 1 --no-table --out "$WORK/bt-to.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
@@ -334,14 +334,14 @@ if [ -n "${STUB_DEV_STATS_MODE:-}" ]; then
 fi
 
 check_verify_ws() {
-    [ -d "pkg/verify" ] && [ -f "workspace.blood" ] && grep -Fq '"pkg/verify"' workspace.blood
+    [ -d "pkg/verify" ] && [ -f "workspace.bd" ] && grep -Fq '"pkg/verify"' workspace.bd
 }
 
 check_batch12_files() {
     for n in 00 01 02 03 04 05 06 07 08 09 10; do
-        [ -f "m$n.blood" ] || return 1
+        [ -f "m$n.bd" ] || return 1
     done
-    [ -f "m11_tests.blood" ]
+    [ -f "m11_tests.bd" ]
 }
 
 emit_profile() {
@@ -365,7 +365,7 @@ emit_profile() {
 
 if [ "$is_load" -eq 1 ]; then
     if [ "${STUB_REQUIRE_VERIFY:-0}" = "1" ]; then check_verify_ws || exit 21; fi
-    if [ -f "package.blood" ] && grep -Fq 'name: "batch12"' package.blood; then
+    if [ -f "package.bd" ] && grep -Fq 'name: "batch12"' package.bd; then
         check_batch12_files || exit 22
     fi
     : >"$st_dir/$db_key.loaded"
@@ -373,9 +373,9 @@ if [ "$is_load" -eq 1 ]; then
 fi
 
 if [ "$is_build" -eq 1 ]; then
-    [ -f "compiler/drive/cli.blood" ] || exit 23
+    [ -f "compiler/drive/cli.bd" ] || exit 23
     if [ -f "$st_dir/$db_key.built" ]; then
-        grep -Eq '^    let _ = [0-9]+u64$' compiler/drive/cli.blood || exit 24
+        grep -Eq '^    let _ = [0-9]+u64$' compiler/drive/cli.bd || exit 24
     else
         : >"$st_dir/$db_key.built"
     fi
@@ -391,7 +391,7 @@ if [ "${STUB_REQUIRE_VERIFY:-0}" = "1" ]; then
     else
         printf 'ok listed=0 picked=400 executed=400 passed=400 failed=0 skipped=0 refused=0 cached=0\n'
     fi
-elif [ -f "package.blood" ] && grep -Fq 'name: "batch12"' package.blood; then
+elif [ -f "package.bd" ] && grep -Fq 'name: "batch12"' package.bd; then
     check_batch12_files || exit 22
     if [ "$is_filter" -eq 1 ]; then
         printf 'ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0 cached=0\n'
@@ -491,22 +491,22 @@ else
     fail "blood-test/run.sh batch-12-warm parity failure" "rc=$rc json=$(cat "$WORK/bt-b12-bad.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi
 
-# 21. self-edit-build (present and missing compiler/drive/cli.blood) in a minimal staging repo
+# 21. self-edit-build (present and missing compiler/drive/cli.bd) in a minimal staging repo
 rm -rf "$WORK/ext-state" "$WORK/se-repo"
 mkdir -p "$WORK/se-repo/bench/blood-test" "$WORK/se-repo/compiler/drive"
 cp -- "$REPO/bench/blood-test/run.sh" "$WORK/se-repo/bench/blood-test/run.sh"
-printf 'pub fn main() -> u8 {\n    0u8\n}\n' >"$WORK/se-repo/compiler/drive/cli.blood"
+printf 'pub fn main() -> u8 {\n    0u8\n}\n' >"$WORK/se-repo/compiler/drive/cli.bd"
 if env STUB_PROF_MODE=table STUB_DEV_STATS_MODE=sidecar sh "$WORK/se-repo/bench/blood-test/run.sh" --blood "$WORK/fake-blood-ext.sh" --std-store "$WORK/stub-std" --dev-stats --cases self-edit-build --runs 1 --no-table --out "$WORK/bt-se-ok.json" >"$WORK/out" 2>"$WORK/err" \
     && jq -e '.status == "ok" and .rows[0].name == "self-edit-build" and .rows[0].kind == "self-edit-build" and .rows[0].status == "ok" and .rows[0].home_mode == "warm" and .rows[0].counts == { passed: null, executed: null, cached: null, failed: null, refused: null } and .rows[0].phases_ms.custom_x == 3.5 and (.rows[0] | has("dev_declines") | not)' "$WORK/bt-se-ok.json" >/dev/null 2>&1; then
     ok "blood-test/run.sh runs self-edit-build with all-null counts and skips BLOOD_DEV_STATS on build probes"
 else
     fail "blood-test/run.sh self-edit-build ok" "json=$(cat "$WORK/bt-se-ok.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi
-rm -f "$WORK/se-repo/compiler/drive/cli.blood"
+rm -f "$WORK/se-repo/compiler/drive/cli.bd"
 rc=0
 sh "$WORK/se-repo/bench/blood-test/run.sh" --blood "$WORK/fake-blood-ext.sh" --std-store "$WORK/stub-std" --cases self-edit-build --runs 1 --no-table --out "$WORK/bt-se-skip.json" >"$WORK/out" 2>"$WORK/err" || rc=$?
 if [ "$rc" -eq 1 ] && jq -e '.rows[0].status == "skipped" and .rows[0].home_mode == null and .rows[0].counts == { passed: null, executed: null, cached: null, failed: null, refused: null }' "$WORK/bt-se-skip.json" >/dev/null 2>&1; then
-    ok "blood-test/run.sh skips self-edit-build with null home_mode when compiler/drive/cli.blood is absent"
+    ok "blood-test/run.sh skips self-edit-build with null home_mode when compiler/drive/cli.bd is absent"
 else
     fail "blood-test/run.sh self-edit-build missing" "rc=$rc json=$(cat "$WORK/bt-se-skip.json" 2>/dev/null) err=$(cat "$WORK/err")"
 fi

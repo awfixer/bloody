@@ -30,7 +30,7 @@
 # The compiler runs with HOME and TMPDIR inside the temporary directory and every BLOOD_*
 # variable unset except BLOOD_STD_STORE, BLOOD_THREADS and BLOOD_JOBS, so a
 # developer's store, branch or route override cannot leak in. A release binary finds its bundled
-# std-store; a freshly built one needs BLOOD_STD_STORE (`blood build --std-store DIR`).
+# std-store; a freshly built one needs BLOOD_STD_STORE (`bdc build --std-store DIR`).
 #
 # Exit status: 0 every step passed, 1 a step failed, 2 bad usage or a missing tool.
 set -u
@@ -72,7 +72,7 @@ case $min_passed in '' | *[!0-9]*) die "--min-passed must be a number: $min_pass
 blood=$1
 pkg_src=$2
 [ -f "$blood" ] && [ -x "$blood" ] || die "not an executable: $blood"
-[ -f "$pkg_src/package.blood" ] || die "no package.blood in $pkg_src"
+[ -f "$pkg_src/package.bd" ] || die "no package.bd in $pkg_src"
 blood=$(CDPATH='' cd "$(dirname "$blood")" && pwd)/$(basename "$blood") || die "cannot resolve $blood"
 
 if [ "$(uname -s)" = Darwin ]; then

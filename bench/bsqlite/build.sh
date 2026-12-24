@@ -179,7 +179,7 @@ else
     mkdir -p "$STAGE/ws/pkg" "$STAGE/db" || die "cannot create workspace dirs"
     cp -R "$REPO/std" "$STAGE/ws/std"
     cp -R "$REPO/pkg/bsqlite" "$STAGE/ws/pkg/bsqlite"
-    printf 'Workspace { members: ["std", "pkg/bsqlite", "pkg/bsqlite/cabi"] }\n' >"$STAGE/ws/workspace.blood"
+    printf 'Workspace { members: ["std", "pkg/bsqlite", "pkg/bsqlite/cabi"] }\n' >"$STAGE/ws/workspace.bd"
 
     if [ -z "${BLOOD_CC:-}" ]; then
         for bc_cand in clang-23 /usr/lib/llvm-23/bin/clang /opt/homebrew/opt/llvm@23/bin/clang; do

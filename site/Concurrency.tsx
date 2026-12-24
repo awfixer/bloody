@@ -37,7 +37,7 @@ const SERVERS = [
 const arm = (key: string, at: number, end: number, outcome: Outcome, trigger?: boolean, start = 0): Arm =>
   ({key, start, at, end, outcome, trigger})
 
-/** Fixed schedules verified in `Concurrency.blood` under `std.tasks.Tasks.Deterministic`. */
+/** Fixed schedules verified in `Concurrency.bd` under `std.tasks.Tasks.Deterministic`. */
 const STORIES: Record<Mode, Story> = {
   all: {
     note: "all four requests must succeed. eu fails, cancelling west and asia.",

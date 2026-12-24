@@ -2,7 +2,7 @@
  * Flat-array 48 kHz DSP kernels for IRON ABBEY's studio engine in the Requiem Audition Lab
  * (dev-only :5295 `/requiem-lab`, excluded from the public build like the rest of the lab).
  *
- * Every kernel here is written so Phase 2 can port it 1:1 into `site/wasm/requiem.blood`:
+ * Every kernel here is written so Phase 2 can port it 1:1 into `site/wasm/requiem.bd`:
  *
  *   - kernels take `Float32Array` / `Float64Array` buffers plus plain numbers and return numbers;
  *   - all state lives in typed arrays allocated once at setup, never inside a per-sample loop;

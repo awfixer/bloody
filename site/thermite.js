@@ -9,7 +9,7 @@
 const STAGES = {
   dev: {
     accountId: "d8e944f537ceef3f06a5bd3aec1d7a53",
-    worker: "blood-dev-site",
+    worker: "bdc-dev-site",
     host: "dev.blood-lang.org",
     zone: "dev.blood-lang.org",
     extraHosts: [],

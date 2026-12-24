@@ -18,7 +18,7 @@ pending-submit present retries, post-exit status banners, and optional headless 
 ## Building & running
 
 ```sh
-blood build --dev bterm.main -o /tmp/bterm
+bdc build --dev bterm.main -o /tmp/bterm
 /tmp/bterm
 /tmp/bterm --demo
 /tmp/bterm --dir ~/code --dark
@@ -41,7 +41,7 @@ blood build --dev bterm.main -o /tmp/bterm
 - `--cmd <command>` — Run a non-empty shell command instead of the default/login shell (empty exits `2`)
 - `--dir <path>` — Start the shell in the given working directory
 - `--config <path>` — Load and save TOML configuration at `<path>` (interactive and `--demo`; ignored by `--ws` and non-demo `--screenshot`)
-- `--dark` / `--light` — Override the configured theme with Blood Dark or Blood Light
+- `--dark` / `--light` — Override the configured theme with Bloody Dark or Bloody Light
 - `--cols <n>` / `--rows <n>` — Target column/row count (default `100`x`30`; interactive windows resize after font measurement)
 - `--screenshot <path>` — Render one headless 2x PNG and exit
 - `--headless-mode <m>` — Initial view for `--demo --screenshot`: `terminal`, `settings`, `palette`, or `splits`
@@ -52,20 +52,20 @@ blood build --dev bterm.main -o /tmp/bterm
 
 | File | Prefix | Role |
 |---|---|---|
-| `args.blood` | `dm_` | Pure CLI parser, `VERSION`, `--auth-env` validator/resolver, and local-reveal/shell helpers |
-| `notif.blood` | `dm_` | Pure chunked `OSC 99` notification reassembly buffer |
-| `themes.blood` | `bt_` | Pure 42-theme catalog and `light:`/`dark:` resolver |
-| `layout.blood` | `ly_` | Pure arena-backed split-tree and tab workspace state machine keyed by stable IDs |
-| `config.blood` | `cfg_` | Pure TOML config parser, comment-preserving editor, renderer, and Ghostty importer |
-| `config_io.blood` | `cio_` | Filesystem persistence, atomic writes, change-polling reload, and Ghostty config discovery |
-| `redact.blood` | `dm_` | Auth-header zeroization, stdio helpers, URL redaction, and HTTP/WS error formatting |
-| `keymap.blood` | `km_` | Platform default bindings, user overrides, `HostEvent` matching, macOS hotkey mapping, and command-palette index/filter |
-| `cli_cmds.blood` | `bt_` / `cli_` | Pure Ghostty-style `+` CLI info command parser and formatters (pending wiring into `args.blood`/`main.blood`) |
-| `transport.blood` | `dm_` / `bt_` | Local PTY / remote WebSocket transport lifecycle, `OSC 7` CWD decoding, and shell-integration setup |
-| `chrome.blood` | `bt_` / `ch_` | Pure declarative window chrome, tab bar, split view, command palette, settings modal, toasts, and confirm dialog |
-| `inspector.blood` | `bt_insp_` | Pure Terminal Inspector snapshot model and overlay drawer (pending wiring into `main.blood`) |
-| `worker.blood` | `dm_` / `bt_` | Single-pane threaded PTY worker (`dm_local_worker`) and multiplexed multi-pane PTY worker (`bt_mux_worker_main`) |
-| `main.blood` | `dm_` / `bt_` | `bterm.main` entry point, multi-window/tab/split app host (`bt_run_app`), and single-pane host (`dm_run_single`) |
+| `args.bd` | `dm_` | Pure CLI parser, `VERSION`, `--auth-env` validator/resolver, and local-reveal/shell helpers |
+| `notif.bd` | `dm_` | Pure chunked `OSC 99` notification reassembly buffer |
+| `themes.bd` | `bt_` | Pure 42-theme catalog and `light:`/`dark:` resolver |
+| `layout.bd` | `ly_` | Pure arena-backed split-tree and tab workspace state machine keyed by stable IDs |
+| `config.bd` | `cfg_` | Pure TOML config parser, comment-preserving editor, renderer, and Ghostty importer |
+| `config_io.bd` | `cio_` | Filesystem persistence, atomic writes, change-polling reload, and Ghostty config discovery |
+| `redact.bd` | `dm_` | Auth-header zeroization, stdio helpers, URL redaction, and HTTP/WS error formatting |
+| `keymap.bd` | `km_` | Platform default bindings, user overrides, `HostEvent` matching, macOS hotkey mapping, and command-palette index/filter |
+| `cli_cmds.bd` | `bt_` / `cli_` | Pure Ghostty-style `+` CLI info command parser and formatters (pending wiring into `args.bd`/`main.bd`) |
+| `transport.bd` | `dm_` / `bt_` | Local PTY / remote WebSocket transport lifecycle, `OSC 7` CWD decoding, and shell-integration setup |
+| `chrome.bd` | `bt_` / `ch_` | Pure declarative window chrome, tab bar, split view, command palette, settings modal, toasts, and confirm dialog |
+| `inspector.bd` | `bt_insp_` | Pure Terminal Inspector snapshot model and overlay drawer (pending wiring into `main.bd`) |
+| `worker.bd` | `dm_` / `bt_` | Single-pane threaded PTY worker (`dm_local_worker`) and multiplexed multi-pane PTY worker (`bt_mux_worker_main`) |
+| `main.bd` | `dm_` / `bt_` | `bterm.main` entry point, multi-window/tab/split app host (`bt_run_app`), and single-pane host (`dm_run_single`) |
 
 ## Notes & limitations
 

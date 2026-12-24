@@ -1,6 +1,6 @@
 # fuzzy
 
-A scored Smith-Waterman fuzzy matcher and ranker for pickers, in pure Blood: no capabilities, no FFI,
+A scored Smith-Waterman fuzzy matcher and ranker for pickers, in pure Bloody: no capabilities, no FFI,
 no `unsafe`, and no allocation per candidate once a `Matcher` is warm.
 
 ## Quick start
@@ -57,4 +57,4 @@ Trailing `$` strips from multi-byte terms before quote checks; paired quotes sel
   favor boundaries, consecutive matches and anchors; gaps and case folds penalize; nothing before
   the first match is charged.
 
-Run tests with `blood test pkg/fuzzy/`. Picker: [`apps/bfzf`](../../apps/bfzf/README.md).
+Run tests with `bdc test pkg/fuzzy/`. Picker: [`apps/bfzf`](../../apps/bfzf/README.md).

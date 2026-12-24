@@ -1,13 +1,13 @@
 # ui.android
 
-Pure-Blood Android surface driver (`namespace ui.android`; `caps: []`) pairing `ui.Scene<Msg>` and `ui.Window` with the C23 `AndroidApp.h` ABI contract for `ANativeActivity` hosts. Mirrors `pkg/ui/ios/surface.blood`. The app links its Blood code and the C23 host into one `NativeActivity` `cdylib`.
+Pure-Bloody Android surface driver (`namespace ui.android`; `caps: []`) pairing `ui.Scene<Msg>` and `ui.Window` with the C23 `AndroidApp.h` ABI contract for `ANativeActivity` hosts. Mirrors `pkg/ui/ios/surface.bd`. The app links its Bloody code and the C23 host into one `NativeActivity` `cdylib`.
 
 ## Files
 
-- `package.blood` — package manifest (no `ffi:` block; depends on `ui` and `ui.tokens`)
-- `android.blood` — `Surface<Msg>`, `Insets`, `route`, `cancel`, `visible`, `frame`, and `requests`
-- `AndroidApp.h` — C23 ABI contract exported by a Blood app `cdylib` (opaque generational handles, wire event kinds, request bits, and trap helpers)
-- `android_tests.blood` — pure unit tests
+- `package.bd` — package manifest (no `ffi:` block; depends on `ui` and `ui.tokens`)
+- `android.bd` — `Surface<Msg>`, `Insets`, `route`, `cancel`, `visible`, `frame`, and `requests`
+- `AndroidApp.h` — C23 ABI contract exported by a Bloody app `cdylib` (opaque generational handles, wire event kinds, request bits, and trap helpers)
+- `android_tests.bd` — pure unit tests
 - `host/android_renderer.h` — pluggable C23 renderer vtable (`BloodAndroidRendererOps`) and `blood_android_set_renderer_ops` registration hook (defaults to an inert headless fallback when unset)
 - `host/native_activity.c` — C23 `ANativeActivity` host shell (`ALooper`, `AInputQueue`, `AChoreographer`, soft keyboard toggles, Back, instance-state snapshot round-trip, and handle-keyed synchronous `WindowHost` ABI bridge)
 - `host/bootstrap_android.c` — opt-in `__attribute__((constructor))` translation unit that auto-registers `blood_android_vulkan_renderer_ops()` during `dlopen` for zero-Java `android:hasCode="false"` `NativeActivity` APKs (list it in `c_sources` so `.init_array` is retained; omit for headless or custom registration)
@@ -40,7 +40,7 @@ In the Activity's `onCreate`:
 ```java
 System.loadLibrary("app");
 BloodView view = new BloodView(this);
-view.setId(R.id.blood); // stable across recreation so Android restores the snapshot
+view.setId(R.id.bd); // stable across recreation so Android restores the snapshot
 view.setDarkStatusBarIcons(true);
 setContentView(view);
 ```
@@ -94,7 +94,7 @@ before routing common window events.
 
 For a control such as a selection handle, return `ui.android.REQ_CAPTURE`
 with the reply to `EV_DOWN` on the handle. Every move, including vertical
-motion below touch slop, goes to Blood until release or cancellation. Leave
+motion below touch slop, goes to Bloody until release or cancellation. Leave
 the bit clear elsewhere so the enclosing list can scroll.
 
 `Surface.requests` reports an active `View.on_drag` gesture (such as `ui.kit.slider`) in `REQ_DRAGGING` (`BLOOD_ANDROID_REQ_DRAGGING`). When that bit is set on press, sideways movement past touch slop stays with the control as `EV_MOVE` / `EV_UP`, while vertical movement still scrolls the enclosing list. Touch-down on a plain text field defers focus until release so starting a scroll on a field never focuses it or opens the soft keyboard.
@@ -137,14 +137,14 @@ normal system style for NULL. The host owns the reference across surface changes
 
 ## Native host (C23)
 
-An Android `NativeActivity` APK loads one shared library. Compile the C host into the same `cdylib` as the Blood app. `ui.android` calls the `ui.WindowHost` functions implemented by `native_activity.c`, so linking the host separately fails with undefined `blood_ui_*` symbols.
+An Android `NativeActivity` APK loads one shared library. Compile the C host into the same `cdylib` as the Bloody app. `ui.android` calls the `ui.WindowHost` functions implemented by `native_activity.c`, so linking the host separately fails with undefined `blood_ui_*` symbols.
 
 Manifest native paths cannot leave the app package. Copy `pkg/ui/android/AndroidApp.h` and `pkg/ui/android/host/` into an `android/` directory, copy `pkg/ui/ui_host_abi.h`, `pkg/ui/ui_host_abi_gen.h`, `pkg/ui/ui_clips.h`, and `pkg/ui/ui_icons.h` into the package root, and copy `pkg/ui/mac/ui_types.h` into `mac/`:
 
 ```text
 myapp/
-├── package.blood
-├── main.blood
+├── package.bd
+├── main.bd
 ├── ui_host_abi.h
 ├── ui_host_abi_gen.h
 ├── ui_clips.h
@@ -156,7 +156,7 @@ myapp/
     └── host/
 ```
 
-The app's `package.blood` lists all six host sources and grants the `ui` callback used for live relayout. `include_dirs` lets additional C or JNI sources include `AndroidApp.h` directly:
+The app's `package.bd` lists all six host sources and grants the `ui` callback used for live relayout. `include_dirs` lets additional C or JNI sources include `AndroidApp.h` directly:
 
 ```blood
 Package {
@@ -165,11 +165,11 @@ Package {
     deps: [
         Dep {
             name: "ui"
-            source: .Blood
+            source: .Bloody
             allow_ffi: true
             allow_callbacks: ["blood_ui_live_relayout_cb"]
         },
-        Dep { name: "ui.android", source: .Blood, allow_ffi: true },
+        Dep { name: "ui.android", source: .Bloody, allow_ffi: true },
     ]
     ffi: Ffi {
         symbols: [
@@ -195,12 +195,12 @@ Package {
 }
 ```
 
-`main.blood` defines the four `AndroidApp.h` functions with `@export`: `blood_android_open`, `blood_android_close`, `blood_android_event`, and `blood_android_snapshot`. The `ffi.symbols` list declares those exports.
+`main.bd` defines the four `AndroidApp.h` functions with `@export`: `blood_android_open`, `blood_android_close`, `blood_android_event`, and `blood_android_snapshot`. The `ffi.symbols` list declares those exports.
 
 Build the complete library with the Android NDK configured (`ANDROID_NDK_HOME`, `ANDROID_NDK_ROOT`, or `NDK_HOME`):
 
 ```sh
-blood build myapp.main --emit cdylib --target android-arm64 -o libapp.so
+bdc build myapp.main --emit cdylib --target android-arm64 -o libapp.so
 llvm-nm -D --defined-only libapp.so
 ```
 
@@ -216,8 +216,8 @@ The dynamic symbol table contains `ANativeActivity_onCreate`. Android `cdylib`s 
 clang -std=c23 -Wall -Wextra -Werror -x c-header -fsyntax-only pkg/ui/android/AndroidApp.h
 CC="/path/to/ndk/toolchains/llvm/prebuilt/<host-tag>/bin/aarch64-linux-android28-clang"
 "$CC" -std=c23 -Wall -Wextra -Werror -x c-header -fsyntax-only -I pkg/ui pkg/ui/android/host/android_renderer.h
-blood check pkg/ui/android/
-blood test pkg/ui/android/
+bdc check pkg/ui/android/
+bdc test pkg/ui/android/
 ```
 
 ## Native text fields

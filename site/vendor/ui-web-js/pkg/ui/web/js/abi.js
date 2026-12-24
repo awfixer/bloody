@@ -1,6 +1,6 @@
 // Single JS definition of the `pkg/ui/web` + `pkg/ui` wire contract.
-// Verified directly against `pkg/ui/mac/ui_types.h`, `pkg/ui/*.blood`,
-// `pkg/ui/linux/shaders.wgsl.inc`, and `pkg/ui/web/surface.blood` by `abi_check.js`.
+// Verified directly against `pkg/ui/mac/ui_types.h`, `pkg/ui/*.bd`,
+// `pkg/ui/linux/shaders.wgsl.inc`, and `pkg/ui/web/surface.bd` by `abi_check.js`.
 
 export const ABI_VERSION = 2
 export const HEADER_WORDS = 32

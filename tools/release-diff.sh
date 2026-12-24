@@ -53,7 +53,7 @@ if [ "$bdev_set" = 1 ] && [ -z "$bdev" ]; then
 fi
 
 repo=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd) || die "cannot resolve repository root"
-vfile=$repo/compiler/ir/version.blood
+vfile=$repo/compiler/ir/version.bd
 [ -f "$vfile" ] || die "missing $vfile"
 blood_ver_part() {
     awk -v part="$1" '
@@ -82,14 +82,14 @@ if [ -z "$bdev" ]; then
     if [ -n "${BLOOD_DEV:-}" ]; then
         bdev=$BLOOD_DEV
     else
-        bdev=blood-dev
+        bdev=bdc-dev
     fi
 fi
 case $bdev in
     */*) ;;
     *) bdev=$(command -v "$bdev" 2>/dev/null) || bdev= ;;
 esac
-[ -n "$bdev" ] && [ -f "$bdev" ] && [ -x "$bdev" ] || die "no blood-dev binary: pass --bdev BIN, set BLOOD_DEV, or put blood-dev on PATH"
+[ -n "$bdev" ] && [ -f "$bdev" ] && [ -x "$bdev" ] || die "no bdc-dev binary: pass --bdev BIN, set BLOOD_DEV, or put bdc-dev on PATH"
 
 work=
 created_out=0

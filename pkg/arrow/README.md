@@ -1,6 +1,6 @@
 # arrow
 
-Pure-Blood, zero-`unsafe` Apache Arrow columnar arrays, validity bitmaps, zero-copy slicing,
+Pure-Bloody, zero-`unsafe` Apache Arrow columnar arrays, validity bitmaps, zero-copy slicing,
 schemas, record batches, SIMD/SWAR compute kernels, and interoperable Arrow IPC (Streaming and
 Random-Access File / Feather v2 formats, with optional `LZ4_FRAME` and `ZSTD` body compression).
 No capabilities required, no FFI (`caps: []`).

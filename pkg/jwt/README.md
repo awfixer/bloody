@@ -1,9 +1,9 @@
 # jwt
 
 > [!WARNING]
-> **The Blood `pkg/jwt` package is early pre-alpha and unaudited. Do not use it in production.** APIs will change.
+> **The Bloody `pkg/jwt` package is early pre-alpha and unaudited. Do not use it in production.** APIs will change.
 
-JSON Web Token (JWT / JWS) signing and defensive verification in pure Blood (`caps: []`, zero FFI,
+JSON Web Token (JWT / JWS) signing and defensive verification in pure Bloody (`caps: []`, zero FFI,
 zero `unsafe`), built directly on `std.crypto`, `std.enc`, and `std.json`.
 
 Implements **RFC 7519** (JWT), **RFC 7515** (JWS Compact Serialization), **RFC 7518 §3.2**
@@ -43,7 +43,7 @@ Practices).
 - Remote key fetching (`jku`/`x5u`/JWKS HTTP) or trusting embedded header keys (`jwk`/`x5c`) —
   `caps: []` guarantees zero network or ambient I/O access; callers always supply a `VerifyingKey`.
 - Nested JWTs (`cty: "JWT"`) are not automatically unwrapped; callers inspect `header.cty`.
-- Pre-1.0 pure-Blood cryptography (`std.crypto`) has not yet been independently audited.
+- Pre-1.0 pure-Bloody cryptography (`std.crypto`) has not yet been independently audited.
 
 ## Security Properties (RFC 8725)
 
@@ -153,8 +153,8 @@ let verified = jwt.verify_typed<SessionClaims>(token, vk, policy)?
 ## Verification
 
 ```sh
-blood check pkg/jwt/
-blood test pkg/jwt/
-blood test --release pkg/jwt/
-blood lint pkg/jwt/
+bdc check pkg/jwt/
+bdc test pkg/jwt/
+bdc test --release pkg/jwt/
+bdc lint pkg/jwt/
 ```

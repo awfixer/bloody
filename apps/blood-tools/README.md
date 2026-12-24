@@ -1,8 +1,8 @@
 # blood-tools
 
-Adoption switcher for the Blood CLI suite (`bgrep`, `bfd`, `bdu`, `bjq`, `bawk`). Installs safe
+Adoption switcher for the Bloody CLI suite (`bgrep`, `bfd`, `bdu`, `bjq`, `bawk`). Installs safe
 `PATH` shims or interactive shell aliases so everyday Unix commands (`rg`, `fd`, `du`, `jq`, `awk`)
-route to their Blood replacements with automatic fallback (`0` `unsafe`).
+route to their Bloody replacements with automatic fallback (`0` `unsafe`).
 
 ## Why `PATH` shims work for coding agents
 
@@ -12,7 +12,7 @@ through `PATH`.
 
 `blood-tools shim` writes tiny POSIX `/bin/sh` wrappers into `~/.blood/shims`. Once that directory
 sits first on `PATH`, every agent tool call (`rg`, `fd`, `du`, and optionally `jq` and `awk`) uses
-the Blood drop-in automatically with zero system-prompt instructions.
+the Bloody drop-in automatically with zero system-prompt instructions.
 
 ## Quick start
 
@@ -38,7 +38,7 @@ blood-tools shim --all
 
 ## Tool registry
 
-| Standard | Blood drop-in | Tier | Default in `shim` / `init` |
+| Standard | Bloody drop-in | Tier | Default in `shim` / `init` |
 |---|---|---|---|
 | `rg` | `bgrep` | `ready` | yes |
 | `fd` | `bfd` | `ready` | yes |
@@ -54,7 +54,7 @@ Writes executable POSIX `/bin/sh` shims into `DIR` (default: `$BLOOD_SHIM_DIR`, 
 `$HOME/.blood/shims`).
 
 - With no tool arguments and no `--all`, installs the `ready` set (`rg`, `fd`, `du`).
-- Pass tool names (either standard names like `rg jq` or Blood names like `bgrep bjq`) to install a
+- Pass tool names (either standard names like `rg jq` or Bloody names like `bgrep bjq`) to install a
   specific subset, or `--all` for all five tools.
 - Refuses to overwrite any existing file or symlink that is not a `blood-tools` shim. Shim checks
   open the target once with `O_NONBLOCK | O_NOFOLLOW` (`O_NOFOLLOW` applies to the final path
@@ -108,13 +108,13 @@ tool names (or `--all`), removes every `blood-tools` shim in `DIR`.
 
 ### `blood-tools status [--json] [--dir DIR] [--log FILE]`
 
-Reports which Blood binaries are installed on `PATH`, which shims are active in `DIR`, and how many
+Reports which Bloody binaries are installed on `PATH`, which shims are active in `DIR`, and how many
 times each shim has fallen back according to `FILE`. Pass `--json` for machine-readable RFC 8259
 JSON output.
 
 ### `blood-tools init <zsh|bash|fish> [--only rg,fd,du] [--all]`
 
-Prints an interactive-only shell snippet that aliases installed Blood tools without modifying disk:
+Prints an interactive-only shell snippet that aliases installed Bloody tools without modifying disk:
 
 ```sh
 eval "$(blood-tools init zsh)"
@@ -126,38 +126,38 @@ want coding agents and subprocesses to pick them up.
 ## Fallback & bypass guarantees
 
 - **Missing-binary and pre-I/O fallback:** When a shim runs with fallback enabled (the default), if
-  the Blood binary is not installed yet it records `reason=missing` to the fallback log and `exec`s
-  the next real upstream binary on `PATH` with the original arguments. If the Blood binary runs and
+  the Bloody binary is not installed yet it records `reason=missing` to the fallback log and `exec`s
+  the next real upstream binary on `PATH` with the original arguments. If the Bloody binary runs and
   exits `2` (for example on an unsupported CLI flag), the shim falls back only when stdout is still
   empty and stdin is known untouched (`/dev/null`, an empty regular file rechecked before fallback,
   or on Linux a regular file whose `/proc/self/fdinfo/0` offset did not advance; mutable files
   appended concurrently are not snapshotted). TTYs are treated as non-seekable alongside
   pipes/FIFOs/sockets, so interactive runs and invocations reading from non-seekable stdin or an
-  untrackable non-empty file `exec` the Blood tool directly (preserving `isatty(1)` and never
+  untrackable non-empty file `exec` the Bloody tool directly (preserving `isatty(1)` and never
   replaying consumed input). Mid-run exit `2` errors after stdout output or stdin consumption also
-  keep the Blood tool's output, stderr, and exit code without replaying. (As a standalone POSIX `/bin/sh` wrapper, the shim cannot observe
+  keep the Bloody tool's output, stderr, and exit code without replaying. (As a standalone POSIX `/bin/sh` wrapper, the shim cannot observe
   arbitrary filesystem side effects such as `awk` output redirections.)
 - **`jq` also falls back on pre-I/O exit 3:** `bjq` answers a missing builtin or a filter it cannot
   compile with `3`, so the `jq` shim applies the same pre-I/O fallback gate to `3` and logs
-  `reason=exit3`. Every other shim keeps `3` as the Blood tool's own answer, exactly like a
+  `reason=exit3`. Every other shim keeps `3` as the Bloody tool's own answer, exactly like a
   no-match.
-- **Streaming stdout probe & no leaked Blood stderr:** With fallback enabled and an eligible stdin,
+- **Streaming stdout probe & no leaked Bloody stderr:** With fallback enabled and an eligible stdin,
   the shim probes stdout through a one-byte pipe (`dd bs=1 count=1` followed by `exec cat`), so
   output streams live without buffering to disk while recording whether byte-0 EOF was reached
-  (even a single NUL byte blocks replay; note `isatty(1)` is false on that guarded Blood run when
+  (even a single NUL byte blocks replay; note `isatty(1)` is false on that guarded Bloody run when
   stdin is `/dev/null` or a tracked file, whereas TTY stdin `exec`s directly; use `init` or
   `--no-fallback` to always preserve a direct TTY). Any stdout probe or `cat` write failure (such as
-  `ENOSPC` on `/dev/full`) blocks fallback and exits nonzero when the Blood tool exited `0`.
+  `ENOSPC` on `/dev/full`) blocks fallback and exits nonzero when the Bloody tool exited `0`.
   Stderr is parked in a private temporary directory
-  (removed on every path and signal trap): a run the real tool ends up answering drops Blood's
+  (removed on every path and signal trap): a run the real tool ends up answering drops Bloody's
   diagnostics, and any run that does not fall back replays stderr verbatim. Where the guard
   directory or required helpers (`mktemp`, `dd`, `cat`, `rm`) are unavailable, the shim fails
-  closed and `exec`s the Blood tool directly without risking replay, and any fallback log line it
+  closed and `exec`s the Bloody tool directly without risking replay, and any fallback log line it
   cannot write stays silent.
 - **No-match exit 1 is preserved:** Normal non-zero outcomes such as `rg` no-match (`1`), `fd -q`
   no-match (`1`), `jq -e` false (`1`), or `awk` `exit 1` (`1`) are returned as-is and never retried.
 - **Instant bypass (`BLOOD_SHIM_OFF=1`):** Setting `BLOOD_SHIM_OFF=1` in the environment skips every
-  Blood tool and `exec`s the upstream command directly.
+  Bloody tool and `exec`s the upstream command directly.
 - **Loop-proof `PATH` search:** Every shim skips its own directory, its own inode (`-ef`), and any
   other file carrying the `# blood-tools-shim` header on line 2, so duplicate shim directories on
   `PATH` can never infinite-loop.

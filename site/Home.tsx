@@ -30,7 +30,7 @@ const starts = {
   terminal: `curl -fsSLO ${repo}/raw/HEAD/tools/install/install.sh &&
   sh install.sh
 export PATH="$HOME/.blood/bin:$PATH"
-blood new hello && cd hello && blood test && blood run`,
+bdc new hello && cd hello && bdc test && bdc run`,
 }
 // The number is centered, so a longer one moves its right edge. The edge rides the digits' spring.
 function Speed({times}: {times:number}) {
@@ -108,7 +108,7 @@ function Header(){
 type Suite = "grep" | "tools" | "json" | "compression" | "numbers" | "images" | "size"
 type Row = (typeof results)[Suite]["rows"][number]
 type Value = {n:number, d:number, suffix:string}
-const isWin = (r: Row) => !r.tie && r.blood < r.rival
+const isWin = (r: Row) => !r.tie && r.bd < r.rival
 const time = (ms: number): Value => ms<10 ? {n:ms,d:2,suffix:" ms"} : ms<1000 ? {n:ms,d:1,suffix:" ms"} : {n:ms/1000,d:2,suffix:" s"}
 const bytes = (n: number): Value => n<1e6 ? {n:n/1000,d:0,suffix:" kB"} : {n:n/1e6,d:1,suffix:" MB"}
 const suites: {id:Suite, tab:string, rival:string, rows:string, headline:number, text:string}[] = [
@@ -142,7 +142,7 @@ function Benchmarks(){
   const lead = (s: typeof suite) => {
     const r = results[s.id].rows[s.headline]
     if (!r || !isWin(r)) throw new Error(`Headline is not a win: ${s.id}`)
-    return r.rival/r.blood
+    return r.rival/r.bd
   }
   const bars = rows.map(({label,blood,rival})=>({
     label, frac:blood/rival, gain:word(rival/blood,size), bloodVal:show(blood), rivalVal:show(rival),

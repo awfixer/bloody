@@ -276,7 +276,7 @@ stage publicdoc bgrep-v3
 pack "publicdoc/$asset" publicdoc --owner=0 --group=0
 
 # The leak allowlist: Linuxbrew's own root is the one allowed prefix (mirrored by
-# RELEASE_BREW_ROOT in apps/bdev/release_check.blood), so a README naming a path under it
+# RELEASE_BREW_ROOT in apps/bdev/release_check.bd), so a README naming a path under it
 # must pass. Every other /home/<user> path must still fail closed, so a near miss
 # (/home/linuxbrewx) and a generic build host (/home/builder) get their own fixtures.
 # Assembled from pieces so this file carries no host path of its own.
@@ -309,19 +309,19 @@ users_root_lo=$(printf '%s' '/us''ers')
 stage nestedok bgrep-v3
 {
     printf '# bgrep\n'
-    printf 'See compiler/llvm%s/dest.blood:172 and pkg/api%s/list.blood.\n' "$home_root" "$users_root_lo"
-    printf 'Also ./compiler/llvm%s/dest.blood, pkg/API%s/x.blood, pkg/foo-1.0_bar%s/mod.blood, pkg/foo.d%s/mod.blood.\n' "$home_root" "$users_root" "$home_root" "$home_root"
-    printf 'Also pkg/var%s/mod.blood, pkg/a%s/list.blood, a%s/list.blood, foo/mnt/c%s/alice.\n' "$home_root" "$users_root_lo" "$users_root_lo" "$users_root"
+    printf 'See compiler/llvm%s/dest.bd:172 and pkg/api%s/list.bd.\n' "$home_root" "$users_root_lo"
+    printf 'Also ./compiler/llvm%s/dest.bd, pkg/API%s/x.bd, pkg/foo-1.0_bar%s/mod.bd, pkg/foo.d%s/mod.bd.\n' "$home_root" "$users_root" "$home_root" "$home_root"
+    printf 'Also pkg/var%s/mod.bd, pkg/a%s/list.bd, a%s/list.bd, foo/mnt/c%s/alice.\n' "$home_root" "$users_root_lo" "$users_root_lo" "$users_root"
     printf 'Flags: -L%s/lib\n' "$brew_root"
-    printf 'Also pkg/usr%s/mod.blood and pkg/export%s/mod.blood.\n' "$home_root" "$home_root"
-    printf 'Repo URL: https://github.com/%s/blood%s/dest.blood -I%s/blood%s/dest.blood file://%s/blood%s/dest.blood\n' "$org" "$home_root" "$org" "$home_root" "$org" "$home_root"
+    printf 'Also pkg/usr%s/mod.bd and pkg/export%s/mod.bd.\n' "$home_root" "$home_root"
+    printf 'Repo URL: https://github.com/%s/blood%s/dest.bd -I%s/blood%s/dest.bd file://%s/blood%s/dest.bd\n' "$org" "$home_root" "$org" "$home_root" "$org" "$home_root"
 } > nestedok/README.md
 pack "nestedok/$asset" nestedok --owner=0 --group=0
 
 stage nestedplus bgrep-v3
 {
     printf '# bgrep\n'
-    printf 'compiler/llvm%s/dest.blood:172 %s/builder/bin\n' "$home_root" "$home_root"
+    printf 'compiler/llvm%s/dest.bd:172 %s/builder/bin\n' "$home_root" "$home_root"
 } > nestedplus/README.md
 pack "nestedplus/$asset" nestedplus --owner=0 --group=0
 
@@ -514,7 +514,7 @@ stage brewglue bgrep-v3
 } > brewglue/README.md
 pack "brewglue/$asset" brewglue --owner=0 --group=0
 
-printf '#include <stdio.h>\nint main(void) { puts("compiler/llvm%s/dest.blood:172"); return 0; }\n' "$home_root" > nestedbin.c
+printf '#include <stdio.h>\nint main(void) { puts("compiler/llvm%s/dest.bd:172"); return 0; }\n' "$home_root" > nestedbin.c
 gcc -O2 -march=x86-64-v3 -Wl,-z,x86-64-v3 -Wl,-z,nopack-relative-relocs nestedbin.c -o bgrep-nested || exit 2
 stage nestedbin bgrep-nested
 pack "nestedbin/$asset" nestedbin --owner=0 --group=0
@@ -556,19 +556,19 @@ stage_named btoolsleak bgrep-v3 blood-tools
 } > btoolsleak/README.md
 pack_named "btoolsleak/blood-tools-0.2.0-linux-x86_64.tar.gz" btoolsleak blood-tools
 
-# POSIX compiler tarballs must ship both blood and blood-dev at the archive root, and both must
+# POSIX compiler tarballs must ship both blood and bdc-dev at the archive root, and both must
 # satisfy every manifest, ELF, GLIBC and leak check.
 compiler_tar=blood-0.0.0-linux-x86_64.tar.gz
 printf '#include <stdio.h>\nint main(void) { puts("%s"); return 0; }\n' "$repo_private" > leaky.c
 gcc -O2 -march=x86-64-v3 -Wl,-z,x86-64-v3 -Wl,-z,nopack-relative-relocs leaky.c -o bgrep-leaky || exit 2
-stage_compiler() { # dir, blood-bin, blood-dev-bin
+stage_compiler() { # dir, blood-bin, bdc-dev-bin
     mkdir -p "$1"
     cp "$2" "$1/blood"
-    cp "$3" "$1/blood-dev"
+    cp "$3" "$1/bdc-dev"
     cp LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE "$1/"
 }
 pack_compiler() { # asset path under $work, dir
-    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" blood blood-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" blood bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 }
 stage_compiler compgood bgrep-v3 bgrep-v3
 chmod 0444 compgood/LICENSE compgood/README.md compgood/NOTICE
@@ -577,11 +577,11 @@ stage_named compnobdev bgrep-v3 blood
 pack_named "compnobdev/$compiler_tar" compnobdev blood
 mkdir -p compnestbdev/bin
 cp bgrep-v3 compnestbdev/blood
-cp bgrep-v3 compnestbdev/bin/blood-dev
+cp bgrep-v3 compnestbdev/bin/bdc-dev
 cp LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE compnestbdev/
-( cd compnestbdev && tar --numeric-owner --owner=0 --group=0 -czf "$work/compnestbdev/$compiler_tar" blood bin/blood-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+( cd compnestbdev && tar --numeric-owner --owner=0 --group=0 -czf "$work/compnestbdev/$compiler_tar" blood bin/bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 stage_compiler compnoexec bgrep-v3 bgrep-v3
-chmod 0644 compnoexec/blood-dev
+chmod 0644 compnoexec/bdc-dev
 pack_compiler "compnoexec/$compiler_tar" compnoexec
 stage_compiler comprelrbdev bgrep-v3 bgrep-relr
 pack_compiler "comprelrbdev/$compiler_tar" comprelrbdev
@@ -602,7 +602,7 @@ stage_compiler_store() { # dir
     find "$1/std-store" -type f -exec chmod 0644 {} +
 }
 pack_compiler_store() { # asset path under $work, dir
-    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" blood blood-dev std-store LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" blood bdc-dev std-store LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 }
 stage_compiler_store compstore
 pack_compiler_store "compstore/$compiler_tar" compstore
@@ -615,7 +615,7 @@ pack_compiler_store "compstoregw/$compiler_tar" compstoregw
 stage_compiler_store compstorenest
 mkdir -p compstorenest/lib
 mv compstorenest/std-store compstorenest/lib/std-store
-( cd compstorenest && tar --numeric-owner --owner=0 --group=0 -czf "$work/compstorenest/$compiler_tar" blood blood-dev lib LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+( cd compstorenest && tar --numeric-owner --owner=0 --group=0 -czf "$work/compstorenest/$compiler_tar" blood bdc-dev lib LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 
 # Compiler version pins and share/ text assets.
 version_asset=blood-0.0.2-linux-x86_64.tar.gz
@@ -624,7 +624,7 @@ stage_compiler_share() {
     mkdir -p "$1/share/skill"
 }
 pack_compiler_share() {
-    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" blood blood-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
+    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" blood bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
 }
 stage_compiler_share shsigleak
 printf '# Blood\n' > shsigleak/README.md
@@ -632,7 +632,7 @@ printf 'Source: %s\n' "$repo_private" > shsigleak/share/skill/std.sig
 pack_compiler_share "shsigleak/$version_asset" shsigleak
 stage_compiler_share shbloodleak
 printf '# Blood\n' > shbloodleak/README.md
-printf 'Built at %s/work\n' "$home_dir" > shbloodleak/share/skill/ex.blood
+printf 'Built at %s/work\n' "$home_dir" > shbloodleak/share/skill/ex.bd
 pack_compiler_share "shbloodleak/$version_asset" shbloodleak
 stage_compiler_share verreadme
 printf 'ver=0.0.1\n' > verreadme/README.md
@@ -662,13 +662,13 @@ pack_compiler_share "verdir/$version_asset" verdir
 stage_compiler_share verdup
 printf 'ver=0.0.2\n' > verdup/README.md
 printf 'fn std.ok() -> u8\n' > verdup/share/skill/std.sig
-( cd verdup && tar --numeric-owner --owner=0 --group=0 -czf "$work/verdup/$version_asset" blood blood-dev LICENSE README.md ./README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
+( cd verdup && tar --numeric-owner --owner=0 --group=0 -czf "$work/verdup/$version_asset" blood bdc-dev LICENSE README.md ./README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
 stage_compiler_share vernorm
 printf 'ver=0.0.2\n' > vernorm/README.md
 printf '  ver=0.0.2\n' > vernorm/share/skill/SKILL.md
 printf '0.0.2\n' > vernorm/share/skill/.version
 printf 'fn std.ok() -> u8\n' > vernorm/share/skill/std.sig
-( cd vernorm && tar --numeric-owner --owner=0 --group=0 -czf "$work/vernorm/$version_asset" blood blood-dev LICENSE ././README.md THIRD-PARTY-NOTICES.md NOTICE share/skill/SKILL.md share/./skill/.version ././share/skill/std.sig 2>/dev/null )
+( cd vernorm && tar --numeric-owner --owner=0 --group=0 -czf "$work/vernorm/$version_asset" blood bdc-dev LICENSE ././README.md THIRD-PARTY-NOTICES.md NOTICE share/skill/SKILL.md share/./skill/.version ././share/skill/std.sig 2>/dev/null )
 stage_compiler_share versymlink
 printf 'ver=0.0.2\n' > versymlink/README.md
 printf '0.0.2\nSYMLINK_TARGET_SECRET\n' > versymlink/share/skill/secret.txt
@@ -702,7 +702,7 @@ stage_compiler_share vertok
 printf 'ver=0.0.2\n' > vertok/README.md
 printf 'fn std.ok() -> u8\n' > vertok/share/skill/std.sig
 mkdir -p "vertok/share/old README.md copies"
-( cd vertok && tar --numeric-owner --owner=0 --group=0 -czf "$work/vertok/$version_asset" share blood blood-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+( cd vertok && tar --numeric-owner --owner=0 --group=0 -czf "$work/vertok/$version_asset" share blood bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 stage_compiler_share verlinksib
 printf 'ver=0.0.2\n' > verlinksib/README.md
 printf 'fn std.ok() -> u8\n' > verlinksib/share/skill/std.sig
@@ -1381,7 +1381,7 @@ case " $* " in
         fi
         if [ -n "${FAKE_BDEV_GLIBC:-}" ]; then
             case " $* " in
-                */blood-dev" "*) printf '  0x0010:   Name: GLIBC_%s  Flags: none  Version: 4\n' "$FAKE_BDEV_GLIBC" ;;
+                */bdc-dev" "*) printf '  0x0010:   Name: GLIBC_%s  Flags: none  Version: 4\n' "$FAKE_BDEV_GLIBC" ;;
             esac
         else
             printf '  0x0010:   Name: GLIBC_ABI_DT_RELR  Flags: none  Version: 4\n'
@@ -1428,7 +1428,7 @@ export SILENT_READELF_N=1
 expect_fail "readelf -n failing without stderr on -baseline fails closed" "base/$baseline_asset" isa
 unset FAIL_READELF_N SILENT_READELF_N
 export FAKE_BDEV_GLIBC=2.99
-expect_fail "a compiler tarball whose blood-dev exceeds --max-glibc fails closed" "compgood/$compiler_tar" glibc --max-glibc 2.34
+expect_fail "a compiler tarball whose bdc-dev exceeds --max-glibc fails closed" "compgood/$compiler_tar" glibc --max-glibc 2.34
 unset FAKE_BDEV_GLIBC
 PATH=$saved_path
 export PATH
@@ -1500,7 +1500,7 @@ if [ "$_ffail_rc" -eq 0 ]; then
     no "the gate accepted a compiler tarball whose tar -xf failed"
 else
     case $_ffail_out in
-        *"blood-dev"*) no "a failed tar -xf kept going and named blood-dev" ;;
+        *"bdc-dev"*) no "a failed tar -xf kept going and named bdc-dev" ;;
         *)
             if printf '%s\n' "$_ffail_out" | grep -qE '^FAIL .*\[manifest\].*cannot unpack .*boom: fake tar -T failed'; then
                 ok "a failed first tar -xf fails manifest"
@@ -1512,7 +1512,7 @@ else
     esac
 fi
 _fx_count=$(grep -c -e ' -T ' "$FAKETAR_LOG" || :)
-if [ "$_fx_count" = 1 ] && grep -q -e '/x-blood ' "$FAKETAR_LOG" && ! grep -q -e 'x-blood-dev' "$FAKETAR_LOG"; then
+if [ "$_fx_count" = 1 ] && grep -q -e '/x-blood ' "$FAKETAR_LOG" && ! grep -q -e 'x-bdc-dev' "$FAKETAR_LOG"; then
     ok "a failed first tar -xf stops after one extraction"
 else
     no "a failed first tar -xf ran $_fx_count -T extraction(s) or extracted an unexpected member"
@@ -1686,7 +1686,7 @@ expect_fail_leading_dash "a nested leading-dash tar member fails manifest as lea
 expect_fail "a tar member with a space naming a private repo fails" "tarspl/$asset" leak
 expect_fail "a wildcard-named tar member naming a private repo fails" "targlob/$asset" leak
 expect_ok "a tar member with a space holding a clean doc passes" "tarsplok/$asset"
-expect_ok "a README naming the public compiler repo, the tap and blood build passes" "publicdoc/$asset"
+expect_ok "a README naming the public compiler repo, the tap and bdc build passes" "publicdoc/$asset"
 expect_fail "a README naming an unreleased tool fails" "leakdoc/$asset" leak
 expect_ok "a bdev README naming the compiler passes --name bdev" "bdevdoc/bdev-0.0.0-linux-x86_64.tar.gz" --name bdev
 expect_ok "a hyphenated blood-tools tarball resolves blood-tools without --name" "btoolsgood/blood-tools-0.2.0-linux-x86_64.tar.gz"
@@ -1725,14 +1725,14 @@ expect_fail "a README naming public repo URL followed by double-slash home path 
 expect_fail "blanking Linuxbrew root with a space keeps an adjacent home path caught" "brewglue/$asset" leak
 expect_ok "a binary embedding a nested relative home repo path passes" "nestedbin/$asset"
 expect_fail "a binary embedding an attached -I home flag fails closed" "flagbin/$asset" leak
-expect_ok "the POSIX compiler tarball has both blood and blood-dev" "compgood/$compiler_tar" --max-glibc 2.34
-expect_fail "a compiler tarball without blood-dev fails" "compnobdev/$compiler_tar" manifest
-expect_fail "a compiler tarball with blood-dev in a subdirectory fails" "compnestbdev/$compiler_tar" manifest
-expect_fail "a compiler tarball with non-executable blood-dev fails" "compnoexec/$compiler_tar" manifest
-expect_fail "a compiler tarball with DT_RELR in blood-dev fails" "comprelrbdev/$compiler_tar" relr
-expect_fail "a compiler tarball with a dynamic blood-dev lacking GLIBC version needs fails closed" "compnoverbdev/$compiler_tar" glibc
-expect_fail "a compiler tarball with blood-dev missing x86-64-v3 fails" "compbasebdev/$compiler_tar" isa
-expect_fail "a compiler tarball with a private string in blood-dev fails" "compleakbdev/$compiler_tar" leak
+expect_ok "the POSIX compiler tarball has both blood and bdc-dev" "compgood/$compiler_tar" --max-glibc 2.34
+expect_fail "a compiler tarball without bdc-dev fails" "compnobdev/$compiler_tar" manifest
+expect_fail "a compiler tarball with bdc-dev in a subdirectory fails" "compnestbdev/$compiler_tar" manifest
+expect_fail "a compiler tarball with non-executable bdc-dev fails" "compnoexec/$compiler_tar" manifest
+expect_fail "a compiler tarball with DT_RELR in bdc-dev fails" "comprelrbdev/$compiler_tar" relr
+expect_fail "a compiler tarball with a dynamic bdc-dev lacking GLIBC version needs fails closed" "compnoverbdev/$compiler_tar" glibc
+expect_fail "a compiler tarball with bdc-dev missing x86-64-v3 fails" "compbasebdev/$compiler_tar" isa
+expect_fail "a compiler tarball with a private string in bdc-dev fails" "compleakbdev/$compiler_tar" leak
 expect_ok "a compiler tarball with a 0755/0644 std-store passes" "compstore/$compiler_tar" --max-glibc 2.34
 case $(sh "$gate" --max-glibc 2.34 "compstore/$compiler_tar" 2>&1) in
     *"[store] 6/6 std-store entries are user-writable; plain rm -rf removes it"*) ok "the gate removes an unpacked 0755/0644 std-store with plain rm -rf" ;;
@@ -1742,7 +1742,7 @@ expect_fail "a compiler tarball with a read-only std-store file fails" "compstor
 expect_fail "a compiler tarball with a group-writable std-store directory fails" "compstoregw/$compiler_tar" store
 expect_fail "a compiler tarball with std-store below the archive root fails" "compstorenest/$compiler_tar" store
 expect_fail "a private reference in share/skill/std.sig fails" "shsigleak/$version_asset" leak
-expect_fail "a private reference in share/skill/ex.blood fails" "shbloodleak/$version_asset" leak
+expect_fail "a private reference in share/skill/ex.bd fails" "shbloodleak/$version_asset" leak
 expect_fail "a ver= mismatch in README.md fails" "verreadme/$version_asset" manifest
 expect_fail "a ver= mismatch in share/skill/SKILL.md fails" "verskill/$version_asset" manifest
 expect_fail "a .version mismatch fails" "verfile/$version_asset" manifest

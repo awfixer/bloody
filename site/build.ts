@@ -12,7 +12,7 @@ await cp("./wasm-bin/derived.wasm",out+"/derived.wasm")
 for(const file of ["Derived.ts","Halftone.ts","Sky.ts","Scribble.ts","Vacuum.ts","Cosmos.ts","Planets.ts","Atlas.ts","SfxVoice.ts","Click.ts","Comet.ts","Jump.ts","Dance.ts","StreamSfx.ts","BeatSfx.ts","AirlockSound.ts"])await cp(file,work+"/src/landing/"+file)
 // Keep the archived menu usable from this subdirectory.
 const landing=work+"/src/landing/"
-// Pin the web frame reader to the same pkg/ui revision as beat-ui.wasm, and extract the live Beat.blood excerpt.
+// Pin the web frame reader to the same pkg/ui revision as beat-ui.wasm, and extract the live Beat.bd excerpt.
 await cp("./vendor/ui-web-js/pkg",landing+"pkg",{recursive:true})
 const pageMono = "\"OpenMono Kinky\", \"OpenMono Kinky Fallback\", \"Open Mono\", \"IBM Plex Mono\", ui-monospace, \"SF Mono\", Menlo, monospace"
 const renderPath = landing+"pkg/ui/web/js/render.js"
@@ -21,13 +21,13 @@ const renderSrc = (await Bun.file(renderPath).text())
 await Bun.write(renderPath, renderSrc)
 const windowPath = landing+"pkg/ui/web/js/window.js"
 await Bun.write(windowPath, (await Bun.file(windowPath).text()).replace("return {\n    get dead() { return dead },", "return {\n    exports: e,\n    get dead() { return dead },"))
-const beatSrc = await Bun.file("Beat.blood").text()
+const beatSrc = await Bun.file("Beat.bd").text()
 const matchOs = beatSrc.match(/^        match s\.os \{[\s\S]+?^        \}/m)![0]
 const handler = beatSrc.match(/^pub fn on\([\s\S]+?^}/m)![0]
 const lines = (matchOs.replace(/^        /gm,"")+"\n\n"+handler)
   .replace(/^ +/gm, spaces => spaces.slice(spaces.length/2))
   .split("\n")
-for (const line of lines) if (line.length > 49) throw new Error(`Beat.blood listing line exceeds 49 chars (${line.length}): ${line}`)
+for (const line of lines) if (line.length > 49) throw new Error(`Beat.bd listing line exceeds 49 chars (${line.length}): ${line}`)
 const moduleBytes = Bun.gzipSync(await Bun.file("./wasm-bin/beat-ui.wasm").bytes(), {level:9})
 const moduleUrl = `./beat.wasm.gz?v=${Bun.hash(moduleBytes).toString(36)}`
 await Bun.write(out+"/beat.wasm.gz", moduleBytes)
@@ -94,11 +94,11 @@ await cp(work+"/public/audio",out+"/audio",{recursive:true})
 await cp(work+"/public/wasm",out+"/wasm",{recursive:true})
 await rm(out+"/wasm/blood_motion.wasm.publish.lock",{force:true})
 await Bun.write(landing+"results.json", JSON.stringify(await benchmarks(work)))
-const derived = await Bun.file("derive/examples.blood").text()
+const derived = await Bun.file("derive/examples.bd").text()
 const [_, soa, jsonExample, cli, http, extra] = derived.trim().split(/\n\n(?=@derive\()/)
 if(!soa?.includes("std.SoA") || !jsonExample?.includes("std.Json") || !cli?.includes("cli.Command") ||
    !http?.includes("http.Api") || extra) throw Error("derive examples")
-const tests = await Bun.file("derive/examples_tests.blood").text()
+const tests = await Bun.file("derive/examples_tests.bd").text()
 const samples = {soa, json:jsonExample, cli, http}
 const checks = tests.trim().split(/\n\n(?=test ")/).slice(1)
 if(checks.length!==Object.keys(samples).length)throw Error("missing derive test")
@@ -110,22 +110,22 @@ await Bun.write(landing+"derive.json", JSON.stringify(Object.fromEntries(Object.
 for(const file of ["Shrinking","Refinements","Concurrency","Incremental","examples","Orbit"])await cp(file+".blood",out+"/"+file.toLowerCase()+".blood.txt")
 await cp("llms.txt",out+"/llms.txt")
 await cp("wasm-sizes.json",out+"/wasm-sizes.json")
-const demo=await Bun.file("examples.blood").text()
+const demo=await Bun.file("examples.bd").text()
 const section=(start:string,end:string)=>{
  const from=demo.indexOf(start),to=demo.indexOf(end,from+start.length)
  if(from<0||to<0)throw Error(start)
  return demo.slice(from,to).trim()
 }
 const save=section("fn save_note","test \"save a note\"")
-const lockTest=(await Bun.file("airlock/check_tests.blood").text()).split("\n\n")[1]!.trim()
-const model=await Bun.file("airlock/model.blood").text()
-await Bun.write(out+"/airlock.blood.txt",model.slice(0,model.indexOf("fn phase("))+lockTest+"\n")
+const lockTest=(await Bun.file("airlock/check_tests.bd").text()).split("\n\n")[1]!.trim()
+const model=await Bun.file("airlock/model.bd").text()
+await Bun.write(out+"/airlock.bd.txt",model.slice(0,model.indexOf("fn phase("))+lockTest+"\n")
 const rust=(await Bun.file("comparison.rs.txt").text()).split("\n\n")
-const month=await Bun.file("Refinements.blood").text()
-const inkSource=await Bun.file("airlock/ink.blood").text()
+const month=await Bun.file("Refinements.bd").text()
+const inkSource=await Bun.file("airlock/ink.bd").text()
 const inkFrom=inkSource.indexOf("fn move_fluid("),inkTo=inkSource.indexOf("\n}\n",inkFrom)
 if(inkFrom<0||inkTo<0)throw Error("missing ink step")
-const vault=await Bun.file("Shrinking.blood").text()
+const vault=await Bun.file("Shrinking.bd").text()
 const examples={
  quarter:month.slice(month.indexOf("type Month"),month.indexOf("pub fn quarter_of")).trim(),
  vault:vault.slice(vault.indexOf("fn apply"),vault.indexOf("\ntest ")).trim(),

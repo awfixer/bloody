@@ -907,8 +907,8 @@ assert_ok "release-diff failure names release-diff failed" grep -q 'release-diff
 
 prev_src_excl=$work/prev-src-excl
 mkdir -p "$prev_src_excl/src/std" "$prev_src_excl/src/pkg" || exit 2
-printf 'old std\n' > "$prev_src_excl/src/std/a.blood" || exit 2
-printf 'old pkg\n' > "$prev_src_excl/src/pkg/b.blood" || exit 2
+printf 'old std\n' > "$prev_src_excl/src/std/a.bd" || exit 2
+printf 'old pkg\n' > "$prev_src_excl/src/pkg/b.bd" || exit 2
 printf '# old exclusions\n' > "$prev_src_excl/exclude" || exit 2
 r_prev_src_excl=$(new_root prev-src-excl)
 share_prev_src_excl=$work/prev-src-excl-share
@@ -936,8 +936,8 @@ assert_src_diff_pairing "src mode with exclude records the exact old/new pairing
 
 prev_src_plain=$work/prev-src-plain
 mkdir -p "$prev_src_plain/src/std" "$prev_src_plain/src/pkg" || exit 2
-printf 'old std\n' > "$prev_src_plain/src/std/a.blood" || exit 2
-printf 'old pkg\n' > "$prev_src_plain/src/pkg/b.blood" || exit 2
+printf 'old std\n' > "$prev_src_plain/src/std/a.bd" || exit 2
+printf 'old pkg\n' > "$prev_src_plain/src/pkg/b.bd" || exit 2
 r_prev_src_plain=$(new_root prev-src-plain)
 share_prev_src_plain=$work/prev-src-plain-share
 log_prev_src_plain=$work/prev-src-plain.log
@@ -990,16 +990,16 @@ assert_ok "invalid prev-dir sigs error names missing pkg.sig" grep -q 'prev-dir 
 # --- 10. --fetch-prev ------------------------------------------------------------------------
 gitrepo=$work/git-repo
 mkdir -p "$gitrepo/std" "$gitrepo/pkg" || exit 2
-printf 'pub fn std_one() -> u8 { 1 }\n' > "$gitrepo/std/one.blood" || exit 2
-printf 'pub fn pkg_one() -> u8 { 2 }\n' > "$gitrepo/pkg/one.blood" || exit 2
+printf 'pub fn std_one() -> u8 { 1 }\n' > "$gitrepo/std/one.bd" || exit 2
+printf 'pub fn pkg_one() -> u8 { 2 }\n' > "$gitrepo/pkg/one.bd" || exit 2
 printf '# old exclusions\n' > "$gitrepo/.oss-export-exclude" || exit 2
 git init -q "$gitrepo" || exit 2
 git -C "$gitrepo" add std pkg .oss-export-exclude || exit 2
 git -C "$gitrepo" -c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m 'base' || exit 2
 git -C "$gitrepo" tag v0.1.0 || exit 2
 git -C "$gitrepo" rm -q .oss-export-exclude || exit 2
-printf 'pub fn pkg_two() -> u8 { 3 }\n' > "$gitrepo/pkg/two.blood" || exit 2
-git -C "$gitrepo" add pkg/two.blood || exit 2
+printf 'pub fn pkg_two() -> u8 { 3 }\n' > "$gitrepo/pkg/two.bd" || exit 2
+git -C "$gitrepo" add pkg/two.bd || exit 2
 git -C "$gitrepo" -c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m 'drop exclude' || exit 2
 git -C "$gitrepo" tag v0.2.0 || exit 2
 before_status=$(git -C "$gitrepo" status --porcelain)
@@ -1008,15 +1008,15 @@ before_refs=$(git -C "$gitrepo" show-ref)
 
 out_local_excl=$work/fetch-local-excl
 run_ok "--fetch-prev extracts local tag with .oss-export-exclude" sh "$stage" --fetch-prev --tag v0.1.0 --repo "$gitrepo" --out "$out_local_excl"
-assert_ok "local tag src/std is extracted" test -f "$out_local_excl/src/std/one.blood"
-assert_ok "local tag src/pkg is extracted" test -f "$out_local_excl/src/pkg/one.blood"
+assert_ok "local tag src/std is extracted" test -f "$out_local_excl/src/std/one.bd"
+assert_ok "local tag src/pkg is extracted" test -f "$out_local_excl/src/pkg/one.bd"
 assert_ok "local tag exclude has its historical bytes" grep -qxF '# old exclusions' "$out_local_excl/exclude"
 assert_ok "local tag wrote no none marker" test ! -e "$out_local_excl/none"
 
 out_local_plain=$work/fetch-local-plain
 run_ok "--fetch-prev extracts local tag without .oss-export-exclude" sh "$stage" --fetch-prev --tag v0.2.0 --repo "$gitrepo" --out "$out_local_plain"
-assert_ok "local tag without exclude still extracts src/std" test -f "$out_local_plain/src/std/one.blood"
-assert_ok "local tag without exclude extracts newer src/pkg file" test -f "$out_local_plain/src/pkg/two.blood"
+assert_ok "local tag without exclude still extracts src/std" test -f "$out_local_plain/src/std/one.bd"
+assert_ok "local tag without exclude extracts newer src/pkg file" test -f "$out_local_plain/src/pkg/two.bd"
 assert_false "local tag without exclude writes no exclude file" test -e "$out_local_plain/exclude"
 
 after_status=$(git -C "$gitrepo" status --porcelain)
@@ -1102,7 +1102,7 @@ out_rel_noasset=$work/fetch-rel-noasset
 log_gh_fb=$work/gh-fb.log
 : > "$log_gh_fb"
 run_ok "--fetch-prev falls back to tag fetch when api-sigs.tar.gz is absent" env PATH="$stub_path" STUB_GH_LOG="$log_gh_fb" STUB_GH_RELEASE_MODE=json STUB_GH_RELEASE_JSON="$work/rel-noasset.json" sh "$stage" --fetch-prev --tag v0.1.0 --repo "$gitrepo" --out "$out_rel_noasset" --gh-repo example/repo
-assert_ok "no-asset fallback extracts src/std/one.blood" test -f "$out_rel_noasset/src/std/one.blood"
+assert_ok "no-asset fallback extracts src/std/one.bd" test -f "$out_rel_noasset/src/std/one.bd"
 assert_ok "no-asset fallback keeps historical exclude bytes" grep -qxF '# old exclusions' "$out_rel_noasset/exclude"
 assert_false "no-asset fallback writes no sigs" test -e "$out_rel_noasset/sigs"
 assert_ok "no-asset fallback queries the release tag endpoint" grep -qF 'CALL [api] [repos/example/repo/releases/tags/v0.1.0]' "$log_gh_fb"
@@ -1256,11 +1256,11 @@ assert_ok "relative ../rel-up landed under parent" test -f "$rel_cwd/rel-up/skil
 run_ok "--stage accepts --share-out -dash-share" sh -c 'cd "$1" || exit 2; shift; exec "$@"' sh "$rel_cwd/sub" sh "$stage" --stage --root "$r_rel" --version 9.8.7 --bdev "$bdev" --share-out -dash-share --readme-out "$work/rel-readme-c/README.md"
 assert_ok "dash share-out landed under ./ dash directory" test -f "$rel_cwd/sub/-dash-share/skill/SKILL.md"
 run_ok "--fetch-prev accepts relative --out ./rel-out" sh -c 'cd "$1" || exit 2; shift; exec "$@"' sh "$rel_cwd/sub" sh "$stage" --fetch-prev --tag v0.1.0 --repo "$gitrepo" --out ./rel-out
-assert_ok "relative ./rel-out extracted src/std" test -f "$rel_cwd/sub/rel-out/src/std/one.blood"
+assert_ok "relative ./rel-out extracted src/std" test -f "$rel_cwd/sub/rel-out/src/std/one.bd"
 run_ok "--fetch-prev accepts relative --out ../fetch-up" sh -c 'cd "$1" || exit 2; shift; exec "$@"' sh "$rel_cwd/sub" sh "$stage" --fetch-prev --tag v0.1.0 --repo "$gitrepo" --out ../fetch-up
-assert_ok "relative ../fetch-up extracted src/std" test -f "$rel_cwd/fetch-up/src/std/one.blood"
+assert_ok "relative ../fetch-up extracted src/std" test -f "$rel_cwd/fetch-up/src/std/one.bd"
 run_ok "--fetch-prev accepts --out -dash-out" sh -c 'cd "$1" || exit 2; shift; exec "$@"' sh "$rel_cwd/sub" sh "$stage" --fetch-prev --tag v0.1.0 --repo "$gitrepo" --out -dash-out
-assert_ok "dash out extracted src/std" test -f "$rel_cwd/sub/-dash-out/src/std/one.blood"
+assert_ok "dash out extracted src/std" test -f "$rel_cwd/sub/-dash-out/src/std/one.bd"
 
 rootlike_cwd=$work/rootlike-cwd
 mkdir -p "$rootlike_cwd" || exit 2
@@ -1323,7 +1323,7 @@ if [ "$(uname -s 2>/dev/null || printf '')" = "Darwin" ]; then
     run_ok "--stage accepts a /tmp share-out on macOS through the /tmp root symlink" sh "$stage" --stage --root "$r_mac" --version 9.8.7 --bdev "$bdev" --share-out "$mac_scratch/share" --readme-out "$mac_scratch/README.md"
     assert_ok "/tmp share-out staged the skill" test -f "$mac_scratch/share/skill/SKILL.md"
     run_ok "--fetch-prev accepts a /tmp out on macOS through the /tmp root symlink" sh "$stage" --fetch-prev --tag v0.1.0 --repo "$gitrepo" --out "$mac_scratch/fetch"
-    assert_ok "/tmp fetch out extracted src/std" test -f "$mac_scratch/fetch/src/std/one.blood"
+    assert_ok "/tmp fetch out extracted src/std" test -f "$mac_scratch/fetch/src/std/one.bd"
     run_ok "--stamp-doc accepts a /tmp out on macOS" sh "$stage" --stamp-doc readme 9.8.7 "$work/readme-in.md" "$mac_scratch/stamped.md"
     assert_ok "/tmp stamp-doc copied README unchanged" cmp -s "$work/readme-in.md" "$mac_scratch/stamped.md"
     mkdir -p "$mac_scratch/real-parent/sub" || exit 2
@@ -1360,7 +1360,7 @@ seed_fetch_managed() {
     printf 'old sig\n' > "$_sfm_dir/sigs/std.sig" || exit 2
     printf 'missing\n' > "$_sfm_dir/none" || exit 2
     printf '# old exclude\n' > "$_sfm_dir/exclude" || exit 2
-    printf 'old blood\n' > "$_sfm_dir/src/std/old.blood" || exit 2
+    printf 'old blood\n' > "$_sfm_dir/src/std/old.bd" || exit 2
 }
 assert_fetch_managed_absent() {
     _afma_label=$1
@@ -1386,8 +1386,8 @@ printf 'keep me\n' > "$fetch_preserve/keep.txt" || exit 2
 seed_fetch_managed "$fetch_preserve"
 run_ok "--fetch-prev preserves unrelated files in --out" sh "$stage" --fetch-prev --tag v0.1.0 --repo "$gitrepo" --out "$work/./fetch-preserve"
 assert_ok "preserved out keeps keep.txt bytes" grep -qxF 'keep me' "$fetch_preserve/keep.txt"
-assert_false "preserved out removes stale src files" test -e "$fetch_preserve/src/std/old.blood"
-assert_ok "preserved out writes fresh src/std/one.blood" test -f "$fetch_preserve/src/std/one.blood"
+assert_false "preserved out removes stale src files" test -e "$fetch_preserve/src/std/old.bd"
+assert_ok "preserved out writes fresh src/std/one.bd" test -f "$fetch_preserve/src/std/one.bd"
 assert_ok "preserved out keeps historical exclude as a regular file" test -f "$fetch_preserve/exclude"
 assert_ok "preserved out keeps historical exclude as a non-symlink" test ! -L "$fetch_preserve/exclude"
 assert_ok "preserved out keeps historical exclude bytes" grep -qxF '# old exclusions' "$fetch_preserve/exclude"
@@ -1395,11 +1395,11 @@ assert_fetch_managed_absent "preserved out clears stale managed entries" "$fetch
 mkdir -p "$fetch_preserve/sigs" "$fetch_preserve/src/std" || exit 2
 printf 'old sig\n' > "$fetch_preserve/sigs/std.sig" || exit 2
 printf 'missing\n' > "$fetch_preserve/none" || exit 2
-printf 'old blood\n' > "$fetch_preserve/src/std/old.blood" || exit 2
+printf 'old blood\n' > "$fetch_preserve/src/std/old.bd" || exit 2
 run_ok "--fetch-prev transitions from an exclude release to an exclude-less release" sh "$stage" --fetch-prev --tag v0.2.0 --repo "$gitrepo" --out "$work/./fetch-preserve"
 assert_ok "exclude-less out keeps keep.txt bytes" grep -qxF 'keep me' "$fetch_preserve/keep.txt"
-assert_false "exclude-less out removes stale src files" test -e "$fetch_preserve/src/std/old.blood"
-assert_ok "exclude-less out writes fresh src/pkg/two.blood" test -f "$fetch_preserve/src/pkg/two.blood"
+assert_false "exclude-less out removes stale src files" test -e "$fetch_preserve/src/std/old.bd"
+assert_ok "exclude-less out writes fresh src/pkg/two.bd" test -f "$fetch_preserve/src/pkg/two.bd"
 assert_fetch_managed_absent "exclude-less out clears sigs, none, and stale exclude" "$fetch_preserve" "src"
 
 fetch_is_file=$work/fetch-is-file
@@ -1410,8 +1410,8 @@ assert_ok "file out is left untouched" grep -qxF 'not a dir' "$fetch_is_file"
 
 gitrepo_remote=$work/gitrepo-remote
 mkdir -p "$gitrepo_remote/std" "$gitrepo_remote/pkg" || exit 2
-printf 'pub fn std_one() -> u8 { 1 }\n' > "$gitrepo_remote/std/one.blood" || exit 2
-printf 'pub fn pkg_one() -> u8 { 2 }\n' > "$gitrepo_remote/pkg/one.blood" || exit 2
+printf 'pub fn std_one() -> u8 { 1 }\n' > "$gitrepo_remote/std/one.bd" || exit 2
+printf 'pub fn pkg_one() -> u8 { 2 }\n' > "$gitrepo_remote/pkg/one.bd" || exit 2
 git init -q "$gitrepo_remote" || exit 2
 git -C "$gitrepo_remote" add std pkg || exit 2
 git -C "$gitrepo_remote" -c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m 'base' || exit 2
@@ -1555,16 +1555,16 @@ bare_remote=$work/bare-remote.git
 git clone --bare -q "$gitrepo" "$bare_remote" || exit 2
 tag_clone=$work/tag-clone
 git clone -q "$bare_remote" "$tag_clone" || exit 2
-printf 'pub fn pkg_six() -> u8 { 6 }\n' > "$tag_clone/pkg/six.blood" || exit 2
-git -C "$tag_clone" add pkg/six.blood || exit 2
+printf 'pub fn pkg_six() -> u8 { 6 }\n' > "$tag_clone/pkg/six.bd" || exit 2
+git -C "$tag_clone" add pkg/six.bd || exit 2
 git -C "$tag_clone" -c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m 'six' || exit 2
 git -C "$tag_clone" tag v0.6.0 || exit 2
 git -C "$tag_clone" push -q origin refs/tags/v0.6.0 || exit 2
 
 git_consumer=$work/git-consumer
 mkdir -p "$git_consumer/std" "$git_consumer/pkg" || exit 2
-printf 'pub fn std_consumer() -> u8 { 1 }\n' > "$git_consumer/std/one.blood" || exit 2
-printf 'pub fn pkg_consumer() -> u8 { 2 }\n' > "$git_consumer/pkg/one.blood" || exit 2
+printf 'pub fn std_consumer() -> u8 { 1 }\n' > "$git_consumer/std/one.bd" || exit 2
+printf 'pub fn pkg_consumer() -> u8 { 2 }\n' > "$git_consumer/pkg/one.bd" || exit 2
 git init -q "$git_consumer" || exit 2
 git -C "$git_consumer" add std pkg || exit 2
 git -C "$git_consumer" -c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m 'consumer' || exit 2
@@ -1575,7 +1575,7 @@ run_ok "--fetch-prev fetches a missing tag from the origin bare remote" \
     env -u GH_HOST -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN -u GIT_ASKPASS \
     GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
     sh "$stage" --fetch-prev --tag v0.6.0 --repo "$git_consumer" --out "$out_fetch_bare_ok"
-assert_ok "bare remote extraction writes src/pkg/six.blood" test -f "$out_fetch_bare_ok/src/pkg/six.blood"
+assert_ok "bare remote extraction writes src/pkg/six.bd" test -f "$out_fetch_bare_ok/src/pkg/six.bd"
 assert_false "bare remote fetch leaves the consumer tag-free" git -C "$git_consumer" show-ref --verify --quiet refs/tags/v0.6.0
 
 out_fetch_bare_miss=$work/fetch-bare-miss
@@ -1595,7 +1595,7 @@ run_ok "matching-refs tag fetch extracts through git fetch" \
     STUB_GIT_LOG="$log_git_matched" STUB_GIT_TAG=v0.6.0 STUB_GIT_FETCH_REPO="file://$bare_remote" \
     GH_TOKEN=dotcom-tok \
     sh "$stage" --fetch-prev --tag v0.6.0 --repo "$gitrepo" --out "$out_matched_fetch" --gh-repo example/repo
-assert_ok "matching-refs fetch extracts src/pkg/six.blood" test -f "$out_matched_fetch/src/pkg/six.blood"
+assert_ok "matching-refs fetch extracts src/pkg/six.bd" test -f "$out_matched_fetch/src/pkg/six.bd"
 assert_ok "matching-refs fetch logs askpass enabled" grep -qxF 'ASKPASS_SET 1' "$log_git_matched"
 assert_ok "matching-refs fetch logs dotcom askpass token" grep -qxF 'ASKPASS_TOK dotcom-tok' "$log_git_matched"
 assert_ok "matching-refs fetch logs git fetch command" grep -qxF 'CMD fetch' "$log_git_matched"
@@ -2352,8 +2352,8 @@ done
 
 dash_origin_repo=$work/dash-origin-repo
 mkdir -p "$dash_origin_repo/std" "$dash_origin_repo/pkg" || exit 2
-printf 'pub fn std_dash() -> u8 { 1 }\n' > "$dash_origin_repo/std/one.blood" || exit 2
-printf 'pub fn pkg_dash() -> u8 { 2 }\n' > "$dash_origin_repo/pkg/one.blood" || exit 2
+printf 'pub fn std_dash() -> u8 { 1 }\n' > "$dash_origin_repo/std/one.bd" || exit 2
+printf 'pub fn pkg_dash() -> u8 { 2 }\n' > "$dash_origin_repo/pkg/one.bd" || exit 2
 git init -q "$dash_origin_repo" || exit 2
 git -C "$dash_origin_repo" config remote.origin.url '--upload-pack=touch://evil' || exit 2
 log_dash_origin=$work/dash-origin.log
@@ -2404,7 +2404,7 @@ if command -v jq >/dev/null 2>&1; then
     p_sha=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     write_p_ver() {
         printf 'pub const BLOOD_VERSION_MAJOR: u16 = %su16\npub const BLOOD_VERSION_MINOR: u16 = %su16\npub const BLOOD_VERSION_PATCH: u16 = %su16\n' \
-            "$1" "$2" "$3" > "$p_root/compiler/ir/version.blood" || exit 2
+            "$1" "$2" "$3" > "$p_root/compiler/ir/version.bd" || exit 2
     }
     write_p_seed() {
         printf '{"tag":"v%s","sha256":{"linux-x86_64":"%s","macos-arm64":"%s"}}\n' \
@@ -2430,8 +2430,8 @@ if command -v jq >/dev/null 2>&1; then
     p_crlf=$work/parity-crlf
     mkdir -p "$p_crlf/compiler/ir" || exit 2
     printf 'pub const BLOOD_VERSION_MAJOR: u16 = 0u16\r\npub const BLOOD_VERSION_MINOR: u16 = 0u16\r\npub const BLOOD_VERSION_PATCH: u16 = 20u16\r\n' \
-        > "$p_crlf/compiler/ir/version.blood" || exit 2
-    run_ok "compiler_version reads CRLF version.blood" \
+        > "$p_crlf/compiler/ir/version.bd" || exit 2
+    run_ok "compiler_version reads CRLF version.bd" \
         bash -c '. "$1" && [ "$(compiler_version "$2")" = "0.0.20" ]' _ "$rel_lib" "$p_crlf"
 
     run_ok "strict parity passes when version, seed, skill, staged skill, and notes agree" \
@@ -2507,7 +2507,7 @@ if command -v jq >/dev/null 2>&1; then
     run_bad "parity fails closed inside if-condition when compiler_version fails" \
         bash -c '. "$1"; if check_release_metadata_parity --root "$2" --seed "$3"; then exit 0; else exit 1; fi' \
         _ "$rel_lib" "$work/no-such-parity-root" "$p_root/.github/release/seed.json"
-    assert_ok "if-condition compiler_version error names missing version.blood" grep -q 'compiler/ir/version.blood' "$last_err"
+    assert_ok "if-condition compiler_version error names missing version.bd" grep -q 'compiler/ir/version.bd' "$last_err"
     run_bad "parity fails closed inside if-condition when semver_cmp fails" \
         bash -c '. "$1"; semver_cmp() { echo "::error::forced semver_cmp failure" >&2; return 1; }; if check_release_metadata_parity --root "$2"; then exit 0; else exit 1; fi' \
         _ "$rel_lib" "$p_root"
@@ -2607,7 +2607,7 @@ case "$endpoint" in
                 printf '{"sha":"%s","truncated":false,"tree":[{"path":"ir","mode":"040000","type":"tree","sha":"1111111111111111111111111111111111111112"}]}\n' "$tsha"
                 ;;
             1111111111111111111111111111111111111112)
-                printf '{"sha":"%s","truncated":false,"tree":[{"path":"version.blood","mode":"100644","type":"blob","sha":"b111111111111111111111111111111111111111"}]}\n' "$tsha"
+                printf '{"sha":"%s","truncated":false,"tree":[{"path":"version.bd","mode":"100644","type":"blob","sha":"b111111111111111111111111111111111111111"}]}\n' "$tsha"
                 ;;
             2222222222222222222222222222222222222222)
                 printf '{"sha":"%s","truncated":false,"tree":[{"path":"release","mode":"040000","type":"tree","sha":"2222222222222222222222222222222222222223"}]}\n' "$tsha"
@@ -2640,7 +2640,7 @@ case "$endpoint" in
     */git/blobs/*)
         bsha=${endpoint##*/git/blobs/}
         case "$bsha" in
-            b111111111111111111111111111111111111111) emit_blob "$bsha" "$STUB_ROOT/compiler/ir/version.blood" ;;
+            b111111111111111111111111111111111111111) emit_blob "$bsha" "$STUB_ROOT/compiler/ir/version.bd" ;;
             b222222222222222222222222222222222222221) emit_blob "$bsha" "$STUB_ROOT/.github/release/seed.json" ;;
             b222222222222222222222222222222222222222) emit_blob "$bsha" "$STUB_LIB_FILE" ;;
             b333333333333333333333333333333333333331) emit_blob "$bsha" "$STUB_ROOT/skills/blood/SKILL.md" ;;

@@ -1,6 +1,6 @@
 # jni
 
-Minimal, opt-in pure-Blood JNI 1.6 `JNIEnv*` vtable bindings (`namespace jni`).
+Minimal, opt-in pure-Bloody JNI 1.6 `JNIEnv*` vtable bindings (`namespace jni`).
 
 - **Zero C sources:** declares `ffi: Ffi { symbols: ["@indirect"] }` and dispatches through `priv`-op `@indirect` calls on `JniCall` (since `std.ffi.CFn<F>` is held as data).
 - **Capabilities:** `caps: []`, `deps: []` (depend on it with `Dep { name: "jni", allow_ffi: true }`). Every wrapper requires `std.Unsafe` (for raw vtable pointer reads) and `JniCall`, so only a local package declaring `ffi` can wire them (`provide { std.Unsafe } { provide { jni.JniCall } { .. } }`).

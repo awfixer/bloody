@@ -52,4 +52,4 @@ Write read param: `cannot_mutate_immutable_borrow`; move out: `moved_read_param`
 3. `.to_owned()`/`.to_vec()` own what a view shows; `.clone()` duplicates an owner.
 `as_*` borrows, `to_*` copies, `into_*` consumes, `from_*` constructs. Views don't keep buffers alive; reuse `Vec`/`Bytes` with `.clear()`.
 
-See also: `blood guide std`, `blood guide language`, `blood map --sig std.text.split_views`.
+See also: `bdc guide std`, `bdc guide language`, `bdc map --sig std.text.split_views`.

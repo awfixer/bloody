@@ -7,7 +7,7 @@ test "greets" { assert greet("blood") == "hello, blood" }
 test "rt" (seed: u64) { provide { std.sys.MemFs } { assert round_trip()? == "hi" } }
 ```
 
-- `test "name" { ... }` in `*_tests.blood` (batch `"tests"`) allows `provide { ... }` and `?`.
+- `test "name" { ... }` in `*_tests.bd` (batch `"tests"`) allows `provide { ... }` and `?`.
 - `(seed: u64)` runs seeds 0..7. Add `mut t: std.Tape` for VM shrinking; native
   uses `std.tape.fresh(seed)` and replays by seed. Both engines allocate strings.
 - `assert <bool>` uses `RecordAsserts` in tests and `needs { std.test.Asserts }` helpers;
@@ -27,11 +27,11 @@ test "rt" (seed: u64) { provide { std.sys.MemFs } { assert round_trip()? == "hi"
   `Clock.TestControl`, `Env.TestControl`, `Stdio.CaptureControl`. Stateless: `Clock.Fixed`,
   `Stdio.{Null,BrokenPipe,Full}`, `Random.Fixed`, `Fs.Empty`.
 
-## `blood test` flags
+## `bdc test` flags
 
 | Flag | Effect |
 |---|---|
-| `TARGET...` | Non-test file runs sibling `*_tests.blood` + 1-hop callers; `--all-reaching` widens. |
+| `TARGET...` | Non-test file runs sibling `*_tests.bd` + 1-hop callers; `--all-reaching` widens. |
 | `-k TEXT`, `--list` | Name filter; list only. |
 | `--seeds START:COUNT`, `--seed S` | Sweep (`--seeds COUNT` = `0:COUNT`); refuses named plain tests; not with `--fuzz`/`--replay`. |
 | `--fuzz N\|Ns` | VM candidate (N) or timed (Ns) search. |
@@ -69,4 +69,4 @@ test "zigzag" {
   `replay:`/`regress:`, `LinearOptions.replay`, `verify.replay_simulate`; CLI `--replay`
   needs an exact test root taking `(seed: u64)`.
 
-See also: `blood guide std`, `blood map --sig 'verify.*'`.
+See also: `bdc guide std`, `bdc map --sig 'verify.*'`.

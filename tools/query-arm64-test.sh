@@ -1,13 +1,13 @@
 #!/bin/sh
 # Run with a self-built compiler and a sealed, matching std-store.
 set -eu
-: "${BLOOD_COMPILER:?absolute path to blood-dev}" "${BLOOD_STD_STORE:?sealed std-store}"
+: "${BLOOD_COMPILER:?absolute path to bdc-dev}" "${BLOOD_STD_STORE:?sealed std-store}"
 test "$(uname -sm)" = "Darwin arm64" || { echo "query-arm64-test: needs Darwin arm64, got $(uname -sm)" >&2; exit 1; }
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/blood-fusion.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 "$BLOOD_COMPILER" new demo >/dev/null
-printf 'Workspace { members: ["demo"] }\n' >workspace.blood
+printf 'Workspace { members: ["demo"] }\n' >workspace.bd
 # K2 is the default driver: BLOOD_QUERY_V2 stays unset.
 unset BLOOD_QUERY_V2
 export BLOOD_DEV_BACKEND=arm64 BLOOD_DEV_STRICT=1
@@ -31,22 +31,22 @@ if (BLOOD_DEV_STRICT=0 b build --dev --no-fallback --opt 2 demo.main -o "$tmp/ba
 grep -q -- '--no-fallback' "$tmp/bad.err"
 test ! -e "$tmp/bad"
 test "$BLOOD_DEV_STRICT" = 1
-sed -i '' 's/hello from demo/hello from edit/g' demo/main.blood
+sed -i '' 's/hello from demo/hello from edit/g' demo/main.bd
 build 'patch route=query' edit
 cp live good
-sed -i '' 's/greet() -> str/greet() -> bool/' demo/main.blood
+sed -i '' 's/greet() -> str/greet() -> bool/' demo/main.bd
 if b build --dev demo.main -o "$tmp/live"; then exit 1; fi
 cmp live good
-sed -i '' 's/greet() -> bool/greet() -> str/' demo/main.blood
+sed -i '' 's/greet() -> bool/greet() -> str/' demo/main.bd
 BLOOD_DEV_JIT=1 b test
 grep -q '^runner=jit ' stats.runner
-sed -i '' 's/== "hello from edit/== "hello from fail/' demo/main.blood
+sed -i '' 's/== "hello from edit/== "hello from fail/' demo/main.bd
 if BLOOD_DEV_JIT=1 b test; then exit 1; fi
 grep -q '^backend=arm64 mode=patch route=query' stats
-sed -i '' 's/== "hello from fail/== "hello from edit/' demo/main.blood
+sed -i '' 's/== "hello from fail/== "hello from edit/' demo/main.bd
 BLOOD_DEV_JIT=0 BLOOD_DEV_CAPTURE="$tmp/signed" b test
 grep -q '^exec' signed
-cat >demo/host_tests.blood <<'BLOOD'
+cat >demo/host_tests.bd <<'BLOOD'
 namespace demo;
 test "host" {
     provide { std.sys.SystemEnv } {
@@ -58,7 +58,7 @@ FUSION_HOST=visible BLOOD_DEV_CAPTURE="$tmp/host" b test -k host
 grep -q '^exec' host
 if FUSION_HOST=visible BLOOD_DEV_JIT=1 b test -k host; then exit 1; fi
 # The VM and the cold dispatch builder must agree on the canonical std.Tape.
-cat >demo/tape_tests.blood <<'BLOOD'
+cat >demo/tape_tests.bd <<'BLOOD'
 namespace demo;
 test "seeded_tape" (seed: u64, mut t: std.Tape) {
     let _ = seed

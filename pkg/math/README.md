@@ -1,8 +1,8 @@
 # math
 
-Pure-Blood 2D/3D vectors, column-major matrices, Hamilton quaternions, affine transforms, and 3D geometry primitives.
+Pure-Bloody 2D/3D vectors, column-major matrices, Hamilton quaternions, affine transforms, and 3D geometry primitives.
 `caps: []`, zero dependencies beyond `std`, zero FFI, zero `unsafe`, and allocation-free
-(verified with `@budget(max_heap_allocs: 0)` test wrappers in `math_tests.blood` and `geom_tests.blood`).
+(verified with `@budget(max_heap_allocs: 0)` test wrappers in `math_tests.bd` and `geom_tests.bd`).
 
 ## Conventions
 
@@ -37,11 +37,11 @@ Pure-Blood 2D/3D vectors, column-major matrices, Hamilton quaternions, affine tr
 
 | File | Types | Precision | Sizes (bytes) |
 | --- | --- | --- | --- |
-| `vec.blood` | `Vec2`, `Vec3`, `Vec4` | `f32` | 8, 12, 16 |
-| `mat.blood` | `Mat3`, `Mat4` | `f32` | 36, 64 |
-| `quat.blood` | `EulerRot`, `Quat` | `f32` | —, 16 |
-| `transform.blood` | `Transform` | `f32` | 48 |
-| `geom.blood` | `Aabb`, `Ray`, `ClosestPoints`, `closest_seg_seg` | `f32` | 24, 24, 32, — |
+| `vec.bd` | `Vec2`, `Vec3`, `Vec4` | `f32` | 8, 12, 16 |
+| `mat.bd` | `Mat3`, `Mat4` | `f32` | 36, 64 |
+| `quat.bd` | `EulerRot`, `Quat` | `f32` | —, 16 |
+| `transform.bd` | `Transform` | `f32` | 48 |
+| `geom.bd` | `Aabb`, `Ray`, `ClosestPoints`, `closest_seg_seg` | `f32` | 24, 24, 32, — |
 
 ## Example
 

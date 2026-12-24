@@ -1,7 +1,7 @@
 # diff
 
 `pkg/diff` compares bytes, writes unified patches, applies one file's patch, and matches edits in
-pure Blood with `caps: []`. `apps/bdiff` handles files, directories, and terminal output.
+pure Bloody with `caps: []`. `apps/bdiff` handles files, directories, and terminal output.
 
 ```blood
 let old = "port = 8000\n"
@@ -47,8 +47,8 @@ markers and newlines.
 ## C ABI
 
 ```sh
-blood build pkg/diff --cdylib --target wasm32-unknown-unknown -o libblood_diff.wasm
-blood build pkg/diff --cdylib -o libblood_diff.so --emit-header blood_diff.h
+bdc build pkg/diff --cdylib --target wasm32-unknown-unknown -o libblood_diff.wasm
+bdc build pkg/diff --cdylib -o libblood_diff.so --emit-header blood_diff.h
 ```
 
 Ten exports: `blood_diff_abi_version`, `blood_diff_unified`, `blood_diff_patch`,
@@ -65,7 +65,7 @@ Lengths exceeding `INT64_MAX` (`std.i64.MAX`), packed-total overflow, or overflo
 `-1` (`BDIFF_ERR_OVERFLOW`). Malformed UTF-8 is compared as opaque bytes.
 
 - **Slices:** `(NULL, 0)` is the only legal null (sizing probe). `(NULL, n)` for `n > 0` or an
-  impossible length is rejected before entering Blood: the native trap firewall returns `0`
+  impossible length is rejected before entering Bloody: the native trap firewall returns `0`
   (which collides with a valid 0-byte writer length), while freestanding `wasm32` traps. Nonempty
   slices must be live and output must be disjoint from inputs.
 - **JS/Bun callers:** Use `BigInt` for handles and writer results in Wasm and `bun:ffi`. JavaScript

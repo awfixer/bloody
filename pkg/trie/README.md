@@ -1,6 +1,6 @@
 # trie
 
-Arena-backed adaptive compressed radix/Patricia tries (`RadixMap<V>`, `RadixSet`) and 8-bit-stride IPv4/IPv6 CIDR routing tables (`Ipv4Table<V>`, `Ipv6Table<V>`, `IpTable<V>`) with exact, prefix, and longest-prefix lookup. Pure Blood: `caps: []`, no FFI, zero `unsafe`.
+Arena-backed adaptive compressed radix/Patricia tries (`RadixMap<V>`, `RadixSet`) and 8-bit-stride IPv4/IPv6 CIDR routing tables (`Ipv4Table<V>`, `Ipv6Table<V>`, `IpTable<V>`) with exact, prefix, and longest-prefix lookup. Pure Bloody: `caps: []`, no FFI, zero `unsafe`.
 
 ## Example
 
@@ -50,5 +50,5 @@ Callback shapes: `RadixMap.for_each_prefixes_of` takes `(u64, V) -> () fails E`;
 ## Verification
 
 ```sh
-blood test pkg/trie/
+bdc test pkg/trie/
 ```

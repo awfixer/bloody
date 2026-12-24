@@ -1,9 +1,9 @@
 # tls.io
 
 > [!WARNING]
-> **Blood TLS is early pre-alpha and unaudited. Do not use it in production.** APIs will change.
+> **Bloody TLS is early pre-alpha and unaudited. Do not use it in production.** APIs will change.
 >
-> `tls.io` wraps [Blood's TLS 1.3 implementation](../README.md). See the [security policy](../../../.github/SECURITY.md).
+> `tls.io` wraps [Bloody's TLS 1.3 implementation](../README.md). See the [security policy](../../../.github/SECURITY.md).
 
 `tls.io` connects the sans-I/O TLS state machines in `pkg/tls` to non-blocking sockets. It owns each `std.os.Fd` until the handshake or stream closes.
 
@@ -48,8 +48,8 @@ Call `Stream.shutdown_write` for a clean local close. It queues `close_notify`, 
 ## Verification
 
 ```sh
-blood test pkg/tls/io/stream_tests.blood
-blood lint pkg/tls/io
+bdc test pkg/tls/io/stream_tests.bd
+bdc lint pkg/tls/io
 ```
 
 The tests use loopback sockets for partial writes, slowloris timeout, descriptor reuse, application data, `close_notify`, plaintext rejection and truncation.

@@ -1,12 +1,12 @@
 # bdu
 
-Fast, pure-Blood interactive and scriptable disk usage analyzer (`0` `unsafe`, `0` `.copy()`, `0` C files in `apps/bdu/`).
+Fast, pure-Bloody interactive and scriptable disk usage analyzer (`0` `unsafe`, `0` `.copy()`, `0` C files in `apps/bdu/`).
 
 Its interactive TUI links `pkg/terminal` (zero C sources: POSIX host wait/wake/size and
-abnormal-exit cleanup live in `std/rt/term_exit/` (including `host.blood`); Windows calls
-`kernel32` directly with `std/rt/term_exit/win_exit.blood`), and directory walking uses `pkg/walk` (zero
+abnormal-exit cleanup live in `std/rt/term_exit/` (including `host.bd`); Windows calls
+`kernel32` directly with `std/rt/term_exit/win_exit.bd`), and directory walking uses `pkg/walk` (zero
 C sources; binds Darwin's `getattrlistbulk` syscall on macOS). The scan, reports and exports are
-pure Blood.
+pure Bloody.
 
 ## Highlights
 

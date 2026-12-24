@@ -3,7 +3,7 @@
 > [!WARNING]
 > **This is a test harness for `pkg/tls`, which is early pre-alpha and not yet independently audited. Do not use `pkg/tls` in production.** Passing test vectors does not constitute a security audit.
 
-Standalone pure-Blood verifier running pinned [C2SP/x509-limbo](https://github.com/C2SP/x509-limbo)
+Standalone pure-Bloody verifier running pinned [C2SP/x509-limbo](https://github.com/C2SP/x509-limbo)
 `limbo.json` testcases against `pkg/tls` (`tls.verify_server_chain`, `tls.TrustStore.from_pem`,
 and `tls.ServerName.parse`).
 
@@ -11,7 +11,7 @@ It sits outside the root bootstrap workspace (`Workspace { members: ["."] }`).
 
 ## Pinned vectors
 
-The 40 MB `limbo.json` file is not vendored in git. Both `main.blood` and `run.sh` pin the exact
+The 40 MB `limbo.json` file is not vendored in git. Both `main.bd` and `run.sh` pin the exact
 commit and SHA-256 digest (and `run.sh` verifies that both files agree before running):
 
 - **Commit:** `5a527272010712a5f27ba70eaacb3cc3e72f30cd`
@@ -23,7 +23,7 @@ commit and SHA-256 digest (and `run.sh` verifies that both files agree before ru
 (or inside a private temporary directory removed on exit when `HOME` is unset), downloads via
 `mktemp`, copies the input into a private `0700` work directory, verifies its SHA-256 there
 (checking the checksum tool's exit status before extracting the digest), and passes that private
-copy to `tls-limbo`. `main.blood` also verifies the SHA-256 digest over the single raw byte buffer
+copy to `tls-limbo`. `main.bd` also verifies the SHA-256 digest over the single raw byte buffer
 before parsing JSON with `std.json.Cursor`. Testcases that omit `validation_time` are evaluated at
 the fixed deterministic timestamp `2024-01-01T00:00:00Z` (`DEFAULT_VALIDATION_NS`) so results never
 drift with wall-clock time.
@@ -54,16 +54,16 @@ cp -R std "$WORK/std"
 cp -R pkg/verify "$WORK/pkg/verify"
 cp -R pkg/tls "$WORK/pkg/tls"
 cp -R tools/tls-limbo "$WORK/tools/tls-limbo"
-printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-limbo"] }\n' > "$WORK/workspace.blood"
+printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-limbo"] }\n' > "$WORK/workspace.bd"
 
 (
   cd "$WORK"
   export BLOOD_STD_STORE=0
   blood load  --db .db .
-  blood check --db .db --all-errors tools/tls-limbo/
-  blood lint  --db .db tools/tls-limbo/
-  blood test  --db .db tools/tls-limbo/
-  blood build --db .db tls_limbo.main -o tls-limbo
+  bdc check --db .db --all-errors tools/tls-limbo/
+  bdc lint  --db .db tools/tls-limbo/
+  bdc test  --db .db tools/tls-limbo/
+  bdc build --db .db tls_limbo.main -o tls-limbo
 )
 ```
 

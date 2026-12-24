@@ -134,7 +134,7 @@ export async function benchmarks(cache: string) {
       pictures("WebP photo", "dec_photo_4k_vp8", "libwebp"),
       pictures("write a JPEG", "enc_photo_4k_jpg420", "libjpeg-turbo"),
     ]},
-    size: {version:wasm.blood, rows:wasm.rows.map(r => ({label:r.build, blood:r.blood_gzip, rival:r.rust_gzip, tie:false}))},
+    size: {version:wasm.bd, rows:wasm.rows.map(r => ({label:r.build, blood:r.blood_gzip, rival:r.rust_gzip, tie:false}))},
   }
 }
 export type Benchmarks = Awaited<ReturnType<typeof benchmarks>>

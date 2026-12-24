@@ -40,7 +40,7 @@ app_of() {
 version_of() {
   local app found
   app=$(app_of "$1")
-  found=$(find "apps/$app" -name '*.blood' ! -name '*_tests.blood' -exec \
+  found=$(find "apps/$app" -name '*.bd' ! -name '*_tests.bd' -exec \
     sed -nE 's/^(pub |priv )?const VERSION(_TRIPLE)?: str = "([0-9]+\.[0-9]+\.[0-9]+)";?$/\3/p' {} + | sort -u)
   [ -n "$found" ] && [ "$(wc -l <<< "$found")" -eq 1 ] || die "apps/$app must declare exactly one VERSION or VERSION_TRIPLE, found: ${found:-none}."
   printf '%s\n' "$found"
@@ -415,27 +415,27 @@ fetch_repo_regular_file() {
   )
 }
 
-# compiler_version_at_ref <repo> <sha>: read BLOOD_VERSION from compiler/ir/version.blood at <sha>.
+# compiler_version_at_ref <repo> <sha>: read BLOOD_VERSION from compiler/ir/version.bd at <sha>.
 compiler_version_at_ref() {
   local repo=$1 sha=$2
   is_git_sha "$sha" || die "Invalid commit SHA '$sha'."
-  [ -n "${GH_TOKEN:-}" ] || die "GH_TOKEN is required to read compiler/ir/version.blood at $sha."
+  [ -n "${GH_TOKEN:-}" ] || die "GH_TOKEN is required to read compiler/ir/version.bd at $sha."
   (
     set -euo pipefail
-    tmp=$(mktemp -d) || die "mktemp failed while reading compiler/ir/version.blood at $sha."
+    tmp=$(mktemp -d) || die "mktemp failed while reading compiler/ir/version.bd at $sha."
     trap 'rm -rf "$tmp"' EXIT
-    mkdir -p "$tmp/compiler/ir" || die "mkdir failed while reading compiler/ir/version.blood at $sha."
-    if ! fetch_repo_regular_file "$repo" "$sha" "compiler/ir/version.blood" \
-      "$tmp/compiler/ir/version.blood" "$tmp/ver.err" > /dev/null; then
-      die "Could not read compiler/ir/version.blood at $sha in $repo: $(cat "$tmp/ver.err")"
+    mkdir -p "$tmp/compiler/ir" || die "mkdir failed while reading compiler/ir/version.bd at $sha."
+    if ! fetch_repo_regular_file "$repo" "$sha" "compiler/ir/version.bd" \
+      "$tmp/compiler/ir/version.bd" "$tmp/ver.err" > /dev/null; then
+      die "Could not read compiler/ir/version.bd at $sha in $repo: $(cat "$tmp/ver.err")"
     fi
     compiler_version "$tmp"
   )
 }
 
-# compiler_version <root>: exact X.Y.Z from <root>/compiler/ir/version.blood.
+# compiler_version <root>: exact X.Y.Z from <root>/compiler/ir/version.bd.
 compiler_version() {
-  local file="$1/compiler/ir/version.blood" major minor patch ver
+  local file="$1/compiler/ir/version.bd" major minor patch ver
   [ -f "$file" ] || die "Missing $file."
   _blood_ver_part() {
     awk -v part="$1" '
@@ -492,7 +492,7 @@ check_skill_ver_lines() {
 }
 
 # check_release_metadata_parity [options]: verify release version parity across
-# compiler/ir/version.blood (or --version), seed.json (or --seed), optional repo SKILL.md
+# compiler/ir/version.bd (or --version), seed.json (or --seed), optional repo SKILL.md
 # (--skill, matched against the seed version), optional staged SKILL.md (--staged-skill, matched
 # against the compiler version), and optional archived release notes (--notes).
 # By default requires seed.json's tag to equal v<compiler_version>; pass --allow-older-seed
@@ -554,11 +554,11 @@ check_tag_and_release_absent() {
   refs=$(gh api "repos/$repo/git/matching-refs/tags/$tag") ||
     die "Could not query tags for $repo."
   if jq -e --arg r "refs/tags/$tag" 'any(.[]; .ref == $r)' <<< "$refs" > /dev/null; then
-    die "Tag $tag already exists in $repo; compiler release tags are immutable. Bump compiler/ir/version.blood for a new release."
+    die "Tag $tag already exists in $repo; compiler release tags are immutable. Bump compiler/ir/version.bd for a new release."
   fi
   releases=$(gh api --paginate "repos/$repo/releases?per_page=100" | jq -s 'add // []') ||
     die "Could not query releases for $repo."
   if jq -e --arg t "$tag" 'any(.[]; .tag_name == $t)' <<< "$releases" > /dev/null; then
-    die "Release $tag already exists in $repo (draft or published); compiler releases are immutable. Bump compiler/ir/version.blood for a new release."
+    die "Release $tag already exists in $repo (draft or published); compiler releases are immutable. Bump compiler/ir/version.bd for a new release."
   fi
 }

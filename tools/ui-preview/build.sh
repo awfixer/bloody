@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
-view="${1:-$here/switches.blood}"
+view="${1:-$here/switches.bd}"
 out="${2:-$root/target/ui-preview}"
 blood="${BLOOD:-blood}"
 stage="$root/.blood/ui-preview"
@@ -26,9 +26,9 @@ for d in "$stage/pkg"/*; do
     base="${d##*/}"
     [[ "$base" == "preview" || " ${libs[*]} " == *" pkg/$base "* ]] || rm -rf -- "$d"
 done
-printf 'Workspace { members: ["std", "pkg/verify", "pkg/abi", "pkg/ui", "pkg/ui/tokens", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/web", "pkg/preview"] }\n' > "$stage/workspace.blood"
-cp "$here/"{frame,package}.blood "$stage/pkg/preview/"
-cp "$view" "$stage/pkg/preview/view.blood"
+printf 'Workspace { members: ["std", "pkg/verify", "pkg/abi", "pkg/ui", "pkg/ui/tokens", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/web", "pkg/preview"] }\n' > "$stage/workspace.bd"
+cp "$here/"{frame,package}.bd "$stage/pkg/preview/"
+cp "$view" "$stage/pkg/preview/view.bd"
 (
     cd "$stage"
     export BLOOD_STD_STORE=0
@@ -37,7 +37,7 @@ cp "$view" "$stage/pkg/preview/view.blood"
     mkdir -p modules
     key=$(
         {
-            sha256 "$(command -v "$blood")" "$here/build.sh" workspace.blood
+            sha256 "$(command -v "$blood")" "$here/build.sh" workspace.bd
             printf 'lto=%s\0no_lto=%s\0cpu=%s\n' "${BLOOD_LTO:-}" "${BLOOD_NO_LTO:-}" "${BLOOD_CPU:-}"
             find std pkg -type f ! -path 'pkg/ui/web/js/*' -print0 | LC_ALL=C sort -z | xargs -0 bash -c 'if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi' _
         } | sha256 | cut -d' ' -f1
@@ -49,8 +49,8 @@ cp "$view" "$stage/pkg/preview/view.blood"
     fi
     deps_hash=$(
         {
-            cat workspace.blood std/package.blood
-            find pkg -maxdepth 3 -name package.blood -print0 | LC_ALL=C sort -z | xargs -0 cat
+            cat workspace.bd std/package.bd
+            find pkg -maxdepth 3 -name package.bd -print0 | LC_ALL=C sort -z | xargs -0 cat
         } | sha256 | cut -d' ' -f1
     )
     if [[ ! -f .loaded ]] || [[ "$(cat .loaded)" != "$deps_hash" ]]; then
@@ -64,7 +64,7 @@ cp "$view" "$stage/pkg/preview/view.blood"
     ls -t modules/*.wasm | tail -n +9 | while read -r old; do rm -f "$old"; done
 )
 cp "$root/pkg/ui/web/js/"{abi.js,trap.js,host.js,window.js,render.js,editor.js} "$stage/surface.wasm" "$out/"
-if [[ "$view" -ef "$here/switches.blood" ]]; then
+if [[ "$view" -ef "$here/switches.bd" ]]; then
     cp "$here/index.html" "$out/"
 else
     # Custom views need no sample-specific markup or JavaScript.

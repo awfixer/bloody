@@ -1,7 +1,7 @@
 # proto
 
-Reusable Protobuf wire codecs and typed field helpers for Blood-generated message codecs. Pure
-Blood (`caps: []`), no FFI, no I/O, no schema parser or generator. The schema generator emits
+Reusable Protobuf wire codecs and typed field helpers for Bloody-generated message codecs. Pure
+Bloody (`caps: []`), no FFI, no I/O, no schema parser or generator. The schema generator emits
 message structs and calls this package; see [`pkg/proto/gen`](gen/) (`proto.gen`, invoked by `apps/bproto`) for schema parsing and
 code generation.
 
@@ -84,7 +84,7 @@ while r.next(data)? is .Some(f) {
 
 All readers share one immutable `data` slice: child readers keep absolute offsets, so pass the
 same slice to every child method. `Reader` is `Copy`; call sites that pass a reader into a
-helper with a `mut r` parameter write `mut r` as Blood requires.
+helper with a `mut r` parameter write `mut r` as Bloody requires.
 
 ## Wire rules and errors
 
@@ -149,21 +149,21 @@ pub fn Child.merge_reader(move c: Child, mut r: proto.Reader, data: [u8])
 }
 ```
 
-Open enums emit `Unknown(i32)` and an explicit `impl std.Default` (Blood does not derive
+Open enums emit `Unknown(i32)` and an explicit `impl std.Default` (Bloody does not derive
 `Default` on enums). Nested messages use `r.child` + `Type.merge_reader` so repeated
 occurrences merge; map entries are child readers with key 1/value 2 defaults. The hand-written
-codecs in `codec_tests.blood` exercise this pattern against exact wire vectors.
+codecs in `codec_tests.bd` exercise this pattern against exact wire vectors.
 
 ## Tests
 
 ```sh
-blood test pkg/proto/
+bdc test pkg/proto/
 ```
 
 Vectors include the Protobuf encoding guide's `uint64 150` (`08 96 01`), `"testing"`,
 packed `[3, 270, 86942]` (`22 06 03 8e 02 9e a7 05`), signed/zigzag bounds, fixed little-endian
 and IEEE-754 floats, plus malformed keys, varints, lengths, UTF-8, packed payloads, groups,
-unknown fields and limit boundaries. Run with `BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 blood test --engine native pkg/proto/`
+unknown fields and limit boundaries. Run with `BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 bdc test --engine native pkg/proto/`
 to check native memory paths.
 
 ## Not here

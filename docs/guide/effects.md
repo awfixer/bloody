@@ -72,6 +72,6 @@ fn write_line(path: str, line: str) -> () needs { std.sys.Fs } fails { std.sys.I
 | `missing_provider` | layer needs unprovided service: add to same `provide` or `needs` one level up |
 | `ambiguous_provider` / `provider_cycle` | duplicate provider / cyclic providers |
 
-`blood --json check`: `ok` + sorted `diagnostics`.
+`bdc --json check`: `ok` + sorted `diagnostics`.
 
-See also: `blood guide language`, `blood guide ownership`, `blood guide traps`.
+See also: `bdc guide language`, `bdc guide ownership`, `bdc guide traps`.

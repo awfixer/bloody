@@ -9,7 +9,7 @@
 # --channel is the Anomaly Releases channel the tarball is cut for (dev or stable, default
 # stable); its README's verify line names that channel's manifest.
 #
-# Reads the app's entry def from apps/<tool>/package.blood, builds arm64-apple-darwin with
+# Reads the app's entry def from apps/<tool>/package.bd, builds arm64-apple-darwin with
 # <blood-bin> at -O3, strips local symbols (`strip -x`), ad-hoc signs the result
 # (`codesign --force --sign -`) and verifies the signature, packs a flat 0/0 tarball named
 # <tool>-<version>-macos-arm64.tar.gz with COPYFILE_DISABLE=1 and no xattrs, gates it with
@@ -55,7 +55,7 @@ rt_load "$work/db" "$log" macos-arm64
     >> "$log" 2>&1 || {
     printf 'FAILED\n'
     tail -n 20 "$log" >&2
-    die "blood build failed (full log: $log)"
+    die "bdc build failed (full log: $log)"
 }
 printf 'ok\n'
 

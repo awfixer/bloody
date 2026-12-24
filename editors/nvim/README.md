@@ -1,8 +1,8 @@
-# Blood for Neovim
+# Bloody for Neovim
 
-Filetype detection (`.blood` -> `blood`) for Neovim 0.10+, and setup instructions for Tree-sitter highlighting, which needs Neovim 0.11+.
+Filetype detection (`.bd` -> `blood`) for Neovim 0.10+, and setup instructions for Tree-sitter highlighting, which needs Neovim 0.11+.
 
-Language server configuration (`blood lsp`) is planned for a follow-up release; this directory provides filetype detection and syntax setup only.
+Language server configuration (`bdc lsp`) is planned for a follow-up release; this directory provides filetype detection and syntax setup only.
 
 ## 1. Filetype detection
 
@@ -11,7 +11,7 @@ Language server configuration (`blood lsp`) is planned for a follow-up release; 
 ```lua
 {
   dir = "/path/to/blood/editors/nvim",
-  name = "blood.nvim",
+  name = "bloody.nvim",
 }
 ```
 
@@ -26,11 +26,11 @@ Language server configuration (`blood lsp`) is planned for a follow-up release; 
 
 ### Manual (without a plugin manager)
 
-Copy `ftdetect/blood.lua` into `~/.config/nvim/ftdetect/blood.lua`, or add this to `init.lua`:
+Copy `ftdetect/bloody.lua` into `~/.config/nvim/ftdetect/bloody.lua`, or add this to `init.lua`:
 
 ```lua
 vim.filetype.add({
-  extension = { blood = "blood" },
+  extension = { bd = "bloody" },
 })
 ```
 
@@ -38,7 +38,7 @@ To enable `//` line comments with Neovim's built-in `gc` operator:
 
 ```lua
 vim.api.nvim_create_autocmd("FileType", {
-  pattern = "blood",
+  pattern = "bloody",
   callback = function()
     vim.bo.commentstring = "// %s"
   end,
@@ -54,9 +54,9 @@ Register `https://github.com/anomalyco/tree-sitter-blood` with `nvim-treesitter`
 Install the queries from `editors/tree-sitter/queries/` (or `queries/` in `tree-sitter-blood`):
 
 ```sh
-mkdir -p ~/.config/nvim/queries/blood
-cp editors/tree-sitter/queries/highlights.scm ~/.config/nvim/queries/blood/
-cp editors/tree-sitter/queries/indents.scm ~/.config/nvim/queries/blood/
+mkdir -p ~/.config/nvim/queries/bloody
+cp editors/tree-sitter/queries/highlights.scm ~/.config/nvim/queries/bloody/
+cp editors/tree-sitter/queries/indents.scm ~/.config/nvim/queries/bloody/
 ```
 
 ### `nvim-treesitter` (`main` branch, Neovim 0.12+)
@@ -65,7 +65,7 @@ cp editors/tree-sitter/queries/indents.scm ~/.config/nvim/queries/blood/
 vim.api.nvim_create_autocmd("User", {
   pattern = "TSUpdate",
   callback = function()
-    require("nvim-treesitter.parsers").blood = {
+    require("nvim-treesitter.parsers").bloody = {
       install_info = {
         url = "https://github.com/anomalyco/tree-sitter-blood",
         queries = "queries",
@@ -79,17 +79,17 @@ vim.api.nvim_create_autocmd("User", {
 
 ```lua
 local parser_config = require("nvim-treesitter.parsers").get_parser_configs()
-parser_config.blood = {
+parser_config.bloody = {
   install_info = {
     url = "https://github.com/anomalyco/tree-sitter-blood",
     files = { "src/parser.c", "src/scanner.c" },
     generate_requires_npm = false,
     requires_generate_from_grammar = false,
   },
-  filetype = "blood",
+  filetype = "bloody",
 }
 ```
 
 To build from a local `editors/tree-sitter/` checkout, first run `npx tree-sitter generate` there and replace `url` with `path = "/path/to/blood/editors/tree-sitter"` (`main`) or `url = "/path/to/blood/editors/tree-sitter"` (`master`).
 
-Then run `:TSInstall blood` inside Neovim.
+Then run `:TSInstall bloody` inside Neovim.

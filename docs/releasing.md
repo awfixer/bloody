@@ -44,13 +44,13 @@ from the AUR or `anomalyco/tap/<tool>` with Homebrew.
 
 ## Release the compiler
 
-The version is in [`compiler/ir/version.blood`](../compiler/ir/version.blood) and the tag is
+The version is in [`compiler/ir/version.bd`](../compiler/ir/version.bd) and the tag is
 `v<version>`.
 
-1. Bump `compiler/ir/version.blood` (`.github/workflows/windows.yml` reads it automatically).
+1. Bump `compiler/ir/version.bd` (`.github/workflows/windows.yml` reads it automatically).
 2. Run `sh tools/release-diff.sh`. It lists API changes, commits and breaking changes. Write
    `releases/pending/v<version>.md` from them, 4 KB at most, and check it with
-   `blood-dev release-diff --check releases/pending/v<version>.md`.
+   `bdc-dev release-diff --check releases/pending/v<version>.md`.
 3. Merge both, then start the release:
 
    ```sh
@@ -67,8 +67,8 @@ updates the release service: the `dev` channel from `dev`, and `stable` from `pr
 tag. Before publishing, the workflow checks that the commit's `.github/workflows/` matches the default
 branch, so keep `production` in step with it.
 
-To try `blood pkg add` before the tag is public, export `BLOOD_PKG_OFFICIAL_REPO` as the `https://` or
-`file://` URL of a repository that has it. Once the tag is public, unset it and run `blood pkg fetch`.
+To try `bdc pkg add` before the tag is public, export `BLOOD_PKG_OFFICIAL_REPO` as the `https://` or
+`file://` URL of a repository that has it. Once the tag is public, unset it and run `bdc pkg fetch`.
 
 | Input | Use |
 |---|---|
@@ -100,7 +100,7 @@ it.
 
 ### Before you change an archive
 
-- The Linux and macOS archives hold `blood`, `blood-dev`, a sealed `std-store/`, `share/`, the README and
+- The Linux and macOS archives hold `blood`, `bdc-dev`, a sealed `std-store/`, `share/`, the README and
   the licenses. The Windows ZIP has `blood.exe` and `bdev.exe` in `bin/`, `std-store/` and the shared files in
   `share/blood/`, and the README, licenses, `uninstall.ps1` and `.blood-proof-mtimes` at its root.
 - `std-store/` is sealed against one exact binary, so strip and sign `blood` first.
@@ -131,14 +131,14 @@ systems such as Alpine. Programs you build link against your own machine's C lib
 
 ## Use a release in another repository
 
-Pin a compiler with `toolchain: "X.Y.Z"` in the root `workspace.blood` or `package.blood`, and manage
-installed versions with `blood toolchain install|list|default|use`. `install` works on macOS arm64 and
+Pin a compiler with `toolchain: "X.Y.Z"` in the root `workspace.bd` or `package.bd`, and manage
+installed versions with `bdc toolchain install|list|default|use`. `install` works on macOS arm64 and
 Linux x86-64, and on Linux arm64 if the release has that archive. On Windows, install that version into
 its own folder instead:
 
 ```powershell
 pwsh -File tools/install/install.ps1 -Version X.Y.Z `
-    -InstallRoot "$env:LOCALAPPDATA\Blood\toolchains\vX.Y.Z" -NoPathUpdate
+    -InstallRoot "$env:LOCALAPPDATA\Bloody\toolchains\vX.Y.Z" -NoPathUpdate
 ```
 
 In GitHub Actions:

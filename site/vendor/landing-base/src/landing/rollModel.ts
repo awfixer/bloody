@@ -39,7 +39,7 @@ export interface MotionTokens {
 /** The landing page's own motion — pkg/ui's tactile `morph` preset (0.30 s, bounce 0.16). */
 export const SITE_MOTION: MotionTokens = tokenMotion(0.30, 0.16)
 
-/** A token preset from pkg/ui/motion_tokens.blood applied across the chart; digits keep the site's 1.5x ratio. */
+/** A token preset from pkg/ui/motion_tokens.bd applied across the chart; digits keep the site's 1.5x ratio. */
 export function tokenMotion(duration: number, bounce: number): MotionTokens {
   const s = { duration, bounce }
   return { roll: s, digit: { duration: duration * 1.5, bounce }, bar: s, tab: s, stagger: 0.022 }
@@ -365,7 +365,7 @@ export class ChartText {
       return {
         label: new Ticker(bank, "left", r.label, INK.label),
         gain: new Ticker(bank, "right", r.gain, r.loss || r.muted ? INK.muted : INK.gain),
-        blood: new Ticker(bank, "right", r.bloodVal, INK.blood),
+        blood: new Ticker(bank, "right", r.bloodVal, INK.bd),
         rival: new Ticker(bank, "right", r.rivalVal, INK.rival),
       }
     })
@@ -379,7 +379,7 @@ export class ChartText {
       t.label.update(r.label, dir, delay, m)
       t.gain.setInk(r.loss || r.muted ? INK.muted : INK.gain)
       t.gain.update(r.gain, dir, delay, m)
-      t.blood.update(r.bloodVal, dir, delay, m)
+      t.bd.update(r.bloodVal, dir, delay, m)
       t.rival.update(r.rivalVal, dir, delay, m)
     })
   }
@@ -387,11 +387,11 @@ export class ChartText {
   /** Sum of every ticker's version: changes whenever any run appears, goes or changes ink. */
   get version(): number {
     let v = 0
-    for (const r of this.rows) v += r.label.version + r.gain.version + r.blood.version + r.rival.version
+    for (const r of this.rows) v += r.label.version + r.gain.version + r.bd.version + r.rival.version
     return v
   }
 
   dispose(): void {
-    for (const r of this.rows) { r.label.dispose(); r.gain.dispose(); r.blood.dispose(); r.rival.dispose() }
+    for (const r of this.rows) { r.label.dispose(); r.gain.dispose(); r.bd.dispose(); r.rival.dispose() }
   }
 }

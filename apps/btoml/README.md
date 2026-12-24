@@ -1,7 +1,7 @@
 # btoml
 
 Read, query, edit (comment-preserving), and canonically format TOML 1.1 (or strict TOML 1.0 with
-`--toml 1.0`) from files or stdin. Build with `blood build btoml.main -o btoml`.
+`--toml 1.0`) from files or stdin. Build with `bdc build btoml.main -o btoml`.
 
 ```sh
 # Validate & query

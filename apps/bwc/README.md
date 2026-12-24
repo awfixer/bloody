@@ -1,6 +1,6 @@
 # bwc
 
-A streaming `wc` in pure Blood: newlines, words, bytes, UTF-8 characters and the longest display
+A streaming `wc` in pure Bloody: newlines, words, bytes, UTF-8 characters and the longest display
 line, from 256 KiB reads over SIMD fast paths (`0` `unsafe`, no C files). It
 follows GNU `wc` except where [Compatibility with GNU `wc`](#compatibility-with-gnu-wc) lists a
 difference.
@@ -8,7 +8,7 @@ difference.
 ## Run
 
 `bwc` has no release archives yet. Build it from a checkout of this repository with
-`blood build bwc.main -o bwc`, then:
+`bdc build bwc.main -o bwc`, then:
 
 ```sh
 bwc [OPTION]... [FILE]...

@@ -1,12 +1,12 @@
 # bmd
 
-Markdown renderer written in Blood over `pkg/md`. Reads a file or standard input and writes ANSI
+Markdown renderer written in Bloody over `pkg/md`. Reads a file or standard input and writes ANSI
 for a terminal (default) or semantic HTML5.
 
 ## Build & run
 
 ```sh
-blood build bmd.main -o bmd
+bdc build bmd.main -o bmd
 bmd [OPTION]... [FILE]
 ```
 

@@ -43,7 +43,7 @@ tools/prof/prof.sh strace [--out FILE] -- <cmd...>
 
 ## Notes
 
-- Build Blood release binaries with `--symbols` when sampling symbols, since release builds strip `.symtab`.
+- Build Bloody release binaries with `--symbols` when sampling symbols, since release builds strip `.symtab`.
 - `libprof.so` stops `ITIMER_PROF`, restores `SIGPROF` to `SIG_DFL`, and unsets `LD_PRELOAD` before spawning `nm` via `pipe()` + `fork()` + `execlp()` without a shell.
 - `libprof.so` captures up to 250,000 samples per process; additional hits are counted as `dropped`.
 - `prof.sh strace` runs `strace -f -c` and requires `ptrace` permission on the host.

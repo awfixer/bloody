@@ -1,6 +1,6 @@
 # bconform
 
-`bconform` is a Blood program (`bconform.main`, in this package) that runs existing binaries; it does not build the tools it checks or install anything. It unifies two conformance layers under one runner and JSON report format:
+`bconform` is a Bloody program (`bconform.main`, in this package) that runs existing binaries; it does not build the tools it checks or install anything. It unifies two conformance layers under one runner and JSON report format:
 
 - **Process behavior** (`--suite process`, default): broken-pipe, signal, input-mode, `/dev/full`, closed-stdout, and locale cases declared in `tools/bconform/manifests/*.json`, recording exit codes, signals, SHA-256 digests, wall time, and peak RSS (from `wait4`'s resource usage).
 - **Differential suites** (`--diff` or `--suite diff`): deterministic hostile-corpus byte-for-byte differential oracles comparing `bgrep` vs `rg` (49 cases), `bfd` vs `fd` (89 cases), `bjq` vs `jq` (233 cases, including fast-path vs general-evaluator self-checks), and `bdiff` vs GNU `diff` (92 cases).
@@ -37,16 +37,16 @@ mkdir -p "$WORK/tools"
 cp -R std "$WORK/std"
 cp -R tools/bconform "$WORK/tools/bconform"
 mkdir -p tools/bconform/.build
-printf 'Workspace { members: ["std", "tools/bconform"] }\n' > "$WORK/workspace.blood"
+printf 'Workspace { members: ["std", "tools/bconform"] }\n' > "$WORK/workspace.bd"
 
-(cd "$WORK" && blood load . && blood check tools/bconform/ && blood test tools/bconform/src/)
+(cd "$WORK" && blood load . && bdc check tools/bconform/ && bdc test tools/bconform/src/)
 ROOT="$PWD"
-(cd "$WORK" && blood build bconform.main -o "$ROOT/tools/bconform/.build/bconform")
+(cd "$WORK" && bdc build bconform.main -o "$ROOT/tools/bconform/.build/bconform")
 ```
 
 ## Install the binaries
 
-The Blood tools must already be on `PATH`. Any binary can be overridden with `BCONFORM_<NAME>` (or `--tool` / `--counterpart` for a single tool):
+The Bloody tools must already be on `PATH`. Any binary can be overridden with `BCONFORM_<NAME>` (or `--tool` / `--counterpart` for a single tool):
 
 ```sh
 BCONFORM_BWC=/existing/bin/bwc tools/bconform/check bwc
@@ -87,19 +87,19 @@ A process case's `expect` is one of:
 
 ## Tests
 
-`tools/bconform/src/bconform_tests.blood` covers the normalizers, the command line, manifest validation, the differential runner against mock binaries, every suite's case count, and live process cases. Run it in the disposable workspace above:
+`tools/bconform/src/bconform_tests.bd` covers the normalizers, the command line, manifest validation, the differential runner against mock binaries, every suite's case count, and live process cases. Run it in the disposable workspace above:
 
 ```sh
-(cd "$WORK" && blood test tools/bconform/src/)
+(cd "$WORK" && bdc test tools/bconform/src/)
 ```
 
 ## Add a tool or suite
 
 - **Process manifest**: copy the closest manifest in `tools/bconform/manifests/`, update `tool` and `counterparts`, set new expectations to `"record"`, run `tools/bconform/check TOOL --update`, and review `git diff`.
-- **Differential suite**: add `tools/bconform/src/suites/<tool>.blood` with a `prepare_<tool>` function, then add a `SuiteId` variant in `src/types.blood` and its arm in `prepare_suite` (`src/suites/index.blood`).
+- **Differential suite**: add `tools/bconform/src/suites/<tool>.bd` with a `prepare_<tool>` function, then add a `SuiteId` variant in `src/types.bd` and its arm in `prepare_suite` (`src/suites/index.bd`).
 
 To accept an intentional process difference, add its full case id (`<id>@<counterpart>`) to `divergences` with a one-line reason.
 
 ## CI
 
-The **Process behavior** workflow (`.github/workflows/bconform.yml`) runs on non-draft pull requests under `anomalyco` that touch `tools/bconform/` or the workflow: it builds this commit's compiler from the pinned seed, builds `bconform` with it (`--dev`), and runs `blood check` and `blood test` on the harness. The matrix itself runs only on a manual dispatch. Supply a `tar.gz` with existing Blood tool binaries at its root, its HTTPS URL, and its SHA-256, then choose `--all` or one of the listed dispatch manifests (`bawk`, `bgrep`, `bfd`, `bjq`, `bdu`, `bwc`). The job builds this commit's compiler from the pinned seed, builds `bconform` with it (`--dev`), installs counterparts, downloads and verifies that archive, runs the matrix, and uploads `bconform-report.json` as the `bconform-<tool>` artifact. A DIFF fails the job; the report is uploaded either way.
+The **Process behavior** workflow (`.github/workflows/bconform.yml`) runs on non-draft pull requests under `anomalyco` that touch `tools/bconform/` or the workflow: it builds this commit's compiler from the pinned seed, builds `bconform` with it (`--dev`), and runs `bdc check` and `bdc test` on the harness. The matrix itself runs only on a manual dispatch. Supply a `tar.gz` with existing Bloody tool binaries at its root, its HTTPS URL, and its SHA-256, then choose `--all` or one of the listed dispatch manifests (`bawk`, `bgrep`, `bfd`, `bjq`, `bdu`, `bwc`). The job builds this commit's compiler from the pinned seed, builds `bconform` with it (`--dev`), installs counterparts, downloads and verifies that archive, runs the matrix, and uploads `bconform-report.json` as the `bconform-<tool>` artifact. A DIFF fails the job; the report is uploaded either way.

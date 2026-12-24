@@ -17,7 +17,7 @@ stage1=${1:?usage: tools/k2-stage2.sh STAGE1_BINARY WORK_DIR}
 work=${2:?usage: tools/k2-stage2.sh STAGE1_BINARY WORK_DIR}
 mkdir -p "$work"
 work=$(CDPATH='' cd -- "$work" && pwd)
-# Resolve a relative BLOOD_OBJ_CACHE against the caller's cwd (matching compiler/drive_core/host.blood
+# Resolve a relative BLOOD_OBJ_CACHE against the caller's cwd (matching compiler/drive_core/host.bd
 # env_value_disabled: trimmed exact lowercase "0", "off", or "none") before any subshell changes directory.
 if [ -n "${BLOOD_OBJ_CACHE:-}" ]; then
     oc_trim=$(BLOOD_OBJ_CACHE_RAW=$BLOOD_OBJ_CACHE awk 'BEGIN { s = ENVIRON["BLOOD_OBJ_CACHE_RAW"]; sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); printf "%s", s }')
@@ -135,15 +135,15 @@ BLOOD_STD_STORE=$stdstore; export BLOOD_STD_STORE
 say "Stage 2 builds and runs a fresh app that exits 37"
 mkdir -p "$app/src"
 printf '%s\n' 'Package { name: "app", src: "src", entry: "app.main", batches: [Batch { name: "app", include: ["src/"] }] }' \
-  >"$app/package.blood"
-printf '%s\n' 'namespace app;' 'pub fn main() -> u8 { 37 }' >"$app/src/main.blood"
+  >"$app/package.bd"
+printf '%s\n' 'namespace app;' 'pub fn main() -> u8 { 37 }' >"$app/src/main.bd"
 # A helper's Asserts requirement is implicit at a test root. Exercise both outcomes:
 # refusing the body and silently dropping the failed assertion are both regressions.
 printf '%s\n' 'namespace app;' \
-    'fn expect_exit(got: u8, expected: u8) needs { std.r#test.Asserts } { assert got == expected }' >"$app/src/expect.blood"
-printf '%s\n' 'namespace app;' 'test "k2 stage2: main answers 37" { expect_exit(main(), 37) }' >"$app/src/main_tests.blood"
+    'fn expect_exit(got: u8, expected: u8) needs { std.r#test.Asserts } { assert got == expected }' >"$app/src/expect.bd"
+printf '%s\n' 'namespace app;' 'test "k2 stage2: main answers 37" { expect_exit(main(), 37) }' >"$app/src/main_tests.bd"
 printf '%s\n' 'namespace app;' \
-    'test "k2 stage2: a deliberate failure" { expect_exit(main(), 0) }' >"$app/src/fail_tests.blood"
+    'test "k2 stage2: a deliberate failure" { expect_exit(main(), 0) }' >"$app/src/fail_tests.bd"
 k2_build app-build "$stage2" "$appdb" app.main "$app/app.bin" "$app"
 rc=0
 "$app/app.bin" || rc=$?
@@ -151,10 +151,10 @@ say "fresh app exited $rc (want 37)"
 [ "$rc" -eq 37 ] || die "fresh app exited $rc, want 37"
 
 say "Stage 2 runs one passing test, one failing test and an empty selection"
-k2_test test-pass 0 src/main_tests.blood
+k2_test test-pass 0 src/main_tests.bd
 jq -e '.ok == true and .executed == 1 and .passed == 1 and .failed == 0 and .refused == 0 and .skipped == 0' "$work/test-pass.json" >/dev/null ||
     die "the passing test did not execute and pass exactly once"
-k2_test test-fail 1 src/fail_tests.blood
+k2_test test-fail 1 src/fail_tests.bd
 jq -e '.ok == false and .executed == 1 and .passed == 0 and .failed == 1 and .refused == 0 and .skipped == 0' "$work/test-fail.json" >/dev/null ||
     die "the failing test did not execute and fail exactly once"
 k2_test test-empty 2 -k no-such-k2-stage2-test
@@ -163,13 +163,13 @@ jq -e '.ok == false and .executed == 0 and .refused >= 1' "$work/test-empty.json
 
 say "A refused edit leaves the accepted K2 head unchanged"
 head_before=$(cat "$appdb/k2/HEAD")
-cp "$app/src/main.blood" "$work/main.blood.good"
-printf '%s\n' 'namespace app;' 'pub fn main() -> u8 { "not a u8" }' >"$app/src/main.blood"
+cp "$app/src/main.bd" "$work/main.bd.good"
+printf '%s\n' 'namespace app;' 'pub fn main() -> u8 { "not a u8" }' >"$app/src/main.bd"
 rc=0
 ( cd "$app" && "$stage2" --db "$appdb" check ) || rc=$?
 [ "$rc" -eq 1 ] || die "a type error was answered with exit $rc, want 1"
 [ "$(cat "$appdb/k2/HEAD")" = "$head_before" ] || die "a refused edit advanced the accepted K2 head"
-cp "$work/main.blood.good" "$app/src/main.blood"
+cp "$work/main.bd.good" "$app/src/main.bd"
 
 say "Restoring the good source still builds and exits 37"
 k2_build app-build-restored "$stage2" "$appdb" app.main "$app/app1.bin" "$app"

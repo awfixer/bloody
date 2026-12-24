@@ -34,13 +34,13 @@ Copy the resulting file back to `../dist/`. The watcher picks up new bytes.
 | `sh universe/build.sh stage` | `../dist/universe-build` | private 0.0.17 | `universe.wasm` |
 
 The derive build pins newer library sources for `Star.SoA` and the generated
-HTTP client. Rebuild it after changing the four examples or `Refinements.blood`.
+HTTP client. Rebuild it after changing the four examples or `Refinements.bd`.
 `llms.txt` links each example to its source and corresponding test. The Bun
 tests exercise the generated columns, optional JSON field, CLI defaults,
 URL encoding and all 256 month inputs.
 
 The airlock module runs the checker, byte search and liquid.
-Its build runs the Blood tests before compiling to Wasm. The tests cover
+Its build runs the Bloody tests before compiling to Wasm. The tests cover
 the interlock, out-of-range search bytes and grain motion. The Bun tests
 replay the witness, search for all 256 bytes at lengths 0 through 130 and
 check that the liquid drifts, gathers on hold and carries on after release.
@@ -63,12 +63,12 @@ shows the recorded failure and its recorded minimum.
 
 ## Rebuild the drum machine
 
-The page runs `Beat.blood`, a real `pkg/ui` app compiled to WebAssembly alongside
-`BeatSound.blood`, which synthesizes every drum, bass, and tick voice in pure
-Blood using `pkg/audio` (`audio.sfx.Track`). Inside Blood, `Beat.blood` draws
+The page runs `Beat.bd`, a real `pkg/ui` app compiled to WebAssembly alongside
+`BeatSound.bd`, which synthesizes every drum, bass, and tick voice in pure
+Bloody using `pkg/audio` (`audio.sfx.Track`). Inside Bloody, `Beat.bd` draws
 three complete windows (web, macOS, Linux) around one shared state and a grid of
 halftone-printed drums (kick, snare, hat, bass) drawn through `v.canvas_static`.
-`build.ts` extracts the `match s.os` dispatch and `on` handler from `Beat.blood`
+`build.ts` extracts the `match s.os` dispatch and `on` handler from `Beat.bd`
 (enforcing at most 49 characters per line), pulls the `ui.web` JavaScript at the
 pinned revision, rewrites its monospace font stack to match the page, exposes the
 module's exports so `BeatSfx.ts` can pull rendered samples from the same Wasm
@@ -79,7 +79,7 @@ live surface between 500×352 and 360×352 at the 440 px container breakpoint. P
 `beat-ui.wasm` beside the other Wasm
 modules before running the site build.
 
-Run this from here on a Linux build worker with Blood 0.0.18 and `wasm-ld`:
+Run this from here on a Linux build worker with Bloody 0.0.18 and `wasm-ld`:
 
 ```sh
 set -eu
@@ -89,11 +89,11 @@ trap 'rm -rf "$stage"' EXIT
 git -C ../../.. archive "$rev" std pkg/verify pkg/abi pkg/ui pkg/audio tools/ui-preview |
   tar xf - -C "$stage"
 mkdir -p "$stage/pkg/preview" ../dist
-cp Beat.blood BeatSound.blood Ui.blood "$stage/pkg/preview/"
+cp Beat.bd BeatSound.bd Ui.bd "$stage/pkg/preview/"
 (
   cd "$stage"
   export BLOOD_STD_STORE=0
-  cat >pkg/preview/package.blood <<'EOF'
+  cat >pkg/preview/package.bd <<'EOF'
 Package {
     name: "preview"
     // Required because pkg/audio declares caps: [.Fs] for WAV file I/O; synthesis never touches Fs
@@ -106,15 +106,15 @@ Package {
         Dep { name: "audio.sfx", source: .Path { path: "../audio/sfx" }, caps: [.Fs] },
     ]
     ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "beat_voice_frames", "render_beat_voice"] }
-    batches: [Batch { name: "preview", include: ["pkg/preview/*.blood"] }]
+    batches: [Batch { name: "preview", include: ["pkg/preview/*.bd"] }]
 }
 EOF
   # Qualify the message type in the generic preview exports. Leave the app intact.
-  sed 's/\bMsg\b/ui.beat.Msg/g' tools/ui-preview/frame.blood >pkg/preview/frame.blood
-  printf '%s\n' 'Workspace { members: ["std", "pkg/verify", "pkg/abi", "pkg/ui", "pkg/ui/tokens", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/web", "pkg/audio", "pkg/audio/sfx", "pkg/preview"] }' >workspace.blood
+  sed 's/\bMsg\b/ui.beat.Msg/g' tools/ui-preview/frame.bd >pkg/preview/frame.bd
+  printf '%s\n' 'Workspace { members: ["std", "pkg/verify", "pkg/abi", "pkg/ui", "pkg/ui/tokens", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/web", "pkg/audio", "pkg/audio/sfx", "pkg/preview"] }' >workspace.bd
   blood load --stage-only .
-  blood --frozen check pkg/preview/Ui.blood pkg/preview/BeatSound.blood pkg/preview/frame.blood
-  blood --frozen build preview --cdylib --target wasm32-unknown-unknown -o beat.wasm
+  bdc --frozen check pkg/preview/Ui.bd pkg/preview/BeatSound.bd pkg/preview/frame.bd
+  bdc --frozen build preview --cdylib --target wasm32-unknown-unknown -o beat.wasm
 )
 cp "$stage/beat.wasm" ../dist/beat-ui.wasm
 ```

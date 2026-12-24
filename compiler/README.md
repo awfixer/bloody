@@ -1,6 +1,6 @@
 # Compiler
 
-Blood's compiler, written in Blood. To change it, follow the [compiler workflow](../docs/compiler-workflow.md). To see what a directory holds, run `blood map compiler/own --docs`.
+Bloody's compiler, written in Bloody. To change it, follow the [compiler workflow](../docs/compiler-workflow.md). To see what a directory holds, run `bdc map compiler/own --docs`.
 
 ## Pipeline map
 
@@ -15,6 +15,6 @@ Blood's compiler, written in Blood. To change it, follow the [compiler workflow]
 
 ## Quick check
 
-- Change syntax: see `syntax/` and run `blood test compiler/syntax/parse_expr_tests.blood` and `blood test compiler/syntax/editor_drift_tests.blood`.
-- Change ownership: see `own/` and run `blood test compiler/own/strict_tests.blood`.
-- Build a development compiler: `blood build --dev blood.drive.main -o /tmp/blood-dev`.
+- Change syntax: see `syntax/` and run `bdc test compiler/syntax/parse_expr_tests.bd` and `bdc test compiler/syntax/editor_drift_tests.bd`.
+- Change ownership: see `own/` and run `bdc test compiler/own/strict_tests.bd`.
+- Build a development compiler: `bdc build --dev blood.drive.main -o /tmp/bdc-dev`.

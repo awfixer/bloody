@@ -3,7 +3,7 @@
 This wrapper stages a single-file UI view on top of the reusable
 `pkg/ui/web` package and its zero-npm browser host (`pkg/ui/web/js/`).
 
-From the Blood checkout, use a current compiler (`pub` and `@derive(Copy)`),
+From the Bloody checkout, use a current compiler (`pub` and `@derive(Copy)`),
 `rsync`, and Bun:
 
 ```sh
@@ -18,7 +18,7 @@ its thumb and tint glide together. Reveal the HTML targets to see the same
 
 ## Bring your own view
 
-Start with `switches.blood`. A single file in `namespace preview` supplies a
+Start with `switches.bd`. A single file in `namespace preview` supplies a
 default-constructible `Model`, a `Msg` (implementing `std.Clone` and
 `std.Storable`), and free functions `pub fn draw(s: Model, mut v: ui.View<Msg>)`
 and `pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) ->
@@ -27,15 +27,15 @@ declares messages; `on` updates the model and returns `cmds`. No browser calls
 belong in either function.
 
 ```sh
-PREVIEW_HEIGHT=220 tools/ui-preview/build.sh path/to/view.blood target/my-view
+PREVIEW_HEIGHT=220 tools/ui-preview/build.sh path/to/view.bd target/my-view
 ```
 
 The script stages that file with `std`, `verify`, `abi`, `ui`, `ui.tokens`,
 `ui.authority`, `ui.doc`, `ui.handoff`, `ui.render_plan`, `ui.web`, and the
-thin Wasm exports in `frame.blood` (`open_surface`, `close_surface`,
+thin Wasm exports in `frame.bd` (`open_surface`, `close_surface`,
 `step_surface`, `edit_surface`, and `read_surface_*`). Its store lives in
 `.blood/ui-preview`. Run one build at a time per checkout. The output includes
-the example source as `view.txt`. The replay checks ABI/offset sync between Blood, WGSL, and `pkg/ui/web/js/abi.js`,
+the example source as `view.txt`. The replay checks ABI/offset sync between Bloody, WGSL, and `pkg/ui/web/js/abi.js`,
 the bundled example, and trap-record decoding, not arbitrary views.
 
 ## What crosses the boundary
@@ -66,7 +66,7 @@ the bundled example, and trap-record decoding, not arbitrary views.
   skipped by Tab, and never clickable.
 - Text fields are keyed HTML inputs. Native selection and composition stay in
   the browser; the host translates UTF-16 ranges to UTF-8 and sends committed
-  edits (up to 1 MiB) to Blood. Canvas skips the editor run so it never paints
+  edits (up to 1 MiB) to Bloody. Canvas skips the editor run so it never paints
   a second copy behind the input.
 - If a Wasm trap fires, `pkg/ui/web/js/trap.js` decodes `__blood_last_trap_ptr()`
   and marks the surface dead so callers reopen a fresh instance.

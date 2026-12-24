@@ -1,14 +1,14 @@
 # gguf
 
-Pure-Blood, zero-copy GGUF v2/v3 header, KV metadata, and tensor-table validator and reader (`namespace gguf`, `caps: []`, zero `unsafe`, zero FFI, zero dependencies). `inspect`, tensor lookup/iteration, and all KV readers except `Span.to_str`, `KvEntry.to_str`, and `get_str` allocate zero heap memory (verified with `@budget(max_heap_allocs: 0)` test wrappers in `gguf_tests.blood`).
+Pure-Bloody, zero-copy GGUF v2/v3 header, KV metadata, and tensor-table validator and reader (`namespace gguf`, `caps: []`, zero `unsafe`, zero FFI, zero dependencies). `inspect`, tensor lookup/iteration, and all KV readers except `Span.to_str`, `KvEntry.to_str`, and `get_str` allocate zero heap memory (verified with `@budget(max_heap_allocs: 0)` test wrappers in `gguf_tests.bd`).
 
 Every read is bounds-checked and integer-overflow-safe against `u64` wraparound, nested array depth bombs, excessive counts/lengths, invalid booleans, non-power-of-two alignments, and malformed tensor descriptors. Callers pass a `[u8]` slice (full file or leading header prefix) and receive typed values or `None` instead of traps.
 
 ## Files
 
-- `gguf.blood` — wire constants and safety limits (`MAGIC_LE`, `DEFAULT_ALIGNMENT`, `MAX_TENSORS`, `MAX_KV`, `MAX_ARRAY_DEPTH`, `MAX_ARRAY_LEN`, `MAX_STR_LEN`, `MAX_DIMS`, `MAX_GGML_TYPE`), core types (`Status`, `ValueType`, `Span`, `BlockLayout`, `Info`, `TensorInfo`), `block_layout`, `inspect`, `inspect_strict`, and zero-allocation tensor iteration/lookup (`TensorIter`, `find_tensor`, `find_tensor_bytes`, `tensor_data_span`).
-- `gguf_kv.blood` — zero-allocation KV metadata streaming, lookup, and decoding (`KvEntry` with `as_*` / `to_str` decoders, `ArrayInfo`, `StrRead`, `KvIter`, `find_kv`, `find_kv_bytes`, `get_u8`, `get_i8`, `get_u16`, `get_i16`, `get_u32`, `get_i32`, `get_u64`, `get_i64`, `get_f32`, `get_f64`, `get_bool`, `get_str_span`, `get_str`, `get_array_info`, `read_str_span`, `skip_value`).
-- `gguf_tests.blood` — unit, truncation, adversarial-limit, KV-decoding/iteration, tensor-lookup/iteration, zero-allocation budget, and seeded mutated-header tests.
+- `gguf.bd` — wire constants and safety limits (`MAGIC_LE`, `DEFAULT_ALIGNMENT`, `MAX_TENSORS`, `MAX_KV`, `MAX_ARRAY_DEPTH`, `MAX_ARRAY_LEN`, `MAX_STR_LEN`, `MAX_DIMS`, `MAX_GGML_TYPE`), core types (`Status`, `ValueType`, `Span`, `BlockLayout`, `Info`, `TensorInfo`), `block_layout`, `inspect`, `inspect_strict`, and zero-allocation tensor iteration/lookup (`TensorIter`, `find_tensor`, `find_tensor_bytes`, `tensor_data_span`).
+- `gguf_kv.bd` — zero-allocation KV metadata streaming, lookup, and decoding (`KvEntry` with `as_*` / `to_str` decoders, `ArrayInfo`, `StrRead`, `KvIter`, `find_kv`, `find_kv_bytes`, `get_u8`, `get_i8`, `get_u16`, `get_i16`, `get_u32`, `get_i32`, `get_u64`, `get_i64`, `get_f32`, `get_f64`, `get_bool`, `get_str_span`, `get_str`, `get_array_info`, `read_str_span`, `skip_value`).
+- `gguf_tests.bd` — unit, truncation, adversarial-limit, KV-decoding/iteration, tensor-lookup/iteration, zero-allocation budget, and seeded mutated-header tests.
 
 ## Notes
 
@@ -25,7 +25,7 @@ Every read is bounds-checked and integer-overflow-safe against `u64` wraparound,
 ## Tests
 
 ```sh
-blood check pkg/gguf/
-blood test pkg/gguf/gguf_tests.blood --engine native
-blood lint pkg/gguf/
+bdc check pkg/gguf/
+bdc test pkg/gguf/gguf_tests.bd --engine native
+bdc lint pkg/gguf/
 ```

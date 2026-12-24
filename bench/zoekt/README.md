@@ -1,26 +1,26 @@
 # zoekt
 
 This standalone experiment measures the cost of finding **all byte ranges** for
-a literal in a set of files. The control is a Blood scan. The independent
+a literal in a set of files. The control is a Bloody scan. The independent
 reference is [Go Zoekt at 273b279](https://github.com/sourcegraph/zoekt/tree/273b279f1963225e474de2225f1867f2d3d45393).
 It covers one literal per field; see [Scope](#scope) for what it does not cover.
 
-## Run the Blood comparison
+## Run the Bloody comparison
 
-From the repository root, with Blood 0.0.17 and its packaged standard library:
+From the repository root, with Bloody 0.0.17 and its packaged standard library:
 
 ```sh
 (
   set -eu
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
-  cp bench/zoekt/blood/*.blood "$work/"
+  cp bench/zoekt/blood/*.bd "$work/"
   cd "$work"
   unset BLOOD_DB
-  blood check
-  blood test
-  blood lint
-  blood build zoekt.main -o zoekt
+  bdc check
+  bdc test
+  bdc lint
+  bdc build zoekt.main -o zoekt
   ./zoekt corpus queries generate 8192
   ./zoekt corpus queries scan 0 > scan.tsv
   ./zoekt corpus queries index 0 > index.tsv
@@ -31,7 +31,7 @@ From the repository root, with Blood 0.0.17 and its packaged standard library:
 ```
 
 The copy isolates this package from the compiler workspace. The manifest entry
-is `planned` because `blood-dev bench-run` has no automated runner for it yet.
+is `planned` because `bdc-dev bench-run` has no automated runner for it yet.
 `generate` writes both files; use fresh paths. Choose 512 or 8192 documents
 for 1 or 16 MiB of content. A fixed xorshift32 seed produces Go-, TypeScript-
 and Python-like text, repeated identifiers, decoys and occasional Unicode.
@@ -40,7 +40,7 @@ distribution limit how far the measurements generalize.
 
 ## Scope
 
-The experiment asks whether Blood is a reasonable implementation language for an indexed code
+The experiment asks whether Bloody is a reasonable implementation language for an indexed code
 search kernel. It does not implement Zoekt's query parser or regex planning, line and chunk
 assembly, ranking and scoring, the Go shard format, multi-repository fan-out or ingest. Full
 Unicode simple-fold candidate selection is sampled, not proven (see below). A faster kernel alone
@@ -52,7 +52,7 @@ The pinned tree has **608 tests, 48 benchmarks and one fuzz target** in 105
 `_test.go` files. These are top-level entry points; `TestMain`, helper functions
 and nested table cases are excluded. The package counts below describe the
 source tree, including platform-specific tests. `go test -short` selects a
-subset. The Go suites run against Go. The Blood port needs its own assertions
+subset. The Go suites run against Go. The Bloody port needs its own assertions
 and shared fixtures, especially where the Go tests construct private structs.
 
 | Subtree | Test files | Tests | Benchmarks |
@@ -106,7 +106,7 @@ width quirk: folded `ke` skips `Key`, `key` spans five bytes and `+S` matches
 `+ſ`. Both `ẞ` and `ß` skip a three-byte `ẞ` and find a two-byte `ß`;
 `ẞxy` matches both spellings and reports their original byte lengths.
 The verifier excludes the 21 simple folds added between Go 1.27.3's Unicode
-17 and Blood 0.0.12's Unicode 18 tables. Recheck this difference on upgrades.
+17 and Bloody 0.0.12's Unicode 18 tables. Recheck this difference on upgrades.
 The tests sample literal searches and do not establish equivalence for every
 script or regex prefix.
 
@@ -125,7 +125,7 @@ time saved per call). Short patterns still scan. For the common literal
 temporary arrays used by the sort. Memory during construction is the next
 thing to measure at larger scales.
 
-**Correctness:** each Blood path matched all 285,730 Go ranges across 547
+**Correctness:** each Bloody path matched all 285,730 Go ranges across 547
 query executions. The breakdown is 68,163 ranges for 520 seeded queries on
 197 documents, six ranges for three Unicode probes and 13,243 / 204,318
 ranges for the 12 queries at each size. The Go adapter runs
@@ -136,12 +136,12 @@ persistent shard compatibility is implied.
 
 ### Warm calls on 16 MiB (µs)
 
-Only the two Blood columns perform the same work. Go Zoekt builds scored
+Only the two Bloody columns perform the same work. Go Zoekt builds scored
 line results and the adapter counts their fragments. Sorting the fragments
 for comparison happens outside the timed run. Go timings give context for
 the full search API; they cannot establish a language speedup.
 
-| Literal class | Ranges | Blood index | Blood scan | Go Zoekt API |
+| Literal class | Ranges | Bloody index | Bloody scan | Go Zoekt API |
 | --- | ---: | ---: | ---: | ---: |
 | Absent | 0 | 0.02 | 594 | 0.397 |
 | Unique ID | 1 | 3.28 | 623.5 | 29.3 |
@@ -158,17 +158,17 @@ the full search API; they cannot establish a language speedup.
 
 ### Construction and peak process memory
 
-| Content (MiB) | Files | Blood build (ms) | Go build (ms) | Scan RSS (MiB) | Index RSS (MiB) | Go RSS (MiB) |
+| Content (MiB) | Files | Bloody build (ms) | Go build (ms) | Scan RSS (MiB) | Index RSS (MiB) | Go RSS (MiB) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 512 | 13.2 | 37.6 | 4.27 | 24.5 | 92.2 |
 | 16 | 8,192 | 199.3 | 425.7 | 47.3 | 305 | 323.3 |
 
-Blood builds in memory. Go writes a serialized shard to a memory buffer and
+Bloody builds in memory. Go writes a serialized shard to a memory buffer and
 opens it with `index.NewSearcher`. Both build timers exclude input parsing.
 RSS includes parsing, construction, warm-up and timed calls; it measures
 the whole process, including temporary storage.
 
-Blood 0.0.12 (`8a3d03e5`), Go 1.27.3 (`GOMAXPROCS=1`), Darwin arm64.
+Bloody 0.0.12 (`8a3d03e5`), Go 1.27.3 (`GOMAXPROCS=1`), Darwin arm64.
 Six fresh processes per engine and size, rotating the starting engine.
 Each process warms each query once and runs seven batches per query, stopping
 each batch at 1 ms or 65,536 calls. Search reports the nearest-rank median
@@ -179,13 +179,13 @@ These are warm throughput measurements, with no per-request tail latency claim.
 ### Reproduction details
 
 The external Go adapter, Node driver, measured JSON,
-and file digests are kept outside this snapshot. The in-tree commands above require only Blood. To reproduce
+and file digests are kept outside this snapshot. The in-tree commands above require only Bloody. To reproduce
 the allocation check, generate the 16 MiB fixture in the standalone package
 and run:
 
 ```sh
 printf 'content\0exact\0zYxNeverPresent\0' > absent
-blood profile zoekt.main --release --alloc --runs 1 --warmup 0 --no-checksum --limit 10 -- "$PWD/corpus" "$PWD/absent" index 80
+bdc profile zoekt.main --release --alloc --runs 1 --warmup 0 --no-checksum --limit 10 -- "$PWD/corpus" "$PWD/absent" index 80
 ```
 
 Keep the `view FieldIndex` annotation in `lookup`. On this release the

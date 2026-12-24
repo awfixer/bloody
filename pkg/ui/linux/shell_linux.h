@@ -51,7 +51,7 @@
 #define UI_LINUX_A11Y_ENABLED 0
 #endif
 
-// When shell_linux.c unity-includes wayland_linux.c and x11_linux.c (default so package.blood
+// When shell_linux.c unity-includes wayland_linux.c and x11_linux.c (default so package.bd
 // requires no extra c_sources), internal helpers stay translation-unit static. Compiling each .c
 // standalone (or with -DUI_LINUX_SHELL_SEPARATE_TU) gives them external linkage with zero warnings.
 #ifdef UI_LINUX_SHELL_UNITY

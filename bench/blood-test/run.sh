@@ -1,5 +1,5 @@
 #!/bin/sh
-# bench/blood-test/run.sh — real-world `blood test` latency, RSS, phase-breakdown, and
+# bench/blood-test/run.sh — real-world `bdc test` latency, RSS, phase-breakdown, and
 # optional head-to-head rival benchmark harness (POSIX sh + awk + jq, zero Python;
 # uses `date +%s%N` on Linux/GNU or `perl` `Time::HiRes` on macOS for sub-second timing).
 #
@@ -607,39 +607,39 @@ stage_pkg() {
     case $sp_key in
         toml)
             copy_tree_clean "pkg/toml" "$sp_dst"
-            cp -- "$sp_dst/edit_fmt_tests.blood" "$WORK/bases/toml.base"
+            cp -- "$sp_dst/edit_fmt_tests.bd" "$WORK/bases/toml.base"
             ;;
         bwc)
             copy_tree_clean "apps/bwc" "$sp_dst"
-            cp -- "$sp_dst/bwc_tests.blood" "$WORK/bases/bwc.base"
+            cp -- "$sp_dst/bwc_tests.bd" "$WORK/bases/bwc.base"
             ;;
         bsed)
             copy_tree_clean "pkg/verify" "$sp_dst/pkg/verify"
             copy_tree_clean "pkg/regex" "$sp_dst/pkg/regex"
             copy_tree_clean "apps/bsed" "$sp_dst/apps/bsed"
-            printf 'Workspace { members: ["pkg/verify", "pkg/regex", "apps/bsed"] }\n' >"$sp_dst/workspace.blood"
-            cp -- "$sp_dst/apps/bsed/bsed_tests.blood" "$WORK/bases/bsed.base"
+            printf 'Workspace { members: ["pkg/verify", "pkg/regex", "apps/bsed"] }\n' >"$sp_dst/workspace.bd"
+            cp -- "$sp_dst/apps/bsed/bsed_tests.bd" "$WORK/bases/bsed.base"
             ;;
         bjq)
             copy_tree_clean "pkg/verify" "$sp_dst/pkg/verify"
             copy_tree_clean "pkg/regex" "$sp_dst/pkg/regex"
             copy_tree_clean "apps/bjq" "$sp_dst/apps/bjq"
-            printf 'Workspace { members: ["pkg/verify", "pkg/regex", "apps/bjq"] }\n' >"$sp_dst/workspace.blood"
-            cp -- "$sp_dst/apps/bjq/builtins_tests.blood" "$WORK/bases/bjq.base"
+            printf 'Workspace { members: ["pkg/verify", "pkg/regex", "apps/bjq"] }\n' >"$sp_dst/workspace.bd"
+            cp -- "$sp_dst/apps/bjq/builtins_tests.bd" "$WORK/bases/bjq.base"
             ;;
         batch12)
             mkdir -p -- "$sp_dst"
-            printf 'Package {\n    name: "batch12"\n    src: "."\n}\n' >"$sp_dst/package.blood"
+            printf 'Package {\n    name: "batch12"\n    src: "."\n}\n' >"$sp_dst/package.bd"
             sp_i=0
             while [ "$sp_i" -le 10 ]; do
                 sp_nn=$(printf '%02d' "$sp_i")
                 sp_exp=$((100 + sp_i))
                 printf 'namespace batch12;\n\npub fn m%s_val(x: u64) -> u64 { x + %su64 }\ntest "batch12_m%s" { assert m%s_val(100u64) == %su64 }\n' \
-                    "$sp_nn" "$sp_i" "$sp_nn" "$sp_nn" "$sp_exp" >"$sp_dst/m$sp_nn.blood"
+                    "$sp_nn" "$sp_i" "$sp_nn" "$sp_nn" "$sp_exp" >"$sp_dst/m$sp_nn.bd"
                 sp_i=$((sp_i + 1))
             done
-            printf 'namespace batch12;\n\npub fn m11_val(x: u64) -> u64 { x + 11u64 }\ntest "batch12_m11" { assert m11_val(1u64) == 12u64 }\n' >"$sp_dst/m11_tests.blood"
-            cp -- "$sp_dst/m11_tests.blood" "$WORK/bases/batch12.base"
+            printf 'namespace batch12;\n\npub fn m11_val(x: u64) -> u64 { x + 11u64 }\ntest "batch12_m11" { assert m11_val(1u64) == 12u64 }\n' >"$sp_dst/m11_tests.bd"
+            cp -- "$sp_dst/m11_tests.bd" "$WORK/bases/batch12.base"
             ;;
         *) die "unknown package key: $sp_key" ;;
     esac
@@ -647,11 +647,11 @@ stage_pkg() {
 
 edit_target_for() {
     case $1 in
-        toml) printf '%s/edit_fmt_tests.blood\n' "$2" ;;
-        bwc) printf '%s/bwc_tests.blood\n' "$2" ;;
-        bsed) printf '%s/apps/bsed/bsed_tests.blood\n' "$2" ;;
-        bjq) printf '%s/apps/bjq/builtins_tests.blood\n' "$2" ;;
-        batch12) printf '%s/m11_tests.blood\n' "$2" ;;
+        toml) printf '%s/edit_fmt_tests.bd\n' "$2" ;;
+        bwc) printf '%s/bwc_tests.bd\n' "$2" ;;
+        bsed) printf '%s/apps/bsed/bsed_tests.bd\n' "$2" ;;
+        bjq) printf '%s/apps/bjq/builtins_tests.bd\n' "$2" ;;
+        batch12) printf '%s/m11_tests.bd\n' "$2" ;;
     esac
 }
 
@@ -768,9 +768,9 @@ ensure_std_store() {
     [ -z "$STD_STORE" ] || return 0
     es_has_std=0
     if [ "$USE_GIT_ARCHIVE" -eq 1 ]; then
-        es_ls=$(git -C "$REPO" ls-tree --name-only "$CORPUS_OID" -- std/package.blood) || die "git ls-tree failed for std/package.blood at $CORPUS_COMMIT"
+        es_ls=$(git -C "$REPO" ls-tree --name-only "$CORPUS_OID" -- std/package.bd) || die "git ls-tree failed for std/package.bd at $CORPUS_COMMIT"
         [ -n "$es_ls" ] && es_has_std=1
-    elif [ -f "$REPO/std/package.blood" ]; then
+    elif [ -f "$REPO/std/package.bd" ]; then
         es_has_std=1
     fi
     if [ "$es_has_std" -eq 1 ]; then
@@ -782,14 +782,14 @@ ensure_std_store() {
         mkdir -p -- "$es_src" "$es_home/.cache" "$es_home/tmp"
         copy_tree_clean "std" "$es_src/std"
         if [ "$USE_GIT_ARCHIVE" -eq 1 ]; then
-            es_pkg=$(git -C "$REPO" ls-tree --name-only "$CORPUS_OID" -- package.blood) || die "git ls-tree failed for package.blood at $CORPUS_COMMIT"
+            es_pkg=$(git -C "$REPO" ls-tree --name-only "$CORPUS_OID" -- package.bd) || die "git ls-tree failed for package.bd at $CORPUS_COMMIT"
             if [ -n "$es_pkg" ]; then
-                git -C "$REPO" show "${CORPUS_OID}:package.blood" >"$es_src/package.blood" || die "git show failed for package.blood at $CORPUS_COMMIT"
+                git -C "$REPO" show "${CORPUS_OID}:package.bd" >"$es_src/package.bd" || die "git show failed for package.bd at $CORPUS_COMMIT"
             fi
-        elif [ -f "$REPO/package.blood" ]; then
-            cp -- "$REPO/package.blood" "$es_src/package.blood"
+        elif [ -f "$REPO/package.bd" ]; then
+            cp -- "$REPO/package.bd" "$es_src/package.bd"
         fi
-        printf 'Workspace { members: ["std"] }\n' >"$es_src/workspace.blood"
+        printf 'Workspace { members: ["std"] }\n' >"$es_src/workspace.bd"
         note "sealing HEAD std-store into $es_out"
         es_rc=0
         (
@@ -1500,13 +1500,13 @@ run_blood_case() {
 
 gen_rival_blood() {
     gb_dir=$1; mkdir -p -- "$gb_dir"
-    cat >"$gb_dir/package.blood" <<'PKG'
+    cat >"$gb_dir/package.bd" <<'PKG'
 Package {
     name: "rbench"
     src: "."
 }
 PKG
-    cat >"$gb_dir/lib.blood" <<'LIB'
+    cat >"$gb_dir/lib.bd" <<'LIB'
 namespace rbench;
 
 pub fn lcg_step(x: u64) -> u64 { (x * 1664525u64 + 1013904223u64) % 65536u64 }
@@ -1529,7 +1529,7 @@ LIB
             gb_i=$((gb_i + 1))
         done
     } >"$WORK/bases/rival-blood.base"
-    write_rival_probe_blood "$gb_dir/lib_tests.blood" 1000
+    write_rival_probe_blood "$gb_dir/lib_tests.bd" 1000
 }
 
 write_rival_probe_blood() {
@@ -1819,7 +1819,7 @@ probe_rival_version() {
 }
 
 run_blood_rival_pair() {
-    rbp_tag=$1     # "" (raw, primed with `blood test`) | "postload-" (primed with `blood load .` + `blood test`)
+    rbp_tag=$1     # "" (raw, primed with `bdc test`) | "postload-" (primed with `blood load .` + `bdc test`)
     rbp_do_load=$2 # 0 | 1
 
     # Prime a dedicated fresh workspace/DB per mode so `edit` is never influenced by `RUNS` warm
@@ -1861,7 +1861,7 @@ run_blood_rival_pair() {
                 rb_want=51; rb_want_ex=0; rb_want_ca=51
             else
                 EDIT_SEQ=$((EDIT_SEQ + 1))
-                write_rival_probe_blood "$rb_w/lib_tests.blood" "$EDIT_SEQ"
+                write_rival_probe_blood "$rb_w/lib_tests.bd" "$EDIT_SEQ"
                 run_blood "$rb_w" "$rb_d" "$rb_log" "$rb_h" test -k blood_bench_probe
                 rb_want=1; rb_want_ex=1; rb_want_ca=0
             fi
@@ -1880,7 +1880,7 @@ run_blood_rival_pair() {
             if [ "$rb_kind" = "warm" ]; then
                 run_profile_probe "$rb_w" "$rb_d" "$rb_plog" "$rb_h" --self-profile test
             else
-                EDIT_SEQ=$((EDIT_SEQ + 1)); write_rival_probe_blood "$rb_w/lib_tests.blood" "$EDIT_SEQ"
+                EDIT_SEQ=$((EDIT_SEQ + 1)); write_rival_probe_blood "$rb_w/lib_tests.bd" "$EDIT_SEQ"
                 run_profile_probe "$rb_w" "$rb_d" "$rb_plog" "$rb_h" --self-profile test -k blood_bench_probe
             fi
             if ! verify_and_parse_profile "$rb_plog" "$LAST_RC" "$rb_pa" "$rb_ex" "$rb_ca"; then
@@ -1935,7 +1935,7 @@ run_rivals() {
         "$rb_pa" "$rb_ex" "$rb_ca" "$rb_fa" "$rb_rf" \
         "$PR_RSS" "$PR_CHECK" "$PR_EMIT" "$PR_LINK" "$PR_TEST_RUN" "$PR_SELECT" "$PR_DISPATCH" "$rb_err"
 
-    # Both default (primed with 1 ordinary `blood test`) and post-load (`blood load .` + `blood test`)
+    # Both default (primed with 1 ordinary `bdc test`) and post-load (`blood load .` + `bdc test`)
     run_blood_rival_pair "" 0
     run_blood_rival_pair "postload-" 1
 
@@ -2124,22 +2124,22 @@ run_one_rival() {
 # Opt-in compiler self-edit build case: stages an isolated clean copy of the repo (never
 # mutating $REPO), primes load+build, then times repeated semantic 1-line delta rebuilds and
 # records an untimed --self-profile probe for RSS + all phases_ms. Matches
-# tools/perf-track/src/runner/trial.blood (COMPILER_EDIT_REL / render_compiler_edit).
+# tools/perf-track/src/runner/trial.bd (COMPILER_EDIT_REL / render_compiler_edit).
 run_self_edit_build_case() {
     se_wf=$WORK/stats/self-edit-build.wall
     : >"$se_wf"
     reset_profile_metrics
     se_cli_present=
     if [ "$USE_GIT_ARCHIVE" -eq 1 ]; then
-        se_cli_present=$(git -C "$REPO" ls-tree --name-only "$CORPUS_OID" -- compiler/drive/cli.blood 2>/dev/null) || se_cli_present=
-    elif [ -f "$REPO/compiler/drive/cli.blood" ]; then
-        se_cli_present=compiler/drive/cli.blood
+        se_cli_present=$(git -C "$REPO" ls-tree --name-only "$CORPUS_OID" -- compiler/drive/cli.bd 2>/dev/null) || se_cli_present=
+    elif [ -f "$REPO/compiler/drive/cli.bd" ]; then
+        se_cli_present=compiler/drive/cli.bd
     fi
     if [ -z "$se_cli_present" ]; then
         PR_HOME_MODE=null
         emit_row "self-edit-build" "blood" "blood-compiler" "self-edit-build" "skipped" 0 "$se_wf" \
             null null null null null null null null null null null null \
-            "missing compiler/drive/cli.blood in repository"
+            "missing compiler/drive/cli.bd in repository"
         return 0
     fi
     se_ws=$WORK/ws/self-edit-build
@@ -2161,27 +2161,27 @@ run_self_edit_build_case() {
         fi
     fi
     rm -f -- "$se_tar"
-    # Restore compiler/drive/cli.blood from the saved base and insert the semantic one-line body
+    # Restore compiler/drive/cli.bd from the saved base and insert the semantic one-line body
     # edit right after the `pub fn main() -> u8 {` anchor; fail closed if the anchor is missing.
     se_apply_edit() {
-        cp -- "$se_cli_base" "$se_ws/compiler/drive/cli.blood" || return 1
+        cp -- "$se_cli_base" "$se_ws/compiler/drive/cli.bd" || return 1
         if ! awk -v ins="    let _ = ${EDIT_SEQ}u64" '
             { print }
             !done && $0 == "pub fn main() -> u8 {" { print ins; done = 1 }
             END { exit done ? 0 : 1 }
-        ' "$se_cli_base" >"$se_ws/compiler/drive/cli.blood.tmp"; then
-            rm -f -- "$se_ws/compiler/drive/cli.blood.tmp"
+        ' "$se_cli_base" >"$se_ws/compiler/drive/cli.bd.tmp"; then
+            rm -f -- "$se_ws/compiler/drive/cli.bd.tmp"
             return 1
         fi
-        mv -f -- "$se_ws/compiler/drive/cli.blood.tmp" "$se_ws/compiler/drive/cli.blood" || {
-            rm -f -- "$se_ws/compiler/drive/cli.blood.tmp"
+        mv -f -- "$se_ws/compiler/drive/cli.bd.tmp" "$se_ws/compiler/drive/cli.bd" || {
+            rm -f -- "$se_ws/compiler/drive/cli.bd.tmp"
             return 1
         }
-        grep -Fqx -- "    let _ = ${EDIT_SEQ}u64" "$se_ws/compiler/drive/cli.blood" || return 1
+        grep -Fqx -- "    let _ = ${EDIT_SEQ}u64" "$se_ws/compiler/drive/cli.bd" || return 1
         return 0
     }
     if [ "$se_status" = "ok" ]; then
-        cp -- "$se_ws/compiler/drive/cli.blood" "$se_cli_base"
+        cp -- "$se_ws/compiler/drive/cli.bd" "$se_cli_base"
         STEP_ID=$((STEP_ID + 1)); se_llog=$WORK/logs/self-edit-load-$STEP_ID.log
         run_blood "$se_ws" "$se_db" "$se_llog" "$se_hm" load --stage-only .
         if [ "$LAST_RC" -ne 0 ]; then
@@ -2200,7 +2200,7 @@ run_self_edit_build_case() {
         STEP_ID=$((STEP_ID + 1)); se_log=$WORK/logs/self-edit-build-$se_i.log
         EDIT_SEQ=$((EDIT_SEQ + 1))
         if ! se_apply_edit; then
-            se_status=error; se_err="compiler edit anchor not found or not replaced in compiler/drive/cli.blood"
+            se_status=error; se_err="compiler edit anchor not found or not replaced in compiler/drive/cli.bd"
             break
         fi
         run_blood "$se_ws" "$se_db" "$se_log" "$se_hm" build --dev blood.drive.main -o "$se_bin"
@@ -2221,7 +2221,7 @@ run_self_edit_build_case() {
         EDIT_SEQ=$((EDIT_SEQ + 1))
         if ! se_apply_edit; then
             PR_STATUS=error
-            PR_ERR="compiler edit anchor not found or not replaced in compiler/drive/cli.blood"
+            PR_ERR="compiler edit anchor not found or not replaced in compiler/drive/cli.bd"
             se_status=$PR_STATUS; se_err=$PR_ERR
         else
             # BLOOD_DEV_STATS bypasses the build-product cache, so never set it for build probes.
@@ -2265,8 +2265,8 @@ if [ "$WARM_HOME" -eq 1 ] && [ -n "${SHARED_WARM_HOME:-}" ]; then
         wh_log=$WORK/logs/wh-prime.log
         safe_rm "$wh_pkg"; safe_rm "$wh_db"
         mkdir -p -- "$wh_pkg"
-        printf 'Package {\n    name: "whprime"\n    src: "."\n}\n' >"$wh_pkg/package.blood"
-        printf 'namespace whprime;\n\ntest "wh_prime" { assert 1u64 == 1u64 }\n' >"$wh_pkg/wh_prime.blood"
+        printf 'Package {\n    name: "whprime"\n    src: "."\n}\n' >"$wh_pkg/package.bd"
+        printf 'namespace whprime;\n\ntest "wh_prime" { assert 1u64 == 1u64 }\n' >"$wh_pkg/wh_prime.bd"
         RB_DEV_STATS=
         LAST_PROFILE_STATS=
         run_blood "$wh_pkg" "$wh_db" "$wh_log" "$SHARED_WARM_HOME" test
@@ -2323,7 +2323,7 @@ if [ "$bt_ver_rc" -eq 0 ] && [ -s "$bt_ver_out" ]; then
 fi
 rm -f -- "$bt_ver_out"
 if [ "$bt_ver_rc" -ne 0 ]; then
-    jq -cn --arg err "blood -V failed (rc=$bt_ver_rc)" '{ case: "blood-version", error: $err }' >>"$ERRORS_FILE"
+    jq -cn --arg err "bdc -V failed (rc=$bt_ver_rc)" '{ case: "blood-version", error: $err }' >>"$ERRORS_FILE"
     BT_BLOOD_VER="unknown"
 fi
 HOST_OS=$(uname -s)

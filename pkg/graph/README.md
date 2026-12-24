@@ -1,6 +1,6 @@
 # graph
 
-`graph` provides directed and undirected graphs and core graph algorithms in pure Blood: `caps: []`, no FFI, and zero `unsafe`.
+`graph` provides directed and undirected graphs and core graph algorithms in pure Bloody: `caps: []`, no FFI, and zero `unsafe`.
 
 ## Representations
 
@@ -47,5 +47,5 @@ let sccs: graph.Components = g.tarjan_scc()                // 3 singleton SCCs (
 ## Verification
 
 ```sh
-blood test pkg/graph/
+bdc test pkg/graph/
 ```

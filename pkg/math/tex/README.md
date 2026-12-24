@@ -1,19 +1,19 @@
 # math.tex
 
-Pure-Blood, zero-`unsafe` LaTeX/TeX math parser, OpenType `MATH` v1.0 metric reader, and TeXbook
+Pure-Bloody, zero-`unsafe` LaTeX/TeX math parser, OpenType `MATH` v1.0 metric reader, and TeXbook
 Appendix G box-and-glue layout engine. Carries `caps: []`, zero package dependencies, zero FFI, and
 zero bundled font bytes.
 
 | Module | Entry | Does |
 |---|---|---|
-| `math_tex.blood` | `typeset`, `typeset_with`, `typeset_font`, `layout_default` | parse-and-layout convenience entry points |
-| `types.blood` | `MathDoc`, `Node`, `NodeId`, `MathBox`, `PlacedItem`, `LayoutOptions`, `StyleState` | flat-arena AST, display primitives, style transitions, typed errors, hard caps |
-| `metrics.blood` | `MathMetrics`, `MathConstants`, `MathFont`, `FallbackMetrics`, `GlyphMetrics` | OpenType `MATH` metric trait, font storage, deterministic normalized fallback |
-| `sfnt.blood` | `parse_font` | bounds-checked SFNT reader (`head`, `hhea`, `maxp`, `hmtx`, `cmap` 4/12, `MATH` v1.0) |
-| `symbols.blood` | `lookup_symbol`, `lookup_operator`, `lookup_delimiter_*`, `map_math_alnum`, `tex_space_mu` | Greek, operators, delimiters, Unicode Math Alphanumerics, 8x8 TeX spacing |
-| `lexer.blood` | `lex_next`, `lex_text_group`, `decode_utf8_at` | bounded streaming LaTeX tokenizer, `%` comments, strict UTF-8 decoder |
-| `parser.blood` | `parse`, `parse_bytes` | bounded recursive-descent parser into flat `MathDoc` |
-| `layout.blood` | `layout` | Appendix G / OpenType `MATH` layouter emitting `MathBox` |
+| `math_tex.bd` | `typeset`, `typeset_with`, `typeset_font`, `layout_default` | parse-and-layout convenience entry points |
+| `types.bd` | `MathDoc`, `Node`, `NodeId`, `MathBox`, `PlacedItem`, `LayoutOptions`, `StyleState` | flat-arena AST, display primitives, style transitions, typed errors, hard caps |
+| `metrics.bd` | `MathMetrics`, `MathConstants`, `MathFont`, `FallbackMetrics`, `GlyphMetrics` | OpenType `MATH` metric trait, font storage, deterministic normalized fallback |
+| `sfnt.bd` | `parse_font` | bounds-checked SFNT reader (`head`, `hhea`, `maxp`, `hmtx`, `cmap` 4/12, `MATH` v1.0) |
+| `symbols.bd` | `lookup_symbol`, `lookup_operator`, `lookup_delimiter_*`, `map_math_alnum`, `tex_space_mu` | Greek, operators, delimiters, Unicode Math Alphanumerics, 8x8 TeX spacing |
+| `lexer.bd` | `lex_next`, `lex_text_group`, `decode_utf8_at` | bounded streaming LaTeX tokenizer, `%` comments, strict UTF-8 decoder |
+| `parser.bd` | `parse`, `parse_bytes` | bounded recursive-descent parser into flat `MathDoc` |
+| `layout.bd` | `layout` | Appendix G / OpenType `MATH` layouter emitting `MathBox` |
 
 ```blood
 let box = math.tex.typeset("x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}", math.tex.LayoutOptions.display(16.0))?

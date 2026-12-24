@@ -3621,7 +3621,7 @@ void blood_ui_wait(uint64_t wait_ms) {
     pump_win_messages();
 }
 
-// Windows has no native caret map: pkg/ui/field_offsets.blood lays the line out in Blood
+// Windows has no native caret map: pkg/ui/field_offsets.bd lays the line out in Blood
 // over blood_ui_measure_text when this returns 0.
 uint64_t blood_ui_field_offsets(uint64_t host, const uint8_t *text, uint64_t len, float size,
                                 uint64_t face, const uint64_t *bytes, uint64_t count,

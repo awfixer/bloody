@@ -24,7 +24,7 @@ cp -R "$root/apps/$app" "$work/apps/"
 cp "$root"/tools/{build-linux-tarballs,build-macos-tarball,release-tarball-lib,check-release-tarball,release-readme}.sh \
   "$root/tools/win-release-targets.tsv" "$work/tools/"
 cp "$root/.github/release/tools.json" "$work/.github/release/"
-echo "Workspace { members: [\"std\", \"pkg/**\", \"apps/$app\"] }" > "$work/workspace.blood"
+echo "Workspace { members: [\"std\", \"pkg/**\", \"apps/$app\"] }" > "$work/workspace.bd"
 cd "$work"
 case $os in
   linux)

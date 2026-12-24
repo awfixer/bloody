@@ -1,6 +1,6 @@
 # concurrency-arena
 
-Self-contained, zero-`unsafe` Blood concurrency benchmark suite (no external language rivals). Every run emits JSONL receipts with completion counts, peak overlap, latency percentiles, 64-bit order-independent checksums, and Linux `/proc` + cgroup v2 telemetry (`rss_kib`, `cpu_ms`, `cgroup_throttled_us`; reported as `0` on non-Linux hosts).
+Self-contained, zero-`unsafe` Bloody concurrency benchmark suite (no external language rivals). Every run emits JSONL receipts with completion counts, peak overlap, latency percentiles, 64-bit order-independent checksums, and Linux `/proc` + cgroup v2 telemetry (`rss_kib`, `cpu_ms`, `cgroup_throttled_us`; reported as `0` on non-Linux hosts).
 
 For cgroup v2 CPU-quota scheduler sweeps (`w1..w16`), use [`../scheduler-eval/run-cgroup.sh`](../scheduler-eval/run-cgroup.sh). Cross-language rival comparisons are maintained outside this repository.
 
@@ -21,7 +21,7 @@ Note: `bytes_per_conn` is `null` for `--driver core` because `http.ClientReactor
 
 ## Build and run
 
-This package is opt-in (outside the root `workspace.blood`). From a repository checkout with `blood` on `PATH` (or `BLOOD=/path/to/blood`):
+This package is opt-in (outside the root `workspace.bd`). From a repository checkout with `blood` on `PATH` (or `BLOOD=/path/to/blood`):
 
 ```sh
 bench/concurrency-arena/build.sh
@@ -57,4 +57,4 @@ Sample receipts on an 8-vCPU Linux x86_64 host (`blood 0.0.14`, `ulimit -n 26214
 | `workflows` 10k (`tasks`, c=64) | 4 srv shards | 58 | 10,000 (1k retries) | 3.86 s | 102.6 MiB delta | in-proc |
 | `workflows` 10k cancel (`sm`, 150 ms) | 4 srv shards | 10,000 | 10,000 cleaned up | 276 ms | 20.4 MiB delta | in-proc |
 
-These numbers are single-machine loopback receipts for tracking Blood's own concurrency changes, not cross-language comparisons.
+These numbers are single-machine loopback receipts for tracking Bloody's own concurrency changes, not cross-language comparisons.

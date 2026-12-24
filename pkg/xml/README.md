@@ -1,7 +1,7 @@
 # xml
 
 A bounded, incremental XML 1.0 token scanner with qualified-name attributes, entity decoding and
-escaping. Pure Blood (`caps: []`), no FFI, no I/O, and no external entity loading.
+escaping. Pure Bloody (`caps: []`), no FFI, no I/O, and no external entity loading.
 
 ```blood
 let s = xml.Scanner.new()
@@ -98,6 +98,6 @@ normalization or §3.3.3 attribute-value whitespace normalization, or strip a le
 stay bounded by `max_buffer_bytes`; with `push`, the caller controls chunk size so the carry holds
 at most one chunk plus one pending token bounded by `max_token_bytes`.
 
-Run `blood test pkg/xml/xml_tests.blood` for the focused suite, including real OOXML parts,
+Run `bdc test pkg/xml/xml_tests.bd` for the focused suite, including real OOXML parts,
 qualified names, quoted `>`, comments, CDATA, numeric entities, escaping, chunk splits,
 truncation prefixes and bounds.

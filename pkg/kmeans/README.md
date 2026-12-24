@@ -1,6 +1,6 @@
 # kmeans
 
-k-means clustering over row-major `f32` or `f64` samples, in pure Blood: no FFI, no `unsafe`. The
+k-means clustering over row-major `f32` or `f64` samples, in pure Bloody: no FFI, no `unsafe`. The
 work is spread over `std.tasks.Tasks`, so the package declares `caps: [.Scheduler]`. It covers what
 the Rust [`kmeans`](https://docs.rs/kmeans/2.0.2/kmeans/) crate (v2.0.2) does — Lloyd and
 mini-batch, k-means++ / random sample / random partition / given initial centroids, squared
@@ -42,7 +42,7 @@ follow the crate's `KMeansConfig::default()`.
   the highest row index. The sums of the clusters involved are recomputed from their rows.
 - **Lloyd's result** keeps the last assignment's labels; the centroids are those labels' means;
   `distances` are measured to the final centroids (the crate's semantics). With `max_iter: 0`,
-  Blood assigns to the initial centers and reports their counts. Mini-batch reassigns
+  Bloody assigns to the initial centers and reports their counts. Mini-batch reassigns
   every row to its final centroids.
 - **Determinism.** Every random choice comes from `seed` (SplitMix64, separate streams for the
   init and the mini-batch schedule). Rows are cut into blocks whose bounds depend only on the

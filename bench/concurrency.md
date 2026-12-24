@@ -24,11 +24,11 @@ printf 'source=%s\n' "$rev" > target/sources.log
 cat target/sources.log
 export BLOOD_OBJ_CACHE=0
 unset BLOOD_THREADS BLOOD_RT_SCRUB BLOOD_RT_NOCACHE
-printf 'Workspace { members: ["std", "compiler", "pkg/**"] }\n' > workspace.blood
-blood --version 2>&1 | tee -a target/sources.log
-compiler="$PWD/target/blood-dev"
-blood --db "$PWD/.blood/bootstrap" build --dev blood.drive.main -o "$compiler"
-printf 'Workspace { members: ["std", "bench/tasks", "bench/ingress"] }\n' > workspace.blood
+printf 'Workspace { members: ["std", "compiler", "pkg/**"] }\n' > workspace.bd
+bdc --version 2>&1 | tee -a target/sources.log
+compiler="$PWD/target/bdc-dev"
+bdc --db "$PWD/.blood/bootstrap" build --dev blood.drive.main -o "$compiler"
+printf 'Workspace { members: ["std", "bench/tasks", "bench/ingress"] }\n' > workspace.bd
 db="$PWD/.blood/bench"
 "$compiler" --version 2>&1 | tee -a target/sources.log
 "$compiler" --db "$db" load .

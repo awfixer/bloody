@@ -14,16 +14,16 @@
 #   - stage the compiler bootstrap closure via tools/stage-bootstrap-ws.sh
 #     (tools/bootstrap-members.txt) and build blood.drive.main directly with the seed in Release (no --dev):
 #     LLVM -O3, x86-64-v3 (linux-x86_64) or generic (linux-arm64), no DT_RELR, BLOOD_OBJ_CACHE=0, BLOOD_JOBS (2), plus optional ThinLTO (and PGO on linux-x86_64);
-#   - build the sealed std-store with the new compiler (blood build --std-store);
-#   - build Release bdev.main (blood-dev) with the new compiler in a minimal workspace and separate
+#   - build the sealed std-store with the new compiler (bdc build --std-store);
+#   - build Release bdev.main (bdc-dev) with the new compiler in a minimal workspace and separate
 #     store using the same AlmaLinux 8 sysroot wrapper, and strip it;
-#   - package the flat layout blood + blood-dev + std-store/ + share/ (0755 directories, 0644 files) +
+#   - package the flat layout blood + bdc-dev + std-store/ + share/ (0755 directories, 0644 files) +
 #     LICENSE + README.md + THIRD-PARTY-NOTICES.md + UNICODE-LICENSE.txt into blood-<version>-<target>.tar.gz (sorted members, 0/0 owners,
 #     pax timestamps, gzip -n);
 #   - gate the archive with tools/check-release-tarball.sh --strict --max-glibc 2.27 (plus --aarch64-sysroot on linux-arm64), the single
 #     source for the numeric GLIBC ceiling, DT_RELR/GLIBC_ABI_DT_RELR rejection and fail-closed
-#     dynamic-ELF version checks on both blood and blood-dev;
-#   - write SHA256SUMS.txt and smoke-run the extracted blood and blood-dev.
+#     dynamic-ELF version checks on both blood and bdc-dev;
+#   - write SHA256SUMS.txt and smoke-run the extracted blood and bdc-dev.
 #
 # Environment:
 #   BLOOD_CLANG        clang to use (default: clang); needs ld.bfd for native non-LTO (or ld.lld for ThinLTO or linux-arm64 cross builds).
@@ -43,9 +43,9 @@
 #                      std-store sealing (default: /usr/aarch64-linux-gnu from libc6-arm64-cross;
 #                      needs addchdir_np for llvm-ar cwd and must not shadow host /bin/sh or clang).
 #   BLOOD_HOST_BLOOD   optional same-version host x86_64 blood binary used to cross-compile
-#                      blood-dev natively for linux-arm64 instead of running under qemu-aarch64.
-#   BLOOD_HOST_BDEV    optional host x86_64 blood-dev binary passed to stage-compiler-share.sh
-#                      for linux-arm64 instead of running the aarch64 blood-dev under qemu-aarch64.
+#                      bdc-dev natively for linux-arm64 instead of running under qemu-aarch64.
+#   BLOOD_HOST_BDEV    optional host x86_64 bdc-dev binary passed to stage-compiler-share.sh
+#                      for linux-arm64 instead of running the aarch64 bdc-dev under qemu-aarch64.
 #   SOURCE_DATE_EPOCH  mtime of every file (default: 0).
 #
 # Zero Python. POSIX sh.
@@ -275,8 +275,8 @@ if [ -n "$profdata_out" ]; then
 fi
 
 root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd) || die "cannot locate the repository root"
-version_file=$root/compiler/ir/version.blood
-for f in compiler/ir/version.blood apps/bdev/package.blood pkg/binfmt/package.blood pkg/tar/package.blood tools/check-release-tarball.sh tools/smoke-linux-compiler-release.sh tools/linux-glibc228-compat.c; do
+version_file=$root/compiler/ir/version.bd
+for f in compiler/ir/version.bd apps/bdev/package.bd pkg/binfmt/package.bd pkg/tar/package.bd tools/check-release-tarball.sh tools/smoke-linux-compiler-release.sh tools/linux-glibc228-compat.c; do
     [ -f "$root/$f" ] || die "missing $f"
 done
 for f in tools/bootstrap-members.txt tools/stage-bootstrap-ws.sh tools/stage-compiler-share.sh; do
@@ -294,9 +294,9 @@ version_part() { # MAJOR|MINOR|PATCH
         END { exit found == 1 ? 0 : 1 }
     ' "$version_file"
 }
-major=$(version_part MAJOR) || die "compiler/ir/version.blood must declare one BLOOD_VERSION_MAJOR"
-minor=$(version_part MINOR) || die "compiler/ir/version.blood must declare one BLOOD_VERSION_MINOR"
-patch=$(version_part PATCH) || die "compiler/ir/version.blood must declare one BLOOD_VERSION_PATCH"
+major=$(version_part MAJOR) || die "compiler/ir/version.bd must declare one BLOOD_VERSION_MAJOR"
+minor=$(version_part MINOR) || die "compiler/ir/version.bd must declare one BLOOD_VERSION_MINOR"
+patch=$(version_part PATCH) || die "compiler/ir/version.bd must declare one BLOOD_VERSION_PATCH"
 for part in "$major" "$minor" "$patch"; do
     case $part in
         '' | *[!0-9]*) die "compiler version part is not decimal digits: '$part'" ;;
@@ -400,8 +400,8 @@ if [ "$cross" = 1 ]; then
         hd_raw=$("$host_bdev" --version 2>&1) || die "BLOOD_HOST_BDEV --version failed"
         hd_ver=$(printf '%s\n' "$hd_raw" | head -n 1)
         case $hd_ver in
-            'bdev '* | 'blood-dev '*) ;;
-            *) die "BLOOD_HOST_BDEV printed '$hd_ver', expected bdev ... or blood-dev ..." ;;
+            'bdev '* | 'bdc-dev '*) ;;
+            *) die "BLOOD_HOST_BDEV printed '$hd_ver', expected bdev ... or bdc-dev ..." ;;
         esac
     fi
 else
@@ -490,7 +490,7 @@ work=$work_target
 mkdir -p "$work/bin" "$work/cc" "$work/logs" "$work/logs/cc-flags" "$work/home" "$work/tmp" || die "cannot populate work directory"
 
 # Stage only the compiler bootstrap closure so unrelated pkg/* or apps/* changes cannot break
-# the pinned seed build. blood-dev and release docs are copied from $root below.
+# the pinned seed build. bdc-dev and release docs are copied from $root below.
 sh "$root/tools/stage-bootstrap-ws.sh" "$work/src" "$root" || die "cannot stage bootstrap workspace"
 
 compat_src=$root/tools/linux-glibc228-compat.c
@@ -512,7 +512,7 @@ if [ "$use_lld" = 1 ] && [ "$cross" = 0 ]; then
     isa_obj=$work/cc/isa-x86-64-v3.o
     isa_lds=$work/cc/isa-x86-64-v3.lds
     cat > "$isa_src" <<'ISA_ASM' || die "cannot write x86-64-v3 property note assembly"
-.section .note.blood.isa,"a",@note
+.section .note.bd.isa,"a",@note
 .p2align 3
 .long 4          /* n_namesz: "GNU\0" */
 .long 16         /* n_descsz: one 8-byte-padded GNU property */
@@ -531,7 +531,7 @@ ISA_ASM
     fi
     cat > "$isa_lds" <<'ISA_LDS' || die "cannot write x86-64-v3 property note linker script"
 SECTIONS {
-  .note.gnu.property : ALIGN(8) { KEEP(*(.note.blood.isa)) }
+  .note.gnu.property : ALIGN(8) { KEEP(*(.note.bd.isa)) }
 } INSERT AFTER .note.ABI-tag;
 ISA_LDS
 fi
@@ -646,7 +646,7 @@ unset BLOOD_HOST_BLOOD BLOOD_HOST_BDEV BLOOD_AARCH64_RUN_SYSROOT 2>/dev/null || 
 export HOME="$work/home" TMPDIR="$work/tmp"
 export BLOOD_CALLS=off BLOOD_STD_STORE=0 BLOOD_OBJ_CACHE=0
 export BLOOD_CC="$wrapper" BLOOD_JOBS="$jobs"
-# Disable direct ld.lld dispatch so a wrapper named 'clang' is never bypassed on non-LTO links (e.g. blood-dev).
+# Disable direct ld.lld dispatch so a wrapper named 'clang' is never bypassed on non-LTO links (e.g. bdc-dev).
 export BLOOD_CPU="$blood_cpu" BLOOD_NO_RELR=1 BLOOD_DIRECT_LD=0
 if [ "$cross" = 1 ]; then
     # Keep host comptime on the BIR VM so the host compiler never invokes the cross BLOOD_CC wrapper for host code.
@@ -791,7 +791,7 @@ elif [ "$release_pgo" = 1 ]; then
     printf '%s\n' '  pgo-gen    seed builds instrumented Release blood.drive.main'
     if ! run_seed_build "$work/logs/pgo-gen-build.log" "$work/bin/blood-pgo-gen" gen "$work/profraw"; then
         tail -n 40 "$work/logs/pgo-gen-build.log" >&2
-        die "seed PGO-generate blood build failed (log: $work/logs/pgo-gen-build.log)"
+        die "seed PGO-generate bdc build failed (log: $work/logs/pgo-gen-build.log)"
     fi
     [ -e "$work/logs/cc-flags/pgo-gen" ] || die "BLOOD_PGO_GENERATE did not reach the compiler wrapper"
     if [ "$release_lto" = thin ]; then
@@ -848,7 +848,7 @@ if [ "$release_pgo" = 1 ]; then
     printf '%s\n' '  build      seed builds PGO-optimized Release blood.drive.main'
     if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/blood" use "$work/blood.profdata"; then
         tail -n 40 "$work/logs/compiler-build.log" >&2
-        die "seed PGO-use blood build failed (log: $work/logs/compiler-build.log)"
+        die "seed PGO-use bdc build failed (log: $work/logs/compiler-build.log)"
     fi
     [ -e "$work/logs/cc-flags/pgo-use" ] || die "BLOOD_PGO_USE did not reach the compiler wrapper"
     if [ "$release_lto" = thin ]; then
@@ -860,7 +860,7 @@ else
     printf '%s\n' '  build      seed builds Release blood.drive.main'
     if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/blood" off ""; then
         tail -n 40 "$work/logs/compiler-build.log" >&2
-        die "seed blood build failed (log: $work/logs/compiler-build.log)"
+        die "seed bdc build failed (log: $work/logs/compiler-build.log)"
     fi
     if [ "$release_lto" = thin ]; then
         [ -e "$work/logs/cc-flags/lto-thin" ] || die "BLOOD_LTO=thin did not reach the compiler wrapper"
@@ -868,7 +868,7 @@ else
 fi
 unset BLOOD_RELEASE_FLAG_DIR 2>/dev/null || true
 unset BLOOD_LTO BLOOD_NO_LTO BLOOD_PGO_GENERATE BLOOD_PGO_USE LLVM_PROFILE_FILE 2>/dev/null || true
-built_version=$(run_target "$work/bin/blood" --version 2>&1) || die "built blood --version failed"
+built_version=$(run_target "$work/bin/blood" --version 2>&1) || die "built bdc --version failed"
 built_first=$(printf '%s\n' "$built_version" | head -n 1)
 printf '%s\n' "$built_version" > "$work/logs/compiler-version.log"
 case $built_first in
@@ -903,7 +903,7 @@ fi
 printf '  size       blood %s\n' "$blood_size"
 rm -f "$work/tmp/blood.sects"
 stripped_version=$(run_target_clean "$stage/blood" --version 2>&1) ||
-    die "stripped blood --version failed"
+    die "stripped bdc --version failed"
 stripped_first=$(printf '%s\n' "$stripped_version" | head -n 1)
 case $stripped_first in
     "blood $version "* | "blood $version") ;;
@@ -914,7 +914,7 @@ esac
 printf '%s\n' '  std-store  new compiler builds the sealed standard-library store'
 if ! run_target "$stage/blood" build --std-store "$stage/std-store" > "$work/logs/std-store.log" 2>&1; then
     tail -n 40 "$work/logs/std-store.log" >&2
-    die "blood build --std-store failed (log: $work/logs/std-store.log)"
+    die "bdc build --std-store failed (log: $work/logs/std-store.log)"
 fi
 [ -s "$stage/std-store/sysroot.k2" ] || die "std-store build produced no K2 manifest"
 if find "$stage/std-store" \( -name '.blood-tmp-*' -o -name '*.pdb' \) -print | grep -q .; then
@@ -927,47 +927,47 @@ store_files=$(find "$stage/std-store" -type f | wc -l | tr -d ' ')
 chmod -R u+rwX,go+rX,go-w "$stage/std-store" || die "cannot normalize std-store modes"
 
 bdev_src=$work/bdev-src
-mkdir -p "$bdev_src/pkg" "$bdev_src/apps" || die "cannot create blood-dev staging workspace"
-cp -R "$root/std" "$bdev_src/std" || die "cannot stage std for blood-dev"
-cp -R "$root/pkg/binfmt" "$root/pkg/tar" "$bdev_src/pkg/" || die "cannot stage blood-dev dependencies"
+mkdir -p "$bdev_src/pkg" "$bdev_src/apps" || die "cannot create bdc-dev staging workspace"
+cp -R "$root/std" "$bdev_src/std" || die "cannot stage std for bdc-dev"
+cp -R "$root/pkg/binfmt" "$root/pkg/tar" "$bdev_src/pkg/" || die "cannot stage bdc-dev dependencies"
 cp -R "$root/apps/bdev" "$bdev_src/apps/bdev" || die "cannot stage apps/bdev"
-printf 'Workspace { members: ["std", "pkg/binfmt", "pkg/tar", "apps/bdev"] }\n' > "$bdev_src/workspace.blood"
-printf '%s\n' '  blood-dev  new compiler builds Release bdev.main'
+printf 'Workspace { members: ["std", "pkg/binfmt", "pkg/tar", "apps/bdev"] }\n' > "$bdev_src/workspace.bd"
+printf '%s\n' '  bdc-dev  new compiler builds Release bdev.main'
 if [ "$cross" = 1 ] && [ -n "$host_blood" ]; then
-    if ! (cd "$bdev_src" && "$host_blood" --db "$work/bdev-db" build --target "$target_triple" bdev.main -o "$work/bin/blood-dev") > "$work/logs/bdev-build.log" 2>&1; then
+    if ! (cd "$bdev_src" && "$host_blood" --db "$work/bdev-db" build --target "$target_triple" bdev.main -o "$work/bin/bdc-dev") > "$work/logs/bdev-build.log" 2>&1; then
         tail -n 40 "$work/logs/bdev-build.log" >&2
-        die "blood-dev cross-build failed (log: $work/logs/bdev-build.log)"
+        die "bdc-dev cross-build failed (log: $work/logs/bdev-build.log)"
     fi
-elif ! (cd "$bdev_src" && run_target "$stage/blood" --db "$work/bdev-db" build bdev.main -o "$work/bin/blood-dev") > "$work/logs/bdev-build.log" 2>&1; then
+elif ! (cd "$bdev_src" && run_target "$stage/blood" --db "$work/bdev-db" build bdev.main -o "$work/bin/bdc-dev") > "$work/logs/bdev-build.log" 2>&1; then
     tail -n 40 "$work/logs/bdev-build.log" >&2
-    die "blood-dev build failed (log: $work/logs/bdev-build.log)"
+    die "bdc-dev build failed (log: $work/logs/bdev-build.log)"
 fi
-cp "$work/bin/blood-dev" "$stage/blood-dev" || die "cannot stage blood-dev"
-chmod 0755 "$stage/blood-dev"
-if ! "$strip_cmd" --strip-all "$stage/blood-dev" > "$work/logs/strip-bdev.log" 2>&1; then
+cp "$work/bin/bdc-dev" "$stage/bdc-dev" || die "cannot stage bdc-dev"
+chmod 0755 "$stage/bdc-dev"
+if ! "$strip_cmd" --strip-all "$stage/bdc-dev" > "$work/logs/strip-bdev.log" 2>&1; then
     cat "$work/logs/strip-bdev.log" >&2
-    die "strip failed on the built blood-dev"
+    die "strip failed on the built bdc-dev"
 fi
-bdev_version=$(run_target_clean "$stage/blood-dev" --version 2>&1) ||
-    die "stripped blood-dev --version failed"
+bdev_version=$(run_target_clean "$stage/bdc-dev" --version 2>&1) ||
+    die "stripped bdc-dev --version failed"
 bdev_first=$(printf '%s\n' "$bdev_version" | head -n 1)
 case $bdev_first in
-    'bdev '* | 'blood-dev '*) ;;
-    *) die "stripped blood-dev --version printed '$bdev_first', expected bdev ... or blood-dev ..." ;;
+    'bdev '* | 'bdc-dev '*) ;;
+    *) die "stripped bdc-dev --version printed '$bdev_first', expected bdev ... or bdc-dev ..." ;;
 esac
-printf '  blood-dev  %s\n' "$bdev_first"
+printf '  bdc-dev  %s\n' "$bdev_first"
 
 [ -f "$root/THIRD-PARTY-NOTICES.md" ] && [ ! -L "$root/THIRD-PARTY-NOTICES.md" ] || die "missing THIRD-PARTY-NOTICES.md"
 cp "$root/LICENSE" "$root/UNICODE-LICENSE.txt" "$root/THIRD-PARTY-NOTICES.md" "$stage/" || die "cannot stage release docs"
 chmod 0644 "$stage/LICENSE" "$stage/UNICODE-LICENSE.txt" "$stage/THIRD-PARTY-NOTICES.md"
 
-share_bdev=$stage/blood-dev
+share_bdev=$stage/bdc-dev
 if [ "$cross" = 1 ]; then
     if [ -n "$host_bdev" ]; then
         share_bdev=$host_bdev
     else
         share_bdev=$work/cc/run-bdev
-        cat > "$share_bdev" <<'RUN_BDEV' || die "cannot write blood-dev qemu wrapper"
+        cat > "$share_bdev" <<'RUN_BDEV' || die "cannot write bdc-dev qemu wrapper"
 #!/bin/sh
 set -eu
 exec "$BLOOD_RELEASE_QEMU" -L "$BLOOD_RELEASE_RUN_SYSROOT" "$BLOOD_RELEASE_STAGE_BDEV" "$@"
@@ -990,7 +990,7 @@ if [ -n "$meta_out" ]; then
 fi
 printf '%s\n' '  share      tools/stage-compiler-share.sh --stage'
 if ! BLOOD_RELEASE_QEMU="$qemu_arm" BLOOD_RELEASE_RUN_SYSROOT="$run_sysroot" \
-    BLOOD_RELEASE_STAGE_BDEV="$stage/blood-dev" \
+    BLOOD_RELEASE_STAGE_BDEV="$stage/bdc-dev" \
     sh "$root/tools/stage-compiler-share.sh" "$@" > "$work/logs/share.log" 2>&1; then
     tail -n 40 "$work/logs/share.log" >&2
     die "stage-compiler-share failed (log: $work/logs/share.log)"
@@ -1002,21 +1002,21 @@ find "$stage" -exec touch -h -d "@$epoch" {} + ||
     die "cannot normalize archive timestamps"
 tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner --format=posix \
     --pax-option='exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime' \
-    -cf "$work/archive.tar" blood blood-dev std-store share LICENSE README.md THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt ||
+    -cf "$work/archive.tar" blood bdc-dev std-store share LICENSE README.md THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt ||
     die "cannot create the release tar"
 gzip -n -9 -c "$work/archive.tar" > "$archive_tmp" || die "gzip failed on the release tar"
 rm -f "$work/archive.tar"
 
 if [ "$cross" = 1 ]; then
     printf '%s\n' "  gate       tools/check-release-tarball.sh --strict --max-glibc $max_glibc --aarch64-sysroot $run_sysroot"
-    if ! sh "$root/tools/check-release-tarball.sh" --strict --name blood --target "$target" \
+    if ! sh "$root/tools/check-release-tarball.sh" --strict --name bdc --target "$target" \
         --max-glibc "$max_glibc" --aarch64-sysroot "$run_sysroot" "$archive_tmp" > "$work/logs/gate.log" 2>&1; then
         cat "$work/logs/gate.log"
         die "the release gate rejected $archive_name (log: $work/logs/gate.log)"
     fi
 else
     printf '%s\n' "  gate       tools/check-release-tarball.sh --strict --max-glibc $max_glibc"
-    if ! sh "$root/tools/check-release-tarball.sh" --strict --name blood --target "$target" \
+    if ! sh "$root/tools/check-release-tarball.sh" --strict --name bdc --target "$target" \
         --max-glibc "$max_glibc" "$archive_tmp" > "$work/logs/gate.log" 2>&1; then
         cat "$work/logs/gate.log"
         die "the release gate rejected $archive_name (log: $work/logs/gate.log)"
@@ -1037,12 +1037,12 @@ archive_sha=$(sha256_file "$out/$archive_name")
 printf '%s  %s\n' "$archive_sha" "$archive_name" > "$out/SHA256SUMS.txt.tmp" &&
     mv "$out/SHA256SUMS.txt.tmp" "$out/SHA256SUMS.txt" || die "cannot write $out/SHA256SUMS.txt"
 
-printf '%s\n' '  smoke      extracted archive blood and blood-dev'
+printf '%s\n' '  smoke      extracted archive blood and bdc-dev'
 if [ "$cross" = 1 ]; then
     smoke_dir=$work/smoke
     mkdir -p "$smoke_dir" || die "cannot create cross smoke directory"
     tar -xzf "$out/$archive_name" -C "$smoke_dir" || die "cannot extract $archive_name for smoke"
-    for req in blood blood-dev; do
+    for req in blood bdc-dev; do
         [ -f "$smoke_dir/$req" ] && [ -x "$smoke_dir/$req" ] || die "archive missing executable $req"
     done
     [ -s "$smoke_dir/std-store/sysroot.k2" ] || die "archive missing std-store/sysroot.k2"
@@ -1053,20 +1053,20 @@ if [ "$cross" = 1 ]; then
         _sv=$(env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" \
             "$qemu_arm" -L "$run_sysroot" "$smoke_dir/blood" --version) || exit 1
         _sv1=$(printf '%s\n' "$_sv" | head -n 1)
-        case $_sv1 in "blood $version "* | "blood $version") ;; *) printf 'unexpected runtime blood --version: %s\n' "$_sv1"; exit 1 ;; esac
+        case $_sv1 in "blood $version "* | "blood $version") ;; *) printf 'unexpected runtime bdc --version: %s\n' "$_sv1"; exit 1 ;; esac
         printf 'smoke (runtime): %s\n' "$_sv1"
         _sa=$(env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" \
             "$qemu_arm" -L "$sysroot" "$smoke_dir/blood" --version) || exit 1
         _sa1=$(printf '%s\n' "$_sa" | head -n 1)
-        case $_sa1 in "blood $version "* | "blood $version") ;; *) printf 'unexpected almalinux8 blood --version: %s\n' "$_sa1"; exit 1 ;; esac
+        case $_sa1 in "blood $version "* | "blood $version") ;; *) printf 'unexpected almalinux8 bdc --version: %s\n' "$_sa1"; exit 1 ;; esac
         printf 'smoke (almalinux8): %s\n' "$_sa1"
         _sd=$(env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" \
-            "$qemu_arm" -L "$run_sysroot" "$smoke_dir/blood-dev" --version) || exit 1
+            "$qemu_arm" -L "$run_sysroot" "$smoke_dir/bdc-dev" --version) || exit 1
         _sd1=$(printf '%s\n' "$_sd" | head -n 1)
-        case $_sd1 in 'bdev '* | 'blood-dev '*) ;; *) printf 'unexpected blood-dev --version: %s\n' "$_sd1"; exit 1 ;; esac
-        printf 'smoke (blood-dev): %s\n' "$_sd1"
+        case $_sd1 in 'bdev '* | 'bdc-dev '*) ;; *) printf 'unexpected bdc-dev --version: %s\n' "$_sd1"; exit 1 ;; esac
+        printf 'smoke (bdc-dev): %s\n' "$_sd1"
         env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" \
-            "$qemu_arm" -L "$run_sysroot" "$smoke_dir/blood-dev" --help >/dev/null || exit 1
+            "$qemu_arm" -L "$run_sysroot" "$smoke_dir/bdc-dev" --help >/dev/null || exit 1
     ) > "$work/logs/package-smoke.log" 2>&1 || {
         cat "$work/logs/package-smoke.log"
         die "packaged archive cross-smoke failed (log: $work/logs/package-smoke.log)"

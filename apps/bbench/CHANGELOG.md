@@ -44,4 +44,4 @@ First public release.
 - Binary inspection (`--bin`) reports stripped size and linkage (ELF, Mach-O, PE) per candidate.
 - Three reports from one run: a terminal table, canonical `bbench.v1` JSON (`--json`) and an
   HN/GitHub-ready Markdown table (`--markdown`), each written atomically.
-- Pure safe Blood: zero `unsafe`, zero C, zero external crates.
+- Pure safe Bloody: zero `unsafe`, zero C, zero external crates.

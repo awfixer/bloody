@@ -22,7 +22,7 @@ Checked at the start of every run (and standalone via `--check-sizes`; exits `3`
 Each workload warms up first, then runs direct alternating (AB/BA) loops timed with
 `std.sys.Clock.now()` with no `switch`/`match` dispatcher inside the timed region. Every timed
 frame folds its counts and transition/pick state into an observable `sink` checksum (via
-`std.u64.black_box`) emitted in both JSON and `--table` output, and `blood-dev bench-run --compare` gates
+`std.u64.black_box`) emitted in both JSON and `--table` output, and `bdc-dev bench-run --compare` gates
 `median_ns`, `insts_per_iter`, `digest`, `sink`, `warm_allocs`, `sizes`, and row presence.
 
 | Workload | Nodes | Shape |
@@ -66,30 +66,30 @@ directly.
 
 ```sh
 # Check, test, and lint the package
-blood check bench/ui/
-blood test bench/ui/
-blood lint --json bench/ui/
+bdc check bench/ui/
+bdc test bench/ui/
+bdc lint --json bench/ui/
 
 # Build and run the benchmark binary (JSON by default, aligned table with --table)
-blood build bench.ui.main -o /tmp/ui-bench
+bdc build bench.ui.main -o /tmp/ui-bench
 /tmp/ui-bench --check-sizes --table
 /tmp/ui-bench --table
 /tmp/ui-bench --suite short --iters 50 --table
 /tmp/ui-bench --suite probe --table
 
 # Run through the unified benchmark runner
-blood-dev bench-run --dry-run --suite ui
-blood-dev bench-run --suite ui --blood blood --out bench/out/ui.json
+bdc-dev bench-run --dry-run --suite ui
+bdc-dev bench-run --suite ui --blood bdc --out bench/out/ui.json
 ```
 
 ### Inspecting shard counts and out-of-line tiny leaf calls
 
 ```sh
 # Trace multi-shard LLVM codegen batches (keep symbols for disassembly checks)
-BLOOD_LIBLLVM_TRACE=1 blood build --release --symbols bench.ui.main -o /tmp/ui-bench 2>&1 | head -n 40
+BLOOD_LIBLLVM_TRACE=1 bdc build --release --symbols bench.ui.main -o /tmp/ui-bench 2>&1 | head -n 40
 
-# Or inspect disassembled functions directly via blood profile
-blood profile bench.ui.main --release --fn bench.ui --asm
+# Or inspect disassembled functions directly via bdc profile
+bdc profile bench.ui.main --release --fn bench.ui --asm
 
 # Check for unexpected out-of-line calls to tiny `@inline` leaves
 objdump -d /tmp/ui-bench | grep -E 'call.*(std\.num\.(min|max)|Vec\.clear)' || true

@@ -9,7 +9,7 @@
 `std.crypto` is plain functions and types. There is no service to provide, so you can't swap its
 implementation. To use an audited library such as AWS-LC or libsodium, bind it in your own package
 with an `extern service` and an `ffi` block. [`pkg/bls`](../../pkg/bls/) (`blst`) and
-[`pkg/secp256k1`](../../pkg/secp256k1/) (`libsecp256k1`) show the pattern; their Blood bindings are
+[`pkg/secp256k1`](../../pkg/secp256k1/) (`libsecp256k1`) show the pattern; their Bloody bindings are
 unaudited too.
 
 ## Not for security

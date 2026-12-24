@@ -17,10 +17,10 @@ mkdir -p "$dir/derive"
 git -C ../../.. archive "$rev" std pkg/verify pkg/schedule pkg/tls pkg/http > "$dir/source.tar"
 tar -xf "$dir/source.tar" -C "$dir"
 rm "$dir/source.tar"
-cp derive/*.blood Refinements.blood "$dir/derive/"
+cp derive/*.bd Refinements.bd "$dir/derive/"
 cp derive/build.sh "$dir/"
-cp derive/workspace.template "$dir/workspace.blood"
-cp derive/package.template "$dir/derive/package.blood"
+cp derive/workspace.template "$dir/workspace.bd"
+cp derive/package.template "$dir/derive/package.bd"
 if [ "${1:-}" = stage ]; then exit; fi
 (cd "$dir" && sh build.sh compile)
 cp "$dir/derived.wasm" ../dist/derived.wasm
