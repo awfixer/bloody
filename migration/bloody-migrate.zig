@@ -120,6 +120,37 @@ fn rep(
     return replaceAll(arena, input, from, to, total);
 }
 
+/// Replace `from` with `to` only when the match is not already followed by the
+/// `y` of an already-migrated `bloody` token. Used for prefix rules such as
+/// `queries/blood` -> `queries/bloody` so repeated plan/apply runs stay
+/// idempotent.
+fn repUnlessFollowedByY(
+    arena: Allocator,
+    input: []const u8,
+    from: []const u8,
+    to: []const u8,
+    count: *usize,
+) ![]const u8 {
+    if (from.len == 0) return input;
+    if (std.mem.indexOf(u8, input, from) == null) return input;
+    var out: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    while (std.mem.indexOfPos(u8, input, i, from)) |pos| {
+        try out.appendSlice(arena, input[i..pos]);
+        const after = pos + from.len;
+        const next: u8 = if (after < input.len) input[after] else 0;
+        if (next != 'y') {
+            try out.appendSlice(arena, to);
+            count.* += 1;
+        } else {
+            try out.appendSlice(arena, from);
+        }
+        i = after;
+    }
+    try out.appendSlice(arena, input[i..]);
+    return out.items;
+}
+
 // ---------------------------------------------------------------------------
 // Path rules
 // ---------------------------------------------------------------------------
@@ -455,17 +486,17 @@ fn transformEditors(arena: Allocator, path: []const u8, input: []const u8, count
     cur = try rep(arena, cur, "\"file-types\": [\n        \"blood\"\n      ]", "\"file-types\": [\n        \"bd\"\n      ]", &counts.extension);
     cur = try rep(arena, cur, "path_suffixes = [\"blood\"]", "path_suffixes = [\"bd\"]", &counts.editor);
     cur = try rep(arena, cur, "blood = \"blood\"", "bd = \"bloody\"", &counts.editor);
-    cur = try rep(arena, cur, "blood-lang", "bloody-lang", &counts.editor);
+    cur = try repUnlessFollowedByY(arena, cur, "blood-lang", "bloody-lang", &counts.editor);
     cur = try rep(arena, cur, ".blood\"", ".bloody\"", &counts.editor);
     cur = try rep(arena, cur, "\"blood\"", "\"bloody\"", &counts.editor);
-    cur = try rep(arena, cur, "[grammars.blood]", "[grammars.bloody]", &counts.editor);
+    cur = try repUnlessFollowedByY(arena, cur, "[grammars.blood]", "[grammars.bloody]", &counts.editor);
     cur = try rep(arena, cur, "grammar = \"blood\"", "grammar = \"bloody\"", &counts.editor);
     cur = try rep(arena, cur, "id = \"blood\"", "id = \"bloody\"", &counts.editor);
-    cur = try rep(arena, cur, "parser_config.blood", "parser_config.bloody", &counts.editor);
-    cur = try rep(arena, cur, "parsers\").blood", "parsers\").bloody", &counts.editor);
-    cur = try rep(arena, cur, "queries/blood", "queries/bloody", &counts.editor);
-    cur = try rep(arena, cur, "TSInstall blood", "TSInstall bloody", &counts.editor);
-    cur = try rep(arena, cur, "blood.nvim", "bloody.nvim", &counts.editor);
+    cur = try repUnlessFollowedByY(arena, cur, "parser_config.blood", "parser_config.bloody", &counts.editor);
+    cur = try repUnlessFollowedByY(arena, cur, "parsers\").blood", "parsers\").bloody", &counts.editor);
+    cur = try repUnlessFollowedByY(arena, cur, "queries/blood", "queries/bloody", &counts.editor);
+    cur = try repUnlessFollowedByY(arena, cur, "TSInstall blood", "TSInstall bloody", &counts.editor);
+    cur = try repUnlessFollowedByY(arena, cur, "blood.nvim", "bloody.nvim", &counts.editor);
     cur = try rewriteBloodDisplay(arena, cur, &counts.display);
     cur = try rewriteExtensions(arena, cur, path, &counts.extension);
     return cur;
@@ -997,6 +1028,34 @@ test "1a editor config translation" {
     try std.testing.expect(std.mem.indexOf(u8, tout, "\"bd\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, tout, "\"bloody\"") == null);
     try std.testing.expect(std.mem.indexOf(u8, tout, "source.bloody") != null);
+}
+
+test "1a editor prefix rules are idempotent" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const doc =
+        \\parser_config.blood = {
+        \\  require("nvim-treesitter.parsers").blood = {}
+        \\}
+        \\mkdir -p ~/.config/nvim/queries/blood
+        \\:TSInstall blood
+        \\blood.nvim and blood-lang
+        \\
+    ;
+    var first_counts: Counts = .{};
+    const once = try transformContentA(a, "editors/nvim/README.md", doc, &first_counts);
+    try std.testing.expect(std.mem.indexOf(u8, once, "parser_config.bloody") != null);
+    try std.testing.expect(std.mem.indexOf(u8, once, "parsers\").bloody") != null);
+    try std.testing.expect(std.mem.indexOf(u8, once, "queries/bloody") != null);
+    try std.testing.expect(std.mem.indexOf(u8, once, "TSInstall bloody") != null);
+    try std.testing.expect(std.mem.indexOf(u8, once, "bloody.nvim") != null);
+    try std.testing.expect(std.mem.indexOf(u8, once, "bloody-lang") != null);
+    var second_counts: Counts = .{};
+    const twice = try transformContentA(a, "editors/nvim/README.md", once, &second_counts);
+    try std.testing.expectEqualStrings(once, twice);
+    try std.testing.expectEqual(@as(usize, 0), second_counts.editor);
+    try std.testing.expectEqual(@as(usize, 0), second_counts.path_refs);
 }
 
 test "1b paths and content" {
