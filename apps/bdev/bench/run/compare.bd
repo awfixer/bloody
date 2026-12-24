@@ -1,7 +1,7 @@
 /// `bdev bench-run --compare`: the `compare.jq` program of `bench/run` in Bloody. It pairs the
-/// baseline and candidate suites by id and compares cli-suite workloads (blood `median_ms`),
+/// baseline and candidate suites by id and compares cli-suite workloads (bloody `median_ms`),
 /// `compress` TSV rows (`crc32`, `coded`, `retired_insns` or `ns`), bsqlite families and digests,
-/// `blood-test` rows, and `ui` layout pins, digests, sinks and timings against the manifest's gates,
+/// `bdc-test` rows, and `ui` layout pins, digests, sinks and timings against the manifest's gates,
 /// then prints the fixed-width table and summary.
 namespace bdev;
 
@@ -90,10 +90,10 @@ priv fn br_lookup(idx: (Vec<str>, Vec<std.json.Value>), key: str) -> Option<std.
     .None
 }
 
-/// `[.candidates[]? | select(.role == "blood")][0].median_ms // null`.
-priv fn br_blood_ms(w: std.json.Value) -> std.json.Value {
+/// `[.candidates[]? | select(.role == "bloody")][0].median_ms // null`.
+priv fn br_bloody_ms(w: std.json.Value) -> std.json.Value {
     for c in jitems(jget(w, "candidates")) {
-        if jstr_is(jget(c, "role"), "blood") { return jalt(jget(c, "median_ms"), std.json.Value.Null) }
+        if jstr_is(jget(c, "role"), "bloody") { return jalt(jget(c, "median_ms"), std.json.Value.Null) }
     }
     std.json.Value.Null
 }
@@ -130,8 +130,8 @@ priv fn br_cli_rows(id: str, b: std.json.Value, c: std.json.Value, max_wall: std
                 rows.push(br_flag_row(id, wk, "parity", jalt(jget(jget(bw, "parity"), "ok"), std.json.Value.Bool { value: false }), jalt(jget(jget(cw, "parity"), "ok"), std.json.Value.Bool { value: false }), "PARITY_FAIL"))
                 continue
             }
-            let bms: std.json.Value = br_blood_ms(bw)
-            let cms: std.json.Value = br_blood_ms(cw)
+            let bms: std.json.Value = br_bloody_ms(bw)
+            let cms: std.json.Value = br_bloody_ms(cw)
             let zero: std.json.Value = br_num_value("0")
             if jtype(bms) != "null" && jtype(cms) != "null" && br_gt(bms, zero) {
                 rows.push(br_delta_row(id, wk, "median_ms", bms, cms, max_wall, true)?)
@@ -220,7 +220,7 @@ priv fn br_bsq_rows(id: str, b: std.json.Value, c: std.json.Value, max_wall: std
     }
 }
 
-/// Validated `counts` triple of one `blood-test` row (`failed == 0`, `refused == 0`, `executed + cached == passed`).
+/// Validated `counts` triple of one `bdc-test` row (`failed == 0`, `refused == 0`, `executed + cached == passed`).
 @derive(Copy)
 priv struct BrBtCounts {
     priv passed: f64,
@@ -228,9 +228,9 @@ priv struct BrBtCounts {
     priv cached: f64,
 }
 
-/// Whether `d` has the `blood-test` schema (`{suite: "blood-test", rows: [{name: nonempty, ...}]}`).
+/// Whether `d` has the `bdc-test` schema (`{suite: "bdc-test", rows: [{name: nonempty, ...}]}`).
 priv fn br_bt_data_ok(d: std.json.Value) -> bool {
-    if jtype(d) != "object" || !jstr_is(jget(d, "suite"), "blood-test") || jtype(jget(d, "rows")) != "array" { return false }
+    if jtype(d) != "object" || !jstr_is(jget(d, "suite"), "bdc-test") || jtype(jget(d, "rows")) != "array" { return false }
     for r in jitems(jget(d, "rows")) {
         if jtype(r) != "object" || !jnonempty(jget(r, "name")) { return false }
     }
@@ -254,7 +254,7 @@ priv fn br_bt_nnint(v: std.json.Value) -> Option<f64> {
     if x >= 0.0 && x - x == 0.0 && std.f64.floor(x) == x { .Some(x) } else { .None }
 }
 
-/// Validates a `blood-test` row's `counts` object.
+/// Validates a `bdc-test` row's `counts` object.
 priv fn br_bt_counts(c: std.json.Value) -> Option<BrBtCounts> {
     if jtype(c) != "object" { return .None }
     let Some(passed) = br_bt_nnint(jget(c, "passed")) else { return .None }
@@ -269,8 +269,8 @@ priv fn br_bt_counts(c: std.json.Value) -> Option<BrBtCounts> {
     }
 }
 
-/// Whether `c` is a `blood-test` `counts` object with all five keys explicitly present as `null`
-/// (emitted by `bench/blood-test/run.sh`'s `run_self_edit_build_case`).
+/// Whether `c` is a `bdc-test` `counts` object with all five keys explicitly present as `null`
+/// (emitted by `bench/bdc-test/run.sh`'s `run_self_edit_build_case`).
 priv fn br_bt_counts_all_null(c: std.json.Value) -> bool {
     if jtype(c) != "object" { return false }
     for key in ["passed", "executed", "cached", "failed", "refused"] {
@@ -279,7 +279,7 @@ priv fn br_bt_counts_all_null(c: std.json.Value) -> bool {
     true
 }
 
-/// Minimum expected `passed` count for `blood-test` row `n` (mirrors `min_passed_for` in `bench/blood-test/run.sh`).
+/// Minimum expected `passed` count for `bdc-test` row `n` (mirrors `min_passed_for` in `bench/bdc-test/run.sh`).
 priv fn br_bt_min_passed(n: str) -> f64 {
     if n.starts_with("toml-") { 60.0 }
     else if n.starts_with("bwc-") { 50.0 }
@@ -290,7 +290,7 @@ priv fn br_bt_min_passed(n: str) -> f64 {
     else { 1.0 }
 }
 
-/// Whether `c` satisfies the execution/cache contract for `blood-test` row `(n, k)` (mirrors `check_blood_counts` in `bench/blood-test/run.sh`; `self-edit-build` uses all-`null` counts and is checked in `br_bt_pfail`).
+/// Whether `c` satisfies the execution/cache contract for `bdc-test` row `(n, k)` (mirrors `check_bloody_counts` in `bench/bdc-test/run.sh`; `self-edit-build` uses all-`null` counts and is checked in `br_bt_pfail`).
 priv fn br_bt_kind_ok(n: str, k: str, c: BrBtCounts) -> bool {
     let mp: f64 = br_bt_min_passed(n)
     if k == "cold-noload" || k == "cold-load" {
@@ -312,11 +312,11 @@ priv fn br_bt_kind_ok(n: str, k: str, c: BrBtCounts) -> bool {
     }
 }
 
-/// Parity failure tag for one matched `blood-test` row pair, or empty when contracts hold.
+/// Parity failure tag for one matched `bdc-test` row pair, or empty when contracts hold.
 priv fn br_bt_pfail(rn: str, brv: std.json.Value, crv: std.json.Value) -> str {
     let Some(bk) = jstr(jget(brv, "kind")) else { return "identity" }
     let Some(ck) = jstr(jget(crv, "kind")) else { return "identity" }
-    if !jstr_is(jget(crv, "tool"), "blood") || ck != bk { return "identity" }
+    if !jstr_is(jget(crv, "tool"), "bloody") || ck != bk { return "identity" }
     if !jstr_is(jget(crv, "status"), "ok") { return "status" }
     if bk == "self-edit-build" {
         return if br_bt_counts_all_null(jget(brv, "counts")) && br_bt_counts_all_null(jget(crv, "counts")) {
@@ -332,12 +332,12 @@ priv fn br_bt_pfail(rn: str, brv: std.json.Value, crv: std.json.Value) -> str {
     ""
 }
 
-/// A `blood-test` `median_ms` comparison row carrying `limit` (`max_wall`) and optional `delta`.
+/// A `bdc-test` `median_ms` comparison row carrying `limit` (`max_wall`) and optional `delta`.
 priv fn br_bt_median_row(suite: str, item: str, base: std.json.Value, cand: std.json.Value, delta: Option<f64>, limit: std.json.Value, verdict: str) -> BrRow {
     BrRow { suite: suite.clone(), item: item.clone(), metric: "median_ms", base: br_tostring(base), cand: br_tostring(cand), delta, limit: .Some(br_tostring(limit)), verdict: verdict.clone() }
 }
 
-/// The rows of one `blood-test` suite pair (gating only Bloody rows with a 5 ms noise floor).
+/// The rows of one `bdc-test` suite pair (gating only Bloody rows with a 5 ms noise floor).
 priv fn br_bt_rows(id: str, b: std.json.Value, c: std.json.Value, max_wall: std.json.Value, mut rows: Vec<BrRow>) fails { BrDie } {
     if jstr_is(jget(b, "status"), "skipped") { return }
     if jstr_is(jget(c, "status"), "skipped") {
@@ -348,7 +348,7 @@ priv fn br_bt_rows(id: str, b: std.json.Value, c: std.json.Value, max_wall: std.
     let bd: std.json.Value = jget(b, "data")
     let cd: std.json.Value = jget(c, "data")
     if !br_bt_data_ok(bd) || !br_bt_data_ok(cd) {
-        rows.push(br_flag_row(id, "(suite)", "schema", std.json.Value.Str { value: "blood-test" }, std.json.Value.Str { value: "invalid" }, "PARITY_FAIL"))
+        rows.push(br_flag_row(id, "(suite)", "schema", std.json.Value.Str { value: "bdc-test" }, std.json.Value.Str { value: "invalid" }, "PARITY_FAIL"))
         return
     }
     let b_rows: Vec<std.json.Value> = jitems(jget(bd, "rows"))
@@ -363,7 +363,7 @@ priv fn br_bt_rows(id: str, b: std.json.Value, c: std.json.Value, max_wall: std.
     }
     let elig: Vec<std.json.Value> = []
     for r in b_rows.view_of() {
-        if jstr_is(jget(r, "status"), "ok") && jstr_is(jget(r, "tool"), "blood") { elig.push(r.clone()) }
+        if jstr_is(jget(r, "status"), "ok") && jstr_is(jget(r, "tool"), "bloody") { elig.push(r.clone()) }
     }
     if elig.len() == 0u64 {
         rows.push(br_flag_row(id, "(suite)", "eligible_rows", std.json.Value.Str { value: "empty" }, std.json.Value.Str { value: "none" }, "PARITY_FAIL"))
@@ -652,7 +652,7 @@ pub fn br_compare_rows(manifest: std.json.Value, base: std.json.Value, cand: std
             br_tsv_rows(id, bd, jget(c, "data"), g, mut rows)?
         } else if br_obj_arr(bd, "families") && jtype(jget(bd, "rows")) == "array" {
             br_bsq_rows(id, bd, jget(c, "data"), g.max_wall, mut rows)?
-        } else if id == "blood-test" || (jtype(bd) == "object" && jstr_is(jget(bd, "suite"), "blood-test")) {
+        } else if id == "bdc-test" || (jtype(bd) == "object" && jstr_is(jget(bd, "suite"), "bdc-test")) {
             br_bt_rows(id, b, c, g.max_wall, mut rows)?
         } else if id == "ui" || (br_obj_arr(bd, "sizes") && jtype(jget(bd, "rows")) == "array") {
             br_ui_rows(id, b, c, g, mut rows)?

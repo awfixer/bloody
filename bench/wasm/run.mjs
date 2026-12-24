@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// bench/wasm/run.mjs — the honest Blood-vs-Rust wasm32 duel.
+// bench/wasm/run.mjs — the honest Bloody-vs-Rust wasm32 duel.
 //
 // Runs identically under `bun` (JSC) and `node` (V8):
 //   bun  bench/wasm/run.mjs
@@ -32,7 +32,7 @@ const MASK = (1n << 64n) - 1n;
 /** wasm i64 results cross into JS as *signed* BigInt; every kernel returns a u64. */
 const u64 = (v) => BigInt.asUintN(64, BigInt(v));
 
-// ── the fold both sides implement (bench/wasm/blood/bench.bd header) ────────────────────────
+// ── the fold both sides implement (bench/wasm/bloody/bench.bd header) ────────────────────────
 function foldFrom(payload, seed, iters) {
   let h = 0n;
   for (let i = 0n; i < BigInt(iters); i++) h = ((h * P) & MASK) ^ ((payload ^ seed ^ i) & MASK);
@@ -224,11 +224,11 @@ function publishFreeze(dir, fixtures, expectedPath, payloads) {
 const WORKLOADS = [
   { id: 'csv_parse', export: 'b_bench_csv_parse', fixture: 'csv_18k.csv' },
   { id: 'csv_count', export: 'b_bench_csv_count', fixture: 'csv_18k.csv' },
-  // Asymmetric: Blood's v128 Teddy prefilter vs Rust's scalar aho-corasick. Reported apart from the
+  // Asymmetric: Bloody's v128 Teddy prefilter vs Rust's scalar aho-corasick. Reported apart from the
   // other rows and excluded from win counts. (The other rows are not individually certified as
   // algorithm-identical either; only this pairing is known to differ in kind.)
   { id: 'regex_teddy', export: 'b_bench_regex_teddy', fixture: 'regex_corpus.txt',
-    asymmetric: 'Blood v128 Teddy prefilter vs Rust scalar aho-corasick: ecosystem row, not algorithm parity' },
+    asymmetric: 'Bloody v128 Teddy prefilter vs Rust scalar aho-corasick: ecosystem row, not algorithm parity' },
   { id: 'json_ndjson', export: 'b_bench_json_ndjson', fixture: 'ndjson_64k.ndjson' },
   { id: 'blake3_4mb', export: 'b_bench_blake3', fixture: 'rand_4mb.bin' },
   { id: 'sha256_4mb', export: 'b_bench_sha256', fixture: 'rand_4mb.bin' },
@@ -250,7 +250,7 @@ function loadModule(path, label) {
   for (const w of WORKLOADS) if (typeof ex[w.export] !== 'function') throw new Error(`${label}: missing export ${w.export}`);
   const alloc = typeof ex.bench_alloc === 'function'
     ? { alloc: (n) => ex.bench_alloc(n), free: (p, n) => ex.bench_free(p, n), abi: 'bench_alloc(len)' }
-    : { alloc: (n) => ex.blood_alloc(n, 16), free: (p, n) => ex.blood_free(p, n), abi: 'blood_alloc(len, 16)' };
+    : { alloc: (n) => ex.bloody_alloc(n, 16), free: (p, n) => ex.bloody_free(p, n), abi: 'bloody_alloc(len, 16)' };
   return { label, path, bytes, mod, inst, ex, alloc };
 }
 
@@ -313,7 +313,7 @@ function stats(xs) {
 // ── main ─────────────────────────────────────────────────────────────────────────────────────
 function parseArgs(argv) {
   const out = {
-    blood: join(HERE, 'out', 'blood_bench.wasm'), rust: join(HERE, 'out', 'rust_bench.wasm'),
+    bloody: join(HERE, 'out', 'bloody_bench.wasm'), rust: join(HERE, 'out', 'rust_bench.wasm'),
     fixtures: join(HERE, 'fixtures'), expected: join(HERE, 'expected.tsv'), freeze: false, json: null,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -364,12 +364,12 @@ function main() {
   if (args.freeze) freezeDestinations(args.fixtures, args.expected);
   const fixtures = ensureFixtures(args.fixtures, args.freeze);
   const pinned = readExpected(args.expected, args.freeze);
-  // A missing Rust (or Blood) module is a refused run, never a one-sided table.
-  const modules = [loadModule(args.bd, 'blood'), loadModule(args.rust, 'rust')];
+  // A missing Rust (or Bloody) module is a refused run, never a one-sided table.
+  const modules = [loadModule(args.bd, 'bloody'), loadModule(args.rust, 'rust')];
   // Two copies of one binary compare nothing: the modules must be different files.
   const digests = modules.map((m) => createHash('sha256').update(m.bytes).digest('hex'));
   if (digests[0] === digests[1]) {
-    throw new Error(`both modules are the same binary (sha256 ${digests[0]}) — build Blood's and Rust's halves separately`);
+    throw new Error(`both modules are the same binary (sha256 ${digests[0]}) — build Bloody's and Rust's halves separately`);
   }
 
   const results = [];
@@ -401,7 +401,7 @@ function main() {
       m.alloc.free(ptr, len);
     }
     if (seen.length === 2 && seen[0].payload !== seen[1].payload) {
-      throw new Error(`${w.id}: checksum disagreement — blood ${seen[0].payload} vs rust ${seen[1].payload}`);
+      throw new Error(`${w.id}: checksum disagreement — bloody ${seen[0].payload} vs rust ${seen[1].payload}`);
     }
     const payload = seen[0].payload;
     if (pinned[w.id] && pinned[w.id].checksum !== payload) {
@@ -455,7 +455,7 @@ function main() {
 
 function report(results, sizes, args) {
   const lines = [];
-  lines.push(`# Blood vs Rust — wasm32-unknown-unknown (${RUNTIME})`, '');
+  lines.push(`# Bloody vs Rust — wasm32-unknown-unknown (${RUNTIME})`, '');
   lines.push(`- runtime: ${RUNTIME} ${typeof Bun !== 'undefined' ? Bun.version : process.version}`);
   lines.push(`- platform: ${process.platform}/${process.arch}`);
   lines.push(`- gzip: ${gzipVersion} (\`-9 -n\`)`);
@@ -469,17 +469,17 @@ function report(results, sizes, args) {
     lines.push(`| ${r.workload} | ${r.impl} | ${mib} | ${r.iters} | ${r.ms_min.toFixed(3)} | ${r.ms_med.toFixed(3)} | ${r.ms_p25.toFixed(3)}..${r.ms_p75.toFixed(3)} | ${r.mb_per_sec.toFixed(0)} | ${mbMin.toFixed(0)} | ${r.ratio_10x.toFixed(2)} | ${r.checksum} |`);
   }
   const ratioRow = (w) => {
-    const b = results.find((r) => r.workload === w && r.impl === 'blood');
+    const b = results.find((r) => r.workload === w && r.impl === 'bloody');
     const r = results.find((r) => r.workload === w && r.impl === 'rust');
     if (b && r) lines.push(`| ${w} | ${b.ms_med.toFixed(3)} | ${r.ms_med.toFixed(3)} | ${(r.ms_med / b.ms_med).toFixed(2)}x |`);
   };
-  lines.push('', '## speed ratio (median, blood vs rust)', '', '| workload | blood ms | rust ms | rust / blood |', '|---|---:|---:|---:|');
+  lines.push('', '## speed ratio (median, bloody vs rust)', '', '| workload | bloody ms | rust ms | rust / bloody |', '|---|---:|---:|---:|');
   for (const w of WORKLOADS.filter((x) => !x.asymmetric)) ratioRow(w.id);
   const asym = WORKLOADS.filter((x) => x.asymmetric);
   if (asym.length > 0) {
     lines.push('', '## asymmetric rows (known different algorithms; excluded from win counts)', '');
     for (const w of asym) lines.push(`- ${w.id}: ${w.asymmetric}`);
-    lines.push('', '| workload | blood ms | rust ms | rust / blood |', '|---|---:|---:|---:|');
+    lines.push('', '| workload | bloody ms | rust ms | rust / bloody |', '|---|---:|---:|---:|');
     for (const w of asym) ratioRow(w.id);
   }
   lines.push('', '## size ledger (exact bytes that executed; zero wasm-opt on either side)', '', '| module | impl | raw B | gzip -9 -n B | allocator ABI |', '|---|---|---:|---:|---|');

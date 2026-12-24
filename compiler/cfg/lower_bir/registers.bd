@@ -1,6 +1,6 @@
 /// Staged-borrow analysis (`staged_buf_get_elem`..`staged_call_arg_borrows`), projection stepping,
 /// argument-read helpers, and `lower_control_registers` for `lower_bir.bd`.
-namespace blood.cfg;
+namespace bloody.cfg;
 
 /// Element type of a `BufGet` when it lowers to `BirOp.LendPlace` (`view T` of `buf<T>`).
 /// Shared by `lower_control_registers` and `write_buf_get_intrinsic` so step counts match.
@@ -34,7 +34,7 @@ priv fn staged_read_borrows(dst_kind: TempKind) -> bool {
 /// omitted in place rather than freeing the staging slot under the live borrow. Driven by the
 /// shared `staged_intrinsic_kind` table; `NoBorrow` returns `false` first, and intrinsics absent
 /// from that table and out-of-range `dst_ty` fail closed (`true`).
-priv fn staged_intrinsic_borrows(env: WriteEnv, g: Cfg, slot: u32, row: blood.intrinsics.IntrinsicId, arg0: Arg, dst_ty: u32, dst_kind: TempKind) -> bool {
+priv fn staged_intrinsic_borrows(env: WriteEnv, g: Cfg, slot: u32, row: bloody.intrinsics.IntrinsicId, arg0: Arg, dst_ty: u32, dst_kind: TempKind) -> bool {
     let Option.Some(kind) = staged_intrinsic_kind(row) else { return true }
     match kind {
         StagedIntrinsic.NoBorrow => false
@@ -67,7 +67,7 @@ priv fn bir_plain_leaf(node: compiler.BirTypeNode) -> bool {
     }
 }
 
-/// Immediate borrow-bearing classification for a BIR type matching `blood.prove.own_borrow_types`,
+/// Immediate borrow-bearing classification for a BIR type matching `bloody.prove.own_borrow_types`,
 /// returning `Option.None` only for container/nominal types that require the fixpoint table.
 /// Out-of-range type ids fail closed (`Option.Some(true)`), matching `staged_ty_plain_imm`.
 @inline
@@ -103,11 +103,11 @@ priv fn staged_call_place_ty(env: WriteEnv, g: Cfg, arg: Arg, slot: u32) -> Opti
 priv fn staged_call_arg_bir_ty(env: WriteEnv, g: Cfg, arg: Arg) -> Option<u32> {
     match arg {
         Arg.Temp { temp } => {
-            let ti = blood.Ordinal.index(temp)
+            let ti = bloody.Ordinal.index(temp)
             if ti >= g.temps.rows.len() { Option.None } else { env_bir_ty(env, g.temps.rows[ti]) }
         }
         Arg.Site { site } => match (try write_site_place(g, site)).ok() {
-            Option.Some(pid) => env_bir_ty(env, g.places.rows[blood.Ordinal.index(pid)].ty)
+            Option.Some(pid) => env_bir_ty(env, g.places.rows[bloody.Ordinal.index(pid)].ty)
             Option.None => Option.None
         }
     }
@@ -117,13 +117,13 @@ priv fn staged_target_can_borrow(m: compiler.BirModule, abi: compiler.AbiMemo, m
     let target_borrows = match staged_ty_borrows_imm(m, target_ty) {
         Option.Some(yes) => yes
         Option.None => {
-            let tb = std.mem.take(mut tb_slot) ?? blood.prove.own_borrow_types(m, abi)
-            let yes = blood.prove.own_ty_borrows(tb, target_ty)
+            let tb = std.mem.take(mut tb_slot) ?? bloody.prove.own_borrow_types(m, abi)
+            let yes = bloody.prove.own_ty_borrows(tb, target_ty)
             tb_slot = Option.Some(move tb)
             yes
         }
     }
-    target_borrows && (!typed || blood.prove.own_arg_can_lend(m, abi, pty, target_ty, false))
+    target_borrows && (!typed || bloody.prove.own_arg_can_lend(m, abi, pty, target_ty, false))
 }
 
 /// True only when `ty` is definitely neither borrow-bearing (`own_borrow_types`) nor
@@ -137,15 +137,15 @@ priv fn staged_ty_plain_imm(m: compiler.BirModule, ty: u32) -> bool {
 /// Fast negative filter for `staged_escape_target_can_borrow` that returns `false` only when `ty`
 /// under `binder` definitely cannot hold an escaped borrow from a staged call argument.
 @inline
-priv fn staged_ty_escape_may_imm(m: compiler.BirModule, binder: blood.Binder, ty: u32) -> bool {
+priv fn staged_ty_escape_may_imm(m: compiler.BirModule, binder: bloody.Binder, ty: u32) -> bool {
     if staged_ty_plain_imm(m, ty) { return false }
     let tu = ty.to_u64()
     if tu >= m.types.len() { return true }
     match m.types[tu] {
         compiler.BirTypeNode.Buf { elem } | compiler.BirTypeNode.Array { elem, .. } => !staged_ty_plain_imm(m, elem)
         compiler.BirTypeNode.View { elem } | compiler.BirTypeNode.Slice { elem } | compiler.BirTypeNode.Mut { elem } =>
-            if binder is blood.Binder.View { !staged_ty_plain_imm(m, elem) } else { true }
-        compiler.BirTypeNode.Closure => !(binder is blood.Binder.View)
+            if binder is bloody.Binder.View { !staged_ty_plain_imm(m, elem) } else { true }
+        compiler.BirTypeNode.Closure => !(binder is bloody.Binder.View)
         compiler.BirTypeNode.Unit | compiler.BirTypeNode.Bool | compiler.BirTypeNode.Scalar
         | compiler.BirTypeNode.Struct | compiler.BirTypeNode.Enum | compiler.BirTypeNode.Tuple
         | compiler.BirTypeNode.Str | compiler.BirTypeNode.Fn | compiler.BirTypeNode.Simd
@@ -157,10 +157,10 @@ priv fn staged_ty_escape_may_imm(m: compiler.BirModule, binder: blood.Binder, ty
 /// an escaped borrow of a staged argument of `pty`: `Mut` arguments, `Move` handle-bearing
 /// arguments (such as `[view str]` or `mut T`), and `@interior_mut` / `RuntimeCell` / `ScopeFrame`
 /// targets under any binder.
-priv fn staged_escape_target_can_borrow(m: compiler.BirModule, mut abi: compiler.AbiMemo, mut tb_slot: Option<Vec<bool>>, pty: u32, binder: blood.Binder, target_ty: u32, typed: bool) -> bool {
+priv fn staged_escape_target_can_borrow(m: compiler.BirModule, mut abi: compiler.AbiMemo, mut tb_slot: Option<Vec<bool>>, pty: u32, binder: bloody.Binder, target_ty: u32, typed: bool) -> bool {
     if !staged_ty_escape_may_imm(m, binder, target_ty) { return false }
     if compiler.interior_mut(m, mut abi, target_ty) { return true }
-    if binder is blood.Binder.View { return false }
+    if binder is bloody.Binder.View { return false }
     staged_target_can_borrow(m, abi, mut tb_slot, pty, target_ty, typed)
 }
 
@@ -170,12 +170,12 @@ priv fn staged_escape_target_can_borrow(m: compiler.BirModule, mut abi: compiler
 priv fn staged_local_closure_captures(g: Cfg, local: u32) -> Option<Vec<UseId>> {
     let lu = local.to_u64()
     if lu >= g.locals.rows.len() { return Option.None }
-    let lid: blood.LocalId = blood.Ordinal.of(lu)
+    let lid: bloody.LocalId = bloody.Ordinal.of(lu)
     let src_temp: Option<TempId> = Option.None
     for op in g.ops.rows {
         match op {
             Op.Fill { dst, src } => {
-                let pi = blood.Ordinal.index(dst)
+                let pi = bloody.Ordinal.index(dst)
                 if pi >= g.places.rows.len() { return Option.None }
                 if g.places.rows[pi].root == (Root.Local { local: lid }) {
                     if src_temp is Option.Some || g.places.rows[pi].steps.len() != 0 { return Option.None }
@@ -184,9 +184,9 @@ priv fn staged_local_closure_captures(g: Cfg, local: u32) -> Option<Vec<UseId>> 
             }
             Op.Bind { local: bound, site } => if bound == lid {
                 if src_temp is Option.Some { return Option.None }
-                let ui = blood.Ordinal.index(site)
+                let ui = bloody.Ordinal.index(site)
                 if ui >= g.uses.rows.len() { return Option.None }
-                let pi = blood.Ordinal.index(g.uses.rows[ui].place)
+                let pi = bloody.Ordinal.index(g.uses.rows[ui].place)
                 if pi >= g.places.rows.len() || g.places.rows[pi].steps.len() != 0 { return Option.None }
                 let Root.Temp { temp } = g.places.rows[pi].root else { return Option.None }
                 src_temp = Option.Some(temp)
@@ -197,7 +197,7 @@ priv fn staged_local_closure_captures(g: Cfg, local: u32) -> Option<Vec<UseId>> 
     let Option.Some(temp) = src_temp else { return Option.None }
     for u in g.uses.rows {
         if u.how is Use.Mut {
-            let pi = blood.Ordinal.index(u.place)
+            let pi = bloody.Ordinal.index(u.place)
             if pi >= g.places.rows.len() || g.places.rows[pi].root == (Root.Local { local: lid }) { return Option.None }
         }
     }
@@ -222,7 +222,7 @@ priv fn staged_local_closure_captures(g: Cfg, local: u32) -> Option<Vec<UseId>> 
 priv struct StagedCallArgCtx {
     priv callee_local: Option<u32>
     priv args: view Vec<Arg>
-    priv conventions: view Vec<blood.Binder>
+    priv conventions: view Vec<bloody.Binder>
     priv loaded_idx: view Vec<u64>
     priv dst_ty: u32
     priv typed: bool
@@ -236,7 +236,7 @@ priv struct StagedCallArgCtx {
 /// borrow. Evaluated once in `lower_control_registers` and stored in `OpEmit.call_args` for
 /// `write_call_shared`.
 priv fn staged_call_arg_borrows(env: WriteEnv, g: Cfg, sa: StagedArg, call: StagedCallArgCtx, mut abi: compiler.AbiMemo, mut tb_slot: Option<Vec<bool>>) -> bool {
-    if sa.index >= call.args.len() || sa.index >= call.conventions.len() || call.conventions[sa.index] is blood.Binder.Move || call.loaded_idx.contains(sa.index) {
+    if sa.index >= call.args.len() || sa.index >= call.conventions.len() || call.conventions[sa.index] is bloody.Binder.Move || call.loaded_idx.contains(sa.index) {
         return false
     }
     // Fail closed when the staged argument's place type cannot be resolved, matching siblings below.
@@ -256,16 +256,16 @@ priv fn staged_call_arg_borrows(env: WriteEnv, g: Cfg, sa: StagedArg, call: Stag
     if call.callee_local is Option.Some(local) && local >= g.header.param_count {
         let Option.Some(captures) = staged_local_closure_captures(g, local) else { return true }
         for ui in captures {
-            let ux = blood.Ordinal.index(ui)
+            let ux = bloody.Ordinal.index(ui)
             if ux >= g.uses.rows.len() { return true }
             let u = g.uses.rows[ux]
-            let px = blood.Ordinal.index(u.place)
+            let px = bloody.Ordinal.index(u.place)
             if px >= g.places.rows.len() { return true }
             let Option.Some(cap_ty) = env_bir_ty(env, g.places.rows[px].ty) else { return true }
             let cap_binder = match u.how {
-                Use.Mut => blood.Binder.Mut
-                Use.View => blood.Binder.View
-                Use.Move | Use.Value | Use.Copy => blood.Binder.Move
+                Use.Mut => bloody.Binder.Mut
+                Use.View => bloody.Binder.View
+                Use.Move | Use.Value | Use.Copy => bloody.Binder.Move
             }
             if staged_escape_target_can_borrow(env.module, mut abi, mut tb_slot, pty, cap_binder, cap_ty, call.typed) {
                 return true
@@ -291,7 +291,7 @@ pub fn lower_step_bir_ty(m: compiler.BirModule, base_ty: u32, step: Step) -> Opt
     }
 }
 
-pub fn lower_proj_steps(mut env: WriteEnv, g: Cfg, oi: OpId, base_temp: TempId, steps: Vec<Step>, final_dst: TempId, mut layout: TempLayout, mut memo: compiler.AbiMemo) -> Vec<TempOperands> fails { blood.Unsupported } {
+pub fn lower_proj_steps(mut env: WriteEnv, g: Cfg, oi: OpId, base_temp: TempId, steps: Vec<Step>, final_dst: TempId, mut layout: TempLayout, mut memo: compiler.AbiMemo) -> Vec<TempOperands> fails { bloody.Unsupported } {
     let cur_bir = lower_type(env, g.temp_ty(base_temp))?
     let cur = base_temp
     let extra: Vec<TempId> = []
@@ -356,16 +356,16 @@ priv fn lower_staged_contains(staged: Vec<StagedArg>, idx: u64) -> bool {
     for sa in staged { if sa.index == idx { break true } } else { false }
 }
 
-priv fn lower_assert_owned_texts(env: WriteEnv, g: Cfg, layout: TempLayout) -> Map<OpId, Vec<TempId>> fails { blood.Unsupported } {
+priv fn lower_assert_owned_texts(env: WriteEnv, g: Cfg, layout: TempLayout) -> Map<OpId, Vec<TempId>> fails { bloody.Unsupported } {
     let out = Map.new<OpId, Vec<TempId>>()
     let cmps = collect_assert_text_cmps(env, g) ?? fail cfg_malformed()
     for c in cmps {
         let keeps: Vec<TempId> = []
-        let li = blood.Ordinal.index(c.lhs)
+        let li = bloody.Ordinal.index(c.lhs)
         if li < layout.kinds.len() && layout.kinds[li].storage is TempStorage.Counted && !layout.kinds[li].borrowed() {
             keeps.push(c.lhs)
         }
-        let ri = blood.Ordinal.index(c.rhs)
+        let ri = bloody.Ordinal.index(c.rhs)
         if c.rhs != c.lhs && ri < layout.kinds.len() && layout.kinds[ri].storage is TempStorage.Counted && !layout.kinds[ri].borrowed() {
             keeps.push(c.rhs)
         }
@@ -400,7 +400,7 @@ priv fn lower_assert_registers(mut env: WriteEnv, g: Cfg, oi: OpId, cond: TempId
     Option.Some(seq)
 }
 
-priv fn lower_binary_registers(mut env: WriteEnv, g: Cfg, oi: OpId, dst: TempId, bin: std.meta.BinOp, args: Vec<Arg>, bits_kind: TempKind, mut layout: TempLayout) -> Option<Vec<TempOperands>> fails { blood.Unsupported } {
+priv fn lower_binary_registers(mut env: WriteEnv, g: Cfg, oi: OpId, dst: TempId, bin: std.meta.BinOp, args: Vec<Arg>, bits_kind: TempKind, mut layout: TempLayout) -> Option<Vec<TempOperands>> fails { bloody.Unsupported } {
     if args.len() != 2 { return Option.None }
     let Arg.Temp { temp: l } = args[0] else { return Option.None }
     let Arg.Temp { temp: r } = args[1] else { return Option.None }
@@ -439,7 +439,7 @@ priv fn lower_binary_registers(mut env: WriteEnv, g: Cfg, oi: OpId, dst: TempId,
     } else { Option.None }
 }
 
-priv fn lower_array_make_registers(mut env: WriteEnv, g: Cfg, oi: OpId, dst: TempId, parts: Vec<TempId>, bits_kind: TempKind, mut layout: TempLayout, mut effs: Vec<StepEffect>) -> Option<Vec<TempOperands>> fails { blood.Unsupported } {
+priv fn lower_array_make_registers(mut env: WriteEnv, g: Cfg, oi: OpId, dst: TempId, parts: Vec<TempId>, bits_kind: TempKind, mut layout: TempLayout, mut effs: Vec<StepEffect>) -> Option<Vec<TempOperands>> fails { bloody.Unsupported } {
     let dt = lower_type(env, g.temp_ty(dst))?
     if bir_vec_backing(env.module, dt) is Option.Some((_, backing_ty, _)) {
         let slot = op_slot(env, oi) ?? fail cfg_malformed()
@@ -496,8 +496,8 @@ priv struct RegLowerCtx {
     priv bits_kind: TempKind
 }
 
-priv fn lower_intrinsic_registers(mut env: WriteEnv, ctx: RegLowerCtx, row: blood.intrinsics.IntrinsicId, type_args: Vec<blood.TyId>, mut layout: TempLayout, mut memo: compiler.AbiMemo, mut effs: Vec<StepEffect>) -> Option<Vec<TempOperands>> fails { blood.Unsupported } {
-    if row is blood.intrinsics.IntrinsicId.CellDropAt {
+priv fn lower_intrinsic_registers(mut env: WriteEnv, ctx: RegLowerCtx, row: bloody.intrinsics.IntrinsicId, type_args: Vec<bloody.TyId>, mut layout: TempLayout, mut memo: compiler.AbiMemo, mut effs: Vec<StepEffect>) -> Option<Vec<TempOperands>> fails { bloody.Unsupported } {
+    if row is bloody.intrinsics.IntrinsicId.CellDropAt {
         if ctx.args.len() != 1 || type_args.len() != 1 { fail cfg_malformed() }
         if op_slot(env, ctx.oi) is Option.Some(slot) {
             let tmp = lower_fresh_temp(ctx.g, mut layout, type_args[0], TempKind { own: TempOwn.Owned, storage: TempStorage.Counted })
@@ -511,13 +511,13 @@ priv fn lower_intrinsic_registers(mut env: WriteEnv, ctx: RegLowerCtx, row: bloo
                 TempOperands { def: Option.Some(ctx.dst) },
             ])
         } else { Option.None }
-    } else if row is blood.intrinsics.IntrinsicId.BufDropFrom {
+    } else if row is bloody.intrinsics.IntrinsicId.BufDropFrom {
         let slot = op_slot(env, ctx.oi) ?? fail cfg_malformed()
         if ctx.args.len() != 2 { fail cfg_malformed() }
         let Arg.Temp { temp } = ctx.args[0] else { fail cfg_malformed() }
         effs = [StepEffect.FillSlot { slot }, StepEffect.None, StepEffect.DropSlot { slot }, StepEffect.None]
         Option.Some([TempOperands { reads: [temp] }, TempOperands { reads: lower_arg_reads(ctx.g, ctx.args, 1) }, TempOperands {}, TempOperands { def: Option.Some(ctx.dst) }])
-    } else if (row is blood.intrinsics.IntrinsicId.SliceSwap || row is blood.intrinsics.IntrinsicId.BufSwap) && ctx.args.len() == 3 {
+    } else if (row is bloody.intrinsics.IntrinsicId.SliceSwap || row is bloody.intrinsics.IntrinsicId.BufSwap) && ctx.args.len() == 3 {
         if is_unprojected_slice_swap(row, ctx.g, ctx.args[0]) {
             Option.Some([
                 TempOperands { reads: lower_arg_reads(ctx.g, ctx.args, 0) },
@@ -539,7 +539,7 @@ priv fn lower_intrinsic_registers(mut env: WriteEnv, ctx: RegLowerCtx, row: bloo
         }
     } else if lower_intrinsic_unit(row) {
         Option.Some([TempOperands { reads: lower_arg_reads(ctx.g, ctx.args, 0) }, TempOperands { def: Option.Some(ctx.dst) }])
-    } else if row is blood.intrinsics.IntrinsicId.SliceSplitAtMut && ctx.args.len() == 2 {
+    } else if row is bloody.intrinsics.IntrinsicId.SliceSplitAtMut && ctx.args.len() == 2 {
         let dt = lower_type(env, ctx.g.temp_ty(ctx.dst))?
         let compiler.BirTypeNode.Tuple { items } = env.module.types[dt.to_u64()] else { fail cfg_malformed() }
         if items.len() != 2 { fail cfg_malformed() }
@@ -585,7 +585,7 @@ priv fn lower_intrinsic_registers(mut env: WriteEnv, ctx: RegLowerCtx, row: bloo
         seq.push(TempOperands { reads: right_reads, def: Option.Some(right_reg) })
         seq.push(TempOperands { reads: [left_reg, right_reg], def: Option.Some(ctx.dst) })
         Option.Some(seq)
-    } else if row is blood.intrinsics.IntrinsicId.Lend && ctx.args.len() == 1 && ctx.args[0] is Arg.Temp { temp: text } {
+    } else if row is bloody.intrinsics.IntrinsicId.Lend && ctx.args.len() == 1 && ctx.args[0] is Arg.Temp { temp: text } {
         let wty = lower_word(mut env)
         let len_reg = lower_fresh_temp(ctx.g, mut layout, wty, ctx.bits_kind)
         let zero_reg = lower_fresh_temp(ctx.g, mut layout, wty, ctx.bits_kind)
@@ -614,8 +614,8 @@ priv fn lower_intrinsic_registers(mut env: WriteEnv, ctx: RegLowerCtx, row: bloo
     } else { Option.None }
 }
 
-priv fn lower_read_registers(mut env: WriteEnv, g: Cfg, oi: OpId, dst: TempId, site: UseId, bits_kind: TempKind, mut layout: TempLayout, mut memo: compiler.AbiMemo, mut effs: Vec<StepEffect>) -> Option<Vec<TempOperands>> fails { blood.Unsupported } {
-    let pi = blood.Ordinal.index(g.use_site(site).place)
+priv fn lower_read_registers(mut env: WriteEnv, g: Cfg, oi: OpId, dst: TempId, site: UseId, bits_kind: TempKind, mut layout: TempLayout, mut memo: compiler.AbiMemo, mut effs: Vec<StepEffect>) -> Option<Vec<TempOperands>> fails { bloody.Unsupported } {
+    let pi = bloody.Ordinal.index(g.use_site(site).place)
     let Root.Temp { temp } = g.places.rows[pi].root else { return Option.None }
     if !cfg_defines(env, temp) { return Option.None }
     if op_slot(env, oi) is Option.Some(slot) {
@@ -640,14 +640,14 @@ priv fn lower_read_registers(mut env: WriteEnv, g: Cfg, oi: OpId, dst: TempId, s
 priv struct CallStepsCtx {
     priv callee_local: Option<u32>
     priv typed: bool
-    priv conventions: view Vec<blood.Binder>
+    priv conventions: view Vec<bloody.Binder>
     priv staged: view Vec<StagedArg>
     priv loaded_regs: view Vec<TempId>
     priv fn_reg_opt: Option<TempId>
     priv layout: view TempLayout
 }
 
-priv fn lower_call_steps(mut env: WriteEnv, ctx: RegLowerCtx, call: CallStepsCtx, move loaded_idx: Vec<u64>, mut memo: compiler.AbiMemo, mut borrow_types: Option<Vec<bool>>, mut effs: Vec<StepEffect>) -> Vec<TempOperands> fails { blood.Unsupported } {
+priv fn lower_call_steps(mut env: WriteEnv, ctx: RegLowerCtx, call: CallStepsCtx, move loaded_idx: Vec<u64>, mut memo: compiler.AbiMemo, mut borrow_types: Option<Vec<bool>>, mut effs: Vec<StepEffect>) -> Vec<TempOperands> fails { bloody.Unsupported } {
     let seq: Vec<TempOperands> = []
     let drop_slots: Vec<u32> = []
     for si in 0..call.staged.len() {
@@ -716,28 +716,28 @@ priv fn lower_call_steps(mut env: WriteEnv, ctx: RegLowerCtx, call: CallStepsCtx
     seq
 }
 
-priv fn lower_call_registers(mut env: WriteEnv, ctx: RegLowerCtx, callee: blood.Callee, conventions: Vec<blood.Binder>, mut layout: TempLayout, mut memo: compiler.AbiMemo, mut borrow_types: Option<Vec<bool>>, mut effs: Vec<StepEffect>) -> Option<Vec<TempOperands>> fails { blood.Unsupported } {
-    let i = blood.Ordinal.index(ctx.oi)
+priv fn lower_call_registers(mut env: WriteEnv, ctx: RegLowerCtx, callee: bloody.Callee, conventions: Vec<bloody.Binder>, mut layout: TempLayout, mut memo: compiler.AbiMemo, mut borrow_types: Option<Vec<bool>>, mut effs: Vec<StepEffect>) -> Option<Vec<TempOperands>> fails { bloody.Unsupported } {
+    let i = bloody.Ordinal.index(ctx.oi)
     let has_row = i < env.ops.len()
     let has_staged = has_row && env.ops[i].staged.len() != 0
     let has_ext = has_row && env.ops[i].extern_call is Option.Some
     let staged: Vec<StagedArg> = if has_staged { env.ops[i].staged.clone() } else { [] }
     let ext: Option<ExternCall> = if has_ext { env.ops[i].extern_call.clone() } else { Option.None }
     let fn_reg_opt: Option<TempId> = match callee {
-        blood.Callee.Local { local } => {
+        bloody.Callee.Local { local } => {
             if local.to_u64() >= env.header.slots.len() { fail cfg_malformed() }
             let bir_ty = env.header.slots[local.to_u64()].ty
             let st = lower_storage_bir(env, bir_ty, mut memo)
             Option.Some(lower_fresh_temp(ctx.g, mut layout, lower_ty_of_bir(mut env, bir_ty), TempKind { own: lower_temp_own(st), storage: st }))
         }
-        blood.Callee.Slot | blood.Callee.SelfRef | blood.Callee.Member | blood.Callee.Op => Option.None
+        bloody.Callee.Slot | bloody.Callee.SelfRef | bloody.Callee.Member | bloody.Callee.Op => Option.None
     }
     let loaded_idx: Vec<u64> = []
     let loaded_regs: Vec<TempId> = []
     for j in 0..ctx.args.len() {
         if j >= conventions.len() { continue }
         let Arg.Site { site } = ctx.args[j] else { continue }
-        let pi = blood.Ordinal.index(ctx.g.use_site(site).place)
+        let pi = bloody.Ordinal.index(ctx.g.use_site(site).place)
         if call_site_needs_value_in(env, ext, ctx.g.places.rows[pi].ty, conventions[j], j, mut memo) {
             let direct_temp = ctx.g.places.rows[pi].root is Root.Temp { temp } && cfg_defines(env, temp) && ctx.g.places.rows[pi].steps.len() == 0
             if !direct_temp {
@@ -757,10 +757,10 @@ priv fn lower_call_registers(mut env: WriteEnv, ctx: RegLowerCtx, callee: blood.
         env.ops[ei].fn_callee_reg = fn_reg_opt
     }
     if staged.len() == 0 && loaded_regs.len() == 0 && fn_reg_opt is Option.None { return Option.None }
-    let typed = callee is blood.Callee.Local || ext is Option.None
+    let typed = callee is bloody.Callee.Local || ext is Option.None
     let callee_local: Option<u32> = match callee {
-        blood.Callee.Local { local } => Option.Some(local)
-        blood.Callee.Slot | blood.Callee.SelfRef | blood.Callee.Member | blood.Callee.Op => Option.None
+        bloody.Callee.Local { local } => Option.Some(local)
+        bloody.Callee.Slot | bloody.Callee.SelfRef | bloody.Callee.Member | bloody.Callee.Op => Option.None
     }
     let call = CallStepsCtx { callee_local, typed, conventions, staged, loaded_regs, fn_reg_opt, layout }
     Option.Some(lower_call_steps(mut env, ctx, call, move loaded_idx, mut memo, mut borrow_types, mut effs)?)
@@ -799,13 +799,13 @@ priv fn lower_arena_marks(mut env: WriteEnv, g: Cfg) {
 
 /// Plan auxiliary registers, multi-step operand expansions, step effects, and arena `Enter`/`Leave`
 /// mark pairings for lowered ops in `g`.
-pub fn lower_control_registers(mut env: WriteEnv, g: Cfg, mut layout: TempLayout, mut memo: compiler.AbiMemo) fails { blood.Unsupported } {
+pub fn lower_control_registers(mut env: WriteEnv, g: Cfg, mut layout: TempLayout, mut memo: compiler.AbiMemo) fails { bloody.Unsupported } {
     let bits_kind = TempKind { own: TempOwn.Plain, storage: TempStorage.Bits }
     let assert_keeps = lower_assert_owned_texts(env, g, layout)?
     let has_enter = false
     let borrow_types: Option<Vec<bool>> = Option.None
     for i in 0..g.ops.rows.len() {
-        let oi: OpId = blood.Ordinal.of(i)
+        let oi: OpId = bloody.Ordinal.of(i)
         let effs: Vec<StepEffect> = []
         let steps: Option<Vec<TempOperands>> = match g.ops.rows[i] {
             Op.Enter { arena } => {

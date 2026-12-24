@@ -1,5 +1,5 @@
 import type {AirlockSound} from "./AirlockSound"
-import {subscribeSfx} from "./bloodSfx"
+import {subscribeSfx} from "./bloodySfx"
 import {advance} from "./Spring"
 import {disc, KAWAII, kawaiiFace, kawaiiHeart, kawaiiNote, kawaiiSparkle, tau, type FaceMood} from "./Halftone"
 import {isKawaii, REST_DANCE, sampleDance, subscribeKawaii, type DanceFrame} from "./Dance"

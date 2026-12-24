@@ -1,4 +1,4 @@
-import {playSfx, sfxAudible, sfxContext} from "./bloodSfx"
+import {playSfx, sfxAudible, sfxContext} from "./bloodySfx"
 import {air as playAir, nextHeat, noiseBuffer, swell as makeSwell, tone as playTone} from "./SfxVoice"
 
 // Every press makes one short, dry click. Quick presses in a row, or a held

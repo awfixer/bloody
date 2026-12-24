@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { BloodLockup, OutArrow, SheetFooter, SheetInk } from "./sheet"
+import { BloodyLockup, OutArrow, SheetFooter, SheetInk } from "./sheet"
 import {Ui} from "./Ui"
 import {Derives} from "./Derives"
 import {Refinements} from "./Refinements"
 import {Concurrency} from "./Concurrency"
 import {Shrinking} from "./Shrinking"
-import { BloodMetricVal, BloodStamp, BloodText, BloodTabSpot, CopyHint, ROW_SPRING, suggestTravel, useBloodPool, useCopy } from "./bloodUi"
+import { BloodyMetricVal, BloodyStamp, BloodyText, BloodyTabSpot, CopyHint, ROW_SPRING, suggestTravel, useBloodyPool, useCopy } from "./bloodyUi"
 import { InkFieldBg } from "./InkFieldBg"
 import { ChartDeck, useSectionKeys } from "./BenchCharts"
 import {Verification} from "./Airlock"
@@ -23,21 +23,21 @@ import "./landing.css"
 import "./home-preview.css"
 import "./Kawaii.css"
 
-const repo = "https://github.com/anomalyco/blood"
-const discord = "https://discord.gg/blood-lang"
+const repo = "https://github.com/awfixer/bloody"
+const discord = "https://discord.gg/bloody-lang"
 const starts = {
   agent: `Set up Bloody from ${repo} and read its skill.`,
   terminal: `curl -fsSLO ${repo}/raw/HEAD/tools/install/install.sh &&
   sh install.sh
 // Phase 1b cutover: installer root/archive rename moves this to $HOME/.bdc/bin together
 // with tools/install/** (see ROADMAP.md Phase 1a scope amendment).
-export PATH="$HOME/.blood/bin:$PATH"
+export PATH="$HOME/.bloody/bin:$PATH"
 bdc new hello && cd hello && bdc test && bdc run`,
 }
 // The number is centered, so a longer one moves its right edge. The edge rides the digits' spring.
 function Speed({times}: {times:number}) {
   const d = times>=10 ? 0 : 2, edge = times.toFixed(d).length/2
-  const pool = useBloodPool(), ref = useRef<HTMLSpanElement>(null), track = useRef(-1), goal = useRef(edge)
+  const pool = useBloodyPool(), ref = useRef<HTMLSpanElement>(null), track = useRef(-1), goal = useRef(edge)
   const paint = () => {
     const off = pool && track.current>=0 ? pool.x(track.current)-goal.current : 0
     if (ref.current) ref.current.style.transform = Math.abs(off)<.003 ? "" : `translate3d(${off.toFixed(3)}ch,0,0)`
@@ -52,7 +52,7 @@ function Speed({times}: {times:number}) {
     if (pool && track.current>=0) pool.set(track.current,edge,ROW_SPRING)
     paint()
   },[pool,edge])
-  return <span ref={ref} className="speed-value"><BloodMetricVal value={{n:times,d,suffix:"×"}}/></span>
+  return <span ref={ref} className="speed-value"><BloodyMetricVal value={{n:times,d,suffix:"×"}}/></span>
 }
 type Start = keyof typeof starts
 const ways = Object.keys(starts) as Start[]
@@ -77,7 +77,7 @@ function Install() {
         {ways.map((key,i) =>
           <button key={key} role="tab" tabIndex={way===key?0:-1} aria-selected={way===key} data-current={way===key?"":undefined}
             onClick={()=>{suggestTravel(ways.indexOf(way), i); choose(key)}}>{key}</button>)}
-        <BloodTabSpot/>
+        <BloodyTabSpot/>
       </div>
     </div>
     <Pages index={ways.indexOf(way)} className="ink-pages start-pages">
@@ -93,11 +93,11 @@ function Install() {
 function Header(){
   return <header id="top" className="bs-hero">
     <InkFieldBg/>
-    <BloodLockup/>
+    <BloodyLockup/>
     <h1 className="bs-sr-only">Bloody: a stupidly fast language for building anything</h1>
     <div className="bs-hero-sub">
       <p className="bs-hero-lead">
-        a <BloodStamp href="#bench">stupidly fast</BloodStamp> language for building anything.<br/><BloodStamp href="#borrowing">memory-safe</BloodStamp> with <BloodStamp href="#effects">typed effects</BloodStamp> and <BloodStamp href="#verify">built-in verification</BloodStamp>.<br/>no garbage collector. includes a <BloodStamp href="#ui">native UI</BloodStamp> library.
+        a <BloodyStamp href="#bench">stupidly fast</BloodyStamp> language for building anything.<br/><BloodyStamp href="#borrowing">memory-safe</BloodyStamp> with <BloodyStamp href="#effects">typed effects</BloodyStamp> and <BloodyStamp href="#verify">built-in verification</BloodyStamp>.<br/>no garbage collector. includes a <BloodyStamp href="#ui">native UI</BloodyStamp> library.
       </p>
       <p className="hero-warning">
         <strong>early pre-alpha.</strong> cryptography and TLS are unaudited. do not use them in production.
@@ -146,21 +146,21 @@ function Benchmarks(){
     if (!r || !isWin(r)) throw new Error(`Headline is not a win: ${s.id}`)
     return r.rival/r.bd
   }
-  const bars = rows.map(({label,blood,rival})=>({
-    label, frac:blood/rival, gain:word(rival/blood,size), bloodVal:show(blood), rivalVal:show(rival),
+  const bars = rows.map(({label,bloody,rival})=>({
+    label, frac:bloody/rival, gain:word(rival/bloody,size), bloodyVal:show(bloody), rivalVal:show(rival),
   }))
   return <section id="bench" className="bs-band bs-band-first" aria-label="Benchmarks">
     <div className="bs-rail">
       <h2>really fast</h2>
       <div className="bench-headlines">
-        <p><BloodStamp className="speed-stamp"><Speed times={lead(suite)}/></BloodStamp> {suite.text}</p>
-        {suites.map(s=><p key={s.id} aria-hidden="true"><BloodStamp className="speed-stamp">{lead(s).toFixed(lead(s)>=10?0:2)}×</BloodStamp> {s.text}</p>)}
+        <p><BloodyStamp className="speed-stamp"><Speed times={lead(suite)}/></BloodyStamp> {suite.text}</p>
+        {suites.map(s=><p key={s.id} aria-hidden="true"><BloodyStamp className="speed-stamp">{lead(s).toFixed(lead(s)>=10?0:2)}×</BloodyStamp> {s.text}</p>)}
       </div>
       <a className="bs-rail-link" href={resultsHref}>full results <OutArrow /></a>
     </div>
     <div className="bs-body tool-charts">
-      <ChartDeck bloodName="Bloody" maxRows={maxRows} tabs={suiteTabs} tab={tab}
-        active={{rows:bars,workloadCol:suite.rows,gainCol:"",bloodCol:"Bloody",rivalCol:suite.rival,rivalTitle:"",
+      <ChartDeck bloodyName="Bloody" maxRows={maxRows} tabs={suiteTabs} tab={tab}
+        active={{rows:bars,workloadCol:suite.rows,gainCol:"",bloodyCol:"Bloody",rivalCol:suite.rival,rivalTitle:"",
           footLeft:"",detailLabel:"full results",detailHref:resultsHref}}
         onSelect={choose} onStep={step} ariaLabel="Benchmarks"/>
     </div>
@@ -182,8 +182,8 @@ export function Home(){
     })
     return ()=>{active=false}
   },[])
-  return <div className="blood-root"><SheetInk/>
-    <div className="blood-sheet bs-has-ink bs-full bs-home rd-page">
+  return <div className="bloody-root"><SheetInk/>
+    <div className="bloody-sheet bs-has-ink bs-full bs-home rd-page">
       <main className="bs-wide-main">
         <Header/>
         <Benchmarks/>

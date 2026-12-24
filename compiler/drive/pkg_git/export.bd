@@ -1,6 +1,6 @@
 /// Workspace member glob compilation and matching, member manifest entry collection,
 /// staged tree and workspace manifest export, and monorepo member resolution.
-namespace blood.drive;
+namespace bloody.drive;
 
 priv fn pkg_ws_has_dot_segment(rel: str) -> bool {
     for seg in rel.split("/") {
@@ -26,7 +26,7 @@ priv fn pkg_ws_compile_patterns(members: Vec<str>) -> Vec<PkgWsMemberPattern> fa
             }
             let norm = std.path.normalize_in(std.path.PathFlavor.Posix, raw_parent)
             let parent = if norm == "" { "." } else { norm.clone() }
-            if parent == ".bd" || parent.starts_with(".blood/") {
+            if parent == ".bd" || parent.starts_with(".bdc/") {
                 fail PkgFault { why: "workspace member names the package cache: $member" }
             }
             if parent != "." && !pkg_git_subpath_ok(parent) {
@@ -36,7 +36,7 @@ priv fn pkg_ws_compile_patterns(members: Vec<str>) -> Vec<PkgWsMemberPattern> fa
         } else {
             let norm = std.path.normalize_in(std.path.PathFlavor.Posix, member)
             let dir = if norm == "" { "." } else { norm.clone() }
-            if dir == ".bd" || dir.starts_with(".blood/") {
+            if dir == ".bd" || dir.starts_with(".bdc/") {
                 fail PkgFault { why: "workspace member names the package cache: $member" }
             }
             if dir != "." && !pkg_git_subpath_ok(dir) {
@@ -148,8 +148,8 @@ priv fn pkg_git_export_workspace_manifests_staged(
     let root_paths: Vec<str> = [e.rel.clone() for e in root_entries]
     pkg_git_prefetch_missing_blobs(mirror_abs, tree_spec, .Some(root_paths), proto)?
     pkg_git_extract_manifest_blobs(mirror_abs, wt, root_entries)?
-    let disk = blood.drive_core.system_disk()
-    let ws = try { blood.drive_core.pkg_read_workspace(mut disk, "$wt/workspace.bd")? } catch {
+    let disk = bloody.drive_core.system_disk()
+    let ws = try { bloody.drive_core.pkg_read_workspace(mut disk, "$wt/workspace.bd")? } catch {
         err => fail pkg_workspace_fault(err)
     }
     let patterns = pkg_ws_compile_patterns(ws.members)?
@@ -176,7 +176,7 @@ priv fn pkg_git_validate_export_args(mirror: str, commit: str, dest: str) fails 
 }
 
 priv fn pkg_git_resolve_export_mirror(mirror: str) -> (str, str) needs { std.sys.Fs } fails { PkgFault } {
-    let mirror_clean = blood.drive_core.trim_trailing_seps(mirror)
+    let mirror_clean = bloody.drive_core.trim_trailing_seps(mirror)
     if !pkg_git_mirror_ready(mirror_clean)? { fail PkgFault { why: "Git mirror is missing: $mirror_clean" } }
     let mirror_abs = try { std.sys.Fs.resolve(mirror_clean)? } catch {
         std.sys.IoError { kind, path } => fail PkgFault { why: "cannot resolve Git mirror $path: $kind" }
@@ -192,8 +192,8 @@ priv fn pkg_git_verify_export_mirror(mirror_clean: str, mirror_abs: str, commit:
 }
 
 priv fn pkg_git_prepare_export_parent(dest: str) -> (str, str) needs { std.sys.Fs } fails { PkgFault } {
-    let dest_clean = blood.drive_core.trim_trailing_seps(dest)
-    let raw_parent = blood.drive_core.path_parent_dir(dest_clean)
+    let dest_clean = bloody.drive_core.trim_trailing_seps(dest)
+    let raw_parent = bloody.drive_core.path_parent_dir(dest_clean)
     let parent_dir = if raw_parent == "" { "." } else { raw_parent }
     try { std.sys.Fs.make_dir_all(parent_dir)? } catch {
         std.sys.IoError { kind, path } => fail PkgFault { why: "cannot create destination parent $path: $kind" }
@@ -252,7 +252,7 @@ priv fn pkg_git_publish_staged(stage: PkgGitStageDir, dest_clean: str, target: P
 /// When `offline` is true, all Git transport protocols remain disabled so promisor fetches cannot
 /// fire; when `offline` is false on a blobless mirror, only the requested tree's missing blobs are
 /// batch-fetched (using `https` for HTTPS mirrors, or `file` for local mirrors when `local` is
-/// `PkgGitLocal.Allow` or `BLOOD_PKG_ALLOW_LOCAL=1`).
+/// `PkgGitLocal.Allow` or `BDC_PKG_ALLOW_LOCAL=1`).
 priv fn pkg_git_export_tree_with(mirror: str, commit: str, subpath: str, dest: str, offline: bool, local: PkgGitLocal) needs { std.os.Libc } fails { PkgFault } {
     pkg_git_validate_export_args(mirror, commit, dest)?
     if !pkg_git_subpath_ok(subpath) {
@@ -335,7 +335,7 @@ priv fn pkg_git_export_workspace_manifests(mirror: str, commit: str, dest: str, 
 priv fn pkg_workspace_member_raw_ok(member: str) -> bool {
     if member == "" || member.starts_with("/") || member.contains("\\") { return false }
     if std.text.find_byte_in(member, 0, member.len(), 0u8) < member.len() { return false }
-    if member.len() >= 2 && blood.drive_core.ascii_is_alpha(member.byte(0)) && member.byte(1) == ':' { return false }
+    if member.len() >= 2 && bloody.drive_core.ascii_is_alpha(member.byte(0)) && member.byte(1) == ':' { return false }
     for seg in member.split("/") {
         if seg == ".." { return false }
     }
@@ -351,14 +351,14 @@ priv fn pkg_workspace_member_raw_ok(member: str) -> bool {
 /// drive letters, `/*`), or any member directory resolving outside `repo_root` via a symlink.
 priv fn pkg_resolve_monorepo_member(repo_root: str, dep_name: str) -> Option<str> needs { std.os.Libc } fails { PkgFault } {
     if repo_root == "" { fail PkgFault { why: "monorepo root path is empty" } }
-    if dep_name.contains("/") || !blood.drive_core.pkg_git_path_confined(dep_name) {
+    if dep_name.contains("/") || !bloody.drive_core.pkg_git_path_confined(dep_name) {
         fail PkgFault { why: "unsafe workspace dependency name: $dep_name" }
     }
-    let root = blood.drive_core.trim_trailing_seps(repo_root)
+    let root = bloody.drive_core.trim_trailing_seps(repo_root)
     let ws_path = "$root/workspace.bd"
-    let disk = blood.drive_core.system_disk()
-    let ws = try { blood.drive_core.pkg_read_workspace(mut disk, ws_path)? } catch {
-        blood.drive_core.WorkspaceFault.Missing { .. } => return .None
+    let disk = bloody.drive_core.system_disk()
+    let ws = try { bloody.drive_core.pkg_read_workspace(mut disk, ws_path)? } catch {
+        bloody.drive_core.WorkspaceFault.Missing { .. } => return .None
         err => fail pkg_workspace_fault(err)
     }
     let flavor = std.path.host_flavor()
@@ -372,7 +372,7 @@ priv fn pkg_resolve_monorepo_member(repo_root: str, dep_name: str) -> Option<str
             if !pkg_workspace_member_raw_ok(member) {
                 fail PkgFault { why: "workspace member escapes repository root: $member" }
             }
-            let expanded = try { blood.drive_core.pkg_expand_in(mut disk, root, member)? } catch {
+            let expanded = try { bloody.drive_core.pkg_expand_in(mut disk, root, member)? } catch {
                 err => fail pkg_workspace_fault(err)
             }
             for raw_dir in move expanded {
@@ -410,8 +410,8 @@ priv fn pkg_resolve_monorepo_member(repo_root: str, dep_name: str) -> Option<str
                     }
                     "$full/package.bd"
                 }
-                let manifest = try { blood.drive_core.pkg_read_package(mut disk, manifest_path)? } catch {
-                    blood.drive_core.WorkspaceFault.Missing { .. } => continue
+                let manifest = try { bloody.drive_core.pkg_read_package(mut disk, manifest_path)? } catch {
+                    bloody.drive_core.WorkspaceFault.Missing { .. } => continue
                     err => fail pkg_workspace_fault(err)
                 }
                 if manifest.name == dep_name { return .Some(rel) }

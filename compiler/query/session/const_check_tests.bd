@@ -1,13 +1,13 @@
 /// `bdc check` evaluates `const` initializers through `Phase.Bake`, caching clean values in K2
 /// and refusing evaluation failures (`integer_overflow`, `division_by_zero`, `bounds_check`,
 /// `assertion_failed`, unused `priv const`) with exact `bdc build` parity (#630).
-namespace blood.query;
+namespace bloody.query;
 
 priv const CCT_STD_ASSERTS: str = "namespace std;\npub service std.r#test.Asserts { fn check(site: u64, ok: bool); }\npub layer std.r#test.RecordAsserts: std.r#test.Asserts { fn check(site: u64, ok: bool) = @intrinsic(\"test_check\"); }\n"
 
-priv fn cct_pkg(root: str, is_root: bool, trust: blood.PackageTrust, entry: str) -> blood.PkgMeta {
-    blood.PkgMeta {
-        id: blood.PackageId.of_root(root)
+priv fn cct_pkg(root: str, is_root: bool, trust: bloody.PackageTrust, entry: str) -> bloody.PkgMeta {
+    bloody.PkgMeta {
+        id: bloody.PackageId.of_root(root)
         trust
         allow_ffi: false
         is_root
@@ -19,37 +19,37 @@ priv fn cct_pkg(root: str, is_root: bool, trust: blood.PackageTrust, entry: str)
     }
 }
 
-priv fn cct_init_store(store_dir: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault } {
-    let cuts = blood.store_v2.Cuts {}
-    blood.store_v2.initialize(store_dir, IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
+priv fn cct_init_store(store_dir: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault } {
+    let cuts = bloody.store_v2.Cuts {}
+    bloody.store_v2.initialize(store_dir, IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
 }
 
-priv fn cct_prepare(store_dir: str, pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>) -> (blood.store_v2.Session, Map<str, blood_core.DefId>) needs { std.sys.Fs } fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, blood.drive.ImportFault } {
-    let owner = blood.store_v2.recover_tip(store_dir)?
-    let names = Map.new<blood.PackageId, str>()
-    let pkg_list: Vec<blood.PkgMeta> = []
+priv fn cct_prepare(store_dir: str, pkgs: Vec<(str, bloody.PkgMeta)>, units: Vec<(str, str, str)>) -> (bloody.store_v2.Session, Map<str, bloody_core.DefId>) needs { std.sys.Fs } fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, bloody.drive.ImportFault } {
+    let owner = bloody.store_v2.recover_tip(store_dir)?
+    let names = Map.new<bloody.PackageId, str>()
+    let pkg_list: Vec<bloody.PkgMeta> = []
     for (pname, meta) in pkgs {
         names.insert(meta.id, pname.clone())
         pkg_list.push(meta.clone())
     }
-    let ops: Vec<blood.ingest.DeltaOp> = []
+    let ops: Vec<bloody.ingest.DeltaOp> = []
     for (path, batch, text) in units {
-        ops.push(.Upsert { unit: blood.ingest.SourceUnit { path: path.clone(), batch: batch.clone(), text: text.clone() } })
+        ops.push(.Upsert { unit: bloody.ingest.SourceUnit { path: path.clone(), batch: batch.clone(), text: text.clone() } })
     }
-    let delta = blood.ingest.IngestDelta { pkgs: pkg_list, ops }
-    let registry: Vec<blood.drive.V2Decl> = []
-    let sites = blood.drive.ImportSites {}
-    let edits = blood.drive.import_query_edits(mut owner, blood.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
+    let delta = bloody.ingest.IngestDelta { pkgs: pkg_list, ops }
+    let registry: Vec<bloody.drive.V2Decl> = []
+    let sites = bloody.drive.ImportSites {}
+    let edits = bloody.drive.import_query_edits(mut owner, bloody.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
     let _ = ingest_k2(mut owner, move edits)?
-    let by_name = Map.new<str, blood_core.DefId>()
+    let by_name = Map.new<str, bloody_core.DefId>()
     for entry in owner.admit_catalog()? {
-        let full = blood.ingest.vis_label(display_name(entry.name))
+        let full = bloody.ingest.vis_label(display_name(entry.name))
         by_name.insert("${entry.name.pkg}:$full", entry.id)
     }
     (owner, by_name)
 }
 
-priv fn cct_req(move scope: QueryScope, pkgs: Vec<(str, blood.PkgMeta)>, cache_dir: str, mode: CacheMode, workers: u64) -> QueryRequest {
+priv fn cct_req(move scope: QueryScope, pkgs: Vec<(str, bloody.PkgMeta)>, cache_dir: str, mode: CacheMode, workers: u64) -> QueryRequest {
     let req = cutoff_request()
     req.cache_dir = cache_dir.clone()
     req.index = .BranchGreen
@@ -57,33 +57,33 @@ priv fn cct_req(move scope: QueryScope, pkgs: Vec<(str, blood.PkgMeta)>, cache_d
     req.mode = mode
     req.copy_answers = false
     req.workers = workers
-    req.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: blood.drive_core.host_target_triple() }))
+    req.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: bloody.drive_core.host_target_triple() }))
     for (pname, meta) in pkgs {
-        req.parameters.insert(pkg_meta_key(pname), blood_core.packed(meta))
+        req.parameters.insert(pkg_meta_key(pname), bloody_core.packed(meta))
     }
     req
 }
 
-priv fn cct_unpack_faults(cs: QuerySession) -> Vec<blood.drive_core.Fault> fails { std.Malformed } {
-    let out: Vec<blood.drive_core.Fault> = []
+priv fn cct_unpack_faults(cs: QuerySession) -> Vec<bloody.drive_core.Fault> fails { std.Malformed } {
+    let out: Vec<bloody.drive_core.Fault> = []
     for issue in reported_issues(cs.result.issues.view_of()) {
         if issue.fault.len() == 0u64 { continue }
-        let fault = blood_core.unpacked<blood.drive_core.Fault>(issue.fault.view_of()) ?? fail std.Malformed { at: 0u64 }
+        let fault = bloody_core.unpacked<bloody.drive_core.Fault>(issue.fault.view_of()) ?? fail std.Malformed { at: 0u64 }
         out.push(fault)
     }
     out
 }
 
-priv fn cct_diag_code(why: blood.drive.Why) -> str {
+priv fn cct_diag_code(why: bloody.drive.Why) -> str {
     match why {
-        blood.drive.Why.Rejected { diags } => if diags.len() == 0u64 { "" } else { blood.code_name(diags[0].code) }
+        bloody.drive.Why.Rejected { diags } => if diags.len() == 0u64 { "" } else { bloody.code_name(diags[0].code) }
         _ => ""
     }
 }
 
-priv fn cct_diag_word(why: blood.drive.Why) -> str {
+priv fn cct_diag_word(why: bloody.drive.Why) -> str {
     match why {
-        blood.drive.Why.Rejected { diags } => {
+        bloody.drive.Why.Rejected { diags } => {
             if diags.len() == 0u64 { return "" }
             for arg in diags[0].args {
                 if arg is .Word { text } { return text.clone() }
@@ -95,9 +95,9 @@ priv fn cct_diag_word(why: blood.drive.Why) -> str {
 }
 
 priv fn cct_assert_const_parity(
-    pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>,
+    pkgs: Vec<(str, bloody.PkgMeta)>, units: Vec<(str, str, str)>,
     entry_key: str, const_key: str, expected_reason: str, tag: str
-) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, blood.drive.ImportFault, NotFound, std.Malformed } {
+) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, bloody.drive.ImportFault, NotFound, std.Malformed } {
     let store_dir = "/cct-store-$tag"
     cct_init_store(store_dir)?
     for mode in [CacheMode.Cold, CacheMode.Incremental] {
@@ -147,7 +147,7 @@ priv fn cct_assert_const_parity(
         assert b_faults.len() == 1u64
 
         let built = b_faults[0].clone()
-        let built_stage = blood.drive_core.stage_name(built.stage)
+        let built_stage = bloody.drive_core.stage_name(built.stage)
         let built_code = cct_diag_code(built.why)
         let built_word = cct_diag_word(built.why)
         assert built_stage == "expand"
@@ -155,9 +155,9 @@ priv fn cct_assert_const_parity(
         assert built_word.contains(expected_reason)
         assert built.item.ends_with(const_key)
 
-        let checked_list: Vec<blood.drive_core.Fault> = [ws_faults[0].clone(), def_faults[0].clone(), rm_faults[0].clone(), rc_faults[0].clone()]
+        let checked_list: Vec<bloody.drive_core.Fault> = [ws_faults[0].clone(), def_faults[0].clone(), rm_faults[0].clone(), rc_faults[0].clone()]
         for checked in move checked_list {
-            assert blood.drive_core.stage_name(checked.stage) == built_stage
+            assert bloody.drive_core.stage_name(checked.stage) == built_stage
             assert cct_diag_code(checked.why) == built_code
             assert cct_diag_word(checked.why) == built_word
             assert checked.item == built.item
@@ -168,7 +168,7 @@ priv fn cct_assert_const_parity(
 test "check and build agree on const integer overflow, division by zero, OOB index, and assertion failure (#630)" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [
                 ("std", cct_pkg("std", false, .Std, "")),
                 ("repro", cct_pkg("repro", true, .User, "repro.main")),
             ]
@@ -229,7 +229,7 @@ test "check and build agree on const integer overflow, division by zero, OOB ind
 test "check refuses unused priv const failures and emits no extra blocked Bake issue when Check fails" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [
                 ("std", cct_pkg("std", false, .Std, "")),
                 ("p", cct_pkg("p", true, .User, "p.main")),
             ]
@@ -251,7 +251,7 @@ test "check refuses unused priv const failures and emits no extra blocked Bake i
                 assert !cs.is_clean()
                 let faults = cct_unpack_faults(cs)?
                 assert faults.len() == 1u64
-                assert blood.drive_core.stage_name(faults[0].stage) == "expand"
+                assert bloody.drive_core.stage_name(faults[0].stage) == "expand"
                 assert cct_diag_code(faults[0].why) == "invalid_const_expression"
                 assert cct_diag_word(faults[0].why).contains(reason)
                 assert faults[0].item.ends_with("UNUSED")
@@ -273,7 +273,7 @@ test "check refuses unused priv const failures and emits no extra blocked Bake i
             assert cs_ty.result.issues.len() == 1u64
             let ty_faults = cct_unpack_faults(cs_ty)?
             assert ty_faults.len() == 1u64
-            assert blood.drive_core.stage_name(ty_faults[0].stage) == "check"
+            assert bloody.drive_core.stage_name(ty_faults[0].stage) == "check"
         }
     }
 }
@@ -281,77 +281,77 @@ test "check refuses unused priv const failures and emits no extra blocked Bake i
 test "seeded Default(std) workspace check refuses broken project const and skips unrequested std const Bake" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let cuts = blood.store_v2.Cuts {}
+            let cuts = bloody.store_v2.Cuts {}
             let sysroot = "/cct-sysroot"
             std.sys.Fs.make_dir_all(sysroot)?
-            blood.store_v2.initialize("/cct-std-seed", 11u64, "std", mut cuts)?
-            let seed = blood.store_v2.recover_tip("/cct-std-seed")?
-            let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }
-            let std_names = Map.new<blood.PackageId, str>()
+            bloody.store_v2.initialize("/cct-std-seed", 11u64, "std", mut cuts)?
+            let seed = bloody.store_v2.recover_tip("/cct-std-seed")?
+            let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }
+            let std_names = Map.new<bloody.PackageId, str>()
             std_names.insert(std_pkg.id, "std")
             let std_src = "${CCT_STD_ASSERTS}\npub const STD_CONST: u32 = 7\npub fn std_id(x: u32) -> u32 { x }\n"
-            let std_delta = blood.ingest.IngestDelta {
+            let std_delta = bloody.ingest.IngestDelta {
                 pkgs: [std_pkg.clone()],
-                ops: [.Upsert { unit: blood.ingest.SourceUnit { path: "std/lib.bd", batch: "std", text: std_src.clone() } }]
+                ops: [.Upsert { unit: bloody.ingest.SourceUnit { path: "std/lib.bd", batch: "std", text: std_src.clone() } }]
             }
-            let std_reg: Vec<blood.drive.V2Decl> = []
-            let std_sites = blood.drive.ImportSites {}
-            let std_edits = blood.drive.import_query_edits(mut seed, blood.drive.QueryStd {}, std_delta, .WhenClean, [], 1, std_names, mut std_reg, mut std_sites)?
-            let shared = Set.new<blood_core.DraftId>()
+            let std_reg: Vec<bloody.drive.V2Decl> = []
+            let std_sites = bloody.drive.ImportSites {}
+            let std_edits = bloody.drive.import_query_edits(mut seed, bloody.drive.QueryStd {}, std_delta, .WhenClean, [], 1, std_names, mut std_reg, mut std_sites)?
+            let shared = Set.new<bloody_core.DraftId>()
             for e in std_edits {
                 if e is .CreateDef { birth: .Fresh(d), .. } { let _ = shared.insert(d) }
             }
             let .Ok(tree) = seed.prepare_layers(std_edits, shared, LIBRARY_WRITER)? else { fail QueryFault.Invalid }
-            let std_const_id: Option<blood_core.DefId> = .None
+            let std_const_id: Option<bloody_core.DefId> = .None
             for row in seed.admit_catalog()? {
                 if row.name.label == "STD_CONST" { std_const_id = .Some(row.id) }
             }
             let sc_id = std_const_id ?? fail NotFound {}
-            let up_key = blood_core.digest("b2.test.cct-seeded-std", b"v1")
+            let up_key = bloody_core.digest("b2.test.cct-seeded-std", b"v1")
             seed.save_genesis(sysroot, up_key, LIBRARY_WRITER, tree.id().root)?
 
             let cert_q = proof_question()
             cert_q.upstream = .Some(up_key)
-            cert_q.parameters.insert(pkg_meta_key("std"), blood_core.packed(std_pkg.clone()))
-            cert_q.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: blood.drive_core.host_target_triple() }))
+            cert_q.parameters.insert(pkg_meta_key("std"), bloody_core.packed(std_pkg.clone()))
+            cert_q.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: bloody.drive_core.host_target_triple() }))
             let source = StdSource.for_request(cert_q, sysroot) ?? fail QueryFault.Invalid
             std.sys.Fs.make_dir_all(source.dir)?
             std.sys.Fs.make_dir_all("/cct-cert-work")?
-            blood.store_v2.initialize("/cct-cert-work/k2", K2_WRITER, "library", mut cuts)?
-            let cert_owner = blood.store_v2.recover_tip("/cct-cert-work/k2")?
-            let g_cert = blood.store_v2.StdGenesis.open(sysroot, up_key, LIBRARY_WRITER) ?? fail QueryFault.Unavailable
+            bloody.store_v2.initialize("/cct-cert-work/k2", K2_WRITER, "library", mut cuts)?
+            let cert_owner = bloody.store_v2.recover_tip("/cct-cert-work/k2")?
+            let g_cert = bloody.store_v2.StdGenesis.open(sysroot, up_key, LIBRARY_WRITER) ?? fail QueryFault.Unavailable
             let _ = ingest_mounted(mut cert_owner, [], .Some(move g_cert))?
             source.certify(move cert_owner, cert_q, "/cct-cert-work", 1u64)?
             assert source.ready()
 
             // Mount certified `std` into a user project and run `.Default(["std"])` with `seed_std` active.
-            blood.store_v2.initialize("/cct-app-store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
+            bloody.store_v2.initialize("/cct-app-store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
             std.sys.Fs.make_dir_all("/cct-app-cache")?
             let app_pkg = cct_pkg("app", true, .User, "app.main")
-            let app_names = Map.new<blood.PackageId, str>()
+            let app_names = Map.new<bloody.PackageId, str>()
             app_names.insert(std_pkg.id, "std")
             app_names.insert(app_pkg.id, "app")
 
-            blood.store_v2.initialize("/cct-bind-store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
-            let bind_owner = blood.store_v2.recover_tip("/cct-bind-store")?
-            let g_bind = blood.store_v2.StdGenesis.open(sysroot, up_key, LIBRARY_WRITER) ?? fail QueryFault.Unavailable
+            bloody.store_v2.initialize("/cct-bind-store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
+            let bind_owner = bloody.store_v2.recover_tip("/cct-bind-store")?
+            let g_bind = bloody.store_v2.StdGenesis.open(sysroot, up_key, LIBRARY_WRITER) ?? fail QueryFault.Unavailable
             let _ = ingest_mounted(mut bind_owner, [], .Some(move g_bind))?
             bind_owner.publish(mut cuts)?
 
-            let owner_bad = blood.store_v2.recover_tip("/cct-app-store")?
+            let owner_bad = bloody.store_v2.recover_tip("/cct-app-store")?
             let before = owner_bad.owner()
-            let g_bad = blood.store_v2.StdGenesis.open(sysroot, up_key, LIBRARY_WRITER) ?? fail QueryFault.Unavailable
-            let bad_delta = blood.ingest.IngestDelta {
+            let g_bad = bloody.store_v2.StdGenesis.open(sysroot, up_key, LIBRARY_WRITER) ?? fail QueryFault.Unavailable
+            let bad_delta = bloody.ingest.IngestDelta {
                 pkgs: [std_pkg.clone(), app_pkg.clone()],
                 ops: [
-                    .Upsert { unit: blood.ingest.SourceUnit { path: "std/lib.bd", batch: "std", text: std_src.clone() } },
-                    .Upsert { unit: blood.ingest.SourceUnit { path: "app/main.bd", batch: "app", text: "namespace app;\npub const TTL_MS: u32 = 60 * 24 * 60 * 60 * 1000\npub fn main() -> u32 { std.std_id(TTL_MS) }\n" } },
+                    .Upsert { unit: bloody.ingest.SourceUnit { path: "std/lib.bd", batch: "std", text: std_src.clone() } },
+                    .Upsert { unit: bloody.ingest.SourceUnit { path: "app/main.bd", batch: "app", text: "namespace app;\npub const TTL_MS: u32 = 60 * 24 * 60 * 60 * 1000\npub fn main() -> u32 { std.std_id(TTL_MS) }\n" } },
                 ]
             }
-            let reg_bad: Vec<blood.drive.V2Decl> = []
-            let sites_bad = blood.drive.ImportSites {}
-            let bind_bad = blood.store_v2.recover_tip("/cct-bind-store")?
-            let raw_bad = blood.drive.import_query_edits(mut bind_bad, blood.drive.QueryStd {}, bad_delta, .WhenClean, [], 1, app_names, mut reg_bad, mut sites_bad)?
+            let reg_bad: Vec<bloody.drive.V2Decl> = []
+            let sites_bad = bloody.drive.ImportSites {}
+            let bind_bad = bloody.store_v2.recover_tip("/cct-bind-store")?
+            let raw_bad = bloody.drive.import_query_edits(mut bind_bad, bloody.drive.QueryStd {}, bad_delta, .WhenClean, [], 1, app_names, mut reg_bad, mut sites_bad)?
             let edits_bad = [e.clone() for e in raw_bad if e is .CreateDef { name, .. } && name.pkg == "app"]
             let _ = ingest_mounted(mut owner_bad, move edits_bad, .Some(move g_bad))?
 
@@ -367,9 +367,9 @@ test "seeded Default(std) workspace check refuses broken project const and skips
                 domains: cert_q.domains,
                 ban: cert_q.ban,
             }
-            ws_q.parameters.insert(pkg_meta_key("std"), blood_core.packed(std_pkg.clone()))
-            ws_q.parameters.insert(pkg_meta_key("app"), blood_core.packed(app_pkg.clone()))
-            ws_q.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: blood.drive_core.host_target_triple() }))
+            ws_q.parameters.insert(pkg_meta_key("std"), bloody_core.packed(std_pkg.clone()))
+            ws_q.parameters.insert(pkg_meta_key("app"), bloody_core.packed(app_pkg.clone()))
+            ws_q.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: bloody.drive_core.host_target_triple() }))
 
             let cs_bad = QuerySession.check(move owner_bad, ws_q)?
             defer cs_bad.close()
@@ -383,22 +383,22 @@ test "seeded Default(std) workspace check refuses broken project const and skips
             assert cct_diag_word(bad_faults[0].why).contains("integer_overflow")
 
             // Fixing `TTL_MS` to `u64` succeeds on seeded `.Default(["std"])` without re-baking `std.STD_CONST`.
-            let owner_ok = blood.store_v2.recover_tip("/cct-app-store")?
-            let g_ok = blood.store_v2.StdGenesis.open(sysroot, up_key, LIBRARY_WRITER) ?? fail QueryFault.Unavailable
-            let ok_delta = blood.ingest.IngestDelta {
+            let owner_ok = bloody.store_v2.recover_tip("/cct-app-store")?
+            let g_ok = bloody.store_v2.StdGenesis.open(sysroot, up_key, LIBRARY_WRITER) ?? fail QueryFault.Unavailable
+            let ok_delta = bloody.ingest.IngestDelta {
                 pkgs: [std_pkg, app_pkg],
                 ops: [
-                    .Upsert { unit: blood.ingest.SourceUnit { path: "std/lib.bd", batch: "std", text: std_src } },
-                    .Upsert { unit: blood.ingest.SourceUnit { path: "app/main.bd", batch: "app", text: "namespace app;\npub const TTL_MS: u64 = 60 * 24 * 60 * 60 * 1000\npub fn main() -> u64 { TTL_MS }\n" } },
+                    .Upsert { unit: bloody.ingest.SourceUnit { path: "std/lib.bd", batch: "std", text: std_src } },
+                    .Upsert { unit: bloody.ingest.SourceUnit { path: "app/main.bd", batch: "app", text: "namespace app;\npub const TTL_MS: u64 = 60 * 24 * 60 * 60 * 1000\npub fn main() -> u64 { TTL_MS }\n" } },
                 ]
             }
-            let reg_ok: Vec<blood.drive.V2Decl> = []
-            let sites_ok = blood.drive.ImportSites {}
-            let bind_ok = blood.store_v2.recover_tip("/cct-bind-store")?
-            let raw_ok = blood.drive.import_query_edits(mut bind_ok, blood.drive.QueryStd {}, ok_delta, .WhenClean, [], 1, app_names, mut reg_ok, mut sites_ok)?
+            let reg_ok: Vec<bloody.drive.V2Decl> = []
+            let sites_ok = bloody.drive.ImportSites {}
+            let bind_ok = bloody.store_v2.recover_tip("/cct-bind-store")?
+            let raw_ok = bloody.drive.import_query_edits(mut bind_ok, bloody.drive.QueryStd {}, ok_delta, .WhenClean, [], 1, app_names, mut reg_ok, mut sites_ok)?
             let edits_ok = [e.clone() for e in raw_ok if e is .CreateDef { name, .. } && name.pkg == "app"]
             let _ = ingest_mounted(mut owner_ok, move edits_ok, .Some(move g_ok))?
-            let ttl_id: Option<blood_core.DefId> = .None
+            let ttl_id: Option<bloody_core.DefId> = .None
             for row in owner_ok.admit_catalog()? {
                 if row.name.pkg == "app" && row.name.label == "TTL_MS" { ttl_id = .Some(row.id) }
             }
@@ -418,7 +418,7 @@ test "warm incremental check caches unchanged const Bake and wakes const Bake wh
         provide { std.sys.SimFs, std.sys.Process.Test } {
             cct_init_store("/cct-store-4")?
             std.sys.Fs.make_dir_all("/cct-c4/selected")?
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("w", cct_pkg("w", true, .User, "w.main"))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("w", cct_pkg("w", true, .User, "w.main"))]
 
             let v1: Vec<(str, str, str)> = [
                 ("w/helper.bd", "w", "namespace w;\npub fn scale() -> u32 { 1 }\n"),
@@ -437,7 +437,7 @@ test "warm incremental check caches unchanged const Bake and wakes const Bake wh
             c1.close()
 
             // 2. Warm repeat check hits the seal with zero producers.
-            let o2 = blood.store_v2.recover_tip("/cct-store-4")?
+            let o2 = bloody.store_v2.recover_tip("/cct-store-4")?
             let c2 = QuerySession.check(move o2, ws_q)?
             assert c2.is_clean() && c2.result.stats.seal_hit && c2.result.stats.producers == 0u64
             assert !c2.reader.wave.produced.contains(member_product(ttl_id, .Bake))
@@ -503,7 +503,7 @@ test "positive controls: valid const arithmetic, array index, fn calls, and acyc
             cct_init_store("/cct-store-5")?
             std.sys.Fs.make_dir_all("/cct-c5")?
             std.sys.Fs.make_dir_all("/cct-b5")?
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("ok", cct_pkg("ok", true, .User, "ok.main"))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("ok", cct_pkg("ok", true, .User, "ok.main"))]
             let src = "namespace ok;\npub const TTL_MS: u64 = 60 * 24 * 60 * 60 * 1000\npriv const ARR: [u64; 3] = [10, 20, 30]\npub const PICK: u64 = ARR[2]\npub fn branch_const(n: u64) -> u64 { if n == 0 { CYCLE_FREE } else { 42 } }\npub const CYCLE_FREE: u64 = branch_const(1)\npub fn main() -> u64 { TTL_MS + PICK + CYCLE_FREE }\n"
             let (o_chk, ids) = cct_prepare("/cct-store-5", pkgs, [("ok/main.bd", "ok", src.clone())])?
             let main_id = ids.get_cloned("ok:ok.main") ?? fail NotFound {}

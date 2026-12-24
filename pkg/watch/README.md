@@ -49,8 +49,8 @@ automatic per-root fallback to `ReadDirectoryChangesW`) + a private IOCP, and ma
   lone-surrogate replacement (`U+FFFD`), ancestor-prefix `walk.Ignore` pruning, parent-directory
   `MODIFIED` suppression, `:stream` ADS filtering, `STATUS_NOTIFY_ENUM_DIR` overflow recovery,
   root delete / silent root-rename handling, and zero-UAF `CancelIoEx` + IOCP drain teardown.
-- **`pkg/watch/cabi/ffi.bd`** (nested `watch.cabi` package): OS-agnostic C11 `@export` wire ABI (`blood_watch_*`), providing `std.os.Libc`, `std.sys.SystemFs`, and `std.sys.Clock.Live` (with `std.os.Libc` used by
-  `blood_watch_next` / `next_into`).
+- **`pkg/watch/cabi/ffi.bd`** (nested `watch.cabi` package): OS-agnostic C11 `@export` wire ABI (`bloody_watch_*`), providing `std.os.Libc`, `std.sys.SystemFs`, and `std.sys.Clock.Live` (with `std.os.Libc` used by
+  `bloody_watch_next` / `next_into`).
 
 ## API
 
@@ -82,8 +82,8 @@ while true {
 
 ```sh
 bdc check pkg/watch/ && bdc lint pkg/watch/
-BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 bdc test pkg/watch/
-sh pkg/watch/refusals/check.sh path/to/blood  # each fixture must be refused, outside the checkout
+BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1 bdc test pkg/watch/
+sh pkg/watch/refusals/check.sh path/to/bloody  # each fixture must be refused, outside the checkout
 ```
 
 `refusals/` holds code `bdc check` must refuse (unloaded here): reaching the PAL's private
@@ -93,15 +93,15 @@ sh pkg/watch/refusals/check.sh path/to/blood  # each fixture must be refused, ou
 ## C11 ABI
 
 ```c
-uint32_t blood_watch_abi_version(void);
-uint64_t blood_watch_open(const uint8_t *root_ptr, size_t root_len, uint32_t coalesce_ms,
+uint32_t bloody_watch_abi_version(void);
+uint64_t bloody_watch_open(const uint8_t *root_ptr, size_t root_len, uint32_t coalesce_ms,
                           const uint8_t *ignore_ptr, size_t ignore_len);  /* 0 on failure */
-int64_t  blood_watch_next(uint64_t handle, uint32_t timeout_ms,
+int64_t  bloody_watch_next(uint64_t handle, uint32_t timeout_ms,
                           uint8_t *out_ptr, size_t out_len);  /* bytes written, -1 bad handle */
-int32_t  blood_watch_count(uint64_t handle);  /* -1 for a handle that is not live */
-void     blood_watch_close(uint64_t handle);  /* safe on 0 and on an already-closed handle */
+int32_t  bloody_watch_count(uint64_t handle);  /* -1 for a handle that is not live */
+void     bloody_watch_close(uint64_t handle);  /* safe on 0 and on an already-closed handle */
 ```
 
 Build as a shared library with:
-`bdc build pkg/watch/cabi --cdylib -o libbloodwatch.so --emit-header blood_watch.h`
-(or `--target x86_64-pc-windows-msvc` for `blood_watch.dll`).
+`bdc build pkg/watch/cabi --cdylib -o libbloodwatch.so --emit-header bloody_watch.h`
+(or `--target x86_64-pc-windows-msvc` for `bloody_watch.dll`).

@@ -1,18 +1,18 @@
 /// Function-shard sizing, instantiation digests, bucket keys, dominant-caller anchoring,
 /// piece cutting, overflow split slots, and `std`/cold classification for
 /// `compiler/emit/shard/plan.bd`.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// `FnShard` count for `n` units: one module up to `purpose`'s single-shard max, then 4 and every
 /// power of two after it while a shard would hold over `emit_units_per_shard` units, at most
 /// `EMIT_FN_SHARD_COUNT`. `k` only moves where `n` passes one `k * per` line, so one added unit
 /// keeps every `shard_index(key, k)` and every other shard's receipt. It counts `n` and `purpose`
 /// alone, never the host's cores, so a build is byte-identical on a laptop and a 128-core box.
-priv fn emit_fn_shard_count(n: u64, purpose: blood.drive_core.EmitPurpose) -> u32 {
-    let single: u64 = match purpose { blood.drive_core.EmitPurpose.Release => EMIT_FN_RELEASE_SINGLE_SHARD_MAX, blood.drive_core.EmitPurpose.Test | blood.drive_core.EmitPurpose.Dev => EMIT_FN_TEST_SINGLE_SHARD_MAX }
-    if !(purpose is blood.drive_core.EmitPurpose.Dev) && n <= single { return 1u32 }
+priv fn emit_fn_shard_count(n: u64, purpose: bloody.drive_core.EmitPurpose) -> u32 {
+    let single: u64 = match purpose { bloody.drive_core.EmitPurpose.Release => EMIT_FN_RELEASE_SINGLE_SHARD_MAX, bloody.drive_core.EmitPurpose.Test | bloody.drive_core.EmitPurpose.Dev => EMIT_FN_TEST_SINGLE_SHARD_MAX }
+    if !(purpose is bloody.drive_core.EmitPurpose.Dev) && n <= single { return 1u32 }
     let per = emit_units_per_shard(purpose)
-    let k: u32 = if purpose is blood.drive_core.EmitPurpose.Dev { 32u32 } else { 4u32 }
+    let k: u32 = if purpose is bloody.drive_core.EmitPurpose.Dev { 32u32 } else { 4u32 }
     while k < EMIT_FN_SHARD_COUNT && n > k.to_u64() * per { k = k * 2u32 }
     k
 }
@@ -36,36 +36,36 @@ priv fn emit_release_shard_count(n: u64, total_wops: u64) -> u32 {
 
 /// Units one `FnShard` of `purpose` aims to hold: the size both its count and an oversized key's
 /// cut are measured in.
-priv fn emit_units_per_shard(purpose: blood.drive_core.EmitPurpose) -> u64 {
-    match purpose { blood.drive_core.EmitPurpose.Test | blood.drive_core.EmitPurpose.Dev => EMIT_FN_TEST_UNITS_PER_SHARD, blood.drive_core.EmitPurpose.Release => EMIT_FN_UNITS_PER_SHARD }
+priv fn emit_units_per_shard(purpose: bloody.drive_core.EmitPurpose) -> u64 {
+    match purpose { bloody.drive_core.EmitPurpose.Test | bloody.drive_core.EmitPurpose.Dev => EMIT_FN_TEST_UNITS_PER_SHARD, bloody.drive_core.EmitPurpose.Release => EMIT_FN_UNITS_PER_SHARD }
 }
 
 /// A concrete instantiation's digest, reusing caller scratch `buf`: its key's type args hashed
-/// structurally via `blood.link.inst_args_digest_with` (`O(N + E + A)` across `N` nodes, `E` child
+/// structurally via `bloody.link.inst_args_digest_with` (`O(N + E + A)` across `N` nodes, `E` child
 /// edges, and `A` root args on acyclic untruncated graphs; `O((N + E) * (CLOSE_TYPE_MAX_DEPTH + 1))`
 /// expected time per root that truncates or reaches a cycle), so every method of `Map<str, u64>`
 /// shares one whatever order its key's arena was built in, and `Vec<u8>` / `Vec<BirInst>` differ.
-priv fn emit_inst_digest_with(k: blood.link.CanonInstKey, mut buf: Vec<u8>) -> blood.Hash {
+priv fn emit_inst_digest_with(k: bloody.link.CanonInstKey, mut buf: Vec<u8>) -> bloody.Hash {
     let empty_syms: [compiler.SymbolHash; 0] = []
-    blood.link.inst_args_digest_with(k, empty_syms, mut buf)
+    bloody.link.inst_args_digest_with(k, empty_syms, mut buf)
 }
 
 /// A concrete instantiation's digest (see `emit_inst_digest_with`).
-priv fn emit_inst_digest(k: blood.link.CanonInstKey) -> blood.Hash {
+priv fn emit_inst_digest(k: bloody.link.CanonInstKey) -> bloody.Hash {
     let buf: Vec<u8> = Vec.with_capacity_u8(128u64)
     emit_inst_digest_with(k, mut buf)
 }
 
-priv fn emit_unit_insts_span(units: Vec<blood.query.FinalUnit>, span: ChunkSpan) -> (Vec<(blood.Hash, blood.Hash)>, Vec<(blood.Hash, blood.Hash)>) {
-    let insts: Vec<(blood.Hash, blood.Hash)> = []
-    let lifted: Vec<(blood.Hash, blood.Hash)> = []
+priv fn emit_unit_insts_span(units: Vec<bloody.query.FinalUnit>, span: ChunkSpan) -> (Vec<(bloody.Hash, bloody.Hash)>, Vec<(bloody.Hash, bloody.Hash)>) {
+    let insts: Vec<(bloody.Hash, bloody.Hash)> = []
+    let lifted: Vec<(bloody.Hash, bloody.Hash)> = []
     let buf: Vec<u8> = Vec.with_capacity_u8(256u64)
     for i in span.start.to_u64()..span.end.to_u64() {
         let lu = units[i].unit
         match lu.origin {
-            blood.link.LinkOrigin.Instance { key } => insts.push((lu.id, lu.inst_digest ?? emit_inst_digest_with(key, mut buf)))
-            blood.link.LinkOrigin.Lifted { parent, .. } => lifted.push((lu.id, parent))
-            blood.link.LinkOrigin.Plain => ()
+            bloody.link.LinkOrigin.Instance { key } => insts.push((lu.id, lu.inst_digest ?? emit_inst_digest_with(key, mut buf)))
+            bloody.link.LinkOrigin.Lifted { parent, .. } => lifted.push((lu.id, parent))
+            bloody.link.LinkOrigin.Plain => ()
         }
     }
     (insts, lifted)
@@ -74,43 +74,43 @@ priv fn emit_unit_insts_span(units: Vec<blood.query.FinalUnit>, span: ChunkSpan)
 /// Each instance unit's `emit_inst_digest` by `UnitId`; a lifted closure takes its nearest
 /// instance ancestor's. Plain units have none. Past `emit_buf_worker_count`'s floor, hashes run
 /// across contiguous `PoolTasks` spans and merge in unit order so duplicate ids stay last-wins.
-priv fn emit_unit_insts(units: Vec<blood.query.FinalUnit>, workers: u64) -> Map<blood.link.UnitId, blood.Hash> {
+priv fn emit_unit_insts(units: Vec<bloody.query.FinalUnit>, workers: u64) -> Map<bloody.link.UnitId, bloody.Hash> {
     let n = units.len()
-    if n == 0u64 { return Map.new<blood.link.UnitId, blood.Hash>() }
+    if n == 0u64 { return Map.new<bloody.link.UnitId, bloody.Hash>() }
     let w_n = emit_buf_worker_count(n, workers)
-    let (by_link, parent_of): (Map<blood.Hash, blood.Hash>, Map<blood.Hash, blood.Hash>) = if w_n <= 1u64 {
-        let bl = Map.with_capacity<blood.Hash, blood.Hash>(n)
-        let po = Map.new<blood.Hash, blood.Hash>()
+    let (by_link, parent_of): (Map<bloody.Hash, bloody.Hash>, Map<bloody.Hash, bloody.Hash>) = if w_n <= 1u64 {
+        let bl = Map.with_capacity<bloody.Hash, bloody.Hash>(n)
+        let po = Map.new<bloody.Hash, bloody.Hash>()
         let buf: Vec<u8> = Vec.with_capacity_u8(256u64)
         for cu in units {
             match cu.unit.origin {
-                blood.link.LinkOrigin.Instance { key } => bl.insert(cu.unit.id, cu.unit.inst_digest ?? emit_inst_digest_with(key, mut buf))
-                blood.link.LinkOrigin.Lifted { parent, .. } => po.insert(cu.unit.id, parent)
-                blood.link.LinkOrigin.Plain => ()
+                bloody.link.LinkOrigin.Instance { key } => bl.insert(cu.unit.id, cu.unit.inst_digest ?? emit_inst_digest_with(key, mut buf))
+                bloody.link.LinkOrigin.Lifted { parent, .. } => po.insert(cu.unit.id, parent)
+                bloody.link.LinkOrigin.Plain => ()
             }
         }
         (bl, po)
     } else {
         let spans = partition_chunks(n, w_n)
         let parts = provide { std.tasks.Tasks = std.tasks.PoolTasks } {
-            std.tasks.par_map(spans.view_of(), |span: ChunkSpan| -> (Vec<(blood.Hash, blood.Hash)>, Vec<(blood.Hash, blood.Hash)>) {
+            std.tasks.par_map(spans.view_of(), |span: ChunkSpan| -> (Vec<(bloody.Hash, bloody.Hash)>, Vec<(bloody.Hash, bloody.Hash)>) {
                 emit_unit_insts_span(units, span)
             })
         }
         let n_inst: u64 = 0u64
         let n_lift: u64 = 0u64
         for p in parts { n_inst += p.0.len(); n_lift += p.1.len() }
-        if n_inst == 0u64 { return Map.new<blood.link.UnitId, blood.Hash>() }
-        let bl = Map.with_capacity<blood.Hash, blood.Hash>(n_inst)
-        let po = Map.with_capacity<blood.Hash, blood.Hash>(n_lift)
+        if n_inst == 0u64 { return Map.new<bloody.link.UnitId, bloody.Hash>() }
+        let bl = Map.with_capacity<bloody.Hash, bloody.Hash>(n_inst)
+        let po = Map.with_capacity<bloody.Hash, bloody.Hash>(n_lift)
         for (insts, lifted) in move parts {
             for (id, dig) in insts { bl.insert(id, dig) }
             for (id, parent) in lifted { po.insert(id, parent) }
         }
         (bl, po)
     }
-    if by_link.len() == 0u64 { return Map.new<blood.link.UnitId, blood.Hash>() }
-    let out = Map.with_capacity<blood.link.UnitId, blood.Hash>(by_link.len() + parent_of.len())
+    if by_link.len() == 0u64 { return Map.new<bloody.link.UnitId, bloody.Hash>() }
+    let out = Map.with_capacity<bloody.link.UnitId, bloody.Hash>(by_link.len() + parent_of.len())
     for cu in units {
         let at = cu.unit.id
         for _: u32 in 0u32..16u32 {
@@ -122,17 +122,17 @@ priv fn emit_unit_insts(units: Vec<blood.query.FinalUnit>, workers: u64) -> Map<
     out
 }
 
-priv fn emit_fn_bucket_base_label(label: str, purpose: blood.drive_core.EmitPurpose) -> view str {
-    if purpose is blood.drive_core.EmitPurpose.Release {
+priv fn emit_fn_bucket_base_label(label: str, purpose: bloody.drive_core.EmitPurpose) -> view str {
+    if purpose is bloody.drive_core.EmitPurpose.Release {
         compiler.shard_bucket_key_label(label)
     } else {
         compiler.shard_spread_bucket_key_label(label)
     }
 }
 
-priv fn emit_format_bucket_key(base: view str, inst: Option<blood.Hash>) -> str {
+priv fn emit_format_bucket_key(base: view str, inst: Option<bloody.Hash>) -> str {
     match inst {
-        Option.Some(h) => "${base}#${compiler.hash_hex(blood.Hash.def(h), 16)}"
+        Option.Some(h) => "${base}#${compiler.hash_hex(bloody.Hash.def(h), 16)}"
         Option.None => base.to_owned()
     }
 }
@@ -141,21 +141,21 @@ priv fn emit_format_bucket_key(base: view str, inst: Option<blood.Hash>) -> str 
 /// `shard_spread_bucket_key_label` (Test/Dev), falling back to `fname` when unlabeled, then `#`
 /// and its instantiation's digest, so one `Map<str, u64>` co-locates while `Vec<u8>` and
 /// `Vec<BirInst>` spread.
-priv fn emit_fn_bucket_key(label: Option<str>, inst: Option<blood.Hash>, fname: str) -> str {
+priv fn emit_fn_bucket_key(label: Option<str>, inst: Option<bloody.Hash>, fname: str) -> str {
     match label {
         Option.Some(lbl) => emit_format_bucket_key(compiler.shard_bucket_key_label(lbl), inst)
         Option.None => emit_format_bucket_key(fname, inst)
     }
 }
 
-priv fn emit_fn_bucket_key_for(label: Option<str>, inst: Option<blood.Hash>, fname: str, purpose: blood.drive_core.EmitPurpose) -> str {
+priv fn emit_fn_bucket_key_for(label: Option<str>, inst: Option<bloody.Hash>, fname: str, purpose: bloody.drive_core.EmitPurpose) -> str {
     match label {
         Option.Some(lbl) => emit_format_bucket_key(emit_fn_bucket_base_label(lbl, purpose), inst)
         Option.None => emit_format_bucket_key(fname, inst)
     }
 }
 
-priv fn emit_intern_bucket_key(mut key_intern: compiler.TableIndex, mut uniq_keys: Vec<str>, base: view str, inst: Option<blood.Hash>) -> u64 {
+priv fn emit_intern_bucket_key(mut key_intern: compiler.TableIndex, mut uniq_keys: Vec<str>, base: view str, inst: Option<bloody.Hash>) -> u64 {
     if inst is Option.None {
         if key_intern.lookup<str>(uniq_keys, base) is Option.Some(id) { return id }
     }
@@ -163,7 +163,7 @@ priv fn emit_intern_bucket_key(mut key_intern: compiler.TableIndex, mut uniq_key
 }
 
 /// Intern one unit's bucket key without cloning its label or allocating on monomorphic cache hits.
-priv fn emit_intern_fn_bucket_key(mut key_intern: compiler.TableIndex, mut uniq_keys: Vec<str>, label_by_id: Map<blood.link.UnitId, str>, id: blood.link.UnitId, inst: Option<blood.Hash>, fname: str, purpose: blood.drive_core.EmitPurpose) -> u64 {
+priv fn emit_intern_fn_bucket_key(mut key_intern: compiler.TableIndex, mut uniq_keys: Vec<str>, label_by_id: Map<bloody.link.UnitId, str>, id: bloody.link.UnitId, inst: Option<bloody.Hash>, fname: str, purpose: bloody.drive_core.EmitPurpose) -> u64 {
     match label_by_id.get_view(id) {
         Option.Some(lbl) => emit_intern_bucket_key(mut key_intern, mut uniq_keys, emit_fn_bucket_base_label(lbl, purpose), inst)
         Option.None => emit_intern_bucket_key(mut key_intern, mut uniq_keys, fname, inst)
@@ -172,7 +172,7 @@ priv fn emit_intern_fn_bucket_key(mut key_intern: compiler.TableIndex, mut uniq_
 
 /// Which units may follow a caller: not a runtime callee in `rt` and `<= 64 KiB` of body. Probed
 /// once per plan so every anchoring round and parent walk probes a `std.BitSet` instead of a `Set`.
-priv fn emit_colocate_eligible(units: [DirectFnUnit], rt: Set<blood.link.UnitId>) -> std.BitSet {
+priv fn emit_colocate_eligible(units: [DirectFnUnit], rt: Set<bloody.link.UnitId>) -> std.BitSet {
     let eligible: std.BitSet = std.BitSet.with_capacity(units.len)
     for i in 0..units.len {
         if !rt.contains(units[i].id) && units[i].unit.body.len() <= EMIT_FN_COLOCATE_MAX_BYTES {
@@ -213,14 +213,14 @@ priv fn emit_walk_parent_into(units: [DirectFnUnit], eligible: std.BitSet, paren
 
 /// Test/Dev sole-caller anchoring (`caller == 1`, up to `EMIT_FN_COLOCATE_HOPS` = 4 steps).
 priv fn emit_fn_anchors(units: [DirectFnUnit], eligible: std.BitSet, is_std: std.BitSet) -> Vec<u64> {
-    let n = units.len; let at = Map.with_capacity<blood.link.UnitId, u64>(n)
+    let n = units.len; let at = Map.with_capacity<bloody.link.UnitId, u64>(n)
     for i in 0..n { at.insert(units[i].id, i); () }
     let none: u64 = std.u64.MAX; let many: u64 = none - 1u64
     let caller: Vec<u64> = Vec.filled(n, none); let mark: Vec<u64> = Vec.filled(n, 0u64)
     for i in 0..n {
         let tag = i + 1u64
         for r in units[i].refs {
-            if r is Option.Some(blood.link.DefRef.Unit { id }) && at.get_cloned(id) is Option.Some(c) && c != i && mark[c] != tag && (is_std.is_empty() || is_std.get(i) == is_std.get(c)) {
+            if r is Option.Some(bloody.link.DefRef.Unit { id }) && at.get_cloned(id) is Option.Some(c) && c != i && mark[c] != tag && (is_std.is_empty() || is_std.get(i) == is_std.get(c)) {
                 mark[c] = tag; caller[c] = if caller[c] == none { i } else { many }
             }
         }
@@ -325,8 +325,8 @@ priv fn emit_join_spans(move parts: Vec<Vec<u64>>, n: u64) -> Vec<u64> {
 /// Each round reads only the previous round's `cur_key` and `next_parent`, so splitting its units
 /// across `PoolTasks` spans (balanced by in-edge count, past `emit_buf_worker_count`'s floor) and
 /// joining them in span order gives the serial `(anchors, parent)` at any `workers`.
-priv fn emit_fn_anchors_release_ranked(units: [DirectFnUnit], own_rank: Vec<u32>, num_ranks: u64, eligible: std.BitSet, calls: Map<blood.link.UnitId, Vec<(blood.link.UnitId, u64)>>, is_std: std.BitSet, workers: u64) -> (Vec<u64>, Vec<u64>) {
-    let n = units.len; let at = Map.with_capacity<blood.link.UnitId, u64>(n)
+priv fn emit_fn_anchors_release_ranked(units: [DirectFnUnit], own_rank: Vec<u32>, num_ranks: u64, eligible: std.BitSet, calls: Map<bloody.link.UnitId, Vec<(bloody.link.UnitId, u64)>>, is_std: std.BitSet, workers: u64) -> (Vec<u64>, Vec<u64>) {
+    let n = units.len; let at = Map.with_capacity<bloody.link.UnitId, u64>(n)
     for i in 0..n { at.insert(units[i].id, i); () }
     let in_edges: Vec<Vec<(u64, u64)>> = [[] for _ in 0..n]; let mark: Vec<u64> = Vec.filled(n, 0u64)
     for i in 0..n {
@@ -334,7 +334,7 @@ priv fn emit_fn_anchors_release_ranked(units: [DirectFnUnit], own_rank: Vec<u32>
         if calls.get_view(units[i].id) is Option.Some(cw) {
             for ci in 0..cw.len() { let (cid, w) = cw[ci]; if w > 0u64 && at.get_cloned(cid) is Option.Some(c) && c != i && mark[c] != tag && (is_std.is_empty() || is_std.get(i) == is_std.get(c)) { mark[c] = tag; in_edges[c].push((i, w)) } }
         }
-        for r in units[i].refs { if r is Option.Some(blood.link.DefRef.Unit { id }) && at.get_cloned(id) is Option.Some(c) && c != i && mark[c] != tag && (is_std.is_empty() || is_std.get(i) == is_std.get(c)) { mark[c] = tag; in_edges[c].push((i, 1u64)) } }
+        for r in units[i].refs { if r is Option.Some(bloody.link.DefRef.Unit { id }) && at.get_cloned(id) is Option.Some(c) && c != i && mark[c] != tag && (is_std.is_empty() || is_std.get(i) == is_std.get(c)) { mark[c] = tag; in_edges[c].push((i, 1u64)) } }
     }
     let none: u64 = std.u64.MAX
     let w_n = emit_buf_worker_count(n, workers)
@@ -549,9 +549,9 @@ priv fn emit_fn_is_std_tail(s: str) -> bool {
     false
 }
 
-/// Whether `label` (public, `@blood$`-prefixed, or `priv.<stem>.<ns>.<item>`) belongs to `std`.
+/// Whether `label` (public, `@bloody$`-prefixed, or `priv.<stem>.<ns>.<item>`) belongs to `std`.
 priv fn emit_fn_is_std_label(label: str) -> bool {
-    if label.starts_with("@blood$") { emit_fn_is_std_tail(label[7..label.len]) } else { emit_fn_is_std_tail(label) }
+    if label.starts_with("@bloody$") { emit_fn_is_std_tail(label[7..label.len]) } else { emit_fn_is_std_tail(label) }
 }
 
 /// Which `std`-labeled units `emit_fn_std_units` selects:
@@ -563,7 +563,7 @@ priv enum StdUnitKind { Monomorphic, Instantiated }
 /// Marks `std`-labeled units matching `kind`. Exits early when `kind is .Instantiated` and
 /// `insts.len() == 0`, and returns an empty `std.BitSet` and `0` without allocating when no unit
 /// qualifies.
-priv fn emit_fn_std_units(units: [DirectFnUnit], insts: Map<blood.link.UnitId, blood.Hash>, label_by_id: Map<blood.link.UnitId, str>, kind: StdUnitKind) -> (std.BitSet, u64) {
+priv fn emit_fn_std_units(units: [DirectFnUnit], insts: Map<bloody.link.UnitId, bloody.Hash>, label_by_id: Map<bloody.link.UnitId, str>, kind: StdUnitKind) -> (std.BitSet, u64) {
     let flags: std.BitSet = std.BitSet.new()
     let want_inst = kind is .Instantiated
     if want_inst && insts.len() == 0 { return (flags, 0) }
@@ -579,7 +579,7 @@ priv fn emit_fn_std_units(units: [DirectFnUnit], insts: Map<blood.link.UnitId, b
     (flags, count)
 }
 
-priv fn emit_fn_cold_units(units: [DirectFnUnit], anchors: Vec<u64>, label_by_id: Map<blood.link.UnitId, str>) -> std.BitSet {
+priv fn emit_fn_cold_units(units: [DirectFnUnit], anchors: Vec<u64>, label_by_id: Map<bloody.link.UnitId, str>) -> std.BitSet {
     let named: std.BitSet = std.BitSet.new()
     for i in 0..units.len {
         if label_by_id.get_view(units[i].id) is .Some(lbl) && emit_direct_is_cold_label(lbl) {

@@ -1,10 +1,10 @@
 // A headless end-to-end judge of the Linux host (pkg/ui/linux/smoke_linux.c), linked against
 // shell_linux.c, wgpu_linux.c and text_linux.c and run by pkg/ui/linux_shell_tests.bd:
 //   smoke_linux --headless-render out.png --frames 180
-// The port of mac/smoke_mac.m: it drives every blood_linux_* entry the way Window does (the
-// generic input script through blood_linux_poll, a registered family and a font file, an uploaded,
+// The port of mac/smoke_mac.m: it drives every bloody_linux_* entry the way Window does (the
+// generic input script through bloody_linux_poll, a registered family and a font file, an uploaded,
 // replaced and released RGBA image, a full-screen toggle, animated strokes, quads and text runs
-// at 120 Hz through blood_linux_present, then blood_linux_close, which writes the PNG), reads the
+// at 120 Hz through bloody_linux_present, then bloody_linux_close, which writes the PNG), reads the
 // PNG back and exits 0 only when the image, the text and the strokes all landed in it, and a run
 // shifted by a fraction of a pixel (TextRun.shift) landed that fraction from its rest.
 #define _POSIX_C_SOURCE 200809L
@@ -25,16 +25,16 @@
 static QuadInst quad(float x, float y, float w, float h, float r, float g, float b) {
     QuadInst q;
     memset(&q, 0, sizeof(q));
-    q.rect = (blood_f32x4){ x, y, w, h };
-    q.radii = (blood_f16x4){ 8, 8, 8, 8 };
-    q.fill = (blood_f16x4){ (_Float16)r, (_Float16)g, (_Float16)b, 1 };
+    q.rect = (bloody_f32x4){ x, y, w, h };
+    q.radii = (bloody_f16x4){ 8, 8, 8, 8 };
+    q.fill = (bloody_f16x4){ (_Float16)r, (_Float16)g, (_Float16)b, 1 };
     return q;
 }
 
 static TextRun run(float x, float y, float w, float h, uint32_t off, uint32_t len, uint16_t size_pt, uint8_t face) {
     TextRun t;
     memset(&t, 0, sizeof(t));
-    t.rect = (blood_f32x4){ x, y, w, h };
+    t.rect = (bloody_f32x4){ x, y, w, h };
     t.byte_off = off;
     t.byte_len = len;
     t.size_milli = (uint16_t)(size_pt * 16u);
@@ -47,22 +47,22 @@ static TextRun run(float x, float y, float w, float h, uint32_t off, uint32_t le
 static StrokeInst wire(float s0, float s1) {
     StrokeInst s;
     memset(&s, 0, sizeof(s));
-    s.ctrl = (blood_f32x4){ 24, 300, 200, 230 };
-    s.end_w = (blood_f32x4){ 456, 300, 3, 450 };
-    s.arc = (blood_f16x4){ (_Float16)s0, (_Float16)s1, 16, 0 };
-    s.ink = (blood_f16x4){ 0.8f, 0.5f, 0.05f, 1 };
-    s.meta = (blood_u32x4){ 0xFFFFFFFFu, 255, 1, 1 };
+    s.ctrl = (bloody_f32x4){ 24, 300, 200, 230 };
+    s.end_w = (bloody_f32x4){ 456, 300, 3, 450 };
+    s.arc = (bloody_f16x4){ (_Float16)s0, (_Float16)s1, 16, 0 };
+    s.ink = (bloody_f16x4){ 0.8f, 0.5f, 0.05f, 1 };
+    s.meta = (bloody_u32x4){ 0xFFFFFFFFu, 255, 1, 1 };
     return s;
 }
 
 static StrokeInst arc(float a0) {
     StrokeInst s;
     memset(&s, 0, sizeof(s));
-    s.ctrl = (blood_f32x4){ 400, 180, a0, a0 + 2.0f };
-    s.end_w = (blood_f32x4){ 30, 0, 3, 60 };
-    s.arc = (blood_f16x4){ 0, 1, 0, 0 };
-    s.ink = (blood_f16x4){ 0.8f, 0.5f, 0.05f, 1 };
-    s.meta = (blood_u32x4){ 0xFFFFFFFFu, 255, 1, 2 };
+    s.ctrl = (bloody_f32x4){ 400, 180, a0, a0 + 2.0f };
+    s.end_w = (bloody_f32x4){ 30, 0, 3, 60 };
+    s.arc = (bloody_f16x4){ 0, 1, 0, 0 };
+    s.ink = (bloody_f16x4){ 0.8f, 0.5f, 0.05f, 1 };
+    s.meta = (bloody_u32x4){ 0xFFFFFFFFu, 255, 1, 2 };
     return s;
 }
 
@@ -363,8 +363,8 @@ static bool expect_origin(uint64_t host, int x, int y) {
     float xy[2] = {0};
     for (unsigned i = 0; i < 100; ++i) {
         HostEvent events[8];
-        blood_linux_poll(host, 10, events, 8);
-        if (blood_ui_panel_origin(host, xy, 2) && xy[0] == x && xy[1] == y) return true;
+        bloody_linux_poll(host, 10, events, 8);
+        if (bloody_ui_panel_origin(host, xy, 2) && xy[0] == x && xy[1] == y) return true;
     }
     fprintf(stderr, "expected (%d,%d), got (%g,%g)\n", x, y, xy[0], xy[1]);
     return false;
@@ -372,21 +372,21 @@ static bool expect_origin(uint64_t host, int x, int y) {
 
 // Run with --x11-origin on a dedicated X11 display (e.g. Xvfb with Openbox).
 static int smoke_x11_origin(void) {
-    if (!(blood_ui_capabilities() & UI_CAP_PANEL_ORIGIN)) return 1;
+    if (!(bloody_ui_capabilities() & UI_CAP_PANEL_ORIGIN)) return 1;
     for (unsigned kind = UI_WINDOW_FLOATING_PANEL; kind <= UI_WINDOW_OVERLAY_HUD; ++kind) {
-        uint64_t host = blood_linux_open_kind(160, 80, NULL, 0, kind | UI_WINDOW_START_HIDDEN);
+        uint64_t host = bloody_linux_open_kind(160, 80, NULL, 0, kind | UI_WINDOW_START_HIDDEN);
         if (!host) return 2;
         float xy[2];
-        bool ok = !blood_ui_panel_origin(host, xy, 1) && !blood_ui_panel_origin(host, NULL, 2)
-            && !blood_ui_set_panel_origin(host, NAN, 0) && !blood_ui_set_panel_origin(host, 0, INFINITY)
-            && blood_ui_set_panel_origin(host, 101, 82) && blood_ui_set_min_size(host, 100, 40)
-            && blood_linux_set_visible(host, 1) && expect_origin(host, 101, 82)
-            && blood_ui_set_panel_origin(host, 310, 142) && expect_origin(host, 310, 142);
+        bool ok = !bloody_ui_panel_origin(host, xy, 1) && !bloody_ui_panel_origin(host, NULL, 2)
+            && !bloody_ui_set_panel_origin(host, NAN, 0) && !bloody_ui_set_panel_origin(host, 0, INFINITY)
+            && bloody_ui_set_panel_origin(host, 101, 82) && bloody_ui_set_min_size(host, 100, 40)
+            && bloody_linux_set_visible(host, 1) && expect_origin(host, 101, 82)
+            && bloody_ui_set_panel_origin(host, 310, 142) && expect_origin(host, 310, 142);
         if (ok && kind == UI_WINDOW_OVERLAY_HUD) {
-            ok = blood_ui_set_panel_origin(host, -10, 42) && expect_origin(host, -10, 42);
+            ok = bloody_ui_set_panel_origin(host, -10, 42) && expect_origin(host, -10, 42);
         }
-        blood_linux_close(host);
-        if (!ok || blood_ui_panel_origin(host, xy, 2) || blood_ui_set_panel_origin(host, 0, 0)) return 3;
+        bloody_linux_close(host);
+        if (!ok || bloody_ui_panel_origin(host, xy, 2) || bloody_ui_set_panel_origin(host, 0, 0)) return 3;
     }
     puts("X11 panel and HUD: initial origin, move, readback and invalid inputs -> ok");
     return 0;
@@ -411,7 +411,7 @@ static bool replace_unseen(uint64_t host, uint32_t image, uint64_t *grew) {
     bool ok = px && before;
     for (int i = 0; ok && i < TIMES; i++) {
         memset(px, i & 0xFF, len);
-        ok = blood_linux_image(host, image, px, len, DIM, DIM) == image;
+        ok = bloody_linux_image(host, image, px, len, DIM, DIM) == image;
         // Paced, so a busy machine's driver keeps up.
         nanosleep(&(struct timespec){ .tv_nsec = 2000000L }, NULL);
         uint64_t now = rss_bytes();
@@ -424,9 +424,9 @@ static bool replace_unseen(uint64_t host, uint32_t image, uint64_t *grew) {
 
 static StrokeInst dash(float x, float y) {
     StrokeInst s = wire(0.0f, 1.0f);
-    s.ctrl = (blood_f32x4){ x, y, x + 4, y };
-    s.end_w = (blood_f32x4){ x + 8, y, 3, 8 };
-    s.arc = (blood_f16x4){ 0, 1, 0, 0 };
+    s.ctrl = (bloody_f32x4){ x, y, x + 4, y };
+    s.end_w = (bloody_f32x4){ x + 8, y, 3, 8 };
+    s.arc = (bloody_f16x4){ 0, 1, 0, 0 };
     return s;
 }
 
@@ -460,22 +460,22 @@ static bool draws_every_instance(void) {
         if (i == 0) swapped[i].meta[2] |= UI_STROKE_OVERLAY;
     }
     static const char title[] = "Many";
-    uint64_t host = blood_linux_open(128, 64, (const uint8_t *)title, sizeof(title) - 1);
+    uint64_t host = bloody_linux_open(128, 64, (const uint8_t *)title, sizeof(title) - 1);
     if (!host) return false;
     // Strokes grow alone, then everything grows, then the sorting path runs in the grown buffer.
     const struct { const StrokeInst *strokes; uint64_t sn, tn, qn; } frames[] = {
         { strokes, FEW, FEW, FEW }, { strokes, MANY, FEW, FEW }, { strokes, MANY, MANY, MANY },
         { swapped, MANY, 0, 0 }, { strokes, FEW, FEW, FEW }, { strokes, 0, 0, 0 },
     };
-    uint64_t dim = blood_ui_read_pixels(host, NULL, 0);
+    uint64_t dim = bloody_ui_read_pixels(host, NULL, 0);
     uint32_t w = (uint32_t)(dim >> 32), h = (uint32_t)dim;
     size_t len = (size_t)w * h * 4u;
     uint8_t *px = len ? malloc(len) : NULL;
     bool ok = px != NULL;
     for (size_t i = 0; ok && i < sizeof(frames) / sizeof(frames[0]); i++) {
         uint64_t sn = frames[i].sn, tn = frames[i].tn, qn = frames[i].qn;
-        if (!blood_ui_present_frame(host, quads, qn, tris, tn, NULL, 0, NULL, 0, NULL, 0, frames[i].strokes, sn, NULL, 0, NULL, 0, 2u, 0)
-            || blood_ui_read_pixels(host, px, len) != len) {
+        if (!bloody_ui_present_frame(host, quads, qn, tris, tn, NULL, 0, NULL, 0, NULL, 0, frames[i].strokes, sn, NULL, 0, NULL, 0, 2u, 0)
+            || bloody_ui_read_pixels(host, px, len) != len) {
             printf("smoke_linux: frame %zu was not presented and read back\n", i);
             ok = false;
             break;
@@ -487,7 +487,7 @@ static bool draws_every_instance(void) {
         ok = false;
     }
     free(px);
-    blood_linux_close(host);
+    bloody_linux_close(host);
     return ok;
 }
 
@@ -500,18 +500,18 @@ int main(int argc, char **argv) {
     bool many_ok = draws_every_instance();
     printf("smoke_linux: many_instances=%s\n", many_ok ? "ok" : "FAILED");
     static const char title[] = "UI Smoke";
-    uint64_t host = blood_linux_open(W_PT, H_PT, (const uint8_t *)title, sizeof(title) - 1);
+    uint64_t host = bloody_linux_open(W_PT, H_PT, (const uint8_t *)title, sizeof(title) - 1);
     if (!host) { fprintf(stderr, "smoke_linux: no host\n"); return 2; }
 
     unsigned passes = 0;
-    if (!blood_linux_post_next(host, count_pass, &passes)) return 2;
+    if (!bloody_linux_post_next(host, count_pass, &passes)) return 2;
     static const char family[] = "DejaVu Serif";
     const char *file = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf";
     if (access(file, R_OK) != 0) file = "/usr/share/fonts/TTF/DejaVuSansMono-Bold.ttf";
     static const char missing[] = "No Such Family Anywhere";
-    uint64_t fam_ok = blood_linux_font(host, 16, (const uint8_t *)family, sizeof(family) - 1, 2);
-    uint64_t file_ok = blood_linux_font(host, 17, (const uint8_t *)file, strlen(file), 0);
-    uint64_t miss_ok = blood_linux_font(host, 18, (const uint8_t *)missing, sizeof(missing) - 1, 0);
+    uint64_t fam_ok = bloody_linux_font(host, 16, (const uint8_t *)family, sizeof(family) - 1, 2);
+    uint64_t file_ok = bloody_linux_font(host, 17, (const uint8_t *)file, strlen(file), 0);
+    uint64_t miss_ok = bloody_linux_font(host, 18, (const uint8_t *)missing, sizeof(missing) - 1, 0);
 
     // A 64x64 checker of blue and green, opaque.
     static uint8_t rgba[64 * 64 * 4];
@@ -520,24 +520,24 @@ int main(int argc, char **argv) {
         bool on = ((x / 8) + (y / 8)) % 2 == 0;
         c[0] = on ? 30 : 20; c[1] = on ? 90 : 200; c[2] = on ? 230 : 60; c[3] = 255;
     }
-    uint64_t image = blood_linux_image(host, 0, rgba, sizeof(rgba), 64, 64);
-    uint64_t again = blood_linux_image(host, image, rgba, sizeof(rgba), 64, 64);
+    uint64_t image = bloody_linux_image(host, 0, rgba, sizeof(rgba), 64, 64);
+    uint64_t again = bloody_linux_image(host, image, rgba, sizeof(rgba), 64, 64);
     uint32_t external = UI_IMAGE_EXTERNAL | 1u;
-    if (blood_linux_image(host, external, rgba, sizeof(rgba), 64, 64) != external) return 2;
-    if (blood_linux_image(host, UI_IMAGE_EXTERNAL, rgba, sizeof(rgba), 64, 64)) return 2;
-    uint64_t spare = blood_linux_image(host, 0, rgba, sizeof(rgba), 64, 64);
-    uint64_t freed = blood_linux_image_release(host, spare);
-    uint64_t short_ok = blood_linux_image(host, 0, rgba, 16, 64, 64);
-    uint64_t full = blood_linux_toggle_fullscreen(host);
+    if (bloody_linux_image(host, external, rgba, sizeof(rgba), 64, 64) != external) return 2;
+    if (bloody_linux_image(host, UI_IMAGE_EXTERNAL, rgba, sizeof(rgba), 64, 64)) return 2;
+    uint64_t spare = bloody_linux_image(host, 0, rgba, sizeof(rgba), 64, 64);
+    uint64_t freed = bloody_linux_image_release(host, spare);
+    uint64_t short_ok = bloody_linux_image(host, 0, rgba, 16, 64, 64);
+    uint64_t full = bloody_linux_toggle_fullscreen(host);
 
-    static const char text[] = "Blood UI on Linux" "serif" "let x = 1";
+    static const char text[] = "Bloody UI on Linux" "serif" "let x = 1";
     uint32_t keys = 0, frames = 0, ticks = 0;
     uint64_t unseen_grew = 0;
     bool unseen_ok = false;
     bool quit = false;
     HostEvent ev[8];
     while (!quit && frames < 100000) {
-        uint64_t n = blood_linux_poll(host, 0, ev, 8);
+        uint64_t n = bloody_linux_poll(host, 0, ev, 8);
         uint64_t t_ns = 0;
         for (uint64_t i = 0; i < n; i++) {
             if (ev[i].kind == 7 || ev[i].kind == 8) keys++;
@@ -554,26 +554,26 @@ int main(int argc, char **argv) {
             run(24, 20, 400, 40, 0, 17, 28, 16), run(24, 64, 300, 30, 17, 5, 20, 17), run(36, 110, 300, 40, 22, 9, 16, 4),
             run(180, 172, 160, 20, 0, 8, 14, 0), run(180, 196, 160, 20, 0, 8, 14, 0),
         };
-        runs[4].shift = (blood_f32x2){ 0.25f, 0.125f };
+        runs[4].shift = (bloody_f32x2){ 0.25f, 0.125f };
         StrokeInst strokes[2] = { wire(phase * 1.25f - 0.25f, phase * 1.25f), arc(phase * 6.2831855f) };
         ImageInst img;
         memset(&img, 0, sizeof(img));
-        img.rect = (blood_f32x4){ 24, 170, 128, 100 };
-        img.uv = (blood_f32x4){ 0, 0, 1, 1 };
-        img.tint = (blood_f16x4){ 1, 1, 1, 1 };
+        img.rect = (bloody_f32x4){ 24, 170, 128, 100 };
+        img.uv = (bloody_f32x4){ 0, 0, 1, 1 };
+        img.tint = (bloody_f16x4){ 1, 1, 1, 1 };
         img.image = frames ? external : (uint32_t)image;
         TriInst tri = { .a = {390, 20}, .b = {450, 20}, .c = {390, 80},
                         .ink_a = {1, 0, 0, 1}, .ink_b = {0, 1, 0, 1}, .ink_c = {0, 0, 1, 1},
                         .meta = {UINT32_MAX, 0, 0, 0} };
-        blood_ui_present_frame(host, quads, 2, &tri, 1, NULL, 0, runs, 5, (const uint8_t *)text, sizeof(text) - 1, strokes, 2, &img, 1, NULL, 0, 2u, 0);
+        bloody_ui_present_frame(host, quads, 2, &tri, 1, NULL, 0, runs, 5, (const uint8_t *)text, sizeof(text) - 1, strokes, 2, &img, 1, NULL, 0, 2u, 0);
         frames++;
         // The frames after this one must show the checker, the newest of these uploads.
         if (frames == 60) {
             unseen_ok = replace_unseen(host, external, &unseen_grew)
-                && blood_linux_image(host, external, rgba, sizeof(rgba), 64, 64) == external;
+                && bloody_linux_image(host, external, rgba, sizeof(rgba), 64, 64) == external;
         }
     }
-    blood_linux_close(host);
+    bloody_linux_close(host);
 
     if (passes != 1) return 2;
     Png p = { 0 };

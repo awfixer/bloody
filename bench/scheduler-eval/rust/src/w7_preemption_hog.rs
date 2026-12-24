@@ -78,7 +78,7 @@ fn tokio_run(threads: usize, hogs: u64) -> Joined {
             probe_out.push(job.await.unwrap());
         }
         let (acc, hog_ns, lags) = fold_joined(hog_out, probe_out);
-        // The region ends here, inside the runtime: folding matches Blood/Go/C; teardown and sort are excluded.
+        // The region ends here, inside the runtime: folding matches Bloody/Go/C; teardown and sort are excluded.
         (acc, hog_ns, lags, region.end())
     })
 }

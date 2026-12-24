@@ -1,50 +1,50 @@
 #!/bin/sh
-# tools/build-linux-compiler-release.sh — build, package and gate a Linux Blood compiler
+# tools/build-linux-compiler-release.sh — build, package and gate a Linux Bloody compiler
 # release archive (linux-x86_64 or cross-compiled linux-arm64) from this checkout.
 #
-#   tools/build-linux-compiler-release.sh [--target linux-x86_64|linux-arm64] <seed-blood-bin> <almalinux8-sysroot> <out-dir>
+#   tools/build-linux-compiler-release.sh [--target linux-x86_64|linux-arm64] <seed-bdc-bin> <almalinux8-sysroot> <out-dir>
 #
 # Runs on a Linux x86_64 host that can execute the pinned seed (or host-built) compiler. The new compiler is
-# linked against <almalinux8-sysroot> through a generated BLOOD_CC wrapper plus
+# linked against <almalinux8-sysroot> through a generated BDC_CC wrapper plus
 # tools/linux-glibc228-compat.c (--wrap for the glibc 2.29+ addchdir_np spawn action so static
 # musl keeps calling it directly, dlsym(RTLD_DEFAULT) on a newer runtime and ENOSYS on 2.28,
 # -ldl -lpthread; getdents64 uses syscall in std and addclosefrom_np uses dlsym in dev/worker),
 # so its ELF requires no GLIBC symbol version newer than 2.27. Steps:
 #   - validate the AlmaLinux 8 glibc 2.28 sysroot and probe the wrapper's link path;
 #   - stage the compiler bootstrap closure via tools/stage-bootstrap-ws.sh
-#     (tools/bootstrap-members.txt) and build blood.drive.main directly with the seed in Release (no --dev):
-#     LLVM -O3, x86-64-v3 (linux-x86_64) or generic (linux-arm64), no DT_RELR, BLOOD_OBJ_CACHE=0, BLOOD_JOBS (2), plus optional ThinLTO (and PGO on linux-x86_64);
+#     (tools/bootstrap-members.txt) and build bloody.drive.main directly with the seed in Release (no --dev):
+#     LLVM -O3, x86-64-v3 (linux-x86_64) or generic (linux-arm64), no DT_RELR, BDC_OBJ_CACHE=0, BDC_JOBS (2), plus optional ThinLTO (and PGO on linux-x86_64);
 #   - build the sealed std-store with the new compiler (bdc build --std-store);
 #   - build Release bdev.main (bdc-dev) with the new compiler in a minimal workspace and separate
 #     store using the same AlmaLinux 8 sysroot wrapper, and strip it;
-#   - package the flat layout blood + bdc-dev + std-store/ + share/ (0755 directories, 0644 files) +
-#     LICENSE + README.md + THIRD-PARTY-NOTICES.md + UNICODE-LICENSE.txt into blood-<version>-<target>.tar.gz (sorted members, 0/0 owners,
+#   - package the flat layout bloody + bdc-dev + std-store/ + share/ (0755 directories, 0644 files) +
+#     LICENSE + README.md + THIRD-PARTY-NOTICES.md + UNICODE-LICENSE.txt into bdc-<version>-<target>.tar.gz (sorted members, 0/0 owners,
 #     pax timestamps, gzip -n);
 #   - gate the archive with tools/check-release-tarball.sh --strict --max-glibc 2.27 (plus --aarch64-sysroot on linux-arm64), the single
 #     source for the numeric GLIBC ceiling, DT_RELR/GLIBC_ABI_DT_RELR rejection and fail-closed
-#     dynamic-ELF version checks on both blood and bdc-dev;
-#   - write SHA256SUMS.txt and smoke-run the extracted blood and bdc-dev.
+#     dynamic-ELF version checks on both bloody and bdc-dev;
+#   - write SHA256SUMS.txt and smoke-run the extracted bloody and bdc-dev.
 #
 # Environment:
-#   BLOOD_CLANG        clang to use (default: clang); needs ld.bfd for native non-LTO (or ld.lld for ThinLTO or linux-arm64 cross builds).
-#   BLOOD_RELEASE_LTO  'off' (default) or 'thin' (links via ld.lld; emits x86-64-v3 note on native linux-x86_64 only).
-#   BLOOD_RELEASE_PGO  '0' (default) or '1' (instrument, train on staged check ., rebuild;
+#   BDC_CLANG        clang to use (default: clang); needs ld.bfd for native non-LTO (or ld.lld for ThinLTO or linux-arm64 cross builds).
+#   BDC_RELEASE_LTO  'off' (default) or 'thin' (links via ld.lld; emits x86-64-v3 note on native linux-x86_64 only).
+#   BDC_RELEASE_PGO  '0' (default) or '1' (instrument, train on staged check ., rebuild;
 #                      needs llvm-profdata and clang's libclang_rt.profile runtime; unsupported on linux-arm64 cross builds).
-#   BLOOD_RELEASE_PROFDATA  optional pre-recorded merged .profdata file to reuse when BLOOD_RELEASE_PGO=1,
+#   BDC_RELEASE_PROFDATA  optional pre-recorded merged .profdata file to reuse when BDC_RELEASE_PGO=1,
 #                      skipping instrumented training.
-#   BLOOD_RELEASE_PROFDATA_OUT  optional output path where the merged .profdata is copied before cleanup
-#                      when BLOOD_RELEASE_PGO=1.
-#   BLOOD_JOBS         compiler jobs (default: 2; keeps peak RAM under ~8 GiB).
-#   BLOOD_KEEP_WORK    1 keeps the work directory and prints its path.
-#   BLOOD_PREV_SIGS_DIR  previous API signature directory passed to stage-compiler-share.sh as --prev-dir.
-#   BLOOD_REQUIRE_UPGRADE  '0' (default) or '1'; passes --require-upgrade to stage-compiler-share.sh.
-#   BLOOD_META_OUT     directory for UPGRADE.md, api-diff.txt and api-sigs.tar.gz (optional; omitted when empty).
-#   BLOOD_AARCH64_RUN_SYSROOT  aarch64 glibc 2.29+ sysroot for qemu-aarch64 during linux-arm64
+#   BDC_RELEASE_PROFDATA_OUT  optional output path where the merged .profdata is copied before cleanup
+#                      when BDC_RELEASE_PGO=1.
+#   BDC_JOBS         compiler jobs (default: 2; keeps peak RAM under ~8 GiB).
+#   BDC_KEEP_WORK    1 keeps the work directory and prints its path.
+#   BDC_PREV_SIGS_DIR  previous API signature directory passed to stage-compiler-share.sh as --prev-dir.
+#   BDC_REQUIRE_UPGRADE  '0' (default) or '1'; passes --require-upgrade to stage-compiler-share.sh.
+#   BDC_META_OUT     directory for UPGRADE.md, api-diff.txt and api-sigs.tar.gz (optional; omitted when empty).
+#   BDC_AARCH64_RUN_SYSROOT  aarch64 glibc 2.29+ sysroot for qemu-aarch64 during linux-arm64
 #                      std-store sealing (default: /usr/aarch64-linux-gnu from libc6-arm64-cross;
 #                      needs addchdir_np for llvm-ar cwd and must not shadow host /bin/sh or clang).
-#   BLOOD_HOST_BLOOD   optional same-version host x86_64 blood binary used to cross-compile
+#   BDC_HOST_BLOOD   optional same-version host x86_64 bloody binary used to cross-compile
 #                      bdc-dev natively for linux-arm64 instead of running under qemu-aarch64.
-#   BLOOD_HOST_BDEV    optional host x86_64 bdc-dev binary passed to stage-compiler-share.sh
+#   BDC_HOST_BDEV    optional host x86_64 bdc-dev binary passed to stage-compiler-share.sh
 #                      for linux-arm64 instead of running the aarch64 bdc-dev under qemu-aarch64.
 #   SOURCE_DATE_EPOCH  mtime of every file (default: 0).
 #
@@ -60,7 +60,7 @@ usage() {
 }
 
 work=
-keep=${BLOOD_KEEP_WORK:-0}
+keep=${BDC_KEEP_WORK:-0}
 die() {
     printf 'build-linux-compiler-release: %s\n' "$*" >&2
     keep=1
@@ -118,13 +118,13 @@ case $target in
         cross=0
         target_triple=x86_64-unknown-linux-gnu
         gcc_triple=x86_64-redhat-linux
-        blood_cpu=x86-64-v3
+        bloody_cpu=x86-64-v3
         ;;
     linux-arm64)
         cross=1
         target_triple=aarch64-unknown-linux-gnu
         gcc_triple=aarch64-redhat-linux
-        blood_cpu=generic
+        bloody_cpu=generic
         ;;
     *)
         die "unsupported --target '$target' (expected linux-x86_64 or linux-arm64)"
@@ -136,23 +136,23 @@ sysroot=$2
 out=$3
 max_glibc=2.27
 
-release_lto=${BLOOD_RELEASE_LTO:-off}
+release_lto=${BDC_RELEASE_LTO:-off}
 case $release_lto in
     off | thin) ;;
-    *) die "BLOOD_RELEASE_LTO must be 'off' or 'thin': '$release_lto'" ;;
+    *) die "BDC_RELEASE_LTO must be 'off' or 'thin': '$release_lto'" ;;
 esac
-release_pgo=${BLOOD_RELEASE_PGO:-0}
+release_pgo=${BDC_RELEASE_PGO:-0}
 case $release_pgo in
     0 | 1) ;;
-    *) die "BLOOD_RELEASE_PGO must be '0' or '1': '$release_pgo'" ;;
+    *) die "BDC_RELEASE_PGO must be '0' or '1': '$release_pgo'" ;;
 esac
 if [ "$cross" = 1 ] && [ "$release_pgo" = 1 ]; then
-    die "BLOOD_RELEASE_PGO=1 is not supported when cross-compiling $target"
+    die "BDC_RELEASE_PGO=1 is not supported when cross-compiling $target"
 fi
-require_upgrade=${BLOOD_REQUIRE_UPGRADE:-0}
+require_upgrade=${BDC_REQUIRE_UPGRADE:-0}
 case $require_upgrade in
     0 | 1) ;;
-    *) die "BLOOD_REQUIRE_UPGRADE must be '0' or '1': '$require_upgrade'" ;;
+    *) die "BDC_REQUIRE_UPGRADE must be '0' or '1': '$require_upgrade'" ;;
 esac
 nl='
 '
@@ -202,76 +202,76 @@ assert_no_symlink_components() {
     done
 }
 
-prev_sigs_dir=${BLOOD_PREV_SIGS_DIR:-}
+prev_sigs_dir=${BDC_PREV_SIGS_DIR:-}
 if [ -n "$prev_sigs_dir" ]; then
     prev_sigs_dir=$(strip_trailing_slash "$prev_sigs_dir")
     assert_no_symlink_components "$prev_sigs_dir"
     if [ -L "$prev_sigs_dir" ]; then
-        die "BLOOD_PREV_SIGS_DIR must not be a symlink: '$prev_sigs_dir'"
+        die "BDC_PREV_SIGS_DIR must not be a symlink: '$prev_sigs_dir'"
     fi
     if [ ! -d "$prev_sigs_dir" ]; then
-        die "BLOOD_PREV_SIGS_DIR must be an existing directory: '$prev_sigs_dir'"
+        die "BDC_PREV_SIGS_DIR must be an existing directory: '$prev_sigs_dir'"
     fi
     case $prev_sigs_dir in
         /*) prev_sigs_dir=$(CDPATH='' cd -P -- "$prev_sigs_dir" && pwd -P) ;;
         *) prev_sigs_dir=$(CDPATH='' cd -P -- "./$prev_sigs_dir" && pwd -P) ;;
-    esac || die "cannot resolve BLOOD_PREV_SIGS_DIR: '$BLOOD_PREV_SIGS_DIR'"
+    esac || die "cannot resolve BDC_PREV_SIGS_DIR: '$BDC_PREV_SIGS_DIR'"
 fi
-meta_out=${BLOOD_META_OUT:-}
+meta_out=${BDC_META_OUT:-}
 if [ -n "$meta_out" ]; then
     meta_out=$(strip_trailing_slash "$meta_out")
     assert_no_symlink_components "$meta_out"
     if [ -L "$meta_out" ]; then
-        die "BLOOD_META_OUT must not be a symlink: '$meta_out'"
+        die "BDC_META_OUT must not be a symlink: '$meta_out'"
     fi
     mkdir -p -- "$meta_out" || die "cannot create $meta_out"
     case $meta_out in
         /*) meta_out=$(CDPATH='' cd -P -- "$meta_out" && pwd -P) ;;
         *) meta_out=$(CDPATH='' cd -P -- "./$meta_out" && pwd -P) ;;
-    esac || die "cannot resolve BLOOD_META_OUT: '$BLOOD_META_OUT'"
+    esac || die "cannot resolve BDC_META_OUT: '$BDC_META_OUT'"
 fi
-profdata_in=${BLOOD_RELEASE_PROFDATA:-}
+profdata_in=${BDC_RELEASE_PROFDATA:-}
 if [ -n "$profdata_in" ]; then
-    [ "$release_pgo" = 1 ] || die "BLOOD_RELEASE_PROFDATA requires BLOOD_RELEASE_PGO=1"
+    [ "$release_pgo" = 1 ] || die "BDC_RELEASE_PROFDATA requires BDC_RELEASE_PGO=1"
     case $profdata_in in
-        */) die "BLOOD_RELEASE_PROFDATA must be a file path, not a directory: '$profdata_in'" ;;
+        */) die "BDC_RELEASE_PROFDATA must be a file path, not a directory: '$profdata_in'" ;;
     esac
     profdata_in=$(strip_trailing_slash "$profdata_in")
     assert_no_symlink_components "$profdata_in"
-    [ ! -L "$profdata_in" ] || die "BLOOD_RELEASE_PROFDATA must not be a symlink: '$profdata_in'"
-    [ -f "$profdata_in" ] && [ -s "$profdata_in" ] || die "BLOOD_RELEASE_PROFDATA must be a non-empty regular file: '$profdata_in'"
+    [ ! -L "$profdata_in" ] || die "BDC_RELEASE_PROFDATA must not be a symlink: '$profdata_in'"
+    [ -f "$profdata_in" ] && [ -s "$profdata_in" ] || die "BDC_RELEASE_PROFDATA must be a non-empty regular file: '$profdata_in'"
     _pdir=$(dirname -- "$profdata_in")
     _pbase=$(basename -- "$profdata_in")
     case $_pdir in
         /*) _pdir=$(CDPATH='' cd -P -- "$_pdir" && pwd -P) ;;
         *) _pdir=$(CDPATH='' cd -P -- "./$_pdir" && pwd -P) ;;
-    esac || die "cannot resolve BLOOD_RELEASE_PROFDATA: '$BLOOD_RELEASE_PROFDATA'"
+    esac || die "cannot resolve BDC_RELEASE_PROFDATA: '$BDC_RELEASE_PROFDATA'"
     if [ "$_pdir" = / ]; then profdata_in=/$_pbase; else profdata_in=$_pdir/$_pbase; fi
 fi
-profdata_out=${BLOOD_RELEASE_PROFDATA_OUT:-}
+profdata_out=${BDC_RELEASE_PROFDATA_OUT:-}
 if [ -n "$profdata_out" ]; then
-    [ "$release_pgo" = 1 ] || die "BLOOD_RELEASE_PROFDATA_OUT requires BLOOD_RELEASE_PGO=1"
+    [ "$release_pgo" = 1 ] || die "BDC_RELEASE_PROFDATA_OUT requires BDC_RELEASE_PGO=1"
     case $profdata_out in
-        */) die "BLOOD_RELEASE_PROFDATA_OUT must be a file path, not a directory: '$profdata_out'" ;;
+        */) die "BDC_RELEASE_PROFDATA_OUT must be a file path, not a directory: '$profdata_out'" ;;
     esac
     case "/$profdata_out/" in
-        */../*) die "BLOOD_RELEASE_PROFDATA_OUT must not contain '..': '$BLOOD_RELEASE_PROFDATA_OUT'" ;;
+        */../*) die "BDC_RELEASE_PROFDATA_OUT must not contain '..': '$BDC_RELEASE_PROFDATA_OUT'" ;;
     esac
     profdata_out=$(strip_trailing_slash "$profdata_out")
     assert_no_symlink_components "$profdata_out"
     _odir=$(dirname -- "$profdata_out")
     _obase=$(basename -- "$profdata_out")
     case $_obase in
-        . | ..) die "BLOOD_RELEASE_PROFDATA_OUT must be a file path, not a directory: '$BLOOD_RELEASE_PROFDATA_OUT'" ;;
+        . | ..) die "BDC_RELEASE_PROFDATA_OUT must be a file path, not a directory: '$BDC_RELEASE_PROFDATA_OUT'" ;;
     esac
-    mkdir -p -- "$_odir" || die "cannot create output directory for BLOOD_RELEASE_PROFDATA_OUT: '$_odir'"
+    mkdir -p -- "$_odir" || die "cannot create output directory for BDC_RELEASE_PROFDATA_OUT: '$_odir'"
     case $_odir in
         /*) _odir=$(CDPATH='' cd -P -- "$_odir" && pwd -P) ;;
         *) _odir=$(CDPATH='' cd -P -- "./$_odir" && pwd -P) ;;
-    esac || die "cannot resolve BLOOD_RELEASE_PROFDATA_OUT: '$BLOOD_RELEASE_PROFDATA_OUT'"
+    esac || die "cannot resolve BDC_RELEASE_PROFDATA_OUT: '$BDC_RELEASE_PROFDATA_OUT'"
     if [ "$_odir" = / ]; then profdata_out=/$_obase; else profdata_out=$_odir/$_obase; fi
-    [ ! -L "$profdata_out" ] || die "BLOOD_RELEASE_PROFDATA_OUT must not be a symlink: '$profdata_out'"
-    [ ! -e "$profdata_out" ] || [ -f "$profdata_out" ] || die "BLOOD_RELEASE_PROFDATA_OUT must be a regular file path: '$profdata_out'"
+    [ ! -L "$profdata_out" ] || die "BDC_RELEASE_PROFDATA_OUT must not be a symlink: '$profdata_out'"
+    [ ! -e "$profdata_out" ] || [ -f "$profdata_out" ] || die "BDC_RELEASE_PROFDATA_OUT must be a regular file path: '$profdata_out'"
 fi
 
 root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd) || die "cannot locate the repository root"
@@ -285,7 +285,7 @@ done
 
 version_part() { # MAJOR|MINOR|PATCH
     awk -v part="$1" '
-        $1 == "pub" && $2 == "const" && $3 == "BLOOD_VERSION_" part ":" {
+        $1 == "pub" && $2 == "const" && $3 == "BDC_VERSION_" part ":" {
             v = $6
             sub(/u16$/, "", v)
             print v
@@ -294,9 +294,9 @@ version_part() { # MAJOR|MINOR|PATCH
         END { exit found == 1 ? 0 : 1 }
     ' "$version_file"
 }
-major=$(version_part MAJOR) || die "compiler/ir/version.bd must declare one BLOOD_VERSION_MAJOR"
-minor=$(version_part MINOR) || die "compiler/ir/version.bd must declare one BLOOD_VERSION_MINOR"
-patch=$(version_part PATCH) || die "compiler/ir/version.bd must declare one BLOOD_VERSION_PATCH"
+major=$(version_part MAJOR) || die "compiler/ir/version.bd must declare one BDC_VERSION_MAJOR"
+minor=$(version_part MINOR) || die "compiler/ir/version.bd must declare one BDC_VERSION_MINOR"
+patch=$(version_part PATCH) || die "compiler/ir/version.bd must declare one BDC_VERSION_PATCH"
 for part in "$major" "$minor" "$patch"; do
     case $part in
         '' | *[!0-9]*) die "compiler version part is not decimal digits: '$part'" ;;
@@ -306,7 +306,7 @@ version="$major.$minor.$patch"
 
 case $seed in
     */*) ;;
-    *) seed=$(command -v "$seed" 2>/dev/null) || die "no blood seed compiler named '$seed' on PATH" ;;
+    *) seed=$(command -v "$seed" 2>/dev/null) || die "no bloody seed compiler named '$seed' on PATH" ;;
 esac
 [ -x "$seed" ] || die "the seed compiler is not executable: $seed"
 case $seed in
@@ -316,8 +316,8 @@ esac
 seed_version=$("$seed" --version 2>&1 | head -n 1) ||
     die "the seed compiler cannot run on this host"
 case $seed_version in
-    'blood '*) ;;
-    *) die "the seed compiler --version did not start with 'blood ': $seed_version" ;;
+    'bloody '*) ;;
+    *) die "the seed compiler --version did not start with 'bloody ': $seed_version" ;;
 esac
 
 [ -d "$sysroot" ] || die "no such AlmaLinux 8 sysroot directory: $sysroot"
@@ -336,8 +336,8 @@ for d in "$sysroot"/usr/lib/gcc/"$gcc_triple"/*; do
 done
 [ -n "$gcc_dir" ] || die "sysroot has no GCC toolchain directory with crtbegin.o (expected usr/lib/gcc/$gcc_triple/8)"
 
-clang_cmd=${BLOOD_CLANG:-clang}
-clang=$(command -v "$clang_cmd" 2>/dev/null) || die "clang not found: $clang_cmd (set BLOOD_CLANG)"
+clang_cmd=${BDC_CLANG:-clang}
+clang=$(command -v "$clang_cmd" 2>/dev/null) || die "clang not found: $clang_cmd (set BDC_CLANG)"
 case $clang in
     /*) ;;
     *) clang=$(CDPATH='' cd "$(dirname "$clang")" && pwd)/$(basename "$clang") ;;
@@ -346,7 +346,7 @@ esac
 clang_version=$("$clang" --version 2>/dev/null | head -n 1) || die "cannot run $clang --version"
 clang_major=$(printf '%s\n' "$clang_version" | sed -n 's/.*clang version \([0-9][0-9]*\).*/\1/p' | head -n 1)
 [ -n "$clang_major" ] || die "cannot read the clang major version from: $clang_version"
-[ "$clang_major" -ge 16 ] || die "Blood needs Clang 16+, found: $clang_version"
+[ "$clang_major" -ge 16 ] || die "Bloody needs Clang 16+, found: $clang_version"
 
 need() {
     command -v "$1" >/dev/null 2>&1 || die "missing $1; $2"
@@ -372,36 +372,36 @@ if [ "$cross" = 1 ]; then
         fi
     done
     [ -n "$qemu_arm" ] || die "missing qemu-aarch64; install qemu-user"
-    run_sysroot=${BLOOD_AARCH64_RUN_SYSROOT:-/usr/aarch64-linux-gnu}
+    run_sysroot=${BDC_AARCH64_RUN_SYSROOT:-/usr/aarch64-linux-gnu}
     [ -e "$run_sysroot/lib/ld-linux-aarch64.so.1" ] && [ -e "$run_sysroot/lib/libc.so.6" ] ||
-        die "missing aarch64 runtime sysroot at $run_sysroot; install libc6-arm64-cross or set BLOOD_AARCH64_RUN_SYSROOT"
-    run_sysroot=$(CDPATH='' cd "$run_sysroot" && pwd) || die "cannot enter BLOOD_AARCH64_RUN_SYSROOT: $run_sysroot"
-    host_blood=${BLOOD_HOST_BLOOD:-}
+        die "missing aarch64 runtime sysroot at $run_sysroot; install libc6-arm64-cross or set BDC_AARCH64_RUN_SYSROOT"
+    run_sysroot=$(CDPATH='' cd "$run_sysroot" && pwd) || die "cannot enter BDC_AARCH64_RUN_SYSROOT: $run_sysroot"
+    host_blood=${BDC_HOST_BLOOD:-}
     if [ -n "$host_blood" ]; then
-        [ -f "$host_blood" ] && [ ! -L "$host_blood" ] && [ -x "$host_blood" ] || die "BLOOD_HOST_BLOOD is not an executable regular file: $host_blood"
+        [ -f "$host_blood" ] && [ ! -L "$host_blood" ] && [ -x "$host_blood" ] || die "BDC_HOST_BLOOD is not an executable regular file: $host_blood"
         case $host_blood in
             /*) ;;
-            *) host_blood=$(CDPATH='' cd "$(dirname "$host_blood")" && pwd)/$(basename "$host_blood") || die "cannot resolve BLOOD_HOST_BLOOD" ;;
+            *) host_blood=$(CDPATH='' cd "$(dirname "$host_blood")" && pwd)/$(basename "$host_blood") || die "cannot resolve BDC_HOST_BLOOD" ;;
         esac
-        hb_raw=$("$host_blood" --version 2>&1) || die "BLOOD_HOST_BLOOD --version failed"
+        hb_raw=$("$host_blood" --version 2>&1) || die "BDC_HOST_BLOOD --version failed"
         hb_ver=$(printf '%s\n' "$hb_raw" | head -n 1)
         case $hb_ver in
-            "bdc $version "* | "bdc $version" | "blood $version "* | "blood $version") ;;
-            *) die "BLOOD_HOST_BLOOD printed '$hb_ver', expected bdc $version ..." ;;
+            "bdc $version "* | "bdc $version" | "bloody $version "* | "bloody $version") ;;
+            *) die "BDC_HOST_BLOOD printed '$hb_ver', expected bdc $version ..." ;;
         esac
     fi
-    host_bdev=${BLOOD_HOST_BDEV:-}
+    host_bdev=${BDC_HOST_BDEV:-}
     if [ -n "$host_bdev" ]; then
-        [ -f "$host_bdev" ] && [ ! -L "$host_bdev" ] && [ -x "$host_bdev" ] || die "BLOOD_HOST_BDEV is not an executable regular file: $host_bdev"
+        [ -f "$host_bdev" ] && [ ! -L "$host_bdev" ] && [ -x "$host_bdev" ] || die "BDC_HOST_BDEV is not an executable regular file: $host_bdev"
         case $host_bdev in
             /*) ;;
-            *) host_bdev=$(CDPATH='' cd "$(dirname "$host_bdev")" && pwd)/$(basename "$host_bdev") || die "cannot resolve BLOOD_HOST_BDEV" ;;
+            *) host_bdev=$(CDPATH='' cd "$(dirname "$host_bdev")" && pwd)/$(basename "$host_bdev") || die "cannot resolve BDC_HOST_BDEV" ;;
         esac
-        hd_raw=$("$host_bdev" --version 2>&1) || die "BLOOD_HOST_BDEV --version failed"
+        hd_raw=$("$host_bdev" --version 2>&1) || die "BDC_HOST_BDEV --version failed"
         hd_ver=$(printf '%s\n' "$hd_raw" | head -n 1)
         case $hd_ver in
             'bdev '* | 'bdc-dev '*) ;;
-            *) die "BLOOD_HOST_BDEV printed '$hd_ver', expected bdev ... or bdc-dev ..." ;;
+            *) die "BDC_HOST_BDEV printed '$hd_ver', expected bdev ... or bdc-dev ..." ;;
         esac
     fi
 else
@@ -464,11 +464,11 @@ sha256_file() {
     $sha256 "$1" | awk '{ print $1 }'
 }
 
-jobs=${BLOOD_JOBS:-2}
+jobs=${BDC_JOBS:-2}
 case $jobs in
-    '' | *[!0-9]*) die "BLOOD_JOBS must be a positive integer: '$jobs'" ;;
+    '' | *[!0-9]*) die "BDC_JOBS must be a positive integer: '$jobs'" ;;
 esac
-[ "$jobs" -ge 1 ] || die "BLOOD_JOBS must be a positive integer: '$jobs'"
+[ "$jobs" -ge 1 ] || die "BDC_JOBS must be a positive integer: '$jobs'"
 epoch=${SOURCE_DATE_EPOCH:-0}
 case $epoch in
     '' | *[!0-9]*) die "SOURCE_DATE_EPOCH must be an integer: '$epoch'" ;;
@@ -484,8 +484,8 @@ case $tmpbase in
     *) tmpbase=$(CDPATH='' cd -P -- "./$tmpbase" && pwd -P) ;;
 esac || die "cannot resolve TMPDIR: '$tmpbase'"
 # A fixed name: the folder's path is part of every object's cache key, and link-time optimization follows the names.
-if [ "$tmpbase" = / ]; then work_target=/blood-compiler-release; else work_target=$tmpbase/blood-compiler-release; fi
-mkdir -m 0700 -- "$work_target" || die "cannot create $work_target (another build, or a kept work directory from BLOOD_KEEP_WORK=1 or a prior failure?)"
+if [ "$tmpbase" = / ]; then work_target=/bdc-compiler-release; else work_target=$tmpbase/bdc-compiler-release; fi
+mkdir -m 0700 -- "$work_target" || die "cannot create $work_target (another build, or a kept work directory from BDC_KEEP_WORK=1 or a prior failure?)"
 work=$work_target
 mkdir -p "$work/bin" "$work/cc" "$work/logs" "$work/logs/cc-flags" "$work/home" "$work/tmp" || die "cannot populate work directory"
 
@@ -536,14 +536,14 @@ SECTIONS {
 ISA_LDS
 fi
 
-export BLOOD_RELEASE_CLANG=$clang BLOOD_RELEASE_SYSROOT=$sysroot BLOOD_RELEASE_COMPAT=$compat_obj
-export BLOOD_RELEASE_USE_LLD="$use_lld" BLOOD_RELEASE_LLD="$lld"
-export BLOOD_RELEASE_ISA_OBJ="$isa_obj" BLOOD_RELEASE_ISA_LDS="$isa_lds"
-export BLOOD_RELEASE_FLAG_DIR="$work/logs/cc-flags"
+export BDC_RELEASE_CLANG=$clang BDC_RELEASE_SYSROOT=$sysroot BDC_RELEASE_COMPAT=$compat_obj
+export BDC_RELEASE_USE_LLD="$use_lld" BDC_RELEASE_LLD="$lld"
+export BDC_RELEASE_ISA_OBJ="$isa_obj" BDC_RELEASE_ISA_LDS="$isa_lds"
+export BDC_RELEASE_FLAG_DIR="$work/logs/cc-flags"
 if [ "$cross" = 1 ]; then
-    export BLOOD_RELEASE_TARGET="$target_triple"
+    export BDC_RELEASE_TARGET="$target_triple"
 else
-    export BLOOD_RELEASE_TARGET=""
+    export BDC_RELEASE_TARGET=""
 fi
 # link_cc_is_clang matches the driver basename; name the wrapper 'clang' when LTO, PGO or the
 # linux-arm64 cross build needs it, so none of those is silently dropped.
@@ -556,20 +556,20 @@ cat > "$wrapper" <<'WRAPPER' || die "cannot write compiler wrapper"
 #!/bin/sh
 # generated by tools/build-linux-compiler-release.sh
 set -eu
-real=$BLOOD_RELEASE_CLANG
-sysroot=$BLOOD_RELEASE_SYSROOT
-compat=$BLOOD_RELEASE_COMPAT
+real=$BDC_RELEASE_CLANG
+sysroot=$BDC_RELEASE_SYSROOT
+compat=$BDC_RELEASE_COMPAT
 for a in "$@"; do
   case $a in
     --version|-dumpmachine|-print-*|-###) exec "$real" "$@" ;;
   esac
 done
-if [ -n "${BLOOD_RELEASE_FLAG_DIR:-}" ]; then
+if [ -n "${BDC_RELEASE_FLAG_DIR:-}" ]; then
   for a in "$@"; do
     case $a in
-      -flto=thin) [ -e "$BLOOD_RELEASE_FLAG_DIR/lto-thin" ] || : > "$BLOOD_RELEASE_FLAG_DIR/lto-thin" ;;
-      -fprofile-generate*) [ -e "$BLOOD_RELEASE_FLAG_DIR/pgo-gen" ] || : > "$BLOOD_RELEASE_FLAG_DIR/pgo-gen" ;;
-      -fprofile-use=*) [ -e "$BLOOD_RELEASE_FLAG_DIR/pgo-use" ] || : > "$BLOOD_RELEASE_FLAG_DIR/pgo-use" ;;
+      -flto=thin) [ -e "$BDC_RELEASE_FLAG_DIR/lto-thin" ] || : > "$BDC_RELEASE_FLAG_DIR/lto-thin" ;;
+      -fprofile-generate*) [ -e "$BDC_RELEASE_FLAG_DIR/pgo-gen" ] || : > "$BDC_RELEASE_FLAG_DIR/pgo-gen" ;;
+      -fprofile-use=*) [ -e "$BDC_RELEASE_FLAG_DIR/pgo-use" ] || : > "$BDC_RELEASE_FLAG_DIR/pgo-use" ;;
     esac
   done
 fi
@@ -581,7 +581,7 @@ for a in "$@"; do
     -shared) shared=1 ;;
   esac
 done
-if [ "$shared" = 0 ] && [ -n "${BLOOD_RELEASE_TARGET:-}" ]; then
+if [ "$shared" = 0 ] && [ -n "${BDC_RELEASE_TARGET:-}" ]; then
   has_target=0
   for a in "$@"; do
     case $a in
@@ -589,7 +589,7 @@ if [ "$shared" = 0 ] && [ -n "${BLOOD_RELEASE_TARGET:-}" ]; then
     esac
   done
   if [ "$has_target" = 0 ]; then
-    set -- --target="$BLOOD_RELEASE_TARGET" "$@"
+    set -- --target="$BDC_RELEASE_TARGET" "$@"
   fi
 fi
 if [ "$compile" = 1 ]; then
@@ -600,7 +600,7 @@ if [ "$shared" = 1 ]; then
   # .note.ABI-tag for the executable ISA linker script.
   exec "$real" "$@"
 fi
-if [ "${BLOOD_RELEASE_USE_LLD:-0}" = 1 ]; then
+if [ "${BDC_RELEASE_USE_LLD:-0}" = 1 ]; then
   n=$#; i=0
   while [ $i -lt $n ]; do
     a=$1; shift
@@ -610,15 +610,15 @@ if [ "${BLOOD_RELEASE_USE_LLD:-0}" = 1 ]; then
     esac
     i=$((i+1))
   done
-  if [ -n "${BLOOD_RELEASE_ISA_OBJ:-}" ]; then
+  if [ -n "${BDC_RELEASE_ISA_OBJ:-}" ]; then
     exec "$real" --sysroot="$sysroot" --gcc-toolchain="$sysroot/usr" \
-      --ld-path="$BLOOD_RELEASE_LLD" \
+      --ld-path="$BDC_RELEASE_LLD" \
       -Wl,--wrap=posix_spawn_file_actions_addchdir_np \
-      "$@" "$compat" "$BLOOD_RELEASE_ISA_OBJ" -Wl,-T,"$BLOOD_RELEASE_ISA_LDS" \
+      "$@" "$compat" "$BDC_RELEASE_ISA_OBJ" -Wl,-T,"$BDC_RELEASE_ISA_LDS" \
       -Wl,-z,nopack-relative-relocs -ldl -lpthread
   fi
   exec "$real" --sysroot="$sysroot" --gcc-toolchain="$sysroot/usr" \
-    --ld-path="$BLOOD_RELEASE_LLD" \
+    --ld-path="$BDC_RELEASE_LLD" \
     -Wl,--wrap=posix_spawn_file_actions_addchdir_np \
     "$@" "$compat" \
     -Wl,-z,nopack-relative-relocs -ldl -lpthread
@@ -639,18 +639,18 @@ exec "$real" --sysroot="$sysroot" --gcc-toolchain="$sysroot/usr" -fuse-ld=bfd \
 WRAPPER
 chmod 0755 "$wrapper"
 
-unset BLOOD_QUERY_V2 B2_QUERY_V2 BLOOD_DB BLOOD_LTO BLOOD_NO_LTO BLOOD_RELEASE_CC BLOOD_CPU B2_CPU B2_NO_RELR BLOOD_STD_STORE B2_STD_STORE BLOOD_OBJ_CACHE B2_CC BLOOD_CC BLOOD_JOBS B2_JOBS 2>/dev/null || true
-unset BLOOD_PGO_GENERATE BLOOD_PGO_USE BLOOD_DIRECT_LD BLOOD_NO_RELR LLVM_PROFILE_FILE BLOOD_COMPTIME_NATIVE BLOOD_COMPTIME_DIFF BLOOD_COMPTIME_OPT 2>/dev/null || true
+unset BDC_QUERY_V2 B2_QUERY_V2 BDC_DB BDC_LTO BDC_NO_LTO BDC_RELEASE_CC BDC_CPU B2_CPU B2_NO_RELR BDC_STD_STORE B2_STD_STORE BDC_OBJ_CACHE B2_CC BDC_CC BDC_JOBS B2_JOBS 2>/dev/null || true
+unset BDC_PGO_GENERATE BDC_PGO_USE BDC_DIRECT_LD BDC_NO_RELR LLVM_PROFILE_FILE BDC_COMPTIME_NATIVE BDC_COMPTIME_DIFF BDC_COMPTIME_OPT 2>/dev/null || true
 unset B2_LTO B2_NO_LTO B2_PGO_GENERATE B2_PGO_USE B2_RELEASE_CC B2_DIRECT_LD 2>/dev/null || true
-unset BLOOD_HOST_BLOOD BLOOD_HOST_BDEV BLOOD_AARCH64_RUN_SYSROOT 2>/dev/null || true
+unset BDC_HOST_BLOOD BDC_HOST_BDEV BDC_AARCH64_RUN_SYSROOT 2>/dev/null || true
 export HOME="$work/home" TMPDIR="$work/tmp"
-export BLOOD_CALLS=off BLOOD_STD_STORE=0 BLOOD_OBJ_CACHE=0
-export BLOOD_CC="$wrapper" BLOOD_JOBS="$jobs"
+export BDC_CALLS=off BDC_STD_STORE=0 BDC_OBJ_CACHE=0
+export BDC_CC="$wrapper" BDC_JOBS="$jobs"
 # Disable direct ld.lld dispatch so a wrapper named 'clang' is never bypassed on non-LTO links (e.g. bdc-dev).
-export BLOOD_CPU="$blood_cpu" BLOOD_NO_RELR=1 BLOOD_DIRECT_LD=0
+export BDC_CPU="$bloody_cpu" BDC_NO_RELR=1 BDC_DIRECT_LD=0
 if [ "$cross" = 1 ]; then
-    # Keep host comptime on the BIR VM so the host compiler never invokes the cross BLOOD_CC wrapper for host code.
-    export BLOOD_COMPTIME_NATIVE=0
+    # Keep host comptime on the BIR VM so the host compiler never invokes the cross BDC_CC wrapper for host code.
+    export BDC_COMPTIME_NATIVE=0
 fi
 
 run_target() {
@@ -669,7 +669,7 @@ run_target_clean() {
     fi
 }
 
-printf 'build-linux-compiler-release: blood %s %s\n' "$version" "$target"
+printf 'build-linux-compiler-release: bloody %s %s\n' "$version" "$target"
 printf '  seed       %s (%s, sha256 %s)\n' "$seed" "$seed_version" "$(sha256_file "$seed")"
 printf '  clang      %s (%s)\n' "$clang" "$clang_version"
 if [ "$use_lld" = 1 ]; then
@@ -728,7 +728,7 @@ if [ "$release_pgo" = 1 ]; then
             -Wno-profile-instr-out-of-date -Wno-profile-instr-unprofiled -Wno-backend-plugin \
             "$work/tmp/probe.c" -o "$work/tmp/probe-in" >> "$work/logs/preflight.log" 2>&1; then
             tail -n 20 "$work/logs/preflight.log" >&2
-            die "BLOOD_RELEASE_PROFDATA is not a valid indexed LLVM profile for this clang (log: $work/logs/preflight.log)"
+            die "BDC_RELEASE_PROFDATA is not a valid indexed LLVM profile for this clang (log: $work/logs/preflight.log)"
         fi
     fi
 else
@@ -766,43 +766,43 @@ run_seed_build() {
     _pgo_arg=$4
     rm -f "$work/logs/cc-flags"/*
     (
-        unset BLOOD_LTO BLOOD_NO_LTO BLOOD_PGO_GENERATE BLOOD_PGO_USE LLVM_PROFILE_FILE 2>/dev/null || true
-        if [ "$release_lto" = thin ]; then export BLOOD_LTO=thin; fi
+        unset BDC_LTO BDC_NO_LTO BDC_PGO_GENERATE BDC_PGO_USE LLVM_PROFILE_FILE 2>/dev/null || true
+        if [ "$release_lto" = thin ]; then export BDC_LTO=thin; fi
         case $_pgo_mode in
-            gen) export BLOOD_PGO_GENERATE="$_pgo_arg" ;;
-            use) export BLOOD_PGO_USE="$_pgo_arg" ;;
+            gen) export BDC_PGO_GENERATE="$_pgo_arg" ;;
+            use) export BDC_PGO_USE="$_pgo_arg" ;;
             off) ;;
         esac
         if [ "$cross" = 1 ]; then
-            exec "$seed" --db "$work/db" build --target "$target_triple" blood.drive.main -o "$_bin"
+            exec "$seed" --db "$work/db" build --target "$target_triple" bloody.drive.main -o "$_bin"
         fi
-        exec "$seed" --db "$work/db" build blood.drive.main -o "$_bin"
+        exec "$seed" --db "$work/db" build bloody.drive.main -o "$_bin"
     ) > "$_log" 2>&1
 }
 
 cd "$work/src" || die "cannot enter staged source"
 pgo_summary=off
 if [ "$release_pgo" = 1 ] && [ -n "$profdata_in" ]; then
-    cp -- "$profdata_in" "$work/blood.profdata" || die "cannot read BLOOD_RELEASE_PROFDATA: $profdata_in"
-    pgo_saved=$(sha256_file "$work/blood.profdata")
+    cp -- "$profdata_in" "$work/bloody.profdata" || die "cannot read BDC_RELEASE_PROFDATA: $profdata_in"
+    pgo_saved=$(sha256_file "$work/bloody.profdata")
 elif [ "$release_pgo" = 1 ]; then
-    rm -rf "$work/profraw" "$work/train-db" "$work/blood.profdata" "$work/bin/blood-pgo-gen"
+    rm -rf "$work/profraw" "$work/train-db" "$work/bloody.profdata" "$work/bin/bdc-pgo-gen"
     mkdir -p "$work/profraw" || die "cannot create PGO profraw directory"
-    printf '%s\n' '  pgo-gen    seed builds instrumented Release blood.drive.main'
-    if ! run_seed_build "$work/logs/pgo-gen-build.log" "$work/bin/blood-pgo-gen" gen "$work/profraw"; then
+    printf '%s\n' '  pgo-gen    seed builds instrumented Release bloody.drive.main'
+    if ! run_seed_build "$work/logs/pgo-gen-build.log" "$work/bin/bdc-pgo-gen" gen "$work/profraw"; then
         tail -n 40 "$work/logs/pgo-gen-build.log" >&2
         die "seed PGO-generate bdc build failed (log: $work/logs/pgo-gen-build.log)"
     fi
-    [ -e "$work/logs/cc-flags/pgo-gen" ] || die "BLOOD_PGO_GENERATE did not reach the compiler wrapper"
+    [ -e "$work/logs/cc-flags/pgo-gen" ] || die "BDC_PGO_GENERATE did not reach the compiler wrapper"
     if [ "$release_lto" = thin ]; then
-        [ -e "$work/logs/cc-flags/lto-thin" ] || die "BLOOD_LTO=thin did not reach the compiler wrapper during PGO-generate"
+        [ -e "$work/logs/cc-flags/lto-thin" ] || die "BDC_LTO=thin did not reach the compiler wrapper during PGO-generate"
     fi
 
-    printf '%s\n' '  pgo-train  blood-pgo-gen check . on staged workspace'
+    printf '%s\n' '  pgo-train  bdc-pgo-gen check . on staged workspace'
     if ! (
-        unset BLOOD_LTO BLOOD_NO_LTO BLOOD_PGO_GENERATE BLOOD_PGO_USE 2>/dev/null || true
-        export LLVM_PROFILE_FILE="$work/profraw/blood-%p-%m.profraw"
-        exec "$work/bin/blood-pgo-gen" --db "$work/train-db" check .
+        unset BDC_LTO BDC_NO_LTO BDC_PGO_GENERATE BDC_PGO_USE 2>/dev/null || true
+        export LLVM_PROFILE_FILE="$work/profraw/bdc-%p-%m.profraw"
+        exec "$work/bin/bdc-pgo-gen" --db "$work/train-db" check .
     ) > "$work/logs/pgo-train.log" 2>&1; then
         tail -n 40 "$work/logs/pgo-train.log" >&2
         die "PGO training workload failed (log: $work/logs/pgo-train.log)"
@@ -810,14 +810,14 @@ elif [ "$release_pgo" = 1 ]; then
     profraw_count=$(find "$work/profraw" -maxdepth 1 -type f -name '*.profraw' -size +0c | wc -l | tr -d ' ')
     [ "$profraw_count" -ge 1 ] || die "PGO training produced no non-empty .profraw files in $work/profraw"
 
-    if ! "$llvm_profdata" merge -o "$work/blood.profdata" "$work/profraw"/*.profraw > "$work/logs/pgo-merge.log" 2>&1; then
+    if ! "$llvm_profdata" merge -o "$work/bloody.profdata" "$work/profraw"/*.profraw > "$work/logs/pgo-merge.log" 2>&1; then
         cat "$work/logs/pgo-merge.log" >&2
         die "llvm-profdata merge failed (log: $work/logs/pgo-merge.log)"
     fi
-    [ -s "$work/blood.profdata" ] || die "llvm-profdata merge produced an empty profile"
+    [ -s "$work/bloody.profdata" ] || die "llvm-profdata merge produced an empty profile"
 fi
 if [ "$release_pgo" = 1 ]; then
-    if ! "$llvm_profdata" show "$work/blood.profdata" > "$work/logs/pgo-show.log" 2>&1; then
+    if ! "$llvm_profdata" show "$work/bloody.profdata" > "$work/logs/pgo-show.log" 2>&1; then
         cat "$work/logs/pgo-show.log" >&2
         die "llvm-profdata show failed (log: $work/logs/pgo-show.log)"
     fi
@@ -836,39 +836,39 @@ if [ "$release_pgo" = 1 ]; then
     printf '  pgo-merge  %s\n' "$pgo_summary"
     # Recorded from a multi-threaded run, so no two are alike: it's the only build input that can't be recreated.
     if [ -n "$profdata_out" ]; then
-        [ ! -L "$profdata_out" ] || die "BLOOD_RELEASE_PROFDATA_OUT must not be a symlink: '$profdata_out'"
-        [ ! -e "$profdata_out" ] || [ -f "$profdata_out" ] || die "BLOOD_RELEASE_PROFDATA_OUT must be a regular file path: '$profdata_out'"
-        _ptmp=$(mktemp -- "$(dirname -- "$profdata_out")/.blood-profdata.XXXXXX") || die "cannot create temp file for BLOOD_RELEASE_PROFDATA_OUT"
-        if ! cp -- "$work/blood.profdata" "$_ptmp" || ! chmod 0644 -- "$_ptmp" || ! mv -f -- "$_ptmp" "$profdata_out"; then
+        [ ! -L "$profdata_out" ] || die "BDC_RELEASE_PROFDATA_OUT must not be a symlink: '$profdata_out'"
+        [ ! -e "$profdata_out" ] || [ -f "$profdata_out" ] || die "BDC_RELEASE_PROFDATA_OUT must be a regular file path: '$profdata_out'"
+        _ptmp=$(mktemp -- "$(dirname -- "$profdata_out")/.bdc-profdata.XXXXXX") || die "cannot create temp file for BDC_RELEASE_PROFDATA_OUT"
+        if ! cp -- "$work/bloody.profdata" "$_ptmp" || ! chmod 0644 -- "$_ptmp" || ! mv -f -- "$_ptmp" "$profdata_out"; then
             rm -f -- "$_ptmp"
             die "cannot save the profile to $profdata_out"
         fi
     fi
 
-    printf '%s\n' '  build      seed builds PGO-optimized Release blood.drive.main'
-    if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/blood" use "$work/blood.profdata"; then
+    printf '%s\n' '  build      seed builds PGO-optimized Release bloody.drive.main'
+    if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/bloody" use "$work/bloody.profdata"; then
         tail -n 40 "$work/logs/compiler-build.log" >&2
         die "seed PGO-use bdc build failed (log: $work/logs/compiler-build.log)"
     fi
-    [ -e "$work/logs/cc-flags/pgo-use" ] || die "BLOOD_PGO_USE did not reach the compiler wrapper"
+    [ -e "$work/logs/cc-flags/pgo-use" ] || die "BDC_PGO_USE did not reach the compiler wrapper"
     if [ "$release_lto" = thin ]; then
-        [ -e "$work/logs/cc-flags/lto-thin" ] || die "BLOOD_LTO=thin did not reach the compiler wrapper"
+        [ -e "$work/logs/cc-flags/lto-thin" ] || die "BDC_LTO=thin did not reach the compiler wrapper"
     fi
     chmod -R u+rwX "$work/train-db" "$work/profraw" 2>/dev/null || :
-    rm -rf "$work/bin/blood-pgo-gen" "$work/train-db" "$work/profraw" "$work/blood.profdata" "$work/home/.cache/blood/toolchain/pgo"
+    rm -rf "$work/bin/bdc-pgo-gen" "$work/train-db" "$work/profraw" "$work/bloody.profdata" "$work/home/.cache/bloody/toolchain/pgo"
 else
-    printf '%s\n' '  build      seed builds Release blood.drive.main'
-    if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/blood" off ""; then
+    printf '%s\n' '  build      seed builds Release bloody.drive.main'
+    if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/bloody" off ""; then
         tail -n 40 "$work/logs/compiler-build.log" >&2
         die "seed bdc build failed (log: $work/logs/compiler-build.log)"
     fi
     if [ "$release_lto" = thin ]; then
-        [ -e "$work/logs/cc-flags/lto-thin" ] || die "BLOOD_LTO=thin did not reach the compiler wrapper"
+        [ -e "$work/logs/cc-flags/lto-thin" ] || die "BDC_LTO=thin did not reach the compiler wrapper"
     fi
 fi
-unset BLOOD_RELEASE_FLAG_DIR 2>/dev/null || true
-unset BLOOD_LTO BLOOD_NO_LTO BLOOD_PGO_GENERATE BLOOD_PGO_USE LLVM_PROFILE_FILE 2>/dev/null || true
-built_version=$(run_target "$work/bin/blood" --version 2>&1) || die "built bdc --version failed"
+unset BDC_RELEASE_FLAG_DIR 2>/dev/null || true
+unset BDC_LTO BDC_NO_LTO BDC_PGO_GENERATE BDC_PGO_USE LLVM_PROFILE_FILE 2>/dev/null || true
+built_version=$(run_target "$work/bin/bloody" --version 2>&1) || die "built bdc --version failed"
 built_first=$(printf '%s\n' "$built_version" | head -n 1)
 printf '%s\n' "$built_version" > "$work/logs/compiler-version.log"
 case $built_first in
@@ -879,30 +879,30 @@ printf '  compiler   %s\n' "$built_first"
 
 stage=$work/stage
 mkdir -p "$stage" || die "cannot create staging directory"
-cp "$work/bin/blood" "$stage/blood" || die "cannot stage blood"
-chmod 0755 "$stage/blood"
-readelf -sW "$stage/blood" > "$work/tmp/blood.syms" 2>/dev/null || die "readelf -sW failed on staged blood"
-readelf -SW "$stage/blood" > "$work/tmp/blood.sects" 2>/dev/null || die "readelf -SW failed on staged blood"
-if grep -q '__llvm_profile_' "$work/tmp/blood.syms" || grep -q '__llvm_prf_' "$work/tmp/blood.sects"; then
-    die "staged blood contains LLVM profile instrumentation"
+cp "$work/bin/bloody" "$stage/bloody" || die "cannot stage bloody"
+chmod 0755 "$stage/bloody"
+readelf -sW "$stage/bloody" > "$work/tmp/bloody.syms" 2>/dev/null || die "readelf -sW failed on staged bloody"
+readelf -SW "$stage/bloody" > "$work/tmp/bloody.sects" 2>/dev/null || die "readelf -SW failed on staged bloody"
+if grep -q '__llvm_profile_' "$work/tmp/bloody.syms" || grep -q '__llvm_prf_' "$work/tmp/bloody.sects"; then
+    die "staged bloody contains LLVM profile instrumentation"
 fi
-rm -f "$work/tmp/blood.syms" "$work/tmp/blood.sects"
-if ! "$strip_cmd" --strip-all "$stage/blood" > "$work/logs/strip.log" 2>&1; then
+rm -f "$work/tmp/bloody.syms" "$work/tmp/bloody.sects"
+if ! "$strip_cmd" --strip-all "$stage/bloody" > "$work/logs/strip.log" 2>&1; then
     cat "$work/logs/strip.log" >&2
     die "strip failed on the built compiler"
 fi
-blood_bytes=$(wc -c < "$stage/blood" | tr -d ' ')
-readelf -SW "$stage/blood" > "$work/tmp/blood.sects" 2>/dev/null || :
-blood_text_hex=$(awk '{ for (i = 1; i <= NF; i++) if ($i == ".text") { print $(i + 4); exit } }' "$work/tmp/blood.sects")
-if [ -n "$blood_text_hex" ]; then
-    blood_text_bytes=$(printf '%d' "0x$blood_text_hex" 2>/dev/null || printf '%s' "0x$blood_text_hex")
-    blood_size="$blood_bytes bytes (.text $blood_text_bytes bytes, 0x$blood_text_hex)"
+bloody_bytes=$(wc -c < "$stage/bloody" | tr -d ' ')
+readelf -SW "$stage/bloody" > "$work/tmp/bloody.sects" 2>/dev/null || :
+bloody_text_hex=$(awk '{ for (i = 1; i <= NF; i++) if ($i == ".text") { print $(i + 4); exit } }' "$work/tmp/bloody.sects")
+if [ -n "$bloody_text_hex" ]; then
+    bloody_text_bytes=$(printf '%d' "0x$bloody_text_hex" 2>/dev/null || printf '%s' "0x$bloody_text_hex")
+    bloody_size="$bloody_bytes bytes (.text $bloody_text_bytes bytes, 0x$bloody_text_hex)"
 else
-    blood_size="$blood_bytes bytes"
+    bloody_size="$bloody_bytes bytes"
 fi
-printf '  size       blood %s\n' "$blood_size"
-rm -f "$work/tmp/blood.sects"
-stripped_version=$(run_target_clean "$stage/blood" --version 2>&1) ||
+printf '  size       bloody %s\n' "$bloody_size"
+rm -f "$work/tmp/bloody.sects"
+stripped_version=$(run_target_clean "$stage/bloody" --version 2>&1) ||
     die "stripped bdc --version failed"
 stripped_first=$(printf '%s\n' "$stripped_version" | head -n 1)
 case $stripped_first in
@@ -912,12 +912,12 @@ esac
 
 # The K2 seal binds the image. Strip first, then seal with the bytes in the archive.
 printf '%s\n' '  std-store  new compiler builds the sealed standard-library store'
-if ! run_target "$stage/blood" build --std-store "$stage/std-store" > "$work/logs/std-store.log" 2>&1; then
+if ! run_target "$stage/bloody" build --std-store "$stage/std-store" > "$work/logs/std-store.log" 2>&1; then
     tail -n 40 "$work/logs/std-store.log" >&2
     die "bdc build --std-store failed (log: $work/logs/std-store.log)"
 fi
 [ -s "$stage/std-store/sysroot.k2" ] || die "std-store build produced no K2 manifest"
-if find "$stage/std-store" \( -name '.blood-tmp-*' -o -name '*.pdb' \) -print | grep -q .; then
+if find "$stage/std-store" \( -name '.bdc-tmp-*' -o -name '*.pdb' \) -print | grep -q .; then
     die "std-store contains a temporary or debug-symbol file"
 fi
 store_files=$(find "$stage/std-store" -type f | wc -l | tr -d ' ')
@@ -938,7 +938,7 @@ if [ "$cross" = 1 ] && [ -n "$host_blood" ]; then
         tail -n 40 "$work/logs/bdev-build.log" >&2
         die "bdc-dev cross-build failed (log: $work/logs/bdev-build.log)"
     fi
-elif ! (cd "$bdev_src" && run_target "$stage/blood" --db "$work/bdev-db" build bdev.main -o "$work/bin/bdc-dev") > "$work/logs/bdev-build.log" 2>&1; then
+elif ! (cd "$bdev_src" && run_target "$stage/bloody" --db "$work/bdev-db" build bdev.main -o "$work/bin/bdc-dev") > "$work/logs/bdev-build.log" 2>&1; then
     tail -n 40 "$work/logs/bdev-build.log" >&2
     die "bdc-dev build failed (log: $work/logs/bdev-build.log)"
 fi
@@ -970,7 +970,7 @@ if [ "$cross" = 1 ]; then
         cat > "$share_bdev" <<'RUN_BDEV' || die "cannot write bdc-dev qemu wrapper"
 #!/bin/sh
 set -eu
-exec "$BLOOD_RELEASE_QEMU" -L "$BLOOD_RELEASE_RUN_SYSROOT" "$BLOOD_RELEASE_STAGE_BDEV" "$@"
+exec "$BDC_RELEASE_QEMU" -L "$BDC_RELEASE_RUN_SYSROOT" "$BDC_RELEASE_STAGE_BDEV" "$@"
 RUN_BDEV
         chmod 0755 "$share_bdev"
     fi
@@ -989,20 +989,20 @@ if [ -n "$meta_out" ]; then
         --sigs-tar-out "$meta_out/api-sigs.tar.gz"
 fi
 printf '%s\n' '  share      tools/stage-compiler-share.sh --stage'
-if ! BLOOD_RELEASE_QEMU="$qemu_arm" BLOOD_RELEASE_RUN_SYSROOT="$run_sysroot" \
-    BLOOD_RELEASE_STAGE_BDEV="$stage/bdc-dev" \
+if ! BDC_RELEASE_QEMU="$qemu_arm" BDC_RELEASE_RUN_SYSROOT="$run_sysroot" \
+    BDC_RELEASE_STAGE_BDEV="$stage/bdc-dev" \
     sh "$root/tools/stage-compiler-share.sh" "$@" > "$work/logs/share.log" 2>&1; then
     tail -n 40 "$work/logs/share.log" >&2
     die "stage-compiler-share failed (log: $work/logs/share.log)"
 fi
 
-archive_name="blood-$version-$target.tar.gz"
+archive_name="bdc-$version-$target.tar.gz"
 archive_tmp=$work/$archive_name
 find "$stage" -exec touch -h -d "@$epoch" {} + ||
     die "cannot normalize archive timestamps"
 tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner --format=posix \
     --pax-option='exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime' \
-    -cf "$work/archive.tar" blood bdc-dev std-store share LICENSE README.md THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt ||
+    -cf "$work/archive.tar" bloody bdc-dev std-store share LICENSE README.md THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt ||
     die "cannot create the release tar"
 gzip -n -9 -c "$work/archive.tar" > "$archive_tmp" || die "gzip failed on the release tar"
 rm -f "$work/archive.tar"
@@ -1037,12 +1037,12 @@ archive_sha=$(sha256_file "$out/$archive_name")
 printf '%s  %s\n' "$archive_sha" "$archive_name" > "$out/SHA256SUMS.txt.tmp" &&
     mv "$out/SHA256SUMS.txt.tmp" "$out/SHA256SUMS.txt" || die "cannot write $out/SHA256SUMS.txt"
 
-printf '%s\n' '  smoke      extracted archive blood and bdc-dev'
+printf '%s\n' '  smoke      extracted archive bloody and bdc-dev'
 if [ "$cross" = 1 ]; then
     smoke_dir=$work/smoke
     mkdir -p "$smoke_dir" || die "cannot create cross smoke directory"
     tar -xzf "$out/$archive_name" -C "$smoke_dir" || die "cannot extract $archive_name for smoke"
-    for req in blood bdc-dev; do
+    for req in bloody bdc-dev; do
         [ -f "$smoke_dir/$req" ] && [ -x "$smoke_dir/$req" ] || die "archive missing executable $req"
     done
     [ -s "$smoke_dir/std-store/sysroot.k2" ] || die "archive missing std-store/sysroot.k2"
@@ -1051,12 +1051,12 @@ if [ "$cross" = 1 ]; then
     done
     (
         _sv=$(env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" \
-            "$qemu_arm" -L "$run_sysroot" "$smoke_dir/blood" --version) || exit 1
+            "$qemu_arm" -L "$run_sysroot" "$smoke_dir/bloody" --version) || exit 1
         _sv1=$(printf '%s\n' "$_sv" | head -n 1)
         case $_sv1 in "bdc $version "* | "bdc $version") ;; *) printf 'unexpected runtime bdc --version: %s\n' "$_sv1"; exit 1 ;; esac
         printf 'smoke (runtime): %s\n' "$_sv1"
         _sa=$(env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" \
-            "$qemu_arm" -L "$sysroot" "$smoke_dir/blood" --version) || exit 1
+            "$qemu_arm" -L "$sysroot" "$smoke_dir/bloody" --version) || exit 1
         _sa1=$(printf '%s\n' "$_sa" | head -n 1)
         case $_sa1 in "bdc $version "* | "bdc $version") ;; *) printf 'unexpected almalinux8 bdc --version: %s\n' "$_sa1"; exit 1 ;; esac
         printf 'smoke (almalinux8): %s\n' "$_sa1"
@@ -1079,12 +1079,12 @@ else
     cat "$work/logs/package-smoke.log"
 fi
 
-printf '\nbuild-linux-compiler-release: blood %s %s is ready\n' "$version" "$target"
+printf '\nbuild-linux-compiler-release: bloody %s %s is ready\n' "$version" "$target"
 printf '  archive    %s\n' "$out/$archive_name"
 printf '  sha256     %s\n' "$archive_sha"
 printf '  glibc      %s\n' "$glibc_check"
 printf '  checksums  %s\n' "$out/SHA256SUMS.txt"
 printf '  std-store  %s files\n' "$store_files"
-printf '  size       %s\n' "$blood_size"
+printf '  size       %s\n' "$bloody_size"
 printf '  lto        %s\n' "$release_lto"
 printf '  pgo        %s\n' "$pgo_summary"

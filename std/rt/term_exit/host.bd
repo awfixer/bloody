@@ -9,8 +9,8 @@
 ///
 /// Every file descriptor slot stores `fd + 1` (`0` means `-1` / closed), so zero-initialized
 /// memory starts with all descriptors closed and no post-map fill race. When
-/// `ROOT_TERM_STATE == 0`, `th_on_winch` (`@c_fn("blood_term_on_winch", signal_safe: true)`) and
-/// `th_wake` (`@c_fn("blood_term_wake", signal_safe: true)`) return immediately with zero
+/// `ROOT_TERM_STATE == 0`, `th_on_winch` (`@c_fn("bloody_term_on_winch", signal_safe: true)`) and
+/// `th_wake` (`@c_fn("bloody_term_wake", signal_safe: true)`) return immediately with zero
 /// allocation. Both stay `@overflow(wrap)` and touch only intrinsics, raw atomics, and
 /// `TermHostSigSys` (no shared helpers, no heap/arena/TLS allocations, no `@budget` cones, and no
 /// implicit traps).
@@ -20,10 +20,10 @@
 /// `needs { std.os.Libc, std.os.TermWaitBridge }` (both supplied by `pkg/terminal` so
 /// `std/rt/term_exit/host.bd` holds zero link-time references to external C; abnormal-exit cleanup
 /// lives in `std/rt/term_exit/` and `std.os.ExitCleanup` delegates to `std.rt.term_exit_*`). The wake entry point is the private internal runtime hook
-/// `th_wake` (`@c_fn("blood_term_wake", signal_safe: true)`, kept local in `--cdylib` via
+/// `th_wake` (`@c_fn("bloody_term_wake", signal_safe: true)`, kept local in `--cdylib` via
 /// `INTERNAL_EXPORT_HOOKS` and rooted by [[std.os.TermWakeHandle.inert]] and
 /// [[std.os.term_wake_open]]), bound by `pkg/terminal`'s non-`std`
-/// `pub shareable extern service TermWakeSys` (`fn wake(gen: u64) -> i32 = "blood_term_wake"`,
+/// `pub shareable extern service TermWakeSys` (`fn wake(gen: u64) -> i32 = "bloody_term_wake"`,
 /// matching the former `host.c` ABI so `gen == 0` returns `0` with no non-null handle trap).
 /// Because no public `std.os.term_wake` or `std.os.TermWakeSys` exists, callers cannot bypass
 /// `term.TermWakeSys` by reading a waker's `priv handle`, holding `term.TermWakeSys` grants `0`
@@ -85,7 +85,7 @@ priv const TH_OFF_USER_WAKE_GEN: u64 = 88u64;
 priv const TH_OFF_USER_WAKE_NEXT_GEN: u64 = 96u64;
 /// Cooperative lifecycle state word (`0` = closed, `1` = open, `2` = closing, `3` = busy).
 /// Zero-initialized `mmap` memory starts closed. Never touched by `th_wake`, keeping
-/// `blood_term_wake` lock-free and async-signal-safe. `TH_WAKE_BUSY` is held only inside the
+/// `bloody_term_wake` lock-free and async-signal-safe. `TH_WAKE_BUSY` is held only inside the
 /// three loop-free, `@cold`, `unit_name_is_step_uncounted` commit helpers so a
 /// `@budget(max_steps)` or `@export` trap can never strand the state machine.
 priv const TH_OFF_USER_WAKE_STATE: u64 = 104u64;
@@ -142,7 +142,7 @@ priv shareable extern service TermHostSigSys {
 /// Link-time address of [[th_on_winch]] for `sigaction(SIGWINCH, ...)`.
 @target(os = "linux", os = "macos")
 priv shareable extern service TermHostSym {
-    @c_symbol("blood_term_on_winch")
+    @c_symbol("bloody_term_on_winch")
     fn on_winch() -> std.ffi.CFn<fn(i32)>;
 }
 
@@ -215,7 +215,7 @@ pub struct std.os.TermWakeHandle {
 /// Returns an inert wake handle (`!is_valid()`) for which [[th_wake]] is a no-op.
 pub fn std.os.TermWakeHandle.inert() -> std.os.TermWakeHandle {
     if std.os.target_os() < 2u8 {
-        // Keep `blood_term_wake` rooted even if a caller only constructs an inert handle.
+        // Keep `bloody_term_wake` rooted even if a caller only constructs an inert handle.
         provide { TermHostSigSys } { if false { let _ = th_wake(0u64) } }
     }
     std.os.TermWakeHandle { gen: 0u64 }
@@ -500,7 +500,7 @@ priv fn th_load_linux_sigaction(base: u64) -> std.os.LinuxSigaction {
 /// Async-signal-safe `SIGWINCH` handler: writes one byte to the non-blocking `wake_w` pipe (if
 /// open) while preserving `errno`. Calls zero shared Bloody helpers so it cannot inherit a
 /// `@budget(max_steps)` cone or touch Bloody TLS/arena/trap paths.
-@c_fn("blood_term_on_winch", signal_safe: true)
+@c_fn("bloody_term_on_winch", signal_safe: true)
 @overflow(wrap)
 priv fn th_on_winch(_signo: i32) needs { TermHostSigSys } {
     if std.os.target_os() != 0u8 {
@@ -595,7 +595,7 @@ priv fn th_watch_size(base: u64) -> i32 needs { std.os.Libc } {
     )
     if !won { return std.os.EBUSY }
     provide { std.sys.ProcSys, ThreadSys, TermHostPosixSys, TermHostSigSys, TermHostSym } {
-        // Keep `blood_term_on_winch` rooted for `@c_symbol("blood_term_on_winch")`.
+        // Keep `bloody_term_on_winch` rooted for `@c_symbol("bloody_term_on_winch")`.
         if false { th_on_winch(0i32) }
         let pair: std.sys.PipePair = std.sys.PipePair { read: -1i32, write: -1i32 }
         let err: i32 = th_make_nb_pipe(mut pair)
@@ -1291,7 +1291,7 @@ priv fn th_wake_close_drain(base: u64) {
 @overflow(wrap)
 pub fn std.os.term_wake_open() -> (std.os.TermWakeHandle, i32) needs { std.os.Libc } {
     if std.os.target_os() >= 2u8 { return (std.os.TermWakeHandle.inert(), -std.os.ENOSYS) }
-    // Keep `blood_term_wake` rooted for `term.TermWakeSys.wake`.
+    // Keep `bloody_term_wake` rooted for `term.TermWakeSys.wake`.
     provide { TermHostSigSys } { if false { let _ = th_wake(0u64) } }
     let base: u64 = th_ensure_state()
     if base == 0u64 { return (std.os.TermWakeHandle.inert(), -std.os.ENOMEM) }
@@ -1344,10 +1344,10 @@ pub fn std.os.term_wake_close() -> i32 needs { std.os.Libc } {
     }
 }
 /// Lock-free, async-signal-safe, 1-bit coalesced wake hook for [[std.os.term_wait_ex]], bound
-/// by `pkg/terminal`'s `term.TermWakeSys.wake` (`= "blood_term_wake"`). Ignores stale or zero
+/// by `pkg/terminal`'s `term.TermWakeSys.wake` (`= "bloody_term_wake"`). Ignores stale or zero
 /// generations and is safe concurrently with [[std.os.term_wake_close]]. Returns `0` immediately
 /// when `gen == 0`, when `ROOT_TERM_STATE == 0`, or on non-POSIX targets.
-@c_fn("blood_term_wake", signal_safe: true)
+@c_fn("bloody_term_wake", signal_safe: true)
 @overflow(wrap)
 priv fn th_wake(gen: u64) -> i32 needs { TermHostSigSys } {
     if std.os.target_os() != 0u8 {

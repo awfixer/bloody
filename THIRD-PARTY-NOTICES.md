@@ -181,7 +181,7 @@ The 413 weather station names and mean temperatures in `bench/1brc/gen_1brc.c` a
 
 ## Zoekt — Apache License 2.0
 
-The behavioral parity tests in `bench/zoekt/blood/parity_tests.bd` are adapted from upstream Go
+The behavioral parity tests in `bench/zoekt/bloody/parity_tests.bd` are adapted from upstream Go
 tests in `sourcegraph/zoekt/index/*_test.go` using fresh synthetic data.
 
 - Copyright 2016 Google Inc. and Zoekt contributors

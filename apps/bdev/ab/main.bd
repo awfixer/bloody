@@ -1,9 +1,9 @@
 /// `bdev ab`: isolated, interleaved AB/BA benchmark runner for two `bdc` binaries, a pure-Bloody
-/// replacement for `tools/blood-ab` emitting `blood-ab.v1` JSON or aligned summary tables.
+/// replacement for `tools/bdc-ab` emitting `bdc-ab.v1` JSON or aligned summary tables.
 namespace bdev;
 
 /// Help text printed by `bdev ab -h` / `bdev ab --help`.
-pub const AB_USAGE: str = "usage: bdc-dev ab [options] <base-bin> <cand-bin> -- <bdc args...>\n\nRun isolated, interleaved AB/BA benchmarks for two bdc binaries.\n\nOptions:\n  --rounds N              Number of interleaved AB/BA pairs (default: 3)\n  --workdir DIR           Working directory for child runs (default: .)\n  --std-from-source       Set BLOOD_STD_STORE=0 for every invocation\n  --no-isolate-obj-cache  Keep caller's BLOOD_OBJ_CACHE (or original\n                          $$HOME/.cache/blood/objs when unset)\n  --top N                 Max stages/slowest rows in summary table (default: 12; 0 = all)\n  --json                  Emit deterministic machine-readable JSON to stdout\n  -h, --help              Show this help and exit\n\nEach invocation runs in its own temporary directory with fresh HOME,\nXDG_CACHE_HOME, BLOOD_CACHE_DIR, BLOOD_OBJ_CACHE (unless disabled), and\n--db <tmp>/db (unless already passed), plus --self-profile-json (unless\nalready passed) and BLOOD_CALLS=off. Temporary directories are deleted\nimmediately after each invocation.\n\nExit codes: 0 all runs succeeded, 1 one or more runs exited non-zero, 2 usage/setup error.\n"
+pub const AB_USAGE: str = "usage: bdc-dev ab [options] <base-bin> <cand-bin> -- <bdc args...>\n\nRun isolated, interleaved AB/BA benchmarks for two bdc binaries.\n\nOptions:\n  --rounds N              Number of interleaved AB/BA pairs (default: 3)\n  --workdir DIR           Working directory for child runs (default: .)\n  --std-from-source       Set BDC_STD_STORE=0 for every invocation\n  --no-isolate-obj-cache  Keep caller's BDC_OBJ_CACHE (or original\n                          $$HOME/.cache/bloody/objs when unset)\n  --top N                 Max stages/slowest rows in summary table (default: 12; 0 = all)\n  --json                  Emit deterministic machine-readable JSON to stdout\n  -h, --help              Show this help and exit\n\nEach invocation runs in its own temporary directory with fresh HOME,\nXDG_CACHE_HOME, BDC_CACHE_DIR, BDC_OBJ_CACHE (unless disabled), and\n--db <tmp>/db (unless already passed), plus --self-profile-json (unless\nalready passed) and BDC_CALLS=off. Temporary directories are deleted\nimmediately after each invocation.\n\nExit codes: 0 all runs succeeded, 1 one or more runs exited non-zero, 2 usage/setup error.\n"
 
 /// Parsed CLI options for `bdev ab`.
 pub struct AbOpts {
@@ -15,7 +15,7 @@ pub struct AbOpts {
     json: bool,
     base_bin: str,
     cand_bin: str,
-    blood_args: Vec<str>,
+    bloody_args: Vec<str>,
 }
 
 /// Outcome of parsing raw `bdev ab` arguments.
@@ -157,8 +157,8 @@ pub fn ab_parse_args(argv: [str]) -> AbParse {
         return AbParse.Err { msg: "missing <bdc args...> after '--'" }
     }
 
-    let blood_args: Vec<str> = Vec.with_capacity(argv.len - sep - 1u64)
-    for k in (sep + 1u64)..argv.len { blood_args.push(argv[k].clone()) }
+    let bloody_args: Vec<str> = Vec.with_capacity(argv.len - sep - 1u64)
+    for k in (sep + 1u64)..argv.len { bloody_args.push(argv[k].clone()) }
     AbParse.Run {
         opts: AbOpts {
             rounds,
@@ -169,7 +169,7 @@ pub fn ab_parse_args(argv: [str]) -> AbParse {
             json,
             base_bin: pos[0u64].clone(),
             cand_bin: pos[1u64].clone(),
-            blood_args,
+            bloody_args,
         },
     }
 }
@@ -237,33 +237,33 @@ priv fn ab_plan_env(
 ) -> Vec<str> {
     let home_dir: str = std.path.join_in(flavor, tmp_dir, "home")
     let xdg_dir: str = std.path.join_in(flavor, tmp_dir, "xdg-cache")
-    let blood_cache_dir: str = std.path.join_in(flavor, tmp_dir, "blood-cache")
+    let bloody_cache_dir: str = std.path.join_in(flavor, tmp_dir, "bdc-cache")
     let orig_home: str = ab_env_get(base_env, "HOME", casing) ?? ""
 
     let unsets: Vec<str> = []
-    if inject_db { unsets.push("BLOOD_DB") }
+    if inject_db { unsets.push("BDC_DB") }
 
-    let keys: Vec<str> = ["HOME", "XDG_CACHE_HOME", "BLOOD_CACHE_DIR", "BLOOD_CALLS"]
-    let vals: Vec<str> = [home_dir, xdg_dir, blood_cache_dir, "off"]
+    let keys: Vec<str> = ["HOME", "XDG_CACHE_HOME", "BDC_CACHE_DIR", "BDC_CALLS"]
+    let vals: Vec<str> = [home_dir, xdg_dir, bloody_cache_dir, "off"]
 
     if isolate_obj_cache {
-        keys.push("BLOOD_OBJ_CACHE")
+        keys.push("BDC_OBJ_CACHE")
         vals.push(std.path.join_in(flavor, tmp_dir, "obj-cache"))
     } else {
-        let has_obj: bool = match ab_env_get(base_env, "BLOOD_OBJ_CACHE", casing) {
+        let has_obj: bool = match ab_env_get(base_env, "BDC_OBJ_CACHE", casing) {
             .Some(v) => v.len() > 0u64,
             .None => false,
         }
         if !has_obj && orig_home.len() > 0u64 {
             let dot_cache: str = std.path.join_in(flavor, orig_home, ".cache")
-            let blood_dir: str = std.path.join_in(flavor, dot_cache, "blood")
-            keys.push("BLOOD_OBJ_CACHE")
-            vals.push(std.path.join_in(flavor, blood_dir, "objs"))
+            let bloody_dir: str = std.path.join_in(flavor, dot_cache, "bloody")
+            keys.push("BDC_OBJ_CACHE")
+            vals.push(std.path.join_in(flavor, bloody_dir, "objs"))
         }
     }
 
     if std_from_source {
-        keys.push("BLOOD_STD_STORE")
+        keys.push("BDC_STD_STORE")
         vals.push("0")
     }
     merge_env_overrides(base_env, unsets.view_of(), keys.view_of(), vals.view_of(), casing)
@@ -325,9 +325,9 @@ priv fn ab_cpu_count() -> u64 needs { std.sys.Env, std.sys.Process } {
 priv fn ab_make_scratch() -> Result<str, str> needs { std.sys.Env, std.sys.Fs } {
     let tmp: str = std.sys.temp_dir()
     let flavor: std.path.PathFlavor = std.path.host_flavor()
-    let (pid, nonce) = std.sys.Fs.temp_seed("blood-ab")
+    let (pid, nonce) = std.sys.Fs.temp_seed("bdc-ab")
     for n in 0u64..64u64 {
-        let dir: str = std.path.join_in(flavor, tmp, "blood-ab-${pid}-${nonce}-${n}")
+        let dir: str = std.path.join_in(flavor, tmp, "bdc-ab-${pid}-${nonce}-${n}")
         let made: bool = try {
             std.sys.Fs.create_dir_mode(dir, 448u32)?
             true
@@ -367,7 +367,7 @@ priv struct AbRunSpec {
 
 priv fn ab_run_once(
     spec: AbRunSpec,
-    blood_args: [str],
+    bloody_args: [str],
     base_env: [str],
 ) -> Result<AbRun, str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } {
     let load_before: Option<AbLoadAvg> = ab_read_loadavg()
@@ -380,7 +380,7 @@ priv fn ab_run_once(
     let flavor: std.path.PathFlavor = std.path.host_flavor()
     if ab_mkdir_private(std.path.join_in(flavor, tmp_dir, "home")) is .Err(e) { return .Err(e) }
     if ab_mkdir_private(std.path.join_in(flavor, tmp_dir, "xdg-cache")) is .Err(e) { return .Err(e) }
-    if ab_mkdir_private(std.path.join_in(flavor, tmp_dir, "blood-cache")) is .Err(e) { return .Err(e) }
+    if ab_mkdir_private(std.path.join_in(flavor, tmp_dir, "bdc-cache")) is .Err(e) { return .Err(e) }
     if spec.isolate_obj_cache {
         if ab_mkdir_private(std.path.join_in(flavor, tmp_dir, "obj-cache")) is .Err(e) { return .Err(e) }
     }
@@ -393,7 +393,7 @@ priv fn ab_run_once(
         argv.push(db_dir)
     }
     if spec.inject_profile { argv.push("--self-profile-json") }
-    for a in blood_args { argv.push(a.clone()) }
+    for a in bloody_args { argv.push(a.clone()) }
 
     let env: Vec<str> = ab_plan_env(
         base_env,
@@ -454,7 +454,7 @@ priv fn ab_record_load(
     }
     if !warned {
         if ab_check_load_warning(la, cpu_count) is .Some(msg) {
-            err_out.push("blood-ab: warning: ${msg}\n")
+            err_out.push("bdc-ab: warning: ${msg}\n")
             warnings.push(msg)
             warned = true
         }
@@ -465,24 +465,24 @@ priv fn ab_record_load(
 pub fn ab_execute(words: [str], base_env: [str]) -> BenchRun needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } {
     let opts: AbOpts = match ab_parse_args(words) {
         AbParse.Help => return bench_run(0u8, AB_USAGE, ""),
-        AbParse.Err { msg } => return bench_run(2u8, "", "blood-ab: ${msg}\n"),
+        AbParse.Err { msg } => return bench_run(2u8, "", "bdc-ab: ${msg}\n"),
         AbParse.Run { opts } => opts,
     }
     let base_bin: str = match ab_resolve_binary(opts.base_bin, "base") {
         .Ok(p) => p,
-        .Err(msg) => return bench_run(2u8, "", "blood-ab: ${msg}\n"),
+        .Err(msg) => return bench_run(2u8, "", "bdc-ab: ${msg}\n"),
     }
     let cand_bin: str = match ab_resolve_binary(opts.cand_bin, "candidate") {
         .Ok(p) => p,
-        .Err(msg) => return bench_run(2u8, "", "blood-ab: ${msg}\n"),
+        .Err(msg) => return bench_run(2u8, "", "bdc-ab: ${msg}\n"),
     }
     let workdir: str = ab_abspath(opts.workdir)
     if !bench_is_dir(workdir) {
-        return bench_run(2u8, "", "blood-ab: workdir does not exist or is not a directory: ${opts.workdir}\n")
+        return bench_run(2u8, "", "bdc-ab: workdir does not exist or is not a directory: ${opts.workdir}\n")
     }
 
-    let inject_db: bool = !ab_has_flag_before_sep(opts.blood_args.view_of(), "--db", true)
-    let inject_profile: bool = !ab_has_flag_before_sep(opts.blood_args.view_of(), "--self-profile-json", false)
+    let inject_db: bool = !ab_has_flag_before_sep(opts.bloody_args.view_of(), "--db", true)
+    let inject_profile: bool = !ab_has_flag_before_sep(opts.bloody_args.view_of(), "--self-profile-json", false)
     let isolate_obj_cache: bool = !opts.no_isolate_obj_cache
     let cpu_count: u64 = ab_cpu_count()
 
@@ -524,16 +524,16 @@ pub fn ab_execute(words: [str], base_env: [str]) -> BenchRun needs { std.sys.Fs,
                 seq,
                 side,
             }
-            let rec: AbRun = match ab_run_once(spec, opts.blood_args.view_of(), base_env) {
+            let rec: AbRun = match ab_run_once(spec, opts.bloody_args.view_of(), base_env) {
                 .Ok(r) => r,
                 .Err(msg) => {
-                    err_out.push("blood-ab: ${msg}\n")
+                    err_out.push("bdc-ab: ${msg}\n")
                     return bench_run(2u8, "", err_out)
                 },
             }
             ab_record_load(rec.loadavg, cpu_count, mut load_max_1m, mut warned, mut warnings, mut err_out)
             if rec.exit_code != 0u64 {
-                err_out.push("blood-ab: round ${round_num} ${side.label()} exited ${rec.exit_code}\n")
+                err_out.push("bdc-ab: round ${round_num} ${side.label()} exited ${rec.exit_code}\n")
             }
             if is_base {
                 base_total += 1u64
@@ -553,7 +553,7 @@ pub fn ab_execute(words: [str], base_env: [str]) -> BenchRun needs { std.sys.Fs,
         rounds: opts.rounds,
         order: order_seq,
         workdir,
-        args: opts.blood_args,
+        args: opts.bloody_args,
         injected_db: inject_db,
         injected_self_profile_json: inject_profile,
         isolate_obj_cache,

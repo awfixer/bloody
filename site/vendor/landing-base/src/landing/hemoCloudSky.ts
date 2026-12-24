@@ -636,7 +636,7 @@ vec3 breath(vec3 c, vec2 q, float power, float kick) {
   float lateral = x/width+.94*curl.x;
   float density = 1.64*billow+.89*tongues-.71*lateral*lateral-.55;
   float gate = smoothstep(-.055,.085,y)*(1.-smoothstep(reach,reach+.44,y))*power;
-  // White pressure core, gold striations, rolling blood-red shear layer.
+  // White pressure core, gold striations, rolling bloody-red shear layer.
   float jet = exp(-sq((x/width+curl.x*.61)*2.45));
   float shock = .5+.5*cos(17.*run-10.*t+7.*billow);
   float heat = density+.08*kick+jet*(.47+.21*shock)+.17*pow(u,6.);
@@ -722,7 +722,7 @@ void main() {
     float ring = exp(-(r-1.)*7.)*(.8+.6*streak) + .55*exp(-pow((r-1.2)/.05,2.));
     c += prism(ang/6.2832*2. + clock*.15 + H)*ring*cor*(.55+.6*K) + vec3(1.,.9,.7)*exp(-(r-1.)*14.)*cor*.6;
   }
-  // The blood eclipse's corona: a burning crimson ring, flaring.
+  // The bloody eclipse's corona: a burning crimson ring, flaring.
   if (E > 0. && r > .97) {
     float fl = .6+.4*sin(ang*17.+clock*.8)*sin(ang*5.-clock*.3);
     c += vec3(1.,.07,.12)*(exp(-(r-1.)*9.)*1.2 + exp(-(r-1.)*2.6)*.35*fl)*E*(1.+.3*fl);
@@ -826,8 +826,8 @@ vec3 rain(vec2 p, float scale) {
   vec3 fire = mix(vec3(1.,.023,.036),vec3(1.,.58,.13),seed);
   vec3 c = mix(colour,fire,air.z)*shine+mix(colour,vec3(1.,.21,.017),air.z)*spark*.53;
   float bead = length(d/vec2(1.,1.38))/width;
-  vec3 blood = vec3(.87,.027,.085)*exp(-bead*.7)+vec3(.64,.16,.17)*exp(-length(d+vec2(.4,.7))/.55);
-  return mix(c,blood,air.w)*mist*(.43+.72*seed);
+  vec3 bloody = vec3(.87,.027,.085)*exp(-bead*.7)+vec3(.64,.16,.17)*exp(-length(d+vec2(.4,.7))/.55);
+  return mix(c,bloody,air.w)*mist*(.43+.72*seed);
 }
 
 void main() {

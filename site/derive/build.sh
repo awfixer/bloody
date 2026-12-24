@@ -4,7 +4,7 @@ set -eu
 if [ "${1:-}" = compile ]; then
     bdc="${BLOOD:-bdc}"
     export BLOOD_STD_STORE=0
-    if [ ! -d .blood ]; then "$bdc" load --stage-only .; fi
+    if [ ! -d .bloody ]; then "$bdc" load --stage-only .; fi
     "$bdc" check derive
     "$bdc" test derive
     "$bdc" build derived --cdylib --target wasm32-unknown-unknown -o derived.wasm

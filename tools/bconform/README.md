@@ -29,7 +29,7 @@ The command exits 0 for PASS/SKIP, 1 for DIFF, and 2 for usage or setup errors. 
 
 ## Build bconform
 
-`tools/bconform/check` is a POSIX `sh` launcher: it runs `${BCONFORM_BIN:-tools/bconform/.build/bconform}` with `BCONFORM_ROOT` set to `tools/bconform`, and prints the build command when the binary is missing. Build it from a disposable workspace that places `std` beside `tools/bconform` (or set `BLOOD_STD_STORE` to a sealed `std` store):
+`tools/bconform/check` is a POSIX `sh` launcher: it runs `${BCONFORM_BIN:-tools/bconform/.build/bconform}` with `BCONFORM_ROOT` set to `tools/bconform`, and prints the build command when the binary is missing. Build it from a disposable workspace that places `std` beside `tools/bconform` (or set `BDC_STD_STORE` to a sealed `std` store):
 
 ```sh
 WORK=$(mktemp -d)

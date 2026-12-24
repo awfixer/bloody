@@ -1,10 +1,10 @@
-namespace blood.print;
+namespace bloody.print;
 
 /// Semantic literal payloads need explicit suffixes and escaping. Contextual
 /// numeral elision belongs to a spelling pass, not the expression grammar. Non-ASCII Unicode
 /// `Char` literals print as `'\u{...}'` so they stay ASCII and reparse as `Char`; ASCII `Char`
 /// (`<= 127`) and invalid scalars refuse because resolve reads `'a'` as `Int`.
-pub fn literal_text(lit: std.meta.Literal) -> str fails { blood.Unsupported } {
+pub fn literal_text(lit: std.meta.Literal) -> str fails { bloody.Unsupported } {
     match lit {
         std.meta.Literal.Unit => unit_text()
         std.meta.Literal.Bool { value } => bool_text(value)
@@ -23,7 +23,7 @@ pub fn literal_text(lit: std.meta.Literal) -> str fails { blood.Unsupported } {
         std.meta.Literal.Str { value } => quoted_item(value)
         std.meta.Literal.Char { code } => {
             if code < 128u32 || code > 0x10ffffu32 || (code >= 0xd800u32 && code <= 0xdfffu32) {
-                fail print_gap(blood.Construct.PrintLiteral, blood.Site.Whole)
+                fail print_gap(bloody.Construct.PrintLiteral, bloody.Site.Whole)
             }
             let out: str = "'\\u{"
             std.text.push_hex_u64(mut out, code.to_u64(), 1)
@@ -37,9 +37,9 @@ pub fn literal_text(lit: std.meta.Literal) -> str fails { blood.Unsupported } {
 /// unsuffixed integer is a `u64` magnitude (positive at most `u64::MAX`, negative at most `2^63`),
 /// so the wire's wider i128 limbs have no spelling and refuse instead of printing text no parse
 /// accepts.
-priv fn int_spelling(high: i64, low: u64) -> str fails { blood.Unsupported } {
+priv fn int_spelling(high: i64, low: u64) -> str fails { bloody.Unsupported } {
     if high == 0 || high == -1 && low >= 9223372036854775808u64 { int_text(high, low) }
-    else { fail print_gap(blood.Construct.PrintLiteral, blood.Site.Whole) }
+    else { fail print_gap(bloody.Construct.PrintLiteral, bloody.Site.Whole) }
 }
 
 /// Decimal division of both limbs preserves the entire i128 literal.
@@ -57,7 +57,7 @@ priv fn int_text(high: i64, low: u64) -> str {
         reversed.push(digits[rem..rem + 1]); hi = qhi; lo = qlo
         if hi == 0 && lo == 0 { break } else { continue }
     }
-    let out: str = if negative { punct_text(blood.Punct.Minus) } else { "" }
+    let out: str = if negative { punct_text(bloody.Punct.Minus) } else { "" }
     for i in 0..reversed.len { out.push(reversed[reversed.len - i - 1..reversed.len - i]) }; out
 }
 
@@ -66,11 +66,11 @@ priv fn int_text(high: i64, low: u64) -> str {
 @derive(Copy)
 priv enum FloatForm { F32, F64, Unsuffixed }
 
-priv fn float_spelling(bits: u64, form: FloatForm) -> str fails { blood.Unsupported } {
+priv fn float_spelling(bits: u64, form: FloatForm) -> str fails { bloody.Unsupported } {
     let narrow = form is FloatForm.F32
     let exponent = if narrow { (bits >> 23) & 255 } else { (bits >> 52) & 2047 }
-    if exponent == (if narrow { 255u64 } else { 2047u64 }) { fail print_gap(blood.Construct.PrintLiteral, blood.Site.Whole) }
-    let dot = punct_text(blood.Punct.Dot)
+    if exponent == (if narrow { 255u64 } else { 2047u64 }) { fail print_gap(bloody.Construct.PrintLiteral, bloody.Site.Whole) }
+    let dot = punct_text(bloody.Punct.Dot)
     let out: str = ""
     std.text.push_f64_shortest(mut out, if narrow { std.f32.from_bits(bits.to_u32()).to_f64() } else { std.f64.from_bits(bits) })
     if !out.contains(dot) && !out.contains("e") && !out.contains("E") { out.push("${dot}0") }
@@ -83,18 +83,18 @@ priv fn float_spelling(bits: u64, form: FloatForm) -> str fails { blood.Unsuppor
 }
 
 /// Refuse a print recursion that would leave the arena, exceed the depth cap, revisit an active expression (plus an optional enclosing region), or exhaust the step budget.
-priv fn print_expr_guard(d: blood.Def, e: std.meta.Expr, extra_active: Option<std.meta.Expr>, mut o: Out) fails { blood.Unsupported } {
+priv fn print_expr_guard(d: bloody.Def, e: std.meta.Expr, extra_active: Option<std.meta.Expr>, mut o: Out) fails { bloody.Unsupported } {
     if e.id >= d.exprs.len() || o.depth >= MAX_PRINT_DEPTH || (extra_active is Option.Some(a) && o.expr_active.contains(a.id)) || o.expr_active.contains(e.id) || !bump_step(d, mut o) {
-        fail print_gap(blood.Construct.Malformed, blood.Site.Expr { id: e.id.to_u32() })
+        fail print_gap(bloody.Construct.Malformed, bloody.Site.Expr { id: e.id.to_u32() })
     }
 }
 
 /// Point a whole-expression refusal at the expression whose print failed.
-priv fn print_expr_site_unsupported(err: blood.Unsupported, e: std.meta.Expr) -> blood.Unsupported {
+priv fn print_expr_site_unsupported(err: bloody.Unsupported, e: std.meta.Expr) -> bloody.Unsupported {
     match err {
-        blood.Unsupported { feature, site } => match site {
-            blood.Site.Whole => blood.Unsupported { feature, site: blood.Site.Expr { id: e.id.to_u32() } },
-            at => blood.Unsupported { feature, site: at },
+        bloody.Unsupported { feature, site } => match site {
+            bloody.Site.Whole => bloody.Unsupported { feature, site: bloody.Site.Expr { id: e.id.to_u32() } },
+            at => bloody.Unsupported { feature, site: at },
         }
     }
 }
@@ -103,14 +103,14 @@ priv fn print_expr_site_unsupported(err: blood.Unsupported, e: std.meta.Expr) ->
 /// Every successful expression records its exact half-open text range. A `trailing_block` prints
 /// only a block-spelled closure as a call's trailing block, skipping `p.formats` lookup so a
 /// spurious format id spends no step and keeps the bare empty form.
-priv fn print_expr_in(d: blood.Def, p: blood.Presentation, e: std.meta.Expr, trailing_block: bool, mut o: Out) fails { blood.Unsupported } {
+priv fn print_expr_in(d: bloody.Def, p: bloody.Presentation, e: std.meta.Expr, trailing_block: bool, mut o: Out) fails { bloody.Unsupported } {
     print_expr_guard(d, e, Option.None, mut o)?
     if trailing_block {
         let accepted = match d.exprs[e.id] {
             std.meta.ExprNode.Closure { closure } => closure.spelling is std.meta.ClosureSpelling.Block,
             _ => false
         }
-        if !accepted { fail print_gap(blood.Construct.Malformed, blood.Site.Expr { id: e.id.to_u32() }) }
+        if !accepted { fail print_gap(bloody.Construct.Malformed, bloody.Site.Expr { id: e.id.to_u32() }) }
     }
     o.depth += 1
     defer { o.depth -= 1 }
@@ -124,7 +124,7 @@ priv fn print_expr_in(d: blood.Def, p: blood.Presentation, e: std.meta.Expr, tra
         try {
             if trailing_block {
                 let std.meta.ExprNode.Closure { closure } = d.exprs[e.id] else {
-                    fail print_gap(blood.Construct.Malformed, blood.Site.Expr { id: e.id.to_u32() })
+                    fail print_gap(bloody.Construct.Malformed, bloody.Site.Expr { id: e.id.to_u32() })
                 }
                 let _ = o.expr_active.insert(e.id)
                 defer { let _ = o.expr_active.remove(e.id) }
@@ -142,12 +142,12 @@ priv fn print_expr_in(d: blood.Def, p: blood.Presentation, e: std.meta.Expr, tra
                 record_span(mut o, e.id, lo, here(o))
             }
         } catch {
-            blood.Unsupported { feature, site } => fail print_expr_site_unsupported(blood.Unsupported { feature, site }, e)
+            bloody.Unsupported { feature, site } => fail print_expr_site_unsupported(bloody.Unsupported { feature, site }, e)
         }
     }
 }
 
-priv fn print_expr(d: blood.Def, p: blood.Presentation, e: std.meta.Expr, mut o: Out) fails { blood.Unsupported } {
+priv fn print_expr(d: bloody.Def, p: bloody.Presentation, e: std.meta.Expr, mut o: Out) fails { bloody.Unsupported } {
     print_expr_in(d, p, e, false, mut o)?
 }
 
@@ -155,7 +155,7 @@ priv fn print_expr(d: blood.Def, p: blood.Presentation, e: std.meta.Expr, mut o:
 /// is text the resolver refuses (an unsigned negative) and `-(5u64)` folds back to the same
 /// refusal. A signed or unsuffixed literal keeps its minus, which reads back as that value.
 /// `operator_tree_budgeted` asks at every negation, so one nested in an operator expression refuses too.
-priv fn print_neg_refuses(d: blood.Def, operand: std.meta.Expr) -> bool {
+priv fn print_neg_refuses(d: bloody.Def, operand: std.meta.Expr) -> bool {
     if operand.id >= d.exprs.len() { return false }
     match d.exprs[operand.id] {
         std.meta.ExprNode.Lit { lit } => match lit {
@@ -200,16 +200,16 @@ priv fn pratt_emit(t: LayoutTree, gl: u64, gr: u64, mut out: Vec<LayoutPiece>) {
     let (id, wrap): (u64, bool) = match t {
         LayoutTree.Atom { id } => { out.push(LayoutPiece.ExprAtom { id }); return }
         LayoutTree.Prefix { id, .. } => (id, gr >= 24)
-        LayoutTree.Infix { id, op, .. } => { let lbp = 2 * blood.pratt_level(op); (id, gl > lbp || gr >= lbp + 1) }
-        LayoutTree.Is { id, .. } => (id, gl > 2 * blood.PRATT_IS_LEVEL || gr >= 2 * blood.PRATT_IS_LEVEL + 1)
+        LayoutTree.Infix { id, op, .. } => { let lbp = 2 * bloody.pratt_level(op); (id, gl > lbp || gr >= lbp + 1) }
+        LayoutTree.Is { id, .. } => (id, gl > 2 * bloody.PRATT_IS_LEVEL || gr >= 2 * bloody.PRATT_IS_LEVEL + 1)
     }
     let (nl, nr) = if wrap { (0u64, 0u64) } else { (gl, gr) }
     if wrap { out.push(LayoutPiece.Text { text: "(" }) }
     out.push(LayoutPiece.Enter { id })
     match t {
-        LayoutTree.Prefix { op, operand, .. } => { out.push(LayoutPiece.Text { text: blood.pratt_unop_spelling(op) }); pratt_emit(operand, 24, nr, mut out) }
+        LayoutTree.Prefix { op, operand, .. } => { out.push(LayoutPiece.Text { text: bloody.pratt_unop_spelling(op) }); pratt_emit(operand, 24, nr, mut out) }
         LayoutTree.Infix { op, lhs, rhs, .. } => {
-            let (level, punct) = blood.pratt_binop_info(op)
+            let (level, punct) = bloody.pratt_binop_info(op)
             let spell = punct_text(punct)
             let lg = if (op is std.meta.BinOp.Gt || op is std.meta.BinOp.Ge) && pratt_holds_lt(lhs) { PRATT_LT_GL } else { nl }
             pratt_emit(lhs, lg, 2 * level, mut out)
@@ -217,8 +217,8 @@ priv fn pratt_emit(t: LayoutTree, gl: u64, gr: u64, mut out: Vec<LayoutPiece>) {
             pratt_emit(rhs, 2 * level + 1, nr, mut out)
         }
         LayoutTree.Is { value, pat, .. } => {
-            pratt_emit(value, nl, 2 * blood.PRATT_IS_LEVEL, mut out)
-            out.push(LayoutPiece.Text { text: " ${blood.Tokens.spelling(blood.ContextWord.Is)} " })
+            pratt_emit(value, nl, 2 * bloody.PRATT_IS_LEVEL, mut out)
+            out.push(LayoutPiece.Text { text: " ${bloody.Tokens.spelling(bloody.ContextWord.Is)} " })
             out.push(LayoutPiece.PatAtom { id: pat })
         }
         LayoutTree.Atom { .. } => ()
@@ -232,8 +232,8 @@ priv fn pratt_layout(t: LayoutTree) -> Vec<LayoutPiece> { let out: Vec<LayoutPie
 /// Build the structured Pratt layout tree directly from the semantic arena, bounded by
 /// `MAX_PRINT_DEPTH`, ancestor cycles, and a step cap so neither `pratt_layout` nor
 /// `pratt_holds_*` can overflow the stack or expand a diamond DAG.
-priv fn operator_tree_budgeted(d: blood.Def, e: std.meta.Expr, base_depth: u32, mut steps: u64, limit: u64) -> LayoutTree fails { blood.Unsupported } {
-    if e.id >= d.exprs.len() { fail print_gap(blood.Construct.Malformed, blood.Site.Expr { id: e.id.to_u32() }) }
+priv fn operator_tree_budgeted(d: bloody.Def, e: std.meta.Expr, base_depth: u32, mut steps: u64, limit: u64) -> LayoutTree fails { bloody.Unsupported } {
+    if e.id >= d.exprs.len() { fail print_gap(bloody.Construct.Malformed, bloody.Site.Expr { id: e.id.to_u32() }) }
     match d.exprs[e.id] {
         std.meta.ExprNode.Binary { .. } | std.meta.ExprNode.Unary { .. } | std.meta.ExprNode.Is { .. } => {
             let active: Set<u64> = Set.new()
@@ -243,9 +243,9 @@ priv fn operator_tree_budgeted(d: blood.Def, e: std.meta.Expr, base_depth: u32, 
     }
 }
 
-priv fn operator_tree_walk(d: blood.Def, e: std.meta.Expr, depth: u32, mut active: Set<u64>, mut steps: u64, limit: u64) -> LayoutTree fails { blood.Unsupported } {
+priv fn operator_tree_walk(d: bloody.Def, e: std.meta.Expr, depth: u32, mut active: Set<u64>, mut steps: u64, limit: u64) -> LayoutTree fails { bloody.Unsupported } {
     if e.id >= d.exprs.len() || depth >= MAX_PRINT_DEPTH || steps >= limit || !active.insert(e.id) {
-        fail print_gap(blood.Construct.Malformed, blood.Site.Expr { id: e.id.to_u32() })
+        fail print_gap(bloody.Construct.Malformed, bloody.Site.Expr { id: e.id.to_u32() })
     }
     defer { let _ = active.remove(e.id) }
     steps += 1
@@ -258,7 +258,7 @@ priv fn operator_tree_walk(d: blood.Def, e: std.meta.Expr, depth: u32, mut activ
             rhs: operator_tree_walk(d, rhs, next, mut active, mut steps, limit)?,
         }
         std.meta.ExprNode.Unary { op, operand } => {
-            if op is std.meta.UnOp.Neg && print_neg_refuses(d, operand) { fail print_gap(blood.Construct.PrintLiteral, blood.Site.Whole) }
+            if op is std.meta.UnOp.Neg && print_neg_refuses(d, operand) { fail print_gap(bloody.Construct.PrintLiteral, bloody.Site.Whole) }
             LayoutTree.Prefix { id: e.id, op, operand: operator_tree_walk(d, operand, next, mut active, mut steps, limit)? }
         }
         std.meta.ExprNode.Is { base, pattern } => LayoutTree.Is { id: e.id, value: operator_tree_walk(d, base, next, mut active, mut steps, limit)?, pat: pattern.id }
@@ -272,7 +272,7 @@ priv fn operator_tree_walk(d: blood.Def, e: std.meta.Expr, depth: u32, mut activ
 /// receiver chain ends in. A bare literal is not one — `-5i64` reads back as the value the arena
 /// holds — and neither is a chain over any other base, whose text starts with a name or a paren
 /// the minus cannot enter.
-priv fn postfix_step_base(d: blood.Def, e: std.meta.Expr) -> Option<std.meta.Expr> {
+priv fn postfix_step_base(d: bloody.Def, e: std.meta.Expr) -> Option<std.meta.Expr> {
     match d.exprs[e.id] {
         std.meta.ExprNode.Call { callee, type_args, has_member, member, args } =>
             if call_prints_receiver(d, callee, has_member, member, type_args, args) && args.len() > 0 { Option.Some(args[0].value) } else { Option.None }
@@ -294,7 +294,7 @@ priv fn numeric_literal(lit: std.meta.Literal) -> bool {
 /// Whether a negated operand's postfix chain ends in a numeric literal, charged against
 /// `o.steps` and memoized by expression id, so a shared `-` operand chain costs each node once
 /// instead of walking its tail for every negation.
-priv fn neg_binds_into_literal_budgeted(d: blood.Def, e: std.meta.Expr, mut memo: Map<u64, bool>, mut o: Out) -> bool fails { blood.Unsupported } {
+priv fn neg_binds_into_literal_budgeted(d: bloody.Def, e: std.meta.Expr, mut memo: Map<u64, bool>, mut o: Out) -> bool fails { bloody.Unsupported } {
     if e.id >= d.exprs.len() { return false }
     let Option.Some(first) = postfix_step_base(d, e) else { return false }
     let path: Vec<u64> = []
@@ -307,7 +307,7 @@ priv fn neg_binds_into_literal_budgeted(d: blood.Def, e: std.meta.Expr, mut memo
             Option.Some(value) => { result = value; break }
             Option.None => ()
         }
-        if !bump_step(d, mut o) { fail print_gap(blood.Construct.Malformed, blood.Site.Expr { id: cur.id.to_u32() }) }
+        if !bump_step(d, mut o) { fail print_gap(bloody.Construct.Malformed, bloody.Site.Expr { id: cur.id.to_u32() }) }
         if !seen.insert(cur.id) { break }
         path.push(cur.id)
         if d.exprs[cur.id] is std.meta.ExprNode.Lit { lit } { result = numeric_literal(lit); break }
@@ -322,7 +322,7 @@ priv fn neg_binds_into_literal_budgeted(d: blood.Def, e: std.meta.Expr, mut memo
 /// They print in parentheses: bare, `-(5i64.abs())` writes `-5i64.abs()`, which parses back as
 /// `(-5i64).abs()` (the sign flipped), and `-(5u8.count_ones())` writes `-5u8.count_ones()`, which
 /// resolves as an unsigned negative and refuses to load at all.
-priv fn neg_chain_ids(d: blood.Def, t: LayoutTree, mut out: Set<u64>, mut memo: Map<u64, bool>, mut o: Out) fails { blood.Unsupported } {
+priv fn neg_chain_ids(d: bloody.Def, t: LayoutTree, mut out: Set<u64>, mut memo: Map<u64, bool>, mut o: Out) fails { bloody.Unsupported } {
     match t {
         LayoutTree.Prefix { op, operand, .. } => {
             let inner: Option<u64> = match operand { LayoutTree.Atom { id } => Option.Some(id), _ => Option.None }
@@ -342,7 +342,7 @@ priv fn neg_chain_ids(d: blood.Def, t: LayoutTree, mut out: Set<u64>, mut memo: 
 
 /// Render structured Pratt tokens in one pass, painting exact paren-excluded operator spans
 /// without digit-run or `" is "` byte scanning.
-priv fn print_operators(d: blood.Def, p: blood.Presentation, e: std.meta.Expr, mut o: Out) fails { blood.Unsupported } {
+priv fn print_operators(d: bloody.Def, p: bloody.Presentation, e: std.meta.Expr, mut o: Out) fails { bloody.Unsupported } {
     let starts: Vec<u32> = []
     let tree = operator_tree_budgeted(d, e, o.depth, mut o.steps, print_step_fuel(d))?
     let negated: Set<u64> = Set.new()
@@ -355,11 +355,11 @@ priv fn print_operators(d: blood.Def, p: blood.Presentation, e: std.meta.Expr, m
             LayoutPiece.Text { text } => put(mut o, text)
             LayoutPiece.ExprAtom { id } => {
                 let wrap = negated.contains(id)
-                if wrap { put(mut o, punct_text(blood.Punct.LParen)) }
+                if wrap { put(mut o, punct_text(bloody.Punct.LParen)) }
                 print_operator_atom(d, p, std.meta.Expr { id }, mut o)?
-                if wrap { put(mut o, punct_text(blood.Punct.RParen)) }
+                if wrap { put(mut o, punct_text(bloody.Punct.RParen)) }
             }
-            LayoutPiece.PatAtom { id } => print_pat(d, p, std.meta.Pat { id }, blood.PatRole.Test, mut o)?
+            LayoutPiece.PatAtom { id } => print_pat(d, p, std.meta.Pat { id }, bloody.PatRole.Test, mut o)?
         }
     }
 }

@@ -32,8 +32,8 @@ on:
         required: false
         default: "all"
         type: string
-      blood_lto:
-        description: "BLOOD_LTO mode for building the harness"
+      bloody_lto:
+        description: "BDC_LTO mode for building the harness"
         required: false
         default: "off"
         type: choice
@@ -43,7 +43,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: crypto-binsec-${{ github.event_name }}-${{ github.ref }}-${{ inputs.target || 'all' }}-${{ inputs.blood_lto || 'off' }}
+  group: crypto-binsec-${{ github.event_name }}-${{ github.ref }}-${{ inputs.target || 'all' }}-${{ inputs.bloody_lto || 'off' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -75,12 +75,12 @@ jobs:
         run: |
           set -eu
           sh tools/stage-bootstrap-ws.sh "$RUNNER_TEMP/bootstrap-ws"
-          (cd "$RUNNER_TEMP/bootstrap-ws" && BLOOD_STD_STORE=0 "$RUNNER_TEMP/seed/blood" build --db "$RUNNER_TEMP/stage1-db" blood.drive.main -o "$RUNNER_TEMP/bdc-stage1")
+          (cd "$RUNNER_TEMP/bootstrap-ws" && BDC_STD_STORE=0 "$RUNNER_TEMP/seed/bloody" build --db "$RUNNER_TEMP/stage1-db" bloody.drive.main -o "$RUNNER_TEMP/bdc-stage1")
           chmod +x "$RUNNER_TEMP/bdc-stage1"
       - name: Build driver and harness
         env:
-          BLOOD_CPU: x86-64
-          BLOOD_LTO: ${{ inputs.blood_lto || 'off' }}
+          BDC_CPU: x86-64
+          BDC_LTO: ${{ inputs.bloody_lto || 'off' }}
         run: |
           set -eu
           WORK="$RUNNER_TEMP/binsec-ws"
@@ -91,31 +91,31 @@ jobs:
           printf 'Workspace { members: ["std", "tools/binsec"] }\n' > "$WORK/workspace.bd"
           (
             cd "$WORK"
-            export BLOOD_STD_STORE=0
-            export BLOOD_LTO=off
+            export BDC_STD_STORE=0
+            export BDC_LTO=off
             "$RUNNER_TEMP/bdc-stage1" load --stage-only --db .db .
             "$RUNNER_TEMP/bdc-stage1" test --db .db tools/binsec/
-            "$RUNNER_TEMP/bdc-stage1" build --db .db blood_binsec.main -o "$RUNNER_TEMP/binsec-bin/blood-binsec"
+            "$RUNNER_TEMP/bdc-stage1" build --db .db bloody_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec"
           )
-          chmod +x "$RUNNER_TEMP/binsec-bin/blood-binsec"
-          "$RUNNER_TEMP/binsec-bin/blood-binsec" check-spec
-          "$RUNNER_TEMP/binsec-bin/blood-binsec" build --blood "$RUNNER_TEMP/bdc-stage1" --bin "$RUNNER_TEMP/binsec-bin/harness"
+          chmod +x "$RUNNER_TEMP/binsec-bin/bdc-binsec"
+          "$RUNNER_TEMP/binsec-bin/bdc-binsec" check-spec
+          "$RUNNER_TEMP/binsec-bin/bdc-binsec" build --blood "$RUNNER_TEMP/bdc-stage1" --bin "$RUNNER_TEMP/binsec-bin/harness"
       - name: Run BINSEC/Rel verification
         id: verify
         env:
           EVENT_NAME: ${{ github.event_name }}
           DISPATCH_TARGET: ${{ inputs.target }}
-          BLOOD_CPU: x86-64
-          BLOOD_LTO: ${{ inputs.blood_lto || 'off' }}
+          BDC_CPU: x86-64
+          BDC_LTO: ${{ inputs.bloody_lto || 'off' }}
         run: |
           set -eu
           target="$DISPATCH_TARGET"
           if [ "$EVENT_NAME" != "workflow_dispatch" ]; then target=all; fi
           for i in 1 2 3; do docker pull "$BINSEC_IMAGE" && break; [ "$i" -eq 3 ] && exit 1; sleep 5; done
           docker run --rm --network none --user "$(id -u):$(id -g)" --group-add "$BINSEC_IMAGE_GID" \
-            -e BLOOD_CPU -e BLOOD_LTO \
+            -e BDC_CPU -e BDC_LTO \
             -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/binsec-bin:/bin-in:ro" -v "$RUNNER_TEMP/binsec-out:/out:rw" \
-            -w /src --entrypoint /bin-in/blood-binsec "$BINSEC_IMAGE" \
+            -w /src --entrypoint /bin-in/bdc-binsec "$BINSEC_IMAGE" \
             run --bin /bin-in/harness --out /out --summary-md /out/summary.md -- "$target"
       - name: Append step summary
         if: always()

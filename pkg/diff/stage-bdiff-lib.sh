@@ -1,12 +1,12 @@
 #!/bin/sh
 # Add the native diff library to a bdiff staging directory. Use the same loaded
-# store, CPU and compiler driver as the executable (BLOOD_CPU and BLOOD_CC).
+# store, CPU and compiler driver as the executable (BDC_CPU and BDC_CC).
 set -eu
 if [ "$#" -ne 5 ]; then
-    printf 'usage: %s <target> <version> <blood> <db> <stage>\n' "$0" >&2
+    printf 'usage: %s <target> <version> <bloody> <db> <stage>\n' "$0" >&2
     exit 2
 fi
-target=$1 version=$2 blood=$3 db=$4 stage=$5
+target=$1 version=$2 bloody=$3 db=$4 stage=$5
 
 case $target in
     macos-arm64) ext=dylib ;;
@@ -19,32 +19,32 @@ case $target in
     linux-arm64) set -- --target aarch64-unknown-linux-gnu ;;
 esac
 
-lib=$stage/lib/libblood_diff.$ext
-header=$stage/include/blood_diff.h
+lib=$stage/lib/libbloody_diff.$ext
+header=$stage/include/bloody_diff.h
 mkdir -p "$stage/lib/pkgconfig" "$stage/include"
-"$blood" --db "$db" build "$@" pkg/diff --cdylib -o "$lib" --emit-header "$header"
+"$bloody" --db "$db" build "$@" pkg/diff --cdylib -o "$lib" --emit-header "$header"
 case $target in
     macos-arm64)
-        install_name_tool -id @rpath/libblood_diff.dylib "$lib"
+        install_name_tool -id @rpath/libbloody_diff.dylib "$lib"
         strip -x "$lib"
         codesign --force --sign - --timestamp=none "$lib"
         codesign --verify "$lib"
         ;;
-    linux-arm64) "${BLOOD_AARCH64_STRIP:-aarch64-linux-gnu-strip}" -x "$lib" ;;
+    linux-arm64) "${BDC_AARCH64_STRIP:-aarch64-linux-gnu-strip}" -x "$lib" ;;
     *) strip -x "$lib" ;;
 esac
 
 # pcfiledir follows the installed module, even under a relocated Homebrew prefix.
-cat > "$stage/lib/pkgconfig/blood_diff.pc" <<EOF
+cat > "$stage/lib/pkgconfig/bloody_diff.pc" <<EOF
 prefix=\${pcfiledir}/../..
 libdir=\${prefix}/lib
 includedir=\${prefix}/include
 
-Name: blood_diff
+Name: bloody_diff
 Description: Line diffs, unified patches and reusable comparisons
 Version: $version
-Libs: -L\${libdir} -Wl,-rpath,\${libdir} -lblood_diff
+Libs: -L\${libdir} -Wl,-rpath,\${libdir} -lbloody_diff
 Cflags: -I\${includedir}
 EOF
-chmod 0644 "$header" "$stage/lib/pkgconfig/blood_diff.pc"
+chmod 0644 "$header" "$stage/lib/pkgconfig/bloody_diff.pc"
 chmod 0755 "$lib"

@@ -344,7 +344,7 @@ static void pgrp_set_insert(pgrp_set *s, pid_t pg) {
 /* Internal unit probe (bound as `priv fn` on `PtySys`) verifying `pgrp_set` stays inline up to
  * 64 entries, grows on heap past 64 and 128, deduplicates across growth, and stops cleanly at
  * `max_cap`. Returns 0 on success or a non-zero step index on failure. */
-int32_t blood_pty_test_pgrp_set_probe(void) {
+int32_t bloody_pty_test_pgrp_set_probe(void) {
     pid_t inline_buf[64];
     pgrp_set s = { inline_buf, 0u, 64u, 0 };
     for (int i = 0; i < 64; ++i) {
@@ -664,7 +664,7 @@ static int signal_session(pid_t pid, int sig) {
     return signal_session_ex(pid, sig, NULL);
 }
 
-int32_t blood_pty_spawn(
+int32_t bloody_pty_spawn(
     const uint8_t *argv_ptr, uint64_t argv_len,
     const uint8_t *cwd_ptr, uint64_t cwd_len,
     const uint8_t *env_ptr, uint64_t env_len,
@@ -751,7 +751,7 @@ int32_t blood_pty_spawn(
     }
 #else
     /* Darwin lacks `pipe2`; `sys_spawn` in `pty.bd` holds `std.sys.WatchedSpawn.hold()`
-     * across the entire `blood_pty_spawn` call so no concurrent `std.sys` or `pty` spawn can
+     * across the entire `bloody_pty_spawn` call so no concurrent `std.sys` or `pty` spawn can
      * inherit `master_fd` or `err_pipe` before `FD_CLOEXEC` is applied. */
     if (pipe(err_pipe) < 0) {
         err = errno ? errno : EIO;
@@ -836,7 +836,7 @@ fail:
     return err > 0 ? (int32_t)err : EIO;
 }
 
-int32_t blood_pty_resize(int32_t fd, uint32_t size_cells, uint32_t size_pixels) {
+int32_t bloody_pty_resize(int32_t fd, uint32_t size_cells, uint32_t size_pixels) {
     if (fd < 0) return EBADF;
     struct winsize ws = unpack_winsize(size_cells, size_pixels);
     while (ioctl((int)fd, TIOCSWINSZ, &ws) < 0) {
@@ -851,7 +851,7 @@ int32_t blood_pty_resize(int32_t fd, uint32_t size_cells, uint32_t size_pixels) 
  *    1: !ICANON &&  ECHO (RawEcho)
  *    2:  ICANON && !ECHO (CanonicalNoEcho)
  *    3:  ICANON &&  ECHO (CanonicalEcho) */
-int32_t blood_pty_line_mode(int32_t fd) {
+int32_t bloody_pty_line_mode(int32_t fd) {
     if (fd < 0) return -1;
     struct termios tio;
     memset(&tio, 0, sizeof(tio));
@@ -864,7 +864,7 @@ int32_t blood_pty_line_mode(int32_t fd) {
     return mode;
 }
 
-int32_t blood_pty_signal(
+int32_t bloody_pty_signal(
     int32_t pid_in, int32_t sig_tag,
     int32_t *out_exited, int32_t *out_kind, uint32_t *out_val
 ) {
@@ -904,7 +904,7 @@ int32_t blood_pty_signal(
     return (int32_t)signal_session(pid, sig);
 }
 
-int32_t blood_pty_try_wait(int32_t pid_in, int32_t *out_kind, uint32_t *out_val) {
+int32_t bloody_pty_try_wait(int32_t pid_in, int32_t *out_kind, uint32_t *out_val) {
     if (out_kind != NULL) *out_kind = 0;
     if (out_val != NULL) *out_val = 0u;
     if (pid_in <= 1 || out_kind == NULL || out_val == NULL) return 0;
@@ -931,7 +931,7 @@ int32_t blood_pty_try_wait(int32_t pid_in, int32_t *out_kind, uint32_t *out_val)
     }
 }
 
-int32_t blood_pty_reap(int32_t pid_in, int32_t force, int32_t grace_ms, int32_t *out_kind, uint32_t *out_val) {
+int32_t bloody_pty_reap(int32_t pid_in, int32_t force, int32_t grace_ms, int32_t *out_kind, uint32_t *out_val) {
     if (out_kind == NULL || out_val == NULL) return EINVAL;
     *out_kind = 3;
     *out_val = 0u;

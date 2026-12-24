@@ -57,7 +57,7 @@ bdc pkg info NAME
 
 `add` also takes `--name`, `--test`, `--path`, `--hash`, `--caps`, `--allow-ffi`, `--allow-callback IDENT`, `--dry-run` and `--offline`; a Git URL takes one of `--tag`, `--branch` or `--rev`.
 
-`.Blood` uses the release tag, so `csv@ref`, `--tag`, `--branch` and `--rev` are refused. Between releases a source build can keep the last version number while `std` changes. To match that build, use its full lowercase commit SHA for each direct dependency: change `http`'s `source` to `.Git { url: "https://github.com/anomalyco/blood.git", rev: "SHA", path: "pkg/http" }`, keep `caps` and `grants`, then run `bdc pkg lock`. Workspace siblings follow that commit.
+`.Blood` uses the release tag, so `csv@ref`, `--tag`, `--branch` and `--rev` are refused. Between releases a source build can keep the last version number while `std` changes. To match that build, use its full lowercase commit SHA for each direct dependency: change `http`'s `source` to `.Git { url: "https://github.com/awfixer/bloody.git", rev: "SHA", path: "pkg/http" }`, keep `caps` and `grants`, then run `bdc pkg lock`. Workspace siblings follow that commit.
 
 **Publishing:** there's no central registry. Run `bdc new mylib --lib`, push it to Git and tag it (`git tag v0.1.0 && git push --tags`). Others add `github:owner/mylib@v0.1.0`, with `--path` for a folder in a bigger repository.
 
@@ -68,21 +68,21 @@ bdc pkg info NAME
 ```sh
 bdc toolchain use X.Y.Z      # write the pin
 bdc toolchain install X.Y.Z  # download a version
-bdc toolchain default X.Y.Z  # point ~/.blood/bin/bdc at an installed version
+bdc toolchain default X.Y.Z  # point ~/.bdc/bin/bdc at an installed version
 bdc toolchain list           # * marks the version you're running
 ```
 
-`BLOOD_TOOLCHAIN=X.Y.Z` overrides the pin, and `BLOOD_TOOLCHAIN=local` ignores it. With `BLOOD_TOOLCHAIN_AUTO=0` or `BLOOD_OFFLINE=1`, a missing version is an error instead of an automatic download. Downloads and `default` don't work on Windows yet: [install each version yourself](../releasing.md#use-a-release-in-another-repository).
+`BDC_TOOLCHAIN=X.Y.Z` overrides the pin, and `BDC_TOOLCHAIN=local` ignores it. With `BDC_TOOLCHAIN_AUTO=0` or `BDC_OFFLINE=1`, a missing version is an error instead of an automatic download. Downloads and `default` don't work on Windows yet: [install each version yourself](../releasing.md#use-a-release-in-another-repository).
 
 Bloody's own packages lock to `refs/tags/vX.Y.Z`, so run `bdc pkg update` after changing `X.Y.Z`.
 
 ## Environment variables
 
-- `BLOOD_TOOLCHAIN_REPO=owner/repo`: the GitHub repository for compilers and Bloody's own packages, normally `anomalyco/blood`. If it's unset, compiler downloads try `BLOOD_RELEASE_REPO`.
-- `BLOOD_PKG_OFFICIAL_REPO`: changes the official repository URL, keeping the release tag for `.Blood`. Use `https://` or a clone's full path.
-- `BLOOD_PKG_CACHE`: where fetched packages are kept, normally `~/.cache/blood/pkgs` (`%LOCALAPPDATA%\blood\pkgs` on Windows).
-- `BLOOD_PKG_ALLOW_LOCAL=1`: for testing, lets packages you fetch depend on local `file://` repositories. Your own `deps` never need it.
-- `BLOOD_STD_STORE`: the precompiled standard library, normally the `std-store` folder beside `bdc`. `0` turns it off. A path is ignored when `bdc` switches to another version.
+- `BDC_TOOLCHAIN_REPO=owner/repo`: the GitHub repository for compilers and Bloody's own packages, normally `awfixer/bloody`. If it's unset, compiler downloads try `BDC_RELEASE_REPO`.
+- `BDC_PKG_OFFICIAL_REPO`: changes the official repository URL, keeping the release tag for `.Blood`. Use `https://` or a clone's full path.
+- `BDC_PKG_CACHE`: where fetched packages are kept, normally `~/.cache/bloody/pkgs` (`%LOCALAPPDATA%\bloody\pkgs` on Windows).
+- `BDC_PKG_ALLOW_LOCAL=1`: for testing, lets packages you fetch depend on local `file://` repositories. Your own `deps` never need it.
+- `BDC_STD_STORE`: the precompiled standard library, normally the `std-store` folder beside `bdc`. `0` turns it off. A path is ignored when `bdc` switches to another version.
 
 Keep these set for `bdc check`, `test` and `build` too, not only for `bdc pkg`. For a private GitHub repository, run `gh auth login` for compilers, and set up Git credentials for packages, for example with `gh auth setup-git`.
 

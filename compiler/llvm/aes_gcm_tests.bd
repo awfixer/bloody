@@ -81,7 +81,7 @@ test "clang lowers CryptoAesCtrXor and CryptoGhashBlocks across x86-64, aarch64,
         let u_al = ir_probe_unit(aes_gcm_probe_wire("aarch64-unknown-linux-gnu"), [])?
         u_al.simd_isa = SimdIsa.Neon
         let ir_al = emit_fn_unit(u_al)?
-        assert ir_al.contains("@__blood_hwcap_aes") && ir_al.contains("@__blood_hwcap_pmull")
+        assert ir_al.contains("@__bloody_hwcap_aes") && ir_al.contains("@__bloody_hwcap_pmull")
         assert std.text.count(ir_al, "declare i64 @getauxval") == 1
         let _ = simd_compile_asm(cc, "aesgcm_al", "aarch64-unknown-linux-gnu", ["-O3"], ir_al)?
 
@@ -99,7 +99,7 @@ test "clang lowers CryptoAesCtrXor and CryptoGhashBlocks across x86-64, aarch64,
         assert ir_w.contains("%ac_bad_")
         assert !ir_w.contains("%ac_is14_") && !ir_w.contains("%ac_nr_")
         assert !ir_w.contains("attributes #3") && !ir_w.contains("attributes #4")
-        assert !ir_w.contains("@__blood_aes_") && !ir_w.contains("@__blood_ghash_")
+        assert !ir_w.contains("@__bloody_aes_") && !ir_w.contains("@__bloody_ghash_")
         let _ = simd_compile_asm(cc, "aesgcm_w", "wasm32-unknown-unknown", ["-O3"], ir_w)?
 
         // LocateMode.Profile on direct ARM64 dispatch must not emit `:, !dbg` on labels.
@@ -171,7 +171,7 @@ test "clang preserves masked target_attrs on #3 and #4 across znver4, haswell, a
         uc.simd_isa = SimdIsa.X86Avx2
         uc.target_attrs = TargetCpuAttrs { cpu: "znver4", features: "+avx2,+avx512f,-avx512f,-amx-tile" }
         let ir_c = emit_fn_unit(uc)?
-        assert ir_c.contains(want3) && ir_c.contains("@__blood_crc32_ieee_x86")
+        assert ir_c.contains(want3) && ir_c.contains("@__bloody_crc32_ieee_x86")
 
         // Standalone unit containing only Clmul (with X86Avx2) emits the exact same #3 text and HW helper.
         let mk = empty_module()
@@ -187,7 +187,7 @@ test "clang preserves masked target_attrs on #3 and #4 across znver4, haswell, a
         uk.simd_isa = SimdIsa.X86Avx2
         uk.target_attrs = TargetCpuAttrs { cpu: "znver4", features: "+avx2,+avx512f,-avx512f,-amx-tile" }
         let ir_k = emit_fn_unit(uk)?
-        assert ir_k.contains(want3) && ir_k.contains("@__blood_clmul_u64_pclmul")
+        assert ir_k.contains(want3) && ir_k.contains("@__bloody_clmul_u64_pclmul")
     }
 }
 
@@ -202,8 +202,8 @@ test "emit_crypto_aes_ctr_xor accepts AES-192 (208 bytes) and declares bounds tr
     let iru = emit_fn_unit(uu)?
     let f = uu.function.clone()
     let needed = needed_unit_rt_syms(f.clone(), StepCount.Off, true, uu.types.clone(), uu.enums.clone())
-    assert needed.contains("@__blood_trap_bounds_check")
-    assert iru.contains("@__blood_trap_bounds_check")
+    assert needed.contains("@__bloody_trap_bounds_check")
+    assert iru.contains("@__bloody_trap_bounds_check")
     assert check_unit_rt_missing(f, StepCount.Off, true, uu.types, uu.enums, Set.new()) is Option.Some { .. }
 }
 
@@ -223,13 +223,13 @@ test "clang native AES-CTR (128/192/256, in-place, wrap) and tiered GHASH match 
         let u = ir_probe_unit(aes_gcm_probe_wire(triple), [])?
         u.simd_isa = if is_mac_arm { SimdIsa.NeonCrypto } else { SimdIsa.X86Avx2 }
         let ir = std.text.replace(emit_fn_unit(u)?, " = external hidden constant i8", " = internal constant i8 0")
-        let ctr_sym = if is_mac_arm { "@__blood_aes_ctr_arm" } else { "@__blood_aes_ctr_x86" }
-        let gh_sym = if is_mac_arm { "@__blood_ghash_arm" } else { "@__blood_ghash_x86" }
+        let ctr_sym = if is_mac_arm { "@__bloody_aes_ctr_arm" } else { "@__bloody_aes_ctr_x86" }
+        let gh_sym = if is_mac_arm { "@__bloody_ghash_arm" } else { "@__bloody_ghash_x86" }
         ir.push("\ndefine void @test_aes_ctr(ptr %d, ptr %rk, i64 %r, ptr %iv, ptr %s, i64 %n) {\n  call fastcc void ${ctr_sym}(ptr %d, ptr %rk, i64 %r, ptr %iv, ptr %s, i64 %n)\n  ret void\n}\n")
         ir.push("define void @test_ghash(ptr %t, ptr %h, ptr %b, i64 %nb) {\n  call fastcc void ${gh_sym}(ptr %t, ptr %h, ptr %b, i64 %nb)\n  ret void\n}\n")
         let c: str = ""
         c.push("#include <stdint.h>\n#include <stdio.h>\n#include <string.h>\n")
-        c.push("uint64_t __blood_buf_empty = 0;\nvoid __blood_trap_bounds_check(void) { __builtin_trap(); }\n")
+        c.push("uint64_t __bloody_buf_empty = 0;\nvoid __bloody_trap_bounds_check(void) { __builtin_trap(); }\n")
         c.push("extern void test_aes_ctr(uint8_t*, const uint8_t*, uint64_t, const uint8_t*, const uint8_t*, uint64_t);\n")
         c.push("extern void test_ghash(uint8_t*, const uint8_t*, const uint8_t*, uint64_t);\n")
         c.push("static uint8_t SB[256];\nstatic uint8_t rl8(uint8_t x, int s){return (uint8_t)((x<<s)|(x>>(8-s)));}\n")
@@ -278,7 +278,7 @@ test "clang native AES-CTR (128/192/256, in-place, wrap) and tiered GHASH match 
         c.push("    for(size_t ni=0;ni<sizeof(nbs)/sizeof(nbs[0]);ni++){\n      size_t nb=nbs[ni]; uint8_t tg[16], tr[16]; for(int i=0;i<16;i++) tg[i]=tr[i]=(uint8_t)(0x33+i*5);\n")
         c.push("      test_ghash(tg,h,blk,nb); ghash_ref(tr,h,blk,nb);\n")
         c.push("      if(memcmp(tg,tr,16)!=0){fprintf(stderr,\"ghash hi=%d nb=%zu\\n\",hi,nb);return 4;}\n    }\n  }\n  return 0;\n}\n")
-        let dir = std.os.temp_dir("/tmp", "blood-aesgcm-run")?
+        let dir = std.os.temp_dir("/tmp", "bdc-aesgcm-run")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/ag.ll", ir)?
         shard_test_write("$dir/main.c", c)?
@@ -318,28 +318,28 @@ test "comptime LLVM bills Crc32Ieee per byte and returns false for AES-CTR and G
         u_ct.simd_isa = SimdIsa.X86Avx2
         u_ct.monotonic_contracts = true
         let ir_ct = emit_fn_unit(u_ct)?
-        assert ir_ct.contains("call fastcc void @__blood_step_n(i64 %crc_l_")
-        assert ir_ct.contains("@__blood_crc32_ieee_x86")
-        let parts_crc = ir_ct.split("call fastcc void @__blood_step_n(i64 %crc_l_")
-        assert parts_crc.len() == 2 && parts_crc[1].contains("call fastcc i32 @__blood_crc32_ieee_dispatch(")
+        assert ir_ct.contains("call fastcc void @__bloody_step_n(i64 %crc_l_")
+        assert ir_ct.contains("@__bloody_crc32_ieee_x86")
+        let parts_crc = ir_ct.split("call fastcc void @__bloody_step_n(i64 %crc_l_")
+        assert parts_crc.len() == 2 && parts_crc[1].contains("call fastcc i32 @__bloody_crc32_ieee_dispatch(")
         let _ = simd_compile_asm(cc, "crc32_comptime_step", "x86_64-unknown-linux-gnu", ["-O0", "-march=x86-64-v3"], ir_ct)?
 
-        // Non-monotonic StepCount.Shared must not emit @__blood_step_n.
+        // Non-monotonic StepCount.Shared must not emit @__bloody_step_n.
         let u_nm = fixture_unit_input(wc.clone(), 0, StepCount.Shared, false)?
         u_nm.simd_isa = SimdIsa.X86Avx2
-        assert !emit_fn_unit(u_nm)?.contains("@__blood_step_n")
+        assert !emit_fn_unit(u_nm)?.contains("@__bloody_step_n")
 
         let u_off = fixture_unit_input(wc, 0, StepCount.Off, false)?
         u_off.simd_isa = SimdIsa.X86Avx2
         u_off.monotonic_contracts = true
-        assert !emit_fn_unit(u_off)?.contains("@__blood_step_n")
+        assert !emit_fn_unit(u_off)?.contains("@__bloody_step_n")
 
         // AES-CTR and GHASH: keep bounds checks, emit no HW helpers/decls, return false.
         let u_ag = fixture_unit_input(aes_gcm_probe_wire("x86_64-unknown-linux-gnu"), 0, StepCount.Shared, false)?
         u_ag.monotonic_contracts = true
         let ir_ag = emit_fn_unit(u_ag)?
-        assert !ir_ag.contains("@__blood_try_aes_ctr") && !ir_ag.contains("@__blood_try_ghash")
-        assert !ir_ag.contains("@__blood_aes_ctr_") && !ir_ag.contains("@__blood_ghash_")
+        assert !ir_ag.contains("@__bloody_try_aes_ctr") && !ir_ag.contains("@__bloody_try_ghash")
+        assert !ir_ag.contains("@__bloody_aes_ctr_") && !ir_ag.contains("@__bloody_ghash_")
         assert !ir_ag.contains("attributes #4")
         assert ir_ag.contains("%ac_bad_") && ir_ag.contains("%gh_bad_")
         assert std.text.count(ir_ag, "= or i1 false, false") == 2u64
@@ -378,19 +378,19 @@ test "clang lowers and runs precomputed 272-byte GHASH table matching reference"
         let u_x64 = ir_probe_unit(aes_gcm_probe_wire("x86_64-unknown-linux-gnu"), [])?
         u_x64.simd_isa = SimdIsa.X86Avx2
         let ir_x64 = emit_fn_unit(u_x64)?
-        assert ir_x64.contains("@__blood_ghash_pows_x86") && ir_x64.contains("@__blood_try_ghash_pows")
+        assert ir_x64.contains("@__bloody_ghash_pows_x86") && ir_x64.contains("@__bloody_try_ghash_pows")
         assert ir_x64.contains(", 272")
         assert !ir_x64.contains("loop_16:")
 
         let u_mac = ir_probe_unit(aes_gcm_probe_wire("aarch64-apple-darwin"), [])?
         u_mac.simd_isa = SimdIsa.NeonCrypto
         let ir_mac = emit_fn_unit(u_mac)?
-        assert ir_mac.contains("@__blood_ghash_pows_arm") && ir_mac.contains(", 272")
+        assert ir_mac.contains("@__bloody_ghash_pows_arm") && ir_mac.contains(", 272")
         assert ir_mac.contains("icmp uge i64 %nblocks, 16")
 
         let u_w = ir_probe_unit(aes_gcm_probe_wire("wasm32-unknown-unknown"), [])?
         let ir_w = emit_fn_unit(u_w)?
-        assert !ir_w.contains("@__blood_ghash_pows_") && !ir_w.contains("@__blood_try_ghash_pows")
+        assert !ir_w.contains("@__bloody_ghash_pows_") && !ir_w.contains("@__bloody_try_ghash_pows")
 
         // LocateMode.Profile on x86-64 dispatch must not emit `:, !dbg` on gh_pow_/gh_raw_/gh_done_.
         let wpx = aes_gcm_probe_wire("x86_64-unknown-linux-gnu")
@@ -416,23 +416,23 @@ test "clang lowers and runs precomputed 272-byte GHASH table matching reference"
         u.simd_isa = if is_mac_arm { SimdIsa.NeonCrypto } else { SimdIsa.X86Avx2 }
         let ir = std.text.replace(emit_fn_unit(u)?, " = external hidden constant i8", " = internal constant i8 0")
         let probe_line: str = for line in ir.split("\n") {
-            if line.starts_with("define ") && line.contains("@blood$") { break line }
+            if line.starts_with("define ") && line.contains("@bloody$") { break line }
         } else { "" }
         assert probe_line != ""
-        let after_at = probe_line.split("@blood$")[1]
+        let after_at = probe_line.split("@bloody$")[1]
         let sym_tail = after_at.split("(")[0]
-        let probe_sym: str = "@blood$"
+        let probe_sym: str = "@bloody$"
         probe_sym.push(sym_tail)
-        let pow_sym = if is_mac_arm { "@__blood_ghash_pows_arm" } else { "@__blood_ghash_pows_x86" }
+        let pow_sym = if is_mac_arm { "@__bloody_ghash_pows_arm" } else { "@__bloody_ghash_pows_x86" }
         ir.push("\ndefine void @test_ghash_pows(ptr %t, ptr %h, ptr %b, i64 %nb) {\n  call fastcc void ${pow_sym}(ptr %t, ptr %h, ptr %b, i64 %nb)\n  ret void\n}\n")
         ir.push("define zeroext i8 @test_dispatch(ptr %tp, ptr %hp, i64 %hl, ptr %bp, i64 %bl) {\n  %r = call fastcc i1 ${probe_sym}(ptr %tp, ptr %hp, i64 %hl, ptr %bp, i64 %bl)\n  %z = zext i1 %r to i8\n  ret i8 %z\n}\n")
         if is_lin_x64 {
-            ir.push("define zeroext i8 @test_try_ghash_pows(ptr %t, ptr %h, ptr %b, i64 %nb) {\n  %r = call fastcc i1 @__blood_try_ghash_pows(ptr %t, ptr %h, ptr %b, i64 %nb)\n  %z = zext i1 %r to i8\n  ret i8 %z\n}\n")
+            ir.push("define zeroext i8 @test_try_ghash_pows(ptr %t, ptr %h, ptr %b, i64 %nb) {\n  %r = call fastcc i1 @__bloody_try_ghash_pows(ptr %t, ptr %h, ptr %b, i64 %nb)\n  %z = zext i1 %r to i8\n  ret i8 %z\n}\n")
         }
         let c: str = ""
         c.push("#include <stdint.h>\n#include <stdio.h>\n#include <string.h>\n")
         c.push("typedef struct { uint8_t *p; uint64_t n; } Slice;\n")
-        c.push("uint64_t __blood_buf_empty = 0;\nvoid __blood_trap_bounds_check(void) { __builtin_trap(); }\n")
+        c.push("uint64_t __bloody_buf_empty = 0;\nvoid __bloody_trap_bounds_check(void) { __builtin_trap(); }\n")
         c.push("extern void test_ghash_pows(uint8_t*, const uint8_t*, const uint8_t*, uint64_t);\n")
         c.push("extern uint8_t test_dispatch(Slice*, const uint8_t*, uint64_t, const uint8_t*, uint64_t);\n")
         c.push("#if defined(__x86_64__)\nextern uint8_t test_try_ghash_pows(uint8_t*, const uint8_t*, const uint8_t*, uint64_t);\n#endif\n")
@@ -461,7 +461,7 @@ test "clang lowers and runs precomputed 272-byte GHASH table matching reference"
         c.push("      for(size_t li=0;li<3;li++){\n        for(int i=0;i<16;i++) tg[i]=(uint8_t)(0x33+i*5);\n")
         c.push("        if(test_dispatch(&ts,raw_pt,rlens[li],blk,bl)!=1||memcmp(tg,tr,16)!=0){fprintf(stderr,\"dispraw hi=%d nb=%zu hl=%llu\\n\",hi,nb,(unsigned long long)rlens[li]);return 4;}\n")
         c.push("      }\n    }\n  }\n  return 0;\n}\n")
-        let dir = std.os.temp_dir("/tmp", "blood-ghash-pows")?
+        let dir = std.os.temp_dir("/tmp", "bdc-ghash-pows")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/gp.ll", ir)?
         shard_test_write("$dir/main.c", c)?
@@ -485,22 +485,22 @@ test "aes_gcm honours disabled CPU crypto and SIMD features" {
     u_noaes.simd_isa = .X86Avx2
     u_noaes.target_attrs = TargetCpuAttrs { cpu: "", features: "-aes" }
     let ir_noaes = emit_fn_unit(u_noaes)?
-    assert !ir_noaes.contains("@__blood_aes_ctr_") && !ir_noaes.contains("attributes #4") && !ir_noaes.contains("@__blood_has_aesni")
-    assert ir_noaes.contains("@__blood_ghash_x86") && ir_noaes.contains("attributes #3")
+    assert !ir_noaes.contains("@__bloody_aes_ctr_") && !ir_noaes.contains("attributes #4") && !ir_noaes.contains("@__bloody_has_aesni")
+    assert ir_noaes.contains("@__bloody_ghash_x86") && ir_noaes.contains("attributes #3")
 
     let u_nopcl = ir_probe_unit(aes_gcm_probe_wire("x86_64-unknown-linux-gnu"), [])?
     u_nopcl.simd_isa = .X86Avx2
     u_nopcl.target_attrs = TargetCpuAttrs { cpu: "", features: "-pclmul" }
     let ir_nopcl = emit_fn_unit(u_nopcl)?
-    assert ir_nopcl.contains("@__blood_aes_ctr_x86") && ir_nopcl.contains("attributes #4")
-    assert !ir_nopcl.contains("@__blood_ghash_") && !ir_nopcl.contains("attributes #3") && !ir_nopcl.contains("@__blood_has_pclmul")
+    assert ir_nopcl.contains("@__bloody_aes_ctr_x86") && ir_nopcl.contains("attributes #4")
+    assert !ir_nopcl.contains("@__bloody_ghash_") && !ir_nopcl.contains("attributes #3") && !ir_nopcl.contains("@__bloody_has_pclmul")
 
     for f in ["-crypto", "+nocrypto", "+crypto,-crypto", "-sse", "-sse2", "-sse,+sse", "-sse,+sse2", "-sse2,+sse2", "-sse2,+sse4.1", "+general-regs-only,+sse2", "-sse2,+aes", "-aes,-pclmul", "+aes,-aes,+pclmul,-pclmul"] {
         let u = ir_probe_unit(aes_gcm_probe_wire("x86_64-unknown-linux-gnu"), [])?
         u.simd_isa = .X86Avx2
         u.target_attrs = TargetCpuAttrs { cpu: "", features: f.clone() }
         let ir = emit_fn_unit(u)?
-        assert !ir.contains("@__blood_aes_ctr_") && !ir.contains("@__blood_ghash_") && !ir.contains("attributes #3") && !ir.contains("attributes #4")
+        assert !ir.contains("@__bloody_aes_ctr_") && !ir.contains("@__bloody_ghash_") && !ir.contains("attributes #3") && !ir.contains("attributes #4")
         assert std.text.count(ir, "= or i1 false, false") == 2
     }
     for f in ["-aes,+aes,-pclmul,+pclmul", "-crypto,+crypto", "-sse2,+sse2,+aes,+pclmul"] {
@@ -508,34 +508,34 @@ test "aes_gcm honours disabled CPU crypto and SIMD features" {
         u.simd_isa = .X86Avx2
         u.target_attrs = TargetCpuAttrs { cpu: "", features: f.clone() }
         let ir = emit_fn_unit(u)?
-        assert ir.contains("@__blood_aes_ctr_x86") && ir.contains("@__blood_ghash_x86") && ir.contains("attributes #3") && ir.contains("attributes #4")
+        assert ir.contains("@__bloody_aes_ctr_x86") && ir.contains("@__bloody_ghash_x86") && ir.contains("attributes #3") && ir.contains("attributes #4")
     }
     for (f, want_aes) in [("-sse2,+aes,-avx,+sse2", true), ("-sse2,+aes,-sse2,+sse2", false)] {
         let u = ir_probe_unit(aes_gcm_probe_wire("x86_64-unknown-linux-gnu"), [])?
         u.simd_isa = .X86Avx2
         u.target_attrs = TargetCpuAttrs { cpu: "", features: f.clone() }
         let ir = emit_fn_unit(u)?
-        assert ir.contains("@__blood_aes_ctr_x86") == want_aes && ir.contains("attributes #4") == want_aes
-        assert !ir.contains("@__blood_ghash_") && !ir.contains("attributes #3")
+        assert ir.contains("@__bloody_aes_ctr_x86") == want_aes && ir.contains("attributes #4") == want_aes
+        assert !ir.contains("@__bloody_ghash_") && !ir.contains("attributes #3")
     }
     let u_arm_nopm = ir_probe_unit(aes_gcm_probe_wire("aarch64-unknown-linux-gnu"), [])?
     u_arm_nopm.simd_isa = .Neon
     u_arm_nopm.target_attrs = TargetCpuAttrs { cpu: "", features: "-pmull" }
     let ir_arm_nopm = emit_fn_unit(u_arm_nopm)?
-    assert ir_arm_nopm.contains("@__blood_aes_ctr_arm") && !ir_arm_nopm.contains("@__blood_ghash_")
+    assert ir_arm_nopm.contains("@__bloody_aes_ctr_arm") && !ir_arm_nopm.contains("@__bloody_ghash_")
     for keep in ["+v9a,+aes,+sve-aes", "+v9a,+aes,+sve2-aes", "-crypto,-aes,-sha2,-sha3,-sm4,+crypto", "-aes,+aes,-pmull,+pmull", "-neon,+neon,+crypto"] {
         let u = ir_probe_unit(aes_gcm_probe_wire("aarch64-unknown-linux-gnu"), [])?
         u.simd_isa = .NeonCrypto
         u.target_attrs = TargetCpuAttrs { cpu: "", features: keep.clone() }
         let ir = emit_fn_unit(u)?
-        assert ir.contains("@__blood_aes_ctr_arm") && ir.contains("@__blood_ghash_arm") && ir.contains("attributes #3")
+        assert ir.contains("@__bloody_aes_ctr_arm") && ir.contains("@__bloody_ghash_arm") && ir.contains("attributes #3")
     }
     for (cpu, want_hw) in [("cortex-a72+nocrypto", false), ("cortex-a72+crypto+nocrypto", false), ("cortex-a72+nocrypto+crypto", true)] {
         let u = ir_probe_unit(aes_gcm_probe_wire("aarch64-unknown-linux-gnu"), [])?
         u.simd_isa = .NeonCrypto
         u.target_attrs = TargetCpuAttrs { cpu: cpu.clone(), features: "" }
         let ir = emit_fn_unit(u)?
-        assert ir.contains("@__blood_aes_ctr_arm") == want_hw && ir.contains("@__blood_ghash_arm") == want_hw && ir.contains("attributes #3") == want_hw
+        assert ir.contains("@__bloody_aes_ctr_arm") == want_hw && ir.contains("@__bloody_ghash_arm") == want_hw && ir.contains("attributes #3") == want_hw
     }
     for f in ["-aes", "+noaes", "+aes,-aes", "+v9a,+sve2-aes,-aes", "+v9a -aes", "-crypto", "+nocrypto", "+crypto,-crypto", "-neon", "-neon,+neon", "-neon,+simd", "-neon,+simd,+aes", "+nosimd", "-fp-armv8", "-fp-armv8,+fp", "+nofp"] {
         for (triple, isa) in [("aarch64-apple-darwin", SimdIsa.NeonCrypto), ("aarch64-unknown-linux-gnu", .Neon), ("aarch64-pc-windows-msvc", .Neon), ("aarch64-pc-windows-msvc", .NeonCrypto)] {
@@ -543,7 +543,7 @@ test "aes_gcm honours disabled CPU crypto and SIMD features" {
             u.simd_isa = isa
             u.target_attrs = TargetCpuAttrs { cpu: "", features: f.clone() }
             let ir = emit_fn_unit(u)?
-            assert !ir.contains("@__blood_aes_ctr_") && !ir.contains("@__blood_ghash_") && !ir.contains("attributes #3") && !ir.contains("getauxval") && !ir.contains("IsProcessorFeaturePresent")
+            assert !ir.contains("@__bloody_aes_ctr_") && !ir.contains("@__bloody_ghash_") && !ir.contains("attributes #3") && !ir.contains("getauxval") && !ir.contains("IsProcessorFeaturePresent")
         }
     }
     provide { std.os.Libc } {

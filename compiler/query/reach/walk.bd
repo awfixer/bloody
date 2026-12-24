@@ -1,4 +1,4 @@
-namespace blood.query;
+namespace bloody.query;
 
 /// The ordinal ceiling and library boundary belong to the *accepted* seal,
 /// even after a selection wave advances the reader to the candidate pin.
@@ -18,7 +18,7 @@ enum ReachScope { Workspace, Default, Bare }
 @derive(Copy)
 struct ReachPrefix { members: u64 = 0, intern_len: u32 = 0 }
 
-fn ReachPrefix.contains(prefix: ReachPrefix, id: blood_core.DefId) -> bool {
+fn ReachPrefix.contains(prefix: ReachPrefix, id: bloody_core.DefId) -> bool {
     id.hi == LIBRARY_WRITER && id.lo != 0 && id.lo <= prefix.members
 }
 
@@ -28,22 +28,22 @@ fn ReachSeal.skips_roots(s: ReachSeal) -> bool {
 
 fn ReachSeal.excludes_durable(s: ReachSeal) -> bool { s.lifted || s.skips_roots() }
 
-fn ReachSeal.probe(s: ReachSeal, p: blood_core.Product) -> blood_core.Probe {
-    blood_core.Probe { product: p, domain: s.domains.at(p.phase) }
+fn ReachSeal.probe(s: ReachSeal, p: bloody_core.Product) -> bloody_core.Probe {
+    bloody_core.Probe { product: p, domain: s.domains.at(p.phase) }
 }
 
-priv fn reach_accepted_pin(owner: blood.store_v2.Session) -> CacheStamp fails { ReachMiss } {
+priv fn reach_accepted_pin(owner: bloody.store_v2.Session) -> CacheStamp fails { ReachMiss } {
     let pin = CacheStamp.of(owner)
     if owner.owner().generation.value == 0 || owner.owner() != pin.fence { fail .Miss }
     if owner.view().version(pin.fence.head) != .Some(pin.snapshot) { fail .Miss }
     pin
 }
 
-priv fn reach_check_pin(owner: blood.store_v2.Session, pin: CacheStamp) needs { std.sys.Fs } fails { ReachMiss } {
+priv fn reach_check_pin(owner: bloody.store_v2.Session, pin: CacheStamp) needs { std.sys.Fs } fails { ReachMiss } {
     if CacheStamp.of(owner) != pin || !(owner.current_on_disk() ?? false) { fail .Miss }
 }
 
-priv fn reach_check_seeds(seeds: Set<blood_core.DefId>, runtime: Set<blood_core.DefId>) fails { ReachMiss } {
+priv fn reach_check_seeds(seeds: Set<bloody_core.DefId>, runtime: Set<bloody_core.DefId>) fails { ReachMiss } {
     for id in seeds.items_view() { if runtime.contains(id) { fail .Miss } }
 }
 
@@ -83,7 +83,7 @@ priv fn reach_seal(cache: Cache, scope: ReachScope, rq: QueryRequest) -> ReachSe
     if !(scope is .Bare) {
         for pkg in rq.durable {
             let raw = rq.parameters.get_view(pkg_meta_key(pkg)) ?? fail .Miss
-            let meta = decode_answer<blood.PkgMeta>(raw.view_of()) ?? fail .Miss
+            let meta = decode_answer<bloody.PkgMeta>(raw.view_of()) ?? fail .Miss
             if !(meta.trust is .Std) { fail .Miss }
             let _ = seal.durable.insert(pkg.clone())
         }
@@ -92,13 +92,13 @@ priv fn reach_seal(cache: Cache, scope: ReachScope, rq: QueryRequest) -> ReachSe
     seal
 }
 
-priv fn reach_seal_digest(cache: Cache) -> blood_core.ContentDigest fails { ReachMiss } {
+priv fn reach_seal_digest(cache: Cache) -> bloody_core.ContentDigest fails { ReachMiss } {
     let parent = cache.parent ?? fail .Miss
-    blood_core.digest("b2.query.reach.ws-seal.v1", blood_core.packed(parent))
+    bloody_core.digest("b2.query.reach.ws-seal.v1", bloody_core.packed(parent))
 }
 
 /// A certified prefix covers every durable entry, and only durable entries.
-priv fn ReachSeal.certifies(s: ReachSeal, entries: [blood_core.DefEntry]) -> bool {
+priv fn ReachSeal.certifies(s: ReachSeal, entries: [bloody_core.DefEntry]) -> bool {
     if !s.lifted || s.prefix.members == 0 { return false }
     for e in entries {
         let durable = s.durable.contains(e.name.pkg)
@@ -111,35 +111,35 @@ priv fn ReachSeal.certifies(s: ReachSeal, entries: [blood_core.DefEntry]) -> boo
 /// content lookups, with no copy of the strings in either snapshot.
 struct ReachMembers {
     pin: CacheStamp
-    rows: [blood_core.DefEntry]
-    by_id: Map<blood_core.DefId, u64>
+    rows: [bloody_core.DefEntry]
+    by_id: Map<bloody_core.DefId, u64>
 }
 
-fn ReachMembers.index(pin: CacheStamp, rows: [blood_core.DefEntry]) -> ReachMembers {
-    let by_id = Map.with_capacity<blood_core.DefId, u64>(rows.len())
+fn ReachMembers.index(pin: CacheStamp, rows: [bloody_core.DefEntry]) -> ReachMembers {
+    let by_id = Map.with_capacity<bloody_core.DefId, u64>(rows.len())
     for i in 0..rows.len() { by_id.insert(rows[i].id, i) }
     ReachMembers { pin, rows, by_id }
 }
 
 /// Keep the index across cache reads. The entry itself stays in the catalog.
 @inline
-fn ReachMembers.find(m: ReachMembers, id: blood_core.DefId) -> u64 fails { ReachMiss } {
+fn ReachMembers.find(m: ReachMembers, id: bloody_core.DefId) -> u64 fails { ReachMiss } {
     m.by_id.get_cloned(id) ?? fail .Miss
 }
 
-fn ReachMembers.durable(m: ReachMembers, seal: ReachSeal, id: blood_core.DefId) -> bool fails { ReachMiss } {
+fn ReachMembers.durable(m: ReachMembers, seal: ReachSeal, id: bloody_core.DefId) -> bool fails { ReachMiss } {
     let row = m.find(id)?
     seal.durable.contains(m.rows[row].name.pkg)
 }
 
-fn ReachMembers.local_row(m: ReachMembers, seal: ReachSeal, id: blood_core.DefId) -> u64 fails { ReachMiss } {
+fn ReachMembers.local_row(m: ReachMembers, seal: ReachSeal, id: bloody_core.DefId) -> u64 fails { ReachMiss } {
     let at = m.find(id)?
     if seal.durable.contains(m.rows[at].name.pkg) { fail .Miss }
     at
 }
 
 /// A seed can exist on only one side of a rename or deletion.
-fn ReachMembers.check_local(m: ReachMembers, seal: ReachSeal, ids: Set<blood_core.DefId>) fails { ReachMiss } {
+fn ReachMembers.check_local(m: ReachMembers, seal: ReachSeal, ids: Set<bloody_core.DefId>) fails { ReachMiss } {
     if !seal.excludes_durable() { return }
     for id in ids.items_view() {
         let row = m.find(id) ?? continue
@@ -148,8 +148,8 @@ fn ReachMembers.check_local(m: ReachMembers, seal: ReachSeal, ids: Set<blood_cor
 }
 
 priv fn reach_snapshot(
-    mut owner: blood.store_v2.Session, seal: ReachSeal, pin: CacheStamp
-) -> blood_core.SnapshotView needs { std.sys.Fs } fails { ReachMiss } {
+    mut owner: bloody.store_v2.Session, seal: ReachSeal, pin: CacheStamp
+) -> bloody_core.SnapshotView needs { std.sys.Fs } fails { ReachMiss } {
     let snap = pin_delta(mut owner, .Some(seal.pin.fence.head)) ?? fail .Miss
     if snap.fence != pin.fence || !(snap.delta is .Changes { base, .. } && base == seal.pin.fence.head) { fail .Miss }
     snap
@@ -158,8 +158,8 @@ priv fn reach_snapshot(
 /// The selection and the durable-root proof both need actual dependency
 /// traces. A replayed product alone supplies no planner row.
 priv fn reach_wave(
-    mut cache: Cache, mut owner: blood.store_v2.Session, rq: QueryRequest,
-    index: IndexKind, move roots: Vec<blood_core.Product>, move snap: blood_core.SnapshotView
+    mut cache: Cache, mut owner: bloody.store_v2.Session, rq: QueryRequest,
+    index: IndexKind, move roots: Vec<bloody_core.Product>, move snap: bloody_core.SnapshotView
 ) -> Wave needs { std.sys.Fs } fails { ReachMiss } {
     let request = QueryRequest {
         scope: .Roots(move roots), index, mode: .Incremental, durable: [], proofs: .None,
@@ -180,7 +180,7 @@ priv fn reach_checks(cache: Cache, start: u64, fallback: u64) -> u64 {
 priv enum ReachPhase { Eager, Deferred, Ignored, Unsupported }
 
 @inline
-priv fn reach_phase(phase: blood_core.Phase) -> ReachPhase {
+priv fn reach_phase(phase: bloody_core.Phase) -> ReachPhase {
     match phase {
         .Check | .Contract | .Expand => .Eager
         .Access | .Instance | .Bake | .Behavior | .Emit => .Deferred
@@ -189,18 +189,18 @@ priv fn reach_phase(phase: blood_core.Phase) -> ReachPhase {
     }
 }
 
-priv fn reach_ordinal(mut cache: Cache, p: blood_core.Product, ceiling: u32) -> u32 needs { std.sys.Fs } fails { ReachMiss } {
+priv fn reach_ordinal(mut cache: Cache, p: bloody_core.Product, ceiling: u32) -> u32 needs { std.sys.Fs } fails { ReachMiss } {
     let ord = cache.ordinals.find(task_subject(p.subject, p.specialization)) ?? fail .Miss
     if ord == 0 || ord > ceiling { fail .Miss }
     ord
 }
 
 @inline
-priv fn reach_task(ord: u32, phase: blood_core.Phase) -> u64 {
+priv fn reach_task(ord: u32, phase: bloody_core.Phase) -> u64 {
     (ord.to_u64() << 4) | phase_code(phase)
 }
 
-priv fn reach_slot(mut cache: Cache, probe: blood_core.Probe) -> (u64, u64) needs { std.sys.Fs } fails { ReachMiss } {
+priv fn reach_slot(mut cache: Cache, probe: bloody_core.Probe) -> (u64, u64) needs { std.sys.Fs } fails { ReachMiss } {
     let slot = read_memo_slot(mut cache, probe) ?? fail .Miss
     slot ?? fail .Miss
 }
@@ -298,7 +298,7 @@ priv fn reach_collect_ord_readers(
 }
 
 priv fn reach_member_readers(
-    mut cache: Cache, seal: ReachSeal, id: blood_core.DefId, mut out: Vec<u64>
+    mut cache: Cache, seal: ReachSeal, id: bloody_core.DefId, mut out: Vec<u64>
 ) needs { std.sys.Fs } fails { ReachMiss } {
     let ord = cache.ordinals.find(task_subject(.Member(id), .None)) ?? fail .Miss
     reach_collect_ord_readers(mut cache, ord, seal, mut out)?
@@ -367,7 +367,7 @@ priv fn reach_task_live_from_check(
     false
 }
 
-priv fn reach_provider_kind(phase: blood_core.Phase, key: blood_core.OutputKey) -> Option<(blood_core.DefId, CachedReachKind)> {
+priv fn reach_provider_kind(phase: bloody_core.Phase, key: bloody_core.OutputKey) -> Option<(bloody_core.DefId, CachedReachKind)> {
     let dep = QuerySession.member_id(key.provider)?
     if phase is .Check && key.facet is .Effects | .TypedCore { .Some((dep, .Contract)) }
     else if phase is .Expand | .Behavior { .Some((dep, .Derive)) }
@@ -375,34 +375,34 @@ priv fn reach_provider_kind(phase: blood_core.Phase, key: blood_core.OutputKey) 
     else { .None }
 }
 
-priv fn reach_output_edges(out: blood_core.Output, mut out_edges: Vec<(blood_core.DefId, CachedReachKind)>) fails { ReachMiss } {
+priv fn reach_output_edges(out: bloody_core.Output, mut out_edges: Vec<(bloody_core.DefId, CachedReachKind)>) fails { ReachMiss } {
     let .Ready(raw) = out.answer else { return }
     if out.facet is .TypedCore {
-        let core = blood_core.unpacked_within<CheckCore>(raw, QUERY_UNPACK_LIMIT) ?? fail .Miss
+        let core = bloody_core.unpacked_within<CheckCore>(raw, QUERY_UNPACK_LIMIT) ?? fail .Miss
         if core.types is .Checked { slot_lineages, .. } {
             for slot in slot_lineages {
                 if slot is .Some(lin) { out_edges.push((as_id(lin), .Transitive)) }
             }
         }
     } else if out.facet is .Generated {
-        let body = blood_core.unpacked_within<blood_core.DefContent>(raw, QUERY_UNPACK_LIMIT) ?? fail .Miss
+        let body = bloody_core.unpacked_within<bloody_core.DefContent>(raw, QUERY_UNPACK_LIMIT) ?? fail .Miss
         for dep in body.slots { out_edges.push((dep, .Derive)) }
     } else if out.facet is .Calls {
-        let calls = blood_core.unpacked_within<Vec<UnitCall>>(raw, QUERY_UNPACK_LIMIT) ?? fail .Miss
+        let calls = bloody_core.unpacked_within<Vec<UnitCall>>(raw, QUERY_UNPACK_LIMIT) ?? fail .Miss
         for call in calls { out_edges.push((call.key.id, .Transitive)) }
     }
 }
 
-priv fn reach_output_evidence(rows: [blood_core.Output]) -> Vec<(blood_core.DefId, CachedReachKind)> fails { ReachMiss } {
-    let out: Vec<(blood_core.DefId, CachedReachKind)> = []
+priv fn reach_output_evidence(rows: [bloody_core.Output]) -> Vec<(bloody_core.DefId, CachedReachKind)> fails { ReachMiss } {
+    let out: Vec<(bloody_core.DefId, CachedReachKind)> = []
     for row in rows { reach_output_edges(row, mut out)? }
     out
 }
 
 priv fn reach_providers(
-    phase: blood_core.Phase, peers: [blood_core.OutputKey], reads: [blood_core.Read]
-) -> Vec<(blood_core.DefId, CachedReachKind)> {
-    let out: Vec<(blood_core.DefId, CachedReachKind)> = []
+    phase: bloody_core.Phase, peers: [bloody_core.OutputKey], reads: [bloody_core.Read]
+) -> Vec<(bloody_core.DefId, CachedReachKind)> {
+    let out: Vec<(bloody_core.DefId, CachedReachKind)> = []
     for peer in peers {
         if reach_provider_kind(phase, peer) is .Some(pair) { out.push(pair) }
     }
@@ -418,13 +418,13 @@ priv enum ReachProjection { Reader, Project }
 /// A project graph needs a complete memo. Reverse readers use only the
 /// observations and facets present at their exact probe.
 priv fn reach_cached_product(
-    mut cache: Cache, seal: ReachSeal, product: blood_core.Product, projection: ReachProjection
+    mut cache: Cache, seal: ReachSeal, product: bloody_core.Product, projection: ReachProjection
 ) -> (CachedProductEvidence, DecodedDependencies) needs { std.sys.Fs } fails { ReachMiss } {
     let saved = read_memo(mut cache, seal.probe(product)) ?? fail .Miss
     let memo = saved ?? fail .Miss
     if projection is .Project && !reach_complete(memo) { fail .Miss }
     let deps = decode_dependencies(mut cache, memo) ?? fail .Miss
-    let evidence: Vec<(blood_core.DefId, CachedReachKind)> = []
+    let evidence: Vec<(bloody_core.DefId, CachedReachKind)> = []
     for o in memo.outputs {
         if !(o.facet is .TypedCore | .Generated | .Calls) { continue }
         let out = read_blob(mut cache, output_key(product, o.facet), o.blob) ?? fail .Miss
@@ -436,8 +436,8 @@ priv fn reach_cached_product(
 
 priv enum ReachTask {
     Ignored
-    Eager { caller: blood_core.DefId, row: CachedProductEvidence }
-    Deferred { caller: blood_core.DefId, row: CachedProductEvidence }
+    Eager { caller: bloody_core.DefId, row: CachedProductEvidence }
+    Deferred { caller: bloody_core.DefId, row: CachedProductEvidence }
 }
 
 /// Decode a task once across both pins. Keep provider and output edges
@@ -463,28 +463,28 @@ priv fn reach_inspect_task(
     }
 }
 
-struct ReachSlots { callers: Map<blood_core.DefId, Vec<blood_core.DefId>> = Map.new() }
+struct ReachSlots { callers: Map<bloody_core.DefId, Vec<bloody_core.DefId>> = Map.new() }
 
-fn ReachSlots.add(mut slots: ReachSlots, caller: blood_core.DefId, targets: [blood_core.DefId]) {
+fn ReachSlots.add(mut slots: ReachSlots, caller: bloody_core.DefId, targets: [bloody_core.DefId]) {
     for dep in targets {
-        if dep != caller { slots.callers.push_entry<blood_core.DefId, blood_core.DefId>(dep, caller) }
+        if dep != caller { slots.callers.push_entry<bloody_core.DefId, bloody_core.DefId>(dep, caller) }
     }
 }
 
 /// Project ordinary evidence straight into each planner's edge type. Only
 /// the paired walk can also emit candidate changes and prelude shadows.
 trait ReachEdge {
-    fn evidence(caller: blood_core.DefId, dependency: blood_core.DefId, kind: CachedReachKind) -> Self from {}
+    fn evidence(caller: bloody_core.DefId, dependency: bloody_core.DefId, kind: CachedReachKind) -> Self from {}
 }
 
 impl ReachEdge for CachedReachEdge {
-    fn evidence(caller: blood_core.DefId, dependency: blood_core.DefId, kind: CachedReachKind) -> Self {
+    fn evidence(caller: bloody_core.DefId, dependency: bloody_core.DefId, kind: CachedReachKind) -> Self {
         CachedReachEdge { caller, dependency, kind }
     }
 }
 
 impl ReachEdge for CachedDirtyEdge {
-    fn evidence(caller: blood_core.DefId, dependency: blood_core.DefId, kind: CachedReachKind) -> Self {
+    fn evidence(caller: bloody_core.DefId, dependency: bloody_core.DefId, kind: CachedReachKind) -> Self {
         CachedDirtyEdge { caller, dependency, kind: .Evidence(kind) }
     }
 }
@@ -492,19 +492,19 @@ impl ReachEdge for CachedDirtyEdge {
 /// `visited` is also the FIFO: Set preserves insertion order. The strongest
 /// eager evidence is local to the current dependency.
 struct ReachWalk<E> {
-    visited: Set<blood_core.DefId>
-    strongest: Map<blood_core.DefId, CachedReachKind> = Map.new()
+    visited: Set<bloody_core.DefId>
+    strongest: Map<bloody_core.DefId, CachedReachKind> = Map.new()
     edges: Vec<E> = []
 }
 
 @inline
-priv fn ReachWalk.covers<E>(w: ReachWalk<E>, caller: blood_core.DefId, kind: CachedReachKind) -> bool {
+priv fn ReachWalk.covers<E>(w: ReachWalk<E>, caller: bloody_core.DefId, kind: CachedReachKind) -> bool {
     w.strongest.get_cloned(caller) is .Some(old) && old.cmp(kind) is .Greater | .Equal
 }
 
 @inline
 fn ReachWalk.follow<E: ReachEdge>(
-    mut w: ReachWalk<E>, caller: blood_core.DefId, dep: blood_core.DefId, kind: CachedReachKind
+    mut w: ReachWalk<E>, caller: bloody_core.DefId, dep: bloody_core.DefId, kind: CachedReachKind
 ) {
     w.edges.push(ReachEdge.evidence(caller, dep, kind))
     if !w.covers(caller, kind) { w.strongest.insert(caller, kind) }
@@ -513,7 +513,7 @@ fn ReachWalk.follow<E: ReachEdge>(
 
 priv enum ReachPass { Clean, Before, After(ReachOverlay) }
 
-priv fn ReachPass.replaced(pass: ReachPass, caller: blood_core.DefId, p: blood_core.Product) -> bool {
+priv fn ReachPass.replaced(pass: ReachPass, caller: bloody_core.DefId, p: bloody_core.Product) -> bool {
     pass is .After(now) && (now.wave.produced.contains(p) || now.changes.removed.contains(caller))
 }
 
@@ -521,7 +521,7 @@ priv fn ReachPass.includes_providers(pass: ReachPass) -> bool {
     !(pass is .After(now) && now.wave.coverage is .Gaps)
 }
 
-priv fn reach_follow_slots<E: ReachEdge>(pass: ReachPass, slots: ReachSlots, dep: blood_core.DefId, mut walk: ReachWalk<E>) {
+priv fn reach_follow_slots<E: ReachEdge>(pass: ReachPass, slots: ReachSlots, dep: bloody_core.DefId, mut walk: ReachWalk<E>) {
     if slots.callers.get_view(dep) is .Some(callers) {
         for caller in callers.view_of() {
             if pass is .After(now) && (now.changes.removed.contains(caller) || now.changes.modified.contains(caller)) {
@@ -539,8 +539,8 @@ priv fn reach_follow_slots<E: ReachEdge>(pass: ReachPass, slots: ReachSlots, dep
 priv enum ReachProof { Verified, Unverified }
 
 priv fn reach_follow_edges<E: ReachEdge>(
-    edges: [(blood_core.DefId, CachedReachKind)], proof: ReachProof,
-    caller: blood_core.DefId, dep: blood_core.DefId, mut walk: ReachWalk<E>
+    edges: [(bloody_core.DefId, CachedReachKind)], proof: ReachProof,
+    caller: bloody_core.DefId, dep: bloody_core.DefId, mut walk: ReachWalk<E>
 ) fails { ReachMiss } {
     for (target, kind) in edges {
         if target != dep { continue }
@@ -550,7 +550,7 @@ priv fn reach_follow_edges<E: ReachEdge>(
 }
 
 priv fn reach_adds_edge<E>(
-    walk: ReachWalk<E>, caller: blood_core.DefId, dep: blood_core.DefId, edges: [(blood_core.DefId, CachedReachKind)]
+    walk: ReachWalk<E>, caller: bloody_core.DefId, dep: bloody_core.DefId, edges: [(bloody_core.DefId, CachedReachKind)]
 ) -> bool {
     for (target, kind) in edges {
         if target == dep && !walk.covers(caller, kind) { return true }
@@ -561,7 +561,7 @@ priv fn reach_adds_edge<E>(
 /// Preserve encounter order: the clean graph projects providers first,
 /// while both sides of a dirty selection project outputs first.
 priv fn reach_follow_eager<E: ReachEdge>(
-    tasks: ReachTasks, candidates: [u64], dep: blood_core.DefId, pass: ReachPass, mut walk: ReachWalk<E>
+    tasks: ReachTasks, candidates: [u64], dep: bloody_core.DefId, pass: ReachPass, mut walk: ReachWalk<E>
 ) fails { ReachMiss } {
     for task in candidates {
         let .Some(.Eager { caller, row }) = tasks.inspected.get_view(task) else { continue }
@@ -587,7 +587,7 @@ priv fn reach_follow_eager<E: ReachEdge>(
 /// because `std_summary` can answer genesis reads outside `wave.computed`.
 priv fn reach_check_deferred<E>(
     mut cache: Cache, seal: ReachSeal, base: ReachMembers, mut tasks: ReachTasks,
-    candidates: [u64], dep: blood_core.DefId, pass: ReachPass, walk: ReachWalk<E>
+    candidates: [u64], dep: bloody_core.DefId, pass: ReachPass, walk: ReachWalk<E>
 ) needs { std.sys.Fs } fails { ReachMiss } {
     let checked = Set.new<u64>()
     for task in candidates {
@@ -603,12 +603,12 @@ priv fn reach_check_deferred<E>(
 
 priv fn reach_follow_readers<E: ReachEdge>(
     mut cache: Cache, seal: ReachSeal, base: ReachMembers, mut tasks: ReachTasks,
-    dep: blood_core.DefId, pass: ReachPass, mut walk: ReachWalk<E>
+    dep: bloody_core.DefId, pass: ReachPass, mut walk: ReachWalk<E>
 ) needs { std.sys.Fs } fails { ReachMiss } {
     let candidates: Vec<u64> = []
     reach_member_readers(mut cache, seal, dep, mut candidates)?
-    reach_readers(mut cache, .Input(blood.store_v2.member(dep, .Binding)), mut candidates)?
-    reach_readers(mut cache, .Input(blood.store_v2.member(dep, .Form)), mut candidates)?
+    reach_readers(mut cache, .Input(bloody.store_v2.member(dep, .Binding)), mut candidates)?
+    reach_readers(mut cache, .Input(bloody.store_v2.member(dep, .Form)), mut candidates)?
     for task in candidates {
         if tasks.inspected.contains(task) { continue }
         let row = reach_inspect_task(mut cache, seal, base, task)?
@@ -619,8 +619,8 @@ priv fn reach_follow_readers<E: ReachEdge>(
 }
 
 priv fn reach_clean(
-    mut owner: blood.store_v2.Session, rq: QueryRequest, entries: [blood_core.DefEntry],
-    seeds: Set<blood_core.DefId>, runtime: Set<blood_core.DefId>
+    mut owner: bloody.store_v2.Session, rq: QueryRequest, entries: [bloody_core.DefEntry],
+    seeds: Set<bloody_core.DefId>, runtime: Set<bloody_core.DefId>
 ) -> CachedReachResult needs { std.sys.Fs } fails { ReachMiss } {
     reach_check_seeds(seeds, runtime)?
     let pin = reach_accepted_pin(owner)?
@@ -631,14 +631,14 @@ priv fn reach_clean(
     let members = ReachMembers.index(pin, entries)
     members.check_local(seal, seeds)?
     let slots = ReachSlots { callers: Map.with_capacity(entries.len()) }
-    let slot_buf: Vec<blood_core.DefId> = []
+    let slot_buf: Vec<bloody_core.DefId> = []
     let warmed = false
     for e in entries {
         // The sealed prefix was bound in isolation, with no local slot targets.
         if seal.lifted && seal.prefix.contains(e.id) && seal.durable.contains(e.name.pkg) { continue }
         if !warmed {
             warmed = true
-            let _ = owner.fetch_input(pin.fence, blood.store_v2.member(e.id, .Form)) ?? fail .Miss
+            let _ = owner.fetch_input(pin.fence, bloody.store_v2.member(e.id, .Form)) ?? fail .Miss
         }
         if !fetch_def_slots_into(mut owner, pin.fence, e.id, mut slot_buf) { fail .Miss }
         slots.add(e.id, slot_buf.view_of())
@@ -671,7 +671,7 @@ priv fn reach_clean(
 /// A project-created specialization of a library member cannot be collapsed
 /// onto the member's id. Its ordinal must itself belong to the prefix.
 priv fn reach_is_prefix_product(
-    mut cache: Cache, prefix: ReachPrefix, product: blood_core.Product
+    mut cache: Cache, prefix: ReachPrefix, product: bloody_core.Product
 ) -> bool needs { std.sys.Fs } fails { ReachMiss } {
     if product.subject is .Member(id) && product.specialization is .None && prefix.contains(id) { return true }
     let ord = cache.ordinals.find(task_subject(product.subject, product.specialization)) ?? fail .Miss
@@ -680,13 +680,13 @@ priv fn reach_is_prefix_product(
     inside
 }
 
-priv struct ReachProjectRow { priv at: u64, priv children: Vec<blood_core.Product> }
+priv struct ReachProjectRow { priv at: u64, priv children: Vec<bloody_core.Product> }
 priv struct ReachProject {
     priv rows: Vec<CachedProductEvidence> = []
-    priv index: Map<blood_core.Product, ReachProjectRow> = Map.new()
+    priv index: Map<bloody_core.Product, ReachProjectRow> = Map.new()
 }
 
-priv fn reach_children(peers: [blood_core.OutputKey], reads: [blood_core.Read], mut queue: Set<blood_core.Product>) {
+priv fn reach_children(peers: [bloody_core.OutputKey], reads: [bloody_core.Read], mut queue: Set<bloody_core.Product>) {
     for peer in peers { let _ = queue.insert(peer.provider) }
     for r in reads {
         if r.selector is .Output(k) { let _ = queue.insert(k.provider) }
@@ -694,10 +694,10 @@ priv fn reach_children(peers: [blood_core.OutputKey], reads: [blood_core.Read], 
 }
 
 priv fn reach_project_before(
-    mut cache: Cache, mut base: blood.store_v2.Session, seal: ReachSeal, entries: [blood_core.DefEntry]
+    mut cache: Cache, mut base: bloody.store_v2.Session, seal: ReachSeal, entries: [bloody_core.DefEntry]
 ) -> ReachProject needs { std.sys.Fs } fails { ReachMiss } {
     let before = ReachProject {}
-    let queue = Set.new<blood_core.Product>()
+    let queue = Set.new<bloody_core.Product>()
     for e in entries {
         if e.id.hi != LIBRARY_WRITER { let _ = queue.insert(member_product(e.id, .Check)) }
     }
@@ -707,7 +707,7 @@ priv fn reach_project_before(
         at += 1
         if reach_is_prefix_product(mut cache, seal.prefix, p)? { continue }
         let (row, deps) = reach_cached_product(mut cache, seal, p, .Project)?
-        let children = Set.new<blood_core.Product>()
+        let children = Set.new<bloody_core.Product>()
         reach_children(deps.peers, deps.reads, mut children)
         for k in deps.inputs {
             if !(k.kind is .Candidates) { continue }
@@ -727,7 +727,7 @@ enum ReachCoverage { Complete, Gaps }
 /// Only fresh products carry planner rows. Keep the original set of
 /// computed products for replay validation, then narrow the trace in place.
 priv fn reach_trace(
-    mut wave: Wave, mut owner: blood.store_v2.Session, computed: [blood_core.Product], coverage: ReachCoverage
+    mut wave: Wave, mut owner: bloody.store_v2.Session, computed: [bloody_core.Product], coverage: ReachCoverage
 ) -> Option<PlannerTrace> needs { std.sys.Fs } fails { ReachMiss } {
     for p in computed {
         if !wave.produced.contains(p) { let _ = wave.computed.remove(p) }
@@ -739,8 +739,8 @@ priv fn reach_trace(
 }
 
 priv fn reach_project_fresh(
-    p: blood_core.Product, pin: CacheStamp, seal: ReachSeal, wave: Wave,
-    trace: Option<PlannerTrace>, mut queue: Set<blood_core.Product>
+    p: bloody_core.Product, pin: CacheStamp, seal: ReachSeal, wave: Wave,
+    trace: Option<PlannerTrace>, mut queue: Set<bloody_core.Product>
 ) -> CachedProductEvidence fails { ReachMiss } {
     let rows = wave.computed.get_view(p) ?? fail .Miss
     let row = CachedProductEvidence { product: p, evidence: reach_output_evidence(rows.view_of())? }
@@ -756,10 +756,10 @@ priv fn reach_project_fresh(
 }
 
 priv fn reach_project_after(
-    mut cache: Cache, mut owner: blood.store_v2.Session, seal: ReachSeal, pin: CacheStamp,
+    mut cache: Cache, mut owner: bloody.store_v2.Session, seal: ReachSeal, pin: CacheStamp,
     before: ReachProject, mut wave: Wave
 ) -> Vec<CachedProductEvidence> needs { std.sys.Fs } fails { ReachMiss } {
-    let queue = Set.with_capacity<blood_core.Product>(wave.computed.len())
+    let queue = Set.with_capacity<bloody_core.Product>(wave.computed.len())
     for p in wave.computed.keys_view() {
         let inside = reach_is_prefix_product(mut cache, seal.prefix, p)?
         if wave.produced.contains(p) {
@@ -791,9 +791,9 @@ priv fn reach_project_after(
 }
 
 priv fn reach_project_delta(
-    mut base: blood.store_v2.Session, mut owner: blood.store_v2.Session, rq: QueryRequest,
-    base_entries: [blood_core.DefEntry], now_entries: [blood_core.DefEntry],
-    seeds: Set<blood_core.DefId>, runtime: Set<blood_core.DefId>
+    mut base: bloody.store_v2.Session, mut owner: bloody.store_v2.Session, rq: QueryRequest,
+    base_entries: [bloody_core.DefEntry], now_entries: [bloody_core.DefEntry],
+    seeds: Set<bloody_core.DefId>, runtime: Set<bloody_core.DefId>
 ) -> CachedReachDelta needs { std.sys.Fs } fails { ReachMiss } {
     if rq.mode is .Cold || rq.cache_dir == "" || rq.upstream is .None { fail .Miss }
     for id in runtime.items_view() { if id.hi != LIBRARY_WRITER { fail .Miss } }

@@ -26,7 +26,7 @@ unaudited too.
 
 | Check | What it does | Limits |
 | --- | --- | --- |
-| BINSEC/Rel | Looks for secret-dependent branches and memory addresses in the compiled code | Linux baseline `x86-64` (SSE2), `BLOOD_LTO=off`, hardware acceleration off, fixed public lengths |
+| BINSEC/Rel | Looks for secret-dependent branches and memory addresses in the compiled code | Linux baseline `x86-64` (SSE2), `BDC_LTO=off`, hardware acceleration off, fixed public lengths |
 | `ctgrind` | Runs the code under Valgrind with secrets marked | Linux `x86-64`, only the inputs it runs; `arm64` gets a static `udiv`/`sdiv` check |
 | Wycheproof | Compares results with known test vectors | Skips cases with unsupported parameters |
 

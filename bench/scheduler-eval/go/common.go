@@ -1,5 +1,5 @@
 // Shared kernel of the Go rivals: the mixing step, the checksum fold, the clocks and the
-// nearest-rank percentile, identical to the Blood, Rust and C copies.
+// nearest-rank percentile, identical to the Bloody, Rust and C copies.
 package main
 
 import (

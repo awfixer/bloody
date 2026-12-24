@@ -1,4 +1,4 @@
-/// Deterministic hermetic unit and integration tests for `bdev ab`, ported from `tools/blood-ab-test.sh`.
+/// Deterministic hermetic unit and integration tests for `bdev ab`, ported from `tools/bdc-ab-test.sh`.
 namespace bdev;
 
 priv fn ab_test_write_exec(path: str, content: str) -> bool needs { std.sys.Fs } {
@@ -75,7 +75,7 @@ priv fn ab_mock_sh() -> str {
         "  fi",
         "done",
         "if [ \"$${MOCK_TOUCH_MARKERS:-0}\" = \"1\" ]; then",
-        "  for d in \"$${HOME:-}\" \"$${XDG_CACHE_HOME:-}\" \"$${BLOOD_CACHE_DIR:-}\" \"$${BLOOD_OBJ_CACHE:-}\" \"$$db_val\"; do",
+        "  for d in \"$${HOME:-}\" \"$${XDG_CACHE_HOME:-}\" \"$${BDC_CACHE_DIR:-}\" \"$${BDC_OBJ_CACHE:-}\" \"$$db_val\"; do",
         "    if [ -n \"$$d\" ] && [ -d \"$$d\" ]; then",
         "      printf 'x' > \"$$d/.marker-$$side\"",
         "    fi",
@@ -89,8 +89,8 @@ priv fn ab_mock_sh() -> str {
         "  cwd=$$(pwd -P)",
         "  printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \\",
         "    \"$$side\" \"$$idx\" \"$$cwd\" \"$$argv_joined\" \"$$db_val\" \\",
-        "    \"$${HOME:-}\" \"$${XDG_CACHE_HOME:-}\" \"$${BLOOD_CACHE_DIR:-}\" \"$${BLOOD_OBJ_CACHE:-}\" \\",
-        "    \"$${BLOOD_STD_STORE-__UNSET__}\" \"$${BLOOD_DB-__UNSET__}\" \"$${BLOOD_CALLS:-}\" >> \"$$MOCK_LOG\"",
+        "    \"$${HOME:-}\" \"$${XDG_CACHE_HOME:-}\" \"$${BDC_CACHE_DIR:-}\" \"$${BDC_OBJ_CACHE:-}\" \\",
+        "    \"$${BDC_STD_STORE-__UNSET__}\" \"$${BDC_DB-__UNSET__}\" \"$${BDC_CALLS:-}\" >> \"$$MOCK_LOG\"",
         "fi",
         "mode=$${MOCK_MODE:-normal}",
         "if [ \"$$mode\" = \"fail_cand_second\" ] && [ \"$$side\" = \"cand\" ] && [ \"$$idx\" -eq 1 ]; then",
@@ -158,9 +158,9 @@ test "ab_parse_args handles defaults, flags, --help, and usage errors" {
             assert opts.json
             assert opts.base_bin == "b0"
             assert opts.cand_bin == "b1"
-            assert opts.blood_args.len() == 5u64
-            assert opts.blood_args[0u64] == "check"
-            assert opts.blood_args[4u64] == "inner"
+            assert opts.bloody_args.len() == 5u64
+            assert opts.bloody_args[0u64] == "check"
+            assert opts.bloody_args[4u64] == "inner"
         },
         _ => assert false,
     }
@@ -186,30 +186,30 @@ test "ab_has_flag_before_sep and ab_plan_env preserve isolation semantics" {
     let base: Vec<str> = [
         "HOME=/stale/home",
         "XDG_CACHE_HOME=/stale/xdg",
-        "BLOOD_CACHE_DIR=/stale/cache",
-        "BLOOD_OBJ_CACHE=/stale/obj",
-        "BLOOD_STD_STORE=/stale/std",
-        "BLOOD_DB=/stale/db",
-        "BLOOD_CALLS=/stale/calls",
+        "BDC_CACHE_DIR=/stale/cache",
+        "BDC_OBJ_CACHE=/stale/obj",
+        "BDC_STD_STORE=/stale/std",
+        "BDC_DB=/stale/db",
+        "BDC_CALLS=/stale/calls",
     ]
     let iso: Vec<str> = ab_plan_env(base.view_of(), "/tmp/t1", true, false, true, std.path.PathFlavor.Posix, EnvCase.Sensitive)
     assert ab_test_env_val(iso.view_of(), "HOME") == .Some("/tmp/t1/home")
     assert ab_test_env_val(iso.view_of(), "XDG_CACHE_HOME") == .Some("/tmp/t1/xdg-cache")
-    assert ab_test_env_val(iso.view_of(), "BLOOD_CACHE_DIR") == .Some("/tmp/t1/blood-cache")
-    assert ab_test_env_val(iso.view_of(), "BLOOD_OBJ_CACHE") == .Some("/tmp/t1/obj-cache")
-    assert ab_test_env_val(iso.view_of(), "BLOOD_STD_STORE") == .Some("/stale/std")
-    assert ab_test_env_val(iso.view_of(), "BLOOD_DB") is .None
-    assert ab_test_env_val(iso.view_of(), "BLOOD_CALLS") == .Some("off")
+    assert ab_test_env_val(iso.view_of(), "BDC_CACHE_DIR") == .Some("/tmp/t1/bdc-cache")
+    assert ab_test_env_val(iso.view_of(), "BDC_OBJ_CACHE") == .Some("/tmp/t1/obj-cache")
+    assert ab_test_env_val(iso.view_of(), "BDC_STD_STORE") == .Some("/stale/std")
+    assert ab_test_env_val(iso.view_of(), "BDC_DB") is .None
+    assert ab_test_env_val(iso.view_of(), "BDC_CALLS") == .Some("off")
 
     let keep: Vec<str> = ab_plan_env(base.view_of(), "/tmp/t2", false, true, false, std.path.PathFlavor.Posix, EnvCase.Sensitive)
-    assert ab_test_env_val(keep.view_of(), "BLOOD_OBJ_CACHE") == .Some("/stale/obj")
-    assert ab_test_env_val(keep.view_of(), "BLOOD_STD_STORE") == .Some("0")
-    assert ab_test_env_val(keep.view_of(), "BLOOD_DB") == .Some("/stale/db")
+    assert ab_test_env_val(keep.view_of(), "BDC_OBJ_CACHE") == .Some("/stale/obj")
+    assert ab_test_env_val(keep.view_of(), "BDC_STD_STORE") == .Some("0")
+    assert ab_test_env_val(keep.view_of(), "BDC_DB") == .Some("/stale/db")
 
     let no_obj_base: Vec<str> = ["HOME=/orig/home"]
     let fallback: Vec<str> = ab_plan_env(no_obj_base.view_of(), "/tmp/t3", false, false, true, std.path.PathFlavor.Posix, EnvCase.Sensitive)
     assert ab_test_env_val(fallback.view_of(), "HOME") == .Some("/tmp/t3/home")
-    assert ab_test_env_val(fallback.view_of(), "BLOOD_OBJ_CACHE") == .Some("/orig/home/.cache/blood/objs")
+    assert ab_test_env_val(fallback.view_of(), "BDC_OBJ_CACHE") == .Some("/orig/home/.cache/bloody/objs")
 }
 
 test "ab loadavg warning threshold, delta_pct, as_number, and tail helpers" {
@@ -292,11 +292,11 @@ test "bdev ab end-to-end: interleaving, isolation, cleanup, flags, failures, JSO
         let env1: Vec<str> = ab_test_base_env([
             "HOME=${stale}/home",
             "XDG_CACHE_HOME=${stale}/xdg",
-            "BLOOD_CACHE_DIR=${stale}/cache",
-            "BLOOD_OBJ_CACHE=${stale}/obj",
-            "BLOOD_STD_STORE=${stale}/std",
-            "BLOOD_DB=${stale}/db",
-            "BLOOD_CALLS=${stale}/calls.jsonl",
+            "BDC_CACHE_DIR=${stale}/cache",
+            "BDC_OBJ_CACHE=${stale}/obj",
+            "BDC_STD_STORE=${stale}/std",
+            "BDC_DB=${stale}/db",
+            "BDC_CALLS=${stale}/calls.jsonl",
             "MOCK_LOG=${log1}",
             "MOCK_TOUCH_MARKERS=1",
         ])
@@ -306,7 +306,7 @@ test "bdev ab end-to-end: interleaving, isolation, cleanup, flags, failures, JSO
         ], env1.view_of())
         assert r1.code == 0u8
         let rep1: std.json.Value = std.json.Value.parse(r1.out)?
-        assert jstr_is(jget(rep1, "schema"), "blood-ab.v1")
+        assert jstr_is(jget(rep1, "schema"), "bdc-ab.v1")
         assert jnum(jget(rep1, "rounds")) == .Some(3.0)
         assert br_is_true(jget(rep1, "injected_db"))
         assert br_is_true(jget(rep1, "injected_self_profile_json"))
@@ -387,8 +387,8 @@ test "bdev ab end-to-end: interleaving, isolation, cleanup, flags, failures, JSO
         let log2: str = "${work}/log2.tsv"
         let env2: Vec<str> = ab_test_base_env([
             "HOME=${stale}/home",
-            "BLOOD_STD_STORE=${stale}/std",
-            "BLOOD_OBJ_CACHE=${stale}/obj",
+            "BDC_STD_STORE=${stale}/std",
+            "BDC_OBJ_CACHE=${stale}/obj",
             "MOCK_LOG=${log2}",
         ])
         let r2: BenchRun = ab_execute([
@@ -405,7 +405,7 @@ test "bdev ab end-to-end: interleaving, isolation, cleanup, flags, failures, JSO
         assert l2_cols[8u64] == "${stale}/obj"
         assert l2_cols[9u64] == "0"
 
-        // --no-isolate-obj-cache with BLOOD_OBJ_CACHE unset preserves original HOME/.cache/blood/objs.
+        // --no-isolate-obj-cache with BDC_OBJ_CACHE unset preserves original HOME/.cache/bloody/objs.
         let log3: str = "${work}/log3.tsv"
         let env3: Vec<str> = ab_test_base_env(["HOME=${stale}/home", "MOCK_LOG=${log3}"])
         let r3: BenchRun = ab_execute([
@@ -418,7 +418,7 @@ test "bdev ab end-to-end: interleaving, isolation, cleanup, flags, failures, JSO
         assert br_is_true(jget(rep3, "injected_self_profile_json"))
         let l3_cols: Vec<str> = std.text.split(bench_lines(match bench_read_text(log3) { .Ok(s) => s, .Err(_) => "" })[0u64], "\t")
         assert l3_cols[5u64] != "${stale}/home"
-        assert l3_cols[8u64] == "${stale}/home/.cache/blood/objs"
+        assert l3_cols[8u64] == "${stale}/home/.cache/bloody/objs"
         assert l3_cols[3u64].starts_with("--self-profile-json|")
 
         // stdout profile fallback & profile mode=off.
@@ -459,7 +459,7 @@ test "bdev ab end-to-end: interleaving, isolation, cleanup, flags, failures, JSO
         let r7: BenchRun = ab_execute(["--rounds", "2", "--top", "2", mock_base.clone(), mock_cand.clone(), "--", "check"], env_plain.view_of())
         assert r7.code == 0u8
         for needle in [
-            "blood-ab: 2 rounds (AB/BA)",
+            "bdc-ab: 2 rounds (AB/BA)",
             "(ok 2/2)",
             "base med",
             "base [min..max]",

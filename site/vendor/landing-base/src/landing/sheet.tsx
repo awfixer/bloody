@@ -5,7 +5,7 @@
  */
 
 import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { isSfxMuted, playSfx, subscribeSfx, toggleSfxMuted } from "./bloodSfx"
+import { isSfxMuted, playSfx, subscribeSfx, toggleSfxMuted } from "./bloodySfx"
 import { GROOVE_BPM } from "./grooveSynth"
 import { BGREP_LAUNCH } from "./launchMode"
 import { LIVE_TOOLS, TOOL_GROUP_LABEL, toolSpeedup } from "./toolRegistry"
@@ -39,7 +39,7 @@ export function addSheetKineticImpulse(amount: number): void {
 /* ------------------------------------------------------------------ ink and grain */
 
 /**
- * Printed, not rendered (blood-lang.org's own material): `#bs-ink` wobbles the edges of the
+ * Printed, not rendered (bloody-lang.org's own material): `#bs-ink` wobbles the edges of the
  * drop and the wordmark a pixel or two, fixed to the page, and two fixed layers of grain sit over everything,
  * specks of worn ink (multiply) and the tooth of the paper (screen). The router mounts it once,
  * around every page.
@@ -78,11 +78,11 @@ export function SheetInk() {
 const DROP_W = 316
 const DROP_H = 450.54
 const DROP_BOX = `354 297.48 ${DROP_W} ${DROP_H}`
-// blood-lang.org's drop: one solid shape, the two flanks tangent to the rounded tip and to the bulb.
+// bloody-lang.org's drop: one solid shape, the two flanks tangent to the rounded tip and to the bulb.
 const DROP_PATH = "M 494.75 307.36 A 20 20 0 0 1 529.25 307.36 L 648.24 510 A 158 158 0 1 1 375.76 510 Z"
 
-/** The Blood drop, one solid shape, its box exactly its ink. Colored by `currentColor`. */
-export function BloodDrop({ className }: { className?: string }) {
+/** The Bloody drop, one solid shape, its box exactly its ink. Colored by `currentColor`. */
+export function BloodyDrop({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox={DROP_BOX} fill="currentColor" aria-hidden="true">
       <path d={DROP_PATH} />
@@ -194,7 +194,7 @@ const stampCaps = (word: StampWord) => 0.24 + (stampWidth(word) / STAMP_H) * 1.1
  * press pushes the water out from the drop.
  */
 /** The repository, linked from the tools drawer and the footer. */
-const REPO_URL = "https://github.com/anomalyco/blood"
+const REPO_URL = "https://github.com/awfixer/bloody"
 
 // Kawaii Mode (hemoKawaiiMode.ts) marks the root `data-hemo-mode="1"`; the drawer reads it so it
 // can draw Hemo-chan's equip menu instead of the spec grid.
@@ -234,14 +234,14 @@ function HemoFace() {
 }
 
 /**
- * Whisper-subtle top-right utility: on a subpage the blood drop back to "/", then the tools
+ * Whisper-subtle top-right utility: on a subpage the bloody drop back to "/", then the tools
  * index (`tools [5]`, the count set as a quiet bracketed index, not a badge), a hairline, and the
  * sound toggle. Under the speaker sits the groove's tempo, a dot and a number that show only while the
  * arrow-key groove is playing (landing.css, html[data-groove]). The page ships one bank, the
  * reese sub, so there is nothing here to switch.
  *
  * The index opens a drawer. On the dark sheet it is a spec grid of hairline cards, each with a
- * two-line race against its rival (Blood's time over the rival's, so the shorter bar is faster).
+ * two-line race against its rival (Bloody's time over the rival's, so the shorter bar is faster).
  * In Kawaii Mode it is Hemo-chan's equip menu: a ▸ cursor, log-scale SPD bars and her line for
  * the chosen tool. Either way ↑/↓ choose, ↵ opens and esc closes, and while it is open those keys
  * belong to the drawer, not the page's charts.
@@ -316,9 +316,9 @@ function SheetCorner({ homeHref }: { homeHref?: string }) {
   const cols = many ? 3 : 2
   const fills = (cols - (LIVE_TOOLS.length % cols)) % cols
   const specGrid = (
-    <nav className="bs-tools-panel bs-d2" data-many={many ? "" : undefined} aria-label="Blood CLI tools">
+    <nav className="bs-tools-panel bs-d2" data-many={many ? "" : undefined} aria-label="Bloody CLI tools">
       <div className="bs-d2-head">
-        <b>blood cli</b>
+        <b>bloody cli</b>
         <span>{LIVE_TOOLS.length} live</span>
       </div>
       <div className="bs-d2-grid">
@@ -349,7 +349,7 @@ function SheetCorner({ homeHref }: { homeHref?: string }) {
                 aria-label={`${t.slug} takes ${s.lo === s.hi ? "" : "between "}${(100 / s.hi).toFixed(0)}${s.lo === s.hi ? "" : `–${(100 / s.lo).toFixed(0)}`}% of ${t.vs}'s time`}
                 style={{ "--b": `${timePct(s.hi)}%`, "--r": `${timePct(s.lo)}%` } as CSSProperties}
               >
-                <i className="bs-d2-blood" data-range={s.lo === s.hi ? undefined : ""} />
+                <i className="bs-d2-bloody" data-range={s.lo === s.hi ? undefined : ""} />
                 <i className="bs-d2-rival" />
               </span>
               <span className="bs-d2-spec">
@@ -385,7 +385,7 @@ function SheetCorner({ homeHref }: { homeHref?: string }) {
   const cur = LIVE_TOOLS[sel] ?? LIVE_TOOLS[0]!
   const curSpeed = SPEEDS[sel] ?? SPEEDS[0]!
   const equipMenu = (
-    <nav className="bs-tools-panel bs-k4" data-many={many ? "" : undefined} aria-label="Blood CLI tools">
+    <nav className="bs-tools-panel bs-k4" data-many={many ? "" : undefined} aria-label="Bloody CLI tools">
       <span className="bs-k4-tag" aria-hidden="true">TOOLS ♡</span>
       <span className="bs-k4-lv">{LIVE_TOOLS.length} LIVE ★</span>
       <div className="bs-k4-hint" aria-hidden="true">
@@ -446,7 +446,7 @@ function SheetCorner({ homeHref }: { homeHref?: string }) {
   return (
     <div className="bs-corner" ref={wrapRef}>
       {homeHref && (
-        <a className="bs-corner-btn bs-corner-drop" href={homeHref} aria-label="Back to Blood" title="blood-lang.org">
+        <a className="bs-corner-btn bs-corner-drop" href={homeHref} aria-label="Back to Bloody" title="bloody-lang.org">
           <svg viewBox={DROP_BOX} width={11} height={15} fill="currentColor" aria-hidden="true">
             <path d={DROP_PATH} />
           </svg>
@@ -493,7 +493,7 @@ function SheetCorner({ homeHref }: { homeHref?: string }) {
   )
 }
 
-export function BloodLockup({ stamp, href }: { stamp?: StampWord; href?: string }) {
+export function BloodyLockup({ stamp, href }: { stamp?: StampWord; href?: string }) {
   const mark = <InkWord text="BLOOD" />
   const caps = MARK_CAPS + (stamp ? stampCaps(stamp) : 0)
   const style = { "--bs-lockup-caps": caps.toFixed(3) } as CSSProperties
@@ -501,15 +501,15 @@ export function BloodLockup({ stamp, href }: { stamp?: StampWord; href?: string 
     <>
       <SheetCorner homeHref={href} />
       {href ? (
-        <a className="bs-lockup" data-linked="" href={href} aria-label="Back to Blood" title="blood-lang.org" style={style}>
-          <BloodDrop className="bs-lockup-drop" />
+        <a className="bs-lockup" data-linked="" href={href} aria-label="Back to Bloody" title="bloody-lang.org" style={style}>
+          <BloodyDrop className="bs-lockup-drop" />
           <span className="bs-lockup-mark" aria-hidden="true">{mark}</span>
           {stamp && <Stamp word={stamp} />}
         </a>
       ) : (
         <div className="bs-lockup" style={style}>
-          <BloodDrop className="bs-lockup-drop" />
-          <span className="bs-lockup-mark" role="img" aria-label="Blood">{mark}</span>
+          <BloodyDrop className="bs-lockup-drop" />
+          <span className="bs-lockup-mark" role="img" aria-label="Bloody">{mark}</span>
           {stamp && <Stamp word={stamp} />}
         </div>
       )}
@@ -521,7 +521,7 @@ export function BloodLockup({ stamp, href }: { stamp?: StampWord; href?: string 
 
 /**
  * The footer of every page: the signature, the copyright line, and under it the colophon, which
- * names the Blood module that drives the page's motion. The home page has nowhere to go back to.
+ * names the Bloody module that drives the page's motion. The home page has nowhere to go back to.
  */
 export function SheetFooter({ home: _home = false }: { home?: boolean }) {
   return (

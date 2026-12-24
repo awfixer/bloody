@@ -75,7 +75,7 @@ priv fn bf_multi_fill_wire(target: str, scalar: BirScalar, fill_bits: u64) -> Bi
 
 /// Runs the real outside judge `clang --target=<triple> -x ir -O3 -c` over `ir`.
 priv fn bf_clang_o3(cc: str, what: str, triple: str, ir: str) needs { std.os.Libc } fails { std.os.Errno, std.sys.IoError, std.sys.Nonzero } {
-    let dir = std.os.temp_dir("/tmp", "blood-buf-fill-$what")?
+    let dir = std.os.temp_dir("/tmp", "bdc-buf-fill-$what")?
     defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
     shard_test_write("$dir/$what.ll", ir)?
     let cmd = std.sys.command(cc)
@@ -275,7 +275,7 @@ test "multi-byte u16, u32 and u64 fills keep the per-item loop, emit no memset, 
 /// tiny C driver at `-O3` on the Linux host and runs it: dirty `0xAA`/`0xFF` padding bytes must still
 /// report zero, while `-0.0`, `qNaN`, `sNaN`, or any non-zero value byte must report non-zero.
 priv fn bf_clang_run_dirty_pad(cc: str, pad_ir: str) needs { std.os.Libc } fails { std.os.Errno, std.sys.IoError, std.sys.Nonzero } {
-    let dir = std.os.temp_dir("/tmp", "blood-buf-fill-padrun")?
+    let dir = std.os.temp_dir("/tmp", "bdc-buf-fill-padrun")?
     defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
     shard_test_write("$dir/pad.ll", pad_ir)?
     let driver = "#include <stdint.h>\n#include <string.h>\nextern int bf_pad_check(const void *);\nint main(void) {\n  _Alignas(8) uint8_t b[32];\n  const int vals[] = {0,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29};\n  const int nvals = (int)(sizeof(vals)/sizeof(vals[0]));\n  memset(b, 0xAA, 32);\n  for (int i = 0; i < nvals; i++) b[vals[i]] = 0;\n  if (bf_pad_check(b) != 1) return 1;\n  b[1] = 0xFF; b[7] = 0x55; b[30] = 0x80; b[31] = 0x01;\n  if (bf_pad_check(b) != 1) return 2;\n  uint64_t fbits[3] = { 0x8000000000000000ULL, 0x7ff8000000001234ULL, 0x7ff0000000000001ULL };\n  for (int i = 0; i < 3; i++) {\n    memcpy(b + 16, &fbits[i], 8);\n    if (bf_pad_check(b) != 0) return 3 + i;\n  }\n  memset(b + 16, 0, 8);\n  for (int i = 0; i < nvals; i++) {\n    b[vals[i]] = 0x02;\n    if (bf_pad_check(b) != 0) return 10 + i;\n    b[vals[i]] = 0;\n  }\n  return 0;\n}\n"

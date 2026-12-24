@@ -1,5 +1,5 @@
 /**
- * Act III of the requiem (bloodRequiem.ts): the page's own words turn into compiler liturgy.
+ * Act III of the requiem (bloodyRequiem.ts): the page's own words turn into compiler liturgy.
  *
  * Every change is a write to an existing Text node's `data`, recorded in one ledger
  * (`Map<Text, Possession>`) that holds the node's true words, so `exorcise()` can put every word

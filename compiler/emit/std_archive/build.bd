@@ -1,6 +1,6 @@
 /// Atomic publish I/O, deterministic `ar`/`libtool` packing, and compiler config resolution
 /// alongside IR preparation and archive building for `std_archive.bd`.
-namespace blood.emit;
+namespace bloody.emit;
 
 priv fn std_archive_unlink_quiet_at(dfd: std.os.DirFd, name: [u8]) needs { std.os.Libc } {
     dfd.unlink_at_bytes(name, 0i32) ?? ()
@@ -90,11 +90,11 @@ priv fn std_archive_write_atomic_at(dfd: std.os.DirFd, leaf: str, bytes: [u8], m
     std_archive_rename_tmp_at(dfd, tmp_bytes.view_of(), leaf)?
 }
 
-priv fn std_archive_copy_stream_to_fd(src_fd: std.os.Fd, dst_fd: std.os.Fd, max_bytes: u64) -> Option<blood.Hash> needs { std.os.Libc } {
+priv fn std_archive_copy_stream_to_fd(src_fd: std.os.Fd, dst_fd: std.os.Fd, max_bytes: u64) -> Option<bloody.Hash> needs { std.os.Libc } {
     std_archive_stream_fd(src_fd, dst_fd, true, max_bytes)
 }
 
-priv fn std_archive_publish_file_at(dfd: std.os.DirFd, src_path: str, mode: u32) -> (str, blood.Hash) needs { std.os.Libc } fails { EmitFault } {
+priv fn std_archive_publish_file_at(dfd: std.os.DirFd, src_path: str, mode: u32) -> (str, bloody.Hash) needs { std.os.Libc } fails { EmitFault } {
     let rflags: i32 = std.os.O_RDONLY | std.os.o_nofollow() | std.os.O_NONBLOCK | std.os.O_CLOEXEC
     let src_fd: std.os.Fd = try { std.os.open(src_path, rflags, 0u32)? } catch {
         std.os.Errno { code } => fail EmitFault.StoreIo { path: src_path.clone(), code }
@@ -106,7 +106,7 @@ priv fn std_archive_publish_file_at(dfd: std.os.DirFd, src_path: str, mode: u32)
     let write_code: Option<i32> = if digest_opt is Option.Some { Option.None } else { Option.Some(std.os.EIO) }
     std_archive_seal_tmp_at(dfd, tmp_bytes.view_of(), move dst_fd, mode, write_code, src_path)?
     let digest = digest_opt ?? fail EmitFault.StoreCorrupt { what: "std archive copy", at: 0u64 }
-    if digest == blood.zero_hash() {
+    if digest == bloody.zero_hash() {
         std_archive_unlink_quiet_at(dfd, tmp_bytes.view_of())
         fail EmitFault.StoreCorrupt { what: "zero std archive digest", at: 0u64 }
     }
@@ -190,14 +190,14 @@ priv fn std_archive_pack_a(
         lines.push(nm)
         lines.push("\n")
     }
-    try { blood.drive_core.write_file_bytes(rsp_path, lines)? } catch {
+    try { bloody.drive_core.write_file_bytes(rsp_path, lines)? } catch {
         std.os.Errno { code } => fail EmitFault.StoreIo { path: rsp_path.clone(), code }
     }
     std.os.unlink_quiet(tmp_a_path)
     let cmd = match target {
         compiler.LlvmTarget.X86_64Linux | compiler.LlvmTarget.Aarch64Linux => {
-            let ar_prog = blood.drive_core.find_host_tool_for_cc("llvm-ar", blood.drive_core.ToolKind.Llvm, cc_path)
-                ?? (blood.drive_core.find_host_tool("ar", blood.drive_core.ToolKind.Plain) ?? "ar")
+            let ar_prog = bloody.drive_core.find_host_tool_for_cc("llvm-ar", bloody.drive_core.ToolKind.Llvm, cc_path)
+                ?? (bloody.drive_core.find_host_tool("ar", bloody.drive_core.ToolKind.Plain) ?? "ar")
             let c = std.sys.command(ar_prog)
             c.cwd = members_dir
             std.sys.arg(mut c, "rcsD")
@@ -206,7 +206,7 @@ priv fn std_archive_pack_a(
             c
         }
         compiler.LlvmTarget.Aarch64MacOs => {
-            let libtool_prog = blood.drive_core.apple_xcrun_find("libtool", "/usr/bin/libtool")
+            let libtool_prog = bloody.drive_core.apple_xcrun_find("libtool", "/usr/bin/libtool")
             let c = std.sys.command(libtool_prog)
             c.cwd = members_dir
             std.sys.arg(mut c, "-static")
@@ -225,7 +225,7 @@ priv fn std_archive_pack_a(
             std.sys.IoError { path, .. } => fail EmitFault.CcSpawn { at: "std-archive", path }
         }
     }
-    let ec = blood.drive_core.exit_code(out.status)
+    let ec = bloody.drive_core.exit_code(out.status)
     if ec != 0u32 {
         fail EmitFault.CcFailed { at: "std-archive", exit: ec, stderr: out.stderr }
     }
@@ -235,16 +235,16 @@ priv fn std_archive_pack_a(
 pub fn std_archive_resolve_cc(
     cc_path: str,
     triple: str,
-    purpose: blood.drive_core.EmitPurpose,
-    opt: blood.drive_core.OptLevel,
+    purpose: bloody.drive_core.EmitPurpose,
+    opt: bloody.drive_core.OptLevel,
 ) -> (CcIdentity, BackingObjSpec) needs { std.os.Libc } fails { EmitFault } {
-    let knobs = blood.drive_core.BuildKnobs {
-        lto: Option.Some(blood.drive_core.LtoMode.Off),
-        pgo: Option.Some(blood.drive_core.PgoMode.Off),
+    let knobs = bloody.drive_core.BuildKnobs {
+        lto: Option.Some(bloody.drive_core.LtoMode.Off),
+        pgo: Option.Some(bloody.drive_core.PgoMode.Off),
         opt: Option.Some(opt),
     }
     let cc = cc_identity_from_digest(emit_cc_digest_with_knobs(
-        cc_path, triple, purpose, blood.drive_core.LinkKind.Executable, knobs,
+        cc_path, triple, purpose, bloody.drive_core.LinkKind.Executable, knobs,
     )?)
     let spec = emit_backing_spec_for_std_archive(cc, purpose, false)
     if !emit_backing_spec_eligible(spec) {
@@ -255,11 +255,11 @@ pub fn std_archive_resolve_cc(
 
 priv struct StdArchiveFnLayout {
     priv bucket_ids: Vec<u8>
-    priv unit_member: Map<blood.link.UnitId, u32>
+    priv unit_member: Map<bloody.link.UnitId, u32>
     priv raw_sym_member: Map<str, u32>
     priv member_names: Vec<str>
     priv member_syms: Vec<Vec<str>>
-    priv member_raw_refs: Vec<Vec<blood.link.UnitId>>
+    priv member_raw_refs: Vec<Vec<bloody.link.UnitId>>
     priv units_out: Vec<StdArchiveUnit>
     priv arch_shards: Vec<ShardSpec>
     priv fn_idxs: Vec<u64>
@@ -267,7 +267,7 @@ priv struct StdArchiveFnLayout {
 }
 
 priv struct StdArchiveEmittedFns {
-    priv nodes: Vec<blood.query.ClosedNodeEntry>
+    priv nodes: Vec<bloody.query.ClosedNodeEntry>
     priv pending_consts: Map<u8, Vec<ConstShardRow>>
     priv modules: Vec<(str, EmittedUnit)>
     priv pool: GluePool
@@ -276,22 +276,22 @@ priv struct StdArchiveEmittedFns {
 
 priv struct StdArchiveConstBuckets {
     priv fn_deps: Vec<Set<u32>>
-    priv id_to_bucket: Map<blood.link.UnitId, u32>
+    priv id_to_bucket: Map<bloody.link.UnitId, u32>
     priv sym_to_bucket: Map<str, u32>
 }
 
 priv fn std_archive_partition_fns(
-    fn_units: Map<blood.query.CloseNode, DirectFnUnit>,
+    fn_units: Map<bloody.query.CloseNode, DirectFnUnit>,
     table: EmitFrozenTable,
     dep: ShardDepIndex,
 ) -> StdArchiveFnLayout fails { EmitFault } {
     let width = std_archive_bucket_count(fn_units.len())
-    let by_bucket = Map.new<u8, Vec<(blood.query.CloseNode, str)>>()
+    let by_bucket = Map.new<u8, Vec<(bloody.query.CloseNode, str)>>()
     let fn_keys = fn_units.keys_view()
     let fn_vals = fn_units.values_view()
     for i: u64 in 0..fn_keys.len() {
         let bucket = compiler.shard_index(fn_vals[i].fname, width).to_u8()
-        let list = by_bucket.remove(bucket) ?? Vec.new<(blood.query.CloseNode, str)>()
+        let list = by_bucket.remove(bucket) ?? Vec.new<(bloody.query.CloseNode, str)>()
         list.push((fn_keys[i], fn_vals[i].fname.clone()))
         by_bucket.insert(bucket, list)
     }
@@ -299,11 +299,11 @@ priv fn std_archive_partition_fns(
     bucket_ids.sort()
     let nm = bucket_ids.len()
 
-    let unit_member = Map.new<blood.link.UnitId, u32>()
+    let unit_member = Map.new<bloody.link.UnitId, u32>()
     let raw_sym_member = Map.new<str, u32>()
     let member_names: Vec<str> = Vec.with_capacity(nm)
     let member_syms: Vec<Vec<str>> = Vec.with_capacity(nm)
-    let member_raw_refs: Vec<Vec<blood.link.UnitId>> = Vec.with_capacity(nm)
+    let member_raw_refs: Vec<Vec<bloody.link.UnitId>> = Vec.with_capacity(nm)
     let units_out: Vec<StdArchiveUnit> = []
     let arch_shards: Vec<ShardSpec> = Vec.with_capacity(nm)
     let fn_idxs: Vec<u64> = Vec.with_capacity(nm)
@@ -312,11 +312,11 @@ priv fn std_archive_partition_fns(
     for m_idx: u64 in 0..nm {
         let bucket = bucket_ids[m_idx]
         let list = by_bucket.remove(bucket) ?? continue
-        list.sort_by(|a: (blood.query.CloseNode, str), b: (blood.query.CloseNode, str)| -> Ordering { a.1.cmp(b.1) })
+        list.sort_by(|a: (bloody.query.CloseNode, str), b: (bloody.query.CloseNode, str)| -> Ordering { a.1.cmp(b.1) })
         let mname = "fn_${std_archive_pad2(bucket)}.o"
         let syms_here: Vec<str> = Vec.with_capacity(list.len())
-        let refs_here: Vec<blood.link.UnitId> = []
-        let members: Vec<blood.query.CloseNode> = Vec.with_capacity(list.len())
+        let refs_here: Vec<bloody.link.UnitId> = []
+        let members: Vec<bloody.query.CloseNode> = Vec.with_capacity(list.len())
         for (node, _fname) in list {
             let Option.Some(u) = fn_units.get_view(node) else { continue }
             let sym = emit_unit_syms(u.id, dep.label_by_id)?.fn_sym
@@ -327,7 +327,7 @@ priv fn std_archive_partition_fns(
             let stamp = std_archive_unit_stamp(dep, u, mut nc)
             units_out.push(StdArchiveUnit { raw_sym: raw, content: u.content, member: m_idx.to_u32(), unit_stamp: stamp })
             for r in u.refs {
-                if r is Option.Some(blood.link.DefRef.Unit { id: rid }) {
+                if r is Option.Some(bloody.link.DefRef.Unit { id: rid }) {
                     refs_here.push(rid)
                 }
             }
@@ -338,7 +338,7 @@ priv fn std_archive_partition_fns(
         member_syms.push(syms_here)
         member_raw_refs.push(refs_here)
         fn_idxs.push(arch_shards.len())
-        arch_shards.push(ShardSpec { kind: ShardKind.FnShard { bucket: ShardBucket.std_archive(bucket) }, spec_digest: blood.zero_hash(), members })
+        arch_shards.push(ShardSpec { kind: ShardKind.FnShard { bucket: ShardBucket.std_archive(bucket) }, spec_digest: bloody.zero_hash(), members })
     }
 
     let rt_member_by_name = Map.with_capacity<str, u32>(table.rt_by_name.len())
@@ -480,7 +480,7 @@ priv fn std_archive_emit_const_buckets(
     }
     let n_cb = STD_ARCHIVE_CONST_BUCKETS.to_u64()
     let const_buckets: Vec<Vec<ConstShardRow>> = [Vec.new<ConstShardRow>() for _: u64 in 0..n_cb]
-    let id_to_bucket = Map.new<blood.link.UnitId, u32>()
+    let id_to_bucket = Map.new<bloody.link.UnitId, u32>()
     let sym_to_bucket = Map.new<str, u32>()
     for cname in compiler.sorted_text(const_by_name.keys_view()) {
         let Option.Some(row) = const_by_name.remove(cname) else { continue }
@@ -568,9 +568,9 @@ priv fn std_archive_insert_deps_except(src: Set<u32>, exclude: u32, mut dst: Set
 /// added during decode/direct lowering (`PerfCounter.NowNs`, `rt_op_bits`, etc.) and transitive
 /// weak-member chains cannot be missed.
 priv fn std_archive_build_members(
-    nodes: Vec<blood.query.ClosedNodeEntry>,
+    nodes: Vec<bloody.query.ClosedNodeEntry>,
     mut layout: StdArchiveFnLayout,
-    const_id_to_bucket: Map<blood.link.UnitId, u32>,
+    const_id_to_bucket: Map<bloody.link.UnitId, u32>,
     const_fn_deps: Vec<Set<u32>>,
     member_glue_buckets: Vec<Set<u32>>,
     glue_fn_deps: Vec<Set<u32>>,
@@ -578,21 +578,21 @@ priv fn std_archive_build_members(
 ) -> Vec<StdArchiveMember> {
     let nm = layout.bucket_ids.len()
     let member_dep_sets: Vec<Set<u32>> = [Set.new<u32>() for _: u64 in 0..nm]
-    let by_def = Map.with_capacity<blood.ingest.Lineage, blood.link.UnitId>(nodes.len())
-    let by_memo = Map.with_capacity<blood.Hash, blood.link.UnitId>(nodes.len())
+    let by_def = Map.with_capacity<bloody.ingest.Lineage, bloody.link.UnitId>(nodes.len())
+    let by_memo = Map.with_capacity<bloody.Hash, bloody.link.UnitId>(nodes.len())
     for e in nodes {
         match e.node {
-            blood.query.CloseNode.Member { def } => { by_def.insert(def, e.summary.id); () }
-            blood.query.CloseNode.Inst { memo } => { by_memo.insert(memo, e.summary.id); () }
+            bloody.query.CloseNode.Member { def } => { by_def.insert(def, e.summary.id); () }
+            bloody.query.CloseNode.Inst { memo } => { by_memo.insert(memo, e.summary.id); () }
         }
     }
     for e in nodes {
         let Option.Some(p) = layout.unit_member.get_cloned(e.summary.id) else { continue }
         for ce in e.summary.callees {
-            let target_id: Option<blood.link.UnitId> = match ce {
-                blood.query.CalleeEdge.Concrete { def } => by_def.get_cloned(def)
-                blood.query.CalleeEdge.Inst { req } => by_memo.get_cloned(req.memo)
-                blood.query.CalleeEdge.Runtime { sym } => {
+            let target_id: Option<bloody.link.UnitId> = match ce {
+                bloody.query.CalleeEdge.Concrete { def } => by_def.get_cloned(def)
+                bloody.query.CalleeEdge.Inst { req } => by_memo.get_cloned(req.memo)
+                bloody.query.CalleeEdge.Runtime { sym } => {
                     std_archive_add_runtime_callee_dep(mut member_dep_sets[p.to_u64()], p, sym, layout.rt_member_by_name)
                     Option.None
                 }
@@ -642,11 +642,11 @@ priv fn std_archive_build_members(
 /// 16 `weak_odr hidden` `const_XX` buckets; and `weak_odr hidden` `blame`), excluding `rt_unit` and
 /// `entry_unit`.
 pub fn prepare_std_archive_ir(
-    move prog: blood.query.ClosedBundle,
+    move prog: bloody.query.ClosedBundle,
     cc: CcIdentity,
     emitter: compiler.UnitEmitterId,
-    sources: Map<blood.link.UnitId, compiler.UnitSource>,
-    nominal_labels: Map<blood.link.LayoutId, str>,
+    sources: Map<bloody.link.UnitId, compiler.UnitSource>,
+    nominal_labels: Map<bloody.link.LayoutId, str>,
     workers: u64,
 ) -> StdArchivePrepared fails { EmitFault } {
     let triple = prog.target.clone()
@@ -654,7 +654,7 @@ pub fn prepare_std_archive_ir(
     if !std_archive_supported_target(target) {
         fail EmitFault.InvalidTarget { target: triple.clone() }
     }
-    if !(prog.const_trap is blood.query.ConstTrap.None) {
+    if !(prog.const_trap is bloody.query.ConstTrap.None) {
         fail EmitFault.BodyGap { item: "std-archive", reason: "const trap bundle cannot be archived" }
     }
     prog.rt_mode = compiler.RtMode.Program
@@ -664,7 +664,7 @@ pub fn prepare_std_archive_ir(
     let blame_ir = emit_library_metadata_mode(triple, target, blames, true, false)
     let w = if workers == 0u64 { 1u64 } else { workers }
     let (plan, inp, _, _) = emit_build_direct_input_labeled(
-        move prog, blood.drive_core.EmitPurpose.Release, "", cc, "", emitter, w, Option<str>.None, nominal_labels,
+        move prog, bloody.drive_core.EmitPurpose.Release, "", cc, "", emitter, w, Option<str>.None, nominal_labels,
     )?
     if inp.table.apple_objc {
         fail EmitFault.BodyGap { item: "std-archive", reason: "apple_objc bundle cannot be archived" }
@@ -675,7 +675,7 @@ pub fn prepare_std_archive_ir(
     }
 
     // Inline conservative export-cone promotion without calling fenced `selection_full_export_cones`.
-    inp.fn_units.for_each_mut(|_node: blood.query.CloseNode, mut u: DirectFnUnit| -> () {
+    inp.fn_units.for_each_mut(|_node: bloody.query.CloseNode, mut u: DirectFnUnit| -> () {
         u.uses_arena_cone = true
         u.uses_frame_cone = true
         u.elide_heap_deadline = false
@@ -729,13 +729,13 @@ pub fn prepare_std_archive_ir(
 
 /// Compile `prepared.modules` with `host_cache = .None, backing_objs = .None` under explicit
 /// `(purpose, opt)` (`lto = Off`, `pgo = Off`), pack them into a deterministic `.a`, and publish
-/// both `libblood_std-<digest>.a` and `index.pack` atomically into `out_dir`.
+/// both `libbloody_std-<digest>.a` and `index.pack` atomically into `out_dir`.
 pub fn build_prepared_std_archive_at(
     prepared: StdArchivePrepared,
-    row_key: blood_core.ContentDigest,
+    row_key: bloody_core.ContentDigest,
     out_dir: str,
-    purpose: blood.drive_core.EmitPurpose,
-    opt: blood.drive_core.OptLevel,
+    purpose: bloody.drive_core.EmitPurpose,
+    opt: bloody.drive_core.OptLevel,
     cc_path: str,
 ) -> BuiltStdArchive needs { std.os.Libc } fails { EmitFault } {
     let (cc, spec) = std_archive_resolve_cc(cc_path, prepared.target_triple, purpose, opt)?

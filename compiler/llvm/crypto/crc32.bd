@@ -7,7 +7,7 @@
 /// 16-byte fold loop for 16..63 B, and an overlapping final 16-byte fold for
 /// 1..15 B tails (via `pshufb` on x86-64 SSSE3+, `tbl1` on AArch64 NEON, or
 /// portable `i128` shifts on generic x86-64). Uses `@llvm.x86.pclmulqdq` on
-/// x86-64 (gated once per call behind the cached `@__blood_has_pclmul` CPUID
+/// x86-64 (gated once per call behind the cached `@__bloody_has_pclmul` CPUID
 /// probe in `probes.bd`) and `@llvm.aarch64.neon.pmull64` on AArch64
 /// (direct on `SimdIsa.NeonCrypto`, or gated once via Linux `getauxval(AT_HWCAP)`
 /// `HWCAP_PMULL` / Windows `IsProcessorFeaturePresent(30)`). Reuses attribute
@@ -28,7 +28,7 @@ pub fn emit_crc32_ieee(mut out: str, mut fe: FnEmitter, c: FnCtx, dst: u32, crc:
     let callee: str = push_crc32_ieee_helpers(c.target, c.simd_isa, c.target_attrs, mut fe.traps)
     emit_ir1(mut out, fe, "  %crc_p_~n = extractvalue { ptr, i64 } ~0, 0\n  %crc_l_~n = extractvalue { ptr, i64 } ~0, 1\n", n, dr)
     if fe.monotonic_contracts && !(fe.steps is StepCount.Off) {
-        emit_ir0(mut out, fe, "  call fastcc void @__blood_step_n(i64 %crc_l_~n)\n", n)
+        emit_ir0(mut out, fe, "  call fastcc void @__bloody_step_n(i64 %crc_l_~n)\n", n)
     }
     emit_ir3(mut out, fe, "  ~0 = call fastcc i32 ~1(i32 ~2, ptr %crc_p_~n, i64 %crc_l_~n)\n", n, rr, callee, cr)
 }
@@ -41,7 +41,7 @@ priv fn crc32_sw_raw_ir(ptr: PtrWidth) -> str {
         .B64 => "  %bp = getelementptr inbounds i8, ptr %p, i64 %i\n"
     }
     let out: str = ""
-    out.push("define internal fastcc i32 @__blood_crc32_ieee_sw_raw(i32 %c_in, ptr %p, i64 %len) nofree nosync memory(argmem: read) #0 {\n")
+    out.push("define internal fastcc i32 @__bloody_crc32_ieee_sw_raw(i32 %c_in, ptr %p, i64 %len) nofree nosync memory(argmem: read) #0 {\n")
     out.push("entry:\n  %z = icmp eq i64 %len, 0\n  br i1 %z, label %done, label %loop\n")
     out.push("loop:\n  %i = phi i64 [ 0, %entry ], [ %i1, %next ]\n  %c = phi i32 [ %c_in, %entry ], [ %c8, %next ]\n")
     out.push(gep_part)
@@ -55,7 +55,7 @@ priv fn crc32_sw_raw_ir(ptr: PtrWidth) -> str {
 }
 
 priv fn crc32_sw_ir() -> str {
-    "define internal fastcc i32 @__blood_crc32_ieee_sw(i32 %crc, ptr %p, i64 %len) nofree nosync memory(argmem: read) #0 {\nentry:\n  %init = xor i32 %crc, -1\n  %r = call fastcc i32 @__blood_crc32_ieee_sw_raw(i32 %init, ptr %p, i64 %len)\n  %out = xor i32 %r, -1\n  ret i32 %out\n}\n"
+    "define internal fastcc i32 @__bloody_crc32_ieee_sw(i32 %crc, ptr %p, i64 %len) nofree nosync memory(argmem: read) #0 {\nentry:\n  %init = xor i32 %crc, -1\n  %r = call fastcc i32 @__bloody_crc32_ieee_sw_raw(i32 %init, ptr %p, i64 %len)\n  %out = xor i32 %r, -1\n  ret i32 %out\n}\n"
 }
 
 /// Wide-tier stream count for the carry-less folding loop (each stream is 128 bits):
@@ -73,7 +73,7 @@ priv enum CrcTailMode { Shift128, X86Pshufb, ArmTbl }
 /// and loading at `+16 + rem` shifts high `16 - rem` bytes down with zero fill; both
 /// `pshufb` (bit 7 set) and AArch64 `tbl1` (index >= 16) interpret `-128` as zero.
 priv fn crc32_shuf_global() -> str {
-    let out: str = "@__blood_crc32_shuf = internal unnamed_addr constant [48 x i8] ["
+    let out: str = "@__bloody_crc32_shuf = internal unnamed_addr constant [48 x i8] ["
     for i in 0u64..48u64 {
         if i > 0u64 { out.push(", ") }
         if i >= 16u64 && i < 32u64 {
@@ -121,7 +121,7 @@ priv fn crc32_push_tail_fold(mut out: str, clmul_sym: str, tail: CrcTailMode) {
                 _ => "@llvm.aarch64.neon.tbl1.v16i8"
             }
             out.push("  %tf_last = load <16 x i8>, ptr %tf_plast, align 1\n")
-            out.push("  %tf_sp_lo = getelementptr inbounds i8, ptr @__blood_crc32_shuf, i64 %rem16\n")
+            out.push("  %tf_sp_lo = getelementptr inbounds i8, ptr @__bloody_crc32_shuf, i64 %rem16\n")
             out.push("  %tf_slo = load <16 x i8>, ptr %tf_sp_lo, align 1\n")
             out.push("  %tf_sp_hi = getelementptr inbounds i8, ptr %tf_sp_lo, i64 16\n")
             out.push("  %tf_shi = load <16 x i8>, ptr %tf_sp_hi, align 1\n")
@@ -254,7 +254,7 @@ priv fn crc32_fold_ir(fn_sym: str, clmul_sym: str, width: CrcFoldWidth, tail: Cr
     let out: str = ""
     out.push("define internal fastcc i32 ${fn_sym}(i32 %crc, ptr %buf, i64 %len) ${loop_align(true)}nofree nosync memory(argmem: read) #3 {\n")
     out.push("entry:\n  %init = xor i32 %crc, -1\n  %len_ge16 = icmp uge i64 %len, 16\n  br i1 %len_ge16, label %dispatch, label %small\n")
-    out.push("small:\n  %sr = call fastcc i32 @__blood_crc32_ieee_sw_raw(i32 %init, ptr %buf, i64 %len)\n  %sf = xor i32 %sr, -1\n  ret i32 %sf\n")
+    out.push("small:\n  %sr = call fastcc i32 @__bloody_crc32_ieee_sw_raw(i32 %init, ptr %buf, i64 %len)\n  %sf = xor i32 %sr, -1\n  ret i32 %sf\n")
     out.push("dispatch:\n  %init64 = zext i32 %init to i64\n  %iv = insertelement <2 x i64> zeroinitializer, i64 %init64, i32 0\n")
     out.push("  %ge64 = icmp uge i64 %len, 64\n  br i1 %ge64, label %dispatch_wide, label %s1_init\n")
     out.push("dispatch_wide:\n  %ge_w = icmp uge i64 %len, ${wide_bytes}\n  br i1 %ge_w, label %w_init, label %s4_init\n")
@@ -327,12 +327,12 @@ priv fn crc32_fold_ir(fn_sym: str, clmul_sym: str, width: CrcFoldWidth, tail: Cr
 }
 
 priv fn crc32_x86_clmul_ir() -> str {
-    "define internal fastcc <2 x i64> @__blood_crc32_x86_clmul(i64 %a, i64 %b) alwaysinline nofree nosync memory(none) #3 {\nentry:\n  %va = insertelement <2 x i64> zeroinitializer, i64 %a, i32 0\n  %vb = insertelement <2 x i64> zeroinitializer, i64 %b, i32 0\n  %p = call <2 x i64> @llvm.x86.pclmulqdq(<2 x i64> %va, <2 x i64> %vb, i8 0)\n  ret <2 x i64> %p\n}\n"
+    "define internal fastcc <2 x i64> @__bloody_crc32_x86_clmul(i64 %a, i64 %b) alwaysinline nofree nosync memory(none) #3 {\nentry:\n  %va = insertelement <2 x i64> zeroinitializer, i64 %a, i32 0\n  %vb = insertelement <2 x i64> zeroinitializer, i64 %b, i32 0\n  %p = call <2 x i64> @llvm.x86.pclmulqdq(<2 x i64> %va, <2 x i64> %vb, i8 0)\n  ret <2 x i64> %p\n}\n"
 }
 
 priv fn crc32_x86_fold1_ir() -> str {
     let out: str = ""
-    out.push("define internal fastcc <2 x i64> @__blood_crc32_x86_clmul_fold(<2 x i64> %x, <2 x i64> %d, i64 %k0, i64 %k1) alwaysinline nofree nosync memory(none) #3 {\n")
+    out.push("define internal fastcc <2 x i64> @__bloody_crc32_x86_clmul_fold(<2 x i64> %x, <2 x i64> %d, i64 %k0, i64 %k1) alwaysinline nofree nosync memory(none) #3 {\n")
     out.push("entry:\n  %kv0 = insertelement <2 x i64> poison, i64 %k0, i32 0\n  %kv = insertelement <2 x i64> %kv0, i64 %k1, i32 1\n")
     out.push("  %a = call <2 x i64> @llvm.x86.pclmulqdq(<2 x i64> %x, <2 x i64> %kv, i8 0)\n  %b = call <2 x i64> @llvm.x86.pclmulqdq(<2 x i64> %x, <2 x i64> %kv, i8 17)\n")
     out.push("  %t = xor <2 x i64> %a, %b\n  %r = xor <2 x i64> %t, %d\n  ret <2 x i64> %r\n}\n")
@@ -340,34 +340,34 @@ priv fn crc32_x86_fold1_ir() -> str {
 }
 
 priv fn crc32_arm_clmul_ir() -> str {
-    "define internal fastcc <2 x i64> @__blood_crc32_arm_clmul(i64 %a, i64 %b) alwaysinline nofree nosync memory(none) #3 {\nentry:\n  %p = call <16 x i8> @llvm.aarch64.neon.pmull64(i64 %a, i64 %b)\n  %v = bitcast <16 x i8> %p to <2 x i64>\n  ret <2 x i64> %v\n}\n"
+    "define internal fastcc <2 x i64> @__bloody_crc32_arm_clmul(i64 %a, i64 %b) alwaysinline nofree nosync memory(none) #3 {\nentry:\n  %p = call <16 x i8> @llvm.aarch64.neon.pmull64(i64 %a, i64 %b)\n  %v = bitcast <16 x i8> %p to <2 x i64>\n  ret <2 x i64> %v\n}\n"
 }
 
 priv fn crc32_arm_fold1_ir() -> str {
     let out: str = ""
-    out.push("define internal fastcc <2 x i64> @__blood_crc32_arm_clmul_fold(<2 x i64> %x, <2 x i64> %d, i64 %k0, i64 %k1) alwaysinline nofree nosync memory(none) #3 {\n")
+    out.push("define internal fastcc <2 x i64> @__bloody_crc32_arm_clmul_fold(<2 x i64> %x, <2 x i64> %d, i64 %k0, i64 %k1) alwaysinline nofree nosync memory(none) #3 {\n")
     out.push("entry:\n  %xl = extractelement <2 x i64> %x, i32 0\n  %xh = extractelement <2 x i64> %x, i32 1\n")
-    out.push("  %a = call fastcc <2 x i64> @__blood_crc32_arm_clmul(i64 %xl, i64 %k0)\n  %b = call fastcc <2 x i64> @__blood_crc32_arm_clmul(i64 %xh, i64 %k1)\n")
+    out.push("  %a = call fastcc <2 x i64> @__bloody_crc32_arm_clmul(i64 %xl, i64 %k0)\n  %b = call fastcc <2 x i64> @__bloody_crc32_arm_clmul(i64 %xh, i64 %k1)\n")
     out.push("  %t = xor <2 x i64> %a, %b\n  %r = xor <2 x i64> %t, %d\n  ret <2 x i64> %r\n}\n")
     out
 }
 
 priv fn crc32_x86_dispatch_ir() -> str {
     let out: str = ""
-    out.push("define internal fastcc i32 @__blood_crc32_ieee_dispatch(i32 %crc, ptr %buf, i64 %len) #0 {\n")
-    out.push("entry:\n  %hw = call fastcc i1 @__blood_has_pclmul()\n  br i1 %hw, label %use_hw, label %use_sw\n")
-    out.push("use_hw:\n  %rh = tail call fastcc i32 @__blood_crc32_ieee_x86(i32 %crc, ptr %buf, i64 %len)\n  ret i32 %rh\n")
-    out.push("use_sw:\n  %rs = tail call fastcc i32 @__blood_crc32_ieee_sw(i32 %crc, ptr %buf, i64 %len)\n  ret i32 %rs\n}\n")
+    out.push("define internal fastcc i32 @__bloody_crc32_ieee_dispatch(i32 %crc, ptr %buf, i64 %len) #0 {\n")
+    out.push("entry:\n  %hw = call fastcc i1 @__bloody_has_pclmul()\n  br i1 %hw, label %use_hw, label %use_sw\n")
+    out.push("use_hw:\n  %rh = tail call fastcc i32 @__bloody_crc32_ieee_x86(i32 %crc, ptr %buf, i64 %len)\n  ret i32 %rh\n")
+    out.push("use_sw:\n  %rs = tail call fastcc i32 @__bloody_crc32_ieee_sw(i32 %crc, ptr %buf, i64 %len)\n  ret i32 %rs\n}\n")
     out
 }
 
 priv fn crc32_arm_dispatch_ir(probe: str) -> str {
     let out: str = ""
-    out.push("define internal fastcc i32 @__blood_crc32_ieee_dispatch(i32 %crc, ptr %buf, i64 %len) #0 {\n")
+    out.push("define internal fastcc i32 @__bloody_crc32_ieee_dispatch(i32 %crc, ptr %buf, i64 %len) #0 {\n")
     out.push(probe)
     out.push("  %use_hw = icmp eq i8 %cur, 2\n  br i1 %use_hw, label %hw, label %sw\n")
-    out.push("hw:\n  %rh = tail call fastcc i32 @__blood_crc32_ieee_arm(i32 %crc, ptr %buf, i64 %len)\n  ret i32 %rh\n")
-    out.push("sw:\n  %rs = tail call fastcc i32 @__blood_crc32_ieee_sw(i32 %crc, ptr %buf, i64 %len)\n  ret i32 %rs\n}\n")
+    out.push("hw:\n  %rh = tail call fastcc i32 @__bloody_crc32_ieee_arm(i32 %crc, ptr %buf, i64 %len)\n  ret i32 %rh\n")
+    out.push("sw:\n  %rs = tail call fastcc i32 @__bloody_crc32_ieee_sw(i32 %crc, ptr %buf, i64 %len)\n  ret i32 %rs\n}\n")
     out
 }
 
@@ -375,11 +375,11 @@ priv fn push_crc32_arm_helpers(attrs: TargetCpuAttrs, tail: CrcTailMode, mut tra
     traps.sites.push(c_decl("llvm.aarch64.neon.pmull64", "declare <16 x i8> @llvm.aarch64.neon.pmull64(i64, i64) nounwind readnone"))
     traps.sites.push(target_feature_attr_row("#3", "+aes", attrs))
     if tail is CrcTailMode.ArmTbl {
-        traps.sites.push(global_row("@__blood_crc32_shuf", crc32_shuf_global(), true))
+        traps.sites.push(global_row("@__bloody_crc32_shuf", crc32_shuf_global(), true))
     }
-    traps.allocs.push(text_def_row("@__blood_crc32_arm_clmul", crc32_arm_clmul_ir(), true))
-    traps.allocs.push(text_def_row("@__blood_crc32_arm_clmul_fold", crc32_arm_fold1_ir(), true))
-    traps.allocs.push(text_def_row("@__blood_crc32_ieee_arm", crc32_fold_ir("@__blood_crc32_ieee_arm", "@__blood_crc32_arm_clmul", CrcFoldWidth.Wide16, tail), true))
+    traps.allocs.push(text_def_row("@__bloody_crc32_arm_clmul", crc32_arm_clmul_ir(), true))
+    traps.allocs.push(text_def_row("@__bloody_crc32_arm_clmul_fold", crc32_arm_fold1_ir(), true))
+    traps.allocs.push(text_def_row("@__bloody_crc32_ieee_arm", crc32_fold_ir("@__bloody_crc32_ieee_arm", "@__bloody_crc32_arm_clmul", CrcFoldWidth.Wide16, tail), true))
 }
 
 /// Registers CRC-32 IEEE helper definitions and shared `#3` / `pclmul` / `pmull` rows in `traps`
@@ -389,49 +389,49 @@ priv fn push_crc32_arm_helpers(attrs: TargetCpuAttrs, tail: CrcTailMode, mut tra
 /// [[push_crc32_ieee_decls]] so they deduplicate with `push_lane_op_decls` and `push_sha256_decls`.
 priv fn push_crc32_ieee_helpers(target: LlvmTarget, isa: SimdIsa, attrs: TargetCpuAttrs, mut traps: TrapSiteTable) -> str {
     let ptr: PtrWidth = target_ptr_width(target)
-    traps.allocs.push(text_def_row("@__blood_crc32_ieee_sw_raw", crc32_sw_raw_ir(ptr), true))
+    traps.allocs.push(text_def_row("@__bloody_crc32_ieee_sw_raw", crc32_sw_raw_ir(ptr), true))
     if clmul_hw_disabled(target, attrs) {
-        traps.allocs.push(text_def_row("@__blood_crc32_ieee_sw", crc32_sw_ir(), true))
-        return "@__blood_crc32_ieee_sw"
+        traps.allocs.push(text_def_row("@__bloody_crc32_ieee_sw", crc32_sw_ir(), true))
+        return "@__bloody_crc32_ieee_sw"
     }
     let tail = crc32_tail_mode(target, isa, attrs)
     if target_is_apple_arm64(target) {
-        if isa is SimdIsa.NeonCrypto { push_crc32_arm_helpers(attrs, tail, mut traps); return "@__blood_crc32_ieee_arm" }
-        traps.allocs.push(text_def_row("@__blood_crc32_ieee_sw", crc32_sw_ir(), true))
-        return "@__blood_crc32_ieee_sw"
+        if isa is SimdIsa.NeonCrypto { push_crc32_arm_helpers(attrs, tail, mut traps); return "@__bloody_crc32_ieee_arm" }
+        traps.allocs.push(text_def_row("@__bloody_crc32_ieee_sw", crc32_sw_ir(), true))
+        return "@__bloody_crc32_ieee_sw"
     }
     match target {
         LlvmTarget.X86_64Linux | LlvmTarget.X86_64MacOs | LlvmTarget.X86_64Windows => {
-            traps.allocs.push(text_def_row("@__blood_crc32_ieee_sw", crc32_sw_ir(), true))
+            traps.allocs.push(text_def_row("@__bloody_crc32_ieee_sw", crc32_sw_ir(), true))
             traps.sites.push(c_decl("llvm.x86.pclmulqdq", "declare <2 x i64> @llvm.x86.pclmulqdq(<2 x i64>, <2 x i64>, i8 immarg) nounwind readnone"))
             traps.sites.push(target_feature_attr_row("#3", "+pclmul", attrs))
-            traps.sites.push(global_row("@__blood_cpuid_pclmul", "@__blood_cpuid_pclmul = internal global i8 0, align 1\n", true))
+            traps.sites.push(global_row("@__bloody_cpuid_pclmul", "@__bloody_cpuid_pclmul = internal global i8 0, align 1\n", true))
             if tail is CrcTailMode.X86Pshufb {
-                traps.sites.push(global_row("@__blood_crc32_shuf", crc32_shuf_global(), true))
+                traps.sites.push(global_row("@__bloody_crc32_shuf", crc32_shuf_global(), true))
             }
-            traps.allocs.push(text_def_row("@__blood_has_pclmul", x86_has_pclmul_ir(), true))
-            traps.allocs.push(text_def_row("@__blood_crc32_x86_clmul", crc32_x86_clmul_ir(), true))
-            traps.allocs.push(text_def_row("@__blood_crc32_x86_clmul_fold", crc32_x86_fold1_ir(), true))
-            traps.allocs.push(text_def_row("@__blood_crc32_ieee_x86", crc32_fold_ir("@__blood_crc32_ieee_x86", "@__blood_crc32_x86_clmul", CrcFoldWidth.Wide8, tail), true))
-            traps.allocs.push(text_def_row("@__blood_crc32_ieee_dispatch", crc32_x86_dispatch_ir(), true))
-            "@__blood_crc32_ieee_dispatch"
+            traps.allocs.push(text_def_row("@__bloody_has_pclmul", x86_has_pclmul_ir(), true))
+            traps.allocs.push(text_def_row("@__bloody_crc32_x86_clmul", crc32_x86_clmul_ir(), true))
+            traps.allocs.push(text_def_row("@__bloody_crc32_x86_clmul_fold", crc32_x86_fold1_ir(), true))
+            traps.allocs.push(text_def_row("@__bloody_crc32_ieee_x86", crc32_fold_ir("@__bloody_crc32_ieee_x86", "@__bloody_crc32_x86_clmul", CrcFoldWidth.Wide8, tail), true))
+            traps.allocs.push(text_def_row("@__bloody_crc32_ieee_dispatch", crc32_x86_dispatch_ir(), true))
+            "@__bloody_crc32_ieee_dispatch"
         }
         LlvmTarget.Aarch64Linux | LlvmTarget.Aarch64Android | LlvmTarget.Aarch64Windows => {
-            if isa is SimdIsa.NeonCrypto { push_crc32_arm_helpers(attrs, tail, mut traps); return "@__blood_crc32_ieee_arm" }
+            if isa is SimdIsa.NeonCrypto { push_crc32_arm_helpers(attrs, tail, mut traps); return "@__bloody_crc32_ieee_arm" }
             let (glob, probe) = if target is LlvmTarget.Aarch64Linux | LlvmTarget.Aarch64Android {
-                ("@__blood_hwcap_pmull", arm64_auxval_probe_ir("@__blood_hwcap_pmull", 16, "%bit", "%has"))
+                ("@__bloody_hwcap_pmull", arm64_auxval_probe_ir("@__bloody_hwcap_pmull", 16, "%bit", "%has"))
             } else {
-                ("@__blood_win_pmull", arm64_win_crypto_probe_ir("@__blood_win_pmull", "%ok", "%has"))
+                ("@__bloody_win_pmull", arm64_win_crypto_probe_ir("@__bloody_win_pmull", "%ok", "%has"))
             }
-            traps.allocs.push(text_def_row("@__blood_crc32_ieee_sw", crc32_sw_ir(), true))
+            traps.allocs.push(text_def_row("@__bloody_crc32_ieee_sw", crc32_sw_ir(), true))
             push_crc32_arm_helpers(attrs, tail, mut traps)
             traps.sites.push(global_row(glob, "${glob} = internal global i8 0, align 1\n", true))
-            traps.allocs.push(text_def_row("@__blood_crc32_ieee_dispatch", crc32_arm_dispatch_ir(probe), true))
-            "@__blood_crc32_ieee_dispatch"
+            traps.allocs.push(text_def_row("@__bloody_crc32_ieee_dispatch", crc32_arm_dispatch_ir(probe), true))
+            "@__bloody_crc32_ieee_dispatch"
         }
         _ => {
-            traps.allocs.push(text_def_row("@__blood_crc32_ieee_sw", crc32_sw_ir(), true))
-            "@__blood_crc32_ieee_sw"
+            traps.allocs.push(text_def_row("@__bloody_crc32_ieee_sw", crc32_sw_ir(), true))
+            "@__bloody_crc32_ieee_sw"
         }
     }
 }

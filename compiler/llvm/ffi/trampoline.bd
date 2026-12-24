@@ -654,22 +654,22 @@ pub fn cb_env_layout(m: BirModule, mut memo: EmitMemo, f: BirFunction, abi: FnAb
 }
 
 pub fn tramp_arena_restore(mut out: str, m: BirModule, flags: HeadFlags) {
-    if m.uses_arena { out.push(if flags.uses_arena_drops { "  call void @__blood_arena_restore(i64 %wm_in)\n" } else { "  store i64 %wm_in, ptr %wm_p, align 8\n" }) }
+    if m.uses_arena { out.push(if flags.uses_arena_drops { "  call void @__bloody_arena_restore(i64 %wm_in)\n" } else { "  store i64 %wm_in, ptr %wm_p, align 8\n" }) }
 }
 
 priv const CB_JMP_SAVE_SLOT: str = "%cb_jp_save"
 pub const CB_JMP_ALLOCA_INST: str = "%cb_jp_save = alloca ptr, align 8"
 pub const CB_JMP_SAVE_INSTS: [str; 4] = [
-    "%cb_jp_ptr = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)",
+    "%cb_jp_ptr = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)",
     "%cb_jp_in = load ptr, ptr %cb_jp_ptr, align 8",
     "store volatile ptr %cb_jp_in, ptr %cb_jp_save, align 8",
     "store ptr null, ptr %cb_jp_ptr, align 8",
 ]
 
-/// Declare `@__blood_export_jmp` on `traps.sites` (matching `push_embed_wrapper_decls`, never
+/// Declare `@__bloody_export_jmp` on `traps.sites` (matching `push_embed_wrapper_decls`, never
 /// `EmitMeta.tls`, because `needed_unit_rt_syms` omits it) for a [[cdylib_firewall]] boundary.
 pub fn declare_cb_export_jmp(mut traps: TrapSiteTable, rt_mode: RtMode, target: LlvmTarget) {
-    if rt_export_tls_row(rt_mode, target, "@__blood_export_jmp") is .Some(row) {
+    if rt_export_tls_row(rt_mode, target, "@__bloody_export_jmp") is .Some(row) {
         traps.sites.push(row)
     }
 }
@@ -677,13 +677,13 @@ pub fn declare_cb_export_jmp(mut traps: TrapSiteTable, rt_mode: RtMode, target: 
 /// Unindented restore instructions for a [[cdylib_firewall]] callback or block helper return path.
 pub fn cb_jmp_restore_insts(tag: str) -> [str; 3] {
     [
-        "%cb_jp_tp_$tag = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)",
+        "%cb_jp_tp_$tag = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)",
         "%cb_jp_back_$tag = load volatile ptr, ptr $CB_JMP_SAVE_SLOT, align 8",
         "store ptr %cb_jp_back_$tag, ptr %cb_jp_tp_$tag, align 8",
     ]
 }
 
-/// Save and null `@__blood_export_jmp` at entry of a [[cdylib_firewall]] callback or block invoke
+/// Save and null `@__bloody_export_jmp` at entry of a [[cdylib_firewall]] callback or block invoke
 /// helper so a trap exits cleanly instead of `_longjmp`ing across intervening C/ObjC frames.
 pub fn push_cb_jmp_save(mut traps: TrapSiteTable, mut t: Tramp, mut head: str, rt_mode: RtMode, target: LlvmTarget) fails { BodyGap } {
     declare_cb_export_jmp(mut traps, rt_mode, target)
@@ -691,40 +691,40 @@ pub fn push_cb_jmp_save(mut traps: TrapSiteTable, mut t: Tramp, mut head: str, r
     for i in 0..CB_JMP_SAVE_INSTS.len() { head.push("  ${CB_JMP_SAVE_INSTS[i]}\n") }
 }
 
-/// Restore `@__blood_export_jmp` saved by [[push_cb_jmp_save]] on a return path tagged `tag`.
+/// Restore `@__bloody_export_jmp` saved by [[push_cb_jmp_save]] on a return path tagged `tag`.
 pub fn push_cb_jmp_restore(mut out: str, tag: str) {
     let insts = cb_jmp_restore_insts(tag)
     for i in 0..insts.len() { out.push("  ${insts[i]}\n") }
 }
 
 /// Whether a Darwin export wrapper, callback trampoline, or ObjC block invoke attaches
-/// `@__blood_export_personality` so a foreign exception unwinds its export frame and stack-backed
+/// `@__bloody_export_personality` so a foreign exception unwinds its export frame and stack-backed
 /// TLS records in phase 2 before `sp` rewinds.
 pub fn darwin_frame_eh(target: LlvmTarget, rt_mode: RtMode, apple_objc: bool) -> bool {
     target_is_darwin(target) && (rt_mode is RtMode.HostExport || (apple_objc && objc_try_embeds(rt_mode)))
 }
 
-/// Declare `@__blood_export_personality` with the linkage emitted by [[push_objc_try_thunk]].
+/// Declare `@__bloody_export_personality` with the linkage emitted by [[push_objc_try_thunk]].
 pub fn push_export_personality_decl(mut traps: TrapSiteTable, rt_mode: RtMode) {
     let pers_link: str = if rt_mode is RtMode.HostExport { "" } else { "hidden " }
-    traps.sites.push(decl_row("@__blood_export_personality", "declare ${pers_link}i32 @__blood_export_personality(...)"))
+    traps.sites.push(decl_row("@__bloody_export_personality", "declare ${pers_link}i32 @__bloody_export_personality(...)"))
 }
 
 /// Declare the TLS globals read/written by [[export_eh_mark_push_ir]].
 pub fn push_export_eh_mark_decls(mut traps: TrapSiteTable, rt_mode: RtMode, target: LlvmTarget) {
-    for sym in ["@__blood_ctx_restore_head", "@__blood_stack_cap_head", "@__blood_export_jmp"] {
+    for sym in ["@__bloody_ctx_restore_head", "@__bloody_stack_cap_head", "@__bloody_export_jmp"] {
         if rt_export_tls_row(rt_mode, target, sym) is .Some(row) {
             traps.sites.push(row)
         }
     }
 }
 
-/// Push a `[5 x ptr]` sentinel onto `@__blood_ctx_restore_head` (`{ prev, &n[2], xframe, jp, sc_head }`)
+/// Push a `[5 x ptr]` sentinel onto `@__bloody_ctx_restore_head` (`{ prev, &n[2], xframe, jp, sc_head }`)
 /// so [[write_export_unwind_marked]] unwinds strictly through this frame and its stack-cap watermark.
 pub fn export_eh_mark_push_ir(p: str, mnode: str, xframe: str, pal: u64, mode: RtMode, target: LlvmTarget) -> str {
-    let ctx_call = rt_tls_addr_call(mode, target, "@__blood_ctx_restore_head")
-    let jmp_call = rt_tls_addr_call(mode, target, "@__blood_export_jmp")
-    let sc_call = rt_tls_addr_call(mode, target, "@__blood_stack_cap_head")
+    let ctx_call = rt_tls_addr_call(mode, target, "@__bloody_ctx_restore_head")
+    let jmp_call = rt_tls_addr_call(mode, target, "@__bloody_export_jmp")
+    let sc_call = rt_tls_addr_call(mode, target, "@__bloody_stack_cap_head")
     "  %${p}ctx_hp = $ctx_call\n  %${p}ctx_in = load ptr, ptr %${p}ctx_hp, align $pal\n  store ptr %${p}ctx_in, ptr $mnode, align $pal\n  %${p}mn_jp_p = $jmp_call\n  %${p}mn_jp = load ptr, ptr %${p}mn_jp_p, align $pal\n  %${p}mn2 = getelementptr inbounds [5 x ptr], ptr $mnode, i64 0, i64 2\n  %${p}mn1 = getelementptr inbounds [5 x ptr], ptr $mnode, i64 0, i64 1\n  store ptr %${p}mn2, ptr %${p}mn1, align $pal\n  store ptr $xframe, ptr %${p}mn2, align $pal\n  %${p}mn3 = getelementptr inbounds [5 x ptr], ptr $mnode, i64 0, i64 3\n  store ptr %${p}mn_jp, ptr %${p}mn3, align $pal\n  %${p}sc_hp = $sc_call\n  %${p}sc_in = load ptr, ptr %${p}sc_hp, align $pal\n  %${p}mn4 = getelementptr inbounds [5 x ptr], ptr $mnode, i64 0, i64 4\n  store ptr %${p}sc_in, ptr %${p}mn4, align $pal\n  store ptr $mnode, ptr %${p}ctx_hp, align $pal\n"
 }
 
@@ -733,41 +733,41 @@ pub fn export_eh_mark_pop_ir(p: str, pal: u64) -> str {
     "  store ptr %${p}ctx_in, ptr %${p}ctx_hp, align $pal\n"
 }
 
-/// Declare, allocate, enter `@__blood_export_frame`, and link the `[5 x ptr]` unwind sentinel for
+/// Declare, allocate, enter `@__bloody_export_frame`, and link the `[5 x ptr]` unwind sentinel for
 /// a callback trampoline or ObjC block invoke directly before `tramp_call(..., TrampUnwind.EhCleanup)`.
 pub fn push_cb_eh_enter(mut body: str, mut t: Tramp, mut memo: EmitMemo, mut traps: TrapSiteTable, rt_mode: RtMode, target: LlvmTarget, pal: u64, uses_arena: bool) fails { BodyGap } {
     if pal != 4u64 && pal != 8u64 { fail BodyGap { reason: "trampoline: invalid pointer alignment $pal" } }
     let link = rt_visibility(rt_mode)
-    traps.sites.push(decl_row("@__blood_export_enter", "declare ${link}void @__blood_export_enter(ptr, ptr, i64) nounwind"))
-    traps.sites.push(decl_row("@__blood_export_leave", "declare ${link}void @__blood_export_leave(ptr) nounwind"))
+    traps.sites.push(decl_row("@__bloody_export_enter", "declare ${link}void @__bloody_export_enter(ptr, ptr, i64) nounwind"))
+    traps.sites.push(decl_row("@__bloody_export_leave", "declare ${link}void @__bloody_export_leave(ptr) nounwind"))
     push_export_eh_mark_decls(mut traps, rt_mode, target)
     traps.sites.push(rt_cell_row(rt_mode, target, .Tls))
     tramp_alloca(mut t, "%cb_xframe", "[$EXPORT_FRAME_WORDS x i64]", EXPORT_FRAME_WORDS * 8u64, 8u64)?
     tramp_alloca(mut t, "%cb_mnode", "[5 x ptr]", 5u64 * pal, 8u64)?
     tramp_alloca(mut t, "%cb_uwnode", "[4 x ptr]", 4u64 * pal, pal)?
     if uses_arena {
-        body.push("  %cb_owned_eh = select i1 %cb_arena_owned, ptr ${export_frame_sentinel_ir(pal, EXPORT_FRAME_ARENA_OWNED)}, ptr null\n  call void @__blood_export_enter(ptr %cb_xframe, ptr %cb_owned_eh, i64 %wm_in)\n")
+        body.push("  %cb_owned_eh = select i1 %cb_arena_owned, ptr ${export_frame_sentinel_ir(pal, EXPORT_FRAME_ARENA_OWNED)}, ptr null\n  call void @__bloody_export_enter(ptr %cb_xframe, ptr %cb_owned_eh, i64 %wm_in)\n")
     } else {
-        track_tls(mut memo, ["@__blood_arena_wm"])
-        body.push("  %cb_wmp_eh = ${rt_tls_addr_call(rt_mode, target, "@__blood_arena_wm")}\n  %cb_wm_eh = load i64, ptr %cb_wmp_eh, align 8\n  call void @__blood_export_enter(ptr %cb_xframe, ptr null, i64 %cb_wm_eh)\n")
+        track_tls(mut memo, ["@__bloody_arena_wm"])
+        body.push("  %cb_wmp_eh = ${rt_tls_addr_call(rt_mode, target, "@__bloody_arena_wm")}\n  %cb_wm_eh = load i64, ptr %cb_wmp_eh, align 8\n  call void @__bloody_export_enter(ptr %cb_xframe, ptr null, i64 %cb_wm_eh)\n")
     }
     body.push(export_eh_mark_push_ir("cb_", "%cb_mnode", "%cb_xframe", pal, rt_mode, target))
     body.push(export_mask_node_push_ir("cb_", "%cb_uwnode", rt_mode, target))
 }
 
-/// Unlink the EH mark/mask sentinel (and leave `@__blood_export_frame`) pushed by
+/// Unlink the EH mark/mask sentinel (and leave `@__bloody_export_frame`) pushed by
 /// [[push_cb_eh_enter]] or [[push_cb_mask_node]], emitted after post-call handle checks and
 /// arena/pool teardown on the normal-return and post-call `cb_abort` epilogues.
 pub fn push_cb_sentinel_pop(mut out: str, embeds_eh: bool, mask_node: bool, pal: u64) {
     if embeds_eh {
         out.push(export_eh_mark_pop_ir("cb_", pal))
-        out.push("  call void @__blood_export_leave(ptr %cb_xframe)\n")
+        out.push("  call void @__bloody_export_leave(ptr %cb_xframe)\n")
     } else if mask_node {
         out.push(export_mask_node_pop_ir("cb_", pal))
     }
 }
 
-/// Declare `@__objc_personality_v0` and `@__blood_rt_tls`, allocate `%uw_save`, and snapshot
+/// Declare `@__objc_personality_v0` and `@__bloody_rt_tls`, allocate `%uw_save`, and snapshot
 /// `TLS_MASK_DEPTH` before a Darwin `invoke` whose `cb_eh_cleanup` restores it on unwind.
 pub fn push_cb_objc_uw_save(mut body: str, mut t: Tramp, mut traps: TrapSiteTable, rt_mode: RtMode, target: LlvmTarget) fails { BodyGap } {
     traps.sites.push(decl_row("@__objc_personality_v0", DECL_OBJC_PERSONALITY.clone()))
@@ -778,7 +778,7 @@ pub fn push_cb_objc_uw_save(mut body: str, mut t: Tramp, mut traps: TrapSiteTabl
 }
 
 /// Declare, allocate, and link a `[4 x ptr]` mask-save sentinel `%cb_uwnode` onto
-/// `@__blood_ctx_restore_head` for a native non-firewall callback/block without `embeds_eh`,
+/// `@__bloody_ctx_restore_head` for a native non-firewall callback/block without `embeds_eh`,
 /// paired with [[push_cb_sentinel_pop]].
 pub fn push_cb_mask_node(mut body: str, mut t: Tramp, mut traps: TrapSiteTable, rt_mode: RtMode, target: LlvmTarget, pal: u64) fails { BodyGap } {
     if pal != 4u64 && pal != 8u64 { fail BodyGap { reason: "trampoline: invalid pointer alignment $pal" } }
@@ -787,10 +787,10 @@ pub fn push_cb_mask_node(mut body: str, mut t: Tramp, mut traps: TrapSiteTable, 
     body.push(export_mask_node_push_ir("cb_", "%cb_uwnode", rt_mode, target))
 }
 
-/// Declare `@__blood_rt_tls`, allocate `%cb_csave`, and append the entry save/clear of
+/// Declare `@__bloody_rt_tls`, allocate `%cb_csave`, and append the entry save/clear of
 /// `std.rt.TLS_CONT_STATE` (guarded by `TLS_FLAG_EXT_512`) to `body`, followed by its
 /// `cbc_saved:` label. Emitted on every `RtMode` and target, matching [[export_framed_wrapper]];
-/// Wasm and native modes without an EH or mask sentinel still declare and use `@__blood_rt_tls`
+/// Wasm and native modes without an EH or mask sentinel still declare and use `@__bloody_rt_tls`
 /// here, while [[push_cb_cont_node]] links `%cb_csnode` only where `embeds_eh` or `mask_node`
 /// links a sentinel. Callers reject `signal_safe` functions with `BodyGap` (`trampoline_for`, `emit_objc_block_invoke`).
 pub fn push_cb_cont_save_clear(mut body: str, mut t: Tramp, mut traps: TrapSiteTable, rt_mode: RtMode, target: LlvmTarget) fails { BodyGap } {
@@ -801,8 +801,8 @@ pub fn push_cb_cont_save_clear(mut body: str, mut t: Tramp, mut traps: TrapSiteT
 }
 
 /// Clear `std.rt.TLS_CONT_STATE` to `CONT_STATE_RUNNING` when `TLS_FLAG_EXT_512` is set, for a
-/// Darwin `cb_eh_cleanup` that runs teardown helpers (`@__blood_cb_arena_exit`,
-/// `@blood_objc_try_pool_pop`) before `resume`, skipping the store when already running. Reuses
+/// Darwin `cb_eh_cleanup` that runs teardown helpers (`@__bloody_cb_arena_exit`,
+/// `@bloody_objc_try_pool_pop`) before `resume`, skipping the store when already running. Reuses
 /// [[unwind_ext512_branch]] and [[unwind_cont_store_if_diff]] (labels `_do`, `_st`, `_done`).
 pub fn cb_cont_clear_ir(mode: RtMode, target: LlvmTarget, pfx: str) -> str {
     let p = "${pfx}_"
@@ -824,7 +824,7 @@ pub fn cb_cont_clear_ir(mode: RtMode, target: LlvmTarget, pfx: str) -> str {
 }
 
 /// Link the `{ [4 x ptr], i64 }` cont-state sentinel `%cb_csnode` onto
-/// `@__blood_ctx_restore_head` strictly after the EH/mask sentinels already pushed by
+/// `@__bloody_ctx_restore_head` strictly after the EH/mask sentinels already pushed by
 /// [[push_cb_eh_enter]] or [[push_cb_mask_node]], so a trap or Objective-C unwind restores
 /// `TLS_CONT_STATE` saved in `%cb_csave`. `eh_pop`/`mask_pop` restore the pre-push head and
 /// unlink `%cb_csnode` with the sentinel below it.
@@ -838,10 +838,10 @@ pub fn push_cb_cont_node(mut body: str, mut t: Tramp, mut traps: TrapSiteTable, 
 /// Which C entry point is lowering `CCallback.params` in [[tramp_lower_params]].
 @derive(Copy)
 pub enum TrampEntry {
-    /// `@__blood_cb_*`: no leading parameter; an `ffi.Ctx` handle slot at `ctx_mode` forwards the
+    /// `@__bloody_cb_*`: no leading parameter; an `ffi.Ctx` handle slot at `ctx_mode` forwards the
     /// raw pointer as `i64` (or `0` when `hide_ctx` marks it as Bloody's internal stack env).
     Callback { ctx_mode: CbCtxMode, hide_ctx: bool },
-    /// `@__blood_blk_invoke_*`: leading `ptr %block` occupies C slot 0, with no `ffi.Ctx` slot.
+    /// `@__bloody_blk_invoke_*`: leading `ptr %block` occupies C slot 0, with no `ffi.Ctx` slot.
     ObjcBlock,
 }
 
@@ -850,7 +850,7 @@ pub enum TrampEntry {
 pub struct TrampParams { c_params: Vec<str>, args: Vec<str>, backs: Vec<str>, regions: Vec<CRegion>, body: str, post_disjoint: str }
 
 /// Whether [[tramp_call]] emits a plain `call` or an `invoke` unwinding to `%cb_eh_cleanup`.
-/// The caller unlinks `%cb_uwnode`/`%cb_mnode` and leaves `@__blood_export_frame` only on the
+/// The caller unlinks `%cb_uwnode`/`%cb_mnode` and leaves `@__bloody_export_frame` only on the
 /// normal-return and fallible `cb_abort` epilogues, after handle checks and arena teardown.
 @derive(Copy, Eq)
 pub enum TrampUnwind { Plain, EhCleanup }

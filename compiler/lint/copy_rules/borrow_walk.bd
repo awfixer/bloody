@@ -1,6 +1,6 @@
 /// Borrow-walk index, value-origin tracking, and callee-signature checks for the copy lint's
 /// read-borrow, clobber (`.ClobberCheck`), and later partial-write checks.
-namespace blood.lint;
+namespace bloody.lint;
 
 /// Lazy per-CFG index shared by `copy_is_read_borrow_arg`, `copy_call_borrow_clobbered`
 /// (`.ClobberCheck`), and `copy_has_later_partial_write`.
@@ -23,7 +23,7 @@ priv struct BorrowWalk {
     priv local_second_use: Vec<u32> = []
     priv mutated: Vec<bool>
     priv any_unknown_mut: bool
-    priv elem_write_args: Vec<blood.cfg.Arg>
+    priv elem_write_args: Vec<bloody.cfg.Arg>
     priv write_off: Vec<u32>
     priv write_to: Vec<u32>
     priv ty_borrows: Vec<u8>
@@ -31,7 +31,7 @@ priv struct BorrowWalk {
     priv temp_fill_ready: bool = false
     priv temp_fill_unknown: Vec<bool> = []
     priv temp_fill_off: Vec<u32> = []
-    priv temp_fill_to: Vec<blood.cfg.TempId> = []
+    priv temp_fill_to: Vec<bloody.cfg.TempId> = []
     priv scope: CopyBodyScope = CopyBodyScope {}
 }
 
@@ -56,8 +56,8 @@ priv fn empty_borrow_walk() -> BorrowWalk {
 }
 
 @inline
-priv fn bw_bump_temp(mut bw: BorrowWalk, temp: blood.cfg.TempId, op_idx: u32) {
-    let ti = blood.Ordinal.index(temp)
+priv fn bw_bump_temp(mut bw: BorrowWalk, temp: bloody.cfg.TempId, op_idx: u32) {
+    let ti = bloody.Ordinal.index(temp)
     if ti >= bw.temp_uses.len() { return () }
     let prev = bw.temp_uses[ti]
     if prev == 0u32 { bw.temp_user_op[ti] = op_idx } else { bw.temp_user_op[ti] = std.u32.MAX }
@@ -65,21 +65,21 @@ priv fn bw_bump_temp(mut bw: BorrowWalk, temp: blood.cfg.TempId, op_idx: u32) {
 }
 
 @inline
-priv fn bw_mark_param_temp(mut bw: BorrowWalk, temp: blood.cfg.TempId) {
-    let ti = blood.Ordinal.index(temp)
+priv fn bw_mark_param_temp(mut bw: BorrowWalk, temp: bloody.cfg.TempId) {
+    let ti = bloody.Ordinal.index(temp)
     if ti < bw.block_param.len() { bw.block_param[ti] = true }
 }
 
 @inline
-priv fn bw_mark_spliced_temp(mut bw: BorrowWalk, temp: blood.cfg.TempId) {
+priv fn bw_mark_spliced_temp(mut bw: BorrowWalk, temp: bloody.cfg.TempId) {
     bw_bump_temp(mut bw, temp, std.u32.MAX)
-    let ti = blood.Ordinal.index(temp)
+    let ti = bloody.Ordinal.index(temp)
     if ti < bw.temp_spliced.len() { bw.temp_spliced[ti] = true }
 }
 
 @inline
-priv fn bw_mark_spliced_place(g: blood.cfg.Cfg, mut bw: BorrowWalk, place: blood.cfg.PlaceId) {
-    let pi = blood.Ordinal.index(place)
+priv fn bw_mark_spliced_place(g: bloody.cfg.Cfg, mut bw: BorrowWalk, place: bloody.cfg.PlaceId) {
+    let pi = bloody.Ordinal.index(place)
     if pi >= g.places.rows.len() {
         bw.any_unknown_spliced_place = true
         return
@@ -91,12 +91,12 @@ priv fn bw_mark_spliced_place(g: blood.cfg.Cfg, mut bw: BorrowWalk, place: blood
 
 priv const BW_SITE_ARG_MULTI: u32 = std.u32.MAX - 1
 
-priv fn bw_bump_args(mut bw: BorrowWalk, args: Vec<blood.cfg.Arg>, op_idx: u32) {
+priv fn bw_bump_args(mut bw: BorrowWalk, args: Vec<bloody.cfg.Arg>, op_idx: u32) {
     for a in args {
         match a {
             .Temp { temp } => bw_bump_temp(mut bw, temp, op_idx)
             .Site { site } => {
-                let ui = blood.Ordinal.index(site)
+                let ui = bloody.Ordinal.index(site)
                 if ui < bw.site_arg_op.len() {
                     if bw.site_arg_op[ui] == std.u32.MAX {
                         bw.site_arg_op[ui] = op_idx
@@ -110,7 +110,7 @@ priv fn bw_bump_args(mut bw: BorrowWalk, args: Vec<blood.cfg.Arg>, op_idx: u32) 
 }
 
 @overflow(wrap)
-priv fn ensure_borrow_walk(g: blood.cfg.Cfg, mut bw: BorrowWalk) {
+priv fn ensure_borrow_walk(g: bloody.cfg.Cfg, mut bw: BorrowWalk) {
     if bw.ready { return () }
     bw.ready = true
     let tn = g.temps.rows.len()
@@ -140,12 +140,12 @@ priv fn ensure_borrow_walk(g: blood.cfg.Cfg, mut bw: BorrowWalk) {
         let p_lim = if pc < ln { pc } else { ln }
         for p: u64 in 0..p_lim { init_writes[p] = 1u32 }
     } else {
-        for pid: blood.LocalId in bw.scope.params {
-            let p = blood.Ordinal.index(pid)
+        for pid: bloody.LocalId in bw.scope.params {
+            let p = bloody.Ordinal.index(pid)
             if p < ln { init_writes[p] = 1u32 }
         }
-        for cid: blood.LocalId in bw.scope.captures {
-            let c = blood.Ordinal.index(cid)
+        for cid: bloody.LocalId in bw.scope.captures {
+            let c = bloody.Ordinal.index(cid)
             if c < ln { init_writes[c] = 1u32 }
         }
     }
@@ -153,16 +153,16 @@ priv fn ensure_borrow_walk(g: blood.cfg.Cfg, mut bw: BorrowWalk) {
     for oi: u64 in 0..on {
         let o32 = oi.to_u32()
         match g.ops.rows[oi] {
-            blood.cfg.Op.Read { .. } | blood.cfg.Op.Closure { .. }
-            | blood.cfg.Op.Enter { .. } | blood.cfg.Op.Leave { .. }
-            | blood.cfg.Op.ScopeEnd { .. } | blood.cfg.Op.SpliceMut { .. } => ()
-            blood.cfg.Op.Fill { dst, src } => {
+            bloody.cfg.Op.Read { .. } | bloody.cfg.Op.Closure { .. }
+            | bloody.cfg.Op.Enter { .. } | bloody.cfg.Op.Leave { .. }
+            | bloody.cfg.Op.ScopeEnd { .. } | bloody.cfg.Op.SpliceMut { .. } => ()
+            bloody.cfg.Op.Fill { dst, src } => {
                 bw_bump_temp(mut bw, src, o32)
-                let dpi = blood.Ordinal.index(dst)
+                let dpi = bloody.Ordinal.index(dst)
                 if dpi < pn {
                     let place = g.places.rows[dpi]
-                    if place.root is blood.cfg.Root.Local { local } {
-                        let li = blood.Ordinal.index(local)
+                    if place.root is bloody.cfg.Root.Local { local } {
+                        let li = bloody.Ordinal.index(local)
                         if li < ln {
                             write_deg[li] = write_deg[li] + 1u32
                             if place.steps.len() != 0 || init_writes[li] != 0u32 { bw.mutated[li] = true }
@@ -175,35 +175,35 @@ priv fn ensure_borrow_walk(g: blood.cfg.Cfg, mut bw: BorrowWalk) {
                     } else { bw.any_unknown_mut = true }
                 } else { bw.any_unknown_mut = true }
             }
-            blood.cfg.Op.Bind { local, .. } => {
-                let li = blood.Ordinal.index(local)
+            bloody.cfg.Op.Bind { local, .. } => {
+                let li = bloody.Ordinal.index(local)
                 if li < ln {
                     write_deg[li] = write_deg[li] + 1u32
                     if init_writes[li] != 0u32 { bw.mutated[li] = true }
                     init_writes[li] = init_writes[li] + 1u32
                 }
             }
-            blood.cfg.Op.Make { parts, .. } => {
-                for pt: blood.cfg.TempId in parts { bw_bump_temp(mut bw, pt, o32) }
+            bloody.cfg.Op.Make { parts, .. } => {
+                for pt: bloody.cfg.TempId in parts { bw_bump_temp(mut bw, pt, o32) }
             }
-            blood.cfg.Op.Call { args, .. } | blood.cfg.Op.Pure { args, .. } => {
+            bloody.cfg.Op.Call { args, .. } | bloody.cfg.Op.Pure { args, .. } => {
                 bw_bump_args(mut bw, args, o32)
             }
-            blood.cfg.Op.Intrinsic { row, args, .. } => {
+            bloody.cfg.Op.Intrinsic { row, args, .. } => {
                 bw_bump_args(mut bw, args, o32)
                 let n = args.len()
-                if !blood.intrinsics.accepts_id(row, n) { bw.any_unknown_mut = true; continue }
-                let info = blood.intrinsics.row_at(row)
+                if !bloody.intrinsics.accepts_id(row, n) { bw.any_unknown_mut = true; continue }
+                let info = bloody.intrinsics.row_at(row)
                 if info.caps != 0u32 { bw.any_unknown_mut = true }
                 for j: u64 in 0..n {
-                    if blood.intrinsics.writes_elements_at(info, blood.intrinsics.operand_at(info, n, j)) {
+                    if bloody.intrinsics.writes_elements_at(info, bloody.intrinsics.operand_at(info, n, j)) {
                         bw.elem_write_args.push(args[j])
-                        if args[j] is blood.cfg.Arg.Site { site } {
-                            let ui = blood.Ordinal.index(site)
+                        if args[j] is bloody.cfg.Arg.Site { site } {
+                            let ui = bloody.Ordinal.index(site)
                             if ui < g.uses.rows.len() {
-                                let pi = blood.Ordinal.index(g.uses.rows[ui].place)
-                                if pi < pn && g.places.rows[pi].root is blood.cfg.Root.Local { local } {
-                                    let li = blood.Ordinal.index(local)
+                                let pi = bloody.Ordinal.index(g.uses.rows[ui].place)
+                                if pi < pn && g.places.rows[pi].root is bloody.cfg.Root.Local { local } {
+                                    let li = bloody.Ordinal.index(local)
                                     if li < ln { bw.mutated[li] = true }
                                 } else { bw.any_unknown_mut = true }
                             } else { bw.any_unknown_mut = true }
@@ -211,7 +211,7 @@ priv fn ensure_borrow_walk(g: blood.cfg.Cfg, mut bw: BorrowWalk) {
                     }
                 }
             }
-            blood.cfg.Op.Assert { cond } => bw_bump_temp(mut bw, cond, o32)
+            bloody.cfg.Op.Assert { cond } => bw_bump_temp(mut bw, cond, o32)
         }
     }
 
@@ -225,24 +225,24 @@ priv fn ensure_borrow_walk(g: blood.cfg.Cfg, mut bw: BorrowWalk) {
     for bi: u64 in 0..g.blocks.rows.len() {
         let blk = g.blocks.rows[bi]
         let b32 = bi.to_u32()
-        for bp: blood.cfg.BlockParam in blk.params { bw_mark_param_temp(mut bw, bp.temp) }
+        for bp: bloody.cfg.BlockParam in blk.params { bw_mark_param_temp(mut bw, bp.temp) }
         for pos: u64 in 0..blk.ops.len() {
-            let oi = blood.Ordinal.index(blk.ops[pos])
+            let oi = bloody.Ordinal.index(blk.ops[pos])
             if oi < on { bw.op_block[oi] = b32; bw.op_pos[oi] = pos.to_u32() }
         }
-        for ea: blood.cfg.EdgeArgs in blk.edge_args {
-            for t: blood.cfg.TempId in ea.args { bw_bump_temp(mut bw, t, std.u32.MAX) }
+        for ea: bloody.cfg.EdgeArgs in blk.edge_args {
+            for t: bloody.cfg.TempId in ea.args { bw_bump_temp(mut bw, t, std.u32.MAX) }
         }
         match blk.term {
-            blood.cfg.Term.Goto { .. } | blood.cfg.Term.Unreachable | blood.cfg.Term.Trap { .. } | blood.cfg.Term.Interrupt | blood.cfg.Term.Open => ()
-            blood.cfg.Term.Branch { cond, .. } => bw_bump_temp(mut bw, cond, std.u32.MAX)
-            blood.cfg.Term.Switch { on: sw, .. } => bw_bump_temp(mut bw, sw, std.u32.MAX)
-            blood.cfg.Term.Return { value } | blood.cfg.Term.Raise { value, .. } => bw_bump_temp(mut bw, value, std.u32.MAX)
-            blood.cfg.Term.Nonlocal { value, .. } => {
+            bloody.cfg.Term.Goto { .. } | bloody.cfg.Term.Unreachable | bloody.cfg.Term.Trap { .. } | bloody.cfg.Term.Interrupt | bloody.cfg.Term.Open => ()
+            bloody.cfg.Term.Branch { cond, .. } => bw_bump_temp(mut bw, cond, std.u32.MAX)
+            bloody.cfg.Term.Switch { on: sw, .. } => bw_bump_temp(mut bw, sw, std.u32.MAX)
+            bloody.cfg.Term.Return { value } | bloody.cfg.Term.Raise { value, .. } => bw_bump_temp(mut bw, value, std.u32.MAX)
+            bloody.cfg.Term.Nonlocal { value, .. } => {
                 if value is Option.Some { value: tv } { bw_bump_temp(mut bw, tv, std.u32.MAX) }
             }
-            blood.cfg.Term.Fallible { failures, .. } => {
-                for c: blood.cfg.Catch in failures { bw_mark_param_temp(mut bw, c.error) }
+            bloody.cfg.Term.Fallible { failures, .. } => {
+                for c: bloody.cfg.Catch in failures { bw_mark_param_temp(mut bw, c.error) }
             }
         }
     }
@@ -259,12 +259,12 @@ priv fn ensure_borrow_walk(g: blood.cfg.Cfg, mut bw: BorrowWalk) {
 
     for ui in 0..un {
         let us = g.uses.rows[ui]
-        let pi = blood.Ordinal.index(us.place)
+        let pi = bloody.Ordinal.index(us.place)
         if pi >= pn { continue }
         let place = g.places.rows[pi]
         match place.root {
             .Local { local } => {
-                let li = blood.Ordinal.index(local)
+                let li = bloody.Ordinal.index(local)
                 if li >= ln { continue }
                 let prev = bw.local_uses[li]
                 if prev == 0 {
@@ -281,7 +281,7 @@ priv fn ensure_borrow_walk(g: blood.cfg.Cfg, mut bw: BorrowWalk) {
             }
             .Temp { temp } => {
                 bw_bump_temp(mut bw, temp, std.u32.MAX)
-                let ti = blood.Ordinal.index(temp)
+                let ti = bloody.Ordinal.index(temp)
                 if ti < tn {
                     let prev = bw.temp_place_uses[ti]
                     if prev == 0 {
@@ -296,9 +296,9 @@ priv fn ensure_borrow_walk(g: blood.cfg.Cfg, mut bw: BorrowWalk) {
         }
     }
 
-    for cl: blood.cfg.CfgClosure in g.closures.rows {
-        for cap: blood.LocalId in cl.captures {
-            let li = blood.Ordinal.index(cap)
+    for cl: bloody.cfg.CfgClosure in g.closures.rows {
+        for cap: bloody.LocalId in cl.captures {
+            let li = bloody.Ordinal.index(cap)
             if li < ln { bw.mutated[li] = true }
         }
     }
@@ -315,13 +315,13 @@ priv fn ensure_borrow_walk(g: blood.cfg.Cfg, mut bw: BorrowWalk) {
     bw.write_to = Vec.filled(sum.to_u64(), 0u32)
     for oi: u64 in 0..on {
         let target: Option<u64> = match g.ops.rows[oi] {
-            blood.cfg.Op.Fill { dst, .. } => {
-                let dpi = blood.Ordinal.index(dst)
-                if dpi < pn && g.places.rows[dpi].root is blood.cfg.Root.Local { local } {
-                    Option<u64>.Some { value: blood.Ordinal.index(local) }
+            bloody.cfg.Op.Fill { dst, .. } => {
+                let dpi = bloody.Ordinal.index(dst)
+                if dpi < pn && g.places.rows[dpi].root is bloody.cfg.Root.Local { local } {
+                    Option<u64>.Some { value: bloody.Ordinal.index(local) }
                 } else { Option<u64>.None }
             }
-            blood.cfg.Op.Bind { local, .. } => Option<u64>.Some { value: blood.Ordinal.index(local) }
+            bloody.cfg.Op.Bind { local, .. } => Option<u64>.Some { value: bloody.Ordinal.index(local) }
             _ => Option<u64>.None
         }
         if target is Option.Some { value: li } && li < ln {
@@ -340,7 +340,7 @@ priv fn ensure_borrow_walk(g: blood.cfg.Cfg, mut bw: BorrowWalk) {
 /// `temp_fill_unknown[ti]` fails closed when a slot's shape is not a pure join (non-empty steps,
 /// defined or block-param slot, non-move use, bare Arg.Temp in Call/Intrinsic, spliced temp,
 /// or malformed/overflowing fill table).
-priv fn ensure_temp_fills(g: blood.cfg.Cfg, def_op: Vec<u32>, mut bw: BorrowWalk) {
+priv fn ensure_temp_fills(g: bloody.cfg.Cfg, def_op: Vec<u32>, mut bw: BorrowWalk) {
     if bw.temp_fill_ready { return () }
     bw.temp_fill_ready = true
     let tn = g.temps.rows.len()
@@ -353,15 +353,15 @@ priv fn ensure_temp_fills(g: blood.cfg.Cfg, def_op: Vec<u32>, mut bw: BorrowWalk
     let fail_all = false
     for oi: u64 in 0..on {
         match g.ops.rows[oi] {
-            blood.cfg.Op.Fill { dst, .. } => {
-                let dpi = blood.Ordinal.index(dst)
+            bloody.cfg.Op.Fill { dst, .. } => {
+                let dpi = bloody.Ordinal.index(dst)
                 if dpi >= pn {
                     fail_all = true
                     continue
                 }
                 let place = g.places.rows[dpi]
-                if place.root is blood.cfg.Root.Temp { temp } {
-                    let ti = blood.Ordinal.index(temp)
+                if place.root is bloody.cfg.Root.Temp { temp } {
+                    let ti = bloody.Ordinal.index(temp)
                     if ti >= tn { continue }
                     saw_fill[ti] = true
                     if place.steps.len() != 0u64 {
@@ -373,10 +373,10 @@ priv fn ensure_temp_fills(g: blood.cfg.Cfg, def_op: Vec<u32>, mut bw: BorrowWalk
                     }
                 }
             }
-            blood.cfg.Op.Call { args, .. } | blood.cfg.Op.Intrinsic { args, .. } => {
-                for a: blood.cfg.Arg in args {
-                    if a is blood.cfg.Arg.Temp { temp } {
-                        let ti = blood.Ordinal.index(temp)
+            bloody.cfg.Op.Call { args, .. } | bloody.cfg.Op.Intrinsic { args, .. } => {
+                for a: bloody.cfg.Arg in args {
+                    if a is bloody.cfg.Arg.Temp { temp } {
+                        let ti = bloody.Ordinal.index(temp)
                         if ti < tn { bad[ti] = true }
                     }
                 }
@@ -390,14 +390,14 @@ priv fn ensure_temp_fills(g: blood.cfg.Cfg, def_op: Vec<u32>, mut bw: BorrowWalk
     }
     for ui: u64 in 0..g.uses.rows.len() {
         let us = g.uses.rows[ui]
-        let pi = blood.Ordinal.index(us.place)
+        let pi = bloody.Ordinal.index(us.place)
         if pi >= pn { fail_all = true; break () }
         let place = g.places.rows[pi]
-        if place.root is blood.cfg.Root.Temp { temp } {
-            let ti = blood.Ordinal.index(temp)
+        if place.root is bloody.cfg.Root.Temp { temp } {
+            let ti = bloody.Ordinal.index(temp)
             if ti < tn && saw_fill[ti] {
-                let uoi = blood.Ordinal.index(us.op)
-                let ok_read = place.steps.len() == 0u64 && us.how is blood.cfg.Use.Move && uoi < on && g.ops.rows[uoi] is blood.cfg.Op.Read { site, .. } && blood.Ordinal.index(site) == ui
+                let uoi = bloody.Ordinal.index(us.op)
+                let ok_read = place.steps.len() == 0u64 && us.how is bloody.cfg.Use.Move && uoi < on && g.ops.rows[uoi] is bloody.cfg.Op.Read { site, .. } && bloody.Ordinal.index(site) == ui
                 if !ok_read { bad[ti] = true }
             }
         }
@@ -433,13 +433,13 @@ priv fn ensure_temp_fills(g: blood.cfg.Cfg, def_op: Vec<u32>, mut bw: BorrowWalk
     }
     off.push(sum)
     bw.temp_fill_off = off
-    bw.temp_fill_to = Vec.filled(sum.to_u64(), blood.Ordinal.of<blood.cfg.TempId>(0u64))
+    bw.temp_fill_to = Vec.filled(sum.to_u64(), bloody.Ordinal.of<bloody.cfg.TempId>(0u64))
     if sum > 0u32 {
         for oi: u64 in 0..on {
-            if g.ops.rows[oi] is blood.cfg.Op.Fill { dst, src } {
-                let dpi = blood.Ordinal.index(dst)
-                if dpi < pn && g.places.rows[dpi].root is blood.cfg.Root.Temp { temp } {
-                    let ti = blood.Ordinal.index(temp)
+            if g.ops.rows[oi] is bloody.cfg.Op.Fill { dst, src } {
+                let dpi = bloody.Ordinal.index(dst)
+                if dpi < pn && g.places.rows[dpi].root is bloody.cfg.Root.Temp { temp } {
+                    let ti = bloody.Ordinal.index(temp)
                     if ti < tn && saw_fill[ti] && !bw.temp_fill_unknown[ti] {
                         let pos = cur[ti].to_u64()
                         if pos < bw.temp_fill_to.len() {
@@ -457,17 +457,17 @@ priv fn ensure_temp_fills(g: blood.cfg.Cfg, def_op: Vec<u32>, mut bw: BorrowWalk
 /// or an open type parameter (which could instantiate to one). Fails closed (`true`) on missing
 /// signatures or query limits. Memoized in `bw.ty_borrows` (0 unset, 1 false, 2 true).
 priv fn copy_ty_may_borrow(
-    g: blood.cfg.Cfg,
-    env: blood.Sigs,
+    g: bloody.cfg.Cfg,
+    env: bloody.Sigs,
     mut w: CopyWalk,
     mut bw: BorrowWalk,
-    mut tc_grants: Option<blood.own.TypeGrants>,
-    mut memo: Option<blood.own.TypeMemo>,
-    mut root: Vec<blood.own.StackFrame>,
-    ty: blood.TyId,
+    mut tc_grants: Option<bloody.own.TypeGrants>,
+    mut memo: Option<bloody.own.TypeMemo>,
+    mut root: Vec<bloody.own.StackFrame>,
+    ty: bloody.TyId,
 ) -> bool {
     let n = g.types.nodes.len()
-    let ti = blood.Ordinal.index(ty)
+    let ti = bloody.Ordinal.index(ty)
     if ti >= n { return true }
     if bw.ty_borrows.len() != n { bw.ty_borrows = Vec.filled(n, 0u8) }
     let cached = bw.ty_borrows[ti]
@@ -476,19 +476,19 @@ priv fn copy_ty_may_borrow(
         true
     } else {
         match g.types.nodes[ti] {
-            blood.TyNode.Unit | blood.TyNode.Never | blood.TyNode.Bool
-            | blood.TyNode.Int | blood.TyNode.Float | blood.TyNode.Str | blood.TyNode.Simd => false
-            blood.TyNode.View | blood.TyNode.Mut | blood.TyNode.Slice
-            | blood.TyNode.Fn | blood.TyNode.Closure | blood.TyNode.Infer | blood.TyNode.Param => true
-            blood.TyNode.Named | blood.TyNode.Array | blood.TyNode.Tuple | blood.TyNode.Buf | blood.TyNode.Variant => {
+            bloody.TyNode.Unit | bloody.TyNode.Never | bloody.TyNode.Bool
+            | bloody.TyNode.Int | bloody.TyNode.Float | bloody.TyNode.Str | bloody.TyNode.Simd => false
+            bloody.TyNode.View | bloody.TyNode.Mut | bloody.TyNode.Slice
+            | bloody.TyNode.Fn | bloody.TyNode.Closure | bloody.TyNode.Infer | bloody.TyNode.Param => true
+            bloody.TyNode.Named | bloody.TyNode.Array | bloody.TyNode.Tuple | bloody.TyNode.Buf | bloody.TyNode.Variant => {
                 if tc_grants is Option.None {
-                    tc_grants = Option<blood.own.TypeGrants>.Some { value: blood.own.type_grants(g.header.hash, g.types, env, g.evidence, g.header.linear_params) }
+                    tc_grants = Option<bloody.own.TypeGrants>.Some { value: bloody.own.type_grants(g.header.hash, g.types, env, g.evidence, g.header.linear_params) }
                 }
                 match tc_grants {
                     Option.Some { value: grants } => {
-                        let m = Option.take(mut memo) ?? blood.own.type_memo_new()
-                        let res = blood.own.TypeQuery.may_borrow_in(grants, g.types, env, mut m, mut root, ty)
-                        memo = Option<blood.own.TypeMemo>.Some(move m)
+                        let m = Option.take(mut memo) ?? bloody.own.type_memo_new()
+                        let res = bloody.own.TypeQuery.may_borrow_in(grants, g.types, env, mut m, mut root, ty)
+                        memo = Option<bloody.own.TypeMemo>.Some(move m)
                         res
                     }
                     Option.None => true
@@ -538,12 +538,12 @@ priv fn copy_origins_any_value_use(bw: BorrowWalk, a: CopyOrigins) -> bool {
 
 priv fn copy_roots_any_mutated(
     subject: LintSubject,
-    g: blood.cfg.Cfg,
+    g: bloody.cfg.Cfg,
     mut w: CopyWalk,
     mut bw: BorrowWalk,
-    mut tc_grants: Option<blood.own.TypeGrants>,
-    mut memo: Option<blood.own.TypeMemo>,
-    mut root: Vec<blood.own.StackFrame>,
+    mut tc_grants: Option<bloody.own.TypeGrants>,
+    mut memo: Option<bloody.own.TypeMemo>,
+    mut root: Vec<bloody.own.StackFrame>,
     a: CopyOrigins,
 ) -> bool {
     if copy_origins_any_mutated(bw, a) { return true }
@@ -568,14 +568,14 @@ priv struct BorrowCallee {
 @derive(Copy)
 priv enum BorrowParamMode { Reject, Direct, NeedsUnmutated }
 
-priv fn copy_evidence_concrete(table: Vec<blood.Evidence>, eid: blood.EvidenceId, depth: u32) -> bool {
+priv fn copy_evidence_concrete(table: Vec<bloody.Evidence>, eid: bloody.EvidenceId, depth: u32) -> bool {
     if depth >= 32u32 { return false }
-    let idx = blood.Ordinal.index(eid)
+    let idx = bloody.Ordinal.index(eid)
     if idx >= table.len() { return false }
     match table[idx] {
-        blood.Evidence.Bound { .. } => false
-        blood.Evidence.Impl { inner, .. } => {
-            for child: blood.EvidenceId in inner {
+        bloody.Evidence.Bound { .. } => false
+        bloody.Evidence.Impl { inner, .. } => {
+            for child: bloody.EvidenceId in inner {
                 if !copy_evidence_concrete(table, child, depth + 1u32) { return false }
             }
             true
@@ -583,34 +583,34 @@ priv fn copy_evidence_concrete(table: Vec<blood.Evidence>, eid: blood.EvidenceId
     }
 }
 
-priv fn copy_resolve_callee(subject: LintSubject, g: blood.cfg.Cfg, callee: blood.Callee, evidence: Vec<blood.EvidenceId>) -> Option<BorrowCallee> {
+priv fn copy_resolve_callee(subject: LintSubject, g: bloody.cfg.Cfg, callee: bloody.Callee, evidence: Vec<bloody.EvidenceId>) -> Option<BorrowCallee> {
     match callee {
-        blood.Callee.Local { .. } | blood.Callee.Member { .. } => Option<BorrowCallee>.None
-        blood.Callee.SelfRef => {
+        bloody.Callee.Local { .. } | bloody.Callee.Member { .. } => Option<BorrowCallee>.None
+        bloody.Callee.SelfRef => {
             let Option.Some { value: own } = subject.sig else { return Option<BorrowCallee>.None }
-            if !(own.node is blood.SigNode.Fn) { return Option<BorrowCallee>.None }
+            if !(own.node is bloody.SigNode.Fn) { return Option<BorrowCallee>.None }
             Option<BorrowCallee>.Some { value: BorrowCallee { row_is_self: true, sig_row: std.u32.MAX, op_idx: std.u32.MAX, foreign: false, ptr_params: 0u64, variadic_from: Option<u8>.None } }
         }
-        blood.Callee.Slot { slot } => {
-            let Option.Some { value: row } = blood.row_at(subject.env, blood.SlotPath { slots: [slot] }) else { return Option<BorrowCallee>.None }
+        bloody.Callee.Slot { slot } => {
+            let Option.Some { value: row } = bloody.row_at(subject.env, bloody.SlotPath { slots: [slot] }) else { return Option<BorrowCallee>.None }
             let ru = row.to_u64()
-            if ru >= subject.env.sig_count() || { let sig = subject.env.sig_view(ru); !(sig.node is blood.SigNode.Fn) } { return Option<BorrowCallee>.None }
+            if ru >= subject.env.sig_count() || { let sig = subject.env.sig_view(ru); !(sig.node is bloody.SigNode.Fn) } { return Option<BorrowCallee>.None }
             Option<BorrowCallee>.Some { value: BorrowCallee { row_is_self: false, sig_row: row, op_idx: std.u32.MAX, foreign: false, ptr_params: 0u64, variadic_from: Option<u8>.None } }
         }
-        blood.Callee.Op { slot, op } => {
-            let Option.Some { value: row } = blood.row_at(subject.env, blood.SlotPath { slots: [slot] }) else { return Option<BorrowCallee>.None }
+        bloody.Callee.Op { slot, op } => {
+            let Option.Some { value: row } = bloody.row_at(subject.env, bloody.SlotPath { slots: [slot] }) else { return Option<BorrowCallee>.None }
             let ru = row.to_u64()
             if ru >= subject.env.sig_count() { return Option<BorrowCallee>.None }
             let oi = op.to_u64()
             let sig = subject.env.sig_view(ru)
             match sig.node {
-                blood.SigNode.Service { ops, foreign, .. } => {
+                bloody.SigNode.Service { ops, foreign, .. } => {
                     if oi >= ops.len() { return Option<BorrowCallee>.None }
                     Option<BorrowCallee>.Some { value: BorrowCallee { row_is_self: false, sig_row: row, op_idx: op, foreign, ptr_params: ops[oi].ptr_params, variadic_from: ops[oi].variadic_from } }
                 }
-                blood.SigNode.Trait { ops, .. } => {
+                bloody.SigNode.Trait { ops, .. } => {
                     if oi >= ops.len() || evidence.len() == 0u64 { return Option<BorrowCallee>.None }
-                    for eid: blood.EvidenceId in evidence {
+                    for eid: bloody.EvidenceId in evidence {
                         if !copy_evidence_concrete(g.evidence, eid, 0u32) { return Option<BorrowCallee>.None }
                     }
                     Option<BorrowCallee>.Some { value: BorrowCallee { row_is_self: false, sig_row: row, op_idx: op, foreign: false, ptr_params: 0u64, variadic_from: Option<u8>.None } }
@@ -621,35 +621,35 @@ priv fn copy_resolve_callee(subject: LintSubject, g: blood.cfg.Cfg, callee: bloo
     }
 }
 
-priv fn copy_from_names_param(rows: Vec<blood.SigFromRow>, param_idx: u32) -> bool {
-    for row: blood.SigFromRow in rows {
-        for o: blood.SigSource in row.origins {
+priv fn copy_from_names_param(rows: Vec<bloody.SigFromRow>, param_idx: u32) -> bool {
+    for row: bloody.SigFromRow in rows {
+        for o: bloody.SigSource in row.origins {
             if o.param == param_idx { return true }
         }
     }
     false
 }
 
-priv fn copy_op_effective_from(subject: LintSubject, info: BorrowCallee, op: blood.SigOp) -> Option<Vec<blood.SigFromRow>> {
+priv fn copy_op_effective_from(subject: LintSubject, info: BorrowCallee, op: bloody.SigOp) -> Option<Vec<bloody.SigFromRow>> {
     if info.row_is_self || info.sig_row.to_u64() >= subject.env.sig_count() {
-        if blood.own.op_has_result_from(op.from) { Option.Some(op.from.clone()) } else { Option.None }
+        if bloody.own.op_has_result_from(op.from) { Option.Some(op.from.clone()) } else { Option.None }
     } else {
-        match blood.own.effective_op_from(subject.env, info.sig_row, op) {
-            blood.own.EffectiveFrom.Rows { rows } => Option.Some(rows)
-            blood.own.EffectiveFrom.Ambiguous { .. } => Option.None
+        match bloody.own.effective_op_from(subject.env, info.sig_row, op) {
+            bloody.own.EffectiveFrom.Rows { rows } => Option.Some(rows)
+            bloody.own.EffectiveFrom.Ambiguous { .. } => Option.None
         }
     }
 }
 
-priv fn copy_callee_has_from_in_sig(subject: LintSubject, sig: blood.Sig, info: BorrowCallee) -> bool {
+priv fn copy_callee_has_from_in_sig(subject: LintSubject, sig: bloody.Sig, info: BorrowCallee) -> bool {
     let op_idx = info.op_idx
     match sig.node {
-        blood.SigNode.Fn { from, .. } if op_idx == std.u32.MAX => from.len() != 0u64
-        blood.SigNode.Service { ops, .. } if op_idx.to_u64() < ops.len() => match copy_op_effective_from(subject, info, ops[op_idx.to_u64()]) {
+        bloody.SigNode.Fn { from, .. } if op_idx == std.u32.MAX => from.len() != 0u64
+        bloody.SigNode.Service { ops, .. } if op_idx.to_u64() < ops.len() => match copy_op_effective_from(subject, info, ops[op_idx.to_u64()]) {
             Option.Some(rows) => rows.any(|r| r.origins.len() != 0u64)
             Option.None => true
         }
-        blood.SigNode.Trait { ops, .. } if op_idx.to_u64() < ops.len() => match copy_op_effective_from(subject, info, ops[op_idx.to_u64()]) {
+        bloody.SigNode.Trait { ops, .. } if op_idx.to_u64() < ops.len() => match copy_op_effective_from(subject, info, ops[op_idx.to_u64()]) {
             Option.Some(rows) => rows.any(|r| r.origins.len() != 0u64)
             Option.None => true
         }
@@ -657,33 +657,33 @@ priv fn copy_callee_has_from_in_sig(subject: LintSubject, sig: blood.Sig, info: 
     }
 }
 
-priv fn copy_check_param_parts(sig: blood.Sig, params: Vec<blood.SigParam>, from: Vec<blood.SigFromRow>, k: u64) -> BorrowParamMode {
-    if k >= params.len() || !(params[k].binder is blood.Binder.View) { return BorrowParamMode.Reject }
+priv fn copy_check_param_parts(sig: bloody.Sig, params: Vec<bloody.SigParam>, from: Vec<bloody.SigFromRow>, k: u64) -> BorrowParamMode {
+    if k >= params.len() || !(params[k].binder is bloody.Binder.View) { return BorrowParamMode.Reject }
     if copy_from_names_param(from, k.to_u32()) { return BorrowParamMode.Reject }
-    let pi = blood.Ordinal.index(params[k].ty)
+    let pi = bloody.Ordinal.index(params[k].ty)
     if pi >= sig.types.nodes.len() { return BorrowParamMode.Reject }
     match sig.types.nodes[pi] {
-        blood.TyNode.Infer | blood.TyNode.Fn | blood.TyNode.Closure | blood.TyNode.Mut | blood.TyNode.Param => BorrowParamMode.Reject
-        blood.TyNode.View | blood.TyNode.Slice => BorrowParamMode.NeedsUnmutated
+        bloody.TyNode.Infer | bloody.TyNode.Fn | bloody.TyNode.Closure | bloody.TyNode.Mut | bloody.TyNode.Param => BorrowParamMode.Reject
+        bloody.TyNode.View | bloody.TyNode.Slice => BorrowParamMode.NeedsUnmutated
         _ => BorrowParamMode.Direct
     }
 }
 
-priv fn copy_check_param_in_sig(subject: LintSubject, sig: blood.Sig, info: BorrowCallee, k: u64) -> BorrowParamMode {
+priv fn copy_check_param_in_sig(subject: LintSubject, sig: bloody.Sig, info: BorrowCallee, k: u64) -> BorrowParamMode {
     if sig.generics.len() != 0u64 { return BorrowParamMode.Reject }
     if info.variadic_from is Option.Some { return BorrowParamMode.Reject }
     if info.foreign || info.ptr_params != 0u64 { return BorrowParamMode.Reject }
     match sig.node {
-        blood.SigNode.Fn { params, from, inline_uses, .. } if info.op_idx == std.u32.MAX => {
-            if k < inline_uses.len() && !(inline_uses[k] is blood.InlineBlockUse.None) { return BorrowParamMode.Reject }
+        bloody.SigNode.Fn { params, from, inline_uses, .. } if info.op_idx == std.u32.MAX => {
+            if k < inline_uses.len() && !(inline_uses[k] is bloody.InlineBlockUse.None) { return BorrowParamMode.Reject }
             copy_check_param_parts(sig, params, from, k)
         }
-        blood.SigNode.Service { ops, .. } if info.op_idx.to_u64() < ops.len() => {
+        bloody.SigNode.Service { ops, .. } if info.op_idx.to_u64() < ops.len() => {
             let op = ops[info.op_idx.to_u64()]
             let Option.Some(eff) = copy_op_effective_from(subject, info, op) else { return BorrowParamMode.Reject }
             copy_check_param_parts(sig, op.params, eff, k)
         }
-        blood.SigNode.Trait { ops, .. } if info.op_idx.to_u64() < ops.len() => {
+        bloody.SigNode.Trait { ops, .. } if info.op_idx.to_u64() < ops.len() => {
             let op = ops[info.op_idx.to_u64()]
             let Option.Some(eff) = copy_op_effective_from(subject, info, op) else { return BorrowParamMode.Reject }
             copy_check_param_parts(sig, op.params, eff, k)
@@ -703,15 +703,15 @@ priv fn copy_check_callee_param(subject: LintSubject, info: BorrowCallee, k: u64
     }
 }
 
-priv fn copy_push_arg_work(g: blood.cfg.Cfg, a: blood.cfg.Arg, mut places: Vec<blood.cfg.PlaceId>, mut temps: Vec<blood.cfg.TempId>) -> bool {
+priv fn copy_push_arg_work(g: bloody.cfg.Cfg, a: bloody.cfg.Arg, mut places: Vec<bloody.cfg.PlaceId>, mut temps: Vec<bloody.cfg.TempId>) -> bool {
     match a {
-        blood.cfg.Arg.Site { site } => {
-            let ui = blood.Ordinal.index(site)
+        bloody.cfg.Arg.Site { site } => {
+            let ui = bloody.Ordinal.index(site)
             if ui >= g.uses.rows.len() { return false }
             places.push(g.uses.rows[ui].place)
             true
         }
-        blood.cfg.Arg.Temp { temp } => { temps.push(temp); true }
+        bloody.cfg.Arg.Temp { temp } => { temps.push(temp); true }
     }
 }
 
@@ -722,18 +722,18 @@ priv fn copy_push_arg_work(g: blood.cfg.Cfg, a: blood.cfg.Arg, mut places: Vec<b
 /// or indirect calls.
 priv fn copy_collect_origins(
     subject: LintSubject,
-    g: blood.cfg.Cfg,
+    g: bloody.cfg.Cfg,
     mut w: CopyWalk,
     mut bw: BorrowWalk,
-    mut tc_grants: Option<blood.own.TypeGrants>,
-    mut memo: Option<blood.own.TypeMemo>,
-    mut root: Vec<blood.own.StackFrame>,
-    seed_place: Option<blood.cfg.PlaceId>,
-    seed_temp: Option<blood.cfg.TempId>,
+    mut tc_grants: Option<bloody.own.TypeGrants>,
+    mut memo: Option<bloody.own.TypeMemo>,
+    mut root: Vec<bloody.own.StackFrame>,
+    seed_place: Option<bloody.cfg.PlaceId>,
+    seed_temp: Option<bloody.cfg.TempId>,
 ) -> CopyOrigins {
     let out = CopyOrigins { unknown: false, locals: [] }
-    let places: Vec<blood.cfg.PlaceId> = []
-    let temps: Vec<blood.cfg.TempId> = []
+    let places: Vec<bloody.cfg.PlaceId> = []
+    let temps: Vec<bloody.cfg.TempId> = []
     let seen_temps: Vec<u32> = []
     if seed_place is Option.Some { value: pid } { places.push(pid) }
     if seed_temp is Option.Some { value: tid } { temps.push(tid) }
@@ -745,11 +745,11 @@ priv fn copy_collect_origins(
         if steps >= COPY_ORIGIN_STEP_CAP { out.unknown = true; break () }
         if places.len() != 0u64 {
             let pid = places.pop() ?? break ()
-            let pi = blood.Ordinal.index(pid)
+            let pi = bloody.Ordinal.index(pid)
             if pi >= pn { out.unknown = true; break () }
             match g.places.rows[pi].root {
-                blood.cfg.Root.Local { local } => {
-                    let li = blood.Ordinal.index(local)
+                bloody.cfg.Root.Local { local } => {
+                    let li = bloody.Ordinal.index(local)
                     if li >= ln { out.unknown = true; break () }
                     let l32 = li.to_u32()
                     if !copy_origins_has(out.locals, l32) {
@@ -760,25 +760,25 @@ priv fn copy_collect_origins(
                         for wi: u64 in lo..hi {
                             let woi = bw.write_to[wi].to_u64()
                             match g.ops.rows[woi] {
-                                blood.cfg.Op.Bind { site, .. } => {
-                                    let ui = blood.Ordinal.index(site)
+                                bloody.cfg.Op.Bind { site, .. } => {
+                                    let ui = bloody.Ordinal.index(site)
                                     if ui >= un { out.unknown = true; break () }
                                     places.push(g.uses.rows[ui].place)
                                 }
-                                blood.cfg.Op.Fill { src, .. } => temps.push(src)
+                                bloody.cfg.Op.Fill { src, .. } => temps.push(src)
                                 _ => ()
                             }
                         }
                         if out.unknown { break () }
                     }
                 }
-                blood.cfg.Root.Temp { temp } => temps.push(temp)
-                blood.cfg.Root.Arena { .. } => { out.unknown = true; break () }
+                bloody.cfg.Root.Temp { temp } => temps.push(temp)
+                bloody.cfg.Root.Arena { .. } => { out.unknown = true; break () }
             }
             continue(steps + 1u32)
         }
         let tid = temps.pop() ?? break ()
-        let ti = blood.Ordinal.index(tid)
+        let ti = bloody.Ordinal.index(tid)
         if ti >= w.def_op.len() || ti >= bw.block_param.len() || bw.block_param[ti] { out.unknown = true; break () }
         let t32 = ti.to_u32()
         if copy_origins_has(seen_temps, t32) { continue(steps + 1u32) }
@@ -797,11 +797,11 @@ priv fn copy_collect_origins(
         let oi = w.def_op[ti]
         if oi == std.u32.MAX || oi.to_u64() >= g.ops.rows.len() { out.unknown = true; break () }
         match g.ops.rows[oi.to_u64()] {
-            blood.cfg.Op.Read { site, .. } => {
-                let ui = blood.Ordinal.index(site)
+            bloody.cfg.Op.Read { site, .. } => {
+                let ui = bloody.Ordinal.index(site)
                 if ui >= un { out.unknown = true; break () }
                 let us = g.uses.rows[ui]
-                let upi = blood.Ordinal.index(us.place)
+                let upi = bloody.Ordinal.index(us.place)
                 if upi >= pn { out.unknown = true; break () }
                 let place_ty = g.places.rows[upi].ty
                 let copies_value = us.how is .Copy
@@ -810,18 +810,18 @@ priv fn copy_collect_origins(
                     && !copy_ty_may_borrow(g, subject.env, mut w, mut bw, mut tc_grants, mut memo, mut root, place_ty)
                 if !independent_copy { places.push(us.place) }
             }
-            blood.cfg.Op.Pure { args, .. } => {
-                for a: blood.cfg.Arg in args {
+            bloody.cfg.Op.Pure { args, .. } => {
+                for a: bloody.cfg.Arg in args {
                     if !copy_push_arg_work(g, a, mut places, mut temps) { out.unknown = true; break () }
                 }
                 if out.unknown { break () }
             }
-            blood.cfg.Op.Make { parts, .. } => {
-                for pt: blood.cfg.TempId in parts { temps.push(pt) }
+            bloody.cfg.Op.Make { parts, .. } => {
+                for pt: bloody.cfg.TempId in parts { temps.push(pt) }
             }
-            blood.cfg.Op.Call { dst, callee, args, evidence, .. } => {
-                if callee is blood.Callee.Local { out.unknown = true; break () }
-                let di = blood.Ordinal.index(dst)
+            bloody.cfg.Op.Call { dst, callee, args, evidence, .. } => {
+                if callee is bloody.Callee.Local { out.unknown = true; break () }
+                let di = bloody.Ordinal.index(dst)
                 let may_ref = di >= g.temps.rows.len()
                     || copy_ty_may_borrow(g, subject.env, mut w, mut bw, mut tc_grants, mut memo, mut root, g.temps.rows[di])
                 let trace_args = may_ref || match copy_resolve_callee(subject, g, callee, evidence) {
@@ -833,20 +833,20 @@ priv fn copy_collect_origins(
                     } else { true }
                 }
                 if trace_args {
-                    for a: blood.cfg.Arg in args {
+                    for a: bloody.cfg.Arg in args {
                         if !copy_push_arg_work(g, a, mut places, mut temps) { out.unknown = true; break () }
                     }
                     if out.unknown { break () }
                 }
             }
-            blood.cfg.Op.Intrinsic { dst, row, args, .. } => {
-                if !blood.intrinsics.accepts_id(row, args.len()) { out.unknown = true; break () }
-                let info = blood.intrinsics.row_at(row)
-                let di = blood.Ordinal.index(dst)
+            bloody.cfg.Op.Intrinsic { dst, row, args, .. } => {
+                if !bloody.intrinsics.accepts_id(row, args.len()) { out.unknown = true; break () }
+                let info = bloody.intrinsics.row_at(row)
+                let di = bloody.Ordinal.index(dst)
                 let may_ref = di >= g.temps.rows.len()
                     || copy_ty_may_borrow(g, subject.env, mut w, mut bw, mut tc_grants, mut memo, mut root, g.temps.rows[di])
                 if !info.transient || info.views_first || info.caps != 0u32 || may_ref {
-                    for a: blood.cfg.Arg in args {
+                    for a: bloody.cfg.Arg in args {
                         if !copy_push_arg_work(g, a, mut places, mut temps) { out.unknown = true; break () }
                     }
                     if out.unknown { break () }
@@ -859,55 +859,55 @@ priv fn copy_collect_origins(
     out
 }
 
-priv fn copy_arg_ty(g: blood.cfg.Cfg, arg: blood.cfg.Arg) -> Option<blood.TyId> {
+priv fn copy_arg_ty(g: bloody.cfg.Cfg, arg: bloody.cfg.Arg) -> Option<bloody.TyId> {
     match arg {
-        blood.cfg.Arg.Temp { temp } => {
-            let ti = blood.Ordinal.index(temp)
-            if ti < g.temps.rows.len() { Option<blood.TyId>.Some { value: g.temps.rows[ti] } } else { Option<blood.TyId>.None }
+        bloody.cfg.Arg.Temp { temp } => {
+            let ti = bloody.Ordinal.index(temp)
+            if ti < g.temps.rows.len() { Option<bloody.TyId>.Some { value: g.temps.rows[ti] } } else { Option<bloody.TyId>.None }
         }
-        blood.cfg.Arg.Site { site } => {
-            let ui = blood.Ordinal.index(site)
-            if ui >= g.uses.rows.len() { return Option<blood.TyId>.None }
-            let pi = blood.Ordinal.index(g.uses.rows[ui].place)
-            if pi < g.places.rows.len() { Option<blood.TyId>.Some { value: g.places.rows[pi].ty } } else { Option<blood.TyId>.None }
+        bloody.cfg.Arg.Site { site } => {
+            let ui = bloody.Ordinal.index(site)
+            if ui >= g.uses.rows.len() { return Option<bloody.TyId>.None }
+            let pi = bloody.Ordinal.index(g.uses.rows[ui].place)
+            if pi < g.places.rows.len() { Option<bloody.TyId>.Some { value: g.places.rows[pi].ty } } else { Option<bloody.TyId>.None }
         }
     }
 }
 
 priv fn copy_place_aliases(
     subject: LintSubject,
-    g: blood.cfg.Cfg,
+    g: bloody.cfg.Cfg,
     mut w: CopyWalk,
     mut bw: BorrowWalk,
-    mut tc_grants: Option<blood.own.TypeGrants>,
-    mut memo: Option<blood.own.TypeMemo>,
-    mut root: Vec<blood.own.StackFrame>,
-    pid: blood.cfg.PlaceId,
+    mut tc_grants: Option<bloody.own.TypeGrants>,
+    mut memo: Option<bloody.own.TypeMemo>,
+    mut root: Vec<bloody.own.StackFrame>,
+    pid: bloody.cfg.PlaceId,
     target: CopyOrigins,
 ) -> bool {
-    let orig = copy_collect_origins(subject, g, mut w, mut bw, mut tc_grants, mut memo, mut root, Option<blood.cfg.PlaceId>.Some { value: pid }, Option<blood.cfg.TempId>.None)
+    let orig = copy_collect_origins(subject, g, mut w, mut bw, mut tc_grants, mut memo, mut root, Option<bloody.cfg.PlaceId>.Some { value: pid }, Option<bloody.cfg.TempId>.None)
     copy_origins_overlap(orig, target)
 }
 
 priv fn copy_arg_aliases(
     subject: LintSubject,
-    g: blood.cfg.Cfg,
+    g: bloody.cfg.Cfg,
     mut w: CopyWalk,
     mut bw: BorrowWalk,
-    mut tc_grants: Option<blood.own.TypeGrants>,
-    mut memo: Option<blood.own.TypeMemo>,
-    mut root: Vec<blood.own.StackFrame>,
-    arg: blood.cfg.Arg,
+    mut tc_grants: Option<bloody.own.TypeGrants>,
+    mut memo: Option<bloody.own.TypeMemo>,
+    mut root: Vec<bloody.own.StackFrame>,
+    arg: bloody.cfg.Arg,
     target: CopyOrigins,
 ) -> bool {
     match arg {
-        blood.cfg.Arg.Site { site } => {
-            let ui = blood.Ordinal.index(site)
+        bloody.cfg.Arg.Site { site } => {
+            let ui = bloody.Ordinal.index(site)
             if ui >= g.uses.rows.len() { return true }
             copy_place_aliases(subject, g, mut w, mut bw, mut tc_grants, mut memo, mut root, g.uses.rows[ui].place, target)
         }
-        blood.cfg.Arg.Temp { temp } => {
-            let orig = copy_collect_origins(subject, g, mut w, mut bw, mut tc_grants, mut memo, mut root, Option<blood.cfg.PlaceId>.None, Option<blood.cfg.TempId>.Some { value: temp })
+        bloody.cfg.Arg.Temp { temp } => {
+            let orig = copy_collect_origins(subject, g, mut w, mut bw, mut tc_grants, mut memo, mut root, Option<bloody.cfg.PlaceId>.None, Option<bloody.cfg.TempId>.Some { value: temp })
             copy_origins_overlap(orig, target)
         }
     }

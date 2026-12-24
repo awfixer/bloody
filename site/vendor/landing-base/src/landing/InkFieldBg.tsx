@@ -1,11 +1,11 @@
 /**
- * The hero's ink water (blood-lang.org's ink.js, scoped to the hero and without its word).
+ * The hero's ink water (bloody-lang.org's ink.js, scoped to the hero and without its word).
  *
  * A whisper of dark wine murk suspended in the sheet's own #0a0a0a ground: a few tall plumes and
  * silt that bloom in over fourteen seconds, then sink and drift slowly, lit only by the hero drop. The pointer drags the fluid it touches and a press pushes it
  * outward (a press on the drop pushes from the drop, harder, and sends one ring of wine out through the water), on ink.js's `FEEL.bd` viscous field: momentum diffuses and dies without overshoot,
- * and displaced ink creeps home. The field is a 48×48 grid stepped by Blood's
- * `blood_ink_field_step` when blood_motion.wasm exports it, and by the same math in JS until then.
+ * and displaced ink creeps home. The field is a 48×48 grid stepped by Bloody's
+ * `bloody_ink_field_step` when bloody_motion.wasm exports it, and by the same math in JS until then.
  *
  * Where there is no ink the canvas paints exactly the page's ground, and its mask lets it thin
  * out before the hero ends, so there is no seam anywhere. Without WebGL2 nothing renders; under
@@ -13,8 +13,8 @@
  * hidden tab it stops.
  */
 import { useEffect, useRef } from "react"
-import { BloodInkField, loadBloodMotion, type BloodMotion } from "./bloodMotion"
-import { playSfx } from "./bloodSfx"
+import { BloodyInkField, loadBloodyMotion, type BloodyMotion } from "./bloodyMotion"
+import { playSfx } from "./bloodySfx"
 import { getSheetKineticEnergy } from "./sheet"
 
 /** ink.js `FEEL.bd`. gain: fluid speed per unit hand speed; couple: 1/s to take the hand's speed;
@@ -47,7 +47,7 @@ interface FieldStepper {
   state: Float32Array
   presses: Float32Array
   step(dt: number, view: [number, number], seg: number[], hand: number[], pressCount: number): void
-  engine: "blood" | "js"
+  engine: "bloody" | "js"
   dispose(): void
 }
 
@@ -124,13 +124,13 @@ function jsField(): FieldStepper {
 }
 const acc4 = [0, 0, 0, 0]
 
-function bloodField(motion: BloodMotion): FieldStepper {
-  const ink = new BloodInkField(motion, GRID)
+function bloodyField(motion: BloodyMotion): FieldStepper {
+  const ink = new BloodyInkField(motion, GRID)
   const presses = new Float32Array(PRESS_SLOTS * 4)
   return {
     get state() { return ink.state32 },
     presses,
-    engine: "blood",
+    engine: "bloody",
     step(dt, [vw, vh], seg, hand, pressCount) {
       const px = hand[3]! > 0.001 ? seg[2]! / Math.max(vw, 1) : -1
       const py = hand[3]! > 0.001 ? seg[3]! / Math.max(vh, 1) : -1
@@ -347,15 +347,15 @@ export function InkFieldBg() {
     gl.uniform1i(u("uNoise"), 0)
     gl.uniform1i(u("uField"), 1)
 
-    // Hand off immediately to Blood's wasm32 viscous ink field solver (0 unsafe, 0 allocs).
+    // Hand off immediately to Bloody's wasm32 viscous ink field solver (0 unsafe, 0 allocs).
     let disposed = false
     if (!reduce) {
-      void loadBloodMotion().then(m => {
-        if (disposed || typeof m.wasm.blood_ink_field_step !== "function") return
-        const next = bloodField(m)
+      void loadBloodyMotion().then(m => {
+        if (disposed || typeof m.wasm.bloody_ink_field_step !== "function") return
+        const next = bloodyField(m)
         next.state.set(field.state)
         field = next
-        box.dataset.engine = "blood"
+        box.dataset.engine = "bloody"
       }).catch(() => { /* the JS field keeps running */ })
     }
 

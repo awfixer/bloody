@@ -24,7 +24,7 @@
 #include <android/log.h>
 #endif
 
-#define BLOOD_TEXT_LOG_TAG             "BloodAndroid"
+#define BLOOD_TEXT_LOG_TAG             "BloodyAndroid"
 #define BLOOD_TEXT_FACE_SLOTS          7u
 #define BLOOD_TEXT_MAX_BYTES           1048576u
 #define BLOOD_TEXT_MAX_FAMILY_BYTES    4096u
@@ -51,7 +51,7 @@ typedef struct {
     uint8_t text[BLOOD_TEXT_WIDTH_BYTES];
 } TextWidth;
 
-struct BloodAndroidText {
+struct BloodyAndroidText {
     pthread_mutex_t mu;
     bool mu_init;
     JavaVM *vm;
@@ -62,7 +62,7 @@ struct BloodAndroidText {
     jobject paint, fm, rect, argb_8888, default_tf;
     jstring tnum_str, cap_h_str;
     jobject typefaces[BLOOD_TEXT_FACE_SLOTS];
-    BloodAndroidFonts *fonts;
+    BloodyAndroidFonts *fonts;
 
     // Cached method and field IDs (not object references; never freed).
     jmethodID paint_init, paint_set_color, paint_set_text_size, paint_set_typeface;
@@ -128,7 +128,7 @@ static bool jni_attach(JavaVM *vm, JNIEnv **out_env, bool *out_attached) {
     return true;
 }
 
-static bool text_enter(BloodAndroidText *t, JNIEnv **env, bool *attached) {
+static bool text_enter(BloodyAndroidText *t, JNIEnv **env, bool *attached) {
     if (!jni_attach(t->vm, env, attached)) return false;
     if (pthread_mutex_lock(&t->mu) == 0) return true;
     jni_detach(t->vm, *attached);
@@ -137,7 +137,7 @@ static bool text_enter(BloodAndroidText *t, JNIEnv **env, bool *attached) {
     return false;
 }
 
-static void text_leave(BloodAndroidText *t, bool attached) {
+static void text_leave(BloodyAndroidText *t, bool attached) {
     (void)pthread_mutex_unlock(&t->mu);
     jni_detach(t->vm, attached);
 }
@@ -260,7 +260,7 @@ static float size_milli_quantize(float size_pt) {
     return (float)(sm < 1 ? 1 : sm) / 16.0f;
 }
 
-static void text_release_refs(BloodAndroidText *t, JNIEnv *env) {
+static void text_release_refs(BloodyAndroidText *t, JNIEnv *env) {
     jobject *slots[] = {
         &t->cap_h_str, &t->tnum_str, &t->default_tf, &t->argb_8888, &t->rect, &t->fm, &t->paint,
         &t->cls_canvas, &t->cls_config, &t->cls_bitmap, &t->cls_rect,
@@ -276,7 +276,7 @@ static void text_release_refs(BloodAndroidText *t, JNIEnv *env) {
     }
 }
 
-static bool text_resolve_ids(BloodAndroidText *t, JNIEnv *env) {
+static bool text_resolve_ids(BloodyAndroidText *t, JNIEnv *env) {
     static const char *const k_names[] = {
         "android/graphics/Paint", "android/graphics/Paint$FontMetrics",
         "android/graphics/Typeface", "android/graphics/Rect",
@@ -329,7 +329,7 @@ static bool text_resolve_ids(BloodAndroidText *t, JNIEnv *env) {
             "(Ljava/lang/String;FFLandroid/graphics/Paint;)V", &t->canvas_draw_text);
 }
 
-static bool text_init_objects(BloodAndroidText *t, JNIEnv *env) {
+static bool text_init_objects(BloodyAndroidText *t, JNIEnv *env) {
     static const jchar k_tnum[4] = { 't', 'n', 'u', 'm' };
     static const jchar k_cap_h[1] = { 'H' };
     jobject sans = NULL, mono = NULL;
@@ -385,13 +385,13 @@ static bool ascii_eq_ci(const uint8_t *s, size_t len, const char *lit) {
     return lit[len] == '\0';
 }
 
-void blood_android_text_set_fonts(BloodAndroidText *t, BloodAndroidFonts *fonts) {
+void bloody_android_text_set_fonts(BloodyAndroidText *t, BloodyAndroidFonts *fonts) {
     t->fonts = fonts;
 }
 
 // Builder reads directly from the APK's AssetManager and keeps system fallback.
 // All temporary Java objects live in the caller's local frame.
-static jobject build_asset(JNIEnv *env, jobject context, BloodFontAsset *asset) {
+static jobject build_asset(JNIEnv *env, jobject context, BloodyFontAsset *asset) {
     jclass ctx = (*env)->FindClass(env, "android/content/Context");
     jmethodID get_assets, init, build, variation, create, get_weight;
     if (!ctx || !jni_mid(env, ctx, "getAssets", "()Landroid/content/res/AssetManager;", &get_assets)) return NULL;
@@ -425,9 +425,9 @@ static jobject build_asset(JNIEnv *env, jobject context, BloodFontAsset *asset) 
     return (*env)->CallStaticObjectMethod(env, tf, create, base, weight, (jint)1);
 }
 
-jobject blood_android_typeface(JNIEnv *env, BloodAndroidFonts *fonts, uint32_t face) {
+jobject bloody_android_typeface(JNIEnv *env, BloodyAndroidFonts *fonts, uint32_t face) {
     if (!fonts || face > 255 || !fonts->slots[face]) return NULL;
-    BloodFontAsset *asset = fonts->slots[face];
+    BloodyFontAsset *asset = fonts->slots[face];
     if (!asset->tried) {
         asset->tried = true;
         if ((*env)->PushLocalFrame(env, 12) == 0) {
@@ -440,13 +440,13 @@ jobject blood_android_typeface(JNIEnv *env, BloodAndroidFonts *fonts, uint32_t f
 }
 
 static bool apply_paint(
-    BloodAndroidText *t, JNIEnv *env, float size, uint32_t face,
+    BloodyAndroidText *t, JNIEnv *env, float size, uint32_t face,
     const uint8_t *family, uint64_t family_len) {
     uint32_t slot = face < BLOOD_TEXT_FACE_SLOTS ? face : 0u;
     (*env)->CallVoidMethod(env, t->paint, t->paint_set_text_size, (jfloat)size);
     if (jni_clear_exc(env)) return false;
 
-    jobject chosen = blood_android_typeface(env, t->fonts, face), custom = NULL;
+    jobject chosen = bloody_android_typeface(env, t->fonts, face), custom = NULL;
     if (!chosen) chosen = t->typefaces[slot];
     if (family != NULL && family_len > 0u && family_len <= BLOOD_TEXT_MAX_FAMILY_BYTES &&
         memchr(family, 0, (size_t)family_len) == NULL) {
@@ -482,15 +482,15 @@ static bool apply_paint(
 }
 
 static bool valid_text_args(
-    const BloodAndroidText *t, const uint8_t *text, uint64_t text_len,
+    const BloodyAndroidText *t, const uint8_t *text, uint64_t text_len,
     const uint8_t *family, uint64_t family_len) {
     return t != NULL && text != NULL && text_len > 0u && text_len <= BLOOD_TEXT_MAX_BYTES
         && (family_len == 0u || family != NULL);
 }
 
-BloodAndroidText *blood_android_text_create(JavaVM *vm) {
+BloodyAndroidText *bloody_android_text_create(JavaVM *vm) {
     if (vm == NULL) return NULL;
-    BloodAndroidText *t = (BloodAndroidText *)calloc(1u, sizeof(*t));
+    BloodyAndroidText *t = (BloodyAndroidText *)calloc(1u, sizeof(*t));
     if (t == NULL) return NULL;
     t->vm = vm;
 
@@ -512,7 +512,7 @@ BloodAndroidText *blood_android_text_create(JavaVM *vm) {
     return t;
 }
 
-void blood_android_text_destroy(BloodAndroidText *t) {
+void bloody_android_text_destroy(BloodyAndroidText *t) {
     if (t == NULL) return;
     JNIEnv *env = NULL;
     bool attached = false;
@@ -523,7 +523,7 @@ void blood_android_text_destroy(BloodAndroidText *t) {
 #if defined(__ANDROID__)
         __android_log_print(
             ANDROID_LOG_WARN, BLOOD_TEXT_LOG_TAG,
-            "blood_android_text_destroy: failed to attach JavaVM; skipping global ref release");
+            "bloody_android_text_destroy: failed to attach JavaVM; skipping global ref release");
 #endif
     }
     if (t->mu_init) { (void)pthread_mutex_destroy(&t->mu); t->mu_init = false; }
@@ -531,7 +531,7 @@ void blood_android_text_destroy(BloodAndroidText *t) {
 }
 
 // The slot this text belongs in, or NULL for text that is not remembered.
-static TextWidth *width_slot(BloodAndroidText *t, const uint8_t *text, uint64_t len, float pt, uint32_t face,
+static TextWidth *width_slot(BloodyAndroidText *t, const uint8_t *text, uint64_t len, float pt, uint32_t face,
                              uint64_t family_len) {
     if (len == 0u || len > BLOOD_TEXT_WIDTH_BYTES || family_len != 0u) return NULL;
     uint32_t hash = 2166136261u ^ face ^ (uint32_t)(pt * 1000.0f);
@@ -543,8 +543,8 @@ static bool width_known(const TextWidth *w, const uint8_t *text, uint64_t len, f
     return w->len == len && w->pt == pt && w->face == face && memcmp(w->text, text, (size_t)len) == 0;
 }
 
-float blood_android_text_measure(
-    BloodAndroidText *t, const uint8_t *text, uint64_t text_len, float size_pt,
+float bloody_android_text_measure(
+    BloodyAndroidText *t, const uint8_t *text, uint64_t text_len, float size_pt,
     uint32_t face, const uint8_t *family, uint64_t family_len) {
     if (!valid_text_args(t, text, text_len, family, family_len)) return 0.0f;
     float pt = size_milli_quantize(size_pt);
@@ -581,8 +581,8 @@ float blood_android_text_measure(
     return width;
 }
 
-bool blood_android_text_font_metrics(
-    BloodAndroidText *t, float size_pt, uint32_t face, float out[4]) {
+bool bloody_android_text_font_metrics(
+    BloodyAndroidText *t, float size_pt, uint32_t face, float out[4]) {
     if (t == NULL || out == NULL) return false;
     float pt = size_milli_quantize(size_pt);
     if (pt == 0.0f) return false;
@@ -622,11 +622,11 @@ cleanup:
     return ok;
 }
 
-bool blood_android_text_rasterize(
-    BloodAndroidText *t, const uint8_t *text, uint64_t text_len, float size_pt,
+bool bloody_android_text_rasterize(
+    BloodyAndroidText *t, const uint8_t *text, uint64_t text_len, float size_pt,
     uint32_t face, const uint8_t *family, uint64_t family_len, float scale,
     uint32_t ink,
-    BloodAndroidTextBitmap *out) {
+    BloodyAndroidTextBitmap *out) {
     if (out != NULL) memset(out, 0, sizeof(*out));
     if (!valid_text_args(t, text, text_len, family, family_len) || out == NULL) return false;
     if (!isfinite(scale) || !(scale > 0.0f)) return false;
@@ -771,7 +771,7 @@ cleanup:
     return ok;
 }
 
-void blood_android_text_free_bitmap(BloodAndroidTextBitmap *bmp) {
+void bloody_android_text_free_bitmap(BloodyAndroidTextBitmap *bmp) {
     if (bmp == NULL) return;
     free(bmp->alpha);
     free(bmp->argb);

@@ -1,8 +1,8 @@
 /// Native build warnings on cold builds and cache hits. Release builds strip `std.dbg`
 /// output but keep evaluation, side effects and return values. A user-defined `dbg` stays untouched.
-namespace blood.drive;
+namespace bloody.drive;
 
-priv fn build_capture_with_std(mut lib: QueryStd, id: blood.emit.BinaryIdentity, db: str, root: str, format: blood.diag.RenderFormat, cmd: Command, path: str) -> (blood.diag.Rendered, str) needs { std.os.Libc, std.sys.Fs, std.sys.Process } fails { std.os.Errno, std.Malformed, std.sys.IoError, blood.drive_core.IoFailed, blood.drive_core.BackingRefused } {
+priv fn build_capture_with_std(mut lib: QueryStd, id: bloody.emit.BinaryIdentity, db: str, root: str, format: bloody.diag.RenderFormat, cmd: Command, path: str) -> (bloody.diag.Rendered, str) needs { std.os.Libc, std.sys.Fs, std.sys.Process } fails { std.os.Errno, std.Malformed, std.sys.IoError, bloody.drive_core.IoFailed, bloody.drive_core.BackingRefused } {
     let saved = bp_capture_stderr_begin(path.clone())?
     defer { bp_capture_stderr_end(saved) }
     let done = tgt_run_with_std(CliInvocation { format, ..tgt_inv(db, cmd) }, root, mut lib, id)?
@@ -122,9 +122,9 @@ test "dbg_in_release: strips dbg output in release, keeps side effects and retur
     }
 }
 
-priv fn test_dbg_run_capture(mut disk: blood.drive_core.Disk, mut lib: QueryStd, id: blood.emit.BinaryIdentity, db: str, root: str, format: blood.diag.RenderFormat, frozen: bool, req: TestRequest, err_path: str) -> (K2Receipt, blood.diag.Rendered, str) needs { std.os.Libc, std.sys.Fs, std.sys.Process } fails { std.os.Errno, std.Malformed, std.sys.IoError, blood.drive_core.IoFailed, blood.drive_core.BackingRefused, HostRefusal } {
+priv fn test_dbg_run_capture(mut disk: bloody.drive_core.Disk, mut lib: QueryStd, id: bloody.emit.BinaryIdentity, db: str, root: str, format: bloody.diag.RenderFormat, frozen: bool, req: TestRequest, err_path: str) -> (K2Receipt, bloody.diag.Rendered, str) needs { std.os.Libc, std.sys.Fs, std.sys.Process } fails { std.os.Errno, std.Malformed, std.sys.IoError, bloody.drive_core.IoFailed, bloody.drive_core.BackingRefused, HostRefusal } {
     let inv = CliInvocation { db: db.clone(), branch: "main", frozen, format, cmd: .Test { req: req.clone() } }
-    let prof = blood.drive_core.RunProfile.off()
+    let prof = bloody.drive_core.RunProfile.off()
     let receipt = k2_test_remembered_with_fs(mut disk, inv, req, root, root, mut lib, id, mut prof, true)?
     let saved = bp_capture_stderr_begin(err_path)?
     defer { bp_capture_stderr_end(saved) }
@@ -141,8 +141,8 @@ test "dbg_in_release: bdc test --release strips dbg, warns on direct and helper 
         defer { std.os.remove_all(dir) ?? () }
         let saved = bp_quiet()
         defer { bp_restore(saved) }
-        let prev_cohort = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_TEST_COHORT") } ?? ""
-        defer { blood.drive_core.host_setenv("BLOOD_TEST_COHORT", prev_cohort) }
+        let prev_cohort = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_TEST_COHORT") } ?? ""
+        defer { bloody.drive_core.host_setenv("BDC_TEST_COHORT", prev_cohort) }
         let root = "$dir/app"
         let db = "$dir/db"
         b2b_put(root, "package.bd", "Package { name: \"app\", src: \"src\" }\n")
@@ -165,7 +165,7 @@ test "dbg_in_release: bdc test --release strips dbg, warns on direct and helper 
             """)
         let (std_lib, std_id, std_mounted) = drive_stage_std(root)?
         b2b_put(root, "workspace.bd", if std_mounted { "Workspace { members: [\".\"] }\n" } else { "Workspace { members: [\".\", \"std\"] }\n" })
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
 
         let req_rel_direct = TestRequest { filter: ["direct"], engine: .Release, release: true, show_output: true }
         let (r1, done1, err1) = test_dbg_run_capture(mut disk, mut std_lib, std_id, db, root, .Compact, false, req_rel_direct, "$dir/err1.txt")?
@@ -199,7 +199,7 @@ test "dbg_in_release: bdc test --release strips dbg, warns on direct and helper 
         assert err_helper.contains("warning[dbg_in_release]") && err_helper.contains("app.bump_dbg") && !err_helper.contains("app.direct")
 
         // Widened cohort: clean pick stays silent, while partial dirty pick names only its own caller.
-        blood.drive_core.host_setenv("BLOOD_TEST_COHORT", "1")
+        bloody.drive_core.host_setenv("BDC_TEST_COHORT", "1")
         let req_clean = TestRequest { filter: ["clean"], engine: .Release, release: true }
         let (r_clean, _, err_clean) = test_dbg_run_capture(mut disk, mut std_lib, std_id, db, root, .Compact, false, req_clean, "$dir/err_clean.txt")?
         assert r_clean.ok && r_clean.passed == 1u64 && r_clean.warnings.len() == 0u64 && err_clean == ""
@@ -214,12 +214,12 @@ test "dbg_in_release: bdc test --release strips dbg, warns on direct and helper 
         assert r_all.ok && r_all.passed == 3u64 && r_all.warnings.len() == 1u64
         assert err_all.contains("app.bump_dbg, app.direct")
 
-        blood.drive_core.host_setenv("BLOOD_TEST_COHORT", "0")
+        bloody.drive_core.host_setenv("BDC_TEST_COHORT", "0")
         let (r_single, _, err_single) = test_dbg_run_capture(mut disk, mut std_lib, std_id, db, root, .Compact, false, req_all, "$dir/err_single.txt")?
         assert r_single.ok && r_single.passed == 3u64 && err_single == err_all
 
         // Removing the last dbg invalidates the warm store cleanly with zero warnings.
-        blood.drive_core.host_setenv("BLOOD_TEST_COHORT", "1")
+        bloody.drive_core.host_setenv("BDC_TEST_COHORT", "1")
         b2b_put(root, "src/suite_tests.bd", """
             namespace app
             priv fn bump_dbg(mut n: u64) -> u64 {
@@ -259,7 +259,7 @@ test "dbg_in_release: bdc test --release emits no warning for user-defined dbg" 
             """)
         let (std_lib, std_id, std_mounted) = drive_stage_std(root)?
         b2b_put(root, "workspace.bd", if std_mounted { "Workspace { members: [\".\"] }\n" } else { "Workspace { members: [\".\", \"std\"] }\n" })
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let req = TestRequest { engine: .Release, release: true }
         let (r, _, err) = test_dbg_run_capture(mut disk, mut std_lib, std_id, db, root, .Compact, false, req, "$dir/err.txt")?
         assert r.ok && r.passed == 1u64 && r.warnings.len() == 0u64 && err == ""
@@ -291,18 +291,18 @@ test "dbg_in_release: clean release build emits no warning and user-defined dbg 
     }
 }
 
-priv fn dr_h(n: u64) -> blood.Hash { blood.Hash { a: n, b: 0x0d6u64, c: 0u64, d: 0u64 } }
+priv fn dr_h(n: u64) -> bloody.Hash { bloody.Hash { a: n, b: 0x0d6u64, c: 0u64, d: 0u64 } }
 
 priv fn dr_no() -> compiler.RcFlags { compiler.RcFlags { needs_zero: false, borrowed: false } }
 
 priv fn dr_root(s: u32) -> compiler.BirMem { compiler.BirMem.Root { at: compiler.BirPlace { root: s, projections: [] } } }
 
-priv fn dr_pack(types: Vec<compiler.BirTypeNode>, f: compiler.BirFunction, frames: compiler.BirFrames, sym: Option<compiler.SymbolName>, origin: blood.link.LinkOrigin) -> blood.link.LinkUnit fails { std.Malformed } {
+priv fn dr_pack(types: Vec<compiler.BirTypeNode>, f: compiler.BirFunction, frames: compiler.BirFrames, sym: Option<compiler.SymbolName>, origin: bloody.link.LinkOrigin) -> bloody.link.LinkUnit fails { std.Malformed } {
     let strings: Vec<str> = []
-    let index = blood.link.string_index(strings)
-    let body = blood.link.write_exact_indexed(f, frames, mut strings, mut index)?
+    let index = bloody.link.string_index(strings)
+    let body = bloody.link.write_exact_indexed(f, frames, mut strings, mut index)?
     let id = dr_h(1u64)
-    blood.link.LinkUnit { id, unit: blood.Unit { hash: id, strings, types: types.clone(), refs: [blood.UnitRef.Here], body, type_args: [] }, refs: [Option.Some(id)], nominals: [], symbol: sym.clone(), origin: origin.clone() }
+    bloody.link.LinkUnit { id, unit: bloody.Unit { hash: id, strings, types: types.clone(), refs: [bloody.UnitRef.Here], body, type_args: [] }, refs: [Option.Some(id)], nominals: [], symbol: sym.clone(), origin: origin.clone() }
 }
 
 priv fn dr_base(is_take: bool) -> (Vec<compiler.BirTypeNode>, compiler.BirFunction, compiler.BirFrames) {
@@ -337,9 +337,9 @@ priv fn dr_base(is_take: bool) -> (Vec<compiler.BirTypeNode>, compiler.BirFuncti
     (types, f, frames)
 }
 
-priv fn dr_fail_at(lu: blood.link.LinkUnit) -> Option<u64> {
+priv fn dr_fail_at(lu: bloody.link.LinkUnit) -> Option<u64> {
     try {
-        let _ = blood.link.strip_release_dbg_unit(lu)?
+        let _ = bloody.link.strip_release_dbg_unit(lu)?
         Option.None
     } catch {
         std.Malformed { at } => Option.Some(at)
@@ -350,34 +350,34 @@ test "dbg_in_release: is_release_dbg_unit and strip_release_dbg_unit fail closed
     let (t_take, f_take, fr_take) = dr_base(true)
     let (t_copy, f_copy, fr_copy) = dr_base(false)
     let std_sym = Option.Some(compiler.public_symbol("std.dbg#01"))
-    let u_take = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u_take = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u_take.clone()) is Option.None
-    let u_copy = dr_pack(t_copy.clone(), f_copy.clone(), fr_copy.clone(), std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u_copy = dr_pack(t_copy.clone(), f_copy.clone(), fr_copy.clone(), std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u_copy) is Option.None
-    let u_plain = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), Option.Some(compiler.public_symbol("std.dbg")), blood.link.LinkOrigin.Plain)?
-    assert blood.link.is_release_dbg_unit(u_plain)
-    assert blood.link.is_release_dbg_unit(u_take.clone())
-    let u_spoof = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), Option.Some(compiler.public_symbol("std:dbg")), blood.link.LinkOrigin.Plain)?
-    assert !blood.link.is_release_dbg_unit(u_spoof.clone())
-    let u_lift = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), std_sym.clone(), blood.link.LinkOrigin.Lifted { parent: dr_h(2u64), ordinal: 0u32 })?
-    assert !blood.link.is_release_dbg_unit(u_lift)
+    let u_plain = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), Option.Some(compiler.public_symbol("std.dbg")), bloody.link.LinkOrigin.Plain)?
+    assert bloody.link.is_release_dbg_unit(u_plain)
+    assert bloody.link.is_release_dbg_unit(u_take.clone())
+    let u_spoof = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), Option.Some(compiler.public_symbol("std:dbg")), bloody.link.LinkOrigin.Plain)?
+    assert !bloody.link.is_release_dbg_unit(u_spoof.clone())
+    let u_lift = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), std_sym.clone(), bloody.link.LinkOrigin.Lifted { parent: dr_h(2u64), ordinal: 0u32 })?
+    assert !bloody.link.is_release_dbg_unit(u_lift)
     let inst_sym = Option.Some(compiler.SymbolName.Public { qualified: "std.dbg", inst: Option.Some(compiler.SymbolInstArgs { op: Option.None, types: compiler.SymbolTypeTree { nodes: [], args: [] }, impls: [], bounds: [], callbacks: [] }) })
-    let u_inst = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), inst_sym, blood.link.LinkOrigin.Plain)?
-    assert !blood.link.is_release_dbg_unit(u_inst)
-    let u_none = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), Option.None, blood.link.LinkOrigin.Plain)?
-    assert !blood.link.is_release_dbg_unit(u_none)
+    let u_inst = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), inst_sym, bloody.link.LinkOrigin.Plain)?
+    assert !bloody.link.is_release_dbg_unit(u_inst)
+    let u_none = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), Option.None, bloody.link.LinkOrigin.Plain)?
+    assert !bloody.link.is_release_dbg_unit(u_none)
     assert dr_fail_at(u_spoof) == Option.Some(1u64)
-    let u_spoof2 = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), Option.Some(compiler.public_symbol("std:std.dbg")), blood.link.LinkOrigin.Plain)?
-    assert !blood.link.is_release_dbg_unit(u_spoof2)
+    let u_spoof2 = dr_pack(t_take.clone(), f_take.clone(), fr_take.clone(), Option.Some(compiler.public_symbol("std:std.dbg")), bloody.link.LinkOrigin.Plain)?
+    assert !bloody.link.is_release_dbg_unit(u_spoof2)
     let f6 = f_take.clone()
     f6.params[0].convention = compiler.ParamConvention.Read
-    let u6 = dr_pack(t_take.clone(), f6, fr_take.clone(), std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u6 = dr_pack(t_take.clone(), f6, fr_take.clone(), std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u6) == Option.Some(6u64)
     let f11 = f_take.clone()
     let fr11 = fr_take.clone()
     fr11.slots[0] = compiler.BirSlotOwn.Lexical
     f11.slots[0].ownership = compiler.BirSlotOwn.Lexical
-    let u11 = dr_pack(t_take.clone(), f11, fr11, std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u11 = dr_pack(t_take.clone(), f11, fr11, std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u11) == Option.Some(11u64)
     let f12 = f_take.clone()
     let bb12 = f_take.blocks[0].clone()
@@ -388,11 +388,11 @@ test "dbg_in_release: is_release_dbg_unit and strip_release_dbg_unit fail closed
     f12.counted = Option.Some(move c12)
     let fr12 = fr_take.clone()
     fr12.blocks = [fr_take.blocks[0].clone(), fr_take.blocks[0].clone()]
-    let u12 = dr_pack(t_take.clone(), f12, fr12, std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u12 = dr_pack(t_take.clone(), f12, fr12, std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u12) == Option.Some(12u64)
     let f14 = f_take.clone()
     f14.reg_types = [0u32]
-    let u14 = dr_pack(t_take.clone(), f14, fr_take.clone(), std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u14 = dr_pack(t_take.clone(), f14, fr_take.clone(), std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u14) == Option.Some(14u64)
     let f16 = f_copy.clone()
     let l1 = compiler.BirInst { ownership: Option.Some(compiler.OwnershipOp.Copy { dst: 1u32, access: dr_root(1u32) }), origin: Option.None, op: compiler.BirOp.LoadPlace { dst: 1u32, place: compiler.BirPlace { root: 1u32, projections: [] } }, body_start: 0u64, body_len: 0u64 }
@@ -409,7 +409,7 @@ test "dbg_in_release: is_release_dbg_unit and strip_release_dbg_unit fail closed
     let fr16 = fr_copy.clone()
     fr16.regs = [compiler.BirRegOwn.Plain, compiler.BirRegOwn.Plain]
     fr16.blocks[0].insts = [fx16.clone(), fx16.clone(), fx16]
-    let u16 = dr_pack(t_copy.clone(), f16, fr16, std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u16 = dr_pack(t_copy.clone(), f16, fr16, std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u16) == Option.Some(16u64)
     let f18 = f_copy.clone()
     let .Some(c18) = f18.counted else { fail std.Malformed { at: 0u64 } }
@@ -417,18 +417,18 @@ test "dbg_in_release: is_release_dbg_unit and strip_release_dbg_unit fail closed
     f18.counted = Option.Some(move c18)
     let fr18 = fr_copy.clone()
     fr18.regs[0] = compiler.BirRegOwn.Static
-    let u18 = dr_pack(t_copy.clone(), f18, fr18, std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u18 = dr_pack(t_copy.clone(), f18, fr18, std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u18) == Option.Some(18u64)
     let f20 = f_copy.clone()
     f20.blocks[0].insts[0].ownership = Option.Some(compiler.OwnershipOp.Take { dst: 0u32, access: dr_root(0u32) })
-    let u20 = dr_pack(t_copy.clone(), f20, fr_copy.clone(), std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u20 = dr_pack(t_copy.clone(), f20, fr_copy.clone(), std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u20) == Option.Some(20u64)
     let f21 = f_take.clone()
     let .Some(c21) = f21.counted else { fail std.Malformed { at: 0u64 } }
     let no_changes: Vec<compiler.SlotChange> = []
     c21.blocks[0].insts[0].changes = no_changes
     f21.counted = Option.Some(move c21)
-    let u21 = dr_pack(t_take.clone(), f21, fr_take.clone(), std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u21 = dr_pack(t_take.clone(), f21, fr_take.clone(), std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u21) == Option.Some(21u64)
     let f21b = f_take.clone()
     let .Some(c21b) = f21b.counted else { fail std.Malformed { at: 0u64 } }
@@ -437,39 +437,39 @@ test "dbg_in_release: is_release_dbg_unit and strip_release_dbg_unit fail closed
         compiler.SlotChange { slot: 1u32, state: compiler.SlotState.Uninit },
     ]
     f21b.counted = Option.Some(move c21b)
-    let u21b = dr_pack(t_take.clone(), f21b, fr_take.clone(), std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u21b = dr_pack(t_take.clone(), f21b, fr_take.clone(), std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u21b) == Option.Some(21u64)
     let f21c = f_copy.clone()
     let .Some(c21c) = f21c.counted else { fail std.Malformed { at: 0u64 } }
     c21c.blocks[0].insts[0].changes = [compiler.SlotChange { slot: 1u32, state: compiler.SlotState.Uninit }]
     f21c.counted = Option.Some(move c21c)
-    let u21c = dr_pack(t_copy.clone(), f21c, fr_copy.clone(), std_sym.clone(), blood.link.LinkOrigin.Plain)?
+    let u21c = dr_pack(t_copy.clone(), f21c, fr_copy.clone(), std_sym.clone(), bloody.link.LinkOrigin.Plain)?
     assert dr_fail_at(u21c) == Option.Some(21u64)
 }
 
 test "dbg_in_release: strip_release_dbg_unit preserves LinkOrigin.Instance and inst_digest" {
     let (t_take, f_take, fr_take) = dr_base(true)
     let std_sym = Option.Some(compiler.public_symbol("std.dbg#01"))
-    let subject = blood.DefSubject.Definition { hi: 7u64, lo: 3u64 }
-    let inst_origin = blood.link.LinkOrigin.Instance { key: blood.link.key_blank(subject, Option.None) }
+    let subject = bloody.DefSubject.Definition { hi: 7u64, lo: 3u64 }
+    let inst_origin = bloody.link.LinkOrigin.Instance { key: bloody.link.key_blank(subject, Option.None) }
     let digest = dr_h(0x99u64)
     let u_inst = dr_pack(t_take, f_take, fr_take, std_sym, inst_origin)?
     u_inst.inst_digest = Option.Some(digest)
-    assert blood.link.is_release_dbg_unit(u_inst)
-    let stripped = blood.link.strip_release_dbg_unit(u_inst)?
+    assert bloody.link.is_release_dbg_unit(u_inst)
+    let stripped = bloody.link.strip_release_dbg_unit(u_inst)?
     assert stripped.id == u_inst.id
     assert stripped.symbol == u_inst.symbol
     assert stripped.inst_digest == Option.Some(digest)
     match stripped.origin {
-        blood.link.LinkOrigin.Instance { key } => {
+        bloody.link.LinkOrigin.Instance { key } => {
             assert key.def == subject
             assert key.op is Option.None
         }
         _ => assert false
     }
-    let u_plain = dr_pack(t_take, f_take, fr_take, std_sym, blood.link.LinkOrigin.Plain)?
+    let u_plain = dr_pack(t_take, f_take, fr_take, std_sym, bloody.link.LinkOrigin.Plain)?
     assert u_plain.inst_digest is Option.None
-    let stripped_plain = blood.link.strip_release_dbg_unit(u_plain)?
+    let stripped_plain = bloody.link.strip_release_dbg_unit(u_plain)?
     assert stripped_plain.inst_digest is Option.None
-    assert stripped_plain.origin is blood.link.LinkOrigin.Plain
+    assert stripped_plain.origin is bloody.link.LinkOrigin.Plain
 }

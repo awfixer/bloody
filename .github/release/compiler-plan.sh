@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # compiler-plan.sh: validates compiler release inputs, release scripts and seed.json, reads
-# BLOOD_VERSION from compiler/ir/version.bd, and fails fast if a publish run names the wrong
+# BDC_VERSION from compiler/ir/version.bd, and fails fast if a publish run names the wrong
 # tag, runs outside refs/heads/dev or refs/heads/production, or targets an existing tag or release.
 . "$(dirname "$0")/lib.sh"
 
@@ -95,9 +95,9 @@ if [ "$target_sha" != "$base_sha" ]; then
   prev_tag=$(jq -er '.tag' "$seed_file") ||
     die "Could not read .tag from .github/release/seed.json at $target_sha in $repo."
   skill_file="$plan_tmp/SKILL.md"
-  if ! fetch_repo_regular_file "$repo" "$target_sha" "skills/blood/SKILL.md" \
+  if ! fetch_repo_regular_file "$repo" "$target_sha" "skills/bloody/SKILL.md" \
     "$skill_file" "$plan_tmp/skill.err" > /dev/null; then
-    die "Could not read skills/blood/SKILL.md at $target_sha in $repo: $(cat "$plan_tmp/skill.err")"
+    die "Could not read skills/bloody/SKILL.md at $target_sha in $repo: $(cat "$plan_tmp/skill.err")"
   fi
   if ! fetch_repo_regular_file "$repo" "$target_sha" ".github/release/lib.sh" \
     "$plan_tmp/target-lib.sh" "$plan_tmp/lib.err" > /dev/null; then
@@ -109,13 +109,13 @@ else
   seed_file="$dir/seed.json"
   prev_tag=$(jq -er '.tag' "$seed_file") ||
     die "Could not read .tag from $dir/seed.json."
-  [ ! -L "$root/skills" ] && [ ! -L "$root/skills/blood" ] ||
-    die "$root/skills/blood must be a real directory (symlink found)."
-  skill_file="$root/skills/blood/SKILL.md"
+  [ ! -L "$root/skills" ] && [ ! -L "$root/skills/bloody" ] ||
+    die "$root/skills/bloody must be a real directory (symlink found)."
+  skill_file="$root/skills/bloody/SKILL.md"
 fi
 
 parity_args=(--allow-older-seed --version "$version" --seed "$seed_file" --skill "$skill_file")
-if [ "${GITHUB_REPOSITORY:-}" = "anomalyco/blood" ] && [ "$event_repo_private" != true ] && [ "$initial_release" != true ]; then
+if [ "${GITHUB_REPOSITORY:-}" = "awfixer/bloody" ] && [ "$event_repo_private" != true ] && [ "$initial_release" != true ]; then
   archived_path="releases/$prev_tag.md"
   if [ "$target_sha" != "$base_sha" ]; then
     if fetch_repo_regular_file "$repo" "$target_sha" "$archived_path" \
@@ -144,9 +144,9 @@ if [ "$publish" = true ]; then
     die "Publishing is only allowed from refs/heads/dev or refs/heads/production (got '$ref')."
   verify_workflows_match_main "$repo" "$target_sha"
   [ -n "$input_tag" ] ||
-    die "Set the 'tag' input to '$expected_tag' when publish=true (must match v<BLOOD_VERSION> in compiler/ir/version.bd)."
+    die "Set the 'tag' input to '$expected_tag' when publish=true (must match v<BDC_VERSION> in compiler/ir/version.bd)."
   [ "$input_tag" = "$expected_tag" ] ||
-    die "Input tag '$input_tag' does not match v<BLOOD_VERSION> ('$expected_tag' from compiler/ir/version.bd)."
+    die "Input tag '$input_tag' does not match v<BDC_VERSION> ('$expected_tag' from compiler/ir/version.bd)."
   check_tag_and_release_absent "$repo" "$expected_tag"
 
   pending_path="releases/pending/$expected_tag.md"

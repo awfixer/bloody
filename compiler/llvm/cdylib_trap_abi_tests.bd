@@ -7,7 +7,7 @@ namespace compiler;
 /// volatile slot, puts it back on the trap exit and on the normal exit, and clears the trap record on
 /// the normal exit. Driven live: an outer entry calls C, C calls an inner entry that traps, the inner
 /// is refused at its own wrapper, C carries on (no C frame is jumped over), and the outer's normal
-/// return leaves `blood_cdylib_last_trap() == 0`.
+/// return leaves `bloody_cdylib_last_trap() == 0`.
 test "a library @export or @c_fn arms its own trap boundary under an outer one, never unwinds the C between them, and clears the trap record on a normal return, live under clang" {
     let m = unit_empty_module()
     m.refs = [tcallee(0xC1A), tcallee(0xC1B), tcallee(0xC1C), tcallee(0xC1D)]
@@ -57,31 +57,31 @@ test "a library @export or @c_fn arms its own trap boundary under an outer one, 
     let w_leaf = emit_export_wrapper_at(m, mut e_leaf, target, fl, abi_l, "@impl_leaf", "u", "exp_leaf", StepCount.Off, [], RtMode.Library)?
     for w in [w_inner.clone(), w_outer.clone(), w_leaf_trap.clone()] {
         // Always armed: no branch around `guard_arm` for a thread that already carries a boundary.
-        assert !w.contains("%dial") && w.contains("br label %guard_arm\nguard_arm:\n  call void @__blood_trap_guard_reset()\n") && w.contains("%sj = call i32 @_setjmp(ptr %jmp)")
+        assert !w.contains("%dial") && w.contains("br label %guard_arm\nguard_arm:\n  call void @__bloody_trap_guard_reset()\n") && w.contains("%sj = call i32 @_setjmp(ptr %jmp)")
         assert w.contains("%jp_in = load ptr, ptr %jp_ptr, align 8\n  store volatile ptr %jp_in, ptr %jp_save, align 8\n")
-        assert w.contains("trap_exit:\n  %jp_tp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  %jp_back = load volatile ptr, ptr %jp_save, align 8\n  store ptr %jp_back, ptr %jp_tp, align 8\n")
+        assert w.contains("trap_exit:\n  %jp_tp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  %jp_back = load volatile ptr, ptr %jp_save, align 8\n  store ptr %jp_back, ptr %jp_tp, align 8\n")
         assert w.contains("%uw_save = alloca i64, align 8\n") && w.contains("uw_rs_done_t:\n  ret i64 zeroinitializer")
         assert w.contains("disarm:\n  store ptr %jp_in, ptr %jp_ptr, align 8\n  br label %leave") && !w.contains("store ptr null, ptr %jp_ptr")
         // Cleared on entry (a call after a refused one) and on the normal exit (a recovered inner refusal).
-        assert std.text.count(w, "call void @__blood_trap_guard_reset()") == 2
+        assert std.text.count(w, "call void @__bloody_trap_guard_reset()") == 2
     }
-    assert w_leaf_trap.contains("leave:\n  call void @__blood_trap_guard_reset()\n  ret i64 ")
-    assert w_outer.contains("leave:\n  call void @__blood_export_leave(ptr %xframe)\n  call void @__blood_trap_guard_reset()\n") && w_outer.contains("cs_rs_done_n:\n  ret i64 ")
-    // A provably trap-free pure leaf drops `_setjmp`, `@__blood_export_jmp`, and `TLS_MASK_DEPTH`,
-    // keeping a single `@__blood_trap_guard_reset()` call so a prior trap record is still cleared.
-    for mark in ["setjmp", "@__blood_export_jmp", "%jmp", "@__blood_rt_tls", "guard_arm", "trap_exit", "@__blood_arena_scratch_reset"] {
+    assert w_leaf_trap.contains("leave:\n  call void @__bloody_trap_guard_reset()\n  ret i64 ")
+    assert w_outer.contains("leave:\n  call void @__bloody_export_leave(ptr %xframe)\n  call void @__bloody_trap_guard_reset()\n") && w_outer.contains("cs_rs_done_n:\n  ret i64 ")
+    // A provably trap-free pure leaf drops `_setjmp`, `@__bloody_export_jmp`, and `TLS_MASK_DEPTH`,
+    // keeping a single `@__bloody_trap_guard_reset()` call so a prior trap record is still cleared.
+    for mark in ["setjmp", "@__bloody_export_jmp", "%jmp", "@__bloody_rt_tls", "guard_arm", "trap_exit", "@__bloody_arena_scratch_reset"] {
         assert !w_leaf.contains(mark)
     }
-    assert std.text.count(w_leaf, "call void @__blood_trap_guard_reset()") == 1
-    assert w_leaf.contains("call void @__blood_trap_guard_reset()\n  ret i64 ")
-    assert e_leaf.traps.sites.len() == 1 && e_leaf.traps.sites[0].key == "@__blood_trap_guard_reset"
+    assert std.text.count(w_leaf, "call void @__bloody_trap_guard_reset()") == 1
+    assert w_leaf.contains("call void @__bloody_trap_guard_reset()\n  ret i64 ")
+    assert e_leaf.traps.sites.len() == 1 && e_leaf.traps.sites[0].key == "@__bloody_trap_guard_reset"
     // A `--dylib` or `--export-rt` entry borrows the host's firewall and arms nothing.
     for mode in [RtMode.Shared, RtMode.HostExport] {
         let memo_m = emit_memo(m)
         begin_tracking(mut memo_m, target)
         let e_m = Emit { memo: memo_m, md: module_metadata(false), traps: trap_table(), glue: Vec.new(), flags: unit_flags(), bounds: BoundsPolicy.Checked }
         let w = emit_export_wrapper_at(m, mut e_m, target, fo, abi_o, "@impl_outer_calls_c", "u", "exp_outer_calls_c", StepCount.Off, [], mode)?
-        assert !w.contains("_setjmp") && !w.contains("@__blood_trap_guard_reset")
+        assert !w.contains("_setjmp") && !w.contains("@__bloody_trap_guard_reset")
     }
 
     if !std.os.linux() { return }
@@ -90,8 +90,8 @@ test "a library @export or @c_fn arms its own trap boundary under an outer one, 
         assert cc != ""
         let sj = target_setjmp_abi(target)
         let mod_ir = "source_filename = \"cdylib_trap_abi\"\n"
-        mod_ir.push("@__blood_arena_base = thread_local global ptr null, align 8\n@__blood_arena_wm = thread_local global i64 0, align 8\n@__blood_arena_cap = global i64 4096, align 8\n")
-        mod_ir.push("@__blood_export_jmp = thread_local global ptr null, align 8\n@__blood_trap_code = thread_local global i32 0, align 4\n@__blood_export_err = thread_local global [1024 x i8] zeroinitializer, align 16\n@__blood_rt_tls = thread_local global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16\n")
+        mod_ir.push("@__bloody_arena_base = thread_local global ptr null, align 8\n@__bloody_arena_wm = thread_local global i64 0, align 8\n@__bloody_arena_cap = global i64 4096, align 8\n")
+        mod_ir.push("@__bloody_export_jmp = thread_local global ptr null, align 8\n@__bloody_trap_code = thread_local global i32 0, align 4\n@__bloody_export_err = thread_local global [1024 x i8] zeroinitializer, align 16\n@__bloody_rt_tls = thread_local global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16\n")
         let arena_free_decl: str = if target_uses_mmap_arena(target) { "declare i32 @munmap(i64, i64)\n" } else { "declare void @free(ptr)\n" }
         mod_ir.push("declare ptr @llvm.threadlocal.address.p0(ptr)\n${arena_free_decl}declare i64 @c_inner_recovers(i64, i64)\n${sj.setjmp_decl}\n${sj.longjmp_decl}\n")
         write_embed_globals(mut mod_ir, "internal ", target)
@@ -101,20 +101,20 @@ test "a library @export or @c_fn arms its own trap boundary under an outer one, 
         write_arena_scratch_reset(mut mod_ir, "internal ", Option<UnitSym>.None)
         write_arena_foreign_exit(mut mod_ir, "internal ", 8, target, Option<UnitSym>.None)
         write_embed_api(mut mod_ir, target)
-        mod_ir.push("define internal void @__blood_arena_restore(i64 %wm) noinline #0 {\nentry:\n  %wp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_wm)\n  store i64 %wm, ptr %wp, align 8\n  ret void\n}\n")
-        mod_ir.push("define internal void @__blood_export_enter(ptr %f, ptr %o, i64 %w) #0 {\nentry:\n  ret void\n}\ndefine internal void @__blood_export_leave(ptr %f) #0 {\nentry:\n  ret void\n}\n")
-        mod_ir.push("define ptr @c_get_jmp() nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  %v = load ptr, ptr %p, align 8\n  ret ptr %v\n}\n")
+        mod_ir.push("define internal void @__bloody_arena_restore(i64 %wm) noinline #0 {\nentry:\n  %wp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_arena_wm)\n  store i64 %wm, ptr %wp, align 8\n  ret void\n}\n")
+        mod_ir.push("define internal void @__bloody_export_enter(ptr %f, ptr %o, i64 %w) #0 {\nentry:\n  ret void\n}\ndefine internal void @__bloody_export_leave(ptr %f) #0 {\nentry:\n  ret void\n}\n")
+        mod_ir.push("define ptr @c_get_jmp() nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  %v = load ptr, ptr %p, align 8\n  ret ptr %v\n}\n")
         // The runtime's trap handlers record the kind and `_longjmp` to the armed boundary, as here.
-        mod_ir.push("define internal void @c_trap_jump() noinline #0 {\nentry:\n  %cp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_trap_code)\n  store i32 7, ptr %cp, align 4\n  %jpa = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  %jp = load ptr, ptr %jpa, align 8\n  call void @${sj.longjmp_sym}(ptr %jp, i32 1)\n  unreachable\n}\n")
+        mod_ir.push("define internal void @c_trap_jump() noinline #0 {\nentry:\n  %cp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_trap_code)\n  store i32 7, ptr %cp, align 4\n  %jpa = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  %jp = load ptr, ptr %jpa, align 8\n  call void @${sj.longjmp_sym}(ptr %jp, i32 1)\n  unreachable\n}\n")
         mod_ir.push("define internal fastcc i64 @impl_inner_trap(i64 %a, i64 %b) #0 {\n  call void @c_trap_jump()\n  unreachable\n}\n")
         mod_ir.push("define internal fastcc i64 @impl_outer_calls_c(i64 %a, i64 %b) #0 {\n  %r = call i64 @c_inner_recovers(i64 %a, i64 %b)\n  ret i64 %r\n}\n")
         mod_ir.push("define internal fastcc i64 @impl_leaf(i64 %a, i64 %b) #0 {\n  ret i64 33\n}\n")
         mod_ir.push(w_inner); mod_ir.push(w_outer); mod_ir.push(w_leaf)
         mod_ir.push(UNIT_ATTRS)
-        let dir = std.os.temp_dir("/tmp", "blood-cdylib-trap-abi")?
+        let dir = std.os.temp_dir("/tmp", "bdc-cdylib-trap-abi")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/mod.ll", mod_ir)?
-        let c_drv = "#include <stdint.h>\n#include <stdio.h>\nextern uint64_t exp_inner_trap(uint64_t, uint64_t);\nextern uint64_t exp_outer_calls_c(uint64_t, uint64_t);\nextern uint64_t exp_leaf(uint64_t, uint64_t);\nextern int32_t blood_cdylib_last_trap(void);\nextern int32_t blood_last_trap_code(void);\nextern void *c_get_jmp(void);\nstatic volatile int g_after_inner;\n// C between two Bloody entries: the inner refusal comes back here as a zero sentinel with its\n// record set and the outer buffer re-armed, and this frame runs on.\nuint64_t c_inner_recovers(uint64_t a, uint64_t b) {\n  void *outer = c_get_jmp();\n  if (outer == NULL) return 100;\n  if (exp_inner_trap(a, b) != 0 || blood_cdylib_last_trap() != 1 || blood_last_trap_code() != 7) return 101;\n  if (c_get_jmp() != outer) return 102;\n  g_after_inner = 1;\n  return a + b;\n}\nint main(void) {\n  if (exp_inner_trap(1, 2) != 0 || blood_cdylib_last_trap() != 1 || blood_last_trap_code() != 7 || c_get_jmp() != NULL) return 1;\n  if (exp_leaf(1, 2) != 33 || blood_cdylib_last_trap() != 0 || blood_last_trap_code() != 0) return 2;\n  if (exp_inner_trap(3, 4) != 0 || blood_cdylib_last_trap() != 1) return 3;\n  uint64_t r = exp_outer_calls_c(6, 7);\n  if (!g_after_inner) return 4;\n  if (r != 13) return 5;\n  if (blood_cdylib_last_trap() != 0 || blood_last_trap_code() != 0 || c_get_jmp() != NULL) return 6;\n  puts(\"OK\");\n  return 0;\n}\n"
+        let c_drv = "#include <stdint.h>\n#include <stdio.h>\nextern uint64_t exp_inner_trap(uint64_t, uint64_t);\nextern uint64_t exp_outer_calls_c(uint64_t, uint64_t);\nextern uint64_t exp_leaf(uint64_t, uint64_t);\nextern int32_t bloody_cdylib_last_trap(void);\nextern int32_t bloody_last_trap_code(void);\nextern void *c_get_jmp(void);\nstatic volatile int g_after_inner;\n// C between two Bloody entries: the inner refusal comes back here as a zero sentinel with its\n// record set and the outer buffer re-armed, and this frame runs on.\nuint64_t c_inner_recovers(uint64_t a, uint64_t b) {\n  void *outer = c_get_jmp();\n  if (outer == NULL) return 100;\n  if (exp_inner_trap(a, b) != 0 || bloody_cdylib_last_trap() != 1 || bloody_last_trap_code() != 7) return 101;\n  if (c_get_jmp() != outer) return 102;\n  g_after_inner = 1;\n  return a + b;\n}\nint main(void) {\n  if (exp_inner_trap(1, 2) != 0 || bloody_cdylib_last_trap() != 1 || bloody_last_trap_code() != 7 || c_get_jmp() != NULL) return 1;\n  if (exp_leaf(1, 2) != 33 || bloody_cdylib_last_trap() != 0 || bloody_last_trap_code() != 0) return 2;\n  if (exp_inner_trap(3, 4) != 0 || bloody_cdylib_last_trap() != 1) return 3;\n  uint64_t r = exp_outer_calls_c(6, 7);\n  if (!g_after_inner) return 4;\n  if (r != 13) return 5;\n  if (bloody_cdylib_last_trap() != 0 || bloody_last_trap_code() != 0 || c_get_jmp() != NULL) return 6;\n  puts(\"OK\");\n  return 0;\n}\n"
         shard_test_write("$dir/main.c", c_drv)?
         let out = shard_test_command(["-c", "$cc -std=c11 -Wall -Wextra -Werror -Wno-override-module -O2 \"$$1/main.c\" \"$$1/mod.ll\" -o \"$$1/run\" && \"$$1/run\"", "sh", dir.clone()])?
         assert out.contains("OK")
@@ -136,7 +136,7 @@ test "a signal_safe @c_fn wrapper is a bare call in every RtMode, and C runs it 
     safe.signal_safe = true
     m.functions = [BirFunctionEntry { def: 0, function: safe.clone() }]
     let target: LlvmTarget = if std.os.linux() { LlvmTarget.X86_64Linux } else { LlvmTarget.Aarch64MacOs }
-    let unsafe_marks = ["_setjmp", "@__blood_export_jmp", "@__blood_export_frame", "@__blood_export_enter", "@__blood_export_leave", "@__blood_trap_guard_reset", "threadlocal.address", "@__blood_tls_addr_", "@__blood_arena_restore", "%xframe"]
+    let unsafe_marks = ["_setjmp", "@__bloody_export_jmp", "@__bloody_export_frame", "@__bloody_export_enter", "@__bloody_export_leave", "@__bloody_trap_guard_reset", "threadlocal.address", "@__bloody_tls_addr_", "@__bloody_arena_restore", "%xframe"]
     let safe_ir = ""
     for mode in [RtMode.Program, RtMode.Library, RtMode.HostExport, RtMode.Shared, RtMode.Resident] {
         let memo = emit_memo(m)
@@ -151,9 +151,9 @@ test "a signal_safe @c_fn wrapper is a bare call in every RtMode, and C runs it 
         begin_tracking(mut memo_n, target)
         let e_n = Emit { memo: memo_n, md: module_metadata(false), traps: trap_table(), glue: Vec.new(), flags: unit_flags(), bounds: BoundsPolicy.Checked }
         let full = emit_export_wrapper_at(m, mut e_n, target, plain, abi, "@impl_on_sig", "u", "demo_on_sig", StepCount.Off, [], mode)?
-        let tls_mark = if rt_tls_uses_accessor(mode, target) { "@__blood_tls_addr_" } else { "threadlocal.address" }
-        assert full.contains("@__blood_export_enter") && full.contains(tls_mark)
-        if mode is RtMode.Library { assert full.contains("@__blood_trap_guard_reset") && full.contains("setjmp") }
+        let tls_mark = if rt_tls_uses_accessor(mode, target) { "@__bloody_tls_addr_" } else { "threadlocal.address" }
+        assert full.contains("@__bloody_export_enter") && full.contains(tls_mark)
+        if mode is RtMode.Library { assert full.contains("@__bloody_trap_guard_reset") && full.contains("setjmp") }
         assert !full.contains("define hidden")
     }
     // A Windows or Wasm library publishes every other entry (`dllexport`, `wasm-export-name`); a
@@ -180,7 +180,7 @@ test "a signal_safe @c_fn wrapper is a bare call in every RtMode, and C runs it 
         mod_ir.push("define internal fastcc i64 @impl_on_sig(i64 %a, i64 %b) #0 {\n  %s = add i64 %a, %b\n  ret i64 %s\n}\n")
         mod_ir.push(safe_ir)
         mod_ir.push(UNIT_ATTRS)
-        let dir = std.os.temp_dir("/tmp", "blood-signal-safe-c-fn")?
+        let dir = std.os.temp_dir("/tmp", "bdc-signal-safe-c-fn")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/mod.ll", mod_ir)?
         let c_drv = "#define _POSIX_C_SOURCE 200809L\n#include <signal.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <string.h>\nextern uint64_t demo_on_sig(uint64_t, uint64_t);\nstatic volatile sig_atomic_t g_seen;\nstatic void on_usr1(int signo) { g_seen = (sig_atomic_t)demo_on_sig((uint64_t)signo, 100); }\nint main(void) {\n  struct sigaction sa;\n  memset(&sa, 0, sizeof sa);\n  sa.sa_handler = on_usr1;\n  sigemptyset(&sa.sa_mask);\n  if (sigaction(SIGUSR1, &sa, NULL) != 0) return 1;\n  if (raise(SIGUSR1) != 0) return 2;\n  if (g_seen != SIGUSR1 + 100) return 3;\n  if (demo_on_sig(2, 3) != 5) return 4;\n  puts(\"OK\");\n  return 0;\n}\n"
@@ -214,27 +214,27 @@ test "cdylib run job uses target pointer alignment for jump buffer save and rest
 }
 
 /// Detached pool/blocking workers skip the thread-start `cdylib_firewall` wrapper and instead arm a
-/// per-job boundary inside `@blood_rt_run_job`: trapping jobs save/restore any enclosing jump
+/// per-job boundary inside `@bloody_rt_run_job`: trapping jobs save/restore any enclosing jump
 /// buffer, unwind only frames, scopes and mutexes opened inside the job, record their 1-based trap
-/// kind in `RtTls[TLS_JOB_TRAP_CODE / 8]`, clear `blood_cdylib_last_trap()`, and return so the
+/// kind in `RtTls[TLS_JOB_TRAP_CODE / 8]`, clear `bloody_cdylib_last_trap()`, and return so the
 /// worker stays alive. `RtMode.Program` and Wasm keep the unguarded fast path.
-test "cdylib worker firewall: blood_rt_pool_entry skips outer setjmp and blood_rt_run_job isolates traps per job, live under clang" {
+test "cdylib worker firewall: bloody_rt_pool_entry skips outer setjmp and bloody_rt_run_job isolates traps per job, live under clang" {
     let m = unit_empty_module()
     m.refs = [tcallee(0xC2A)]
     m.types = [BirTypeNode.Unit, BirTypeNode.Scalar { scalar: BirScalar.U64 }]
     m.names = [BirName { def: 0, name: "demo.worker_entry" }]
-    let fw = test_exp_fn(0, 1, 1, 1, BirLiteral.Scalar { scalar: BirScalar.U64, bits: 0 }, "blood_rt_pool_entry")
+    let fw = test_exp_fn(0, 1, 1, 1, BirLiteral.Scalar { scalar: BirScalar.U64, bits: 0 }, "bloody_rt_pool_entry")
     fw.uses_arena = true
     m.functions = [BirFunctionEntry { def: 0, function: fw.clone() }]
     for (target, sym) in [
-        (LlvmTarget.X86_64Linux, "blood_rt_pool_entry"),
-        (LlvmTarget.Aarch64MacOs, "blood_rt_pool_entry"),
-        (LlvmTarget.X86_64Windows, "blood_rt_pool_entry_win"),
-        (LlvmTarget.Aarch64Windows, "blood_rt_pool_entry_win"),
-        (LlvmTarget.X86_64Linux, "blood_rt_det_entry"),
-        (LlvmTarget.Aarch64MacOs, "blood_rt_det_entry"),
-        (LlvmTarget.X86_64Linux, "blood_rt_det_hook"),
-        (LlvmTarget.Aarch64MacOs, "blood_rt_det_hook"),
+        (LlvmTarget.X86_64Linux, "bloody_rt_pool_entry"),
+        (LlvmTarget.Aarch64MacOs, "bloody_rt_pool_entry"),
+        (LlvmTarget.X86_64Windows, "bloody_rt_pool_entry_win"),
+        (LlvmTarget.Aarch64Windows, "bloody_rt_pool_entry_win"),
+        (LlvmTarget.X86_64Linux, "bloody_rt_det_entry"),
+        (LlvmTarget.Aarch64MacOs, "bloody_rt_det_entry"),
+        (LlvmTarget.X86_64Linux, "bloody_rt_det_hook"),
+        (LlvmTarget.Aarch64MacOs, "bloody_rt_det_hook"),
     ] {
         let memo = emit_memo(m)
         begin_tracking(mut memo, target)
@@ -242,29 +242,29 @@ test "cdylib worker firewall: blood_rt_pool_entry skips outer setjmp and blood_r
         let e = Emit { memo, md: module_metadata(false), traps: trap_table(), glue: Vec.new(), flags: unit_flags(), bounds: BoundsPolicy.Checked }
         let w = emit_export_wrapper_at(m, mut e, target, fw, abi, "@impl_worker", "u", sym, StepCount.Off, [], RtMode.Library)?
         assert w.contains("define hidden ccc i64 @${sym}(")
-        assert !w.contains("_setjmp") && !w.contains("@__blood_export_jmp") && !w.contains("@__blood_export_enter") && !w.contains("dllexport")
+        assert !w.contains("_setjmp") && !w.contains("@__bloody_export_jmp") && !w.contains("@__bloody_export_enter") && !w.contains("dllexport")
     }
     let memo_p = emit_memo(m)
     begin_tracking(mut memo_p, LlvmTarget.X86_64Linux)
     let abi_p = for_function(m, mut memo_p.abi, fw)
     let e_p = Emit { memo: memo_p, md: module_metadata(false), traps: trap_table(), glue: Vec.new(), flags: unit_flags(), bounds: BoundsPolicy.Checked }
-    let w_p = emit_export_wrapper_at(m, mut e_p, LlvmTarget.X86_64Linux, fw, abi_p, "@impl_worker", "u", "blood_rt_det_hook", StepCount.Off, [], RtMode.Program)?
-    assert w_p.contains("define hidden ccc i64 @blood_rt_det_hook(")
-    assert !w_p.contains("_setjmp") && !w_p.contains("@__blood_export_jmp") && !w_p.contains("@__blood_export_enter") && !w_p.contains("dllexport")
+    let w_p = emit_export_wrapper_at(m, mut e_p, LlvmTarget.X86_64Linux, fw, abi_p, "@impl_worker", "u", "bloody_rt_det_hook", StepCount.Off, [], RtMode.Program)?
+    assert w_p.contains("define hidden ccc i64 @bloody_rt_det_hook(")
+    assert !w_p.contains("_setjmp") && !w_p.contains("@__bloody_export_jmp") && !w_p.contains("@__bloody_export_enter") && !w_p.contains("dllexport")
 
     let trap_word = std.rt.TLS_JOB_TRAP_CODE / 8u64
     let unwind_trap_word = std.rt.TLS_UNWIND_TRAP_CODE / 8u64
     let prog_ir = unit_rt_ir(RtInput { target: "x86_64-unknown-linux-gnu", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Program })?
-    let prog_rj = ltf_extract_fn(prog_ir, "define hidden void @blood_rt_run_job(")
-    assert prog_rj.contains("call fastcc") && !prog_rj.contains("_setjmp") && !prog_rj.contains("@__blood_export_jmp") && !prog_rj.contains("@__blood_export_enter")
+    let prog_rj = ltf_extract_fn(prog_ir, "define hidden void @bloody_rt_run_job(")
+    assert prog_rj.contains("call fastcc") && !prog_rj.contains("_setjmp") && !prog_rj.contains("@__bloody_export_jmp") && !prog_rj.contains("@__bloody_export_enter")
 
     let host_ir = unit_rt_ir(RtInput { target: "x86_64-unknown-linux-gnu", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.HostExport })?
-    let host_rj = ltf_extract_fn(host_ir, "define void @blood_rt_run_job(")
-    assert host_rj.contains("call fastcc") && !host_rj.contains("_setjmp") && !host_rj.contains("@__blood_export_enter")
+    let host_rj = ltf_extract_fn(host_ir, "define void @bloody_rt_run_job(")
+    assert host_rj.contains("call fastcc") && !host_rj.contains("_setjmp") && !host_rj.contains("@__bloody_export_enter")
 
     let wasi_ir = unit_rt_ir(RtInput { target: "wasm32-wasip1", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
-    let wasi_rj = ltf_extract_fn(wasi_ir, "define hidden void @blood_rt_run_job(")
-    assert wasi_rj.contains("call fastcc") && !wasi_rj.contains("_setjmp") && !wasi_rj.contains("@__blood_export_enter")
+    let wasi_rj = ltf_extract_fn(wasi_ir, "define hidden void @bloody_rt_run_job(")
+    assert wasi_rj.contains("call fastcc") && !wasi_rj.contains("_setjmp") && !wasi_rj.contains("@__bloody_export_enter")
 
     for (triple, sj_name) in [
         ("x86_64-unknown-linux-gnu", "@_setjmp"),
@@ -274,12 +274,12 @@ test "cdylib worker firewall: blood_rt_pool_entry skips outer setjmp and blood_r
         ("aarch64-pc-windows-msvc", "@_setjmpex"),
     ] {
         let ir = unit_rt_ir(RtInput { target: triple.clone(), arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
-        let rj = ltf_extract_fn(ir, "define hidden void @blood_rt_run_job(")
-        assert rj.contains(sj_name) && rj.contains("call void @__blood_export_enter(") && rj.contains("call void @__blood_export_leave(")
+        let rj = ltf_extract_fn(ir, "define hidden void @bloody_rt_run_job(")
+        assert rj.contains(sj_name) && rj.contains("call void @__bloody_export_enter(") && rj.contains("call void @__bloody_export_leave(")
         assert rj.contains("br i1 %in_unwind, label %unwind_drop, label %save_jmp\nunwind_drop:")
-        assert rj.contains("i64 $trap_word") && rj.contains("call void @__blood_arena_restore(i64 %wm)")
-        let uw = ltf_extract_fn(ir, "define hidden void @__blood_export_unwind(")
-        assert uw.contains("i64 $unwind_trap_word") && uw.contains("clear_unwind:\n") && uw.contains("done:\n  %uitp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_in_trap)\n")
+        assert rj.contains("i64 $trap_word") && rj.contains("call void @__bloody_arena_restore(i64 %wm)")
+        let uw = ltf_extract_fn(ir, "define hidden void @__bloody_export_unwind(")
+        assert uw.contains("i64 $unwind_trap_word") && uw.contains("clear_unwind:\n") && uw.contains("done:\n  %uitp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_in_trap)\n")
         if std.os.linux() {
             provide { std.os.Libc } {
                 let cc = ir_judge_cc(); assert cc != ""
@@ -293,19 +293,19 @@ test "cdylib worker firewall: blood_rt_pool_entry skips outer setjmp and blood_r
         let cc = ir_judge_cc(); assert cc != ""
         let lir = unit_rt_ir(RtInput { target: "x86_64-unknown-linux-gnu", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
         let shim = "\n"
-        shim.push("define i64 @c_rj_get_wm() nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_wm)\n %v = load i64, ptr %p, align 8\n ret i64 %v }\n")
-        shim.push("define void @c_rj_set_wm(i64 %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_wm)\n store i64 %v, ptr %p, align 8\n ret void }\n")
-        shim.push("define void @c_rj_set_base(ptr %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_base)\n store ptr %v, ptr %p, align 8\n ret void }\n")
-        shim.push("define ptr @c_rj_get_scope() nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_active_scope)\n %v = load ptr, ptr %p, align 8\n ret ptr %v }\n")
-        shim.push("define void @c_rj_set_scope(ptr %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_active_scope)\n store ptr %v, ptr %p, align 8\n ret void }\n")
-        shim.push("define ptr @c_rj_get_jmp() nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n %v = load ptr, ptr %p, align 8\n ret ptr %v }\n")
-        shim.push("define void @c_rj_set_jmp(ptr %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n store ptr %v, ptr %p, align 8\n ret void }\n")
-        shim.push("define i64 @c_rj_get_tls(i64 %off) nounwind { %t = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n %p = getelementptr inbounds i8, ptr %t, i64 %off\n %v = load i64, ptr %p, align 8\n ret i64 %v }\n")
-        shim.push("define void @c_rj_set_tls(i64 %off, i64 %v) nounwind { %t = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n %p = getelementptr inbounds i8, ptr %t, i64 %off\n store i64 %v, ptr %p, align 8\n ret void }\n")
+        shim.push("define i64 @c_rj_get_wm() nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_arena_wm)\n %v = load i64, ptr %p, align 8\n ret i64 %v }\n")
+        shim.push("define void @c_rj_set_wm(i64 %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_arena_wm)\n store i64 %v, ptr %p, align 8\n ret void }\n")
+        shim.push("define void @c_rj_set_base(ptr %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_arena_base)\n store ptr %v, ptr %p, align 8\n ret void }\n")
+        shim.push("define ptr @c_rj_get_scope() nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_active_scope)\n %v = load ptr, ptr %p, align 8\n ret ptr %v }\n")
+        shim.push("define void @c_rj_set_scope(ptr %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_active_scope)\n store ptr %v, ptr %p, align 8\n ret void }\n")
+        shim.push("define ptr @c_rj_get_jmp() nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n %v = load ptr, ptr %p, align 8\n ret ptr %v }\n")
+        shim.push("define void @c_rj_set_jmp(ptr %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n store ptr %v, ptr %p, align 8\n ret void }\n")
+        shim.push("define i64 @c_rj_get_tls(i64 %off) nounwind { %t = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n %p = getelementptr inbounds i8, ptr %t, i64 %off\n %v = load i64, ptr %p, align 8\n ret i64 %v }\n")
+        shim.push("define void @c_rj_set_tls(i64 %off, i64 %v) nounwind { %t = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n %p = getelementptr inbounds i8, ptr %t, i64 %off\n store i64 %v, ptr %p, align 8\n ret void }\n")
         shim.push("declare void @c_rj_body(ptr)\n")
         shim.push("define fastcc i8 @fc_rj_shim(ptr %env) #0 { call void @c_rj_body(ptr %env)\n ret i8 0 }\n")
         let full_ir = "${lir}\n${shim}"
-        let dir = std.os.temp_dir("/tmp", "blood-cdylib-run-job")?
+        let dir = std.os.temp_dir("/tmp", "bdc-cdylib-run-job")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/rt.ll", full_ir)?
         let drv = ""
@@ -313,11 +313,11 @@ test "cdylib worker firewall: blood_rt_pool_entry skips outer setjmp and blood_r
         drv.push("enum { OFF_HELD = ${std.sync.TLS_HELD_MUTEX}, OFF_DEPTH = ${std.sync.TLS_EXPORT_DEPTH}, OFF_TRAP = ${std.rt.TLS_JOB_TRAP_CODE}, OFF_UTRAP = ${std.rt.TLS_UNWIND_TRAP_CODE}, POISON = ${std.sync.MUTEX_POISONED.to_u64()} };\n")
         drv.push("typedef struct { uint64_t prev, cancel_addr, live_addr; } ScopeNode;\n")
         drv.push("typedef struct { uint64_t prev, state_a, owner_a, depth, wake_a, wake_b; } MutexNode;\n")
-        drv.push("extern void blood_rt_run_job(uint64_t code, uint64_t env);\n")
-        drv.push("extern void __blood_rt_trap(uint8_t kind, uint64_t site);\n")
-        drv.push("extern void __blood_export_enter(uint64_t *f, void *owned, uint64_t wm);\n")
-        drv.push("extern void __blood_export_leave(uint64_t *f);\n")
-        drv.push("extern int32_t blood_cdylib_last_trap(void);\n")
+        drv.push("extern void bloody_rt_run_job(uint64_t code, uint64_t env);\n")
+        drv.push("extern void __bloody_rt_trap(uint8_t kind, uint64_t site);\n")
+        drv.push("extern void __bloody_export_enter(uint64_t *f, void *owned, uint64_t wm);\n")
+        drv.push("extern void __bloody_export_leave(uint64_t *f);\n")
+        drv.push("extern int32_t bloody_cdylib_last_trap(void);\n")
         drv.push("extern uint64_t c_rj_get_wm(void); extern void c_rj_set_wm(uint64_t);\n")
         drv.push("extern void c_rj_set_base(void*);\n")
         drv.push("extern void *c_rj_get_scope(void); extern void c_rj_set_scope(void*);\n")
@@ -332,7 +332,7 @@ test "cdylib worker firewall: blood_rt_pool_entry skips outer setjmp and blood_r
         drv.push("  if (j->kind == -1) {\n")
         drv.push("    JobCtx inner = { 2, NULL, NULL, NULL, 0, 0 };\n")
         drv.push("    void *mid_jmp = c_rj_get_jmp();\n")
-        drv.push("    blood_rt_run_job((uint64_t)(uintptr_t)&fc_rj_shim, (uint64_t)(uintptr_t)&inner);\n")
+        drv.push("    bloody_rt_run_job((uint64_t)(uintptr_t)&fc_rj_shim, (uint64_t)(uintptr_t)&inner);\n")
         drv.push("    if (c_rj_get_jmp() != mid_jmp) _exit(61);\n")
         drv.push("    j->inner_trap = (int)c_rj_get_tls(OFF_TRAP);\n")
         drv.push("    return;\n")
@@ -341,18 +341,18 @@ test "cdylib worker firewall: blood_rt_pool_entry skips outer setjmp and blood_r
         drv.push("  if (j->cancel) c_rj_set_scope(&sn);\n")
         drv.push("  _Alignas(8) MutexNode mn = { c_rj_get_tls(OFF_HELD), (uint64_t)(uintptr_t)j->mstate, (uint64_t)(uintptr_t)j->mowner, c_rj_get_tls(OFF_DEPTH), 0, 0 };\n")
         drv.push("  if (j->mstate) c_rj_set_tls(OFF_HELD, (uint64_t)(uintptr_t)&mn);\n")
-        drv.push("  __blood_rt_trap((uint8_t)j->kind, 0);\n")
+        drv.push("  __bloody_rt_trap((uint8_t)j->kind, 0);\n")
         drv.push("}\n")
         drv.push("static void *worker_fn(void *arg) {\n")
         drv.push("  int *rc = (int *)arg; uint32_t ms = 1; uint64_t mo = 77, cancel = 0;\n")
         drv.push("  JobCtx bad = { 9, &ms, &mo, &cancel, 0, 0 };\n")
-        drv.push("  blood_rt_run_job((uint64_t)(uintptr_t)&fc_rj_shim, (uint64_t)(uintptr_t)&bad);\n")
-        drv.push("  if (bad.ran != 1 || c_rj_get_tls(OFF_TRAP) != 9 || c_rj_get_tls(OFF_UTRAP) != 0 || blood_cdylib_last_trap() != 0) { *rc = 11; return NULL; }\n")
+        drv.push("  bloody_rt_run_job((uint64_t)(uintptr_t)&fc_rj_shim, (uint64_t)(uintptr_t)&bad);\n")
+        drv.push("  if (bad.ran != 1 || c_rj_get_tls(OFF_TRAP) != 9 || c_rj_get_tls(OFF_UTRAP) != 0 || bloody_cdylib_last_trap() != 0) { *rc = 11; return NULL; }\n")
         drv.push("  if (c_rj_get_jmp() != NULL || c_rj_get_tls(OFF_DEPTH) != 0 || c_rj_get_scope() != NULL) { *rc = 12; return NULL; }\n")
         drv.push("  if (cancel != 1 || ms != (uint32_t)POISON || mo != 0 || c_rj_get_tls(OFF_HELD) != 0) { *rc = 13; return NULL; }\n")
         drv.push("  JobCtx ok = { 0, NULL, NULL, NULL, 0, 0 };\n")
-        drv.push("  blood_rt_run_job((uint64_t)(uintptr_t)&fc_rj_shim, (uint64_t)(uintptr_t)&ok);\n")
-        drv.push("  if (ok.ran != 1 || c_rj_get_tls(OFF_TRAP) != 0 || blood_cdylib_last_trap() != 0) { *rc = 14; return NULL; }\n")
+        drv.push("  bloody_rt_run_job((uint64_t)(uintptr_t)&fc_rj_shim, (uint64_t)(uintptr_t)&ok);\n")
+        drv.push("  if (ok.ran != 1 || c_rj_get_tls(OFF_TRAP) != 0 || bloody_cdylib_last_trap() != 0) { *rc = 14; return NULL; }\n")
         drv.push("  *rc = 0; return NULL;\n")
         drv.push("}\n")
         drv.push("int main(void) {\n")
@@ -366,21 +366,21 @@ test "cdylib worker firewall: blood_rt_pool_entry skips outer setjmp and blood_r
         drv.push("  _Alignas(8) ScopeNode sout = { 0, (uint64_t)(uintptr_t)&cancel_out, 0 };\n")
         drv.push("  c_rj_set_base(fake_arena); c_rj_set_wm(64);\n")
         drv.push("  c_rj_set_jmp(&outer_jmp);\n")
-        drv.push("  __blood_export_enter(outer_frame, NULL, 64);\n")
+        drv.push("  __bloody_export_enter(outer_frame, NULL, 64);\n")
         drv.push("  c_rj_set_scope(&sout);\n")
         drv.push("  _Alignas(8) MutexNode mout = { 0, (uint64_t)(uintptr_t)&ms_out, (uint64_t)(uintptr_t)&mo_out, c_rj_get_tls(OFF_DEPTH), 0, 0 };\n")
         drv.push("  c_rj_set_tls(OFF_HELD, (uint64_t)(uintptr_t)&mout);\n")
         drv.push("  JobCtx inline_bad = { 4, &ms_in, &mo_in, &cancel_in, 0, 0 };\n")
-        drv.push("  blood_rt_run_job((uint64_t)(uintptr_t)&fc_rj_shim, (uint64_t)(uintptr_t)&inline_bad);\n")
+        drv.push("  bloody_rt_run_job((uint64_t)(uintptr_t)&fc_rj_shim, (uint64_t)(uintptr_t)&inline_bad);\n")
         drv.push("  if (c_rj_get_tls(OFF_TRAP) != 4 || c_rj_get_jmp() != &outer_jmp || c_rj_get_tls(OFF_DEPTH) != 1) return 21;\n")
         drv.push("  if (cancel_in != 1 || cancel_out != 0 || c_rj_get_scope() != &sout) return 22;\n")
         drv.push("  if (ms_in != (uint32_t)POISON || mo_in != 0 || ms_out != 1 || mo_out != 55 || c_rj_get_tls(OFF_HELD) != (uint64_t)(uintptr_t)&mout) return 23;\n")
-        drv.push("  if (c_rj_get_wm() != 64 || blood_cdylib_last_trap() != 0) return 24;\n")
+        drv.push("  if (c_rj_get_wm() != 64 || bloody_cdylib_last_trap() != 0) return 24;\n")
         drv.push("  JobCtx nested = { -1, NULL, NULL, NULL, 0, 0 };\n")
-        drv.push("  blood_rt_run_job((uint64_t)(uintptr_t)&fc_rj_shim, (uint64_t)(uintptr_t)&nested);\n")
+        drv.push("  bloody_rt_run_job((uint64_t)(uintptr_t)&fc_rj_shim, (uint64_t)(uintptr_t)&nested);\n")
         drv.push("  if (nested.inner_trap != 2 || c_rj_get_tls(OFF_TRAP) != 0 || c_rj_get_jmp() != &outer_jmp) return 25;\n")
         drv.push("  c_rj_set_tls(OFF_HELD, 0); c_rj_set_scope(NULL);\n")
-        drv.push("  __blood_export_leave(outer_frame);\n")
+        drv.push("  __bloody_export_leave(outer_frame);\n")
         drv.push("  c_rj_set_jmp(NULL); c_rj_set_base(NULL); c_rj_set_wm(0);\n")
         drv.push("  puts(\"OK\");\n  return 0;\n}\n")
         shard_test_write("$dir/main.c", drv)?
@@ -390,7 +390,7 @@ test "cdylib worker firewall: blood_rt_pool_entry skips outer setjmp and blood_r
     }
 }
 
-priv const CDYLIB_BLK_DRV_C: str = "#define _GNU_SOURCE\n#include <setjmp.h>\n#include <stdint.h>\n#include <string.h>\n#include <unistd.h>\ntypedef struct { void *isa; int32_t flags; int32_t reserved; void *invoke; void *desc; int32_t claim; int32_t pad; uint64_t cap[3]; } OnceBlk;\ntypedef struct { void *isa; int32_t flags; int32_t reserved; void *invoke; void *desc; int64_t *cap; } ViewBlk;\nextern void __blood_rt_trap(uint8_t kind, uint64_t site);\nextern void c_set_jmp(void *);\nextern void *c_get_jmp(void);\nextern int64_t c_once_invoke(void *blk, int64_t x);\nextern void c_once_dispose(void *blk);\nextern void c_view_copy(void *dst, void *src);\nstatic jmp_buf g_buf;\nstatic volatile int g_pool_depth = 0;\nstatic volatile int g_pool_pushes = 0;\nstatic volatile int g_drops = 0;\nstatic volatile int g_drop_trap = 0;\nvoid *objc_autoreleasePoolPush(void) {\n  if (c_get_jmp() != NULL) _exit(81);\n  g_pool_depth++;\n  g_pool_pushes++;\n  return (void *)(uintptr_t)0x1234;\n}\nvoid objc_autoreleasePoolPop(void *p) {\n  if (c_get_jmp() != NULL) _exit(82);\n  if (p != (void *)(uintptr_t)0x1234 || g_pool_depth <= 0) _exit(83);\n  g_pool_depth--;\n}\nint64_t c_blk_body(int64_t x) {\n  if (c_get_jmp() != NULL) _exit(84);\n  if (g_pool_depth != 1) _exit(85);\n  if (x == 999) { __blood_rt_trap(18, 0); _exit(86); }\n  return x + 10;\n}\nvoid c_blk_drop(void) {\n  if (c_get_jmp() != NULL) _exit(87);\n  g_drops++;\n  if (g_drop_trap) { __blood_rt_trap(18, 0); _exit(88); }\n}\n__attribute__((visibility(\"hidden\"))) void blood_rt_scope_unwind(uint64_t stop_i) { (void)stop_i; }\nvoid blood_restore_abnormal_exit(void) {}\nint main(int argc, char **argv) {\n  if (argc < 2) return 2;\n  if (strcmp(argv[1], \"ok\") == 0) {\n    OnceBlk ob = {0}, ob2 = {0};\n    if (_setjmp(g_buf) != 0) return 10;\n    c_set_jmp(&g_buf);\n    if (c_once_invoke(&ob, 32) != 42) return 11;\n    if (g_pool_depth != 0 || g_pool_pushes != 1 || c_get_jmp() != &g_buf || ob.claim != 2) return 12;\n    c_once_dispose(&ob);\n    if (g_drops != 0 || c_get_jmp() != &g_buf) return 13;\n    c_once_dispose(&ob2);\n    if (g_drops != 1 || c_get_jmp() != &g_buf) return 14;\n    return 0;\n  }\n  if (strcmp(argv[1], \"body_trap\") == 0) {\n    OnceBlk ob = {0};\n    if (_setjmp(g_buf) != 0) _exit(77);\n    c_set_jmp(&g_buf);\n    (void)c_once_invoke(&ob, 999);\n    _exit(78);\n  }\n  if (strcmp(argv[1], \"double_call\") == 0) {\n    OnceBlk ob = {0};\n    if (_setjmp(g_buf) != 0) _exit(77);\n    c_set_jmp(&g_buf);\n    if (c_once_invoke(&ob, 1) != 11) _exit(79);\n    (void)c_once_invoke(&ob, 2);\n    _exit(78);\n  }\n  if (strcmp(argv[1], \"copy_trap\") == 0) {\n    int64_t x = 7;\n    ViewBlk src = {0}, dst = {0};\n    src.cap = &x;\n    if (_setjmp(g_buf) != 0) _exit(77);\n    c_set_jmp(&g_buf);\n    c_view_copy(&dst, &src);\n    _exit(78);\n  }\n  if (strcmp(argv[1], \"dispose_trap\") == 0) {\n    OnceBlk ob = {0};\n    g_drop_trap = 1;\n    if (_setjmp(g_buf) != 0) _exit(77);\n    c_set_jmp(&g_buf);\n    c_once_dispose(&ob);\n    _exit(78);\n  }\n  return 3;\n}\n"
+priv const CDYLIB_BLK_DRV_C: str = "#define _GNU_SOURCE\n#include <setjmp.h>\n#include <stdint.h>\n#include <string.h>\n#include <unistd.h>\ntypedef struct { void *isa; int32_t flags; int32_t reserved; void *invoke; void *desc; int32_t claim; int32_t pad; uint64_t cap[3]; } OnceBlk;\ntypedef struct { void *isa; int32_t flags; int32_t reserved; void *invoke; void *desc; int64_t *cap; } ViewBlk;\nextern void __bloody_rt_trap(uint8_t kind, uint64_t site);\nextern void c_set_jmp(void *);\nextern void *c_get_jmp(void);\nextern int64_t c_once_invoke(void *blk, int64_t x);\nextern void c_once_dispose(void *blk);\nextern void c_view_copy(void *dst, void *src);\nstatic jmp_buf g_buf;\nstatic volatile int g_pool_depth = 0;\nstatic volatile int g_pool_pushes = 0;\nstatic volatile int g_drops = 0;\nstatic volatile int g_drop_trap = 0;\nvoid *objc_autoreleasePoolPush(void) {\n  if (c_get_jmp() != NULL) _exit(81);\n  g_pool_depth++;\n  g_pool_pushes++;\n  return (void *)(uintptr_t)0x1234;\n}\nvoid objc_autoreleasePoolPop(void *p) {\n  if (c_get_jmp() != NULL) _exit(82);\n  if (p != (void *)(uintptr_t)0x1234 || g_pool_depth <= 0) _exit(83);\n  g_pool_depth--;\n}\nint64_t c_blk_body(int64_t x) {\n  if (c_get_jmp() != NULL) _exit(84);\n  if (g_pool_depth != 1) _exit(85);\n  if (x == 999) { __bloody_rt_trap(18, 0); _exit(86); }\n  return x + 10;\n}\nvoid c_blk_drop(void) {\n  if (c_get_jmp() != NULL) _exit(87);\n  g_drops++;\n  if (g_drop_trap) { __bloody_rt_trap(18, 0); _exit(88); }\n}\n__attribute__((visibility(\"hidden\"))) void bloody_rt_scope_unwind(uint64_t stop_i) { (void)stop_i; }\nvoid bloody_restore_abnormal_exit(void) {}\nint main(int argc, char **argv) {\n  if (argc < 2) return 2;\n  if (strcmp(argv[1], \"ok\") == 0) {\n    OnceBlk ob = {0}, ob2 = {0};\n    if (_setjmp(g_buf) != 0) return 10;\n    c_set_jmp(&g_buf);\n    if (c_once_invoke(&ob, 32) != 42) return 11;\n    if (g_pool_depth != 0 || g_pool_pushes != 1 || c_get_jmp() != &g_buf || ob.claim != 2) return 12;\n    c_once_dispose(&ob);\n    if (g_drops != 0 || c_get_jmp() != &g_buf) return 13;\n    c_once_dispose(&ob2);\n    if (g_drops != 1 || c_get_jmp() != &g_buf) return 14;\n    return 0;\n  }\n  if (strcmp(argv[1], \"body_trap\") == 0) {\n    OnceBlk ob = {0};\n    if (_setjmp(g_buf) != 0) _exit(77);\n    c_set_jmp(&g_buf);\n    (void)c_once_invoke(&ob, 999);\n    _exit(78);\n  }\n  if (strcmp(argv[1], \"double_call\") == 0) {\n    OnceBlk ob = {0};\n    if (_setjmp(g_buf) != 0) _exit(77);\n    c_set_jmp(&g_buf);\n    if (c_once_invoke(&ob, 1) != 11) _exit(79);\n    (void)c_once_invoke(&ob, 2);\n    _exit(78);\n  }\n  if (strcmp(argv[1], \"copy_trap\") == 0) {\n    int64_t x = 7;\n    ViewBlk src = {0}, dst = {0};\n    src.cap = &x;\n    if (_setjmp(g_buf) != 0) _exit(77);\n    c_set_jmp(&g_buf);\n    c_view_copy(&dst, &src);\n    _exit(78);\n  }\n  if (strcmp(argv[1], \"dispose_trap\") == 0) {\n    OnceBlk ob = {0};\n    g_drop_trap = 1;\n    if (_setjmp(g_buf) != 0) _exit(77);\n    c_set_jmp(&g_buf);\n    c_once_dispose(&ob);\n    _exit(78);\n  }\n  return 3;\n}\n"
 
 priv fn cdylib_blk_run(bin: str, mode: str) -> std.sys.Output needs { std.os.Libc } fails { std.sys.IoError } {
     let cmd = std.sys.command(bin)
@@ -400,7 +400,7 @@ priv fn cdylib_blk_run(bin: str, mode: str) -> std.sys.Output needs { std.os.Lib
 
 /// A trapping Objective-C block helper (`invoke` body, `Once` double-call, capturing `View` copy,
 /// or uninvoked `Once` dispose) inside `RtMode.Library` exits 101 instead of `_longjmp`ing to an
-/// enclosing `@__blood_export_jmp` across foreign frames; normal paths restore it after
+/// enclosing `@__bloody_export_jmp` across foreign frames; normal paths restore it after
 /// `objc_autoreleasePoolPop` / capture drop.
 test "a trapping ObjC block helper in RtMode.Library exits 101 instead of longjmping to an outer export boundary, live under clang" {
     let m = empty_module()
@@ -485,24 +485,24 @@ test "a trapping ObjC block helper in RtMode.Library exits 101 instead of longjm
     }
     blk_ir.push("declare ptr @objc_autoreleasePoolPush() nounwind\ndeclare void @objc_autoreleasePoolPop(ptr) nounwind\n")
     blk_ir.push("declare i64 @c_blk_body(i64) nounwind\ndeclare void @c_blk_drop() nounwind\n")
-    blk_ir.push("declare hidden void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\n")
+    blk_ir.push("declare hidden void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\n")
     blk_ir.push("declare void @llvm.memcpy.p0.p0.i64(ptr noalias nocapture writeonly, ptr noalias nocapture readonly, i64, i1 immarg)\n")
-    blk_ir.push("define internal void @__blood_drop_$str_tag(ptr %p) #0 {\nentry:\n  call void @c_blk_drop()\n  ret void\n}\n")
+    blk_ir.push("define internal void @__bloody_drop_$str_tag(ptr %p) #0 {\nentry:\n  call void @c_blk_drop()\n  ret void\n}\n")
     blk_ir.push("define internal fastcc void $sym_v(ptr %acc) #0 {\nentry:\n  ret void\n}\n")
     blk_ir.push("define internal fastcc i64 $sym_o(i64 %x, ptr %s) #0 {\nentry:\n  %r = call i64 @c_blk_body(i64 %x)\n  ret i64 %r\n}\n")
     blk_ir.push(helpers)
-    blk_ir.push("define i64 @c_once_invoke(ptr %b, i64 %x) #0 {\nentry:\n  %r = call i64 @__blood_blk_invoke_$tag_o(ptr %b, i64 %x)\n  ret i64 %r\n}\n")
-    blk_ir.push("define void @c_once_dispose(ptr %b) #0 {\nentry:\n  call void @__blood_blk_dispose_$tag_o(ptr %b)\n  ret void\n}\n")
-    blk_ir.push("define void @c_view_copy(ptr %d, ptr %s) #0 {\nentry:\n  call void @__blood_blk_copy_$tag_v(ptr %d, ptr %s)\n  ret void\n}\n")
+    blk_ir.push("define i64 @c_once_invoke(ptr %b, i64 %x) #0 {\nentry:\n  %r = call i64 @__bloody_blk_invoke_$tag_o(ptr %b, i64 %x)\n  ret i64 %r\n}\n")
+    blk_ir.push("define void @c_once_dispose(ptr %b) #0 {\nentry:\n  call void @__bloody_blk_dispose_$tag_o(ptr %b)\n  ret void\n}\n")
+    blk_ir.push("define void @c_view_copy(ptr %d, ptr %s) #0 {\nentry:\n  call void @__bloody_blk_copy_$tag_v(ptr %d, ptr %s)\n  ret void\n}\n")
     blk_ir.push(UNIT_ATTRS)
 
     let rt_ir = unit_rt_ir(RtInput { target: "x86_64-unknown-linux-gnu", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
-    rt_ir.push("\ndefine void @c_set_jmp(ptr %j) nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  store ptr %j, ptr %p, align 8\n  ret void\n}\ndefine ptr @c_get_jmp() nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  %v = load ptr, ptr %p, align 8\n  ret ptr %v\n}\n")
+    rt_ir.push("\ndefine void @c_set_jmp(ptr %j) nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  store ptr %j, ptr %p, align 8\n  ret void\n}\ndefine ptr @c_get_jmp() nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  %v = load ptr, ptr %p, align 8\n  ret ptr %v\n}\n")
 
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
         assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-cdylib-blk")?
+        let dir = std.os.temp_dir("/tmp", "bdc-cdylib-blk")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/rt.ll", rt_ir)?
         shard_test_write("$dir/blk.ll", blk_ir)?
@@ -519,39 +519,39 @@ test "a trapping ObjC block helper in RtMode.Library exits 101 instead of longjm
     }
 }
 
-priv const EMB_UNWIND_FRAME_DRV_C: str = "#include <stdint.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <unistd.h>\nextern void __blood_export_enter(uint64_t *f, void *owned, uint64_t wm);\nextern void __blood_export_unwind(void *jp);\nextern void __blood_export_unwind_frame(void);\nextern int32_t blood_last_trap_code(void);\nextern int32_t blood_cdylib_last_trap(void);\nextern void c_uf_set_trap_code(int32_t c);\nextern void c_uf_set_in_trap(uint8_t v);\nextern uint8_t c_uf_get_in_trap(void);\nextern void c_uf_set_jmp(void *p);\nextern void *c_uf_get_jmp(void);\nextern uint64_t c_uf_get_utrap(void);\nstatic int g_calls = 0;\nstatic uint64_t g_seen_utrap = 99;\nstatic int32_t g_seen_tc = 99;\nstatic uint8_t g_seen_in_trap = 99;\nstatic void *g_seen_jmp = (void *)(uintptr_t)1;\n__attribute__((visibility(\"hidden\"))) void blood_rt_scope_unwind(uint64_t stop_i) {\n  (void)stop_i;\n  g_calls++;\n  g_seen_utrap = c_uf_get_utrap();\n  g_seen_tc = blood_last_trap_code();\n  g_seen_in_trap = c_uf_get_in_trap();\n  g_seen_jmp = c_uf_get_jmp();\n}\nstatic void reset_obs(void) {\n  g_calls = 0; g_seen_utrap = 99; g_seen_tc = 99;\n  g_seen_in_trap = 99; g_seen_jmp = (void *)(uintptr_t)1;\n}\nint main(void) {\n  alarm(10);\n  uint64_t jp = 0, frame[12] = {0};\n  // 1. Foreign unwind with stale trap code 7 (in_trap = 0): hidden during unwind, restored after.\n  reset_obs();\n  c_uf_set_in_trap(0);\n  c_uf_set_trap_code(7);\n  c_uf_set_jmp(&jp);\n  __blood_export_enter(frame, NULL, 0);\n  __blood_export_unwind_frame();\n  if (g_calls != 1) return 11;\n  if (g_seen_utrap != 0 || g_seen_tc != 0) { fprintf(stderr, \"stale utrap=%llu tc=%d\\n\", (unsigned long long)g_seen_utrap, g_seen_tc); return 12; }\n  if (g_seen_in_trap != 1 || g_seen_jmp != NULL) return 13;\n  if (blood_last_trap_code() != 7 || blood_cdylib_last_trap() != 1) return 14;\n  if (c_uf_get_utrap() != 0 || c_uf_get_in_trap() != 0) return 15;\n  // 2. Foreign unwind with stale trap code 7 and prior in_trap = 1: restores both.\n  reset_obs();\n  c_uf_set_in_trap(1);\n  c_uf_set_trap_code(7);\n  c_uf_set_jmp(&jp);\n  __blood_export_enter(frame, NULL, 0);\n  __blood_export_unwind_frame();\n  if (g_calls != 1 || g_seen_utrap != 0 || g_seen_tc != 0) return 21;\n  if (blood_last_trap_code() != 7 || c_uf_get_in_trap() != 1) return 22;\n  // 3. Direct trap unwind still publishes trap code 7 into TLS_UNWIND_TRAP_CODE.\n  reset_obs();\n  c_uf_set_in_trap(1);\n  c_uf_set_trap_code(7);\n  c_uf_set_jmp(&jp);\n  __blood_export_enter(frame, NULL, 0);\n  __blood_export_unwind(&jp);\n  if (g_calls != 1 || g_seen_utrap != 7 || g_seen_tc != 7) return 31;\n  if (c_uf_get_utrap() != 0 || blood_last_trap_code() != 7 || c_uf_get_in_trap() != 0) return 32;\n  // 4. Foreign unwind with zero trap code stays zero during and after.\n  reset_obs();\n  c_uf_set_trap_code(0);\n  c_uf_set_jmp(&jp);\n  __blood_export_enter(frame, NULL, 0);\n  __blood_export_unwind_frame();\n  if (g_calls != 1 || g_seen_utrap != 0 || g_seen_tc != 0 || blood_last_trap_code() != 0) return 41;\n  puts(\"OK\");\n  return 0;\n}\n"
+priv const EMB_UNWIND_FRAME_DRV_C: str = "#include <stdint.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <unistd.h>\nextern void __bloody_export_enter(uint64_t *f, void *owned, uint64_t wm);\nextern void __bloody_export_unwind(void *jp);\nextern void __bloody_export_unwind_frame(void);\nextern int32_t bloody_last_trap_code(void);\nextern int32_t bloody_cdylib_last_trap(void);\nextern void c_uf_set_trap_code(int32_t c);\nextern void c_uf_set_in_trap(uint8_t v);\nextern uint8_t c_uf_get_in_trap(void);\nextern void c_uf_set_jmp(void *p);\nextern void *c_uf_get_jmp(void);\nextern uint64_t c_uf_get_utrap(void);\nstatic int g_calls = 0;\nstatic uint64_t g_seen_utrap = 99;\nstatic int32_t g_seen_tc = 99;\nstatic uint8_t g_seen_in_trap = 99;\nstatic void *g_seen_jmp = (void *)(uintptr_t)1;\n__attribute__((visibility(\"hidden\"))) void bloody_rt_scope_unwind(uint64_t stop_i) {\n  (void)stop_i;\n  g_calls++;\n  g_seen_utrap = c_uf_get_utrap();\n  g_seen_tc = bloody_last_trap_code();\n  g_seen_in_trap = c_uf_get_in_trap();\n  g_seen_jmp = c_uf_get_jmp();\n}\nstatic void reset_obs(void) {\n  g_calls = 0; g_seen_utrap = 99; g_seen_tc = 99;\n  g_seen_in_trap = 99; g_seen_jmp = (void *)(uintptr_t)1;\n}\nint main(void) {\n  alarm(10);\n  uint64_t jp = 0, frame[12] = {0};\n  // 1. Foreign unwind with stale trap code 7 (in_trap = 0): hidden during unwind, restored after.\n  reset_obs();\n  c_uf_set_in_trap(0);\n  c_uf_set_trap_code(7);\n  c_uf_set_jmp(&jp);\n  __bloody_export_enter(frame, NULL, 0);\n  __bloody_export_unwind_frame();\n  if (g_calls != 1) return 11;\n  if (g_seen_utrap != 0 || g_seen_tc != 0) { fprintf(stderr, \"stale utrap=%llu tc=%d\\n\", (unsigned long long)g_seen_utrap, g_seen_tc); return 12; }\n  if (g_seen_in_trap != 1 || g_seen_jmp != NULL) return 13;\n  if (bloody_last_trap_code() != 7 || bloody_cdylib_last_trap() != 1) return 14;\n  if (c_uf_get_utrap() != 0 || c_uf_get_in_trap() != 0) return 15;\n  // 2. Foreign unwind with stale trap code 7 and prior in_trap = 1: restores both.\n  reset_obs();\n  c_uf_set_in_trap(1);\n  c_uf_set_trap_code(7);\n  c_uf_set_jmp(&jp);\n  __bloody_export_enter(frame, NULL, 0);\n  __bloody_export_unwind_frame();\n  if (g_calls != 1 || g_seen_utrap != 0 || g_seen_tc != 0) return 21;\n  if (bloody_last_trap_code() != 7 || c_uf_get_in_trap() != 1) return 22;\n  // 3. Direct trap unwind still publishes trap code 7 into TLS_UNWIND_TRAP_CODE.\n  reset_obs();\n  c_uf_set_in_trap(1);\n  c_uf_set_trap_code(7);\n  c_uf_set_jmp(&jp);\n  __bloody_export_enter(frame, NULL, 0);\n  __bloody_export_unwind(&jp);\n  if (g_calls != 1 || g_seen_utrap != 7 || g_seen_tc != 7) return 31;\n  if (c_uf_get_utrap() != 0 || bloody_last_trap_code() != 7 || c_uf_get_in_trap() != 0) return 32;\n  // 4. Foreign unwind with zero trap code stays zero during and after.\n  reset_obs();\n  c_uf_set_trap_code(0);\n  c_uf_set_jmp(&jp);\n  __bloody_export_enter(frame, NULL, 0);\n  __bloody_export_unwind_frame();\n  if (g_calls != 1 || g_seen_utrap != 0 || g_seen_tc != 0 || bloody_last_trap_code() != 0) return 41;\n  puts(\"OK\");\n  return 0;\n}\n"
 
-/// On Darwin `RtMode.Library`, `@__blood_export_unwind_frame`'s `emb:` branch saves and zeroes
-/// `@__blood_trap_code` across `@__blood_export_unwind` and restores it afterward, so a foreign
+/// On Darwin `RtMode.Library`, `@__bloody_export_unwind_frame`'s `emb:` branch saves and zeroes
+/// `@__bloody_trap_code` across `@__bloody_export_unwind` and restores it afterward, so a foreign
 /// exception thrown after a caught nested `@export` trap does not republish the stale code into
-/// `TLS_UNWIND_TRAP_CODE` while preserving `blood_last_trap_code()` and the ordinary trap path.
-test "Darwin embedded @__blood_export_unwind_frame saves, clears, and restores @__blood_trap_code around @__blood_export_unwind" {
+/// `TLS_UNWIND_TRAP_CODE` while preserving `bloody_last_trap_code()` and the ordinary trap path.
+test "Darwin embedded @__bloody_export_unwind_frame saves, clears, and restores @__bloody_trap_code around @__bloody_export_unwind" {
     let unwind_tc_word = std.rt.TLS_UNWIND_TRAP_CODE / 8u64
     let assert_code = std.rt.TRAP_ASSERTION_FAILED.to_u64()
-    let expected_emb = "emb:\n  %itp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_in_trap)\n  %it_old = load i8, ptr %itp, align 1\n  store i8 1, ptr %itp, align 1\n  %jpa = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  store ptr null, ptr %jpa, align 8\n  %tcp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_trap_code)\n  %tc_old = load i32, ptr %tcp, align 4\n  store i32 0, ptr %tcp, align 4\n  call void @__blood_export_unwind(ptr %jp)\n  store i32 %tc_old, ptr %tcp, align 4\n  store i8 %it_old, ptr %itp, align 1\n  br label %done\n"
+    let expected_emb = "emb:\n  %itp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_in_trap)\n  %it_old = load i8, ptr %itp, align 1\n  store i8 1, ptr %itp, align 1\n  %jpa = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  store ptr null, ptr %jpa, align 8\n  %tcp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_trap_code)\n  %tc_old = load i32, ptr %tcp, align 4\n  store i32 0, ptr %tcp, align 4\n  call void @__bloody_export_unwind(ptr %jp)\n  store i32 %tc_old, ptr %tcp, align 4\n  store i8 %it_old, ptr %itp, align 1\n  br label %done\n"
     for triple in ["aarch64-apple-darwin", "x86_64-apple-darwin"] {
         let ir = unit_rt_ir(RtInput { target: triple.clone(), arena_capacity_bytes: 65536, unchecked_bounds: false, apple_objc: true, mode: RtMode.Library })?
-        let frame = ltf_extract_fn(ir, "define hidden void @__blood_export_unwind_frame(")
-        assert frame.contains("marked:\n  call void @__blood_export_unwind_marked()\n  br label %done\n")
+        let frame = ltf_extract_fn(ir, "define hidden void @__bloody_export_unwind_frame(")
+        assert frame.contains("marked:\n  call void @__bloody_export_unwind_marked()\n  br label %done\n")
         assert frame.contains(expected_emb)
-        let marked = ltf_extract_fn(ir, "define internal void @__blood_export_unwind_marked(")
-        assert marked != "" && !marked.contains("@__blood_trap_code")
-        let uw = ltf_extract_fn(ir, "define hidden void @__blood_export_unwind(")
-        assert uw.contains("  %utc_p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_trap_code)\n  %utc_raw = load i32, ptr %utc_p, align 4\n")
+        let marked = ltf_extract_fn(ir, "define internal void @__bloody_export_unwind_marked(")
+        assert marked != "" && !marked.contains("@__bloody_trap_code")
+        let uw = ltf_extract_fn(ir, "define hidden void @__bloody_export_unwind(")
+        assert uw.contains("  %utc_p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_trap_code)\n  %utc_raw = load i32, ptr %utc_p, align 4\n")
         assert uw.contains("getelementptr inbounds [64 x i64], ptr %mdp, i64 0, i64 $unwind_tc_word\n  store i64 %utc_64, ptr %utc_w, align 8\n")
         assert uw.contains("clear_unwind:\n") && !uw.contains("store i32 0")
-        let trap_fn = ltf_extract_fn(ir, "define private void @__blood_trap_assertion_failed_impl(")
-        assert trap_fn.contains("call void @__blood_trap_common_lib(ptr %site, ptr nonnull @.trap_str_$assert_code, i32 $assert_code, i1 %fatal, i64 %fpi)\n")
-        let common_fn = ltf_extract_fn(ir, "define private void @__blood_trap_common_lib(")
+        let trap_fn = ltf_extract_fn(ir, "define private void @__bloody_trap_assertion_failed_impl(")
+        assert trap_fn.contains("call void @__bloody_trap_common_lib(ptr %site, ptr nonnull @.trap_str_$assert_code, i32 $assert_code, i1 %fatal, i64 %fpi)\n")
+        let common_fn = ltf_extract_fn(ir, "define private void @__bloody_trap_common_lib(")
         assert common_fn.contains("store i32 %code, ptr %tcpl, align 4\n")
-        assert common_fn.contains("call void @__blood_export_unwind(ptr %jp)\ncall void @_longjmp(ptr %jp, i32 1)\n")
+        assert common_fn.contains("call void @__bloody_export_unwind(ptr %jp)\ncall void @_longjmp(ptr %jp, i32 1)\n")
 
         let host_ir = unit_rt_ir(RtInput { target: triple.clone(), arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.HostExport })?
-        let host_frame = ltf_extract_fn(host_ir, "define void @__blood_export_unwind_frame(")
-        assert host_frame != "" && !host_frame.contains("@__blood_trap_code") && !host_frame.contains("emb:\n")
+        let host_frame = ltf_extract_fn(host_ir, "define void @__bloody_export_unwind_frame(")
+        assert host_frame != "" && !host_frame.contains("@__bloody_trap_code") && !host_frame.contains("emb:\n")
 
         let prog_ir = unit_rt_ir(RtInput { target: triple.clone(), arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Program })?
-        assert !prog_ir.contains("@__blood_export_unwind_frame") && !prog_ir.contains("@__blood_trap_code")
+        assert !prog_ir.contains("@__bloody_export_unwind_frame") && !prog_ir.contains("@__bloody_trap_code")
 
         if std.os.linux() {
             provide { std.os.Libc } {
@@ -561,32 +561,32 @@ test "Darwin embedded @__blood_export_unwind_frame saves, clears, and restores @
         }
     }
     let linux_ir = unit_rt_ir(RtInput { target: "x86_64-unknown-linux-gnu", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
-    assert !linux_ir.contains("@__blood_export_unwind_frame")
+    assert !linux_ir.contains("@__bloody_export_unwind_frame")
 }
 
 /// Live end-to-end check on x86_64 Linux linking the verbatim `x86_64-apple-darwin`
-/// `@__blood_export_unwind_frame` body (pure target-independent TLS/call IR) against the embedded
-/// runtime: a stale `@__blood_trap_code` is masked to 0 in `TLS_UNWIND_TRAP_CODE` during
-/// `@__blood_export_unwind_frame` and restored afterward, while a direct `@__blood_export_unwind`
+/// `@__bloody_export_unwind_frame` body (pure target-independent TLS/call IR) against the embedded
+/// runtime: a stale `@__bloody_trap_code` is masked to 0 in `TLS_UNWIND_TRAP_CODE` during
+/// `@__bloody_export_unwind_frame` and restored afterward, while a direct `@__bloody_export_unwind`
 /// call still publishes it.
-test "Darwin embedded @__blood_export_unwind_frame hides stale @__blood_trap_code during unwind and restores it on return, live under clang" {
+test "Darwin embedded @__bloody_export_unwind_frame hides stale @__bloody_trap_code during unwind and restores it on return, live under clang" {
     if !std.os.linux() || !(std.os.host_cpu() is std.os.CpuArch.X86_64) { return }
     let darwin_ir = unit_rt_ir(RtInput { target: "x86_64-apple-darwin", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
-    let frame_ir = ltf_extract_fn(darwin_ir, "define hidden void @__blood_export_unwind_frame(")
+    let frame_ir = ltf_extract_fn(darwin_ir, "define hidden void @__bloody_export_unwind_frame(")
     assert frame_ir != ""
     let rt_ir = unit_rt_ir(RtInput { target: "x86_64-unknown-linux-gnu", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
     let utrap_off = std.rt.TLS_UNWIND_TRAP_CODE
-    let shim = "\ndefine internal void @__blood_export_unwind_marked() cold noinline nounwind #0 { ret void }\n"
+    let shim = "\ndefine internal void @__bloody_export_unwind_marked() cold noinline nounwind #0 { ret void }\n"
     shim.push(frame_ir)
-    shim.push("define void @c_uf_set_trap_code(i32 %c) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_trap_code)\n store i32 %c, ptr %p, align 4\n ret void }\n")
-    shim.push("define void @c_uf_set_in_trap(i8 %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_in_trap)\n store i8 %v, ptr %p, align 1\n ret void }\n")
-    shim.push("define i8 @c_uf_get_in_trap() nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_in_trap)\n %v = load i8, ptr %p, align 1\n ret i8 %v }\n")
-    shim.push("define void @c_uf_set_jmp(ptr %p) nounwind { %a = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n store ptr %p, ptr %a, align 8\n ret void }\n")
-    shim.push("define ptr @c_uf_get_jmp() nounwind { %a = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n %v = load ptr, ptr %a, align 8\n ret ptr %v }\n")
-    shim.push("define i64 @c_uf_get_utrap() nounwind { %t = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n %p = getelementptr inbounds i8, ptr %t, i64 $utrap_off\n %v = load i64, ptr %p, align 8\n ret i64 %v }\n")
+    shim.push("define void @c_uf_set_trap_code(i32 %c) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_trap_code)\n store i32 %c, ptr %p, align 4\n ret void }\n")
+    shim.push("define void @c_uf_set_in_trap(i8 %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_in_trap)\n store i8 %v, ptr %p, align 1\n ret void }\n")
+    shim.push("define i8 @c_uf_get_in_trap() nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_in_trap)\n %v = load i8, ptr %p, align 1\n ret i8 %v }\n")
+    shim.push("define void @c_uf_set_jmp(ptr %p) nounwind { %a = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n store ptr %p, ptr %a, align 8\n ret void }\n")
+    shim.push("define ptr @c_uf_get_jmp() nounwind { %a = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n %v = load ptr, ptr %a, align 8\n ret ptr %v }\n")
+    shim.push("define i64 @c_uf_get_utrap() nounwind { %t = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n %p = getelementptr inbounds i8, ptr %t, i64 $utrap_off\n %v = load i64, ptr %p, align 8\n ret i64 %v }\n")
     provide { std.os.Libc } {
         let cc = ir_judge_cc(); assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-emb-unwind-frame")?
+        let dir = std.os.temp_dir("/tmp", "bdc-emb-unwind-frame")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/rt.ll", "${rt_ir}${shim}")?
         shard_test_write("$dir/main.c", EMB_UNWIND_FRAME_DRV_C)?
@@ -611,38 +611,38 @@ test "Darwin embedded @__blood_export_unwind_frame hides stale @__blood_trap_cod
     }
 }
 
-/// Live check on x86_64 Linux: `@__blood_trap_guard_reset` leaves the active trap record alone
-/// while `@__blood_in_trap != 0`, so a drop re-entering an `@export` during unwind cannot clobber
+/// Live check on x86_64 Linux: `@__bloody_trap_guard_reset` leaves the active trap record alone
+/// while `@__bloody_in_trap != 0`, so a drop re-entering an `@export` during unwind cannot clobber
 /// the outer trap code or message, and clears only once idle.
-priv const TGR_RESET_DRV_C: str = "#include <stdint.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <string.h>\n#include <unistd.h>\nextern void __blood_export_enter(uint64_t *f, void *owned, uint64_t wm);\nextern void __blood_export_leave(uint64_t *f);\nextern void __blood_export_unwind(void *jp);\nextern int32_t blood_last_trap_code(void);\nextern const char *blood_last_trap_msg(void);\nextern int32_t blood_cdylib_last_trap(void);\nextern void *c_tgr_err_ptr(void);\nextern void c_tgr_set_err_byte(uint8_t b);\nextern void c_tgr_set_trap_code(int32_t c);\nextern void c_tgr_set_in_trap(uint8_t v);\nextern uint8_t c_tgr_get_in_trap(void);\nextern void c_tgr_set_jmp(void *p);\nextern void *c_tgr_get_jmp(void);\nextern void c_tgr_reset(void);\nstatic int g_unwind_calls = 0;\nstatic int g_bad = 0;\nstatic uint64_t inner_f[12] = {0};\nstatic uint64_t inner_jp = 0;\n__attribute__((visibility(\"hidden\"))) void blood_rt_scope_unwind(uint64_t stop_i) {\n  (void)stop_i;\n  g_unwind_calls++;\n  if (c_tgr_get_jmp() != NULL) g_bad |= 1;\n  void *saved_jmp = c_tgr_get_jmp();\n  c_tgr_set_jmp(&inner_jp);\n  c_tgr_reset();\n  __blood_export_enter(inner_f, NULL, 0);\n  __blood_export_leave(inner_f);\n  c_tgr_set_jmp(saved_jmp);\n  c_tgr_reset();\n  if (c_tgr_get_in_trap() != 1) g_bad |= 2;\n  if (blood_last_trap_code() != 18) g_bad |= 4;\n  if (blood_cdylib_last_trap() != 1) g_bad |= 8;\n  if (strcmp(blood_last_trap_msg(), \"outer boom\") != 0) g_bad |= 16;\n}\nint main(void) {\n  alarm(10);\n  uint64_t frame[12] = {0};\n  uint64_t jp = 0;\n  c_tgr_set_trap_code(18);\n  strcpy((char *)c_tgr_err_ptr(), \"outer boom\");\n  c_tgr_set_in_trap(1);\n  c_tgr_reset();\n  if (blood_last_trap_code() != 18 || blood_cdylib_last_trap() != 1 || strcmp(blood_last_trap_msg(), \"outer boom\") != 0) return 11;\n  c_tgr_set_jmp(&jp);\n  __blood_export_enter(frame, NULL, 0);\n  c_tgr_set_jmp(NULL);\n  __blood_export_unwind(&jp);\n  if (g_bad != 0) return 20 + g_bad;\n  if (g_unwind_calls != 1) return 12;\n  if (c_tgr_get_in_trap() != 0) return 13;\n  if (blood_last_trap_code() != 18 || blood_cdylib_last_trap() != 1 || strcmp(blood_last_trap_msg(), \"outer boom\") != 0) return 14;\n  c_tgr_reset();\n  if (blood_last_trap_code() != 0 || blood_cdylib_last_trap() != 0 || blood_last_trap_msg()[0] != '\\0') return 15;\n  c_tgr_set_trap_code(0);\n  c_tgr_set_in_trap(0);\n  c_tgr_set_err_byte('S');\n  if (blood_last_trap_code() != 0) return 16;\n  c_tgr_reset();\n  if (blood_last_trap_code() != 0) return 17;\n  if (blood_last_trap_msg()[0] != 'S') return 18;\n  puts(\"OK\");\n  return 0;\n}\n"
+priv const TGR_RESET_DRV_C: str = "#include <stdint.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <string.h>\n#include <unistd.h>\nextern void __bloody_export_enter(uint64_t *f, void *owned, uint64_t wm);\nextern void __bloody_export_leave(uint64_t *f);\nextern void __bloody_export_unwind(void *jp);\nextern int32_t bloody_last_trap_code(void);\nextern const char *bloody_last_trap_msg(void);\nextern int32_t bloody_cdylib_last_trap(void);\nextern void *c_tgr_err_ptr(void);\nextern void c_tgr_set_err_byte(uint8_t b);\nextern void c_tgr_set_trap_code(int32_t c);\nextern void c_tgr_set_in_trap(uint8_t v);\nextern uint8_t c_tgr_get_in_trap(void);\nextern void c_tgr_set_jmp(void *p);\nextern void *c_tgr_get_jmp(void);\nextern void c_tgr_reset(void);\nstatic int g_unwind_calls = 0;\nstatic int g_bad = 0;\nstatic uint64_t inner_f[12] = {0};\nstatic uint64_t inner_jp = 0;\n__attribute__((visibility(\"hidden\"))) void bloody_rt_scope_unwind(uint64_t stop_i) {\n  (void)stop_i;\n  g_unwind_calls++;\n  if (c_tgr_get_jmp() != NULL) g_bad |= 1;\n  void *saved_jmp = c_tgr_get_jmp();\n  c_tgr_set_jmp(&inner_jp);\n  c_tgr_reset();\n  __bloody_export_enter(inner_f, NULL, 0);\n  __bloody_export_leave(inner_f);\n  c_tgr_set_jmp(saved_jmp);\n  c_tgr_reset();\n  if (c_tgr_get_in_trap() != 1) g_bad |= 2;\n  if (bloody_last_trap_code() != 18) g_bad |= 4;\n  if (bloody_cdylib_last_trap() != 1) g_bad |= 8;\n  if (strcmp(bloody_last_trap_msg(), \"outer boom\") != 0) g_bad |= 16;\n}\nint main(void) {\n  alarm(10);\n  uint64_t frame[12] = {0};\n  uint64_t jp = 0;\n  c_tgr_set_trap_code(18);\n  strcpy((char *)c_tgr_err_ptr(), \"outer boom\");\n  c_tgr_set_in_trap(1);\n  c_tgr_reset();\n  if (bloody_last_trap_code() != 18 || bloody_cdylib_last_trap() != 1 || strcmp(bloody_last_trap_msg(), \"outer boom\") != 0) return 11;\n  c_tgr_set_jmp(&jp);\n  __bloody_export_enter(frame, NULL, 0);\n  c_tgr_set_jmp(NULL);\n  __bloody_export_unwind(&jp);\n  if (g_bad != 0) return 20 + g_bad;\n  if (g_unwind_calls != 1) return 12;\n  if (c_tgr_get_in_trap() != 0) return 13;\n  if (bloody_last_trap_code() != 18 || bloody_cdylib_last_trap() != 1 || strcmp(bloody_last_trap_msg(), \"outer boom\") != 0) return 14;\n  c_tgr_reset();\n  if (bloody_last_trap_code() != 0 || bloody_cdylib_last_trap() != 0 || bloody_last_trap_msg()[0] != '\\0') return 15;\n  c_tgr_set_trap_code(0);\n  c_tgr_set_in_trap(0);\n  c_tgr_set_err_byte('S');\n  if (bloody_last_trap_code() != 0) return 16;\n  c_tgr_reset();\n  if (bloody_last_trap_code() != 0) return 17;\n  if (bloody_last_trap_msg()[0] != 'S') return 18;\n  puts(\"OK\");\n  return 0;\n}\n"
 
-test "@__blood_trap_guard_reset preserves active trap record while unwinding" {
+test "@__bloody_trap_guard_reset preserves active trap record while unwinding" {
     let ir = unit_rt_ir(RtInput { target: "x86_64-unknown-linux-gnu", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
-    let guard = ltf_extract_fn(ir, "define hidden void @__blood_trap_guard_reset(")
+    let guard = ltf_extract_fn(ir, "define hidden void @__bloody_trap_guard_reset(")
     assert guard.contains("br i1 %has, label %check_in_trap, label %done, !prof !{!\"branch_weights\", i32 1, i32 10000}\n")
-    assert guard.contains("@__blood_in_trap")
+    assert guard.contains("@__bloody_in_trap")
     assert guard.contains("br i1 %in_unwind, label %done, label %clear")
-    assert std.text.count(ir, "@__blood_in_trap =") == 1
+    assert std.text.count(ir, "@__bloody_in_trap =") == 1
 
     let fresh = ""
     write_trap_guard_reset(mut fresh, "internal ")
-    assert std.text.count(fresh, "@__blood_in_trap =") == 1
+    assert std.text.count(fresh, "@__bloody_in_trap =") == 1
     ensure_in_trap_global(mut fresh)
-    assert std.text.count(fresh, "@__blood_in_trap =") == 1
+    assert std.text.count(fresh, "@__bloody_in_trap =") == 1
 
     if !std.os.linux() || !(std.os.host_cpu() is std.os.CpuArch.X86_64) { return }
     let shim = "\n"
-    shim.push("define void @c_tgr_set_err_byte(i8 %b) nounwind { %ep = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_err)\n store i8 %b, ptr %ep, align 1\n ret void }\n")
-    shim.push("define ptr @c_tgr_err_ptr() nounwind { %ep = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_err)\n ret ptr %ep }\n")
-    shim.push("define void @c_tgr_set_trap_code(i32 %c) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_trap_code)\n store i32 %c, ptr %p, align 4\n ret void }\n")
-    shim.push("define void @c_tgr_set_in_trap(i8 %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_in_trap)\n store i8 %v, ptr %p, align 1\n ret void }\n")
-    shim.push("define i8 @c_tgr_get_in_trap() nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_in_trap)\n %v = load i8, ptr %p, align 1\n ret i8 %v }\n")
-    shim.push("define void @c_tgr_set_jmp(ptr %p) nounwind { %a = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n store ptr %p, ptr %a, align 8\n ret void }\n")
-    shim.push("define ptr @c_tgr_get_jmp() nounwind { %a = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n %v = load ptr, ptr %a, align 8\n ret ptr %v }\n")
-    shim.push("define void @c_tgr_reset() nounwind { call void @__blood_trap_guard_reset()\n ret void }\n")
+    shim.push("define void @c_tgr_set_err_byte(i8 %b) nounwind { %ep = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_err)\n store i8 %b, ptr %ep, align 1\n ret void }\n")
+    shim.push("define ptr @c_tgr_err_ptr() nounwind { %ep = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_err)\n ret ptr %ep }\n")
+    shim.push("define void @c_tgr_set_trap_code(i32 %c) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_trap_code)\n store i32 %c, ptr %p, align 4\n ret void }\n")
+    shim.push("define void @c_tgr_set_in_trap(i8 %v) nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_in_trap)\n store i8 %v, ptr %p, align 1\n ret void }\n")
+    shim.push("define i8 @c_tgr_get_in_trap() nounwind { %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_in_trap)\n %v = load i8, ptr %p, align 1\n ret i8 %v }\n")
+    shim.push("define void @c_tgr_set_jmp(ptr %p) nounwind { %a = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n store ptr %p, ptr %a, align 8\n ret void }\n")
+    shim.push("define ptr @c_tgr_get_jmp() nounwind { %a = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n %v = load ptr, ptr %a, align 8\n ret ptr %v }\n")
+    shim.push("define void @c_tgr_reset() nounwind { call void @__bloody_trap_guard_reset()\n ret void }\n")
     provide { std.os.Libc } {
         let cc = ir_judge_cc(); assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-tgr-preserve")?
+        let dir = std.os.temp_dir("/tmp", "bdc-tgr-preserve")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/rt.ll", "${ir}${shim}")?
         shard_test_write("$dir/main.c", TGR_RESET_DRV_C)?
@@ -669,39 +669,39 @@ test "@__blood_trap_guard_reset preserves active trap record while unwinding" {
 
 /// Counts `buf_flush` runs and the `TLS_BUF_EXT` each one still sees: a hook that runs after Darwin
 /// freed the thread-locals would see 0.
-priv const TLV_EXIT_DRV_C: str = "#include <pthread.h>\n#include <stdatomic.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <unistd.h>\nextern int32_t blood_thread_enter(void);\nextern void blood_thread_leave(void);\nextern void c_store_buf_ext(uint64_t);\nextern uint64_t c_get_buf_ext(void);\nstatic atomic_int g_flushes;\nstatic atomic_ullong g_seen;\nstatic pthread_key_t g_late;\nvoid c_on_buf_flush(void) {\n  atomic_fetch_add(&g_flushes, 1);\n  atomic_fetch_add(&g_seen, c_get_buf_ext());\n  c_store_buf_ext(0x4000);\n  c_store_buf_ext(0);\n}\nstatic void *t_warm(void *arg) {\n  (void)arg;\n  for (int i = 0; i < 1000; i++) c_store_buf_ext(0x10);\n  return NULL;\n}\nstatic void *t_leave(void *arg) {\n  (void)arg;\n  c_store_buf_ext(0x10);\n  blood_thread_leave();\n  c_store_buf_ext(0x20);\n  return NULL;\n}\nstatic void late_dtor(void *arg) { (void)arg; c_store_buf_ext(0x40); }\nstatic void *t_late(void *arg) {\n  (void)arg;\n  c_store_buf_ext(0x10);\n  pthread_setspecific(g_late, (void *)1);\n  return NULL;\n}\nextern void _tlv_atexit(void (*)(void *), void *);\nstatic void *t_reenter(void *arg) {\n  (void)arg;\n  _tlv_atexit(late_dtor, NULL);\n  c_store_buf_ext(0x10);\n  return NULL;\n}\nstatic int run(void *(*fn)(void *), int n, int flushes, uint64_t seen) {\n  pthread_t th[32];\n  atomic_store(&g_flushes, 0);\n  atomic_store(&g_seen, 0);\n  for (int i = 0; i < n; i++) if (pthread_create(&th[i], NULL, fn, NULL) != 0) abort();\n  for (int i = 0; i < n; i++) pthread_join(th[i], NULL);\n  printf(\"flushes=%d seen=%llu\\n\", atomic_load(&g_flushes), atomic_load(&g_seen));\n  return atomic_load(&g_flushes) == flushes && atomic_load(&g_seen) == seen;\n}\nstatic void at_exit(void) { if (atomic_load(&g_flushes) != 0 || c_get_buf_ext() != 0x80) _exit(15); }\nint main(void) {\n  if (pthread_key_create(&g_late, late_dtor) != 0) return 10;\n  if (!run(t_warm, 1, 1, 0x10)) return 11;\n  if (!run(t_warm, 32, 32, 0x200)) return 12;\n  if (!run(t_leave, 1, 2, 0x30)) return 13;\n  if (!run(t_late, 1, 2, 0x50)) return 14;\n  if (!run(t_reenter, 1, 2, 0x50)) return 17;\n  atomic_store(&g_flushes, 0);\n  if (atexit(at_exit) != 0 || blood_thread_enter() != 0) return 16;\n  c_store_buf_ext(0x80);\n  puts(\"OK\");\n  return 0;\n}\n";
+priv const TLV_EXIT_DRV_C: str = "#include <pthread.h>\n#include <stdatomic.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <unistd.h>\nextern int32_t bloody_thread_enter(void);\nextern void bloody_thread_leave(void);\nextern void c_store_buf_ext(uint64_t);\nextern uint64_t c_get_buf_ext(void);\nstatic atomic_int g_flushes;\nstatic atomic_ullong g_seen;\nstatic pthread_key_t g_late;\nvoid c_on_buf_flush(void) {\n  atomic_fetch_add(&g_flushes, 1);\n  atomic_fetch_add(&g_seen, c_get_buf_ext());\n  c_store_buf_ext(0x4000);\n  c_store_buf_ext(0);\n}\nstatic void *t_warm(void *arg) {\n  (void)arg;\n  for (int i = 0; i < 1000; i++) c_store_buf_ext(0x10);\n  return NULL;\n}\nstatic void *t_leave(void *arg) {\n  (void)arg;\n  c_store_buf_ext(0x10);\n  bloody_thread_leave();\n  c_store_buf_ext(0x20);\n  return NULL;\n}\nstatic void late_dtor(void *arg) { (void)arg; c_store_buf_ext(0x40); }\nstatic void *t_late(void *arg) {\n  (void)arg;\n  c_store_buf_ext(0x10);\n  pthread_setspecific(g_late, (void *)1);\n  return NULL;\n}\nextern void _tlv_atexit(void (*)(void *), void *);\nstatic void *t_reenter(void *arg) {\n  (void)arg;\n  _tlv_atexit(late_dtor, NULL);\n  c_store_buf_ext(0x10);\n  return NULL;\n}\nstatic int run(void *(*fn)(void *), int n, int flushes, uint64_t seen) {\n  pthread_t th[32];\n  atomic_store(&g_flushes, 0);\n  atomic_store(&g_seen, 0);\n  for (int i = 0; i < n; i++) if (pthread_create(&th[i], NULL, fn, NULL) != 0) abort();\n  for (int i = 0; i < n; i++) pthread_join(th[i], NULL);\n  printf(\"flushes=%d seen=%llu\\n\", atomic_load(&g_flushes), atomic_load(&g_seen));\n  return atomic_load(&g_flushes) == flushes && atomic_load(&g_seen) == seen;\n}\nstatic void at_exit(void) { if (atomic_load(&g_flushes) != 0 || c_get_buf_ext() != 0x80) _exit(15); }\nint main(void) {\n  if (pthread_key_create(&g_late, late_dtor) != 0) return 10;\n  if (!run(t_warm, 1, 1, 0x10)) return 11;\n  if (!run(t_warm, 32, 32, 0x200)) return 12;\n  if (!run(t_leave, 1, 2, 0x30)) return 13;\n  if (!run(t_late, 1, 2, 0x50)) return 14;\n  if (!run(t_reenter, 1, 2, 0x50)) return 17;\n  atomic_store(&g_flushes, 0);\n  if (atexit(at_exit) != 0 || bloody_thread_enter() != 0) return 16;\n  c_store_buf_ext(0x80);\n  puts(\"OK\");\n  return 0;\n}\n";
 
 /// Darwin registers the foreign-thread exit hook with `_tlv_atexit`, once for each thread, so it runs
 /// while the thread-locals are still alive (#1109). Driven live on macOS: warm, concurrent, explicit
-/// `blood_thread_leave`, exit hooks that call back in after ours, and the main thread's `exit()`.
+/// `bloody_thread_leave`, exit hooks that call back in after ours, and the main thread's `exit()`.
 test "Darwin embedded thread-exit hook runs before the thread-locals are freed, live under clang" {
     for triple in ["aarch64-apple-darwin", "x86_64-apple-darwin"] {
         let ir = unit_rt_ir(RtInput { target: triple.clone(), arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
-        assert std.text.count(ir, "call void @_tlv_atexit(ptr @__blood_arena_thread_dtor, ptr null)") == 1
-        assert !ir.contains("@pthread_key_create") && !ir.contains("@pthread_setspecific") && !ir.contains("@__blood_arena_key")
+        assert std.text.count(ir, "call void @_tlv_atexit(ptr @__bloody_arena_thread_dtor, ptr null)") == 1
+        assert !ir.contains("@pthread_key_create") && !ir.contains("@pthread_setspecific") && !ir.contains("@__bloody_arena_key")
     }
     let linux_ir = unit_rt_ir(RtInput { target: "x86_64-unknown-linux-gnu", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
-    assert linux_ir.contains("call i32 @pthread_key_create(ptr @__blood_arena_key, ptr @__blood_arena_thread_dtor)")
-    assert !linux_ir.contains("_tlv_atexit") && !linux_ir.contains("@__blood_arena_attached")
+    assert linux_ir.contains("call i32 @pthread_key_create(ptr @__bloody_arena_key, ptr @__bloody_arena_thread_dtor)")
+    assert !linux_ir.contains("_tlv_atexit") && !linux_ir.contains("@__bloody_arena_attached")
 
     if std.os.target_os() != 1u8 { return }
     let target = if std.os.host_cpu() is std.os.CpuArch.X86_64 { LlvmTarget.X86_64MacOs } else { LlvmTarget.Aarch64MacOs }
     let mod_ir = "source_filename = \"embed_tlv_exit\"\n"
-    mod_ir.push("@__blood_arena_base = hidden thread_local global ptr null, align 8\n@__blood_arena_wm = hidden thread_local global i64 0, align 8\n")
-    mod_ir.push("@__blood_trap_code = hidden thread_local global i32 0, align 4\n@__blood_export_err = hidden thread_local global [1024 x i8] zeroinitializer, align 16\n")
+    mod_ir.push("@__bloody_arena_base = hidden thread_local global ptr null, align 8\n@__bloody_arena_wm = hidden thread_local global i64 0, align 8\n")
+    mod_ir.push("@__bloody_trap_code = hidden thread_local global i32 0, align 4\n@__bloody_export_err = hidden thread_local global [1024 x i8] zeroinitializer, align 16\n")
     mod_ir.push("@c_buf_ext = internal thread_local global i64 0, align 8\n")
     mod_ir.push("declare ptr @llvm.threadlocal.address.p0(ptr)\ndeclare void @free(ptr)\ndeclare void @c_on_buf_flush()\n")
     mod_ir.push("define hidden fastcc i8 @b2_test_buf_flush() #0 {\nentry:\n  call void @c_on_buf_flush()\n  ret i8 0\n}\n")
     write_arena_scratch_reset(mut mod_ir, "hidden ", Option<UnitSym>.None)
     write_arena_foreign_exit(mut mod_ir, "hidden ", 8, target, Option<UnitSym>.Some(unit_sym("@b2_test_buf_flush")?))
     write_cdylib_embed_runtime(mut mod_ir, "hidden ", target)
-    mod_ir.push("define void @c_store_buf_ext(i64 %v) #0 {\nentry:\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @c_buf_ext)\n  store i64 %v, ptr %p, align 8\n  %nz = icmp ne i64 %v, 0\n  br i1 %nz, label %attach, label %done\nattach:\n  call void @__blood_arena_thread_attach()\n  br label %done\ndone:\n  ret void\n}\n")
+    mod_ir.push("define void @c_store_buf_ext(i64 %v) #0 {\nentry:\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @c_buf_ext)\n  store i64 %v, ptr %p, align 8\n  %nz = icmp ne i64 %v, 0\n  br i1 %nz, label %attach, label %done\nattach:\n  call void @__bloody_arena_thread_attach()\n  br label %done\ndone:\n  ret void\n}\n")
     mod_ir.push("define i64 @c_get_buf_ext() #0 {\nentry:\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @c_buf_ext)\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\n")
     mod_ir.push(UNIT_ATTRS)
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
         assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-embed-tlv-exit")?
+        let dir = std.os.temp_dir("/tmp", "bdc-embed-tlv-exit")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/mod.ll", mod_ir)?
         shard_test_write("$dir/main.c", TLV_EXIT_DRV_C)?
@@ -896,13 +896,13 @@ test "cdylib trap-free pure-leaf @export elides setjmp only when wrapper and tra
 
     for tgt in [LlvmTarget.X86_64Linux, LlvmTarget.Aarch64MacOs, LlvmTarget.X86_64Windows, LlvmTarget.Aarch64Windows] {
         let (ws, sites) = tf_emit_lib(m, f_safe, [], tgt, "tf_safe", StepCount.Off, false)?
-        assert !ws.contains("setjmp") && !ws.contains("@__blood_export_jmp") && std.text.count(ws, "call void @__blood_trap_guard_reset()") == 1
-        assert sites.len() == 1 && sites[0].key == "@__blood_trap_guard_reset"
+        assert !ws.contains("setjmp") && !ws.contains("@__bloody_export_jmp") && std.text.count(ws, "call void @__bloody_trap_guard_reset()") == 1
+        assert sites.len() == 1 && sites[0].key == "@__bloody_trap_guard_reset"
     }
     let (w_hs, _) = tf_emit_lib(m, f_call_h, [UnitLeaf { sym: "@h_safe", function: h_safe.clone() }], LlvmTarget.X86_64Linux, "tf_call_h", StepCount.Off, false)?
-    assert !w_hs.contains("setjmp") && std.text.count(w_hs, "call void @__blood_trap_guard_reset()") == 1
+    assert !w_hs.contains("setjmp") && std.text.count(w_hs, "call void @__bloody_trap_guard_reset()") == 1
     let (w_dm, _) = tf_emit_lib(m, f_diamond, [], LlvmTarget.X86_64Linux, "tf_diamond", StepCount.Off, false)?
-    assert !w_dm.contains("setjmp") && std.text.count(w_dm, "call void @__blood_trap_guard_reset()") == 1
+    assert !w_dm.contains("setjmp") && std.text.count(w_dm, "call void @__bloody_trap_guard_reset()") == 1
 
     // Plain `@repr(C)` struct by value (`move`) elides; borrowed (`StructPtr`, non-null check) and
     // struct by value with a `bool` field (tag check) retain `setjmp`.
@@ -931,7 +931,7 @@ test "cdylib trap-free pure-leaf @export elides setjmp only when wrapper and tra
     )
     f_struct_bool.export_name = Option.Some("tf_s_bool")
     let (w_sb, _) = tf_emit_lib(m, f_struct_bool, [], LlvmTarget.X86_64Linux, "tf_s_bool", StepCount.Off, false)?
-    assert w_sb.contains("setjmp") && w_sb.contains("@__blood_export_jmp")
+    assert w_sb.contains("setjmp") && w_sb.contains("@__bloody_export_jmp")
     let (w_sb_strip, _) = tf_emit_lib(m, f_struct_bool, [], LlvmTarget.X86_64Linux, "tf_s_bool", StepCount.Off, true)?
     assert w_sb_strip.contains("setjmp")
 
@@ -1066,7 +1066,7 @@ test "cdylib trap-free pure-leaf @export elides setjmp only when wrapper and tra
     let f_stripped = f_safe.clone()
     f_stripped.counted = Option.None
     let (w_strp, _) = tf_emit_lib(m, f_stripped, [], LlvmTarget.X86_64Linux, "tf_strp", StepCount.Off, false)?
-    assert !w_strp.contains("setjmp") && std.text.count(w_strp, "call void @__blood_trap_guard_reset()") == 1
+    assert !w_strp.contains("setjmp") && std.text.count(w_strp, "call void @__bloody_trap_guard_reset()") == 1
     let f_stub = tf_u64_fn(0, [], "tf_stub")
     f_stub.counted = Option.None
     f_stub.blocks = []
@@ -1074,7 +1074,7 @@ test "cdylib trap-free pure-leaf @export elides setjmp only when wrapper and tra
     assert w_stub.contains("setjmp")
     let (w_step, _) = tf_emit_lib(m, f_safe, [], LlvmTarget.X86_64Linux, "tf_step", StepCount.Shared, false)?
     assert w_step.contains("setjmp")
-    let (w_int, _) = tf_emit_lib(m, f_safe, [], LlvmTarget.X86_64Linux, "blood_restore_abnormal_exit", StepCount.Off, false)?
+    let (w_int, _) = tf_emit_lib(m, f_safe, [], LlvmTarget.X86_64Linux, "bloody_restore_abnormal_exit", StepCount.Off, false)?
     assert w_int.contains("setjmp")
 }
 
@@ -1175,8 +1175,8 @@ test "@export nullable StructPtr and in-memory sret StructVal verify under clang
     assert w_plain.contains("%pn0 = icmp eq ptr %p0, null")
     assert w_plain.contains("br i1 %pn0, label %pdone0, label %psome0\npsome0:\n")
     assert w_plain.contains("pdone0:\n")
-    assert !w_plain.contains("setjmp") && !w_plain.contains("@__blood_export_jmp")
-    assert w_plain.contains("call void @__blood_trap_guard_reset()")
+    assert !w_plain.contains("setjmp") && !w_plain.contains("@__bloody_export_jmp")
+    assert w_plain.contains("call void @__bloody_trap_guard_reset()")
     assert w_plain.contains("@impl_tf_opt_plain(")
 
     // Tagged nullable StructPtr (payload-bearing tagged enum): tag checks keep setjmp.
@@ -1193,8 +1193,8 @@ test "@export nullable StructPtr and in-memory sret StructVal verify under clang
     assert plan_tag.params[0] is ExportParam.StructPtr { def: 1u32, writable: false, nullable: true, tag: Option.Some(_) }
     let (w_tag, ir_tag) = tf_wrap_ir_at(m_tag, f_tag, LlvmTarget.X86_64Linux, "tf_opt_tagged", RtMode.Library, StepCount.Off, [], false)?
     assert w_tag.contains("br i1 %pn0, label %pdone0, label %psome0\npsome0:\n")
-    assert w_tag.contains("setjmp") && w_tag.contains("@__blood_export_jmp") && w_tag.contains("trap_exit:")
-    assert w_tag.contains("call void @__blood_trap_assertion_failed(")
+    assert w_tag.contains("setjmp") && w_tag.contains("@__bloody_export_jmp") && w_tag.contains("trap_exit:")
+    assert w_tag.contains("call void @__bloody_trap_assertion_failed(")
 
     // In-memory sret StructVal (>16 B): void wrapper with sret pointer, trap-free leaf.
     let m_sret = tf_sret_module()
@@ -1219,8 +1219,8 @@ test "@export nullable StructPtr and in-memory sret StructVal verify under clang
     assert sret_header.contains("void @tf_sret(") && sret_header.contains(" sret(") && sret_header.contains("%sret")
     assert sret_body.contains("call fastcc void @impl_tf_sret(") && sret_body.contains(" sret(") && sret_body.contains("%sret")
     assert ir_sret.contains("declare fastcc void @impl_tf_sret(ptr noalias nonnull sret(")
-    assert !w_sret.contains("setjmp") && !w_sret.contains("@__blood_export_jmp")
-    assert w_sret.contains("call void @__blood_trap_guard_reset()")
+    assert !w_sret.contains("setjmp") && !w_sret.contains("@__bloody_export_jmp")
+    assert w_sret.contains("call void @__bloody_trap_guard_reset()")
 
     // caller_site: wrapper passes the impl blame pointer and -1 site, retaining setjmp.
     let m_cs = unit_empty_module()
@@ -1231,7 +1231,7 @@ test "@export nullable StructPtr and in-memory sret StructVal verify under clang
     f_cs.export_name = Option.Some("tf_cs")
     m_cs.functions = [BirFunctionEntry { def: 0u32, function: f_cs.clone() }]
     let (w_cs, ir_cs) = tf_wrap_ir_at(m_cs, f_cs, LlvmTarget.X86_64Linux, "tf_cs", RtMode.Library, StepCount.Off, [], true)?
-    assert w_cs.contains("i32 -1") && w_cs.contains("setjmp") && w_cs.contains("@__blood_export_jmp")
+    assert w_cs.contains("i32 -1") && w_cs.contains("setjmp") && w_cs.contains("@__bloody_export_jmp")
 
     if std.os.linux() {
         provide { std.os.Libc } {

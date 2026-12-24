@@ -1,14 +1,14 @@
 #!/bin/sh
-# tools/tls-bogo/run.sh — build the Blood TLS 1.3 BoGo shim and run BoringSSL's BoGo suite.
+# tools/tls-bogo/run.sh — build the Bloody TLS 1.3 BoGo shim and run BoringSSL's BoGo suite.
 #
 # Usage:
 #   tools/tls-bogo/run.sh [--test PATTERN] [--skip PATTERN] [--strict-xfail] [--fail-on-xpass]
 #
 # Environment overrides (explicitly setting an empty value fails with exit 2):
-#   BLOOD_BIN              Path or command name for `bdc` (default: bdc)
+#   BDC_BIN              Path or command name for `bdc` (default: bdc)
 #   BOGO_SHIM_BIN          Prebuilt shim executable file path (skips `bdc build` when set)
 #   BOGO_CACHE_DIR         User-private cache dir for the pinned BoringSSL clone (mode 0700;
-#                          default: ${XDG_CACHE_HOME:-${HOME}/.cache}/blood-tls-bogo when HOME is
+#                          default: ${XDG_CACHE_HOME:-${HOME}/.cache}/bdc-tls-bogo when HOME is
 #                          set, or a private temporary directory inside WORKDIR when HOME is unset)
 #   BOGO_IDLE_TIMEOUT      Positive Go duration forwarded to BoGo `-idle-timeout` (default: 5s)
 #   BOGO_NUM_WORKERS       Positive integer worker count forwarded to BoGo `-num-workers`
@@ -126,10 +126,10 @@ check_private_dir() {
 }
 
 # Read environment overrides without `:` so explicit empty strings fail with exit 2.
-if [ "${BLOOD_BIN+set}" = "set" ]; then
-    [ -n "$BLOOD_BIN" ] || die_config "BLOOD_BIN must not be empty"
+if [ "${BDC_BIN+set}" = "set" ]; then
+    [ -n "$BDC_BIN" ] || die_config "BDC_BIN must not be empty"
 else
-    BLOOD_BIN="bdc"
+    BDC_BIN="bdc"
 fi
 
 HAS_SHIM_BIN=0
@@ -144,7 +144,7 @@ CACHE_PERSISTENT=1
 if [ "${BOGO_CACHE_DIR+set}" = "set" ]; then
     [ -n "$BOGO_CACHE_DIR" ] || die_config "BOGO_CACHE_DIR must not be empty"
 elif [ -n "${HOME:-}" ]; then
-    BOGO_CACHE_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/blood-tls-bogo"
+    BOGO_CACHE_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/bdc-tls-bogo"
 else
     BOGO_CACHE_DIR=""
     CACHE_PERSISTENT=0
@@ -233,13 +233,13 @@ if [ "$HAS_SHIM_BIN" -eq 1 ]; then
     SHIM_BIN=$(resolve_path "$BOGO_SHIM_BIN") || die_config "invalid BOGO_SHIM_BIN: $BOGO_SHIM_BIN"
     [ -f "$SHIM_BIN" ] && [ -x "$SHIM_BIN" ] || die_config "BOGO_SHIM_BIN must be an executable file: $SHIM_BIN"
 else
-    case "$BLOOD_BIN" in
+    case "$BDC_BIN" in
         */*)
-            BLOOD_BIN=$(resolve_path "$BLOOD_BIN") || die_config "invalid BLOOD_BIN: $BLOOD_BIN"
-            [ -f "$BLOOD_BIN" ] && [ -x "$BLOOD_BIN" ] || die_config "BLOOD_BIN must be an executable file: $BLOOD_BIN"
+            BDC_BIN=$(resolve_path "$BDC_BIN") || die_config "invalid BDC_BIN: $BDC_BIN"
+            [ -f "$BDC_BIN" ] && [ -x "$BDC_BIN" ] || die_config "BDC_BIN must be an executable file: $BDC_BIN"
             ;;
         *)
-            command -v -- "$BLOOD_BIN" >/dev/null 2>&1 || die_config "BLOOD_BIN not found in PATH: $BLOOD_BIN"
+            command -v -- "$BDC_BIN" >/dev/null 2>&1 || die_config "BDC_BIN not found in PATH: $BDC_BIN"
             ;;
     esac
 fi
@@ -320,7 +320,7 @@ if [ -z "${HOME:-}" ]; then
     fi
 fi
 
-# 1. Build the Blood shim in a disposable staging workspace (mirrors tools/wycheproof).
+# 1. Build the Bloody shim in a disposable staging workspace (mirrors tools/wycheproof).
 if [ "$HAS_SHIM_BIN" -eq 0 ]; then
     STAGE="$WORKDIR/ws"
     mkdir -p -- "$STAGE/pkg" "$STAGE/tools"
@@ -328,14 +328,14 @@ if [ "$HAS_SHIM_BIN" -eq 0 ]; then
     cp -RP -- "$REPO_ROOT/pkg/verify" "$STAGE/pkg/verify"
     cp -RP -- "$REPO_ROOT/pkg/tls" "$STAGE/pkg/tls"
     cp -RP -- "$SCRIPT_DIR" "$STAGE/tools/tls-bogo"
-    rm -rf -- "$STAGE/tools/tls-bogo/.blood"* "$STAGE/pkg/tls/.blood"* "$STAGE/pkg/verify/.blood"* "$STAGE/std/.blood"*
+    rm -rf -- "$STAGE/tools/tls-bogo/.bdc"* "$STAGE/pkg/tls/.bdc"* "$STAGE/pkg/verify/.bdc"* "$STAGE/std/.bdc"*
     printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-bogo"] }\n' > "$STAGE/workspace.bd"
     SHIM_BIN="$WORKDIR/tls-bogo"
-    printf 'tls-bogo: building shim with %s...\n' "$BLOOD_BIN"
+    printf 'tls-bogo: building shim with %s...\n' "$BDC_BIN"
     (
         CDPATH='' cd -- "$STAGE" \
-            && BLOOD_STD_STORE=0 "$BLOOD_BIN" load --db "$WORKDIR/db" . \
-            && BLOOD_STD_STORE=0 "$BLOOD_BIN" build --db "$WORKDIR/db" --release tls_bogo.main -o "$SHIM_BIN"
+            && BDC_STD_STORE=0 "$BDC_BIN" load --db "$WORKDIR/db" . \
+            && BDC_STD_STORE=0 "$BDC_BIN" build --db "$WORKDIR/db" --release tls_bogo.main -o "$SHIM_BIN"
     ) || die "failed to build tls_bogo.main"
 fi
 

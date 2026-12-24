@@ -1,20 +1,20 @@
 /// b2890: read-only pattern bindings promoted to `view T` via `Lend(P)` on the scrutinee place
 /// preserve lifetime escape rejection, overwrite/move/mutation rejection, Law M1 read-only
 /// provenance, and deterministic `TestTier.Pure` intrinsics.
-namespace blood.own;
+namespace bloody.own;
 
 priv const PAT_VIEW_STD: str = "namespace std;\nfn std.buf.get<T>(b: buf<T>, i: u64) -> T = @intrinsic(\"buf_get\")\nfn std.buf_slice<T>(b: buf<T>, start: u64, end: u64) -> [T] = @intrinsic(\"buf_slice\")\nfn std.buf_slice_mut<T>(mut b: buf<T>, start: u64, end: u64) -> [T] = @intrinsic(\"buf_slice_mut\")\nfn std.text.len(s: str) -> u64 = @intrinsic(\"str_len\")\nfn std.slice_swap_raw(s: [u64], i: u64, j: u64) = @intrinsic(\"slice_swap\")\nnamespace std.sync;\n@interior_mut\nstruct Atom { v: u64 }\n@interior_mut\nstruct AtomG<T> { v: T }\nnamespace p;\nenum Rec { Nil, Cons { head: u64, tail: Rec } }\nenum Tree { Leaf { v: u64 }, Node { l: Tree, r: Tree } }\nenum Mixed { Leaf { v: u64 }, Both { next: Mixed, kids: std.Vec<Mixed> } }\nenum OptStr { Some { s: str }, None }\nenum OptSlice { Some { s: [u64] }, None }\nstruct Zst {}\nenum OptZst { Some { z: Zst }, None }\n@derive(Copy)\nenum Color { R, G }\nstruct Pack { xs: std.Vec<u64> }\nstruct TwoPack { xs: std.Vec<u64>, ys: std.Vec<u64> }\n@derive(Copy)\nstruct CopyPair { a: u64, b: u64 }\nstruct OwnPair { a: std.Vec<u64>, b: u64 }\nstruct Wrap { inner: Rec }\nstruct Pair { a: Rec, b: u64 }\n@derive(Copy)\nstruct CopyWrap { v: u64 }\n@derive(Copy)\nstruct GenCopyWrap<T> { v: T }\n@derive(Copy)\nenum CopyEnum { A { v: u64 }, B }\n@derive(Copy)\nenum CopyEnum2 { A { x: u64, y: u64 }, B }\nenum PlainEnum { A { v: u64 }, B }\nstruct WrapPlain { inner: PlainEnum }\nenum OuterPlain { A { inner: PlainEnum }, B }\nlinear struct Tok { n: u64 }\nenum Either { A { x: Rec }, B { x: Rec }, C }\nenum TwoVec { Two { a: std.Vec<u64>, b: std.Vec<u64> }, Empty }\nstruct BoxSlice { s: [u64] }\nenum EBox { H { b: BoxSlice }, Empty }\nenum OneVecEach { A { a: std.Vec<u64> }, B { b: std.Vec<u64> } }\nenum ScalOrVec { A { a: u64 }, B { xs: std.Vec<u64> } }\nstruct HasSibView { tag: u64, v_pe: view PlainEnum }\nstruct RefOwn { xs: std.Vec<u64>, tag: view u64 }\nstruct RefOwnPack { ro: RefOwn }\nenum EV { A { xs: std.Vec<u64>, tag: view u64 }, B }\nstruct FnOwn { xs: std.Vec<u64>, cb: fn() -> u64 }\nenum EF { A { xs: std.Vec<u64>, cb: fn() -> u64 }, B }\nenum ESl { A { a: u64, s: [u64] }, B }\nstruct OuterSl { f: Color, a: u64, s: [u64] }\nenum EA { A { a: u64 }, B { c: std.sync.Atom } }\nstruct CellW<T> { x: T }\nstruct CellW2<U> { w: CellW<std.Option<U>> }\nenum EAG { A { a: u64 }, B { w: CellW2<std.sync.AtomG<u64>> } }\nstruct OuterA { f: Color, a: u64, c: std.sync.Atom }\nenum ResetA<T> { A { a: T }, B { next: ResetA<std.sync.Atom> } }\nenum SwapA<T, U> { A { a: T }, B { next: SwapA<U, T> } }\nenum ListG<T> { Nil, Cons { h: T, t: ListG<T> } }\nenum ListConst<T> { Nil, Cons { h: T, t: ListConst<u64> } }\nfn sink_reset(x: ResetA<std.sync.Atom>) -> u64 { 0u64 }\nfn sink_swap(x: SwapA<std.sync.Atom, u64>) -> u64 { 0u64 }\nfn use_view(r: view Rec) -> u64 { match r { Rec.Nil => 0u64, Rec.Cons { head, .. } => head } }\nfn use_u64_view(v: view u64) -> u64 { v }\nfn read_atom(a: std.sync.Atom) -> u64 { a.v }\nfn read_atomg(a: std.sync.AtomG<u64>) -> u64 { a.v }\nfn use_zst_view(v: view Zst) -> u64 { let _ = v; 1u64 }\nfn use_two_views(a: view Rec, b: u64) -> u64 { use_view(a) + b }\nfn mk_flag(x: u64) -> u64 { x + 1u64 }\nfn take_rec(move r: Rec) -> u64 { match r { Rec.Nil => 0u64, Rec.Cons { head, .. } => head } }\nfn take_tok(move t: Tok) -> u64 { let Tok { n } = move t; n }\nfn bump_rec(mut r: Rec) { r = Rec.Nil }\nfn bump_cond(mut r: Rec) -> bool { bump_rec(mut r); true }\nfn make_rec() -> Rec { Rec.Cons { head: 7u64, tail: Rec.Nil } }\nfn put(mut c: [u64]) { c[0] = 1u64 }\nfn run_u64(f: || -> u64) -> u64 { f() }\n@inline fn apply2_u64(f: |u64, u64| -> u64) -> u64 { f(1u64, 2u64) }\n"
 
 priv struct PvMismatch { msg: str }
 
-priv fn pv(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn pv(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     compile_probe("${PAT_VIEW_STD}${src}", want)?.verdict
 }
 
 priv fn pv_or_reject(src: str, want: str) -> str {
     try { pv(src, want)? } catch {
-        blood.Rejected { diags } => if diags.len() != 0 { "check:${blood.code_name(diags[0].code)}" } else { "rejected" }
-        blood.Unsupported { feature, .. } => "unsupported:${blood.feature_name(feature)}"
+        bloody.Rejected { diags } => if diags.len() != 0 { "check:${bloody.code_name(diags[0].code)}" } else { "rejected" }
+        bloody.Unsupported { feature, .. } => "unsupported:${bloody.feature_name(feature)}"
         std.Malformed { .. } => "malformed"
         NotFound {} => "not_found"
     }
@@ -25,20 +25,20 @@ priv fn pv_chk(mut errs: u64, label: str, got: str, want: str) {
     if got != want { let _ = dbg("${label}: got=${got} want=${want}"); errs += 1u64 }
 }
 
-priv fn pv_has_variant_lend(cfg: blood.cfg.Cfg) -> bool {
+priv fn pv_has_variant_lend(cfg: bloody.cfg.Cfg) -> bool {
     for op in cfg.ops.rows {
-        let blood.cfg.Op.Intrinsic { row: blood.intrinsics.IntrinsicId.Lend, args, .. } = op else { continue }
+        let bloody.cfg.Op.Intrinsic { row: bloody.intrinsics.IntrinsicId.Lend, args, .. } = op else { continue }
         if args.len() != 1 { continue }
-        let blood.cfg.Arg.Site { site } = args[0] else { continue }
-        let pl = cfg.places.rows[blood.Ordinal.index(cfg.uses.rows[blood.Ordinal.index(site)].place)]
-        if pl.steps.any(|st| st is blood.cfg.Step.VariantField) { return true }
+        let bloody.cfg.Arg.Site { site } = args[0] else { continue }
+        let pl = cfg.places.rows[bloody.Ordinal.index(cfg.uses.rows[bloody.Ordinal.index(site)].place)]
+        if pl.steps.any(|st| st is bloody.cfg.Step.VariantField) { return true }
     }
     false
 }
 
-priv fn pv_all_deterministic(cfg: blood.cfg.Cfg) -> bool {
+priv fn pv_all_deterministic(cfg: bloody.cfg.Cfg) -> bool {
     for op in cfg.ops.rows {
-        if op is blood.cfg.Op.Intrinsic { row, .. } && !blood.intrinsics.row_at(row).deterministic { return false }
+        if op is bloody.cfg.Op.Intrinsic { row, .. } && !bloody.intrinsics.row_at(row).deterministic { return false }
     }
     true
 }

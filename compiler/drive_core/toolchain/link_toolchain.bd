@@ -1,6 +1,6 @@
 /// Find Clang and the linkers it can drive, identify the tools for probe caches, and explain
 /// missing prerequisites on the host. Direct linker recipes live in direct_ld and win_lld.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 /// First executable `dir/cn` across `cands` in `dir`, enforcing [[host_tool_candidate_executable]]
 /// (effective `X_OK` on POSIX, native `.exe`/`.com` extension on Windows).
@@ -35,13 +35,13 @@ priv fn link_on_path(name: str) -> Option<str> needs { std.os.Libc } {
     link_on_path_style(env_text("PATH"), name, host_path_style())
 }
 
-/// The `wasm-ld` this box links a WebAssembly module with: `BLOOD_WASM_LD` when set, else the
+/// The `wasm-ld` this box links a WebAssembly module with: `BDC_WASM_LD` when set, else the
 /// newest versioned linker on `PATH` before system directories, LLVM 23 kegs, older versioned
 /// linkers on `PATH` before system directories, and unversioned `wasm-ld` on `PATH` before system
 /// directories and keg-only fallbacks. A missing one surfaces as `LinkFault.Spawn`, naming the
 /// program the link wanted.
 pub fn link_wasm_ld_program() -> str needs { std.os.Libc } {
-    let ov = env_text("BLOOD_WASM_LD")
+    let ov = env_text("BDC_WASM_LD")
     if std.os.target() is .Windows {
         if ov != "" { return ov }
         if link_on_path("wasm-ld-23") is .Some(value) { return value }
@@ -134,35 +134,35 @@ priv fn path_map_dirs<U: std.Portable>(dirs: [str], work: str -> U from {}) -> V
 }
 
 priv fn link_elf_lld_for_android_checked(raw_cc: str, resolved_cc: str) -> LinkLld needs { std.os.Libc } {
-    let blood_cc = env_text("BLOOD_CC")
-    let ndk_clang = if blood_cc == "" && cc_is_bare_default(raw_cc) {
+    let bloody_cc = env_text("BDC_CC")
+    let ndk_clang = if bloody_cc == "" && cc_is_bare_default(raw_cc) {
         android_ndk_clang()
     } else {
         Option<str>.None
     }
     let style = host_path_style()
     let extra: Vec<str> = if style is PathStyle.Windows { windows_llvm_dirs() } else { [] }
-    link_elf_lld_for_android_with(raw_cc, resolved_cc, blood_cc, ndk_clang, env_text("PATH"), env_text("PATHEXT"), extra, style)
+    link_elf_lld_for_android_with(raw_cc, resolved_cc, bloody_cc, ndk_clang, env_text("PATH"), env_text("PATHEXT"), extra, style)
 }
 
-/// The Android `ld.lld` for `(raw_cc, resolved_cc)`: when `blood_cc` is empty and the raw
+/// The Android `ld.lld` for `(raw_cc, resolved_cc)`: when `bloody_cc` is empty and the raw
 /// `raw_cc` is a bare default spelling, use only the discovered `ndk_clang` (and return
 /// [[LinkLld.Absent]] without one, never falling back to a host `clang` on `path_env`);
-/// otherwise (non-empty `blood_cc`, explicit compiler path, or non-default bare name like
+/// otherwise (non-empty `bloody_cc`, explicit compiler path, or non-default bare name like
 /// `clang-23`) use `resolved_cc` directly. Explicit paths are checked directly and bare names
 /// are searched on `path_env`; `extra` and `pathext_env` apply on [[PathStyle.Windows]] through
 /// [[android_ndk_sibling_lld_in_path_with]].
 priv fn link_elf_lld_for_android_with(
     raw_cc: str,
     resolved_cc: str,
-    blood_cc: str,
+    bloody_cc: str,
     ndk_clang: Option<str>,
     path_env: str,
     pathext_env: str,
     extra: Vec<str>,
     style: PathStyle,
 ) -> LinkLld needs { std.os.Libc } {
-    let cc = if blood_cc == "" && cc_is_bare_default(raw_cc) {
+    let cc = if bloody_cc == "" && cc_is_bare_default(raw_cc) {
         if ndk_clang is Option.Some(p) { p.clone() } else { return LinkLld.Absent }
     } else {
         resolved_cc.clone()
@@ -190,11 +190,11 @@ pub fn link_cc_is_clang(cc_path: str) -> bool {
     base == "clang" || base.starts_with("clang-") || base.starts_with("clang++") || base.ends_with("-clang") || base.ends_with("-clang++") || base.contains("-clang-")
 }
 
-/// The C compiler's name: `BLOOD_CC` when set; on Windows, `clang.exe` on `PATH` or standard LLVM
+/// The C compiler's name: `BDC_CC` when set; on Windows, `clang.exe` on `PATH` or standard LLVM
 /// locations (`C:\Program Files\LLVM\bin\clang.exe`); on Linux, prefer host Clang over GPU SDKs;
 /// else `clang` on PATH, or `/usr/bin/clang` on POSIX when PATH is empty.
 pub fn cc_program() -> str needs { std.os.Libc } {
-    let ov = env_text("BLOOD_CC")
+    let ov = env_text("BDC_CC")
     if ov != "" { return ov }
     let path = env_text("PATH")
     if std.os.target() is .Windows {
@@ -207,13 +207,13 @@ pub fn cc_program() -> str needs { std.os.Libc } {
     if std.os.target() is .Linux { linux_clang(path, physical_host_target(), .Executable, .None) ?? "clang" } else { "clang" }
 }
 
-/// The C compiler's name for `target`: `BLOOD_CC` when set; on Android targets, prefers an
+/// The C compiler's name for `target`: `BDC_CC` when set; on Android targets, prefers an
 /// installed Android NDK `clang` ([[android_ndk_clang]]); on WebAssembly targets, prefers LLVM 23
 /// and Homebrew LLVM kegs (`clang-23`, `/usr/lib/llvm-23/bin/clang`,
 /// `/opt/homebrew/opt/llvm{@23,}/bin/clang`, `/usr/local/opt/llvm{@23,}/bin/clang`) to match
 /// `link_wasm_ld_program()`; otherwise `cc_program()`.
 pub fn cc_program_for(target: Target) -> str needs { std.os.Libc } {
-    let ov = env_text("BLOOD_CC")
+    let ov = env_text("BDC_CC")
     if ov != "" { return ov }
     if target.is_android() {
         if android_ndk_clang() is Option.Some(p) { return p }
@@ -345,7 +345,7 @@ priv fn cc_wasm_posix_candidates() -> Vec<str> {
 }
 
 /// Include-path and option-override variables Clang would read from the caller's environment.
-/// Shared by `blood.drive_core` probes and `blood.emit` native/LLVM compiles so ambient overrides
+/// Shared by `bloody.drive_core` probes and `bloody.emit` native/LLVM compiles so ambient overrides
 /// such as `CCC_OVERRIDE_OPTIONS` cannot rewrite driver flags or poison probe caches.
 pub const CC_SCRUBBED_ENV: [str; 6] = [
     "CPATH",
@@ -377,16 +377,16 @@ priv fn cc_is_bare_default(cc_path: str) -> bool {
     cc_path == "" || cc_path == "clang" || ascii_eq_ignore_case(cc_path, "clang.exe") || cc_path == "/usr/bin/clang"
 }
 
-/// Resolve `cc_path` for `target`: honors `BLOOD_CC` and explicit paths, and upgrades bare default
+/// Resolve `cc_path` for `target`: honors `BDC_CC` and explicit paths, and upgrades bare default
 /// `clang` / `clang.exe` / `/usr/bin/clang` to `cc_program_for(target)` on WebAssembly and Android
 /// targets.
 pub fn cc_resolve_for_target(cc_path: str, target: Target) -> str needs { std.os.Libc } {
-    if (!(target.obj_format() is compiler.ObjFormat.Wasm) && !target.is_android()) || env_text("BLOOD_CC") != "" { return cc_path.clone() }
+    if (!(target.obj_format() is compiler.ObjFormat.Wasm) && !target.is_android()) || env_text("BDC_CC") != "" { return cc_path.clone() }
     if cc_is_bare_default(cc_path) { return cc_program_for(target) }
     cc_path.clone()
 }
 
-/// Apple's linker owns Mach-O shared-library links, even when BLOOD_CC selects another clang for IR
+/// Apple's linker owns Mach-O shared-library links, even when BDC_CC selects another clang for IR
 /// — except a ThinLTO or full-LTO shared library (`--dylib` or `--cdylib`), whose bitcode must link
 /// through the same compiler driver that emitted it so its matching `libLTO.dylib` reads the
 /// bitcode version.
@@ -628,7 +628,7 @@ priv fn wasm_ld_name_major(prog: str) -> Option<u64> {
 }
 
 /// Whether `(cc_prog, target)` is a `wasm-ld` link invocation. When `target` is present its object
-/// format decides (still excluding Clang drivers, which never accept `BLOOD_WASM_LD`); otherwise
+/// format decides (still excluding Clang drivers, which never accept `BDC_WASM_LD`); otherwise
 /// the program basename decides.
 priv fn is_wasm_ld_invocation(cc_prog: str, target: Option<Target>) -> bool {
     if cc_prog == "" { return false }
@@ -679,9 +679,9 @@ priv fn wasm_ld_upgrade_hint(cc_prog: str, os: std.os.Os, lld_major: Option<u64>
     }
     let env_ex = if os is .Windows { "C:\\Program Files\\LLVM\\bin\\wasm-ld.exe" } else { "/path/to/wasm-ld-$ver" }
     if lld_major is .Some(major) {
-        "hint: found LLD $major (`$cc_prog`), which may be too old for LLVM $ver ThinLTO bitcode. $how, or set `BLOOD_WASM_LD=$env_ex`."
+        "hint: found LLD $major (`$cc_prog`), which may be too old for LLVM $ver ThinLTO bitcode. $how, or set `BDC_WASM_LD=$env_ex`."
     } else {
-        "hint: `$cc_prog` may be too old for LLVM $ver ThinLTO bitcode. $how, or set `BLOOD_WASM_LD=$env_ex`."
+        "hint: `$cc_prog` may be too old for LLVM $ver ThinLTO bitcode. $how, or set `BDC_WASM_LD=$env_ex`."
     }
 }
 
@@ -713,22 +713,22 @@ pub fn cc_prereq_hint(cc_prog: str, os: std.os.Os, failure: CcFailure) -> Option
     match failure {
         CcFailure.Spawn { target } => {
             if target is .Some(t) && t.is_android() {
-                return .Some("hint: `$cc_prog` was not found while building for Android (`${t.triple()}`). Install the Android NDK (API 28+) and set `ANDROID_NDK_HOME` or `ANDROID_HOME`, or point `BLOOD_CC` at the NDK `clang`.")
+                return .Some("hint: `$cc_prog` was not found while building for Android (`${t.triple()}`). Install the Android NDK (API 28+) and set `ANDROID_NDK_HOME` or `ANDROID_HOME`, or point `BDC_CC` at the NDK `clang`.")
             }
             if ascii_lower(cc_prog).contains("wasm-ld") {
                 return match os {
-                    .MacOs => Option.Some("hint: `wasm-ld` (`$cc_prog`) was not found. Install lld via `brew install lld`, or set `BLOOD_WASM_LD=/path/to/wasm-ld`.")
-                    .Linux | .Wasm => Option.Some("hint: `wasm-ld` (`$cc_prog`) was not found. Install lld via `sudo apt install lld (Debian/Ubuntu) or sudo dnf install lld (Fedora)`, or set `BLOOD_WASM_LD=/path/to/wasm-ld`.")
-                    .Windows => Option.Some("hint: `wasm-ld` (`$cc_prog`) was not found. Install LLVM/lld via `winget install LLVM.LLVM` or `scoop install llvm`, or set `BLOOD_WASM_LD=C:\\Program Files\\LLVM\\bin\\wasm-ld.exe`.")
+                    .MacOs => Option.Some("hint: `wasm-ld` (`$cc_prog`) was not found. Install lld via `brew install lld`, or set `BDC_WASM_LD=/path/to/wasm-ld`.")
+                    .Linux | .Wasm => Option.Some("hint: `wasm-ld` (`$cc_prog`) was not found. Install lld via `sudo apt install lld (Debian/Ubuntu) or sudo dnf install lld (Fedora)`, or set `BDC_WASM_LD=/path/to/wasm-ld`.")
+                    .Windows => Option.Some("hint: `wasm-ld` (`$cc_prog`) was not found. Install LLVM/lld via `winget install LLVM.LLVM` or `scoop install llvm`, or set `BDC_WASM_LD=C:\\Program Files\\LLVM\\bin\\wasm-ld.exe`.")
                 }
             }
             if link_cc_is_clang(cc_prog) {
                 let how = clang_install_how(os, true)
                 let env_ex = clang_env_example(os)
                 return match os {
-                    .MacOs => Option.Some("hint: `$cc_prog` was not found. Install $how, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT")
-                    .Linux | .Wasm => Option.Some("hint: `$cc_prog` was not found. Bloody requires Clang $MIN_CLANG_MAJOR+: install via $how, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT")
-                    .Windows => Option.Some("hint: `$cc_prog` was not found. Bloody requires Clang $MIN_CLANG_MAJOR+ and Windows SDK / MSVC libraries: install $how, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT")
+                    .MacOs => Option.Some("hint: `$cc_prog` was not found. Install $how, or set `BDC_CC=$env_ex`. $VM_TEST_HINT")
+                    .Linux | .Wasm => Option.Some("hint: `$cc_prog` was not found. Bloody requires Clang $MIN_CLANG_MAJOR+: install via $how, or set `BDC_CC=$env_ex`. $VM_TEST_HINT")
+                    .Windows => Option.Some("hint: `$cc_prog` was not found. Bloody requires Clang $MIN_CLANG_MAJOR+ and Windows SDK / MSVC libraries: install $how, or set `BDC_CC=$env_ex`. $VM_TEST_HINT")
                 }
             }
             .None
@@ -736,13 +736,13 @@ pub fn cc_prereq_hint(cc_prog: str, os: std.os.Os, failure: CcFailure) -> Option
         CcFailure.Exit { stderr, clang_major, lld_major, target, resolved_cc, cc_is_apple } => {
             if target is .Some(t) && t.is_android() {
                 if clang_major is .Some(major) && major < MIN_CLANG_MAJOR {
-                    return .Some("hint: found Clang $major (`$cc_prog`), but Bloody requires Clang $MIN_CLANG_MAJOR+. Install a current Android NDK (API 28+) and set `ANDROID_NDK_HOME` or `ANDROID_HOME`, or set `BLOOD_CC=/path/to/ndk/clang`.")
+                    return .Some("hint: found Clang $major (`$cc_prog`), but Bloody requires Clang $MIN_CLANG_MAJOR+. Install a current Android NDK (API 28+) and set `ANDROID_NDK_HOME` or `ANDROID_HOME`, or set `BDC_CC=/path/to/ndk/clang`.")
                 }
                 if stderr_is_old_clang_ir(stderr) {
-                    return .Some("hint: `$cc_prog` rejected modern LLVM IR while building for Android (`${t.triple()}`), which requires Clang $MIN_CLANG_MAJOR+. Install a current Android NDK (API 28+) and set `ANDROID_NDK_HOME` or `ANDROID_HOME`, or set `BLOOD_CC=/path/to/ndk/clang`.")
+                    return .Some("hint: `$cc_prog` rejected modern LLVM IR while building for Android (`${t.triple()}`), which requires Clang $MIN_CLANG_MAJOR+. Install a current Android NDK (API 28+) and set `ANDROID_NDK_HOME` or `ANDROID_HOME`, or set `BDC_CC=/path/to/ndk/clang`.")
                 }
                 if stderr_is_missing_android_ndk(stderr) {
-                    return .Some("hint: building for Android (`${t.triple()}`) requires the Android NDK (API 28+ Clang and `ld.lld`). Install the Android NDK and set `ANDROID_NDK_HOME` or `ANDROID_HOME`, or point `BLOOD_CC` at the NDK `clang`.")
+                    return .Some("hint: building for Android (`${t.triple()}`) requires the Android NDK (API 28+ Clang and `ld.lld`). Install the Android NDK and set `ANDROID_NDK_HOME` or `ANDROID_HOME`, or point `BDC_CC` at the NDK `clang`.")
                 }
                 if !link_prog_is_wasm_ld(cc_prog) && stderr_is_pgo_profile_mismatch(stderr) {
                     return .Some(pgo_profile_mismatch_hint(cc_prog, resolved_cc, clang_major, cc_is_apple, os))
@@ -768,7 +768,7 @@ pub fn cc_prereq_hint(cc_prog: str, os: std.os.Os, failure: CcFailure) -> Option
                     .Linux | .Wasm => "Upgrade via"
                     _ => "Upgrade"
                 }
-                return .Some("hint: found Clang $major (`$cc_prog`), but Bloody requires Clang $MIN_CLANG_MAJOR+ (opaque `ptr` and `memory(...)` IR). $action $how, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT")
+                return .Some("hint: found Clang $major (`$cc_prog`), but Bloody requires Clang $MIN_CLANG_MAJOR+ (opaque `ptr` and `memory(...)` IR). $action $how, or set `BDC_CC=$env_ex`. $VM_TEST_HINT")
             }
             if !link_prog_is_wasm_ld(cc_prog) && stderr_is_missing_wasm_backend(stderr, target) is .Some(triple) {
                 return .Some(wasm_clang_backend_hint(cc_prog, resolved_cc, cc_is_apple, triple, os))
@@ -792,7 +792,7 @@ pub fn cc_prereq_hint(cc_prog: str, os: std.os.Os, failure: CcFailure) -> Option
                     .Linux | .Wasm => "Upgrade via"
                     _ => "Upgrade"
                 }
-                return .Some("hint: Bloody requires Clang $MIN_CLANG_MAJOR+ (emitted LLVM IR uses opaque `ptr` and `memory(...)`). $action $how, or set `BLOOD_CC=$env_ex`. $VM_TEST_HINT")
+                return .Some("hint: Bloody requires Clang $MIN_CLANG_MAJOR+ (emitted LLVM IR uses opaque `ptr` and `memory(...)`). $action $how, or set `BDC_CC=$env_ex`. $VM_TEST_HINT")
             }
             .None
         }
@@ -826,13 +826,13 @@ priv fn wasm_clang_backend_hint(
             } else {
                 "does not include"
             }
-            "hint: $shown $why the LLVM WebAssembly backend required for `$triple`. Install Homebrew LLVM and LLD via `brew install llvm lld`, or set `BLOOD_CC=/opt/homebrew/opt/llvm/bin/clang` and `BLOOD_WASM_LD=/opt/homebrew/opt/lld/bin/wasm-ld` (on Intel Macs: `/usr/local/opt/llvm/bin/clang` and `/usr/local/opt/lld/bin/wasm-ld`) to a Clang built with the `wasm32` target and matching `wasm-ld`."
+            "hint: $shown $why the LLVM WebAssembly backend required for `$triple`. Install Homebrew LLVM and LLD via `brew install llvm lld`, or set `BDC_CC=/opt/homebrew/opt/llvm/bin/clang` and `BDC_WASM_LD=/opt/homebrew/opt/lld/bin/wasm-ld` (on Intel Macs: `/usr/local/opt/llvm/bin/clang` and `/usr/local/opt/lld/bin/wasm-ld`) to a Clang built with the `wasm32` target and matching `wasm-ld`."
         }
         .Linux | .Wasm => {
-            "hint: $shown does not include the LLVM WebAssembly backend required for `$triple`. Install an LLVM toolchain with the `wasm32` target and `wasm-ld` (e.g. `sudo apt install clang lld` on Debian/Ubuntu or `sudo dnf install clang lld` on Fedora), or set `BLOOD_CC=/path/to/clang` (and `BLOOD_WASM_LD=/path/to/wasm-ld` if `wasm-ld` is not on PATH)."
+            "hint: $shown does not include the LLVM WebAssembly backend required for `$triple`. Install an LLVM toolchain with the `wasm32` target and `wasm-ld` (e.g. `sudo apt install clang lld` on Debian/Ubuntu or `sudo dnf install clang lld` on Fedora), or set `BDC_CC=/path/to/clang` (and `BDC_WASM_LD=/path/to/wasm-ld` if `wasm-ld` is not on PATH)."
         }
         .Windows => {
-            "hint: $shown does not include the LLVM WebAssembly backend required for `$triple`. Install LLVM with the `wasm32` target and `wasm-ld` via `winget install LLVM.LLVM` or `scoop install llvm`, or set `BLOOD_CC=C:\\Program Files\\LLVM\\bin\\clang.exe` (and `BLOOD_WASM_LD=C:\\Program Files\\LLVM\\bin\\wasm-ld.exe` if `wasm-ld.exe` is not on PATH)."
+            "hint: $shown does not include the LLVM WebAssembly backend required for `$triple`. Install LLVM with the `wasm32` target and `wasm-ld` via `winget install LLVM.LLVM` or `scoop install llvm`, or set `BDC_CC=C:\\Program Files\\LLVM\\bin\\clang.exe` (and `BDC_WASM_LD=C:\\Program Files\\LLVM\\bin\\wasm-ld.exe` if `wasm-ld.exe` is not on PATH)."
         }
     }
 }
@@ -868,9 +868,9 @@ priv fn stderr_is_missing_wasm_backend(stderr: str, target: Option<Target>) -> O
 priv fn wasm_ld_missing_datalayout_hint(os: std.os.Os, target: Option<Target>) -> str {
     let triple = target_wasm_triple(target)
     match os {
-        .MacOs => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend (such as Apple Command Line Tools `clang`) for `$triple`. Install Homebrew LLVM and LLD via `brew install llvm lld` and set `BLOOD_CC=/opt/homebrew/opt/llvm/bin/clang` (on Intel Macs: `/usr/local/opt/llvm/bin/clang`), then rebuild."
-        .Linux | .Wasm => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend for `$triple`. Point `BLOOD_CC=/path/to/clang` at an LLVM Clang built with the `wasm32` target, then rebuild."
-        .Windows => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend for `$triple`. Point `BLOOD_CC=C:\\Program Files\\LLVM\\bin\\clang.exe` at an LLVM Clang built with the `wasm32` target, then rebuild."
+        .MacOs => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend (such as Apple Command Line Tools `clang`) for `$triple`. Install Homebrew LLVM and LLD via `brew install llvm lld` and set `BDC_CC=/opt/homebrew/opt/llvm/bin/clang` (on Intel Macs: `/usr/local/opt/llvm/bin/clang`), then rebuild."
+        .Linux | .Wasm => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend for `$triple`. Point `BDC_CC=/path/to/clang` at an LLVM Clang built with the `wasm32` target, then rebuild."
+        .Windows => "hint: an input ThinLTO bitcode object has no LLVM datalayout, which typically happens when it was compiled by a Clang without the `wasm32` WebAssembly backend for `$triple`. Point `BDC_CC=C:\\Program Files\\LLVM\\bin\\clang.exe` at an LLVM Clang built with the `wasm32` target, then rebuild."
     }
 }
 
@@ -942,13 +942,13 @@ priv struct ClangWasmTargetCacheEntry {
 priv fn clang_wasm_target_cache_path(cache_dir: str, exe: str) -> str {
     let m = std.bytes.Bytes.with_capacity(exe.len() + 21)
     link_cache_field(mut m, exe)
-    let tag = blood.digest("blood.clang-wasm32.path.v1", m.view_of()).hex()
+    let tag = bloody.digest("bloody.clang-wasm32.path.v1", m.view_of()).hex()
     path_join_sep(path_join_sep(cache_dir, "derived"), "clang-wasm32.v1-$tag.cache")
 }
 
 /// [[probe_clang_has_wasm32_with_timeout]] once per resolved Clang binary, cached under `cache_dir`
 /// by the binary's [[link_file_stamp]]. Extends [[probe_lld_major_cached]] with empty-`cache_dir`
-/// and `BLOOD_VERIFY=1|full` bypasses, and caches only non-refusing answers (`Supported` and
+/// and `BDC_VERIFY=1|full` bypasses, and caches only non-refusing answers (`Supported` and
 /// `Unknown`) so wrapper drivers (such as `ccache` or `exec clang "$@"`) and transient
 /// spawn/timeout/nonzero failures never latch a stale refusal.
 priv fn probe_clang_has_wasm32_cached_with_timeout(
@@ -1151,7 +1151,7 @@ priv struct LldVersionCacheEntry { key: str, known: bool, major: u64 }
 priv fn lld_version_cache_path(cache_dir: str, exe: str) -> str {
     let m = std.bytes.Bytes.with_capacity(exe.len() + 21u64)
     link_cache_field(mut m, exe)
-    let tag = blood.digest("b2.lld-version.path.v1", m.view_of()).hex()
+    let tag = bloody.digest("b2.lld-version.path.v1", m.view_of()).hex()
     path_join_sep(path_join_sep(cache_dir, "derived"), "lld-version.v1-$tag.cache")
 }
 
@@ -1163,7 +1163,7 @@ pub fn toolchain_cache_read<T: bind.Pack>(cache_path: str) -> Option<T> needs { 
         IoFailed { .. } => Option.None
     }
     let .Some(raw) = raw_opt else { return .None }
-    let entry_opt: Option<T> = try { Option.Some(blood.codec.unpack<T>(raw)?) } catch {
+    let entry_opt: Option<T> = try { Option.Some(bloody.codec.unpack<T>(raw)?) } catch {
         Corrupt { .. } => Option.None
     }
     let .Some(entry) = entry_opt else { return .None }
@@ -1186,7 +1186,7 @@ pub fn toolchain_cache_write_bytes(cache_path: str, bytes: Vec<u8>) -> bool need
 
 /// Pack and atomically replace one toolchain probe cache file; a write failure answers `false`.
 pub fn toolchain_cache_write<T: bind.Pack>(cache_path: str, entry: T) -> bool needs { std.os.Libc } {
-    toolchain_cache_write_bytes(cache_path, blood.codec.pack(entry))
+    toolchain_cache_write_bytes(cache_path, bloody.codec.pack(entry))
 }
 
 priv fn lld_version_cache_read(cache_path: str, key: str) -> Option<LldVersionCacheEntry> needs { std.os.Libc } {
@@ -1311,14 +1311,14 @@ pub fn diagnose_cc_failure(cc_prog: str, target: Option<Target>, stderr: str, sp
 pub fn toolchain_cache_path(style: PathStyle, local_app_data: str, userprofile: str, home: str) -> str {
     if style is .Windows {
         let lad = trim_trailing_seps(local_app_data.trim())
-        if lad != "" { return path_join_sep_win(lad, "blood\\toolchain") }
+        if lad != "" { return path_join_sep_win(lad, "bloody\\toolchain") }
         let up = trim_trailing_seps(userprofile.trim())
-        if up != "" { return path_join_sep_win(up, ".cache\\blood\\toolchain") }
+        if up != "" { return path_join_sep_win(up, ".cache\\bloody\\toolchain") }
         let h = trim_trailing_seps(home.trim())
-        return if h != "" { path_join_sep_win(h, ".cache\\blood\\toolchain") } else { ".\\.cache\\blood\\toolchain" }
+        return if h != "" { path_join_sep_win(h, ".cache\\bloody\\toolchain") } else { ".\\.cache\\bloody\\toolchain" }
     }
     let h = trim_trailing_seps(home.trim())
-    if h != "" { "$h/.cache/blood/toolchain" } else { "./.cache/blood/toolchain" }
+    if h != "" { "$h/.cache/bloody/toolchain" } else { "./.cache/bloody/toolchain" }
 }
 
 pub fn toolchain_cache_dir() -> str needs { std.os.Libc } {
@@ -1579,7 +1579,7 @@ priv fn pgo_profile_mismatch_hint(
             Option.Some(maj) => "Apple Clang $maj ($shown)"
             Option.None => "Apple `clang` ($shown)"
         }
-        return "hint: `--pgo=use` could not read the profile because its format does not match $apple_label. Re-merge raw `.profraw` files with `xcrun llvm-profdata merge -o <out>.profdata <raw>.profraw` (instead of Homebrew `llvm-profdata`), or set `BLOOD_CC=/opt/homebrew/opt/llvm/bin/clang` for both `--pgo=generate` and `--pgo=use`."
+        return "hint: `--pgo=use` could not read the profile because its format does not match $apple_label. Re-merge raw `.profraw` files with `xcrun llvm-profdata merge -o <out>.profdata <raw>.profraw` (instead of Homebrew `llvm-profdata`), or set `BDC_CC=/opt/homebrew/opt/llvm/bin/clang` for both `--pgo=generate` and `--pgo=use`."
     }
     let tool = pgo_matching_profdata_tool(cc_prog, resolved_cc, known_major, os)
     let cc_label = match known_major {
@@ -1594,5 +1594,5 @@ priv fn pgo_profile_mismatch_hint(
         }
         Option.None => ""
     }
-    "hint: `--pgo=use` could not read the profile because its format does not match $cc_label. Re-merge raw `.profraw` files with `$tool merge -o <out>.profdata <raw>.profraw`$fallback, and use the same `BLOOD_CC` for both `--pgo=generate` and `--pgo=use`."
+    "hint: `--pgo=use` could not read the profile because its format does not match $cc_label. Re-merge raw `.profraw` files with `$tool merge -o <out>.profdata <raw>.profraw`$fallback, and use the same `BDC_CC` for both `--pgo=generate` and `--pgo=use`."
 }

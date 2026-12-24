@@ -343,7 +343,7 @@ commit_all r12 unrelated-compiler
 check_select r12 "host manifest: unrelated compiler edit skips host tests" HEAD~1 HEAD 0 <<'EOF'
 EOF
 put_file r12 std/sync/helper.c 'int x = 1;'
-commit_all r12 non-blood-in-std
+commit_all r12 non-bdc-in-std
 check_select r12 "host manifest: non-.bd edit under std/** selects host tests" HEAD~1 HEAD 0 <<'EOF'
 compiler/drive/build_tests.bd
 compiler/drive/chan_unwind_tests.bd
@@ -468,7 +468,7 @@ EOF
 check_err_contains "host manifest: undeclared caller stderr names test" "compiler/drive/sneaky_tests.bd"
 check_err_contains "host manifest: undeclared caller stderr names manifest" "tools/ci-host-test-inputs.tsv"
 put_file r17 compiler/drive/sneaky_tests.bd 'test "s" {
-  blood.drive.drive_copy_std
+  bloody.drive.drive_copy_std
     ("d")?
 }'
 commit_all r17 multiline-sneaky
@@ -629,7 +629,7 @@ check_err_contains "host manifest: raw ident caller stderr names test" "compiler
 cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
   let a = r"""drive_copy_std("fake")"""
-  let b = r"""blood
+  let b = r"""bloody
     """""
     drive_copy_std("fake-after-5-quotes")
   """
@@ -642,7 +642,7 @@ compiler/drive/mentions_only_tests.bd
 EOF
 cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
-  let s = r"""blood
+  let s = r"""bloody
 let x = "/*
 """
   let _ = s
@@ -650,12 +650,12 @@ let x = "/*
 }
 BLOOD
 commit_all r18 raw-block-3-repro
-check_select r18 "host manifest: real call after r\"\"\"blood...\"\"\" is caught" HEAD~1 HEAD 2 <<'EOF'
+check_select r18 "host manifest: real call after r\"\"\"bloody...\"\"\" is caught" HEAD~1 HEAD 2 <<'EOF'
 EOF
 check_err_contains "host manifest: raw block 3 stderr names test" "compiler/drive/mentions_only_tests.bd"
 cat <<'BLOOD' > "$tmp/r18/compiler/drive/mentions_only_tests.bd"
 test "m" {
-  let s = r""""blood
+  let s = r""""bloody
 """/*
 """"
   let _ = s
@@ -663,7 +663,7 @@ test "m" {
 }
 BLOOD
 commit_all r18 raw-block-4-repro
-check_select r18 "host manifest: real call after r\"\"\"\"blood...\"\"\"\" is caught" HEAD~1 HEAD 2 <<'EOF'
+check_select r18 "host manifest: real call after r\"\"\"\"bloody...\"\"\"\" is caught" HEAD~1 HEAD 2 <<'EOF'
 EOF
 check_err_contains "host manifest: raw block 4 stderr names test" "compiler/drive/mentions_only_tests.bd"
 
@@ -972,7 +972,7 @@ put_file r28 pkg/ui/modws/item.bd 'fn item() -> u32 { 1 }'
 put_file r28 pkg/ui/modws/item_tests.bd 'test "t" {}'
 put_file r28 pkg/ui/modws_tests.bd 'test "t" {}'
 mkdir -p "$tmp/r28/pkg/ui/wsdot"
-printf '\357\273\277#!/usr/bin/env blood\r// note\r\013\014. \013Workspace\014{ members: [] }\r' > "$tmp/r28/pkg/ui/wsdot/workspace.bd"
+printf '\357\273\277#!/usr/bin/env bloody\r// note\r\013\014. \013Workspace\014{ members: [] }\r' > "$tmp/r28/pkg/ui/wsdot/workspace.bd"
 put_file r28 pkg/ui/wsdot/item.bd 'fn item() -> u32 { 1 }'
 put_file r28 pkg/ui/wsdot/item_tests.bd 'test "t" {}'
 put_file r28 pkg/ui/wsdot_tests.bd 'test "t" {}'
@@ -1056,7 +1056,7 @@ pkg/ui/ws/item_tests.bd
 EOF
 put_file r28 pkg/ui/modws/item.bd 'fn item() -> u32 { 2 }'
 commit_all r28 edit-pkg-ui-modws-item
-check_select r28 "folded source: Blood source workspace.bd does not stop ancestor prefix lookup" HEAD~1 HEAD 0 <<'EOF'
+check_select r28 "folded source: Bloody source workspace.bd does not stop ancestor prefix lookup" HEAD~1 HEAD 0 <<'EOF'
 pkg/ui/modws/item_tests.bd
 pkg/ui/modws_tests.bd
 EOF

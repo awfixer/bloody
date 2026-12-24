@@ -26,7 +26,7 @@ fn fetch_repo(name: str) -> Repo needs { http.Client } fails { http.ClientError 
 
 pub fn main() fails { http.ClientError, std.sys.IoError } {
     provide { http.Client.Host } {
-        let repo = fetch_repo("anomalyco/blood")?
+        let repo = fetch_repo("awfixer/bloody")?
         std.sys.Stdio.write_out("${repo.full_name} has ${repo.stargazers_count} stars\n")?
     }
 }

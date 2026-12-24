@@ -1,9 +1,9 @@
 /// Tests for `unused_pure_result` (`rules/unused/pure_result.bd`): discarded pure non-unit calls,
 /// `let _ = ...` suppression, `needs`/`fails`/`mut`/unit exclusions, `@interior_mut` (direct,
 /// transitive, and generic wrapper) and `@intrinsic` exclusions, callback-taking calls,
-/// `std.dbg`, `blood-lint.json` suppression, cyclic arena termination, memoized deep nominal
+/// `std.dbg`, `bdc-lint.json` suppression, cyclic arena termination, memoized deep nominal
 /// diamonds, and type-walk budget exhaustion.
-namespace blood.lint;
+namespace bloody.lint;
 
 /// Items:
 ///  0 Boom, 1 Log, 2 Pair, 3 add, 4 Pair.sum, 5 noop, 6 id, 7 log_and_count, 8 may_fail,
@@ -23,26 +23,26 @@ priv const UPR_SRC: str = "namespace demo;\nstruct Boom {}\nservice Log { fn inf
 /// 17 ok_intrinsic, 18 ok_atomic_intrinsic, 19 ok_dbg.
 priv const UPR_STD_SRC: str = "namespace std.sync;\nenum Ordering { Relaxed, Acquire, Release, AcqRel, SeqCst }\n@interior_mut\nstruct Cell { value: u64 }\nfn Cell.replace(c: Cell, next: u64) -> u64 { c.value + next }\nstruct Holder { cell: Cell }\nfn Holder.bump(h: Holder) -> u64 { Cell.replace(h.cell, 1u64) }\nstruct Plain { value: u64 }\nfn Plain.get(p: Plain) -> u64 { p.value }\nstruct Wrap<T> { inner: T }\nfn peek_wrap<T>(w: Wrap<T>) -> u64 { 0u64 }\nfn black_box_u64(x: u64) -> u64 = @intrinsic(\"black_box\");\nfn fetch_add_cell(c: Cell, v: u64, o: std.sync.Ordering) -> u64 = @intrinsic(\"atomic_fetch_add\");\nfn std.dbg(move x: u64, site: u64) -> u64 { x }\nfn ok_cell_replace(c: Cell) -> u64 { c.replace(1u64); 0u64 }\nfn ok_cell_holder(h: Holder) -> u64 { h.bump(); 0u64 }\nfn ok_wrap_cell(w: Wrap<Cell>) -> u64 { peek_wrap<Cell>(w); 0u64 }\nfn bad_wrap_u64(w: Wrap<u64>) -> u64 { peek_wrap<u64>(w); 0u64 }\nfn bad_plain(p: Plain) -> u64 { p.get(); 0u64 }\nfn ok_intrinsic() -> u64 { black_box_u64(1u64); 0u64 }\nfn ok_atomic_intrinsic(c: Cell) -> u64 { fetch_add_cell(c, 1u64, Ordering.Relaxed); 0u64 }\nfn ok_dbg() -> u64 { std.dbg(1u64, 0u64); 0u64 }\n"
 
-priv fn upr_count(target: u32, cfg: LintConfig) -> u64 fails { blood.Rejected, blood.Unsupported } {
+priv fn upr_count(target: u32, cfg: LintConfig) -> u64 fails { bloody.Rejected, bloody.Unsupported } {
     LintReport.count_rule(lint_checked_snippet(UPR_SRC, target, cfg)?, RuleId.UnusedPureResult)
 }
 
-priv fn upr_std_subject(src: str, target: u32, draft_form: bool) -> LintSubject fails { blood.Rejected, blood.Unsupported } {
+priv fn upr_std_subject(src: str, target: u32, draft_form: bool) -> LintSubject fails { bloody.Rejected, bloody.Unsupported } {
     let path = "std/lint_probe.bd"
-    let surf = blood.parse(src)?
+    let surf = bloody.parse(src)?
     let names = test_empty_names()
-    let defs: Vec<blood.Hash> = []
-    let sigs: Vec<blood.Sig> = []
+    let defs: Vec<bloody.Hash> = []
+    let sigs: Vec<bloody.Sig> = []
     let edges: Vec<Vec<Option<u32>>> = []
     let names_by_row: Vec<str> = []
     for i in 0..target.to_u64() {
         let it = surf.items[i]
-        let pres = blood.resolve.resolve_presented_at(surf, i.to_u32(), names, path)?
+        let pres = bloody.resolve.resolve_presented_at(surf, i.to_u32(), names, path)?
         let env = test_sigs_for(pres.draft.def, defs, sigs, edges)
         env.names = names_by_row.clone()
-        let sig = blood.check.sig_of(pres.draft.def, env)?
+        let sig = bloody.check.sig_of(pres.draft.def, env)?
         let h = test_hash(i)
-        let full = blood.surface_binding(surf, it)
+        let full = bloody.surface_binding(surf, it)
         names_by_row.push(full.clone())
         let _ = names.bindings.insert(full.clone(), h)
         let _ = names.by_hash.insert(h, [full])
@@ -55,13 +55,13 @@ priv fn upr_std_subject(src: str, target: u32, draft_form: bool) -> LintSubject 
         edges.push(row_edges)
     }
     let item = surf.items[target.to_u64()]
-    let pres = blood.resolve.resolve_presented_at(surf, target, names, path)?
+    let pres = bloody.resolve.resolve_presented_at(surf, target, names, path)?
     let env = test_sigs_for(pres.draft.def, defs, sigs, edges)
     env.names = names_by_row.clone()
-    let sig = blood.check.sig_of(pres.draft.def, env)?
+    let sig = bloody.check.sig_of(pres.draft.def, env)?
     let vis = if item.private_item { Visibility.Private } else { Visibility.Public }
-    let full = blood.surface_binding(surf, item)
-    let shown = Option<blood.Presentation>.Some(pres.presentation.clone())
+    let full = bloody.surface_binding(surf, item)
+    let shown = Option<bloody.Presentation>.Some(pres.presentation.clone())
     let (checked, closed) = snippet_checked_draft(pres.draft, env)?
     if draft_form {
         LintSubject { env: closed, open: pres.draft.open.clone(), ..LintSubject.checked(full, vis, pres.draft.def, sig, checked, shown) }
@@ -70,7 +70,7 @@ priv fn upr_std_subject(src: str, target: u32, draft_form: bool) -> LintSubject 
     }
 }
 
-priv fn upr_std_count(target: u32, draft_form: bool) -> u64 fails { blood.Rejected, blood.Unsupported } {
+priv fn upr_std_count(target: u32, draft_form: bool) -> u64 fails { bloody.Rejected, bloody.Unsupported } {
     LintReport.count_rule(lint(upr_std_subject(UPR_STD_SRC, target, draft_form)?, LintConfig.empty()), RuleId.UnusedPureResult)
 }
 
@@ -79,7 +79,7 @@ test "lint UnusedPureResult: flags discarded pure non-unit calls as advice" {
     assert bad.findings.len() == 1
     assert LintReport.count_rule(bad, RuleId.UnusedPureResult) == 1
     assert bad.findings[0].severity.eq(Severity.Advice) && !LintReport.has_warnings(bad)
-    assert bad.findings[0].site is blood.Site.Expr
+    assert bad.findings[0].site is bloody.Site.Expr
     assert bad.findings[0].message.contains("demo.add")
     assert bad.findings[0].suggestion is Option.Some(hint) && hint.contains("let _")
 
@@ -125,7 +125,7 @@ test "lint UnusedPureResult: skips @interior_mut, transitive wrappers, @intrinsi
     assert upr_std_count(19u32, false)? == 0
 }
 
-test "lint UnusedPureResult: allowing unused_pure_result in blood-lint.json silences it" {
+test "lint UnusedPureResult: allowing unused_pure_result in bdc-lint.json silences it" {
     assert RuleId.from_code("unused_pure_result") is Option.Some(r) && r.eq(RuleId.UnusedPureResult)
     assert rule_fix(RuleId.UnusedPureResult) is Option.None
     assert upr_count(13u32, LintConfig.with_allowed([RuleId.UnusedPureResult]))? == 0
@@ -135,55 +135,55 @@ test "lint UnusedPureResult: allowing unused_pure_result in blood-lint.json sile
 test "lint UnusedPureResult: terminates on cyclic expression arenas" {
     let cyclic: Vec<std.meta.ExprNode> = [std.meta.ExprNode.Block { stmts: [std.meta.Expr { id: 0u64 }], has_tail: false, tail: std.meta.Expr { id: 0u64 } }]
     let sub = perf_fn_arena_subject(cyclic, [])
-    let checked = blood.Checked { def: sub.def.clone(), cfg: blood.cfg.Cfg { entry: blood.Ordinal.of(0) }, ops: [], closing: [] }
+    let checked = bloody.Checked { def: sub.def.clone(), cfg: bloody.cfg.Cfg { entry: bloody.Ordinal.of(0) }, ops: [], closing: [] }
     let out = LintReport.empty()
     check_unused_pure_result(sub, checked, mut out)
     assert out.findings.len() == 0
 }
 
-priv fn upr_has_interior_mut(types: blood.Types, env: blood.Sigs, ty: blood.TyId) -> bool {
+priv fn upr_has_interior_mut(types: bloody.Types, env: bloody.Sigs, ty: bloody.TyId) -> bool {
     let walk = upr_walk_new(UPR_TYPE_BUDGET)
     upr_ty_has_interior_mut(types, env, std.u32.MAX, false, 0u64, ty, mut walk)
 }
 
-priv fn upr_diamond_env(levels: u64, dirty_leaf: bool) -> (blood.Types, blood.Sigs) {
-    let defs: Vec<blood.Hash> = []
-    let sigs: Vec<blood.Sig> = []
+priv fn upr_diamond_env(levels: u64, dirty_leaf: bool) -> (bloody.Types, bloody.Sigs) {
+    let defs: Vec<bloody.Hash> = []
+    let sigs: Vec<bloody.Sig> = []
     let edges: Vec<Vec<Option<u32>>> = []
-    defs.push(blood.Hash { a: 0x9000u64, b: 0u64, c: 0u64, d: 0u64 })
-    sigs.push(blood.Sig {
-        hash: blood.zero_hash(),
+    defs.push(bloody.Hash { a: 0x9000u64, b: 0u64, c: 0u64, d: 0u64 })
+    sigs.push(bloody.Sig {
+        hash: bloody.zero_hash(),
         generics: [],
-        types: blood.Types { nodes: [blood.TyNode.Int { signed: false, bits: 64u8 }] },
-        node: blood.SigNode.Struct {
-            origin: blood.NominalOrigin { a: 0x9000u64, b: 0u64 },
-            fields: [blood.SigField { name: "x", ty: blood.Ordinal.of(0u64), has_default: false, private: false }],
-            ownership: blood.DeclOwnership.Affine,
+        types: bloody.Types { nodes: [bloody.TyNode.Int { signed: false, bits: 64u8 }] },
+        node: bloody.SigNode.Struct {
+            origin: bloody.NominalOrigin { a: 0x9000u64, b: 0u64 },
+            fields: [bloody.SigField { name: "x", ty: bloody.Ordinal.of(0u64), has_default: false, private: false }],
+            ownership: bloody.DeclOwnership.Affine,
             interior_mut: dirty_leaf,
         },
     })
     edges.push([])
     for i in 1..levels {
         let prev = (i - 1u64).to_u32()
-        defs.push(blood.Hash { a: 0x9000u64, b: i, c: 0u64, d: 0u64 })
-        sigs.push(blood.Sig {
-            hash: blood.zero_hash(),
+        defs.push(bloody.Hash { a: 0x9000u64, b: i, c: 0u64, d: 0u64 })
+        sigs.push(bloody.Sig {
+            hash: bloody.zero_hash(),
             generics: [],
-            types: blood.Types { nodes: [blood.TyNode.Named { slot: blood.SlotPath { slots: [0u16] }, args: [] }] },
-            node: blood.SigNode.Struct {
-                origin: blood.NominalOrigin { a: 0x9000u64, b: i },
+            types: bloody.Types { nodes: [bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0u16] }, args: [] }] },
+            node: bloody.SigNode.Struct {
+                origin: bloody.NominalOrigin { a: 0x9000u64, b: i },
                 fields: [
-                    blood.SigField { name: "a", ty: blood.Ordinal.of(0u64), has_default: false, private: false },
-                    blood.SigField { name: "b", ty: blood.Ordinal.of(0u64), has_default: false, private: false },
+                    bloody.SigField { name: "a", ty: bloody.Ordinal.of(0u64), has_default: false, private: false },
+                    bloody.SigField { name: "b", ty: bloody.Ordinal.of(0u64), has_default: false, private: false },
                 ],
-                ownership: blood.DeclOwnership.Affine,
+                ownership: bloody.DeclOwnership.Affine,
             },
         })
         edges.push([Option<u32>.Some(prev)])
     }
     let top = (levels - 1u64).to_u32()
-    let env = blood.Sigs { slot: [top], defs, sigs, edges }
-    let root_types = blood.Types { nodes: [blood.TyNode.Named { slot: blood.SlotPath { slots: [0u16] }, args: [] }] }
+    let env = bloody.Sigs { slot: [top], defs, sigs, edges }
+    let root_types = bloody.Types { nodes: [bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0u16] }, args: [] }] }
     (root_types, env)
 }
 
@@ -192,126 +192,126 @@ test "lint UnusedPureResult: memoizes deep nominal diamonds and preserves varian
     // 2 * 30 = 60 node visits with `clean` memoization.
     let (clean_types, clean_env) = upr_diamond_env(30u64, false)
     let walk = upr_walk_new(UPR_TYPE_BUDGET)
-    assert !upr_ty_walk(clean_types, clean_env, std.u32.MAX, false, 0u64, blood.Ordinal.of(0u64), mut walk, 0u64)
+    assert !upr_ty_walk(clean_types, clean_env, std.u32.MAX, false, 0u64, bloody.Ordinal.of(0u64), mut walk, 0u64)
     assert walk.clean.len() == 30u64
     assert walk.budget == UPR_TYPE_BUDGET - 60u64
     assert walk.stack.len() == 0u64
     assert !walk.exhausted
 
     let tight = upr_walk_new(59u64)
-    assert upr_ty_walk(clean_types, clean_env, std.u32.MAX, false, 0u64, blood.Ordinal.of(0u64), mut tight, 0u64)
+    assert upr_ty_walk(clean_types, clean_env, std.u32.MAX, false, 0u64, bloody.Ordinal.of(0u64), mut tight, 0u64)
     assert tight.budget == 0u64
     assert tight.exhausted
 
     let (dirty_types, dirty_env) = upr_diamond_env(30u64, true)
-    assert upr_has_interior_mut(dirty_types, dirty_env, blood.Ordinal.of(0u64))
+    assert upr_has_interior_mut(dirty_types, dirty_env, bloody.Ordinal.of(0u64))
 
     // A clean enum variant `E.A` must not mark the whole enum `E` (whose `E.B` holds a cell) clean.
-    let e_env = blood.Sigs {
+    let e_env = bloody.Sigs {
         slot: [1u32],
         defs: [
-            blood.Hash { a: 0x9001u64, b: 0u64, c: 0u64, d: 0u64 },
-            blood.Hash { a: 0x9001u64, b: 1u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9001u64, b: 0u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9001u64, b: 1u64, c: 0u64, d: 0u64 },
         ],
         sigs: [
-            blood.Sig {
-                hash: blood.zero_hash(),
+            bloody.Sig {
+                hash: bloody.zero_hash(),
                 generics: [],
-                types: blood.Types { nodes: [] },
-                node: blood.SigNode.Struct {
-                    origin: blood.NominalOrigin { a: 0x9001u64, b: 0u64 },
+                types: bloody.Types { nodes: [] },
+                node: bloody.SigNode.Struct {
+                    origin: bloody.NominalOrigin { a: 0x9001u64, b: 0u64 },
                     fields: [],
-                    ownership: blood.DeclOwnership.Affine,
+                    ownership: bloody.DeclOwnership.Affine,
                     interior_mut: true,
                 },
             },
-            blood.Sig {
-                hash: blood.zero_hash(),
+            bloody.Sig {
+                hash: bloody.zero_hash(),
                 generics: [],
-                types: blood.Types { nodes: [
-                    blood.TyNode.Int { signed: false, bits: 64u8 },
-                    blood.TyNode.Named { slot: blood.SlotPath { slots: [0u16] }, args: [] },
+                types: bloody.Types { nodes: [
+                    bloody.TyNode.Int { signed: false, bits: 64u8 },
+                    bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0u16] }, args: [] },
                 ] },
-                node: blood.SigNode.Enum {
-                    origin: blood.NominalOrigin { a: 0x9001u64, b: 1u64 },
+                node: bloody.SigNode.Enum {
+                    origin: bloody.NominalOrigin { a: 0x9001u64, b: 1u64 },
                     variants: [
-                        blood.SigVariant { name: "A", fields: [blood.SigField { name: "x", ty: blood.Ordinal.of(0u64), has_default: false, private: false }] },
-                        blood.SigVariant { name: "B", fields: [blood.SigField { name: "c", ty: blood.Ordinal.of(1u64), has_default: false, private: false }] },
+                        bloody.SigVariant { name: "A", fields: [bloody.SigField { name: "x", ty: bloody.Ordinal.of(0u64), has_default: false, private: false }] },
+                        bloody.SigVariant { name: "B", fields: [bloody.SigField { name: "c", ty: bloody.Ordinal.of(1u64), has_default: false, private: false }] },
                     ],
-                    ownership: blood.DeclOwnership.Affine,
+                    ownership: bloody.DeclOwnership.Affine,
                 },
             },
         ],
         edges: [[], [Option<u32>.Some(0u32)]],
     }
-    let e_types = blood.Types { nodes: [
-        blood.TyNode.Variant { slot: blood.SlotPath { slots: [0u16] }, variant: 0u32 },
-        blood.TyNode.Named { slot: blood.SlotPath { slots: [0u16] }, args: [] },
-        blood.TyNode.Tuple { items: [blood.Ordinal.of(0u64), blood.Ordinal.of(1u64)] },
+    let e_types = bloody.Types { nodes: [
+        bloody.TyNode.Variant { slot: bloody.SlotPath { slots: [0u16] }, variant: 0u32 },
+        bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0u16] }, args: [] },
+        bloody.TyNode.Tuple { items: [bloody.Ordinal.of(0u64), bloody.Ordinal.of(1u64)] },
     ] }
-    assert !upr_has_interior_mut(e_types, e_env, blood.Ordinal.of(0u64))
-    assert upr_has_interior_mut(e_types, e_env, blood.Ordinal.of(2u64))
+    assert !upr_has_interior_mut(e_types, e_env, bloody.Ordinal.of(0u64))
+    assert upr_has_interior_mut(e_types, e_env, bloody.Ordinal.of(2u64))
 
     // In `A { b: B, c: Cell }`, `B { a: A }`, visiting `Phantom<A>` must not cache `B` as clean
     // before `A` observes `c: Cell` and returns `true`.
-    let cyc_env = blood.Sigs {
+    let cyc_env = bloody.Sigs {
         slot: [1u32, 2u32, 3u32],
         defs: [
-            blood.Hash { a: 0x9002u64, b: 0u64, c: 0u64, d: 0u64 },
-            blood.Hash { a: 0x9002u64, b: 1u64, c: 0u64, d: 0u64 },
-            blood.Hash { a: 0x9002u64, b: 2u64, c: 0u64, d: 0u64 },
-            blood.Hash { a: 0x9002u64, b: 3u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9002u64, b: 0u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9002u64, b: 1u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9002u64, b: 2u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9002u64, b: 3u64, c: 0u64, d: 0u64 },
         ],
         sigs: [
-            blood.Sig {
-                hash: blood.zero_hash(),
+            bloody.Sig {
+                hash: bloody.zero_hash(),
                 generics: [],
-                types: blood.Types { nodes: [] },
-                node: blood.SigNode.Struct {
-                    origin: blood.NominalOrigin { a: 0x9002u64, b: 0u64 },
+                types: bloody.Types { nodes: [] },
+                node: bloody.SigNode.Struct {
+                    origin: bloody.NominalOrigin { a: 0x9002u64, b: 0u64 },
                     fields: [],
-                    ownership: blood.DeclOwnership.Affine,
+                    ownership: bloody.DeclOwnership.Affine,
                     interior_mut: true,
                 },
             },
-            blood.Sig {
-                hash: blood.zero_hash(),
+            bloody.Sig {
+                hash: bloody.zero_hash(),
                 generics: [],
-                types: blood.Types { nodes: [
-                    blood.TyNode.Named { slot: blood.SlotPath { slots: [0u16] }, args: [] },
-                    blood.TyNode.Named { slot: blood.SlotPath { slots: [1u16] }, args: [] },
+                types: bloody.Types { nodes: [
+                    bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0u16] }, args: [] },
+                    bloody.TyNode.Named { slot: bloody.SlotPath { slots: [1u16] }, args: [] },
                 ] },
-                node: blood.SigNode.Struct {
-                    origin: blood.NominalOrigin { a: 0x9002u64, b: 1u64 },
+                node: bloody.SigNode.Struct {
+                    origin: bloody.NominalOrigin { a: 0x9002u64, b: 1u64 },
                     fields: [
-                        blood.SigField { name: "b", ty: blood.Ordinal.of(0u64), has_default: false, private: false },
-                        blood.SigField { name: "c", ty: blood.Ordinal.of(1u64), has_default: false, private: false },
+                        bloody.SigField { name: "b", ty: bloody.Ordinal.of(0u64), has_default: false, private: false },
+                        bloody.SigField { name: "c", ty: bloody.Ordinal.of(1u64), has_default: false, private: false },
                     ],
-                    ownership: blood.DeclOwnership.Affine,
+                    ownership: bloody.DeclOwnership.Affine,
                 },
             },
-            blood.Sig {
-                hash: blood.zero_hash(),
+            bloody.Sig {
+                hash: bloody.zero_hash(),
                 generics: [],
-                types: blood.Types { nodes: [
-                    blood.TyNode.Named { slot: blood.SlotPath { slots: [0u16] }, args: [] },
+                types: bloody.Types { nodes: [
+                    bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0u16] }, args: [] },
                 ] },
-                node: blood.SigNode.Struct {
-                    origin: blood.NominalOrigin { a: 0x9002u64, b: 2u64 },
+                node: bloody.SigNode.Struct {
+                    origin: bloody.NominalOrigin { a: 0x9002u64, b: 2u64 },
                     fields: [
-                        blood.SigField { name: "a", ty: blood.Ordinal.of(0u64), has_default: false, private: false },
+                        bloody.SigField { name: "a", ty: bloody.Ordinal.of(0u64), has_default: false, private: false },
                     ],
-                    ownership: blood.DeclOwnership.Affine,
+                    ownership: bloody.DeclOwnership.Affine,
                 },
             },
-            blood.Sig {
-                hash: blood.zero_hash(),
-                generics: [blood.SigGeneric { bounds: [] }],
-                types: blood.Types { nodes: [] },
-                node: blood.SigNode.Struct {
-                    origin: blood.NominalOrigin { a: 0x9002u64, b: 3u64 },
+            bloody.Sig {
+                hash: bloody.zero_hash(),
+                generics: [bloody.SigGeneric { bounds: [] }],
+                types: bloody.Types { nodes: [] },
+                node: bloody.SigNode.Struct {
+                    origin: bloody.NominalOrigin { a: 0x9002u64, b: 3u64 },
                     fields: [],
-                    ownership: blood.DeclOwnership.Affine,
+                    ownership: bloody.DeclOwnership.Affine,
                 },
             },
         ],
@@ -322,14 +322,14 @@ test "lint UnusedPureResult: memoizes deep nominal diamonds and preserves varian
             [],
         ],
     }
-    let cyc_types = blood.Types { nodes: [
-        blood.TyNode.Named { slot: blood.SlotPath { slots: [0u16] }, args: [] },
-        blood.TyNode.Named { slot: blood.SlotPath { slots: [1u16] }, args: [] },
-        blood.TyNode.Named { slot: blood.SlotPath { slots: [2u16] }, args: [blood.Ordinal.of(0u64)] },
-        blood.TyNode.Tuple { items: [blood.Ordinal.of(2u64), blood.Ordinal.of(1u64)] },
+    let cyc_types = bloody.Types { nodes: [
+        bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0u16] }, args: [] },
+        bloody.TyNode.Named { slot: bloody.SlotPath { slots: [1u16] }, args: [] },
+        bloody.TyNode.Named { slot: bloody.SlotPath { slots: [2u16] }, args: [bloody.Ordinal.of(0u64)] },
+        bloody.TyNode.Tuple { items: [bloody.Ordinal.of(2u64), bloody.Ordinal.of(1u64)] },
     ] }
-    assert !upr_has_interior_mut(cyc_types, cyc_env, blood.Ordinal.of(2u64))
-    assert upr_has_interior_mut(cyc_types, cyc_env, blood.Ordinal.of(3u64))
+    assert !upr_has_interior_mut(cyc_types, cyc_env, bloody.Ordinal.of(2u64))
+    assert upr_has_interior_mut(cyc_types, cyc_env, bloody.Ordinal.of(3u64))
 
     // End-to-end: a 30-level nominal diamond still finishes and flags the discarded pure call.
     let diamond = "namespace demo;\nstruct S0 { x: u64 }\n"
@@ -340,14 +340,14 @@ test "lint UnusedPureResult: memoizes deep nominal diamonds and preserves varian
 
 test "lint UnusedPureResult: suppresses advice when the type-walk budget is exhausted" {
     // 14-level 4-ary shared tuple DAG (4^14 paths) hits `UPR_TYPE_BUDGET` and fails closed.
-    let tuple_nodes: Vec<blood.TyNode> = [blood.TyNode.Int { signed: false, bits: 64u8 }]
+    let tuple_nodes: Vec<bloody.TyNode> = [bloody.TyNode.Int { signed: false, bits: 64u8 }]
     for _ in 0..14u64 {
-        let prev: blood.TyId = blood.Ordinal.of(tuple_nodes.len() - 1u64)
-        tuple_nodes.push(blood.TyNode.Tuple { items: [prev, prev, prev, prev] })
+        let prev: bloody.TyId = bloody.Ordinal.of(tuple_nodes.len() - 1u64)
+        tuple_nodes.push(bloody.TyNode.Tuple { items: [prev, prev, prev, prev] })
     }
-    let tuple_top: blood.TyId = blood.Ordinal.of(tuple_nodes.len() - 1u64)
+    let tuple_top: bloody.TyId = bloody.Ordinal.of(tuple_nodes.len() - 1u64)
     let tuple_walk = upr_walk_new(UPR_TYPE_BUDGET)
-    assert upr_ty_walk(blood.Types { nodes: tuple_nodes }, blood.Sigs.empty(), std.u32.MAX, false, 0u64, tuple_top, mut tuple_walk, 0u64)
+    assert upr_ty_walk(bloody.Types { nodes: tuple_nodes }, bloody.Sigs.empty(), std.u32.MAX, false, 0u64, tuple_top, mut tuple_walk, 0u64)
     assert tuple_walk.budget == 0u64
     assert tuple_walk.exhausted
 
@@ -364,42 +364,42 @@ test "lint UnusedPureResult: suppresses advice when the type-walk budget is exha
 
 test "lint UnusedPureResult: phantom generic around exhausted type arg suppresses advice" {
     // Row 0: `struct Phantom<T> { tag: u8 }`, row 1: `struct Empty<T> {}`, row 2: `@interior_mut struct Cell {}`.
-    let ph_env = blood.Sigs {
+    let ph_env = bloody.Sigs {
         slot: [0u32, 1u32, 2u32],
         defs: [
-            blood.Hash { a: 0x9003u64, b: 0u64, c: 0u64, d: 0u64 },
-            blood.Hash { a: 0x9003u64, b: 1u64, c: 0u64, d: 0u64 },
-            blood.Hash { a: 0x9003u64, b: 2u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9003u64, b: 0u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9003u64, b: 1u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9003u64, b: 2u64, c: 0u64, d: 0u64 },
         ],
         sigs: [
-            blood.Sig {
-                hash: blood.zero_hash(),
-                generics: [blood.SigGeneric { bounds: [] }],
-                types: blood.Types { nodes: [blood.TyNode.Int { signed: false, bits: 8u8 }] },
-                node: blood.SigNode.Struct {
-                    origin: blood.NominalOrigin { a: 0x9003u64, b: 0u64 },
-                    fields: [blood.SigField { name: "tag", ty: blood.Ordinal.of(0u64), has_default: false, private: false }],
-                    ownership: blood.DeclOwnership.Affine,
+            bloody.Sig {
+                hash: bloody.zero_hash(),
+                generics: [bloody.SigGeneric { bounds: [] }],
+                types: bloody.Types { nodes: [bloody.TyNode.Int { signed: false, bits: 8u8 }] },
+                node: bloody.SigNode.Struct {
+                    origin: bloody.NominalOrigin { a: 0x9003u64, b: 0u64 },
+                    fields: [bloody.SigField { name: "tag", ty: bloody.Ordinal.of(0u64), has_default: false, private: false }],
+                    ownership: bloody.DeclOwnership.Affine,
                 },
             },
-            blood.Sig {
-                hash: blood.zero_hash(),
-                generics: [blood.SigGeneric { bounds: [] }],
-                types: blood.Types { nodes: [] },
-                node: blood.SigNode.Struct {
-                    origin: blood.NominalOrigin { a: 0x9003u64, b: 1u64 },
+            bloody.Sig {
+                hash: bloody.zero_hash(),
+                generics: [bloody.SigGeneric { bounds: [] }],
+                types: bloody.Types { nodes: [] },
+                node: bloody.SigNode.Struct {
+                    origin: bloody.NominalOrigin { a: 0x9003u64, b: 1u64 },
                     fields: [],
-                    ownership: blood.DeclOwnership.Affine,
+                    ownership: bloody.DeclOwnership.Affine,
                 },
             },
-            blood.Sig {
-                hash: blood.zero_hash(),
+            bloody.Sig {
+                hash: bloody.zero_hash(),
                 generics: [],
-                types: blood.Types { nodes: [] },
-                node: blood.SigNode.Struct {
-                    origin: blood.NominalOrigin { a: 0x9003u64, b: 2u64 },
+                types: bloody.Types { nodes: [] },
+                node: bloody.SigNode.Struct {
+                    origin: bloody.NominalOrigin { a: 0x9003u64, b: 2u64 },
                     fields: [],
-                    ownership: blood.DeclOwnership.Affine,
+                    ownership: bloody.DeclOwnership.Affine,
                     interior_mut: true,
                 },
             },
@@ -408,23 +408,23 @@ test "lint UnusedPureResult: phantom generic around exhausted type arg suppresse
     }
 
     // Over-budget 14-level 4-ary tuple DAG wrapped in `Empty<T> {}` and `Phantom<T> { tag: u8 }`.
-    let dag_nodes: Vec<blood.TyNode> = [blood.TyNode.Int { signed: false, bits: 64u8 }]
+    let dag_nodes: Vec<bloody.TyNode> = [bloody.TyNode.Int { signed: false, bits: 64u8 }]
     for _ in 0..14u64 {
-        let prev: blood.TyId = blood.Ordinal.of(dag_nodes.len() - 1u64)
-        dag_nodes.push(blood.TyNode.Tuple { items: [prev, prev, prev, prev] })
+        let prev: bloody.TyId = bloody.Ordinal.of(dag_nodes.len() - 1u64)
+        dag_nodes.push(bloody.TyNode.Tuple { items: [prev, prev, prev, prev] })
     }
-    let dag_top: blood.TyId = blood.Ordinal.of(dag_nodes.len() - 1u64)
-    dag_nodes.push(blood.TyNode.Named { slot: blood.SlotPath { slots: [1u16] }, args: [dag_top] })
-    let empty_dag: blood.TyId = blood.Ordinal.of(dag_nodes.len() - 1u64)
-    dag_nodes.push(blood.TyNode.Named { slot: blood.SlotPath { slots: [0u16] }, args: [dag_top] })
-    let ph_dag: blood.TyId = blood.Ordinal.of(dag_nodes.len() - 1u64)
-    dag_nodes.push(blood.TyNode.Named { slot: blood.SlotPath { slots: [2u16] }, args: [] })
-    let cell_ty: blood.TyId = blood.Ordinal.of(dag_nodes.len() - 1u64)
-    dag_nodes.push(blood.TyNode.Named { slot: blood.SlotPath { slots: [0u16] }, args: [cell_ty] })
-    let ph_cell: blood.TyId = blood.Ordinal.of(dag_nodes.len() - 1u64)
-    dag_nodes.push(blood.TyNode.Tuple { items: [ph_cell, ph_dag] })
-    let cached_then_dag: blood.TyId = blood.Ordinal.of(dag_nodes.len() - 1u64)
-    let dag_types = blood.Types { nodes: dag_nodes }
+    let dag_top: bloody.TyId = bloody.Ordinal.of(dag_nodes.len() - 1u64)
+    dag_nodes.push(bloody.TyNode.Named { slot: bloody.SlotPath { slots: [1u16] }, args: [dag_top] })
+    let empty_dag: bloody.TyId = bloody.Ordinal.of(dag_nodes.len() - 1u64)
+    dag_nodes.push(bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0u16] }, args: [dag_top] })
+    let ph_dag: bloody.TyId = bloody.Ordinal.of(dag_nodes.len() - 1u64)
+    dag_nodes.push(bloody.TyNode.Named { slot: bloody.SlotPath { slots: [2u16] }, args: [] })
+    let cell_ty: bloody.TyId = bloody.Ordinal.of(dag_nodes.len() - 1u64)
+    dag_nodes.push(bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0u16] }, args: [cell_ty] })
+    let ph_cell: bloody.TyId = bloody.Ordinal.of(dag_nodes.len() - 1u64)
+    dag_nodes.push(bloody.TyNode.Tuple { items: [ph_cell, ph_dag] })
+    let cached_then_dag: bloody.TyId = bloody.Ordinal.of(dag_nodes.len() - 1u64)
+    let dag_types = bloody.Types { nodes: dag_nodes }
 
     let empty_walk = upr_walk_new(UPR_TYPE_BUDGET)
     assert upr_ty_walk(dag_types, ph_env, std.u32.MAX, false, 0u64, empty_dag, mut empty_walk, 0u64)
@@ -444,15 +444,15 @@ test "lint UnusedPureResult: phantom generic around exhausted type arg suppresse
 
     // Over-depth `View` chain inside `Phantom<T> { tag: u8 }` hits `UPR_TYPE_DEPTH` with budget
     // remaining and must still exhaust without caching `Phantom`.
-    let deep_nodes: Vec<blood.TyNode> = [blood.TyNode.Int { signed: false, bits: 64u8 }]
+    let deep_nodes: Vec<bloody.TyNode> = [bloody.TyNode.Int { signed: false, bits: 64u8 }]
     for _ in 0..UPR_TYPE_DEPTH {
-        let prev: blood.TyId = blood.Ordinal.of(deep_nodes.len() - 1u64)
-        deep_nodes.push(blood.TyNode.View { elem: prev })
+        let prev: bloody.TyId = bloody.Ordinal.of(deep_nodes.len() - 1u64)
+        deep_nodes.push(bloody.TyNode.View { elem: prev })
     }
-    let deep_top: blood.TyId = blood.Ordinal.of(deep_nodes.len() - 1u64)
-    deep_nodes.push(blood.TyNode.Named { slot: blood.SlotPath { slots: [0u16] }, args: [deep_top] })
-    let ph_deep: blood.TyId = blood.Ordinal.of(deep_nodes.len() - 1u64)
-    let deep_types = blood.Types { nodes: deep_nodes }
+    let deep_top: bloody.TyId = bloody.Ordinal.of(deep_nodes.len() - 1u64)
+    deep_nodes.push(bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0u16] }, args: [deep_top] })
+    let ph_deep: bloody.TyId = bloody.Ordinal.of(deep_nodes.len() - 1u64)
+    let deep_types = bloody.Types { nodes: deep_nodes }
     let deep_walk = upr_walk_new(UPR_TYPE_BUDGET)
     assert upr_ty_walk(deep_types, ph_env, std.u32.MAX, false, 0u64, ph_deep, mut deep_walk, 0u64)
     assert deep_walk.exhausted
@@ -479,110 +479,110 @@ test "lint UnusedPureResult: phantom generic around exhausted type arg suppresse
     assert LintReport.count_rule(lint_checked_snippet(clean_src, 2u32, LintConfig.empty())?, RuleId.UnusedPureResult) == 1
 }
 
-priv fn upr_sync_handle_sig(origin: blood.NominalOrigin) -> blood.Sig {
-    blood.Sig {
-        hash: blood.zero_hash(),
-        generics: [blood.SigGeneric { bounds: [] }],
-        types: blood.Types { nodes: [blood.TyNode.Int { signed: false, bits: 64u8 }] },
-        node: blood.SigNode.Struct {
+priv fn upr_sync_handle_sig(origin: bloody.NominalOrigin) -> bloody.Sig {
+    bloody.Sig {
+        hash: bloody.zero_hash(),
+        generics: [bloody.SigGeneric { bounds: [] }],
+        types: bloody.Types { nodes: [bloody.TyNode.Int { signed: false, bits: 64u8 }] },
+        node: bloody.SigNode.Struct {
             origin,
-            fields: [blood.SigField { name: "ptr", ty: blood.Ordinal.of(0u64), has_default: false, private: true }],
-            ownership: blood.DeclOwnership.Linear,
+            fields: [bloody.SigField { name: "ptr", ty: bloody.Ordinal.of(0u64), has_default: false, private: true }],
+            ownership: bloody.DeclOwnership.Linear,
             interior_mut: false,
         },
     }
 }
 
 test "lint UnusedPureResult: treats Receiver and Sink (and Shared<Receiver>) as interior-mut" {
-    let env = blood.Sigs {
+    let env = bloody.Sigs {
         slot: [0u32, 1u32, 2u32, 3u32],
         defs: [
-            blood.Hash { a: 0x9100u64, b: 0u64, c: 0u64, d: 0u64 },
-            blood.Hash { a: 0x9100u64, b: 1u64, c: 0u64, d: 0u64 },
-            blood.Hash { a: 0x9100u64, b: 2u64, c: 0u64, d: 0u64 },
-            blood.Hash { a: 0x9100u64, b: 3u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9100u64, b: 0u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9100u64, b: 1u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9100u64, b: 2u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9100u64, b: 3u64, c: 0u64, d: 0u64 },
         ],
         sigs: [
-            upr_sync_handle_sig(blood.STD_SYNC_RECEIVER_ORIGIN),
-            upr_sync_handle_sig(blood.STD_SYNC_SINK_ORIGIN),
-            upr_sync_handle_sig(blood.STD_SYNC_SHARED_ORIGIN),
-            upr_sync_handle_sig(blood.NominalOrigin { a: 0x9100u64, b: 9u64 }),
+            upr_sync_handle_sig(bloody.STD_SYNC_RECEIVER_ORIGIN),
+            upr_sync_handle_sig(bloody.STD_SYNC_SINK_ORIGIN),
+            upr_sync_handle_sig(bloody.STD_SYNC_SHARED_ORIGIN),
+            upr_sync_handle_sig(bloody.NominalOrigin { a: 0x9100u64, b: 9u64 }),
         ],
         edges: [[], [], [], []],
     }
     // 0: u64, 1: Receiver<u64>, 2: Sink<u64>, 3: Shared<u64>, 4: Shared<Receiver<u64>>, 5: Plain<u64>
-    let types = blood.Types { nodes: [
-        blood.TyNode.Int { signed: false, bits: 64u8 },
-        blood.TyNode.Named { slot: blood.SlotPath { slots: [0u16] }, args: [blood.Ordinal.of(0u64)] },
-        blood.TyNode.Named { slot: blood.SlotPath { slots: [1u16] }, args: [blood.Ordinal.of(0u64)] },
-        blood.TyNode.Named { slot: blood.SlotPath { slots: [2u16] }, args: [blood.Ordinal.of(0u64)] },
-        blood.TyNode.Named { slot: blood.SlotPath { slots: [2u16] }, args: [blood.Ordinal.of(1u64)] },
-        blood.TyNode.Named { slot: blood.SlotPath { slots: [3u16] }, args: [blood.Ordinal.of(0u64)] },
+    let types = bloody.Types { nodes: [
+        bloody.TyNode.Int { signed: false, bits: 64u8 },
+        bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0u16] }, args: [bloody.Ordinal.of(0u64)] },
+        bloody.TyNode.Named { slot: bloody.SlotPath { slots: [1u16] }, args: [bloody.Ordinal.of(0u64)] },
+        bloody.TyNode.Named { slot: bloody.SlotPath { slots: [2u16] }, args: [bloody.Ordinal.of(0u64)] },
+        bloody.TyNode.Named { slot: bloody.SlotPath { slots: [2u16] }, args: [bloody.Ordinal.of(1u64)] },
+        bloody.TyNode.Named { slot: bloody.SlotPath { slots: [3u16] }, args: [bloody.Ordinal.of(0u64)] },
     ] }
-    assert upr_has_interior_mut(types, env, blood.Ordinal.of(1u64))
-    assert upr_has_interior_mut(types, env, blood.Ordinal.of(2u64))
-    assert !upr_has_interior_mut(types, env, blood.Ordinal.of(3u64))
-    assert upr_has_interior_mut(types, env, blood.Ordinal.of(4u64))
-    assert !upr_has_interior_mut(types, env, blood.Ordinal.of(5u64))
+    assert upr_has_interior_mut(types, env, bloody.Ordinal.of(1u64))
+    assert upr_has_interior_mut(types, env, bloody.Ordinal.of(2u64))
+    assert !upr_has_interior_mut(types, env, bloody.Ordinal.of(3u64))
+    assert upr_has_interior_mut(types, env, bloody.Ordinal.of(4u64))
+    assert !upr_has_interior_mut(types, env, bloody.Ordinal.of(5u64))
 }
 
 test "lint UnusedPureResult: generic enum TyNode.Variant fails closed on type-param payloads" {
-    let gen_opt = blood.Sig {
-        hash: blood.zero_hash(),
-        generics: [blood.SigGeneric { bounds: [] }],
-        types: blood.Types { nodes: [
-            blood.TyNode.Param { index: 0u32 },
-            blood.TyNode.Int { signed: false, bits: 64u8 },
+    let gen_opt = bloody.Sig {
+        hash: bloody.zero_hash(),
+        generics: [bloody.SigGeneric { bounds: [] }],
+        types: bloody.Types { nodes: [
+            bloody.TyNode.Param { index: 0u32 },
+            bloody.TyNode.Int { signed: false, bits: 64u8 },
         ] },
-        node: blood.SigNode.Enum {
-            origin: blood.NominalOrigin { a: 0x9200u64, b: 0u64 },
-            ownership: blood.DeclOwnership.Linear,
+        node: bloody.SigNode.Enum {
+            origin: bloody.NominalOrigin { a: 0x9200u64, b: 0u64 },
+            ownership: bloody.DeclOwnership.Linear,
             variants: [
-                blood.SigVariant { name: "None", fields: [] },
-                blood.SigVariant { name: "Some", fields: [blood.SigField { name: "0", ty: blood.Ordinal.of(0u64), has_default: false, private: false }] },
-                blood.SigVariant { name: "Count", fields: [blood.SigField { name: "0", ty: blood.Ordinal.of(1u64), has_default: false, private: false }] },
+                bloody.SigVariant { name: "None", fields: [] },
+                bloody.SigVariant { name: "Some", fields: [bloody.SigField { name: "0", ty: bloody.Ordinal.of(0u64), has_default: false, private: false }] },
+                bloody.SigVariant { name: "Count", fields: [bloody.SigField { name: "0", ty: bloody.Ordinal.of(1u64), has_default: false, private: false }] },
             ],
         },
     }
-    let plain_enum = blood.Sig {
-        hash: blood.zero_hash(),
+    let plain_enum = bloody.Sig {
+        hash: bloody.zero_hash(),
         generics: [],
-        types: blood.Types { nodes: [blood.TyNode.Int { signed: false, bits: 64u8 }] },
-        node: blood.SigNode.Enum {
-            origin: blood.NominalOrigin { a: 0x9200u64, b: 1u64 },
-            ownership: blood.DeclOwnership.Linear,
+        types: bloody.Types { nodes: [bloody.TyNode.Int { signed: false, bits: 64u8 }] },
+        node: bloody.SigNode.Enum {
+            origin: bloody.NominalOrigin { a: 0x9200u64, b: 1u64 },
+            ownership: bloody.DeclOwnership.Linear,
             variants: [
-                blood.SigVariant { name: "A", fields: [blood.SigField { name: "0", ty: blood.Ordinal.of(0u64), has_default: false, private: false }] },
+                bloody.SigVariant { name: "A", fields: [bloody.SigField { name: "0", ty: bloody.Ordinal.of(0u64), has_default: false, private: false }] },
             ],
         },
     }
-    let env = blood.Sigs {
+    let env = bloody.Sigs {
         slot: [0u32, 1u32],
         defs: [
-            blood.Hash { a: 0x9200u64, b: 0u64, c: 0u64, d: 0u64 },
-            blood.Hash { a: 0x9200u64, b: 1u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9200u64, b: 0u64, c: 0u64, d: 0u64 },
+            bloody.Hash { a: 0x9200u64, b: 1u64, c: 0u64, d: 0u64 },
         ],
         sigs: [gen_opt, plain_enum],
         edges: [[], []],
     }
-    let s0 = blood.SlotPath { slots: [0u16] }
-    let s1 = blood.SlotPath { slots: [1u16] }
-    let types = blood.Types { nodes: [
-        blood.TyNode.Int { signed: false, bits: 64u8 },                               // 0: u64
-        blood.TyNode.Variant { slot: s0.clone(), variant: 0u32 },                     // 1: GenOpt.None
-        blood.TyNode.Variant { slot: s0.clone(), variant: 1u32 },                     // 2: GenOpt.Some(T)
-        blood.TyNode.Variant { slot: s0.clone(), variant: 2u32 },                     // 3: GenOpt.Count(u64)
-        blood.TyNode.Named { slot: s0, args: [blood.Ordinal.of(0u64)] },              // 4: GenOpt<u64>
-        blood.TyNode.Tuple { items: [blood.Ordinal.of(4u64), blood.Ordinal.of(2u64)] }, // 5: (GenOpt<u64>, GenOpt.Some)
-        blood.TyNode.Variant { slot: s1, variant: 0u32 },                             // 6: Plain.A(u64)
+    let s0 = bloody.SlotPath { slots: [0u16] }
+    let s1 = bloody.SlotPath { slots: [1u16] }
+    let types = bloody.Types { nodes: [
+        bloody.TyNode.Int { signed: false, bits: 64u8 },                               // 0: u64
+        bloody.TyNode.Variant { slot: s0.clone(), variant: 0u32 },                     // 1: GenOpt.None
+        bloody.TyNode.Variant { slot: s0.clone(), variant: 1u32 },                     // 2: GenOpt.Some(T)
+        bloody.TyNode.Variant { slot: s0.clone(), variant: 2u32 },                     // 3: GenOpt.Count(u64)
+        bloody.TyNode.Named { slot: s0, args: [bloody.Ordinal.of(0u64)] },              // 4: GenOpt<u64>
+        bloody.TyNode.Tuple { items: [bloody.Ordinal.of(4u64), bloody.Ordinal.of(2u64)] }, // 5: (GenOpt<u64>, GenOpt.Some)
+        bloody.TyNode.Variant { slot: s1, variant: 0u32 },                             // 6: Plain.A(u64)
     ] }
-    assert !upr_has_interior_mut(types, env, blood.Ordinal.of(1u64))
-    assert upr_has_interior_mut(types, env, blood.Ordinal.of(2u64))
-    assert !upr_has_interior_mut(types, env, blood.Ordinal.of(3u64))
-    assert !upr_has_interior_mut(types, env, blood.Ordinal.of(4u64))
+    assert !upr_has_interior_mut(types, env, bloody.Ordinal.of(1u64))
+    assert upr_has_interior_mut(types, env, bloody.Ordinal.of(2u64))
+    assert !upr_has_interior_mut(types, env, bloody.Ordinal.of(3u64))
+    assert !upr_has_interior_mut(types, env, bloody.Ordinal.of(4u64))
     // Clean cache for GenOpt<u64> (mask 0) must not hide GenOpt.Some (mask u64.MAX).
-    assert upr_has_interior_mut(types, env, blood.Ordinal.of(5u64))
-    assert !upr_has_interior_mut(types, env, blood.Ordinal.of(6u64))
+    assert upr_has_interior_mut(types, env, bloody.Ordinal.of(5u64))
+    assert !upr_has_interior_mut(types, env, bloody.Ordinal.of(6u64))
 }
 
 test "lint UnusedPureResult: flags discarded pure call in layer defer step_cfg" {
@@ -622,24 +622,24 @@ test "lint UnusedPureResult: honors arg_mask on generic SelfRef calls" {
 
     // Direct check with `home == std.u32.MAX` (matching `Callee.SelfRef`): `check_mask` separates
     // uninstantiated caller type parameters from instantiated callee parameters.
-    let p_types = blood.Types { nodes: [
-        blood.TyNode.Param { index: 0u32 },
-        blood.TyNode.Param { index: 1u32 },
-        blood.TyNode.Param { index: 64u32 },
+    let p_types = bloody.Types { nodes: [
+        bloody.TyNode.Param { index: 0u32 },
+        bloody.TyNode.Param { index: 1u32 },
+        bloody.TyNode.Param { index: 64u32 },
     ] }
-    let empty_env = blood.Sigs.empty()
+    let empty_env = bloody.Sigs.empty()
     let walk = upr_walk_new(UPR_TYPE_BUDGET)
-    assert upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, false, 0u64, blood.Ordinal.of(0u64), mut walk)
-    assert !upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, true, 0u64, blood.Ordinal.of(0u64), mut walk)
-    assert upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, true, 1u64, blood.Ordinal.of(0u64), mut walk)
-    assert !upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, true, 2u64, blood.Ordinal.of(0u64), mut walk)
-    assert upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, true, 2u64, blood.Ordinal.of(1u64), mut walk)
-    assert upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, true, 0u64, blood.Ordinal.of(2u64), mut walk)
+    assert upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, false, 0u64, bloody.Ordinal.of(0u64), mut walk)
+    assert !upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, true, 0u64, bloody.Ordinal.of(0u64), mut walk)
+    assert upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, true, 1u64, bloody.Ordinal.of(0u64), mut walk)
+    assert !upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, true, 2u64, bloody.Ordinal.of(0u64), mut walk)
+    assert upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, true, 2u64, bloody.Ordinal.of(1u64), mut walk)
+    assert upr_ty_has_interior_mut(p_types, empty_env, std.u32.MAX, true, 0u64, bloody.Ordinal.of(2u64), mut walk)
 }
 
 test "lint UnusedPureResult: reuses UprWalk clean cache, resets after exhaustion, and preserves nested child scratch" {
     let (clean_types, clean_env) = upr_diamond_env(30u64, false)
-    let root: blood.TyId = blood.Ordinal.of(0u64)
+    let root: bloody.TyId = bloody.Ordinal.of(0u64)
     let walk = upr_walk_new(UPR_TYPE_BUDGET)
     assert !upr_ty_has_interior_mut(clean_types, clean_env, std.u32.MAX, false, 0u64, root, mut walk)
     assert walk.clean.len() == 30u64
@@ -654,18 +654,18 @@ test "lint UnusedPureResult: reuses UprWalk clean cache, resets after exhaustion
     assert !walk.exhausted
 
     // A prior exhausted query must not leave `exhausted` set or `budget` depleted for the next query.
-    let dag_nodes: Vec<blood.TyNode> = [blood.TyNode.Int { signed: false, bits: 64u8 }]
+    let dag_nodes: Vec<bloody.TyNode> = [bloody.TyNode.Int { signed: false, bits: 64u8 }]
     for _ in 0..14u64 {
-        let prev: blood.TyId = blood.Ordinal.of(dag_nodes.len() - 1u64)
-        dag_nodes.push(blood.TyNode.Tuple { items: [prev, prev, prev, prev] })
+        let prev: bloody.TyId = bloody.Ordinal.of(dag_nodes.len() - 1u64)
+        dag_nodes.push(bloody.TyNode.Tuple { items: [prev, prev, prev, prev] })
     }
-    let dag_top: blood.TyId = blood.Ordinal.of(dag_nodes.len() - 1u64)
-    let dag_types = blood.Types { nodes: dag_nodes }
-    let empty_env = blood.Sigs.empty()
+    let dag_top: bloody.TyId = bloody.Ordinal.of(dag_nodes.len() - 1u64)
+    let dag_types = bloody.Types { nodes: dag_nodes }
+    let empty_env = bloody.Sigs.empty()
     let dag_walk = upr_walk_new(UPR_TYPE_BUDGET)
     assert upr_ty_has_interior_mut(dag_types, empty_env, std.u32.MAX, false, 0u64, dag_top, mut dag_walk)
     assert dag_walk.exhausted && dag_walk.budget == 0u64
-    assert !upr_ty_has_interior_mut(dag_types, empty_env, std.u32.MAX, false, 0u64, blood.Ordinal.of(0u64), mut dag_walk)
+    assert !upr_ty_has_interior_mut(dag_types, empty_env, std.u32.MAX, false, 0u64, bloody.Ordinal.of(0u64), mut dag_walk)
     assert !dag_walk.exhausted && dag_walk.budget == UPR_TYPE_BUDGET - 1u64 && dag_walk.stack.len() == 0u64
 
     // Nested generic-child traversal reuses one scratch buffer without clobbering outer slices.

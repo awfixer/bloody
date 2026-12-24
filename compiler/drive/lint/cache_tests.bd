@@ -2,7 +2,7 @@
 /// byte-identical to the cold verdict, and any input the verdict reads (a source byte, the lint
 /// config, the targets, the format) asks a new question. A planted verdict re-sealed under the
 /// held key is what a hit answers, so these tests see the cache read itself, not a lucky recompute.
-namespace blood.drive;
+namespace bloody.drive;
 
 /// The POSIX calls these tests need to plant a link, a FIFO or a read-only tree.
 pub extern service LcPosix {
@@ -25,19 +25,19 @@ fn lc_file(db: str) -> str needs { std.sys.Fs } {
 /// Re-seal the kept verdict at `path` with `text` under the key it already holds.
 fn lc_plant(path: str, text: str) -> bool needs { std.sys.Fs } {
     let raw = std.sys.Fs.read(path) ?? return false
-    let held = blood.store_v2.open_envelope<LintCacheEntry>(LINT_CACHE_TAG, raw.view_of()) ?? return false
-    let bytes = blood_core.packed(LintCacheEntry { key: held.key, text: text.clone(), code: 0u8 })
-    let sealed = blood.store_v2.envelope(LINT_CACHE_TAG, bytes.view_of())
+    let held = bloody.store_v2.open_envelope<LintCacheEntry>(LINT_CACHE_TAG, raw.view_of()) ?? return false
+    let bytes = bloody_core.packed(LintCacheEntry { key: held.key, text: text.clone(), code: 0u8 })
+    let sealed = bloody.store_v2.envelope(LINT_CACHE_TAG, bytes.view_of())
     std.sys.Fs.write_atomic(path, sealed.view_of()) ?? return false
     true
 }
 
 /// Rewrite `HEAD` with `seal`'s transport bytes and a fresh `SEAL_DOMAIN` trailer.
-priv fn lc_write_head(cache_dir: str, seal: blood.query.QueryIndex) -> bool needs { std.sys.Fs } {
-    let raw = blood_core.packed(seal)
+priv fn lc_write_head(cache_dir: str, seal: bloody.query.QueryIndex) -> bool needs { std.sys.Fs } {
+    let raw = bloody_core.packed(seal)
     let out = std.bytes.Bytes.with_capacity(raw.len() + 32u64)
     out.push_bytes(raw.view_of())
-    blood_core.digest(blood.query.SEAL_DOMAIN, raw.view_of()).append_le(mut out)
+    bloody_core.digest(bloody.query.SEAL_DOMAIN, raw.view_of()).append_le(mut out)
     let bytes = out.into_vec()
     std.sys.Fs.write_atomic("$cache_dir/HEAD", bytes.view_of()) ?? return false
     true
@@ -50,13 +50,13 @@ fn lc_app(dir: str) -> str needs { std.sys.Fs } {
     root
 }
 
-const LC_QUIET_KNOBS: [str; 4] = ["BLOOD_RT_NOCACHE", "BLOOD_VERIFY", "BLOOD_NO_VERDICT_CACHE", "BLOOD_QUERY_V2_COLD"]
+const LC_QUIET_KNOBS: [str; 4] = ["BDC_RT_NOCACHE", "BDC_VERIFY", "BDC_NO_VERDICT_CACHE", "BDC_QUERY_V2_COLD"]
 
 fn lc_quiet() -> Vec<(str, Option<str>)> needs { std.os.Libc } {
     let saved: Vec<(str, Option<str>)> = []
     for k in LC_QUIET_KNOBS {
         saved.push((k.clone(), provide { std.sys.SystemEnv } { std.sys.Env.var(k) }))
-        blood.drive_core.host_setenv(k, "")
+        bloody.drive_core.host_setenv(k, "")
     }
     saved
 }
@@ -64,8 +64,8 @@ fn lc_quiet() -> Vec<(str, Option<str>)> needs { std.os.Libc } {
 fn lc_restore(saved: Vec<(str, Option<str>)>) needs { std.os.Libc } {
     for (k, v) in saved {
         match v {
-            Option.Some(value) => blood.drive_core.host_setenv(k, value),
-            Option.None => blood.drive_core.host_unsetenv(k)
+            Option.Some(value) => bloody.drive_core.host_setenv(k, value),
+            Option.None => bloody.drive_core.host_unsetenv(k)
         }
     }
 }
@@ -77,7 +77,7 @@ test "K2 lint answers an unchanged lint from its verdict cache, byte-identical t
         let dir = std.os.temp_dir(sse_tmp(), "lint-cache-hit")?
         defer { std.os.remove_all(dir) ?? () }
         let root = lc_app(dir)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 41 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 41 }, "")?
         let inv = b2b_inv("$dir/db", Command.Lint { targets: [], fix: Option<Apply>.None })
         let cold = b2b_lint(root, inv.clone(), id.clone())
         assert cold.code == 1u8 && cold.text.contains("silent_catch")
@@ -98,7 +98,7 @@ test "K2 lint answers an unchanged lint from its verdict cache, byte-identical t
         assert healed.text == cold.text && healed.code == cold.code
         assert lc_plant(file, "planted again\n") && b2b_lint(root, inv.clone(), id.clone()).text == "planted again\n"
         // `--json` is its own question, and its warm answer matches its cold one too.
-        let json = CliInvocation { format: blood.diag.RenderFormat.Json, ..inv.clone() }
+        let json = CliInvocation { format: bloody.diag.RenderFormat.Json, ..inv.clone() }
         let jcold = b2b_lint(root, json.clone(), id.clone())
         assert jcold.code == 1u8 && jcold.text.contains("silent_catch") && !jcold.text.contains("planted")
         assert lc_count(inv.db) == 2
@@ -114,7 +114,7 @@ test "K2 lint's verdict cache misses on a source edit, a config edit and another
         let dir = std.os.temp_dir(sse_tmp(), "lint-cache-miss")?
         defer { std.os.remove_all(dir) ?? () }
         let root = lc_app(dir)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 42 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 42 }, "")?
         let inv = b2b_inv("$dir/db", Command.Lint { targets: [], fix: Option<Apply>.None })
         let cold = b2b_lint(root, inv.clone(), id.clone())
         assert cold.code == 1u8 && cold.text.contains("silent_catch") && !cold.text.contains("unused_local")
@@ -127,7 +127,7 @@ test "K2 lint's verdict cache misses on a source edit, a config edit and another
         assert lc_count(inv.db) == 1
         // The lint config is read beside the checkout, not by the check: it is a key of its own.
         assert lc_plant(file, "planted\n")
-        b2b_put(root, "blood-lint.json", "{\"allow\": [\"silent_catch\"]}\n")
+        b2b_put(root, "bdc-lint.json", "{\"allow\": [\"silent_catch\"]}\n")
         let allowed = b2b_lint(root, inv.clone(), id.clone())
         assert !allowed.text.contains("planted") && !allowed.text.contains("silent_catch") && allowed.text.contains("unused_local")
         let allowed_again = b2b_lint(root, inv.clone(), id.clone())
@@ -161,7 +161,7 @@ test "K2 lint reads verdict cache under --frozen without writing, and bypasses i
         defer { std.os.remove_all(dir) ?? () }
         defer { lc_chmod_tree("u+w", dir) }
         let root = lc_app(dir)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 43 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 43 }, "")?
         let inv = CliInvocation { argv: ["lint"], ..b2b_inv("$dir/db", Command.Lint { targets: [], fix: Option<Apply>.None }) }
         let frozen_inv = CliInvocation { frozen: true, argv: ["--frozen", "lint"], ..inv.clone() }
         let cold = b2b_lint(root, inv.clone(), id.clone())
@@ -173,19 +173,19 @@ test "K2 lint reads verdict cache under --frozen without writing, and bypasses i
         let frozen = b2b_lint(root, frozen_inv.clone(), id.clone())
         assert frozen.text == "planted\n" && frozen.code == 0u8
         assert lc_tree(inv.db) == before_ro
-        // `--frozen` still honors BLOOD_QUERY_V2_COLD=1 and BLOOD_NO_VERDICT_CACHE=1.
-        blood.drive_core.host_setenv("BLOOD_QUERY_V2_COLD", "1")
+        // `--frozen` still honors BDC_QUERY_V2_COLD=1 and BDC_NO_VERDICT_CACHE=1.
+        bloody.drive_core.host_setenv("BDC_QUERY_V2_COLD", "1")
         let frozen_cold = b2b_lint(root, frozen_inv.clone(), id.clone())
         assert frozen_cold.text == cold.text && frozen_cold.code == cold.code
-        blood.drive_core.host_setenv("BLOOD_QUERY_V2_COLD", "")
-        blood.drive_core.host_setenv("BLOOD_NO_VERDICT_CACHE", "1")
+        bloody.drive_core.host_setenv("BDC_QUERY_V2_COLD", "")
+        bloody.drive_core.host_setenv("BDC_NO_VERDICT_CACHE", "1")
         let frozen_nc = b2b_lint(root, frozen_inv.clone(), id.clone())
         assert frozen_nc.text == cold.text && frozen_nc.code == cold.code
-        blood.drive_core.host_setenv("BLOOD_NO_VERDICT_CACHE", "")
-        blood.drive_core.host_setenv("BLOOD_RT_NOCACHE", "1")
+        bloody.drive_core.host_setenv("BDC_NO_VERDICT_CACHE", "")
+        bloody.drive_core.host_setenv("BDC_RT_NOCACHE", "1")
         let frozen_rt = b2b_lint(root, frozen_inv.clone(), id.clone())
         assert frozen_rt.text == cold.text && frozen_rt.code == cold.code
-        blood.drive_core.host_setenv("BLOOD_RT_NOCACHE", "")
+        bloody.drive_core.host_setenv("BDC_RT_NOCACHE", "")
         assert lc_tree(inv.db) == before_ro
         lc_chmod_tree("u+w", inv.db)
         // On a miss with `k2-lint-cache` deleted, `--frozen` recomputes and creates nothing.
@@ -235,19 +235,19 @@ fn lc_chmod_tree(mode: str, path: str) needs { std.sys.Process } {
     let _ = try std.sys.Process.run_status(cmd)
 }
 
-test "K2 lint and lint --fix --dry-run under BLOOD_QUERY_V2_COLD=1 evaluate privately, fresh and after an edit" {
+test "K2 lint and lint --fix --dry-run under BDC_QUERY_V2_COLD=1 evaluate privately, fresh and after an edit" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let quiet = lc_quiet()
         defer { lc_restore(quiet) }
         let dir = std.os.temp_dir(sse_tmp(), "lint-cold")?
         defer { std.os.remove_all(dir) ?? () }
         let root = lc_app(dir)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 44 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 44 }, "")?
         let reference = b2b_lint(root, b2b_inv("$dir/ref", Command.Lint { targets: [], fix: Option<Apply>.None }), id.clone())
         assert reference.code == 1u8 && reference.text.contains("silent_catch")
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_QUERY_V2_COLD") } ?? ""
-        defer { blood.drive_core.host_setenv("BLOOD_QUERY_V2_COLD", old.clone()) }
-        blood.drive_core.host_setenv("BLOOD_QUERY_V2_COLD", "1")
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_QUERY_V2_COLD") } ?? ""
+        defer { bloody.drive_core.host_setenv("BDC_QUERY_V2_COLD", old.clone()) }
+        bloody.drive_core.host_setenv("BDC_QUERY_V2_COLD", "1")
         let inv = b2b_inv("$dir/db", Command.Lint { targets: [], fix: Option<Apply>.None })
         let dry = b2b_inv("$dir/db", Command.Lint { targets: [], fix: Option.Some(Apply.DryRun) })
         let fresh = b2b_lint(root, inv.clone(), id.clone())
@@ -275,7 +275,7 @@ test "K2 --frozen lint with its query cache deleted or read-only writes nothing 
         defer { std.os.remove_all(dir) ?? () }
         defer { lc_chmod_tree("u+w", dir) }
         let root = lc_app(dir)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 45 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 45 }, "")?
         let inv = b2b_inv("$dir/db", Command.Lint { targets: [], fix: Option<Apply>.None })
         let frozen = CliInvocation { frozen: true, ..inv.clone() }
         let synced = b2b_lint(root, inv.clone(), id.clone())
@@ -312,7 +312,7 @@ test "K2 lint treats a FIFO, a symlink or a directory at its verdict slot as a m
         let dir = std.os.temp_dir(sse_tmp(), "lint-cache-planted")?
         defer { std.os.remove_all(dir) ?? () }
         let root = lc_app(dir)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 46 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 46 }, "")?
         let inv = b2b_inv("$dir/db", Command.Lint { targets: [], fix: Option<Apply>.None })
         let cold = b2b_lint(root, inv.clone(), id.clone())
         assert cold.code == 1u8 && cold.text.contains("silent_catch")
@@ -358,20 +358,20 @@ test "K2 lint rejects an uncalled use_after_move in a local trust: .Std package 
         b2b_put(root, "std/lib.bd", "namespace std;\nfn sink(move s: str) { () }\npub fn uncalled_uam(move records: str) -> str {\n    sink(move records)\n    records\n}\n")
         b2b_put(root, "app/package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
         b2b_put(root, "app/lib.bd", "namespace app;\npub fn main() -> u64 { 0u64 }\n")
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 47 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 47 }, "")?
         let inv = b2b_inv("$dir/db", Command.Lint { targets: [], fix: Option<Apply>.None })
         // 1. Fresh `bdc lint` checks the whole workspace (local `std/` included) and refuses before sealing.
         let cold = b2b_lint(root, inv.clone(), id.clone())
         assert cold.code == 1u8 && cold.text.contains("uncalled_uam") && cold.text.contains("use of moved value")
-        assert blood.store_v2.recover_tip(k2_store_dir(inv.db))?.owner().generation.value == 0u64
-        assert (try blood.query.read_index(k2_cache_dir(inv.db), blood.query.IndexKind.BranchGreen)).ok() is Option.None
+        assert bloody.store_v2.recover_tip(k2_store_dir(inv.db))?.owner().generation.value == 0u64
+        assert (try bloody.query.read_index(k2_cache_dir(inv.db), bloody.query.IndexKind.BranchGreen)).ok() is Option.None
         assert lc_count(inv.db) == 0
         // 2. Bare `bdc check` includes local `std/` too: it refuses the same move and seals nothing,
         // so no sealed checkout can replay this workspace green.
         let checked = b2b_check(root, inv.db, id.clone())
         assert checked.code == 1u8 && checked.text.contains("uncalled_uam") && checked.text.contains("use of moved value")
-        assert blood.store_v2.recover_tip(k2_store_dir(inv.db))?.owner().generation.value == 0u64
-        assert (try blood.query.read_index(k2_cache_dir(inv.db), blood.query.IndexKind.BranchGreen)).ok() is Option.None
+        assert bloody.store_v2.recover_tip(k2_store_dir(inv.db))?.owner().generation.value == 0u64
+        assert (try bloody.query.read_index(k2_cache_dir(inv.db), bloody.query.IndexKind.BranchGreen)).ok() is Option.None
         assert lc_count(inv.db) == 0
         let after_check = b2b_lint(root, inv.clone(), id.clone())
         assert after_check.code == 1u8 && after_check.text.contains("uncalled_uam") && after_check.text.contains("use of moved value")
@@ -390,14 +390,14 @@ test "K2 lint rejects an uncalled use_after_move in a local trust: .Std package 
     }
 }
 
-test "K2 lint bypasses k2-lint-cache under BLOOD_VERIFY, BLOOD_NO_VERDICT_CACHE=1 and BLOOD_RT_NOCACHE=1" {
+test "K2 lint bypasses k2-lint-cache under BDC_VERIFY, BDC_NO_VERDICT_CACHE=1 and BDC_RT_NOCACHE=1" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let quiet = lc_quiet()
         defer { lc_restore(quiet) }
         let dir = std.os.temp_dir(sse_tmp(), "lint-cache-verify-knobs")?
         defer { std.os.remove_all(dir) ?? () }
         let root = lc_app(dir)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 48 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 48 }, "")?
         let inv = b2b_inv("$dir/db", Command.Lint { targets: [], fix: Option<Apply>.None })
         let cold = b2b_lint(root, inv.clone(), id.clone())
         assert cold.code == 1u8 && cold.text.contains("silent_catch")
@@ -405,38 +405,38 @@ test "K2 lint bypasses k2-lint-cache under BLOOD_VERIFY, BLOOD_NO_VERDICT_CACHE=
         assert file != "" && lc_plant(file, "planted\n")
         assert b2b_lint(root, inv.clone(), id.clone()).text == "planted\n"
 
-        // BLOOD_VERIFY=1 and BLOOD_VERIFY=dirty never read or populate k2-lint-cache.
-        blood.drive_core.host_setenv("BLOOD_VERIFY", "1")
+        // BDC_VERIFY=1 and BDC_VERIFY=dirty never read or populate k2-lint-cache.
+        bloody.drive_core.host_setenv("BDC_VERIFY", "1")
         let v1 = b2b_lint(root, inv.clone(), id.clone())
         assert v1.text == cold.text && v1.code == cold.code && !v1.text.contains("planted")
         let v1_fresh = b2b_inv("$dir/db-v1", Command.Lint { targets: [], fix: Option<Apply>.None })
         let v1_cold = b2b_lint(root, v1_fresh.clone(), id.clone())
         assert v1_cold.text == cold.text && lc_count(v1_fresh.db) == 0
 
-        blood.drive_core.host_setenv("BLOOD_VERIFY", "dirty")
+        bloody.drive_core.host_setenv("BDC_VERIFY", "dirty")
         let vd = b2b_lint(root, inv.clone(), id.clone())
         assert vd.text == cold.text && vd.code == cold.code && !vd.text.contains("planted")
-        blood.drive_core.host_setenv("BLOOD_VERIFY", "")
+        bloody.drive_core.host_setenv("BDC_VERIFY", "")
         assert b2b_lint(root, inv.clone(), id.clone()).text == "planted\n"
 
-        // BLOOD_NO_VERDICT_CACHE=1 bypasses stale k2-lint-cache reads and writes nothing new.
-        blood.drive_core.host_setenv("BLOOD_NO_VERDICT_CACHE", "1")
+        // BDC_NO_VERDICT_CACHE=1 bypasses stale k2-lint-cache reads and writes nothing new.
+        bloody.drive_core.host_setenv("BDC_NO_VERDICT_CACHE", "1")
         let nc = b2b_lint(root, inv.clone(), id.clone())
         assert nc.text == cold.text && nc.code == cold.code && !nc.text.contains("planted")
         let nc_fresh = b2b_inv("$dir/db-nc", Command.Lint { targets: [], fix: Option<Apply>.None })
         let nc_cold = b2b_lint(root, nc_fresh.clone(), id.clone())
         assert nc_cold.text == cold.text && lc_count(nc_fresh.db) == 0
-        blood.drive_core.host_setenv("BLOOD_NO_VERDICT_CACHE", "")
+        bloody.drive_core.host_setenv("BDC_NO_VERDICT_CACHE", "")
         assert b2b_lint(root, inv.clone(), id.clone()).text == "planted\n"
 
-        // BLOOD_RT_NOCACHE=1 bypasses stale k2-lint-cache reads and writes nothing new.
-        blood.drive_core.host_setenv("BLOOD_RT_NOCACHE", "1")
+        // BDC_RT_NOCACHE=1 bypasses stale k2-lint-cache reads and writes nothing new.
+        bloody.drive_core.host_setenv("BDC_RT_NOCACHE", "1")
         let rt = b2b_lint(root, inv.clone(), id.clone())
         assert rt.text == cold.text && rt.code == cold.code && !rt.text.contains("planted")
         let rt_fresh = b2b_inv("$dir/db-rt", Command.Lint { targets: [], fix: Option<Apply>.None })
         let rt_cold = b2b_lint(root, rt_fresh.clone(), id.clone())
         assert rt_cold.text == cold.text && lc_count(rt_fresh.db) == 0
-        blood.drive_core.host_setenv("BLOOD_RT_NOCACHE", "")
+        bloody.drive_core.host_setenv("BDC_RT_NOCACHE", "")
         assert b2b_lint(root, inv, id).text == "planted\n"
     }
 }
@@ -459,14 +459,14 @@ test "K2 targeted lint scopes to library targets without checking unrelated pack
         b2b_put(root, "apps/bin/package.bd", "Package { name: \"bin\", src: \".\" }\n")
         // Unrelated package has a type error; scoped `bdc lint pkg/lib/` must not check it.
         b2b_put(root, "apps/bin/main.bd", "namespace bin;\npub fn broken() -> u64 { \"nope\" }\n")
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 49 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 49 }, "")?
         let lib_inv = b2b_inv("$dir/db", Command.Lint { targets: ["pkg/lib/"], fix: Option<Apply>.None })
         // 1. Cold scoped lint succeeds with pkg/lib's own finding, skips apps/bin and uncalled std,
         // and leaves HEAD at generation 0 without sealing a workspace verdict.
         let cold = b2b_lint(root, lib_inv.clone(), id.clone())
         assert cold.code == 1u8 && cold.text.contains("silent_catch") && cold.text.contains("pkg/lib/lib.bd:4:")
         assert !cold.text.contains("uncalled_uam") && !cold.text.contains("broken")
-        assert blood.store_v2.recover_tip(k2_store_dir(lib_inv.db))?.owner().generation.value == 0u64
+        assert bloody.store_v2.recover_tip(k2_store_dir(lib_inv.db))?.owner().generation.value == 0u64
         assert lc_count(lib_inv.db) == 0
         // 2. Definition-free directory returns 0 findings instead of failing on empty `.Roots([])`.
         let empty = b2b_lint(root, b2b_inv("$dir/db", Command.Lint { targets: ["pkg/empty/"], fix: Option<Apply>.None }), id.clone())
@@ -514,29 +514,29 @@ test "K2 targeted lint binds cache key to the single matched BranchGreen seal ac
         b2b_put(root, "pkg/lib/package.bd", pkg_a)
         let lib_a = "namespace lib;\nenum Boom { Oops }\nfn load() -> u64 fails { Boom } { fail Boom.Oops }\nfn caller() -> u64 { try { load()? } catch { _ => 7 } }\n"
         b2b_put(root, "pkg/lib/lib.bd", lib_a)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 50 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 50 }, "")?
         let inv = b2b_inv(db, Command.Lint { targets: ["pkg/lib/"], fix: Option<Apply>.None })
         // 1. Seal checkout A, retain its owner and cache key A, and plant a sentinel under key A.
         assert b2b_check(root, db, id.clone()).code == 0u8
-        let disk = blood.drive_core.system_disk()
-        let cfg = blood.lint.LintConfig.empty()
+        let disk = bloody.drive_core.system_disk()
+        let cfg = bloody.lint.LintConfig.empty()
         let lib = QueryStd {}
         let owner_a = match lint_open_owner(inv.clone()) {
             .Ok(s) => s
-            .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+            .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
         }
         let fence_a = owner_a.owner()
         let key_a = match lint_cache_key(disk, inv.clone(), root.clone(), lib.clone(), id.clone(), cfg.clone(), owner_a) {
             Option.Some(value) => value
-            Option.None => fail blood.drive_core.Corrupt { what: "expected lint cache key A", at: 0 }
+            Option.None => fail bloody.drive_core.Corrupt { what: "expected lint cache key A", at: 0 }
         }
-        lint_cache_write(db, key_a, blood.diag.Rendered { text: "planted-A\n", code: 0u8 })
+        lint_cache_write(db, key_a, bloody.diag.Rendered { text: "planted-A\n", code: 0u8 })
         assert b2b_lint(root, inv.clone(), id.clone()).text == "planted-A\n"
         // 2. Un-resealed blank-line edit (checkout B on disk, BranchGreen still A, zero semantic edits):
         // must bypass key A on both read and write, report line 5, and preserve planted-A under key A.
         let lib_b = "\n$lib_a"
         b2b_put(root, "pkg/lib/lib.bd", lib_b)
-        let prof_u = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof_u = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib_u = QueryStd {}
         match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib_u, id.clone(), owner_a.clone(), ["pkg/lib/"], cfg.clone(), mut prof_u)? {
             Result.Ok { value: Qv2LintPrep.Ready { read, cache_key, exact_seal, .. } } => {
@@ -544,7 +544,7 @@ test "K2 targeted lint binds cache key to the single matched BranchGreen seal ac
                 cs.close()
                 assert !exact_seal && cache_key is Option.None && read.records == 0u64
             }
-            _ => fail blood.drive_core.Corrupt { what: "expected unsealed Ready for blank-line edit", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected unsealed Ready for blank-line edit", at: 0 }
         }
         let shifted = b2b_lint(root, inv.clone(), id.clone())
         assert shifted.code == 1u8 && shifted.text.contains("pkg/lib/lib.bd:5:") && !shifted.text.contains("planted-A")
@@ -555,15 +555,15 @@ test "K2 targeted lint binds cache key to the single matched BranchGreen seal ac
         assert b2b_check(root, db, id.clone()).code == 0u8
         let owner_b = match lint_open_owner(inv.clone()) {
             .Ok(s) => s
-            .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+            .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
         }
         assert owner_b.owner() == fence_a
         let key_b = match lint_cache_key(disk, inv.clone(), root.clone(), lib.clone(), id.clone(), cfg.clone(), owner_b) {
             Option.Some(value) => value
-            Option.None => fail blood.drive_core.Corrupt { what: "expected lint cache key B", at: 0 }
+            Option.None => fail bloody.drive_core.Corrupt { what: "expected lint cache key B", at: 0 }
         }
         assert key_b.slot == key_a.slot && key_b.key != key_a.key
-        let prof_b = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof_b = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib_bp = QueryStd {}
         match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib_bp, id.clone(), owner_a, ["pkg/lib/"], cfg.clone(), mut prof_b)? {
             Result.Ok { value: Qv2LintPrep.Ready { read, cache_key, exact_seal, .. } } => {
@@ -572,7 +572,7 @@ test "K2 targeted lint binds cache key to the single matched BranchGreen seal ac
                 assert exact_seal
                 assert cache_key is Option.Some(got) && got.slot == key_b.slot && got.key == key_b.key
             }
-            _ => fail blood.drive_core.Corrupt { what: "expected exact-seal Ready for resealed checkout B", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected exact-seal Ready for resealed checkout B", at: 0 }
         }
         let lint_b = b2b_lint(root, inv.clone(), id.clone())
         assert lint_b.code == 1u8 && lint_b.text.contains("pkg/lib/lib.bd:5:") && !lint_b.text.contains("planted-A")
@@ -580,9 +580,9 @@ test "K2 targeted lint binds cache key to the single matched BranchGreen seal ac
         let saved_b = lint_cache_read(db, key_b)
         assert saved_b is Option.Some(v) && v.text == lint_b.text
         // 4. Layout (`package.bd`) change with byte-identical `.bd` files bypasses cache.
-        lint_cache_write(db, key_b, blood.diag.Rendered { text: "planted-B\n", code: 0u8 })
+        lint_cache_write(db, key_b, bloody.diag.Rendered { text: "planted-B\n", code: 0u8 })
         b2b_put(root, "pkg/lib/package.bd", "Package { name: \"lib\", src: \".\", test_caps: [.Clock] }\n")
-        let prof_l = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof_l = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib_l = QueryStd {}
         match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib_l, id.clone(), owner_b.clone(), ["pkg/lib/"], cfg.clone(), mut prof_l)? {
             Result.Ok { value: Qv2LintPrep.Ready { read, cache_key, exact_seal, .. } } => {
@@ -590,7 +590,7 @@ test "K2 targeted lint binds cache key to the single matched BranchGreen seal ac
                 cs.close()
                 assert !exact_seal && cache_key is Option.None
             }
-            _ => fail blood.drive_core.Corrupt { what: "expected unsealed Ready for package.bd layout edit", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected unsealed Ready for package.bd layout edit", at: 0 }
         }
         let layout_out = b2b_lint(root, inv.clone(), id.clone())
         assert layout_out.code == 1u8 && layout_out.text.contains("pkg/lib/lib.bd:5:") && !layout_out.text.contains("planted-B")
@@ -604,7 +604,7 @@ test "K2 targeted lint binds cache key to the single matched BranchGreen seal ac
         let pack_bytes = std.sys.Fs.read("$cache_dir/checkout.pack")?
         std.sys.Fs.write_atomic("$cache_dir/selection.index", seal_bytes.view_of())?
         std.sys.Fs.remove("$cache_dir/HEAD")?
-        let prof_s = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof_s = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib_s = QueryStd {}
         match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib_s, id.clone(), owner_b.clone(), ["pkg/lib/"], cfg.clone(), mut prof_s)? {
             Result.Ok { value: Qv2LintPrep.Ready { read, cache_key, exact_seal, .. } } => {
@@ -612,7 +612,7 @@ test "K2 targeted lint binds cache key to the single matched BranchGreen seal ac
                 cs.close()
                 assert !exact_seal && cache_key is Option.None
             }
-            _ => fail blood.drive_core.Corrupt { what: "expected unsealed Ready when BranchGreen is absent", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected unsealed Ready when BranchGreen is absent", at: 0 }
         }
         // 6. A superseded owner (`!owner.current_on_disk()`) cannot hit planted-B even if seal files still match.
         b2b_put(root, "pkg/lib/lib.bd", "\nnamespace lib;\nenum Boom { Oops }\nfn load() -> u64 fails { Boom } { fail Boom.Oops }\nfn caller() -> u64 { try { load()? } catch { _ => 88 } }\n")
@@ -622,10 +622,10 @@ test "K2 targeted lint binds cache key to the single matched BranchGreen seal ac
         std.sys.Fs.write_atomic("$cache_dir/HEAD", seal_bytes.view_of())?
         std.sys.Fs.write_atomic("$cache_dir/sites", sites_bytes.view_of())?
         std.sys.Fs.write_atomic("$cache_dir/checkout.pack", pack_bytes.view_of())?
-        let prof_stale = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof_stale = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib_stale = QueryStd {}
         match qv2_b2b_prepare_lint_scoped(inv, root, mut lib_stale, id, owner_b, ["pkg/lib/"], cfg, mut prof_stale)? {
-            Result.Ok(Qv2LintPrep.Done(_)) => fail blood.drive_core.Corrupt { what: "stale owner must not hit lint cache", at: 0 }
+            Result.Ok(Qv2LintPrep.Done(_)) => fail bloody.drive_core.Corrupt { what: "stale owner must not hit lint cache", at: 0 }
             Result.Ok { value: Qv2LintPrep.Ready { read, cache_key, exact_seal, .. } } => {
                 let cs = read.cs
                 cs.close()
@@ -647,9 +647,9 @@ test "K2 targeted lint --json preserves structured load refusal and matches bare
         let root = "$dir/app"
         b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
         b2b_put(root, "lib.bd", "namespace app;\npub fn broken( -> u64 {\n")
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 51 }, "")?
-        let bare = b2b_lint(root, CliInvocation { format: blood.diag.RenderFormat.Json, ..b2b_inv("$dir/db-bare", Command.Lint { targets: [], fix: Option<Apply>.None }) }, id.clone())
-        let tgt = b2b_lint(root, CliInvocation { format: blood.diag.RenderFormat.Json, ..b2b_inv("$dir/db-tgt", Command.Lint { targets: ["lib.bd"], fix: Option<Apply>.None }) }, id.clone())
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 51 }, "")?
+        let bare = b2b_lint(root, CliInvocation { format: bloody.diag.RenderFormat.Json, ..b2b_inv("$dir/db-bare", Command.Lint { targets: [], fix: Option<Apply>.None }) }, id.clone())
+        let tgt = b2b_lint(root, CliInvocation { format: bloody.diag.RenderFormat.Json, ..b2b_inv("$dir/db-tgt", Command.Lint { targets: ["lib.bd"], fix: Option<Apply>.None }) }, id.clone())
         assert bare.code == 1u8 && tgt.code == bare.code
         assert tgt.text.contains("\"stage\":\"load\"") && tgt.text.contains("\"diagnostics\"") && !tgt.text.contains("host_refused")
         assert (try std.json.decode<std.json.Value>(tgt.text.clone().trim())).ok() is Option.Some
@@ -659,15 +659,15 @@ test "K2 targeted lint --json preserves structured load refusal and matches bare
         assert b2b_check(root, db, id.clone()).code == 0u8
         let head = b2b_head(db)
         b2b_put(root, "lib.bd", "namespace app;\npub fn ok() -> u64 { 22u64 }\n")
-        let bare_frz = b2b_lint(root, CliInvocation { frozen: true, format: blood.diag.RenderFormat.Json, ..b2b_inv(db, Command.Lint { targets: [], fix: Option<Apply>.None }) }, id.clone())
-        let tgt_frz = b2b_lint(root, CliInvocation { frozen: true, format: blood.diag.RenderFormat.Json, ..b2b_inv(db, Command.Lint { targets: ["lib.bd"], fix: Option<Apply>.None }) }, id.clone())
+        let bare_frz = b2b_lint(root, CliInvocation { frozen: true, format: bloody.diag.RenderFormat.Json, ..b2b_inv(db, Command.Lint { targets: [], fix: Option<Apply>.None }) }, id.clone())
+        let tgt_frz = b2b_lint(root, CliInvocation { frozen: true, format: bloody.diag.RenderFormat.Json, ..b2b_inv(db, Command.Lint { targets: ["lib.bd"], fix: Option<Apply>.None }) }, id.clone())
         assert bare_frz.code == 1u8 && tgt_frz.code == bare_frz.code && tgt_frz.text == bare_frz.text
         assert b2b_head(db) == head
         // Missing manifest reports `workspace_refused`, not `host_refused`.
         let empty = "$dir/empty"
         std.sys.Fs.make_dir_all(empty)?
-        let bare_ws = b2b_lint(empty, CliInvocation { format: blood.diag.RenderFormat.Json, ..b2b_inv("$dir/db-ws-bare", Command.Lint { targets: [], fix: Option<Apply>.None }) }, id.clone())
-        let tgt_ws = b2b_lint(empty, CliInvocation { format: blood.diag.RenderFormat.Json, ..b2b_inv("$dir/db-ws-tgt", Command.Lint { targets: ["lib.bd"], fix: Option<Apply>.None }) }, id)
+        let bare_ws = b2b_lint(empty, CliInvocation { format: bloody.diag.RenderFormat.Json, ..b2b_inv("$dir/db-ws-bare", Command.Lint { targets: [], fix: Option<Apply>.None }) }, id.clone())
+        let tgt_ws = b2b_lint(empty, CliInvocation { format: bloody.diag.RenderFormat.Json, ..b2b_inv("$dir/db-ws-tgt", Command.Lint { targets: ["lib.bd"], fix: Option<Apply>.None }) }, id)
         assert bare_ws.code == 1u8 && tgt_ws.code == bare_ws.code && tgt_ws.text == bare_ws.text
         assert tgt_ws.text.contains("\"workspace_refused\"")
     }
@@ -745,7 +745,7 @@ priv layer LcFallbackHook: LintExecHook needs { std.sys.Fs, LcFallbackCtl } {
 
 test "K2 targeted lint HostRefusal fallback bypasses verdict cache on retry and zero-edit replay" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
+        bloody.dev_x64.enable_test_host_override()
         let quiet = lc_quiet()
         defer { lc_restore(quiet) }
         let dir = std.os.temp_dir(sse_tmp(), "lint-scoped-fallback")?
@@ -760,7 +760,7 @@ test "K2 targeted lint HostRefusal fallback bypasses verdict cache on retry and 
         let lib_a = "namespace lib;\nenum Boom { Oops }\nfn load() -> u64 fails { Boom } { fail Boom.Oops }\nfn caller() -> u64 { try { load()? } catch { _ => 7 } }\n"
         let lib_b = "\n$lib_a"
         let lib_path = "$root/pkg/lib/lib.bd"
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 52 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 52 }, "")?
         let inv = b2b_inv(db, Command.Lint { targets: ["pkg/lib/"], fix: Option<Apply>.None })
         provide { LcFallbackStore } {
             provide { LcFallbackHook, NoFileReplaceHook } {
@@ -769,21 +769,21 @@ test "K2 targeted lint HostRefusal fallback bypasses verdict cache on retry and 
                 // replay. Replay must report line 5 without writing it under checkout A's cache key.
                 b2b_put(root, "pkg/lib/lib.bd", broken)
                 LcFallbackCtl.arm(lib_path.clone(), lib_a.clone(), lib_b.clone())
-                let prof1 = blood.drive_core.RunProfile.with_sink(.Off)
+                let prof1 = bloody.drive_core.RunProfile.with_sink(.Off)
                 let lib1 = QueryStd {}
                 let out1 = exec_lint_v2_hooked(inv.clone(), root.clone(), mut lib1, id.clone(), mut prof1)?
                 let (retries1, replays1) = LcFallbackCtl.counts()
                 assert retries1 == 1u64 && replays1 == 1u64
                 assert out1.code == 1u8 && out1.text.contains("pkg/lib/lib.bd:5:")
                 assert lc_count(db) == 0u64
-                let disk = blood.drive_core.system_disk()
+                let disk = bloody.drive_core.system_disk()
                 let owner_a = match lint_open_owner(inv.clone()) {
                     .Ok(s) => s
-                    .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+                    .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
                 }
-                let key_a = match lint_cache_key(disk, inv.clone(), root.clone(), QueryStd {}, id.clone(), blood.lint.LintConfig.empty(), owner_a) {
+                let key_a = match lint_cache_key(disk, inv.clone(), root.clone(), QueryStd {}, id.clone(), bloody.lint.LintConfig.empty(), owner_a) {
                     Option.Some(value) => value
-                    Option.None => fail blood.drive_core.Corrupt { what: "expected lint cache key A after fallback retry", at: 0 }
+                    Option.None => fail bloody.drive_core.Corrupt { what: "expected lint cache key A after fallback retry", at: 0 }
                 }
                 assert lint_cache_read(db, key_a) is Option.None
                 // Restoring checkout A must serve line 4, not a poisoned line-5 verdict.
@@ -792,11 +792,11 @@ test "K2 targeted lint HostRefusal fallback bypasses verdict cache on retry and 
                 assert restored.code == 1u8 && restored.text.contains("pkg/lib/lib.bd:4:") && !restored.text.contains("pkg/lib/lib.bd:5:")
                 // 2. With a sentinel already planted under key A, the fallback path must also bypass
                 // cache reads (returning line 5, not the sentinel) and cache writes (keeping key A).
-                lint_cache_write(db, key_a, blood.diag.Rendered { text: "planted-A\n", code: 0u8 })
+                lint_cache_write(db, key_a, bloody.diag.Rendered { text: "planted-A\n", code: 0u8 })
                 assert b2b_lint(root, inv.clone(), id.clone()).text == "planted-A\n"
                 b2b_put(root, "pkg/lib/lib.bd", broken)
                 LcFallbackCtl.arm(lib_path, lib_a, lib_b)
-                let prof2 = blood.drive_core.RunProfile.with_sink(.Off)
+                let prof2 = bloody.drive_core.RunProfile.with_sink(.Off)
                 let lib2 = QueryStd {}
                 let out2 = exec_lint_v2_hooked(inv.clone(), root.clone(), mut lib2, id.clone(), mut prof2)?
                 let (retries2, replays2) = LcFallbackCtl.counts()
@@ -809,24 +809,24 @@ test "K2 targeted lint HostRefusal fallback bypasses verdict cache on retry and 
     }
 }
 
-priv fn lc_page_path(cache_dir: str, rel: str, text: str) -> str needs { std.sys.Fs } fails { blood.drive_core.Corrupt } {
-    let seal = match (try blood.query.read_index(cache_dir.clone(), blood.query.IndexKind.BranchGreen)).ok() {
+priv fn lc_page_path(cache_dir: str, rel: str, text: str) -> str needs { std.sys.Fs } fails { bloody.drive_core.Corrupt } {
+    let seal = match (try bloody.query.read_index(cache_dir.clone(), bloody.query.IndexKind.BranchGreen)).ok() {
         Option.Some(value) => value
-        Option.None => fail blood.drive_core.Corrupt { what: "missing BranchGreen seal", at: 0 }
+        Option.None => fail bloody.drive_core.Corrupt { what: "missing BranchGreen seal", at: 0 }
     }
     let cat = match seal.catalog {
         Option.Some(value) => value
-        Option.None => fail blood.drive_core.Corrupt { what: "missing catalog digest", at: 0 }
+        Option.None => fail bloody.drive_core.Corrupt { what: "missing catalog digest", at: 0 }
     }
     let held = match seal.checkout {
         Option.Some(value) => value
-        Option.None => fail blood.drive_core.Corrupt { what: "missing checkout digest", at: 0 }
+        Option.None => fail bloody.drive_core.Corrupt { what: "missing checkout digest", at: 0 }
     }
-    let state = match checkout_state(cache_dir.clone(), .Accepted, held, blood.emit.SourceRequest.Traps, false) {
+    let state = match checkout_state(cache_dir.clone(), .Accepted, held, bloody.emit.SourceRequest.Traps, false) {
         Option.Some(value) => value
-        Option.None => fail blood.drive_core.Corrupt { what: "missing checkout state", at: 0 }
+        Option.None => fail bloody.drive_core.Corrupt { what: "missing checkout state", at: 0 }
     }
-    checkout_text_file(cache_dir, state.observed.policy, cat, rel, blood.query.as_digest(blood.ingest.source_digest(text))).path
+    checkout_text_file(cache_dir, state.observed.policy, cat, rel, bloody.query.as_digest(bloody.ingest.source_digest(text))).path
 }
 
 test "K2 warm targeted lint admits with .Check, loads only targeted presentation pages, and retries cleanly on missing pages" {
@@ -849,7 +849,7 @@ test "K2 warm targeted lint admits with .Check, loads only targeted presentation
         b2b_put(root, "pkg/lib/helper.bd", helper_v1)
         b2b_put(root, "pkg/other/package.bd", "Package { name: \"other\", src: \".\" }\n")
         b2b_put(root, "pkg/other/other.bd", other_src)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 53 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 53 }, "")?
         let file_inv = b2b_inv(db, Command.Lint { targets: ["pkg/lib/lib.bd"], fix: Option<Apply>.None })
         assert b2b_check(root, db, id.clone()).code == 0u8
         let cache_dir = k2_cache_dir(db)
@@ -859,21 +859,21 @@ test "K2 warm targeted lint admits with .Check, loads only targeted presentation
         std.sys.Fs.remove(other_page)?
         let owner = match lint_open_owner(file_inv.clone()) {
             .Ok(s) => s
-            .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+            .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
         }
-        let prof = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib = QueryStd {}
-        match qv2_b2b_prepare_lint_scoped(file_inv.clone(), root.clone(), mut lib, id.clone(), move owner, ["pkg/lib/lib.bd"], blood.lint.LintConfig.empty(), mut prof)? {
+        match qv2_b2b_prepare_lint_scoped(file_inv.clone(), root.clone(), mut lib, id.clone(), move owner, ["pkg/lib/lib.bd"], bloody.lint.LintConfig.empty(), mut prof)? {
             Result.Ok(Qv2LintPrep.Ready { read, paths, cache_key, exact_seal }) => {
                 assert exact_seal && cache_key is Option.Some
                 assert paths is Option.Some(ps) && ps.len() == 1u64 && ps.contains("pkg/lib/lib.bd")
-                assert read.sites.names.contains(blood_core.DefName { pkg: "lib", ns: "lib", label: "caller" })
-                assert !read.sites.names.contains(blood_core.DefName { pkg: "lib", ns: "lib", label: "helper" })
-                assert !read.sites.names.contains(blood_core.DefName { pkg: "other", ns: "other", label: "unrelated" })
+                assert read.sites.names.contains(bloody_core.DefName { pkg: "lib", ns: "lib", label: "caller" })
+                assert !read.sites.names.contains(bloody_core.DefName { pkg: "lib", ns: "lib", label: "helper" })
+                assert !read.sites.names.contains(bloody_core.DefName { pkg: "other", ns: "other", label: "unrelated" })
                 let cs = read.cs
                 cs.close()
             }
-            _ => fail blood.drive_core.Corrupt { what: "expected exact-seal Ready for single-file targeted lint", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected exact-seal Ready for single-file targeted lint", at: 0 }
         }
         let first = b2b_lint(root, file_inv.clone(), id.clone())
         assert first.code == 1u8 && first.text.contains("silent_catch") && first.text.contains("pkg/lib/lib.bd:4:")
@@ -928,7 +928,7 @@ test "K2 bare lint reuses an exact live BranchGreen seal, falls back on drift, a
         b2b_put(root, "apps/app/main.bd", "namespace app;\npub fn main() -> u8 { 0u8 }\n")
         b2b_put(root, "apps/app/api.bd", "namespace app;\npub fn orphan() -> u64 { 1u64 }\n")
         b2b_put(root, "apps/app/api_tests.bd", "namespace app;\ntest \"uses orphan\" { let _ = orphan() }\n")
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 54 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 54 }, "")?
         let inv = b2b_inv(db, Command.Lint { targets: [], fix: Option<Apply>.None })
         // 1. A clean check seals the workspace; no lint verdict exists yet.
         let checked = b2b_check(root, db, id.clone())
@@ -936,11 +936,11 @@ test "K2 bare lint reuses an exact live BranchGreen seal, falls back on drift, a
         // 2. Warm bare prep hits the exact seal with a reusable workspace scope without replaying the query wave.
         let owner = match lint_open_owner(inv.clone()) {
             .Ok(s) => s
-            .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+            .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
         }
-        let prof = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib = QueryStd {}
-        match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib, id.clone(), move owner, [], blood.lint.LintConfig.empty(), mut prof)? {
+        match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib, id.clone(), move owner, [], bloody.lint.LintConfig.empty(), mut prof)? {
             Result.Ok { value: Qv2LintPrep.Ready { read, paths, cache_key, exact_seal } } => {
                 assert exact_seal && cache_key is Option.Some
                 assert paths is Option.None
@@ -948,7 +948,7 @@ test "K2 bare lint reuses an exact live BranchGreen seal, falls back on drift, a
                 let cs = read.cs
                 cs.close()
             }
-            _ => fail blood.drive_core.Corrupt { what: "expected exact-seal Ready for warm bare lint", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected exact-seal Ready for warm bare lint", at: 0 }
         }
         // 3. Bare lint reports both the library finding and the binary unwired_export, and caches it.
         let first = b2b_lint(root, inv.clone(), id.clone())
@@ -960,15 +960,15 @@ test "K2 bare lint reuses an exact live BranchGreen seal, falls back on drift, a
         std.os.remove_all(checkout_text_dir(cache_dir.clone()))?
         let owner_hit = match lint_open_owner(inv.clone()) {
             .Ok(s) => s
-            .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+            .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
         }
-        let prof_hit = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof_hit = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib_hit = QueryStd {}
-        match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib_hit, id.clone(), move owner_hit, [], blood.lint.LintConfig.empty(), mut prof_hit)? {
+        match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib_hit, id.clone(), move owner_hit, [], bloody.lint.LintConfig.empty(), mut prof_hit)? {
             Result.Ok { value: Qv2LintPrep.Done(ans) } => {
                 assert ans.text == "planted-bare\n" && ans.code == 0u8
             }
-            _ => fail blood.drive_core.Corrupt { what: "expected verdict-cache Done for bare lint", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected verdict-cache Done for bare lint", at: 0 }
         }
         let before_frozen = lc_tree(db)
         let frozen_hit = b2b_lint(root, CliInvocation { frozen: true, ..inv.clone() }, id.clone())
@@ -984,13 +984,13 @@ test "K2 bare lint reuses an exact live BranchGreen seal, falls back on drift, a
         b2b_put(root, "pkg/lib/lib.bd", "\n$lib_src")
         let owner_drift = match lint_open_owner(inv.clone()) {
             .Ok(s) => s
-            .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+            .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
         }
-        let prof_drift = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof_drift = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib_drift = QueryStd {}
-        match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib_drift, id.clone(), move owner_drift, [], blood.lint.LintConfig.empty(), mut prof_drift)? {
+        match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib_drift, id.clone(), move owner_drift, [], bloody.lint.LintConfig.empty(), mut prof_drift)? {
             Result.Ok { value: Qv2LintPrep.Fallback } => ()
-            _ => fail blood.drive_core.Corrupt { what: "expected Fallback for drifted bare lint prep", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected Fallback for drifted bare lint prep", at: 0 }
         }
         let shifted = b2b_lint(root, inv.clone(), id.clone())
         assert shifted.code == 1u8 && shifted.text.contains("pkg/lib/lib.bd:5:") && shifted.text.contains("silent_catch") && shifted.text.contains("unwired_export") && shifted.text.contains("orphan")
@@ -1009,7 +1009,7 @@ test "K2 bare lint reuses an exact live BranchGreen seal, falls back on drift, a
 
 test "K2 warm bare lint HostRefusal fallback bypasses verdict cache and targeted --dead keeps it" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
+        bloody.dev_x64.enable_test_host_override()
         let quiet = lc_quiet()
         defer { lc_restore(quiet) }
         let dir = std.os.temp_dir(sse_tmp(), "lint-bare-refused")?
@@ -1025,7 +1025,7 @@ test "K2 warm bare lint HostRefusal fallback bypasses verdict cache and targeted
         let lib_b = "\n$lib_a"
         b2b_put(root, "pkg/lib/lib.bd", lib_a)
         let lib_path = "$root/pkg/lib/lib.bd"
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 55 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 55 }, "")?
         assert b2b_check(root, db, id.clone()).code == 0u8
         let inv = b2b_inv(db, Command.Lint { targets: [], fix: Option<Apply>.None })
         provide { LcFallbackStore } {
@@ -1034,21 +1034,21 @@ test "K2 warm bare lint HostRefusal fallback bypasses verdict cache and targeted
                 // retry + replay, bypassing verdict-cache reads and writes.
                 b2b_put(root, "pkg/lib/lib.bd", broken)
                 LcFallbackCtl.arm(lib_path.clone(), lib_a.clone(), lib_b.clone())
-                let prof1 = blood.drive_core.RunProfile.with_sink(.Off)
+                let prof1 = bloody.drive_core.RunProfile.with_sink(.Off)
                 let lib1 = QueryStd {}
                 let out1 = exec_lint_v2_hooked(inv.clone(), root.clone(), mut lib1, id.clone(), mut prof1)?
                 let (retries1, replays1) = LcFallbackCtl.counts()
                 assert retries1 == 1u64 && replays1 == 1u64
                 assert out1.code == 1u8 && out1.text.contains("pkg/lib/lib.bd:5:")
                 assert lc_count(db) == 0u64
-                let disk = blood.drive_core.system_disk()
+                let disk = bloody.drive_core.system_disk()
                 let owner_a = match lint_open_owner(inv.clone()) {
                     .Ok(s) => s
-                    .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+                    .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
                 }
-                let key_a = match lint_cache_key(disk, inv.clone(), root.clone(), QueryStd {}, id.clone(), blood.lint.LintConfig.empty(), owner_a) {
+                let key_a = match lint_cache_key(disk, inv.clone(), root.clone(), QueryStd {}, id.clone(), bloody.lint.LintConfig.empty(), owner_a) {
                     Option.Some(value) => value
-                    Option.None => fail blood.drive_core.Corrupt { what: "expected lint cache key A after bare fallback retry", at: 0 }
+                    Option.None => fail bloody.drive_core.Corrupt { what: "expected lint cache key A after bare fallback retry", at: 0 }
                 }
                 assert lint_cache_read(db, key_a) is Option.None
                 // Restoring checkout A must serve line 4, not a poisoned line-5 verdict.
@@ -1058,11 +1058,11 @@ test "K2 warm bare lint HostRefusal fallback bypasses verdict cache and targeted
                 assert lint_cache_read(db, key_a) is Option.Some
                 // 2. With a sentinel planted under key A, the bare fallback must still bypass cache reads
                 // (returning line 5, not the sentinel) and cache writes (keeping key A).
-                lint_cache_write(db, key_a, blood.diag.Rendered { text: "planted-bare-A\n", code: 0u8 })
+                lint_cache_write(db, key_a, bloody.diag.Rendered { text: "planted-bare-A\n", code: 0u8 })
                 assert b2b_lint(root, inv.clone(), id.clone()).text == "planted-bare-A\n"
                 b2b_put(root, "pkg/lib/lib.bd", broken)
                 LcFallbackCtl.arm(lib_path.clone(), lib_a.clone(), lib_b.clone())
-                let prof2 = blood.drive_core.RunProfile.with_sink(.Off)
+                let prof2 = bloody.drive_core.RunProfile.with_sink(.Off)
                 let lib2 = QueryStd {}
                 let out2 = exec_lint_v2_hooked(inv.clone(), root.clone(), mut lib2, id.clone(), mut prof2)?
                 let (retries2, replays2) = LcFallbackCtl.counts()
@@ -1076,7 +1076,7 @@ test "K2 warm bare lint HostRefusal fallback bypasses verdict cache and targeted
                 std.os.remove_all(lint_cache_dir(db))?
                 LcFallbackCtl.arm("", "", "")
                 let dead_inv = b2b_inv(db, Command.Lint { targets: ["pkg/lib/"], fix: Option<Apply>.None, dead: true })
-                let prof3 = blood.drive_core.RunProfile.with_sink(.Off)
+                let prof3 = bloody.drive_core.RunProfile.with_sink(.Off)
                 let lib3 = QueryStd {}
                 let dead1 = exec_lint_v2_hooked(dead_inv.clone(), root.clone(), mut lib3, id.clone(), mut prof3)?
                 let (dead_retries, dead_replays) = LcFallbackCtl.counts()
@@ -1085,7 +1085,7 @@ test "K2 warm bare lint HostRefusal fallback bypasses verdict cache and targeted
                 assert lc_count(db) == 1u64
                 let slot = lc_file(db)
                 assert slot != "" && lc_plant(slot, "planted-dead\n")
-                let prof4 = blood.drive_core.RunProfile.with_sink(.Off)
+                let prof4 = bloody.drive_core.RunProfile.with_sink(.Off)
                 let lib4 = QueryStd {}
                 let dead2 = exec_lint_v2_hooked(dead_inv, root.clone(), mut lib4, id.clone(), mut prof4)?
                 let (dead_retries2, dead_replays2) = LcFallbackCtl.counts()
@@ -1096,7 +1096,7 @@ test "K2 warm bare lint HostRefusal fallback bypasses verdict cache and targeted
     }
 }
 
-test "K2 bare lint defers blood-lint.json until after check and frozen-drift refusals and gates the bare seal shortcut" {
+test "K2 bare lint defers bdc-lint.json until after check and frozen-drift refusals and gates the bare seal shortcut" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let quiet = lc_quiet()
         defer { lc_restore(quiet) }
@@ -1106,21 +1106,21 @@ test "K2 bare lint defers blood-lint.json until after check and frozen-drift ref
         let good = "namespace app;\npub fn ok() -> u64 { 1u64 }\n"
         b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
         b2b_put(root, "lib.bd", good)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 56 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 56 }, "")?
         let bare = b2b_inv("$dir/db", Command.Lint { targets: [], fix: Option<Apply>.None })
         assert b2b_check(root, bare.db.clone(), id.clone()).code == 0u8
         let bad_cfg = "{\"allow\": [\"no_such_rule\"]}\n"
-        b2b_put(root, "blood-lint.json", bad_cfg)
+        b2b_put(root, "bdc-lint.json", bad_cfg)
         // 1. Fresh exact verified seal already proves the check, so malformed config refuses.
         let fresh_bad = b2b_lint(root, bare.clone(), id.clone())
-        assert fresh_bad.code == 2u8 && fresh_bad.text.contains("unknown lint rule no_such_rule") && fresh_bad.text.contains("blood-lint.json")
+        assert fresh_bad.code == 2u8 && fresh_bad.text.contains("unknown lint rule no_such_rule") && fresh_bad.text.contains("bdc-lint.json")
         // 2. Stale seal plus a parse error answers the check refusal first, never the config refusal.
         b2b_put(root, "lib.bd", "namespace app;\npub fn broken( -> u64 {\n")
         let stale_bad = b2b_lint(root, bare.clone(), id.clone())
         assert stale_bad.code == 1u8 && !stale_bad.text.contains("unknown lint rule") && !stale_bad.text.contains("no_such_rule")
         // Targeted lint keeps its config-before-admission order.
         let tgt_bad = b2b_lint(root, b2b_inv("$dir/db", Command.Lint { targets: ["lib.bd"], fix: Option<Apply>.None }), id.clone())
-        assert tgt_bad.code == 2u8 && tgt_bad.text.contains("unknown lint rule no_such_rule") && tgt_bad.text.contains("blood-lint.json")
+        assert tgt_bad.code == 2u8 && tgt_bad.text.contains("unknown lint rule no_such_rule") && tgt_bad.text.contains("bdc-lint.json")
         // 3. A syntactically valid type error on a drifted checkout hits Fallback (never an exact
         // seal) and still answers the check refusal before reading the malformed config.
         b2b_put(root, "lib.bd", "namespace app;\npub fn ok() -> u64 { \"nope\" }\n")
@@ -1146,31 +1146,31 @@ test "K2 bare lint seal pre-check validates decoded fields and skips cold or ver
         let db = "$dir/db"
         b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
         b2b_put(root, "lib.bd", "namespace app;\npub fn ok() -> u64 { 1u64 }\n")
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 57 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 57 }, "")?
         let inv = b2b_inv(db.clone(), Command.Lint { targets: [], fix: Option<Apply>.None })
         assert b2b_check(root, db.clone(), id.clone()).code == 0u8
         let cache_dir = k2_cache_dir(db.clone())
-        let seal = match (try blood.query.read_seal(cache_dir.clone())).ok() {
+        let seal = match (try bloody.query.read_seal(cache_dir.clone())).ok() {
             Option.Some(value) => value,
-            Option.None => fail blood.drive_core.Corrupt { what: "missing BranchGreen seal", at: 0 }
+            Option.None => fail bloody.drive_core.Corrupt { what: "missing BranchGreen seal", at: 0 }
         }
         let req = qv2_request(db.clone(), Command.Check { names: [] }, id.clone())
         assert lint_can_bare_seal(inv.clone(), id.clone())
         assert lint_bare_seal_candidate(seal, req.clone())
-        let other_id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 58 }, "")?
+        let other_id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 58 }, "")?
         let other_req = qv2_request(db.clone(), Command.Check { names: [] }, other_id)
         assert !lint_bare_seal_candidate(seal, other_req)
-        assert !lint_bare_seal_candidate(blood.query.QueryIndex { unverified_roots: true, ..seal }, req.clone())
-        assert !lint_bare_seal_candidate(blood.query.QueryIndex { checkout: Option.None, ..seal }, req.clone())
-        assert !lint_bare_seal_candidate(blood.query.QueryIndex { catalog: Option.None, ..seal }, req.clone())
-        let banned = blood.query.QueryIndex { opened: blood.query.BanFence { state: blood.query.BanState.Banned, ..seal.opened }, ..seal }
+        assert !lint_bare_seal_candidate(bloody.query.QueryIndex { unverified_roots: true, ..seal }, req.clone())
+        assert !lint_bare_seal_candidate(bloody.query.QueryIndex { checkout: Option.None, ..seal }, req.clone())
+        assert !lint_bare_seal_candidate(bloody.query.QueryIndex { catalog: Option.None, ..seal }, req.clone())
+        let banned = bloody.query.QueryIndex { opened: bloody.query.BanFence { state: bloody.query.BanState.Banned, ..seal.opened }, ..seal }
         assert !lint_bare_seal_candidate(banned, req.clone())
-        blood.drive_core.host_setenv("BLOOD_VERIFY", "1")
+        bloody.drive_core.host_setenv("BDC_VERIFY", "1")
         assert !lint_can_bare_seal(inv.clone(), id.clone())
-        blood.drive_core.host_setenv("BLOOD_VERIFY", "")
-        blood.drive_core.host_setenv("BLOOD_QUERY_V2_COLD", "1")
+        bloody.drive_core.host_setenv("BDC_VERIFY", "")
+        bloody.drive_core.host_setenv("BDC_QUERY_V2_COLD", "1")
         assert !lint_can_bare_seal(inv.clone(), id.clone())
-        blood.drive_core.host_setenv("BLOOD_QUERY_V2_COLD", "")
+        bloody.drive_core.host_setenv("BDC_QUERY_V2_COLD", "")
         assert lint_can_bare_seal(inv.clone(), id.clone())
         assert !lint_can_bare_seal(b2b_inv("", Command.Lint { targets: [], fix: Option<Apply>.None }), id.clone())
     }
@@ -1187,94 +1187,94 @@ test "K2 bare lint prep falls back on unverified, non-reusable and catalog-less 
         let lib_src = "namespace app;\npub fn ok() -> u64 { 1u64 }\n"
         b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
         b2b_put(root, "lib.bd", lib_src)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 3, b: 1, c: 4, d: 59 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 3, b: 1, c: 4, d: 59 }, "")?
         let inv = b2b_inv(db.clone(), Command.Lint { targets: [], fix: Option<Apply>.None })
         assert b2b_check(root, db.clone(), id.clone()).code == 0u8
         let cache_dir = k2_cache_dir(db.clone())
-        let seal = match (try blood.query.read_seal(cache_dir.clone())).ok() {
+        let seal = match (try bloody.query.read_seal(cache_dir.clone())).ok() {
             Option.Some(value) => value,
-            Option.None => fail blood.drive_core.Corrupt { what: "missing BranchGreen seal", at: 0 }
+            Option.None => fail bloody.drive_core.Corrupt { what: "missing BranchGreen seal", at: 0 }
         }
         let head_raw = std.sys.Fs.read("$cache_dir/HEAD")?
-        let saved_req: Option<blood.query.QueryRequest> = Option.None
+        let saved_req: Option<bloody.query.QueryRequest> = Option.None
         let owner0 = match lint_open_owner(inv.clone()) {
             .Ok(s) => s
-            .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+            .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
         }
-        let prof0 = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof0 = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib0 = QueryStd {}
-        match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib0, id.clone(), move owner0, [], blood.lint.LintConfig.empty(), mut prof0)? {
+        match qv2_b2b_prepare_lint_scoped(inv.clone(), root.clone(), mut lib0, id.clone(), move owner0, [], bloody.lint.LintConfig.empty(), mut prof0)? {
             Result.Ok { value: Qv2LintPrep.Ready { read, exact_seal, .. } } => {
                 assert exact_seal
                 saved_req = Option.Some(read.request.clone())
                 let cs = read.cs
                 cs.close()
             }
-            _ => fail blood.drive_core.Corrupt { what: "expected exact-seal Ready for baseline bare prep", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected exact-seal Ready for baseline bare prep", at: 0 }
         }
         let req = match saved_req {
             Option.Some(value) => value,
-            Option.None => fail blood.drive_core.Corrupt { what: "missing baseline request", at: 0 }
+            Option.None => fail bloody.drive_core.Corrupt { what: "missing baseline request", at: 0 }
         }
         let pin_owner = match lint_open_owner(inv.clone()) {
             .Ok(s) => s
-            .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+            .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
         }
-        let pin = blood.query.CacheStamp.of(pin_owner)
+        let pin = bloody.query.CacheStamp.of(pin_owner)
         match qv2_b2b_reusable_lint_scope(seal, pin, req.clone(), false) {
             Option.Some(scope) => match scope {
-                blood.query.QueryScope.Workspace(items) => assert items.len() == 0u64,
-                _ => fail blood.drive_core.Corrupt { what: "expected Workspace scope for bare seal", at: 0 }
+                bloody.query.QueryScope.Workspace(items) => assert items.len() == 0u64,
+                _ => fail bloody.drive_core.Corrupt { what: "expected Workspace scope for bare seal", at: 0 }
             }
-            Option.None => fail blood.drive_core.Corrupt { what: "expected reusable Workspace scope", at: 0 }
+            Option.None => fail bloody.drive_core.Corrupt { what: "expected reusable Workspace scope", at: 0 }
         }
         // Mounted-std bare checks seal `.Default(durable)`; that scope is reusable only when std is mounted.
-        let mounted_req = blood.query.QueryRequest { durable: ["std"], ..req.clone() }
-        let def_cov = blood.query.seal_coverage(blood.query.QueryRequest { scope: blood.query.QueryScope.Default(["std"]), ..mounted_req.clone() })
-        let def_seal = blood.query.QueryIndex { coverage: def_cov, ..seal }
+        let mounted_req = bloody.query.QueryRequest { durable: ["std"], ..req.clone() }
+        let def_cov = bloody.query.seal_coverage(bloody.query.QueryRequest { scope: bloody.query.QueryScope.Default(["std"]), ..mounted_req.clone() })
+        let def_seal = bloody.query.QueryIndex { coverage: def_cov, ..seal }
         assert qv2_b2b_reusable_lint_scope(def_seal, pin, mounted_req.clone(), false) is Option.None
         match qv2_b2b_reusable_lint_scope(def_seal, pin, mounted_req.clone(), true) {
             Option.Some(scope) => match scope {
-                blood.query.QueryScope.Default(durable) => assert durable.len() == 1u64 && durable[0] == "std",
-                _ => fail blood.drive_core.Corrupt { what: "expected Default scope for mounted std", at: 0 }
+                bloody.query.QueryScope.Default(durable) => assert durable.len() == 1u64 && durable[0] == "std",
+                _ => fail bloody.drive_core.Corrupt { what: "expected Default scope for mounted std", at: 0 }
             }
-            Option.None => fail blood.drive_core.Corrupt { what: "expected reusable Default scope with mounted std", at: 0 }
+            Option.None => fail bloody.drive_core.Corrupt { what: "expected reusable Default scope with mounted std", at: 0 }
         }
         // A partial single-root/empty-root scope is never reusable for bare lint.
-        let partial_cov = blood.query.seal_coverage(blood.query.QueryRequest { scope: blood.query.QueryScope.Roots([]), ..req.clone() })
-        let partial_seal = blood.query.QueryIndex { coverage: partial_cov, ..seal }
+        let partial_cov = bloody.query.seal_coverage(bloody.query.QueryRequest { scope: bloody.query.QueryScope.Roots([]), ..req.clone() })
+        let partial_seal = bloody.query.QueryIndex { coverage: partial_cov, ..seal }
         assert qv2_b2b_reusable_lint_scope(partial_seal, pin, req.clone(), false) is Option.None
         assert qv2_b2b_reusable_lint_scope(partial_seal, pin, req.clone(), true) is Option.None
-        // 1. An unverified seal falls back before reading blood-lint.json (malformed config still returns Fallback).
-        b2b_put(root, "blood-lint.json", "{\"allow\": [\"no_such_rule\"]}\n")
-        assert lc_write_head(cache_dir.clone(), blood.query.QueryIndex { unverified_roots: true, ..seal })
+        // 1. An unverified seal falls back before reading bdc-lint.json (malformed config still returns Fallback).
+        b2b_put(root, "bdc-lint.json", "{\"allow\": [\"no_such_rule\"]}\n")
+        assert lc_write_head(cache_dir.clone(), bloody.query.QueryIndex { unverified_roots: true, ..seal })
         let owner_u = match lint_open_owner(inv.clone()) {
             .Ok(s) => s
-            .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+            .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
         }
-        let prof_u = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof_u = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib_u = QueryStd {}
         match qv2_b2b_prepare_lint_scoped_cfg(inv.clone(), root.clone(), mut lib_u, id.clone(), move owner_u, [], Option.None, mut prof_u)? {
             Result.Ok((Qv2LintPrep.Fallback, pcfg)) => assert pcfg is Option.None,
-            _ => fail blood.drive_core.Corrupt { what: "expected Fallback with no config for unverified bare seal", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected Fallback with no config for unverified bare seal", at: 0 }
         }
         // An unverified seal also skips the bare shortcut under a parse error and malformed config.
         b2b_put(root, "lib.bd", "namespace app;\npub fn broken( -> u64 {\n")
         let unv_out = b2b_lint(root, inv.clone(), id.clone())
         assert unv_out.code == 1u8 && !unv_out.text.contains("unknown lint rule") && !unv_out.text.contains("no_such_rule")
         b2b_put(root, "lib.bd", lib_src)
-        std.sys.Fs.remove("$root/blood-lint.json")?
+        std.sys.Fs.remove("$root/bdc-lint.json")?
         // 2. A non-reusable scope falls back after config resolution and returns the resolved config.
         assert lc_write_head(cache_dir.clone(), partial_seal)
         let owner_p = match lint_open_owner(inv.clone()) {
             .Ok(s) => s
-            .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+            .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
         }
-        let prof_p = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof_p = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib_p = QueryStd {}
         match qv2_b2b_prepare_lint_scoped_cfg(inv.clone(), root.clone(), mut lib_p, id.clone(), move owner_p, [], Option.None, mut prof_p)? {
             Result.Ok((Qv2LintPrep.Fallback, pcfg)) => assert pcfg is Option.Some(_),
-            _ => fail blood.drive_core.Corrupt { what: "expected post-verify Fallback for non-reusable bare scope", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected post-verify Fallback for non-reusable bare scope", at: 0 }
         }
         // 3. Corrupting only the cached catalog tail (past the header and runtime prefix) passes
         // `checkout_runtime` and proves an exact verified seal, then fails full catalog decode after
@@ -1286,13 +1286,13 @@ test "K2 bare lint prep falls back on unverified, non-reusable and catalog-less 
         std.sys.Fs.write_atomic(pack_path, pack_raw.view_of())?
         let owner_m = match lint_open_owner(inv.clone()) {
             .Ok(s) => s
-            .Err(why) => fail blood.drive_core.Corrupt { what: why, at: 0 }
+            .Err(why) => fail bloody.drive_core.Corrupt { what: why, at: 0 }
         }
-        let prof_m = blood.drive_core.RunProfile.with_sink(.Off)
+        let prof_m = bloody.drive_core.RunProfile.with_sink(.Off)
         let lib_m = QueryStd {}
         match qv2_b2b_prepare_lint_scoped_cfg(inv.clone(), root.clone(), mut lib_m, id.clone(), move owner_m, [], Option.None, mut prof_m)? {
             Result.Ok((Qv2LintPrep.Fallback, pcfg)) => assert pcfg is Option.Some(_),
-            _ => fail blood.drive_core.Corrupt { what: "expected Fallback with resolved config for corrupted cached catalog tail", at: 0 }
+            _ => fail bloody.drive_core.Corrupt { what: "expected Fallback with resolved config for corrupted cached catalog tail", at: 0 }
         }
     }
 }

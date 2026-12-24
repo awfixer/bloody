@@ -1,4 +1,4 @@
-namespace blood.drive;
+namespace bloody.drive;
 
 // Two pool passes per declaration for `import_query_batch` (only invoked when `workers > 1` and
 // `decls.len() >= QV2_PAR_DRAFT_MIN`; smaller batches run inline in `import.bd`). The first
@@ -14,8 +14,8 @@ const QV2_PAR_DRAFT_MIN: u64 = 64
 /// trees are not held simultaneously across the registration barrier, then its draft. `Failed` is
 /// scoped or drafted again on the caller's thread so the lowest failing declaration raises its own fault.
 enum Qv2Body {
-    Form(blood.ingest.SealedDraft)
-    Draft(blood_core.DefDraft)
+    Form(bloody.ingest.SealedDraft)
+    Draft(bloody_core.DefDraft)
     Deferred(u8)
     Failed
 }
@@ -28,20 +28,20 @@ enum Qv2Body {
 priv fn qv2_peek_slot_form_bytes(bytes: [u8]) -> Option<(u8, bool)> {
     if bytes.len < 5u64 { return .None }
     let magic: u32 = bytes[0u64].to_u32() | (bytes[1u64].to_u32() << 8u32) | (bytes[2u64].to_u32() << 16u32) | (bytes[3u64].to_u32() << 24u32)
-    if magic != blood.ingest.SLOT_FORM_MAGIC || bytes[4u64] != blood.ingest.SLOT_FORM_VERSION { return .None }
+    if magic != bloody.ingest.SLOT_FORM_MAGIC || bytes[4u64] != bloody.ingest.SLOT_FORM_VERSION { return .None }
     let input: [u8] = bytes[5u64..bytes.len]
     let r = (try bind.reader(input)).ok() ?? return .None
     (try {
         bind.enter_record(mut r, 1u64)?
         defer bind.leave(mut r)
-        let _: blood.Hash = bind.Pack.unpack(input, mut r)?
-        let _: blood.Hash = bind.Pack.unpack(input, mut r)?
+        let _: bloody.Hash = bind.Pack.unpack(input, mut r)?
+        let _: bloody.Hash = bind.Pack.unpack(input, mut r)?
         let clen: u64 = bind.Pack.unpack(input, mut r)?
         if clen == 0u64 || r.at > input.len || clen > input.len - r.at { fail std.Malformed { at: r.at } }
         let tb = input[r.at]
-        let needs_reg = match blood.codec.def_tag_of(tb) {
+        let needs_reg = match bloody.codec.def_tag_of(tb) {
             .Some(.Trait) | .Some(.Struct) | .Some(.Enum) | .Some(.Refined) => true
-            .Some(.Impl) => blood.ingest.canon_has_companion_tag(input[r.at..r.at + clen])
+            .Some(.Impl) => bloody.ingest.canon_has_companion_tag(input[r.at..r.at + clen])
             _ => false
         }
         (tb, needs_reg)
@@ -49,7 +49,7 @@ priv fn qv2_peek_slot_form_bytes(bytes: [u8]) -> Option<(u8, bool)> {
 }
 
 /// Peek `(canon[0], needs_register)` for declaration `d` in `cand.records`.
-fn qv2_peek_slot_form(d: ImportDecl, cand: blood.ingest.Candidate, record_at: Map<blood.Hash, u32>) -> Option<(u8, bool)> {
+fn qv2_peek_slot_form(d: ImportDecl, cand: bloody.ingest.Candidate, record_at: Map<bloody.Hash, u32>) -> Option<(u8, bool)> {
     let at = record_at.get_cloned(d.binding.form) ?? return .None
     qv2_peek_slot_form_bytes(cand.records[at.to_u64()].payload.view_of())
 }
@@ -62,16 +62,16 @@ fn qv2_par_chunk(n: u64, workers: u64) -> u64 {
 }
 
 /// Declaration `d`'s slot form, decoded from its record and scoped (`qv2_scoped`).
-fn qv2_decode_scoped(d: ImportDecl, cand: blood.ingest.Candidate, record_at: Map<blood.Hash, u32>, private_paths: Map<blood.ingest.Lineage, str>) -> blood.ingest.SealedDraft fails { ImportFault } {
+fn qv2_decode_scoped(d: ImportDecl, cand: bloody.ingest.Candidate, record_at: Map<bloody.Hash, u32>, private_paths: Map<bloody.ingest.Lineage, str>) -> bloody.ingest.SealedDraft fails { ImportFault } {
     let at = record_at.get_cloned(d.binding.form) ?? fail ImportFault.Malformed("missing slot form of ${d.binding.name}")
-    let sf = blood.ingest.slot_form_decode_view(cand.records[at.to_u64()].payload.view_of())
+    let sf = bloody.ingest.slot_form_decode_view(cand.records[at.to_u64()].payload.view_of())
         ?? fail ImportFault.Rejected([qv2_fault(d.binding.path, "this declaration's slot form does not decode")])
     qv2_scoped(move sf, d, private_paths)?
 }
 
 /// Scope `slots[j]`, declaration `lo + j`, in place: `Form` when `MethodIndex.register` inspects
 /// it (or header peek fails), `Deferred(tag_byte)` otherwise, or `Failed` on any fault.
-fn qv2_scope_run(lo: u64, mut slots: [Qv2Body], decls: Vec<ImportDecl>, cand: blood.ingest.Candidate, record_at: Map<blood.Hash, u32>, private_paths: Map<blood.ingest.Lineage, str>) {
+fn qv2_scope_run(lo: u64, mut slots: [Qv2Body], decls: Vec<ImportDecl>, cand: bloody.ingest.Candidate, record_at: Map<bloody.Hash, u32>, private_paths: Map<bloody.ingest.Lineage, str>) {
     for j in 0..slots.len() {
         let d = decls[lo + j]
         if qv2_peek_slot_form(d, cand, record_at) is .Some((tb, false)) {
@@ -86,7 +86,7 @@ fn qv2_scope_run(lo: u64, mut slots: [Qv2Body], decls: Vec<ImportDecl>, cand: bl
 /// Decode and scope every slot, `slots[i]` for `decls[i]`, before any registration. A batch of
 /// Caller ensures `workers > 1` and `slots.len() >= QV2_PAR_DRAFT_MIN`. Every worker reads
 /// `decls`, `cand`, `record_at` and `private_paths` in place and writes only its own slots.
-fn qv2_scope_bodies(mut slots: Vec<Qv2Body>, decls: Vec<ImportDecl>, cand: blood.ingest.Candidate, record_at: Map<blood.Hash, u32>, private_paths: Map<blood.ingest.Lineage, str>, workers: u64) {
+fn qv2_scope_bodies(mut slots: Vec<Qv2Body>, decls: Vec<ImportDecl>, cand: bloody.ingest.Candidate, record_at: Map<bloody.Hash, u32>, private_paths: Map<bloody.ingest.Lineage, str>, workers: u64) {
     let n = slots.len()
     let all: [Qv2Body] = slots.view_of_mut()
     let chunk = qv2_par_chunk(n, workers)
@@ -98,14 +98,14 @@ fn qv2_scope_bodies(mut slots: Vec<Qv2Body>, decls: Vec<ImportDecl>, cand: blood
 }
 
 /// The method-index contribution and the K2 draft of one declaration.
-fn qv2_body(index: blood.query.MethodIndex, d: ImportDecl, move scoped: blood.ingest.SealedDraft, cand: blood.ingest.Candidate, record_at: Map<blood.Hash, u32>, line_target: Map<blood.ingest.Lineage, blood_core.DraftTarget>) -> blood_core.DefDraft fails { ImportFault } {
+fn qv2_body(index: bloody.query.MethodIndex, d: ImportDecl, move scoped: bloody.ingest.SealedDraft, cand: bloody.ingest.Candidate, record_at: Map<bloody.Hash, u32>, line_target: Map<bloody.ingest.Lineage, bloody_core.DraftTarget>) -> bloody_core.DefDraft fails { ImportFault } {
     let (ownership, buckets) = try { index.contribution(d.name, scoped.slot_form, scoped.targets, d.visibility)? }
         catch { _ => fail ImportFault.Malformed("invalid impl index entry ${d.name.label} in ${d.binding.path}") }
     qv2_draft(d, move scoped, cand, record_at, line_target, ownership, move buckets)?
 }
 
 /// Draft `slots[j]`, declaration `lo + j`, in place.
-fn qv2_draft_run(lo: u64, mut slots: [Qv2Body], index: blood.query.MethodIndex, decls: Vec<ImportDecl>, cand: blood.ingest.Candidate, record_at: Map<blood.Hash, u32>, line_target: Map<blood.ingest.Lineage, blood_core.DraftTarget>, private_paths: Map<blood.ingest.Lineage, str>) {
+fn qv2_draft_run(lo: u64, mut slots: [Qv2Body], index: bloody.query.MethodIndex, decls: Vec<ImportDecl>, cand: bloody.ingest.Candidate, record_at: Map<bloody.Hash, u32>, line_target: Map<bloody.ingest.Lineage, bloody_core.DraftTarget>, private_paths: Map<bloody.ingest.Lineage, str>) {
     for j in 0..slots.len() {
         let held = std.mem.replace(mut slots[j], Qv2Body.Failed)
         match move held {
@@ -125,7 +125,7 @@ fn qv2_draft_run(lo: u64, mut slots: [Qv2Body], index: blood.query.MethodIndex, 
 /// Draft every slot, `slots[i]` for `decls[i]`. Caller ensures `workers > 1` and
 /// `slots.len() >= QV2_PAR_DRAFT_MIN`. Every worker reads `index`, `decls`, `cand`,
 /// `record_at`, `line_target`, and `private_paths` in place and writes only its own slots.
-fn qv2_draft_bodies(mut slots: Vec<Qv2Body>, index: blood.query.MethodIndex, decls: Vec<ImportDecl>, cand: blood.ingest.Candidate, record_at: Map<blood.Hash, u32>, line_target: Map<blood.ingest.Lineage, blood_core.DraftTarget>, private_paths: Map<blood.ingest.Lineage, str>, workers: u64) {
+fn qv2_draft_bodies(mut slots: Vec<Qv2Body>, index: bloody.query.MethodIndex, decls: Vec<ImportDecl>, cand: bloody.ingest.Candidate, record_at: Map<bloody.Hash, u32>, line_target: Map<bloody.ingest.Lineage, bloody_core.DraftTarget>, private_paths: Map<bloody.ingest.Lineage, str>, workers: u64) {
     let n = slots.len()
     let all: [Qv2Body] = slots.view_of_mut()
     let chunk = qv2_par_chunk(n, workers)
@@ -138,7 +138,7 @@ fn qv2_draft_bodies(mut slots: Vec<Qv2Body>, index: blood.query.MethodIndex, dec
 
 /// Decode, scope, and draft one declaration on this thread (for both `Deferred` non-registering
 /// slots and `Failed` slots whose exact fault must be raised in declaration order).
-fn qv2_redraft(d: ImportDecl, index: blood.query.MethodIndex, cand: blood.ingest.Candidate, record_at: Map<blood.Hash, u32>, line_target: Map<blood.ingest.Lineage, blood_core.DraftTarget>, private_paths: Map<blood.ingest.Lineage, str>) -> blood_core.DefDraft fails { ImportFault } {
+fn qv2_redraft(d: ImportDecl, index: bloody.query.MethodIndex, cand: bloody.ingest.Candidate, record_at: Map<bloody.Hash, u32>, line_target: Map<bloody.ingest.Lineage, bloody_core.DraftTarget>, private_paths: Map<bloody.ingest.Lineage, str>) -> bloody_core.DefDraft fails { ImportFault } {
     let scoped = qv2_decode_scoped(d, cand, record_at, private_paths)?
     qv2_body(index, d, move scoped, cand, record_at, line_target)?
 }

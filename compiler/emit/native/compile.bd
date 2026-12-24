@@ -1,6 +1,6 @@
 /// `clang` argv builders, batch directory/concurrency helpers, `#b2-obj1:` object
 /// receipt verification, and `emit_native_objs` execution for `native.bd`.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// A source's whole flag list: its package's flags, then its own.
 priv fn native_flags(c_flags: Vec<str>, own: Vec<str>) -> Vec<str> {
@@ -262,7 +262,7 @@ priv fn native_pp_compile_argv(cc_path: str, target_flag: str, flags: Vec<str>, 
     argv
 }
 
-/// How many `clang` children one native batch runs at once: the `BLOOD_JOBS` the LLVM emitter reads,
+/// How many `clang` children one native batch runs at once: the `BDC_JOBS` the LLVM emitter reads,
 /// under the same caps.
 priv fn native_width() -> u64 needs { std.os.Libc } {
     let width: u64 = emit_cc_width()
@@ -283,7 +283,7 @@ priv fn native_unlink_all(paths: Vec<str>) needs { std.os.Libc } {
     for p in paths { std.os.unlink_quiet(p) }
 }
 
-priv fn native_jobs(plan: NativePlan, mut disk: blood.drive_core.Disk, strict_dep: bool) -> Vec<NativeJob> needs { std.os.Libc } fails { NotFound, blood.drive_core.IoFailed } {
+priv fn native_jobs(plan: NativePlan, mut disk: bloody.drive_core.Disk, strict_dep: bool) -> Vec<NativeJob> needs { std.os.Libc } fails { NotFound, bloody.drive_core.IoFailed } {
     let (jobs, _) = native_jobs_with_stats(plan, mut disk, strict_dep)?
     jobs
 }
@@ -303,11 +303,11 @@ priv fn native_lstat_regular_nonempty(path: str) -> bool needs { std.os.Libc } {
     native_lstat_regular_len(path) is .Some(_)
 }
 
-priv fn native_write_obj_receipt(obj_path: str, job_key: blood.Hash, obj_bytes: [u8]) -> bool needs { std.os.Libc } {
-    let obj_hash = blood.digest("b2.native.obj-bytes.v1", obj_bytes)
+priv fn native_write_obj_receipt(obj_path: str, job_key: bloody.Hash, obj_bytes: [u8]) -> bool needs { std.os.Libc } {
+    let obj_hash = bloody.digest("b2.native.obj-bytes.v1", obj_bytes)
     let payload = "${job_key.hex()}:${obj_hash.hex()}"
     let pb = std.bytes.of_str(payload)
-    let mac = blood.digest("b2.native.obj-rcpt.v1", pb.view_of())
+    let mac = bloody.digest("b2.native.obj-rcpt.v1", pb.view_of())
     let rcpt_path = "${obj_path}.rcpt"
     let pid: i32 = std.os.current_pid().to_i32()
     let tmp = "${rcpt_path}.tmp.${pid.to_i64()}.${std.rt.temp_nonce(pid, "nrcp")}"
@@ -330,7 +330,7 @@ priv const NATIVE_OBJ_RCPT_MAX_BYTES: u64 = 1024u64
 /// Read a non-empty regular file without following symlinks in a single `open` on host disks
 /// (avoiding a separate `lstat` before `open`).
 priv fn native_read_nofollow_nonempty(
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     path: str,
     max: u64,
 ) -> Option<Vec<u8>> needs { std.os.Libc } {
@@ -339,9 +339,9 @@ priv fn native_read_nofollow_nonempty(
         return if raw.len() == 0u64 { .None } else { .Some(raw) }
     }
     if !native_lstat_regular_nonempty(path) { return .None }
-    let raw = try { blood.drive_core.disk_read(mut disk, path)? } catch {
+    let raw = try { bloody.drive_core.disk_read(mut disk, path)? } catch {
         NotFound { .. } => return .None
-        blood.drive_core.IoFailed { .. } => return .None
+        bloody.drive_core.IoFailed { .. } => return .None
     }
     if raw.len() == 0u64 || raw.len() > max { .None } else { .Some(raw) }
 }
@@ -351,10 +351,10 @@ priv fn native_read_nofollow_nonempty(
 /// the `b2.native.obj-bytes.v1` digest already authenticated by the receipt (one hash pass).
 /// Reads and checks the tiny receipt prefix before opening or hashing `obj_path`.
 fn native_obj_verified_with_hash(
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     obj_path: str,
-    job_key: blood.Hash,
-) -> Option<(Vec<u8>, blood.Hash)> needs { std.os.Libc } {
+    job_key: bloody.Hash,
+) -> Option<(Vec<u8>, bloody.Hash)> needs { std.os.Libc } {
     let rcpt_raw = native_read_nofollow_nonempty(mut disk, "${obj_path}.rcpt", NATIVE_OBJ_RCPT_MAX_BYTES) ?? return .None
     let rcpt_text = try { std.text.from_utf8(rcpt_raw)? } catch {
         std.Malformed { .. } => return .None
@@ -364,17 +364,17 @@ fn native_obj_verified_with_hash(
         return .None
     }
     let obj_bytes = native_read_nofollow_nonempty(mut disk, obj_path, STD_ARCHIVE_FILE_MAX_BYTES) ?? return .None
-    let obj_hash = blood.digest("b2.native.obj-bytes.v1", obj_bytes.view_of())
+    let obj_hash = bloody.digest("b2.native.obj-bytes.v1", obj_bytes.view_of())
     let payload = "${key_hex}:${obj_hash.hex()}"
     let pb = std.bytes.of_str(payload)
-    let mac = blood.digest("b2.native.obj-rcpt.v1", pb.view_of())
+    let mac = bloody.digest("b2.native.obj-rcpt.v1", pb.view_of())
     if rcpt_text != "${NATIVE_OBJ_RCPT_MAGIC}${payload}:${mac.hex()}\n" {
         return .None
     }
     .Some((obj_bytes, obj_hash))
 }
 
-priv fn native_obj_verified(mut disk: blood.drive_core.Disk, obj_path: str, job_key: blood.Hash) -> bool needs { std.os.Libc } {
+priv fn native_obj_verified(mut disk: bloody.drive_core.Disk, obj_path: str, job_key: bloody.Hash) -> bool needs { std.os.Libc } {
     native_obj_verified_with_hash(mut disk, obj_path, job_key) is .Some(_)
 }
 
@@ -382,11 +382,11 @@ priv fn native_obj_verified(mut disk: blood.drive_core.Disk, obj_path: str, job_
 /// answer every object in source order. A cached object is never rebuilt: its key already names
 /// the compiler, the target, the flags, the source bytes and every header, so a hit is the same
 /// object. Two builds racing on one object both write private temp files and rename onto it.
-priv fn emit_native_objs(plan: NativePlan, mut disk: blood.drive_core.Disk) -> NativeReceipt needs { std.os.Libc } fails { NativeFault, NotFound, blood.drive_core.IoFailed } {
-    emit_native_objs_verified(plan, Map.new<str, blood.Hash>(), mut disk)?
+priv fn emit_native_objs(plan: NativePlan, mut disk: bloody.drive_core.Disk) -> NativeReceipt needs { std.os.Libc } fails { NativeFault, NotFound, bloody.drive_core.IoFailed } {
+    emit_native_objs_verified(plan, Map.new<str, bloody.Hash>(), mut disk)?
 }
 
-priv fn emit_native_objs_verified(plan: NativePlan, verified: Map<str, blood.Hash>, mut disk: blood.drive_core.Disk) -> NativeReceipt needs { std.os.Libc } fails { NativeFault, NotFound, blood.drive_core.IoFailed } {
+priv fn emit_native_objs_verified(plan: NativePlan, verified: Map<str, bloody.Hash>, mut disk: bloody.drive_core.Disk) -> NativeReceipt needs { std.os.Libc } fails { NativeFault, NotFound, bloody.drive_core.IoFailed } {
     let planned = native_jobs(plan, mut disk, false)?
     emit_native_objs_from_jobs(plan, planned, verified, mut disk)?
 }
@@ -398,9 +398,9 @@ priv fn emit_native_objs_verified(plan: NativePlan, verified: Map<str, blood.Has
 priv fn emit_native_objs_from_jobs(
     plan: NativePlan,
     planned: Vec<NativeJob>,
-    verified: Map<str, blood.Hash>,
-    mut disk: blood.drive_core.Disk,
-) -> NativeReceipt needs { std.os.Libc } fails { NativeFault, NotFound, blood.drive_core.IoFailed } {
+    verified: Map<str, bloody.Hash>,
+    mut disk: bloody.drive_core.Disk,
+) -> NativeReceipt needs { std.os.Libc } fails { NativeFault, NotFound, bloody.drive_core.IoFailed } {
     let started = std.rt.monotonic_ns()
     for j in planned {
         if native_source_path_hazard(j.src) {
@@ -433,7 +433,7 @@ priv fn emit_native_objs_from_jobs(
         }
         if !have_obj { jobs.push(j.clone()) }
     }
-    blood.drive_core.test_phase_trace("native_stage jobs=${jobs.len()}", started)
+    bloody.drive_core.test_phase_trace("native_stage jobs=${jobs.len()}", started)
     if jobs.len() == 0 { return receipt }
     native_make_dir(plan.objs_dir)?
     let pid: i32 = std.os.current_pid().to_i32()
@@ -485,7 +485,7 @@ priv fn emit_native_objs_from_jobs(
         }
     }
     for k in 0..jobs.len() {
-        let code = blood.drive_core.exit_code(outs[k].status)
+        let code = bloody.drive_core.exit_code(outs[k].status)
         if code != 0 {
             if disk.is_system() && jobs[k].external {
                 if np_check_external_depfile_on_error(
@@ -529,7 +529,7 @@ priv fn emit_native_objs_from_jobs(
         for pi in 0..pp_idxs.len() {
             let k = pp_idxs[pi]
             std.os.unlink_quiet(tmp_pps[k])
-            let code = blood.drive_core.exit_code(pp_outs[pi].status)
+            let code = bloody.drive_core.exit_code(pp_outs[pi].status)
             if code != 0 {
                 native_unlink_all(tmps)
                 fail NativeFault.Cc { at: jobs[k].src.clone(), exit: code, stderr: pp_outs[pi].stderr.clone() }
@@ -567,7 +567,7 @@ priv fn emit_native_objs_from_jobs(
             } else {
                 let raw = try { np_disk_read_regular_bounded(mut disk, tmp_obj, STD_ARCHIVE_FILE_MAX_BYTES)? } catch {
                     NotFound { .. } => { native_unlink_all(tmps); fail NativeFault.Io { op: .Read, code: std.os.ENOENT, path: tmp_obj.clone() } }
-                    blood.drive_core.IoFailed { path, code } => { native_unlink_all(tmps); fail NativeFault.Io { op: .Read, code, path } }
+                    bloody.drive_core.IoFailed { path, code } => { native_unlink_all(tmps); fail NativeFault.Io { op: .Read, code, path } }
                 }
                 .Some(raw)
             }

@@ -244,7 +244,7 @@ priv fn export_fn_is_pure_rec(
 /// Pure leaf `@export`: no `Arena`, no owned heap/cell types, no budgets, no step counter, no
 /// `fails`, no `Interrupt` terminator (which writes continuation TLS state), and no
 /// `extern`/runtime calls — either directly or transitively across local callees in `leaves` /
-/// `m.functions`. Can neither adopt an arena nor dirty any `@__blood_export_frame` TLS cell even if
+/// `m.functions`. Can neither adopt an arena nor dirty any `@__bloody_export_frame` TLS cell even if
 /// a check traps, so its wrapper emits a direct `call fastcc` with zero TLS or allocator overhead.
 priv fn export_is_pure_leaf(m: BirModule, mut memo: AbiMemo, leaves: Vec<UnitLeaf>, f: BirFunction, steps: StepCount) -> bool {
     if !(steps is StepCount.Off) { return false }
@@ -519,7 +519,7 @@ priv fn ExportWrapperCtx.bare() -> ExportWrapperCtx { ExportWrapperCtx {} }
 /// Emit an external `ccc` C-callable entry wrapper `@<c_name>` calling Bloody's `fastcc` `fn_sym`.
 /// Pure leaf exports skip TLS and frame setup entirely. All other exports adopt any foreign-thread
 /// arena lazily on first `std.rt.arena_alloc` (matching C callback trampolines), emitting zero
-/// `posix_memalign` calls in the wrapper and skipping restore/teardown whenever `@__blood_arena_base`
+/// `posix_memalign` calls in the wrapper and skipping restore/teardown whenever `@__bloody_arena_base`
 /// stays null; when a callee did adopt an arena, normal exit and trap unwind both release it.
 pub fn emit_export_wrapper(m: BirModule, mut e: Emit, target: LlvmTarget, f: BirFunction, abi: FnAbi, fn_sym: str, unit_name: str, c_name: str) -> str fails { BodyGap } {
     emit_export_wrapper_frame_ctx(m, mut e, target, f, abi, ExportWrapperSyms { fn_sym, unit_name, c_name }, ExportWrapperCtx.bare())?
@@ -539,7 +539,7 @@ priv fn emit_export_wrapper_at(m: BirModule, mut e: Emit, target: LlvmTarget, f:
 /// Whether an `@export` wrapper needs the full arena+frame wrapper (`Full`), a frame-only
 /// wrapper (`FrameOnly`: outside `uses_arena_cone`), or was proved outside both cones (`Lean`).
 /// A `FrameOnly` wrapper is meant to record `EXPORT_FRAME_ARENA_SKIP` in word 4 so unwind leaves
-/// any outer arena's `base` and `wm` untouched, and to skip the `@__blood_arena_base`/`@__blood_arena_wm`
+/// any outer arena's `base` and `wm` untouched, and to skip the `@__bloody_arena_base`/`@__bloody_arena_wm`
 /// loads and restore blocks. On Wasm or `RtMode.Shared`, however, arena tracking is forced: the
 /// enter argument is owned/null instead of `EXPORT_FRAME_ARENA_SKIP`, and the TLS loads/restore
 /// are emitted.
@@ -953,21 +953,21 @@ priv fn push_cont_restore_blocks(
 ///
 /// `TLS_CONT_STATE` is saved into volatile `%cs_save` and cleared to `CONT_STATE_RUNNING` on entry
 /// (guarded by `TLS_FLAG_EXT_512` with a non-`inbounds` GEP so `RtMode.Shared`'s 256-byte
-/// `@__blood_rt_tls` import (for pre-patch host compatibility) stays safe), and restored on every
+/// `@__bloody_rt_tls` import (for pre-patch host compatibility) stays safe), and restored on every
 /// exit: normal return (`leave:`/`done:` after the arena restore, when tracked, and
-/// `@__blood_export_leave`; a `FrameOnly` wrapper without tracked arena enters with
+/// `@__bloody_export_leave`; a `FrameOnly` wrapper without tracked arena enters with
 /// `EXPORT_FRAME_ARENA_SKIP` and skips the restore),
 /// firewall `trap_exit:`, `firewall`/`mask_eh` Darwin `eh_cleanup:`, and non-firewall
 /// `HostExport`/`Shared` trap and Darwin EH unwind (via a `{ [4 x ptr], i64 }` sentinel
-/// `%csnode` on `@__blood_ctx_restore_head` tagged with `slot == &node[3]`: the context-restore
-/// walk writes its saved value back to `TLS_CONT_STATE`, then `@__blood_export_unwind` or
-/// `@__blood_export_unwind_frame` (the non-firewall `HostExport`/`Shared` Darwin EH unwind helper
+/// `%csnode` on `@__bloody_ctx_restore_head` tagged with `slot == &node[3]`: the context-restore
+/// walk writes its saved value back to `TLS_CONT_STATE`, then `@__bloody_export_unwind` or
+/// `@__bloody_export_unwind_frame` (the non-firewall `HostExport`/`Shared` Darwin EH unwind helper
 /// in `runtime/export_frame.bd`, which in Embedded mode dispatches to the internal
-/// embedded-only `@__blood_export_unwind_marked`) save and clear it across frame pops and
+/// embedded-only `@__bloody_export_unwind_marked`) save and clear it across frame pops and
 /// stack-cap unwind and write it back afterward). A Darwin EH unwind from the body's `invoke`
 /// reaches the same `%csnode`; it cannot run during the plain `call`s to the `noinline nounwind`
 /// arena teardown helpers. This leaves `EXPORT_FRAME_WORDS == 12` unchanged. Pre-patch hosts stay
-/// safe: a host whose `@__blood_rt_tls` is 256 bytes lacks `TLS_FLAG_EXT_512`, and a pre-`#11826` host with
+/// safe: a host whose `@__bloody_rt_tls` is 256 bytes lacks `TLS_FLAG_EXT_512`, and a pre-`#11826` host with
 /// the 512-byte block but no `pop_cont:` branch safely unlinks `%csnode` without restoring
 /// `TLS_CONT_STATE`. Wasm traps (`WebAssembly.RuntimeError`) bypass `done:` and this restore on
 /// the single-threaded target. Together with static `own` rejection of `may_interrupt`
@@ -977,7 +977,7 @@ priv fn export_framed_wrapper(
     mut e: Emit, target: LlvmTarget, pw: PtrWidth,
     spec: ExportFrameSpec, move ret_inst: str, move trap_zero: Vec<str>,
 ) -> str {
-    if spec.track_arena { track_tls(mut e.memo, ["@__blood_arena_base", "@__blood_arena_wm"]) }
+    if spec.track_arena { track_tls(mut e.memo, ["@__bloody_arena_base", "@__bloody_arena_wm"]) }
     let pal = ptr_bytes(pw)
     let owned_sentinel: str = export_frame_sentinel_ir(pal, EXPORT_FRAME_ARENA_OWNED)
     let skip_arena_sentinel: str = export_frame_sentinel_ir(pal, EXPORT_FRAME_ARENA_SKIP)
@@ -1010,8 +1010,8 @@ priv fn export_framed_wrapper(
     // the pre-push head and unlink `%csnode` in one store.
     let cs_push: str = if mask_node { export_cont_node_push_ir("", "%csnode", spec.rt_mode, target, "%cs_save") } else { "" }
     let begin: Vec<str> = if spec.track_arena { [
-        "%base_ptr = ${rt_tls_addr_call(spec.rt_mode, target, "@__blood_arena_base")}",
-        "%wm_ptr = ${rt_tls_addr_call(spec.rt_mode, target, "@__blood_arena_wm")}",
+        "%base_ptr = ${rt_tls_addr_call(spec.rt_mode, target, "@__bloody_arena_base")}",
+        "%wm_ptr = ${rt_tls_addr_call(spec.rt_mode, target, "@__bloody_arena_wm")}",
         "%base_in = load ptr, ptr %base_ptr, align $pal",
         "%wm_in = load i64, ptr %wm_ptr, align 8",
         "%arena_owned = icmp eq ptr %base_in, null",
@@ -1019,15 +1019,15 @@ priv fn export_framed_wrapper(
     ] } else { Vec.new() }
     let eh_mask_save: str = if mask_eh { "${embed_unwind_save_ir(spec.rt_mode, target, "exp_uw_ok")}exp_uw_ok:\n" } else { "" }
     let enter: str = if spec.track_arena {
-        "call void @__blood_export_enter(ptr %xframe, ptr %owned_arena, i64 %wm_in)\n${cs_save_ir}${eh_push}${mask_push}${cs_push}${eh_mask_save}${spec.body}  %base_out = load ptr, ptr %base_ptr, align $pal"
+        "call void @__bloody_export_enter(ptr %xframe, ptr %owned_arena, i64 %wm_in)\n${cs_save_ir}${eh_push}${mask_push}${cs_push}${eh_mask_save}${spec.body}  %base_out = load ptr, ptr %base_ptr, align $pal"
     } else {
-        "call void @__blood_export_enter(ptr %xframe, ptr $skip_arena_sentinel, i64 0)\n${cs_save_ir}${eh_push}${mask_push}${cs_push}${eh_mask_save}${spec.body}  br label %done"
+        "call void @__bloody_export_enter(ptr %xframe, ptr $skip_arena_sentinel, i64 0)\n${cs_save_ir}${eh_push}${mask_push}${cs_push}${eh_mask_save}${spec.body}  br label %done"
     }
     let blocks: Vec<(str, Vec<str>)> = Vec.new()
     let inner: Vec<str> = if spec.firewall {
         push_embed_wrapper_decls(mut e, spec.rt_mode, target)
         let (sv_head, sv_do) = embed_unwind_save_blocks(spec.rt_mode, target, "cs_sv")
-        let entry: Vec<str> = [move entry_head, "%jmp = alloca $EMBED_JMP_BUF_TY, align 16", "%jp_save = alloca ptr, align 8", "%uw_save = alloca i64, align 8", "%jp_ptr = ${rt_tls_addr_call(spec.rt_mode, target, "@__blood_export_jmp")}", "%jp_in = load ptr, ptr %jp_ptr, align 8", "store volatile ptr %jp_in, ptr %jp_save, align 8"]
+        let entry: Vec<str> = [move entry_head, "%jmp = alloca $EMBED_JMP_BUF_TY, align 16", "%jp_save = alloca ptr, align 8", "%uw_save = alloca i64, align 8", "%jp_ptr = ${rt_tls_addr_call(spec.rt_mode, target, "@__bloody_export_jmp")}", "%jp_in = load ptr, ptr %jp_ptr, align 8", "store volatile ptr %jp_in, ptr %jp_save, align 8"]
         for i in move sv_head { entry.push(move i) }
         blocks.push(("entry", entry))
         blocks.push(("uw_sv_do", sv_do))
@@ -1035,8 +1035,8 @@ priv fn export_framed_wrapper(
         blocks.push(("cs_sv", cs_head))
         blocks.push(("cs_sv_do", cs_do))
         blocks.push(("cs_sv_clr", cs_clr))
-        blocks.push(("guard_arm", ["call void @__blood_trap_guard_reset()", export_setjmp_ir(target), "store ptr %jmp, ptr %jp_ptr, align 8", "%caught = icmp ne i32 %sj, 0", "br i1 %caught, label %trap_exit, label %head"]))
-        let caught: Vec<str> = ["%jp_tp = ${rt_tls_addr_call(spec.rt_mode, target, "@__blood_export_jmp")}", "%jp_back = load volatile ptr, ptr %jp_save, align 8", "store ptr %jp_back, ptr %jp_tp, align 8"]
+        blocks.push(("guard_arm", ["call void @__bloody_trap_guard_reset()", export_setjmp_ir(target), "store ptr %jmp, ptr %jp_ptr, align 8", "%caught = icmp ne i32 %sj, 0", "br i1 %caught, label %trap_exit, label %head"]))
+        let caught: Vec<str> = ["%jp_tp = ${rt_tls_addr_call(spec.rt_mode, target, "@__bloody_export_jmp")}", "%jp_back = load volatile ptr, ptr %jp_save, align 8", "store ptr %jp_back, ptr %jp_tp, align 8"]
         let (rt_head, rt_do) = embed_unwind_restore_blocks(spec.rt_mode, target, "t")
         push_cont_restore_blocks(mut blocks, spec.rt_mode, target, "t", move caught, "trap_exit", move rt_head)
         blocks.push(("uw_rs_do_t", rt_do))
@@ -1059,50 +1059,50 @@ priv fn export_framed_wrapper(
     if spec.track_arena {
         let release_label: str = if spec.firewall { "release" } else { "do_free" }
         let arena_exit: Vec<str> = [
-            "call void @__blood_arena_restore(i64 %wm_in)",
+            "call void @__bloody_arena_restore(i64 %wm_in)",
             "br i1 %arena_owned, label %$release_label, label %done",
         ]
         blocks.push(("arena_exit", arena_exit))
         push_export_release(mut blocks, spec.firewall, release_label)
     }
     // The frame is popped last: a trap while the arena is restored or released still finds it, so the
-    // unwind frees the arena and clears `@__blood_draining` rather than leaving them set.
+    // unwind frees the arena and clears `@__bloody_draining` rather than leaving them set.
     if spec.firewall {
         // Hand the thread back the boundary it had on entry (an enclosing call's, or none), if this
         // call's own is still the one armed. A normal return is a call that was not refused, so it
         // clears the thread's trap record: an inner refusal C recovered from does not stick.
         blocks.push(("done", ["%jp_c = load ptr, ptr %jp_ptr, align 8", "%mine = icmp eq ptr %jp_c, %jmp", "br i1 %mine, label %disarm, label %leave"]))
         blocks.push(("disarm", ["store ptr %jp_in, ptr %jp_ptr, align 8", "br label %leave"]))
-        let leave_head: Vec<str> = ["call void @__blood_export_leave(ptr %xframe)", "call void @__blood_trap_guard_reset()"]
+        let leave_head: Vec<str> = ["call void @__bloody_export_leave(ptr %xframe)", "call void @__bloody_trap_guard_reset()"]
         push_cont_restore_blocks(mut blocks, spec.rt_mode, target, "n", move leave_head, "leave", [move ret_inst])
     } else {
         let done_head: Vec<str> = Vec.new()
         // Keep `%csnode`/`%uwnode`/`%mnode` linked until `done:` so a `_longjmp` trap during
-        // `@__blood_arena_restore` / `@__blood_arena_foreign_exit` still restores
+        // `@__bloody_arena_restore` / `@__bloody_arena_foreign_exit` still restores
         // `TLS_CONT_STATE` and `TLS_MASK_DEPTH`, matching `%xframe` above. Both helpers are plain
         // `call`s (not `invoke`) to `noinline nounwind` runtime functions, so under `apple_objc`
         // their LSDA has no cleanup entry for Darwin EH: `export_unwind_personality` invokes
-        // `@__blood_export_unwind_frame` only on `_URC_INSTALL_CONTEXT`, which a plain call outside
+        // `@__bloody_export_unwind_frame` only on `_URC_INSTALL_CONTEXT`, which a plain call outside
         // the body's `invoke` cannot produce, so Darwin EH unwinds there are not covered. Only
         // `_longjmp` traps and the `apple_objc == false` `HostExport` plain personality unwind
-        // (`export_unwind_personality_plain`) run teardown there. `@__blood_arena_link_drop` only
-        // registers generated `@__blood_drop_slice_*` glue, so no ObjC throw is expected there.
+        // (`export_unwind_personality_plain`) run teardown there. `@__bloody_arena_link_drop` only
+        // registers generated `@__bloody_drop_slice_*` glue, so no ObjC throw is expected there.
         // `mask_pop`/`eh_pop` are rendered indented with a trailing newline; `push_cont_restore_blocks`
         // adds the block indent, so push the bare instruction line.
         if mask_pop.len() > 3 { done_head.push(mask_pop[2..(mask_pop.len() - 1)].clone()) }
         if eh_pop.len() > 3 { done_head.push(eh_pop[2..(eh_pop.len() - 1)].clone()) }
-        done_head.push("call void @__blood_export_leave(ptr %xframe)")
+        done_head.push("call void @__bloody_export_leave(ptr %xframe)")
         push_cont_restore_blocks(mut blocks, spec.rt_mode, target, "n", move done_head, "done", [move ret_inst])
     }
     if !(spec.eh is ExportEh.None) {
         if spec.firewall {
-            // `@__blood_export_unwind_frame` ran with `@__blood_export_jmp = null` so a nested trap
+            // `@__bloody_export_unwind_frame` ran with `@__bloody_export_jmp = null` so a nested trap
             // during teardown cannot `_longjmp` to the enclosing wrapper; restore it here before
             // `resume` (matching `trap_exit`).
             let (re_head, re_do) = embed_unwind_restore_blocks(spec.rt_mode, target, "e")
             let eh_cleanup: Vec<str> = [
                 "%eh_lp = landingpad { ptr, i32 } cleanup",
-                "%jp_ep = ${rt_tls_addr_call(spec.rt_mode, target, "@__blood_export_jmp")}",
+                "%jp_ep = ${rt_tls_addr_call(spec.rt_mode, target, "@__bloody_export_jmp")}",
                 "%jp_eb = load volatile ptr, ptr %jp_save, align 8",
                 "store ptr %jp_eb, ptr %jp_ep, align 8",
             ]
@@ -1121,7 +1121,7 @@ priv fn export_framed_wrapper(
             push_cont_restore_blocks(mut blocks, spec.rt_mode, target, "e", move ehead, "uw_rs_done_e", ["resume { ptr, i32 } %eh_lp"])
         } else {
             // Keep a zero-instruction side-effect barrier so SimplifyCFG cannot fold the cleanup
-            // pad away into a plain call; `@__blood_export_personality` already ran the teardown.
+            // pad away into a plain call; `@__bloody_export_personality` already ran the teardown.
             blocks.push(("eh_cleanup", ["%eh_lp = landingpad { ptr, i32 } cleanup", "call void asm sideeffect \"\", \"\"() nounwind", "resume { ptr, i32 } %eh_lp"]))
         }
     }
@@ -1134,15 +1134,15 @@ priv fn export_framed_wrapper(
 /// A runtime hook that emits a bare wrapper with no `_setjmp` trap firewall and no export frame.
 /// Each variant stays bare because its symbol is called from inside an existing Bloody frame or
 /// runs as a runtime-internal dispatch target:
-/// - `ScopeUnwind`: `blood_rt_scope_unwind` unwinds a scope while the caller's frame is live.
-/// - `Atfork`: `blood_rt_lockdep_atfork_child` runs in the child after `fork`.
-/// - `PoolHook`: `blood_rt_pool_hook` (called indirectly from `enter_blocking`/`exit_blocking`)
-///   and `blood_rt_det_hook` (reserved for indirect deterministic-scheduler dispatch inside the
+/// - `ScopeUnwind`: `bloody_rt_scope_unwind` unwinds a scope while the caller's frame is live.
+/// - `Atfork`: `bloody_rt_lockdep_atfork_child` runs in the child after `fork`.
+/// - `PoolHook`: `bloody_rt_pool_hook` (called indirectly from `enter_blocking`/`exit_blocking`)
+///   and `bloody_rt_det_hook` (reserved for indirect deterministic-scheduler dispatch inside the
 ///   caller's existing frame) run inside that frame.
-/// - `PoolEntry`: `blood_rt_pool_entry` / `blood_rt_pool_entry_win` / `blood_rt_det_entry`
+/// - `PoolEntry`: `bloody_rt_pool_entry` / `bloody_rt_pool_entry_win` / `bloody_rt_det_entry`
 ///   under `cdylib_firewall` are detached pool/blocking worker entries that manage their own
 ///   arena and stay alive across traps; each job gets its own boundary inside
-///   `@blood_rt_run_job`, rather than a single `setjmp` at worker thread start that would jump
+///   `@bloody_rt_run_job`, rather than a single `setjmp` at worker thread start that would jump
 ///   past the worker loop and leak `DQ_BUSY` / `BLK_TOTAL_OFF` / `live`.
 ///
 /// `signal_safe` returns `Option.None` because `signal_safe` callbacks take their own
@@ -1154,12 +1154,12 @@ pub enum BareRuntimeHook { ScopeUnwind, Atfork, PoolHook, PoolEntry, ContReserve
 /// `signal_safe` returns `Option.None` because those callbacks take their own hidden-entry path.
 pub fn bare_runtime_export_hook(c_name: str, mode: RtMode, target: LlvmTarget, signal_safe: bool) -> Option<BareRuntimeHook> {
     if signal_safe { return Option.None }
-    if c_name == "blood_rt_scope_unwind" { return Option.Some(BareRuntimeHook.ScopeUnwind) }
-    if c_name == "blood_rt_cont_scratch_reserve" { return Option.Some(BareRuntimeHook.ContReserve) }
-    if c_name == "blood_rt_preempt_poll" { return Option.Some(BareRuntimeHook.PreemptPoll) }
-    if c_name == "blood_rt_lockdep_atfork_child" { return Option.Some(BareRuntimeHook.Atfork) }
-    if c_name == "blood_rt_pool_hook" || c_name == "blood_rt_det_hook" { return Option.Some(BareRuntimeHook.PoolHook) }
-    if (c_name == "blood_rt_pool_entry" || c_name == "blood_rt_pool_entry_win" || c_name == "blood_rt_det_entry") && cdylib_firewall(mode, target) {
+    if c_name == "bloody_rt_scope_unwind" { return Option.Some(BareRuntimeHook.ScopeUnwind) }
+    if c_name == "bloody_rt_cont_scratch_reserve" { return Option.Some(BareRuntimeHook.ContReserve) }
+    if c_name == "bloody_rt_preempt_poll" { return Option.Some(BareRuntimeHook.PreemptPoll) }
+    if c_name == "bloody_rt_lockdep_atfork_child" { return Option.Some(BareRuntimeHook.Atfork) }
+    if c_name == "bloody_rt_pool_hook" || c_name == "bloody_rt_det_hook" { return Option.Some(BareRuntimeHook.PoolHook) }
+    if (c_name == "bloody_rt_pool_entry" || c_name == "bloody_rt_pool_entry_win" || c_name == "bloody_rt_det_entry") && cdylib_firewall(mode, target) {
         return Option.Some(BareRuntimeHook.PoolEntry)
     }
     Option.None
@@ -1226,7 +1226,7 @@ priv fn emit_export_wrapper_plan_at(m: BirModule, mut e: Emit, target: LlvmTarge
     let ret_ssa = export_emit_call_and_ret(emit_cx, mut e, call_mode, mut t, mut st)?
     let ret_inst: str = match ret_ssa { Option.Some(v) => "ret $c_ret_raw $v", Option.None => "ret void" }
     // Bare runtime hooks stay unframed ([[bare_runtime_export_hook]]); a pool job body gets its
-    // own boundary inside `@blood_rt_run_job` ([[write_cdylib_run_job]]).
+    // own boundary inside `@bloody_rt_run_job` ([[write_cdylib_run_job]]).
     if bare_hook is Option.Some(hook) {
         let vis = rt_visibility(ctx.rt_mode)
         let attrs: str = match hook {
@@ -1245,7 +1245,7 @@ priv fn emit_export_wrapper_plan_at(m: BirModule, mut e: Emit, target: LlvmTarge
     let is_internal: bool = is_internal_export_sym(syms.c_name)
     // A `signal_safe` callback is a symbol for C in the same image (`sigaction` is handed its
     // address), never a public entry: `hidden`, no `dllexport`, no Wasm export. Internal runtime
-    // hooks (`blood.INTERNAL_EXPORT_HOOKS` / `__blood_*`) get `rt_visibility(ctx.rt_mode)`
+    // hooks (`bloody.INTERNAL_EXPORT_HOOKS` / `__bloody_*`) get `rt_visibility(ctx.rt_mode)`
     // (`hidden` in `Program`/`Resident`/`Library`, default in `HostExport`/`Shared`) on all
     // targets — matching bare runtime hooks ([[bare_runtime_export_hook]]) — so they aren't kept as exported
     // global roots against `-dead_strip` / `--gc-sections` on Mach-O/ELF (and never exported on
@@ -1253,7 +1253,7 @@ priv fn emit_export_wrapper_plan_at(m: BirModule, mut e: Emit, target: LlvmTarge
     let dll: str = if f.signal_safe { "hidden " } else if is_internal { rt_visibility(ctx.rt_mode) } else { export_dll_storage(target, ctx.rt_mode, syms.c_name) }
     let wasm_attr: str = if target_is_wasm(target) && !f.signal_safe && !is_internal { "\"wasm-export-name\"=\"${syms.c_name}\" " } else { "" }
     let pers_suffix: str = match eh {
-        ExportEh.Frame => " personality ptr @__blood_export_personality"
+        ExportEh.Frame => " personality ptr @__bloody_export_personality"
         ExportEh.MaskOnly => " personality ptr @__objc_personality_v0"
         ExportEh.None => ""
     }
@@ -1264,7 +1264,7 @@ priv fn emit_export_wrapper_plan_at(m: BirModule, mut e: Emit, target: LlvmTarge
     // across the C frames between two Bloody entries ([[cdylib_firewall]]). The exceptions are
     // `signal_safe` callbacks and bare runtime hooks ([[bare_runtime_export_hook]]), which
     // emit a bare wrapper, and a provably trap-free pure leaf ([[export_trap_free_leaf]]), which
-    // skips the boundary because it cannot trap but still calls `@__blood_trap_guard_reset()`.
+    // skips the boundary because it cannot trap but still calls `@__bloody_trap_guard_reset()`.
     let track_arena: bool = (ctx.need is ExportFrameNeed.Full) || target_is_wasm(target) || (ctx.rt_mode is RtMode.Shared)
     let trap_zero: Vec<str> = if firewall { export_trap_zero(m, mut e.memo, plan, sa, c_ret_raw, sret is ExportSret.InMemory)? } else { Vec.new() }
     // `signal_safe` stays bare in every mode (no `setjmp`, frame, arena, or TLS read); a trap inside
@@ -1272,7 +1272,7 @@ priv fn emit_export_wrapper_plan_at(m: BirModule, mut e: Emit, target: LlvmTarge
     // that needs a frame). Pure leaves and uncounted `Lean` units (outside both cones, even when
     // returning `fails`) skip the frame and arena TLS while keeping the embedded-library trap
     // firewall in front of the body; a provably trap-free pure leaf whose wrapper marshaling emits
-    // no boundary checks drops `_setjmp` and keeps a single `@__blood_trap_guard_reset()` call so
+    // no boundary checks drops `_setjmp` and keeps a single `@__bloody_trap_guard_reset()` call so
     // the thread's trap record is still cleared on normal return. A unit sharing a step budget
     // still needs the frame (`FrameOnly`) even when its own ops are pure. Wasm and
     // `RtMode.Shared` force arena tracking; every other `FrameOnly` entry records
@@ -1337,15 +1337,15 @@ priv struct GuardedLeafSpec { priv header: view str, priv allocas: view str, pri
 
 /// A provably trap-free pure-leaf `@export` under the `--cdylib` / `--staticlib` firewall:
 /// neither wrapper marshaling nor the body (or any transitive local callee) can trap or unwind, so
-/// the `_setjmp` buffer, `@__blood_export_jmp` save/restore, `TLS_MASK_DEPTH` snapshot, and
-/// `trap_exit` block are elided. Keeps one `@__blood_trap_guard_reset()` call before returning so
-/// `blood_cdylib_last_trap()` / `blood_last_trap_code()` / `blood_last_trap_msg()` still clear
-/// after a prior refused call (and remain intact while `@__blood_in_trap != 0`).
+/// the `_setjmp` buffer, `@__bloody_export_jmp` save/restore, `TLS_MASK_DEPTH` snapshot, and
+/// `trap_exit` block are elided. Keeps one `@__bloody_trap_guard_reset()` call before returning so
+/// `bloody_cdylib_last_trap()` / `bloody_last_trap_code()` / `bloody_last_trap_msg()` still clear
+/// after a prior refused call (and remain intact while `@__bloody_in_trap != 0`).
 priv fn export_trap_free_leaf(spec: GuardedLeafSpec) -> str {
     let out: str = "${spec.header} {\nentry:\n"
     out.push(spec.allocas)
     out.push(spec.body)
-    out.push("  call void @__blood_trap_guard_reset()\n  ${spec.ret_inst}\n}\n\n")
+    out.push("  call void @__bloody_trap_guard_reset()\n  ${spec.ret_inst}\n}\n\n")
     out
 }
 
@@ -1357,24 +1357,24 @@ priv fn export_guarded_leaf(spec: GuardedLeafSpec, zero: Vec<str>, target: LlvmT
     let out: str = ""
     out.push("${spec.header} {\nentry:\n")
     out.push(spec.allocas)
-    out.push("  %jmp = alloca $EMBED_JMP_BUF_TY, align 16\n  %jp_save = alloca ptr, align 8\n  %uw_save = alloca i64, align 8\n  %jp_ptr = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  %jp_in = load ptr, ptr %jp_ptr, align 8\n  store volatile ptr %jp_in, ptr %jp_save, align 8\n${embed_unwind_save_ir(.Library, target, "guard_arm")}guard_arm:\n  call void @__blood_trap_guard_reset()\n")
+    out.push("  %jmp = alloca $EMBED_JMP_BUF_TY, align 16\n  %jp_save = alloca ptr, align 8\n  %uw_save = alloca i64, align 8\n  %jp_ptr = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  %jp_in = load ptr, ptr %jp_ptr, align 8\n  store volatile ptr %jp_in, ptr %jp_save, align 8\n${embed_unwind_save_ir(.Library, target, "guard_arm")}guard_arm:\n  call void @__bloody_trap_guard_reset()\n")
     out.push(export_setjmp_ir(target))
-    out.push("\n  store ptr %jmp, ptr %jp_ptr, align 8\n  %caught = icmp ne i32 %sj, 0\n  br i1 %caught, label %trap_exit, label %head\ntrap_exit:\n  %jp_tp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  %jp_back = load volatile ptr, ptr %jp_save, align 8\n  store ptr %jp_back, ptr %jp_tp, align 8\n${embed_unwind_restore_ir(.Library, target, "t")}")
+    out.push("\n  store ptr %jmp, ptr %jp_ptr, align 8\n  %caught = icmp ne i32 %sj, 0\n  br i1 %caught, label %trap_exit, label %head\ntrap_exit:\n  %jp_tp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  %jp_back = load volatile ptr, ptr %jp_save, align 8\n  store ptr %jp_back, ptr %jp_tp, align 8\n${embed_unwind_restore_ir(.Library, target, "t")}")
     for z in zero { out.push("  $z\n") }
     out.push("head:\n")
     out.push(spec.body)
-    out.push("  %jp_c = load ptr, ptr %jp_ptr, align 8\n  %mine = icmp eq ptr %jp_c, %jmp\n  br i1 %mine, label %disarm, label %leave\ndisarm:\n  store ptr %jp_in, ptr %jp_ptr, align 8\n  br label %leave\nleave:\n  call void @__blood_trap_guard_reset()\n  ${spec.ret_inst}\n}\n\n")
+    out.push("  %jp_c = load ptr, ptr %jp_ptr, align 8\n  %mine = icmp eq ptr %jp_c, %jmp\n  br i1 %mine, label %disarm, label %leave\ndisarm:\n  store ptr %jp_in, ptr %jp_ptr, align 8\n  br label %leave\nleave:\n  call void @__bloody_trap_guard_reset()\n  ${spec.ret_inst}\n}\n\n")
     out
 }
 
 /// Whether an `@export` / `@c_fn` symbol is an internal runtime hook that must stay unexported
-/// from CDylibs (matching `drive_core/link_policy.bd` and [[blood.internal_runtime_symbol]]).
-priv fn is_internal_export_sym(c_name: str) -> bool { blood.internal_runtime_symbol(c_name) }
+/// from CDylibs (matching `drive_core/link_policy.bd` and [[bloody.internal_runtime_symbol]]).
+priv fn is_internal_export_sym(c_name: str) -> bool { bloody.internal_runtime_symbol(c_name) }
 
 /// LLVM DLL storage class for an `@export` wrapper: `dllexport ` on Windows CDylibs
 /// (`RtMode.Library`) for public exports only — never on executables (`RtMode.Program`, where
 /// `dllexport` embeds the output filename in `IMAGE_EXPORT_DIRECTORY` and breaks reproducible
-/// builds) and never on internal runtime hooks ([[blood.INTERNAL_EXPORT_HOOKS]] or `__blood_*`).
+/// builds) and never on internal runtime hooks ([[bloody.INTERNAL_EXPORT_HOOKS]] or `__bloody_*`).
 priv fn export_dll_storage(target: LlvmTarget, rt_mode: RtMode, c_name: str) -> str {
     if target_is_windows(target) && rt_mode is RtMode.Library && !is_internal_export_sym(c_name) {
         "dllexport "
@@ -1402,9 +1402,9 @@ pub fn export_c_abi(m: BirModule, mut memo: EmitMemo, target: LlvmTarget, plan: 
 
 /// An export's exit from the arena block it opened (`%owned_arena`, this thread's base): an
 /// embedded library (`keep`) keeps the block with this thread and calls
-/// `@__blood_arena_scratch_reset` (which delegates overflow teardown to `std.rt.arena_release`),
-/// while other modes call `@__blood_arena_foreign_exit` to release overflow and free the block.
+/// `@__bloody_arena_scratch_reset` (which delegates overflow teardown to `std.rt.arena_release`),
+/// while other modes call `@__bloody_arena_foreign_exit` to release overflow and free the block.
 pub fn push_export_release(mut blocks: Vec<(str, Vec<str>)>, keep: bool, label: str) {
-    let helper: str = if keep { "@__blood_arena_scratch_reset" } else { "@__blood_arena_foreign_exit" }
+    let helper: str = if keep { "@__bloody_arena_scratch_reset" } else { "@__bloody_arena_foreign_exit" }
     blocks.push((label.clone(), ["call void $helper()", "br label %done"]))
 }

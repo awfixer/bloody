@@ -1,8 +1,8 @@
-/// Host-side bridge between `blood.eval.Val`/`Heap` and the structural `WireGraph`. Every shape
+/// Host-side bridge between `bloody.eval.Val`/`Heap` and the structural `WireGraph`. Every shape
 /// (field names, variant names, scalar widths, lengths) comes from the validated `WireTable`;
 /// `val_to_wire_graph` feeds `encode_wire_graph`/`write_native_value` and `wire_graph_to_val`
-/// rebuilds the exact `Cell` shape that `blood.eval.plan_of`/`Reflect` materialize.
-namespace blood.comptime;
+/// rebuilds the exact `Cell` shape that `bloody.eval.plan_of`/`Reflect` materialize.
+namespace bloody.comptime;
 
 /// Diff-chain steps one `val_to_wire_graph` call may walk across every older buffer version it
 /// reads, so repeated snapshots of one long chain stay bounded (`Limit`).
@@ -29,9 +29,9 @@ fn bval_utf8(s: str) fails { WireFault } {
     try { std.bytes.validate_utf8(s)? } catch { std.Malformed { .. } => fail WireFault.Malformed }
 }
 /// The heap cell `val` names, checked against the heap before any read.
-fn bval_id(heap: blood.eval.Heap, val: blood.eval.Val) -> blood.eval.CellId fails { WireFault } {
-    let blood.eval.Val.Cell { id } = val else { fail WireFault.Malformed }
-    if id.raw.to_u64() >= blood.eval.heap_cell_count(heap) { fail WireFault.Bounds }
+fn bval_id(heap: bloody.eval.Heap, val: bloody.eval.Val) -> bloody.eval.CellId fails { WireFault } {
+    let bloody.eval.Val.Cell { id } = val else { fail WireFault.Malformed }
+    if id.raw.to_u64() >= bloody.eval.heap_cell_count(heap) { fail WireFault.Bounds }
     id
 }
 /// Fail `Bounds` unless `ty` indexes `table`; callers then match `table.types[ty]` in place, so
@@ -39,63 +39,63 @@ fn bval_id(heap: blood.eval.Heap, val: blood.eval.Val) -> blood.eval.CellId fail
 fn bval_ty(table: WireTable, ty: u32) fails { WireFault } { if ty.to_u64() >= table.types.len() { fail WireFault.Bounds } }
 /// The cell's shape, read without copying it; an older version's chain walk spends `out.hops`.
 /// A borrowed `View` has no items of its own to send, so it is refused before anything is materialized.
-fn bval_shape(heap: blood.eval.Heap, id: blood.eval.CellId, mut out: BvalOut) -> blood.eval.HeapBakeShape fails { WireFault } {
+fn bval_shape(heap: bloody.eval.Heap, id: bloody.eval.CellId, mut out: BvalOut) -> bloody.eval.HeapBakeShape fails { WireFault } {
     let hops: u64 = out.hops
-    let got: Option<blood.eval.HeapBakeShape> = try { blood.eval.heap_bake_shape_bounded(heap, id, mut hops)? } catch { blood.eval.Gap { .. } => fail WireFault.Malformed }
+    let got: Option<bloody.eval.HeapBakeShape> = try { bloody.eval.heap_bake_shape_bounded(heap, id, mut hops)? } catch { bloody.eval.Gap { .. } => fail WireFault.Malformed }
     out.hops = hops
     let .Some(shape) = got else { fail WireFault.Limit }
-    if shape is blood.eval.HeapBakeShape.View { fail WireFault.Unsupported }
+    if shape is bloody.eval.HeapBakeShape.View { fail WireFault.Unsupported }
     shape
 }
-fn bval_len(heap: blood.eval.Heap, val: blood.eval.Val) -> u64 fails { WireFault } {
-    try { blood.eval.heap_buf_len(heap, val)? } catch { blood.eval.Gap { .. } => fail WireFault.Malformed }
+fn bval_len(heap: bloody.eval.Heap, val: bloody.eval.Val) -> u64 fails { WireFault } {
+    try { bloody.eval.heap_buf_len(heap, val)? } catch { bloody.eval.Gap { .. } => fail WireFault.Malformed }
 }
 /// Where a child value lives in its parent cell: a buffer item, an owned bank slot, an older
 /// version's item already resolved to its holder cell, or a field of the live enum variant.
 @derive(Copy)
-enum BvalSlot { Item { i: u64 }, Bank { id: blood.eval.CellId, i: u64 }, Held { at: blood.eval.CellId, i: u64 }, Field { variant: u32, i: u64 } }
+enum BvalSlot { Item { i: u64 }, Bank { id: bloody.eval.CellId, i: u64 }, Held { at: bloody.eval.CellId, i: u64 }, Field { variant: u32, i: u64 } }
 /// How `bval_items` reads a buffer's items: an owned bank in place, a record's fields, or an
 /// older version through holders resolved in one diff-chain walk.
 @derive(Copy)
 enum BvalSrc { Bank, Items, Diff }
 /// The holder cell of each of an older version's `n` items, one chain walk for all of them,
 /// every step spent from `out.hops`.
-fn bval_holders(heap: blood.eval.Heap, id: blood.eval.CellId, n: u64, mut out: BvalOut) -> Vec<blood.eval.CellId> fails { WireFault } {
+fn bval_holders(heap: bloody.eval.Heap, id: bloody.eval.CellId, n: u64, mut out: BvalOut) -> Vec<bloody.eval.CellId> fails { WireFault } {
     let hops: u64 = out.hops
-    let got: Option<Vec<blood.eval.CellId>> = try { blood.eval.heap_buf_holders_bounded(heap, id, n, mut hops)? } catch { blood.eval.Gap { .. } => fail WireFault.Malformed }
+    let got: Option<Vec<bloody.eval.CellId>> = try { bloody.eval.heap_buf_holders_bounded(heap, id, n, mut hops)? } catch { bloody.eval.Gap { .. } => fail WireFault.Malformed }
     out.hops = hops
     let .Some(held) = got else { fail WireFault.Limit }
     held
 }
 /// The child at `slot`, read in place: a string reports only its length.
-fn bval_peek(heap: blood.eval.Heap, val: blood.eval.Val, slot: BvalSlot) -> blood.eval.HeapChild fails { WireFault } {
+fn bval_peek(heap: bloody.eval.Heap, val: bloody.eval.Val, slot: BvalSlot) -> bloody.eval.HeapChild fails { WireFault } {
     try {
         match slot {
-            BvalSlot.Item { i } => blood.eval.heap_buf_child(heap, val, i)?,
-            BvalSlot.Bank { id, i } => blood.eval.heap_prefix_child(heap, id, i),
-            BvalSlot.Held { at, i } => blood.eval.heap_holder_child(heap, at, i)?,
-            BvalSlot.Field { variant, i } => blood.eval.heap_enum_child(heap, val, variant, i)?,
+            BvalSlot.Item { i } => bloody.eval.heap_buf_child(heap, val, i)?,
+            BvalSlot.Bank { id, i } => bloody.eval.heap_prefix_child(heap, id, i),
+            BvalSlot.Held { at, i } => bloody.eval.heap_holder_child(heap, at, i)?,
+            BvalSlot.Field { variant, i } => bloody.eval.heap_enum_child(heap, val, variant, i)?,
         }
-    } catch { blood.eval.Gap { .. } => fail WireFault.Malformed }
+    } catch { bloody.eval.Gap { .. } => fail WireFault.Malformed }
 }
 /// The child at `slot`, copied; only called once a string child is vetted and charged.
-fn bval_fetch(heap: blood.eval.Heap, val: blood.eval.Val, slot: BvalSlot) -> blood.eval.Val fails { WireFault } {
+fn bval_fetch(heap: bloody.eval.Heap, val: bloody.eval.Val, slot: BvalSlot) -> bloody.eval.Val fails { WireFault } {
     try {
         match slot {
-            BvalSlot.Item { i } => blood.eval.heap_buf_at(heap, val, i)?,
-            BvalSlot.Bank { id, i } => blood.eval.heap_prefix_at(heap, id, i),
-            BvalSlot.Held { at, i } => blood.eval.heap_holder_at(heap, at, i)?,
-            BvalSlot.Field { variant, i } => blood.eval.heap_enum_at(heap, val, variant, i)?,
+            BvalSlot.Item { i } => bloody.eval.heap_buf_at(heap, val, i)?,
+            BvalSlot.Bank { id, i } => bloody.eval.heap_prefix_at(heap, id, i),
+            BvalSlot.Held { at, i } => bloody.eval.heap_holder_at(heap, at, i)?,
+            BvalSlot.Field { variant, i } => bloody.eval.heap_enum_at(heap, val, variant, i)?,
         }
-    } catch { blood.eval.Gap { .. } => fail WireFault.Malformed }
+    } catch { bloody.eval.Gap { .. } => fail WireFault.Malformed }
 }
 /// Fail `Malformed` unless the enum cell `val` holds exactly `n` fields, without copying them.
-fn bval_enum_arity(heap: blood.eval.Heap, val: blood.eval.Val, variant: u32, n: u64) fails { WireFault } {
-    let got: u64 = try { blood.eval.heap_enum_arity(heap, val, variant)? } catch { blood.eval.Gap { .. } => fail WireFault.Malformed }
+fn bval_enum_arity(heap: bloody.eval.Heap, val: bloody.eval.Val, variant: u32, n: u64) fails { WireFault } {
+    let got: u64 = try { bloody.eval.heap_enum_arity(heap, val, variant)? } catch { bloody.eval.Gap { .. } => fail WireFault.Malformed }
     if got != n { fail WireFault.Malformed }
 }
-fn bval_byte(c: blood.eval.HeapChild) -> u64 fails { WireFault } {
-    match c { blood.eval.HeapChild.Val { val: blood.eval.Val.Bits { bits } } => if bits > 255u64 { fail WireFault.Malformed } else { bits }, _ => fail WireFault.Malformed }
+fn bval_byte(c: bloody.eval.HeapChild) -> u64 fails { WireFault } {
+    match c { bloody.eval.HeapChild.Val { val: bloody.eval.Val.Bits { bits } } => if bits > 255u64 { fail WireFault.Malformed } else { bits }, _ => fail WireFault.Malformed }
 }
 /// Vet and charge a string of `n` bytes before any copy of it exists.
 fn bval_str_charge(n: u64, mut out: BvalOut) fails { WireFault } {
@@ -105,15 +105,15 @@ fn bval_str_charge(n: u64, mut out: BvalOut) fails { WireFault } {
 }
 /// Lower the child at `slot` as type `ty`. A string child is kind-checked, length-checked and
 /// charged at its in-place length; only then is it copied, once, into its wire node.
-fn bval_slot(table: WireTable, ty: u32, heap: blood.eval.Heap, val: blood.eval.Val, slot: BvalSlot, depth: u64, mut out: BvalOut) -> u32 fails { WireFault } {
+fn bval_slot(table: WireTable, ty: u32, heap: bloody.eval.Heap, val: bloody.eval.Val, slot: BvalSlot, depth: u64, mut out: BvalOut) -> u32 fails { WireFault } {
     match bval_peek(heap, val, slot)? {
-        blood.eval.HeapChild.Val { val: child } => bval_value(table, ty, child, heap, depth, mut out)?,
-        blood.eval.HeapChild.Str { len } => {
+        bloody.eval.HeapChild.Val { val: child } => bval_value(table, ty, child, heap, depth, mut out)?,
+        bloody.eval.HeapChild.Str { len } => {
             if depth > WIRE_MAX_DEPTH { fail WireFault.Depth }
             bval_ty(table, ty)?
             if !(table.types[ty.to_u64()] is WireDesc.Str) { fail WireFault.Malformed }
             bval_str_charge(len, mut out)?
-            let blood.eval.Val.Str { s, .. } = bval_fetch(heap, val, slot)? else { fail WireFault.Malformed }
+            let bloody.eval.Val.Str { s, .. } = bval_fetch(heap, val, slot)? else { fail WireFault.Malformed }
             bval_utf8(s)?
             bval_emit(mut out, compiler.BirConstNode.Str { value: s })
         }
@@ -122,11 +122,11 @@ fn bval_slot(table: WireTable, ty: u32, heap: blood.eval.Heap, val: blood.eval.V
 /// `n` buffer items as one wire array, budget charged before the id vector is allocated.
 /// `src` picks how items are read (see `BvalSrc`); an older version's holders are resolved once,
 /// after the budget covers `n`. String items are vetted before they are copied.
-fn bval_items(table: WireTable, elem: u32, heap: blood.eval.Heap, val: blood.eval.Val, id: blood.eval.CellId, src: BvalSrc, n: u64, depth: u64, mut out: BvalOut) -> u32 fails { WireFault } {
+fn bval_items(table: WireTable, elem: u32, heap: bloody.eval.Heap, val: bloody.eval.Val, id: bloody.eval.CellId, src: BvalSrc, n: u64, depth: u64, mut out: BvalOut) -> u32 fails { WireFault } {
     bval_reserve_node(mut out)?
     if n > out.budget { fail WireFault.Limit }
     bval_charge_vec(mut out, n, WIRE_ITEM_COST)?
-    let held: Vec<blood.eval.CellId> = if src is BvalSrc.Diff { bval_holders(heap, id, n, mut out)? } else { [] }
+    let held: Vec<bloody.eval.CellId> = if src is BvalSrc.Diff { bval_holders(heap, id, n, mut out)? } else { [] }
     let ids: Vec<u32> = Vec.with_capacity<u32>(n)
     for i in 0..n {
         let slot: BvalSlot = match src { BvalSrc.Bank => BvalSlot.Bank { id, i }, BvalSrc.Items => BvalSlot.Item { i }, BvalSrc.Diff => BvalSlot.Held { at: held[i], i } }
@@ -138,43 +138,43 @@ fn bval_items(table: WireTable, elem: u32, heap: blood.eval.Heap, val: blood.eva
 /// `n` live bytes of a byte buffer as `u8` scalars. Only `0..n` is read, one byte at a time,
 /// after the budget covers them, so a large backing bank behind a short buffer costs nothing.
 /// An older version (`!raw`) resolves every byte's holder in one diff-chain walk.
-fn bval_bytes(table: WireTable, elem: u32, heap: blood.eval.Heap, val: blood.eval.Val, id: blood.eval.CellId, raw: bool, n: u64, depth: u64, mut out: BvalOut) -> u32 fails { WireFault } {
+fn bval_bytes(table: WireTable, elem: u32, heap: bloody.eval.Heap, val: bloody.eval.Val, id: bloody.eval.CellId, raw: bool, n: u64, depth: u64, mut out: BvalOut) -> u32 fails { WireFault } {
     bval_ty(table, elem)?
     if !(table.types[elem.to_u64()] is WireDesc.Scalar { scalar: compiler.BirScalar.U8 }) { fail WireFault.Malformed }
     if n > 0u64 && depth + 1u64 > WIRE_MAX_DEPTH { fail WireFault.Depth }
     bval_reserve_node(mut out)?
     if n > out.budget { fail WireFault.Limit }
     bval_charge_vec(mut out, n, WIRE_ITEM_COST)?
-    let held: Vec<blood.eval.CellId> = if raw { [] } else { bval_holders(heap, id, n, mut out)? }
+    let held: Vec<bloody.eval.CellId> = if raw { [] } else { bval_holders(heap, id, n, mut out)? }
     let ids: Vec<u32> = Vec.with_capacity<u32>(n)
     for i in 0..n {
         bval_reserve_node(mut out)?
-        let bits: u64 = if raw { blood.eval.heap_bytes_at_raw(heap, id, i).to_u64() } else { bval_byte(bval_peek(heap, val, BvalSlot.Held { at: held[i], i })?)? }
+        let bits: u64 = if raw { bloody.eval.heap_bytes_at_raw(heap, id, i).to_u64() } else { bval_byte(bval_peek(heap, val, BvalSlot.Held { at: held[i], i })?)? }
         let at: u32 = bval_emit(mut out, compiler.BirConstNode.Scalar { scalar: compiler.BirScalar.U8, bits })
         ids.push(at)
     }
     bval_emit(mut out, compiler.BirConstNode.Array { items: ids })
 }
-fn bval_value(table: WireTable, ty: u32, val: blood.eval.Val, heap: blood.eval.Heap, depth: u64, mut out: BvalOut) -> u32 fails { WireFault } {
+fn bval_value(table: WireTable, ty: u32, val: bloody.eval.Val, heap: bloody.eval.Heap, depth: u64, mut out: BvalOut) -> u32 fails { WireFault } {
     if depth > WIRE_MAX_DEPTH { fail WireFault.Depth }
     bval_ty(table, ty)?
     match table.types[ty.to_u64()] {
         WireDesc.Unit => match val {
-            blood.eval.Val.Unit => {
+            bloody.eval.Val.Unit => {
                 bval_reserve_node(mut out)?
                 bval_emit(mut out, compiler.BirConstNode.Unit)
             }
             _ => fail WireFault.Malformed,
         },
         WireDesc.Bool => match val {
-            blood.eval.Val.Bool { b } => {
+            bloody.eval.Val.Bool { b } => {
                 bval_reserve_node(mut out)?
                 bval_emit(mut out, compiler.BirConstNode.Bool { value: b })
             }
             _ => fail WireFault.Malformed,
         },
         WireDesc.Scalar { scalar } => match val {
-            blood.eval.Val.Bits { bits } => {
+            bloody.eval.Val.Bits { bits } => {
                 let width: u64 = compiler.bit_width(scalar) / 8u64
                 if width == 0u64 || width > 8u64 { fail WireFault.Unsupported }
                 let exact: u64 = wire_scalar_bits(scalar, bits)
@@ -184,7 +184,7 @@ fn bval_value(table: WireTable, ty: u32, val: blood.eval.Val, heap: blood.eval.H
             _ => fail WireFault.Malformed,
         },
         WireDesc.Str => match val {
-            blood.eval.Val.Str { s, .. } => {
+            bloody.eval.Val.Str { s, .. } => {
                 bval_str_charge(s.len(), mut out)?
                 bval_utf8(s)?
                 bval_emit(mut out, compiler.BirConstNode.Str { value: s.clone() })
@@ -192,8 +192,8 @@ fn bval_value(table: WireTable, ty: u32, val: blood.eval.Val, heap: blood.eval.H
             _ => fail WireFault.Malformed,
         },
         WireDesc.Struct { def, fields, .. } => {
-            let id: blood.eval.CellId = bval_id(heap, val)?
-            if !(bval_shape(heap, id, mut out)? is blood.eval.HeapBakeShape.Plain) { fail WireFault.Malformed }
+            let id: bloody.eval.CellId = bval_id(heap, val)?
+            if !(bval_shape(heap, id, mut out)? is bloody.eval.HeapBakeShape.Plain) { fail WireFault.Malformed }
             let n: u64 = fields.len()
             bval_reserve_node(mut out)?
             if n > out.budget { fail WireFault.Limit }
@@ -211,8 +211,8 @@ fn bval_value(table: WireTable, ty: u32, val: blood.eval.Val, heap: blood.eval.H
             bval_emit(mut out, compiler.BirConstNode.Struct { def, fields: out_fields })
         }
         WireDesc.Tuple { fields, .. } => {
-            let id: blood.eval.CellId = bval_id(heap, val)?
-            if !(bval_shape(heap, id, mut out)? is blood.eval.HeapBakeShape.Plain) { fail WireFault.Malformed }
+            let id: bloody.eval.CellId = bval_id(heap, val)?
+            if !(bval_shape(heap, id, mut out)? is bloody.eval.HeapBakeShape.Plain) { fail WireFault.Malformed }
             let n: u64 = fields.len()
             bval_reserve_node(mut out)?
             if n > out.budget { fail WireFault.Limit }; if bval_len(heap, val)? != n { fail WireFault.Malformed }
@@ -228,32 +228,32 @@ fn bval_value(table: WireTable, ty: u32, val: blood.eval.Val, heap: blood.eval.H
         // A fixed array is a record, or a banked buffer after a mutable slice or `[x; N]` fill
         // (`consts_bake` accepts the same shapes); either way its live length must be `count`.
         WireDesc.Array { elem, count, .. } => {
-            let id: blood.eval.CellId = bval_id(heap, val)?
+            let id: bloody.eval.CellId = bval_id(heap, val)?
             // The declared count is checked before the shape walks any diff chain.
             if count >= out.budget { fail WireFault.Limit }
             let src: BvalSrc = match bval_shape(heap, id, mut out)? {
-                blood.eval.HeapBakeShape.Prefix { .. } => BvalSrc.Bank,
-                blood.eval.HeapBakeShape.Plain => BvalSrc.Items,
-                blood.eval.HeapBakeShape.DiffPrefix => BvalSrc.Diff,
+                bloody.eval.HeapBakeShape.Prefix { .. } => BvalSrc.Bank,
+                bloody.eval.HeapBakeShape.Plain => BvalSrc.Items,
+                bloody.eval.HeapBakeShape.DiffPrefix => BvalSrc.Diff,
                 _ => fail WireFault.Malformed,
             }
             if bval_len(heap, val)? != count { fail WireFault.Malformed }
             bval_items(table, elem, heap, val, id, src, count, depth, mut out)?
         }
         WireDesc.Buf { elem, .. } => {
-            let id: blood.eval.CellId = bval_id(heap, val)?
+            let id: bloody.eval.CellId = bval_id(heap, val)?
             match bval_shape(heap, id, mut out)? {
-                blood.eval.HeapBakeShape.Prefix { len } => bval_items(table, elem, heap, val, id, BvalSrc.Bank, len, depth, mut out)?,
-                blood.eval.HeapBakeShape.DiffPrefix => bval_items(table, elem, heap, val, id, BvalSrc.Diff, bval_len(heap, val)?, depth, mut out)?,
-                blood.eval.HeapBakeShape.Bytes { len } => bval_bytes(table, elem, heap, val, id, true, len, depth, mut out)?,
-                blood.eval.HeapBakeShape.DiffBytes => bval_bytes(table, elem, heap, val, id, false, bval_len(heap, val)?, depth, mut out)?,
+                bloody.eval.HeapBakeShape.Prefix { len } => bval_items(table, elem, heap, val, id, BvalSrc.Bank, len, depth, mut out)?,
+                bloody.eval.HeapBakeShape.DiffPrefix => bval_items(table, elem, heap, val, id, BvalSrc.Diff, bval_len(heap, val)?, depth, mut out)?,
+                bloody.eval.HeapBakeShape.Bytes { len } => bval_bytes(table, elem, heap, val, id, true, len, depth, mut out)?,
+                bloody.eval.HeapBakeShape.DiffBytes => bval_bytes(table, elem, heap, val, id, false, bval_len(heap, val)?, depth, mut out)?,
                 _ => fail WireFault.Malformed,
             }
         }
         WireDesc.Enum { def, variants, .. } => {
-            let id: blood.eval.CellId = bval_id(heap, val)?
-            if !(bval_shape(heap, id, mut out)? is blood.eval.HeapBakeShape.Plain) { fail WireFault.Malformed }
-            let variant: u32 = try { blood.eval.heap_enum_tag(heap, val)? } catch { blood.eval.Gap { .. } => fail WireFault.Malformed }
+            let id: bloody.eval.CellId = bval_id(heap, val)?
+            if !(bval_shape(heap, id, mut out)? is bloody.eval.HeapBakeShape.Plain) { fail WireFault.Malformed }
+            let variant: u32 = try { bloody.eval.heap_enum_tag(heap, val)? } catch { bloody.eval.Gap { .. } => fail WireFault.Malformed }
             let vi: u64 = variant.to_u64()
             if vi >= variants.len() { fail WireFault.BadTag }
             let n: u64 = variants[vi].fields.len()
@@ -279,15 +279,15 @@ fn bval_value(table: WireTable, ty: u32, val: blood.eval.Val, heap: blood.eval.H
 
 /// Convert a live `Val` tree into a `WireGraph` shaped by `table` rooted at `root`.
 /// Strings must be valid UTF-8 and borrowed buffer views are refused (`Unsupported`).
-pub fn val_to_wire_graph(table: WireTable, root: u32, val: blood.eval.Val, heap: blood.eval.Heap) -> WireGraph fails { WireFault } {
+pub fn val_to_wire_graph(table: WireTable, root: u32, val: bloody.eval.Val, heap: bloody.eval.Heap) -> WireGraph fails { WireFault } {
     val_to_wire_graph_within(table, root, val, heap, WIRE_MAX_NODES, WIRE_MAX_BYTES)?
 }
 /// `val_to_wire_graph` under an explicit node and byte budget (both capped by the wire limits).
-fn val_to_wire_graph_within(table: WireTable, root: u32, val: blood.eval.Val, heap: blood.eval.Heap, nodes: u64, bytes: u64) -> WireGraph fails { WireFault } {
+fn val_to_wire_graph_within(table: WireTable, root: u32, val: bloody.eval.Val, heap: bloody.eval.Heap, nodes: u64, bytes: u64) -> WireGraph fails { WireFault } {
     val_to_wire_graph_hops(table, root, val, heap, nodes, bytes, BRIDGE_MAX_DIFF_HOPS)?
 }
 /// `val_to_wire_graph_within` with an explicit diff-chain step budget (capped by `BRIDGE_MAX_DIFF_HOPS`).
-fn val_to_wire_graph_hops(table: WireTable, root: u32, val: blood.eval.Val, heap: blood.eval.Heap, nodes: u64, bytes: u64, hops: u64) -> WireGraph fails { WireFault } {
+fn val_to_wire_graph_hops(table: WireTable, root: u32, val: bloody.eval.Val, heap: bloody.eval.Heap, nodes: u64, bytes: u64, hops: u64) -> WireGraph fails { WireFault } {
     let _size: u64 = validate_wire_table(table, root)?
     let budget: u64 = if nodes < WIRE_MAX_NODES { nodes } else { WIRE_MAX_NODES }
     let cap: u64 = if bytes < WIRE_MAX_BYTES { bytes } else { WIRE_MAX_BYTES }
@@ -375,23 +375,23 @@ fn bwalk_enter(mut w: Bwalk, depth: u64) fails { WireFault } {
     w.bytes -= WIRE_NODE_COST
 }
 
-fn bwalk_value(table: WireTable, ty: u32, graph: WireGraph, node: u32, mut heap: blood.eval.Heap, depth: u64, mut w: Bwalk) -> blood.eval.Val fails { WireFault } {
+fn bwalk_value(table: WireTable, ty: u32, graph: WireGraph, node: u32, mut heap: bloody.eval.Heap, depth: u64, mut w: Bwalk) -> bloody.eval.Val fails { WireFault } {
     bwalk_enter(mut w, depth)?
     if node.to_u64() >= graph.nodes.len() { fail WireFault.Bounds }
     bval_ty(table, ty)?
     match table.types[ty.to_u64()] {
         WireDesc.Unit => match graph.nodes[node.to_u64()] {
-            compiler.BirConstNode.Unit => blood.eval.Val.Unit,
+            compiler.BirConstNode.Unit => bloody.eval.Val.Unit,
             _ => fail WireFault.Malformed,
         },
         WireDesc.Bool => match graph.nodes[node.to_u64()] {
-            compiler.BirConstNode.Bool { value } => blood.eval.Val.Bool { b: value },
+            compiler.BirConstNode.Bool { value } => bloody.eval.Val.Bool { b: value },
             _ => fail WireFault.Malformed,
         },
         WireDesc.Scalar { scalar } => match graph.nodes[node.to_u64()] {
             compiler.BirConstNode.Scalar { scalar: vs, bits } => {
                 if vs != scalar { fail WireFault.Malformed }
-                blood.eval.Val.Bits { bits: wire_scalar_bits(scalar, bits) }
+                bloody.eval.Val.Bits { bits: wire_scalar_bits(scalar, bits) }
             }
             _ => fail WireFault.Malformed,
         },
@@ -401,7 +401,7 @@ fn bwalk_value(table: WireTable, ty: u32, graph: WireGraph, node: u32, mut heap:
                 if n > WIRE_MAX_VALUE_BYTES { fail WireFault.Budget }
                 bwalk_charge(mut w, wire_str_cap_for(n))?
                 bval_utf8(value)?
-                blood.eval.Val.Str { s: value.clone() }
+                bloody.eval.Val.Str { s: value.clone() }
             }
             _ => fail WireFault.Malformed,
         },
@@ -412,13 +412,13 @@ fn bwalk_value(table: WireTable, ty: u32, graph: WireGraph, node: u32, mut heap:
                 if n > w.budget { fail WireFault.Limit }; if vfields.len() != n { fail WireFault.Malformed }
                 bwalk_charge_vec(mut w, n, WIRE_FIELD_COST)?
                 let picked: Vec<u32> = bwalk_pick(fields, vfields, bwalk_key(ty, 0u64), mut w)?
-                let vals: Vec<blood.eval.Val> = Vec.with_capacity<blood.eval.Val>(n)
+                let vals: Vec<bloody.eval.Val> = Vec.with_capacity<bloody.eval.Val>(n)
                 for i in 0..n {
                     let fty: u32 = fields[i].ty
-                    let child: blood.eval.Val = bwalk_value(table, fty, graph, picked[i], mut heap, depth + 1u64, mut w)?
+                    let child: bloody.eval.Val = bwalk_value(table, fty, graph, picked[i], mut heap, depth + 1u64, mut w)?
                     vals.push(child)
                 }
-                blood.eval.heap_put_move(mut heap, move blood.eval.Cell.Record { fields: move vals })
+                bloody.eval.heap_put_move(mut heap, move bloody.eval.Cell.Record { fields: move vals })
             }
             _ => fail WireFault.Malformed,
         },
@@ -427,13 +427,13 @@ fn bwalk_value(table: WireTable, ty: u32, graph: WireGraph, node: u32, mut heap:
                 let n: u64 = fields.len()
                 if n > w.budget { fail WireFault.Limit }; if items.len() != n { fail WireFault.Malformed }
                 bwalk_charge_vec(mut w, n, WIRE_FIELD_COST)?
-                let vals: Vec<blood.eval.Val> = Vec.with_capacity<blood.eval.Val>(n)
+                let vals: Vec<bloody.eval.Val> = Vec.with_capacity<bloody.eval.Val>(n)
                 for i in 0..n {
                     let fty: u32 = fields[i].ty
-                    let child: blood.eval.Val = bwalk_value(table, fty, graph, items[i], mut heap, depth + 1u64, mut w)?
+                    let child: bloody.eval.Val = bwalk_value(table, fty, graph, items[i], mut heap, depth + 1u64, mut w)?
                     vals.push(child)
                 }
-                blood.eval.heap_put_move(mut heap, move blood.eval.Cell.Record { fields: move vals })
+                bloody.eval.heap_put_move(mut heap, move bloody.eval.Cell.Record { fields: move vals })
             }
             _ => fail WireFault.Malformed,
         },
@@ -441,12 +441,12 @@ fn bwalk_value(table: WireTable, ty: u32, graph: WireGraph, node: u32, mut heap:
             compiler.BirConstNode.Array { items } => {
                 if count > w.budget { fail WireFault.Limit }; if items.len() != count { fail WireFault.Malformed }
                 bwalk_charge_vec(mut w, count, WIRE_FIELD_COST)?
-                let vals: Vec<blood.eval.Val> = Vec.with_capacity<blood.eval.Val>(count)
+                let vals: Vec<bloody.eval.Val> = Vec.with_capacity<bloody.eval.Val>(count)
                 for i in 0..count {
-                    let child: blood.eval.Val = bwalk_value(table, elem, graph, items[i], mut heap, depth + 1u64, mut w)?
+                    let child: bloody.eval.Val = bwalk_value(table, elem, graph, items[i], mut heap, depth + 1u64, mut w)?
                     vals.push(child)
                 }
-                blood.eval.heap_put_move(mut heap, move blood.eval.Cell.Record { fields: move vals })
+                bloody.eval.heap_put_move(mut heap, move bloody.eval.Cell.Record { fields: move vals })
             }
             _ => fail WireFault.Malformed,
         },
@@ -472,15 +472,15 @@ fn bwalk_value(table: WireTable, ty: u32, graph: WireGraph, node: u32, mut heap:
                             _ => fail WireFault.Malformed,
                         }
                     }
-                    blood.eval.heap_put_move(mut heap, move blood.eval.Cell.Bytes { bytes: move bytes })
+                    bloody.eval.heap_put_move(mut heap, move bloody.eval.Cell.Bytes { bytes: move bytes })
                 } else {
                     bwalk_charge_vec(mut w, n, WIRE_FIELD_COST)?
-                    let vals: Vec<blood.eval.Val> = Vec.with_capacity<blood.eval.Val>(n)
+                    let vals: Vec<bloody.eval.Val> = Vec.with_capacity<bloody.eval.Val>(n)
                     for i in 0..n {
-                        let child: blood.eval.Val = bwalk_value(table, elem, graph, items[i], mut heap, depth + 1u64, mut w)?
+                        let child: bloody.eval.Val = bwalk_value(table, elem, graph, items[i], mut heap, depth + 1u64, mut w)?
                         vals.push(child)
                     }
-                    blood.eval.heap_put_move(mut heap, move blood.eval.Cell.Buf { items: move vals })
+                    bloody.eval.heap_put_move(mut heap, move bloody.eval.Cell.Buf { items: move vals })
                 }
             }
             _ => fail WireFault.Malformed,
@@ -494,13 +494,13 @@ fn bwalk_value(table: WireTable, ty: u32, graph: WireGraph, node: u32, mut heap:
                 if n > w.budget { fail WireFault.Limit }; if vfields.len() != n { fail WireFault.Malformed }
                 bwalk_charge_vec(mut w, n, WIRE_FIELD_COST)?
                 let picked: Vec<u32> = bwalk_pick(variants[vi64].fields, vfields, bwalk_key(ty, vi64 + 1u64), mut w)?
-                let vals: Vec<blood.eval.Val> = Vec.with_capacity<blood.eval.Val>(n)
+                let vals: Vec<bloody.eval.Val> = Vec.with_capacity<bloody.eval.Val>(n)
                 for i in 0..n {
                     let fty: u32 = variants[vi64].fields[i].ty
-                    let child: blood.eval.Val = bwalk_value(table, fty, graph, picked[i], mut heap, depth + 1u64, mut w)?
+                    let child: bloody.eval.Val = bwalk_value(table, fty, graph, picked[i], mut heap, depth + 1u64, mut w)?
                     vals.push(child)
                 }
-                blood.eval.heap_put_move(mut heap, move blood.eval.Cell.Enum { variant: vi, fields: move vals })
+                bloody.eval.heap_put_move(mut heap, move bloody.eval.Cell.Enum { variant: vi, fields: move vals })
             }
             _ => fail WireFault.Malformed,
         },
@@ -510,11 +510,11 @@ fn bwalk_value(table: WireTable, ty: u32, graph: WireGraph, node: u32, mut heap:
 /// Materialize `graph` rooted at `root` as a `Val` on `heap`.
 /// On failure `heap` may hold partial cells; the caller owns and discards it.
 /// Strings must be valid UTF-8 (`Malformed` otherwise).
-pub fn wire_graph_to_val(table: WireTable, root: u32, graph: WireGraph, mut heap: blood.eval.Heap) -> blood.eval.Val fails { WireFault } {
+pub fn wire_graph_to_val(table: WireTable, root: u32, graph: WireGraph, mut heap: bloody.eval.Heap) -> bloody.eval.Val fails { WireFault } {
     wire_graph_to_val_within(table, root, graph, mut heap, WIRE_MAX_NODES, WIRE_MAX_BYTES)?
 }
 /// `wire_graph_to_val` under an explicit node and byte budget (both capped by the wire limits).
-fn wire_graph_to_val_within(table: WireTable, root: u32, graph: WireGraph, mut heap: blood.eval.Heap, nodes: u64, bytes: u64) -> blood.eval.Val fails { WireFault } {
+fn wire_graph_to_val_within(table: WireTable, root: u32, graph: WireGraph, mut heap: bloody.eval.Heap, nodes: u64, bytes: u64) -> bloody.eval.Val fails { WireFault } {
     let _size: u64 = validate_wire_table(table, root)?
     if graph.root.to_u64() >= graph.nodes.len() { fail WireFault.Bounds }
     let budget: u64 = if nodes < WIRE_MAX_NODES { nodes } else { WIRE_MAX_NODES }

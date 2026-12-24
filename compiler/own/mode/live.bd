@@ -1,39 +1,39 @@
 /// Backward value liveness (`mode_live`) and path-level dead-use refinement
 /// (`mode_path_dead`) with gen/kill and terminator-temp helpers for `mode.bd`.
-namespace blood.own;
+namespace bloody.own;
 
-priv fn mode_root_bit(g: blood.cfg.Cfg, root: blood.cfg.Root) -> Option<u64> {
+priv fn mode_root_bit(g: bloody.cfg.Cfg, root: bloody.cfg.Root) -> Option<u64> {
     match root {
-        blood.cfg.Root.Local { local } => Option.Some(blood.Ordinal.index(local))
-        blood.cfg.Root.Temp { temp } => Option.Some(g.locals.rows.len() + blood.Ordinal.index(temp))
-        blood.cfg.Root.Arena => Option.None
+        bloody.cfg.Root.Local { local } => Option.Some(bloody.Ordinal.index(local))
+        bloody.cfg.Root.Temp { temp } => Option.Some(g.locals.rows.len() + bloody.Ordinal.index(temp))
+        bloody.cfg.Root.Arena => Option.None
     }
 }
 @inline
-priv fn mode_place_gen(g: blood.cfg.Cfg, p: blood.cfg.PlaceId, mut bits: Vec<u64>) {
-    let pi = blood.Ordinal.index(p)
+priv fn mode_place_gen(g: bloody.cfg.Cfg, p: bloody.cfg.PlaceId, mut bits: Vec<u64>) {
+    let pi = bloody.Ordinal.index(p)
     if mode_root_bit(g, g.places.rows[pi].root) is Option.Some(value) { own_set(mut bits, 0, value) }
     let slen = g.places.rows[pi].steps.len()
     if slen > 0 {
         let nl = g.locals.rows.len()
         for k in 0..slen {
-            if g.places.rows[pi].steps[k] is blood.cfg.Step.Element { at } { own_set(mut bits, 0, nl + blood.Ordinal.index(at)) }
+            if g.places.rows[pi].steps[k] is bloody.cfg.Step.Element { at } { own_set(mut bits, 0, nl + bloody.Ordinal.index(at)) }
         }
     }
 }
-priv fn mode_term_gen(g: blood.cfg.Cfg, block: blood.cfg.Block, mut bits: Vec<u64>) {
+priv fn mode_term_gen(g: bloody.cfg.Cfg, block: bloody.cfg.Block, mut bits: Vec<u64>) {
     match block.term {
-        blood.cfg.Term.Branch { cond } => own_set(mut bits, 0, g.locals.rows.len() + blood.Ordinal.index(cond))
-        blood.cfg.Term.Switch { on } => own_set(mut bits, 0, g.locals.rows.len() + blood.Ordinal.index(on))
-        blood.cfg.Term.Return { value } | blood.cfg.Term.Raise { value } => own_set(mut bits, 0, g.locals.rows.len() + blood.Ordinal.index(value))
+        bloody.cfg.Term.Branch { cond } => own_set(mut bits, 0, g.locals.rows.len() + bloody.Ordinal.index(cond))
+        bloody.cfg.Term.Switch { on } => own_set(mut bits, 0, g.locals.rows.len() + bloody.Ordinal.index(on))
+        bloody.cfg.Term.Return { value } | bloody.cfg.Term.Raise { value } => own_set(mut bits, 0, g.locals.rows.len() + bloody.Ordinal.index(value))
         _ => ()
     }
     if mode_is_exit_term(block.term) {
         for i in 0..g.header.param_count.to_u64() {
-            if g.locals.rows[i].binder is blood.Binder.Mut { own_set(mut bits, 0, i) }
+            if g.locals.rows[i].binder is bloody.Binder.Mut { own_set(mut bits, 0, i) }
         }
     }
-    for e in block.edge_args { for t in e.args { own_set(mut bits, 0, g.locals.rows.len() + blood.Ordinal.index(t)) } }
+    for e in block.edge_args { for t in e.args { own_set(mut bits, 0, g.locals.rows.len() + bloody.Ordinal.index(t)) } }
 }
 /// Granularity of the reverse define/fill operand rule across value liveness and path deadness:
 /// - `RootOnly`: only a whole-root `Fill` (`steps.len() == 0`) kills; non-`Define` `Place` touches
@@ -47,52 +47,52 @@ priv enum ModeFillGranularity { RootOnly, TrackedPath }
 priv enum ModeTouchRole { Kill, Gen }
 
 @derive(Copy)
-priv enum ModeGkTarget { Root { root: blood.cfg.Root }, Place { place: blood.cfg.PlaceId } }
+priv enum ModeGkTarget { Root { root: bloody.cfg.Root }, Place { place: bloody.cfg.PlaceId } }
 
 /// Caller-returning exits: return, raise, and cooperative interrupt. These preserve `mut` params,
 /// run exit checks, close unended loans, and restore active arenas; exhaustive so a new `Term`
 /// variant must be classified explicitly.
 @inline
-priv fn mode_is_exit_term(term: blood.cfg.Term) -> bool {
+priv fn mode_is_exit_term(term: bloody.cfg.Term) -> bool {
     match term {
-        blood.cfg.Term.Return { .. } | blood.cfg.Term.Raise { .. } | blood.cfg.Term.Interrupt => true
-        blood.cfg.Term.Goto { .. } | blood.cfg.Term.Branch { .. } | blood.cfg.Term.Switch { .. } | blood.cfg.Term.Fallible { .. } | blood.cfg.Term.Unreachable | blood.cfg.Term.Trap { .. } | blood.cfg.Term.Open | blood.cfg.Term.Nonlocal { .. } => false
+        bloody.cfg.Term.Return { .. } | bloody.cfg.Term.Raise { .. } | bloody.cfg.Term.Interrupt => true
+        bloody.cfg.Term.Goto { .. } | bloody.cfg.Term.Branch { .. } | bloody.cfg.Term.Switch { .. } | bloody.cfg.Term.Fallible { .. } | bloody.cfg.Term.Unreachable | bloody.cfg.Term.Trap { .. } | bloody.cfg.Term.Open | bloody.cfg.Term.Nonlocal { .. } => false
     }
 }
 
 /// Single operand rule for reverse define/fill gen-kill transfer under `granularity`.
 @inline
-priv fn mode_touch_target(g: blood.cfg.Cfg, t: blood.cfg.Touch, granularity: ModeFillGranularity, role: ModeTouchRole) -> Option<ModeGkTarget> {
+priv fn mode_touch_target(g: bloody.cfg.Cfg, t: bloody.cfg.Touch, granularity: ModeFillGranularity, role: ModeTouchRole) -> Option<ModeGkTarget> {
     let by_path = match granularity { ModeFillGranularity.RootOnly => false, ModeFillGranularity.TrackedPath => true }
     match role {
         ModeTouchRole.Kill => match t.operand {
-            blood.cfg.Operand.Temp { temp } => if t.access is blood.cfg.Access.Define { Option.Some(ModeGkTarget.Root { root: blood.cfg.Root.Temp { temp } }) } else { Option.None }
-            blood.cfg.Operand.Local { local } => if t.access is blood.cfg.Access.Define { Option.Some(ModeGkTarget.Root { root: blood.cfg.Root.Local { local } }) } else { Option.None }
-            blood.cfg.Operand.Place { place } => if t.access is blood.cfg.Access.Fill && (by_path || g.places.rows[blood.Ordinal.index(place)].steps.len() == 0) { Option.Some(ModeGkTarget.Place { place }) } else { Option.None }
-            blood.cfg.Operand.Site => Option.None
+            bloody.cfg.Operand.Temp { temp } => if t.access is bloody.cfg.Access.Define { Option.Some(ModeGkTarget.Root { root: bloody.cfg.Root.Temp { temp } }) } else { Option.None }
+            bloody.cfg.Operand.Local { local } => if t.access is bloody.cfg.Access.Define { Option.Some(ModeGkTarget.Root { root: bloody.cfg.Root.Local { local } }) } else { Option.None }
+            bloody.cfg.Operand.Place { place } => if t.access is bloody.cfg.Access.Fill && (by_path || g.places.rows[bloody.Ordinal.index(place)].steps.len() == 0) { Option.Some(ModeGkTarget.Place { place }) } else { Option.None }
+            bloody.cfg.Operand.Site => Option.None
         }
         ModeTouchRole.Gen => {
-            if t.access is blood.cfg.Access.Define || (by_path && t.access is blood.cfg.Access.Fill) { return Option.None }
+            if t.access is bloody.cfg.Access.Define || (by_path && t.access is bloody.cfg.Access.Fill) { return Option.None }
             match t.operand {
-                blood.cfg.Operand.Temp { temp } => Option.Some(ModeGkTarget.Root { root: blood.cfg.Root.Temp { temp } })
-                blood.cfg.Operand.Local { local } => Option.Some(ModeGkTarget.Root { root: blood.cfg.Root.Local { local } })
-                blood.cfg.Operand.Site { site } => Option.Some(ModeGkTarget.Place { place: g.use_site(site).place })
-                blood.cfg.Operand.Place { place } => if by_path || g.places.rows[blood.Ordinal.index(place)].steps.len() > 0 { Option.Some(ModeGkTarget.Place { place }) } else { Option.None }
+                bloody.cfg.Operand.Temp { temp } => Option.Some(ModeGkTarget.Root { root: bloody.cfg.Root.Temp { temp } })
+                bloody.cfg.Operand.Local { local } => Option.Some(ModeGkTarget.Root { root: bloody.cfg.Root.Local { local } })
+                bloody.cfg.Operand.Site { site } => Option.Some(ModeGkTarget.Place { place: g.use_site(site).place })
+                bloody.cfg.Operand.Place { place } => if by_path || g.places.rows[bloody.Ordinal.index(place)].steps.len() > 0 { Option.Some(ModeGkTarget.Place { place }) } else { Option.None }
             }
         }
     }
 }
 @inline
-priv fn mode_root_kill_bit(g: blood.cfg.Cfg, t: blood.cfg.Touch) -> Option<u64> {
+priv fn mode_root_kill_bit(g: bloody.cfg.Cfg, t: bloody.cfg.Touch) -> Option<u64> {
     let Option.Some(target) = mode_touch_target(g, t, ModeFillGranularity.RootOnly, ModeTouchRole.Kill) else { return Option.None }
     let root = match target {
         ModeGkTarget.Root { root } => root
-        ModeGkTarget.Place { place } => g.places.rows[blood.Ordinal.index(place)].root
+        ModeGkTarget.Place { place } => g.places.rows[bloody.Ordinal.index(place)].root
     }
     mode_root_bit(g, root)
 }
 @inline
-priv fn mode_root_gen_touch(g: blood.cfg.Cfg, t: blood.cfg.Touch, mut bits: Vec<u64>) {
+priv fn mode_root_gen_touch(g: bloody.cfg.Cfg, t: bloody.cfg.Touch, mut bits: Vec<u64>) {
     if mode_touch_target(g, t, ModeFillGranularity.RootOnly, ModeTouchRole.Gen) is Option.Some(target) {
         match target {
             ModeGkTarget.Root { root } => if mode_root_bit(g, root) is Option.Some(b) { own_set(mut bits, 0, b) }
@@ -100,8 +100,8 @@ priv fn mode_root_gen_touch(g: blood.cfg.Cfg, t: blood.cfg.Touch, mut bits: Vec<
         }
     }
 }
-priv fn mode_reverse_op_id(g: blood.cfg.Cfg, d: BodyDomains, id: blood.cfg.OpId, mut bits: Vec<u64>) {
-    let oi = blood.Ordinal.index(id)
+priv fn mode_reverse_op_id(g: bloody.cfg.Cfg, d: BodyDomains, id: bloody.cfg.OpId, mut bits: Vec<u64>) {
+    let oi = bloody.Ordinal.index(id)
     let lo = d.op_touch_off[oi].to_u64()
     let hi = d.op_touch_off[oi + 1].to_u64()
     for ti in lo..hi {
@@ -109,8 +109,8 @@ priv fn mode_reverse_op_id(g: blood.cfg.Cfg, d: BodyDomains, id: blood.cfg.OpId,
     }
     for ti in lo..hi { mode_root_gen_touch(g, d.op_touches[ti], mut bits) }
 }
-priv fn mode_reverse_op_gk(g: blood.cfg.Cfg, d: BodyDomains, id: blood.cfg.OpId, mut kill: Vec<u64>, mut gen: Vec<u64>) {
-    let oi = blood.Ordinal.index(id)
+priv fn mode_reverse_op_gk(g: bloody.cfg.Cfg, d: BodyDomains, id: bloody.cfg.OpId, mut kill: Vec<u64>, mut gen: Vec<u64>) {
+    let oi = bloody.Ordinal.index(id)
     let lo = d.op_touch_off[oi].to_u64()
     let hi = d.op_touch_off[oi + 1].to_u64()
     for ti in lo..hi {
@@ -125,18 +125,18 @@ impl LiveSink for ModeSlabGenKill {
     @inline fn kill(mut s: Self, bit: u64) { own_set(mut s.kill, s.off, bit); own_clear(mut s.gen, s.off, bit) }
 }
 @inline
-priv fn mode_target_path(g: blood.cfg.Cfg, d: BodyDomains, target: ModeGkTarget) -> Option<OwnPathId> {
+priv fn mode_target_path(g: bloody.cfg.Cfg, d: BodyDomains, target: ModeGkTarget) -> Option<OwnPathId> {
     match target {
         ModeGkTarget.Root { root } => flow_root(d, root)
         ModeGkTarget.Place { place } => mode_tracked_path(g, d, place)
     }
 }
 @inline
-priv fn mode_path_apply_phase<S: LiveSink>(g: blood.cfg.Cfg, d: BodyDomains, tlo: u64, thi: u64, pidx: ModePathIndex, role: ModeTouchRole, mut sink: S) {
+priv fn mode_path_apply_phase<S: LiveSink>(g: bloody.cfg.Cfg, d: BodyDomains, tlo: u64, thi: u64, pidx: ModePathIndex, role: ModeTouchRole, mut sink: S) {
     for ti in tlo..thi {
         let Option.Some(target) = mode_touch_target(g, d.op_touches[ti], ModeFillGranularity.TrackedPath, role) else { continue }
         let Option.Some(value) = mode_target_path(g, d, target) else { continue }
-        let Option.Some(ri) = mode_root_bucket(d.tree.paths[blood.Ordinal.index(value)].root, pidx.nl, pidx.nroots) else { continue }
+        let Option.Some(ri) = mode_root_bucket(d.tree.paths[bloody.Ordinal.index(value)].root, pidx.nl, pidx.nroots) else { continue }
         for j in pidx.off[ri].to_u64()..pidx.off[ri + 1].to_u64() {
             let k = pidx.ids[j].to_u64()
             match role {
@@ -146,7 +146,7 @@ priv fn mode_path_apply_phase<S: LiveSink>(g: blood.cfg.Cfg, d: BodyDomains, tlo
         }
     }
 }
-priv fn mode_path_reverse_op<S: LiveSink>(g: blood.cfg.Cfg, d: BodyDomains, oi: u64, pidx: ModePathIndex, mut sink: S) {
+priv fn mode_path_reverse_op<S: LiveSink>(g: bloody.cfg.Cfg, d: BodyDomains, oi: u64, pidx: ModePathIndex, mut sink: S) {
     let tlo = d.op_touch_off[oi].to_u64()
     let thi = d.op_touch_off[oi + 1].to_u64()
     mode_path_apply_phase(g, d, tlo, thi, pidx, ModeTouchRole.Kill, mut sink)
@@ -157,32 +157,32 @@ priv fn mode_path_reverse_op<S: LiveSink>(g: blood.cfg.Cfg, d: BodyDomains, oi: 
 /// or struct leaves its siblings to their own last uses, and a field saved and refilled
 /// (`let old = s.f; s.f = new`) is taken: a later use of all of `s` reads the new value.
 @inline
-priv fn mode_tracked_path(g: blood.cfg.Cfg, d: BodyDomains, place: blood.cfg.PlaceId) -> Option<OwnPathId> {
+priv fn mode_tracked_path(g: bloody.cfg.Cfg, d: BodyDomains, place: bloody.cfg.PlaceId) -> Option<OwnPathId> {
     match g.place_view(place).root {
-        blood.cfg.Root.Local | blood.cfg.Root.Temp => Option.Some(flow_path(g, d, place))
-        blood.cfg.Root.Arena => Option<OwnPathId>.None
+        bloody.cfg.Root.Local | bloody.cfg.Root.Temp => Option.Some(flow_path(g, d, place))
+        bloody.cfg.Root.Arena => Option<OwnPathId>.None
     }
 }
 @inline
-priv fn mode_root_bucket(root: blood.cfg.Root, nl: u64, nroots: u64) -> Option<u64> {
+priv fn mode_root_bucket(root: bloody.cfg.Root, nl: u64, nroots: u64) -> Option<u64> {
     match root {
-        blood.cfg.Root.Local { local } => { let i = blood.Ordinal.index(local); if i < nl { Option.Some(i) } else { Option.None } }
-        blood.cfg.Root.Temp { temp } => { let i = nl + blood.Ordinal.index(temp); if i < nroots { Option.Some(i) } else { Option.None } }
-        blood.cfg.Root.Arena => Option.None
+        bloody.cfg.Root.Local { local } => { let i = bloody.Ordinal.index(local); if i < nl { Option.Some(i) } else { Option.None } }
+        bloody.cfg.Root.Temp { temp } => { let i = nl + bloody.Ordinal.index(temp); if i < nroots { Option.Some(i) } else { Option.None } }
+        bloody.cfg.Root.Arena => Option.None
     }
 }
 @inline
-priv fn mode_mark_temp_paths(pidx: ModePathIndex, temp: blood.cfg.TempId, mut bits: Vec<u64>, base: u64) {
-    let ri = pidx.nl + blood.Ordinal.index(temp)
+priv fn mode_mark_temp_paths(pidx: ModePathIndex, temp: bloody.cfg.TempId, mut bits: Vec<u64>, base: u64) {
+    let ri = pidx.nl + bloody.Ordinal.index(temp)
     if ri < pidx.nroots {
         for j in pidx.off[ri].to_u64()..pidx.off[ri + 1].to_u64() { own_set(mut bits, base, pidx.ids[j].to_u64()) }
     }
 }
-priv fn mode_mark_term_temps(g: blood.cfg.Cfg, b: u64, pidx: ModePathIndex, mut bits: Vec<u64>, base: u64) {
-    let term_t: Option<blood.cfg.TempId> = match g.blocks.rows[b].term {
-        blood.cfg.Term.Branch { cond } => Option.Some(cond)
-        blood.cfg.Term.Switch { on } => Option.Some(on)
-        blood.cfg.Term.Return { value } | blood.cfg.Term.Raise { value } => Option.Some(value)
+priv fn mode_mark_term_temps(g: bloody.cfg.Cfg, b: u64, pidx: ModePathIndex, mut bits: Vec<u64>, base: u64) {
+    let term_t: Option<bloody.cfg.TempId> = match g.blocks.rows[b].term {
+        bloody.cfg.Term.Branch { cond } => Option.Some(cond)
+        bloody.cfg.Term.Switch { on } => Option.Some(on)
+        bloody.cfg.Term.Return { value } | bloody.cfg.Term.Raise { value } => Option.Some(value)
         _ => Option.None
     }
     if term_t is Option.Some(temp) { mode_mark_temp_paths(pidx, temp, mut bits, base) }
@@ -190,21 +190,21 @@ priv fn mode_mark_term_temps(g: blood.cfg.Cfg, b: u64, pidx: ModePathIndex, mut 
         for temp in e.args { mode_mark_temp_paths(pidx, temp, mut bits, base) }
     }
 }
-priv fn mode_path_dead(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg, mut dead: Vec<bool>) {
+priv fn mode_path_dead(g: bloody.cfg.Cfg, d: BodyDomains, r: RpoCfg, mut dead: Vec<bool>) {
     let paths: Vec<OwnPathId> = []
     for ui in 0..g.uses.rows.len() {
         let u = g.uses.rows[ui]
-        if dead[ui] || u.how != blood.cfg.Use.Value { continue }
+        if dead[ui] || u.how != bloody.cfg.Use.Value { continue }
         let pid = u.place
-        let pi = blood.Ordinal.index(pid)
+        let pi = bloody.Ordinal.index(pid)
         if g.places.rows[pi].steps.len() == 0 || own_place_indexes(g, pid) || own_place_derefs(g, pid) { continue }
         let ok_root = match g.places.rows[pi].root {
-            blood.cfg.Root.Local { local } => d.local_root_cap[blood.Ordinal.index(local)] == RootCap.Owned
-            blood.cfg.Root.Temp => true
-            blood.cfg.Root.Arena => false
+            bloody.cfg.Root.Local { local } => d.local_root_cap[bloody.Ordinal.index(local)] == RootCap.Owned
+            bloody.cfg.Root.Temp => true
+            bloody.cfg.Root.Arena => false
         }
         if !ok_root { continue }
-        let own = d.type_own[blood.Ordinal.index(g.places.rows[pi].ty)]
+        let own = d.type_own[bloody.Ordinal.index(g.places.rows[pi].ty)]
         if own.implicit_copy { continue }
         let value = flow_path(g, d, pid)
         if !paths.contains(value) { paths.push(value) }
@@ -219,7 +219,7 @@ priv fn mode_path_dead(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg, mut dead: Ve
     // Group candidate path indices by their root (local or temp) for O(1) touch filtering.
     let p_loc_off: Vec<u32> = Vec.filled(nroots + 1, 0u32)
     for k in 0..np {
-        if mode_root_bucket(d.tree.paths[blood.Ordinal.index(paths[k])].root, nl, nroots) is Option.Some(ri) {
+        if mode_root_bucket(d.tree.paths[bloody.Ordinal.index(paths[k])].root, nl, nroots) is Option.Some(ri) {
             p_loc_off[ri + 1] = p_loc_off[ri + 1] + 1u32
         }
     }
@@ -227,16 +227,16 @@ priv fn mode_path_dead(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg, mut dead: Ve
     let p_loc_ids: Vec<u32> = Vec.filled(np, 0u32)
     let p_loc_cur: Vec<u32> = [p_loc_off[i] for i in 0..nroots]
     for k in 0..np {
-        if mode_root_bucket(d.tree.paths[blood.Ordinal.index(paths[k])].root, nl, nroots) is Option.Some(ri) {
+        if mode_root_bucket(d.tree.paths[bloody.Ordinal.index(paths[k])].root, nl, nroots) is Option.Some(ri) {
             p_loc_ids[p_loc_cur[ri].to_u64()] = k.to_u32(); p_loc_cur[ri] = p_loc_cur[ri] + 1u32
         }
     }
     // Precompute exit (return/raise/interrupt) mut-param mask once.
     let ret_gen: Vec<u64> = Vec.filled(pw, 0u64)
     for i in 0..g.header.param_count.to_u64() {
-        if !(g.locals.rows[i].binder is blood.Binder.Mut) { continue }
+        if !(g.locals.rows[i].binder is bloody.Binder.Mut) { continue }
         if i < nl && p_loc_off[i] < p_loc_off[i + 1] {
-            if flow_root(d, blood.cfg.Root.Local { local: blood.Ordinal.of(i) }) is Option.Some(value) {
+            if flow_root(d, bloody.cfg.Root.Local { local: bloody.Ordinal.of(i) }) is Option.Some(value) {
                 for j in p_loc_off[i].to_u64()..p_loc_off[i + 1].to_u64() {
                     let k = p_loc_ids[j].to_u64()
                     if own_path_overlaps(d.tree, value, paths[k]) { own_set(mut ret_gen, 0, k) }
@@ -248,7 +248,7 @@ priv fn mode_path_dead(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg, mut dead: Ve
     // Precompute per-block (bkill, bgen) once using CSR touches.
     let gk = ModeSlabGenKill { kill: Vec.filled(nb * pw, 0u64), gen: Vec.filled(nb * pw, 0u64), off: 0 }
     for bid in r.order {
-        let b = blood.Ordinal.index(bid)
+        let b = bloody.Ordinal.index(bid)
         let bo = b * pw
         gk.off = bo
         if mode_is_exit_term(g.blocks.rows[b].term) {
@@ -258,10 +258,10 @@ priv fn mode_path_dead(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg, mut dead: Ve
         let i = g.blocks.rows[b].ops.len()
         while i > 0 {
             i -= 1
-            mode_path_reverse_op(g, d, blood.Ordinal.index(g.blocks.rows[b].ops[i]), pidx, mut gk)
+            mode_path_reverse_op(g, d, bloody.Ordinal.index(g.blocks.rows[b].ops[i]), pidx, mut gk)
         }
         for p in g.blocks.rows[b].params {
-            let ri = pidx.nl + blood.Ordinal.index(p.temp)
+            let ri = pidx.nl + bloody.Ordinal.index(p.temp)
             if ri < pidx.nroots {
                 for j in pidx.off[ri].to_u64()..pidx.off[ri + 1].to_u64() {
                     LiveSink.kill(mut gk, pidx.ids[j].to_u64())
@@ -273,7 +273,7 @@ priv fn mode_path_dead(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg, mut dead: Ve
     let (_, exit) = mode_solve_backward(r, nb, pw, bkill, bgen)
     let live = LiveBits { bits: Vec.filled(pw, 0u64) }
     for bid in r.order {
-        let b = blood.Ordinal.index(bid)
+        let b = bloody.Ordinal.index(bid)
         let bo = b * pw
         let is_ret = mode_is_exit_term(g.blocks.rows[b].term)
         for w in 0..pw { live.bits[w] = if is_ret { exit[bo + w] | ret_gen[w] } else { exit[bo + w] } }
@@ -282,12 +282,12 @@ priv fn mode_path_dead(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg, mut dead: Ve
         while i > 0 {
             i -= 1
             let op = g.blocks.rows[b].ops[i]
-            let oi = blood.Ordinal.index(op)
+            let oi = bloody.Ordinal.index(op)
             let tlo = d.op_touch_off[oi].to_u64()
             let thi = d.op_touch_off[oi + 1].to_u64()
             for ti in tlo..thi {
-                let blood.cfg.Operand.Site { site } = d.op_touches[ti].operand else { continue }
-                let si = blood.Ordinal.index(site)
+                let bloody.cfg.Operand.Site { site } = d.op_touches[ti].operand else { continue }
+                let si = bloody.Ordinal.index(site)
                 if dead[si] || r.use_consumer[si] != op { continue }
                 let pid = g.uses.rows[si].place
                 let Option.Some(ri) = mode_root_bucket(g.place_view(pid).root, pidx.nl, pidx.nroots) else { continue }
@@ -302,7 +302,7 @@ priv fn mode_path_dead(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg, mut dead: Ve
         }
     }
 }
-priv fn mode_live(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg) -> LiveValSlabs {
+priv fn mode_live(g: bloody.cfg.Cfg, d: BodyDomains, r: RpoCfg) -> LiveValSlabs {
     let n = g.blocks.rows.len()
     let nl = g.locals.rows.len()
     let w = (nl + g.temps.rows.len() + 63) / 64
@@ -311,7 +311,7 @@ priv fn mode_live(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg) -> LiveValSlabs {
     let ktmp: Vec<u64> = Vec.filled(w, 0u64)
     let gtmp: Vec<u64> = Vec.filled(w, 0u64)
     for bid in r.order {
-        let b = blood.Ordinal.index(bid)
+        let b = bloody.Ordinal.index(bid)
         for k in 0..w { ktmp[k] = 0u64; gtmp[k] = 0u64 }
         mode_term_gen(g, g.blocks.rows[b], mut gtmp)
         let i = g.blocks.rows[b].ops.len()
@@ -320,7 +320,7 @@ priv fn mode_live(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg) -> LiveValSlabs {
             mode_reverse_op_gk(g, d, g.blocks.rows[b].ops[i], mut ktmp, mut gtmp)
         }
         for p in g.blocks.rows[b].params {
-            let pb = nl + blood.Ordinal.index(p.temp)
+            let pb = nl + bloody.Ordinal.index(p.temp)
             own_set(mut ktmp, 0, pb); own_clear(mut gtmp, 0, pb)
         }
         let bo = b * w
@@ -329,7 +329,7 @@ priv fn mode_live(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg) -> LiveValSlabs {
     let (entry, exit) = mode_solve_backward(r, n, w, bkill, bgen)
     let dead = Vec.filled(g.uses.rows.len(), false)
     for bid in r.order {
-        let b = blood.Ordinal.index(bid)
+        let b = bloody.Ordinal.index(bid)
         let bo = b * w
         for k in 0..w { gtmp[k] = exit[bo + k] }
         mode_term_gen(g, g.blocks.rows[b], mut gtmp)
@@ -337,12 +337,12 @@ priv fn mode_live(g: blood.cfg.Cfg, d: BodyDomains, r: RpoCfg) -> LiveValSlabs {
         while i > 0 {
             i -= 1
             let op = g.blocks.rows[b].ops[i]
-            let oi = blood.Ordinal.index(op)
+            let oi = bloody.Ordinal.index(op)
             let tlo = d.op_touch_off[oi].to_u64()
             let thi = d.op_touch_off[oi + 1].to_u64()
             for ti in tlo..thi {
-                if d.op_touches[ti].operand is blood.cfg.Operand.Site { site } {
-                    let si = blood.Ordinal.index(site)
+                if d.op_touches[ti].operand is bloody.cfg.Operand.Site { site } {
+                    let si = bloody.Ordinal.index(site)
                     if r.use_consumer[si] == op {
                         let pid = g.uses.rows[si].place
                         if mode_root_bit(g, g.place_view(pid).root) is Option.Some(value) {

@@ -1,6 +1,6 @@
 # walk
 
-The shared directory walk behind `bgrep`, `bfd`, `bdu`, and `blood-loc`, in pure Bloody. For
+The shared directory walk behind `bgrep`, `bfd`, `bdu`, and `bdc-loc`, in pure Bloody. For
 streaming serial walks, a caller pulls one `Entry` at a time without a second walker; for parallel
 trees, `par_walk.bd` provides a descriptor-relative work-stealing walker.
 

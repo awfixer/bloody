@@ -24,7 +24,7 @@ options:
   --out-dir DIR       output directory (default: bench/bsqlite/out)
   --blood PATH        bdc compiler binary path (default: $BLOOD, bdc, ~/bdc-head)
   --bsqlite-so PATH   reuse a prebuilt libbsqlite.so instead of building pkg/bsqlite
-  --header PATH       path to blood_sqlite.h when using --bsqlite-so
+  --header PATH       path to bloody_sqlite.h when using --bsqlite-so
   --cc PATH           C11 compiler (default: $CC, clang-23, clang, gcc)
   -h, --help          show this help
 EOF
@@ -159,16 +159,16 @@ if [ -n "$BSQLITE_SO" ]; then
         HEADER_ARG=$(to_abs_path "$HEADER_ARG")
         [ -f "$HEADER_ARG" ] || die "header not found: $HEADER_ARG"
         hdr_src=$(canon_file "$HEADER_ARG") || die "cannot resolve $HEADER_ARG"
-        if [ "$hdr_src" != "$OUT_DIR/blood_sqlite.h" ]; then
-            cp "$hdr_src" "$OUT_DIR/blood_sqlite.h" || die "cannot copy $hdr_src"
+        if [ "$hdr_src" != "$OUT_DIR/bloody_sqlite.h" ]; then
+            cp "$hdr_src" "$OUT_DIR/bloody_sqlite.h" || die "cannot copy $hdr_src"
         fi
-    elif [ -f "$(dirname "$so_src")/blood_sqlite.h" ]; then
-        hdr_src=$(dirname "$so_src")/blood_sqlite.h
-        if [ "$hdr_src" != "$OUT_DIR/blood_sqlite.h" ]; then
-            cp "$hdr_src" "$OUT_DIR/blood_sqlite.h" || die "cannot copy $hdr_src"
+    elif [ -f "$(dirname "$so_src")/bloody_sqlite.h" ]; then
+        hdr_src=$(dirname "$so_src")/bloody_sqlite.h
+        if [ "$hdr_src" != "$OUT_DIR/bloody_sqlite.h" ]; then
+            cp "$hdr_src" "$OUT_DIR/bloody_sqlite.h" || die "cannot copy $hdr_src"
         fi
-    elif [ ! -f "$OUT_DIR/blood_sqlite.h" ]; then
-        die "blood_sqlite.h not found next to $so_src or in $OUT_DIR (pass --header PATH)"
+    elif [ ! -f "$OUT_DIR/bloody_sqlite.h" ]; then
+        die "bloody_sqlite.h not found next to $so_src or in $OUT_DIR (pass --header PATH)"
     fi
     note "reusing $so_src"
 else
@@ -181,12 +181,12 @@ else
     cp -R "$REPO/pkg/bsqlite" "$STAGE/ws/pkg/bsqlite"
     printf 'Workspace { members: ["std", "pkg/bsqlite", "pkg/bsqlite/cabi"] }\n' >"$STAGE/ws/workspace.bd"
 
-    if [ -z "${BLOOD_CC:-}" ]; then
+    if [ -z "${BDC_CC:-}" ]; then
         for bc_cand in clang-23 /usr/lib/llvm-23/bin/clang /opt/homebrew/opt/llvm@23/bin/clang; do
             bc_p=$(command -v "$bc_cand" 2>/dev/null) || continue
             if [ -n "$bc_p" ] && [ -x "$bc_p" ] && [ ! -d "$bc_p" ]; then
-                BLOOD_CC=$bc_p
-                export BLOOD_CC
+                BDC_CC=$bc_p
+                export BDC_CC
                 break
             fi
         done
@@ -196,14 +196,14 @@ else
     if ! (
         cd "$STAGE/ws" || exit 2
         "$BDC_BIN" --db "$STAGE/db" build --release --cdylib bsqlite.cabi \
-            --emit-header "$OUT_DIR/blood_sqlite.h" \
+            --emit-header "$OUT_DIR/bloody_sqlite.h" \
             -o "$OUT_DIR/libbsqlite.so"
     ) >"$STAGE/build.log" 2>&1; then
         cat "$STAGE/build.log" >&2
         die "failed to build libbsqlite.so"
     fi
     [ -f "$OUT_DIR/libbsqlite.so" ] || die "libbsqlite.so was not produced"
-    [ -f "$OUT_DIR/blood_sqlite.h" ] || die "blood_sqlite.h was not produced"
+    [ -f "$OUT_DIR/bloody_sqlite.h" ] || die "bloody_sqlite.h was not produced"
 fi
 
 SQLITE_CFLAGS=

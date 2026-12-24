@@ -1,6 +1,6 @@
 /// Toolchain discovery, version/target normalization, GNU2 TLS and native CPU probing,
 /// PATH resolution, and macOS deployment-target parsing for `cc.bd`.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// `clang --version` without the lines that name a toolchain rather than a compiler: `InstalledDir:`
 /// (Xcode app vs Command Line Tools prefix) and `Target:` (the host's Darwin kernel version, which
@@ -58,19 +58,19 @@ priv fn cc_target_normalized(raw: str) -> str {
 /// A WebAssembly object is position-independent by construction, and `-fPIC` there only buys
 /// the module a GOT it never needs (18% more `.wasm`), so wasm32 takes none.
 /// Whether `kind`/`target` permits the GNU2 TLS dialect (`-mtls-dialect=gnu2`): the resolved
-/// `target`'s [[blood.drive_core.link_tls_gnu2_needed]] (only a Linux musl `--cdylib` on x86_64),
+/// `target`'s [[bloody.drive_core.link_tls_gnu2_needed]] (only a Linux musl `--cdylib` on x86_64),
 /// so the compile and the LTO link read one answer. A blank `target` resolves to the host
-/// (honoring `BLOOD_NATIVE_TARGET`); a non-blank unparseable target answers false.
-pub fn cc_tls_gnu2_needed(kind: blood.drive_core.LinkKind, target: str) -> bool {
+/// (honoring `BDC_NATIVE_TARGET`); a non-blank unparseable target answers false.
+pub fn cc_tls_gnu2_needed(kind: bloody.drive_core.LinkKind, target: str) -> bool {
     let Option.Some { value: pt } = cc_target_resolved(target) else { return false }
-    blood.drive_core.link_tls_gnu2_needed(kind, pt)
+    bloody.drive_core.link_tls_gnu2_needed(kind, pt)
 }
 
 /// Whether a Clang version string names a driver that accepts `-mtls-dialect=gnu2`: the option
 /// arrived in Clang 19 and earlier drivers reject it even on x86_64 Linux. A non-Clang driver or
 /// unknown version answers false so the build keeps default `-fPIC` TLS instead of failing.
 pub fn cc_tls_gnu2_supported_version(version: str) -> bool {
-    match blood.drive_core.clang_version_major(version) {
+    match bloody.drive_core.clang_version_major(version) {
         Option.Some { value: major } => major >= 19,
         Option.None => false,
     }
@@ -87,7 +87,7 @@ priv fn emit_cc_stdout(cc_path: str, flag: str) -> str needs { std.os.Libc } fai
             std.sys.IoError { path, .. } => fail EmitFault.CcSpawn { at: flag.clone(), path }
         }
     }
-    let ec = blood.drive_core.exit_code(out.status)
+    let ec = bloody.drive_core.exit_code(out.status)
     if ec != 0 { fail EmitFault.CcFailed { at: flag.clone(), exit: ec, stderr: out.stderr } }
     out.stdout
 }
@@ -101,11 +101,11 @@ priv fn cc_is_native_cpu_override(cpu_override: str) -> bool {
 
 /// Whether `target` (trimmed, without defaulting blank to the host) names a WebAssembly triple.
 priv fn cc_target_is_wasm(target: str) -> bool {
-    blood.drive_core.target_spelling_is_wasm(target)
+    bloody.drive_core.target_spelling_is_wasm(target)
 }
 
 /// Whether `target` (blank meaning the host target) resolves to the exact same `Target` as `host`.
-priv fn cc_target_matches_host(target: str, host: blood.drive_core.Target) -> bool {
+priv fn cc_target_matches_host(target: str, host: bloody.drive_core.Target) -> bool {
     match cc_target_resolved(target) {
         Option.Some { value: pt } => pt == host,
         Option.None => false,
@@ -113,9 +113,9 @@ priv fn cc_target_matches_host(target: str, host: blood.drive_core.Target) -> bo
 }
 
 /// Whether `target` (blank meaning the host target) compiles for the same CPU architecture as
-/// `host`. Unrecognized triples (including `wasm64*`) return `false` so a host `BLOOD_CPU`
+/// `host`. Unrecognized triples (including `wasm64*`) return `false` so a host `BDC_CPU`
 /// never leaks into a cross-architecture compile.
-priv fn cc_target_matches_host_arch(target: str, host: blood.drive_core.Target) -> bool {
+priv fn cc_target_matches_host_arch(target: str, host: bloody.drive_core.Target) -> bool {
     cc_target_resolved(target) is .Some(pt) && pt.arch() == host.arch()
 }
 
@@ -194,7 +194,7 @@ priv fn cc_arm64_arch_name_ok(raw_base: str) -> bool {
 }
 
 /// Whether `raw_base` names a 64-bit AArch64 CPU accepted by Clang/LLVM (never `native`, 32-bit
-/// ARM cores such as `cortex-m4`, or x86-64 CPUs so invalid or ambient host `BLOOD_CPU` values
+/// ARM cores such as `cortex-m4`, or x86-64 CPUs so invalid or ambient host `BDC_CPU` values
 /// never leak into AArch64 cross-compiles).
 priv fn cc_arm64_cpu_name_ok(raw_base: str) -> bool {
     if !cc_target_cpu_name_valid(raw_base) { return false }
@@ -243,7 +243,7 @@ priv fn cc_arm64_march_ok(flag: str) -> bool {
     }
 }
 
-/// Whether a trimmed non-empty `BLOOD_CPU` value targets AArch64 (`-march=armv8*|armv9*`,
+/// Whether a trimmed non-empty `BDC_CPU` value targets AArch64 (`-march=armv8*|armv9*`,
 /// `-mcpu=<cpu>[+<ext>]`, `-mgeneral-regs-only`, or a bare 64-bit AArch64 CPU spec).
 priv fn cc_arm64_cpu_override_ok(ov: str) -> bool {
     if ov == "-mgeneral-regs-only" { return true }
@@ -279,7 +279,7 @@ priv fn cc_x86_64_cpu_name_ok(raw_cpu: str) -> bool {
     }
 }
 
-/// Whether a trimmed non-empty `BLOOD_CPU` value targets x86-64 (`-march=<cpu>`, a known x86-64
+/// Whether a trimmed non-empty `BDC_CPU` value targets x86-64 (`-march=<cpu>`, a known x86-64
 /// `-m<feat>`/`-mno-<feat>` driver flag, `-mgeneral-regs-only`, or a bare x86-64 CPU name).
 priv fn cc_x86_64_cpu_override_ok(ov: str) -> bool {
     if ov == "-mgeneral-regs-only" { return true }
@@ -291,7 +291,7 @@ priv fn cc_x86_64_cpu_override_ok(ov: str) -> bool {
     cc_x86_64_cpu_name_ok(ov)
 }
 
-/// Whether a trimmed `BLOOD_CPU` override applies when cross-compiling across CPU architectures:
+/// Whether a trimmed `BDC_CPU` override applies when cross-compiling across CPU architectures:
 /// arch-neutral `"generic"` / `"none"`, a known WebAssembly target-feature flag
 /// (`emit_wasm_feature_attr`, e.g. `no-simd128` / `-mno-simd128`) on WebAssembly targets, or a
 /// concrete non-`native` CPU/architecture override belonging to `target`'s architecture (AArch64
@@ -410,7 +410,7 @@ priv fn cc_xclang_target_feature_at(flags: Vec<str>, i: u64) -> Option<str> {
 priv fn parse_clang_native_target(stderr: str) -> Option<NativeCpuSpec> {
     for raw_line: str in std.text.split(stderr, "\n") {
         if !cc_dry_run_line_quotes_ok(raw_line) { continue }
-        let tokens = blood.drive_core.tokenize_clang_dry_run_line(raw_line)
+        let tokens = bloody.drive_core.tokenize_clang_dry_run_line(raw_line)
         if tokens.len() < 2u64 || tokens[1u64] != "-cc1" { continue }
         let cpu: Option<str> = Option<str>.None
         let features: Vec<str> = []
@@ -443,10 +443,10 @@ priv fn parse_clang_native_target(stderr: str) -> Option<NativeCpuSpec> {
 /// Ask `cc_path -###` what concrete LLVM `-target-cpu` and `-target-feature` list `"native"`
 /// expands to on `host`. Uses `-mcpu=native` on AArch64 (where `-march=native` leaves
 /// `-target-cpu` at the baseline) and `-march=native` on x86-64, pinning `--target=${host.triple()}`
-/// so a wrapper's default target cannot skew the probe. Only invoked when `BLOOD_CPU`
+/// so a wrapper's default target cannot skew the probe. Only invoked when `BDC_CPU`
 /// requests `"native"`. Never persisted to disk: host CPU masks can change across reboots, live
 /// migration, or shared cache directories with identical compiler binaries.
-priv fn cc_probe_native_cpu(cc_path: str, host: blood.drive_core.Target) -> Option<NativeCpuSpec> needs { std.os.Libc } {
+priv fn cc_probe_native_cpu(cc_path: str, host: bloody.drive_core.Target) -> Option<NativeCpuSpec> needs { std.os.Libc } {
     if std.text.trim(cc_path) == "" { return Option<NativeCpuSpec>.None }
     let flag: str = match host.arch() {
         compiler.TargetArch.Aarch64 => "-mcpu=native",
@@ -470,20 +470,20 @@ priv fn cc_probe_native_cpu(cc_path: str, host: blood.drive_core.Target) -> Opti
         }
     }
     match out {
-        Option.Some { value: o } if blood.drive_core.exit_code(o.status) == 0 => parse_clang_native_target("${o.stdout}\n${o.stderr}"),
+        Option.Some { value: o } if bloody.drive_core.exit_code(o.status) == 0 => parse_clang_native_target("${o.stdout}\n${o.stderr}"),
         _ => Option<NativeCpuSpec>.None,
     }
 }
 
 /// Resolve `cpu_override` for `target` on `host`. Cross-architecture targets ignore mismatched
-/// host `BLOOD_CPU` values and `"native"` (returning `""` for the target default) while honoring
+/// host `BDC_CPU` values and `"native"` (returning `""` for the target default) while honoring
 /// arch-neutral `"generic"`/`"none"`, known WebAssembly feature overrides on `wasm32*`/`wasm64*`,
 /// and target-architecture CPU/arch overrides on AArch64 and x86-64
 /// ([[cc_cross_arch_cpu_override_ok]]). Same-architecture non-native overrides pass through
 /// untouched (zero subprocesses); cross-targets drop `"native"` to the target default; a failed
 /// host `"native"` probe falls back conservatively to `"generic"` so Clang, `libLLVM`, IR, LTO,
 /// and `SimdIsa` stay on baseline without retaining literal `"native"`.
-priv fn cc_resolve_cpu_override_for_host(cc_path: str, target: str, cpu_override: str, host: blood.drive_core.Target) -> ResolvedCpu needs { std.os.Libc } {
+priv fn cc_resolve_cpu_override_for_host(cc_path: str, target: str, cpu_override: str, host: bloody.drive_core.Target) -> ResolvedCpu needs { std.os.Libc } {
     let ov = std.text.trim(cpu_override)
     if !cc_target_matches_host_arch(target, host) {
         if cc_cross_arch_cpu_override_ok(target, ov) { return ResolvedCpu.Override { value: ov } }
@@ -498,11 +498,11 @@ priv fn cc_resolve_cpu_override_for_host(cc_path: str, target: str, cpu_override
 }
 
 priv fn cc_cpu_override_for(cc_path: str, target: str) -> ResolvedCpu needs { std.os.Libc } {
-    cc_resolve_cpu_override_for_host(cc_path, target, cc_cpu_override(), blood.drive_core.physical_host_target())
+    cc_resolve_cpu_override_for_host(cc_path, target, cc_cpu_override(), bloody.drive_core.physical_host_target())
 }
 
 /// Probe `cc_path` once to build the `CcIdentity` folded into every object key.
-pub fn probe_cc(cc_path: str, purpose: blood.drive_core.EmitPurpose) -> CcIdentity needs { std.os.Libc } fails { EmitFault } {
+pub fn probe_cc(cc_path: str, purpose: bloody.drive_core.EmitPurpose) -> CcIdentity needs { std.os.Libc } fails { EmitFault } {
     probe_cc_cached(emit_toolchain_cache_dir(), cc_path, purpose)?
 }
 
@@ -517,7 +517,7 @@ priv fn cc_resolve_darwin_shim(path: str) -> str needs { std.os.Libc } {
         } catch { std.sys.IoError { .. } => Option<std.sys.Output>.None }
     }
     match out {
-        Option.Some { value: o } if blood.drive_core.exit_code(o.status) == 0 => {
+        Option.Some { value: o } if bloody.drive_core.exit_code(o.status) == 0 => {
             let found = std.text.trim(o.stdout)
             if found != "" { found } else { path.clone() }
         }
@@ -529,8 +529,8 @@ priv fn cc_resolve_darwin_shim(path: str) -> str needs { std.os.Libc } {
 /// on Windows, a regular file with a native `.exe`/`.com` extension (matching
 /// `winp_resolve_program`); on POSIX, a regular file with `0o111` mode bits and effective `X_OK`
 /// so directories and non-executable files are skipped just as `posix_spawnp` skips them.
-priv fn cc_candidate_executable(cand: str, style: blood.drive_core.PathStyle) -> bool needs { std.os.Libc } {
-    blood.drive_core.host_tool_candidate_executable(cand, style)
+priv fn cc_candidate_executable(cand: str, style: bloody.drive_core.PathStyle) -> bool needs { std.os.Libc } {
+    bloody.drive_core.host_tool_candidate_executable(cand, style)
 }
 
 priv fn cc_has_byte(s: str, needle: u8) -> bool {
@@ -547,23 +547,23 @@ priv fn cc_entry_absent(path: str) -> bool needs { std.os.Libc } {
     !exists
 }
 
-/// Test-visible alias of `blood.drive_core.host_tool_win_path_dirs`.
+/// Test-visible alias of `bloody.drive_core.host_tool_win_path_dirs`.
 priv fn cc_win_path_dirs(path_env: str) -> Vec<str> {
-    blood.drive_core.host_tool_win_path_dirs(path_env)
+    bloody.drive_core.host_tool_win_path_dirs(path_env)
 }
 
-priv fn cc_find_path_in(cc_path: str, path_env: str, extra_dirs: Vec<str>, style: blood.drive_core.PathStyle) -> Option<str> needs { std.os.Libc } {
+priv fn cc_find_path_in(cc_path: str, path_env: str, extra_dirs: Vec<str>, style: bloody.drive_core.PathStyle) -> Option<str> needs { std.os.Libc } {
     if cc_path == "" || cc_has_byte(cc_path, 0u8) { return Option<str>.None }
-    if style is blood.drive_core.PathStyle.Windows && std.sys.win_is_batch_extension(cc_path) { return Option<str>.None }
-    let pathext = if style is blood.drive_core.PathStyle.Windows { blood.drive_core.env_text("PATHEXT") } else { "" }
-    if blood.drive_core.host_tool_find_in_path_with(cc_path, path_env, pathext, extra_dirs, style) is Option.Some { value: found } {
+    if style is bloody.drive_core.PathStyle.Windows && std.sys.win_is_batch_extension(cc_path) { return Option<str>.None }
+    let pathext = if style is bloody.drive_core.PathStyle.Windows { bloody.drive_core.env_text("PATHEXT") } else { "" }
+    if bloody.drive_core.host_tool_find_in_path_with(cc_path, path_env, pathext, extra_dirs, style) is Option.Some { value: found } {
         return Option<str>.Some { value: found }
     }
     // Preserve the absent explicit native-binary Windows path contract (e.g.
     // `C:\Program Files\LLVM\bin\clang.exe`) while rejecting existing directories,
     // dangling symlinks, and non-native/extensionless paths (`probe_cc_meta` still
     // fails closed when `tool_content` cannot open the path).
-    if style is blood.drive_core.PathStyle.Windows && blood.drive_core.path_has_sep_or_drive(cc_path) {
+    if style is bloody.drive_core.PathStyle.Windows && bloody.drive_core.path_has_sep_or_drive(cc_path) {
         if std.sys.win_is_native_binary_extension(cc_path) && cc_entry_absent(cc_path) {
             return Option<str>.Some { value: cc_path.clone() }
         }
@@ -571,15 +571,15 @@ priv fn cc_find_path_in(cc_path: str, path_env: str, extra_dirs: Vec<str>, style
     Option<str>.None
 }
 
-priv fn cc_resolve_path_in(cc_path: str, path_env: str, extra_dirs: Vec<str>, style: blood.drive_core.PathStyle) -> Option<str> needs { std.os.Libc } {
+priv fn cc_resolve_path_in(cc_path: str, path_env: str, extra_dirs: Vec<str>, style: bloody.drive_core.PathStyle) -> Option<str> needs { std.os.Libc } {
     let file = cc_find_path_in(cc_path, path_env, extra_dirs, style) ?? return .None
     .Some(cc_resolve_darwin_shim(file))
 }
 
 priv fn cc_resolve_path(cc_path: str) -> Option<str> needs { std.os.Libc } {
-    let style = blood.drive_core.host_path_style()
-    let extra = if style is blood.drive_core.PathStyle.Windows { blood.drive_core.windows_llvm_dirs() } else { [] }
-    cc_resolve_path_in(cc_path, blood.drive_core.env_text("PATH"), extra, style)
+    let style = bloody.drive_core.host_path_style()
+    let extra = if style is bloody.drive_core.PathStyle.Windows { bloody.drive_core.windows_llvm_dirs() } else { [] }
+    cc_resolve_path_in(cc_path, bloody.drive_core.env_text("PATH"), extra, style)
 }
 
 priv fn cc_parse_macos_version_part(part: str, max_val: u16) -> Option<u16> {

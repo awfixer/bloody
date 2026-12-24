@@ -1,4 +1,4 @@
-/// compiler preamble tests: the head's own rules, against the cases `blood-llvm` holds.
+/// compiler preamble tests: the head's own rules, against the cases `bdc-llvm` holds.
 namespace compiler;
 
 /// Check one ELF module linked to its own runtime. Shared imports and host exports
@@ -7,7 +7,7 @@ priv fn elf_declaration_error(ir: str) -> str {
     let declared: Set<str> = Set.new()
     let called: Set<str> = Set.new()
     for line in std.text.lines_views(ir) {
-        if line.starts_with("@__blood_") && line.contains(" = external ") && line.contains(" thread_local") {
+        if line.starts_with("@__bloody_") && line.contains(" = external ") && line.contains(" thread_local") {
             if !line.contains(" = external dso_local thread_local") { return line.to_owned() }
         }
         // The emitter writes one instruction per line. Match the full overloaded
@@ -38,9 +38,9 @@ test "ELF declaration checks reject missing overloads and hidden TLS imports" {
     ir.push("  call void @llvm.trap()\n")
     assert elf_declaration_error(ir) == "@llvm.trap"
 
-    let hidden = "@__blood_arena_base = external hidden thread_local global ptr, align 8"
+    let hidden = "@__bloody_arena_base = external hidden thread_local global ptr, align 8"
     assert elf_declaration_error(hidden) == hidden
-    let initial = "@__blood_heap_allocs = external hidden thread_local(initialexec) global i64"
+    let initial = "@__bloody_heap_allocs = external hidden thread_local(initialexec) global i64"
     assert elf_declaration_error(initial) == initial
 }
 
@@ -54,7 +54,7 @@ test "ELF runtime TLS declarations bind locally in programs, libraries and resid
             }
             ir.push(rt_cell_global_for(mode, profile.target, RtSingleton.Tls))
             ir.push(rt_cell_global_for(mode, profile.target, RtSingleton.Tid))
-            assert ir.contains("@__blood_arena_base = external ")
+            assert ir.contains("@__bloody_arena_base = external ")
             assert elf_declaration_error(ir) == ""
         }
     }
@@ -62,7 +62,7 @@ test "ELF runtime TLS declarations bind locally in programs, libraries and resid
 
 test "ELF arena exports declare their intrinsics and bind runtime TLS locally" {
     let unit = export_arena_probe()?
-    assert unit.ir.contains("@__blood_arena_base = external ")
+    assert unit.ir.contains("@__bloody_arena_base = external ")
     assert unit.ir.contains("call ptr @llvm.threadlocal.address.p0(")
     assert elf_declaration_error(unit.ir) == ""
 }
@@ -99,7 +99,7 @@ test "a runtime declaration carries its attributes, parameters and variadic tail
     assert or_empty(runtime_declaration("_longjmp")) == "declare void @_longjmp(ptr, i32) noreturn nounwind";
     assert or_empty(runtime_declaration("memcmp")) == "declare i32 @memcmp(ptr nocapture readonly, ptr nocapture readonly, i64) nounwind readonly";
     assert or_empty(runtime_declaration("atexit")) == "declare i32 @atexit(ptr) nounwind";
-    assert runtime_declaration("blood_arg") is Option.None && runtime_declaration("blood_env") is Option.None;
+    assert runtime_declaration("bloody_arg") is Option.None && runtime_declaration("bloody_env") is Option.None;
     match runtime_declaration("frobnicate") {
         Option.None => ()
         Option.Some(_) => assert false
@@ -183,8 +183,8 @@ test "a target reads every spelling of the triple and answers its OS" {
     assert darwin_of("aarch64-apple-darwin");
     assert darwin_of("arm64-apple-macos");
     assert !darwin_of("x86_64-unknown-linux-gnu");
-    assert blame_of("aarch64-apple-darwin") == "__TEXT,__blood_blame";
-    assert blame_of("x86_64-unknown-linux-gnu") == ".blood_blame";
+    assert blame_of("aarch64-apple-darwin") == "__TEXT,__bloody_blame";
+    assert blame_of("x86_64-unknown-linux-gnu") == ".bloody_blame";
     assert !known_triple("wasm32-unknown")
 }
 
@@ -211,17 +211,17 @@ pub fn known_triple(triple: str) -> bool {
 
 test "an executable's blame string names the definition, not a bare hash" {
     let m: BirModule = blame_sample_module()
-    let sh = symbol_hex(symbol_hash(public_symbol("blood.sample")), 12)
+    let sh = symbol_hex(symbol_hash(public_symbol("bloody.sample")), 12)
     let out: str = ""
     push_blame_cstr_hidden(mut out, fn_name_sym(tsym(0x1a1a1a1a1a1a1a1a)), unit_blame_text(m, 0)?, LlvmTarget.X86_64Linux)
-    assert out == "@.fn_1a1a1a1a1a1a1a1a0000000000000000 = hidden unnamed_addr constant [26 x i8] c\"blood.sample#$sh\\00\", section \".blood_blame\", align 1\n"
+    assert out == "@.fn_1a1a1a1a1a1a1a1a0000000000000000 = hidden unnamed_addr constant [26 x i8] c\"bloody.sample#$sh\\00\", section \".bloody_blame\", align 1\n"
 }
 
-/// One function, named, so a blame string can name it: `blood.sample` at hash `1a1a…`.
+/// One function, named, so a blame string can name it: `bloody.sample` at hash `1a1a…`.
 pub fn blame_sample_module() -> BirModule {
     let m: BirModule = empty_module();
     m.refs = [tcallee(0x1a1a1a1a1a1a1a1a)];
-    m.names = [BirName { def: 0, name: "blood.sample" }];
+    m.names = [BirName { def: 0, name: "bloody.sample" }];
     m.functions = [BirFunctionEntry { def: 0, function: BirFunction { def: 0, always_inline: false, budget: Option<BirBudget>.None, overflow: Option<Overflow>.None, params: [], return_type: 0, slots: [], reg_types: [], blocks: [], uses_arena: false, fails: Option<BirEnumDef>.None, wired: [], needs: [], call_caps: [] } }];
     m
 }
@@ -231,7 +231,7 @@ test "a function with no name still carries a short hash" {
     m.names = []
     let out: str = ""
     push_blame_cstr_hidden(mut out, fn_name_sym(tsym(0x1a1a1a1a1a1a1a1a)), unit_blame_text(m, 0)?, LlvmTarget.X86_64Linux)
-    assert out == "@.fn_1a1a1a1a1a1a1a1a0000000000000000 = hidden unnamed_addr constant [14 x i8] c\"#1a1a1a1a1a1a\\00\", section \".blood_blame\", align 1\n"
+    assert out == "@.fn_1a1a1a1a1a1a1a1a0000000000000000 = hidden unnamed_addr constant [14 x i8] c\"#1a1a1a1a1a1a\\00\", section \".bloody_blame\", align 1\n"
 }
 
 test "a niche's unit variant stores the value past the valid range" {
@@ -280,7 +280,7 @@ pub fn one_id(x: u32) -> Vec<u32> {
 }
 
 /// Infallible entry with `BirOp.TraceFail` (matches an inline fallible FFI call caught with
-/// `??`): no function has `fails: Some`, yet the body emits `call void @__blood_fail_record`.
+/// `??`): no function has `fails: Some`, yet the body emits `call void @__bloody_fail_record`.
 pub fn infallible_trace_fail_wire() -> BirWire {
     let m: BirModule = empty_module()
     m.refs = [tcallee(0x3c3c3c3c3c3c3c3c)]
@@ -317,20 +317,20 @@ pub fn infallible_trace_fail_wire() -> BirWire {
     }
 }
 
-test "infallible unit with TraceFail emits zero @__blood_fail_record calls and rt omits trace recorders" {
+test "infallible unit with TraceFail emits zero @__bloody_fail_record calls and rt omits trace recorders" {
     let w = infallible_trace_fail_wire()
     let rt_ir = unit_rt_ir(RtInput { target: w.target.clone(), arena_capacity_bytes: 0, unchecked_bounds: false })?
     let fn_ir = emit_fn_unit(fixture_unit_input(w, 0, StepCount.Off, false)?)?
     assert elf_declaration_error(rt_ir) == ""
     assert elf_declaration_error(fn_ir) == ""
-    assert !fn_ir.contains("@__blood_fail_record")
-    assert !fn_ir.contains("@__blood_fail")
+    assert !fn_ir.contains("@__bloody_fail_record")
+    assert !fn_ir.contains("@__bloody_fail")
     assert rt_ir.contains("%FailTrace = type {")
-    assert rt_ir.contains("@__blood_fail = hidden thread_local(initialexec) global %FailTrace zeroinitializer")
-    assert !rt_ir.contains("@__blood_fail_record")
-    assert !rt_ir.contains("@__blood_unwind_begin")
-    assert !rt_ir.contains("@__blood_unwind_end")
-    assert rt_ir.contains("define hidden void @__blood_fail_report(")
+    assert rt_ir.contains("@__bloody_fail = hidden thread_local(initialexec) global %FailTrace zeroinitializer")
+    assert !rt_ir.contains("@__bloody_fail_record")
+    assert !rt_ir.contains("@__bloody_unwind_begin")
+    assert !rt_ir.contains("@__bloody_unwind_end")
+    assert rt_ir.contains("define hidden void @__bloody_fail_report(")
 }
 
 test "sort_and_dedup suppresses conflicting declarations and lets definitions supersede declarations under clang-23" {
@@ -1086,8 +1086,8 @@ test "program, runtime-unit and entry defines carry an attribute group" {
     rt_x64.mode = .Resident
     rt_x64.target_attrs = TargetCpuAttrs { cpu: "x86-64", features: "-x87,-mmx,-sse" }
     let dev_x64 = dev_program_rt_ir(rt_x64)?
-    assert dev_x64.contains("define internal void @blood_dev_operand(i64 %kind, i64 %bits, i64 %len) cold #0 {\n")
-    assert dev_x64.contains("define hidden void @__blood_dev_check(i64 %kind, ptr %owner, i64 %site, i64 %lhs, i64 %llen, i64 %rhs, i64 %rlen, ptr %op) cold noreturn #0 {\n")
+    assert dev_x64.contains("define internal void @bloody_dev_operand(i64 %kind, i64 %bits, i64 %len) cold #0 {\n")
+    assert dev_x64.contains("define hidden void @__bloody_dev_check(i64 %kind, ptr %owner, i64 %site, i64 %lhs, i64 %llen, i64 %rhs, i64 %rlen, ptr %op) cold noreturn #0 {\n")
     assert dev_x64.contains("attributes #0 = { ") && dev_x64.contains("\"target-features\"=\"-x87,-mmx,-sse\"")
     assert_module_defines_have_attr_group(dev_x64)
 

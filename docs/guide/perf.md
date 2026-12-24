@@ -35,7 +35,7 @@ pub fn bench_sum(mut b: std.perf.Bencher) -> u64 {
 
 - Release builds keep overflow checks. Compare with a rival that does too (`rustc -O -C overflow-checks=yes`) for the same CPU.
 - Try `bdc build` with `--lto thin`, `--opt 3`, or `--pgo generate` then `--pgo use=merged.profdata`. Re-profile after changes.
-- `BLOOD_THREADS` (`1..=4096`; `0`, invalid or `>4096` fall back to CPUs) sets `PoolTasks` width up to `Tasks.carrier_limit()`, `BLOOD_JOBS` compiler workers. `BLOOD_OBJ_CACHE=0` turns off the object cache.
+- `BDC_THREADS` (`1..=4096`; `0`, invalid or `>4096` fall back to CPUs) sets `PoolTasks` width up to `Tasks.carrier_limit()`, `BDC_JOBS` compiler workers. `BDC_OBJ_CACHE=0` turns off the object cache.
 - To check hot-path allocations, warm up, then verify `heap_allocs()` and `buffer_copies()` stay flat (per worker in parallel code).
 
 ## Budgets and overflow

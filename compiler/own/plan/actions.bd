@@ -1,6 +1,6 @@
 /// Temp-read queries, per-site release resolution (`plan_releases`), unwind ordering
 /// (`plan_unwind_order`), and drop/restore action planning (`plan_actions`) for `plan.bd`.
-namespace blood.own;
+namespace bloody.own;
 
 /// Operand scan mode shared by `plan_used_temps`, `plan_op_reads_temp`, and `plan_op_names_slot`.
 /// - `MarkUsed`: sets `used[temp] = true` for every read temp (including place roots and
@@ -11,25 +11,25 @@ namespace blood.own;
 @derive(Copy, Eq)
 priv enum PlanOpQuery {
     MarkUsed
-    ReadsTemp { want: blood.cfg.TempId }
+    ReadsTemp { want: bloody.cfg.TempId }
     NamesSlot { slot: u64 }
 }
 
 @inline
-priv fn plan_place_scan_temps(g: blood.cfg.Cfg, place: blood.cfg.PlaceId, want: Option<blood.cfg.TempId>, mut used: Vec<bool>) -> bool {
-    let pi = blood.Ordinal.index(place)
-    if g.places.rows[pi].root is blood.cfg.Root.Temp { temp } {
+priv fn plan_place_scan_temps(g: bloody.cfg.Cfg, place: bloody.cfg.PlaceId, want: Option<bloody.cfg.TempId>, mut used: Vec<bool>) -> bool {
+    let pi = bloody.Ordinal.index(place)
+    if g.places.rows[pi].root is bloody.cfg.Root.Temp { temp } {
         match want {
             .Some(w) => if temp == w { return true }
-            .None => used[blood.Ordinal.index(temp)] = true
+            .None => used[bloody.Ordinal.index(temp)] = true
         }
     }
     let slen = g.places.rows[pi].steps.len()
     for si in 0..slen {
-        if g.places.rows[pi].steps[si] is blood.cfg.Step.Element { at } {
+        if g.places.rows[pi].steps[si] is bloody.cfg.Step.Element { at } {
             match want {
                 .Some(w) => if at == w { return true }
-                .None => used[blood.Ordinal.index(at)] = true
+                .None => used[bloody.Ordinal.index(at)] = true
             }
         }
     }
@@ -37,22 +37,22 @@ priv fn plan_place_scan_temps(g: blood.cfg.Cfg, place: blood.cfg.PlaceId, want: 
 }
 
 @inline
-priv fn plan_place_reads_temp(g: blood.cfg.Cfg, place: blood.cfg.PlaceId, want: blood.cfg.TempId) -> bool {
+priv fn plan_place_reads_temp(g: bloody.cfg.Cfg, place: bloody.cfg.PlaceId, want: bloody.cfg.TempId) -> bool {
     let empty: Vec<bool> = []
     plan_place_scan_temps(g, place, Option.Some(want), mut empty)
 }
 
 @inline
-priv fn plan_scan_temp(env: Option<view blood.cfg.WriteEnv>, temp: blood.cfg.TempId, query: PlanOpQuery, mut used: Vec<bool>) -> bool {
+priv fn plan_scan_temp(env: Option<view bloody.cfg.WriteEnv>, temp: bloody.cfg.TempId, query: PlanOpQuery, mut used: Vec<bool>) -> bool {
     match query {
-        PlanOpQuery.MarkUsed => { used[blood.Ordinal.index(temp)] = true; false }
+        PlanOpQuery.MarkUsed => { used[bloody.Ordinal.index(temp)] = true; false }
         PlanOpQuery.ReadsTemp { want } => temp == want
         PlanOpQuery.NamesSlot { slot } => env is .Some(e) && e.temp_slots.len() > 0 && plan_temp_is_slot(e, temp, slot)
     }
 }
 
 @inline
-priv fn plan_scan_place(g: blood.cfg.Cfg, env: Option<view blood.cfg.WriteEnv>, place: blood.cfg.PlaceId, query: PlanOpQuery, mut used: Vec<bool>) -> bool {
+priv fn plan_scan_place(g: bloody.cfg.Cfg, env: Option<view bloody.cfg.WriteEnv>, place: bloody.cfg.PlaceId, query: PlanOpQuery, mut used: Vec<bool>) -> bool {
     match query {
         PlanOpQuery.MarkUsed => plan_place_scan_temps(g, place, Option.None, mut used)
         PlanOpQuery.ReadsTemp { want } => plan_place_scan_temps(g, place, Option.Some(want), mut used)
@@ -61,11 +61,11 @@ priv fn plan_scan_place(g: blood.cfg.Cfg, env: Option<view blood.cfg.WriteEnv>, 
 }
 
 @inline
-priv fn plan_scan_args(g: blood.cfg.Cfg, env: Option<view blood.cfg.WriteEnv>, args: Vec<blood.cfg.Arg>, query: PlanOpQuery, mut used: Vec<bool>) -> bool {
+priv fn plan_scan_args(g: bloody.cfg.Cfg, env: Option<view bloody.cfg.WriteEnv>, args: Vec<bloody.cfg.Arg>, query: PlanOpQuery, mut used: Vec<bool>) -> bool {
     for ai in 0..args.len() {
         let hit = match args[ai] {
-            blood.cfg.Arg.Site { site } => plan_scan_place(g, env, g.use_site(site).place, query, mut used)
-            blood.cfg.Arg.Temp { temp } => plan_scan_temp(env, temp, query, mut used)
+            bloody.cfg.Arg.Site { site } => plan_scan_place(g, env, g.use_site(site).place, query, mut used)
+            bloody.cfg.Arg.Temp { temp } => plan_scan_temp(env, temp, query, mut used)
         }
         if hit { return true }
     }
@@ -75,17 +75,17 @@ priv fn plan_scan_args(g: blood.cfg.Cfg, env: Option<view blood.cfg.WriteEnv>, a
 /// Single exhaustive `Op` operand scan backing `plan_used_temps`, `plan_op_reads_temp`, and
 /// `plan_op_names_slot` with zero heap allocation.
 @inline
-priv fn plan_op_scan(g: blood.cfg.Cfg, env: Option<view blood.cfg.WriteEnv>, oi: u64, query: PlanOpQuery, mut used: Vec<bool>) -> bool {
+priv fn plan_op_scan(g: bloody.cfg.Cfg, env: Option<view bloody.cfg.WriteEnv>, oi: u64, query: PlanOpQuery, mut used: Vec<bool>) -> bool {
     let include_defs = query is PlanOpQuery.NamesSlot
     match g.ops.rows[oi] {
-        blood.cfg.Op.SpliceMut { site } => plan_scan_place(g, env, g.use_site(site).place, query, mut used)
-        blood.cfg.Op.Read { dst, site, .. } => plan_scan_place(g, env, g.use_site(site).place, query, mut used) || (include_defs && plan_scan_temp(env, dst, query, mut used))
-        blood.cfg.Op.Fill { dst, src, .. } => plan_scan_place(g, env, dst, query, mut used) || plan_scan_temp(env, src, query, mut used)
-        blood.cfg.Op.Bind { local, site, .. } => {
-            let hits_local = match query { PlanOpQuery.NamesSlot { slot } => blood.Ordinal.index(local) == slot, _ => false }
+        bloody.cfg.Op.SpliceMut { site } => plan_scan_place(g, env, g.use_site(site).place, query, mut used)
+        bloody.cfg.Op.Read { dst, site, .. } => plan_scan_place(g, env, g.use_site(site).place, query, mut used) || (include_defs && plan_scan_temp(env, dst, query, mut used))
+        bloody.cfg.Op.Fill { dst, src, .. } => plan_scan_place(g, env, dst, query, mut used) || plan_scan_temp(env, src, query, mut used)
+        bloody.cfg.Op.Bind { local, site, .. } => {
+            let hits_local = match query { PlanOpQuery.NamesSlot { slot } => bloody.Ordinal.index(local) == slot, _ => false }
             hits_local || plan_scan_place(g, env, g.use_site(site).place, query, mut used)
         }
-        blood.cfg.Op.Make { dst, parts, .. } => {
+        bloody.cfg.Op.Make { dst, parts, .. } => {
             if include_defs {
                 match env {
                     .Some(e) => if e.temp_slots.len() == 0 { return false }
@@ -96,58 +96,58 @@ priv fn plan_op_scan(g: blood.cfg.Cfg, env: Option<view blood.cfg.WriteEnv>, oi:
             for pi in 0..parts.len() { if plan_scan_temp(env, parts[pi], query, mut used) { return true } }
             false
         }
-        blood.cfg.Op.Call { dst, callee, args, .. } => {
+        bloody.cfg.Op.Call { dst, callee, args, .. } => {
             if include_defs {
                 if plan_scan_temp(env, dst, query, mut used) { return true }
-                if callee is blood.Callee.Local { local } && query is PlanOpQuery.NamesSlot { slot } && local.to_u64() == slot { return true }
+                if callee is bloody.Callee.Local { local } && query is PlanOpQuery.NamesSlot { slot } && local.to_u64() == slot { return true }
             }
             plan_scan_args(g, env, args, query, mut used)
         }
-        blood.cfg.Op.Intrinsic { dst, args, .. } | blood.cfg.Op.Pure { dst, args, .. } => {
+        bloody.cfg.Op.Intrinsic { dst, args, .. } | bloody.cfg.Op.Pure { dst, args, .. } => {
             if include_defs && plan_scan_temp(env, dst, query, mut used) { return true }
             plan_scan_args(g, env, args, query, mut used)
         }
-        blood.cfg.Op.Closure { dst, captures, .. } => {
+        bloody.cfg.Op.Closure { dst, captures, .. } => {
             if include_defs && plan_scan_temp(env, dst, query, mut used) { return true }
             for ci in 0..captures.len() { if plan_scan_place(g, env, g.use_site(captures[ci]).place, query, mut used) { return true } }
             false
         }
-        blood.cfg.Op.Assert { cond, .. } => plan_scan_temp(env, cond, query, mut used)
-        blood.cfg.Op.Enter | blood.cfg.Op.Leave | blood.cfg.Op.ScopeEnd => false
+        bloody.cfg.Op.Assert { cond, .. } => plan_scan_temp(env, cond, query, mut used)
+        bloody.cfg.Op.Enter | bloody.cfg.Op.Leave | bloody.cfg.Op.ScopeEnd => false
     }
 }
 
-priv fn plan_used_temps(g: blood.cfg.Cfg) -> Vec<bool> {
+priv fn plan_used_temps(g: bloody.cfg.Cfg) -> Vec<bool> {
     let used = Vec.filled(g.temps.rows.len(), false)
     for oi in 0..g.ops.rows.len() {
         let _ = plan_op_scan(g, Option.None, oi, PlanOpQuery.MarkUsed, mut used)
     }
     for bi in 0..g.blocks.rows.len() {
-        if blood.cfg.temp_term(g.blocks.rows[bi].term) is .Some(value) { used[blood.Ordinal.index(value)] = true }
+        if bloody.cfg.temp_term(g.blocks.rows[bi].term) is .Some(value) { used[bloody.Ordinal.index(value)] = true }
     }
     used
 }
 
-priv fn plan_op_reads_temp(g: blood.cfg.Cfg, oi: u64, want: blood.cfg.TempId) -> bool {
+priv fn plan_op_reads_temp(g: bloody.cfg.Cfg, oi: u64, want: bloody.cfg.TempId) -> bool {
     let empty: Vec<bool> = []
     plan_op_scan(g, Option.None, oi, PlanOpQuery.ReadsTemp { want }, mut empty)
 }
 
-priv fn plan_returned_temps(g: blood.cfg.Cfg) -> Vec<bool> {
+priv fn plan_returned_temps(g: bloody.cfg.Cfg) -> Vec<bool> {
     let ret = Vec.filled(g.temps.rows.len(), false)
     for bi in 0..g.blocks.rows.len() {
-        if g.blocks.rows[bi].term is blood.cfg.Term.Return { value } { ret[blood.Ordinal.index(value)] = true }
+        if g.blocks.rows[bi].term is bloody.cfg.Term.Return { value } { ret[bloody.Ordinal.index(value)] = true }
     }
     ret
 }
 
-priv fn plan_local_loans_table(g: blood.cfg.Cfg, p: blood.cfg.Plan) -> Vec<u32> {
+priv fn plan_local_loans_table(g: bloody.cfg.Cfg, p: bloody.cfg.Plan) -> Vec<u32> {
     let nl = g.locals.rows.len()
     let out = Vec.filled(nl, std.u32.MAX)
     for i in 0..p.loans.rows.len() {
-        if p.loans.rows[i].kind is blood.LoanKind.View && p.loans.rows[i].holder is .Some(value) {
-            if g.place_view(value).root is blood.cfg.Root.Local { local } {
-                let li = blood.Ordinal.index(local)
+        if p.loans.rows[i].kind is bloody.LoanKind.View && p.loans.rows[i].holder is .Some(value) {
+            if g.place_view(value).root is bloody.cfg.Root.Local { local } {
+                let li = bloody.Ordinal.index(local)
                 if li < nl && out[li] == std.u32.MAX { out[li] = i.to_u32() }
             }
         }
@@ -161,36 +161,36 @@ priv fn plan_local_loans_table(g: blood.cfg.Cfg, p: blood.cfg.Plan) -> Vec<u32> 
 /// hold no hole through an index, so the element is never moved out. When the read value is
 /// returned it is copied instead, since a body never returns a borrowed register. A windowed
 /// `BufGet` buffer site is read for the same reason.
-priv fn plan_releases(g: blood.cfg.Cfg, mode: ModeResult, flow: FlowResult, facts: blood.Facts, windowed: Vec<bool>, ret_temps: Vec<bool>, mut p: blood.cfg.Plan) -> Map<blood.cfg.Point, Vec<blood.cfg.PlaceId>> {
+priv fn plan_releases(g: bloody.cfg.Cfg, mode: ModeResult, flow: FlowResult, facts: bloody.Facts, windowed: Vec<bool>, ret_temps: Vec<bool>, mut p: bloody.cfg.Plan) -> Map<bloody.cfg.Point, Vec<bloody.cfg.PlaceId>> {
     let has_drop_after = false
     for i in 0..facts.release.rows.len() {
-        if facts.release.rows[i] is blood.Release.DropAfter { has_drop_after = true; break }
+        if facts.release.rows[i] is bloody.Release.DropAfter { has_drop_after = true; break }
     }
     let used: Vec<bool> = if has_drop_after { plan_used_temps(g) } else { [] }
     let has_take_elem = flow.take_elem_ops.len() > 0
-    let transferred = Map.new<blood.cfg.Point, Vec<blood.cfg.PlaceId>>()
+    let transferred = Map.new<bloody.cfg.Point, Vec<bloody.cfg.PlaceId>>()
     for i in 0..g.uses.rows.len() {
-        let release = if i < facts.release.rows.len() { facts.release.rows[i] } else if g.uses.rows[i].how is blood.cfg.Use.Copy { blood.Release.Copy } else { blood.Release.Take }
+        let release = if i < facts.release.rows.len() { facts.release.rows[i] } else if g.uses.rows[i].how is bloody.cfg.Use.Copy { bloody.Release.Copy } else { bloody.Release.Take }
         let use_op = g.uses.rows[i].op
         let use_place = g.uses.rows[i].place
-        if release is blood.Release.DropAfter {
+        if release is bloody.Release.DropAfter {
             let consumer = if i < mode.rpo.use_consumer.len() { mode.rpo.use_consumer[i] } else { use_op }
             let retained = match g.op_view(consumer) {
-                blood.cfg.Op.Read { dst, .. } => used[blood.Ordinal.index(dst)]
-                blood.cfg.Op.Bind => true
+                bloody.cfg.Op.Read { dst, .. } => used[bloody.Ordinal.index(dst)]
+                bloody.cfg.Op.Bind => true
                 _ => false
             }
-            release = if retained { if g.place_view(use_place).steps.len() == 0 { blood.Release.Take } else { blood.Release.Copy } } else { blood.Release.Read }
-            if release is blood.Release.Take {
-                transferred.push_entry<blood.cfg.Point, blood.cfg.PlaceId>(blood.cfg.Point.AfterOp { op: consumer }, use_place)
+            release = if retained { if g.place_view(use_place).steps.len() == 0 { bloody.Release.Take } else { bloody.Release.Copy } } else { bloody.Release.Read }
+            if release is bloody.Release.Take {
+                transferred.push_entry<bloody.cfg.Point, bloody.cfg.PlaceId>(bloody.cfg.Point.AfterOp { op: consumer }, use_place)
             }
         }
-        let uoi = blood.Ordinal.index(use_op)
-        let elem_read = has_take_elem && flow.take_elem_ops.contains(use_op) && g.ops.rows[uoi] is blood.cfg.Op.Read
+        let uoi = bloody.Ordinal.index(use_op)
+        let elem_read = has_take_elem && flow.take_elem_ops.contains(use_op) && g.ops.rows[uoi] is bloody.cfg.Op.Read
         let window = i < windowed.len() && windowed[i]
-        let lowered = if !(release is blood.Release.Take) || !(elem_read || window) { release }
-            else if elem_read && g.ops.rows[uoi] is blood.cfg.Op.Read { dst, .. } && ret_temps[blood.Ordinal.index(dst)] { blood.Release.Copy }
-            else { blood.Release.Read }
+        let lowered = if !(release is bloody.Release.Take) || !(elem_read || window) { release }
+            else if elem_read && g.ops.rows[uoi] is bloody.cfg.Op.Read { dst, .. } && ret_temps[bloody.Ordinal.index(dst)] { bloody.Release.Copy }
+            else { bloody.Release.Read }
         p.release.append(lowered)
     }
     transferred
@@ -199,10 +199,10 @@ priv fn plan_releases(g: blood.cfg.Cfg, mode: ModeResult, flow: FlowResult, fact
 /// Drops and arena restores, which `plan_slots` publishes after every loan end in this order.
 /// `unknown[i]` is `drops[i]`'s first enum step whose variant is not known where it drops, and
 /// whether dropping that enum whole there would kill a live loan (`plan_drop_unknown`).
-priv struct PlanActs { priv drops: Vec<blood.cfg.Drop>, priv restores: Vec<blood.cfg.ArenaRestore>, priv unknown: Vec<Option<(u64, bool)>> = [] }
+priv struct PlanActs { priv drops: Vec<bloody.cfg.Drop>, priv restores: Vec<bloody.cfg.ArenaRestore>, priv unknown: Vec<Option<(u64, bool)>> = [] }
 
 @inline
-priv fn plan_temp_is_slot(env: blood.cfg.WriteEnv, temp: blood.cfg.TempId, slot: u64) -> bool {
+priv fn plan_temp_is_slot(env: bloody.cfg.WriteEnv, temp: bloody.cfg.TempId, slot: u64) -> bool {
     match env.temp_slots.get_cloned(temp) {
         .Some(value) => value.to_u64() == slot
         .None => false
@@ -210,12 +210,12 @@ priv fn plan_temp_is_slot(env: blood.cfg.WriteEnv, temp: blood.cfg.TempId, slot:
 }
 
 @inline
-priv fn plan_site_is_slot(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, site: blood.cfg.UseId, slot: u64) -> bool {
+priv fn plan_site_is_slot(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, site: bloody.cfg.UseId, slot: u64) -> bool {
     plan_place_slot(g, env, g.use_site(site).place) is .Some(value) && value == slot
 }
 
 /// Which slot op `oi` names in any operand: a site, a place, a local, or a join temp's slot.
-priv fn plan_op_names_slot(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, oi: u64, slot: u64) -> bool {
+priv fn plan_op_names_slot(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, oi: u64, slot: u64) -> bool {
     let empty: Vec<bool> = []
     plan_op_scan(g, Option.Some(env), oi, PlanOpQuery.NamesSlot { slot }, mut empty)
 }
@@ -223,26 +223,26 @@ priv fn plan_op_names_slot(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, oi: u64, s
 /// Whether a store later in the drop's block overwrites the dropped place with nothing naming
 /// the slot in between. That store finds the old value in place and replaces it, so
 /// the drop would free it a second time. A slot a closure captures can change at any call.
-priv fn plan_store_overwrites(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, ix: PlanOrder, captured: Vec<bool>, slot: u64, steps: Vec<blood.cfg.Step>, at: blood.cfg.Point) -> bool {
+priv fn plan_store_overwrites(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, ix: PlanOrder, captured: Vec<bool>, slot: u64, steps: Vec<bloody.cfg.Step>, at: bloody.cfg.Point) -> bool {
     if slot < captured.len() && captured[slot] { return false }
     let (bi, from): (u64, u64) = match at {
-        blood.cfg.Point.BlockEntry { block } => (blood.Ordinal.index(block), 0u64)
-        blood.cfg.Point.BeforeOp { op } => if blood.Ordinal.index(op) < ix.op_block.len() && ix.op_block[blood.Ordinal.index(op)] is .Some(value) { (value, ix.op_pos[blood.Ordinal.index(op)]) } else { return false }
-        blood.cfg.Point.AfterOp { op } => if blood.Ordinal.index(op) < ix.op_block.len() && ix.op_block[blood.Ordinal.index(op)] is .Some(value) { (value, ix.op_pos[blood.Ordinal.index(op)] + 1) } else { return false }
-        blood.cfg.Point.BeforeTerm => return false
+        bloody.cfg.Point.BlockEntry { block } => (bloody.Ordinal.index(block), 0u64)
+        bloody.cfg.Point.BeforeOp { op } => if bloody.Ordinal.index(op) < ix.op_block.len() && ix.op_block[bloody.Ordinal.index(op)] is .Some(value) { (value, ix.op_pos[bloody.Ordinal.index(op)]) } else { return false }
+        bloody.cfg.Point.AfterOp { op } => if bloody.Ordinal.index(op) < ix.op_block.len() && ix.op_block[bloody.Ordinal.index(op)] is .Some(value) { (value, ix.op_pos[bloody.Ordinal.index(op)] + 1) } else { return false }
+        bloody.cfg.Point.BeforeTerm => return false
     }
     if bi >= g.blocks.rows.len() { return false }
     let olen = g.blocks.rows[bi].ops.len()
     for k in from..olen {
-        let oi = blood.Ordinal.index(g.blocks.rows[bi].ops[k])
+        let oi = bloody.Ordinal.index(g.blocks.rows[bi].ops[k])
         match g.ops.rows[oi] {
-            blood.cfg.Op.Fill { dst, .. } => {
+            bloody.cfg.Op.Fill { dst, .. } => {
                 if plan_place_slot(g, env, dst) is .Some(value) && value == slot {
                     let tsteps = g.place_view(dst).steps
                     return plan_direct(tsteps) && plan_steps_prefix(tsteps, steps)
                 }
             }
-            blood.cfg.Op.Bind { local, site, .. } => if blood.Ordinal.index(local) == slot {
+            bloody.cfg.Op.Bind { local, site, .. } => if bloody.Ordinal.index(local) == slot {
                 return !plan_site_is_slot(g, env, site, slot)
             }
             _ => ()
@@ -260,12 +260,12 @@ priv fn plan_store_overwrites(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, ix: Pla
 /// reads a lender's drop while a holder's slot still holds its loan as `LenderKilled`
 /// (`inst_hit_answers`'s `jobs` viewing `w_buf`, both dead after the same op).
 @inline
-priv fn plan_pt_key(at: blood.cfg.Point, nb: u64, no: u64) -> u64 {
+priv fn plan_pt_key(at: bloody.cfg.Point, nb: u64, no: u64) -> u64 {
     match at {
-        blood.cfg.Point.BlockEntry { block } => blood.Ordinal.index(block)
-        blood.cfg.Point.BeforeTerm { block } => nb + blood.Ordinal.index(block)
-        blood.cfg.Point.BeforeOp { op } => 2u64 * nb + blood.Ordinal.index(op)
-        blood.cfg.Point.AfterOp { op } => 2u64 * nb + no + blood.Ordinal.index(op)
+        bloody.cfg.Point.BlockEntry { block } => bloody.Ordinal.index(block)
+        bloody.cfg.Point.BeforeTerm { block } => nb + bloody.Ordinal.index(block)
+        bloody.cfg.Point.BeforeOp { op } => 2u64 * nb + bloody.Ordinal.index(op)
+        bloody.cfg.Point.AfterOp { op } => 2u64 * nb + no + bloody.Ordinal.index(op)
     }
 }
 
@@ -353,7 +353,7 @@ priv fn plan_drop_group_add(mut groups: PlanDropGroups, gid: Option<u64>, idx: u
 /// Groups `drops` by `plan_pt_key`, using a linear scan on the sparse fast path
 /// (`nd <= 16 && npts > 64`) to avoid allocating an `O(npts)` table. Out-of-range keys
 /// (`pk >= npts`) are never merged and stay in singleton groups.
-priv fn plan_group_drops(drops: Vec<blood.cfg.Drop>, nb: u64, no: u64) -> PlanDropGroups {
+priv fn plan_group_drops(drops: Vec<bloody.cfg.Drop>, nb: u64, no: u64) -> PlanDropGroups {
     let nd = drops.len()
     let npts = 2u64 * nb + 2u64 * no
     let groups = PlanDropGroups {
@@ -409,7 +409,7 @@ priv fn plan_unwind_add_edge(mut lenders_of: Vec<Vec<u32>>, mut seen_edges: Set<
 
 /// Builds deduplicated `holder -> lender` adjacency lists restricted to slots participating in at
 /// least one multi-drop group. Returns `[]` when no loan adds an ordering edge.
-priv fn plan_unwind_lenders(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, facts: blood.Facts, drops: Vec<blood.cfg.Drop>, groups: PlanDropGroups, ns_lim: u64) -> Vec<Vec<u32>> {
+priv fn plan_unwind_lenders(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, facts: bloody.Facts, drops: Vec<bloody.cfg.Drop>, groups: PlanDropGroups, ns_lim: u64) -> Vec<Vec<u32>> {
     let nloans = facts.loans.rows.len()
     if nloans == 0 { return [] }
     let in_multi: Vec<bool> = Vec.filled(ns_lim, false)
@@ -443,7 +443,7 @@ priv fn plan_unwind_lenders(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, facts: bl
 /// Emits a two-drop, edge-free point group starting at `a`: larger slot first, preserving original
 /// drop order on equal slots.
 @inline
-priv fn plan_push_two_drops(drops: Vec<blood.cfg.Drop>, next: Vec<u32>, a: u64, mut out: Vec<u64>) {
+priv fn plan_push_two_drops(drops: Vec<bloody.cfg.Drop>, next: Vec<u32>, a: u64, mut out: Vec<u64>) {
     let b = next[a].to_u64()
     if drops[a].slot >= drops[b].slot { out.push(a); out.push(b) }
     else { out.push(b); out.push(a) }
@@ -460,7 +460,7 @@ priv fn plan_push_slot_drops(slot_head: Vec<u32>, s_next: Vec<u32>, slot: u64, m
 /// preserves first-appearance point-group order, prefers unheld drops with largest `slot`
 /// (breaking ties by smallest original drop index), and falls back to largest `slot` (smallest
 /// drop index) on hold cycles.
-priv fn plan_unwind_order(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, facts: blood.Facts, drops: Vec<blood.cfg.Drop>) -> Vec<u64> {
+priv fn plan_unwind_order(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, facts: bloody.Facts, drops: Vec<bloody.cfg.Drop>) -> Vec<u64> {
     let nd = drops.len()
     if nd == 0 { return [] }
     if nd == 1 { return [0u64] }
@@ -586,20 +586,20 @@ priv fn plan_unwind_order(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, facts: bloo
 
 /// Each place's path in `domains.tree`: the graph's own places, then the leaf places the plan
 /// materializes (`plan_leaf_places`), as `plan_facts` names them.
-priv fn plan_place_paths(g: blood.cfg.Cfg, domains: BodyDomains) -> Vec<u32> {
+priv fn plan_place_paths(g: bloody.cfg.Cfg, domains: BodyDomains) -> Vec<u32> {
     let leaves = plan_leaf_places(g, domains)
     let cap = g.places.rows.len()
     for lp in leaves {
-        let li = blood.Ordinal.index(lp)
+        let li = bloody.Ordinal.index(lp)
         if li + 1 > cap { cap = li + 1 }
     }
     let out: Vec<u32> = Vec.filled(cap, std.u32.MAX)
     for i in 0..g.places.rows.len() {
-        let pi = blood.Ordinal.index(g.places.rows[i].path)
-        if pi < domains.tree.cfg_to_own.len() { out[i] = blood.Ordinal.index(domains.tree.cfg_to_own[pi]).to_u32() }
+        let pi = bloody.Ordinal.index(g.places.rows[i].path)
+        if pi < domains.tree.cfg_to_own.len() { out[i] = bloody.Ordinal.index(domains.tree.cfg_to_own[pi]).to_u32() }
     }
     for i in 0..domains.leaves.len() {
-        out[blood.Ordinal.index(leaves[i])] = blood.Ordinal.index(domains.leaves[i].path).to_u32()
+        out[bloody.Ordinal.index(leaves[i])] = bloody.Ordinal.index(domains.leaves[i].path).to_u32()
     }
     out
 }
@@ -609,31 +609,31 @@ priv fn plan_place_paths(g: blood.cfg.Cfg, domains: BodyDomains) -> Vec<u32> {
 /// a lending local leaf by leaf (`mode_lending_locals`); when the plan keeps the slot owning, such
 /// a leaf drop would project a variant it may not hold, so `plan_slots` drops the
 /// enum whole by its tag instead.
-priv fn plan_drop_unknown(g: blood.cfg.Cfg, domains: BodyDomains, mode: ModeResult, flow: FlowResult, live: LiveResult, path: Option<OwnPathId>, steps: u64, at: blood.cfg.Point) -> Option<(u64, bool)> {
+priv fn plan_drop_unknown(g: bloody.cfg.Cfg, domains: BodyDomains, mode: ModeResult, flow: FlowResult, live: LiveResult, path: Option<OwnPathId>, steps: u64, at: bloody.cfg.Point) -> Option<(u64, bool)> {
     if steps == 0 { return .None }
     let .Some(own) = path else { return .None }
-    let p_idx = blood.Ordinal.index(own)
+    let p_idx = bloody.Ordinal.index(own)
     if domains.tree.paths[p_idx].steps.len() != steps { return .None }
     let has_vf = false
-    for k in 0..steps { if domains.tree.paths[p_idx].steps[k] is blood.PathStep.VariantField { has_vf = true; break } }
+    for k in 0..steps { if domains.tree.paths[p_idx].steps[k] is bloody.PathStep.VariantField { has_vf = true; break } }
     if !has_vf { return .None }
     let p = domains.tree.paths[p_idx]
-    let (block, count): (blood.cfg.BlockId, u64) = match at {
-        blood.cfg.Point.BlockEntry { block } => (block, 0u64)
-        blood.cfg.Point.BeforeTerm { block } => (block, g.block_view(block).ops.len())
-        blood.cfg.Point.BeforeOp { op } => (mode.rpo.op_block[blood.Ordinal.index(op)], plan_op_pos(g, mode, op))
-        blood.cfg.Point.AfterOp { op } => (mode.rpo.op_block[blood.Ordinal.index(op)], plan_op_pos(g, mode, op) + 1)
+    let (block, count): (bloody.cfg.BlockId, u64) = match at {
+        bloody.cfg.Point.BlockEntry { block } => (block, 0u64)
+        bloody.cfg.Point.BeforeTerm { block } => (block, g.block_view(block).ops.len())
+        bloody.cfg.Point.BeforeOp { op } => (mode.rpo.op_block[bloody.Ordinal.index(op)], plan_op_pos(g, mode, op))
+        bloody.cfg.Point.AfterOp { op } => (mode.rpo.op_block[bloody.Ordinal.index(op)], plan_op_pos(g, mode, op) + 1)
     }
     for k in 0..p.steps.len() {
-        if !(p.steps[k] is blood.PathStep.VariantField) || variant_known(g, domains, mode, block, count, own, k) { continue }
+        if !(p.steps[k] is bloody.PathStep.VariantField) || variant_known(g, domains, mode, block, count, own, k) { continue }
         let prefix = own
-        for _ in k..p.steps.len() { prefix = domains.tree.paths[blood.Ordinal.index(prefix)].up ?? return .None }
+        for _ in k..p.steps.len() { prefix = domains.tree.paths[bloody.Ordinal.index(prefix)].up ?? return .None }
         return .Some((k, plan_drop_kills_loan(g, domains, flow, live, prefix, at)))
     }
     Option.None
 }
-priv fn plan_op_pos(g: blood.cfg.Cfg, mode: ModeResult, op: blood.cfg.OpId) -> u64 {
-    let ops = g.block_view(mode.rpo.op_block[blood.Ordinal.index(op)]).ops
+priv fn plan_op_pos(g: bloody.cfg.Cfg, mode: ModeResult, op: bloody.cfg.OpId) -> u64 {
+    let ops = g.block_view(mode.rpo.op_block[bloody.Ordinal.index(op)]).ops
     for i in 0..ops.len() { if ops[i] == op { return i } }
     ops.len()
 }
@@ -642,60 +642,60 @@ priv fn plan_op_pos(g: blood.cfg.Cfg, mode: ModeResult, op: blood.cfg.OpId) -> u
 /// (`lower_payload`) onto a `Term.Fallible` successor block, extracting `dst` or `c.error` from
 /// the lowered `Result` temp `w` (`>= source.temps.rows.len()`). `write_place_needs_stage` is
 /// `false` for `[Step.VariantField]`, so it never stages or touches any slot.
-priv fn plan_is_fallible_unwrap(source: blood.cfg.Cfg, g: blood.cfg.Cfg, op: blood.cfg.OpId) -> bool {
-    let oi = blood.Ordinal.index(op)
+priv fn plan_is_fallible_unwrap(source: bloody.cfg.Cfg, g: bloody.cfg.Cfg, op: bloody.cfg.OpId) -> bool {
+    let oi = bloody.Ordinal.index(op)
     if oi < source.ops.rows.len() || oi >= g.ops.rows.len() { return false }
-    let blood.cfg.Op.Read { site, .. } = g.ops.rows[oi] else { return false }
-    let si = blood.Ordinal.index(site)
+    let bloody.cfg.Op.Read { site, .. } = g.ops.rows[oi] else { return false }
+    let si = bloody.Ordinal.index(site)
     if si >= g.uses.rows.len() { return false }
-    let pi = blood.Ordinal.index(g.uses.rows[si].place)
+    let pi = bloody.Ordinal.index(g.uses.rows[si].place)
     if pi >= g.places.rows.len() { return false }
-    g.places.rows[pi].root is blood.cfg.Root.Temp { temp }
-        && blood.Ordinal.index(temp) >= source.temps.rows.len()
+    g.places.rows[pi].root is bloody.cfg.Root.Temp { temp }
+        && bloody.Ordinal.index(temp) >= source.temps.rows.len()
         && g.places.rows[pi].steps.len() == 1
-        && g.places.rows[pi].steps[0] is blood.cfg.Step.VariantField
+        && g.places.rows[pi].steps[0] is bloody.cfg.Step.VariantField
 }
 
 /// Advances past leading `lower_payload` unwrap reads on `block`, returning
 /// `AfterOp { op: ops[k - 1] }` when at least one was skipped, else `BlockEntry { block }`.
-priv fn plan_entry_after_unwrap(source: blood.cfg.Cfg, g: blood.cfg.Cfg, block: blood.cfg.BlockId) -> blood.cfg.Point {
-    let bi = blood.Ordinal.index(block)
-    if bi >= g.blocks.rows.len() { return blood.cfg.Point.BlockEntry { block } }
+priv fn plan_entry_after_unwrap(source: bloody.cfg.Cfg, g: bloody.cfg.Cfg, block: bloody.cfg.BlockId) -> bloody.cfg.Point {
+    let bi = bloody.Ordinal.index(block)
+    if bi >= g.blocks.rows.len() { return bloody.cfg.Point.BlockEntry { block } }
     let ops = g.blocks.rows[bi].ops
     let k: u64 = 0
     while k < ops.len() && plan_is_fallible_unwrap(source, g, ops[k]) { k += 1 }
-    if k > 0 { blood.cfg.Point.AfterOp { op: ops[k - 1] } } else { blood.cfg.Point.BlockEntry { block } }
+    if k > 0 { bloody.cfg.Point.AfterOp { op: ops[k - 1] } } else { bloody.cfg.Point.BlockEntry { block } }
 }
 
 @inline
-priv fn is_empty_unreachable(blk: blood.cfg.Block) -> bool { blk.ops.len() == 0 && blk.term is blood.cfg.Term.Unreachable }
+priv fn is_empty_unreachable(blk: bloody.cfg.Block) -> bool { blk.ops.len() == 0 && blk.term is bloody.cfg.Term.Unreachable }
 
 /// The lowered shape of a `Term.Fallible` with an `interrupt` edge: the call block ends in
 /// `InterruptTake` plus `Branch { yes: irq_bb, no: dispatch_bb }`, where `dispatch_bb` switches
 /// the lifted `Result` temp onto the `ok` and `catch` arms. Returns
 /// `(call_block, irq_bb, dispatch_bb, cond)` when `op` lowered to that call, else `.None`.
-priv fn fallible_interrupt_branch(source: blood.cfg.Cfg, g: blood.cfg.Cfg, ix: PlanOrder, op: blood.cfg.OpId) -> Option<(u64, blood.cfg.BlockId, blood.cfg.BlockId, blood.cfg.TempId)> {
-    let oi = blood.Ordinal.index(op)
+priv fn fallible_interrupt_branch(source: bloody.cfg.Cfg, g: bloody.cfg.Cfg, ix: PlanOrder, op: bloody.cfg.OpId) -> Option<(u64, bloody.cfg.BlockId, bloody.cfg.BlockId, bloody.cfg.TempId)> {
+    let oi = bloody.Ordinal.index(op)
     if oi >= source.ops.rows.len() || oi >= g.ops.rows.len() || oi >= ix.op_block.len() || oi >= ix.op_pos.len() { return .None }
-    if !(source.ops.rows[oi] is blood.cfg.Op.Call) { return .None }
-    let blood.cfg.Op.Call { dst, .. } = g.ops.rows[oi] else { return .None }
-    if blood.Ordinal.index(dst) < source.temps.rows.len() { return .None }
+    if !(source.ops.rows[oi] is bloody.cfg.Op.Call) { return .None }
+    let bloody.cfg.Op.Call { dst, .. } = g.ops.rows[oi] else { return .None }
+    if bloody.Ordinal.index(dst) < source.temps.rows.len() { return .None }
     let .Some(bi) = ix.op_block[oi] else { return .None }
     let pos = ix.op_pos[oi]
     let ops = g.blocks.rows[bi].ops
     if pos + 2 != ops.len() { return .None }
     let irq_op = ops[pos + 1]
-    let i_oi = blood.Ordinal.index(irq_op)
+    let i_oi = bloody.Ordinal.index(irq_op)
     if i_oi < source.ops.rows.len() || i_oi >= g.ops.rows.len() { return .None }
-    let blood.cfg.Op.Intrinsic { dst: cond, row, .. } = g.ops.rows[i_oi] else { return .None }
-    if !(row is blood.intrinsics.IntrinsicId.InterruptTake) { return .None }
-    if blood.Ordinal.index(cond) < source.temps.rows.len() { return .None }
-    let blood.cfg.Term.Branch { cond: bcond, yes: irq_bb, no: dispatch_bb } = g.blocks.rows[bi].term else { return .None }
+    let bloody.cfg.Op.Intrinsic { dst: cond, row, .. } = g.ops.rows[i_oi] else { return .None }
+    if !(row is bloody.intrinsics.IntrinsicId.InterruptTake) { return .None }
+    if bloody.Ordinal.index(cond) < source.temps.rows.len() { return .None }
+    let bloody.cfg.Term.Branch { cond: bcond, yes: irq_bb, no: dispatch_bb } = g.blocks.rows[bi].term else { return .None }
     if bcond != cond { return .None }
-    let di = blood.Ordinal.index(dispatch_bb)
+    let di = bloody.Ordinal.index(dispatch_bb)
     if di < source.blocks.rows.len() || di >= g.blocks.rows.len() { return .None }
     if g.blocks.rows[di].ops.len() != 0 { return .None }
-    let blood.cfg.Term.Switch { on, .. } = g.blocks.rows[di].term else { return .None }
+    let bloody.cfg.Term.Switch { on, .. } = g.blocks.rows[di].term else { return .None }
     if on != dst { return .None }
     .Some((bi, irq_bb, dispatch_bb, cond))
 }
@@ -710,50 +710,50 @@ priv fn fallible_interrupt_branch(source: blood.cfg.Cfg, g: blood.cfg.Cfg, ix: P
 /// runs (`verify_bir_own` does not narrow `rloans` by variant on `Switch`, so dropping an
 /// `Ok`-variant lender before the `Err` payload unwrap trips `LenderKilled`). Returns `.None`
 /// when no live target starts with a `lower_payload` unwrap.
-priv fn plan_split_call_exits(source: blood.cfg.Cfg, g: blood.cfg.Cfg, ix: PlanOrder, op: blood.cfg.OpId) -> Option<Vec<blood.cfg.Point>> {
-    let oi = blood.Ordinal.index(op)
+priv fn plan_split_call_exits(source: bloody.cfg.Cfg, g: bloody.cfg.Cfg, ix: PlanOrder, op: bloody.cfg.OpId) -> Option<Vec<bloody.cfg.Point>> {
+    let oi = bloody.Ordinal.index(op)
     if oi >= source.ops.rows.len() || oi >= g.ops.rows.len() || oi >= ix.op_block.len() || oi >= ix.op_pos.len() { return .None }
-    if !(source.ops.rows[oi] is blood.cfg.Op.Call) { return .None }
-    let blood.cfg.Op.Call { dst, .. } = g.ops.rows[oi] else { return .None }
-    if blood.Ordinal.index(dst) < source.temps.rows.len() { return .None }
+    if !(source.ops.rows[oi] is bloody.cfg.Op.Call) { return .None }
+    let bloody.cfg.Op.Call { dst, .. } = g.ops.rows[oi] else { return .None }
+    if bloody.Ordinal.index(dst) < source.temps.rows.len() { return .None }
     let .Some(bi) = ix.op_block[oi] else { return .None }
     let pos = ix.op_pos[oi]
     let sw_bi: u64 = 0
-    let irq_opt: Option<blood.cfg.BlockId> = Option.None
+    let irq_opt: Option<bloody.cfg.BlockId> = Option.None
     if fallible_interrupt_branch(source, g, ix, op) is .Some((_, irq_bb, dispatch_bb, _)) {
-        sw_bi = blood.Ordinal.index(dispatch_bb)
+        sw_bi = bloody.Ordinal.index(dispatch_bb)
         irq_opt = Option.Some(irq_bb)
     } else {
         let ops = g.blocks.rows[bi].ops
         if pos + 1 != ops.len() { return .None }
-        let blood.cfg.Term.Switch { on, .. } = g.blocks.rows[bi].term else { return .None }
+        let bloody.cfg.Term.Switch { on, .. } = g.blocks.rows[bi].term else { return .None }
         if on != dst { return .None }
         sw_bi = bi
     }
-    let blood.cfg.Term.Switch { arms, default, .. } = g.blocks.rows[sw_bi].term else { return .None }
-    let exits: Vec<blood.cfg.Point> = []
+    let bloody.cfg.Term.Switch { arms, default, .. } = g.blocks.rows[sw_bi].term else { return .None }
+    let exits: Vec<bloody.cfg.Point> = []
     let has_unwrap = false
     for ai in 0..arms.len() {
         let to = arms[ai].to
-        let ti = blood.Ordinal.index(to)
+        let ti = bloody.Ordinal.index(to)
         if ti >= g.blocks.rows.len() || is_empty_unreachable(g.blocks.rows[ti]) { continue }
         let pt = plan_entry_after_unwrap(source, g, to)
-        if pt is blood.cfg.Point.AfterOp { has_unwrap = true }
+        if pt is bloody.cfg.Point.AfterOp { has_unwrap = true }
         if !exits.contains(pt) { exits.push(pt) }
     }
     if default is .Some(def_bb) {
-        let ti = blood.Ordinal.index(def_bb)
+        let ti = bloody.Ordinal.index(def_bb)
         if ti < g.blocks.rows.len() && !is_empty_unreachable(g.blocks.rows[ti]) {
             let pt = plan_entry_after_unwrap(source, g, def_bb)
-            if pt is blood.cfg.Point.AfterOp { has_unwrap = true }
+            if pt is bloody.cfg.Point.AfterOp { has_unwrap = true }
             if !exits.contains(pt) { exits.push(pt) }
         }
     }
     if !has_unwrap { return .None }
     if irq_opt is .Some(irq_bb) {
-        let ii = blood.Ordinal.index(irq_bb)
+        let ii = bloody.Ordinal.index(irq_bb)
         if ii < g.blocks.rows.len() && !is_empty_unreachable(g.blocks.rows[ii]) {
-            let pt = blood.cfg.Point.BlockEntry { block: irq_bb }
+            let pt = bloody.cfg.Point.BlockEntry { block: irq_bb }
             if !exits.contains(pt) { exits.push(pt) }
         }
     }
@@ -762,28 +762,28 @@ priv fn plan_split_call_exits(source: blood.cfg.Cfg, g: blood.cfg.Cfg, ix: PlanO
 
 /// Whether the `Term.Switch` at `sw_bi` has any live arm or default target whose
 /// `plan_entry_after_unwrap` point is `AfterOp` (a prepended `lower_payload` unwrap).
-priv fn plan_switch_has_unwrap(source: blood.cfg.Cfg, g: blood.cfg.Cfg, sw_bi: u64) -> bool {
+priv fn plan_switch_has_unwrap(source: bloody.cfg.Cfg, g: bloody.cfg.Cfg, sw_bi: u64) -> bool {
     if sw_bi >= g.blocks.rows.len() { return false }
-    let blood.cfg.Term.Switch { arms, default, .. } = g.blocks.rows[sw_bi].term else { return false }
+    let bloody.cfg.Term.Switch { arms, default, .. } = g.blocks.rows[sw_bi].term else { return false }
     for ai in 0..arms.len() {
         let to = arms[ai].to
-        let ti = blood.Ordinal.index(to)
+        let ti = bloody.Ordinal.index(to)
         if ti >= g.blocks.rows.len() || is_empty_unreachable(g.blocks.rows[ti]) { continue }
-        if plan_entry_after_unwrap(source, g, to) is blood.cfg.Point.AfterOp { return true }
+        if plan_entry_after_unwrap(source, g, to) is bloody.cfg.Point.AfterOp { return true }
     }
     if default is .Some(def_bb) {
-        let ti = blood.Ordinal.index(def_bb)
+        let ti = bloody.Ordinal.index(def_bb)
         if ti < g.blocks.rows.len() && !is_empty_unreachable(g.blocks.rows[ti]) {
-            if plan_entry_after_unwrap(source, g, def_bb) is blood.cfg.Point.AfterOp { return true }
+            if plan_entry_after_unwrap(source, g, def_bb) is bloody.cfg.Point.AfterOp { return true }
         }
     }
     false
 }
 
-priv fn plan_split_irq_edge(source: blood.cfg.Cfg, ix: PlanOrder, mut g: blood.cfg.Cfg, mut preds: Vec<u32>, has_preds: bool, op: blood.cfg.OpId) -> bool fails { blood.Unsupported } {
+priv fn plan_split_irq_edge(source: bloody.cfg.Cfg, ix: PlanOrder, mut g: bloody.cfg.Cfg, mut preds: Vec<u32>, has_preds: bool, op: bloody.cfg.OpId) -> bool fails { bloody.Unsupported } {
     let .Some((bi, irq_bb, dispatch_bb, cond)) = fallible_interrupt_branch(source, g, ix, op) else { return has_preds }
-    if !plan_switch_has_unwrap(source, g, blood.Ordinal.index(dispatch_bb)) { return has_preds }
-    let ii = blood.Ordinal.index(irq_bb)
+    if !plan_switch_has_unwrap(source, g, bloody.Ordinal.index(dispatch_bb)) { return has_preds }
+    let ii = bloody.Ordinal.index(irq_bb)
     if ii >= g.blocks.rows.len() || is_empty_unreachable(g.blocks.rows[ii]) { return has_preds }
     let ready = has_preds
     if !ready {
@@ -793,25 +793,25 @@ priv fn plan_split_irq_edge(source: blood.cfg.Cfg, ix: PlanOrder, mut g: blood.c
     if ii < preds.len() && preds[ii] > 1u32 {
         let blk = g.blocks.rows[bi].clone()
         let edges = blk.edge_args.clone()
-        let yes_args: Vec<blood.cfg.EdgeArgs> = []
-        let kept_args: Vec<blood.cfg.EdgeArgs> = []
+        let yes_args: Vec<bloody.cfg.EdgeArgs> = []
+        let kept_args: Vec<bloody.cfg.EdgeArgs> = []
         if edges.len() > 0 {
             for ei in 0..edges.len() {
-                if edges[ei].edge == 0u32 { yes_args.push(blood.cfg.EdgeArgs { edge: 0u32, args: edges[ei].args.clone() }) }
+                if edges[ei].edge == 0u32 { yes_args.push(bloody.cfg.EdgeArgs { edge: 0u32, args: edges[ei].args.clone() }) }
                 else { kept_args.push(edges[ei].clone()) }
             }
         }
-        let bridge: blood.cfg.BlockId = blood.Ordinal.of(g.blocks.rows.len())
-        g.blocks.append(blood.cfg.Block { ops: [], term: blood.cfg.Term.Goto { to: irq_bb }, loop_head: Option<u32>.None, term_span: blk.term_span, params: [], edge_args: yes_args })
-        let updated = blood.cfg.Block {
+        let bridge: bloody.cfg.BlockId = bloody.Ordinal.of(g.blocks.rows.len())
+        g.blocks.append(bloody.cfg.Block { ops: [], term: bloody.cfg.Term.Goto { to: irq_bb }, loop_head: Option<u32>.None, term_span: blk.term_span, params: [], edge_args: yes_args })
+        let updated = bloody.cfg.Block {
             ops: blk.ops.clone(),
-            term: blood.cfg.Term.Branch { cond, yes: bridge, no: dispatch_bb },
+            term: bloody.cfg.Term.Branch { cond, yes: bridge, no: dispatch_bb },
             loop_head: blk.loop_head,
             term_span: blk.term_span,
             params: blk.params.clone(),
             edge_args: kept_args,
         }
-        try { blood.put(mut g.blocks, blood.Ordinal.of<blood.cfg.BlockId>(bi), updated)? } catch { NotFound {} => fail blood.cfg.cfg_malformed() }
+        try { bloody.put(mut g.blocks, bloody.Ordinal.of<bloody.cfg.BlockId>(bi), updated)? } catch { NotFound {} => fail bloody.cfg.cfg_malformed() }
         preds.push(1u32)
     }
     ready
@@ -820,27 +820,27 @@ priv fn plan_split_irq_edge(source: blood.cfg.Cfg, ix: PlanOrder, mut g: blood.c
 /// Splits a shared `irq_bb` target of a lowered `Term.Fallible.interrupt` `Branch` edge into a
 /// fresh bridge block so a fanned-out drop at `BlockEntry { block: irq_bb }` runs only on the
 /// call path, not on paths that already moved or dropped the value before reaching `irq_bb`.
-priv fn plan_split_fallible_irq_edges(source: blood.cfg.Cfg, facts: blood.Facts, live: LiveResult, tails: Vec<blood.cfg.BlockId>, ix: PlanOrder, mut g: blood.cfg.Cfg) fails { blood.Unsupported } {
+priv fn plan_split_fallible_irq_edges(source: bloody.cfg.Cfg, facts: bloody.Facts, live: LiveResult, tails: Vec<bloody.cfg.BlockId>, ix: PlanOrder, mut g: bloody.cfg.Cfg) fails { bloody.Unsupported } {
     let preds: Vec<u32> = []
     let has_preds = false
     for li in 0..facts.loans.rows.len() {
         for ei in 0..facts.loans.rows[li].ends.len() {
             let mapped = plan_point_tail(facts.loans.rows[li].ends[ei], tails)
-            if mapped is blood.cfg.Point.AfterOp { op } {
+            if mapped is bloody.cfg.Point.AfterOp { op } {
                 has_preds = plan_split_irq_edge(source, ix, mut g, mut preds, has_preds, op)?
             }
         }
     }
     for di in 0..facts.drops.len() {
         let mapped = plan_point_tail(facts.drops[di].at, tails)
-        if mapped is blood.cfg.Point.AfterOp { op } {
+        if mapped is bloody.cfg.Point.AfterOp { op } {
             has_preds = plan_split_irq_edge(source, ix, mut g, mut preds, has_preds, op)?
         }
     }
     for si in 0..live.shell_ends.len() {
         let (_, end) = live.shell_ends[si]
         let mapped = plan_point_tail(end, tails)
-        if mapped is blood.cfg.Point.AfterOp { op } {
+        if mapped is bloody.cfg.Point.AfterOp { op } {
             has_preds = plan_split_irq_edge(source, ix, mut g, mut preds, has_preds, op)?
         }
     }
@@ -852,23 +852,23 @@ priv struct PlanActionCtx {
     priv mode: view ModeResult
     priv flow: view FlowResult
     priv live: view LiveResult
-    priv facts: view blood.Facts
-    priv tails: view Vec<blood.cfg.BlockId>
-    priv transferred: view Map<blood.cfg.Point, Vec<blood.cfg.PlaceId>>
+    priv facts: view bloody.Facts
+    priv tails: view Vec<bloody.cfg.BlockId>
+    priv transferred: view Map<bloody.cfg.Point, Vec<bloody.cfg.PlaceId>>
 }
 
-priv fn plan_push_action_drop(source: blood.cfg.Cfg, g: blood.cfg.Cfg, ctx: PlanActionCtx, drop: blood.cfg.OwnerDrop, dpi: u64, slot: u64, slen: u64, at: blood.cfg.Point, mut out: PlanActs, mut unknown: Vec<Option<(u64, bool)>>, mut own_of: Vec<u32>, mut own_of_ready: bool) {
-    out.drops.push(blood.cfg.Drop { slot: slot.to_u32(), steps: if slen == 0 { [] } else { g.places.rows[dpi].steps.clone() }, at, kind: blood.cfg.DropKind.Value })
+priv fn plan_push_action_drop(source: bloody.cfg.Cfg, g: bloody.cfg.Cfg, ctx: PlanActionCtx, drop: bloody.cfg.OwnerDrop, dpi: u64, slot: u64, slen: u64, at: bloody.cfg.Point, mut out: PlanActs, mut unknown: Vec<Option<(u64, bool)>>, mut own_of: Vec<u32>, mut own_of_ready: bool) {
+    out.drops.push(bloody.cfg.Drop { slot: slot.to_u32(), steps: if slen == 0 { [] } else { g.places.rows[dpi].steps.clone() }, at, kind: bloody.cfg.DropKind.Value })
     if slen == 0 {
         unknown.push(Option<(u64, bool)>.None)
     } else {
         if !own_of_ready { own_of = plan_place_paths(source, ctx.domains); own_of_ready = true }
-        let own_opt: Option<OwnPathId> = if dpi < own_of.len() && own_of[dpi] != std.u32.MAX { Option.Some(blood.Ordinal.of(own_of[dpi].to_u64())) } else { Option.None }
+        let own_opt: Option<OwnPathId> = if dpi < own_of.len() && own_of[dpi] != std.u32.MAX { Option.Some(bloody.Ordinal.of(own_of[dpi].to_u64())) } else { Option.None }
         unknown.push(plan_drop_unknown(source, ctx.domains, ctx.mode, ctx.flow, ctx.live, own_opt, slen, drop.at))
     }
 }
 
-priv fn plan_actions(g: blood.cfg.Cfg, source: blood.cfg.Cfg, env: blood.cfg.WriteEnv, ctx: PlanActionCtx, ix: PlanOrder, s2_lenders: Vec<bool>) -> PlanActs {
+priv fn plan_actions(g: bloody.cfg.Cfg, source: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, ctx: PlanActionCtx, ix: PlanOrder, s2_lenders: Vec<bool>) -> PlanActs {
     let out = PlanActs { drops: [], restores: [] }
     let ns = env.header.slots.len()
     let own_of: Vec<u32> = []
@@ -876,7 +876,7 @@ priv fn plan_actions(g: blood.cfg.Cfg, source: blood.cfg.Cfg, env: blood.cfg.Wri
     let unknown: Vec<Option<(u64, bool)>> = []
     let captured: Vec<bool> = []
     for oi in 0..g.ops.rows.len() {
-        let blood.cfg.Op.Closure { captures, .. } = g.ops.rows[oi] else { continue }
+        let bloody.cfg.Op.Closure { captures, .. } = g.ops.rows[oi] else { continue }
         compiler.ensure_vec(mut captured, ns, false)
         for ci in 0..captures.len() {
             if plan_place_slot(g, env, g.use_site(captures[ci]).place) is .Some(value) && value < ns { captured[value] = true }
@@ -886,13 +886,13 @@ priv fn plan_actions(g: blood.cfg.Cfg, source: blood.cfg.Cfg, env: blood.cfg.Wri
     for di in 0..ctx.facts.drops.len() {
         let drop = ctx.facts.drops[di]
         if has_trans && plan_transferred(g, ctx.transferred, drop) { continue }
-        let dpi = blood.Ordinal.index(drop.place)
+        let dpi = bloody.Ordinal.index(drop.place)
         let .Some(slot) = plan_root_slot_fast(env, g.places.rows[dpi].root) else { continue }
         let slen = g.places.rows[dpi].steps.len()
         if slot >= ns { continue }
         let mapped = plan_point_tail(drop.at, ctx.tails)
-        let split: Option<Vec<blood.cfg.Point>> = match mapped {
-            blood.cfg.Point.AfterOp { op } => plan_split_call_exits(source, g, ix, op)
+        let split: Option<Vec<bloody.cfg.Point>> = match mapped {
+            bloody.cfg.Point.AfterOp { op } => plan_split_call_exits(source, g, ix, op)
             _ => Option.None
         }
         if split is .Some(exits) {
@@ -903,7 +903,7 @@ priv fn plan_actions(g: blood.cfg.Cfg, source: blood.cfg.Cfg, env: blood.cfg.Wri
             }
         } else {
             let at = match mapped {
-                blood.cfg.Point.BlockEntry { block } => plan_entry_after_unwrap(source, g, block)
+                bloody.cfg.Point.BlockEntry { block } => plan_entry_after_unwrap(source, g, block)
                 _ => mapped
             }
             if plan_store_overwrites(g, env, ix, captured, slot, g.places.rows[dpi].steps, at) { continue }
@@ -914,24 +914,24 @@ priv fn plan_actions(g: blood.cfg.Cfg, source: blood.cfg.Cfg, env: blood.cfg.Wri
     // the slot spent, and `plan_drops_at` runs it where the slot's type owns no storage.
     for si in 0..ctx.live.shell_ends.len() {
         let (local, end) = ctx.live.shell_ends[si]
-        let slot = blood.Ordinal.index(local)
+        let slot = bloody.Ordinal.index(local)
         if slot >= ns { continue }
         let mapped = plan_point_tail(end, ctx.tails)
-        let split: Option<Vec<blood.cfg.Point>> = match mapped {
-            blood.cfg.Point.AfterOp { op } => plan_split_call_exits(source, g, ix, op)
+        let split: Option<Vec<bloody.cfg.Point>> = match mapped {
+            bloody.cfg.Point.AfterOp { op } => plan_split_call_exits(source, g, ix, op)
             _ => Option.None
         }
         if split is .Some(exits) {
             for ei in 0..exits.len() {
-                out.drops.push(blood.cfg.Drop { slot: slot.to_u32(), steps: [], at: exits[ei], kind: blood.cfg.DropKind.Shell })
+                out.drops.push(bloody.cfg.Drop { slot: slot.to_u32(), steps: [], at: exits[ei], kind: bloody.cfg.DropKind.Shell })
                 unknown.push(Option<(u64, bool)>.None)
             }
         } else {
             let at = match mapped {
-                blood.cfg.Point.BlockEntry { block } => plan_entry_after_unwrap(source, g, block)
+                bloody.cfg.Point.BlockEntry { block } => plan_entry_after_unwrap(source, g, block)
                 _ => mapped
             }
-            out.drops.push(blood.cfg.Drop { slot: slot.to_u32(), steps: [], at, kind: blood.cfg.DropKind.Shell })
+            out.drops.push(bloody.cfg.Drop { slot: slot.to_u32(), steps: [], at, kind: bloody.cfg.DropKind.Shell })
             unknown.push(Option<(u64, bool)>.None)
         }
     }
@@ -942,17 +942,17 @@ priv fn plan_actions(g: blood.cfg.Cfg, source: blood.cfg.Cfg, env: blood.cfg.Wri
     if s2_lenders.any(|b| b) {
         for oi in 0..g.ops.rows.len() {
             if oi >= ix.op_block.len() || ix.op_block[oi] is .None { continue }
-            let blood.cfg.Op.ScopeEnd { locals } = g.ops.rows[oi] else { continue }
-            let id: blood.cfg.OpId = blood.Ordinal.of(oi)
-            let at = blood.cfg.Point.BeforeOp { op: id }
+            let bloody.cfg.Op.ScopeEnd { locals } = g.ops.rows[oi] else { continue }
+            let id: bloody.cfg.OpId = bloody.Ordinal.of(oi)
+            let at = bloody.cfg.Point.BeforeOp { op: id }
             let seen_slots: Vec<u32> = []
             for local in locals {
-                let slot = blood.Ordinal.index(local)
+                let slot = bloody.Ordinal.index(local)
                 if slot >= ns || slot >= s2_lenders.len() || !s2_lenders[slot] { continue }
                 let s32 = slot.to_u32()
                 if seen_slots.contains(s32) { continue }
                 seen_slots.push(s32)
-                out.drops.push(blood.cfg.Drop { slot: s32, steps: [], at, kind: blood.cfg.DropKind.ScopeEnd })
+                out.drops.push(bloody.cfg.Drop { slot: s32, steps: [], at, kind: bloody.cfg.DropKind.ScopeEnd })
                 unknown.push(Option<(u64, bool)>.None)
             }
         }
@@ -971,7 +971,7 @@ priv fn plan_actions(g: blood.cfg.Cfg, source: blood.cfg.Cfg, env: blood.cfg.Wri
             if mode_is_exit_term(source.blocks.rows[bi].term) {
                 let stack = ctx.mode.term_arena_stack[bi]
                 for rev in 0..stack.len() {
-                    out.restores.push(blood.cfg.ArenaRestore { arena: stack[stack.len() - rev - 1], at: blood.cfg.Point.BeforeTerm { block: ctx.tails[bi] } })
+                    out.restores.push(bloody.cfg.ArenaRestore { arena: stack[stack.len() - rev - 1], at: bloody.cfg.Point.BeforeTerm { block: ctx.tails[bi] } })
                 }
             }
         }

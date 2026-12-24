@@ -1,19 +1,19 @@
 /// Entry-unit (`entry.ll`) emission for standalone programs (infallible and fallible
 /// `main`) and test batches through `compiler.EntryIrSpec`.
-namespace blood.emit;
+namespace bloody.emit;
 
 @derive(Copy)
 priv enum StubKind { Bare, CallerSite }
 
 /// The stub module an entry lays its calls out from. A unit's row is keyed by its unit id and
 /// names its symbol; a nominal's row is keyed by the layout the direct units carry and names
-/// its structural layout once the module is complete (`blood.link.stamp_layout_refs`).
+/// its structural layout once the module is complete (`bloody.link.stamp_layout_refs`).
 priv struct EntryShimState {
     module: compiler.BirModule
-    unit_rows: Map<blood.link.UnitId, u32>
-    layout_rows: Map<blood.link.LayoutId, u32>
+    unit_rows: Map<bloody.link.UnitId, u32>
+    layout_rows: Map<bloody.link.LayoutId, u32>
     type_index: compiler.TableIndex
-    nom_done: Set<blood.link.LayoutId>
+    nom_done: Set<bloody.link.LayoutId>
 }
 
 priv fn entry_shim_new() -> EntryShimState {
@@ -21,12 +21,12 @@ priv fn entry_shim_new() -> EntryShimState {
 }
 
 /// A unit's row, named by its symbol, or a local symbol by row for a unit without one.
-priv fn entry_unit_row(mut st: EntryShimState, id: blood.link.UnitId) -> u32 {
+priv fn entry_unit_row(mut st: EntryShimState, id: bloody.link.UnitId) -> u32 {
     st.unit_rows.get(id) ?? {
         let row = st.module.refs.len().to_u32()
         st.module.refs.push(match id {
-            blood.link.UnitId.Symbol { sym } => compiler.BirRef.Callee { sym }
-            blood.link.UnitId.Content => blood.link.local_symbol_ref("entry.unit", row)
+            bloody.link.UnitId.Symbol { sym } => compiler.BirRef.Callee { sym }
+            bloody.link.UnitId.Content => bloody.link.local_symbol_ref("entry.unit", row)
         })
         st.unit_rows.insert(id, row)
         row
@@ -35,7 +35,7 @@ priv fn entry_unit_row(mut st: EntryShimState, id: blood.link.UnitId) -> u32 {
 
 /// A nominal's row, keyed by the direct units' lookup id and named by a row stand-in layout
 /// until `stamp_layout_refs` assigns its structural one.
-priv fn entry_layout_row(mut st: EntryShimState, lh: blood.link.LayoutId) -> u32 {
+priv fn entry_layout_row(mut st: EntryShimState, lh: bloody.link.LayoutId) -> u32 {
     st.layout_rows.get(lh) ?? {
         let row = st.module.refs.len().to_u32()
         st.module.refs.push(compiler.BirRef.Layout { id: compiler.layout_hash_str("entry.layout.$row") })
@@ -47,13 +47,13 @@ priv fn entry_layout_row(mut st: EntryShimState, lh: blood.link.LayoutId) -> u32
 /// The finished stub module, its nominal rows named by their structural layouts.
 priv fn entry_shim_module(st: EntryShimState) -> compiler.BirModule fails { EmitFault } {
     let m = st.module.clone()
-    try { blood.link.stamp_layout_refs(mut m)? } catch { compiler.BodyGap { reason } => fail EmitFault.BodyGap { item: "entry", reason } }
+    try { bloody.link.stamp_layout_refs(mut m)? } catch { compiler.BodyGap { reason } => fail EmitFault.BodyGap { item: "entry", reason } }
     m
 }
 
 priv struct TyInternSrc {
     types: Vec<compiler.BirTypeNode>
-    defs: Vec<blood.link.LayoutId>
+    defs: Vec<bloody.link.LayoutId>
 }
 
 priv struct EntryEmitInput {
@@ -63,7 +63,7 @@ priv struct EntryEmitInput {
     flags: EmitFlags
     rt_table: Vec<compiler.UnitRtDecl>
     cfg: EmitConfig
-    nominal_labels: Map<blood.link.LayoutId, str> = Map.new()
+    nominal_labels: Map<bloody.link.LayoutId, str> = Map.new()
     /// Whether this bundle requires Objective-C unwind support (`emit_sigs_bind_objc` or
     /// `EmitFlags.unit_binds_objc`), computed during shard scanning.
     priv apple_objc: bool = false
@@ -83,18 +83,18 @@ priv fn emit_stub_fn(def: u32, params: Vec<compiler.BirParam>, return_type: u32,
     } }
 }
 
-priv fn emit_intern_nominal(lh: blood.link.LayoutId, nominals: Map<blood.link.LayoutId, blood.link.NominalLayout>, mut st: EntryShimState) -> u32 fails { EmitFault } {
+priv fn emit_intern_nominal(lh: bloody.link.LayoutId, nominals: Map<bloody.link.LayoutId, bloody.link.NominalLayout>, mut st: EntryShimState) -> u32 fails { EmitFault } {
     let def_id = entry_layout_row(mut st, lh)
     if !st.nom_done.insert(lh) { return def_id }
     let nom = nominals.lookup(lh) ?? fail EmitFault.BodyGap { item: "entry", reason: "missing nominal layout during entry shim" }
     match nom {
-        blood.link.NominalLayout.Struct { fields, field_ranges, types, defs, repr, align, linear, interior_mut, copy } => {
+        bloody.link.NominalLayout.Struct { fields, field_ranges, types, defs, repr, align, linear, interior_mut, copy } => {
             let src = TyInternSrc { types, defs }
             let fs: Vec<compiler.BirField> = [compiler.BirField { name: f.name.clone(), ty: emit_intern_ty(src, nominals, f.ty, mut st)?, align: f.align, private: f.private } for f in fields]
             st.module.structs.push(compiler.BirStructDef { def: def_id, fields: fs, field_ranges: field_ranges.clone(), repr, align, linear, interior_mut, copy })
             st.module.struct_order.push(def_id)
         }
-        blood.link.NominalLayout.Enum { variants, group, types, defs, repr, align, linear, copy } => {
+        bloody.link.NominalLayout.Enum { variants, group, types, defs, repr, align, linear, copy } => {
             let g_ids: Vec<u32> = [emit_intern_nominal(gd, nominals, mut st)? for gd in group]
             let src = TyInternSrc { types, defs }
             let vs: Vec<compiler.BirVariantDef> = []
@@ -109,7 +109,7 @@ priv fn emit_intern_nominal(lh: blood.link.LayoutId, nominals: Map<blood.link.La
     def_id
 }
 
-priv fn emit_intern_ty(src: TyInternSrc, nominals: Map<blood.link.LayoutId, blood.link.NominalLayout>, ty: u32, mut st: EntryShimState) -> u32 fails { EmitFault } {
+priv fn emit_intern_ty(src: TyInternSrc, nominals: Map<bloody.link.LayoutId, bloody.link.NominalLayout>, ty: u32, mut st: EntryShimState) -> u32 fails { EmitFault } {
     let node: compiler.BirTypeNode = match src.types[ty.to_u64()] {
         compiler.BirTypeNode.Struct { def } => compiler.BirTypeNode.Struct { def: emit_intern_nominal(src.defs[def.to_u64()], nominals, mut st)? }
         compiler.BirTypeNode.Enum { def } => compiler.BirTypeNode.Enum { def: emit_intern_nominal(src.defs[def.to_u64()], nominals, mut st)? }
@@ -124,10 +124,10 @@ priv fn emit_intern_ty(src: TyInternSrc, nominals: Map<blood.link.LayoutId, bloo
         compiler.BirTypeNode.Closure { params, ret, forwards_fails } => compiler.BirTypeNode.Closure { params: [compiler.BirFnParam { ty: self(src, nominals, p.ty, mut st)?, convention: p.convention } for p in params], ret: self(src, nominals, ret, mut st)?, forwards_fails }
         other => other.clone()
     }
-    blood.link.intern_node_indexed(node, mut st.module.types, mut st.type_index)
+    bloody.link.intern_node_indexed(node, mut st.module.types, mut st.type_index)
 }
 
-priv fn emit_entry_stub(def_id: u32, rc: ResolvedCallee, nominals: Map<blood.link.LayoutId, blood.link.NominalLayout>, mut st: EntryShimState) -> compiler.BirFunctionEntry fails { EmitFault } {
+priv fn emit_entry_stub(def_id: u32, rc: ResolvedCallee, nominals: Map<bloody.link.LayoutId, bloody.link.NominalLayout>, mut st: EntryShimState) -> compiler.BirFunctionEntry fails { EmitFault } {
     let fails_opt: Option<compiler.BirEnumDef> = match rc.failure {
         Option.None => Option.None
         Option.Some(fs) => {
@@ -143,7 +143,7 @@ priv fn emit_entry_stub(def_id: u32, rc: ResolvedCallee, nominals: Map<blood.lin
     }
     let asrc = TyInternSrc { types: rc.abi.types.clone(), defs: rc.abi.defs.clone() }
     let ret_ty: u32 = match fails_opt {
-        Option.Some(edef) => blood.link.intern_node_indexed(compiler.BirTypeNode.Enum { def: edef.def }, mut st.module.types, mut st.type_index)
+        Option.Some(edef) => bloody.link.intern_node_indexed(compiler.BirTypeNode.Enum { def: edef.def }, mut st.module.types, mut st.type_index)
         Option.None => emit_intern_ty(asrc, nominals, rc.abi.return_type, mut st)?
     }
     let ps: Vec<compiler.BirParam> = []
@@ -159,15 +159,15 @@ priv fn emit_entry_stub(def_id: u32, rc: ResolvedCallee, nominals: Map<blood.lin
 }
 
 /// A unit's own symbols as the entry names them: its function and its blame string.
-priv fn emit_unit_syms(id: blood.link.UnitId, labels: Map<blood.link.UnitId, str>) -> compiler.UnitFnSyms fails { EmitFault } {
-    try { blood.link.unit_fn_syms_labeled(id, Option.None, labels.lookup(id))? } catch {
+priv fn emit_unit_syms(id: bloody.link.UnitId, labels: Map<bloody.link.UnitId, str>) -> compiler.UnitFnSyms fails { EmitFault } {
+    try { bloody.link.unit_fn_syms_labeled(id, Option.None, labels.lookup(id))? } catch {
         compiler.BodyGap { reason } => fail EmitFault.BodyGap { item: "entry", reason }
     }
 }
 
 /// If `abi` has a trailing canonical `std.Tape` parameter after a `Read` `u64` seed (matching
-/// `blood.link.dispatch_args`), returns `Some(mutable)`; otherwise `None`.
-priv fn emit_test_case_tape_mutable(prog: blood.query.ClosedBundle, cu: blood.query.FinalUnit, abi: blood.link.CalleeAbi) -> Option<bool> {
+/// `bloody.link.dispatch_args`), returns `Some(mutable)`; otherwise `None`.
+priv fn emit_test_case_tape_mutable(prog: bloody.query.ClosedBundle, cu: bloody.query.FinalUnit, abi: bloody.link.CalleeAbi) -> Option<bool> {
     let n = abi.params.len()
     if n < 2u64 { return Option.None }
     let p0 = abi.params[0u64]
@@ -185,8 +185,8 @@ priv fn emit_test_case_tape_mutable(prog: blood.query.ClosedBundle, cu: blood.qu
     let lh = abi.defs[def.to_u64()]
     for ri in 0u64..cu.unit.refs.len() {
         if ri > std.u32.MAX.to_u64() { break }
-        if cu.unit.refs[ri] is Option.Some(h) && blood.link.layout_id_content(h) == lh {
-            return if blood.link.dispatch_tape_hash(ri.to_u32(), cu.unit.refs, prog.sigs, prog.def_rows) is Option.Some {
+        if cu.unit.refs[ri] is Option.Some(h) && bloody.link.layout_id_content(h) == lh {
+            return if bloody.link.dispatch_tape_hash(ri.to_u32(), cu.unit.refs, prog.sigs, prog.def_rows) is Option.Some {
                 Option.Some(mutable)
             } else {
                 Option.None
@@ -196,9 +196,9 @@ priv fn emit_test_case_tape_mutable(prog: blood.query.ClosedBundle, cu: blood.qu
     Option.None
 }
 
-/// The case words a test reads, from its call ABI: the shapes `blood.link.dispatch_case` admitted
+/// The case words a test reads, from its call ABI: the shapes `bloody.link.dispatch_case` admitted
 /// when the batch was closed.
-priv fn emit_test_args(abi: blood.link.CalleeAbi, tape_mutable: Option<bool>) -> Vec<compiler.EntryTestArg> fails { EmitFault } {
+priv fn emit_test_args(abi: bloody.link.CalleeAbi, tape_mutable: Option<bool>) -> Vec<compiler.EntryTestArg> fails { EmitFault } {
     let args: Vec<compiler.EntryTestArg> = []
     for i in 0u64..abi.params.len() {
         let p = abi.params[i]
@@ -229,7 +229,7 @@ priv fn emit_test_args(abi: blood.link.CalleeAbi, tape_mutable: Option<bool>) ->
 
 /// Each test's call from the batch: its symbol, case words and result ABI. The compiler lays the
 /// result enums out from one stub per test, the only module a test entry builds.
-priv fn emit_test_cases(prog: blood.query.ClosedBundle, const_by_hash: Map<blood.Hash, blood.link.UnitId>, cases: Vec<blood.query.ClosedTest>, target: compiler.LlvmTarget, labels: Map<blood.link.UnitId, str>, mut cache: Map<blood.link.UnitId, ResolvedCallee>) -> TestEntryAbis fails { EmitFault } {
+priv fn emit_test_cases(prog: bloody.query.ClosedBundle, const_by_hash: Map<bloody.Hash, bloody.link.UnitId>, cases: Vec<bloody.query.ClosedTest>, target: compiler.LlvmTarget, labels: Map<bloody.link.UnitId, str>, mut cache: Map<bloody.link.UnitId, ResolvedCallee>) -> TestEntryAbis fails { EmitFault } {
     let st = entry_shim_new()
     let placed = Set.new<u32>()
     let defs: Vec<u32> = []
@@ -270,13 +270,13 @@ priv fn emit_test_cases(prog: blood.query.ClosedBundle, const_by_hash: Map<blood
 /// The name each of a definition's error tags carries, from its signature row: the row's `fails`
 /// order is the tag order and the rendering column names each row. Empty for a unit whose
 /// signature has no row of its own (a generic instance), where a tag has no name to print.
-priv fn emit_sig_error_names(prog: blood.query.ClosedBundle, cu: blood.query.FinalUnit) -> Vec<str> fails { EmitFault } {
+priv fn emit_sig_error_names(prog: bloody.query.ClosedBundle, cu: bloody.query.FinalUnit) -> Vec<str> fails { EmitFault } {
     let row = match emit_sig_row_for_unit(prog, cu.content) {
         Option.Some(value) => value
         Option.None => return []
     }
-    try { blood.link.failure_error_names(row, prog.sigs)? } catch {
-        blood.Unsupported { feature, site } => fail EmitFault.Unsupported { item: "#${cu.content.a}", gap: blood.Unsupported { feature, site } }
+    try { bloody.link.failure_error_names(row, prog.sigs)? } catch {
+        bloody.Unsupported { feature, site } => fail EmitFault.Unsupported { item: "#${cu.content.a}", gap: bloody.Unsupported { feature, site } }
     }
 }
 
@@ -284,11 +284,11 @@ priv fn emit_sig_error_names(prog: blood.query.ClosedBundle, cu: blood.query.Fin
 /// the result enum names its layout, and the row the unit refs that layout through names the
 /// type. "" for a tag no row names, which the entry prints as "unknown" rather than a stale
 /// name.
-priv fn emit_result_error_names(prog: blood.query.ClosedBundle, cu: blood.query.FinalUnit, fs: Option<blood.link.FailureSet>) -> Vec<str> {
+priv fn emit_result_error_names(prog: bloody.query.ClosedBundle, cu: bloody.query.FinalUnit, fs: Option<bloody.link.FailureSet>) -> Vec<str> {
     let out: Vec<str> = []
     let Option.Some(value) = fs else { return out }
     for ty in value.error_types {
-        let layout: Option<blood.link.LayoutId> = if ty.to_u64() < value.types.len() {
+        let layout: Option<bloody.link.LayoutId> = if ty.to_u64() < value.types.len() {
             match value.types[ty.to_u64()] {
                 compiler.BirTypeNode.Enum { def } | compiler.BirTypeNode.Struct { def } => if def.to_u64() < value.defs.len() { Option.Some(value.defs[def.to_u64()]) } else { Option.None },
                 _ => Option.None,
@@ -303,9 +303,9 @@ priv fn emit_result_error_names(prog: blood.query.ClosedBundle, cu: blood.query.
 }
 
 /// The name a unit's own ref row gives a layout, "" when the unit names no such def.
-priv fn emit_layout_row_name(prog: blood.query.ClosedBundle, cu: blood.query.FinalUnit, lh: blood.link.LayoutId) -> str {
+priv fn emit_layout_row_name(prog: bloody.query.ClosedBundle, cu: bloody.query.FinalUnit, lh: bloody.link.LayoutId) -> str {
     for r in cu.unit.refs {
-        if r is Option.Some(h) && blood.link.layout_id_content(h) == lh {
+        if r is Option.Some(h) && bloody.link.layout_id_content(h) == lh {
             let at: u64 = match prog.def_rows.lookup(h) {
                 Option.Some(row) => row.to_u64(),
                 Option.None => return "",
@@ -319,7 +319,7 @@ priv fn emit_layout_row_name(prog: blood.query.ClosedBundle, cu: blood.query.Fin
 /// The name each of a test's error tags carries, in tag order: the signature row's spelling when
 /// the unit has one, else the result enum's error type. A test's own signature carries no `fails`
 /// rows at all, so without the second source every tag would print "unknown".
-priv fn emit_test_error_names(prog: blood.query.ClosedBundle, cu: blood.query.FinalUnit, fs: Option<blood.link.FailureSet>) -> Vec<str> fails { EmitFault } {
+priv fn emit_test_error_names(prog: bloody.query.ClosedBundle, cu: bloody.query.FinalUnit, fs: Option<bloody.link.FailureSet>) -> Vec<str> fails { EmitFault } {
     let spelled = emit_sig_error_names(prog, cu)?
     let named = emit_result_error_names(prog, cu, fs)
     let count: u64 = if named.len() > spelled.len() { named.len() } else { spelled.len() }
@@ -343,21 +343,21 @@ priv fn emit_blame_sym(sym: compiler.SymbolHash) -> compiler.UnitSym fails { Emi
 
 /// The blame string of every unit: each unit names its own, and the entry defines them all.
 /// A blame symbol never carries a label, so `labels` does not change the table.
-priv fn emit_entry_blames(prog: blood.query.ClosedBundle, labels: Map<blood.link.UnitId, str>) -> Vec<compiler.EntryBlame> fails { EmitFault } {
+priv fn emit_entry_blames(prog: bloody.query.ClosedBundle, labels: Map<bloody.link.UnitId, str>) -> Vec<compiler.EntryBlame> fails { EmitFault } {
     let out: Vec<compiler.EntryBlame> = Vec.with_capacity(prog.units.len())
     for cu in prog.units {
         let name: Option<str> = match cu.unit.symbol {
             Option.Some(sym) => Option.Some(compiler.symbol_wire_name(sym))
             Option.None => Option.None
         }
-        let sym = try { blood.link.unit_id_sym(cu.id)? } catch { compiler.BodyGap { reason } => fail EmitFault.BodyGap { item: "entry", reason } }
+        let sym = try { bloody.link.unit_id_sym(cu.id)? } catch { compiler.BodyGap { reason } => fail EmitFault.BodyGap { item: "entry", reason } }
         let blame = emit_blame_sym(sym)?
         out.push(compiler.EntryBlame { sym: blame, text: compiler.wire_blame_text(name, sym) })
     }
     out
 }
 
-priv fn emit_rt_sym(prog: blood.query.ClosedBundle, labels: Map<blood.link.UnitId, str>, name: str) -> Option<compiler.UnitSym> fails { EmitFault } {
+priv fn emit_rt_sym(prog: bloody.query.ClosedBundle, labels: Map<bloody.link.UnitId, str>, name: str) -> Option<compiler.UnitSym> fails { EmitFault } {
     match prog.rt_by_name.lookup(name) {
         Option.Some(id) => Option.Some(emit_unit_syms(id, labels)?.fn_sym)
         Option.None => Option.None
@@ -365,25 +365,25 @@ priv fn emit_rt_sym(prog: blood.query.ClosedBundle, labels: Map<blood.link.UnitI
 }
 
 /// Resolves one property-test runtime helper symbol and records it in `cold_syms` when `@cold`.
-priv fn emit_require_prop_rt_sym(prog: blood.query.ClosedBundle, const_by_hash: Map<blood.Hash, blood.link.UnitId>, labels: Map<blood.link.UnitId, str>, name: str, mut cache: Map<blood.link.UnitId, ResolvedCallee>, mut cold_syms: Vec<str>) -> compiler.UnitSym fails { EmitFault } {
+priv fn emit_require_prop_rt_sym(prog: bloody.query.ClosedBundle, const_by_hash: Map<bloody.Hash, bloody.link.UnitId>, labels: Map<bloody.link.UnitId, str>, name: str, mut cache: Map<bloody.link.UnitId, ResolvedCallee>, mut cold_syms: Vec<str>) -> compiler.UnitSym fails { EmitFault } {
     let .Some(sym) = emit_rt_sym(prog, labels, name)? else { fail EmitFault.BodyGap { item: "entry", reason: "missing property-test runtime helper: $name" } }
     emit_rt_cold(prog, const_by_hash, name, Option.Some(sym.clone()), mut cache, mut cold_syms)?
     sym
 }
 
 /// The five scalar-ABI property-test runtime helper symbols a taped test batch declares.
-priv fn emit_prop_rt(prog: blood.query.ClosedBundle, const_by_hash: Map<blood.Hash, blood.link.UnitId>, labels: Map<blood.link.UnitId, str>, mut cache: Map<blood.link.UnitId, ResolvedCallee>, mut cold_syms: Vec<str>) -> compiler.EntryPropRt fails { EmitFault } {
+priv fn emit_prop_rt(prog: bloody.query.ClosedBundle, const_by_hash: Map<bloody.Hash, bloody.link.UnitId>, labels: Map<bloody.link.UnitId, str>, mut cache: Map<bloody.link.UnitId, ResolvedCallee>, mut cold_syms: Vec<str>) -> compiler.EntryPropRt fails { EmitFault } {
     compiler.EntryPropRt {
-        tape_open: emit_require_prop_rt_sym(prog, const_by_hash, labels, blood.link.RT_PROP_TAPE_OPEN, mut cache, mut cold_syms)?,
-        tape_close: emit_require_prop_rt_sym(prog, const_by_hash, labels, blood.link.RT_PROP_TAPE_CLOSE, mut cache, mut cold_syms)?,
-        slot_open: emit_require_prop_rt_sym(prog, const_by_hash, labels, blood.link.RT_PROP_SLOT_OPEN, mut cache, mut cold_syms)?,
-        slot_write: emit_require_prop_rt_sym(prog, const_by_hash, labels, blood.link.RT_PROP_SLOT_WRITE, mut cache, mut cold_syms)?,
-        slot_close: emit_require_prop_rt_sym(prog, const_by_hash, labels, blood.link.RT_PROP_SLOT_CLOSE, mut cache, mut cold_syms)?,
+        tape_open: emit_require_prop_rt_sym(prog, const_by_hash, labels, bloody.link.RT_PROP_TAPE_OPEN, mut cache, mut cold_syms)?,
+        tape_close: emit_require_prop_rt_sym(prog, const_by_hash, labels, bloody.link.RT_PROP_TAPE_CLOSE, mut cache, mut cold_syms)?,
+        slot_open: emit_require_prop_rt_sym(prog, const_by_hash, labels, bloody.link.RT_PROP_SLOT_OPEN, mut cache, mut cold_syms)?,
+        slot_write: emit_require_prop_rt_sym(prog, const_by_hash, labels, bloody.link.RT_PROP_SLOT_WRITE, mut cache, mut cold_syms)?,
+        slot_close: emit_require_prop_rt_sym(prog, const_by_hash, labels, bloody.link.RT_PROP_SLOT_CLOSE, mut cache, mut cold_syms)?,
     }
 }
 
 /// Adds runtime helper `name`'s symbol `sym` to `cold_syms` when its body is `@cold`.
-priv fn emit_rt_cold(prog: blood.query.ClosedBundle, const_by_hash: Map<blood.Hash, blood.link.UnitId>, name: str, sym: Option<compiler.UnitSym>, mut cache: Map<blood.link.UnitId, ResolvedCallee>, mut cold_syms: Vec<str>) fails { EmitFault } {
+priv fn emit_rt_cold(prog: bloody.query.ClosedBundle, const_by_hash: Map<bloody.Hash, bloody.link.UnitId>, name: str, sym: Option<compiler.UnitSym>, mut cache: Map<bloody.link.UnitId, ResolvedCallee>, mut cold_syms: Vec<str>) fails { EmitFault } {
     let Option.Some(s) = sym else { return }
     for r in prog.runtime {
         if r.name != name { continue }
@@ -392,7 +392,7 @@ priv fn emit_rt_cold(prog: blood.query.ClosedBundle, const_by_hash: Map<blood.Ha
     }
 }
 
-priv fn emit_main_fail_support(prog: blood.query.ClosedBundle, const_by_hash: Map<blood.Hash, blood.link.UnitId>, entry_idx: u64, rc: ResolvedCallee, fe_sym: compiler.UnitSym, target: compiler.LlvmTarget, labels: Map<blood.link.UnitId, str>, nominal_labels: Map<blood.link.LayoutId, str>, mut cache: Map<blood.link.UnitId, ResolvedCallee>) -> compiler.EntryFailSupport fails { EmitFault } {
+priv fn emit_main_fail_support(prog: bloody.query.ClosedBundle, const_by_hash: Map<bloody.Hash, bloody.link.UnitId>, entry_idx: u64, rc: ResolvedCallee, fe_sym: compiler.UnitSym, target: compiler.LlvmTarget, labels: Map<bloody.link.UnitId, str>, nominal_labels: Map<bloody.link.LayoutId, str>, mut cache: Map<bloody.link.UnitId, ResolvedCallee>) -> compiler.EntryFailSupport fails { EmitFault } {
     let st = entry_shim_new()
     let placed = Set.new<u32>()
     let entry_def = entry_unit_row(mut st, prog.units[entry_idx].id)
@@ -431,7 +431,7 @@ priv fn emit_main_fail_support(prog: blood.query.ClosedBundle, const_by_hash: Ma
 /// Content key of an entry or library-metadata unit; shared between emission and cache validation.
 priv fn emit_entry_unit_key(is_lib: bool, emitter: compiler.UnitEmitterId, ir: str, bytes_hex: str) -> compiler.DefHash {
     if is_lib {
-        compiler.unit_blob_key("blood.library.metadata.v1", emitter, bytes_hex)
+        compiler.unit_blob_key("bloody.library.metadata.v1", emitter, bytes_hex)
     } else {
         compiler.unit_blob_key("b2.unit-entry.v1", emitter, ir)
     }
@@ -448,7 +448,7 @@ priv fn emit_library_metadata_mode(target_triple: str, target: compiler.LlvmTarg
 /// `entry.ll` for both programs (infallible and fallible `main`) and test batches through the
 /// one direct `EntryIrSpec` path, using `labels` (`emit_program_label_map`). `main` itself is
 /// emitted and cached as a regular function unit.
-priv fn emit_entry_unit_labeled(prog: blood.query.ClosedBundle, const_by_hash: Map<blood.Hash, blood.link.UnitId>, inp: EntryEmitInput, labels: Map<blood.link.UnitId, str>, mut cache: Map<blood.link.UnitId, ResolvedCallee>) -> EmittedUnit fails { EmitFault } {
+priv fn emit_entry_unit_labeled(prog: bloody.query.ClosedBundle, const_by_hash: Map<bloody.Hash, bloody.link.UnitId>, inp: EntryEmitInput, labels: Map<bloody.link.UnitId, str>, mut cache: Map<bloody.link.UnitId, ResolvedCallee>) -> EmittedUnit fails { EmitFault } {
     let target = compiler.target_from_triple(prog.target) ?? fail EmitFault.InvalidTarget { target: prog.target.clone() }
     let flush = emit_rt_sym(prog, labels, "std.rt.buf_flush")?
     let arena_sym = if inp.flags.arena is ArenaUse.Used { emit_rt_sym(prog, labels, "std.rt.arena_release")? } else { Option<compiler.UnitSym>.None }
@@ -469,25 +469,25 @@ priv fn emit_entry_unit_labeled(prog: blood.query.ClosedBundle, const_by_hash: M
     emit_rt_cold(prog, const_by_hash, "std.rt.buf_flush", flush, mut cache, mut cold_syms)?
     emit_rt_cold(prog, const_by_hash, "std.rt.arena_release", arena_sym, mut cache, mut cold_syms)?
     let kind: compiler.EntryIrKind = match prog.entry {
-        blood.query.BundleEntry.Tests { dispatch_unit, cases } => {
+        bloody.query.BundleEntry.Tests { dispatch_unit, cases } => {
             let abis = emit_test_cases(prog, const_by_hash, cases, target, labels, mut cache)?
             if abis.has_tape { prop_rt = Option.Some(emit_prop_rt(prog, const_by_hash, labels, mut cache, mut cold_syms)?) }
             cold_syms.append_move(move abis.cold_syms)
             let dispatch = emit_unit_syms(prog.units[dispatch_unit].id, labels)?
             compiler.EntryIrKind.TestBatch { dispatch_sym: dispatch.fn_sym, dispatch_blame: dispatch.blame_sym, tests: abis.tests, typedefs: abis.typedefs }
         }
-        blood.query.BundleEntry.Exports { .. } => fail EmitFault.BodyGap { item: "entry", reason: "export bundle requires EntryAbi.Library" }
-        blood.query.BundleEntry.Main { entry_unit, .. } => {
+        bloody.query.BundleEntry.Exports { .. } => fail EmitFault.BodyGap { item: "entry", reason: "export bundle requires EntryAbi.Library" }
+        bloody.query.BundleEntry.Main { entry_unit, .. } => {
             let cu = prog.units[entry_unit]
             let rc = emit_resolve_callee_with(prog, entry_unit, const_by_hash, mut cache)?
             if rc.abi.params.len() != 0 { fail EmitFault.BodyGap { item: "entry", reason: "program entry takes no parameters" } }
             let entry_syms = try {
                 {
-                    let fe_lay: Option<blood.link.LayoutId> = match rc.failure {
+                    let fe_lay: Option<bloody.link.LayoutId> = match rc.failure {
                         Option.Some(fs) => Option.Some(fs.result_layout)
                         Option.None => Option.None
                     }
-                    blood.link.unit_fn_syms_labeled(cu.id, fe_lay, labels.lookup(cu.id))?
+                    bloody.link.unit_fn_syms_labeled(cu.id, fe_lay, labels.lookup(cu.id))?
                 }
             } catch { compiler.BodyGap { reason } => fail EmitFault.BodyGap { item: "entry", reason } }
             let ret: compiler.EntryProgramRet = match rc.failure {
@@ -511,7 +511,7 @@ priv fn emit_entry_unit_labeled(prog: blood.query.ClosedBundle, const_by_hash: M
         compiler.unit_entry_ir_tracked(compiler.EntryIrSpec {
             target: prog.target.clone(), rt_decls: inp.rt_table.clone(),
             arena: if inp.flags.arena is ArenaUse.Used { compiler.EntryArena.Used } else { compiler.EntryArena.Off },
-            process: if inp.flags.process is blood.link.ProcessUse.Used { compiler.EntryProcess.Used } else { compiler.EntryProcess.Off },
+            process: if inp.flags.process is bloody.link.ProcessUse.Used { compiler.EntryProcess.Used } else { compiler.EntryProcess.Off },
             buf_flush_sym: flush, const_trap: emit_const_trap(prog.const_trap), blames, kind, arena_sym, arena_pre_adopt: inp.flags.arena_pre_adopt,
             apple_objc: inp.apple_objc, rt_mode: prog.rt_mode,
             target_attrs: emit_target_cpu_attrs(inp.cfg.cc), cold_syms, strip_blame: inp.omit_blames,
@@ -528,7 +528,7 @@ priv fn emit_entry_unit_labeled(prog: blood.query.ClosedBundle, const_by_hash: M
 /// The state ABI of the type laid out at `root`, over the `nominals` under it. Nominal keys only
 /// route the walk; member names and structural types determine its digest. A K2 build answers the
 /// same digest from its closed bundle, so both drivers publish one `--state-type` contract.
-pub fn state_abi_from_nominals(root: blood.link.LayoutId, nominals: Map<blood.link.LayoutId, blood.link.NominalLayout>) -> compiler.StateAbiHash fails { EmitFault } {
+pub fn state_abi_from_nominals(root: bloody.link.LayoutId, nominals: Map<bloody.link.LayoutId, bloody.link.NominalLayout>) -> compiler.StateAbiHash fails { EmitFault } {
     let st = entry_shim_new()
     let def = emit_intern_nominal(root, nominals, mut st)?
     compiler.state_abi_hash(compiler.layout_env_from_module(st.module), def) ?? fail EmitFault.BodyGap { item: "state abi", reason: "the state ABI walk reached a type or nominal the module does not hold" }

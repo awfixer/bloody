@@ -1,4 +1,4 @@
-namespace blood.store_v2;
+namespace bloody.store_v2;
 
 priv fn ct_format(s: Session) -> u64 { s.anchor.format }
 
@@ -25,7 +25,7 @@ priv fn ct_dir_names(dir: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.
 }
 
 priv fn ct_ref_page(mut pack: std.bytes.Bytes, raw: [u8]) -> Locator {
-    let loc = Locator { address: blood_core.blob_id(raw), at: pack.len(), len: raw.len }
+    let loc = Locator { address: bloody_core.blob_id(raw), at: pack.len(), len: raw.len }
     pack.push_bytes(raw)
     loc
 }
@@ -38,7 +38,7 @@ priv fn ct_ref_finish_tree(mut pack: std.bytes.Bytes, move leaves: Vec<IndexPage
         let i = 0u64
         while i < leaves.len() {
             let stop = if leaves.len() - i < FANOUT { leaves.len() } else { i + FANOUT }
-            let raw = blood_core.packed(leaves.view_of()[i..stop].to_vec())
+            let raw = bloody_core.packed(leaves.view_of()[i..stop].to_vec())
             let index = ct_ref_page(mut pack, raw)
             upper.push(IndexPage { first: leaves[i].first, last: leaves[stop - 1].last, start: leaves[i].start, index })
             i = stop
@@ -79,7 +79,7 @@ priv fn ct_ref_pack_bytes(store: Store, owner: Anchor, ledger: std.bytes.Bytes) 
             saved.push(SavedRevision { position, at: rows[position] })
             i += 1
         }
-        let index = ct_ref_page(mut pack, blood_core.packed(saved))
+        let index = ct_ref_page(mut pack, bloody_core.packed(saved))
         hist_leaves.push(IndexPage { first, last: order[i - 1].key, start: index.at, index })
     }
     let history = ct_ref_finish_tree(mut pack, move hist_leaves)
@@ -88,7 +88,7 @@ priv fn ct_ref_pack_bytes(store: Store, owner: Anchor, ledger: std.bytes.Bytes) 
         format, serial: owner.serial, fence: owner.fence, writer: store.writer, issued: store.issued,
         count: rows.len, tip: store.head(), last: rows[rows.len - 1], objects, history, tickets
     }
-    let header = envelope(BASE_HEADER_DOMAIN, blood_core.packed(base))
+    let header = envelope(BASE_HEADER_DOMAIN, bloody_core.packed(base))
     let _ = base_anchor(base, header)?
     (pack.into_vec(), header)
 }
@@ -137,16 +137,16 @@ test "tiered compaction runs across gen 0 -> 1 -> 2, keeps backing pinned, and s
             let cuts = Cuts {}
             initialize("/k2", 7, "main", mut cuts)?
             let s = recover_tip("/k2")?
-            let lib_draft = blood_core.DraftId { index: 1 }
-            let shared: Set<blood_core.DraftId> = []
+            let lib_draft = bloody_core.DraftId { index: 1 }
+            let shared: Set<bloody_core.DraftId> = []
             let _ = shared.insert(lib_draft)
             let lib_payload = Vec.filled(16_384, 0x42u8)
-            let seed_ops: Vec<blood_core.EditOp> = [
+            let seed_ops: Vec<bloody_core.EditOp> = [
                 k2_create(0, "app0", b"app0", [.Local(lib_draft)])
                 k2_create(1, "stdlib_big", lib_payload.clone(), [])
             ]
             let .Ok(first) = s.prepare_layers(seed_ops, shared, 29)? else { fail damaged() }
-            s.seal_backing_in(blood_core.digest("test.seal", b"tiered-pin"), .Some("/cache/blood"))
+            s.seal_backing_in(bloody_core.digest("test.seal", b"tiered-pin"), .Some("/cache/bloody"))
             s.publish(mut cuts)?
             assert ct_incarnation(s) == 0 && ct_tail_frames(s) == 1
             assert std.sys.Fs.exists("/k2/backing")?
@@ -154,7 +154,7 @@ test "tiered compaction runs across gen 0 -> 1 -> 2, keeps backing pinned, and s
             assert backing_len >= 16_384
 
             // Commits 2..7 stay on WAL_FORMAT (incarnation 0), reopening each turn.
-            let tips: Vec<blood_core.Snapshot> = [first]
+            let tips: Vec<bloody_core.Snapshot> = [first]
             for i in 2..8u64 {
                 let cur = recover_tip("/k2")?
                 let .Ok(next) = cur.prepare(cur.current(), [k2_create(0, "d$i", Vec.filled(128, i.to_u8()), [])])? else { fail damaged() }
@@ -210,15 +210,15 @@ test "tiered compaction runs across gen 0 -> 1 -> 2, keeps backing pinned, and s
             for snap in tips { assert back.view().knows(snap) }
             let catalog = back.admit_catalog()?
             assert catalog.len() == 17
-            let lib_key = member(blood_core.DefId { hi: 29, lo: 1 }, .Form)
+            let lib_key = member(bloody_core.DefId { hi: 29, lo: 1 }, .Form)
             back.admit_input(lib_key)?
-            let .Some(lib_held) = k2_fetch<blood_core.DefContent>(back.view(), t16.id(), lib_key)? else { fail damaged() }
+            let .Some(lib_held) = k2_fetch<bloody_core.DefContent>(back.view(), t16.id(), lib_key)? else { fail damaged() }
             assert lib_held.form == lib_payload
 
             // Thin reopen + delta across the checkpoint.
             let thin = recover_tip("/k2")?
             thin.admit_delta(first.id())?
-            let pin = blood_core.SnapshotSource.pin(thin.view(), .Some(first.id()))?
+            let pin = bloody_core.SnapshotSource.pin(thin.view(), .Some(first.id()))?
             let .Changes { events, .. } = pin.delta else { fail damaged() }
             assert events.len() == 15
 
@@ -237,9 +237,9 @@ test "large base defers re-checkpoint past L0=8 and 64 frames; tail-cap predicat
             let cuts = Cuts {}
             initialize("/big", 3, "main", mut cuts)?
             let s = recover_tip("/big")?
-            let path = blood_core.WorkspacePath.parse("seed.bin") ?? fail damaged()
-            let spec = blood_core.AssetSpec { path, kind: .Binary, mode: .Regular, stability: .Sealed }
-            let seed_ops: Vec<blood_core.EditOp> = [
+            let path = bloody_core.WorkspacePath.parse("seed.bin") ?? fail damaged()
+            let spec = bloody_core.AssetSpec { path, kind: .Binary, mode: .Regular, stability: .Sealed }
+            let seed_ops: Vec<bloody_core.EditOp> = [
                 .PutAsset { spec, bytes: Vec.filled(655_360, 0x33u8) }
                 k2_create(0, "target", b"v0", [])
             ]
@@ -289,11 +289,11 @@ test "streamed replacement matches contiguous reference byte-for-byte, bounds bu
                 let cuts = Cuts {}
                 initialize("/stream", 11, "main", mut cuts)?
                 let s = recover_tip("/stream")?
-                let path_big = blood_core.WorkspacePath.parse("blob.bin") ?? fail damaged()
-                let spec_big = blood_core.AssetSpec { path: path_big, kind: .Binary, mode: .Regular, stability: .Sealed }
-                let path_mid = blood_core.WorkspacePath.parse("mid.bin") ?? fail damaged()
-                let spec_mid = blood_core.AssetSpec { path: path_mid, kind: .Binary, mode: .Regular, stability: .Sealed }
-                let ops: Vec<blood_core.EditOp> = [
+                let path_big = bloody_core.WorkspacePath.parse("blob.bin") ?? fail damaged()
+                let spec_big = bloody_core.AssetSpec { path: path_big, kind: .Binary, mode: .Regular, stability: .Sealed }
+                let path_mid = bloody_core.WorkspacePath.parse("mid.bin") ?? fail damaged()
+                let spec_mid = bloody_core.AssetSpec { path: path_mid, kind: .Binary, mode: .Regular, stability: .Sealed }
+                let ops: Vec<bloody_core.EditOp> = [
                     k2_create(0, "alpha", b"alpha-body", [])
                     k2_create(1, "beta", b"beta-body", [])
                     .PutAsset { spec: spec_big, bytes: Vec.filled(PACK_STREAM_BUF * 2 + 123, 0x5au8) }
@@ -762,7 +762,7 @@ priv fn ct_reanchor_is_corrupt(mut s: Session) -> bool needs { std.sys.Fs } fail
 priv fn ct_write_forged_base(dir: str, src_format: u64, forged: Base) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let objects = std.sys.Fs.read(part_path(dir, src_format, "objects"))?
     std.sys.Fs.write(part_path(dir, forged.format, "objects"), objects)?
-    let hdr = envelope(BASE_HEADER_DOMAIN, blood_core.packed(forged))
+    let hdr = envelope(BASE_HEADER_DOMAIN, bloody_core.packed(forged))
     let anchor = base_anchor(forged, hdr.view_of())?
     std.sys.Fs.write(part_path(dir, forged.format, "journal"), hdr)?
     std.sys.Fs.write("$dir/HEAD", head_bytes(anchor))?
@@ -853,15 +853,15 @@ test "reanchor_if_same_fence_with preserves full history across compaction and r
     }
 }
 
-priv fn ct_digest(n: u64) -> blood_core.ContentDigest {
-    blood_core.ContentDigest { a: n, b: 0, c: 0, d: 0 }
+priv fn ct_digest(n: u64) -> bloody_core.ContentDigest {
+    bloody_core.ContentDigest { a: n, b: 0, c: 0, d: 0 }
 }
 
 priv fn ct_page_eq(a: IndexPage, b: IndexPage) -> bool {
     a.first == b.first && a.last == b.last && a.start == b.start && a.index == b.index
 }
 
-priv fn ct_locate_is_corrupt(mut d: Directory, fd: std.os.Fd, tree: IndexTree, h: blood_core.ContentDigest, mut reads: Reads) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn ct_locate_is_corrupt(mut d: Directory, fd: std.os.Fd, tree: IndexTree, h: bloody_core.ContentDigest, mut reads: Reads) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     try {
         let _ = locate_leaf(mut d, fd, tree, h, mut reads)?
         false
@@ -886,7 +886,7 @@ test "locate_leaf re-checks parent IndexPage bounds on Directory.pages cache hit
                 index: Locator { address: ct_digest(101), at: 48, len: 16 },
             }
             let leaves: Vec<IndexPage> = [leaf0, leaf1]
-            let raw = blood_core.packed(leaves)
+            let raw = bloody_core.packed(leaves)
             let root_loc = ct_ref_page(mut pack, raw.view_of())
             let copy_loc = ct_ref_page(mut pack, raw.view_of())
             assert root_loc.address == copy_loc.address && copy_loc.at == root_loc.at + root_loc.len
@@ -896,7 +896,7 @@ test "locate_leaf re-checks parent IndexPage bounds on Directory.pages cache hit
             let mid_ok = IndexPage { first: ct_digest(10), last: ct_digest(40), start: 0, index: root_loc }
             let mid_forged = IndexPage { first: ct_digest(50), last: ct_digest(60), start: 0, index: copy_loc }
             let mids: Vec<IndexPage> = [mid_ok, mid_forged]
-            let top_raw = blood_core.packed(mids)
+            let top_raw = bloody_core.packed(mids)
             let top_loc = ct_ref_page(mut pack, top_raw.view_of())
             let h2_tree = IndexTree {
                 height: 2,

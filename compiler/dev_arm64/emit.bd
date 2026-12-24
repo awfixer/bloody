@@ -1,7 +1,7 @@
 /// The image linker consumes the shared assembler's relocatable output, not
 /// Bloody instructions. One global text definition per independently editable
 /// object. Only the symbol directory and layout survive publication.
-namespace blood.dev_arm64;
+namespace bloody.dev_arm64;
 
 @derive(bind.Pack, Copy)
 pub struct Space {
@@ -50,7 +50,7 @@ priv fn dispatch_offset(m: Mach, sym: Symbol) -> u64 {
 
 priv fn dispatch_value(m: Mach, sym: Symbol) -> u64 { sym.body.wrapping_sub(m.data + 16) }
 
-priv fn definition(obj: compiler.ObjImage) -> str fails { blood.dev.BackendFault } {
+priv fn definition(obj: compiler.ObjImage) -> str fails { bloody.dev.BackendFault } {
     if obj.target != .Aarch64 || obj.rodata.len() != 0 || obj.text.len() == 0 || obj.text.len() % 4 != 0 || obj.symbols.len() == 0 {
         fail invalid("expected a single ARM64 text object")
     }
@@ -64,13 +64,13 @@ priv fn definition(obj: compiler.ObjImage) -> str fails { blood.dev.BackendFault
     first.name.clone()
 }
 
-priv fn external_name(symbol: str) -> str fails { blood.dev.BackendFault } {
+priv fn external_name(symbol: str) -> str fails { bloody.dev.BackendFault } {
     let name = std.text.strip_prefix(symbol, "_") ?? fail invalid("expected Darwin symbol: $symbol")
-    if name.starts_with("blood$$") { fail invalid("missing internal edge: $symbol") }
+    if name.starts_with("bloody$$") { fail invalid("missing internal edge: $symbol") }
     name
 }
 
-priv fn object_imports(objects: Vec<compiler.ObjImage>, functions: Map<str, Symbol>, provider: Provisioned) -> Imports fails { blood.dev.BackendFault } {
+priv fn object_imports(objects: Vec<compiler.ObjImage>, functions: Map<str, Symbol>, provider: Provisioned) -> Imports fails { bloody.dev.BackendFault } {
     let names: Vec<Import> = Vec.with_capacity(provider.exports.len() + 4)
     let rt_exports = Set.with_capacity<str>(provider.exports.len())
     for name in provider.exports {
@@ -83,7 +83,7 @@ priv fn object_imports(objects: Vec<compiler.ObjImage>, functions: Map<str, Symb
         for site in obj.relocs {
             if functions.contains(site.symbol) || seen.contains(site.symbol) { continue }
             let name = external_name(site.symbol)?
-            if !name.starts_with("blood_dev_") && !rt_exports.contains(name) {
+            if !name.starts_with("bloody_dev_") && !rt_exports.contains(name) {
                 names.push(Import { provider: .System, name })
             }
             let _ = seen.insert_str_view(site.symbol)
@@ -94,14 +94,14 @@ priv fn object_imports(objects: Vec<compiler.ObjImage>, functions: Map<str, Symb
 
 /// Resolve every branch against an immutable entry or an import stub, never
 /// against another body's current address. A callee can then grow freely.
-priv fn relocate_patch(obj: compiler.ObjImage, functions: Map<str, Symbol>, imports: Imports, body: u64, mut out: std.bytes.Bytes, dst: u64) fails { blood.dev.BackendFault } {
+priv fn relocate_patch(obj: compiler.ObjImage, functions: Map<str, Symbol>, imports: Imports, body: u64, mut out: std.bytes.Bytes, dst: u64) fails { bloody.dev.BackendFault } {
     for site in obj.relocs {
         if site.section != .Text || site.at % 4 != 0 || site.at >= obj.text.len() || site.addend != 0 { fail invalid("invalid text relocation") }
         let target = match functions.lookup(site.symbol) {
             .Some(sym) => sym.entry
             .None => {
                 let name = external_name(site.symbol)?
-                if name.starts_with("blood_dev_") {
+                if name.starts_with("bloody_dev_") {
                     import_stub(imports, .Runtime, name)?
                 } else {
                     (try import_stub(imports, .Runtime, name)).ok() ?? import_stub(imports, .System, name)?
@@ -113,14 +113,14 @@ priv fn relocate_patch(obj: compiler.ObjImage, functions: Map<str, Symbol>, impo
     }
 }
 
-priv fn relocate(obj: compiler.ObjImage, functions: Map<str, Symbol>, imports: Imports, body: u64) -> std.bytes.Bytes fails { blood.dev.BackendFault } {
+priv fn relocate(obj: compiler.ObjImage, functions: Map<str, Symbol>, imports: Imports, body: u64) -> std.bytes.Bytes fails { bloody.dev.BackendFault } {
     let bytes = std.bytes.Bytes.with_capacity(obj.text.len())
     bytes.push_bytes(obj.text.view_of())
     relocate_patch(obj, functions, imports, body, mut bytes, 0)?
     bytes
 }
 
-priv fn materialize(objects: Vec<compiler.ObjImage>, provider: Provisioned, path: str) -> (Image, std.bytes.Bytes) fails { blood.dev.BackendFault } {
+priv fn materialize(objects: Vec<compiler.ObjImage>, provider: Provisioned, path: str) -> (Image, std.bytes.Bytes) fails { bloody.dev.BackendFault } {
     let slots = objects.len()
     if slots == 0 || slots >= 0x20_0000 { fail too_large("entry count") }
     let functions = Map.with_capacity<str, Symbol>(slots)
@@ -199,7 +199,7 @@ priv fn materialize(objects: Vec<compiler.ObjImage>, provider: Provisioned, path
 /// table, symbols and names all start at or above the GOT.
 priv fn untouched_reserve(image: Image) -> ZeroSpan { ZeroSpan { lo: image.space.tail, hi: image.mach.got } }
 
-priv fn emit_image(objects: Vec<compiler.ObjImage>, provider: Provisioned, path: str) -> Image needs { std.sys.Fs, std.os.Libc, std.sys.Clock } fails { blood.dev.BackendFault } {
+priv fn emit_image(objects: Vec<compiler.ObjImage>, provider: Provisioned, path: str) -> Image needs { std.sys.Fs, std.os.Libc, std.sys.Clock } fails { bloody.dev.BackendFault } {
     let start = now()
     let (image, bytes) = materialize(objects, provider, path)?
     let signing = now()
@@ -219,6 +219,6 @@ priv fn emit_image(objects: Vec<compiler.ObjImage>, provider: Provisioned, path:
 
 /// Emit and publish a cold image at `path` under the shared per-UID writer
 /// lock (`image_lock_path`, ordered after `dev_lock` when both are held).
-pub fn publish_objects(objects: Vec<compiler.ObjImage>, provider: Provisioned, path: str) -> Image needs { std.os.Libc } fails { blood.dev.BackendFault } {
+pub fn publish_objects(objects: Vec<compiler.ObjImage>, provider: Provisioned, path: str) -> Image needs { std.os.Libc } fails { bloody.dev.BackendFault } {
     provide { std.sys.Host } { emit_image(objects, provider, path)? }
 }

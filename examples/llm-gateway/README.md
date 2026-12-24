@@ -22,7 +22,7 @@ One reactor thread owns every client and upstream socket. A small `WorkerPool` h
 
 ## Build and test
 
-From a checkout with `blood` on `PATH` (outside the root `workspace.bd`):
+From a checkout with `bloody` on `PATH` (outside the root `workspace.bd`):
 
 ```sh
 cd examples/llm-gateway

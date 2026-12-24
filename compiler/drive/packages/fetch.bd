@@ -1,4 +1,4 @@
-namespace blood.drive;
+namespace bloody.drive;
 
 /// Parsed operands for `bdc pkg add`.
 pub struct PkgAddRequest {
@@ -10,7 +10,7 @@ pub struct PkgAddRequest {
     branch: Option<str> = Option.None
     rev: Option<str> = Option.None
     hash: Option<str> = Option.None
-    caps: Vec<blood.drive_core.Cap> = []
+    caps: Vec<bloody.drive_core.Cap> = []
     allow_ffi: bool = false
     allow_callbacks: Vec<str> = []
     dry_run: bool = false
@@ -39,13 +39,13 @@ pub enum PkgRequest {
     Info { name: str }
 }
 
-/// Ordered absolute `git.exe` candidates on Windows: an explicit absolute `BLOOD_GIT` override
+/// Ordered absolute `git.exe` candidates on Windows: an explicit absolute `BDC_GIT` override
 /// when set (rejecting relative overrides), else each absolute `PATH` directory (skipping empty,
 /// `.`, and relative CWD entries so `CreateProcessW` can never be hijacked by a repo's `./git.exe`).
 priv fn pkg_win_git_candidates(override_path: str, path_env: str) -> Vec<str> {
     let ov = override_path.trim()
     if ov != "" {
-        return if blood.drive_core.path_is_abs(ov) { [ov.clone()] } else { [] }
+        return if bloody.drive_core.path_is_abs(ov) { [ov.clone()] } else { [] }
     }
     let out: Vec<str> = []
     for raw_entry in path_env.split(";") {
@@ -53,8 +53,8 @@ priv fn pkg_win_git_candidates(override_path: str, path_env: str) -> Vec<str> {
         if dir.len() >= 2 && dir.byte(0) == '"' && dir.byte(dir.len() - 1) == '"' {
             dir = dir[1u64..dir.len() - 1].trim()
         }
-        if !blood.drive_core.path_is_abs(dir) { continue }
-        let sep = if dir.len() > 0 && blood.drive_core.path_is_sep(dir.byte(dir.len() - 1)) { "" } else { "\\" }
+        if !bloody.drive_core.path_is_abs(dir) { continue }
+        let sep = if dir.len() > 0 && bloody.drive_core.path_is_sep(dir.byte(dir.len() - 1)) { "" } else { "\\" }
         out.push("${dir}${sep}git.exe")
     }
     out
@@ -100,16 +100,16 @@ pub struct PkgCheckouts { scratch: str = "", held: Vec<PkgCheckout> = [], next: 
 /// exported workspace-manifest skeleton directory (`ws_root`) when `ws_checked` is true.
 pub struct PkgCheckout { url: str, rev: str, allow_file: bool, repo: str, commit: str = "", exact_ref: bool = false, ws_checked: bool = false, ws_root: str = "" }
 
-priv fn pkg_normalize_github_dep_list(deps: Vec<blood.drive_core.DepSpec>) -> Vec<blood.drive_core.DepSpec> fails { PkgFault } {
-    let out: Vec<blood.drive_core.DepSpec> = []
+priv fn pkg_normalize_github_dep_list(deps: Vec<bloody.drive_core.DepSpec>) -> Vec<bloody.drive_core.DepSpec> fails { PkgFault } {
+    let out: Vec<bloody.drive_core.DepSpec> = []
     for d in deps {
         match d.source {
-            blood.drive_core.DepSource.Git { url, rev, tag, branch, version, hash, path } if url.starts_with("github:") => {
+            bloody.drive_core.DepSource.Git { url, rev, tag, branch, version, hash, path } if url.starts_with("github:") => {
                 let selectors: u64 = (if rev != "" { 1u64 } else { 0u64 }) + (if tag != "" { 1u64 } else { 0u64 }) + (if branch != "" { 1u64 } else { 0u64 })
                 if selectors > 1u64 { fail PkgFault { why: "dependency '${d.name}' may set at most one of rev, tag, or branch" } }
                 let (g_url, g_rev, g_tag, g_branch) = pkg_normalize_github_git_source(url, rev, tag, branch)?
-                out.push(blood.drive_core.DepSpec {
-                    source: blood.drive_core.DepSource.Git { url: g_url, rev: g_rev, tag: g_tag, branch: g_branch, version: version.clone(), hash: hash.clone(), path: path.clone() },
+                out.push(bloody.drive_core.DepSpec {
+                    source: bloody.drive_core.DepSource.Git { url: g_url, rev: g_rev, tag: g_tag, branch: g_branch, version: version.clone(), hash: hash.clone(), path: path.clone() },
                     ..d.clone()
                 })
             }
@@ -128,22 +128,22 @@ pub fn pkg_checkouts_drop(pass: PkgCheckouts) needs { std.os.Libc } {
 /// directly unless `d` is an unresolved `tag`/`branch` selector; explicit `tag`/`branch` selectors
 /// resolve as exact full refs (`refs/tags/<t>`, `refs/heads/<b>`) in the bare mirror with
 /// `branch: "HEAD"` refused so Git never follows the remote's default-branch symref or re-prefixes.
-priv fn pkg_checkout_spec(d: blood.drive_core.LockedDep) -> (str, bool) fails { PkgFault } {
-    let unresolved_ref = d.ref != "" && !blood.drive_core.pkg_commit_sha_ok(d.rev)
-    if !unresolved_ref && blood.drive_core.pkg_commit_sha_ok(d.commit) {
+priv fn pkg_checkout_spec(d: bloody.drive_core.LockedDep) -> (str, bool) fails { PkgFault } {
+    let unresolved_ref = d.ref != "" && !bloody.drive_core.pkg_commit_sha_ok(d.rev)
+    if !unresolved_ref && bloody.drive_core.pkg_commit_sha_ok(d.commit) {
         return (d.commit.clone(), false)
     }
     if unresolved_ref {
         if d.rev == d.ref && d.rev.starts_with("refs/heads/") {
             let branch = d.rev[11u64..d.rev.len()]
-            if branch == "HEAD" || !blood.drive_core.pkg_git_ref_name_ok(branch) {
+            if branch == "HEAD" || !bloody.drive_core.pkg_git_ref_name_ok(branch) {
                 fail PkgFault { why: "unsafe or invalid Git branch: $branch" }
             }
             return (d.rev.clone(), true)
         }
         if d.rev == d.ref && d.rev.starts_with("refs/tags/") {
             let tag = d.rev[10u64..d.rev.len()]
-            if !blood.drive_core.pkg_git_ref_name_ok(tag) {
+            if !bloody.drive_core.pkg_git_ref_name_ok(tag) {
                 fail PkgFault { why: "unsafe or invalid Git tag: $tag" }
             }
             return (d.rev.clone(), true)
@@ -156,7 +156,7 @@ priv fn pkg_checkout_spec(d: blood.drive_core.LockedDep) -> (str, bool) fails { 
 priv const PKG_OFFICIAL_OVERRIDE_LABEL: str = "configured official repository override"
 
 /// Whether `fetch_url` redirects the canonical official repository `canonical_url` to a
-/// different endpoint (via `BLOOD_PKG_OFFICIAL_REPO` or `BLOOD_TOOLCHAIN_REPO`).
+/// different endpoint (via `BDC_PKG_OFFICIAL_REPO` or `BDC_TOOLCHAIN_REPO`).
 priv fn pkg_is_official_override(canonical_url: str, fetch_url: str) -> bool {
     pkg_is_official_url(canonical_url) && !pkg_is_official_url(fetch_url)
 }
@@ -185,9 +185,9 @@ priv fn pkg_git_redacted<T>(canonical_url: str, fetch_url: str, override_why: st
 /// Ensure `d.url`'s persistent bare mirror exists and resolve `d`'s commit once per
 /// `(url, spec, exact_ref, file access)` (or share an existing entry matching an explicit 40-char
 /// SHA), returning the index into `pass.held`.
-priv fn pkg_checkout_index(mut pass: PkgCheckouts, cache: str, d: blood.drive_core.LockedDep, allow_file: bool) -> u64 needs { std.os.Libc } fails { PkgFault, std.os.Errno } {
+priv fn pkg_checkout_index(mut pass: PkgCheckouts, cache: str, d: bloody.drive_core.LockedDep, allow_file: bool) -> u64 needs { std.os.Libc } fails { PkgFault, std.os.Errno } {
     let (rev_spec, exact_ref) = pkg_checkout_spec(d)?
-    let want_is_sha = !exact_ref && blood.drive_core.pkg_commit_sha_ok(rev_spec)
+    let want_is_sha = !exact_ref && bloody.drive_core.pkg_commit_sha_ok(rev_spec)
     for i in 0..pass.held.len() {
         let c = pass.held[i]
         if c.url == d.url && c.allow_file == allow_file && ((c.exact_ref == exact_ref && c.rev == rev_spec) || (want_is_sha && c.commit == rev_spec)) {
@@ -219,7 +219,7 @@ priv fn pkg_checkout_index(mut pass: PkgCheckouts, cache: str, d: blood.drive_co
         "failed to resolve Git revision '${rev_spec}' from ${PKG_OFFICIAL_OVERRIDE_LABEL}"
     }
     let commit = pkg_git_redacted(d.url, fetch_url, rev_why, try pkg_git_resolve_rev(cache, fetch_url, rev_spec, pass.offline, local))?
-    if !blood.drive_core.pkg_commit_sha_ok(commit) {
+    if !bloody.drive_core.pkg_commit_sha_ok(commit) {
         fail PkgFault { why: "invalid Git commit SHA for ${d.name}: $commit" }
     }
     if pass.scratch == "" { pass.scratch = std.os.temp_dir(cache, "fetch")? }
@@ -229,14 +229,14 @@ priv fn pkg_checkout_index(mut pass: PkgCheckouts, cache: str, d: blood.drive_co
 }
 
 /// Resolve `d.url` through its persistent bare mirror, returning `(mirror_dir, commit_sha)`.
-priv fn pkg_checkout(mut pass: PkgCheckouts, cache: str, d: blood.drive_core.LockedDep, allow_file: bool) -> (str, str) needs { std.os.Libc } fails { PkgFault, std.os.Errno } {
+priv fn pkg_checkout(mut pass: PkgCheckouts, cache: str, d: bloody.drive_core.LockedDep, allow_file: bool) -> (str, str) needs { std.os.Libc } fails { PkgFault, std.os.Errno } {
     let idx = pkg_checkout_index(mut pass, cache, d, allow_file)?
     (pass.held[idx].repo.clone(), pass.held[idx].commit.clone())
 }
 
 /// Fetch one locked dependency. `is_direct` is the caller's word that this edge is a root
 /// declaration (the only edge allowed to name a local checkout).
-priv fn pkg_fetch_one(cache: str, dep: blood.drive_core.LockedDep, is_direct: bool) -> blood.drive_core.LockedDep needs { std.os.Libc } fails { PkgFault } {
+priv fn pkg_fetch_one(cache: str, dep: bloody.drive_core.LockedDep, is_direct: bool) -> bloody.drive_core.LockedDep needs { std.os.Libc } fails { PkgFault } {
     let pass = PkgCheckouts {}
     defer { pkg_checkouts_drop(pass) }
     pkg_fetch_in(cache, dep, is_direct, mut pass)?
@@ -244,7 +244,7 @@ priv fn pkg_fetch_one(cache: str, dep: blood.drive_core.LockedDep, is_direct: bo
 
 /// `pkg_fetch_one` inside a fetch pass: a dependency whose `(url, rev)` an earlier one of `pass`
 /// already checked out selects its subtree from that checkout rather than cloning again.
-pub fn pkg_fetch_in(cache: str, dep: blood.drive_core.LockedDep, is_direct: bool, mut pass: PkgCheckouts) -> blood.drive_core.LockedDep needs { std.os.Libc } fails { PkgFault } {
+pub fn pkg_fetch_in(cache: str, dep: bloody.drive_core.LockedDep, is_direct: bool, mut pass: PkgCheckouts) -> bloody.drive_core.LockedDep needs { std.os.Libc } fails { PkgFault } {
     pkg_fetch_in_with(cache, dep, is_direct, false, "", mut pass)?
 }
 
@@ -258,7 +258,7 @@ priv fn pkg_official_tag_receipt_backfill(cache: str, dep_name: str, url: str, t
     } catch {
         std.sys.IoError { kind, path } => {
             if !pkg_git_lock_write_denied(kind) { fail std.sys.IoError { kind, path } }
-            fail PkgFault { why: "cannot write release tag receipt '$path' for '$dep_name' in read-only cache '$cache'; make the cache writable or run bdc pkg fetch with a writable BLOOD_PKG_CACHE" }
+            fail PkgFault { why: "cannot write release tag receipt '$path' for '$dep_name' in read-only cache '$cache'; make the cache writable or run bdc pkg fetch with a writable BDC_PKG_CACHE" }
         }
     }
 }
@@ -266,9 +266,9 @@ priv fn pkg_official_tag_receipt_backfill(cache: str, dep_name: str, url: str, t
 /// A package locked to a release tag must match the commit that tag resolves to.
 /// Hosts may serve fork or pull-request commits under the upstream repository URL, so without this
 /// check a `package.lock` entry could keep a `refs/tags/*` label while pinning a different commit.
-priv fn pkg_official_tag_check(cache: str, d: blood.drive_core.LockedDep, offline: bool, allow_file: bool) needs { std.os.Libc, std.sys.Fs } fails { PkgFault, std.sys.IoError } {
+priv fn pkg_official_tag_check(cache: str, d: bloody.drive_core.LockedDep, offline: bool, allow_file: bool) needs { std.os.Libc, std.sys.Fs } fails { PkgFault, std.sys.IoError } {
     if !pkg_official_tag_needs_check(d) { return }
-    if d.ref.len() <= 10u64 || !blood.drive_core.pkg_git_ref_name_ok(d.ref[10u64..d.ref.len()]) {
+    if d.ref.len() <= 10u64 || !bloody.drive_core.pkg_git_ref_name_ok(d.ref[10u64..d.ref.len()]) {
         fail PkgFault { why: "unsafe or invalid Git revision: ${d.ref}" }
     }
     if pkg_official_tag_receipt_matches(cache, d) { return }
@@ -395,7 +395,7 @@ priv fn pkg_cache_accept_or_restage(cache: str, staged: str, hash: str, mut clea
 /// when `require_commit` is true and `dep` carries a symbolic `rev` with no recorded 40-char
 /// `commit`, skip the warm-cache fast path so `pkg_checkout` resolves the exact commit, verifies
 /// any inline `hash`, and writes the commit-keyed receipt.
-priv fn pkg_fetch_in_with(cache: str, dep: blood.drive_core.LockedDep, is_direct: bool, require_commit: bool, parent_name: str, mut pass: PkgCheckouts) -> blood.drive_core.LockedDep needs { std.os.Libc } fails { PkgFault } {
+priv fn pkg_fetch_in_with(cache: str, dep: bloody.drive_core.LockedDep, is_direct: bool, require_commit: bool, parent_name: str, mut pass: PkgCheckouts) -> bloody.drive_core.LockedDep needs { std.os.Libc } fails { PkgFault } {
     provide { std.sys.SystemFs } { try {
         let d = dep.clone()
         if d.url.starts_with("github:") {
@@ -417,8 +417,8 @@ priv fn pkg_fetch_in_with(cache: str, dep: blood.drive_core.LockedDep, is_direct
         pkg_commit_pin_check(d)?
         let allow_file = pkg_checkout_allow_file(d, is_direct, parent_name)?
         pkg_official_tag_check(cache, d, pass.offline, allow_file)?
-        let unresolved_ref = d.ref != "" && !blood.drive_core.pkg_commit_sha_ok(d.rev)
-        let need_commit = require_commit && d.commit == "" && !blood.drive_core.pkg_commit_sha_ok(d.rev)
+        let unresolved_ref = d.ref != "" && !bloody.drive_core.pkg_commit_sha_ok(d.rev)
+        let need_commit = require_commit && d.commit == "" && !bloody.drive_core.pkg_commit_sha_ok(d.rev)
         // Recheck policy even for a known checkout: a direct edge's local access never
         // carries over to a transitive one. An unproven tree, an unresolved tag/branch selector,
         // a symbolic rev whose exact commit is required, or a symbolic rev whose recorded commit
@@ -455,7 +455,7 @@ priv fn pkg_fetch_in_with(cache: str, dep: blood.drive_core.LockedDep, is_direct
         let cleanup_staged = true
         defer { if cleanup_staged { let _ = try std.os.remove_all(staged) } }
         let scans: u64 = 0u64
-        let (tree_pin, _): (blood.Hash, bool) = pkg_tree_scan_into(tree, Option<str>.Some(staged.clone()), mut scans)?
+        let (tree_pin, _): (bloody.Hash, bool) = pkg_tree_scan_into(tree, Option<str>.Some(staged.clone()), mut scans)?
         let hash = "blake3:${tree_pin.hex()}"
         if d.hash != "" && d.hash != hash { fail PkgFault { why: "package hash mismatch before parse: ${d.name}" } }
         d.hash = hash.clone()
@@ -481,7 +481,7 @@ priv fn pkg_fetch_in_with(cache: str, dep: blood.drive_core.LockedDep, is_direct
         if pkg_fetch_git_commit_receipt(cache, d, commit) is Option.Some((cpath, creceipt)) {
             std.sys.Fs.write_atomic(cpath, std.bytes.of_str(creceipt))?
         }
-        if d.ref.starts_with("refs/tags/") && d.ref.len() > 10u64 && blood.drive_core.pkg_git_ref_name_ok(d.ref[10u64..d.ref.len()]) {
+        if d.ref.starts_with("refs/tags/") && d.ref.len() > 10u64 && bloody.drive_core.pkg_git_ref_name_ok(d.ref[10u64..d.ref.len()]) {
             pkg_official_tag_receipt_write(cache, d.url, d.ref, commit)?
         }
         d
@@ -492,22 +492,22 @@ priv fn pkg_fetch_in_with(cache: str, dep: blood.drive_core.LockedDep, is_direct
     } }
 }
 
-priv fn pkg_workspace_fault(err: blood.drive_core.WorkspaceFault) -> PkgFault {
+priv fn pkg_workspace_fault(err: bloody.drive_core.WorkspaceFault) -> PkgFault {
     match err {
-        blood.drive_core.WorkspaceFault.Missing { path } => PkgFault { why: "manifest missing: $path" }
-        blood.drive_core.WorkspaceFault.Unreadable { path } => PkgFault { why: "cannot read manifest: $path" }
-        blood.drive_core.WorkspaceFault.Malformed { path, at } => PkgFault { why: "$path: $at" }
+        bloody.drive_core.WorkspaceFault.Missing { path } => PkgFault { why: "manifest missing: $path" }
+        bloody.drive_core.WorkspaceFault.Unreadable { path } => PkgFault { why: "cannot read manifest: $path" }
+        bloody.drive_core.WorkspaceFault.Malformed { path, at } => PkgFault { why: "$path: $at" }
     }
 }
 
-pub fn pkg_read(path: str) -> blood.drive_core.PackageManifest needs { std.os.Libc } fails { PkgFault } {
-    let disk = blood.drive_core.system_disk()
-    try { blood.drive_core.pkg_read_package(mut disk, path)? } catch { err => fail pkg_workspace_fault(err) }
+pub fn pkg_read(path: str) -> bloody.drive_core.PackageManifest needs { std.os.Libc } fails { PkgFault } {
+    let disk = bloody.drive_core.system_disk()
+    try { bloody.drive_core.pkg_read_package(mut disk, path)? } catch { err => fail pkg_workspace_fault(err) }
 }
 
 priv fn pkg_manifest_text(path: str) -> str needs { std.os.Libc } fails { PkgFault } {
-    let disk = blood.drive_core.system_disk()
-    try { blood.drive_core.pkg_file_text(mut disk, path)? } catch { err => fail pkg_workspace_fault(err) }
+    let disk = bloody.drive_core.system_disk()
+    try { bloody.drive_core.pkg_file_text(mut disk, path)? } catch { err => fail pkg_workspace_fault(err) }
 }
 
 /// Independently resolve the expected repository-relative path for workspace dependency `dep_name`
@@ -520,7 +520,7 @@ priv fn pkg_manifest_text(path: str) -> str needs { std.os.Libc } fails { PkgFau
 /// `workspace.bd` are root-only.
 pub fn pkg_expected_workspace_sibling(
     cache: str,
-    parent: blood.drive_core.LockedDep,
+    parent: bloody.drive_core.LockedDep,
     dep_name: str,
 ) -> Option<str> needs { std.os.Libc } {
     let url = parent.url
@@ -528,7 +528,7 @@ pub fn pkg_expected_workspace_sibling(
     let commit = parent.commit
     let parent_path = parent.path
     if cache == "" || url == "" || parent_path == "" { return .None }
-    if dep_name.contains("/") || !blood.drive_core.pkg_git_path_confined(dep_name) { return .None }
+    if dep_name.contains("/") || !bloody.drive_core.pkg_git_path_confined(dep_name) { return .None }
     let eff_sha = pkg_ws_effective_sha(rev, commit)
     if eff_sha != "" {
         match pkg_ws_receipt_read(cache, url, eff_sha, dep_name) {
@@ -562,7 +562,7 @@ pub fn pkg_expected_workspace_sibling(
                 .Unknown => ()
             }
         }
-        let tmp = (try std.os.temp_dir(blood.drive_core.host_temp_dir(), "pkg-ws-chk")).ok() ?? return .None
+        let tmp = (try std.os.temp_dir(bloody.drive_core.host_temp_dir(), "pkg-ws-chk")).ok() ?? return .None
         defer pkg_git_remove_tree(tmp)
         let ws_dir = "$tmp/ws"
         let has_ws = (try pkg_git_export_workspace_manifests(mirror, target_sha, ws_dir, true, .Deny)).ok() ?? return .None

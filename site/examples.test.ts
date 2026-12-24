@@ -4,7 +4,7 @@ import {bindDerived} from "./Derived"
 const {instance}=await WebAssembly.instantiate(await Bun.file("../dist/airlock.wasm").arrayBuffer())
 const wasm=instance.exports as unknown as {
   memory:WebAssembly.Memory
-  blood_alloc:(bytes:number,align:number)=>number
+  bloody_alloc:(bytes:number,align:number)=>number
   airlock_check:(ptr:number,count:number,locked:number)=>number
   airlock_scan:(ptr:number,count:number,byte:number)=>number
   airlock_particle_size:()=>number
@@ -14,7 +14,7 @@ const wasm=instance.exports as unknown as {
 }
 
 test("the model returns a witness and stops the same opening under the interlock",()=>{
-  const ptr=wasm.blood_alloc(64,16)
+  const ptr=wasm.bloody_alloc(64,16)
   expect(wasm.airlock_check(ptr,16,0)).toBe(4)
   const trace=Array.from(new Uint32Array(wasm.memory.buffer,ptr,4))
   // Shut=0, cleared=1, open=2, two bits per door. Either door can go first.
@@ -28,7 +28,7 @@ test("the model returns a witness and stops the same opening under the interlock
 })
 
 test("SIMD and scalar search agree across vector boundaries and tails",()=>{
-  const ptr=wasm.blood_alloc(160,16)
+  const ptr=wasm.bloody_alloc(160,16)
   for(let n=0;n<=130;n++){
     const bytes=new Uint8Array(wasm.memory.buffer,ptr,n)
     for(let i=0;i<n;i++)bytes[i]=i
@@ -40,8 +40,8 @@ test("SIMD and scalar search agree across vector boundaries and tails",()=>{
 
 test("the liquid flows, follows a hold, and keeps moving on release",()=>{
   const n=1024, cells=224*104
-  const drops=wasm.blood_alloc(n*wasm.airlock_particle_size(),16)
-  const field=wasm.blood_alloc(cells*12,16), pixels=wasm.blood_alloc(cells*4,16)
+  const drops=wasm.bloody_alloc(n*wasm.airlock_particle_size(),16)
+  const field=wasm.bloody_alloc(cells*12,16), pixels=wasm.bloody_alloc(cells*4,16)
   const data=new Uint8Array(wasm.memory.buffer,pixels,cells*4)
   wasm.airlock_pour(drops,n)
   function surface() {
@@ -108,7 +108,7 @@ test("the month guard accepts exactly 1 through 12", () => {
 })
 
 test("the incremental graph matches the calls in Incremental.bd and Incremental.tsx", async () => {
-  const blood = await Bun.file("Incremental.bd").text()
+  const bloody = await Bun.file("Incremental.bd").text()
   const tsx = await Bun.file("Incremental.tsx").text()
   const fnsBlock = tsx.match(/const FNS = \[([\s\S]*?)\] as const/)?.[1]
   expect(fnsBlock).toBeTruthy()
@@ -129,7 +129,7 @@ test("the incremental graph matches the calls in Incremental.bd and Incremental.
 
   for (const [name, args, ty, before, body, param, revised] of fns) {
     const def = `fn ${name}(${args}) -> ${ty} {\n    ${before}\n}`
-    expect(blood).toContain(def)
+    expect(bloody).toContain(def)
     const expected = edges.filter(([, b]) => labels[b] === name).map(([a]) => labels[a]!).sort()
     expect(callsIn(before!)).toEqual(expected)
     expect(callsIn(body!)).toEqual(expected)
@@ -139,7 +139,7 @@ test("the incremental graph matches the calls in Incremental.bd and Incremental.
   }
 
   for (const tname of testNames) {
-    const block = blood.match(new RegExp(`test "${tname}" \\{([\\s\\S]*?)\\n\\}`))?.[1]
+    const block = bloody.match(new RegExp(`test "${tname}" \\{([\\s\\S]*?)\\n\\}`))?.[1]
     expect(block).toBeTruthy()
     const expected = edges.filter(([, b]) => labels[b] === tname).map(([a]) => labels[a]!).sort()
     expect(callsIn(block!)).toEqual(expected)

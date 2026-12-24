@@ -8,7 +8,7 @@ function smooth(t:number) { t=unit(t); return t*t*(3-2*t) }
 
 type Universe = {
   memory:WebAssembly.Memory
-  blood_alloc:(bytes:number,alignment:number)=>number
+  bloody_alloc:(bytes:number,alignment:number)=>number
   expose:(cells:number,n:number,grain:number,g:number,grid:number,m:number,scene:number,k:number,light:number,l:number,cx:number,cy:number,reach:number)=>void
 }
 
@@ -16,7 +16,7 @@ function kernel() {
   const bytes=Uint8Array.from(atob(import.meta.env.UNIVERSE!),c=>c.charCodeAt(0))
   const wasm=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports as Universe
   const n=360*256, m=257*257, capacity=9*12288
-  const at=wasm.blood_alloc((n*6+m+capacity)*4,16)
+  const at=wasm.bloody_alloc((n*6+m+capacity)*4,16)
   const buffer=wasm.memory.buffer
   const cells=new Float32Array(buffer,at,2*n)
   const grain=new Float32Array(buffer,at+2*n*4,2*n)

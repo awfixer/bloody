@@ -128,10 +128,10 @@ priv fn cf_cross_block_ir(sym_id: u64, target: str, attrs: TargetCpuAttrs, isa: 
 }
 
 priv fn cf_has_probe(ir: str) -> bool {
-    ir.contains("@__blood_cpu_features") && ir.contains("@__blood_cpuid_features") && ir.contains("cpuid") && ir.contains("xgetbv")
+    ir.contains("@__bloody_cpu_features") && ir.contains("@__bloody_cpuid_features") && ir.contains("cpuid") && ir.contains("xgetbv")
 }
 
-/// The unit's own definition text, never the shared `@__blood_cpu_features` probe body it calls:
+/// The unit's own definition text, never the shared `@__bloody_cpu_features` probe body it calls:
 /// a CpuHas instruction is checked in the function that emitted it, not anywhere in the module.
 priv fn cf_unit_body(ir: str, sym_id: u64) -> str {
     extract_ir_fn(ir, "${fn_symbol(tsym(sym_id))}(")
@@ -150,7 +150,7 @@ priv fn cf_body_has_line(body: str, prefix: str, needle: str, suffix: str) -> bo
 priv fn cf_expect_const_mask_cpuhas(ir: str, sym_id: u64, mask: u64) needs { std.test.Asserts } {
     let body = cf_unit_body(ir, sym_id)
     assert body.len() > 0u64
-    assert body.contains("= call fastcc i32 @__blood_cpu_features()")
+    assert body.contains("= call fastcc i32 @__bloody_cpu_features()")
     assert cf_body_has_line(body, "%cpub_", "= and i32 %cpuf_", ", ${mask}")
     assert cf_body_has_line(body, "%", "= icmp eq i32 %cpub_", ", ${mask}")
     assert !body.contains("zext i16 ")
@@ -161,7 +161,7 @@ priv fn cf_expect_const_mask_cpuhas(ir: str, sym_id: u64, mask: u64) needs { std
 priv fn cf_expect_dyn_mask_cpuhas(ir: str, sym_id: u64, allowed: u64) needs { std.test.Asserts } {
     let body = cf_unit_body(ir, sym_id)
     assert body.len() > 0u64
-    assert body.contains("= call fastcc i32 @__blood_cpu_features()")
+    assert body.contains("= call fastcc i32 @__bloody_cpu_features()")
     assert cf_body_has_line(body, "%cpua_", "= and i32 %cpuf_", ", ${allowed}")
     assert cf_body_has_line(body, "%cpun_", "= zext i16 ", " to i32")
     assert cf_body_has_line(body, "%cpuz_", "= icmp ne i32 %cpun_", ", 0")
@@ -176,8 +176,8 @@ priv fn cf_expect_probe_free(ir: str) needs { std.test.Asserts } {
     let body = extract_ir_fn(ir, "define ")
     assert body.len() > 0u64
     assert body.contains("= or i1 false, false")
-    assert !ir.contains("@__blood_cpu_features")
-    assert !ir.contains("@__blood_cpuid_features")
+    assert !ir.contains("@__bloody_cpu_features")
+    assert !ir.contains("@__bloody_cpuid_features")
     assert !ir.contains("cpuid")
     assert !ir.contains("xgetbv")
 }
@@ -239,24 +239,24 @@ test "CpuHas x86-64-v3 emits atomic-cached CPUID/XCR0 probe IR and deduplicates 
     u.simd_isa = SimdIsa.X86Avx2
     let ir = emit_fn_unit(u)?
     assert cf_has_probe(ir)
-    assert ir.contains("@__blood_cpuid_features = internal global i32 0, align 4")
-    assert ir.contains("define internal fastcc i32 @__blood_cpu_features() #0")
+    assert ir.contains("@__bloody_cpuid_features = internal global i32 0, align 4")
+    assert ir.contains("define internal fastcc i32 @__bloody_cpu_features() #0")
     assert ir.contains("(i32 0, i32 0)") && ir.contains("(i32 1, i32 0)") && ir.contains("(i32 7, i32 0)")
     assert ir.contains("1008210433")
     assert ir.contains("230")
     assert ir.contains("-805109728")
     assert ir.contains("-2147483648")
-    assert ir.contains("load atomic i32, ptr @__blood_cpuid_features monotonic, align 4")
+    assert ir.contains("load atomic i32, ptr @__bloody_cpuid_features monotonic, align 4")
     assert ir.contains("store atomic i32")
-    assert ir.contains("ptr @__blood_cpuid_features monotonic, align 4")
+    assert ir.contains("ptr @__bloody_cpuid_features monotonic, align 4")
     assert cf_at(ir, "probe1:") < cf_at(ir, "xgetbv")
 
     let pu = ir_probe_unit(cf_pair_wire(0xC0F2u64), [])?
     pu.target_attrs = TargetCpuAttrs { cpu: "x86-64-v3", features: "" }
     pu.simd_isa = SimdIsa.X86Avx2
     let pair = emit_fn_unit(pu)?
-    assert std.text.count(pair, "@__blood_cpuid_features = internal global i32 0, align 4") == 1u64
-    assert std.text.count(pair, "define internal fastcc i32 @__blood_cpu_features() #0") == 1u64
+    assert std.text.count(pair, "@__bloody_cpuid_features = internal global i32 0, align 4") == 1u64
+    assert std.text.count(pair, "define internal fastcc i32 @__bloody_cpu_features() #0") == 1u64
 }
 
 test "CpuHas folds false with zero probe under disabled targets and monotonic_contracts" {
@@ -391,7 +391,7 @@ test "clang compiles CpuHas x86-64-v3 probe IR and host execution matches cpu_su
         assert !darwin_fold_asm.contains("cpuid") && !darwin_fold_asm.contains("xgetbv")
 
         if !std.os.linux() || !(std.os.host_cpu() is std.os.CpuArch.X86_64) { return }
-        let dir = std.os.temp_dir("/tmp", "blood-cpu-features")?
+        let dir = std.os.temp_dir("/tmp", "bdc-cpu-features")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
 
         let sym_n = fn_symbol(tsym(0xC0E1u64))
@@ -405,7 +405,7 @@ test "clang compiles CpuHas x86-64-v3 probe IR and host execution matches cpu_su
         let su = ir_probe_unit(cf_dyn_wire(0xC0E2u64), [])?
         su.target_attrs = v3
         su.simd_isa = SimdIsa.X86Avx2
-        let sir = std.text.replace(emit_fn_unit(su)?, "@__blood_cpuid_features = internal global i32 0, align 4", "@__blood_cpuid_features = internal global i32 -2147483648, align 4")
+        let sir = std.text.replace(emit_fn_unit(su)?, "@__bloody_cpuid_features = internal global i32 0, align 4", "@__bloody_cpuid_features = internal global i32 -2147483648, align 4")
         assert sir.contains("internal global i32 -2147483648, align 4")
         sir.push("\ndefine zeroext i8 @cpu_has_seeded(i16 %m) {\nentry:\n  %r = call fastcc i1 $sym_s(i16 %m)\n  %z = zext i1 %r to i8\n  ret i8 %z\n}\n")
 

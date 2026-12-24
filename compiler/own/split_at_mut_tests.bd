@@ -1,13 +1,13 @@
 /// Ownership, BIR lowering, verifier, and VM runtime tests for `@intrinsic("slice_split_at_mut")`.
 /// Declares the intrinsic binding only inside probe strings so the PR compiles under the v0.0.18
 /// seed without editing `std/slice.bd`.
-namespace blood.own;
+namespace bloody.own;
 
 priv const SPLIT_STD: str = "namespace std;\nfn std.slice.split_at_mut<T: ?Discard>(mut xs: [T], mid: u64) -> ([T], [T]) = @intrinsic(\"slice_split_at_mut\");\nfn std.slice.swap<T: ?Discard>(xs: [T], i: u64, j: u64) = @intrinsic(\"slice_swap\");\nfn std.Vec.slice_mut<T>(mut v: std.Vec<T>, lo: u64, hi: u64) -> [T] { std.buf.slice_mut<T>(mut v.items, lo, hi) }\nnamespace p;\n"
 priv const SPLIT_H: str = "fn take2(mut a: [u64], mut b: [u64]) { a[0] = b[0] + 1u64 }\nfn take_mv(mut a: [u64], b: [u64]) { a[0] = b[0] }\nfn take1(mut a: [u64]) { a[0] = 9u64 }\n"
 priv const SPLIT_LIN: str = "linear struct Tok { raw: u64 }\nfn open_tok(raw: u64) -> Tok { Tok { raw } }\nfn bump_tok(mut t: Tok) { t.raw = t.raw + 1u64 }\nfn read_tok(t: Tok) -> u64 { t.raw }\n"
 
-priv fn sp(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn sp(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     compile_probe_closed("${STRICT_STD}${P0_STD}${SPLIT_STD}${SPLIT_H}${src}", want)?.verdict
 }
 
@@ -15,37 +15,37 @@ priv fn sp_gate(src: str, want: str) -> str {
     let pb = try { compile_probe_closed("${STRICT_STD}${P0_STD}${SPLIT_STD}${SPLIT_H}${src}", want)? } catch {
         std.Malformed { .. } => return "err:malformed"
         NotFound { .. } => return "err:not_found"
-        blood.Rejected { diags } => return if diags.len() > 0 { "err:rej:${blood.Name.name(diags[0].code)}" } else { "err:rej" }
-        blood.Unsupported { .. } => return "err:unsupported"
+        bloody.Rejected { diags } => return if diags.len() > 0 { "err:rej:${bloody.Name.name(diags[0].code)}" } else { "err:rej" }
+        bloody.Unsupported { .. } => return "err:unsupported"
     }
     if pb.verdict != "accepted" { return "own:${pb.verdict}" }
     try {
         let _ = gate_run_body(move pb)?
         "ok"
     } catch {
-        blood.Rejected { diags } => if diags.len() > 0 { "gate:rej:${blood.Name.name(diags[0].code)}" } else { "gate:rej" }
-        blood.Unsupported { .. } => "gate:unsupported"
+        bloody.Rejected { diags } => if diags.len() > 0 { "gate:rej:${bloody.Name.name(diags[0].code)}" } else { "gate:rej" }
+        bloody.Unsupported { .. } => "gate:unsupported"
         compiler.InvalidBir { rule } => "gate:bir:${compiler.rule_code(rule)}"
-        blood.prove.OwnInvalid { rule, .. } => "gate:verify:${blood.Name.name(rule)}"
-        blood.cfg.WriteGap.SlotRows | blood.cfg.WriteGap.Shape | blood.cfg.WriteGap.Expansion | blood.cfg.WriteGap.Place | blood.cfg.WriteGap.Control | blood.cfg.WriteGap.Call | blood.cfg.WriteGap.Arena | blood.cfg.WriteGap.At { .. } => "gate:write_gap"
+        bloody.prove.OwnInvalid { rule, .. } => "gate:verify:${bloody.Name.name(rule)}"
+        bloody.cfg.WriteGap.SlotRows | bloody.cfg.WriteGap.Shape | bloody.cfg.WriteGap.Expansion | bloody.cfg.WriteGap.Place | bloody.cfg.WriteGap.Control | bloody.cfg.WriteGap.Call | bloody.cfg.WriteGap.Arena | bloody.cfg.WriteGap.At { .. } => "gate:write_gap"
     }
 }
 
-priv fn sp_eval(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported, blood.cfg.WriteGap, compiler.InvalidBir, blood.prove.OwnInvalid } {
+priv fn sp_eval(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported, bloody.cfg.WriteGap, compiler.InvalidBir, bloody.prove.OwnInvalid } {
     let pb = compile_probe_closed("${STRICT_STD}${P0_STD}${SPLIT_STD}${src}", want)?
     if pb.verdict != "accepted" { return "own:${pb.verdict}" }
     let run = gate_run_body(move pb)?
     let m = run.module
     m.functions = [compiler.BirFunctionEntry { def: 0, function: run.f }]
-    let heap = blood.eval.heap_new()
+    let heap = bloody.eval.heap_new()
     try {
-        match blood.eval.run(m, 0, [], mut heap, blood.eval.Budget { max_steps: 200000 })? {
-            blood.eval.Val.Bits { bits } => "ok:${bits}"
+        match bloody.eval.run(m, 0, [], mut heap, bloody.eval.Budget { max_steps: 200000 })? {
+            bloody.eval.Val.Bits { bits } => "ok:${bits}"
             _ => "ok:other"
         }
     } catch {
-        blood.eval.Trap { kind, .. } => "trap:${compiler.trap_name(kind)}"
-        blood.eval.Gap { what } => "gap:${what}"
+        bloody.eval.Trap { kind, .. } => "trap:${compiler.trap_name(kind)}"
+        bloody.eval.Gap { what } => "gap:${what}"
     }
 }
 
@@ -158,14 +158,14 @@ test "slice_split_at_mut lowers to existing BIR ops and executes on the VM inclu
     assert sp_eval("fn f() -> u64 { let b = std.buf_new<u64>(); let s = std.buf.slice_mut<u64>(mut b, 0u64, 0u64); let (l, _) = s.split_at_mut(1u64); l.len }", ".f")? == "trap:bounds_check"
 }
 
-priv fn sp_codes(prefix: str, src: str, want: str) -> Vec<str> fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn sp_codes(prefix: str, src: str, want: str) -> Vec<str> fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     let pb = compile_probe_closed("${STRICT_STD}${P0_STD}${SPLIT_STD}${prefix}${src}", want)?
     if pb.cfg.blocks.rows.len() == 0 { return [pb.verdict] }
     try {
         let _ = check_body_full(move pb.cfg, pb.env, pb.callees, Option<u32>.None)?
         ["accepted"]
     } catch {
-        blood.Rejected { diags } => [blood.code_name(d.code) for d in diags]
+        bloody.Rejected { diags } => [bloody.code_name(d.code) for d in diags]
         _ => ?
     }
 }
@@ -202,18 +202,18 @@ test "slice_split_at_mut tracks collapsed nested-container slice fields across a
 }
 
 priv fn sp_test_loan(op: u64, move source: LoanSource, parents: Vec<u64>) -> LoanMeta {
-    let oid: blood.cfg.OpId = blood.Ordinal.of(op)
+    let oid: bloody.cfg.OpId = bloody.Ordinal.of(op)
     LoanMeta {
         role: LoanRole.Result,
-        holder: Option<blood.cfg.PlaceId>.None,
+        holder: Option<bloody.cfg.PlaceId>.None,
         lender_off: 0u32,
         lender_len: 0u16,
-        kind: blood.LoanKind.Mut,
+        kind: bloody.LoanKind.Mut,
         site: oid,
-        starts: blood.cfg.Point.AfterOp { op: oid },
+        starts: bloody.cfg.Point.AfterOp { op: oid },
         source,
         direct_parent: Option<u32>.None,
-        parents: [blood.Ordinal.of(p) for p in parents],
+        parents: [bloody.Ordinal.of(p) for p in parents],
     }
 }
 
@@ -223,11 +223,11 @@ priv fn sp_test_table(move metas: Vec<LoanMeta>, op_loans: Vec<Vec<u64>>) -> Loa
     let parent_words = Vec.filled(n * w, 0u64)
     for li in 0..n {
         for p in metas[li].parents {
-            own_set(mut parent_words, li * w, blood.Ordinal.index(p))
+            own_set(mut parent_words, li * w, bloody.Ordinal.index(p))
         }
     }
     let loans = LoanTable {
-        op_loans: [[blood.Ordinal.of(x) for x in row] for row in op_loans],
+        op_loans: [[bloody.Ordinal.of(x) for x in row] for row in op_loans],
         metas,
         lender_pool: [],
         parent_words,
@@ -235,16 +235,16 @@ priv fn sp_test_table(move metas: Vec<LoanMeta>, op_loans: Vec<Vec<u64>>) -> Loa
         use_loan: [],
         read_loan: [],
     }
-    let _ = flow_close_parents_from(mut loans, [blood.Ordinal.of(i) for i in 0..n])
+    let _ = flow_close_parents_from(mut loans, [bloody.Ordinal.of(i) for i in 0..n])
     loans
 }
 
 test "slice_split_at_mut requires split halves to cut every parent path to a shared ancestor" {
     // 0: arena, 1: whole(->0), 2: s0(->1), 3: s1(->1), 4: la_cut(->2), 5: lb_cut(->3),
     // 6: la_bypass(->2,0), 7: lb_bypass(->3,0), 8: mid_bypass(->2,0), 9: la_trans(->8).
-    let op1: blood.cfg.OpId = blood.Ordinal.of(1u64)
+    let op1: bloody.cfg.OpId = bloody.Ordinal.of(1u64)
     let loans = sp_test_table(move [
-        sp_test_loan(0, move LoanSource.Arena { block: blood.Ordinal.of(0u64) }, []),
+        sp_test_loan(0, move LoanSource.Arena { block: bloody.Ordinal.of(0u64) }, []),
         sp_test_loan(1, move LoanSource.Static, [0]),
         sp_test_loan(1, move LoanSource.SplitHalf { op: op1, side: 0u8 }, [1]),
         sp_test_loan(1, move LoanSource.SplitHalf { op: op1, side: 1u8 }, [1]),
@@ -297,20 +297,20 @@ test "slice_split_at_mut stages direct temporary slices and enforces ownership a
     std.r#test.assert_msg(bad_ro_sub == "check:cannot_mutate_immutable_borrow", "bad_ro_sub=${bad_ro_sub}")
 }
 
-priv fn sp_exp(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn sp_exp(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     let pb = compile_probe_expanded("${STRICT_STD}${P0_STD}${SPLIT_STD}${src}", want)?
     if pb.cfg.blocks.rows.len() > 0 && pb.cfg.spliced_calls.len() == 0 { return "no_splice:${pb.verdict}" }
     pb.verdict
 }
 
-priv fn sp_home_codes(full: str, want: str) -> Vec<str> fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn sp_home_codes(full: str, want: str) -> Vec<str> fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     let pb = compile_probe_closed_home(full, want)?
     if pb.cfg.blocks.rows.len() == 0 { return [pb.verdict] }
     try {
         let _ = check_body_full(move pb.cfg, pb.env, pb.callees, Option<u32>.None)?
         ["accepted"]
     } catch {
-        blood.Rejected { diags } => [blood.code_name(d.code) for d in diags]
+        bloody.Rejected { diags } => [bloody.code_name(d.code) for d in diags]
         _ => ?
     }
 }
@@ -357,13 +357,13 @@ test "slice_split_at_mut preserves ScopeFrame resolution, task captures, and Can
     if !bad_store_param.any(|c| c == "view_escapes") { errs.push("bad_store_param=${sp_join_codes(bad_store_param)}") }
     let stash_fn = "fn stash_sf(f: std.tasks.ScopeFrame, move h: [std.tasks.ScopeFrame]) {}\n"
     let stash_sig = empty_sig(2)
-    stash_sig.escapes = [blood.EscapeRow { into_param: 0u32, into_steps: [], kind: blood.LoanKind.View, sources: [blood.OriginSource.Held { input: 1u32, steps: [] }] }]
+    stash_sig.escapes = [bloody.EscapeRow { into_param: 0u32, into_steps: [], kind: bloody.LoanKind.View, sources: [bloody.OriginSource.Held { input: 1u32, steps: [] }] }]
     let bad_stash_pb = compile_probe_closed_home("${base}${stash_fn}fn f() needs { std.tasks.Tasks } { let b = std.buf_new<std.tasks.ScopeFrame>(); std.buf_push<std.tasks.ScopeFrame>(mut b, std.tasks.Tasks.scope_enter(std.tasks.mk(), 0u64)); let sf = std.tasks.Tasks.scope_enter(std.tasks.mk(), 0u64); let sf2 = sf; let s = std.buf.slice_mut<std.tasks.ScopeFrame>(mut b, 0u64, 1u64); let (h, _) = s.split_at_mut(1u64); std.tasks.stash_sf(sf, move h); std.buf_push<std.tasks.ScopeFrame>(mut b, std.tasks.Tasks.scope_enter(std.tasks.mk(), 0u64)); std.tasks.Tasks.scope_exit(sf2) }", ".f")?
     let bad_stash_callees = bad_stash_pb.callees.clone()
     let bad_stash_patched = false
     for op in bad_stash_pb.cfg.ops.rows {
-        if op is blood.cfg.Op.Call { callee: blood.Callee.Slot { slot }, args } && args.len() == 2u64
-            && bad_stash_pb.cfg.types.nodes[blood.Ordinal.index(sg_arg_ty(bad_stash_pb.cfg, args[1]))] is blood.TyNode.Slice
+        if op is bloody.cfg.Op.Call { callee: bloody.Callee.Slot { slot }, args } && args.len() == 2u64
+            && bad_stash_pb.cfg.types.nodes[bloody.Ordinal.index(sg_arg_ty(bad_stash_pb.cfg, args[1]))] is bloody.TyNode.Slice
             && slot.to_u64() < bad_stash_callees.len() {
             bad_stash_callees[slot.to_u64()] = Option.Some(stash_sig.clone())
             bad_stash_patched = true
@@ -371,15 +371,15 @@ test "slice_split_at_mut preserves ScopeFrame resolution, task captures, and Can
     }
     let bad_stash = if !bad_stash_patched { "unpatched" } else {
         try { let _ = check_body_full(move bad_stash_pb.cfg, bad_stash_pb.env, bad_stash_callees, Option<u32>.None)?; "accepted" }
-        catch { blood.Rejected { diags } => sp_join_codes([blood.code_name(d.code) for d in diags]), _ => ? }
+        catch { bloody.Rejected { diags } => sp_join_codes([bloody.code_name(d.code) for d in diags]), _ => ? }
     }
     if bad_stash != "live_view" { errs.push("bad_stash=${bad_stash}") }
     let ok_stash_pb = compile_probe_closed_home("${base}${stash_fn}fn f() needs { std.tasks.Tasks } { let b = std.buf_new<std.tasks.ScopeFrame>(); std.buf_push<std.tasks.ScopeFrame>(mut b, std.tasks.Tasks.scope_enter(std.tasks.mk(), 0u64)); let sf = std.tasks.Tasks.scope_enter(std.tasks.mk(), 0u64); let sf2 = sf; let s = std.buf.slice_mut<std.tasks.ScopeFrame>(mut b, 0u64, 1u64); let (h, _) = s.split_at_mut(1u64); std.tasks.stash_sf(sf, move h); std.tasks.Tasks.scope_exit(sf2); std.buf_push<std.tasks.ScopeFrame>(mut b, std.tasks.Tasks.scope_enter(std.tasks.mk(), 0u64)) }", ".f")?
     let ok_stash_callees = ok_stash_pb.callees.clone()
     let ok_stash_patched = false
     for op in ok_stash_pb.cfg.ops.rows {
-        if op is blood.cfg.Op.Call { callee: blood.Callee.Slot { slot }, args } && args.len() == 2u64
-            && ok_stash_pb.cfg.types.nodes[blood.Ordinal.index(sg_arg_ty(ok_stash_pb.cfg, args[1]))] is blood.TyNode.Slice
+        if op is bloody.cfg.Op.Call { callee: bloody.Callee.Slot { slot }, args } && args.len() == 2u64
+            && ok_stash_pb.cfg.types.nodes[bloody.Ordinal.index(sg_arg_ty(ok_stash_pb.cfg, args[1]))] is bloody.TyNode.Slice
             && slot.to_u64() < ok_stash_callees.len() {
             ok_stash_callees[slot.to_u64()] = Option.Some(stash_sig.clone())
             ok_stash_patched = true
@@ -387,7 +387,7 @@ test "slice_split_at_mut preserves ScopeFrame resolution, task captures, and Can
     }
     let ok_stash = if !ok_stash_patched { "unpatched" } else {
         try { let _ = check_body_full(move ok_stash_pb.cfg, ok_stash_pb.env, ok_stash_callees, Option<u32>.None)?; "accepted" }
-        catch { blood.Rejected { diags } => sp_join_codes([blood.code_name(d.code) for d in diags]), _ => ? }
+        catch { bloody.Rejected { diags } => sp_join_codes([bloody.code_name(d.code) for d in diags]), _ => ? }
     }
     if ok_stash != "accepted" { errs.push("ok_stash=${ok_stash}") }
     // P0 #2: `flow_resolve_frame_paths` expands `SplitHalf` stored directly on a `ScopeFrame` slot.
@@ -420,8 +420,8 @@ test "slice_split_at_mut preserves ScopeFrame resolution, task captures, and Can
     let bad_fm_callees = bad_fm_pb.callees.clone()
     let bad_fm_patched = false
     for op in bad_fm_pb.cfg.ops.rows {
-        if op is blood.cfg.Op.Call { callee: blood.Callee.Slot { slot }, args } && args.len() == 2u64
-            && bad_fm_pb.cfg.types.nodes[blood.Ordinal.index(sg_arg_ty(bad_fm_pb.cfg, args[1]))] is blood.TyNode.Slice
+        if op is bloody.cfg.Op.Call { callee: bloody.Callee.Slot { slot }, args } && args.len() == 2u64
+            && bad_fm_pb.cfg.types.nodes[bloody.Ordinal.index(sg_arg_ty(bad_fm_pb.cfg, args[1]))] is bloody.TyNode.Slice
             && slot.to_u64() < bad_fm_callees.len() {
             bad_fm_callees[slot.to_u64()] = Option.Some(stash_sig.clone())
             bad_fm_patched = true
@@ -429,7 +429,7 @@ test "slice_split_at_mut preserves ScopeFrame resolution, task captures, and Can
     }
     let bad_fm: Vec<str> = if !bad_fm_patched { ["unpatched"] } else {
         try { let _ = check_body_full(move bad_fm_pb.cfg, bad_fm_pb.env, bad_fm_callees, Option<u32>.None)?; ["accepted"] }
-        catch { blood.Rejected { diags } => [blood.code_name(d.code) for d in diags], _ => ? }
+        catch { bloody.Rejected { diags } => [bloody.code_name(d.code) for d in diags], _ => ? }
     }
     if !bad_fm.any(|c| c == "live_view") { errs.push("bad_fm=${sp_join_codes(bad_fm)}") }
     std.r#test.assert_msg(errs.len() == 0, sp_join_codes(errs))
@@ -547,14 +547,14 @@ test "check_loan_set_writable fails closed for skipped-only or OOB SplitHalf and
     let cb = check_body_full(move pb.cfg, pb.env, pb.callees, Option<u32>.None)?
     let split_op_opt = Option<u64>.None
     for i in 0..cb.cfg.ops.rows.len() {
-        if cb.cfg.ops.rows[i] is blood.cfg.Op.Intrinsic { row: blood.intrinsics.IntrinsicId.SliceSplitAtMut, .. } {
+        if cb.cfg.ops.rows[i] is bloody.cfg.Op.Intrinsic { row: bloody.intrinsics.IntrinsicId.SliceSplitAtMut, .. } {
             split_op_opt = Option.Some(i)
             break
         }
     }
     let Option.Some(split_oi) = split_op_opt else { assert false; return }
     let other_oi: u64 = if split_oi == 0u64 { 1u64 } else { 0u64 }
-    let split_op: blood.cfg.OpId = blood.Ordinal.of(split_oi)
+    let split_op: bloody.cfg.OpId = bloody.Ordinal.of(split_oi)
     // 0: CopiedStrParam (skipped), 1: Static Mut (authority),
     // 2: SplitHalf([0]), 3: SplitHalf([99]), 4: SplitHalf([]),
     // 5: split_whole([0]), 6: SplitHalf([5]), 7: split_whole([99]),
@@ -583,10 +583,10 @@ test "check_loan_set_writable fails closed for skipped-only or OOB SplitHalf and
         use_loan: [],
         read_loan: [],
     }
-    let store_actions: Map<blood.cfg.OpId, blood.cfg.StoreAction> = Map.new()
-    let maybe_stores: Set<blood.cfg.OpId> = Set.new()
-    let refill_ops: Set<blood.cfg.OpId> = Set.new()
-    let take_elem_ops: Set<blood.cfg.OpId> = Set.new()
+    let store_actions: Map<bloody.cfg.OpId, bloody.cfg.StoreAction> = Map.new()
+    let maybe_stores: Set<bloody.cfg.OpId> = Set.new()
+    let refill_ops: Set<bloody.cfg.OpId> = Set.new()
+    let take_elem_ops: Set<bloody.cfg.OpId> = Set.new()
     let slabs = FlowSlabs {
         num_blocks: 1u32, num_locals: 1u32, num_leaves: 0u32, num_view_slots: cb.domains.view_slots.len().to_u32(),
         num_loans: n.to_u32(), leaf_words_stride: 0u32, loan_words_stride: 1u32,
@@ -609,7 +609,7 @@ test "check_loan_set_writable fails closed for skipped-only or OOB SplitHalf and
     // Mixed seed pairing grounded `Mut` (1) with ungrounded split cycle {10, 11} must fail closed.
     assert check_loan_set_writable(cb.cfg, cb.domains, flow, cur, [(1u64 << 1) | (1u64 << 10)]) is HandleLoans.Shared
     // Order-independent `{M, W}` where `W` is a `split_whole` falling through to lender slot `s_path`.
-    let Option.Some(s_path) = flow_root(cb.domains, blood.cfg.Root.Local { local: blood.Ordinal.of(0u64) }) else { assert false; return }
+    let Option.Some(s_path) = flow_root(cb.domains, bloody.cfg.Root.Local { local: bloody.Ordinal.of(0u64) }) else { assert false; return }
     for m_first in [true, false] {
         let m_id: u64 = if m_first { 0u64 } else { 1u64 }
         let w_id: u64 = if m_first { 1u64 } else { 0u64 }

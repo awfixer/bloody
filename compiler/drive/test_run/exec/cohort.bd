@@ -1,22 +1,22 @@
-namespace blood.drive;
+namespace bloody.drive;
 
-/// Soak escape hatch (`BLOOD_TEST_COHORT=0`) to disable canonical cohort `Subject.Group` link
+/// Soak escape hatch (`BDC_TEST_COHORT=0`) to disable canonical cohort `Subject.Group` link
 /// plans and cohort images, reverting to singleton per-test links. Cohort mode is on by default;
-/// `BLOOD_TEST_COHORT=1` also forces sibling widening below `K2_COHORT_WIDEN_MIN`.
+/// `BDC_TEST_COHORT=1` also forces sibling widening below `K2_COHORT_WIDEN_MIN`.
 fn k2_test_cohort_enabled() -> bool needs { std.os.Libc } {
-    blood.drive_core.env_text("BLOOD_TEST_COHORT") != "0"
+    bloody.drive_core.env_text("BDC_TEST_COHORT") != "0"
 }
 
 fn k2_test_cohort_force_widen() -> bool needs { std.os.Libc } {
-    blood.drive_core.env_text("BLOOD_TEST_COHORT") == "1"
+    bloody.drive_core.env_text("BDC_TEST_COHORT") == "1"
 }
 
-fn k2_cohort_lane(t: blood.runner.SelectedTest, step: K2DirectStep, policy: blood.runner.TestPolicy) -> Option<K2CohortLane> {
+fn k2_cohort_lane(t: bloody.runner.SelectedTest, step: K2DirectStep, policy: bloody.runner.TestPolicy) -> Option<K2CohortLane> {
     if policy.trace || policy.source is .Search | .Replay { return .None }
     if t.abi.vm_only() || t.span.count == 0 { return .None }
     let rel = t.effective_release() || policy.effective_release()
-    let grd = blood.runner.GuardMode.merge(t.effective_guard(), policy.effective_guard())
-    let san = blood.runner.resolved_sanitizer(t, policy)
+    let grd = bloody.runner.GuardMode.merge(t.effective_guard(), policy.effective_guard())
+    let san = bloody.runner.resolved_sanitizer(t, policy)
     match t.engine {
         .Native => {
             if rel || grd.enabled() || san.is_enabled() { return .Some(k2_cohort_lane_for_mode(rel, grd, san)) }
@@ -32,7 +32,7 @@ fn k2_cohort_lane(t: blood.runner.SelectedTest, step: K2DirectStep, policy: bloo
 }
 
 enum K2CohortArtifact {
-    Image(blood.emit.DevImage, blood.emit.NativeLinkSpec)
+    Image(bloody.emit.DevImage, bloody.emit.NativeLinkSpec)
     Binary(str)
     /// Cohort could not be assembled (e.g. <= 1 eligible member, conflict, or trap);
     /// callers fall back cleanly to the singleton route before any execution.
@@ -40,15 +40,15 @@ enum K2CohortArtifact {
 }
 
 struct K2CohortMember {
-    validated: blood.runner.ValidatedNativeCase
-    cone: blood.query.TestConeSpec
-    abi: blood.query.TestCasePlan
+    validated: bloody.runner.ValidatedNativeCase
+    cone: bloody.query.TestConeSpec
+    abi: bloody.query.TestCasePlan
     target: str
 }
 
 struct K2PreparedCohort {
     artifact: K2CohortArtifact
-    cases: Map<blood.ingest.Lineage, K2CohortMember>
+    cases: Map<bloody.ingest.Lineage, K2CohortMember>
 }
 
 fn K2PreparedCohort.singleton() -> K2PreparedCohort {
@@ -56,7 +56,7 @@ fn K2PreparedCohort.singleton() -> K2PreparedCohort {
 }
 
 struct K2LinkCohort {
-    digest: blood.Hash
+    digest: bloody.Hash
     dependency: bool
     pkg: str
     pkg_home: str
@@ -67,21 +67,21 @@ struct K2LinkCohort {
 
 struct K2CohortCache {
     pkg_roots: Map<(bool, str, str), Vec<K2CohortRoot>> = Map.new()
-    by_key: Map<blood.Hash, K2PreparedCohort> = Map.new()
+    by_key: Map<bloody.Hash, K2PreparedCohort> = Map.new()
     scratch_dirs: Vec<str> = []
 }
 
-priv fn k2_unit_source_pairs(units: Vec<blood.query.DevRow>) -> Vec<(blood.link.UnitId, blood_core.DefName)> {
+priv fn k2_unit_source_pairs(units: Vec<bloody.query.DevRow>) -> Vec<(bloody.link.UnitId, bloody_core.DefName)> {
     [(row.id, row.name.clone()) for row in units]
 }
 
-priv fn k2_collect_unit_sources_pairs(mut disk: blood.drive_core.Disk, owner: blood.store_v2.Session, pin: blood_core.PublishFence, mut h: K2TestHost, units: Vec<(blood.link.UnitId, blood_core.DefName)>) -> Map<blood.link.UnitId, compiler.UnitSource> needs { std.os.Libc, std.sys.Fs } {
+priv fn k2_collect_unit_sources_pairs(mut disk: bloody.drive_core.Disk, owner: bloody.store_v2.Session, pin: bloody_core.PublishFence, mut h: K2TestHost, units: Vec<(bloody.link.UnitId, bloody_core.DefName)>) -> Map<bloody.link.UnitId, compiler.UnitSource> needs { std.os.Libc, std.sys.Fs } {
     if units.len() == 0 { return Map.new() }
-    let memo = Map.new<blood_core.DefName, Option<compiler.UnitSource>>()
-    let missing_source = Set.new<blood_core.DefName>()
+    let memo = Map.new<bloody_core.DefName, Option<compiler.UnitSource>>()
+    let missing_source = Set.new<bloody_core.DefName>()
     for (_, name) in units {
         if name.pkg != "std" &&
-            unit_source_memo(mut memo, h.sites, name, blood.emit.SourceRequest.Traps) is .None {
+            unit_source_memo(mut memo, h.sites, name, bloody.emit.SourceRequest.Traps) is .None {
             let _ = missing_source.insert(name.clone())
         }
     }
@@ -89,16 +89,16 @@ priv fn k2_collect_unit_sources_pairs(mut disk: blood.drive_core.Disk, owner: bl
         k2_restore_host_sites_for(mut disk, owner, pin, mut h, .Some(missing_source.clone()))
         for name in missing_source.items_view() { let _ = memo.remove(name) }
     }
-    let sources = Map.with_capacity<blood.link.UnitId, compiler.UnitSource>(units.len())
+    let sources = Map.with_capacity<bloody.link.UnitId, compiler.UnitSource>(units.len())
     for (id, name) in units {
-        if unit_source_memo(mut memo, h.sites, name, blood.emit.SourceRequest.Traps) is .Some(src) {
+        if unit_source_memo(mut memo, h.sites, name, bloody.emit.SourceRequest.Traps) is .Some(src) {
             sources.insert(id, src)
         }
     }
     sources
 }
 
-priv fn k2_resolve_bundle_sources(mut disk: blood.drive_core.Disk, owner: blood.store_v2.Session, pin: blood_core.PublishFence, mut h: K2TestHost, move src: K2BundleSources) -> Map<blood.link.UnitId, compiler.UnitSource> needs { std.os.Libc, std.sys.Fs } {
+priv fn k2_resolve_bundle_sources(mut disk: bloody.drive_core.Disk, owner: bloody.store_v2.Session, pin: bloody_core.PublishFence, mut h: K2TestHost, move src: K2BundleSources) -> Map<bloody.link.UnitId, compiler.UnitSource> needs { std.os.Libc, std.sys.Fs } {
     match move src {
         .Empty => Map.new()
         .Deferred(units) => k2_collect_unit_sources_pairs(mut disk, owner, pin, mut h, units)
@@ -106,7 +106,7 @@ priv fn k2_resolve_bundle_sources(mut disk: blood.drive_core.Disk, owner: blood.
     }
 }
 
-fn k2_collect_unit_sources(mut disk: blood.drive_core.Disk, owner: blood.store_v2.Session, pin: blood_core.PublishFence, mut h: K2TestHost, units: Vec<blood.query.DevRow>) -> Map<blood.link.UnitId, compiler.UnitSource> needs { std.os.Libc, std.sys.Fs } {
+fn k2_collect_unit_sources(mut disk: bloody.drive_core.Disk, owner: bloody.store_v2.Session, pin: bloody_core.PublishFence, mut h: K2TestHost, units: Vec<bloody.query.DevRow>) -> Map<bloody.link.UnitId, compiler.UnitSource> needs { std.os.Libc, std.sys.Fs } {
     k2_collect_unit_sources_pairs(mut disk, owner, pin, mut h, k2_unit_source_pairs(units))
 }
 
@@ -123,7 +123,7 @@ fn k2_direct_cache_dirs(h: K2TestHost, cold: bool) -> Option<(str, str, Option<s
     } else if h.dir != "" {
         "${h.dir}/dev-c-objs"
     } else {
-        let tmp = blood.drive_core.scratch_work_dir("k2-dev-c") ?? return .None
+        let tmp = bloody.drive_core.scratch_work_dir("k2-dev-c") ?? return .None
         scratch = .Some(tmp.clone())
         "$tmp/dev-c-objs"
     }
@@ -137,7 +137,7 @@ fn k2_direct_cache_dirs(h: K2TestHost, cold: bool) -> Option<(str, str, Option<s
 /// slots, so they keep `base_cache`. Incremental writable runs use a sibling `cohort` subdirectory
 /// so `Install.Base` / `Install.Fold` rotations cannot collide with singleton `Main`/`Spare` or
 /// `memo.{a,b}` pack files.
-fn k2_cohort_cache_dir(base_cache: str, mode: blood.query.CacheMode, borrow_ws: bool) -> (str, bool) {
+fn k2_cohort_cache_dir(base_cache: str, mode: bloody.query.CacheMode, borrow_ws: bool) -> (str, bool) {
     if borrow_ws || (mode is .Cold) || base_cache == "" {
         (base_cache.clone(), false)
     } else {
@@ -149,9 +149,9 @@ fn k2_cohort_cache_dir(base_cache: str, mode: blood.query.CacheMode, borrow_ws: 
 /// shared direct stream image so `dev_arm64.snapshot`'s `fclonefileat` stays O(1) without
 /// `EEXIST`, and concurrent body edits sharing a `selection_provider` digest cannot rename over
 /// another run's executable). The caller pushes `snap_dir` onto `cohorts.scratch_dirs`.
-fn k2_cohort_snapshot_dest(tests_dir: str, digest: blood.Hash, target: str) -> Option<(str, str)> needs { std.os.Libc } {
+fn k2_cohort_snapshot_dest(tests_dir: str, digest: bloody.Hash, target: str) -> Option<(str, str)> needs { std.os.Libc } {
     let .Some(snap_dir) = (try std.os.temp_dir(tests_dir, "cohort")).ok() else { return .None }
-    let dest = "$snap_dir/${blood.drive_core.runner_bin_name(digest.hex(), target)}"
+    let dest = "$snap_dir/${bloody.drive_core.runner_bin_name(digest.hex(), target)}"
     .Some((snap_dir, dest))
 }
 
@@ -161,16 +161,16 @@ fn k2_cohort_pkg_name(pkg: str, path: str) -> str {
     if pkg != "" { pkg.clone() } else { "path:$path" }
 }
 
-fn k2_cohort_open_groups(owner: blood.store_v2.Session, pin: blood_core.PublishFence, base_q: blood.query.QueryRequest, cohort_cache: str, borrow_dir: Option<str>, use_inspect: bool, groups: Vec<K2LinkCohort>, files_len: u64, mut prof: blood.drive_core.RunProfile, mut phase: blood.drive_core.ProfileSpan) -> (blood.query.QuerySession, Vec<blood_core.Product>) needs { std.os.Libc, std.sys.Fs, std.sys.Process } fails { blood.query.QueryFault } {
-    let products: Vec<blood_core.Product> = Vec.with_capacity(groups.len())
+fn k2_cohort_open_groups(owner: bloody.store_v2.Session, pin: bloody_core.PublishFence, base_q: bloody.query.QueryRequest, cohort_cache: str, borrow_dir: Option<str>, use_inspect: bool, groups: Vec<K2LinkCohort>, files_len: u64, mut prof: bloody.drive_core.RunProfile, mut phase: bloody.drive_core.ProfileSpan) -> (bloody.query.QuerySession, Vec<bloody_core.Product>) needs { std.os.Libc, std.sys.Fs, std.sys.Process } fails { bloody.query.QueryFault } {
+    let products: Vec<bloody_core.Product> = Vec.with_capacity(groups.len())
     let params = base_q.parameters.clone()
     for g in groups {
-        let (_, d, raw) = blood.query.test_cohort_roster([item.id for item in g.roots])
-        let prod = blood.query.test_cohort_product(d)
+        let (_, d, raw) = bloody.query.test_cohort_roster([item.id for item in g.roots])
+        let prod = bloody.query.test_cohort_product(d)
         products.push(prod)
-        params.insert(blood.query.test_cohort_param_key(d), move raw)
+        params.insert(bloody.query.test_cohort_param_key(d), move raw)
     }
-    let cq = blood.query.QueryRequest {
+    let cq = bloody.query.QueryRequest {
         scope: .Roots(products.clone()),
         cache_dir: cohort_cache.clone(),
         borrow_dir: borrow_dir.clone(),
@@ -178,20 +178,20 @@ fn k2_cohort_open_groups(owner: blood.store_v2.Session, pin: blood_core.PublishF
         parameters: params,
         ..base_q.clone()
     }
-    let _ = blood.drive_core.advance_span(mut prof, mut phase, .Dispatch)
+    let _ = bloody.drive_core.advance_span(mut prof, mut phase, .Dispatch)
     let cs = if use_inspect { k2_inspect_group(owner, pin, cq)? } else { k2_check_group(owner, pin, cq)? }
     let s = cs.result.stats
     let nested = s.wave_ns + s.commit_ns + s.install_ns
-    let _ = blood.drive_core.advance_excluding(mut prof, mut phase, .Dispatch, nested)
+    let _ = bloody.drive_core.advance_excluding(mut prof, mut phase, .Dispatch, nested)
     qv2_profile_result(mut prof, s)
-    if blood.drive_core.env_text("BLOOD_QUERY_PROFILE") == "1" {
+    if bloody.drive_core.env_text("BDC_QUERY_PROFILE") == "1" {
         qv2_profile_dump(s, files_len, 0, cs.result.issues.view_of())
     }
     (cs, products)
 }
 
-fn k2_non_blocked_members(issues: [blood.query.QueryIssue]) -> Set<blood_core.DefId> {
-    let bad = Set.new<blood_core.DefId>()
+fn k2_non_blocked_members(issues: [bloody.query.QueryIssue]) -> Set<bloody_core.DefId> {
+    let bad = Set.new<bloody_core.DefId>()
     for issue in issues {
         if !issue.blocked {
             if issue.member_id() is .Some(id) { let _ = bad.insert(id) }
@@ -200,7 +200,7 @@ fn k2_non_blocked_members(issues: [blood.query.QueryIssue]) -> Set<blood_core.De
     bad
 }
 
-fn k2_fill_choice(mut c: K2Choice, t: blood.runner.SelectedTest) {
+fn k2_fill_choice(mut c: K2Choice, t: bloody.runner.SelectedTest) {
     c.cone = t.cone.cone_obj_digest.hex()
     c.tier = .Some(t.cone.tier)
     c.process = t.process
@@ -228,9 +228,9 @@ priv fn k2_cache_has_x64_image(cohorts: view K2CohortCache) -> bool {
     false
 }
 
-priv fn k2_all_remaining_eligible(pick_ids: view Vec<Option<blood_core.DefId>>, pick_pos: u64, eligible_ids: view Vec<blood_core.DefId>) -> bool {
+priv fn k2_all_remaining_eligible(pick_ids: view Vec<Option<bloody_core.DefId>>, pick_pos: u64, eligible_ids: view Vec<bloody_core.DefId>) -> bool {
     if pick_pos >= pick_ids.len() { return false }
-    let eligible = Set.with_capacity<blood_core.DefId>(eligible_ids.len())
+    let eligible = Set.with_capacity<bloody_core.DefId>(eligible_ids.len())
     for ei in 0u64..eligible_ids.len() { let _ = eligible.insert(eligible_ids[ei]) }
     for pj in pick_pos..pick_ids.len() {
         if pick_ids[pj] is .Some(id) && !eligible.contains(id) { return false }
@@ -238,7 +238,7 @@ priv fn k2_all_remaining_eligible(pick_ids: view Vec<Option<blood_core.DefId>>, 
     true
 }
 
-priv fn k2_has_more_uncached_picks(pick_ids: view Vec<Option<blood_core.DefId>>, pick_pos: u64) -> bool {
+priv fn k2_has_more_uncached_picks(pick_ids: view Vec<Option<bloody_core.DefId>>, pick_pos: u64) -> bool {
     if pick_pos >= pick_ids.len() { return true }
     for pj in (pick_pos + 1u64)..pick_ids.len() {
         if pick_ids[pj] is .Some(_) { return true }
@@ -246,7 +246,7 @@ priv fn k2_has_more_uncached_picks(pick_ids: view Vec<Option<blood_core.DefId>>,
     false
 }
 
-priv fn k2_clear_link_inputs(mut link: blood.query.LinkInputs) {
+priv fn k2_clear_link_inputs(mut link: bloody.query.LinkInputs) {
     link.units = []
     link.graph = []
     link.cones = []
@@ -254,8 +254,8 @@ priv fn k2_clear_link_inputs(mut link: blood.query.LinkInputs) {
     link.runtime = []
 }
 
-priv fn k2_release_session_for_emit(mut cs: blood.query.QuerySession) needs { std.os.Libc, std.sys.Fs } {
-    let prof_release = blood.drive_core.env_text("BLOOD_QUERY_PROFILE") == "1"
+priv fn k2_release_session_for_emit(mut cs: bloody.query.QuerySession) needs { std.os.Libc, std.sys.Fs } {
+    let prof_release = bloody.drive_core.env_text("BDC_QUERY_PROFILE") == "1"
     let rss_before_release = if prof_release { std.perf.rss_bytes() ?? 0u64 } else { 0u64 }
     cs.release_for_emit()
     if prof_release {
@@ -269,19 +269,19 @@ priv fn k2_release_session_for_emit(mut cs: blood.query.QuerySession) needs { st
 /// Read-only inputs of one K2 cohort build; mutable session, host, cache and profile cursors stay
 /// explicit parameters.
 priv struct K2CohortBuildEnv {
-    owner: view blood.store_v2.Session
-    pin: blood_core.PublishFence
-    prod: blood_core.Product
+    owner: view bloody.store_v2.Session
+    pin: bloody_core.PublishFence
+    prod: bloody_core.Product
     cold: bool
     key: view K2CohortKey
-    native: view blood.emit.NativeLinkSpec
+    native: view bloody.emit.NativeLinkSpec
     roots: view Vec<K2CohortRoot>
     manifest_target: view str
-    row_by_lin: view Map<blood.ingest.Lineage, blood.query.TestManifestRow>
-    pick_id: blood_core.DefId
-    priv picked_ids: view Set<blood_core.DefId>
+    row_by_lin: view Map<bloody.ingest.Lineage, bloody.query.TestManifestRow>
+    pick_id: bloody_core.DefId
+    priv picked_ids: view Set<bloody_core.DefId>
     session_lifetime: K2SessionLifetime
-    pick_ids: view Vec<Option<blood_core.DefId>>
+    pick_ids: view Vec<Option<bloody_core.DefId>>
     pick_pos: u64
 }
 
@@ -290,17 +290,17 @@ priv struct K2CohortBuildEnv {
 /// Returns `false` when slicing a widened cohort fails so the caller falls back to singleton
 /// execution instead of warning on unselected siblings.
 priv fn k2_record_cohort_release_dbg(
-    mut cs: blood.query.QuerySession,
-    prod: blood_core.Product,
-    picked_ids: view Set<blood_core.DefId>,
-    eligible_ids: [blood_core.DefId],
-    link: blood.query.LinkInputs,
-    closed: blood.query.ClosedBundle,
-    rep: blood.runner.SelectedTest,
+    mut cs: bloody.query.QuerySession,
+    prod: bloody_core.Product,
+    picked_ids: view Set<bloody_core.DefId>,
+    eligible_ids: [bloody_core.DefId],
+    link: bloody.query.LinkInputs,
+    closed: bloody.query.ClosedBundle,
+    rep: bloody.runner.SelectedTest,
     mut collector: ReleaseDbgCollector,
 ) -> bool needs { std.sys.Fs } {
     if !rep.effective_release() || !release_dbg_closed_has_unit(closed) { return true }
-    let picked_eligible: Vec<blood_core.DefId> = [id for id in eligible_ids if picked_ids.contains(id)]
+    let picked_eligible: Vec<bloody_core.DefId> = [id for id in eligible_ids if picked_ids.contains(id)]
     if picked_eligible.len() == eligible_ids.len() {
         release_dbg_collect(mut collector, link, closed)
         return true
@@ -313,27 +313,27 @@ priv fn k2_record_cohort_release_dbg(
 }
 
 fn k2_build_cohort_in_session(
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     env: K2CohortBuildEnv,
-    mut cs: blood.query.QuerySession,
+    mut cs: bloody.query.QuerySession,
     mut h: K2TestHost,
-    mut native_memo: Map<(str, str), blood.emit.NativeLinkSpec>,
+    mut native_memo: Map<(str, str), bloody.emit.NativeLinkSpec>,
     mut cohorts: K2CohortCache,
     mut session_state: K2SessionState,
-    mut prof: blood.drive_core.RunProfile,
-    mut phase: blood.drive_core.ProfileSpan,
+    mut prof: bloody.drive_core.RunProfile,
+    mut phase: bloody.drive_core.ProfileSpan,
 ) -> K2PreparedCohort needs { std.os.Libc, std.sys.Fs } {
     if !k2_live(env.owner, env.pin) || !cs.is_clean() { return K2PreparedCohort.singleton() }
-    let auto = blood.emit.dev_test_auto_backend()
+    let auto = bloody.emit.dev_test_auto_backend()
     // Classify sibling eligibility under `CaseSource.Default` so a `--seeds` span on the selected
     // pick does not exclude plain siblings from the canonical cohort roster.
-    let cohort_policy = blood.runner.TestPolicy { source: .Default, ..h.policy.clone() }
-    let eligible_ids: Vec<blood_core.DefId> = Vec.with_capacity(env.roots.len())
-    let eligible_tests: Vec<blood.runner.SelectedTest> = Vec.with_capacity(env.roots.len())
+    let cohort_policy = bloody.runner.TestPolicy { source: .Default, ..h.policy.clone() }
+    let eligible_ids: Vec<bloody_core.DefId> = Vec.with_capacity(env.roots.len())
+    let eligible_tests: Vec<bloody.runner.SelectedTest> = Vec.with_capacity(env.roots.len())
     let has_pick = false
     for ri in 0..env.roots.len() {
         let cand = env.roots[ri]
-        let .Some(row) = env.row_by_lin.get_view(blood.query.as_lineage(cand.id)) else { continue }
+        let .Some(row) = env.row_by_lin.get_view(bloody.query.as_lineage(cand.id)) else { continue }
         // Keep step-budgeted (`counted`) tests singleton so indirect-call expansion cannot widen
         // countedness into unrelated sibling units.
         if row.counted_group != 0u32 { continue }
@@ -341,12 +341,12 @@ fn k2_build_cohort_in_session(
             let .Some(cand_nat) = (try k2_native_inputs_cached(mut disk, mut h, env.key.target, cand.path, mut native_memo)).ok() else { continue }
             if k2_native_cfg_digest(cand_nat) != env.key.native { continue }
         }
-        let .Some(sib_t) = (try blood.runner.resolve_selected_test_row(cand.name, cand.id, h.target, env.manifest_target, row, cohort_policy, .Implicit)).ok() else { continue }
+        let .Some(sib_t) = (try bloody.runner.resolve_selected_test_row(cand.name, cand.id, h.target, env.manifest_target, row, cohort_policy, .Implicit)).ok() else { continue }
         let .Ok(sib_step) = k2_direct_step(K2DirectInputs {
             engine: sib_t.engine
             direct: h.direct
             system_disk: disk.is_system()
-            eligible: blood.runner.direct_native_eligible(sib_t, cohort_policy)
+            eligible: bloody.runner.direct_native_eligible(sib_t, cohort_policy)
             auto: auto.clone()
             strict: h.policy.strict
             jit: h.policy.jit
@@ -358,7 +358,7 @@ fn k2_build_cohort_in_session(
         eligible_tests.push(sib_t)
     }
     if !has_pick || eligible_ids.len() <= 1 { return K2PreparedCohort.singleton() }
-    let direct_sources: Option<Map<blood.link.UnitId, compiler.UnitSource>> = .None
+    let direct_sources: Option<Map<bloody.link.UnitId, compiler.UnitSource>> = .None
     if env.key.lane is .Direct(backend) {
         let .Some(batch) = (try cs.selected_test_batch(env.prod, eligible_ids)).ok() else {
             return K2PreparedCohort.singleton()
@@ -368,14 +368,14 @@ fn k2_build_cohort_in_session(
             return K2PreparedCohort.singleton()
         }
         if scratch is .Some(tmp) { cohorts.scratch_dirs.push(tmp) }
-        let digest = blood.emit.selection_provider(batch.link)
+        let digest = bloody.emit.selection_provider(batch.link)
         let .Some((snap_dir, dest)) = k2_cohort_snapshot_dest(tests_dir, digest, h.target) else {
             return K2PreparedCohort.singleton()
         }
         cohorts.scratch_dirs.push(snap_dir)
         let expected_slots = batch.products.len()
-        let direct_cases = Map.with_capacity<blood.ingest.Lineage, K2CohortMember>(eligible_tests.len())
-        let direct_valid = if blood.runner.ValidatedCohortIndex.from_link(batch.link) is .Some(link_idx) {
+        let direct_cases = Map.with_capacity<bloody.ingest.Lineage, K2CohortMember>(eligible_tests.len())
+        let direct_valid = if bloody.runner.ValidatedCohortIndex.from_link(batch.link) is .Some(link_idx) {
             for sib_t in eligible_tests {
                 let .Some(validated) = link_idx.lookup_link(batch.link, sib_t) else {
                     break false
@@ -383,14 +383,14 @@ fn k2_build_cohort_in_session(
                 direct_cases.insert(sib_t.cone.test_def, K2CohortMember { validated, cone: sib_t.cone, abi: sib_t.abi.clone(), target: sib_t.target.clone() })
             } else { true }
         } else { false }
-        let _ = blood.drive_core.advance_span(mut prof, mut phase, .Emit)
-        let assembled = try qv2_host_batch_image(mut cs, mut disk, h.identity, move batch, .Test, env.native, sources, dev_cache, dest, Option<blood.emit.DevBackend>.Some(backend), "cohort:${env.key.pkg}")
-        let emit_ns = blood.drive_core.advance_span(mut prof, mut phase, .Dispatch)
+        let _ = bloody.drive_core.advance_span(mut prof, mut phase, .Emit)
+        let assembled = try qv2_host_batch_image(mut cs, mut disk, h.identity, move batch, .Test, env.native, sources, dev_cache, dest, Option<bloody.emit.DevBackend>.Some(backend), "cohort:${env.key.pkg}")
+        let emit_ns = bloody.drive_core.advance_span(mut prof, mut phase, .Dispatch)
         if emit_ns > 0 && k2_wants_slow_items(prof) {
             let a0 = std.perf.heap_allocs()
             let b0 = std.perf.heap_bytes()
-            blood.drive_core.record_item(mut prof, .Emit, "cohort:${env.key.pkg}", emit_ns, "${eligible_tests.len()} tests direct")
-            blood.drive_core.RunProfile.exclude_observer_allocs(mut prof, a0, b0)
+            bloody.drive_core.record_item(mut prof, .Emit, "cohort:${env.key.pkg}", emit_ns, "${eligible_tests.len()} tests direct")
+            bloody.drive_core.RunProfile.exclude_observer_allocs(mut prof, a0, b0)
         }
         match move assembled {
             .Ok(.Some(done)) => {
@@ -414,10 +414,10 @@ fn k2_build_cohort_in_session(
         return K2PreparedCohort.singleton()
     }
     if closed.const_trap is .Trapped { return K2PreparedCohort.singleton() }
-    let .Some(bundle_idx) = blood.runner.ValidatedCohortIndex.from_bundle(closed) else {
+    let .Some(bundle_idx) = bloody.runner.ValidatedCohortIndex.from_bundle(closed) else {
         return K2PreparedCohort.singleton()
     }
-    let cases = Map.with_capacity<blood.ingest.Lineage, K2CohortMember>(eligible_tests.len())
+    let cases = Map.with_capacity<bloody.ingest.Lineage, K2CohortMember>(eligible_tests.len())
     for sib_t in eligible_tests {
         let .Some(validated) = bundle_idx.lookup_bundle(closed, sib_t) else {
             return K2PreparedCohort.singleton()
@@ -425,11 +425,11 @@ fn k2_build_cohort_in_session(
         cases.insert(sib_t.cone.test_def, K2CohortMember { validated, cone: sib_t.cone, abi: sib_t.abi.clone(), target: sib_t.target.clone() })
     }
     let rep = eligible_tests[0].clone()
-    let .Some(dir) = (try blood.drive_core.scratch_work_dir("k2-cohort")).ok() else {
+    let .Some(dir) = (try bloody.drive_core.scratch_work_dir("k2-cohort")).ok() else {
         return K2PreparedCohort.singleton()
     }
     cohorts.scratch_dirs.push(dir.clone())
-    let bin = "$dir/${blood.drive_core.runner_bin_name("cohort", h.target)}"
+    let bin = "$dir/${bloody.drive_core.runner_bin_name("cohort", h.target)}"
     let sources = match move direct_sources {
         .Some(s) => s
         .None => k2_collect_unit_sources(mut disk, env.owner, env.pin, mut h, batch.link.units)
@@ -438,27 +438,27 @@ fn k2_build_cohort_in_session(
         return K2PreparedCohort.singleton()
     }
     if env.session_lifetime is .ReleaseBeforeEmit && k2_all_remaining_eligible(env.pick_ids, env.pick_pos, eligible_ids) {
-        let _ = blood.drive_core.advance_span(mut prof, mut phase, .ReleaseForEmit)
+        let _ = bloody.drive_core.advance_span(mut prof, mut phase, .ReleaseForEmit)
         batch.products = []
         k2_clear_link_inputs(mut batch.link)
         k2_release_session_for_emit(mut cs)
         session_state = .Released
     }
-    let _ = blood.drive_core.advance_span(mut prof, mut phase, .Emit)
+    let _ = bloody.drive_core.advance_span(mut prof, mut phase, .Emit)
     // The LLVM build advances the phase itself (into `Link`), so the cohort's item reads its own clock.
-    let emit_start: u64 = if k2_wants_slow_items(prof) { blood.drive_core.clock_now_ns() } else { 0u64 }
+    let emit_start: u64 = if k2_wants_slow_items(prof) { bloody.drive_core.clock_now_ns() } else { 0u64 }
     let built = if k2_test_objs_cache_dir(disk, h, env.cold) is .Some(objs_dir) {
         try k2_emit_cached_test_binary(mut disk, move closed, rep, h, objs_dir, env.cold, env.native, sources, dir, bin, mut prof, mut phase)
     } else {
-        try blood.runner.selected_test_binary(mut disk, move closed, rep, h.identity.emitter, env.native, sources, dir, bin, mut prof, mut phase)
+        try bloody.runner.selected_test_binary(mut disk, move closed, rep, h.identity.emitter, env.native, sources, dir, bin, mut prof, mut phase)
     }
-    let _ = blood.drive_core.advance_span(mut prof, mut phase, .Dispatch)
+    let _ = bloody.drive_core.advance_span(mut prof, mut phase, .Dispatch)
     if k2_wants_slow_items(prof) {
-        let emit_ns = blood.drive_core.profile_since_ns(emit_start, blood.drive_core.clock_now_ns())
+        let emit_ns = bloody.drive_core.profile_since_ns(emit_start, bloody.drive_core.clock_now_ns())
         let a0 = std.perf.heap_allocs()
         let b0 = std.perf.heap_bytes()
-        blood.drive_core.record_item(mut prof, .Emit, "cohort:${env.key.pkg}", emit_ns, "${eligible_tests.len()} tests llvm (incl. cc+link)")
-        blood.drive_core.RunProfile.exclude_observer_allocs(mut prof, a0, b0)
+        bloody.drive_core.record_item(mut prof, .Emit, "cohort:${env.key.pkg}", emit_ns, "${eligible_tests.len()} tests llvm (incl. cc+link)")
+        bloody.drive_core.RunProfile.exclude_observer_allocs(mut prof, a0, b0)
     }
     if built is .Err(_) { return K2PreparedCohort.singleton() }
     K2PreparedCohort { artifact: .Binary(bin), cases }
@@ -467,36 +467,36 @@ fn k2_build_cohort_in_session(
 /// Read-only inputs of one selected cohort member shared by [[k2_prepare_choice_cohort]] and
 /// [[k2_try_cohort_exec]]; mutable session, cache and profile cursors stay explicit parameters.
 priv struct K2CohortEnv {
-    owner: view blood.store_v2.Session
-    pin: blood_core.PublishFence
-    prod: blood_core.Product
+    owner: view bloody.store_v2.Session
+    pin: bloody_core.PublishFence
+    prod: bloody_core.Product
     cold: bool
     g: view K2LinkCohort
     path: view str
     manifest_target: view str
-    row_by_lin: view Map<blood.ingest.Lineage, blood.query.TestManifestRow>
-    row: view blood.query.TestManifestRow
+    row_by_lin: view Map<bloody.ingest.Lineage, bloody.query.TestManifestRow>
+    row: view bloody.query.TestManifestRow
     hit: view K2Pick
     listing: bool
     choice_idx: u64
-    priv picked_ids: view Set<blood_core.DefId>
+    priv picked_ids: view Set<bloody_core.DefId>
     session_lifetime: K2SessionLifetime
-    pick_ids: view Vec<Option<blood_core.DefId>>
+    pick_ids: view Vec<Option<bloody_core.DefId>>
     pick_pos: u64
 }
 
 fn k2_try_cohort_exec(
     env: K2CohortEnv,
-    mut disk: blood.drive_core.Disk,
-    mut cs: blood.query.QuerySession,
+    mut disk: bloody.drive_core.Disk,
+    mut cs: bloody.query.QuerySession,
     mut h: K2TestHost,
-    mut native_memo: Map<(str, str), blood.emit.NativeLinkSpec>,
+    mut native_memo: Map<(str, str), bloody.emit.NativeLinkSpec>,
     mut cohorts: K2CohortCache,
-    t: blood.runner.SelectedTest,
+    t: bloody.runner.SelectedTest,
     lane: K2CohortLane,
     mut session_state: K2SessionState,
-    mut prof: blood.drive_core.RunProfile,
-    mut phase: blood.drive_core.ProfileSpan,
+    mut prof: bloody.drive_core.RunProfile,
+    mut phase: bloody.drive_core.ProfileSpan,
 ) -> Option<K2Exec> needs { std.os.Libc, std.sys.Fs } fails { HostRefusal } {
     if env.g.roots.len() <= 1 { return .None }
     let native = k2_native_inputs_cached(mut disk, mut h, t.target, env.path, mut native_memo)?

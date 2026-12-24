@@ -117,7 +117,7 @@ not `pkg/tls`-only):
   every target in `tools/binsec/targets.tsv` (`secure` checks covering `pkg/tls` and `std.crypto`,
   including secret erasure, plus `insecure` negative controls), run with BINSEC/Rel on the Linux baseline `x86-64` (SSE2) software
   path (6-way sharded in `compiler-release.yml`) with
-  `BLOOD_LTO=off` in automated CI (`thin`/`full` are manual `workflow_dispatch` only). CPUID
+  `BDC_LTO=off` in automated CI (`thin`/`full` are manual `workflow_dispatch` only). CPUID
   latches pin off AES-NI, PCLMULQDQ, and SHA-NI, and results hold only for the fixed public lengths tested.
   `x86-64-v3` (AVX2/BMI2) is outside `tools/binsec`.
 - **`tools/ctgrind`** (`.github/workflows/crypto-ctgrind.yml` and `.github/workflows/compiler-release.yml`):
@@ -129,9 +129,9 @@ not `pkg/tls`-only):
   controls (branch and address taint), and a fail-closed zero-`div`/`idiv` `objdump` gate on Linux
   `x86-64` (plus `udiv`/`sdiv` on `aarch64-unknown-linux-gnu` via `--arm64-div`, and
   `// ctgrind:allow(...)` anchor resolution for `rsa_sign.bd`). Push and PR runs execute
-  `x86-64-v3` with `BLOOD_LTO=off` (`generic` and `thin`/`full` LTO are manual `workflow_dispatch`
-  only); automated `generic` coverage and `BLOOD_LTO=thin`/`full` run in the release workflow's
-  `x86-64-v3`/`generic` × `off`/`thin`/`full` matrix. `tools/ctgrind` does not latch `__blood_cpuid_*`,
+  `x86-64-v3` with `BDC_LTO=off` (`generic` and `thin`/`full` LTO are manual `workflow_dispatch`
+  only); automated `generic` coverage and `BDC_LTO=thin`/`full` run in the release workflow's
+  `x86-64-v3`/`generic` × `off`/`thin`/`full` matrix. `tools/ctgrind` does not latch `__bloody_cpuid_*`,
   so it executes whichever AES-NI, PCLMULQDQ, or SHA-NI path Valgrind and the runner CPU expose
   (`x86-64-v3` itself does not statically enable those instructions). It is dynamic taint analysis
   over executed inputs for secret-dependent branches and memory addresses, not an exhaustive proof.

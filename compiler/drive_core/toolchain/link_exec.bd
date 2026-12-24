@@ -1,6 +1,6 @@
 /// Run a link for the emitter or test runner. Prepare staged inputs, choose a direct linker
 /// or the compiler driver, then sign and publish only a successful result.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 /// Why a link refused: cc could not be started, or ran and answered nonzero.
 pub enum LinkFault { Spawn { at: str, path: str }, Cc { at: str, exit: u32, stderr: str } }
@@ -25,7 +25,7 @@ pub fn link_objects_with(plan: LinkPlan, inputs: LinkInputs, cc_path: str) -> Li
     // The plan's LTO and PGO switches come from the compile's identity (`link_package`); here they
     // only narrow to the driver this link runs, never widen from the environment.
     let effective = LinkPlan {
-        keep_syms: link_effective_keep_syms(plan, plan.knobs, env_is_one("BLOOD_KEEP_SYMS")),
+        keep_syms: link_effective_keep_syms(plan, plan.knobs, env_is_one("BDC_KEEP_SYMS")),
         knobs: link_knobs_for_driver(plan.knobs, link_driver_is_clang(target, plan.kind, resolved_cc, plan.knobs.lto)),
         ..plan.clone()
     }
@@ -51,7 +51,7 @@ priv fn link_scratch_lease_cleanup(move lease: LinkScratchLease) needs { std.os.
 
 /// Exclusively create this attempt's private `0700` scratch directory (and Windows PE stage dir
 /// when targeting COFF) through [[link_create_pinned_stage_dir]], pinning empty directories via
-/// `O_NOFOLLOW` + `FileId`, stamping `.blood-stage-owner` leases, and failing `EEXIST` without
+/// `O_NOFOLLOW` + `FileId`, stamping `.bdc-stage-owner` leases, and failing `EEXIST` without
 /// touching pre-existing entries.
 priv fn link_open_scratch(plan: LinkPlan, pid: i32, nonce: u64, inputs: LinkInputs) -> (LinkScratch, LinkScratchLease) needs { std.os.Libc } fails { std.os.Errno } {
     ensure_parent_dir(plan.out_path)?
@@ -151,12 +151,12 @@ priv fn musl_link_args_with(
     let arch = t.arch().llvm_name()
     fail .Cc {
         at: "link $triple", exit: 1,
-        stderr: "missing musl CRT or static libc for $triple: install musl-dev (Debian/Ubuntu) or set BLOOD_MUSL_SYSROOT to a musl sysroot containing usr/lib/$arch-linux-musl/crt1.o and libc.a",
+        stderr: "missing musl CRT or static libc for $triple: install musl-dev (Debian/Ubuntu) or set BDC_MUSL_SYSROOT to a musl sysroot containing usr/lib/$arch-linux-musl/crt1.o and libc.a",
     }
 }
 
 priv fn musl_link_args(t: Target, kind: LinkKind) -> Vec<str> needs { std.os.Libc } fails { LinkFault } {
-    musl_link_args_with(t, kind, MuslSysrootQuery { sysroot: env_text("BLOOD_MUSL_SYSROOT") })?
+    musl_link_args_with(t, kind, MuslSysrootQuery { sysroot: env_text("BDC_MUSL_SYSROOT") })?
 }
 
 /// Whether `target` and `kind` link an x86-64 ELF image (`Executable`, `HostExport`, `Dylib`, or
@@ -197,7 +197,7 @@ priv fn elf_rosetta_push_shdr(
 }
 
 /// Deterministic 592-byte ELF64 `ET_REL` (`EM_X86_64`, `ELFOSABI_GNU`) object carrying a 1-byte
-/// `SHF_WRITE | SHF_ALLOC | SHF_GNU_RETAIN` `.data.__blood_rosetta` section, an 8-byte-aligned
+/// `SHF_WRITE | SHF_ALLOC | SHF_GNU_RETAIN` `.data.__bloody_rosetta` section, an 8-byte-aligned
 /// `.note.gnu.property` (`SHT_NOTE`, `SHF_ALLOC`) advertising `GNU_PROPERTY_X86_FEATURE_1_AND =
 /// IBT | SHSTK` (preserving `ld.lld` CET feature intersection and `-z cet-report=error` because
 /// this data-only object contains zero executable code), an empty non-executable `.note.GNU-stack`,
@@ -227,7 +227,7 @@ pub fn elf_rosetta_data_anchor_bytes() -> std.bytes.Bytes {
     out.push_u16_le(6u16)   // e_shnum
     out.push_u16_le(5u16)   // e_shstrndx
 
-    // Offset 64: 1-byte `.data.__blood_rosetta` + 7 bytes padding to 8-byte align `.note.gnu.property`.
+    // Offset 64: 1-byte `.data.__bloody_rosetta` + 7 bytes padding to 8-byte align `.note.gnu.property`.
     out.push_byte(1u8)
     for _ in 0u64..7u64 { out.push_byte(0u8) }
 
@@ -246,7 +246,7 @@ pub fn elf_rosetta_data_anchor_bytes() -> std.bytes.Bytes {
     for _ in 0u64..3u64 { out.push_u64_le(0u64) }
 
     // Offset 128..204: 76-byte `.shstrtab` + 4 bytes padding to 8-byte align `e_shoff = 208`.
-    let shstr = "\0.data.__blood_rosetta\0.note.gnu.property\0.note.GNU-stack\0.symtab\0.shstrtab\0"
+    let shstr = "\0.data.__bloody_rosetta\0.note.gnu.property\0.note.GNU-stack\0.symtab\0.shstrtab\0"
     for i in 0u64..shstr.len { out.push_byte(shstr.byte(i)) }
     for _ in 0u64..4u64 { out.push_byte(0u8) }
 
@@ -320,7 +320,7 @@ fn direct_link_command(
     let target = plan.target
     match target.obj_format() {
         compiler.ObjFormat.Coff => {
-            if !(std.os.target() is .Windows) || !win_direct_lld_enabled_from(env_text("BLOOD_WIN_DIRECT_LLD")) { return .None }
+            if !(std.os.target() is .Windows) || !win_direct_lld_enabled_from(env_text("BDC_WIN_DIRECT_LLD")) { return .None }
             let .Some(tc) = discover_win_lld_toolchain_cached(toolchain_cache_dir(), paths.cc_prog, target) else { return .None }
             let .Some(argv) = link_win_lld_argv(plan, inputs, paths.rsp, paths.link_out, tc.lib_paths) else { return .None }
             Option.Some((link_cc_command(tc.lld_link, argv, false), false))
@@ -424,7 +424,7 @@ priv fn is_ascii_digits(s: str) -> bool {
 
 /// Whether `stderr` contains LLVM's `stack frame size (<N>) exceeds limit (<M>)` diagnostic on
 /// any single line (ordered, with numeric counts inside parentheses to avoid cross-line or
-/// reversed-order false positives). Shared by Clang compile (`blood.emit`) and LTO link steps.
+/// reversed-order false positives). Shared by Clang compile (`bloody.emit`) and LTO link steps.
 pub fn stderr_has_stack_frame_overflow(stderr: str) -> bool {
     if !std.text.contains(stderr, "stack frame size (") { return false }
     for line in std.text.split(stderr, "\n") {
@@ -840,7 +840,7 @@ priv fn link_objects_staged(
                 } else {
                     "no compatible ld.lld is available for this link"
                 }
-                let stderr = "Release objects are LTO bitcode: $detail, or set BLOOD_NO_LTO=1 and rebuild."
+                let stderr = "Release objects are LTO bitcode: $detail, or set BDC_NO_LTO=1 and rebuild."
                 fail LinkFault.Cc { at: "link ${plan.out_path}", exit: 1, stderr }
             }
         }
@@ -874,7 +874,7 @@ priv fn link_objects_staged(
         && direct_ld_enabled() && link_can_use_direct_ld(target, cc_prog, lld)
     let want_mold = elf_can_direct && elf_mold_eligible(
         elf_mold_mode(), std.os.linux(), target == physical_host_target(), target, linked.kind, linked.purpose, linked.knobs,
-        env_text("BLOOD_LD"), inputs.ld_flags.view_of(),
+        env_text("BDC_LD"), inputs.ld_flags.view_of(),
     )
     let has_caller_objs = plan.objects.len() > 0u64 || (!(plan.kind is LinkKind.Dylib) && inputs.native_objs.len() > 0u64)
     let mold_candidate_objs: Vec<str> = if want_mold && has_caller_objs { elf_direct_dedup_objects(linked, inputs) } else { [] }

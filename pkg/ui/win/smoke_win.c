@@ -32,7 +32,7 @@
 static QuadInst make_quad(float x, float y, float w, float h, uint8_t r, uint8_t g, uint8_t b, float rad) {
     QuadInst q;
     memset(&q, 0, sizeof(q));
-    q.rect = (blood_f32x4){ x, y, w, h };
+    q.rect = (bloody_f32x4){ x, y, w, h };
     q.radii = ui_f16x4(rad, rad, rad, rad);
     q.fill = ui_f16x4(ui_win_srgb_to_lin(r), ui_win_srgb_to_lin(g), ui_win_srgb_to_lin(b), 1.0f);
     return q;
@@ -41,7 +41,7 @@ static QuadInst make_quad(float x, float y, float w, float h, uint8_t r, uint8_t
 static TextRun make_run(float x, float y, float w, float h, uint32_t off, uint32_t len, uint16_t size_pt, uint8_t face) {
     TextRun t;
     memset(&t, 0, sizeof(t));
-    t.rect = (blood_f32x4){ x, y, w, h };
+    t.rect = (bloody_f32x4){ x, y, w, h };
     t.byte_off = off;
     t.byte_len = len;
     t.size_milli = (uint16_t)(size_pt * 16u);
@@ -148,7 +148,7 @@ static bool test_odd_width_257x193(bool prefer_warp) {
     quads[3] = make_quad(80.0f, 16.0f, 30.0f, 24.0f, 0u, 0u, 0u, 0.0f);
     quads[3].kind = 1u; // Vibrancy hole-punch!
     quads[4] = make_quad(130.0f, 10.0f, 50.0f, 36.0f, 230u, 220u, 30u, 0.0f);
-    quads[4].clip = (blood_f32x4){ 130.0f, 10.0f, 20.0f, 36.0f };
+    quads[4].clip = (bloody_f32x4){ 130.0f, 10.0f, 20.0f, 36.0f };
     quads[5] = make_quad(200.0f, 10.0f, 56.0f, 36.0f, 30u, 70u, 235u, 0.0f);
     quads[6] = make_quad(40.0f, 20.0f, 16.0f, 16.0f, 220u, 30u, 220u, 0.0f);
     quads[6].flags = UI_FLAG_OVERLAY;
@@ -157,39 +157,39 @@ static bool test_odd_width_257x193(bool prefer_warp) {
     ClipRect clips[1] = { { .rect = { 10.0f, 60.0f, 35.0f, 50.0f } } };
     TriInst tri;
     memset(&tri, 0, sizeof(tri));
-    tri.a = (blood_f32x2){ 12.0f, 105.0f };
-    tri.b = (blood_f32x2){ 78.0f, 105.0f };
-    tri.c = (blood_f32x2){ 45.0f, 62.0f };
+    tri.a = (bloody_f32x2){ 12.0f, 105.0f };
+    tri.b = (bloody_f32x2){ 78.0f, 105.0f };
+    tri.c = (bloody_f32x2){ 45.0f, 62.0f };
     tri.ink_a = ui_f16x4(ui_win_srgb_to_lin(240u), ui_win_srgb_to_lin(240u), ui_win_srgb_to_lin(40u), 1.0f);
     tri.ink_b = tri.ink_a;
     tri.ink_c = tri.ink_a;
-    tri.meta = (blood_u32x4){ 0u, 0u, 0u, 0u }; // clip_ix = 0
+    tri.meta = (bloody_u32x4){ 0u, 0u, 0u, 0u }; // clip_ix = 0
 
     // Bezier stroke + circle arc stroke.
     StrokeInst strokes[2];
     memset(strokes, 0, sizeof(strokes));
-    strokes[0].ctrl = (blood_f32x4){ 10.0f, 140.0f, 80.0f, 115.0f };
-    strokes[0].end_w = (blood_f32x4){ 150.0f, 140.0f, 3.0f, 150.0f };
+    strokes[0].ctrl = (bloody_f32x4){ 10.0f, 140.0f, 80.0f, 115.0f };
+    strokes[0].end_w = (bloody_f32x4){ 150.0f, 140.0f, 3.0f, 150.0f };
     strokes[0].arc = ui_f16x4(0.0f, 1.0f, 0.0f, 0.0f);
     strokes[0].ink = ui_f16x4(0.85f, 0.45f, 0.05f, 1.0f);
-    strokes[0].meta = (blood_u32x4){ UI_NO_CLIP, 255u, 1u, 1u };
+    strokes[0].meta = (bloody_u32x4){ UI_NO_CLIP, 255u, 1u, 1u };
 
-    strokes[1].ctrl = (blood_f32x4){ 210.0f, 130.0f, 0.0f, 3.14159f };
-    strokes[1].end_w = (blood_f32x4){ 22.0f, 0.0f, 3.0f, 70.0f };
+    strokes[1].ctrl = (bloody_f32x4){ 210.0f, 130.0f, 0.0f, 3.14159f };
+    strokes[1].end_w = (bloody_f32x4){ 22.0f, 0.0f, 3.0f, 70.0f };
     strokes[1].arc = ui_f16x4(0.0f, 1.0f, 0.0f, 0.0f);
     strokes[1].ink = ui_f16x4(0.1f, 0.85f, 0.7f, 1.0f);
-    strokes[1].meta = (blood_u32x4){ UI_NO_CLIP, 255u, 1u, 2u };
+    strokes[1].meta = (bloody_u32x4){ UI_NO_CLIP, 255u, 1u, 2u };
 
     // Two images: uploaded RGBA checker + external BGRA cyan texture.
     ImageInst imgs[2];
     memset(imgs, 0, sizeof(imgs));
-    imgs[0].rect = (blood_f32x4){ 90.0f, 60.0f, 48.0f, 48.0f };
-    imgs[0].uv = (blood_f32x4){ 0.0f, 0.0f, 1.0f, 1.0f };
+    imgs[0].rect = (bloody_f32x4){ 90.0f, 60.0f, 48.0f, 48.0f };
+    imgs[0].uv = (bloody_f32x4){ 0.0f, 0.0f, 1.0f, 1.0f };
     imgs[0].tint = ui_f16x4(1.0f, 1.0f, 1.0f, 1.0f);
     imgs[0].image = img_id;
 
-    imgs[1].rect = (blood_f32x4){ 148.0f, 60.0f, 40.0f, 40.0f };
-    imgs[1].uv = (blood_f32x4){ 0.0f, 0.0f, 1.0f, 1.0f };
+    imgs[1].rect = (bloody_f32x4){ 148.0f, 60.0f, 40.0f, 40.0f };
+    imgs[1].uv = (bloody_f32x4){ 0.0f, 0.0f, 1.0f, 1.0f };
     imgs[1].tint = ui_f16x4(1.0f, 1.0f, 1.0f, 1.0f);
     imgs[1].image = UI_IMAGE_EXTERNAL | 1u;
 
@@ -318,7 +318,7 @@ static bool test_text_shift_and_multiframe(bool prefer_warp, const char *png_pat
                    (w_mono_i > 10.0f && fabsf(w_mono_w - w_mono_i) < 0.5f) && user_meas_ok;
 
     // UTF-8 text including non-ASCII fallback (café + em-dash + CJK) and CJK rendered via custom .ttf slot 17!
-    static const char text[] = "Blood UI on Windows" "Georgia" "let x = 1" "caf\xC3\xA9 \xE2\x80\x94 \xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E";
+    static const char text[] = "Bloody UI on Windows" "Georgia" "let x = 1" "caf\xC3\xA9 \xE2\x80\x94 \xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E";
     const uint32_t off_title = 0u, len_title = 19u;
     const uint32_t off_geo = 19u, len_geo = 7u;
     const uint32_t off_code = 26u, len_code = 9u;
@@ -346,16 +346,16 @@ static bool test_text_shift_and_multiframe(bool prefer_warp, const char *png_pat
             make_run(24.0f, 218.0f, 140.0f, 28.0f, off_cjk, len_cjk, 18u, 17u),
         };
         runs[5].shift = (f + 1u == num_frames)
-            ? (blood_f32x2){ 0.25f, 0.125f }
-            : (blood_f32x2){ phase * 1.5f, phase * 0.5f };
+            ? (bloody_f32x2){ 0.25f, 0.125f }
+            : (bloody_f32x2){ phase * 1.5f, phase * 0.5f };
 
         StrokeInst s;
         memset(&s, 0, sizeof(s));
-        s.ctrl = (blood_f32x4){ 400.0f, 180.0f, phase * 6.283185f, phase * 6.283185f + 2.2f };
-        s.end_w = (blood_f32x4){ 32.0f, 0.0f, 3.0f, 70.0f };
+        s.ctrl = (bloody_f32x4){ 400.0f, 180.0f, phase * 6.283185f, phase * 6.283185f + 2.2f };
+        s.end_w = (bloody_f32x4){ 32.0f, 0.0f, 3.0f, 70.0f };
         s.arc = ui_f16x4(0.0f, 1.0f, 0.0f, 0.0f);
         s.ink = ui_f16x4(0.8f, 0.5f, 0.05f, 1.0f);
-        s.meta = (blood_u32x4){ UI_NO_CLIP, 255u, 1u, 2u };
+        s.meta = (bloody_u32x4){ UI_NO_CLIP, 255u, 1u, 2u };
 
         total_us += ui_gpu_render(g, quads, 2u, NULL, 0u, runs, 7u, (const uint8_t *)text, sizeof(text) - 1u, &s, 1u, NULL, 0u, NULL, 0u, 0.0f, 0u);
         if (f == 0u) {
@@ -633,7 +633,7 @@ static bool test_unicode_png_path(bool prefer_warp) {
     bool sig_ok = false;
     DWORD wtn = GetTempPathW(MAX_PATH, wtmp);
     if (wtn > 0u && wtn < MAX_PATH) {
-        int wn = swprintf(wpath, MAX_PATH, L"%lsblood_smoke_caf\x00E9_shot_%lu_%d.png",
+        int wn = swprintf(wpath, MAX_PATH, L"%lsbloody_smoke_caf\x00E9_shot_%lu_%d.png",
                           wtmp, (unsigned long)GetCurrentProcessId(), prefer_warp ? 1 : 0);
         if (wn > 0 && wn < MAX_PATH) {
             int u8n = WideCharToMultiByte(CP_UTF8, 0u, wpath, -1, utf8_path, (int)sizeof(utf8_path), NULL, NULL);

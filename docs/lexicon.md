@@ -41,7 +41,7 @@ Name tuned kernels by their behavior. Keep public APIs free of `_fast`. When tun
 | Source file | `snake_case`; does not add a namespace; `foo.bd` beside `foo/` is a standard facade | `basis.bd` |
 | Test file | Plural `*_tests.bd` beside the source | `basis_tests.bd` |
 | Test batch | Always `"tests"` | `Batch "tests"` |
-| Apps and tools | `kebab-case` | `blood-fmt`, `image-probe` |
+| Apps and tools | `kebab-case` | `bdc-fmt`, `image-probe` |
 | Types and variants | `UpperCamel` | `Handshake`, `.NotFound` |
 | Functions, methods, fields | `snake_case` | `read_exact`, `byte_count` |
 | Constants | `SCREAMING_SNAKE_CASE` | `MAX_NESTING_DEPTH` |
@@ -358,4 +358,4 @@ Maintain one vocabulary table for diagnostics, documentation, and automatic fixe
 
 ## 10. Enforcement
 
-Eleven rules run in `bdc lint` (`compiler/lint/std_naming.bd`), skipping `blood`/`blood.*`: warnings (`lex_stutter_error`, `derive_output_concat`) and advice (`banned_knob_name`, `error_other_variant`, `multi_letter_generic`, `endian_suffix_missing`, `retired_std_alias`, `lex_stutter_type`, `lex_banned_suffix`, `lex_of_prefix`, `lex_make_constructor`). Today they check public items in non-test `std/` and `pkg/`; `{"lexicon": true}` in `blood-lint.json` opts a repo into ten of them across all paths (`multi_letter_generic` stays non-test `std/`). Suppress by code via `"allow"`. Locked direction: keep `lexicon` a 1-line opt-in preset (on in this repo and companions), bugs on by default, package-shared declarative rule packs via `package.bd`, and retire `Advice` plus hardcoded path gates once a Git merge-tip diff replaces shrinking debt ratchets (see `docs/bloody-style.md`).
+Eleven rules run in `bdc lint` (`compiler/lint/std_naming.bd`), skipping `bloody`/`bloody.*`: warnings (`lex_stutter_error`, `derive_output_concat`) and advice (`banned_knob_name`, `error_other_variant`, `multi_letter_generic`, `endian_suffix_missing`, `retired_std_alias`, `lex_stutter_type`, `lex_banned_suffix`, `lex_of_prefix`, `lex_make_constructor`). Today they check public items in non-test `std/` and `pkg/`; `{"lexicon": true}` in `bdc-lint.json` opts a repo into ten of them across all paths (`multi_letter_generic` stays non-test `std/`). Suppress by code via `"allow"`. Locked direction: keep `lexicon` a 1-line opt-in preset (on in this repo and companions), bugs on by default, package-shared declarative rule packs via `package.bd`, and retire `Advice` plus hardcoded path gates once a Git merge-tip diff replaces shrinking debt ratchets (see `docs/bloody-style.md`).

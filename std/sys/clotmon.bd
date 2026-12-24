@@ -14,8 +14,8 @@
 /// - **PSI keep-alive**: [[std.rt.clotmon_keepalive_ns]] scales the 5 s idle carrier trim down
 ///   smoothly with memory pressure in basis points and to 0 under `mem_pressure_high`.
 /// - **Stats wire**: [[std.rt.tasks_stats_write_json]] / [[std.rt.tasks_stats_emit]] write one
-///   compact NDJSON `blood.tasks.stats.v1` line into a caller buffer with zero allocations;
-///   [[std.rt.parse_tasks_stats_env]] parses `BLOOD_TASKS_STATS` / `BLOOD_TASKS_STATS_FD`.
+///   compact NDJSON `bloody.tasks.stats.v1` line into a caller buffer with zero allocations;
+///   [[std.rt.parse_tasks_stats_env]] parses `BDC_TASKS_STATS` / `BDC_TASKS_STATS_FD`.
 ///
 /// Runtime hookup: publish work with a SeqCst fence before waking the monitor (Dekker arm/park);
 /// park on the futex only while a tick answered `next_sleep_ns == 0`; sample
@@ -407,7 +407,7 @@ pub fn clotmon_keepalive_ns(base_ns: u64, mem_pressure_bp: u32, mem_pressure_hig
     std.sys.telemetry_mul_div(base_ns, CLOTMON_PRESSURE_FULL_BP - bp, CLOTMON_PRESSURE_FULL_BP)
 }
 
-/// Where `blood.tasks.stats.v1` should be written.
+/// Where `bloody.tasks.stats.v1` should be written.
 @derive(Copy, Eq)
 pub enum TasksStatsSink {
     Off,
@@ -415,7 +415,7 @@ pub enum TasksStatsSink {
     Fd { fd: i32 },
 }
 
-/// Parsed `BLOOD_TASKS_STATS` / `BLOOD_TASKS_STATS_FD` configuration.
+/// Parsed `BDC_TASKS_STATS` / `BDC_TASKS_STATS_FD` configuration.
 @derive(Copy, Eq)
 pub struct TasksStatsConfig {
     sink: TasksStatsSink = TasksStatsSink.Off,
@@ -477,9 +477,9 @@ fn clotmon_parse_fd(s: str, start: u64, end: u64) -> (i32, bool) {
     (v.to_i32(), true)
 }
 
-/// Pure parser for `BLOOD_TASKS_STATS` and `BLOOD_TASKS_STATS_FD`: `BLOOD_TASKS_STATS="1"` or
-/// `"stderr"` enables to stderr; a decimal fd in `BLOOD_TASKS_STATS_FD` (or in
-/// `BLOOD_TASKS_STATS` other than 1) enables to that descriptor; unset, empty, `"0"`, `"off"`
+/// Pure parser for `BDC_TASKS_STATS` and `BDC_TASKS_STATS_FD`: `BDC_TASKS_STATS="1"` or
+/// `"stderr"` enables to stderr; a decimal fd in `BDC_TASKS_STATS_FD` (or in
+/// `BDC_TASKS_STATS` other than 1) enables to that descriptor; unset, empty, `"0"`, `"off"`
 /// and malformed values are disabled. An explicitly set but invalid FD disables.
 @budget(max_heap_allocs: 0)
 pub fn parse_tasks_stats_env(raw: Option<str>, fd_raw: Option<str>) -> TasksStatsConfig {
@@ -571,7 +571,7 @@ fn clotmon_ctl_reason_name(r: CtlReason) -> str {
     }
 }
 
-/// Formats one compact NDJSON line (`blood.tasks.stats.v1`, ending in `\n`) into `out` from a
+/// Formats one compact NDJSON line (`bloody.tasks.stats.v1`, ending in `\n`) into `out` from a
 /// caller buffer with no heap allocation. Returns bytes written, or 0 when `out` is too small.
 /// Fields are TasksStats in declaration order (with `handoffs_clotmon` from `cm` between
 /// `handoffs_explicit` and `handoffs_aba_retries`), then host telemetry, then Clotmon fields.
@@ -585,7 +585,7 @@ pub fn tasks_stats_write_json(
 ) -> u64 {
     let at: u64 = 0
     std.json.put(mut out, mut at, "{\"schema\":")
-    at = clotmon_json_put_str(mut out, at, "blood.tasks.stats.v1")
+    at = clotmon_json_put_str(mut out, at, "bloody.tasks.stats.v1")
     let task_keys = ["tasks_forked", "tasks_completed", "tasks_stolen", "steal_misses", "lifo_hits", "global_polls", "handoffs_explicit", "handoffs_clotmon", "handoffs_aba_retries", "active_workers", "target_concurrency", "recommended_concurrency", "blocked_workers", "spawned_threads", "trimmed_threads", "throttle_events", "steal_shrink_events", "backpressure_waits", "backpressure_wait_ns", "queue_depth_peak", "coop_yields", "wake_lag_p99_ns"]
     let task_vals: [u64; 22] = [stats.tasks_forked, stats.tasks_completed, stats.tasks_stolen, stats.steal_misses, stats.lifo_hits, stats.global_polls, stats.handoffs_explicit, cm.handoffs_clotmon, stats.handoffs_aba_retries, stats.active_workers, stats.target_concurrency, stats.recommended_concurrency, stats.blocked_workers, stats.spawned_threads, stats.trimmed_threads, stats.throttle_events, stats.steal_shrink_events, stats.backpressure_waits, stats.backpressure_wait_ns, stats.queue_depth_peak, stats.coop_yields, stats.wake_lag_p99_ns]
     for i in 0..task_keys.len() {

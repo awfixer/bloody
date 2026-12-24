@@ -350,7 +350,7 @@ static uint64_t next_update_seq(UiA11yStore *st) {
     }
 }
 
-// Blood normally sends a forest in declaration order. A parent on the active path
+// Bloody normally sends a forest in declaration order. A parent on the active path
 // must precede its child, which proves acyclicity without a second walk. The order
 // array retains every element while we replace child lists. A partial update may
 // legitimately put a parent later (or omit it); rebuild from scratch in that case.

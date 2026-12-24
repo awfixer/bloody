@@ -1,4 +1,4 @@
-namespace blood.cfg;
+namespace bloody.cfg;
 
 /// Type indices shared across `str_switch` unit fixtures:
 /// `0 = Unit`, `1 = Bool`, `2 = Str`, `3 = U64`, `4 = U8`, `5 = U32`, `6 = View<Str>`.
@@ -190,11 +190,11 @@ priv fn sst_module(types: Vec<compiler.BirTypeNode>, f: compiler.BirFunction) ->
     m
 }
 
-priv fn sst_eval_u64(types: Vec<compiler.BirTypeNode>, f: compiler.BirFunction, input: str) -> u64 fails { blood.eval.Trap, blood.eval.Gap } {
+priv fn sst_eval_u64(types: Vec<compiler.BirTypeNode>, f: compiler.BirFunction, input: str) -> u64 fails { bloody.eval.Trap, bloody.eval.Gap } {
     let m = sst_module(types, f)
-    let h = blood.eval.heap_new()
-    let ans = blood.eval.eval_run(m, 0, [blood.eval.Val.Str { s: input.clone() }], mut h, blood.eval.EvalRun { budget: blood.eval.Budget { max_steps: 4096 } })?
-    match ans.value { blood.eval.Val.Bits { bits } => bits, _ => std.u64.MAX }
+    let h = bloody.eval.heap_new()
+    let ans = bloody.eval.eval_run(m, 0, [bloody.eval.Val.Str { s: input.clone() }], mut h, bloody.eval.EvalRun { budget: bloody.eval.Budget { max_steps: 4096 } })?
+    match ans.value { bloody.eval.Val.Bits { bits } => bits, _ => std.u64.MAX }
 }
 
 priv fn sst_assert_forward_and_suffix(types: Vec<compiler.BirTypeNode>, orig_regs: u64, f: compiler.BirFunction) {
@@ -240,17 +240,17 @@ priv fn sst_count_ops(f: compiler.BirFunction) -> OpCounts {
     c
 }
 
-priv fn sst_verify_and_lower_backends(types: Vec<compiler.BirTypeNode>, orig: compiler.BirFunction, probes: Vec<(str, u64)>, check_native: bool) -> compiler.BirFunction fails { blood.prove.BirFault, blood.eval.Trap, blood.eval.Gap, compiler.NativeGap } {
+priv fn sst_verify_and_lower_backends(types: Vec<compiler.BirTypeNode>, orig: compiler.BirFunction, probes: Vec<(str, u64)>, check_native: bool) -> compiler.BirFunction fails { bloody.prove.BirFault, bloody.eval.Trap, bloody.eval.Gap, compiler.NativeGap } {
     let orig_regs = orig.reg_types.len()
     let lowered = lower_str_eq_switches(types, orig.clone())
     let m0 = compiler.empty_module()
     m0.types = types.clone()
-    let verified = try { blood.prove.infer_and_verify_unit(m0, move lowered)? } catch {
-        blood.prove.BirFault { block, inst, kind, .. } => {
+    let verified = try { bloody.prove.infer_and_verify_unit(m0, move lowered)? } catch {
+        bloody.prove.BirFault { block, inst, kind, .. } => {
             let msg = match kind {
-                blood.prove.VerifyKind.Structural { rule } => "struct:${compiler.rule_code(rule)}@$block:$inst"
-                blood.prove.VerifyKind.Proof { .. } => "proof@$block:$inst"
-                blood.prove.VerifyKind.Ownership { .. } => "own@$block:$inst"
+                bloody.prove.VerifyKind.Structural { rule } => "struct:${compiler.rule_code(rule)}@$block:$inst"
+                bloody.prove.VerifyKind.Proof { .. } => "proof@$block:$inst"
+                bloody.prove.VerifyKind.Ownership { .. } => "own@$block:$inst"
             }
             assert msg == ""
             orig.clone()
@@ -384,7 +384,7 @@ test "str_switch expires borrowed slot loan before mutating slot in arm or defau
     let m0 = compiler.empty_module()
     m0.types = types.clone()
     let lowered = lower_str_eq_switches(types, orig)
-    let verified = blood.prove.infer_and_verify_unit(m0, move lowered)?
+    let verified = bloody.prove.infer_and_verify_unit(m0, move lowered)?
     let cnt = sst_count_ops(verified)
     assert cnt.str_len == 1
     assert cnt.checked_bounds == 0
@@ -517,9 +517,9 @@ test "str_switch handles shared then targets and BirProj.Field while skipping Bi
     st_mod.types = st_types.clone()
     st_mod.structs = [compiler.BirStructDef { def: 0, fields: [compiler.BirField { name: "name", ty: 2 }], field_ranges: [Option.None] }]
     st_mod.struct_order = [0]
-    let _ = blood.prove.infer_and_verify_unit(st_mod, fld_f.clone())?
+    let _ = bloody.prove.infer_and_verify_unit(st_mod, fld_f.clone())?
     let fld_low = lower_str_eq_switches(st_types, move fld_f)
-    let fld_ver = blood.prove.infer_and_verify_unit(st_mod, move fld_low)?
+    let fld_ver = bloody.prove.infer_and_verify_unit(st_mod, move fld_low)?
     assert sst_count_ops(fld_ver).str_len == 1
     assert sst_count_ops(fld_ver).checked_bounds == 0
 
@@ -592,7 +592,7 @@ test "str_switch preserves rejoining duplicate arm slot states and handles >64-b
 
     // Duplicate `a` at index 4 joins `def_bb` with `Maybe`: stops before index 4, lowers first 4.
     let tail_dup = sst_dup_rejoin_fn([("a", 1), ("b", 2), ("c", 3), ("d", 4), ("a", 99)], 4)
-    let _ = blood.prove.infer_and_verify_unit(m0, tail_dup.clone())?
+    let _ = bloody.prove.infer_and_verify_unit(m0, tail_dup.clone())?
     let v_tail = sst_verify_and_lower_backends(types, tail_dup, [("a", 1), ("b", 2), ("c", 3), ("d", 4), ("e", 999)], true)?
     assert sst_count_ops(v_tail).str_len == 1
 
@@ -600,14 +600,14 @@ test "str_switch preserves rejoining duplicate arm slot states and handles >64-b
     // as a guard (so `"a"` still returns 1 and index 2's edge stays reachable), while the 4-arm
     // duplicate-free suffix `b, a, c, d` still lowers cleanly without triggering `SlotMismatch`.
     let mid_dup = sst_dup_rejoin_fn([("a", 1), ("b", 2), ("a", 99), ("c", 3), ("d", 4)], 2)
-    let _ = blood.prove.infer_and_verify_unit(m0, mid_dup.clone())?
+    let _ = bloody.prove.infer_and_verify_unit(m0, mid_dup.clone())?
     let v_mid = sst_verify_and_lower_backends(types, mid_dup, [("a", 1), ("b", 2), ("c", 3), ("d", 4), ("e", 999)], true)?
     let cnt_mid = sst_count_ops(v_mid)
     assert cnt_mid.str_len == 1 && cnt_mid.str_eq == 1
 
     // Same rejoining duplicate with only 3 suffix arms (`b, a, c`): neither prefix nor suffix lowers.
     let short_dup = sst_dup_rejoin_fn([("a", 1), ("b", 2), ("a", 99), ("c", 3)], 2)
-    let _ = blood.prove.infer_and_verify_unit(m0, short_dup.clone())?
+    let _ = bloody.prove.infer_and_verify_unit(m0, short_dup.clone())?
     let v_short = sst_verify_and_lower_backends(types, short_dup, [("a", 1), ("b", 2), ("c", 3), ("e", 999)], true)?
     assert sst_count_ops(v_short).str_len == 0
 

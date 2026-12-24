@@ -1,30 +1,30 @@
 /// `bdc sim` over a hand-built report-ABI module: `dispatch(idx, seed)` calls one `(seed: u64)`
 /// test that builds a short string (a few heap cells) and fails its check at seed 17.
-namespace blood.runner;
+namespace bloody.runner;
 
 /// Close named tests from an in-memory K2 fixture (`std/*.bd` + `src/*.bd`) via the canonical
 /// K2 cohort pipeline (`kp_program` -> `kp_prepare` -> `QuerySession.closed_test_batch`).
-priv fn runner_k2_close_tests(files: Vec<(str, str)>, names: Vec<str>) -> (blood.query.ClosedBundle, Vec<blood.ingest.Lineage>) needs { std.os.Libc } fails { std.sys.IoError, blood.store_v2.DiskFault, blood.drive.ImportFault, blood.query.QueryFault, blood.drive.HostRefusal, std.NotFound } {
+priv fn runner_k2_close_tests(files: Vec<(str, str)>, names: Vec<str>) -> (bloody.query.ClosedBundle, Vec<bloody.ingest.Lineage>) needs { std.os.Libc } fails { std.sys.IoError, bloody.store_v2.DiskFault, bloody.drive.ImportFault, bloody.query.QueryFault, bloody.drive.HostRefusal, std.NotFound } {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", blood.query.K2_WRITER, "main", mut cuts)?
-            let pin = blood.drive.kp_prepare(blood.drive.kp_program(files))?
-            let roots = blood.drive.k2_roots(mut pin.owner, pin.decls, .Default)?
-            let by_name = Map.new<str, blood_core.DefId>()
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", bloody.query.K2_WRITER, "main", mut cuts)?
+            let pin = bloody.drive.kp_prepare(bloody.drive.kp_program(files))?
+            let roots = bloody.drive.k2_roots(mut pin.owner, pin.decls, .Default)?
+            let by_name = Map.new<str, bloody_core.DefId>()
             for r in roots { by_name.insert(r.name.clone(), r.id) }
-            let ids: Vec<blood_core.DefId> = []
+            let ids: Vec<bloody_core.DefId> = []
             for nm in names { ids.push(by_name.get_cloned(nm) ?? fail std.NotFound {}) }
-            let (_, digest, raw) = blood.query.test_cohort_roster(ids)
-            let prod = blood.query.test_cohort_product(digest)
+            let (_, digest, raw) = bloody.query.test_cohort_roster(ids)
+            let prod = bloody.query.test_cohort_product(digest)
             pin.q.scope = .Roots([prod])
-            pin.q.parameters.insert(blood.query.test_cohort_param_key(digest), move raw)
-            let cs = blood.query.QuerySession.check(move pin.owner, pin.q)?
+            pin.q.parameters.insert(bloody.query.test_cohort_param_key(digest), move raw)
+            let cs = bloody.query.QuerySession.check(move pin.owner, pin.q)?
             defer cs.close()
             let batch = cs.selected_test_batch(prod, ids)?
             let closed = cs.closed_test_batch(batch)?
-            let lins = [blood.query.as_lineage(id) for id in ids]
+            let lins = [bloody.query.as_lineage(id) for id in ids]
             (closed, lins)
         }
     }
@@ -33,58 +33,58 @@ priv fn runner_k2_close_tests(files: Vec<(str, str)>, names: Vec<str>) -> (blood
 /// The seeded test: `assert seed != 17`, then three pushes onto a fresh string.
 priv fn sim_t_test() -> compiler.BirFunctionEntry {
     let ops: Vec<compiler.BirOp> = [
-        compiler.BirOp.LoadPlace { dst: 0, place: blood.eval.interp_root(0) }, blood.eval.interp_u(1, 17),
-        compiler.BirOp.Binary { dst: 2, operand_ty: 0, op: compiler.BirBinOp.Ne, lhs: 0, rhs: 1 }, blood.eval.interp_u(3, 9), compiler.BirOp.TestCheck { site: 3, ok: 2 },
-        compiler.BirOp.StrConst { dst: 4, value: "ab" }, compiler.BirOp.StorePlace { place: blood.eval.interp_root(1), src: 4 },
-        compiler.BirOp.StrPush { place: blood.eval.interp_root(1), src: 4 }, compiler.BirOp.StrPush { place: blood.eval.interp_root(1), src: 4 }, compiler.BirOp.StrPush { place: blood.eval.interp_root(1), src: 4 },
+        compiler.BirOp.LoadPlace { dst: 0, place: bloody.eval.interp_root(0) }, bloody.eval.interp_u(1, 17),
+        compiler.BirOp.Binary { dst: 2, operand_ty: 0, op: compiler.BirBinOp.Ne, lhs: 0, rhs: 1 }, bloody.eval.interp_u(3, 9), compiler.BirOp.TestCheck { site: 3, ok: 2 },
+        compiler.BirOp.StrConst { dst: 4, value: "ab" }, compiler.BirOp.StorePlace { place: bloody.eval.interp_root(1), src: 4 },
+        compiler.BirOp.StrPush { place: bloody.eval.interp_root(1), src: 4 }, compiler.BirOp.StrPush { place: bloody.eval.interp_root(1), src: 4 }, compiler.BirOp.StrPush { place: bloody.eval.interp_root(1), src: 4 },
         compiler.BirOp.Const { dst: 5, value: compiler.BirLiteral.Unit },
     ]
     let params: Vec<compiler.BirParam> = [compiler.BirParam { name: "seed", slot: 0, ty: 0, convention: compiler.ParamConvention.Read }]
-    blood.eval.interp_function(1, [blood.eval.interp_block(0, ops, blood.eval.interp_ret(5))], Vec.filled(6, 0u32), [blood.eval.interp_slot(0, 0), blood.eval.interp_slot(1, 0)], params)
+    bloody.eval.interp_function(1, [bloody.eval.interp_block(0, ops, bloody.eval.interp_ret(5))], Vec.filled(6, 0u32), [bloody.eval.interp_slot(0, 0), bloody.eval.interp_slot(1, 0)], params)
 }
 
 /// `dispatch(idx, seed)`: case 0 calls the seeded test with `seed`; any other index traps.
 priv fn sim_t_dispatch() -> compiler.BirFunctionEntry {
-    let head = blood.eval.interp_block(0, [compiler.BirOp.LoadPlace { dst: 0, place: blood.eval.interp_root(0) }], compiler.BirTerminator.Switch { discr: 0, discr_ty: compiler.BirScalar.U64, cases: [compiler.BirSwitchCase { case: 0, block: 1 }], default_bb: 3 })
-    let call = blood.eval.interp_block(1, [compiler.BirOp.LoadPlace { dst: 1, place: blood.eval.interp_root(1) }, compiler.BirOp.Call { dst: 2, callee: 1, args: [compiler.BirCallArg.ByValue { reg: 1, convention: compiler.ParamConvention.Read }] }], compiler.BirTerminator.Jump { target: 2 })
-    let done = blood.eval.interp_block(2, [compiler.BirOp.Const { dst: 3, value: compiler.BirLiteral.Unit }], blood.eval.interp_ret(3))
-    let bad = blood.eval.interp_block(3, [], compiler.BirTerminator.Trap { kind: compiler.BirTrapKind.BoundsCheck, origin: Option.None })
+    let head = bloody.eval.interp_block(0, [compiler.BirOp.LoadPlace { dst: 0, place: bloody.eval.interp_root(0) }], compiler.BirTerminator.Switch { discr: 0, discr_ty: compiler.BirScalar.U64, cases: [compiler.BirSwitchCase { case: 0, block: 1 }], default_bb: 3 })
+    let call = bloody.eval.interp_block(1, [compiler.BirOp.LoadPlace { dst: 1, place: bloody.eval.interp_root(1) }, compiler.BirOp.Call { dst: 2, callee: 1, args: [compiler.BirCallArg.ByValue { reg: 1, convention: compiler.ParamConvention.Read }] }], compiler.BirTerminator.Jump { target: 2 })
+    let done = bloody.eval.interp_block(2, [compiler.BirOp.Const { dst: 3, value: compiler.BirLiteral.Unit }], bloody.eval.interp_ret(3))
+    let bad = bloody.eval.interp_block(3, [], compiler.BirTerminator.Trap { kind: compiler.BirTrapKind.BoundsCheck, origin: Option.None })
     let params: Vec<compiler.BirParam> = [compiler.BirParam { name: "idx", slot: 0, ty: 0, convention: compiler.ParamConvention.Read }, compiler.BirParam { name: "seed", slot: 1, ty: 0, convention: compiler.ParamConvention.Read }]
-    blood.eval.interp_function(0, [head, call, done, bad], [0, 0, 0, 0], [blood.eval.interp_slot(0, 0), blood.eval.interp_slot(1, 0)], params)
+    bloody.eval.interp_function(0, [head, call, done, bad], [0, 0, 0, 0], [bloody.eval.interp_slot(0, 0), bloody.eval.interp_slot(1, 0)], params)
 }
 
 priv fn sim_t_module() -> compiler.BirModule {
-    let m = blood.eval.interp_module([sim_t_dispatch(), sim_t_test()])
-    m.refs = [blood.eval.interp_callee("sim.dispatch"), blood.eval.interp_callee("sim.seeded")]
+    let m = bloody.eval.interp_module([sim_t_dispatch(), sim_t_test()])
+    m.refs = [bloody.eval.interp_callee("sim.dispatch"), bloody.eval.interp_callee("sim.seeded")]
     m
 }
 
 /// Test `case` (function `entry` of `m`) once per seed of `seeds`, in order, each on a fresh VM heap,
 /// clock and fiber scheduler, stopping at the first seed that does not pass: the VM's tape, witness
 /// and fiber rules under one small sweep, so these tests need no `SelectedTest`.
-priv fn sim_t_sweep(m: compiler.BirModule, mut ix: blood.eval.TestIndex, case: u64, entry: u32, seeds: SimSpan, draws: SimDraws, budget: blood.eval.Budget) -> SimRun {
+priv fn sim_t_sweep(m: compiler.BirModule, mut ix: bloody.eval.TestIndex, case: u64, entry: u32, seeds: SimSpan, draws: SimDraws, budget: bloody.eval.Budget) -> SimRun {
     let (ran, steps): (u64, u64) = (0, 0)
     let max_draws = 0u64
     let sig = sim_test_sig(m, entry) ?? return SimRun { ran, steps, max_draws, end: SimEnd.NoSeed }
     for k: u64 in 0..seeds.count {
         let seed = seeds.start.wrapping_add(k)
         let (words, tape) = match sim_case_words(seed, sig.widths, draws, sig.has_tape) { std.Result.Ok { value } => value, std.Result.Err { error } => return SimRun { ran, steps, max_draws, end: SimEnd.Drift { seed, why: error } } }
-        let cap = blood.eval.TraceCapture { tape }
+        let cap = bloody.eval.TraceCapture { tape }
         ran = ran + 1
-        let verdict = blood.eval.eval_test_case_sim(m, mut ix, case, words, seed, budget, Option<u8>.None, mut cap)
+        let verdict = bloody.eval.eval_test_case_sim(m, mut ix, case, words, seed, budget, Option<u8>.None, mut cap)
         if sim_drift(cap.tape) is Option.Some { value: why } { return SimRun { ran, steps, max_draws, end: SimEnd.Drift { seed, why } } }
         let drawn: Vec<u64> = match cap.tape { Option.Some { value: t } => t.draws.clone(), Option.None => [words[i] for i: u64 in 1..words.len()] }
         max_draws = std.num.max(max_draws, drawn.len())
         match verdict {
-            blood.eval.TestVerdict.Pass { steps: n } => { steps = steps + n }
+            bloody.eval.TestVerdict.Pass { steps: n } => { steps = steps + n }
             _ => return SimRun { ran, steps, max_draws, end: fuzz_end_of(verdict, seed, move drawn) }
         }
     }
     SimRun { ran, steps, max_draws, end: SimEnd.Clean }
 }
 
-priv fn sim_t_run(m: compiler.BirModule, mut ix: blood.eval.TestIndex, start: u64, count: u64, draws: SimDraws, max_steps: u64 = 4096u64) -> SimRun {
-    sim_t_sweep(m, mut ix, 0, 1, SimSpan { start, count }, draws, blood.eval.Budget { max_steps })
+priv fn sim_t_run(m: compiler.BirModule, mut ix: bloody.eval.TestIndex, start: u64, count: u64, draws: SimDraws, max_steps: u64 = 4096u64) -> SimRun {
+    sim_t_sweep(m, mut ix, 0, 1, SimSpan { start, count }, draws, bloody.eval.Budget { max_steps })
 }
 
 priv fn sim_t_pick_stub(tape_ty: u32, ret_val: u64) -> compiler.BirFunctionEntry {
@@ -92,7 +92,7 @@ priv fn sim_t_pick_stub(tape_ty: u32, ret_val: u64) -> compiler.BirFunctionEntry
         compiler.BirParam { name: "t", slot: 0, ty: tape_ty, convention: compiler.ParamConvention.Inout },
         compiler.BirParam { name: "n", slot: 1, ty: 0, convention: compiler.ParamConvention.Read },
     ]
-    blood.eval.interp_function(2, [blood.eval.interp_block(0, [blood.eval.interp_u(0, ret_val)], blood.eval.interp_ret(0))], [0], [blood.eval.interp_slot(0, tape_ty), blood.eval.interp_slot(1, 0)], params)
+    bloody.eval.interp_function(2, [bloody.eval.interp_block(0, [bloody.eval.interp_u(0, ret_val)], bloody.eval.interp_ret(0))], [0], [bloody.eval.interp_slot(0, tape_ty), bloody.eval.interp_slot(1, 0)], params)
 }
 
 priv fn sim_t_span_stub(def: u32, tape_ty: u32, ret_val: u64) -> compiler.BirFunctionEntry {
@@ -101,7 +101,7 @@ priv fn sim_t_span_stub(def: u32, tape_ty: u32, ret_val: u64) -> compiler.BirFun
         compiler.BirParam { name: "lo", slot: 1, ty: 0, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "hi", slot: 2, ty: 0, convention: compiler.ParamConvention.Read },
     ]
-    blood.eval.interp_function(def, [blood.eval.interp_block(0, [blood.eval.interp_u(0, ret_val)], blood.eval.interp_ret(0))], [0], [blood.eval.interp_slot(0, tape_ty), blood.eval.interp_slot(1, 0), blood.eval.interp_slot(2, 0)], params)
+    bloody.eval.interp_function(def, [bloody.eval.interp_block(0, [bloody.eval.interp_u(0, ret_val)], bloody.eval.interp_ret(0))], [0], [bloody.eval.interp_slot(0, tape_ty), bloody.eval.interp_slot(1, 0), bloody.eval.interp_slot(2, 0)], params)
 }
 
 /// Assembles a 3-function taped BIR module: a `(idx: u64, w0: u64)` batch dispatcher passing a
@@ -109,26 +109,26 @@ priv fn sim_t_span_stub(def: u32, tape_ty: u32, ret_val: u64) -> compiler.BirFun
 /// (canonical `std.Tape` at type index 3), and a `std.Tape.pick` stub at callee 2.
 priv fn sim_t_taped_module(name: str, ops: Vec<compiler.BirOp>, ret_reg: u32, reg_count: u64) -> compiler.BirModule {
     let tape_ty: u32 = 3
-    let head = blood.eval.interp_block(0, [compiler.BirOp.LoadPlace { dst: 0, place: blood.eval.interp_root(0) }], compiler.BirTerminator.Switch { discr: 0, discr_ty: compiler.BirScalar.U64, cases: [compiler.BirSwitchCase { case: 0, block: 1 }], default_bb: 3 })
-    let call = blood.eval.interp_block(1, [
-        compiler.BirOp.LoadPlace { dst: 1, place: blood.eval.interp_root(1) },
-        blood.eval.interp_u(2, 0),
-        compiler.BirOp.StorePlace { place: blood.eval.interp_root(2), src: 2 },
+    let head = bloody.eval.interp_block(0, [compiler.BirOp.LoadPlace { dst: 0, place: bloody.eval.interp_root(0) }], compiler.BirTerminator.Switch { discr: 0, discr_ty: compiler.BirScalar.U64, cases: [compiler.BirSwitchCase { case: 0, block: 1 }], default_bb: 3 })
+    let call = bloody.eval.interp_block(1, [
+        compiler.BirOp.LoadPlace { dst: 1, place: bloody.eval.interp_root(1) },
+        bloody.eval.interp_u(2, 0),
+        compiler.BirOp.StorePlace { place: bloody.eval.interp_root(2), src: 2 },
         compiler.BirOp.Call { dst: 3, callee: 1, args: [
             compiler.BirCallArg.ByValue { reg: 1, convention: compiler.ParamConvention.Read },
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(2), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(2), convention: compiler.ParamConvention.Inout },
         ] },
     ], compiler.BirTerminator.Jump { target: 2 })
-    let done = blood.eval.interp_block(2, [compiler.BirOp.Const { dst: 4, value: compiler.BirLiteral.Unit }], blood.eval.interp_ret(4))
-    let bad = blood.eval.interp_block(3, [], compiler.BirTerminator.Trap { kind: compiler.BirTrapKind.BoundsCheck, origin: Option.None })
+    let done = bloody.eval.interp_block(2, [compiler.BirOp.Const { dst: 4, value: compiler.BirLiteral.Unit }], bloody.eval.interp_ret(4))
+    let bad = bloody.eval.interp_block(3, [], compiler.BirTerminator.Trap { kind: compiler.BirTrapKind.BoundsCheck, origin: Option.None })
     let dp: Vec<compiler.BirParam> = [compiler.BirParam { name: "idx", slot: 0, ty: 0, convention: compiler.ParamConvention.Read }, compiler.BirParam { name: "w0", slot: 1, ty: 0, convention: compiler.ParamConvention.Read }]
-    let disp = blood.eval.interp_function(0, [head, call, done, bad], [0, 0, 0, 0, 0], [blood.eval.interp_slot(0, 0), blood.eval.interp_slot(1, 0), blood.eval.interp_slot(2, 0)], dp)
+    let disp = bloody.eval.interp_function(0, [head, call, done, bad], [0, 0, 0, 0, 0], [bloody.eval.interp_slot(0, 0), bloody.eval.interp_slot(1, 0), bloody.eval.interp_slot(2, 0)], dp)
     let bp: Vec<compiler.BirParam> = [compiler.BirParam { name: "seed", slot: 0, ty: 0, convention: compiler.ParamConvention.Read }, compiler.BirParam { name: "t", slot: 1, ty: tape_ty, convention: compiler.ParamConvention.Inout }]
-    let body = blood.eval.interp_function(1, [blood.eval.interp_block(0, ops, blood.eval.interp_ret(ret_reg))], Vec.filled(reg_count, 0u32), [blood.eval.interp_slot(0, 0), blood.eval.interp_slot(1, tape_ty)], bp)
+    let body = bloody.eval.interp_function(1, [bloody.eval.interp_block(0, ops, bloody.eval.interp_ret(ret_reg))], Vec.filled(reg_count, 0u32), [bloody.eval.interp_slot(0, 0), bloody.eval.interp_slot(1, tape_ty)], bp)
     let pick = sim_t_pick_stub(tape_ty, 0)
-    let m = blood.eval.interp_module([disp, body, pick])
+    let m = bloody.eval.interp_module([disp, body, pick])
     m.types = [compiler.BirTypeNode.Scalar { scalar: compiler.BirScalar.U64 }, compiler.BirTypeNode.Bool, compiler.ty_buf(0), compiler.BirTypeNode.Struct { def: 7 }]
-    m.refs = [blood.eval.interp_callee("sim.dispatch"), blood.eval.interp_callee(name), blood.eval.interp_callee("std.Tape.pick")]
+    m.refs = [bloody.eval.interp_callee("sim.dispatch"), bloody.eval.interp_callee(name), bloody.eval.interp_callee("std.Tape.pick")]
     sim_t_attach_canonical_tape(mut m, 7, 0, 1, 2)
     m
 }
@@ -138,19 +138,19 @@ priv fn sim_t_taped_module(name: str, ops: Vec<compiler.BirOp>, ret_reg: u32, re
 /// `a = std.Tape.pick(mut t, 256)` and checks `a <= 200`.
 priv fn sim_t_taped() -> compiler.BirModule {
     sim_t_taped_module("sim.taped", [
-        blood.eval.interp_u(0, 256),
+        bloody.eval.interp_u(0, 256),
         compiler.BirOp.Call { dst: 1, callee: 2, args: [
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
             compiler.BirCallArg.ByValue { reg: 0, convention: compiler.ParamConvention.Read },
         ] },
-        blood.eval.interp_u(2, 200), compiler.BirOp.Binary { dst: 3, operand_ty: 0, op: compiler.BirBinOp.Le, lhs: 1, rhs: 2 }, blood.eval.interp_u(4, 9), compiler.BirOp.TestCheck { site: 4, ok: 3 },
+        bloody.eval.interp_u(2, 200), compiler.BirOp.Binary { dst: 3, operand_ty: 0, op: compiler.BirBinOp.Le, lhs: 1, rhs: 2 }, bloody.eval.interp_u(4, 9), compiler.BirOp.TestCheck { site: 4, ok: 3 },
         compiler.BirOp.Const { dst: 5, value: compiler.BirLiteral.Unit },
     ], 5, 6)
 }
 
 priv fn sim_t_replay(draws: Vec<u64>) -> SimRun {
     let m = sim_t_taped()
-    let ix = blood.eval.test_index(m)
+    let ix = bloody.eval.test_index(m)
     sim_t_run(m, mut ix, 5, 1, SimDraws.Witness { draws: draws.clone() })
 }
 
@@ -164,7 +164,7 @@ test "a bt1 replay hands a test body's std.Tape picks the token's draws, and nam
     assert match sim_t_replay([3, 1]).end { SimEnd.Drift { why, .. } => why.contains("holds 2 draws, the run read 1"), _ => false }
     assert match sim_t_replay([300]).end { SimEnd.Drift { why, .. } => why.contains("width 256"), _ => false }
     // On a Fresh sweep with a harness-passed `mut t: std.Tape`, the body records real Explore draws.
-    let fresh = sim_t_taped(); let ix = blood.eval.test_index(fresh)
+    let fresh = sim_t_taped(); let ix = bloody.eval.test_index(fresh)
     let swept = sim_t_run(fresh, mut ix, 0, 64, SimDraws.Fresh)
     assert match swept.end { SimEnd.Failed { draws, .. } => draws.len() == 1 && draws[0] > 200, _ => false }
 }
@@ -242,15 +242,15 @@ test "sim_case_words_of reports non-empty drift errors for strict replay and cla
 /// the harness witness, then asserts `t.at == 1` and `t.draws[0] == 7`.
 priv fn sim_t_tape_written() -> compiler.BirModule {
     sim_t_taped_module("sim.tape_written", [
-        blood.eval.interp_u(0, 256),
+        bloody.eval.interp_u(0, 256),
         compiler.BirOp.Call { dst: 1, callee: 2, args: [
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
             compiler.BirCallArg.ByValue { reg: 0, convention: compiler.ParamConvention.Read },
         ] },
-        compiler.BirOp.LoadPlace { dst: 2, place: blood.eval.interp_root(1) },
+        compiler.BirOp.LoadPlace { dst: 2, place: bloody.eval.interp_root(1) },
         compiler.BirOp.ExtractField { dst: 3, base_ty: 3, base: 2, field_idx: 2 },
-        blood.eval.interp_u(4, 1), compiler.BirOp.Binary { dst: 5, operand_ty: 0, op: compiler.BirBinOp.Eq, lhs: 3, rhs: 4 },
-        blood.eval.interp_u(6, 9), compiler.BirOp.TestCheck { site: 6, ok: 5 },
+        bloody.eval.interp_u(4, 1), compiler.BirOp.Binary { dst: 5, operand_ty: 0, op: compiler.BirBinOp.Eq, lhs: 3, rhs: 4 },
+        bloody.eval.interp_u(6, 9), compiler.BirOp.TestCheck { site: 6, ok: 5 },
         compiler.BirOp.Const { dst: 7, value: compiler.BirLiteral.Unit },
     ], 7, 8)
 }
@@ -259,21 +259,21 @@ priv fn sim_t_tape_written() -> compiler.BirModule {
 /// reads `t` after the pick sees the updated cursor and draws.
 test "a witness pick writes its cursor back into the guest's mut tape" {
     let m = sim_t_tape_written()
-    let ix = blood.eval.test_index(m)
+    let ix = bloody.eval.test_index(m)
     let run = sim_t_run(m, mut ix, 5, 1, SimDraws.Witness { draws: [7] })
     assert run.ran == 1 && run.end is SimEnd.Clean
 }
 
 /// One closed test case whose unit id the close never recorded.
-pub fn sim_t_case(n: u64) -> blood.query.ClosedTest {
-    blood.query.ClosedTest { lin: blood.ingest.Lineage { hi: n, lo: n + 100u64 }, name: "sim.t$n", run_id: blood.zero_hash(), unit_id: blood.link.UnitId.Content { hash: blood.zero_hash() } }
+pub fn sim_t_case(n: u64) -> bloody.query.ClosedTest {
+    bloody.query.ClosedTest { lin: bloody.ingest.Lineage { hi: n, lo: n + 100u64 }, name: "sim.t$n", run_id: bloody.zero_hash(), unit_id: bloody.link.UnitId.Content { hash: bloody.zero_hash() } }
 }
 
 /// A closed test batch whose cases name units the close never recorded.
-pub fn sim_t_prog(move cases: Vec<blood.query.ClosedTest>) -> blood.query.ClosedBundle {
-    blood.query.ClosedBundle {
+pub fn sim_t_prog(move cases: Vec<bloody.query.ClosedTest>) -> bloody.query.ClosedBundle {
+    bloody.query.ClosedBundle {
         target: "x86_64-unknown-linux-gnu",
-        entry: blood.query.BundleEntry.Tests { cases, dispatch_unit: 0u64 },
+        entry: bloody.query.BundleEntry.Tests { cases, dispatch_unit: 0u64 },
         units: [],
         unit_by_id: Map.new(),
         unit_by_hash: Map.new(),
@@ -283,7 +283,7 @@ pub fn sim_t_prog(move cases: Vec<blood.query.ClosedTest>) -> blood.query.Closed
         nominal_order: [],
         runtime: [],
         rt_by_name: Map.new(),
-        sigs: blood.Sigs { slot: [], defs: [], sigs: [], edges: [] },
+        sigs: bloody.Sigs { slot: [], defs: [], sigs: [], edges: [] },
         def_rows: Map.new(),
     }
 }
@@ -302,34 +302,34 @@ test "a closed test whose unit is missing keeps its slot, so no test runs anothe
 /// `order = order * 3 + side` and checks `order == want`, WITHOUT ever calling `std.tasks.fiber_seed`.
 priv fn sim_t_fiber_child(def: u32, side: u64) -> compiler.BirFunctionEntry {
     let ops: Vec<compiler.BirOp> = [
-        compiler.BirOp.LoadPlace { dst: 0, place: blood.eval.interp_root(0) },
+        compiler.BirOp.LoadPlace { dst: 0, place: bloody.eval.interp_root(0) },
         compiler.BirOp.AtomicLoad { dst: 1, target: compiler.AtomTarget.Addr { addr: 0 }, width: compiler.AtomWidth.U32, order: 0 },
-        blood.eval.interp_u(2, 3),
+        bloody.eval.interp_u(2, 3),
         compiler.BirOp.Binary { dst: 3, operand_ty: 0, op: compiler.BirBinOp.IntMulWrap, lhs: 1, rhs: 2 },
-        blood.eval.interp_u(4, side),
+        bloody.eval.interp_u(4, side),
         compiler.BirOp.Binary { dst: 5, operand_ty: 0, op: compiler.BirBinOp.IntAddWrap, lhs: 3, rhs: 4 },
         compiler.BirOp.AtomicStore { target: compiler.AtomTarget.Addr { addr: 0 }, val: 5, width: compiler.AtomWidth.U32, order: 0 },
         compiler.BirOp.Const { dst: 6, value: compiler.BirLiteral.Unit },
     ]
     let p: Vec<compiler.BirParam> = [compiler.BirParam { name: "cell", slot: 0, ty: 0, convention: compiler.ParamConvention.Read }]
-    blood.eval.interp_function(def, [blood.eval.interp_block(0, ops, blood.eval.interp_ret(6))], Vec.filled(7, 0u32), [blood.eval.interp_slot(0, 0)], p)
+    bloody.eval.interp_function(def, [bloody.eval.interp_block(0, ops, bloody.eval.interp_ret(6))], Vec.filled(7, 0u32), [bloody.eval.interp_slot(0, 0)], p)
 }
 
 priv fn sim_t_fiber_stub(def: u32) -> compiler.BirFunctionEntry {
     let p: Vec<compiler.BirParam> = [compiler.BirParam { name: "x", slot: 0, ty: 0, convention: compiler.ParamConvention.Read }]
-    blood.eval.interp_function(def, [blood.eval.interp_block(0, [blood.eval.interp_u(0, 0)], blood.eval.interp_ret(0))], [0], [blood.eval.interp_slot(0, 0)], p)
+    bloody.eval.interp_function(def, [bloody.eval.interp_block(0, [bloody.eval.interp_u(0, 0)], bloody.eval.interp_ret(0))], [0], [bloody.eval.interp_slot(0, 0)], p)
 }
 
 priv fn sim_t_unit_fn(def: u32, ops: Vec<compiler.BirOp>) -> compiler.BirFunctionEntry {
     let all = ops.clone()
     all.push(compiler.BirOp.Const { dst: 2, value: compiler.BirLiteral.Unit })
-    blood.eval.interp_function(def, [blood.eval.interp_block(0, all, blood.eval.interp_ret(2))], [0, 0, 0], [], [])
+    bloody.eval.interp_function(def, [bloody.eval.interp_block(0, all, bloody.eval.interp_ret(2))], [0, 0, 0], [], [])
 }
 
 priv fn sim_t_fiber_race(want: u64) -> compiler.BirModule {
     let eq = compiler.BirBinOp.Eq
     let test_ops: Vec<compiler.BirOp> = [
-        blood.eval.interp_u(0, 8),
+        bloody.eval.interp_u(0, 8),
         compiler.BirOp.RtAlloc { dst: 1, size: 0 },
         compiler.BirOp.MakeFn { dst: 2, code: 2, captures: [1] },
         compiler.BirOp.MakeFn { dst: 3, code: 3, captures: [1] },
@@ -338,22 +338,22 @@ priv fn sim_t_fiber_race(want: u64) -> compiler.BirModule {
         compiler.BirOp.Call { dst: 6, callee: 5, args: [compiler.BirCallArg.ByValue { reg: 4, convention: compiler.ParamConvention.Read }] },
         compiler.BirOp.Call { dst: 7, callee: 5, args: [compiler.BirCallArg.ByValue { reg: 5, convention: compiler.ParamConvention.Read }] },
         compiler.BirOp.AtomicLoad { dst: 8, target: compiler.AtomTarget.Addr { addr: 1 }, width: compiler.AtomWidth.U32, order: 0 },
-        blood.eval.interp_u(9, want),
+        bloody.eval.interp_u(9, want),
         compiler.BirOp.Binary { dst: 10, operand_ty: 0, op: eq, lhs: 8, rhs: 9 },
-        blood.eval.interp_u(11, 9),
+        bloody.eval.interp_u(11, 9),
         compiler.BirOp.TestCheck { site: 11, ok: 10 },
         compiler.BirOp.Const { dst: 12, value: compiler.BirLiteral.Unit },
     ]
     let sp: Vec<compiler.BirParam> = [compiler.BirParam { name: "seed", slot: 0, ty: 0, convention: compiler.ParamConvention.Read }]
-    let test_fn = blood.eval.interp_function(1, [blood.eval.interp_block(0, test_ops, blood.eval.interp_ret(12))], Vec.filled(13, 0u32), [blood.eval.interp_slot(0, 0)], sp)
-    let m = blood.eval.interp_module([sim_t_dispatch(), test_fn, sim_t_fiber_child(2, 1), sim_t_fiber_child(3, 2), sim_t_fiber_stub(4), sim_t_fiber_stub(5)])
+    let test_fn = bloody.eval.interp_function(1, [bloody.eval.interp_block(0, test_ops, bloody.eval.interp_ret(12))], Vec.filled(13, 0u32), [bloody.eval.interp_slot(0, 0)], sp)
+    let m = bloody.eval.interp_module([sim_t_dispatch(), test_fn, sim_t_fiber_child(2, 1), sim_t_fiber_child(3, 2), sim_t_fiber_stub(4), sim_t_fiber_stub(5)])
     m.refs = [
-        blood.eval.interp_callee("sim.dispatch"),
-        blood.eval.interp_callee("sim.fiber_race"),
-        blood.eval.interp_callee("sim.child1"),
-        blood.eval.interp_callee("sim.child2"),
-        blood.eval.interp_callee("std.tasks.fiber_spawn"),
-        blood.eval.interp_callee("std.tasks.fiber_join"),
+        bloody.eval.interp_callee("sim.dispatch"),
+        bloody.eval.interp_callee("sim.fiber_race"),
+        bloody.eval.interp_callee("sim.child1"),
+        bloody.eval.interp_callee("sim.child2"),
+        bloody.eval.interp_callee("std.tasks.fiber_spawn"),
+        bloody.eval.interp_callee("std.tasks.fiber_join"),
     ]
     m
 }
@@ -361,12 +361,12 @@ priv fn sim_t_fiber_race(want: u64) -> compiler.BirModule {
 test "a VM sweep auto-seeds the fiber scheduler per seed without manual fiber_seed" {
     // order == 5 means child1 ran before child2; order == 7 means child2 ran before child1.
     let m_expect_12 = sim_t_fiber_race(5)
-    let ix_12 = blood.eval.test_index(m_expect_12)
+    let ix_12 = bloody.eval.test_index(m_expect_12)
     let hit_21 = sim_t_run(m_expect_12, mut ix_12, 0, 64, SimDraws.Fresh)
     let SimEnd.Failed { seed: s_21, .. } = hit_21.end else { assert false; return }
 
     let m_expect_21 = sim_t_fiber_race(7)
-    let ix_21 = blood.eval.test_index(m_expect_21)
+    let ix_21 = bloody.eval.test_index(m_expect_21)
     let hit_12 = sim_t_run(m_expect_21, mut ix_21, 0, 64, SimDraws.Fresh)
     let SimEnd.Failed { seed: s_12, .. } = hit_12.end else { assert false; return }
 
@@ -380,8 +380,8 @@ test "a VM sweep auto-seeds the fiber scheduler per seed without manual fiber_se
 
 test "sim_uses_fibers sees fiber ops reached directly, through closures, and through wired calls" {
     let plain = sim_t_unit_fn(0, [])
-    let direct_spawn = sim_t_unit_fn(1, [blood.eval.interp_u(0, 0), compiler.BirOp.Call { dst: 1, callee: 6, args: [compiler.BirCallArg.ByValue { reg: 0, convention: compiler.ParamConvention.Read }] }])
-    let sleep_helper = sim_t_unit_fn(2, [blood.eval.interp_u(0, 1), compiler.BirOp.Call { dst: 1, callee: 7, args: [compiler.BirCallArg.ByValue { reg: 0, convention: compiler.ParamConvention.Read }] }])
+    let direct_spawn = sim_t_unit_fn(1, [bloody.eval.interp_u(0, 0), compiler.BirOp.Call { dst: 1, callee: 6, args: [compiler.BirCallArg.ByValue { reg: 0, convention: compiler.ParamConvention.Read }] }])
+    let sleep_helper = sim_t_unit_fn(2, [bloody.eval.interp_u(0, 1), compiler.BirOp.Call { dst: 1, callee: 7, args: [compiler.BirCallArg.ByValue { reg: 0, convention: compiler.ParamConvention.Read }] }])
     let via_closure = sim_t_unit_fn(3, [compiler.BirOp.MakeFn { dst: 1, code: 2, captures: [] }])
     let yield_helper = sim_t_unit_fn(4, [compiler.BirOp.Call { dst: 1, callee: 8, args: [] }])
     let via_stack_closure = sim_t_unit_fn(5, [compiler.BirOp.MakeStackFn { dst: 1, code: 4, captures: [] }])
@@ -390,18 +390,18 @@ test "sim_uses_fibers sees fiber ops reached directly, through closures, and thr
     let stub_yield = sim_t_unit_fn(8, [])
     let via_wired = sim_t_unit_fn(9, [])
     via_wired.function.wired = [compiler.BirWiredEntry { key: 0, wired: compiler.BirWired { callee: 8, levels: [] } }]
-    let m = blood.eval.interp_module([plain, direct_spawn, sleep_helper, via_closure, yield_helper, via_stack_closure, stub_spawn, stub_sleep, stub_yield, via_wired])
+    let m = bloody.eval.interp_module([plain, direct_spawn, sleep_helper, via_closure, yield_helper, via_stack_closure, stub_spawn, stub_sleep, stub_yield, via_wired])
     m.refs = [
-        blood.eval.interp_callee("app.plain"),
-        blood.eval.interp_callee("app.direct_spawn"),
-        blood.eval.interp_callee("app.sleep_helper"),
-        blood.eval.interp_callee("app.via_closure"),
-        blood.eval.interp_callee("app.yield_helper"),
-        blood.eval.interp_callee("app.via_stack_closure"),
-        blood.eval.interp_callee("std.tasks.fiber_spawn"),
-        blood.eval.interp_callee("std.tasks.fiber_sleep"),
-        blood.eval.interp_callee("std.tasks.fiber_yield"),
-        blood.eval.interp_callee("app.via_wired"),
+        bloody.eval.interp_callee("app.plain"),
+        bloody.eval.interp_callee("app.direct_spawn"),
+        bloody.eval.interp_callee("app.sleep_helper"),
+        bloody.eval.interp_callee("app.via_closure"),
+        bloody.eval.interp_callee("app.yield_helper"),
+        bloody.eval.interp_callee("app.via_stack_closure"),
+        bloody.eval.interp_callee("std.tasks.fiber_spawn"),
+        bloody.eval.interp_callee("std.tasks.fiber_sleep"),
+        bloody.eval.interp_callee("std.tasks.fiber_yield"),
+        bloody.eval.interp_callee("app.via_wired"),
     ]
     assert !sim_uses_fibers(m, 0)
     assert sim_uses_fibers(m, 1)
@@ -414,38 +414,38 @@ test "sim_uses_fibers sees fiber ops reached directly, through closures, and thr
 /// values and fails when the second draw exceeds 200; verifies Fresh records `[p, d1, d2]` and Witness replays it.
 priv fn sim_t_param_and_body_draws() -> compiler.BirModule {
     let tape_ty: u32 = 4
-    let head = blood.eval.interp_block(0, [compiler.BirOp.LoadPlace { dst: 0, place: blood.eval.interp_root(0) }], compiler.BirTerminator.Switch { discr: 0, discr_ty: compiler.BirScalar.U64, cases: [compiler.BirSwitchCase { case: 0, block: 1 }], default_bb: 3 })
-    let call = blood.eval.interp_block(1, [
-        compiler.BirOp.LoadPlace { dst: 1, place: blood.eval.interp_root(1) },
-        compiler.BirOp.LoadPlace { dst: 2, place: blood.eval.interp_root(2) },
+    let head = bloody.eval.interp_block(0, [compiler.BirOp.LoadPlace { dst: 0, place: bloody.eval.interp_root(0) }], compiler.BirTerminator.Switch { discr: 0, discr_ty: compiler.BirScalar.U64, cases: [compiler.BirSwitchCase { case: 0, block: 1 }], default_bb: 3 })
+    let call = bloody.eval.interp_block(1, [
+        compiler.BirOp.LoadPlace { dst: 1, place: bloody.eval.interp_root(1) },
+        compiler.BirOp.LoadPlace { dst: 2, place: bloody.eval.interp_root(2) },
         compiler.BirOp.Call { dst: 3, callee: 1, args: [
             compiler.BirCallArg.ByValue { reg: 1, convention: compiler.ParamConvention.Read },
             compiler.BirCallArg.ByValue { reg: 2, convention: compiler.ParamConvention.Read },
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(3), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(3), convention: compiler.ParamConvention.Inout },
         ] },
     ], compiler.BirTerminator.Jump { target: 2 })
-    let done = blood.eval.interp_block(2, [compiler.BirOp.Const { dst: 4, value: compiler.BirLiteral.Unit }], blood.eval.interp_ret(4))
-    let bad = blood.eval.interp_block(3, [], compiler.BirTerminator.Trap { kind: compiler.BirTrapKind.BoundsCheck, origin: Option.None })
+    let done = bloody.eval.interp_block(2, [compiler.BirOp.Const { dst: 4, value: compiler.BirLiteral.Unit }], bloody.eval.interp_ret(4))
+    let bad = bloody.eval.interp_block(3, [], compiler.BirTerminator.Trap { kind: compiler.BirTrapKind.BoundsCheck, origin: Option.None })
     let dp: Vec<compiler.BirParam> = [
         compiler.BirParam { name: "idx", slot: 0, ty: 0, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "seed", slot: 1, ty: 0, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "p", slot: 2, ty: 2, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "t", slot: 3, ty: tape_ty, convention: compiler.ParamConvention.Inout },
     ]
-    let disp = blood.eval.interp_function(0, [head, call, done, bad], [0, 0, 2, 0, 0], [blood.eval.interp_slot(0, 0), blood.eval.interp_slot(1, 0), blood.eval.interp_slot(2, 2), blood.eval.interp_slot(3, tape_ty)], dp)
+    let disp = bloody.eval.interp_function(0, [head, call, done, bad], [0, 0, 2, 0, 0], [bloody.eval.interp_slot(0, 0), bloody.eval.interp_slot(1, 0), bloody.eval.interp_slot(2, 2), bloody.eval.interp_slot(3, tape_ty)], dp)
     let ops: Vec<compiler.BirOp> = [
-        blood.eval.interp_u(0, 256),
+        bloody.eval.interp_u(0, 256),
         compiler.BirOp.Call { dst: 1, callee: 2, args: [
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(2), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(2), convention: compiler.ParamConvention.Inout },
             compiler.BirCallArg.ByValue { reg: 0, convention: compiler.ParamConvention.Read },
         ] },
         compiler.BirOp.Call { dst: 2, callee: 2, args: [
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(2), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(2), convention: compiler.ParamConvention.Inout },
             compiler.BirCallArg.ByValue { reg: 0, convention: compiler.ParamConvention.Read },
         ] },
-        blood.eval.interp_u(3, 200),
+        bloody.eval.interp_u(3, 200),
         compiler.BirOp.Binary { dst: 4, operand_ty: 0, op: compiler.BirBinOp.Le, lhs: 2, rhs: 3 },
-        blood.eval.interp_u(5, 9),
+        bloody.eval.interp_u(5, 9),
         compiler.BirOp.TestCheck { site: 5, ok: 4 },
         compiler.BirOp.Const { dst: 6, value: compiler.BirLiteral.Unit },
     ]
@@ -454,11 +454,11 @@ priv fn sim_t_param_and_body_draws() -> compiler.BirModule {
         compiler.BirParam { name: "p", slot: 1, ty: 2, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "t", slot: 2, ty: tape_ty, convention: compiler.ParamConvention.Inout },
     ]
-    let body = blood.eval.interp_function(1, [blood.eval.interp_block(0, ops, blood.eval.interp_ret(6))], Vec.filled(7, 0u32), [blood.eval.interp_slot(0, 0), blood.eval.interp_slot(1, 2), blood.eval.interp_slot(2, tape_ty)], tp)
+    let body = bloody.eval.interp_function(1, [bloody.eval.interp_block(0, ops, bloody.eval.interp_ret(6))], Vec.filled(7, 0u32), [bloody.eval.interp_slot(0, 0), bloody.eval.interp_slot(1, 2), bloody.eval.interp_slot(2, tape_ty)], tp)
     let pick = sim_t_pick_stub(tape_ty, 0)
-    let m = blood.eval.interp_module([disp, body, pick])
+    let m = bloody.eval.interp_module([disp, body, pick])
     m.types = [compiler.BirTypeNode.Scalar { scalar: compiler.BirScalar.U64 }, compiler.BirTypeNode.Bool, compiler.BirTypeNode.Scalar { scalar: compiler.BirScalar.U8 }, compiler.ty_buf(0), compiler.BirTypeNode.Struct { def: 7 }]
-    m.refs = [blood.eval.interp_callee("sim.dispatch"), blood.eval.interp_callee("sim.both"), blood.eval.interp_callee("std.Tape.pick")]
+    m.refs = [bloody.eval.interp_callee("sim.dispatch"), bloody.eval.interp_callee("sim.both"), bloody.eval.interp_callee("std.Tape.pick")]
     sim_t_attach_canonical_tape(mut m, 7, 0, 1, 3)
     m
 }
@@ -470,37 +470,37 @@ priv fn sim_t_guest_mode_module(mode_bits: u64) -> compiler.BirModule {
     let ops: Vec<compiler.BirOp> = [
         compiler.BirOp.BufNew { dst: 0, elem_ty: 0 },
         compiler.BirOp.BufNew { dst: 10, elem_ty: 4 },
-        blood.eval.interp_u(1, 0),
+        bloody.eval.interp_u(1, 0),
         compiler.BirOp.Const { dst: 11, value: compiler.BirLiteral.Bool { value: false } },
         compiler.BirOp.MakeStruct { dst: 12, struct_hash: 6, fields: [1] },
         compiler.BirOp.MakeEnum { dst: 2, enum_hash: 8, variant_idx: mode_bits.to_u32(), fields: [] },
         compiler.BirOp.MakeEnum { dst: 13, enum_hash: 10, variant_idx: 0, fields: [] },
         compiler.BirOp.MakeStruct { dst: 3, struct_hash: 7, fields: [0, 10, 1, 1, 11, 12, 2, 13] },
-        compiler.BirOp.StorePlace { place: blood.eval.interp_root(1), src: 3 },
-        blood.eval.interp_u(4, 256),
+        compiler.BirOp.StorePlace { place: bloody.eval.interp_root(1), src: 3 },
+        bloody.eval.interp_u(4, 256),
         compiler.BirOp.Call { dst: 5, callee: 2, args: [
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
             compiler.BirCallArg.ByValue { reg: 4, convention: compiler.ParamConvention.Read },
         ] },
-        blood.eval.interp_u(6, 77),
+        bloody.eval.interp_u(6, 77),
         compiler.BirOp.Binary { dst: 7, operand_ty: 0, op: compiler.BirBinOp.Eq, lhs: 5, rhs: 6 },
-        blood.eval.interp_u(8, 9),
+        bloody.eval.interp_u(8, 9),
         compiler.BirOp.TestCheck { site: 8, ok: 7 },
         compiler.BirOp.Const { dst: 9, value: compiler.BirLiteral.Unit },
     ]
     let sp: Vec<compiler.BirParam> = [compiler.BirParam { name: "seed", slot: 0, ty: 0, convention: compiler.ParamConvention.Read }]
-    let body = blood.eval.interp_function(1, [blood.eval.interp_block(0, ops, blood.eval.interp_ret(9))], Vec.filled(14, 0u32), [blood.eval.interp_slot(0, 0), blood.eval.interp_slot(1, tape_ty)], sp)
+    let body = bloody.eval.interp_function(1, [bloody.eval.interp_block(0, ops, bloody.eval.interp_ret(9))], Vec.filled(14, 0u32), [bloody.eval.interp_slot(0, 0), bloody.eval.interp_slot(1, tape_ty)], sp)
     let pick = sim_t_pick_stub(tape_ty, 77)
-    let m = blood.eval.interp_module([sim_t_dispatch(), body, pick])
+    let m = bloody.eval.interp_module([sim_t_dispatch(), body, pick])
     m.types = [compiler.BirTypeNode.Scalar { scalar: compiler.BirScalar.U64 }, compiler.BirTypeNode.Bool, compiler.ty_buf(0), compiler.BirTypeNode.Struct { def: 7 }]
-    m.refs = [blood.eval.interp_callee("sim.dispatch"), blood.eval.interp_callee("sim.guest_mode"), blood.eval.interp_callee("std.Tape.pick")]
+    m.refs = [bloody.eval.interp_callee("sim.dispatch"), bloody.eval.interp_callee("sim.guest_mode"), bloody.eval.interp_callee("std.Tape.pick")]
     sim_t_attach_canonical_tape(mut m, 7, 0, 1, 2)
     m
 }
 
 test "Fresh sweep captures param and harness mut std.Tape draws for exact bt1 replay without hijacking guest tapes" {
     let m = sim_t_param_and_body_draws()
-    let ix = blood.eval.test_index(m)
+    let ix = bloody.eval.test_index(m)
     let run = sim_t_run(m, mut ix, 0, 64, SimDraws.Fresh)
     let SimEnd.Failed { seed, draws, .. } = run.end else { assert false; return }
     assert draws.len() == 3 && draws[0] < 256 && draws[1] < 256 && draws[2] > 200
@@ -515,14 +515,14 @@ test "Fresh sweep captures param and harness mut std.Tape draws for exact bt1 re
 
     // Independent guest tapes (both ShrinkCandidate mode=1 and Explore mode=0) run their own pick (77) untouched.
     let gm_rep = sim_t_guest_mode_module(1)
-    let ix_rep = blood.eval.test_index(gm_rep)
+    let ix_rep = bloody.eval.test_index(gm_rep)
     assert sim_t_run(gm_rep, mut ix_rep, 0, 8, SimDraws.Fresh).end is SimEnd.Clean
     let gm_exp = sim_t_guest_mode_module(0)
-    let ix_exp = blood.eval.test_index(gm_exp)
+    let ix_exp = bloody.eval.test_index(gm_exp)
     assert sim_t_run(gm_exp, mut ix_exp, 0, 8, SimDraws.Fresh).end is SimEnd.Clean
     // Even if an active Explore cap.tape is supplied directly to eval_test_case_sim, a guest-created Explore tape is never hijacked.
-    let cap = blood.eval.TraceCapture { tape: Option.Some { value: std.tape.fresh(999) } }
-    assert blood.eval.eval_test_case_sim(gm_exp, mut ix_exp, 0, [7], 7, blood.eval.Budget { max_steps: 4096 }, Option<u8>.None, mut cap) is blood.eval.TestVerdict.Pass { .. }
+    let cap = bloody.eval.TraceCapture { tape: Option.Some { value: std.tape.fresh(999) } }
+    assert bloody.eval.eval_test_case_sim(gm_exp, mut ix_exp, 0, [7], 7, bloody.eval.Budget { max_steps: 4096 }, Option<u8>.None, mut cap) is bloody.eval.TestVerdict.Pass { .. }
     assert match cap.tape { Option.Some { value: t } => t.draws.len() == 0 && t.at == 0, Option.None => false }
 }
 
@@ -538,52 +538,52 @@ priv fn sim_t_guest_splitmix_pick(tape_ty: u32, rng_ty: u32, def: u32) -> compil
     let p_rng_state = compiler.BirPlace { root: 0, projections: [compiler.BirProj.Field { field_idx: 5, field_ty: rng_ty }, compiler.BirProj.Field { field_idx: 0, field_ty: 0 }] }
     let ops: Vec<compiler.BirOp> = [
         compiler.BirOp.LoadPlace { dst: 0, place: p_rng_state.clone() },
-        blood.eval.interp_u(1, gamma),
+        bloody.eval.interp_u(1, gamma),
         compiler.BirOp.Binary { dst: 2, operand_ty: 0, op: compiler.BirBinOp.IntAddWrap, lhs: 0, rhs: 1 },
         compiler.BirOp.StorePlace { place: p_rng_state, src: 2 },
-        blood.eval.interp_u(3, 30),
+        bloody.eval.interp_u(3, 30),
         compiler.BirOp.Binary { dst: 4, operand_ty: 0, op: compiler.BirBinOp.ShrInRange, lhs: 2, rhs: 3 },
         compiler.BirOp.Binary { dst: 5, operand_ty: 0, op: compiler.BirBinOp.BitXor, lhs: 2, rhs: 4 },
-        blood.eval.interp_u(6, m1),
+        bloody.eval.interp_u(6, m1),
         compiler.BirOp.Binary { dst: 7, operand_ty: 0, op: compiler.BirBinOp.IntMulWrap, lhs: 5, rhs: 6 },
-        blood.eval.interp_u(8, 27),
+        bloody.eval.interp_u(8, 27),
         compiler.BirOp.Binary { dst: 9, operand_ty: 0, op: compiler.BirBinOp.ShrInRange, lhs: 7, rhs: 8 },
         compiler.BirOp.Binary { dst: 10, operand_ty: 0, op: compiler.BirBinOp.BitXor, lhs: 7, rhs: 9 },
-        blood.eval.interp_u(11, m2),
+        bloody.eval.interp_u(11, m2),
         compiler.BirOp.Binary { dst: 12, operand_ty: 0, op: compiler.BirBinOp.IntMulWrap, lhs: 10, rhs: 11 },
-        blood.eval.interp_u(13, 31),
+        bloody.eval.interp_u(13, 31),
         compiler.BirOp.Binary { dst: 14, operand_ty: 0, op: compiler.BirBinOp.ShrInRange, lhs: 12, rhs: 13 },
         compiler.BirOp.Binary { dst: 15, operand_ty: 0, op: compiler.BirBinOp.BitXor, lhs: 12, rhs: 14 },
-        compiler.BirOp.LoadPlace { dst: 16, place: blood.eval.interp_root(1) },
+        compiler.BirOp.LoadPlace { dst: 16, place: bloody.eval.interp_root(1) },
         compiler.BirOp.Binary { dst: 17, operand_ty: 0, op: compiler.BirBinOp.IntRemNonZero, lhs: 15, rhs: 16 },
         compiler.BirOp.BufPush { place: p_draws, elem: 17 },
         compiler.BirOp.LoadPlace { dst: 18, place: p_at.clone() },
-        blood.eval.interp_u(19, 1),
+        bloody.eval.interp_u(19, 1),
         compiler.BirOp.Binary { dst: 20, operand_ty: 0, op: compiler.BirBinOp.IntAddWrap, lhs: 18, rhs: 19 },
         compiler.BirOp.StorePlace { place: p_at, src: 20 },
     ]
     let tn: Vec<compiler.BirParam> = [compiler.BirParam { name: "t", slot: 0, ty: tape_ty, convention: compiler.ParamConvention.Inout }, compiler.BirParam { name: "n", slot: 1, ty: 0, convention: compiler.ParamConvention.Read }]
-    blood.eval.interp_function(def, [blood.eval.interp_block(0, ops, blood.eval.interp_ret(17))], Vec.filled(21, 0u32), [blood.eval.interp_slot(0, tape_ty), blood.eval.interp_slot(1, 0)], tn)
+    bloody.eval.interp_function(def, [bloody.eval.interp_block(0, ops, bloody.eval.interp_ret(17))], Vec.filled(21, 0u32), [bloody.eval.interp_slot(0, tape_ty), bloody.eval.interp_slot(1, 0)], tn)
 }
 
 /// Switch-dispatch function `(idx: u64, seed: u64, mut t)` forwarding case 0 to callee 1.
 priv fn sim_t_tape_dispatch(tape_ty: u32) -> compiler.BirFunctionEntry {
-    let head = blood.eval.interp_block(0, [compiler.BirOp.LoadPlace { dst: 0, place: blood.eval.interp_root(0) }], compiler.BirTerminator.Switch { discr: 0, discr_ty: compiler.BirScalar.U64, cases: [compiler.BirSwitchCase { case: 0, block: 1 }], default_bb: 3 })
-    let call = blood.eval.interp_block(1, [
-        compiler.BirOp.LoadPlace { dst: 1, place: blood.eval.interp_root(1) },
+    let head = bloody.eval.interp_block(0, [compiler.BirOp.LoadPlace { dst: 0, place: bloody.eval.interp_root(0) }], compiler.BirTerminator.Switch { discr: 0, discr_ty: compiler.BirScalar.U64, cases: [compiler.BirSwitchCase { case: 0, block: 1 }], default_bb: 3 })
+    let call = bloody.eval.interp_block(1, [
+        compiler.BirOp.LoadPlace { dst: 1, place: bloody.eval.interp_root(1) },
         compiler.BirOp.Call { dst: 2, callee: 1, args: [
             compiler.BirCallArg.ByValue { reg: 1, convention: compiler.ParamConvention.Read },
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(2), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(2), convention: compiler.ParamConvention.Inout },
         ] },
     ], compiler.BirTerminator.Jump { target: 2 })
-    let done = blood.eval.interp_block(2, [compiler.BirOp.Const { dst: 3, value: compiler.BirLiteral.Unit }], blood.eval.interp_ret(3))
-    let bad = blood.eval.interp_block(3, [], compiler.BirTerminator.Trap { kind: compiler.BirTrapKind.BoundsCheck, origin: Option.None })
+    let done = bloody.eval.interp_block(2, [compiler.BirOp.Const { dst: 3, value: compiler.BirLiteral.Unit }], bloody.eval.interp_ret(3))
+    let bad = bloody.eval.interp_block(3, [], compiler.BirTerminator.Trap { kind: compiler.BirTrapKind.BoundsCheck, origin: Option.None })
     let dp: Vec<compiler.BirParam> = [
         compiler.BirParam { name: "idx", slot: 0, ty: 0, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "seed", slot: 1, ty: 0, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "t", slot: 2, ty: tape_ty, convention: compiler.ParamConvention.Inout },
     ]
-    blood.eval.interp_function(0, [head, call, done, bad], [0, 0, 0, 0], [blood.eval.interp_slot(0, 0), blood.eval.interp_slot(1, 0), blood.eval.interp_slot(2, tape_ty)], dp)
+    bloody.eval.interp_function(0, [head, call, done, bad], [0, 0, 0, 0], [bloody.eval.interp_slot(0, 0), bloody.eval.interp_slot(1, 0), bloody.eval.interp_slot(2, tape_ty)], dp)
 }
 
 /// Builds a `(seed: u64, mut t: std.Tape)` module that runs BOTH independent guest `std.tape.fresh(42)`
@@ -601,35 +601,35 @@ priv fn sim_t_harness_and_independent_module(want_local42: u64, want_trial99: u6
         // 1. Independent guest tape local42 = fresh(42) (Explore mode = 0) in slot 2
         compiler.BirOp.BufNew { dst: 0, elem_ty: 0 },
         compiler.BirOp.BufNew { dst: 46, elem_ty: 5 },
-        blood.eval.interp_u(1, 0),
+        bloody.eval.interp_u(1, 0),
         compiler.BirOp.Const { dst: 47, value: compiler.BirLiteral.Bool { value: false } },
-        blood.eval.interp_u(2, 42),
+        bloody.eval.interp_u(2, 42),
         compiler.BirOp.MakeStruct { dst: 3, struct_hash: 6, fields: [2] },
         compiler.BirOp.MakeEnum { dst: 48, enum_hash: 8, variant_idx: 0, fields: [] },
         compiler.BirOp.MakeEnum { dst: 49, enum_hash: 10, variant_idx: 0, fields: [] },
         compiler.BirOp.MakeStruct { dst: 4, struct_hash: 7, fields: [0, 46, 1, 1, 47, 3, 48, 49] },
-        compiler.BirOp.StorePlace { place: blood.eval.interp_root(2), src: 4 },
-        blood.eval.interp_u(5, 256),
+        compiler.BirOp.StorePlace { place: bloody.eval.interp_root(2), src: 4 },
+        bloody.eval.interp_u(5, 256),
         compiler.BirOp.Call { dst: 6, callee: 2, args: [
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(2), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(2), convention: compiler.ParamConvention.Inout },
             compiler.BirCallArg.ByValue { reg: 5, convention: compiler.ParamConvention.Read },
         ] },
-        blood.eval.interp_u(7, want_local42),
+        bloody.eval.interp_u(7, want_local42),
         compiler.BirOp.Binary { dst: 8, operand_ty: 0, op: compiler.BirBinOp.Eq, lhs: 6, rhs: 7 },
-        blood.eval.interp_u(9, 101),
+        bloody.eval.interp_u(9, 101),
         compiler.BirOp.TestCheck { site: 9, ok: 8 },
-        compiler.BirOp.LoadPlace { dst: 10, place: blood.eval.interp_root(2) },
+        compiler.BirOp.LoadPlace { dst: 10, place: bloody.eval.interp_root(2) },
         compiler.BirOp.ExtractField { dst: 11, base_ty: tape_ty, base: 10, field_idx: 2 },
-        blood.eval.interp_u(12, 1),
+        bloody.eval.interp_u(12, 1),
         compiler.BirOp.Binary { dst: 13, operand_ty: 0, op: compiler.BirBinOp.Eq, lhs: 11, rhs: 12 },
-        blood.eval.interp_u(14, 102),
+        bloody.eval.interp_u(14, 102),
         compiler.BirOp.TestCheck { site: 14, ok: 13 },
 
         // 2. Harness tape draw #0: t.uint_span(0, u64.MAX) (full 64-bit pick_any)
-        blood.eval.interp_u(15, 0),
-        blood.eval.interp_u(16, std.u64.MAX),
+        bloody.eval.interp_u(15, 0),
+        bloody.eval.interp_u(16, std.u64.MAX),
         compiler.BirOp.Call { dst: 17, callee: 3, args: [
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
             compiler.BirCallArg.ByValue { reg: 15, convention: compiler.ParamConvention.Read },
             compiler.BirCallArg.ByValue { reg: 16, convention: compiler.ParamConvention.Read },
         ] },
@@ -639,55 +639,55 @@ priv fn sim_t_harness_and_independent_module(want_local42: u64, want_trial99: u6
 
         // 4. Second independent guest tape trial99 = fresh(99) in slot 3 (models verify.simulate trial 2)
         compiler.BirOp.BufNew { dst: 18, elem_ty: 0 },
-        blood.eval.interp_u(19, 99),
+        bloody.eval.interp_u(19, 99),
         compiler.BirOp.MakeStruct { dst: 20, struct_hash: 6, fields: [19] },
         compiler.BirOp.MakeStruct { dst: 21, struct_hash: 7, fields: [18, 46, 1, 1, 47, 20, 48, 49] },
-        compiler.BirOp.StorePlace { place: blood.eval.interp_root(3), src: 21 },
+        compiler.BirOp.StorePlace { place: bloody.eval.interp_root(3), src: 21 },
         compiler.BirOp.Call { dst: 22, callee: 2, args: [
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(3), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(3), convention: compiler.ParamConvention.Inout },
             compiler.BirCallArg.ByValue { reg: 5, convention: compiler.ParamConvention.Read },
         ] },
-        blood.eval.interp_u(23, want_trial99),
+        bloody.eval.interp_u(23, want_trial99),
         compiler.BirOp.Binary { dst: 24, operand_ty: 0, op: compiler.BirBinOp.Eq, lhs: 22, rhs: 23 },
-        blood.eval.interp_u(25, 103),
+        bloody.eval.interp_u(25, 103),
         compiler.BirOp.TestCheck { site: 25, ok: 24 },
-        compiler.BirOp.LoadPlace { dst: 26, place: blood.eval.interp_root(3) },
+        compiler.BirOp.LoadPlace { dst: 26, place: bloody.eval.interp_root(3) },
         compiler.BirOp.ExtractField { dst: 27, base_ty: tape_ty, base: 26, field_idx: 2 },
         compiler.BirOp.Binary { dst: 28, operand_ty: 0, op: compiler.BirBinOp.Eq, lhs: 27, rhs: 12 },
-        blood.eval.interp_u(29, 104),
+        bloody.eval.interp_u(29, 104),
         compiler.BirOp.TestCheck { site: 29, ok: 28 },
 
         // 5. Harness tape draw #1: t.pick(256) (must preserve draw #0 in t.draws and survive t.depth mutation)
         compiler.BirOp.Call { dst: 30, callee: 2, args: [
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
             compiler.BirCallArg.ByValue { reg: 5, convention: compiler.ParamConvention.Read },
         ] },
 
         // 6. Harness tape draw #2: t.int_span(i64.MIN, i64.MAX) (signed full-width pick_any)
-        blood.eval.interp_u(31, std.i64.MIN.to_u64()),
-        blood.eval.interp_u(32, std.i64.MAX.to_u64()),
+        bloody.eval.interp_u(31, std.i64.MIN.to_u64()),
+        bloody.eval.interp_u(32, std.i64.MAX.to_u64()),
         compiler.BirOp.Call { dst: 33, callee: 4, args: [
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
             compiler.BirCallArg.ByValue { reg: 31, convention: compiler.ParamConvention.Read },
             compiler.BirCallArg.ByValue { reg: 32, convention: compiler.ParamConvention.Read },
         ] },
 
         // 7. Verify harness t.at == 3 and t.draws[0] == draw #0 (pick_any was NOT erased by t.pick write-back)
-        compiler.BirOp.LoadPlace { dst: 34, place: blood.eval.interp_root(1) },
+        compiler.BirOp.LoadPlace { dst: 34, place: bloody.eval.interp_root(1) },
         compiler.BirOp.ExtractField { dst: 35, base_ty: tape_ty, base: 34, field_idx: 2 },
-        blood.eval.interp_u(36, 3),
+        bloody.eval.interp_u(36, 3),
         compiler.BirOp.Binary { dst: 37, operand_ty: 0, op: compiler.BirBinOp.Eq, lhs: 35, rhs: 36 },
-        blood.eval.interp_u(38, 105),
+        bloody.eval.interp_u(38, 105),
         compiler.BirOp.TestCheck { site: 38, ok: 37 },
         compiler.BirOp.BufGet { dst: 39, source: compiler.BirBufRead.Place { place: p_h_draws }, index: 15, bounds: compiler.Bounds.Checked, take: false },
         compiler.BirOp.Binary { dst: 40, operand_ty: 0, op: compiler.BirBinOp.Eq, lhs: 39, rhs: 17 },
-        blood.eval.interp_u(41, 106),
+        bloody.eval.interp_u(41, 106),
         compiler.BirOp.TestCheck { site: 41, ok: 40 },
 
         // 8. Check draw #1 <= fail_above so Fresh sweep finds a failing seed to replay from its bt1_ token
-        blood.eval.interp_u(42, fail_above),
+        bloody.eval.interp_u(42, fail_above),
         compiler.BirOp.Binary { dst: 43, operand_ty: 0, op: compiler.BirBinOp.Le, lhs: 30, rhs: 42 },
-        blood.eval.interp_u(44, 107),
+        bloody.eval.interp_u(44, 107),
         compiler.BirOp.TestCheck { site: 44, ok: 43 },
         compiler.BirOp.Const { dst: 45, value: compiler.BirLiteral.Unit },
     ]
@@ -695,16 +695,16 @@ priv fn sim_t_harness_and_independent_module(want_local42: u64, want_trial99: u6
         compiler.BirParam { name: "seed", slot: 0, ty: 0, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "t", slot: 1, ty: tape_ty, convention: compiler.ParamConvention.Inout },
     ]
-    let body = blood.eval.interp_function(1, [blood.eval.interp_block(0, ops, blood.eval.interp_ret(45))], Vec.filled(50, 0u32), [
-        blood.eval.interp_slot(0, 0),
-        blood.eval.interp_slot(1, tape_ty),
-        blood.eval.interp_slot(2, tape_ty),
-        blood.eval.interp_slot(3, tape_ty),
+    let body = bloody.eval.interp_function(1, [bloody.eval.interp_block(0, ops, bloody.eval.interp_ret(45))], Vec.filled(50, 0u32), [
+        bloody.eval.interp_slot(0, 0),
+        bloody.eval.interp_slot(1, tape_ty),
+        bloody.eval.interp_slot(2, tape_ty),
+        bloody.eval.interp_slot(3, tape_ty),
     ], bp)
     let pick_fn = sim_t_guest_splitmix_pick(tape_ty, rng_ty, 2)
     let uint_span_fn = sim_t_span_stub(3, tape_ty, 0)
     let int_span_fn = sim_t_span_stub(4, tape_ty, 0)
-    let m = blood.eval.interp_module([disp, body, pick_fn, uint_span_fn, int_span_fn])
+    let m = bloody.eval.interp_module([disp, body, pick_fn, uint_span_fn, int_span_fn])
     m.types = [
         compiler.BirTypeNode.Scalar { scalar: compiler.BirScalar.U64 },
         compiler.BirTypeNode.Bool,
@@ -713,17 +713,17 @@ priv fn sim_t_harness_and_independent_module(want_local42: u64, want_trial99: u6
         compiler.BirTypeNode.Struct { def: 7 },
     ]
     m.refs = [
-        blood.eval.interp_callee("sim.dispatch"),
-        blood.eval.interp_callee("sim.harness_span"),
-        blood.eval.interp_callee("std.Tape.pick"),
-        blood.eval.interp_callee("std.Tape.uint_span"),
-        blood.eval.interp_callee("std.Tape.int_span"),
+        bloody.eval.interp_callee("sim.dispatch"),
+        bloody.eval.interp_callee("sim.harness_span"),
+        bloody.eval.interp_callee("std.Tape.pick"),
+        bloody.eval.interp_callee("std.Tape.uint_span"),
+        bloody.eval.interp_callee("std.Tape.int_span"),
     ]
     sim_t_attach_canonical_tape_with_rng(mut m, 7, 6, 3, 0, 1, 2)
     m
 }
 
-priv fn sim_t_assert_bt1_roundtrip(m: compiler.BirModule, mut ix: blood.eval.TestIndex, case: u64, entry: u32, name: str, swept: SimRun, move healed_draws: Vec<u64>, budget: blood.eval.Budget) needs { std.test.Asserts } fails { std.Malformed, std.Overflow } {
+priv fn sim_t_assert_bt1_roundtrip(m: compiler.BirModule, mut ix: bloody.eval.TestIndex, case: u64, entry: u32, name: str, swept: SimRun, move healed_draws: Vec<u64>, budget: bloody.eval.Budget) needs { std.test.Asserts } fails { std.Malformed, std.Overflow } {
     let SimEnd.Failed { seed, draws, .. } = swept.end else { assert false; return }
     let tok = sim_answer_on("vm", name, swept).token
     let dec = std.tape.decode_token(tok)?
@@ -747,13 +747,13 @@ test "P1-2: independent guest std.tape.fresh(42) matches native without hijackin
 
     // 1. With fail_above = 256, every seed passes: both independent guest tapes produce exact native draws and per-trial at == 1.
     let clean_m = sim_t_harness_and_independent_module(want42, want99, 256)
-    let clean_ix = blood.eval.test_index(clean_m)
+    let clean_ix = bloody.eval.test_index(clean_m)
     let clean_run = sim_t_run(clean_m, mut clean_ix, 0, 16, SimDraws.Fresh, 16384)
     assert clean_run.ran == 16 && clean_run.end is SimEnd.Clean
 
     // 2. With fail_above = 200, Fresh sweep finds a failure and records [uint_span_any, pick_256, int_span_any] matching native std.tape.fresh(fail_seed).
     let fail_m = sim_t_harness_and_independent_module(want42, want99, 200)
-    let fail_ix = blood.eval.test_index(fail_m)
+    let fail_ix = bloody.eval.test_index(fail_m)
     let swept = sim_t_run(fail_m, mut fail_ix, 0, 64, SimDraws.Fresh, 16384)
     let SimEnd.Failed { seed: fail_seed, draws: fail_draws, .. } = swept.end else { assert false; return }
     assert fail_draws.len() == 3 && fail_draws[1] > 200
@@ -765,8 +765,8 @@ test "P1-2: independent guest std.tape.fresh(42) matches native without hijackin
     assert fail_draws == nat.draws && fail_draws[0] == nat_u && fail_draws[1] == nat_p
 
     // 3-5. Encode bt1_ token and replay strictly, heal draw #1 below 200, and check short/over-long drift.
-    let rep_ix = blood.eval.test_index(fail_m)
-    sim_t_assert_bt1_roundtrip(fail_m, mut rep_ix, 0, 1, "sim.harness_span", swept, [fail_draws[0], 10, fail_draws[2]], blood.eval.Budget { max_steps: 16384 })?
+    let rep_ix = bloody.eval.test_index(fail_m)
+    sim_t_assert_bt1_roundtrip(fail_m, mut rep_ix, 0, 1, "sim.harness_span", swept, [fail_draws[0], 10, fail_draws[2]], bloody.eval.Budget { max_steps: 16384 })?
 }
 
 
@@ -778,16 +778,16 @@ priv fn sim_t_invalid_span_module(signed: bool) -> compiler.BirModule {
     let lo_bits: u64 = if signed { 5u64 } else { 20u64 }
     let hi_bits: u64 = if signed { (-5i64).to_u64() } else { 10u64 }
     let ops: Vec<compiler.BirOp> = [
-        blood.eval.interp_u(0, lo_bits),
-        blood.eval.interp_u(1, hi_bits),
+        bloody.eval.interp_u(0, lo_bits),
+        bloody.eval.interp_u(1, hi_bits),
         compiler.BirOp.Call { dst: 2, callee: 2, args: [
-            compiler.BirCallArg.ByPlace { place: blood.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
+            compiler.BirCallArg.ByPlace { place: bloody.eval.interp_root(1), convention: compiler.ParamConvention.Inout },
             compiler.BirCallArg.ByValue { reg: 0, convention: compiler.ParamConvention.Read },
             compiler.BirCallArg.ByValue { reg: 1, convention: compiler.ParamConvention.Read },
         ] },
-        blood.eval.interp_u(3, 999),
+        bloody.eval.interp_u(3, 999),
         compiler.BirOp.Binary { dst: 4, operand_ty: 0, op: compiler.BirBinOp.Eq, lhs: 2, rhs: 3 },
-        blood.eval.interp_u(5, 201),
+        bloody.eval.interp_u(5, 201),
         compiler.BirOp.TestCheck { site: 5, ok: 4 },
         compiler.BirOp.Const { dst: 6, value: compiler.BirLiteral.Unit },
     ]
@@ -795,22 +795,22 @@ priv fn sim_t_invalid_span_module(signed: bool) -> compiler.BirModule {
         compiler.BirParam { name: "seed", slot: 0, ty: 0, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "t", slot: 1, ty: tape_ty, convention: compiler.ParamConvention.Inout },
     ]
-    let body = blood.eval.interp_function(1, [blood.eval.interp_block(0, ops, blood.eval.interp_ret(6))], Vec.filled(7, 0u32), [blood.eval.interp_slot(0, 0), blood.eval.interp_slot(1, tape_ty)], bp)
+    let body = bloody.eval.interp_function(1, [bloody.eval.interp_block(0, ops, bloody.eval.interp_ret(6))], Vec.filled(7, 0u32), [bloody.eval.interp_slot(0, 0), bloody.eval.interp_slot(1, tape_ty)], bp)
     // Guest span stub returns sentinel 999 when left un-intercepted.
     let span_fn = sim_t_span_stub(2, tape_ty, 999)
-    let m = blood.eval.interp_module([disp, body, span_fn])
+    let m = bloody.eval.interp_module([disp, body, span_fn])
     m.types = [compiler.BirTypeNode.Scalar { scalar: compiler.BirScalar.U64 }, compiler.BirTypeNode.Bool, compiler.ty_buf(0), compiler.BirTypeNode.Struct { def: 7 }]
-    m.refs = [blood.eval.interp_callee("sim.dispatch"), blood.eval.interp_callee("sim.bad_span"), blood.eval.interp_callee(if signed { "std.Tape.int_span" } else { "std.Tape.uint_span" })]
+    m.refs = [bloody.eval.interp_callee("sim.dispatch"), bloody.eval.interp_callee("sim.bad_span"), bloody.eval.interp_callee(if signed { "std.Tape.int_span" } else { "std.Tape.uint_span" })]
     sim_t_attach_canonical_tape(mut m, 7, 0, 1, 2)
     m
 }
 
 test "P1-2: invalid uint_span/int_span preconditions (lo > hi) fall through to the guest instead of intercepting" {
     let mu = sim_t_invalid_span_module(false)
-    let ixu = blood.eval.test_index(mu)
+    let ixu = bloody.eval.test_index(mu)
     assert sim_t_run(mu, mut ixu, 0, 4, SimDraws.Fresh).end is SimEnd.Clean
     let mi = sim_t_invalid_span_module(true)
-    let ixi = blood.eval.test_index(mi)
+    let ixi = bloody.eval.test_index(mi)
     assert sim_t_run(mi, mut ixi, 0, 4, SimDraws.Fresh).end is SimEnd.Clean
 }
 
@@ -862,13 +862,13 @@ priv fn sim_t_attach_canonical_tape_with_rng(mut m: compiler.BirModule, tape_def
     m.names.push(compiler.BirName { def: tape_def, name: compiler.STD_TAPE_NAME })
 }
 
-test "Audit6 P1-2: sim_test_sig rejects duck-typed draws+at structs and uses canonical blood.eval.tape_struct_def" {
+test "Audit6 P1-2: sim_test_sig rejects duck-typed draws+at structs and uses canonical bloody.eval.tape_struct_def" {
     let bp: Vec<compiler.BirParam> = [
         compiler.BirParam { name: "seed", slot: 0, ty: 0, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "t", slot: 1, ty: 3, convention: compiler.ParamConvention.Inout },
     ]
-    let f = blood.eval.interp_function(0, [blood.eval.interp_block(0, [compiler.BirOp.Const { dst: 0, value: compiler.BirLiteral.Unit }], blood.eval.interp_ret(0))], [0], [blood.eval.interp_slot(0, 0), blood.eval.interp_slot(1, 3)], bp)
-    let m_fake = blood.eval.interp_module([f])
+    let f = bloody.eval.interp_function(0, [bloody.eval.interp_block(0, [compiler.BirOp.Const { dst: 0, value: compiler.BirLiteral.Unit }], bloody.eval.interp_ret(0))], [0], [bloody.eval.interp_slot(0, 0), bloody.eval.interp_slot(1, 3)], bp)
+    let m_fake = bloody.eval.interp_module([f])
     m_fake.types = [compiler.BirTypeNode.Scalar { scalar: compiler.BirScalar.U64 }, compiler.BirTypeNode.Bool, compiler.ty_buf(0), compiler.BirTypeNode.Struct { def: 7 }]
     m_fake.structs = [compiler.BirStructDef { def: 7, fields: [compiler.BirField { name: "draws", ty: 2 }, compiler.BirField { name: "at", ty: 0 }], field_ranges: [Option.None, Option.None] }]
     assert sim_test_sig(m_fake, 0) is Option.None
@@ -996,8 +996,8 @@ test "Audit4 P1-4: real Bloody test(seed, mut t: std.Tape) compiles through test
         let l_e2e = sim_lins[0]
         let l_drift = sim_lins[1]
         let l_guest = sim_lins[2]
-        let blood.query.BundleEntry.Tests { cases: closed_cases, .. } = closed.entry else { assert false; return }
-        let disp = Map.new<blood.ingest.Lineage, u64>()
+        let bloody.query.BundleEntry.Tests { cases: closed_cases, .. } = closed.entry else { assert false; return }
+        let disp = Map.new<bloody.ingest.Lineage, u64>()
         for i: u64 in 0u64..closed_cases.len() { disp.insert(closed_cases[i].lin, i) }
         let c_e2e = disp.lookup(l_e2e) ?? fail std.NotFound {}
         let c_drift = disp.lookup(l_drift) ?? fail std.NotFound {}
@@ -1009,8 +1009,8 @@ test "Audit4 P1-4: real Bloody test(seed, mut t: std.Tape) compiles through test
         let Option.Some { value: e_e2e } = entries[c_e2e] else { assert false; return }
         let Option.Some { value: e_drift } = entries[c_drift] else { assert false; return }
         let Option.Some { value: e_guest } = entries[c_guest] else { assert false; return }
-        let ix = blood.eval.test_index_gapped(vt.module, vt.gaps)
-        let budget = blood.eval.Budget { max_steps: 65536 }
+        let ix = bloody.eval.test_index_gapped(vt.module, vt.gaps)
+        let budget = bloody.eval.Budget { max_steps: 65536 }
 
         // 1. Fresh sweep on real compiled tape_e2e records 3 real body draws matching native std.tape.fresh(seed).
         let swept = sim_t_sweep(vt.module, mut ix, c_e2e, e_e2e, SimSpan { start: 0, count: 64 }, SimDraws.Fresh, budget)
@@ -1024,28 +1024,28 @@ test "Audit4 P1-4: real Bloody test(seed, mut t: std.Tape) compiles through test
         sim_t_assert_bt1_roundtrip(vt.module, mut ix, c_e2e, e_e2e, "app.tape_e2e", swept, [fdraws[0], fdraws[1], 10u64], budget)?
 
         // 3. StrictReplay drift writes t.bad back into guest memory so guest check_exact/has_drift observes it.
-        let drift_cap = blood.eval.TraceCapture { tape: Option.Some { value: std.Tape.replaying_strict([999u64]) } }
-        let drift_v = blood.eval.eval_test_case_sim(vt.module, mut ix, c_drift, [0u64], 0u64, budget, Option<u8>.None, mut drift_cap)
-        assert drift_v is blood.eval.TestVerdict.Pass { .. }
+        let drift_cap = bloody.eval.TraceCapture { tape: Option.Some { value: std.Tape.replaying_strict([999u64]) } }
+        let drift_v = bloody.eval.eval_test_case_sim(vt.module, mut ix, c_drift, [0u64], 0u64, budget, Option<u8>.None, mut drift_cap)
+        assert drift_v is bloody.eval.TestVerdict.Pass { .. }
         assert match drift_cap.tape { Option.Some { value: dt } => std.tape.check_exact(dt) is Option.Some { value } && value.contains("width 10"), Option.None => false }
 
         // 4. (seed: u64) test without mut t: std.Tape never hijacks guest std.tape.fresh even on StrictReplay.
         assert sim_t_sweep(vt.module, mut ix, c_guest, e_guest, SimSpan { start: 0, count: 4 }, SimDraws.Fresh, budget).end is SimEnd.Clean
         let guest_extra = sim_t_sweep(vt.module, mut ix, c_guest, e_guest, SimSpan { start: 0, count: 1 }, SimDraws.Witness { draws: [77u64] }, budget)
         assert match guest_extra.end { SimEnd.Drift { why, .. } => why.contains("holds 1 draws, the run read 0"), _ => false }
-        let hijack_cap = blood.eval.TraceCapture { tape: Option.Some { value: std.Tape.replaying_strict([77u64]) } }
-        assert blood.eval.eval_test_case_sim(vt.module, mut ix, c_guest, [0u64], 0u64, budget, Option<u8>.None, mut hijack_cap) is blood.eval.TestVerdict.Pass { .. }
+        let hijack_cap = bloody.eval.TraceCapture { tape: Option.Some { value: std.Tape.replaying_strict([77u64]) } }
+        assert bloody.eval.eval_test_case_sim(vt.module, mut ix, c_guest, [0u64], 0u64, budget, Option<u8>.None, mut hijack_cap) is bloody.eval.TestVerdict.Pass { .. }
         assert match hijack_cap.tape { Option.Some { value: ht } => ht.at == 0u64, Option.None => false }
     }
 }
 
 test "sim_test_sig and case_plan_from_dispatch_args unify bool, [u8; N], scalar widths, and non-seeded [u8; N] signatures" {
-    let f_multi = blood.eval.interp_function(1, [blood.eval.interp_block(0, [compiler.BirOp.Const { dst: 0, value: compiler.BirLiteral.Unit }], blood.eval.interp_ret(0))], [2], [
-        blood.eval.interp_slot(0, 0),
-        blood.eval.interp_slot(1, 3),
-        blood.eval.interp_slot(2, 1),
-        blood.eval.interp_slot(3, 4),
-        blood.eval.interp_slot(4, 5),
+    let f_multi = bloody.eval.interp_function(1, [bloody.eval.interp_block(0, [compiler.BirOp.Const { dst: 0, value: compiler.BirLiteral.Unit }], bloody.eval.interp_ret(0))], [2], [
+        bloody.eval.interp_slot(0, 0),
+        bloody.eval.interp_slot(1, 3),
+        bloody.eval.interp_slot(2, 1),
+        bloody.eval.interp_slot(3, 4),
+        bloody.eval.interp_slot(4, 5),
     ], [
         compiler.BirParam { name: "seed", slot: 0, ty: 0, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "x", slot: 1, ty: 3, convention: compiler.ParamConvention.Read },
@@ -1053,12 +1053,12 @@ test "sim_test_sig and case_plan_from_dispatch_args unify bool, [u8; N], scalar 
         compiler.BirParam { name: "b3", slot: 3, ty: 4, convention: compiler.ParamConvention.Read },
         compiler.BirParam { name: "b10", slot: 4, ty: 5, convention: compiler.ParamConvention.Read },
     ])
-    let f_noseed = blood.eval.interp_function(2, [blood.eval.interp_block(0, [compiler.BirOp.Const { dst: 0, value: compiler.BirLiteral.Unit }], blood.eval.interp_ret(0))], [2], [
-        blood.eval.interp_slot(0, 4),
+    let f_noseed = bloody.eval.interp_function(2, [bloody.eval.interp_block(0, [compiler.BirOp.Const { dst: 0, value: compiler.BirLiteral.Unit }], bloody.eval.interp_ret(0))], [2], [
+        bloody.eval.interp_slot(0, 4),
     ], [
         compiler.BirParam { name: "ops", slot: 0, ty: 4, convention: compiler.ParamConvention.Read },
     ])
-    let m = blood.eval.interp_module([sim_t_dispatch(), f_multi, f_noseed])
+    let m = bloody.eval.interp_module([sim_t_dispatch(), f_multi, f_noseed])
     m.types = [
         compiler.BirTypeNode.Scalar { scalar: compiler.BirScalar.U64 },
         compiler.BirTypeNode.Bool,
@@ -1073,23 +1073,23 @@ test "sim_test_sig and case_plan_from_dispatch_args unify bool, [u8; N], scalar 
     assert !sig.has_tape && sig.widths == want_widths
     assert sim_test_sig(m, 2) is Option.None
 
-    let dplan = blood.query.case_plan_from_dispatch_args([
-        blood.link.DispatchArg.Word { scalar: compiler.BirScalar.U64 },
-        blood.link.DispatchArg.Word { scalar: compiler.BirScalar.U16 },
-        blood.link.DispatchArg.Flag,
-        blood.link.DispatchArg.Bytes { len: 3 },
-        blood.link.DispatchArg.Bytes { len: 10 },
+    let dplan = bloody.query.case_plan_from_dispatch_args([
+        bloody.link.DispatchArg.Word { scalar: compiler.BirScalar.U64 },
+        bloody.link.DispatchArg.Word { scalar: compiler.BirScalar.U16 },
+        bloody.link.DispatchArg.Flag,
+        bloody.link.DispatchArg.Bytes { len: 3 },
+        bloody.link.DispatchArg.Bytes { len: 10 },
     ])
     assert !dplan.vm_only()
     assert match dplan.kind {
-        blood.query.TestCaseKind.SeedRing { ring, widths } => ring == TEST_SEED_RING && widths == want_widths
+        bloody.query.TestCaseKind.SeedRing { ring, widths } => ring == TEST_SEED_RING && widths == want_widths
         _ => false
     }
-    let single_plan = blood.query.case_plan_from_dispatch_args([
-        blood.link.DispatchArg.Bytes { len: 24 },
-        blood.link.DispatchArg.Word { scalar: compiler.BirScalar.U8 },
+    let single_plan = bloody.query.case_plan_from_dispatch_args([
+        bloody.link.DispatchArg.Bytes { len: 24 },
+        bloody.link.DispatchArg.Word { scalar: compiler.BirScalar.U8 },
     ])
-    assert single_plan.kind is blood.query.TestCaseKind.Single
+    assert single_plan.kind is bloody.query.TestCaseKind.Single
 
     // Strict witness replay round-trip over the multi-word widths.
     let (fresh_words, fresh_tape) = match sim_case_words(7u64, want_widths, SimDraws.Fresh, false) {
@@ -1107,11 +1107,11 @@ test "sim_test_sig and case_plan_from_dispatch_args unify bool, [u8; N], scalar 
     assert rep_tape is Option.None && rep_words == fresh_words
 }
 
-priv fn sim_t_unit_sym(seed: u64, sym: compiler.SymbolName) -> blood.query.FinalUnit {
-    let h = blood.query.cd_hash(seed)
-    let id = blood.link.unit_id_content(h)
-    let u = blood.Unit { hash: h, strings: [], types: [], refs: [], body: [], type_args: [] }
-    blood.query.FinalUnit { id, content: h, unit: blood.link.LinkUnit { id: h, unit: u, refs: [], symbol: Option<compiler.SymbolName>.Some { value: sym.clone() } } }
+priv fn sim_t_unit_sym(seed: u64, sym: compiler.SymbolName) -> bloody.query.FinalUnit {
+    let h = bloody.query.cd_hash(seed)
+    let id = bloody.link.unit_id_content(h)
+    let u = bloody.Unit { hash: h, strings: [], types: [], refs: [], body: [], type_args: [] }
+    bloody.query.FinalUnit { id, content: h, unit: bloody.link.LinkUnit { id: h, unit: u, refs: [], symbol: Option<compiler.SymbolName>.Some { value: sym.clone() } } }
 }
 
 test "sim_fn_name symbolicates public, private, instance, lifted, and entry names without 64-hex leaks" {
@@ -1128,10 +1128,10 @@ test "sim_fn_name symbolicates public, private, instance, lifted, and entry name
     let entry_sym = compiler.entry_symbol("report", [])
 
     let fns: Vec<compiler.BirFunctionEntry> = [
-        blood.eval.interp_function(d.to_u32(), [blood.eval.interp_block(0, [compiler.BirOp.Const { dst: 0, value: compiler.BirLiteral.Unit }], blood.eval.interp_ret(0))], [0], [], [])
+        bloody.eval.interp_function(d.to_u32(), [bloody.eval.interp_block(0, [compiler.BirOp.Const { dst: 0, value: compiler.BirLiteral.Unit }], bloody.eval.interp_ret(0))], [0], [], [])
         for d: u64 in 0..6
     ]
-    let m = blood.eval.interp_module(fns)
+    let m = bloody.eval.interp_module(fns)
     m.names = [
         compiler.BirName { def: 0, name: compiler.symbol_wire_name(pub_sym) },
         compiler.BirName { def: 1, name: compiler.symbol_wire_name(priv_sym) },
@@ -1155,7 +1155,7 @@ test "sim_fn_name symbolicates public, private, instance, lifted, and entry name
     assert sim_fn_name(m, 99) == "fn#99"
 
     // With ClosedBundle metadata: instances, lifted closures, and entry symbols resolve cleanly.
-    let prog = blood.query.ClosedBundle {
+    let prog = bloody.query.ClosedBundle {
         units: [sim_t_unit_sym(1, pub_sym), sim_t_unit_sym(2, inst_sym), sim_t_unit_sym(3, lift_sym), sim_t_unit_sym(4, entry_sym)],
         ..sim_t_prog([])
     }
@@ -1187,38 +1187,38 @@ priv fn sim_sig_module_with_bytes(lens: Vec<u32>, trailing: Vec<compiler.BirType
         compiler.BirTypeNode.Unit,
         compiler.BirTypeNode.Scalar { scalar: compiler.BirScalar.U8 },
     ]
-    let slots: Vec<compiler.BirSlot> = [blood.eval.interp_slot(0, 0)]
+    let slots: Vec<compiler.BirSlot> = [bloody.eval.interp_slot(0, 0)]
     let params: Vec<compiler.BirParam> = [compiler.BirParam { name: "seed", slot: 0, ty: 0, convention: compiler.ParamConvention.Read }]
     let next: u32 = 1u32
     for len in lens {
         let ty = types.len().to_u32()
         types.push(compiler.BirTypeNode.Array { elem: 2, len })
-        slots.push(blood.eval.interp_slot(next, ty))
+        slots.push(bloody.eval.interp_slot(next, ty))
         params.push(compiler.BirParam { name: "b$next", slot: next, ty, convention: compiler.ParamConvention.Read })
         next = next + 1u32
     }
     for node in trailing {
         let ty = types.len().to_u32()
         types.push(node.clone())
-        slots.push(blood.eval.interp_slot(next, ty))
+        slots.push(bloody.eval.interp_slot(next, ty))
         params.push(compiler.BirParam { name: "t$next", slot: next, ty, convention: compiler.ParamConvention.Read })
         next = next + 1u32
     }
-    let f = blood.eval.interp_function(1, [blood.eval.interp_block(0, [compiler.BirOp.Const { dst: 0, value: compiler.BirLiteral.Unit }], blood.eval.interp_ret(0))], [1], slots, params)
-    let m = blood.eval.interp_module([sim_t_dispatch(), f])
+    let f = bloody.eval.interp_function(1, [bloody.eval.interp_block(0, [compiler.BirOp.Const { dst: 0, value: compiler.BirLiteral.Unit }], bloody.eval.interp_ret(0))], [1], slots, params)
+    let m = bloody.eval.interp_module([sim_t_dispatch(), f])
     m.types = types
     m
 }
 
 test "sim_test_sig stays in lockstep with case_plan_from_dispatch_args at byte-width cap boundaries (b524)" {
-    let cap = blood.query.TEST_CASE_BYTES_MAX_LEN
-    let max_w = blood.query.TEST_CASE_MAX_WIDTHS
-    let seed = blood.link.DispatchArg.Word { scalar: compiler.BirScalar.U64 }
+    let cap = bloody.query.TEST_CASE_BYTES_MAX_LEN
+    let max_w = bloody.query.TEST_CASE_MAX_WIDTHS
+    let seed = bloody.link.DispatchArg.Word { scalar: compiler.BirScalar.U64 }
 
     let m_ok = sim_sig_module_with_bytes([cap], [])
-    let p_ok = blood.query.case_plan_from_dispatch_args([seed, blood.link.DispatchArg.Bytes { len: cap }])
+    let p_ok = bloody.query.case_plan_from_dispatch_args([seed, bloody.link.DispatchArg.Bytes { len: cap }])
     assert match (sim_test_sig(m_ok, 1), p_ok.kind) {
-        (Option.Some { value: sig }, blood.query.TestCaseKind.SeedRing { widths, .. }) => sig.widths.len() == max_w && sig.widths == widths
+        (Option.Some { value: sig }, bloody.query.TestCaseKind.SeedRing { widths, .. }) => sig.widths.len() == max_w && sig.widths == widths
         _ => false
     }
 

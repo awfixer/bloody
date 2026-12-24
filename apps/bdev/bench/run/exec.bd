@@ -11,7 +11,7 @@ pub struct BrPlan {
     max_load: str,
     pin: str,
     libcnt: str,
-    blood_arg: str,
+    bloody_arg: str,
     corpus: str,
     bench_bin: str,
     bsq_out_dir: str,
@@ -138,7 +138,7 @@ pub fn br_plan(o: BrOpts) -> BrPlan needs { std.sys.Fs, std.sys.Stdio } fails { 
         max_load: o.max_load.clone(),
         pin,
         libcnt,
-        blood_arg: o.blood.clone(),
+        bloody_arg: o.bloody.clone(),
         corpus: if o.corpus.len() > 0u64 { br_abs(o.pwd, o.corpus) } else { "" },
         bench_bin: if o.bench_bin.len() > 0u64 { br_abs(o.pwd, o.bench_bin) } else { "" },
         bsq_out_dir: if o.bsq_out_dir.len() > 0u64 { br_abs(o.pwd, o.bsq_out_dir) } else { "" },
@@ -150,7 +150,7 @@ pub fn br_plan(o: BrOpts) -> BrPlan needs { std.sys.Fs, std.sys.Stdio } fails { 
 /// `--dry-run`: the planned environment and command of every selected suite.
 pub fn br_dry_run(o: BrOpts, p: BrPlan) -> str {
     let out: str = ""
-    let blood: str = if std.text.contains(p.blood_arg, "/") { br_abs(o.pwd, p.blood_arg) } else { p.blood_arg.clone() }
+    let bloody: str = if std.text.contains(p.bloody_arg, "/") { br_abs(o.pwd, p.bloody_arg) } else { p.bloody_arg.clone() }
     let bench_bin: str = if p.bench_bin.len() > 0u64 { p.bench_bin.clone() } else { "<tmp/bin>" }
     let rounds: str = if o.runs_set { p.runs.clone() } else { "3" }
     let dir: str = if p.bsq_out_dir.len() > 0u64 { p.bsq_out_dir.clone() } else { "<tmp/bsqlite>" }
@@ -158,7 +158,7 @@ pub fn br_dry_run(o: BrOpts, p: BrPlan) -> str {
         let s: std.json.Value = br_suite(p.doc, sid)
         let kind: str = br_raw(jget(s, "kind"))
         let env: Vec<str> = br_fair_env(s)
-        if blood.len() > 0u64 { env.push("BLOOD=${blood}") }
+        if bloody.len() > 0u64 { env.push("BLOOD=${bloody}") }
         if kind == "cli-suite" { env.push("BENCH_BIN=${bench_bin}") }
         if p.corpus.len() > 0u64 { env.push("BENCH_CORPUS=${p.corpus}") }
         let env_text: str = std.text.join(env, " ")
@@ -172,12 +172,12 @@ pub fn br_dry_run(o: BrOpts, p: BrPlan) -> str {
         } else if kind == "bsqlite" {
             let extra: str = if p.pin.len() > 0u64 { " --cpu ${p.pin}" } else { "" }
             out.push("  cmd: sh ${bench_join(o.repo, "bench/bsqlite/run.sh")} --rounds ${rounds} --out-dir ${dir}${extra} --out <tmp.json>\n")
-        } else if kind == "blood-test" {
+        } else if kind == "bdc-test" {
             let script: str = bench_join(bench_join(o.repo, br_raw(jget(s, "target"))), "run.sh")
             let pfx: str = if p.pin.len() > 0u64 { "taskset -c ${p.pin} " } else { "" }
-            let bopt: str = if p.blood_arg.len() > 0u64 { " --blood ${blood}" } else { "" }
+            let bopt: str = if p.bloody_arg.len() > 0u64 { " --blood ${bloody}" } else { "" }
             out.push("  cmd: ${pfx}sh ${script}${bopt} --runs ${rounds} --no-table --out <tmp.json>\n")
-        } else if kind == "blood-pkg" {
+        } else if kind == "bdc-pkg" {
             let entry: str = br_raw(jalt(jget(s, "entry"), std.json.Value.Str { value: "" }))
             let target: str = if entry.len() > 0u64 { entry } else { br_raw(jget(s, "package")) }
             let pfx: str = if p.pin.len() > 0u64 { "taskset -c ${p.pin} " } else { "" }
@@ -215,15 +215,15 @@ priv fn br_default_blood() -> str needs { std.sys.Fs, std.sys.Env } {
 
 /// The settings a run fixes before its first suite.
 pub struct BrSetup {
-    blood: str,
-    blood_ver: str,
+    bloody: str,
+    bloody_ver: str,
     start_load: str,
     out_file: str,
 }
 
 /// `version_line`: the first line of `bin --version 2>&1`, at most 160 characters.
 priv fn br_version_line(host: BrHost, bin: str) -> str needs { std.sys.Fs, std.sys.Process } {
-    let merged: str = bench_join(host.work, "blood-version.out")
+    let merged: str = bench_join(host.work, "bdc-version.out")
     let run: BrProc = br_exec_files([bin.clone(), "--version"], "", .None, merged, merged)
     if !run.spawned { return "" }
     let text: str = br_text(merged)
@@ -246,7 +246,7 @@ pub fn br_cut_chars(s: str, n: u64) -> str {
 /// The host gates and settings between planning and the first suite: compiler, `taskset`,
 /// counters platform, quiet host, report path and the `--compare` baseline.
 pub fn br_setup(o: BrOpts, host: BrHost) -> BrSetup needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { BrDie } {
-    let blood: str = if o.blood.len() > 0u64 { br_resolve_explicit_blood(o, o.blood)? } else { "" }
+    let bloody: str = if o.bloody.len() > 0u64 { br_resolve_explicit_blood(o, o.bdc)? } else { "" }
     let pin: str = o.pin_core.clone() ?? ""
     if pin.len() > 0u64 && std.sys.which("taskset", std.sys.WhichMode.AllowScripts) is .None {
         fail BrDie { code: 3u8, msg: "bench/run: --pin-core requires taskset (not found on ${br_uname("-s")})" }
@@ -263,9 +263,9 @@ pub fn br_setup(o: BrOpts, host: BrHost) -> BrSetup needs { std.sys.Fs, std.sys.
         if !made { fail br_die("cannot create output directory") }
     }
     if o.compare_base.len() > 0u64 { let _ = br_report_docs(o.compare_base, "baseline")? }
-    if blood.len() == 0u64 { blood = br_default_blood() }
-    let blood_ver: str = if blood.len() > 0u64 { br_version_line(host, blood) } else { "" }
-    BrSetup { blood, blood_ver, start_load, out_file }
+    if bloody.len() == 0u64 { bloody = br_default_blood() }
+    let bloody_ver: str = if bloody.len() > 0u64 { br_version_line(host, bloody) } else { "" }
+    BrSetup { bloody, bloody_ver, start_load, out_file }
 }
 
 /// `check_quiet_host`: exit `3` unless the 1-minute load is readable and at most `--max-load`.
@@ -338,7 +338,7 @@ priv fn br_run_one(o: BrOpts, p: BrPlan, st: BrSetup, host: BrHost, idx: u64, si
     let t0: u64 = std.sys.Clock.now()
     if kind == "cli-suite" {
         let env: Vec<str> = br_suite_env(s)
-        if st.blood.len() > 0u64 { br_env_set(mut env, "BLOOD", st.blood) }
+        if st.bloody.len() > 0u64 { br_env_set(mut env, "BLOOD", st.bdc) }
         if p.corpus.len() > 0u64 { br_env_set(mut env, "BENCH_CORPUS", p.corpus) }
         br_env_unset(mut env, "BENCH_PIN_CORE")
         br_env_unset(mut env, "BENCH_LIBCNT")
@@ -364,9 +364,9 @@ priv fn br_run_one(o: BrOpts, p: BrPlan, st: BrSetup, host: BrHost, idx: u64, si
         let rounds: str = if o.runs_set { p.runs.clone() } else { "3" }
         let dir: str = if p.bsq_out_dir.len() > 0u64 { p.bsq_out_dir.clone() } else { "${w}/bsqlite" }
         let argv: Vec<str> = ["sh", bench_join(o.repo, "bench/bsqlite/run.sh"), "--rounds", rounds, "--out-dir", dir, "--out", f.data.clone()]
-        if st.blood.len() > 0u64 {
+        if st.bloody.len() > 0u64 {
             argv.push("--blood")
-            argv.push(st.blood.clone())
+            argv.push(st.bloody.clone())
         }
         if p.pin.len() > 0u64 {
             argv.push("--cpu")
@@ -379,8 +379,8 @@ priv fn br_run_one(o: BrOpts, p: BrPlan, st: BrSetup, host: BrHost, idx: u64, si
         br_relay(f.err)
         return br_classify_bsqlite(sid, run.code, elapsed, f)
     }
-    if kind == "blood-test" {
-        if st.blood.len() == 0u64 {
+    if kind == "bdc-test" {
+        if st.bloody.len() == 0u64 {
             return br_record(sid, "error", br_ms_since(t0), false, .None, .Some("no bdc compiler found (pass --blood or set BLOOD)"))
         }
         let env: Vec<str> = br_suite_env(s)
@@ -395,7 +395,7 @@ priv fn br_run_one(o: BrOpts, p: BrPlan, st: BrSetup, host: BrHost, idx: u64, si
         argv.push("sh")
         argv.push(script)
         argv.push("--blood")
-        argv.push(st.blood.clone())
+        argv.push(st.bloody.clone())
         argv.push("--runs")
         argv.push(bt_runs)
         argv.push("--no-table")
@@ -406,9 +406,9 @@ priv fn br_run_one(o: BrOpts, p: BrPlan, st: BrSetup, host: BrHost, idx: u64, si
         br_note_spawn(run, argv[0], f.err)
         let elapsed: u64 = br_ms_since(t0)
         br_relay(f.err)
-        return br_classify_blood_test(sid, run.code, elapsed, f)
+        return br_classify_bloody_test(sid, run.code, elapsed, f)
     }
-    if kind == "blood-pkg" { return br_run_pkg(o, p, st, host, tag, sid, s, f, t0) }
+    if kind == "bdc-pkg" { return br_run_pkg(o, p, st, host, tag, sid, s, f, t0) }
     br_record(sid, "error", br_ms_since(t0), false, .None, .Some("custom suite runner not implemented for ${sid}"))
 }
 
@@ -418,9 +418,9 @@ pub fn br_ms_since(t0: u64) -> u64 needs { std.sys.Clock } {
     if now > t0 { (now - t0) / 1_000_000u64 } else { 0u64 }
 }
 
-/// Builds and runs a `blood-pkg` suite (`compress` parses its TSV; `ui` validates its JSON).
+/// Builds and runs a `bdc-pkg` suite (`compress` parses its TSV; `ui` validates its JSON).
 priv fn br_run_pkg(o: BrOpts, p: BrPlan, st: BrSetup, host: BrHost, tag: str, sid: str, s: std.json.Value, f: BrFiles, t0: u64) -> BrRecord needs { std.sys.Fs, std.sys.Process, std.sys.ProcSys, std.sys.Clock, std.sys.Stdio } {
-    if st.blood.len() == 0u64 {
+    if st.bloody.len() == 0u64 {
         return br_record(sid, "error", br_ms_since(t0), false, .None, .Some("no bdc compiler found (pass --blood or set BLOOD)"))
     }
     let entry: str = br_raw(jalt(jget(s, "entry"), std.json.Value.Str { value: "" }))
@@ -428,8 +428,8 @@ priv fn br_run_pkg(o: BrOpts, p: BrPlan, st: BrSetup, host: BrHost, tag: str, si
     let fmt: str = br_raw(jget(s, "output_format"))
     let bin: str = "${host.work}/bin/${sid}"
     let log: str = "${host.work}/build-${tag}.log"
-    let build: BrProc = br_exec_files([st.blood.clone(), "build", target.clone(), "-o", bin.clone()], o.repo, .None, log, log)
-    br_note_spawn(build, st.blood, log)
+    let build: BrProc = br_exec_files([st.bloody.clone(), "build", target.clone(), "-o", bin.clone()], o.repo, .None, log, log)
+    br_note_spawn(build, st.bdc, log)
     if !build.spawned || build.code != 0u64 {
         let elapsed: u64 = br_ms_since(t0)
         let text: str = br_text(log)

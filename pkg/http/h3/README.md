@@ -26,11 +26,11 @@ All HTTP/3 framing, QPACK encoding/decoding (99-entry static table, dynamic tabl
 
 ```sh
 # Stage once (isolated DB), then check, lint, and run debug + release tests:
-BLOOD_JOBS=2 bdc --db /tmp/blood-h3-db load --stage-only .
-BLOOD_JOBS=2 bdc --db /tmp/blood-h3-db check pkg/http/h3/
-BLOOD_JOBS=2 bdc --db /tmp/blood-h3-db lint pkg/http/h3/
-BLOOD_JOBS=2 bdc --db /tmp/blood-h3-db test pkg/http/h3/
-BLOOD_JOBS=2 bdc --db /tmp/blood-h3-db test --release pkg/http/h3/
+BDC_JOBS=2 bdc --db /tmp/bdc-h3-db load --stage-only .
+BDC_JOBS=2 bdc --db /tmp/bdc-h3-db check pkg/http/h3/
+BDC_JOBS=2 bdc --db /tmp/bdc-h3-db lint pkg/http/h3/
+BDC_JOBS=2 bdc --db /tmp/bdc-h3-db test pkg/http/h3/
+BDC_JOBS=2 bdc --db /tmp/bdc-h3-db test --release pkg/http/h3/
 ```
 
 ## Trust boundaries & limitations

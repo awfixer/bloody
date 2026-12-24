@@ -1,4 +1,4 @@
-import { grooveBeat, grooveFrame, grooveMeters, subscribeGroove } from "./bloodGroove"
+import { grooveBeat, grooveFrame, grooveMeters, subscribeGroove } from "./bloodyGroove"
 import { advance } from "./Spring"
 
 const TAU = Math.PI * 2

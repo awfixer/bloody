@@ -1,28 +1,28 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Packages built Windows Blood binaries and sealed std-store into a portable release archive.
+    Packages built Windows Bloody binaries and sealed std-store into a portable release archive.
 
 .DESCRIPTION
-    Builds the unified blood-<ver>-windows-<arch>.zip archive and upserts SHA256SUMS.txt:
+    Builds the unified bdc-<ver>-windows-<arch>.zip archive and upserts SHA256SUMS.txt:
       LICENSE
       UNICODE-LICENSE.txt
       THIRD-PARTY-NOTICES.md
       README.md
       bin/bdev.exe
-      bin/blood.exe
-      share/blood/std-store/...
-      share/blood/skill/...
-      share/blood/migrations/...
+      bin/bloody.exe
+      share/bloody/std-store/...
+      share/bloody/skill/...
+      share/bloody/migrations/...
       uninstall.ps1
 
-    Matches compiler/drive/cli/resolve.bd's `..\share\blood\std-store` probe so `blood.exe`
-    works immediately outside a repository checkout without setting BLOOD_STD_STORE.
+    Matches compiler/drive/cli/resolve.bd's `..\share\bloody\std-store` probe so `bloody.exe`
+    works immediately outside a repository checkout without setting BDC_STD_STORE.
 
 .EXAMPLE
     pwsh -File tools/install/package-windows.ps1 `
         -Version 0.0.3 `
-        -BloodExe .\blood.exe `
+        -BloodExe .\bloody.exe `
         -BdevExe .\bdev.exe `
         -StdStoreDir .\std-store `
         -OutDir .\dist
@@ -165,7 +165,7 @@ function Test-StdStoreExcludedPath {
     param([Parameter(Mandatory = $true)][string]$RelPath)
     $parts = $RelPath.Replace('\', '/') -split '/'
     foreach ($seg in $parts) {
-        if ($seg.StartsWith('._') -or $seg.Contains('.blood-tmp-')) {
+        if ($seg.StartsWith('._') -or $seg.Contains('.bdc-tmp-')) {
             return $true
         }
     }
@@ -190,7 +190,7 @@ function Add-ZipFileEntry {
 
     $normalizedName = $EntryName.Replace('\', '/').TrimStart('/')
     $entry = $Archive.CreateEntry($normalizedName, [System.IO.Compression.CompressionLevel]::Optimal)
-    # Fixed UTC timestamp keeps archive bytes reproducible across builds; K2 proof ticks travel in .blood-proof-mtimes.
+    # Fixed UTC timestamp keeps archive bytes reproducible across builds; K2 proof ticks travel in .bdc-proof-mtimes.
     $entry.LastWriteTime = New-Object System.DateTimeOffset(2026, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
     $inStream = [System.IO.File]::OpenRead($SourcePath)
     $outStream = $entry.Open()
@@ -283,7 +283,7 @@ $archSpec = Resolve-CanonicalWindowsArch -ArchName $effectiveArch
 $canonArch = $archSpec.Name
 $expectedMachine = $archSpec.Machine
 
-$bloodFull = [System.IO.Path]::GetFullPath($BloodExe)
+$bloodyFull = [System.IO.Path]::GetFullPath($BloodExe)
 $bdevFull = [System.IO.Path]::GetFullPath($BdevExe)
 $stdStoreFull = [System.IO.Path]::GetFullPath($StdStoreDir)
 $licenseFull = [System.IO.Path]::GetFullPath($LicensePath)
@@ -292,11 +292,11 @@ $readmeFull = [System.IO.Path]::GetFullPath($ReadmePath)
 $uninstallFull = [System.IO.Path]::GetFullPath($UninstallScriptPath)
 $outDirFull = [System.IO.Path]::GetFullPath($OutDir)
 
-Assert-BloodPe64Executable -Path $bloodFull -Label "blood.exe" -ExpectedMachine $expectedMachine -CanonArch $canonArch
+Assert-BloodPe64Executable -Path $bloodyFull -Label "bloody.exe" -ExpectedMachine $expectedMachine -CanonArch $canonArch
 Assert-BloodPe64Executable -Path $bdevFull -Label "bdev.exe" -ExpectedMachine $expectedMachine -CanonArch $canonArch
-Assert-BloodExeVersionMatches -BloodExePath $bloodFull -ExpectedVersion $cleanVersion -CanonArch $canonArch
+Assert-BloodExeVersionMatches -BloodExePath $bloodyFull -ExpectedVersion $cleanVersion -CanonArch $canonArch
 
-# A K2 sysroot (`blood build --std-store`): the `sysroot.k2` manifest, written last, names the
+# A K2 sysroot (`bloody build --std-store`): the `sysroot.k2` manifest, written last, names the
 # sealed `k2-std\<key>\std.pack` bundle the compiler mounts. Both must be present and non-empty.
 $k2Manifest = Join-Path $stdStoreFull "sysroot.k2"
 if (-not (Test-Path -LiteralPath $k2Manifest -PathType Leaf) -or (Get-Item -LiteralPath $k2Manifest -Force).Length -eq 0) {
@@ -329,7 +329,7 @@ if (-not (Test-Path -LiteralPath $uninstallFull)) {
 
 New-Item -ItemType Directory -Force -Path $outDirFull | Out-Null
 
-$archiveName = "blood-$cleanVersion-windows-$canonArch.zip"
+$archiveName = "bdc-$cleanVersion-windows-$canonArch.zip"
 $archivePath = Join-Path $outDirFull $archiveName
 $tempArchive = "$archivePath.tmp-$([guid]::NewGuid().ToString('N'))"
 
@@ -342,14 +342,14 @@ $entryMap["UNICODE-LICENSE.txt"] = Join-Path $repoRoot "UNICODE-LICENSE.txt"
 $entryMap["THIRD-PARTY-NOTICES.md"] = $thirdPartyFull
 $entryMap["README.md"] = $readmeFull
 $entryMap["bin/bdev.exe"] = $bdevFull
-$entryMap["bin/blood.exe"] = $bloodFull
+$entryMap["bin/bloody.exe"] = $bloodyFull
 $entryMap["uninstall.ps1"] = $uninstallFull
 
 $stdFileCount = 0
 foreach ($sf in @(Get-ChildItem -LiteralPath $stdStoreFull -Recurse -File -Force)) {
     $rel = $sf.FullName.Substring($stdPrefixLen).Replace('\', '/')
     if (Test-StdStoreExcludedPath -RelPath $rel) { continue }
-    $entryMap["share/blood/std-store/$rel"] = $sf.FullName
+    $entryMap["share/bloody/std-store/$rel"] = $sf.FullName
     $stdFileCount++
 }
 
@@ -395,7 +395,7 @@ if (-not [string]::IsNullOrWhiteSpace($ShareDir)) {
                 continue
             }
             if (Test-StdStoreExcludedPath -RelPath $rel) { continue }
-            $entryKey = "share/blood/$rel"
+            $entryKey = "share/bloody/$rel"
             if ($entryMap.ContainsKey($entryKey)) {
                 throw "Duplicate archive entry '$entryKey' from ShareDir '$shareFull'."
             }
@@ -404,7 +404,7 @@ if (-not [string]::IsNullOrWhiteSpace($ShareDir)) {
     }
 }
 
-$proofMetaName = ".blood-proof-mtimes"
+$proofMetaName = ".bdc-proof-mtimes"
 $sortedEntryNames = New-Object 'System.Collections.Generic.List[string]'
 foreach ($k in $entryMap.Keys) {
     $sortedEntryNames.Add($k)
@@ -416,7 +416,7 @@ $sortedEntryNames.Sort([System.StringComparer]::Ordinal)
 $proofTickStream = New-Object System.IO.MemoryStream
 $proofTickWriter = New-Object System.IO.BinaryWriter($proofTickStream)
 foreach ($entryName in $sortedEntryNames) {
-    if ($entryName -eq $proofMetaName -or $entryName -notmatch '^share/blood/std-store/k2-std/[0-9a-fA-F]+/proofs/') { continue }
+    if ($entryName -eq $proofMetaName -or $entryName -notmatch '^share/bloody/std-store/k2-std/[0-9a-fA-F]+/proofs/') { continue }
     $proofTickWriter.Write([long][System.IO.File]::GetLastWriteTimeUtc($entryMap[$entryName]).Ticks)
 }
 $proofTickWriter.Flush()

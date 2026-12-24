@@ -1,6 +1,6 @@
 /// Emission state, name reservation, opaque/typed-`CFn`/SIMD registration, and emittability,
 /// cycle-detection, and deferred-definition tracking for `cdylib_header.bd`.
-namespace blood.emit;
+namespace bloody.emit;
 
 priv struct HdrExportFn {
     priv c_name: str
@@ -20,15 +20,15 @@ priv struct HdrSimdDef {
 
 priv struct HdrSigFields {
     priv row: u32
-    priv types: blood.Types
-    priv field_tys: Vec<blood.TyId>
+    priv types: bloody.Types
+    priv field_tys: Vec<bloody.TyId>
 }
 
 priv struct HdrEnumSig {
     priv row: u32
-    priv types: blood.Types
+    priv types: bloody.Types
     priv variant_offs: Vec<u64>
-    priv field_tys: Vec<blood.TyId>
+    priv field_tys: Vec<bloody.TyId>
 }
 
 priv struct HdrEmitState {
@@ -39,11 +39,11 @@ priv struct HdrEmitState {
     priv memo_dirty: bool = false
     priv is_p32: bool
     priv target: compiler.LlvmTarget = compiler.LlvmTarget.X86_64Linux
-    priv sigs: blood.Sigs
-    priv name_by_lh: Map<blood.link.LayoutId, str>
-    priv lh_by_row: Map<u32, blood.link.LayoutId>
-    priv row_by_lh: Map<blood.link.LayoutId, u32>
-    priv c_name_by_lh: Map<blood.link.LayoutId, str>
+    priv sigs: bloody.Sigs
+    priv name_by_lh: Map<bloody.link.LayoutId, str>
+    priv lh_by_row: Map<u32, bloody.link.LayoutId>
+    priv row_by_lh: Map<bloody.link.LayoutId, u32>
+    priv c_name_by_lh: Map<bloody.link.LayoutId, str>
     priv c_name_by_row: Map<u32, str>
     /// Assigned typedef names across `c_name_by_lh`, `c_name_by_row`, and `cfn_defs`, maintained
     /// incrementally so [[hdr_render_proto]] does not rebuild a fresh set per exported prototype.
@@ -60,14 +60,14 @@ priv struct HdrEmitState {
     priv simd_defs: Vec<HdrSimdDef>
     priv simd_done: Set<str>
     priv type_blocks: Vec<str>
-    priv emitted_lh: Set<blood.link.LayoutId>
-    priv visiting_lh: Set<blood.link.LayoutId>
+    priv emitted_lh: Set<bloody.link.LayoutId>
+    priv visiting_lh: Set<bloody.link.LayoutId>
     /// Emittable pointees deferred because their by-value fields reach an active `visiting_lh`
     /// ancestor; drained once `visiting_lh` empties so their full definitions follow.
-    priv deferred_defs: Vec<(blood.link.LayoutId, u32)> = []
-    priv deferred_lh: Set<blood.link.LayoutId> = Set.new()
+    priv deferred_defs: Vec<(bloody.link.LayoutId, u32)> = []
+    priv deferred_lh: Set<bloody.link.LayoutId> = Set.new()
     priv draining_deferred: bool = false
-    priv nominals: Map<blood.link.LayoutId, blood.link.NominalLayout>
+    priv nominals: Map<bloody.link.LayoutId, bloody.link.NominalLayout>
 }
 
 /// Rebuild `hs.memo` from `hs.st.module` only when `st.module` grew since the last build.
@@ -95,9 +95,9 @@ priv fn hdr_enum_has_payload(e: compiler.BirEnumDef) -> bool {
     false
 }
 
-/// Whether `name` matches a generated SIMD typedef or guard macro (`blood_simd_<tag>x<w>[_defined]`).
+/// Whether `name` matches a generated SIMD typedef or guard macro (`bloody_simd_<tag>x<w>[_defined]`).
 priv fn hdr_is_simd_helper(name: str) -> bool {
-    if !name.starts_with("blood_simd_") { return false }
+    if !name.starts_with("bloody_simd_") { return false }
     let body = name[11u64..name.len()]
     let rest = if body.ends_with("_defined") { body[0u64..(body.len() - 8u64)] } else { body }
     let xi: u64 = 0u64
@@ -117,7 +117,7 @@ priv fn hdr_is_simd_helper(name: str) -> bool {
 /// Whether `name` is a built-in typedef or guard macro emitted by [[cdylib_emit_header_with]].
 priv fn hdr_is_builtin_helper(name: str) -> bool {
     match name {
-        "blood_cfn_t" | "blood_f16" | "blood_f16_defined" | "blood_f16_abi_checked" => true
+        "bloody_cfn_t" | "bloody_f16" | "bloody_f16_defined" | "bloody_f16_abi_checked" => true
         _ => hdr_is_simd_helper(name)
     }
 }
@@ -130,10 +130,10 @@ priv fn hdr_try_claim_c_name(mut hs: HdrEmitState, cand: str) -> bool {
     !hdr_is_reserved_ident(cand) && hs.used_c_names.insert_str_view(cand)
 }
 
-priv fn hdr_assign_lh_name(mut hs: HdrEmitState, lh: blood.link.LayoutId) -> str {
+priv fn hdr_assign_lh_name(mut hs: HdrEmitState, lh: bloody.link.LayoutId) -> str {
     if hs.c_name_by_lh.get_cloned(lh) is .Some(value) { return value }
-    let raw = hs.name_by_lh.get_cloned(lh) ?? "blood_type_${hdr_short_lh(lh)}"
-    let base = cdylib_c_ident(raw, "blood_type_${hdr_short_lh(lh)}")
+    let raw = hs.name_by_lh.get_cloned(lh) ?? "bloody_type_${hdr_short_lh(lh)}"
+    let base = cdylib_c_ident(raw, "bloody_type_${hdr_short_lh(lh)}")
     let chosen = if hdr_try_claim_c_name(mut hs, base) { base } else { hdr_reserve_c_name(mut hs, "${base}_${hdr_short_lh(lh)}") }
     hs.c_name_by_lh.insert(lh, chosen.clone())
     let _ = hs.typedef_names.insert_str_view(chosen)
@@ -143,8 +143,8 @@ priv fn hdr_assign_lh_name(mut hs: HdrEmitState, lh: blood.link.LayoutId) -> str
 priv fn hdr_assign_row_name(mut hs: HdrEmitState, row: u32) -> str {
     if hs.lh_by_row.get_cloned(row) is .Some(lh) { return hdr_assign_lh_name(mut hs, lh) }
     if hs.c_name_by_row.get_cloned(row) is .Some(value) { return value }
-    let raw = if row.to_u64() < hs.sigs.names.len() { blood.ingest.vis_label(hs.sigs.names[row.to_u64()]) } else { "blood_opaque_$row" }
-    let base = cdylib_c_ident(raw, "blood_opaque_$row")
+    let raw = if row.to_u64() < hs.sigs.names.len() { bloody.ingest.vis_label(hs.sigs.names[row.to_u64()]) } else { "bloody_opaque_$row" }
+    let base = cdylib_c_ident(raw, "bloody_opaque_$row")
     let chosen = if hdr_try_claim_c_name(mut hs, base) { base } else { hdr_reserve_c_name(mut hs, "${base}_r$row") }
     hs.c_name_by_row.insert(row, chosen.clone())
     let _ = hs.typedef_names.insert_str_view(chosen)
@@ -168,9 +168,9 @@ priv fn hdr_record_kw(kind: CRecordKind) -> str {
     match kind { CRecordKind.Struct => "struct", CRecordKind.Union => "union" }
 }
 
-priv fn hdr_lh_record_kind(hs: HdrEmitState, lh: blood.link.LayoutId) -> CRecordKind {
+priv fn hdr_lh_record_kind(hs: HdrEmitState, lh: bloody.link.LayoutId) -> CRecordKind {
     if hs.nominals.get_view(lh) is .Some(nom) {
-        if nom is blood.link.NominalLayout.Struct { repr, .. } && repr is compiler.BirRepr.Union {
+        if nom is bloody.link.NominalLayout.Struct { repr, .. } && repr is compiler.BirRepr.Union {
             return CRecordKind.Union
         }
     }
@@ -187,7 +187,7 @@ priv fn hdr_register_opaque(mut hs: HdrEmitState, cname: str) {
     hdr_register_opaque_kind(mut hs, cname, CRecordKind.Struct)
 }
 
-priv fn hdr_register_lh_opaque(mut hs: HdrEmitState, lh: blood.link.LayoutId) -> str {
+priv fn hdr_register_lh_opaque(mut hs: HdrEmitState, lh: bloody.link.LayoutId) -> str {
     let cn = hdr_assign_lh_name(mut hs, lh)
     hdr_register_opaque_kind(mut hs, cn, hdr_lh_record_kind(hs, lh))
     cn
@@ -217,13 +217,13 @@ priv fn hdr_ty_has_f16_in(m: compiler.BirModule, ty: u32, mut seen: Set<u32>) ->
 
 priv fn hdr_register_cfn(mut hs: HdrEmitState) -> str {
     hs.cfn_used = true
-    "blood_cfn_t"
+    "bloody_cfn_t"
 }
 
 priv const HDR_CFN_SCALAR_TAGS: [(str, str); 12] = [
     ("uint8_t", "u8"), ("uint16_t", "u16"), ("uint32_t", "u32"), ("uint64_t", "u64"),
     ("int8_t", "i8"), ("int16_t", "i16"), ("int32_t", "i32"), ("int64_t", "i64"),
-    ("float", "f32"), ("double", "f64"), ("blood_f16", "f16"), ("void", "void"),
+    ("float", "f32"), ("double", "f64"), ("bloody_f16", "f16"), ("void", "void"),
 ]
 
 /// A short, identifier-safe tag for one C type spelling inside a typed `CFn` typedef name:
@@ -242,17 +242,17 @@ priv fn hdr_cfn_tag(c: str) -> str {
 
 /// One parameter or return slot of a typed `CFn<F>`, spelled as C sees it, or `None` when C11
 /// cannot name it by value (a slice, `str`, an opaque Bloody struct), which keeps the untyped
-/// `blood_cfn_t` for the whole pointer.
-priv fn hdr_cfn_slot(mut hs: HdrEmitState, row: u32, types: blood.Types, ty: blood.TyId, depth: u32, is_ret: bool) -> Option<str> fails { EmitFault } {
-    let ti = blood.Ordinal.index(ty)
+/// `bloody_cfn_t` for the whole pointer.
+priv fn hdr_cfn_slot(mut hs: HdrEmitState, row: u32, types: bloody.Types, ty: bloody.TyId, depth: u32, is_ret: bool) -> Option<str> fails { EmitFault } {
+    let ti = bloody.Ordinal.index(ty)
     if depth >= 16u32 || ti >= types.nodes.len() { return .None }
     let node = types.nodes[ti]
-    if node is blood.TyNode.Unit { return if is_ret { .Some("void") } else { .None } }
-    if !(node is blood.TyNode.Bool || node is blood.TyNode.Int { .. } || node is blood.TyNode.Float { .. } || node is blood.TyNode.Named { .. }) { return .None }
-    if node is blood.TyNode.Named { slot, args } && args.len() == 0u64 {
-        if blood.row_from(hs.sigs, row, slot) is .Some(target) && target.to_u64() < hs.sigs.sig_count() {
+    if node is bloody.TyNode.Unit { return if is_ret { .Some("void") } else { .None } }
+    if !(node is bloody.TyNode.Bool || node is bloody.TyNode.Int { .. } || node is bloody.TyNode.Float { .. } || node is bloody.TyNode.Named { .. }) { return .None }
+    if node is bloody.TyNode.Named { slot, args } && args.len() == 0u64 {
+        if bloody.row_from(hs.sigs, row, slot) is .Some(target) && target.to_u64() < hs.sigs.sig_count() {
             // A target-sized integer crosses a call narrowed to its C width on every target.
-            if blood.check.foreign_target_int(hs.sigs, target) is .Some((kind, signed)) {
+            if bloody.check.foreign_target_int(hs.sigs, target) is .Some((kind, signed)) {
                 return .Some(hdr_target_int_c(hs.target, kind, signed))
             }
         }
@@ -260,13 +260,13 @@ priv fn hdr_cfn_slot(mut hs: HdrEmitState, row: u32, types: blood.Types, ty: blo
     if hdr_sig_pointer_type(mut hs, row, types, ty, depth)? is .Some((base, dims)) {
         return if dims.len() == 0u64 { .Some(base) } else { .None }
     }
-    if !is_ret && node is blood.TyNode.Named { slot, args } {
+    if !is_ret && node is bloody.TyNode.Named { slot, args } {
         if args.len() != 0u64 { return .None }
-        let .Some(target) = blood.row_from(hs.sigs, row, slot) else { return .None }
+        let .Some(target) = bloody.row_from(hs.sigs, row, slot) else { return .None }
         if target.to_u64() >= hs.sigs.sig_count() { return .None }
         match hs.sigs.sig_view(target.to_u64()).node {
-            blood.SigNode.Struct { repr, .. } if !(repr is blood.StructRepr.Transparent) => return .None
-            blood.SigNode.Enum { variants, .. } => for v in variants { if v.fields.len() != 0u64 { return .None } }
+            bloody.SigNode.Struct { repr, .. } if !(repr is bloody.StructRepr.Transparent) => return .None
+            bloody.SigNode.Enum { variants, .. } => for v in variants { if v.fields.len() != 0u64 { return .None } }
             _ => ()
         }
     }
@@ -280,37 +280,37 @@ priv fn hdr_cfn_slot(mut hs: HdrEmitState, row: u32, types: blood.Types, ty: blo
 }
 
 /// The C function-pointer typedef for `std.ffi.CFn<F>` given `F`'s signature `TyId`:
-/// `CFn<fn(i32) -> i32>` publishes `typedef int32_t (*blood_cfn_i32_to_i32)(int32_t);` once and
-/// returns its name. A signature C11 cannot spell falls back to the untyped `blood_cfn_t`.
-priv fn hdr_cfn_typed(mut hs: HdrEmitState, row: u32, types: blood.Types, f: blood.TyId, depth: u32) -> str fails { EmitFault } {
-    let fi = blood.Ordinal.index(f)
+/// `CFn<fn(i32) -> i32>` publishes `typedef int32_t (*bloody_cfn_i32_to_i32)(int32_t);` once and
+/// returns its name. A signature C11 cannot spell falls back to the untyped `bloody_cfn_t`.
+priv fn hdr_cfn_typed(mut hs: HdrEmitState, row: u32, types: bloody.Types, f: bloody.TyId, depth: u32) -> str fails { EmitFault } {
+    let fi = bloody.Ordinal.index(f)
     if depth >= 16u32 || fi >= types.nodes.len() { return hdr_register_cfn(mut hs) }
-    let blood.TyNode.Fn { params, ret } = types.nodes[fi] else { return hdr_register_cfn(mut hs) }
+    let bloody.TyNode.Fn { params, ret } = types.nodes[fi] else { return hdr_register_cfn(mut hs) }
     let ret_c = match hdr_cfn_slot(mut hs, row, types, ret, depth + 1u32, true)? {
         .Some(value) => value
         .None => return hdr_register_cfn(mut hs)
     }
-    let has_f16_byval = ret_c == "blood_f16" || hs.f16_defs.contains(ret_c)
+    let has_f16_byval = ret_c == "bloody_f16" || hs.f16_defs.contains(ret_c)
     let ps: Vec<str> = []
     let tags: Vec<str> = []
     for p in params {
-        if !(p.binder is blood.Binder.View) { return hdr_register_cfn(mut hs) }
+        if !(p.binder is bloody.Binder.View) { return hdr_register_cfn(mut hs) }
         match hdr_cfn_slot(mut hs, row, types, p.ty, depth + 1u32, false)? {
             .Some(value) => {
-                if value == "blood_f16" || hs.f16_defs.contains(value) { has_f16_byval = true }
+                if value == "bloody_f16" || hs.f16_defs.contains(value) { has_f16_byval = true }
                 tags.push(hdr_cfn_tag(value))
                 ps.push(value)
             }
             .None => return hdr_register_cfn(mut hs)
         }
     }
-    // Set the _Float16 ABI guard only after every slot succeeds (never on blood_cfn_t fallback).
+    // Set the _Float16 ABI guard only after every slot succeeds (never on bloody_cfn_t fallback).
     if has_f16_byval { hs.f16_byval_used = true }
     let plist = if ps.len() == 0u64 { "void" } else { std.text.join(ps, ", ") }
     let key = "$ret_c($plist)"
     for (k, nm) in hs.cfn_defs { if k == key { return nm.clone() } }
     let ptags = if tags.len() == 0u64 { "void" } else { std.text.join(tags, "_") }
-    let base = "blood_cfn_${ptags}_to_${hdr_cfn_tag(ret_c)}"
+    let base = "bloody_cfn_${ptags}_to_${hdr_cfn_tag(ret_c)}"
     let name = hdr_reserve_c_name(mut hs, base)
     hs.cfn_defs.push((key, name.clone()))
     let _ = hs.typedef_names.insert_str_view(name)
@@ -338,7 +338,7 @@ priv fn hdr_register_simd(mut hs: HdrEmitState, lane: compiler.BirScalar, width:
 /// If `ty` (`Struct` or `Enum`) is a `u64` handle (transparent `u64` struct or 1-variant `u64`
 /// enum, including `std.ffi.CStr`), register its forward declaration when needed and return its
 /// C spelling (`"uint64_t"` on 32-bit, `"const char *"` for `std.ffi.CStr`, else `"$cname *"`).
-priv fn hdr_try_handle_c_type(mut hs: HdrEmitState, ty: u32, def: u32, lh: blood.link.LayoutId) -> Option<str> {
+priv fn hdr_try_handle_c_type(mut hs: HdrEmitState, ty: u32, def: u32, lh: bloody.link.LayoutId) -> Option<str> {
     let is_handle: bool = match hs.st.module.types[ty.to_u64()] {
         compiler.BirTypeNode.Struct { .. } => compiler.is_transparent_u64_struct(hs.st.module, ty)
         compiler.BirTypeNode.Enum { .. } => compiler.enum_at(hs.st.module, def) is .Some(at)

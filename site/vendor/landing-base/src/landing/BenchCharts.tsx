@@ -1,9 +1,9 @@
 import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { BloodRoll } from "./bloodDom"
-import { BloodBarEngine, type SpringSpec, loadBloodMotion } from "./bloodMotion"
-import { type ArrowKey, grooveBeat, grooveDetach, grooveKey, grooveMeters } from "./bloodGroove"
-import { playSfx } from "./bloodSfx"
-import { BloodMetricVal, BloodSlotRow, BloodTabSpot, BloodText, type MetricVal, setTravel, suggestTravel, useBloodPool, useTabStrip } from "./bloodUi"
+import { BloodyRoll } from "./bloodyDom"
+import { BloodyBarEngine, type SpringSpec, loadBloodyMotion } from "./bloodyMotion"
+import { type ArrowKey, grooveBeat, grooveDetach, grooveKey, grooveMeters } from "./bloodyGroove"
+import { playSfx } from "./bloodySfx"
+import { BloodyMetricVal, BloodySlotRow, BloodyTabSpot, BloodyText, type MetricVal, setTravel, suggestTravel, useBloodyPool, useTabStrip } from "./bloodyUi"
 import { SITE_MOTION } from "./rollModel"
 import { glideTo, stopGlide } from "./glide"
 import { useGrooveRack } from "./grooveRack"
@@ -21,7 +21,7 @@ export type NumVal = MetricVal
 export interface RowSpec extends BarDatum {
   label: string
   gain: NumVal
-  bloodVal: NumVal
+  bloodyVal: NumVal
   rivalVal: NumVal
 }
 
@@ -33,8 +33,8 @@ export interface TabSpec {
   detailLabel: string
   detailHref: string
   rows: RowSpec[]
-  /** Column header over the blood values; defaults to the deck's `bloodName`. */
-  bloodCol?: string
+  /** Column header over the bloody values; defaults to the deck's `bloodyName`. */
+  bloodyCol?: string
   /** Header over the rival end of the bar; defaults to "${rivalCol} (100%)". */
   rivalHead?: string
   /** Header over the row labels; defaults to "workload". */
@@ -54,7 +54,7 @@ const ROW_STAGGER = 0.018
 const SHADER_MAX_ROWS = 44
 /** The time constant of a shortening bar's wake: it has dried into the hatch about 330 ms after the bar stops. */
 const WAKE_SECONDS = 0.11
-/** The bars' critically damped k = 420 spring, as Blood writes it (omega = 2π / duration). */
+/** The bars' critically damped k = 420 spring, as Bloody writes it (omega = 2π / duration). */
 export const BAR_SPRING: SpringSpec = { duration: (2 * Math.PI) / Math.sqrt(420), bounce: 0 }
 
 const VS = `#version 300 es
@@ -67,7 +67,7 @@ void main() { gl_Position = vec4(position, 0.0, 1.0); }
 // solid and brightens while it moves, warmer still while it is laying fresh ink. A bar that
 // shortens leaves a wake: the ink it has just left is still drying, densest at the tip, and thins
 // through the same dither back into the hatch. What the rival still has left to run is that
-// framed hatch. While the arrow-key groove plays (bloodGroove.ts), `beat` is its kick: the ink
+// framed hatch. While the arrow-key groove plays (bloodyGroove.ts), `beat` is its kick: the ink
 // takes a little more light on every beat and lets it go.
 const FS = `#version 300 es
 precision highp float;
@@ -360,7 +360,7 @@ const VIZ_ROWS = 6
 /**
  * The single-canvas WebGL2 caustic-void bar renderer shared by `/`, `/bgrep` and `/performance`.
  * With `viz` its first six bars stop following `rows` while the arrow-key groove is in full
- * bloom and follow the kit's live meters instead (bloodGroove's grooveMeters), in the same ink:
+ * bloom and follow the kit's live meters instead (bloodyGroove's grooveMeters), in the same ink:
  * a bar that falls leaves its wake, and one that jumps catches the light. When the music stops
  * they spring back to `rows` from wherever the last beat left them.
  */
@@ -493,17 +493,17 @@ export function VoidBarsCanvas({
       }
     })
 
-    // Blood takes over the stepping the moment blood_motion.wasm resolves, from wherever the JS
+    // Bloody takes over the stepping the moment bloody_motion.wasm resolves, from wherever the JS
     // loop has the bars (position and velocity), so the hand-off is invisible.
-    let engine: BloodBarEngine | null = null
+    let engine: BloodyBarEngine | null = null
     let engineRows: readonly BarDatum[] | null = null
     let disposed = false
-    void loadBloodMotion().then(m => {
+    void loadBloodyMotion().then(m => {
       if (disposed) return
-      const e = new BloodBarEngine(m, slotCount)
+      const e = new BloodyBarEngine(m, slotCount)
       e.adopt({ fracs: curFracs, vels: velFracs, alphas: curAlphas, loss: curLoss, muted: curMuted, marks: curMarks, energies: curEnergies })
       engine = e
-      canvas.dataset.engine = "blood"
+      canvas.dataset.engine = "bloody"
     }).catch(() => { /* the JS loop keeps the bars moving */ })
 
     let curW = 1, curH = 1, curDpr = 1, curCell = 1
@@ -719,7 +719,7 @@ export function ChartDeck<Id extends string>({
   onStep,
   ariaLabel,
   action,
-  bloodName = "blood",
+  bloodyName = "bloody",
   maxRows = HOME_MAX_ROWS,
 }: {
   tabs: readonly (readonly [Id, string])[]
@@ -729,10 +729,10 @@ export function ChartDeck<Id extends string>({
   onStep: (delta: 1 | -1) => void
   ariaLabel: string
   action?: DeckAction
-  bloodName?: string
+  bloodyName?: string
   maxRows?: number
 }) {
-  const pool = useBloodPool()
+  const pool = useBloodyPool()
   const row = useChartRow(ROW_H)
   const stageH = maxRows * row.rowH
   const current = tabs.findIndex(([id]) => id === tab)
@@ -798,28 +798,28 @@ export function ChartDeck<Id extends string>({
               {label}
             </button>
           ))}
-          <BloodTabSpot />
+          <BloodyTabSpot />
         </div>
       </div>
 
       <div className="bs-col-head">
         <span className="bs-ch-left">
-          <BloodText text={shown.workloadCol ?? "workload"} />
+          <BloodyText text={shown.workloadCol ?? "workload"} />
         </span>
         <span className="bs-ch-bar">
-          <span className="bs-ch-blood">{bloodName}</span>
+          <span className="bs-ch-bloody">{bloodyName}</span>
           <span className="bs-ch-rival">
-            <BloodText text={shown.rivalHead ?? `${shown.rivalCol} (100%)`} align="right" />
+            <BloodyText text={shown.rivalHead ?? `${shown.rivalCol} (100%)`} align="right" />
           </span>
         </span>
         <span className="bs-ch-right">
-          <BloodText text={shown.gainCol ?? "difference"} align="right" />
+          <BloodyText text={shown.gainCol ?? "difference"} align="right" />
         </span>
         <span className="bs-ch-right">
-          <BloodText text={shown.bloodCol ?? bloodName} align="right" />
+          <BloodyText text={shown.bloodyCol ?? bloodyName} align="right" />
         </span>
         <span className="bs-ch-right">
-          <BloodText text={shown.rivalCol} align="right" />
+          <BloodyText text={shown.rivalCol} align="right" />
         </span>
       </div>
 
@@ -839,7 +839,7 @@ export function ChartDeck<Id extends string>({
             if (!r) return null
             const delay = i * ROW_STAGGER
             return (
-              <BloodSlotRow
+              <BloodySlotRow
                 key={i}
                 visible={visible}
                 delay={delay}
@@ -847,18 +847,18 @@ export function ChartDeck<Id extends string>({
                 style={{ height: row.rowH, top: i * row.rowH, pointerEvents: visible ? "auto" : "none" }}
                 aria-hidden={!visible}
               >
-                <BloodRoll pool={pool} value={r.label} dir={dir} motion={SITE_MOTION} delay={delay} className="bs-lbl" />
+                <BloodyRoll pool={pool} value={r.label} dir={dir} motion={SITE_MOTION} delay={delay} className="bs-lbl" />
                 <span aria-hidden="true" />
                 <span className={`bs-cell-right ${r.loss || r.muted ? "bs-gain-muted" : "bs-gain"}`}>
-                  <BloodMetricVal value={r.gain} />
+                  <BloodyMetricVal value={r.gain} />
                 </span>
-                <span className="bs-cell-right bs-val-blood">
-                  <BloodMetricVal value={r.bloodVal} />
+                <span className="bs-cell-right bs-val-bloody">
+                  <BloodyMetricVal value={r.bloodyVal} />
                 </span>
                 <span className="bs-cell-right bs-val-rival">
-                  <BloodMetricVal value={r.rivalVal} />
+                  <BloodyMetricVal value={r.rivalVal} />
                 </span>
-              </BloodSlotRow>
+              </BloodySlotRow>
             )
           })}
         </div>
@@ -866,7 +866,7 @@ export function ChartDeck<Id extends string>({
 
       <div className="bs-foot">
         <span className="bs-foot-left">
-          <BloodText text={shown.footLeft} />
+          <BloodyText text={shown.footLeft} />
         </span>
         <span className="bs-foot-right">
           {action && (
@@ -886,11 +886,11 @@ export function ChartDeck<Id extends string>({
           {active.detailLabel.endsWith(DETAIL_SUFFIX) ? (
             // Only the subject changes; "details" stays put beside it.
             <>
-              <BloodText text={active.detailLabel.slice(0, -DETAIL_SUFFIX.length)} align="right" />
+              <BloodyText text={active.detailLabel.slice(0, -DETAIL_SUFFIX.length)} align="right" />
               <span>{DETAIL_SUFFIX}</span>
             </>
           ) : (
-            <BloodText text={active.detailLabel} align="right" />
+            <BloodyText text={active.detailLabel} align="right" />
           )}
           {/* A link to another page ends in the arrow; one down this page says so in its label. */}
           {!active.detailHref.startsWith("#") && <OutArrow />}
@@ -970,14 +970,14 @@ function minimalScrollFor(el: HTMLElement, isFirst: boolean): number | null {
 }
 
 /**
- * ↑/↓ step cleanly between sections (with instant multi-tap, minimal Blood-spring scroll only when
+ * ↑/↓ step cleanly between sections (with instant multi-tap, minimal Bloody-spring scroll only when
  * needed, and a crisp left-rail selection indicator); ←/→ step the tabs of the section the reader
  * is in: the one selected with ↑/↓, else the one last clicked while it is still on screen, else
- * the benchmark chart. The stepping itself belongs to bloodGroove: a tap steps at once, and a
+ * the benchmark chart. The stepping itself belongs to bloodyGroove: a tap steps at once, and a
  * held or hammered key steps in time (eighths at 122 BPM) instead of at the OS's repeat rate.
  */
 export function useSectionKeys(): void {
-  const pool = useBloodPool()
+  const pool = useBloodyPool()
   const poolRef = useRef(pool)
   poolRef.current = pool
 

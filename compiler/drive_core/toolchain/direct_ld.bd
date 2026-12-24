@@ -1,16 +1,16 @@
 /// Direct ELF and Darwin links. Probe the selected Clang driver for its exact linker recipe,
 /// cache it with the host inputs it depends on, then translate only flags we can preserve.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
-/// Whether direct POSIX `ld` / `ld.lld` invocation is enabled for `BLOOD_DIRECT_LD` (`"0"`,
-/// `"off"`, or `"false"` forces the `clang` driver, mirroring `BLOOD_WIN_DIRECT_LLD`).
+/// Whether direct POSIX `ld` / `ld.lld` invocation is enabled for `BDC_DIRECT_LD` (`"0"`,
+/// `"off"`, or `"false"` forces the `clang` driver, mirroring `BDC_WIN_DIRECT_LLD`).
 priv fn direct_ld_enabled_from(raw: str) -> bool {
     let v = ascii_lower(raw.trim())
     v != "0" && v != "off" && v != "false"
 }
 
 pub fn direct_ld_enabled() -> bool needs { std.os.Libc } {
-    direct_ld_enabled_from(env_text("BLOOD_DIRECT_LD"))
+    direct_ld_enabled_from(env_text("BDC_DIRECT_LD"))
 }
 
 /// Environment knob selecting mold for eligible small native Linux GNU ELF `Dev` and `Test`
@@ -20,7 +20,7 @@ pub fn direct_ld_enabled() -> bool needs { std.os.Libc } {
 /// (where `link_policy` emits `--icf=safe` and Release binary parity remains pinned to
 /// `ld.lld`), and `0`, `off`, `false`, empty/unset, or any other value keeps `ld.lld` (fail
 /// closed).
-pub const ELF_USE_MOLD_ENV: str = "BLOOD_USE_MOLD"
+pub const ELF_USE_MOLD_ENV: str = "BDC_USE_MOLD"
 /// Largest object count whose path list may ride the command line instead of a response file.
 pub const ELF_SMALL_LINK_MAX_OBJS: u64 = 32u64
 /// Largest cumulative object-path byte total inlined on the command line.
@@ -41,7 +41,7 @@ pub fn elf_mold_mode() -> ElfMoldMode needs { std.os.Libc } {
 
 /// Whether `plan` can reach a Linux or macOS linker without the `clang` driver at all: Clang
 /// only, never COFF or WebAssembly (each has its own direct path), and on ELF an `lld` this box
-/// has. `BLOOD_DIRECT_LD=0` is the caller's decision and an untranslatable `ld_flags` entry is
+/// has. `BDC_DIRECT_LD=0` is the caller's decision and an untranslatable `ld_flags` entry is
 /// `unwrap_posix_driver_ld_argv`'s.
 pub fn link_can_use_direct_ld(target: Target, cc_prog: str, lld: LinkLld) -> bool {
     if !link_cc_is_clang(cc_prog) { return false }
@@ -190,7 +190,7 @@ priv fn partition_unique_dirs(dirs: Vec<str>) -> (Vec<str>, Vec<str>) needs { st
 priv fn direct_ld_env_digest(salt: str, parts: Vec<str>) -> str {
     let m = std.bytes.Bytes.new()
     for p in parts { link_cache_field(mut m, p) }
-    blood.digest(salt, m.view_of()).hex()
+    bloody.digest(salt, m.view_of()).hex()
 }
 
 /// Cache flavor of the ELF `ld.lld` recipe; bumping it retires every older entry cleanly.
@@ -406,7 +406,7 @@ priv fn elf_lld_attach_shared(move tc: ElfLldToolchain, move shared: ClangLinker
 priv fn probe_elf_lld_toolchain(cc_prog: str, target: Target, lld: LinkLld, need_shared: bool) -> Option<ElfLldToolchain> needs { std.os.Libc } {
     let Option.Some(lld_flag) = link_lld_driver_flag(lld) else { return Option.None }
     let pid: i64 = std.os.current_pid().to_i64()
-    let out = path_join_sep(host_temp_dir(), "blood-ld-probe-${pid}.bin")
+    let out = path_join_sep(host_temp_dir(), "bdc-ld-probe-${pid}.bin")
     let Option.Some(pie) = probe_clang_linker(cc_prog, target, [lld_flag.clone()], out) else { return Option.None }
     if link_flag_value(pie.prefix, "-dynamic-linker") is Option.None { return Option.None }
     if link_flag_value(pie.prefix, "-m") is Option.None { return Option.None }
@@ -435,7 +435,7 @@ priv fn probe_elf_lld_toolchain(cc_prog: str, target: Target, lld: LinkLld, need
 
 priv fn probe_darwin_ld_toolchain(cc_prog: str, target: Target, macos_sdk: Option<str>) -> Option<DarwinLdToolchain> needs { std.os.Libc } {
     let pid: i64 = std.os.current_pid().to_i64()
-    let out = path_join_sep(host_temp_dir(), "blood-ld-probe-${pid}.bin")
+    let out = path_join_sep(host_temp_dir(), "bdc-ld-probe-${pid}.bin")
     let extra: Vec<str> = []
     if macos_sdk is .Some(sdk) && sdk.trim() != "" { extra.push("-isysroot${sdk.trim()}") }
     let Option.Some(exe) = probe_clang_linker(cc_prog, target, extra, out) else { return Option.None }
@@ -487,7 +487,7 @@ pub fn discover_elf_lld_toolchain_cached(cache_dir: str, cc_prog: str, target: T
                     ElfLldSharedProbe.Unprobed => {
                         let Option.Some(lld_flag) = link_lld_driver_flag(lld) else { return Option.None }
                         let pid: i64 = std.os.current_pid().to_i64()
-                        let out_so = path_join_sep(host_temp_dir(), "blood-ld-probe-${pid}.bin.so")
+                        let out_so = path_join_sep(host_temp_dir(), "bdc-ld-probe-${pid}.bin.so")
                         let shared_opt = probe_elf_lld_shared(cc_prog, target, lld_flag, out_so)
                         let stamp_unchanged = resolved is Option.Some(p) && link_file_stamp(p) is Option.Some(a) && a == stamp
                         // `before` is never re-read: a driver stamp that changed during the dry run
@@ -1027,11 +1027,11 @@ pub fn elf_mold_purpose_enabled(mode: ElfMoldMode, purpose: EmitPurpose) -> bool
 }
 
 /// Whether this link may use mold directly: small native Linux GNU ELF executable with no
-/// LTO/PGO/sanitizer/emit-relocs, no BLOOD_LD override, and no explicit linker override in
+/// LTO/PGO/sanitizer/emit-relocs, no BDC_LD override, and no explicit linker override in
 /// ld_flags (even -fuse-ld=lld is honored by staying on ld.lld).
 pub fn elf_mold_eligible(
     mode: ElfMoldMode, on_linux: bool, native_host: bool, target: Target, kind: LinkKind, purpose: EmitPurpose,
-    knobs: LinkKnobs, blood_ld: str, ld_flags: [str],
+    knobs: LinkKnobs, bloody_ld: str, ld_flags: [str],
 ) -> bool {
     if !on_linux || !native_host { return false }
     if !elf_mold_purpose_enabled(mode, purpose) { return false }
@@ -1040,7 +1040,7 @@ pub fn elf_mold_eligible(
     if !(kind is LinkKind.Executable) { return false }
     if !(knobs.lto is LtoMode.Off) || !(knobs.pgo is PgoMode.Off) { return false }
     if !(knobs.sanitizer is compiler.Sanitizer.None) || knobs.emit_relocs { return false }
-    if blood_ld.trim() != "" { return false }
+    if bloody_ld.trim() != "" { return false }
     for f in ld_flags {
         if f == "-fuse-ld" || f == "--ld-path" || f.starts_with("-fuse-ld=") || f.starts_with("--ld-path=") { return false }
     }

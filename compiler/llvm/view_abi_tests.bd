@@ -122,8 +122,8 @@ test "view str StrSlice, StrLen, StrByte, and StrEq emit 2-word IR with zero ret
     assert ir.contains("-64")
     assert ir.contains("-128")
     assert ir.contains("@memcmp(")
-    assert !ir.contains("__blood_retain")
-    assert !ir.contains("__blood_release")
+    assert !ir.contains("__bloody_retain")
+    assert !ir.contains("__bloody_release")
     assert !ir.contains("str_slice")
     assert !ir.contains("str_equal")
 }
@@ -155,13 +155,13 @@ test "BufStrView into view str emits 2-word result with zero header refcount inc
     push_buf_resize(mut out_view, mut fe, c, m, mut memo, BirOp.BufStrView { dst: 2, place: BirPlace { root: 0, projections: [] }, from: 0, to: 1, bounds: Bounds.Checked })?
     assert out_view.contains("insertvalue { ptr, i64 }")
     assert !out_view.contains("%bvrc_")
-    assert !out_view.contains("__blood_retain")
+    assert !out_view.contains("__bloody_retain")
     assert !out_view.contains("insertvalue { ptr, i64, i64 }")
 
     let out_str = ""
     push_buf_resize(mut out_str, mut fe, c, m, mut memo, BirOp.BufStrView { dst: 3, place: BirPlace { root: 0, projections: [] }, from: 0, to: 1, bounds: Bounds.Checked })?
     assert out_str.contains("call fastcc { ptr, i64, i64 }")
-    assert !out_str.contains("__blood_retain")
+    assert !out_str.contains("__bloody_retain")
 }
 
 /// A thin `view u64` crosses as the `u64*` it is: the callee's `Deref` reads `%arg_0` itself (no
@@ -247,7 +247,7 @@ test "native TestCheck quotes str and view str and escapes terminal controls acr
         wire.target = ir_judge_host_target()
         let input = fixture_unit_input(wire, 0, StepCount.Off, false)?
         let ir = emit_fn_unit(input)?
-        assert std.text.count(ir, "call void @__blood_rt_write_err_escaped(") == 2
+        assert std.text.count(ir, "call void @__bloody_rt_write_err_escaped(") == 2
         push_cstr_global(mut ir, "@.rhs", rhs)
         // Slash flush boundaries: 250/251 a's plus `\`, and 249 a's plus `\` then ESC where
         // the slash lands on used 252 (no flush) and ESC crosses at 256.
@@ -265,12 +265,12 @@ test "native TestCheck quotes str and view str and escapes terminal controls acr
         let enc1 = "\"${a250}${bs}${bs}\""
         let enc2 = "\"${a251}${bs}${bs}\""
         let enc3 = "\"${a249}${bs}${bs}${bs}x1b\""
-        ir.push("\ndefine i32 @main() {\nentry:\n  call void @__blood_rt_write_err_escaped(ptr @.slash1, i64 ${slash1.len}, ptr @.check_string)\n  call void @__blood_rt_write_err_escaped(ptr @.slash2, i64 ${slash2.len}, ptr @.check_string)\n  call void @__blood_rt_write_err_escaped(ptr @.slash3, i64 ${slash3.len}, ptr @.check_string)\n  call fastcc void ${input.self_sym.fn_sym.raw}(ptr @.rhs, i64 ${rhs.len})\n  ret i32 0\n}\n")
+        ir.push("\ndefine i32 @main() {\nentry:\n  call void @__bloody_rt_write_err_escaped(ptr @.slash1, i64 ${slash1.len}, ptr @.check_string)\n  call void @__bloody_rt_write_err_escaped(ptr @.slash2, i64 ${slash2.len}, ptr @.check_string)\n  call void @__bloody_rt_write_err_escaped(ptr @.slash3, i64 ${slash3.len}, ptr @.check_string)\n  call fastcc void ${input.self_sym.fn_sym.raw}(ptr @.rhs, i64 ${rhs.len})\n  ret i32 0\n}\n")
         let rt = test_rt_input()
         rt.target = ir_judge_host_target()
         let runtime = unit_rt_ir(rt)?
         push_blame_cstr_hidden(mut runtime, input.self_sym.blame_sym.raw, "check-text", rt_input_target(rt)?)
-        let dir = std.os.temp_dir("/tmp", "blood-check-text")?
+        let dir = std.os.temp_dir("/tmp", "bdc-check-text")?
         defer { std.os.remove_all(dir) ?? () }
         shard_test_write("$dir/check.ll", ir)?
         shard_test_write("$dir/runtime.ll", runtime)?
@@ -307,7 +307,7 @@ test "failure payloads print view str through the same escaping leaf as owned st
     assert out.contains("%report_view = alloca") && out.contains("load { ptr, i64 }")
     assert out.contains("call fastcc void $sym(ptr %report_view)")
     assert out.contains("call fastcc void $sym(ptr %owned)")
-    assert !out.contains("@putchar") && !out.contains("__blood_retain")
+    assert !out.contains("@putchar") && !out.contains("__bloody_retain")
 }
 
 @derive(Copy)
@@ -558,7 +558,7 @@ test "a bool slot stores its whole byte and loads it back with a 0..2 range" {
 
 /// Two thin views of one record, handed to one callee as `view Atomic<u64>` (or `Mutex<T>`) does:
 /// a thin view's argument is the `T*` it holds, so the pointer is loaded out of a view whose place
-/// `blood.place` compares instead of the bytes it addresses, and an `@interior_mut` pointee is
+/// `bloody.place` compares instead of the bytes it addresses, and an `@interior_mut` pointee is
 /// shared by definition. A call site may not turn either into `noalias`: two distinct handles can
 /// name one atomic, and LLVM's `noalias` would licence hoisting one handle's `load atomic` over
 /// the other's `atomicrmw`. A plain record's read view keeps the `readonly` upgrade, which is
@@ -1036,7 +1036,7 @@ test "direct calls emit bare ptr while call_arg_aliases_at withholds noalias fro
 }
 
 /// A moved `[u64]` crosses in registers as a `{ ptr, len }` pair, so it names a pointer
-/// `blood.place` cannot compare with a place: two sibling places beside it may hold one buffer's
+/// `bloody.place` cannot compare with a place: two sibling places beside it may hold one buffer's
 /// bytes, and none of the three may say `noalias`.
 test "call-site noalias is withheld from two disjoint places beside a moved slice" {
     let m = unit_empty_module()
@@ -1076,7 +1076,7 @@ test "call-site noalias is withheld beside a read record whose slice and cell re
 }
 
 /// Two local places of one recursive enum read the cell pointer its variant holds, and a clone
-/// shares that cell: `blood.place` calls the two roots disjoint, but the payload behind them is
+/// shares that cell: `bloody.place` calls the two roots disjoint, but the payload behind them is
 /// one storage, so a written cell beside a read one may not say `noalias`.
 test "call-site noalias is withheld from two places of one recursive enum's shared cell" {
     let m = unit_empty_module()

@@ -42,7 +42,7 @@ priv fn edge_cases(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Process
         "DROP INDEX sqlite_autoindex_t_1",
     ]
     for fi: u64 in 0u64..4u64 {
-        let _ = run_blood_opt(ctx, db, fails_q[fi], false)?
+        let _ = run_bloody_opt(ctx, db, fails_q[fi], false)?
     }
     let want: Vec<u8> = run_sqlite(ctx, ref_db, query)?
     check(ctx, db, query, want.view_of())?
@@ -74,7 +74,7 @@ priv fn edge_cases(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Process
     let refu: str = "$folder/refusal.db"
     let _ = run_sqlite(ctx, refu, "CREATE TABLE x(a); CREATE TRIGGER t AFTER INSERT ON x BEGIN SELECT 1; END;")?
     let orig: Vec<u8> = fs_read(refu)?
-    let _ = run_blood_opt(ctx, refu, "INSERT INTO x VALUES(1);", false)?
+    let _ = run_bloody_opt(ctx, refu, "INSERT INTO x VALUES(1);", false)?
     ensure(bytes_eq_v(fs_read(refu)?, orig) && !fs_exists("$refu-wal")?, "trigger refusal changed main or created wal")?
     check_s(ctx, refu, "SELECT count(*) FROM x", "0\n")?
     say("unsupported trigger refused: unchanged main, integrity_check=ok, foreign_key_check=empty")
@@ -104,25 +104,25 @@ priv fn refusals(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Process, 
         let path: str = "$folder/$base"
         let before: Vec<NamedSnap> = inventory(folder, base)?
         for ri: u64 in 0u64..11u64 {
-            let p: RunOut = run_raw([ctx.blood.clone(), path.clone(), rejected[ri].clone()], b"", "", .None, 10u64)?
+            let p: RunOut = run_raw([ctx.bloody.clone(), path.clone(), rejected[ri].clone()], b"", "", .None, 10u64)?
             ensure(is_code(p.exit, 1u8) && p.stderr.len() > 0u64 && p.stdout.len() == 0u64,
                 "refusal failed for '${rejected[ri]}': ${exit_str(p.exit)} out=${p.stdout.len()} err='${preview(p.stderr.view_of(), 200u64)}'")?
             ensure(inv_eq(inventory(folder, base)?, before), "inventory changed on refusal '${rejected[ri]}'")?
         }
-        let p1: RunOut = run_raw([ctx.blood.clone(), path.clone()], b"", "", .None, 10u64)?
+        let p1: RunOut = run_raw([ctx.bloody.clone(), path.clone()], b"", "", .None, 10u64)?
         ensure(is_code(p1.exit, 0u8) && p1.stdout.len() == 0u64 && p1.stderr.len() == 0u64, "empty input 1")?
         ensure(inv_eq(inventory(folder, base)?, before), "inv empty 1")?
-        let p2: RunOut = run_raw([ctx.blood.clone(), path.clone(), ""], b"", "", .None, 10u64)?
+        let p2: RunOut = run_raw([ctx.bloody.clone(), path.clone(), ""], b"", "", .None, 10u64)?
         ensure(is_code(p2.exit, 0u8) && p2.stdout.len() == 0u64 && p2.stderr.len() == 0u64, "empty input 2")?
         ensure(inv_eq(inventory(folder, base)?, before), "inv empty 2")?
-        let p3: RunOut = run_raw([ctx.blood.clone(), path.clone()], b"  \n", "", .None, 10u64)?
+        let p3: RunOut = run_raw([ctx.bloody.clone(), path.clone()], b"  \n", "", .None, 10u64)?
         ensure(is_code(p3.exit, 0u8) && p3.stdout.len() == 0u64 && p3.stderr.len() == 0u64, "empty input 3")?
         ensure(inv_eq(inventory(folder, base)?, before), "inv empty 3")?
     }
     let journal: str = "$db-journal"
     fs_write_str(journal, "pending rollback")?
     let before_j: Vec<NamedSnap> = inventory(folder, "delete.db")?
-    let _ = run_blood_opt(ctx, db, "INSERT INTO t VALUES (1, 1)", false)?
+    let _ = run_bloody_opt(ctx, db, "INSERT INTO t VALUES (1, 1)", false)?
     ensure(inv_eq(inventory(folder, "delete.db")?, before_j), "journal refusal changed files")?
     fs_unlink_ok(journal)
     say("DELETE and missing paths: 11 refusals and 3 empty inputs each; exact files, no sidecars")
@@ -143,7 +143,7 @@ priv fn refusals(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Process, 
         let _ = run_sqlite(ctx, path, "${setups[i]} CREATE TABLE ok(x INT PRIMARY KEY); ${ddls[i]}")?
         let before: Vec<NamedSnap> = inventory(folder, base)?
         ensure(before.len() == 1u64 && before[0u64].name == base, "unexpected sidecars")?
-        let _ = run_blood_opt(ctx, path, "INSERT INTO ok VALUES(42)", false)?
+        let _ = run_bloody_opt(ctx, path, "INSERT INTO ok VALUES(42)", false)?
         ensure(inv_eq(inventory(folder, base)?, before), "unsupported schema $i mutated")?
         ensure(bytes_eq_s(run_sqlite(ctx, path, "PRAGMA integrity_check; SELECT count(*) FROM ok")?, "ok\n0\n"),
             "unsupported schema $i integrity")?
@@ -176,7 +176,7 @@ priv fn crashes(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Env, std.s
             cp.child.close_stdin()
             let first: Option<u8> = cp_read_byte(mut cp, 15u64)?
             ensure(first is .Some(88u8), "expected first byte 'X'")?
-            let _ = run_blood_opt(ctx, db, "DELETE FROM log;", false)?
+            let _ = run_bloody_opt(ctx, db, "DELETE FROM log;", false)?
             .None
         } catch { Fail { msg } => .Some(msg) }
         let ex: std.sys.Exit = cp_kill_wait(move cp, 10u64)?
@@ -201,7 +201,7 @@ priv fn crashes(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Env, std.s
     say("SIGKILL during WAL append: old state; both readers agree, integrity_check=ok, foreign_key_check=empty")
 
     let ckpt_db: str = "$folder/crash-ckpt.db"
-    run_blood_keep_wal(ctx, db, ckpt_db, "PRAGMA wal_autocheckpoint=0; BEGIN; UPDATE log SET body=body||'Y'; COMMIT;")?
+    run_bloody_keep_wal(ctx, db, ckpt_db, "PRAGMA wal_autocheckpoint=0; BEGIN; UPDATE log SET body=body||'Y'; COMMIT;")?
     let initial: Vec<u8> = fs_read(ckpt_db)?
     let nth2: u64 = 2u64
     let r2: RunOut = traced(ctx, ckpt_db, "PRAGMA wal_checkpoint(TRUNCATE);", trace, .Some("pwrite64"), .Some(nth2))?
@@ -283,7 +283,7 @@ priv fn stock_crashes(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Env,
                     }
                     ensure(cut_n == 2u64, "expected 2 pwrite64 cuts, got $cut_n")?
                     ensure(!bytes_eq_v(fs_read(db)?, snap_get(state, "")?), "expected replay write")?
-                    ensure(bytes_eq_s(run_blood(ctx, db, probe)?, expected), "post-cut blood read")?
+                    ensure(bytes_eq_s(run_blood(ctx, db, probe)?, expected), "post-cut bloody read")?
                     write_snap(files_snap(db)?, twin)?
                     ensure(bytes_eq_s(run_sqlite(ctx, twin, "PRAGMA integrity_check;$probe")?, "ok\n$expected"), "post-cut sqlite read")?
                     total = total + 1u64
@@ -341,7 +341,7 @@ priv fn concurrency_and_aliases(ctx: EnvCtx, folder: str) needs { std.sys.Fs, st
     fs_chmod(ro_db, 292u32)?
     defer fs_chmod_quiet(ro_db, 420u32)
     ensure(bytes_eq_s(run_blood(ctx, ro_db, "PRAGMA journal_mode; PRAGMA synchronous; PRAGMA wal_autocheckpoint; SELECT count(*) FROM big;")?, "delete\n2\n1000\n600\n"), "ro pragmas")?
-    let late: RunOut = run_raw([ctx.blood.clone(), ro_db.clone(), "SELECT id, pad FROM big; SELECT nosuch_column FROM big;"], b"", "", .None, 15u64)?
+    let late: RunOut = run_raw([ctx.bloody.clone(), ro_db.clone(), "SELECT id, pad FROM big; SELECT nosuch_column FROM big;"], b"", "", .None, 15u64)?
     ensure(is_code(late.exit, 1u8) && late.stdout.len() == 0u64 && bytes_contains_s(late.stderr.view_of(), "not found"),
         "ro late error mismatch: ${exit_str(late.exit)} out=${late.stdout.len()} err='${preview(late.stderr.view_of(), 200u64)}'")?
     say("BSQL-2 chmod 0444 read-only PRAGMAs + >64KiB read_batch late binding error (0 B stdout): ok")
@@ -385,7 +385,7 @@ priv fn concurrency_and_aliases(ctx: EnvCtx, folder: str) needs { std.sys.Fs, st
             let is_jm: bool = reads % 3u64 == 2u64
             let q: str = if is_jm { "PRAGMA journal_mode;" } else { "SELECT sum(bal) FROM accounts;" }
             let want: str = if is_jm { "wal\n" } else { "2000000\n" }
-            let r: RunOut = run_raw([ctx.blood.clone(), target.clone(), q], b"", "", .None, 15u64)?
+            let r: RunOut = run_raw([ctx.bloody.clone(), target.clone(), q], b"", "", .None, 15u64)?
             reads = reads + 1u64
             if is_ok(r.exit) {
                 ensure(bytes_eq_s(r.stdout, want), "WRONG EXIT-0 SNAPSHOT on $target: ${preview(r.stdout.view_of(), 128u64)}")?
@@ -431,22 +431,22 @@ priv fn concurrency_and_aliases(ctx: EnvCtx, folder: str) needs { std.sys.Fs, st
             let z32: std.bytes.Bytes = std.bytes.Bytes.zeroed(32u64)
             fs_write("$cand$sname", std.bytes.Bytes.into_vec(move z32))?
         }
-        let rcs: RunOut = run_raw([ctx.blood.clone(), cand.clone(), "CREATE TABLE t(x INT); INSERT INTO t VALUES(1);"], b"", "", .None, 10u64)?
+        let rcs: RunOut = run_raw([ctx.bloody.clone(), cand.clone(), "CREATE TABLE t(x INT); INSERT INTO t VALUES(1);"], b"", "", .None, 10u64)?
         ensure(is_code(rcs.exit, 1u8) && rcs.stdout.len() == 0u64 && !fs_exists(cand)?, "sidecar guard $sname failed")?
     }
     let ok_emp: str = "$side_dir/legit_empty_sidecars.db"
     fs_write_slice("$ok_emp-wal", b"")?
     fs_write_slice("$ok_emp-journal", b"")?
-    ensure(bytes_eq_s(run_blood(ctx, ok_emp, "CREATE TABLE t(x INT); INSERT INTO t VALUES(88); SELECT x FROM t;")?, "88\n"), "empty sidecar blood")?
+    ensure(bytes_eq_s(run_blood(ctx, ok_emp, "CREATE TABLE t(x INT); INSERT INTO t VALUES(88); SELECT x FROM t;")?, "88\n"), "empty sidecar bloody")?
     ensure(bytes_eq_s(run_sqlite(ctx, ok_emp, "PRAGMA integrity_check; SELECT x FROM t;")?, "ok\n88\n"), "empty sidecar sqlite")?
 
     let race_dir: str = "$folder/concurrent_create"
     fs_mkdir(race_dir)?
     for ri: u64 in 0u64..20u64 {
         let cdb: str = "$race_dir/c_$ri.db"
-        let p_b1: ChildPipe = spawn_pipe([ctx.blood.clone(), cdb.clone(), "CREATE TABLE b1_t(v INT); INSERT INTO b1_t VALUES(101);"], "", 15u64, false)?
+        let p_b1: ChildPipe = spawn_pipe([ctx.bloody.clone(), cdb.clone(), "CREATE TABLE b1_t(v INT); INSERT INTO b1_t VALUES(101);"], "", 15u64, false)?
         let w2_argv: Vec<str> = if ri % 2u64 == 0u64 {
-            [ctx.blood.clone(), cdb.clone(), "CREATE TABLE b2_t(v INT); INSERT INTO b2_t VALUES(202);"]
+            [ctx.bloody.clone(), cdb.clone(), "CREATE TABLE b2_t(v INT); INSERT INTO b2_t VALUES(202);"]
         } else {
             [ctx.sqlite.clone(), "-cmd", "PRAGMA busy_timeout=0;", cdb.clone(), "PRAGMA journal_mode=WAL; CREATE TABLE c2_t(v INT); INSERT INTO c2_t VALUES(303);"]
         }
@@ -561,7 +561,7 @@ priv fn interop_edges(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Proc
         for pi: u64 in 0u64..5u64 {
             let sql: str = "SELECT a,b,length(v),tag FROM w INDEXED BY ${ixs[pi]} ${preds[pi]};"
             let want: Vec<u8> = run_sqlite(ctx, db, sql)?
-            let got: RunOut = run_raw([ctx.blood.clone(), "--plan", db.clone(), sql.clone()], b"", "", .None, 30u64)?
+            let got: RunOut = run_raw([ctx.bloody.clone(), "--plan", db.clone(), sql.clone()], b"", "", .None, 30u64)?
             ensure(is_ok(got.exit) && bytes_contains_s(got.stderr.view_of(), "secondary index"),
                 "plan mismatch phase=$phase ix=${ixs[pi]}: ${preview(got.stderr.view_of(), 200u64)}")?
             ensure(bytes_eq_v(got.stdout, want) && want.len() > 0u64, "indexed scan mismatch $sql")?
@@ -629,7 +629,7 @@ priv fn interop_edges(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Proc
         ensure(try_lock(h, std.os.FlockMode.RangeShared { start: 128u64, len: 1u64 })?, "lock DMS shared")?
         let gsqls: [str; 3] = ["SELECT * FROM t", "PRAGMA journal_mode", "INSERT INTO t VALUES(2)"]
         for gi: u64 in 0u64..3u64 {
-            let r: RunOut = run_raw([ctx.blood.clone(), gdb.clone(), gsqls[gi].clone()], b"", "", .None, 15u64)?
+            let r: RunOut = run_raw([ctx.bloody.clone(), gdb.clone(), gsqls[gi].clone()], b"", "", .None, 15u64)?
             ensure(is_code(r.exit, 1u8) && r.stdout.len() == 0u64 && bytes_eq_s(r.stderr, "bsqlite: database is locked\n"),
                 "guard expected locked on ${gsqls[gi]}: ${exit_str(r.exit)} '${preview(r.stderr.view_of(), 200u64)}'")?
         }
@@ -644,7 +644,7 @@ priv fn interop_edges(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Proc
         "SELECT x FROM t; SELECT 1 FROM",
     ]
     for gi: u64 in 0u64..4u64 {
-        ensure(run_blood_opt(ctx, gdb, gbad_ro[gi], false)?.len() == 0u64, "guard bad stdout")?
+        ensure(run_bloody_opt(ctx, gdb, gbad_ro[gi], false)?.len() == 0u64, "guard bad stdout")?
         ensure(snap_eq(files_snap(gdb)?, before_g), "guard bad mutated files")?
     }
     let gbad_rw: [str; 2] = [
@@ -657,7 +657,7 @@ priv fn interop_edges(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Proc
         // case on a restored copy so the idle -shm stays intact for later runs.
         let gcopy = "$folder/guard-rw-$gi.db"
         write_snap(before_g, gcopy)?
-        let gout = run_blood_opt(ctx, gcopy, gbad_rw[gi], false)?
+        let gout = run_bloody_opt(ctx, gcopy, gbad_rw[gi], false)?
         ensure(gout.len() == 0, "guard bad rw stdout")?
         ensure(!fs_exists("$gcopy-wal")?, "guard bad rw left wal")?
         ensure(!fs_exists("$gcopy-shm")?, "guard bad rw left shm")?

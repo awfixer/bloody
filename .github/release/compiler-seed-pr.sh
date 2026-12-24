@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # compiler-seed-pr.sh: creates branch ci/seed-<tag> with verified commits updating
-# .github/release/seed.json and the pinned-seed install lines in skills/blood/SKILL.md,
+# .github/release/seed.json and the pinned-seed install lines in skills/bloody/SKILL.md,
 # archives the published release notes and removes the pending notes file,
 # and opens a pull request against main for /.github/ CODEOWNERS review. Verifies the published
 # GitHub release assets against the expected SHA-256 digests first, and never force-pushes or
@@ -178,9 +178,9 @@ fi
 is_sha256 "$macos_sha" || die "Invalid MACOS_SHA256."
 is_sha256 "$release_body_sha" || die "Invalid RELEASE_BODY_SHA256."
 
-linux_name="blood-${version}-linux-x86_64.tar.gz"
-linux_arm64_name="blood-${version}-linux-arm64.tar.gz"
-macos_name="blood-${version}-macos-arm64.tar.gz"
+linux_name="bdc-${version}-linux-x86_64.tar.gz"
+linux_arm64_name="bdc-${version}-linux-arm64.tar.gz"
+macos_name="bdc-${version}-macos-arm64.tar.gz"
 
 # Confirm the published release exists and serves the exact digests we are about to pin.
 rel_json=$(gh api "repos/$repo/releases/tags/$tag") ||
@@ -203,7 +203,7 @@ trap 'rm -rf "$tmp"; if [ -n "${stamp_doc_tmp:-}" ]; then rm -f -- "$stamp_doc_t
 
 # The files a seed bump touches, by index: the manifest first, then the doc that pins its version.
 seed_path=.github/release/seed.json
-paths=("$seed_path" skills/blood/SKILL.md)
+paths=("$seed_path" skills/bloody/SKILL.md)
 
 # fetch_file <path> <ref> <out>: write <path>'s exact bytes at <ref> to <out>; print its blob SHA.
 fetch_file() {
@@ -280,7 +280,7 @@ case "$repo_private" in
   true | false) ;;
   *) die "Unexpected repository visibility for $repo: '$repo_private' (expected true or false)." ;;
 esac
-if [ "$repo" = "anomalyco/blood" ] && [ "$repo_private" = "false" ]; then
+if [ "$repo" = "awfixer/bloody" ] && [ "$repo_private" = "false" ]; then
   notes_path="releases/${tag}.md"
 else
   notes_path="releases/private/${tag}.md"
@@ -303,7 +303,7 @@ got_body_sha=$(sha256_of "$tmp/want.notes")
   --seed "$tmp/want.0" \
   --skill "$tmp/want.1" \
   --notes "$tmp/want.notes") ||
-  die "Staged seed PR metadata for $tag failed parity check (if skills/blood/SKILL.md at $main_sha does not have the pinned-seed lines this script rewrites, update it to $tag by hand)."
+  die "Staged seed PR metadata for $tag failed parity check (if skills/bloody/SKILL.md at $main_sha does not have the pinned-seed lines this script rewrites, update it to $tag by hand)."
 
 set +e
 main_notes_blob=$(fetch_file_opt "$notes_path" "$main_sha" "$tmp/main.notes")

@@ -12,10 +12,10 @@
  * it with mountHemoCaptives() and removes every node, style, timer, listener and voice with
  * disposeHemoCaptives().
  */
-import { sfxAudible, sfxContext, subscribeSfx } from "./bloodSfx"
+import { sfxAudible, sfxContext, subscribeSfx } from "./bloodySfx"
 
 const STYLE_ID = "hemo-captive-style"
-const STORE_KEY = "blood:hemo-captives:v1"
+const STORE_KEY = "bloody:hemo-captives:v1"
 const INK = "#4b1d2b"
 const S = `stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"`
 const THIN = `stroke="${INK}" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"`

@@ -729,7 +729,7 @@ pub fn take_entry_allocas(mut fe: FnEmitter) -> Vec<IrAlloca> {
 pub fn c_capture(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, mut memo: EmitMemo, mut s: CSite, sig: CSignature, cb: CCallback, args: Vec<BirCallArg>, first: u64, has_ctx: bool) -> str fails { BodyGap } {
     let key: u32 = match cb.target { .None => fail BodyGap { reason: "missing callback target" }, .Some(value) => value }
     let hash = memo_cb_tag(m, memo, key)?
-    c_operand(mut s, "ptr", "ptr", "@__blood_cb_$hash")
+    c_operand(mut s, "ptr", "ptr", "@__bloody_cb_$hash")
     if sig.kind is FfiKind.ClassAddMethod { c_operand(mut s, "ptr", "ptr", memo_cbenc_symbol(m, memo, key)?) }
     let f = m.functions[fn_row_or_gap(memo.abi.functions, key)?].function
     let is_fallible = f.fails is Option.Some
@@ -759,19 +759,19 @@ pub fn c_capture(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, mut me
     }
     if !has_ctx {
         let pal = ptr_bytes(memo.abi.ptr)
-        let slot: str = "@__blood_cbctx_$hash"
+        let slot: str = "@__bloody_cbctx_$hash"
         emit_ir2(mut out, fe, "  %cbslot_~n = call ptr @llvm.threadlocal.address.p0(ptr ~0)\n  %cbold_~n = load ptr, ptr %cbslot_~n, align ~p\n  store ptr ~1, ptr %cbslot_~n, align ~p\n", n, slot, ctx)
         // Ahead of any `mut [T]` tag check already queued, so a trap there leaves the slot restored.
         let back: str = "  store ptr %cbold_$n, ptr %cbslot_$n, align $pal\n"
         // A trap `_longjmp`s past that restore, so the slot also links a node in this frame that
-        // `@__blood_export_unwind` replays (`@__blood_ctx_restore_head`, unlinked with the restore).
+        // `@__bloody_export_unwind` replays (`@__bloody_ctx_restore_head`, unlinked with the restore).
         if cbctx_chain(c) {
             c_push_entry_alloca(mut fe, "%cbnode_$n", "[4 x ptr]", pal)
-            for sym in ["@__blood_ctx_restore_head", "@__blood_export_jmp"] {
+            for sym in ["@__bloody_ctx_restore_head", "@__bloody_export_jmp"] {
                 if rt_export_tls_row(c.rt_mode, c.target, sym) is .Some(row) { fe.traps.sites.push(row) }
             }
-            let ctx_call = rt_tls_addr_call(c.rt_mode, c.target, "@__blood_ctx_restore_head")
-            let jmp_call = rt_tls_addr_call(c.rt_mode, c.target, "@__blood_export_jmp")
+            let ctx_call = rt_tls_addr_call(c.rt_mode, c.target, "@__bloody_ctx_restore_head")
+            let jmp_call = rt_tls_addr_call(c.rt_mode, c.target, "@__bloody_export_jmp")
             emit_ir2(mut out, fe, "  %cbhp_~n = ~0\n  %cbhd_~n = load ptr, ptr %cbhp_~n, align ~p\n  store ptr %cbhd_~n, ptr %cbnode_~n, align ~p\n  %cbns_~n = getelementptr inbounds [4 x ptr], ptr %cbnode_~n, i64 0, i64 1\n  store ptr %cbslot_~n, ptr %cbns_~n, align ~p\n  %cbno_~n = getelementptr inbounds [4 x ptr], ptr %cbnode_~n, i64 0, i64 2\n  store ptr %cbold_~n, ptr %cbno_~n, align ~p\n  %cbja_~n = ~1\n  %cbjp_~n = load ptr, ptr %cbja_~n, align ~p\n  %cbnj_~n = getelementptr inbounds [4 x ptr], ptr %cbnode_~n, i64 0, i64 3\n  store ptr %cbjp_~n, ptr %cbnj_~n, align ~p\n  store ptr %cbnode_~n, ptr %cbhp_~n, align ~p\n", n, ctx_call, jmp_call)
             back.push("  store ptr %cbhd_$n, ptr %cbhp_$n, align $pal\n")
         }
@@ -781,8 +781,8 @@ pub fn c_capture(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, mut me
     ctx
 }
 
-/// Whether a C call that publishes `@__blood_cbctx_*` slots also links a restore node on
-/// `@__blood_ctx_restore_head`: a native `--cdylib`, `--export-rt` or `--dylib` build, whose trap
+/// Whether a C call that publishes `@__bloody_cbctx_*` slots also links a restore node on
+/// `@__bloody_ctx_restore_head`: a native `--cdylib`, `--export-rt` or `--dylib` build, whose trap
 /// `_longjmp`s past the call's own restore. A program or resident image exits on a trap instead.
 pub fn cbctx_chain(c: FnCtx) -> bool {
     (c.rt_mode is RtMode.Library || c.rt_mode is RtMode.HostExport || c.rt_mode is RtMode.Shared) && !target_is_wasm(c.target)

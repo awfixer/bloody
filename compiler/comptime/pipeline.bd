@@ -1,10 +1,10 @@
 /// Native Resident LLVM comptime execution (opt-in on Linux x86-64, macOS arm64, and Windows
 /// x86-64): by default compile-time code runs on the BIR VM (`Mode.Vm`) without probing or loading
 /// cached Resident libraries, keeping the native-comptime closure (`identity.comptime`) out of
-/// default K2 stage domains. `BLOOD_COMPTIME_NATIVE=1` selects `Mode.Native` and builds a missing
+/// default K2 stage domains. `BDC_COMPTIME_NATIVE=1` selects `Mode.Native` and builds a missing
 /// library eagerly (`comptime_exec`) where supported by the evaluated code,
-/// `BLOOD_COMPTIME_NATIVE=0` (or any value other than `1`) keeps the VM, and
-/// `BLOOD_COMPTIME_DIFF=1` builds and runs the VM and native side by side where supported by the
+/// `BDC_COMPTIME_NATIVE=0` (or any value other than `1`) keeps the VM, and
+/// `BDC_COMPTIME_DIFF=1` builds and runs the VM and native side by side where supported by the
 /// evaluated code and rejects mismatched outcomes (`comptime_derive`, and the query's staged
 /// constants). Unsupported hosts (Linux arm64, Intel macOS, Windows arm64, and WASM, where
 /// `host_llvm_target()` is `None`) always run the VM. One native run (`comptime_exec`) is one
@@ -15,7 +15,7 @@
 /// `Budget.max_bytes != VM_MAX_BYTES` is rejected as `Gap`; the VM's default 64 MiB `VM_MAX_BYTES`
 /// cap guards its bump-only heap and is not metered as a separate byte counter natively (native
 /// frees dropped storage and runs under worker timeouts and wire size caps).
-namespace blood.comptime;
+namespace bloody.comptime;
 
 @derive(Copy, Eq)
 pub enum Mode {
@@ -35,7 +35,7 @@ pub fn Mode.bits(m: Mode) -> u8 {
 
 /// The comptime configuration stamp pinned by K2 (`comptime_mode_key`) and appended to non-VM
 /// seal coverage: `[0]` for the VM (ignoring `opt`), and the mode byte plus a 32-byte BLAKE3
-/// digest of `(mode, el_opt_flag(opt))` for `Native` and `Diff` so changing `BLOOD_COMPTIME_OPT`
+/// digest of `(mode, el_opt_flag(opt))` for `Native` and `Diff` so changing `BDC_COMPTIME_OPT`
 /// never reuses another native run's cached answer. The host-local `clang` path is omitted so
 /// bundled `std-store` proofs and K2 seals stay portable across `clang` installations (including
 /// ephemeral release wrappers and clang-less containers); the local library cache
@@ -46,7 +46,7 @@ pub fn comptime_mode_stamp_of(mode: Mode, opt: str) -> Vec<u8> {
     let canon_opt = el_opt_flag(if opt == "" { Option.None } else { Option.Some(opt.clone()) })
     let raw: Vec<u8> = [bits]
     bind.Pack.pack(canon_opt, mut raw.items)
-    let h = blood.digest("blood.comptime.mode-stamp.v2", raw.view_of())
+    let h = bloody.digest("bloody.comptime.mode-stamp.v2", raw.view_of())
     let out: Vec<u8> = Vec.with_capacity(33u64)
     out.push(bits)
     bind.put_le(mut out.items, h.a, 8u64)
@@ -57,15 +57,15 @@ pub fn comptime_mode_stamp_of(mode: Mode, opt: str) -> Vec<u8> {
 }
 
 /// This process's comptime configuration stamp (`comptime_mode_stamp_of`). Returns `[0]` in VM
-/// mode without reading `BLOOD_COMPTIME_OPT`, and never probes `clang` on disk.
+/// mode without reading `BDC_COMPTIME_OPT`, and never probes `clang` on disk.
 pub fn comptime_mode_stamp() -> Vec<u8> {
     let mode = comptime_mode()
     if mode is Mode.Vm { return [0u8] }
-    comptime_mode_stamp_of(mode, provide { std.sys.Env.Snapshot } { std.sys.Env.var("BLOOD_COMPTIME_OPT") } ?? "")
+    comptime_mode_stamp_of(mode, provide { std.sys.Env.Snapshot } { std.sys.Env.var("BDC_COMPTIME_OPT") } ?? "")
 }
 
-/// The mode selected from `BLOOD_COMPTIME_DIFF` and `BLOOD_COMPTIME_NATIVE`: diff wins;
-/// `BLOOD_COMPTIME_NATIVE=1` selects native comptime; anything else (including unset or `0`) uses
+/// The mode selected from `BDC_COMPTIME_DIFF` and `BDC_COMPTIME_NATIVE`: diff wins;
+/// `BDC_COMPTIME_NATIVE=1` selects native comptime; anything else (including unset or `0`) uses
 /// the BIR VM.
 pub fn comptime_mode_of(diff: str, native: str) -> Mode {
     if diff == "1" { return .Diff }
@@ -79,14 +79,14 @@ pub fn comptime_mode_of(diff: str, native: str) -> Mode {
 pub fn comptime_mode() -> Mode {
     if host_llvm_target() is Option.None { return Mode.Vm }
     let (diff, native) = provide { std.sys.Env.Snapshot } {
-        (std.sys.Env.var("BLOOD_COMPTIME_DIFF") ?? "", std.sys.Env.var("BLOOD_COMPTIME_NATIVE") ?? "")
+        (std.sys.Env.var("BDC_COMPTIME_DIFF") ?? "", std.sys.Env.var("BDC_COMPTIME_NATIVE") ?? "")
     }
     comptime_mode_of(diff, native)
 }
 
 /// Whether this process builds a Resident library the on-disk cache lacks: `true` whenever
-/// `comptime_mode()` selects `Mode.Diff` (`BLOOD_COMPTIME_DIFF=1`, whose parity gate needs the
-/// native answer) or `Mode.Native` (`BLOOD_COMPTIME_NATIVE=1`), and `false` for `Mode.Vm`
+/// `comptime_mode()` selects `Mode.Diff` (`BDC_COMPTIME_DIFF=1`, whose parity gate needs the
+/// native answer) or `Mode.Native` (`BDC_COMPTIME_NATIVE=1`), and `false` for `Mode.Vm`
 /// (including any host where `host_llvm_target()` is `None`). The cached-only fallback path
 /// (`comptime_exec_cached`, `PreparedDeriveState.ColdMiss`) is now reached only from tests.
 pub fn comptime_build_on_miss() -> bool {
@@ -98,18 +98,18 @@ pub struct Run {
     pub kind: Kind,
     pub entry_def: u32,
     pub target: Target,
-    pub budget: blood.eval.Budget,
+    pub budget: bloody.eval.Budget,
     /// The defs the query close recorded as the trusted `std` package's own (`comptime_std_defs`):
     /// the only bodies that may run privileged runtime ops (`ct_trusted_runtime`).
     pub std_defs: Set<u32>,
     /// A derive's sealed definitions (`Sealed.defs`): a quote of one is its index, and every other
     /// quoted definition is numbered past them in first-evaluation order, as the VM does.
-    pub sealed: Vec<blood.Hash> = [],
+    pub sealed: Vec<bloody.Hash> = [],
 }
 
 /// The entry `entry_def` names, found as the VM finds it: a derive's function by definition, or
 /// the const row whose definition or initializer it is.
-priv fn ct_entry(m: compiler.BirModule, entry_def: u32, kind: Kind) -> Entry fails { blood.eval.Gap } {
+priv fn ct_entry(m: compiler.BirModule, entry_def: u32, kind: Kind) -> Entry fails { bloody.eval.Gap } {
     match kind {
         Kind.Derive => {
             for i in 0u64..m.functions.len() {
@@ -122,15 +122,15 @@ priv fn ct_entry(m: compiler.BirModule, entry_def: u32, kind: Kind) -> Entry fai
             }
         },
     }
-    fail blood.eval.Gap { what: "comptime entry ${entry_def} not found" }
+    fail bloody.eval.Gap { what: "comptime entry ${entry_def} not found" }
 }
 
 /// The input type, if any, and the output type of `entry_def`'s entry.
-pub fn comptime_entry_io(m: compiler.BirModule, entry_def: u32, kind: Kind) -> (Option<u32>, u32) fails { blood.eval.Gap } {
+pub fn comptime_entry_io(m: compiler.BirModule, entry_def: u32, kind: Kind) -> (Option<u32>, u32) fails { bloody.eval.Gap } {
     match ct_entry(m, entry_def, kind)? {
         Entry.DeriveFn { fn_index } => {
             let f = m.functions[fn_index].function
-            if f.params.len() > 1u64 { fail blood.eval.Gap { what: "comptime derive entry accepts at most one parameter" } }
+            if f.params.len() > 1u64 { fail bloody.eval.Gap { what: "comptime derive entry accepts at most one parameter" } }
             let in_ty: Option<u32> = if f.params.len() == 1u64 { Option.Some(f.params[0].ty) } else { Option.None }
             (in_ty, f.return_type)
         },
@@ -140,7 +140,7 @@ pub fn comptime_entry_io(m: compiler.BirModule, entry_def: u32, kind: Kind) -> (
 
 /// The entry's own `@budget` merged with the outer `budget` by `min` for steps and heap
 /// allocations; `max_copies == u64.MAX` (unlimited) keeps the entry's own copy bound.
-priv fn ct_merge_budget(cur: Option<compiler.BirBudget>, budget: blood.eval.Budget) -> compiler.BirBudget {
+priv fn ct_merge_budget(cur: Option<compiler.BirBudget>, budget: bloody.eval.Budget) -> compiler.BirBudget {
     let own_steps: Option<u64> = match cur { Option.Some(b) => b.max_steps, Option.None => Option<u64>.None }
     let own_allocs: Option<u64> = match cur { Option.Some(b) => b.max_heap_allocs, Option.None => Option<u64>.None }
     let own_copies: Option<u64> = match cur { Option.Some(b) => b.max_buffer_copies, Option.None => Option<u64>.None }
@@ -158,7 +158,7 @@ priv fn ct_merge_budget(cur: Option<compiler.BirBudget>, budget: blood.eval.Budg
 
 /// `m` with the outer `budget` merged into its entry's own `@budget` (`ct_merge_budget`), so the
 /// library's step counter starts from the VM's allowance. Callees' own `@budget` rows stay.
-pub fn merge_entry_budget(move m: compiler.BirModule, entry: Entry, budget: blood.eval.Budget) -> compiler.BirModule {
+pub fn merge_entry_budget(move m: compiler.BirModule, entry: Entry, budget: bloody.eval.Budget) -> compiler.BirModule {
     match entry {
         Entry.DeriveFn { fn_index } => if fn_index < m.functions.len() {
             let cur = m.functions[fn_index].function.budget
@@ -242,10 +242,10 @@ pub fn comptime_has_rt_glue(m: compiler.BirModule) -> bool {
 }
 
 /// Whether a `std.meta.*` host callee in `m` still has the VM's signature-only trap body
-/// (`blood.eval.meta_host_stub_function`), which would trap natively.
+/// (`bloody.eval.meta_host_stub_function`), which would trap natively.
 pub fn comptime_has_host_stubs(m: compiler.BirModule) -> bool {
     let hosted: Set<u32> = Set.new<u32>()
-    for row in m.names { if blood.eval.meta_host_is_stubbed(row.name) { let _ = hosted.insert(row.def) } }
+    for row in m.names { if bloody.eval.meta_host_is_stubbed(row.name) { let _ = hosted.insert(row.def) } }
     if hosted.len() == 0 { return false }
     for fe in m.functions {
         if !hosted.contains(fe.def) { continue }
@@ -257,24 +257,24 @@ pub fn comptime_has_host_stubs(m: compiler.BirModule) -> bool {
     false
 }
 
-/// The `QuoteDef` numbering table one library run installs (`blood_comptime_quote_setup`):
+/// The `QuoteDef` numbering table one library run installs (`bloody_comptime_quote_setup`):
 /// `[base, n, (ref, code) * n]` with `base = sealed.len()`. A ref whose definition is sealed maps to
 /// its sealed index; every other ref maps to `QUOTE_SENTINEL | class`, one class per distinct
 /// definition, so the library numbers it `base` plus its first-evaluation order, as the VM's
 /// `eval_quote_def` does.
-priv fn ct_quote_table(quotes: Vec<Quote>, sealed: Vec<blood.Hash>) -> Vec<u64> fails { blood.eval.Gap } {
-    if quotes.len() > QUOTE_LOG_CAP { fail blood.eval.Gap { what: "comptime: more than ${QUOTE_LOG_CAP} quoted definitions" } }
+priv fn ct_quote_table(quotes: Vec<Quote>, sealed: Vec<bloody.Hash>) -> Vec<u64> fails { bloody.eval.Gap } {
+    if quotes.len() > QUOTE_LOG_CAP { fail bloody.eval.Gap { what: "comptime: more than ${QUOTE_LOG_CAP} quoted definitions" } }
     let table: Vec<u64> = Vec.with_capacity(2u64 + 2u64 * quotes.len())
     table.push(sealed.len())
     table.push(quotes.len())
-    let sealed_idx: Map<blood.Hash, u64> = Map.with_capacity<blood.Hash, u64>(sealed.len())
+    let sealed_idx: Map<bloody.Hash, u64> = Map.with_capacity<bloody.Hash, u64>(sealed.len())
     for k in 0u64..sealed.len() {
         let h = sealed[k]
         if !sealed_idx.contains(h) { sealed_idx.insert(h, k) }
     }
-    let classes: Map<blood.Hash, u64> = Map.with_capacity<blood.Hash, u64>(quotes.len())
+    let classes: Map<bloody.Hash, u64> = Map.with_capacity<bloody.Hash, u64>(quotes.len())
     for q in quotes {
-        let h = blood.slot_lineage_handle(q.lin.hi, q.lin.lo)
+        let h = bloody.slot_lineage_handle(q.lin.hi, q.lin.lo)
         let code: u64 = if sealed_idx.get_cloned(h) is Option.Some(k) { k } else {
             let c: u64 = match classes.get_cloned(h) {
                 Option.Some(c) => c,
@@ -296,23 +296,23 @@ priv fn ct_quote_table(quotes: Vec<Quote>, sealed: Vec<blood.Hash>) -> Vec<u64> 
 /// refs (first-evaluation order) to their lineage handles, the VM's `reached`. A missing log (a
 /// bad quote), an unknown ref or a definition numbered twice fails closed: the run's ids would
 /// not be the VM's.
-priv fn ct_remap_quotes(log: Option<Vec<u64>>, quotes: Vec<Quote>, sealed: Vec<blood.Hash>) -> Vec<blood.Hash> fails { blood.eval.Gap } {
-    let Option.Some(refs) = log else { fail blood.eval.Gap { what: "comptime native quote: unknown ref, missing table or log overflow" } }
-    let by_ref: Map<u64, blood.Hash> = Map.with_capacity<u64, blood.Hash>(quotes.len())
+priv fn ct_remap_quotes(log: Option<Vec<u64>>, quotes: Vec<Quote>, sealed: Vec<bloody.Hash>) -> Vec<bloody.Hash> fails { bloody.eval.Gap } {
+    let Option.Some(refs) = log else { fail bloody.eval.Gap { what: "comptime native quote: unknown ref, missing table or log overflow" } }
+    let by_ref: Map<u64, bloody.Hash> = Map.with_capacity<u64, bloody.Hash>(quotes.len())
     for q in quotes {
         let r = q.ref_id.to_u64()
-        if !by_ref.contains(r) { by_ref.insert(r, blood.slot_lineage_handle(q.lin.hi, q.lin.lo)) }
+        if !by_ref.contains(r) { by_ref.insert(r, bloody.slot_lineage_handle(q.lin.hi, q.lin.lo)) }
     }
-    let sealed_set: Set<blood.Hash> = Set.with_capacity<blood.Hash>(sealed.len())
+    let sealed_set: Set<bloody.Hash> = Set.with_capacity<bloody.Hash>(sealed.len())
     for h in sealed { let _ = sealed_set.insert(h) }
-    let reached_set: Set<blood.Hash> = Set.with_capacity<blood.Hash>(refs.len())
-    let reached: Vec<blood.Hash> = Vec.with_capacity(refs.len())
+    let reached_set: Set<bloody.Hash> = Set.with_capacity<bloody.Hash>(refs.len())
+    let reached: Vec<bloody.Hash> = Vec.with_capacity(refs.len())
     for r in refs {
-        let h: blood.Hash = match by_ref.get_cloned(r) {
+        let h: bloody.Hash = match by_ref.get_cloned(r) {
             Option.Some(h) => h,
-            Option.None => fail blood.eval.Gap { what: "comptime native quote: logged ref ${r} was never prepared" },
+            Option.None => fail bloody.eval.Gap { what: "comptime native quote: logged ref ${r} was never prepared" },
         }
-        if sealed_set.contains(h) || reached_set.contains(h) { fail blood.eval.Gap { what: "comptime native quote: ref ${r} numbered twice" } }
+        if sealed_set.contains(h) || reached_set.contains(h) { fail bloody.eval.Gap { what: "comptime native quote: ref ${r} numbered twice" } }
         let _ = reached_set.insert(h)
         reached.push(h)
     }
@@ -330,10 +330,10 @@ priv enum WorkerRound {
     Stale(str),
 }
 
-priv fn ct_decode_ans_gap(ans_bytes: [u8]) -> Answer fails { blood.eval.Gap } {
+priv fn ct_decode_ans_gap(ans_bytes: [u8]) -> Answer fails { bloody.eval.Gap } {
     try { decode_ans(ans_bytes)? } catch {
-        std.Malformed { at } => fail blood.eval.Gap { what: "comptime answer malformed at $at" },
-        bind.TooLarge { .. } => fail blood.eval.Gap { what: "comptime answer too large" },
+        std.Malformed { at } => fail bloody.eval.Gap { what: "comptime answer malformed at $at" },
+        bind.TooLarge { .. } => fail bloody.eval.Gap { what: "comptime answer too large" },
     }
 }
 
@@ -372,7 +372,7 @@ priv fn ct_with_tables(run: WireRunReq, in_table: WireTable, out_table: WireTabl
 /// (starting the worker on `Io`) without consuming a retry. A worker that recycled itself or a
 /// worker I/O fault is a `Retry`, a library `LoadLib` refuses is `Stale`, and every other failure
 /// is final.
-priv fn ct_worker_round(lib: WorkerLibReq, run: WireRunReq, in_table: WireTable, out_table: WireTable, try_run_first: bool) -> WorkerRound fails { blood.eval.Gap } {
+priv fn ct_worker_round(lib: WorkerLibReq, run: WireRunReq, in_table: WireTable, out_table: WireTable, try_run_first: bool) -> WorkerRound fails { bloody.eval.Gap } {
     let loaded = false
     let res: Result<WorkerResp, WorkerFault> = if try_run_first {
         let ep_res: Result<str, WorkerFault> = try { provide { std.os.Libc, std.sys.SystemFs } { wk_own_endpoint()? } }
@@ -421,11 +421,11 @@ priv fn ct_worker_round(lib: WorkerLibReq, run: WireRunReq, in_table: WireTable,
                     .Fatal => (),
                 }
             }
-            fail blood.eval.Gap { what: "comptime worker: ${reason}" }
+            fail bloody.eval.Gap { what: "comptime worker: ${reason}" }
         },
-        .Ok(_) => fail blood.eval.Gap { what: "comptime worker: unexpected reply" },
+        .Ok(_) => fail bloody.eval.Gap { what: "comptime worker: unexpected reply" },
         .Err(WorkerFault.Io(why)) => return WorkerRound.Retry("comptime worker io: ${why}"),
-        .Err(e) => fail blood.eval.Gap { what: worker_fault_text(e) },
+        .Err(e) => fail bloody.eval.Gap { what: worker_fault_text(e) },
     }
     let ans = ct_decode_ans_gap(ans_bytes.view_of())?
     if ans.status is Status.ProtocolError && ans.reason == WORKER_MODULE_NOT_LOADED {
@@ -435,10 +435,10 @@ priv fn ct_worker_round(lib: WorkerLibReq, run: WireRunReq, in_table: WireTable,
 }
 
 /// Recover the `BirTrapKind` from a native worker trap message carrying the runtime's
-/// `blood trap: <name> ...` line (`compiler.TRAPS`); otherwise `AssertionFailed` (POSIX workers
+/// `bloody trap: <name> ...` line (`compiler.TRAPS`); otherwise `AssertionFailed` (POSIX workers
 /// populate stderr on non-zero exit; Windows exit 101 currently falls back to `AssertionFailed`).
 priv fn ct_trap_kind_from_reason(reason: str) -> compiler.BirTrapKind {
-    let tag: str = "blood trap: "
+    let tag: str = "bloody trap: "
     let best_code: u64 = std.u64.MAX
     let best: Option<compiler.BirTrapKind> = Option<compiler.BirTrapKind>.None
     let from: u64 = 0u64
@@ -475,44 +475,44 @@ priv fn ct_finish_wire_ans(
     out_table: WireTable,
     out_root: u32,
     quotes: Vec<Quote>,
-    sealed: Vec<blood.Hash>,
+    sealed: Vec<bloody.Hash>,
     entry_def: u32,
-    mut heap: blood.eval.Heap,
-) -> (blood.eval.Val, Vec<blood.Hash>) fails { blood.eval.Gap, blood.eval.Trap } {
+    mut heap: bloody.eval.Heap,
+) -> (bloody.eval.Val, Vec<bloody.Hash>) fails { bloody.eval.Gap, bloody.eval.Trap } {
     match ans.status {
         Status.Ok => (),
-        Status.Trap => fail blood.eval.Trap {
+        Status.Trap => fail bloody.eval.Trap {
             kind: ct_trap_kind_from_reason(ans.reason),
             func: entry_def,
             steps: 0u64,
             site: Option.None,
             detail: ans.reason.clone(),
         },
-        Status.Refused => fail blood.eval.Gap { what: "comptime native refused: ${ans.reason}" },
-        Status.Gap => fail blood.eval.Gap { what: ans.reason.clone() },
-        Status.Timeout => fail blood.eval.Gap { what: "comptime native timeout: ${ans.reason}" },
-        Status.Oom => fail blood.eval.Gap { what: "comptime native out of memory: ${ans.reason}" },
-        Status.ProtocolError => fail blood.eval.Gap { what: "comptime native protocol error: ${ans.reason}" },
+        Status.Refused => fail bloody.eval.Gap { what: "comptime native refused: ${ans.reason}" },
+        Status.Gap => fail bloody.eval.Gap { what: ans.reason.clone() },
+        Status.Timeout => fail bloody.eval.Gap { what: "comptime native timeout: ${ans.reason}" },
+        Status.Oom => fail bloody.eval.Gap { what: "comptime native out of memory: ${ans.reason}" },
+        Status.ProtocolError => fail bloody.eval.Gap { what: "comptime native protocol error: ${ans.reason}" },
     }
-    let (graph_bytes, log) = exec_split_quote_log(ans.payload.view_of()) ?? fail blood.eval.Gap { what: "comptime answer: malformed quote log frame" }
+    let (graph_bytes, log) = exec_split_quote_log(ans.payload.view_of()) ?? fail bloody.eval.Gap { what: "comptime answer: malformed quote log frame" }
     let out_graph = try { decode_wire_graph(graph_bytes.view_of())? } catch {
-        f => fail blood.eval.Gap { what: "comptime output graph: ${wire_fault_text(f)}" }
+        f => fail bloody.eval.Gap { what: "comptime output graph: ${wire_fault_text(f)}" }
     }
     let reached = ct_remap_quotes(log, quotes, sealed)?
     let value = try { wire_graph_to_val(out_table, out_root, out_graph, mut heap)? } catch {
-        f => fail blood.eval.Gap { what: "comptime output value: ${wire_fault_text(f)}" }
+        f => fail bloody.eval.Gap { what: "comptime output value: ${wire_fault_text(f)}" }
     }
     (value, reached)
 }
 
 /// Run a pre-prepared `WorkerLibReq` against `wire` with optimistic `RunWire` on the first attempt.
 /// Returns `.None` when the worker reports the cached library is `Stale` (caller evicts & rebuilds).
-priv fn ct_run_wire_prepared(lib: WorkerLibReq, wire: WireRunReq, in_table: WireTable, out_table: WireTable) -> Option<Answer> fails { blood.eval.Gap } {
+priv fn ct_run_wire_prepared(lib: WorkerLibReq, wire: WireRunReq, in_table: WireTable, out_table: WireTable) -> Option<Answer> fails { bloody.eval.Gap } {
     loop (attempt: u64 = 0u64) {
         match ct_worker_round(lib, wire, in_table, out_table, attempt == 0u64)? {
             WorkerRound.Done(a) => break Option.Some(a),
             WorkerRound.Retry(why) => {
-                if attempt + 1u64 >= COMPTIME_WORKER_ATTEMPTS { fail blood.eval.Gap { what: why } }
+                if attempt + 1u64 >= COMPTIME_WORKER_ATTEMPTS { fail bloody.eval.Gap { what: why } }
                 continue(attempt + 1u64)
             },
             WorkerRound.Stale(_) => break Option.None,
@@ -525,8 +525,8 @@ priv fn ct_run_wire_prepared(lib: WorkerLibReq, wire: WireRunReq, in_table: Wire
 /// cached library the worker refuses (truncated, replaced) is dropped (`ct_lib_evict`) and
 /// rebuilt once; a rebuilt one it still refuses is final.
 /// Returns the output on `heap` and the definitions its quotes numbered past `run.sealed`.
-pub fn comptime_exec(m: compiler.BirModule, run: Run, in_val: Option<blood.eval.Val>, mut heap: blood.eval.Heap) -> (blood.eval.Val, Vec<blood.Hash>) fails { blood.eval.Gap, blood.eval.Trap } {
-    comptime_exec_in(m, run, in_val, mut heap, true)? ?? fail blood.eval.Gap { what: "comptime library build returned no path" }
+pub fn comptime_exec(m: compiler.BirModule, run: Run, in_val: Option<bloody.eval.Val>, mut heap: bloody.eval.Heap) -> (bloody.eval.Val, Vec<bloody.Hash>) fails { bloody.eval.Gap, bloody.eval.Trap } {
+    comptime_exec_in(m, run, in_val, mut heap, true)? ?? fail bloody.eval.Gap { what: "comptime library build returned no path" }
 }
 
 /// `comptime_exec` against a Resident library already in the on-disk cache, never building one.
@@ -537,7 +537,7 @@ pub fn comptime_exec(m: compiler.BirModule, run: Run, in_val: Option<blood.eval.
 /// when no `clang` resolves, when this entry's library is not cached, or when the worker refuses
 /// the cached one (evicted, not rebuilt); the caller then runs the VM, so the cache's contents
 /// never turn a VM result into a failure. A cached library's run fails as `comptime_exec` does.
-pub fn comptime_exec_cached(m: compiler.BirModule, run: Run, in_val: Option<blood.eval.Val>, mut heap: blood.eval.Heap) -> Option<(blood.eval.Val, Vec<blood.Hash>)> fails { blood.eval.Gap, blood.eval.Trap } {
+pub fn comptime_exec_cached(m: compiler.BirModule, run: Run, in_val: Option<bloody.eval.Val>, mut heap: bloody.eval.Heap) -> Option<(bloody.eval.Val, Vec<bloody.Hash>)> fails { bloody.eval.Gap, bloody.eval.Trap } {
     comptime_exec_in(m, run, in_val, mut heap, false)?
 }
 
@@ -551,7 +551,7 @@ priv struct CtExecReady {
     priv out_root: u32,
     priv module: compiler.BirModule,
     priv quotes: Vec<Quote>,
-    priv behavior_hash: blood.Hash,
+    priv behavior_hash: bloody.Hash,
     priv lib_entry: Entry,
     priv trusted: Set<u32>,
     priv quote_table: Vec<u64>,
@@ -561,24 +561,24 @@ priv struct CtExecReady {
 /// Wire tables and input graph, `ct_prepare`, the quote table and the library request
 /// (`ct_lib_req`) for one native run; `None` when the library is neither cached nor, under
 /// `allow_build`, built.
-priv fn ct_exec_prepare(m: compiler.BirModule, run: Run, entry: Entry, want_in: Option<u32>, out_ty: u32, in_val: Option<blood.eval.Val>, heap: blood.eval.Heap, host: compiler.LlvmTarget, allow_build: bool) -> Option<CtExecReady> fails { blood.eval.Gap } {
+priv fn ct_exec_prepare(m: compiler.BirModule, run: Run, entry: Entry, want_in: Option<u32>, out_ty: u32, in_val: Option<bloody.eval.Val>, heap: bloody.eval.Heap, host: compiler.LlvmTarget, allow_build: bool) -> Option<CtExecReady> fails { bloody.eval.Gap } {
     let in_table = WireTable { types: [] }
     let in_root: u32 = 0u32
     let in_graph: Vec<u8> = []
     if want_in is Option.Some(ty) {
-        let Option.Some(val) = in_val else { fail blood.eval.Gap { what: "comptime input value missing" } }
+        let Option.Some(val) = in_val else { fail bloody.eval.Gap { what: "comptime input value missing" } }
         let (table, root) = try { build_wire_table(m, ty, compiler.PtrWidth.B64)? } catch {
-            f => fail blood.eval.Gap { what: "comptime input table: ${wire_fault_text(f)}" }
+            f => fail bloody.eval.Gap { what: "comptime input table: ${wire_fault_text(f)}" }
         }
         let graph = try { val_to_wire_graph(table, root, val, heap)? } catch {
-            f => fail blood.eval.Gap { what: "comptime input graph: ${wire_fault_text(f)}" }
+            f => fail bloody.eval.Gap { what: "comptime input graph: ${wire_fault_text(f)}" }
         }
         in_table = table
         in_root = root
         in_graph = encode_wire_graph(graph)
     }
     let (out_table, out_root) = try { build_wire_table(m, out_ty, compiler.PtrWidth.B64)? } catch {
-        f => fail blood.eval.Gap { what: "comptime output table: ${wire_fault_text(f)}" }
+        f => fail bloody.eval.Gap { what: "comptime output table: ${wire_fault_text(f)}" }
     }
     let budgeted = merge_entry_budget(m.clone(), entry, run.budget)
     let helpers = emitter_helper_defs(budgeted)
@@ -589,26 +589,26 @@ priv fn ct_exec_prepare(m: compiler.BirModule, run: Run, entry: Entry, want_in: 
     Option.Some(CtExecReady { in_table, in_root, in_graph, out_table, out_root, module, quotes, behavior_hash, lib_entry, trusted, quote_table, lib })
 }
 
-priv fn comptime_exec_in(m: compiler.BirModule, run: Run, in_val: Option<blood.eval.Val>, mut heap: blood.eval.Heap, allow_build: bool) -> Option<(blood.eval.Val, Vec<blood.Hash>)> fails { blood.eval.Gap, blood.eval.Trap } {
-    if run.budget.max_bytes != blood.eval.VM_MAX_BYTES {
-        fail blood.eval.Gap { what: "comptime native does not enforce a custom max_bytes budget" }
+priv fn comptime_exec_in(m: compiler.BirModule, run: Run, in_val: Option<bloody.eval.Val>, mut heap: bloody.eval.Heap, allow_build: bool) -> Option<(bloody.eval.Val, Vec<bloody.Hash>)> fails { bloody.eval.Gap, bloody.eval.Trap } {
+    if run.budget.max_bytes != bloody.eval.VM_MAX_BYTES {
+        fail bloody.eval.Gap { what: "comptime native does not enforce a custom max_bytes budget" }
     }
-    if comptime_has_host_stubs(m) { fail blood.eval.Gap { what: "comptime native: module carries the VM's std.meta host stubs" } }
-    let host = host_llvm_target() ?? fail blood.eval.Gap { what: "native comptime unsupported on this host" }
+    if comptime_has_host_stubs(m) { fail bloody.eval.Gap { what: "comptime native: module carries the VM's std.meta host stubs" } }
+    let host = host_llvm_target() ?? fail bloody.eval.Gap { what: "native comptime unsupported on this host" }
     let entry = ct_entry(m, run.entry_def, run.kind)?
     let (want_in, out_ty) = comptime_entry_io(m, run.entry_def, run.kind)?
     match want_in {
-        Option.Some(_) => if in_val is Option.None { fail blood.eval.Gap { what: "comptime input value missing" } },
-        Option.None => if in_val is Option.Some { .. } { fail blood.eval.Gap { what: "comptime entry takes no input value" } },
+        Option.Some(_) => if in_val is Option.None { fail bloody.eval.Gap { what: "comptime input value missing" } },
+        Option.None => if in_val is Option.Some { .. } { fail bloody.eval.Gap { what: "comptime entry takes no input value" } },
     }
     if !allow_build && !ct_lib_cache_has_meta() { return Option.None }
     let ready: CtExecReady = if allow_build {
         ct_exec_prepare(m, run, entry, want_in, out_ty, in_val, heap, host, true)?
-            ?? fail blood.eval.Gap { what: "comptime library build returned no path" }
+            ?? fail bloody.eval.Gap { what: "comptime library build returned no path" }
     } else {
         // A native-only preparation refusal (`ct_prepare`'s cost gate refusing an op the VM runs,
         // say) falls back to the VM like a miss, so unrelated `.meta` files never change a verdict.
-        let ready_res: Result<Option<CtExecReady>, blood.eval.Gap> = try ct_exec_prepare(m, run, entry, want_in, out_ty, in_val, heap, host, false)
+        let ready_res: Result<Option<CtExecReady>, bloody.eval.Gap> = try ct_exec_prepare(m, run, entry, want_in, out_ty, in_val, heap, host, false)
         match move ready_res {
             .Ok(Option.Some(r)) => move r,
             .Ok(Option.None) => return Option.None,
@@ -627,27 +627,27 @@ priv fn comptime_exec_in(m: compiler.BirModule, run: Run, in_val: Option<blood.e
         match ct_worker_round(lib, wire, in_table, out_table, attempt == 0u64 && !rebuilt)? {
             WorkerRound.Done(a) => break a,
             WorkerRound.Retry(why) => {
-                if attempt + 1u64 >= COMPTIME_WORKER_ATTEMPTS { fail blood.eval.Gap { what: why } }
+                if attempt + 1u64 >= COMPTIME_WORKER_ATTEMPTS { fail bloody.eval.Gap { what: why } }
                 continue(attempt + 1u64, rebuilt)
             },
             WorkerRound.Stale(why) => {
                 let evicted = provide { std.os.Libc, std.sys.SystemFs } { ct_lib_evict(lib, Option.Some(stamp)) }
                 if evicted {
-                    if rebuilt { fail blood.eval.Gap { what: why } }
+                    if rebuilt { fail bloody.eval.Gap { what: why } }
                     if !allow_build { return Option.None }
                     lib = ct_lib_req(module, behavior_hash, host, lib_entry, trusted, true)?
-                        ?? fail blood.eval.Gap { what: "comptime library build returned no path" }
+                        ?? fail bloody.eval.Gap { what: "comptime library build returned no path" }
                     continue(attempt, true)
                 }
                 if attempt + 1u64 >= COMPTIME_WORKER_ATTEMPTS {
                     if !allow_build { return Option.None }
-                    fail blood.eval.Gap { what: why }
+                    fail bloody.eval.Gap { what: why }
                 }
                 let next_opt: Option<WorkerLibReq> = if allow_build {
                     ct_lib_req(module, behavior_hash, host, lib_entry, trusted, true)?
                 } else {
                     try { ct_lib_req(module, behavior_hash, host, lib_entry, trusted, false)? } catch {
-                        blood.eval.Gap { .. } => return Option.None
+                        bloody.eval.Gap { .. } => return Option.None
                     }
                 }
                 let Option.Some(next_lib) = next_opt else { return Option.None }

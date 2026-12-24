@@ -13,8 +13,8 @@ pub fn emit_rt_arena_release_decl(mut out: str, rt: RtInput) -> Option<UnitSym> 
 }
 
 /// The runtime's teardown of scratch overflow a foreign thread chained or parked: when
-/// `@__blood_arena_base` is non-null, calls `std.rt.arena_release` (the sole owner of overflow
-/// tail walking, scrubbing, and allocator dispatch) when linked, then zeroes `@__blood_arena_wm`.
+/// `@__bloody_arena_base` is non-null, calls `std.rt.arena_release` (the sole owner of overflow
+/// tail walking, scrubbing, and allocator dispatch) when linked, then zeroes `@__bloody_arena_wm`.
 /// When `arena_release` is `None` (an arena-free image), emits no external call. This is
 /// everything an `@export` on a foreign thread gives back between calls under `--cdylib`, and the
 /// first half of giving the block itself back ([[write_arena_foreign_exit]]).
@@ -23,7 +23,7 @@ pub fn write_arena_scratch_reset(mut out: str, link: str, arena_release: Option<
         Option.Some { value: rel } => "  call fastcc i8 ${rel.raw}()\n"
         Option.None => ""
     }
-    out.push("define ${link}void @__blood_arena_scratch_reset() noinline #0 {\nentry:\n  %base_p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_base)\n  %wm_p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_wm)\n  %base = load ptr, ptr %base_p, align 8\n  %none = icmp eq ptr %base, null\n  br i1 %none, label %done, label %live\nlive:\n${release_call}  store i64 0, ptr %wm_p, align 8\n  br label %done\ndone:\n  ret void\n}\n\n")
+    out.push("define ${link}void @__bloody_arena_scratch_reset() noinline #0 {\nentry:\n  %base_p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_arena_base)\n  %wm_p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_arena_wm)\n  %base = load ptr, ptr %base_p, align 8\n  %none = icmp eq ptr %base, null\n  br i1 %none, label %done, label %live\nlive:\n${release_call}  store i64 0, ptr %wm_p, align 8\n  br label %done\ndone:\n  ret void\n}\n\n")
 }
 
 /// 64-byte size-prefix header ahead of each Linux/Android `mmap`-backed per-thread arena block
@@ -64,7 +64,7 @@ pub fn write_arena_foreign_exit(mut out: str, link: str, pal: u64, target: LlvmT
         Option.Some(bf) => "  call fastcc i8 ${bf.raw}()\n"
         Option.None => ""
     }
-    out.push("define ${link}void @__blood_arena_foreign_exit() noinline #0 {\nentry:\n  call void @__blood_arena_scratch_reset()\n  %base_p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_base)\n  %base = load ptr, ptr %base_p, align 8\n  %none = icmp eq ptr %base, null\n  br i1 %none, label %done, label %free_block\n")
+    out.push("define ${link}void @__bloody_arena_foreign_exit() noinline #0 {\nentry:\n  call void @__bloody_arena_scratch_reset()\n  %base_p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_arena_base)\n  %base = load ptr, ptr %base_p, align 8\n  %none = icmp eq ptr %base, null\n  br i1 %none, label %done, label %free_block\n")
     out.push("free_block:\n  store ptr null, ptr %base_p, align 8\n${free_ir}  br label %done\ndone:\n${flush_call}  ret void\n}\n\n")
 }
 
@@ -309,7 +309,7 @@ priv fn emit_unit_body_in(input: UnitInput, move f: BirFunction, m: BirModule, m
     if eff_mask != 0u16 { body_def.attr_group = 16u16 + eff_mask }
     body_def.ret = render_ret_signature(m, run.ctx.f.return_type, run.ctx.abi.ret)
     let bodies: Vec<EmitRow> = [fn_def_row(move body_def)]
-    if input.function.export_name is .Some(c_name) && (input.function.target_mask & blood.target_os_bit(target_os_tag(target))) != 0 {
+    if input.function.export_name is .Some(c_name) && (input.function.target_mask & bloody.target_os_bit(target_os_tag(target))) != 0 {
         let wasm_internal = is_internal_export_sym(c_name)
         let fn_sym = memo_fn_symbol(m, e.memo, run.ctx.f.def)?
         let need = unit_export_need(input, run.ctx.f, c_name)?
@@ -317,7 +317,7 @@ priv fn emit_unit_body_in(input: UnitInput, move f: BirFunction, m: BirModule, m
         // The wrapper is its own function: a boundary check it emits (`tramp_nonnull`, an enum tag
         // range, a slice extent, a disjoint-region promise) is the export's trap even when the
         // inner body has none. Its `@.site_*` rows compact into the same `(fn_id, expr)` ids as
-        // the body's, and the trap it can raise anchors `@__blood_last_trap_ptr` for the host.
+        // the body's, and the trap it can raise anchors `@__bloody_last_trap_ptr` for the host.
         let wrapper_had_trap = if wasm_compact_traps_on(target, e.md.mode) { compact_wasm_traps_in_fn(mut wrap_ir, mut e.traps) } else if target is LlvmTarget.Wasm32Unknown { traps_has_site(e.traps) } else { false }
         if target is LlvmTarget.Wasm32Unknown && (input.rt_mode is RtMode.Library || input.rt_mode is RtMode.HostExport) && !run.ctx.f.signal_safe && !wasm_internal {
             record_wasm_host_export_demands(mut e.traps, "@$c_name", m, mut e.memo, run.ctx.f, run.ops, wrapper_had_trap)
@@ -325,14 +325,14 @@ priv fn emit_unit_body_in(input: UnitInput, move f: BirFunction, m: BirModule, m
         bodies.push(text_def_row("@$c_name", wrap_ir, false))
         if target_is_wasm(target) && !wasm_internal { bodies.push(used_row("@$c_name")) }
     }
-    // Pin `@__blood_hot_unwind` through a retained pointer constant in `--dylib` (`RtMode.Shared`)
+    // Pin `@__bloody_hot_unwind` through a retained pointer constant in `--dylib` (`RtMode.Shared`)
     // images that publish hot leases so a pre-patch `--export-rt` host fails `dlopen` eagerly
     // (even under `RTLD_LAZY`) instead of running without a TLS-word-33 unwinder.
     if input.rt_mode is RtMode.Shared && !(target is LlvmTarget.Wasm32Unknown) && unit_name_is_hot_lease_claim(input.self_sym.unit_name) {
         let pal = ptr_bytes(target_ptr_width(target))
-        e.traps.sites.push(decl_row("@__blood_hot_unwind", "declare void @__blood_hot_unwind(i64) cold noinline nounwind"))
-        e.traps.sites.push(global_row("@__blood_require_hot_unwind", "@__blood_require_hot_unwind = internal constant ptr @__blood_hot_unwind, align $pal\n", true))
-        bodies.push(used_row("@__blood_require_hot_unwind"))
+        e.traps.sites.push(decl_row("@__bloody_hot_unwind", "declare void @__bloody_hot_unwind(i64) cold noinline nounwind"))
+        e.traps.sites.push(global_row("@__bloody_require_hot_unwind", "@__bloody_require_hot_unwind = internal constant ptr @__bloody_hot_unwind, align $pal\n", true))
+        bodies.push(used_row("@__bloody_require_hot_unwind"))
     }
     let all_ops = move run.ops
     // `emit_function` only reads its strings: the table `scan_unit_ops` interned comes back whole.
@@ -604,7 +604,7 @@ pub fn int_scalar_bits_fit(sc: BirScalar, bits: u64) -> bool {
 /// Attach unique, valid integer/bool `UnitConstRef.static_scalar` values onto `m.consts` /
 /// `m.baked` (leaving floats, strings, non-`Unknown` backings, out-of-width bits, and duplicate
 /// `def`s unbaked). Expects `m.consts` to be the headers pushed by `push_unit_const_headers` for
-/// `consts`. Shared by `blood.prove.check_direct_unit` and `blood.emit.dev_lower_program` so the
+/// `consts`. Shared by `bloody.prove.check_direct_unit` and `bloody.emit.dev_lower_program` so the
 /// verifier and native direct backend consume the exact same immediates instead of a provider global.
 pub fn populate_unit_const_scalars(mut m: BirModule, consts: Vec<UnitConstRef>) {
     if consts.len() == 0u64 || m.consts.len() == 0u64 { return () }

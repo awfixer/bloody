@@ -25,7 +25,7 @@ typedef struct {
 static _Thread_local LayerRequest staged_layer;
 static _Thread_local bool has_staged_layer;
 
-void blood_linux_stage_layer(const LayerRequest *request, uint64_t count) {
+void bloody_linux_stage_layer(const LayerRequest *request, uint64_t count) {
     has_staged_layer = request && count == 1;
     if (has_staged_layer) staged_layer = *request;
 }
@@ -46,7 +46,7 @@ static WaylandRegistry *wayland_registry(const LinuxShell *s) {
 }
 
 #ifdef UI_LINUX_SHELL_UNITY
-uint64_t blood_linux_layer_active(uint64_t handle) {
+uint64_t bloody_linux_layer_active(uint64_t handle) {
     BORROW_SHELL(s, handle);
     if (!s || s->dead || s->kind != UI_SURFACE_WAYLAND) return 0;
     WaylandRegistry *reg = wayland_registry(s);
@@ -1306,10 +1306,10 @@ UI_LINUX_INTERNAL uint64_t fill_wayland_display(const LinuxShell *s, UiDisplayMe
     float w_pt = (float)s->out_w_px[idx] / sc;
     float h_pt = (float)s->out_h_px[idx] / sc;
     memset(out, 0, sizeof(*out));
-    blood_f32x4 fr = { (float)s->out_x[idx], (float)s->out_y[idx], w_pt, h_pt };
+    bloody_f32x4 fr = { (float)s->out_x[idx], (float)s->out_y[idx], w_pt, h_pt };
     out->frame = fr;
     out->visible = fr;
-    out->safe_insets = (blood_f32x4){ 0.0f, 0.0f, 0.0f, 0.0f };
+    out->safe_insets = (bloody_f32x4){ 0.0f, 0.0f, 0.0f, 0.0f };
     out->scale = sc;
     out->flags = UI_DISPLAY_TOP_LEFT_ORIGIN | (idx == 0u ? UI_DISPLAY_IS_PRIMARY : 0u);
     return 1u;

@@ -1,8 +1,8 @@
-/// Decoupled Layer 1 shared runtime builder (`libblood_rt_dev-<digest>.so` + `exports.pack`) for Linux x64.
+/// Decoupled Layer 1 shared runtime builder (`libbloody_rt_dev-<digest>.so` + `exports.pack`) for Linux x64.
 /// Compiles the closed resident `std` runtime bundle once at `-O2` per `(emitter, std_key, target,
 /// compiler_id, linker_id, opt_level, LAYER1_STD_PREFIXES)` and verifies every cached or bundled directory through
 /// pinned `O_NOFOLLOW | O_NONBLOCK` descriptors before use.
-namespace blood.emit;
+namespace bloody.emit;
 
 pub const LAYER1_STD_PREFIXES: [str; 8] = [
     "std.rt.",
@@ -20,13 +20,13 @@ priv const LAYER1_OPT_LEVEL: i32 = 2i32
 priv enum Layer1BuildOutcome {
     Ok(ResolvedLayer1)
     Emit(EmitFault)
-    Fallback(blood.dev.Fallback)
+    Fallback(bloody.dev.Fallback)
 }
 
 pub struct ResolvedLayer1 {
     dir: str
     lib_path: str
-    manifest: blood.dev.Layer1Exports
+    manifest: bloody.dev.Layer1Exports
     from_std_store: bool
     tools: u64 = 0u64
 }
@@ -34,29 +34,29 @@ pub struct ResolvedLayer1 {
 /// Lookup index built from a verified `Layer1Exports` manifest for `dev_x64` partitioning.
 pub struct Layer1Index {
     /// Unprefixed `raw_sym` -> `unit.content` for Layer 1 Bloody function units.
-    units: Map<str, blood.Hash> = Map.new()
+    units: Map<str, bloody.Hash> = Map.new()
     /// Unprefixed `raw_sym` -> `glue_def` (`emit_glue_def_key`) for Layer 1 hoisted glue.
-    glue: Map<str, blood.Hash> = Map.new()
-    /// Directly exported dynamic symbol names (`kind == .Direct`) in `libblood_rt_dev-<digest>.so`.
+    glue: Map<str, bloody.Hash> = Map.new()
+    /// Directly exported dynamic symbol names (`kind == .Direct`) in `libbloody_rt_dev-<digest>.so`.
     direct: Set<str> = Set.new()
-    /// Every unprefixed `raw_sym` resolvable via `dlsym` on `libblood_rt_dev-<digest>.so` (either directly
-    /// or via `@blood_dev_ptr_*`, including non-TLS `RT_SIGS` globals emitted by `layer1_boundary_ir`).
+    /// Every unprefixed `raw_sym` resolvable via `dlsym` on `libbloody_rt_dev-<digest>.so` (either directly
+    /// or via `@bloody_dev_ptr_*`, including non-TLS `RT_SIGS` globals emitted by `layer1_boundary_ir`).
     exposures: Set<str> = Set.new()
 }
 
 /// Whether an `RT_SIGS` row is exposed through a resident provider or Layer 1 boundary.
 /// Types and export helpers are not runtime symbols, TLS globals have no process-wide
-/// address, and `@__blood_rt_init` is declared by the boundary itself.
+/// address, and `@__bloody_rt_init` is declared by the boundary itself.
 priv fn rt_sig_is_exposed(row: compiler.RtSig) -> bool {
     if row.shape is .Type | .Export { return false }
-    if row.sym == "@__blood_rt_init" || row.shape is .Global { storage: .Tls, .. } { return false }
+    if row.sym == "@__bloody_rt_init" || row.shape is .Global { storage: .Tls, .. } { return false }
     true
 }
 
-pub fn layer1_index(manifest: blood.dev.Layer1Exports) -> Layer1Index {
+pub fn layer1_index(manifest: bloody.dev.Layer1Exports) -> Layer1Index {
     let idx = Layer1Index {
-        units: Map.with_capacity<str, blood.Hash>(manifest.symbols.len()),
-        glue: Map.new<str, blood.Hash>(),
+        units: Map.with_capacity<str, bloody.Hash>(manifest.symbols.len()),
+        glue: Map.new<str, bloody.Hash>(),
         direct: Set.new<str>(),
         exposures: Set.with_capacity<str>(manifest.symbols.len() + compiler.RT_SIGS.len()),
     }
@@ -75,11 +75,11 @@ pub fn layer1_index(manifest: blood.dev.Layer1Exports) -> Layer1Index {
 
 /// Whether `idx` exports every bridge hook referenced by `thin_shim_ir`.
 pub fn layer1_has_shim_bridges(idx: Layer1Index, has_arena_release: bool, has_buf_flush: bool) -> bool {
-    for req in ["blood_dev_rt_init", "blood_dev_argc_address", "blood_dev_argv_address", "blood_dev_arena_base_address", "blood_dev_arena_restore"] {
+    for req in ["bloody_dev_rt_init", "bloody_dev_argc_address", "bloody_dev_argv_address", "bloody_dev_arena_base_address", "bloody_dev_arena_restore"] {
         if !idx.direct.contains(req) { return false }
     }
-    if has_arena_release && !idx.direct.contains("blood_dev_arena_release") { return false }
-    if has_buf_flush && !idx.direct.contains("blood_dev_buf_flush") { return false }
+    if has_arena_release && !idx.direct.contains("bloody_dev_arena_release") { return false }
+    if has_buf_flush && !idx.direct.contains("bloody_dev_buf_flush") { return false }
     true
 }
 
@@ -93,19 +93,19 @@ pub fn dev_layer1_cache_dir(objs_dir: str, host_cache: Option<str>, access: Host
 /// Materialize `cache_root` as a private `0700` directory. When `cache_root` is a `layer1`
 /// child beneath a provider directory, initialize the parent via `cache_root` (`0700`) first
 /// so `make_dir_all` never creates the provider root with `0755` under `umask 022`.
-priv fn ensure_layer1_cache_root(cache_root: str) -> str needs { std.os.Libc } fails { blood.dev.Fallback } {
+priv fn ensure_layer1_cache_root(cache_root: str) -> str needs { std.os.Libc } fails { bloody.dev.Fallback } {
     let leaf = emit_trim_slash(cache_root)
     let suffix = "/$LAYER1_CACHE_SUBDIR"
     if leaf.ends_with(suffix) && leaf.len > suffix.len {
         let parent = emit_trim_slash(leaf[0u64..(leaf.len - suffix.len)].clone())
         if parent != "" && parent != "/" {
-            let _ = blood.dev_x64.cache_root(parent)?
+            let _ = bloody.dev_x64.cache_root(parent)?
         }
     }
-    blood.dev_x64.cache_root(leaf)?
+    bloody.dev_x64.cache_root(leaf)?
 }
 
-priv fn resolved_layer1(dir: str, move manifest: blood.dev.Layer1Exports, from_std_store: bool) -> ResolvedLayer1 {
+priv fn resolved_layer1(dir: str, move manifest: bloody.dev.Layer1Exports, from_std_store: bool) -> ResolvedLayer1 {
     let clean = emit_trim_slash(dir)
     let lib_path = "$clean/${manifest.lib_name}"
     ResolvedLayer1 { dir: clean, lib_path, manifest, from_std_store, tools: 0u64 }
@@ -113,8 +113,8 @@ priv fn resolved_layer1(dir: str, move manifest: blood.dev.Layer1Exports, from_s
 
 /// Verify and load a cached or bundled Layer 1 directory. Pass `require_private = false` for
 /// read-only sealed `std-store` trees (`0755`/`0555`) and `true` for user-private `0700` caches.
-pub fn load_verified_layer1(dir: str, want_exports_digest: Option<blood.Hash>, require_private: bool, from_std_store: bool) -> Option<ResolvedLayer1> needs { std.os.Libc } {
-    let manifest = blood.dev_x64.read_verified_layer1_dir(dir, want_exports_digest, require_private) ?? return .None
+pub fn load_verified_layer1(dir: str, want_exports_digest: Option<bloody.Hash>, require_private: bool, from_std_store: bool) -> Option<ResolvedLayer1> needs { std.os.Libc } {
+    let manifest = bloody.dev_x64.read_verified_layer1_dir(dir, want_exports_digest, require_private) ?? return .None
     .Some(resolved_layer1(dir, move manifest, from_std_store))
 }
 
@@ -123,12 +123,12 @@ pub fn load_verified_layer1(dir: str, want_exports_digest: Option<blood.Hash>, r
 /// returned `dir` and `lib_path` are unverified string labels derived from `dir` (not
 /// re-resolved from `dfd`); only `dfd` and `manifest` are verified, so callers must not reopen
 /// those paths without separately verifying them.
-pub fn load_verified_layer1_at(dfd: std.os.DirFd, dir: str, want_exports_digest: Option<blood.Hash>, require_private: bool, from_std_store: bool) -> Option<ResolvedLayer1> needs { std.os.Libc } {
-    let manifest = blood.dev_x64.read_verified_layer1_dir_at(dfd, dir, want_exports_digest, require_private) ?? return .None
+pub fn load_verified_layer1_at(dfd: std.os.DirFd, dir: str, want_exports_digest: Option<bloody.Hash>, require_private: bool, from_std_store: bool) -> Option<ResolvedLayer1> needs { std.os.Libc } {
+    let manifest = bloody.dev_x64.read_verified_layer1_dir_at(dfd, dir, want_exports_digest, require_private) ?? return .None
     .Some(resolved_layer1(dir, move manifest, from_std_store))
 }
 
-priv fn layer1_key(emitter: compiler.UnitEmitterId, std_key: blood_core.ContentDigest, target: str, compiler_id: str, linker_id: str, opt: i32) -> blood.Hash {
+priv fn layer1_key(emitter: compiler.UnitEmitterId, std_key: bloody_core.ContentDigest, target: str, compiler_id: str, linker_id: str, opt: i32) -> bloody.Hash {
     let raw: Vec<u8> = []
     bind.Pack.pack(emitter, mut raw.items)
     bind.Pack.pack(std_key, mut raw.items)
@@ -138,7 +138,7 @@ priv fn layer1_key(emitter: compiler.UnitEmitterId, std_key: blood_core.ContentD
     bind.Pack.pack(opt, mut raw.items)
     let prefixes: Vec<str> = [pfx.clone() for pfx in LAYER1_STD_PREFIXES]
     bind.Pack.pack(prefixes, mut raw.items)
-    blood.digest(blood.dev.LAYER1_KEY_DOMAIN, raw.view_of())
+    bloody.digest(bloody.dev.LAYER1_KEY_DOMAIN, raw.view_of())
 }
 
 /// Owned build recipe and cache paths moved into `layer1_build_locked`.
@@ -146,7 +146,7 @@ priv struct Layer1BuildSpec {
     priv target: compiler.LlvmTarget
     priv root: str
     priv out_dir: str
-    priv key: blood.Hash
+    priv key: bloody.Hash
     priv cc: CcIdentity
     priv workers: u64
     priv pin: DevProviderTool
@@ -158,14 +158,14 @@ priv struct Layer1Compiled {
     priv has_arena_release: bool
     priv has_buf_flush: bool
     priv modules: Vec<str>
-    priv unit_syms: Map<str, blood.Hash>
+    priv unit_syms: Map<str, bloody.Hash>
     priv glue: Vec<ParGlueRef>
     priv bridge_exports: Set<str>
 }
 
 priv struct Layer1Boundary {
     priv ir: str
-    priv symbols: Vec<blood.dev.Layer1Export>
+    priv symbols: Vec<bloody.dev.Layer1Export>
 }
 
 @derive(Copy)
@@ -177,13 +177,13 @@ priv enum Layer1ExportInsert {
 priv struct Layer1ExportAcc {
     priv veneers: Set<str>
     priv exposures: Set<str>
-    priv sym_map: Map<str, blood.dev.Layer1Export>
+    priv sym_map: Map<str, bloody.dev.Layer1Export>
 }
 
 priv fn layer1_add_veneer(
     move raw: str,
-    content: Option<blood.Hash>,
-    glue_def: Option<blood.Hash>,
+    content: Option<bloody.Hash>,
+    glue_def: Option<bloody.Hash>,
     mode: Layer1ExportInsert,
     mut acc: Layer1ExportAcc,
 ) {
@@ -194,8 +194,8 @@ priv fn layer1_add_veneer(
         .KeepExisting => !acc.sym_map.contains(raw)
     }
     if should_insert {
-        let dyn_sym = blood.dev_x64.veneer_name(raw)
-        acc.sym_map.insert(raw.clone(), blood.dev.Layer1Export {
+        let dyn_sym = bloody.dev_x64.veneer_name(raw)
+        acc.sym_map.insert(raw.clone(), bloody.dev.Layer1Export {
             raw_sym: move raw,
             dyn_sym,
             content,
@@ -208,11 +208,11 @@ priv fn layer1_add_veneer(
 /// Resolve Layer 1 bridges, render all runtime and std LLVM modules (omitting `@main`),
 /// and collect the function-unit and hoisted-glue inventories needed for the boundary IR.
 priv fn layer1_compile_modules(
-    move prog: blood.query.ClosedBundle,
+    move prog: bloody.query.ClosedBundle,
     spec: Layer1BuildSpec,
     cc_path: str,
     emitter: compiler.UnitEmitterId,
-) -> Layer1Compiled needs { std.os.Libc } fails { EmitFault, blood.dev.Fallback } {
+) -> Layer1Compiled needs { std.os.Libc } fails { EmitFault, bloody.dev.Fallback } {
     prog.rt_mode = .Resident
     prog.entry_abi = .Library
     let triple = prog.target.clone()
@@ -221,19 +221,19 @@ priv fn layer1_compile_modules(
     let blame_ir = compiler.unit_library_metadata(triple, spec.target, blames, false)
     let arena_release_sym = emit_rt_sym(prog, labels, "std.rt.arena_release")?
     let bridge_list = dev_solve_bridges(prog, prog.rt_by_name)?
-    let bridges = try { blood.dev.dev_helper_bridges(bridge_list)? } catch {
-        e => fail blood.dev.Fallback { reason: blood.dev.fault_text(e) }
+    let bridges = try { bloody.dev.dev_helper_bridges(bridge_list)? } catch {
+        e => fail bloody.dev.Fallback { reason: bloody.dev.fault_text(e) }
     }
-    let has_arena_release = arena_release_sym is .Some && bridges.exports.contains("blood_dev_arena_release")
-    let has_buf_flush = prog.rt_by_name.contains("std.rt.buf_flush") && bridges.exports.contains("blood_dev_buf_flush")
-    let obj_root = blood.dev_x64.cache_root("${spec.root}/objects")?
+    let has_arena_release = arena_release_sym is .Some && bridges.exports.contains("bloody_dev_arena_release")
+    let has_buf_flush = prog.rt_by_name.contains("std.rt.buf_flush") && bridges.exports.contains("bloody_dev_buf_flush")
+    let obj_root = bloody.dev_x64.cache_root("${spec.root}/objects")?
     let (_, inp, _, _) = emit_build_direct_input(move prog, .Dev, cc_path, spec.cc, obj_root, emitter, spec.workers, .None)?
     let pending = inp.pending ?? fail EmitFault.BodyGap { item: "layer1", reason: "missing runtime input" }
     let ctx = emit_direct_worker_ctx_take(mut inp.table)?
     selection_full_export_cones(mut inp.fn_units)
 
-    let all_optimized = Set.with_capacity<blood.link.UnitId>(inp.fn_units.len())
-    let unit_syms = Map.with_capacity<str, blood.Hash>(inp.fn_units.len())
+    let all_optimized = Set.with_capacity<bloody.link.UnitId>(inp.fn_units.len())
+    let unit_syms = Map.with_capacity<str, bloody.Hash>(inp.fn_units.len())
     for u in inp.fn_units.values_view() {
         let _ = all_optimized.insert(u.id)
         let sym = emit_unit_syms(u.id, ctx.env.label_by_id)?.fn_sym
@@ -251,12 +251,12 @@ priv fn layer1_compile_modules(
 
     let rt = pending.rt
     rt.mode = .Resident
-    rt.arena_capacity_bytes = blood.link.ARENA_CAPACITY_BYTES
+    rt.arena_capacity_bytes = bloody.link.ARENA_CAPACITY_BYTES
     rt.arena_release_sym = arena_release_sym
     let runtime_ir = try { compiler.dev_program_rt_ir(rt)? } catch {
-        compiler.BodyGap { reason } => fail blood.dev.Fallback { reason }
+        compiler.BodyGap { reason } => fail bloody.dev.Fallback { reason }
     }
-    let start_ir = blood.dev_x64.layer1_start_ir(triple, has_arena_release, has_buf_flush)?
+    let start_ir = bloody.dev_x64.layer1_start_ir(triple, has_arena_release, has_buf_flush)?
     modules.push(runtime_ir)
     modules.push(bridges.ir)
     modules.push(start_ir)
@@ -275,14 +275,14 @@ priv fn layer1_compile_modules(
 /// Assemble the sorted Layer 1 boundary IR and manifest symbol table from runtime signatures,
 /// compiled std units, hoisted glue, and direct bridge exports.
 priv fn layer1_build_boundary(
-    unit_syms: Map<str, blood.Hash>,
+    unit_syms: Map<str, bloody.Hash>,
     glue: Vec<ParGlueRef>,
     bridge_exports: Set<str>,
-) -> Layer1Boundary fails { blood.dev.Fallback } {
+) -> Layer1Boundary fails { bloody.dev.Fallback } {
     let acc = Layer1ExportAcc {
         veneers: Set.new<str>(),
         exposures: Set.new<str>(),
-        sym_map: Map.new<str, blood.dev.Layer1Export>(),
+        sym_map: Map.new<str, bloody.dev.Layer1Export>(),
     }
     for row in compiler.RT_SIGS {
         if !rt_sig_is_exposed(row) { continue }
@@ -293,7 +293,7 @@ priv fn layer1_build_boundary(
             let _ = acc.exposures.insert(move raw)
         }
     }
-    layer1_add_veneer("__blood_dev_check", .None, .None, .Replace, mut acc)
+    layer1_add_veneer("__bloody_dev_check", .None, .None, .Replace, mut acc)
     for raw in move compiler.sorted_text(unit_syms.keys_view()) {
         let .Some(content) = unit_syms.get_cloned(raw) else { continue }
         layer1_add_veneer(move raw, .Some(content), .None, .Replace, mut acc)
@@ -304,25 +304,25 @@ priv fn layer1_build_boundary(
     }
     for bname in move compiler.sorted_text(bridge_exports.items_view()) {
         if !acc.sym_map.contains(bname) {
-            acc.sym_map.insert(bname.clone(), blood.dev.Layer1Export {
+            acc.sym_map.insert(bname.clone(), bloody.dev.Layer1Export {
                 raw_sym: bname.clone(),
                 dyn_sym: move bname,
                 kind: .Direct,
             })
         }
     }
-    acc.sym_map.insert("blood_dev_start_main", blood.dev.Layer1Export {
-        raw_sym: "blood_dev_start_main",
-        dyn_sym: "blood_dev_start_main",
+    acc.sym_map.insert("bloody_dev_start_main", bloody.dev.Layer1Export {
+        raw_sym: "bloody_dev_start_main",
+        dyn_sym: "bloody_dev_start_main",
         kind: .Direct,
     })
 
-    let ir = blood.dev_x64.layer1_boundary_ir(
+    let ir = bloody.dev_x64.layer1_boundary_ir(
         compiler.sorted_text(acc.veneers.items_view()),
         compiler.sorted_text(acc.exposures.items_view()),
     )?
     let sym_keys = compiler.sorted_text(acc.sym_map.keys_view())
-    let symbols: Vec<blood.dev.Layer1Export> = Vec.with_capacity(sym_keys.len())
+    let symbols: Vec<bloody.dev.Layer1Export> = Vec.with_capacity(sym_keys.len())
     for k in sym_keys {
         if acc.sym_map.remove(k) is .Some(row) { symbols.push(row) }
     }
@@ -337,39 +337,39 @@ priv fn layer1_provision_and_publish(
     cc_path: str,
     emitter: compiler.UnitEmitterId,
     move modules: Vec<str>,
-    move draft: blood.dev.Layer1Exports,
-) -> ResolvedLayer1 needs { std.os.Libc, std.sys.Fs } fails { blood.dev.Fallback } {
+    move draft: bloody.dev.Layer1Exports,
+) -> ResolvedLayer1 needs { std.os.Libc, std.sys.Fs } fails { bloody.dev.Fallback } {
     let prov = x64_provision_modules_at_pinned(
         obj_root,
-        X64ProvisionPayload { modules: move modules, toolchain: spec.cc.version.clone(), dependencies: blood.codec.pack(emitter) },
+        X64ProvisionPayload { modules: move modules, toolchain: spec.cc.version.clone(), dependencies: bloody.codec.pack(emitter) },
         cc_path, [], spec.cc,
         X64ProvisionOpts { workers: spec.workers, opt: LAYER1_OPT_LEVEL, layer1_link: true },
         .Some(spec.pin.clone()),
     )?
     x64_verify_provider_tool(cc_path, draft.target, [], spec.pin, "provider toolchain changed during build")?
-    let published_dir = blood.dev_x64.cache_root(spec.out_dir)?
+    let published_dir = bloody.dev_x64.cache_root(spec.out_dir)?
     let so_src = "$obj_root/${prov.provider.hex()}.so"
-    let manifest = blood.dev_x64.publish_layer1_dir(published_dir, so_src, move draft)?
+    let manifest = bloody.dev_x64.publish_layer1_dir(published_dir, so_src, move draft)?
     let lib_path = "$published_dir/${manifest.lib_name}"
     ResolvedLayer1 { dir: published_dir, lib_path, manifest, from_std_store: false, tools: prov.tools }
 }
 
 priv fn layer1_build_locked(
-    move prog: blood.query.ClosedBundle,
+    move prog: bloody.query.ClosedBundle,
     move spec: Layer1BuildSpec,
     cc_path: str,
     emitter: compiler.UnitEmitterId,
-) -> ResolvedLayer1 needs { std.os.Libc, std.sys.Fs } fails { EmitFault, blood.dev.Fallback } {
+) -> ResolvedLayer1 needs { std.os.Libc, std.sys.Fs } fails { EmitFault, bloody.dev.Fallback } {
     if spec.workers == 0u64 { spec.workers = 1u64 }
     let compiled = layer1_compile_modules(move prog, spec, cc_path, emitter)?
     let boundary = layer1_build_boundary(compiled.unit_syms, compiled.glue, compiled.bridge_exports)?
     compiled.modules.push(move boundary.ir)
-    let draft = blood.dev.Layer1Exports {
+    let draft = bloody.dev.Layer1Exports {
         format_version: 1u8,
         key: spec.key,
         target: move compiled.triple,
         lib_name: "",
-        lib_digest: blood.zero_hash(),
+        lib_digest: bloody.zero_hash(),
         has_arena_release: compiled.has_arena_release,
         has_buf_flush: compiled.has_buf_flush,
         symbols: move boundary.symbols,
@@ -377,15 +377,15 @@ priv fn layer1_build_locked(
     layer1_provision_and_publish(spec, compiled.obj_root, cc_path, emitter, move compiled.modules, move draft)?
 }
 
-priv fn layer1_host_key(std_key: blood_core.ContentDigest, cc_path: str, triple: str, emitter: compiler.UnitEmitterId) -> (compiler.LlvmTarget, CcIdentity, blood.Hash, DevProviderTool) needs { std.os.Libc } fails { EmitFault, blood.dev.Fallback } {
+priv fn layer1_host_key(std_key: bloody_core.ContentDigest, cc_path: str, triple: str, emitter: compiler.UnitEmitterId) -> (compiler.LlvmTarget, CcIdentity, bloody.Hash, DevProviderTool) needs { std.os.Libc } fails { EmitFault, bloody.dev.Fallback } {
     let target = compiler.target_from_triple(triple) ?? fail EmitFault.InvalidTarget { target: triple.clone() }
-    if !(target is .X86_64Linux) { fail blood.dev.Fallback { reason: "layer 1 requires x86_64 Linux target" } }
+    if !(target is .X86_64Linux) { fail bloody.dev.Fallback { reason: "layer 1 requires x86_64 Linux target" } }
     let pin = dev_capture_provider_tool_for(true, cc_path, triple, [])
-        ?? fail blood.dev.Fallback { reason: "cannot pin x64 layer 1 toolchain" }
+        ?? fail bloody.dev.Fallback { reason: "cannot pin x64 layer 1 toolchain" }
     let cc = dev_provider_cc(cc_path, triple)?
     let (_, _, compiler_id, _) = x64_provider_compiler_at(cc, LAYER1_OPT_LEVEL)
     let (_, lld_tag, lld_path) = x64_lld_choice(cc_path, [])
-    let linker_id = x64_linker_id(cc_path, lld_tag, lld_path) ?? fail blood.dev.Fallback { reason: "cannot identify x64 layer 1 linker" }
+    let linker_id = x64_linker_id(cc_path, lld_tag, lld_path) ?? fail bloody.dev.Fallback { reason: "cannot identify x64 layer 1 linker" }
     x64_verify_provider_tool(cc_path, triple, [], pin, "provider toolchain changed during recipe probe")?
     let key = layer1_key(emitter, std_key, triple, compiler_id, linker_id, LAYER1_OPT_LEVEL)
     (target, cc, key, pin)
@@ -395,11 +395,11 @@ priv fn layer1_host_key(std_key: blood_core.ContentDigest, cc_path: str, triple:
 /// and confirm the pinned toolchain still matches before accepting the hit.
 priv fn layer1_load_verified_cached(
     out_dir: str,
-    key: blood.Hash,
+    key: bloody.Hash,
     target: str,
     cc_path: str,
     pin: DevProviderTool,
-) -> Option<ResolvedLayer1> needs { std.os.Libc } fails { blood.dev.Fallback } {
+) -> Option<ResolvedLayer1> needs { std.os.Libc } fails { bloody.dev.Fallback } {
     let .Some(hit) = load_verified_layer1(out_dir, .None, true, false) else { return .None }
     if hit.manifest.key != key || hit.manifest.target != target { return .None }
     x64_verify_provider_tool(cc_path, target, [], pin, "provider toolchain changed")?
@@ -408,7 +408,7 @@ priv fn layer1_load_verified_cached(
 
 /// Probe `cache_root` for an already-verified private `0700` Layer 1 entry matching `std_key`
 /// without creating any directory or invoking a build.
-pub fn probe_dev_layer1_x64(std_key: blood_core.ContentDigest, cache_root: str, cc_path: str, target: str, emitter: compiler.UnitEmitterId) -> Option<ResolvedLayer1> needs { std.os.Libc } {
+pub fn probe_dev_layer1_x64(std_key: bloody_core.ContentDigest, cache_root: str, cc_path: str, target: str, emitter: compiler.UnitEmitterId) -> Option<ResolvedLayer1> needs { std.os.Libc } {
     if cache_root == "" { return .None }
     let (_, _, key, pin) = (try layer1_host_key(std_key, cc_path, target, emitter)).ok() ?? return .None
     let clean = emit_trim_slash(cache_root)
@@ -416,23 +416,23 @@ pub fn probe_dev_layer1_x64(std_key: blood_core.ContentDigest, cache_root: str, 
     (try layer1_load_verified_cached(out_dir, key, target, cc_path, pin)).ok() ?? .None
 }
 
-/// Build or reuse the cached Linux x64 Layer 1 runtime (`libblood_rt_dev-<digest>.so` + `exports.pack`)
+/// Build or reuse the cached Linux x64 Layer 1 runtime (`libbloody_rt_dev-<digest>.so` + `exports.pack`)
 /// under `cache_root`. Returns immediately with `tools == 0` when a verified entry already exists.
 pub fn ensure_dev_layer1_x64(
-    move prog: blood.query.ClosedBundle,
-    std_key: blood_core.ContentDigest,
+    move prog: bloody.query.ClosedBundle,
+    std_key: bloody_core.ContentDigest,
     cache_root: str,
     cc_path: str,
     emitter: compiler.UnitEmitterId,
     workers: u64,
-) -> ResolvedLayer1 needs { std.os.Libc, std.sys.Fs } fails { EmitFault, blood.dev.Fallback } {
+) -> ResolvedLayer1 needs { std.os.Libc, std.sys.Fs } fails { EmitFault, bloody.dev.Fallback } {
     let (target, cc, key, pin) = layer1_host_key(std_key, cc_path, prog.target, emitter)?
     let root = ensure_layer1_cache_root(cache_root)?
     let out_dir = "$root/${key.hex()}"
     if layer1_load_verified_cached(out_dir, key, prog.target, cc_path, pin)? is .Some(hit) {
         return hit
     }
-    let lock = blood.dev_x64.lock_provider(root)?
+    let lock = bloody.dev_x64.lock_provider(root)?
     let outcome: Layer1BuildOutcome = try {
         x64_verify_provider_tool(cc_path, prog.target, [], pin, "provider toolchain changed")?
         match layer1_load_verified_cached(out_dir, key, prog.target, cc_path, pin)? {
@@ -451,13 +451,13 @@ pub fn ensure_dev_layer1_x64(
             }
         }
     } catch {
-        blood.dev.Fallback { reason } => .Fallback(blood.dev.Fallback { reason })
+        bloody.dev.Fallback { reason } => .Fallback(bloody.dev.Fallback { reason })
         err => .Emit(err)
     }
-    let closed = blood.dev_x64.close_provider_lock(move lock)
+    let closed = bloody.dev_x64.close_provider_lock(move lock)
     match move outcome {
         .Ok(resolved) => {
-            if !closed { fail blood.dev.Fallback { reason: "close layer 1 cache lock" } }
+            if !closed { fail bloody.dev.Fallback { reason: "close layer 1 cache lock" } }
             resolved
         }
         .Fallback(err) => fail err

@@ -5,7 +5,7 @@ against system `libsqlite3` in three configurations: `sq_stock` (default pragmas
 (64 MiB cache, `temp_store=MEMORY`, `synchronous=NORMAL` for writers, `mmap_size=0`), and
 `sq_mmap` (`sq_tuned` with `mmap_size=268435456`).
 
-Zero Python. Requires a Bloody compiler (or a prebuilt `libbsqlite.so` and `blood_sqlite.h`),
+Zero Python. Requires a Bloody compiler (or a prebuilt `libbsqlite.so` and `bloody_sqlite.h`),
 a C11 compiler, `libsqlite3` development headers, `awk`, and `jq`.
 
 ## Build and run
@@ -14,7 +14,7 @@ a C11 compiler, `libsqlite3` development headers, `awk`, and `jq`.
 # Build libbsqlite.so and the C11 worker/driver binaries into bench/bsqlite/out/
 sh bench/bsqlite/build.sh
 
-# Reuse a prebuilt libbsqlite.so (expects blood_sqlite.h beside it or via --header)
+# Reuse a prebuilt libbsqlite.so (expects bloody_sqlite.h beside it or via --header)
 sh bench/bsqlite/build.sh --bsqlite-so path/to/libbsqlite.so
 
 # Run 3 rounds (default) with SQLite FULLMUTEX and write bench/bsqlite/out/bsqlite.json
@@ -85,16 +85,16 @@ non-empty results and calibration-independent checksums, while cross-engine dige
 `pkg/bsqlite/`, and `bench/bsqlite/native/`) to reuse both `ws/` and `db/` across repeated runs.
 `profile` passes `--release` by default unless `--release`, `--prove`, `--profdata`, or `--static`
 is supplied (`build` likewise omits `--release` when `--dev` is supplied). Bare `--save`/`--compare`
-tags live under `STAGE_DIR/ws/.blood/` (so pass `STAGE_DIR` to persist tags); pass absolute paths
+tags live under `STAGE_DIR/ws/.bdc/` (so pass `STAGE_DIR` to persist tags); pass absolute paths
 inside `--against CMD` or `--pgo` options.
 
 ```sh
 # Type-check and run the native -O3 benchmark suite
-BLOOD_STD_STORE=0 sh bench/bsqlite/native/run.sh check
-BLOOD_STD_STORE=0 sh bench/bsqlite/native/run.sh bench
+BDC_STD_STORE=0 sh bench/bsqlite/native/run.sh check
+BDC_STD_STORE=0 sh bench/bsqlite/native/run.sh bench
 
 # Profile allocation sites or CPU stacks via bsqlite_bench.main
 # CLI: [all|<name>|--list] [iters]  (or env BSQLITE_BENCH / BSQLITE_BENCH_ITERS; default: all 10)
-BLOOD_STD_STORE=0 sh bench/bsqlite/native/run.sh profile --alloc -- win_sliding_sum_100 50
-BLOOD_STD_STORE=0 sh bench/bsqlite/native/run.sh profile --sample -- win_sliding_sum_100 200
+BDC_STD_STORE=0 sh bench/bsqlite/native/run.sh profile --alloc -- win_sliding_sum_100 50
+BDC_STD_STORE=0 sh bench/bsqlite/native/run.sh profile --sample -- win_sliding_sum_100 200
 ```

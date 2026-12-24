@@ -1,9 +1,9 @@
 /// Direct dynamic Linux x86-64 PIE (`ET_DYN`) publisher against a verified Layer 1
-/// runtime shared library (`libblood_rt_dev-<digest>.so`). Emits the executable
+/// runtime shared library (`libbloody_rt_dev-<digest>.so`). Emits the executable
 /// directly in memory using `pkg/binfmt` and the already-lowered `DevUnit`s and
 /// `StandaloneConst` blobs, without spawning Clang, LLVM, an external linker, or
 /// the resident worker.
-namespace blood.dev_x64;
+namespace bloody.dev_x64;
 
 const DYN_PAGE_SIZE: u64 = STANDALONE_PAGE_SIZE
 const DYN_PHDR_BYTES: u64 = 56u64
@@ -44,8 +44,8 @@ const DF_1_PIE: u64 = 0x0800_0000u64
 const R_X86_64_GLOB_DAT: u64 = 6u64
 const R_X86_64_RELATIVE: u64 = 8u64
 
-const START_MAIN_SYMBOL: str = "blood_dev_start_main"
-const DYNAMIC_PROVIDER_DOMAIN: str = "blood.x64.dynamic.v1"
+const START_MAIN_SYMBOL: str = "bloody_dev_start_main"
+const DYNAMIC_PROVIDER_DOMAIN: str = "bloody.x64.dynamic.v1"
 const DYN_RUNPATH_ORIGIN: str = "$$ORIGIN"
 
 /// Typed `DT_RUNPATH` entry for [[dynamic_elf]]. Only `Origin` emits the literal
@@ -60,7 +60,7 @@ pub enum DynRunpath {
 
 /// Target metadata and verified Layer 1 export table for [[dynamic_elf]].
 pub struct DynamicElfSpec {
-    /// Single-leaf `DT_NEEDED` filename (e.g. `libblood_rt_dev-<digest>.so`).
+    /// Single-leaf `DT_NEEDED` filename (e.g. `libbloody_rt_dev-<digest>.so`).
     needed: str
     /// Typed `DT_RUNPATH` entry (`Origin` emits `"$ORIGIN"`; `Dir` emits a validated absolute dir).
     rpath: DynRunpath
@@ -68,7 +68,7 @@ pub struct DynamicElfSpec {
     interp: str
     /// Entry function slot index in `units`.
     entry_slot: u32
-    /// Whether `units[entry_slot]` returns `u8` (passed as `ret_u8` to `blood_dev_start_main`).
+    /// Whether `units[entry_slot]` returns `u8` (passed as `ret_u8` to `bloody_dev_start_main`).
     ret_u8: bool
     /// Map from unprefixed runtime `raw_sym` to exported DSO `dyn_sym`.
     exports: Map<str, str>
@@ -84,9 +84,9 @@ priv enum DynGotTarget {
 /// Deterministic provider identity for a direct dynamic PIE bound to a verified
 /// Layer 1 `(lib_digest, exports_digest)` pair (distinct from `standalone_provider()`
 /// and any `FILE_DOMAIN` shim `.so` hash).
-pub fn dynamic_provider(lib_digest: blood.Hash, exports_digest: blood.Hash) -> blood.Hash {
-    let raw = blood.dev.encode((lib_digest, exports_digest))
-    blood.digest(DYNAMIC_PROVIDER_DOMAIN, raw.view_of())
+pub fn dynamic_provider(lib_digest: bloody.Hash, exports_digest: bloody.Hash) -> bloody.Hash {
+    let raw = bloody.dev.encode((lib_digest, exports_digest))
+    bloody.digest(DYNAMIC_PROVIDER_DOMAIN, raw.view_of())
 }
 
 /// Canonical `PT_INTERP` path for a supported Linux x86-64 target triple.
@@ -107,14 +107,14 @@ pub fn host_dynamic_interp(target: str) -> Option<str> needs { std.os.Libc } {
 
 priv struct DynSpecInfo { priv runpath_str: str, priv start_main_sym: str }
 
-priv fn dyn_validate_spec(units: Vec<blood.dev.DevUnit>, spec: DynamicElfSpec) -> DynSpecInfo fails { blood.dev.Fallback } {
+priv fn dyn_validate_spec(units: Vec<bloody.dev.DevUnit>, spec: DynamicElfSpec) -> DynSpecInfo fails { bloody.dev.Fallback } {
     if !dyn_cstr_ok(spec.needed) || spec.needed.contains("/") || spec.needed == "." || spec.needed == ".." {
         fail decline("dynamic x64: invalid DT_NEEDED library name")
     }
     let runpath_str = match spec.rpath {
         .Origin => DYN_RUNPATH_ORIGIN.clone()
         .Dir(raw_dir) => {
-            let clean_rpath = blood.dev.strip_trailing_slashes(raw_dir)
+            let clean_rpath = bloody.dev.strip_trailing_slashes(raw_dir)
             if !layer1_dir_linkable(clean_rpath) {
                 fail decline("dynamic x64: invalid DT_RUNPATH directory")
             }
@@ -140,7 +140,7 @@ priv struct DynConstPlan {
     priv const_is_relro: Vec<bool>, priv max_ro_align: u64, priv max_relro_align: u64, priv const_relro_rela_count: u64
 }
 
-priv fn dyn_plan_consts(units: Vec<blood.dev.DevUnit>, consts: Vec<StandaloneConst>, spec: DynamicElfSpec) -> DynConstPlan fails { blood.dev.Fallback } {
+priv fn dyn_plan_consts(units: Vec<bloody.dev.DevUnit>, consts: Vec<StandaloneConst>, spec: DynamicElfSpec) -> DynConstPlan fails { bloody.dev.Fallback } {
     let n = units.len()
     // Pass 1a: index constants in deterministic sorted name order.
     let (ordered, const_index) = index_sorted_consts(
@@ -221,7 +221,7 @@ priv struct DynUnitPlan {
     priv unit_relro_rela_count: u64, priv max_relro_align: u64
 }
 
-priv fn dyn_plan_units(units: Vec<blood.dev.DevUnit>, spec: DynamicElfSpec, info: DynSpecInfo, cplan: DynConstPlan) -> DynUnitPlan fails { blood.dev.Fallback } {
+priv fn dyn_plan_units(units: Vec<bloody.dev.DevUnit>, spec: DynamicElfSpec, info: DynSpecInfo, cplan: DynConstPlan) -> DynUnitPlan fails { bloody.dev.Fallback } {
     let n = units.len()
     let max_relro_align: u64 = cplan.max_relro_align
     // Pass 1c: validate units and collect referenced functions, consts, dynamic symbols, and stubs.
@@ -315,7 +315,7 @@ priv struct DynTables {
     priv hash_size: u64, priv hash_buf: binfmt.ByteSink, priv dynsym_size: u64, priv dynsym_buf: binfmt.ByteSink, priv rela_size: u64
 }
 
-priv fn dyn_build_tables(spec: DynamicElfSpec, info: DynSpecInfo, plan: DynPlan) -> DynTables fails { blood.dev.Fallback } {
+priv fn dyn_build_tables(spec: DynamicElfSpec, info: DynSpecInfo, plan: DynPlan) -> DynTables fails { bloody.dev.Fallback } {
     // Build deterministic `.dynsym`, `.dynstr`, `.hash`, `.got`, and call stub tables.
     let sorted_dyn_syms = compiler.sorted_text(plan.unit_plan.dyn_sym_set.items_view())
     let dyn_sym_index = Map.with_capacity<str, u64>(sorted_dyn_syms.len())
@@ -329,7 +329,7 @@ priv fn dyn_build_tables(spec: DynamicElfSpec, info: DynSpecInfo, plan: DynPlan)
     }
 
     // Deterministic `.got` ordering: all RELATIVE slots (Functions, then Consts) first,
-    // then all GLOB_DAT slots (in sorted `.dynsym` order, so `blood_dev_start_main` is included).
+    // then all GLOB_DAT slots (in sorted `.dynsym` order, so `bloody_dev_start_main` is included).
     let sorted_got_fns: Vec<u64> = Vec.with_capacity(plan.unit_plan.got_fns.len())
     for ti in plan.unit_plan.got_fns.items_view() { sorted_got_fns.push(ti) }
     sorted_got_fns.sort()
@@ -438,7 +438,7 @@ priv struct DynLayout {
     priv rw_end: u64, priv rw_seg_size: u64, priv max_ro_align: u64, priv max_relro_align: u64
 }
 
-priv fn dyn_layout(units: Vec<blood.dev.DevUnit>, consts: Vec<StandaloneConst>, plan: DynPlan, tables: DynTables) -> DynLayout fails { blood.dev.Fallback } {
+priv fn dyn_layout(units: Vec<bloody.dev.DevUnit>, consts: Vec<StandaloneConst>, plan: DynPlan, tables: DynTables) -> DynLayout fails { bloody.dev.Fallback } {
     let n = units.len()
     let max_ro_align = plan.const_plan.max_ro_align
     let max_relro_align = plan.unit_plan.max_relro_align
@@ -554,7 +554,7 @@ priv fn dyn_layout(units: Vec<blood.dev.DevUnit>, consts: Vec<StandaloneConst>, 
     }
 }
 
-priv fn dyn_populate_sections(units: Vec<blood.dev.DevUnit>, consts: Vec<StandaloneConst>, spec: DynamicElfSpec, plan: DynPlan, tables: DynTables, layout: DynLayout) -> (std.bytes.Bytes, std.bytes.Bytes, std.bytes.Bytes) fails { blood.dev.Fallback } {
+priv fn dyn_populate_sections(units: Vec<bloody.dev.DevUnit>, consts: Vec<StandaloneConst>, spec: DynamicElfSpec, plan: DynPlan, tables: DynTables, layout: DynLayout) -> (std.bytes.Bytes, std.bytes.Bytes, std.bytes.Bytes) fails { bloody.dev.Fallback } {
     let n = units.len()
     // Pass 3: populate `.rodata`, `.data.rel.ro`, `.text`, and collect `.rela.dyn` entries.
     let ro_buf = std.bytes.Bytes.with_capacity(layout.ro_size)
@@ -601,7 +601,7 @@ priv fn dyn_populate_sections(units: Vec<blood.dev.DevUnit>, consts: Vec<Standal
     (ro_buf, relro_buf, text_buf)
 }
 
-priv fn dyn_got_relas(tables: DynTables, layout: DynLayout) -> (Vec<DynRela>, Vec<DynRela>) fails { blood.dev.Fallback } {
+priv fn dyn_got_relas(tables: DynTables, layout: DynLayout) -> (Vec<DynRela>, Vec<DynRela>) fails { bloody.dev.Fallback } {
     let rel_relas: Vec<DynRela> = Vec.with_capacity(tables.relative_count)
     let glob_relas: Vec<DynRela> = Vec.with_capacity(tables.glob_dat_count)
     for g in 0u64..tables.got_targets.len() {
@@ -637,7 +637,7 @@ priv fn dyn_got_relas(tables: DynTables, layout: DynLayout) -> (Vec<DynRela>, Ve
 }
 
 priv fn dyn_apply_unit_relocations(
-    units: Vec<blood.dev.DevUnit>,
+    units: Vec<bloody.dev.DevUnit>,
     spec: DynamicElfSpec,
     plan: DynPlan,
     tables: DynTables,
@@ -646,7 +646,7 @@ priv fn dyn_apply_unit_relocations(
     mut relro_buf: std.bytes.Bytes,
     mut text_buf: std.bytes.Bytes,
     mut rel_relas: Vec<DynRela>,
-) fails { blood.dev.Fallback } {
+) fails { bloody.dev.Fallback } {
     let n = units.len()
     let export_vals = spec.exports.values_view()
     let occupied = Set.new<u64>()
@@ -723,7 +723,7 @@ priv fn dyn_apply_unit_relocations(
     }
 }
 
-priv fn dyn_apply_const_relocations(consts: Vec<StandaloneConst>, plan: DynPlan, layout: DynLayout, mut relro_buf: std.bytes.Bytes, mut rel_relas: Vec<DynRela>) fails { blood.dev.Fallback } {
+priv fn dyn_apply_const_relocations(consts: Vec<StandaloneConst>, plan: DynPlan, layout: DynLayout, mut relro_buf: std.bytes.Bytes, mut rel_relas: Vec<DynRela>) fails { bloody.dev.Fallback } {
     for ci in 0u64..plan.const_plan.ordered.len() {
         let c = consts[plan.const_plan.ordered[ci]]
         let seg_off = layout.const_offs[ci]
@@ -750,7 +750,7 @@ priv fn dyn_apply_const_relocations(consts: Vec<StandaloneConst>, plan: DynPlan,
 }
 
 priv fn dyn_apply_relocations(
-    units: Vec<blood.dev.DevUnit>,
+    units: Vec<bloody.dev.DevUnit>,
     consts: Vec<StandaloneConst>,
     spec: DynamicElfSpec,
     plan: DynPlan,
@@ -759,7 +759,7 @@ priv fn dyn_apply_relocations(
     mut ro_buf: std.bytes.Bytes,
     mut relro_buf: std.bytes.Bytes,
     mut text_buf: std.bytes.Bytes,
-) -> binfmt.ByteSink fails { blood.dev.Fallback } {
+) -> binfmt.ByteSink fails { bloody.dev.Fallback } {
     let (rel_relas, glob_relas) = dyn_got_relas(tables, layout)?
     dyn_apply_unit_relocations(units, spec, plan, tables, layout, mut ro_buf, mut relro_buf, mut text_buf, mut rel_relas)?
     dyn_apply_const_relocations(consts, plan, layout, mut relro_buf, mut rel_relas)?
@@ -772,7 +772,7 @@ priv fn dyn_apply_relocations(
     rela_buf
 }
 
-priv fn dyn_encode_image(tables: DynTables, layout: DynLayout, ro_buf: std.bytes.Bytes, relro_buf: std.bytes.Bytes, text_buf: std.bytes.Bytes, rela_buf: binfmt.ByteSink) -> Vec<u8> fails { blood.dev.Fallback } {
+priv fn dyn_encode_image(tables: DynTables, layout: DynLayout, ro_buf: std.bytes.Bytes, relro_buf: std.bytes.Bytes, text_buf: std.bytes.Bytes, rela_buf: binfmt.ByteSink) -> Vec<u8> fails { bloody.dev.Fallback } {
     // Encode `.dynamic`.
     let dyn_buf = binfmt.ByteSink.with_capacity(layout.dyn_size)
     dyn_push_dyn(mut dyn_buf, binfmt.DT_NEEDED, tables.needed_str_off)
@@ -869,12 +869,12 @@ priv fn dyn_encode_image(tables: DynTables, layout: DynLayout, ro_buf: std.bytes
 
 /// Encode `units` and `consts` as a deterministic, W^X, Full-RELRO, zero-`TEXTREL`
 /// Linux x86-64 PIE (`ET_DYN`) executable entering `units[spec.entry_slot]` via
-/// `blood_dev_start_main` in `spec.needed`.
+/// `bloody_dev_start_main` in `spec.needed`.
 pub fn dynamic_elf(
-    units: Vec<blood.dev.DevUnit>,
+    units: Vec<bloody.dev.DevUnit>,
     consts: Vec<StandaloneConst>,
     spec: DynamicElfSpec,
-) -> Vec<u8> fails { blood.dev.Fallback } {
+) -> Vec<u8> fails { bloody.dev.Fallback } {
     let info = dyn_validate_spec(units, spec)?
     let cplan = dyn_plan_consts(units, consts, spec)?
     let uplan = dyn_plan_units(units, spec, info, cplan)?

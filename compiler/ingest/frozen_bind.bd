@@ -2,9 +2,9 @@
 /// caller's `SourceUnit`s, the R1 `NameIndex`, `DotIndex` and `own_lins` in place. M1 parses each
 /// file once and hands its `Surface` to M2, which binds and frees it (zero per-file projection
 /// copies, zero `open_draft` waves).
-namespace blood.ingest;
+namespace bloody.ingest;
 
-/// Classification of a bound definition for staging without decoding `blood.Def`.
+/// Classification of a bound definition for staging without decoding `bloody.Def`.
 @derive(Copy)
 pub enum BoundKind { Plain, TraitOrService, DeriveStub }
 
@@ -18,7 +18,7 @@ pub struct M1DeclRow {
     /// The canonical public impl slot survives a change in marker spelling.
     /// Named items, private impls and derive claims bind by name instead.
     impl_slot: Option<Lineage> = .None
-    span: blood.TextSpan
+    span: bloody.TextSpan
     /// A synthetic marker stays an Item, never a written impl slot.
     claim: Option<ClaimHead> = .None
     /// Trait lexical namespace and parsed `@deriver` `outputs`, `forward_derives`, and
@@ -73,15 +73,15 @@ pub struct ParBoundItem {
     display_name: str
     store_name: str
     lineage: Lineage
-    text_key: blood.Hash
+    text_key: bloody.Hash
     text_payload: Vec<u8>
-    smap_key: blood.Hash
+    smap_key: bloody.Hash
     smap_payload: Vec<u8>
     anchor: Option<ItemAnchor> = Option<ItemAnchor>.None
     sealed: SealedDraft
-    sf_key: blood.Hash = blood.zero_hash()
+    sf_key: bloody.Hash = bloody.zero_hash()
     sf_payload: Vec<u8> = []
-    def_h: blood.Hash = blood.zero_hash()
+    def_h: bloody.Hash = bloody.zero_hash()
     form_meta: FormMeta = FormMeta { tag: 0u8, uses: [], dots: [] }
     has_open: bool
     kind: BoundKind = BoundKind.Plain
@@ -93,89 +93,89 @@ pub struct ParBoundItem {
 pub struct ParBindOut {
     path: str
     batch: str = ""
-    digest: blood.Hash
+    digest: bloody.Hash
     ns: str
     items: Vec<ParBoundItem> = []
     faults: Vec<LocatedFault> = []
 }
 
-priv fn cold_parse_unit(unit: SourceUnit) -> Result<blood.Surface, Vec<blood.Diag>> {
+priv fn cold_parse_unit(unit: SourceUnit) -> Result<bloody.Surface, Vec<bloody.Diag>> {
     try {
-        .Ok(blood.resolve.parse_for_unit(unit.path, unit.batch, unit.text, unit.default_ns)?)
+        .Ok(bloody.resolve.parse_for_unit(unit.path, unit.batch, unit.text, unit.default_ns)?)
     } catch {
-        blood.Rejected { diags } => .Err(diags)
+        bloody.Rejected { diags } => .Err(diags)
     }
 }
 
 /// Parse `unit` for M1/M2 using `scratch`, skipping `SurfaceDoc.text` cloning: M1 slices
 /// `unit.text` directly via `item_member_docs_in` when projecting, and M2 reads only `target` /
 /// `span.lo` (discarding `Presentation.docs`).
-priv fn cold_parse_unit_with_scratch(unit: SourceUnit, mut scratch: blood.ParseScratch) -> Result<blood.Surface, Vec<blood.Diag>> {
+priv fn cold_parse_unit_with_scratch(unit: SourceUnit, mut scratch: bloody.ParseScratch) -> Result<bloody.Surface, Vec<bloody.Diag>> {
     let prev_keep = scratch.keep_doc_text
     scratch.keep_doc_text = false
     defer { scratch.keep_doc_text = prev_keep }
     try {
-        .Ok(blood.resolve.parse_for_unit_with_scratch(unit.path, unit.batch, unit.text, mut scratch, unit.default_ns)?)
+        .Ok(bloody.resolve.parse_for_unit_with_scratch(unit.path, unit.batch, unit.text, mut scratch, unit.default_ns)?)
     } catch {
-        blood.Rejected { diags } => .Err(diags)
+        bloody.Rejected { diags } => .Err(diags)
     }
 }
 
 /// One `@derive(path)` output: the item it derives from, the deriver's `path`, the namespace the
-/// marker binds in, and the marker's full binding name (`blood.resolve.marker_label`).
+/// marker binds in, and the marker's full binding name (`bloody.resolve.marker_label`).
 /// `lex` is the namespace the attribute was written in, where its trait path and bounds resolve.
 pub struct DeriveClaim { item: u32, path: str, ns: str, lex: str, full: str }
 
 /// Every `@derive` claim in `s` in item then attribute order, plus a fault per malformed attribute.
 /// M1 indexes these claims and M2 binds them, so claim `n` of a file has lineage
 /// `own_lins[file][items + n]` on both sides and no file is parsed twice to find them.
-pub fn surface_derive_claims(s: blood.Surface, path: str) -> (Vec<DeriveClaim>, Vec<LocatedFault>) {
+pub fn surface_derive_claims(s: bloody.Surface, path: str) -> (Vec<DeriveClaim>, Vec<LocatedFault>) {
     let claims: Vec<DeriveClaim> = []
     let faults: Vec<LocatedFault> = []
     for k in 0..s.items.len() {
         let it = s.items[k]
-        let can_derive = it.kind is blood.SurfaceItemKind.Fn || it.kind is blood.SurfaceItemKind.Struct
-            || it.kind is blood.SurfaceItemKind.Enum || it.kind is blood.SurfaceItemKind.Service
+        let can_derive = it.kind is bloody.SurfaceItemKind.Fn || it.kind is bloody.SurfaceItemKind.Struct
+            || it.kind is bloody.SurfaceItemKind.Enum || it.kind is bloody.SurfaceItemKind.Service
         if !can_derive || it.name == "" { continue }
         let has_derive = for a in it.attrs { if a.path == "derive" { break true } } else { false }
         if !has_derive { continue }
         let lexical = if it.ns != "" { it.ns } else { s.ns }
-        let ns = if it.kind is blood.SurfaceItemKind.Fn { lexical.clone() } else {
-            let (home, _) = blood.declared_binding(it, lexical, it.name)
+        let ns = if it.kind is bloody.SurfaceItemKind.Fn { lexical.clone() } else {
+            let (home, _) = bloody.declared_binding(it, lexical, it.name)
             home
         }
         for attr in it.attrs {
             if attr.path != "derive" { continue }
-            let paths = try { blood.resolve.derive_paths(s, attr)? } catch {
-                blood.Unsupported { site, .. } => {
-                    faults.push(fb_diag_fault(path, it.span, blood.Code.DeriveAttr, site, it.name.clone()))
+            let paths = try { bloody.resolve.derive_paths(s, attr)? } catch {
+                bloody.Unsupported { site, .. } => {
+                    faults.push(fb_diag_fault(path, it.span, bloody.Code.DeriveAttr, site, it.name.clone()))
                     continue
                 }
             }
-            let copy_head = it.kind is blood.SurfaceItemKind.Struct || it.kind is blood.SurfaceItemKind.Enum
+            let copy_head = it.kind is bloody.SurfaceItemKind.Struct || it.kind is bloody.SurfaceItemKind.Enum
             for p in paths {
-                if copy_head && blood.resolve.derive_copy_marker(p) { continue }
+                if copy_head && bloody.resolve.derive_copy_marker(p) { continue }
                 // Resolve refuses a `Clone` argument on the item itself; it binds no sibling.
-                if blood.resolve.derive_clone_marker(p) { continue }
-                claims.push(DeriveClaim { item: k.to_u32(), path: p.clone(), ns: ns.clone(), lex: lexical.clone(), full: blood.declared_join(ns, blood.resolve.marker_label(p, it.name)) })
+                if bloody.resolve.derive_clone_marker(p) { continue }
+                claims.push(DeriveClaim { item: k.to_u32(), path: p.clone(), ns: ns.clone(), lex: lexical.clone(), full: bloody.declared_join(ns, bloody.resolve.marker_label(p, it.name)) })
             }
         }
     }
     (claims, faults)
 }
 
-priv fn fb_extract_str_list(s: blood.Surface, value: blood.SurfaceExprId) -> Option<Vec<str>> {
-    let idx = blood.Ordinal.index(value)
+priv fn fb_extract_str_list(s: bloody.Surface, value: bloody.SurfaceExprId) -> Option<Vec<str>> {
+    let idx = bloody.Ordinal.index(value)
     if idx >= s.exprs.len() { return .None }
-    let blood.SurfaceExprKind.List { items } = s.exprs[idx].kind else { return .None }
+    let bloody.SurfaceExprKind.List { items } = s.exprs[idx].kind else { return .None }
     let out: Vec<str> = Vec.with_capacity<str>(items.len())
     for id in items {
-        let ei = blood.Ordinal.index(id)
+        let ei = bloody.Ordinal.index(id)
         if ei >= s.exprs.len() { return .None }
         let ex = s.exprs[ei]
-        let blood.SurfaceExprKind.Lit { spelling } = ex.kind else { return .None }
-        if !blood.is_string_literal(spelling) { return .None }
-        let text = (try blood.resolve.attr_text(spelling, ex.span)).ok() ?? return .None
+        let bloody.SurfaceExprKind.Lit { spelling } = ex.kind else { return .None }
+        if !bloody.is_string_literal(spelling) { return .None }
+        let text = (try bloody.resolve.attr_text(spelling, ex.span)).ok() ?? return .None
         out.push(text)
     }
     .Some(out)
@@ -183,15 +183,15 @@ priv fn fb_extract_str_list(s: blood.Surface, value: blood.SurfaceExprId) -> Opt
 
 priv fn fb_parse_m1_derive_out(raw: str) -> Option<M1DeriveOut> {
     if raw == "default" { return .Some(M1DeriveOut.Default) }
-    let kind: Option<blood.OutKind> = if raw.starts_with("struct ") { .Some(blood.OutKind.Struct) }
-        else if raw.starts_with("enum ") { .Some(blood.OutKind.Enum) }
-        else if raw.starts_with("fn ") { .Some(blood.OutKind.Fn) }
-        else if raw.starts_with("layer ") { .Some(blood.OutKind.Layer) }
-        else if raw.starts_with("impl ") { .Some(blood.OutKind.Impl) }
-        else if raw.starts_with("const ") { .Some(blood.OutKind.Const) }
+    let kind: Option<bloody.OutKind> = if raw.starts_with("struct ") { .Some(bloody.OutKind.Struct) }
+        else if raw.starts_with("enum ") { .Some(bloody.OutKind.Enum) }
+        else if raw.starts_with("fn ") { .Some(bloody.OutKind.Fn) }
+        else if raw.starts_with("layer ") { .Some(bloody.OutKind.Layer) }
+        else if raw.starts_with("impl ") { .Some(bloody.OutKind.Impl) }
+        else if raw.starts_with("const ") { .Some(bloody.OutKind.Const) }
         else { .None }
     let .Some(k) = kind else { return .None }
-    if k is blood.OutKind.Impl {
+    if k is bloody.OutKind.Impl {
         let rest = raw[5..raw.len]
         let pos = (try std.text.find(rest, " for ")).ok() ?? return .None
         let trait_text = rest[0..pos].clone()
@@ -201,38 +201,38 @@ priv fn fb_parse_m1_derive_out(raw: str) -> Option<M1DeriveOut> {
         let clean: Vec<str> = Vec.with_capacity<str>(parts.len())
         for part in parts {
             let seg = if part.starts_with("r#") { part[2..part.len] } else { part }
-            if !blood.derive_out_ident_ok(seg) { return .None }
+            if !bloody.derive_out_ident_ok(seg) { return .None }
             clean.push(seg.clone())
         }
-        if !blood.derive_out_pattern_ok(pattern, blood.derive_out_pat_mode(blood.OutKind.Impl)) { return .None }
-        return .Some(M1DeriveOut.Named { kind: blood.OutKind.Impl, pattern, trait_path: std.text.join(clean, ".") })
+        if !bloody.derive_out_pattern_ok(pattern, bloody.derive_out_pat_mode(bloody.OutKind.Impl)) { return .None }
+        return .Some(M1DeriveOut.Named { kind: bloody.OutKind.Impl, pattern, trait_path: std.text.join(clean, ".") })
     }
     let prefix_len = k.name().len + 1
     let pattern = raw[prefix_len..raw.len].clone()
-    if !blood.derive_out_pattern_ok(pattern, blood.derive_out_pat_mode(k)) { return .None }
+    if !bloody.derive_out_pattern_ok(pattern, bloody.derive_out_pat_mode(k)) { return .None }
     .Some(M1DeriveOut.Named { kind: k, pattern })
 }
 
-priv fn fb_extract_path_list(s: blood.Surface, value: blood.SurfaceExprId) -> Option<Vec<str>> {
-    let idx = blood.Ordinal.index(value)
+priv fn fb_extract_path_list(s: bloody.Surface, value: bloody.SurfaceExprId) -> Option<Vec<str>> {
+    let idx = bloody.Ordinal.index(value)
     if idx >= s.exprs.len() { return .None }
-    let blood.SurfaceExprKind.List { items } = s.exprs[idx].kind else { return .None }
+    let bloody.SurfaceExprKind.List { items } = s.exprs[idx].kind else { return .None }
     let out: Vec<str> = Vec.with_capacity<str>(items.len())
     for id in items {
-        let parts = blood.resolve.segments(s, id) ?? return .None
+        let parts = bloody.resolve.segments(s, id) ?? return .None
         out.push(std.text.join(parts, "."))
     }
     .Some(out)
 }
 
-priv fn fb_specs_to_m1_outputs(move specs: Vec<blood.DeriveOutSpec>, move impl_traits: Vec<str>) -> Vec<M1DeriveOut> {
+priv fn fb_specs_to_m1_outputs(move specs: Vec<bloody.DeriveOutSpec>, move impl_traits: Vec<str>) -> Vec<M1DeriveOut> {
     let out: Vec<M1DeriveOut> = Vec.with_capacity<M1DeriveOut>(specs.len())
     loop {
         let spec = specs.pop() ?? break
         match spec {
-            blood.DeriveOutSpec.Default => out.push(M1DeriveOut.Default)
-            blood.DeriveOutSpec.Named { kind, pattern, .. } => {
-                let trait_path = if kind is blood.OutKind.Impl {
+            bloody.DeriveOutSpec.Default => out.push(M1DeriveOut.Default)
+            bloody.DeriveOutSpec.Named { kind, pattern, .. } => {
+                let trait_path = if kind is bloody.OutKind.Impl {
                     try { impl_traits.pop()? } catch { std.NotFound { .. } => { assert false; return [] } }
                 } else { "" }
                 out.push(M1DeriveOut.Named { kind, pattern, trait_path })
@@ -245,17 +245,17 @@ priv fn fb_specs_to_m1_outputs(move specs: Vec<blood.DeriveOutSpec>, move impl_t
 }
 
 /// Extract syntactically valid `@deriver` `outputs`, `forward_derives`, and `expand_derives`
-/// clauses from a trait item for R1, reusing `blood.codec.trait_shape_ok` and
-/// `blood.derive_out_specs_ok` (with `check_impl_dups = false`, since `impl` trait paths are
+/// clauses from a trait item for R1, reusing `bloody.codec.trait_shape_ok` and
+/// `bloody.derive_out_specs_ok` (with `check_impl_dups = false`, since `impl` trait paths are
 /// unresolved in M1). Malformed attributes return empty so M2 (`item_trait`) reports them once.
-priv fn fb_trait_derive_outputs(s: blood.Surface, it: blood.SurfaceItem) -> (Vec<M1DeriveOut>, Vec<str>, Vec<str>) {
-    let blood.SurfaceItemKind.Trait { members, .. } = it.kind else { return ([], [], []) }
+priv fn fb_trait_derive_outputs(s: bloody.Surface, it: bloody.SurfaceItem) -> (Vec<M1DeriveOut>, Vec<str>, Vec<str>) {
+    let bloody.SurfaceItemKind.Trait { members, .. } = it.kind else { return ([], [], []) }
     let seen_deriver = false
     let has_fn = false
     let seen_uses = false
     let seen_attrs = false
     let seen_attr_owner = false
-    let specs: Vec<blood.DeriveOutSpec> = []
+    let specs: Vec<bloody.DeriveOutSpec> = []
     let impl_traits: Vec<str> = []
     let seen_outputs = false
     let forward_derives: Vec<str> = []
@@ -289,10 +289,10 @@ priv fn fb_trait_derive_outputs(s: blood.Surface, it: blood.SurfaceItem) -> (Vec
                     specs.reserve(entries.len())
                     for raw in entries {
                         match fb_parse_m1_derive_out(raw) {
-                            .Some(M1DeriveOut.Default) => specs.push(blood.DeriveOutSpec.Default)
+                            .Some(M1DeriveOut.Default) => specs.push(bloody.DeriveOutSpec.Default)
                             .Some(M1DeriveOut.Named { kind, pattern, trait_path }) => {
-                                specs.push(blood.DeriveOutSpec.Named { kind, pattern })
-                                if kind is blood.OutKind.Impl { impl_traits.push(trait_path) }
+                                specs.push(bloody.DeriveOutSpec.Named { kind, pattern })
+                                if kind is bloody.OutKind.Impl { impl_traits.push(trait_path) }
                             }
                             .None => return ([], [], [])
                         }
@@ -303,7 +303,7 @@ priv fn fb_trait_derive_outputs(s: blood.Surface, it: blood.SurfaceItem) -> (Vec
                     seen_forward = true
                     let entries = fb_extract_str_list(s, arg.value) ?? return ([], [], [])
                     for pat in entries {
-                        if !blood.derive_out_pattern_ok(pat, blood.DeriveOutPatMode.Forward) { return ([], [], []) }
+                        if !bloody.derive_out_pattern_ok(pat, bloody.DeriveOutPatMode.Forward) { return ([], [], []) }
                     }
                     forward_derives = move entries
                 }
@@ -311,7 +311,7 @@ priv fn fb_trait_derive_outputs(s: blood.Surface, it: blood.SurfaceItem) -> (Vec
                     if seen_expand { return ([], [], []) }
                     seen_expand = true
                     let entries = fb_extract_path_list(s, arg.value) ?? return ([], [], [])
-                    if entries.len() == 0 || entries.len() > blood.DERIVE_EXPAND_MAX { return ([], [], []) }
+                    if entries.len() == 0 || entries.len() > bloody.DERIVE_EXPAND_MAX { return ([], [], []) }
                     for ei: u64 in 0..entries.len() {
                         let ep = entries[ei]
                         if !dc_plain_path(ep) { return ([], [], []) }
@@ -339,7 +339,7 @@ priv fn fb_trait_derive_outputs(s: blood.Surface, it: blood.SurfaceItem) -> (Vec
         return ([], [], [])
     }
     let mark: Option<std.meta.Def> = .Some(std.meta.Def { id: 0u64 })
-    if !blood.codec.trait_shape_ok(
+    if !bloody.codec.trait_shape_ok(
         if has_fn { mark } else { .None },
         if seen_attrs { mark } else { .None },
         if seen_uses { 1u64 } else { 0u64 },
@@ -352,7 +352,7 @@ priv fn fb_trait_derive_outputs(s: blood.Surface, it: blood.SurfaceItem) -> (Vec
         return ([], [], [])
     }
     if (specs.len() > 0 || forward_derives.len() > 0)
-        && !blood.derive_out_specs_ok(blood.codec.empty_def(), specs, forward_derives, false)
+        && !bloody.derive_out_specs_ok(bloody.codec.empty_def(), specs, forward_derives, false)
     {
         return ([], [], [])
     }
@@ -361,17 +361,17 @@ priv fn fb_trait_derive_outputs(s: blood.Surface, it: blood.SurfaceItem) -> (Vec
 
 /// `collect_surface_refs` plus trait paths named inside `@deriver(..., outputs: ["impl <T> for ..."])`
 /// string entries, which `bind.collect_surface_refs` does not inspect inside string literals.
-priv fn fb_collect_surface_refs(s: blood.Surface) -> SurfaceRefs {
+priv fn fb_collect_surface_refs(s: bloody.Surface) -> SurfaceRefs {
     let refs = collect_surface_refs(s)
     for it in s.items {
-        if !(it.kind is blood.SurfaceItemKind.Trait) { continue }
+        if !(it.kind is bloody.SurfaceItemKind.Trait) { continue }
         for a in it.attrs {
             if a.path != "deriver" { continue }
             for i: u64 in 1..a.args.len() {
                 if a.args[i].key != "outputs" { continue }
                 let .Some(entries) = fb_extract_str_list(s, a.args[i].value) else { continue }
                 for raw in entries {
-                    if fb_parse_m1_derive_out(raw) is .Some(M1DeriveOut.Named { kind: blood.OutKind.Impl, trait_path, .. }) {
+                    if fb_parse_m1_derive_out(raw) is .Some(M1DeriveOut.Named { kind: bloody.OutKind.Impl, trait_path, .. }) {
                         if !refs.paths.contains(trait_path) { refs.paths.push(trait_path) }
                     }
                 }
@@ -389,9 +389,9 @@ priv fn fb_trait_lex(it_ns: str, file_ns: str) -> str {
 /// `declared_ns_label` namespace so local dotted companions keep their derive markers in the
 /// lexical home namespace while preserving `declared_join(ns, label)`. Qualified companions that
 /// fold later in `sv3_fold_projections` are rebased there.
-priv fn fb_claim_projection_ns(target: blood.SurfaceItem, c: DeriveClaim) -> str {
-    if target.kind is blood.SurfaceItemKind.Fn { return c.ns.clone() }
-    let (tns, _) = blood.declared_ns_label(target, c.lex, target.name)
+priv fn fb_claim_projection_ns(target: bloody.SurfaceItem, c: DeriveClaim) -> str {
+    if target.kind is bloody.SurfaceItemKind.Fn { return c.ns.clone() }
+    let (tns, _) = bloody.declared_ns_label(target, c.lex, target.name)
     if tns == "" || c.ns == tns || (c.ns.len > tns.len && c.ns.starts_with(tns) && c.ns.byte(tns.len) == '.') {
         tns
     } else {
@@ -400,7 +400,7 @@ priv fn fb_claim_projection_ns(target: blood.SurfaceItem, c: DeriveClaim) -> str
 }
 
 /// Collect names of `Sig` and `Fn` members referenced by a `Service` or `Trait` item.
-priv fn callable_member_names(s: blood.Surface, members: [blood.SurfaceMemberId]) -> Vec<str> {
+priv fn callable_member_names(s: bloody.Surface, members: [bloody.SurfaceMemberId]) -> Vec<str> {
     let names: Vec<str> = Vec.with_capacity<str>(members.len())
     for m in members {
         if m.index() < s.members.len() {
@@ -413,22 +413,22 @@ priv fn callable_member_names(s: blood.Surface, members: [blood.SurfaceMemberId]
     names
 }
 
-priv fn cold_m1_from_surface_ex(unit: SourceUnit, s: blood.Surface, need: M1Needs) -> M1FileInfo {
+priv fn cold_m1_from_surface_ex(unit: SourceUnit, s: bloody.Surface, need: M1Needs) -> M1FileInfo {
     let origin = UnitOrigin.File { path: unit.path.clone(), digest: source_digest(unit.text) }
     let decls: Vec<M1DeclRow> = Vec.with_capacity<M1DeclRow>(s.items.len())
     let faults: Vec<LocatedFault> = []
     for k in 0..s.items.len() {
         let it = s.items[k]
         let (full, sname) = try { item_store_names(s, unit.path, it)? } catch {
-            blood.Rejected { diags } => { faults.push(fb_fault(unit.path, it.span, diags)); continue }
+            bloody.Rejected { diags } => { faults.push(fb_fault(unit.path, it.span, diags)); continue }
         }
         if fb_item_key(s, unit.path, it, sname) is Option.Some(key) {
             let impl_slot = key.impl_slot()
             let lex = fb_trait_lex(it.ns, s.ns)
             let projection: Option<ItemProjection> = if need.project { .Some(item_projection(s, unit.text, k, full)) } else { .None }
-            let type_owner = it.name != "" && blood.is_companion_owner_decl(it.kind)
-            let is_test = it.kind is blood.SurfaceItemKind.Test
-            let fold_companion = need.project && blood.is_companion_fold_candidate(it, lex, it.name)
+            let type_owner = it.name != "" && bloody.is_companion_owner_decl(it.kind)
+            let is_test = it.kind is bloody.SurfaceItemKind.Test
+            let fold_companion = need.project && bloody.is_companion_fold_candidate(it, lex, it.name)
             let (outputs, forward_derives, expand_derives) = fb_trait_derive_outputs(s, it)
             let trait_lex: str = if outputs.len() > 0 || forward_derives.len() > 0 || expand_derives.len() > 0 { move lex } else { "" }
             let service_ops: Option<Vec<str>> = match it.kind {
@@ -437,15 +437,15 @@ priv fn cold_m1_from_surface_ex(unit: SourceUnit, s: blood.Surface, need: M1Need
             }
             let reserved_members: Vec<str> = match it.kind {
                 .Trait { members, .. } => callable_member_names(s, members.view_of())
-                blood.SurfaceItemKind.Enum { variants } => [v.name.clone() for v in variants]
+                bloody.SurfaceItemKind.Enum { variants } => [v.name.clone() for v in variants]
                 _ => []
             }
-            let is_non_fn = !(it.kind is blood.SurfaceItemKind.Fn
-                || it.kind is blood.SurfaceItemKind.Sig
-                || it.kind is blood.SurfaceItemKind.Test
-                || it.kind is blood.SurfaceItemKind.Impl
-                || it.kind is blood.SurfaceItemKind.DerivedImpl
-                || it.kind is blood.SurfaceItemKind.Cleanup)
+            let is_non_fn = !(it.kind is bloody.SurfaceItemKind.Fn
+                || it.kind is bloody.SurfaceItemKind.Sig
+                || it.kind is bloody.SurfaceItemKind.Test
+                || it.kind is bloody.SurfaceItemKind.Impl
+                || it.kind is bloody.SurfaceItemKind.DerivedImpl
+                || it.kind is bloody.SurfaceItemKind.Cleanup)
             decls.push(M1DeclRow {
                 projection, item_idx: k.to_u32(), key, store_name: sname, impl_slot, span: it.span,
                 claim: projected_claim_head(s, it), trait_lex, outputs, forward_derives, expand_derives,

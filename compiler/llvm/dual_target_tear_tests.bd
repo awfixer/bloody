@@ -17,7 +17,7 @@ pub fn dt_unit_ir(input: UnitInput, triple: str) -> str fails { Malformed, BodyG
 /// `-O0` is the level a `bdc test` run compiles at, so a symbol only that level keeps in the body
 /// (an affinity mask on Darwin, af5cd5eb0's eventfd family) fails here rather than at link time.
 pub fn dt_judge(cc: str, triple: str, what: str, opt: str, module: str) needs { std.os.Libc } fails { std.os.Errno, std.sys.IoError, std.sys.Nonzero } {
-    let dir = std.os.temp_dir("/tmp", "blood-dual-target")?
+    let dir = std.os.temp_dir("/tmp", "bdc-dual-target")?
     defer { std.os.remove_all(dir) ?? () }
     let name: str = "$dir/$what$opt.ll"
     shard_test_write(name, module.clone())?
@@ -245,14 +245,14 @@ test "Windows MSVC targets emit valid Win64/AAPCS64 IR with _errno and pass clan
         assert rt_x64.contains("declare i32 @WriteFile(ptr, ptr, i32, ptr, ptr) nounwind") && rt_x64.contains("declare ptr @GetStdHandle(i32) nounwind")
         assert rt_x64.contains("declare i16 @RtlCaptureStackBackTrace(i32, i32, ptr, ptr) nounwind") && rt_x64.contains("declare noalias ptr @_aligned_malloc(i64, i64) nounwind")
         assert rt_x64.contains("declare ptr @__p__environ() nounwind")
-        assert rt_x64.contains("define hidden void @__blood_rt_write_err(ptr %buf, i64 %len) cold noinline #0")
-        assert rt_x64.contains("define hidden void @__blood_cell_free(ptr %p) #0")
-        assert rt_x64.contains("call void @__blood_arena_scratch_reset()") && rt_x64.contains("call void @_aligned_free(ptr %base)")
-        assert rt_x64.contains("@__blood_rt_root = dso_local global [1024 x i8] zeroinitializer, align 64\n")
-        assert rt_x64.contains("@__blood_rt_tls = dso_local thread_local global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16\n")
-        assert rt_x64.contains("@__blood_tls_tid = dso_local thread_local global [1 x i8] zeroinitializer, align 16\n")
+        assert rt_x64.contains("define hidden void @__bloody_rt_write_err(ptr %buf, i64 %len) cold noinline #0")
+        assert rt_x64.contains("define hidden void @__bloody_cell_free(ptr %p) #0")
+        assert rt_x64.contains("call void @__bloody_arena_scratch_reset()") && rt_x64.contains("call void @_aligned_free(ptr %base)")
+        assert rt_x64.contains("@__bloody_rt_root = dso_local global [1024 x i8] zeroinitializer, align 64\n")
+        assert rt_x64.contains("@__bloody_rt_tls = dso_local thread_local global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16\n")
+        assert rt_x64.contains("@__bloody_tls_tid = dso_local thread_local global [1 x i8] zeroinitializer, align 16\n")
         assert rt_x64.contains("uwtable") && rt_arm.contains("uwtable")
-        assert rt_x64.contains("define hidden void @__blood_rt_init()")
+        assert rt_x64.contains("define hidden void @__bloody_rt_init()")
 
         let cc = ir_judge_cc()
         assert cc != ""
@@ -266,7 +266,7 @@ test "Windows MSVC targets emit valid Win64/AAPCS64 IR with _errno and pass clan
 }
 
 /// A Windows program entry's `main` gets `%envp` from MSVC's startup and nothing else fills
-/// `@__blood_environ`, so the entry stores it there: without that store `std.rt.env_at` sees no
+/// `@__bloody_environ`, so the entry stores it there: without that store `std.rt.env_at` sees no
 /// environment at all. Linux reads libc's `environ`, so only the Windows entry stores.
 test "a Windows program entry stores %envp for std.rt.env_at, and a Linux entry does not" {
     let base = EntryIrSpec {
@@ -279,11 +279,11 @@ test "a Windows program entry stores %envp for std.rt.env_at, and a Linux entry 
         },
     }
     let win = unit_entry_ir_direct(base.clone())?
-    assert win.contains("store ptr %envp, ptr @__blood_environ, align 8")
+    assert win.contains("store ptr %envp, ptr @__bloody_environ, align 8")
     let linux = base.clone()
     linux.target = "x86_64-unknown-linux-gnu"
     let lin = unit_entry_ir_direct(linux)?
-    assert lin.contains("store ptr %argv, ptr @__blood_argv, align 8") && !lin.contains("store ptr %envp")
+    assert lin.contains("store ptr %argv, ptr @__bloody_argv, align 8") && !lin.contains("store ptr %envp")
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
         assert cc != ""
@@ -296,7 +296,7 @@ test "a Windows program entry stores %envp for std.rt.env_at, and a Linux entry 
 
 /// Win64 & ARM64-Windows C ABI extensions (`zeroext i1` only on Win64, plain `i1`/`i8`/`i16` on
 /// ARM64-Windows), `dllexport` strictly on Windows `RtMode.Library` public exports (never `.exe`
-/// or internal symbols matched by `blood.internal_runtime_symbol`), and MSVC 2-arg
+/// or internal symbols matched by `bloody.internal_runtime_symbol`), and MSVC 2-arg
 /// `_setjmp`/`_setjmpex` lowering.
 test "Win64 and ARM64-Windows C ABI extensions, dllexport scoping, and MSVC _setjmp/_setjmpex pass clang" {
     assert c_extension_for(LlvmTarget.X86_64Windows, BirScalar.I8) == "" && c_extension_for(LlvmTarget.X86_64Windows, BirScalar.U8) == ""
@@ -339,9 +339,9 @@ test "Win64 and ARM64-Windows C ABI extensions, dllexport scoping, and MSVC _set
     assert lib_x64.contains("define dllexport ccc zeroext i1 @win_pub_api(i1 zeroext %p0, i8 %p1, i16 %p2) #0")
     let exe_x64 = emit_export_wrapper_at(m, mut e_x64, LlvmTarget.X86_64Windows, f, abi_x64, "@impl_pub", "u", "win_pub_api", StepCount.Off, [], RtMode.Program)?
     assert exe_x64.contains("define ccc zeroext i1 @win_pub_api(i1 zeroext %p0, i8 %p1, i16 %p2) #0") && !exe_x64.contains("dllexport")
-    let pool_x64 = emit_export_wrapper_at(m, mut e_x64, LlvmTarget.X86_64Windows, f, abi_x64, "@impl_pool", "u", "blood_rt_pool_entry", StepCount.Off, [], RtMode.Library)?
+    let pool_x64 = emit_export_wrapper_at(m, mut e_x64, LlvmTarget.X86_64Windows, f, abi_x64, "@impl_pool", "u", "bloody_rt_pool_entry", StepCount.Off, [], RtMode.Library)?
     assert !pool_x64.contains("dllexport")
-    let rest_x64 = emit_export_wrapper_at(m, mut e_x64, LlvmTarget.X86_64Windows, f, abi_x64, "@impl_rest", "u", "blood_restore_abnormal_exit", StepCount.Off, [], RtMode.Library)?
+    let rest_x64 = emit_export_wrapper_at(m, mut e_x64, LlvmTarget.X86_64Windows, f, abi_x64, "@impl_rest", "u", "bloody_restore_abnormal_exit", StepCount.Off, [], RtMode.Library)?
     assert !rest_x64.contains("dllexport")
 
     let e_arm = Emit { memo: emit_memo(m), md: module_metadata(false), traps: trap_table(), glue: [], flags: unit_flags(), bounds: BoundsPolicy.Checked }
@@ -365,7 +365,7 @@ test "Win64 and ARM64-Windows C ABI extensions, dllexport scoping, and MSVC _set
     for target in [LlvmTarget.X86_64Linux, LlvmTarget.Aarch64MacOs, LlvmTarget.X86_64Windows] {
         let e_t = Emit { memo: emit_memo(m), md: module_metadata(false), traps: trap_table(), glue: [], flags: unit_flags(), bounds: BoundsPolicy.Checked }
         let abi_t = for_function(m, mut e_t.memo.abi, f)
-        for hook in ["blood_rt_profile_exit", "blood_rt_pool_entry", "blood_restore_abnormal_exit"] {
+        for hook in ["bloody_rt_profile_exit", "bloody_rt_pool_entry", "bloody_restore_abnormal_exit"] {
             for (mode, want) in [(RtMode.Program, "hidden "), (RtMode.Resident, "hidden "), (RtMode.Library, "hidden "), (RtMode.HostExport, ""), (RtMode.Shared, "")] {
                 let w = emit_export_wrapper_at(m, mut e_t, target, f, abi_t, "@impl_hook", "u", hook, StepCount.Off, [], mode)?
                 assert w.contains("define ${want}ccc zeroext i1 @${hook}(") && !w.contains("dllexport")
@@ -483,7 +483,7 @@ priv fn dt_c_abi_ext_module() -> BirModule {
         reg_types: [7],
         blocks: [BirBlock { id: 0, label: "entry", insts: [ir_probe_const(0, BirLiteral.Bool { value: true })], term: BirTerminator.Return { value: 0, origin: Option.None }, loop_origin: Option.None }],
         uses_arena: false, fails: Option.None, wired: [], needs: [], call_caps: [],
-        export_name: Option.Some("blood_ext_bool"),
+        export_name: Option.Some("bloody_ext_bool"),
         counted: Option.Some(FnOwnership { slots: [no_rc, no_rc, no_rc, no_rc, no_rc, no_rc], regs: [no_rc], blocks: [BlockOwnership { dead_on_entry: [], entry: [SlotState.Init, SlotState.Init, SlotState.Init, SlotState.Init, SlotState.Init, SlotState.Init], insts: [eo.clone()] }] }),
     }
 
@@ -495,7 +495,7 @@ priv fn dt_c_abi_ext_module() -> BirModule {
         reg_types: [2],
         blocks: [BirBlock { id: 0, label: "entry", insts: [ir_probe_const(0, BirLiteral.Scalar { scalar: BirScalar.I8, bits: 251 })], term: BirTerminator.Return { value: 0, origin: Option.None }, loop_origin: Option.None }],
         uses_arena: false, fails: Option.None, wired: [], needs: [], call_caps: [],
-        export_name: Option.Some("blood_ext_i8"),
+        export_name: Option.Some("bloody_ext_i8"),
         counted: Option.Some(FnOwnership { slots: [no_rc], regs: [no_rc], blocks: [BlockOwnership { dead_on_entry: [], entry: [SlotState.Init], insts: [eo] }] }),
     }
 
@@ -618,33 +618,33 @@ priv fn dt_verify_c_abi_ext_target(cc: str, dir: str, m: BirModule, f_exp: BirFu
     // 2. @export / @c_fn wrapper emission
     let e = Emit { memo: emit_memo(m), md: module_metadata(false), traps: trap_table(), glue: [], flags: unit_flags(), bounds: BoundsPolicy.Checked }
     let abi0 = for_function(m, mut e.memo.abi, f_exp)
-    let exp_b = emit_export_wrapper_at(m, mut e, t, f_exp, abi0, "@impl_b", "u", "blood_ext_bool", StepCount.Off, [], RtMode.Program)?
-    assert exp_b.contains("ccc $b_ret @blood_ext_bool($b_par %p0, $i8_par %p1, $u8_par %p2, $i16_par %p3, $u16_par %p4, $u8_par %p5)")
+    let exp_b = emit_export_wrapper_at(m, mut e, t, f_exp, abi0, "@impl_b", "u", "bloody_ext_bool", StepCount.Off, [], RtMode.Program)?
+    assert exp_b.contains("ccc $b_ret @bloody_ext_bool($b_par %p0, $i8_par %p1, $u8_par %p2, $i16_par %p3, $u16_par %p4, $u8_par %p5)")
 
     let abi7 = for_function(m, mut e.memo.abi, f_exp_i8)
-    let exp_i = emit_export_wrapper_at(m, mut e, t, f_exp_i8, abi7, "@impl_i", "u", "blood_ext_i8", StepCount.Off, [], RtMode.Program)?
-    assert exp_i.contains("ccc $i8_ret @blood_ext_i8($i8_par %p0)")
+    let exp_i = emit_export_wrapper_at(m, mut e, t, f_exp_i8, abi7, "@impl_i", "u", "bloody_ext_i8", StepCount.Off, [], RtMode.Program)?
+    assert exp_i.contains("ccc $i8_ret @bloody_ext_i8($i8_par %p0)")
 
     // 3. extern C declaration
     let memo_ext = emit_memo(m)
     let decl = c_sig_decl(extern_c_sig(m, mut memo_ext, t, ext_sig)?)
     assert decl == "declare $i8_ret @c_ext_probe($i8_par, $u8_par, $i16_par, $u16_par, i32, i64)${c_extern_unwind_attrs(t)}"
 
-    // 4. closure callback trampoline (@__blood_cb_*)
+    // 4. closure callback trampoline (@__bloody_cb_*)
     let memo_cb = emit_memo(m)
     let traps_cb = trap_table()
     let tramp = ""
     trampoline_ir(mut tramp, m, mut memo_cb, mut traps_cb, t, unit_flags(), 2, cb_spec)?
-    assert tramp.contains("define internal $i8_ret @__blood_cb_")
+    assert tramp.contains("define internal $i8_ret @__bloody_cb_")
     assert tramp.contains("($i8_par %p0, $u8_par %p1, $i16_par %p2, $u16_par %p3, $u8_par %p4, $u8_par %p5, ptr %p6)")
 
-    // 5. Objective-C block invoke helper (@__blood_blk_invoke_*) — 64-bit targets only.
+    // 5. Objective-C block invoke helper (@__bloody_blk_invoke_*) — 64-bit targets only.
     let memo_blk = emit_memo(m)
     let traps_blk = trap_table()
     let blk = ""
     if p.ptr_width is PtrWidth.B64 {
         let _ = objc_block_helpers_ir(mut blk, m, mut memo_blk, mut traps_blk, t, unit_flags(), 4, ObjcBlockKind.View, blk_spec)?
-        assert blk.contains("define internal $i8_ret @__blood_blk_invoke_")
+        assert blk.contains("define internal $i8_ret @__bloody_blk_invoke_")
         assert blk.contains("(ptr %block, $i8_par %p0, $u8_par %p1, $i16_par %p2, $u16_par %p3, $u8_par %p4, $u8_par %p5)")
     } else {
         assert try {
@@ -660,8 +660,8 @@ priv fn dt_verify_c_abi_ext_target(cc: str, dir: str, m: BirModule, f_exp: BirFu
     let full_ir = "target datalayout = \"${shard_layout(p.target)}\"\ntarget triple = \"$triple\"\n"
     dt_push_trap_sites(mut full_ir, [e.traps, traps_cb, traps_blk])
     full_ir.push("declare ptr @objc_autoreleasePoolPush() nounwind\ndeclare void @objc_autoreleasePoolPop(ptr) nounwind\n")
-    full_ir.push("declare hidden void @__blood_trap_callback_off_thread(ptr) cold noreturn nounwind\n")
-    full_ir.push("declare hidden void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\n")
+    full_ir.push("declare hidden void @__bloody_trap_callback_off_thread(ptr) cold noreturn nounwind\n")
+    full_ir.push("declare hidden void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\n")
     full_ir.push("$decl\n")
     full_ir.push("define internal fastcc i1 @impl_b(i1 %flag, i8 %a, i8 %b, i16 %c, i16 %d, ptr %tag) #0 {\nentry:\n  ret i1 %flag\n}\n")
     full_ir.push("define internal fastcc i8 @impl_i(i8 %a) #0 {\nentry:\n  ret i8 %a\n}\n")
@@ -717,7 +717,7 @@ test "all 10 TARGET_PROFILES match clang C ABI narrow integer, enum tag, and boo
 
     provide { std.os.Libc } {
         let cc = ir_judge_cc(); assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-8target-c-ext")?
+        let dir = std.os.temp_dir("/tmp", "bdc-8target-c-ext")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         let c_probe = "#include <stdbool.h>\n#include <stdint.h>\nextern int8_t e_i8(int8_t); extern uint8_t e_u8(uint8_t); extern int16_t e_i16(int16_t); extern uint16_t e_u16(uint16_t); extern bool e_b(bool);\nint8_t p_i8(int8_t x) { return e_i8(x); }\nuint8_t p_u8(uint8_t x) { return e_u8(x); }\nint16_t p_i16(int16_t x) { return e_i16(x); }\nuint16_t p_u16(uint16_t x) { return e_u16(x); }\nbool p_b(bool x) { return e_b(x); }\n"
         shard_test_write("$dir/probe.c", c_probe)?
@@ -790,7 +790,7 @@ test "AArch64 Linux AAPCS64 mixed C and Bloody narrow integers, enum tags, and b
         reg_types: [1],
         blocks: [BirBlock { id: 0, label: "entry", insts: [ir_probe_const(0, BirLiteral.Scalar { scalar: BirScalar.I32, bits: 0 })], term: BirTerminator.Return { value: 0, origin: Option.None }, loop_origin: Option.None }],
         uses_arena: false, fails: Option.None, wired: [], needs: [], call_caps: [],
-        export_name: Option.Some("blood_aapcs_export"),
+        export_name: Option.Some("bloody_aapcs_export"),
         counted: Option.Some(FnOwnership { slots: [no_rc, no_rc, no_rc, no_rc, no_rc, no_rc], regs: [no_rc], blocks: [BlockOwnership { dead_on_entry: [], entry: [SlotState.Init, SlotState.Init, SlotState.Init, SlotState.Init, SlotState.Init, SlotState.Init], insts: [eo] }] }),
     }
 
@@ -854,7 +854,7 @@ test "AArch64 Linux AAPCS64 mixed C and Bloody narrow integers, enum tags, and b
 
     let e_exp = Emit { memo: emit_memo(m), md: module_metadata(false), traps: trap_table(), glue: [], flags: unit_flags(), bounds: BoundsPolicy.Checked }
     let abi_exp = for_function(m, mut e_exp.memo.abi, f_exp)
-    let exp_ir = emit_export_wrapper_at(m, mut e_exp, t, f_exp, abi_exp, "@impl_aapcs_export", "u", "blood_aapcs_export", StepCount.Off, [], RtMode.Program)?
+    let exp_ir = emit_export_wrapper_at(m, mut e_exp, t, f_exp, abi_exp, "@impl_aapcs_export", "u", "bloody_aapcs_export", StepCount.Off, [], RtMode.Program)?
 
     let cb_params = CCallback {
         params: [
@@ -905,7 +905,7 @@ test "AArch64 Linux AAPCS64 mixed C and Bloody narrow integers, enum tags, and b
     let sig_u16 = CSignature { symbol: "c_dirty_u16", kind: FfiKind.Plain, params: [], ret: CRet.Int { scalar: BirScalar.U16 }, errno: false, variadic_from: Option.None, callbacks: [] }
     let sig_ind_b = CSignature { symbol: "@indirect", kind: FfiKind.Indirect, params: [CParam.Int { scalar: BirScalar.U64 }], ret: CRet.Int { scalar: BirScalar.U8 }, errno: false, variadic_from: Option.None, callbacks: [] }
 
-    let call_body = "define i32 @blood_call_c_dirty(i64 %fp_addr) #0 {\nentry:\n"
+    let call_body = "define i32 @bloody_call_c_dirty(i64 %fp_addr) #0 {\nentry:\n"
     c_call(mut call_body, mut fe_call, c_ctx, m, mut memo, 0, Option.None, sig_i8.clone(), [])?
     c_call(mut call_body, mut fe_call, c_ctx, m, mut memo, 1, Option.None, sig_u8.clone(), [])?
     c_call(mut call_body, mut fe_call, c_ctx, m, mut memo, 2, Option.None, sig_i16.clone(), [])?
@@ -925,9 +925,9 @@ test "AArch64 Linux AAPCS64 mixed C and Bloody narrow integers, enum tags, and b
     let ir = "target datalayout = \"${shard_layout(t)}\"\ntarget triple = \"aarch64-unknown-linux-gnu\"\n"
     dt_push_trap_sites(mut ir, [e_exp.traps, traps, fe_call.traps])
     ir.push("declare ptr @objc_autoreleasePoolPush() nounwind\ndeclare void @objc_autoreleasePoolPop(ptr) nounwind\n")
-    ir.push("declare hidden void @__blood_trap_callback_off_thread(ptr) cold noreturn nounwind\n")
-    ir.push("declare hidden void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\n")
-    ir.push("declare hidden void @__blood_trap_null_deref(ptr) cold noreturn nounwind\n")
+    ir.push("declare hidden void @__bloody_trap_callback_off_thread(ptr) cold noreturn nounwind\n")
+    ir.push("declare hidden void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\n")
+    ir.push("declare hidden void @__bloody_trap_null_deref(ptr) cold noreturn nounwind\n")
     ir.push("${c_sig_decl(extern_c_sig(m, mut memo, t, sig_i8)?)}\n")
     ir.push("${c_sig_decl(extern_c_sig(m, mut memo, t, sig_u8)?)}\n")
     ir.push("${c_sig_decl(extern_c_sig(m, mut memo, t, sig_i16)?)}\n")
@@ -945,7 +945,7 @@ test "AArch64 Linux AAPCS64 mixed C and Bloody narrow integers, enum tags, and b
     ir.push(helpers_txt)
     ir.push(call_body)
     ir.push("define ptr @get_aapcs_cb() #0 {\nentry:\n  ret ptr $cb_sym\n}\n")
-    ir.push("define ptr @get_aapcs_blk() #0 {\nentry:\n  ret ptr @__blood_blk_invoke_$tag4\n}\n")
+    ir.push("define ptr @get_aapcs_blk() #0 {\nentry:\n  ret ptr @__bloody_blk_invoke_$tag4\n}\n")
     ir.push(UNIT_ATTRS)
     assert !ir.contains("signext") && !ir.contains("zeroext")
 
@@ -953,11 +953,11 @@ test "AArch64 Linux AAPCS64 mixed C and Bloody narrow integers, enum tags, and b
         let cc = ir_judge_cc(); assert cc != ""
         dt_judge(cc.clone(), "aarch64-unknown-linux-gnu", "aapcs64_dirty_upper_bits", "-O2", ir.clone())?
         if std.os.linux() {
-            let dir = std.os.temp_dir("/tmp", "blood-aapcs64-exec")?
+            let dir = std.os.temp_dir("/tmp", "bdc-aapcs64-exec")?
             defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
             shard_test_write("$dir/aapcs.ll", ir)?
             let h = "#include <stdbool.h>\n#include <stdint.h>\n#include <unistd.h>\n"
-            h.push("__attribute__((visibility(\"hidden\"))) _Alignas(16) _Thread_local uint64_t __blood_rt_tls[64] = { ${std.rt.TLS_FLAG_EXT_512}ULL };\n")
+            h.push("__attribute__((visibility(\"hidden\"))) _Alignas(16) _Thread_local uint64_t __bloody_rt_tls[64] = { ${std.rt.TLS_FLAG_EXT_512}ULL };\n")
             h.push("struct DirtyBool { bool b; uint8_t hi1; uint16_t hi2; };\n")
             h.push("static volatile uint32_t g_zero = 0;\n")
             h.push("static volatile int32_t g_i8 = 0x123456FB;\n")
@@ -967,21 +967,21 @@ test "AArch64 Linux AAPCS64 mixed C and Bloody narrow integers, enum tags, and b
             h.push("static volatile struct DirtyBool g_bf = { false, 0xAB, 0xCDEF };\n")
             h.push("void *objc_autoreleasePoolPush(void) { return (void *)0x1; }\n")
             h.push("void objc_autoreleasePoolPop(void *p) { (void)p; }\n")
-            h.push("void __blood_trap_callback_off_thread(const void *s) { (void)s; _exit(44); }\n")
-            h.push("void __blood_trap_assertion_failed(const void *s) { (void)s; _exit(45); }\n")
-            h.push("void __blood_trap_null_deref(const void *s) { (void)s; _exit(46); }\n")
+            h.push("void __bloody_trap_callback_off_thread(const void *s) { (void)s; _exit(44); }\n")
+            h.push("void __bloody_trap_assertion_failed(const void *s) { (void)s; _exit(45); }\n")
+            h.push("void __bloody_trap_null_deref(const void *s) { (void)s; _exit(46); }\n")
             h.push("__attribute__((noinline)) int8_t c_dirty_i8(void) { return (int8_t)g_i8; }\n")
             h.push("__attribute__((noinline)) uint8_t c_dirty_u8(void) { return (uint8_t)g_u8; }\n")
             h.push("__attribute__((noinline)) int16_t c_dirty_i16(void) { return (int16_t)g_i16; }\n")
             h.push("__attribute__((noinline)) uint16_t c_dirty_u16(void) { return (uint16_t)g_u16; }\n")
             h.push("__attribute__((noinline)) bool c_dirty_bool_false(void) { struct DirtyBool s = g_bf; return s.b; }\n")
-            h.push("extern int32_t blood_aapcs_export(int8_t, uint8_t, int16_t, uint16_t, uint8_t, bool);\n")
-            h.push("extern int32_t blood_call_c_dirty(uint64_t fp);\n")
+            h.push("extern int32_t bloody_aapcs_export(int8_t, uint8_t, int16_t, uint16_t, uint8_t, bool);\n")
+            h.push("extern int32_t bloody_call_c_dirty(uint64_t fp);\n")
             h.push("extern void *get_aapcs_cb(void);\nextern void *get_aapcs_blk(void);\n")
             h.push("typedef int32_t (*cb_fn)(int8_t, uint8_t, int16_t, uint16_t, uint8_t, bool, void *);\n")
             h.push("typedef int32_t (*blk_fn)(void *, int8_t, uint8_t, int16_t, uint16_t, uint8_t, bool);\n")
             h.push("__attribute__((noinline)) int32_t call_exp(int32_t a, uint32_t b, int32_t c, uint32_t d, uint32_t e, struct DirtyBool f) {\n")
-            h.push("  uint32_t z = g_zero;\n  return blood_aapcs_export((int8_t)(a^z), (uint8_t)(b^z), (int16_t)(c^z), (uint16_t)(d^z), (uint8_t)(e^z), f.b);\n}\n")
+            h.push("  uint32_t z = g_zero;\n  return bloody_aapcs_export((int8_t)(a^z), (uint8_t)(b^z), (int16_t)(c^z), (uint16_t)(d^z), (uint8_t)(e^z), f.b);\n}\n")
             h.push("__attribute__((noinline)) int32_t call_cb(cb_fn fn, int32_t a, uint32_t b, int32_t c, uint32_t d, uint32_t e, struct DirtyBool f) {\n")
             h.push("  uint32_t z = g_zero;\n  return fn((int8_t)(a^z), (uint8_t)(b^z), (int16_t)(c^z), (uint16_t)(d^z), (uint8_t)(e^z), f.b, (void *)0x1234);\n}\n")
             h.push("__attribute__((noinline)) int32_t call_blk(blk_fn fn, int32_t a, uint32_t b, int32_t c, uint32_t d, uint32_t e, struct DirtyBool f) {\n")
@@ -991,7 +991,7 @@ test "AArch64 Linux AAPCS64 mixed C and Bloody narrow integers, enum tags, and b
             h.push("  if (call_exp(0x123456FB, 0x123456C8u, 0x1234FED4, 0x5678EA60u, 0x12345602u, fb) != 61897) return 11;\n")
             h.push("  if (call_cb((cb_fn)get_aapcs_cb(), 0x123456FB, 0x123456C8u, 0x1234FED4, 0x5678EA60u, 0x12345602u, fb) != 61897) return 12;\n")
             h.push("  if (call_blk((blk_fn)get_aapcs_blk(), 0x123456FB, 0x123456C8u, 0x1234FED4, 0x5678EA60u, 0x12345602u, fb) != 61897) return 13;\n")
-            h.push("  if (blood_call_c_dirty((uint64_t)(uintptr_t)&c_dirty_bool_false) != 61895) return 14;\n")
+            h.push("  if (bloody_call_c_dirty((uint64_t)(uintptr_t)&c_dirty_bool_false) != 61895) return 14;\n")
             h.push("  return 0;\n}\n")
             shard_test_write("$dir/host.c", h)?
             let run_sh = "set -e; d=\"$$1\"; $cc -x ir -Wno-override-module --target=aarch64-unknown-linux-gnu -O2 -c \"$$d/aapcs.ll\" -o \"$$d/aapcs.o\"; "
@@ -1049,25 +1049,25 @@ test "Windows COFF runtime and shared dylib metadata supply exact IEEE-754 f16 l
         dt_judge(cc, "aarch64-pc-windows-msvc", "win_f16_shared_arm", "-O2", shared_arm)?
 
         if std.os.linux() {
-            let dir = std.os.temp_dir("/tmp", "blood-win-f16-exec")?
+            let dir = std.os.temp_dir("/tmp", "bdc-win-f16-exec")?
             defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
             let host_triple = ir_judge_host_target()
             let shims = "target triple = \"$host_triple\"\n"
             push_windows_f16_libcalls(mut shims)
             // Export non-colliding wrappers calling our four weak_odr definitions directly so the
             // C11 oracle tests Bloody's emitted `half`-register IR bodies rather than libgcc's.
-            shims.push("define i16 @blood_test_truncdfhf2(double %x) #0 {\nentry:\n  %h = call half @__truncdfhf2(double %x)\n  %b = bitcast half %h to i16\n  ret i16 %b\n}\n")
-            shims.push("define i16 @blood_test_truncsfhf2(float %x) #0 {\nentry:\n  %h = call half @__truncsfhf2(float %x)\n  %b = bitcast half %h to i16\n  ret i16 %b\n}\n")
-            shims.push("define i32 @blood_test_extendhfsf2(i16 %b) #0 {\nentry:\n  %h = bitcast i16 %b to half\n  %f = call float @__extendhfsf2(half %h)\n  %u = bitcast float %f to i32\n  ret i32 %u\n}\n")
-            shims.push("define i64 @blood_test_extendhfdf2(i16 %b) #0 {\nentry:\n  %h = bitcast i16 %b to half\n  %d = call double @__extendhfdf2(half %h)\n  %u = bitcast double %d to i64\n  ret i64 %u\n}\n")
+            shims.push("define i16 @bloody_test_truncdfhf2(double %x) #0 {\nentry:\n  %h = call half @__truncdfhf2(double %x)\n  %b = bitcast half %h to i16\n  ret i16 %b\n}\n")
+            shims.push("define i16 @bloody_test_truncsfhf2(float %x) #0 {\nentry:\n  %h = call half @__truncsfhf2(float %x)\n  %b = bitcast half %h to i16\n  ret i16 %b\n}\n")
+            shims.push("define i32 @bloody_test_extendhfsf2(i16 %b) #0 {\nentry:\n  %h = bitcast i16 %b to half\n  %f = call float @__extendhfsf2(half %h)\n  %u = bitcast float %f to i32\n  ret i32 %u\n}\n")
+            shims.push("define i64 @bloody_test_extendhfdf2(i16 %b) #0 {\nentry:\n  %h = bitcast i16 %b to half\n  %d = call double @__extendhfdf2(half %h)\n  %u = bitcast double %d to i64\n  ret i64 %u\n}\n")
             shims.push("attributes #0 = { nounwind \"no-builtins\" }\n")
             shard_test_write("$dir/f16_shims.ll", shims)?
 
             let c_src = "#include <stdint.h>\n#include <string.h>\n"
-            c_src.push("extern uint16_t blood_test_truncdfhf2(double);\n")
-            c_src.push("extern uint16_t blood_test_truncsfhf2(float);\n")
-            c_src.push("extern uint32_t blood_test_extendhfsf2(uint16_t);\n")
-            c_src.push("extern uint64_t blood_test_extendhfdf2(uint16_t);\n")
+            c_src.push("extern uint16_t bloody_test_truncdfhf2(double);\n")
+            c_src.push("extern uint16_t bloody_test_truncsfhf2(float);\n")
+            c_src.push("extern uint32_t bloody_test_extendhfsf2(uint16_t);\n")
+            c_src.push("extern uint64_t bloody_test_extendhfdf2(uint16_t);\n")
             c_src.push("static double f64_bits(uint64_t u) { double d; memcpy(&d, &u, 8); return d; }\n")
             c_src.push("static float f32_bits(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }\n")
             c_src.push("static int is_f16_nan(uint16_t h) { return (h & 0x7c00u) == 0x7c00u && (h & 0x03ffu) != 0u; }\n")
@@ -1109,29 +1109,29 @@ test "Windows COFF runtime and shared dylib metadata supply exact IEEE-754 f16 l
             c_src.push("    { 0x7ff0000000000001ULL, 0x7e00u }, { 0xfff0000000000001ULL, 0xfe00u }\n")
             c_src.push("  };\n")
             c_src.push("  for (unsigned i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {\n")
-            c_src.push("    uint16_t got = blood_test_truncdfhf2(f64_bits(cases[i].d));\n")
+            c_src.push("    uint16_t got = bloody_test_truncdfhf2(f64_bits(cases[i].d));\n")
             c_src.push("    if (got != cases[i].h || got != ref_f64_to_f16(cases[i].d)) return 10;\n")
             c_src.push("  }\n")
             c_src.push("  static const uint32_t f32_nans[] = { 0x7fc00000u, 0x7f800001u, 0xffc01234u, 0xff800001u };\n")
             c_src.push("  for (unsigned i = 0; i < 4; ++i) {\n")
-            c_src.push("    if (!is_f16_nan(blood_test_truncsfhf2(f32_bits(f32_nans[i])))) return 11;\n")
+            c_src.push("    if (!is_f16_nan(bloody_test_truncsfhf2(f32_bits(f32_nans[i])))) return 11;\n")
             c_src.push("  }\n")
             c_src.push("  for (uint32_t b = 0; b < 65536u; ++b) {\n")
             c_src.push("    uint16_t h = (uint16_t)b;\n")
-            c_src.push("    uint32_t fb = blood_test_extendhfsf2(h);\n")
-            c_src.push("    uint64_t db = blood_test_extendhfdf2(h);\n")
+            c_src.push("    uint32_t fb = bloody_test_extendhfsf2(h);\n")
+            c_src.push("    uint64_t db = bloody_test_extendhfdf2(h);\n")
             c_src.push("    float fv = f32_bits(fb);\n")
             c_src.push("    double dv = f64_bits(db);\n")
             c_src.push("    if (is_f16_nan(h)) {\n")
             c_src.push("      if ((fb & 0x7f800000u) != 0x7f800000u || (fb & 0x00400000u) == 0u) return 12;\n")
             c_src.push("      if ((db & 0x7ff0000000000000ULL) != 0x7ff0000000000000ULL || (db & 0x0008000000000000ULL) == 0ULL) return 13;\n")
-            c_src.push("      if (!is_f16_nan(blood_test_truncsfhf2(fv)) || !is_f16_nan(blood_test_truncdfhf2(dv))) return 14;\n")
+            c_src.push("      if (!is_f16_nan(bloody_test_truncsfhf2(fv)) || !is_f16_nan(bloody_test_truncdfhf2(dv))) return 14;\n")
             c_src.push("    } else {\n")
             c_src.push("      double f_as_d = (double)fv;\n")
             c_src.push("      uint64_t f_as_db; memcpy(&f_as_db, &f_as_d, 8);\n")
             c_src.push("      if (db != f_as_db) return 15;\n")
-            c_src.push("      if (blood_test_truncsfhf2(fv) != h) return 16;\n")
-            c_src.push("      if (blood_test_truncdfhf2(dv) != h || ref_f64_to_f16(db) != h) return 17;\n")
+            c_src.push("      if (bloody_test_truncsfhf2(fv) != h) return 16;\n")
+            c_src.push("      if (bloody_test_truncdfhf2(dv) != h || ref_f64_to_f16(db) != h) return 17;\n")
             c_src.push("    }\n")
             c_src.push("  }\n")
             c_src.push("  return 0;\n")

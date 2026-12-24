@@ -1,18 +1,18 @@
-namespace blood.own;
+namespace bloody.own;
 
-priv fn ph_path_prefix(a: [blood.place.HoleStep], b: [blood.place.HoleStep]) -> bool {
+priv fn ph_path_prefix(a: [bloody.place.HoleStep], b: [bloody.place.HoleStep]) -> bool {
     if a.len > b.len { return false }
-    for i: u64 in 0..a.len { if !blood.place.hole_step_eq(a[i], b[i]) { break false } } else { true }
+    for i: u64 in 0..a.len { if !bloody.place.hole_step_eq(a[i], b[i]) { break false } } else { true }
 }
 
-priv fn ph_path_in(hs: Vec<Vec<blood.place.HoleStep>>, at: [blood.place.HoleStep]) -> bool {
+priv fn ph_path_in(hs: Vec<Vec<bloody.place.HoleStep>>, at: [bloody.place.HoleStep]) -> bool {
     for h in hs { if ph_path_prefix(h.view_of(), at) { break true } } else { false }
 }
 
-priv fn ph_shape_fields(m: compiler.BirModule, memo: compiler.AbiMemo, ty: u32, step: blood.PathStep) -> Option<Vec<u32>> {
+priv fn ph_shape_fields(m: compiler.BirModule, memo: compiler.AbiMemo, ty: u32, step: bloody.PathStep) -> Option<Vec<u32>> {
     if ty.to_u64() >= m.types.len() { return Option.None }
     match step {
-        blood.PathStep.Field { .. } => match m.types[ty.to_u64()] {
+        bloody.PathStep.Field { .. } => match m.types[ty.to_u64()] {
             compiler.BirTypeNode.Struct { def } => match compiler.memo_struct_row(memo, def) {
                 Option.Some { value: si } => Option.Some { value: [fd.ty for fd in m.structs[si.to_u64()].fields] }
                 Option.None => Option.None
@@ -20,7 +20,7 @@ priv fn ph_shape_fields(m: compiler.BirModule, memo: compiler.AbiMemo, ty: u32, 
             compiler.BirTypeNode.Tuple { items } => Option.Some { value: items.clone() }
             _ => Option.None
         }
-        blood.PathStep.VariantField { variant, .. } => match m.types[ty.to_u64()] {
+        bloody.PathStep.VariantField { variant, .. } => match m.types[ty.to_u64()] {
             compiler.BirTypeNode.Enum { def } => match compiler.memo_enum_row(memo, def) {
                 Option.Some { value: ei } if variant.to_u64() < m.enums[ei.to_u64()].variants.len() => Option.Some { value: [fd.ty for fd in m.enums[ei.to_u64()].variants[variant.to_u64()].fields] }
                 _ => Option.None
@@ -31,17 +31,17 @@ priv fn ph_shape_fields(m: compiler.BirModule, memo: compiler.AbiMemo, ty: u32, 
     }
 }
 
-priv fn ph_shape_kids(m: compiler.BirModule, mut memo: compiler.AbiMemo, lin: Vec<u8>, parent_ty: u32, parent: [blood.place.HoleStep], step: blood.place.HoleStep) -> Option<Vec<Vec<blood.place.HoleStep>>> {
+priv fn ph_shape_kids(m: compiler.BirModule, mut memo: compiler.AbiMemo, lin: Vec<u8>, parent_ty: u32, parent: [bloody.place.HoleStep], step: bloody.place.HoleStep) -> Option<Vec<Vec<bloody.place.HoleStep>>> {
     let Option.Some { value: fields } = ph_shape_fields(m, memo, parent_ty, step.step) else { return Option.None }
-    let out: Vec<Vec<blood.place.HoleStep>> = []
+    let out: Vec<Vec<bloody.place.HoleStep>> = []
     for k: u64 in 0..fields.len() {
         if fields[k].to_u64() >= m.types.len() { return Option.None }
-        if blood.prove.owns_or_linear(m, mut memo, lin, fields[k]) {
-            let child: Vec<blood.place.HoleStep> = Vec.with_capacity(parent.len + 1)
+        if bloody.prove.owns_or_linear(m, mut memo, lin, fields[k]) {
+            let child: Vec<bloody.place.HoleStep> = Vec.with_capacity(parent.len + 1)
             for s in parent { child.push(s) }
-            child.push(blood.place.HoleStep { step: match step.step {
-                blood.PathStep.VariantField { variant, .. } => blood.PathStep.VariantField { variant, index: k.to_u32() }
-                _ => blood.PathStep.Field { index: k.to_u32() }
+            child.push(bloody.place.HoleStep { step: match step.step {
+                bloody.PathStep.VariantField { variant, .. } => bloody.PathStep.VariantField { variant, index: k.to_u32() }
+                _ => bloody.PathStep.Field { index: k.to_u32() }
             }, index: Option<u32>.None })
             out.push(child)
         }
@@ -49,10 +49,10 @@ priv fn ph_shape_kids(m: compiler.BirModule, mut memo: compiler.AbiMemo, lin: Ve
     Option.Some { value: out }
 }
 
-priv fn plan_path_ty(m: compiler.BirModule, root_ty: u32, steps: Vec<blood.cfg.Step>) -> Option<u32> {
+priv fn plan_path_ty(m: compiler.BirModule, root_ty: u32, steps: Vec<bloody.cfg.Step>) -> Option<u32> {
     let ty = root_ty
     for step in steps {
-        let .Some(value) = blood.cfg.lower_step_bir_ty(m, ty, step) else { return Option<u32>.None }
+        let .Some(value) = bloody.cfg.lower_step_bir_ty(m, ty, step) else { return Option<u32>.None }
         ty = value
     }
     Option.Some(ty)
@@ -61,34 +61,34 @@ priv fn plan_path_ty(m: compiler.BirModule, root_ty: u32, steps: Vec<blood.cfg.S
 /// Every prefix's type in one walk: `tys[i]` is the type after `i` hops and `at` after all of
 /// them. Each step lowers once from the previous type, the same hop `plan_path_ty` takes, so a
 /// hop the module cannot name returns None exactly where the prefix walk first fails.
-priv fn plan_path_tys(m: compiler.BirModule, root_ty: u32, steps: Vec<blood.cfg.Step>) -> Option<(Vec<u32>, u32)> {
+priv fn plan_path_tys(m: compiler.BirModule, root_ty: u32, steps: Vec<bloody.cfg.Step>) -> Option<(Vec<u32>, u32)> {
     let tys: Vec<u32> = Vec.with_capacity(steps.len())
     let ty = root_ty
     for step in steps {
         tys.push(ty)
-        let .Some(next) = blood.cfg.lower_step_bir_ty(m, ty, step) else { return Option<(Vec<u32>, u32)>.None }
+        let .Some(next) = bloody.cfg.lower_step_bir_ty(m, ty, step) else { return Option<(Vec<u32>, u32)>.None }
         ty = next
     }
     Option.Some((tys, ty))
 }
 
 /// Flat test-only reference oracle for `plan_hole_top_fast`.
-priv fn plan_hole_top(m: compiler.BirModule, mut memo: compiler.AbiMemo, lin: Vec<u8>, holes: Vec<PlanHole>, root_ty: u32, slot: u32, steps: Vec<blood.cfg.Step>) -> Option<Vec<blood.cfg.Step>> {
-    let at: Vec<blood.place.HoleStep> = [blood.place.cfg_hole_step(s) for s in steps]
-    let .Some((at_tys, at_ty)) = plan_path_tys(m, root_ty, steps) else { return Option<Vec<blood.cfg.Step>>.None }
-    if at_tys.len() < at.len() || !blood.prove.owns_or_linear(m, mut memo, lin, at_ty) { return Option<Vec<blood.cfg.Step>>.None }
-    let hs: Vec<Vec<blood.place.HoleStep>> = [[blood.place.cfg_hole_step(s) for s in h.steps] for h in holes if h.slot == slot]
+priv fn plan_hole_top(m: compiler.BirModule, mut memo: compiler.AbiMemo, lin: Vec<u8>, holes: Vec<PlanHole>, root_ty: u32, slot: u32, steps: Vec<bloody.cfg.Step>) -> Option<Vec<bloody.cfg.Step>> {
+    let at: Vec<bloody.place.HoleStep> = [bloody.place.cfg_hole_step(s) for s in steps]
+    let .Some((at_tys, at_ty)) = plan_path_tys(m, root_ty, steps) else { return Option<Vec<bloody.cfg.Step>>.None }
+    if at_tys.len() < at.len() || !bloody.prove.owns_or_linear(m, mut memo, lin, at_ty) { return Option<Vec<bloody.cfg.Step>>.None }
+    let hs: Vec<Vec<bloody.place.HoleStep>> = [[bloody.place.cfg_hole_step(s) for s in h.steps] for h in holes if h.slot == slot]
     if hs.len() > 0 { hs = [h.clone() for h in hs if !ph_path_prefix(at.view_of(), h.view_of())] }
     hs.push(at.clone())
     let top_len = at.len()
     for rev: u64 in 0..at.len() {
         let depth = at.len() - rev - 1
         let parent = [at[j] for j: u64 in 0..depth]
-        if !(at[depth].step is blood.PathStep.UnionField) {
+        if !(at[depth].step is bloody.PathStep.UnionField) {
             let Option.Some { value: kids } = ph_shape_kids(m, mut memo, lin, at_tys[depth], at.view_of()[0..depth], at[depth]) else { break }
             if !(for c in kids { if !ph_path_in(hs, c.view_of()) { break false } } else { true }) { break }
         }
-        if depth == 0 { return Option<Vec<blood.cfg.Step>>.None }
+        if depth == 0 { return Option<Vec<bloody.cfg.Step>>.None }
         if hs.len() > 0 { hs = [h.clone() for h in hs if !ph_path_prefix(parent.view_of(), h.view_of())] }
         hs.push(parent)
         top_len = depth
@@ -110,14 +110,14 @@ test "plan_hole_top stops at a Dimensions hop with Some(top), never None" {
     ]
     let memo = compiler.abi_memo(m)
     let lin = Vec.filled(m.types.len(), 0u8)
-    let pair = blood.cfg.Step.Field { index: 0 }
-    let inner = blood.cfg.Step.Field { index: 0 }
-    let a = blood.cfg.Step.Field { index: 0 }
-    let b = blood.cfg.Step.Field { index: 1 }
+    let pair = bloody.cfg.Step.Field { index: 0 }
+    let inner = bloody.cfg.Step.Field { index: 0 }
+    let a = bloody.cfg.Step.Field { index: 0 }
+    let b = bloody.cfg.Step.Field { index: 1 }
     let holes: Vec<PlanHole> = [PlanHole { slot: 0, steps: [pair, inner, a] }]
-    let steps: Vec<blood.cfg.Step> = [pair, inner, b]
+    let steps: Vec<bloody.cfg.Step> = [pair, inner, b]
     match plan_hole_top(m, mut memo, lin, holes, 4u32, 0u32, steps) {
-        Option.Some(value) => assert value.len() == 1 && (value[0] is blood.cfg.Step.Field)
+        Option.Some(value) => assert value.len() == 1 && (value[0] is bloody.cfg.Step.Field)
         Option.None => assert false
     }
     let w = ph_walk([4u32], lin)
@@ -138,10 +138,10 @@ test "plan_path_tys is linear and agrees with plan_path_ty on every prefix" {
         compiler.BirStructDef { def: 1, fields: [compiler.BirField { name: "inner", ty: 2 }], field_ranges: [Option.None] },
         compiler.BirStructDef { def: 2, fields: [compiler.BirField { name: "pair", ty: 3 }, compiler.BirField { name: "deep", ty: 4 }], field_ranges: [Option.None, Option.None] },
     ]
-    let pair = blood.cfg.Step.Field { index: 0 }
-    let inner = blood.cfg.Step.Field { index: 0 }
-    let a = blood.cfg.Step.Field { index: 0 }
-    let steps: Vec<blood.cfg.Step> = [pair, inner, a]
+    let pair = bloody.cfg.Step.Field { index: 0 }
+    let inner = bloody.cfg.Step.Field { index: 0 }
+    let a = bloody.cfg.Step.Field { index: 0 }
+    let steps: Vec<bloody.cfg.Step> = [pair, inner, a]
     match plan_path_tys(m, 4u32, steps) {
         Option.Some((tys, at)) => {
             assert at == 1 && tys.len() == 3
@@ -159,7 +159,7 @@ test "plan_path_tys is linear and agrees with plan_path_ty on every prefix" {
         Option.Some((tys, at)) => assert tys.len() == 0 && at == 4
         Option.None => assert false
     }
-    let bad: Vec<blood.cfg.Step> = [blood.cfg.Step.Field { index: 0 }]
+    let bad: Vec<bloody.cfg.Step> = [bloody.cfg.Step.Field { index: 0 }]
     match plan_path_tys(m, 1u32, bad) { Option.Some { .. } => assert false, Option.None => () }
 }
 
@@ -168,7 +168,7 @@ priv fn ph_walk(slot_tys: Vec<u32>, lin: Vec<u8>) -> PlanWalk {
     PlanWalk { slot_tys: slot_tys.clone(), lending: Vec.filled(ns, false), zero: Vec.filled(ns, false), touched: [], lin: lin.clone() }
 }
 
-priv fn ph_set_from(mut pool: PlanHolePool, paths: Vec<Vec<blood.cfg.Step>>) -> u32 fails { blood.Unsupported } {
+priv fn ph_set_from(mut pool: PlanHolePool, paths: Vec<Vec<bloody.cfg.Step>>) -> u32 fails { bloody.Unsupported } {
     let id = 0u32
     for p in paths {
         let pid = plan_pool_intern_slice(mut pool, p.view_of())?
@@ -177,7 +177,7 @@ priv fn ph_set_from(mut pool: PlanHolePool, paths: Vec<Vec<blood.cfg.Step>>) -> 
     id
 }
 
-priv fn ph_assert_top_matches(m: compiler.BirModule, mut memo: compiler.AbiMemo, mut w: PlanWalk, holes: Vec<Vec<blood.cfg.Step>>, root_ty: u32, steps: Vec<blood.cfg.Step>) fails { blood.Unsupported } {
+priv fn ph_assert_top_matches(m: compiler.BirModule, mut memo: compiler.AbiMemo, mut w: PlanWalk, holes: Vec<Vec<bloody.cfg.Step>>, root_ty: u32, steps: Vec<bloody.cfg.Step>) fails { bloody.Unsupported } {
     let flat: Vec<PlanHole> = [PlanHole { slot: 0u32, steps: h.clone() } for h in holes]
     let oracle = plan_hole_top(m, mut memo, w.lin, flat, root_ty, 0u32, steps)
     let set_id = ph_set_from(mut w.pool, holes)?
@@ -275,19 +275,19 @@ test "hole pool starts empty with zero interned entries and is order-independent
     assert w.pool.path_len.len() == 0 && w.pool.set_len.len() == 0
     assert plan_hole_id(occ, 0) == 0u32 && plan_hole_id(occ, 1) == 0u32
     // Dropping a prefix from empty or non-matching set does not allocate new sets.
-    let p0_arr: [blood.cfg.Step; 1] = [blood.cfg.Step.Field { index: 0 }]
+    let p0_arr: [bloody.cfg.Step; 1] = [bloody.cfg.Step.Field { index: 0 }]
     assert plan_pool_drop_prefix(mut w.pool, 0u32, p0_arr)? == 0u32
-    let f0 = blood.cfg.Step.Field { index: 0 }
-    let f1 = blood.cfg.Step.Field { index: 1 }
-    let f2 = blood.cfg.Step.Field { index: 2 }
+    let f0 = bloody.cfg.Step.Field { index: 0 }
+    let f1 = bloody.cfg.Step.Field { index: 1 }
+    let f2 = bloody.cfg.Step.Field { index: 2 }
     let id_a = ph_set_from(mut w.pool, [[f2], [f0], [f1]])?
     let id_b = ph_set_from(mut w.pool, [[f1], [f2], [f0]])?
     assert id_a != 0u32 && id_a == id_b
     let sets_before = w.pool.set_len.len()
     // Duplicate and ancestor-covered inserts return the exact same set ID without interning a new set.
-    let a_f0: [blood.cfg.Step; 1] = [f0]
-    let a_f0_f1: [blood.cfg.Step; 2] = [f0, f1]
-    let a_f9: [blood.cfg.Step; 1] = [blood.cfg.Step.Field { index: 9 }]
+    let a_f0: [bloody.cfg.Step; 1] = [f0]
+    let a_f0_f1: [bloody.cfg.Step; 2] = [f0, f1]
+    let a_f9: [bloody.cfg.Step; 1] = [bloody.cfg.Step.Field { index: 9 }]
     let p_f0 = plan_pool_intern_slice(mut w.pool, a_f0)?
     let p_f0_f1 = plan_pool_intern_slice(mut w.pool, a_f0_f1)?
     assert plan_pool_insert_pid(mut w.pool, id_a, p_f0)? == id_a
@@ -307,14 +307,14 @@ test "plan_hole_top_fast matches plan_hole_top across structs, tuples, enums, un
     let memo = compiler.abi_memo(m)
     let lin = Vec.filled(m.types.len(), 0u8)
     let w = ph_walk([5u32], lin)
-    let f0 = blood.cfg.Step.Field { index: 0 }
-    let f1 = blood.cfg.Step.Field { index: 1 }
-    let f2 = blood.cfg.Step.Field { index: 2 }
-    let f3 = blood.cfg.Step.Field { index: 3 }
-    let u0 = blood.cfg.Step.UnionField { index: 0 }
-    let v0_0 = blood.cfg.Step.VariantField { variant: 0, index: 0 }
-    let v0_1 = blood.cfg.Step.VariantField { variant: 0, index: 1 }
-    let v1_0 = blood.cfg.Step.VariantField { variant: 1, index: 0 }
+    let f0 = bloody.cfg.Step.Field { index: 0 }
+    let f1 = bloody.cfg.Step.Field { index: 1 }
+    let f2 = bloody.cfg.Step.Field { index: 2 }
+    let f3 = bloody.cfg.Step.Field { index: 3 }
+    let u0 = bloody.cfg.Step.UnionField { index: 0 }
+    let v0_0 = bloody.cfg.Step.VariantField { variant: 0, index: 0 }
+    let v0_1 = bloody.cfg.Step.VariantField { variant: 0, index: 1 }
+    let v1_0 = bloody.cfg.Step.VariantField { variant: 1, index: 0 }
     // Nested struct partial moves, duplicate cover, widening, and full collapse.
     ph_assert_top_matches(m, mut memo, mut w, [], 5u32, [f0, f0])?
     ph_assert_top_matches(m, mut memo, mut w, [[f0, f0]], 5u32, [f0, f0])?
@@ -345,9 +345,9 @@ test "plan_hole_top_fast matches plan_hole_top across structs, tuples, enums, un
     // Cached pure_owning matches own_pure_owning across all fixture types (incl. arrays).
     for ty in 0..m.types.len() {
         let t = ty.to_u32()
-        assert plan_pure_owning(m, mut memo, mut w, t) == blood.prove.own_pure_owning(m, mut memo, t, 0)
+        assert plan_pure_owning(m, mut memo, mut w, t) == bloody.prove.own_pure_owning(m, mut memo, t, 0)
         // Second query hits cache and agrees.
-        assert plan_pure_owning(m, mut memo, mut w, t) == blood.prove.own_pure_owning(m, mut memo, t, 0)
+        assert plan_pure_owning(m, mut memo, mut w, t) == bloody.prove.own_pure_owning(m, mut memo, t, 0)
     }
     assert plan_pure_owning(m, mut memo, mut w, 9u32)
     assert !plan_pure_owning(m, mut memo, mut w, 10u32)
@@ -361,16 +361,16 @@ test "plan_hole_top_fast matches plan_hole_top across structs, tuples, enums, un
 
 test "plan_pool_hits_hole matches cfg_steps_alias across field, variant, union, element, and deref" {
     let pool = PlanHolePool {}
-    let f0 = blood.cfg.Step.Field { index: 0 }
-    let f1 = blood.cfg.Step.Field { index: 1 }
-    let v0 = blood.cfg.Step.VariantField { variant: 0, index: 0 }
-    let v1 = blood.cfg.Step.VariantField { variant: 1, index: 0 }
-    let u0 = blood.cfg.Step.UnionField { index: 0 }
-    let u1 = blood.cfg.Step.UnionField { index: 1 }
-    let e0 = blood.cfg.Step.Element { at: blood.Ordinal.of(0) }
-    let e1 = blood.cfg.Step.Element { at: blood.Ordinal.of(1) }
-    let dr = blood.cfg.Step.Deref
-    let sets: Vec<Vec<Vec<blood.cfg.Step>>> = [
+    let f0 = bloody.cfg.Step.Field { index: 0 }
+    let f1 = bloody.cfg.Step.Field { index: 1 }
+    let v0 = bloody.cfg.Step.VariantField { variant: 0, index: 0 }
+    let v1 = bloody.cfg.Step.VariantField { variant: 1, index: 0 }
+    let u0 = bloody.cfg.Step.UnionField { index: 0 }
+    let u1 = bloody.cfg.Step.UnionField { index: 1 }
+    let e0 = bloody.cfg.Step.Element { at: bloody.Ordinal.of(0) }
+    let e1 = bloody.cfg.Step.Element { at: bloody.Ordinal.of(1) }
+    let dr = bloody.cfg.Step.Deref
+    let sets: Vec<Vec<Vec<bloody.cfg.Step>>> = [
         [[f0]],
         [[f0], [f1]],
         [[f0, v0]],
@@ -383,14 +383,14 @@ test "plan_pool_hits_hole matches cfg_steps_alias across field, variant, union, 
         [[dr]],
         [[f0, dr, f1]],
     ]
-    let queries: Vec<Vec<blood.cfg.Step>> = [
+    let queries: Vec<Vec<bloody.cfg.Step>> = [
         [], [f0], [f1], [f0, f1], [f0, v0], [f0, v1], [f1, f0], [v0], [v1],
         [u0], [u1], [f0, u1], [f0, e0], [f0, e1], [f1, e0], [e1, f1], [dr], [f0, dr, f0], [f1, dr],
     ]
     for s in sets {
         let sid = ph_set_from(mut pool, s.clone())?
         for q in queries {
-            let expected = for h in s { if blood.place.cfg_steps_alias(h.view_of(), q.view_of()) { break true } } else { false }
+            let expected = for h in s { if bloody.place.cfg_steps_alias(h.view_of(), q.view_of()) { break true } } else { false }
             assert plan_pool_hits_hole(pool, sid, q.view_of()) == expected
         }
     }
@@ -400,10 +400,10 @@ test "plan_join, plan_clear_hole, and mixed nm>=2 drops preserve state, mixed, a
     let m = ph_fixture_module()
     let memo = compiler.abi_memo(m)
     let lin = Vec.filled(m.types.len(), 0u8)
-    let f0 = blood.cfg.Step.Field { index: 0 }
-    let f1 = blood.cfg.Step.Field { index: 1 }
-    let f2 = blood.cfg.Step.Field { index: 2 }
-    let f3 = blood.cfg.Step.Field { index: 3 }
+    let f0 = bloody.cfg.Step.Field { index: 0 }
+    let f1 = bloody.cfg.Step.Field { index: 1 }
+    let f2 = bloody.cfg.Step.Field { index: 2 }
+    let f3 = bloody.cfg.Step.Field { index: 3 }
     // TwoMixed (slot 0) and OneMixed (slot 1) and Outer (slot 2)
     let w = ph_walk([11u32, 12u32, 5u32], lin)
     let occ = PlanOcc { states: [compiler.SlotState.Init, compiler.SlotState.Init, compiler.SlotState.Init] }
@@ -462,15 +462,15 @@ test "plan_join, plan_clear_hole, and mixed nm>=2 drops preserve state, mixed, a
     let w2 = ph_walk([5u32], lin)
     let o2 = PlanOcc { states: [compiler.SlotState.Uninit] }
     let (act1, _) = plan_store(m, mut memo, mut o2, mut w2, 0u32, [f0, f0], true)?
-    assert act1 is blood.cfg.StoreAction.IntoEmpty && o2.states[0] is compiler.SlotState.Init
+    assert act1 is bloody.cfg.StoreAction.IntoEmpty && o2.states[0] is compiler.SlotState.Init
     assert w2.zero[0]
     let sibs = ph_set_from(mut w2.pool, [[f0, f1], [f1]])?
     assert plan_hole_id(o2, 0) == sibs
     // Filling a hole returns IntoEmpty; filling an already-full field returns ReplaceOld.
     let (act2, _) = plan_store(m, mut memo, mut o2, mut w2, 0u32, [f0, f1], true)?
-    assert act2 is blood.cfg.StoreAction.IntoEmpty
+    assert act2 is bloody.cfg.StoreAction.IntoEmpty
     let (act3, _) = plan_store(m, mut memo, mut o2, mut w2, 0u32, [f0, f1], true)?
-    assert act3 is blood.cfg.StoreAction.ReplaceOld
+    assert act3 is bloody.cfg.StoreAction.ReplaceOld
     // Filling the last hole empties the hole set.
     let _ = plan_store(m, mut memo, mut o2, mut w2, 0u32, [f1], true)?
     assert plan_hole_id(o2, 0) == 0u32
@@ -503,9 +503,9 @@ test "wide struct collapse shares one interned hole chain across sibling slots w
     let w = ph_walk(Vec.filled(16, 4u32), lin)
     let occ = PlanOcc { states: Vec.filled(16, compiler.SlotState.Init) }
     let entry: Vec<PlanOcc> = []
-    let st: Vec<blood.cfg.Step> = [blood.cfg.Step.Field { index: 0 }]
+    let st: Vec<bloody.cfg.Step> = [bloody.cfg.Step.Field { index: 0 }]
     for k in 0..200 {
-        st[0] = blood.cfg.Step.Field { index: k.to_u32() }
+        st[0] = bloody.cfg.Step.Field { index: k.to_u32() }
         assert plan_drop_applies(m, mut memo, occ, mut w, 0u32, st)
         plan_take(m, mut memo, mut occ, mut w, 0u32, st)?
         plan_pool_maybe_compact(mut w.pool, entry, occ)?
@@ -516,7 +516,7 @@ test "wide struct collapse shares one interned hole chain across sibling slots w
     let first_id = plan_hole_id(occ, 0)
     for si in 1..16 {
         for k in 0..200 {
-            st[0] = blood.cfg.Step.Field { index: k.to_u32() }
+            st[0] = bloody.cfg.Step.Field { index: k.to_u32() }
             assert plan_drop_applies(m, mut memo, occ, mut w, si.to_u32(), st)
             plan_take(m, mut memo, mut occ, mut w, si.to_u32(), st)?
             plan_pool_maybe_compact(mut w.pool, entry, occ)?
@@ -524,23 +524,23 @@ test "wide struct collapse shares one interned hole chain across sibling slots w
         assert plan_hole_id(occ, si) == first_id
     }
     assert w.pool.set_len.len() == sets_after_first
-    assert !plan_drop_applies(m, mut memo, occ, mut w, 0u32, [blood.cfg.Step.Field { index: 200 }])
-    assert !plan_drop_applies(m, mut memo, occ, mut w, 0u32, [blood.cfg.Step.Field { index: 201 }])
+    assert !plan_drop_applies(m, mut memo, occ, mut w, 0u32, [bloody.cfg.Step.Field { index: 200 }])
+    assert !plan_drop_applies(m, mut memo, occ, mut w, 0u32, [bloody.cfg.Step.Field { index: 201 }])
     // Force-take m0 then m1 collapses slot 0 completely to Uninit.
-    plan_take(m, mut memo, mut occ, mut w, 0u32, [blood.cfg.Step.Field { index: 200 }])?
+    plan_take(m, mut memo, mut occ, mut w, 0u32, [bloody.cfg.Step.Field { index: 200 }])?
     assert occ.states[0] is compiler.SlotState.Init
-    assert plan_drop_applies(m, mut memo, occ, mut w, 0u32, [blood.cfg.Step.Field { index: 201 }])
-    plan_take(m, mut memo, mut occ, mut w, 0u32, [blood.cfg.Step.Field { index: 201 }])?
+    assert plan_drop_applies(m, mut memo, occ, mut w, 0u32, [bloody.cfg.Step.Field { index: 201 }])
+    plan_take(m, mut memo, mut occ, mut w, 0u32, [bloody.cfg.Step.Field { index: 201 }])?
     assert occ.states[0] is compiler.SlotState.Uninit && plan_hole_id(occ, 0) == 0u32
 }
 
 test "plan_pool_compact preserves live IDs in entry and occ and recycles freed IDs" {
     let pool = PlanHolePool {}
-    let f0 = blood.cfg.Step.Field { index: 0 }
-    let f1 = blood.cfg.Step.Field { index: 1 }
-    let f2 = blood.cfg.Step.Field { index: 2 }
-    let f3 = blood.cfg.Step.Field { index: 3 }
-    let f4 = blood.cfg.Step.Field { index: 4 }
+    let f0 = bloody.cfg.Step.Field { index: 0 }
+    let f1 = bloody.cfg.Step.Field { index: 1 }
+    let f2 = bloody.cfg.Step.Field { index: 2 }
+    let f3 = bloody.cfg.Step.Field { index: 3 }
+    let f4 = bloody.cfg.Step.Field { index: 4 }
     let s1 = ph_set_from(mut pool, [[f0]])?
     let s2 = ph_set_from(mut pool, [[f1]])?
     let s3 = ph_set_from(mut pool, [[f2]])?
@@ -553,10 +553,10 @@ test "plan_pool_compact preserves live IDs in entry and occ and recycles freed I
     assert pool.set_len.len() == 3 && pool.live_set_count == 2 && pool.free_sets.len() == 1
     assert pool.set_elems.len() == 2
     assert pool.insert_cache.len() == 0 && pool.union_cache.len() == 0
-    let a0: [blood.cfg.Step; 1] = [f0]
-    let a1: [blood.cfg.Step; 1] = [f1]
-    let a2: [blood.cfg.Step; 1] = [f2]
-    let a4: [blood.cfg.Step; 1] = [f4]
+    let a0: [bloody.cfg.Step; 1] = [f0]
+    let a1: [bloody.cfg.Step; 1] = [f1]
+    let a2: [bloody.cfg.Step; 1] = [f2]
+    let a4: [bloody.cfg.Step; 1] = [f4]
     assert plan_pool_in_holes(pool, s1, a0) && !plan_pool_in_holes(pool, s1, a2)
     assert plan_pool_in_holes(pool, s3, a2) && !plan_pool_in_holes(pool, s3, a0)
     // Interning a new set reuses s2's freed slot without growing set_len or aliasing s1/s3.
@@ -575,11 +575,11 @@ test "plan_pool_maybe_compact bounds retained elements on high-fan-in distinct-a
     let k_arms: u64 = 2048
     let entry: Vec<PlanOcc> = [PlanOcc { states: [compiler.SlotState.Init] }]
     let arm = PlanOcc { states: [compiler.SlotState.Init], holes: [0u32] }
-    let step_buf: Vec<blood.cfg.Step> = [blood.cfg.Step.Field { index: 0 }]
+    let step_buf: Vec<bloody.cfg.Step> = [bloody.cfg.Step.Field { index: 0 }]
     let peak_elems: u64 = 0
     let compactions: u64 = 0
     for k in 0..k_arms {
-        step_buf[0] = blood.cfg.Step.Field { index: k.to_u32() }
+        step_buf[0] = bloody.cfg.Step.Field { index: k.to_u32() }
         let pid = plan_pool_intern_slice(mut pool, step_buf.view_of())?
         arm.holes[0] = plan_pool_insert_pid(mut pool, 0u32, pid)?
         let _ = plan_join(mut entry[0], arm, mut pool)?
@@ -593,7 +593,7 @@ test "plan_pool_maybe_compact bounds retained elements on high-fan-in distinct-a
     assert peak_elems <= HOLE_COMPACT_MIN_ELEMS + 4096
     let merged_id = plan_hole_id(entry[0], 0)
     for k in 0..k_arms {
-        step_buf[0] = blood.cfg.Step.Field { index: k.to_u32() }
+        step_buf[0] = bloody.cfg.Step.Field { index: k.to_u32() }
         assert plan_pool_in_holes(pool, merged_id, step_buf.view_of())
     }
     arm.holes[0] = 0u32
@@ -607,14 +607,14 @@ test "plan_pool_maybe_compact bounds retained elements on sequential single-bloc
     let memo = compiler.abi_memo(m)
     let lin = Vec.filled(m.types.len(), 0u8)
     let w = ph_walk([4u32], lin)
-    let keep_id = ph_set_from(mut w.pool, [[blood.cfg.Step.Field { index: 0 }], [blood.cfg.Step.Field { index: 7 }]])?
+    let keep_id = ph_set_from(mut w.pool, [[bloody.cfg.Step.Field { index: 0 }], [bloody.cfg.Step.Field { index: 7 }]])?
     let entry: Vec<PlanOcc> = [PlanOcc { states: [compiler.SlotState.Init], holes: [keep_id] }]
     let occ = PlanOcc { states: [compiler.SlotState.Init] }
-    let st: Vec<blood.cfg.Step> = [blood.cfg.Step.Field { index: 0 }]
+    let st: Vec<bloody.cfg.Step> = [bloody.cfg.Step.Field { index: 0 }]
     let peak_elems: u64 = 0
     let compactions: u64 = 0
     for k in 0..f_drop {
-        st[0] = blood.cfg.Step.Field { index: k.to_u32() }
+        st[0] = bloody.cfg.Step.Field { index: k.to_u32() }
         plan_take(m, mut memo, mut occ, mut w, 0u32, st)?
         let before = w.pool.set_elems.len()
         if before > peak_elems { peak_elems = before }
@@ -624,13 +624,13 @@ test "plan_pool_maybe_compact bounds retained elements on sequential single-bloc
     assert compactions > 0
     assert peak_elems <= HOLE_COMPACT_MIN_ELEMS + 4096
     // Unrelated block's live set survived every compaction intact.
-    let a0: [blood.cfg.Step; 1] = [blood.cfg.Step.Field { index: 0 }]
-    let a7: [blood.cfg.Step; 1] = [blood.cfg.Step.Field { index: 7 }]
-    let a1: [blood.cfg.Step; 1] = [blood.cfg.Step.Field { index: 1 }]
+    let a0: [bloody.cfg.Step; 1] = [bloody.cfg.Step.Field { index: 0 }]
+    let a7: [bloody.cfg.Step; 1] = [bloody.cfg.Step.Field { index: 7 }]
+    let a1: [bloody.cfg.Step; 1] = [bloody.cfg.Step.Field { index: 1 }]
     assert plan_pool_in_holes(w.pool, keep_id, a0) && plan_pool_in_holes(w.pool, keep_id, a7)
     assert !plan_pool_in_holes(w.pool, keep_id, a1)
     // Dropping the final mixed sibling collapses slot 0 to Uninit and releases its elements.
-    st[0] = blood.cfg.Step.Field { index: f_drop.to_u32() }
+    st[0] = bloody.cfg.Step.Field { index: f_drop.to_u32() }
     plan_take(m, mut memo, mut occ, mut w, 0u32, st)?
     assert occ.states[0] is compiler.SlotState.Uninit && plan_hole_id(occ, 0) == 0u32
     plan_pool_compact(mut w.pool, entry, occ)?

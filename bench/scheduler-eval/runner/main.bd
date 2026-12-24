@@ -10,8 +10,8 @@ struct Opts {
     timeout_s: f64,
     only: Vec<str>,
     rust_mode: str,
-    blood: str,
-    blood_wrap: str,
+    bloody: str,
+    bloody_wrap: str,
     build_only: bool,
     skip_build: bool,
     list_only: bool,
@@ -24,7 +24,7 @@ fn die(msg: str) -> u8 needs { std.sys.Stdio } {
 }
 
 fn print_usage() needs { std.sys.Stdio } {
-    println("usage: scheduler-eval-runner [options]\n  --out FILE          JSON report path, or - for none (default)\n  --bin-dir DIR       build dir outside the repository (default: <tmp>/scheduler-eval-bin)\n  --suite-dir DIR     path to bench/scheduler-eval (default: cwd)\n  --runs N            timed runs per variant and row (default 6; <5 is a smoke test)\n  --warmups N         discarded warmup runs (default 1)\n  --timeout-s S       hard kill timeout in seconds (default 10)\n  --only w1,w5        comma-separated workloads\n  --rust auto|rt|std  Rust flavor (default auto)\n  --blood PATH        bdc compiler (default env BLOOD or bdc)\n  --blood-wrap CMD    command prefix for bdc invocations\n  --build-only        build only (exit 0 all ok, 3 any unavailable)\n  --skip-build        reuse previously built binaries\n  --list              print rows with CPU budgets and exit")
+    println("usage: scheduler-eval-runner [options]\n  --out FILE          JSON report path, or - for none (default)\n  --bin-dir DIR       build dir outside the repository (default: <tmp>/scheduler-eval-bin)\n  --suite-dir DIR     path to bench/scheduler-eval (default: cwd)\n  --runs N            timed runs per variant and row (default 6; <5 is a smoke test)\n  --warmups N         discarded warmup runs (default 1)\n  --timeout-s S       hard kill timeout in seconds (default 10)\n  --only w1,w5        comma-separated workloads\n  --rust auto|rt|std  Rust flavor (default auto)\n  --blood PATH        bdc compiler (default env BLOOD or bdc)\n  --bdc-wrap CMD    command prefix for bdc invocations\n  --build-only        build only (exit 0 all ok, 3 any unavailable)\n  --skip-build        reuse previously built binaries\n  --list              print rows with CPU budgets and exit")
 }
 
 fn parse_opts(args: Vec<str>) -> Result<Opts, str> needs { std.sys.Env } {
@@ -38,8 +38,8 @@ fn parse_opts(args: Vec<str>) -> Result<Opts, str> needs { std.sys.Env } {
         timeout_s: 10.0,
         only: [],
         rust_mode: "auto",
-        blood: std.sys.Env.var("BLOOD") ?? "bdc",
-        blood_wrap: std.sys.Env.var("BLOOD_WRAP") ?? "",
+        bloody: std.sys.Env.var("BLOOD") ?? "bdc",
+        bloody_wrap: std.sys.Env.var("BDC_WRAP") ?? "",
         build_only: false,
         skip_build: false,
         list_only: false,
@@ -73,8 +73,8 @@ fn parse_opts(args: Vec<str>) -> Result<Opts, str> needs { std.sys.Env } {
             } else if a == "--rust" {
                 if v != "auto" && v != "rt" && v != "std" { return Result.Err("--rust must be auto, rt, or std") }
                 opts.rust_mode = v
-            } else if a == "--blood" { opts.blood = v }
-            else if a == "--blood-wrap" { opts.blood_wrap = v }
+            } else if a == "--blood" { opts.bdc = v }
+            else if a == "--bdc-wrap" { opts.bloody_wrap = v }
             else { return Result.Err("unknown option: $a") }
         }
     }
@@ -102,7 +102,7 @@ fn run_config(opts: Opts, row: Row, available: Vec<str>, host: HostInfo, base_en
     let failing: Vec<u64> = []
     let skipped: Vec<u64> = []
     for _ in 0..nv { runs_by_v.push([]); failing.push(0); skipped.push(0) }
-    let pool_unsupported = row.threads > BLOOD_SLOTS
+    let pool_unsupported = row.threads > BDC_SLOTS
     let timeout_ns: u64 = (opts.timeout_s * 1_000_000_000.0).to_u64()
     let total_rounds = opts.warmups + opts.runs
 
@@ -119,7 +119,7 @@ fn run_config(opts: Opts, row: Row, available: Vec<str>, host: HostInfo, base_en
                 continue
             }
             let cmd = build_command(opts.bin_dir, variant, row)
-            let renv = env_set(base_env, "BLOOD_THREADS", "${row.threads}")
+            let renv = env_set(base_env, "BDC_THREADS", "${row.threads}")
             let raw = run_once(cmd, "", renv, timeout_ns, is_sampled(row.workload))
             let j = judge_run(row, variant, raw, opts.timeout_s, priv_pairs)
             failing[vi] = if j.status == "OK" { 0 } else { failing[vi] + 1 }
@@ -165,7 +165,7 @@ fn run_config(opts: Opts, row: Row, available: Vec<str>, host: HostInfo, base_en
         let detail: Option<str> = .None
         if pool_unsupported && variant == V_POOL {
             status = "UNSUPPORTED"
-            detail = .Some("pool has $BLOOD_SLOTS slots; this row needs ${row.threads}")
+            detail = .Some("pool has $BDC_SLOTS slots; this row needs ${row.threads}")
         } else if n_bad == 0 && n_timed_ok == opts.runs {
             status = "OK"
         } else if n_timed_ok == 0 {
@@ -237,7 +237,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Cloc
         let mk_bin: bool = try { std.sys.Fs.make_dir_all(opts.bin_dir)?; true } catch { std.sys.IoError { .. } => false }
         if !mk_bin { return die("cannot create --bin-dir") }
         println("toolchains")
-        let t_blood = build_blood(opts.suite_dir, opts.bin_dir, opts.blood, opts.blood_wrap, opts.skip_build, inherited, priv_pairs)
+        let t_blood = build_blood(opts.suite_dir, opts.bin_dir, opts.bdc, opts.bloody_wrap, opts.skip_build, inherited, priv_pairs)
         let t_go = build_go(opts.suite_dir, opts.bin_dir, opts.skip_build, inherited, priv_pairs)
         let t_rust = build_rust(opts.suite_dir, opts.bin_dir, opts.rust_mode, opts.skip_build, inherited, priv_pairs)
         let t_c = build_c(opts.suite_dir, opts.bin_dir, host.arch, opts.skip_build, inherited, priv_pairs)
@@ -257,7 +257,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Cloc
             match t.error {
                 .Some(e) => missing_langs.push((t.lang.clone(), e.clone())),
                 .None => {
-                    if t.lang == "blood" { available.push(V_POOL.clone()) }
+                    if t.lang == "bloody" { available.push(V_POOL.clone()) }
                     else if t.lang == "go" { available.push(V_GO.clone()) }
                     else if t.lang == "c" { available.push(V_C.clone()) }
                     else if t.lang == "rust" {

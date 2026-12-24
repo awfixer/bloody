@@ -1,22 +1,22 @@
 /// Toolchain installation, listing, default switching, and manifest pinning (`bdc toolchain`).
 ///
-/// Layout under `~/.blood` (POSIX) or `%LOCALAPPDATA%/Bloody` (Windows):
+/// Layout under `~/.bdc` (POSIX) or `%LOCALAPPDATA%/Bloody` (Windows):
 ///   default -> toolchains/v<ver>
-///   bin/blood -> ../default/blood
+///   bin/bloody -> ../default/bloody
 ///   bin/bdc-dev -> ../default/bdc-dev
-///   toolchains/v<ver>/{blood, bdc-dev, std-store/, ...}
+///   toolchains/v<ver>/{bloody, bdc-dev, std-store/, ...}
 ///
 /// Downloads use `curl` first with `gh release download` fallback (matching `.github/release/seed.sh`
 /// so unaudited `pkg/tls` stays out of `tools/bootstrap-members.txt`). Archives are verified against
 /// `SHA256SUMS.txt` fail-closed via `std.crypto.sha256` before unpacking into a same-volume staging
-/// directory and atomically renaming into `toolchains/v<ver>`. Never modifies `~/.local/bin/blood`.
-namespace blood.drive_core;
+/// directory and atomically renaming into `toolchains/v<ver>`. Never modifies `~/.local/bin/bloody`.
+namespace bloody.drive_core;
 
-pub const TOOLCHAIN_DEFAULT_REPO: str = "anomalyco/blood"
-pub const TOOLCHAIN_REPO_ENV: str = "BLOOD_TOOLCHAIN_REPO"
-pub const TOOLCHAIN_RELEASE_REPO_ALIAS_ENV: str = "BLOOD_RELEASE_REPO"
-pub const TOOLCHAIN_AUTO_ENV: str = "BLOOD_TOOLCHAIN_AUTO"
-pub const TOOLCHAIN_OFFLINE_ENV: str = "BLOOD_OFFLINE"
+pub const TOOLCHAIN_DEFAULT_REPO: str = "awfixer/bloody"
+pub const TOOLCHAIN_REPO_ENV: str = "BDC_TOOLCHAIN_REPO"
+pub const TOOLCHAIN_RELEASE_REPO_ALIAS_ENV: str = "BDC_RELEASE_REPO"
+pub const TOOLCHAIN_AUTO_ENV: str = "BDC_TOOLCHAIN_AUTO"
+pub const TOOLCHAIN_OFFLINE_ENV: str = "BDC_OFFLINE"
 
 /// One installed toolchain version discovered under `<tc_root>/toolchains/`.
 @derive(std.Eq, std.Show)
@@ -53,7 +53,7 @@ priv fn tc_check_repo_slug(repo: str) -> Result<(), str> {
 }
 
 /// GitHub `owner/repo` slug used to fetch compiler release archives.
-/// Precedence: `BLOOD_TOOLCHAIN_REPO` > `BLOOD_RELEASE_REPO` > `anomalyco/blood`.
+/// Precedence: `BDC_TOOLCHAIN_REPO` > `BDC_RELEASE_REPO` > `awfixer/bloody`.
 pub fn toolchain_release_repo() -> Result<str, str> needs { std.os.Libc } {
     let primary = env_text(TOOLCHAIN_REPO_ENV).trim()
     let raw = if primary != "" {
@@ -68,8 +68,8 @@ pub fn toolchain_release_repo() -> Result<str, str> needs { std.os.Libc } {
 
 /// Release-archive platform suffix for the physical host (`macos-arm64`, `linux-x86_64`, or
 /// `linux-arm64`).
-/// Ignores `BLOOD_NATIVE_TARGET` cross-compilation overrides. Windows archives carry binary
-/// `.blood-proof-mtimes` metadata restored by `tools/install/install.ps1`, so Windows returns an explicit
+/// Ignores `BDC_NATIVE_TARGET` cross-compilation overrides. Windows archives carry binary
+/// `.bdc-proof-mtimes` metadata restored by `tools/install/install.ps1`, so Windows returns an explicit
 /// error pointing there rather than extracting without proof timestamps.
 pub fn toolchain_host_platform() -> Result<str, str> {
     let os = std.os.target()
@@ -82,7 +82,7 @@ priv fn toolchain_host_platform_for(os: std.os.Os, cpu: Option<std.os.CpuArch>) 
         (.MacOs, .Some(.Aarch64)) => Result.Ok("macos-arm64")
         (.Linux, .Some(.X86_64)) => Result.Ok("linux-x86_64")
         (.Linux, .Some(.Aarch64)) => Result.Ok("linux-arm64")
-        (.Windows, _) => Result.Err("automatic install is not yet supported on Windows; use tools/install/install.ps1 with -InstallRoot to preserve .blood-proof-mtimes")
+        (.Windows, _) => Result.Err("automatic install is not yet supported on Windows; use tools/install/install.ps1 with -InstallRoot to preserve .bdc-proof-mtimes")
         _ => Result.Err("no prebuilt Bloody toolchain archive for this host platform")
     }
 }
@@ -90,9 +90,9 @@ priv fn toolchain_host_platform_for(os: std.os.Os, cpu: Option<std.os.CpuArch>) 
 /// Release asset filename for version `ver` (`X.Y.Z`) and `platform`.
 pub fn toolchain_archive_name(ver: str, platform: str) -> str {
     if platform.starts_with("windows-") {
-        "blood-$ver-$platform.zip"
+        "bdc-$ver-$platform.zip"
     } else {
-        "blood-$ver-$platform.tar.gz"
+        "bdc-$ver-$platform.tar.gz"
     }
 }
 
@@ -904,7 +904,7 @@ priv fn tc_ensure_real_dir_fd(path: str, label: str) -> Result<std.os.DirFd, str
 /// the final target, and fails when even the anchor root itself cannot be inspected.
 /// A missing tail may sit beneath an already-existing real directory even when an OS/user
 /// ancestor above it is a symlink (macOS `/tmp -> private/tmp`, `/var -> private/var`, and a
-/// symlinked HOME whose `.blood` already exists), which avoids opening execute-only `0111`
+/// symlinked HOME whose `.bdc` already exists), which avoids opening execute-only `0111`
 /// ancestors. An already-existing real directory is accepted from the no-follow `lstat` without
 /// reopening it; a missing tail on POSIX is created through [[tc_ensure_real_dir_fd]] (pinning
 /// the deepest existing directory with `O_NOFOLLOW | O_DIRECTORY` and closing the descriptor
@@ -1250,7 +1250,7 @@ pub fn toolchain_archive_member_safe(raw: str) -> bool {
     true
 }
 
-/// Whether `tc_root/toolchains/v<ver>` holds a non-empty executable `blood` binary and a non-empty
+/// Whether `tc_root/toolchains/v<ver>` holds a non-empty executable `bloody` binary and a non-empty
 /// sealed `std-store/sysroot.k2` manifest (POSIX), verified with no-follow `lstat` on every
 /// component so incomplete installs and symlinked entries are not treated as complete.
 priv fn tc_install_complete(tc_root: str, ver: str) -> bool needs { std.os.Libc } {
@@ -1265,10 +1265,10 @@ priv fn tc_install_complete(tc_root: str, ver: str) -> bool needs { std.os.Libc 
     if std.os.target() is .Windows {
         let win_bin_dir = tc_bin_dir_for(style, target_dir)
         if !tc_is_dir_nofollow(win_bin_dir) { return false }
-        let Option.Some(st) = tc_lstat_opt(join_root_rel_for(win_bin_dir, "blood.exe", style)) else { return false }
+        let Option.Some(st) = tc_lstat_opt(join_root_rel_for(win_bin_dir, "bloody.exe", style)) else { return false }
         return st.kind is std.sys.FileKind.File && st.len > 0u64
     }
-    if !tc_is_regular_exec(join_root_rel_for(target_dir, "blood", style)) { return false }
+    if !tc_is_regular_exec(join_root_rel_for(target_dir, "bloody", style)) { return false }
     let store_dir = join_root_rel_for(target_dir, "std-store", style)
     if !tc_is_dir_nofollow(store_dir) { return false }
     let Option.Some(sys_st) = tc_lstat_opt(join_root_rel_for(store_dir, "sysroot.k2", style)) else { return false }
@@ -1650,7 +1650,7 @@ pub fn toolchain_install_from_local(
         return Result.Ok(bin_path)
     }
     if platform.starts_with("windows-") {
-        return Result.Err("automatic install is not yet supported on Windows; use tools/install/install.ps1 with -InstallRoot to preserve .blood-proof-mtimes")
+        return Result.Err("automatic install is not yet supported on Windows; use tools/install/install.ps1 with -InstallRoot to preserve .bdc-proof-mtimes")
     }
     let archive_name = toolchain_archive_name(ver, platform)
     let expected = toolchain_parse_sha256sums(sums_text, archive_name)?
@@ -1758,9 +1758,9 @@ pub fn toolchain_install_from_local(
     if !tc_run_ok(extract_argv) {
         return Result.Err("failed to extract '$archive_name'")
     }
-    let stage_blood = join_root_rel(stage, "blood")
+    let stage_blood = join_root_rel(stage, "bloody")
     if !tc_is_regular_file_nofollow(stage_blood) {
-        return Result.Err("'$archive_name' did not unpack a regular blood executable")
+        return Result.Err("'$archive_name' did not unpack a regular bloody executable")
     }
     let stage_sysroot = join_root_rel(join_root_rel(stage, "std-store"), "sysroot.k2")
     if !tc_is_regular_file_nofollow(stage_sysroot) {
@@ -1894,7 +1894,7 @@ priv fn toolchain_install_inner(
         let _ = try std.os.eprint("bdc: downloading toolchain $ver ($platform) from $repo...\n")
     }
     let dl_dir = try {
-        std.os.temp_dir(host_temp_dir(), "blood-tc-dl")?
+        std.os.temp_dir(host_temp_dir(), "bdc-tc-dl")?
     } catch {
         std.os.Errno { code } => return Result.Err("failed to create temp download dir: errno $code")
     }
@@ -2054,11 +2054,11 @@ priv fn tc_restore_or_unlink_symlink_at(dir: std.os.BorrowedDirFd, name: str, ha
     }
 }
 
-/// Atomically point `<tc_root>/default` at `toolchains/v<ver>` and ensure `<tc_root>/bin/blood`
-/// (and `bdc-dev` when present) symlink through `../default/`. Never touches `~/.local/bin/blood`.
+/// Atomically point `<tc_root>/default` at `toolchains/v<ver>` and ensure `<tc_root>/bin/bloody`
+/// (and `bdc-dev` when present) symlink through `../default/`. Never touches `~/.local/bin/bloody`.
 pub fn toolchain_set_default(tc_root: str, ver: str) -> Result<(), str> needs { std.os.Libc } {
     if std.os.target() is .Windows || std.os.target() is .Wasm {
-        return Result.Err("bdc toolchain default is not yet supported on this platform; use BLOOD_TOOLCHAIN=$ver or tools/install/install.ps1")
+        return Result.Err("bdc toolchain default is not yet supported on this platform; use BDC_TOOLCHAIN=$ver or tools/install/install.ps1")
     }
     if !pkg_toolchain_version_ok(ver) {
         return Result.Err("invalid toolchain version '$ver': expected X.Y.Z (no leading 'v')")
@@ -2123,16 +2123,16 @@ pub fn toolchain_set_default(tc_root: str, ver: str) -> Result<(), str> needs { 
     }
     defer std.os.DirFd.close_quiet(move ver_fd)
     let version_dir = tc_version_dir_for(style, clean, ver)
-    let blood_rel = join_root_rel(version_dir, "blood")
-    let blood_entry = tc_fstatat_entry(ver_fd.borrow_dir(), "blood", blood_rel)?
-    let blood_ok: bool = match blood_entry {
+    let bloody_rel = join_root_rel(version_dir, "bloody")
+    let bloody_entry = tc_fstatat_entry(ver_fd.borrow_dir(), "bloody", bloody_rel)?
+    let bloody_ok: bool = match bloody_entry {
         Option.Some(cst) => {
             let meta = std.sys.stat_meta(cst)
             meta.kind is std.sys.FileKind.File && meta.len > 0u64 && (meta.mode & 73u16) != 0u16
         }
         Option.None => false
     }
-    if !blood_ok {
+    if !bloody_ok {
         return Result.Err("toolchain $ver is not installed; run `bdc toolchain install $ver`")
     }
     let store_open: Result<std.os.DirFd, std.os.Errno> = try {
@@ -2225,24 +2225,24 @@ pub fn toolchain_set_default(tc_root: str, ver: str) -> Result<(), str> needs { 
         }
     }
     defer std.os.DirFd.close_quiet(move bin_fd)
-    let blood_link = join_root_rel(bin_dir, "blood")
+    let bloody_link = join_root_rel(bin_dir, "bloody")
     let dev_link = join_root_rel(bin_dir, "bdc-dev")
     let default_link = join_root_rel(clean, "default")
     // Refuse any non-symlink swap target, then snapshot existing shims before mutating anything.
-    tc_require_absent_or_symlink_at(bin_fd.borrow_dir(), "blood", blood_link)?
+    tc_require_absent_or_symlink_at(bin_fd.borrow_dir(), "bloody", bloody_link)?
     if has_dev {
         tc_require_absent_or_symlink_at(bin_fd.borrow_dir(), "bdc-dev", dev_link)?
     }
     tc_require_absent_or_symlink_at(root_fd.borrow_dir(), "default", default_link)?
-    let blood_now = tc_fstatat_entry(bin_fd.borrow_dir(), "blood", blood_link)?
-    let had_blood_link: bool = match blood_now {
+    let bloody_now = tc_fstatat_entry(bin_fd.borrow_dir(), "bloody", bloody_link)?
+    let had_bloody_link: bool = match bloody_now {
         Option.Some(cst) => std.sys.stat_meta(cst).kind is std.sys.FileKind.Symlink
         Option.None => false
     }
-    let prev_blood_target: Option<str> = if had_blood_link {
-        match tc_readlink_at_opt(bin_fd.borrow_dir(), "blood") {
+    let prev_bloody_target: Option<str> = if had_bloody_link {
+        match tc_readlink_at_opt(bin_fd.borrow_dir(), "bloody") {
             Option.Some(target) => Option.Some(target)
-            Option.None => return Result.Err("failed to read existing symlink target for '$blood_link' before updating")
+            Option.None => return Result.Err("failed to read existing symlink target for '$bloody_link' before updating")
         }
     } else {
         Option.None
@@ -2261,10 +2261,10 @@ pub fn toolchain_set_default(tc_root: str, ver: str) -> Result<(), str> needs { 
         Option.None
     }
     // Prepare relative shims before atomically swapping `default` as the single commit point.
-    tc_swap_symlink_at(bin_fd.borrow_dir(), "blood", "../default/blood", blood_link)?
+    tc_swap_symlink_at(bin_fd.borrow_dir(), "bloody", "../default/bloody", bloody_link)?
     if has_dev {
         if tc_swap_symlink_at(bin_fd.borrow_dir(), "bdc-dev", "../default/bdc-dev", dev_link) is Result.Err(msg) {
-            tc_restore_or_unlink_symlink_at(bin_fd.borrow_dir(), "blood", had_blood_link, prev_blood_target)
+            tc_restore_or_unlink_symlink_at(bin_fd.borrow_dir(), "bloody", had_bloody_link, prev_bloody_target)
             return Result.Err(msg)
         }
     }
@@ -2272,7 +2272,7 @@ pub fn toolchain_set_default(tc_root: str, ver: str) -> Result<(), str> needs { 
         if has_dev {
             tc_restore_or_unlink_symlink_at(bin_fd.borrow_dir(), "bdc-dev", had_dev_link, prev_dev_target)
         }
-        tc_restore_or_unlink_symlink_at(bin_fd.borrow_dir(), "blood", had_blood_link, prev_blood_target)
+        tc_restore_or_unlink_symlink_at(bin_fd.borrow_dir(), "bloody", had_bloody_link, prev_bloody_target)
         return Result.Err(msg)
     }
     // Remove stale bdc-dev shim only after `default` has committed so a failed swap keeps the old one working.
@@ -2376,14 +2376,14 @@ pub fn toolchain_use(start_dir: str, ver: str) -> Result<(str, bool), str> needs
     } catch {
         std.sys.IoError { kind, .. } => return Result.Err("failed to resolve '$root': $kind")
     }
-    // Serialize manifest inspection and mutations on the same `<root>/.blood/pkg-mutation.lock`
+    // Serialize manifest inspection and mutations on the same `<root>/.bdc/pkg-mutation.lock`
     // used by `pkg_with_commit_lock`, so manifest choice and edits happen under one lock.
-    let blood_dir = join_root_rel(abs_root.clone(), ".blood")
-    if tc_is_symlink(blood_dir) {
-        return Result.Err("'$blood_dir' is a symlink, refusing to acquire workspace commit lock")
+    let bloody_dir = join_root_rel(abs_root.clone(), ".bdc")
+    if tc_is_symlink(bloody_dir) {
+        return Result.Err("'$bloody_dir' is a symlink, refusing to acquire workspace commit lock")
     }
-    tc_ensure_real_dir(blood_dir, "workspace lock directory")?
-    let lock_path = join_root_rel(blood_dir, "pkg-mutation.lock")
+    tc_ensure_real_dir(bloody_dir, "workspace lock directory")?
+    let lock_path = join_root_rel(bloody_dir, "pkg-mutation.lock")
     let lock_fd = match tc_acquire_lock(lock_path) {
         Result.Ok(fd) => fd
         Result.Err(msg) => return Result.Err(msg)
@@ -2426,7 +2426,7 @@ pub fn toolchain_use(start_dir: str, ver: str) -> Result<(str, bool), str> needs
         }
     }
     let outcome = try { manifest_set_toolchain(orig, ver)? } catch {
-        blood.Rejected { .. } => return Result.Err("$chosen: not a valid Workspace or Package manifest")
+        bloody.Rejected { .. } => return Result.Err("$chosen: not a valid Workspace or Package manifest")
         err => return Result.Err("$chosen: ${pkg_error_plain(err)}")
     }
     if !outcome.changed {
@@ -2477,7 +2477,7 @@ pub fn toolchain_exec(args: Vec<str>) -> (str, u8) needs { std.os.Libc } {
         if args.len() != 1u64 {
             return ("bdc: `toolchain list` takes no arguments\n", 2u8)
         }
-        match toolchain_list(tc_root, blood.BLOOD_VERSION) {
+        match toolchain_list(tc_root, bloody.BDC_VERSION) {
             Result.Ok(entries) => (toolchain_format_list(entries), 0u8)
             Result.Err(msg) => ("bdc: $msg\n", 2u8)
         }

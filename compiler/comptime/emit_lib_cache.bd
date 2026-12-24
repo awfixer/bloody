@@ -1,22 +1,22 @@
 /// The comptime library's toolchain and cache edges: the resolved `clang` (`el_resolved_clang`),
 /// one library compiled and linked under its content key (`el_emit_and_link_lib`, with the
-/// `BLOOD_QUERY_PROFILE=1` `ct_lib` line), and the `.meta` record that lets a warm run skip LLVM
+/// `BDC_QUERY_PROFILE=1` `ct_lib` line), and the `.meta` record that lets a warm run skip LLVM
 /// emission (`ct_lib_req`, `ct_lib_evict`), and the read-only cold-cache probe (`ct_lib_cache_has_meta`).
 /// `compile_comptime_lib` (`emit_lib.bd`) emits the IR.
-namespace blood.comptime;
+namespace bloody.comptime;
 
 /// Whether a cached build at `path` may be reused: itself (`lstat`, no link followed) a regular
 /// file this UID owns that group and other cannot write (`wk_lib_stat_ok`); on Windows, one whose
-/// owner and DACL keep it to this user, SYSTEM and Administrators (`blood.dev.win_path_private`).
+/// owner and DACL keep it to this user, SYSTEM and Administrators (`bloody.dev.win_path_private`).
 /// Any other file there, a group-writable one included, is rebuilt and replaced.
 priv fn el_lib_cached_ok(path: str) -> bool needs { std.os.Libc } {
     if !wk_lib_stat_ok(std.os.lstat(path) ?? return false) { return false }
-    std.os.target() != std.os.Os.Windows || blood.dev.win_path_private(path, false)
+    std.os.target() != std.os.Os.Windows || bloody.dev.win_path_private(path, false)
 }
 
 /// Make the fresh build `path` owner-only (`0700`, opened `O_NOFOLLOW`) before it is published,
 /// whatever the umask left, so `el_lib_cached_ok` reuses it. `false` when that fails. On Windows
-/// it inherits the private `libs` directory's DACL (`blood.dev.ensure_private_dir`), which
+/// it inherits the private `libs` directory's DACL (`bloody.dev.ensure_private_dir`), which
 /// `el_lib_cached_ok` then checks.
 priv fn el_make_private(path: str) -> bool needs { std.os.Libc } {
     if std.os.target() == std.os.Os.Windows { return el_lib_cached_ok(path) }
@@ -27,12 +27,12 @@ priv fn el_make_private(path: str) -> bool needs { std.os.Libc } {
     (try std.os.fchmod(raw, 448u32)).is_ok()
 }
 
-priv fn el_prof_on() -> bool { (provide { std.sys.Env.Snapshot } { std.sys.Env.var("BLOOD_QUERY_PROFILE") } ?? "") == "1" }
+priv fn el_prof_on() -> bool { (provide { std.sys.Env.Snapshot } { std.sys.Env.var("BDC_QUERY_PROFILE") } ?? "") == "1" }
 priv fn el_ms_between(t0: u64, t1: u64) -> u64 { std.u64.saturating_sub(t1, t0) / 1_000_000u64 }
 priv fn el_ms_since(t0: u64) -> u64 { el_ms_between(t0, std.rt.monotonic_ns()) }
 
 /// Where one `compile_comptime_lib` run spent its emission (`emit_ms`), taken only under
-/// `BLOOD_QUERY_PROFILE=1`: `prep_ms` up to the shard batch (layouts, symbols, callee records,
+/// `BDC_QUERY_PROFILE=1`: `prep_ms` up to the shard batch (layouts, symbols, callee records,
 /// packed consts), `batch_ms` preparing it, `const_ms` and `fns_ms` its `nc` const and `nf`
 /// function units (each calling the `nrt` runtime rows' helpers), and `fin_ms` the shard's
 /// assembly, wrapper, metadata and runtime IR.
@@ -181,7 +181,7 @@ priv fn el_publish_private(tmp: str, dst: str, kind: str) needs { std.os.Libc, s
 /// Atomically publish `bytes` to `path` (rename-only, no `fsync` — callers write rebuildable cache
 /// entries) as an owner-only regular file, failing closed on non-native `Fs` layers (exact `0700`
 /// on POSIX via [[std.sys.set_file_mode]]; on Windows, the live staged handle is checked via
-/// `blood.dev.win_file_handle_private` before closing, after confirming [[std.sys.Fs.native_fd]],
+/// `bloody.dev.win_file_handle_private` before closing, after confirming [[std.sys.Fs.native_fd]],
 /// without closing and reopening the path). Stages through [[std.sys.AtomicFile]]
 /// (`std.sys.Fs.temp_seed` + up to 64 `CreateNew` attempts, `NAME_MAX`-safe) so concurrent writers
 /// in the same process never collide on a shared temp name.
@@ -198,7 +198,7 @@ priv fn el_write_private_atomic(path: str, bytes: Vec<u8>) needs { std.sys.Fs } 
         // and reopening `tmp` by raw host path.
         let is_private = if std.sys.Fs.native_fd(fd) is .Some(_) {
             std.os.with_win32_handle<bool>(fd.borrow(), |h: u64| -> bool {
-                blood.dev.win_file_handle_private(h, false)
+                bloody.dev.win_file_handle_private(h, false)
             }) ?? false
         } else {
             false
@@ -214,9 +214,9 @@ priv fn el_write_private_atomic(path: str, bytes: Vec<u8>) needs { std.sys.Fs } 
     std.sys.Fs.remove_os(tmp) ?? ()
 }
 
-priv const EL_RT_DOMAIN: str = "blood.comptime.rt.v3"
-priv const EL_BASE_DOMAIN: str = "blood.comptime.base.v3"
-priv const EL_LIB_DOMAIN: str = "blood.comptime.lib.v6"
+priv const EL_RT_DOMAIN: str = "bloody.comptime.rt.v3"
+priv const EL_BASE_DOMAIN: str = "bloody.comptime.base.v3"
+priv const EL_LIB_DOMAIN: str = "bloody.comptime.lib.v6"
 
 priv fn el_obj_key(domain: str, clang: str, triple: str, flags: Vec<str>, ir: str) -> str {
     let buf: Vec<u8> = []
@@ -224,7 +224,7 @@ priv fn el_obj_key(domain: str, clang: str, triple: str, flags: Vec<str>, ir: st
     bind.Pack.pack(triple, mut buf.items)
     bind.Pack.pack(flags, mut buf.items)
     bind.Pack.pack(ir, mut buf.items)
-    blood.Hash.hex(blood.digest(domain, buf.view_of()))[0..32].clone()
+    bloody.Hash.hex(bloody.digest(domain, buf.view_of()))[0..32].clone()
 }
 
 @derive(bind.Pack)
@@ -242,7 +242,7 @@ priv fn el_lib_key(hdr: ElLibHeader, mod_irs: Vec<str>, mflags: Vec<str>, link: 
     bind.Pack.pack(mod_irs, mut lkb.items)
     bind.Pack.pack(mflags, mut lkb.items)
     bind.Pack.pack(link, mut lkb.items)
-    blood.Hash.hex(blood.digest(EL_LIB_DOMAIN, lkb.view_of()))[0..32].clone()
+    bloody.Hash.hex(bloody.digest(EL_LIB_DOMAIN, lkb.view_of()))[0..32].clone()
 }
 
 priv struct ElLibBuildPlan {
@@ -484,7 +484,7 @@ priv fn el_build_and_publish_lib(
         }
         std.sys.Fs.remove(tmp) ?? ()
     }
-    let cc_env = blood.emit.native_cc_env()
+    let cc_env = bloody.emit.native_cc_env()
     let cmds: Vec<std.sys.Command> = Vec.with_capacity(ns + 2u64)
     let labels: Vec<str> = Vec.with_capacity(ns + 2u64)
     if need_rt { el_queue_compile(clang, cc_env, rt_ll, rt_ir, plan.cflags.clone(), rt_tmp, "rt", mut cmds, mut labels)? }
@@ -549,7 +549,7 @@ priv fn el_emit_and_link_lib(
 /// LLVM emission. A record naming another key or layout, or a library the worker would refuse,
 /// is a miss: rebuilt and overwritten, never trusted.
 @derive(bind.Pack)
-pub struct CtLibMeta { pub lib_key: blood.Hash, pub lib_path: str, pub in_size: u64, pub in_align: u64, pub out_size: u64, pub out_align: u64, pub in_borrowed: bool }
+pub struct CtLibMeta { pub lib_key: bloody.Hash, pub lib_path: str, pub in_size: u64, pub in_align: u64, pub out_size: u64, pub out_align: u64, pub in_borrowed: bool }
 
 priv const CT_LIB_META_MAX_BYTES: u64 = 4096u64
 priv const CT_LIB_META_PREFIX: str = "m_"
@@ -564,12 +564,12 @@ priv fn ct_lib_meta_exe_prefix(exe_key: str) -> str {
 }
 
 /// The record name for `lib_key` built by this executable (`worker_exe_key(exe)`).
-priv fn ct_lib_meta_name(exe_key: str, lib_key: blood.Hash) -> str {
-    "${ct_lib_meta_exe_prefix(exe_key)}${blood.Hash.hex(lib_key)}${CT_LIB_META_SUFFIX}"
+priv fn ct_lib_meta_name(exe_key: str, lib_key: bloody.Hash) -> str {
+    "${ct_lib_meta_exe_prefix(exe_key)}${bloody.Hash.hex(lib_key)}${CT_LIB_META_SUFFIX}"
 }
 
 /// Whether the `len` bytes of `name` starting at `at` are all lowercase hex digits
-/// (`blood.Hash.hex`).
+/// (`bloody.Hash.hex`).
 priv fn ct_lib_meta_hex_at_ok(name: str, at: u64, len: u64) -> bool {
     if at > name.len() { return false }
     if name.len() - at < len { return false }
@@ -583,7 +583,7 @@ priv fn ct_lib_meta_hex_at_ok(name: str, at: u64, len: u64) -> bool {
 }
 
 /// Whether the 64-byte slice of `name` starting at `at` is a lowercase hex digest
-/// (`blood.Hash.hex`).
+/// (`bloody.Hash.hex`).
 priv fn ct_lib_meta_hex_ok(name: str, at: u64) -> bool {
     ct_lib_meta_hex_at_ok(name, at, CT_LIB_META_HEX_LEN)
 }
@@ -613,7 +613,7 @@ priv fn ct_lib_meta_name_matches(name: str, prefix: str) -> bool {
 
 /// `lib_key`'s record path under `libs` for `exe_key`, or `None` when the key is not a valid
 /// `worker_exe_key`.
-priv fn ct_lib_meta_path_for(exe_key: str, lib_key: blood.Hash) -> Option<str> needs { std.os.Libc, std.sys.Fs } {
+priv fn ct_lib_meta_path_for(exe_key: str, lib_key: bloody.Hash) -> Option<str> needs { std.os.Libc, std.sys.Fs } {
     if !ct_lib_meta_exe_key_ok(exe_key) { return Option.None }
     let libs = wk_libs_dir() ?? return Option.None
     Option.Some(wk_path_in(libs, ct_lib_meta_name(exe_key, lib_key)))
@@ -621,7 +621,7 @@ priv fn ct_lib_meta_path_for(exe_key: str, lib_key: blood.Hash) -> Option<str> n
 
 /// `lib_key`'s record path for this executable, or `None` when its `worker_exe_key` cannot be
 /// resolved. Resolving the key before `wk_libs_dir()` keeps a failed lookup from creating `libs`.
-priv fn ct_lib_meta_path(lib_key: blood.Hash) -> Option<str> needs { std.os.Libc, std.sys.Fs } {
+priv fn ct_lib_meta_path(lib_key: bloody.Hash) -> Option<str> needs { std.os.Libc, std.sys.Fs } {
     let exe_key = (try wk_own_exe_key()).ok() ?? return Option.None
     ct_lib_meta_path_for(exe_key, lib_key)
 }
@@ -631,12 +631,12 @@ priv fn ct_lib_meta_path(lib_key: blood.Hash) -> Option<str> needs { std.os.Libc
 /// before any allocation sized by it. A file that grew past its `fstat` size is refused. On POSIX,
 /// `std.os.open`, `fd.fstat`, and `std.os.read` each retry `EINTR`, and an error on the trailing
 /// EOF probe fails closed (`None`). Windows checks the path itself (`lstat` and its owner and
-/// DACL, `blood.dev.win_path_private`, never following a link) and then the bytes it read.
+/// DACL, `bloody.dev.win_path_private`, never following a link) and then the bytes it read.
 priv fn ct_read_private_bounded(path: str, max: u64) -> Option<Vec<u8>> needs { std.os.Libc, std.sys.Fs } {
     if std.os.target() == std.os.Os.Windows {
         let st = std.os.lstat(path) ?? return Option.None
         if !wk_lib_stat_ok(st) || std.sys.stat_size(st) < 0i64 || std.sys.stat_size(st).to_u64() > max { return Option.None }
-        if !blood.dev.win_path_private(path, false) { return Option.None }
+        if !bloody.dev.win_path_private(path, false) { return Option.None }
         let bytes: std.bytes.Bytes = try {
             std.sys.Fs.read_regular_bounded(path, max)?
         } catch {
@@ -667,7 +667,7 @@ priv fn ct_read_private_bounded(path: str, max: u64) -> Option<Vec<u8>> needs { 
 
 priv fn ct_read_lib_meta(path: str, want: CtLibMeta) -> Option<CtLibMeta> needs { std.os.Libc, std.sys.Fs } {
     let raw = ct_read_private_bounded(path, CT_LIB_META_MAX_BYTES) ?? return Option.None
-    let meta = blood_core.unpacked_within<CtLibMeta>(raw.view_of(), CT_LIB_META_MAX_BYTES) ?? return Option.None
+    let meta = bloody_core.unpacked_within<CtLibMeta>(raw.view_of(), CT_LIB_META_MAX_BYTES) ?? return Option.None
     if meta.lib_key != want.lib_key || meta.in_size != want.in_size || meta.in_align != want.in_align
         || meta.out_size != want.out_size || meta.out_align != want.out_align || meta.in_borrowed != want.in_borrowed { return Option.None }
     if !wk_lib_path_ok(meta.lib_path) || !el_lib_cached_ok(meta.lib_path) { return Option.None }
@@ -675,7 +675,7 @@ priv fn ct_read_lib_meta(path: str, want: CtLibMeta) -> Option<CtLibMeta> needs 
 }
 
 priv fn ct_write_lib_meta(path: str, meta: CtLibMeta) needs { std.os.Libc, std.sys.Fs } {
-    el_write_private_atomic(path, blood.dev.encode(meta))
+    el_write_private_atomic(path, bloody.dev.encode(meta))
 }
 
 /// Point-in-time `lstat` identity of one cached file, used to avoid evicting a concurrent rebuild.
@@ -786,7 +786,7 @@ priv fn ct_libs_hold_meta() -> bool needs { std.os.Libc, std.sys.Fs } {
     ct_libs_dir_holds_meta(libs)
 }
 
-priv const CT_CLANG_MISSING: str = "native comptime compiler not found as a resolved absolute executable; install clang or set BLOOD_CC"
+priv const CT_CLANG_MISSING: str = "native comptime compiler not found as a resolved absolute executable; install clang or set BDC_CC"
 
 /// The `LoadLib` request for `prepared`'s Resident library, reused from its `.meta` record or,
 /// when `allow_build`, built (`compile_comptime_lib`) and recorded. Its key (`ct_lib_plan`)
@@ -797,10 +797,10 @@ priv const CT_CLANG_MISSING: str = "native comptime compiler not found as a reso
 /// library embeds. A miss builds from a copy of `prepared`, so a refused library can be rebuilt
 /// (`ct_lib_evict`). Without `allow_build`, a miss or an unresolved `clang` is `None`; with it,
 /// an unresolved `clang` fails as `Gap`.
-priv fn ct_lib_req(prepared: compiler.BirModule, hash: blood.Hash, host: compiler.LlvmTarget, entry: Entry, trusted: Set<u32>, allow_build: bool) -> Option<WorkerLibReq> fails { blood.eval.Gap } {
+priv fn ct_lib_req(prepared: compiler.BirModule, hash: bloody.Hash, host: compiler.LlvmTarget, entry: Entry, trusted: Set<u32>, allow_build: bool) -> Option<WorkerLibReq> fails { bloody.eval.Gap } {
     let found = ct_lib_plan(prepared, hash, host, entry, trusted)?
     let Option.Some(plan) = found else {
-        if allow_build { fail blood.eval.Gap { what: CT_CLANG_MISSING } }
+        if allow_build { fail bloody.eval.Gap { what: CT_CLANG_MISSING } }
         return Option.None
     }
     ct_lib_req_plan(plan, prepared, host, entry, trusted, allow_build)?
@@ -818,24 +818,24 @@ pub struct CtLibPlan {
 /// (`el_resolved_clang`), so a run that may not build falls back to the VM instead of failing.
 /// Checks `el_resolved_clang` before `wk_own_exe_key` so an unresolved compiler returns `None`
 /// without resolving, hashing, or failing on the host executable.
-priv fn ct_lib_plan(prepared: compiler.BirModule, hash: blood.Hash, host: compiler.LlvmTarget, entry: Entry, trusted: Set<u32>) -> Option<CtLibPlan> fails { blood.eval.Gap } {
+priv fn ct_lib_plan(prepared: compiler.BirModule, hash: bloody.Hash, host: compiler.LlvmTarget, entry: Entry, trusted: Set<u32>) -> Option<CtLibPlan> fails { bloody.eval.Gap } {
     let clang = el_resolved_clang() ?? return Option.None
     let exe_key: str = try {
         provide { std.os.Libc, std.sys.SystemFs } { wk_own_exe_key()? }
-    } catch { e => fail blood.eval.Gap { what: worker_fault_text(e) } }
+    } catch { e => fail bloody.eval.Gap { what: worker_fault_text(e) } }
     let kb: Vec<u8> = []
     bind.Pack.pack(hash, mut kb.items)
     bind.Pack.pack(host_triple_of(host), mut kb.items)
     bind.Pack.pack(exe_key, mut kb.items)
     bind.Pack.pack(clang, mut kb.items)
-    bind.Pack.pack(el_opt_flag(provide { std.sys.Env.Snapshot } { std.sys.Env.var("BLOOD_COMPTIME_OPT") }), mut kb.items)
+    bind.Pack.pack(el_opt_flag(provide { std.sys.Env.Snapshot } { std.sys.Env.var("BDC_COMPTIME_OPT") }), mut kb.items)
     bind.Pack.pack(entry, mut kb.items)
     let trusted_defs: Vec<u32> = [fe.def for fe in prepared.functions if trusted.contains(fe.def)]
     trusted_defs.sort()
     bind.Pack.pack(trusted_defs, mut kb.items)
-    let lib_key = blood.digest("blood.comptime.lib-entry.v2", kb.view_of())
+    let lib_key = bloody.digest("bloody.comptime.lib-entry.v2", kb.view_of())
     let (in_size, in_align, out_size, out_align, in_borrowed) = try { el_entry_io_layout(prepared, entry)? } catch {
-        f => fail blood.eval.Gap { what: lower_fault_text(f) }
+        f => fail bloody.eval.Gap { what: lower_fault_text(f) }
     }
     let meta_path = provide { std.os.Libc, std.sys.SystemFs } { ct_lib_meta_path_for(exe_key, lib_key) }
     Option.Some(CtLibPlan {
@@ -872,7 +872,7 @@ priv fn ct_lib_req_cached(plan: CtLibPlan) -> Option<WorkerLibReq> {
     }
 }
 
-priv fn ct_lib_req_plan(plan: CtLibPlan, prepared: compiler.BirModule, host: compiler.LlvmTarget, entry: Entry, trusted: Set<u32>, allow_build: bool) -> Option<WorkerLibReq> fails { blood.eval.Gap } {
+priv fn ct_lib_req_plan(plan: CtLibPlan, prepared: compiler.BirModule, host: compiler.LlvmTarget, entry: Entry, trusted: Set<u32>, allow_build: bool) -> Option<WorkerLibReq> fails { bloody.eval.Gap } {
     if ct_lib_req_cached(plan) is Option.Some(req) { return Option.Some(req) }
     if !allow_build { return Option.None }
     let want = plan.want
@@ -886,7 +886,7 @@ priv fn ct_lib_req_plan(plan: CtLibPlan, prepared: compiler.BirModule, host: com
         // `meta -> lib` order) so racing workers never redundantly emit the same LLVM IR.
         if meta_path is Option.Some(p) {
             try { ct_locks_acquire(mut locks, .Meta, "$p.lock")? } catch {
-                e => fail blood.eval.Gap { what: ct_lock_err_reason(e, "comptime meta lock", "comptime meta lock") },
+                e => fail bloody.eval.Gap { what: ct_lock_err_reason(e, "comptime meta lock", "comptime meta lock") },
             }
         }
         let recheck: Option<CtLibMeta> = match meta_path {
@@ -898,11 +898,11 @@ priv fn ct_lib_req_plan(plan: CtLibPlan, prepared: compiler.BirModule, host: com
             Option.None => {
                 let abi = el_lib_abi(lib_key, want.in_size, want.in_align, want.out_size, want.out_align, want.in_borrowed)
                 let built = try { compile_comptime_lib(prepared.clone(), host, entry, abi, trusted, plan.clang)? } catch {
-                    f => fail blood.eval.Gap { what: lower_fault_text(f) }
+                    f => fail bloody.eval.Gap { what: lower_fault_text(f) }
                 }
                 if built.in_size != want.in_size || built.in_align != want.in_align || built.out_size != want.out_size || built.out_align != want.out_align
                     || built.in_borrowed != want.in_borrowed {
-                    fail blood.eval.Gap { what: "comptime library I/O layout differs from its entry" }
+                    fail bloody.eval.Gap { what: "comptime library I/O layout differs from its entry" }
                 }
                 if meta_path is Option.Some(p) {
                     ct_write_lib_meta(p, CtLibMeta { lib_key, lib_path: built.lib_path.clone(), in_size: want.in_size, in_align: want.in_align, out_size: want.out_size, out_align: want.out_align, in_borrowed: want.in_borrowed })

@@ -55,19 +55,19 @@ fi
 repo=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd) || die "cannot resolve repository root"
 vfile=$repo/compiler/ir/version.bd
 [ -f "$vfile" ] || die "missing $vfile"
-blood_ver_part() {
+bloody_ver_part() {
     awk -v part="$1" '
-        $1 == "pub" && $2 == "const" && $3 == "BLOOD_VERSION_" part ":" {
+        $1 == "pub" && $2 == "const" && $3 == "BDC_VERSION_" part ":" {
             v = $6; sub(/u16$/, "", v); print v; found++
         }
         END { exit found == 1 ? 0 : 1 }
     ' "$vfile"
 }
-major=$(blood_ver_part MAJOR) || die "$vfile must declare exactly one BLOOD_VERSION_MAJOR."
-minor=$(blood_ver_part MINOR) || die "$vfile must declare exactly one BLOOD_VERSION_MINOR."
-patch=$(blood_ver_part PATCH) || die "$vfile must declare exactly one BLOOD_VERSION_PATCH."
+major=$(bloody_ver_part MAJOR) || die "$vfile must declare exactly one BDC_VERSION_MAJOR."
+minor=$(bloody_ver_part MINOR) || die "$vfile must declare exactly one BDC_VERSION_MINOR."
+patch=$(bloody_ver_part PATCH) || die "$vfile must declare exactly one BDC_VERSION_PATCH."
 version="$major.$minor.$patch"
-printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die "invalid BLOOD_VERSION '$version'"
+printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die "invalid BDC_VERSION '$version'"
 
 if [ "$from_set" = 0 ]; then
     tags=$(git -C "$repo" tag -l 'v*' --sort=-v:refname) || die "cannot list git tags"
@@ -79,8 +79,8 @@ from_oid=$(git -C "$repo" show-ref --verify --hash "refs/tags/$from") || die "un
 from_commit=$(git -C "$repo" rev-parse --verify "${from_oid}^{commit}") || die "tag $from does not point to a commit"
 
 if [ -z "$bdev" ]; then
-    if [ -n "${BLOOD_DEV:-}" ]; then
-        bdev=$BLOOD_DEV
+    if [ -n "${BDC_DEV:-}" ]; then
+        bdev=$BDC_DEV
     else
         bdev=bdc-dev
     fi
@@ -89,7 +89,7 @@ case $bdev in
     */*) ;;
     *) bdev=$(command -v "$bdev" 2>/dev/null) || bdev= ;;
 esac
-[ -n "$bdev" ] && [ -f "$bdev" ] && [ -x "$bdev" ] || die "no bdc-dev binary: pass --bdev BIN, set BLOOD_DEV, or put bdc-dev on PATH"
+[ -n "$bdev" ] && [ -f "$bdev" ] && [ -x "$bdev" ] || die "no bdc-dev binary: pass --bdev BIN, set BDC_DEV, or put bdc-dev on PATH"
 
 work=
 created_out=0
@@ -105,7 +105,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 if [ -z "$out" ]; then
-    out=$(mktemp -d "${TMPDIR:-/tmp}/blood-release-diff.XXXXXX") || die "mktemp failed"
+    out=$(mktemp -d "${TMPDIR:-/tmp}/bdc-release-diff.XXXXXX") || die "mktemp failed"
     created_out=1
 else
     case $out in -*) out="./$out" ;; esac

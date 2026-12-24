@@ -75,7 +75,7 @@ keeps memory flat on files larger than RAM.
 ### Self-update
 
 - `bcsv --self-update` installs the latest published release from
-  `https://blood-lang.org/releases/bcsv`: it verifies the archive's published SHA-256, extracts the
+  `https://bloody-lang.org/releases/bcsv`: it verifies the archive's published SHA-256, extracts the
   binary, proves it runs and reports the expected version, then swaps it in atomically.
 - `--check` reports the available version and writes nothing; `--version X.Y.Z` (or
   `--self-update=X.Y.Z`) installs exactly that release.

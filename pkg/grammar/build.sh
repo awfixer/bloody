@@ -1,20 +1,20 @@
 #!/bin/sh
-# Build libblood_grammar shared library from pkg/grammar.
+# Build libbloody_grammar shared library from pkg/grammar.
 # Usage: pkg/grammar/build.sh [-o PATH] [--db DIR] [--emit-header PATH]
 set -eu
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 ROOT=$(CDPATH='' cd -- "$SCRIPT_DIR/../.." && pwd)
 BLOOD=${BLOOD:-bdc}
-BLOOD_CPU=${BLOOD_CPU:-}
+BDC_CPU=${BDC_CPU:-}
 DB=${DB:-}
 HEADER=${HEADER:-}
 OS=$(uname -s)
 
 if [ "$OS" = "Darwin" ]; then
-    OUT=${OUT:-"$ROOT/target/libblood_grammar.dylib"}
+    OUT=${OUT:-"$ROOT/target/libbloody_grammar.dylib"}
 else
-    OUT=${OUT:-"$ROOT/target/libblood_grammar.so"}
+    OUT=${OUT:-"$ROOT/target/libbloody_grammar.so"}
 fi
 
 while [ "$#" -gt 0 ]; do
@@ -37,14 +37,14 @@ mkdir -p "$(dirname "$OUT")"
 
 TMP_DB=
 if [ -z "$DB" ]; then
-    TMP_DB=$(mktemp -d "${TMPDIR:-/tmp}/blood-grammar-db.XXXXXX")
+    TMP_DB=$(mktemp -d "${TMPDIR:-/tmp}/bdc-grammar-db.XXXXXX")
     DB=$TMP_DB
     trap 'rm -rf "$TMP_DB"' EXIT INT TERM
 fi
 
 cd "$ROOT"
 if [ -n "$HEADER" ]; then
-    BLOOD_CPU="$BLOOD_CPU" "$BLOOD" --db "$DB" build --cdylib --release --emit-header "$HEADER" grammar -o "$OUT"
+    BDC_CPU="$BDC_CPU" "$BLOOD" --db "$DB" build --cdylib --release --emit-header "$HEADER" grammar -o "$OUT"
 else
-    BLOOD_CPU="$BLOOD_CPU" "$BLOOD" --db "$DB" build --cdylib --release grammar -o "$OUT"
+    BDC_CPU="$BDC_CPU" "$BLOOD" --db "$DB" build --cdylib --release grammar -o "$OUT"
 fi

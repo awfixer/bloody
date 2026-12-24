@@ -1,4 +1,4 @@
-namespace blood.query;
+namespace bloody.query;
 
 @derive(Copy, Eq)
 priv enum MethodHistoryReceiver { Param, Const, Field, Call }
@@ -57,7 +57,7 @@ priv fn method_history_cases(seed: u64) -> Vec<MethodHistoryCase> {
 
 /// A companion wins over a trait method. Keep a qualified call beside the dot call:
 /// a missing candidate can make both cold and warm dot lookup choose the wrong method.
-priv fn method_history(c: MethodHistoryCase) -> Vec<(str, Option<blood.Code>)> {
+priv fn method_history(c: MethodHistoryCase) -> Vec<(str, Option<bloody.Code>)> {
     let elem = METHOD_HISTORY_ELEMS[c.elem_ix]
     let size = METHOD_HISTORY_SIZES[c.size_ix]
     let array = "[$elem; $size]"
@@ -72,8 +72,8 @@ priv fn method_history(c: MethodHistoryCase) -> Vec<(str, Option<blood.Code>)> {
     let pair = "$base\nfn named($params) -> u64 { std.slice.count($recv) }"
     let repair = "$pair\nfn std.slice.count<T>(xs: [T]) -> u64 { xs.len }"
     let (bad, code) = match METHOD_HISTORY_ERRORS[c.err_ix] {
-        .TypeMismatch => ("$pair\nfn std.slice.count<T>(xs: [T]) -> bool { true }", blood.Code.TypeMismatch)
-        .ArityMismatch => ("$pair\nfn std.slice.count<T>(xs: [T], extra: u64) -> u64 { extra }", blood.Code.ArgumentArityMismatch)
+        .TypeMismatch => ("$pair\nfn std.slice.count<T>(xs: [T]) -> bool { true }", bloody.Code.TypeMismatch)
+        .ArityMismatch => ("$pair\nfn std.slice.count<T>(xs: [T], extra: u64) -> u64 { extra }", bloody.Code.ArgumentArityMismatch)
     }
     // Add a conflicting method, repair it, break its signature in place, then withdraw it.
     [(base.clone(), .None), (bad.clone(), .Some(code)), (repair, .None), (bad, .Some(code)), (base, .None)]
@@ -81,14 +81,14 @@ priv fn method_history(c: MethodHistoryCase) -> Vec<(str, Option<blood.Code>)> {
 
 /// Each leg keeps its own accepted history. A refusal may not publish, and the
 /// incremental leg must actually reuse work on at least one successful check.
-priv fn replay_method_history(edits: Vec<(str, Option<blood.Code>)>, mode: CacheMode) -> Vec<ReplayObservation> needs { std.r#test.Asserts } fails { QueryFault, blood.store_v2.DiskFault, std.sys.IoError, blood.drive.ImportFault, blood_core.ReadFault } {
+priv fn replay_method_history(edits: Vec<(str, Option<bloody.Code>)>, mode: CacheMode) -> Vec<ReplayObservation> needs { std.r#test.Asserts } fails { QueryFault, bloody.store_v2.DiskFault, std.sys.IoError, bloody.drive.ImportFault, bloody_core.ReadFault } {
     let history: Vec<ReplayObservation> = []
     let reused = false
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let req = cutoff_request()
             req.mode = mode
             for i in 0..edits.len() {
@@ -99,7 +99,7 @@ priv fn replay_method_history(edits: Vec<(str, Option<blood.Code>)>, mode: Cache
                     assert !obs.accepted && obs.head == history[i - 1].head
                     let failed = Set.new<str>()
                     for issue in session.result.issues {
-                        let fault = decode_answer<blood.drive_core.Fault>(issue.fault)?
+                        let fault = decode_answer<bloody.drive_core.Fault>(issue.fault)?
                         assert fault.why is .Rejected { diags } && diags[0].code.name() == want.name()
                         let _ = failed.insert(fault.item)
                     }
@@ -176,8 +176,8 @@ test "a helper's own signature cannot make its trait reachable" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let req = cutoff_request()
             let owner = "struct Pt {}\ntrait Owner {}\nimpl Owner for Pt {}"
             let helper = "fn Owner.count<T: Owner>(x: T) -> u64 { 1 }"
@@ -187,7 +187,7 @@ test "a helper's own signature cannot make its trait reachable" {
             assert good.is_clean()
             let lost = real_check("$owner\n$helper\n$call", req)?
             assert !lost.is_clean() && lost.result.owner == good.result.owner
-            let fault = decode_answer<blood.drive_core.Fault>(lost.result.issues[0].fault)?
+            let fault = decode_answer<bloody.drive_core.Fault>(lost.result.issues[0].fault)?
             assert fault.why is .Rejected { diags } && diags[0].code is .DotCall
             let fallback = "trait Count { fn count(x: Self) -> u64 }\nimpl Count for Pt { fn count(x: Self) -> u64 { 2 } }"
             let wrong = "fn Owner.count<T: Owner>(x: T) -> bool { true }"
@@ -198,11 +198,11 @@ test "a helper's own signature cannot make its trait reachable" {
             let slice = "fn std.slice.count<T: Owner>(xs: [T]) -> u64 { xs.len }"
             let linked = real_check("$owner\n$wrong\n$call\n$fallback\n$slice", req)?
             assert !linked.is_clean() && linked.result.owner == hidden.result.owner
-            let reached = decode_answer<blood.drive_core.Fault>(linked.result.issues[0].fault)?
+            let reached = decode_answer<bloody.drive_core.Fault>(linked.result.issues[0].fault)?
             assert reached.why is .Rejected { diags } && diags[0].code is .TypeMismatch
             let visible = real_check("$owner\n$wrong\n$bound\n$fallback", req)?
             assert !visible.is_clean() && visible.result.owner == hidden.result.owner
-            let chosen = decode_answer<blood.drive_core.Fault>(visible.result.issues[0].fault)?
+            let chosen = decode_answer<bloody.drive_core.Fault>(visible.result.issues[0].fault)?
             assert chosen.why is .Rejected { diags } && diags[0].code is .TypeMismatch
         }
     }
@@ -212,8 +212,8 @@ test "a populated receiver bucket need not contain an applicable method" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let req = cutoff_request()
             let decl = "trait Count { fn count(xs: Self) -> u64 }"
             let other = "trait Other { fn count(xs: Self) -> u64 }"
@@ -221,12 +221,12 @@ test "a populated receiver bucket need not contain an applicable method" {
             let call = "fn f(xs: [u16]) -> u64 { xs.count() }"
             let missing = real_check("$bytes\n$decl\n$call", req)?
             assert !missing.is_clean()
-            let fault = decode_answer<blood.drive_core.Fault>(missing.result.issues[0].fault)?
+            let fault = decode_answer<bloody.drive_core.Fault>(missing.result.issues[0].fault)?
             assert fault.why is .Rejected { diags } && diags[0].code is .TraitImpl
             let narrow = "impl Count for [u8] { fn count(xs: Self) -> u64 { 1 } }"
             let ambiguous = real_check("$decl\n$other\n$narrow\n$call", req)?
             assert !ambiguous.is_clean()
-            let conflict = decode_answer<blood.drive_core.Fault>(ambiguous.result.issues[0].fault)?
+            let conflict = decode_answer<bloody.drive_core.Fault>(ambiguous.result.issues[0].fault)?
             assert conflict.why is .Rejected { diags } && diags[0].code is .DotCall
         }
     }
@@ -236,8 +236,8 @@ test "implicit receiver types notice an implementation appearing and disappearin
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let req = cutoff_request()
             let tag = "trait Tag { fn tag(x: Self) -> u8 }"
             let bool_impl = "impl Tag for bool { fn tag(x: Self) -> u8 { 1 } }"
@@ -250,7 +250,7 @@ test "implicit receiver types notice an implementation appearing and disappearin
                 let missing = real_check("$tag\n$calls\n$kept", req)?
                 assert !missing.is_clean() && missing.result.owner == good.result.owner
                 assert missing.result.issues.len() == 1
-                let fault = decode_answer<blood.drive_core.Fault>(missing.result.issues[0].fault)?
+                let fault = decode_answer<bloody.drive_core.Fault>(missing.result.issues[0].fault)?
                 assert fault.item == failed && fault.why is .Rejected { diags } && diags[0].code is .TraitImpl
             }
             let restored = real_check(full, req)?
@@ -270,8 +270,8 @@ test "a leading-dot companion is selected by result type, not its first argument
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let src = "struct Id { raw: u64 }\nfn Id.of(n: u64) -> Id { Id { raw: n } }\npub fn make() -> Id { .of(7u64) }"
             assert real_check(src, cutoff_request())?.is_clean()
         }
@@ -285,15 +285,15 @@ test "a blanket impl is refused at its declaration even when nothing uses it" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let traits = "trait Foo { fn f(x: Self) -> u8 }\ntrait Bar { fn tag(x: Self) -> u8 }"
             let headed = "$traits\nstruct Wrap<T> { v: T }\nenum Opt<T> { None, Some { v: T } }\nimpl<T> Bar for Wrap<T> { fn tag(x: Wrap<T>) -> u8 { 1 } }\nimpl<T: Foo> Bar for Opt<T> { fn tag(x: Opt<T>) -> u8 { 2 } }"
             assert real_check(headed, cutoff_request())?.is_clean()
             for blanket in ["impl<T: Foo> Bar for T { fn tag(x: T) -> u8 { 1 } }", "impl<T> Bar for T { fn tag(x: T) -> u8 { 1 } }"] {
                 let checked = real_check("$traits\n$blanket", cutoff_request())?
                 assert !checked.is_clean() && checked.result.issues.len() == 1
-                let fault = decode_answer<blood.drive_core.Fault>(checked.result.issues[0].fault)?
+                let fault = decode_answer<bloody.drive_core.Fault>(checked.result.issues[0].fault)?
                 assert fault.why is .Rejected { diags } && diags[0].code is .BlanketImpl
             }
         }
@@ -306,23 +306,23 @@ test "two packages' same-spelled nominals keep their own companions" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
-            let owner = blood.store_v2.recover_tip("/store")?
-            let lib = blood.PkgMeta { id: blood.PackageId.of_root("lib"), root: "lib", entry: "", trust: .User, allow_ffi: false }
-            let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), root: "app", entry: "", trust: .User, allow_ffi: false }
-            let names = Map.new<blood.PackageId, str>()
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let owner = bloody.store_v2.recover_tip("/store")?
+            let lib = bloody.PkgMeta { id: bloody.PackageId.of_root("lib"), root: "lib", entry: "", trust: .User, allow_ffi: false }
+            let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), root: "app", entry: "", trust: .User, allow_ffi: false }
+            let names = Map.new<bloody.PackageId, str>()
             names.insert(lib.id, "lib")
             names.insert(app.id, "app")
             let ours = "namespace config;\npriv struct Config { n: u64 }\npriv fn Config.load(c: Config) -> u64 { c.n }\nfn size() -> u64 { Config { n: 3 }.load() }\n"
             let theirs = "namespace config;\npriv struct Config { on: bool }\npriv fn Config.load(c: Config) -> bool { c.on }\nfn enabled() -> bool { Config { on: true }.load() }\n"
-            let delta = blood.ingest.IngestDelta { pkgs: [lib, app], ops: [
-                .Upsert { unit: blood.ingest.SourceUnit { path: "lib/config.bd", batch: "lib", text: ours } }
-                .Upsert { unit: blood.ingest.SourceUnit { path: "app/config.bd", batch: "app", text: theirs } }
+            let delta = bloody.ingest.IngestDelta { pkgs: [lib, app], ops: [
+                .Upsert { unit: bloody.ingest.SourceUnit { path: "lib/config.bd", batch: "lib", text: ours } }
+                .Upsert { unit: bloody.ingest.SourceUnit { path: "app/config.bd", batch: "app", text: theirs } }
             ] }
-            let registry: Vec<blood.drive.V2Decl> = []
-            let sites = blood.drive.ImportSites {}
-            let edits = blood.drive.import_query_edits(mut owner, blood.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
+            let registry: Vec<bloody.drive.V2Decl> = []
+            let sites = bloody.drive.ImportSites {}
+            let edits = bloody.drive.import_query_edits(mut owner, bloody.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
             assert registry.len() == 6
             let _ = ingest_k2(mut owner, move edits)?
             let session = QuerySession.check(move owner, cutoff_request())?
@@ -331,37 +331,37 @@ test "two packages' same-spelled nominals keep their own companions" {
     }
 }
 
-priv fn sp_put_bucket(mut r: WaveRecorder, bucket: CandidateBucket, ids: Vec<blood_core.DefId>) {
-    r.inputs.insert(bucket.key(), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(ids)), stability: .Sealed })
+priv fn sp_put_bucket(mut r: WaveRecorder, bucket: CandidateBucket, ids: Vec<bloody_core.DefId>) {
+    r.inputs.insert(bucket.key(), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(ids)), stability: .Sealed })
 }
 
 priv fn sp_put_absent_bucket(mut r: WaveRecorder, bucket: CandidateBucket) {
-    r.inputs.insert(bucket.key(), blood.store_v2.InputValue { bytes: .None, stability: .Sealed })
+    r.inputs.insert(bucket.key(), bloody.store_v2.InputValue { bytes: .None, stability: .Sealed })
 }
 
-priv fn sp_put_trait(mut r: WaveRecorder, id: blood_core.DefId, name: blood_core.DefName, origin: blood.NominalOrigin) {
+priv fn sp_put_trait(mut r: WaveRecorder, id: bloody_core.DefId, name: bloody_core.DefName, origin: bloody.NominalOrigin) {
     spine_publish(mut r, id, spine_row(as_lineage(id), .Trait { origin, ops: [] }))
-    r.inputs.insert(blood.store_v2.member(id, .Binding), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(name)), stability: .Sealed })
+    r.inputs.insert(bloody.store_v2.member(id, .Binding), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(name)), stability: .Sealed })
 }
 
-priv fn sp_put_struct(mut r: WaveRecorder, id: blood_core.DefId, name: blood_core.DefName, origin: blood.NominalOrigin) {
+priv fn sp_put_struct(mut r: WaveRecorder, id: bloody_core.DefId, name: bloody_core.DefName, origin: bloody.NominalOrigin) {
     spine_publish(mut r, id, spine_row(as_lineage(id), .Struct { origin, fields: [], ownership: .Copy }))
-    r.inputs.insert(blood.store_v2.member(id, .Binding), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(name)), stability: .Sealed })
-    r.inputs.insert(blood.store_v2.candidate(name), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(id)), stability: .Sealed })
+    r.inputs.insert(bloody.store_v2.member(id, .Binding), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(name)), stability: .Sealed })
+    r.inputs.insert(bloody.store_v2.candidate(name), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(id)), stability: .Sealed })
 }
 
-priv fn sp_put_companion(mut r: WaveRecorder, id: blood_core.DefId, name: blood_core.DefName) {
-    let fn_node = blood.SigNode.Fn {
-        params: [], ret: blood.Ordinal.of(0), needs: [], fails: []
+priv fn sp_put_companion(mut r: WaveRecorder, id: bloody_core.DefId, name: bloody_core.DefName) {
+    let fn_node = bloody.SigNode.Fn {
+        params: [], ret: bloody.Ordinal.of(0), needs: [], fails: []
         has_requires: false, intrinsic: .None, inline: false, budget: .None, from: []
     }
     spine_publish(mut r, id, spine_row(as_lineage(id), fn_node))
-    r.inputs.insert(blood.store_v2.member(id, .Binding), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(name)), stability: .Sealed })
+    r.inputs.insert(bloody.store_v2.member(id, .Binding), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(name)), stability: .Sealed })
 }
 
-priv fn sp_put_impl(mut r: WaveRecorder, id: blood_core.DefId, trait_id: blood_core.DefId) {
+priv fn sp_put_impl(mut r: WaveRecorder, id: bloody_core.DefId, trait_id: bloody_core.DefId) {
     let row = spine_row(as_lineage(id), .Impl {
-        target: blood.SlotPath { slots: [0] }, args: [], self_ty: blood.Ordinal.of(0)
+        target: bloody.SlotPath { slots: [0] }, args: [], self_ty: bloody.Ordinal.of(0)
         ops: [], op_needs: [], op_inline: []
     })
     row.edges = [.Some(as_lineage(trait_id))]
@@ -375,8 +375,8 @@ priv fn sp_call_expr(recv_id: u64) -> std.meta.ExprNode {
     }
 }
 
-priv fn sp_ref_open_choices<R: blood_core.Reads + FrontReads>(mut v: SigsView, mut ctx: R, member: str, mut w: QtClosure, limit: u64) -> Vec<blood_core.DefId> fails { blood_core.ReadFault } {
-    let out: Vec<blood_core.DefId> = []
+priv fn sp_ref_open_choices<R: bloody_core.Reads + FrontReads>(mut v: SigsView, mut ctx: R, member: str, mut w: QtClosure, limit: u64) -> Vec<bloody_core.DefId> fails { bloody_core.ReadFault } {
+    let out: Vec<bloody_core.DefId> = []
     let open_b = CandidateBucket.OpenDot { op: member.clone() }
     qt_method_bucket(mut v, mut ctx, member, open_b.clone(), mut w)?
     qt_collect_bucket(w, open_b, mut out)
@@ -393,10 +393,10 @@ priv fn sp_ref_open_choices<R: blood_core.Reads + FrontReads>(mut v: SigsView, m
     out
 }
 
-priv fn sp_qualify_one(mut r: WaveRecorder, w: QtClosure, expr: u32) -> str fails { blood_core.ReadFault } {
-    let diag = blood.Diag {
-        code: blood.Code.DotCall, site: blood.Site.Expr { id: expr }
-        args: [blood.DiagArg.Word { text: "ambiguous dot call .probe" }]
+priv fn sp_qualify_one(mut r: WaveRecorder, w: QtClosure, expr: u32) -> str fails { bloody_core.ReadFault } {
+    let diag = bloody.Diag {
+        code: bloody.Code.DotCall, site: bloody.Site.Expr { id: expr }
+        args: [bloody.DiagArg.Word { text: "ambiguous dot call .probe" }]
     }
     let out = qt_qualify(mut r, w, [diag])?
     let .Word { text } = out[0].args[0] else { return "" }
@@ -405,24 +405,24 @@ priv fn sp_qualify_one(mut r: WaveRecorder, w: QtClosure, expr: u32) -> str fail
 
 test "qt_spelling reuses open scan across sites and closure growth with exact read-set parity" {
     let (fence, probe) = spine_probe()
-    let t_open = blood_core.DefId { hi: 91, lo: 1 }
-    let t_wc = blood_core.DefId { hi: 91, lo: 2 }
-    let t_arr = blood_core.DefId { hi: 91, lo: 3 }
-    let impl_arr = blood_core.DefId { hi: 91, lo: 4 }
-    let s_lib = blood_core.DefId { hi: 91, lo: 5 }
-    let fn_lib = blood_core.DefId { hi: 91, lo: 6 }
-    let s_app = blood_core.DefId { hi: 91, lo: 7 }
-    let fn_app = blood_core.DefId { hi: 91, lo: 8 }
-    let s_ref = blood_core.DefId { hi: 91, lo: 9 }
-    let t_ref = blood_core.DefId { hi: 91, lo: 10 }
-    let t_late = blood_core.DefId { hi: 91, lo: 11 }
-    let t_extra = blood_core.DefId { hi: 91, lo: 12 }
+    let t_open = bloody_core.DefId { hi: 91, lo: 1 }
+    let t_wc = bloody_core.DefId { hi: 91, lo: 2 }
+    let t_arr = bloody_core.DefId { hi: 91, lo: 3 }
+    let impl_arr = bloody_core.DefId { hi: 91, lo: 4 }
+    let s_lib = bloody_core.DefId { hi: 91, lo: 5 }
+    let fn_lib = bloody_core.DefId { hi: 91, lo: 6 }
+    let s_app = bloody_core.DefId { hi: 91, lo: 7 }
+    let fn_app = bloody_core.DefId { hi: 91, lo: 8 }
+    let s_ref = bloody_core.DefId { hi: 91, lo: 9 }
+    let t_ref = bloody_core.DefId { hi: 91, lo: 10 }
+    let t_late = bloody_core.DefId { hi: 91, lo: 11 }
+    let t_extra = bloody_core.DefId { hi: 91, lo: 12 }
 
     let h_arr = ImplHead.Array
     let h_bool = ImplHead.Bool
-    let o_lib = blood.NominalOrigin { a: 91, b: 101 }
-    let o_app = blood.NominalOrigin { a: 91, b: 102 }
-    let o_ref = blood.NominalOrigin { a: 91, b: 103 }
+    let o_lib = bloody.NominalOrigin { a: 91, b: 101 }
+    let o_app = bloody.NominalOrigin { a: 91, b: 102 }
+    let o_ref = bloody.NominalOrigin { a: 91, b: 103 }
     let h_lib = ImplHead.from_origin(o_lib)
     let h_app = ImplHead.from_origin(o_app)
     let h_ref = ImplHead.from_origin(o_ref)
@@ -442,18 +442,18 @@ test "qt_spelling reuses open scan across sites and closure growth with exact re
     let b_ok2 = method_bucket("probe", qt_head_digest(h_ok2))
 
     let r = WaveRecorder { at: fence.head, product: probe.product }
-    sp_put_trait(mut r, t_open, blood.store_v2.named("app", "demo", "Alpha"), blood.NominalOrigin { a: 91, b: 1 })
-    sp_put_trait(mut r, t_wc, blood.store_v2.named("app", "demo", "Beta"), blood.NominalOrigin { a: 91, b: 2 })
-    sp_put_trait(mut r, t_arr, blood.store_v2.named("app", "demo", "Gamma"), blood.NominalOrigin { a: 91, b: 3 })
+    sp_put_trait(mut r, t_open, bloody.store_v2.named("app", "demo", "Alpha"), bloody.NominalOrigin { a: 91, b: 1 })
+    sp_put_trait(mut r, t_wc, bloody.store_v2.named("app", "demo", "Beta"), bloody.NominalOrigin { a: 91, b: 2 })
+    sp_put_trait(mut r, t_arr, bloody.store_v2.named("app", "demo", "Gamma"), bloody.NominalOrigin { a: 91, b: 3 })
     sp_put_impl(mut r, impl_arr, t_arr)
-    sp_put_struct(mut r, s_lib, blood.store_v2.named("lib", "cfg", "Cfg"), o_lib)
-    sp_put_companion(mut r, fn_lib, blood.store_v2.named("lib", "cfg.Cfg", "probe"))
-    sp_put_struct(mut r, s_app, blood.store_v2.named("app", "cfg", "Cfg"), o_app)
-    sp_put_companion(mut r, fn_app, blood.store_v2.named("app", "cfg.Cfg", "probe"))
-    sp_put_struct(mut r, s_ref, blood.store_v2.named("app", "demo", "RefinedBox"), o_ref)
-    sp_put_trait(mut r, t_ref, blood.store_v2.named("app", "demo", "Delta"), blood.NominalOrigin { a: 91, b: 10 })
-    sp_put_trait(mut r, t_late, blood.store_v2.named("app", "demo", "Epsilon"), blood.NominalOrigin { a: 91, b: 11 })
-    sp_put_trait(mut r, t_extra, blood.store_v2.named("app", "demo", "Zeta"), blood.NominalOrigin { a: 91, b: 12 })
+    sp_put_struct(mut r, s_lib, bloody.store_v2.named("lib", "cfg", "Cfg"), o_lib)
+    sp_put_companion(mut r, fn_lib, bloody.store_v2.named("lib", "cfg.Cfg", "probe"))
+    sp_put_struct(mut r, s_app, bloody.store_v2.named("app", "cfg", "Cfg"), o_app)
+    sp_put_companion(mut r, fn_app, bloody.store_v2.named("app", "cfg.Cfg", "probe"))
+    sp_put_struct(mut r, s_ref, bloody.store_v2.named("app", "demo", "RefinedBox"), o_ref)
+    sp_put_trait(mut r, t_ref, bloody.store_v2.named("app", "demo", "Delta"), bloody.NominalOrigin { a: 91, b: 10 })
+    sp_put_trait(mut r, t_late, bloody.store_v2.named("app", "demo", "Epsilon"), bloody.NominalOrigin { a: 91, b: 11 })
+    sp_put_trait(mut r, t_extra, bloody.store_v2.named("app", "demo", "Zeta"), bloody.NominalOrigin { a: 91, b: 12 })
     sp_put_bucket(mut r, b_open.clone(), [t_open])
     sp_put_bucket(mut r, b_wc.clone(), [t_open, t_wc])
     sp_put_bucket(mut r, b_arr.clone(), [impl_arr, t_wc])
@@ -469,12 +469,12 @@ test "qt_spelling reuses open scan across sites and closure growth with exact re
 
     // expr 0, 1, 3: unknown receivers (.Local without let); expr 2: .StructInit loaded in phase 3.
     let ref_lin = as_lineage(s_ref)
-    let def = blood.Def {
-        stem: blood.zero_hash(), iface_stem: blood.zero_hash()
-        kind: blood.DefKind.Struct { origin: [0; 16], type_params: [], ownership: blood.DeclOwnership.Affine, fields: [] }
-        slots: [blood.Slot { target: blood.slot_lineage_handle(ref_lin.hi, ref_lin.lo), iface: true, body: true, calls: false }]
+    let def = bloody.Def {
+        stem: bloody.zero_hash(), iface_stem: bloody.zero_hash()
+        kind: bloody.DefKind.Struct { origin: [0; 16], type_params: [], ownership: bloody.DeclOwnership.Affine, fields: [] }
+        slots: [bloody.Slot { target: bloody.slot_lineage_handle(ref_lin.hi, ref_lin.lo), iface: true, body: true, calls: false }]
         group: .None
-        refs: [blood.DefRef.External { slot: 0 }]
+        refs: [bloody.DefRef.External { slot: 0 }]
         types: []
         exprs: [
             sp_call_expr(4), sp_call_expr(4), sp_call_expr(5), sp_call_expr(4)
@@ -483,7 +483,7 @@ test "qt_spelling reuses open scan across sites and closure growth with exact re
         ]
         pats: []
     }
-    let open: Vec<blood.Open> = []
+    let open: Vec<bloody.Open> = []
 
     let v = SigsView { dispatch_names: false }
     let rv = SigsView { dispatch_names: false }
@@ -532,7 +532,7 @@ test "qt_spelling reuses open scan across sites and closure growth with exact re
     assert w.open_spellings.get_cloned_str("probe") == .Some(3u64)
     assert !w.methods.contains(b_lib) && !w.methods.contains(b_app)
     assert w.sites.get_view(2) is .Some(s2c) && s2c.kind == .Known { head: h_ref } && qt_site_choices(w, s2c) == [t_open, t_wc, t_ref]
-    let ref_known: Vec<blood_core.DefId> = []
+    let ref_known: Vec<bloody_core.DefId> = []
     let rwk = qt_method_key(mut rr, "probe", .Wildcard)
     qt_method_bucket(mut rv, mut rr, "probe", rwk.clone(), mut rw)?
     qt_collect_bucket(rw, rwk, mut ref_known)
@@ -578,13 +578,13 @@ test "qt_spelling reuses open scan across sites and closure growth with exact re
     assert w.sites.get_view(0) is .Some(s0e) && qt_site_choices(w, s0e) == [t_open, t_wc, t_arr, s_lib, s_app, t_late, t_extra]
 }
 
-priv fn replay_spelling_obs(edits: Vec<(str, Option<blood.Code>)>, mode: CacheMode) -> Vec<ReplayObservation> needs { std.r#test.Asserts } fails { QueryFault, blood.store_v2.DiskFault, std.sys.IoError, blood.drive.ImportFault, blood_core.ReadFault } {
+priv fn replay_spelling_obs(edits: Vec<(str, Option<bloody.Code>)>, mode: CacheMode) -> Vec<ReplayObservation> needs { std.r#test.Asserts } fails { QueryFault, bloody.store_v2.DiskFault, std.sys.IoError, bloody.drive.ImportFault, bloody_core.ReadFault } {
     let history: Vec<ReplayObservation> = []
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let req = cutoff_request()
             req.mode = mode
             for i in 0..edits.len() {
@@ -596,7 +596,7 @@ priv fn replay_spelling_obs(edits: Vec<(str, Option<blood.Code>)>, mode: CacheMo
                         if obs.accepted || session.result.issues.len() == 0 {
                             std.r#test.fail_msg("step $i: expected ${code.name()}, got accepted=${obs.accepted}")
                         } else {
-                            let fault = decode_answer<blood.drive_core.Fault>(session.result.issues[0].fault)?
+                            let fault = decode_answer<bloody.drive_core.Fault>(session.result.issues[0].fault)?
                             let got = match fault.why {
                                 .Rejected { diags } => if diags.len() > 0 { diags[0].code.name() } else { "empty" }
                                 _ => "other"
@@ -608,7 +608,7 @@ priv fn replay_spelling_obs(edits: Vec<(str, Option<blood.Code>)>, mode: CacheMo
                     }
                     .None => if !obs.accepted {
                         let detail = if session.result.issues.len() > 0 {
-                            let fault = decode_answer<blood.drive_core.Fault>(session.result.issues[0].fault)?
+                            let fault = decode_answer<bloody.drive_core.Fault>(session.result.issues[0].fault)?
                             let got = match fault.why {
                                 .Rejected { diags } => if diags.len() > 0 { diags[0].code.name() } else { "empty" }
                                 _ => "other"
@@ -639,9 +639,9 @@ test "shared unknown dot spellings agree across impls, helpers, arrays, and fall
     let s2 = "$tag\n$rank\n$owner\n$bool_impl\n$arr_impl\n$calls"
     let s3 = "$s1\n$wrong_helper"
     let s4 = "$s3\n$link_slice"
-    let edits: Vec<(str, Option<blood.Code>)> = [
-        (s1.clone(), .None), (s2, .Some(blood.Code.TraitImpl)), (s3, .None)
-        (s4, .Some(blood.Code.TypeMismatch)), (s1, .None)
+    let edits: Vec<(str, Option<bloody.Code>)> = [
+        (s1.clone(), .None), (s2, .Some(bloody.Code.TraitImpl)), (s3, .None)
+        (s4, .Some(bloody.Code.TypeMismatch)), (s1, .None)
     ]
     let cold = replay_spelling_obs(edits.clone(), .Cold)?
     let warm = replay_spelling_obs(edits, .Incremental)?
@@ -651,12 +651,12 @@ test "shared unknown dot spellings agree across impls, helpers, arrays, and fall
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let ambig_src = "trait A { fn ping(x: Self) -> u8 }\ntrait B { fn ping(x: Self) -> u8 }\nimpl A for [u8] { fn ping(x: Self) -> u8 { 1 } }\nfn f(xs: [u16]) -> u8 { xs.ping() + xs[0..1].ping() }"
             let checked = real_check(ambig_src, cutoff_request())?
             assert !checked.is_clean()
-            let fault = decode_answer<blood.drive_core.Fault>(checked.result.issues[0].fault)?
+            let fault = decode_answer<bloody.drive_core.Fault>(checked.result.issues[0].fault)?
             let .Rejected { diags } = fault.why else { assert false; return }
             assert diags[0].code is .DotCall && diags[0].args.len() >= 1
             let .Word { text } = diags[0].args[0] else { assert false; return }
@@ -669,13 +669,13 @@ priv fn qr_e(id: u64) -> std.meta.Expr { std.meta.Expr { id } }
 priv fn qr_t(id: u64) -> std.meta.Ty { std.meta.Ty { id } }
 priv fn qr_d(id: u64) -> std.meta.Def { std.meta.Def { id } }
 
-priv fn qr_param(ty_id: u64) -> blood.Param {
-    blood.Param { binder: .View { ty: qr_t(ty_id) }, attrs: [] }
+priv fn qr_param(ty_id: u64) -> bloody.Param {
+    bloody.Param { binder: .View { ty: qr_t(ty_id) }, attrs: [] }
 }
 
-priv fn qr_slot(id: blood_core.DefId) -> blood.Slot {
+priv fn qr_slot(id: bloody_core.DefId) -> bloody.Slot {
     let lin = as_lineage(id)
-    blood.Slot { target: blood.slot_lineage_handle(lin.hi, lin.lo), iface: true, body: true, calls: false }
+    bloody.Slot { target: bloody.slot_lineage_handle(lin.hi, lin.lo), iface: true, body: true, calls: false }
 }
 
 priv fn qr_push(mut exprs: Vec<std.meta.ExprNode>, move node: std.meta.ExprNode) -> u64 {
@@ -693,29 +693,29 @@ priv fn qr_local_dot(mut exprs: Vec<std.meta.ExprNode>, move name: str) -> u32 {
     qr_dot(mut exprs, loc)
 }
 
-priv fn qr_fn_def(move params: Vec<blood.Param>, move post: Vec<std.meta.Expr>, move slots: Vec<blood.Slot>, move refs: Vec<blood.DefRef>, move types: Vec<std.meta.TyNode>, move exprs: Vec<std.meta.ExprNode>, move pats: Vec<std.meta.PatNode>) -> blood.Def {
-    let func = blood.DefFn {
+priv fn qr_fn_def(move params: Vec<bloody.Param>, move post: Vec<std.meta.Expr>, move slots: Vec<bloody.Slot>, move refs: Vec<bloody.DefRef>, move types: Vec<std.meta.TyNode>, move exprs: Vec<std.meta.ExprNode>, move pats: Vec<std.meta.PatNode>) -> bloody.Def {
+    let func = bloody.DefFn {
         type_params: [], budget: .None, todo: .None, params, ret: qr_t(0)
         from_clause: std.meta.FromClause { rows: [] }, errors: [], services: []
         pre: [], post, body: qr_e(0)
         overflow: std.meta.OverflowMode.Default, always_inline: false
     }
-    blood.Def {
-        stem: blood.zero_hash(), iface_stem: blood.zero_hash()
-        kind: blood.DefKind.Fn { func }
+    bloody.Def {
+        stem: bloody.zero_hash(), iface_stem: bloody.zero_hash()
+        kind: bloody.DefKind.Fn { func }
         slots, group: .None, refs, types, exprs, pats
     }
 }
 
-priv fn qr_put_fn(mut r: WaveRecorder, id: blood_core.DefId, move types: Vec<blood.TyNode>, ret: u64, generics: u64, move edges: Vec<Option<blood.ingest.Lineage>>) {
-    let gs: Vec<blood.SigGeneric> = []
-    for _ in 0u64..generics { gs.push(blood.SigGeneric { bounds: [] }) }
+priv fn qr_put_fn(mut r: WaveRecorder, id: bloody_core.DefId, move types: Vec<bloody.TyNode>, ret: u64, generics: u64, move edges: Vec<Option<bloody.ingest.Lineage>>) {
+    let gs: Vec<bloody.SigGeneric> = []
+    for _ in 0u64..generics { gs.push(bloody.SigGeneric { bounds: [] }) }
     let row = spine_row(as_lineage(id), .Fn {
-        params: [], ret: blood.Ordinal.of(ret), needs: [], fails: []
+        params: [], ret: bloody.Ordinal.of(ret), needs: [], fails: []
         has_requires: false, intrinsic: .None, inline: false, budget: .None, from: []
     })
     row.sig.generics = move gs
-    row.sig.types = blood.Types { nodes: types }
+    row.sig.types = bloody.Types { nodes: types }
     row.edges = move edges
     spine_publish(mut r, id, row)
 }
@@ -788,7 +788,7 @@ test "qt_receiver resolves unshadowed locals across loops and closures and rejec
         .Slice { prefix: [], rest: .Some(.Skip), suffix: [] }
     ]
     let def = qr_fn_def([qr_param(2)], [qr_e(z)], [], [], move types, move exprs, move pats)
-    let open: Vec<blood.Open> = [.LetType { expr: let_open.to_u32() }, .LetType { expr: let_cyc.to_u32() }]
+    let open: Vec<bloody.Open> = [.LetType { expr: let_open.to_u32() }, .LetType { expr: let_cyc.to_u32() }]
     let v = SigsView { dispatch_names: false }
     let w = QtClosure {}
     assert qt_receiver(v, def, open, c_ann, mut w) == .Some(.Bool)
@@ -803,59 +803,59 @@ test "qt_receiver resolves unshadowed locals across loops and closures and rejec
 test "qt_receiver resolves struct fields and rejects param, refined, union, and enum bases" {
     let (fence, probe) = spine_probe()
     let r = WaveRecorder { at: fence.head, product: probe.product }
-    let s_pt = blood_core.DefId { hi: 92, lo: 1 }
-    let s_ref = blood_core.DefId { hi: 92, lo: 2 }
-    let s_outer = blood_core.DefId { hi: 92, lo: 3 }
-    let s_union = blood_core.DefId { hi: 92, lo: 4 }
-    let s_enum = blood_core.DefId { hi: 92, lo: 5 }
-    let o_pt = blood.NominalOrigin { a: 92, b: 1 }
-    let o_ref = blood.NominalOrigin { a: 92, b: 2 }
-    let o_outer = blood.NominalOrigin { a: 92, b: 3 }
-    let o_union = blood.NominalOrigin { a: 92, b: 4 }
-    let o_enum = blood.NominalOrigin { a: 92, b: 5 }
+    let s_pt = bloody_core.DefId { hi: 92, lo: 1 }
+    let s_ref = bloody_core.DefId { hi: 92, lo: 2 }
+    let s_outer = bloody_core.DefId { hi: 92, lo: 3 }
+    let s_union = bloody_core.DefId { hi: 92, lo: 4 }
+    let s_enum = bloody_core.DefId { hi: 92, lo: 5 }
+    let o_pt = bloody.NominalOrigin { a: 92, b: 1 }
+    let o_ref = bloody.NominalOrigin { a: 92, b: 2 }
+    let o_outer = bloody.NominalOrigin { a: 92, b: 3 }
+    let o_union = bloody.NominalOrigin { a: 92, b: 4 }
+    let o_enum = bloody.NominalOrigin { a: 92, b: 5 }
     let h_pt = ImplHead.from_origin(o_pt)
 
     spine_publish(mut r, s_pt, spine_row(as_lineage(s_pt), .Struct { origin: o_pt, fields: [], ownership: .Copy }))
-    let ref_row = spine_row(as_lineage(s_ref), .Refined { origin: o_ref, base: blood.Ordinal.of(0), law: blood.SigLaw { clauses: [] } })
-    ref_row.sig.types = blood.Types { nodes: [.Int { signed: false, bits: 64 }] }
+    let ref_row = spine_row(as_lineage(s_ref), .Refined { origin: o_ref, base: bloody.Ordinal.of(0), law: bloody.SigLaw { clauses: [] } })
+    ref_row.sig.types = bloody.Types { nodes: [.Int { signed: false, bits: 64 }] }
     spine_publish(mut r, s_ref, ref_row)
     let outer_row = spine_row(as_lineage(s_outer), .Struct {
         origin: o_outer
         fields: [
-            blood.SigField { name: "pt", ty: blood.Ordinal.of(0), has_default: false, private: false }
-            blood.SigField { name: "vpt", ty: blood.Ordinal.of(1), has_default: false, private: false }
-            blood.SigField { name: "gen", ty: blood.Ordinal.of(2), has_default: false, private: false }
-            blood.SigField { name: "rf", ty: blood.Ordinal.of(3), has_default: false, private: false }
-            blood.SigField { name: "vgen", ty: blood.Ordinal.of(4), has_default: false, private: false }
-            blood.SigField { name: "pts", ty: blood.Ordinal.of(5), has_default: false, private: false }
+            bloody.SigField { name: "pt", ty: bloody.Ordinal.of(0), has_default: false, private: false }
+            bloody.SigField { name: "vpt", ty: bloody.Ordinal.of(1), has_default: false, private: false }
+            bloody.SigField { name: "gen", ty: bloody.Ordinal.of(2), has_default: false, private: false }
+            bloody.SigField { name: "rf", ty: bloody.Ordinal.of(3), has_default: false, private: false }
+            bloody.SigField { name: "vgen", ty: bloody.Ordinal.of(4), has_default: false, private: false }
+            bloody.SigField { name: "pts", ty: bloody.Ordinal.of(5), has_default: false, private: false }
         ]
         ownership: .Copy
     })
-    outer_row.sig.generics = [blood.SigGeneric { bounds: [] }]
-    outer_row.sig.types = blood.Types { nodes: [
-        .Named { slot: blood.SlotPath { slots: [0] }, args: [] }
-        .View { elem: blood.Ordinal.of(0) }
+    outer_row.sig.generics = [bloody.SigGeneric { bounds: [] }]
+    outer_row.sig.types = bloody.Types { nodes: [
+        .Named { slot: bloody.SlotPath { slots: [0] }, args: [] }
+        .View { elem: bloody.Ordinal.of(0) }
         .Param { index: 0 }
-        .Named { slot: blood.SlotPath { slots: [1] }, args: [] }
-        .View { elem: blood.Ordinal.of(2) }
-        .Slice { elem: blood.Ordinal.of(0) }
+        .Named { slot: bloody.SlotPath { slots: [1] }, args: [] }
+        .View { elem: bloody.Ordinal.of(2) }
+        .Slice { elem: bloody.Ordinal.of(0) }
     ] }
     outer_row.edges = [.Some(as_lineage(s_pt)), .Some(as_lineage(s_ref))]
     spine_publish(mut r, s_outer, outer_row)
     let union_row = spine_row(as_lineage(s_union), .Struct {
         origin: o_union
-        fields: [blood.SigField { name: "n", ty: blood.Ordinal.of(0), has_default: false, private: false }]
+        fields: [bloody.SigField { name: "n", ty: bloody.Ordinal.of(0), has_default: false, private: false }]
         ownership: .Copy, repr: .Union
     })
-    union_row.sig.types = blood.Types { nodes: [.Int { signed: false, bits: 64 }] }
+    union_row.sig.types = bloody.Types { nodes: [.Int { signed: false, bits: 64 }] }
     spine_publish(mut r, s_union, union_row)
     spine_publish(mut r, s_enum, spine_row(as_lineage(s_enum), .Enum { origin: o_enum, variants: [], ownership: .Copy }))
 
     let v = SigsView { dispatch_names: false }
     for id in [s_pt, s_ref, s_outer, s_union, s_enum] { let _ = SigsView.row(mut v, mut r, id)? }
 
-    let slots: Vec<blood.Slot> = [qr_slot(s_outer), qr_slot(s_ref), qr_slot(s_union), qr_slot(s_enum)]
-    let refs: Vec<blood.DefRef> = [.External { slot: 0 }, .External { slot: 1 }, .External { slot: 2 }, .External { slot: 3 }]
+    let slots: Vec<bloody.Slot> = [qr_slot(s_outer), qr_slot(s_ref), qr_slot(s_union), qr_slot(s_enum)]
+    let refs: Vec<bloody.DefRef> = [.External { slot: 0 }, .External { slot: 1 }, .External { slot: 2 }, .External { slot: 3 }]
     let types: Vec<std.meta.TyNode> = [
         .Named { def: qr_d(0), args: [] }
         .Named { def: qr_d(1), args: [] }
@@ -895,7 +895,7 @@ test "qt_receiver resolves struct fields and rejects param, refined, union, and 
     let c_u_b = qr_dot(mut exprs, f_u_b)
     let c_e_b = qr_dot(mut exprs, f_e_b)
     let def = qr_fn_def([qr_param(0), qr_param(1), qr_param(2), qr_param(3), qr_param(4)], [], move slots, move refs, move types, move exprs, [])
-    let open: Vec<blood.Open> = []
+    let open: Vec<bloody.Open> = []
     let w = QtClosure {}
     assert qt_receiver(v, def, open, c_pt, mut w) == .Some(h_pt)
     assert qt_receiver(v, def, open, c_vpt, mut w) == .Some(h_pt)
@@ -910,32 +910,32 @@ test "qt_receiver resolves struct fields and rejects param, refined, union, and 
 test "qt_receiver peels view, keeps mut opaque, and handles index, move, struct update, and byte slice" {
     let (fence, probe) = spine_probe()
     let r = WaveRecorder { at: fence.head, product: probe.product }
-    let s_pt = blood_core.DefId { hi: 92, lo: 10 }
-    let s_ref = blood_core.DefId { hi: 92, lo: 11 }
-    let s_vec = blood_core.DefId { hi: 92, lo: 12 }
-    let s_fn_view = blood_core.DefId { hi: 92, lo: 13 }
-    let s_fn_mut = blood_core.DefId { hi: 92, lo: 14 }
-    let s_fn_param = blood_core.DefId { hi: 92, lo: 15 }
-    let s_fn_ref = blood_core.DefId { hi: 92, lo: 16 }
-    let o_pt = blood.NominalOrigin { a: 92, b: 10 }
-    let o_ref = blood.NominalOrigin { a: 92, b: 11 }
+    let s_pt = bloody_core.DefId { hi: 92, lo: 10 }
+    let s_ref = bloody_core.DefId { hi: 92, lo: 11 }
+    let s_vec = bloody_core.DefId { hi: 92, lo: 12 }
+    let s_fn_view = bloody_core.DefId { hi: 92, lo: 13 }
+    let s_fn_mut = bloody_core.DefId { hi: 92, lo: 14 }
+    let s_fn_param = bloody_core.DefId { hi: 92, lo: 15 }
+    let s_fn_ref = bloody_core.DefId { hi: 92, lo: 16 }
+    let o_pt = bloody.NominalOrigin { a: 92, b: 10 }
+    let o_ref = bloody.NominalOrigin { a: 92, b: 11 }
     let h_pt = ImplHead.from_origin(o_pt)
 
     spine_publish(mut r, s_pt, spine_row(as_lineage(s_pt), .Struct { origin: o_pt, fields: [], ownership: .Copy }))
-    let ref_row = spine_row(as_lineage(s_ref), .Refined { origin: o_ref, base: blood.Ordinal.of(0), law: blood.SigLaw { clauses: [] } })
-    ref_row.sig.types = blood.Types { nodes: [.Int { signed: false, bits: 64 }] }
+    let ref_row = spine_row(as_lineage(s_ref), .Refined { origin: o_ref, base: bloody.Ordinal.of(0), law: bloody.SigLaw { clauses: [] } })
+    ref_row.sig.types = bloody.Types { nodes: [.Int { signed: false, bits: 64 }] }
     spine_publish(mut r, s_ref, ref_row)
-    spine_publish(mut r, s_vec, spine_row(as_lineage(s_vec), .Struct { origin: blood.STD_VEC_ORIGIN, fields: [], ownership: .Affine }))
-    qr_put_fn(mut r, s_fn_view, [.Named { slot: blood.SlotPath { slots: [0] }, args: [] }, .View { elem: blood.Ordinal.of(0) }], 1, 0, [.Some(as_lineage(s_pt))])
-    qr_put_fn(mut r, s_fn_mut, [.Named { slot: blood.SlotPath { slots: [0] }, args: [] }, .Mut { elem: blood.Ordinal.of(0) }], 1, 0, [.Some(as_lineage(s_pt))])
-    qr_put_fn(mut r, s_fn_param, [.Param { index: 0 }, .View { elem: blood.Ordinal.of(0) }], 1, 1, [])
-    qr_put_fn(mut r, s_fn_ref, [.Named { slot: blood.SlotPath { slots: [0] }, args: [] }, .View { elem: blood.Ordinal.of(0) }], 1, 0, [.Some(as_lineage(s_ref))])
+    spine_publish(mut r, s_vec, spine_row(as_lineage(s_vec), .Struct { origin: bloody.STD_VEC_ORIGIN, fields: [], ownership: .Affine }))
+    qr_put_fn(mut r, s_fn_view, [.Named { slot: bloody.SlotPath { slots: [0] }, args: [] }, .View { elem: bloody.Ordinal.of(0) }], 1, 0, [.Some(as_lineage(s_pt))])
+    qr_put_fn(mut r, s_fn_mut, [.Named { slot: bloody.SlotPath { slots: [0] }, args: [] }, .Mut { elem: bloody.Ordinal.of(0) }], 1, 0, [.Some(as_lineage(s_pt))])
+    qr_put_fn(mut r, s_fn_param, [.Param { index: 0 }, .View { elem: bloody.Ordinal.of(0) }], 1, 1, [])
+    qr_put_fn(mut r, s_fn_ref, [.Named { slot: bloody.SlotPath { slots: [0] }, args: [] }, .View { elem: bloody.Ordinal.of(0) }], 1, 0, [.Some(as_lineage(s_ref))])
 
     let v = SigsView { dispatch_names: false }
     for id in [s_pt, s_ref, s_vec, s_fn_view, s_fn_mut, s_fn_param, s_fn_ref] { let _ = SigsView.row(mut v, mut r, id)? }
 
-    let slots: Vec<blood.Slot> = [qr_slot(s_pt), qr_slot(s_vec), qr_slot(s_fn_view), qr_slot(s_fn_mut), qr_slot(s_fn_param), qr_slot(s_fn_ref)]
-    let refs: Vec<blood.DefRef> = [
+    let slots: Vec<bloody.Slot> = [qr_slot(s_pt), qr_slot(s_vec), qr_slot(s_fn_view), qr_slot(s_fn_mut), qr_slot(s_fn_param), qr_slot(s_fn_ref)]
+    let refs: Vec<bloody.DefRef> = [
         .External { slot: 0 }, .External { slot: 1 }, .External { slot: 2 }
         .External { slot: 3 }, .External { slot: 4 }, .External { slot: 5 }, .Open
     ]
@@ -955,10 +955,10 @@ test "qt_receiver peels view, keeps mut opaque, and handles index, move, struct 
         .Slice { elem: qr_t(11) }
         .Array { len: 4, elem: qr_t(11) }
     ]
-    let params: Vec<blood.Param> = [
+    let params: Vec<bloody.Param> = [
         qr_param(1), qr_param(2), qr_param(3), qr_param(4), qr_param(5), qr_param(7)
         qr_param(8), qr_param(9), qr_param(10), qr_param(12), qr_param(13)
-        blood.Param { binder: .Mut { ty: qr_t(0) }, attrs: [] }
+        bloody.Param { binder: .Mut { ty: qr_t(0) }, attrs: [] }
     ]
     let exprs: Vec<std.meta.ExprNode> = []
     let z = qr_push(mut exprs, std.meta.ExprNode.LitU64 { value: 0 })
@@ -1015,7 +1015,7 @@ test "qt_receiver peels view, keeps mut opaque, and handles index, move, struct 
     let c_bs_vec = qr_dot(mut exprs, bs_vec)
     let c_bs_unk = qr_dot(mut exprs, bs_unk)
     let def = qr_fn_def(move params, [], move slots, move refs, move types, move exprs, [])
-    let open: Vec<blood.Open> = []
+    let open: Vec<bloody.Open> = []
     let w = QtClosure {}
     for pt_call in [c_view, c_mut_bind, c_cview, c_isl, c_iarr, c_ibuf, c_mv, c_sun, c_suo] {
         assert qt_receiver(v, def, open, pt_call, mut w) == .Some(h_pt)
@@ -1032,7 +1032,7 @@ test "qt_receiver peels view, keeps mut opaque, and handles index, move, struct 
 
 test "qt_receiver bails on quote and quote_let expressions" {
     let v = SigsView { dispatch_names: false }
-    let open: Vec<blood.Open> = []
+    let open: Vec<bloody.Open> = []
     let q_exprs: Vec<std.meta.ExprNode> = [
         .Bool { value: true }
         .Let { ty: qr_t(0), value: qr_e(0), name: "ok", body: qr_e(0) }
@@ -1085,7 +1085,7 @@ test "qt_receiver bails on open lets whose body returns that local" {
     let c_notail = qr_dot(mut exprs, notail_ref)
     let c_ann = qr_dot(mut exprs, ann_ref)
     let def = qr_fn_def([], [], [], [], move types, move exprs, [])
-    let open: Vec<blood.Open> = [
+    let open: Vec<bloody.Open> = [
         .LetType { expr: let_direct.to_u32() }, .LetType { expr: let_blk.to_u32() }
         .LetType { expr: let_cyc.to_u32() }, .LetType { expr: let_oob.to_u32() }
         .LetType { expr: let_other.to_u32() }, .LetType { expr: let_notail.to_u32() }
@@ -1104,9 +1104,9 @@ test "open tail-local let coerced from array field to byte slice sees std.bytes 
     let base = "struct Box { data: [u8; 4] }\nfn take_u64(v: u64) { () }\nfn std.slice.hit<T>(xs: [T]) -> u64 { xs.len }\nfn f(b: Box) -> [u8] from { b } { let xs = b.data; take_u64(xs.hit()); xs }"
     let bytes_bool = "fn std.bytes.hit(xs: [u8]) -> bool { true }"
     let bytes_u64 = "fn std.bytes.hit(xs: [u8]) -> u64 { xs.len }"
-    let edits: Vec<(str, Option<blood.Code>)> = [
+    let edits: Vec<(str, Option<bloody.Code>)> = [
         (base.clone(), .None)
-        ("$base\n$bytes_bool", .Some(blood.Code.TypeMismatch))
+        ("$base\n$bytes_bool", .Some(bloody.Code.TypeMismatch))
         ("$base\n$bytes_u64", .None)
         (base, .None)
     ]
@@ -1118,31 +1118,31 @@ test "open tail-local let coerced from array field to byte slice sees std.bytes 
 test "newly narrowed receivers probe OpenDot without scanning unrelated heads" {
     let (fence, probe) = spine_probe()
     let r = WaveRecorder { at: fence.head, product: probe.product }
-    let s_pt = blood_core.DefId { hi: 93, lo: 1 }
-    let s_wrap = blood_core.DefId { hi: 93, lo: 2 }
-    let t_a = blood_core.DefId { hi: 93, lo: 3 }
-    let t_b = blood_core.DefId { hi: 93, lo: 4 }
-    let impl_a = blood_core.DefId { hi: 93, lo: 5 }
-    let impl_b = blood_core.DefId { hi: 93, lo: 6 }
-    let o_pt = blood.NominalOrigin { a: 93, b: 1 }
-    let o_wrap = blood.NominalOrigin { a: 93, b: 2 }
-    let o_other = blood.NominalOrigin { a: 93, b: 3 }
-    let o_a = blood.NominalOrigin { a: 93, b: 4 }
-    let o_b = blood.NominalOrigin { a: 93, b: 5 }
+    let s_pt = bloody_core.DefId { hi: 93, lo: 1 }
+    let s_wrap = bloody_core.DefId { hi: 93, lo: 2 }
+    let t_a = bloody_core.DefId { hi: 93, lo: 3 }
+    let t_b = bloody_core.DefId { hi: 93, lo: 4 }
+    let impl_a = bloody_core.DefId { hi: 93, lo: 5 }
+    let impl_b = bloody_core.DefId { hi: 93, lo: 6 }
+    let o_pt = bloody.NominalOrigin { a: 93, b: 1 }
+    let o_wrap = bloody.NominalOrigin { a: 93, b: 2 }
+    let o_other = bloody.NominalOrigin { a: 93, b: 3 }
+    let o_a = bloody.NominalOrigin { a: 93, b: 4 }
+    let o_b = bloody.NominalOrigin { a: 93, b: 5 }
     let h_pt = ImplHead.from_origin(o_pt)
     let h_other = ImplHead.from_origin(o_other)
 
-    sp_put_struct(mut r, s_pt, blood.store_v2.named("app", "demo", "Pt"), o_pt)
+    sp_put_struct(mut r, s_pt, bloody.store_v2.named("app", "demo", "Pt"), o_pt)
     let wrap_row = spine_row(as_lineage(s_wrap), .Struct {
         origin: o_wrap
-        fields: [blood.SigField { name: "p", ty: blood.Ordinal.of(0), has_default: false, private: false }]
+        fields: [bloody.SigField { name: "p", ty: bloody.Ordinal.of(0), has_default: false, private: false }]
         ownership: .Copy
     })
-    wrap_row.sig.types = blood.Types { nodes: [.Named { slot: blood.SlotPath { slots: [0] }, args: [] }] }
+    wrap_row.sig.types = bloody.Types { nodes: [.Named { slot: bloody.SlotPath { slots: [0] }, args: [] }] }
     wrap_row.edges = [.Some(as_lineage(s_pt))]
     spine_publish(mut r, s_wrap, wrap_row)
-    sp_put_trait(mut r, t_a, blood.store_v2.named("app", "demo", "A"), o_a)
-    sp_put_trait(mut r, t_b, blood.store_v2.named("app", "demo", "B"), o_b)
+    sp_put_trait(mut r, t_a, bloody.store_v2.named("app", "demo", "A"), o_a)
+    sp_put_trait(mut r, t_b, bloody.store_v2.named("app", "demo", "B"), o_b)
     sp_put_impl(mut r, impl_a, t_a)
     sp_put_impl(mut r, impl_b, t_b)
 
@@ -1163,9 +1163,9 @@ test "newly narrowed receivers probe OpenDot without scanning unrelated heads" {
     sp_put_absent_bucket(mut r, CandidateBucket.Impl { trait_origin: o_b, head: qt_head_digest(h_other) })
     sp_put_absent_bucket(mut r, CandidateBucket.Impl { trait_origin: o_b, head: qt_head_digest(.Wildcard) })
 
-    let open: Vec<blood.Open> = []
-    let slots: Vec<blood.Slot> = [qr_slot(s_wrap), qr_slot(s_pt)]
-    let refs: Vec<blood.DefRef> = [.External { slot: 0 }, .External { slot: 1 }]
+    let open: Vec<bloody.Open> = []
+    let slots: Vec<bloody.Slot> = [qr_slot(s_wrap), qr_slot(s_pt)]
+    let refs: Vec<bloody.DefRef> = [.External { slot: 0 }, .External { slot: 1 }]
     let types: Vec<std.meta.TyNode> = [
         .Named { def: qr_d(0), args: [] }
         .Named { def: qr_d(1), args: [] }
@@ -1193,7 +1193,7 @@ test "newly narrowed receivers probe OpenDot without scanning unrelated heads" {
     assert !wf.methods.contains(b_other)
     assert wf.open_spellings.get_cloned_str("pick") is .None
     assert wf.heads.contains(h_pt) && wf.probed_heads < wf.heads.len()
-    let want_both: Vec<blood_core.DefId> = [t_a, t_b]
+    let want_both: Vec<bloody_core.DefId> = [t_a, t_b]
     assert wf.sites.get_view(c_field) is .Some(sf) && sf.kind == .KnownOpen { head: h_pt } && qt_site_choices(wf, sf) == want_both
     qt_sweep(mut vf, mut r, mut cursor, mut wf)?
     assert vf.at.contains(impl_a) && wf.tail_ids.contains(impl_a) && wf.probed_heads == wf.heads.len()
@@ -1246,20 +1246,20 @@ test "newly narrowed receivers probe OpenDot without scanning unrelated heads" {
     qt_spelling(mut vp, mut rp, p_def, open, c_param, "pick", mut wp)?
     assert !wp.methods.contains(b_open) && !wp.methods.contains(b_other) && !wp.heads.contains(h_pt)
     assert wp.methods.contains(b_wc) && wp.methods.contains(b_pt)
-    let want_b: Vec<blood_core.DefId> = [t_b]
+    let want_b: Vec<bloody_core.DefId> = [t_b]
     assert wp.sites.get_view(c_param) is .Some(sp) && sp.kind == .Known { head: h_pt } && qt_site_choices(wp, sp) == want_b
 
     // End-to-end: inherited default trait method stays visible alongside an explicit impl.
     let base = "struct Pt {}\nstruct Wrap { p: Pt }\ntrait A { fn pick(x: Self) -> u8 { 1 } }\nimpl A for Pt {}"
     let conflict = "$base\ntrait B { fn pick(x: Self) -> u8 }\nimpl B for Pt { fn pick(x: Self) -> u8 { 2 } }"
-    let edits: Vec<(str, Option<blood.Code>)> = [
+    let edits: Vec<(str, Option<bloody.Code>)> = [
         ("$base\nfn f(w: Wrap) -> u8 { w.p.pick() }", .None)
-        ("$conflict\nfn f(w: Wrap) -> u8 { w.p.pick() }", .Some(blood.Code.DotCall))
-        ("$conflict\nfn g(n: u64) -> u8 { let q: Pt = Pt {}; for _ in 0..n { () }; q.pick() }", .Some(blood.Code.DotCall))
+        ("$conflict\nfn f(w: Wrap) -> u8 { w.p.pick() }", .Some(bloody.Code.DotCall))
+        ("$conflict\nfn g(n: u64) -> u8 { let q: Pt = Pt {}; for _ in 0..n { () }; q.pick() }", .Some(bloody.Code.DotCall))
         // Written impls index inherited default trait ops too, so both unannotated and annotated
         // `Pt` receivers report ambiguity between `A.pick` and `B.pick`.
-        ("$conflict\nfn take(x: u8) { () }\nfn f() -> Pt { let p = Pt {}; take(p.pick()); p }", .Some(blood.Code.DotCall))
-        ("$conflict\nfn take(x: u8) { () }\nfn f() -> Pt { let p: Pt = Pt {}; take(p.pick()); p }", .Some(blood.Code.DotCall))
+        ("$conflict\nfn take(x: u8) { () }\nfn f() -> Pt { let p = Pt {}; take(p.pick()); p }", .Some(bloody.Code.DotCall))
+        ("$conflict\nfn take(x: u8) { () }\nfn f() -> Pt { let p: Pt = Pt {}; take(p.pick()); p }", .Some(bloody.Code.DotCall))
         ("$base\nfn f(w: Wrap) -> u8 { w.p.pick() }", .None)
     ]
     let cold = replay_spelling_obs(edits, .Cold)?
@@ -1270,28 +1270,28 @@ test "newly narrowed receivers probe OpenDot without scanning unrelated heads" {
 test "package scope filters candidate buckets to own package, trusted std, and declared deps" {
     let (fence, probe) = spine_probe()
     let r = WaveRecorder { at: fence.head, product: probe.product }
-    let std_meta = blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: .Std, allow_ffi: false, root: "std", entry: "" }
-    r.inputs.insert(pkg_meta_key("std"), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(std_meta)), stability: .Sealed })
+    let std_meta = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: .Std, allow_ffi: false, root: "std", entry: "" }
+    r.inputs.insert(pkg_meta_key("std"), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(std_meta)), stability: .Sealed })
     let v = SigsView { dispatch_names: false }
 
-    let id_app = blood_core.DefId { hi: 99, lo: 1 }
-    let id_dep = blood_core.DefId { hi: 99, lo: 2 }
-    let id_tdep = blood_core.DefId { hi: 99, lo: 3 }
-    let id_other = blood_core.DefId { hi: 99, lo: 4 }
-    let id_std = blood_core.DefId { hi: 99, lo: 5 }
-    let id_recv = blood_core.DefId { hi: 99, lo: 6 }
-    let o_recv = blood.NominalOrigin { a: 99, b: 6 }
+    let id_app = bloody_core.DefId { hi: 99, lo: 1 }
+    let id_dep = bloody_core.DefId { hi: 99, lo: 2 }
+    let id_tdep = bloody_core.DefId { hi: 99, lo: 3 }
+    let id_other = bloody_core.DefId { hi: 99, lo: 4 }
+    let id_std = bloody_core.DefId { hi: 99, lo: 5 }
+    let id_recv = bloody_core.DefId { hi: 99, lo: 6 }
+    let o_recv = bloody.NominalOrigin { a: 99, b: 6 }
     let h_recv = ImplHead.from_origin(o_recv)
-    sp_put_struct(mut r, id_app, blood.store_v2.named("app", "app", "A"), blood.NominalOrigin { a: 99, b: 1 })
-    sp_put_struct(mut r, id_dep, blood.store_v2.named("dep", "dep", "D"), blood.NominalOrigin { a: 99, b: 2 })
-    sp_put_struct(mut r, id_tdep, blood.store_v2.named("tdep", "tdep", "T"), blood.NominalOrigin { a: 99, b: 3 })
-    sp_put_struct(mut r, id_other, blood.store_v2.named("other", "other", "O"), blood.NominalOrigin { a: 99, b: 4 })
-    sp_put_struct(mut r, id_std, blood.store_v2.named("std", "std", "S"), blood.NominalOrigin { a: 99, b: 5 })
-    sp_put_struct(mut r, id_recv, blood.store_v2.named("trans", "trans", "R"), o_recv)
+    sp_put_struct(mut r, id_app, bloody.store_v2.named("app", "app", "A"), bloody.NominalOrigin { a: 99, b: 1 })
+    sp_put_struct(mut r, id_dep, bloody.store_v2.named("dep", "dep", "D"), bloody.NominalOrigin { a: 99, b: 2 })
+    sp_put_struct(mut r, id_tdep, bloody.store_v2.named("tdep", "tdep", "T"), bloody.NominalOrigin { a: 99, b: 3 })
+    sp_put_struct(mut r, id_other, bloody.store_v2.named("other", "other", "O"), bloody.NominalOrigin { a: 99, b: 4 })
+    sp_put_struct(mut r, id_std, bloody.store_v2.named("std", "std", "S"), bloody.NominalOrigin { a: 99, b: 5 })
+    sp_put_struct(mut r, id_recv, bloody.store_v2.named("trans", "trans", "R"), o_recv)
     let _ = SigsView.row(mut v, mut r, id_recv)?
 
-    let app_meta = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "src", entry: "", deps: ["dep"], test_deps: ["tdep"] }
-    let app_home = QtHome { id: id_app, name: blood.store_v2.named("app", "app", "main"), visibility: .Public, meta: .Some(app_meta), trust: .User, expanded: false, row: 0, body_kind: .None }
+    let app_meta = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "src", entry: "", deps: ["dep"], test_deps: ["tdep"] }
+    let app_home = QtHome { id: id_app, name: bloody.store_v2.named("app", "app", "main"), visibility: .Public, meta: .Some(app_meta), trust: .User, expanded: false, row: 0, body_kind: .None }
     let w_app = QtClosure { scope: qt_scope_of(app_home) }
     assert qt_id_visible(mut v, mut r, id_app, .None, .None, mut w_app)?
     assert qt_id_visible(mut v, mut r, id_dep, .None, .None, mut w_app)?
@@ -1301,44 +1301,44 @@ test "package scope filters candidate buckets to own package, trusted std, and d
     assert !qt_id_visible(mut v, mut r, id_recv, .None, .None, mut w_app)?
     assert qt_id_visible(mut v, mut r, id_recv, .Some(h_recv), .None, mut w_app)?
 
-    let ext_meta = blood.PkgMeta { id: blood.PackageId.of_root("dep"), trust: .User, allow_ffi: false, is_external: true, root: "dep", entry: "", deps: [], test_deps: ["tdep"] }
-    let ext_home = QtHome { id: id_dep, name: blood.store_v2.named("dep", "dep", "f"), visibility: .Public, meta: .Some(ext_meta), trust: .User, expanded: false, row: 0, body_kind: .None }
+    let ext_meta = bloody.PkgMeta { id: bloody.PackageId.of_root("dep"), trust: .User, allow_ffi: false, is_external: true, root: "dep", entry: "", deps: [], test_deps: ["tdep"] }
+    let ext_home = QtHome { id: id_dep, name: bloody.store_v2.named("dep", "dep", "f"), visibility: .Public, meta: .Some(ext_meta), trust: .User, expanded: false, row: 0, body_kind: .None }
     let w_ext = QtClosure { scope: qt_scope_of(ext_home) }
     assert qt_id_visible(mut v, mut r, id_dep, .None, .None, mut w_ext)?
     assert qt_id_visible(mut v, mut r, id_std, .None, .None, mut w_ext)?
     assert !qt_id_visible(mut v, mut r, id_tdep, .None, .None, mut w_ext)?
     assert !qt_id_visible(mut v, mut r, id_other, .None, .None, mut w_ext)?
 
-    let std_home = QtHome { id: id_std, name: blood.store_v2.named("std", "std", "f"), visibility: .Public, meta: .Some(std_meta), trust: .Std, expanded: false, row: 0, body_kind: .None }
+    let std_home = QtHome { id: id_std, name: bloody.store_v2.named("std", "std", "f"), visibility: .Public, meta: .Some(std_meta), trust: .Std, expanded: false, row: 0, body_kind: .None }
     let w_std = QtClosure { scope: qt_scope_of(std_home) }
     assert qt_id_visible(mut v, mut r, id_std, .None, .None, mut w_std)?
     assert !qt_id_visible(mut v, mut r, id_app, .None, .None, mut w_std)?
     assert !qt_id_visible(mut v, mut r, id_recv, .Some(h_recv), .None, mut w_std)?
 
-    let id_dep_priv = blood_core.DefId { hi: 99, lo: 7 }
-    let id_std_priv = blood_core.DefId { hi: 99, lo: 8 }
-    let id_recv_priv = blood_core.DefId { hi: 99, lo: 9 }
-    let id_pref_priv = blood_core.DefId { hi: 99, lo: 10 }
-    let id_app_priv = blood_core.DefId { hi: 99, lo: 11 }
-    let id_owner = blood_core.DefId { hi: 99, lo: 12 }
-    let id_helper = blood_core.DefId { hi: 99, lo: 13 }
-    let id_impl_dep = blood_core.DefId { hi: 99, lo: 14 }
-    let id_impl_app = blood_core.DefId { hi: 99, lo: 15 }
-    let id_priv_helper = blood_core.DefId { hi: 99, lo: 16 }
-    let no_facts = blood.NominalShellFacts { flags: 0u16, param_roles: [] }
+    let id_dep_priv = bloody_core.DefId { hi: 99, lo: 7 }
+    let id_std_priv = bloody_core.DefId { hi: 99, lo: 8 }
+    let id_recv_priv = bloody_core.DefId { hi: 99, lo: 9 }
+    let id_pref_priv = bloody_core.DefId { hi: 99, lo: 10 }
+    let id_app_priv = bloody_core.DefId { hi: 99, lo: 11 }
+    let id_owner = bloody_core.DefId { hi: 99, lo: 12 }
+    let id_helper = bloody_core.DefId { hi: 99, lo: 13 }
+    let id_impl_dep = bloody_core.DefId { hi: 99, lo: 14 }
+    let id_impl_app = bloody_core.DefId { hi: 99, lo: 15 }
+    let id_priv_helper = bloody_core.DefId { hi: 99, lo: 16 }
+    let no_facts = bloody.NominalShellFacts { flags: 0u16, param_roles: [] }
     // Real K2 bindings carry unprefixed DefName.label; privacy lives on SigShellRow.is_private.
     for (tid, nm, orig) in [
-        (id_dep_priv, blood.store_v2.named("dep", "dep", "Mixed"), blood.NominalOrigin { a: 99, b: 7 }),
-        (id_std_priv, blood.store_v2.named("std", "std", "Radix"), blood.NominalOrigin { a: 99, b: 8 }),
-        (id_recv_priv, blood.store_v2.named("trans", "trans", "Hidden"), blood.NominalOrigin { a: 99, b: 9 }),
-        (id_app_priv, blood.store_v2.named("app", "app", "LocalPriv"), blood.NominalOrigin { a: 99, b: 11 }),
+        (id_dep_priv, bloody.store_v2.named("dep", "dep", "Mixed"), bloody.NominalOrigin { a: 99, b: 7 }),
+        (id_std_priv, bloody.store_v2.named("std", "std", "Radix"), bloody.NominalOrigin { a: 99, b: 8 }),
+        (id_recv_priv, bloody.store_v2.named("trans", "trans", "Hidden"), bloody.NominalOrigin { a: 99, b: 9 }),
+        (id_app_priv, bloody.store_v2.named("app", "app", "LocalPriv"), bloody.NominalOrigin { a: 99, b: 11 }),
     ] {
         for out in sig_outputs(spine_row(as_lineage(tid), .Trait { origin: orig, ops: [] }), no_facts.clone(), false, 255u8, false, .None, true) {
             r.outputs.insert(output_key(member_product(tid, .Contract), out.facet), .Some(out.answer.clone()))
         }
-        r.inputs.insert(blood.store_v2.member(tid, .Binding), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(nm)), stability: .Sealed })
+        r.inputs.insert(bloody.store_v2.member(tid, .Binding), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(nm)), stability: .Sealed })
     }
-    sp_put_trait(mut r, id_pref_priv, blood.store_v2.named("dep", "dep", blood.ingest.vis_private_key("dep/x.bd", "Pref")), blood.NominalOrigin { a: 99, b: 10 })
+    sp_put_trait(mut r, id_pref_priv, bloody.store_v2.named("dep", "dep", bloody.ingest.vis_private_key("dep/x.bd", "Pref")), bloody.NominalOrigin { a: 99, b: 10 })
     assert qt_id_visible(mut v, mut r, id_dep_priv, .None, .None, mut w_ext)?
     assert !qt_id_visible(mut v, mut r, id_dep_priv, .None, .None, mut w_app)?
     assert !qt_id_visible(mut v, mut r, id_pref_priv, .None, .None, mut w_app)?
@@ -1347,97 +1347,97 @@ test "package scope filters candidate buckets to own package, trusted std, and d
     assert !qt_id_visible(mut v, mut r, id_std_priv, .None, .None, mut w_app)?
 
     // Rejected foreign private-trait impl must not enter v/w.tail or release unrelated held helpers.
-    sp_put_struct(mut r, id_owner, blood.store_v2.named("dep", "dep", "Owner"), blood.NominalOrigin { a: 99, b: 12 })
-    sp_put_companion(mut r, id_helper, blood.store_v2.named("dep", "dep", "Owner.pick"))
+    sp_put_struct(mut r, id_owner, bloody.store_v2.named("dep", "dep", "Owner"), bloody.NominalOrigin { a: 99, b: 12 })
+    sp_put_companion(mut r, id_helper, bloody.store_v2.named("dep", "dep", "Owner.pick"))
     let imp_dep = spine_row(as_lineage(id_impl_dep), .Impl {
-        target: blood.SlotPath { slots: [0] }, args: [], self_ty: blood.Ordinal.of(0)
+        target: bloody.SlotPath { slots: [0] }, args: [], self_ty: bloody.Ordinal.of(0)
         ops: [], op_needs: [], op_inline: []
     })
     imp_dep.edges = [.Some(as_lineage(id_dep_priv)), .Some(as_lineage(id_owner))]
     spine_publish(mut r, id_impl_dep, imp_dep)
-    r.inputs.insert(blood.store_v2.member(id_impl_dep, .Binding), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(blood.store_v2.named("dep", "dep", "impl_Mixed"))), stability: .Sealed })
+    r.inputs.insert(bloody.store_v2.member(id_impl_dep, .Binding), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(bloody.store_v2.named("dep", "dep", "impl_Mixed"))), stability: .Sealed })
     sp_put_impl(mut r, id_impl_app, id_app_priv)
-    r.inputs.insert(blood.store_v2.member(id_impl_app, .Binding), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(blood.store_v2.named("app", "app", "impl_LocalPriv"))), stability: .Sealed })
-    let fn_node = blood.SigNode.Fn {
-        params: [], ret: blood.Ordinal.of(0), needs: [], fails: []
+    r.inputs.insert(bloody.store_v2.member(id_impl_app, .Binding), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(bloody.store_v2.named("app", "app", "impl_LocalPriv"))), stability: .Sealed })
+    let fn_node = bloody.SigNode.Fn {
+        params: [], ret: bloody.Ordinal.of(0), needs: [], fails: []
         has_requires: false, intrinsic: .None, inline: false, budget: .None, from: []
     }
     for out in sig_outputs(spine_row(as_lineage(id_priv_helper), fn_node), no_facts.clone(), false, 255u8, false, .None, true) {
         r.outputs.insert(output_key(member_product(id_priv_helper, .Contract), out.facet), .Some(out.answer.clone()))
     }
-    r.inputs.insert(blood.store_v2.member(id_priv_helper, .Binding), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(blood.store_v2.named("dep", "dep", "Owner.secret"))), stability: .Sealed })
+    r.inputs.insert(bloody.store_v2.member(id_priv_helper, .Binding), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(bloody.store_v2.named("dep", "dep", "Owner.secret"))), stability: .Sealed })
 
     let b_pick = CandidateBucket.OpenDot { op: "pick" }
-    r.inputs.insert(blood.store_v2.bucket_key(CandidateBucket.id(b_pick.clone())), blood.store_v2.InputValue { bytes: .Some(blood_core.packed<Vec<blood_core.DefId>>([id_impl_dep])), stability: .Sealed })
+    r.inputs.insert(bloody.store_v2.bucket_key(CandidateBucket.id(b_pick.clone())), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed<Vec<bloody_core.DefId>>([id_impl_dep])), stability: .Sealed })
     let v_iso = SigsView { dispatch_names: false }
     let w_iso = QtClosure { scope: qt_scope_of(app_home.clone()) }
     let _ = qt_method_bucket_for(mut v_iso, mut r, "pick", b_pick, .None, mut w_iso)?
     assert !v_iso.at.contains(id_impl_dep) && !v_iso.at.contains(id_dep_priv) && !v_iso.at.contains(id_owner)
     assert w_iso.tail.len() == 0 && w_iso.dots.len() == 0
-    let held: Vec<blood.DotCandidate> = [blood.DotCandidate { member: "pick", owner: .Nominal { hash: sig_identity(id_owner) }, target: sig_identity(id_helper) }]
-    let released: Vec<blood.DotCandidate> = []
+    let held: Vec<bloody.DotCandidate> = [bloody.DotCandidate { member: "pick", owner: .Nominal { hash: sig_identity(id_owner) }, target: sig_identity(id_helper) }]
+    let released: Vec<bloody.DotCandidate> = []
     qt_release_dots(mut v_iso, mut r, mut held, mut released, mut w_iso)?
     assert released.len() == 0 && held.len() == 1
 
     let b_own = CandidateBucket.OpenDot { op: "local_pick" }
-    r.inputs.insert(blood.store_v2.bucket_key(CandidateBucket.id(b_own.clone())), blood.store_v2.InputValue { bytes: .Some(blood_core.packed<Vec<blood_core.DefId>>([id_impl_app])), stability: .Sealed })
+    r.inputs.insert(bloody.store_v2.bucket_key(CandidateBucket.id(b_own.clone())), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed<Vec<bloody_core.DefId>>([id_impl_app])), stability: .Sealed })
     let _ = qt_method_bucket_for(mut v_iso, mut r, "local_pick", b_own, .None, mut w_iso)?
     assert v_iso.at.contains(id_impl_app) && v_iso.at.contains(id_app_priv)
 
     // Discovery stays signature-free so an unreachable helper with a refused contract does not
     // block unrelated callers, while `qt_release_dots` rejects foreign private helpers once the
     // owner enters `v.at`.
-    let id_refused_owner = blood_core.DefId { hi: 99, lo: 17 }
-    let id_refused_helper = blood_core.DefId { hi: 99, lo: 18 }
-    sp_put_struct(mut r, id_refused_owner, blood.store_v2.named("dep", "dep", "Unused"), blood.NominalOrigin { a: 99, b: 17 })
-    r.inputs.insert(blood.store_v2.member(id_refused_helper, .Binding), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(blood.store_v2.named("dep", "dep", "Unused.count"))), stability: .Sealed })
+    let id_refused_owner = bloody_core.DefId { hi: 99, lo: 17 }
+    let id_refused_helper = bloody_core.DefId { hi: 99, lo: 18 }
+    sp_put_struct(mut r, id_refused_owner, bloody.store_v2.named("dep", "dep", "Unused"), bloody.NominalOrigin { a: 99, b: 17 })
+    r.inputs.insert(bloody.store_v2.member(id_refused_helper, .Binding), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(bloody.store_v2.named("dep", "dep", "Unused.count"))), stability: .Sealed })
     r.outputs.insert(output_key(member_product(id_refused_helper, .Contract), .Signature), .Some(.Rejected([])))
-    r.inputs.insert(blood.store_v2.bucket_key(CandidateBucket.id(.TraitHelper { op: "count" })), blood.store_v2.InputValue { bytes: .Some(blood_core.packed<Vec<blood_core.DefId>>([id_refused_helper])), stability: .Sealed })
-    let ref_held: Vec<blood.DotCandidate> = []
-    qt_trait_helpers(mut v_iso, mut r, [blood.Open.DotCall { expr: 0, member: "count" }], mut ref_held, mut w_iso)?
+    r.inputs.insert(bloody.store_v2.bucket_key(CandidateBucket.id(.TraitHelper { op: "count" })), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed<Vec<bloody_core.DefId>>([id_refused_helper])), stability: .Sealed })
+    let ref_held: Vec<bloody.DotCandidate> = []
+    qt_trait_helpers(mut v_iso, mut r, [bloody.Open.DotCall { expr: 0, member: "count" }], mut ref_held, mut w_iso)?
     assert ref_held.len() == 1 && !FrontReads.blocked(mut r)
-    let ref_rel: Vec<blood.DotCandidate> = []
+    let ref_rel: Vec<bloody.DotCandidate> = []
     qt_release_dots(mut v_iso, mut r, mut ref_held, mut ref_rel, mut w_iso)?
     assert ref_rel.len() == 0 && ref_held.len() == 1 && !FrontReads.blocked(mut r)
 
-    r.inputs.insert(blood.store_v2.bucket_key(CandidateBucket.id(.TraitHelper { op: "secret" })), blood.store_v2.InputValue { bytes: .Some(blood_core.packed<Vec<blood_core.DefId>>([id_priv_helper])), stability: .Sealed })
-    let th_held: Vec<blood.DotCandidate> = []
-    qt_trait_helpers(mut v_iso, mut r, [blood.Open.DotCall { expr: 0, member: "secret" }], mut th_held, mut w_iso)?
+    r.inputs.insert(bloody.store_v2.bucket_key(CandidateBucket.id(.TraitHelper { op: "secret" })), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed<Vec<bloody_core.DefId>>([id_priv_helper])), stability: .Sealed })
+    let th_held: Vec<bloody.DotCandidate> = []
+    qt_trait_helpers(mut v_iso, mut r, [bloody.Open.DotCall { expr: 0, member: "secret" }], mut th_held, mut w_iso)?
     assert th_held.len() == 1
     let _ = SigsView.row(mut v_iso, mut r, id_owner)?
-    let th_rel: Vec<blood.DotCandidate> = []
+    let th_rel: Vec<bloody.DotCandidate> = []
     qt_release_dots(mut v_iso, mut r, mut th_held, mut th_rel, mut w_iso)?
     assert th_rel.len() == 0 && th_held.len() == 0 && !v_iso.at.contains(id_priv_helper)
-    let id_sealed_pub_h = blood_core.DefId { hi: 99, lo: 19 }
-    sp_put_companion(mut r, id_sealed_pub_h, blood.store_v2.named("dep", "dep", "Mixed.peek"))
+    let id_sealed_pub_h = bloody_core.DefId { hi: 99, lo: 19 }
+    sp_put_companion(mut r, id_sealed_pub_h, bloody.store_v2.named("dep", "dep", "Mixed.peek"))
     let _ = SigsView.row(mut v_iso, mut r, id_dep_priv)?
-    let sh_held: Vec<blood.DotCandidate> = [blood.DotCandidate { member: "peek", owner: .Nominal { hash: sig_identity(id_dep_priv) }, target: sig_identity(id_sealed_pub_h) }]
-    let sh_rel: Vec<blood.DotCandidate> = []
+    let sh_held: Vec<bloody.DotCandidate> = [bloody.DotCandidate { member: "peek", owner: .Nominal { hash: sig_identity(id_dep_priv) }, target: sig_identity(id_sealed_pub_h) }]
+    let sh_rel: Vec<bloody.DotCandidate> = []
     qt_release_dots(mut v_iso, mut r, mut sh_held, mut sh_rel, mut w_iso)?
     assert sh_rel.len() == 0 && sh_held.len() == 0 && !v_iso.at.contains(id_sealed_pub_h)
 }
 
 test "qt_probe_method_bucket omits derived companion owner from qt_qualify suggestions" {
     let (fence, probe) = spine_probe()
-    let s_user = blood_core.DefId { hi: 192, lo: 1 }
-    let fn_der = blood_core.DefId { hi: 192, lo: 2 }
-    let t_a = blood_core.DefId { hi: 192, lo: 3 }
-    let t_b = blood_core.DefId { hi: 192, lo: 4 }
-    let o_user = blood.NominalOrigin { a: 192, b: 1 }
+    let s_user = bloody_core.DefId { hi: 192, lo: 1 }
+    let fn_der = bloody_core.DefId { hi: 192, lo: 2 }
+    let t_a = bloody_core.DefId { hi: 192, lo: 3 }
+    let t_b = bloody_core.DefId { hi: 192, lo: 4 }
+    let o_user = bloody.NominalOrigin { a: 192, b: 1 }
     let h_user = ImplHead.from_origin(o_user)
     let b_open = CandidateBucket.OpenDot { op: "probe" }
     let b_user = method_bucket("probe", qt_head_digest(h_user))
     let r = WaveRecorder { at: fence.head, product: probe.product }
-    sp_put_struct(mut r, s_user, blood.store_v2.named("app", "demo", "User"), o_user)
-    sp_put_companion(mut r, fn_der, blood.store_v2.named("app", "demo.User", "probe"))
-    sp_put_trait(mut r, t_a, blood.store_v2.named("app", "demo", "Alpha"), blood.NominalOrigin { a: 192, b: 2 })
-    sp_put_trait(mut r, t_b, blood.store_v2.named("app", "demo", "Beta"), blood.NominalOrigin { a: 192, b: 3 })
+    sp_put_struct(mut r, s_user, bloody.store_v2.named("app", "demo", "User"), o_user)
+    sp_put_companion(mut r, fn_der, bloody.store_v2.named("app", "demo.User", "probe"))
+    sp_put_trait(mut r, t_a, bloody.store_v2.named("app", "demo", "Alpha"), bloody.NominalOrigin { a: 192, b: 2 })
+    sp_put_trait(mut r, t_b, bloody.store_v2.named("app", "demo", "Beta"), bloody.NominalOrigin { a: 192, b: 3 })
     sp_put_bucket(mut r, b_open, [t_a, t_b])
     sp_put_bucket(mut r, b_user.clone(), [fn_der])
     let v = SigsView { dispatch_names: false }
     let _ = v.derived_companions.insert(fn_der)
     let w = QtClosure {}
-    let waiting: Option<blood_core.ReadFault> = .None
+    let waiting: Option<bloody_core.ReadFault> = .None
     assert qt_probe_method_bucket(mut v, mut r, "probe", b_user, .Some(h_user), mut w, mut waiting)?
     assert waiting is .None
     w.sites.insert(0u32, DotSite { member: "probe", kind: .KnownOpen { head: h_user } })

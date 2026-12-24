@@ -2160,7 +2160,7 @@ static bool atlas_wake_schedule(UiMetal *m, uint64_t delay_ns) {
     if (!m->atlas_wake_q || !m->atlas_wake_grp) {
         if (!m->atlas_wake_q) {
             dispatch_queue_attr_t attr = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0);
-            m->atlas_wake_q = attr ? dispatch_queue_create("blood.ui.atlas.wake", attr) : nil;
+            m->atlas_wake_q = attr ? dispatch_queue_create("bloody.ui.atlas.wake", attr) : nil;
         }
         if (!m->atlas_wake_grp) m->atlas_wake_grp = dispatch_group_create();
         if (!m->atlas_wake_q || !m->atlas_wake_grp) {
@@ -3706,7 +3706,7 @@ static bool shape_runs_to_glyphs(
                 CFStringRef str = CFStringCreateWithBytes(NULL, run_text, run_len,
                                                           kCFStringEncodingUTF8, false);
                 if (!str) continue;
-                // Match Blood layout's line box: ascent + descent + leading (1.0x metric
+                // Match Bloody layout's line box: ascent + descent + leading (1.0x metric
                 // height) with no paragraph spacing. CoreText's natural line height rounds up,
                 // which would drop trailing lines from an N-line box.
                 CGFloat line_h = CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font);
@@ -3932,11 +3932,11 @@ static bool ensure_icon_atlas(UiMetal *m) {
     if (!m->headless && !atomic_load(&m->icon_shutdown)) {
         if (!m->icon_urgent_q) {
             dispatch_queue_attr_t uattr = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0);
-            m->icon_urgent_q = dispatch_queue_create("blood.ui.icons.urgent", uattr);
+            m->icon_urgent_q = dispatch_queue_create("bloody.ui.icons.urgent", uattr);
         }
         if (!m->icon_prewarm_q) {
             dispatch_queue_attr_t pattr = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0);
-            m->icon_prewarm_q = dispatch_queue_create("blood.ui.icons.prewarm", pattr);
+            m->icon_prewarm_q = dispatch_queue_create("bloody.ui.icons.prewarm", pattr);
         }
     }
     return true;
@@ -4677,16 +4677,16 @@ static void shape_icons_to_insts(
         inst->uv_size[1] = (_Float16)((float)e->h * inv_atlas);
         if (monochrome_symbol) {
             float a = (float)ir->rgba[3] / 255.0f;
-            inst->color = (blood_f16x4){
+            inst->color = (bloody_f16x4){
                 (_Float16)(srgb_to_lin(ir->rgba[0]) * a),
                 (_Float16)(srgb_to_lin(ir->rgba[1]) * a),
                 (_Float16)(srgb_to_lin(ir->rgba[2]) * a),
                 (_Float16)a,
             };
         } else if (ir->rgba[3] > 0u && ir->rgba[3] < 255u) {
-            inst->color = (blood_f16x4){ 0, 0, 0, (_Float16)(-((float)ir->rgba[3] / 255.0f)) };
+            inst->color = (bloody_f16x4){ 0, 0, 0, (_Float16)(-((float)ir->rgba[3] / 255.0f)) };
         } else {
-            inst->color = (blood_f16x4){ 0, 0, 0, 0 };
+            inst->color = (bloody_f16x4){ 0, 0, 0, 0 };
         }
         inst->clip_ix = clip_ix;
     }
@@ -5177,7 +5177,7 @@ bool ui_metal_reload_shaders_async(UiMetal *m, const uint8_t *msl_src, uint64_t 
     }
     if (!m->shader_reload_q) {
         dispatch_queue_attr_t qattr = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);
-        m->shader_reload_q = dispatch_queue_create("blood.ui.shader-reload", qattr);
+        m->shader_reload_q = dispatch_queue_create("bloody.ui.shader-reload", qattr);
     }
     dispatch_queue_t rq = m->shader_reload_q;
     uint64_t my_seq = ++m->shader_reload_req_seq;

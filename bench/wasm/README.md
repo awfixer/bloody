@@ -16,9 +16,9 @@ mkdir -p bench/wasm/out
 
 # Bloody half (needs the compiler + clang-23 + wasm-ld):
 #   the package must be a workspace member so `check`/`build` can see std:
-#   workspace.bd: members: [... "bench/wasm/blood"]
-bdc check bench/wasm/blood/
-bdc build bench.wasm.root -o bench/wasm/out/blood_bench.wasm \
+#   workspace.bd: members: [... "bench/wasm/bloody"]
+bdc check bench/wasm/bloody/
+bdc build bench.wasm.root -o bench/wasm/out/bloody_bench.wasm \
     --cdylib --target wasm32-unknown-unknown
 
 # Rust half (Cargo.toml + Cargo.lock committed; `.cargo/config.toml` carries the flags):
@@ -29,7 +29,7 @@ cp bench/wasm/rust/target/wasm32-unknown-unknown/release/bench_wasm_rust.wasm be
 # the duel:
 bun  bench/wasm/run.mjs          # JSC
 node bench/wasm/run.mjs          # V8
-node bench/wasm/run.mjs --blood bench/wasm/out/blood_bench.wasm --rust bench/wasm/out/rust_bench.wasm
+node bench/wasm/run.mjs --blood bench/wasm/out/bloody_bench.wasm --rust bench/wasm/out/rust_bench.wasm
 ```
 
 `run.mjs` writes `out/report-<runtime>.md` and `out/wasm-duel-<runtime>.json` (chart-ready).
@@ -42,18 +42,18 @@ roughly 71 KiB resolver call chain trapped in `num_suffix_code`; current builds 
 1 MiB stack. Set `BLOOD` to select the compiler binary:
 
 ```sh
-BLOOD=/path/to/blood node bench/wasm/resolver-probe/run.mjs
+BLOOD=/path/to/bloody node bench/wasm/resolver-probe/run.mjs
 ```
 
 The probe requires all seven cases to return one resolved expression and rejects host imports.
-Each run uses an isolated store under `bench/wasm/out/` with `BLOOD_OBJ_CACHE=0`.
+Each run uses an isolated store under `bench/wasm/out/` with `BDC_OBJ_CACHE=0`.
 
 ## Layout
 
 ```
 bench/wasm/
-  blood/package.bd     caps: [], deps [csv, regex], ffi symbols ["b_bench_*"]
-  blood/bench.bd       six @export kernels + the root(0x424c4431) keep-alive anchor
+  bloody/package.bd     caps: [], deps [csv, regex], ffi symbols ["b_bench_*"]
+  bloody/bench.bd       six @export kernels + the root(0x424c4431) keep-alive anchor
   rust/Cargo.toml         cdylib, [profile.release] opt-level 3 / lto fat / 1 CGU / abort / strip
   rust/Cargo.lock         pinned dependency graph
   rust/.cargo/config.toml +simd128, --stack-first, -zstack-size=1048576
@@ -76,7 +76,7 @@ A Bloody `[u8]` parameter crosses the wasm C ABI as `(ptr, len)`, so the JS call
 **signed** BigInt: `run.mjs` normalises with `BigInt.asUintN(64, …)`.
 
 Allocation is the one ABI difference, and it is outside the timed region: Bloody exports the
-freestanding runtime's `blood_alloc(len, align)` / `blood_free(ptr, len)`; Rust exports
+freestanding runtime's `bloody_alloc(len, align)` / `bloody_free(ptr, len)`; Rust exports
 `bench_alloc(len)` / `bench_free(ptr, len)`. `run.mjs` picks whichever the module has.
 
 ## The six workloads
@@ -94,7 +94,7 @@ freestanding runtime's `blood_alloc(len, align)` / `blood_free(ptr, len)`; Rust 
 (`e4eb5f08…`, `aec939e1…`); the other two are generated from the recipe in `run.mjs` and pinned by
 `fixtures/SHA256SUMS`.
 
-## The fold (identical in `blood/bench.bd` and `rust/src/lib.rs`)
+## The fold (identical in `bloody/bench.bd` and `rust/src/lib.rs`)
 
 ```
 P = 0x100000001b3                 (FNV-1a 64 prime)      wrapping u64 everywhere
@@ -120,7 +120,7 @@ outer            = h = 0; for i in 0..iters: h = h * P ^ (call_checksum ^ seed ^
    compared with itself.
 6. Bloody's and Rust's payload checksum must be equal **and** equal to `expected.tsv`.
 7. Every warmup and timed sample must match the fold recomputed from the pinned payload.
-8. ABBA interleaving (`blood, rust, rust, blood`) over 21 samples of ≥ 25 ms, after 5 warmups.
+8. ABBA interleaving (`bloody, rust, rust, bloody`) over 21 samples of ≥ 25 ms, after 5 warmups.
 9. Liveness: `T(10 × iters) / T(iters) ∈ [8.5, 11.5]` for **each** module on its own, so neither one
    can hide a short-circuited kernel behind the other's timing.
 10. The duel reports sizes for the exact bytes that ran, with one pinned `gzip -9 -n` for both and
@@ -171,7 +171,7 @@ gzip -9 -n -c out.wasm | wc -c     # Apple gzip 487.0.1
   and the `from_raw_parts` that turns the host's `(ptr, len)` into a slice. Every kernel is safe
   Rust. Bloody has 0 `unsafe` anywhere in this package.
 - **Overflow checking:** Bloody compiles with default overflow traps enabled. `@overflow(wrap)` is
-  used on harness and FNV-1a checksum fold functions in `bench/wasm/blood/bench.bd` (matching
+  used on harness and FNV-1a checksum fold functions in `bench/wasm/bloody/bench.bd` (matching
   Rust's `wrapping_mul`/`wrapping_add`), as well as across the five source groups these kernels
   call (`std/json*`, `pkg/regex`, `pkg/csv`, `std/hash.bd`, `std/crypto/sha256.bd`).
 - **No `wasm-opt` in the duel, no `wasm-bindgen`, no threads, no `HashMap`, no clocks:** both modules

@@ -8,7 +8,7 @@
 /// * `CloneThenClear` — cloning a pure place immediately before assigning `[]` or calling `.clear()`.
 /// * `ManualForElse` — a `let` boolean flag flipped and broken out of a following `for` loop.
 /// * `IndexedForMut` — a `for i in 0..xs.len` range loop that mutates `xs[i]`.
-namespace blood.lint;
+namespace bloody.lint;
 
 priv fn id_is_unit(exprs: Vec<std.meta.ExprNode>, e: std.meta.Expr) -> bool {
     if e.id >= exprs.len() { return false }
@@ -63,7 +63,7 @@ priv fn check_redundant_is_before_match(
             mut out,
             RuleId.RedundantIsBeforeMatch,
             subject.def_name,
-            blood.Site.Expr { id: site_id },
+            bloody.Site.Expr { id: site_id },
             "`if x is …` immediately followed by `match x` inspects the same value twice",
             "bind the variant fields directly in `if x is .Variant { .. }`, or drop the outer `if` and match once",
         )
@@ -75,17 +75,17 @@ priv fn def_ty_is_str(types: Vec<std.meta.TyNode>, id: std.meta.Ty) -> bool {
 }
 
 /// Rule: `SwappableStrParams` — 4+ consecutive non-`mut` `str` parameters on a non-test function.
-priv fn check_swappable_str_params_fn(subject: LintSubject, func: blood.DefFn, mut out: LintReport) {
+priv fn check_swappable_str_params_fn(subject: LintSubject, func: bloody.DefFn, mut out: LintReport) {
     if func.params.len() < 4u64 || uw_is_test_file(subject.path) { return }
     let max_run: u64 = match subject.sig {
         .Some(sig) => match sig.node {
-            blood.SigNode.Fn { params, .. } => {
+            bloody.SigNode.Fn { params, .. } => {
                 let run: u64 = 0
                 let best: u64 = 0
                 for p in params {
-                    let is_read_str = !(p.binder is blood.Binder.Mut)
+                    let is_read_str = !(p.binder is bloody.Binder.Mut)
                         && peel_sig_ty_idx(sig.types, p.ty) is .Some(idx)
-                        && sig.types.nodes[idx] is blood.TyNode.Str
+                        && sig.types.nodes[idx] is bloody.TyNode.Str
                     if is_read_str {
                         run += 1u64
                         if run > best { best = run }
@@ -120,7 +120,7 @@ priv fn check_swappable_str_params_fn(subject: LintSubject, func: blood.DefFn, m
             mut out,
             RuleId.SwappableStrParams,
             subject.def_name,
-            blood.Site.Whole,
+            bloody.Site.Whole,
             "function `${subject.label()}` takes $max_run consecutive `str` parameters; adjacent strings are easy to transpose at call sites",
             "group related string arguments into a named struct or wrap distinct roles in newtypes",
         )
@@ -148,7 +148,7 @@ priv fn walk_silent_try_expr(subject: LintSubject, root: std.meta.Expr, mut budg
                                 mut out,
                                 RuleId.SilentTryDiscard,
                                 subject.def_name,
-                                blood.Site.Expr { id: eid },
+                                bloody.Site.Expr { id: eid },
                                 "discarded `try` result silently swallows any failure",
                                 "propagate with `?`, handle expected failures in `catch { ... }`, or log the error",
                             )
@@ -256,7 +256,7 @@ priv fn walk_silent_try_expr(subject: LintSubject, root: std.meta.Expr, mut budg
     }
 }
 
-priv fn walk_silent_try_fn(subject: LintSubject, func: blood.DefFn, mut budget: u64, mut out: LintReport) {
+priv fn walk_silent_try_fn(subject: LintSubject, func: bloody.DefFn, mut budget: u64, mut out: LintReport) {
     if func.intrinsic is Option.Some { return }
     for pre in func.pre { walk_silent_try_expr(subject, pre, mut budget, mut out) }
     for post in func.post { walk_silent_try_expr(subject, post, mut budget, mut out) }
@@ -265,25 +265,25 @@ priv fn walk_silent_try_fn(subject: LintSubject, func: blood.DefFn, mut budget: 
 
 /// Rule: `SilentTryDiscard` — discard of a `try` expression's `Result` outside cleanup blocks.
 pub fn check_silent_try_discard(subject: LintSubject, mut out: LintReport) {
-    if subject.def.kind is blood.DefKind.Test || uw_is_test_file(subject.path) { return }
+    if subject.def.kind is bloody.DefKind.Test || uw_is_test_file(subject.path) { return }
     if subject.def.exprs.len() == 0u64 { return }
     let budget = lint_walk_budget(subject.def.exprs.len(), subject.def.pats.len())
     match subject.def.kind {
-        blood.DefKind.Fn { func } => walk_silent_try_fn(subject, func, mut budget, mut out)
-        blood.DefKind.Const { value, .. } => walk_silent_try_expr(subject, value, mut budget, mut out)
-        blood.DefKind.Impl { ops, .. } => {
+        bloody.DefKind.Fn { func } => walk_silent_try_fn(subject, func, mut budget, mut out)
+        bloody.DefKind.Const { value, .. } => walk_silent_try_expr(subject, value, mut budget, mut out)
+        bloody.DefKind.Impl { ops, .. } => {
             for op in ops { walk_silent_try_fn(subject, op.func, mut budget, mut out) }
         }
-        blood.DefKind.Layer { steps, ops, .. } => {
+        bloody.DefKind.Layer { steps, ops, .. } => {
             for step in steps {
-                if step is blood.LayerStep.Let { state } {
+                if step is bloody.LayerStep.Let { state } {
                     walk_silent_try_expr(subject, state.value, mut budget, mut out)
                 }
             }
             for op in ops { walk_silent_try_fn(subject, op.func, mut budget, mut out) }
         }
-        blood.DefKind.Service { ops, defaults: .Some(methods), .. }
-        | blood.DefKind.Trait { ops, defaults: .Some(methods), .. } => {
+        bloody.DefKind.Service { ops, defaults: .Some(methods), .. }
+        | bloody.DefKind.Trait { ops, defaults: .Some(methods), .. } => {
             for i in 0..ops.len() {
                 if methods.body(i) is .Some(body) {
                     walk_silent_try_expr(subject, body, mut budget, mut out)
@@ -335,8 +335,8 @@ priv struct PerfIdiomCtx {
     priv perf_loaded: bool = false
     priv perf_idx: Option<PerfIndex> = Option<PerfIndex>.None
     priv pres_loaded: bool = false
-    priv pres_locals: Option<blood.PresLocalTable> = Option<blood.PresLocalTable>.None
-    priv init_orders: Option<blood.InitOrderIndex> = Option<blood.InitOrderIndex>.None
+    priv pres_locals: Option<bloody.PresLocalTable> = Option<bloody.PresLocalTable>.None
+    priv init_orders: Option<bloody.InitOrderIndex> = Option<bloody.InitOrderIndex>.None
     priv scan_stack: Vec<u64> = []
     priv param_kinds: Vec<IdParamKind> = []
 }
@@ -344,7 +344,7 @@ priv struct PerfIdiomCtx {
 priv fn id_dot_member_eq(subject: LintSubject, eid: u32, has_member: bool, member: str, want: str) -> bool {
     if has_member && member != "" { return member == want }
     for o in subject.open {
-        if o is blood.Open.DotCall { expr, member: word } && expr == eid && word != "" {
+        if o is bloody.Open.DotCall { expr, member: word } && expr == eid && word != "" {
             return word == want
         }
     }
@@ -572,7 +572,7 @@ priv fn id_is_clear_call(
         false
     } else {
         match subject.def.refs[callee.id] {
-            blood.DefRef.External { slot } => id_env_slot_leaf_eq(subject, slot, "clear")
+            bloody.DefRef.External { slot } => id_env_slot_leaf_eq(subject, slot, "clear")
             _ => false,
         }
     }
@@ -701,25 +701,25 @@ priv fn id_find_lone_clone(
     if clone_count == 1u64 && uses == 1u64 { clone_eid } else { std.u64.MAX }
 }
 
-priv fn id_ty_is_std_vec(subject: LintSubject, types: blood.Types, ty: blood.TyId) -> bool {
-    let ki = blood.Ordinal.index(ty)
+priv fn id_ty_is_std_vec(subject: LintSubject, types: bloody.Types, ty: bloody.TyId) -> bool {
+    let ki = bloody.Ordinal.index(ty)
     if ki >= types.nodes.len() { return false }
     match types.nodes[ki] {
-        blood.TyNode.Named { slot, .. } => {
+        bloody.TyNode.Named { slot, .. } => {
             if slot.slots.len() == 1 && perf_env_slot_name(subject, slot.slots[0]) == "std.Vec" { return true }
-            blood.row_at(subject.env, slot) is Option.Some(row) && row.to_u64() < subject.env.names.len() && subject.env.names[row.to_u64()] == "std.Vec"
+            bloody.row_at(subject.env, slot) is Option.Some(row) && row.to_u64() < subject.env.names.len() && subject.env.names[row.to_u64()] == "std.Vec"
         }
         _ => false,
     }
 }
 
-priv fn id_cfg_clone_is_owned_vec(subject: LintSubject, g: blood.cfg.Cfg, clone_eid: u32, depth: u64) -> bool {
+priv fn id_cfg_clone_is_owned_vec(subject: LintSubject, g: bloody.cfg.Cfg, clone_eid: u32, depth: u64) -> bool {
     if depth >= MAX_LINT_DEPTH { return false }
     for u in 0..g.uses.rows.len() {
         let site = g.uses.rows[u]
-        if !(site.how is blood.cfg.Use.Copy) { continue }
-        if perf_op_span(g, blood.Ordinal.index(site.op)) is Option.Some(sp) && sp == clone_eid {
-            let pi = blood.Ordinal.index(site.place)
+        if !(site.how is bloody.cfg.Use.Copy) { continue }
+        if perf_op_span(g, bloody.Ordinal.index(site.op)) is Option.Some(sp) && sp == clone_eid {
+            let pi = bloody.Ordinal.index(site.place)
             if pi < g.places.rows.len() {
                 let p = g.places.rows[pi]
                 if copy_of(g, p) is CopyOf.Value && id_ty_is_std_vec(subject, g.types, p.ty) {
@@ -769,7 +769,7 @@ priv fn id_check_clone_clear_pair(
         mut out,
         RuleId.CloneThenClear,
         subject.def_name,
-        blood.Site.Expr { id: clone_eid.to_u32() },
+        bloody.Site.Expr { id: clone_eid.to_u32() },
         "cloning `${shown}` immediately before clearing it copies elements unnecessarily",
         fix,
     )
@@ -829,7 +829,7 @@ priv fn id_pat_shadows(subject: LintSubject, pat: std.meta.Pat, target: std.meta
 priv fn id_call_maybe_leaf(subject: LintSubject, mut ctx: PerfIdiomCtx, eid: u32, callee: std.meta.Def, has_member: bool, member: str, want: str) -> bool {
     if id_call_dot_leaf(subject, mut ctx, eid, has_member, member) is Option.Some(w) { return w == want }
     if callee.id >= subject.def.refs.len() { return false }
-    match subject.def.refs[callee.id] { blood.DefRef.External { slot } => id_env_slot_leaf_eq(subject, slot, want), _ => false, }
+    match subject.def.refs[callee.id] { bloody.DefRef.External { slot } => id_env_slot_leaf_eq(subject, slot, want), _ => false, }
 }
 priv const ID_MAP_READS: [str; 12] = ["get", "get_str", "lookup", "lookup_str", "lookup_bytes", "get_cloned", "get_cloned_str", "get_view", "get_view_str", "index_of", "index_of_str", "index_of_slice"]
 priv fn id_call_maybe_map_probe(subject: LintSubject, mut ctx: PerfIdiomCtx, eid: u32, callee: std.meta.Def, has_member: bool, member: str) -> bool {
@@ -838,7 +838,7 @@ priv fn id_call_maybe_map_probe(subject: LintSubject, mut ctx: PerfIdiomCtx, eid
 }
 priv fn id_flag_map_double_probe(subject: LintSubject, mut ctx: PerfIdiomCtx, mp: std.meta.Expr, read_eid: u32, mut out: LintReport) {
     let shown = id_place_display(subject, mut ctx, mp)
-    flag_finding(mut out, RuleId.MapDoubleProbe, subject.def_name, blood.Site.Expr { id: read_eid },
+    flag_finding(mut out, RuleId.MapDoubleProbe, subject.def_name, bloody.Site.Expr { id: read_eid },
         "probing `${shown}` with `contains` before reading the same key hashes and looks it up twice",
         "use a single `get_view`, `get_cloned`, or `lookup` instead of `contains` followed by a second lookup")
 }
@@ -858,20 +858,20 @@ priv fn id_is_std_vec_reserve(full: str) -> bool { full == "std.Vec.reserve" || 
 priv fn id_is_std_vec_with_capacity(full: str) -> bool { full == "std.Vec.with_capacity" || full == "std.Vec.with_capacity_u8" || full == "std.Vec.with_capacity_default" }
 /// Index `std.Vec.{len,push}` lowered to `Op.Intrinsic` by `call_try_container_intrinsic` once per subject in O(|ops|).
 /// Reads `args[0]` (`Arg.Site`) directly because `CfgBuilder.activate` leaves `use.op` pointing at an earlier `Op.Read`.
-priv fn id_index_vec_intr_cfg(subject: LintSubject, g: blood.cfg.Cfg, mut len_s: Set<u32>, mut push_s: Set<u32>, depth: u64) {
+priv fn id_index_vec_intr_cfg(subject: LintSubject, g: bloody.cfg.Cfg, mut len_s: Set<u32>, mut push_s: Set<u32>, depth: u64) {
     if depth >= MAX_LINT_DEPTH { return }
     let nuses = g.uses.rows.len(); let nplaces = g.places.rows.len()
     for oi in 0..g.ops.rows.len() {
-        let blood.cfg.Op.Intrinsic { row, args, .. } = g.ops.rows[oi] else { continue }
-        let is_len = row is blood.intrinsics.IntrinsicId.BufLen
-        if (!is_len && !(row is blood.intrinsics.IntrinsicId.BufPush)) || args.len() == 0u64 { continue }
-        let blood.cfg.Arg.Site { site } = args[0] else { continue }
+        let bloody.cfg.Op.Intrinsic { row, args, .. } = g.ops.rows[oi] else { continue }
+        let is_len = row is bloody.intrinsics.IntrinsicId.BufLen
+        if (!is_len && !(row is bloody.intrinsics.IntrinsicId.BufPush)) || args.len() == 0u64 { continue }
+        let bloody.cfg.Arg.Site { site } = args[0] else { continue }
         let Option.Some(sp) = perf_op_span(g, oi) else { continue }
-        let ui = blood.Ordinal.index(site)
+        let ui = bloody.Ordinal.index(site)
         if ui >= nuses { continue }
-        let pi = blood.Ordinal.index(g.uses.rows[ui].place)
+        let pi = bloody.Ordinal.index(g.uses.rows[ui].place)
         if pi < nplaces && g.places.rows[pi].up is Option.Some(parent) {
-            let ppi = blood.Ordinal.index(parent)
+            let ppi = bloody.Ordinal.index(parent)
             if ppi < nplaces && id_ty_is_std_vec(subject, g.types, g.places.rows[ppi].ty) {
                 if is_len { let _ = len_s.insert(sp) } else { let _ = push_s.insert(sp) }
             }
@@ -1176,7 +1176,7 @@ priv fn id_charge_rpd(mut budget: u64, cost: u64) -> bool {
 /// `Option`/`Result` `?` returns, inner non-returning loops, arbitrary nested aggregates/expressions,
 /// and exiting-only branches are handled directly from the checker's own lowered CFG.
 priv fn id_collect_loop_repeating_spans(
-    g: blood.cfg.Cfg,
+    g: bloody.cfg.Cfg,
     nid: u32,
     depth: u64,
     mut budget: u64,
@@ -1186,7 +1186,7 @@ priv fn id_collect_loop_repeating_spans(
     if depth >= MAX_LINT_DEPTH { budget = 0u64; return }
     let n = g.blocks.rows.len()
     if n > std.u32.MAX.to_u64() || !id_charge_rpd(mut budget, n + 1u64) { budget = 0u64; return }
-    let entry = blood.Ordinal.index(g.entry)
+    let entry = bloody.Ordinal.index(g.entry)
     if entry < n {
         let has_match = for h in 0..n {
             if g.blocks.rows[h].loop_head is Option.Some(lh) && lh == nid { break true }
@@ -1250,8 +1250,8 @@ priv fn id_collect_loop_repeating_spans(
                     if !in_loop[bi] { continue }
                     if !id_charge_rpd(mut budget, g.blocks.rows[bi].ops.len()) { return }
                     for op in g.blocks.rows[bi].ops {
-                        let oi = blood.Ordinal.index(op)
-                        if oi < g.ops.rows.len() && g.ops.rows[oi] is blood.cfg.Op.Call {
+                        let oi = bloody.Ordinal.index(op)
+                        if oi < g.ops.rows.len() && g.ops.rows[oi] is bloody.cfg.Op.Call {
                             if perf_op_span(g, oi) is Option.Some(sp) { let _ = out.insert(sp) }
                         }
                     }
@@ -1259,7 +1259,7 @@ priv fn id_collect_loop_repeating_spans(
                 if !id_charge_rpd(mut budget, g.spliced_calls.len()) { return }
                 for sc in g.spliced_calls {
                     if sc.entry is Option.Some(eb) {
-                        let ei = blood.Ordinal.index(eb)
+                        let ei = bloody.Ordinal.index(eb)
                         if ei < n && in_loop[ei] {
                             if sc.span is Option.Some(sp) { let _ = out.insert(sp) }
                         }
@@ -1273,7 +1273,7 @@ priv fn id_collect_loop_repeating_spans(
         if budget == 0u64 { return }
     }
 }
-priv fn id_loop_repeating_spans(chk: blood.Checked, nid: u32, mut budget: u64) -> Option<Set<u32>> {
+priv fn id_loop_repeating_spans(chk: bloody.Checked, nid: u32, mut budget: u64) -> Option<Set<u32>> {
     let out = Set.new<u32>()
     let found = false
     id_collect_loop_repeating_spans(chk.cfg, nid, 0u64, mut budget, mut out, mut found)
@@ -1460,7 +1460,7 @@ priv fn id_check_reverse_pop_pair(subject: LintSubject, mut ctx: PerfIdiomCtx, f
     }
     if !saw_pop { return }
     let shown = id_place_display(subject, mut ctx, target)
-    flag_finding(mut out, RuleId.ReversePopDrain, subject.def_name, blood.Site.Expr { id: fid },
+    flag_finding(mut out, RuleId.ReversePopDrain, subject.def_name, bloody.Site.Expr { id: fid },
         "`${shown}.reverse()` followed by popping in a loop reverses the buffer in place to consume elements in order",
         "when draining all elements in order, iterate with `for x in move ${shown}` (or an index loop) instead of reversing and popping")
 }
@@ -1522,14 +1522,14 @@ priv fn id_same_key(exprs: Vec<std.meta.ExprNode>, a: std.meta.Expr, b: std.meta
 priv fn id_push_fields_written_rev(subject: LintSubject, mut ctx: PerfIdiomCtx, e: std.meta.Expr, fields: Vec<std.meta.FieldInit>, mut stack: Vec<u32>) -> bool {
     let n = fields.len()
     if n > 1u64 && subject.def.init_orders.len() != 0u64 {
-        if ctx.init_orders is Option.None { ctx.init_orders = Option<blood.InitOrderIndex>.Some(blood.InitOrderIndex.build(subject.def)) }
+        if ctx.init_orders is Option.None { ctx.init_orders = Option<bloody.InitOrderIndex>.Some(bloody.InitOrderIndex.build(subject.def)) }
         let positions = match ctx.init_orders {
-            Option.Some(index) => blood.init_positions_indexed(subject.def, index, e)
+            Option.Some(index) => bloody.init_positions_indexed(subject.def, index, e)
             Option.None => [],
         }
         if positions.len() != 0u64 {
             if positions.len() != n { return false }
-            let seq = blood.sort_order<u64>(positions)
+            let seq = bloody.sort_order<u64>(positions)
             let si = seq.len()
             while si > 0u64 { si -= 1u64; push_expr_id(fields[seq[si]].value, mut stack) }
             return true
@@ -1731,7 +1731,7 @@ priv fn id_resolved_call_name(
         }
         if resolved != "" && resolved.contains(".") { return resolved }
     }
-    if callee.id < subject.def.refs.len() && subject.def.refs[callee.id] is blood.DefRef.External { slot } {
+    if callee.id < subject.def.refs.len() && subject.def.refs[callee.id] is bloody.DefRef.External { slot } {
         let env_name = perf_env_slot_name(subject, slot)
         if env_name != "" {
             if perf_dot_member(subject, eid, has_member, member) is Option.Some(word) && !perf_name_has_member(env_name, word) {
@@ -1940,35 +1940,35 @@ priv fn id_push_scoped_children(pats: Vec<std.meta.PatNode>, exprs: Vec<std.meta
     }
     true
 }
-priv fn id_cfg_ty_is_seq(types: blood.Types, ty: blood.TyId) -> bool {
-    let ti = blood.Ordinal.index(ty)
-    ti < types.nodes.len() && (types.nodes[ti] is blood.TyNode.Slice || types.nodes[ti] is blood.TyNode.Array)
+priv fn id_cfg_ty_is_seq(types: bloody.Types, ty: bloody.TyId) -> bool {
+    let ti = bloody.Ordinal.index(ty)
+    ti < types.nodes.len() && (types.nodes[ti] is bloody.TyNode.Slice || types.nodes[ti] is bloody.TyNode.Array)
 }
-priv fn id_cfg_place_has_union(g: blood.cfg.Cfg, pi: u64, limit: u64) -> bool {
+priv fn id_cfg_place_has_union(g: bloody.cfg.Cfg, pi: u64, limit: u64) -> bool {
     if pi >= g.places.rows.len() { return false }
     let n = g.places.rows[pi].steps.len()
     let end = if limit < n { limit } else { n }
-    for d in 0..end { if g.places.rows[pi].steps[d] is blood.cfg.Step.UnionField { return true } }
+    for d in 0..end { if g.places.rows[pi].steps[d] is bloody.cfg.Step.UnionField { return true } }
     false
 }
-priv fn id_cfg_all_plain_fields(g: blood.cfg.Cfg, pi: u64, limit: u64) -> bool {
+priv fn id_cfg_all_plain_fields(g: bloody.cfg.Cfg, pi: u64, limit: u64) -> bool {
     if pi >= g.places.rows.len() { return false }
-    let blood.cfg.Root.Local { local } = g.places.rows[pi].root else { return false }
-    let li = blood.Ordinal.index(local)
-    if li >= g.locals.rows.len() || !(g.locals.rows[li].role is blood.LocalRole.User) { return false }
+    let bloody.cfg.Root.Local { local } = g.places.rows[pi].root else { return false }
+    let li = bloody.Ordinal.index(local)
+    if li >= g.locals.rows.len() || !(g.locals.rows[li].role is bloody.LocalRole.User) { return false }
     let steps = g.places.rows[pi].steps
     if limit > steps.len() { return false }
     for i in 0u64..limit {
-        if !(steps[i] is blood.cfg.Step.Field) { return false }
+        if !(steps[i] is bloody.cfg.Step.Field) { return false }
     }
     true
 }
-priv fn id_cfg_place_record_seq(g: blood.cfg.Cfg, pi: u64, sp: u32, span_shift: u64, key_mid: u64, mut out: Set<u64>) {
+priv fn id_cfg_place_record_seq(g: bloody.cfg.Cfg, pi: u64, sp: u32, span_shift: u64, key_mid: u64, mut out: Set<u64>) {
     if pi >= g.places.rows.len() { return }
     let n = g.places.rows[pi].steps.len()
     let max_d = if n < 16u64 { n } else { 16u64 }
     for d in 0..max_d {
-        if !(g.places.rows[pi].steps[d] is blood.cfg.Step.Element) { continue }
+        if !(g.places.rows[pi].steps[d] is bloody.cfg.Step.Element) { continue }
         if !id_cfg_all_plain_fields(g, pi, d) { continue }
         let cur = pi
         let found = loop (steps: u64 = 0u64) {
@@ -1977,12 +1977,12 @@ priv fn id_cfg_place_record_seq(g: blood.cfg.Cfg, pi: u64, sp: u32, span_shift: 
             if cl == d { break id_cfg_ty_is_seq(g.types, g.places.rows[cur].ty) }
             if cl < d { break false }
             let Option.Some(up) = g.places.rows[cur].up else { break false }
-            cur = blood.Ordinal.index(up); continue(steps + 1u64)
+            cur = bloody.Ordinal.index(up); continue(steps + 1u64)
         }
         if found { let _ = out.insert((sp.to_u64() << span_shift) | key_mid | d) }
     }
 }
-priv fn id_cfg_plain_field_suffix(g: blood.cfg.Cfg, pi: u64, limit: u64) -> Option<(u64, bool)> {
+priv fn id_cfg_plain_field_suffix(g: bloody.cfg.Cfg, pi: u64, limit: u64) -> Option<(u64, bool)> {
     if pi >= g.places.rows.len() { return Option<(u64, bool)>.None }
     let steps = g.places.rows[pi].steps
     if limit > steps.len() { return Option<(u64, bool)>.None }
@@ -1991,9 +1991,9 @@ priv fn id_cfg_plain_field_suffix(g: blood.cfg.Cfg, pi: u64, limit: u64) -> Opti
     let i = limit
     while i > 0u64 {
         i = i - 1u64
-        if steps[i] is blood.cfg.Step.UnionField { return Option<(u64, bool)>.None }
+        if steps[i] is bloody.cfg.Step.UnionField { return Option<(u64, bool)>.None }
         if !saw_non_field {
-            if steps[i] is blood.cfg.Step.Field { suffix = suffix + 1u64 }
+            if steps[i] is bloody.cfg.Step.Field { suffix = suffix + 1u64 }
             else { saw_non_field = true }
         }
     }
@@ -2009,15 +2009,15 @@ priv fn id_cfg_insert_suffix(sp: u32, info: Option<(u64, bool)>, mut out: Set<u6
         let _ = out.insert(hi_base | sd)
     }
 }
-priv fn id_cfg_record_container_place(subject: LintSubject, g: blood.cfg.Cfg, pi: u64, parent: u64, d: u64, sp: u32, mut out: Set<u64>) {
+priv fn id_cfg_record_container_place(subject: LintSubject, g: bloody.cfg.Cfg, pi: u64, parent: u64, d: u64, sp: u32, mut out: Set<u64>) {
     let pty = g.places.rows[parent].ty
     if id_cfg_ty_is_seq(g.types, pty) || id_ty_is_std_vec(subject, g.types, pty) {
         id_cfg_insert_suffix(sp, id_cfg_plain_field_suffix(g, pi, d), mut out)
-    } else if d >= 1u64 && d - 1u64 < g.places.rows[pi].steps.len() && g.places.rows[pi].steps[d - 1u64] is blood.cfg.Step.Field { index: 0u32 }
-        && blood.Ordinal.index(pty) < g.types.nodes.len()
-        && g.types.nodes[blood.Ordinal.index(pty)] is blood.TyNode.Buf { .. } {
+    } else if d >= 1u64 && d - 1u64 < g.places.rows[pi].steps.len() && g.places.rows[pi].steps[d - 1u64] is bloody.cfg.Step.Field { index: 0u32 }
+        && bloody.Ordinal.index(pty) < g.types.nodes.len()
+        && g.types.nodes[bloody.Ordinal.index(pty)] is bloody.TyNode.Buf { .. } {
         if g.places.rows[parent].up is Option.Some(gp) {
-            let gpi = blood.Ordinal.index(gp)
+            let gpi = bloody.Ordinal.index(gp)
             if gpi < g.places.rows.len() && g.places.rows[gpi].steps.len() == d - 1u64
                 && id_ty_is_std_vec(subject, g.types, g.places.rows[gpi].ty) {
                 id_cfg_insert_suffix(sp, id_cfg_plain_field_suffix(g, pi, d - 1u64), mut out)
@@ -2025,12 +2025,12 @@ priv fn id_cfg_record_container_place(subject: LintSubject, g: blood.cfg.Cfg, pi
         }
     }
 }
-priv fn id_cfg_record_indexed_recv(subject: LintSubject, g: blood.cfg.Cfg, pi: u64, sp: u32, mut out: Set<u64>) {
+priv fn id_cfg_record_indexed_recv(subject: LintSubject, g: bloody.cfg.Cfg, pi: u64, sp: u32, mut out: Set<u64>) {
     if pi >= g.places.rows.len() { return }
     let steps = g.places.rows[pi].steps
     let max_d = if steps.len() < 64u64 { steps.len() } else { 64u64 }
     for d in 0..max_d {
-        if !(steps[d] is blood.cfg.Step.Element) { continue }
+        if !(steps[d] is bloody.cfg.Step.Element) { continue }
         let cur = pi
         let parent_opt: Option<u64> = loop (s: u64 = 0u64) {
             if cur >= g.places.rows.len() { break Option<u64>.None }
@@ -2039,7 +2039,7 @@ priv fn id_cfg_record_indexed_recv(subject: LintSubject, g: blood.cfg.Cfg, pi: u
             if cl < d { break Option<u64>.None }
             if s >= 64u64 { break Option<u64>.None }
             let Option.Some(up) = g.places.rows[cur].up else { break Option<u64>.None }
-            cur = blood.Ordinal.index(up)
+            cur = bloody.Ordinal.index(up)
             continue(s + 1u64)
         }
         let Option.Some(parent) = parent_opt else { continue }
@@ -2048,36 +2048,36 @@ priv fn id_cfg_record_indexed_recv(subject: LintSubject, g: blood.cfg.Cfg, pi: u
 }
 @derive(Copy)
 priv enum IdTempOrigin { None, Place { pi: u32 }, BufGetPlace { pi: u32 }, BufGetTemp { ti: u32 } }
-priv fn id_cfg_site_place(g: blood.cfg.Cfg, site: blood.cfg.UseId) -> Option<u32> {
-    let ui = blood.Ordinal.index(site)
+priv fn id_cfg_site_place(g: bloody.cfg.Cfg, site: bloody.cfg.UseId) -> Option<u32> {
+    let ui = bloody.Ordinal.index(site)
     if ui >= g.uses.rows.len() { return Option<u32>.None }
-    let pi = blood.Ordinal.index(g.uses.rows[ui].place)
+    let pi = bloody.Ordinal.index(g.uses.rows[ui].place)
     if pi >= g.places.rows.len() || pi > std.u32.MAX.to_u64() { return Option<u32>.None }
     Option<u32>.Some(pi.to_u32())
 }
-priv fn id_cfg_ensure_temp_origins(g: blood.cfg.Cfg, mut origins: Vec<IdTempOrigin>) {
+priv fn id_cfg_ensure_temp_origins(g: bloody.cfg.Cfg, mut origins: Vec<IdTempOrigin>) {
     if origins.len() != 0u64 || g.temps.rows.len() == 0u64 { return }
     for _i in 0..g.temps.rows.len() { origins.push(IdTempOrigin.None) }
     for oi in 0..g.ops.rows.len() {
         match g.ops.rows[oi] {
-            blood.cfg.Op.Read { dst, site } => {
-                let di = blood.Ordinal.index(dst)
+            bloody.cfg.Op.Read { dst, site } => {
+                let di = bloody.Ordinal.index(dst)
                 if di < origins.len() && id_cfg_site_place(g, site) is Option.Some(pi) {
                     origins[di] = IdTempOrigin.Place { pi }
                 }
             }
-            blood.cfg.Op.Intrinsic { dst, row: blood.intrinsics.IntrinsicId.BufGet, args, .. } => {
+            bloody.cfg.Op.Intrinsic { dst, row: bloody.intrinsics.IntrinsicId.BufGet, args, .. } => {
                 if args.len() >= 1u64 {
-                    let di = blood.Ordinal.index(dst)
+                    let di = bloody.Ordinal.index(dst)
                     if di < origins.len() {
                         match args[0] {
-                            blood.cfg.Arg.Site { site } => {
+                            bloody.cfg.Arg.Site { site } => {
                                 if id_cfg_site_place(g, site) is Option.Some(pi) {
                                     origins[di] = IdTempOrigin.BufGetPlace { pi }
                                 }
                             }
-                            blood.cfg.Arg.Temp { temp: bt } => {
-                                let bti = blood.Ordinal.index(bt)
+                            bloody.cfg.Arg.Temp { temp: bt } => {
+                                let bti = bloody.Ordinal.index(bt)
                                 if bti < origins.len() && bti <= std.u32.MAX.to_u64() {
                                     origins[di] = IdTempOrigin.BufGetTemp { ti: bti.to_u32() }
                                 }
@@ -2090,7 +2090,7 @@ priv fn id_cfg_ensure_temp_origins(g: blood.cfg.Cfg, mut origins: Vec<IdTempOrig
         }
     }
 }
-priv fn id_cfg_record_place_steps(subject: LintSubject, g: blood.cfg.Cfg, pi: u64, as_container: bool, sp: u32, is_mut: bool, is_move: bool, mut ctx: PerfIdiomCtx) {
+priv fn id_cfg_record_place_steps(subject: LintSubject, g: bloody.cfg.Cfg, pi: u64, as_container: bool, sp: u32, is_mut: bool, is_move: bool, mut ctx: PerfIdiomCtx) {
     if pi >= g.places.rows.len() { return }
     if is_mut {
         id_cfg_record_indexed_recv(subject, g, pi, sp, mut ctx.call_arg_mut)
@@ -2101,24 +2101,24 @@ priv fn id_cfg_record_place_steps(subject: LintSubject, g: blood.cfg.Cfg, pi: u6
         if as_container { id_cfg_record_container_place(subject, g, pi, pi, g.places.rows[pi].steps.len(), sp, mut ctx.call_arg_move) }
     }
 }
-priv fn id_cfg_place_root_temp(g: blood.cfg.Cfg, pi: u64) -> Option<u64> {
+priv fn id_cfg_place_root_temp(g: bloody.cfg.Cfg, pi: u64) -> Option<u64> {
     if pi >= g.places.rows.len() { return Option<u64>.None }
     if id_cfg_place_has_union(g, pi, g.places.rows[pi].steps.len()) { return Option<u64>.None }
     match g.places.rows[pi].root {
-        blood.cfg.Root.Temp { temp } => Option<u64>.Some(blood.Ordinal.index(temp)),
+        bloody.cfg.Root.Temp { temp } => Option<u64>.Some(bloody.Ordinal.index(temp)),
         _ => Option<u64>.None,
     }
 }
-priv fn id_cfg_record_indexed_arg(subject: LintSubject, g: blood.cfg.Cfg, arg: blood.cfg.Arg, sp: u32, is_mut: bool, is_move: bool, mut origins: Vec<IdTempOrigin>, mut ctx: PerfIdiomCtx) {
+priv fn id_cfg_record_indexed_arg(subject: LintSubject, g: bloody.cfg.Cfg, arg: bloody.cfg.Arg, sp: u32, is_mut: bool, is_move: bool, mut origins: Vec<IdTempOrigin>, mut ctx: PerfIdiomCtx) {
     let next_temp: Option<u64> = match arg {
-        blood.cfg.Arg.Site { site } => {
+        bloody.cfg.Arg.Site { site } => {
             if id_cfg_site_place(g, site) is Option.Some(pi) {
                 let pu = pi.to_u64()
                 id_cfg_record_place_steps(subject, g, pu, false, sp, is_mut, is_move, mut ctx)
                 id_cfg_place_root_temp(g, pu)
             } else { Option<u64>.None }
         }
-        blood.cfg.Arg.Temp { temp } => Option<u64>.Some(blood.Ordinal.index(temp)),
+        bloody.cfg.Arg.Temp { temp } => Option<u64>.Some(bloody.Ordinal.index(temp)),
     }
     let Option.Some(start_ti) = next_temp else { return }
     id_cfg_ensure_temp_origins(g, mut origins)
@@ -2148,14 +2148,14 @@ priv fn id_cfg_record_indexed_arg(subject: LintSubject, g: blood.cfg.Cfg, arg: b
         }
     }
 }
-priv fn id_index_seq_cfg(subject: LintSubject, g: blood.cfg.Cfg, mut ctx: PerfIdiomCtx, depth: u64) {
+priv fn id_index_seq_cfg(subject: LintSubject, g: bloody.cfg.Cfg, mut ctx: PerfIdiomCtx, depth: u64) {
     if depth >= MAX_LINT_DEPTH { return }
     let nplaces = g.places.rows.len()
     let temp_origins: Vec<IdTempOrigin> = []
     for u in 0..g.uses.rows.len() {
         let site = g.uses.rows[u]
-        let Option.Some(sp) = perf_op_span(g, blood.Ordinal.index(site.op)) else { continue }
-        let pi = blood.Ordinal.index(site.place)
+        let Option.Some(sp) = perf_op_span(g, bloody.Ordinal.index(site.op)) else { continue }
+        let pi = bloody.Ordinal.index(site.place)
         if pi >= nplaces { continue }
         if id_cfg_place_has_union(g, pi, g.places.rows[pi].steps.len()) { let _ = ctx.union_spans.insert(sp) }
         id_cfg_place_record_seq(g, pi, sp, 8u64, 0u64, mut ctx.seq_use_spans)
@@ -2163,20 +2163,20 @@ priv fn id_index_seq_cfg(subject: LintSubject, g: blood.cfg.Cfg, mut ctx: PerfId
     for oi in 0..g.ops.rows.len() {
         let Option.Some(sp) = perf_op_span(g, oi) else { continue }
         match g.ops.rows[oi] {
-            blood.cfg.Op.Fill { dst, .. } => {
-                let pi = blood.Ordinal.index(dst)
+            bloody.cfg.Op.Fill { dst, .. } => {
+                let pi = bloody.Ordinal.index(dst)
                 if pi < nplaces {
                     if id_cfg_place_has_union(g, pi, g.places.rows[pi].steps.len()) { let _ = ctx.union_spans.insert(sp) }
                     id_cfg_place_record_seq(g, pi, sp, 8u64, 0u64, mut ctx.seq_fill_spans)
                 }
             }
-            blood.cfg.Op.Intrinsic { row, args, .. } => {
-                if row is blood.intrinsics.IntrinsicId.SliceLen && args.len() > 0u64 {
+            bloody.cfg.Op.Intrinsic { row, args, .. } => {
+                if row is bloody.intrinsics.IntrinsicId.SliceLen && args.len() > 0u64 {
                     match args[0] {
-                        blood.cfg.Arg.Site { site } => {
-                            let ui = blood.Ordinal.index(site)
+                        bloody.cfg.Arg.Site { site } => {
+                            let ui = bloody.Ordinal.index(site)
                             if ui < g.uses.rows.len() {
-                                let pi = blood.Ordinal.index(g.uses.rows[ui].place)
+                                let pi = bloody.Ordinal.index(g.uses.rows[ui].place)
                                 if pi < nplaces {
                                     let d = g.places.rows[pi].steps.len()
                                     if d < 16u64 && id_cfg_all_plain_fields(g, pi, d) && id_cfg_ty_is_seq(g.types, g.places.rows[pi].ty) {
@@ -2185,28 +2185,28 @@ priv fn id_index_seq_cfg(subject: LintSubject, g: blood.cfg.Cfg, mut ctx: PerfId
                                 }
                             }
                         }
-                        blood.cfg.Arg.Temp { temp } => {
-                            let ti = blood.Ordinal.index(temp)
+                        bloody.cfg.Arg.Temp { temp } => {
+                            let ti = bloody.Ordinal.index(temp)
                             if ti < g.temps.rows.len() && id_cfg_ty_is_seq(g.types, g.temps.rows[ti]) {
                                 let _ = ctx.slice_len_temp_spans.insert(sp)
                             }
                         }
                     }
                 }
-                if row is blood.intrinsics.IntrinsicId.BufLen && args.len() > 0u64 {
+                if row is bloody.intrinsics.IntrinsicId.BufLen && args.len() > 0u64 {
                     match args[0] {
-                        blood.cfg.Arg.Site { site } => {
-                            let ui = blood.Ordinal.index(site)
+                        bloody.cfg.Arg.Site { site } => {
+                            let ui = bloody.Ordinal.index(site)
                             if ui < g.uses.rows.len() {
-                                let pi = blood.Ordinal.index(g.uses.rows[ui].place)
+                                let pi = bloody.Ordinal.index(g.uses.rows[ui].place)
                                 if pi < nplaces {
                                     let len = g.places.rows[pi].steps.len()
                                     if len >= 1u64 && len <= 16u64
-                                        && g.places.rows[pi].steps[len - 1u64] is blood.cfg.Step.Field { index: 0u32 }
+                                        && g.places.rows[pi].steps[len - 1u64] is bloody.cfg.Step.Field { index: 0u32 }
                                         && id_cfg_all_plain_fields(g, pi, len) {
                                         let pd = len - 1u64
                                         if g.places.rows[pi].up is Option.Some(parent) {
-                                            let ppi = blood.Ordinal.index(parent)
+                                            let ppi = bloody.Ordinal.index(parent)
                                             if ppi < nplaces && g.places.rows[ppi].steps.len() == pd
                                                 && id_ty_is_std_vec(subject, g.types, g.places.rows[ppi].ty) {
                                                 let _ = ctx.buf_len_vec_spans.insert((sp.to_u64() << 8u64) | pd)
@@ -2219,28 +2219,28 @@ priv fn id_index_seq_cfg(subject: LintSubject, g: blood.cfg.Cfg, mut ctx: PerfId
                         _ => ()
                     }
                 }
-                let accepted = blood.intrinsics.accepts_id(row, args.len())
+                let accepted = bloody.intrinsics.accepts_id(row, args.len())
                 for ai in 0..args.len() {
                     let is_mut: bool = false
                     let is_move: bool = false
                     if accepted {
-                        let bind = blood.intrinsics.binder_at(row, args.len(), ai)
-                        if bind is blood.Binder.Mut { is_mut = true } else if bind is blood.Binder.Move { is_move = true }
+                        let bind = bloody.intrinsics.binder_at(row, args.len(), ai)
+                        if bind is bloody.Binder.Mut { is_mut = true } else if bind is bloody.Binder.Move { is_move = true }
                     }
                     match args[ai] {
-                        blood.cfg.Arg.Site { site } => {
-                            let ui = blood.Ordinal.index(site)
+                        bloody.cfg.Arg.Site { site } => {
+                            let ui = bloody.Ordinal.index(site)
                             if ui < g.uses.rows.len() {
                                 let use_site = g.uses.rows[ui]
-                                let pi = blood.Ordinal.index(use_site.place)
+                                let pi = bloody.Ordinal.index(use_site.place)
                                 if pi < nplaces {
                                     if id_cfg_place_has_union(g, pi, g.places.rows[pi].steps.len()) { let _ = ctx.union_spans.insert(sp) }
-                                    if use_site.how is blood.cfg.Use.Mut && ai < 256u64 {
+                                    if use_site.how is bloody.cfg.Use.Mut && ai < 256u64 {
                                         id_cfg_place_record_seq(g, pi, sp, 16u64, ai << 8u64, mut ctx.seq_call_arg_spans)
                                     }
                                 }
-                                if use_site.how is blood.cfg.Use.Mut { is_mut = true }
-                                else if use_site.how is blood.cfg.Use.Move { is_move = true }
+                                if use_site.how is bloody.cfg.Use.Mut { is_mut = true }
+                                else if use_site.how is bloody.cfg.Use.Move { is_move = true }
                             }
                         }
                         _ => ()
@@ -2250,26 +2250,26 @@ priv fn id_index_seq_cfg(subject: LintSubject, g: blood.cfg.Cfg, mut ctx: PerfId
                     }
                 }
             }
-            blood.cfg.Op.Call { args, conventions, .. } => {
+            bloody.cfg.Op.Call { args, conventions, .. } => {
                 for ai in 0..args.len() {
-                    let conv_mut = ai < conventions.len() && conventions[ai] is blood.Binder.Mut
-                    let conv_move = ai < conventions.len() && conventions[ai] is blood.Binder.Move
+                    let conv_mut = ai < conventions.len() && conventions[ai] is bloody.Binder.Mut
+                    let conv_move = ai < conventions.len() && conventions[ai] is bloody.Binder.Move
                     let is_mut: bool = conv_mut
                     let is_move: bool = conv_move
                     match args[ai] {
-                        blood.cfg.Arg.Site { site } => {
-                            let ui = blood.Ordinal.index(site)
+                        bloody.cfg.Arg.Site { site } => {
+                            let ui = bloody.Ordinal.index(site)
                             if ui < g.uses.rows.len() {
                                 let use_site = g.uses.rows[ui]
-                                let pi = blood.Ordinal.index(use_site.place)
+                                let pi = bloody.Ordinal.index(use_site.place)
                                 if pi < nplaces {
                                     if id_cfg_place_has_union(g, pi, g.places.rows[pi].steps.len()) { let _ = ctx.union_spans.insert(sp) }
-                                    if (conv_mut || use_site.how is blood.cfg.Use.Mut) && ai < 256u64 {
+                                    if (conv_mut || use_site.how is bloody.cfg.Use.Mut) && ai < 256u64 {
                                         id_cfg_place_record_seq(g, pi, sp, 16u64, ai << 8u64, mut ctx.seq_call_arg_spans)
                                     }
                                 }
-                                if use_site.how is blood.cfg.Use.Mut { is_mut = true }
-                                else if use_site.how is blood.cfg.Use.Move { is_move = true }
+                                if use_site.how is bloody.cfg.Use.Mut { is_mut = true }
+                                else if use_site.how is bloody.cfg.Use.Move { is_move = true }
                             }
                         }
                         _ => ()
@@ -2284,7 +2284,7 @@ priv fn id_index_seq_cfg(subject: LintSubject, g: blood.cfg.Cfg, mut ctx: PerfId
     }
     for ci in 0..g.closures.rows.len() { id_index_seq_cfg(subject, g.closures.rows[ci].body, mut ctx, depth + 1u64) }
 }
-priv fn id_ensure_seq_cfg(subject: LintSubject, mut ctx: PerfIdiomCtx, chk: blood.Checked) {
+priv fn id_ensure_seq_cfg(subject: LintSubject, mut ctx: PerfIdiomCtx, chk: bloody.Checked) {
     if ctx.seq_cfg_loaded { return }
     ctx.seq_cfg_loaded = true
     id_index_seq_cfg(subject, chk.cfg, mut ctx, 0u64)
@@ -2306,9 +2306,9 @@ priv fn id_indexed_scan_modes(mode: u8, active: bool) -> IdScanModes {
     }
 }
 /// Whether `subject` is a pure `Fn` or `DefKind.Impl` op accepted by
-/// `blood.check.contract_checked_local_cfg` (matching `qt_law_local` on the unsealed draft
+/// `bloody.check.contract_checked_local_cfg` (matching `qt_law_local` on the unsealed draft
 /// `Def` and `env.slot` prefix), cached on `ctx`.
-priv fn id_fn_is_law_total(subject: LintSubject, mut ctx: PerfIdiomCtx, chk: blood.Checked) -> bool {
+priv fn id_fn_is_law_total(subject: LintSubject, mut ctx: PerfIdiomCtx, chk: bloody.Checked) -> bool {
     if ctx.law_impl_op is Option.Some(k) {
         if k < ctx.law_op_total.len() && ctx.law_op_total[k] != 0u8 {
             return ctx.law_op_total[k] == 2u8
@@ -2328,7 +2328,7 @@ priv fn id_fn_is_law_total(subject: LintSubject, mut ctx: PerfIdiomCtx, chk: blo
     ctx.law_total = Option<bool>.Some(ok)
     ok
 }
-priv fn id_cfg_is_law_total(subject: LintSubject, g: blood.cfg.Cfg, edge_op: Option<u32>) -> bool {
+priv fn id_cfg_is_law_total(subject: LintSubject, g: bloody.cfg.Cfg, edge_op: Option<u32>) -> bool {
     if g.header.fails.len() != 0u64 || g.header.needs.len() != 0u64 { return false }
     let nslots = subject.def.slots.len()
     if subject.def.group is Option.Some || g.header.group is Option.Some || g.header.holes != 0
@@ -2344,26 +2344,26 @@ priv fn id_cfg_is_law_total(subject: LintSubject, g: blood.cfg.Cfg, edge_op: Opt
     for i in 0..nslots {
         d_law.slots[i].target = subject.env.defs[subject.env.slot[i].to_u64()]
     }
-    let edge = blood.check.LawEdge { def: blood.zero_hash(), op: edge_op }
+    let edge = bloody.check.LawEdge { def: bloody.zero_hash(), op: edge_op }
     try {
-        let _ = blood.check.contract_checked_local_cfg(edge, d_law, g, subject.env)?
+        let _ = bloody.check.contract_checked_local_cfg(edge, d_law, g, subject.env)?
         true
     } catch {
-        blood.Unsupported { .. } => false
+        bloody.Unsupported { .. } => false
     }
 }
-priv fn id_fn_is_law_total_compute(subject: LintSubject, chk: blood.Checked, impl_op: Option<u64>) -> bool {
+priv fn id_fn_is_law_total_compute(subject: LintSubject, chk: bloody.Checked, impl_op: Option<u64>) -> bool {
     let Option.Some(sig) = subject.sig else { return false }
     match subject.def.kind {
-        blood.DefKind.Fn { func } => {
+        bloody.DefKind.Fn { func } => {
             if impl_op is Option.Some { return false }
-            let blood.SigNode.Fn { fails, needs, .. } = sig.node else { return false }
+            let bloody.SigNode.Fn { fails, needs, .. } = sig.node else { return false }
             if func.errors.len() != 0u64 || func.services.len() != 0u64 || fails.len() != 0u64 || needs.len() != 0u64 { return false }
             id_cfg_is_law_total(subject, chk.cfg, Option<u32>.None)
         }
-        blood.DefKind.Impl { ops, derive_site, .. } => {
+        bloody.DefKind.Impl { ops, derive_site, .. } => {
             let Option.Some(k) = impl_op else { return false }
-            let blood.SigNode.Impl { ops: order, .. } = sig.node else { return false }
+            let bloody.SigNode.Impl { ops: order, .. } = sig.node else { return false }
             if derive_site is Option.Some || k >= ops.len() || order.len() != ops.len() || chk.ops.len() != order.len() { return false }
             if ops[k].func.errors.len() != 0u64 || ops[k].func.services.len() != 0u64 { return false }
             let trait_ord = order[k]
@@ -2372,7 +2372,7 @@ priv fn id_fn_is_law_total_compute(subject: LintSubject, chk: blood.Checked, imp
                     if order[a] == order[b] { return false }
                 }
             }
-            let Option.Some(dense) = blood.impl_dense_op(order, trait_ord) else { return false }
+            let Option.Some(dense) = bloody.impl_dense_op(order, trait_ord) else { return false }
             if dense.to_u64() >= chk.ops.len() { return false }
             id_cfg_is_law_total(subject, chk.ops[dense.to_u64()], Option<u32>.Some(dense))
         }
@@ -2414,7 +2414,7 @@ priv fn id_mut_len_receiver(subject: LintSubject, mut ctx: PerfIdiomCtx, end: st
 priv fn id_scan_indexed_args(
     subject: LintSubject,
     mut ctx: PerfIdiomCtx,
-    chk: blood.Checked,
+    chk: bloody.Checked,
     call_eid: u32,
     xs_depth: u64,
     open_dot: bool,
@@ -2562,7 +2562,7 @@ priv fn id_check_manual_for_else(subject: LintSubject, mut ctx: PerfIdiomCtx, le
     let Option.Some(fp_expr) = fp else { return }
     let shown = id_place_display(subject, mut ctx, fp_expr)
     let flipped = if init_val { "false" } else { "true" }; let init_str = if init_val { "true" } else { "false" }
-    flag_finding(mut out, RuleId.ManualForElse, subject.def_name, blood.Site.Expr { id: for_eid },
+    flag_finding(mut out, RuleId.ManualForElse, subject.def_name, bloody.Site.Expr { id: for_eid },
         "manual search loop sets `${shown}` and breaks; use `for ... else`",
         "write `let ${shown} = for ... { ... break ${flipped} } else { ${init_str} }`")
 }
@@ -2716,7 +2716,7 @@ priv fn id_check_indexed_for_mut(subject: LintSubject, mut ctx: PerfIdiomCtx, ei
     if !kind_ok { return }
     if exprs[root.id] is std.meta.ExprNode.Local && id_fn_is_law_total(subject, mut ctx, chk) { return }
     let shown = id_place_display(subject, mut ctx, xs)
-    flag_finding(mut out, RuleId.IndexedForMut, subject.def_name, blood.Site.Expr { id: eid },
+    flag_finding(mut out, RuleId.IndexedForMut, subject.def_name, bloody.Site.Expr { id: eid },
         "indexed loop mutates `${shown}` element by element; iterate it directly with `for ... in mut ${shown}`",
         "use `for elem in mut ${shown} { ... }` instead of indexing by the loop counter")
 }
@@ -2808,7 +2808,7 @@ priv fn walk_perf_idioms_expr(
                             mut out,
                             RuleId.WhilePushGrow,
                             subject.def_name,
-                            blood.Site.Expr { id: eid },
+                            bloody.Site.Expr { id: eid },
                             "`while ${shown}.len() ... { ${shown}.push(...) }` grows `${shown}` one push at a time without an immediately preceding `reserve`",
                             "reserve the extra elements before the loop (`if ${shown}.len() < need { ${shown}.reserve(need - ${shown}.len()); ... }`, using `bound + 1` for `<=` / `>=`), construct with `Vec.with_capacity(need)` or `Vec.filled(need, val)`, or for `Vec<u8>` guard `if need > ${shown}.len() { ${shown}.resize_u8(need, val) }` so it never shrinks",
                         )
@@ -2853,7 +2853,7 @@ priv fn walk_perf_idioms_expr(
     }
 }
 
-priv fn id_set_param_kinds(mut ctx: PerfIdiomCtx, params: Vec<blood.Param>) {
+priv fn id_set_param_kinds(mut ctx: PerfIdiomCtx, params: Vec<bloody.Param>) {
     ctx.param_kinds.clear()
     for p in params {
         ctx.param_kinds.push(match p.binder {
@@ -2866,7 +2866,7 @@ priv fn id_set_param_kinds(mut ctx: PerfIdiomCtx, params: Vec<blood.Param>) {
 priv fn walk_perf_idioms_fn(
     subject: LintSubject,
     mut ctx: PerfIdiomCtx,
-    func: blood.DefFn,
+    func: bloody.DefFn,
     synthetic: Set<u32>,
     mut budget: u64,
     mut out: LintReport,
@@ -2887,7 +2887,7 @@ priv fn check_perf_idioms(
     synthetic: Set<u32>,
     mut out: LintReport,
 ) {
-    if subject.def.kind is blood.DefKind.Test || uw_is_test_file(subject.path) { return }
+    if subject.def.kind is bloody.DefKind.Test || uw_is_test_file(subject.path) { return }
     if subject.def.exprs.len() == 0u64 { return }
     let ctx = PerfIdiomCtx {
         check_clone_clear: rule_on(allowed_mask, RuleId.CloneThenClear),
@@ -2900,9 +2900,9 @@ priv fn check_perf_idioms(
     }
     let budget = lint_walk_budget(subject.def.exprs.len(), subject.def.pats.len())
     match subject.def.kind {
-        blood.DefKind.Fn { func } => walk_perf_idioms_fn(subject, mut ctx, func, synthetic, mut budget, mut out)
-        blood.DefKind.Const { value, .. } => { ctx.param_kinds.clear(); walk_perf_idioms_expr(subject, mut ctx, value, synthetic, mut budget, mut out) }
-        blood.DefKind.Impl { ops, derive_site, .. } => {
+        bloody.DefKind.Fn { func } => walk_perf_idioms_fn(subject, mut ctx, func, synthetic, mut budget, mut out)
+        bloody.DefKind.Const { value, .. } => { ctx.param_kinds.clear(); walk_perf_idioms_expr(subject, mut ctx, value, synthetic, mut budget, mut out) }
+        bloody.DefKind.Impl { ops, derive_site, .. } => {
             if derive_site is Option.Some { return }
             for i in 0..ops.len() {
                 ctx.law_impl_op = Option<u64>.Some(i)
@@ -2910,18 +2910,18 @@ priv fn check_perf_idioms(
             }
             ctx.law_impl_op = Option<u64>.None
         }
-        blood.DefKind.Layer { steps, ops, .. } => {
+        bloody.DefKind.Layer { steps, ops, .. } => {
             for step in steps {
                 ctx.param_kinds.clear()
                 match step {
-                    blood.LayerStep.Let { state } => walk_perf_idioms_expr(subject, mut ctx, state.value, synthetic, mut budget, mut out)
-                    blood.LayerStep.Cleanup { action, .. } => walk_perf_idioms_expr(subject, mut ctx, action, synthetic, mut budget, mut out)
+                    bloody.LayerStep.Let { state } => walk_perf_idioms_expr(subject, mut ctx, state.value, synthetic, mut budget, mut out)
+                    bloody.LayerStep.Cleanup { action, .. } => walk_perf_idioms_expr(subject, mut ctx, action, synthetic, mut budget, mut out)
                 }
             }
             for op in ops { walk_perf_idioms_fn(subject, mut ctx, op.func, synthetic, mut budget, mut out) }
         }
-        blood.DefKind.Service { ops, defaults: Option.Some(methods), .. }
-        | blood.DefKind.Trait { ops, defaults: Option.Some(methods), .. } => {
+        bloody.DefKind.Service { ops, defaults: Option.Some(methods), .. }
+        | bloody.DefKind.Trait { ops, defaults: Option.Some(methods), .. } => {
             for i in 0..ops.len() {
                 if methods.body(i) is Option.Some(body) {
                     id_set_param_kinds(mut ctx, ops[i].params)

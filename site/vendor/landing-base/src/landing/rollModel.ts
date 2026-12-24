@@ -9,9 +9,9 @@
  * the landing page's RollWord does. Nothing animates its own opacity during a roll; the
  * renderers' masks do that.
  *
- * All motion lives in a Blood spring bank (`BloodSpringPool`); this module only decides targets.
+ * All motion lives in a Bloody spring bank (`BloodySpringPool`); this module only decides targets.
  */
-import { type BloodSpringPool, type SpringSpec, fromRollingMs, fromVisualDuration } from "./bloodMotion"
+import { type BloodySpringPool, type SpringSpec, fromRollingMs, fromVisualDuration } from "./bloodyMotion"
 
 export interface NumVal {
   n?: number
@@ -131,7 +131,7 @@ function wheelTarget(pos: number, digit: number, dir: number): number {
 }
 
 const scaled = (s: SpringSpec, k: number): SpringSpec => ({ duration: s.duration * k, bounce: 0 })
-/** rolling-number's duration in seconds for a Blood digit spring (inverse of fromRollingMs). */
+/** rolling-number's duration in seconds for a Bloody digit spring (inverse of fromRollingMs). */
 const rollingSeconds = (s: SpringSpec) => (s.duration * 10) / (2 * Math.PI)
 
 export class Ticker {
@@ -142,7 +142,7 @@ export class Ticker {
   private target = 0
   private faces: Face[] = []
 
-  constructor(private readonly bank: BloodSpringPool, readonly align: Align, initial: NumVal | string, ink: number) {
+  constructor(private readonly bank: BloodySpringPool, readonly align: Align, initial: NumVal | string, ink: number) {
     this.ink = ink
     this.reel = bank.alloc(0)
     this.faces.push(this.build(shapeOf(initial, align), 0))
@@ -227,7 +227,7 @@ export class Ticker {
     return { pos, shape, live, leaving: [] }
   }
 
-  /** Same unit, new number: rolling-number's commit, on Blood springs. */
+  /** Same unit, new number: rolling-number's commit, on Bloody springs. */
   private morph(face: Face, shape: Shape, delay: number, m: MotionTokens): void {
     const bank = this.bank
     const dir = Math.sign((shape.value ?? 0) - (face.shape.value ?? 0))
@@ -334,14 +334,14 @@ export class Ticker {
   }
 }
 
-/** Ink codes both renderers share: 0 gain, 1 muted, 2 blood, 3 rival, 4 label. */
-export const INK = { gain: 0, muted: 1, blood: 2, rival: 3, label: 4 } as const
+/** Ink codes both renderers share: 0 gain, 1 muted, 2 bloody, 3 rival, 4 label. */
+export const INK = { gain: 0, muted: 1, bloody: 2, rival: 3, label: 4 } as const
 
 export interface ChartRow {
   label: string
   frac: number
   gain: NumVal
-  bloodVal: NumVal
+  bloodyVal: NumVal
   rivalVal: NumVal
   loss?: boolean
   muted?: boolean
@@ -351,7 +351,7 @@ export interface ChartRow {
 export interface RowTickers {
   label: Ticker
   gain: Ticker
-  blood: Ticker
+  bloody: Ticker
   rival: Ticker
 }
 
@@ -359,13 +359,13 @@ export interface RowTickers {
 export class ChartText {
   readonly rows: RowTickers[]
 
-  constructor(bank: BloodSpringPool, initial: readonly ChartRow[], slots = 6) {
+  constructor(bank: BloodySpringPool, initial: readonly ChartRow[], slots = 6) {
     this.rows = Array.from({ length: slots }, (_, i) => {
       const r = initial[i] ?? initial[initial.length - 1]!
       return {
         label: new Ticker(bank, "left", r.label, INK.label),
         gain: new Ticker(bank, "right", r.gain, r.loss || r.muted ? INK.muted : INK.gain),
-        blood: new Ticker(bank, "right", r.bloodVal, INK.bd),
+        bloody: new Ticker(bank, "right", r.bloodyVal, INK.bd),
         rival: new Ticker(bank, "right", r.rivalVal, INK.rival),
       }
     })
@@ -379,7 +379,7 @@ export class ChartText {
       t.label.update(r.label, dir, delay, m)
       t.gain.setInk(r.loss || r.muted ? INK.muted : INK.gain)
       t.gain.update(r.gain, dir, delay, m)
-      t.bd.update(r.bloodVal, dir, delay, m)
+      t.bd.update(r.bloodyVal, dir, delay, m)
       t.rival.update(r.rivalVal, dir, delay, m)
     })
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # compiler-publish.sh <staged-dir>: publishes an immutable GitHub release from the verified
-# blood-compiler-release artifact. Runs only in the `release` environment on refs/heads/main with
+# bdc-compiler-release artifact. Runs only in the `release` environment on refs/heads/main with
 # a sparse checkout of .github/release/. Never extracts or executes artifacts, and never deletes,
 # moves, or overwrites an existing tag or release.
 #
@@ -123,10 +123,10 @@ if [ "$target_sha" != "$base_sha" ]; then
 fi
 verify_workflows_match_main "$repo" "$target_sha"
 
-linux_name="blood-${version}-linux-x86_64.tar.gz"
-linux_arm64_name="blood-${version}-linux-arm64.tar.gz"
-macos_name="blood-${version}-macos-arm64.tar.gz"
-windows_name="blood-${version}-windows-x86_64.zip"
+linux_name="bdc-${version}-linux-x86_64.tar.gz"
+linux_arm64_name="bdc-${version}-linux-arm64.tar.gz"
+macos_name="bdc-${version}-macos-arm64.tar.gz"
+windows_name="bdc-${version}-windows-x86_64.zip"
 upgrade_name="UPGRADE.md"
 api_diff_name="api-diff.txt"
 api_sigs_name="api-sigs.tar.gz"
@@ -236,7 +236,7 @@ notes="$tmp/notes.md"
     printf '\n'
   fi
   printf '\n---\n\n'
-  printf 'Blood `%s` compiler release archives built from `%s`' "$version" "$target_sha"
+  printf 'Bloody `%s` compiler release archives built from `%s`' "$version" "$target_sha"
   if [ -n "$run_url" ]; then
     printf ' ([workflow run](%s))' "$run_url"
   fi

@@ -17,7 +17,7 @@ root=$(CDPATH= cd "$here/.." && pwd) || exit 2
 seed_pr=$root/.github/release/compiler-seed-pr.sh
 rel_lib=$root/.github/release/lib.sh
 rel_plan=$root/.github/release/compiler-plan.sh
-for f in "$stage" "$root/README.md" "$root/skills/blood/SKILL.md" "$seed_pr" "$rel_lib" "$rel_plan"; do
+for f in "$stage" "$root/README.md" "$root/skills/bloody/SKILL.md" "$seed_pr" "$rel_lib" "$rel_plan"; do
     [ -f "$f" ] || {
         printf 'stage-compiler-share-test: no %s\n' "$f" >&2
         exit 2
@@ -178,8 +178,8 @@ write_sums_5line() { # file, api-sigs digest (hex)
     _ws5_file=$1
     _ws5_api=$2
     printf '%s  %s\n%s  %s\n%s  %s\n%s  %s\n%s  %s\n' \
-        '1111111111111111111111111111111111111111111111111111111111111111' 'blood-0.1.0-linux-x86_64.tar.gz' \
-        '2222222222222222222222222222222222222222222222222222222222222222' 'blood-0.1.0-macos-arm64.tar.gz' \
+        '1111111111111111111111111111111111111111111111111111111111111111' 'bdc-0.1.0-linux-x86_64.tar.gz' \
+        '2222222222222222222222222222222222222222222222222222222222222222' 'bdc-0.1.0-macos-arm64.tar.gz' \
         '3333333333333333333333333333333333333333333333333333333333333333' 'UPGRADE.md' \
         '4444444444444444444444444444444444444444444444444444444444444444' 'api-diff.txt' \
         "$_ws5_api" 'api-sigs.tar.gz' > "$_ws5_file"
@@ -547,18 +547,18 @@ stub_path=$work/bin:$PATH
 
 # --- template fake repository ----------------------------------------------------------------
 template=$work/template
-mkdir -p "$template/skills/blood/references" || exit 2
+mkdir -p "$template/skills/bloody/references" || exit 2
 cp "$root/README.md" "$template/README.md" || exit 2
-cp "$root/skills/blood/SKILL.md" "$template/skills/blood/SKILL.md" || exit 2
-printf '# Std reference\n\nStub reference for staging tests.\n' > "$template/skills/blood/references/std.md" || exit 2
-printf '#!/bin/sh\nexit 1\n' > "$template/skills/blood/check-examples" || exit 2
-printf '#!/bin/sh\nexit 1\n' > "$template/skills/blood/gen-errors" || exit 2
-printf '#!/bin/sh\nexit 1\n' > "$template/skills/blood/gen-std-sig" || exit 2
-printf 'junk\n' > "$template/skills/blood/.DS_Store" || exit 2
-printf 'junk\n' > "$template/skills/blood/._foo" || exit 2
-printf 'stale std\n' > "$template/skills/blood/std.sig" || exit 2
-printf 'stale pkg\n' > "$template/skills/blood/pkg.sig" || exit 2
-printf '0.0.1\n' > "$template/skills/blood/.version" || exit 2
+cp "$root/skills/bloody/SKILL.md" "$template/skills/bloody/SKILL.md" || exit 2
+printf '# Std reference\n\nStub reference for staging tests.\n' > "$template/skills/bloody/references/std.md" || exit 2
+printf '#!/bin/sh\nexit 1\n' > "$template/skills/bloody/check-examples" || exit 2
+printf '#!/bin/sh\nexit 1\n' > "$template/skills/bloody/gen-errors" || exit 2
+printf '#!/bin/sh\nexit 1\n' > "$template/skills/bloody/gen-std-sig" || exit 2
+printf 'junk\n' > "$template/skills/bloody/.DS_Store" || exit 2
+printf 'junk\n' > "$template/skills/bloody/._foo" || exit 2
+printf 'stale std\n' > "$template/skills/bloody/std.sig" || exit 2
+printf 'stale pkg\n' > "$template/skills/bloody/pkg.sig" || exit 2
+printf '0.0.1\n' > "$template/skills/bloody/.version" || exit 2
 
 new_root() { # name -> temp fake repo path
     _nr=$work/root-$1
@@ -575,7 +575,7 @@ assert_ok "readme output is byte-identical to input" cmp -s "$work/readme-in.md"
 assert_ok "readme trailing newline is preserved" ends_with_newline "$work/readme-out.md"
 
 # --- 2. stamp-doc skill ----------------------------------------------------------------------
-cp "$root/skills/blood/SKILL.md" "$work/skill-in.md" || exit 2
+cp "$root/skills/bloody/SKILL.md" "$work/skill-in.md" || exit 2
 run_ok "--stamp-doc skill stamps a real SKILL copy to 9.8.7" sh "$stage" --stamp-doc skill 9.8.7 "$work/skill-in.md" "$work/skill-out.md"
 assert_ok "skill snapshot line is rewritten" grep -qF 'The `v9.8.7` snapshot matches the syntax below.' "$work/skill-out.md"
 assert_ok "skill ver= line is rewritten" grep -qxF '  ver=9.8.7' "$work/skill-out.md"
@@ -611,18 +611,18 @@ assert_false "stamp-doc output keeps the missing trailing newline" ends_with_new
 printf '*(Note: `v9.8.7` archives are pending publication on public `example/repo` Releases; until\n  ver=9.8.7' > "$work/nonl-want.md" || exit 2
 assert_ok "stamp-doc without trailing newline has exact bytes" cmp -s "$work/nonl-out.md" "$work/nonl-want.md"
 
-printf '# Blood\nno trailing newline' > "$work/readme-nonl.md" || exit 2
+printf '# Bloody\nno trailing newline' > "$work/readme-nonl.md" || exit 2
 run_ok "--stamp-doc readme skips adding a trailing newline" sh "$stage" --stamp-doc readme 9.8.7 "$work/readme-nonl.md" "$work/readme-nonl-out.md"
 assert_ok "stamp-doc readme without trailing newline has exact bytes" cmp -s "$work/readme-nonl.md" "$work/readme-nonl-out.md"
 
-printf '# Blood\nno pins\n' > "$work/readme-inplace.md" || exit 2
+printf '# Bloody\nno pins\n' > "$work/readme-inplace.md" || exit 2
 cp "$work/readme-inplace.md" "$work/readme-inplace-want.md" || exit 2
 run_ok "--stamp-doc readme supports in-place input == output" sh "$stage" --stamp-doc readme 9.8.7 "$work/readme-inplace.md" "$work/readme-inplace.md"
 assert_ok "in-place readme copy keeps exact bytes" cmp -s "$work/readme-inplace.md" "$work/readme-inplace-want.md"
 
-printf '  ver=0.1.2\n| Operation | Blood 0.1.2 | Cargo 1.100.1 |\n' > "$work/bench-in.md" || exit 2
+printf '  ver=0.1.2\n| Operation | Bloody 0.1.2 | Cargo 1.100.1 |\n' > "$work/bench-in.md" || exit 2
 run_ok "--stamp-doc skill preserves a non-pinned benchmark header row" sh "$stage" --stamp-doc skill 9.8.7 "$work/bench-in.md" "$work/bench-out.md"
-assert_ok "benchmark header row keeps its old version" grep -qxF '| Operation | Blood 0.1.2 | Cargo 1.100.1 |' "$work/bench-out.md"
+assert_ok "benchmark header row keeps its old version" grep -qxF '| Operation | Bloody 0.1.2 | Cargo 1.100.1 |' "$work/bench-out.md"
 assert_ok "benchmark fixture ver= line is rewritten" grep -qxF '  ver=9.8.7' "$work/bench-out.md"
 
 printf '  ver=0.1.2\nline\n' > "$work/inplace.md" || exit 2
@@ -679,7 +679,7 @@ assert_ok "stage wrote generated pkg.sig" grep -qxF 'fn pkg.demo' "$share_draft/
 assert_false "stage did not reuse stale std.sig" grep -qF 'stale' "$share_draft/skill/std.sig"
 assert_false "stage did not reuse stale pkg.sig" grep -qF 'stale' "$share_draft/skill/pkg.sig"
 assert_false "stage did not reuse stale .version" grep -qF '0.0.1' "$share_draft/skill/.version"
-assert_ok "stage copied references/std.md" cmp -s "$share_draft/skill/references/std.md" "$template/skills/blood/references/std.md"
+assert_ok "stage copied references/std.md" cmp -s "$share_draft/skill/references/std.md" "$template/skills/bloody/references/std.md"
 for skip_name in check-examples gen-errors gen-std-sig .DS_Store ._foo; do
     assert_false "stage skipped $skip_name" test -e "$share_draft/skill/$skip_name"
 done
@@ -711,14 +711,14 @@ r_up=$(new_root upgrade)
 write_pending_small() {
     _wps_root=$1
     mkdir -p "$_wps_root/releases/pending" || exit 2
-    printf '# Upgrading to Blood 9.8.7\n\nRelease notes.\n' > "$_wps_root/releases/pending/v9.8.7.md" || exit 2
+    printf '# Upgrading to Bloody 9.8.7\n\nRelease notes.\n' > "$_wps_root/releases/pending/v9.8.7.md" || exit 2
 }
 write_pending_size() {
     _wpz_root=$1
     _wpz_size=$2
     mkdir -p "$_wpz_root/releases/pending" || exit 2
     _wpz_file=$_wpz_root/releases/pending/v9.8.7.md
-    printf '# Upgrading to Blood 9.8.7\n' > "$_wpz_file" || exit 2
+    printf '# Upgrading to Bloody 9.8.7\n' > "$_wpz_file" || exit 2
     _wpz_have=$(wc -c < "$_wpz_file" | tr -d ' ')
     dd if=/dev/zero bs=1 count=$((_wpz_size - _wpz_have)) 2>/dev/null | tr '\000' 'x' >> "$_wpz_file" || exit 2
 }
@@ -748,23 +748,23 @@ assert_ok "empty pending error names empty" grep -q 'empty' "$last_err"
 
 rm -rf -- "$r_up/releases"
 mkdir -p "$r_up/releases/pending" || exit 2
-printf '# Upgrading to Blood 9.8.7\n' > "$work/pending-target.md" || exit 2
+printf '# Upgrading to Bloody 9.8.7\n' > "$work/pending-target.md" || exit 2
 ln -s "$work/pending-target.md" "$r_up/releases/pending/v9.8.7.md" || exit 2
 run_bad "--stage rejects symlinked pending notes" sh "$stage" --stage --root "$r_up" --version 9.8.7 --bdev "$bdev" --share-out "$work/up-link-share" --readme-out "$work/up-link/README.md" --require-upgrade
 assert_ok "symlinked pending error names not a regular file" grep -q 'not a regular file' "$last_err"
 
 rm -rf -- "$r_up/releases"
 mkdir -p "$r_up/releases/pending" || exit 2
-printf '# Upgrading to Blood 9.8.7\n' > "$r_up/releases/pending/v9.8.7.md" || exit 2
+printf '# Upgrading to Bloody 9.8.7\n' > "$r_up/releases/pending/v9.8.7.md" || exit 2
 printf '\000' >> "$r_up/releases/pending/v9.8.7.md" || exit 2
 run_bad "--stage rejects pending notes containing NUL" sh "$stage" --stage --root "$r_up" --version 9.8.7 --bdev "$bdev" --share-out "$work/up-nul-share" --readme-out "$work/up-nul/README.md" --require-upgrade
 assert_ok "NUL pending error names NUL" grep -q 'NUL' "$last_err"
 
 # --- 6. symlink refusals ---------------------------------------------------------------------
 r_link=$(new_root symlink-inside)
-ln -s "$work/template/skills/blood/SKILL.md" "$r_link/skills/blood/extra-link.md" || exit 2
-run_bad "--stage refuses a symlink inside skills/blood" sh "$stage" --stage --root "$r_link" --version 9.8.7 --bdev "$bdev" --share-out "$work/link-share" --readme-out "$work/link/README.md"
-assert_ok "symlink inside skills/blood error names symlink" grep -q 'refusing symlink under skills/blood' "$last_err"
+ln -s "$work/template/skills/bloody/SKILL.md" "$r_link/skills/bloody/extra-link.md" || exit 2
+run_bad "--stage refuses a symlink inside skills/bloody" sh "$stage" --stage --root "$r_link" --version 9.8.7 --bdev "$bdev" --share-out "$work/link-share" --readme-out "$work/link/README.md"
+assert_ok "symlink inside skills/bloody error names symlink" grep -q 'refusing symlink under skills/bloody' "$last_err"
 
 r_excl_link=$(new_root symlink-exclude)
 printf '# exclusions\n' > "$work/exclude-real" || exit 2
@@ -775,7 +775,7 @@ assert_ok "symlinked exclude error names .oss-export-exclude" grep -q 'refusing 
 r_releases_link=$(new_root symlink-releases)
 rm -rf -- "$r_releases_link/releases" || exit 2
 mkdir -p "$work/releases-real/pending" || exit 2
-printf '# Upgrading to Blood 9.8.7\n' > "$work/releases-real/pending/v9.8.7.md" || exit 2
+printf '# Upgrading to Bloody 9.8.7\n' > "$work/releases-real/pending/v9.8.7.md" || exit 2
 ln -s "$work/releases-real" "$r_releases_link/releases" || exit 2
 run_bad "--stage refuses a symlinked releases parent dir" sh "$stage" --stage --root "$r_releases_link" --version 9.8.7 --bdev "$bdev" --share-out "$work/releases-link-share" --readme-out "$work/releases-link/README.md" --require-upgrade
 assert_ok "symlinked releases error names refusing symlink" grep -q 'refusing symlink: .*releases' "$last_err"
@@ -783,7 +783,7 @@ assert_ok "symlinked releases error names refusing symlink" grep -q 'refusing sy
 r_pending_link=$(new_root symlink-pending-parent)
 rm -rf -- "$r_pending_link/releases" || exit 2
 mkdir -p "$r_pending_link/releases" "$work/pending-dir-real" || exit 2
-printf '# Upgrading to Blood 9.8.7\n' > "$work/pending-dir-real/v9.8.7.md" || exit 2
+printf '# Upgrading to Bloody 9.8.7\n' > "$work/pending-dir-real/v9.8.7.md" || exit 2
 ln -s "$work/pending-dir-real" "$r_pending_link/releases/pending" || exit 2
 run_bad "--stage refuses a symlinked releases/pending parent dir" sh "$stage" --stage --root "$r_pending_link" --version 9.8.7 --bdev "$bdev" --share-out "$work/pending-link-share" --readme-out "$work/pending-link/README.md" --require-upgrade
 assert_ok "symlinked releases/pending error names refusing symlink" grep -q 'refusing symlink: .*releases/pending' "$last_err"
@@ -1293,7 +1293,7 @@ assert_ok "symlinked out target error names symlink target" grep -q 'refusing sy
 r_skills_link=$(new_root symlink-skills-parent)
 rm -rf -- "$r_skills_link/skills" || exit 2
 mkdir -p "$work/skills-real" || exit 2
-cp -R "$template/skills/blood" "$work/skills-real/blood" || exit 2
+cp -R "$template/skills/bloody" "$work/skills-real/bloody" || exit 2
 ln -s "$work/skills-real" "$r_skills_link/skills" || exit 2
 run_bad "--stage refuses a symlinked skills parent dir" sh "$stage" --stage --root "$r_skills_link" --version 9.8.7 --bdev "$bdev" --share-out "$work/skills-link-share" --readme-out "$work/skills-link/README.md"
 assert_ok "symlinked skills error names refusing symlink" grep -q 'refusing symlink' "$last_err"
@@ -1360,7 +1360,7 @@ seed_fetch_managed() {
     printf 'old sig\n' > "$_sfm_dir/sigs/std.sig" || exit 2
     printf 'missing\n' > "$_sfm_dir/none" || exit 2
     printf '# old exclude\n' > "$_sfm_dir/exclude" || exit 2
-    printf 'old blood\n' > "$_sfm_dir/src/std/old.bd" || exit 2
+    printf 'old bloody\n' > "$_sfm_dir/src/std/old.bd" || exit 2
 }
 assert_fetch_managed_absent() {
     _afma_label=$1
@@ -1395,7 +1395,7 @@ assert_fetch_managed_absent "preserved out clears stale managed entries" "$fetch
 mkdir -p "$fetch_preserve/sigs" "$fetch_preserve/src/std" || exit 2
 printf 'old sig\n' > "$fetch_preserve/sigs/std.sig" || exit 2
 printf 'missing\n' > "$fetch_preserve/none" || exit 2
-printf 'old blood\n' > "$fetch_preserve/src/std/old.bd" || exit 2
+printf 'old bloody\n' > "$fetch_preserve/src/std/old.bd" || exit 2
 run_ok "--fetch-prev transitions from an exclude release to an exclude-less release" sh "$stage" --fetch-prev --tag v0.2.0 --repo "$gitrepo" --out "$work/./fetch-preserve"
 assert_ok "exclude-less out keeps keep.txt bytes" grep -qxF 'keep me' "$fetch_preserve/keep.txt"
 assert_false "exclude-less out removes stale src files" test -e "$fetch_preserve/src/std/old.bd"
@@ -1724,16 +1724,16 @@ done
 r_nl=$(new_root nl-skill)
 mkdir -p "$work/nl-outside" || exit 2
 printf 'top-secret-value\n' > "$work/nl-outside/secret.txt" || exit 2
-printf 'plain\n' > "$r_nl/skills/blood/x" || exit 2
-mkdir -p "$r_nl/skills/blood/x${nl}${work}/nl-outside" || exit 2
-printf 'decoy\n' > "$r_nl/skills/blood/x${nl}${work}/nl-outside/secret.txt" || exit 2
-run_bad "--stage refuses a newline in a skills/blood directory name" sh "$stage" --stage --root "$r_nl" --version 9.8.7 --bdev "$bdev" --share-out "$work/nl-share" --readme-out "$work/nl-readme/README.md"
+printf 'plain\n' > "$r_nl/skills/bloody/x" || exit 2
+mkdir -p "$r_nl/skills/bloody/x${nl}${work}/nl-outside" || exit 2
+printf 'decoy\n' > "$r_nl/skills/bloody/x${nl}${work}/nl-outside/secret.txt" || exit 2
+run_bad "--stage refuses a newline in a skills/bloody directory name" sh "$stage" --stage --root "$r_nl" --version 9.8.7 --bdev "$bdev" --share-out "$work/nl-share" --readme-out "$work/nl-readme/README.md"
 assert_ok "newline skill directory error names newline" grep -q 'newline' "$last_err"
 assert_false "newline skill directory does not copy mirrored outside file" test -e "$work/nl-share/skill${work}/nl-outside/secret.txt"
 
 r_nl2=$(new_root nl-skill-file)
-printf 'x\n' > "$r_nl2/skills/blood/bad${nl}name.md" || exit 2
-run_bad "--stage refuses a newline in a skills/blood file name" sh "$stage" --stage --root "$r_nl2" --version 9.8.7 --bdev "$bdev" --share-out "$work/nl-file-share" --readme-out "$work/nl-file-readme/README.md"
+printf 'x\n' > "$r_nl2/skills/bloody/bad${nl}name.md" || exit 2
+run_bad "--stage refuses a newline in a skills/bloody file name" sh "$stage" --stage --root "$r_nl2" --version 9.8.7 --bdev "$bdev" --share-out "$work/nl-file-share" --readme-out "$work/nl-file-readme/README.md"
 assert_ok "newline skill file error names newline" grep -q 'newline' "$last_err"
 
 # --- 14. focused directory targets, tool requirements, empty signatures, chmod scope, tokens ---
@@ -1801,10 +1801,10 @@ run_bad "--stage rejects gen-std-sig exit 0 with comment-only stdout" env STUB_B
 assert_ok "comment-only gen-std-sig error names no signatures for std" grep -q 'gen-std-sig produced no signatures for std' "$last_err"
 
 r_chmod=$(new_root chmod-scope)
-mkdir -p "$r_chmod/skills/blood/sub" || exit 2
-printf 'extra\n' > "$r_chmod/skills/blood/extra.md" || exit 2
-chmod 0755 "$r_chmod/skills/blood/extra.md" "$r_chmod/skills/blood/SKILL.md" || exit 2
-chmod 0700 "$r_chmod/skills/blood/sub" || exit 2
+mkdir -p "$r_chmod/skills/bloody/sub" || exit 2
+printf 'extra\n' > "$r_chmod/skills/bloody/extra.md" || exit 2
+chmod 0755 "$r_chmod/skills/bloody/extra.md" "$r_chmod/skills/bloody/SKILL.md" || exit 2
+chmod 0700 "$r_chmod/skills/bloody/sub" || exit 2
 share_chmod=$work/chmod-scope-share
 mkdir -p "$share_chmod/keepdir" || exit 2
 printf 'keep\n' > "$share_chmod/keep" || exit 2
@@ -2395,15 +2395,15 @@ assert_ok "duplicate output preserves existing share file" test -f "$sens_share/
 # --- 16. release metadata parity (.github/release/lib.sh) ------------------------------------
 if command -v jq >/dev/null 2>&1; then
     run_ok "release metadata parity passes on live repo (--allow-older-seed)" \
-        bash -c '. "$1" && check_release_metadata_parity --allow-older-seed --root "$2" --skill "$2/skills/blood/SKILL.md"' \
+        bash -c '. "$1" && check_release_metadata_parity --allow-older-seed --root "$2" --skill "$2/skills/bloody/SKILL.md"' \
         _ "$rel_lib" "$root"
 
     p_root=$work/parity-root
-    mkdir -p "$p_root/compiler/ir" "$p_root/.github/release" "$p_root/skills/blood" "$p_root/releases" "$p_root/staged" || exit 2
+    mkdir -p "$p_root/compiler/ir" "$p_root/.github/release" "$p_root/skills/bloody" "$p_root/releases" "$p_root/staged" || exit 2
     cp "$rel_lib" "$rel_plan" "$p_root/.github/release/" || exit 2
     p_sha=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     write_p_ver() {
-        printf 'pub const BLOOD_VERSION_MAJOR: u16 = %su16\npub const BLOOD_VERSION_MINOR: u16 = %su16\npub const BLOOD_VERSION_PATCH: u16 = %su16\n' \
+        printf 'pub const BDC_VERSION_MAJOR: u16 = %su16\npub const BDC_VERSION_MINOR: u16 = %su16\npub const BDC_VERSION_PATCH: u16 = %su16\n' \
             "$1" "$2" "$3" > "$p_root/compiler/ir/version.bd" || exit 2
     }
     write_p_seed() {
@@ -2415,7 +2415,7 @@ if command -v jq >/dev/null 2>&1; then
     }
     write_p_ver 0 0 20
     write_p_seed 0.0.20
-    write_p_skill "$p_root/skills/blood/SKILL.md" 0.0.20
+    write_p_skill "$p_root/skills/bloody/SKILL.md" 0.0.20
     write_p_skill "$p_root/staged/SKILL.md" 0.0.20
     printf '# Release v0.0.20\n\nNotes.\n' > "$p_root/releases/v0.0.20.md" || exit 2
     printf '# Release v0.0.19\n\nNotes.\n' > "$p_root/releases/v0.0.19.md" || exit 2
@@ -2429,24 +2429,24 @@ if command -v jq >/dev/null 2>&1; then
 
     p_crlf=$work/parity-crlf
     mkdir -p "$p_crlf/compiler/ir" || exit 2
-    printf 'pub const BLOOD_VERSION_MAJOR: u16 = 0u16\r\npub const BLOOD_VERSION_MINOR: u16 = 0u16\r\npub const BLOOD_VERSION_PATCH: u16 = 20u16\r\n' \
+    printf 'pub const BDC_VERSION_MAJOR: u16 = 0u16\r\npub const BDC_VERSION_MINOR: u16 = 0u16\r\npub const BDC_VERSION_PATCH: u16 = 20u16\r\n' \
         > "$p_crlf/compiler/ir/version.bd" || exit 2
     run_ok "compiler_version reads CRLF version.bd" \
         bash -c '. "$1" && [ "$(compiler_version "$2")" = "0.0.20" ]' _ "$rel_lib" "$p_crlf"
 
     run_ok "strict parity passes when version, seed, skill, staged skill, and notes agree" \
-        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/blood/SKILL.md" --staged-skill "$2/staged/SKILL.md" --notes "$2/releases/v0.0.20.md"' \
+        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/bloody/SKILL.md" --staged-skill "$2/staged/SKILL.md" --notes "$2/releases/v0.0.20.md"' \
         _ "$rel_lib" "$p_root"
 
     write_p_seed 0.0.19
-    write_p_skill "$p_root/skills/blood/SKILL.md" 0.0.19
+    write_p_skill "$p_root/skills/bloody/SKILL.md" 0.0.19
     run_bad "strict parity rejects older seed (0.0.19 < 0.0.20)" \
-        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/blood/SKILL.md"' \
+        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/bloody/SKILL.md"' \
         _ "$rel_lib" "$p_root"
     assert_ok "strict older-seed error names seed tag" grep -q 'v0.0.19' "$last_err"
 
     run_ok "allow-older-seed passes pre-release bump when repo skill=seed and staged skill=compiler" \
-        bash -c '. "$1" && check_release_metadata_parity --allow-older-seed --root "$2" --skill "$2/skills/blood/SKILL.md" --staged-skill "$2/staged/SKILL.md" --notes "$2/releases/v0.0.19.md"' \
+        bash -c '. "$1" && check_release_metadata_parity --allow-older-seed --root "$2" --skill "$2/skills/bloody/SKILL.md" --staged-skill "$2/staged/SKILL.md" --notes "$2/releases/v0.0.19.md"' \
         _ "$rel_lib" "$p_root"
 
     write_p_skill "$p_root/staged/SKILL.md" 0.0.19
@@ -2464,25 +2464,25 @@ if command -v jq >/dev/null 2>&1; then
 
     write_p_seed 0.0.20
     run_bad "parity rejects stale repo SKILL.md ver=0.0.19 against seed v0.0.20" \
-        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/blood/SKILL.md"' \
+        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/bloody/SKILL.md"' \
         _ "$rel_lib" "$p_root"
 
-    printf 'The `v0.0.20` snapshot matches.\n  ver=0.0.20\n  ver=0.0.19\n' > "$p_root/skills/blood/SKILL.md" || exit 2
+    printf 'The `v0.0.20` snapshot matches.\n  ver=0.0.20\n  ver=0.0.19\n' > "$p_root/skills/bloody/SKILL.md" || exit 2
     run_bad "parity rejects mixed ver= lines in SKILL.md" \
-        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/blood/SKILL.md"' \
+        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/bloody/SKILL.md"' \
         _ "$rel_lib" "$p_root"
 
-    printf 'The `v0.0.19` snapshot matches.\n  ver=0.0.20\n' > "$p_root/skills/blood/SKILL.md" || exit 2
+    printf 'The `v0.0.19` snapshot matches.\n  ver=0.0.20\n' > "$p_root/skills/bloody/SKILL.md" || exit 2
     run_bad "parity rejects SKILL.md missing backticked vX.Y.Z reference" \
-        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/blood/SKILL.md"' \
+        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/bloody/SKILL.md"' \
         _ "$rel_lib" "$p_root"
 
-    printf 'The `v0.0.20` snapshot matches.\n  ver=0.0.20' > "$p_root/skills/blood/SKILL.md" || exit 2
+    printf 'The `v0.0.20` snapshot matches.\n  ver=0.0.20' > "$p_root/skills/bloody/SKILL.md" || exit 2
     run_ok "parity accepts SKILL.md with ver= on final line without trailing newline" \
-        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/blood/SKILL.md"' \
+        bash -c '. "$1" && check_release_metadata_parity --root "$2" --skill "$2/skills/bloody/SKILL.md"' \
         _ "$rel_lib" "$p_root"
 
-    write_p_skill "$p_root/skills/blood/SKILL.md" 0.0.20
+    write_p_skill "$p_root/skills/bloody/SKILL.md" 0.0.20
     ln -s "$p_root/.github/release/seed.json" "$work/seed-link.json" || exit 2
     run_bad "parity rejects symlinked seed.json" \
         bash -c '. "$1" && check_release_metadata_parity --root "$2" --seed "$3"' \
@@ -2533,21 +2533,21 @@ if command -v jq >/dev/null 2>&1; then
             "$@" bash "$p_root/.github/release/compiler-plan.sh"
     }
 
-    run_ok "compiler-plan.sh passes offline on matching public anomalyco/blood fixture" \
-        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=anomalyco/blood EVENT_REPO_PRIVATE=false
+    run_ok "compiler-plan.sh passes offline on matching public awfixer/bloody fixture" \
+        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=awfixer/bloody EVENT_REPO_PRIVATE=false
     rm -f "$p_root/releases/v0.0.20.md"
-    run_bad "compiler-plan.sh rejects missing archived release notes on anomalyco/blood" \
-        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=anomalyco/blood EVENT_REPO_PRIVATE=false
+    run_bad "compiler-plan.sh rejects missing archived release notes on awfixer/bloody" \
+        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=awfixer/bloody EVENT_REPO_PRIVATE=false
     run_ok "compiler-plan.sh skips public archived-notes check when INITIAL_RELEASE=true" \
-        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=anomalyco/blood EVENT_REPO_PRIVATE=false INITIAL_RELEASE=true
+        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=awfixer/bloody EVENT_REPO_PRIVATE=false INITIAL_RELEASE=true
     run_bad "compiler-plan.sh rejects invalid EVENT_REPO_PRIVATE" \
-        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood EVENT_REPO_PRIVATE=maybe
+        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/bloody EVENT_REPO_PRIVATE=maybe
     assert_ok "invalid EVENT_REPO_PRIVATE error names EVENT_REPO_PRIVATE" grep -q 'Invalid EVENT_REPO_PRIVATE' "$last_err"
     run_bad "compiler-plan.sh rejects invalid INITIAL_RELEASE" \
-        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood INITIAL_RELEASE=1
+        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/bloody INITIAL_RELEASE=1
     assert_ok "invalid INITIAL_RELEASE error names INITIAL_RELEASE" grep -q 'Invalid INITIAL_RELEASE' "$last_err"
     run_bad "compiler-plan.sh rejects INITIAL_RELEASE=true with publish=true" \
-        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood INITIAL_RELEASE=true INPUT_PUBLISH=true
+        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/bloody INITIAL_RELEASE=true INPUT_PUBLISH=true
     assert_ok "INITIAL_RELEASE+publish error names INITIAL_RELEASE=true" grep -q 'INITIAL_RELEASE=true is only valid when publish=false' "$last_err"
 
     for opt in --root --version --seed --skill --staged-skill --notes; do
@@ -2556,11 +2556,11 @@ if command -v jq >/dev/null 2>&1; then
             _ "$rel_lib" "$p_root" "$opt"
     done
 
-    write_p_skill "$p_root/skills/blood/SKILL.md" 0.0.19
+    write_p_skill "$p_root/skills/bloody/SKILL.md" 0.0.19
     run_bad "compiler-plan.sh rejects stale SKILL.md offline" \
-        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood
+        run_plan_env GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/bloody
 
-    write_p_skill "$p_root/skills/blood/SKILL.md" 0.0.20
+    write_p_skill "$p_root/skills/bloody/SKILL.md" 0.0.20
     printf '# Release v0.0.20\n\nNotes.\n' > "$work/archived-v0.0.20.md" || exit 2
     p_head_sha=$(git -C "$p_root" rev-parse HEAD) || exit 2
     p_anc_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -2616,8 +2616,8 @@ case "$endpoint" in
                 printf '{"sha":"%s","truncated":false,"tree":[{"path":"seed.json","mode":"100644","type":"blob","sha":"b222222222222222222222222222222222222221"},{"path":"lib.sh","mode":"100644","type":"blob","sha":"b222222222222222222222222222222222222222"}]}\n' "$tsha"
                 ;;
             3333333333333333333333333333333333333333)
-                printf '{"sha":"%s","truncated":false,"tree":[{"path":"blood","mode":"%s","type":"%s","sha":"3333333333333333333333333333333333333334"}]}\n' \
-                    "$tsha" "${STUB_BLOOD_DIR_MODE:-040000}" "${STUB_BLOOD_DIR_TYPE:-tree}"
+                printf '{"sha":"%s","truncated":false,"tree":[{"path":"bloody","mode":"%s","type":"%s","sha":"3333333333333333333333333333333333333334"}]}\n' \
+                    "$tsha" "${STUB_BDC_DIR_MODE:-040000}" "${STUB_BDC_DIR_TYPE:-tree}"
                 ;;
             3333333333333333333333333333333333333334)
                 printf '{"sha":"%s","truncated":false,"tree":[{"path":"SKILL.md","mode":"%s","type":"%s","sha":"b333333333333333333333333333333333333331"}]}\n' \
@@ -2643,7 +2643,7 @@ case "$endpoint" in
             b111111111111111111111111111111111111111) emit_blob "$bsha" "$STUB_ROOT/compiler/ir/version.bd" ;;
             b222222222222222222222222222222222222221) emit_blob "$bsha" "$STUB_ROOT/.github/release/seed.json" ;;
             b222222222222222222222222222222222222222) emit_blob "$bsha" "$STUB_LIB_FILE" ;;
-            b333333333333333333333333333333333333331) emit_blob "$bsha" "$STUB_ROOT/skills/blood/SKILL.md" ;;
+            b333333333333333333333333333333333333331) emit_blob "$bsha" "$STUB_ROOT/skills/bloody/SKILL.md" ;;
             b444444444444444444444444444444444444441) emit_blob "$bsha" "$STUB_ARCHIVED_FILE" ;;
             *)
                 printf 'unexpected blob sha: %s\n' "$bsha" >&2
@@ -2662,7 +2662,7 @@ EOF_GH
     run_bad "compiler-plan.sh rejects ancestor release_sha lacking check_release_metadata_parity" \
         run_plan_env \
         PATH="$p_gh_bin:$PATH" GH_TOKEN=stub-token \
-        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood \
+        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/bloody \
         GITHUB_SHA="$p_head_sha" INPUT_RELEASE_SHA="$p_anc_sha" \
         STUB_ANC_SHA="$p_anc_sha" STUB_ROOT="$p_root" STUB_LIB_FILE="$work/old-lib.sh" \
         STUB_ARCHIVED_FILE="$work/archived-v0.0.20.md"
@@ -2670,7 +2670,7 @@ EOF_GH
     run_ok "compiler-plan.sh accepts compatible ancestor release_sha" \
         run_plan_env \
         PATH="$p_gh_bin:$PATH" GH_TOKEN=stub-token \
-        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood \
+        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/bloody \
         GITHUB_SHA="$p_head_sha" INPUT_RELEASE_SHA="$p_anc_sha" \
         STUB_ANC_SHA="$p_anc_sha" STUB_ROOT="$p_root" STUB_LIB_FILE="$rel_lib" \
         STUB_ARCHIVED_FILE="$work/archived-v0.0.20.md"
@@ -2678,17 +2678,17 @@ EOF_GH
     run_bad "compiler-plan.sh rejects ancestor-symlink (mode 120000) in remote release_sha" \
         run_plan_env \
         PATH="$p_gh_bin:$PATH" GH_TOKEN=stub-token \
-        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood \
+        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/bloody \
         GITHUB_SHA="$p_head_sha" INPUT_RELEASE_SHA="$p_anc_sha" \
         STUB_ANC_SHA="$p_anc_sha" STUB_ROOT="$p_root" STUB_LIB_FILE="$rel_lib" \
         STUB_ARCHIVED_FILE="$work/archived-v0.0.20.md" \
-        STUB_BLOOD_DIR_MODE=120000 STUB_BLOOD_DIR_TYPE=blob
+        STUB_BDC_DIR_MODE=120000 STUB_BDC_DIR_TYPE=blob
     assert_ok "ancestor-symlink error reports non-directory mode 120000" grep -q 'not a directory (mode=120000' "$last_err"
 
     run_bad "compiler-plan.sh rejects leaf-symlink (mode 120000) in remote release_sha" \
         run_plan_env \
         PATH="$p_gh_bin:$PATH" GH_TOKEN=stub-token \
-        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood \
+        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/bloody \
         GITHUB_SHA="$p_head_sha" INPUT_RELEASE_SHA="$p_anc_sha" \
         STUB_ANC_SHA="$p_anc_sha" STUB_ROOT="$p_root" STUB_LIB_FILE="$rel_lib" \
         STUB_ARCHIVED_FILE="$work/archived-v0.0.20.md" \
@@ -2698,7 +2698,7 @@ EOF_GH
     run_bad "compiler-plan.sh rejects gitlink/submodule leaf (mode 160000) in remote release_sha" \
         run_plan_env \
         PATH="$p_gh_bin:$PATH" GH_TOKEN=stub-token \
-        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/blood \
+        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=example/bloody \
         GITHUB_SHA="$p_head_sha" INPUT_RELEASE_SHA="$p_anc_sha" \
         STUB_ANC_SHA="$p_anc_sha" STUB_ROOT="$p_root" STUB_LIB_FILE="$rel_lib" \
         STUB_ARCHIVED_FILE="$work/archived-v0.0.20.md" \
@@ -2708,7 +2708,7 @@ EOF_GH
     run_bad "compiler-plan.sh reports missing archived notes when entry absent in remote tree" \
         run_plan_env \
         PATH="$p_gh_bin:$PATH" GH_TOKEN=stub-token \
-        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=anomalyco/blood EVENT_REPO_PRIVATE=false \
+        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=awfixer/bloody EVENT_REPO_PRIVATE=false \
         GITHUB_SHA="$p_head_sha" INPUT_RELEASE_SHA="$p_anc_sha" \
         STUB_ANC_SHA="$p_anc_sha" STUB_ROOT="$p_root" STUB_LIB_FILE="$rel_lib" \
         STUB_ARCHIVED_FILE="$work/archived-v0.0.20.md" \
@@ -2718,7 +2718,7 @@ EOF_GH
     run_bad "compiler-plan.sh distinguishes HTTP 500 API failure from missing archived notes" \
         run_plan_env \
         PATH="$p_gh_bin:$PATH" GH_TOKEN=stub-token \
-        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=anomalyco/blood EVENT_REPO_PRIVATE=false \
+        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=awfixer/bloody EVENT_REPO_PRIVATE=false \
         GITHUB_SHA="$p_head_sha" INPUT_RELEASE_SHA="$p_anc_sha" \
         STUB_ANC_SHA="$p_anc_sha" STUB_ROOT="$p_root" STUB_LIB_FILE="$rel_lib" \
         STUB_ARCHIVED_FILE="$work/archived-v0.0.20.md" \
@@ -2728,7 +2728,7 @@ EOF_GH
     run_bad "compiler-plan.sh distinguishes HTTP 404 tree error from missing archived notes" \
         run_plan_env \
         PATH="$p_gh_bin:$PATH" GH_TOKEN=stub-token \
-        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=anomalyco/blood EVENT_REPO_PRIVATE=false \
+        GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=awfixer/bloody EVENT_REPO_PRIVATE=false \
         GITHUB_SHA="$p_head_sha" INPUT_RELEASE_SHA="$p_anc_sha" \
         STUB_ANC_SHA="$p_anc_sha" STUB_ROOT="$p_root" STUB_LIB_FILE="$rel_lib" \
         STUB_ARCHIVED_FILE="$work/archived-v0.0.20.md" \

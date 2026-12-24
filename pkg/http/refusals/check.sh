@@ -4,15 +4,15 @@
 # never touched. Line 2/3 `/// expect: ...` overrides the expected reason; it is optional for
 # fixtures listed in fixture_expect_reason and required for new fixtures absent from the table.
 # Line 2/3 `/// anchor: ...` overrides the expected diagnostic anchor. Rejects all 21 BIR trap
-# names from compiler/bir/types.bd, eval gaps, and workspaces whose TMPDIR has a .blood
+# names from compiler/bir/types.bd, eval gaps, and workspaces whose TMPDIR has a .bdc
 # directory component.
 #
 # Usage: sh pkg/http/refusals/check.sh [--blood PATH] [--db DIR] [fixture ...]
 set -u
-unset CDPATH BLOOD_DB
-BLOOD_DAEMON=0
-BLOOD_STD_STORE=${BLOOD_STD_STORE:-0}
-export BLOOD_DAEMON BLOOD_STD_STORE
+unset CDPATH BDC_DB
+BDC_DAEMON=0
+BDC_STD_STORE=${BDC_STD_STORE:-0}
+export BDC_DAEMON BDC_STD_STORE
 bdc=
 db=
 has_db=0
@@ -71,7 +71,7 @@ bdc=$rv_blood
 check_not_in_dot_blood() {
     checked_path=$1
     case "/$checked_path" in
-        */.blood|*/.blood/*)
+        */.bdc|*/.bdc/*)
             echo "FAIL: TMPDIR must not contain a .bd directory component ($checked_path)" >&2
             exit 2
             ;;
@@ -127,7 +127,7 @@ if [ "$has_db" -eq 1 ]; then
     [ -n "$db" ] && [ -d "$db" ] || { echo "FAIL: --db $db is not a directory" >&2; exit 2; }
     db_real=$(cd -- "$db" && pwd -P) || exit 2
     [ ! -L "$db_real/k2" ] || { echo "FAIL: --db must not contain symlinks (found $db_real/k2)" >&2; exit 2; }
-    [ -d "$db_real/k2" ] || { echo "FAIL: --db must point to a Bloody store directory containing k2/ (e.g. .blood/store-main)" >&2; exit 2; }
+    [ -d "$db_real/k2" ] || { echo "FAIL: --db must point to a Bloody store directory containing k2/ (e.g. .bdc/store-main)" >&2; exit 2; }
     links=$(find "$db_real" -type l -print) || { echo "FAIL: could not scan --db $db" >&2; exit 2; }
     if [ -n "$links" ]; then
         first_link=$(printf '%s\n' "$links" | head -n 1)

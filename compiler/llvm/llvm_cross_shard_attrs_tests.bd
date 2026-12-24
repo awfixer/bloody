@@ -114,7 +114,7 @@ pub fn csa_mutual_wire() -> BirWire {
 priv fn csa_clang_o3(what: str, ir: str) needs { std.os.Libc } fails { std.os.Errno, std.sys.IoError } {
     let cc = ir_judge_cc()
     assert cc != ""
-    let dir = std.os.temp_dir("/tmp", "blood-cross-attrs")?
+    let dir = std.os.temp_dir("/tmp", "bdc-cross-attrs")?
     shard_test_write("$dir/$what.ll", ir)?
     let cmd = std.sys.command(cc)
     let triple = ir_judge_triple(ir)
@@ -135,8 +135,8 @@ test "a pure cross-shard callee declares memory(none) willreturn and its caller 
     let caller_in = csa_pure_caller_input()?
     let caller_ir = emit_fn_unit(caller_in.clone())?
     assert caller_ir.contains("declare hidden fastcc noundef i64 @bfn_csa_pure() memory(none) willreturn mustprogress #0\n")
-    assert caller_ir.contains("define hidden fastcc noundef i8 @blood$")
-    let caller_line = for line in caller_ir.split("\n") { if line.starts_with("define hidden fastcc noundef i8 @blood$") { break line } } else { "" }
+    assert caller_ir.contains("define hidden fastcc noundef i8 @bloody$")
+    let caller_line = for line in caller_ir.split("\n") { if line.starts_with("define hidden fastcc noundef i8 @bloody$") { break line } } else { "" }
     assert caller_line.contains("memory(none) willreturn mustprogress #0 {")
 
     let module = unit_input_module(caller_in.clone(), caller_in.function.clone())
@@ -719,7 +719,7 @@ priv fn csa_is_linux_x86_64() -> bool needs { std.os.Libc } fails { std.sys.IoEr
 priv fn csa_clang_o3_ir(what: str, ir: str) -> str needs { std.os.Libc } fails { std.os.Errno, std.sys.IoError } {
     let cc = ir_judge_cc()
     assert cc != ""
-    let dir = std.os.temp_dir("/tmp", "blood-cross-opt")?
+    let dir = std.os.temp_dir("/tmp", "bdc-cross-opt")?
     defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
     shard_test_write("$dir/$what.ll", ir)?
     let cmd = std.sys.command(cc)
@@ -737,7 +737,7 @@ priv fn csa_clang_o3_ir(what: str, ir: str) -> str needs { std.os.Libc } fails {
 priv fn csa_clang_o3_run(what: str, files: Vec<(str, str)>) needs { std.os.Libc } fails { std.os.Errno, std.sys.IoError } {
     let cc = ir_judge_cc()
     assert cc != ""
-    let dir = std.os.temp_dir("/tmp", "blood-cross-run")?
+    let dir = std.os.temp_dir("/tmp", "bdc-cross-run")?
     defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
     let build = std.sys.command(cc)
     for arg in ["-O3", "-Wno-override-module", "-o", "$dir/bin"] { std.sys.arg(mut build, arg) }
@@ -958,7 +958,7 @@ test "clang-23 -O3 preserves trapping and potentially-nonterminating cross-shard
         let opt_ir = csa_clang_o3_ir("csa_trap_loop_wrap", wrap)?
         assert std.text.count(opt_ir, "@bfn_csa_trap(") >= 3u64
         assert std.text.count(opt_ir, "@bfn_csa_loop(") >= 3u64
-        let c_src = "#include <stdint.h>\n#include <sys/wait.h>\n#include <unistd.h>\nextern void call_trap_discard(uint64_t, uint64_t);\nextern uint64_t call_trap_val(uint64_t, uint64_t);\nextern void call_loop_discard(uint64_t);\nextern uint64_t call_loop_val(uint64_t);\nvoid __blood_trap_division_by_zero(const void *s) { (void)s; _exit(75); }\nvoid __blood_trap_integer_overflow(const void *s) { (void)s; _exit(75); }\nint main(void) {\n  pid_t pid = fork();\n  if (pid < 0) return 10;\n  if (pid == 0) { call_trap_discard(10, 0); _exit(0); }\n  int st = 0;\n  if (waitpid(pid, &st, 0) != pid) return 11;\n  if (!WIFEXITED(st) || WEXITSTATUS(st) != 75) return 12;\n  call_trap_discard(10, 2);\n  if (call_trap_val(10, 2) != 5) return 13;\n  volatile uint64_t n = 10;\n  call_loop_discard(n);\n  if (call_loop_val(n) != 0) return 14;\n  return 0;\n}\n"
+        let c_src = "#include <stdint.h>\n#include <sys/wait.h>\n#include <unistd.h>\nextern void call_trap_discard(uint64_t, uint64_t);\nextern uint64_t call_trap_val(uint64_t, uint64_t);\nextern void call_loop_discard(uint64_t);\nextern uint64_t call_loop_val(uint64_t);\nvoid __bloody_trap_division_by_zero(const void *s) { (void)s; _exit(75); }\nvoid __bloody_trap_integer_overflow(const void *s) { (void)s; _exit(75); }\nint main(void) {\n  pid_t pid = fork();\n  if (pid < 0) return 10;\n  if (pid == 0) { call_trap_discard(10, 0); _exit(0); }\n  int st = 0;\n  if (waitpid(pid, &st, 0) != pid) return 11;\n  if (!WIFEXITED(st) || WEXITSTATUS(st) != 75) return 12;\n  call_trap_discard(10, 2);\n  if (call_trap_val(10, 2) != 5) return 13;\n  volatile uint64_t n = 10;\n  call_loop_discard(n);\n  if (call_loop_val(n) != 0) return 14;\n  return 0;\n}\n"
         csa_clang_o3_run("csa_trap_loop_keep", [("trap.ll", move trap_ir), ("loop.ll", move loop_ir), ("wrap.ll", move wrap), ("main.c", move c_src)])?
     }
 }

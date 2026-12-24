@@ -34,8 +34,8 @@ function toBasisU64(basis, fallback) {
   throw RangeError(`Invalid edit basis (${basis})`)
 }
 
-// The control names, ordering, values and clipped positions all come from Blood.
-// Every plane buffer grows lazily on demand via `blood_alloc` / `blood_free` so no
+// The control names, ordering, values and clipped positions all come from Bloody.
+// Every plane buffer grows lazily on demand via `bloody_alloc` / `bloody_free` so no
 // fixed item cap exists and unused planes allocate nothing.
 export async function openWindow(bytes, width, height, reduced) {
   const { module, instance: { exports: e } } = await WebAssembly.instantiate(bytes, {})
@@ -47,7 +47,7 @@ export async function openWindow(bytes, width, height, reduced) {
   // Only a genuine Wasm trap (`WebAssembly.RuntimeError`) poisons the instance as dead;
   // JS-side validation or allocation errors leave the surface usable.
   function guard(fn) {
-    if (dead) throw Error('Blood Wasm surface trapped and must be reopened')
+    if (dead) throw Error('Bloody Wasm surface trapped and must be reopened')
     try {
       return fn()
     } catch (err) {
@@ -63,7 +63,7 @@ export async function openWindow(bytes, width, height, reduced) {
     if (!Number.isSafeInteger(bytesLen) || bytesLen <= 0 || bytesLen > MAX_I32) {
       throw RangeError(`Wasm allocation size exceeds 32-bit limit (${bytesLen} bytes)`)
     }
-    const ptr = e.blood_alloc(bytesLen, 16) >>> 0
+    const ptr = e.bloody_alloc(bytesLen, 16) >>> 0
     if (!ptr) throw Error(`Wasm allocation failed (${bytesLen} bytes)`)
     if (ptr + bytesLen > e.memory.buffer.byteLength) {
       throw RangeError(`Wasm allocation out of bounds (${bytesLen} bytes at ${ptr})`)
@@ -92,7 +92,7 @@ export async function openWindow(bytes, width, height, reduced) {
       bytesLen = exact
     }
     if (plane.ptr) {
-      e.blood_free(plane.ptr, plane.cap * plane.stride)
+      e.bloody_free(plane.ptr, plane.cap * plane.stride)
       plane.ptr = 0
       plane.cap = 0
     }
@@ -211,10 +211,10 @@ export async function openWindow(bytes, width, height, reduced) {
       if (dead) return
       dead = true
       e.close_surface(handle)
-      e.blood_free(headerPtr, HEADER_BYTES)
+      e.bloody_free(headerPtr, HEADER_BYTES)
       for (const plane of Object.values(planes)) {
         if (plane.ptr) {
-          e.blood_free(plane.ptr, plane.cap * plane.stride)
+          e.bloody_free(plane.ptr, plane.cap * plane.stride)
           plane.ptr = 0
           plane.cap = 0
         }
@@ -269,7 +269,7 @@ export async function openWindow(bytes, width, height, reduced) {
         const nnames = pull(planes.names, wantNames)
         const nsurf = pull(planes.surfaces, wantSurf)
 
-        // Refresh memory.buffer after any blood_alloc that may have called memory.grow.
+        // Refresh memory.buffer after any bloody_alloc that may have called memory.grow.
         const buffer = e.memory.buffer
         const clips = viewBytes(planes.clips, nc)
         const controls = readControls(buffer, nctrl, nnames)

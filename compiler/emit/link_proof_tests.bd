@@ -5,7 +5,7 @@
 /// stage lockfile cleanup, `spec_digest` + proof-to-compile TOCTOU protection, `optional=` lib
 /// unwrapping, `ld_flags` `-lfoo` hashing + `-Wl,`/GNU-ld-script/thin-archive fail-closed refusal,
 /// and last-`-isysroot` linker sysroot precedence.
-namespace blood.emit;
+namespace bloody.emit;
 
 priv fn lpt_scratch() -> str needs { std.os.Libc } fails { std.os.Errno } {
     let tmp = provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? ""
@@ -142,7 +142,7 @@ priv fn lpt_chmod_path(path: str, mode: u32) -> bool {
 priv fn lpt_run_exit(bin_path: str) -> u32 needs { std.os.Libc } fails { std.sys.IoError } {
     let cmd = std.sys.command(bin_path)
     let out = provide { std.sys.SystemProcess } { std.sys.Process.run_status(cmd)? }
-    blood.drive_core.exit_code(out.status)
+    bloody.drive_core.exit_code(out.status)
 }
 
 test "exports stamp_output_file and rejects same-size swaps, 0-byte primaries, chmod, symlinks, and stale companions" {
@@ -152,9 +152,9 @@ test "exports stamp_output_file and rejects same-size swaps, 0-byte primaries, c
         std.os.mkdir_all("$dir/src")?
         std.os.mkdir_all("$dir/out")?
         lpt_write("$dir/src/main.c", "int main(void) { return 11; }\n")?
-        let cc_path = blood.drive_core.cc_program()
-        let cc = probe_cc(cc_path.clone(), blood.drive_core.EmitPurpose.Test)?
-        let disk = blood.drive_core.system_disk()
+        let cc_path = bloody.drive_core.cc_program()
+        let cc = probe_cc(cc_path.clone(), bloody.drive_core.EmitPurpose.Test)?
+        let disk = bloody.drive_core.system_disk()
         let out_bin = "$dir/out/app"
         let hdr_path = "$dir/out/app.h"
         lpt_write(hdr_path.clone(), "int app_entry(void);\n")?
@@ -162,11 +162,11 @@ test "exports stamp_output_file and rejects same-size swaps, 0-byte primaries, c
         // 0-byte primary output is refused by `capture_output_receipt`, while `stamp_output_file` stamps regular files.
         lpt_write("$dir/out/empty.bin", "")?
         assert stamp_output_file("$dir/out/empty.bin", mut disk) is .Some(_)
-        let host = blood.drive_core.host_target()
-        assert capture_output_receipt(blood.drive_core.LinkPlan { objects: [], out_path: "$dir/out/empty.bin", target: host }, .None, mut disk) is .None
+        let host = bloody.drive_core.host_target()
+        assert capture_output_receipt(bloody.drive_core.LinkPlan { objects: [], out_path: "$dir/out/empty.bin", target: host }, .None, mut disk) is .None
 
         let spec = NativeLinkSpec { c_sources: ["$dir/src/main.c"] }
-        let plan = blood.drive_core.LinkPlan { objects: [], out_path: out_bin.clone(), target: host }
+        let plan = bloody.drive_core.LinkPlan { objects: [], out_path: out_bin.clone(), target: host }
         let (_, _, staged_rec_opt, _) = link_package_with_proof(plan.clone(), spec.clone(), .None, "$dir/objs", cc_path.clone(), cc.clone(), mut disk)?
         let .Some(staged_rec) = staged_rec_opt else {
             assert false
@@ -183,8 +183,8 @@ test "exports stamp_output_file and rejects same-size swaps, 0-byte primaries, c
             return
         }
         assert rec.primary == staged_rec.primary
-        let packed = blood.codec.pack(rec.clone())
-        let unpacked = blood.codec.unpack<OutputReceipt>(packed)?
+        let packed = bloody.codec.pack(rec.clone())
+        let unpacked = bloody.codec.unpack<OutputReceipt>(packed)?
         assert unpacked == rec
         assert verify_output_artifact(out_bin.clone(), rec.clone(), mut disk)
 
@@ -199,7 +199,7 @@ test "exports stamp_output_file and rejects same-size swaps, 0-byte primaries, c
         }
 
         // Save backup copy + mtime reference file for restoration and mtime preservation.
-        let orig_bytes = blood.drive_core.disk_read(mut disk, out_bin.clone())?
+        let orig_bytes = bloody.drive_core.disk_read(mut disk, out_bin.clone())?
         let ref_time_file = "$dir/mtime.ref"
         let _ = std.sys.Process.run_status(std.sys.argv_command(["touch", "-r", out_bin.clone(), ref_time_file.clone()]))?
 
@@ -292,13 +292,13 @@ test "staged output receipt certifies our linked bytes, guards proof-to-compile 
         std.os.mkdir_all("$dir/out")?
         lpt_write("$dir/src/v11.c", "int main(void) { return 11; }\n")?
         lpt_write("$dir/src/v23.c", "int main(void) { return 23; }\n")?
-        let cc_path = blood.drive_core.cc_program()
-        let cc = probe_cc(cc_path.clone(), blood.drive_core.EmitPurpose.Test)?
-        let disk = blood.drive_core.system_disk()
+        let cc_path = bloody.drive_core.cc_program()
+        let cc = probe_cc(cc_path.clone(), bloody.drive_core.EmitPurpose.Test)?
+        let disk = bloody.drive_core.system_disk()
         let exe_ext = if std.os.target_os() == 2u8 { ".exe" } else { "" }
         let out_bin = "$dir/out/raced-app$exe_ext"
-        let host = blood.drive_core.host_target()
-        let plan = blood.drive_core.LinkPlan { objects: [], out_path: out_bin.clone(), target: host }
+        let host = bloody.drive_core.host_target()
+        let plan = bloody.drive_core.LinkPlan { objects: [], out_path: out_bin.clone(), target: host }
         let spec11 = NativeLinkSpec { c_sources: ["$dir/src/v11.c"] }
         let spec23 = NativeLinkSpec { c_sources: ["$dir/src/v23.c"] }
 
@@ -330,7 +330,7 @@ test "staged output receipt certifies our linked bytes, guards proof-to-compile 
         assert prove_native_inputs(tspec.clone(), .Test, .Executable, "", "$dir/objs-toc", cc_path.clone(), cc.clone(), mut disk) is .None
         lpt_write("$dir/src/toctou.c", "int main(void) { return 53; }\n")?
         let (tlink, _, _, _) = link_package_with_proof(
-            blood.drive_core.LinkPlan { objects: [], out_path: "$dir/out/toc-app$exe_ext", target: host },
+            bloody.drive_core.LinkPlan { objects: [], out_path: "$dir/out/toc-app$exe_ext", target: host },
             tspec,
             .None,
             "$dir/objs-toc",
@@ -347,7 +347,7 @@ test "staged output receipt certifies our linked bytes, guards proof-to-compile 
         lpt_write("$dir/src/warm_toc.c", "int main(void) { return 19; }\n")?
         let wspec = NativeLinkSpec { c_sources: ["$dir/src/warm_toc.c"] }
         let (wlink1, _, _, _) = link_package_with_proof(
-            blood.drive_core.LinkPlan { objects: [], out_path: "$dir/out/wtoc1$exe_ext", target: host },
+            bloody.drive_core.LinkPlan { objects: [], out_path: "$dir/out/wtoc1$exe_ext", target: host },
             wspec.clone(), .None, "$dir/objs-wtoc", cc_path.clone(), cc.clone(), mut disk,
         )?
         assert lpt_run_exit(wlink1.bin_path)? == 19
@@ -358,7 +358,7 @@ test "staged output receipt certifies our linked bytes, guards proof-to-compile 
         assert emit_regular_file_present(wproof.jobs[0].obj.clone(), true)
         lpt_write("$dir/src/warm_toc.c", "int main(void) { return 61; }\n")?
         let (wlink2, _, _, _) = link_package_with_proof(
-            blood.drive_core.LinkPlan { objects: [], out_path: "$dir/out/wtoc2$exe_ext", target: host },
+            bloody.drive_core.LinkPlan { objects: [], out_path: "$dir/out/wtoc2$exe_ext", target: host },
             wspec, .Some(wproof), "$dir/objs-wtoc", cc_path, cc, mut disk,
         )?
         assert lpt_run_exit(wlink2.bin_path)? == 61
@@ -378,11 +378,11 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
         lpt_write("$dir/src/a.c", "#include \"api.h\"\nint part_a(void) { return 19; }\n")?
         lpt_write("$dir/src/b.c", "#include \"api.h\"\nint part_b(void) { return 23; }\nint main(void) { return part_a() + part_b(); }\n")?
 
-        let real_cc = blood.drive_core.cc_program()
+        let real_cc = bloody.drive_core.cc_program()
         let (wrap_cc, log_path) = emit_make_counting_clang(dir.clone(), real_cc)?
-        let cc = probe_cc(wrap_cc.clone(), blood.drive_core.EmitPurpose.Test)?
+        let cc = probe_cc(wrap_cc.clone(), bloody.drive_core.EmitPurpose.Test)?
         lpt_write(log_path.clone(), "")?
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let spec = NativeLinkSpec {
             c_sources: ["$dir/src/a.c", "$dir/src/b.c"],
             include_dirs: ["$dir/inc"],
@@ -396,7 +396,7 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
             let _ = native_jobs(NativePlan.for_spec(broken_spec, "$dir/objs", wrap_cc.clone(), cc.clone(), cc_target_flag_for_identity(cc, cc_identity_target(cc)), .Test), mut disk, true)?
             false
         } catch {
-            blood.drive_core.IoFailed { .. } => true
+            bloody.drive_core.IoFailed { .. } => true
             NotFound { .. } => true
         }
         assert strict_failed
@@ -409,7 +409,7 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
         let bad_cflag_spec = NativeLinkSpec { c_flags: ["-fmodules"], ..spec.clone() }
         assert prove_native_inputs(bad_cflag_spec, .Test, .Executable, "", "$dir/objs-preflight1", wrap_cc.clone(), cc.clone(), mut disk) is .None
         let bad_ldflag_spec = NativeLinkSpec {
-            inputs: blood.drive_core.LinkInputs { ld_flags: ["-Wl,--whole-archive"] },
+            inputs: bloody.drive_core.LinkInputs { ld_flags: ["-Wl,--whole-archive"] },
             ..spec.clone()
         }
         assert prove_native_inputs(bad_ldflag_spec, .Test, .Executable, "", "$dir/objs-preflight2", wrap_cc.clone(), cc.clone(), mut disk) is .None
@@ -419,9 +419,9 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
         // warming `#b2-hdr4:` so `link_package_with_proof` does zero duplicate probes.
         assert prove_native_inputs(spec.clone(), .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk) is .None
         assert emit_count_dep_probes(log_path.clone())? == 2
-        let host = blood.drive_core.host_target()
+        let host = bloody.drive_core.host_target()
         let (linked, spawned_c, out_rec, _) = link_package_with_proof(
-            blood.drive_core.LinkPlan { objects: [], out_path: "$dir/out/app$exe_ext", target: host },
+            bloody.drive_core.LinkPlan { objects: [], out_path: "$dir/out/app$exe_ext", target: host },
             spec.clone(),
             .None,
             "$dir/objs",
@@ -444,7 +444,7 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
         assert warm1.spawned_probes == 0
         assert emit_count_dep_probes(log_path.clone())? == 0
         let (_, warm_spawned_c, _, _) = link_package_with_proof(
-            blood.drive_core.LinkPlan { objects: [], out_path: "$dir/out/app-warm$exe_ext", target: host },
+            bloody.drive_core.LinkPlan { objects: [], out_path: "$dir/out/app-warm$exe_ext", target: host },
             spec.clone(),
             .Some(warm1),
             "$dir/objs",
@@ -457,12 +457,12 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
 
         // Unresolved required library fails closed (`.None`), while `optional=opt_lib` succeeds and invalidates when `libopt_lib.a` appears!
         let missing_req = NativeLinkSpec {
-            inputs: blood.drive_core.LinkInputs { libs: ["definitely_missing_req_lib_999"], lib_dirs: ["$dir/lib_late"] },
+            inputs: bloody.drive_core.LinkInputs { libs: ["definitely_missing_req_lib_999"], lib_dirs: ["$dir/lib_late"] },
         }
         assert prove_native_inputs(missing_req, .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk) is .None
 
         let opt_spec = NativeLinkSpec {
-            inputs: blood.drive_core.LinkInputs { libs: ["optional=opt_lib"], lib_dirs: ["$dir/lib_late"] },
+            inputs: bloody.drive_core.LinkInputs { libs: ["optional=opt_lib"], lib_dirs: ["$dir/lib_late"] },
         }
         let .Some(p_opt_absent) = prove_native_inputs(opt_spec.clone(), .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk) else {
             assert false
@@ -480,7 +480,7 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
         let ar_foo_bytes = lpt_valid_ar_for(cc.target, "archive-bytes-v1")
         std.os.replace_file("$dir/lib_late/libfoo.a", ar_foo_bytes.view_of(), std.os.Durability.RenameOnly)?
         let lib_spec = NativeLinkSpec {
-            inputs: blood.drive_core.LinkInputs {
+            inputs: bloody.drive_core.LinkInputs {
                 lib_dirs: ["$dir/lib_early", "$dir/lib_late"],
                 ld_flags: ["-lfoo", "-Wl,-rpath,@loader_path/../lib"],
             },
@@ -502,15 +502,15 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
         lpt_write("$dir/lib_early/libthin.a", "!<thin>\n")?
         lpt_write("$dir/lib_early/libcorrupt.a", "!<arch>\ngarbage-not-60-byte-header\n")?
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { libs: ["script"], lib_dirs: ["$dir/lib_early"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { libs: ["script"], lib_dirs: ["$dir/lib_early"] } },
             .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk,
         ) is .None
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { libs: ["thin"], lib_dirs: ["$dir/lib_early"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { libs: ["thin"], lib_dirs: ["$dir/lib_early"] } },
             .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk,
         ) is .None
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { libs: ["corrupt"], lib_dirs: ["$dir/lib_early"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { libs: ["corrupt"], lib_dirs: ["$dir/lib_early"] } },
             .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk,
         ) is .None
 
@@ -518,42 +518,42 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
         let cc_musl = CcIdentity { version: "clang-21", target: "x86_64-unknown-linux-musl", flags: ["-O0"] }
         assert prove_native_inputs(NativeLinkSpec {}, .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc_musl, mut disk) is .None
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-static"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-static"] } },
             .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk,
         ) is .None
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-Bstatic"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-Bstatic"] } },
             .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk,
         ) is .None
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-fuse-ld=bfd"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-fuse-ld=bfd"] } },
             .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk,
         ) is .None
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-Wl,--version-script=foo.map"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-Wl,--version-script=foo.map"] } },
             .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk,
         ) is .None
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-Wl,foo.ld"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-Wl,foo.ld"] } },
             .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk,
         ) is .None
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-Xlinker", "foo.a"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-Xlinker", "foo.a"] } },
             .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk,
         ) is .None
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-Tfoo.ld"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-Tfoo.ld"] } },
             .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk,
         ) is .None
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["@foo.rsp"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["@foo.rsp"] } },
             .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk,
         ) is .None
 
         // Apple `-isysroot` on `.Executable`: last `-isysroot` wins, and C-only `c_flags` `-isysroot` does NOT override linker sysroot!
-        let mem = blood.drive_core.mem_files()
-        blood.drive_core.disk_replace(mut mem, "/sdk2/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nv1\n"))?
-        blood.drive_core.disk_replace(mut mem, "/sdk2/System/Library/Frameworks/Metal.framework/Metal.tbd", std.bytes.of_str("--- !tapi-tbd\nmetal-v1\n"))?
+        let mem = bloody.drive_core.mem_files()
+        bloody.drive_core.disk_replace(mut mem, "/sdk2/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nv1\n"))?
+        bloody.drive_core.disk_replace(mut mem, "/sdk2/System/Library/Frameworks/Metal.framework/Metal.tbd", std.bytes.of_str("--- !tapi-tbd\nmetal-v1\n"))?
         let cc_mac = CcIdentity {
             version: "clang-21",
             target: "arm64-apple-darwin",
@@ -561,19 +561,19 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
         }
         let sdk_spec = NativeLinkSpec {
             c_flags: ["-isysroot/c_only_wrong_sdk"],
-            inputs: blood.drive_core.LinkInputs { libs: ["z"], frameworks: ["Metal"] },
+            inputs: bloody.drive_core.LinkInputs { libs: ["z"], frameworks: ["Metal"] },
         }
         let .Some(sdk_p1) = prove_native_inputs(sdk_spec.clone(), .Test, .Executable, "", "/objs", "clang", cc_mac.clone(), mut mem) else {
             assert false
             return
         }
-        blood.drive_core.disk_replace(mut mem, "/sdk2/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nv2\n"))?
+        bloody.drive_core.disk_replace(mut mem, "/sdk2/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nv2\n"))?
         let .Some(sdk_p2) = prove_native_inputs(sdk_spec.clone(), .Test, .Executable, "", "/objs", "clang", cc_mac.clone(), mut mem) else {
             assert false
             return
         }
         assert !sdk_p1.input_digest.eq(sdk_p2.input_digest)
-        blood.drive_core.disk_replace(mut mem, "/sdk2/System/Library/Frameworks/Metal.framework/Metal.tbd", std.bytes.of_str("--- !tapi-tbd\nmetal-v2\n"))?
+        bloody.drive_core.disk_replace(mut mem, "/sdk2/System/Library/Frameworks/Metal.framework/Metal.tbd", std.bytes.of_str("--- !tapi-tbd\nmetal-v2\n"))?
         let .Some(sdk_p3) = prove_native_inputs(sdk_spec, .Test, .Executable, "", "/objs", "clang", cc_mac, mut mem) else {
             assert false
             return
@@ -582,11 +582,11 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
 
         // A host identity's `-isysroot` never picks a cross-target proof's SDK: an x86-64 macOS
         // identity proving an arm64 link tracks the target's libraries, never the host SDK's.
-        let xmem = blood.drive_core.mem_files()
-        blood.drive_core.disk_replace(mut xmem, "/host_sdk/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nhost-v1\n"))?
-        blood.drive_core.disk_replace(mut xmem, "/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nsys-v1\n"))?
+        let xmem = bloody.drive_core.mem_files()
+        bloody.drive_core.disk_replace(mut xmem, "/host_sdk/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nhost-v1\n"))?
+        bloody.drive_core.disk_replace(mut xmem, "/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nsys-v1\n"))?
         let cc_mac_x64 = CcIdentity { version: "clang-21", target: "x86_64-apple-darwin", flags: ["-O0", "-isysroot/host_sdk"] }
-        let x_spec = NativeLinkSpec { inputs: blood.drive_core.LinkInputs { libs: ["z"] } }
+        let x_spec = NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { libs: ["z"] } }
         let .Some(x_same1) = prove_native_inputs(x_spec.clone(), .Test, .Executable, "", "/objs", "clang", cc_mac_x64.clone(), mut xmem) else {
             assert false
             return
@@ -595,7 +595,7 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
             assert false
             return
         }
-        blood.drive_core.disk_replace(mut xmem, "/host_sdk/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nhost-v2\n"))?
+        bloody.drive_core.disk_replace(mut xmem, "/host_sdk/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nhost-v2\n"))?
         let .Some(x_same2) = prove_native_inputs(x_spec.clone(), .Test, .Executable, "", "/objs", "clang", cc_mac_x64.clone(), mut xmem) else {
             assert false
             return
@@ -605,7 +605,7 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
             return
         }
         assert !x_same1.input_digest.eq(x_same2.input_digest) && x_cross1.input_digest.eq(x_cross2.input_digest)
-        blood.drive_core.disk_replace(mut xmem, "/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nsys-v2\n"))?
+        bloody.drive_core.disk_replace(mut xmem, "/usr/lib/libz.tbd", std.bytes.of_str("--- !tapi-tbd\nsys-v2\n"))?
         let .Some(x_cross3) = prove_native_inputs(x_spec, .Test, .Executable, "aarch64-apple-darwin", "/objs", "clang", cc_mac_x64, mut xmem) else {
             assert false
             return
@@ -613,42 +613,42 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
         assert !x_cross2.input_digest.eq(x_cross3.input_digest)
 
         // 1) Mach-O `LC_LINKER_OPTION` (`0x2D`) fail-closed on thin `.o` AND inside `.a` archives!
-        let mac_autolink_mem = blood.drive_core.mem_files()
+        let mac_autolink_mem = bloody.drive_core.mem_files()
         let cc_mac_al = CcIdentity { version: "clang-21", target: "arm64-apple-darwin", flags: ["-O0"] }
-        blood.drive_core.disk_replace(mut mac_autolink_mem, "/o/clean.o", lpt_macho64_obj(.None, b"ok"))?
-        blood.drive_core.disk_replace(mut mac_autolink_mem, "/o/autolink.o", lpt_macho64_obj(.Some(0x2Du32), b"al"))?
+        bloody.drive_core.disk_replace(mut mac_autolink_mem, "/o/clean.o", lpt_macho64_obj(.None, b"ok"))?
+        bloody.drive_core.disk_replace(mut mac_autolink_mem, "/o/autolink.o", lpt_macho64_obj(.Some(0x2Du32), b"al"))?
         let bad_macho_mem = lpt_macho64_obj(.Some(0x2Du32), b"ar")
-        blood.drive_core.disk_replace(mut mac_autolink_mem, "/mlib/libbad.a", lpt_wrap_ar_bytes(bad_macho_mem.view_of()))?
+        bloody.drive_core.disk_replace(mut mac_autolink_mem, "/mlib/libbad.a", lpt_wrap_ar_bytes(bad_macho_mem.view_of()))?
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { native_objs: ["/o/clean.o"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { native_objs: ["/o/clean.o"] } },
             .Test, .Executable, "", "/objs", "clang", cc_mac_al.clone(), mut mac_autolink_mem,
         ) is .Some(_)
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { native_objs: ["/o/autolink.o"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { native_objs: ["/o/autolink.o"] } },
             .Test, .Executable, "", "/objs", "clang", cc_mac_al.clone(), mut mac_autolink_mem,
         ) is .None
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { libs: ["bad"], lib_dirs: ["/mlib"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { libs: ["bad"], lib_dirs: ["/mlib"] } },
             .Test, .Executable, "", "/objs", "clang", cc_mac_al, mut mac_autolink_mem,
         ) is .None
 
         // 2) Recursive ELF `.deplibs` across positional `helper.o` in `ld_flags` AND `libfoo.a` -> `libsecret.a`!
-        let elf_mem = blood.drive_core.mem_files()
+        let elf_mem = bloody.drive_core.mem_files()
         let cc_elf = CcIdentity { version: "clang-21", target: "x86_64-unknown-linux-gnu", flags: ["-O0"] }
-        blood.drive_core.disk_replace(mut elf_mem, "/o/helper.o", nn_elf64_deplibs_obj(["foo"]))?
+        bloody.drive_core.disk_replace(mut elf_mem, "/o/helper.o", nn_elf64_deplibs_obj(["foo"]))?
         let elf_dep_mem = nn_elf64_deplibs_obj(["secret"])
-        blood.drive_core.disk_replace(mut elf_mem, "/elib/libfoo.a", lpt_wrap_ar_bytes(elf_dep_mem.view_of()))?
+        bloody.drive_core.disk_replace(mut elf_mem, "/elib/libfoo.a", lpt_wrap_ar_bytes(elf_dep_mem.view_of()))?
         let elf_rec_spec = NativeLinkSpec {
-            inputs: blood.drive_core.LinkInputs { lib_dirs: ["/elib"], ld_flags: ["/o/helper.o"] },
+            inputs: bloody.drive_core.LinkInputs { lib_dirs: ["/elib"], ld_flags: ["/o/helper.o"] },
         }
         // Fails closed while transitive `libsecret.a` is missing!
         assert prove_native_inputs(elf_rec_spec.clone(), .Test, .Executable, "", "/objs", "clang", cc_elf.clone(), mut elf_mem) is .None
-        blood.drive_core.disk_replace(mut elf_mem, "/elib/libsecret.a", lpt_valid_ar_for("x86_64-unknown-linux-gnu", "sec-v1"))?
+        bloody.drive_core.disk_replace(mut elf_mem, "/elib/libsecret.a", lpt_valid_ar_for("x86_64-unknown-linux-gnu", "sec-v1"))?
         let .Some(elf_p1) = prove_native_inputs(elf_rec_spec.clone(), .Test, .Executable, "", "/objs", "clang", cc_elf.clone(), mut elf_mem) else {
             assert false
             return
         }
-        blood.drive_core.disk_replace(mut elf_mem, "/elib/libsecret.a", lpt_valid_ar_for("x86_64-unknown-linux-gnu", "sec-v2"))?
+        bloody.drive_core.disk_replace(mut elf_mem, "/elib/libsecret.a", lpt_valid_ar_for("x86_64-unknown-linux-gnu", "sec-v2"))?
         let .Some(elf_p2) = prove_native_inputs(elf_rec_spec, .Test, .Executable, "", "/objs", "clang", cc_elf, mut elf_mem) else {
             assert false
             return
@@ -657,25 +657,25 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
 
         // 3) Windows COFF `.drectve` (`/DEFAULTLIB:helper27.lib` fails closed; `/DEFAULTLIB:msvcrt /DEFAULTLIB:oldnames`
         //    passes; dropping shadowing `oldnames.lib` into `lib_dirs` OR `cwd` `"."` fails closed!).
-        let win_mem = blood.drive_core.mem_files()
-        blood.drive_core.disk_replace(mut win_mem, "/wlib/ws2_32.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "ws2-v1"))?
-        blood.drive_core.disk_replace(mut win_mem, "/o/crt_ok.obj", lpt_coff_obj(.Some("  /DEFAULTLIB:msvcrt /DEFAULTLIB:oldnames.lib "), b"ok"))?
-        blood.drive_core.disk_replace(mut win_mem, "/o/helper_bad.obj", lpt_coff_obj(.Some("/DEFAULTLIB:helper27.lib"), b"bad"))?
+        let win_mem = bloody.drive_core.mem_files()
+        bloody.drive_core.disk_replace(mut win_mem, "/wlib/ws2_32.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "ws2-v1"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/o/crt_ok.obj", lpt_coff_obj(.Some("  /DEFAULTLIB:msvcrt /DEFAULTLIB:oldnames.lib "), b"ok"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/o/helper_bad.obj", lpt_coff_obj(.Some("/DEFAULTLIB:helper27.lib"), b"bad"))?
         let cc_win = CcIdentity { version: "clang-21", target: "x86_64-pc-windows-msvc", flags: ["-O0"] }
         let win_spec = NativeLinkSpec {
-            inputs: blood.drive_core.LinkInputs { native_objs: ["/o/crt_ok.obj"], libs: ["ws2_32.lib"], lib_dirs: ["/wlib"] },
+            inputs: bloody.drive_core.LinkInputs { native_objs: ["/o/crt_ok.obj"], libs: ["ws2_32.lib"], lib_dirs: ["/wlib"] },
         }
         assert prove_native_inputs(win_spec.clone(), .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) is .Some(_)
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { native_objs: ["/o/helper_bad.obj"], lib_dirs: ["/wlib"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { native_objs: ["/o/helper_bad.obj"], lib_dirs: ["/wlib"] } },
             .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem,
         ) is .None
         // Shadowing `oldnames.lib` in user `lib_dirs` fails closed!
-        blood.drive_core.disk_replace(mut win_mem, "/wlib/oldnames.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "shadow-libdirs"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/wlib/oldnames.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "shadow-libdirs"))?
         assert prove_native_inputs(win_spec.clone(), .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) is .None
         // Shadowing `oldnames.lib` in `cwd` (`"."`) even with empty `lib_dirs` fails closed!
-        let win_cwd_mem = blood.drive_core.mem_files()
-        blood.drive_core.disk_replace(mut win_cwd_mem, "./oldnames.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "shadow-cwd"))?
+        let win_cwd_mem = bloody.drive_core.mem_files()
+        bloody.drive_core.disk_replace(mut win_cwd_mem, "./oldnames.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "shadow-cwd"))?
         assert prove_native_inputs(NativeLinkSpec {}, .Test, .Executable, "", "/objs", "clang.exe", cc_win, mut win_cwd_mem) is .None
 
         // Bogus `DEVELOPER_DIR` AND `DEVELOPER_DIR=/` (where `//usr/bin/{ld,libtool}` aliases the `/usr/bin`
@@ -684,23 +684,23 @@ test "proves native inputs with zero double probes, optional= libs, ld_flags -lf
             let old_dev = provide { std.sys.SystemEnv } { std.sys.Env.var("DEVELOPER_DIR") }
             defer {
                 if old_dev is .Some(dv) {
-                    blood.drive_core.host_setenv("DEVELOPER_DIR", dv)
+                    bloody.drive_core.host_setenv("DEVELOPER_DIR", dv)
                 } else {
                     native_test_unsetenv("DEVELOPER_DIR")
                 }
             }
-            blood.drive_core.host_setenv("DEVELOPER_DIR", "$dir/no-such-developer-dir")
+            bloody.drive_core.host_setenv("DEVELOPER_DIR", "$dir/no-such-developer-dir")
             assert prove_native_inputs(NativeLinkSpec {}, .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk) is .None
             assert prove_native_inputs(NativeLinkSpec {}, .Test, .StaticLib, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk) is .None
-            blood.drive_core.host_setenv("DEVELOPER_DIR", "/")
+            bloody.drive_core.host_setenv("DEVELOPER_DIR", "/")
             assert prove_native_inputs(NativeLinkSpec {}, .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk) is .None
             assert prove_native_inputs(NativeLinkSpec {}, .Test, .StaticLib, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk) is .None
         }
 
-        // Link environment knob (`BLOOD_KEEP_SYMS`) changes `input_digest`.
-        let old_ks = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_KEEP_SYMS") } ?? ""
-        defer { blood.drive_core.host_setenv("BLOOD_KEEP_SYMS", old_ks) }
-        blood.drive_core.host_setenv("BLOOD_KEEP_SYMS", "1")
+        // Link environment knob (`BDC_KEEP_SYMS`) changes `input_digest`.
+        let old_ks = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_KEEP_SYMS") } ?? ""
+        defer { bloody.drive_core.host_setenv("BDC_KEEP_SYMS", old_ks) }
+        bloody.drive_core.host_setenv("BDC_KEEP_SYMS", "1")
         let .Some(p_ks) = prove_native_inputs(lib_spec, .Test, .Executable, "", "$dir/objs", wrap_cc, cc, mut disk) else {
             assert false
             return
@@ -752,13 +752,13 @@ test "in-place c<key>.o tamper eviction, Windows %LIB% + /<ECSYMBOLS>/ + ARM64EC
         defer { std.os.remove_all(dir) ?? () }
         std.os.mkdir_all("$dir/src")?
         std.os.mkdir_all("$dir/out")?
-        lpt_write("$dir/src/tamper.c", "int blood_tamper_val(void) { return 77; }\n")?
-        lpt_write("$dir/src/main_t.c", "int blood_tamper_val(void);\nint main(void) { return blood_tamper_val() == 77 ? 0 : 1; }\n")?
+        lpt_write("$dir/src/tamper.c", "int bloody_tamper_val(void) { return 77; }\n")?
+        lpt_write("$dir/src/main_t.c", "int bloody_tamper_val(void);\nint main(void) { return bloody_tamper_val() == 77 ? 0 : 1; }\n")?
 
-        let real_cc = blood.drive_core.cc_program()
+        let real_cc = bloody.drive_core.cc_program()
         let (wrap_cc, log_path) = emit_make_counting_clang(dir.clone(), real_cc)?
         let cc = probe_cc(wrap_cc.clone(), .Test)?
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let spec = NativeLinkSpec { c_sources: ["$dir/src/tamper.c", "$dir/src/main_t.c"] }
         let nplan = NativePlan.for_spec(spec.clone(), "$dir/objs", wrap_cc.clone(), cc.clone(), cc_compile_target_flag(cc.target), .Test)
         let r0 = emit_native_objs(nplan, mut disk)?
@@ -768,19 +768,19 @@ test "in-place c<key>.o tamper eviction, Windows %LIB% + /<ECSYMBOLS>/ + ARM64EC
             return
         }
         // Overwrite `r0.objects[0]` in place with `r0.objects[1]`'s valid object bytes (wrong key/digest for `.o.rcpt`!).
-        let other_obj_bytes = blood.drive_core.disk_read(mut disk, r0.objects[1].clone())?
+        let other_obj_bytes = bloody.drive_core.disk_read(mut disk, r0.objects[1].clone())?
         std.os.replace_file(r0.objects[0].clone(), other_obj_bytes.view_of(), std.os.Durability.RenameOnly)?
         // `prove_native_inputs` immediately catches the `.o.rcpt` mismatch and returns `.None`!
         assert prove_native_inputs(spec.clone(), .Test, .Executable, "", "$dir/objs", wrap_cc.clone(), cc.clone(), mut disk) is .None
         // `link_package_with_proof` with stale `proof_ok` refuses the tampered `.o`, evicts it, and recompiles (`c_spawns == 1`)!
         lpt_write(log_path.clone(), "")?
         let exe_ext = if std.os.target_os() == 2u8 { ".exe" } else { "" }
-        let lplan = blood.drive_core.LinkPlan {
+        let lplan = bloody.drive_core.LinkPlan {
             objects: [],
             out_path: "$dir/out/tamper_app$exe_ext",
             kind: .Executable,
             purpose: .Test,
-            target: blood.drive_core.Target.parse_or_host(cc.target)?,
+            target: bloody.drive_core.Target.parse_or_host(cc.target)?,
         }
         let (tamper_link, c_spawns, _, _) = link_package_with_proof(lplan, spec, .Some(proof_ok), "$dir/objs", wrap_cc, cc, mut disk)?
         assert c_spawns == 1
@@ -792,13 +792,13 @@ test "in-place c<key>.o tamper eviction, Windows %LIB% + /<ECSYMBOLS>/ + ARM64EC
         let old_lib = provide { std.sys.SystemEnv } { std.sys.Env.var("LIB") }
         defer {
             if old_lib is .Some(lv) {
-                blood.drive_core.host_setenv("LIB", lv)
+                bloody.drive_core.host_setenv("LIB", lv)
             } else {
                 native_test_unsetenv("LIB")
             }
         }
-        blood.drive_core.host_setenv("LIB", "/winsdk")
-        let win_mem = blood.drive_core.mem_files()
+        bloody.drive_core.host_setenv("LIB", "/winsdk")
+        let win_mem = bloody.drive_core.mem_files()
         let cc_win = CcIdentity { version: "clang-21", target: "x86_64-pc-windows-msvc", flags: ["-O0"] }
         // Build a COFF `.lib` containing `/<ECSYMBOLS>/` symbol table + `0xA641` ARM64EC short import thunk
         // + a `Machine == 0` (`IMAGE_FILE_MACHINE_UNKNOWN`) COFF alias/metadata member carrying
@@ -821,76 +821,76 @@ test "in-place c<key>.o tamper eviction, Windows %LIB% + /<ECSYMBOLS>/ + ARM64EC
         let m0_hdr = lpt_ar_with_named_member("meta.obj/", mach0_obj.view_of())
         for b in m0_hdr.view_of()[8..m0_hdr.len()] { ecsym_ar.push(b) }
 
-        blood.drive_core.disk_replace(mut win_mem, "/winsdk/oldnames.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "crt-v1"))?
-        blood.drive_core.disk_replace(mut win_mem, "/winsdk/msvcrt.lib", ecsym_ar.clone())?
-        blood.drive_core.disk_replace(mut win_mem, "/wlib/libfocus.a", lpt_valid_ar_for("x86_64-pc-windows-msvc", "gnu-wrong"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/winsdk/oldnames.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "crt-v1"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/winsdk/msvcrt.lib", ecsym_ar.clone())?
+        bloody.drive_core.disk_replace(mut win_mem, "/wlib/libfocus.a", lpt_valid_ar_for("x86_64-pc-windows-msvc", "gnu-wrong"))?
         // `libs: ["focus"]` must NOT match `/wlib/libfocus.a` on Windows!
         let win_focus_spec = NativeLinkSpec {
-            inputs: blood.drive_core.LinkInputs { libs: ["focus"], lib_dirs: ["/wlib"] },
+            inputs: bloody.drive_core.LinkInputs { libs: ["focus"], lib_dirs: ["/wlib"] },
         }
         assert prove_native_inputs(win_focus_spec.clone(), .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) is .None
         // Adding `/wlib/focus.lib` STILL fails closed while transitive `/DEFAULTLIB:"extra.lib"` is missing from `/winsdk`!
-        blood.drive_core.disk_replace(mut win_mem, "/wlib/focus.lib", ecsym_ar)?
+        bloody.drive_core.disk_replace(mut win_mem, "/wlib/focus.lib", ecsym_ar)?
         assert prove_native_inputs(win_focus_spec.clone(), .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) is .None
         // Once `/winsdk/extra.lib` exists in `%LIB%`, proof succeeds!
-        blood.drive_core.disk_replace(mut win_mem, "/winsdk/extra.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "extra-v1"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/winsdk/extra.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "extra-v1"))?
         let .Some(wp1) = prove_native_inputs(win_focus_spec.clone(), .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) else {
             assert false
             return
         }
         // Mutating `/winsdk/extra.lib` (discovered transitively via `Machine == 0` `.drectve`!) changes `input_digest`!
-        blood.drive_core.disk_replace(mut win_mem, "/winsdk/extra.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "extra-v2"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/winsdk/extra.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "extra-v2"))?
         let .Some(wp_extra2) = prove_native_inputs(win_focus_spec.clone(), .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) else {
             assert false
             return
         }
         assert !wp1.input_digest.eq(wp_extra2.input_digest)
         // Mutating `/winsdk/oldnames.lib` in `%LIB%` also changes `input_digest`!
-        blood.drive_core.disk_replace(mut win_mem, "/winsdk/oldnames.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "crt-v2"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/winsdk/oldnames.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "crt-v2"))?
         let .Some(wp2) = prove_native_inputs(win_focus_spec.clone(), .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) else {
             assert false
             return
         }
         assert !wp_extra2.input_digest.eq(wp2.input_digest)
         // Shadowing `extra.lib` in `user_ldirs` (`/wlib/extra.lib`) fails closed!
-        blood.drive_core.disk_replace(mut win_mem, "/wlib/extra.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "shadow-extra"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/wlib/extra.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "shadow-extra"))?
         assert prove_native_inputs(win_focus_spec.clone(), .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) is .None
         // Malformed `.drectve` `/DEFAULTLIB:` spellings (`" helper27.lib"`, `kernel32.lib.lib`, `helper27.a`) all fail closed!
-        blood.drive_core.disk_replace(mut win_mem, "/winsdk/helper27.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "h27"))?
-        blood.drive_core.disk_replace(mut win_mem, "/winsdk/kernel32.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "k32"))?
-        blood.drive_core.disk_replace(mut win_mem, "/winsdk/kernel32.lib.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "k32dup"))?
-        blood.drive_core.disk_replace(mut win_mem, "/winsdk/helper27.a", lpt_valid_ar_for("x86_64-pc-windows-msvc", "h27a"))?
-        blood.drive_core.disk_replace(mut win_mem, "/o/bad_dr_0.obj", lpt_coff_obj(.Some("/DEFAULTLIB:\" helper27.lib\""), b"bd"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/winsdk/helper27.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "h27"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/winsdk/kernel32.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "k32"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/winsdk/kernel32.lib.lib", lpt_valid_ar_for("x86_64-pc-windows-msvc", "k32dup"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/winsdk/helper27.a", lpt_valid_ar_for("x86_64-pc-windows-msvc", "h27a"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/o/bad_dr_0.obj", lpt_coff_obj(.Some("/DEFAULTLIB:\" helper27.lib\""), b"bd"))?
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { native_objs: ["/o/bad_dr_0.obj"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { native_objs: ["/o/bad_dr_0.obj"] } },
             .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem,
         ) is .None
-        blood.drive_core.disk_replace(mut win_mem, "/o/bad_dr_1.obj", lpt_coff_obj(.Some("/DEFAULTLIB:kernel32.lib.lib"), b"bd"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/o/bad_dr_1.obj", lpt_coff_obj(.Some("/DEFAULTLIB:kernel32.lib.lib"), b"bd"))?
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { native_objs: ["/o/bad_dr_1.obj"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { native_objs: ["/o/bad_dr_1.obj"] } },
             .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem,
         ) is .None
-        blood.drive_core.disk_replace(mut win_mem, "/o/bad_dr_2.obj", lpt_coff_obj(.Some("/DEFAULTLIB:helper27.a"), b"bd"))?
+        bloody.drive_core.disk_replace(mut win_mem, "/o/bad_dr_2.obj", lpt_coff_obj(.Some("/DEFAULTLIB:helper27.a"), b"bd"))?
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { native_objs: ["/o/bad_dr_2.obj"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { native_objs: ["/o/bad_dr_2.obj"] } },
             .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem,
         ) is .None
         // Fake `"MZbroken"` non-PE file fails closed!
-        blood.drive_core.disk_replace(mut win_mem, "/wlib/fake.dll", [b for b in b"MZbroken12345678"])?
+        bloody.drive_core.disk_replace(mut win_mem, "/wlib/fake.dll", [b for b in b"MZbroken12345678"])?
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["/wlib/fake.dll"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["/wlib/fake.dll"] } },
             .Test, .Executable, "", "/objs", "clang.exe", cc_win, mut win_mem,
         ) is .None
         native_test_unsetenv("LIB")
 
         // 3) ELF `.deplibs` leading `:` (`:evil.a`) fails closed, and non-index-0 `__.SYMDEF_evil.o`
         //    inside an archive is NEVER skipped!
-        let elf_mem = blood.drive_core.mem_files()
+        let elf_mem = bloody.drive_core.mem_files()
         let cc_elf = CcIdentity { version: "clang-21", target: "x86_64-unknown-linux-gnu", flags: ["-O0"] }
-        blood.drive_core.disk_replace(mut elf_mem, "/o/colon_dep.o", nn_elf64_deplibs_obj([":evil.a"]))?
-        blood.drive_core.disk_replace(mut elf_mem, "/elib/evil.a", lpt_valid_ar_for("x86_64-unknown-linux-gnu", "e"))?
+        bloody.drive_core.disk_replace(mut elf_mem, "/o/colon_dep.o", nn_elf64_deplibs_obj([":evil.a"]))?
+        bloody.drive_core.disk_replace(mut elf_mem, "/elib/evil.a", lpt_valid_ar_for("x86_64-unknown-linux-gnu", "e"))?
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { native_objs: ["/o/colon_dep.o"], lib_dirs: ["/elib"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { native_objs: ["/o/colon_dep.o"], lib_dirs: ["/elib"] } },
             .Test, .Executable, "", "/objs", "clang", cc_elf.clone(), mut elf_mem,
         ) is .None
 
@@ -903,9 +903,9 @@ test "in-place c<key>.o tamper eviction, Windows %LIB% + /<ECSYMBOLS>/ + ARM64EC
         let bad_elf = nn_elf64_deplibs_obj([":evil.a"])
         let m1 = lpt_ar_with_named_member("__.SYMDEF_evil/", bad_elf.view_of())
         for b in m1.view_of()[8..m1.len()] { sneaky_ar.push(b) }
-        blood.drive_core.disk_replace(mut elf_mem, "/elib/libsneaky.a", sneaky_ar)?
+        bloody.drive_core.disk_replace(mut elf_mem, "/elib/libsneaky.a", sneaky_ar)?
         assert prove_native_inputs(
-            NativeLinkSpec { inputs: blood.drive_core.LinkInputs { libs: ["sneaky"], lib_dirs: ["/elib"] } },
+            NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { libs: ["sneaky"], lib_dirs: ["/elib"] } },
             .Test, .Executable, "", "/objs", "clang", cc_elf, mut elf_mem,
         ) is .None
     }
@@ -916,7 +916,7 @@ test "retires stale state-abi sidecars and fails closed on a directory sidecar" 
         let dir = lpt_scratch()?
         defer { std.os.remove_all(dir) ?? () }
         std.os.mkdir_all("$dir/out")?
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let out_wasm = "$dir/out/app.wasm"
         let abi_path = "$out_wasm.state-abi.json"
         lpt_write(out_wasm, "old")?
@@ -927,12 +927,12 @@ test "retires stale state-abi sidecars and fails closed on a directory sidecar" 
             retire_output_state_abi(out_wasm, mut disk)?
             false
         } catch {
-            blood.drive_core.IoFailed { code, .. } => code != 0 && code != std.os.ENOENT
+            bloody.drive_core.IoFailed { code, .. } => code != 0 && code != std.os.ENOENT
         }
         assert retire_dir_failed
-        let lock = blood.drive_core.link_acquire_publish_lock(out_wasm)?
+        let lock = bloody.drive_core.link_acquire_publish_lock(out_wasm)?
         std.os.close(move lock)?
-        defer { blood.drive_core.link_unlink_publish_lock(out_wasm) }
+        defer { bloody.drive_core.link_unlink_publish_lock(out_wasm) }
         std.os.remove_all(abi_path)?
         lpt_write(abi_path, "{\"stale\":true}\n")?
         retire_output_state_abi(out_wasm, mut disk)?
@@ -940,32 +940,32 @@ test "retires stale state-abi sidecars and fails closed on a directory sidecar" 
         retire_output_state_abi(out_wasm, mut disk)?
 
         // Virtual `Mem` disks retire `.state-abi.json` too.
-        let mem = blood.drive_core.mem_files()
-        blood.drive_core.disk_replace(mut mem, "/v/app.wasm.state-abi.json", [b for b in b"stale"])?
+        let mem = bloody.drive_core.mem_files()
+        bloody.drive_core.disk_replace(mut mem, "/v/app.wasm.state-abi.json", [b for b in b"stale"])?
         retire_output_state_abi("/v/app.wasm", mut mem)?
         let retired = try {
-            let _ = blood.drive_core.disk_read(mut mem, "/v/app.wasm.state-abi.json")?
+            let _ = bloody.drive_core.disk_read(mut mem, "/v/app.wasm.state-abi.json")?
             false
         } catch {
             NotFound { .. } => true
-            blood.drive_core.IoFailed { .. } => false
+            bloody.drive_core.IoFailed { .. } => false
         }
         assert retired
     }
 }
 
 priv fn lpt_set_tmp_env(tmpdir: str, temp: str, tmp: str) needs { std.os.Libc } {
-    blood.drive_core.host_setenv("TMPDIR", tmpdir)
-    blood.drive_core.host_setenv("TEMP", temp)
-    blood.drive_core.host_setenv("TMP", tmp)
+    bloody.drive_core.host_setenv("TMPDIR", tmpdir)
+    bloody.drive_core.host_setenv("TEMP", temp)
+    bloody.drive_core.host_setenv("TMP", tmp)
 }
 
-priv fn lpt_retire_errno(out_path: str, mut disk: blood.drive_core.Disk) -> i32 needs { std.os.Libc } {
+priv fn lpt_retire_errno(out_path: str, mut disk: bloody.drive_core.Disk) -> i32 needs { std.os.Libc } {
     try {
         retire_output_state_abi(out_path, mut disk)?
         0
     } catch {
-        blood.drive_core.IoFailed { code, .. } => code
+        bloody.drive_core.IoFailed { code, .. } => code
     }
 }
 
@@ -973,9 +973,9 @@ test "verifies output artifacts and retires state-abi under the pinned publish l
     provide { std.os.Libc } {
         let dir = lpt_scratch()?
         defer { std.os.remove_all(dir) ?? () }
-        let old_tmpdir = blood.drive_core.env_text("TMPDIR")
-        let old_temp = blood.drive_core.env_text("TEMP")
-        let old_tmp = blood.drive_core.env_text("TMP")
+        let old_tmpdir = bloody.drive_core.env_text("TMPDIR")
+        let old_temp = bloody.drive_core.env_text("TEMP")
+        let old_tmp = bloody.drive_core.env_text("TMP")
         defer { lpt_set_tmp_env(old_tmpdir, old_temp, old_tmp) }
 
         let ok_base = "$dir/tmp"
@@ -983,7 +983,7 @@ test "verifies output artifacts and retires state-abi under the pinned publish l
         std.os.mkdir_all("$dir/out")?
         lpt_set_tmp_env(ok_base.clone(), ok_base.clone(), ok_base.clone())
 
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let out = "$dir/out/app"
         let abi = "$out.state-abi.json"
         lpt_write(out.clone(), "bin")?
@@ -996,7 +996,7 @@ test "verifies output artifacts and retires state-abi under the pinned publish l
         // While the pinned publish lock is held, both paths fail closed and leave sidecars intact.
         lpt_write(abi.clone(), "{\"stale\":true}\n")?
         {
-            let held = blood.drive_core.link_acquire_publish_lock(out.clone())?
+            let held = bloody.drive_core.link_acquire_publish_lock(out.clone())?
             defer { std.os.close_quiet(move held) }
             assert !verify_output_artifact(out.clone(), receipt.clone(), mut disk)
             assert lpt_retire_errno(out.clone(), mut disk) == std.os.EAGAIN
@@ -1005,15 +1005,15 @@ test "verifies output artifacts and retires state-abi under the pinned publish l
 
         // After release, both succeed and drop their locks via defer.
         assert verify_output_artifact(out.clone(), receipt.clone(), mut disk)
-        let re1 = blood.drive_core.link_acquire_publish_lock(out.clone())?
+        let re1 = bloody.drive_core.link_acquire_publish_lock(out.clone())?
         std.os.close(move re1)?
         retire_output_state_abi(out.clone(), mut disk)?
         assert !std.os.exists(abi.clone())?
-        let re2 = blood.drive_core.link_acquire_publish_lock(out.clone())?
+        let re2 = bloody.drive_core.link_acquire_publish_lock(out.clone())?
         std.os.close(move re2)?
 
-        let uid = blood.drive_core.host_geteuid()
-        let lock_dir = "$ok_base/blood-publish-${uid.to_u64()}"
+        let uid = bloody.drive_core.host_geteuid()
+        let lock_dir = "$ok_base/bdc-publish-${uid.to_u64()}"
         let leaf = ""
         {
             let ldir = std.os.DirFd.open_dir_nofollow(lock_dir.clone())?
@@ -1024,9 +1024,9 @@ test "verifies output artifacts and retires state-abi under the pinned publish l
         }
         assert leaf != ""
         let lock_file = "$lock_dir/$leaf"
-        blood.drive_core.link_unlink_publish_lock(out.clone())
+        bloody.drive_core.link_unlink_publish_lock(out.clone())
         assert !std.os.exists(lock_file.clone())?
-        blood.drive_core.link_unlink_publish_lock(out.clone())
+        bloody.drive_core.link_unlink_publish_lock(out.clone())
 
         // A symlinked lock leaf inside the uid lock dir is rejected with ELOOP; pinned unlink removes only the symlink.
         lpt_write(abi.clone(), "{\"stale\":true}\n")?
@@ -1037,7 +1037,7 @@ test "verifies output artifacts and retires state-abi under the pinned publish l
             assert !verify_output_artifact(out.clone(), receipt.clone(), mut disk)
             assert lpt_retire_errno(out.clone(), mut disk) == std.os.ELOOP
             assert std.os.exists(abi.clone())?
-            blood.drive_core.link_unlink_publish_lock(out.clone())
+            bloody.drive_core.link_unlink_publish_lock(out.clone())
             assert !std.os.exists(lock_file)?
             let buf = std.bytes.Bytes.new()
             std.os.read_file(sentinel, mut buf)?
@@ -1047,7 +1047,7 @@ test "verifies output artifacts and retires state-abi under the pinned publish l
         // A non-directory or symlinked per-uid lock dir fails closed with EACCES and never unlinks through a symlink.
         let blocked_base = "$dir/blocked"
         std.os.mkdir_all(blocked_base.clone())?
-        lpt_write("$blocked_base/blood-publish-${uid.to_u64()}", "not-a-dir")?
+        lpt_write("$blocked_base/bdc-publish-${uid.to_u64()}", "not-a-dir")?
         lpt_set_tmp_env(blocked_base.clone(), blocked_base.clone(), blocked_base)
         assert !verify_output_artifact(out.clone(), receipt.clone(), mut disk)
         assert lpt_retire_errno(out.clone(), mut disk) == std.os.EACCES
@@ -1060,12 +1060,12 @@ test "verifies output artifacts and retires state-abi under the pinned publish l
             std.os.mkdir_all(sym_target.clone())?
             let victim = "$sym_target/$leaf"
             lpt_write(victim.clone(), "stay")?
-            std.os.symlink(sym_target, "$sym_base/blood-publish-${uid.to_u64()}")?
+            std.os.symlink(sym_target, "$sym_base/bdc-publish-${uid.to_u64()}")?
             lpt_set_tmp_env(sym_base.clone(), sym_base.clone(), sym_base)
             assert !verify_output_artifact(out.clone(), receipt, mut disk)
             assert lpt_retire_errno(out.clone(), mut disk) == std.os.EACCES
             assert std.os.exists(abi)?
-            blood.drive_core.link_unlink_publish_lock(out)
+            bloody.drive_core.link_unlink_publish_lock(out)
             assert std.os.exists(victim)?
         }
     }
@@ -1076,19 +1076,19 @@ test "verifies output artifacts and retires state-abi under the pinned publish l
 /// `../lib/libLTO.dylib`: replacing either changes `input_digest`, as does adding or removing the
 /// library. A non-LTO shared library and a `gcc` build keep `/usr/bin/clang`.
 test "a macOS LTO dylib and cdylib proof follows cc_path and notices its sibling ld and libLTO.dylib" {
-    let mac = blood.drive_core.MACOS_ARM64
+    let mac = bloody.drive_core.MACOS_ARM64
     let custom = "/custom/llvm/bin/clang-21"
-    for kind in [blood.drive_core.LinkKind.Dylib, blood.drive_core.LinkKind.CDylib] {
+    for kind in [bloody.drive_core.LinkKind.Dylib, bloody.drive_core.LinkKind.CDylib] {
         let (thin_prog, thin_lto) = lp_apple_link_program(kind, mac, custom, ["-O3", "-flto=thin"])
-        assert thin_prog == custom && thin_lto is blood.drive_core.LtoMode.Thin
+        assert thin_prog == custom && thin_lto is bloody.drive_core.LtoMode.Thin
         let (full_prog, full_lto) = lp_apple_link_program(kind, mac, custom, ["-O3", "-flto=full"])
-        assert full_prog == custom && full_lto is blood.drive_core.LtoMode.Full
+        assert full_prog == custom && full_lto is bloody.drive_core.LtoMode.Full
         let (plain_prog, plain_lto) = lp_apple_link_program(kind, mac, custom, ["-O3"])
-        assert plain_prog == "/usr/bin/clang" && plain_lto is blood.drive_core.LtoMode.Off
+        assert plain_prog == "/usr/bin/clang" && plain_lto is bloody.drive_core.LtoMode.Off
         let (gcc_prog, gcc_lto) = lp_apple_link_program(kind, mac, "/custom/bin/gcc", ["-O3", "-flto=thin"])
-        assert gcc_prog == "/usr/bin/clang" && gcc_lto is blood.drive_core.LtoMode.Off
+        assert gcc_prog == "/usr/bin/clang" && gcc_lto is bloody.drive_core.LtoMode.Off
     }
-    let (exe_prog, _) = lp_apple_link_program(blood.drive_core.LinkKind.Executable, mac, custom, ["-O3", "-flto=thin"])
+    let (exe_prog, _) = lp_apple_link_program(bloody.drive_core.LinkKind.Executable, mac, custom, ["-O3", "-flto=thin"])
     assert exe_prog == custom
     if std.os.target_os() == 2u8 { return }
     provide { std.os.Libc } {
@@ -1099,8 +1099,8 @@ test "a macOS LTO dylib and cdylib proof follows cc_path and notices its sibling
         let cc_path = "$dir/llvm/bin/clang-21"
         lpt_write(cc_path, "#!/bin/sh\nexit 1\n")?
         let cc = CcIdentity { version: "clang-21", target: "arm64-apple-darwin", flags: ["-O3", "-flto=thin"] }
-        let disk = blood.drive_core.system_disk()
-        for kind in [blood.drive_core.LinkKind.Dylib, blood.drive_core.LinkKind.CDylib] {
+        let disk = bloody.drive_core.system_disk()
+        for kind in [bloody.drive_core.LinkKind.Dylib, bloody.drive_core.LinkKind.CDylib] {
             lpt_write("$dir/llvm/bin/ld", "ld-v1\n")?
             lpt_write("$dir/llvm/lib/libLTO.dylib", "lto-v1\n")?
             let .Some(p1) = prove_native_inputs(NativeLinkSpec {}, .Release, kind, "arm64-apple-darwin", "$dir/objs", cc_path.clone(), cc.clone(), mut disk) else {
@@ -1207,19 +1207,19 @@ test "darwin LTO library proof canonicalizes driver symlinks and fails closed on
         std.os.unlink(real_lib.clone())?
         assert std.r#test.try_make_file_link(real_lib.clone(), cellar_lib.clone())?
         let cc = CcIdentity { version: "clang-21", target: "arm64-apple-darwin", flags: ["-O3", "-flto=thin"] }
-        let disk = blood.drive_core.system_disk()
-        let .Some(p1) = prove_native_inputs(NativeLinkSpec {}, .Release, blood.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) else {
+        let disk = bloody.drive_core.system_disk()
+        let .Some(p1) = prove_native_inputs(NativeLinkSpec {}, .Release, bloody.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) else {
             assert false
             return
         }
         lpt_write(cellar_lib.clone(), "lto-cellar-v4 even longer\n")?
-        let .Some(p2) = prove_native_inputs(NativeLinkSpec {}, .Release, blood.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) else {
+        let .Some(p2) = prove_native_inputs(NativeLinkSpec {}, .Release, bloody.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) else {
             assert false
             return
         }
         assert !p1.input_digest.eq(p2.input_digest)
         lpt_write(decoy_lib.clone(), "decoy-v3 even much longer\n")?
-        let .Some(p3) = prove_native_inputs(NativeLinkSpec {}, .Release, blood.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) else {
+        let .Some(p3) = prove_native_inputs(NativeLinkSpec {}, .Release, bloody.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) else {
             assert false
             return
         }
@@ -1233,38 +1233,38 @@ test "darwin LTO library proof canonicalizes driver symlinks and fails closed on
         // 0-byte, dangling-symlink, looping-symlink, and directory `libLTO.dylib` all fail closed.
         lpt_write(real_lib.clone(), "")?
         assert lpt_darwin_lto_field(cache_dir.clone(), link_cc.clone())? is .None
-        assert prove_native_inputs(NativeLinkSpec {}, .Release, blood.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
+        assert prove_native_inputs(NativeLinkSpec {}, .Release, bloody.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
 
         std.os.unlink(real_lib.clone())?
         assert std.r#test.try_make_file_link(real_lib.clone(), "$dir/no-such-libLTO.dylib")?
         assert lpt_darwin_lto_field(cache_dir.clone(), link_cc.clone())? is .None
-        assert prove_native_inputs(NativeLinkSpec {}, .Release, blood.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
+        assert prove_native_inputs(NativeLinkSpec {}, .Release, bloody.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
 
         std.os.unlink(real_lib.clone())?
         let lib_loop = "$dir/prefix/lib/libLTO-loop.dylib"
         assert std.r#test.try_make_file_link(real_lib.clone(), lib_loop.clone())?
         assert std.r#test.try_make_file_link(lib_loop.clone(), real_lib.clone())?
         assert lpt_darwin_lto_field(cache_dir.clone(), link_cc.clone())? is .None
-        assert prove_native_inputs(NativeLinkSpec {}, .Release, blood.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
+        assert prove_native_inputs(NativeLinkSpec {}, .Release, bloody.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
         std.os.unlink(real_lib.clone())?
         std.os.unlink(lib_loop.clone())?
 
         std.os.mkdir_all(real_lib.clone())?
         assert lpt_darwin_lto_field(cache_dir.clone(), link_cc.clone())? is .None
-        assert prove_native_inputs(NativeLinkSpec {}, .Release, blood.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
+        assert prove_native_inputs(NativeLinkSpec {}, .Release, bloody.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
         std.os.remove_all(real_lib.clone())?
 
         // Permission-denied (`EACCES`) probe on `prefix/lib` fails closed (skip when running as
         // root or when a privileged runner ignores `0o000` directory permissions).
         let lib_dir = "$dir/prefix/lib"
-        if blood.drive_core.dir_cache_euid() != 0u32 {
+        if bloody.drive_core.dir_cache_euid() != 0u32 {
             lpt_write(real_lib.clone(), "lto-perm-v1\n")?
             if lpt_chmod_path(lib_dir.clone(), 0u32) {
                 defer { let _ = lpt_chmod_path(lib_dir.clone(), 493u32) }
                 let probe_st = std.sys.zero_stat()
                 if std.os.lstat_code(real_lib.clone(), mut probe_st) == std.os.EACCES {
                     assert lpt_darwin_lto_field(cache_dir.clone(), link_cc.clone())? is .None
-                    assert prove_native_inputs(NativeLinkSpec {}, .Release, blood.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
+                    assert prove_native_inputs(NativeLinkSpec {}, .Release, bloody.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
                 }
                 assert lpt_chmod_path(lib_dir.clone(), 493u32)
             }
@@ -1275,14 +1275,14 @@ test "darwin LTO library proof canonicalizes driver symlinks and fails closed on
         std.os.remove_all(lib_dir.clone())?
         lpt_write(lib_dir.clone(), "not-a-dir\n")?
         assert lpt_darwin_lto_field(cache_dir.clone(), link_cc.clone())? is .None
-        assert prove_native_inputs(NativeLinkSpec {}, .Release, blood.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
+        assert prove_native_inputs(NativeLinkSpec {}, .Release, bloody.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", link_cc.clone(), cc.clone(), mut disk) is .None
 
         // Dangling and looping driver symlinks fail closed; bare command names stay untouched.
         let dead_cc = "$dir/ext/bin/clang-dead"
         assert std.r#test.try_make_file_link(dead_cc.clone(), "$dir/no-such-prefix/bin/clang-21")?
         assert lpt_darwin_lto_field(cache_dir.clone(), dead_cc.clone())? is .None
         assert lpt_darwin_tools_field(cache_dir.clone(), dead_cc.clone(), "ld")? is .None
-        assert prove_native_inputs(NativeLinkSpec {}, .Release, blood.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", dead_cc.clone(), cc.clone(), mut disk) is .None
+        assert prove_native_inputs(NativeLinkSpec {}, .Release, bloody.drive_core.LinkKind.Dylib, "arm64-apple-darwin", "$dir/objs", dead_cc.clone(), cc.clone(), mut disk) is .None
 
         let loop_a = "$dir/ext/bin/clang-loop-a"
         let loop_b = "$dir/ext/bin/clang-loop-b"
@@ -1302,16 +1302,16 @@ test "native_obj_verified_with_hash returns b2.native.obj-bytes.v1 and lp_can_re
         defer { std.os.remove_all(dir) ?? () }
         std.os.mkdir_all("$dir/src")?
         std.os.mkdir_all("$dir/out")?
-        lpt_write("$dir/src/a.c", "int blood_lp_a(void) { return 11; }\n")?
-        lpt_write("$dir/src/b.c", "int blood_lp_a(void);\nint main(void) { return blood_lp_a() == 11 ? 0 : 1; }\n")?
+        lpt_write("$dir/src/a.c", "int bloody_lp_a(void) { return 11; }\n")?
+        lpt_write("$dir/src/b.c", "int bloody_lp_a(void);\nint main(void) { return bloody_lp_a() == 11 ? 0 : 1; }\n")?
 
-        let real_cc = blood.drive_core.cc_program()
+        let real_cc = bloody.drive_core.cc_program()
         let (wrap_cc, _) = emit_make_counting_clang(dir.clone(), real_cc)?
         let cc = probe_cc(wrap_cc.clone(), .Test)?
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let spec = NativeLinkSpec { c_sources: ["$dir/src/a.c", "$dir/src/b.c"] }
         let objs_dir = "$dir/objs"
-        let target = blood.drive_core.Target.parse_or_host(cc.target)?
+        let target = bloody.drive_core.Target.parse_or_host(cc.target)?
         let nplan = NativePlan.for_spec(spec.clone(), objs_dir.clone(), wrap_cc.clone(), cc.clone(), cc_compile_target_flag(cc.target), .Test)
         let r0 = emit_native_objs(nplan.clone(), mut disk)?
         assert r0.objects.len() == 2 && r0.spawned == 2
@@ -1324,7 +1324,7 @@ test "native_obj_verified_with_hash returns b2.native.obj-bytes.v1 and lp_can_re
             assert false
             return
         }
-        assert got_a.eq(blood.digest("b2.native.obj-bytes.v1", raw_a.view_of()))
+        assert got_a.eq(bloody.digest("b2.native.obj-bytes.v1", raw_a.view_of()))
         assert got_a.eq(proof.obj_digests[0].1)
 
         // Reuse hit: every job is recorded Valid and linking spawns 0 compiles.
@@ -1332,7 +1332,7 @@ test "native_obj_verified_with_hash returns b2.native.obj-bytes.v1 and lp_can_re
         assert lp_can_reuse_proof_jobs(proof.clone(), proof.spec_digest, nplan.clone(), target, .Test, .Executable, cc.clone(), mut disk, mut checked_hit)
         assert checked_hit[0] == .Valid && checked_hit[1] == .Valid
         let exe_ext = if std.os.target_os() == 2u8 { ".exe" } else { "" }
-        let lplan = blood.drive_core.LinkPlan {
+        let lplan = bloody.drive_core.LinkPlan {
             objects: [],
             out_path: "$dir/out/lp_reuse$exe_ext",
             kind: .Executable,
@@ -1361,7 +1361,7 @@ test "native_obj_verified_with_hash returns b2.native.obj-bytes.v1 and lp_can_re
             return
         }
         std.os.replace_file(proof2.jobs[0].obj.clone(), raw_b.view_of(), std.os.Durability.RenameOnly)?
-        let stale_spec_proof = NativeBuildProof { spec_digest: blood.zero_hash(), ..proof2.clone() }
+        let stale_spec_proof = NativeBuildProof { spec_digest: bloody.zero_hash(), ..proof2.clone() }
         let (ev_link, ev_spawns, _, _) = link_package_with_proof(lplan, spec, .Some(stale_spec_proof), objs_dir, wrap_cc, cc, mut disk)?
         assert ev_spawns == 1 && lpt_run_exit(ev_link.bin_path)? == 0
     }
@@ -1382,16 +1382,16 @@ test "link_package_with_proof reuses proof jobs on single-object tamper when inp
         lpt_write("$dir/src/a.c", "#include \"h0.h\"\n#include \"h1.h\"\nint lp_reuse_a(void) { return VAL_0 + VAL_1; }\n")?
         lpt_write("$dir/src/b.c", "#include \"h2.h\"\n#include \"h3.h\"\nint lp_reuse_a(void);\nint main(void) { return (lp_reuse_a() + VAL_2 + VAL_3) == 10 ? 0 : 1; }\n")?
 
-        let real_cc = blood.drive_core.cc_program()
+        let real_cc = bloody.drive_core.cc_program()
         let (wrap_cc, log_path) = emit_make_counting_clang(dir.clone(), real_cc)?
         let cc = probe_cc(wrap_cc.clone(), .Test)?
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let ar_bytes = lpt_valid_ar_for(cc.target, "dup-lib")
         std.os.replace_file("$dir/lib/libdup.a", ar_bytes.view_of(), std.os.Durability.RenameOnly)?
         let objs_dir = "$dir/objs"
-        let target = blood.drive_core.Target.parse_or_host(cc.target)?
+        let target = bloody.drive_core.Target.parse_or_host(cc.target)?
         let dup_lib_spec = NativeLinkSpec {
-            inputs: blood.drive_core.LinkInputs { libs: ["dup", "dup"], lib_dirs: ["$dir/lib"] },
+            inputs: bloody.drive_core.LinkInputs { libs: ["dup", "dup"], lib_dirs: ["$dir/lib"] },
         }
         assert prove_native_inputs(dup_lib_spec, .Test, .Executable, "", objs_dir.clone(), wrap_cc.clone(), cc.clone(), mut disk) is .Some(_)
         let spec = NativeLinkSpec {
@@ -1411,7 +1411,7 @@ test "link_package_with_proof reuses proof jobs on single-object tamper when inp
             return
         }
         // Wrong key, oversized receipt, and missing receipt all reject cleanly.
-        assert native_obj_verified_with_hash(mut disk, proof.jobs[0].obj.clone(), blood.zero_hash()) is .None
+        assert native_obj_verified_with_hash(mut disk, proof.jobs[0].obj.clone(), bloody.zero_hash()) is .None
         let rcpt_path = "${proof.jobs[1].obj}.rcpt"
         let big: Vec<u8> = Vec.filled(2048u64, 65u8)
         std.os.replace_file(rcpt_path.clone(), big.view_of(), std.os.Durability.RenameOnly)?
@@ -1425,7 +1425,7 @@ test "link_package_with_proof reuses proof jobs on single-object tamper when inp
         std.os.replace_file(proof.jobs[1].obj.clone(), raw_a.view_of(), std.os.Durability.RenameOnly)?
         lpt_write(log_path.clone(), "")?
         let exe_ext = if std.os.target_os() == 2u8 { ".exe" } else { "" }
-        let lplan = blood.drive_core.LinkPlan {
+        let lplan = bloody.drive_core.LinkPlan {
             objects: [],
             out_path: "$dir/out/reuse$exe_ext",
             kind: .Executable,
@@ -1439,13 +1439,13 @@ test "link_package_with_proof reuses proof jobs on single-object tamper when inp
 
         // Duplicate `native_objs` in `prove_native_inputs` matches cleanly and rejects symlinks.
         let dup_nobj = NativeLinkSpec {
-            inputs: blood.drive_core.LinkInputs { native_objs: [r0.objects[0].clone(), r0.objects[0].clone()] },
+            inputs: bloody.drive_core.LinkInputs { native_objs: [r0.objects[0].clone(), r0.objects[0].clone()] },
         }
         assert prove_native_inputs(dup_nobj, .Test, .Executable, "", objs_dir.clone(), wrap_cc.clone(), cc.clone(), mut disk) is .Some(_)
         if std.os.target_os() != 2u8 {
             let sym = "$dir/sym.o"
             assert std.r#test.try_make_file_link(sym.clone(), r0.objects[0].clone())?
-            let sym_spec = NativeLinkSpec { inputs: blood.drive_core.LinkInputs { native_objs: [sym] } }
+            let sym_spec = NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { native_objs: [sym] } }
             assert prove_native_inputs(sym_spec, .Test, .Executable, "", objs_dir, wrap_cc, cc, mut disk) is .None
         }
     }
@@ -1519,37 +1519,37 @@ test "lp_hash_darwin_tools credits DEVELOPER_DIR when driver sibling already has
         let old_dev = provide { std.sys.SystemEnv } { std.sys.Env.var("DEVELOPER_DIR") }
         defer {
             if old_dev is .Some(dv) {
-                blood.drive_core.host_setenv("DEVELOPER_DIR", dv)
+                bloody.drive_core.host_setenv("DEVELOPER_DIR", dv)
             } else {
                 native_test_unsetenv("DEVELOPER_DIR")
             }
         }
 
         // Xcode toolchain layout: driver's canonical sibling equals `concrete_cands[0]`.
-        blood.drive_core.host_setenv("DEVELOPER_DIR", xcode)
+        bloody.drive_core.host_setenv("DEVELOPER_DIR", xcode)
         let .Some(x_out) = lpt_darwin_tools_field(cache_dir, xcode_cc, "ld")? else { assert false; return }
         let x_tag = "darwin-ld:$xcode_ld:"
         let first = x_out.find(x_tag)?
         assert !x_out[(first + x_tag.len())..x_out.len()].contains(x_tag)
 
         // CLT layout via symlinked driver: canonical sibling equals `concrete_cands[2]`.
-        blood.drive_core.host_setenv("DEVELOPER_DIR", clt)
+        bloody.drive_core.host_setenv("DEVELOPER_DIR", clt)
         let .Some(c_out) = lpt_darwin_tools_field(cache_dir, clt_link, "ld")? else { assert false; return }
         assert c_out.contains("darwin-ld:$clt_ld:")
 
         // Absent sibling under DEVELOPER_DIR still fails closed even though it entered `seen`.
-        blood.drive_core.host_setenv("DEVELOPER_DIR", empty_dev)
+        bloody.drive_core.host_setenv("DEVELOPER_DIR", empty_dev)
         assert lpt_darwin_tools_field(cache_dir, "$empty_dev/usr/bin/clang", "ld")? is .None
 
         // Unrelated DEVELOPER_DIR still fails closed even when driver has a concrete sibling.
-        blood.drive_core.host_setenv("DEVELOPER_DIR", "$dir/bogus")
+        bloody.drive_core.host_setenv("DEVELOPER_DIR", "$dir/bogus")
         assert lpt_darwin_tools_field(cache_dir, clt_cc, "ld")? is .None
 
         // Sibling aliasing `/usr/bin/ld` shim is never credited as concrete.
         if std.sys.Fs.exists("/usr/bin/ld")? {
             lpt_write("$shim_dev/usr/bin/clang", "#!/bin/sh\nexit 1\n")?
             assert std.r#test.try_make_file_link("$shim_dev/usr/bin/ld", "/usr/bin/ld")?
-            blood.drive_core.host_setenv("DEVELOPER_DIR", shim_dev)
+            bloody.drive_core.host_setenv("DEVELOPER_DIR", shim_dev)
             assert lpt_darwin_tools_field(cache_dir, "$shim_dev/usr/bin/clang", "ld")? is .None
         }
     }
@@ -1648,30 +1648,30 @@ test "lp_file_digests_hold deduplicates repeated paths within and across chunks"
     provide { std.os.Libc } {
         let dir = lpt_scratch()?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
-        let disk = blood.drive_core.system_disk()
-        let empty_entries: Vec<(str, blood.Hash)> = []
+        let disk = bloody.drive_core.system_disk()
+        let empty_entries: Vec<(str, bloody.Hash)> = []
         assert lp_file_digests_hold(mut disk, empty_entries)
         let paths: Vec<str> = []
-        let digs: Vec<blood.Hash> = []
+        let digs: Vec<bloody.Hash> = []
         for i in 0u64..10u64 {
             let p = "$dir/f${i}.h"
             let body = "int x_${i} = ${i};\n"
             lpt_write(p.clone(), body.clone())?
             paths.push(p)
-            digs.push(blood.digest("b2.native.file.v1", std.bytes.of_str(body)))
+            digs.push(bloody.digest("b2.native.file.v1", std.bytes.of_str(body)))
         }
         // Same-chunk duplicates across TableIndex growth (10 distinct > initial cap 8) and par_map path,
         // plus cross-chunk reuse past LP_DIGEST_CHUNK (32).
-        let ok_entries: Vec<(str, blood.Hash)> = []
+        let ok_entries: Vec<(str, bloody.Hash)> = []
         for _ in 0u64..4u64 {
             for i in 0u64..10u64 { ok_entries.push((paths[i].clone(), digs[i])) }
         }
         assert lp_file_digests_hold(mut disk, ok_entries)
         // Same-chunk duplicate with mismatched digest must reject.
-        let bad_same: Vec<(str, blood.Hash)> = [(paths[0].clone(), digs[0]), (paths[0].clone(), digs[1])]
+        let bad_same: Vec<(str, bloody.Hash)> = [(paths[0].clone(), digs[0]), (paths[0].clone(), digs[1])]
         assert !lp_file_digests_hold(mut disk, bad_same)
         // Cross-chunk duplicate with mismatched digest must reject.
-        let bad_cross: Vec<(str, blood.Hash)> = []
+        let bad_cross: Vec<(str, bloody.Hash)> = []
         for _ in 0u64..34u64 { bad_cross.push((paths[0].clone(), digs[0])) }
         bad_cross.push((paths[0].clone(), digs[1]))
         assert !lp_file_digests_hold(mut disk, bad_cross)
@@ -1680,17 +1680,17 @@ test "lp_file_digests_hold deduplicates repeated paths within and across chunks"
     }
 }
 
-priv fn lpt_file_hex(bs: [u8]) -> str { blood.digest("b2.native.file.v1", bs).hex() }
+priv fn lpt_file_hex(bs: [u8]) -> str { bloody.digest("b2.native.file.v1", bs).hex() }
 
 priv fn lpt_expect_mem_head(
-    spec: NativeLinkSpec, purpose: blood.drive_core.EmitPurpose, kind: blood.drive_core.LinkKind,
+    spec: NativeLinkSpec, purpose: bloody.drive_core.EmitPurpose, kind: bloody.drive_core.LinkKind,
     target: str, cc_path: str, cc: CcIdentity,
 ) -> (std.bytes.Bytes, NativeLinkSpec) needs { std.os.Libc } {
     let raw_target = if target != "" { target.clone() } else { cc.target.clone() }
-    let parsed = blood.drive_core.Target.parse_or_host(raw_target) ?? cc_identity_target(cc)
+    let parsed = bloody.drive_core.Target.parse_or_host(raw_target) ?? cc_identity_target(cc)
     let eff_target = parsed.triple()
     let eff_spec = link_spec_for_identity(spec, kind, eff_target.clone(), cc.clone())
-    let eff_cc = blood.drive_core.cc_resolve_for_target(cc_path, parsed)
+    let eff_cc = bloody.drive_core.cc_resolve_for_target(cc_path, parsed)
     let m = std.bytes.Bytes.new()
     native_field(mut m, lp_spec_digest(spec, cc_path, "/objs").hex())
     native_field(mut m, cc.version)
@@ -1711,18 +1711,18 @@ priv fn lpt_expect_mem_head(
         }
     }
     for knob in NATIVE_LINK_KNOBS {
-        native_field(mut m, "$knob=${blood.drive_core.env_text(knob)}")
+        native_field(mut m, "$knob=${bloody.drive_core.env_text(knob)}")
     }
     native_field(mut m, "0") // jobs
     native_field(mut m, "0") // native_objs
     (m, eff_spec)
 }
 
-priv fn lpt_expect_mem_finish(mut m: std.bytes.Bytes, eff_spec: NativeLinkSpec) -> blood.Hash {
-    let plan_args = blood.drive_core.link_plan_args(eff_spec.inputs)
+priv fn lpt_expect_mem_finish(mut m: std.bytes.Bytes, eff_spec: NativeLinkSpec) -> bloody.Hash {
+    let plan_args = bloody.drive_core.link_plan_args(eff_spec.inputs)
     native_field(mut m, "${plan_args.len()}")
     for a in plan_args { native_field(mut m, "pa:$a") }
-    blood.digest(NATIVE_INPUTS_DOMAIN, m.view_of())
+    bloody.digest(NATIVE_INPUTS_DOMAIN, m.view_of())
 }
 
 test "lp_classify_ld_flag gates platforms, argument arity, and fails closed" {
@@ -1817,7 +1817,7 @@ test "lp_classify_ld_flag gates platforms, argument arity, and fails closed" {
 
 test "lp_preflight leaves android-arm64 unreceipted" {
     provide { std.os.Libc } {
-        let mem = blood.drive_core.mem_files()
+        let mem = bloody.drive_core.mem_files()
         let cc = CcIdentity { version: "clang-18", target: "aarch64-unknown-linux-android28", flags: ["-O2"] }
         assert prove_native_inputs(NativeLinkSpec {}, .Release, .CDylib, "android-arm64", "/db/k2-objects", "clang", cc, mut mem) is Option.None
     }
@@ -1826,24 +1826,24 @@ test "lp_preflight leaves android-arm64 unreceipted" {
 test "prove_native_inputs preserves exact b2.native.inputs.v2 digest across ld_flags" {
     provide { std.os.Libc } {
         // Apple: all `-L`/`-F`/`-l`/`-framework`/`-weak_framework`/`-isysroot`/`-syslibroot`/pure/positional shapes + `-L` dedup.
-        let mac_mem = blood.drive_core.mem_files()
+        let mac_mem = bloody.drive_core.mem_files()
         let pos_bytes = lpt_macho64_obj(.None, b"pos")
         let a_bytes = std.bytes.of_str("--- !tapi-tbd\na\n")
         let b_bytes = std.bytes.of_str("--- !tapi-tbd\nb\n")
         let fw_bytes = std.bytes.of_str("--- !tapi-tbd\nfw\n")
         let wfw_bytes = std.bytes.of_str("--- !tapi-tbd\nwfw\n")
-        blood.drive_core.disk_replace(mut mac_mem, "/obj/pos.o", pos_bytes.clone())?
-        blood.drive_core.disk_replace(mut mac_mem, "/d1/liba.tbd", a_bytes.clone())?
-        blood.drive_core.disk_replace(mut mac_mem, "/d2/libb.tbd", b_bytes.clone())?
-        blood.drive_core.disk_replace(mut mac_mem, "/f1/Fw.framework/Fw.tbd", fw_bytes.clone())?
-        blood.drive_core.disk_replace(mut mac_mem, "/f2/Wfw.framework/Wfw.tbd", wfw_bytes.clone())?
+        bloody.drive_core.disk_replace(mut mac_mem, "/obj/pos.o", pos_bytes.clone())?
+        bloody.drive_core.disk_replace(mut mac_mem, "/d1/liba.tbd", a_bytes.clone())?
+        bloody.drive_core.disk_replace(mut mac_mem, "/d2/libb.tbd", b_bytes.clone())?
+        bloody.drive_core.disk_replace(mut mac_mem, "/f1/Fw.framework/Fw.tbd", fw_bytes.clone())?
+        bloody.drive_core.disk_replace(mut mac_mem, "/f2/Wfw.framework/Wfw.tbd", wfw_bytes.clone())?
         let cc_mac = CcIdentity { version: "clang-21", target: "arm64-apple-darwin", flags: ["-O0"] }
         let mac_flags: Vec<str> = [
             "-L", "/d1", "-L/d2", "-L", "/d1", "-F", "/f1", "-F/f2", "-l", "a", "-lb",
             "-framework", "Fw", "-weak_framework", "Wfw", "-isysroot", "/sdk", "-isysroot/sdk2",
             "-syslibroot", "/sr", "-pthread", "/obj/pos.o",
         ]
-        let mac_spec = NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: mac_flags } }
+        let mac_spec = NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: mac_flags } }
         let (exp_mac, eff_mac) = lpt_expect_mem_head(mac_spec.clone(), .Test, .Executable, "", "clang", cc_mac.clone())
         let .Some(got_mac) = prove_native_inputs(mac_spec, .Test, .Executable, "", "/objs", "clang", cc_mac.clone(), mut mac_mem) else {
             assert false
@@ -1872,9 +1872,9 @@ test "prove_native_inputs preserves exact b2.native.inputs.v2 digest across ld_f
         assert got_mac.input_digest.eq(lpt_expect_mem_finish(mut exp_mac, eff_mac))
 
         // Wasm: `-z stack-size=<n>` + Wasm-only pure flags.
-        let wasm_mem = blood.drive_core.mem_files()
+        let wasm_mem = bloody.drive_core.mem_files()
         let cc_wasm = CcIdentity { version: "clang-21", target: "wasm32-unknown-unknown", flags: ["-O0"] }
-        let wasm_spec = NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-z", "stack-size=65536", "--export=run", "--no-entry"] } }
+        let wasm_spec = NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-z", "stack-size=65536", "--export=run", "--no-entry"] } }
         let (exp_wasm, eff_wasm) = lpt_expect_mem_head(wasm_spec.clone(), .Test, .Executable, "", "clang", cc_wasm.clone())
         let .Some(got_wasm) = prove_native_inputs(wasm_spec, .Test, .Executable, "", "/objs", "clang", cc_wasm.clone(), mut wasm_mem) else {
             assert false
@@ -1886,14 +1886,14 @@ test "prove_native_inputs preserves exact b2.native.inputs.v2 digest across ld_f
         // Windows: `/LIBPATH:` + `-libpath:` + `-l` + implicit CRT negative probes (with `LIB` unset).
         let old_lib = provide { std.sys.SystemEnv } { std.sys.Env.var("LIB") }
         defer {
-            if old_lib is .Some(lv) { blood.drive_core.host_setenv("LIB", lv) } else { native_test_unsetenv("LIB") }
+            if old_lib is .Some(lv) { bloody.drive_core.host_setenv("LIB", lv) } else { native_test_unsetenv("LIB") }
         }
         native_test_unsetenv("LIB")
-        let win_mem = blood.drive_core.mem_files()
+        let win_mem = bloody.drive_core.mem_files()
         let w_bytes = lpt_valid_ar_for("x86_64-pc-windows-msvc", "w-v1")
-        blood.drive_core.disk_replace(mut win_mem, "/w2/w.lib", w_bytes.clone())?
+        bloody.drive_core.disk_replace(mut win_mem, "/w2/w.lib", w_bytes.clone())?
         let cc_win = CcIdentity { version: "clang-21", target: "x86_64-pc-windows-msvc", flags: ["-O0"] }
-        let win_spec = NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["/LIBPATH:/w1", "-libpath:/w2", "-l", "w"] } }
+        let win_spec = NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["/LIBPATH:/w1", "-libpath:/w2", "-l", "w"] } }
         let (exp_win, eff_win) = lpt_expect_mem_head(win_spec.clone(), .Test, .Executable, "", "clang.exe", cc_win.clone())
         let .Some(got_win) = prove_native_inputs(win_spec, .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) else {
             assert false
@@ -1903,7 +1903,7 @@ test "prove_native_inputs preserves exact b2.native.inputs.v2 digest across ld_f
         native_field(mut exp_win, "chain:ldl:w")
         native_field(mut exp_win, "miss:./w.lib")
         native_field(mut exp_win, "miss:/w1/w.lib")
-        native_field(mut exp_win, "hit:ldl:w:/w2/w.lib:${blood.digest("b2.native.file.v1", w_bytes.view_of()).hex()}")
+        native_field(mut exp_win, "hit:ldl:w:/w2/w.lib:${bloody.digest("b2.native.file.v1", w_bytes.view_of()).hex()}")
         for stem in WINDOWS_IMPLICIT_CRT_STEMS {
             for ud in [".", "/w1", "/w2"] {
                 native_field(mut exp_win, "wincrt-miss:$ud/$stem.lib")
@@ -1912,27 +1912,27 @@ test "prove_native_inputs preserves exact b2.native.inputs.v2 digest across ld_f
         assert got_win.input_digest.eq(lpt_expect_mem_finish(mut exp_win, eff_win))
 
         // Cross-platform gating and missing-arg fail-closed through `prove_native_inputs`.
-        let elf_mem = blood.drive_core.mem_files()
+        let elf_mem = bloody.drive_core.mem_files()
         let cc_elf = CcIdentity { version: "clang-21", target: "x86_64-unknown-linux-gnu", flags: ["-O0"] }
-        assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-framework", "Metal"] } }, .Test, .Executable, "", "/objs", "clang", cc_elf.clone(), mut elf_mem) is .None
-        assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-z", "stack-size=65536"] } }, .Test, .Executable, "", "/objs", "clang", cc_elf, mut elf_mem) is .None
-        assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-libpath:"] } }, .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) is .None
-        assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["/LIBPATH:"] } }, .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) is .None
-        assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["-z", "relro"] } }, .Test, .Executable, "", "/objs", "clang", cc_wasm, mut wasm_mem) is .None
+        assert prove_native_inputs(NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-framework", "Metal"] } }, .Test, .Executable, "", "/objs", "clang", cc_elf.clone(), mut elf_mem) is .None
+        assert prove_native_inputs(NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-z", "stack-size=65536"] } }, .Test, .Executable, "", "/objs", "clang", cc_elf, mut elf_mem) is .None
+        assert prove_native_inputs(NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-libpath:"] } }, .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) is .None
+        assert prove_native_inputs(NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["/LIBPATH:"] } }, .Test, .Executable, "", "/objs", "clang.exe", cc_win.clone(), mut win_mem) is .None
+        assert prove_native_inputs(NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["-z", "relro"] } }, .Test, .Executable, "", "/objs", "clang", cc_wasm, mut wasm_mem) is .None
         for bad in ["-L", "-F", "-l", "-isysroot", "-syslibroot", "-framework", "-weak_framework"] {
-            assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: [bad.clone()] } }, .Test, .Executable, "", "/objs", "clang", cc_mac, mut mac_mem) is .None
+            assert prove_native_inputs(NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: [bad.clone()] } }, .Test, .Executable, "", "/objs", "clang", cc_mac, mut mac_mem) is .None
         }
     }
 }
 
 test "lp_plan_output_companions aligns Managed and External Windows PDB gating across Live and Staged scopes" {
     provide { std.os.Libc } {
-        let keep_names: [str; 1] = ["BLOOD_KEEP_SYMS"]
+        let keep_names: [str; 1] = ["BDC_KEEP_SYMS"]
         let keep_saved: Vec<Option<str>> = [provide { std.sys.SystemEnv } { std.sys.Env.var(n) } for n in keep_names]
         defer {
             for i in 0u64..1u64 {
                 if keep_saved[i] is .Some(v) {
-                    blood.drive_core.host_setenv(keep_names[i], v)
+                    bloody.drive_core.host_setenv(keep_names[i], v)
                 } else {
                     native_test_unsetenv(keep_names[i])
                 }
@@ -1940,21 +1940,21 @@ test "lp_plan_output_companions aligns Managed and External Windows PDB gating a
         }
         for n in keep_names { native_test_unsetenv(n) }
 
-        let disk = blood.drive_core.mem_files()
+        let disk = bloody.drive_core.mem_files()
         let out_exe = "/out/app.exe"
         let out_pdb = "/out/app.pdb"
         let st_exe = "/stage/app.exe"
-        blood.drive_core.disk_replace(mut disk, out_exe, std.bytes.of_str("PE"))?
-        blood.drive_core.disk_replace(mut disk, out_pdb, std.bytes.of_str("PDB"))?
-        blood.drive_core.disk_replace(mut disk, "/stage/app.pdb", std.bytes.of_str("PDB"))?
+        bloody.drive_core.disk_replace(mut disk, out_exe, std.bytes.of_str("PE"))?
+        bloody.drive_core.disk_replace(mut disk, out_pdb, std.bytes.of_str("PDB"))?
+        bloody.drive_core.disk_replace(mut disk, "/stage/app.pdb", std.bytes.of_str("PDB"))?
 
-        let plan = blood.drive_core.LinkPlan {
+        let plan = bloody.drive_core.LinkPlan {
             objects: [],
             out_path: "/out/app.exe",
-            purpose: blood.drive_core.EmitPurpose.Release,
-            target: blood.drive_core.WINDOWS_X64,
+            purpose: bloody.drive_core.EmitPurpose.Release,
+            target: bloody.drive_core.WINDOWS_X64,
             keep_syms: false,
-            kind: blood.drive_core.LinkKind.Executable,
+            kind: bloody.drive_core.LinkKind.Executable,
         }
 
         // Managed + !keep_syms: Live fails closed on unexpected sibling `.pdb` (matching
@@ -1969,7 +1969,7 @@ test "lp_plan_output_companions aligns Managed and External Windows PDB gating a
         let a_st_m: Vec<str> = []
         let p_st_m = lp_plan_output_companions(plan, plan.knobs, st_exe, .Managed, .Staged, mut c_st_m, mut a_st_m, mut disk)
         assert p_st_m.ok && c_st_m.len() == 0 && a_st_m.contains(out_pdb)
-        assert p_st_m.sidecars.pdb is .Some(blood.drive_core.StagedSidecar { present: .Some(false), .. })
+        assert p_st_m.sidecars.pdb is .Some(bloody.drive_core.StagedSidecar { present: .Some(false), .. })
 
         // External (`/PDB:` supplied by caller): neither Live nor Staged claims, rejects, or retires `app.pdb`.
         let c_live_e: Vec<OutputFileStamp> = []
@@ -1983,12 +1983,12 @@ test "lp_plan_output_companions aligns Managed and External Windows PDB gating a
         assert p_st_e.ok && c_st_e.len() == 0 && !a_st_e.contains(out_pdb) && p_st_e.sidecars.pdb is .None
 
         // Managed + keep_syms: stamps staged `.pdb` into `companions` with `present: true`.
-        let dbg_plan = blood.drive_core.LinkPlan { keep_syms: true, ..plan }
+        let dbg_plan = bloody.drive_core.LinkPlan { keep_syms: true, ..plan }
         let c_st_k: Vec<OutputFileStamp> = []
         let a_st_k: Vec<str> = []
         let p_st_k = lp_plan_output_companions(dbg_plan, dbg_plan.knobs, st_exe, .Managed, .Staged, mut c_st_k, mut a_st_k, mut disk)
         assert p_st_k.ok && c_st_k.len() == 1 && c_st_k[0].path == out_pdb && !a_st_k.contains(out_pdb)
-        assert p_st_k.sidecars.pdb is .Some(blood.drive_core.StagedSidecar { present: .Some(true), .. })
+        assert p_st_k.sidecars.pdb is .Some(bloody.drive_core.StagedSidecar { present: .Some(true), .. })
 
         // External + keep_syms: still skips sibling `app.pdb`.
         let c_st_ek: Vec<OutputFileStamp> = []
@@ -2009,7 +2009,7 @@ test "emit_stream_output_fd hashes empty and multi-chunk files and fails closed 
         defer { std.os.close_quiet(move efd) }
         let eplain = std.hash.Blake3.new()
         let egot = emit_stream_output_fd(efd.raw, elen, |bytes: [u8]| { eplain.update(bytes) })
-        assert egot == .Some(blood.digest(OUTPUT_FILE_DOMAIN, []))
+        assert egot == .Some(bloody.digest(OUTPUT_FILE_DOMAIN, []))
         assert eplain.finish() == std.hash.blake3([])
 
         let total: u64 = OUTPUT_READ_CHUNK + 137u64
@@ -2021,7 +2021,7 @@ test "emit_stream_output_fd hashes empty and multi-chunk files and fails closed 
         defer { std.os.close_quiet(move bfd) }
         let bplain = std.hash.Blake3.new()
         let bgot = emit_stream_output_fd(bfd.raw, blen, |bytes: [u8]| { bplain.update(bytes) })
-        assert bgot == .Some(blood.digest(OUTPUT_FILE_DOMAIN, data.view_of()))
+        assert bgot == .Some(bloody.digest(OUTPUT_FILE_DOMAIN, data.view_of()))
         assert bplain.finish() == std.hash.blake3(data.view_of())
         // EOF probe rejects trailing byte (`len < actual`); truncation check rejects short read (`len > actual`).
         assert emit_stream_output_fd(bfd.raw, blen - 1u64, |_| ()) is .None
@@ -2031,31 +2031,31 @@ test "emit_stream_output_fd hashes empty and multi-chunk files and fails closed 
 
 test "lp_plan_output_companions Staged ok:false continues populating sidecars" {
     provide { std.os.Libc } {
-        let prev_keep = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_KEEP_SYMS") }
+        let prev_keep = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_KEEP_SYMS") }
         defer {
-            if prev_keep is .Some(v) { blood.drive_core.host_setenv("BLOOD_KEEP_SYMS", v) } else { native_test_unsetenv("BLOOD_KEEP_SYMS") }
+            if prev_keep is .Some(v) { bloody.drive_core.host_setenv("BDC_KEEP_SYMS", v) } else { native_test_unsetenv("BDC_KEEP_SYMS") }
         }
-        native_test_unsetenv("BLOOD_KEEP_SYMS")
+        native_test_unsetenv("BDC_KEEP_SYMS")
 
-        let disk = blood.drive_core.mem_files()
+        let disk = bloody.drive_core.mem_files()
         let out_dll = "/out/app.dll"
         let out_pdb = "/out/app.pdb"
         let st_dll = "/stage/app.dll"
-        blood.drive_core.disk_replace(mut disk, out_dll, std.bytes.of_str("PE"))?
-        blood.drive_core.disk_replace(mut disk, "/out/app.lib", std.bytes.of_str("LIB"))?
-        blood.drive_core.disk_replace(mut disk, out_pdb, std.bytes.of_str("PDB"))?
-        blood.drive_core.disk_replace(mut disk, st_dll, std.bytes.of_str("PE"))?
-        blood.drive_core.disk_replace(mut disk, "/stage/app.lib", std.bytes.of_str("LIB"))?
-        blood.drive_core.disk_replace(mut disk, "/stage/app.pdb", std.bytes.of_str("PDB"))?
+        bloody.drive_core.disk_replace(mut disk, out_dll, std.bytes.of_str("PE"))?
+        bloody.drive_core.disk_replace(mut disk, "/out/app.lib", std.bytes.of_str("LIB"))?
+        bloody.drive_core.disk_replace(mut disk, out_pdb, std.bytes.of_str("PDB"))?
+        bloody.drive_core.disk_replace(mut disk, st_dll, std.bytes.of_str("PE"))?
+        bloody.drive_core.disk_replace(mut disk, "/stage/app.lib", std.bytes.of_str("LIB"))?
+        bloody.drive_core.disk_replace(mut disk, "/stage/app.pdb", std.bytes.of_str("PDB"))?
 
         let abi = compiler.StateAbiHash { a: 1u64, b: 2u64, c: 3u64, d: 4u64 }
-        let plan = blood.drive_core.LinkPlan {
+        let plan = bloody.drive_core.LinkPlan {
             objects: [],
             out_path: "/out/app.dll",
-            purpose: blood.drive_core.EmitPurpose.Release,
-            target: blood.drive_core.WINDOWS_X64,
+            purpose: bloody.drive_core.EmitPurpose.Release,
+            target: bloody.drive_core.WINDOWS_X64,
             keep_syms: true,
-            kind: blood.drive_core.LinkKind.CDylib,
+            kind: bloody.drive_core.LinkKind.CDylib,
             state_abi: .Some(abi),
         }
 
@@ -2070,15 +2070,15 @@ test "lp_plan_output_companions Staged ok:false continues populating sidecars" {
         let a_st: Vec<str> = []
         let p_st = lp_plan_output_companions(plan, plan.knobs, st_dll, .Managed, .Staged, mut c_st, mut a_st, mut disk)
         assert !p_st.ok && p_st.sidecars.state_stage == .Some("/stage/app.dll.state-abi.json")
-        assert p_st.sidecars.implib is .Some(blood.drive_core.StagedSidecar { present: .Some(true), .. })
-        assert p_st.sidecars.pdb is .Some(blood.drive_core.StagedSidecar { present: .Some(true), .. })
+        assert p_st.sidecars.implib is .Some(bloody.drive_core.StagedSidecar { present: .Some(true), .. })
+        assert p_st.sidecars.pdb is .Some(bloody.drive_core.StagedSidecar { present: .Some(true), .. })
         assert c_st.len() == 2
 
         // Valid `.state-abi.json` + invalid 0-byte `.lib`: Staged keeps `ok: false` and still populates `.pdb`.
-        blood.drive_core.disk_replace(mut disk, "/out/app.dll.state-abi.json", std.bytes.of_str("{}"))?
-        blood.drive_core.disk_replace(mut disk, "/out/app.lib", [])?
-        blood.drive_core.disk_replace(mut disk, "/stage/app.dll.state-abi.json", std.bytes.of_str("{}"))?
-        blood.drive_core.disk_replace(mut disk, "/stage/app.lib", [])?
+        bloody.drive_core.disk_replace(mut disk, "/out/app.dll.state-abi.json", std.bytes.of_str("{}"))?
+        bloody.drive_core.disk_replace(mut disk, "/out/app.lib", [])?
+        bloody.drive_core.disk_replace(mut disk, "/stage/app.dll.state-abi.json", std.bytes.of_str("{}"))?
+        bloody.drive_core.disk_replace(mut disk, "/stage/app.lib", [])?
 
         let c_live2: Vec<OutputFileStamp> = []
         let a_live2: Vec<str> = []
@@ -2088,16 +2088,16 @@ test "lp_plan_output_companions Staged ok:false continues populating sidecars" {
         let c_st2: Vec<OutputFileStamp> = []
         let a_st2: Vec<str> = []
         let p_st2 = lp_plan_output_companions(plan, plan.knobs, st_dll, .Managed, .Staged, mut c_st2, mut a_st2, mut disk)
-        assert !p_st2.ok && p_st2.sidecars.implib is .Some(blood.drive_core.StagedSidecar { present: .Some(false), .. })
-        assert p_st2.sidecars.pdb is .Some(blood.drive_core.StagedSidecar { present: .Some(true), .. })
+        assert !p_st2.ok && p_st2.sidecars.implib is .Some(bloody.drive_core.StagedSidecar { present: .Some(false), .. })
+        assert p_st2.sidecars.pdb is .Some(bloody.drive_core.StagedSidecar { present: .Some(true), .. })
         assert c_st2.len() == 2
 
-        let nok_plan = blood.drive_core.LinkPlan { keep_syms: false, ..plan }
+        let nok_plan = bloody.drive_core.LinkPlan { keep_syms: false, ..plan }
         let c_st3: Vec<OutputFileStamp> = []
         let a_st3: Vec<str> = []
         let p_st3 = lp_plan_output_companions(nok_plan, nok_plan.knobs, st_dll, .Managed, .Staged, mut c_st3, mut a_st3, mut disk)
-        assert !p_st3.ok && p_st3.sidecars.implib is .Some(blood.drive_core.StagedSidecar { present: .Some(false), .. })
-        assert p_st3.sidecars.pdb is .Some(blood.drive_core.StagedSidecar { present: .Some(false), .. })
+        assert !p_st3.ok && p_st3.sidecars.implib is .Some(bloody.drive_core.StagedSidecar { present: .Some(false), .. })
+        assert p_st3.sidecars.pdb is .Some(bloody.drive_core.StagedSidecar { present: .Some(false), .. })
         assert a_st3.contains(out_pdb)
     }
 }
@@ -2105,11 +2105,11 @@ test "lp_plan_output_companions Staged ok:false continues populating sidecars" {
 test "link_package_with_proof wires win_ld_flags_has_pdb to External Windows PDB mode" {
     if std.os.target_os() >= 2u8 { return }
     provide { std.os.Libc, std.sys.SystemEnv, std.sys.SystemProcess } {
-        let prev_keep = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_KEEP_SYMS") }
+        let prev_keep = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_KEEP_SYMS") }
         defer {
-            if prev_keep is .Some(v) { blood.drive_core.host_setenv("BLOOD_KEEP_SYMS", v) } else { native_test_unsetenv("BLOOD_KEEP_SYMS") }
+            if prev_keep is .Some(v) { bloody.drive_core.host_setenv("BDC_KEEP_SYMS", v) } else { native_test_unsetenv("BDC_KEEP_SYMS") }
         }
-        native_test_unsetenv("BLOOD_KEEP_SYMS")
+        native_test_unsetenv("BDC_KEEP_SYMS")
 
         let dir = lpt_scratch()?
         defer { std.os.remove_all(dir) ?? () }
@@ -2122,18 +2122,18 @@ test "link_package_with_proof wires win_ld_flags_has_pdb to External Windows PDB
         let out_pdb = "$dir/out/app.pdb"
         lpt_write(out_pdb.clone(), "EXISTING")?
         let cc_win = CcIdentity { version: "fake-win", target: "x86_64-pc-windows-msvc", flags: [] }
-        let plan = blood.drive_core.LinkPlan {
+        let plan = bloody.drive_core.LinkPlan {
             objects: [],
             out_path: out_exe,
-            purpose: blood.drive_core.EmitPurpose.Release,
-            target: blood.drive_core.WINDOWS_X64,
+            purpose: bloody.drive_core.EmitPurpose.Release,
+            target: bloody.drive_core.WINDOWS_X64,
             keep_syms: false,
-            kind: blood.drive_core.LinkKind.Executable,
+            kind: bloody.drive_core.LinkKind.Executable,
         }
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
 
         // Explicit `/PDB:` -> `.External`: pre-existing sibling `app.pdb` is preserved and omitted from `absent`.
-        let ext_spec = NativeLinkSpec { inputs: blood.drive_core.LinkInputs { ld_flags: ["/PDB:custom.pdb"] } }
+        let ext_spec = NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { ld_flags: ["/PDB:custom.pdb"] } }
         let (_, _, ext_rec_opt, _) = link_package_with_proof(plan.clone(), ext_spec, .None, "$dir/objs", fake_ld.clone(), cc_win.clone(), mut disk)?
         let .Some(ext_rec) = ext_rec_opt else { assert false; return }
         assert !ext_rec.absent.contains(out_pdb)
@@ -2151,18 +2151,18 @@ test "lp_spec_digest and prove_native_inputs ignore objs_dir when c_sources is e
     provide { std.os.Libc } {
         let cc = CcIdentity { version: "clang-21", target: "wasm32-unknown-unknown", flags: ["-O0"] }
         let empty = NativeLinkSpec {
-            inputs: blood.drive_core.LinkInputs {
+            inputs: bloody.drive_core.LinkInputs {
                 native_objs: ["/out/a.o"],
                 ld_flags: ["-z", "stack-size=65536", "--no-entry"],
             },
-            units: [blood.drive_core.NativeUnitGroup { pkg: "p", sources: [], include_dirs: [], c_flags: [], name: "u", root: "/r", is_external: false }],
+            units: [bloody.drive_core.NativeUnitGroup { pkg: "p", sources: [], include_dirs: [], c_flags: [], name: "u", root: "/r", is_external: false }],
         }
         assert lp_spec_digest(empty.clone(), "clang", "/db-a/k2-objects").eq(lp_spec_digest(empty.clone(), "clang", "/db-b/k2-objects"))
         assert !lp_spec_digest(empty.clone(), "clang", "/db-a/k2-objects").eq(lp_spec_digest(empty.clone(), "clang-21", "/db-a/k2-objects"))
 
-        let mem = blood.drive_core.mem_files()
+        let mem = bloody.drive_core.mem_files()
         let pure_spec = NativeLinkSpec {
-            inputs: blood.drive_core.LinkInputs { ld_flags: ["-z", "stack-size=65536", "--no-entry"] },
+            inputs: bloody.drive_core.LinkInputs { ld_flags: ["-z", "stack-size=65536", "--no-entry"] },
         }
         let .Some(pa) = prove_native_inputs(pure_spec.clone(), .Release, .CDylib, "", "/db-a/k2-objects", "clang", cc.clone(), mut mem) else {
             assert false
@@ -2398,9 +2398,9 @@ priv fn lpt_test_save_env(names: Vec<str>) -> Vec<Option<str>> needs { std.os.Li
 priv fn lpt_test_restore_env(names: Vec<str>, saved: Vec<Option<str>>) needs { std.os.Libc } {
     for i in 0..names.len() {
         if saved[i] is .Some(v) {
-            blood.drive_core.host_setenv(names[i], v)
+            bloody.drive_core.host_setenv(names[i], v)
         } else {
-            blood.drive_core.host_unsetenv(names[i])
+            bloody.drive_core.host_unsetenv(names[i])
         }
     }
 }
@@ -2409,29 +2409,29 @@ test "prove_native_inputs folds mold on Linux Dev and Test, keeps Release invari
     provide { std.os.Libc } {
         if !std.os.linux() { return }
         let names: Vec<str> = [
-            "PATH", "HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "BLOOD_CC", "BLOOD_LD",
-            "BLOOD_USE_MOLD", "BLOOD_DIRECT_LD", "BLOOD_VERIFY", "BLOOD_RT_NOCACHE",
-            "BLOOD_NO_LTO", "BLOOD_NO_LLD", "BLOOD_EMIT_RELOCS", "LIBRARY_PATH", "LIB",
+            "PATH", "HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "BDC_CC", "BDC_LD",
+            "BDC_USE_MOLD", "BDC_DIRECT_LD", "BDC_VERIFY", "BDC_RT_NOCACHE",
+            "BDC_NO_LTO", "BDC_NO_LLD", "BDC_EMIT_RELOCS", "LIBRARY_PATH", "LIB",
         ]
         let saved = lpt_test_save_env(names.clone())
         defer { lpt_test_restore_env(names, saved) }
         for k in [
-            "XDG_CACHE_HOME", "XDG_STATE_HOME", "BLOOD_CC", "BLOOD_LD", "BLOOD_USE_MOLD",
-            "BLOOD_DIRECT_LD", "BLOOD_VERIFY", "BLOOD_RT_NOCACHE", "BLOOD_NO_LTO",
-            "BLOOD_NO_LLD", "BLOOD_EMIT_RELOCS", "LIBRARY_PATH", "LIB",
+            "XDG_CACHE_HOME", "XDG_STATE_HOME", "BDC_CC", "BDC_LD", "BDC_USE_MOLD",
+            "BDC_DIRECT_LD", "BDC_VERIFY", "BDC_RT_NOCACHE", "BDC_NO_LTO",
+            "BDC_NO_LLD", "BDC_EMIT_RELOCS", "LIBRARY_PATH", "LIB",
         ] {
-            blood.drive_core.host_unsetenv(k)
+            bloody.drive_core.host_unsetenv(k)
         }
-        blood.drive_core.host_setenv("BLOOD_USE_MOLD", "1")
+        bloody.drive_core.host_setenv("BDC_USE_MOLD", "1")
         let dir = lpt_scratch()?
         defer { std.os.remove_all(dir) ?? () }
         let bin = "$dir/bin"
         let home = "$dir/home"
         std.os.mkdir_all(bin.clone())?
         std.os.mkdir_all(home.clone())?
-        blood.drive_core.host_setenv("PATH", bin.clone())
-        blood.drive_core.host_setenv("HOME", home)
-        blood.drive_core.host_setenv("BLOOD_VERIFY", "1")
+        bloody.drive_core.host_setenv("PATH", bin.clone())
+        bloody.drive_core.host_setenv("HOME", home)
+        bloody.drive_core.host_setenv("BDC_VERIFY", "1")
 
         let clang = "$bin/clang"
         lpt_write(clang.clone(), "#!/bin/sh\n# fake clang\n")?
@@ -2442,12 +2442,12 @@ test "prove_native_inputs folds mold on Linux Dev and Test, keeps Release invari
             lpt_chmod("$bin/$name", 493u32)?
         }
         let mold = "$bin/mold"
-        let host = blood.drive_core.physical_host_target()
+        let host = bloody.drive_core.physical_host_target()
         let host_triple = host.triple()
         let cc = CcIdentity { version: "fake-clang", target: host_triple.clone(), flags: [] }
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
 
-        // Dev: absent, v1, v2 (different bytes), empty fail-closed, BLOOD_USE_MOLD=0 bypass.
+        // Dev: absent, v1, v2 (different bytes), empty fail-closed, BDC_USE_MOLD=0 bypass.
         let .Some(d_none) = prove_native_inputs(NativeLinkSpec {}, .Dev, .Executable, host_triple.clone(), "$dir/objs", clang.clone(), cc.clone(), mut disk) else {
             assert false
             return
@@ -2469,11 +2469,11 @@ test "prove_native_inputs folds mold on Linux Dev and Test, keeps Release invari
         lpt_write(mold.clone(), "")?
         lpt_chmod(mold.clone(), 493u32)?
         assert prove_native_inputs(NativeLinkSpec {}, .Dev, .Executable, host_triple.clone(), "$dir/objs", clang.clone(), cc.clone(), mut disk) is Option.None
-        blood.drive_core.host_setenv("BLOOD_USE_MOLD", "0")
+        bloody.drive_core.host_setenv("BDC_USE_MOLD", "0")
         assert prove_native_inputs(NativeLinkSpec {}, .Dev, .Executable, host_triple.clone(), "$dir/objs", clang.clone(), cc.clone(), mut disk) is Option.Some(_)
-        blood.drive_core.host_unsetenv("BLOOD_USE_MOLD")
+        bloody.drive_core.host_unsetenv("BDC_USE_MOLD")
         assert prove_native_inputs(NativeLinkSpec {}, .Dev, .Executable, host_triple.clone(), "$dir/objs", clang.clone(), cc.clone(), mut disk) is Option.Some(_)
-        blood.drive_core.host_setenv("BLOOD_USE_MOLD", "1")
+        bloody.drive_core.host_setenv("BDC_USE_MOLD", "1")
 
         // Test smoke: mold fold is active for Test too.
         std.os.unlink(mold.clone())?
@@ -2520,45 +2520,45 @@ test "prove_native_inputs fingerprints adjacent Apple dylib and tbd pairs and fa
 
         let target = "arm64-apple-darwin"
         let cc = CcIdentity { version: "clang-21", target: target.clone(), flags: [] }
-        let mem = blood.drive_core.mem_files()
-        let spec = NativeLinkSpec { inputs: blood.drive_core.LinkInputs { lib_dirs: ["/pair"], libs: ["foo"] } }
+        let mem = bloody.drive_core.mem_files()
+        let spec = NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { lib_dirs: ["/pair"], libs: ["foo"] } }
 
-        blood.drive_core.disk_replace(mut mem, "/pair/libfoo.dylib", lpt_macho64_obj(.None, b"d1"))?
+        bloody.drive_core.disk_replace(mut mem, "/pair/libfoo.dylib", lpt_macho64_obj(.None, b"d1"))?
         let .Some(d_only) = prove_native_inputs(spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
 
-        blood.drive_core.disk_replace(mut mem, "/pair/libfoo.tbd", std.bytes.of_str("--- !tapi-tbd\nt1\n"))?
+        bloody.drive_core.disk_replace(mut mem, "/pair/libfoo.tbd", std.bytes.of_str("--- !tapi-tbd\nt1\n"))?
         let .Some(both1) = prove_native_inputs(spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert !both1.input_digest.eq(d_only.input_digest)
 
-        blood.drive_core.disk_replace(mut mem, "/pair/libfoo.tbd", std.bytes.of_str("--- !tapi-tbd\nt2\n"))?
+        bloody.drive_core.disk_replace(mut mem, "/pair/libfoo.tbd", std.bytes.of_str("--- !tapi-tbd\nt2\n"))?
         let .Some(both_t2) = prove_native_inputs(spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert !both_t2.input_digest.eq(both1.input_digest)
 
-        blood.drive_core.disk_replace(mut mem, "/pair/libfoo.dylib", lpt_macho64_obj(.None, b"d2"))?
+        bloody.drive_core.disk_replace(mut mem, "/pair/libfoo.dylib", lpt_macho64_obj(.None, b"d2"))?
         let .Some(both_d2) = prove_native_inputs(spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert !both_d2.input_digest.eq(both_t2.input_digest)
 
         // Shadowed static archive in the same directory stays ignored when .dylib/.tbd exist.
-        blood.drive_core.disk_replace(mut mem, "/pair/libfoo.a", lpt_valid_ar_for(target, "a1"))?
+        bloody.drive_core.disk_replace(mut mem, "/pair/libfoo.a", lpt_valid_ar_for(target, "a1"))?
         let .Some(same) = prove_native_inputs(spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert same.input_digest.eq(both_d2.input_digest)
 
         // Malformed adjacent .tbd fails closed; removing it yields a distinct .dylib-only digest.
-        blood.drive_core.disk_replace(mut mem, "/pair/libfoo.tbd", std.bytes.of_str("malformed"))?
+        bloody.drive_core.disk_replace(mut mem, "/pair/libfoo.tbd", std.bytes.of_str("malformed"))?
         assert prove_native_inputs(spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
-        blood.drive_core.disk_remove(mut mem, "/pair/libfoo.tbd")
+        bloody.drive_core.disk_remove(mut mem, "/pair/libfoo.tbd")
         let .Some(back_d) = prove_native_inputs(spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert !back_d.input_digest.eq(both_d2.input_digest)
 
         // Framework binary paired with adjacent .tbd follows the same rule.
-        let fw_spec = NativeLinkSpec { inputs: blood.drive_core.LinkInputs { frameworks: ["Demo"], ld_flags: ["-F/fw"] } }
-        blood.drive_core.disk_replace(mut mem, "/fw/Demo.framework/Demo", lpt_macho64_obj(.None, b"fd1"))?
-        blood.drive_core.disk_replace(mut mem, "/fw/Demo.framework/Demo.tbd", std.bytes.of_str("--- !tapi-tbd\nft1\n"))?
+        let fw_spec = NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { frameworks: ["Demo"], ld_flags: ["-F/fw"] } }
+        bloody.drive_core.disk_replace(mut mem, "/fw/Demo.framework/Demo", lpt_macho64_obj(.None, b"fd1"))?
+        bloody.drive_core.disk_replace(mut mem, "/fw/Demo.framework/Demo.tbd", std.bytes.of_str("--- !tapi-tbd\nft1\n"))?
         let .Some(fw1) = prove_native_inputs(fw_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
-        blood.drive_core.disk_replace(mut mem, "/fw/Demo.framework/Demo.tbd", std.bytes.of_str("--- !tapi-tbd\nft2\n"))?
+        bloody.drive_core.disk_replace(mut mem, "/fw/Demo.framework/Demo.tbd", std.bytes.of_str("--- !tapi-tbd\nft2\n"))?
         let .Some(fw2) = prove_native_inputs(fw_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert !fw2.input_digest.eq(fw1.input_digest)
-        blood.drive_core.disk_replace(mut mem, "/fw/Demo.framework/Demo.tbd", std.bytes.of_str("malformed"))?
+        bloody.drive_core.disk_replace(mut mem, "/fw/Demo.framework/Demo.tbd", std.bytes.of_str("malformed"))?
         assert prove_native_inputs(fw_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
     }
 }
@@ -2572,7 +2572,7 @@ test "prove_native_inputs rejects Darwin -l*.o, probes .so before .a, and bounds
 
         let target = "arm64-apple-darwin"
         let cc = CcIdentity { version: "clang-21", target: target.clone(), flags: [] }
-        let mem = blood.drive_core.mem_files()
+        let mem = bloody.drive_core.mem_files()
 
         // Darwin -l*.o triggers literal object lookup; reject even when literal and decoy both exist.
         assert lp_lib_cands("answer.o", .Apple).len() == 0
@@ -2580,46 +2580,46 @@ test "prove_native_inputs rejects Darwin -l*.o, probes .so before .a, and bounds
         assert lp_lib_cands(":answer.o", .Apple).len() == 0
         assert lp_lib_cands(":libanswer.a", .Apple).len() == 0
         assert lp_lib_cands(":libanswer.so", .Elf) == ["libanswer.so"]
-        blood.drive_core.disk_replace(mut mem, "/d/answer.o", lpt_macho64_obj(.None, b"lit"))?
-        blood.drive_core.disk_replace(mut mem, "/d/libanswer.o.a", lpt_valid_ar_for(target, "decoy"))?
-        assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { lib_dirs: ["/d"], libs: ["answer.o"] } }, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
-        assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { lib_dirs: ["/d"], libs: ["optional=answer.o"] } }, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
-        assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { lib_dirs: ["/d"], libs: [":answer.o"] } }, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
-        assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { lib_dirs: ["/d"], ld_flags: ["-lanswer.o"] } }, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
-        assert prove_native_inputs(NativeLinkSpec { inputs: blood.drive_core.LinkInputs { lib_dirs: ["/d"], ld_flags: ["-l:answer.o"] } }, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
+        bloody.drive_core.disk_replace(mut mem, "/d/answer.o", lpt_macho64_obj(.None, b"lit"))?
+        bloody.drive_core.disk_replace(mut mem, "/d/libanswer.o.a", lpt_valid_ar_for(target, "decoy"))?
+        assert prove_native_inputs(NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { lib_dirs: ["/d"], libs: ["answer.o"] } }, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
+        assert prove_native_inputs(NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { lib_dirs: ["/d"], libs: ["optional=answer.o"] } }, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
+        assert prove_native_inputs(NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { lib_dirs: ["/d"], libs: [":answer.o"] } }, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
+        assert prove_native_inputs(NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { lib_dirs: ["/d"], ld_flags: ["-lanswer.o"] } }, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
+        assert prove_native_inputs(NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { lib_dirs: ["/d"], ld_flags: ["-l:answer.o"] } }, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .None
 
         // Darwin ld64 searches lib<name>.so before lib<name>.a; trailing-slash search dir joins cleanly.
-        blood.drive_core.disk_replace(mut mem, "/so/libcls.a", lpt_valid_ar_for(target, "a1"))?
-        let so_spec = NativeLinkSpec { inputs: blood.drive_core.LinkInputs { lib_dirs: ["/so"], libs: ["cls"] } }
+        bloody.drive_core.disk_replace(mut mem, "/so/libcls.a", lpt_valid_ar_for(target, "a1"))?
+        let so_spec = NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { lib_dirs: ["/so"], libs: ["cls"] } }
         let .Some(a1) = prove_native_inputs(so_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
-        blood.drive_core.disk_replace(mut mem, "/so/libcls.so", lpt_macho64_obj(.None, b"s1"))?
+        bloody.drive_core.disk_replace(mut mem, "/so/libcls.so", lpt_macho64_obj(.None, b"s1"))?
         let .Some(s1) = prove_native_inputs(so_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert !s1.input_digest.eq(a1.input_digest)
-        blood.drive_core.disk_replace(mut mem, "/so/libcls.a", lpt_valid_ar_for(target, "a2"))?
+        bloody.drive_core.disk_replace(mut mem, "/so/libcls.a", lpt_valid_ar_for(target, "a2"))?
         let .Some(s1_same) = prove_native_inputs(so_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert s1_same.input_digest.eq(s1.input_digest)
-        blood.drive_core.disk_replace(mut mem, "/so/libcls.so", lpt_macho64_obj(.None, b"s2"))?
+        bloody.drive_core.disk_replace(mut mem, "/so/libcls.so", lpt_macho64_obj(.None, b"s2"))?
         let .Some(s2) = prove_native_inputs(so_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert !s2.input_digest.eq(s1.input_digest)
-        let slash_spec = NativeLinkSpec { inputs: blood.drive_core.LinkInputs { lib_dirs: ["/so/"], libs: ["cls"] } }
+        let slash_spec = NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { lib_dirs: ["/so/"], libs: ["cls"] } }
         assert prove_native_inputs(slash_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) is .Some(_)
 
         // POSIX search dirs containing a literal backslash join with `/` (both candidates and
         // adjacent `.tbd` siblings), without skipping to a later fallback directory.
-        blood.drive_core.disk_replace(mut mem, "/tmp/a\\b/libbs.a", lpt_valid_ar_for(target, "bs1"))?
-        blood.drive_core.disk_replace(mut mem, "/tmp/fallback/libbs.a", lpt_valid_ar_for(target, "fb1"))?
-        let bs_spec = NativeLinkSpec { inputs: blood.drive_core.LinkInputs { lib_dirs: ["/tmp/a\\b", "/tmp/fallback"], libs: ["bs"] } }
+        bloody.drive_core.disk_replace(mut mem, "/tmp/a\\b/libbs.a", lpt_valid_ar_for(target, "bs1"))?
+        bloody.drive_core.disk_replace(mut mem, "/tmp/fallback/libbs.a", lpt_valid_ar_for(target, "fb1"))?
+        let bs_spec = NativeLinkSpec { inputs: bloody.drive_core.LinkInputs { lib_dirs: ["/tmp/a\\b", "/tmp/fallback"], libs: ["bs"] } }
         let .Some(bs1) = prove_native_inputs(bs_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
-        blood.drive_core.disk_replace(mut mem, "/tmp/a\\b/libbs.a", lpt_valid_ar_for(target, "bs2"))?
+        bloody.drive_core.disk_replace(mut mem, "/tmp/a\\b/libbs.a", lpt_valid_ar_for(target, "bs2"))?
         let .Some(bs2) = prove_native_inputs(bs_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert !bs2.input_digest.eq(bs1.input_digest)
-        blood.drive_core.disk_replace(mut mem, "/tmp/fallback/libbs.a", lpt_valid_ar_for(target, "fb2"))?
+        bloody.drive_core.disk_replace(mut mem, "/tmp/fallback/libbs.a", lpt_valid_ar_for(target, "fb2"))?
         let .Some(bs2_same) = prove_native_inputs(bs_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert bs2_same.input_digest.eq(bs2.input_digest)
-        blood.drive_core.disk_replace(mut mem, "/tmp/a\\b/libbs.dylib", lpt_macho64_obj(.None, b"bsd1"))?
-        blood.drive_core.disk_replace(mut mem, "/tmp/a\\b/libbs.tbd", std.bytes.of_str("--- !tapi-tbd\nbst1\n"))?
+        bloody.drive_core.disk_replace(mut mem, "/tmp/a\\b/libbs.dylib", lpt_macho64_obj(.None, b"bsd1"))?
+        bloody.drive_core.disk_replace(mut mem, "/tmp/a\\b/libbs.tbd", std.bytes.of_str("--- !tapi-tbd\nbst1\n"))?
         let .Some(bsd1) = prove_native_inputs(bs_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
-        blood.drive_core.disk_replace(mut mem, "/tmp/a\\b/libbs.tbd", std.bytes.of_str("--- !tapi-tbd\nbst2\n"))?
+        bloody.drive_core.disk_replace(mut mem, "/tmp/a\\b/libbs.tbd", std.bytes.of_str("--- !tapi-tbd\nbst2\n"))?
         let .Some(bsd2) = prove_native_inputs(bs_spec, .Test, .Executable, target, "/objs", "clang", cc, mut mem) else { assert false; return }
         assert !bsd2.input_digest.eq(bsd1.input_digest)
 
@@ -2627,7 +2627,7 @@ test "prove_native_inputs rejects Darwin -l*.o, probes .so before .a, and bounds
         // both lookup and store on a shared `lib_cache` in either call order.
         let tiny = lpt_macho64_obj(.None, b"abcd")
         let tiny_len = tiny.len()
-        blood.drive_core.disk_replace(mut mem, "/cap/tiny.o", tiny)?
+        bloody.drive_core.disk_replace(mut mem, "/cap/tiny.o", tiny)?
         let ist = lp_new_inspect_state(false, [])
         assert lp_probe_native_obj(mut mem, "/cap/tiny.o", .MachO, mut ist, tiny_len) is .Hit { .. }
         assert lp_probe_native_obj(mut mem, "/cap/tiny.o", .MachO, mut ist, tiny_len - 1) is .Uncertain
@@ -2664,7 +2664,7 @@ test "prove_native_inputs rejects Darwin -l*.o, probes .so before .a, and bounds
                 e => { std.os.close_quiet(move fd_lib); fail e }
             }
             std.os.close_quiet(move fd_lib)
-            let sys = blood.drive_core.system_disk()
+            let sys = bloody.drive_core.system_disk()
             let sys_ist = lp_new_inspect_state(false, [])
             assert lp_probe_native_obj(mut sys, ok_path, .MachO, mut sys_ist) is .Hit { .. }
             assert lp_probe_native_obj(mut sys, sparse_obj, .MachO, mut sys_ist) is .Uncertain
@@ -2673,8 +2673,8 @@ test "prove_native_inputs rejects Darwin -l*.o, probes .so before .a, and bounds
             assert lp_probe_lib_file_inspect(mut sys, sparse_lib, .MachO, mut sys_ist.deplibs, mut sys_ist.dep_seen, mut sys_ist.win_crt_libs, mut sys_ist.win_crt_seen, mut sys_cache) is .Uncertain
             assert lp_probe_lib_file_inspect(mut sys, sparse_obj, .MachO, mut sys_ist.deplibs, mut sys_ist.dep_seen, mut sys_ist.win_crt_libs, mut sys_ist.win_crt_seen, mut sys_cache, EMIT_MAX_OBJ_BYTES) is .Uncertain
 
-            let rkey = blood.digest("test.sparse.rcpt", b"k")
-            let rbody = std.bytes.of_str("${NATIVE_OBJ_RCPT_MAGIC}${rkey.hex()}:${blood.zero_hash().hex()}:${blood.zero_hash().hex()}\n")
+            let rkey = bloody.digest("test.sparse.rcpt", b"k")
+            let rbody = std.bytes.of_str("${NATIVE_OBJ_RCPT_MAGIC}${rkey.hex()}:${bloody.zero_hash().hex()}:${bloody.zero_hash().hex()}\n")
             std.os.replace_file("${sparse_lib}.rcpt", rbody.view_of(), .RenameOnly)?
             assert native_obj_verified_with_hash(mut sys, sparse_lib, rkey) is .None
 
@@ -2714,9 +2714,9 @@ priv fn lpt_owner_template(scratch_root: str) -> str needs { std.os.Libc } fails
     std.os.mkdir_all(tpl_dir)?
     let owner_raw = std.bytes.Bytes.new()
     {
-        let sample = blood.drive_core.link_open_stage_dir(tpl_dir, .Proof)?
-        defer blood.drive_core.LinkStageDir.cleanup(move sample)
-        std.os.read_file("${sample.path}/.blood-stage-owner", mut owner_raw)?
+        let sample = bloody.drive_core.link_open_stage_dir(tpl_dir, .Proof)?
+        defer bloody.drive_core.LinkStageDir.cleanup(move sample)
+        std.os.read_file("${sample.path}/.bdc-stage-owner", mut owner_raw)?
     }
     std.text.from_utf8_lossy(owner_raw.view_of())
 }
@@ -2727,7 +2727,7 @@ priv fn lpt_seed_owned_stage(dir: str, leaf: str, pid: u32, template: str) -> st
     let dst = "$dir/$leaf"
     std.os.mkdir(dst, 448)?
     lpt_chmod(dst, 448)?
-    lpt_write("$dst/.blood-stage-owner", owner_text)?
+    lpt_write("$dst/.bdc-stage-owner", owner_text)?
     dst
 }
 
@@ -2752,8 +2752,8 @@ test "link_package_with_proof sweeps dead Bloody-owned .b2-link dirs beside outp
 
         let own_pid = std.os.current_pid()
         let dead_stage = lpt_seed_owned_stage(out_dir, ".b2-link-${dead_pid.to_u64()}-4242", dead_pid, tpl)?
-        std.os.mkdir_all("$dead_stage/.blood-link-dead")?
-        lpt_write("$dead_stage/.blood-link-dead/out", "leftover")?
+        std.os.mkdir_all("$dead_stage/.bdc-link-dead")?
+        lpt_write("$dead_stage/.bdc-link-dead/out", "leftover")?
 
         let unmarked_755 = "$out_dir/.b2-link-${dead_pid.to_u64()}-4243"
         std.os.mkdir(unmarked_755, 493)?
@@ -2780,15 +2780,15 @@ test "link_package_with_proof sweeps dead Bloody-owned .b2-link dirs beside outp
         assert std.os.exists(dead_stage)?
 
         let out_bin = "$out_dir/app"
-        let cc = CcIdentity { version: "fake-cc", target: blood.drive_core.host_target().triple(), flags: [] }
-        let plan = blood.drive_core.LinkPlan {
+        let cc = CcIdentity { version: "fake-cc", target: bloody.drive_core.host_target().triple(), flags: [] }
+        let plan = bloody.drive_core.LinkPlan {
             objects: [],
             out_path: out_bin.clone(),
             purpose: .Dev,
-            target: blood.drive_core.host_target(),
+            target: bloody.drive_core.host_target(),
             kind: .Executable,
         }
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let (_, _, rec_opt, _) = link_package_with_proof(plan, NativeLinkSpec {}, .None, "$dir/objs", fake_cc, cc, mut disk)?
         assert rec_opt is .Some(_)
         assert std.os.exists(out_bin)?
@@ -2800,13 +2800,13 @@ test "link_package_with_proof sweeps dead Bloody-owned .b2-link dirs beside outp
         assert std.sys.stat_meta(std.os.lstat(sym_stage)?).kind is .Symlink
         assert std.os.exists("$victim/precious")?
 
-        // Output named `.blood-stage-owner` must not collide with the stage metadata file.
-        let collide_bin = "$out_dir/.blood-stage-owner"
-        let collide_plan = blood.drive_core.LinkPlan {
+        // Output named `.bdc-stage-owner` must not collide with the stage metadata file.
+        let collide_bin = "$out_dir/.bdc-stage-owner"
+        let collide_plan = bloody.drive_core.LinkPlan {
             objects: [],
             out_path: collide_bin.clone(),
             purpose: .Dev,
-            target: blood.drive_core.host_target(),
+            target: bloody.drive_core.host_target(),
             kind: .Executable,
         }
         let (_, _, collide_rec, _) = link_package_with_proof(collide_plan, NativeLinkSpec {}, .None, "$dir/objs", fake_cc, cc, mut disk)?

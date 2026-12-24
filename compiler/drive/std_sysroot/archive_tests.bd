@@ -1,13 +1,13 @@
 /// End-to-end tests for sealing, verifying, resolving, and linking precompiled Release `std`
 /// static archives (`k2-std/<row_key>/std-archive/<target>/<key>/`) in `bdc build --std-store`.
-namespace blood.drive;
+namespace bloody.drive;
 
-priv fn sat_drive_compiled(prof: blood.drive_core.RunProfile) -> u64 {
+priv fn sat_drive_compiled(prof: bloody.drive_core.RunProfile) -> u64 {
     if prof.emit is .Some(e) { return e.compiled }
     0u64
 }
 
-priv fn sat_drive_ir_bytes(prof: blood.drive_core.RunProfile) -> u64 {
+priv fn sat_drive_ir_bytes(prof: bloody.drive_core.RunProfile) -> u64 {
     if prof.emit is .Some(e) { return e.ir_bytes }
     0u64
 }
@@ -20,7 +20,7 @@ priv fn sat_drive_list_names(dir: str) -> Vec<str> needs { std.os.Libc } fails {
 
 priv fn sat_drive_copy_dir(src: str, dst: str) needs { std.sys.Process } fails { std.sys.IoError } {
     let res = std.sys.Process.run_status(std.sys.argv_command(["cp", "-R", src.clone(), dst.clone()]))?
-    assert blood.drive_core.exit_code(res.status) == 0u32
+    assert bloody.drive_core.exit_code(res.status) == 0u32
 }
 
 priv fn sat_drive_flip_byte(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -42,7 +42,7 @@ priv fn sat_drive_write_pkg(root: str, pkg_name: str, src: str) needs { std.sys.
     std.sys.Fs.write("$root/src/main.bd", std.bytes.of_str(src))?
 }
 
-priv fn sat_drive_expect_ok(res: blood.diag.Rendered) {
+priv fn sat_drive_expect_ok(res: bloody.diag.Rendered) {
     if res.code != 0u8 { let _ = dbg(res.text.clone()) }
     assert res.code == 0u8
 }
@@ -65,24 +65,24 @@ priv fn sat_drive_first_line(text: str) -> str {
     text.clone()
 }
 
-priv fn sat_drive_sa_root(sysroot: str, row_key: blood_core.ContentDigest) -> str {
-    "${std_bundle(sysroot, row_key)}/${blood.emit.STD_ARCHIVE_SUBDIR}"
+priv fn sat_drive_sa_root(sysroot: str, row_key: bloody_core.ContentDigest) -> str {
+    "${std_bundle(sysroot, row_key)}/${bloody.emit.STD_ARCHIVE_SUBDIR}"
 }
 
 priv fn sat_drive_verify_in_sysroot(
     sysroot: str,
-    row_key: blood_core.ContentDigest,
+    row_key: bloody_core.ContentDigest,
     target: str,
-    key: blood.Hash,
-) -> Option<blood.emit.VerifiedStdArchive> needs { std.os.Libc } {
-    let sa_fd: std.os.DirFd = blood.emit.open_std_archive_root_at_sysroot(sysroot, row_key) ?? return .None
+    key: bloody.Hash,
+) -> Option<bloody.emit.VerifiedStdArchive> needs { std.os.Libc } {
+    let sa_fd: std.os.DirFd = bloody.emit.open_std_archive_root_at_sysroot(sysroot, row_key) ?? return .None
     defer std.os.DirFd.close_quiet(move sa_fd)
-    blood.emit.load_verified_std_archive_at(sa_fd, target, key, sat_drive_sa_root(sysroot, row_key))
+    bloody.emit.load_verified_std_archive_at(sa_fd, target, key, sat_drive_sa_root(sysroot, row_key))
 }
 
 priv fn sat_drive_run_bin(path: str) -> u32 needs { std.sys.Process } fails { std.sys.IoError } {
     let out = std.sys.Process.run_status(std.sys.argv_command([path.clone()]))?
-    blood.drive_core.exit_code(out.status)
+    bloody.drive_core.exit_code(out.status)
 }
 
 /// Generate synthetic `namespace std.rt;` stubs for every `RT_HELPERS` entry, prefixing `@cold`
@@ -91,7 +91,7 @@ priv fn sat_drive_run_bin(path: str) -> u32 needs { std.sys.Process } fails { st
 fn k2_test_rt_helper_stubs(sig_and_body: str) -> str {
     let rt_src: str = "namespace std.rt;\n"
     let rt_prefix = "std.rt."
-    for r in blood.link.RT_HELPERS {
+    for r in bloody.link.RT_HELPERS {
         let nm = if r.name.starts_with(rt_prefix) { r.name[rt_prefix.len..r.name.len] } else { r.name }
         let sym = compiler.symbol_hash(compiler.public_symbol(r.name))
         let unit = "fn_${compiler.symbol_hex(sym, compiler.FN_HEX_DIGITS)}"
@@ -147,21 +147,21 @@ test "k2 std archive: minimal synthetic std fixture skips std-archive with manif
         }
         let src = "$dir/src"
         k2_test_seed(src)?
-        let disk = blood.drive_core.system_disk()
-        let identity = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 0x41u64, b: 0x42u64, c: 0x43u64, d: 0x44u64 }, "")?
+        let disk = bloody.drive_core.system_disk()
+        let identity = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 0x41u64, b: 0x42u64, c: 0x43u64, d: 0x44u64 }, "")?
         let env = CliEnv { branch: "main", fmt: .Compact, identity: identity.clone() }
         sat_drive_expect_ok(build_query_std_in(mut disk, src, "$dir/sysroot", env)?)
         let manifest = (k2_std_manifest(mut disk, "$dir/sysroot")?) ?? fail NotFound {}
         assert manifest.format_version == 5u8
         let bundle = std_bundle("$dir/sysroot", manifest.row_key)
-        assert !(std.sys.Fs.exists("$bundle/${blood.emit.STD_ARCHIVE_SUBDIR}") ?? true)
+        assert !(std.sys.Fs.exists("$bundle/${bloody.emit.STD_ARCHIVE_SUBDIR}") ?? true)
         let lib = query_std(mut disk, "$dir/sysroot", identity.image)?
         assert k2_std_archive_root(lib) is .None
         assert k2_std_archive_root(QueryStd { dir: "", ..lib.clone() }) is .None
         assert k2_std_archive_root(QueryStd { k2: false, ..lib.clone() }) is .None
-        assert k2_std_archive_root(QueryStd { key: blood_core.ContentDigest.zero(), ..lib.clone() }) is .None
-        assert k2_std_archive_root(QueryStd { catalog: blood_core.ContentDigest.zero(), ..lib.clone() }) is .None
-        assert k2_std_archive_root(QueryStd { sources: blood_core.ContentDigest.zero(), ..lib.clone() }) is .None
+        assert k2_std_archive_root(QueryStd { key: bloody_core.ContentDigest.zero(), ..lib.clone() }) is .None
+        assert k2_std_archive_root(QueryStd { catalog: bloody_core.ContentDigest.zero(), ..lib.clone() }) is .None
+        assert k2_std_archive_root(QueryStd { sources: bloody_core.ContentDigest.zero(), ..lib.clone() }) is .None
 
         // Copy verified tables into synthetic roots so non-dir and symlink checks are exercised directly.
         let names_raw = std.sys.Fs.read("$bundle/std.names")?
@@ -173,7 +173,7 @@ test "k2 std archive: minimal synthetic std fixture skips std-archive with manif
         std.sys.Fs.make_dir_all(fake_bundle)?
         std.sys.Fs.write("$fake_bundle/std.names", names_raw.clone())?
         std.sys.Fs.write("$fake_bundle/std.sources", sources_raw.clone())?
-        std.sys.Fs.write("$fake_bundle/${blood.emit.STD_ARCHIVE_SUBDIR}", std.bytes.of_str("nope"))?
+        std.sys.Fs.write("$fake_bundle/${bloody.emit.STD_ARCHIVE_SUBDIR}", std.bytes.of_str("nope"))?
         assert k2_std_archive_root(QueryStd { dir: fake_root, ..lib.clone() }) is .None
 
         if !std.os.windows() {
@@ -184,17 +184,17 @@ test "k2 std archive: minimal synthetic std fixture skips std-archive with manif
             std.sys.Fs.make_dir_all(sym_bundle)?
             std.sys.Fs.write("$sym_bundle/std.names", names_raw.clone())?
             std.sys.Fs.write("$sym_bundle/std.sources", sources_raw.clone())?
-            std.os.symlink(real_sa, "$sym_bundle/${blood.emit.STD_ARCHIVE_SUBDIR}")?
+            std.os.symlink(real_sa, "$sym_bundle/${bloody.emit.STD_ARCHIVE_SUBDIR}")?
             assert k2_std_archive_root(QueryStd { dir: sym_root, ..lib.clone() }) is .None
 
             let real_bundle = "$dir/real-bundle"
-            std.sys.Fs.make_dir_all("$real_bundle/${blood.emit.STD_ARCHIVE_SUBDIR}")?
+            std.sys.Fs.make_dir_all("$real_bundle/${bloody.emit.STD_ARCHIVE_SUBDIR}")?
             std.sys.Fs.write("$real_bundle/std.names", names_raw.clone())?
             std.sys.Fs.write("$real_bundle/std.sources", sources_raw.clone())?
-            let row_hex = std.text.to_hex(blood_core.packed(manifest.row_key))
+            let row_hex = std.text.to_hex(bloody_core.packed(manifest.row_key))
             let real_k2 = "$dir/real-k2"
             let real_k2_bundle = "$real_k2/$row_hex"
-            std.sys.Fs.make_dir_all("$real_k2_bundle/${blood.emit.STD_ARCHIVE_SUBDIR}")?
+            std.sys.Fs.make_dir_all("$real_k2_bundle/${bloody.emit.STD_ARCHIVE_SUBDIR}")?
             std.sys.Fs.write("$real_k2_bundle/std.names", names_raw.clone())?
             std.sys.Fs.write("$real_k2_bundle/std.sources", sources_raw.clone())?
             let sym_k2_root = "$dir/sym-k2"
@@ -221,11 +221,11 @@ test "k2 std archive: minimal synthetic std fixture skips std-archive with manif
             dir: "$dir/big-ok",
             k2: true,
             key: manifest.row_key,
-            catalog: blood_core.digest(STD_NAMES_DOMAIN, big_names.view_of()),
-            sources: blood_core.digest(STD_SOURCES_DOMAIN, big_sources.view_of()),
+            catalog: bloody_core.digest(STD_NAMES_DOMAIN, big_names.view_of()),
+            sources: bloody_core.digest(STD_SOURCES_DOMAIN, big_sources.view_of()),
         }
         let big_bundle = std_bundle(big_lib.dir, big_lib.key)
-        std.sys.Fs.make_dir_all("$big_bundle/${blood.emit.STD_ARCHIVE_SUBDIR}")?
+        std.sys.Fs.make_dir_all("$big_bundle/${bloody.emit.STD_ARCHIVE_SUBDIR}")?
         std.sys.Fs.write("$big_bundle/std.names", big_names.clone())?
         std.sys.Fs.write("$big_bundle/std.sources", big_sources.clone())?
         assert k2_std_archive_root(big_lib) is .Some(_)
@@ -263,41 +263,41 @@ test "k2 std archive: minimal synthetic std fixture skips std-archive with manif
 
 test "k2 std archive: complete std-store seals O1 and O3, leaves host cache untouched, and accelerates release builds" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        let host = blood.drive_core.host_target_triple()
+        let host = bloody.drive_core.host_target_triple()
         assert host != ""
         let .Some(lt) = compiler.target_from_triple(host) else {
             assert false
             return
         }
-        if !blood.emit.std_archive_supported_target(lt) { return }
+        if !bloody.emit.std_archive_supported_target(lt) { return }
 
         let saved = bp_save_env([
-            "BLOOD_OBJ_CACHE",
-            "BLOOD_QUERY_V2_COLD",
-            "BLOOD_VERIFY",
-            "BLOOD_STD_STORE",
-            "BLOOD_STD_SNAPSHOT",
-            "BLOOD_NO_VERDICT_CACHE",
-            "BLOOD_RELEASE_CC",
-            "BLOOD_LTO",
-            "BLOOD_NO_LTO",
-            "BLOOD_CPU",
-            "BLOOD_WORKER_IDLE_MS",
-            "BLOOD_QUERY_PROFILE",
+            "BDC_OBJ_CACHE",
+            "BDC_QUERY_V2_COLD",
+            "BDC_VERIFY",
+            "BDC_STD_STORE",
+            "BDC_STD_SNAPSHOT",
+            "BDC_NO_VERDICT_CACHE",
+            "BDC_RELEASE_CC",
+            "BDC_LTO",
+            "BDC_NO_LTO",
+            "BDC_CPU",
+            "BDC_WORKER_IDLE_MS",
+            "BDC_QUERY_PROFILE",
         ])
         defer { bp_restore_env(saved) }
 
-        blood.drive_core.host_setenv("BLOOD_QUERY_V2_COLD", "")
-        blood.drive_core.host_setenv("BLOOD_VERIFY", "")
-        blood.drive_core.host_setenv("BLOOD_RELEASE_CC", "")
-        blood.drive_core.host_setenv("BLOOD_LTO", "")
-        blood.drive_core.host_setenv("BLOOD_NO_LTO", "")
-        blood.drive_core.host_setenv("BLOOD_CPU", "")
-        blood.drive_core.host_setenv("BLOOD_STD_SNAPSHOT", "0")
-        blood.drive_core.host_setenv("BLOOD_NO_VERDICT_CACHE", "0")
-        blood.drive_core.host_setenv("BLOOD_WORKER_IDLE_MS", "0")
-        blood.drive_core.host_setenv("BLOOD_QUERY_PROFILE", "0")
-        bp_unsetenv("BLOOD_STD_STORE")
+        bloody.drive_core.host_setenv("BDC_QUERY_V2_COLD", "")
+        bloody.drive_core.host_setenv("BDC_VERIFY", "")
+        bloody.drive_core.host_setenv("BDC_RELEASE_CC", "")
+        bloody.drive_core.host_setenv("BDC_LTO", "")
+        bloody.drive_core.host_setenv("BDC_NO_LTO", "")
+        bloody.drive_core.host_setenv("BDC_CPU", "")
+        bloody.drive_core.host_setenv("BDC_STD_SNAPSHOT", "0")
+        bloody.drive_core.host_setenv("BDC_NO_VERDICT_CACHE", "0")
+        bloody.drive_core.host_setenv("BDC_WORKER_IDLE_MS", "0")
+        bloody.drive_core.host_setenv("BDC_QUERY_PROFILE", "0")
+        bp_unsetenv("BDC_STD_STORE")
 
         let raw_dir = std.os.temp_dir(sse_tmp(), "b2-sa-full")?
         let dir = std.sys.Fs.resolve(raw_dir)?
@@ -323,14 +323,14 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         sat_drive_seed_complete_std(src)?
         let seal_cache = "$dir/seal-host-cache"
         std.sys.Fs.make_dir_all(seal_cache)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", seal_cache)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", seal_cache)
 
-        let disk = blood.drive_core.system_disk()
-        let identity = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 0x51u64, b: 0x52u64, c: 0x53u64, d: 0x54u64 }, "")?
+        let disk = bloody.drive_core.system_disk()
+        let identity = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 0x51u64, b: 0x52u64, c: 0x53u64, d: 0x54u64 }, "")?
         let env = CliEnv { branch: "main", fmt: .Compact, identity: identity.clone() }
         sat_drive_expect_ok(build_query_std_in(mut disk, src, sysroot, env)?)
 
-        // Sealing must never read or mutate BLOOD_OBJ_CACHE.
+        // Sealing must never read or mutate BDC_OBJ_CACHE.
         assert lc_tree(seal_cache).len() == 0u64
 
         let manifest = (k2_std_manifest(mut disk, sysroot)?) ?? fail NotFound {}
@@ -342,12 +342,12 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         let sa_root = sat_drive_sa_root(aref.sysroot, aref.row_key)
 
         // Verify both O1 and O3 entries exist, are distinct, and pass descriptor-relative verification.
-        let parsed_target = blood.drive_core.Target.parse_or_host(host)?
-        let cc_path = blood.drive_core.cc_program_for(parsed_target)
-        let (_, spec_o1) = blood.emit.std_archive_resolve_cc(cc_path, host, .Release, .O1)?
-        let (_, spec_o3) = blood.emit.std_archive_resolve_cc(cc_path, host, .Release, .O3)?
-        let key_o1 = blood.emit.std_archive_key(manifest.row_key, identity.emitter, spec_o1)
-        let key_o3 = blood.emit.std_archive_key(manifest.row_key, identity.emitter, spec_o3)
+        let parsed_target = bloody.drive_core.Target.parse_or_host(host)?
+        let cc_path = bloody.drive_core.cc_program_for(parsed_target)
+        let (_, spec_o1) = bloody.emit.std_archive_resolve_cc(cc_path, host, .Release, .O1)?
+        let (_, spec_o3) = bloody.emit.std_archive_resolve_cc(cc_path, host, .Release, .O3)?
+        let key_o1 = bloody.emit.std_archive_key(manifest.row_key, identity.emitter, spec_o1)
+        let key_o3 = bloody.emit.std_archive_key(manifest.row_key, identity.emitter, spec_o3)
         assert key_o1 != key_o3
         assert spec_o1.target == spec_o3.target
 
@@ -387,10 +387,10 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         // 1. Cold-oracle baselines for prog_a and prog_b (bypass archive).
         let hc_cold_a = "$dir/hc-cold-a"
         std.sys.Fs.make_dir_all(hc_cold_a)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_cold_a)
-        blood.drive_core.host_setenv("BLOOD_QUERY_V2_COLD", "1")
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_cold_a)
+        bloody.drive_core.host_setenv("BDC_QUERY_V2_COLD", "1")
         let lib_ca = base_lib.clone()
-        let prof_ca = blood.drive_core.RunProfile.on(1)
+        let prof_ca = bloody.drive_core.RunProfile.on(1)
         let out_ca = "$dir/bin-cold-a"
         let cmd_a_cold = Command.Build { entry: "prog_a.main", out: out_ca.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-cold-a", branch: "main", format: .Compact, cmd: cmd_a_cold }, prog_a, mut lib_ca, identity, mut prof_ca)?)
@@ -401,9 +401,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
 
         let hc_cold_b = "$dir/hc-cold-b"
         std.sys.Fs.make_dir_all(hc_cold_b)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_cold_b)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_cold_b)
         let lib_cb = base_lib.clone()
-        let prof_cb = blood.drive_core.RunProfile.on(1)
+        let prof_cb = bloody.drive_core.RunProfile.on(1)
         let out_cb = "$dir/bin-cold-b"
         let cmd_b_cold = Command.Build { entry: "prog_b.main", out: out_cb.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-cold-b", branch: "main", format: .Compact, cmd: cmd_b_cold }, prog_b, mut lib_cb, identity, mut prof_cb)?)
@@ -411,7 +411,7 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         assert want_b == 23u32
         let cold_b_compiled = sat_drive_compiled(prof_cb)
         let cold_b_ir = sat_drive_ir_bytes(prof_cb)
-        blood.drive_core.host_setenv("BLOOD_QUERY_V2_COLD", "")
+        bloody.drive_core.host_setenv("BDC_QUERY_V2_COLD", "")
 
         // 2. Both prog_a and prog_b hit the sealed archive (fewer compiled units and IR bytes than cold).
         let before_sys_tree = lc_tree(sysroot)
@@ -419,9 +419,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
 
         let hc_a = "$dir/hc-a"
         std.sys.Fs.make_dir_all(hc_a)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_a)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_a)
         let lib_a = base_lib.clone()
-        let prof_a = blood.drive_core.RunProfile.on(1)
+        let prof_a = bloody.drive_core.RunProfile.on(1)
         let out_a = "$dir/bin-a"
         let cmd_a = Command.Build { entry: "prog_a.main", out: out_a.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-a", branch: "main", format: .Compact, cmd: cmd_a }, prog_a, mut lib_a, identity, mut prof_a)?)
@@ -433,9 +433,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
 
         let hc_b = "$dir/hc-b"
         std.sys.Fs.make_dir_all(hc_b)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_b)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_b)
         let lib_b = base_lib.clone()
-        let prof_b = blood.drive_core.RunProfile.on(1)
+        let prof_b = bloody.drive_core.RunProfile.on(1)
         let out_b = "$dir/bin-b"
         let cmd_b = Command.Build { entry: "prog_b.main", out: out_b.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-b", branch: "main", format: .Compact, cmd: cmd_b }, prog_b, mut lib_b, identity, mut prof_b)?)
@@ -448,9 +448,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         // 3. Explicit --opt 3 hits the O3 archive cleanly as well.
         let hc_o3 = "$dir/hc-o3"
         std.sys.Fs.make_dir_all(hc_o3)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_o3)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_o3)
         let lib_o3 = base_lib.clone()
-        let prof_o3 = blood.drive_core.RunProfile.on(1)
+        let prof_o3 = bloody.drive_core.RunProfile.on(1)
         let out_o3 = "$dir/bin-a-o3"
         let cmd_a_o3 = Command.Build { entry: "prog_a.main", out: out_o3.clone(), lto: .Some(.Off), opt: .Some(.O3) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-a-o3", branch: "main", format: .Compact, cmd: cmd_a_o3 }, prog_a, mut lib_o3, identity, mut prof_o3)?)
@@ -467,14 +467,14 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         )?
         let hc_tc = "$dir/hc-trap-cold"
         std.sys.Fs.make_dir_all(hc_tc)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_tc)
-        blood.drive_core.host_setenv("BLOOD_QUERY_V2_COLD", "1")
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_tc)
+        bloody.drive_core.host_setenv("BDC_QUERY_V2_COLD", "1")
         let lib_tc = base_lib.clone()
-        let prof_tc = blood.drive_core.RunProfile.on(1)
+        let prof_tc = bloody.drive_core.RunProfile.on(1)
         let out_tc = "$dir/bin-trap-cold"
         let cmd_tc = Command.Build { entry: "prog_trap.main", out: out_tc.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-trap-cold", branch: "main", format: .Compact, cmd: cmd_tc }, prog_trap, mut lib_tc, identity, mut prof_tc)?)
-        blood.drive_core.host_setenv("BLOOD_QUERY_V2_COLD", "")
+        bloody.drive_core.host_setenv("BDC_QUERY_V2_COLD", "")
         let cold_trap = std.sys.Process.run_status(std.sys.argv_command([out_tc]))?
         assert !(cold_trap.status is std.sys.Exit.Code { code: 0 })
         // Compare the diagnostic header line only; subsequent lines contain ASLR backtrace addresses.
@@ -490,9 +490,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
 
         let hc_th = "$dir/hc-trap-hit"
         std.sys.Fs.make_dir_all(hc_th)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_th)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_th)
         let lib_th = base_lib.clone()
-        let prof_th = blood.drive_core.RunProfile.on(1)
+        let prof_th = bloody.drive_core.RunProfile.on(1)
         let out_th = "$dir/bin-trap-hit"
         let cmd_th = Command.Build { entry: "prog_trap.main", out: out_th.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-trap-hit", branch: "main", format: .Compact, cmd: cmd_th }, prog_trap, mut lib_th, identity, mut prof_th)?)
@@ -503,9 +503,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
 
         let hc_to3 = "$dir/hc-trap-o3"
         std.sys.Fs.make_dir_all(hc_to3)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_to3)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_to3)
         let lib_to3 = base_lib.clone()
-        let prof_to3 = blood.drive_core.RunProfile.on(1)
+        let prof_to3 = bloody.drive_core.RunProfile.on(1)
         let out_to3 = "$dir/bin-trap-o3"
         let cmd_to3 = Command.Build { entry: "prog_trap.main", out: out_to3.clone(), lto: .Some(.Off), opt: .Some(.O3) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-trap-o3", branch: "main", format: .Compact, cmd: cmd_to3 }, prog_trap, mut lib_to3, identity, mut prof_to3)?)
@@ -523,9 +523,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         )?
         let hc_bud = "$dir/hc-bud"
         std.sys.Fs.make_dir_all(hc_bud)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_bud)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_bud)
         let lib_bud = base_lib.clone()
-        let prof_bud = blood.drive_core.RunProfile.on(1)
+        let prof_bud = bloody.drive_core.RunProfile.on(1)
         let out_bud = "$dir/bin-budget"
         let cmd_bud = Command.Build { entry: "prog_budget.main", out: out_bud.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-budget", branch: "main", format: .Compact, cmd: cmd_bud }, prog_budget, mut lib_bud, identity, mut prof_bud)?)
@@ -534,9 +534,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         // 5. --symbols bypasses the archive cleanly.
         let hc_sym = "$dir/hc-sym"
         std.sys.Fs.make_dir_all(hc_sym)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_sym)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_sym)
         let lib_sym = base_lib.clone()
-        let prof_sym = blood.drive_core.RunProfile.on(1)
+        let prof_sym = bloody.drive_core.RunProfile.on(1)
         let out_sym = "$dir/bin-a-sym"
         let cmd_sym = Command.Build { entry: "prog_a.main", out: out_sym.clone(), symbols: true, lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-sym", branch: "main", format: .Compact, cmd: cmd_sym }, prog_a, mut lib_sym, identity, mut prof_sym)?)
@@ -549,8 +549,8 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         let lib_bad_probe = query_std(mut disk, sysroot_bad, identity.image)?
         let bad_aref = k2_std_archive_root(lib_bad_probe) ?? fail NotFound {}
         let bad_sa_root = sat_drive_sa_root(bad_aref.sysroot, bad_aref.row_key)
-        let bad_dir_o1 = blood.emit.std_archive_entry_dir(bad_sa_root, spec_o1.target, key_o1)
-        let bad_dir_o3 = blood.emit.std_archive_entry_dir(bad_sa_root, spec_o3.target, key_o3)
+        let bad_dir_o1 = bloody.emit.std_archive_entry_dir(bad_sa_root, spec_o1.target, key_o1)
+        let bad_dir_o3 = bloody.emit.std_archive_entry_dir(bad_sa_root, spec_o3.target, key_o3)
         sat_drive_flip_byte("$bad_dir_o1/${v_o1.index.archive_name}")?
         sat_drive_flip_byte("$bad_dir_o3/${v_o3.index.archive_name}")?
         assert sat_drive_verify_in_sysroot(sysroot_bad, manifest.row_key, spec_o1.target, key_o1) is .None
@@ -558,9 +558,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
 
         let hc_bad = "$dir/hc-bad"
         std.sys.Fs.make_dir_all(hc_bad)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_bad)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_bad)
         let lib_bad = query_std(mut disk, sysroot_bad, identity.image)?
-        let prof_bad = blood.drive_core.RunProfile.on(1)
+        let prof_bad = bloody.drive_core.RunProfile.on(1)
         let out_bad = "$dir/bin-a-bad"
         let cmd_bad = Command.Build { entry: "prog_a.main", out: out_bad.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-bad", branch: "main", format: .Compact, cmd: cmd_bad }, prog_a, mut lib_bad, identity, mut prof_bad)?)
@@ -572,7 +572,7 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         sat_drive_copy_dir(sysroot, sysroot_sym)?
         k2_test_thaw(sysroot_sym)
         let sym_bundle = std_bundle(sysroot_sym, manifest.row_key)
-        let sym_sa = "$sym_bundle/${blood.emit.STD_ARCHIVE_SUBDIR}"
+        let sym_sa = "$sym_bundle/${bloody.emit.STD_ARCHIVE_SUBDIR}"
         std.os.remove_all(sym_sa)?
         std.os.symlink(sa_root.clone(), sym_sa)?
         let lib_sym_probe = query_std(mut disk, sysroot_sym, identity.image)?
@@ -581,9 +581,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
 
         let hc_slink = "$dir/hc-slink"
         std.sys.Fs.make_dir_all(hc_slink)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_slink)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_slink)
         let lib_slink = query_std(mut disk, sysroot_sym, identity.image)?
-        let prof_slink = blood.drive_core.RunProfile.on(1)
+        let prof_slink = bloody.drive_core.RunProfile.on(1)
         let out_slink = "$dir/bin-a-slink"
         let cmd_slink = Command.Build { entry: "prog_a.main", out: out_slink.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-slink", branch: "main", format: .Compact, cmd: cmd_slink }, prog_a, mut lib_slink, identity, mut prof_slink)?)
@@ -601,7 +601,7 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         let lib_st_probe = query_std(mut disk, sysroot_sym_target, identity.image)?
         assert k2_std_archive_root(lib_st_probe) is .Some
         let st_sa_fd = std.os.DirFd.open_dir_nofollow(st_sa_root)?
-        let st_at_res = blood.emit.load_verified_std_archive_at(st_sa_fd, spec_o1.target, key_o1, st_sa_root)
+        let st_at_res = bloody.emit.load_verified_std_archive_at(st_sa_fd, spec_o1.target, key_o1, st_sa_root)
         std.os.DirFd.close_quiet(move st_sa_fd)
         assert st_at_res is .None
         assert sat_drive_verify_in_sysroot(sysroot_sym_target, manifest.row_key, spec_o1.target, key_o1) is .None
@@ -609,9 +609,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
 
         let hc_st = "$dir/hc-sym-target"
         std.sys.Fs.make_dir_all(hc_st)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_st)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_st)
         let lib_st = query_std(mut disk, sysroot_sym_target, identity.image)?
-        let prof_st = blood.drive_core.RunProfile.on(1)
+        let prof_st = bloody.drive_core.RunProfile.on(1)
         let out_st = "$dir/bin-a-sym-target"
         let cmd_st = Command.Build { entry: "prog_a.main", out: out_st.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-sym-target", branch: "main", format: .Compact, cmd: cmd_st }, prog_a, mut lib_st, identity, mut prof_st)?)
@@ -621,8 +621,8 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         // Replace `<target>` with a real directory holding symlinked `<key>` entries and verify rejection.
         std.os.remove_all(st_target)?
         std.sys.Fs.make_dir_all(st_target)?
-        std.os.symlink(blood.emit.std_archive_entry_dir(sa_root, spec_o1.target, key_o1), blood.emit.std_archive_entry_dir(st_sa_root, spec_o1.target, key_o1))?
-        std.os.symlink(blood.emit.std_archive_entry_dir(sa_root, spec_o3.target, key_o3), blood.emit.std_archive_entry_dir(st_sa_root, spec_o3.target, key_o3))?
+        std.os.symlink(bloody.emit.std_archive_entry_dir(sa_root, spec_o1.target, key_o1), bloody.emit.std_archive_entry_dir(st_sa_root, spec_o1.target, key_o1))?
+        std.os.symlink(bloody.emit.std_archive_entry_dir(sa_root, spec_o3.target, key_o3), bloody.emit.std_archive_entry_dir(st_sa_root, spec_o3.target, key_o3))?
         assert sat_drive_verify_in_sysroot(sysroot_sym_target, manifest.row_key, spec_o1.target, key_o1) is .None
         assert sat_drive_verify_in_sysroot(sysroot_sym_target, manifest.row_key, spec_o3.target, key_o3) is .None
 
@@ -636,8 +636,8 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         assert k2_std_archive_root(lib_no_src) is .None
         let hc_no_src = "$dir/hc-no-src"
         std.sys.Fs.make_dir_all(hc_no_src)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_no_src)
-        let prof_no_src = blood.drive_core.RunProfile.on(1)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_no_src)
+        let prof_no_src = bloody.drive_core.RunProfile.on(1)
         let out_no_src = "$dir/bin-a-no-src"
         let cmd_no_src = Command.Build { entry: "prog_a.main", out: out_no_src.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-no-src", branch: "main", format: .Compact, cmd: cmd_no_src }, prog_a, mut lib_no_src, identity, mut prof_no_src)?)
@@ -664,9 +664,9 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
 
         let hc_ro = "$dir/hc-ro"
         std.sys.Fs.make_dir_all(hc_ro)?
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", hc_ro)
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", hc_ro)
         let lib_ro = query_std(mut disk, sysroot, identity.image)?
-        let prof_ro = blood.drive_core.RunProfile.on(1)
+        let prof_ro = bloody.drive_core.RunProfile.on(1)
         let out_ro = "$dir/bin-a-ro"
         let cmd_ro = Command.Build { entry: "prog_a.main", out: out_ro.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: "$dir/db-ro", branch: "main", format: .Compact, cmd: cmd_ro }, prog_a, mut lib_ro, identity, mut prof_ro)?)
@@ -675,14 +675,14 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
         assert lc_tree(sysroot) == ro_tree && qv2_tree_stamps(sysroot) == ro_stamps
 
         let lib_seed = query_std(mut disk, sysroot, identity.image)?
-        let prof_seed = blood.drive_core.RunProfile.off()
+        let prof_seed = bloody.drive_core.RunProfile.off()
         sat_drive_expect_ok(qv2_run(CliInvocation { db: db_frz.clone(), branch: "main", format: .Compact, cmd: .Check { names: [] } }, prog_a, mut lib_seed, identity, mut prof_seed)?)
         lc_chmod_tree("a-w", db_frz)
         let frz_tree = lc_tree(db_frz)
         let frz_stamps = qv2_tree_stamps(db_frz)
 
         let lib_frz = query_std(mut disk, sysroot, identity.image)?
-        let prof_frz = blood.drive_core.RunProfile.on(1)
+        let prof_frz = bloody.drive_core.RunProfile.on(1)
         let out_frz = "$dir/bin-a-frz"
         let cmd_frz = Command.Build { entry: "prog_a.main", out: out_frz.clone(), lto: .Some(.Off) }
         sat_drive_expect_ok(qv2_run(CliInvocation { db: db_frz.clone(), branch: "main", frozen: true, format: .Compact, cmd: cmd_frz }, prog_a, mut lib_frz, identity, mut prof_frz)?)
@@ -694,7 +694,7 @@ test "k2 std archive: complete std-store seals O1 and O3, leaves host cache unto
     }
 }
 
-priv fn sat_drive_k2_open_stats(bundle_fd: std.os.DirFd) -> Option<(blood.drive_core.ProbeStat, blood.drive_core.ProbeStat)> needs { std.os.Libc } {
+priv fn sat_drive_k2_open_stats(bundle_fd: std.os.DirFd) -> Option<(bloody.drive_core.ProbeStat, bloody.drive_core.ProbeStat)> needs { std.os.Libc } {
     let .Some((names_fd, names)) = k2_table_open_stat(bundle_fd, "std.names", STD_PACK_LIMIT) else { return Option.None }
     std.os.close_quiet(move names_fd)
     let .Some((sources_fd, sources)) = k2_table_open_stat(bundle_fd, "std.sources", STD_PACK_LIMIT) else { return Option.None }
@@ -702,7 +702,7 @@ priv fn sat_drive_k2_open_stats(bundle_fd: std.os.DirFd) -> Option<(blood.drive_
     Option.Some((names, sources))
 }
 
-priv fn sat_drive_k2_poison_memo(cache_dir: str, memo_leaf: str, lib: QueryStd, names_stat: blood.drive_core.ProbeStat, sources_stat: blood.drive_core.ProbeStat) needs { std.os.Libc } {
+priv fn sat_drive_k2_poison_memo(cache_dir: str, memo_leaf: str, lib: QueryStd, names_stat: bloody.drive_core.ProbeStat, sources_stat: bloody.drive_core.ProbeStat) needs { std.os.Libc } {
     let memo = K2TablesMemo {
         key: lib.key, catalog: lib.catalog, sources: lib.sources,
         names: names_stat, sources_stat: sources_stat,
@@ -722,9 +722,9 @@ test "verify_k2_tables_at_in caches read-only verified tables and rejects stale,
         if !(std.os.target() is .Linux | .MacOs) { return }
         let dir = std.os.temp_dir(sse_tmp(), "b2-k2-tables-memo")?
         defer { std.os.remove_all(dir) ?? () }
-        let saved_env = bp_save_env(["BLOOD_VERIFY"])
+        let saved_env = bp_save_env(["BDC_VERIFY"])
         defer { bp_restore_env(saved_env) }
-        blood.drive_core.host_setenv("BLOOD_VERIFY", "")
+        bloody.drive_core.host_setenv("BDC_VERIFY", "")
 
         let bundle_dir = "$dir/bundle"
         let cache_dir = "$dir/cache"
@@ -743,24 +743,24 @@ test "verify_k2_tables_at_in caches read-only verified tables and rejects stale,
         }
         checkout_fs_chmod(names_path.clone(), 292u32)?
         checkout_fs_chmod(sources_path.clone(), 292u32)?
-        let key = blood_core.digest("b2.test.k2-tables-memo.key", std.bytes.of_str("key").view_of())
+        let key = bloody_core.digest("b2.test.k2-tables-memo.key", std.bytes.of_str("key").view_of())
         let lib = QueryStd {
             dir: "$dir/sysroot",
             k2: true,
             key,
-            catalog: blood_core.digest(STD_NAMES_DOMAIN, names_bytes.view_of()),
-            sources: blood_core.digest(STD_SOURCES_DOMAIN, sources_bytes.view_of()),
+            catalog: bloody_core.digest(STD_NAMES_DOMAIN, names_bytes.view_of()),
+            sources: bloody_core.digest(STD_SOURCES_DOMAIN, sources_bytes.view_of()),
         }
         let bundle_fd = std.os.DirFd.open_dir_nofollow(bundle_dir.clone())?
         defer std.os.DirFd.close_quiet(move bundle_fd)
-        let memo_leaf = "k2-tables-${std.text.to_hex(blood_core.packed(lib.key))}.v1.memo"
+        let memo_leaf = "k2-tables-${std.text.to_hex(bloody_core.packed(lib.key))}.v1.memo"
         let memo_path = "$cache_dir/k2-tables/$memo_leaf"
         let Option.Some((init_names, init_sources)) = sat_drive_k2_open_stats(bundle_fd) else { assert false; return }
         let now_sec = if init_names.ctime_sec > init_sources.ctime_sec { init_names.ctime_sec } else { init_sources.ctime_sec }
         let aged = now_sec + 10i64
 
         // Zero-key lib fails closed even with valid tables and an aged timestamp.
-        assert !verify_k2_tables_at_in(QueryStd { key: blood_core.ContentDigest.zero(), ..lib.clone() }, bundle_fd, cache_dir.clone(), aged)
+        assert !verify_k2_tables_at_in(QueryStd { key: bloody_core.ContentDigest.zero(), ..lib.clone() }, bundle_fd, cache_dir.clone(), aged)
 
         // Invalid cache paths still verify real tables without creating any memo or `k2-tables` dir.
         assert verify_k2_tables_at_in(lib, bundle_fd, "", aged)
@@ -860,7 +860,7 @@ test "verify_k2_tables_at_in caches read-only verified tables and rejects stale,
         assert !std.os.exists("$cache_miss/k2-tables")?
 
         // Stale memo (wrong ctime_nsec) misses and hashing rejects the tampered bytes.
-        let stale_names = blood.drive_core.ProbeStat {
+        let stale_names = bloody.drive_core.ProbeStat {
             dev: names_stat.dev, ino: names_stat.ino, mode: names_stat.mode, size: names_stat.size,
             mtime_sec: names_stat.mtime_sec, mtime_nsec: names_stat.mtime_nsec,
             ctime_sec: names_stat.ctime_sec, ctime_nsec: names_stat.ctime_nsec ^ 1i64,
@@ -873,9 +873,9 @@ test "verify_k2_tables_at_in caches read-only verified tables and rejects stale,
         assert !verify_k2_tables_at_in(lib, bundle_fd, cache_dir.clone(), now_cur)
 
         // Verify mode ignores even aged read-only memos.
-        blood.drive_core.host_setenv("BLOOD_VERIFY", "1")
+        bloody.drive_core.host_setenv("BDC_VERIFY", "1")
         assert !verify_k2_tables_at_in(lib, bundle_fd, cache_dir.clone(), aged_cur)
-        blood.drive_core.host_setenv("BLOOD_VERIFY", "")
+        bloody.drive_core.host_setenv("BDC_VERIFY", "")
 
         // Invalid cache dirs reject tampered tables even when a matching memo is planted in the valid cache.
         sat_drive_k2_poison_memo(cache_dir.clone(), memo_leaf.clone(), lib, names_stat, sources_stat)

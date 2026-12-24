@@ -1,5 +1,5 @@
 /// Backing pack wire format, derived sorted index, and lazy demand-page loading.
-namespace blood.store_v2;
+namespace bloody.store_v2;
 
 /// A shared pack is a sequence of bounded K2 objects. The footer covers
 /// the complete sequence; individual addresses are recomputed, never taken
@@ -39,15 +39,15 @@ fn backing_index_path(dir: str) -> str {
 
 @derive(Copy)
 priv struct BackingPackMeta {
-    seal: blood_core.ContentDigest
+    seal: bloody_core.ContentDigest
     count: u64
-    pack_digest: blood_core.ContentDigest
+    pack_digest: bloody_core.ContentDigest
     end: u64
 }
 
 @derive(Copy)
 priv struct BackingEntry {
-    id: blood_core.ContentDigest
+    id: bloody_core.ContentDigest
     at: u64
     len: u64
 }
@@ -76,10 +76,10 @@ priv fn pack_count_fits(end: u64, count: u64) -> bool {
 priv fn pack_meta_parts(hdr: [u8], ftr: [u8], backing_len: u64) -> Option<BackingPackMeta> {
     let end = pack_frame_end(backing_len) ?? return .None
     if hdr.len != BACKING_PACK_HEADER || ftr.len != BACKING_PACK_FOOTER { return .None }
-    let seal = blood_core.ContentDigest.load_le(hdr, 0u64) ?? return .None
+    let seal = bloody_core.ContentDigest.load_le(hdr, 0u64) ?? return .None
     let count = std.bytes.load_u64_le(hdr, BACKING_PACK_COUNT_AT)
     if !pack_count_fits(end, count) { return .None }
-    let pack_digest = blood_core.ContentDigest.load_le(ftr, 0u64) ?? return .None
+    let pack_digest = bloody_core.ContentDigest.load_le(ftr, 0u64) ?? return .None
     .Some(BackingPackMeta { seal, count, pack_digest, end })
 }
 
@@ -113,7 +113,7 @@ struct BackingIndex {
     raw: Vec<u8>
 }
 
-fn backing_bytes(f: Forest, count: u64, seal: blood_core.ContentDigest) -> Vec<u8> fails { DiskFault } {
+fn backing_bytes(f: Forest, count: u64, seal: bloody_core.ContentDigest) -> Vec<u8> fails { DiskFault } {
     let all = f.staged()
     if count > all.len { fail DiskFault.Corrupt }
     let staged = all[0..count]
@@ -131,15 +131,15 @@ fn backing_bytes(f: Forest, count: u64, seal: blood_core.ContentDigest) -> Vec<u
         out.push_u64_le(bytes.len)
         out.push_bytes(bytes)
     }
-    let digest = blood_core.digest(BACKING_DOMAIN, out.view_of())
+    let digest = bloody_core.digest(BACKING_DOMAIN, out.view_of())
     digest.append_le(mut out)
     out.into_vec()
 }
 
-fn backing_ranges(bytes: [u8]) -> Map<blood_core.ContentDigest, (u64, u64)> fails { DiskFault } {
+fn backing_ranges(bytes: [u8]) -> Map<bloody_core.ContentDigest, (u64, u64)> fails { DiskFault } {
     let meta = pack_meta(bytes) ?? fail DiskFault.Corrupt
-    if meta.pack_digest != blood_core.digest(BACKING_DOMAIN, bytes[0..meta.end]) { fail DiskFault.Corrupt }
-    let index: Map<blood_core.ContentDigest, (u64, u64)> = Map.with_capacity(meta.count)
+    if meta.pack_digest != bloody_core.digest(BACKING_DOMAIN, bytes[0..meta.end]) { fail DiskFault.Corrupt }
+    let index: Map<bloody_core.ContentDigest, (u64, u64)> = Map.with_capacity(meta.count)
     let seen = 0u64
     let at = BACKING_PACK_HEADER
     while at < meta.end {
@@ -151,7 +151,7 @@ fn backing_ranges(bytes: [u8]) -> Map<blood_core.ContentDigest, (u64, u64)> fail
         // damage, never a second copy to overwrite the first with.
         seen += 1
         if seen > meta.count { fail DiskFault.Corrupt }
-        let h = blood_core.blob_id(bytes[at..at + n])
+        let h = bloody_core.blob_id(bytes[at..at + n])
         if index.contains(h) { fail DiskFault.Corrupt }
         index.insert(h, (at, at + n))
         at += n
@@ -161,8 +161,8 @@ fn backing_ranges(bytes: [u8]) -> Map<blood_core.ContentDigest, (u64, u64)> fail
 }
 
 priv fn encode_backing_index(
-    seal: blood_core.ContentDigest,
-    pack_digest: blood_core.ContentDigest,
+    seal: bloody_core.ContentDigest,
+    pack_digest: bloody_core.ContentDigest,
     backing_len: u64,
     move entries: Vec<BackingEntry>,
 ) -> Option<Vec<u8>> {
@@ -184,11 +184,11 @@ priv fn encode_backing_index(
         out.push_u64_le(e.at)
         out.push_u64_le(e.len)
     }
-    blood_core.digest(BACKING_INDEX_DOMAIN, out.view_of()).append_le(mut out)
+    bloody_core.digest(BACKING_INDEX_DOMAIN, out.view_of()).append_le(mut out)
     .Some(out.into_vec())
 }
 
-priv fn backing_index_from_ranges(raw: [u8], ranges: Map<blood_core.ContentDigest, (u64, u64)>) -> Option<Vec<u8>> {
+priv fn backing_index_from_ranges(raw: [u8], ranges: Map<bloody_core.ContentDigest, (u64, u64)>) -> Option<Vec<u8>> {
     let meta = pack_meta(raw) ?? return .None
     if ranges.len() != meta.count || meta.count > BACKING_INDEX_MAX_COUNT { return .None }
     let entries = Vec.with_capacity<BackingEntry>(meta.count)
@@ -200,7 +200,7 @@ priv fn backing_index_from_ranges(raw: [u8], ranges: Map<blood_core.ContentDiges
     encode_backing_index(meta.seal, meta.pack_digest, raw.len, move entries)
 }
 
-priv fn backing_index_from_staged(f: Forest, count: u64, seal: blood_core.ContentDigest, raw: [u8]) -> Option<Vec<u8>> {
+priv fn backing_index_from_staged(f: Forest, count: u64, seal: bloody_core.ContentDigest, raw: [u8]) -> Option<Vec<u8>> {
     let meta = pack_meta(raw) ?? return .None
     if meta.seal != seal || meta.count != count || count > BACKING_INDEX_MAX_COUNT { return .None }
     let staged = f.staged()
@@ -239,7 +239,7 @@ fn backing_index_from_std(g: StdIndex, raw: [u8]) -> Option<Vec<u8>> {
         let n = std.bytes.load_u64_le(raw, frame_at)
         let payload_at = frame_at + BACKING_FRAME_PREFIX
         if !pack_payload_in_bounds(meta.end, payload_at, n) { return .None }
-        let id = blood_core.ContentDigest.load_le(slots, at) ?? return .None
+        let id = bloody_core.ContentDigest.load_le(slots, at) ?? return .None
         entries.push(BackingEntry { id, at: payload_at, len: n })
     }
     if entries.len() != meta.count { return .None }
@@ -253,8 +253,8 @@ fn try_write_backing_index(dir: str, bytes: [u8]) needs { std.sys.Fs } {
 
 priv fn validate_backing_index_bytes(
     bytes: [u8],
-    seal: blood_core.ContentDigest,
-    pack_digest: blood_core.ContentDigest,
+    seal: bloody_core.ContentDigest,
+    pack_digest: bloody_core.ContentDigest,
     backing_len: u64,
     count: u64,
 ) fails { DiskFault } {
@@ -264,21 +264,21 @@ priv fn validate_backing_index_bytes(
     if bytes.len != body_end + BACKING_INDEX_FOOTER { fail DiskFault.Corrupt }
     if std.bytes.load_u64_le(bytes, 0u64) != BACKING_INDEX_MAGIC { fail DiskFault.Corrupt }
     if std.bytes.load_u64_le(bytes, BACKING_INDEX_VERSION_AT) != BACKING_INDEX_VERSION { fail DiskFault.Corrupt }
-    if blood_core.ContentDigest.load_le(bytes, BACKING_INDEX_SEAL_AT) != .Some(seal) { fail DiskFault.Corrupt }
-    if blood_core.ContentDigest.load_le(bytes, BACKING_INDEX_DIGEST_AT) != .Some(pack_digest) { fail DiskFault.Corrupt }
+    if bloody_core.ContentDigest.load_le(bytes, BACKING_INDEX_SEAL_AT) != .Some(seal) { fail DiskFault.Corrupt }
+    if bloody_core.ContentDigest.load_le(bytes, BACKING_INDEX_DIGEST_AT) != .Some(pack_digest) { fail DiskFault.Corrupt }
     if std.bytes.load_u64_le(bytes, BACKING_INDEX_LEN_AT) != backing_len { fail DiskFault.Corrupt }
     if std.bytes.load_u64_le(bytes, BACKING_INDEX_COUNT_AT) != count { fail DiskFault.Corrupt }
-    if blood_core.ContentDigest.load_le(bytes, body_end) != .Some(blood_core.digest(BACKING_INDEX_DOMAIN, bytes[0..body_end])) {
+    if bloody_core.ContentDigest.load_le(bytes, body_end) != .Some(bloody_core.digest(BACKING_INDEX_DOMAIN, bytes[0..body_end])) {
         fail DiskFault.Corrupt
     }
     // Entries are stored in digest order, not pack order. Collect each bounded frame
     // span, sort by start offset, and verify an exact contiguous partition of
     // `[BACKING_PACK_HEADER..backing_end)` with no gaps or overlaps (O(N log N)).
     let spans = Vec.with_capacity<BackingSpan>(count)
-    let prev = blood_core.ContentDigest.zero()
+    let prev = bloody_core.ContentDigest.zero()
     for i in 0..count {
         let off = BACKING_INDEX_HEADER + i * BACKING_INDEX_ENTRY
-        let id = blood_core.ContentDigest.load_le(bytes, off) ?? fail DiskFault.Corrupt
+        let id = bloody_core.ContentDigest.load_le(bytes, off) ?? fail DiskFault.Corrupt
         if i > 0 && !(digest_order(prev, id) is .Less) { fail DiskFault.Corrupt }
         prev = id
         let payload_at = std.bytes.load_u64_le(bytes, off + BACKING_INDEX_ENTRY_AT)
@@ -300,8 +300,8 @@ priv fn validate_backing_index_bytes(
 
 fn decode_backing_index(
     move raw: Vec<u8>,
-    seal: blood_core.ContentDigest,
-    pack_digest: blood_core.ContentDigest,
+    seal: bloody_core.ContentDigest,
+    pack_digest: bloody_core.ContentDigest,
     backing_len: u64,
     count: u64,
     stamp: std.sys.Stat,
@@ -310,7 +310,7 @@ fn decode_backing_index(
     BackingIndex { backing_len, count, stamp, raw: move raw }
 }
 
-fn BackingIndex.lookup(idx: BackingIndex, h: blood_core.ContentDigest) -> Option<(u64, u64)> {
+fn BackingIndex.lookup(idx: BackingIndex, h: bloody_core.ContentDigest) -> Option<(u64, u64)> {
     let bytes = idx.raw.view_of()
     let low = 0u64
     let high = idx.count
@@ -456,7 +456,7 @@ priv fn clear_backing_mount(mut s: Session) {
 /// `MAX_OBJECT`, closing it on every path. When `expected` is supplied the read
 /// must stay on that exact inode stamp; otherwise the descriptor's own stamp is
 /// captured before reading.
-priv fn read_backing_pack_fd(move fd: std.os.Fd, expected: Option<std.sys.Stat>) -> (Vec<u8>, Map<blood_core.ContentDigest, (u64, u64)>) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn read_backing_pack_fd(move fd: std.os.Fd, expected: Option<std.sys.Stat>) -> (Vec<u8>, Map<bloody_core.ContentDigest, (u64, u64)>) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let bytes = {
         defer std.sys.close_quiet(move fd)
         let before = match expected {
@@ -475,7 +475,7 @@ priv fn read_backing_pack_fd(move fd: std.os.Fd, expected: Option<std.sys.Stat>)
 /// Read and fully verify `$dir/backing` from disk without mutating any session
 /// state. The pin must be a regular file read through the same inode `lstat`
 /// found, without following symlinks or blocking on FIFOs, bounded by `MAX_OBJECT`.
-priv fn read_backing_pack(dir: str) -> Option<(Vec<u8>, Map<blood_core.ContentDigest, (u64, u64)>)> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn read_backing_pack(dir: str) -> Option<(Vec<u8>, Map<bloody_core.ContentDigest, (u64, u64)>)> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let .Some((fd, before)) = open_backing_if_present("$dir/backing")? else { return .None }
     .Some(read_backing_pack_fd(move fd, .Some(before))?)
 }
@@ -483,7 +483,7 @@ priv fn read_backing_pack(dir: str) -> Option<(Vec<u8>, Map<blood_core.ContentDi
 /// Outcome of an indexed lookup probe against `$dir/backing`.
 enum BackingProbe { Missing, Admitted, Fallback }
 
-priv fn backing_bounded_lookup(idx: BackingIndex, h: blood_core.ContentDigest) -> Option<(u64, u64)> {
+priv fn backing_bounded_lookup(idx: BackingIndex, h: bloody_core.ContentDigest) -> Option<(u64, u64)> {
     let (at, len) = idx.lookup(h) ?? return .None
     let end = pack_frame_end(idx.backing_len) ?? return .None
     if pack_payload_in_bounds(end, at, len) { .Some((at, len)) } else { .None }
@@ -501,7 +501,7 @@ priv fn ensure_backing_fd(dir: str, mut bfd: Option<std.os.Fd>) -> Option<std.sy
     }
 }
 
-priv fn admit_from_backing_index(bfd: Option<std.os.Fd>, idx: BackingIndex, h: blood_core.ContentDigest, mut dst: Forest) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_from_backing_index(bfd: Option<std.os.Fd>, idx: BackingIndex, h: bloody_core.ContentDigest, mut dst: Forest) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let .Some((payload_at, payload_len)) = backing_bounded_lookup(idx, h) else { return false }
     let .Some(raw_fd) = bfd else { return false }
     let payload: Vec<u8> = try {
@@ -520,7 +520,7 @@ priv fn admit_from_backing_index(bfd: Option<std.os.Fd>, idx: BackingIndex, h: b
 /// Consults `cached` read-only when `local` is empty and caches any newly loaded index
 /// in `local` so isolated callers can reuse a session's index without mutating it.
 /// Callers must skip this helper when `backing_index_disabled` is set.
-fn probe_backing_indexed_into(dir: str, cached: Option<BackingIndex>, mut local: Option<BackingIndex>, mut bfd: Option<std.os.Fd>, h: blood_core.ContentDigest, mut dst: Forest) -> BackingProbe needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+fn probe_backing_indexed_into(dir: str, cached: Option<BackingIndex>, mut local: Option<BackingIndex>, mut bfd: Option<std.os.Fd>, h: bloody_core.ContentDigest, mut dst: Forest) -> BackingProbe needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let .Some(st) = ensure_backing_fd(dir, mut bfd)? else { return .Missing }
     if local is .Some(idx) {
         if !same_stat_stamp(st, idx.stamp) { return .Fallback }
@@ -539,7 +539,7 @@ fn probe_backing_indexed_into(dir: str, cached: Option<BackingIndex>, mut local:
 }
 
 /// Consume `bfd` (when open) or open `$dir/backing` and perform a full verified scan.
-fn read_backing_pack_into(dir: str, mut bfd: Option<std.os.Fd>) -> Option<(Vec<u8>, Map<blood_core.ContentDigest, (u64, u64)>)> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+fn read_backing_pack_into(dir: str, mut bfd: Option<std.os.Fd>) -> Option<(Vec<u8>, Map<bloody_core.ContentDigest, (u64, u64)>)> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let pinned = std.mem.replace<Option<std.os.Fd>>(mut bfd, Option<std.os.Fd>.None)
     match pinned {
         .Some(fd) => .Some(read_backing_pack_fd(move fd, .None)?)
@@ -581,7 +581,7 @@ priv fn Session.fallback_backing_full(mut s: Session, mut bfd: Option<std.os.Fd>
 /// Falls back to a full verified scan (disabling indexed lookup for this session and
 /// rewriting `backing.idx` on a best-effort basis when writable) when `backing.idx`
 /// is absent, stale, corrupt, misses `h`, or points to a mismatched frame or digest.
-fn Session.load_backing_page(mut s: Session, mut bfd: Option<std.os.Fd>, h: blood_core.ContentDigest) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+fn Session.load_backing_page(mut s: Session, mut bfd: Option<std.os.Fd>, h: bloody_core.ContentDigest) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if s.store.pages.mounted() || s.anchor.fence.generation.value == 0 { return }
     if s.backing_index_disabled {
         s.fallback_backing_full(mut bfd)?

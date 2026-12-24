@@ -4,7 +4,7 @@
 resulting workspace, run a fresh process for each shape and width, for example:
 
 ```sh
-BLOOD_THREADS=4 SHAPE=nested WARMUP=8 ROUNDS=101 target/waves
+BDC_THREADS=4 SHAPE=nested WARMUP=8 ROUNDS=101 target/waves
 ```
 
 Each wave returns 32 ordered shards of 128 objects each. Every object allocates a 768-byte
@@ -13,7 +13,7 @@ and records the executing thread ID. That is 4,096 buffers and 3 MiB of payload 
 `packed` maps the shards with `par_map` and emits each shard serially. `nested` maps the
 same shards with an inner `par_map` over each shard's objects.
 
-The pool width, including the owner, must match `BLOOD_THREADS`. After **every** wave the
+The pool width, including the owner, must match `BDC_THREADS`. After **every** wave the
 benchmark checks each byte and digest in order against a serial pass and checks the fixed
 ordered checksum `12639980123957711825`. Warmups are checked but excluded from statistics.
 

@@ -22,4 +22,4 @@ mkdir -p "$work/examples/easyracer"
 cp "$here/package.bd" "$work/examples/easyracer/"
 cp -R "$here/src" "$work/examples/easyracer/src"
 printf 'Workspace { members: ["std", "pkg/**", "examples/easyracer"] }\n' > "$work/workspace.bd"
-(cd "$work" && BLOOD_STD_STORE=0 "$bdc" load --stage-only . && BLOOD_STD_STORE=0 "$bdc" --frozen build --release easyracer.main -o "$out")
+(cd "$work" && BDC_STD_STORE=0 "$bdc" load --stage-only . && BDC_STD_STORE=0 "$bdc" --frozen build --release easyracer.main -o "$out")

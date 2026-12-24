@@ -78,7 +78,7 @@ _rv_grep() {
     [ "$rv_grc" -eq 0 ] || [ "$rv_grc" -eq 1 ]
 }
 
-# Resolves a `blood` executable path containing `/` to its canonical parent directory plus
+# Resolves a `bloody` executable path containing `/` to its canonical parent directory plus
 # basename, leaving bare command names untouched for PATH lookup. Writes the result into
 # `rv_blood` (avoiding a caller-side subshell; `dirname`/`basename`/`pwd` still strip trailing
 # newlines on paths containing `/`). Guards against `parent = "-"`
@@ -161,7 +161,7 @@ refusal_check_verdict() {
         printf 'FAIL %s: grep failed\n' "$rv_name"
         return 1
     }
-    rv_trap_lines=$(printf '%s\n' "$rv_out" | _rv_grep -E '^(\[[a-z_][a-z_]*\] |blood trap:|error:)') || {
+    rv_trap_lines=$(printf '%s\n' "$rv_out" | _rv_grep -E '^(\[[a-z_][a-z_]*\] |bloody trap:|error:)') || {
         printf 'FAIL %s: grep failed\n' "$rv_name"
         return 1
     }
@@ -177,7 +177,7 @@ refusal_check_verdict() {
     else
         rv_bad_traps=
     fi
-    rv_raw_traps=$(printf '%s\n' "$rv_out" | _rv_grep -E '^blood trap:') || {
+    rv_raw_traps=$(printf '%s\n' "$rv_out" | _rv_grep -E '^bloody trap:') || {
         printf 'FAIL %s: grep failed\n' "$rv_name"
         return 1
     }

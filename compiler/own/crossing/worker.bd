@@ -1,13 +1,13 @@
 /// Worker layer-shareability, spawn, and callback-argument crossing checks for `crossing.bd`.
 /// Covers service/layer reachability (`cx_worker_layers`, `cx_layer_violation`), `cx_spawn`, `cx_callback_arg`, and `cx_multi_arm_slot`.
-namespace blood.own;
+namespace bloody.own;
 
 /// Whether `row` is a Bloody service a `CallbackShareable` worker closure may forward
 /// (`shareable service` or `std.tasks.Tasks`, matching `compiler/check/service.bd`).
-priv fn cx_blood_service_shareable(env: blood.Sigs, row: u32) -> bool {
+priv fn cx_bloody_service_shareable(env: bloody.Sigs, row: u32) -> bool {
     if row.to_u64() >= env.sig_count() { return false }
     let sig = env.sig_view(row.to_u64())
-    if sig.node is blood.SigNode.Service { origin, foreign: false, shareable } {
+    if sig.node is bloody.SigNode.Service { origin, foreign: false, shareable } {
         shareable || origin == STD_TASKS_ORIGIN
     } else {
         true
@@ -15,14 +15,14 @@ priv fn cx_blood_service_shareable(env: blood.Sigs, row: u32) -> bool {
 }
 
 /// Whether `services` (resolved from `row`) includes `std.tasks.Tasks` — the sole non-`shareable`
-/// Bloody service exempt in `cx_blood_service_shareable` without `layer_shareable_refused` at its
+/// Bloody service exempt in `cx_bloody_service_shareable` without `layer_shareable_refused` at its
 /// layer definition. A concrete `Tasks` layer reaching a worker (including via `ServiceShareable`)
 /// must therefore still satisfy the `shareable` check on its own `needs` and `inner` evidence.
-priv fn cx_layer_is_tasks(env: blood.Sigs, row: u32, services: Vec<blood.SlotPath>) -> bool {
+priv fn cx_layer_is_tasks(env: bloody.Sigs, row: u32, services: Vec<bloody.SlotPath>) -> bool {
     for sp in services {
-        if blood.row_from(env, row, sp) is .Some(sr) && sr.to_u64() < env.sig_count() {
+        if bloody.row_from(env, row, sp) is .Some(sr) && sr.to_u64() < env.sig_count() {
             let sig = env.sig_view(sr.to_u64())
-            if sig.node is blood.SigNode.Service { origin, foreign: false, .. } && origin == STD_TASKS_ORIGIN {
+            if sig.node is bloody.SigNode.Service { origin, foreign: false, .. } && origin == STD_TASKS_ORIGIN {
                 return true
             }
         }
@@ -30,12 +30,12 @@ priv fn cx_layer_is_tasks(env: blood.Sigs, row: u32, services: Vec<blood.SlotPat
     false
 }
 
-priv fn cx_owner_row(owner: blood.cfg.Cfg, self_row: Option<u32>, env: blood.Sigs) -> Option<u32> {
+priv fn cx_owner_row(owner: bloody.cfg.Cfg, self_row: Option<u32>, env: bloody.Sigs) -> Option<u32> {
     match self_row {
         Option.Some(value) => Option.Some(value)
         Option.None => match owner.header.group {
             Option.Some(gm) => sg_member_row(owner, env, gm.index)
-            Option.None => if owner.header.hash == blood.zero_hash() {
+            Option.None => if owner.header.hash == bloody.zero_hash() {
                 Option<u32>.None
             } else {
                 for i in 0..env.defs.len() {
@@ -48,10 +48,10 @@ priv fn cx_owner_row(owner: blood.cfg.Cfg, self_row: Option<u32>, env: blood.Sig
 
 /// Whether any need in `needs` (resolved from `row`) names a Bloody service that is neither
 /// `shareable` nor `std.tasks.Tasks`.
-priv fn cx_needs_blood_unshareable(env: blood.Sigs, row: u32, needs: Vec<blood.SlotPath>) -> bool {
+priv fn cx_needs_bloody_unshareable(env: bloody.Sigs, row: u32, needs: Vec<bloody.SlotPath>) -> bool {
     for np in needs {
-        let Option.Some(nr) = blood.row_from(env, row, np) else { return true }
-        if !cx_blood_service_shareable(env, nr) { return true }
+        let Option.Some(nr) = bloody.row_from(env, row, np) else { return true }
+        if !cx_bloody_service_shareable(env, nr) { return true }
     }
     false
 }
@@ -59,32 +59,32 @@ priv fn cx_needs_blood_unshareable(env: blood.Sigs, row: u32, needs: Vec<blood.S
 /// Whether calling `callee` directly requires an unmarked Bloody service (neither `shareable`
 /// nor `std.tasks.Tasks`), checked against the callee's own service or `needs` so a multi-service
 /// layer implementing both unmarked `A` and shareable `B` cannot smuggle `A` via `fn via() needs { A }`.
-priv fn cx_callee_blood_unshareable(owner: blood.cfg.Cfg, self_row: Option<u32>, env: blood.Sigs, callee: blood.Callee) -> bool {
+priv fn cx_callee_bloody_unshareable(owner: bloody.cfg.Cfg, self_row: Option<u32>, env: bloody.Sigs, callee: bloody.Callee) -> bool {
     match callee {
-        blood.Callee.Op { slot, .. } => match blood.row_from(env, std.u32.MAX, blood.SlotPath { slots: [slot] }) {
-            Option.Some(srow) => !cx_blood_service_shareable(env, srow)
+        bloody.Callee.Op { slot, .. } => match bloody.row_from(env, std.u32.MAX, bloody.SlotPath { slots: [slot] }) {
+            Option.Some(srow) => !cx_bloody_service_shareable(env, srow)
             Option.None => true
         }
-        blood.Callee.Slot { slot } => match blood.row_from(env, std.u32.MAX, blood.SlotPath { slots: [slot] }) {
+        bloody.Callee.Slot { slot } => match bloody.row_from(env, std.u32.MAX, bloody.SlotPath { slots: [slot] }) {
             Option.Some(row) if row.to_u64() < env.sig_count() => {
                 let sig = env.sig_view(row.to_u64())
                 match sig.node {
-                    blood.SigNode.Fn { needs, .. } => cx_needs_blood_unshareable(env, row, needs)
-                    blood.SigNode.Refined => false
+                    bloody.SigNode.Fn { needs, .. } => cx_needs_bloody_unshareable(env, row, needs)
+                    bloody.SigNode.Refined => false
                     _ => true
                 }
             }
             _ => true
         }
-        blood.Callee.SelfRef => match cx_owner_row(owner, self_row, env) {
+        bloody.Callee.SelfRef => match cx_owner_row(owner, self_row, env) {
             Option.Some(row) if row.to_u64() < env.sig_count() => {
                 let sig = env.sig_view(row.to_u64())
-                if sig.node is blood.SigNode.Fn { needs, .. } { cx_needs_blood_unshareable(env, row, needs) }
-                else { cx_needs_blood_unshareable(env, std.u32.MAX, owner.header.needs) }
+                if sig.node is bloody.SigNode.Fn { needs, .. } { cx_needs_bloody_unshareable(env, row, needs) }
+                else { cx_needs_bloody_unshareable(env, std.u32.MAX, owner.header.needs) }
             }
-            _ => cx_needs_blood_unshareable(env, std.u32.MAX, owner.header.needs)
+            _ => cx_needs_bloody_unshareable(env, std.u32.MAX, owner.header.needs)
         }
-        blood.Callee.Member { index } => {
+        bloody.Callee.Member { index } => {
             let is_self = owner.header.group is Option.Some(gm) && gm.index < gm.count && gm.index == index
             let row_opt = match sg_member_row(owner, env, index) {
                 Option.Some(v) => Option.Some(v)
@@ -93,11 +93,11 @@ priv fn cx_callee_blood_unshareable(owner: blood.cfg.Cfg, self_row: Option<u32>,
             match row_opt {
                 Option.Some(row) if row.to_u64() < env.sig_count() => {
                     let sig = env.sig_view(row.to_u64())
-                    if sig.node is blood.SigNode.Fn { needs, .. } { cx_needs_blood_unshareable(env, row, needs) }
-                    else if is_self { cx_needs_blood_unshareable(env, std.u32.MAX, owner.header.needs) }
+                    if sig.node is bloody.SigNode.Fn { needs, .. } { cx_needs_bloody_unshareable(env, row, needs) }
+                    else if is_self { cx_needs_bloody_unshareable(env, std.u32.MAX, owner.header.needs) }
                     else { true }
                 }
-                _ => if is_self { cx_needs_blood_unshareable(env, std.u32.MAX, owner.header.needs) } else { true }
+                _ => if is_self { cx_needs_bloody_unshareable(env, std.u32.MAX, owner.header.needs) } else { true }
             }
         }
         _ => false
@@ -106,13 +106,13 @@ priv fn cx_callee_blood_unshareable(owner: blood.cfg.Cfg, self_row: Option<u32>,
 
 /// Whether `owner`'s `Evidence.Bound { param }` names an unmarked Bloody `needs` service
 /// (neither `shareable` nor `std.tasks.Tasks`).
-priv fn cx_bound_need_unshareable(owner: blood.cfg.Cfg, self_row: Option<u32>, env: blood.Sigs, param: u32) -> bool {
+priv fn cx_bound_need_unshareable(owner: bloody.cfg.Cfg, self_row: Option<u32>, env: bloody.Sigs, param: u32) -> bool {
     if owner.header.needs.len() == 0 { return false }
     // When `owner` has no `Sig` row in `env` (e.g. standalone `crossing_judge`), `generics.len()`
     // is unknown so check all `owner.header.needs` conservatively (still fails closed on any
     // unresolved, forwarded, or unmarked Bloody service).
     let Option.Some(orow) = cx_owner_row(owner, self_row, env) else {
-        return cx_needs_blood_unshareable(env, std.u32.MAX, owner.header.needs)
+        return cx_needs_bloody_unshareable(env, std.u32.MAX, owner.header.needs)
     }
     if orow.to_u64() >= env.sig_count() { return true }
     let owner_sig = env.sig_view(orow.to_u64())
@@ -122,10 +122,10 @@ priv fn cx_bound_need_unshareable(owner: blood.cfg.Cfg, self_row: Option<u32>, e
     let target = p - n_gen
     let idx: u64 = 0
     for np in owner.header.needs {
-        let Option.Some(nrow) = blood.row_at(env, np) else { return true }
+        let Option.Some(nrow) = bloody.row_at(env, np) else { return true }
         if nrow.to_u64() >= env.sig_count() { return true }
-        if !blood.Sig.takes_evidence(env.sig_view(nrow.to_u64())) { continue }
-        if idx == target { return !cx_blood_service_shareable(env, nrow) }
+        if !bloody.Sig.takes_evidence(env.sig_view(nrow.to_u64())) { continue }
+        if idx == target { return !cx_bloody_service_shareable(env, nrow) }
         idx += 1
     }
     false
@@ -134,25 +134,25 @@ priv fn cx_bound_need_unshareable(owner: blood.cfg.Cfg, self_row: Option<u32>, e
 @derive(Copy)
 priv enum LayerVisit { Unseen, Visiting, Done }
 
-priv fn cx_worker_layers(root: blood.cfg.Cfg, owner: blood.cfg.Cfg, self_row: Option<u32>, env: blood.Sigs, oracle: CalleeOracle, ci: blood.ClosureId, require_shareable: bool, mut seen: Vec<LayerVisit>, mut bounds: Vec<blood.SlotBound>) -> Option<blood.WorkerViolation> fails { blood.Unsupported } {
-    let i = blood.Ordinal.index(ci)
+priv fn cx_worker_layers(root: bloody.cfg.Cfg, owner: bloody.cfg.Cfg, self_row: Option<u32>, env: bloody.Sigs, oracle: CalleeOracle, ci: bloody.ClosureId, require_shareable: bool, mut seen: Vec<LayerVisit>, mut bounds: Vec<bloody.SlotBound>) -> Option<bloody.WorkerViolation> fails { bloody.Unsupported } {
+    let i = bloody.Ordinal.index(ci)
     // A closure nests only inside another: one reached again inside itself, or an id outside the
     // table, is a malformed graph, never a job that reaches nothing.
     if i >= root.closures.rows.len() || i >= seen.len() || seen[i] is .Visiting { fail sg_malformed(0) }
-    if seen[i] is .Done { return Option<blood.WorkerViolation>.None }
+    if seen[i] is .Done { return Option<bloody.WorkerViolation>.None }
     seen[i] = .Visiting
     let body = root.closures.rows[i].body
-    if body.spliced_calls.len() == 0 && !body.ops.rows.any(|op| op is blood.cfg.Op.Closure || op is blood.cfg.Op.Call) { seen[i] = .Done; return Option<blood.WorkerViolation>.None }
+    if body.spliced_calls.len() == 0 && !body.ops.rows.any(|op| op is bloody.cfg.Op.Closure || op is bloody.cfg.Op.Call) { seen[i] = .Done; return Option<bloody.WorkerViolation>.None }
     let m = type_memo_new()
     for op in body.ops.rows {
-        let held: Option<blood.WorkerViolation> = match op {
-            blood.cfg.Op.Call { callee, evidence, .. } => {
-                let bad: Option<blood.WorkerViolation> = Option.None
+        let held: Option<bloody.WorkerViolation> = match op {
+            bloody.cfg.Op.Call { callee, evidence, .. } => {
+                let bad: Option<bloody.WorkerViolation> = Option.None
                 match callee {
-                    blood.Callee.Op { slot, .. } => if sg_foreign_unshared(env, slot) is Option.Some(origin) { bad = Option.Some(blood.WorkerViolation.UnsharedExtern { origin }) }
-                    blood.Callee.Slot { slot } => if slot.to_u64() < oracle.slot_sigs.len() && oracle.slot_sigs[slot.to_u64()] is Option.Some(cs) && cs.unshared_extern is Option.Some(origin) { bad = Option.Some(blood.WorkerViolation.UnsharedExtern { origin }) }
-                    blood.Callee.SelfRef => if oracle.self_sig is Option.Some(cs) && cs.unshared_extern is Option.Some(origin) { bad = Option.Some(blood.WorkerViolation.UnsharedExtern { origin }) }
-                    blood.Callee.Member { index } => if index.to_u64() < oracle.group_sigs.len() && oracle.group_sigs[index.to_u64()] is Option.Some(cs) && cs.unshared_extern is Option.Some(origin) { bad = Option.Some(blood.WorkerViolation.UnsharedExtern { origin }) }
+                    bloody.Callee.Op { slot, .. } => if sg_foreign_unshared(env, slot) is Option.Some(origin) { bad = Option.Some(bloody.WorkerViolation.UnsharedExtern { origin }) }
+                    bloody.Callee.Slot { slot } => if slot.to_u64() < oracle.slot_sigs.len() && oracle.slot_sigs[slot.to_u64()] is Option.Some(cs) && cs.unshared_extern is Option.Some(origin) { bad = Option.Some(bloody.WorkerViolation.UnsharedExtern { origin }) }
+                    bloody.Callee.SelfRef => if oracle.self_sig is Option.Some(cs) && cs.unshared_extern is Option.Some(origin) { bad = Option.Some(bloody.WorkerViolation.UnsharedExtern { origin }) }
+                    bloody.Callee.Member { index } => if index.to_u64() < oracle.group_sigs.len() && oracle.group_sigs[index.to_u64()] is Option.Some(cs) && cs.unshared_extern is Option.Some(origin) { bad = Option.Some(bloody.WorkerViolation.UnsharedExtern { origin }) }
                     _ => ()
                 }
                 if bad is Option.None {
@@ -160,13 +160,13 @@ priv fn cx_worker_layers(root: blood.cfg.Cfg, owner: blood.cfg.Cfg, self_row: Op
                         if cx_layer_violation(body, owner, self_row, env, mut m, oracle, ev, 0, require_shareable, mut bounds)? is Option.Some { value: v } { break Option.Some { value: v } }
                     } else { Option.None }
                 }
-                if bad is Option.None && require_shareable && cx_callee_blood_unshareable(owner, self_row, env, callee) {
+                if bad is Option.None && require_shareable && cx_callee_bloody_unshareable(owner, self_row, env, callee) {
                     bad = cx_not_portable()
                 }
                 bad
             }
-            blood.cfg.Op.Closure { closure, .. } => cx_worker_layers(root, owner, self_row, env, oracle, closure, require_shareable, mut seen, mut bounds)?
-            _ => Option<blood.WorkerViolation>.None
+            bloody.cfg.Op.Closure { closure, .. } => cx_worker_layers(root, owner, self_row, env, oracle, closure, require_shareable, mut seen, mut bounds)?
+            _ => Option<bloody.WorkerViolation>.None
         }
         if held is Option.Some { return held }
     }
@@ -176,12 +176,12 @@ priv fn cx_worker_layers(root: blood.cfg.Cfg, owner: blood.cfg.Cfg, self_row: Op
         for ev in sc.evidence {
             if cx_layer_violation(body, owner, self_row, env, mut m, oracle, ev, 0, require_shareable, mut bounds)? is Option.Some(v) { return Option.Some(v) }
         }
-        if require_shareable && cx_callee_blood_unshareable(owner, self_row, env, sc.callee) {
+        if require_shareable && cx_callee_bloody_unshareable(owner, self_row, env, sc.callee) {
             return cx_not_portable()
         }
     }
     seen[i] = .Done
-    Option<blood.WorkerViolation>.None
+    Option<bloody.WorkerViolation>.None
 }
 
 /// Checks evidence row `ev` for worker shareability: rejects non-`Shareable+Portable` layer state,
@@ -189,58 +189,58 @@ priv fn cx_worker_layers(root: blood.cfg.Cfg, owner: blood.cfg.Cfg, self_row: Op
 /// published `FactsSig.unshared_extern`, a stateless `SystemEnv` included, or declared unshared
 /// `needs`/`op_needs`); records `SlotBoundKind.ServiceShareable` for open `needs` and trait bounds
 /// (including `bound != 0`, since `put_type_params_with` can sort a real trait past a marker like
-/// `std.Copy` — e.g. `blood.query.frontier_share<S: std.Copy + Stage>`). `cx_generics_ev_range`
+/// `std.Copy` — e.g. `bloody.query.frontier_share<S: std.Copy + Stage>`). `cx_generics_ev_range`
 /// conservatively checks every bound of `param` at call sites until `SlotBound` stores a bound ordinal.
-priv fn cx_layer_violation(g: blood.cfg.Cfg, owner: blood.cfg.Cfg, self_row: Option<u32>, env: blood.Sigs, mut m: TypeMemo, oracle: CalleeOracle, ev: blood.EvidenceId, depth: u32, require_shareable: bool, mut bounds: Vec<blood.SlotBound>) -> Option<blood.WorkerViolation> fails { blood.Unsupported } {
-    let i = blood.Ordinal.index(ev)
+priv fn cx_layer_violation(g: bloody.cfg.Cfg, owner: bloody.cfg.Cfg, self_row: Option<u32>, env: bloody.Sigs, mut m: TypeMemo, oracle: CalleeOracle, ev: bloody.EvidenceId, depth: u32, require_shareable: bool, mut bounds: Vec<bloody.SlotBound>) -> Option<bloody.WorkerViolation> fails { bloody.Unsupported } {
+    let i = bloody.Ordinal.index(ev)
     if depth > 64 || i >= g.evidence.len() { fail sg_malformed(0) }
     match g.evidence[i] {
-        blood.Evidence.Bound { param, .. } => {
+        bloody.Evidence.Bound { param, .. } => {
             if require_shareable && cx_bound_need_unshareable(owner, self_row, env, param) {
                 return cx_not_portable()
             }
-            note_slot_bound(mut bounds, blood.SlotBound { slot: param, kind: blood.SlotBoundKind.ServiceShareable })
+            note_slot_bound(mut bounds, bloody.SlotBound { slot: param, kind: bloody.SlotBoundKind.ServiceShareable })
             return .None
         }
-        blood.Evidence.Impl { slot, args, inner } => {
+        bloody.Evidence.Impl { slot, args, inner } => {
             // A layer a bundle supplies is read through the slot its walked row has (`impl_evidence_slot`).
             if impl_evidence_slot(env, slot) is .Some(si) && si < oracle.slot_sigs.len() && oracle.slot_sigs[si] is .Some(ls) && ls.unshared_extern is .Some(origin) {
-                return .Some(blood.WorkerViolation.UnsharedExtern { origin })
+                return .Some(bloody.WorkerViolation.UnsharedExtern { origin })
             }
             let inner_require = require_shareable
-            if blood.row_from(env, std.u32.MAX, slot) is .Some(row) && row.to_u64() < env.sig_count() {
+            if bloody.row_from(env, std.u32.MAX, slot) is .Some(row) && row.to_u64() < env.sig_count() {
                 let sig = env.sig_view(row.to_u64())
                 match sig.node {
-                    blood.SigNode.Service { origin, foreign: true, shareable } =>
-                        if !shareable { return .Some(blood.WorkerViolation.UnsharedExtern { origin }) }
-                    blood.SigNode.Layer { services, needs, .. } => {
+                    bloody.SigNode.Service { origin, foreign: true, shareable } =>
+                        if !shareable { return .Some(bloody.WorkerViolation.UnsharedExtern { origin }) }
+                    bloody.SigNode.Layer { services, needs, .. } => {
                         let strict = require_shareable || cx_layer_is_tasks(env, row, services)
                         inner_require = strict
-                        if blood.layer_has_state(sig) {
-                            if layer_thread_local(g.header.hash, g.types, env, mut m, row, args, mut bounds)? is .Some(field) { return .Some(blood.WorkerViolation.LayerState { field }) }
+                        if bloody.layer_has_state(sig) {
+                            if layer_thread_local(g.header.hash, g.types, env, mut m, row, args, mut bounds)? is .Some(field) { return .Some(bloody.WorkerViolation.LayerState { field }) }
                         }
                         if sg_needs_unshared(env, row, needs) is .Some(origin) {
-                            return .Some(blood.WorkerViolation.UnsharedExtern { origin })
+                            return .Some(bloody.WorkerViolation.UnsharedExtern { origin })
                         }
-                        if strict && cx_needs_blood_unshareable(env, row, needs) {
+                        if strict && cx_needs_bloody_unshareable(env, row, needs) {
                             return cx_not_portable()
                         }
                         if strict && services.len() != 0 {
                             let ok = for sp in services {
-                                if blood.row_from(env, row, sp) is .Some(sr) && cx_blood_service_shareable(env, sr) { break true }
+                                if bloody.row_from(env, row, sp) is .Some(sr) && cx_bloody_service_shareable(env, sr) { break true }
                             } else { false }
                             if !ok { return cx_not_portable() }
                         }
                     }
-                    blood.SigNode.Impl { op_needs, .. } => {
+                    bloody.SigNode.Impl { op_needs, .. } => {
                         for on in op_needs {
                             if sg_needs_unshared(env, row, on.needs) is .Some(origin) {
-                                return .Some(blood.WorkerViolation.UnsharedExtern { origin })
+                                return .Some(bloody.WorkerViolation.UnsharedExtern { origin })
                             }
                         }
                         if require_shareable {
                             for on in op_needs {
-                                if cx_needs_blood_unshareable(env, row, on.needs) {
+                                if cx_needs_bloody_unshareable(env, row, on.needs) {
                                     return cx_not_portable()
                                 }
                             }
@@ -256,70 +256,70 @@ priv fn cx_layer_violation(g: blood.cfg.Cfg, owner: blood.cfg.Cfg, self_row: Opt
 }
 
 /// Whether service op `which` at `slot` is the non-foreign service `want`'s op `name`.
-priv fn cx_service_op(env: blood.Sigs, slot: u16, which: u32, want: blood.NominalOrigin, name: str) -> bool {
-    match blood.row_at(env, blood.SlotPath { slots: [slot] }) {
-        Option.Some(row) if row.to_u64() < env.sig_count() => { let sig = env.sig_view(row.to_u64()); sig.node is blood.SigNode.Service { origin, ops, foreign } && !foreign && origin == want && which.to_u64() < ops.len() && ops[which.to_u64()].name == name }
+priv fn cx_service_op(env: bloody.Sigs, slot: u16, which: u32, want: bloody.NominalOrigin, name: str) -> bool {
+    match bloody.row_at(env, bloody.SlotPath { slots: [slot] }) {
+        Option.Some(row) if row.to_u64() < env.sig_count() => { let sig = env.sig_view(row.to_u64()); sig.node is bloody.SigNode.Service { origin, ops, foreign } && !foreign && origin == want && which.to_u64() < ops.len() && ops[which.to_u64()].name == name }
         _ => false
     }
 }
 
-priv fn cx_tasks_op(g: blood.cfg.Cfg, env: blood.Sigs, op: blood.cfg.OpId, name: str) -> bool {
-    match g.ops.rows[blood.Ordinal.index(op)] {
-        blood.cfg.Op.Call { callee: blood.Callee.Op { slot, op: which }, .. } => cx_service_op(env, slot, which, STD_TASKS_ORIGIN, name)
+priv fn cx_tasks_op(g: bloody.cfg.Cfg, env: bloody.Sigs, op: bloody.cfg.OpId, name: str) -> bool {
+    match g.ops.rows[bloody.Ordinal.index(op)] {
+        bloody.cfg.Op.Call { callee: bloody.Callee.Op { slot, op: which }, .. } => cx_service_op(env, slot, which, STD_TASKS_ORIGIN, name)
         _ => false
     }
 }
 
 /// The one write of a never-mutated root local, so its value is statically known.
-priv fn cx_fill_source(g: blood.cfg.Cfg, place: blood.cfg.PlaceId) -> Option<blood.cfg.TempId> {
-    let p = g.places.rows[blood.Ordinal.index(place)]
-    let blood.cfg.Root.Local { local } = p.root else { return Option<blood.cfg.TempId>.None }
-    if p.steps.len() != 0 { return Option<blood.cfg.TempId>.None }
-    let found: Option<blood.cfg.TempId> = Option.None
+priv fn cx_fill_source(g: bloody.cfg.Cfg, place: bloody.cfg.PlaceId) -> Option<bloody.cfg.TempId> {
+    let p = g.places.rows[bloody.Ordinal.index(place)]
+    let bloody.cfg.Root.Local { local } = p.root else { return Option<bloody.cfg.TempId>.None }
+    if p.steps.len() != 0 { return Option<bloody.cfg.TempId>.None }
+    let found: Option<bloody.cfg.TempId> = Option.None
     for op in g.ops.rows {
         match op {
-            blood.cfg.Op.Fill { dst, src } => if g.places.rows[blood.Ordinal.index(dst)].root == p.root {
-                if found is Option.Some || g.places.rows[blood.Ordinal.index(dst)].steps.len() != 0 { return Option<blood.cfg.TempId>.None }
+            bloody.cfg.Op.Fill { dst, src } => if g.places.rows[bloody.Ordinal.index(dst)].root == p.root {
+                if found is Option.Some || g.places.rows[bloody.Ordinal.index(dst)].steps.len() != 0 { return Option<bloody.cfg.TempId>.None }
                 found = Option.Some(src)
             }
-            blood.cfg.Op.Bind { local: bound, site } => if bound == local {
+            bloody.cfg.Op.Bind { local: bound, site } => if bound == local {
                 if found is Option.Some { return Option.None }
-                let src = g.places.rows[blood.Ordinal.index(g.uses.rows[blood.Ordinal.index(site)].place)]
-                let blood.cfg.Root.Temp { temp } = src.root else { return Option.None }
+                let src = g.places.rows[bloody.Ordinal.index(g.uses.rows[bloody.Ordinal.index(site)].place)]
+                let bloody.cfg.Root.Temp { temp } = src.root else { return Option.None }
                 if src.steps.len() != 0 { return Option.None }
                 found = Option.Some(temp)
             }
             _ => ()
         }
     }
-    for site in g.uses.rows { if site.how is blood.cfg.Use.Mut && g.places.rows[blood.Ordinal.index(site.place)].root == p.root { return Option<blood.cfg.TempId>.None } }
+    for site in g.uses.rows { if site.how is bloody.cfg.Use.Mut && g.places.rows[bloody.Ordinal.index(site.place)].root == p.root { return Option<bloody.cfg.TempId>.None } }
     found
 }
 
 /// The closure literal a worker operand names, through at most `CX_WORKER_HOPS` reads of
 /// uniquely filled locals; `None` for a callable this body cannot trace (unknown or reassigned).
-priv fn cx_worker_closure(g: blood.cfg.Cfg, defs: Vec<Option<blood.cfg.OpId>>, arg: blood.cfg.Arg) -> Option<blood.ClosureId> {
+priv fn cx_worker_closure(g: bloody.cfg.Cfg, defs: Vec<Option<bloody.cfg.OpId>>, arg: bloody.cfg.Arg) -> Option<bloody.ClosureId> {
     let cur = arg
     for _hop in 0..CX_WORKER_HOPS {
-        let place: blood.cfg.PlaceId = match cur {
-            blood.cfg.Arg.Site { site } => g.uses.rows[blood.Ordinal.index(site)].place
-            blood.cfg.Arg.Temp { temp } => {
-                let ti = blood.Ordinal.index(temp)
-                let def: Option<blood.cfg.OpId> = if ti < defs.len() { defs[ti] } else { Option<blood.cfg.OpId>.None }
-                let Option.Some(d) = def else { return Option<blood.ClosureId>.None }
-                match g.ops.rows[blood.Ordinal.index(d)] {
-                    blood.cfg.Op.Closure { closure, .. } => return Option.Some(closure)
-                    blood.cfg.Op.Read { site, .. } => g.uses.rows[blood.Ordinal.index(site)].place
-                    _ => return Option<blood.ClosureId>.None
+        let place: bloody.cfg.PlaceId = match cur {
+            bloody.cfg.Arg.Site { site } => g.uses.rows[bloody.Ordinal.index(site)].place
+            bloody.cfg.Arg.Temp { temp } => {
+                let ti = bloody.Ordinal.index(temp)
+                let def: Option<bloody.cfg.OpId> = if ti < defs.len() { defs[ti] } else { Option<bloody.cfg.OpId>.None }
+                let Option.Some(d) = def else { return Option<bloody.ClosureId>.None }
+                match g.ops.rows[bloody.Ordinal.index(d)] {
+                    bloody.cfg.Op.Closure { closure, .. } => return Option.Some(closure)
+                    bloody.cfg.Op.Read { site, .. } => g.uses.rows[bloody.Ordinal.index(site)].place
+                    _ => return Option<bloody.ClosureId>.None
                 }
             }
         }
         match cx_fill_source(g, place) {
-            Option.Some(src) => { cur = blood.cfg.Arg.Temp { temp: src } }
-            Option.None => return Option<blood.ClosureId>.None
+            Option.Some(src) => { cur = bloody.cfg.Arg.Temp { temp: src } }
+            Option.None => return Option<bloody.ClosureId>.None
         }
     }
-    Option<blood.ClosureId>.None
+    Option<bloody.ClosureId>.None
 }
 
 /// `Tasks.fork(frame, job)`: a moved capture (or a job's `cell_store_at` payload) must be
@@ -327,178 +327,178 @@ priv fn cx_worker_closure(g: blood.cfg.Cfg, defs: Vec<Option<blood.cfg.OpId>>, a
 /// `all`/`race` result slot (`Portable`). A fork's view of the body's own callable formal
 /// (`par_map`'s `f`) is no value to judge here: it records `CallbackShareable` on that formal,
 /// and each caller proves it of the closure it passes (`cx_callback_arg`).
-priv fn cx_spawn(g: blood.cfg.Cfg, root: blood.cfg.Cfg, owner: blood.cfg.Cfg, self_row: Option<u32>, at_root: bool, env: blood.Sigs, mut m: TypeMemo, oracle: CalleeOracle, defs: Vec<Option<blood.cfg.OpId>>, op: blood.cfg.OpId, args: Vec<blood.cfg.Arg>, mut bounds: Vec<blood.SlotBound>) -> Option<blood.WorkerViolation> fails { blood.Unsupported } {
-    let n = blood.Ordinal.index(op).to_u32()
+priv fn cx_spawn(g: bloody.cfg.Cfg, root: bloody.cfg.Cfg, owner: bloody.cfg.Cfg, self_row: Option<u32>, at_root: bool, env: bloody.Sigs, mut m: TypeMemo, oracle: CalleeOracle, defs: Vec<Option<bloody.cfg.OpId>>, op: bloody.cfg.OpId, args: Vec<bloody.cfg.Arg>, mut bounds: Vec<bloody.SlotBound>) -> Option<bloody.WorkerViolation> fails { bloody.Unsupported } {
+    let n = bloody.Ordinal.index(op).to_u32()
     if args.len() < 2 { fail sg_malformed(n) }
     let ci = cx_worker_closure(g, defs, args[1]) ?? return cx_not_portable()
-    if blood.Ordinal.index(ci) >= g.closures.rows.len() { fail sg_malformed(n) }
+    if bloody.Ordinal.index(ci) >= g.closures.rows.len() { fail sg_malformed(n) }
     let seen: Vec<LayerVisit> = Vec.filled(root.closures.rows.len(), LayerVisit.Unseen)
     if cx_worker_layers(root, owner, self_row, env, oracle, ci, false, mut seen, mut bounds)? is Option.Some(v) { return Option.Some(v) }
     let cl = g.closure(ci)
     let child_memo = type_memo_new()
     for body_op in cl.body.ops.rows {
-        if body_op is blood.cfg.Op.Intrinsic { row: blood.intrinsics.IntrinsicId.CellStoreAt, type_args, .. } && type_args.len() == 1 {
-            if !cx_meets(cl.body, env, mut child_memo, type_args[0], blood.SlotBoundKind.Portable, mut bounds)? { return cx_not_portable() }
+        if body_op is bloody.cfg.Op.Intrinsic { row: bloody.intrinsics.IntrinsicId.CellStoreAt, type_args, .. } && type_args.len() == 1 {
+            if !cx_meets(cl.body, env, mut child_memo, type_args[0], bloody.SlotBoundKind.Portable, mut bounds)? { return cx_not_portable() }
         }
     }
     for k in 0..cl.captures.len() {
         let cap = cl.captures[k]
-        if blood.Ordinal.index(cap) >= g.locals.rows.len() { fail sg_malformed(n) }
+        if bloody.Ordinal.index(cap) >= g.locals.rows.len() { fail sg_malformed(n) }
         let ty = g.local_of(cap).ty
-        let how = if k < cl.capture_modes.len() { cl.capture_modes[k] } else { blood.Binder.View }
+        let how = if k < cl.capture_modes.len() { cl.capture_modes[k] } else { bloody.Binder.View }
         let ok = match how {
-            blood.Binder.View => if at_root && blood.Ordinal.index(cap) < g.header.param_count.to_u64() && cx_callable(g, ty) {
-                note_slot_bound(mut bounds, blood.SlotBound { slot: blood.Ordinal.index(cap).to_u32(), kind: blood.SlotBoundKind.CallbackShareable })
+            bloody.Binder.View => if at_root && bloody.Ordinal.index(cap) < g.header.param_count.to_u64() && cx_callable(g, ty) {
+                note_slot_bound(mut bounds, bloody.SlotBound { slot: bloody.Ordinal.index(cap).to_u32(), kind: bloody.SlotBoundKind.CallbackShareable })
                 true
-            } else { cx_meets(g, env, mut m, ty, blood.SlotBoundKind.Shareable, mut bounds)? }
-            blood.Binder.Move => cx_meets(g, env, mut m, ty, blood.SlotBoundKind.Portable, mut bounds)?
-            blood.Binder.Mut => cx_multi_arm_slot(g, env, op, ci, cap) && cx_meets(g, env, mut m, ty, blood.SlotBoundKind.Portable, mut bounds)?
+            } else { cx_meets(g, env, mut m, ty, bloody.SlotBoundKind.Shareable, mut bounds)? }
+            bloody.Binder.Move => cx_meets(g, env, mut m, ty, bloody.SlotBoundKind.Portable, mut bounds)?
+            bloody.Binder.Mut => cx_multi_arm_slot(g, env, op, ci, cap) && cx_meets(g, env, mut m, ty, bloody.SlotBoundKind.Portable, mut bounds)?
         }
         if !ok { return cx_not_portable() }
     }
-    Option<blood.WorkerViolation>.None
+    Option<bloody.WorkerViolation>.None
 }
 
-priv fn cx_callable(g: blood.cfg.Cfg, ty: blood.TyId) -> bool {
-    match g.type_node(ty) { Option.Some(blood.TyNode.Closure) | Option.Some(blood.TyNode.Fn) => true, _ => false }
+priv fn cx_callable(g: bloody.cfg.Cfg, ty: bloody.TyId) -> bool {
+    match g.type_node(ty) { Option.Some(bloody.TyNode.Closure) | Option.Some(bloody.TyNode.Fn) => true, _ => false }
 }
 
 /// The local an argument reads whole: a callable formal passed straight on.
-priv fn cx_arg_local(g: blood.cfg.Cfg, defs: Vec<Option<blood.cfg.OpId>>, arg: blood.cfg.Arg) -> Option<blood.LocalId> {
-    let place: blood.cfg.PlaceId = match arg {
-        blood.cfg.Arg.Site { site } => g.uses.rows[blood.Ordinal.index(site)].place
-        blood.cfg.Arg.Temp { temp } => {
-            let ti = blood.Ordinal.index(temp)
-            let def: Option<blood.cfg.OpId> = if ti < defs.len() { defs[ti] } else { Option<blood.cfg.OpId>.None }
-            let Option.Some(d) = def else { return Option<blood.LocalId>.None }
-            let blood.cfg.Op.Read { site, .. } = g.ops.rows[blood.Ordinal.index(d)] else { return Option<blood.LocalId>.None }
-            g.uses.rows[blood.Ordinal.index(site)].place
+priv fn cx_arg_local(g: bloody.cfg.Cfg, defs: Vec<Option<bloody.cfg.OpId>>, arg: bloody.cfg.Arg) -> Option<bloody.LocalId> {
+    let place: bloody.cfg.PlaceId = match arg {
+        bloody.cfg.Arg.Site { site } => g.uses.rows[bloody.Ordinal.index(site)].place
+        bloody.cfg.Arg.Temp { temp } => {
+            let ti = bloody.Ordinal.index(temp)
+            let def: Option<bloody.cfg.OpId> = if ti < defs.len() { defs[ti] } else { Option<bloody.cfg.OpId>.None }
+            let Option.Some(d) = def else { return Option<bloody.LocalId>.None }
+            let bloody.cfg.Op.Read { site, .. } = g.ops.rows[bloody.Ordinal.index(d)] else { return Option<bloody.LocalId>.None }
+            g.uses.rows[bloody.Ordinal.index(site)].place
         }
     }
-    let p = g.places.rows[blood.Ordinal.index(place)]
-    if p.steps.len() != 0 { return Option<blood.LocalId>.None }
-    match p.root { blood.cfg.Root.Local { local } => Option.Some(local), _ => Option<blood.LocalId>.None }
+    let p = g.places.rows[bloody.Ordinal.index(place)]
+    if p.steps.len() != 0 { return Option<bloody.LocalId>.None }
+    match p.root { bloody.cfg.Root.Local { local } => Option.Some(local), _ => Option<bloody.LocalId>.None }
 }
 
 /// A call's argument for a callee formal bound `CallbackShareable`: the callee runs it on worker
 /// threads while this body waits. A closure literal (or a named function, written as one) must
 /// reach no unshared extern service or thread-local layer, and capture only by view. Concrete
 /// captures are scoped to the call; open ones still require `Shareable` at every instantiation.
-priv fn cx_callback_arg(g: blood.cfg.Cfg, root: blood.cfg.Cfg, owner: blood.cfg.Cfg, self_row: Option<u32>, at_root: bool, env: blood.Sigs, domains: BodyDomains, mut m: TypeMemo, oracle: CalleeOracle, defs: Vec<Option<blood.cfg.OpId>>, args: Vec<blood.cfg.Arg>, slot: u32, mut bounds: Vec<blood.SlotBound>) -> Option<blood.WorkerViolation> fails { blood.Unsupported } {
+priv fn cx_callback_arg(g: bloody.cfg.Cfg, root: bloody.cfg.Cfg, owner: bloody.cfg.Cfg, self_row: Option<u32>, at_root: bool, env: bloody.Sigs, domains: BodyDomains, mut m: TypeMemo, oracle: CalleeOracle, defs: Vec<Option<bloody.cfg.OpId>>, args: Vec<bloody.cfg.Arg>, slot: u32, mut bounds: Vec<bloody.SlotBound>) -> Option<bloody.WorkerViolation> fails { bloody.Unsupported } {
     let k = slot.to_u64()
     if k >= args.len() { fail sg_malformed(0) }
-    if cx_arg_local(g, defs, args[k]) is Option.Some(local) && blood.Ordinal.index(local) < g.header.param_count.to_u64() && cx_callable(g, g.local_of(local).ty) {
+    if cx_arg_local(g, defs, args[k]) is Option.Some(local) && bloody.Ordinal.index(local) < g.header.param_count.to_u64() && cx_callable(g, g.local_of(local).ty) {
         if !at_root { return cx_not_portable() }
-        note_slot_bound(mut bounds, blood.SlotBound { slot: blood.Ordinal.index(local).to_u32(), kind: blood.SlotBoundKind.CallbackShareable })
-        return Option<blood.WorkerViolation>.None
+        note_slot_bound(mut bounds, bloody.SlotBound { slot: bloody.Ordinal.index(local).to_u32(), kind: bloody.SlotBoundKind.CallbackShareable })
+        return Option<bloody.WorkerViolation>.None
     }
     let ci = cx_worker_closure(g, defs, args[k]) ?? return cx_not_portable()
-    if blood.Ordinal.index(ci) >= g.closures.rows.len() { fail sg_malformed(0) }
+    if bloody.Ordinal.index(ci) >= g.closures.rows.len() { fail sg_malformed(0) }
     let seen: Vec<LayerVisit> = Vec.filled(root.closures.rows.len(), LayerVisit.Unseen)
     if cx_worker_layers(root, owner, self_row, env, oracle, ci, true, mut seen, mut bounds)? is Option.Some(v) { return Option.Some(v) }
     let cl = g.closure(ci)
     for i in 0..cl.captures.len() {
         let cap = cl.captures[i]
-        if blood.Ordinal.index(cap) >= g.locals.rows.len() { fail sg_malformed(0) }
-        let viewed = i >= cl.capture_modes.len() || cl.capture_modes[i] is blood.Binder.View
+        if bloody.Ordinal.index(cap) >= g.locals.rows.len() { fail sg_malformed(0) }
+        let viewed = i >= cl.capture_modes.len() || cl.capture_modes[i] is bloody.Binder.View
         if !viewed { return cx_not_portable() }
         let ty = g.local_of(cap).ty
-        let ti = blood.Ordinal.index(ty)
+        let ti = bloody.Ordinal.index(ty)
         if ti < domains.type_own.len() && !domains.type_own[ti].has_param {
             // `has_param` stops at borrowed storage. If the walk found a parameter behind
             // a view or slice, recheck the whole capture under the ordinary signature rule.
-            let pending: Vec<blood.SlotBound> = []
+            let pending: Vec<bloody.SlotBound> = []
             if !collect_crossing_in(g.header.hash, g.types, env, mut m, ty, CrossingQ.Scoped, 0, mut pending)? { return cx_not_portable() }
             if pending.len() == 0 { continue }
         }
-        if !cx_meets(g, env, mut m, ty, blood.SlotBoundKind.Shareable, mut bounds)? { return cx_not_portable() }
+        if !cx_meets(g, env, mut m, ty, bloody.SlotBoundKind.Shareable, mut bounds)? { return cx_not_portable() }
     }
-    Option<blood.WorkerViolation>.None
+    Option<bloody.WorkerViolation>.None
 }
 
-priv fn cx_local_place(g: blood.cfg.Cfg, place: blood.cfg.PlaceId, local: blood.LocalId) -> bool {
-    g.places.rows[blood.Ordinal.index(place)].root is blood.cfg.Root.Local { local: found } && found == local
+priv fn cx_local_place(g: bloody.cfg.Cfg, place: bloody.cfg.PlaceId, local: bloody.LocalId) -> bool {
+    g.places.rows[bloody.Ordinal.index(place)].root is bloody.cfg.Root.Local { local: found } && found == local
 }
 
-priv fn cx_local_store(g: blood.cfg.Cfg, op: blood.cfg.OpId) -> bool {
-    g.ops.rows[blood.Ordinal.index(op)] is blood.cfg.Op.Fill { dst, .. } && g.places.rows[blood.Ordinal.index(dst)].root is blood.cfg.Root.Local
+priv fn cx_local_store(g: bloody.cfg.Cfg, op: bloody.cfg.OpId) -> bool {
+    g.ops.rows[bloody.Ordinal.index(op)] is bloody.cfg.Op.Fill { dst, .. } && g.places.rows[bloody.Ordinal.index(dst)].root is bloody.cfg.Root.Local
 }
 
 /// Whether the closure body stores into a local on some path after op `at`.
-priv fn cx_stores_after(body: blood.cfg.Cfg, at: blood.cfg.OpId) -> bool {
+priv fn cx_stores_after(body: bloody.cfg.Cfg, at: bloody.cfg.OpId) -> bool {
     let seen: Vec<bool> = Vec.filled(body.blocks.rows.len(), false)
-    let work: Vec<blood.cfg.BlockId> = []
+    let work: Vec<bloody.cfg.BlockId> = []
     for bi in 0..body.blocks.rows.len() {
         let past = false
         for op in body.blocks.rows[bi].ops {
             if past && cx_local_store(body, op) { return true }
             if op == at { past = true }
         }
-        if past { for to in blood.cfg.term_targets(body.blocks.rows[bi].term) { work.push(to) } }
+        if past { for to in bloody.cfg.term_targets(body.blocks.rows[bi].term) { work.push(to) } }
     }
     let cursor: u64 = 0
     while cursor < work.len() {
-        let i = blood.Ordinal.index(work[cursor])
+        let i = bloody.Ordinal.index(work[cursor])
         cursor = cursor + 1
         if i >= seen.len() || seen[i] { continue }
         seen[i] = true
         for op in body.blocks.rows[i].ops { if cx_local_store(body, op) { return true } }
-        for to in blood.cfg.term_targets(body.blocks.rows[i].term) { work.push(to) }
+        for to in bloody.cfg.term_targets(body.blocks.rows[i].term) { work.push(to) }
     }
     false
 }
 
-priv fn cx_enum_temp(g: blood.cfg.Cfg, temp: blood.cfg.TempId, variant: u32, fields: u64) -> bool {
+priv fn cx_enum_temp(g: bloody.cfg.Cfg, temp: bloody.cfg.TempId, variant: u32, fields: u64) -> bool {
     for op in g.ops.rows {
-        if op is blood.cfg.Op.Make { dst, shape: blood.cfg.Shape.Enum { variant: tag }, parts } && dst == temp { return tag == variant && parts.len() == fields }
+        if op is bloody.cfg.Op.Make { dst, shape: bloody.cfg.Shape.Enum { variant: tag }, parts } && dst == temp { return tag == variant && parts.len() == fields }
     }
     false
 }
 
-priv fn cx_op_block(g: blood.cfg.Cfg, op: blood.cfg.OpId) -> Option<blood.cfg.BlockId> {
-    for bi in 0..g.blocks.rows.len() { if g.blocks.rows[bi].ops.contains(op) { return Option.Some(blood.Ordinal.of(bi)) } }
-    Option<blood.cfg.BlockId>.None
+priv fn cx_op_block(g: bloody.cfg.Cfg, op: bloody.cfg.OpId) -> Option<bloody.cfg.BlockId> {
+    for bi in 0..g.blocks.rows.len() { if g.blocks.rows[bi].ops.contains(op) { return Option.Some(bloody.Ordinal.of(bi)) } }
+    Option<bloody.cfg.BlockId>.None
 }
 
 /// A compiler-made `all`/`race` result slot: a non-parameter local starting `None`, captured by
 /// this job alone, written once as `Some(..)` as the job's last store, and read only after the
 /// fork's task joins, with only forks and joins between the fork and that join in its block.
-priv fn cx_multi_arm_slot(g: blood.cfg.Cfg, env: blood.Sigs, fork: blood.cfg.OpId, ci: blood.ClosureId, cap: blood.LocalId) -> bool {
-    if blood.Ordinal.index(cap) < g.header.param_count.to_u64() { return false }
+priv fn cx_multi_arm_slot(g: bloody.cfg.Cfg, env: bloody.Sigs, fork: bloody.cfg.OpId, ci: bloody.ClosureId, cap: bloody.LocalId) -> bool {
+    if bloody.Ordinal.index(cap) < g.header.param_count.to_u64() { return false }
     for i in 0..g.closures.rows.len() {
-        if i != blood.Ordinal.index(ci) && g.closures.rows[i].captures.contains(cap) { return false }
+        if i != bloody.Ordinal.index(ci) && g.closures.rows[i].captures.contains(cap) { return false }
     }
     let body = g.closure(ci).body
-    let write: Option<blood.cfg.OpId> = Option.None
+    let write: Option<bloody.cfg.OpId> = Option.None
     for i in 0..body.ops.rows.len() {
         let op = body.ops.rows[i]
-        if op is blood.cfg.Op.Fill { dst, src } && cx_local_place(body, dst, cap) {
-            if write is Option.Some || body.places.rows[blood.Ordinal.index(dst)].steps.len() != 0 || !cx_enum_temp(body, src, 1, 1) { return false }
-            write = Option.Some(blood.Ordinal.of(i))
+        if op is bloody.cfg.Op.Fill { dst, src } && cx_local_place(body, dst, cap) {
+            if write is Option.Some || body.places.rows[bloody.Ordinal.index(dst)].steps.len() != 0 || !cx_enum_temp(body, src, 1, 1) { return false }
+            write = Option.Some(bloody.Ordinal.of(i))
         }
-        if op is blood.cfg.Op.Bind { local, .. } && local == cap { return false }
+        if op is bloody.cfg.Op.Bind { local, .. } && local == cap { return false }
     }
     let Option.Some(wrote) = write else { return false }
     if cx_stores_after(body, wrote) { return false }
     for site in body.uses.rows { if cx_local_place(body, site.place, cap) { return false } }
     let inits: u64 = 0
     for op in g.ops.rows {
-        if op is blood.cfg.Op.Fill { dst, src } && cx_local_place(g, dst, cap) {
-            if g.places.rows[blood.Ordinal.index(dst)].steps.len() != 0 || !cx_enum_temp(g, src, 0, 0) { return false }
+        if op is bloody.cfg.Op.Fill { dst, src } && cx_local_place(g, dst, cap) {
+            if g.places.rows[bloody.Ordinal.index(dst)].steps.len() != 0 || !cx_enum_temp(g, src, 0, 0) { return false }
             inits = inits + 1
         }
-        if op is blood.cfg.Op.Bind { local, site } && local == cap {
-            let place = g.places.rows[blood.Ordinal.index(g.uses.rows[blood.Ordinal.index(site)].place)]
-            let blood.cfg.Root.Temp { temp } = place.root else { return false }
+        if op is bloody.cfg.Op.Bind { local, site } && local == cap {
+            let place = g.places.rows[bloody.Ordinal.index(g.uses.rows[bloody.Ordinal.index(site)].place)]
+            let bloody.cfg.Root.Temp { temp } = place.root else { return false }
             if place.steps.len() != 0 || !cx_enum_temp(g, temp, 0, 0) { return false }
             inits = inits + 1
         }
     }
     if inits != 1 { return false }
-    let blood.cfg.Op.Call { dst: task, .. } = g.ops.rows[blood.Ordinal.index(fork)] else { return false }
-    let task_place: Option<blood.cfg.PlaceId> = Option.None
+    let bloody.cfg.Op.Call { dst: task, .. } = g.ops.rows[bloody.Ordinal.index(fork)] else { return false }
+    let task_place: Option<bloody.cfg.PlaceId> = Option.None
     for op in g.ops.rows {
-        if op is blood.cfg.Op.Fill { dst, src } && src == task {
+        if op is bloody.cfg.Op.Fill { dst, src } && src == task {
             if task_place is Option.Some { return false }
             task_place = Option.Some(dst)
         }
@@ -507,21 +507,21 @@ priv fn cx_multi_arm_slot(g: blood.cfg.Cfg, env: blood.Sigs, fork: blood.cfg.OpI
     if !(cx_fill_source(g, held) is Option.Some(value) && value == task) { return false }
     let Option.Some(spine) = cx_op_block(g, fork) else { return false }
     for site in g.uses.rows {
-        if cx_local_place(g, site.place, cap) && site.how is blood.cfg.Use.Mut && !(g.ops.rows[blood.Ordinal.index(site.op)] is blood.cfg.Op.Closure { closure, .. } && closure == ci) { return false }
+        if cx_local_place(g, site.place, cap) && site.how is bloody.cfg.Use.Mut && !(g.ops.rows[bloody.Ordinal.index(site.op)] is bloody.cfg.Op.Closure { closure, .. } && closure == ci) { return false }
     }
     let started = false
     let joined = false
-    for at in g.blocks.rows[blood.Ordinal.index(spine)].ops {
+    for at in g.blocks.rows[bloody.Ordinal.index(spine)].ops {
         if at == fork { started = true; continue }
-        if started && !joined && g.ops.rows[blood.Ordinal.index(at)] is blood.cfg.Op.Call { args, .. } {
+        if started && !joined && g.ops.rows[bloody.Ordinal.index(at)] is bloody.cfg.Op.Call { args, .. } {
             if cx_tasks_op(g, env, at, "join_raw") {
                 if args.len() != 1 { return false }
-                if g.arg_site(args[0]) is Option.Some(s) && g.places.rows[blood.Ordinal.index(g.uses.rows[blood.Ordinal.index(s)].place)].root == g.places.rows[blood.Ordinal.index(held)].root { joined = true }
+                if g.arg_site(args[0]) is Option.Some(s) && g.places.rows[bloody.Ordinal.index(g.uses.rows[bloody.Ordinal.index(s)].place)].root == g.places.rows[bloody.Ordinal.index(held)].root { joined = true }
             } else if !cx_tasks_op(g, env, at, "fork") { return false }
         }
         for site in g.uses.rows {
             if site.op == at && cx_local_place(g, site.place, cap) {
-                if !joined && !(g.ops.rows[blood.Ordinal.index(at)] is blood.cfg.Op.Closure { closure, .. } && closure == ci) { return false }
+                if !joined && !(g.ops.rows[bloody.Ordinal.index(at)] is bloody.cfg.Op.Closure { closure, .. } && closure == ci) { return false }
             }
         }
     }

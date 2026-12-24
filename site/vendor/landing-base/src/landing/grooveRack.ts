@@ -1,12 +1,12 @@
 /**
- * The chart as the groove's rack. At full bloom (bloodGroove.ts, stage 2) a benchmark chart
+ * The chart as the groove's rack. At full bloom (bloodyGroove.ts, stage 2) a benchmark chart
  * stops being a table of measurements and becomes the kit's meters: six stems where the six
  * workloads were, their hit counts and levels turning on the same digit wheels, and the bars
  * (VoidBarsCanvas, `viz`) following the sound. It is a TabSpec like any other, so every word
  * sweeps in place on the way in, and the real rows sweep back the moment the music stops.
  *
  * The Requiem's stage (requiemStageFx.ts) also sings over it: from the lock-in to the return the
- * rows, the column heads and the caption turn into the Blood liturgy (`chantRack`), one rite per
+ * rows, the column heads and the caption turn into the Bloody liturgy (`chantRack`), one rite per
  * act, louder every act. On the live pages that is the rack's words; in the audition lab (no
  * groove in bloom) it is the real chart's words, its bars and numbers untouched. Every line fits
  * its column (20 characters for a row, 9 for a narrow head, 45 for the caption), so nothing reflows.
@@ -18,7 +18,7 @@
 
 import { useMemo, useSyncExternalStore } from "react"
 import type { RowSpec, TabSpec } from "./BenchCharts"
-import { type GrooveFrame, grooveFrame, grooveRestFrame, subscribeGroove } from "./bloodGroove"
+import { type GrooveFrame, grooveFrame, grooveRestFrame, subscribeGroove } from "./bloodyGroove"
 import { GROOVE_BPM } from "./grooveSynth"
 
 /* ------------------------------------------------------------------ the liturgy */
@@ -29,7 +29,7 @@ export type Rite = "lockin" | "awake" | "choir" | "storm" | "overdrive" | "apoca
 interface Liturgy {
   /** Six rows, 20 characters at most (the label column is 20ch). */
   rows: readonly string[]
-  /** workload, gain (14ch), blood (9ch), rival (9ch), and the head over the bar's rival end. */
+  /** workload, gain (14ch), bloody (9ch), rival (9ch), and the head over the bar's rival end. */
   cols: readonly [string, string, string, string, string]
   /** The caption, 45 characters at most (null: the kit's own). */
   foot: string | null
@@ -45,7 +45,7 @@ const LITURGY: Record<Rite, Liturgy> = {
   // Bars 4..7: the compiler wakes.
   awake: {
     rows: ["zero unsafe", "no gc", "proved bounds", "typed effects", "dropped once", "the store remembers"],
-    cols: ["rite", "sworn", "blood", "unsafe", "unsafe (0%)"],
+    cols: ["rite", "sworn", "bloody", "unsafe", "unsafe (0%)"],
     foot: "the rite begins · zero unsafe · no gc",
   },
   // Bars 8..11: the choir sings it whole, the chant running down the rows two to a line of verse.
@@ -161,12 +161,12 @@ function rackRows(frame: GrooveFrame, count: number, sung: readonly string[] | n
     // The bars are driven by the live meters; this is only where they stand before the canvas is up.
     frac: Math.max(0.02, (frame.levels[i] ?? 0) / 100),
     gain: { n: frame.hits[i] ?? 0, d: 0, suffix: frame.rack ? (i === 4 ? " rung" : i === 5 ? " beats" : " sung") : i === 5 ? " bars" : " hits" },
-    bloodVal: { n: frame.levels[i] ?? 0, d: 0, suffix: " %" },
+    bloodyVal: { n: frame.levels[i] ?? 0, d: 0, suffix: " %" },
     rivalVal: { n: frame.peaks[i] ?? 0, d: 0, suffix: " %" },
   }))
 }
 
-const colsOf = (c: Liturgy["cols"]) => ({ workloadCol: c[0], gainCol: c[1], bloodCol: c[2], rivalCol: c[3], rivalHead: c[4] })
+const colsOf = (c: Liturgy["cols"]) => ({ workloadCol: c[0], gainCol: c[1], bloodyCol: c[2], rivalCol: c[3], rivalHead: c[4] })
 
 /**
  * The rack to print in place of `base` while the groove is in full bloom, or `base` sung over

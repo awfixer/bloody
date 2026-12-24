@@ -1,7 +1,7 @@
 /* POSIX transfer helper for local Kitty graphics `t=f`, `t=t`, and `t=s` loads (`pkg/ui/terminal`).
  *
  * Exposes an opaque, mutex-guarded table of 16 bounded result slots keyed by monotonic
- * nonzero tokens so Blood never handles raw pointers or faces double-free races.
+ * nonzero tokens so Bloody never handles raw pointers or faces double-free races.
  * `mmap(2)` is used for `t=s` on macOS because Darwin XNU rejects `read()`/`pread()` on
  * `shm_open(3)` descriptors and prevents resizing after `ftruncate`; non-Apple POSIX uses a
  * bounded `pread(2)` loop (avoiding `SIGBUS` on concurrent peer truncation). Regular files
@@ -56,10 +56,10 @@ typedef struct {
     uint64_t token;
     uint8_t *buf;
     uint64_t len;
-} blood_kt_slot;
+} bloody_kt_slot;
 
 static pthread_mutex_t g_kt_mu = PTHREAD_MUTEX_INITIALIZER;
-static blood_kt_slot g_kt_slots[BLOOD_KT_SLOTS];
+static bloody_kt_slot g_kt_slots[BLOOD_KT_SLOTS];
 static uint64_t g_kt_next_token = 1u;
 
 static int32_t kt_map_errno(int err) {
@@ -341,7 +341,7 @@ static bool kt_joined_contains_marker(
 /* Distinct error codes (`NotFound` / `InvalidOffset` / `TooLarge` / `AccessDenied`) expose a
  * path's size and existence; callers must explicitly opt into `allow_file` (`t=f`) to use this
  * entry point. */
-int32_t blood_ui_terminal_kt_file_take(
+int32_t bloody_ui_terminal_kt_file_take(
     const uint8_t *path_ptr,
     uint64_t path_len,
     uint64_t offset,
@@ -403,7 +403,7 @@ int32_t blood_ui_terminal_kt_file_take(
     return rc;
 }
 
-int32_t blood_ui_terminal_kt_temp_take(
+int32_t bloody_ui_terminal_kt_temp_take(
     const uint8_t *dir_ptr,
     uint64_t dir_len,
     const uint8_t *rel_ptr,
@@ -519,7 +519,7 @@ int32_t blood_ui_terminal_kt_temp_take(
     return rc;
 }
 
-int32_t blood_ui_terminal_kt_shm_take(
+int32_t bloody_ui_terminal_kt_shm_take(
     const uint8_t *name_ptr,
     uint64_t name_len,
     uint64_t offset,
@@ -647,7 +647,7 @@ int32_t blood_ui_terminal_kt_shm_take(
 #endif
 }
 
-int32_t blood_ui_terminal_kt_copy(uint64_t token, uint8_t *dst, uint64_t dst_len) {
+int32_t bloody_ui_terminal_kt_copy(uint64_t token, uint8_t *dst, uint64_t dst_len) {
     if (token == 0u || dst == NULL || dst_len == 0u) {
         return 1;
     }
@@ -668,7 +668,7 @@ int32_t blood_ui_terminal_kt_copy(uint64_t token, uint8_t *dst, uint64_t dst_len
     return rc;
 }
 
-void blood_ui_terminal_kt_free(uint64_t token) {
+void bloody_ui_terminal_kt_free(uint64_t token) {
     if (token == 0u) {
         return;
     }

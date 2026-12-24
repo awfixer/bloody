@@ -1,12 +1,12 @@
-namespace blood.query;
+namespace bloody.query;
 
 /// Close a validated `LinkInputs` value using the pinned reader's wave without starting producers.
-priv fn close_link_inputs(mut r: PinnedQuery, link: blood_core.Product, inputs: LinkInputs) -> ClosedBundle needs { std.sys.Fs } fails { QueryFault } {
+priv fn close_link_inputs(mut r: PinnedQuery, link: bloody_core.Product, inputs: LinkInputs) -> ClosedBundle needs { std.sys.Fs } fails { QueryFault } {
     let (program, _) = close_link_inputs_cached(mut r, link, inputs, "", false, .BranchGreen, .None)?
     program
 }
 
-priv fn close_link_inputs_cached(mut r: PinnedQuery, link: blood_core.Product, inputs: LinkInputs, disk_dir: str, writable: bool, index_kind: IndexKind, replayed_from: Option<CacheStamp>) -> (ClosedBundle, Option<PendingCloseWrite>) needs { std.sys.Fs } fails { QueryFault } {
+priv fn close_link_inputs_cached(mut r: PinnedQuery, link: bloody_core.Product, inputs: LinkInputs, disk_dir: str, writable: bool, index_kind: IndexKind, replayed_from: Option<CacheStamp>) -> (ClosedBundle, Option<PendingCloseWrite>) needs { std.sys.Fs } fails { QueryFault } {
     let pin = r.cache.pin.fence
     // The wave travels as its own value for this pass, so an admission can extend the input memo it
     // carries without borrowing the pinned reader twice; every exit puts it back.
@@ -19,7 +19,7 @@ priv fn close_link_inputs_cached(mut r: PinnedQuery, link: blood_core.Product, i
     }
 }
 
-priv fn closed_at_cached(mut r: PinnedQuery, link: blood_core.Product, disk_dir: str, writable: bool, index_kind: IndexKind, replayed_from: Option<CacheStamp>) -> (ClosedBundle, Option<PendingCloseWrite>) needs { std.sys.Fs } fails { QueryFault } {
+priv fn closed_at_cached(mut r: PinnedQuery, link: bloody_core.Product, disk_dir: str, writable: bool, index_kind: IndexKind, replayed_from: Option<CacheStamp>) -> (ClosedBundle, Option<PendingCloseWrite>) needs { std.sys.Fs } fails { QueryFault } {
     ensure_dev_link(mut r, link)?
     // Lend the cached directory instead of copying all of it: the bundle copies only the graph and
     // test tables it keeps. Every exit puts it back.
@@ -33,13 +33,13 @@ priv fn closed_at_cached(mut r: PinnedQuery, link: blood_core.Product, disk_dir:
     }
 }
 
-priv fn close_cached_link(mut r: PinnedQuery, link: blood_core.Product, links: Map<blood_core.Product, LinkInputs>, disk_dir: str, writable: bool, index_kind: IndexKind, replayed_from: Option<CacheStamp>) -> (ClosedBundle, Option<PendingCloseWrite>) needs { std.sys.Fs } fails { QueryFault } {
+priv fn close_cached_link(mut r: PinnedQuery, link: bloody_core.Product, links: Map<bloody_core.Product, LinkInputs>, disk_dir: str, writable: bool, index_kind: IndexKind, replayed_from: Option<CacheStamp>) -> (ClosedBundle, Option<PendingCloseWrite>) needs { std.sys.Fs } fails { QueryFault } {
     let .Some(inputs) = links.get_view(link) else { fail QueryFault.MissingFacet }
     close_link_inputs_cached(mut r, link, inputs, disk_dir, writable, index_kind, replayed_from)?
 }
 
 /// A full close can open a verified facet on this pin. It cannot start a producer.
-priv fn open_for_close(mut cache: Cache, mut wave: Wave, key: blood_core.OutputKey) needs { std.sys.Fs } fails { QueryFault } {
+priv fn open_for_close(mut cache: Cache, mut wave: Wave, key: bloody_core.OutputKey) needs { std.sys.Fs } fails { QueryFault } {
     let p = key.provider
     if !wave.computed.contains(p) && !replay_std(mut cache, mut wave, p)? && !replay_task(mut cache, mut wave, p)? { fail QueryFault.MissingMemo }
     open_facet(mut cache, mut wave, key)?
@@ -55,14 +55,14 @@ priv fn open_for_close(mut cache: Cache, mut wave: Wave, key: blood_core.OutputK
 /// Admit `key` for a close unless this pin already holds it: in the wave's memo, or in this
 /// recorder once that memo is full (`ADMIT_MEMO_LIMIT`). Fetching it again would copy the same
 /// pinned bytes into the same slot.
-priv fn admit_close_input(mut owner: blood.store_v2.Session, pin: blood_core.PublishFence, mut wave: Wave, mut recorder: WaveRecorder, key: blood_core.InputKey) needs { std.sys.Fs } fails { QueryFault } {
+priv fn admit_close_input(mut owner: bloody.store_v2.Session, pin: bloody_core.PublishFence, mut wave: Wave, mut recorder: WaveRecorder, key: bloody_core.InputKey) needs { std.sys.Fs } fails { QueryFault } {
     wave_sync_admitted_fence(mut wave, pin)
     if recorder.inputs.contains(key) || wave.memo.inputs.contains(key) { return }
     admit_input(mut owner, pin, mut wave, mut recorder, key)?
 }
 
 /// Decode a resident facet directly from its borrowed `wave.computed` bytes without cloning.
-priv fn decode_resident_facet<T: bind.Pack>(wave: Wave, key: blood_core.OutputKey) -> Option<T> {
+priv fn decode_resident_facet<T: bind.Pack>(wave: Wave, key: bloody_core.OutputKey) -> Option<T> {
     let rows = wave.computed.get_view(key.provider) ?? return .None
     for row in rows.view_of() {
         if row.facet == key.facet && row.answer is .Ready(bytes) {
@@ -73,14 +73,14 @@ priv fn decode_resident_facet<T: bind.Pack>(wave: Wave, key: blood_core.OutputKe
 }
 
 /// The read a close recorder records when it observes the ready facet at `key` in `out`.
-priv fn settled_output_read(wave: Wave, key: blood_core.OutputKey, out: blood_core.Output) -> blood_core.Read {
-    let digest = wave.memo.digests.get_cloned(key) ?? blood_core.projection(out).digest
-    blood_core.Read { selector: .Output(key), seen: .Present(digest) }
+priv fn settled_output_read(wave: Wave, key: bloody_core.OutputKey, out: bloody_core.Output) -> bloody_core.Read {
+    let digest = wave.memo.digests.get_cloned(key) ?? bloody_core.projection(out).digest
+    bloody_core.Read { selector: .Output(key), seen: .Present(digest) }
 }
 
 /// id's Signature row decoded from the resident bytes it borrows, with the read the walk records
 /// for it. None when the provider is unopened or refused, or the row is unreadable.
-priv fn settled_signature(wave: Wave, id: blood_core.DefId, key: blood_core.OutputKey) -> Option<(blood_core.Read, SigShellRow)> {
+priv fn settled_signature(wave: Wave, id: bloody_core.DefId, key: bloody_core.OutputKey) -> Option<(bloody_core.Read, SigShellRow)> {
     let rows = wave.computed.get_view(key.provider) ?? return .None
     for out in rows.view_of() { if refused(out.answer) is .Some(_) { return .None } }
     for out in rows.view_of() {
@@ -93,7 +93,7 @@ priv fn settled_signature(wave: Wave, id: blood_core.DefId, key: blood_core.Outp
 }
 
 /// `settled_signature` for a nominal's Fields row.
-priv fn settled_fields(wave: Wave, id: blood_core.DefId, key: blood_core.OutputKey) -> Option<(blood_core.Read, FrontSigRow)> {
+priv fn settled_fields(wave: Wave, id: bloody_core.DefId, key: bloody_core.OutputKey) -> Option<(bloody_core.Read, FrontSigRow)> {
     let rows = wave.computed.get_view(key.provider) ?? return .None
     for out in rows.view_of() { if refused(out.answer) is .Some(_) { return .None } }
     for out in rows.view_of() {
@@ -110,21 +110,21 @@ priv fn settled_fields(wave: Wave, id: blood_core.DefId, key: blood_core.OutputK
 /// grow, and `accept_task` drops a re-settled `Contract`'s rows, so a pooled row is the one
 /// `settled_signature` would decode, under the same read. A provider that is unopened or refused
 /// takes the settled path, which turns it down exactly as before.
-priv fn shared_signature(mut wave: Wave, id: blood_core.DefId) -> Option<(blood_core.Read, SigShellRow)> {
+priv fn shared_signature(mut wave: Wave, id: bloody_core.DefId) -> Option<(bloody_core.Read, SigShellRow)> {
     if !wave.reconcile || wave.shared_front.signatures.len() == 0 || !settled_clean(wave, id) { return .None }
     let _ = wave.shared_front.sig_pool_idx.remove(id)
     wave.shared_front.signatures.remove(id)
 }
 
 /// `shared_signature` for a nominal's Fields row.
-priv fn shared_fields(mut wave: Wave, id: blood_core.DefId) -> Option<(blood_core.Read, FrontSigRow)> {
+priv fn shared_fields(mut wave: Wave, id: bloody_core.DefId) -> Option<(bloody_core.Read, FrontSigRow)> {
     if !wave.reconcile || wave.shared_front.fields.len() == 0 || !settled_clean(wave, id) { return .None }
     let _ = wave.shared_front.field_pool_idx.remove(id)
     wave.shared_front.fields.remove(id)
 }
 
 /// Whether id's `Contract` is resident with no refused answer.
-priv fn settled_clean(wave: Wave, id: blood_core.DefId) -> bool {
+priv fn settled_clean(wave: Wave, id: bloody_core.DefId) -> bool {
     let rows = wave.computed.get_view(member_product(id, .Contract)) ?? return false
     for out in rows.view_of() { if refused(out.answer) is .Some(_) { return false } }
     true
@@ -138,7 +138,7 @@ priv fn settled_clean(wave: Wave, id: blood_core.DefId) -> bool {
 /// it, so the walk that follows replays that read instead of decoding the row again. A reconcile
 /// wave's lanes already decoded most rows into `wave.shared_front` (`run_wave` keeps it for a
 /// `.Roots` close); such a row is moved over instead of decoded a second time.
-priv fn layout_edges(mut wave: Wave, id: blood_core.DefId) -> Vec<Option<blood.ingest.Lineage>> {
+priv fn layout_edges(mut wave: Wave, id: bloody_core.DefId) -> Vec<Option<bloody.ingest.Lineage>> {
     let contract = member_product(id, .Contract)
     let fresh = wave.memo.signatures.get_view(id) is .Some(hit) && hit.verified == wave.memo.epoch
     if !fresh {
@@ -178,17 +178,17 @@ priv fn layout_edges(mut wave: Wave, id: blood_core.DefId) -> Vec<Option<blood.i
 /// `SigsView.complete` learns one edge level per pass, so a nominal graph N levels deep used to cost
 /// N whole close walks. Opening only verifies a settled facet on this pin: the walk still records
 /// each read it makes, so a row it never reaches adds nothing to its evidence.
-priv fn open_layout_closure(mut owner: blood.store_v2.Session, mut cache: Cache, pin: blood_core.PublishFence, mut wave: Wave, mut recorder: WaveRecorder, mut seen: Set<blood_core.DefId>, move todo: Vec<blood_core.DefId>) needs { std.sys.Fs } fails { QueryFault } {
+priv fn open_layout_closure(mut owner: bloody.store_v2.Session, mut cache: Cache, pin: bloody_core.PublishFence, mut wave: Wave, mut recorder: WaveRecorder, mut seen: Set<bloody_core.DefId>, move todo: Vec<bloody_core.DefId>) needs { std.sys.Fs } fails { QueryFault } {
     while todo.len() != 0 {
         let cur = std.mem.take(mut todo)
-        let batch: Vec<blood_core.DefId> = []
+        let batch: Vec<bloody_core.DefId> = []
         for id in cur {
             if seen.insert(id) { batch.push(id) }
         }
         for id in batch {
-            admit_close_input(mut owner, pin, mut wave, mut recorder, blood.store_v2.member(id, .Binding))?
+            admit_close_input(mut owner, pin, mut wave, mut recorder, bloody.store_v2.member(id, .Binding))?
         }
-        let contracts: Vec<blood_core.Product> = []
+        let contracts: Vec<bloody_core.Product> = []
         for id in batch {
             let contract = member_product(id, .Contract)
             if !wave.computed.contains(contract) { contracts.push(contract) }
@@ -215,7 +215,7 @@ priv const CLOSE_PREDECODE_CHUNK: u64 = 64
 
 /// The settled rows a close pass is about to lend its recorder, lent read-only to decode workers.
 priv struct CloseDecodeRows {
-    priv computed: Map<blood_core.Product, Vec<blood_core.Output>>
+    priv computed: Map<bloody_core.Product, Vec<bloody_core.Output>>
 }
 
 @derive(Copy)
@@ -235,7 +235,7 @@ priv struct CloseDecodeJob {
 /// serves them. None, so the walk reads them itself and fails or demands exactly as before, when the
 /// instance is not resident, any of its answers is refused, either row is missing or not ready, or
 /// either does not decode.
-priv fn predecode_close_calls(rows: [blood_core.Output]) -> Option<Vec<UnitCall>> {
+priv fn predecode_close_calls(rows: [bloody_core.Output]) -> Option<Vec<UnitCall>> {
     for out in rows {
         if !(out.facet is .Calls) { continue }
         if out.answer is .Ready(bytes) { return (try decode_answer<Vec<UnitCall>>(bytes.view_of())).ok() }
@@ -244,7 +244,7 @@ priv fn predecode_close_calls(rows: [blood_core.Output]) -> Option<Vec<UnitCall>
     .None
 }
 
-priv fn predecode_close_unit(computed: Map<blood_core.Product, Vec<blood_core.Output>>, key: DevKey) -> Option<PredecodedUnit> {
+priv fn predecode_close_unit(computed: Map<bloody_core.Product, Vec<bloody_core.Output>>, key: DevKey) -> Option<PredecodedUnit> {
     let rows = computed.get_view(key.instance()) ?? return .None
     for out in rows.view_of() {
         if out.answer is .Rejected(_) | .Blocked(_) | .Failed(_) { return .None }
@@ -326,7 +326,7 @@ priv fn index_close_slots(keys: [DevKey], move slots: Vec<Option<PredecodedUnit>
 }
 
 /// Attribute one demand a close pass stopped on, so a profile names why the walk ran again.
-priv fn count_close_miss(mut work: WorkLedger, demand: blood_core.Selector) {
+priv fn count_close_miss(mut work: WorkLedger, demand: bloody_core.Selector) {
     match demand {
         .Input(_) => work.close_miss_input += 1
         .Output(key) => match key.provider.phase {
@@ -338,7 +338,7 @@ priv fn count_close_miss(mut work: WorkLedger, demand: blood_core.Selector) {
     }
 }
 
-priv fn predecode_lazy_close_unit(computed: Map<blood_core.Product, Vec<blood_core.Output>>, key: DevKey, checked_bytes: [u8]) -> Option<PredecodedUnit> {
+priv fn predecode_lazy_close_unit(computed: Map<bloody_core.Product, Vec<bloody_core.Output>>, key: DevKey, checked_bytes: [u8]) -> Option<PredecodedUnit> {
     let rows = computed.get_view(key.instance()) ?? return .None
     for out in rows.view_of() {
         if out.answer is .Rejected(_) | .Blocked(_) | .Failed(_) { return .None }
@@ -372,23 +372,23 @@ priv fn flush_lazy_close_batch(mut wave: Wave, mut raw_batch: Vec<RawLazyChecked
     raw_batch.clear()
 }
 
-priv fn close_output_digest(wave: Wave, key: blood_core.OutputKey, out: blood_core.Output) -> blood_core.ContentDigest {
-    wave.memo.digests.get_cloned(key) ?? blood_core.projection(out).digest
+priv fn close_output_digest(wave: Wave, key: bloody_core.OutputKey, out: bloody_core.Output) -> bloody_core.ContentDigest {
+    wave.memo.digests.get_cloned(key) ?? bloody_core.projection(out).digest
 }
 
 /// Replay every unit's `.Instance` memo, decode resident units via `predecode_close_units`, and
 /// stream lazy `.CheckedUnit` blobs in `(block, start)` order without inserting duplicate copies
 /// into `cache.objects` or `wave.computed` (preventing block-LRU thrash). Corrupt or non-`Ready`
 /// payloads are left `.None` so `close_step` reports the exact canonical fault.
-priv fn prepare_close_predecoded(mut cache: Cache, mut wave: Wave, units: [DevRow], mut seeds: Vec<blood_core.DefId>, track_reads: bool) -> (ClosePredecoded, ClosePredecodedReads) needs { std.sys.Fs } fails { QueryFault } {
+priv fn prepare_close_predecoded(mut cache: Cache, mut wave: Wave, units: [DevRow], mut seeds: Vec<bloody_core.DefId>, track_reads: bool) -> (ClosePredecoded, ClosePredecodedReads) needs { std.sys.Fs } fails { QueryFault } {
     let n = units.len()
     let reads = if track_reads {
         ClosePredecodedReads {
-            checked: Vec.filled<blood_core.ContentDigest>(n, blood_core.ContentDigest.zero())
-            calls: Vec.filled<blood_core.ContentDigest>(n, blood_core.ContentDigest.zero())
+            checked: Vec.filled<bloody_core.ContentDigest>(n, bloody_core.ContentDigest.zero())
+            calls: Vec.filled<bloody_core.ContentDigest>(n, bloody_core.ContentDigest.zero())
         }
     } else { ClosePredecodedReads {} }
-    let seen = Set.with_capacity<blood_core.Product>(n)
+    let seen = Set.with_capacity<bloody_core.Product>(n)
     let resident_indices: Vec<u64> = Vec.with_capacity(n)
     let resident_keys: Vec<DevKey> = Vec.with_capacity(n)
     let lazy_jobs: Vec<LazyCheckedJob> = []
@@ -396,7 +396,7 @@ priv fn prepare_close_predecoded(mut cache: Cache, mut wave: Wave, units: [DevRo
     let slots: Vec<Option<PredecodedUnit>> = []
     let index = Map.new<DevKey, u32>()
     if cache.parent is .Some(_) {
-        let to_replay: Vec<blood_core.Product> = []
+        let to_replay: Vec<bloody_core.Product> = []
         for i in 0..n {
             let p = units[i].key.instance()
             if !wave.computed.contains(p) { to_replay.push(p) }
@@ -416,8 +416,8 @@ priv fn prepare_close_predecoded(mut cache: Cache, mut wave: Wave, units: [DevRo
         let found_checked = false
         let checked_ready = false
         let calls_ready = false
-        let checked_digest = blood_core.ContentDigest.zero()
-        let calls_digest = blood_core.ContentDigest.zero()
+        let checked_digest = bloody_core.ContentDigest.zero()
+        let calls_digest = bloody_core.ContentDigest.zero()
         let rows = wave.computed.get_view(p) ?? fail QueryFault.MissingMemo
         for out in rows.view_of() {
             if refused(out.answer) is .Some(_) { fail QueryFault.MissingFacet }
@@ -456,7 +456,7 @@ priv fn prepare_close_predecoded(mut cache: Cache, mut wave: Wave, units: [DevRo
         if cache_object_get(mut cache, checked_key) is .Some(out) {
             if !(out.facet is .CheckedUnit) { fail QueryFault.Cache(.Damaged) }
             if refused(out.answer) is .Some(_) { fail QueryFault.MissingFacet }
-            let cd = if track_reads { close_output_digest(wave, checked_key, out) } else { blood_core.ContentDigest.zero() }
+            let cd = if track_reads { close_output_digest(wave, checked_key, out) } else { bloody_core.ContentDigest.zero() }
             match move out.answer {
                 .Ready(bytes) => {
                     if track_reads { reads.checked[i] = cd }
@@ -466,7 +466,7 @@ priv fn prepare_close_predecoded(mut cache: Cache, mut wave: Wave, units: [DevRo
             }
             continue
         }
-        let probe = blood_core.Probe { product: p, domain: wave.domains.at(p.phase) }
+        let probe = bloody_core.Probe { product: p, domain: wave.domains.at(p.phase) }
         let slot = try { read_memo_slot(mut cache, probe)? } catch { fault => fail QueryFault.Cache(fault) }
         let addr_opt: Option<BlobRef> = match slot {
             .Some((at, j)) => {
@@ -532,7 +532,7 @@ priv fn prepare_close_predecoded(mut cache: Cache, mut wave: Wave, units: [DevRo
         let addr = BlobRef { block: job.block, start: job.start, len: job.len, digest: job.digest }
         raw_buf.clear()
         try { blob_bytes(mut cache, addr, mut raw_buf)? } catch { fault => fail QueryFault.Cache(fault) }
-        let out = blood_core.unpacked_within<blood_core.Output>(raw_buf.view_of(), QUERY_UNPACK_LIMIT) ?? fail QueryFault.Cache(.Damaged)
+        let out = bloody_core.unpacked_within<bloody_core.Output>(raw_buf.view_of(), QUERY_UNPACK_LIMIT) ?? fail QueryFault.Cache(.Damaged)
         if !(out.facet is .CheckedUnit) { fail QueryFault.Cache(.Damaged) }
         cache.stats.work.blobs_read += 1
         let checked_key = output_key(job.product, .CheckedUnit)
@@ -557,14 +557,14 @@ priv fn close_replay_predecoded_reads(mut recorder: WaveRecorder, pre: ClosePred
         let .Some(at) = pre.index.get_cloned(key) else { continue }
         let idx = at.to_u64()
         if idx < reads.checked.len() {
-            recorder.reads.push(blood_core.Read { selector: .Output(output_key(key.instance(), .CheckedUnit)), seen: .Present(reads.checked[idx]) })
+            recorder.reads.push(bloody_core.Read { selector: .Output(output_key(key.instance(), .CheckedUnit)), seen: .Present(reads.checked[idx]) })
         }
     }
     for key in pre.read_calls {
         let .Some(at) = pre.index.get_cloned(key) else { continue }
         let idx = at.to_u64()
         if idx < reads.calls.len() {
-            recorder.reads.push(blood_core.Read { selector: .Output(output_key(key.instance(), .Calls)), seen: .Present(reads.calls[idx]) })
+            recorder.reads.push(bloody_core.Read { selector: .Output(output_key(key.instance(), .Calls)), seen: .Present(reads.calls[idx]) })
         }
     }
 }
@@ -573,11 +573,11 @@ priv fn close_replay_predecoded_reads(mut recorder: WaveRecorder, pre: ClosePred
 /// `DevKey`, `row_id`, and `content` (`answer.id`) match unchanged. Sets `saw_corrupt` and
 /// returns an empty map if `prior_units` holds duplicate keys or content hashes; excludes
 /// ambiguous `inputs_units` memos without marking `saw_corrupt`.
-priv fn collect_verified_unit_digests(prior_units: [CloseUnitMeta], inputs_units: [DevRow], pre: ClosePredecoded, pre_reads: ClosePredecodedReads, mut saw_corrupt: bool) -> Map<blood.Hash, VerifiedUnitDigest> {
+priv fn collect_verified_unit_digests(prior_units: [CloseUnitMeta], inputs_units: [DevRow], pre: ClosePredecoded, pre_reads: ClosePredecodedReads, mut saw_corrupt: bool) -> Map<bloody.Hash, VerifiedUnitDigest> {
     if prior_units.is_empty() || inputs_units.is_empty() || pre.index.is_empty() { return Map.new() }
     let row_by_key = Map.with_capacity<DevKey, u64>(inputs_units.len())
-    let seen_input_memo = Set.with_capacity<blood.Hash>(inputs_units.len())
-    let dup_input_memo = Set.new<blood.Hash>()
+    let seen_input_memo = Set.with_capacity<bloody.Hash>(inputs_units.len())
+    let dup_input_memo = Set.new<bloody.Hash>()
     for ri in 0..inputs_units.len() {
         let rk = inputs_units[ri].key
         if row_by_key.contains(rk) { return Map.new() }
@@ -586,10 +586,10 @@ priv fn collect_verified_unit_digests(prior_units: [CloseUnitMeta], inputs_units
         if !seen_input_memo.insert(memo) { let _ = dup_input_memo.insert(memo) }
     }
     let seen_key = Set.with_capacity<DevKey>(prior_units.len())
-    let seen_content = Set.with_capacity<blood.Hash>(prior_units.len())
-    let known = Map.with_capacity<blood.Hash, VerifiedUnitDigest>(std.num.min<u64>(prior_units.len(), inputs_units.len()))
-    let zero_cd = blood_core.ContentDigest.zero()
-    let zero_h = blood.zero_hash()
+    let seen_content = Set.with_capacity<bloody.Hash>(prior_units.len())
+    let known = Map.with_capacity<bloody.Hash, VerifiedUnitDigest>(std.num.min<u64>(prior_units.len(), inputs_units.len()))
+    let zero_cd = bloody_core.ContentDigest.zero()
+    let zero_h = bloody.zero_hash()
     for u in prior_units {
         if !seen_key.insert(u.key) || !seen_content.insert(u.content) {
             saw_corrupt = true
@@ -610,7 +610,7 @@ priv fn collect_verified_unit_digests(prior_units: [CloseUnitMeta], inputs_units
     known
 }
 
-priv fn close_link_cached(mut owner: blood.store_v2.Session, mut cache: Cache, pin: blood_core.PublishFence, mut wave: Wave, link: blood_core.Product, inputs: LinkInputs, disk_dir: str, writable: bool, index_kind: IndexKind, replayed_from: Option<CacheStamp>) -> (ClosedBundle, Option<PendingCloseWrite>) needs { std.sys.Fs } fails { QueryFault } {
+priv fn close_link_cached(mut owner: bloody.store_v2.Session, mut cache: Cache, pin: bloody_core.PublishFence, mut wave: Wave, link: bloody_core.Product, inputs: LinkInputs, disk_dir: str, writable: bool, index_kind: IndexKind, replayed_from: Option<CacheStamp>) -> (ClosedBundle, Option<PendingCloseWrite>) needs { std.sys.Fs } fails { QueryFault } {
     wave_sync_admitted_fence(mut wave, pin)
     let saw_corrupt = false
     let prior_units: Vec<CloseUnitMeta> = []
@@ -624,7 +624,7 @@ priv fn close_link_cached(mut owner: blood.store_v2.Session, mut cache: Cache, p
     // The selected directory already tells us every function close_step will visit. Stream lazy
     // `.CheckedUnit` blobs in block order and pre-decode `PredecodedUnit` slots once; failed
     // passes restore consumed slots so retries do not re-decode.
-    let seeds: Vec<blood_core.DefId> = []
+    let seeds: Vec<bloody_core.DefId> = []
     let track_reads = writable && close_snapshot_eligible(disk_dir, cache, wave, link)
     let record_reads = track_reads || prior_units.len() != 0
     let (pre, pre_reads) = prepare_close_predecoded(mut cache, mut wave, inputs.units.view_of(), mut seeds, record_reads)?
@@ -637,7 +637,7 @@ priv fn close_link_cached(mut owner: blood.store_v2.Session, mut cache: Cache, p
     // On a sealed hit the unit projections didn't run. Their summaries
     // name each direct layout and baked value without reopening the bodies.
     // Many units name the same constant: open each one's baked value once.
-    let opened_consts = Set.new<blood_core.DefId>()
+    let opened_consts = Set.new<bloody_core.DefId>()
     for node in inputs.graph {
         for lin in node.summary.layouts { seeds.push(as_id(lin)) }
         for lin in node.summary.consts {
@@ -654,13 +654,13 @@ priv fn close_link_cached(mut owner: blood.store_v2.Session, mut cache: Cache, p
     for node in inputs.graph { let _ = nodes.insert(node.node) }
     for row in inputs.units {
         if nodes.contains(close_node(row.key)) { continue }
-        let extra_consts: Vec<blood_core.DefId> = []
-        let extra_seeds: Vec<blood_core.DefId> = []
+        let extra_consts: Vec<bloody_core.DefId> = []
+        let extra_seeds: Vec<bloody_core.DefId> = []
         if pre.index.get_cloned(row.key) is .Some(at) && pre.slots[at.to_u64()] is .Some(hit) {
             for i in 0..hit.body.refs.len() {
                 let .Some(h) = hit.body.refs[i] else { continue }
                 if i < hit.body.unit.refs.len() && hit.body.unit.refs[i] is .QuoteDef { .. } { continue }
-                if blood.ingest.slot_handle_lineage(h) is .Some(lin) {
+                if bloody.ingest.slot_handle_lineage(h) is .Some(lin) {
                     let id = as_id(lin)
                     extra_seeds.push(id)
                     extra_consts.push(id)
@@ -693,7 +693,7 @@ priv fn close_link_cached(mut owner: blood.store_v2.Session, mut cache: Cache, p
     // A summary names only direct layouts. Their signature edges reach the rest of the nominal
     // graph, which the walk would otherwise discover one level per pass. `open_layout_closure`
     // admits every opened declaration's `.Binding`; any unseeded demand retries in one batch below.
-    let opened = Set.with_capacity<blood_core.DefId>(inputs.units.len())
+    let opened = Set.with_capacity<bloody_core.DefId>(inputs.units.len())
     open_layout_closure(mut owner, mut cache, pin, mut wave, mut recorder, mut opened, move seeds)?
     loop {
         // Lend the wave's answers, as in attempt_task. A demand is now a real
@@ -718,7 +718,7 @@ priv fn close_link_cached(mut owner: blood.store_v2.Session, mut cache: Cache, p
             recorder.demands = []
             // A row the preopen could not see (a runtime-only constant, a type argument) opens with
             // its whole layout closure, so the retry does not stop again one level further down.
-            let more: Vec<blood_core.DefId> = []
+            let more: Vec<bloody_core.DefId> = []
             for demand in batch {
                 count_close_miss(mut cache.stats.work, demand)
                 match demand {
@@ -755,7 +755,7 @@ priv fn close_link_cached(mut owner: blood.store_v2.Session, mut cache: Cache, p
     }
 }
 
-pub fn QuerySession.closed(mut cs: QuerySession, root: blood_core.Product) -> ClosedBundle needs { std.sys.Fs } fails { QueryFault } {
+pub fn QuerySession.closed(mut cs: QuerySession, root: bloody_core.Product) -> ClosedBundle needs { std.sys.Fs } fails { QueryFault } {
     let link = selected_root(cs, root)?
     let bypass = close_cache_env_bypass() || cs.reader.cache.mode is .Cold
     if !bypass {
@@ -778,7 +778,7 @@ pub fn QuerySession.closed(mut cs: QuerySession, root: blood_core.Product) -> Cl
     program
 }
 
-priv fn verify_closed_test_batch(links: Map<blood_core.Product, LinkInputs>, indexes: Map<blood_core.Product, CohortLinkIndex>, link: blood_core.Product, batch: SelectedTestBatch) fails { QueryFault } {
+priv fn verify_closed_test_batch(links: Map<bloody_core.Product, LinkInputs>, indexes: Map<bloody_core.Product, CohortLinkIndex>, link: bloody_core.Product, batch: SelectedTestBatch) fails { QueryFault } {
     let .Some(saved) = links.get_view(link) else { fail QueryFault.MissingFacet }
     let .Tests { tests: saved_tests } = saved.request.roots else { fail QueryFault.Invalid }
     if saved.request.target != batch.link.request.target || saved.cones.len() != saved_tests.len() || saved.cases.len() != saved_tests.len() {
@@ -795,7 +795,7 @@ priv fn verify_closed_test_batch(links: Map<blood_core.Product, LinkInputs>, ind
             if saved.cones[si] != batch.link.cones[i] || saved.cases[si] != batch.link.cases[i] { fail QueryFault.Invalid }
         }
     } else {
-        let saved_idx = Map.with_capacity<blood.ingest.Lineage, u64>(saved_tests.len())
+        let saved_idx = Map.with_capacity<bloody.ingest.Lineage, u64>(saved_tests.len())
         for i in 0..saved_tests.len() { saved_idx.insert(saved_tests[i], i) }
         for i in 0..tests.len() {
             let si = saved_idx.get_cloned(tests[i]) ?? fail QueryFault.Invalid
@@ -823,8 +823,8 @@ pub fn QuerySession.closed_test_batch(mut cs: QuerySession, batch: SelectedTestB
         if cs.reader.members.get_cloned((link, proj)) != .Some((row.id, row.stamp)) { fail QueryFault.Invalid }
     }
     let bypass = close_cache_env_bypass() || cs.reader.cache.mode is .Cold
-    let batch_key: Option<blood_core.ContentDigest> = if !bypass && batch.link.units.len() <= CLOSE_MEMO_MAX_UNITS {
-        .Some(blood_core.digest(CLOSE_BATCH_KEY_TAG, blood_core.packed(batch.link)))
+    let batch_key: Option<bloody_core.ContentDigest> = if !bypass && batch.link.units.len() <= CLOSE_MEMO_MAX_UNITS {
+        .Some(bloody_core.digest(CLOSE_BATCH_KEY_TAG, bloody_core.packed(batch.link)))
     } else { .None }
     if batch_key is .Some(bk) {
         if cs.closed_batch.get_cloned((link, bk)) is .Some(cached) {
@@ -842,7 +842,7 @@ pub fn QuerySession.closed_test_batch(mut cs: QuerySession, batch: SelectedTestB
 
 /// Close one uncounted test `id` as a singleton bundle directly from a settled cohort
 /// `Group(d).Link` without running a separate singleton `stage_link`.
-pub fn QuerySession.closed_cohort_member(mut cs: QuerySession, source: blood_core.Product, id: blood_core.DefId) -> ClosedBundle needs { std.sys.Fs } fails { QueryFault } {
+pub fn QuerySession.closed_cohort_member(mut cs: QuerySession, source: bloody_core.Product, id: bloody_core.DefId) -> ClosedBundle needs { std.sys.Fs } fails { QueryFault } {
     let batch = cs.selected_test_batch(source, [id])?
     cs.closed_test_batch(batch)?
 }

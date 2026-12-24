@@ -1,12 +1,12 @@
-namespace blood.query;
+namespace bloody.query;
 
 /// A recursive observation has no settled digest yet. Keep the actual ordered sites.
 @derive(Eq, std.Hash, bind.Pack, Copy)
-pub struct Peer { task: u32, facet: blood_core.Facet }
+pub struct Peer { task: u32, facet: bloody_core.Facet }
 
 @derive(Eq, Copy)
 pub struct CachedFacet {
-    facet: blood_core.Facet
+    facet: bloody_core.Facet
     blob: BlobRef
 }
 
@@ -15,7 +15,7 @@ pub struct Memo {
     operands: Vec<Vec<u8>> = []
     rank: u32 = 0
     ceiling: u32 = 0
-    probe: blood_core.Probe
+    probe: bloody_core.Probe
     reads: Vec<u32>
     peers: Vec<Peer>
     outputs: Vec<CachedFacet>
@@ -32,7 +32,7 @@ pub struct Row {
 pub struct Cache {
     seed: Option<StdPrefix> = .None
     certifying: bool = false
-    inputs: Set<blood_core.InputKey> = Set.new()
+    inputs: Set<bloody_core.InputKey> = Set.new()
     pack_dir: str
     borrow_base_dir: str = ""
     pin: CacheStamp
@@ -51,11 +51,11 @@ pub struct Cache {
     blocks: Map<u32, Vec<u8>> = Map.new()
     ordinals: OrdinalInterner = OrdinalInterner {}
     library: u32 = 0
-    certified: Set<blood_core.Product> = Set.new()
+    certified: Set<bloody_core.Product> = Set.new()
     rows: Vec<Row> = []
     index: Map<u32, u64> = Map.new()
     dirty: Set<u32> = Set.new()
-    objects: Map<blood_core.OutputKey, blood_core.Output> = Map.new()
+    objects: Map<bloody_core.OutputKey, bloody_core.Output> = Map.new()
     stats: QueryStats = QueryStats {}
     maps: MemoMaps = MemoMaps {}
     raw_buf: std.bytes.Bytes = std.bytes.Bytes.new()
@@ -63,7 +63,7 @@ pub struct Cache {
     zstd_scratch: std.compress.zstd.DecompressScratch = std.compress.zstd.DecompressScratch.new()
     verified_blocks: Set<u32> = Set.new()
     blocks_lru: Lru<u32> = lru_new<u32>()
-    objects_lru: Lru<blood_core.OutputKey> = lru_new<blood_core.OutputKey>()
+    objects_lru: Lru<bloody_core.OutputKey> = lru_new<bloody_core.OutputKey>()
     blocks_bytes: u64 = 0
     objects_bytes: u64 = 0
     lru_tick: u64 = 0
@@ -98,14 +98,14 @@ pub fn ensure_row(mut cache: Cache, ordinal: u32) -> u64 needs { std.sys.Fs } fa
 }
 
 /// The stored memo for exactly this probe, or absence. A cold cache answers absence, never I/O.
-pub fn read_memo(mut cache: Cache, probe: blood_core.Probe) -> Option<Memo> needs { std.sys.Fs } fails { CacheFault } {
+pub fn read_memo(mut cache: Cache, probe: bloody_core.Probe) -> Option<Memo> needs { std.sys.Fs } fails { CacheFault } {
     let .Some((at, i)) = read_memo_slot(mut cache, probe)? else { return .None }
     .Some(cache.rows[at].memos[i].clone())
 }
 
 /// A lazy reader needs just one facet; cloning the whole link memo per unit is quadratic.
 /// Never interns an unseen subject: a subject without an ordinal cannot have a stored memo.
-priv fn read_memo_slot(mut cache: Cache, probe: blood_core.Probe) -> Option<(u64, u64)> needs { std.sys.Fs } fails { CacheFault } {
+priv fn read_memo_slot(mut cache: Cache, probe: bloody_core.Probe) -> Option<(u64, u64)> needs { std.sys.Fs } fails { CacheFault } {
     let ordinal = cache.ordinals.find(task_subject(probe.product.subject, probe.product.specialization))?
     if ordinal == 0 { return .None }
     let at = ensure_row(mut cache, ordinal)?
@@ -116,7 +116,7 @@ priv fn read_memo_slot(mut cache: Cache, probe: blood_core.Probe) -> Option<(u64
 }
 
 /// Presence of one facet inside a borrowed cached memo, without cloning.
-priv fn memo_presence(memo: Memo, facet: blood_core.Facet) -> blood_core.Presence {
+priv fn memo_presence(memo: Memo, facet: bloody_core.Facet) -> bloody_core.Presence {
     for out in memo.outputs {
         if out.facet == facet { return .Present(out.blob.digest) }
     }
@@ -132,7 +132,7 @@ pub fn replace_memo(mut cache: Cache, task: u64, move memo: Option<Memo>) needs 
 /// `replace_memo` for a caller that already holds `task`'s product (it interned `task` from
 /// it), so the ordinal table is not resolved a second time. A memo's product and distinct facets
 /// are checked before any row, link or dirty bit changes.
-priv fn replace_memo_of(mut cache: Cache, task: u64, product: blood_core.Product, move memo: Option<Memo>) needs { std.sys.Fs } fails { CacheFault } {
+priv fn replace_memo_of(mut cache: Cache, task: u64, product: bloody_core.Product, move memo: Option<Memo>) needs { std.sys.Fs } fails { CacheFault } {
     let ordinal = pg_ordinal(task)?
     if memo is .Some(m) {
         if m.probe.product != product { fail CacheFault.Invariant }
@@ -176,9 +176,9 @@ priv fn pg_ordinal(task: u64) -> u32 fails { CacheFault } {
     ordinal.to_u32()
 }
 
-/// blood_core.Subject has no instance variant: an interned instance subject decodes as the
+/// bloody_core.Subject has no instance variant: an interned instance subject decodes as the
 /// digest-named group it instantiates. No producer mints one, so no kind is lost in practice.
-priv fn pg_subject_of(tag: InternSubject) -> (blood_core.Subject, Option<blood_core.ContentDigest>) fails { CacheFault } {
+priv fn pg_subject_of(tag: InternSubject) -> (bloody_core.Subject, Option<bloody_core.ContentDigest>) fails { CacheFault } {
     match tag {
         .Member(id) => (.Member(id), .None)
         .Bucket(digest) => (.Bucket(digest), .None)
@@ -255,7 +255,7 @@ priv fn unpack_memo_outputs(bytes: [u8], mut r: bind.Reader, trailing_empty_diag
     defer bind.leave(mut r)
     let seen: u64 = 0u64
     for _ in 0..count {
-        let facet: blood_core.Facet = bind.Pack.unpack(bytes, mut r)?
+        let facet: bloody_core.Facet = bind.Pack.unpack(bytes, mut r)?
         let blob = unpack_raw_blob_ref(bytes, mut r)?
         let cf = CachedFacet { facet, blob }
         let bit = 1u64 << obs_facet_tag(facet).to_u64()
@@ -395,21 +395,21 @@ priv fn pg_load_leaf(mut cache: Cache, number: u32) needs { std.sys.Fs } fails {
 
 /// Packs the stored projection list for `probe`'s memo into `out` as `Vec<Projection>`
 /// (`bind.Pack` wire), without cloning the memo or allocating a projection list.
-pub fn pack_memo_projections(mut cache: Cache, probe: blood_core.Probe, mut out: Vec<u8>) -> bool needs { std.sys.Fs } fails { CacheFault } {
+pub fn pack_memo_projections(mut cache: Cache, probe: bloody_core.Probe, mut out: Vec<u8>) -> bool needs { std.sys.Fs } fails { CacheFault } {
     let .Some((at, i)) = read_memo_slot(mut cache, probe)? else { return false }
     let n = cache.rows[at].memos[i].outputs.len()
     if n == 0u64 { return false }
     bind.Pack.pack(n, mut out.items)
     for j in 0..n {
         let saved = cache.rows[at].memos[i].outputs[j]
-        bind.Pack.pack(blood_core.Projection { facet: saved.facet, digest: saved.blob.digest }, mut out.items)
+        bind.Pack.pack(bloody_core.Projection { facet: saved.facet, digest: saved.blob.digest }, mut out.items)
     }
     true
 }
 
 pub struct DirtyMemberEvidence {
     products_read: u64,
-    entries: Vec<(blood_core.Product, Vec<blood_core.Projection>)>,
+    entries: Vec<(bloody_core.Product, Vec<bloody_core.Projection>)>,
 }
 
 /// Products whose memos changed on the clean seal between `base_root` and the current image
@@ -445,8 +445,8 @@ pub fn dirty_member_evidence_since(mut cache: Cache, base_root: Span, domains: S
     if !found { return .None }
     let pages = dirty_pages.items()
     sort_u32_vec(mut pages)
-    let seen = Set.new<blood_core.Product>()
-    let entries: Vec<(blood_core.Product, Vec<blood_core.Projection>)> = []
+    let seen = Set.new<bloody_core.Product>()
+    let entries: Vec<(bloody_core.Product, Vec<bloody_core.Projection>)> = []
     let products_read: u64 = 0u64
     for page in pages.view_of() {
         pg_load_leaf(mut cache, page)?
@@ -466,10 +466,10 @@ pub fn dirty_member_evidence_since(mut cache: Cache, base_root: Span, domains: S
                 let out_len = cache.rows[at].memos[mi].outputs.len()
                 if out_len == 0u64 { return .None }
                 products_read += 1u64
-                let projs = Vec.with_capacity<blood_core.Projection>(out_len)
+                let projs = Vec.with_capacity<bloody_core.Projection>(out_len)
                 for j in 0..out_len {
                     let saved = cache.rows[at].memos[mi].outputs[j]
-                    projs.push(blood_core.Projection { facet: saved.facet, digest: saved.blob.digest })
+                    projs.push(bloody_core.Projection { facet: saved.facet, digest: saved.blob.digest })
                 }
                 entries.push((probe.product, move projs))
             }

@@ -3,29 +3,29 @@
 /// `SimdIsa.X86Avx512Bw` when runtime CPUID reports no SHA-NI.
 ///
 /// Mirrors `std.crypto.sha512_compress_quads` at 8-lane width:
-/// - `@__blood_sha256_avx2` allocates three 2048-byte stack schedule buffers (`%w`, `%wk0`, `%wk1`,
+/// - `@__bloody_sha256_avx2` allocates three 2048-byte stack schedule buffers (`%w`, `%wk0`, `%wk1`,
 ///   `[64 x <8 x i32>]`, `align 32`) only when `nblocks >= 8`, pre-loads (4-way unrolled) and
 ///   pre-expands (4-way unrolled, adding `K[t]` immediately) blocks `0..7` into `%wk0`, alternates
-///   `%wk_cur` / `%wk_next` across each subsequent 8-block chunk via `@__blood_sha256_avx2_step`,
+///   `%wk_cur` / `%wk_next` across each subsequent 8-block chunk via `@__bloody_sha256_avx2_step`,
 ///   drains the final 8 blocks with 64-round unrolled scalar chains, and volatile-zeroes all three
 ///   2048-byte buffers (`@llvm.memset.p0.i64(..., true)`) before returning or tail-calling
-///   `@__blood_sha256_avx2_4` (`4..=7` remaining) or `@__blood_sha256_scalar` (`1..=3` remaining).
-/// - `@__blood_sha256_avx2_step` (`noinline` with `noalias` buffer params so `%wk_cur` loads and
+///   `@__bloody_sha256_avx2_4` (`4..=7` remaining) or `@__bloody_sha256_scalar` (`1..=3` remaining).
+/// - `@__bloody_sha256_avx2_step` (`noinline` with `noalias` buffer params so `%wk_cur` loads and
 ///   `%wk_next` / `%w` stores never alias) overlaps the next 8 blocks' `<8 x i32>` load/transpose
 ///   (lanes `0..1`, 1 group of 4 words per 32 scalar rounds) and message-schedule expansion + `K[t]`
 ///   addition (lanes `2..7`, 1 expand step per 8 scalar rounds) with the current 8 scalar lanes.
 ///   The 8-round inner loop also keeps each block small enough that the backend keeps each vector
 ///   step interleaved alongside the scalar rounds.
-/// - `@__blood_sha256_avx2_4` (`noinline`) handles `4..=7` remaining blocks (covering 256-byte HMAC
+/// - `@__bloody_sha256_avx2_4` (`noinline`) handles `4..=7` remaining blocks (covering 256-byte HMAC
 ///   inputs and AVX2 tails without allocating the 6144-byte 8-lane schedule buffers), unrolls its
 ///   schedule loops 4x against the release pipeline's disabled automatic loop unrolling, volatile-
 ///   zeroes its 1024-byte stack schedule, and forwards `1..=3` trailing blocks to
-///   `@__blood_sha256_scalar`.
+///   `@__bloody_sha256_scalar`.
 ///
 /// Emitted only with portable LLVM vector ops under `#0` (no target-specific intrinsics, so it
 /// stays legal at `-O0`/`-O3` and respects masked `target-features` such as `-avx512f`). Baseline
 /// `x86-64` and `x86-64-v2` builds never emit these helpers and continue calling
-/// `@__blood_sha256_scalar` directly (preserving BINSEC/Rel's baseline SSE2 decoder contract).
+/// `@__bloody_sha256_scalar` directly (preserving BINSEC/Rel's baseline SSE2 decoder contract).
 namespace compiler;
 
 priv fn splat8(c: u64) -> str {
@@ -173,11 +173,11 @@ priv fn push_expand4_inplace_step(mut out: str, wp: str, kp: str, u: u64, pfx: s
     out.push("  %wk16_$s = add <4 x i32> %w16_$s, %ks_$s\n  store <4 x i32> %wk16_$s, ptr %p16_$s, align 16\n")
 }
 
-/// Appends the 4-block `<4 x i32>` tail helper `@__blood_sha256_avx2_4` (`nblocks in 4..=7`), with
+/// Appends the 4-block `<4 x i32>` tail helper `@__bloody_sha256_avx2_4` (`nblocks in 4..=7`), with
 /// its schedule load, expand, and trailing `K` additions unrolled 4x. Volatile-zeroes its 1024-byte
-/// stack schedule before returning or forwarding `1..=3` trailing blocks to `@__blood_sha256_scalar`.
+/// stack schedule before returning or forwarding `1..=3` trailing blocks to `@__bloody_sha256_scalar`.
 priv fn push_sha256_avx2_4_ir(mut out: str) {
-    out.push("define internal fastcc void @__blood_sha256_avx2_4(ptr noalias %state, ptr readonly %blocks, i64 %nblocks) noinline #0 {\n")
+    out.push("define internal fastcc void @__bloody_sha256_avx2_4(ptr noalias %state, ptr readonly %blocks, i64 %nblocks) noinline #0 {\n")
     out.push("entry:\n  %w = alloca [64 x <4 x i32>], align 16\n")
     for i in 0u64..8 {
         out.push("  %s${i}p = getelementptr inbounds i32, ptr %state, i64 $i\n  %h${i}_0 = load i32, ptr %s${i}p, align 4\n")
@@ -186,13 +186,13 @@ priv fn push_sha256_avx2_4_ir(mut out: str) {
         push_load_transpose4_group(mut out, g * 16, g * 4, "g$g")
     }
     out.push("  %ewp0 = getelementptr inbounds <4 x i32>, ptr %w, i64 16\n  br label %exp_w\nexp_w:\n")
-    out.push("  %ei = phi i64 [ 16, %entry ], [ %ei4, %exp_w ]\n  %ewp = phi ptr [ %ewp0, %entry ], [ %ewp4, %exp_w ]\n  %ekp = phi ptr [ @__blood_sha256_k, %entry ], [ %ekp4, %exp_w ]\n")
+    out.push("  %ei = phi i64 [ 16, %entry ], [ %ei4, %exp_w ]\n  %ewp = phi ptr [ %ewp0, %entry ], [ %ewp4, %exp_w ]\n  %ekp = phi ptr [ @__bloody_sha256_k, %entry ], [ %ekp4, %exp_w ]\n")
     for u in 0u64..4 {
         push_expand4_inplace_step(mut out, "%ewp", "%ekp", u, "e4")
     }
     out.push("  %ewp4 = getelementptr inbounds <4 x i32>, ptr %ewp, i64 4\n  %ekp4 = getelementptr inbounds i32, ptr %ekp, i64 4\n")
     out.push("  %ei4 = add nuw nsw i64 %ei, 4\n  %emore = icmp ult i64 %ei4, 64\n  br i1 %emore, label %exp_w, label %addk_pre\naddk_pre:\n")
-    out.push("  %awp0 = getelementptr inbounds <4 x i32>, ptr %w, i64 48\n  %akp0 = getelementptr inbounds i32, ptr @__blood_sha256_k, i64 48\n  br label %addk\naddk:\n")
+    out.push("  %awp0 = getelementptr inbounds <4 x i32>, ptr %w, i64 48\n  %akp0 = getelementptr inbounds i32, ptr @__bloody_sha256_k, i64 48\n  br label %addk\naddk:\n")
     out.push("  %ki = phi i64 [ 48, %addk_pre ], [ %ki4, %addk ]\n  %awp = phi ptr [ %awp0, %addk_pre ], [ %awp4, %addk ]\n  %akp = phi ptr [ %akp0, %addk_pre ], [ %akp4, %addk ]\n")
     for u in 0u64..4 {
         out.push("  %pk_$u = getelementptr inbounds <4 x i32>, ptr %awp, i64 $u\n  %wvk_$u = load <4 x i32>, ptr %pk_$u, align 16\n")
@@ -215,21 +215,21 @@ priv fn push_sha256_avx2_4_ir(mut out: str) {
     out.push("  call void @llvm.memset.p0.i64(ptr align 16 %w, i8 0, i64 1024, i1 true)\n")
     out.push("  %rem = sub i64 %nblocks, 4\n  %has_rem = icmp ne i64 %rem, 0\n  br i1 %has_rem, label %tail_rem, label %done\ntail_rem:\n")
     out.push("  %rbp = getelementptr inbounds i8, ptr %blocks, i64 256\n")
-    out.push("  tail call fastcc void @__blood_sha256_scalar(ptr %state, ptr %rbp, i64 %rem)\n  ret void\ndone:\n  ret void\n}\n\n")
+    out.push("  tail call fastcc void @__bloody_sha256_scalar(ptr %state, ptr %rbp, i64 %rem)\n  ret void\ndone:\n  ret void\n}\n\n")
 }
 
-/// Appends the `noinline` interleaved 8-block step helper `@__blood_sha256_avx2_step`: compresses
+/// Appends the `noinline` interleaved 8-block step helper `@__bloody_sha256_avx2_step`: compresses
 /// the 8 prepared blocks in `wk_cur` into `state` while loading/transposing the next 8 blocks'
 /// `W[0..15]` across lanes `0..1` (1 group per 32 rounds) and expanding `W[16..63]` + `K[16..63]`
 /// across lanes `2..7` (1 step per 8 rounds) into caller-owned scratch `w` and `wk_next`.
 priv fn push_sha256_avx2_step_ir(mut out: str) {
-    out.push("define internal fastcc void @__blood_sha256_avx2_step(ptr noalias %state, ptr noalias readonly %wk_cur, ptr noalias writeonly %wk_next, ptr noalias %w, ptr noalias readonly %next_bp) noinline #0 {\nentry:\n")
+    out.push("define internal fastcc void @__bloody_sha256_avx2_step(ptr noalias %state, ptr noalias readonly %wk_cur, ptr noalias writeonly %wk_next, ptr noalias %w, ptr noalias readonly %next_bp) noinline #0 {\nentry:\n")
     for i in 0u64..8 {
         out.push("  %sp$i = getelementptr inbounds i32, ptr %state, i64 $i\n")
     }
     out.push("  br label %llane\nllane:\n  %lli = phi i64 [ 0, %entry ], [ %lli1, %llane_end ]\n")
     out.push("  %lbp0 = phi ptr [ %next_bp, %entry ], [ %lbp2, %llane_end ]\n  %lwp0 = phi ptr [ %w, %entry ], [ %lwp2, %llane_end ]\n")
-    out.push("  %lwkp0 = phi ptr [ %wk_next, %entry ], [ %lwkp2, %llane_end ]\n  %lkp0 = phi ptr [ @__blood_sha256_k, %entry ], [ %lkp2, %llane_end ]\n")
+    out.push("  %lwkp0 = phi ptr [ %wk_next, %entry ], [ %lwkp2, %llane_end ]\n  %lkp0 = phi ptr [ @__bloody_sha256_k, %entry ], [ %lkp2, %llane_end ]\n")
     out.push("  %lrb0 = getelementptr inbounds i32, ptr %wk_cur, i64 %lli\n")
     for i in 0u64..8 {
         out.push("  %llh$i = load i32, ptr %sp$i, align 4\n")
@@ -256,7 +256,7 @@ priv fn push_sha256_avx2_step_ir(mut out: str) {
     out.push("  %lwkp2 = getelementptr inbounds <8 x i32>, ptr %lwkp0, i64 8\n  %lkp2 = getelementptr inbounds i32, ptr %lkp0, i64 8\n")
     out.push("  %lli1 = add nuw nsw i64 %lli, 1\n  %llmore = icmp ult i64 %lli1, 2\n  br i1 %llmore, label %llane, label %elane_pre\nelane_pre:\n")
     out.push("  %ewp_i = getelementptr inbounds <8 x i32>, ptr %w, i64 16\n  %ewkp_i = getelementptr inbounds <8 x i32>, ptr %wk_next, i64 16\n")
-    out.push("  %ekp_i = getelementptr inbounds i32, ptr @__blood_sha256_k, i64 16\n  br label %elane\nelane:\n")
+    out.push("  %ekp_i = getelementptr inbounds i32, ptr @__bloody_sha256_k, i64 16\n  br label %elane\nelane:\n")
     out.push("  %li = phi i64 [ 2, %elane_pre ], [ %li1, %elane_end ]\n  %ewp0 = phi ptr [ %ewp_i, %elane_pre ], [ %ewp2, %elane_end ]\n")
     out.push("  %ewkp0 = phi ptr [ %ewkp_i, %elane_pre ], [ %ewkp2, %elane_end ]\n  %ekp0 = phi ptr [ %ekp_i, %elane_pre ], [ %ekp2, %elane_end ]\n")
     out.push("  %erb0 = getelementptr inbounds i32, ptr %wk_cur, i64 %li\n")
@@ -284,24 +284,24 @@ priv fn push_sha256_avx2_step_ir(mut out: str) {
     out.push("  %li1 = add nuw nsw i64 %li, 1\n  %elmore = icmp ult i64 %li1, 8\n  br i1 %elmore, label %elane, label %done\ndone:\n  ret void\n}\n\n")
 }
 
-/// Emits `@__blood_sha256_avx2_4`, `@__blood_sha256_avx2_step`, and `@__blood_sha256_avx2` in the
-/// single `"@__blood_sha256_avx2"` `text_def_row` so they cannot be emitted or deduplicated apart.
+/// Emits `@__bloody_sha256_avx2_4`, `@__bloody_sha256_avx2_step`, and `@__bloody_sha256_avx2` in the
+/// single `"@__bloody_sha256_avx2"` `text_def_row` so they cannot be emitted or deduplicated apart.
 priv fn sha256_avx2_ir() -> str {
     let out: str = ""
     push_sha256_avx2_4_ir(mut out)
     push_sha256_avx2_step_ir(mut out)
-    out.push("define internal fastcc void @__blood_sha256_avx2(ptr noalias %state, ptr readonly %blocks, i64 %nblocks) #0 {\n")
+    out.push("define internal fastcc void @__bloody_sha256_avx2(ptr noalias %state, ptr readonly %blocks, i64 %nblocks) #0 {\n")
     out.push("entry:\n  %is0 = icmp eq i64 %nblocks, 0\n  br i1 %is0, label %done, label %chk8\n")
     out.push("chk8:\n  %has8 = icmp uge i64 %nblocks, 8\n  br i1 %has8, label %setup, label %chk4\n")
     out.push("chk4:\n  %has4 = icmp uge i64 %nblocks, 4\n  br i1 %has4, label %tail4_only, label %tail_only\n")
-    out.push("tail4_only:\n  tail call fastcc void @__blood_sha256_avx2_4(ptr %state, ptr %blocks, i64 %nblocks)\n  ret void\n")
-    out.push("tail_only:\n  tail call fastcc void @__blood_sha256_scalar(ptr %state, ptr %blocks, i64 %nblocks)\n  ret void\n")
+    out.push("tail4_only:\n  tail call fastcc void @__bloody_sha256_avx2_4(ptr %state, ptr %blocks, i64 %nblocks)\n  ret void\n")
+    out.push("tail_only:\n  tail call fastcc void @__bloody_sha256_scalar(ptr %state, ptr %blocks, i64 %nblocks)\n  ret void\n")
     out.push("setup:\n  %w = alloca [64 x <8 x i32>], align 32\n  %wk0 = alloca [64 x <8 x i32>], align 32\n  %wk1 = alloca [64 x <8 x i32>], align 32\n")
     for g in 0u64..4 {
-        push_load_transpose8_group(mut out, "%blocks", g * 16, "%w", "%wk0", "@__blood_sha256_k", g * 4, "pl$g")
+        push_load_transpose8_group(mut out, "%blocks", g * 16, "%w", "%wk0", "@__bloody_sha256_k", g * 4, "pl$g")
     }
     out.push("  %pwp0 = getelementptr inbounds <8 x i32>, ptr %w, i64 16\n  %pwkp0 = getelementptr inbounds <8 x i32>, ptr %wk0, i64 16\n")
-    out.push("  %pkp0 = getelementptr inbounds i32, ptr @__blood_sha256_k, i64 16\n  br label %pre_exp\npre_exp:\n")
+    out.push("  %pkp0 = getelementptr inbounds i32, ptr @__bloody_sha256_k, i64 16\n  br label %pre_exp\npre_exp:\n")
     out.push("  %pei = phi i64 [ 16, %setup ], [ %pei4, %pre_exp ]\n  %pwp = phi ptr [ %pwp0, %setup ], [ %pwp4, %pre_exp ]\n")
     out.push("  %pwkp = phi ptr [ %pwkp0, %setup ], [ %pwkp4, %pre_exp ]\n  %pkp = phi ptr [ %pkp0, %setup ], [ %pkp4, %pre_exp ]\n")
     for u in 0u64..4 {
@@ -314,7 +314,7 @@ priv fn sha256_avx2_ir() -> str {
     out.push("  %wk_cur = phi ptr [ %wk0, %dispatch ], [ %wk_next, %step_loop ]\n")
     out.push("  %wk_next = phi ptr [ %wk1, %dispatch ], [ %wk_cur, %step_loop ]\n")
     out.push("  %boff = shl i64 %bi, 6\n  %nbp = getelementptr inbounds i8, ptr %blocks, i64 %boff\n")
-    out.push("  call fastcc void @__blood_sha256_avx2_step(ptr %state, ptr %wk_cur, ptr %wk_next, ptr %w, ptr %nbp)\n")
+    out.push("  call fastcc void @__bloody_sha256_avx2_step(ptr %state, ptr %wk_cur, ptr %wk_next, ptr %w, ptr %nbp)\n")
     out.push("  %bi8 = add nuw i64 %bi, 8\n  %smore = icmp ult i64 %bi8, %n8\n  br i1 %smore, label %step_loop, label %drain_pre\ndrain_pre:\n")
     out.push("  %wk_fin = phi ptr [ %wk0, %dispatch ], [ %wk_next, %step_loop ]\n")
     for i in 0u64..8 {
@@ -336,7 +336,7 @@ priv fn sha256_avx2_ir() -> str {
     out.push("  %rem = sub i64 %nblocks, %n8\n  %has_rem = icmp ne i64 %rem, 0\n  br i1 %has_rem, label %tail_rem, label %done\ntail_rem:\n")
     out.push("  %roff = shl i64 %n8, 6\n  %rbp = getelementptr inbounds i8, ptr %blocks, i64 %roff\n")
     out.push("  %rem4 = icmp uge i64 %rem, 4\n  br i1 %rem4, label %tail_rem4, label %tail_rem1\ntail_rem4:\n")
-    out.push("  tail call fastcc void @__blood_sha256_avx2_4(ptr %state, ptr %rbp, i64 %rem)\n  ret void\ntail_rem1:\n")
-    out.push("  tail call fastcc void @__blood_sha256_scalar(ptr %state, ptr %rbp, i64 %rem)\n  ret void\ndone:\n  ret void\n}\n")
+    out.push("  tail call fastcc void @__bloody_sha256_avx2_4(ptr %state, ptr %rbp, i64 %rem)\n  ret void\ntail_rem1:\n")
+    out.push("  tail call fastcc void @__bloody_sha256_scalar(ptr %state, ptr %rbp, i64 %rem)\n  ret void\ndone:\n  ret void\n}\n")
     out
 }

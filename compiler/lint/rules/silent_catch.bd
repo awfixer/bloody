@@ -1,6 +1,6 @@
 /// The two catch rules. `SilentCatch`: a catch-all `catch` arm that drops the failure.
 /// `EmptyCatchSwallow`: any `catch` arm that answers with `()` or `""` and does nothing else.
-namespace blood.lint;
+namespace bloody.lint;
 
 /// Whether `arm` takes every failure without saying which. Takes `subject` by view (no `Def` copy).
 priv fn sc_is_catch_all(subject: LintSubject, arm: std.meta.MatchArm, mut scratch: Vec<u32>) -> bool {
@@ -129,12 +129,12 @@ priv fn sc_reads_local(subject: LintSubject, e: std.meta.Expr, name: str, mut sc
     hit
 }
 
-priv fn sc_sig_is_constructor(sig: blood.Sig, has_member: bool, member: str) -> bool {
+priv fn sc_sig_is_constructor(sig: bloody.Sig, has_member: bool, member: str) -> bool {
     match sig.node {
-        blood.SigNode.Enum { variants, .. } => has_member && (for v in variants {
+        bloody.SigNode.Enum { variants, .. } => has_member && (for v in variants {
             if v.name == member { break true }
         } else { false }),
-        blood.SigNode.Refined { .. } => !has_member,
+        bloody.SigNode.Refined { .. } => !has_member,
         _ => false
     }
 }
@@ -145,15 +145,15 @@ priv fn sc_sig_is_constructor(sig: blood.Sig, has_member: bool, member: str) -> 
 priv fn sc_callee_is_type(subject: LintSubject, callee: std.meta.Def, has_member: bool, member: str) -> bool {
     if callee.id >= subject.def.refs.len() { return false }
     match subject.def.refs[callee.id] {
-        blood.DefRef.External { slot } => match def_slot_env_row_in(subject.def, subject.env, slot) {
+        bloody.DefRef.External { slot } => match def_slot_env_row_in(subject.def, subject.env, slot) {
             Option.Some { value: row } => row < subject.env.sig_count() && sc_sig_is_constructor(subject.env.sig_view(row), has_member, member)
             Option.None => false
         }
-        blood.DefRef.SelfRef => match subject.sig {
+        bloody.DefRef.SelfRef => match subject.sig {
             Option.Some { value: sig } => sc_sig_is_constructor(sig, has_member, member)
             Option.None => false
         }
-        blood.DefRef.Member { .. } | blood.DefRef.Open => false
+        bloody.DefRef.Member { .. } | bloody.DefRef.Open => false
     }
 }
 
@@ -165,26 +165,26 @@ priv struct OpenErrScan {
     priv saw_plain_pure: bool = false
 }
 
-priv fn sc_sig_variant_is_err(sig: blood.Sig, variant: u32) -> bool {
+priv fn sc_sig_variant_is_err(sig: bloody.Sig, variant: u32) -> bool {
     match sig.node {
-        blood.SigNode.Enum { variants, .. } => variant.to_u64() < variants.len() && variants[variant.to_u64()].name == "Err",
+        bloody.SigNode.Enum { variants, .. } => variant.to_u64() < variants.len() && variants[variant.to_u64()].name == "Err",
         _ => false
     }
 }
 
 /// Whether temp `dst` in graph `g` is an enum value whose variant `variant` is named `Err`.
-priv fn sc_temp_is_err_variant(subject: LintSubject, g: blood.cfg.Cfg, dst: blood.cfg.TempId, variant: u32) -> bool {
+priv fn sc_temp_is_err_variant(subject: LintSubject, g: bloody.cfg.Cfg, dst: bloody.cfg.TempId, variant: u32) -> bool {
     let Option.Some(ty) = perf_temp_ty(g, dst) else { return false }
-    let ti = blood.Ordinal.index(ty)
+    let ti = bloody.Ordinal.index(ty)
     if ti >= g.types.nodes.len() { return false }
     match g.types.nodes[ti] {
-        blood.TyNode.Named { slot, .. } => if slot.slots.len() == 0 {
+        bloody.TyNode.Named { slot, .. } => if slot.slots.len() == 0 {
             match subject.sig {
                 Option.Some(s) => sc_sig_variant_is_err(s, variant)
                 Option.None => false
             }
         } else {
-            let Option.Some(row) = blood.row_at(subject.env, slot) else { return false }
+            let Option.Some(row) = bloody.row_at(subject.env, slot) else { return false }
             let ru = row.to_u64()
             ru < subject.env.sig_count() && sc_sig_variant_is_err(subject.env.sig_view(ru), variant)
         }
@@ -194,65 +194,65 @@ priv fn sc_temp_is_err_variant(subject: LintSubject, g: blood.cfg.Cfg, dst: bloo
 
 /// Whether checked callee `callee` is an `.Err` companion function: service operation calls,
 /// locals, and non-`fn` slots are not; unresolved or unnamed slots and member callees fail closed.
-priv fn sc_callee_is_err_companion(subject: LintSubject, callee: blood.Callee) -> bool {
+priv fn sc_callee_is_err_companion(subject: LintSubject, callee: bloody.Callee) -> bool {
     match callee {
-        blood.Callee.Op { .. } | blood.Callee.Local { .. } => false
-        blood.Callee.Slot { slot } => {
-            let Option.Some(row) = blood.row_at(subject.env, blood.SlotPath { slots: [slot] }) else { return true }
+        bloody.Callee.Op { .. } | bloody.Callee.Local { .. } => false
+        bloody.Callee.Slot { slot } => {
+            let Option.Some(row) = bloody.row_at(subject.env, bloody.SlotPath { slots: [slot] }) else { return true }
             let ru = row.to_u64()
             if ru >= subject.env.sig_count() { return true }
-            if !(subject.env.sig_view(ru).node is blood.SigNode.Fn) { return false }
+            if !(subject.env.sig_view(ru).node is bloody.SigNode.Fn) { return false }
             if ru < subject.env.names.len() && subject.env.names[ru] != "" {
-                leaf_eq(blood.ingest.vis_label(subject.env.names[ru]), "Err")
+                leaf_eq(bloody.ingest.vis_label(subject.env.names[ru]), "Err")
             } else { true }
         }
-        blood.Callee.SelfRef => {
+        bloody.Callee.SelfRef => {
             let is_fn = match subject.sig {
-                Option.Some(s) => s.node is blood.SigNode.Fn,
+                Option.Some(s) => s.node is bloody.SigNode.Fn,
                 Option.None => true
             }
-            is_fn && (subject.def_name == "" || leaf_eq(blood.ingest.vis_label(subject.def_name), "Err"))
+            is_fn && (subject.def_name == "" || leaf_eq(bloody.ingest.vis_label(subject.def_name), "Err"))
         }
-        blood.Callee.Member { .. } => true
+        bloody.Callee.Member { .. } => true
     }
 }
 
 /// Whether temp `dst` in graph `g` has a nominal type.
-priv fn sc_temp_is_named(g: blood.cfg.Cfg, dst: blood.cfg.TempId) -> bool {
+priv fn sc_temp_is_named(g: bloody.cfg.Cfg, dst: bloody.cfg.TempId) -> bool {
     let Option.Some(ty) = perf_temp_ty(g, dst) else { return false }
-    let ti = blood.Ordinal.index(ty)
-    ti < g.types.nodes.len() && g.types.nodes[ti] is blood.TyNode.Named
+    let ti = bloody.Ordinal.index(ty)
+    ti < g.types.nodes.len() && g.types.nodes[ti] is bloody.TyNode.Named
 }
 
 /// Whether intrinsic `row` is a synthetic one emitted at an arm/body `expr_id`: `c_claim_winner`
 /// in `conc.bd`'s five-argument `AtomicCompareExchangeAt` producing `(u64, bool)`, or
 /// `splice_defer` in `emit.bd`'s `UnwindBegin` (`0` args, `i32` prior depth) and
 /// `UnwindEnd` (`1` arg, `()` result).
-priv fn sc_is_synthetic_intrinsic(g: blood.cfg.Cfg, row: blood.intrinsics.IntrinsicId, dst: blood.cfg.TempId, argc: u64) -> bool {
-    if row is blood.intrinsics.IntrinsicId.AtomicCompareExchangeAt {
+priv fn sc_is_synthetic_intrinsic(g: bloody.cfg.Cfg, row: bloody.intrinsics.IntrinsicId, dst: bloody.cfg.TempId, argc: u64) -> bool {
+    if row is bloody.intrinsics.IntrinsicId.AtomicCompareExchangeAt {
         if argc != 5u64 { return false }
         let Option.Some(ty) = perf_temp_ty(g, dst) else { return false }
-        let ti = blood.Ordinal.index(ty)
+        let ti = bloody.Ordinal.index(ty)
         if ti >= g.types.nodes.len() { return false }
-        let blood.TyNode.Tuple { items } = g.types.nodes[ti] else { return false }
+        let bloody.TyNode.Tuple { items } = g.types.nodes[ti] else { return false }
         if items.len() != 2u64 { return false }
-        let i0 = blood.Ordinal.index(items[0])
-        let i1 = blood.Ordinal.index(items[1])
+        let i0 = bloody.Ordinal.index(items[0])
+        let i1 = bloody.Ordinal.index(items[1])
         return i0 < g.types.nodes.len() && i1 < g.types.nodes.len()
-            && g.types.nodes[i0] is blood.TyNode.Int { signed: false, bits: 64u8 }
-            && g.types.nodes[i1] is blood.TyNode.Bool
+            && g.types.nodes[i0] is bloody.TyNode.Int { signed: false, bits: 64u8 }
+            && g.types.nodes[i1] is bloody.TyNode.Bool
     }
-    if row is blood.intrinsics.IntrinsicId.UnwindBegin {
+    if row is bloody.intrinsics.IntrinsicId.UnwindBegin {
         if argc != 0u64 { return false }
         let Option.Some(ty) = perf_temp_ty(g, dst) else { return false }
-        let ti = blood.Ordinal.index(ty)
-        return ti < g.types.nodes.len() && g.types.nodes[ti] is blood.TyNode.Int { signed: true, bits: 32u8 }
+        let ti = bloody.Ordinal.index(ty)
+        return ti < g.types.nodes.len() && g.types.nodes[ti] is bloody.TyNode.Int { signed: true, bits: 32u8 }
     }
-    if row is blood.intrinsics.IntrinsicId.UnwindEnd {
+    if row is bloody.intrinsics.IntrinsicId.UnwindEnd {
         if argc != 1u64 { return false }
         let Option.Some(ty) = perf_temp_ty(g, dst) else { return false }
-        let ti = blood.Ordinal.index(ty)
-        return ti < g.types.nodes.len() && g.types.nodes[ti] is blood.TyNode.Unit
+        let ti = bloody.Ordinal.index(ty)
+        return ti < g.types.nodes.len() && g.types.nodes[ti] is bloody.TyNode.Unit
     }
     false
 }
@@ -264,29 +264,29 @@ priv fn sc_is_synthetic_intrinsic(g: blood.cfg.Cfg, row: blood.intrinsics.Intrin
 /// also share the arm's `expr_id` with `Callee.Op` `Tasks` calls, `Option.Some`/`None` makes, the
 /// winner-claim CAS, `UnwindBegin`/`UnwindEnd`, and scalar/unit `Op.Pure` ops, so those are
 /// recorded separately from a companion call.
-priv fn sc_cfg_open_err_at(subject: LintSubject, g: blood.cfg.Cfg, expr_id: u32, argc: u64, depth: u64, mut scan: OpenErrScan) {
+priv fn sc_cfg_open_err_at(subject: LintSubject, g: bloody.cfg.Cfg, expr_id: u32, argc: u64, depth: u64, mut scan: OpenErrScan) {
     if depth >= MAX_LINT_DEPTH || scan.saw_call { return }
     for oi in 0..g.ops.rows.len() {
         if perf_op_span(g, oi) is Option.Some { value: origin } && origin == expr_id {
             match g.ops.rows[oi] {
-                blood.cfg.Op.Make { dst, shape: blood.cfg.Shape.Enum { variant }, parts } => {
+                bloody.cfg.Op.Make { dst, shape: bloody.cfg.Shape.Enum { variant }, parts } => {
                     if parts.len() == argc && sc_temp_is_err_variant(subject, g, dst, variant) { scan.saw_err_make = true }
                 }
-                blood.cfg.Op.Call { callee, .. } => {
-                    if callee is blood.Callee.Op { .. } {
+                bloody.cfg.Op.Call { callee, .. } => {
+                    if callee is bloody.Callee.Op { .. } {
                         scan.saw_conc_op = true
                     } else if sc_callee_is_err_companion(subject, callee) {
                         scan.saw_call = true
                         return
                     }
                 }
-                blood.cfg.Op.Intrinsic { row, dst, args, .. } => {
+                bloody.cfg.Op.Intrinsic { row, dst, args, .. } => {
                     if !sc_is_synthetic_intrinsic(g, row, dst, args.len()) {
                         scan.saw_call = true
                         return
                     }
                 }
-                blood.cfg.Op.Pure { dst, .. } => {
+                bloody.cfg.Op.Pure { dst, .. } => {
                     if sc_temp_is_named(g, dst) {
                         scan.saw_call = true
                         return
@@ -335,7 +335,7 @@ priv fn call_parts_is_err(subject: LintSubject, expr_id: u32, callee: std.meta.D
     if has_member {
         let cut = leaf_start(member)
         if cut >= member.len || !std.text.is_ascii_upper(member.byte(cut)) { return false }
-        if leaf_eq(member, "Err") && callee.id < subject.def.refs.len() && subject.def.refs[callee.id] is blood.DefRef.Open {
+        if leaf_eq(member, "Err") && callee.id < subject.def.refs.len() && subject.def.refs[callee.id] is bloody.DefRef.Open {
             return sc_open_err_makes_enum(subject, expr_id, argc)
         }
         if !sc_callee_is_type(subject, callee, has_member, member) { return false }
@@ -372,10 +372,10 @@ priv fn sc_name_is_std_report(name: view str, op: view str) -> bool {
     }
 }
 
-priv fn sc_sig_is_std_report(sig: blood.Sig, op: view str) -> bool {
-    if op.len == 0u64 { return sig.node is blood.SigNode.Fn }
+priv fn sc_sig_is_std_report(sig: bloody.Sig, op: view str) -> bool {
+    if op.len == 0u64 { return sig.node is bloody.SigNode.Fn }
     match sig.node {
-        blood.SigNode.Service { ops, foreign: false, .. } => {
+        bloody.SigNode.Service { ops, foreign: false, .. } => {
             for o in ops { if o.name == op { return true } }
             false
         }
@@ -389,9 +389,9 @@ priv fn sc_sig_is_std_report(sig: blood.Sig, op: view str) -> bool {
 priv fn sc_ref_is_std_report(subject: LintSubject, ref_: std.meta.Def, op: view str) -> bool {
     if ref_.id >= subject.def.refs.len() { return false }
     match subject.def.refs[ref_.id] {
-        blood.DefRef.External { slot } => {
+        bloody.DefRef.External { slot } => {
             let si = slot.to_u64()
-            if si >= subject.def.slots.len() || subject.def.slots[si].target == blood.zero_hash() {
+            if si >= subject.def.slots.len() || subject.def.slots[si].target == bloody.zero_hash() {
                 return false
             }
             if def_slot_env_row_in(subject.def, subject.env, slot) is Option.Some(row) {
@@ -404,7 +404,7 @@ priv fn sc_ref_is_std_report(subject: LintSubject, ref_: std.meta.Def, op: view 
             let Option.Some(name) = pres.slots.get_view(si) else { return false }
             sc_name_is_std_report(name, op)
         }
-        blood.DefRef.SelfRef => {
+        bloody.DefRef.SelfRef => {
             if !sc_name_is_std_report(subject.def_name, op) { return false }
             match subject.sig {
                 Option.Some(sig) => sc_sig_is_std_report(sig, op)
@@ -422,23 +422,23 @@ priv fn sc_ref_is_std_report(subject: LintSubject, ref_: std.meta.Def, op: view 
 priv fn sc_call_is_std_report(subject: LintSubject, expr_id: u32, callee: std.meta.Def, has_member: bool, member: str) -> bool {
     if callee.id >= subject.def.refs.len() { return false }
     match subject.def.refs[callee.id] {
-        blood.DefRef.External { .. } | blood.DefRef.SelfRef => {
+        bloody.DefRef.External { .. } | bloody.DefRef.SelfRef => {
             if has_member {
                 member.len != 0u64 && sc_ref_is_std_report(subject, callee, member)
             } else {
                 member.len == 0u64 && sc_ref_is_std_report(subject, callee, "")
             }
         }
-        blood.DefRef.Open => {
+        bloody.DefRef.Open => {
             let ci = expr_id.to_u64()
             if has_member || member.len != 0u64 || ci >= subject.def.exprs.len() { return false }
-            let Option.Some(owner_ref) = blood.check.dot_owner_call_ref(subject.def.exprs[ci], subject.def.exprs) else {
+            let Option.Some(owner_ref) = bloody.check.dot_owner_call_ref(subject.def.exprs[ci], subject.def.exprs) else {
                 return false
             }
             let Option.Some(word) = perf_open_dot_member(subject, expr_id) else { return false }
             word.len != 0u64 && sc_ref_is_std_report(subject, owner_ref, word)
         }
-        blood.DefRef.Member { .. } => false
+        bloody.DefRef.Member { .. } => false
     }
 }
 
@@ -477,7 +477,7 @@ priv fn sc_keeps_failure(subject: LintSubject, e: std.meta.Expr, mut scratch: Ve
 priv fn check_try_arms(subject: LintSubject, arms: Vec<std.meta.MatchArm>, swallow: bool, silent: bool, mut out: LintReport) {
     let scratch: Vec<u32> = []
     for arm in arms {
-        let site = blood.Site.Expr { id: arm.body.id.to_u32() }
+        let site = bloody.Site.Expr { id: arm.body.id.to_u32() }
         if swallow && silent_swallow_value(subject, arm.body, 64) is .Some(swallowed) {
             flag_finding(
                 mut out,

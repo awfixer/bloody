@@ -3,7 +3,7 @@
 set -eu
 if [ "${1:-}" = compile ]; then
     bdc="${BLOOD:-bdc}"
-    if [ ! -d .blood ]; then "$bdc" load --stage-only .; fi
+    if [ ! -d .bloody ]; then "$bdc" load --stage-only .; fi
     "$bdc" check airlock
     "$bdc" test airlock
     "$bdc" build airlock --cdylib --target wasm32-unknown-unknown -o airlock.wasm

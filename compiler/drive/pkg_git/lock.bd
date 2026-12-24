@@ -1,15 +1,15 @@
 /// On-disk bare Git mirror cache layout, advisory `flock` locking, tree removal,
 /// isolated Git environments, allowlisted user-config forwarding, and hardened argv/env helpers.
-namespace blood.drive;
+namespace bloody.drive;
 
 priv fn pkg_git_cache_dir(cache: str) -> str {
-    let clean = blood.drive_core.trim_trailing_seps(cache)
-    if clean == "" { "git" } else { blood.drive_core.path_join_sep(clean, "git") }
+    let clean = bloody.drive_core.trim_trailing_seps(cache)
+    if clean == "" { "git" } else { bloody.drive_core.path_join_sep(clean, "git") }
 }
 
 /// Canonical 64-character lowercase BLAKE3 mirror key for `url`.
 priv fn pkg_git_mirror_key(url: str) -> str {
-    blood.digest(PKG_GIT_MIRROR_DOMAIN, url).hex()
+    bloody.digest(PKG_GIT_MIRROR_DOMAIN, url).hex()
 }
 
 /// Persistent bare Git mirror directory for `url`: `<cache>/git/<64hex>.git`.
@@ -34,7 +34,7 @@ priv fn pkg_git_mirror_lock(cache: str, url: str) -> str {
 }
 
 priv fn pkg_git_sibling_lock(mirror: str) -> Option<str> {
-    let clean = blood.drive_core.trim_trailing_seps(mirror)
+    let clean = bloody.drive_core.trim_trailing_seps(mirror)
     if clean.ends_with(".git") && clean.len() > 4 {
         .Some("${clean[0..clean.len() - 4]}.lock")
     } else {
@@ -45,7 +45,7 @@ priv fn pkg_git_sibling_lock(mirror: str) -> Option<str> {
 priv fn pkg_git_lock_write_denied(kind: std.sys.IoKind) -> bool {
     match kind {
         std.sys.IoKind.Denied => true
-        std.sys.IoKind.Other { code } => blood.drive_core.store_readonly_errno(code)
+        std.sys.IoKind.Other { code } => bloody.drive_core.store_readonly_errno(code)
         _ => false
     }
 }
@@ -162,11 +162,11 @@ priv fn pkg_git_remove_tree(path: str) needs { std.os.Libc } {
 }
 
 priv fn pkg_git_env_key_eq(key: str, target: str, is_win: bool) -> bool {
-    if is_win { blood.drive_core.ascii_eq_ignore_case(key, target) } else { key == target }
+    if is_win { bloody.drive_core.ascii_eq_ignore_case(key, target) } else { key == target }
 }
 
 priv fn pkg_git_env_key_prefix(key: str, prefix: str, is_win: bool) -> bool {
-    if is_win { blood.drive_core.ascii_starts_with_ignore_case(key, prefix) } else { key.starts_with(prefix) }
+    if is_win { bloody.drive_core.ascii_starts_with_ignore_case(key, prefix) } else { key.starts_with(prefix) }
 }
 
 /// Strip `SSH_ASKPASS` and every ambient `GIT_*` variable except TLS CA trust bundle selectors
@@ -185,7 +185,7 @@ priv fn pkg_git_env_entry_blocked(entry: str, is_win: bool) -> bool {
 /// disabling system/global config and interactive prompts, optionally disabling lazy partial-clone
 /// fetches (`GIT_NO_LAZY_FETCH=1`), and optionally pinning `GIT_INDEX_FILE`.
 priv fn pkg_git_isolated_env(index_file: Option<str>, no_lazy_fetch: bool) -> Vec<str> {
-    let is_win = blood.drive_core.host_path_style() is blood.drive_core.PathStyle.Windows
+    let is_win = bloody.drive_core.host_path_style() is bloody.drive_core.PathStyle.Windows
     let null_dev = if is_win { "NUL" } else { "/dev/null" }
     let out: Vec<str> = []
     loop (i: u64 = 0) {
@@ -210,7 +210,7 @@ priv fn pkg_git_user_config_key_allowed(key: str) -> bool {
     if std.text.find_byte_in(key, 0, key.len(), '\n') < key.len() { return false }
     if std.text.find_byte_in(key, 0, key.len(), '\r') < key.len() { return false }
     if std.text.find_byte_in(key, 0, key.len(), '=') < key.len() { return false }
-    let lower = blood.drive_core.ascii_lower(key)
+    let lower = bloody.drive_core.ascii_lower(key)
     if lower == "credential.helper"
         || lower == "credential.usehttppath"
         || lower == "http.proxy"
@@ -230,7 +230,7 @@ priv fn pkg_git_user_config_key_allowed(key: str) -> bool {
 /// `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_CONFIG`, `GIT_CONFIG_COUNT`/`PARAMETERS`,
 /// `GIT_CEILING_DIRECTORIES`, `SSH_ASKPASS`, and terminal prompts stripped.
 priv fn pkg_git_user_config_env() -> Vec<str> {
-    let is_win = blood.drive_core.host_path_style() is blood.drive_core.PathStyle.Windows
+    let is_win = bloody.drive_core.host_path_style() is bloody.drive_core.PathStyle.Windows
     let out: Vec<str> = []
     loop (i: u64 = 0) {
         let .Some(entry) = std.rt.env_at(i) else { break }
@@ -298,12 +298,12 @@ priv fn pkg_git_parse_user_config(raw: str) -> Vec<(str, str)> {
 /// `system`, and `global` scopes so repo-local, worktree, command, and submodule entries are
 /// excluded and `gitdir`/`onbranch` conditional includes are never consulted.
 priv fn pkg_git_collect_user_config(exe: str) -> Vec<(str, str)> needs { std.os.Libc } fails { PkgFault } {
-    let is_win = blood.drive_core.host_path_style() is blood.drive_core.PathStyle.Windows
+    let is_win = bloody.drive_core.host_path_style() is bloody.drive_core.PathStyle.Windows
     let env = pkg_git_user_config_env()
     let safe_cwd = "/"
     let tmp_cwd = ""
     if is_win {
-        let base = blood.drive_core.host_temp_dir()
+        let base = bloody.drive_core.host_temp_dir()
         if (try std.os.temp_dir(base, "git-cfg")).ok() is .Some(d) {
             tmp_cwd = d.clone()
             safe_cwd = d
@@ -339,7 +339,7 @@ priv fn pkg_git_collect_user_config(exe: str) -> Vec<(str, str)> needs { std.os.
 }
 
 priv fn pkg_git_hardened_args_with(args: Vec<str>, proto: PkgGitProto, reset_cred_helper: bool) -> Vec<str> {
-    let is_win = blood.drive_core.host_path_style() is blood.drive_core.PathStyle.Windows
+    let is_win = bloody.drive_core.host_path_style() is bloody.drive_core.PathStyle.Windows
     let null_dev = if is_win { "NUL" } else { "/dev/null" }
     let https_allow = if proto is PkgGitProto.Https { "protocol.https.allow=always" } else { "protocol.https.allow=never" }
     let file_allow = if proto is PkgGitProto.File { "protocol.file.allow=always" } else { "protocol.file.allow=never" }

@@ -2,8 +2,8 @@ import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react"
 import {Tabs} from "./FeatureSections"
 import {OutArrow} from "./sheet"
 import {Try} from "./Try"
-import {CodeRow, Source, Syntax} from "./NeoBloodCode"
-import {groovePlaying} from "./bloodGroove"
+import {CodeRow, Source, Syntax} from "./NeoBloodyCode"
+import {groovePlaying} from "./bloodyGroove"
 import {isKawaii, REST_DANCE, sampleDance, subscribeDance, subscribeKawaii} from "./Dance"
 import {attachBeatAudio, playBeatTick, playBeatVoices, silenceBeatSfx, unlockBeatSfx, type BeatAudioExports, type BeatTrack} from "./BeatSfx"
 import {openWindow} from "./pkg/ui/web/js/window.js"
@@ -611,7 +611,7 @@ export function Ui() {
     <div className="bs-rail">
       <h2>native ui</h2>
       <p>build native apps in Bloody. the same code runs on macOS, Linux and in the browser.</p>
-      <a className="bs-rail-link" href="https://github.com/anomalyco/blood/tree/HEAD/pkg/ui">pkg/ui <OutArrow/></a>
+      <a className="bs-rail-link" href="https://github.com/awfixer/bloody/tree/HEAD/pkg/ui">pkg/ui <OutArrow/></a>
     </div>
     <div className="bs-body bs-explain" data-failed={failed ? "" : undefined}>
       <div className="bs-charts-head bs-charts-head-only">

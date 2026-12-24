@@ -1,78 +1,78 @@
 /// Live K2 workspace and resolver tests for privacy home sealing.
-namespace blood.query;
+namespace bloody.query;
 
 test "workspace: a live edit that builds another namespace's priv field is refused" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
-            let request = blood.query.cutoff_request()
-            let homes = blood.ingest.DeltaOp.Upsert { unit: blood.ingest.SourceUnit { path: "src/homes.bd", batch: "app", text: "namespace vh; struct Fd { priv raw: u64 } fn make() -> Fd { Fd { raw: 1 } }" } }
-            let out = blood.ingest.DeltaOp.Upsert { unit: blood.ingest.SourceUnit { path: "src/out.bd", batch: "app", text: "namespace ow; struct G { x: u64 } fn bad() -> vh.Fd { vh.Fd { raw: 3 } }" } }
-            let initial = blood.store_v2.recover_tip("/store")?.owner()
-            let first = blood.query.real_delta(blood.ingest.IngestDelta { ops: [homes.clone()] }, request)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let request = bloody.query.cutoff_request()
+            let homes = bloody.ingest.DeltaOp.Upsert { unit: bloody.ingest.SourceUnit { path: "src/homes.bd", batch: "app", text: "namespace vh; struct Fd { priv raw: u64 } fn make() -> Fd { Fd { raw: 1 } }" } }
+            let out = bloody.ingest.DeltaOp.Upsert { unit: bloody.ingest.SourceUnit { path: "src/out.bd", batch: "app", text: "namespace ow; struct G { x: u64 } fn bad() -> vh.Fd { vh.Fd { raw: 3 } }" } }
+            let initial = bloody.store_v2.recover_tip("/store")?.owner()
+            let first = bloody.query.real_delta(bloody.ingest.IngestDelta { ops: [homes.clone()] }, request)?
             assert first.is_clean()
             assert first.result.owner != initial
             let before = first.result.owner
             first.close()
-            let bad = blood.query.real_delta(blood.ingest.IngestDelta { ops: [homes, out] }, request)?
+            let bad = bloody.query.real_delta(bloody.ingest.IngestDelta { ops: [homes, out] }, request)?
             defer bad.close()
             assert !bad.is_clean()
             assert bad.result.owner == before
-            let issues = blood.query.reported_issues(bad.result.issues.view_of())
+            let issues = bloody.query.reported_issues(bad.result.issues.view_of())
             assert issues.len() == 1
-            let fault = blood.query.decode_answer<blood.drive_core.Fault>(issues[0].fault)?
+            let fault = bloody.query.decode_answer<bloody.drive_core.Fault>(issues[0].fault)?
             assert fault.item == "ow.bad"
             assert fault.why is .Rejected { diags }
                 && diags.len() == 1
-                && diags[0].code is blood.Code.PrivacyViolation
+                && diags[0].code is bloody.Code.PrivacyViolation
                 && diags[0].args.len() == 1
-                && diags[0].args[0] is blood.DiagArg.Word { text }
+                && diags[0].args[0] is bloody.DiagArg.Word { text }
                 && text == "priv struct literal"
-            assert blood.store_v2.recover_tip("/store")?.owner() == before
+            assert bloody.store_v2.recover_tip("/store")?.owner() == before
         }
     }
 }
 
 test "unknown privacy homes never inherit the root namespace" {
-    assert !blood.resolve.privacy_at_home(.None, .Some(""))
-    assert !blood.resolve.privacy_at_home(.Some(""), .None)
-    assert !blood.resolve.privacy_at_home(.None, .None)
-    assert blood.resolve.privacy_at_home(.Some(""), .Some(""))
-    assert !blood.resolve.privacy_at_home(.Some(""), .Some("fh"))
-    assert blood.resolve.privacy_at_home(.Some("fh"), .Some("fh"))
-    assert !blood.resolve.privacy_at_home(.Some("fh.Sub"), .Some("fh"))
+    assert !bloody.resolve.privacy_at_home(.None, .Some(""))
+    assert !bloody.resolve.privacy_at_home(.Some(""), .None)
+    assert !bloody.resolve.privacy_at_home(.None, .None)
+    assert bloody.resolve.privacy_at_home(.Some(""), .Some(""))
+    assert !bloody.resolve.privacy_at_home(.Some(""), .Some("fh"))
+    assert bloody.resolve.privacy_at_home(.Some("fh"), .Some("fh"))
+    assert !bloody.resolve.privacy_at_home(.Some("fh.Sub"), .Some("fh"))
 }
 
 priv enum PsStore { Fresh, Existing }
 
-priv fn ps_init_store() -> blood.store_v2.Cuts needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault } {
+priv fn ps_init_store() -> bloody.store_v2.Cuts needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault } {
     std.sys.Fs.make_dir_all("/ps-cache")?
-    let cuts = blood.store_v2.Cuts {}
-    blood.store_v2.initialize("/ps-store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
+    let cuts = bloody.store_v2.Cuts {}
+    bloody.store_v2.initialize("/ps-store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
     cuts
 }
 
-priv fn ps_ingest_into(mut owner: blood.store_v2.Session, pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, blood.drive.ImportFault, blood_core.SourceFault } {
-    let names = Map.new<blood.PackageId, str>()
-    let pkg_list: Vec<blood.PkgMeta> = []
+priv fn ps_ingest_into(mut owner: bloody.store_v2.Session, pkgs: Vec<(str, bloody.PkgMeta)>, units: Vec<(str, str, str)>) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, bloody.drive.ImportFault, bloody_core.SourceFault } {
+    let names = Map.new<bloody.PackageId, str>()
+    let pkg_list: Vec<bloody.PkgMeta> = []
     for (pname, meta) in pkgs {
         names.insert(meta.id, pname.clone())
         pkg_list.push(meta.clone())
     }
-    let ops: Vec<blood.ingest.DeltaOp> = []
+    let ops: Vec<bloody.ingest.DeltaOp> = []
     for (path, batch, text) in units {
-        ops.push(.Upsert { unit: blood.ingest.SourceUnit { path: path.clone(), batch: batch.clone(), text: text.clone() } })
+        ops.push(.Upsert { unit: bloody.ingest.SourceUnit { path: path.clone(), batch: batch.clone(), text: text.clone() } })
     }
-    let delta = blood.ingest.IngestDelta { pkgs: pkg_list, ops }
-    let registry: Vec<blood.drive.V2Decl> = []
-    let sites = blood.drive.ImportSites {}
-    let edits = blood.drive.import_query_edits(mut owner, blood.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
+    let delta = bloody.ingest.IngestDelta { pkgs: pkg_list, ops }
+    let registry: Vec<bloody.drive.V2Decl> = []
+    let sites = bloody.drive.ImportSites {}
+    let edits = bloody.drive.import_query_edits(mut owner, bloody.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
     let _ = ingest_k2(mut owner, move edits)?
 }
 
-priv fn ps_request(pkgs: Vec<(str, blood.PkgMeta)>, mode: CacheMode) -> QueryRequest {
+priv fn ps_request(pkgs: Vec<(str, bloody.PkgMeta)>, mode: CacheMode) -> QueryRequest {
     let req = cutoff_request()
     req.cache_dir = "/ps-cache"
     req.index = .BranchGreen
@@ -80,33 +80,33 @@ priv fn ps_request(pkgs: Vec<(str, blood.PkgMeta)>, mode: CacheMode) -> QueryReq
     req.mode = mode
     req.copy_answers = false
     for (pname, meta) in pkgs {
-        req.parameters.insert(pkg_meta_key(pname), blood_core.packed(meta))
+        req.parameters.insert(pkg_meta_key(pname), bloody_core.packed(meta))
     }
     req
 }
 
-priv fn ps_check_faults(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>, store: PsStore, mode: CacheMode) -> Vec<blood.drive_core.Fault> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, blood.drive.ImportFault, blood_core.SourceFault, blood_core.ReadFault } {
+priv fn ps_check_faults(pkgs: Vec<(str, bloody.PkgMeta)>, units: Vec<(str, str, str)>, store: PsStore, mode: CacheMode) -> Vec<bloody.drive_core.Fault> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, bloody.drive.ImportFault, bloody_core.SourceFault, bloody_core.ReadFault } {
     if store is .Fresh { let _ = ps_init_store()? }
-    let owner = blood.store_v2.recover_tip("/ps-store")?
+    let owner = bloody.store_v2.recover_tip("/ps-store")?
     ps_ingest_into(mut owner, pkgs.clone(), units)?
     let req = ps_request(pkgs, mode)
     let cs = QuerySession.check(move owner, req)?
     defer cs.close()
-    let faults: Vec<blood.drive_core.Fault> = []
+    let faults: Vec<bloody.drive_core.Fault> = []
     for issue in reported_issues(cs.result.issues.view_of()) {
         if issue.fault.len() == 0u64 { continue }
-        faults.push(decode_answer<blood.drive_core.Fault>(issue.fault)?)
+        faults.push(decode_answer<bloody.drive_core.Fault>(issue.fault)?)
     }
     faults
 }
 
-priv fn ps_check_units(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>) -> Vec<str> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, blood.drive.ImportFault, blood_core.SourceFault, blood_core.ReadFault } {
+priv fn ps_check_units(pkgs: Vec<(str, bloody.PkgMeta)>, units: Vec<(str, str, str)>) -> Vec<str> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, bloody.drive.ImportFault, bloody_core.SourceFault, bloody_core.ReadFault } {
     [f.item.clone() for f in ps_check_faults(pkgs, units, .Fresh, .Cold)?]
 }
 
-priv fn ps_user_pkg(root: str, is_root: bool) -> blood.PkgMeta {
-    blood.PkgMeta {
-        id: blood.PackageId.of_root(root)
+priv fn ps_user_pkg(root: str, is_root: bool) -> bloody.PkgMeta {
+    bloody.PkgMeta {
+        id: bloody.PackageId.of_root(root)
         trust: .User
         allow_ffi: false
         is_root
@@ -121,7 +121,7 @@ priv fn ps_user_pkg(root: str, is_root: bool) -> blood.PkgMeta {
 test "workspace: sibling companion and dotted test title stay at home while child namespace is refused" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true))]
             let ok_src = """
 namespace tls;
 pub struct Sha2 { priv state: u64 }
@@ -168,7 +168,7 @@ test "Ticket.spend" {
     }
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true))]
             let door_src = "namespace fh;\npub struct Door { priv pin: u64 }\npub linear struct Ticket { id: u64 }\npub fn spend(move t: Ticket) -> u64 { let Ticket { id } = move t; id }\n"
             let sub_src = "namespace fh.Sub;\ntest \"foo\" { let _ = fh.Door { pin: 1 }; () }\ntest \"ticket\" { let t = fh.Ticket { id: 1 }; let _ = fh.spend(move t); () }\n"
             let bad = ps_check_units(pkgs, [("app/src/door.bd", "app", door_src), ("app/src/sub.bd", "app", sub_src)])?
@@ -180,7 +180,7 @@ test "Ticket.spend" {
 test "workspace: another package claiming the same namespace cannot construct a priv field" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("tls_a", ps_user_pkg("tls_a", false)), ("tls_b", ps_user_pkg("tls_b", true))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("tls_a", ps_user_pkg("tls_a", false)), ("tls_b", ps_user_pkg("tls_b", true))]
             let a_src = "namespace tls;\npub struct Sha2 { priv state: u64 }\n"
             let b_src = "namespace tls;\npub struct Hmac { inner: Sha2 }\npub fn Hmac.new() -> Hmac { Hmac { inner: Sha2 { state: 1 } } }\n"
             let bad = ps_check_units(pkgs, [("tls_a/src/sha2.bd", "tls_a", a_src), ("tls_b/src/hmac.bd", "tls_b", b_src)])?
@@ -192,7 +192,7 @@ test "workspace: another package claiming the same namespace cannot construct a 
 test "workspace: uppercase child namespaces stay isolated from parent and accept own tests" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true))]
             let door_src = "namespace fh;\npub struct Door { priv pin: u64 }\n"
             let sub_src = "namespace fh.Sub;\nfn steal() -> fh.Door { fh.Door { pin: 1 } }\nfn mutate(mut d: fh.Door) { d.pin = 2 }\n"
             let bad = ps_check_units(pkgs, [("app/src/door.bd", "app", door_src), ("app/src/sub.bd", "app", sub_src)])?
@@ -201,7 +201,7 @@ test "workspace: uppercase child namespaces stay isolated from parent and accept
     }
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true))]
             let sub_src = "namespace fh.Sub;\npub struct X { priv v: u64 }\n"
             let parent_src = "namespace fh;\nfn steal() -> fh.Sub.X { fh.Sub.X { v: 1 } }\n"
             let bad = ps_check_units(pkgs, [("app/src/sub.bd", "app", sub_src), ("app/src/parent.bd", "app", parent_src)])?
@@ -210,7 +210,7 @@ test "workspace: uppercase child namespaces stay isolated from parent and accept
     }
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true))]
             let sub_src = "namespace fh.Sub;\nstruct X { priv v: u64 }\nfn X.new() -> X { X { v: 1 } }\ntest \"t\" { let x = X { v: 1 }; x.v = 2; let _ = X.new(); () }\n"
             let clean = ps_check_units(pkgs, [("app/src/sub.bd", "app", sub_src)])?
             assert clean.len() == 0
@@ -221,7 +221,7 @@ test "workspace: uppercase child namespaces stay isolated from parent and accept
 test "workspace: local companions stay at home while matching child namespaces are refused" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true))]
             let src = "namespace app;\nstruct st_Counter { priv n: u64 }\nfn st_Counter.new() -> st_Counter { st_Counter { n: 0 } }\nnamespace fh;\nstruct Sub { priv x: u64 }\nfn Sub.new() -> Sub { Sub { x: 0 } }\n"
             let clean = ps_check_units(pkgs, [("app/src/ok.bd", "app", src)])?
             assert clean.len() == 0
@@ -229,29 +229,29 @@ test "workspace: local companions stay at home while matching child namespaces a
     }
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true))]
             let own_src = "namespace app;\npub struct st_Counter { priv n: u64 }\nnamespace fh;\npub struct Sub { priv x: u64 }\n"
             let bad_src = "namespace app.st_Counter;\nfn steal() -> app.st_Counter { app.st_Counter { n: 0 } }\nnamespace fh.Sub;\nfn steal() -> fh.Sub { fh.Sub { x: 0 } }\n"
             let bad = ps_check_units(pkgs, [("app/src/own.bd", "app", own_src), ("app/src/bad.bd", "app", bad_src)])?
             assert bad.len() == 2 && bad.contains("app.st_Counter.steal") && bad.contains("fh.Sub.steal")
         }
     }
-    let tree = blood.parse("namespace fh.Sub;\nfn steal() {}\nfn fh.Sub.qual() {}\nstruct fh.Sub.Box {}\nlayer fh.Sub.L: S {}\nnamespace std;\nfn std.bytes.ByteSet.new() {}\nlayer std.sys.Clock.Test: std.sys.Clock {}\n")?
-    assert blood.declared_ns_label(tree.items[0], "fh.Sub", "steal") == ("fh.Sub", "steal")
-    assert blood.declared_ns_label(tree.items[1], "fh.Sub", "fh.Sub.qual") == ("fh.Sub", "qual")
-    assert blood.declared_ns_label(tree.items[2], "fh.Sub", "fh.Sub.Box") == ("fh.Sub", "Box")
-    assert blood.declared_ns_label(tree.items[3], "fh.Sub", "fh.Sub.L") == ("fh.Sub", "L")
-    assert blood.declared_ns_label(tree.items[4], "std", "std.bytes.ByteSet.new") == ("std.bytes.ByteSet", "new")
-    assert blood.declared_ns_label(tree.items[5], "std", "std.sys.Clock.Test") == ("std.sys.Clock", "Test")
-    assert !blood.is_companion_fold_candidate(tree.items[0], "fh.Sub", "steal")
-    assert !blood.is_companion_fold_candidate(tree.items[1], "fh.Sub", "fh.Sub.qual")
-    assert !blood.is_companion_fold_candidate(tree.items[2], "fh.Sub", "fh.Sub.Box")
-    assert !blood.is_companion_fold_candidate(tree.items[3], "fh.Sub", "fh.Sub.L")
-    assert blood.is_companion_fold_candidate(tree.items[4], "std", "std.bytes.ByteSet.new")
-    assert blood.is_companion_fold_candidate(tree.items[5], "std", "std.sys.Clock.Test")
+    let tree = bloody.parse("namespace fh.Sub;\nfn steal() {}\nfn fh.Sub.qual() {}\nstruct fh.Sub.Box {}\nlayer fh.Sub.L: S {}\nnamespace std;\nfn std.bytes.ByteSet.new() {}\nlayer std.sys.Clock.Test: std.sys.Clock {}\n")?
+    assert bloody.declared_ns_label(tree.items[0], "fh.Sub", "steal") == ("fh.Sub", "steal")
+    assert bloody.declared_ns_label(tree.items[1], "fh.Sub", "fh.Sub.qual") == ("fh.Sub", "qual")
+    assert bloody.declared_ns_label(tree.items[2], "fh.Sub", "fh.Sub.Box") == ("fh.Sub", "Box")
+    assert bloody.declared_ns_label(tree.items[3], "fh.Sub", "fh.Sub.L") == ("fh.Sub", "L")
+    assert bloody.declared_ns_label(tree.items[4], "std", "std.bytes.ByteSet.new") == ("std.bytes.ByteSet", "new")
+    assert bloody.declared_ns_label(tree.items[5], "std", "std.sys.Clock.Test") == ("std.sys.Clock", "Test")
+    assert !bloody.is_companion_fold_candidate(tree.items[0], "fh.Sub", "steal")
+    assert !bloody.is_companion_fold_candidate(tree.items[1], "fh.Sub", "fh.Sub.qual")
+    assert !bloody.is_companion_fold_candidate(tree.items[2], "fh.Sub", "fh.Sub.Box")
+    assert !bloody.is_companion_fold_candidate(tree.items[3], "fh.Sub", "fh.Sub.L")
+    assert bloody.is_companion_fold_candidate(tree.items[4], "std", "std.bytes.ByteSet.new")
+    assert bloody.is_companion_fold_candidate(tree.items[5], "std", "std.sys.Clock.Test")
 }
 
-priv fn ps_run(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>) -> Vec<str> fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, blood.drive.ImportFault, blood_core.SourceFault, blood_core.ReadFault } {
+priv fn ps_run(pkgs: Vec<(str, bloody.PkgMeta)>, units: Vec<(str, str, str)>) -> Vec<str> fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, bloody.drive.ImportFault, bloody_core.SourceFault, bloody_core.ReadFault } {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             ps_check_units(pkgs, units)?
@@ -260,7 +260,7 @@ priv fn ps_run(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>) -> 
 }
 
 test "workspace: qualified uppercase companion folds only when owner type exists in same package" {
-    let app: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true))]
+    let app: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true))]
     let door = ("app/src/door.bd", "app", "namespace fh;\npub struct Door { priv pin: u64 }\n")
     let make = ("app/src/make.bd", "app", "namespace other;\nfn fh.Sub.make() -> fh.Door { fh.Door { pin: 1 } }\n")
 
@@ -277,7 +277,7 @@ test "workspace: qualified uppercase companion folds only when owner type exists
     assert priv_other.len() == 1 && priv_other[0] == "fh.Sub.make"
 
     // Type fh.Sub in a different package does not fold app's fh.Sub.make into fh.
-    let two_pkgs: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true)), ("other_pkg", ps_user_pkg("other_pkg", false))]
+    let two_pkgs: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true)), ("other_pkg", ps_user_pkg("other_pkg", false))]
     let cross_pkg = ps_run(two_pkgs, [door.clone(), make.clone(), ("other_pkg/src/sub.bd", "other_pkg", "namespace fh;\npub struct Sub {}\n")])?
     assert cross_pkg.len() == 1 && cross_pkg[0] == "fh.Sub.make"
 
@@ -316,7 +316,7 @@ test "workspace: qualified uppercase companion folds only when owner type exists
 }
 
 test "workspace: root and explicitly qualified lowercase companions keep home access" {
-    let app: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true))]
+    let app: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true))]
 
     // Root lowercase companion (same-file, priv same-file, and cross-file).
     assert ps_run(app.clone(), [("app/src/r.bd", "app", "struct st_Counter { priv n: u64 }\nfn st_Counter.new() -> st_Counter { st_Counter { n: 0 } }\n")])?.len() == 0
@@ -342,7 +342,7 @@ test "workspace: root and explicitly qualified lowercase companions keep home ac
     assert bad.len() == 1 && bad[0] == "a.sub.make"
 }
 
-priv fn ps_check_step(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>) -> Vec<str> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, blood.drive.ImportFault, blood_core.SourceFault, blood_core.ReadFault } {
+priv fn ps_check_step(pkgs: Vec<(str, bloody.PkgMeta)>, units: Vec<(str, str, str)>) -> Vec<str> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, bloody.drive.ImportFault, bloody_core.SourceFault, bloody_core.ReadFault } {
     [f.item.clone() for f in ps_check_faults(pkgs, units, .Existing, .Incremental)?]
 }
 
@@ -350,9 +350,9 @@ test "workspace: adding or removing a companion owner type updates visibility ac
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/ps-cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/ps-store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true))]
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/ps-store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true))]
             let door = ("app/src/door.bd", "app", "namespace fh;\npub struct Door { priv pin: u64 }\n")
             let make = ("app/src/make.bd", "app", "namespace other;\nfn fh.Sub.make() -> fh.Door { fh.Door { pin: 1 } }\n")
             let sub = ("app/src/sub.bd", "app", "namespace fh;\npub struct Sub {}\n")
@@ -369,14 +369,14 @@ test "workspace: adding or removing a companion owner type updates visibility ac
     }
     // Also verify stage_projected / stage_mounted projections update when struct Sub becomes fn Sub or is removed.
     let meta = ps_user_pkg("app", true)
-    let u_make = blood.ingest.SourceUnit { path: "app/src/make.bd", batch: "app", text: "namespace other;\nfn fh.Sub.make() {}\n" }
-    let u_sub = blood.ingest.SourceUnit { path: "app/src/sub.bd", batch: "app", text: "namespace fh;\npub struct Sub {}\n" }
-    let u_sub_fn = blood.ingest.SourceUnit { path: "app/src/sub.bd", batch: "app", text: "namespace fh;\npub fn Sub() {}\n" }
-    let c1 = blood.ingest.stage_projected(blood.ingest.IngestDelta { pkgs: [meta.clone()], ops: [.Upsert { unit: u_make.clone() }, .Upsert { unit: u_sub }] }, .WhenClean, 1)?
+    let u_make = bloody.ingest.SourceUnit { path: "app/src/make.bd", batch: "app", text: "namespace other;\nfn fh.Sub.make() {}\n" }
+    let u_sub = bloody.ingest.SourceUnit { path: "app/src/sub.bd", batch: "app", text: "namespace fh;\npub struct Sub {}\n" }
+    let u_sub_fn = bloody.ingest.SourceUnit { path: "app/src/sub.bd", batch: "app", text: "namespace fh;\npub fn Sub() {}\n" }
+    let c1 = bloody.ingest.stage_projected(bloody.ingest.IngestDelta { pkgs: [meta.clone()], ops: [.Upsert { unit: u_make.clone() }, .Upsert { unit: u_sub }] }, .WhenClean, 1)?
     assert c1.projections.get_view("fh.Sub.make") is .Some(p1) && p1.ns == "fh" && p1.label == "Sub.make"
-    let c2 = blood.ingest.stage_mounted(blood.ingest.IngestDelta { pkgs: [meta.clone()], ops: [.Upsert { unit: u_sub_fn }, .Upsert { unit: u_make.clone() }] }, .WhenClean, 1, c1.index)?
+    let c2 = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta { pkgs: [meta.clone()], ops: [.Upsert { unit: u_sub_fn }, .Upsert { unit: u_make.clone() }] }, .WhenClean, 1, c1.index)?
     assert c2.projections.get_view("fh.Sub.make") is .Some(p2) && p2.ns == "fh.Sub" && p2.label == "make"
-    let c3 = blood.ingest.stage_projected(blood.ingest.IngestDelta { pkgs: [meta], ops: [.Upsert { unit: blood.ingest.SourceUnit { path: "app/src/lc.bd", batch: "app", text: "struct st_Counter {}\nfn st_Counter.new() {}\nnamespace a;\nstruct st_Box {}\nfn a.st_Box.new() {}\n" } }] }, .WhenClean, 1)?
+    let c3 = bloody.ingest.stage_projected(bloody.ingest.IngestDelta { pkgs: [meta], ops: [.Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/lc.bd", batch: "app", text: "struct st_Counter {}\nfn st_Counter.new() {}\nnamespace a;\nstruct st_Box {}\nfn a.st_Box.new() {}\n" } }] }, .WhenClean, 1)?
     assert c3.projections.get_view("st_Counter.new") is .Some(pr) && pr.ns == "" && pr.label == "st_Counter.new"
     assert c3.projections.get_view("a.st_Box.new") is .Some(pq) && pq.ns == "a" && pq.label == "st_Box.new"
 }
@@ -411,18 +411,18 @@ pub trait MakeNested {}
 """
 }
 
-priv fn ps_check_derive(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>, target_full: str) -> Vec<str> fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, blood.drive.ImportFault, blood_core.SourceFault, blood_core.ReadFault } {
+priv fn ps_check_derive(pkgs: Vec<(str, bloody.PkgMeta)>, units: Vec<(str, str, str)>, target_full: str) -> Vec<str> fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, bloody.drive.ImportFault, bloody_core.SourceFault, bloody_core.ReadFault } {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             let cuts = ps_init_store()?
-            let owner = blood.store_v2.recover_tip("/ps-store")?
+            let owner = bloody.store_v2.recover_tip("/ps-store")?
             ps_ingest_into(mut owner, pkgs.clone(), units)?
             let runtime: Vec<RuntimeRoot> = []
-            let target_id: Option<blood_core.DefId> = .None
+            let target_id: Option<bloody_core.DefId> = .None
             for e in owner.admit_catalog()? {
-                let full = blood.declared_join(e.name.ns, e.name.label)
+                let full = bloody.declared_join(e.name.ns, e.name.label)
                 if full == target_full { target_id = .Some(e.id) }
-                if e.name.ns == "std.rt" && blood.link.rt_known_helper(full) {
+                if e.name.ns == "std.rt" && bloody.link.rt_known_helper(full) {
                     runtime.push(RuntimeRoot { name: full, id: e.id })
                 }
             }
@@ -430,17 +430,17 @@ priv fn ps_check_derive(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, s
             let .Some(tid) = target_id else { fail QueryFault.Invalid }
             let req = ps_request(pkgs, .Cold)
             req.scope = .Roots([member_product(tid, .Check)])
-            req.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", runtime }))
-            let cs = QuerySession.inspect(blood.store_v2.recover_tip("/ps-store")?, req)?
+            req.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", runtime }))
+            let cs = QuerySession.inspect(bloody.store_v2.recover_tip("/ps-store")?, req)?
             defer cs.close()
             let items: Vec<str> = []
             for issue in reported_issues(cs.result.issues.view_of()) {
                 if issue.fault.len() == 0u64 { continue }
-                let fault = decode_answer<blood.drive_core.Fault>(issue.fault)?
+                let fault = decode_answer<bloody.drive_core.Fault>(issue.fault)?
                 let is_priv = fault.why is .Rejected { diags }
                     && diags.len() == 1
                     && diags[0].args.len() == 1
-                    && diags[0].args[0] is blood.DiagArg.Word { text }
+                    && diags[0].args[0] is bloody.DiagArg.Word { text }
                     && text == "priv struct literal"
                 items.push(if is_priv { fault.item.clone() } else { "${fault.item}:unexpected" })
             }
@@ -450,9 +450,9 @@ priv fn ps_check_derive(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, s
 }
 
 test "workspace: nested generated fn gets privacy of its resolved same-package owner only" {
-    let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: .Std, allow_ffi: false, is_root: false, is_external: false, caps: 0u32, test_caps: 0u32, root: "std", entry: "" }
-    let app: Vec<(str, blood.PkgMeta)> = [("std", std_pkg.clone()), ("app", ps_user_pkg("app", true))]
-    let two_pkgs: Vec<(str, blood.PkgMeta)> = [("std", std_pkg), ("app", ps_user_pkg("app", true)), ("other_pkg", ps_user_pkg("other_pkg", false))]
+    let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: .Std, allow_ffi: false, is_root: false, is_external: false, caps: 0u32, test_caps: 0u32, root: "std", entry: "" }
+    let app: Vec<(str, bloody.PkgMeta)> = [("std", std_pkg.clone()), ("app", ps_user_pkg("app", true))]
+    let two_pkgs: Vec<(str, bloody.PkgMeta)> = [("std", std_pkg), ("app", ps_user_pkg("app", true)), ("other_pkg", ps_user_pkg("other_pkg", false))]
     let std_u = ("std/src/probe.bd", "std", LIVE_DERIVER_STD_SRC)
     let doors = ("app/src/doors.bd", "app", "namespace fh;\npub struct Door { priv pin: u64 }\n@derive(app.MakeNested)\npub struct Box {}\nnamespace fh.nested;\npub struct Door { priv pin: u64 }\n")
     let owner_app = ("app/src/owner.bd", "app", "namespace fh.nested;\npub struct Box {}\n")
@@ -481,9 +481,9 @@ test "workspace: nested generated fn gets privacy of its resolved same-package o
 }
 
 test "workspace: nested generated fn in its own lexical namespace does not fold into parent" {
-    let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: .Std, allow_ffi: false, is_root: false, is_external: false, caps: 0u32, test_caps: 0u32, root: "std", entry: "" }
+    let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: .Std, allow_ffi: false, is_root: false, is_external: false, caps: 0u32, test_caps: 0u32, root: "std", entry: "" }
     let app_meta = ps_user_pkg("app", true)
-    let app: Vec<(str, blood.PkgMeta)> = [("std", std_pkg.clone()), ("app", app_meta.clone())]
+    let app: Vec<(str, bloody.PkgMeta)> = [("std", std_pkg.clone()), ("app", app_meta.clone())]
     let std_u = ("std/src/probe.bd", "std", LIVE_DERIVER_STD_SRC)
     let owner_app = ("app/src/owner.bd", "app", "namespace fh.nested;\npub struct Box {}\n")
     let self_doors = ("app/src/doors.bd", "app", "namespace fh.nested;\npub struct Door { priv pin: u64 }\nnamespace fh.nested.Box;\n@derive(app.MakeNested)\npub struct fh.Box {}\n")
@@ -493,13 +493,13 @@ test "workspace: nested generated fn in its own lexical namespace does not fold 
 
     // Qualified derive target in `namespace fh.nested.Box` keeps projection `(fh.nested.Box, make)`
     // even when same-package `fh.nested.Box` exists, and is denied `fh.nested`'s priv field.
-    let c_self = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_self = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [std_pkg.clone(), app_meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: der_nested.0.clone(), batch: der_nested.1.clone(), text: der_nested.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: self_doors.0.clone(), batch: self_doors.1.clone(), text: self_doors.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: owner_app.0.clone(), batch: owner_app.1.clone(), text: owner_app.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: der_nested.0.clone(), batch: der_nested.1.clone(), text: der_nested.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: self_doors.0.clone(), batch: self_doors.1.clone(), text: self_doors.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: owner_app.0.clone(), batch: owner_app.1.clone(), text: owner_app.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_self.faults.len() == 0
@@ -508,13 +508,13 @@ test "workspace: nested generated fn in its own lexical namespace does not fold 
     assert hit_nested.len() == 1 && hit_nested[0] == fn_name
 
     // The same derive written inside `namespace fh` still folds to `(fh.nested, Box.make)`.
-    let c_fh = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_fh = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [std_pkg, app_meta]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: der_nested.0.clone(), batch: der_nested.1.clone(), text: der_nested.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: fh_doors.0.clone(), batch: fh_doors.1.clone(), text: fh_doors.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: owner_app.0.clone(), batch: owner_app.1.clone(), text: owner_app.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: der_nested.0.clone(), batch: der_nested.1.clone(), text: der_nested.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: fh_doors.0.clone(), batch: fh_doors.1.clone(), text: fh_doors.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: owner_app.0.clone(), batch: owner_app.1.clone(), text: owner_app.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_fh.faults.len() == 0
@@ -525,7 +525,7 @@ test "workspace: nested generated fn in its own lexical namespace does not fold 
 
 test "workspace: dotted layer, struct, enum, and service companions isolate across namespaces and resolve cross-namespace" {
     let meta = ps_user_pkg("app", true)
-    let app: Vec<(str, blood.PkgMeta)> = [("app", meta.clone())]
+    let app: Vec<(str, bloody.PkgMeta)> = [("app", meta.clone())]
     let a_src = """
 namespace app.a;
 pub service S { fn f() -> u64; }
@@ -561,13 +561,13 @@ pub fn run() -> u64 {
     }
 }
 """
-    let staged = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let staged = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: a_src.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/b.bd", batch: "app", text: b_src.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/main.bd", batch: "app", text: main_src.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/abs.bd", batch: "app", text: "namespace app;\npub struct http.Req { x: u64 }\n" } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: a_src.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/b.bd", batch: "app", text: b_src.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/main.bd", batch: "app", text: main_src.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/abs.bd", batch: "app", text: "namespace app;\npub struct http.Req { x: u64 }\n" } }
         ]
     }, .WhenClean, 1)?
     assert staged.faults.len() == 0
@@ -588,20 +588,20 @@ pub fn run() -> u64 {
     let svc_u = ("app/src/svc.bd", "app", "namespace app.a;\npub service S { fn f() -> u64; }\n")
     let q_same = ("app/src/q.bd", "app", "namespace app.a;\npub layer app.a.S.Live: S { fn f() -> u64 { 3u64 } }\n")
     let q_other = ("app/src/q.bd", "app", "namespace other;\npub layer app.a.S.Live: app.a.S { fn f() -> u64 { 3u64 } }\n")
-    let c_same = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_same = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: svc_u.0.clone(), batch: svc_u.1.clone(), text: svc_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: q_same.0.clone(), batch: q_same.1.clone(), text: q_same.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: svc_u.0.clone(), batch: svc_u.1.clone(), text: svc_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: q_same.0.clone(), batch: q_same.1.clone(), text: q_same.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_same.faults.len() == 0
     assert c_same.projections.get_view("app.a.S.Live") is .Some(ps) && ps.ns == "app.a" && ps.label == "S.Live"
-    let c_other = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_other = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: svc_u.0.clone(), batch: svc_u.1.clone(), text: svc_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: q_other.0.clone(), batch: q_other.1.clone(), text: q_other.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: svc_u.0.clone(), batch: svc_u.1.clone(), text: svc_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: q_other.0.clone(), batch: q_other.1.clone(), text: q_other.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_other.faults.len() == 0
@@ -610,16 +610,16 @@ pub fn run() -> u64 {
     assert ps_run(app, [svc_u, q_other])?.len() == 0
 }
 
-priv fn ps_run_priv(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>) -> Vec<str> fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, blood.drive.ImportFault, blood_core.SourceFault, blood_core.ReadFault } {
+priv fn ps_run_priv(pkgs: Vec<(str, bloody.PkgMeta)>, units: Vec<(str, str, str)>) -> Vec<str> fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, bloody.drive.ImportFault, bloody_core.SourceFault, bloody_core.ReadFault } {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             let items: Vec<str> = []
             for fault in ps_check_faults(pkgs, units, .Fresh, .Cold)? {
                 let is_priv = fault.why is .Rejected { diags }
                     && diags.len() == 1
-                    && diags[0].code is blood.Code.PrivacyViolation
+                    && diags[0].code is bloody.Code.PrivacyViolation
                     && diags[0].args.len() == 1
-                    && diags[0].args[0] is blood.DiagArg.Word { text }
+                    && diags[0].args[0] is bloody.DiagArg.Word { text }
                     && text == "priv struct literal"
                 items.push(if is_priv { fault.item.clone() } else { "${fault.item}:unexpected" })
             }
@@ -629,8 +629,8 @@ priv fn ps_run_priv(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>
 }
 
 test "workspace: qualified layer and struct companions fold privacy only for a visible same-package owner" {
-    let app: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true))]
-    let two_pkgs: Vec<(str, blood.PkgMeta)> = [("app", ps_user_pkg("app", true)), ("other_pkg", ps_user_pkg("other_pkg", false))]
+    let app: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true))]
+    let two_pkgs: Vec<(str, bloody.PkgMeta)> = [("app", ps_user_pkg("app", true)), ("other_pkg", ps_user_pkg("other_pkg", false))]
     let base = ("app/src/base.bd", "app", "namespace fh;\npub struct Door { priv pin: u64 }\npub service Api { fn f() -> u64; }\n")
     let lay = ("app/src/lay.bd", "app", "namespace other;\npub layer fh.Sub.L: fh.Api { fn f() -> u64 { let d = fh.Door { pin: 1u64 }; d.pin } }\n")
     let box_u = ("app/src/box.bd", "app", "namespace other;\npub struct fh.Sub.Box { d: fh.Door = fh.Door { pin: 1u64 } }\n")
@@ -710,22 +710,22 @@ pub trait MkDoor { fn door() -> fh.Door; }
 }
 
 test "workspace: derives and synth outputs on dotted companion structs inherit projected home without widening privacy" {
-    let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: .Std, allow_ffi: false, is_root: false, is_external: false, caps: 0u32, test_caps: 0u32, root: "std", entry: "" }
+    let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: .Std, allow_ffi: false, is_root: false, is_external: false, caps: 0u32, test_caps: 0u32, root: "std", entry: "" }
     let app_meta = ps_user_pkg("app", true)
-    let app: Vec<(str, blood.PkgMeta)> = [("std", std_pkg.clone()), ("app", app_meta.clone())]
-    let two_pkgs: Vec<(str, blood.PkgMeta)> = [("std", std_pkg.clone()), ("app", app_meta.clone()), ("other_pkg", ps_user_pkg("other_pkg", false))]
+    let app: Vec<(str, bloody.PkgMeta)> = [("std", std_pkg.clone()), ("app", app_meta.clone())]
+    let two_pkgs: Vec<(str, bloody.PkgMeta)> = [("std", std_pkg.clone()), ("app", app_meta.clone()), ("other_pkg", ps_user_pkg("other_pkg", false))]
     let std_u = ("std/src/probe.bd", "std", LIVE_DERIVER_STD_SRC)
     let der_mk = ("app/src/der.bd", "app", ps_mk_deriver())
     let der_door = ("app/src/der.bd", "app", ps_mk_door_deriver())
 
     // Relative companion struct with priv field: attached derive stays in app.a and constructs Self { x }.
     let rel_u = ("app/src/rel.bd", "app", "namespace app.a;\npub service S { fn f() -> u64; }\n@derive(app.Mk)\npub struct S.Routes { priv x: u64 }\n")
-    let c_rel = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_rel = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [std_pkg.clone(), app_meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: der_mk.0.clone(), batch: der_mk.1.clone(), text: der_mk.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: rel_u.0.clone(), batch: rel_u.1.clone(), text: rel_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: der_mk.0.clone(), batch: der_mk.1.clone(), text: der_mk.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: rel_u.0.clone(), batch: rel_u.1.clone(), text: rel_u.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_rel.faults.len() == 0
@@ -760,12 +760,12 @@ pub trait MkBundle {}
 @derive(std.Json, d.Patch, MkBundle)
 pub struct S.Todo { count: u64 }
 """
-    let c_syn = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_syn = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [std_pkg, app_meta]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: der_mk.0.clone(), batch: der_mk.1.clone(), text: der_mk.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/syn.bd", batch: "app", text: synth_src } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: der_mk.0.clone(), batch: der_mk.1.clone(), text: der_mk.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/syn.bd", batch: "app", text: synth_src } }
         ]
     }, .WhenClean, 1)?
     assert c_syn.faults.len() == 0
@@ -778,16 +778,16 @@ pub struct S.Todo { count: u64 }
 
 test "workspace: nested companions of dotted companion types fold cleanly and stop at lexical self-namespace" {
     let meta = ps_user_pkg("app", true)
-    let app: Vec<(str, blood.PkgMeta)> = [("app", meta.clone())]
+    let app: Vec<(str, bloody.PkgMeta)> = [("app", meta.clone())]
     let door = ("app/src/door.bd", "app", "namespace fh;\npub struct Door { priv pin: u64 }\npub service Sub { fn g() -> u64; }\n")
     let qual = ("app/src/qual.bd", "app", "namespace other;\npub struct fh.Sub.Box { priv x: u64 }\npub fn fh.Sub.Box.new() -> fh.Sub.Box { fh.Sub.Box { x: 1u64 } }\n")
     let rel = ("app/src/rel.bd", "app", "namespace app.a;\npub struct S.Routes { priv x: u64 }\npub fn S.Routes.new() -> S.Routes { S.Routes { x: 1u64 } }\n")
-    let staged = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let staged = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: door.0.clone(), batch: door.1.clone(), text: door.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: qual.0.clone(), batch: qual.1.clone(), text: qual.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: rel.0.clone(), batch: rel.1.clone(), text: rel.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: door.0.clone(), batch: door.1.clone(), text: door.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: qual.0.clone(), batch: qual.1.clone(), text: qual.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: rel.0.clone(), batch: rel.1.clone(), text: rel.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert staged.faults.len() == 0
@@ -797,12 +797,12 @@ test "workspace: nested companions of dotted companion types fold cleanly and st
 
     // Self-namespace fh.Sub must stop folding at fh.Sub and never reach fh's priv fields via fh.Sub.Box.
     let steal = ("app/src/steal.bd", "app", "namespace fh.Sub;\npub fn fh.Sub.Box.steal() -> fh.Door { fh.Door { pin: 1u64 } }\n")
-    let c_steal = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_steal = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: door.0.clone(), batch: door.1.clone(), text: door.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: qual.0.clone(), batch: qual.1.clone(), text: qual.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: steal.0.clone(), batch: steal.1.clone(), text: steal.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: door.0.clone(), batch: door.1.clone(), text: door.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: qual.0.clone(), batch: qual.1.clone(), text: qual.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: steal.0.clone(), batch: steal.1.clone(), text: steal.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_steal.projections.get_view("fh.Sub.Box.steal") is .Some(ps) && ps.ns == "fh.Sub" && ps.label == "Box.steal"
@@ -870,10 +870,10 @@ pub trait PatchDoor {}
 }
 
 test "workspace: nested companion folds stop at bare owner home, fn derives keep lexical home, and projected derives respect lexical stop" {
-    let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: .Std, allow_ffi: false, is_root: false, is_external: false, caps: 0u32, test_caps: 0u32, root: "std", entry: "" }
+    let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: .Std, allow_ffi: false, is_root: false, is_external: false, caps: 0u32, test_caps: 0u32, root: "std", entry: "" }
     let meta = ps_user_pkg("app", true)
-    let app_only: Vec<(str, blood.PkgMeta)> = [("app", meta.clone())]
-    let app_std: Vec<(str, blood.PkgMeta)> = [("std", std_pkg.clone()), ("app", meta.clone())]
+    let app_only: Vec<(str, bloody.PkgMeta)> = [("app", meta.clone())]
+    let app_std: Vec<(str, bloody.PkgMeta)> = [("std", std_pkg.clone()), ("app", meta.clone())]
     let std_u = ("std/src/probe.bd", "std", LIVE_DERIVER_STD_SRC)
 
     // P1-1: bare Box in fh.Sub (and qualified fh.Sub.Box in fh.Sub) stops fh.Sub.Box.new at fh.Sub.
@@ -883,12 +883,12 @@ test "workspace: nested companion folds stop at bare owner home, fn derives keep
     let ctor_u = ("app/src/ctor.bd", "app", "namespace other;\npub fn fh.Sub.Box.new() -> fh.Sub.Box { fh.Sub.Box { x: 1u64 } }\n")
     let steal_u = ("app/src/steal.bd", "app", "namespace other;\npub fn fh.Sub.Box.steal() -> u64 { let d = fh.Door { pin: 1u64 }; d.pin }\n")
 
-    let c_bare = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_bare = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: ctor_u.0.clone(), batch: ctor_u.1.clone(), text: ctor_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: bare_box.0.clone(), batch: bare_box.1.clone(), text: bare_box.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: fh_u.0.clone(), batch: fh_u.1.clone(), text: fh_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: ctor_u.0.clone(), batch: ctor_u.1.clone(), text: ctor_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: bare_box.0.clone(), batch: bare_box.1.clone(), text: bare_box.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: fh_u.0.clone(), batch: fh_u.1.clone(), text: fh_u.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_bare.faults.len() == 0
@@ -904,13 +904,13 @@ test "workspace: nested companion folds stop at bare owner home, fn derives keep
     // Folded qualified Inner declared before Box and Sub exercises shallowest-first sorting.
     let q_inner = ("app/src/0_inner.bd", "app", "namespace other;\npub struct fh.Sub.Box.Inner { priv y: u64 }\n")
     let q_box = ("app/src/a_box.bd", "app", "namespace other;\npub struct fh.Sub.Box { priv x: u64 }\n")
-    let c_qual = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_qual = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: q_inner.0.clone(), batch: q_inner.1.clone(), text: q_inner.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: q_box.0.clone(), batch: q_box.1.clone(), text: q_box.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: ctor_u.0.clone(), batch: ctor_u.1.clone(), text: ctor_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: fh_u.0.clone(), batch: fh_u.1.clone(), text: fh_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: q_inner.0.clone(), batch: q_inner.1.clone(), text: q_inner.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: q_box.0.clone(), batch: q_box.1.clone(), text: q_box.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: ctor_u.0.clone(), batch: ctor_u.1.clone(), text: ctor_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: fh_u.0.clone(), batch: fh_u.1.clone(), text: fh_u.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_qual.projections.get_view("fh.Sub.Box.Inner") is .Some(qi) && qi.ns == "fh" && qi.label == "Sub.Box.Inner"
@@ -919,33 +919,33 @@ test "workspace: nested companion folds stop at bare owner home, fn derives keep
     // P1-2: inline derive marker on a folded fn target keeps its lexical namespace fh.child.
     let fn_der = ("app/src/fn_der.bd", "app", "namespace fh.child;\n@derive(app.MkDoor)\npub fn fh.Sub.run() {}\n")
     let der_door = ("app/src/der.bd", "app", ps_mk_door_deriver())
-    let c_fn = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_fn = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [std_pkg.clone(), meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: der_door.0.clone(), batch: der_door.1.clone(), text: der_door.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: fh_u.0.clone(), batch: fh_u.1.clone(), text: fh_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: fn_der.0.clone(), batch: fn_der.1.clone(), text: fn_der.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: der_door.0.clone(), batch: der_door.1.clone(), text: der_door.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: fh_u.0.clone(), batch: fh_u.1.clone(), text: fh_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: fn_der.0.clone(), batch: fn_der.1.clone(), text: fn_der.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_fn.faults.len() == 0
     assert c_fn.projections.get_view("fh.Sub.run") is .Some(pr) && pr.ns == "fh" && pr.label == "Sub.run"
     let Option.Some(pm) = c_fn.projections.get_cloned("fh.child.MkDoor_for_run") else { assert false; return }
     assert pm.ns == "fh.child" && pm.label == "MkDoor_for_run" && pm.lexical == "fh.child"
-    assert !blood.resolve.privacy_at_home(.Some(pm.ns), .Some("fh"))
+    assert !bloody.resolve.privacy_at_home(.Some(pm.ns), .Some("fh"))
 
     // P1-3: explicit projected derive in fh.Sub stops at fh.Sub (not fh) for outputs and forwards.
     let tree_u = ("app/src/tree.bd", "app", "namespace fh;\npub struct Door { priv pin: u64 }\npub struct Sub {}\npub struct Sub.Box {}\n@derive(std.Json)\npub struct Sub.Box.Leaf {}\nnamespace fh.Sub;\npub struct SubDoor { priv pin: u64 }\n")
     let proj_u = ("app/src/proj.bd", "app", "namespace fh.Sub;\n@derive impl app.PatchDoor for fh.Sub.Box.Leaf;\n")
     let pd_fh = ("app/src/pd.bd", "app", ps_patch_door_deriver("fh.Door"))
     let pd_sub = ("app/src/pd.bd", "app", ps_patch_door_deriver("fh.Sub.SubDoor"))
-    let c_proj = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_proj = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [std_pkg, meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: pd_fh.0.clone(), batch: pd_fh.1.clone(), text: pd_fh.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: tree_u.0.clone(), batch: tree_u.1.clone(), text: tree_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: proj_u.0.clone(), batch: proj_u.1.clone(), text: proj_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: pd_fh.0.clone(), batch: pd_fh.1.clone(), text: pd_fh.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: tree_u.0.clone(), batch: tree_u.1.clone(), text: tree_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: proj_u.0.clone(), batch: proj_u.1.clone(), text: proj_u.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_proj.faults.len() == 0
@@ -962,9 +962,9 @@ test "workspace: nested companion folds stop at bare owner home, fn derives keep
 
     // P1-4: mixed-case dotted owner type (foo.Bar) enables foo.Bar.new to construct priv fields.
     let mixed_u = ("app/src/mixed.bd", "app", "namespace app;\npub struct foo {}\npub struct foo.Bar { priv x: u64 }\npub fn foo.Bar.new() -> foo.Bar { foo.Bar { x: 1u64 } }\n")
-    let c_mix = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_mix = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta]
-        ops: [.Upsert { unit: blood.ingest.SourceUnit { path: mixed_u.0.clone(), batch: mixed_u.1.clone(), text: mixed_u.2.clone() } }]
+        ops: [.Upsert { unit: bloody.ingest.SourceUnit { path: mixed_u.0.clone(), batch: mixed_u.1.clone(), text: mixed_u.2.clone() } }]
     }, .WhenClean, 1)?
     assert c_mix.projections.get_view("app.foo.Bar.new") is .Some(px) && px.ns == "app" && px.label == "foo.Bar.new"
     assert ps_run_priv(app_only, [mixed_u])?.len() == 0
@@ -999,9 +999,9 @@ pub trait Make {}
 }
 
 test "workspace: written companions of generated nominals, inline target fns without S, and stage_mounted owner_homes parity" {
-    let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: .Std, allow_ffi: false, is_root: false, is_external: false, caps: 0u32, test_caps: 0u32, root: "std", entry: "" }
+    let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: .Std, allow_ffi: false, is_root: false, is_external: false, caps: 0u32, test_caps: 0u32, root: "std", entry: "" }
     let meta = ps_user_pkg("app", true)
-    let app_std: Vec<(str, blood.PkgMeta)> = [("std", std_pkg.clone()), ("app", meta.clone())]
+    let app_std: Vec<(str, bloody.PkgMeta)> = [("std", std_pkg.clone()), ("app", meta.clone())]
     let std_u = ("std/src/probe.bd", "std", LIVE_DERIVER_STD_SRC)
 
     // R4 P1-1: written companions (and dependent written companion types) of a rebased synthetic
@@ -1009,13 +1009,13 @@ test "workspace: written companions of generated nominals, inline target fns wit
     let multi_u = ("app/src/multi.bd", "app", MULTI_DERIVER_SRC)
     let todo_u = ("app/src/todo.bd", "app", "namespace app.a;\npub struct Door { priv pin: u64 }\npub service S { fn f() -> u64; }\n@derive(d.Patch)\npub struct S.Todo { count: u64 }\n")
     let helper_u = ("app/src/helper.bd", "app", "namespace other;\npub fn app.a.S.TodoPatch.Sub.helper() -> u64 { let d = app.a.Door { pin: 1u64 }; d.pin }\npub struct app.a.S.TodoPatch.Sub { priv x: u64 }\npub fn app.a.S.TodoPatch.helper() -> u64 { let d = app.a.Door { pin: 1u64 }; d.pin }\n")
-    let c_syn = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_syn = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [std_pkg.clone(), meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: multi_u.0.clone(), batch: multi_u.1.clone(), text: multi_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: todo_u.0.clone(), batch: todo_u.1.clone(), text: todo_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: helper_u.0.clone(), batch: helper_u.1.clone(), text: helper_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: multi_u.0.clone(), batch: multi_u.1.clone(), text: multi_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: todo_u.0.clone(), batch: todo_u.1.clone(), text: todo_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: helper_u.0.clone(), batch: helper_u.1.clone(), text: helper_u.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_syn.faults.len() == 0
@@ -1027,11 +1027,11 @@ test "workspace: written companions of generated nominals, inline target fns wit
     assert ps_check_derive(app_std, [std_u.clone(), multi_u, todo_u, helper_u], "app.a.S.TodoPatch.Sub.helper")?.len() == 0
 
     // Removing @derive(d.Patch) clears the synthetic nominal's owner_homes entry.
-    let k_tp = blood.ingest.BindKey.Item { scope: blood.ingest.VisScope.Public, ns: "app.a.S", name: "TodoPatch" }
+    let k_tp = bloody.ingest.BindKey.Item { scope: bloody.ingest.VisScope.Public, ns: "app.a.S", name: "TodoPatch" }
     let Option.Some(e_tp) = c_syn.index.entries.get_cloned(k_tp) else { assert false; return }
     assert c_syn.index.owner_homes.get_view(e_tp.lineage) is .Some(ht) && ht == "app.a"
-    let u_todo_plain = blood.ingest.SourceUnit { path: "app/src/todo.bd", batch: "app", text: "namespace app.a;\npub struct Door { priv pin: u64 }\npub service S { fn f() -> u64; }\npub struct S.Todo { count: u64 }\n" }
-    let c_no_der = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let u_todo_plain = bloody.ingest.SourceUnit { path: "app/src/todo.bd", batch: "app", text: "namespace app.a;\npub struct Door { priv pin: u64 }\npub service S { fn f() -> u64; }\npub struct S.Todo { count: u64 }\n" }
+    let c_no_der = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [std_pkg.clone(), meta.clone()]
         ops: [.Upsert { unit: u_todo_plain }]
     }, .WhenClean, 1, c_syn.index)?
@@ -1040,12 +1040,12 @@ test "workspace: written companions of generated nominals, inline target fns wit
     // R4 P1-2: inline `fn {T}.make` on local companion S.Todo reaches app.a even with no S declared.
     let make_u = ("app/src/make.bd", "app", ps_target_fn_deriver())
     let no_s_u = ("app/src/no_s.bd", "app", "namespace app.a;\n@derive(app.Make)\npub struct S.Todo { priv x: u64 }\n")
-    let c_mk = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_mk = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [std_pkg, meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: make_u.0.clone(), batch: make_u.1.clone(), text: make_u.2.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: no_s_u.0.clone(), batch: no_s_u.1.clone(), text: no_s_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: std_u.0.clone(), batch: std_u.1.clone(), text: std_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: make_u.0.clone(), batch: make_u.1.clone(), text: make_u.2.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: no_s_u.0.clone(), batch: no_s_u.1.clone(), text: no_s_u.2.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c_mk.faults.len() == 0
@@ -1054,54 +1054,54 @@ test "workspace: written companions of generated nominals, inline target fns wit
 
     // R4 P1-3: stage_mounted preserves owner_homes for folded and bare owners and invalidates on
     // edit/replacement/removal (matching cold staging).
-    let u_sub = blood.ingest.SourceUnit { path: "app/src/sub.bd", batch: "app", text: "namespace fh;\npub struct Sub {}\n" }
-    let u_qbox = blood.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: "namespace other;\npub struct fh.Sub.Box { priv x: u64 }\n" }
-    let u_bbox = blood.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: "namespace fh.Sub;\npub struct Box { priv x: u64 }\n" }
-    let u_new = blood.ingest.SourceUnit { path: "app/src/new.bd", batch: "app", text: "namespace other;\npub fn fh.Sub.Box.new() -> fh.Sub.Box { fh.Sub.Box { x: 1u64 } }\n" }
-    let u_fnbox = blood.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: "namespace other;\npub fn fh.Sub.Box() {}\n" }
+    let u_sub = bloody.ingest.SourceUnit { path: "app/src/sub.bd", batch: "app", text: "namespace fh;\npub struct Sub {}\n" }
+    let u_qbox = bloody.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: "namespace other;\npub struct fh.Sub.Box { priv x: u64 }\n" }
+    let u_bbox = bloody.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: "namespace fh.Sub;\npub struct Box { priv x: u64 }\n" }
+    let u_new = bloody.ingest.SourceUnit { path: "app/src/new.bd", batch: "app", text: "namespace other;\npub fn fh.Sub.Box.new() -> fh.Sub.Box { fh.Sub.Box { x: 1u64 } }\n" }
+    let u_fnbox = bloody.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: "namespace other;\npub fn fh.Sub.Box() {}\n" }
 
-    let c_cold_q = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_cold_q = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_sub.clone() }, .Upsert { unit: u_qbox }]
     }, .WhenClean, 1)?
-    let c_mnt_q = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_mnt_q = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_new.clone() }]
     }, .WhenClean, 1, c_cold_q.index.clone())?
     assert c_mnt_q.projections.get_view("fh.Sub.Box.new") is .Some(mq) && mq.ns == "fh" && mq.label == "Sub.Box.new"
 
     // Replacing folded qualified Box with bare Box in fh.Sub updates owner_homes to fh.Sub.
-    let c_swap = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_swap = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_bbox.clone() }]
     }, .WhenClean, 1, c_cold_q.index.clone())?
-    let c_mnt_b = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_mnt_b = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_new.clone() }]
     }, .WhenClean, 1, c_swap.index)?
     assert c_mnt_b.projections.get_view("fh.Sub.Box.new") is .Some(mb) && mb.ns == "fh.Sub" && mb.label == "Box.new"
 
     // Cold bare Box followed by mounted Box.new also stops at fh.Sub.
-    let c_cold_b = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_cold_b = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_sub }, .Upsert { unit: u_bbox }]
     }, .WhenClean, 1)?
-    let c_mnt_b2 = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_mnt_b2 = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_new }]
     }, .WhenClean, 1, c_cold_b.index)?
     assert c_mnt_b2.projections.get_view("fh.Sub.Box.new") is .Some(mb2) && mb2.ns == "fh.Sub" && mb2.label == "Box.new"
 
     // Replacing Box struct with fn or removing box.bd drops its owner_homes entry.
-    let k_box = blood.ingest.BindKey.Item { scope: blood.ingest.VisScope.Public, ns: "fh.Sub", name: "Box" }
+    let k_box = bloody.ingest.BindKey.Item { scope: bloody.ingest.VisScope.Public, ns: "fh.Sub", name: "Box" }
     let Option.Some(e_box) = c_cold_q.index.entries.get_cloned(k_box) else { assert false; return }
     assert c_cold_q.index.owner_homes.get_view(e_box.lineage) is .Some(hb) && hb == "fh"
-    let c_fn_rep = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_fn_rep = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_fnbox }]
     }, .WhenClean, 1, c_cold_q.index.clone())?
     assert c_fn_rep.index.owner_homes.get_view(e_box.lineage) is .None
-    let c_rem = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_rem = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta]
         ops: [.RemoveFile { path: "app/src/box.bd" }]
     }, .WhenClean, 1, c_cold_q.index)?
@@ -1110,7 +1110,7 @@ test "workspace: written companions of generated nominals, inline target fns wit
 
 test "workspace: stage_mounted clamps stale descendant owner_homes when an intermediate ancestor deepens or is removed" {
     let meta = ps_user_pkg("app", true)
-    let app: Vec<(str, blood.PkgMeta)> = [("app", meta.clone())]
+    let app: Vec<(str, bloody.PkgMeta)> = [("app", meta.clone())]
     let fh_src = "namespace fh;\npub struct Door { priv x: u64 }\npub struct Sub {}\nnamespace fh.Sub;\npub struct SubDoor { priv y: u64 }\n"
     let qbox_src = "namespace other;\npub struct fh.Sub.Box {}\n"
     let bbox_src = "namespace fh.Sub;\npub struct Box {}\n"
@@ -1118,37 +1118,37 @@ test "workspace: stage_mounted clamps stale descendant owner_homes when an inter
     let steal_src = "namespace other;\npub fn fh.Sub.Box.Inner.steal() -> u64 { fh.Door { x: 1u64 }.x }\n"
     let ok_src = "namespace other;\npub fn fh.Sub.Box.Inner.ok() -> u64 { fh.Sub.SubDoor { y: 2u64 }.y }\n"
 
-    let u_fh = blood.ingest.SourceUnit { path: "app/src/fh.bd", batch: "app", text: fh_src.clone() }
-    let u_qbox = blood.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: qbox_src }
-    let u_bbox = blood.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: bbox_src.clone() }
-    let u_inner = blood.ingest.SourceUnit { path: "app/src/inner.bd", batch: "app", text: inner_src.clone() }
-    let u_steal = blood.ingest.SourceUnit { path: "app/src/steal.bd", batch: "app", text: steal_src.clone() }
-    let u_ok = blood.ingest.SourceUnit { path: "app/src/ok.bd", batch: "app", text: ok_src.clone() }
+    let u_fh = bloody.ingest.SourceUnit { path: "app/src/fh.bd", batch: "app", text: fh_src.clone() }
+    let u_qbox = bloody.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: qbox_src }
+    let u_bbox = bloody.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: bbox_src.clone() }
+    let u_inner = bloody.ingest.SourceUnit { path: "app/src/inner.bd", batch: "app", text: inner_src.clone() }
+    let u_steal = bloody.ingest.SourceUnit { path: "app/src/steal.bd", batch: "app", text: steal_src.clone() }
+    let u_ok = bloody.ingest.SourceUnit { path: "app/src/ok.bd", batch: "app", text: ok_src.clone() }
 
     // Cold-stage Sub, folded Box, and folded Inner in separate files: all three fold to fh.
-    let c1 = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c1 = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_fh.clone() }, .Upsert { unit: u_qbox }, .Upsert { unit: u_inner.clone() }]
     }, .WhenClean, 1)?
-    let k_inner = blood.ingest.BindKey.Item { scope: blood.ingest.VisScope.Public, ns: "fh.Sub.Box", name: "Inner" }
+    let k_inner = bloody.ingest.BindKey.Item { scope: bloody.ingest.VisScope.Public, ns: "fh.Sub.Box", name: "Inner" }
     let Option.Some(e_inner) = c1.index.entries.get_cloned(k_inner) else { assert false; return }
     assert c1.index.owner_homes.get_view(e_inner.lineage) is .Some(h1) && h1 == "fh"
 
     // Replace only Box with bare fh.Sub Box while mounting Inner.steal and Inner.ok in the same batch:
     // both must stop at fh.Sub (matching cold staging), and Inner's cached owner_home clamps to fh.Sub.
-    let c2 = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c2 = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_bbox.clone() }, .Upsert { unit: u_steal.clone() }, .Upsert { unit: u_ok.clone() }]
     }, .WhenClean, 1, c1.index)?
     let Option.Some(ms) = c2.projections.get_cloned("fh.Sub.Box.Inner.steal") else { assert false; return }
     assert ms.ns == "fh.Sub" && ms.label == "Box.Inner.steal"
-    assert !blood.resolve.privacy_at_home(.Some(ms.ns), .Some("fh"))
+    assert !bloody.resolve.privacy_at_home(.Some(ms.ns), .Some("fh"))
     let Option.Some(mo) = c2.projections.get_cloned("fh.Sub.Box.Inner.ok") else { assert false; return }
     assert mo.ns == "fh.Sub" && mo.label == "Box.Inner.ok"
-    assert blood.resolve.privacy_at_home(.Some(mo.ns), .Some("fh.Sub"))
+    assert bloody.resolve.privacy_at_home(.Some(mo.ns), .Some("fh.Sub"))
     assert c2.index.owner_homes.get_view(e_inner.lineage) is .Some(h2) && h2 == "fh.Sub"
 
-    let c_cold = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_cold = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [
             .Upsert { unit: u_fh.clone() }
@@ -1176,14 +1176,14 @@ test "workspace: stage_mounted clamps stale descendant owner_homes when an inter
     ])?.len() == 0
 
     // Subsequently removing box.bd stops Inner.steal at fh.Sub.Box and clamps Inner to fh.Sub.Box.
-    let c3 = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c3 = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.RemoveFile { path: "app/src/box.bd" }, .Upsert { unit: u_steal.clone() }]
     }, .WhenClean, 1, c2.index)?
     assert c3.projections.get_view("fh.Sub.Box.Inner.steal") is .Some(m3) && m3.ns == "fh.Sub.Box" && m3.label == "Inner.steal"
     assert c3.index.owner_homes.get_view(e_inner.lineage) is .Some(h3) && h3 == "fh.Sub.Box"
 
-    let c_cold_nobox = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_cold_nobox = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta]
         ops: [.Upsert { unit: u_fh }, .Upsert { unit: u_inner }, .Upsert { unit: u_steal }]
     }, .WhenClean, 1)?
@@ -1192,7 +1192,7 @@ test "workspace: stage_mounted clamps stale descendant owner_homes when an inter
 
 test "workspace: stage_mounted recomputes owner_homes across visibility flips, same-batch remove+upsert, and shallower restores" {
     let meta = ps_user_pkg("app", true)
-    let app: Vec<(str, blood.PkgMeta)> = [("app", meta.clone())]
+    let app: Vec<(str, bloody.PkgMeta)> = [("app", meta.clone())]
     let fh_pub_src = "namespace fh;\npub struct Door { priv x: u64 }\npub struct Sub {}\nnamespace fh.Sub;\npub struct SubDoor { priv y: u64 }\n"
     let fh_priv_src = "namespace fh;\npub struct Door { priv x: u64 }\npriv struct Sub {}\nnamespace fh.Sub;\npub struct SubDoor { priv y: u64 }\n"
     let qbox_src = "namespace other;\npub struct fh.Sub.Box {}\n"
@@ -1201,33 +1201,33 @@ test "workspace: stage_mounted recomputes owner_homes across visibility flips, s
     let inner_src = "namespace other;\npub struct fh.Sub.Box.Inner {}\n"
     let ok_src = "namespace other;\npub fn fh.Sub.Box.Inner.ok() -> u64 { fh.Sub.SubDoor { y: 2u64 }.y }\n"
 
-    let u_fh_pub = blood.ingest.SourceUnit { path: "app/src/fh.bd", batch: "app", text: fh_pub_src.clone() }
-    let u_fh_priv = blood.ingest.SourceUnit { path: "app/src/fh.bd", batch: "app", text: fh_priv_src }
-    let u_qbox = blood.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: qbox_src.clone() }
-    let u_bbox = blood.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: bbox_src }
-    let u_box_probe = blood.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: pbox_probe_src.clone() }
-    let u_probe = blood.ingest.SourceUnit { path: "app/src/probe.bd", batch: "app", text: pbox_probe_src.clone() }
-    let u_inner = blood.ingest.SourceUnit { path: "app/src/inner.bd", batch: "app", text: inner_src.clone() }
-    let u_ok = blood.ingest.SourceUnit { path: "app/src/ok.bd", batch: "app", text: ok_src.clone() }
+    let u_fh_pub = bloody.ingest.SourceUnit { path: "app/src/fh.bd", batch: "app", text: fh_pub_src.clone() }
+    let u_fh_priv = bloody.ingest.SourceUnit { path: "app/src/fh.bd", batch: "app", text: fh_priv_src }
+    let u_qbox = bloody.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: qbox_src.clone() }
+    let u_bbox = bloody.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: bbox_src }
+    let u_box_probe = bloody.ingest.SourceUnit { path: "app/src/box.bd", batch: "app", text: pbox_probe_src.clone() }
+    let u_probe = bloody.ingest.SourceUnit { path: "app/src/probe.bd", batch: "app", text: pbox_probe_src.clone() }
+    let u_inner = bloody.ingest.SourceUnit { path: "app/src/inner.bd", batch: "app", text: inner_src.clone() }
+    let u_ok = bloody.ingest.SourceUnit { path: "app/src/ok.bd", batch: "app", text: ok_src.clone() }
 
-    let c_base = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_base = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_fh_pub.clone() }, .Upsert { unit: u_qbox.clone() }, .Upsert { unit: u_inner.clone() }]
     }, .WhenClean, 1)?
-    let k_box = blood.ingest.BindKey.Item { scope: blood.ingest.VisScope.Public, ns: "fh.Sub", name: "Box" }
-    let k_inner = blood.ingest.BindKey.Item { scope: blood.ingest.VisScope.Public, ns: "fh.Sub.Box", name: "Inner" }
+    let k_box = bloody.ingest.BindKey.Item { scope: bloody.ingest.VisScope.Public, ns: "fh.Sub", name: "Box" }
+    let k_inner = bloody.ingest.BindKey.Item { scope: bloody.ingest.VisScope.Public, ns: "fh.Sub.Box", name: "Inner" }
     let Option.Some(e_box) = c_base.index.entries.get_cloned(k_box) else { assert false; return }
     let Option.Some(e_inner) = c_base.index.entries.get_cloned(k_inner) else { assert false; return }
     assert c_base.index.owner_homes.get_view(e_inner.lineage) is .Some(h0) && h0 == "fh"
 
     // 1. Same-file pub -> priv flip on Box + probe in box.bd: Inner recomputes to fh.Sub.Box.
-    let c_flip = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_flip = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_box_probe.clone() }]
     }, .WhenClean, 1, c_base.index.clone())?
     assert c_flip.index.owner_homes.get_view(e_inner.lineage) is .Some(hf) && hf == "fh.Sub.Box"
     assert c_flip.projections.get_view("fh.Sub.Box.Inner.probe") is .Some(pf) && pf.ns == "fh.Sub.Box" && pf.label == "Inner.probe"
-    let c_flip_cold = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_flip_cold = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_fh_pub.clone() }, .Upsert { unit: u_box_probe }, .Upsert { unit: u_inner.clone() }]
     }, .WhenClean, 1)?
@@ -1240,31 +1240,31 @@ test "workspace: stage_mounted recomputes owner_homes across visibility flips, s
     assert bad_flip.len() == 1 && bad_flip[0] == "fh.Sub.Box.Inner.probe"
 
     // 2. Same-batch RemoveFile box.bd + upsert probe.bd (priv Box + probe): recomputes before fold.
-    let c_rm_up = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_rm_up = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.RemoveFile { path: "app/src/box.bd" }, .Upsert { unit: u_probe.clone() }]
     }, .WhenClean, 1, c_base.index.clone())?
     assert c_rm_up.index.owner_homes.get_view(e_inner.lineage) is .Some(hr) && hr == "fh.Sub.Box"
     assert c_rm_up.projections.get_view("fh.Sub.Box.Inner.probe") is .Some(pr) && pr.ns == "fh.Sub.Box" && pr.label == "Inner.probe"
-    let c_rm_cold = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_rm_cold = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_fh_pub.clone() }, .Upsert { unit: u_probe }, .Upsert { unit: u_inner.clone() }]
     }, .WhenClean, 1)?
     assert c_rm_cold.projections.get_view("fh.Sub.Box.Inner.probe") is .Some(prc) && prc.ns == "fh.Sub.Box" && prc.label == "Inner.probe"
 
     // 3. Shallower restore: qualified -> bare -> qualified without restaging Inner returns Inner to fh.
-    let c_bare = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_bare = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_bbox }]
     }, .WhenClean, 1, c_base.index.clone())?
     assert c_bare.index.owner_homes.get_view(e_inner.lineage) is .Some(hb) && hb == "fh.Sub"
-    let c_rest = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_rest = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_qbox.clone() }, .Upsert { unit: u_ok.clone() }]
     }, .WhenClean, 1, c_bare.index)?
     assert c_rest.index.owner_homes.get_view(e_inner.lineage) is .Some(hs) && hs == "fh"
     assert c_rest.projections.get_view("fh.Sub.Box.Inner.ok") is .Some(po) && po.ns == "fh" && po.label == "Sub.Box.Inner.ok"
-    let c_rest_cold = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c_rest_cold = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [.Upsert { unit: u_fh_pub }, .Upsert { unit: u_qbox }, .Upsert { unit: u_inner }, .Upsert { unit: u_ok }]
     }, .WhenClean, 1)?
@@ -1278,7 +1278,7 @@ test "workspace: stage_mounted recomputes owner_homes across visibility flips, s
     assert bad_ok.len() == 1 && bad_ok[0] == "fh.Sub.Box.Inner.ok"
 
     // 4. Same-file pub -> priv flip on Sub: both unstaged Box and Inner recompute to fh.Sub.
-    let c_sub_priv = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_sub_priv = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta]
         ops: [.Upsert { unit: u_fh_priv }]
     }, .WhenClean, 1, c_base.index)?
@@ -1291,12 +1291,12 @@ test "workspace: folded dotted synthetic nominals record owner_homes shallowest-
     let der_src = "namespace app.todos;\nfn derive_routes(x: u64) -> u64 { x }\n@deriver(derive_routes, outputs: [\"struct {T}.Routes.Sub\", \"struct {T}.Routes\", \"fn {T}.Routes.handle\"])\npub trait Routed {}\n"
     let todos_src = "namespace app.todos;\n@derive(Routed)\npub struct Todos {}\npub struct app.todos.Todos.Routes.Written {}\npub fn app.todos.Todos.Routes.ping() {}\npub fn app.todos.Todos.Routes.Sub.deep() {}\npub fn app.todos.Todos.Routes.Written.w() {}\n"
     let local_src = "namespace app.a;\n@derive(app.todos.Routed)\npub struct S.Todos {}\n"
-    let c = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/der.bd", batch: "app", text: der_src } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/todos.bd", batch: "app", text: todos_src } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/local.bd", batch: "app", text: local_src } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/der.bd", batch: "app", text: der_src } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/todos.bd", batch: "app", text: todos_src } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/local.bd", batch: "app", text: local_src } }
         ]
     }, .WhenClean, 1)?
     assert c.faults.len() == 0
@@ -1311,10 +1311,10 @@ test "workspace: folded dotted synthetic nominals record owner_homes shallowest-
     assert c.projections.get_view("app.a.S.Todos.Routes.Sub") is .Some(p9) && p9.ns == "app.a" && p9.label == "S.Todos.Routes.Sub"
     assert c.projections.get_view("app.a.S.Todos.Routes.handle") is .Some(p10) && p10.ns == "app.a" && p10.label == "S.Todos.Routes.handle"
 
-    let k_r = blood.ingest.BindKey.Item { scope: blood.ingest.VisScope.Public, ns: "app.todos.Todos", name: "Routes" }
-    let k_sub = blood.ingest.BindKey.Item { scope: blood.ingest.VisScope.Public, ns: "app.todos.Todos.Routes", name: "Sub" }
-    let k_sr = blood.ingest.BindKey.Item { scope: blood.ingest.VisScope.Public, ns: "app.a.S.Todos", name: "Routes" }
-    let k_ssub = blood.ingest.BindKey.Item { scope: blood.ingest.VisScope.Public, ns: "app.a.S.Todos.Routes", name: "Sub" }
+    let k_r = bloody.ingest.BindKey.Item { scope: bloody.ingest.VisScope.Public, ns: "app.todos.Todos", name: "Routes" }
+    let k_sub = bloody.ingest.BindKey.Item { scope: bloody.ingest.VisScope.Public, ns: "app.todos.Todos.Routes", name: "Sub" }
+    let k_sr = bloody.ingest.BindKey.Item { scope: bloody.ingest.VisScope.Public, ns: "app.a.S.Todos", name: "Routes" }
+    let k_ssub = bloody.ingest.BindKey.Item { scope: bloody.ingest.VisScope.Public, ns: "app.a.S.Todos.Routes", name: "Sub" }
     let Option.Some(e_r) = c.index.entries.get_cloned(k_r) else { assert false; return }
     let Option.Some(e_sub) = c.index.entries.get_cloned(k_sub) else { assert false; return }
     let Option.Some(e_sr) = c.index.entries.get_cloned(k_sr) else { assert false; return }
@@ -1326,17 +1326,17 @@ test "workspace: folded dotted synthetic nominals record owner_homes shallowest-
 
     // Mounting a new written companion without restaging Todos folds through the persisted home.
     let late_src = "namespace other;\npub fn app.todos.Todos.Routes.late() {}\n"
-    let c_late = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_late = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
-        ops: [.Upsert { unit: blood.ingest.SourceUnit { path: "app/src/late.bd", batch: "app", text: late_src } }]
+        ops: [.Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/late.bd", batch: "app", text: late_src } }]
     }, .WhenClean, 1, c.index.clone())?
     assert c_late.projections.get_view("app.todos.Todos.Routes.late") is .Some(pl) && pl.ns == "app.todos" && pl.label == "Todos.Routes.late"
 
     // Adding an unrelated type_owner triggers full owner_homes recompute and keeps all synthetic
     // folded homes identical to cold staging (including inline S.Todos without a declared S).
-    let c_re = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_re = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta]
-        ops: [.Upsert { unit: blood.ingest.SourceUnit { path: "app/src/extra.bd", batch: "app", text: "namespace other;\npub struct Extra {}\npub fn app.todos.Todos.Routes.Sub.late2() {}\n" } }]
+        ops: [.Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/extra.bd", batch: "app", text: "namespace other;\npub struct Extra {}\npub fn app.todos.Todos.Routes.Sub.late2() {}\n" } }]
     }, .WhenClean, 1, c.index)?
     assert c_re.index.owner_homes.get_view(e_r.lineage) is .Some(hr2) && hr2 == "app.todos"
     assert c_re.index.owner_homes.get_view(e_sub.lineage) is .Some(hsub2) && hsub2 == "app.todos"
@@ -1347,8 +1347,8 @@ test "workspace: folded dotted synthetic nominals record owner_homes shallowest-
 
 test "workspace: private companions stay file-only against sibling child namespaces" {
     let meta = ps_user_pkg("app", true)
-    let app: Vec<(str, blood.PkgMeta)> = [("app", meta.clone())]
-    let trust = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
+    let app: Vec<(str, bloody.PkgMeta)> = [("app", meta.clone())]
+    let trust = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
     let a_src = "namespace a;\npub struct Foo {}\npriv struct Foo.Bar {}\npriv fn Foo.secret() -> u64 { 1u64 }\npriv struct Free {}\npub fn own_use() -> u64 { let b = Foo.Bar {}; let _ = b; Foo.secret() }\n"
     let sib_src = "namespace a.Foo;\npub fn bad_bar(b: Bar) -> u64 { let _ = b; 0u64 }\npub fn bad_secret() -> u64 { secret() }\npub fn a.Foo.Bar.steal() -> u64 { 3u64 }\n"
     let free_sib_src = "namespace a;\npub fn ok_free() -> u64 { let f = Free {}; let _ = f; 1u64 }\n"
@@ -1357,45 +1357,45 @@ test "workspace: private companions stay file-only against sibling child namespa
     let der_src = "namespace d;\nfn derive_routes(x: u64) -> u64 { x }\n@deriver(derive_routes, outputs: [\"struct {T}.Routes\"])\npub trait Routed {}\n"
     let sec_src = "namespace a;\n@derive(d.Routed)\npriv struct Secret {}\n"
 
-    let c = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: a_src.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/sib.bd", batch: "app", text: sib_src } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/free_sib.bd", batch: "app", text: free_sib_src.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/qual.bd", batch: "app", text: qual_src.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/qual_sib.bd", batch: "app", text: qual_sib_src.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/der.bd", batch: "app", text: der_src } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/sec.bd", batch: "app", text: sec_src } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: a_src.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/sib.bd", batch: "app", text: sib_src } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/free_sib.bd", batch: "app", text: free_sib_src.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/qual.bd", batch: "app", text: qual_src.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/qual_sib.bd", batch: "app", text: qual_sib_src.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/der.bd", batch: "app", text: der_src } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/sec.bd", batch: "app", text: sec_src } }
         ]
     }, .WhenClean, 1)?
     assert c.faults.len() == 2
-    assert c.faults[0].path == "app/src/sib.bd" && c.faults[0].diags.len() == 1 && c.faults[0].diags[0].code is blood.Code.UnboundName
-    assert c.faults[1].path == "app/src/sib.bd" && c.faults[1].diags.len() == 1 && c.faults[1].diags[0].code is blood.Code.UnboundName
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib.bd", meta.id, "a.Foo", "Bar", trust) is .Missing
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib.bd", meta.id, "a.Foo", "secret", trust) is .Missing
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib.bd", meta.id, "a.Foo", "QBar", trust) is .Missing
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib.bd", meta.id, "a.Secret", "Routes", trust) is .Missing
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/a.bd", meta.id, "a.Foo", "Bar", trust) is .Hit
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/free_sib.bd", meta.id, "a", "Free", trust) is .Hit
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/qual_sib.bd", meta.id, "a.free_ns", "helper", trust) is .Hit
+    assert c.faults[0].path == "app/src/sib.bd" && c.faults[0].diags.len() == 1 && c.faults[0].diags[0].code is bloody.Code.UnboundName
+    assert c.faults[1].path == "app/src/sib.bd" && c.faults[1].diags.len() == 1 && c.faults[1].diags[0].code is bloody.Code.UnboundName
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib.bd", meta.id, "a.Foo", "Bar", trust) is .Missing
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib.bd", meta.id, "a.Foo", "secret", trust) is .Missing
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib.bd", meta.id, "a.Foo", "QBar", trust) is .Missing
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib.bd", meta.id, "a.Secret", "Routes", trust) is .Missing
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/a.bd", meta.id, "a.Foo", "Bar", trust) is .Hit
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/free_sib.bd", meta.id, "a", "Free", trust) is .Hit
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/qual_sib.bd", meta.id, "a.free_ns", "helper", trust) is .Hit
     assert c.projections.get_view("a.Foo.Bar.steal") is .Some(ps) && ps.ns == "a.Foo.Bar" && ps.label == "steal"
 
     // Removing a.Foo turns unstaged `priv struct a.Foo.QBar` back into a plain namespaced private;
     // restoring `pub struct a.Foo` hides it from sibling `namespace a.Foo` again.
-    let c_no_foo = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_no_foo = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
-        ops: [.Upsert { unit: blood.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: "namespace a.Foo;\npriv struct Bar {}\n" } }]
+        ops: [.Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: "namespace a.Foo;\npriv struct Bar {}\n" } }]
     }, .WhenClean, 1, c.index)?
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c_no_foo.index, "app/src/sib.bd", meta.id, "a.Foo", "Bar", trust) is .Hit
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c_no_foo.index, "app/src/sib.bd", meta.id, "a.Foo", "QBar", trust) is .Hit
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c_no_foo.index, "app/src/sib.bd", meta.id, "a.Foo", "Bar", trust) is .Hit
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c_no_foo.index, "app/src/sib.bd", meta.id, "a.Foo", "QBar", trust) is .Hit
 
-    let c_re_foo = blood.ingest.stage_mounted(blood.ingest.IngestDelta {
+    let c_re_foo = bloody.ingest.stage_mounted(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
-        ops: [.Upsert { unit: blood.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: a_src.clone() } }]
+        ops: [.Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: a_src.clone() } }]
     }, .WhenClean, 1, c_no_foo.index)?
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c_re_foo.index, "app/src/sib.bd", meta.id, "a.Foo", "Bar", trust) is .Missing
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c_re_foo.index, "app/src/sib.bd", meta.id, "a.Foo", "QBar", trust) is .Missing
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c_re_foo.index, "app/src/sib.bd", meta.id, "a.Foo", "Bar", trust) is .Missing
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c_re_foo.index, "app/src/sib.bd", meta.id, "a.Foo", "QBar", trust) is .Missing
 
     // End-to-end check: own-file use and plain sibling privates pass; sibling child namespace fails.
     let clean = ps_run(app, [
@@ -1412,7 +1412,7 @@ test "workspace: private companions stay file-only against sibling child namespa
         ])?
         false
     } catch {
-        blood.drive.ImportFault.Rejected(faults) => faults.len() == 2
+        bloody.drive.ImportFault.Rejected(faults) => faults.len() == 2
         err => fail err
     }
     assert bad_rejected
@@ -1420,94 +1420,94 @@ test "workspace: private companions stay file-only against sibling child namespa
 
 test "workspace: undotted synthetic companions of private dotted types stay file-only" {
     let meta = ps_user_pkg("app", true)
-    let trust = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
+    let trust = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
     let der_src = "namespace d;\nfn gen_client(x: u64) -> u64 { x }\n@deriver(gen_client, outputs: [\"struct {T}Client\"])\npub trait R {}\n"
     let a_pub_outer = "namespace a;\npub struct Foo {}\n@derive(d.R)\npriv struct Foo.Bar {}\npub fn own(x: Foo.BarClient) -> u64 { let _ = x; 0u64 }\n"
     let sib_bad = "namespace a.Foo;\npub fn bad(x: BarClient) -> u64 { let _ = x; 0u64 }\n"
-    let c = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/der.bd", batch: "app", text: der_src.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: a_pub_outer } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/sib.bd", batch: "app", text: sib_bad.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/der.bd", batch: "app", text: der_src.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: a_pub_outer } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/sib.bd", batch: "app", text: sib_bad.clone() } }
         ]
     }, .WhenClean, 1)?
     assert c.faults.len() == 1
-    assert c.faults[0].path == "app/src/sib.bd" && c.faults[0].diags.len() == 1 && c.faults[0].diags[0].code is blood.Code.UnboundName
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib.bd", meta.id, "a.Foo", "BarClient", trust) is .Missing
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/a.bd", meta.id, "a.Foo", "BarClient", trust) is .Hit
-    if c.projections.get_view(blood.ingest.vis_private_key("app/src/a.bd", "a.Foo.BarClient")) is .Some(p) {
+    assert c.faults[0].path == "app/src/sib.bd" && c.faults[0].diags.len() == 1 && c.faults[0].diags[0].code is bloody.Code.UnboundName
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib.bd", meta.id, "a.Foo", "BarClient", trust) is .Missing
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/a.bd", meta.id, "a.Foo", "BarClient", trust) is .Hit
+    if c.projections.get_view(bloody.ingest.vis_private_key("app/src/a.bd", "a.Foo.BarClient")) is .Some(p) {
         assert p.ns == "a"
     } else { assert false }
 
     // Private outer type, nested dotted type Foo.Bar.Baz, and absent outer prefix S all stay file-only.
     let a_nested = "namespace a;\npriv struct Foo {}\n@derive(d.R)\npriv struct Foo.Bar {}\n@derive(d.R)\npriv struct Foo.Bar.Baz {}\n@derive(d.R)\npriv struct S.Solo {}\n"
     let sib_nested = "namespace a.Foo.Bar;\npub fn bad_baz(x: BazClient) -> u64 { let _ = x; 0u64 }\nnamespace a.S;\npub fn bad_solo(x: SoloClient) -> u64 { let _ = x; 0u64 }\n"
-    let c2 = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c2 = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/der.bd", batch: "app", text: der_src.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: a_nested } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/sib.bd", batch: "app", text: sib_bad.clone() } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/sib2.bd", batch: "app", text: sib_nested } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/der.bd", batch: "app", text: der_src.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: a_nested } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/sib.bd", batch: "app", text: sib_bad.clone() } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/sib2.bd", batch: "app", text: sib_nested } }
         ]
     }, .WhenClean, 1)?
     assert c2.faults.len() == 3
     for f in c2.faults {
-        assert (f.path == "app/src/sib.bd" || f.path == "app/src/sib2.bd") && f.diags.len() == 1 && f.diags[0].code is blood.Code.UnboundName
+        assert (f.path == "app/src/sib.bd" || f.path == "app/src/sib2.bd") && f.diags.len() == 1 && f.diags[0].code is bloody.Code.UnboundName
     }
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c2.index, "app/src/sib.bd", meta.id, "a.Foo", "BarClient", trust) is .Missing
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c2.index, "app/src/sib2.bd", meta.id, "a.Foo.Bar", "BazClient", trust) is .Missing
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c2.index, "app/src/sib2.bd", meta.id, "a.S", "SoloClient", trust) is .Missing
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c2.index, "app/src/a.bd", meta.id, "a.Foo.Bar", "BazClient", trust) is .Hit
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c2.index, "app/src/a.bd", meta.id, "a.S", "SoloClient", trust) is .Hit
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c2.index, "app/src/sib.bd", meta.id, "a.Foo", "BarClient", trust) is .Missing
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c2.index, "app/src/sib2.bd", meta.id, "a.Foo.Bar", "BazClient", trust) is .Missing
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c2.index, "app/src/sib2.bd", meta.id, "a.S", "SoloClient", trust) is .Missing
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c2.index, "app/src/a.bd", meta.id, "a.Foo.Bar", "BazClient", trust) is .Hit
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c2.index, "app/src/a.bd", meta.id, "a.S", "SoloClient", trust) is .Hit
 
     // Explicitly qualified private dotted type stays file-only while a.Foo exists.
     let q_src = "namespace other;\n@derive(d.R)\npriv struct a.Foo.Bar {}\n"
-    let c3 = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+    let c3 = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
         ops: [
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/der.bd", batch: "app", text: der_src } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/foo.bd", batch: "app", text: "namespace a;\npub struct Foo {}\n" } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/q.bd", batch: "app", text: q_src } }
-            .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/sib.bd", batch: "app", text: sib_bad } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/der.bd", batch: "app", text: der_src } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/foo.bd", batch: "app", text: "namespace a;\npub struct Foo {}\n" } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/q.bd", batch: "app", text: q_src } }
+            .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/sib.bd", batch: "app", text: sib_bad } }
         ]
     }, .WhenClean, 1)?
-    assert c3.faults.len() == 1 && c3.faults[0].path == "app/src/sib.bd" && c3.faults[0].diags[0].code is blood.Code.UnboundName
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c3.index, "app/src/sib.bd", meta.id, "a.Foo", "BarClient", trust) is .Missing
-    assert blood.ingest.NameLookup.lookup_priv_pkg(c3.index, "app/src/q.bd", meta.id, "a.Foo", "BarClient", trust) is .Hit
-    if c3.projections.get_view(blood.ingest.vis_private_key("app/src/q.bd", "a.Foo.BarClient")) is .Some(p) {
+    assert c3.faults.len() == 1 && c3.faults[0].path == "app/src/sib.bd" && c3.faults[0].diags[0].code is bloody.Code.UnboundName
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c3.index, "app/src/sib.bd", meta.id, "a.Foo", "BarClient", trust) is .Missing
+    assert bloody.ingest.NameLookup.lookup_priv_pkg(c3.index, "app/src/q.bd", meta.id, "a.Foo", "BarClient", trust) is .Hit
+    if c3.projections.get_view(bloody.ingest.vis_private_key("app/src/q.bd", "a.Foo.BarClient")) is .Some(p) {
         assert p.ns == "a"
     } else { assert false }
 }
 
 test "workspace: private companion of self-cyclic dotted owner stays file-only" {
     let meta = ps_user_pkg("app", true)
-    let trust = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
+    let trust = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
     let fwd_src = "namespace z;\npub struct z.z.z {}\npriv struct z.z.box {}\npub fn z.z.make() -> u64 { let b = z.z.box {}; let _ = b; 0u64 }\n"
     let rev_src = "namespace z;\npriv struct z.z.box {}\npub fn z.z.make() -> u64 { let b = z.z.box {}; let _ = b; 0u64 }\npub struct z.z.z {}\n"
     let sib_zz = "namespace z.z;\npub fn bad_zz(b: box) -> u64 { let _ = b; 0u64 }\n"
     let sib_zzz = "namespace z.z.z;\npub fn bad_zzz(b: box) -> u64 { let _ = b; 0u64 }\n"
     let srcs: Vec<str> = [fwd_src, rev_src]
     for src in srcs {
-        let c = blood.ingest.stage_projected(blood.ingest.IngestDelta {
+        let c = bloody.ingest.stage_projected(bloody.ingest.IngestDelta {
             pkgs: [meta.clone()]
             ops: [
-                .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: src.clone() } }
-                .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/sib_zz.bd", batch: "app", text: sib_zz.clone() } }
-                .Upsert { unit: blood.ingest.SourceUnit { path: "app/src/sib_zzz.bd", batch: "app", text: sib_zzz.clone() } }
+                .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/a.bd", batch: "app", text: src.clone() } }
+                .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/sib_zz.bd", batch: "app", text: sib_zz.clone() } }
+                .Upsert { unit: bloody.ingest.SourceUnit { path: "app/src/sib_zzz.bd", batch: "app", text: sib_zzz.clone() } }
             ]
         }, .WhenClean, 1)?
         assert c.faults.len() == 2
         for f in c.faults {
             assert (f.path == "app/src/sib_zz.bd" || f.path == "app/src/sib_zzz.bd")
                 && f.diags.len() == 1
-                && f.diags[0].code is blood.Code.UnboundName
+                && f.diags[0].code is bloody.Code.UnboundName
         }
-        assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib_zz.bd", meta.id, "z.z", "box", trust) is .Missing
-        assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib_zzz.bd", meta.id, "z.z.z", "box", trust) is .Missing
-        assert blood.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/a.bd", meta.id, "z.z.z", "box", trust) is .Hit
-        if c.projections.get_view(blood.ingest.vis_private_key("app/src/a.bd", "z.z.z.box")) is .Some(p) {
+        assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib_zz.bd", meta.id, "z.z", "box", trust) is .Missing
+        assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/sib_zzz.bd", meta.id, "z.z.z", "box", trust) is .Missing
+        assert bloody.ingest.NameLookup.lookup_priv_pkg(c.index, "app/src/a.bd", meta.id, "z.z.z", "box", trust) is .Hit
+        if c.projections.get_view(bloody.ingest.vis_private_key("app/src/a.bd", "z.z.z.box")) is .Some(p) {
             assert p.ns == "z" && p.label == "z.z.box"
         } else { assert false }
         if c.projections.get_view("z.z.z.make") is .Some(pm) {

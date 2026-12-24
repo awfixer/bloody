@@ -142,10 +142,10 @@ test "enum drop guard skips plain variants, respects tag index and width, guards
     assert r_plain.contains("load i8, ptr %edtp_0, align 1")
     assert r_plain.contains("icmp eq i8 %edtg_0, 1")
     assert r_plain.contains(cold_branch_prof(ColdEdge.Then))
-    assert r_plain.contains("call void @__blood_drop_")
+    assert r_plain.contains("call void @__bloody_drop_")
     // Result<str, BigErr>: both variants own -> unconditional direct drop, no guard.
     let r_both = ed_drop_ir(m, 7, [2], false)?
-    assert !r_both.contains("%edtp_") && r_both.contains("call void @__blood_drop_")
+    assert !r_both.contains("%edtp_") && r_both.contains("call void @__bloody_drop_")
     // Result<f64, u64>: neither variant owns -> zero drops.
     assert ed_drop_ir(m, 8, [3], false)? == ""
     // Flip (@repr(u8) Own(str) | Plain(u64)): tag 0 owns, tag 1 is plain -> guards on tag == 0, no cold result weight.
@@ -156,7 +156,7 @@ test "enum drop guard skips plain variants, respects tag index and width, guards
     assert tagged_enum(m, mut res_memo, 15) is Option.None
     let flip_niche = ed_drop_ir(m, 22, [], false)?
     assert flip_niche.contains("icmp sle i64 %sdcap_0, 0") && flip_niche.contains("\nsdfr_0:\n")
-    assert flip_niche.contains("call void @__blood_drop_") && !flip_niche.contains("%edtp_")
+    assert flip_niche.contains("call void @__bloody_drop_") && !flip_niche.contains("%edtp_")
     // @repr(u32) tag uses i32 align 4 rather than hardcoded i8 align 1.
     let t32 = ed_drop_ir(m, 11, [], false)?
     assert t32.contains("load i32, ptr %edtp_0, align 4") && t32.contains("icmp eq i32 %edtg_0, 1")
@@ -174,12 +174,12 @@ test "enum drop guard skips plain variants, respects tag index and width, guards
     let rec = ed_drop_ir(m, 21, [], false)?
     assert rec.contains("load ptr, ptr ") && rec.contains("align 8")
     assert rec.contains("icmp ne ptr %edp_0, null") && rec.contains("br i1 %edwn_0, label %edrp_0, label %eddn_0")
-    assert rec.contains("call void @__blood_drop_") && !rec.contains("%edtp_")
+    assert rec.contains("call void @__bloody_drop_") && !rec.contains("%edtp_")
     // Niche-encoded Option<str> reuses the str capacity guard (one signed compare skips None, empty,
     // SSO and borrowed); Option<NonNull> emits nothing.
     let opt_str = ed_drop_ir(m, 14, [], false)?
     assert opt_str.contains("icmp sle i64 %sdcap_0, 0") && opt_str.contains("\nsdfr_0:\n")
-    assert opt_str.contains("call void @__blood_drop_") && !opt_str.contains("%edtp_")
+    assert opt_str.contains("call void @__bloody_drop_") && !opt_str.contains("%edtp_")
     assert ed_drop_ir(m, 16, [], false)? == ""
 }
 
@@ -277,32 +277,32 @@ test "moving ExtractEnumField elides drop only when the entire variant is non-ow
     let out_ok: str = ""
     push_enum_field(mut out_ok, mut fe1, c1, m, mut memo, 1, 1, 0, 0, 0)?
     post_kills(mut out_ok, mut fe1, c1, m, mut memo, c1.ownership.blocks[0].insts[0], op_ok)?
-    assert !out_ok.contains("__blood_drop_") && !out_ok.contains("%edtp_")
+    assert !out_ok.contains("__bloody_drop_") && !out_ok.contains("%edtp_")
     // Same with needs_zero: still zeroes %areg_0 on mark_move without calling drop glue.
     let (c1z, fe1z) = ed_ctx(m, mut memo, [6, 0], [true, false], [0])
     let out_okz: str = ""
     push_enum_field(mut out_okz, mut fe1z, c1z, m, mut memo, 1, 1, 0, 0, 0)?
     post_kills(mut out_okz, mut fe1z, c1z, m, mut memo, c1z.ownership.blocks[0].insts[0], op_ok)?
-    assert !out_okz.contains("__blood_drop_") && out_okz.contains("llvm.memset.p0.i64(ptr nonnull align 8 %areg_0, i8 0, i64 72, i1 false)")
+    assert !out_okz.contains("__bloody_drop_") && out_okz.contains("llvm.memset.p0.i64(ptr nonnull align 8 %areg_0, i8 0, i64 72, i1 false)")
     // Flip { Own(str), Plain(u64) } Plain(u64) (tag 1): non-owning -> drop elided.
     let op_pl = BirOp.ExtractEnumField { dst: 1, enum_hash: 4, variant_idx: 1, field_idx: 0, src: 0 }
     let (c2, fe2) = ed_ctx(m, mut memo, [9, 1], [false, false], [0])
     let out_pl: str = ""
     push_enum_field(mut out_pl, mut fe2, c2, m, mut memo, 1, 4, 1, 0, 0)?
     post_kills(mut out_pl, mut fe2, c2, m, mut memo, c2.ownership.blocks[0].insts[0], op_pl)?
-    assert !out_pl.contains("__blood_drop_")
+    assert !out_pl.contains("__bloody_drop_")
     // Mix { Both(f64, str), Empty } extracting f64 (fi=0): sibling str owns -> NOT moved, drop kept!
     let op_mx = BirOp.ExtractEnumField { dst: 1, enum_hash: 5, variant_idx: 0, field_idx: 0, src: 0 }
     let (c3, fe3) = ed_ctx(m, mut memo, [10, 0], [false, false], [0])
     let out_mx: str = ""
     push_enum_field(mut out_mx, mut fe3, c3, m, mut memo, 1, 5, 0, 0, 0)?
     post_kills(mut out_mx, mut fe3, c3, m, mut memo, c3.ownership.blocks[0].insts[0], op_mx)?
-    assert out_mx.contains("call void @__blood_drop_")
+    assert out_mx.contains("call void @__bloody_drop_")
     // Result<str, BigErr> Ok(str): owning field takes ownership and still emits no stale guard.
     let (c4, fe4) = ed_ctx(m, mut memo, [7, 3], [false, false], [0])
     let out_rs: str = ""
     push_enum_field(mut out_rs, mut fe4, c4, m, mut memo, 1, 2, 0, 0, 0)?
-    assert out_rs.contains("llvm.memcpy.p0.p0.i64") && !out_rs.contains("__blood_retain_")
+    assert out_rs.contains("llvm.memcpy.p0.p0.i64") && !out_rs.contains("__bloody_retain_")
 }
 
 priv const ED_RUNTIME_C: str = "#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\ntypedef struct { char *p; uint64_t len; uint64_t cap; } S;\ntypedef struct { S msg; uint64_t pad[5]; } BigErr;\ntypedef struct { uint8_t tag; BigErr err; } Res;\ntypedef struct { uint8_t tag; S s; } Flip;\nextern void drop_res(void *);\nextern void drop_flip(void *);\nextern void drop_opt(void *);\nextern void retain_res(void *);\nextern void retain_flip(void *);\nextern void retain_opt(void *);\nextern void make_res_ok(void *, double);\nstatic int allocs, frees, res_glue_calls, flip_glue_calls, opt_glue_calls;\nvoid c_free(S *s) { frees++; free(s->p); }\nvoid c_clone(S *s) { uint64_t cap = s->cap > 0 && s->cap <= (1ULL << 40) ? s->cap : 32; allocs++; char *q = malloc(cap); memcpy(q, s->p, s->len); s->p = q; s->cap = cap; }\nvoid c_res_glue(void) { res_glue_calls++; }\nvoid c_flip_glue(void) { flip_glue_calls++; }\nvoid c_opt_glue(void) { opt_glue_calls++; }\nstatic S mk_str(const char *lit) { size_t n = strlen(lit); char *q = malloc(32); memcpy(q, lit, n); allocs++; return (S){ q, n, 32 }; }\nint main(void) {\n  Res r; memset(&r, 0x5a, sizeof r);\n  make_res_ok(&r, 3.25);\n  if (r.tag != 0) return 1;\n  drop_res(&r);\n  if (res_glue_calls != 0 || frees != 0) return 2;\n  Res re; memset(&re, 0, sizeof re); re.tag = 1; re.err.msg = mk_str(\"boom-heap-string\");\n  drop_res(&re);\n  if (res_glue_calls != 1 || frees != allocs) return 3;\n  Flip fp; memset(&fp, 0x5a, sizeof fp); fp.tag = 1;\n  drop_flip(&fp);\n  if (flip_glue_calls != 0) return 4;\n  Flip fo; memset(&fo, 0, sizeof fo); fo.tag = 0; fo.s = mk_str(\"owned-tag-zero!\");\n  drop_flip(&fo);\n  if (flip_glue_calls != 1 || frees != allocs) return 5;\n  S on = { NULL, 0, 0xC000000000000000ULL };\n  drop_opt(&on);\n  S oe = { NULL, 0, 0 };\n  drop_opt(&oe);\n  S ob = { (char *)\"hi\", 2, 0xB000000000000000ULL };\n  drop_opt(&ob);\n  S osso; memset(&osso, 0, sizeof osso); memcpy(&osso, \"hi\", 2); osso.cap = 0x8200000000000000ULL;\n  drop_opt(&osso);\n  if (opt_glue_calls != 0 || frees != allocs) return 6;\n  S os = mk_str(\"niche-some-str!\");\n  drop_opt(&os);\n  if (opt_glue_calls != 1 || frees != allocs) return 7;\n  Res rok; memset(&rok, 0, sizeof rok); rok.tag = 0;\n  retain_res(&rok);\n  if (res_glue_calls != 1 || allocs != 3 || frees != 3) return 9;\n  Res rer; memset(&rer, 0, sizeof rer); rer.tag = 1; rer.err.msg = mk_str(\"retain-res-heap!\");\n  char *rer_old = rer.err.msg.p;\n  retain_res(&rer);\n  if (res_glue_calls != 2 || allocs != 5) return 10;\n  S rer_old_s = { rer_old, 0, 0 };\n  c_free(&rer_old_s);\n  c_free(&rer.err.msg);\n  Flip fplain; memset(&fplain, 0, sizeof fplain); fplain.tag = 1;\n  retain_flip(&fplain);\n  if (flip_glue_calls != 1 || allocs != 5 || frees != 5) return 11;\n  Flip fown; memset(&fown, 0, sizeof fown); fown.tag = 0; fown.s = mk_str(\"retain-flip-heap\");\n  char *fown_old = fown.s.p;\n  retain_flip(&fown);\n  if (flip_glue_calls != 2 || allocs != 7) return 12;\n  S fown_old_s = { fown_old, 0, 0 };\n  c_free(&fown_old_s);\n  c_free(&fown.s);\n  if (frees != 7) return 13;\n  S rn = { NULL, 0, 0xC000000000000000ULL };\n  retain_opt(&rn);\n  S re0 = { NULL, 0, 0 };\n  retain_opt(&re0);\n  S rsso; memset(&rsso, 0, sizeof rsso); memcpy(&rsso, \"hi\", 2); rsso.cap = 0x8200000000000000ULL;\n  retain_opt(&rsso);\n  if (opt_glue_calls != 1 || allocs != 7 || frees != 7) return 14;\n  S rbor = { (char *)\"hi\", 2, 0xB000000000000000ULL };\n  retain_opt(&rbor);\n  if (opt_glue_calls != 2 || allocs != 8) return 15;\n  c_free(&rbor);\n  S rheap = mk_str(\"retain-opt-heap!\");\n  char *rheap_old = rheap.p;\n  retain_opt(&rheap);\n  if (opt_glue_calls != 3 || allocs != 10) return 16;\n  S rheap_old_s = { rheap_old, 0, 0 };\n  c_free(&rheap_old_s);\n  c_free(&rheap);\n  if (frees != 10) return 17;\n  return allocs == 10 && frees == 10 ? 0 : 8;\n}\n"
@@ -348,24 +348,24 @@ test "guarded drops execute zero glue calls on plain variants, free owning Err/O
     let r_sym = memo_glue_tag(m, memo, id_r, 6)?
     let f_sym = memo_glue_tag(m, memo, id_f, 9)?
     let o_sym = memo_glue_tag(m, memo, id_o, 14)?
-    ir.push("define void @__wrap_res(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_res_glue()\n  call void @__blood_drop_${r_sym}(ptr nonnull %p)\n  ret void\n}\n")
-    ir.push("define void @__wrap_flip(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_flip_glue()\n  call void @__blood_drop_${f_sym}(ptr nonnull %p)\n  ret void\n}\n")
-    ir.push("define void @__wrap_opt(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_opt_glue()\n  call void @__blood_drop_${o_sym}(ptr nonnull %p)\n  ret void\n}\n")
-    ir.push("define void @__wrap_retain_res(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_res_glue()\n  call void @__blood_retain_${r_sym}(ptr nonnull %p)\n  ret void\n}\n")
-    ir.push("define void @__wrap_retain_flip(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_flip_glue()\n  call void @__blood_retain_${f_sym}(ptr nonnull %p)\n  ret void\n}\n")
-    ir.push("define void @__wrap_retain_opt(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_opt_glue()\n  call void @__blood_retain_${o_sym}(ptr nonnull %p)\n  ret void\n}\n")
+    ir.push("define void @__wrap_res(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_res_glue()\n  call void @__bloody_drop_${r_sym}(ptr nonnull %p)\n  ret void\n}\n")
+    ir.push("define void @__wrap_flip(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_flip_glue()\n  call void @__bloody_drop_${f_sym}(ptr nonnull %p)\n  ret void\n}\n")
+    ir.push("define void @__wrap_opt(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_opt_glue()\n  call void @__bloody_drop_${o_sym}(ptr nonnull %p)\n  ret void\n}\n")
+    ir.push("define void @__wrap_retain_res(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_res_glue()\n  call void @__bloody_retain_${r_sym}(ptr nonnull %p)\n  ret void\n}\n")
+    ir.push("define void @__wrap_retain_flip(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_flip_glue()\n  call void @__bloody_retain_${f_sym}(ptr nonnull %p)\n  ret void\n}\n")
+    ir.push("define void @__wrap_retain_opt(ptr nonnull %p) noinline #0 {\nentry:\n  call void @c_opt_glue()\n  call void @__bloody_retain_${o_sym}(ptr nonnull %p)\n  ret void\n}\n")
     ir.push("define void @make_res_ok(ptr %areg_0, double %r_1) #0 {\nentry:\n${mk_ok}  ret void\n}\n")
-    let dr_res_call = dr_res.replace("@__blood_drop_${res_tag}(", "@__wrap_res(")
+    let dr_res_call = dr_res.replace("@__bloody_drop_${res_tag}(", "@__wrap_res(")
     ir.push("define void @drop_res(ptr %areg_0) #0 {\nentry:\n${dr_res_call}  ret void\n}\n")
-    let dr_flip_call = dr_flip.replace("@__blood_drop_${flip_tag}(", "@__wrap_flip(")
+    let dr_flip_call = dr_flip.replace("@__bloody_drop_${flip_tag}(", "@__wrap_flip(")
     ir.push("define void @drop_flip(ptr %areg_0) #0 {\nentry:\n${dr_flip_call}  ret void\n}\n")
-    let dr_opt_call = dr_opt.replace("@__blood_drop_${opt_tag}(", "@__wrap_opt(")
+    let dr_opt_call = dr_opt.replace("@__bloody_drop_${opt_tag}(", "@__wrap_opt(")
     ir.push("define void @drop_opt(ptr %areg_0) #0 {\nentry:\n${dr_opt_call}  ret void\n}\n")
-    let re_res_call = re_res.replace("@__blood_retain_${res_tag}(", "@__wrap_retain_res(")
+    let re_res_call = re_res.replace("@__bloody_retain_${res_tag}(", "@__wrap_retain_res(")
     ir.push("define void @retain_res(ptr %areg_0) #0 {\nentry:\n${re_res_call}  ret void\n}\n")
-    let re_flip_call = re_flip.replace("@__blood_retain_${flip_tag}(", "@__wrap_retain_flip(")
+    let re_flip_call = re_flip.replace("@__bloody_retain_${flip_tag}(", "@__wrap_retain_flip(")
     ir.push("define void @retain_flip(ptr %areg_0) #0 {\nentry:\n${re_flip_call}  ret void\n}\n")
-    let re_opt_call = re_opt.replace("@__blood_retain_${opt_tag}(", "@__wrap_retain_opt(")
+    let re_opt_call = re_opt.replace("@__bloody_retain_${opt_tag}(", "@__wrap_retain_opt(")
     ir.push("define void @retain_opt(ptr %areg_0) #0 {\nentry:\n${re_opt_call}  ret void\n}\n")
     ir.push("attributes #0 = { nounwind }\n")
     // Separate opt IR checking that a switched Result<f64, BigErr> folds the guarded drop away on tag 0.
@@ -375,23 +375,23 @@ test "guarded drops execute zero glue calls on plain variants, free owning Err/O
     let opt_src: str = ""
     emit_struct_typedefs(mut opt_src, m, mut memo)
     emit_enum_typedefs(mut opt_src, m, mut memo)
-    opt_src.push("declare void @__blood_drop_ext(ptr nonnull)\n")
-    let dr_ext = dr_k.replace("@__blood_drop_${res_tag}(", "@__blood_drop_ext(")
+    opt_src.push("declare void @__bloody_drop_ext(ptr nonnull)\n")
+    let dr_ext = dr_k.replace("@__bloody_drop_${res_tag}(", "@__bloody_drop_ext(")
     opt_src.push("define i1 @drop_known_ok(ptr %areg_0) {\nentry:\n  %t = load i8, ptr %areg_0, align 1\n  %is_ok = icmp eq i8 %t, 0\n  br i1 %is_ok, label %ok, label %err\nok:\n${dr_ext}  ret i1 true\nerr:\n  ret i1 false\n}\n")
-    let dr_opt_ext = dr_opt.replace("@__blood_drop_${opt_tag}(", "@__blood_drop_ext(")
+    let dr_opt_ext = dr_opt.replace("@__bloody_drop_${opt_tag}(", "@__bloody_drop_ext(")
     opt_src.push("define i1 @drop_known_opt_none() {\nentry:\n  %areg_0 = alloca { ptr, i64, i64 }, align 8\n  %on_p = getelementptr inbounds { ptr, i64, i64 }, ptr %areg_0, i32 0, i32 0\n  store ptr null, ptr %on_p, align 8\n  %on_l = getelementptr inbounds { ptr, i64, i64 }, ptr %areg_0, i32 0, i32 1\n  store i64 0, ptr %on_l, align 8\n  %on_c = getelementptr inbounds { ptr, i64, i64 }, ptr %areg_0, i32 0, i32 2\n  store i64 -4611686018427387904, ptr %on_c, align 8\n${dr_opt_ext}  ret i1 true\n}\n")
     let (cor, feor) = ed_ctx(m, mut memo, [14], [false], [])
     let dr_opt_ret: str = ""
     glue_retain(mut dr_opt_ret, mut feor, cor, m, mut memo, 14, "%areg_0")?
-    let dr_opt_ret_ext = dr_opt_ret.replace("@__blood_retain_${opt_tag}(", "@__blood_drop_ext(")
+    let dr_opt_ret_ext = dr_opt_ret.replace("@__bloody_retain_${opt_tag}(", "@__bloody_drop_ext(")
     opt_src.push("define i1 @retain_known_opt_none() {\nentry:\n  %areg_0 = alloca { ptr, i64, i64 }, align 8\n  %on_p = getelementptr inbounds { ptr, i64, i64 }, ptr %areg_0, i32 0, i32 0\n  store ptr null, ptr %on_p, align 8\n  %on_l = getelementptr inbounds { ptr, i64, i64 }, ptr %areg_0, i32 0, i32 1\n  store i64 0, ptr %on_l, align 8\n  %on_c = getelementptr inbounds { ptr, i64, i64 }, ptr %areg_0, i32 0, i32 2\n  store i64 -4611686018427387904, ptr %on_c, align 8\n${dr_opt_ret_ext}  ret i1 true\n}\n")
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
         assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-enum-drop")?
+        let dir = std.os.temp_dir("/tmp", "bdc-enum-drop")?
         defer { std.os.remove_all(dir) ?? () }
         let opt_ll = ed_opt_ir(cc, dir, "ed_opt", opt_src)?
-        assert !opt_ll.contains("call void @__blood_drop_ext")
+        assert !opt_ll.contains("call void @__bloody_drop_ext")
         if std.os.target_os() != 2u8 {
             shard_test_write("$dir/ed_rt.ll", ir)?
             shard_test_write("$dir/ed_rt.c", ED_RUNTIME_C)?
@@ -433,7 +433,7 @@ test "BufTruncate and BufDropFrom over a buffer of Result<f64, BigErr> keep vali
     for r in fe.traps.sites { if !ir.contains("${r.key} =") { ir.push("${r.key} = external constant i8\n") } }
     for gi in 0..fe.glue.len() {
         let gt = memo_glue_tag(m, memo, gi, fe.glue[gi])?
-        ir.push("declare void @__blood_drop_${gt}(ptr nonnull)\n")
+        ir.push("declare void @__bloody_drop_${gt}(ptr nonnull)\n")
     }
     ir.push("define void @bt(ptr %slot_0, i64 %r_0) {\nentry:\n${bt_allocas}${trunc_ir}  ret void\n}\n")
     ir.push("define void @bdf(ptr %slot_0, i64 %r_0) {\nentry:\n${bdf_allocas}${drop_ir}  ret void\n}\n")
@@ -536,7 +536,7 @@ test "payload-niche enum guards cover buf, non-top, wrapping, and multi-unit nic
     let (_, fe_nz_ret) = ed_ctx(m, mut memo, [ty_opt_nz], [false], [])
     let nz_ret: str = ""
     assert emit_guarded_niche_glue_if_eligible(mut nz_ret, mut fe_nz_ret, m, mut memo, def_opt_nz, layout_nz, niche_nz, "tnz", "%areg_0", GlueOp.Retain)
-    assert nz_ret.contains("icmp ne i64 %ednw_0, 0") && nz_ret.contains("errp_0:") && nz_ret.contains("call void @__blood_retain_") && nz_ret.contains("erdn_0:")
+    assert nz_ret.contains("icmp ne i64 %ednw_0, 0") && nz_ret.contains("errp_0:") && nz_ret.contains("call void @__bloody_retain_") && nz_ret.contains("erdn_0:")
 
     let niche_tri = NicheEncoding { dataful_variant: 2u32, scalar: BirScalar.U64, first: 0u64, unit_count: 2u32, offset: 0u64 }
     let layout_tri = EnumLayout { tag: BirScalar.U64, tag_size: 8, payload_offset: 0, payload_size: 32, payload_align: 8, total: TypeLayout { size: 32, align: 8 }, encoding: EnumEncoding.Niche { niche: niche_tri } }
@@ -547,7 +547,7 @@ test "payload-niche enum guards cover buf, non-top, wrapping, and multi-unit nic
     let (_, fe_tri_ret) = ed_ctx(m, mut memo, [ty_tri], [false], [])
     let tri_ret: str = ""
     assert emit_guarded_niche_glue_if_eligible(mut tri_ret, mut fe_tri_ret, m, mut memo, def_tri, layout_tri, niche_tri, "ttri", "%areg_0", GlueOp.Retain)
-    assert tri_ret.contains("sub i64 %ednw_0, 0") && tri_ret.contains("icmp uge i64 %ednk_0, 2") && tri_ret.contains("errp_0:") && tri_ret.contains("call void @__blood_retain_")
+    assert tri_ret.contains("sub i64 %ednw_0, 0") && tri_ret.contains("icmp uge i64 %ednk_0, 2") && tri_ret.contains("errp_0:") && tri_ret.contains("call void @__bloody_retain_")
 
     // Wrapping non-zero-first U8 niche: RangedD has a synthetic 2-field layout (wrapper_niche
     // rejects multi-field structs, so this and the nz/tri fixtures exercise only the `tops ==
@@ -581,13 +581,13 @@ test "payload-niche enum guards cover buf, non-top, wrapping, and multi-unit nic
     assert wrap_ret.contains("load i8, ptr %ednp_0, align 1")
     assert wrap_ret.contains("sub i8 %ednw_0, 254")
     assert wrap_ret.contains("icmp uge i8 %ednk_0, 3")
-    assert wrap_ret.contains("errp_0:") && wrap_ret.contains("call void @__blood_retain_") && wrap_ret.contains("erdn_0:")
+    assert wrap_ret.contains("errp_0:") && wrap_ret.contains("call void @__bloody_retain_") && wrap_ret.contains("erdn_0:")
 
     let shared_memo = emit_memo(m)
     let shared_layout = enum_layout(m, mut shared_memo.abi, def_shared) ?? no_enum_layout()
     assert niche_in_payload(shared_layout)
     let shared_ir = ed_drop_ir(m, ty_shared, [], false)?
-    assert !shared_ir.contains("sdfr_") && !shared_ir.contains("edrp_") && shared_ir.contains("call void @__blood_drop_")
+    assert !shared_ir.contains("sdfr_") && !shared_ir.contains("edrp_") && shared_ir.contains("call void @__bloody_drop_")
 }
 
 test "niche_run_tops rejects a single-field scalar ranged wrapping niche while type_niche reports it" {
@@ -623,25 +623,25 @@ test "enum retain guard skips plain, cell-null, and payload-niche values while p
     let ty_shared = m.types.len().to_u32()
     m.types.push(ty_enum(def_shared))
     let r_res = ed_retain_ir(m, 6, [1])?
-    assert r_res.contains("icmp eq i8 %edtg_0, 1") && r_res.contains("errp_0:") && r_res.contains("call void @__blood_retain_") && r_res.contains("erdn_0:") && r_res.contains(cold_branch_prof(ColdEdge.Then))
+    assert r_res.contains("icmp eq i8 %edtg_0, 1") && r_res.contains("errp_0:") && r_res.contains("call void @__bloody_retain_") && r_res.contains("erdn_0:") && r_res.contains(cold_branch_prof(ColdEdge.Then))
     let r_both = ed_retain_ir(m, 7, [])?
-    assert !r_both.contains("%edtp_") && r_both.contains("call void @__blood_retain_")
+    assert !r_both.contains("%edtp_") && r_both.contains("call void @__bloody_retain_")
     let r_rec = ed_retain_ir(m, 21, [])?
-    assert r_rec.contains("icmp ne ptr %edp_0, null") && r_rec.contains("errp_0:") && r_rec.contains("call void @__blood_retain_")
+    assert r_rec.contains("icmp ne ptr %edp_0, null") && r_rec.contains("errp_0:") && r_rec.contains("call void @__bloody_retain_")
     let r_opt = ed_retain_ir(m, 14, [])?
     assert r_opt.contains("icmp sgt i64 %srcap_0, 0")
     assert r_opt.contains("icmp eq i64 %srcap_0, ${str_cap_borrowed_word()}")
-    assert r_opt.contains("srcl_0:") && r_opt.contains("call void @__blood_retain_") && r_opt.contains("srdn_0:")
+    assert r_opt.contains("srcl_0:") && r_opt.contains("call void @__bloody_retain_") && r_opt.contains("srdn_0:")
     let r_opt_buf = ed_retain_ir(m, ty_opt_buf, [])?
-    assert r_opt_buf.contains("icmp ult i64 %ednw_0, 281474976710656") && r_opt_buf.contains("errp_0:") && r_opt_buf.contains("call void @__blood_retain_")
+    assert r_opt_buf.contains("icmp ult i64 %ednw_0, 281474976710656") && r_opt_buf.contains("errp_0:") && r_opt_buf.contains("call void @__bloody_retain_")
     let r_shared = ed_retain_ir(m, ty_shared, [])?
-    assert !r_shared.contains("srcl_") && !r_shared.contains("errp_") && r_shared.contains("call void @__blood_retain_")
+    assert !r_shared.contains("srcl_") && !r_shared.contains("errp_") && r_shared.contains("call void @__bloody_retain_")
     let r_m12 = ed_retain_ir(m, 12, [7])?
-    assert r_m12.contains("icmp ne i8 %edtg_0, 0") && r_m12.contains("errp_0:") && r_m12.contains("erdn_0:") && r_m12.contains("call void @__blood_retain_") && r_m12.contains(cold_branch_prof(ColdEdge.Then))
+    assert r_m12.contains("icmp ne i8 %edtg_0, 0") && r_m12.contains("errp_0:") && r_m12.contains("erdn_0:") && r_m12.contains("call void @__bloody_retain_") && r_m12.contains(cold_branch_prof(ColdEdge.Then))
     let r_m22 = ed_retain_ir(m, 13, [8])?
-    assert r_m22.contains("switch i8 %edtg_0, label %erdn_0 [") && r_m22.contains("i8 2, label %errp_0") && r_m22.contains("i8 3, label %errp_0") && r_m22.contains("i32 10000, i32 1, i32 1") && r_m22.contains("call void @__blood_retain_")
+    assert r_m22.contains("switch i8 %edtg_0, label %erdn_0 [") && r_m22.contains("i8 2, label %errp_0") && r_m22.contains("i8 3, label %errp_0") && r_m22.contains("i32 10000, i32 1, i32 1") && r_m22.contains("call void @__bloody_retain_")
     let r_flip_niche = ed_retain_ir(m, 22, [])?
     assert r_flip_niche.contains("icmp sgt i64 %srcap_0, 0")
     assert r_flip_niche.contains("icmp eq i64 %srcap_0, ${str_cap_borrowed_word()}")
-    assert r_flip_niche.contains("srcl_0:") && r_flip_niche.contains("call void @__blood_retain_") && r_flip_niche.contains("srdn_0:") && !r_flip_niche.contains("%edtp_")
+    assert r_flip_niche.contains("srcl_0:") && r_flip_niche.contains("call void @__bloody_retain_") && r_flip_niche.contains("srdn_0:") && !r_flip_niche.contains("%edtp_")
 }

@@ -1,5 +1,5 @@
 /// Unit and filesystem layout tests for musl C header and linker sysroot discovery.
-namespace blood.drive_core
+namespace bloody.drive_core
 
 priv fn musl_test_write_bytes(path: str, bytes: [u8]) needs { std.os.Libc } fails { std.os.Errno } {
     ensure_parent_dir(path)?
@@ -238,7 +238,7 @@ test "musl layout resolver correlates headers and libs, verifies flat arch, and 
         assert musl_resolve_layout_with(LINUX_ARM64_MUSL, MuslSysrootQuery { sysroot: dual_loader_raw.clone() }) is .None
         assert musl_resolve_layout_with(LINUX_X64_MUSL, MuslSysrootQuery { sysroot: dual_loader_raw }) is .None
 
-        // 5. Unpacked multiarch `musl-dev` in `BLOOD_MUSL_SYSROOT` (UAPI dir vs competing features.h
+        // 5. Unpacked multiarch `musl-dev` in `BDC_MUSL_SYSROOT` (UAPI dir vs competing features.h
         //    vs wrong-kind `linux` regular file, and scoped `trusted_confinement_dirs`).
         let unpacked_raw = "$dir/unpacked-x64"
         musl_test_seed_headers("$unpacked_raw/usr/include/x86_64-linux-musl")?
@@ -469,7 +469,7 @@ test "musl layout resolver correlates headers and libs, verifies flat arch, and 
                 assert musl_resolve_layout_with(LINUX_X64_MUSL, MuslSysrootQuery { sysroot: sr_ok }) is .Some(_)
             }
 
-            // Relative `BLOOD_MUSL_SYSROOT` resolves to canonical absolute paths.
+            // Relative `BDC_MUSL_SYSROOT` resolves to canonical absolute paths.
             if musl_test_relative_from_cwd(unpacked_x64) is .Some(rel_sr) {
                 assert (musl_test_compile_flags(LINUX_X64_MUSL, MuslSysrootQuery { sysroot: rel_sr.clone() }) ?? [])
                     == ["-nostdlibinc", "-isystem", unpacked_inc]
@@ -489,23 +489,23 @@ test "musl layout resolver correlates headers and libs, verifies flat arch, and 
     }
 }
 
-test "musl_link_args reads BLOOD_MUSL_SYSROOT and rejects non-executable, wrong-arch, script, or malformed archives" {
+test "musl_link_args reads BDC_MUSL_SYSROOT and rejects non-executable, wrong-arch, script, or malformed archives" {
     provide { std.os.Libc } {
         let raw_dir = scratch_work_dir("musl-link-env")?
         defer { std.os.remove_all(raw_dir) ?? () }
         let dir = musl_test_canon_dir(raw_dir)
-        let prev = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_MUSL_SYSROOT") }
+        let prev = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_MUSL_SYSROOT") }
         defer {
             match prev {
-                .Some(v) => host_setenv("BLOOD_MUSL_SYSROOT", v)
-                .None => host_unsetenv("BLOOD_MUSL_SYSROOT")
+                .Some(v) => host_setenv("BDC_MUSL_SYSROOT", v)
+                .None => host_unsetenv("BDC_MUSL_SYSROOT")
             }
         }
 
         let multi_raw = "$dir/multi"
         musl_test_seed_libs("$multi_raw/usr/lib/x86_64-linux-musl", binfmt.EM_X86_64)?
         let multi_sr = musl_test_canon_dir(multi_raw)
-        host_setenv("BLOOD_MUSL_SYSROOT", " $multi_sr/ ")
+        host_setenv("BDC_MUSL_SYSROOT", " $multi_sr/ ")
         assert musl_link_args(LINUX_X64_MUSL, .Executable)? == musl_test_link_expected(multi_sr, "usr/lib/x86_64-linux-musl", .Explicit)
         assert try { let _ = musl_link_args(LINUX_ARM64_MUSL, .Executable)?; false } catch { LinkFault.Cc { .. } => true, _ => ? }
         assert try { let _ = musl_link_args(LINUX_X64_MUSL, .CDylib)?; false } catch { LinkFault.Cc { .. } => true, _ => ? }
@@ -513,14 +513,14 @@ test "musl_link_args reads BLOOD_MUSL_SYSROOT and rejects non-executable, wrong-
         // Wrong-architecture ELF inside `usr/lib/x86_64-linux-musl` is rejected too.
         let bad_arch = "$dir/bad-arch"
         musl_test_seed_libs("$bad_arch/usr/lib/x86_64-linux-musl", binfmt.EM_AARCH64)?
-        host_setenv("BLOOD_MUSL_SYSROOT", bad_arch)
+        host_setenv("BDC_MUSL_SYSROOT", bad_arch)
         assert try { let _ = musl_link_args(LINUX_X64_MUSL, .Executable)?; false } catch { LinkFault.Cc { .. } => true, _ => ? }
 
         // Glibc ASCII linker-script `libc.so` in a lib dir is rejected (musl `libc.so` is an ELF64 DSO).
         let glibc_script_sr = "$dir/glibc-script"
         musl_test_seed_libs("$glibc_script_sr/usr/lib/x86_64-linux-musl", binfmt.EM_X86_64)?
         musl_test_write_text("$glibc_script_sr/usr/lib/x86_64-linux-musl/libc.so", "/* GNU ld script */\nGROUP ( /lib/libc.so.6 )\n")?
-        host_setenv("BLOOD_MUSL_SYSROOT", glibc_script_sr)
+        host_setenv("BDC_MUSL_SYSROOT", glibc_script_sr)
         assert try { let _ = musl_link_args(LINUX_X64_MUSL, .Executable)?; false } catch { LinkFault.Cc { .. } => true, _ => ? }
 
         // Archive with >64 valid x86_64 members followed by a wrong-arch member at index 65 is rejected.
@@ -533,7 +533,7 @@ test "musl_link_args reads BLOOD_MUSL_SYSROOT and rejects non-executable, wrong-
         for _ in 0..65 { musl_test_push_ar_member(mut deep_ar, x64_rel.view_of()) }
         musl_test_push_ar_member(mut deep_ar, arm_rel.view_of())
         musl_test_write_bytes("$deep_bad/usr/lib/x86_64-linux-musl/libc.a", deep_ar.view_of())?
-        host_setenv("BLOOD_MUSL_SYSROOT", deep_bad)
+        host_setenv("BDC_MUSL_SYSROOT", deep_bad)
         assert try { let _ = musl_link_args(LINUX_X64_MUSL, .Executable)?; false } catch { LinkFault.Cc { .. } => true, _ => ? }
 
         // Mixed valid-ELF + non-ELF/truncated member in `libc.a` or `libm.a` is rejected.
@@ -544,13 +544,13 @@ test "musl_link_args reads BLOOD_MUSL_SYSROOT and rejects non-executable, wrong-
         musl_test_push_ar_member(mut mixed_ar, x64_rel.view_of())
         musl_test_push_ar_member(mut mixed_ar, std.bytes.of_str("truncated").view_of())
         musl_test_write_bytes("$mixed_libc/usr/lib/x86_64-linux-musl/libc.a", mixed_ar.view_of())?
-        host_setenv("BLOOD_MUSL_SYSROOT", mixed_libc)
+        host_setenv("BDC_MUSL_SYSROOT", mixed_libc)
         assert try { let _ = musl_link_args(LINUX_X64_MUSL, .Executable)?; false } catch { LinkFault.Cc { .. } => true, _ => ? }
 
         let mixed_libm = "$dir/mixed-libm-ar"
         musl_test_seed_libs("$mixed_libm/usr/lib/x86_64-linux-musl", binfmt.EM_X86_64)?
         musl_test_write_bytes("$mixed_libm/usr/lib/x86_64-linux-musl/libm.a", mixed_ar.view_of())?
-        host_setenv("BLOOD_MUSL_SYSROOT", mixed_libm)
+        host_setenv("BDC_MUSL_SYSROOT", mixed_libm)
         assert try { let _ = musl_link_args(LINUX_X64_MUSL, .Executable)?; false } catch { LinkFault.Cc { .. } => true, _ => ? }
 
         // Zero-length non-table object members in `libc.a` (after valid ELF) or `libm.a` (only
@@ -563,14 +563,14 @@ test "musl_link_args reads BLOOD_MUSL_SYSROOT and rejects non-executable, wrong-
         musl_test_push_ar_member(mut zero_mixed_ar, x64_rel.view_of())
         musl_test_push_ar_member(mut zero_mixed_ar, empty_payload.view_of())
         musl_test_write_bytes("$zero_libc/usr/lib/x86_64-linux-musl/libc.a", zero_mixed_ar.view_of())?
-        host_setenv("BLOOD_MUSL_SYSROOT", zero_libc)
+        host_setenv("BDC_MUSL_SYSROOT", zero_libc)
         assert try { let _ = musl_link_args(LINUX_X64_MUSL, .Executable)?; false } catch { LinkFault.Cc { .. } => true, _ => ? }
 
         let zero_libm = "$dir/zero-member-libm"
         musl_test_seed_libs("$zero_libm/usr/lib/x86_64-linux-musl", binfmt.EM_X86_64)?
         let zero_only_ar = musl_test_ar_bytes(empty_payload.view_of())
         musl_test_write_bytes("$zero_libm/usr/lib/x86_64-linux-musl/libm.a", zero_only_ar.view_of())?
-        host_setenv("BLOOD_MUSL_SYSROOT", zero_libm)
+        host_setenv("BDC_MUSL_SYSROOT", zero_libm)
         assert try { let _ = musl_link_args(LINUX_X64_MUSL, .Executable)?; false } catch { LinkFault.Cc { .. } => true, _ => ? }
     }
 }

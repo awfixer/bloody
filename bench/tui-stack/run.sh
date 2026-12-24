@@ -2,7 +2,7 @@
 # bench/tui-stack/run.sh — standalone release-tracking benchmark runner for the Bloody TUI stack
 # (`bfzf`). POSIX sh + awk + jq + perl (zero Python, zero eval).
 #
-# Appends one compact `blood.app-bench/1` JSONL row per app to `--out`
+# Appends one compact `bloody.app-bench/1` JSONL row per app to `--out`
 # (default: `bench/tui-stack/releases.jsonl`, gitignored; or `-` for stdout). Never edits the
 # live checkout, never touches pinned compiler seeds or running servers, and never emits
 # hostnames, usernames, or filesystem paths in JSONL output, --dry-run JSON, or diagnostics.
@@ -15,7 +15,7 @@ CALL_DIR=$(pwd 2>/dev/null) || { printf 'tui-stack/run: cannot determine working
 SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" 2>/dev/null && pwd 2>/dev/null) || { printf 'tui-stack/run: cannot resolve script directory\n' >&2; exit 2; }
 REPO=$(cd -- "$SCRIPT_DIR/../.." 2>/dev/null && pwd 2>/dev/null) || { printf 'tui-stack/run: cannot resolve repository directory\n' >&2; exit 2; }
 
-BLOOD_BIN=${BLOOD:-bdc}
+BDC_BIN=${BLOOD:-bdc}
 APPS=bfzf
 DEFAULT_OUT_REL=bench/tui-stack/releases.jsonl
 OUT=$SCRIPT_DIR/releases.jsonl
@@ -32,14 +32,14 @@ PIN_CORE=
 THREADS=1
 CORPUS_REV=d58525c128
 CORPUS_REV_SET=0
-BLOOD_REV_ARG=
-BLOOD_IMAGE_ARG=
+BDC_REV_ARG=
+BDC_IMAGE_ARG=
 MEASURE_WARM_1LINE=1
 DRY_RUN=0
 SELFTEST=0
 KEEP_WORK=0
 WORK=
-BLOOD_DIR=
+BDC_DIR=
 TOUCH_ACTIVE_SRC=
 TOUCH_ACTIVE_DST=
 
@@ -62,11 +62,11 @@ options:
   --threads N              worker count for `bfzf -j N`, 1..8 (default: 1)
   --corpus-rev REV         git rev for `bfzf` 100k-line path corpus
                            (default: d58525c128, falling back to HEAD only if absent)
-  --blood-rev ID           optional compiler source revision for `blood_rev`
-  --blood-image ID         override `blood_image` parsed from `bdc --version`
+  --bdc-rev ID           optional compiler source revision for `bloody_rev`
+  --bdc-image ID         override `bloody_image` parsed from `bdc --version`
   --no-warm-1line          skip isolated 1-line incremental `bdc check` measurement
   --dry-run                print planned configuration and exit 0
-  --selftest               validate runner helpers and `blood.app-bench/1` schema, then exit
+  --selftest               validate runner helpers and `bloody.app-bench/1` schema, then exit
   --keep-work              keep temporary build/corpus scratch directory
   -h, --help               show this help
 EOF
@@ -92,8 +92,8 @@ is_safe_rev() {
 
 while [ $# -gt 0 ]; do
     case $1 in
-        --blood) need_val $# "$1"; BLOOD_BIN=$2; shift 2 ;;
-        --blood=*) BLOOD_BIN=${1#*=}; shift ;;
+        --blood) need_val $# "$1"; BDC_BIN=$2; shift 2 ;;
+        --blood=*) BDC_BIN=${1#*=}; shift ;;
         --apps) need_val $# "$1"; APPS=$2; shift 2 ;;
         --apps=*) APPS=${1#*=}; shift ;;
         --out) need_val $# "$1"; OUT=$2; OUT_DISPLAY=$2; OUT_SET=1; shift 2 ;;
@@ -116,10 +116,10 @@ while [ $# -gt 0 ]; do
         --threads=*) THREADS=${1#*=}; shift ;;
         --corpus-rev) need_val $# "$1"; CORPUS_REV=$2; CORPUS_REV_SET=1; shift 2 ;;
         --corpus-rev=*) CORPUS_REV=${1#*=}; CORPUS_REV_SET=1; shift ;;
-        --blood-rev) need_val $# "$1"; BLOOD_REV_ARG=$2; shift 2 ;;
-        --blood-rev=*) BLOOD_REV_ARG=${1#*=}; shift ;;
-        --blood-image) need_val $# "$1"; BLOOD_IMAGE_ARG=$2; shift 2 ;;
-        --blood-image=*) BLOOD_IMAGE_ARG=${1#*=}; shift ;;
+        --bdc-rev) need_val $# "$1"; BDC_REV_ARG=$2; shift 2 ;;
+        --bdc-rev=*) BDC_REV_ARG=${1#*=}; shift ;;
+        --bdc-image) need_val $# "$1"; BDC_IMAGE_ARG=$2; shift 2 ;;
+        --bdc-image=*) BDC_IMAGE_ARG=${1#*=}; shift ;;
         --no-warm-1line) MEASURE_WARM_1LINE=0; shift ;;
         --dry-run) DRY_RUN=1; shift ;;
         --selftest) SELFTEST=1; shift ;;
@@ -147,11 +147,11 @@ fi
 if [ -n "$TARGET" ]; then
     case $TARGET in *[!A-Za-z0-9._-]* | -*) die "invalid --target" ;; esac
 fi
-if [ -n "$BLOOD_REV_ARG" ]; then
-    is_safe_id "$BLOOD_REV_ARG" || die "invalid --blood-rev (allowed: [A-Za-z0-9._:+=-], max 128, no '..' or leading '-')"
+if [ -n "$BDC_REV_ARG" ]; then
+    is_safe_id "$BDC_REV_ARG" || die "invalid --bdc-rev (allowed: [A-Za-z0-9._:+=-], max 128, no '..' or leading '-')"
 fi
-if [ -n "$BLOOD_IMAGE_ARG" ]; then
-    is_safe_id "$BLOOD_IMAGE_ARG" || die "invalid --blood-image (allowed: [A-Za-z0-9._:+=-], max 128, no '..' or leading '-')"
+if [ -n "$BDC_IMAGE_ARG" ]; then
+    is_safe_id "$BDC_IMAGE_ARG" || die "invalid --bdc-image (allowed: [A-Za-z0-9._:+=-], max 128, no '..' or leading '-')"
 fi
 is_safe_rev "$CORPUS_REV" || die "invalid --corpus-rev (allowed: [A-Za-z0-9._^~/-], max 128, no '..' or leading '-' or '/')"
 [ -n "$OUT" ] || die "--out must not be empty"
@@ -204,8 +204,8 @@ print_sanitized_log() {
         _R_REPOP="$(phys_dir "$REPO")" \
         _R_CWD="$CALL_DIR" \
         _R_CWDP="$(phys_dir "$CALL_DIR")" \
-        _R_BDIR="$BLOOD_DIR" \
-        _R_BDIRP="$(phys_dir "$BLOOD_DIR")" \
+        _R_BDIR="$BDC_DIR" \
+        _R_BDIRP="$(phys_dir "$BDC_DIR")" \
         _R_TMP="$_tmpv" \
         _R_TMPP="$(phys_dir "$_tmpv")" \
         _R_HOME="${HOME:-}" \
@@ -240,8 +240,8 @@ print_sanitized_log() {
             add_rule(ENVIRON["_R_WORKP"], "<work>")
             add_rule(ENVIRON["_R_REPO"], "<repo>")
             add_rule(ENVIRON["_R_REPOP"], "<repo>")
-            add_rule(ENVIRON["_R_BDIR"], "<blood-dir>")
-            add_rule(ENVIRON["_R_BDIRP"], "<blood-dir>")
+            add_rule(ENVIRON["_R_BDIR"], "<bdc-dir>")
+            add_rule(ENVIRON["_R_BDIRP"], "<bdc-dir>")
             add_rule(ENVIRON["_R_HOME"], "<home>")
             add_rule(ENVIRON["_R_HOMEP"], "<home>")
             add_rule(ENVIRON["_R_CWD"], "<cwd>")
@@ -465,7 +465,7 @@ run_pinned() {
 #   VER_CLEAN  (e.g. `bdc 0.0.12`, else empty)
 #   IMG_CLEAN  (first `#<hex>` = compiler `value.image` per compiler/drive/cli.bd:339)
 #   VINT_CLEAN (`store vintage #<hex>` per compiler/drive/cli.bd:335-336)
-parse_blood_version() {
+parse_bloody_version() {
     _line=$1
     VER_CLEAN=$(printf '%s\n' "$_line" | sed -n 's/^bdc \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\([A-Za-z0-9.+-]*\)\{0,1\}\).*/bdc \1/p')
     IMG_CLEAN=$(printf '%s\n' "$_line" | sed -n 's/^bdc [0-9][^ ]* (#\([0-9a-fA-F][0-9a-fA-F]*\)[,)].*/\1/p')
@@ -476,12 +476,12 @@ validate_row() {
     jq -e '
         type == "object"
         and .schema_version == 1
-        and .v == "blood.app-bench/1"
+        and .v == "bloody.app-bench/1"
         and (.app | type == "string" and length > 0)
         and (.opt | IN(0, 1, 2, 3))
         and (.lto | IN("off", "thin", "full"))
         and (.wasm_bytes == null or (.wasm_bytes | type == "number"))
-        and (.blood_version == null or (.blood_version | test("^bdc [0-9]+\\.[0-9]+\\.[0-9]+([A-Za-z0-9.+-]+)?$")))
+        and (.bloody_version == null or (.bloody_version | test("^bdc [0-9]+\\.[0-9]+\\.[0-9]+([A-Za-z0-9.+-]+)?$")))
         and (.host_profile | type == "object" and has("os") and has("arch") and has("cpu") and has("cores") and has("mem_bytes") and (has("hostname") | not))
         and (.metrics | type == "object" and (keys | all(test("(_ms|_ns|_bytes|_mib_s|_count)$"))))
     ' >/dev/null
@@ -492,11 +492,11 @@ if [ "$SELFTEST" -eq 1 ]; then
     [ "$_med" = "7.0" ] || die "selftest median odd failed: $_med"
     _mede=$(printf '10\n20\n30\n40\n' | median_num)
     [ "$(awk -v v="$_mede" 'BEGIN { print (v == 25) ? "ok" : "bad" }')" = "ok" ] || die "selftest median even failed: $_mede"
-    parse_blood_version "bdc 0.0.12 (#c289a641, store vintage #6d46aeab)"
+    parse_bloody_version "bdc 0.0.12 (#c289a641, store vintage #6d46aeab)"
     [ "$VER_CLEAN" = "bdc 0.0.12" ] || die "selftest version parse failed: $VER_CLEAN"
     [ "$IMG_CLEAN" = "c289a641" ] || die "selftest image parse failed: $IMG_CLEAN"
     [ "$VINT_CLEAN" = "6d46aeab" ] || die "selftest vintage parse failed: $VINT_CLEAN"
-    parse_blood_version "warning: /opt/private/bin/bdc wrapper"
+    parse_bloody_version "warning: /opt/private/bin/bdc wrapper"
     [ -z "$VER_CLEAN" ] && [ -z "$IMG_CLEAN" ] && [ -z "$VINT_CLEAN" ] || die "selftest accepted raw warning line"
     _st_pair=$(time_exec_ms_rc "/tmp" /dev/null /dev/null "=" sh -c 'exit 1')
     set -- $_st_pair
@@ -518,16 +518,16 @@ if [ "$SELFTEST" -eq 1 ]; then
     [ "$_st_fb_val" = "null" ] || die "selftest file_bytes missing value failed"
     jq -n '{
         schema_version: 1,
-        v: "blood.app-bench/1",
+        v: "bloody.app-bench/1",
         recorded_at: "2026-01-01T00:00:00Z",
         app: "bfzf",
         package: "apps/bfzf",
         entry: "bfzf.main",
         repo_rev: "0000000000",
         repo_dirty: false,
-        blood_version: "bdc 0.0.12",
-        blood_rev: null,
-        blood_image: "c289a641",
+        bloody_version: "bdc 0.0.12",
+        bloody_rev: null,
+        bloody_image: "c289a641",
         store_vintage: "6d46aeab",
         profile: "release",
         opt: 2,
@@ -541,11 +541,11 @@ if [ "$SELFTEST" -eq 1 ]; then
         peak_rss_floor_bytes: 1048576,
         metrics: { build_cold_ms: 100.0, binary_bytes: 1024, cli_verdict_ms: 3.5, cli_verdict_mib_s: 900.0, cli_verdict_matches_count: 60 }
     }' | validate_row || die "selftest valid row rejected"
-    if jq -n '{schema_version:1,v:"blood.app-bench/1",app:"x",opt:2,lto:"thin",wasm_bytes:null,blood_version:"bdc 0.0.12",host_profile:{os:"L",arch:"x",cpu:"c",cores:1,mem_bytes:1},metrics:{bad_key:1}}' | validate_row; then
+    if jq -n '{schema_version:1,v:"bloody.app-bench/1",app:"x",opt:2,lto:"thin",wasm_bytes:null,bloody_version:"bdc 0.0.12",host_profile:{os:"L",arch:"x",cpu:"c",cores:1,mem_bytes:1},metrics:{bad_key:1}}' | validate_row; then
         die "selftest accepted unsuffixed metric key"
     fi
-    if jq -n '{schema_version:1,v:"blood.app-bench/1",app:"x",opt:2,lto:"thin",wasm_bytes:null,blood_version:"/opt/x/blood",host_profile:{os:"L",arch:"x",cpu:"c",cores:1,mem_bytes:1},metrics:{a_ms:1}}' | validate_row; then
-        die "selftest accepted path in blood_version"
+    if jq -n '{schema_version:1,v:"bloody.app-bench/1",app:"x",opt:2,lto:"thin",wasm_bytes:null,bloody_version:"/opt/x/bloody",host_profile:{os:"L",arch:"x",cpu:"c",cores:1,mem_bytes:1},metrics:{a_ms:1}}' | validate_row; then
+        die "selftest accepted path in bloody_version"
     fi
     printf 'tui-stack/run: selftest ok\n'
     exit 0
@@ -586,7 +586,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
         --argjson threads "$THREADS" \
         --arg corpus_rev "$CORPUS_REV" \
         --argjson warm_1line "$MEASURE_WARM_1LINE" \
-        '{dry_run:true, v:"blood.app-bench/1", apps:($apps|split(",")), out:$out, profile:$profile, opt:$opt, lto:$lto, target:(if $target=="" then null else $target end), runs:$runs, warmup:$warmup, pin_core:(if $pin_core=="" then null else $pin_core end), threads:$threads, corpus_rev:$corpus_rev, measure_warm_1line:($warm_1line==1)}'
+        '{dry_run:true, v:"bloody.app-bench/1", apps:($apps|split(",")), out:$out, profile:$profile, opt:$opt, lto:$lto, target:(if $target=="" then null else $target end), runs:$runs, warmup:$warmup, pin_core:(if $pin_core=="" then null else $pin_core end), threads:$threads, corpus_rev:$corpus_rev, measure_warm_1line:($warm_1line==1)}'
     exit 0
 fi
 
@@ -596,19 +596,19 @@ if [ -n "$PIN_CORE" ] && [ "$OS_NAME" = Linux ]; then
 fi
 
 # Resolve relative slash-containing `--blood` against CALL_DIR before running inside SRC_DIR.
-case $BLOOD_BIN in
+case $BDC_BIN in
     /*)
-        [ -x "$BLOOD_BIN" ] || die "--blood binary is not executable"
-        BLOOD_DIR=$(dirname -- "$BLOOD_BIN")
+        [ -x "$BDC_BIN" ] || die "--blood binary is not executable"
+        BDC_DIR=$(dirname -- "$BDC_BIN")
         ;;
     */*)
-        [ -x "$BLOOD_BIN" ] || die "--blood binary is not executable"
-        BLOOD_DIR=$(cd -- "$CALL_DIR" 2>/dev/null && cd -- "$(dirname -- "$BLOOD_BIN")" 2>/dev/null && pwd 2>/dev/null) || die "cannot resolve --blood directory"
-        BLOOD_BIN="$BLOOD_DIR/$(basename -- "$BLOOD_BIN")"
+        [ -x "$BDC_BIN" ] || die "--blood binary is not executable"
+        BDC_DIR=$(cd -- "$CALL_DIR" 2>/dev/null && cd -- "$(dirname -- "$BDC_BIN")" 2>/dev/null && pwd 2>/dev/null) || die "cannot resolve --blood directory"
+        BDC_BIN="$BDC_DIR/$(basename -- "$BDC_BIN")"
         ;;
     *)
-        _bpath=$(command -v "$BLOOD_BIN" 2>/dev/null) || die "--blood binary not found in PATH"
-        case $_bpath in /*) BLOOD_DIR=$(dirname -- "$_bpath") ;; esac
+        _bpath=$(command -v "$BDC_BIN" 2>/dev/null) || die "--blood binary not found in PATH"
+        case $_bpath in /*) BDC_DIR=$(dirname -- "$_bpath") ;; esac
         ;;
 esac
 
@@ -620,16 +620,16 @@ if [ "$OUT" != "-" ]; then
     esac
 fi
 
-_raw_ver=$("$BLOOD_BIN" --version 2>/dev/null | awk 'NR==1{print; exit}') || _raw_ver=
+_raw_ver=$("$BDC_BIN" --version 2>/dev/null | awk 'NR==1{print; exit}') || _raw_ver=
 VER_CLEAN=; IMG_CLEAN=; VINT_CLEAN=
-parse_blood_version "$_raw_ver"
-BLOOD_VERSION=$VER_CLEAN
-BLOOD_IMAGE=$IMG_CLEAN
+parse_bloody_version "$_raw_ver"
+BDC_VERSION=$VER_CLEAN
+BDC_IMAGE=$IMG_CLEAN
 STORE_VINTAGE=$VINT_CLEAN
-if [ -n "$BLOOD_IMAGE_ARG" ]; then
-    BLOOD_IMAGE=$BLOOD_IMAGE_ARG
+if [ -n "$BDC_IMAGE_ARG" ]; then
+    BDC_IMAGE=$BDC_IMAGE_ARG
 fi
-BLOOD_REV=$BLOOD_REV_ARG
+BDC_REV=$BDC_REV_ARG
 
 REPO_REV=$(git -C "$REPO" rev-parse --short=10 HEAD 2>/dev/null || printf 'unknown')
 if [ -n "$(git -C "$REPO" status --porcelain 2>/dev/null || true)" ]; then
@@ -685,7 +685,7 @@ if [ "$MEASURE_WARM_1LINE" -eq 1 ]; then
         [ -e "$_path" ] || continue
         _base=$(basename -- "$_path")
         case $_base in
-            target | .git | .blood* | *.db | *.db-*) continue ;;
+            target | .git | .bdc* | *.db | *.db-*) continue ;;
         esac
         _dest="$SRC_DIR/$_base"
         if [ "$OS_NAME" = Darwin ]; then
@@ -722,7 +722,7 @@ measure_compile() {
     _bin=$WORK/bin-$_app
     rm -rf -- "$_db" "$_bin" 2>/dev/null || true
 
-    _pair=$(time_exec_ms_rc "$SRC_DIR" /dev/null "$WORK/ck-$_app.log" "=" "$BLOOD_BIN" --db "$_db" check "$_pkg/") || die "failed to time bdc check for $_pkg"
+    _pair=$(time_exec_ms_rc "$SRC_DIR" /dev/null "$WORK/ck-$_app.log" "=" "$BDC_BIN" --db "$_db" check "$_pkg/") || die "failed to time bdc check for $_pkg"
     set -- $_pair
     _ck_cold_ms=$1
     _crc=$2
@@ -733,7 +733,7 @@ measure_compile() {
 
     _prof_flag=--release
     [ "$PROFILE" = dev ] && _prof_flag=--dev
-    set -- "$BLOOD_BIN" --db "$_db" build "$_prof_flag" --opt "$OPT" --lto "$LTO"
+    set -- "$BDC_BIN" --db "$_db" build "$_prof_flag" --opt "$OPT" --lto "$LTO"
     [ -n "$TARGET" ] && set -- "$@" --target "$TARGET"
     set -- "$@" "$_entry" -o "$_bin"
     _btriple=$(measure_timed_rss_ms_rc "$SRC_DIR" /dev/null "$WORK/build-$_app.log" "$WORK/brss-$_app.txt" "$@")
@@ -748,7 +748,7 @@ measure_compile() {
     is_uint "$_build_rss" || _build_rss=null
     [ -f "$_bin" ] || die "expected built binary missing for $_app"
 
-    _pair=$(time_exec_ms_rc "$SRC_DIR" /dev/null "$WORK/ckw-$_app.log" "=" "$BLOOD_BIN" --db "$_db" check "$_pkg/") || die "failed to time warm noop check for $_pkg"
+    _pair=$(time_exec_ms_rc "$SRC_DIR" /dev/null "$WORK/ckw-$_app.log" "=" "$BDC_BIN" --db "$_db" check "$_pkg/") || die "failed to time warm noop check for $_pkg"
     set -- $_pair
     _ck_noop_ms=$1
     _crc=$2
@@ -776,7 +776,7 @@ measure_compile() {
         TOUCH_ACTIVE_DST=$_tf
         (cat -- "$_orig" > "$_tf" && printf '\n// bench-warm-1line-touch\n' >> "$_tf") 2>/dev/null || die "cannot write touched $_touch_rel in scratch dir"
         _t_ok=1
-        _pair=$(time_exec_ms_rc "$SRC_DIR" /dev/null "$WORK/ck1-$_app.log" "=" "$BLOOD_BIN" --db "$_db" check "$_pkg/") || _t_ok=0
+        _pair=$(time_exec_ms_rc "$SRC_DIR" /dev/null "$WORK/ck1-$_app.log" "=" "$BDC_BIN" --db "$_db" check "$_pkg/") || _t_ok=0
         restore_touched
         [ "$_t_ok" -eq 1 ] || die "failed to time warm 1-line check for $_pkg"
         set -- $_pair
@@ -896,7 +896,7 @@ run_bfzf() {
         _q1=$(run_bfzf_query "$_bin" "$WORK/corpus-100k.txt" "instclose" "$_cbytes" q_instclose)
         _q2=$(run_bfzf_query "$_bin" "$WORK/corpus-100k.txt" "cli_verdict" "$_cbytes" q_cli_verdict)
         _q3=$(run_bfzf_query "$_bin" "$WORK/corpus-100k.txt" "test" "$_cbytes" q_test)
-        _q4=$(run_bfzf_query "$_bin" "$WORK/corpus-100k.txt" "compiler blood !test" "$_cbytes" q_multi)
+        _q4=$(run_bfzf_query "$_bin" "$WORK/corpus-100k.txt" "compiler bloody !test" "$_cbytes" q_multi)
         _rc=0
         if [ -n "$PIN_CORE" ] && [ "$OS_NAME" = Linux ]; then
             _rt_rss=$(measure_rss_bytes "$WORK/corpus-100k.txt" "$WORK/rrss-bfzf.log" "$WORK/rrss-bfzf.txt" \
@@ -923,9 +923,9 @@ run_bfzf() {
         --arg recorded_at "$_now" \
         --arg repo_rev "$REPO_REV" \
         --argjson repo_dirty "$REPO_DIRTY" \
-        --arg blood_version "$BLOOD_VERSION" \
-        --arg blood_rev "$BLOOD_REV" \
-        --arg blood_image "$BLOOD_IMAGE" \
+        --arg bloody_version "$BDC_VERSION" \
+        --arg bloody_rev "$BDC_REV" \
+        --arg bloody_image "$BDC_IMAGE" \
         --arg store_vintage "$STORE_VINTAGE" \
         --arg profile "$PROFILE" \
         --argjson opt "$OPT" \
@@ -938,16 +938,16 @@ run_bfzf() {
         ($c[0] | del(.bin) | with_entries(select(.value != null))) as $cm |
         {
             schema_version: 1,
-            v: "blood.app-bench/1",
+            v: "bloody.app-bench/1",
             recorded_at: $recorded_at,
             app: "bfzf",
             package: "apps/bfzf",
             entry: "bfzf.main",
             repo_rev: $repo_rev,
             repo_dirty: $repo_dirty,
-            blood_version: (if $blood_version == "" then null else $blood_version end),
-            blood_rev: (if $blood_rev == "" then null else $blood_rev end),
-            blood_image: (if $blood_image == "" then null else $blood_image end),
+            bloody_version: (if $bloody_version == "" then null else $bloody_version end),
+            bloody_rev: (if $bloody_rev == "" then null else $bloody_rev end),
+            bloody_image: (if $bloody_image == "" then null else $bloody_image end),
             store_vintage: (if $store_vintage == "" then null else $store_vintage end),
             profile: $profile,
             opt: $opt,

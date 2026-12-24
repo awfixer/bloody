@@ -1090,7 +1090,7 @@ static uint32_t shape_cached(
 }
 
 typedef struct EmitCtx {
-    blood_f16x4 color;
+    bloody_f16x4 color;
     uint32_t    clip_ix;
     GlyphInst  *out;
     uint32_t    n;
@@ -1107,9 +1107,9 @@ static void emit_glyph(UiText *t, EmitCtx *em, IDWriteFontFace *face, uint16_t f
     float inv = 1.0f / (float)UI_ATLAS_DIM;
     GlyphInst *g = &em->out[em->n++];
     float snap_y = roundf(base_px - dy);
-    g->pos = (blood_f32x2){ fl + (float)e->bx, snap_y - (float)e->by };
+    g->pos = (bloody_f32x2){ fl + (float)e->bx, snap_y - (float)e->by };
     if (em->shift_x != 0.0f || em->shift_y != 0.0f || em->loose != 0.0f) {
-        g->pos = (blood_f32x2){
+        g->pos = (bloody_f32x2){
             g->pos[0] + em->shift_x + em->loose * (gx - fl - 0.25f * (float)subbin),
             g->pos[1] + em->shift_y + em->loose * (base_px - dy - snap_y),
         };

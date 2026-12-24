@@ -1,4 +1,4 @@
-namespace blood.drive;
+namespace bloody.drive;
 
 priv fn pm_test_mode(path: str) -> u32 needs { std.os.Libc, std.test.Asserts } {
     let st = std.sys.zero_stat()
@@ -170,7 +170,7 @@ priv fn pm_test_mount_counted_rejects(src: str, hash: str, pkgs: str, needle: st
         let _ = pkg_mount_counted(src, hash, pkgs, mut scans)?
         false
     } catch {
-        PkgFault { why } => why.contains(needle) && !why.contains(".mount.blood-tmp-")
+        PkgFault { why } => why.contains(needle) && !why.contains(".mount.bdc-tmp-")
     }
 }
 
@@ -217,7 +217,7 @@ test "pkg_mount matches pkg_tree_at, seals modes, and hashes once on cold mount 
         assert cold_scans == 1u64
         assert std.sys.Fs.list(pkgs)?.len() == 1u64
 
-        // Exact bit-for-bit blood.pkg.tree.v1 digest parity and file payload checks.
+        // Exact bit-for-bit bloody.pkg.tree.v1 digest parity and file payload checks.
         assert pkg_tree_at(mounted)?.hex() == hex
         assert std.sys.Fs.stat("$mounted/empty.txt")?.len == 0u64
         let exact_got = std.sys.Fs.read("$mounted/exact64k.bin")?
@@ -390,18 +390,18 @@ test "a pinned file saved during package remount survives the exchange" {
     }
 }
 
-test "existing mount tampered and re-sealed fails closed with and without BLOOD_VERIFY=1" {
+test "existing mount tampered and re-sealed fails closed with and without BDC_VERIFY=1" {
     if std.os.target() is .Windows | .Wasm { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let old_verify: Option<str> = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_VERIFY") }
+        let old_verify: Option<str> = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_VERIFY") }
         defer {
             if old_verify is .Some(val) {
-                blood.drive_core.host_setenv("BLOOD_VERIFY", val.clone())
+                bloody.drive_core.host_setenv("BDC_VERIFY", val.clone())
             } else {
-                bp_unsetenv("BLOOD_VERIFY")
+                bp_unsetenv("BDC_VERIFY")
             }
         }
-        bp_unsetenv("BLOOD_VERIFY")
+        bp_unsetenv("BDC_VERIFY")
 
         let root = std.os.temp_dir("/tmp", "pkg-mount-verify")?
         defer { let _ = try std.os.remove_all(root) }
@@ -433,7 +433,7 @@ test "existing mount tampered and re-sealed fails closed with and without BLOOD_
         assert pm_test_mount_counted_rejects(cached, hash, pkgs, "differs from its locked tree", mut s_def)
         assert s_def == 1u64
 
-        blood.drive_core.host_setenv("BLOOD_VERIFY", "1")
+        bloody.drive_core.host_setenv("BDC_VERIFY", "1")
         assert pm_test_mount_hit_rejects(hash, pkgs, "differs from its locked tree")
         let s_ver: u64 = 0u64
         assert pm_test_mount_counted_rejects(cached, hash, pkgs, "differs from its locked tree", mut s_ver)
@@ -504,7 +504,7 @@ test "pkg_mount and staging errors redact the scratch directory and preserve err
         let src_dir = "$root/src-dir"
         std.sys.Fs.make_dir_all("$src_dir/sub")?
         std.sys.Fs.write("$src_dir/sub/a.txt", std.bytes.of_str("a"))?
-        let stage_dir = "$root/.mount.blood-tmp-secret-dir"
+        let stage_dir = "$root/.mount.bdc-tmp-secret-dir"
         std.sys.Fs.make_dir_all(stage_dir)?
         std.sys.Fs.write("$stage_dir/sub", std.bytes.of_str("collide"))?
         let s1: u64 = 0u64
@@ -514,13 +514,13 @@ test "pkg_mount and staging errors redact the scratch directory and preserve err
         } catch {
             PkgFault { why } => why
         }
-        assert dir_err.contains("package mount:") && !dir_err.contains(".mount.blood-tmp-secret-dir")
+        assert dir_err.contains("package mount:") && !dir_err.contains(".mount.bdc-tmp-secret-dir")
 
         // 2. Exclusive file creation failure inside stage preserves errno without leaking stage path.
         let src_file = "$root/src-file"
         std.sys.Fs.make_dir_all(src_file)?
         std.sys.Fs.write("$src_file/a.txt", std.bytes.of_str("a"))?
-        let stage_file = "$root/.mount.blood-tmp-secret-file"
+        let stage_file = "$root/.mount.bdc-tmp-secret-file"
         std.sys.Fs.make_dir_all(stage_file)?
         std.sys.Fs.write("$stage_file/a.txt", std.bytes.of_str("collide"))?
         let s2: u64 = 0u64
@@ -530,7 +530,7 @@ test "pkg_mount and staging errors redact the scratch directory and preserve err
         } catch {
             PkgFault { why } => why
         }
-        assert file_err.contains("cannot stage package tree: errno ") && !file_err.contains(".mount.blood-tmp-secret-file")
+        assert file_err.contains("cannot stage package tree: errno ") && !file_err.contains(".mount.bdc-tmp-secret-file")
 
         // 3. Failing pkg_mount against a missing or read-only pkgs parent leaks no scratch name.
         let hex = pkg_tree_at(src_file)?.hex()
@@ -546,7 +546,7 @@ test "pkg_mount and staging errors redact the scratch directory and preserve err
             PkgFault { why } => Option<str>.Some(why)
         }
         if ro_err is .Some(why) {
-            assert !why.contains(".mount.blood-tmp-")
+            assert !why.contains(".mount.bdc-tmp-")
         }
     }
 }
@@ -568,7 +568,7 @@ test "b1006: pkg_tree_at and pkg_tree_scan_into skip nested package directories"
 
         let h1 = pkg_tree_at(ui)?.hex()
         // The source pin remains exactly the digest of the parent's own sorted files.
-        let expected = blood.drive_core.PkgTreeHasher.new()
+        let expected = bloody.drive_core.PkgTreeHasher.new()
         expected.begin_entry("lib.bd", lib_bytes.len())?
         expected.write(lib_bytes.view_of())
         expected.begin_entry("package.bd", manifest_bytes.len())?
@@ -725,7 +725,7 @@ test "pkg_tree_at matches full-path sort order across dash, dot, slash, zero, un
         std.sys.Fs.write("$tree/foo/bar.bd", slash)?
         std.sys.Fs.write("$tree/foo0.bd", zero)?
         std.sys.Fs.write("$tree/foo_z.bd", under)?
-        let h = blood.drive_core.PkgTreeHasher.new()
+        let h = bloody.drive_core.PkgTreeHasher.new()
         h.begin_entry("foo-a.bd", dash.len())?
         h.write(dash.view_of())
         h.begin_entry("foo.bd", dot.len())?
@@ -1036,7 +1036,7 @@ test "pkg_sealed_dir_mode and pkg_sealed_file_mode match the sealed permission c
 }
 
 test "pkg_git_commit_receipt emits only a distinct non-empty commit receipt" {
-    let d = blood.drive_core.LockedDep {
+    let d = bloody.drive_core.LockedDep {
         name: "dep",
         url: "https://example.invalid/dep.git",
         rev: "v1.0.0",
@@ -1047,7 +1047,7 @@ test "pkg_git_commit_receipt emits only a distinct non-empty commit receipt" {
     assert pkg_git_commit_receipt("/cache", d, "v1.0.0") is .None
     let commit = "fedcba9876543210fedcba9876543210fedcba98"
     let .Some((cpath, cid)) = pkg_git_commit_receipt("/cache", d, commit) else { assert false; return }
-    let (expected_path, expected_id) = pkg_git_receipt("/cache", blood.drive_core.LockedDep { rev: commit, ..d })
+    let (expected_path, expected_id) = pkg_git_receipt("/cache", bloody.drive_core.LockedDep { rev: commit, ..d })
     assert cpath == expected_path && cid == expected_id
 }
 
@@ -1156,7 +1156,7 @@ test "pkg_tree_scan_into caps dir_count across frames and skips nested packages 
         let total = 0u64
         let chunk = std.bytes.Bytes.with_capacity(8192u64)
         let dent_buf = std.bytes.Bytes.zeroed(8192u64)
-        let hasher = blood.drive_core.PkgTreeHasher.new()
+        let hasher = bloody.drive_core.PkgTreeHasher.new()
         pkg_tree_visit_dir(parent.borrow_dir(), "child", "child", 0u64, Option<str>.None, mut unsealed, mut dir_count, mut file_count, mut total, mut chunk, mut dent_buf, mut hasher, 64u64, 64u64, true)?
         assert dir_count == 2u64 && file_count == 0u64 && total == 0u64
     }

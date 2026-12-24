@@ -108,7 +108,7 @@ bdc build --dev bterm.main -o /tmp/bterm
 - **Password prompts, emoji icons & profiling:** local PTY sessions sample `line_mode()` every
   50 ms and enable `PaneState.set_password_input(true)` only for `LineMode.CanonicalNoEcho`.
   Color emoji `IconKind.Emoji` runs are gated on `Window.has_cap(ui.CAP_ICONS)`. In single-pane
-  mode, set `BLOOD_BTERM_TRACE=1` (every 60 frames) or `<N>` (`2..1000`) for frame-pacing stats.
+  mode, set `BDC_BTERM_TRACE=1` (every 60 frames) or `<N>` (`2..1000`) for frame-pacing stats.
 - **Screenshots (`--screenshot <path>`):** `--demo` renders and captures immediately (supporting
   `terminal`, `settings`, `palette`, and `splits`). For all other modes, `dm_run_single` polls
   the transport for up to 500 ms (2 s on Windows) until visible output settles for 80 ms or the

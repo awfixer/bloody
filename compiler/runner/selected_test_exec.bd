@@ -1,7 +1,7 @@
 /// A cone describes an input. Only running the corresponding dispatch can answer it.
 /// Observations are invocation-local. In particular nothing in this file opens, reads
 /// or writes a verdict bank, not even for a deterministic default ring.
-namespace blood.runner;
+namespace bloody.runner;
 
 /// There is deliberately no persistable pass witness. The Test facet contains
 /// input cones, not completed executions. A live PublishFence would *still* be
@@ -13,10 +13,10 @@ namespace blood.runner;
 /// input/route keys use different lineages and stages. Do not guess a mapping,
 /// ignore a broken ledger, or lift an entry. This read-only interlock never
 /// opens a view or a receipt bank. The caller checks it around dispatch.
-pub fn selected_run_blocker(mut disk: blood.drive_core.Disk, db: str) -> Option<str> {
+pub fn selected_run_blocker(mut disk: bloody.drive_core.Disk, db: str) -> Option<str> {
     let held = try { test_contradictions(mut disk, db)? } catch {
-        blood.drive_core.IoFailed { path, code } => return .Some("cannot check test contradictions at $path: I/O error $code")
-        blood.drive_core.Corrupt { .. } => return .Some("damaged test contradiction ledger in $db")
+        bloody.drive_core.IoFailed { path, code } => return .Some("cannot check test contradictions at $path: I/O error $code")
+        bloody.drive_core.Corrupt { .. } => return .Some("damaged test contradiction ledger in $db")
     }
     if held.len() == 0 { return .None }
     .Some("$db holds unresolved test contradictions; K2 cannot discharge them. Re-verify on the recording route")
@@ -58,7 +58,7 @@ pub struct TestPolicy {
     shrink_probes: u64 = 0
     prop_trials: Option<u64> = .None
     prop_shrink_probes: Option<u64> = .None
-    /// An explicit direct backend (`BLOOD_DEV_STRICT`) or JIT (`BLOOD_DEV_JIT`) request.
+    /// An explicit direct backend (`BDC_DEV_STRICT`) or JIT (`BDC_DEV_JIT`) request.
     /// These fail a case that would otherwise fall back to the LLVM child; they never turn a
     /// VM-only case into a native one.
     strict: bool = false
@@ -75,8 +75,8 @@ pub fn TestPolicy.effective_guard(p: TestPolicy) -> GuardMode { GuardMode.merge_
 pub struct SelectedTest {
     name: str
     target: str
-    cone: blood.query.TestConeSpec
-    abi: blood.query.TestCasePlan
+    cone: bloody.query.TestConeSpec
+    abi: bloody.query.TestCasePlan
     limit_ms: u64
     engine: TestEngine
     span: SimSpan
@@ -84,7 +84,7 @@ pub struct SelectedTest {
     release: bool = false
     guard: GuardMode = .Off
     sanitizer: compiler.Sanitizer = compiler.Sanitizer.None
-    prop: Option<blood.PropMeta> = .None
+    prop: Option<bloody.PropMeta> = .None
 }
 
 pub fn SelectedTest.effective_release(t: SelectedTest) -> bool { effective_test_release(t.engine, t.release) }
@@ -96,7 +96,7 @@ pub struct TestUnavailable { why: str }
 /// `dispatch` is the index inside `BundleEntry.Tests.cases` (sorted by lineage), never input order.
 @derive(Copy, Eq)
 pub struct ValidatedNativeCase {
-    test_def: blood.ingest.Lineage
+    test_def: bloody.ingest.Lineage
     dispatch: u32
 }
 
@@ -108,21 +108,21 @@ pub fn ValidatedNativeCase.singleton(t: SelectedTest) -> ValidatedNativeCase {
 pub fn TestPolicy.with_env(move p: TestPolicy) -> TestPolicy needs { std.os.Libc } {
     TestPolicy {
         prefer_vm: vm_lane_on(), sanitized: sanitizer_run(), jobs: test_jobs_from_env(),
-        strict: blood.drive_core.env_is_one("BLOOD_DEV_STRICT"), jit: blood.drive_core.env_is_one("BLOOD_DEV_JIT"), ..p
+        strict: bloody.drive_core.env_is_one("BDC_DEV_STRICT"), jit: bloody.drive_core.env_is_one("BDC_DEV_JIT"), ..p
     }
 }
 
 /// Validate the exact ABI that the K2 Link product resolved. Never derive a second
 /// seed plan from names/arguments, or invent Single when evidence is missing.
-fn selected_span(name: str, abi: blood.query.TestCasePlan, source: CaseSource, prop_trials: Option<u64> = .None, prop: Option<blood.PropMeta> = .None) -> SimSpan fails { TestUnavailable } {
+fn selected_span(name: str, abi: bloody.query.TestCasePlan, source: CaseSource, prop_trials: Option<u64> = .None, prop: Option<bloody.PropMeta> = .None) -> SimSpan fails { TestUnavailable } {
     if prop is .Some(pm) {
         let .SeedRing { ring, widths } = abi.kind else { fail TestUnavailable { why: "invalid prop test ABI" } }
         if !abi.has_tape || widths.len() != 0u64 { fail TestUnavailable { why: "invalid prop test ABI" } }
-        if ring != blood.query.TEST_SEED_RING_LEN { fail TestUnavailable { why: "invalid K2 seed ring or case widths" } }
+        if ring != bloody.query.TEST_SEED_RING_LEN { fail TestUnavailable { why: "invalid K2 seed ring or case widths" } }
         match source {
             .Default => {
-                let trials = prop_trials ?? (pm.trials ?? blood.DEFAULT_PROP_TRIALS)
-                if !blood.prop_trials_ok(trials) { fail TestUnavailable { why: "invalid prop trial count" } }
+                let trials = prop_trials ?? (pm.trials ?? bloody.DEFAULT_PROP_TRIALS)
+                if !bloody.prop_trials_ok(trials) { fail TestUnavailable { why: "invalid prop trial count" } }
                 let start = pm.seed ?? prop_default_seed(name)
                 SimSpan { start, count: trials }
             }
@@ -144,7 +144,7 @@ fn selected_span(name: str, abi: blood.query.TestCasePlan, source: CaseSource, p
             if abi.has_tape || !(source is .Default) { fail TestUnavailable { why: "not a seeded test" } }
             return SimSpan { start: 0, count: 1 }
         }
-        if ring != blood.query.TEST_SEED_RING_LEN || (for w in widths { if w == 0 { break true } } else { false }) {
+        if ring != bloody.query.TEST_SEED_RING_LEN || (for w in widths { if w == 0 { break true } } else { false }) {
             fail TestUnavailable { why: "invalid K2 seed ring or case widths" }
         }
         let span = match source {
@@ -164,11 +164,11 @@ fn selected_span(name: str, abi: blood.query.TestCasePlan, source: CaseSource, p
     }
 }
 
-priv fn requires_native(tier: blood.query.TestTier, process: bool, abi: blood.query.TestCasePlan) -> bool {
+priv fn requires_native(tier: bloody.query.TestTier, process: bool, abi: bloody.query.TestCasePlan) -> bool {
     (tier is .HostEffectful && !abi.runs_in_vm()) || (process && !abi.uses_fibers)
 }
 
-fn selected_engine(p: TestPolicy, abi: blood.query.TestCasePlan, tier: blood.query.TestTier, process: bool, span: SimSpan) -> TestEngine fails { TestUnavailable } {
+fn selected_engine(p: TestPolicy, abi: bloody.query.TestCasePlan, tier: bloody.query.TestTier, process: bool, span: SimSpan) -> TestEngine fails { TestUnavailable } {
     if p.trace && (span.count != 1 || p.source is .Search) { fail TestUnavailable { why: "trace requires one case; use --seeds START:1" } }
     let vm = abi.vm_only() || p.trace || p.source is .Search
     let release = p.effective_release()
@@ -198,13 +198,13 @@ fn selected_engine(p: TestPolicy, abi: blood.query.TestCasePlan, tier: blood.que
 
 /// Runtime-only rows and trusted allocator boundaries (e.g. `rt_alloc`'s sanitizer-knob probe)
 /// are not proof of ambient process access. Share the exact walk cohort manifests use.
-fn test_reads_process(link: blood.query.LinkInputs) -> bool {
-    blood.query.link_reads_process(link)
+fn test_reads_process(link: bloody.query.LinkInputs) -> bool {
+    bloody.query.link_reads_process(link)
 }
 
-priv fn resolve_selected_test_parts(name: str, id: blood_core.DefId, target: str, cone: blood.query.TestConeSpec, abi: blood.query.TestCasePlan, process: bool, p: TestPolicy, timeout: TimeoutPolicy, prop: Option<blood.PropMeta> = .None) -> SelectedTest fails { TestUnavailable } {
-    let lin = blood.query.as_lineage(id)
-    let expected = blood.query.TestConeSpec.of(cone.tier, target, lin, cone.cone_obj_digest)
+priv fn resolve_selected_test_parts(name: str, id: bloody_core.DefId, target: str, cone: bloody.query.TestConeSpec, abi: bloody.query.TestCasePlan, process: bool, p: TestPolicy, timeout: TimeoutPolicy, prop: Option<bloody.PropMeta> = .None) -> SelectedTest fails { TestUnavailable } {
+    let lin = bloody.query.as_lineage(id)
+    let expected = bloody.query.TestConeSpec.of(cone.tier, target, lin, cone.cone_obj_digest)
     if cone.purity != expected.purity || cone.target != expected.target || cone.test_def != expected.test_def { fail TestUnavailable { why: "inconsistent test tier or target" } }
     if abi.has_tape && !p.trusted_tape { fail TestUnavailable { why: "std.Tape is not from the trusted standard library" } }
     let span = selected_span(name, abi, p.source, p.prop_trials, prop)?
@@ -216,9 +216,9 @@ priv fn resolve_selected_test_parts(name: str, id: blood_core.DefId, target: str
     SelectedTest { name: name.clone(), target: target.clone(), cone, abi: abi.clone(), limit_ms, engine, span, process, release, guard, sanitizer, prop }
 }
 
-pub fn resolve_selected_test(name: str, id: blood_core.DefId, target: str, link: blood.query.LinkInputs, p: TestPolicy, timeout: TimeoutPolicy, prop: Option<blood.PropMeta> = .None) -> SelectedTest fails { TestUnavailable } {
-    let lin = blood.query.as_lineage(id)
-    if link.request.target != target || link.request.roots != (blood.query.RootSpec.Tests { tests: [lin] }) ||
+pub fn resolve_selected_test(name: str, id: bloody_core.DefId, target: str, link: bloody.query.LinkInputs, p: TestPolicy, timeout: TimeoutPolicy, prop: Option<bloody.PropMeta> = .None) -> SelectedTest fails { TestUnavailable } {
+    let lin = bloody.query.as_lineage(id)
+    if link.request.target != target || link.request.roots != (bloody.query.RootSpec.Tests { tests: [lin] }) ||
         link.cases.len() != 1 || link.cones.len() != 1 || link.cases[0].test_def != lin || link.cones[0].test_def != lin {
         fail TestUnavailable { why: "missing or mismatched selected test link" }
     }
@@ -226,8 +226,8 @@ pub fn resolve_selected_test(name: str, id: blood_core.DefId, target: str, link:
 }
 
 /// Resolve one selected test from a cohort `.TestManifest` row without opening `.LinkInputs`.
-pub fn resolve_selected_test_row(name: str, id: blood_core.DefId, target: str, manifest_target: str, row: blood.query.TestManifestRow, p: TestPolicy, timeout: TimeoutPolicy, prop: Option<blood.PropMeta> = .None) -> SelectedTest fails { TestUnavailable } {
-    if manifest_target != target || row.test_def != blood.query.as_lineage(id) {
+pub fn resolve_selected_test_row(name: str, id: bloody_core.DefId, target: str, manifest_target: str, row: bloody.query.TestManifestRow, p: TestPolicy, timeout: TimeoutPolicy, prop: Option<bloody.PropMeta> = .None) -> SelectedTest fails { TestUnavailable } {
+    if manifest_target != target || row.test_def != bloody.query.as_lineage(id) {
         fail TestUnavailable { why: "missing or mismatched selected test manifest row" }
     }
     resolve_selected_test_parts(name, id, target, row.cone, row.plan, row.process, p, timeout, prop)?
@@ -254,7 +254,7 @@ pub fn native_decline_refusal(p: TestPolicy, why: str) -> Option<str> {
 /// closed product (x64 in memory, arm64 as a signed snapshot); a Binary is the LLVM fallback
 /// built before dispatch only.
 pub enum NativeExec {
-    Image(blood.emit.DevImage, blood.emit.NativeLinkSpec)
+    Image(bloody.emit.DevImage, bloody.emit.NativeLinkSpec)
     Binary(str)
 }
 
@@ -372,48 +372,48 @@ fn observed_failure(mut out: TestObservation, t: SelectedTest, seed: u64, guard:
 
 /// Assemble a child binary from exactly the same closed dispatch as the VM.
 /// Scratch is supplied by the driver and shared only within this execution.
-pub fn selected_test_binary(mut disk: blood.drive_core.Disk, move prog: blood.query.ClosedBundle, t: SelectedTest, emitter: compiler.UnitEmitterId, native: blood.emit.NativeLinkSpec, sources: Map<blood.link.UnitId, compiler.UnitSource>, dir: str, dest: str, mut prof: blood.drive_core.RunProfile, mut phase: blood.drive_core.ProfileSpan) needs { std.os.Libc } fails { blood.drive_core.Fault } {
-    if t.target != blood.drive_core.host_target_triple() || !matches_selected_test(prog, t) || t.abi.vm_only() || t.engine is .Auto | .Vm {
-        fail blood.drive_core.build_fault_word(.Lower, t.name, "invalid selected native dispatch", .Emit)
+pub fn selected_test_binary(mut disk: bloody.drive_core.Disk, move prog: bloody.query.ClosedBundle, t: SelectedTest, emitter: compiler.UnitEmitterId, native: bloody.emit.NativeLinkSpec, sources: Map<bloody.link.UnitId, compiler.UnitSource>, dir: str, dest: str, mut prof: bloody.drive_core.RunProfile, mut phase: bloody.drive_core.ProfileSpan) needs { std.os.Libc } fails { bloody.drive_core.Fault } {
+    if t.target != bloody.drive_core.host_target_triple() || !matches_selected_test(prog, t) || t.abi.vm_only() || t.engine is .Auto | .Vm {
+        fail bloody.drive_core.build_fault_word(.Lower, t.name, "invalid selected native dispatch", .Emit)
     }
-    let parsed_target = try { blood.drive_core.Target.parse_or_host(t.target)? } catch {
-        blood.drive_core.TargetInvalid.Unrecognized { text } => fail blood.drive_core.build_fault_word(.Lower, t.name, blood.drive_core.unrecognized_target_message(text), .Emit)
+    let parsed_target = try { bloody.drive_core.Target.parse_or_host(t.target)? } catch {
+        bloody.drive_core.TargetInvalid.Unrecognized { text } => fail bloody.drive_core.build_fault_word(.Lower, t.name, bloody.drive_core.unrecognized_target_message(text), .Emit)
     }
-    let cc_path = blood.drive_core.cc_program_for_link(parsed_target, .Executable, t.sanitizer)?
-    let purpose: blood.drive_core.EmitPurpose = if t.effective_release() { .Release } else { .Test }
+    let cc_path = bloody.drive_core.cc_program_for_link(parsed_target, .Executable, t.sanitizer)?
+    let purpose: bloody.drive_core.EmitPurpose = if t.effective_release() { .Release } else { .Test }
     let (objects, cc, n_reused, n_compiled, cc_start_ns, cc_ns, pgo) = if t.sanitizer.is_enabled() {
-        let receipts = blood.emit.ObjectReceipts.at(dir)
+        let receipts = bloody.emit.ObjectReceipts.at(dir)
         let (res, scc) = try {
-            blood.emit.emit_with_sources_sanitized(
+            bloody.emit.emit_with_sources_sanitized(
                 move prog, purpose, .Executable, cc_path, dir, receipts, emitter,
-                Option<str>.None, blood.emit.HostCacheAccess.ReadOnly, sources, .Off, true, Map.new(), t.sanitizer,
+                Option<str>.None, bloody.emit.HostCacheAccess.ReadOnly, sources, .Off, true, Map.new(), t.sanitizer,
             )?
         } catch {
-            why => fail blood.emit.emit_fault_to_fault(why, t.name)
+            why => fail bloody.emit.emit_fault_to_fault(why, t.name)
         }
         let reused = res.breakdown.obj_local_hits + res.breakdown.obj_backing_hits + res.breakdown.obj_host_hits
         (res.objects, scc, reused, res.compiled, res.cc_start_ns, res.cc_ns, res.pgo)
     } else {
-        let (objs, pcc, compiled) = try { blood.emit.selected_test_objects(move prog, purpose, emitter, sources, dir, cc_path)? } catch {
-            why => fail blood.emit.emit_fault_to_fault(why, t.name)
+        let (objs, pcc, compiled) = try { bloody.emit.selected_test_objects(move prog, purpose, emitter, sources, dir, cc_path)? } catch {
+            why => fail bloody.emit.emit_fault_to_fault(why, t.name)
         }
         (objs, pcc, compiled.reused, compiled.compiled, compiled.cc_start_ns, compiled.cc_ns, compiled.pgo)
     }
-    let pgo_report = blood.emit.emit_format_pgo_report(pgo)
+    let pgo_report = bloody.emit.emit_format_pgo_report(pgo)
     if pgo_report != "" {
         std.os.eprint(pgo_report) ?? ()
     }
-    blood.drive_core.record_reuse(mut prof, .Emit, n_reused, n_compiled)
+    bloody.drive_core.record_reuse(mut prof, .Emit, n_reused, n_compiled)
     if n_compiled > 0 {
-        let stage: blood.drive_core.ProfileStage = if cc.backend is .LibLlvm { .LibLlvm } else { .Clang }
-        blood.drive_core.record_stage_between(mut prof, stage, cc_start_ns, cc_start_ns + cc_ns)
+        let stage: bloody.drive_core.ProfileStage = if cc.backend is .LibLlvm { .LibLlvm } else { .Clang }
+        bloody.drive_core.record_stage_between(mut prof, stage, cc_start_ns, cc_start_ns + cc_ns)
     }
-    let _ = blood.drive_core.advance_excluding(mut prof, mut phase, .Link, cc_ns)
-    let link = blood.drive_core.LinkPlan { objects, out_path: dest.clone(), purpose, target: parsed_target, kind: .Executable, keep_syms: false }
-    let _ = blood.emit.link_native_test_package(link, native, dir, cc_path, cc, mut disk, t.name)?
+    let _ = bloody.drive_core.advance_excluding(mut prof, mut phase, .Link, cc_ns)
+    let link = bloody.drive_core.LinkPlan { objects, out_path: dest.clone(), purpose, target: parsed_target, kind: .Executable, keep_syms: false }
+    let _ = bloody.emit.link_native_test_package(link, native, dir, cc_path, cc, mut disk, t.name)?
 }
 
-fn observe_child(mut out: TestObservation, t: SelectedTest, seed: u64, result: blood.drive_core.TestOutcome, row: std.sys.Output, output: bool, guard: GuardMode, sanitizer: compiler.Sanitizer) {
+fn observe_child(mut out: TestObservation, t: SelectedTest, seed: u64, result: bloody.drive_core.TestOutcome, row: std.sys.Output, output: bool, guard: GuardMode, sanitizer: compiler.Sanitizer) {
     match result {
         .Pass { stdout, stderr, .. } => { if output { out.stdout.push(stdout); out.stderr.push(stderr) }; return }
         .Refused { .. } => { out.stop = .Gap; out.detail = "native test did not start"; return }
@@ -461,17 +461,17 @@ fn arm64_launch(p: TestPolicy, move path: str, move jit: Option<TestJit>) -> Nat
     NativeLaunch { bin: path, jit, require: p.jit, named: false }
 }
 
-fn selected_native_launch(t: SelectedTest, p: TestPolicy, tier: blood.query.TestTier, move choice: NativeExec) -> std.Result<NativeLaunch, str> needs { std.os.Libc } {
+fn selected_native_launch(t: SelectedTest, p: TestPolicy, tier: bloody.query.TestTier, move choice: NativeExec) -> std.Result<NativeLaunch, str> needs { std.os.Libc } {
     match move choice {
         .Binary(path) => .Ok(NativeLaunch { bin: path, jit: Option<TestJit>.None, require: false, named: false })
         .Image(image, native) => match move image {
             .X64(x) => {
-                if blood.drive_core.env_text("BLOOD_DEV_JIT") == "0" { return .Err("the x64 test image needs the in-process worker") }
+                if bloody.drive_core.env_text("BDC_DEV_JIT") == "0" { return .Err("the x64 test image needs the in-process worker") }
                 .Ok(NativeLaunch { bin: t.name.clone(), jit: Option<TestJit>.Some(TestJit.X64(x)), require: false, named: true })
             }
             .Arm64(a) => {
                 let isolated = tier.cacheable() && !t.process
-                let off = blood.drive_core.env_text("BLOOD_DEV_JIT") == "0"
+                let off = bloody.drive_core.env_text("BDC_DEV_JIT") == "0"
                 let candidate = if isolated && !off { test_jit_image(a.clone(), native) } else { Option<TestJit>.None }
                 let shape: Arm64Case = if isolated { .Isolated } else { .Host }
                 let jit_state: Arm64Jit = if off { .Off } else if candidate is .Some { .Available } else { .Unavailable }
@@ -496,7 +496,7 @@ priv const SIM_NATIVE_RANGE_BATCH: u64 = 1024
 priv const SIM_NATIVE_RANGE_MAX: u64 = 65536
 priv const SIM_NATIVE_RANGE_WAVE_CHUNKS: u64 = 8
 
-priv fn seed_batch_limit_from(tier: blood.query.TestTier, raw: str) -> u64 {
+priv fn seed_batch_limit_from(tier: bloody.query.TestTier, raw: str) -> u64 {
     if !tier.cacheable() { return 1u64 }
     if raw != "" {
         let parsed: Option<u64> = try std.num.parse_u64(raw)
@@ -509,11 +509,11 @@ priv fn seed_batch_limit_from(tier: blood.query.TestTier, raw: str) -> u64 {
     SIM_NATIVE_RANGE_BATCH
 }
 
-priv fn seed_batch_limit(tier: blood.query.TestTier) -> u64 needs { std.os.Libc } {
-    seed_batch_limit_from(tier, blood.drive_core.env_text("BLOOD_SEED_BATCH"))
+priv fn seed_batch_limit(tier: bloody.query.TestTier) -> u64 needs { std.os.Libc } {
+    seed_batch_limit_from(tier, bloody.drive_core.env_text("BDC_SEED_BATCH"))
 }
 
-priv fn range_outcome_detail(o: blood.drive_core.TestOutcome) -> str {
+priv fn range_outcome_detail(o: bloody.drive_core.TestOutcome) -> str {
     match o {
         .Fail { message, exit_code, .. } => if message == "" { "exit $exit_code" } else { message.clone() }
         .Crash { signal, .. } => "signal $signal"
@@ -527,7 +527,7 @@ priv fn build_native_range_cmd(
     dispatch: u32,
     start: u64,
     count: u64,
-    tier: blood.query.TestTier,
+    tier: bloody.query.TestTier,
     limit_ms: u64,
     case_label: str,
     guard: GuardMode,
@@ -558,7 +558,7 @@ priv fn run_native_one_seed(
     abs: str,
     dispatch: u32,
     seed: u64,
-    tier: blood.query.TestTier,
+    tier: bloody.query.TestTier,
     limit_ms: u64,
     guard: GuardMode,
     sanitizer: compiler.Sanitizer,
@@ -590,10 +590,10 @@ priv fn bisect_native_range(
     p: TestPolicy,
     dispatch: u32,
     abs: str,
-    tier: blood.query.TestTier,
+    tier: bloody.query.TestTier,
     start: u64,
     count: u64,
-    initial: blood.drive_core.TestOutcome,
+    initial: bloody.drive_core.TestOutcome,
     cwd: str,
     mut batch_dir: str,
     mut host_env: Option<Vec<str>>,
@@ -667,7 +667,7 @@ priv fn run_native_seed_ranges(
     p: TestPolicy,
     dispatch: u32,
     abs: str,
-    tier: blood.query.TestTier,
+    tier: bloody.query.TestTier,
     batch_limit: u64,
     cwd: str,
     mut batch_dir: str,
@@ -680,7 +680,7 @@ priv fn run_native_seed_ranges(
     let wave: u64 = 0
     while out.ran < t.span.count {
         let remaining = t.span.count - out.ran
-        // Fix both chunk size and logical wave length (independent of worker count) so BLOOD_JOBS
+        // Fix both chunk size and logical wave length (independent of worker count) so BDC_JOBS
         // only controls concurrent dispatch and never shifts timeout backoff or grouping boundaries.
         let wave_chunks = if !tier.cacheable() { 1u64 } else { SIM_NATIVE_RANGE_WAVE_CHUNKS }
         let width = if !tier.cacheable() { 1u64 } else { jobs }
@@ -731,7 +731,7 @@ priv fn run_native_seed_ranges(
 
 /// K2's native test observer. Keep the runner's existing isolated child environment, argv,
 /// timeout, capture, and exit decoder. Seed windows are bounded even for a huge sweep.
-/// `blood.runner.run_tests_batch` is the name the release seed binds as an emit stage root
+/// `bloody.runner.run_tests_batch` is the name the release seed binds as an emit stage root
 /// (`compiler/conduct/stage_cone.bd`), so this is the function that name must denote.
 pub fn run_tests_batch(t: SelectedTest, p: TestPolicy, validated: ValidatedNativeCase, move choice: NativeExec) -> TestObservation needs { std.os.Libc } {
     let out = TestObservation { engine: t.engine, stop: .Complete }
@@ -739,7 +739,7 @@ pub fn run_tests_batch(t: SelectedTest, p: TestPolicy, validated: ValidatedNativ
         return TestObservation { stop: .Gap, detail: "invalid native test plan", ..out }
     }
     let is_binary = choice is .Binary(_)
-    let tier: blood.query.TestTier = if t.process { .HostEffectful } else { t.cone.tier }
+    let tier: bloody.query.TestTier = if t.process { .HostEffectful } else { t.cone.tier }
     let launch = match selected_native_launch(t, p, tier, move choice) {
         .Ok(plan) => plan
         .Err(why) => return TestObservation { stop: .Gap, detail: why, ..out }
@@ -766,7 +766,7 @@ pub fn run_tests_batch(t: SelectedTest, p: TestPolicy, validated: ValidatedNativ
         if batch_dir != "" { std.os.remove_all(batch_dir) ?? () }
     }
     let seed_only = t.abi.kind is .SeedRing { widths, .. } && widths.len() == 0
-    if is_binary && seed_only && !p.output && p.source is .Default | .Seeds && t.span.count >= 4 && blood.drive_core.env_text("BLOOD_DEV_CAPTURE") == "" {
+    if is_binary && seed_only && !p.output && p.source is .Default | .Seeds && t.span.count >= 4 && bloody.drive_core.env_text("BDC_DEV_CAPTURE") == "" {
         let batch_limit = seed_batch_limit(tier)
         if batch_limit > 1 {
             return run_native_seed_ranges(move out, t, p, validated.dispatch, abs, tier, batch_limit, cwd, mut batch_dir, mut host_env)
@@ -819,7 +819,7 @@ pub fn run_tests_batch(t: SelectedTest, p: TestPolicy, validated: ValidatedNativ
 /// Validate `t` against a closed bundle (singleton or multi-test cohort) and return its exact
 /// dispatch slot from `BundleEntry.Tests.cases`. Rejects target mismatch, unsorted or duplicate
 /// lineages, missing units, reordered/mismatched `TestConeSpec`, or mismatched `TestCasePlan`.
-pub fn validate_selected_test_slot(prog: blood.query.ClosedBundle, t: SelectedTest) -> Option<ValidatedNativeCase> {
+pub fn validate_selected_test_slot(prog: bloody.query.ClosedBundle, t: SelectedTest) -> Option<ValidatedNativeCase> {
     if prog.target != t.target { return .None }
     let index = ValidatedCohortIndex.from_bundle(prog) ?? return .None
     ValidatedCohortIndex.lookup_bundle(index, prog, t)
@@ -827,7 +827,7 @@ pub fn validate_selected_test_slot(prog: blood.query.ClosedBundle, t: SelectedTe
 
 /// Validate `t` against a canonical sorted `LinkInputs` (singleton or cohort batch) and return
 /// its exact dispatch slot matching `finish_closed_program`'s `close_sort_lineages` order.
-pub fn validate_selected_test_link(link: blood.query.LinkInputs, t: SelectedTest) -> Option<ValidatedNativeCase> {
+pub fn validate_selected_test_link(link: bloody.query.LinkInputs, t: SelectedTest) -> Option<ValidatedNativeCase> {
     if link.request.target != t.target { return .None }
     let index = ValidatedCohortIndex.from_link(link) ?? return .None
     ValidatedCohortIndex.lookup_link(index, link, t)
@@ -840,18 +840,18 @@ pub fn validate_selected_test_link(link: blood.query.LinkInputs, t: SelectedTest
 /// validation runs in O(1) without rescanning the cohort.
 pub struct ValidatedCohortIndex {
     target: str
-    slot_by_lin: Map<blood.ingest.Lineage, u32>
+    slot_by_lin: Map<bloody.ingest.Lineage, u32>
 }
 
 /// Validate all cohort-wide invariants of `prog` once and return its lineage-to-slot index.
-pub fn ValidatedCohortIndex.from_bundle(prog: blood.query.ClosedBundle) -> Option<ValidatedCohortIndex> {
+pub fn ValidatedCohortIndex.from_bundle(prog: bloody.query.ClosedBundle) -> Option<ValidatedCohortIndex> {
     let .Tests { cases, dispatch_unit } = prog.entry else { return .None }
     if dispatch_unit >= prog.units.len() || cases.len() == 0 || cases.len() - 1u64 > std.u32.MAX.to_u64() { return .None }
     if prog.test_cones.len() != cases.len() || prog.test_case_plans.len() != cases.len() { return .None }
-    let slot_by_lin = Map.with_capacity<blood.ingest.Lineage, u32>(cases.len())
+    let slot_by_lin = Map.with_capacity<bloody.ingest.Lineage, u32>(cases.len())
     for i in 0..cases.len() {
         let c = cases[i]
-        if i > 0 && !blood.query.lineage_before(cases[i - 1].lin, c.lin) { return .None }
+        if i > 0 && !bloody.query.lineage_before(cases[i - 1].lin, c.lin) { return .None }
         if prog.unit_by_id.lookup(c.unit_id) is .None { return .None }
         if prog.test_cones[i].test_def != c.lin || prog.test_case_plans[i].test_def != c.lin { return .None }
         slot_by_lin.insert(c.lin, i.to_u32())
@@ -860,14 +860,14 @@ pub fn ValidatedCohortIndex.from_bundle(prog: blood.query.ClosedBundle) -> Optio
 }
 
 /// Validate all cohort-wide invariants of `link` once and return its lineage-to-slot index.
-pub fn ValidatedCohortIndex.from_link(link: blood.query.LinkInputs) -> Option<ValidatedCohortIndex> {
+pub fn ValidatedCohortIndex.from_link(link: bloody.query.LinkInputs) -> Option<ValidatedCohortIndex> {
     let .Tests { tests } = link.request.roots else { return .None }
     if tests.len() == 0 || tests.len() - 1u64 > std.u32.MAX.to_u64() { return .None }
     if link.cones.len() != tests.len() || link.cases.len() != tests.len() { return .None }
-    let slot_by_lin = Map.with_capacity<blood.ingest.Lineage, u32>(tests.len())
+    let slot_by_lin = Map.with_capacity<bloody.ingest.Lineage, u32>(tests.len())
     for i in 0..tests.len() {
         let lin = tests[i]
-        if i > 0 && !blood.query.lineage_before(tests[i - 1], lin) { return .None }
+        if i > 0 && !bloody.query.lineage_before(tests[i - 1], lin) { return .None }
         if link.cones[i].test_def != lin || link.cases[i].test_def != lin { return .None }
         slot_by_lin.insert(lin, i.to_u32())
     }
@@ -875,7 +875,7 @@ pub fn ValidatedCohortIndex.from_link(link: blood.query.LinkInputs) -> Option<Va
 }
 
 /// Look up and verify `t`'s dispatch slot against a pre-validated `ClosedBundle` in O(1).
-pub fn ValidatedCohortIndex.lookup_bundle(index: ValidatedCohortIndex, prog: blood.query.ClosedBundle, t: SelectedTest) -> Option<ValidatedNativeCase> {
+pub fn ValidatedCohortIndex.lookup_bundle(index: ValidatedCohortIndex, prog: bloody.query.ClosedBundle, t: SelectedTest) -> Option<ValidatedNativeCase> {
     if index.target != t.target || prog.target != t.target { return .None }
     let .Tests { cases, .. } = prog.entry else { return .None }
     if cases.len() != index.slot_by_lin.len() { return .None }
@@ -889,7 +889,7 @@ pub fn ValidatedCohortIndex.lookup_bundle(index: ValidatedCohortIndex, prog: blo
 }
 
 /// Look up and verify `t`'s dispatch slot against a pre-validated `LinkInputs` in O(1).
-pub fn ValidatedCohortIndex.lookup_link(index: ValidatedCohortIndex, link: blood.query.LinkInputs, t: SelectedTest) -> Option<ValidatedNativeCase> {
+pub fn ValidatedCohortIndex.lookup_link(index: ValidatedCohortIndex, link: bloody.query.LinkInputs, t: SelectedTest) -> Option<ValidatedNativeCase> {
     if index.target != t.target || link.request.target != t.target { return .None }
     let .Tests { tests } = link.request.roots else { return .None }
     if tests.len() != index.slot_by_lin.len() { return .None }
@@ -904,28 +904,28 @@ pub fn ValidatedCohortIndex.lookup_link(index: ValidatedCohortIndex, link: blood
 
 /// Check the pin-to-dispatch join again before handing the bundle to a native runner. A missing
 /// cone, reordered plan, duplicate lineage, or substituted executable is a gap.
-pub fn matches_selected_test(prog: blood.query.ClosedBundle, t: SelectedTest) -> bool {
+pub fn matches_selected_test(prog: bloody.query.ClosedBundle, t: SelectedTest) -> bool {
     validate_selected_test_slot(prog, t) is .Some(_)
 }
 
 /// Singleton validation kept for the VM lane and singleton fallback, requiring dispatch slot 0.
-pub fn matches_singleton_test(prog: blood.query.ClosedBundle, t: SelectedTest) -> bool {
+pub fn matches_singleton_test(prog: bloody.query.ClosedBundle, t: SelectedTest) -> bool {
     prog.entry is .Tests { cases, .. } && cases.len() == 1 && validate_selected_test_slot(prog, t) is .Some(v) && v.dispatch == 0u32
 }
 
-fn observe_trace(mut out: TestObservation, m: compiler.BirModule, cap: blood.eval.TraceCapture) {
+fn observe_trace(mut out: TestObservation, m: compiler.BirModule, cap: bloody.eval.TraceCapture) {
     observe_trace_in(mut out, m, cap, Map.new<compiler.SymbolHash, str>())
 }
 
-fn observe_trace_in(mut out: TestObservation, m: compiler.BirModule, cap: blood.eval.TraceCapture, names: Map<compiler.SymbolHash, str>) {
+fn observe_trace_in(mut out: TestObservation, m: compiler.BirModule, cap: bloody.eval.TraceCapture, names: Map<compiler.SymbolHash, str>) {
     out.events = cap.ring.written
-    for ev in blood.eval.trace_history(cap.ring) {
+    for ev in bloody.eval.trace_history(cap.ring) {
         out.history.push(ws.TraceStep { step: ev.step, kind: ev.kind, symbol: sim_fn_name_in(m, ev.func, names) })
     }
     let fn_count = cap.frames.len()
-    let over = if fn_count > blood.eval.MAX_FAIL_FRAMES { fn_count - blood.eval.MAX_FAIL_FRAMES } else { 0u64 }
+    let over = if fn_count > bloody.eval.MAX_FAIL_FRAMES { fn_count - bloody.eval.MAX_FAIL_FRAMES } else { 0u64 }
     let truncated = cap.frames_omitted > 0 || over > 0
-    let keep = if truncated && fn_count >= blood.eval.MAX_FAIL_FRAMES { blood.eval.MAX_FAIL_FRAMES - 1 } else { fn_count }
+    let keep = if truncated && fn_count >= bloody.eval.MAX_FAIL_FRAMES { bloody.eval.MAX_FAIL_FRAMES - 1 } else { fn_count }
     for i in 0..keep {
         let frame = cap.frames[i]
         let locals = [ws.LocalVal { name: s.name.clone(), value: s.value.clone() } for s in frame.slots if s.value != "()"]
@@ -942,7 +942,7 @@ fn observe_trace_in(mut out: TestObservation, m: compiler.BirModule, cap: blood.
 /// but retains the unbounded proposal. Before printing a strict token, confirm the
 /// *consumed* prefix against the exact failure and materialize each such zero. Never
 /// advertise a token on drift, or hide a failure just because it cannot be replayed.
-fn confirm_guided(mut out: TestObservation, t: SelectedTest, m: compiler.BirModule, mut ix: blood.eval.TestIndex, budget: blood.eval.Budget, verdict: blood.eval.TestVerdict, mut draws: Vec<u64>) -> bool {
+fn confirm_guided(mut out: TestObservation, t: SelectedTest, m: compiler.BirModule, mut ix: bloody.eval.TestIndex, budget: bloody.eval.Budget, verdict: bloody.eval.TestVerdict, mut draws: Vec<u64>) -> bool {
     let .SeedRing { widths, .. } = t.abi.kind else { return false }
     let is_prop = t.prop is .Some
     let seed = t.span.start
@@ -954,9 +954,9 @@ fn confirm_guided(mut out: TestObservation, t: SelectedTest, m: compiler.BirModu
     // explanatory work even when a guest requests a very long witness.
     while out.confirmations < 64 {
         let .Ok((args, tape)) = sim_case_words_of(seed, widths.view_of(), .Witness { draws: draws.clone() }, true) else { return false }
-        let cap = blood.eval.TraceCapture { tape }
+        let cap = bloody.eval.TraceCapture { tape }
         out.confirmations += 1
-        let run = blood.eval.eval_test_case_sim_timed(m, mut ix, 0, args, seed, budget, vm_target_os(t.target), mut cap, t.limit_ms)
+        let run = bloody.eval.eval_test_case_sim_timed(m, mut ix, 0, args, seed, budget, vm_target_os(t.target), mut cap, t.limit_ms)
         let .Finished { verdict: replay } = run else { return false }
         let .Some(used) = cap.tape else { return false }
         if used.bad is .Some(bad) {
@@ -974,9 +974,9 @@ fn confirm_guided(mut out: TestObservation, t: SelectedTest, m: compiler.BirModu
 }
 
 /// Fail-tag marker emitted by `std.test.fail_tagged(tag, label)` in `std/asserts.bd` as raw bytes; native and JSON escaping produce the hex and esc forms.
-pub const FAIL_TAG_MARKER_RAW: str = "\x1eBLOOD_FAIL_TAG_V1\x1f"
-pub const FAIL_TAG_MARKER_HEX: str = "\\x1eBLOOD_FAIL_TAG_V1\\x1f"
-pub const FAIL_TAG_MARKER_ESC: str = "\\u001eBLOOD_FAIL_TAG_V1\\u001f"
+pub const FAIL_TAG_MARKER_RAW: str = "\x1eBDC_FAIL_TAG_V1\x1f"
+pub const FAIL_TAG_MARKER_HEX: str = "\\x1eBDC_FAIL_TAG_V1\\x1f"
+pub const FAIL_TAG_MARKER_ESC: str = "\\u001eBDC_FAIL_TAG_V1\\u001f"
 priv const FAIL_TAG_SEP_RAW: str = "\x1f"
 priv const FAIL_TAG_SEP_HEX: str = "\\x1f"
 priv const FAIL_TAG_SEP_ESC: str = "\\u001f"
@@ -1052,7 +1052,7 @@ pub fn extract_fail_tag(detail: str) -> Option<u64> {
 /// The cursor proposes; the test itself decides. Even the first replay must
 /// consume the exact tape. A smaller failure at a *different* assert is not a
 /// witness for this one. A returned error has no such site, so keep its original.
-fn shrink_failure(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut ix: blood.eval.TestIndex, budget: blood.eval.Budget, draws: Vec<u64>, kind: compiler.BirTrapKind, at: Option<(u32, Option<u32>)>, detail: str, move spans: Vec<std.tape.Span>) {
+fn shrink_failure(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut ix: bloody.eval.TestIndex, budget: bloody.eval.Budget, draws: Vec<u64>, kind: compiler.BirTrapKind, at: Option<(u32, Option<u32>)>, detail: str, move spans: Vec<std.tape.Span>) {
     let limit = if t.prop is .Some { p.prop_shrink_probes ?? p.shrink_probes } else { p.shrink_probes }
     if p.source is .Replay || p.trace || draws.len() == 0 || limit == 0 { return }
     let seed = out.seed ?? return
@@ -1070,8 +1070,8 @@ fn shrink_failure(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: c
         out.probes += 1
         let words = sim_case_words_of(seed, widths.view_of(), .Witness { draws: candidate.draws.clone() }, t.abi.has_tape)
         if words is .Ok((args, tape)) {
-            let cap = blood.eval.TraceCapture { tape }
-            let run = blood.eval.eval_test_case_sim_timed(m, mut ix, 0, args, seed, budget, target_os, mut cap, t.limit_ms)
+            let cap = bloody.eval.TraceCapture { tape }
+            let run = bloody.eval.eval_test_case_sim_timed(m, mut ix, 0, args, seed, budget, target_os, mut cap, t.limit_ms)
             if run is .Finished { verdict: .Fail { kind: next, func, site, detail: next_detail, .. } } && compiler.trap_code(kind) == compiler.trap_code(next) && sim_drift(cap.tape) is .None {
                 if func == f && site == .Some(s) && extract_fail_tag(next_detail) == want_tag {
                     let used = cap.tape ?? candidate
@@ -1092,7 +1092,7 @@ fn shrink_failure(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: c
     }
 }
 
-fn observe_failure(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut ix: blood.eval.TestIndex, budget: blood.eval.Budget, end: SimEnd, at: Option<(u32, Option<u32>)>, move spans: Vec<std.tape.Span> = []) {
+fn observe_failure(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut ix: bloody.eval.TestIndex, budget: bloody.eval.Budget, end: SimEnd, at: Option<(u32, Option<u32>)>, move spans: Vec<std.tape.Span> = []) {
     let run = SimRun { ran: out.ran, steps: out.steps, end: end.clone() }
     let a = sim_answer_on("vm", t.name, run)
     out.detail = a.detail
@@ -1120,12 +1120,12 @@ fn observe_failure(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: 
 struct GuidedCases {
     corpus: Vec<Vec<u64>> = []
     sweep: Vec<u64> = []
-    cov: blood.eval.EdgeCoverage = blood.eval.EdgeCoverage {}
+    cov: bloody.eval.EdgeCoverage = bloody.eval.EdgeCoverage {}
     started: u64 = 0
 }
 
 fn guided_start(t: SelectedTest, m: compiler.BirModule) -> GuidedCases {
-    let g = GuidedCases { cov: blood.eval.EdgeCoverage.watch(move blood.eval.coverage_milestone_sites(m)), started: std.rt.monotonic_ns() }
+    let g = GuidedCases { cov: bloody.eval.EdgeCoverage.watch(move bloody.eval.coverage_milestone_sites(m)), started: std.rt.monotonic_ns() }
     if t.abi.kind is .SeedRing { widths, .. } && widths.len() > 0 {
         g.corpus.push(Vec.filled(widths.len(), 0u64))
         for i in 0..FUZZ_GUIDED_SEED_CORPUS {
@@ -1157,7 +1157,7 @@ fn guided_words(mut g: GuidedCases, t: SelectedTest, i: u64) -> std.Result<(Vec<
     sim_case_words_of(t.span.start, widths.view_of(), .Guided { draws: cand.draws }, t.abi.has_tape)
 }
 
-fn guided_record(mut g: GuidedCases, mut out: TestObservation, cap: blood.eval.TraceCapture, words: Vec<u64>) {
+fn guided_record(mut g: GuidedCases, mut out: TestObservation, cap: bloody.eval.TraceCapture, words: Vec<u64>) {
     g.cov.finish_run()
     if g.corpus.len() == 0 || (g.cov.interesting() && g.corpus.len() < FUZZ_CORPUS_MAX) {
         g.corpus.push(fuzz_used_draws(cap.tape, words.view_of()))
@@ -1217,7 +1217,7 @@ fn vm_step_budget(t: SelectedTest, p: TestPolicy, cone_units: u64) -> u64 {
 
 /// One deadline per case, one exact input generator shared with the native lane.
 /// The ring observes this dispatch, not a second explanatory execution.
-fn observe_vm_cases_raw(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut ix: blood.eval.TestIndex, budget: blood.eval.Budget) -> Option<blood.eval.TraceCapture> {
+fn observe_vm_cases_raw(mut out: TestObservation, t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut ix: bloody.eval.TestIndex, budget: bloody.eval.Budget) -> Option<bloody.eval.TraceCapture> {
     let target_os = vm_target_os(t.target)
     // Auto hands a slow pure case to the native lane. Bound each case's interpreter wall clock
     // well below the native limit, and report expiry as a gap: a cutover is not a verdict.
@@ -1229,7 +1229,7 @@ fn observe_vm_cases_raw(mut out: TestObservation, t: SelectedTest, p: TestPolicy
     let target_accepted = t.span.count
     let max_attempts = if p.trace && target_accepted > 0u64 { 1u64 } else if prop_default && target_accepted > 0u64 { prop_attempt_limit(target_accepted) } else { t.span.count }
     let g = if searching { guided_start(t, m) } else { GuidedCases {} }
-    let kept: Option<blood.eval.TraceCapture> = .None
+    let kept: Option<bloody.eval.TraceCapture> = .None
     let rejected: u64 = 0u64
     let accepted: u64 = 0u64
     for i in 0u64..max_attempts {
@@ -1244,10 +1244,10 @@ fn observe_vm_cases_raw(mut out: TestObservation, t: SelectedTest, p: TestPolicy
             .Ok(pair) => pair
             .Err(why) => { out.stop = .Drift; out.detail = why; out.seed = .Some(seed); return kept }
         }
-        let cap = blood.eval.TraceCapture { tape, ring: blood.eval.TraceRing { on: p.trace }, keep_frames: true }
-        let schedule = if t.abi.kind is .Single { blood.eval.FIBER_SEED } else { seed }
+        let cap = bloody.eval.TraceCapture { tape, ring: bloody.eval.TraceRing { on: p.trace }, keep_frames: true }
+        let schedule = if t.abi.kind is .Single { bloody.eval.FIBER_SEED } else { seed }
         if searching { g.cov.begin_run() }
-        let timed = blood.eval.eval_selected_case(m, mut ix, words, schedule, budget, target_os, mut cap, mut g.cov, case_ms)
+        let timed = bloody.eval.eval_selected_case(m, mut ix, words, schedule, budget, target_os, mut cap, mut g.cov, case_ms)
         let .Finished { verdict } = timed else {
             out.ran += 1
             if cutover {
@@ -1304,7 +1304,7 @@ fn observe_vm_cases_raw(mut out: TestObservation, t: SelectedTest, p: TestPolicy
         let exact = !confirm || confirm_guided(mut out, t, m, mut ix, budget, verdict, mut draws)
         let end = fuzz_end_of(verdict, seed, move draws)
         let has_frames = cap.frames.len() > 0
-        let attach: Option<blood.eval.TraceCapture> = if p.trace || has_frames { .Some(cap) } else { .None }
+        let attach: Option<bloody.eval.TraceCapture> = if p.trace || has_frames { .Some(cap) } else { .None }
         if !exact && end is .Failed | .Errored {
             out.stop = .Failed; out.stop_note = TestStopNote.UnconfirmedGuided; out.seed = .Some(seed)
             out.detail = "guided case failed; strict tape could not be confirmed"
@@ -1332,7 +1332,7 @@ fn observe_vm_cases_raw(mut out: TestObservation, t: SelectedTest, p: TestPolicy
     kept
 }
 
-fn observe_vm_cases(t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut ix: blood.eval.TestIndex, budget: blood.eval.Budget) -> TestObservation {
+fn observe_vm_cases(t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut ix: bloody.eval.TestIndex, budget: bloody.eval.Budget) -> TestObservation {
     let out = TestObservation { engine: .Vm, stop: .Complete }
     let captured = observe_vm_cases_raw(mut out, t, p, m, mut ix, budget)
     if captured is .Some(cap) { observe_trace(mut out, m, cap) }
@@ -1340,21 +1340,21 @@ fn observe_vm_cases(t: SelectedTest, p: TestPolicy, m: compiler.BirModule, mut i
 }
 
 /// `vm_routes` under the name K2's test plan calls it by.
-pub fn observe_selected_vm(prog: blood.query.ClosedBundle, t: SelectedTest, p: TestPolicy) -> TestObservation {
+pub fn observe_selected_vm(prog: bloody.query.ClosedBundle, t: SelectedTest, p: TestPolicy) -> TestObservation {
     vm_routes(prog, t, p)
 }
 
 /// K2's VM test observer: runs one selected test's cases on the BIR VM over `prog`, or answers a
-/// gap. `blood.runner.vm_routes` is the name the release seed binds as the body stage root
+/// gap. `bloody.runner.vm_routes` is the name the release seed binds as the body stage root
 /// (`compiler/conduct/stage_cone.bd`), so this is the function that name must denote.
-pub fn vm_routes(prog: blood.query.ClosedBundle, t: SelectedTest, p: TestPolicy) -> TestObservation {
+pub fn vm_routes(prog: bloody.query.ClosedBundle, t: SelectedTest, p: TestPolicy) -> TestObservation {
     let gap = TestObservation { engine: .Vm, stop: .Gap }
     if !matches_singleton_test(prog, t) || requires_native(t.cone.tier, t.process, t.abi) || !(t.engine is .Vm) || t.span.count == 0 {
         return TestObservation { detail: "invalid VM test plan", ..gap }
     }
     if prog.const_trap is .Trapped { return TestObservation { detail: "constant trap requires native dispatch", ..gap } }
-    let vt = try { vm_test_module(prog)? } catch { blood.eval.Gap { what } => return TestObservation { detail: what, ..gap } }
-    let ix = blood.eval.test_index_gapped(vt.module, vt.gaps)
+    let vt = try { vm_test_module(prog)? } catch { bloody.eval.Gap { what } => return TestObservation { detail: what, ..gap } }
+    let ix = bloody.eval.test_index_gapped(vt.module, vt.gaps)
     let entries = vm_test_entries_in(ix, closed_test_symbols(prog))
     let entry = (if entries.len() == 1 { entries[0] } else { Option<u32>.None }) ?? return TestObservation { detail: "VM entry not found", ..gap }
     if vt.gaps.len() > 0 && !t.abi.uses_fibers && vm_gap_tainted(prog, vt) != [false] {
@@ -1366,7 +1366,7 @@ pub fn vm_routes(prog: blood.query.ClosedBundle, t: SelectedTest, p: TestPolicy)
     }
     let max_steps = vm_step_budget(t, p, prog.units.len())
     let out = TestObservation { engine: .Vm, stop: .Complete }
-    let captured = observe_vm_cases_raw(mut out, t, p, vt.module, mut ix, blood.eval.Budget { max_steps, max_allocs: VM_TEST_ALLOCS })
+    let captured = observe_vm_cases_raw(mut out, t, p, vt.module, mut ix, bloody.eval.Budget { max_steps, max_allocs: VM_TEST_ALLOCS })
     if captured is .Some(cap) { observe_trace_in(mut out, vt.module, cap, sim_bundle_fn_names(prog)) }
     out
 }

@@ -163,7 +163,7 @@ bdc test pkg/proto/
 Vectors include the Protobuf encoding guide's `uint64 150` (`08 96 01`), `"testing"`,
 packed `[3, 270, 86942]` (`22 06 03 8e 02 9e a7 05`), signed/zigzag bounds, fixed little-endian
 and IEEE-754 floats, plus malformed keys, varints, lengths, UTF-8, packed payloads, groups,
-unknown fields and limit boundaries. Run with `BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 bdc test --engine native pkg/proto/`
+unknown fields and limit boundaries. Run with `BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1 bdc test --engine native pkg/proto/`
 to check native memory paths.
 
 ## Not here

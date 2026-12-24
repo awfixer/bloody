@@ -1,13 +1,13 @@
-namespace blood.query;
+namespace bloody.query;
 
 /// Default combined resident budget for `cache.blocks` and `cache.objects` (256 MiB).
-/// Configured via `BLOOD_QUERY_CACHE_MB` (`0`, `off`, or `none` disables eviction).
+/// Configured via `BDC_QUERY_CACHE_MB` (`0`, `off`, or `none` disables eviction).
 pub const DEFAULT_QUERY_CACHE_BYTES: u64 = 268_435_456
 
 priv const QUERY_CACHE_MIB: u64 = 1_048_576
 priv const LRU_NONE: u64 = 18446744073709551615u64
 
-/// Parses `BLOOD_QUERY_CACHE_MB` into a byte cap (`0` disables eviction).
+/// Parses `BDC_QUERY_CACHE_MB` into a byte cap (`0` disables eviction).
 /// Unset, empty, malformed, or overflowing values fall back to `DEFAULT_QUERY_CACHE_BYTES`.
 pub fn parse_query_cache_cap_mb(raw: str) -> u64 {
     let trimmed = std.text.lower(raw.trim())
@@ -242,12 +242,12 @@ priv fn cache_blocks_retain_le(mut cache: Cache, keep: u64) {
     cache.blocks_bytes = cache.blocks_lru.bytes
 }
 
-priv fn cache_object_size(out: blood_core.Output) -> u64 {
+priv fn cache_object_size(out: bloody_core.Output) -> u64 {
     let n = answer_len(out.answer)
     if n == 0 { 1u64 } else { n }
 }
 
-priv fn cache_object_get(mut cache: Cache, key: blood_core.OutputKey) -> Option<blood_core.Output> {
+priv fn cache_object_get(mut cache: Cache, key: bloody_core.OutputKey) -> Option<bloody_core.Output> {
     if cache.objects.get_cloned(key) is .Some(out) {
         if cache.objects_lru.index.get_cloned(key) is .Some(slot) {
             let tick = cache_next_tick(mut cache)
@@ -258,7 +258,7 @@ priv fn cache_object_get(mut cache: Cache, key: blood_core.OutputKey) -> Option<
     .None
 }
 
-priv fn cache_object_insert(mut cache: Cache, key: blood_core.OutputKey, move out: blood_core.Output) {
+priv fn cache_object_insert(mut cache: Cache, key: bloody_core.OutputKey, move out: bloody_core.Output) {
     let size = cache_object_size(out)
     cache.objects.insert(key, move out)
     let tick = cache_next_tick(mut cache)
@@ -267,7 +267,7 @@ priv fn cache_object_insert(mut cache: Cache, key: blood_core.OutputKey, move ou
     cache_evict(mut cache)
 }
 
-priv fn cache_object_remove(mut cache: Cache, key: blood_core.OutputKey) {
+priv fn cache_object_remove(mut cache: Cache, key: bloody_core.OutputKey) {
     let _ = cache.objects.remove(key)
     cache.objects_lru.remove(key)
     cache.objects_bytes = cache.objects_lru.bytes
@@ -281,10 +281,10 @@ pub struct BlobRef {
     block: u32 = 0
     start: u32 = 0
     len: u32 = 0
-    digest: blood_core.ContentDigest
+    digest: bloody_core.ContentDigest
 }
 
-priv fn answer_len(answer: blood_core.Answer) -> u64 {
+priv fn answer_len(answer: bloody_core.Answer) -> u64 {
     match answer {
         .Ready(bytes) | .Passed(bytes) | .Failed(bytes) | .Rejected(bytes) | .Blocked(bytes) => bytes.len()
     }
@@ -317,7 +317,7 @@ priv fn blob_ensure_verified(mut cache: Cache, addr: BlobRef) -> u64 needs { std
     // disk lives in an authenticated leaf page. Keep the per-slice check only when a block
     // was placed in `cache.blocks` without passing through verified block loading.
     if !cache.verified_blocks.contains(addr.block) &&
-        blood_core.facet_digest(block[start..start + len]) != addr.digest {
+        bloody_core.facet_digest(block[start..start + len]) != addr.digest {
         fail CacheFault.Damaged
     }
     at
@@ -337,18 +337,18 @@ priv fn blob_bytes(mut cache: Cache, addr: BlobRef, mut out: Vec<u8>) needs { st
 priv const INLINE_EMPTY_DIAG_BLOCK: u32 = std.u32.MAX
 
 /// Packed bytes of `Output { facet: .Diagnostics, answer: .Ready([0u8]) }`
-/// (facet 15, answer 0, len 1, byte 0 — `blood_core.packed(Vec<T> [])`).
+/// (facet 15, answer 0, len 1, byte 0 — `bloody_core.packed(Vec<T> [])`).
 priv const EMPTY_DIAG_VEC_BYTES: [u8; 4] = [15u8, 0u8, 1u8, 0u8]
 
-priv fn empty_diag_vec_digest() -> blood_core.ContentDigest {
-    blood_core.facet_digest(EMPTY_DIAG_VEC_BYTES)
+priv fn empty_diag_vec_digest() -> bloody_core.ContentDigest {
+    bloody_core.facet_digest(EMPTY_DIAG_VEC_BYTES)
 }
 
 priv fn empty_diag_vec_ref() -> BlobRef {
     BlobRef { block: INLINE_EMPTY_DIAG_BLOCK, start: 0, len: 0, digest: empty_diag_vec_digest() }
 }
 
-priv fn cached_is_inline_empty_diag(cf: CachedFacet, empty_diag: blood_core.ContentDigest) -> bool {
+priv fn cached_is_inline_empty_diag(cf: CachedFacet, empty_diag: bloody_core.ContentDigest) -> bool {
     cf.blob.block == INLINE_EMPTY_DIAG_BLOCK &&
         cf.facet is .Diagnostics &&
         cf.blob.start == 0 &&
@@ -369,7 +369,7 @@ priv fn query_reader_within(bytes: [u8], max_bytes: u64) -> bind.Reader fails { 
 /// Fixed-width 32-byte little-endian encoding for `ContentDigest` inside query pack files
 /// (format 13+ / intern format 5+), avoiding the ~38-byte LEB128 varint tax on random hashes.
 @inline
-priv fn pack_raw_digest(h: blood_core.ContentDigest, mut out: buf<u8>) {
+priv fn pack_raw_digest(h: bloody_core.ContentDigest, mut out: buf<u8>) {
     bind.put_le(mut out, h.a, 8)
     bind.put_le(mut out, h.b, 8)
     bind.put_le(mut out, h.c, 8)
@@ -378,14 +378,14 @@ priv fn pack_raw_digest(h: blood_core.ContentDigest, mut out: buf<u8>) {
 
 @inline
 @overflow(wrap)
-priv fn unpack_raw_digest(bytes: [u8], mut r: bind.Reader) -> blood_core.ContentDigest fails { std.Malformed } {
+priv fn unpack_raw_digest(bytes: [u8], mut r: bind.Reader) -> bloody_core.ContentDigest fails { std.Malformed } {
     let start = r.at
     if start > bytes.len || bytes.len - start < 32 {
         r.at = bytes.len
         fail std.Malformed { at: bytes.len }
     }
     r.at = start + 32
-    blood_core.ContentDigest {
+    bloody_core.ContentDigest {
         a: std.bytes.load_u64_le(bytes, start)
         b: std.bytes.load_u64_le(bytes, start + 8)
         c: std.bytes.load_u64_le(bytes, start + 16)
@@ -395,41 +395,41 @@ priv fn unpack_raw_digest(bytes: [u8], mut r: bind.Reader) -> blood_core.Content
 
 /// Fixed-width 16-byte little-endian encoding for `DefId` inside query pack files.
 @inline
-priv fn pack_raw_defid(id: blood_core.DefId, mut out: buf<u8>) {
+priv fn pack_raw_defid(id: bloody_core.DefId, mut out: buf<u8>) {
     bind.put_le(mut out, id.hi, 8)
     bind.put_le(mut out, id.lo, 8)
 }
 
 @inline
 @overflow(wrap)
-priv fn unpack_raw_defid(bytes: [u8], mut r: bind.Reader) -> blood_core.DefId fails { std.Malformed } {
+priv fn unpack_raw_defid(bytes: [u8], mut r: bind.Reader) -> bloody_core.DefId fails { std.Malformed } {
     let start = r.at
     if start > bytes.len || bytes.len - start < 16 {
         r.at = bytes.len
         fail std.Malformed { at: bytes.len }
     }
     r.at = start + 16
-    blood_core.DefId {
+    bloody_core.DefId {
         hi: std.bytes.load_u64_le(bytes, start)
         lo: std.bytes.load_u64_le(bytes, start + 8)
     }
 }
 
-priv fn pack_raw_opt_digest(opt: Option<blood_core.ContentDigest>, mut out: buf<u8>) {
+priv fn pack_raw_opt_digest(opt: Option<bloody_core.ContentDigest>, mut out: buf<u8>) {
     match opt {
         .None => out.push(0u8)
         .Some(h) => { out.push(1u8); pack_raw_digest(h, mut out) }
     }
 }
 
-priv fn unpack_raw_opt_digest(bytes: [u8], mut r: bind.Reader) -> Option<blood_core.ContentDigest> fails { std.Malformed } {
+priv fn unpack_raw_opt_digest(bytes: [u8], mut r: bind.Reader) -> Option<bloody_core.ContentDigest> fails { std.Malformed } {
     let tag = bind.byte(bytes, mut r)?
     if tag == 0u8 { .None }
     else if tag == 1u8 { .Some(unpack_raw_digest(bytes, mut r)?) }
     else { fail std.Malformed { at: r.at - 1 } }
 }
 
-priv fn pack_raw_subject(s: blood_core.Subject, mut out: buf<u8>) {
+priv fn pack_raw_subject(s: bloody_core.Subject, mut out: buf<u8>) {
     match s {
         .Member(id) => { out.push(0u8); pack_raw_defid(id, mut out) }
         .Bucket(h) => { out.push(1u8); pack_raw_digest(h, mut out) }
@@ -439,7 +439,7 @@ priv fn pack_raw_subject(s: blood_core.Subject, mut out: buf<u8>) {
     }
 }
 
-priv fn unpack_raw_subject(bytes: [u8], mut r: bind.Reader) -> blood_core.Subject fails { std.Malformed } {
+priv fn unpack_raw_subject(bytes: [u8], mut r: bind.Reader) -> bloody_core.Subject fails { std.Malformed } {
     let tag = bind.byte(bytes, mut r)?
     if tag == 0u8 { .Member(unpack_raw_defid(bytes, mut r)?) }
     else if tag == 1u8 { .Bucket(unpack_raw_digest(bytes, mut r)?) }
@@ -449,59 +449,59 @@ priv fn unpack_raw_subject(bytes: [u8], mut r: bind.Reader) -> blood_core.Subjec
     else { fail std.Malformed { at: r.at - 1 } }
 }
 
-priv fn pack_raw_input_key(k: blood_core.InputKey, mut out: buf<u8>) {
+priv fn pack_raw_input_key(k: bloody_core.InputKey, mut out: buf<u8>) {
     pack_raw_subject(k.subject, mut out)
     bind.Pack.pack(k.kind, mut out)
     pack_raw_opt_digest(k.argument, mut out)
 }
 
-priv fn unpack_raw_input_key(bytes: [u8], mut r: bind.Reader) -> blood_core.InputKey fails { std.Malformed } {
+priv fn unpack_raw_input_key(bytes: [u8], mut r: bind.Reader) -> bloody_core.InputKey fails { std.Malformed } {
     let subject = unpack_raw_subject(bytes, mut r)?
-    let kind: blood_core.InputKind = bind.Pack.unpack(bytes, mut r)?
+    let kind: bloody_core.InputKind = bind.Pack.unpack(bytes, mut r)?
     let argument = unpack_raw_opt_digest(bytes, mut r)?
-    blood_core.InputKey { subject, kind, argument }
+    bloody_core.InputKey { subject, kind, argument }
 }
 
-priv fn pack_raw_presence(p: blood_core.Presence, mut out: buf<u8>) {
+priv fn pack_raw_presence(p: bloody_core.Presence, mut out: buf<u8>) {
     match p {
         .Absent => out.push(0u8)
         .Present(h) => { out.push(1u8); pack_raw_digest(h, mut out) }
     }
 }
 
-priv fn unpack_raw_presence(bytes: [u8], mut r: bind.Reader) -> blood_core.Presence fails { std.Malformed } {
+priv fn unpack_raw_presence(bytes: [u8], mut r: bind.Reader) -> bloody_core.Presence fails { std.Malformed } {
     let tag = bind.byte(bytes, mut r)?
     if tag == 0u8 { .Absent }
     else if tag == 1u8 { .Present(unpack_raw_digest(bytes, mut r)?) }
     else { fail std.Malformed { at: r.at - 1 } }
 }
 
-priv fn pack_raw_domain(d: blood_core.DomainDigest, mut out: buf<u8>) {
+priv fn pack_raw_domain(d: bloody_core.DomainDigest, mut out: buf<u8>) {
     pack_raw_digest(d.space.toolchain, mut out)
     bind.Pack.pack(d.space.format, mut out)
     pack_raw_digest(d.policy, mut out)
 }
 
-priv fn unpack_raw_domain(bytes: [u8], mut r: bind.Reader) -> blood_core.DomainDigest fails { std.Malformed } {
+priv fn unpack_raw_domain(bytes: [u8], mut r: bind.Reader) -> bloody_core.DomainDigest fails { std.Malformed } {
     let toolchain = unpack_raw_digest(bytes, mut r)?
     let format: u32 = bind.Pack.unpack(bytes, mut r)?
     let policy = unpack_raw_digest(bytes, mut r)?
-    blood_core.DomainDigest { space: blood_core.CacheSpace { toolchain, format }, policy }
+    bloody_core.DomainDigest { space: bloody_core.CacheSpace { toolchain, format }, policy }
 }
 
-priv fn pack_raw_probe(p: blood_core.Probe, mut out: buf<u8>) {
+priv fn pack_raw_probe(p: bloody_core.Probe, mut out: buf<u8>) {
     pack_raw_domain(p.domain, mut out)
     pack_raw_subject(p.product.subject, mut out)
     bind.Pack.pack(p.product.phase, mut out)
     pack_raw_opt_digest(p.product.specialization, mut out)
 }
 
-priv fn unpack_raw_probe(bytes: [u8], mut r: bind.Reader) -> blood_core.Probe fails { std.Malformed } {
+priv fn unpack_raw_probe(bytes: [u8], mut r: bind.Reader) -> bloody_core.Probe fails { std.Malformed } {
     let domain = unpack_raw_domain(bytes, mut r)?
     let subject = unpack_raw_subject(bytes, mut r)?
-    let phase: blood_core.Phase = bind.Pack.unpack(bytes, mut r)?
+    let phase: bloody_core.Phase = bind.Pack.unpack(bytes, mut r)?
     let specialization = unpack_raw_opt_digest(bytes, mut r)?
-    blood_core.Probe { domain, product: blood_core.Product { subject, phase, specialization } }
+    bloody_core.Probe { domain, product: bloody_core.Product { subject, phase, specialization } }
 }
 
 priv fn pack_raw_blob_ref(b: BlobRef, mut out: buf<u8>) {
@@ -519,11 +519,11 @@ priv fn unpack_raw_blob_ref(bytes: [u8], mut r: bind.Reader) -> BlobRef fails { 
     BlobRef { block, start, len, digest }
 }
 
-priv fn read_blob_in(mut cache: Cache, key: blood_core.OutputKey, addr: BlobRef, cache_object: bool) -> blood_core.Output needs { std.sys.Fs } fails { CacheFault } {
+priv fn read_blob_in(mut cache: Cache, key: bloody_core.OutputKey, addr: BlobRef, cache_object: bool) -> bloody_core.Output needs { std.sys.Fs } fails { CacheFault } {
     if cache.mode is .Cold { fail CacheFault.Missing }
     if addr.block == INLINE_EMPTY_DIAG_BLOCK {
         if is_inline_empty_diag(CachedFacet { facet: key.facet, blob: addr }) {
-            return blood_core.Output { facet: .Diagnostics, answer: .Ready([0u8]) }
+            return bloody_core.Output { facet: .Diagnostics, answer: .Ready([0u8]) }
         }
         fail CacheFault.Damaged
     }
@@ -533,7 +533,7 @@ priv fn read_blob_in(mut cache: Cache, key: blood_core.OutputKey, addr: BlobRef,
         let block = cache.blocks.values_view()[at].view_of()
         let start = addr.start.to_u64()
         let len = addr.len.to_u64()
-        blood_core.unpacked_within<blood_core.Output>(block[start..start + len], QUERY_UNPACK_LIMIT) ?? fail CacheFault.Damaged
+        bloody_core.unpacked_within<bloody_core.Output>(block[start..start + len], QUERY_UNPACK_LIMIT) ?? fail CacheFault.Damaged
     }
     if out.facet != key.facet { fail CacheFault.Damaged }
     cache.stats.work.blobs_read += 1
@@ -545,18 +545,18 @@ priv fn read_blob_in(mut cache: Cache, key: blood_core.OutputKey, addr: BlobRef,
 /// `WaveRecorder.finish` reject duplicate facets in one memo; keeping `cache.objects` `.Ready`-only
 /// prevents non-`.Ready` answers from entering or shadowing on direct `read_blob` / `stage_blob`
 /// calls.
-pub fn read_blob(mut cache: Cache, key: blood_core.OutputKey, addr: BlobRef) -> blood_core.Output needs { std.sys.Fs } fails { CacheFault } {
+pub fn read_blob(mut cache: Cache, key: bloody_core.OutputKey, addr: BlobRef) -> bloody_core.Output needs { std.sys.Fs } fails { CacheFault } {
     read_blob_in(mut cache, key, addr, true)?
 }
 
 /// Like `read_blob`, but still serves existing `cache.objects` hits and retains the verified block
 /// in `cache.blocks`, skipping only the duplicate `.Ready` `out.clone()` insertion into
 /// `cache.objects`.
-priv fn read_blob_nocache(mut cache: Cache, key: blood_core.OutputKey, addr: BlobRef) -> blood_core.Output needs { std.sys.Fs } fails { CacheFault } {
+priv fn read_blob_nocache(mut cache: Cache, key: bloody_core.OutputKey, addr: BlobRef) -> bloody_core.Output needs { std.sys.Fs } fails { CacheFault } {
     read_blob_in(mut cache, key, addr, false)?
 }
 
-priv fn stage_blob(mut cache: Cache, product: blood_core.Product, output: blood_core.Output, projection: blood_core.Projection, old: Option<BlobRef>) -> CachedFacet fails { CacheFault } {
+priv fn stage_blob(mut cache: Cache, product: bloody_core.Product, output: bloody_core.Output, projection: bloody_core.Projection, old: Option<BlobRef>) -> CachedFacet fails { CacheFault } {
     let facet = output.facet
     if projection.facet != facet { fail CacheFault.Invariant }
     let key = output_key(product, facet)

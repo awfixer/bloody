@@ -1,5 +1,5 @@
 /// Type substitutions, owner normalization, and dot-candidate indexing for K2 read queries.
-namespace blood.drive;
+namespace bloody.drive;
 
 priv fn k2_subst_none() -> K2Subst {
     K2Subst {}
@@ -27,7 +27,7 @@ priv fn k2_pop_subst(subst: K2Subst) -> K2Subst {
     K2Subst { s0: subst.s1, s1: subst.s2, s2: subst.s3, s3: .None }
 }
 
-priv fn k2_def_has_type_params(d: blood.Def) -> bool {
+priv fn k2_def_has_type_params(d: bloody.Def) -> bool {
     match d.kind {
         .Fn { func } => func.type_params.len() > 0
         .Struct { type_params, .. } | .Enum { type_params, .. }
@@ -88,7 +88,7 @@ priv fn k2_subst_arg(defs: Vec<K2Def>, subst: K2Subst, index: u32) -> K2Val {
 /// Substitution slot for `d.types[at]`: a `TyNode.Param` keeps its index, while a trait's `Self`
 /// (`TyNode.SelfType` or `TyNode.Named { def: SelfRef, args: [] }`) uses `K2SubstSlot.SelfType` so
 /// `K2Subst` preserves the receiver value across `view Self` and compound trait-op returns.
-priv fn k2_subst_slot_at(d: blood.Def, at: u64) -> Option<K2SubstSlot> {
+priv fn k2_subst_slot_at(d: bloody.Def, at: u64) -> Option<K2SubstSlot> {
     match d.types[at] {
         .Param { index } => .Some(.Param { index })
         _ => if d.kind is .Trait { .. } && k2_ty_is_self_node(d, at) { .Some(.SelfType) } else { .None }
@@ -220,11 +220,11 @@ priv fn k2_float_scalar(bits: u8) -> Option<std.meta.Scalar> {
     }
 }
 
-priv fn k2_owner_nominal(id: blood_core.DefId) -> K2OwnerKey {
+priv fn k2_owner_nominal(id: bloody_core.DefId) -> K2OwnerKey {
     K2OwnerKey { kind: 0u8, a: id.hi, b: id.lo }
 }
 
-priv fn k2_owner_builtin(head: blood.DotBuiltin) -> K2OwnerKey {
+priv fn k2_owner_builtin(head: bloody.DotBuiltin) -> K2OwnerKey {
     match head {
         .Text => K2OwnerKey { kind: 1u8, a: 0, b: 0 }
         .Slice => K2OwnerKey { kind: 2u8, a: 0, b: 0 }
@@ -241,15 +241,15 @@ priv fn k2_owner_structural() -> K2OwnerKey {
 }
 
 priv enum K2OwnerDecoded {
-    Nominal { id: blood_core.DefId }
-    Builtin { head: blood.DotBuiltin }
+    Nominal { id: bloody_core.DefId }
+    Builtin { head: bloody.DotBuiltin }
     Structural
 }
 
 /// Inverse of `k2_owner_nominal`, `k2_owner_builtin`, and `k2_owner_structural`.
 priv fn k2_decode_owner_key(key: K2OwnerKey) -> Option<K2OwnerDecoded> {
     match key.kind {
-        0u8 => .Some(.Nominal { id: blood_core.DefId { hi: key.a, lo: key.b } })
+        0u8 => .Some(.Nominal { id: bloody_core.DefId { hi: key.a, lo: key.b } })
         1u8 if key.a == 0u64 && key.b == 0u64 => .Some(.Builtin { head: .Text })
         2u8 if key.a == 0u64 && key.b == 0u64 => .Some(.Builtin { head: .Slice })
         3u8 if key.a == 0u64 && key.b == 0u64 => .Some(.Builtin { head: .Buf })
@@ -270,11 +270,11 @@ priv fn k2_decode_owner_key(key: K2OwnerKey) -> Option<K2OwnerDecoded> {
     }
 }
 
-priv fn k2_dot_owner_key(owner: blood.DotOwner) -> Option<K2OwnerKey> {
+priv fn k2_dot_owner_key(owner: bloody.DotOwner) -> Option<K2OwnerKey> {
     match owner {
         .Builtin { head } => .Some(k2_owner_builtin(head))
-        .Nominal { hash } => match blood.ingest.slot_handle_lineage(hash) {
-            .Some(lin) => .Some(k2_owner_nominal(blood.query.as_id(lin)))
+        .Nominal { hash } => match bloody.ingest.slot_handle_lineage(hash) {
+            .Some(lin) => .Some(k2_owner_nominal(bloody.query.as_id(lin)))
             .None => .None
         }
     }
@@ -294,7 +294,7 @@ priv fn k2_last_dot(full: str) -> Option<u64> {
     .None
 }
 
-priv fn k2_dot_cand_key(member: str, owner: blood.DotOwner, target: blood.Hash) -> K2DotCandKey {
+priv fn k2_dot_cand_key(member: str, owner: bloody.DotOwner, target: bloody.Hash) -> K2DotCandKey {
     match owner {
         .Nominal { hash } => K2DotCandKey {
             owner_kind: 0u8, oa: hash.a, ob: hash.b, oc: hash.c, od: hash.d,
@@ -312,7 +312,7 @@ priv fn k2_dot_cand_key(member: str, owner: blood.DotOwner, target: blood.Hash) 
     }
 }
 
-priv fn k2_dot_owner_same(a: blood.DotOwner, b: blood.DotOwner) -> bool {
+priv fn k2_dot_owner_same(a: bloody.DotOwner, b: bloody.DotOwner) -> bool {
     match (a, b) {
         (.Nominal { hash: ha }, .Nominal { hash: hb }) => ha == hb
         (.Builtin { head: ba }, .Builtin { head: bb }) => k2_owner_builtin(ba) == k2_owner_builtin(bb)
@@ -320,14 +320,14 @@ priv fn k2_dot_owner_same(a: blood.DotOwner, b: blood.DotOwner) -> bool {
     }
 }
 
-priv fn k2_push_dot_dedup(mut dots: Vec<blood.DotCandidate>, mut seen: Option<Set<K2DotCandKey>>, member: str, owner: blood.DotOwner, target: blood.Hash) -> bool {
+priv fn k2_push_dot_dedup(mut dots: Vec<bloody.DotCandidate>, mut seen: Option<Set<K2DotCandKey>>, member: str, owner: bloody.DotOwner, target: bloody.Hash) -> bool {
     let prev = move seen
     seen = .None
     match move prev {
         .Some(s) => {
             let added = s.insert(k2_dot_cand_key(member, owner, target))
             seen = .Some(move s)
-            if added { dots.push(blood.DotCandidate { member: member.clone(), owner, target }) }
+            if added { dots.push(bloody.DotCandidate { member: member.clone(), owner, target }) }
             return added
         }
         .None => ()
@@ -343,7 +343,7 @@ priv fn k2_push_dot_dedup(mut dots: Vec<blood.DotCandidate>, mut seen: Option<Se
         let _ = s.insert(k2_dot_cand_key(member, owner, target))
         seen = .Some(move s)
     }
-    dots.push(blood.DotCandidate { member: member.clone(), owner, target })
+    dots.push(bloody.DotCandidate { member: member.clone(), owner, target })
     true
 }
 
@@ -377,7 +377,7 @@ priv fn k2_peel_view_mut(types: Vec<std.meta.TyNode>, at: u64) -> Option<u64> {
     }
 }
 
-priv fn k2_fn_takes_bytes_slice(d: blood.Def) -> bool {
+priv fn k2_fn_takes_bytes_slice(d: bloody.Def) -> bool {
     let .Fn { func } = d.kind else { return false }
     if func.params.len() == 0 { return false }
     let .Some(inner) = k2_peel_view_mut(d.types, k2_binder_ty_id(func.params[0].binder)) else { return false }
@@ -386,14 +386,14 @@ priv fn k2_fn_takes_bytes_slice(d: blood.Def) -> bool {
     d.types[e] is .Scalar { kind: .U8 }
 }
 
-priv fn k2_fn_is_param0_generic(d: blood.Def) -> bool {
+priv fn k2_fn_is_param0_generic(d: bloody.Def) -> bool {
     let .Fn { func } = d.kind else { return false }
     if func.params.len() == 0 { return false }
     let .Some(inner) = k2_peel_view_mut(d.types, k2_binder_ty_id(func.params[0].binder)) else { return false }
     d.types[inner] is .Param
 }
 
-priv fn k2_slot_id(d: K2Def, r: std.meta.Def) -> Option<blood_core.DefId> {
+priv fn k2_slot_id(d: K2Def, r: std.meta.Def) -> Option<bloody_core.DefId> {
     if r.id >= d.def.refs.len() { return .None }
     match d.def.refs[r.id] {
         .External { slot } => {
@@ -407,28 +407,28 @@ priv fn k2_slot_id(d: K2Def, r: std.meta.Def) -> Option<blood_core.DefId> {
     }
 }
 
-priv fn k2_dot_target_row(by_id: Map<blood_core.DefId, u64>, by_stem: Map<blood.Hash, u64>, target: blood.Hash) -> Option<u64> {
-    match blood.ingest.slot_handle_lineage(target) {
-        .Some(lineage) => by_id.get_cloned(blood.query.as_id(lineage))
+priv fn k2_dot_target_row(by_id: Map<bloody_core.DefId, u64>, by_stem: Map<bloody.Hash, u64>, target: bloody.Hash) -> Option<u64> {
+    match bloody.ingest.slot_handle_lineage(target) {
+        .Some(lineage) => by_id.get_cloned(bloody.query.as_id(lineage))
         .None => by_stem.get_cloned(target)
     }
 }
 
-priv fn k2_routed_dot_target(c: blood.DotCandidate, by_id: Map<blood_core.DefId, u64>, by_stem: Map<blood.Hash, u64>) -> Option<u64> {
-    match blood.check.dot_route_key(c) {
+priv fn k2_routed_dot_target(c: bloody.DotCandidate, by_id: Map<bloody_core.DefId, u64>, by_stem: Map<bloody.Hash, u64>) -> Option<u64> {
+    match bloody.check.dot_route_key(c) {
         .None => .None
-        .Some(.Lineage { hi, lo }) => by_id.get_cloned(blood_core.DefId { hi, lo })
+        .Some(.Lineage { hi, lo }) => by_id.get_cloned(bloody_core.DefId { hi, lo })
         .Some(.Stem { hash }) => by_stem.get_cloned(hash)
     }
 }
 
-priv fn k2_is_unrouted_pinned_dot(c: blood.DotCandidate, by_id: Map<blood_core.DefId, u64>, by_stem: Map<blood.Hash, u64>) -> bool {
-    blood.check.is_unrouted_pinned_dot(c, |hi, lo| by_id.contains(blood_core.DefId { hi, lo }), |h| by_stem.contains(h))
+priv fn k2_is_unrouted_pinned_dot(c: bloody.DotCandidate, by_id: Map<bloody_core.DefId, u64>, by_stem: Map<bloody.Hash, u64>) -> bool {
+    bloody.check.is_unrouted_pinned_dot(c, |hi, lo| by_id.contains(bloody_core.DefId { hi, lo }), |h| by_stem.contains(h))
 }
 
-priv fn k2_supertraits(defs: Vec<K2Def>, by_id: Map<blood_core.DefId, u64>, seed: blood_core.DefId) -> Vec<blood_core.DefId> {
-    let seen = Set.new<blood_core.DefId>()
-    let out: Vec<blood_core.DefId> = []
+priv fn k2_supertraits(defs: Vec<K2Def>, by_id: Map<bloody_core.DefId, u64>, seed: bloody_core.DefId) -> Vec<bloody_core.DefId> {
+    let seen = Set.new<bloody_core.DefId>()
+    let out: Vec<bloody_core.DefId> = []
     if seen.insert(seed) { out.push(seed) }
     loop (head: u64 = 0) {
         if head >= out.len() { break }
@@ -445,7 +445,7 @@ priv fn k2_supertraits(defs: Vec<K2Def>, by_id: Map<blood_core.DefId, u64>, seed
     out
 }
 
-priv fn k2_is_u8_ty(defs: Vec<K2Def>, by_id: Map<blood_core.DefId, u64>, row: u64, ty_at: u64, depth: u32) -> bool {
+priv fn k2_is_u8_ty(defs: Vec<K2Def>, by_id: Map<bloody_core.DefId, u64>, row: u64, ty_at: u64, depth: u32) -> bool {
     if depth > 8 { return false }
     let .Some(inner) = k2_peel_view_mut(defs[row].def.types, ty_at) else { return false }
     match defs[row].def.types[inner] {
@@ -463,7 +463,7 @@ priv fn k2_is_u8_ty(defs: Vec<K2Def>, by_id: Map<blood_core.DefId, u64>, row: u6
     }
 }
 
-priv fn k2_written_owner_key(defs: Vec<K2Def>, by_id: Map<blood_core.DefId, u64>, row: u64, ty_at: u64) -> Option<K2OwnerKey> {
+priv fn k2_written_owner_key(defs: Vec<K2Def>, by_id: Map<bloody_core.DefId, u64>, row: u64, ty_at: u64) -> Option<K2OwnerKey> {
     let .Some(inner) = k2_peel_view_mut(defs[row].def.types, ty_at) else { return .None }
     match defs[row].def.types[inner] {
         .Named { def, .. } | .Variant { target: def, .. } | .Any { target: def } => {
@@ -489,7 +489,7 @@ priv fn k2_written_owner_key(defs: Vec<K2Def>, by_id: Map<blood_core.DefId, u64>
 /// Private companion methods and private owners stay file-local in `SlotForm.dots` (`qv2_scoped`),
 /// while `DefKind.Trait` operations emit `dot_trait_fallback(member, trait_handle)` (with private
 /// traits gated to their own file at lookup time).
-priv fn k2_build_dot_index(defs: Vec<K2Def>, by_id: Map<blood_core.DefId, u64>, by_display: Map<str, Vec<u64>>) -> K2DotIndex {
+priv fn k2_build_dot_index(defs: Vec<K2Def>, by_id: Map<bloody_core.DefId, u64>, by_display: Map<str, Vec<u64>>) -> K2DotIndex {
     let ix = K2DotIndex {}
     for mi in 0..defs.len() {
         if defs[mi].tag == "impl" {
@@ -507,10 +507,10 @@ priv fn k2_build_dot_index(defs: Vec<K2Def>, by_id: Map<blood_core.DefId, u64>, 
         if defs[mi].tag == "trait" {
             let .Trait { ops, .. } = defs[mi].def.kind else { continue }
             let tr_id = defs[mi].id
-            let tr_hash = blood.slot_lineage_handle(tr_id.hi, tr_id.lo)
+            let tr_hash = bloody.slot_lineage_handle(tr_id.hi, tr_id.lo)
             let tr_key = k2_owner_nominal(tr_id)
             for op in ops {
-                let fallback = blood.resolve.dot_trait_fallback(op.name, tr_hash)
+                let fallback = bloody.resolve.dot_trait_fallback(op.name, tr_hash)
                 let ci = ix.cands.len()
                 ix.cands.push(K2MethodCand { m_row: mi, owner: fallback.owner, kind: .TraitOp, bytes_recv: false, target: fallback.target })
                 ix.by_key.push_entry<K2CompanionKey, u64>(K2CompanionKey { owner: tr_key, member: op.name.clone() }, ci)
@@ -522,29 +522,29 @@ priv fn k2_build_dot_index(defs: Vec<K2Def>, by_id: Map<blood_core.DefId, u64>, 
         let .Some(dot_at) = k2_last_dot(defs[mi].display) else { continue }
         let disp_len = defs[mi].display.len()
         let owner = defs[mi].display[0..dot_at]
-        let target = blood.slot_lineage_handle(defs[mi].id.hi, defs[mi].id.lo)
-        match blood.resolve.dot_owner_class(owner) {
-            blood.resolve.DotOwnerClass.Excluded => ()
-            blood.resolve.DotOwnerClass.Builtin { head } => {
+        let target = bloody.slot_lineage_handle(defs[mi].id.hi, defs[mi].id.lo)
+        match bloody.resolve.dot_owner_class(owner) {
+            bloody.resolve.DotOwnerClass.Excluded => ()
+            bloody.resolve.DotOwnerClass.Builtin { head } => {
                 let bytes_recv = if head is .Bytes { k2_fn_takes_bytes_slice(defs[mi].def) } else { false }
                 let ci = ix.cands.len()
                 let op = defs[mi].display[dot_at + 1..disp_len].clone()
-                ix.cands.push(K2MethodCand { m_row: mi, owner: blood.DotOwner.Builtin { head }, kind: .Companion, bytes_recv, target })
+                ix.cands.push(K2MethodCand { m_row: mi, owner: bloody.DotOwner.Builtin { head }, kind: .Companion, bytes_recv, target })
                 ix.by_key.push_entry<K2CompanionKey, u64>(K2CompanionKey { owner: k2_owner_builtin(head), member: op.clone() }, ci)
                 ix.by_member.push_entry<str, u64>(op, ci)
             }
-            blood.resolve.DotOwnerClass.NominalCandidate => {
+            bloody.resolve.DotOwnerClass.NominalCandidate => {
                 if by_display.get_view_str(owner) is .Some(nrows) {
                     for ni in nrows.view_of() {
                         let ntag = defs[ni].tag
                         if ntag != "struct" && ntag != "enum" && ntag != "refined" && ntag != "trait" { continue }
                         if defs[ni].private || defs[ni].name.pkg != defs[mi].name.pkg { continue }
                         let nom_id = defs[ni].id
-                        let nom_hash = blood.slot_lineage_handle(nom_id.hi, nom_id.lo)
+                        let nom_hash = bloody.slot_lineage_handle(nom_id.hi, nom_id.lo)
                         let kind: K2CandKind = if ntag == "trait" && k2_fn_is_param0_generic(defs[mi].def) { .TraitHelper } else { .Companion }
                         let ci = ix.cands.len()
                         let op = defs[mi].display[dot_at + 1..disp_len].clone()
-                        ix.cands.push(K2MethodCand { m_row: mi, owner: blood.DotOwner.Nominal { hash: nom_hash }, kind, bytes_recv: false, target })
+                        ix.cands.push(K2MethodCand { m_row: mi, owner: bloody.DotOwner.Nominal { hash: nom_hash }, kind, bytes_recv: false, target })
                         ix.by_key.push_entry<K2CompanionKey, u64>(K2CompanionKey { owner: k2_owner_nominal(nom_id), member: op.clone() }, ci)
                         ix.by_member.push_entry<str, u64>(op, ci)
                     }
@@ -581,7 +581,7 @@ priv fn k2_pat_binders(pats: Vec<std.meta.PatNode>, p: std.meta.Pat, source: K2P
     }
 }
 
-priv fn k2_cond_binders(d: blood.Def, e: std.meta.Expr, mut out: Vec<(str, K2LocalBind)>, depth: u32) {
+priv fn k2_cond_binders(d: bloody.Def, e: std.meta.Expr, mut out: Vec<(str, K2LocalBind)>, depth: u32) {
     if depth > 64 || e.id >= d.exprs.len() { return }
     match d.exprs[e.id] {
         .Is { pattern, .. } => k2_pat_binders(d.pats, pattern, .IsExpr { expr: e.id.to_u32() }, mut out, 0)
@@ -597,13 +597,13 @@ priv fn k2_has_open_flag(open_flags: Vec<u8>, expr: u64, bit: u8) -> bool {
     expr < open_flags.len() && (open_flags[expr] & bit) != 0u8
 }
 
-priv fn k2_walk_quote_name(d: blood.Def, open_flags: Vec<u8>, qn: std.meta.QuoteName, op_idx: Option<u32>, mut stack: Vec<(str, K2LocalBind)>, mut local_binds: Vec<K2LocalBind>, mut expr_ops: Vec<Option<u32>>, depth: u32) {
+priv fn k2_walk_quote_name(d: bloody.Def, open_flags: Vec<u8>, qn: std.meta.QuoteName, op_idx: Option<u32>, mut stack: Vec<(str, K2LocalBind)>, mut local_binds: Vec<K2LocalBind>, mut expr_ops: Vec<Option<u32>>, depth: u32) {
     if qn is .Splice { expr } {
         k2_walk_binds(d, open_flags, expr, op_idx, mut stack, mut local_binds, mut expr_ops, depth + 1)
     }
 }
 
-priv fn k2_walk_quote_tree(d: blood.Def, open_flags: Vec<u8>, qt: std.meta.QuoteTree, op_idx: Option<u32>, mut stack: Vec<(str, K2LocalBind)>, mut local_binds: Vec<K2LocalBind>, mut expr_ops: Vec<Option<u32>>, depth: u32) {
+priv fn k2_walk_quote_tree(d: bloody.Def, open_flags: Vec<u8>, qt: std.meta.QuoteTree, op_idx: Option<u32>, mut stack: Vec<(str, K2LocalBind)>, mut local_binds: Vec<K2LocalBind>, mut expr_ops: Vec<Option<u32>>, depth: u32) {
     if depth > 512 { return }
     let next = depth + 1
     match qt {
@@ -643,7 +643,7 @@ priv fn k2_walk_quote_tree(d: blood.Def, open_flags: Vec<u8>, qt: std.meta.Quote
     }
 }
 
-priv fn k2_walk_binds(d: blood.Def, open_flags: Vec<u8>, e: std.meta.Expr, op_idx: Option<u32>, mut stack: Vec<(str, K2LocalBind)>, mut local_binds: Vec<K2LocalBind>, mut expr_ops: Vec<Option<u32>>, depth: u32) {
+priv fn k2_walk_binds(d: bloody.Def, open_flags: Vec<u8>, e: std.meta.Expr, op_idx: Option<u32>, mut stack: Vec<(str, K2LocalBind)>, mut local_binds: Vec<K2LocalBind>, mut expr_ops: Vec<Option<u32>>, depth: u32) {
     if depth > 512 || e.id >= d.exprs.len() { return }
     if op_idx is .Some(_) && e.id < expr_ops.len() { expr_ops[e.id] = op_idx }
     let next = depth + 1
@@ -866,17 +866,17 @@ priv fn k2_walk_binds(d: blood.Def, open_flags: Vec<u8>, e: std.meta.Expr, op_id
     }
 }
 
-priv fn k2_walk_fn_roots(d: blood.Def, open_flags: Vec<u8>, func: blood.DefFn, base: u64, op_idx: Option<u32>, mut stack: Vec<(str, K2LocalBind)>, mut local_binds: Vec<K2LocalBind>, mut expr_ops: Vec<Option<u32>>) {
+priv fn k2_walk_fn_roots(d: bloody.Def, open_flags: Vec<u8>, func: bloody.DefFn, base: u64, op_idx: Option<u32>, mut stack: Vec<(str, K2LocalBind)>, mut local_binds: Vec<K2LocalBind>, mut expr_ops: Vec<Option<u32>>) {
     let fn_mark = stack.len()
     if base > 0 {
         for pi in 0..func.params.len() {
-            stack.push((blood.codec.expr_local_name(base + pi), .Typed { ty: k2_binder_ty_id(func.params[pi].binder) }))
+            stack.push((bloody.codec.expr_local_name(base + pi), .Typed { ty: k2_binder_ty_id(func.params[pi].binder) }))
         }
     }
     for p in func.pre { k2_walk_binds(d, open_flags, p, op_idx, mut stack, mut local_binds, mut expr_ops, 0) }
     if func.post.len() > 0 {
         let post_mark = stack.len()
-        stack.push((blood.codec.expr_local_name(base + func.params.len()), .Typed { ty: func.ret.id }))
+        stack.push((bloody.codec.expr_local_name(base + func.params.len()), .Typed { ty: func.ret.id }))
         for p in func.post { k2_walk_binds(d, open_flags, p, op_idx, mut stack, mut local_binds, mut expr_ops, 0) }
         stack.truncate(post_mark)
     }

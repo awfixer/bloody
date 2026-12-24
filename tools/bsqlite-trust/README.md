@@ -17,7 +17,7 @@ fuzz-only package exercising `bsqlite` without touching the host filesystem:
 ## Build
 
 Requirements on Linux: a Bloody compiler with cdylib trap recovery
-(`blood_cdylib_last_trap` / `blood_last_trap_code` / `blood_last_trap_msg`),
+(`bloody_cdylib_last_trap` / `bloody_last_trap_code` / `bloody_last_trap_msg`),
 `clang-23` (or `CLANG=clang`), and POSIX `awk`/`sed`.
 
 ```sh
@@ -40,7 +40,7 @@ if the IR objects have no undefined `__sanitizer_cov_*` / `__asan_report_*`
 references, or if any built binary does not report a Bloody trap in its
 self-test.
 
-`BLOOD` overrides the compiler; otherwise `blood` must be on `PATH`. `CLANG`,
+`BLOOD` overrides the compiler; otherwise `bloody` must be on `PATH`. `CLANG`,
 `JOBS` (default `8`), and `OUT` (for the default `record` target when neither
 `[OUT]` nor `--out-dir` is given) are also overridable. Built binaries are
 gitignored when written under `tools/bsqlite-trust/`.
@@ -66,7 +66,7 @@ comparison.
 
 Every `bsqlite_fuzz_*` entry point returns `1` on normal completion or `0` when
 a Bloody trap unwinds the `@export` boundary (`BSQLITE_TRAP`). Each C harness
-checks the return code and `blood_cdylib_last_trap()`, prints
+checks the return code and `bloody_cdylib_last_trap()`, prints
 `BLOOD TRAP <code>: <msg>`, and raises `SIGILL` via `raise(SIGILL)` before
 `__builtin_trap()` so libFuzzer saves a crash artifact on both x86_64 and
 aarch64. Setting a target's `*_TRAP_SELFTEST=1` env var
@@ -186,7 +186,7 @@ sampled crashed disk dumps via `--dump-dir`):
 tools/bsqlite-trust/run_dst.sh
 
 # Deeper run with sampled raw crashed disk dumps verified by stock sqlite3
-BLOOD=blood BLOOD_CPU=x86-64-v3 tools/bsqlite-trust/run_dst.sh \
+BLOOD=bloody BDC_CPU=x86-64-v3 tools/bsqlite-trust/run_dst.sh \
     --suite all --epochs 500 --steps 100 --seed 1 \
     --dump-dir target/dst-dumps --dump-every 50
 
@@ -199,7 +199,7 @@ tools/bsqlite-trust/run_dst.sh --suite dst3 --epochs 50 --seed 42 --replay-check
 
 `run_dst.sh` stages `std`, `pkg/diff`, `pkg/verify`, `pkg/bsqlite`, and
 `tools/bsqlite-trust/dst_pkg` into a disposable workspace, builds the release
-binary with `BLOOD` (default `blood`; honors `BLOOD_CPU` and optional `OUT`),
+binary with `BLOOD` (default `bloody`; honors `BDC_CPU` and optional `OUT`),
 forwards all flags, runs `sqlite3 <db> "PRAGMA integrity_check;"` on a copy of
 every dumped crashed image when `--dump-dir` is given and `sqlite3` is
 installed, and removes the temporary workspace on exit.
@@ -229,11 +229,11 @@ names, usernames, or `$HOME` paths).
 | `release` | `2,000×80` / `2,000×80` / `2,000×60` (max 50 failures) | `10,000×80` / `5,000×64` (dumps checked with `sqlite3`) | `21,600s` (6h) each | runs if `--slt-dir` or `--with-slt`, else `skipped` | enables `--strict-dst` and `--strict-slt` |
 
 ```sh
-# Inspect planned gates without invoking blood or cc
+# Inspect planned gates without invoking bloody or cc
 tools/bsqlite-trust/nightly.sh --profile pr --dry-run
 
 # Fast PR profile with a prebuilt compiler
-tools/bsqlite-trust/nightly.sh --profile pr --blood /path/to/blood --out target/trust-pr
+tools/bsqlite-trust/nightly.sh --profile pr --blood /path/to/bloody --out target/trust-pr
 
 # Nightly profile reusing a pre-fetched sqllogictest corpus
 tools/bsqlite-trust/nightly.sh --profile nightly --slt-dir target/slt --out target/trust-nightly
@@ -243,7 +243,7 @@ tools/bsqlite-trust/nightly.sh --profile nightly --slt-dir target/slt --out targ
 
 - `--repo DIR`: repository root (default: parent of `tools/bsqlite-trust`).
 - `--out DIR`: report directory (default: `./bsqlite-trust-report`; rejects an existing non-directory).
-- `--blood BIN`: Bloody compiler binary (default: `$BLOOD` or `blood` on `PATH`).
+- `--blood BIN`: Bloody compiler binary (default: `$BLOOD` or `bloody` on `PATH`).
 - `--lib PATH`: reuse a prebuilt `bsqlite` `libsqlite3` shared library instead of running `pkg/bsqlite/compat/build.sh`.
 - `--ref-lib PATH`: stock `libsqlite3` shared library for `diff_fuzz --mode ref` (auto-detected on standard Linux/macOS paths when omitted).
 - `--slt-dir DIR`: pre-fetched `sqllogictest` corpus directory; `--with-slt` fetches it into temporary scratch via `fetch_slt.sh` when omitted.
@@ -285,7 +285,7 @@ or the workflow file itself, daily on `schedule`
 - `trust-pr` (`blacksmith-8vcpu-ubuntu-2404`): installs `clang-23`, `lld-23`,
   `libclang-rt-23-dev`, `libsqlite3-dev`, `sqlite3`, and `jq`, downloads the
   seed pinned in `.github/release/seed.json` via `.github/release/seed.sh` to
-  build the checkout's Stage-1 `blood` compiler (via
+  build the checkout's Stage-1 `bloody` compiler (via
   `tools/stage-bootstrap-ws.sh`), runs `nightly.sh` (`pr` with
   `--fuzz-seconds 0` on PRs; `nightly` with `--fuzz-seconds 60` on schedule or
   manual `nightly` dispatch), and uploads the report artifact for 14 days.

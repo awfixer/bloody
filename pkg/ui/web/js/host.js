@@ -47,24 +47,24 @@ export function ensureOverlayCanvases(surface, access) {
   return { overlayBack, overlayLabels, accessOverlay, createdIds }
 }
 
-const HOST_STYLE_ID = 'blood-ui-host-style'
-const HOST_STYLE_CSS = `@layer blood-ui-host {
+const HOST_STYLE_ID = 'bloody-ui-host-style'
+const HOST_STYLE_CSS = `@layer bloody-ui-host {
   #surface { position: relative; }
   #surface > :is(canvas, #access, #access-overlay),
   :is(#access, #access-overlay) button { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   :is(#access, #access-overlay) button { margin: 0; background: none; border: 0; padding: 0; color: transparent; border-radius: 6px; }
   :is(#access, #access-overlay) button:focus-visible { outline: 1.5px solid #dee2e7; outline-offset: -5px; border-radius: 12px; }
   :is(#access, #access-overlay) input { position: absolute; top: 0; left: 0; margin: 0; pointer-events: auto; user-select: text; touch-action: auto; background: transparent; border: 0; padding: 0 10px; font: 13px system-ui; color: #efeff1; caret-color: #b9d5ff; border-radius: 6px; min-width: 0; box-sizing: border-box; outline: none; }
-  :is(#access, #access-overlay):not(.blood-focus) input:focus-visible,
+  :is(#access, #access-overlay):not(.bloody-focus) input:focus-visible,
   :is(#access, #access-overlay).no-shapes input:focus-visible { outline: 1.5px solid #dee2e7; outline-offset: 2px; }
   @media (forced-colors: none) {
-    :is(#access, #access-overlay).blood-focus:not(.no-shapes) button:focus-visible { outline: none; }
+    :is(#access, #access-overlay).bloody-focus:not(.no-shapes) button:focus-visible { outline: none; }
   }
   @media (forced-colors: active) {
     :is(#access, #access-overlay) input:focus { outline: 2px solid Highlight; }
   }
   :is(#access, #access-overlay).pointer-focus :is(input, button):focus { outline: none; }
-  .blood-ui-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; pointer-events: none; }
+  .bloody-ui-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; pointer-events: none; }
 }`
 const hostStyleState = new WeakMap()
 
@@ -135,15 +135,15 @@ export function ensureLiveRegions(surface) {
       createdIds.push(id)
       created = true
     }
-    if (node.classList && !node.classList.contains('blood-ui-sr-only')) node.classList.add('blood-ui-sr-only')
+    if (node.classList && !node.classList.contains('bloody-ui-sr-only')) node.classList.add('bloody-ui-sr-only')
     if (node.getAttribute?.('aria-live') == null) node.setAttribute?.('aria-live', politeness)
     if (node.getAttribute?.('aria-atomic') == null) node.setAttribute?.('aria-atomic', 'true')
     if ((created || !node.parentNode) && node.parentNode !== parent) parent.insertBefore(node, surface)
     return node
   }
   try {
-    const polite = mount('blood-ui-live-polite', 'polite')
-    const assertive = mount('blood-ui-live-assertive', 'assertive')
+    const polite = mount('bloody-ui-live-polite', 'polite')
+    const assertive = mount('bloody-ui-live-assertive', 'assertive')
     return { polite, assertive, createdIds }
   } catch (err) {
     for (const id of createdIds) document.getElementById(id)?.remove()
@@ -538,7 +538,7 @@ export function semantics(access, accessOverlay, send, commit, getPointerMode = 
     const code = keyCode(e.key)
     if (code || isNavKey(e.key)) setClass('pointer-focus', false)
     if (!code) {
-      // Emit zero-key sentinel when switching from pointer to keyboard so Blood clears
+      // Emit zero-key sentinel when switching from pointer to keyboard so Bloody clears
       // pointer modality without preventing native Tab/Shift+Tab or arrow navigation.
       if (wasPointer && isNavKey(e.key)) send(ev.key, 0, 0)
       return
@@ -577,7 +577,7 @@ export function semantics(access, accessOverlay, send, commit, getPointerMode = 
     try {
       lastFocus = nextFocus
       const pointerFocus = !!(pointerDown || frame.pointerFocus || (getPointerMode && getPointerMode()))
-      setClass('blood-focus', !!frame.ring && !pointerFocus)
+      setClass('bloody-focus', !!frame.ring && !pointerFocus)
       if (pointerFocus) setClass('pointer-focus', true)
       else if (getPointerMode || frame.pointerFocus === false || frame.ring || !frame.focus) setClass('pointer-focus', false)
       const live = new Set()
@@ -1094,7 +1094,7 @@ export async function start(opts = {}) {
         return false
       }
     }, () => lastInputWasPointer)
-    setText('status', `Blood / Wasm / ${kind}`)
+    setText('status', `Bloody / Wasm / ${kind}`)
     setText('renderer', kind === 'WebGPU' ? 'WebGPU uses the shared WGSL shader' : 'Canvas 2D draws the shapes here')
     const onPointerUp = e => {
       if (pointer === null || pointer !== e.pointerId) return

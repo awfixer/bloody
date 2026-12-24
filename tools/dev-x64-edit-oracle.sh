@@ -2,15 +2,15 @@
 # Seeded edit-to-exit oracle. Run at the repo root on Linux with bash >= 5.
 # No explicit --db: include automatic discovery + sync in every timed build.
 set -eu -o pipefail
-: "${BLOOD_COMPILER:?stage-1 compiler}" "${BLOOD_ORACLE_DIR:?new results directory}"
+: "${BDC_COMPILER:?stage-1 compiler}" "${BDC_ORACLE_DIR:?new results directory}"
 : "${EPOCHREALTIME:?bash >= 5 required}"
-compiler=$(realpath "$BLOOD_COMPILER")
+compiler=$(realpath "$BDC_COMPILER")
 test -x "$compiler" && test -d apps/bwc && test -d std || exit 2
-export LC_ALL=C.UTF-8 BLOOD_TEST_VM=0 BLOOD_NO_VERDICT_CACHE=1 BLOOD_DEV_STRICT=1 BLOOD_BACKTRACE=0
-unset BLOOD_DB BLOOD_BRANCH BLOOD_DEV_CAPTURE BLOOD_DEV_CAPTURE_PID BLOOD_DEV_STATS
+export LC_ALL=C.UTF-8 BDC_TEST_VM=0 BDC_NO_VERDICT_CACHE=1 BDC_DEV_STRICT=1 BDC_BACKTRACE=0
+unset BDC_DB BDC_BRANCH BDC_DEV_CAPTURE BDC_DEV_CAPTURE_PID BDC_DEV_STATS
 umask 077
-mkdir "$BLOOD_ORACLE_DIR"
-out=$(cd "$BLOOD_ORACLE_DIR" && pwd)
+mkdir "$BDC_ORACLE_DIR"
+out=$(cd "$BDC_ORACLE_DIR" && pwd)
 seed=${1:-1709}
 steps=${2:-20}
 [[ $seed =~ ^(0|[1-9][0-9]{0,9})$ && $steps =~ ^[1-9][0-9]{1,2}$ ]] || exit 2
@@ -72,14 +72,14 @@ for lane in live llvm fresh; do
     printf 'one two three\né seven\n' >"$root/input"
     (
         cd "$root"
-        export BLOOD_DEV_FRESH=0 BLOOD_DEV_BACKEND=x64 BLOOD_OBJ_CACHE="$root/objcache"
+        export BDC_DEV_FRESH=0 BDC_DEV_BACKEND=x64 BDC_OBJ_CACHE="$root/objcache"
         prev_count=; prev_main=
-        if test "$lane" = fresh; then export BLOOD_DEV_FRESH=1; fi
-        if test "$lane" = llvm; then export BLOOD_DEV_BACKEND=llvm; fi
+        if test "$lane" = fresh; then export BDC_DEV_FRESH=1; fi
+        if test "$lane" = llvm; then export BDC_DEV_BACKEND=llvm; fi
         for ((i=0;i<=steps;i++)); do
             tag=$out/$i; log=$tag.$lane
             read -r kind expected <"$tag.edit"
-            export BLOOD_DEV_STATS="$log.stats"
+            export BDC_DEV_STATS="$log.stats"
             count=$(<"$tag.count"); main=$(<"$tag.main")
             start=$EPOCHREALTIME
             if [[ $count != "$prev_count" ]]; then printf '%s\n' "$count" >apps/bwc/count.bd; fi

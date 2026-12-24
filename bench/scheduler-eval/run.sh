@@ -6,7 +6,7 @@ set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 bin_dir=${TMPDIR:-/tmp}/scheduler-eval-bin
 bdc=${BLOOD:-bdc}
-bdc_wrap=${BLOOD_WRAP:-}
+bdc_wrap=${BDC_WRAP:-}
 skip_build=0
 print_bin_dir=0
 
@@ -15,10 +15,10 @@ for arg in "$@"; do
     case "$prev" in
         --bin-dir) bin_dir=$arg; prev=; continue ;;
         --blood) bdc=$arg; prev=; continue ;;
-        --blood-wrap) bdc_wrap=$arg; prev=; continue ;;
+        --bdc-wrap) bdc_wrap=$arg; prev=; continue ;;
     esac
     case "$arg" in
-        --bin-dir|--blood|--blood-wrap) prev=$arg ;;
+        --bin-dir|--blood|--bdc-wrap) prev=$arg ;;
         --skip-build) skip_build=1 ;;
         --print-bin-dir) print_bin_dir=1 ;;
     esac
@@ -128,22 +128,22 @@ if [ "$need_build" -eq 1 ]; then
     cp "$here"/runner/*.bd "$stage/"
     rm -f "$stage"/*_tests.bd
     tmp_db=
-    db=${BLOOD_DB:-}
+    db=${BDC_DB:-}
     if [ -z "$db" ]; then
         tmp_db=$(mktemp -d "${bin_dir}/runner-db.XXXXXX")
         db=$tmp_db
     fi
-    if [ -n "${BLOOD_STD_STORE:-}" ] && [ "$BLOOD_STD_STORE" != "0" ]; then
-        BLOOD_STD_STORE=$(resolve_phys "$BLOOD_STD_STORE")
-        export BLOOD_STD_STORE
+    if [ -n "${BDC_STD_STORE:-}" ] && [ "$BDC_STD_STORE" != "0" ]; then
+        BDC_STD_STORE=$(resolve_phys "$BDC_STD_STORE")
+        export BDC_STD_STORE
     fi
     rm -f "$runner" "$stamp"
     rc=0
     if [ -n "$bdc_wrap" ]; then
         # shellcheck disable=SC2086
-        (cd "$stage" && BLOOD_CPU=native BLOOD_DB="$db" $bdc_wrap "$bdc_abs" build --release bench.sched_runner.main -o "$runner") || rc=$?
+        (cd "$stage" && BDC_CPU=native BDC_DB="$db" $bdc_wrap "$bdc_abs" build --release bench.sched_runner.main -o "$runner") || rc=$?
     else
-        (cd "$stage" && BLOOD_CPU=native BLOOD_DB="$db" "$bdc_abs" build --release bench.sched_runner.main -o "$runner") || rc=$?
+        (cd "$stage" && BDC_CPU=native BDC_DB="$db" "$bdc_abs" build --release bench.sched_runner.main -o "$runner") || rc=$?
     fi
     [ -n "$tmp_db" ] && rm -rf "$tmp_db"
     if [ "$rc" -ne 0 ]; then rm -f "$runner" "$stamp"; exit "$rc"; fi

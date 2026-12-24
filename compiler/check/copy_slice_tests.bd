@@ -1,39 +1,39 @@
-namespace blood.check;
+namespace bloody.check;
 
 /// A stored copy marker around `receiver`, with slot 0 free for the receiver's field owner.
 /// These checks call `copy_call` directly so they run in the ordinary check batch, not in a spec
 /// store that also loads the aggregate and call specs.
-pub fn cs_env(receiver: std.meta.ExprNode, dep: blood.Sig) -> Env {
+pub fn cs_env(receiver: std.meta.ExprNode, dep: bloody.Sig) -> Env {
     let a = std.meta.CallArg { convention: std.meta.Convention.Read, value: fx_e(1) }
     let mark = std.meta.ExprNode.Call { callee: std.meta.Def { id: 1 }, type_args: [], has_member: true, member: "clone", args: [a] }
     let env = fx_env([mark, receiver.clone()], dep.clone())
-    env.d.refs.push(blood.DefRef.SelfRef)
+    env.d.refs.push(bloody.DefRef.SelfRef)
     env
 }
 
 /// Exercise the reserved arm directly, before the shared call dispatcher is wired.
-pub fn cs_check(env: Env, mut s: State, r: Request) -> u32 fails { blood.Unsupported, blood.Rejected } {
+pub fn cs_check(env: Env, mut s: State, r: Request) -> u32 fails { bloody.Unsupported, bloody.Rejected } {
     match env.d.exprs[r.expr.id] {
         std.meta.ExprNode.Call { callee, has_member, member, type_args, args } => {
-            if !copy_marker(env, r, callee, has_member, member)? { fail missing(site(r.expr), blood.Construct.Malformed) }
+            if !copy_marker(env, r, callee, has_member, member)? { fail missing(site(r.expr), bloody.Construct.Malformed) }
             copy_call(env, mut s, r, member, type_args, args)?
         }
-        _ => fail missing(site(r.expr), blood.Construct.Malformed)
+        _ => fail missing(site(r.expr), bloody.Construct.Malformed)
     }
 }
 
-pub fn cs_root() -> Request { Request { expr: fx_e(0), scope: [], ctx: ordinary(Option.None, blood.Site.Whole) } }
+pub fn cs_root() -> Request { Request { expr: fx_e(0), scope: [], ctx: ordinary(Option.None, bloody.Site.Whole) } }
 
-pub fn cs_param(mut s: State, t: blood.TyId) {
-    let _ = new_local(mut s, t, blood.Binder.View)
+pub fn cs_param(mut s: State, t: bloody.TyId) {
+    let _ = new_local(mut s, t, bloody.Binder.View)
     s.param_count = s.param_count + 1
 }
 
 /// `Pair { a: bool, b: str }` reached through slot 0, for a field slice receiver.
-pub fn cs_text_pair() -> blood.Sig {
-    fx_sig([blood.TyNode.Bool, blood.TyNode.Str], blood.SigNode.Struct { origin: blood.NominalOrigin { a: 6, b: 6 }, ownership: blood.DeclOwnership.Affine,
-        fields: [blood.SigField { name: "a", ty: blood.Ordinal.of(0), has_default: false, private: false },
-                 blood.SigField { name: "b", ty: blood.Ordinal.of(1), has_default: false, private: false }] })
+pub fn cs_text_pair() -> bloody.Sig {
+    fx_sig([bloody.TyNode.Bool, bloody.TyNode.Str], bloody.SigNode.Struct { origin: bloody.NominalOrigin { a: 6, b: 6 }, ownership: bloody.DeclOwnership.Affine,
+        fields: [bloody.SigField { name: "a", ty: bloody.Ordinal.of(0), has_default: false, private: false },
+                 bloody.SigField { name: "b", ty: bloody.Ordinal.of(1), has_default: false, private: false }] })
 }
 
 /// `x[0..2].copy()` around `base`: the six conditions (op, three args, a view read, an empty
@@ -50,38 +50,38 @@ pub fn cs_slice_env(base: std.meta.ExprNode) -> Env {
 test "reserved copy of a text parameter slice is the arena-free copy" {
     let env = cs_slice_env(std.meta.ExprNode.Param { index: 0 })
     let s = fx_state(env)
-    let text = ty(mut s, blood.TyNode.Str, fx_at(1))?
+    let text = ty(mut s, bloody.TyNode.Str, fx_at(1))?
     cs_param(mut s, text)
     let n = cs_check(env, mut s, cs_root())?
-    let blood.cfg.Op.Intrinsic { row, args } = as_node(env, mut s, n)? else { assert false; return }
-    assert blood.Name.name(row) == "str_slice_copy" && args.len() == 3
+    let bloody.cfg.Op.Intrinsic { row, args } = as_node(env, mut s, n)? else { assert false; return }
+    assert bloody.Name.name(row) == "str_slice_copy" && args.len() == 3
     assert s.b.g.ops.rows.len() == 4
 }
 
 test "reserved copy of a view binder slice and a field slice stays an ordinary copy" {
     let binder = cs_slice_env(std.meta.ExprNode.Local { name: "s" })
     let s = fx_state(binder)
-    let text = ty(mut s, blood.TyNode.Str, fx_at(1))?
-    let _ = new_local(mut s, text, blood.Binder.View)
+    let text = ty(mut s, bloody.TyNode.Str, fx_at(1))?
+    let _ = new_local(mut s, text, bloody.Binder.View)
     let r = Request { scope: [Binding { name: "s", local: 0 }], ..cs_root() }
     let n = cs_check(binder, mut s, r)?
     let t = as_temp(binder, mut s, n)?
-    assert v_read_place(s, t) is Option.Some((_, how)) && how is blood.cfg.Use.Copy
-    assert s.b.g.ops.rows.any(|op| op is blood.cfg.Op.Fill)
-    assert s.b.g.ops.rows.any(|op| op is blood.cfg.Op.Intrinsic { row } && blood.Name.name(row) == "str_slice")
+    assert v_read_place(s, t) is Option.Some((_, how)) && how is bloody.cfg.Use.Copy
+    assert s.b.g.ops.rows.any(|op| op is bloody.cfg.Op.Fill)
+    assert s.b.g.ops.rows.any(|op| op is bloody.cfg.Op.Intrinsic { row } && bloody.Name.name(row) == "str_slice")
     assert s.b.g.ops.rows.len() == 6
     let field = cs_slice_env(std.meta.ExprNode.Field { base: fx_e(5), field: "b" })
     field.d.exprs.push(std.meta.ExprNode.Param { index: 0 })
     let f = fx_state(field)
-    let pair = ty(mut f, blood.TyNode.Named { slot: blood.SlotPath { slots: [0] }, args: [] }, fx_at(2))?
+    let pair = ty(mut f, bloody.TyNode.Named { slot: bloody.SlotPath { slots: [0] }, args: [] }, fx_at(2))?
     cs_param(mut f, pair)
     let m = cs_check(field, mut f, cs_root())?
     let ft = as_temp(field, mut f, m)?
-    assert v_read_place(f, ft) is Option.Some((_, how)) && how is blood.cfg.Use.Copy
+    assert v_read_place(f, ft) is Option.Some((_, how)) && how is bloody.cfg.Use.Copy
     let bound = false
     for op in f.b.g.ops.rows {
-        if op is blood.cfg.Op.Fill { src } {
-            assert as_temp_op(f, src)? is blood.cfg.Op.Intrinsic { row } && blood.Name.name(row) == "str_slice"
+        if op is bloody.cfg.Op.Fill { src } {
+            assert as_temp_op(f, src)? is bloody.cfg.Op.Intrinsic { row } && bloody.Name.name(row) == "str_slice"
             bound = true
         }
     }
@@ -94,11 +94,11 @@ test "reserved copy of a view binder slice and a field slice stays an ordinary c
 test "reserved copy of a move parameter slice stays an ordinary copy" {
     let env = cs_slice_env(std.meta.ExprNode.Param { index: 0 })
     let s = fx_state(env)
-    let text = ty(mut s, blood.TyNode.Str, fx_at(1))?
-    let _ = new_local(mut s, text, blood.Binder.Move)
+    let text = ty(mut s, bloody.TyNode.Str, fx_at(1))?
+    let _ = new_local(mut s, text, bloody.Binder.Move)
     s.param_count = 1
     let slice = expr(env, mut s, child(cs_root(), fx_e(1), Option.None))?
     assert copy_param_slice(s, slice) is Option.None
-    blood.put(mut s.b.g.locals, blood.Ordinal.of<blood.LocalId>(0), blood.cfg.CfgLocal { ty: text, binder: blood.Binder.View })?
+    bloody.put(mut s.b.g.locals, bloody.Ordinal.of<bloody.LocalId>(0), bloody.cfg.CfgLocal { ty: text, binder: bloody.Binder.View })?
     assert copy_param_slice(s, slice) is Option.Some
 }

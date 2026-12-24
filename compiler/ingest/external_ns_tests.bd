@@ -1,15 +1,15 @@
 /// Regression tests for external package namespace ownership enforcement:
 /// public declarations from fetched packages must stay inside the package's declared
 /// namespace (exact name or `name.*`); private declarations and local packages are unchanged.
-namespace blood.ingest;
+namespace bloody.ingest;
 
 priv fn ext_ns_unit(path: str, text: str) -> SourceUnit {
     SourceUnit { path: path.clone(), batch: "app", text: text.clone() }
 }
 
-priv fn ext_ns_pkg(root: str, external: bool, pkg_name: str) -> blood.PkgMeta {
-    blood.PkgMeta {
-        id: blood.PackageId.of_root(root),
+priv fn ext_ns_pkg(root: str, external: bool, pkg_name: str) -> bloody.PkgMeta {
+    bloody.PkgMeta {
+        id: bloody.PackageId.of_root(root),
         trust: .User,
         allow_ffi: false,
         is_external: external,
@@ -19,7 +19,7 @@ priv fn ext_ns_pkg(root: str, external: bool, pkg_name: str) -> blood.PkgMeta {
     }
 }
 
-priv fn ext_ns_delta(pkgs: Vec<blood.PkgMeta>, units: Vec<SourceUnit>) -> IngestDelta {
+priv fn ext_ns_delta(pkgs: Vec<bloody.PkgMeta>, units: Vec<SourceUnit>) -> IngestDelta {
     IngestDelta { pkgs: pkgs.clone(), ops: [DeltaOp.Upsert { unit: u.clone() } for u in units] }
 }
 
@@ -30,7 +30,7 @@ priv fn ext_ns_pub(ns: str, name: str) -> BindKey {
 priv fn ext_ns_all_syntax(faults: Vec<LocatedFault>) -> bool {
     if faults.len() == 0 { return false }
     for f in faults {
-        if f.diags.len() != 1 || !(f.diags[0].code is blood.Code.Syntax) { return false }
+        if f.diags.len() != 1 || !(f.diags[0].code is bloody.Code.Syntax) { return false }
         let text = ext_ns_diag_text(f)
         if !text.starts_with(EXT_FOREIGN_NS_PREFIX) || !text.contains(EXT_FOREIGN_NS_INFIX) { return false }
     }
@@ -40,13 +40,13 @@ priv fn ext_ns_all_syntax(faults: Vec<LocatedFault>) -> bool {
 priv fn ext_ns_diag_text(f: LocatedFault) -> str {
     if f.diags.len() == 0 || f.diags[0].args.len() == 0 { return "" }
     match f.diags[0].args[0] {
-        blood.DiagArg.Word { text } => text.clone()
+        bloody.DiagArg.Word { text } => text.clone()
         _ => ""
     }
 }
 
 /// Build a single-unit `CheckoutBind` from pre-built M1 data for direct `checkout_admit_added` tests.
-priv fn checkout_bind_with_info(move unit: SourceUnit, move info: M1FileInfo, move surf: blood.Surface) -> CheckoutBind {
+priv fn checkout_bind_with_info(move unit: SourceUnit, move info: M1FileInfo, move surf: bloody.Surface) -> CheckoutBind {
     let edited = Set.new<str>()
     let _ = edited.insert(unit.path.clone())
     let pending: Map<str, (u64, u64)> = Map.new()
@@ -64,7 +64,7 @@ priv fn checkout_bind_with_info(move unit: SourceUnit, move info: M1FileInfo, mo
 }
 
 test "external namespace: exact package namespace, child namespace, and local companion are accepted" {
-    let pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
+    let pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
     let main = ext_ns_unit(
         "vendor/leftpad/main.bd",
         "namespace leftpad;\npub struct Box { n: u64 }\npub fn Box.new(b: Box) -> Box { b }\npub fn pad() -> u64 { 1 }\n",
@@ -79,7 +79,7 @@ test "external namespace: exact package namespace, child namespace, and local co
 }
 
 test "external namespace: prefix-boundary mismatches are refused" {
-    let pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
+    let pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
     let u1 = ext_ns_unit("vendor/leftpad/m1.bd", "namespace leftpad2;\npub fn pad() -> u64 { 1 }\n")
     let u2 = ext_ns_unit("vendor/leftpad/m2.bd", "namespace leftpad_extra;\npub fn pad() -> u64 { 1 }\n")
     let u3 = ext_ns_unit("vendor/leftpad/m3.bd", "namespace left;\npub fn pad() -> u64 { 1 }\n")
@@ -92,7 +92,7 @@ test "external namespace: prefix-boundary mismatches are refused" {
 }
 
 test "external namespace: foreign namespaces are refused and never block or overwrite local declarations" {
-    let ext_pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
+    let ext_pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
     let f1 = ext_ns_unit("vendor/leftpad/util.bd", "namespace app.util;\npub fn f() -> u64 { 1 }\n")
     let f2 = ext_ns_unit("vendor/leftpad/sub.bd", "namespace other.sub;\npub fn g() -> u64 { 2 }\n")
     let refused = stage_projected(ext_ns_delta(ext_pkgs, [f1, f2]), .WhenClean, 1)?
@@ -105,7 +105,7 @@ test "external namespace: foreign namespaces are refused and never block or over
     let local = ext_ns_unit("src/app.bd", "namespace app;\npub fn f() -> u64 { 1 }\n")
     let foreign = ext_ns_unit("vendor/leftpad/same.bd", "namespace app;\npub fn f() -> u64 { 2 }\n")
     let f_key = ext_ns_pub("app", "f")
-    let pkgs_lf: Vec<blood.PkgMeta> = [
+    let pkgs_lf: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/leftpad", true, "leftpad"),
     ]
@@ -119,7 +119,7 @@ test "external namespace: foreign namespaces are refused and never block or over
     assert ext_ns_all_syntax(lf.faults)
 
     let foreign_first = ext_ns_unit("aaa/leftpad/same.bd", "namespace app;\npub fn f() -> u64 { 2 }\n")
-    let pkgs_ef: Vec<blood.PkgMeta> = [
+    let pkgs_ef: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("aaa/leftpad", true, "leftpad"),
         ext_ns_pkg("src", false, ""),
     ]
@@ -134,7 +134,7 @@ test "external namespace: foreign namespaces are refused and never block or over
 }
 
 test "external namespace: dotted qualified declarations in the package's own namespace are refused" {
-    let pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
+    let pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
     let u = ext_ns_unit("vendor/leftpad/dotted.bd", "namespace leftpad;\npub fn app.util.f() -> u64 { 1 }\n")
     let cand = stage_projected(ext_ns_delta(pkgs, [u]), .WhenClean, 1)?
     assert cand.faults.len() == 1
@@ -144,7 +144,7 @@ test "external namespace: dotted qualified declarations in the package's own nam
 }
 
 test "external namespace: root namespace declarations are refused" {
-    let pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
+    let pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
     let u = ext_ns_unit(
         "vendor/leftpad/root.bd",
         "pub fn leftpad() -> u64 { 1 }\npub fn top() -> u64 { 2 }\n",
@@ -157,7 +157,7 @@ test "external namespace: root namespace declarations are refused" {
 }
 
 test "external namespace: default-public foreign declarations are refused while private stays accepted and isolated" {
-    let pkgs: Vec<blood.PkgMeta> = [
+    let pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/leftpad", true, "leftpad"),
     ]
@@ -166,18 +166,18 @@ test "external namespace: default-public foreign declarations are refused while 
     let local = ext_ns_unit("src/local.bd", "namespace app;\npub fn local() -> u64 { 1 }\n")
     let cand = stage_projected(ext_ns_delta(pkgs, [ext, local]), .WhenClean, 1)?
     assert cand.faults.len() == 1 && cand.faults[0].path == ext_path
-    assert cand.faults[0].diags[0].code is blood.Code.Syntax
+    assert cand.faults[0].diags[0].code is bloody.Code.Syntax
     assert cand.index.entries.get_view(ext_ns_pub("app", "bare")) is Option.None
     assert cand.index.entries.get_view(ext_ns_pub("app", "local")) is Option.Some(_)
     let priv_key = BindKey.Item { scope: VisScope.Private { unit_path: ext_path.clone() }, ns: "app", name: "hidden" }
     assert cand.index.entries.get_view(priv_key) is Option.Some(_)
-    let user = Option<blood.PackageTrust>.Some(.User)
+    let user = Option<bloody.PackageTrust>.Some(.User)
     assert lookup_priv_trusted(cand.index, ext_path, "app", "hidden", user) is ProbeHit.Hit
     assert lookup_priv_trusted(cand.index, "src/local.bd", "app", "hidden", user) is ProbeHit.Missing
 }
 
 test "external namespace: blank external package name fails closed" {
-    let pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/noname", true, "")]
+    let pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/noname", true, "")]
     let u = ext_ns_unit("vendor/noname/a.bd", "namespace leftpad;\npub fn ok() -> u64 { 1 }\n")
     let cand = stage_projected(ext_ns_delta(pkgs, [u]), .WhenClean, 1)?
     assert cand.faults.len() == 1
@@ -186,7 +186,7 @@ test "external namespace: blank external package name fails closed" {
 }
 
 test "external namespace: dotted package name owns only itself and its child namespaces" {
-    let pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/uid", true, "ui.desktop")]
+    let pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/uid", true, "ui.desktop")]
     let desk = ext_ns_unit("vendor/uid/desk.bd", "namespace ui.desktop;\npub fn open() -> u64 { 1 }\n")
     let mac = ext_ns_unit("vendor/uid/mac.bd", "namespace ui.desktop.mac;\npub fn open() -> u64 { 2 }\n")
     let short = ext_ns_unit("vendor/uid/short.bd", "namespace ui;\npub fn open() -> u64 { 3 }\n")
@@ -203,7 +203,7 @@ test "external namespace: dotted package name owns only itself and its child nam
 }
 
 test "external namespace: local packages may declare any namespace including with a blank name" {
-    let pkgs: Vec<blood.PkgMeta> = [
+    let pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/local", false, "localpkg"),
     ]
@@ -216,7 +216,7 @@ test "external namespace: local packages may declare any namespace including wit
 }
 
 test "external namespace: public impl ownership follows the declaration namespace" {
-    let pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
+    let pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
     let ikey = BindKey.Impl {
         trait_key: ImplTypeKey.Path { ns: "leftpad", name: "T", args: [] },
         head_key: ImplTypeKey.Path { ns: "leftpad", name: "S", args: [] },
@@ -240,7 +240,7 @@ test "external namespace: public impl ownership follows the declaration namespac
 }
 
 test "external namespace: dc_claim_synth rejects foreign public claims and accepts owned ones" {
-    let pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
+    let pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
     let ix = NameIndex { pkgs: pkgs.clone() }
     let file = "vendor/leftpad/claims.bd"
     let staged = Set.new<str>()
@@ -248,8 +248,8 @@ test "external namespace: dc_claim_synth rejects foreign public claims and accep
     let claim_state = DcClaimState { claims: Declarations {}, staged, changed_seen: Set.new<BindKey>() }
     let diff = IndexDiff {}
     let faults: Vec<LocatedFault> = []
-    let ext_pkg = blood.PackageId.of_root("vendor/leftpad")
-    let span = blood.TextSpan { lo: 0, hi: 1 }
+    let ext_pkg = bloody.PackageId.of_root("vendor/leftpad")
+    let span = bloody.TextSpan { lo: 0, hi: 1 }
     let bad_ck = ChildKey { parent_lin: Lineage { hi: 0u64, lo: 11u64 }, trait_lin: Option<Lineage>.None, slot: SynthSlot.PrimaryImpl }
     let bad_origin = sv3_origin(file)
     let bad_meta = DcClaimMeta {
@@ -257,11 +257,11 @@ test "external namespace: dc_claim_synth rejects foreign public claims and accep
         unit_origin: bad_origin,
         child_key: bad_ck,
         span,
-        trust: Option<blood.PackageTrust>.Some(.User),
+        trust: Option<bloody.PackageTrust>.Some(.User),
     }
     let bad_key = ext_ns_pub("app", "bad")
     assert dc_claim_synth(mut ix, mut claim_state, mut diff, mut faults, bad_meta, file, bad_key.clone(), "app.bad") is Option.None
-    assert faults.len() == 1 && faults[0].diags[0].code is blood.Code.Syntax
+    assert faults.len() == 1 && faults[0].diags[0].code is bloody.Code.Syntax
     assert ix.entries.get_view(bad_key) is Option.None
 
     let ok_ck = ChildKey { parent_lin: Lineage { hi: 0u64, lo: 12u64 }, trait_lin: Option<Lineage>.None, slot: SynthSlot.PrimaryImpl }
@@ -271,7 +271,7 @@ test "external namespace: dc_claim_synth rejects foreign public claims and accep
         unit_origin: ok_origin,
         child_key: ok_ck,
         span,
-        trust: Option<blood.PackageTrust>.Some(.User),
+        trust: Option<bloody.PackageTrust>.Some(.User),
     }
     let ok_key = ext_ns_pub("leftpad", "ok")
     assert dc_claim_synth(mut ix, mut claim_state, mut diff, mut faults, ok_meta, file, ok_key.clone(), "leftpad.ok") is Option.Some(_)
@@ -284,7 +284,7 @@ test "external namespace: dc_claim_synth rejects foreign public claims and accep
         unit_origin: child_origin,
         child_key: child_ck,
         span,
-        trust: Option<blood.PackageTrust>.Some(.User),
+        trust: Option<bloody.PackageTrust>.Some(.User),
     }
     let child_key = ext_ns_pub("leftpad.sub", "leaf")
     assert dc_claim_synth(mut ix, mut claim_state, mut diff, mut faults, child_meta, file, child_key.clone(), "leftpad.sub.leaf") is Option.Some(_)
@@ -293,7 +293,7 @@ test "external namespace: dc_claim_synth rejects foreign public claims and accep
 }
 
 test "external namespace: checkout_bind falls back and stage_mounted rejects a foreign external unit" {
-    let pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
+    let pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/leftpad", true, "leftpad")]
     let foreign = ext_ns_unit("vendor/leftpad/foreign.bd", "namespace app;\npub fn bad() -> u64 { 1 }\n")
     let valid = ext_ns_unit("vendor/leftpad/valid.bd", "namespace leftpad;\npub fn ok() -> u64 { 1 }\n")
     assert checkout_bind(ext_ns_delta(pkgs.clone(), [foreign.clone()]), 1) is Option.None
@@ -306,8 +306,8 @@ test "external namespace: checkout_bind falls back and stage_mounted rejects a f
 }
 
 test "external namespace: incremental mounted stages reject retained foreign declarations deterministically" {
-    let local_pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("src", false, "")]
-    let ext_pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("src", true, "leftpad")]
+    let local_pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("src", false, "")]
+    let ext_pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("src", true, "leftpad")]
     let u = ext_ns_unit("src/a.bd", "namespace app;\npub fn f() -> u64 { 1 }\n")
     let base = stage_projected(ext_ns_delta(local_pkgs, [u]), .WhenClean, 1)?
     assert base.faults.len() == 0
@@ -315,10 +315,10 @@ test "external namespace: incremental mounted stages reject retained foreign dec
     assert inc.faults.len() == 1
     assert inc.moves.len() == 0
     assert inc.faults[0].path == "src/a.bd"
-    assert inc.faults[0].diags.len() == 1 && inc.faults[0].diags[0].code is blood.Code.Syntax
+    assert inc.faults[0].diags.len() == 1 && inc.faults[0].diags[0].code is bloody.Code.Syntax
 
-    let base_pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/ext", true, "app")]
-    let renamed_pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/ext", true, "leftpad")]
+    let base_pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/ext", true, "app")]
+    let renamed_pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/ext", true, "leftpad")]
     let b = ext_ns_unit(
         "vendor/ext/b.bd",
         "namespace app.q;\npub fn cue() -> u64 { 1 }\nnamespace app.b;\npub fn bee() -> u64 { 2 }\n",
@@ -344,8 +344,8 @@ test "external namespace: incremental mounted stages reject retained foreign dec
         assert ext_ns_diag_text(renamed_again.faults[i]) == ext_ns_diag_text(renamed.faults[i])
     }
 
-    let snip_pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("", false, "")]
-    let snip_ext_pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("", true, "leftpad")]
+    let snip_pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("", false, "")]
+    let snip_ext_pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("", true, "leftpad")]
     let snip = ext_ns_unit("", "namespace app;\npub fn s() -> u64 { 1 }\n")
     let snip_base = stage_projected(ext_ns_delta(snip_pkgs, [snip]), .WhenClean, 1)?
     assert snip_base.faults.len() == 0
@@ -360,7 +360,7 @@ test "external namespace: retained public impl fails closed on external package 
     let types = ext_ns_unit("src/types.bd", "namespace defs;\npub trait T {}\npub struct S {}\n")
     let imp = ext_ns_unit("vendor/ext/imp.bd", "namespace app;\nimpl defs.T for defs.S {}\n")
 
-    let local_pkgs: Vec<blood.PkgMeta> = [
+    let local_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/ext", false, ""),
     ]
@@ -373,7 +373,7 @@ test "external namespace: retained public impl fails closed on external package 
         1,
     )?
     assert local_base.faults.len() == 0
-    let flip_pkgs: Vec<blood.PkgMeta> = [
+    let flip_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/ext", true, "leftpad"),
     ]
@@ -381,12 +381,12 @@ test "external namespace: retained public impl fails closed on external package 
         let _ = stage_mounted(IngestDelta { pkgs: flip_pkgs, ops: [] }, .WhenClean, 1, local_base.index.clone())?
         false
     } catch {
-        blood.Unsupported { .. } => true
+        bloody.Unsupported { .. } => true
         _ => ?
     }
     assert flipped
 
-    let ext_pkgs: Vec<blood.PkgMeta> = [
+    let ext_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/ext", true, "app"),
     ]
@@ -400,7 +400,7 @@ test "external namespace: retained public impl fails closed on external package 
     )?
     assert ext_base.faults.len() == 0
 
-    let rename_pkgs: Vec<blood.PkgMeta> = [
+    let rename_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/ext", true, "leftpad"),
     ]
@@ -408,12 +408,12 @@ test "external namespace: retained public impl fails closed on external package 
         let _ = stage_mounted(IngestDelta { pkgs: rename_pkgs.clone(), ops: [] }, .WhenClean, 1, ext_base.index.clone())?
         false
     } catch {
-        blood.Unsupported { .. } => true
+        bloody.Unsupported { .. } => true
         _ => ?
     }
     assert renamed
 
-    let same_ext_pkgs: Vec<blood.PkgMeta> = [
+    let same_ext_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/ext", true, "app"),
         ext_ns_pkg("vendor/other", true, "other"),
@@ -434,7 +434,7 @@ test "external namespace: retained public impl fails closed on external package 
 }
 
 test "external namespace: local declarations may not overlap a fetched package namespace" {
-    let pkgs: Vec<blood.PkgMeta> = [
+    let pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, "myshop"),
         ext_ns_pkg("vendor/app", true, "app"),
     ]
@@ -448,7 +448,7 @@ test "external namespace: local declarations may not overlap a fetched package n
     assert cand.faults[0].path == "src/main.bd" && ext_ns_diag_text(cand.faults[0]).contains("external package 'app' overlaps namespace 'app'")
     assert cand.faults[1].path == "src/util.bd" && ext_ns_diag_text(cand.faults[1]).contains("external package 'app' overlaps namespace 'app.util'")
 
-    let rev_pkgs: Vec<blood.PkgMeta> = [
+    let rev_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, "myshop"),
         ext_ns_pkg("vendor/u", true, "app.util"),
     ]
@@ -459,12 +459,12 @@ test "external namespace: local declarations may not overlap a fetched package n
     assert ext_ns_diag_text(rev_cand.faults[0]).contains("external package 'app.util' overlaps namespace 'app'")
 
     let ui = ext_ns_unit("src/u.bd", "namespace ui;\npub fn f() -> u64 { 1 }\n")
-    let pkgs_za: Vec<blood.PkgMeta> = [
+    let pkgs_za: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, "myshop"),
         ext_ns_pkg("vendor/ui_z", true, "ui.z"),
         ext_ns_pkg("vendor/ui_a", true, "ui.a"),
     ]
-    let pkgs_az: Vec<blood.PkgMeta> = [
+    let pkgs_az: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, "myshop"),
         ext_ns_pkg("vendor/ui_a", true, "ui.a"),
         ext_ns_pkg("vendor/ui_z", true, "ui.z"),
@@ -475,7 +475,7 @@ test "external namespace: local declarations may not overlap a fetched package n
     assert ext_ns_diag_text(za.faults[0]).contains("external package 'ui.a' overlaps namespace 'ui'")
     assert ext_ns_diag_text(az.faults[0]).contains("external package 'ui.a' overlaps namespace 'ui'")
 
-    let impl_pkgs: Vec<blood.PkgMeta> = [
+    let impl_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, "myshop"),
         ext_ns_pkg("vendor/app", true, "app"),
     ]
@@ -488,8 +488,8 @@ test "external namespace: local declarations may not overlap a fetched package n
 }
 
 test "external namespace: incremental mounted stage blocks retained local overlap" {
-    let local_pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("src", false, "")]
-    let local_ext_pkgs: Vec<blood.PkgMeta> = [
+    let local_pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("src", false, "")]
+    let local_ext_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/app", true, "app"),
     ]
@@ -502,8 +502,8 @@ test "external namespace: incremental mounted stage blocks retained local overla
     assert inc.faults.len() == 2
     assert inc.moves.len() == 0
     assert inc.faults[0].path == "src/a.bd" && inc.faults[1].path == "src/priv_only.bd"
-    assert inc.faults[0].diags.len() == 1 && inc.faults[0].diags[0].code is blood.Code.Syntax
-    assert inc.faults[1].diags.len() == 1 && inc.faults[1].diags[0].code is blood.Code.Syntax
+    assert inc.faults[0].diags.len() == 1 && inc.faults[0].diags[0].code is bloody.Code.Syntax
+    assert inc.faults[1].diags.len() == 1 && inc.faults[1].diags[0].code is bloody.Code.Syntax
 
     let imp = ext_ns_unit("src/imp.bd", "namespace app;\nimpl defs.T for defs.S {}\n")
     let imp_base = stage_projected(
@@ -516,7 +516,7 @@ test "external namespace: incremental mounted stage blocks retained local overla
         let _ = stage_mounted(IngestDelta { pkgs: local_ext_pkgs.clone(), ops: [] }, .WhenClean, 1, imp_base.index.clone())?
         false
     } catch {
-        blood.Unsupported { .. } => true
+        bloody.Unsupported { .. } => true
         _ => ?
     }
     assert refused
@@ -543,7 +543,7 @@ test "external namespace: incremental mounted stage blocks retained local overla
 
 test "external namespace: non-function item leaf clashes with external package head while functions stay allowed" {
     let pub_const = ext_ns_unit("src/main.bd", "namespace app;\npub const config: u64 = 1\n")
-    let pub_pkgs: Vec<blood.PkgMeta> = [
+    let pub_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/config", true, "config"),
     ]
@@ -553,7 +553,7 @@ test "external namespace: non-function item leaf clashes with external package h
     assert ext_ns_diag_text(pub_fault.faults[0]).contains("collides with item 'app.config'")
 
     let priv_const = ext_ns_unit("src/main.bd", "namespace app;\npriv const config: u64 = 1\n")
-    let priv_pkgs: Vec<blood.PkgMeta> = [
+    let priv_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/config", true, "config"),
     ]
@@ -562,7 +562,7 @@ test "external namespace: non-function item leaf clashes with external package h
     assert priv_plain.moves.len() == 0
     assert ext_ns_diag_text(priv_plain.faults[0]).contains("collides with item 'app.config'")
 
-    let dotted_pkgs: Vec<blood.PkgMeta> = [
+    let dotted_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/config-extra", true, "config.extra"),
     ]
@@ -580,7 +580,7 @@ test "external namespace: non-function item leaf clashes with external package h
     ]
     let kind_pkg: Vec<str> = ["user", "role", "cfg", "bus", "alias"]
     for k in 0..kind_body.len() {
-        let k_pkgs: Vec<blood.PkgMeta> = [
+        let k_pkgs: Vec<bloody.PkgMeta> = [
             ext_ns_pkg("src", false, ""),
             ext_ns_pkg("vendor/ext", true, kind_pkg[k]),
         ]
@@ -595,7 +595,7 @@ test "external namespace: non-function item leaf clashes with external package h
         "src/main.bd",
         "namespace app;\npub fn uuid() -> u64 { 1 }\npriv fn config() -> u64 { 2 }\n",
     )
-    let fn_pkgs: Vec<blood.PkgMeta> = [
+    let fn_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/uuid", true, "uuid"),
         ext_ns_pkg("vendor/config", true, "config"),
@@ -604,12 +604,12 @@ test "external namespace: non-function item leaf clashes with external package h
     assert fn_ok.faults.len() == 0
 
     let ui_unit = ext_ns_unit("src/main.bd", "namespace app;\npub const ui: u64 = 1\n")
-    let ui_za: Vec<blood.PkgMeta> = [
+    let ui_za: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/z", true, "ui.z"),
         ext_ns_pkg("vendor/a", true, "ui.a"),
     ]
-    let ui_az: Vec<blood.PkgMeta> = [
+    let ui_az: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/a", true, "ui.a"),
         ext_ns_pkg("vendor/z", true, "ui.z"),
@@ -620,12 +620,12 @@ test "external namespace: non-function item leaf clashes with external package h
     assert ext_ns_diag_text(d_za.faults[0]).contains("external package 'ui.a' collides with item 'app.ui'")
     assert ext_ns_diag_text(d_az.faults[0]).contains("external package 'ui.a' collides with item 'app.ui'")
 
-    let same_pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("vendor/config", true, "config")]
+    let same_pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("vendor/config", true, "config")]
     let same_unit = ext_ns_unit("vendor/config/main.bd", "namespace config;\npub const config: u64 = 1\n")
     let same = stage_projected(ext_ns_delta(same_pkgs, [same_unit]), .WhenClean, 1)?
     assert same.faults.len() == 0
 
-    let cross_pkgs: Vec<blood.PkgMeta> = [
+    let cross_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("vendor/shapes", true, "shapes"),
         ext_ns_pkg("vendor/lim", true, "lim"),
     ]
@@ -636,16 +636,16 @@ test "external namespace: non-function item leaf clashes with external package h
     assert ext_ns_diag_text(cross.faults[0]).contains("external package 'lim' collides with item 'shapes.lim'")
 
     let seed_unit = ext_ns_unit("src/main.bd", "namespace other;\npub const config: u64 = 1\n")
-    let seed_pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("src", false, "")]
+    let seed_pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("src", false, "")]
     let seed = stage_projected(ext_ns_delta(seed_pkgs, [seed_unit.clone()]), .WhenClean, 1)?
     assert seed.faults.len() == 0
-    let other_pkgs: Vec<blood.PkgMeta> = [
+    let other_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/other", true, "other_pkg"),
     ]
     let other_added = stage_mounted(IngestDelta { pkgs: other_pkgs, ops: [] }, .WhenClean, 1, seed.index.clone())?
     assert other_added.faults.len() == 0
-    let config_pkgs: Vec<blood.PkgMeta> = [
+    let config_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/config", true, "config"),
     ]
@@ -653,16 +653,16 @@ test "external namespace: non-function item leaf clashes with external package h
         let _ = stage_mounted(IngestDelta { pkgs: config_pkgs, ops: [] }, .WhenClean, 1, seed.index.clone())?
         false
     } catch {
-        blood.Unsupported { .. } => true
+        bloody.Unsupported { .. } => true
         _ => ?
     }
     assert config_refused
 
     let uuid_unit = ext_ns_unit("src/main.bd", "namespace other;\npub fn uuid() -> u64 { 1 }\n")
-    let uuid_seed_pkgs: Vec<blood.PkgMeta> = [ext_ns_pkg("src", false, "")]
+    let uuid_seed_pkgs: Vec<bloody.PkgMeta> = [ext_ns_pkg("src", false, "")]
     let uuid_seed = stage_projected(ext_ns_delta(uuid_seed_pkgs, [uuid_unit.clone()]), .WhenClean, 1)?
     assert uuid_seed.faults.len() == 0
-    let uuid_pkgs: Vec<blood.PkgMeta> = [
+    let uuid_pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/uuid", true, "uuid"),
     ]
@@ -670,7 +670,7 @@ test "external namespace: non-function item leaf clashes with external package h
         let _ = stage_mounted(IngestDelta { pkgs: uuid_pkgs.clone(), ops: [] }, .WhenClean, 1, uuid_seed.index.clone())?
         false
     } catch {
-        blood.Unsupported { .. } => true
+        bloody.Unsupported { .. } => true
         _ => ?
     }
     assert uuid_refused
@@ -679,7 +679,7 @@ test "external namespace: non-function item leaf clashes with external package h
 }
 
 test "external namespace: dc_claim_synth rejects local namespace overlap and non-function external head clash" {
-    let pkgs: Vec<blood.PkgMeta> = [
+    let pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/app", true, "app"),
         ext_ns_pkg("vendor/ui_sub", true, "ui.sub"),
@@ -694,11 +694,11 @@ test "external namespace: dc_claim_synth rejects local namespace overlap and non
     let claim_state = DcClaimState { claims: Declarations {}, staged, changed_seen: Set.new<BindKey>() }
     let diff = IndexDiff {}
     let faults: Vec<LocatedFault> = []
-    let span = blood.TextSpan { lo: 0, hi: 1 }
-    let trust = Option<blood.PackageTrust>.Some(.User)
+    let span = bloody.TextSpan { lo: 0, hi: 1 }
+    let trust = Option<bloody.PackageTrust>.Some(.User)
 
     let main = "src/main.bd"
-    let main_pkg = blood.PackageId.of_root("src")
+    let main_pkg = bloody.PackageId.of_root("src")
     let main_origin = sv3_origin(main)
     let ck1 = ChildKey { parent_lin: Lineage { hi: 0u64, lo: 101u64 }, trait_lin: Option<Lineage>.None, slot: SynthSlot.PrimaryImpl }
     let meta1 = DcClaimMeta { file_pkg: main_pkg, unit_origin: main_origin, child_key: ck1, span, trust, is_non_fn: false }
@@ -737,7 +737,7 @@ test "external namespace: dc_claim_synth rejects local namespace overlap and non
     assert faults.len() == 3
 
     let leftpad_file = "vendor/leftpad/d.bd"
-    let leftpad_pkg = blood.PackageId.of_root("vendor/leftpad")
+    let leftpad_pkg = bloody.PackageId.of_root("vendor/leftpad")
     let leftpad_origin = sv3_origin(leftpad_file)
     let ck6 = ChildKey { parent_lin: Lineage { hi: 0u64, lo: 106u64 }, trait_lin: Option<Lineage>.None, slot: SynthSlot.PrimaryImpl }
     let meta6 = DcClaimMeta { file_pkg: leftpad_pkg, unit_origin: leftpad_origin, child_key: ck6, span, trust, is_non_fn: true }
@@ -748,7 +748,7 @@ test "external namespace: dc_claim_synth rejects local namespace overlap and non
     assert ix.entries.get_view(key6) is Option.None
 
     let config_file = "vendor/config/d.bd"
-    let config_pkg = blood.PackageId.of_root("vendor/config")
+    let config_pkg = bloody.PackageId.of_root("vendor/config")
     let config_origin = sv3_origin(config_file)
     let ck7 = ChildKey { parent_lin: Lineage { hi: 0u64, lo: 107u64 }, trait_lin: Option<Lineage>.None, slot: SynthSlot.PrimaryImpl }
     let meta7 = DcClaimMeta { file_pkg: config_pkg, unit_origin: config_origin, child_key: ck7, span, trust, is_non_fn: true }
@@ -758,7 +758,7 @@ test "external namespace: dc_claim_synth rejects local namespace overlap and non
 }
 
 test "external namespace: checkout_bind and checkout_admit_added bail out on local overlap and external head clash" {
-    let pkgs: Vec<blood.PkgMeta> = [
+    let pkgs: Vec<bloody.PkgMeta> = [
         ext_ns_pkg("src", false, ""),
         ext_ns_pkg("vendor/app", true, "app"),
         ext_ns_pkg("vendor/config", true, "config"),
@@ -771,7 +771,7 @@ test "external namespace: checkout_bind and checkout_admit_added bail out on loc
     assert checkout_bind(ext_ns_delta(pkgs.clone(), [c]), 1) is Option.Some(_)
 
     let ok_unit = ext_ns_unit("src/added.bd", "test \"ok\" { () }\n")
-    let ok_surf = blood.parse(ok_unit.text)?
+    let ok_surf = bloody.parse(ok_unit.text)?
     let added = Set.new<str>()
     let _ = added.insert("src/added.bd")
     let empty_ix = frozen_checkout_index_empty()
@@ -780,7 +780,7 @@ test "external namespace: checkout_bind and checkout_admit_added bail out on loc
         item_idx: 0u32,
         key: ext_ns_pub("app", "bad"),
         store_name: "app.bad",
-        span: blood.TextSpan { lo: 0, hi: 1 },
+        span: bloody.TextSpan { lo: 0, hi: 1 },
         is_non_fn: false,
     }
     let i_app = M1FileInfo { origin: sv3_origin(ok_unit.path), ns: "", lin_count: 1u32, decls: [r_app] }
@@ -792,7 +792,7 @@ test "external namespace: checkout_bind and checkout_admit_added bail out on loc
         item_idx: 0u32,
         key: ext_ns_pub("myshop", "config"),
         store_name: "myshop.config",
-        span: blood.TextSpan { lo: 0, hi: 1 },
+        span: bloody.TextSpan { lo: 0, hi: 1 },
         is_non_fn: true,
     }
     let i_nonfn = M1FileInfo { origin: sv3_origin(ok_unit.path), ns: "", lin_count: 1u32, decls: [r_nonfn] }
@@ -804,7 +804,7 @@ test "external namespace: checkout_bind and checkout_admit_added bail out on loc
         item_idx: 0u32,
         key: ext_ns_pub("myshop", "config"),
         store_name: "myshop.config",
-        span: blood.TextSpan { lo: 0, hi: 1 },
+        span: bloody.TextSpan { lo: 0, hi: 1 },
         is_non_fn: false,
     }
     let i_fn = M1FileInfo { origin: sv3_origin(ok_unit.path), ns: "", lin_count: 1u32, decls: [r_fn] }

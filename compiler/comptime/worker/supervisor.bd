@@ -1,6 +1,6 @@
 /// Forked-child execution, crash/timeout isolation, and supervisor loop for `worker.bd`.
 /// Covers `wk_fork_ready`, `wk_reap_fault`, `RetireTarget`, `WkServe`, and `serve_listener_with`.
-namespace blood.comptime;
+namespace bloody.comptime;
 
 // ---------------------------------------------------------------------------
 // Forked-child execution with timeout and crash isolation
@@ -12,7 +12,7 @@ priv enum ReapResult {
     Failed(i32),
 }
 
-priv fn wk_reap_blocking(pid: i32) -> Option<i32> needs { std.sys.ProcSys } { blood.dev.reap_pid(pid) }
+priv fn wk_reap_blocking(pid: i32) -> Option<i32> needs { std.sys.ProcSys } { bloody.dev.reap_pid(pid) }
 
 priv fn wk_kill_and_reap(pid: i32) -> Option<i32> needs { std.sys.ProcSys } {
     if std.os.target() is std.os.Os.Windows | std.os.Os.Wasm || pid <= 0i32 { return .None }
@@ -102,7 +102,7 @@ priv fn wk_child_setup(
     if std.os.target() is std.os.Os.Windows | std.os.Os.Wasm { return ans_wr }
     if std.os.target() == std.os.Os.Linux {
         let _ = provide { LinuxWkSys } {
-            LinuxWkSys.prctl(blood.dev_x64.PR_SET_PDEATHSIG, std.sys.SIGKILL.to_u64(), 0u64, 0u64, 0u64)
+            LinuxWkSys.prctl(bloody.dev_x64.PR_SET_PDEATHSIG, std.sys.SIGKILL.to_u64(), 0u64, 0u64, 0u64)
         }
         if PosixWkSys.parent_pid() != parent_pid { std.sys.ProcSys._exit(125i32) }
     }
@@ -302,9 +302,9 @@ priv struct RetireTarget {
 /// A worker's state between requests: the libraries it maps, the runs it served (one-shot mode
 /// stops after the first), and whether its last reply was its last (`Shutdown`, or a recycle).
 priv struct WkServe {
-    priv libs: Map<blood.Hash, LibSlot>,
+    priv libs: Map<bloody.Hash, LibSlot>,
     /// Validated wire type tables cached per loaded library key (bounded by `WK_MAX_LIBS`).
-    priv tables: Map<blood.Hash, CachedWireTables> = Map.new(),
+    priv tables: Map<bloody.Hash, CachedWireTables> = Map.new(),
     priv runs_served: u64 = 0u64,
     priv stop: bool = false,
 }
@@ -373,7 +373,7 @@ priv fn wk_reply_frame(mut state: WkServe, body: [u8], high: i32) -> Option<Vec<
         wk_dispatch_msg(mut state, msg, high)
     }
     let is_ran = resp is .Ran { .. }
-    let encoded = blood.dev.encode(WorkerRespFrame { version: WORKER_PROTOCOL_VERSION, resp })
+    let encoded = bloody.dev.encode(WorkerRespFrame { version: WORKER_PROTOCOL_VERSION, resp })
     let bytes = if encoded.len() > WORKER_MAX_PACKET {
         // The `Oom` answer recycles the worker like any other (`wk_resp_retires`).
         if is_ran { state.stop = true }
@@ -382,7 +382,7 @@ priv fn wk_reply_frame(mut state: WkServe, body: [u8], high: i32) -> Option<Vec<
         } else {
             .Err { reason: "worker reply exceeds packet limit" }
         }
-        blood.dev.encode(WorkerRespFrame { version: WORKER_PROTOCOL_VERSION, resp: fallback })
+        bloody.dev.encode(WorkerRespFrame { version: WORKER_PROTOCOL_VERSION, resp: fallback })
     } else { encoded }
     .Some(bytes)
 }
@@ -430,7 +430,7 @@ priv fn serve_listener_with(
         ready_fd = -1i32
     }
     // Loaded libraries stay mapped until the process exits (`wk_handle_load_lib`).
-    let state = WkServe { libs: Map.new<blood.Hash, LibSlot>() }
+    let state = WkServe { libs: Map.new<bloody.Hash, LibSlot>() }
     let listener: std.os.Fd = std.os.from_raw(listener_fd)
     defer { let _ = std.os.into_raw(move listener) }
     let einval_streak: u64 = 0u64
@@ -444,7 +444,7 @@ priv fn serve_listener_with(
         let accepted: std.os.Fd = match (try std.os.unix_accept(listener)) {
             .Ok(s) => { einval_streak = 0u64; s },
             .Err(e) => {
-                if blood.dev.accept_error_is_transient(e.code, mut einval_streak) { continue }
+                if bloody.dev.accept_error_is_transient(e.code, mut einval_streak) { continue }
                 fail WorkerFault.Io("unix_accept failed: ${e.code}")
             },
         }

@@ -1,6 +1,6 @@
 #!/bin/sh
 # tools/prepare-almalinux8-sysroot.sh — make an isolated AlmaLinux 8 root filesystem for
-# linking Linux Blood release ELFs against glibc 2.28.
+# linking Linux Bloody release ELFs against glibc 2.28.
 #
 #   tools/prepare-almalinux8-sysroot.sh [--arch x86_64|aarch64] <out-dir>
 #
@@ -88,7 +88,7 @@ fi
 out=$(CDPATH= cd "$out" && pwd) || die "cannot enter output directory: $out"
 
 # glibc-2.28 is the runtime floor this sysroot must provide (image digest selected per --arch above).
-container="blood-almalinux8-${arch}-sysroot-$$"
+container="bdc-almalinux8-${arch}-sysroot-$$"
 tmp_tar=
 
 cleanup() {

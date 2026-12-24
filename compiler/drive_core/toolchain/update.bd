@@ -1,9 +1,9 @@
 /// Core bdc update engine: fetch the Anomaly Releases stable manifest, validate the
 /// target digest, and install the verified prebuilt toolchain.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 pub const UPDATE_DEFAULT_RELEASE_URL: str = "https://anoma.ly/release"
-pub const UPDATE_RELEASE_URL_ENV: str = "BLOOD_RELEASE_URL"
+pub const UPDATE_RELEASE_URL_ENV: str = "BDC_RELEASE_URL"
 pub const UPDATE_CHANNEL: str = "stable"
 priv const UPDATE_MAX_MANIFEST_BYTES: u64 = 262_144u64
 
@@ -48,7 +48,7 @@ priv fn update_http_loopback_ok(rest: str) -> bool {
     false
 }
 
-/// Validate and normalize the release base URL from BLOOD_RELEASE_URL (or the default).
+/// Validate and normalize the release base URL from BDC_RELEASE_URL (or the default).
 pub fn update_release_base_url(raw_env: str) -> Result<str, str> {
     let trimmed = raw_env.trim()
     if trimmed == "" { return Result.Ok(UPDATE_DEFAULT_RELEASE_URL) }
@@ -247,7 +247,7 @@ priv fn update_trim_win_root(raw: str) -> str {
 priv fn update_rollout_bucket(tc_root: str, version: str) -> u8 {
     let clean = update_trim_win_seps(tc_root)
     if clean == "" { return 99u8 }
-    let payload = "blood.update.rollout.v1\0${clean.len()}:$clean:${version.len()}:$version"
+    let payload = "bloody.update.rollout.v1\0${clean.len()}:$clean:${version.len()}:$version"
     let digest = std.crypto.sha256(std.bytes.of_str(payload).view_of())
     let v = std.bytes.load_u64_le(digest, 0u64)
     (v % 100u64).to_u8()
@@ -290,7 +290,7 @@ priv fn update_win_install_root(self_exe: str, tc_root: str, version: str) -> Op
             return Option.None
         }
         let norm_exe = if exe_parts.is_verbatim { self_exe } else { self_exe.replace("/", "\\") }
-        let suffix = "\\bin\\blood.exe"
+        let suffix = "\\bin\\bloody.exe"
         if update_ascii_lower(norm_exe).ends_with(suffix) && norm_exe.len() > suffix.len() {
             let prefix = norm_exe[0u64..(norm_exe.len() - suffix.len())].clone()
             let dir = update_trim_win_root(prefix)
@@ -333,7 +333,7 @@ priv fn update_win_install_ps1_args(version: str, repo: str, sha256: str, self_e
             let q_root = update_ps_single_quote(root)?
             if is_dispatcher {
                 flags = " -InstallRoot $q_root -NoPathUpdate"
-                activation = Option<str>.Some("Then activate it in PowerShell 7 with:\n  $$env:BLOOD_TOOLCHAIN = '$version'\n(Or pin a project with: bdc toolchain use $version)\n")
+                activation = Option<str>.Some("Then activate it in PowerShell 7 with:\n  $$env:BDC_TOOLCHAIN = '$version'\n(Or pin a project with: bdc toolchain use $version)\n")
             } else {
                 flags = " -InstallRoot $q_root"
             }
@@ -351,7 +351,7 @@ priv fn update_win_install_instructions(version: str, repo: str, sha256: str, se
         Option.Some(a) => a,
         Option.None => "",
     }
-    Result.Ok("Run in PowerShell 7 (pwsh) to download, inspect, and install on Windows:\n  $$installer = Join-Path ([System.IO.Path]::GetTempPath()) \"blood-install-$version-$$([guid]::NewGuid().ToString('N')).ps1\"\n  Invoke-WebRequest -Uri '$url' -OutFile $$installer\n  # Inspect $$installer before running:\n  pwsh -NoProfile -File $$installer $args\n  Remove-Item -LiteralPath $$installer -ErrorAction SilentlyContinue\n$activation")
+    Result.Ok("Run in PowerShell 7 (pwsh) to download, inspect, and install on Windows:\n  $$installer = Join-Path ([System.IO.Path]::GetTempPath()) \"bdc-install-$version-$$([guid]::NewGuid().ToString('N')).ps1\"\n  Invoke-WebRequest -Uri '$url' -OutFile $$installer\n  # Inspect $$installer before running:\n  pwsh -NoProfile -File $$installer $args\n  Remove-Item -LiteralPath $$installer -ErrorAction SilentlyContinue\n$activation")
 }
 
 /// Whether normalized exe lives inside <norm_root><sep>toolchains<sep>v<ver><sep>.
@@ -707,22 +707,22 @@ priv enum UpdateFetch {
     NotPublished,
 }
 
-/// Fetch <base_url>/blood/cli/stable.json with optional If-None-Match.
+/// Fetch <base_url>/bloody/cli/stable.json with optional If-None-Match.
 priv fn update_fetch_manifest(
     base_url: str,
     current_ver: str,
     etag: Option<str>,
 ) -> Result<UpdateFetch, str> needs { std.os.Libc } {
     let dir = try {
-        std.os.temp_dir(host_temp_dir(), "blood-upd")?
+        std.os.temp_dir(host_temp_dir(), "bdc-upd")?
     } catch {
         std.os.Errno { code } => return Result.Err("failed to create temp directory for release manifest: errno $code")
     }
     defer tc_rm_tree_best_effort(dir.clone())
     tc_require_real_dir(dir.clone(), "release manifest directory")?
     let (hdr_path, body_path) = update_manifest_paths_for(dir, host_path_style())
-    let url = "$base_url/blood/cli/$UPDATE_CHANNEL.json"
-    let ua = "blood/$UPDATE_CHANNEL/$current_ver"
+    let url = "$base_url/bloody/cli/$UPDATE_CHANNEL.json"
+    let ua = "bloody/$UPDATE_CHANNEL/$current_ver"
     let cmd = std.sys.command("curl")
     let base_args = tc_curl_base_args(base_url.starts_with("http://"))
     for a in base_args {
@@ -941,7 +941,7 @@ pub fn toolchain_update_exec(check_only: bool, offline: bool) -> (str, u8) needs
     let cwd = call_cwd() ?? "."
     let self_exe = self_image_path() ?? ""
     let tc_root = toolchain_root_dir()
-    toolchain_update_exec_with_cpu(check_only, offline, blood.BLOOD_VERSION, self_exe, tc_root, cwd, os, cpu)
+    toolchain_update_exec_with_cpu(check_only, offline, bloody.BDC_VERSION, self_exe, tc_root, cwd, os, cpu)
 }
 
 /// Execute update logic with explicit host state, deterministic for unit tests.
@@ -970,7 +970,7 @@ priv fn toolchain_update_exec_with_cpu(
     cpu: Option<std.os.CpuArch>,
 ) -> (str, u8) needs { std.os.Libc } {
     if offline || env_switch_on(env_text(TOOLCHAIN_OFFLINE_ENV)) {
-        return ("bdc: cannot check for updates while offline (--offline or BLOOD_OFFLINE=1)\n", 2u8)
+        return ("bdc: cannot check for updates while offline (--offline or BDC_OFFLINE=1)\n", 2u8)
     }
     let target_key = match update_target_key_for(os, cpu) {
         Option.Some(k) => k,

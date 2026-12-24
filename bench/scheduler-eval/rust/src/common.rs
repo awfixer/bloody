@@ -1,5 +1,5 @@
 //! Shared kernel of the Rust rivals: the mixing step, the checksum fold, the clocks and the
-//! nearest-rank percentile, identical to the Blood, Go and C copies, plus the fork-join pool the
+//! nearest-rank percentile, identical to the Bloody, Go and C copies, plus the fork-join pool the
 //! `std` flavor uses where the `rt` flavor uses Rayon or Tokio tasks.
 
 use std::collections::VecDeque;

@@ -1,7 +1,7 @@
 /// Lazy rows for the K2 read verbs. A read opens with an index of every admitted row (name,
 /// display, path, privacy, trust) and decodes a row's stored form only when a command touches it,
 /// so `show --sig` or `map --sig` over a small package never hydrates the whole mounted library.
-namespace blood.drive;
+namespace bloody.drive;
 
 /// How much of the catalog a read decodes when it opens. Dot candidates are never populated at
 /// open; the verbs that read them ask for the rows they need (`k2_ensure_all_dots` and friends).
@@ -34,11 +34,11 @@ fn k2_map_sig_only(req: MapRequest) -> bool { (req.sig || req.docs) && !req.deps
 
 /// One index row: everything a name lookup, a path filter or a privacy rule reads, nothing decoded.
 /// A row from the declarations has no id until it is loaded (`k2_bind_ids`).
-fn k2_index_row(id: Option<blood_core.DefId>, name: blood_core.DefName, path: str, private: bool, trust: blood.PackageTrust) -> K2Def {
+fn k2_index_row(id: Option<bloody_core.DefId>, name: bloody_core.DefName, path: str, private: bool, trust: bloody.PackageTrust) -> K2Def {
     K2Def {
-        id: id ?? blood_core.DefId { hi: 0u64, lo: 0u64 }, name: name.clone(), display: k2_display(name), path: path.clone(), private, trust, tag: "", stem: blood.zero_hash(), source: "", spans: [], prefix: 0u32,
-        anchor: .None, line: 0u64, slots: [], attached: .None, sidecar: blood.query.FormSidecar { owner: blood.query.ImplOwnership.Ordinary, kinds: [] },
-        def: blood.codec.empty_def(), open: [], dots: [], loaded: false, bound: id is .Some, text: false
+        id: id ?? bloody_core.DefId { hi: 0u64, lo: 0u64 }, name: name.clone(), display: k2_display(name), path: path.clone(), private, trust, tag: "", stem: bloody.zero_hash(), source: "", spans: [], prefix: 0u32,
+        anchor: .None, line: 0u64, slots: [], attached: .None, sidecar: bloody.query.FormSidecar { owner: bloody.query.ImplOwnership.Ordinary, kinds: [] },
+        def: bloody.codec.empty_def(), open: [], dots: [], loaded: false, bound: id is .Some, text: false
     }
 }
 
@@ -46,22 +46,22 @@ fn k2_index_row(id: Option<blood_core.DefId>, name: blood_core.DefName, path: st
 /// privacy from each binding key and trust from its package's metadata. `None` when the declarations
 /// cannot stand for the catalog (a repeated name, a package without metadata): the read then opens
 /// every row from the pin's catalog instead.
-fn k2_decl_rows(decls: Vec<V2Decl>, request: blood.query.QueryRequest) -> Option<Vec<K2Def>> {
-    let trusts: Map<str, blood.PackageTrust> = Map.new()
-    let seen = Set.new<blood_core.DefName>()
+fn k2_decl_rows(decls: Vec<V2Decl>, request: bloody.query.QueryRequest) -> Option<Vec<K2Def>> {
+    let trusts: Map<str, bloody.PackageTrust> = Map.new()
+    let seen = Set.new<bloody_core.DefName>()
     for d in decls {
         if !seen.insert(d.name.clone()) { return .None }
         if trusts.contains_str(d.name.pkg) { continue }
-        let raw = request.parameters.get_cloned(blood.query.pkg_meta_key(d.name.pkg)) ?? return .None
-        let meta = blood_core.unpacked<blood.PkgMeta>(raw) ?? return .None
+        let raw = request.parameters.get_cloned(bloody.query.pkg_meta_key(d.name.pkg)) ?? return .None
+        let meta = bloody_core.unpacked<bloody.PkgMeta>(raw) ?? return .None
         trusts.insert_str_view(d.name.pkg, meta.trust)
     }
-    let order = blood.sort_order<blood_core.DefName>([d.name.clone() for d in decls])
+    let order = bloody.sort_order<bloody_core.DefName>([d.name.clone() for d in decls])
     let rows: Vec<K2Def> = []
     for i in order {
         let d = decls[i]
         let trust = trusts.get_cloned_str(d.name.pkg) ?? return .None
-        rows.push(k2_index_row(.None, d.name, d.path, blood.ingest.vis_is_private(d.store_name), trust))
+        rows.push(k2_index_row(.None, d.name, d.path, bloody.ingest.vis_is_private(d.store_name), trust))
     }
     .Some(rows)
 }
@@ -80,9 +80,9 @@ fn k2_bind_ids(mut read: K2Read, rows: Vec<u64>) needs { std.sys.Fs } {
                 read.by_id.insert(id, i)
                 read.by_id_names.insert(id, read.defs[i].display.clone())
             }
-            read.ids = Option<blood.store_v2.Session>.Some(owner)
+            read.ids = Option<bloody.store_v2.Session>.Some(owner)
         }
-        Option.None => read.ids = Option<blood.store_v2.Session>.None
+        Option.None => read.ids = Option<bloody.store_v2.Session>.None
     }
 }
 
@@ -92,32 +92,32 @@ fn k2_load_row(mut read: K2Read, i: u64) -> K2RowLoad needs { std.sys.Fs } {
     if !read.defs[i].bound { return .Missing }
     let id = read.defs[i].id
     let .Some(m) = read.pin.member(id) else { return .Missing }
-    let blood.query.MemberInput { form, visibility, trust, sidecar, targets, .. } = move m
-    let tag = if form.canon.len() == 0 { "def" } else { q_tag_name(blood.codec.def_tag_of(form.canon[0])) }
-    let slot_ids: Vec<blood_core.DefId> = Vec.with_capacity(targets.len())
+    let bloody.query.MemberInput { form, visibility, trust, sidecar, targets, .. } = move m
+    let tag = if form.canon.len() == 0 { "def" } else { q_tag_name(bloody.codec.def_tag_of(form.canon[0])) }
+    let slot_ids: Vec<bloody_core.DefId> = Vec.with_capacity(targets.len())
     for t in targets {
-        if t is .Follow { lineage } { slot_ids.push(blood.query.as_id(lineage)) }
-        else { slot_ids.push(blood_core.DefId { hi: 0u64, lo: 0u64 }) }
+        if t is .Follow { lineage } { slot_ids.push(bloody.query.as_id(lineage)) }
+        else { slot_ids.push(bloody_core.DefId { hi: 0u64, lo: 0u64 }) }
     }
-    let private = visibility is blood.query.Visibility.Private
-    let draft0: Option<blood.Draft> = try {
-        Option<blood.Draft>.Some(blood.ingest.hydrate_slot_draft(move form, targets)?)
+    let private = visibility is bloody.query.Visibility.Private
+    let draft0: Option<bloody.Draft> = try {
+        Option<bloody.Draft>.Some(bloody.ingest.hydrate_slot_draft(move form, targets)?)
     } catch {
-        blood.drive_core.Corrupt { .. } => Option<blood.Draft>.None
-        blood.Unsupported { .. } => Option<blood.Draft>.None
+        bloody.drive_core.Corrupt { .. } => Option<bloody.Draft>.None
+        bloody.Unsupported { .. } => Option<bloody.Draft>.None
     }
     let .Some(draft) = move draft0 else { return .Corrupt }
-    let blood.Draft { def, open, dots } = move draft
+    let bloody.Draft { def, open, dots } = move draft
     // A captured item keeps its text and map; a mounted `std` row the warm read did not capture
     // reads its snippet from its library frame when a command prints it (`k2_need_text`).
     let ctx0 = read.sites.context(read.defs[i].name)
-    let (captured, source, spans, prefix, anchor): (bool, str, Vec<blood.ingest.ExprSpan>, u32, Option<blood.ingest.ItemAnchor>) = match move ctx0 {
+    let (captured, source, spans, prefix, anchor): (bool, str, Vec<bloody.ingest.ExprSpan>, u32, Option<bloody.ingest.ItemAnchor>) = match move ctx0 {
         Option.Some(ctx) => {
-            let blood.diag.StoreSpanContext { item_text, smap, anchor, .. } = move ctx
-            let blood.ingest.SourceMap { expr_spans, prefix_bytes, .. } = move smap
+            let bloody.diag.StoreSpanContext { item_text, smap, anchor, .. } = move ctx
+            let bloody.ingest.SourceMap { expr_spans, prefix_bytes, .. } = move smap
             (true, move item_text, move expr_spans, prefix_bytes, anchor)
         }
-        Option.None => (false, "", [], 0u32, Option<blood.ingest.ItemAnchor>.None)
+        Option.None => (false, "", [], 0u32, Option<bloody.ingest.ItemAnchor>.None)
     }
     let line: u64 = if anchor is Option.Some(at) { at.start_line.to_u64() } else { 0u64 }
     let stem = def.stem
@@ -146,7 +146,7 @@ fn k2_load_row(mut read: K2Read, i: u64) -> K2RowLoad needs { std.sys.Fs } {
 /// Decode `rows` under the pin. A moved pin explains every skipped row and refuses as superseded
 /// first; otherwise a touched row that is missing or cannot decode fails loudly instead of
 /// answering from a partial catalog.
-fn k2_load(mut read: K2Read, rows: Vec<u64>) needs { std.sys.Fs } fails { blood.query.QueryFault } {
+fn k2_load(mut read: K2Read, rows: Vec<u64>) needs { std.sys.Fs } fails { bloody.query.QueryFault } {
     let want: Vec<u64> = [i for i in rows if !read.defs[i].loaded]
     if want.len() == 0 { return }
     k2_bind_ids(mut read, want)
@@ -159,13 +159,13 @@ fn k2_load(mut read: K2Read, rows: Vec<u64>) needs { std.sys.Fs } fails { blood.
             K2RowLoad.Corrupt => corrupt += 1
         }
     }
-    if !read.pin.verify() { fail blood.query.QueryFault.Source(.Superseded) }
-    if corrupt != 0 { fail blood.query.QueryFault.Source(.Corrupt) }
-    if missing != 0 { fail blood.query.QueryFault.Source(.Unavailable) }
+    if !read.pin.verify() { fail bloody.query.QueryFault.Source(.Superseded) }
+    if corrupt != 0 { fail bloody.query.QueryFault.Source(.Corrupt) }
+    if missing != 0 { fail bloody.query.QueryFault.Source(.Unavailable) }
 }
 
 /// Decode `rows` and settle the text a printed signature or source reads.
-fn k2_need(mut read: K2Read, rows: Vec<u64>) needs { std.sys.Fs } fails { blood.query.QueryFault } {
+fn k2_need(mut read: K2Read, rows: Vec<u64>) needs { std.sys.Fs } fails { bloody.query.QueryFault } {
     k2_load(mut read, rows)?
     k2_need_text(mut read, rows)
 }
@@ -179,11 +179,11 @@ fn k2_slot_names(read: K2Read, d: K2Def) -> Vec<str> {
     for j in 0..d.slots.len() {
         if j < kind_count {
             match d.sidecar.kinds[j] {
-                blood.query.SlotKind.Pinned(hash) => {
-                    out.push(blood.drive_core.short_hash(hash))
+                bloody.query.SlotKind.Pinned(hash) => {
+                    out.push(bloody.drive_core.short_hash(hash))
                     continue
                 }
-                blood.query.SlotKind.Follow => ()
+                bloody.query.SlotKind.Follow => ()
             }
         }
         out.push(k2_name_at(read.by_id_names, d.slots[j]) ?? "")
@@ -200,8 +200,8 @@ fn k2_need_slot_names(mut read: K2Read, i: u64) -> bool needs { std.sys.Fs } {
     for j in 0..read.defs[i].slots.len() {
         if j < kind_count {
             match read.defs[i].sidecar.kinds[j] {
-                blood.query.SlotKind.Pinned(_) => continue
-                blood.query.SlotKind.Follow => ()
+                bloody.query.SlotKind.Pinned(_) => continue
+                bloody.query.SlotKind.Follow => ()
             }
         }
         let sid = read.defs[i].slots[j]
@@ -235,7 +235,7 @@ fn k2_need_text(mut read: K2Read, rows: Vec<u64>) needs { std.sys.Fs } {
 }
 
 /// One std row's snippet and map, from its file's frame (decoded once per read).
-fn k2_std_site(mut read: K2Read, path: str, lineage: blood.ingest.Lineage) -> Option<(str, blood.ingest.SourceMap)> needs { std.sys.Fs } {
+fn k2_std_site(mut read: K2Read, path: str, lineage: bloody.ingest.Lineage) -> Option<(str, bloody.ingest.SourceMap)> needs { std.sys.Fs } {
     if !read.std_file_at.contains_str(path) {
         let file = k2_std_frame(mut read, path) ?? return .None
         read.std_file_at.insert_str_view(path, read.std_files.len())
@@ -245,7 +245,7 @@ fn k2_std_site(mut read: K2Read, path: str, lineage: blood.ingest.Lineage) -> Op
     k2_std_row_text(read.std_files[at], lineage)
 }
 
-fn k2_std_row_text(file: StdFile, lineage: blood.ingest.Lineage) -> Option<(str, blood.ingest.SourceMap)> {
+fn k2_std_row_text(file: StdFile, lineage: bloody.ingest.Lineage) -> Option<(str, bloody.ingest.SourceMap)> {
     for row in file.rows {
         if row.binding.lineage != lineage { continue }
         if row.binding.text is .None { return .None }
@@ -263,9 +263,9 @@ fn k2_std_frame(mut read: K2Read, path: str) -> Option<StdFile> needs { std.sys.
     let count = read.lib.paths.len()
     let at = k2_std_path_at(read.lib.paths, path) ?? return .None
     if read.std_pack is .None {
-        let found: Option<(std.sys.Stat, Vec<u8>)> = try blood.store_v2.read_bounded("${std_bundle(read.lib.dir, read.lib.key)}/std.pack", STD_PACK_LIMIT)
+        let found: Option<(std.sys.Stat, Vec<u8>)> = try bloody.store_v2.read_bounded("${std_bundle(read.lib.dir, read.lib.key)}/std.pack", STD_PACK_LIMIT)
         let (_, raw) = found ?? return .None
-        if blood_core.digest(K2_PACK_DOMAIN, raw.view_of()) != read.lib.pack_digest { return .None }
+        if bloody_core.digest(K2_PACK_DOMAIN, raw.view_of()) != read.lib.pack_digest { return .None }
         read.std_pack = Option<Vec<u8>>.Some(raw)
     }
     let .Some(bytes) = read.std_pack else { return .None }
@@ -273,13 +273,13 @@ fn k2_std_frame(mut read: K2Read, path: str) -> Option<StdFile> needs { std.sys.
 }
 
 /// Frame `at` of `count` in an authenticated pack, decoded only when it is the one asked for.
-fn k2_std_frame_at(bytes: [u8], at: u64, count: u64, key: blood_core.ContentDigest, path: str) -> Option<StdFile> {
+fn k2_std_frame_at(bytes: [u8], at: u64, count: u64, key: bloody_core.ContentDigest, path: str) -> Option<StdFile> {
     let pos = 0u64
     for i in 0..count {
-        let n = (try blood.store_v2.record_length(bytes[pos..bytes.len()])).ok() ?? return .None
+        let n = (try bloody.store_v2.record_length(bytes[pos..bytes.len()])).ok() ?? return .None
         if n > STD_FRAME_LIMIT { return .None }
         if i == at {
-            let frame = (try blood.store_v2.open_envelope<StdFrame>(STD_ROWS_DOMAIN, bytes[pos..pos + n])).ok() ?? return .None
+            let frame = (try bloody.store_v2.open_envelope<StdFrame>(STD_ROWS_DOMAIN, bytes[pos..pos + n])).ok() ?? return .None
             if frame.key != key || frame.index != at || frame.count != count || frame.file.path != path { return .None }
             return .Some(frame.file.clone())
         }

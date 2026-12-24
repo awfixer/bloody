@@ -1,6 +1,6 @@
 # External Auditor Onboarding Pack: Bloody TLS 1.3 and X.509 Stack
 
-- **Repository:** [anomalyco/blood](https://github.com/anomalyco/blood) (MIT license)
+- **Repository:** [awfixer/bloody](https://github.com/awfixer/bloody) (MIT license)
 - **Snapshot date:** 2026-12-20, with line and test counts from 2026-12-21 (re-verify counts and
   hashes at the frozen audit commit)
 - **Security status:** Early pre-alpha, unaudited pure-Bloody TLS 1.3 and X.509 implementation. **Do
@@ -220,10 +220,10 @@ implemented in `compiler/emit/emit_ir.bd`. Per `compiler/drive/cli_parse.bd`, `-
 exports plain release IR and rejects `--lto`, `--pgo`, `--opt`, `--rt-prefix`, and sanitizers
 (`--asan`, `--tsan`, `--ubsan`); those flags apply to the linked binary build.
 
-In LLVM IR, internal Bloody symbols follow `blood$$<qualified.name>$$<hash>` or `blood_<name>`, while
+In LLVM IR, internal Bloody symbols follow `bloody$$<qualified.name>$$<hash>` or `bloody_<name>`, while
 `@export("name")` emits the exact unmangled symbol (for example, `ct_*` in
 `tools/binsec/harness/main.bd`). Runtime traps call `cold noreturn nounwind` helpers such as
-`@__blood_trap_assertion_failed`.
+`@__bloody_trap_assertion_failed`.
 
 `std/crypto/` declares seven `@intrinsic` operations:
 
@@ -233,7 +233,7 @@ In LLVM IR, internal Bloody symbols follow `blood$$<qualified.name>$$<hash>` or 
 | `try_crypto_ghash_blocks` | `std/crypto/aes_gcm.bd` | `compiler/llvm/crypto/aes_gcm.bd` | Returns `bool`. Uses PCLMULQDQ on x86-64 (`+pclmul`) or ARMv8 PMULL64 on AArch64 over complete 16-byte blocks. Returns `false` when absent so the SIMD-swizzle software GHASH runs. |
 | `crypto_sha256_blocks` | `std/crypto/sha256.bd` | `compiler/llvm/crypto/sha256.bd`, `compiler/llvm/crypto/sha256_avx2.bd` | Processes complete 64-byte blocks. Dispatches SHA-NI, 8-lane AVX2 plus a `noinline` 4-lane tail for `4..=7` blocks (volatile-zeroes its three 2,048-byte (6,144-byte) double-buffered / 1,024-byte stack message schedules before return or tail-call), or scalar on x86-64; ARMv8 SHA-256 on AArch64; `v128` on Wasm SIMD128; or scalar. |
 | `try_crypto_sha512_blocks` | `std/crypto/sha512.bd` | `compiler/llvm/crypto/sha512.bd` | Returns `bool`. Uses ARMv8.2 SHA-512 instructions (gated under LLVM `+sha3` on AArch64 macOS `NeonCrypto` or Linux `getauxval` `HWCAP_SHA3 \| HWCAP_SHA512`) over complete 128-byte blocks. Returns `false` on x86-64 and other targets so pure-Bloody SHA-512 runs. |
-| `try_crypto_sha1_blocks` | `std/crypto/sha1.bd` | `compiler/llvm/crypto/sha1.bd` | Returns `bool`. Uses x86-64 SHA-NI instructions (gated under LLVM `+sha,+ssse3,+sse4.1` on Linux, macOS, and Windows via cached CPUID probe `@__blood_cpuid_shani`, skipped under `SimdIsa.Generic`, `monotonic_contracts`, or disable flags) or ARMv8 `FEAT_SHA1` instructions (gated under LLVM `+sha2` on Apple ARM64 `NeonCrypto` or Linux `getauxval` `HWCAP_SHA1`) over complete 64-byte blocks, keeping the schedule in vector registers (zero stack allocas). Returns `false` without writing `state` on Wasm32, Windows ARM64, CPUs without the feature, and other targets so pure-Bloody SHA-1 runs. Not used by `pkg/tls`. |
+| `try_crypto_sha1_blocks` | `std/crypto/sha1.bd` | `compiler/llvm/crypto/sha1.bd` | Returns `bool`. Uses x86-64 SHA-NI instructions (gated under LLVM `+sha,+ssse3,+sse4.1` on Linux, macOS, and Windows via cached CPUID probe `@__bloody_cpuid_shani`, skipped under `SimdIsa.Generic`, `monotonic_contracts`, or disable flags) or ARMv8 `FEAT_SHA1` instructions (gated under LLVM `+sha2` on Apple ARM64 `NeonCrypto` or Linux `getauxval` `HWCAP_SHA1`) over complete 64-byte blocks, keeping the schedule in vector registers (zero stack allocas). Returns `false` without writing `state` on Wasm32, Windows ARM64, CPUs without the feature, and other targets so pure-Bloody SHA-1 runs. Not used by `pkg/tls`. |
 | `atomic_addr` | `std/crypto/secret.bd`, `std/crypto/siphash.bd` | `compiler/llvm/llvm_body.bd` | Returns the address of a slot as `u64`. Used by `std.rt.crypto_volatile_zero_vec_u8` to inspect the `data` pointer and `cap` field of a 24-byte `Vec<u8>` header in place without copying. |
 | `buf_grow_u8` | `std/crypto/secret.bd` | `compiler/llvm/buf.bd` | Exposes already-allocated spare tail bytes `used..cap` of a `buf<u8>` in place so `crypto_volatile_zero_vec_u8` wipes `[0..cap)` via `std.mem.volatile_zero` before truncating back to `0`. |
 
@@ -290,7 +290,7 @@ Cumulative non-test `.bd` totals for common engagement scopes:
 - **Local co-tenant cache and microarchitectural timing (caveats):** Secret-dependent branches,
   secret-indexed memory lookups, and integer division in secret-bearing paths are treated as bugs.
   However, existing automated checks (`tools/binsec` and `tools/ctgrind`) run only on Linux `x86-64`
-  (not `arm64`), BINSEC latches `__blood_cpuid_*` to `1` (software path only), and neither tool
+  (not `arm64`), BINSEC latches `__bloody_cpuid_*` to `1` (software path only), and neither tool
   models speculative execution (Spectre), CPU frequency scaling, execution-port contention, or
   register spills below `%rsp`. Resistance against co-tenant microarchitectural leakage beyond
   data-oblivious control flow and memory addresses is not currently verified.
@@ -361,17 +361,17 @@ verification only).
 - **AES-GCM and constant-time CI coverage boundaries:** dynamic constant-time execution is Linux
   `x86-64` only; `arm64` receives the static `udiv`/`sdiv` disassembly gate via
   `ctgrind --arm64-div`. Exact automated coverage is:
-  - **BINSEC/Rel (`tools/binsec`):** runs **only** with `BLOOD_CPU=x86-64` and `BLOOD_LTO=off` in
+  - **BINSEC/Rel (`tools/binsec`):** runs **only** with `BDC_CPU=x86-64` and `BDC_LTO=off` in
     both `.github/workflows/crypto-binsec.yml` (push/PR) and
-    `.github/workflows/compiler-release.yml` (6-way sharded release gate); `BLOOD_LTO=thin` and
-    `full` are available only via manual `workflow_dispatch`. Latches `__blood_cpuid_*` to `1`
+    `.github/workflows/compiler-release.yml` (6-way sharded release gate); `BDC_LTO=thin` and
+    `full` are available only via manual `workflow_dispatch`. Latches `__bloody_cpuid_*` to `1`
     (software path only, skipping AES-NI, PCLMULQDQ, and SHA-NI). Covers AES-128/256-GCM key init,
     hoist, and `seal`, `HalfConn` seal/rekey, `KeySchedule`, and erasure checks for `tls.AeadKey`
     (ChaCha20), `tls.Sha2`, `tls.Hmac`, and `std.crypto` hash/HMAC/SipKey/BLAKE3 state, but omits
     `aes128_gcm_open`, `aes256_gcm_open`, `chacha20_poly1305_open`, `rsa_sign`, and ECDSA `sign`.
     `p256_*`/`p384_*` targets restrict scalars to odd values below `2^255`/`2^383` against
     generator `G`.
-  - **Valgrind `ctgrind` (`tools/ctgrind`):** runs `BLOOD_CPU=x86-64-v3` with `BLOOD_LTO=off` on
+  - **Valgrind `ctgrind` (`tools/ctgrind`):** runs `BDC_CPU=x86-64-v3` with `BDC_LTO=off` on
     push/PR in `.github/workflows/crypto-ctgrind.yml` (`generic`, `thin`, and `full` are manual
     `workflow_dispatch` only), and runs the 2×3 matrix `cpu: [x86-64-v3, generic]` ×
     `lto: [off, thin, full]` in `.github/workflows/compiler-release.yml` (so `generic`, `thin`,
@@ -384,7 +384,7 @@ verification only).
     also pass `--arm64-div` to verify emitted `aarch64-unknown-linux-gnu` object files contain zero
     integer `udiv`/`sdiv` instructions, and `rsa_sign.bd` baseline sites are resolved
     dynamically from `// ctgrind:allow(...)` comment anchors (`tools/ctgrind/src/anchors.bd`).
-    Unlike BINSEC, `ctgrind` does not latch `__blood_cpuid_*`: it executes whichever
+    Unlike BINSEC, `ctgrind` does not latch `__bloody_cpuid_*`: it executes whichever
     AES-NI/PCLMULQDQ path Valgrind exposes on the runner CPU (including `gcm_open_hw` when
     supported) rather than forcing both software and hardware paths separately. See Section 4.4
     regarding raw-log inspection of the 4 capped suites.
@@ -502,10 +502,10 @@ kernels, or HTTP integration:
 
 ## 4. Running Existing Verification and Dumping IR/Assembly
 
-**Prerequisites:** A `blood` compiler binary (pinned release seed metadata lives in
+**Prerequisites:** A `bloody` compiler binary (pinned release seed metadata lives in
 `.github/release/seed.json`; Linux/macOS provisioning helper is `.github/release/seed.sh`),
 Clang 16+, `ld.lld` on Linux, `git`, and `llvm-objdump` or `objdump`. Before you start, run
-`export BLOOD_CC=/path/to/clang` with the Clang you want to audit with. Without it, Bloody and
+`export BDC_CC=/path/to/clang` with the Clang you want to audit with. Without it, Bloody and
 `tools/tls-audit-dump.sh` can each pick a different one.
 
 ### 4.1 Unit, KAT, and Recorded-Handshake Tests
@@ -515,13 +515,13 @@ From the repository root (`bdc check`, `bdc lint`, and `bdc test` sync the local
 ```sh
 bdc check pkg/tls/
 bdc lint pkg/tls/
-BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 bdc test pkg/tls/
+BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1 bdc test pkg/tls/
 bdc test pkg/tls/io/
 bdc test std/crypto/
 bdc test -k 'RFC 8448' pkg/tls/record_tests.bd
 ```
 
-`BLOOD_RT_SCRUB=1` fills freed blocks and arenas with `0xDD`. `BLOOD_RT_NOCACHE=1` bypasses the
+`BDC_RT_SCRUB=1` fills freed blocks and arenas with `0xDD`. `BDC_RT_NOCACHE=1` bypasses the
 internal free-list cache so allocations go directly to `malloc`/`free`.
 
 ### 4.2 C2SP Wycheproof (`tools/wycheproof`)
@@ -547,12 +547,12 @@ printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/wycheproof"
 
 (
   cd "$tmp"
-  export BLOOD_STD_STORE=0
-  export BLOOD_OBJ_CACHE=0
+  export BDC_STD_STORE=0
+  export BDC_OBJ_CACHE=0
   bdc load --db .db .
   bdc check --db .db --all-errors tools/wycheproof/
   bdc lint --db .db tools/wycheproof/
-  BLOOD_RT_SCRUB=1 bdc test --db .db tools/wycheproof/
+  BDC_RT_SCRUB=1 bdc test --db .db tools/wycheproof/
   bdc build --db .db wycheproof.main -o wycheproof
 )
 
@@ -569,8 +569,8 @@ Matches `.github/workflows/crypto-binsec.yml` and `tools/binsec/README.md`.
 `tools/binsec/targets.tsv` is the catalog of `secure` targets (covering `std.crypto` and `pkg/tls`,
 including secret-erasure checks) and `insecure` negative controls (unwiped erasure controls plus
 branch/memory/bit self-tests). Both PR/push CI and `.github/workflows/compiler-release.yml` (which
-shards targets 6 ways across `crypto-binsec-shard`) run only `BLOOD_CPU=x86-64` with
-`BLOOD_LTO=off` (`thin` and `full` are manual `workflow_dispatch` options only).
+shards targets 6 ways across `crypto-binsec-shard`) run only `BDC_CPU=x86-64` with
+`BDC_LTO=off` (`thin` and `full` are manual `workflow_dispatch` options only).
 
 Copy `"$tmp/out"` before the shell exits if you want to retain the logs and `summary.md`:
 
@@ -581,17 +581,17 @@ trap 'rm -rf "$tmp"' EXIT INT TERM
 mkdir -p "$tmp/bin" "$tmp/out"
 (
   cd tools/binsec
-  BLOOD_LTO=off bdc --db "$tmp/db" test
-  BLOOD_LTO=off bdc --db "$tmp/db" build blood_binsec.main -o "$tmp/bin/blood-binsec"
+  BDC_LTO=off bdc --db "$tmp/db" test
+  BDC_LTO=off bdc --db "$tmp/db" build bloody_binsec.main -o "$tmp/bin/bdc-binsec"
 )
-"$tmp/bin/blood-binsec" check-spec
-BLOOD_CPU=x86-64 BLOOD_LTO=off "$tmp/bin/blood-binsec" build \
-  --blood "$(command -v blood)" --bin "$tmp/bin/harness"
+"$tmp/bin/bdc-binsec" check-spec
+BDC_CPU=x86-64 BDC_LTO=off "$tmp/bin/bdc-binsec" build \
+  --blood "$(command -v bloody)" --bin "$tmp/bin/harness"
 
 docker run --rm --network none --user "$(id -u):$(id -g)" --group-add 1001 \
-  -e BLOOD_CPU=x86-64 -e BLOOD_LTO=off \
+  -e BDC_CPU=x86-64 -e BDC_LTO=off \
   -v "$PWD:/src:ro" -v "$tmp/bin:/bin-in:ro" -v "$tmp/out:/out:rw" \
-  -w /src --entrypoint /bin-in/blood-binsec \
+  -w /src --entrypoint /bin-in/bdc-binsec \
   binsec/binsec@sha256:09b9e4387d108777ded752dbb6ba3887dff2126656563c03db8c464e55bcd819 \
   run --bin /bin-in/harness --out /out --summary-md /out/summary.md all
 cat "$tmp/out/summary.md"
@@ -611,7 +611,7 @@ run with poisoned secrets), 2 negative controls, a zero-tolerance `objdump -d` i
 gate on `x86-64` (plus `udiv`/`sdiv` on `aarch64-unknown-linux-gnu` with `--arm64-div`) across
 `std.crypto`, `std.Redacted`, `tls`, and `ctgrind_harness`, and (with `--include-known-leaks`) 4
 tracked capped suites. Because `ctgrind` does not latch
-`__blood_cpuid_*`, it executes whichever AES-NI/PCLMULQDQ path Valgrind exposes on the runner CPU
+`__bloody_cpuid_*`, it executes whichever AES-NI/PCLMULQDQ path Valgrind exposes on the runner CPU
 rather than forcing both software and hardware paths independently.
 
 | Suite | Cap (errors / contexts) | Primary documented causes |
@@ -631,7 +631,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 (
   cd tools/ctgrind
-  BLOOD_LTO=off BLOOD_OBJ_CACHE=0 bdc --db "$tmp/db" build ctgrind.main -o "$tmp/ctgrind"
+  BDC_LTO=off BDC_OBJ_CACHE=0 bdc --db "$tmp/db" build ctgrind.main -o "$tmp/ctgrind"
 )
 "$tmp/ctgrind" --root . --out "$tmp/logs" --cpu x86-64-v3 --lto off --include-known-leaks --arm64-div
 cat "$tmp/logs/summary.md"
@@ -640,8 +640,8 @@ cat "$tmp/logs/summary.md"
 ### 4.5 Dumping Reproducible LLVM IR and Assembly (`tools/tls-audit-dump.sh`)
 
 `tools/tls-audit-dump.sh` stages `package.bd`, `std/`, `pkg/verify/`, `pkg/tls/`, and a
-pure-Bloody verification harness into a temporary workspace with `BLOOD_STD_STORE=0`,
-`BLOOD_OBJ_CACHE=0`, and a fresh `--db` store (leaving the repository untouched). The default
+pure-Bloody verification harness into a temporary workspace with `BDC_STD_STORE=0`,
+`BDC_OBJ_CACHE=0`, and a fresh `--db` store (leaving the repository untouched). The default
 `binsec` harness (`tools/binsec/harness`, entry `binsec_harness.main`) has zero C sources and
 anchors the `@export("ct_*")` entry points over `std.crypto` and `pkg/tls` so they remain visible
 for IR and disassembly inspection. Pass
@@ -669,8 +669,8 @@ Generated output layout:
 
 ```text
 <out-dir>/
-├── .tls-audit-dump-marker  ownership marker (`blood-tls-audit-dump-v1`; excluded from SHA256SUMS.txt)
-├── metadata.txt            git HEAD, cleanliness, blood/cc/objdump versions, target triple, flags
+├── .tls-audit-dump-marker  ownership marker (`bdc-tls-audit-dump-v1`; excluded from SHA256SUMS.txt)
+├── metadata.txt            git HEAD, cleanliness, bloody/cc/objdump versions, target triple, flags
 ├── ir/
 │   ├── 0000-*.ll           sorted textual LLVM IR shards
 │   ├── MANIFEST.txt        entry, target, cc metadata, cflags, shard lengths and digests
@@ -682,7 +682,7 @@ Generated output layout:
 └── SHA256SUMS.txt          sorted SHA-256 digests of all generated dump outputs
 ```
 
-The script writes `.tls-audit-dump-marker` (containing `blood-tls-audit-dump-v1`, excluded from
+The script writes `.tls-audit-dump-marker` (containing `bdc-tls-audit-dump-v1`, excluded from
 `SHA256SUMS.txt`) when creating or populating `<out-dir>`. Passing `--force` refuses any non-empty
 directory that lacks a valid regular `.tls-audit-dump-marker`, and the script rejects symlink
 `<out-dir>` paths (including dangling symlinks), `/`, the repository root, and `$HOME`. Disassembly
@@ -730,9 +730,9 @@ git status --porcelain
 set -eu
 cat .github/release/seed.json
 bdc --version
-export BLOOD_CC="${BLOOD_CC:?set it to the Clang to audit with}"
-"$BLOOD_CC" --version
-"$BLOOD_CC" -dumpmachine
+export BDC_CC="${BDC_CC:?set it to the Clang to audit with}"
+"$BDC_CC" --version
+"$BDC_CC" -dumpmachine
 uname -srm
 ```
 
@@ -758,13 +758,13 @@ git ls-tree -r --name-only HEAD -- pkg/tls/io | grep '\.bd$' | grep -v '_tests\.
 set -eu
 bdc check pkg/tls/ pkg/tls/io/ std/crypto/
 bdc lint pkg/tls/ pkg/tls/io/ std/crypto/
-BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 bdc test pkg/tls/ pkg/tls/io/ std/crypto/
+BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1 bdc test pkg/tls/ pkg/tls/io/ std/crypto/
 ```
 
 6. **Run cryptographic verification suites (Sections 4.2–4.4):**
    - Wycheproof (`tools/wycheproof`, pinned at `cb2308fa39a7451e03405ef4796d62dc9924d82d`).
    - x509-limbo (`tools/tls-limbo`, pinned at `5a527272010712a5f27ba70eaacb3cc3e72f30cd`).
-   - BINSEC/Rel (`tools/binsec`, Linux `x86-64`, `BLOOD_CPU=x86-64`, `BLOOD_LTO=off`).
+   - BINSEC/Rel (`tools/binsec`, Linux `x86-64`, `BDC_CPU=x86-64`, `BDC_LTO=off`).
    - Valgrind `ctgrind` (`tools/ctgrind`, Linux `x86-64`, `x86-64-v3` and `generic`, `lto=off`, `lto=thin`,
      and `lto=full`).
 

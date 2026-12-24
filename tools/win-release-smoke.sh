@@ -80,9 +80,9 @@ bwc)
     got=$(printf 'a b\nc\n' | "$exe" -l) || fail "bwc -l exited $?"
     [ "$(printf '%s' "$got" | tr -d ' ')" = "2" ] || fail "bwc -l printed '$got', not 2"
     ;;
-blood-sd)
-    got=$(printf 'foo bar\n' | "$exe" foo baz) || fail "blood-sd exited $?"
-    [ "$got" = "baz bar" ] || fail "blood-sd printed '$got', not 'baz bar'"
+bdc-sd)
+    got=$(printf 'foo bar\n' | "$exe" foo baz) || fail "bdc-sd exited $?"
+    [ "$got" = "baz bar" ] || fail "bdc-sd printed '$got', not 'baz bar'"
     ;;
 bhash)
     got=$(printf 'abc' | "$exe" -a sha256) || fail "bhash -a sha256 exited $?"
@@ -91,9 +91,9 @@ bhash)
         *) fail "bhash sha256 of 'abc' printed '$got'" ;;
     esac
     ;;
-blood-loc)
-    got=$("$exe" --json apps/bgrep) || fail "blood-loc --json exited $?"
-    [ -n "$got" ] || fail "blood-loc --json printed nothing"
+bdc-loc)
+    got=$("$exe" --json apps/bgrep) || fail "bdc-loc --json exited $?"
+    [ -n "$got" ] || fail "bdc-loc --json printed nothing"
     ;;
 bfzf)
     got=$(printf 'alpha\nbeta\n' | "$exe" alp) || fail "bfzf exited $?"
@@ -123,14 +123,14 @@ bsort)
     want=$(printf 'a\nb\nc')
     [ "$got" = "$want" ] || fail "bsort printed '$got', not a, b, c"
     ;;
-blood-tools)
-    got=$("$exe" status --json --dir "$tmp/shims" --log "$tmp/fb.log") || fail "blood-tools status --json exited $?"
+bdc-tools)
+    got=$("$exe" status --json --dir "$tmp/shims" --log "$tmp/fb.log") || fail "bdc-tools status --json exited $?"
     case $got in
-        *'"standard": "rg"'*'"blood": "bgrep"'*) ;;
-        *) fail "blood-tools status --json printed '$got'" ;;
+        *'"standard": "rg"'*'"bloody": "bgrep"'*) ;;
+        *) fail "bdc-tools status --json printed '$got'" ;;
     esac
-    "$exe" shim --dir "$tmp/shims" > "$tmp/shim.out" || fail "blood-tools shim exited $?"
-    [ -f "$tmp/shims/rg" ] || fail "blood-tools shim wrote no rg shim"
+    "$exe" shim --dir "$tmp/shims" > "$tmp/shim.out" || fail "bdc-tools shim exited $?"
+    [ -f "$tmp/shims/rg" ] || fail "bdc-tools shim wrote no rg shim"
     ;;
 *)
     fail "no live smoke defined for '$tool' (add one here and in tools/win-release-targets.tsv)"

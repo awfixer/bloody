@@ -1,9 +1,9 @@
 /// Unit and execution tests for the standalone static Linux x86-64 ELF64 publisher.
-namespace blood.dev_x64;
+namespace bloody.dev_x64;
 
-priv fn elf_test_hash(n: u64) -> blood.Hash { blood.Hash { a: 7u64, b: 11u64, c: 13u64, d: n } }
+priv fn elf_test_hash(n: u64) -> bloody.Hash { bloody.Hash { a: 7u64, b: 11u64, c: 13u64, d: n } }
 
-priv fn test_chmod(path: str, mode: u32) needs { std.os.Libc } fails { blood.dev.Fallback } {
+priv fn test_chmod(path: str, mode: u32) needs { std.os.Libc } fails { bloody.dev.Fallback } {
     let flags = std.os.O_RDONLY | std.os.o_nofollow() | std.os.O_NONBLOCK
     let fd: std.os.Fd = std.os.open(path, flags, 0u32) ?? fail decline("open test path $path")
     defer std.os.close_quiet(move fd)
@@ -11,14 +11,14 @@ priv fn test_chmod(path: str, mode: u32) needs { std.os.Libc } fails { blood.dev
     if !ok { fail decline("chmod test path $path") }
 }
 
-priv fn elf_test_read_const(dfd: std.os.DirFd, id: blood.Hash) -> Option<StandaloneConst> needs { std.os.Libc } {
+priv fn elf_test_read_const(dfd: std.os.DirFd, id: bloody.Hash) -> Option<StandaloneConst> needs { std.os.Libc } {
     try {
         Option.Some(read_const(dfd, id)?)
-    } catch { blood.dev.Fallback { .. } => Option.None }
+    } catch { bloody.dev.Fallback { .. } => Option.None }
 }
 
-priv fn elf_test_entry(slot: u32) -> blood.dev.Entry {
-    blood.dev.Entry { id: elf_test_hash(slot.to_u64() + 1u64), abi: elf_test_hash(100u64 + slot.to_u64()), slot }
+priv fn elf_test_entry(slot: u32) -> bloody.dev.Entry {
+    bloody.dev.Entry { id: elf_test_hash(slot.to_u64() + 1u64), abi: elf_test_hash(100u64 + slot.to_u64()), slot }
 }
 
 priv fn elf_mov_eax_ret(imm: u8) -> Vec<u8> {
@@ -27,17 +27,17 @@ priv fn elf_mov_eax_ret(imm: u8) -> Vec<u8> {
 }
 
 test "standalone_trap_name accepts built-in trap hooks and rejects others" {
-    assert standalone_trap_name("__blood_trap_integer_overflow") == .Some("integer_overflow")
-    assert standalone_trap_name("__blood_trap_bounds") == .Some("bounds")
-    assert standalone_trap_name("__blood_trap_overflow_among") == .Some("overflow_among")
-    assert standalone_trap_name("__blood_trap_no_such_trap") is .None
-    assert standalone_trap_name("__blood_trap_") is .None
-    assert standalone_trap_name("blood_dev_alloc") is .None
+    assert standalone_trap_name("__bloody_trap_integer_overflow") == .Some("integer_overflow")
+    assert standalone_trap_name("__bloody_trap_bounds") == .Some("bounds")
+    assert standalone_trap_name("__bloody_trap_overflow_among") == .Some("overflow_among")
+    assert standalone_trap_name("__bloody_trap_no_such_trap") is .None
+    assert standalone_trap_name("__bloody_trap_") is .None
+    assert standalone_trap_name("bloody_dev_alloc") is .None
     assert standalone_trap_name("write") is .None
 }
 
 test "standalone_elf emits a valid W^X static ELF64 ET_EXEC with section headers" {
-    let main = blood.dev.DevUnit { entry: elf_test_entry(0u32), code: elf_mov_eax_ret(42u8) }
+    let main = bloody.dev.DevUnit { entry: elf_test_entry(0u32), code: elf_mov_eax_ret(42u8) }
     let bytes = standalone_elf_with_consts([main], [], 0u32)?
     let parsed = binfmt.parse_elf64(bytes.view_of()) ?? return assert false
     assert parsed.ehdr.e_type == binfmt.ET_EXEC
@@ -55,41 +55,41 @@ test "standalone_elf emits a valid W^X static ELF64 ET_EXEC with section headers
     assert binfmt.find_section(bytes.view_of(), parsed, ".text") is .Some
 }
 
-priv fn elf_refuses(res: Result<Vec<u8>, blood.dev.Fallback>, want: str) -> bool {
+priv fn elf_refuses(res: Result<Vec<u8>, bloody.dev.Fallback>, want: str) -> bool {
     match res {
-        .Err(blood.dev.Fallback { reason }) => reason.contains(want)
+        .Err(bloody.dev.Fallback { reason }) => reason.contains(want)
         .Ok(_) => false
     }
 }
 
 test "standalone_elf refuses unsupported imports, writable data, and bad relocations" {
     let ok_code = elf_mov_eax_ret(0u8)
-    let sys_imp = blood.dev.Reloc { at: 0u64, kind: .Call32, target: .Import { provider: .System, name: "write" }, addend: -4 }
-    assert elf_refuses(try standalone_elf_with_consts([blood.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [sys_imp] }], [], 0u32), "unsupported import write")
-    let rt_imp = blood.dev.Reloc { at: 0u64, kind: .Call32, target: .Import { provider: .Runtime, name: "blood_dev_alloc" }, addend: -4 }
-    assert elf_refuses(try standalone_elf_with_consts([blood.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [rt_imp] }], [], 0u32), "unsupported import blood_dev_alloc")
-    assert elf_refuses(try standalone_elf_with_consts([blood.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), data: [1u8] }], [], 0u32), "writable data segment unsupported")
-    let oob = blood.dev.Reloc { at: 4u64, kind: .Rel32, target: .Function(elf_test_entry(0u32)), addend: -4 }
-    assert elf_refuses(try standalone_elf_with_consts([blood.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [oob] }], [], 0u32), "relocation outside segment")
-    let r1 = blood.dev.Reloc { at: 0u64, kind: .Rel32, target: .Function(elf_test_entry(0u32)), addend: -4 }
-    let r2 = blood.dev.Reloc { at: 2u64, kind: .Rel32, target: .Function(elf_test_entry(0u32)), addend: -4 }
-    assert elf_refuses(try standalone_elf_with_consts([blood.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [r1, r2] }], [], 0u32), "overlapping relocations")
-    let bad_slot = blood.dev.Reloc { at: 0u64, kind: .Slot32, target: .Function(elf_test_entry(0u32)), addend: 0 }
-    assert elf_refuses(try standalone_elf_with_consts([blood.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [bad_slot] }], [], 0u32), "invalid Slot32 relocation")
-    let bad_call0 = blood.dev.Reloc { at: 0u64, kind: .Call32, target: .Function(elf_test_entry(0u32)), addend: 0 }
-    assert elf_refuses(try standalone_elf_with_consts([blood.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [bad_call0] }], [], 0u32), "invalid Call32 addend")
-    let bad_call8 = blood.dev.Reloc { at: 0u64, kind: .Call32, target: .Function(elf_test_entry(0u32)), addend: -8 }
-    assert elf_refuses(try standalone_elf_with_consts([blood.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [bad_call8] }], [], 0u32), "invalid Call32 addend")
-    let ok_call = blood.dev.Reloc { at: 1u64, kind: .Call32, target: .Function(elf_test_entry(0u32)), addend: -4 }
-    assert (try standalone_elf_with_consts([blood.dev.DevUnit { entry: elf_test_entry(0u32), code: [0xe8u8, 0u8, 0u8, 0u8, 0u8, 0xc3u8], relocs: [ok_call] }], [], 0u32)) is .Ok
+    let sys_imp = bloody.dev.Reloc { at: 0u64, kind: .Call32, target: .Import { provider: .System, name: "write" }, addend: -4 }
+    assert elf_refuses(try standalone_elf_with_consts([bloody.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [sys_imp] }], [], 0u32), "unsupported import write")
+    let rt_imp = bloody.dev.Reloc { at: 0u64, kind: .Call32, target: .Import { provider: .Runtime, name: "bloody_dev_alloc" }, addend: -4 }
+    assert elf_refuses(try standalone_elf_with_consts([bloody.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [rt_imp] }], [], 0u32), "unsupported import bloody_dev_alloc")
+    assert elf_refuses(try standalone_elf_with_consts([bloody.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), data: [1u8] }], [], 0u32), "writable data segment unsupported")
+    let oob = bloody.dev.Reloc { at: 4u64, kind: .Rel32, target: .Function(elf_test_entry(0u32)), addend: -4 }
+    assert elf_refuses(try standalone_elf_with_consts([bloody.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [oob] }], [], 0u32), "relocation outside segment")
+    let r1 = bloody.dev.Reloc { at: 0u64, kind: .Rel32, target: .Function(elf_test_entry(0u32)), addend: -4 }
+    let r2 = bloody.dev.Reloc { at: 2u64, kind: .Rel32, target: .Function(elf_test_entry(0u32)), addend: -4 }
+    assert elf_refuses(try standalone_elf_with_consts([bloody.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [r1, r2] }], [], 0u32), "overlapping relocations")
+    let bad_slot = bloody.dev.Reloc { at: 0u64, kind: .Slot32, target: .Function(elf_test_entry(0u32)), addend: 0 }
+    assert elf_refuses(try standalone_elf_with_consts([bloody.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [bad_slot] }], [], 0u32), "invalid Slot32 relocation")
+    let bad_call0 = bloody.dev.Reloc { at: 0u64, kind: .Call32, target: .Function(elf_test_entry(0u32)), addend: 0 }
+    assert elf_refuses(try standalone_elf_with_consts([bloody.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [bad_call0] }], [], 0u32), "invalid Call32 addend")
+    let bad_call8 = bloody.dev.Reloc { at: 0u64, kind: .Call32, target: .Function(elf_test_entry(0u32)), addend: -8 }
+    assert elf_refuses(try standalone_elf_with_consts([bloody.dev.DevUnit { entry: elf_test_entry(0u32), code: ok_code.clone(), relocs: [bad_call8] }], [], 0u32), "invalid Call32 addend")
+    let ok_call = bloody.dev.Reloc { at: 1u64, kind: .Call32, target: .Function(elf_test_entry(0u32)), addend: -4 }
+    assert (try standalone_elf_with_consts([bloody.dev.DevUnit { entry: elf_test_entry(0u32), code: [0xe8u8, 0u8, 0u8, 0u8, 0u8, 0xc3u8], relocs: [ok_call] }], [], 0u32)) is .Ok
 }
 
 test "standalone_elf pads .text gaps with 0xcc, keeps .rodata 0x00, aligns consts, and is deterministic" {
     let e0 = elf_test_entry(0u32)
     let e1 = elf_test_entry(1u32)
-    let u0 = blood.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(1u8), rodata: [0x11u8] }
-    let trap_rel = blood.dev.Reloc { at: 2u64, kind: .Slot32, target: .Import { provider: .Runtime, name: "__blood_trap_bounds" }, addend: -4 }
-    let u1 = blood.dev.DevUnit { entry: e1, code: [0xffu8, 0x15u8, 0u8, 0u8, 0u8, 0u8, 0xc3u8], rodata: [0x22u8], relocs: [trap_rel] }
+    let u0 = bloody.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(1u8), rodata: [0x11u8] }
+    let trap_rel = bloody.dev.Reloc { at: 2u64, kind: .Slot32, target: .Import { provider: .Runtime, name: "__bloody_trap_bounds" }, addend: -4 }
+    let u1 = bloody.dev.DevUnit { entry: e1, code: [0xffu8, 0x15u8, 0u8, 0u8, 0u8, 0u8, 0xc3u8], rodata: [0x22u8], relocs: [trap_rel] }
     let bytes = standalone_elf_with_consts([u0.clone(), u1], [], 0u32)?
     let parsed = binfmt.parse_elf64(bytes.view_of()) ?? return assert false
     let text_idx = binfmt.find_section(bytes.view_of(), parsed, ".text") ?? return assert false
@@ -105,7 +105,7 @@ test "standalone_elf pads .text gaps with 0xcc, keeps .rodata 0x00, aligns const
 
     let a_first = StandaloneConst { name: "a_first", align: 1u64, bytes: [0x33u8] }
     let c_aligned = StandaloneConst { name: "c_aligned", align: 64u64, bytes: [0x5au8] }
-    let plain = blood.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(0u8) }
+    let plain = bloody.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(0u8) }
     let b_ab = standalone_elf_with_consts([plain.clone()], [a_first.clone(), c_aligned.clone()], 0u32)?
     let b_ba = standalone_elf_with_consts([plain], [c_aligned, a_first], 0u32)?
     assert b_ab == b_ba
@@ -120,19 +120,19 @@ test "standalone_elf pads .text gaps with 0xcc, keeps .rodata 0x00, aligns const
 
 test "standalone_elf_with_consts rejects malformed const definitions and relocations" {
     let e0 = elf_test_entry(0u32)
-    let ok_u = blood.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(0u8) }
+    let ok_u = bloody.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(0u8) }
     let c_ok = StandaloneConst { name: "c_val", align: 1u64, bytes: [9u8] }
     assert elf_refuses(try standalone_elf_with_consts([ok_u.clone()], [StandaloneConst { name: "", align: 1u64, bytes: [1u8] }], 0u32), "empty const name")
-    assert elf_refuses(try standalone_elf_with_consts([ok_u.clone()], [StandaloneConst { name: "__blood_trap_bounds", align: 1u64, bytes: [1u8] }], 0u32), "collides with trap hook __blood_trap_bounds")
+    assert elf_refuses(try standalone_elf_with_consts([ok_u.clone()], [StandaloneConst { name: "__bloody_trap_bounds", align: 1u64, bytes: [1u8] }], 0u32), "collides with trap hook __bloody_trap_bounds")
     assert elf_refuses(try standalone_elf_with_consts([ok_u.clone()], [c_ok.clone(), c_ok.clone()], 0u32), "duplicate const c_val")
     for bad_align in [0u64, 3u64, 6u64, 8192u64] {
         assert elf_refuses(try standalone_elf_with_consts([ok_u.clone()], [StandaloneConst { name: "c_a", align: bad_align, bytes: [1u8] }], 0u32), "invalid const alignment")
     }
     assert (try standalone_elf_with_consts([ok_u.clone()], [StandaloneConst { name: "c_page", align: 4096u64, bytes: [1u8] }], 0u32)) is .Ok
-    let call_const = blood.dev.Reloc { at: 1u64, kind: .Call32, target: .Import { provider: .Runtime, name: "c_val" }, addend: -4 }
-    assert elf_refuses(try standalone_elf_with_consts([blood.dev.DevUnit { entry: e0, code: [0xe8u8, 0u8, 0u8, 0u8, 0u8, 0xc3u8], relocs: [call_const] }], [c_ok.clone()], 0u32), "invalid Call32 targeting const c_val")
-    let sys_const = blood.dev.Reloc { at: 0u64, kind: .Rel32, target: .Import { provider: .System, name: "c_val" }, addend: -4 }
-    assert elf_refuses(try standalone_elf_with_consts([blood.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(0u8), relocs: [sys_const] }], [c_ok.clone()], 0u32), "unsupported import c_val")
+    let call_const = bloody.dev.Reloc { at: 1u64, kind: .Call32, target: .Import { provider: .Runtime, name: "c_val" }, addend: -4 }
+    assert elf_refuses(try standalone_elf_with_consts([bloody.dev.DevUnit { entry: e0, code: [0xe8u8, 0u8, 0u8, 0u8, 0u8, 0xc3u8], relocs: [call_const] }], [c_ok.clone()], 0u32), "invalid Call32 targeting const c_val")
+    let sys_const = bloody.dev.Reloc { at: 0u64, kind: .Rel32, target: .Import { provider: .System, name: "c_val" }, addend: -4 }
+    assert elf_refuses(try standalone_elf_with_consts([bloody.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(0u8), relocs: [sys_const] }], [c_ok.clone()], 0u32), "unsupported import c_val")
     assert elf_refuses(try standalone_elf_with_consts([ok_u.clone()], [StandaloneConst { name: "z_bad", align: 1u64, bytes: [0u8], zeroed: true }], 0u32), "must have empty bytes")
     let rel0 = StandaloneConstReloc { at: 0u64, target: .Local(0u64) }
     assert elf_refuses(try standalone_elf_with_consts([ok_u.clone()], [StandaloneConst { name: "z_rel", align: 8u64, size: 8u64, zeroed: true, relocs: [rel0.clone()] }], 0u32), "cannot carry relocations")
@@ -157,17 +157,17 @@ test "standalone_elf_with_consts rejects malformed const definitions and relocat
 test "publish_standalone executes a two-unit GOT call and a trap stub on Linux x86-64" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.Host } {
-        let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-x64-elf")?
+        let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "bdc-x64-elf")?
         defer { std.os.remove_all(dir) ?? () }
         let root = cache_root("$dir/cache")?
         let e0 = elf_test_entry(0u32)
         let e1 = elf_test_entry(1u32)
         // slot 0 (callee): mov eax, 42; ret
-        let u0 = blood.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(42u8) }
+        let u0 = bloody.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(42u8) }
         // slot 1 (main): call qword ptr [rip + disp32] (to e0 via GOT); ret
         let call_code: Vec<u8> = [0xffu8, 0x15u8, 0u8, 0u8, 0u8, 0u8, 0xc3u8]
-        let call_rel = blood.dev.Reloc { at: 2u64, kind: .Slot32, target: .Function(e0), addend: -4 }
-        let u1 = blood.dev.DevUnit { entry: e1, code: call_code.clone(), relocs: [call_rel] }
+        let call_rel = bloody.dev.Reloc { at: 2u64, kind: .Slot32, target: .Function(e0), addend: -4 }
+        let u1 = bloody.dev.DevUnit { entry: e1, code: call_code.clone(), relocs: [call_rel] }
         let img = Image { root: root.clone(), provider: standalone_provider(), roots: .Program(true) }
         stage(mut img, [u0, u1])?
         let bin = "$dir/ok.elf"
@@ -180,11 +180,11 @@ test "publish_standalone executes a two-unit GOT call and a trap stub on Linux x
 
         // slot 1 (main): mov rax, qword ptr [rip + disp32]; jmp rax (x64_mov_got -> Function)
         let mov_code: Vec<u8> = [0x48u8, 0x8bu8, 0x05u8, 0u8, 0u8, 0u8, 0u8, 0xffu8, 0xe0u8]
-        let mov_rel = blood.dev.Reloc { at: 3u64, kind: .Slot32, target: .Function(e0), addend: -4 }
+        let mov_rel = bloody.dev.Reloc { at: 3u64, kind: .Slot32, target: .Function(e0), addend: -4 }
         let mimg = Image { root: root.clone(), provider: standalone_provider(), roots: .Program(true) }
         stage(mut mimg, [
-            blood.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(42u8) },
-            blood.dev.DevUnit { entry: e1, code: mov_code, relocs: [mov_rel] },
+            bloody.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(42u8) },
+            bloody.dev.DevUnit { entry: e1, code: mov_code, relocs: [mov_rel] },
         ])?
         let mbin = "$dir/mov_fn.elf"
         let _ = publish_standalone_digest(mimg, 1u32, [], mbin.clone(), "test.elf")?
@@ -192,9 +192,9 @@ test "publish_standalone executes a two-unit GOT call and a trap stub on Linux x
         mcmd.env = .Some(["PATH="])
         assert std.sys.Process.run_status(mcmd)?.status == .Code(42)
 
-        // Trap stub: call qword ptr [rip + disp32] to __blood_trap_integer_overflow -> stderr + exit 101.
-        let trap_rel = blood.dev.Reloc { at: 2u64, kind: .Slot32, target: .Import { provider: .Runtime, name: "__blood_trap_integer_overflow" }, addend: -4 }
-        let ut = blood.dev.DevUnit { entry: e0, code: call_code, relocs: [trap_rel] }
+        // Trap stub: call qword ptr [rip + disp32] to __bloody_trap_integer_overflow -> stderr + exit 101.
+        let trap_rel = bloody.dev.Reloc { at: 2u64, kind: .Slot32, target: .Import { provider: .Runtime, name: "__bloody_trap_integer_overflow" }, addend: -4 }
+        let ut = bloody.dev.DevUnit { entry: e0, code: call_code, relocs: [trap_rel] }
         let timg = Image { root, provider: standalone_provider(), roots: .Program(true) }
         stage(mut timg, [ut])?
         let tbin = "$dir/trap.elf"
@@ -203,14 +203,14 @@ test "publish_standalone executes a two-unit GOT call and a trap stub on Linux x
         tcmd.env = .Some(["PATH="])
         let tout = std.sys.Process.run_status(tcmd)?
         assert tout.status == .Code(101)
-        assert tout.stderr.contains("blood trap: integer_overflow")
+        assert tout.stderr.contains("bloody trap: integer_overflow")
     }
 }
 
 test "publish_standalone_digest executes Rel32, Slot32, Abs64, zeroed, local, and fn-ptr consts on Linux x86-64" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.Host } {
-        let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-x64-elf-const")?
+        let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "bdc-x64-elf-const")?
         defer { std.os.remove_all(dir) ?? () }
         let root = cache_root("$dir/cache")?
         let e0 = elf_test_entry(0u32)
@@ -236,13 +236,13 @@ test "publish_standalone_digest executes Rel32, Slot32, Abs64, zeroed, local, an
             0x01u8, 0xd0u8,                             // 38..40: add eax, edx
             0xc3u8,                                     // 40: ret
         ]
-        let rels: Vec<blood.dev.Reloc> = [
-            blood.dev.Reloc { at: 3u64, kind: .Rel32, target: .Import { provider: .Runtime, name: "c_byte" }, addend: -4 },
-            blood.dev.Reloc { at: 13u64, kind: .Slot32, target: .Import { provider: .Runtime, name: "c_qword" }, addend: -4 },
-            blood.dev.Reloc { at: 24u64, kind: .Abs64, target: .Import { provider: .Runtime, name: "c_ptr" }, addend: 0 },
+        let rels: Vec<bloody.dev.Reloc> = [
+            bloody.dev.Reloc { at: 3u64, kind: .Rel32, target: .Import { provider: .Runtime, name: "c_byte" }, addend: -4 },
+            bloody.dev.Reloc { at: 13u64, kind: .Slot32, target: .Import { provider: .Runtime, name: "c_qword" }, addend: -4 },
+            bloody.dev.Reloc { at: 24u64, kind: .Abs64, target: .Import { provider: .Runtime, name: "c_ptr" }, addend: 0 },
         ]
         let img = Image { root: root.clone(), provider: standalone_provider(), roots: .Program(true) }
-        stage(mut img, [blood.dev.DevUnit { entry: e0, code, relocs: rels }])?
+        stage(mut img, [bloody.dev.DevUnit { entry: e0, code, relocs: rels }])?
         let cids = stage_consts(root.clone(), [c_byte, c_qword, c_target, c_ptr])?
         let bin = "$dir/sum.elf"
         let _ = publish_standalone_digest(img.clone(), 0u32, cids.clone(), bin.clone(), "test.elf")?
@@ -275,7 +275,7 @@ test "publish_standalone_digest executes Rel32, Slot32, Abs64, zeroed, local, an
             0xc3u8,                                     // ret
         ]
         let zimg = Image { root: root.clone(), provider: standalone_provider(), roots: .Program(true) }
-        stage(mut zimg, [blood.dev.DevUnit { entry: e0, code: zcode, relocs: [blood.dev.Reloc { at: 3u64, kind: .Rel32, target: .Import { provider: .Runtime, name: "c_zero" }, addend: -4 }] }])?
+        stage(mut zimg, [bloody.dev.DevUnit { entry: e0, code: zcode, relocs: [bloody.dev.Reloc { at: 3u64, kind: .Rel32, target: .Import { provider: .Runtime, name: "c_zero" }, addend: -4 }] }])?
         let zids = stage_consts(root.clone(), [c_zero])?
         let zbin = "$dir/zero.elf"
         let _ = publish_standalone_digest(zimg, 0u32, zids, zbin.clone(), "test.elf")?
@@ -297,7 +297,7 @@ test "publish_standalone_digest executes Rel32, Slot32, Abs64, zeroed, local, an
             0xc3u8,                                                 // ret
         ]
         let limg = Image { root: root.clone(), provider: standalone_provider(), roots: .Program(true) }
-        stage(mut limg, [blood.dev.DevUnit { entry: e0, code: lcode, relocs: [blood.dev.Reloc { at: 2u64, kind: .Abs64, target: .Import { provider: .Runtime, name: "c_local" }, addend: 0 }] }])?
+        stage(mut limg, [bloody.dev.DevUnit { entry: e0, code: lcode, relocs: [bloody.dev.Reloc { at: 2u64, kind: .Abs64, target: .Import { provider: .Runtime, name: "c_local" }, addend: 0 }] }])?
         let lids = stage_consts(root.clone(), [c_local])?
         let lbin = "$dir/local.elf"
         let _ = publish_standalone_digest(limg, 0u32, lids, lbin.clone(), "test.elf")?
@@ -316,8 +316,8 @@ test "publish_standalone_digest executes Rel32, Slot32, Abs64, zeroed, local, an
         ]
         let fimg = Image { root: root.clone(), provider: standalone_provider(), roots: .Program(true) }
         stage(mut fimg, [
-            blood.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(42u8) },
-            blood.dev.DevUnit { entry: e1, code: fcode, relocs: [blood.dev.Reloc { at: 2u64, kind: .Abs64, target: .Import { provider: .Runtime, name: "c_fn" }, addend: 0 }] },
+            bloody.dev.DevUnit { entry: e0, code: elf_mov_eax_ret(42u8) },
+            bloody.dev.DevUnit { entry: e1, code: fcode, relocs: [bloody.dev.Reloc { at: 2u64, kind: .Abs64, target: .Import { provider: .Runtime, name: "c_fn" }, addend: 0 }] },
         ])?
         let fids = stage_consts(root, [c_fn])?
         let fbin = "$dir/fnptr.elf"
@@ -331,7 +331,7 @@ test "publish_standalone_digest executes Rel32, Slot32, Abs64, zeroed, local, an
 test "read_const rejects group and world writable staged const files" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.Host } {
-        let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "blood-x64-const-mode")?
+        let dir = std.os.temp_dir(provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp", "bdc-x64-const-mode")?
         defer { std.os.remove_all(dir) ?? () }
         let root = cache_root("$dir/cache")?
         let dfd: std.os.DirFd = std.os.DirFd.open_dir_nofollow(root)?

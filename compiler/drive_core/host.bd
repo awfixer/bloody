@@ -1,11 +1,11 @@
 /// Driver process facts and environment. The host runs the tools; the link target can differ.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 /// Some compiler tests invoke a second runner in the child. An explicitly
 /// scoped capture records only the selected driver's batch, not the harness
 /// nested inside a test or another compiler started with its environment.
 pub fn dev_capture_process() -> bool needs { std.os.Libc } {
-    let owner = env_text("BLOOD_DEV_CAPTURE_PID")
+    let owner = env_text("BDC_DEV_CAPTURE_PID")
     owner == "" || owner == "${std.os.current_pid()}"
 }
 
@@ -95,12 +95,12 @@ priv fn env_text_scan_ci(name: str) -> Option<str> {
     }
 }
 
-/// Process environment variable value, or `""` when unset. `BLOOD_<suffix>` resolves through
+/// Process environment variable value, or `""` when unset. `BDC_<suffix>` resolves through
 /// [[std.sys.env_knob]]; every other name is read verbatim. On Windows hosts, checks ASCII
 /// case-insensitively when an exact lookup misses so `env_text("PATH")` finds `"Path"` and
 /// `env_text("TEMP")` finds `"Temp"`.
 pub fn env_text(name: str) -> str needs { std.os.Libc } {
-    if name.starts_with("BLOOD_") {
+    if name.starts_with("BDC_") {
         return provide { std.sys.SystemEnv } { std.sys.env_knob(name[6u64..name.len()]) } ?? ""
     }
     let found = provide { std.sys.SystemEnv } { std.sys.Env.var(name) }
@@ -138,7 +138,7 @@ pub fn host_target_of(cpu: std.os.CpuArch, os: std.os.Os) -> Target {
     }
 }
 
-/// Physical host `Target` of this compiler process, ignoring `BLOOD_NATIVE_TARGET`.
+/// Physical host `Target` of this compiler process, ignoring `BDC_NATIVE_TARGET`.
 pub fn physical_host_target() -> Target {
     let os = std.os.target()
     let cpu = if os is .Windows { windows_host_cpu() } else { std.os.host_cpu() }
@@ -146,24 +146,24 @@ pub fn physical_host_target() -> Target {
 }
 
 /// Host `Target` for native builds and test runs: the host's CPU and OS, honoring
-/// `BLOOD_NATIVE_TARGET`. Fails `TargetInvalid` when an explicit override names no supported target.
+/// `BDC_NATIVE_TARGET`. Fails `TargetInvalid` when an explicit override names no supported target.
 pub fn try_host_target() -> Target fails { TargetInvalid } {
-    let ov: str = std.text.trim(provide { std.os.Libc } { env_text("BLOOD_NATIVE_TARGET") })
+    let ov: str = std.text.trim(provide { std.os.Libc } { env_text("BDC_NATIVE_TARGET") })
     if ov != "" { return Target.parse(ov)? }
     physical_host_target()
 }
 
-/// Host `Target` for native builds and test runs, honoring a valid `BLOOD_NATIVE_TARGET`
+/// Host `Target` for native builds and test runs, honoring a valid `BDC_NATIVE_TARGET`
 /// override and otherwise answering `physical_host_target()`.
 pub fn host_target() -> Target {
     (try try_host_target()).ok() ?? physical_host_target()
 }
 
 /// Host LLVM target triple for native builds and test runs: `try_host_target().triple()`, passing
-/// an unrecognized `BLOOD_NATIVE_TARGET` override through verbatim so downstream target validation
+/// an unrecognized `BDC_NATIVE_TARGET` override through verbatim so downstream target validation
 /// diagnoses it.
 pub fn host_target_triple() -> str {
-    let ov: str = std.text.trim(provide { std.os.Libc } { env_text("BLOOD_NATIVE_TARGET") })
+    let ov: str = std.text.trim(provide { std.os.Libc } { env_text("BDC_NATIVE_TARGET") })
     if ov != "" {
         return match (try Target.parse(ov)).ok() {
             Option.Some(t) => t.triple(),
@@ -189,7 +189,7 @@ pub fn exit_code(status: std.sys.Exit) -> u32 {
     }
 }
 
-pub const CALLS_ENV: str = "BLOOD_CALLS"
+pub const CALLS_ENV: str = "BDC_CALLS"
 pub const CALLS_OFF: str = "off"
 
 /// std.sys.Env is read-only. Keep the process-wide writes used for child inheritance
@@ -281,9 +281,9 @@ pub fn host_exec_replace(path: str, args: Vec<str>, env: std.sys.EnvMap) -> u8 n
     }
 }
 
-/// Sets `BLOOD_<suffix>` to `value` (`""` clears it).
+/// Sets `BDC_<suffix>` to `value` (`""` clears it).
 pub fn host_set_knob(suffix: str, value: str) needs { std.os.Libc } {
-    host_setenv(std.text.concat("BLOOD_", suffix), value)
+    host_setenv(std.text.concat("BDC_", suffix), value)
 }
 
 priv const GIB_BYTES: u64 = 1073741824u64
@@ -361,11 +361,11 @@ pub fn host_ram_gib() -> Option<u64> {
     Option.None
 }
 
-/// Raw explicit job-count override from `BLOOD_JOBS` (trimmed). Empty when unset.
-/// Use `BLOOD_JOBS` for compiler worker overrides and `BLOOD_THREADS` (`std/rt/buf.bd`) for
-/// the runtime `PoolTasks` cap; `BLOOD_WORKERS` is ignored.
+/// Raw explicit job-count override from `BDC_JOBS` (trimmed). Empty when unset.
+/// Use `BDC_JOBS` for compiler worker overrides and `BDC_THREADS` (`std/rt/buf.bd`) for
+/// the runtime `PoolTasks` cap; `BDC_WORKERS` is ignored.
 pub fn env_jobs_raw() -> str needs { std.os.Libc } {
-    std.text.trim(env_text("BLOOD_JOBS"))
+    std.text.trim(env_text("BDC_JOBS"))
 }
 
 /// Parse a positive decimal job override; empty, zero, signed, and malformed inputs return `None`.
@@ -385,7 +385,7 @@ pub fn parse_jobs_override(raw: str) -> Option<u64> {
     }
 }
 
-/// Explicit job count from `BLOOD_JOBS`.
+/// Explicit job count from `BDC_JOBS`.
 pub fn env_jobs() -> Option<u64> needs { std.os.Libc } {
     parse_jobs_override(env_jobs_raw())
 }
@@ -405,21 +405,21 @@ pub fn ram_aware_jobs_default(cores: u64, ram_gib: Option<u64>, gib_per_worker: 
     if c < by_ram { c } else { by_ram }
 }
 
-/// Resolve LLVM worker count: honors explicit `BLOOD_JOBS=N`, else `min(cores, max(1, ram_gib / 3))`
+/// Resolve LLVM worker count: honors explicit `BDC_JOBS=N`, else `min(cores, max(1, ram_gib / 3))`
 /// (falling back to `cores` when host RAM is unknown).
 pub fn llvm_jobs_for(explicit: Option<u64>, cores: u64, ram_gib: Option<u64>) -> u64 {
     if explicit is Option.Some(n) && n > 0u64 { return n }
     ram_aware_jobs_default(cores, ram_gib, 3u64)
 }
 
-/// Resolve query/ingest worker count: honors explicit `BLOOD_JOBS=N`, else
+/// Resolve query/ingest worker count: honors explicit `BDC_JOBS=N`, else
 /// `min(cores, max(1, ram_gib / 2))` (falling back to `cores` when host RAM is unknown).
 pub fn query_jobs_for(explicit: Option<u64>, cores: u64, ram_gib: Option<u64>) -> u64 {
     if explicit is Option.Some(n) && n > 0u64 { return n }
     ram_aware_jobs_default(cores, ram_gib, 2u64)
 }
 
-/// Active LLVM worker count for this host (`BLOOD_JOBS`, else
+/// Active LLVM worker count for this host (`BDC_JOBS`, else
 /// RAM-aware default `min(cores, max(1, ram_gib / 3))`).
 pub fn llvm_jobs() -> u64 needs { std.os.Libc } {
     let ov = env_jobs()
@@ -427,7 +427,7 @@ pub fn llvm_jobs() -> u64 needs { std.os.Libc } {
     llvm_jobs_for(Option<u64>.None, std.os.cpu_count(), host_ram_gib())
 }
 
-/// Active query/ingest worker count for this host (`BLOOD_JOBS`,
+/// Active query/ingest worker count for this host (`BDC_JOBS`,
 /// else RAM-aware default `min(cores, max(1, ram_gib / 2))`).
 pub fn query_jobs() -> u64 needs { std.os.Libc } {
     let ov = env_jobs()

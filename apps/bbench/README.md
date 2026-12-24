@@ -38,11 +38,11 @@ bbench --shell sh --no-verify -w 3 -r 15 \
   -n zstd 'zstd -1 -c payload.tar'
 
 # Save a baseline once, then fail CI only on a significant regression larger than 5%:
-bbench --json bench-base.json -n blood './bgrep -c fn compiler'
-bbench --compare bench-base.json --fail-on-regression 5 -n blood './bgrep -c fn compiler'
+bbench --json bench-base.json -n bloody './bgrep -c fn compiler'
+bbench --compare bench-base.json --fail-on-regression 5 -n bloody './bgrep -c fn compiler'
 
 # Linux hardware PMU counters, 1-minute load gate, and shared epoch lock:
-bbench --hw --max-load 0.5 --lock -n blood './bgrep -c fn compiler' -n ripgrep 'rg -c fn compiler'
+bbench --hw --max-load 0.5 --lock -n bloody './bgrep -c fn compiler' -n ripgrep 'rg -c fn compiler'
 ```
 
 ## Tests

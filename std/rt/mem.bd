@@ -110,7 +110,7 @@ pub const std.rt.STATE_ACTIVE_SCOPE: u8 = 17;
 /// The number of state slot ids, so a `std.rt` reader bounds a slot id before passing it on.
 pub const std.rt.STATE_SLOTS: u8 = 18;
 
-/// The process's runtime root: one zeroed block the linker places (`@__blood_rt_root`, `.bss` on
+/// The process's runtime root: one zeroed block the linker places (`@__bloody_rt_root`, `.bss` on
 /// non-Linux targets; `.data` on Linux/Android with [[ROOT_ARENA_MMAP]] initialized to `1`),
 /// shared by every thread, every unit and, under `--export-rt`, every `--dylib`. Its words are
 /// addressed by the `ROOT_*` offsets below ([[root_at]]), one 64-byte line per subsystem so a word
@@ -164,7 +164,7 @@ pub const ROOT_WIN_ARGS_CACHE: u64 = 48u64;
 /// The process environment snapshot `std.sys.Env.Snapshot` reads (`u64`, `0` until first read, `std/rt/args.bd`).
 pub const ROOT_ENV_SNAPSHOT: u64 = 56u64;
 /// Line 1: the self-PMU handles open at once (`u32`, `std/perf.bd`), then
-/// `BLOOD_RT_GUARD=1`'s page-guarded heap (`std/rt/guard.bd`): a `u32` state (`0` unsettled,
+/// `BDC_RT_GUARD=1`'s page-guarded heap (`std/rt/guard.bd`): a `u32` state (`0` unsettled,
 /// `1` one thread mapping, `2` ready, `3` the host refused), the vault's base address and page
 /// count, the out-of-band `GuardMeta` table, the `GuardCtl` page its geometry and knobs live
 /// on, and the vault's knobs as `rt_sanitize_init` snapshotted them from the environment.
@@ -185,7 +185,7 @@ pub const ROOT_GUARD_PAGES: u64 = 88u64;
 pub const ROOT_GUARD_META: u64 = 96u64;
 pub const ROOT_GUARD_CTL: u64 = 104u64;
 /// The guard knobs (`u64`, `0` until snapshotted; see `std.rt.guard_knobs_word`): bit 0 valid,
-/// bit 1 `BLOOD_RT_GUARD_UNDERFLOW=1`, bits 2.. the `BLOOD_RT_GUARD_QUARANTINE` ring size.
+/// bit 1 `BDC_RT_GUARD_UNDERFLOW=1`, bits 2.. the `BDC_RT_GUARD_QUARANTINE` ring size.
 pub const ROOT_GUARD_KNOBS: u64 = 112u64;
 /// Cached host OS page size in bytes (`u64`, power of two at least `4096`; `0` until first query,
 /// `std/rt/guard.bd`). Written once and shared by the guard vault and `std/rt/slab.bd`.
@@ -199,7 +199,7 @@ priv const ROOT_LINUX_WAIT_MODE: u64 = 132
 pub const ROOT_RV_BASE: u64 = 136u64;
 pub const ROOT_RV_BUMP: u64 = 144u64;
 pub const ROOT_RV_FREE: u64 = 152u64;
-/// Runtime profiling control word (`0` off, `PROF_CTL_NONE` probed-off, `(fd + 1) | sites_bit` for `BLOOD_PROFILE_STATS_FD`, bit 35 `PROF_CTL_EXIT_REG` once `atexit` is claimed, and/or `PROF_CTL_COUNTERS` for in-process scalar totals), spinlock, once-emitted flag, and global site table pointer.
+/// Runtime profiling control word (`0` off, `PROF_CTL_NONE` probed-off, `(fd + 1) | sites_bit` for `BDC_PROFILE_STATS_FD`, bit 35 `PROF_CTL_EXIT_REG` once `atexit` is claimed, and/or `PROF_CTL_COUNTERS` for in-process scalar totals), spinlock, once-emitted flag, and global site table pointer.
 pub const ROOT_PROF_CTL: u64 = 160u64;
 pub const ROOT_PROF_LOCK: u64 = 168u64;
 /// Low 32 bits of the lazily allocated `ProfRetain` counter block pointer (`u32`, high half of
@@ -257,12 +257,12 @@ pub const ROOT_PROCESS_SEED: u64 = 376u64;
 /// (`std/rt/sync.bd`), and `std.sys.Signals.Live`' lazy process-wide refcount table.
 pub const ROOT_POOL_PAGE: u64 = 384u64;
 pub const ROOT_POOL_CPUS: u64 = 392u64;
-/// Optional BLOOD_THREADS runnable-width override, latched before any workers start.
+/// Optional BDC_THREADS runnable-width override, latched before any workers start.
 pub const ROOT_POOL_LIMIT: u64 = 408
 pub const ROOT_SIGNALS_TABLE: u64 = 400u64;
 /// `std.sync.next_unique_id`'s process-wide counter (`std/sync/atomic.bd`).
 pub const ROOT_UNIQUE_ID: u64 = 416u64;
-/// Fail-closed latch allowing `BLOOD_DEV_TEST_HOST` in test runners (`u32`, `0` off, `1` on,
+/// Fail-closed latch allowing `BDC_DEV_TEST_HOST` in test runners (`u32`, `0` off, `1` on,
 /// `compiler/dev_x64/channel.bd`).
 pub const ROOT_DEV_X64_TEST_HOST: u64 = 424u64;
 /// High 32 bits of the loaded-libLLVM record pointer (`u32`, high half of
@@ -306,7 +306,7 @@ pub fn root_at(off: u64) -> u64 { rt_root_addr<RtRoot>() + off }
 
 priv fn rt_root_addr<T>() -> u64 = @intrinsic("rt_root_addr");
 
-/// This thread's runtime block: one 512-byte block per thread (`@__blood_rt_tls`, `.tdata` with
+/// This thread's runtime block: one 512-byte block per thread (`@__bloody_rt_tls`, `.tdata` with
 /// word 0 initialized to [[TLS_FLAG_EXT_512]] and words 1..63 zeroed), its words at the `TLS_*`
 /// offsets below, read and written only by the thread that owns it. `16` is all a Mach-O
 /// thread-local block is given (libdyld `malloc`s each thread's copy), so a larger claim would be
@@ -322,22 +322,22 @@ pub const TLS_LEGACY_BYTES: u64 = 256u64;
 pub const TLS_BYTES: u64 = 512u64;
 
 /// The thread's flag word:
-/// - bit 0: `CACHE_GUARD_ON` (`BLOOD_RT_GUARD=1`)
-/// - bit 1: `CACHE_PROF_SITES_ON` (`BLOOD_PROFILE_ALLOC_SITES=1`)
+/// - bit 0: `CACHE_GUARD_ON` (`BDC_RT_GUARD=1`)
+/// - bit 1: `CACHE_PROF_SITES_ON` (`BDC_PROFILE_ALLOC_SITES=1`)
 /// - bit 2: `POOL_WORKER_BIT` (thread is a persistent `PoolTasks` worker)
 /// - bits 3..27: `POOL_ARENA_CAP_MASK` (worker's cached arena capacity in 64-byte units)
 /// - bit 28: `BLK_WORKER_BIT` (thread is a `std.rt.OffPoolTasks` worker)
-/// - bit 29: `CACHE_NOCACHE_ON` (`BLOOD_RT_NOCACHE=1`)
-/// - bit 30: `CACHE_SCRUB_ON` (`BLOOD_RT_SCRUB=1`)
+/// - bit 29: `CACHE_NOCACHE_ON` (`BDC_RT_NOCACHE=1`)
+/// - bit 30: `CACHE_SCRUB_ON` (`BDC_RT_SCRUB=1`)
 /// - bit 31: `CACHE_SAN_INIT` (sanitizer flags latched for this thread)
 /// - bit 32: `TLS_FLAG_EXT_512` (backing `RtTls` block is 512 bytes; clear on pre-patch 256-byte hosts)
 /// - bit 33: reserved
 /// - bits 34..37: `TLS_FLAG_UNWIND_LOCKS_MASK` (outer-held runtime lock mask across `rt_try_run`)
-/// - bit 38: `CACHE_PROF_LIVE_ON` (`BLOOD_PROFILE_HEAP_LIVE=1`, defined in `std/rt/buf.bd`)
+/// - bit 38: `CACHE_PROF_LIVE_ON` (`BDC_PROFILE_HEAP_LIVE=1`, defined in `std/rt/buf.bd`)
 /// - bit 39: [[TLS_FLAG_PREEMPT_ACTIVE]] (reentrancy guard for [[pool_preempt_poll]])
 /// - bits 40..63: unused (zero)
 pub const TLS_FLAGS: u64 = 0u64;
-/// Bit 32 of [[TLS_FLAGS]]: set statically by the runtime's `@__blood_rt_tls` definition (and on
+/// Bit 32 of [[TLS_FLAGS]]: set statically by the runtime's `@__bloody_rt_tls` definition (and on
 /// 512-byte VM fiber TLS blocks) when the backing block is 512 bytes wide. Strictly outside
 /// [[CACHE_ALLOC_FAST_MASK]] and the low-32-bit sanitizer/worker partition. Pre-patch 256-byte
 /// hosts (such as an older `--export-rt` host or the `v0.0.13` bootstrap seed) leave it clear;
@@ -378,7 +378,7 @@ pub const TLS_PROF_SITES: u64 = 128u64;
 pub const TLS_PROF_STATE: u64 = 136u64;
 /// Per-thread opt-in lockdep state pointer (word 30; `std/rt/lockdep.bd`): `0` unsettled,
 /// `1` (`LOCKDEP_TLS_OFF`) disabled, else pointer to a 4 KiB `LockdepThreadState` whose word 0
-/// is `unwind_epoch` and word 1 is `unwind_min_depth` (updated by `@__blood_mutex_unwind`).
+/// is `unwind_epoch` and word 1 is `unwind_min_depth` (updated by `@__bloody_mutex_unwind`).
 /// Reserved slots in the widened 512-byte `RtTls` (words 31..43; words 44..63 are free):
 /// - word 31 (`248u64`): `TLS_TEMP_SIGBLOCK`
 /// - word 32 (`256u64`): [[TLS_DET_SCHED]] (requires `rt_tls_has_ext512()`)
@@ -500,7 +500,7 @@ pub fn tls_set(off: u64, val: u64) {
 }
 
 /// Writes `TLS_BUF_EXT` directly via `rt_tls_addr<RtTls>()` so native `RtMode.Library` attaches
-/// the thread's exit hook (`@__blood_arena_thread_attach`) on non-zero stores; plain store elsewhere.
+/// the thread's exit hook (`@__bloody_arena_thread_attach`) on non-zero stores; plain store elsewhere.
 @inline
 @overflow(wrap)
 pub fn tls_set_buf_ext(val: u64) {
@@ -933,7 +933,7 @@ pub fn rt_once_map_record(out_a: u64, off: u64, bytes: u64, rw: bool) -> u64 {
 /// - `ONCE_COMMIT_CAS_OR_MT`: CAS `busy -> done`; if a waiter CAS-OR'd `extra_mask` into `busy`,
 ///   release-stores `done | extra_mask` and wakes waiters.
 ///
-/// On trap (`trap != 0`, under `RtMode.Library` with `@__blood_in_trap == 0`; when already
+/// On trap (`trap != 0`, under `RtMode.Library` with `@__bloody_in_trap == 0`; when already
 /// unwinding a trap, `JobSys.run` calls `hook` directly): while still owning `busy`, zeroes the
 /// `RtRoot` slots selected by `clear_kind` (if `addr` still equals `busy`), clears and unmaps each
 /// recorded `(addr, bytes)` pair directly, CAS-rolls `addr` back to `rollback` (for
@@ -1047,7 +1047,7 @@ pub fn rt_once_commit_u32(
     }
 }
 
-/// The trap codes `rt_trap` takes: `blood_ir.TrapKind.discriminant_i32`.
+/// The trap codes `rt_trap` takes: `bloody_ir.TrapKind.discriminant_i32`.
 pub const std.rt.TRAP_INTEGER_OVERFLOW: u8 = 1;
 pub const std.rt.TRAP_DIVISION_BY_ZERO: u8 = 2;
 pub const std.rt.TRAP_SHIFT_OUT_OF_BOUNDS: u8 = 3;
@@ -1069,8 +1069,8 @@ pub const std.rt.TRAP_USE_AFTER_FREE: u8 = 18;
 pub const std.rt.TRAP_DOUBLE_FREE: u8 = 19;
 pub const std.rt.TRAP_CHANGE_UNDER_VIEW: u8 = 20;
 pub const std.rt.TRAP_DEADLOCK: u8 = 21;
-/// Bit 7 on a `TRAP_*` code marks the trap fatal/non-recoverable: `@__blood_rt_trap`
-/// skips `@__blood_export_jmp` recovery and terminates immediately (`_exit(101)` on POSIX,
+/// Bit 7 on a `TRAP_*` code marks the trap fatal/non-recoverable: `@__bloody_rt_trap`
+/// skips `@__bloody_export_jmp` recovery and terminates immediately (`_exit(101)` on POSIX,
 /// Windows UCRT, and WASI; `@llvm.trap()` / `unreachable` on freestanding WASM), used for
 /// corrupt runtime invariants (e.g. `scope_chain_abort`) and fatal `@c_fn` traps.
 pub const std.rt.TRAP_FLAG_FATAL: u8 = 0x80u8;
@@ -1105,7 +1105,7 @@ priv fn rt_memcmp(lhs: u64, rhs: u64, n: u64) -> i32 = @intrinsic("rt_memcmp");
 
 /// A fresh host heap block of `bytes` bytes, 16-byte aligned, or zero when the host refuses.
 /// The runtime's own allocations go through `std.rt.rt_alloc`, which routes them to the guarded
-/// vault under `BLOOD_RT_GUARD=1`; this is the raw `malloc` beneath it.
+/// vault under `BDC_RT_GUARD=1`; this is the raw `malloc` beneath it.
 @overflow(trap)
 priv fn rt_alloc_host(bytes: u64) -> u64 = @intrinsic("rt_alloc");
 

@@ -94,7 +94,7 @@ static inline size_t x11_format_wm_class(const char *inst, char buf[512]) {
             if (c != ' ') has_nonspace = true;
         }
     }
-    if (!has_nonspace) { memcpy(buf, "blood", 5u); pos = 5u; }
+    if (!has_nonspace) { memcpy(buf, "bloody", 5u); pos = 5u; }
     size_t ilen = pos;
     buf[pos++] = '\0';
     memcpy(buf + pos, buf, ilen);
@@ -383,7 +383,7 @@ static void x11_set_identity(LinuxShell *s) {
         }
     }
     char exe_path[PATH_MAX];
-    const char *inst = "blood";
+    const char *inst = "bloody";
     ssize_t n = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1u);
     if (n > 0) {
         exe_path[n] = '\0';
@@ -1651,9 +1651,9 @@ UI_LINUX_INTERNAL uint64_t fill_x11_display(LinuxShell *s, bool at_pointer, UiDi
     }
     float sc = s->scale > 0.0f ? s->scale : 1.0f;
     memset(out, 0, sizeof(*out));
-    out->frame = (blood_f32x4){ (float)fx / sc, (float)fy / sc, (float)fw / sc, (float)fh / sc };
-    out->visible = (blood_f32x4){ (float)vx / sc, (float)vy / sc, (float)vw / sc, (float)vh / sc };
-    out->safe_insets = (blood_f32x4){ 0.0f, 0.0f, 0.0f, 0.0f };
+    out->frame = (bloody_f32x4){ (float)fx / sc, (float)fy / sc, (float)fw / sc, (float)fh / sc };
+    out->visible = (bloody_f32x4){ (float)vx / sc, (float)vy / sc, (float)vw / sc, (float)vh / sc };
+    out->safe_insets = (bloody_f32x4){ 0.0f, 0.0f, 0.0f, 0.0f };
     out->scale = sc;
     out->flags = UI_DISPLAY_TOP_LEFT_ORIGIN | (primary ? UI_DISPLAY_IS_PRIMARY : 0u);
     return 1u;

@@ -1,6 +1,6 @@
 /// Split-tail tracking (`lower_split_tail`), repeat-length checks (`lower_repeat_checks*`),
 /// and assertion conjunction/comparison lowering (`lower_assert_checks`) for `lower_bir.bd`.
-namespace blood.cfg;
+namespace bloody.cfg;
 
 /// Compose block-split tail tracking across passes: when block `bi` splits and ends at `tail`,
 /// inherit `bi`'s original source-block owner and advance `tails[owner]` only if `bi` was the tail.
@@ -8,13 +8,13 @@ priv fn lower_split_tail(bi: u64, tail: BlockId, mut tails: Vec<BlockId>, mut ow
     if bi >= owner.len() { return }
     let orig = owner[bi]
     if orig >= tails.len() { return }
-    let ti = blood.Ordinal.index(tail)
+    let ti = bloody.Ordinal.index(tail)
     while owner.len() <= ti { owner.push(std.u64.MAX) }
     owner[ti] = orig
-    if blood.Ordinal.index(tails[orig]) == bi { tails[orig] = tail }
+    if bloody.Ordinal.index(tails[orig]) == bi { tails[orig] = tail }
 }
 
-priv fn lower_repeat_checks(mut g: Cfg, mut env: WriteEnv, mut tails: Vec<BlockId>) fails { blood.Unsupported } {
+priv fn lower_repeat_checks(mut g: Cfg, mut env: WriteEnv, mut tails: Vec<BlockId>) fails { bloody.Unsupported } {
     let owner: Vec<u64> = [i for i in 0..tails.len()]
     lower_repeat_checks_with_owner(mut g, mut env, mut tails, mut owner)?
 }
@@ -22,7 +22,7 @@ priv fn lower_repeat_checks(mut g: Cfg, mut env: WriteEnv, mut tails: Vec<BlockI
 /// Each original block owns one tail slot. Walk its ops once; new blocks
 /// never re-enter the scan. A guard and its trap point at the repeat, while
 /// the last segment carries the original terminator, span and edge arguments.
-priv fn lower_repeat_checks_with_owner(mut g: Cfg, mut env: WriteEnv, mut tails: Vec<BlockId>, mut owner: Vec<u64>) fails { blood.Unsupported } {
+priv fn lower_repeat_checks_with_owner(mut g: Cfg, mut env: WriteEnv, mut tails: Vec<BlockId>, mut owner: Vec<u64>) fails { bloody.Unsupported } {
     let repeats = for op in g.ops.rows { if op is Op.Make { shape: Shape.Repeat } { break true } } else { false }
     if !repeats { return }
     let n_blocks = g.blocks.rows.len()
@@ -33,7 +33,7 @@ priv fn lower_repeat_checks_with_owner(mut g: Cfg, mut env: WriteEnv, mut tails:
             if g.op_view(op) is Op.Make { shape: Shape.Repeat } { break i }
         } else { n }
         if first == n { continue }
-        let head: BlockId = blood.Ordinal.of(bi)
+        let head: BlockId = bloody.Ordinal.of(bi)
         let blk = g.block(head)
         let at = head
         let start: u64 = 0
@@ -47,24 +47,24 @@ priv fn lower_repeat_checks_with_owner(mut g: Cfg, mut env: WriteEnv, mut tails:
             let span = g.op_span(oi)
             let ops = blk.ops.slice(start, pi)
             let len_ty = g.temp_ty(len_temp)
-            let expected = blood.push_id(mut g.temps, len_ty)
-            let ok = blood.push_id(mut g.temps, lower_bool(mut env))
+            let expected = bloody.push_id(mut g.temps, len_ty)
+            let ok = bloody.push_id(mut g.temps, lower_bool(mut env))
             ops.push(cfg_append_op(mut g, Op.Pure { dst: expected, scalar: Scalar.Lit { bits: len.to_u64() }, args: [], traps: false }, span))
             ops.push(cfg_append_op(mut g, Op.Pure { dst: ok, scalar: Scalar.Binary { op: std.meta.BinOp.Eq }, args: [Arg.Temp { temp: len_temp }, Arg.Temp { temp: expected }], traps: false }, span))
-            let no = blood.push_id(mut g.blocks, Block { ops: [], term: Term.Trap { kind: compiler.BirTrapKind.BoundsCheck }, term_span: span, loop_head: .None })
-            let yes = blood.push_id(mut g.blocks, Block { ops: [], term: Term.Unreachable, loop_head: .None })
+            let no = bloody.push_id(mut g.blocks, Block { ops: [], term: Term.Trap { kind: compiler.BirTrapKind.BoundsCheck }, term_span: span, loop_head: .None })
+            let yes = bloody.push_id(mut g.blocks, Block { ops: [], term: Term.Unreachable, loop_head: .None })
             let guard = Block {
                 ops, term: Term.Branch { cond: ok, yes, no }, term_span: span,
                 loop_head: if at == head { blk.loop_head } else { .None },
                 params: if at == head { [p for p in blk.params] } else { [] },
             }
-            blood.put(mut g.blocks, at, move guard) ?? fail cfg_malformed()
+            bloody.put(mut g.blocks, at, move guard) ?? fail cfg_malformed()
             at = yes
             start = pi
         }
         if at == head { continue }
         let last = Block { ops: blk.ops.slice(start, n), term: blk.term, term_span: blk.term_span, loop_head: .None, edge_args: blk.edge_args }
-        blood.put(mut g.blocks, at, move last) ?? fail cfg_malformed()
+        bloody.put(mut g.blocks, at, move last) ?? fail cfg_malformed()
         lower_split_tail(bi, at, mut tails, mut owner)
     }
 }
@@ -92,7 +92,7 @@ priv fn lower_goto_reaches(g: Cfg, start: Term, target: BlockId) -> bool {
     for _hop in 0..5 {
         let Term.Goto { to } = cur else { return false }
         if to == target { return true }
-        let ti = blood.Ordinal.index(to)
+        let ti = bloody.Ordinal.index(to)
         if ti >= g.blocks.rows.len() || g.blocks.rows[ti].ops.len() != 0 { return false }
         cur = g.blocks.rows[ti].term.clone()
     }
@@ -102,7 +102,7 @@ priv fn lower_goto_reaches(g: Cfg, start: Term, target: BlockId) -> bool {
 priv fn lower_block_reaches_sink(g: Cfg, start: BlockId, sinks: Vec<bool>) -> bool {
     let cur = start
     for _hop in 0..5 {
-        let ci = blood.Ordinal.index(cur)
+        let ci = bloody.Ordinal.index(cur)
         if ci >= g.blocks.rows.len() { return false }
         if ci < sinks.len() && sinks[ci] { return true }
         if g.blocks.rows[ci].ops.len() != 0 { return false }
@@ -112,7 +112,7 @@ priv fn lower_block_reaches_sink(g: Cfg, start: BlockId, sinks: Vec<bool>) -> bo
     false
 }
 
-priv fn lower_op_mutates_local(g: Cfg, oi: OpId, target: blood.LocalId) -> bool {
+priv fn lower_op_mutates_local(g: Cfg, oi: OpId, target: bloody.LocalId) -> bool {
     match g.op_view(oi) {
         Op.Fill { dst, .. } => g.place_view(dst).root == (Root.Local { local: target })
         Op.Bind { local, .. } => local == target
@@ -148,7 +148,7 @@ priv struct AssertCmpRewrite {
     priv float_neg: bool
 }
 
-priv fn lower_trace_assert_cmp(g: Cfg, env: WriteEnv, ops: Vec<OpId>, pos: u64, cond: TempId) -> Option<AssertCmpRewrite> fails { blood.Unsupported } {
+priv fn lower_trace_assert_cmp(g: Cfg, env: WriteEnv, ops: Vec<OpId>, pos: u64, cond: TempId) -> Option<AssertCmpRewrite> fails { bloody.Unsupported } {
     let cur = cond
     let negated = false
     let limit = pos
@@ -229,11 +229,11 @@ priv fn lower_trace_assert_cmp(g: Cfg, env: WriteEnv, ops: Vec<OpId>, pos: u64, 
     Option.None
 }
 
-priv fn lower_assert_conjunctions(mut g: Cfg) fails { blood.Unsupported } {
+priv fn lower_assert_conjunctions(mut g: Cfg) fails { bloody.Unsupported } {
     let def_span: Vec<Option<u32>> = Vec.filled(g.temps.rows.len(), Option<u32>.None)
     for oi in 0..g.ops.rows.len() {
-        if g.ops.rows[oi].defined_temp() is Option.Some(dt) && blood.Ordinal.index(dt) < def_span.len() {
-            def_span[blood.Ordinal.index(dt)] = g.op_span(blood.Ordinal.of(oi))
+        if g.ops.rows[oi].defined_temp() is Option.Some(dt) && bloody.Ordinal.index(dt) < def_span.len() {
+            def_span[bloody.Ordinal.index(dt)] = g.op_span(bloody.Ordinal.of(oi))
         }
     }
     let nb = g.blocks.rows.len()
@@ -249,7 +249,7 @@ priv fn lower_assert_conjunctions(mut g: Cfg) fails { blood.Unsupported } {
         let join_root = g.place_view(pl_id).root
         if !(join_root is Root.Local || join_root is Root.Temp) { continue }
         let assert_span = g.op_span(o1)
-        let target_bb: BlockId = blood.Ordinal.of(bi)
+        let target_bb: BlockId = bloody.Ordinal.of(bi)
         let sinks = Vec.filled(nb, false)
         let any_sink = false
         for bf in 0..nb {
@@ -275,18 +275,18 @@ priv fn lower_assert_conjunctions(mut g: Cfg) fails { blood.Unsupported } {
             if bplen > 0 && g.op_view(g.blocks.rows[bp].ops[bplen - 1]) is Op.Assert { cond: prev_c } && prev_c == br_cond {
                 continue
             }
-            let cspan = if blood.Ordinal.index(br_cond) < def_span.len() && def_span[blood.Ordinal.index(br_cond)] is Option.Some {
-                def_span[blood.Ordinal.index(br_cond)]
+            let cspan = if bloody.Ordinal.index(br_cond) < def_span.len() && def_span[bloody.Ordinal.index(br_cond)] is Option.Some {
+                def_span[bloody.Ordinal.index(br_cond)]
             } else { assert_span }
             let new_ao = cfg_append_op(mut g, Op.Assert { cond: br_cond }, cspan)
             let next_ops = g.blocks.rows[bp].ops.clone()
             next_ops.push(new_ao)
-            lower_set_block(mut g, blood.Ordinal.of(bp), next_ops, Term.Branch { cond: br_cond, yes, no })?
+            lower_set_block(mut g, bloody.Ordinal.of(bp), next_ops, Term.Branch { cond: br_cond, yes, no })?
         }
     }
 }
 
-priv fn lower_assert_checks(mut g: Cfg, mut env: WriteEnv) fails { blood.Unsupported } {
+priv fn lower_assert_checks(mut g: Cfg, mut env: WriteEnv) fails { bloody.Unsupported } {
     let has_assert = false
     for i in 0..g.ops.rows.len() { if g.ops.rows[i] is Op.Assert { has_assert = true; break } }
     if !has_assert { return }
@@ -305,21 +305,21 @@ priv fn lower_assert_checks(mut g: Cfg, mut env: WriteEnv) fails { blood.Unsuppo
                     let span = g.op_span(oi)
                     let bty = lower_bool(mut env)
                     if rw.float_neg {
-                        let t_cmp: TempId = blood.Ordinal.of(g.temps.rows.len())
+                        let t_cmp: TempId = bloody.Ordinal.of(g.temps.rows.len())
                         g.temps.append(bty)
-                        let t_not: TempId = blood.Ordinal.of(g.temps.rows.len())
+                        let t_not: TempId = bloody.Ordinal.of(g.temps.rows.len())
                         g.temps.append(bty)
                         let cmp_oi = cfg_append_op(mut g, Op.Pure { dst: t_cmp, scalar: Scalar.Binary { op: rw.op }, args: [Arg.Temp { temp: rw.lhs }, Arg.Temp { temp: rw.rhs }], traps: false }, span)
                         let not_oi = cfg_append_op(mut g, Op.Pure { dst: t_not, scalar: Scalar.Unary { op: std.meta.UnOp.Not }, args: [Arg.Temp { temp: t_cmp }], traps: false }, span)
                         out_ops.push(cmp_oi)
                         out_ops.push(not_oi)
-                        blood.put(mut g.ops, oi, Op.Assert { cond: t_not }) ?? fail cfg_malformed()
+                        bloody.put(mut g.ops, oi, Op.Assert { cond: t_not }) ?? fail cfg_malformed()
                     } else {
-                        let t_cmp: TempId = blood.Ordinal.of(g.temps.rows.len())
+                        let t_cmp: TempId = bloody.Ordinal.of(g.temps.rows.len())
                         g.temps.append(bty)
                         let cmp_oi = cfg_append_op(mut g, Op.Pure { dst: t_cmp, scalar: Scalar.Binary { op: rw.op }, args: [Arg.Temp { temp: rw.lhs }, Arg.Temp { temp: rw.rhs }], traps: false }, span)
                         out_ops.push(cmp_oi)
-                        blood.put(mut g.ops, oi, Op.Assert { cond: t_cmp }) ?? fail cfg_malformed()
+                        bloody.put(mut g.ops, oi, Op.Assert { cond: t_cmp }) ?? fail cfg_malformed()
                     }
                     changed = true
                 }
@@ -327,7 +327,7 @@ priv fn lower_assert_checks(mut g: Cfg, mut env: WriteEnv) fails { blood.Unsuppo
             out_ops.push(oi)
         }
         if changed {
-            lower_set_block(mut g, blood.Ordinal.of(bi), out_ops, g.blocks.rows[bi].term.clone())?
+            lower_set_block(mut g, bloody.Ordinal.of(bi), out_ops, g.blocks.rows[bi].term.clone())?
         }
     }
 }

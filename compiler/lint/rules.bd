@@ -3,7 +3,7 @@
 /// `walk_rules.bd`, and each checked CFG to `copy_rules.bd`. Strictly high-signal semantic
 /// checks (`docs/bloody-style.md`): zero formatting lints and zero arbitrary line- or
 /// length-budget heuristics.
-namespace blood.lint;
+namespace bloody.lint;
 
 /// The shared bound on every walk's nesting (closure bodies, expression fuel): no rule silently
 /// stops reaching a body the others still judge.
@@ -33,7 +33,7 @@ priv struct ScanMask {
 }
 
 /// Whether `e` is the bare `assert false` fallback emitted by `let assert <pat> = <expr>`.
-/// `blood.resolve` (`destructure_else`) keeps a `Block` wrapper around user-written
+/// `bloody.resolve` (`destructure_else`) keeps a `Block` wrapper around user-written
 /// `else { assert ... }` in `LetPat` so it stays distinct without source spans on `Def`.
 priv fn expr_is_assert_false(exprs: Vec<std.meta.ExprNode>, e: std.meta.Expr) -> bool {
     if e.id >= exprs.len() { return false }
@@ -54,12 +54,12 @@ priv fn def_slot_env_row(subject: LintSubject, slot: u16) -> Option<u64> {
 
 priv fn def_is_single_variant_enum(subject: LintSubject, d: std.meta.Def) -> bool {
     if d.id >= subject.def.refs.len() { return false }
-    let blood.DefRef.External { slot } = subject.def.refs[d.id] else { return false }
+    let bloody.DefRef.External { slot } = subject.def.refs[d.id] else { return false }
     let Option.Some(row) = def_slot_env_row(subject, slot) else { return false }
     if row >= subject.env.sig_count() { return false }
     let sig = subject.env.sig_view(row)
     match sig.node {
-        blood.SigNode.Enum { variants, .. } => variants.len() == 1u64
+        bloody.SigNode.Enum { variants, .. } => variants.len() == 1u64
         _ => false
     }
 }
@@ -116,7 +116,7 @@ priv fn run_flat_scan(subject: LintSubject, expr_len: u64, mask: ScanMask, mut o
             }
             std.meta.ExprNode.Destructure { pattern, else_body: Option.Some(eb), .. } => {
                 if mask.irrefutable_let_assert && expr_is_assert_false(subject.def.exprs, eb) && pat_is_irrefutable(subject, pattern) {
-                    flag_finding(mut out, RuleId.IrrefutableLetAssert, subject.def_name, blood.Site.Expr { id: i.to_u32() },
+                    flag_finding(mut out, RuleId.IrrefutableLetAssert, subject.def_name, bloody.Site.Expr { id: i.to_u32() },
                         "irrefutable `let assert` pattern always matches; remove `assert`",
                         "replace `let assert` with plain `let`")
                 }
@@ -139,7 +139,7 @@ priv fn run_flat_scan(subject: LintSubject, expr_len: u64, mask: ScanMask, mut o
             }
             std.meta.ExprNode.EnumInit { ty, variant, .. } => {
                 if mask.feat_other && variant == "Other" && slot_leaf_eq(subject, ty, "Feature") {
-                    flag_finding(mut out, RuleId.FeatureOther, subject.def_name, blood.Site.Expr { id: i.to_u32() },
+                    flag_finding(mut out, RuleId.FeatureOther, subject.def_name, bloody.Site.Expr { id: i.to_u32() },
                         "`Feature.Other` hides the construct this stage refused",
                         "name the feature: `Feature.Construct { what: Construct.X }`, or the one that stopped the stage")
                 }
@@ -163,17 +163,17 @@ priv fn run_flat_scan(subject: LintSubject, expr_len: u64, mask: ScanMask, mut o
         }
     }
     if mask.want_sleep && !hsc {
-        hsc = for o: blood.Open in subject.open {
-            if o is blood.Open.DotCall { member, .. } && leaf_eq(member, "sleep") { break true }
+        hsc = for o: bloody.Open in subject.open {
+            if o is bloody.Open.DotCall { member, .. } && leaf_eq(member, "sleep") { break true }
         } else { false }
     }
     FlatFlags { has_quote: hq, has_sleep_call: hsc, has_task_sleep: has_task && has_time_sleep }
 }
 
-priv fn check_ops_todo(subject: LintSubject, ops: Vec<blood.DefOp>, mut out: LintReport) {
+priv fn check_ops_todo(subject: LintSubject, ops: Vec<bloody.DefOp>, mut out: LintReport) {
     for op in ops {
         if op.func.todo is .Some(note) {
-            flag_finding(mut out, RuleId.TodoLeftInProd, subject.def_name, blood.Site.Whole,
+            flag_finding(mut out, RuleId.TodoLeftInProd, subject.def_name, bloody.Site.Whole,
                 "`@todo(\"$note\")` left in non-test method `${subject.label()}.${op.name}`",
                 "finish the implementation and remove `@todo` before shipping")
         }
@@ -229,7 +229,7 @@ priv fn path_gate_prefixes() -> Vec<str> {
 }
 
 /// Visit `checked.cfg`, every op CFG in `checked.ops`, and `checked.step_cfg` when present.
-priv fn each_checked_cfg(checked: blood.Checked, visit: |blood.cfg.Cfg| -> ()) {
+priv fn each_checked_cfg(checked: bloody.Checked, visit: |bloody.cfg.Cfg| -> ()) {
     visit(checked.cfg)
     for op in checked.ops { visit(op) }
     if checked.step_cfg is Option.Some(sc) { visit(sc) }
@@ -244,7 +244,7 @@ priv fn check_cfg_copies_root(
     allowed_mask: RuleMask,
     has_synthetic: bool,
     synthetic: Set<u32>,
-    g: blood.cfg.Cfg,
+    g: bloody.cfg.Cfg,
     fuel: u64,
     mut seen: Set<u32>,
     mut out: LintReport,
@@ -302,7 +302,7 @@ priv fn lint_core(subject: LintSubject, cfg: LintConfig, intrinsic_only: bool) -
         dup_match: rule_on(allowed_mask, RuleId.DuplicateMatchArm),
         wildcard_enum: rule_on(allowed_mask, RuleId.WildcardEnumMatch) && path_rule_enabled(RuleId.WildcardEnumMatch, subject.path),
         feat_other: rule_on(allowed_mask, RuleId.FeatureOther) && path_rule_enabled(RuleId.FeatureOther, subject.path),
-        want_sleep: rule_on(allowed_mask, RuleId.SleepInTest) && (subject.def.kind is blood.DefKind.Test),
+        want_sleep: rule_on(allowed_mask, RuleId.SleepInTest) && (subject.def.kind is bloody.DefKind.Test),
         blocking_sleep: rule_on(allowed_mask, RuleId.BlockingSleepInTask),
         irrefutable_let_assert: rule_on(allowed_mask, RuleId.IrrefutableLetAssert),
     }
@@ -331,7 +331,7 @@ priv fn lint_core(subject: LintSubject, cfg: LintConfig, intrinsic_only: bool) -
     let synthetic: Set<u32> = Set.new<u32>()
     let cursor: u64 = 0
     match subject.def.kind {
-        blood.DefKind.Fn { func } => {
+        bloody.DefKind.Fn { func } => {
             is_fn = true
             needs_body = !(func.intrinsic is Option.Some)
             if check_bool && subject.visibility is Visibility.Public {
@@ -341,7 +341,7 @@ priv fn lint_core(subject: LintSubject, cfg: LintConfig, intrinsic_only: bool) -
                 check_swappable_str_params_fn(subject, func, mut out)
             }
             if check_todo && func.todo is .Some(note) {
-                flag_finding(mut out, RuleId.TodoLeftInProd, subject.def_name, blood.Site.Whole,
+                flag_finding(mut out, RuleId.TodoLeftInProd, subject.def_name, bloody.Site.Whole,
                     "`@todo(\"$note\")` left in non-test definition `${subject.label()}`",
                     "finish the implementation and remove `@todo` before shipping")
             }
@@ -351,7 +351,7 @@ priv fn lint_core(subject: LintSubject, cfg: LintConfig, intrinsic_only: bool) -
                 walk_fn_body(subject, WalkBodyOpts { allowed_mask, track_quote, has_pres, locals_len }, mut cursor, func, mut budget, mut frames, mut synthetic, mut out)
             }
         }
-        blood.DefKind.Test { params, body, guard, .. } => {
+        bloody.DefKind.Test { params, body, guard, .. } => {
             needs_body = true
             if need_body_walk {
                 let ctx = body_ctx(WalkBodyOpts { allowed_mask, track_quote, has_pres, locals_len }, 0u64, params.len())
@@ -365,14 +365,14 @@ priv fn lint_core(subject: LintSubject, cfg: LintConfig, intrinsic_only: bool) -
             }
             check_fake_test(subject, body, allowed_mask, ff.has_sleep_call, mut out)
         }
-        blood.DefKind.Const { value, .. } => {
+        bloody.DefKind.Const { value, .. } => {
             if need_body_walk {
                 let ctx = body_ctx(WalkBodyOpts { allowed_mask, track_quote, has_pres, locals_len }, 0u64, 0u64)
                 let frames: Vec<Frame> = []
                 walk_expr(subject, ctx, mut cursor, value, fuel, mut budget, mut frames, mut synthetic, mut out)
             }
         }
-        blood.DefKind.Impl { ops, .. } => {
+        bloody.DefKind.Impl { ops, .. } => {
             needs_body = true
             if check_todo { check_ops_todo(subject, ops, mut out) }
             if need_body_walk {
@@ -383,7 +383,7 @@ priv fn lint_core(subject: LintSubject, cfg: LintConfig, intrinsic_only: bool) -
                 }
             }
         }
-        blood.DefKind.Layer { params, services, steps, ops, .. } => {
+        bloody.DefKind.Layer { params, services, steps, ops, .. } => {
             needs_body = true
             if check_todo { check_ops_todo(subject, ops, mut out) }
             if check_ambient { flag_ambient_libc_in(subject, services, mut out) }
@@ -394,11 +394,11 @@ priv fn lint_core(subject: LintSubject, cfg: LintConfig, intrinsic_only: bool) -
                 let slices = SliceWriteIndex {}
                 for step in steps {
                     match step {
-                        blood.LayerStep.Let { state: st } => {
+                        bloody.LayerStep.Let { state: st } => {
                             walk_expr_with(subject, empty_ctx, mut cursor, st.value, fuel, mut budget, mut frames, mut synthetic, mut slices, mut out)
                             cursor = cursor + 1
                         }
-                        blood.LayerStep.Cleanup { action, .. } => walk_expr_with(subject, empty_ctx, mut cursor, action, fuel, mut budget, mut frames, mut synthetic, mut slices, mut out)
+                        bloody.LayerStep.Cleanup { action, .. } => walk_expr_with(subject, empty_ctx, mut cursor, action, fuel, mut budget, mut frames, mut synthetic, mut slices, mut out)
                     }
                 }
                 for op in ops {
@@ -406,8 +406,8 @@ priv fn lint_core(subject: LintSubject, cfg: LintConfig, intrinsic_only: bool) -
                 }
             }
         }
-        blood.DefKind.Service { ops, defaults: .Some(methods), .. }
-        | blood.DefKind.Trait { ops, defaults: .Some(methods), .. } => {
+        bloody.DefKind.Service { ops, defaults: .Some(methods), .. }
+        | bloody.DefKind.Trait { ops, defaults: .Some(methods), .. } => {
             needs_body = true
             if need_body_walk {
                 let frames: Vec<Frame> = []
@@ -424,7 +424,7 @@ priv fn lint_core(subject: LintSubject, cfg: LintConfig, intrinsic_only: bool) -
                 }
             }
         }
-        blood.DefKind.Refined { .. } => { needs_body = true }
+        bloody.DefKind.Refined { .. } => { needs_body = true }
         _ => ()
     }
 
@@ -498,21 +498,21 @@ priv fn lint_core(subject: LintSubject, cfg: LintConfig, intrinsic_only: bool) -
 }
 
 /// Build the presentation-local lookup table for `def` using the shared lint step budget.
-priv fn lint_scoped_pres_locals(def: blood.Def) -> Option<blood.PresLocalTable> {
+priv fn lint_scoped_pres_locals(def: bloody.Def) -> Option<bloody.PresLocalTable> {
     let total = def.exprs.len() + def.pats.len()
     let limit = if total > 1_000_000 { 16_016_384 } else { total * 16 + 16_384 }
-    blood.scoped_pres_locals(def, MAX_LINT_DEPTH, limit)
+    bloody.scoped_pres_locals(def, MAX_LINT_DEPTH, limit)
 }
 
 /// Resolve the peeled index of `id` inside `types.nodes` without cloning `TyNode`.
-pub fn peel_sig_ty_idx(types: blood.Types, id: blood.TyId) -> Option<u64> {
+pub fn peel_sig_ty_idx(types: bloody.Types, id: bloody.TyId) -> Option<u64> {
     let cur = id
     let n = types.nodes.len()
     loop (steps: u64 = 0) {
-        let idx = blood.Ordinal.index(cur)
+        let idx = bloody.Ordinal.index(cur)
         if steps >= 16 || idx >= n { break Option<u64>.None }
         match types.nodes[idx] {
-            blood.TyNode.View { elem } | blood.TyNode.Mut { elem } => { cur = elem; continue(steps + 1) }
+            bloody.TyNode.View { elem } | bloody.TyNode.Mut { elem } => { cur = elem; continue(steps + 1) }
             _ => break Option<u64>.Some(idx)
         }
     }
@@ -524,15 +524,15 @@ priv fn def_ty_is_bool(types: Vec<std.meta.TyNode>, id: std.meta.Ty) -> bool {
 }
 
 /// Rule 1: `BoolParamFlag` — public function taking 2+ `bool` parameters.
-priv fn check_bool_param_flag_fn(subject: LintSubject, func: blood.DefFn, mut out: LintReport) {
+priv fn check_bool_param_flag_fn(subject: LintSubject, func: bloody.DefFn, mut out: LintReport) {
     if func.params.len() < 2 { return }
     let bool_count: u64 = match subject.sig {
         .Some(sig) => match sig.node {
-            blood.SigNode.Fn { params, .. } => {
+            bloody.SigNode.Fn { params, .. } => {
                 if params.len() < 2 { return }
                 let n: u64 = 0
                 for p in params {
-                    if peel_sig_ty_idx(sig.types, p.ty) is .Some(idx) && sig.types.nodes[idx] is blood.TyNode.Bool {
+                    if peel_sig_ty_idx(sig.types, p.ty) is .Some(idx) && sig.types.nodes[idx] is bloody.TyNode.Bool {
                         n = n + 1
                     }
                 }
@@ -550,30 +550,30 @@ priv fn check_bool_param_flag_fn(subject: LintSubject, func: blood.DefFn, mut ou
         }
     }
     if bool_count >= 2 {
-        flag_finding(mut out, RuleId.BoolParamFlag, subject.def_name, blood.Site.Whole,
+        flag_finding(mut out, RuleId.BoolParamFlag, subject.def_name, bloody.Site.Whole,
             "public function `${subject.label()}` takes $bool_count `bool` parameters (bare `fn` without `priv` is public API); multiple boolean flags are easy to transpose at call sites",
             "mark an internal helper `priv fn`, or group the flags into a named struct or an enum that makes invalid combinations unrepresentable")
     }
 }
 
-priv fn check_unmarked_copy_sig(subject: LintSubject, sig: blood.Sig, mut out: LintReport) {
+priv fn check_unmarked_copy_sig(subject: LintSubject, sig: bloody.Sig, mut out: LintReport) {
     let is_struct = match sig.node {
-        blood.SigNode.Struct { interior_mut, .. } => {
+        bloody.SigNode.Struct { interior_mut, .. } => {
             // An `@interior_mut` struct must never be `copy`: a bitwise copy of a live cell is a
             // second cell, so advising `copy` here would be the bug this rule exists to prevent.
             if interior_mut { return }
             true
         }
-        blood.SigNode.Enum { .. } => false
+        bloody.SigNode.Enum { .. } => false
         _ => return
     }
-    if !blood.check.sig_copy_ready(subject.def, subject.env, sig.types, sig.node) { return }
+    if !bloody.check.sig_copy_ready(subject.def, subject.env, sig.types, sig.node) { return }
     // Do not offer `@derive(Copy)` on a concrete struct that `large_copy_struct` would flag.
     if is_struct && struct_layout_bytes(sig, subject.env) is .Some(bytes) && bytes > LARGE_COPY_STRUCT_MAX_BYTES {
         return
     }
     let word = if is_struct { "struct" } else { "enum" }
-    flag_finding(mut out, RuleId.UnmarkedCopy, subject.def_name, blood.Site.Whole, "`$word` holds only values that copy, and is not declared `@derive(Copy)`",
+    flag_finding(mut out, RuleId.UnmarkedCopy, subject.def_name, bloody.Site.Whole, "`$word` holds only values that copy, and is not declared `@derive(Copy)`",
         "add `@derive(Copy)` and its reads keep copying; left unmarked, a read will move it")
 }
 
@@ -589,7 +589,7 @@ priv fn check_block_fallthrough(subject: LintSubject, stmts: Vec<std.meta.Expr>,
     let lim = stmts.len() - 1
     for j in 0..lim {
         if guard_falls_through(subject, stmts[j], stmts[j + 1]) {
-            flag_finding(mut out, RuleId.IsAndFallthrough, subject.def_name, blood.Site.Expr { id: stmts[j].id.to_u32() },
+            flag_finding(mut out, RuleId.IsAndFallthrough, subject.def_name, bloody.Site.Expr { id: stmts[j].id.to_u32() },
                 "`is … && …` guard with no `else` falls through into the next statement when the pattern matches and the condition does not",
                 "give the `if` an `else`, or nest: `if x is V { .. } { if cond { return } return }`")
         }
@@ -715,7 +715,7 @@ priv fn classify_simple_pat(subject: LintSubject, p: std.meta.Pat) -> Option<Sim
         std.meta.PatNode.Variant { ty, variant, fields } => {
             if fields.len() != 0 || ty.id >= subject.def.refs.len() { return Option<SimplePat>.None }
             let (key, display) = match subject.def.refs[ty.id] {
-                blood.DefRef.External { slot } => {
+                bloody.DefRef.External { slot } => {
                     let at = slot.to_u64()
                     let shown = match subject.presentation {
                         .Some(pres) => {
@@ -730,9 +730,9 @@ priv fn classify_simple_pat(subject: LintSubject, p: std.meta.Pat) -> Option<Sim
                     }
                     ("ve:$at.$variant", shown)
                 }
-                blood.DefRef.SelfRef => ("vs:$variant", "Self.$variant")
-                blood.DefRef.Member { index } => ("vm:$index.$variant", ".$variant")
-                blood.DefRef.Open => return Option<SimplePat>.None
+                bloody.DefRef.SelfRef => ("vs:$variant", "Self.$variant")
+                bloody.DefRef.Member { index } => ("vm:$index.$variant", ".$variant")
+                bloody.DefRef.Open => return Option<SimplePat>.None
             }
             Option<SimplePat>.Some(SimplePat.UnitVariant { key, display })
         }
@@ -831,7 +831,7 @@ priv fn dup_scan_record(mut scan: DupScan, at: u64, from_earlier: bool) {
 /// arm only when every branch of `arm` was already covered by earlier unguarded arms.
 priv fn report_duplicate_arm(subject: LintSubject, arm: std.meta.MatchArm, p: SimplePat, kind: DupArmKind, mut out: LintReport) {
     let key = simple_pat_display(p)
-    let site = blood.Site.Expr { id: arm.body.id.to_u32() }
+    let site = bloody.Site.Expr { id: arm.body.id.to_u32() }
     match kind {
         DupArmKind.WholeArm => flag_finding(mut out, RuleId.DuplicateMatchArm, subject.def_name, site,
             "match arm repeats pattern `$key`; the earlier arm always wins",
@@ -928,7 +928,7 @@ priv fn check_match_duplicates(subject: LintSubject, arms: Vec<std.meta.MatchArm
 priv fn flag_ambient_libc_in(subject: LintSubject, services: Vec<std.meta.Def>, mut out: LintReport) {
     for s in services {
         if slot_leaf_eq(subject, s, "Libc") {
-            flag_finding(mut out, RuleId.AmbientLibc, subject.def_name, blood.Site.Whole,
+            flag_finding(mut out, RuleId.AmbientLibc, subject.def_name, bloody.Site.Whole,
                 "`needs { std.os.Libc }` puts this stage on the syscall boundary the store and terminal own",
                 "call the `std.sys` service this file needs instead of `std.os.Libc`")
         }

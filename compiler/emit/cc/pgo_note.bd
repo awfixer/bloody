@@ -1,6 +1,6 @@
 /// Sealed per-object PGO staleness notes (`o<hex>.pgo`), clang stderr parsing, and the
 /// commutative `PgoReport` aggregated across every object an emit compiled or reused.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// Format version folded into every sealed `.pgo` frame.
 priv const PGO_NOTE_DOMAIN: str = "b2.pgo.note.v1"
@@ -26,7 +26,7 @@ pub struct PgoMismatch { symbol: str, cfg_hash: u64, discarded_count: u64 }
 @derive(Eq, bind.Pack)
 pub struct PgoNote {
     version: u8 = 1u8
-    obj_key: blood.Hash
+    obj_key: bloody.Hash
     mismatches: Vec<PgoMismatch> = []
     mismatches_unnamed: u64 = 0u64
     unprofiled: Vec<str> = []
@@ -37,7 +37,7 @@ pub struct PgoNote {
 /// merging reports is a commutative, associative and idempotent join.
 @derive(Eq, Copy)
 priv struct PgoUnitSummary {
-    priv key: blood.Hash
+    priv key: bloody.Hash
     priv warned: bool
     priv mismatches_unnamed: u64
     priv unprofiled_unnamed: u64
@@ -64,7 +64,7 @@ priv struct PgoReportBuilder {
     priv active: bool = false
     priv mismatches: Map<str, PgoMismatch> = Map.new()
     priv unprofiled: Set<str> = Set.new()
-    priv units: Map<blood.Hash, PgoUnitSummary> = Map.new()
+    priv units: Map<bloody.Hash, PgoUnitSummary> = Map.new()
 }
 
 priv fn pgo_sat_add(a: u64, b: u64) -> u64 {
@@ -199,11 +199,11 @@ pub fn emit_pgo_report_merge(a: PgoReport, b: PgoReport) -> PgoReport {
 
 /// The content key an object basename names: `o<64 lowercase hex>.o`, or `None` for any other
 /// spelling (including `.pgo`, backing `b<hex>.o`, a symlink-style name or upper-case hex).
-priv fn emit_pgo_obj_key(obj_name: str) -> Option<blood.Hash> {
+priv fn emit_pgo_obj_key(obj_name: str) -> Option<bloody.Hash> {
     if obj_name.len() != 67u64 || obj_name.byte(0u64) != 111u8 || obj_name.byte(65u64) != 46u8 || obj_name.byte(66u64) != 111u8 {
-        return Option<blood.Hash>.None
+        return Option<bloody.Hash>.None
     }
-    (try blood.Hash.from_hex_at(obj_name, 1u64)).ok()
+    (try bloody.Hash.from_hex_at(obj_name, 1u64)).ok()
 }
 
 priv fn pgo_find(s: str, needle: str) -> Option<u64> {
@@ -281,7 +281,7 @@ priv fn pgo_unprofiled_symbol(rest: str) -> str {
 /// Parse one object's clang stderr into its canonical sealed `PgoNote`: IR PGO diagnostics
 /// (`[-Wbackend-plugin]` hash mismatch / missing profile lines) and frontend
 /// `[-Wprofile-instr-*]` diagnostics; unrelated backend-plugin chatter is ignored.
-priv fn emit_parse_pgo_note(obj_key: blood.Hash, stderr: str) -> PgoNote {
+priv fn emit_parse_pgo_note(obj_key: bloody.Hash, stderr: str) -> PgoNote {
     let mismatches: Map<str, PgoMismatch> = Map.new()
     let unprofiled = Set.new<str>()
     let mismatches_unnamed: u64 = 0u64
@@ -376,22 +376,22 @@ priv fn emit_pgo_note_seal(note: PgoNote) -> Vec<u8> {
 
 /// Unseal and validate a `.pgo` frame under `PGO_NOTE_DOMAIN`, expecting `PGO_NOTE_VERSION`
 /// and `expected_key`.
-priv fn emit_pgo_note_unseal(raw: [u8], expected_key: blood.Hash) -> Option<PgoNote> {
+priv fn emit_pgo_note_unseal(raw: [u8], expected_key: bloody.Hash) -> Option<PgoNote> {
     let _ = obj_receipt_unseal(PGO_NOTE_DOMAIN, raw) ?? return Option.None
-    let parsed = try { blood.codec.unpack_bytes<PgoNote>(raw[OBJ_RECEIPT_HEAD_BYTES..raw.len()])? } catch {
+    let parsed = try { bloody.codec.unpack_bytes<PgoNote>(raw[OBJ_RECEIPT_HEAD_BYTES..raw.len()])? } catch {
         std.Malformed { .. } => return Option.None
     }
     if parsed.version != PGO_NOTE_VERSION || !parsed.obj_key.eq(expected_key) { return Option.None }
     Option.Some { value: parsed }
 }
 
-priv fn emit_pgo_note_read_with_frame(path: str, expected_key: blood.Hash) -> Option<(PgoNote, Vec<u8>)> needs { std.os.Libc } {
+priv fn emit_pgo_note_read_with_frame(path: str, expected_key: bloody.Hash) -> Option<(PgoNote, Vec<u8>)> needs { std.os.Libc } {
     let raw = obj_receipt_read_bounded(path, OBJ_RECEIPT_MAX_BYTES) ?? return Option.None
     let note = emit_pgo_note_unseal(raw.view_of(), expected_key) ?? return Option.None
     Option.Some { value: (note, raw) }
 }
 
-priv fn emit_pgo_note_read(path: str, expected_key: blood.Hash) -> Option<PgoNote> needs { std.os.Libc } {
+priv fn emit_pgo_note_read(path: str, expected_key: bloody.Hash) -> Option<PgoNote> needs { std.os.Libc } {
     match emit_pgo_note_read_with_frame(path, expected_key) {
         Option.None => Option.None
         Option.Some { value: (note, _) } => Option.Some { value: note }
@@ -465,7 +465,7 @@ priv fn pgo_write_atomic_no_mode_keep(path: str, frame: [u8]) -> i32 needs { std
 /// answers `Ok(None)`, a concurrent valid differing note is adopted and returned, and an
 /// unreadable or invalid destination fails with the write errno (or `EACCES` when the write
 /// itself answered 0).
-priv fn emit_pgo_note_write_verified(path: str, frame: [u8], expected_key: blood.Hash) -> std.Result<Option<(PgoNote, Vec<u8>)>, i32> needs { std.os.Libc } {
+priv fn emit_pgo_note_write_verified(path: str, frame: [u8], expected_key: bloody.Hash) -> std.Result<Option<(PgoNote, Vec<u8>)>, i32> needs { std.os.Libc } {
     if frame.len() <= OBJ_RECEIPT_HEAD_BYTES || frame.len() > OBJ_RECEIPT_MAX_BYTES {
         return std.Result<Option<(PgoNote, Vec<u8>)>, i32>.Err { error: std.os.EINVAL }
     }
@@ -479,7 +479,7 @@ priv fn emit_pgo_note_write_verified(path: str, frame: [u8], expected_key: blood
     std.Result<Option<(PgoNote, Vec<u8>)>, i32>.Err { error: if err != 0 { err } else { std.os.EACCES } }
 }
 
-priv fn emit_pgo_note_publish_bytes(path: str, frame: [u8], expected_key: blood.Hash) -> bool needs { std.os.Libc } {
+priv fn emit_pgo_note_publish_bytes(path: str, frame: [u8], expected_key: bloody.Hash) -> bool needs { std.os.Libc } {
     match emit_pgo_note_write_verified(path, frame, expected_key) {
         std.Result.Ok { .. } => true
         std.Result.Err { .. } => false
@@ -489,7 +489,7 @@ priv fn emit_pgo_note_publish_bytes(path: str, frame: [u8], expected_key: blood.
 /// Copy a verified `.pgo` from `src` to `dst` without consuming `src`; an identical valid
 /// destination is kept, while a differing one is replaced by the published note (or the
 /// concurrent winner's note when another writer won the name).
-priv fn emit_pgo_note_copy_verified(src: str, dst: str, expected_key: blood.Hash) -> Option<PgoNote> needs { std.os.Libc } {
+priv fn emit_pgo_note_copy_verified(src: str, dst: str, expected_key: bloody.Hash) -> Option<PgoNote> needs { std.os.Libc } {
     let (note, frame) = emit_pgo_note_read_with_frame(src, expected_key) ?? return Option.None
     if emit_pgo_note_read_with_frame(dst, expected_key) is Option.Some { value: (existing, existing_frame) } {
         if existing_frame.view_of() == frame.view_of() {
@@ -603,7 +603,7 @@ pub fn emit_format_pgo_report(report: PgoReport) -> str {
 /// object overwrote a shared `.pgo` companion matches the subsequent all-hit read.
 priv fn emit_pgo_report_from_notes(move base: Vec<PgoNote>, move overrides: Vec<PgoNote>) -> PgoReport {
     if base.len() == 0u64 && overrides.len() == 0u64 { return PgoReport {} }
-    let by_key: Map<blood.Hash, PgoNote> = Map.new()
+    let by_key: Map<bloody.Hash, PgoNote> = Map.new()
     for note in move base { let _ = by_key.insert(note.obj_key, move note) }
     for note in move overrides { let _ = by_key.insert(note.obj_key, move note) }
     let b = PgoReportBuilder.new()
@@ -618,7 +618,7 @@ priv fn emit_pgo_report_from_notes(move base: Vec<PgoNote>, move overrides: Vec<
 priv fn emit_pgo_report_from_stderrs(errs: Vec<str>) -> PgoReport {
     let b = PgoReportBuilder.new()
     for i: u64 in 0..errs.len() {
-        let key = blood.Hash { a: i, b: 0u64, c: 0u64, d: 0u64 }
+        let key = bloody.Hash { a: i, b: 0u64, c: 0u64, d: 0u64 }
         let note = emit_parse_pgo_note(key, errs[i])
         b.add_note(note)
     }

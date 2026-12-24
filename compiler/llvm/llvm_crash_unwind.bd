@@ -1,8 +1,8 @@
 /// Always-on crash unwinder emitted into `rt.ll` (POSIX, Windows, and WebAssembly stubs).
 ///
 /// On POSIX, installs a 64 KiB `sigaltstack` and `sigaction` handlers for `SIGSEGV`, `SIGBUS`,
-/// `SIGILL`, `SIGFPE`, `SIGTRAP`, and `SIGABRT` via `@__blood_rt_init` (registered in
-/// `@llvm.global_ctors` for executables; skipped in `--lib` builds and when `BLOOD_BACKTRACE=0`),
+/// `SIGILL`, `SIGFPE`, `SIGTRAP`, and `SIGABRT` via `@__bloody_rt_init` (registered in
+/// `@llvm.global_ctors` for executables; skipped in `--lib` builds and when `BDC_BACKTRACE=0`),
 /// unwinding leaf `LR`/`[rsp]` plus frame-pointer chains with zero heap allocs, zero locks, and
 /// raw `write(2)`. On Windows, installs a 32 KiB `SetThreadStackGuarantee` and
 /// `SetUnhandledExceptionFilter` with dynamic `dbghelp.dll` symbolization and `module+0x<rva>`
@@ -109,7 +109,7 @@ pub fn crash_target_layout(target: LlvmTarget) -> CrashTargetLayout {
     }
 }
 
-priv const CRASH_HDR: RtCstr = RtCstr { sym: "@.crash_hdr", text: "blood crash: " }
+priv const CRASH_HDR: RtCstr = RtCstr { sym: "@.crash_hdr", text: "bloody crash: " }
 priv const CRASH_SIGSEGV: RtCstr = RtCstr { sym: "@.crash_sigsegv", text: "SIGSEGV" }
 priv const CRASH_SIGBUS: RtCstr = RtCstr { sym: "@.crash_sigbus", text: "SIGBUS" }
 priv const CRASH_SIGILL: RtCstr = RtCstr { sym: "@.crash_sigill", text: "SIGILL" }
@@ -132,7 +132,7 @@ priv const CRASH_RP_NL: RtCstr = RtCstr { sym: "@.crash_rp_nl", text: ")\n" }
 priv const CRASH_NL: RtCstr = RtCstr { sym: "@.str_nl", text: "\n" }
 
 pub const CRASH_STRS: [RtCstr; 22] = [
-    RtCstr { sym: "@.crash_env", text: "BLOOD_BACKTRACE" }, CRASH_HDR,
+    RtCstr { sym: "@.crash_env", text: "BDC_BACKTRACE" }, CRASH_HDR,
     CRASH_SIGSEGV, CRASH_SIGBUS, CRASH_SIGILL, CRASH_SIGFPE, CRASH_SIGTRAP, CRASH_SIGABRT,
     CRASH_SIGUNK, CRASH_SIG_L, CRASH_ADDR, CRASH_OVF, CRASH_BT, CRASH_FRM,
     CRASH_HEX, CRASH_REP_L, CRASH_REP_R,
@@ -184,17 +184,17 @@ priv fn push_crash_globals(mut out: str, target: LlvmTarget, globals: CrashGloba
         let key_al: u64 = if is_darwin { 8 } else { 4 }
         out.push("declare i32 @pthread_key_create(ptr, ptr) nounwind\n")
         out.push("declare i32 @pthread_setspecific($key_ty, ptr) nounwind\n")
-        out.push("@__blood_altstack_ready = private ${tls} global i8 0, align 1\n")
-        out.push("@__blood_crash_enabled = private global i8 0, align 1\n")
-        out.push("@__blood_altstack_key = private global $key_ty 0, align $key_al\n")
-        out.push("@__blood_altstack_key_ok = private global i8 0, align 1\n")
+        out.push("@__bloody_altstack_ready = private ${tls} global i8 0, align 1\n")
+        out.push("@__bloody_crash_enabled = private global i8 0, align 1\n")
+        out.push("@__bloody_altstack_key = private global $key_ty 0, align $key_al\n")
+        out.push("@__bloody_altstack_key_ok = private global i8 0, align 1\n")
     }
-    out.push("@__blood_no_backtrace = private global i8 0, align 1\n")
-    out.push("@__blood_in_crash = private global i32 0, align 4\n")
+    out.push("@__bloody_no_backtrace = private global i8 0, align 1\n")
+    out.push("@__bloody_in_crash = private global i32 0, align 4\n")
     for i in 0..CRASH_STRS.len() { push_cstr_global(mut out, CRASH_STRS[i].sym, CRASH_STRS[i].text) }
     // A resident provider initializes only in a forked execution child.
     if globals is .Eager {
-        out.push("@llvm.global_ctors = appending global [1 x { i32, ptr, ptr }] [{ i32, ptr, ptr } { i32 65535, ptr @__blood_rt_init, ptr null }]\n")
+        out.push("@llvm.global_ctors = appending global [1 x { i32, ptr, ptr }] [{ i32, ptr, ptr } { i32 65535, ptr @__bloody_rt_init, ptr null }]\n")
     }
     out.push("\n")
 }
@@ -204,7 +204,7 @@ priv fn push_crash_globals(mut out: str, target: LlvmTarget, globals: CrashGloba
 priv fn push_crash_altstack_dtor(mut out: str, layout: CrashTargetLayout, library: bool) {
     if library { return }
     push_ir_lines(mut out, [
-        "define private void @__blood_altstack_dtor(ptr %asp) cold noinline #0 {\nentry:\n  %ss = alloca [24 x i8], align 8",
+        "define private void @__bloody_altstack_dtor(ptr %asp) cold noinline #0 {\nentry:\n  %ss = alloca [24 x i8], align 8",
         "  %has = icmp ne ptr %asp, null\n  br i1 %has, label %disable, label %done",
         "disable:\n  call void @llvm.memset.p0.i64(ptr align 8 %ss, i8 0, i64 24, i1 false)",
         // Darwin validates ss_size even with SS_DISABLE. Passing a zero
@@ -214,28 +214,28 @@ priv fn push_crash_altstack_dtor(mut out: str, layout: CrashTargetLayout, librar
         "  %ss_fl = getelementptr inbounds i8, ptr %ss, i64 ${layout.st_flags_off}",
         "  store i32 ${layout.ss_disable}, ptr %ss_fl, align 4\n  %dis_rc = call i32 @sigaltstack(ptr %ss, ptr null)",
         "  %dis_ok = icmp eq i32 %dis_rc, 0\n  br i1 %dis_ok, label %unmap, label %done",
-        "unmap:\n  %rp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_altstack_ready)\n  store i8 0, ptr %rp, align 1",
+        "unmap:\n  %rp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_altstack_ready)\n  store i8 0, ptr %rp, align 1",
         "  %asp_i = ptrtoint ptr %asp to i64\n  %unm_rc = call i32 @munmap(i64 %asp_i, i64 $CRASH_ALTSTACK_BYTES)",
         "  br label %done\ndone:\n  ret void\n}\n",
     ])
 }
 
 /// Demand-maps and installs the calling thread's private 64 KiB `sigaltstack` once after
-/// `@__blood_rt_init` has enabled crash handling. Anonymous pages stay untouched until a crash.
+/// `@__bloody_rt_init` has enabled crash handling. Anonymous pages stay untouched until a crash.
 /// Idempotent and safe for worker pthreads; a failed mapping or `sigaltstack` leaves installation
 /// retryable without leaking VMAs, and pthread exit `SS_DISABLE`s + `munmap`s worker altstacks.
-/// Library builds add 0 B to host TLS and `BLOOD_BACKTRACE=0` skips the mapping.
+/// Library builds add 0 B to host TLS and `BDC_BACKTRACE=0` skips the mapping.
 priv fn push_crash_thread_init(mut out: str, link: str, target: LlvmTarget, layout: CrashTargetLayout, library: bool) {
-    out.push("define ${link}void @__blood_rt_thread_init() cold noinline #0 {\nentry:\n")
+    out.push("define ${link}void @__bloody_rt_thread_init() cold noinline #0 {\nentry:\n")
     if library { out.push("  ret void\n}\n\n"); return }
     let is_darwin = target_is_darwin(target)
     let key_ty: str = if is_darwin { "i64" } else { "i32" }
     let key_al: u64 = if is_darwin { 8 } else { 4 }
     push_ir_lines(mut out, [
         "  %ss = alloca [24 x i8], align 8",
-        "  %en = load atomic i8, ptr @__blood_crash_enabled acquire, align 1",
+        "  %en = load atomic i8, ptr @__bloody_crash_enabled acquire, align 1",
         "  %is_en = icmp ne i8 %en, 0\n  br i1 %is_en, label %chk_ready, label %done",
-        "chk_ready:\n  %rp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_altstack_ready)",
+        "chk_ready:\n  %rp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_altstack_ready)",
         "  %rdy = load i8, ptr %rp, align 1\n  %is_rdy = icmp ne i8 %rdy, 0",
         "  br i1 %is_rdy, label %done, label %install",
         "install:\n  %asp_i = call i64 @mmap(i64 0, i64 $CRASH_ALTSTACK_BYTES, i32 3, i32 ${layout.map_anon | 2}, i32 -1, i64 0)",
@@ -247,16 +247,16 @@ priv fn push_crash_thread_init(mut out: str, link: str, target: LlvmTarget, layo
         "  %alt_ok = icmp eq i32 %alt_rc, 0\n  br i1 %alt_ok, label %alt_good, label %alt_fail",
         "alt_fail:\n  %unm_rc = call i32 @munmap(i64 %asp_i, i64 $CRASH_ALTSTACK_BYTES)\n  br label %done",
         "alt_good:\n  store i8 1, ptr %rp, align 1",
-        "  %kst = load atomic i8, ptr @__blood_altstack_key_ok acquire, align 1",
+        "  %kst = load atomic i8, ptr @__bloody_altstack_key_ok acquire, align 1",
         "  %has_key = icmp eq i8 %kst, 2\n  br i1 %has_key, label %reg_dtor, label %done",
-        "reg_dtor:\n  %key = load $key_ty, ptr @__blood_altstack_key, align $key_al",
+        "reg_dtor:\n  %key = load $key_ty, ptr @__bloody_altstack_key, align $key_al",
         "  %src = call i32 @pthread_setspecific($key_ty %key, ptr %asp)\n  br label %done",
         "done:\n  ret void\n}\n",
     ])
 }
 
 priv fn push_crash_init(mut out: str, link: str, target: LlvmTarget, layout: CrashTargetLayout, library: bool) {
-    out.push("define ${link}void @__blood_rt_init() cold noinline #0 {\nentry:\n")
+    out.push("define ${link}void @__bloody_rt_init() cold noinline #0 {\nentry:\n")
     if library { out.push("  ret void\n}\n\n"); return }
     assert_valid_posix_crash_layout(layout)
     // Keep static allocas in `entry:` so Apple Clang AArch64 preserves 16-byte SP alignment under inline-asm probing.
@@ -270,19 +270,19 @@ priv fn push_crash_init(mut out: str, link: str, target: LlvmTarget, layout: Cra
     out.push("  br i1 %secure, label %disable, label %read_env\nread_env:\n")
     let sigs: [i32; 6] = [11, layout.sigbus, 4, 8, 5, 6]
     let sa_store: str = if layout.sa_handler_off == 0u64 {
-        "  store ptr @__blood_crash_handler, ptr %sa, align 8"
+        "  store ptr @__bloody_crash_handler, ptr %sa, align 8"
     } else {
-        "  %sa_fn = getelementptr inbounds i8, ptr %sa, i64 ${layout.sa_handler_off}\n  store ptr @__blood_crash_handler, ptr %sa_fn, align 8"
+        "  %sa_fn = getelementptr inbounds i8, ptr %sa, i64 ${layout.sa_handler_off}\n  store ptr @__bloody_crash_handler, ptr %sa_fn, align 8"
     }
     push_backtrace_env_optout(mut out)
     push_ir_lines(mut out, [
-        "  %kx = cmpxchg ptr @__blood_altstack_key_ok, i8 0, i8 1 acq_rel acquire",
+        "  %kx = cmpxchg ptr @__bloody_altstack_key_ok, i8 0, i8 1 acq_rel acquire",
         "  %kwon = extractvalue { i8, i1 } %kx, 1\n  br i1 %kwon, label %key_init, label %enable",
-        "key_init:\n  %krc = call i32 @pthread_key_create(ptr @__blood_altstack_key, ptr @__blood_altstack_dtor)",
+        "key_init:\n  %krc = call i32 @pthread_key_create(ptr @__bloody_altstack_key, ptr @__bloody_altstack_dtor)",
         "  %kok = icmp eq i32 %krc, 0\n  %kst = select i1 %kok, i8 2, i8 0",
-        "  store atomic i8 %kst, ptr @__blood_altstack_key_ok release, align 1\n  br label %enable",
-        "enable:\n  store atomic i8 1, ptr @__blood_crash_enabled release, align 1",
-        "  call void @__blood_rt_thread_init()",
+        "  store atomic i8 %kst, ptr @__bloody_altstack_key_ok release, align 1\n  br label %enable",
+        "enable:\n  store atomic i8 1, ptr @__bloody_crash_enabled release, align 1",
+        "  call void @__bloody_rt_thread_init()",
         "  call void @llvm.memset.p0.i64(ptr align 8 %sa, i8 0, i64 ${layout.sa_size}, i1 false)",
         "$sa_store\n  %sa_fl = getelementptr inbounds i8, ptr %sa, i64 ${layout.sa_flags_off}",
         "  store i32 ${layout.sa_flags}, ptr %sa_fl, align 4",
@@ -407,12 +407,12 @@ pub enum CrashImage { Local, Executable, Resident }
 /// The fatal-signal handler. Every step is async-signal-safe: a second fault while handling one
 /// (re-entry) `_exit`s at once with 128 + the signal; the first writes its backtrace before
 /// anything that could deadlock, then restores the terminal through the lock-free
-/// `blood_restore_abnormal_exit_async`, then re-raises so the parent sees the real signal.
+/// `bloody_restore_abnormal_exit_async`, then re-raises so the parent sees the real signal.
 priv fn push_crash_handler(mut out: str, link: str, layout: CrashTargetLayout) {
     push_ir_lines(mut out, [
-        "define ${link}void @__blood_crash_handler(i32 %signo, ptr %info, ptr %uc) cold noinline #0 {",
+        "define ${link}void @__bloody_crash_handler(i32 %signo, ptr %info, ptr %uc) cold noinline #0 {",
         "entry:\n  %pc_s = alloca i64, align 8\n  %fp_s = alloca i64, align 8\n  %sp_s = alloca i64, align 8\n  %lf_s = alloca i64, align 8\n  %sigset = alloca [16 x i64], align 8",
-        "  %prev = atomicrmw xchg ptr @__blood_in_crash, i32 1 seq_cst\n  %re = icmp ne i32 %prev, 0",
+        "  %prev = atomicrmw xchg ptr @__bloody_in_crash, i32 1 seq_cst\n  %re = icmp ne i32 %prev, 0",
         "  br i1 %re, label %bail, label %init_slots\nbail:\n  %ec = add i32 %signo, 128\n  call void @_exit(i32 %ec)\n  unreachable",
         "init_slots:",
         "  store i64 0, ptr %pc_s, align 8\n  store i64 0, ptr %fp_s, align 8\n  store i64 0, ptr %sp_s, align 8\n  store i64 0, ptr %lf_s, align 8",
@@ -457,7 +457,7 @@ priv fn push_crash_handler(mut out: str, link: str, layout: CrashTargetLayout) {
     }
     push_ir_lines(mut out, [
         "do_unwind:\n  %pc = load i64, ptr %pc_s, align 8\n  %fp = load i64, ptr %fp_s, align 8\n  %sp = load i64, ptr %sp_s, align 8",
-        "  %leaf = load i64, ptr %lf_s, align 8\n  call void @__blood_unwind_write(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf)",
+        "  %leaf = load i64, ptr %lf_s, align 8\n  call void @__bloody_unwind_write(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf)",
         "  ${RESTORE_ABNORMAL_ASYNC_IR}  call void @llvm.memset.p0.i64(ptr align 8 %sigset, i8 0, i64 128, i1 false)",
         "  %sb_lo = icmp sge i32 %signo, 1\n  %sb_hi = icmp sle i32 %signo, 64\n  %sb_ok = and i1 %sb_lo, %sb_hi",
         "  br i1 %sb_ok, label %unblock_sig, label %raise_sig",
@@ -469,33 +469,33 @@ priv fn push_crash_handler(mut out: str, link: str, layout: CrashTargetLayout) {
 
 /// Minimal WASM runtime unwind stubs: keeps `RT_SIGS` defined without POSIX `sigaltstack`/`sigaction`.
 priv fn push_wasm_crash_stubs(mut out: str, link: str) {
-    out.push("define ${link}void @__blood_unwind_write(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf) cold noinline #0 {\nentry:\n  ret void\n}\n\n")
-    out.push("define ${link}void @__blood_crash_handler(i32 %signo, ptr %info, ptr %uc) cold noinline #0 {\nentry:\n  ret void\n}\n\n")
-    out.push("define ${link}void @__blood_rt_thread_init() cold noinline #0 {\nentry:\n  ret void\n}\n\n")
-    out.push("define ${link}void @__blood_rt_init() cold noinline #0 {\nentry:\n  ret void\n}\n\n")
+    out.push("define ${link}void @__bloody_unwind_write(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf) cold noinline #0 {\nentry:\n  ret void\n}\n\n")
+    out.push("define ${link}void @__bloody_crash_handler(i32 %signo, ptr %info, ptr %uc) cold noinline #0 {\nentry:\n  ret void\n}\n\n")
+    out.push("define ${link}void @__bloody_rt_thread_init() cold noinline #0 {\nentry:\n  ret void\n}\n\n")
+    out.push("define ${link}void @__bloody_rt_init() cold noinline #0 {\nentry:\n  ret void\n}\n\n")
 }
 
-/// Shared `BLOOD_BACKTRACE=0` environment check emitted by both POSIX and Windows `@__blood_rt_init`.
-/// Leaves control at `install:` when enabled and branches to `done:` after storing `@__blood_no_backtrace = 1`
-/// when `BLOOD_BACKTRACE` is `"0"`.
+/// Shared `BDC_BACKTRACE=0` environment check emitted by both POSIX and Windows `@__bloody_rt_init`.
+/// Leaves control at `install:` when enabled and branches to `done:` after storing `@__bloody_no_backtrace = 1`
+/// when `BDC_BACKTRACE` is `"0"`.
 priv fn push_backtrace_env_optout(mut out: str) {
     push_ir_lines(mut out, [
         "  %env = call ptr @getenv(ptr nonnull @.crash_env)\n  %has_env = icmp ne ptr %env, null",
         "  br i1 %has_env, label %chk0, label %install\nchk0:\n  %c0 = load i8, ptr %env, align 1",
         "  %is0 = icmp eq i8 %c0, 48\n  br i1 %is0, label %chk1, label %install\nchk1:",
         "  %p1 = getelementptr inbounds i8, ptr %env, i64 1\n  %c1 = load i8, ptr %p1, align 1",
-        "  %off = icmp eq i8 %c1, 0\n  br i1 %off, label %disable, label %install\ndisable:\n  store atomic i8 1, ptr @__blood_no_backtrace release, align 1\n  br label %done\ninstall:",
+        "  %off = icmp eq i8 %c1, 0\n  br i1 %off, label %disable, label %install\ndisable:\n  store atomic i8 1, ptr @__bloody_no_backtrace release, align 1\n  br label %done\ninstall:",
     ])
 }
 
-/// Zero-alloca `@__blood_unwind_write` opt-out wrapper shared by POSIX and Windows so
-/// `BLOOD_BACKTRACE=0` never probes the symbolizer stack frame at `-O0` on software traps.
+/// Zero-alloca `@__bloody_unwind_write` opt-out wrapper shared by POSIX and Windows so
+/// `BDC_BACKTRACE=0` never probes the symbolizer stack frame at `-O0` on software traps.
 priv fn push_unwind_write_wrapper(mut out: str, link: str) {
     push_ir_lines(mut out, [
-        "define ${link}void @__blood_unwind_write(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf) cold noinline #0 {",
-        "entry:\n  %off = load atomic i8, ptr @__blood_no_backtrace acquire, align 1\n  %omit = icmp ne i8 %off, 0",
+        "define ${link}void @__bloody_unwind_write(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf) cold noinline #0 {",
+        "entry:\n  %off = load atomic i8, ptr @__bloody_no_backtrace acquire, align 1\n  %omit = icmp ne i8 %off, 0",
         "  br i1 %omit, label %skip_walk, label %walk_begin",
-        "skip_walk:\n  ret void\nwalk_begin:\n  tail call void @__blood_unwind_write_body(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf)\n  ret void\n}",
+        "skip_walk:\n  ret void\nwalk_begin:\n  tail call void @__bloody_unwind_write_body(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf)\n  ret void\n}",
     ])
 }
 
@@ -514,16 +514,16 @@ priv fn push_cstr_len_scan_ir(mut out: str, entry_label: str, max_len: str) {
     ])
 }
 
-/// Leading underscore handling for [[push_blood_demangle_ir]]: Mach-O strips any single leading `'_'`,
-/// while ELF and COFF/PDB strip `'_'` only when followed by `"blood$"`.
+/// Leading underscore handling for [[push_bloody_demangle_ir]]: Mach-O strips any single leading `'_'`,
+/// while ELF and COFF/PDB strip `'_'` only when followed by `"bloody$"`.
 @derive(Copy)
 priv enum DemanglePrefix { DarwinUnderscore, BloodUnderscore }
 
-/// Single-source LLVM IR demangler for `blood$<name>$<hash>` (and optional leading `'_'`) shared by
+/// Single-source LLVM IR demangler for `bloody$<name>$<hash>` (and optional leading `'_'`) shared by
 /// POSIX ELF/Mach-O (`runtime/symbolize.bd`) and Windows `dbghelp.dll` (`push_win_sym_lookup`).
 /// Expects `%raw_p` (ptr) and `%nli` (i64 length) in scope, clamps output length to 256 bytes, stores
 /// `%hit_ptr`/`%hit_len`, and branches to `done_label`.
-priv fn push_blood_demangle_ir(mut out: str, prefix: DemanglePrefix, done_label: str) {
+priv fn push_bloody_demangle_ir(mut out: str, prefix: DemanglePrefix, done_label: str) {
     match prefix {
         .DarwinUnderscore => push_ir_lines(mut out, [
             "  %d_gt1 = icmp ugt i64 %nli, 1\n  %d_c0 = load i8, ptr %raw_p, align 1\n  %d_us = icmp eq i8 %d_c0, 95\n  %d_strip = and i1 %d_gt1, %d_us",
@@ -586,7 +586,7 @@ priv const WIN_GMHE_OWNED_REF: i32 = 0
 priv const WIN_GMHE_FROM_ADDR_UNCHANGED: i32 = 6
 /// `SYMOPT_DEFERRED_LOADS (0x4) | SYMOPT_FAIL_CRITICAL_ERRORS (0x200) | SYMOPT_IGNORE_NT_SYMPATH (0x1000) | SYMOPT_NO_PROMPTS (0x80000) | SYMOPT_DISABLE_SYMSRV_AUTODETECT (0x02000000)`.
 priv const WIN_SYMOPT_OR_MASK: i32 = 34083332
-/// Bitwise complement of `SYMOPT_UNDNAME` (`~0x2 = -3`) so `blood$` names stay raw for our demangler.
+/// Bitwise complement of `SYMOPT_UNDNAME` (`~0x2 = -3`) so `bloody$` names stay raw for our demangler.
 priv const WIN_SYMOPT_CLEAR_UNDNAME: i32 = -3
 /// 64-bit WinSDK `SYMBOL_INFO` ABI layout (`sizeof == 88`, `Address@56`, `MaxNameLen@80`, `Name@84`).
 priv const WIN_SYMBOL_INFO_SIZE: i32 = 88
@@ -630,7 +630,7 @@ priv fn push_win_pdata_fn_start(mut out: str, target: LlvmTarget) {
     }
 }
 
-/// Emit Windows `SymFromAddr` lookup + shared `blood$` demangler (`%sym_try` -> `%sym_after`), populating
+/// Emit Windows `SymFromAddr` lookup + shared `bloody$` demangler (`%sym_try` -> `%sym_after`), populating
 /// `%hit_ptr`, `%hit_len`, and `%hit_disp` when `%saddr >= %fn_start` (or `%fn_start == 0`) and
 /// `0 <= %fpc - %saddr < WIN_SYM_MAX_DISP`.
 priv fn push_win_sym_lookup(mut out: str) {
@@ -654,7 +654,7 @@ priv fn push_win_sym_lookup(mut out: str) {
         "  %nl_nz = icmp ne i64 %nli, 0\n  br i1 %nl_nz, label %u_pre, label %sym_after",
         "u_pre:\n  store i64 %s_diff, ptr %hit_disp, align 8",
     ])
-    push_blood_demangle_ir(mut out, .BloodUnderscore, "sym_after")
+    push_bloody_demangle_ir(mut out, .BloodUnderscore, "sym_after")
 }
 
 /// Windows unhandled-exception crash handler and stack backtrace writer.
@@ -662,9 +662,9 @@ priv fn push_win_sym_lookup(mut out: str) {
 /// Uses `SetUnhandledExceptionFilter` (never `AddVectoredExceptionHandler`, which intercepts
 /// handled SEH/C++ exceptions inside `LLVM-C.dll` and Win32 DLLs), installs a 32 KiB thread stack
 /// guarantee via `SetThreadStackGuarantee`, and writes formatted output without UCRT `FILE*` locks
-/// via `@__blood_rt_write_err` (the formatting and write path itself is allocation-free). In
+/// via `@__bloody_rt_write_err` (the formatting and write path itself is allocation-free). In
 /// standalone executable/host builds (`!library` and `mode is .Program | .HostExport`) for
-/// non-stack-overflow faults when no caller in this runtime holds `@__blood_win_dbghelp_busy`,
+/// non-stack-overflow faults when no caller in this runtime holds `@__bloody_win_dbghelp_busy`,
 /// first checks `GetModuleHandleExA(0, "dbghelp.dll", ...)` and skips `dbghelp` entirely
 /// (releasing the probe ref via `FreeLibrary`) if a host component already loaded `dbghelp.dll`.
 /// Otherwise cold-loads `dbghelp.dll` via `LoadLibraryExA(..., LOAD_LIBRARY_SEARCH_SYSTEM32)`
@@ -678,7 +678,7 @@ priv fn push_win_sym_lookup(mut out: str) {
 /// `EXCEPTION_STACK_OVERFLOW`, concurrent callers, host-loaded `dbghelp.dll`, `SymInitialize`
 /// failure, or frames without a matching symbol fall back directly to
 /// `GetModuleHandleExA`/`GetModuleFileNameA` `module+0x<rva>`. Restores terminal state via
-/// `@blood_restore_abnormal_exit_async` and exits 101.
+/// `@bloody_restore_abnormal_exit_async` and exits 101.
 priv fn push_windows_crash_runtime(mut out: str, link: str, target: LlvmTarget, library: bool, mode: RtMode) {
     let use_dbghelp = !library && (mode is .Program || mode is .HostExport)
     push_err_write_helper(mut out, link, target)
@@ -695,25 +695,25 @@ priv fn push_windows_crash_runtime(mut out: str, link: str, target: LlvmTarget, 
     ensure_rt_decl(mut out, "@GetModuleHandleExA", CRASH_DECL_GET_MODULE_HANDLE_EX_A)
     ensure_rt_decl(mut out, "@GetModuleFileNameA", CRASH_DECL_GET_MODULE_FILE_NAME_A)
     ensure_rt_decl(mut out, "@getenv", CRASH_DECL_GETENV)
-    ensure_rt_decl(mut out, "@blood_restore_abnormal_exit_async", "declare void @blood_restore_abnormal_exit_async() nounwind")
+    ensure_rt_decl(mut out, "@bloody_restore_abnormal_exit_async", "declare void @bloody_restore_abnormal_exit_async() nounwind")
     if use_dbghelp {
         ensure_rt_decl(mut out, "@FreeLibrary", CRASH_DECL_FREE_LIBRARY)
         ensure_rt_decl(mut out, "@LoadLibraryExA", CRASH_DECL_LOAD_LIBRARY_EX_A)
         ensure_rt_decl(mut out, "@GetProcAddress", CRASH_DECL_GET_PROC_ADDRESS)
     }
-    out.push("@__blood_no_backtrace = private global i8 0, align 1\n")
-    out.push("@__blood_in_crash = private global i32 0, align 4\n")
+    out.push("@__bloody_no_backtrace = private global i8 0, align 1\n")
+    out.push("@__bloody_in_crash = private global i32 0, align 4\n")
     if use_dbghelp {
-        out.push("@__blood_win_dbghelp_busy = private global i32 0, align 4\n")
+        out.push("@__bloody_win_dbghelp_busy = private global i32 0, align 4\n")
     }
-    let wcrash_hdr = RtCstr { sym: "@.wcrash_hdr", text: "blood crash: exception 0x" }
+    let wcrash_hdr = RtCstr { sym: "@.wcrash_hdr", text: "bloody crash: exception 0x" }
     let wcrash_ovf = RtCstr { sym: "@.wcrash_ovf", text: " (stack overflow)" }
     let wcrash_pc = RtCstr { sym: "@.wcrash_pc", text: " pc=0x" }
     // Self-contained newline global so standalone Windows crash-runtime IR needs no prelude.
     let wcrash_nl = RtCstr { sym: "@.wcrash_nl", text: "\n" }
     let wcrash_plus_sp = RtCstr { sym: "@.wcrash_plus_sp", text: " + 0x" }
     let wcrash_plus = RtCstr { sym: "@.wcrash_plus", text: "+0x" }
-    push_cstr_global(mut out, "@.crash_env", "BLOOD_BACKTRACE")
+    push_cstr_global(mut out, "@.crash_env", "BDC_BACKTRACE")
     if use_dbghelp {
         push_cstr_global(mut out, "@.wdbg_dll", "dbghelp.dll")
         push_cstr_global(mut out, "@.wdbg_empty", "")
@@ -737,13 +737,13 @@ priv fn push_windows_crash_runtime(mut out: str, link: str, target: LlvmTarget, 
     push_cstr_global(mut out, CRASH_LP_HEX.sym, CRASH_LP_HEX.text)
     push_cstr_global(mut out, CRASH_RP_NL.sym, CRASH_RP_NL.text)
     if !library {
-        out.push("@llvm.global_ctors = appending global [1 x { i32, ptr, ptr }] [{ i32, ptr, ptr } { i32 65535, ptr @__blood_rt_init, ptr null }]\n")
+        out.push("@llvm.global_ctors = appending global [1 x { i32, ptr, ptr }] [{ i32, ptr, ptr } { i32 65535, ptr @__bloody_rt_init, ptr null }]\n")
     }
     out.push("\n")
     let max_pcs: u64 = WIN_CRASH_MAX_FRAMES + 1
     push_unwind_write_wrapper(mut out, link)
     push_ir_lines(mut out, [
-        "define private void @__blood_unwind_write_body(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf) cold noinline #0 {",
+        "define private void @__bloody_unwind_write_body(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf) cold noinline #0 {",
         "entry:\n  %buf = alloca [4096 x i8], align 16\n  %pos = alloca i64, align 8",
         "  %num_tmp = alloca [24 x i8], align 1\n  %frames = alloca [$WIN_CRASH_MAX_FRAMES x ptr], align 8",
         "  %pcs = alloca [$max_pcs x i64], align 8\n  %is_ret = alloca [$max_pcs x i8], align 1",
@@ -789,7 +789,7 @@ priv fn push_windows_crash_runtime(mut out: str, link: str, target: LlvmTarget, 
             "copy_end:\n  %has = icmp ne i64 %out_ix, 0\n  br i1 %has, label %dbg_ovf_chk, label %done",
             "dbg_ovf_chk:\n  %is_ovf = icmp eq i32 %signo, $WIN_EXCEPTION_STACK_OVERFLOW",
             "  br i1 %is_ovf, label %bt_hdr, label %dbg_try_lock",
-            "dbg_try_lock:\n  %was_busy = atomicrmw xchg ptr @__blood_win_dbghelp_busy, i32 1 acquire",
+            "dbg_try_lock:\n  %was_busy = atomicrmw xchg ptr @__bloody_win_dbghelp_busy, i32 1 acquire",
             "  %got_lock = icmp eq i32 %was_busy, 0\n  br i1 %got_lock, label %dbg_load, label %bt_hdr",
             "dbg_load:\n  %hproc_d = call ptr @GetCurrentProcess()\n  store ptr null, ptr %hmod_slot, align 8",
             "  %gm_dbg = call i32 @GetModuleHandleExA(i32 $WIN_GMHE_OWNED_REF, ptr nonnull @.wdbg_dll, ptr nonnull %hmod_slot)",
@@ -836,7 +836,7 @@ priv fn push_windows_crash_runtime(mut out: str, link: str, target: LlvmTarget, 
         "  %pi = phi i64 [ 0, %bt_hdr ], [ %pi1, %pr_next ]\n  %pdone = icmp uge i64 %pi, %out_ix",
         "  br i1 %pdone, label %pr_end, label %pr_chk\npr_chk:\n  %curp = load i64, ptr %pos, align 8",
         "  %high = icmp uge i64 %curp, 3584\n  br i1 %high, label %pr_fl, label %pr_body\npr_fl:",
-        "  call void @__blood_rt_write_err(ptr nonnull %buf, i64 %curp)\n  store i64 0, ptr %pos, align 8\n  br label %pr_body\npr_body:",
+        "  call void @__bloody_rt_write_err(ptr nonnull %buf, i64 %curp)\n  store i64 0, ptr %pos, align 8\n  br label %pr_body\npr_body:",
     ])
     push_buf_copy_cstr(mut out, "fr", CRASH_FRM)
     push_buf_dec(mut out, "fi", "%pi")
@@ -919,7 +919,7 @@ priv fn push_windows_crash_runtime(mut out: str, link: str, target: LlvmTarget, 
     push_buf_copy_cstr(mut out, "fnl", wcrash_nl)
     push_ir_lines(mut out, [
         "  br label %pr_next\npr_next:\n  %pi1 = add i64 %pi, 1\n  br label %pr_loop\npr_end:",
-        "  %endp = load i64, ptr %pos, align 8\n  call void @__blood_rt_write_err(ptr nonnull %buf, i64 %endp)",
+        "  %endp = load i64, ptr %pos, align 8\n  call void @__bloody_rt_write_err(ptr nonnull %buf, i64 %endp)",
     ])
     if !use_dbghelp {
         out.push("  br label %done\n")
@@ -934,15 +934,15 @@ priv fn push_windows_crash_runtime(mut out: str, link: str, target: LlvmTarget, 
             "dbg_free_chk:\n  %has_mod = icmp ne ptr %dbg_mod, null\n  br i1 %has_mod, label %dbg_free_mod, label %dbg_unlock_chk",
             "dbg_free_mod:\n  %fl_rc = call i32 @FreeLibrary(ptr %dbg_mod)\n  br label %dbg_unlock_chk",
             "dbg_unlock_chk:\n  br i1 %dbg_locked, label %dbg_unlock, label %done",
-            "dbg_unlock:\n  store atomic i32 0, ptr @__blood_win_dbghelp_busy release, align 4\n  br label %done",
+            "dbg_unlock:\n  store atomic i32 0, ptr @__bloody_win_dbghelp_busy release, align 4\n  br label %done",
         ])
     }
     out.push("done:\n  call void @SetLastError(i32 %entry_gle)\n  ret void\n}\n\n")
     // Top-level unhandled exception filter: prints exception code + faulting PC + backtrace, then terminates.
     push_ir_lines(mut out, [
-        "define ${link}i32 @__blood_win_unhandled_exception(ptr %ex_ptrs) cold noinline #0 {",
+        "define ${link}i32 @__bloody_win_unhandled_exception(ptr %ex_ptrs) cold noinline #0 {",
         "entry:\n  %buf = alloca [256 x i8], align 16\n  %pos = alloca i64, align 8",
-        "  %prev = atomicrmw xchg ptr @__blood_in_crash, i32 1 seq_cst\n  %re = icmp ne i32 %prev, 0",
+        "  %prev = atomicrmw xchg ptr @__bloody_in_crash, i32 1 seq_cst\n  %re = icmp ne i32 %prev, 0",
         "  br i1 %re, label %bail, label %read_ptrs\nbail:",
         "  %hp0 = call ptr @GetCurrentProcess()\n  %tp0 = call i32 @TerminateProcess(ptr %hp0, i32 101)\n  ret i32 1",
         "read_ptrs:\n  %has_p = icmp ne ptr %ex_ptrs, null\n  br i1 %has_p, label %load_rec, label %have_info",
@@ -963,26 +963,26 @@ priv fn push_windows_crash_runtime(mut out: str, link: str, target: LlvmTarget, 
     push_buf_hex(mut out, "wpv", "%pc")
     push_buf_copy_cstr(mut out, "wnl", wcrash_nl)
     push_ir_lines(mut out, [
-        "  %hlen = load i64, ptr %pos, align 8\n  call void @__blood_rt_write_err(ptr nonnull %buf, i64 %hlen)",
-        "  call void @__blood_unwind_write(i32 %code, i64 0, i64 %pc, i64 0, i64 0, i64 0)",
+        "  %hlen = load i64, ptr %pos, align 8\n  call void @__bloody_rt_write_err(ptr nonnull %buf, i64 %hlen)",
+        "  call void @__bloody_unwind_write(i32 %code, i64 0, i64 %pc, i64 0, i64 0, i64 0)",
         "  ${RESTORE_ABNORMAL_ASYNC_IR}  %hp = call ptr @GetCurrentProcess()\n  %tp = call i32 @TerminateProcess(ptr %hp, i32 101)\n  ret i32 1\n}\n",
-        "define ${link}void @__blood_crash_handler(i32 %signo, ptr %info, ptr %uc) cold noinline #0 {\nentry:\n  ret void\n}\n",
+        "define ${link}void @__bloody_crash_handler(i32 %signo, ptr %info, ptr %uc) cold noinline #0 {\nentry:\n  ret void\n}\n",
     ])
     // Worker thread and process startup init: 32 KiB stack guarantee + unhandled exception filter (executables only).
-    out.push("define ${link}void @__blood_rt_thread_init() cold noinline #0 {\nentry:\n")
+    out.push("define ${link}void @__bloody_rt_thread_init() cold noinline #0 {\nentry:\n")
     if library {
         out.push("  ret void\n}\n\n")
     } else {
         out.push("  %sg = alloca i32, align 4\n  store i32 $WIN_STACK_GUARANTEE_BYTES, ptr %sg, align 4\n  %rc = call i32 @SetThreadStackGuarantee(ptr nonnull %sg)\n  ret void\n}\n\n")
     }
-    out.push("define ${link}void @__blood_rt_init() cold noinline #0 {\nentry:\n")
+    out.push("define ${link}void @__bloody_rt_init() cold noinline #0 {\nentry:\n")
     if library {
         out.push("  ret void\n}\n\n")
     } else {
         push_backtrace_env_optout(mut out)
         push_ir_lines(mut out, [
-            "  call void @__blood_rt_thread_init()",
-            "  %prev_f = call ptr @SetUnhandledExceptionFilter(ptr @__blood_win_unhandled_exception)",
+            "  call void @__bloody_rt_thread_init()",
+            "  %prev_f = call ptr @SetUnhandledExceptionFilter(ptr @__bloody_win_unhandled_exception)",
             "  br label %done\ndone:\n  ret void\n}\n",
         ])
     }
@@ -1017,9 +1017,9 @@ pub fn push_crash_unwind_runtime(mut out: str, link: str, target: LlvmTarget, li
 /// the block this entry opened, and `EXPORT_FRAME_ARENA_SKIP` (`2`) marks a `FrameOnly` entry whose
 /// unwind leaves any outer arena's `base` and `wm` untouched),
 /// the deferred-drop stack's length, the step budget, the heap budget's count and deadline, the
-/// buffer-copy budget's count and deadline, and packed `(@__blood_active_scope | @__blood_draining)`
+/// buffer-copy budget's count and deadline, and packed `(@__bloody_active_scope | @__bloody_draining)`
 /// (each scope node is an 8-byte-aligned `[3 x i64]`, so bit 0 is always 0 and holds the draining flag).
-/// A host and a dylib must agree on it: changing it bumps `blood.hot_state_abi` (`compiler/bir/symbol_id.bd`)
+/// A host and a dylib must agree on it: changing it bumps `bloody.hot_state_abi` (`compiler/bir/symbol_id.bd`)
 /// and `rt_input_key`, so mixed builds refuse each other instead of overrunning the frame.
 pub const EXPORT_FRAME_WORDS: u64 = 12
 
@@ -1037,10 +1037,10 @@ pub fn export_frame_sentinel_ir(pal: u64, sentinel: u64) -> str {
     "inttoptr ($it $sentinel to ptr)"
 }
 
-/// One `@__blood_export_frame` thread-local stack of `@export` entries, pushed by
-/// `@__blood_export_enter` and popped by `@__blood_export_leave` on a normal return. A trap in
+/// One `@__bloody_export_frame` thread-local stack of `@export` entries, pushed by
+/// `@__bloody_export_enter` and popped by `@__bloody_export_leave` on a normal return. A trap in
 /// library code `_longjmp`s to the host's jump buffer straight past every frame it entered, so
-/// `@__blood_export_unwind` pops each frame entered under that same buffer, innermost first:
+/// `@__bloody_export_unwind` pops each frame entered under that same buffer, innermost first:
 /// it unwinds only the scopes opened inside that frame (stopping at its saved outer scope),
 /// cuts the deferred-drop stack back, restores the budgets, the drop list and the draining
 /// flag, and frees the arena block the frame opened (`EXPORT_FRAME_ARENA_OWNED` (`1`)), rewinds
@@ -1052,13 +1052,13 @@ pub fn export_frame_sentinel_ir(pal: u64, sentinel: u64) -> str {
 ///
 /// Two more thread-local words bound the same unwind's mutex repair, and they live in `std.rt.RtTls`
 /// rather than this frame on purpose: the frame is the layout a host and a reloaded `--dylib`
-/// share, so keeping the held-critical-section list out of it leaves `blood.hot_state_abi` and
+/// share, so keeping the held-critical-section list out of it leaves `bloody.hot_state_abi` and
 /// `EXPORT_FRAME_WORDS` where they are. Word 8 counts the frames this thread is inside (raised
-/// here, lowered by `@__blood_export_leave`, lowered once per popped frame by
-/// `@__blood_mutex_unwind`), word 7 heads the mutex sections whose `T` is moved out (see
+/// here, lowered by `@__bloody_export_leave`, lowered once per popped frame by
+/// `@__bloody_mutex_unwind`), word 7 heads the mutex sections whose `T` is moved out (see
 /// `write_mutex_unwind`), word 33 ([[std.hot.TLS_HELD_HOT_LEASE]]) heads the scoped hot-box
 /// borrows held `BUSY` (see `write_hot_unwind`), and word 34 ([[std.hot.TLS_HOT_LEASE_UNWIND_ABI]])
-/// is stamped with [[std.hot.HOT_LEASE_UNWIND_ABI]] by `@__blood_export_enter` (when
+/// is stamped with [[std.hot.HOT_LEASE_UNWIND_ABI]] by `@__bloody_export_enter` (when
 /// [[std.rt.TLS_FLAG_EXT_512]] is set on word 0) before raising word 8 so `std.hot` rejects a
 /// pre-patch or mismatched host runtime before publishing a lease.
 @derive(Copy)

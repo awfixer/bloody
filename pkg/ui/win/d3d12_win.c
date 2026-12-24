@@ -1407,7 +1407,7 @@ uint64_t ui_gpu_render(
     if (isfinite(sidebar_w_pt) && sidebar_w_pt > 0.0f) {
         QuadInst bg;
         memset(&bg, 0, sizeof(bg));
-        bg.rect = (blood_f32x4){ 0.0f, 0.0f, sidebar_w_pt, (float)g->height_pt };
+        bg.rect = (bloody_f32x4){ 0.0f, 0.0f, sidebar_w_pt, (float)g->height_pt };
         bg.fill = ui_f16x4(ui_win_srgb_to_lin(24u), ui_win_srgb_to_lin(24u), ui_win_srgb_to_lin(26u), 1.0f);
         g->quads[qn++] = bg;
     }

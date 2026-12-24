@@ -36,8 +36,8 @@ priv fn arm_hwcap_probe_ir(fn_sym: str, glob: str, bit: u64) -> str {
 }
 
 priv fn arm_win_crypto_probe_ir() -> str {
-    let probe = arm64_win_crypto_probe_ir("@__blood_win_pmull", "%ok0", "%has")
-    "define internal fastcc i1 @__blood_has_win_arm_crypto() #0 {\n${probe}  %ok = icmp eq i8 %cur, 2\n  ret i1 %ok\n}\n"
+    let probe = arm64_win_crypto_probe_ir("@__bloody_win_pmull", "%ok0", "%has")
+    "define internal fastcc i1 @__bloody_has_win_arm_crypto() #0 {\n${probe}  %ok = icmp eq i8 %cur, 2\n  ret i1 %ok\n}\n"
 }
 
 /// One inline `cpuid` call writing `{ eax, ebx, ecx, edx }` into `dst` for `eax` with subleaf 0.
@@ -59,16 +59,16 @@ priv fn x86_cpuid_cache_tail_ir(global_sym: str, has_var: str, fv_block: str) ->
     "  %fv = select i1 $has_var, i8 2, i8 1\n  store atomic i8 %fv, ptr $global_sym monotonic, align 1\n  br label %check\nstore_no:\n  store atomic i8 1, ptr $global_sym monotonic, align 1\n  br label %check\ncheck:\n  %cur = phi i8 [ %flag, %entry ], [ %fv, $fv_block ], [ 1, %store_no ]\n"
 }
 
-/// Shared x86-64 SHA-NI CPUID probe body for `@__blood_cpuid_shani`: leaf-1 `SSSE3` +
+/// Shared x86-64 SHA-NI CPUID probe body for `@__bloody_cpuid_shani`: leaf-1 `SSSE3` +
 /// `SSE4.1` gate, leaf-7 subleaf-0 `SHA` bit, and cached-flag tail. Returns an inlined body
 /// fragment, not a full function: callers must provide `entry:` with no colliding `%probe`,
 /// `%probe1`, `%probe7`, `%store_no`, or `%check` labels. After `check:`, `%cur` holds `1`
-/// (absent) or `2` (present); `0` is the unprobed initial value of `@__blood_cpuid_shani`.
+/// (absent) or `2` (present); `0` is the unprobed initial value of `@__bloody_cpuid_shani`.
 priv fn x86_shani_probe_ir() -> str {
-    let probe = x86_cpuid_leaf1_probe_ir("@__blood_cpuid_shani", "%has7", 7u64)
+    let probe = x86_cpuid_leaf1_probe_ir("@__bloody_cpuid_shani", "%has7", 7u64)
     let c7 = x86_cpuid_asm("%c7", 7u64)
     let leaf7 = "  %sse = and i32 %ecx1, 524800\n  %has_sse = icmp eq i32 %sse, 524800\n  br i1 %has_sse, label %probe7, label %store_no\nprobe7:\n${c7}  %ebx7 = extractvalue { i32, i32, i32, i32 } %c7, 1\n  %shab = and i32 %ebx7, 536870912\n  %has_sha = icmp ne i32 %shab, 0\n"
-    let tail = x86_cpuid_cache_tail_ir("@__blood_cpuid_shani", "%has_sha", "%probe7")
+    let tail = x86_cpuid_cache_tail_ir("@__bloody_cpuid_shani", "%has_sha", "%probe7")
     "${probe}${leaf7}${tail}"
 }
 
@@ -83,27 +83,27 @@ priv fn crypto_dispatch_ir(spec: CryptoDispatch) -> str {
 }
 
 /// Runtime x86-64 `PCLMULQDQ` (CPUID leaf 1, ECX bit 1) detector, caching `2` (present) or
-/// `1` (absent) in `@__blood_cpuid_pclmul` with monotonic atomic load/store. The x86-64-v3
+/// `1` (absent) in `@__bloody_cpuid_pclmul` with monotonic atomic load/store. The x86-64-v3
 /// psABI does not guarantee `PCLMULQDQ`, so hardware AES-GCM and IEEE CRC-32 reuse this probe.
 pub fn x86_has_pclmul_ir() -> str {
-    let probe = x86_cpuid_leaf1_probe_ir("@__blood_cpuid_pclmul", "%has1", 1u64)
-    let tail = x86_cpuid_cache_tail_ir("@__blood_cpuid_pclmul", "%has_pcl", "%probe1")
-    "define internal fastcc i1 @__blood_has_pclmul() #0 {\nentry:\n${probe}  %pcl = and i32 %ecx1, 2\n  %has_pcl = icmp ne i32 %pcl, 0\n${tail}  %ok = icmp eq i8 %cur, 2\n  ret i1 %ok\n}\n"
+    let probe = x86_cpuid_leaf1_probe_ir("@__bloody_cpuid_pclmul", "%has1", 1u64)
+    let tail = x86_cpuid_cache_tail_ir("@__bloody_cpuid_pclmul", "%has_pcl", "%probe1")
+    "define internal fastcc i1 @__bloody_has_pclmul() #0 {\nentry:\n${probe}  %pcl = and i32 %ecx1, 2\n  %has_pcl = icmp ne i32 %pcl, 0\n${tail}  %ok = icmp eq i8 %cur, 2\n  ret i1 %ok\n}\n"
 }
 
-/// IR for the one-time CPUID feature probe. `@__blood_cpuid_features` holds the feature bitmask
+/// IR for the one-time CPUID feature probe. `@__bloody_cpuid_features` holds the feature bitmask
 /// with bit 31 set once probed, so the first call writes the atomic cache global and the function
 /// is deliberately not `speculatable` or `memory(none)`.
 priv fn x86_cpu_features_probe_ir() -> str {
     let c0 = x86_cpuid_asm("%c0", 0u64)
     let c1 = x86_cpuid_asm("%c1", 1u64)
     let c7 = x86_cpuid_asm("%c7", 7u64)
-    "define internal fastcc i32 @__blood_cpu_features() #0 {\nentry:\n  %flag = load atomic i32, ptr @__blood_cpuid_features monotonic, align 4\n  %init = icmp slt i32 %flag, 0\n  br i1 %init, label %done, label %probe\nprobe:\n${c0}  %maxl = extractvalue { i32, i32, i32, i32 } %c0, 0\n  %has7 = icmp uge i32 %maxl, 7\n  br i1 %has7, label %probe1, label %store_none\nprobe1:\n${c1}  %ecx1 = extractvalue { i32, i32, i32, i32 } %c1, 2\n  %p1 = and i32 %ecx1, 1008210433\n  %ok1 = icmp eq i32 %p1, 1008210433\n  br i1 %ok1, label %xgetbv, label %store_none\nxgetbv:\n  %xcr = call { i32, i32 } asm sideeffect \"xgetbv\", \"={ax},={dx},{cx}\"(i32 0)\n  %xcr0 = extractvalue { i32, i32 } %xcr, 0\n  %xok_b = and i32 %xcr0, 230\n  %xok = icmp eq i32 %xok_b, 230\n  br i1 %xok, label %probe7, label %store_none\nprobe7:\n${c7}  %ebx7 = extractvalue { i32, i32, i32, i32 } %c7, 1\n  %v4_b = and i32 %ebx7, -805109728\n  %v4 = icmp eq i32 %v4_b, -805109728\n  br i1 %v4, label %probe7_v4, label %store_none\nprobe7_v4:\n  %ecx7 = extractvalue { i32, i32, i32, i32 } %c7, 2\n  %vnni_b = and i32 %ecx7, 2048\n  %has_vnni = icmp ne i32 %vnni_b, 0\n  %vnni = select i1 %has_vnni, i32 ${TARGET_FEATURE_AVX512_VNNI.to_u64()}, i32 0\n  %vbmi2_b = and i32 %ecx7, 64\n  %has_vbmi2 = icmp ne i32 %vbmi2_b, 0\n  %vbmi2 = select i1 %has_vbmi2, i32 ${TARGET_FEATURE_AVX512_VBMI2.to_u64()}, i32 0\n  %bitalg_b = and i32 %ecx7, 4096\n  %has_bitalg = icmp ne i32 %bitalg_b, 0\n  %bitalg = select i1 %has_bitalg, i32 ${TARGET_FEATURE_AVX512_BITALG.to_u64()}, i32 0\n  %v1 = or i32 ${TARGET_FEATURE_AVX512_V4.to_u64()}, %vnni\n  %v2 = or i32 %v1, %vbmi2\n  %v3 = or i32 %v2, %bitalg\n  %val = or i32 %v3, -2147483648\n  store atomic i32 %val, ptr @__blood_cpuid_features monotonic, align 4\n  br label %done\nstore_none:\n  store atomic i32 -2147483648, ptr @__blood_cpuid_features monotonic, align 4\n  br label %done\ndone:\n  %cur = phi i32 [ %flag, %entry ], [ %val, %probe7_v4 ], [ -2147483648, %store_none ]\n  ret i32 %cur\n}\n"
+    "define internal fastcc i32 @__bloody_cpu_features() #0 {\nentry:\n  %flag = load atomic i32, ptr @__bloody_cpuid_features monotonic, align 4\n  %init = icmp slt i32 %flag, 0\n  br i1 %init, label %done, label %probe\nprobe:\n${c0}  %maxl = extractvalue { i32, i32, i32, i32 } %c0, 0\n  %has7 = icmp uge i32 %maxl, 7\n  br i1 %has7, label %probe1, label %store_none\nprobe1:\n${c1}  %ecx1 = extractvalue { i32, i32, i32, i32 } %c1, 2\n  %p1 = and i32 %ecx1, 1008210433\n  %ok1 = icmp eq i32 %p1, 1008210433\n  br i1 %ok1, label %xgetbv, label %store_none\nxgetbv:\n  %xcr = call { i32, i32 } asm sideeffect \"xgetbv\", \"={ax},={dx},{cx}\"(i32 0)\n  %xcr0 = extractvalue { i32, i32 } %xcr, 0\n  %xok_b = and i32 %xcr0, 230\n  %xok = icmp eq i32 %xok_b, 230\n  br i1 %xok, label %probe7, label %store_none\nprobe7:\n${c7}  %ebx7 = extractvalue { i32, i32, i32, i32 } %c7, 1\n  %v4_b = and i32 %ebx7, -805109728\n  %v4 = icmp eq i32 %v4_b, -805109728\n  br i1 %v4, label %probe7_v4, label %store_none\nprobe7_v4:\n  %ecx7 = extractvalue { i32, i32, i32, i32 } %c7, 2\n  %vnni_b = and i32 %ecx7, 2048\n  %has_vnni = icmp ne i32 %vnni_b, 0\n  %vnni = select i1 %has_vnni, i32 ${TARGET_FEATURE_AVX512_VNNI.to_u64()}, i32 0\n  %vbmi2_b = and i32 %ecx7, 64\n  %has_vbmi2 = icmp ne i32 %vbmi2_b, 0\n  %vbmi2 = select i1 %has_vbmi2, i32 ${TARGET_FEATURE_AVX512_VBMI2.to_u64()}, i32 0\n  %bitalg_b = and i32 %ecx7, 4096\n  %has_bitalg = icmp ne i32 %bitalg_b, 0\n  %bitalg = select i1 %has_bitalg, i32 ${TARGET_FEATURE_AVX512_BITALG.to_u64()}, i32 0\n  %v1 = or i32 ${TARGET_FEATURE_AVX512_V4.to_u64()}, %vnni\n  %v2 = or i32 %v1, %vbmi2\n  %v3 = or i32 %v2, %bitalg\n  %val = or i32 %v3, -2147483648\n  store atomic i32 %val, ptr @__bloody_cpuid_features monotonic, align 4\n  br label %done\nstore_none:\n  store atomic i32 -2147483648, ptr @__bloody_cpuid_features monotonic, align 4\n  br label %done\ndone:\n  %cur = phi i32 [ %flag, %entry ], [ %val, %probe7_v4 ], [ -2147483648, %store_none ]\n  ret i32 %cur\n}\n"
 }
 
-/// Registers the cached `@__blood_cpuid_features` word and `@__blood_cpu_features` probe in
+/// Registers the cached `@__bloody_cpuid_features` word and `@__bloody_cpu_features` probe in
 /// `traps`; `global_row`/`text_def_row` deduplicate repeated `cpu_has` sites in one unit.
 pub fn push_x86_cpu_features_probe(mut traps: TrapSiteTable) {
-    traps.sites.push(global_row("@__blood_cpuid_features", "@__blood_cpuid_features = internal global i32 0, align 4\n", true))
-    traps.allocs.push(text_def_row("@__blood_cpu_features", x86_cpu_features_probe_ir(), true))
+    traps.sites.push(global_row("@__bloody_cpuid_features", "@__bloody_cpuid_features = internal global i32 0, align 4\n", true))
+    traps.allocs.push(text_def_row("@__bloody_cpu_features", x86_cpu_features_probe_ir(), true))
 }

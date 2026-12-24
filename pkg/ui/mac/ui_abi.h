@@ -7,10 +7,10 @@
 extern "C" {
 #endif
 
-// Capability mask returned by macOS blood_ui_capabilities() (all 15 UI_CAP_* bits).
+// Capability mask returned by macOS bloody_ui_capabilities() (all 15 UI_CAP_* bits).
 #define UI_CAP_MAC_ALL           0x7FFFuLL
 
-// blood_mac_set_external_texture's flags: the texels are premultiplied already; an IOSurface or
+// bloody_mac_set_external_texture's flags: the texels are premultiplied already; an IOSurface or
 // CVPixelBuffer holds linear values rather than sRGB-encoded ones.
 #define UI_EXT_PREMULTIPLIED 1u
 #define UI_EXT_LINEAR        2u
@@ -26,12 +26,12 @@ extern "C" {
 // macOS-only unsafe native-pointer binding (extern service MacUnsafeHost in pkg/ui/host/abi.bd):
 // binds id<MTLTexture>, CVPixelBufferRef, or IOSurfaceRef (retained until replaced or cleared) to
 // external slot 1..UI_MAX_EXTERNAL with UI_EXT_* flags. Returns 1 when bound.
-uint64_t blood_mac_set_external_texture(uint64_t host, uint64_t slot, uint64_t kind, uint64_t object, uint64_t flags);
+uint64_t bloody_mac_set_external_texture(uint64_t host, uint64_t slot, uint64_t kind, uint64_t object, uint64_t flags);
 
 // C-only native window handle & optional Metal post-pass hook.
 typedef void (*UiMetalPostPassFn)(void *ctx, void *mtl_device, void *mtl_cmd_buf, void *mtl_target_tex, uint32_t w_pt, uint32_t h_pt, float scale);
-void *blood_mac_nswindow(uint64_t host);
-void  blood_mac_set_post_pass(uint64_t host, UiMetalPostPassFn fn, void *ctx);
+void *bloody_mac_nswindow(uint64_t host);
+void  bloody_mac_set_post_pass(uint64_t host, UiMetalPostPassFn fn, void *ctx);
 
 // Default NSNotificationCenter names posted by UiWinDelegate when AppKit reports a failed
 // full-screen transition via windowDidFailToEnterFullScreen: or windowDidFailToExitFullScreen:
@@ -39,16 +39,16 @@ void  blood_mac_set_post_pass(uint64_t host, UiMetalPostPassFn fn, void *ctx);
 // Posted synchronously with `object = window` (and nil userInfo) after resetting in-flight
 // shell flags and releasing the shell borrow.
 #define UI_MAC_WINDOW_DID_FAIL_TO_ENTER_FULLSCREEN_NOTIFICATION \
-    "BloodUiWindowDidFailToEnterFullScreenNotification"
+    "BloodyUiWindowDidFailToEnterFullScreenNotification"
 #define UI_MAC_WINDOW_DID_FAIL_TO_EXIT_FULLSCREEN_NOTIFICATION \
-    "BloodUiWindowDidFailToExitFullScreenNotification"
+    "BloodyUiWindowDidFailToExitFullScreenNotification"
 
 // Custom per-material Metal fragment pipeline slots (1..UI_MAX_MATERIALS), selected when
 // QuadInst.kind == UI_QUAD_MATERIAL_BASE + slot (reusing quad_vs and quad_fs's dual-source
 // QuadFOut blend contract; pass msl_src == NULL / msl_len == 0 to clear). Returns slot or 0.
 #define UI_QUAD_MATERIAL_BASE 64u
 #define UI_MAX_MATERIALS      8u
-uint32_t blood_mac_register_material(uint64_t host, uint32_t slot, const char *msl_src, uint64_t msl_len, const char *fn_name, uint64_t fn_len);
+uint32_t bloody_mac_register_material(uint64_t host, uint32_t slot, const char *msl_src, uint64_t msl_len, const char *fn_name, uint64_t fn_len);
 
 // Native macOS accessibility adapter internal C interface (a11y_mac.m -> shell_mac.m).
 typedef struct UiMacA11y UiMacA11y;

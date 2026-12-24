@@ -5,7 +5,7 @@
 #
 # Environment:
 #   BLOOD   Compiler binary (default: bdc on PATH)
-#   BLOOD_CPU  Optional target CPU override forwarded to bdc (e.g. x86-64-v3)
+#   BDC_CPU  Optional target CPU override forwarded to bdc (e.g. x86-64-v3)
 #   OUT     Optional path to keep the built release binary
 set -eu
 unset CDPATH
@@ -116,8 +116,8 @@ else
     BIN="$TMP/bsqlite_dst"
 fi
 
-if [ -n "${BLOOD_CPU:-}" ]; then
-    export BLOOD_CPU
+if [ -n "${BDC_CPU:-}" ]; then
+    export BDC_CPU
 fi
 
 cd -- "$WS"

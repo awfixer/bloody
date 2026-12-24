@@ -10,7 +10,7 @@
 /// On a native `@export` boundary, the `cur -> 0` transition links a [[MutexUnwindNode]] before
 /// committing `0` and unlinks it only after [[WaitFlag.notify_all]] finishes: if a trap (such as
 /// `StepCount.Shared` exhaustion) unwinds between publishing `0` and waking waiters,
-/// `@__blood_export_unwind` poisons the latch and bumps and wakes `done` so parked waiters trap
+/// `@__bloody_export_unwind` poisons the latch and bumps and wakes `done` so parked waiters trap
 /// with [[mutex_trap_unrecoverable]] instead of sleeping forever.
 ///
 /// Blocking and native timed waits park via [[std.rt.park_point]] (cooperating with `PoolTasks`) and
@@ -138,7 +138,7 @@ priv fn latch_wait_slow(l: Latch) {
     let addr: u64 = atomic_addr_of(l.done.state);
     loop {
         let st: u32 = l.done.state.load(Ordering.Acquire);
-        // `@__blood_mutex_unwind` writes `MUTEX_POISONED` before it adds `1` to `done.state`, so an
+        // `@__bloody_mutex_unwind` writes `MUTEX_POISONED` before it adds `1` to `done.state`, so an
         // `Acquire` load seeing the bumped word observes the poison too. A trap after the flag was
         // set moves the word `1 -> 2`, which clears `WAIT_FLAG_SET`, so check before testing it.
         latch_check_unpoisoned(l);
@@ -162,7 +162,7 @@ pub fn Latch.wait_timeout(l: Latch, timeout: std.time.Duration) -> bool {
     if timeout.ns <= 0 { return false }
     let total_ns: u64 = timeout.ns.to_u64();
     if std.rt.fibers_active() {
-        // Only native code runs `@__blood_mutex_unwind`, so no poison bump can reach a parked fiber.
+        // Only native code runs `@__bloody_mutex_unwind`, so no poison bump can reach a parked fiber.
         let got: bool = l.done.wait_timeout(total_ns);
         latch_check_unpoisoned(l);
         return got

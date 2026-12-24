@@ -19,9 +19,9 @@ Build any app from the repository root with `bdc build <entry> -o <name>` (see e
 | [`bgrep`](bgrep/) | Recursive line-oriented searcher with `ripgrep`-compatible output |
 | [`bhash`](bhash/) | Streaming BLAKE3 and SHA-256 checksum printer and verifier |
 | [`bjq`](bjq/) | `jq`-style JSON filter processor |
-| [`blood-loc`](blood-loc/) | Code line counter with language breakdown and JSON output |
-| [`blood-sd`](blood-sd/) | Find-and-replace CLI over stdin or files (atomic in-place rename) |
-| [`blood-tools`](blood-tools/) | Adoption switcher for the Bloody CLI suite |
+| [`bdc-loc`](bdc-loc/) | Code line counter with language breakdown and JSON output |
+| [`bdc-sd`](bdc-sd/) | Find-and-replace CLI over stdin or files (atomic in-place rename) |
+| [`bdc-tools`](bdc-tools/) | Adoption switcher for the Bloody CLI suite |
 | [`bmd`](bmd/) | Markdown renderer for terminal ANSI or semantic HTML5 |
 | [`bpm`](bpm/) | Process list viewer |
 | [`bproto`](bproto/) | Protobuf v3 schema binding generator (`.pb.bd`) |

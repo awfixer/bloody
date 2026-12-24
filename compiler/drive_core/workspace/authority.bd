@@ -1,4 +1,4 @@
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 /// A member's manifest path as a refusal names it, spelled from the checkout root.
 priv fn pkg_manifest_name(dir: str) -> str {
@@ -16,7 +16,7 @@ priv fn pkg_cap_check_edge(
     d: DepSpec,
     required: Vec<Cap>,
     test_only: bool,
-) fails { blood.drive.ManifestRefusal } {
+) fails { bloody.drive.ManifestRefusal } {
     let missing_edge: Vec<Cap> = []
     let missing_own: Vec<Cap> = []
     for c in required {
@@ -24,7 +24,7 @@ priv fn pkg_cap_check_edge(
         if (own & pkg_cap_bit(c)) == 0u32 && !missing_own.contains(c) { missing_own.push(c) }
     }
     if missing_edge.len() == 0 && missing_own.len() == 0 { return }
-    fail blood.drive.ManifestRefusal.CapEscalation {
+    fail bloody.drive.ManifestRefusal.CapEscalation {
         manifest: manifest.to_owned(),
         dep: d.name.clone(),
         missing_edge: [pkg_cap_word(c) for c in lock_caps_sorted(missing_edge)],
@@ -33,7 +33,7 @@ priv fn pkg_cap_check_edge(
     }
 }
 
-/// Whether a root `Grant` matching `target_dir` (`.blood/pkgs/<64hex>`) along final hop
+/// Whether a root `Grant` matching `target_dir` (`.bdc/pkgs/<64hex>`) along final hop
 /// `parent_name -> target_name` covers capability `c` under `root_own`, so a pure intermediate
 /// does not have to hold `c` itself.
 priv fn pkg_grant_covers_cap(
@@ -46,7 +46,7 @@ priv fn pkg_grant_covers_cap(
 ) -> bool {
     if grants.len() == 0 || (root_own & pkg_cap_bit(c)) == 0u32 { return false }
     let folded = pkg_fold_dir(target_dir.to_owned())
-    if !folded.starts_with(".blood/pkgs/") { return false }
+    if !folded.starts_with(".bdc/pkgs/") { return false }
     let pin = "blake3:${folded[12u64..folded.len()]}"
     if !pkg_pin_hash_ok(pin) { return false }
     let Option.Some(g) = root_grant_for(
@@ -66,7 +66,7 @@ priv fn pkg_caps_gate_edges(
     test_only: bool,
     grants: Vec<Grant>,
     root_own: u32,
-) -> () fails { blood.drive.ManifestRefusal } {
+) -> () fails { bloody.drive.ManifestRefusal } {
     let caller_external = pkg_external_dir(dir)
     for d in edges {
         let Option.Some(j) = pkg_dep_index(found, dir, d) else { continue }
@@ -108,7 +108,7 @@ priv fn pkg_caps_gate_edges(
 /// while a local package's `test_deps` are bounded by `caps | test_caps`, matching
 /// `provide_pkg_ceiling`. External packages never inherit or grant `test_caps` and skip
 /// `test_deps` entirely.
-priv fn pkg_caps_gate_with(found: Vec<PkgFound>, grants: Vec<Grant>, root_own: u32) -> () fails { blood.drive.ManifestRefusal } {
+priv fn pkg_caps_gate_with(found: Vec<PkgFound>, grants: Vec<Grant>, root_own: u32) -> () fails { bloody.drive.ManifestRefusal } {
     for f in found {
         let manifest = pkg_manifest_name(f.dir)
         let own = pkg_caps_declared(f.dir, f.manifest.caps)
@@ -130,7 +130,7 @@ priv fn pkg_caps_gate_with(found: Vec<PkgFound>, grants: Vec<Grant>, root_own: u
 /// of this workspace (an external dependency) stands for a tree that is not here, and is left to that
 /// tree's own manifests. `allow_ffi` stays the native link's selector (`pkg_native_link`): an edge
 /// without it carries no C. External cached packages are also gated before loading.
-priv fn pkg_caps_gate(found: Vec<PkgFound>) -> () fails { blood.drive.ManifestRefusal } {
+priv fn pkg_caps_gate(found: Vec<PkgFound>) -> () fails { bloody.drive.ManifestRefusal } {
     pkg_caps_gate_with(found, [], pkg_derived_caps())?
 }
 
@@ -146,13 +146,13 @@ priv fn pkg_caps_mask(caps: Vec<Cap>) -> u32 {
 }
 
 /// The local derived mask, computed once from the closed manifest vocabulary: every manifest
-/// capability's bit widened one-way via `blood.widen_derived_caps` (adding the internal `Poll`,
+/// capability's bit widened one-way via `bloody.widen_derived_caps` (adding the internal `Poll`,
 /// `TlsRoots`, and `Signals` bits), and never `Ffi` (an `ffi: .Some { .. }` declaration, not a cap
 /// word, nor its derived `Caps` and `HostTelemetry` bits) or `Unsafe` (no manifest grants it).
 priv fn pkg_derived_caps_mask() -> u32 {
     let bits: u32 = 0u32
     for c in PKG_CAPS { bits = bits | pkg_cap_bit(c) }
-    blood.widen_derived_caps(bits)
+    bloody.widen_derived_caps(bits)
 }
 
 priv const PKG_DERIVED_CAPS: u32 = pkg_derived_caps_mask();
@@ -167,14 +167,14 @@ pub fn pkg_derived_caps() -> u32 {
 }
 
 /// Whether a package directory is a fetched, locked dependency: `pkg_check_cached` mounts every one
-/// under `.blood/pkgs/<hash>`, the one package class that derives no authority of its own. The test
-/// reads the folded path, so `.blood\pkgs\x`, `./.blood/pkgs/x` and the cache root `.blood/pkgs`
+/// under `.bdc/pkgs/<hash>`, the one package class that derives no authority of its own. The test
+/// reads the folded path, so `.bdc\pkgs\x`, `./.bdc/pkgs/x` and the cache root `.bdc/pkgs`
 /// itself are all recognized: a spelling that dodged this test would hand an external tree the
-/// derived local authority. A workspace member under `.blood` is refused before it gets here
+/// derived local authority. A workspace member under `.bdc` is refused before it gets here
 /// (`pkg_member_cache`).
 pub fn pkg_external_dir(dir: str) -> bool {
     let folded = pkg_fold_dir(dir)
-    folded == ".blood/pkgs" || folded.starts_with(".blood/pkgs/")
+    folded == ".bdc/pkgs" || folded.starts_with(".bdc/pkgs/")
 }
 
 /// The mask a package's own manifest declares over the authority it hands a dependency: its `caps`
@@ -198,10 +198,10 @@ priv fn pkg_test_caps_declared(dir: str, test_caps: Option<Vec<Cap>>) -> u32 {
     }
 }
 
-priv fn pkg_check_specs(found: Vec<PkgFound>, i: u64, dir: str, specs: Vec<str>) fails { blood.drive.ManifestRefusal } {
+priv fn pkg_check_specs(found: Vec<PkgFound>, i: u64, dir: str, specs: Vec<str>) fails { bloody.drive.ManifestRefusal } {
     for spec in specs {
         if !(pkg_home_of(found, spec) is Option.Some(h) && h == i) {
-            fail blood.drive.ManifestRefusal.NamesOutsidePackage { manifest: pkg_manifest_name(dir), spec: spec.clone() }
+            fail bloody.drive.ManifestRefusal.NamesOutsidePackage { manifest: pkg_manifest_name(dir), spec: spec.clone() }
         }
     }
 }
@@ -255,61 +255,61 @@ priv fn pkg_implicit_sources_text(manifest: str, spec: str) -> str {
 }
 
 /// Render a `ManifestRefusal` as a plain diagnostic message.
-pub fn pkg_manifest_refusal_text(err: blood.drive.ManifestRefusal) -> str {
+pub fn pkg_manifest_refusal_text(err: bloody.drive.ManifestRefusal) -> str {
     match err {
-        blood.drive.ManifestRefusal.NamesNothing { manifest, line, spec, implicit } => {
+        bloody.drive.ManifestRefusal.NamesNothing { manifest, line, spec, implicit } => {
             if implicit { return pkg_implicit_sources_text(manifest, spec) }
             if line == 0 { return "$manifest: '$spec' matched no files" }
             "$manifest:$line: '$spec' matched no files"
         }
-        blood.drive.ManifestRefusal.ClaimedTwice { path, first, second } => "$path is claimed by both $first and $second"
-        blood.drive.ManifestRefusal.ManifestMissing { path } => "missing manifest $path"
-        blood.drive.ManifestRefusal.ManifestIo { path } => "cannot read $path"
-        blood.drive.ManifestRefusal.NamesOutsidePackage { manifest, spec } => "$manifest: '$spec' names files outside its package"
-        blood.drive.ManifestRefusal.DuplicatePackage { first, second } => "$first and $second share one root"
-        blood.drive.ManifestRefusal.CapEscalation { manifest, dep, missing_edge, missing_own, test_only } => pkg_cap_escalation_text(manifest, dep, missing_edge, missing_own, test_only)
-        blood.drive.ManifestRefusal.StoreAhead { branch, head, checkout, .. } => "branch '$branch' is ahead of its checkout ($head vs $checkout)"
+        bloody.drive.ManifestRefusal.ClaimedTwice { path, first, second } => "$path is claimed by both $first and $second"
+        bloody.drive.ManifestRefusal.ManifestMissing { path } => "missing manifest $path"
+        bloody.drive.ManifestRefusal.ManifestIo { path } => "cannot read $path"
+        bloody.drive.ManifestRefusal.NamesOutsidePackage { manifest, spec } => "$manifest: '$spec' names files outside its package"
+        bloody.drive.ManifestRefusal.DuplicatePackage { first, second } => "$first and $second share one root"
+        bloody.drive.ManifestRefusal.CapEscalation { manifest, dep, missing_edge, missing_own, test_only } => pkg_cap_escalation_text(manifest, dep, missing_edge, missing_own, test_only)
+        bloody.drive.ManifestRefusal.StoreAhead { branch, head, checkout, .. } => "branch '$branch' is ahead of its checkout ($head vs $checkout)"
     }
 }
 
 /// Reject a fetched external package whose name is malformed or starts with any reserved
 /// compiler, std, or built-in head (`PKG_BUILTIN_HEADS`).
-priv fn pkg_check_external_name_entry(ext_dir: str, ext_name: str) fails { blood.drive.ManifestRefusal } {
+priv fn pkg_check_external_name_entry(ext_dir: str, ext_name: str) fails { bloody.drive.ManifestRefusal } {
     if pkg_external_name_refusal(ext_name) is Option.Some(_) {
         let first = match pkg_reserved_external_head(ext_name) {
             Option.Some(root_ns) => "reserved namespace `$root_ns`"
             Option.None => "invalid external package name"
         }
-        fail blood.drive.ManifestRefusal.ClaimedTwice { path: "package `$ext_name`", first, second: pkg_manifest_name(ext_dir) }
+        fail bloody.drive.ManifestRefusal.ClaimedTwice { path: "package `$ext_name`", first, second: pkg_manifest_name(ext_dir) }
     }
 }
 
 /// Reject a fetched external package whose name equals, nests under, or encloses a local package.
-priv fn pkg_check_external_against_local(ext_dir: str, ext_name: str, local_dir: str, local_name: str) fails { blood.drive.ManifestRefusal } {
+priv fn pkg_check_external_against_local(ext_dir: str, ext_name: str, local_dir: str, local_name: str) fails { bloody.drive.ManifestRefusal } {
     if local_name == "" { return }
     if ext_name == local_name {
-        fail blood.drive.ManifestRefusal.ClaimedTwice { path: "package `$ext_name`", first: pkg_manifest_name(local_dir), second: pkg_manifest_name(ext_dir) }
+        fail bloody.drive.ManifestRefusal.ClaimedTwice { path: "package `$ext_name`", first: pkg_manifest_name(local_dir), second: pkg_manifest_name(ext_dir) }
     }
     if pkg_name_under(ext_name, local_name) {
-        fail blood.drive.ManifestRefusal.ClaimedTwice { path: "names under `$local_name.`", first: pkg_manifest_name(local_dir), second: pkg_manifest_name(ext_dir) }
+        fail bloody.drive.ManifestRefusal.ClaimedTwice { path: "names under `$local_name.`", first: pkg_manifest_name(local_dir), second: pkg_manifest_name(ext_dir) }
     }
     if pkg_name_under(local_name, ext_name) {
-        fail blood.drive.ManifestRefusal.ClaimedTwice { path: "names under `$ext_name.`", first: pkg_manifest_name(local_dir), second: pkg_manifest_name(ext_dir) }
+        fail bloody.drive.ManifestRefusal.ClaimedTwice { path: "names under `$ext_name.`", first: pkg_manifest_name(local_dir), second: pkg_manifest_name(ext_dir) }
     }
 }
 
 /// Verify that no two packages share a root or name, no fetched external package claims a reserved
 /// root or nests under or above a local package name, and every batch/unloaded pathspec stays
 /// inside its own package. Shared by `pkg_table` and `manifest_validate_local_graph`.
-priv fn pkg_check_member_entries(found: Vec<PkgFound>) -> Vec<blood.PackageId> fails { blood.drive.ManifestRefusal } {
-    let ids: Vec<blood.PackageId> = []
+priv fn pkg_check_member_entries(found: Vec<PkgFound>) -> Vec<bloody.PackageId> fails { bloody.drive.ManifestRefusal } {
+    let ids: Vec<bloody.PackageId> = []
     for i in 0..found.len() {
         let f = found[i]
         let src = pkg_src(f.dir, f.manifest.src)
-        let id = blood.PackageId.of_root(src)
+        let id = bloody.PackageId.of_root(src)
         for k in 0..ids.len() {
-            if ids[k] == id { fail blood.drive.ManifestRefusal.DuplicatePackage { first: found[k].dir.clone(), second: f.dir.clone() } }
-            if found[k].manifest.name == f.manifest.name { fail blood.drive.ManifestRefusal.ClaimedTwice { path: "package `${f.manifest.name}`", first: pkg_manifest_name(found[k].dir), second: pkg_manifest_name(f.dir) } }
+            if ids[k] == id { fail bloody.drive.ManifestRefusal.DuplicatePackage { first: found[k].dir.clone(), second: f.dir.clone() } }
+            if found[k].manifest.name == f.manifest.name { fail bloody.drive.ManifestRefusal.ClaimedTwice { path: "package `${f.manifest.name}`", first: pkg_manifest_name(found[k].dir), second: pkg_manifest_name(f.dir) } }
         }
         if pkg_external_dir(f.dir) {
             pkg_check_external_name_entry(f.dir, f.manifest.name)?
@@ -506,10 +506,10 @@ pub fn pkg_ffi_blocking_local_edges(found: Vec<PkgFound>, roots: Vec<u64>, targe
     lock_names_sorted(raw)
 }
 
-priv fn pkg_dep_ffi_eligible(out: Vec<blood.PkgMeta>, root_idx: u64, dep_idx: u64, std_id: blood.PackageId, compiler_id: blood.PackageId) -> bool {
+priv fn pkg_dep_ffi_eligible(out: Vec<bloody.PkgMeta>, root_idx: u64, dep_idx: u64, std_id: bloody.PackageId, compiler_id: bloody.PackageId) -> bool {
     dep_idx != root_idx
         && out[dep_idx].allow_ffi
-        && out[dep_idx].trust is blood.PackageTrust.User
+        && out[dep_idx].trust is bloody.PackageTrust.User
         && out[dep_idx].id != std_id
         && out[dep_idx].id != compiler_id
 }
@@ -533,7 +533,7 @@ priv fn pkg_str_insert_sorted(mut out: Vec<str>, s: str) {
     out[pos] = s.clone()
 }
 
-priv fn pkg_id_insert_sorted(mut out: Vec<blood.PackageId>, id: blood.PackageId) {
+priv fn pkg_id_insert_sorted(mut out: Vec<bloody.PackageId>, id: bloody.PackageId) {
     let pos = loop (k: u64 = 0u64) {
         if k >= out.len() { break k }
         let cur = out[k]
@@ -559,9 +559,9 @@ priv fn pkg_id_insert_sorted(mut out: Vec<blood.PackageId>, id: blood.PackageId)
 /// no other package depends on (a library that is its own program, `pkg/ui` beside `src`).
 /// The root program's `entry`
 /// goes to the member whose name is the longest prefix of it (`ui.desktop.main` to `ui.desktop`
-/// over `ui`, `blood.drive.main` to `blood`), which holds the file defining it. Refuses two members on one root, two members on one name (a dependency edge naming
+/// over `ui`, `bloody.drive.main` to `bloody`), which holds the file defining it. Refuses two members on one root, two members on one name (a dependency edge naming
 /// it would resolve by first match), and a pathspec that reaches another package's files.
-priv fn pkg_table(found: Vec<PkgFound>, vouched: bool, root: Option<PackageManifest>, grants: Vec<Grant>, mode: DiscoveryPurpose) -> Vec<blood.PkgMeta> fails { blood.drive.ManifestRefusal } {
+priv fn pkg_table(found: Vec<PkgFound>, vouched: bool, root: Option<PackageManifest>, grants: Vec<Grant>, mode: DiscoveryPurpose) -> Vec<bloody.PkgMeta> fails { bloody.drive.ManifestRefusal } {
     let ids = pkg_check_member_entries(found)?
     if root is Option.Some(rp) && rp.name != "" {
         let has_root = for f in found { if pkg_at_root(f.dir) { break true } } else { false }
@@ -575,7 +575,7 @@ priv fn pkg_table(found: Vec<PkgFound>, vouched: bool, root: Option<PackageManif
     }
     let root_entry: str = match root { Option.Some(value) => value.entry.clone(), Option.None => "" }
     let entries = pkg_resolved_entries(found, root_entry)
-    let out: Vec<blood.PkgMeta> = []
+    let out: Vec<bloody.PkgMeta> = []
     for i in 0..found.len() {
         let f = found[i]
         let src = pkg_src(f.dir, f.manifest.src)
@@ -585,7 +585,7 @@ priv fn pkg_table(found: Vec<PkgFound>, vouched: bool, root: Option<PackageManif
         let is_external = pkg_external_dir(f.dir)
         let caps = pkg_caps_declared(f.dir, f.manifest.caps)
         let test_caps = pkg_test_caps_declared(f.dir, f.manifest.test_caps)
-        out.push(blood.PkgMeta { id, trust, allow_ffi: false, is_root: false, is_external, caps, test_caps, root: src, entry, name: f.manifest.name.clone() })
+        out.push(bloody.PkgMeta { id, trust, allow_ffi: false, is_root: false, is_external, caps, test_caps, root: src, entry, name: f.manifest.name.clone() })
     }
     let roots = pkg_roots_for_entries(found, entries)
     for r in roots { out[r].is_root = true }
@@ -621,16 +621,16 @@ priv fn pkg_table(found: Vec<PkgFound>, vouched: bool, root: Option<PackageManif
         let in_seen = if takes_tests { test_seen.contains(i) } else { ord_seen.contains(i) }
         if in_seen && found[i].manifest.ffi is Option.Some {
             out[i].allow_ffi = true
-            out[i].caps = out[i].caps | blood.Cap.Ffi.bit()
+            out[i].caps = out[i].caps | bloody.Cap.Ffi.bit()
         }
     }
-    let std_id = blood.PackageId.of_root("std")
-    let compiler_id = blood.PackageId.of_root("compiler")
+    let std_id = bloody.PackageId.of_root("std")
+    let compiler_id = bloody.PackageId.of_root("compiler")
     // A local test is an entry even when its package has a consumer. Keep direct grants
     // along ordinary FFI-approved paths without making the member a program root.
     for r in 0..found.len() {
         if out[r].is_external || !ord_seen.contains(r) { continue }
-        let granted: Vec<blood.PackageId> = []
+        let granted: Vec<bloody.PackageId> = []
         for d in found[r].manifest.deps {
             if !d.allow_ffi { continue }
             let Option.Some(j) = pkg_dep_index(found, found[r].dir, d) else { continue }
@@ -649,7 +649,7 @@ priv fn pkg_table(found: Vec<PkgFound>, vouched: bool, root: Option<PackageManif
     for i in 0..found.len() {
         if out[i].is_root || out[i].allow_ffi || found[i].manifest.ffi is Option.Some || !pkg_external_dir(found[i].dir) { continue }
         let via_ffi = ord_seen.contains(i)
-        let granted: Vec<blood.PackageId> = []
+        let granted: Vec<bloody.PackageId> = []
         for d in found[i].manifest.deps {
             if !d.allow_ffi { continue }
             let Option.Some(j) = pkg_dep_index(found, found[i].dir, d) else { continue }
@@ -769,20 +769,20 @@ priv fn pkg_grant_via_ok(root: PackageManifest, found: Vec<PkgFound>, via: Vec<s
 
 /// A member's `trust` as the root vouches for it: the claim holds only where a root `workspace.bd`
 /// named the member and the tree that realm names holds it, and `User` everywhere else.
-priv fn pkg_vouched_trust(root: str, claim: blood.PackageTrust, vouched: bool) -> blood.PackageTrust {
-    if vouched && pkg_trust_root_ok(root, claim) { claim } else { blood.PackageTrust.User }
+priv fn pkg_vouched_trust(root: str, claim: bloody.PackageTrust, vouched: bool) -> bloody.PackageTrust {
+    if vouched && pkg_trust_root_ok(root, claim) { claim } else { bloody.PackageTrust.User }
 }
 
 /// A vouched member's `trust` only where the tree that realm names holds it: `Std` under a standard-
 /// library root, `Compiler` under this checkout's `compiler`. A cloned
 /// `workspace.bd` naming any other directory (or a lone package, whatever it is called) mints
 /// no platform trust, so a peer's manifest alone can never make its code the compiler's.
-priv fn pkg_trust_root_ok(root: str, trust: blood.PackageTrust) -> bool {
-    if !blood.is_platform(trust) { return true }
+priv fn pkg_trust_root_ok(root: str, trust: bloody.PackageTrust) -> bool {
+    if !bloody.is_platform(trust) { return true }
     if root == "" { return false }
-    match blood.resolve.realm_file("${root}/x.bd") {
-        blood.resolve.Realm.Std => trust is blood.PackageTrust.Std
-        blood.resolve.Realm.Compiler => trust is blood.PackageTrust.Compiler
-        blood.resolve.Realm.User => false
+    match bloody.resolve.realm_file("${root}/x.bd") {
+        bloody.resolve.Realm.Std => trust is bloody.PackageTrust.Std
+        bloody.resolve.Realm.Compiler => trust is bloody.PackageTrust.Compiler
+        bloody.resolve.Realm.User => false
     }
 }

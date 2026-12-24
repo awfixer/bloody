@@ -6,10 +6,10 @@
 /// (`exit: 2`) when musl headers are absent, invalidate and recompile on both in-place header
 /// edits and sysroot switches, work through `link_package_with_proof` + `StaticLib`, scope
 /// external confinement on all hosts, and leave GNU Linux builds on host glibc headers.
-namespace blood.emit
+namespace bloody.emit
 
 priv fn musl_emit_write(path: str, text: str) needs { std.os.Libc } fails { std.os.Errno } {
-    blood.drive_core.ensure_parent_dir(path)?
+    bloody.drive_core.ensure_parent_dir(path)?
     let bytes = std.bytes.of_str(text)
     std.os.replace_file(path, bytes.view_of(), .RenameOnly)?
 }
@@ -38,7 +38,7 @@ priv fn clang_supports_target_arch(cc_path: str, arch_needle: str) -> bool {
         (try std.sys.Process.run_status(cmd)).ok()
     }
     match out_opt {
-        .Some(out) => blood.drive_core.exit_code(out.status) == 0 && out.stdout.contains(arch_needle)
+        .Some(out) => bloody.drive_core.exit_code(out.status) == 0 && out.stdout.contains(arch_needle)
         .None => false
     }
 }
@@ -66,7 +66,7 @@ priv fn musl_emit_assert_symbols(
         let cmd = std.sys.command(nm_bin)
         std.sys.arg(mut cmd, path)
         let out = provide { std.sys.SystemProcess } { std.sys.Process.run_status(cmd)? }
-        assert blood.drive_core.exit_code(out.status) == 0
+        assert bloody.drive_core.exit_code(out.status) == 0
         assert out.stdout.contains("parse_number")
         assert out.stdout.contains(want_marker)
         assert !out.stdout.contains(forbid_marker)
@@ -77,14 +77,14 @@ priv fn musl_emit_assert_symbols(
 
 test "np_system_header_roots scopes validated musl roots on all hosts and preserves POSIX literal backslashes" {
     provide { std.os.Libc } {
-        let raw_dir = blood.drive_core.scratch_work_dir("musl-confinement-roots")?
+        let raw_dir = bloody.drive_core.scratch_work_dir("musl-confinement-roots")?
         defer { std.os.remove_all(raw_dir) ?? () }
         let .Some(dir) = np_resolve_canon(raw_dir) else { assert false; return }
-        let prev = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_MUSL_SYSROOT") }
+        let prev = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_MUSL_SYSROOT") }
         defer {
             match prev {
-                .Some(v) => blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", v)
-                .None => blood.drive_core.host_unsetenv("BLOOD_MUSL_SYSROOT")
+                .Some(v) => bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", v)
+                .None => bloody.drive_core.host_unsetenv("BDC_MUSL_SYSROOT")
             }
         }
 
@@ -95,7 +95,7 @@ test "np_system_header_roots scopes validated musl roots on all hosts and preser
         musl_emit_seed_sysroot(sr, "x86_64", 42)?
         musl_emit_seed_sysroot(sr, "aarch64", 77)?
         musl_emit_write("$sr/usr/include/linux/limits.h", "#define PATH_MAX 4096\n")?
-        blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", sr)
+        bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", sr)
 
         let .Some(x64_canon) = np_resolve_canon("$sr/usr/include/x86_64-linux-musl") else { assert false; return }
         let .Some(arm_canon) = np_resolve_canon("$sr/usr/include/aarch64-linux-musl") else { assert false; return }
@@ -133,7 +133,7 @@ test "np_system_header_roots scopes validated musl roots on all hosts and preser
             let sl_sr = "$dir/sdk/one"
             musl_emit_seed_sysroot(bs_sr, "x86_64", 11)?
             musl_emit_seed_sysroot(sl_sr, "x86_64", 22)?
-            blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", bs_sr)
+            bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", bs_sr)
             let .Some(bs_inc) = np_resolve_canon("$bs_sr/usr/include/x86_64-linux-musl") else { assert false; return }
             let .Some(sl_inc) = np_resolve_canon("$sl_sr/usr/include/x86_64-linux-musl") else { assert false; return }
             assert bs_inc != sl_inc
@@ -157,7 +157,7 @@ test "np_system_header_roots scopes validated musl roots on all hosts and preser
                 std.sys.Fs.symlink("safe ", "$sp_sr/usr/include/linux")?
                 std.sys.Fs.symlink(sp_secret, "$sp_sr/usr/include/safe")?
             }
-            blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", sp_sr)
+            bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", sp_sr)
             let memo_sp = NativeProbeMemo.new()
             let (sp_roots, _) = np_system_header_roots(
                 NativePlan { objs_dir: "$dir/o-sp", cc_path: "clang", cc: cc_x64, target_flag: "--target=x86_64-unknown-linux-musl" },
@@ -174,19 +174,19 @@ test "np_system_header_roots scopes validated musl roots on all hosts and preser
 test "musl c_sources compile via link_inputs_native and link_package_with_proof staticlib without glibc leakage" {
     if !(std.os.target() is .Linux) { return }
     provide { std.os.Libc } {
-        let raw_dir = blood.drive_core.scratch_work_dir("musl-c-sources-578")?
+        let raw_dir = bloody.drive_core.scratch_work_dir("musl-c-sources-578")?
         defer { std.os.remove_all(raw_dir) ?? () }
         let .Some(dir) = np_resolve_canon(raw_dir) else { assert false; return }
-        let prev = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_MUSL_SYSROOT") }
+        let prev = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_MUSL_SYSROOT") }
         defer {
             match prev {
-                .Some(v) => blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", v)
-                .None => blood.drive_core.host_unsetenv("BLOOD_MUSL_SYSROOT")
+                .Some(v) => bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", v)
+                .None => bloody.drive_core.host_unsetenv("BDC_MUSL_SYSROOT")
             }
         }
 
-        let cc_bin = blood.drive_core.cc_program()
-        let disk = blood.drive_core.system_disk()
+        let cc_bin = bloody.drive_core.cc_program()
+        let disk = bloody.drive_core.system_disk()
 
         let sr_a = "$dir/sysroot-a"
         let sr_b = "$dir/sysroot-b"
@@ -208,7 +208,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
             "#define _GNU_SOURCE\n#include <features.h>\n#ifdef __GLIBC__\n#error \"compiled against host glibc headers\"\n#endif\n#ifndef __MUSL_MARKER__\n#error \"missing musl sysroot header marker\"\n#endif\n#include <stddef.h>\n#include <stdarg.h>\n#include <stdint.h>\n#include <stdbool.h>\n#include <stdatomic.h>\n#include <stdlib.h>\n#define MUSL_PASTE2(a, b) a##b\n#define MUSL_SYM(n) MUSL_PASTE2(musl_marker_, n)\nlong MUSL_SYM(__MUSL_MARKER__)(void) { return __MUSL_MARKER__; }\nlong parse_number_str(const char *s) {\n    atomic_int k = 0;\n    bool ok = (s != NULL);\n    return (ok ? strtol(s, 0, 10) : 0) + atomic_load(&k) + __MUSL_MARKER__ - 42;\n}\nlong parse_number(void) { return parse_number_str(\"42\"); }\n",
         )?
 
-        let unit = blood.drive_core.NativeUnitGroup {
+        let unit = bloody.drive_core.NativeUnitGroup {
             pkg: "ext_pkg",
             name: "ext_pkg",
             root: pkg_root.clone(),
@@ -230,9 +230,9 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         // 1. Missing musl headers fail closed (`exit: 2`) before invoking clang against host `/usr/include`.
         let empty_sr = "$dir/empty-sysroot"
         std.os.mkdir_all(empty_sr)?
-        blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", empty_sr)
+        bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", empty_sr)
         let (miss_exit, miss_err): (u32, str) = try {
-            let _ = link_inputs_native(spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-miss", cc_bin, cc_x64, mut disk)?
+            let _ = link_inputs_native(spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-miss", cc_bin, cc_x64, mut disk)?
             (0, "")
         } catch {
             NativeFault.Cc { exit, stderr, .. } => (exit, stderr)
@@ -246,13 +246,13 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         //    `-I/usr/include/x86_64-linux-gnu`, wrong-arch sibling `-I$sr_a/usr/include/aarch64-linux-musl`
         //    under the optional UAPI root, and symlink aliases to competing libc dirs MUST all be
         //    refused (`exit: 2`) before starting clang.
-        blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", sr_a)
-        assert blood.drive_core.c_flag_allowed("-I/usr/include", false)
-        assert blood.drive_core.c_flag_allowed("-I/usr/include/x86_64-linux-gnu", false)
+        bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", sr_a)
+        assert bloody.drive_core.c_flag_allowed("-I/usr/include", false)
+        assert bloody.drive_core.c_flag_allowed("-I/usr/include/x86_64-linux-gnu", false)
         for bad_flag in ["-I/usr/include", "-I/usr/include/x86_64-linux-gnu", "-I$sr_a/usr/include/aarch64-linux-musl"] {
             let bad_spec = NativeLinkSpec { c_sources: [c_src.clone()], c_flags: [bad_flag.clone()] }
             let (bad_exit, bad_err): (u32, str) = try {
-                let _ = link_inputs_native(bad_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-bad", cc_bin, cc_x64, mut disk)?
+                let _ = link_inputs_native(bad_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-bad", cc_bin, cc_x64, mut disk)?
                 (0, "")
             } catch {
                 NativeFault.Cc { exit, stderr, .. } => (exit, stderr)
@@ -267,7 +267,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         provide { std.sys.SystemFs } { std.sys.Fs.symlink(fake_glibc, alias_dir)? }
         let alias_spec = NativeLinkSpec { c_sources: [c_src.clone()], include_dirs: [alias_dir.clone()] }
         let (alias_exit, alias_err): (u32, str) = try {
-            let _ = link_inputs_native(alias_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-alias", cc_bin, cc_x64, mut disk)?
+            let _ = link_inputs_native(alias_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-alias", cc_bin, cc_x64, mut disk)?
             (0, "")
         } catch {
             NativeFault.Cc { exit, stderr, .. } => (exit, stderr)
@@ -278,7 +278,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         // libc directory is still refused (`exit: 2`).
         let esc_unit_spec = NativeLinkSpec {
             c_sources: [c_src.clone()],
-            units: [blood.drive_core.NativeUnitGroup {
+            units: [bloody.drive_core.NativeUnitGroup {
                 pkg: "ext_pkg",
                 name: "ext_pkg",
                 root: pkg_root.clone(),
@@ -289,7 +289,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
             }],
         }
         let (esc_exit, esc_err): (u32, str) = try {
-            let _ = link_inputs_native(esc_unit_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-esc", cc_bin, cc_x64, mut disk)?
+            let _ = link_inputs_native(esc_unit_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-esc", cc_bin, cc_x64, mut disk)?
             (0, "")
         } catch {
             NativeFault.Cc { exit, stderr, .. } => (exit, stderr)
@@ -308,7 +308,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         musl_emit_write(compat_src, "#include <stdlib.h>\n#include <extra.h>\n#ifndef COMPAT_WRAPPED\n#error \"missing compat wrapper\"\n#endif\n#ifndef MUSL_SUB_OK\n#error \"missing musl subdir header\"\n#endif\nlong wrap_ok(void) { return strtol(\"7\", 0, 10); }\n")?
         let compat_spec = NativeLinkSpec {
             c_sources: [compat_src.clone()],
-            units: [blood.drive_core.NativeUnitGroup {
+            units: [bloody.drive_core.NativeUnitGroup {
                 pkg: "compat_pkg",
                 name: "compat_pkg",
                 root: compat_pkg.clone(),
@@ -318,10 +318,10 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                 c_flags: [],
             }],
         }
-        let (in_compat, sp_compat) = link_inputs_native(compat_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-compat", cc_bin, cc_x64, mut disk)?
+        let (in_compat, sp_compat) = link_inputs_native(compat_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-compat", cc_bin, cc_x64, mut disk)?
         assert sp_compat >= 1 && in_compat.native_objs.len() == 1
 
-        // 2b-ii. When `BLOOD_MUSL_SYSROOT` lives inside `unit.root` (`$pkg/sdk`), a unit-backed
+        // 2b-ii. When `BDC_MUSL_SYSROOT` lives inside `unit.root` (`$pkg/sdk`), a unit-backed
         //        `-I$pkg/sdk/usr/include/aarch64-linux-musl` MUST STILL be refused (`exit: 2`)
         //        rather than exempted by `unit.root`!
         let embedded_pkg = "$dir/embedded_sdk_pkg"
@@ -331,10 +331,10 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         musl_emit_seed_sysroot(embedded_sr, "aarch64", 77)?
         musl_emit_write("$embedded_sr/usr/include/linux/limits.h", "#define PATH_MAX 4096\n")?
         musl_emit_write(embedded_src, "#include <stdlib.h>\nlong app_ok(void) { return 0; }\n")?
-        blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", embedded_sr)
+        bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", embedded_sr)
         let embedded_bad_spec = NativeLinkSpec {
             c_sources: [embedded_src.clone()],
-            units: [blood.drive_core.NativeUnitGroup {
+            units: [bloody.drive_core.NativeUnitGroup {
                 pkg: "embedded_sdk_pkg",
                 name: "embedded_sdk_pkg",
                 root: embedded_pkg,
@@ -345,7 +345,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
             }],
         }
         let (emb_exit, emb_err): (u32, str) = try {
-            let _ = link_inputs_native(embedded_bad_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-emb", cc_bin, cc_x64, mut disk)?
+            let _ = link_inputs_native(embedded_bad_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-emb", cc_bin, cc_x64, mut disk)?
             (0, "")
         } catch {
             NativeFault.Cc { exit, stderr, .. } => (exit, stderr)
@@ -371,23 +371,23 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         elf_dyn.push_u16_le(binfmt.EM_X86_64)
         elf_dyn.push_u32_le(1)
         for _ in 0..5 { elf_dyn.push_u64_le(0) }
-        blood.drive_core.ensure_parent_dir("$flat_sr/usr/lib/ld-musl-x86_64.so.1")?
+        bloody.drive_core.ensure_parent_dir("$flat_sr/usr/lib/ld-musl-x86_64.so.1")?
         std.os.replace_file("$flat_sr/usr/lib/ld-musl-x86_64.so.1", elf_dyn.view_of(), .RenameOnly)?
         musl_emit_seed_sysroot(flat_sr, "aarch64", 77)?
-        blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", flat_sr)
+        bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", flat_sr)
         let flat_bad_spec = NativeLinkSpec {
             c_sources: [c_src.clone()],
             include_dirs: ["$flat_sr/usr/include/aarch64-linux-musl"],
         }
         let (flat_exit, flat_err): (u32, str) = try {
-            let _ = link_inputs_native(flat_bad_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-flatbad", cc_bin, cc_x64, mut disk)?
+            let _ = link_inputs_native(flat_bad_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-flatbad", cc_bin, cc_x64, mut disk)?
             (0, "")
         } catch {
             NativeFault.Cc { exit, stderr, .. } => (exit, stderr)
             _ => ?
         }
         assert flat_exit == 2 && flat_err.contains("competing host libc")
-        blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", sr_a)
+        bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", sr_a)
 
         // 2b-iv. Trailing-space include dir (`inc ` symlinking to competing libc) must be checked
         //        untrimmed (matching the exact operand Clang receives) and refused (`exit: 2`).
@@ -401,7 +401,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                 include_dirs: [sp_inc_dir],
             }
             let (sp_exit, sp_err): (u32, str) = try {
-                let _ = link_inputs_native(sp_bad_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-spbad", cc_bin, cc_x64, mut disk)?
+                let _ = link_inputs_native(sp_bad_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-spbad", cc_bin, cc_x64, mut disk)?
                 (0, "")
             } catch {
                 NativeFault.Cc { exit, stderr, .. } => (exit, stderr)
@@ -423,13 +423,13 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
             "$dir/objs-unfwd",
             cc_bin,
             cc_unforwarded,
-            blood.drive_core.LINUX_X64_MUSL,
+            bloody.drive_core.LINUX_X64_MUSL,
             .Dev,
         )?
         assert unforwarded_plan.c_flags.contains("-nostdlibinc")
 
         // Valid arch-verified musl `--sysroot` pins THAT sysroot's `-nostdlibinc -isystem` dirs
-        // (ignoring `BLOOD_MUSL_SYSROOT`, blocking implicit `<sr>/usr/include/<arch>-linux-gnu`
+        // (ignoring `BDC_MUSL_SYSROOT`, blocking implicit `<sr>/usr/include/<arch>-linux-gnu`
         // contamination, and enabling watched-dir cache invalidation for `__has_include`), while
         // still refusing competing `-I/usr/include`. Invalid `--sysroot=/`, host-glibc `--sysroot`,
         // trailing-space `--sysroot` mismatch, `-nostdinc -I/usr/include`, and malformed search
@@ -440,7 +440,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         // dir to verify both `-nostdlibinc` isolation and `__has_include` cache invalidation.
         musl_emit_write("$valid_flat_sr/usr/include/x86_64-linux-gnu/stdlib.h", "#error \"implicit gnu multiarch leaked under --sysroot\"\n")?
         std.os.mkdir_all("$valid_flat_sr/usr/include/optional")?
-        blood.drive_core.ensure_parent_dir("$valid_flat_sr/usr/lib/ld-musl-x86_64.so.1")?
+        bloody.drive_core.ensure_parent_dir("$valid_flat_sr/usr/lib/ld-musl-x86_64.so.1")?
         std.os.replace_file("$valid_flat_sr/usr/lib/ld-musl-x86_64.so.1", elf_dyn.view_of(), .RenameOnly)?
 
         let cc_custom_sr = CcIdentity {
@@ -453,7 +453,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
             "$dir/objs-csr",
             cc_bin,
             cc_custom_sr,
-            blood.drive_core.LINUX_X64_MUSL,
+            bloody.drive_core.LINUX_X64_MUSL,
             .Dev,
         )?
         assert custom_sr_plan.c_flags.contains("-nostdlibinc")
@@ -461,7 +461,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         assert !custom_sr_plan.c_flags.contains("$sr_a/usr/include/x86_64-linux-musl")
 
         // External confinement under explicit `--sysroot=$valid_flat_sr` trusts ONLY the validated
-        // override's `trusted_confinement_dirs()`, NOT `BLOOD_MUSL_SYSROOT` (`sr_a`) and NOT
+        // override's `trusted_confinement_dirs()`, NOT `BDC_MUSL_SYSROOT` (`sr_a`) and NOT
         // generic `<sr>/include` or `<sr>/usr/local/include`!
         std.os.mkdir_all("$valid_flat_sr/include")?
         std.os.mkdir_all("$valid_flat_sr/usr/local/include")?
@@ -485,14 +485,14 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
             "#include <stdlib.h>\n#if __has_include(<optional/appear.h>)\n#include <optional/appear.h>\nlong ov_present(void) { return OV_VAL; }\n#else\nlong ov_absent(void) { return 0; }\n#endif\n",
         )?
         let ov_spec = NativeLinkSpec { c_sources: [ov_src] }
-        let (ov_in1, ov_sp1) = link_inputs_native(ov_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-ov", cc_bin, cc_custom_sr, mut disk)?
+        let (ov_in1, ov_sp1) = link_inputs_native(ov_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-ov", cc_bin, cc_custom_sr, mut disk)?
         assert ov_sp1 >= 1 && ov_in1.native_objs.len() == 1
         let ov_raw1 = provide { std.sys.SystemFs } { std.sys.Fs.read(ov_in1.native_objs[0])? }
         assert np_has_slice(ov_raw1.view_of(), std.bytes.of_str("ov_absent").view_of())
-        let (_, ov_sp_warm) = link_inputs_native(ov_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-ov", cc_bin, cc_custom_sr, mut disk)?
+        let (_, ov_sp_warm) = link_inputs_native(ov_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-ov", cc_bin, cc_custom_sr, mut disk)?
         assert ov_sp_warm == 0
         musl_emit_write("$valid_flat_sr/usr/include/optional/appear.h", "#define OV_VAL 55\n")?
-        let (ov_in2, ov_sp2) = link_inputs_native(ov_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-ov", cc_bin, cc_custom_sr, mut disk)?
+        let (ov_in2, ov_sp2) = link_inputs_native(ov_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-ov", cc_bin, cc_custom_sr, mut disk)?
         assert ov_sp2 >= 1 && ov_in2.native_objs.len() == 1
         let ov_raw2 = provide { std.sys.SystemFs } { std.sys.Fs.read(ov_in2.native_objs[0])? }
         assert np_has_slice(ov_raw2.view_of(), std.bytes.of_str("ov_present").view_of())
@@ -504,7 +504,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                 "$dir/objs-csr-inc",
                 cc_bin,
                 cc_custom_sr,
-                blood.drive_core.LINUX_X64_MUSL,
+                bloody.drive_core.LINUX_X64_MUSL,
                 .Dev,
             )?
             (0, "")
@@ -520,7 +520,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
             let clean_sdk = "$dir/ov_sdk"
             let spaced_bad_sdk = "$dir/ov_sdk "
             musl_emit_seed_headers("$clean_sdk/usr/include", 42)?
-            blood.drive_core.ensure_parent_dir("$clean_sdk/usr/lib/ld-musl-x86_64.so.1")?
+            bloody.drive_core.ensure_parent_dir("$clean_sdk/usr/lib/ld-musl-x86_64.so.1")?
             std.os.replace_file("$clean_sdk/usr/lib/ld-musl-x86_64.so.1", elf_dyn.view_of(), .RenameOnly)?
             musl_emit_write("$spaced_bad_sdk/usr/include/stdlib.h", "long __isoc23_strtol(const char *, char **, int);\n")?
             musl_emit_write("$spaced_bad_sdk/usr/include/gnu-versions.h", "#define _GNU_GETOPT_INTERFACE_VERSION 2\n")?
@@ -535,7 +535,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                     "$dir/objs-ssr",
                     cc_bin,
                     cc_spaced_sr,
-                    blood.drive_core.LINUX_X64_MUSL,
+                    bloody.drive_core.LINUX_X64_MUSL,
                     .Dev,
                 )?
                 (0, "")
@@ -548,7 +548,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
 
         // On non-musl hosts, `--sysroot=/` (both alone and with `-I/usr/include`) MUST fail closed
         // with a `--sysroot` refusal before spawning clang.
-        if !blood.drive_core.link_path_exists("/usr/include/bits/alltypes.h") {
+        if !bloody.drive_core.link_path_exists("/usr/include/bits/alltypes.h") {
             let cc_root_sr = CcIdentity {
                 version: "clang",
                 target: "x86_64-unknown-linux-musl",
@@ -560,7 +560,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                     "$dir/objs-root-only",
                     cc_bin,
                     cc_root_sr,
-                    blood.drive_core.LINUX_X64_MUSL,
+                    bloody.drive_core.LINUX_X64_MUSL,
                     .Dev,
                 )?
                 (0, "")
@@ -576,7 +576,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                     "$dir/objs-root-sr",
                     cc_bin,
                     cc_root_sr,
-                    blood.drive_core.LINUX_X64_MUSL,
+                    bloody.drive_core.LINUX_X64_MUSL,
                     .Dev,
                 )?
                 (0, "")
@@ -601,7 +601,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                 "$dir/objs-gsr",
                 cc_bin,
                 cc_glibc_sr,
-                blood.drive_core.LINUX_X64_MUSL,
+                bloody.drive_core.LINUX_X64_MUSL,
                 .Dev,
             )?
             (0, "")
@@ -622,7 +622,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
             "$dir/objs-ns-ok",
             cc_bin,
             cc_x64,
-            blood.drive_core.LINUX_X64_MUSL,
+            bloody.drive_core.LINUX_X64_MUSL,
             .Dev,
         )?
         assert ok_nostd.c_flags.contains("-nostdlibinc")
@@ -632,7 +632,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         // and source 2 keeps `-nostdinc` without plan `-isystem A` prepended.
         let valid_flat_sr2 = "$dir/valid-custom-musl-sr2"
         musl_emit_seed_headers("$valid_flat_sr2/usr/include", 66)?
-        blood.drive_core.ensure_parent_dir("$valid_flat_sr2/usr/lib/ld-musl-x86_64.so.1")?
+        bloody.drive_core.ensure_parent_dir("$valid_flat_sr2/usr/lib/ld-musl-x86_64.so.1")?
         std.os.replace_file("$valid_flat_sr2/usr/lib/ld-musl-x86_64.so.1", elf_dyn.view_of(), .RenameOnly)?
         let mixed_ov_plan = native_plan_with_musl_headers(
             NativePlan {
@@ -647,7 +647,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                     NativeSource { path: "$dir/src_ns.c", flags: ["-nostdinc"] },
                 ],
             },
-            blood.drive_core.LINUX_X64_MUSL,
+            bloody.drive_core.LINUX_X64_MUSL,
         )?
         assert !mixed_ov_plan.c_flags.contains("-nostdlibinc")
         assert mixed_ov_plan.sources[0].flags.contains("$valid_flat_sr/usr/include")
@@ -663,7 +663,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                 "$dir/objs-ns",
                 cc_bin,
                 cc_x64,
-                blood.drive_core.LINUX_X64_MUSL,
+                bloody.drive_core.LINUX_X64_MUSL,
                 .Dev,
             )?
             (0, "")
@@ -679,7 +679,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                 "$dir/objs-mal",
                 cc_bin,
                 cc_x64,
-                blood.drive_core.LINUX_X64_MUSL,
+                bloody.drive_core.LINUX_X64_MUSL,
                 .Dev,
             )?
             (0, "")
@@ -695,11 +695,11 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         if std.path.host_flavor() is .Posix {
             let mcm_sr = "$dir/sr-usr-dot"
             musl_emit_seed_headers("$mcm_sr/include", 42)?
-            blood.drive_core.ensure_parent_dir("$mcm_sr/lib/ld-musl-x86_64.so.1")?
+            bloody.drive_core.ensure_parent_dir("$mcm_sr/lib/ld-musl-x86_64.so.1")?
             std.os.replace_file("$mcm_sr/lib/ld-musl-x86_64.so.1", elf_dyn.view_of(), .RenameOnly)?
             provide { std.sys.SystemFs } { std.sys.Fs.symlink(".", "$mcm_sr/usr")? }
-            blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", mcm_sr)
-            let (in_mcm, sp_mcm) = link_inputs_native(spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-mcm", cc_bin, cc_x64, mut disk)?
+            bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", mcm_sr)
+            let (in_mcm, sp_mcm) = link_inputs_native(spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-mcm", cc_bin, cc_x64, mut disk)?
             assert sp_mcm >= 1 && in_mcm.native_objs.len() == 1
             // Aliased `usr -> .` flat musl sysroot also validates cleanly as an explicit `--sysroot`.
             let cc_mcm_sr = CcIdentity {
@@ -712,7 +712,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                 "$dir/objs-mcm-ov",
                 cc_bin,
                 cc_mcm_sr,
-                blood.drive_core.LINUX_X64_MUSL,
+                bloody.drive_core.LINUX_X64_MUSL,
                 .Dev,
             )?
             assert mcm_ov_plan.c_flags.contains("-nostdlibinc")
@@ -721,8 +721,8 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
             musl_emit_seed_headers("$sym_multi_sr/headers", 42)?
             std.os.mkdir_all("$sym_multi_sr/usr/include")?
             provide { std.sys.SystemFs } { std.sys.Fs.symlink("../../headers", "$sym_multi_sr/usr/include/x86_64-linux-musl")? }
-            blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", sym_multi_sr)
-            let (in_sm, sp_sm) = link_inputs_native(spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-sm", cc_bin, cc_x64, mut disk)?
+            bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", sym_multi_sr)
+            let (in_sm, sp_sm) = link_inputs_native(spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-sm", cc_bin, cc_x64, mut disk)?
             assert sp_sm >= 1 && in_sm.native_objs.len() == 1
 
             // Conflicting canonical multiarch symlink (`x86_64-linux-musl -> aarch64-linux-musl`)
@@ -732,9 +732,9 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
             provide { std.sys.SystemFs } {
                 std.sys.Fs.symlink("aarch64-linux-musl", "$sym_wrong_arch/usr/include/x86_64-linux-musl")?
             }
-            blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", sym_wrong_arch)
+            bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", sym_wrong_arch)
             let (swa_exit, swa_err): (u32, str) = try {
-                let _ = link_inputs_native(spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-swa", cc_bin, cc_x64, mut disk)?
+                let _ = link_inputs_native(spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-swa", cc_bin, cc_x64, mut disk)?
                 (0, "")
             } catch {
                 NativeFault.Cc { exit, stderr, .. } => (exit, stderr)
@@ -748,16 +748,16 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
             )
             let .Some(arm_canon_swa) = np_resolve_canon("$sym_wrong_arch/usr/include/aarch64-linux-musl") else { assert false; return }
             assert !swa_roots.contains(np_cmp_key(arm_canon_swa))
-            blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", sr_a)
+            bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", sr_a)
         }
 
         // 3. `x86_64-unknown-linux-musl` compiles cleanly against `sr_a` (under external package
         //    confinement), warm-caches with 0 spawns, and emits `musl_marker_42` + `strtol`.
-        let (in_x64, spawned1) = link_inputs_native(spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs", cc_bin, cc_x64, mut disk)?
+        let (in_x64, spawned1) = link_inputs_native(spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs", cc_bin, cc_x64, mut disk)?
         assert spawned1 >= 1 && in_x64.native_objs.len() == 1
         let obj_a = in_x64.native_objs[0].clone()
 
-        let (in_warm, spawned2) = link_inputs_native(spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs", cc_bin, cc_x64, mut disk)?
+        let (in_warm, spawned2) = link_inputs_native(spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs", cc_bin, cc_x64, mut disk)?
         assert spawned2 == 0 && in_warm.native_objs == [obj_a.clone()]
 
         musl_emit_assert_symbols(obj_a, "musl_marker_42", "musl_marker_99")?
@@ -765,15 +765,15 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         // 4a. Mutating `features.h` IN PLACE inside `sr_a` (same sysroot path, marker 42 -> 88)
         //     invalidates the header receipt, recompiles, and updates the object symbol to `musl_marker_88`.
         musl_emit_write("$sr_a/usr/include/x86_64-linux-musl/features.h", "#ifndef _FEATURES_H\n#define _FEATURES_H\n#define __MUSL_MARKER__ 88\n#endif\n")?
-        let (in_mut, spawned_mut) = link_inputs_native(spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs", cc_bin, cc_x64, mut disk)?
+        let (in_mut, spawned_mut) = link_inputs_native(spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs", cc_bin, cc_x64, mut disk)?
         assert spawned_mut >= 1 && in_mut.native_objs.len() == 1 && in_mut.native_objs[0] != obj_a
         musl_emit_assert_symbols(in_mut.native_objs[0], "musl_marker_88", "musl_marker_42")?
         // Restore marker 42 for subsequent checks.
         musl_emit_write("$sr_a/usr/include/x86_64-linux-musl/features.h", "#ifndef _FEATURES_H\n#define _FEATURES_H\n#define __MUSL_MARKER__ 42\n#endif\n")?
 
-        // 4b. Switching `BLOOD_MUSL_SYSROOT` to `sr_b` (marker 99) also invalidates and recompiles.
-        blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", sr_b)
-        let (in_b, spawned_b) = link_inputs_native(spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs", cc_bin, cc_x64, mut disk)?
+        // 4b. Switching `BDC_MUSL_SYSROOT` to `sr_b` (marker 99) also invalidates and recompiles.
+        bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", sr_b)
+        let (in_b, spawned_b) = link_inputs_native(spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs", cc_bin, cc_x64, mut disk)?
         assert spawned_b >= 1 && in_b.native_objs.len() == 1
         let obj_b = in_b.native_objs[0].clone()
         assert obj_b != obj_a
@@ -782,13 +782,13 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         // 5. `link_package_with_proof` + `StaticLib`: compiles `c_sources` through
         //    `lp_compile_native_sources` (`native_plan_for_target`), archives into `libmusl_pkg.a`,
         //    and reuses the cached object with 0 spawns on repeat.
-        blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", sr_a)
+        bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", sr_a)
         let archive_path = "$dir/libmusl_pkg.a"
-        let lp_plan = blood.drive_core.LinkPlan {
+        let lp_plan = bloody.drive_core.LinkPlan {
             objects: [],
             out_path: archive_path.clone(),
             purpose: .Dev,
-            target: blood.drive_core.LINUX_X64_MUSL,
+            target: bloody.drive_core.LINUX_X64_MUSL,
             kind: .StaticLib,
         }
         let (lp_rc1, lp_sp1, _, lp_objs1) = link_package_with_proof(
@@ -823,12 +823,12 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                 flags: ["-O0", "--target=aarch64-unknown-linux-musl"],
             }
             let flat_spec = NativeLinkSpec { c_sources: [c_src] }
-            let (in_arm, spawned_arm) = link_inputs_native(flat_spec, .Dev, blood.drive_core.LINUX_ARM64_MUSL, "$dir/objs-arm", cc_bin, cc_arm, mut disk)?
+            let (in_arm, spawned_arm) = link_inputs_native(flat_spec, .Dev, bloody.drive_core.LINUX_ARM64_MUSL, "$dir/objs-arm", cc_bin, cc_arm, mut disk)?
             assert spawned_arm >= 1 && in_arm.native_objs.len() == 1
             musl_emit_assert_symbols(in_arm.native_objs[0], "musl_marker_77", "musl_marker_42")?
         }
 
-        // 6b. POSIX literal backslash in `BLOOD_MUSL_SYSROOT` (`watch_sdk\one`) with a colliding
+        // 6b. POSIX literal backslash in `BDC_MUSL_SYSROOT` (`watch_sdk\one`) with a colliding
         //     sibling `watch_sdk/one`, pre-existing nested `optional/` dir, and nested
         //     `__has_include(<optional/appear.h>)`: warm hit takes 0 spawns, then creating
         //     `optional/appear.h` inside `watch_sdk\one` MUST invalidate and recompile.
@@ -844,21 +844,21 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                 bs_src,
                 "#include <stdlib.h>\n#if __has_include(<optional/appear.h>)\n#include <optional/appear.h>\nlong bs_opt_present(void) { return OPT_VAL; }\n#else\nlong bs_opt_absent(void) { return 0; }\n#endif\n",
             )?
-            blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", bs_sr)
+            bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", bs_sr)
             let bs_spec = NativeLinkSpec { c_sources: [bs_src] }
-            let (bs_in1, bs_sp1) = link_inputs_native(bs_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-bs", cc_bin, cc_x64, mut disk)?
+            let (bs_in1, bs_sp1) = link_inputs_native(bs_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-bs", cc_bin, cc_x64, mut disk)?
             assert bs_sp1 >= 1 && bs_in1.native_objs.len() == 1
             let bs_raw1 = provide { std.sys.SystemFs } { std.sys.Fs.read(bs_in1.native_objs[0])? }
             assert np_has_slice(bs_raw1.view_of(), std.bytes.of_str("bs_opt_absent").view_of())
             assert !np_has_slice(bs_raw1.view_of(), std.bytes.of_str("bs_opt_present").view_of())
 
-            let (_, bs_sp_warm) = link_inputs_native(bs_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-bs", cc_bin, cc_x64, mut disk)?
+            let (_, bs_sp_warm) = link_inputs_native(bs_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-bs", cc_bin, cc_x64, mut disk)?
             assert bs_sp_warm == 0
 
             // Create `<optional/appear.h>` inside the real `watch_sdk\one/.../optional/` dir:
             // warm cache MUST invalidate and recompile with `bs_opt_present`.
             musl_emit_write("$bs_sr/usr/include/x86_64-linux-musl/optional/appear.h", "#define OPT_VAL 123\n")?
-            let (bs_in2, bs_sp2) = link_inputs_native(bs_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-bs", cc_bin, cc_x64, mut disk)?
+            let (bs_in2, bs_sp2) = link_inputs_native(bs_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-bs", cc_bin, cc_x64, mut disk)?
             assert bs_sp2 >= 1 && bs_in2.native_objs.len() == 1
             let bs_raw2 = provide { std.sys.SystemFs } { std.sys.Fs.read(bs_in2.native_objs[0])? }
             assert np_has_slice(bs_raw2.view_of(), std.bytes.of_str("bs_opt_present").view_of())
@@ -866,7 +866,7 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
 
             // Backslash package source directory (`pkg\one/app.c` with sibling `pkg/one`):
             // `np_search_roots` must watch `pkg\one` so a newly added quoted header invalidates.
-            blood.drive_core.host_setenv("BLOOD_MUSL_SYSROOT", sr_a)
+            bloody.drive_core.host_setenv("BDC_MUSL_SYSROOT", sr_a)
             let bspkg_dir = "$dir/bspkg\\one"
             let slpkg_dir = "$dir/bspkg/one"
             std.os.mkdir_all(slpkg_dir)?
@@ -876,12 +876,12 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
                 "#include <stdlib.h>\n#if __has_include(\"local_opt.h\")\n#include \"local_opt.h\"\nlong bspkg_present(void) { return LOCAL_OPT_V; }\n#else\nlong bspkg_absent(void) { return 0; }\n#endif\n",
             )?
             let bspkg_spec = NativeLinkSpec { c_sources: [bspkg_src] }
-            let (bp1, bp_sp1) = link_inputs_native(bspkg_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-bspkg", cc_bin, cc_x64, mut disk)?
+            let (bp1, bp_sp1) = link_inputs_native(bspkg_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-bspkg", cc_bin, cc_x64, mut disk)?
             assert bp_sp1 >= 1 && bp1.native_objs.len() == 1
             let bp_raw1 = provide { std.sys.SystemFs } { std.sys.Fs.read(bp1.native_objs[0])? }
             assert np_has_slice(bp_raw1.view_of(), std.bytes.of_str("bspkg_absent").view_of())
             musl_emit_write("$bspkg_dir/local_opt.h", "#define LOCAL_OPT_V 7\n")?
-            let (bp2, bp_sp2) = link_inputs_native(bspkg_spec, .Dev, blood.drive_core.LINUX_X64_MUSL, "$dir/objs-bspkg", cc_bin, cc_x64, mut disk)?
+            let (bp2, bp_sp2) = link_inputs_native(bspkg_spec, .Dev, bloody.drive_core.LINUX_X64_MUSL, "$dir/objs-bspkg", cc_bin, cc_x64, mut disk)?
             assert bp_sp2 >= 1 && bp2.native_objs.len() == 1
             let bp_raw2 = provide { std.sys.SystemFs } { std.sys.Fs.read(bp2.native_objs[0])? }
             assert np_has_slice(bp_raw2.view_of(), std.bytes.of_str("bspkg_present").view_of())
@@ -889,11 +889,11 @@ test "musl c_sources compile via link_inputs_native and link_package_with_proof 
         }
 
         // 7. Glibc control: physical host Linux GNU target keeps host headers untouched even when
-        //    `BLOOD_MUSL_SYSROOT` is set (ignores `BLOOD_NATIVE_TARGET` overrides).
-        let host_t = blood.drive_core.physical_host_target()
+        //    `BDC_MUSL_SYSROOT` is set (ignores `BDC_NATIVE_TARGET` overrides).
+        let host_t = bloody.drive_core.physical_host_target()
         if host_t.is_linux() && host_t.env() is .Gnu
-            && blood.drive_core.link_path_exists("/usr/include/features.h")
-            && !blood.drive_core.link_path_exists("/usr/include/bits/alltypes.h") {
+            && bloody.drive_core.link_path_exists("/usr/include/features.h")
+            && !bloody.drive_core.link_path_exists("/usr/include/bits/alltypes.h") {
             let gnu_src = "$dir/gnu_pkg/gnu_check.c"
             musl_emit_write(
                 gnu_src,

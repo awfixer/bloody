@@ -17,7 +17,7 @@ Also in 0.1.1, since 0.1.0's notes:
 - Own every output and input descriptor as a linear `Fd` in a typed variant, and drive each
   flag's spelling, value grammar and ordering fact from one option table.
 - Removed `--self-update` (along with its `--check`, `--allow-downgrade`, and `--version X.Y.Z`
-  release-pin flags, shipped in 0.1.0); self-updates remain on the `blood` CLI only.
+  release-pin flags, shipped in 0.1.0); self-updates remain on the `bloody` CLI only.
 
 ## 0.1.0 — 2026-12-10
 

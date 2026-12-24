@@ -1,13 +1,13 @@
 import {useCallback, useLayoutEffect, useMemo, useRef, useState} from "react"
 import {Try} from "./Try"
-import {BloodStamp} from "./bloodUi"
+import {BloodyStamp} from "./bloodyUi"
 import {disc, KAWAII, kawaiiFace, kawaiiHeart, kawaiiSparkle, noise, paper, seed, sq, tau, unit, type Ink} from "./Halftone"
 import {isKawaii, REST_DANCE, sampleDance, subscribeDance, subscribeKawaii} from "./Dance"
-import {Lines, Source} from "./NeoBloodCode"
+import {Lines, Source} from "./NeoBloodyCode"
 import {reducedMotion} from "./inkSim"
 import {advance} from "./Spring"
 import {useDerived} from "./useDerived"
-import {playSfx} from "./bloodSfx"
+import {playSfx} from "./bloodySfx"
 import {playStreamCue, unlockStreamSfx} from "./StreamSfx"
 import examples from "./examples.json"
 import "./Refinements.css"
@@ -760,7 +760,7 @@ export function Refinements() {
         <code>quarter({value})</code>
         {api === null ? <span>WebAssembly unavailable</span>
           : ok ? <span>returns <em>{quarter ? `"${quarter}"` : "…"}</em></span>
-          : <BloodStamp>does not compile</BloodStamp>}
+          : <BloodyStamp>does not compile</BloodyStamp>}
       </p>
       <Source><Lines lines={lines}/></Source>
     </div>

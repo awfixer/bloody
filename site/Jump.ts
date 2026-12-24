@@ -1,7 +1,7 @@
-import { groovePlaying } from "./bloodGroove"
+import { groovePlaying } from "./bloodyGroove"
 
 // Up and down go to the previous or next section, and left and right then work that
-// section's tabs (BenchCharts listens for "blood-section"). The page rides one spring,
+// section's tabs (BenchCharts listens for "bloody-section"). The page rides one spring,
 // so a second press mid-scroll carries on from the current speed.
 const rate = 13
 const gap = 70 // .bs-band's scroll margin
@@ -29,7 +29,7 @@ export function jumps() {
     raf = requestAnimationFrame(frame)
   }
   function take(section: HTMLElement) {
-    dispatchEvent(new CustomEvent("blood-section", {detail:section}))
+    dispatchEvent(new CustomEvent("bloody-section", {detail:section}))
     const old = document.activeElement
     if (!(old instanceof HTMLElement || old instanceof SVGElement) || old === document.body || section.contains(old)) return
     const tab = tabbed ? section.querySelector<HTMLElement>('[role=tab][aria-selected=true]') : null

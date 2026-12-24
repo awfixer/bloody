@@ -501,10 +501,10 @@ typedef struct {
     uint64_t token;
     uint8_t *data;
     size_t len;
-} blood_desktop_slot_t;
+} bloody_desktop_slot_t;
 
 static pthread_mutex_t g_slots_mu = PTHREAD_MUTEX_INITIALIZER;
-static blood_desktop_slot_t g_slots[BLOOD_DESKTOP_SLOT_CAP];
+static bloody_desktop_slot_t g_slots[BLOOD_DESKTOP_SLOT_CAP];
 static uint64_t g_next_token = 1;
 
 static bool desktop_slot_store_bounded(
@@ -546,7 +546,7 @@ static bool desktop_slot_store_bounded(
     return true;
 }
 
-uint64_t blood_ui_desktop_result_copy(uint64_t token, uint8_t *out, uint64_t out_cap) {
+uint64_t bloody_ui_desktop_result_copy(uint64_t token, uint8_t *out, uint64_t out_cap) {
     if (token == 0 || out == NULL || out_cap == 0) return 0;
     uint64_t written = 0;
     pthread_mutex_lock(&g_slots_mu);
@@ -563,7 +563,7 @@ uint64_t blood_ui_desktop_result_copy(uint64_t token, uint8_t *out, uint64_t out
     return written;
 }
 
-void blood_ui_desktop_result_free(uint64_t token) {
+void bloody_ui_desktop_result_free(uint64_t token) {
     if (token == 0) return;
     uint8_t *to_free = NULL;
     pthread_mutex_lock(&g_slots_mu);
@@ -582,7 +582,7 @@ void blood_ui_desktop_result_free(uint64_t token) {
 
 /* ---- File dialogs ---- */
 
-int32_t blood_ui_desktop_open_files(
+int32_t bloody_ui_desktop_open_files(
     const uint8_t *title_ptr, uint64_t title_len,
     const uint8_t *prompt_ptr, uint64_t prompt_len,
     const uint8_t *dir_ptr, uint64_t dir_len,
@@ -669,7 +669,7 @@ int32_t blood_ui_desktop_open_files(
     }
 }
 
-int32_t blood_ui_desktop_save_file(
+int32_t bloody_ui_desktop_save_file(
     const uint8_t *title_ptr, uint64_t title_len,
     const uint8_t *prompt_ptr, uint64_t prompt_len,
     const uint8_t *dir_ptr, uint64_t dir_len,
@@ -771,7 +771,7 @@ static int32_t desktop_apply_dock_badge_on_main(NSString *label) {
     return BLOOD_DESKTOP_OK;
 }
 
-int32_t blood_ui_desktop_set_dock_badge(uint32_t has_label, const uint8_t *label_ptr, uint64_t label_len) {
+int32_t bloody_ui_desktop_set_dock_badge(uint32_t has_label, const uint8_t *label_ptr, uint64_t label_len) {
     if (has_label == 0u && label_len != 0) return BLOOD_DESKTOP_ERR_INVALID_ARG;
     @autoreleasepool {
         NSString *label = nil;
@@ -798,7 +798,7 @@ int32_t blood_ui_desktop_set_dock_badge(uint32_t has_label, const uint8_t *label
 
 /* ---- Open URL ---- */
 
-int32_t blood_ui_desktop_open_url(const uint8_t *url_ptr, uint64_t url_len) {
+int32_t bloody_ui_desktop_open_url(const uint8_t *url_ptr, uint64_t url_len) {
     @autoreleasepool {
         /* Copy and validate into an ARC-owned NSURL before any async dispatch. */
         NSURL *url = desktop_parse_allowed_url(url_ptr, url_len);
@@ -835,7 +835,7 @@ static int32_t desktop_reveal_file_on_main(NSString *path) {
     }
 }
 
-int32_t blood_ui_desktop_reveal_file(const uint8_t *path_ptr, uint64_t path_len) {
+int32_t bloody_ui_desktop_reveal_file(const uint8_t *path_ptr, uint64_t path_len) {
     if (path_len == 0) return BLOOD_DESKTOP_ERR_INVALID_ARG;
     @autoreleasepool {
         /* Copy and validate into an ARC-owned NSString before any async dispatch. */
@@ -880,10 +880,10 @@ static void desktop_notif_clicks_push(NSData *payload) {
     }
 }
 
-@interface BloodDesktopNotifDelegate : NSObject <UNUserNotificationCenterDelegate>
+@interface BloodyDesktopNotifDelegate : NSObject <UNUserNotificationCenterDelegate>
 @end
 
-@implementation BloodDesktopNotifDelegate
+@implementation BloodyDesktopNotifDelegate
 - (void)userNotificationCenter:(__unused UNUserNotificationCenter *)center
 didReceiveNotificationResponse:(UNNotificationResponse *)response
          withCompletionHandler:(void (^)(void))completionHandler {
@@ -925,7 +925,7 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 static bool g_notif_auth_in_flight = false;
 static uint64_t g_notif_auth_epoch = 0;
 static NSMutableArray<UNNotificationRequest *> *g_pending_notifs = nil;
-static BloodDesktopNotifDelegate *g_notif_delegate = nil;
+static BloodyDesktopNotifDelegate *g_notif_delegate = nil;
 static _Atomic bool g_notif_delegate_installed = false;
 
 static void desktop_ensure_notif_delegate_on_main(UNUserNotificationCenter *center) {
@@ -935,7 +935,7 @@ static void desktop_ensure_notif_delegate_on_main(UNUserNotificationCenter *cent
     }
     @try {
         if (g_notif_delegate == nil) {
-            g_notif_delegate = [[BloodDesktopNotifDelegate alloc] init];
+            g_notif_delegate = [[BloodyDesktopNotifDelegate alloc] init];
         }
         if (g_notif_delegate != nil && center.delegate != g_notif_delegate) {
             atomic_store_explicit(&g_notif_delegate_installed, false, memory_order_release);
@@ -951,7 +951,7 @@ static void desktop_ensure_notif_delegate_on_main(UNUserNotificationCenter *cent
 
 #define BLOOD_DESKTOP_DELEGATE_INSTALL_TIMEOUT_NS ((int64_t)(2 * NSEC_PER_SEC))
 
-@interface BloodNotifInstallWait : NSObject {
+@interface BloodyNotifInstallWait : NSObject {
 @public
     dispatch_group_t group;
     _Atomic int32_t status;
@@ -961,7 +961,7 @@ static void desktop_ensure_notif_delegate_on_main(UNUserNotificationCenter *cent
 }
 @end
 
-@implementation BloodNotifInstallWait
+@implementation BloodyNotifInstallWait
 - (instancetype)init {
     self = [super init];
     if (self != nil) {
@@ -978,7 +978,7 @@ static void desktop_ensure_notif_delegate_on_main(UNUserNotificationCenter *cent
  * dispatching, or calling into `UNUserNotificationCenter`). Coalesces concurrent and timed-out
  * cold-install calls into one queued main-queue block so poll loops cannot flood the main queue. */
 static pthread_mutex_t g_notif_install_mu = PTHREAD_MUTEX_INITIALIZER;
-static BloodNotifInstallWait *g_notif_delegate_install_wait = nil;
+static BloodyNotifInstallWait *g_notif_delegate_install_wait = nil;
 
 static int64_t desktop_delegate_install_timeout_ns(void) {
 #ifdef BLOOD_UI_DESKTOP_TESTING
@@ -1020,7 +1020,7 @@ static int32_t desktop_ensure_notif_delegate_sync(void) {
     if (!desktop_has_app()) {
         return BLOOD_DESKTOP_ERR_NO_APP;
     }
-    BloodNotifInstallWait *wait = nil;
+    BloodyNotifInstallWait *wait = nil;
     bool should_dispatch = false;
     pthread_mutex_lock(&g_notif_install_mu);
     if (atomic_load_explicit(&g_notif_delegate_installed, memory_order_acquire)) {
@@ -1030,7 +1030,7 @@ static int32_t desktop_ensure_notif_delegate_sync(void) {
     if (g_notif_delegate_install_wait != nil) {
         wait = g_notif_delegate_install_wait;
     } else {
-        wait = [[BloodNotifInstallWait alloc] init];
+        wait = [[BloodyNotifInstallWait alloc] init];
         if (wait != nil) {
 #ifdef BLOOD_UI_DESKTOP_TESTING
             wait->epoch = atomic_load_explicit(&g_test_install_epoch, memory_order_acquire);
@@ -1222,7 +1222,7 @@ static int32_t desktop_notify_on_main(UNNotificationRequest *req) {
     }
 }
 
-int32_t blood_ui_desktop_notify(
+int32_t bloody_ui_desktop_notify(
     const uint8_t *title_ptr, uint64_t title_len,
     const uint8_t *body_ptr, uint64_t body_len,
     uint32_t has_subtitle, const uint8_t *subtitle_ptr, uint64_t subtitle_len,
@@ -1309,7 +1309,7 @@ static int32_t desktop_dismiss_notification_on_main(NSString *identifier) {
     }
 }
 
-int32_t blood_ui_desktop_dismiss_notification(const uint8_t *identifier_ptr, uint64_t identifier_len) {
+int32_t bloody_ui_desktop_dismiss_notification(const uint8_t *identifier_ptr, uint64_t identifier_len) {
     if (identifier_len == 0) return BLOOD_DESKTOP_ERR_INVALID_ARG;
     @autoreleasepool {
         NSString *identifier = nil;
@@ -1332,7 +1332,7 @@ int32_t blood_ui_desktop_dismiss_notification(const uint8_t *identifier_ptr, uin
     }
 }
 
-int32_t blood_ui_desktop_poll_notification_click(uint64_t *out_token, uint64_t *out_len) {
+int32_t bloody_ui_desktop_poll_notification_click(uint64_t *out_token, uint64_t *out_len) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) return BLOOD_DESKTOP_ERR_INVALID_ARG;
     *out_token = 0;
     *out_len = 0;
@@ -1367,7 +1367,7 @@ int32_t blood_ui_desktop_poll_notification_click(uint64_t *out_token, uint64_t *
             pthread_mutex_unlock(&g_notif_clicks_mu);
         }
         if (rc != BLOOD_DESKTOP_OK) {
-            blood_ui_desktop_result_free(tok);
+            bloody_ui_desktop_result_free(tok);
             return rc;
         }
         *out_token = tok;
@@ -1377,41 +1377,41 @@ int32_t blood_ui_desktop_poll_notification_click(uint64_t *out_token, uint64_t *
 }
 
 #ifdef BLOOD_UI_DESKTOP_TESTING
-void blood_ui_desktop_test_set_notification_center(id _Nullable center) {
+void bloody_ui_desktop_test_set_notification_center(id _Nullable center) {
     g_test_use_notif_center = true;
     g_test_notif_center = center;
 }
 
-void blood_ui_desktop_test_set_has_bundle(int state) {
+void bloody_ui_desktop_test_set_has_bundle(int state) {
     atomic_store_explicit(&g_test_has_bundle, state, memory_order_release);
 }
 
-void blood_ui_desktop_test_set_has_app(int state) {
+void bloody_ui_desktop_test_set_has_app(int state) {
     atomic_store_explicit(&g_test_has_app, state, memory_order_release);
 }
 
-void blood_ui_desktop_test_set_delegate_install_timeout_ns(int64_t timeout_ns) {
+void bloody_ui_desktop_test_set_delegate_install_timeout_ns(int64_t timeout_ns) {
     atomic_store_explicit(&g_test_install_timeout_ns, timeout_ns, memory_order_release);
 }
 
-uint64_t blood_ui_desktop_test_delegate_install_dispatches(void) {
+uint64_t bloody_ui_desktop_test_delegate_install_dispatches(void) {
     return atomic_load_explicit(&g_test_install_dispatches, memory_order_acquire);
 }
 
-void blood_ui_desktop_test_set_pasteboard(id _Nullable pasteboard) {
+void bloody_ui_desktop_test_set_pasteboard(id _Nullable pasteboard) {
     g_test_use_pasteboard = true;
     g_test_pasteboard = pasteboard;
 }
 
-void blood_ui_desktop_test_set_url_opener(BOOL (^ _Nullable opener)(NSURL * _Nonnull url)) {
+void bloody_ui_desktop_test_set_url_opener(BOOL (^ _Nullable opener)(NSURL * _Nonnull url)) {
     g_test_url_opener = [opener copy];
 }
 
-void blood_ui_desktop_test_set_file_revealer(void (^ _Nullable revealer)(NSURL * _Nonnull url)) {
+void bloody_ui_desktop_test_set_file_revealer(void (^ _Nullable revealer)(NSURL * _Nonnull url)) {
     g_test_file_revealer = [revealer copy];
 }
 
-void blood_ui_desktop_test_reset(void) {
+void bloody_ui_desktop_test_reset(void) {
     ++g_notif_auth_epoch;
     g_notif_auth_in_flight = false;
     g_pending_notifs = nil;
@@ -1448,7 +1448,7 @@ void blood_ui_desktop_test_reset(void) {
 
 /* ---- Clipboard file URLs & PNG images ---- */
 
-int32_t blood_ui_desktop_clipboard_read_files(uint64_t *out_token, uint64_t *out_len) {
+int32_t bloody_ui_desktop_clipboard_read_files(uint64_t *out_token, uint64_t *out_len) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) return BLOOD_DESKTOP_ERR_INVALID_ARG;
     *out_token = 0;
     *out_len = 0;
@@ -1511,7 +1511,7 @@ int32_t blood_ui_desktop_clipboard_read_files(uint64_t *out_token, uint64_t *out
     }
 }
 
-int32_t blood_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64_t paths_nul_len) {
+int32_t bloody_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64_t paths_nul_len) {
     @autoreleasepool {
         NSArray<NSURL *> *urls = nil;
         if (!desktop_parse_nul_file_urls(paths_nul, paths_nul_len, &urls)) {
@@ -1548,7 +1548,7 @@ int32_t blood_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64_
 #define BLOOD_DESKTOP_MAX_TIFF_DIM    ((NSInteger)16384)
 #define BLOOD_DESKTOP_MAX_TIFF_PIXELS 67108864ULL
 
-int32_t blood_ui_desktop_clipboard_read_png(uint64_t *out_token, uint64_t *out_len) {
+int32_t bloody_ui_desktop_clipboard_read_png(uint64_t *out_token, uint64_t *out_len) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) return BLOOD_DESKTOP_ERR_INVALID_ARG;
     *out_token = 0;
     *out_len = 0;
@@ -1630,7 +1630,7 @@ int32_t blood_ui_desktop_clipboard_read_png(uint64_t *out_token, uint64_t *out_l
     }
 }
 
-int32_t blood_ui_desktop_clipboard_write_png(const uint8_t *png, uint64_t png_len) {
+int32_t bloody_ui_desktop_clipboard_write_png(const uint8_t *png, uint64_t png_len) {
     if (png == NULL || png_len == 0 ||
         png_len > (uint64_t)SIZE_MAX || png_len > (uint64_t)NSUIntegerMax ||
         png_len > BLOOD_DESKTOP_MAX_CLIPBOARD_PNG_BYTES) {

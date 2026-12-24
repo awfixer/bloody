@@ -9,9 +9,9 @@ run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.publish && for
 #
 #   pull_request                 builds, gates and uploads Actions artifacts only (no publish)
 #   workflow_dispatch            publish=false (default) builds and gates artifacts only;
-#                                publish=true with tag=v<BLOOD_VERSION> on dev/production publishes
+#                                publish=true with tag=v<BDC_VERSION> on dev/production publishes
 #                                the immutable GitHub release and optionally opens ci/seed-v<version>.
-#                                Pass include_windows=false to omit blood-<ver>-windows-x86_64.zip.
+#                                Pass include_windows=false to omit bdc-<ver>-windows-x86_64.zip.
 #
 # Build jobs run repository code with read-only permissions (contents: read; plan also takes
 # actions: read to inspect prior BINSEC/Rel receipts) and no
@@ -53,12 +53,12 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish immutable GitHub release v<BLOOD_VERSION> from main (default: build & gate artifacts only)"
+        description: "Publish immutable GitHub release v<BDC_VERSION> from main (default: build & gate artifacts only)"
         type: boolean
         required: false
         default: false
       tag:
-        description: "Release tag vX.Y.Z to confirm when publish is true (must match v<BLOOD_VERSION>)"
+        description: "Release tag vX.Y.Z to confirm when publish is true (must match v<BDC_VERSION>)"
         type: string
         required: false
         default: ""
@@ -88,7 +88,7 @@ on:
         required: false
         default: false
       mirror_tag:
-        description: "Mirror an already-published GitHub release tag vX.Y.Z on anomalyco/blood to Anomaly Releases (skips build and GitHub publish)"
+        description: "Mirror an already-published GitHub release tag vX.Y.Z on awfixer/bloody to Anomaly Releases (skips build and GitHub publish)"
         type: string
         required: false
         default: ""
@@ -155,7 +155,7 @@ jobs:
             .github/release
             compiler/ir
             releases
-            skills/blood
+            skills/bloody
       - id: plan
         name: Validate release plan and immutability
         env:
@@ -235,7 +235,7 @@ jobs:
             ' <<< "$cmp" >/dev/null 2>&1
           }
 
-          # 1. Fail-closed eligibility checks: NEVER skip on public releases, anomalyco/blood,
+          # 1. Fail-closed eligibility checks: NEVER skip on public releases, awfixer/bloody,
           # external repos/forks, non-seed publish cuts, or when force_binsec is requested.
           if [ -n "${FORCE_BINSEC:-}" ] && [ "$FORCE_BINSEC" != "false" ]; then
             run_full "force_binsec requested"
@@ -243,7 +243,7 @@ jobs:
           if [ "${GH_REPO_OWNER:-}" != "anomalyco" ]; then
             run_full "repository owner is not anomalyco"
           fi
-          if ! [[ "${GH_REPO:-}" =~ ^anomalyco/[A-Za-z0-9._-]+$ ]] || [ "$GH_REPO" = "anomalyco/blood" ]; then
+          if ! [[ "${GH_REPO:-}" =~ ^anomalyco/[A-Za-z0-9._-]+$ ]] || [ "$GH_REPO" = "awfixer/bloody" ]; then
             run_full "repository is not a private anomalyco repository"
           fi
           if [ "${EVENT_REPO_PRIVATE:-}" != "true" ]; then
@@ -305,7 +305,7 @@ jobs:
             .visibility == "private" and
             .full_name == $repo and
             (.owner.login // "") == "anomalyco" and
-            .full_name != "anomalyco/blood"
+            .full_name != "awfixer/bloody"
           ' <<< "$repo_json" >/dev/null 2>&1 || \
             run_full "live repository visibility is not private"
 
@@ -417,14 +417,14 @@ jobs:
               run_full "ambiguous baseline: multiple green main runs share created_at $ccreated"
             fi
 
-            # Verify the unique unexpired blood-binsec-receipt artifact pins release_sha and head_sha.
+            # Verify the unique unexpired bdc-binsec-receipt artifact pins release_sha and head_sha.
             arts_json=$(gh api "repos/${GH_REPO}/actions/runs/${cid}/artifacts?per_page=100" 2>/dev/null) || \
               run_full "failed to query artifacts for candidate run $cid"
             art_info=$(jq -r '
               (.artifacts // []) as $all
               | if ((.total_count // 0) > 100) or (($all | length) != (.total_count // 0)) then "too_many"
                 else
-                  [$all[] | select(.name == "blood-binsec-receipt" and .expired == false)] as $a
+                  [$all[] | select(.name == "bdc-binsec-receipt" and .expired == false)] as $a
                   | if ($a | length) != 1 then "bad_count:\($a | length)"
                     elif (($a[0].size_in_bytes // 0) <= 0 or ($a[0].size_in_bytes // 0) > 16384) then "bad_size"
                     else "ok:\($a[0].id)"
@@ -432,21 +432,21 @@ jobs:
                 end
             ' <<< "$arts_json" 2>/dev/null) || run_full "failed to inspect artifacts for candidate run $cid"
             if ! [[ "$art_info" =~ ^ok:([1-9][0-9]*)$ ]]; then
-              run_full "candidate run $cid missing valid blood-binsec-receipt ($art_info)"
+              run_full "candidate run $cid missing valid bdc-binsec-receipt ($art_info)"
             fi
             art_id=${BASH_REMATCH[1]}
 
             zip_path="$tmp_dir/receipt.zip"
             gh api "repos/${GH_REPO}/actions/artifacts/${art_id}/zip" > "$zip_path" 2>/dev/null || \
-              run_full "failed to download blood-binsec-receipt from run $cid"
+              run_full "failed to download bdc-binsec-receipt from run $cid"
             zip_bytes=$(wc -c < "$zip_path" | tr -d '[:space:]')
             if ! is_pos_int "$zip_bytes" || [ "$zip_bytes" -gt 16384 ]; then
-              run_full "downloaded blood-binsec-receipt has unexpected size ($zip_bytes)"
+              run_full "downloaded bdc-binsec-receipt has unexpected size ($zip_bytes)"
             fi
             zip_entries=$(unzip -Z1 "$zip_path" 2>/dev/null) || \
-              run_full "failed to list blood-binsec-receipt zip entries"
+              run_full "failed to list bdc-binsec-receipt zip entries"
             if [ "$zip_entries" != "receipt.json" ]; then
-              run_full "blood-binsec-receipt zip contains unexpected entries"
+              run_full "bdc-binsec-receipt zip contains unexpected entries"
             fi
             receipt_file="$tmp_dir/receipt.json"
             rm -f "$receipt_file"
@@ -678,7 +678,7 @@ jobs:
           tools/prepare-almalinux8-sysroot.sh "$scratch/sysroot-al8" > "$scratch/logs/sysroot.log" 2>&1
           cat "$scratch/logs/sysroot.log"
 
-      - name: Fetch the pinned Linux Blood seed
+      - name: Fetch the pinned Linux Bloody seed
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -715,7 +715,7 @@ jobs:
           scratch="$RUNNER_TEMP/compiler-release"
           docker run --rm --platform linux/amd64 \
             -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
-            -e BLOOD_REQUIRE_UPGRADE="$REQUIRE_UPGRADE" \
+            -e BDC_REQUIRE_UPGRADE="$REQUIRE_UPGRADE" \
             -v "$GITHUB_WORKSPACE:/workspace:ro" \
             -v "$scratch:/scratch" \
             "$BUILDER_IMAGE" sh -eu -c '
@@ -730,23 +730,23 @@ jobs:
               readelf --version | head -n 1 >> /scratch/logs/toolchain.log
               ldd --version | head -n 1 >> /scratch/logs/toolchain.log
               export TMPDIR=/scratch/tmp
-              export BLOOD_JOBS=4
-              export BLOOD_RELEASE_LTO=thin
-              export BLOOD_RELEASE_PGO=1
-              export BLOOD_RELEASE_PROFDATA_OUT=/scratch/logs/blood.profdata
-              export BLOOD_PREV_SIGS_DIR=/scratch/prev-sigs
-              export BLOOD_META_OUT=/scratch/meta
+              export BDC_JOBS=4
+              export BDC_RELEASE_LTO=thin
+              export BDC_RELEASE_PGO=1
+              export BDC_RELEASE_PROFDATA_OUT=/scratch/logs/bloody.profdata
+              export BDC_PREV_SIGS_DIR=/scratch/prev-sigs
+              export BDC_META_OUT=/scratch/meta
               rc=0
-              sh /workspace/tools/build-linux-compiler-release.sh /scratch/seed/blood /scratch/sysroot-al8 /scratch/dist > /scratch/logs/build.log 2>&1 || rc=$?
+              sh /workspace/tools/build-linux-compiler-release.sh /scratch/seed/bloody /scratch/sysroot-al8 /scratch/dist > /scratch/logs/build.log 2>&1 || rc=$?
               cat /scratch/logs/build.log
               exit "$rc"
             '
 
-      - name: Smoke packaged blood and bdc-dev on debian:12, ubuntu:22.04, almalinux:9 and almalinux:8
+      - name: Smoke packaged bloody and bdc-dev on debian:12, ubuntu:22.04, almalinux:9 and almalinux:8
         run: |
           set -euo pipefail
           scratch="$RUNNER_TEMP/compiler-release"
-          archive=$(basename "$(ls "$scratch"/dist/blood-*-linux-x86_64.tar.gz)")
+          archive=$(basename "$(ls "$scratch"/dist/bdc-*-linux-x86_64.tar.gz)")
           for spec in "$DEBIAN12_IMAGE" "$UBUNTU2204_IMAGE" "$ALMALINUX9_IMAGE" "$ALMALINUX8_IMAGE"; do
             name=${spec%%@*}
             log_name=$(printf '%s' "$name" | tr ':' '_')
@@ -761,7 +761,7 @@ jobs:
           done
           cat "$scratch/dist/SHA256SUMS.txt"
 
-      # The packaged blood, unpacked outside the checkout, drives a real package (pkg/toml) through
+      # The packaged bloody, unpacked outside the checkout, drives a real package (pkg/toml) through
       # check, show --sig, map --sig, lint and cold/warm test plus a VM smoke against a fresh store;
       # the warm loop must answer from the verdict cache under loose wall and peak-RSS ceilings.
       - name: Restore LLVM 23 apt cache (same-repo PRs)
@@ -770,8 +770,8 @@ jobs:
         continue-on-error: true
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.cache/blood-apt
-          key: blood-apt-llvm23-ubuntu2404-v1
+          path: ~/.cache/bdc-apt
+          key: bdc-apt-llvm23-ubuntu2404-v1
       - name: Install clang-23 (native comptime)
         env:
           APT_OUTCOME: ${{ steps.restore-apt.outcome }}
@@ -784,12 +784,12 @@ jobs:
             exit 0
           fi
           if [ "$APT_OUTCOME" != success ] || [ -z "$APT_KEY" ]; then
-            rm -rf -- "$HOME/.cache/blood-apt"
+            rm -rf -- "$HOME/.cache/bdc-apt"
           fi
           dpkg_ok=1
-          if [ "$APT_OUTCOME" = success ] && [ -n "$APT_KEY" ] && [ -d "$HOME/.cache/blood-apt/archives" ]; then
+          if [ "$APT_OUTCOME" = success ] && [ -n "$APT_KEY" ] && [ -d "$HOME/.cache/bdc-apt/archives" ]; then
             debs=()
-            for d in "$HOME"/.cache/blood-apt/archives/*.deb; do
+            for d in "$HOME"/.cache/bdc-apt/archives/*.deb; do
               if [ -f "$d" ] && ! installed "$(dpkg-deb -f "$d" Package)"; then debs+=("$d"); fi
             done
             if [ "${#debs[@]}" -gt 0 ] && ! sudo dpkg -i "${debs[@]}"; then dpkg_ok=0; fi
@@ -803,7 +803,7 @@ jobs:
             sudo apt-get install -f -yqq --no-install-recommends clang-23
           fi
           clang-23 --version | head -1
-      - name: Real-package gate (pkg/toml) on the packaged blood
+      - name: Real-package gate (pkg/toml) on the packaged bloody
         run: |
           set -euo pipefail
           scratch="$RUNNER_TEMP/compiler-release"
@@ -812,17 +812,17 @@ jobs:
           chmod -R u+rwX "$unpack" 2>/dev/null || true
           rm -rf "$unpack"
           mkdir -p "$unpack"
-          tar -xzf "$scratch"/dist/blood-*-linux-x86_64.tar.gz -C "$unpack"
+          tar -xzf "$scratch"/dist/bdc-*-linux-x86_64.tar.gz -C "$unpack"
           . .github/release/lib.sh
           check_release_metadata_parity --allow-older-seed --root . --staged-skill "$unpack/share/skill/SKILL.md"
           [ -x /usr/bin/time ] || { sudo apt-get update -qq && sudo apt-get install -yqq --no-install-recommends time; }
-          sh tools/smoke-real-pkg.sh "$unpack/blood" pkg/toml 2>&1 | tee "$scratch/logs/real-pkg.log"
+          sh tools/smoke-real-pkg.sh "$unpack/bloody" pkg/toml 2>&1 | tee "$scratch/logs/real-pkg.log"
 
-      - name: Test, compile and run a trivial program with packaged blood on debian:12
+      - name: Test, compile and run a trivial program with packaged bloody on debian:12
         run: |
           set -euo pipefail
           scratch="$RUNNER_TEMP/compiler-release"
-          archive=$(basename "$(ls "$scratch"/dist/blood-*-linux-x86_64.tar.gz)")
+          archive=$(basename "$(ls "$scratch"/dist/bdc-*-linux-x86_64.tar.gz)")
           docker run --rm --platform linux/amd64 \
             -e ARCHIVE="$archive" \
             -v "$scratch:/scratch:ro" \
@@ -841,9 +841,9 @@ jobs:
         run: |
           set -euo pipefail
           dist="$RUNNER_TEMP/compiler-release/dist"
-          archive="blood-${VERSION}-linux-x86_64.tar.gz"
+          archive="bdc-${VERSION}-linux-x86_64.tar.gz"
           [ -f "$dist/$archive" ] && [ ! -L "$dist/$archive" ] || { echo "::error::Missing $dist/$archive"; exit 1; }
-          count=$(find "$dist" -maxdepth 1 -type f -name 'blood-*.tar.gz' | wc -l | tr -d ' ')
+          count=$(find "$dist" -maxdepth 1 -type f -name 'bdc-*.tar.gz' | wc -l | tr -d ' ')
           [ "$count" -eq 1 ] || { echo "::error::Expected 1 tarball in $dist, found $count"; exit 1; }
           (cd "$dist" && sha256sum -c SHA256SUMS.txt)
           echo "manifest_digest=$(sha256sum "$dist/SHA256SUMS.txt" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
@@ -868,9 +868,9 @@ jobs:
       - name: Upload compiler release artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: blood-linux-x86_64-release
+          name: bdc-linux-x86_64-release
           path: |
-            ${{ runner.temp }}/compiler-release/dist/blood-*-linux-x86_64.tar.gz
+            ${{ runner.temp }}/compiler-release/dist/bdc-*-linux-x86_64.tar.gz
             ${{ runner.temp }}/compiler-release/dist/SHA256SUMS.txt
           compression-level: 0
           if-no-files-found: error
@@ -879,7 +879,7 @@ jobs:
       - name: Upload release notes and API signatures
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: blood-release-notes
+          name: bdc-release-notes
           path: |
             ${{ runner.temp }}/compiler-release/meta/UPGRADE.md
             ${{ runner.temp }}/compiler-release/meta/api-diff.txt
@@ -893,7 +893,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: blood-linux-x86_64-logs
+          name: bdc-linux-x86_64-logs
           path: ${{ runner.temp }}/compiler-release/logs
           if-no-files-found: warn
           retention-days: 7
@@ -915,7 +915,7 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-linux-x86_64-release
+          name: bdc-linux-x86_64-release
           path: ${{ runner.temp }}/linux-release
 
       - name: Verify host Linux x86_64 compiler digest and unpack
@@ -930,7 +930,7 @@ jobs:
           is_sha256 "$MANIFEST_DIGEST" || die "Invalid manifest digest."
           is_sha256 "$ARCHIVE_SHA256" || die "Invalid archive digest."
           dir="$RUNNER_TEMP/linux-release"
-          archive="blood-${VERSION}-linux-x86_64.tar.gz"
+          archive="bdc-${VERSION}-linux-x86_64.tar.gz"
           expected_list=$(printf '%s\n%s\n' "SHA256SUMS.txt" "$archive" | LC_ALL=C sort)
           actual_list=$(cd "$dir" && find . -mindepth 1 | sed 's|^\./||' | LC_ALL=C sort)
           [ "$actual_list" = "$expected_list" ] || die "Unexpected files in linux release artifact."
@@ -949,9 +949,9 @@ jobs:
           if [ -d "$unpack/std-store" ] && [ ! -L "$unpack/std-store" ]; then
             chmod -R u+rwX "$unpack/std-store"
           fi
-          [ -f "$unpack/blood" ] && [ ! -L "$unpack/blood" ] || die "Missing host blood binary."
+          [ -f "$unpack/bloody" ] && [ ! -L "$unpack/bloody" ] || die "Missing host bloody binary."
           [ -f "$unpack/bdc-dev" ] && [ ! -L "$unpack/bdc-dev" ] || die "Missing host bdc-dev binary."
-          chmod +x "$unpack/blood" "$unpack/bdc-dev"
+          chmod +x "$unpack/bloody" "$unpack/bdc-dev"
 
       - name: Enable QEMU binfmt_misc for linux/arm64 containers
         run: |
@@ -1031,7 +1031,7 @@ jobs:
           scratch="$RUNNER_TEMP/compiler-release-arm64"
           docker run --rm --platform linux/amd64 \
             -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
-            -e BLOOD_REQUIRE_UPGRADE="$REQUIRE_UPGRADE" \
+            -e BDC_REQUIRE_UPGRADE="$REQUIRE_UPGRADE" \
             -v "$GITHUB_WORKSPACE:/workspace:ro" \
             -v "$scratch:/scratch" \
             "$BUILDER_IMAGE" sh -eu -c '
@@ -1045,25 +1045,25 @@ jobs:
               qemu-aarch64 --version | head -n 1 >> /scratch/logs/toolchain.log
               readelf --version | head -n 1 >> /scratch/logs/toolchain.log
               export TMPDIR=/scratch/tmp
-              export BLOOD_JOBS=4
-              export BLOOD_RELEASE_LTO=thin
-              export BLOOD_RELEASE_PGO=0
-              export BLOOD_PREV_SIGS_DIR=/scratch/prev-sigs
-              export BLOOD_HOST_BLOOD=/scratch/host-blood/blood
-              export BLOOD_HOST_BDEV=/scratch/host-blood/bdc-dev
+              export BDC_JOBS=4
+              export BDC_RELEASE_LTO=thin
+              export BDC_RELEASE_PGO=0
+              export BDC_PREV_SIGS_DIR=/scratch/prev-sigs
+              export BDC_HOST_BLOOD=/scratch/host-blood/bloody
+              export BDC_HOST_BDEV=/scratch/host-blood/bdc-dev
               rc=0
-              sh /workspace/tools/build-linux-compiler-release.sh --target linux-arm64 /scratch/host-blood/blood /scratch/sysroot-al8-arm64 /scratch/dist > /scratch/logs/build.log 2>&1 || rc=$?
+              sh /workspace/tools/build-linux-compiler-release.sh --target linux-arm64 /scratch/host-blood/bloody /scratch/sysroot-al8-arm64 /scratch/dist > /scratch/logs/build.log 2>&1 || rc=$?
               cat /scratch/logs/build.log
               exit "$rc"
             '
 
-      - name: Smoke packaged blood and bdc-dev on debian:12, ubuntu:22.04, almalinux:9 and almalinux:8 (arm64)
+      - name: Smoke packaged bloody and bdc-dev on debian:12, ubuntu:22.04, almalinux:9 and almalinux:8 (arm64)
         env:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
           scratch="$RUNNER_TEMP/compiler-release-arm64"
-          archive=$(basename "$(ls "$scratch"/dist/blood-*-linux-arm64.tar.gz)")
+          archive=$(basename "$(ls "$scratch"/dist/bdc-*-linux-arm64.tar.gz)")
           for spec in "$DEBIAN12_ARM64_IMAGE" "$UBUNTU2204_ARM64_IMAGE" "$ALMALINUX9_ARM64_IMAGE" "$ALMALINUX8_ARM64_IMAGE"; do
             name=${spec%%@*}
             log_name=$(printf '%s' "$name" | tr ':' '_')
@@ -1079,13 +1079,13 @@ jobs:
           done
           cat "$scratch/dist/SHA256SUMS.txt"
 
-      - name: Test, compile and run a trivial program with packaged blood on debian:12 (arm64)
+      - name: Test, compile and run a trivial program with packaged bloody on debian:12 (arm64)
         env:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
           scratch="$RUNNER_TEMP/compiler-release-arm64"
-          archive=$(basename "$(ls "$scratch"/dist/blood-*-linux-arm64.tar.gz)")
+          archive=$(basename "$(ls "$scratch"/dist/bdc-*-linux-arm64.tar.gz)")
           docker run --rm --platform linux/arm64 \
             -e ARCHIVE="$archive" \
             -e VERSION="$VERSION" \
@@ -1105,10 +1105,10 @@ jobs:
         run: |
           set -euo pipefail
           dist="$RUNNER_TEMP/compiler-release-arm64/dist"
-          archive="blood-${VERSION}-linux-arm64.tar.gz"
+          archive="bdc-${VERSION}-linux-arm64.tar.gz"
           [ -f "$dist/$archive" ] && [ ! -L "$dist/$archive" ] || { echo "::error::Missing $dist/$archive"; exit 1; }
           [ -f "$dist/SHA256SUMS.txt" ] && [ ! -L "$dist/SHA256SUMS.txt" ] || { echo "::error::Missing $dist/SHA256SUMS.txt"; exit 1; }
-          count=$(find "$dist" -maxdepth 1 -type f -name 'blood-*.tar.gz' | wc -l | tr -d ' ')
+          count=$(find "$dist" -maxdepth 1 -type f -name 'bdc-*.tar.gz' | wc -l | tr -d ' ')
           [ "$count" -eq 1 ] || { echo "::error::Expected 1 tarball in $dist, found $count"; exit 1; }
           (cd "$dist" && sha256sum -c SHA256SUMS.txt)
           staged_skill=$(mktemp)
@@ -1122,9 +1122,9 @@ jobs:
       - name: Upload compiler release artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: blood-linux-arm64-release
+          name: bdc-linux-arm64-release
           path: |
-            ${{ runner.temp }}/compiler-release-arm64/dist/blood-*-linux-arm64.tar.gz
+            ${{ runner.temp }}/compiler-release-arm64/dist/bdc-*-linux-arm64.tar.gz
             ${{ runner.temp }}/compiler-release-arm64/dist/SHA256SUMS.txt
           compression-level: 0
           if-no-files-found: error
@@ -1134,7 +1134,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: blood-linux-arm64-logs
+          name: bdc-linux-arm64-logs
           path: ${{ runner.temp }}/compiler-release-arm64/logs
           if-no-files-found: warn
           retention-days: 7
@@ -1147,8 +1147,8 @@ jobs:
       manifest_digest: ${{ steps.digest.outputs.manifest_digest }}
       archive_sha256: ${{ steps.digest.outputs.archive_sha256 }}
     env:
-      BLOOD_THREADS: 2
-      BLOOD_JOBS: 2
+      BDC_THREADS: 2
+      BDC_JOBS: 2
       COPYFILE_DISABLE: 1
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1162,7 +1162,7 @@ jobs:
             /*
             !/apps/*
             /apps/bdev/
-      - name: Fetch the pinned macOS arm64 Blood seed
+      - name: Fetch the pinned macOS arm64 Bloody seed
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/release/seed.sh macos-arm64
@@ -1192,15 +1192,15 @@ jobs:
           set -euo pipefail
           test "$(uname -sm)" = "Darwin arm64"
           test -f apps/bdev/package.bd
-          unset BLOOD_LTO BLOOD_NO_LTO BLOOD_PGO_GENERATE BLOOD_PGO_USE LLVM_PROFILE_FILE
+          unset BDC_LTO BDC_NO_LTO BDC_PGO_GENERATE BDC_PGO_USE LLVM_PROFILE_FILE
           xcrun --find llvm-profdata >/dev/null
           xcrun llvm-profdata --version | head -n 1
           boot_ws="$RUNNER_TEMP/bootstrap-ws"
           stage="$RUNNER_TEMP/stage"
           rel_db="$RUNNER_TEMP/rel-db"
-          pgo_gen="$RUNNER_TEMP/blood-pgo-gen"
+          pgo_gen="$RUNNER_TEMP/bdc-pgo-gen"
           profraw="$RUNNER_TEMP/profraw"
-          profdata="$RUNNER_TEMP/blood.profdata"
+          profdata="$RUNNER_TEMP/bloody.profdata"
           train_db="$RUNNER_TEMP/train-db"
           bdev_src="$RUNNER_TEMP/bdev-src"
           bdev_db="$RUNNER_TEMP/bdev-db"
@@ -1210,9 +1210,9 @@ jobs:
           rm -rf "$stage" "$rel_db" "$pgo_gen" "$profraw" "$profdata" "$train_db" "$bdev_src" "$bdev_db" "$RUNNER_TEMP/dist"
           mkdir -p "$stage" "$profraw" "$bdev_src/pkg" "$bdev_src/apps" "$RUNNER_TEMP/dist"
           sh tools/stage-bootstrap-ws.sh "$boot_ws"
-          (cd "$boot_ws" && BLOOD_STD_STORE=0 BLOOD_LTO=thin BLOOD_PGO_GENERATE="$profraw" "$RUNNER_TEMP/seed/blood" --db "$rel_db" build blood.drive.main -o "$pgo_gen")
+          (cd "$boot_ws" && BDC_STD_STORE=0 BDC_LTO=thin BDC_PGO_GENERATE="$profraw" "$RUNNER_TEMP/seed/bloody" --db "$rel_db" build bloody.drive.main -o "$pgo_gen")
           codesign --force --sign - --timestamp=none "$pgo_gen"
-          (cd "$boot_ws" && BLOOD_STD_STORE=0 BLOOD_CALLS=off LLVM_PROFILE_FILE="$profraw/blood-%p-%m.profraw" "$pgo_gen" --db "$train_db" check .)
+          (cd "$boot_ws" && BDC_STD_STORE=0 BDC_CALLS=off LLVM_PROFILE_FILE="$profraw/bdc-%p-%m.profraw" "$pgo_gen" --db "$train_db" check .)
           profraw_count=$(find "$profraw" -maxdepth 1 -type f -name '*.profraw' -size +0c | wc -l | tr -d ' ')
           test "$profraw_count" -ge 1
           xcrun llvm-profdata merge -o "$profdata" "$profraw"/*.profraw
@@ -1223,33 +1223,33 @@ jobs:
           pgo_max=$(awk -F': ' '/^Maximum function count:/ { gsub(/[^0-9]/, "", $2); print $2; exit }' "$RUNNER_TEMP/pgo-show.log")
           test "${pgo_funcs:-0}" -gt 0
           test "${pgo_max:-0}" -gt 0
-          (cd "$boot_ws" && BLOOD_STD_STORE=0 BLOOD_LTO=thin BLOOD_PGO_USE="$profdata" "$RUNNER_TEMP/seed/blood" --db "$rel_db" build blood.drive.main -o "$stage/blood")
+          (cd "$boot_ws" && BDC_STD_STORE=0 BDC_LTO=thin BDC_PGO_USE="$profdata" "$RUNNER_TEMP/seed/bloody" --db "$rel_db" build bloody.drive.main -o "$stage/bloody")
           for d in "$train_db" "$rel_db" "$profraw"; do
             if [ -d "$d" ]; then chmod -R u+rwX "$d" 2>/dev/null || true; fi
           done
           rm -rf "$pgo_gen" "$train_db" "$rel_db" "$profraw" "$profdata" "$RUNNER_TEMP/pgo-show.log"
-          nm "$stage/blood" > "$RUNNER_TEMP/blood.nm"
-          otool -l "$stage/blood" > "$RUNNER_TEMP/blood.otool"
-          if grep -q '__llvm_profile_' "$RUNNER_TEMP/blood.nm" || grep -q '__llvm_prf_' "$RUNNER_TEMP/blood.otool"; then
-            echo "::error::Staged blood contains LLVM profile instrumentation" >&2
+          nm "$stage/bloody" > "$RUNNER_TEMP/bloody.nm"
+          otool -l "$stage/bloody" > "$RUNNER_TEMP/bloody.otool"
+          if grep -q '__llvm_profile_' "$RUNNER_TEMP/bloody.nm" || grep -q '__llvm_prf_' "$RUNNER_TEMP/bloody.otool"; then
+            echo "::error::Staged bloody contains LLVM profile instrumentation" >&2
             exit 1
           fi
-          rm -f "$RUNNER_TEMP/blood.nm" "$RUNNER_TEMP/blood.otool"
-          strip -x "$stage/blood"
-          printf 'blood size: %s bytes\n' "$(wc -c < "$stage/blood" | tr -d ' ')"
-          size "$stage/blood"
-          codesign --force --sign - --timestamp=none "$stage/blood"
-          codesign --verify --strict "$stage/blood"
-          version=$("$stage/blood" --json --version | jq -er '.version | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))')
+          rm -f "$RUNNER_TEMP/bloody.nm" "$RUNNER_TEMP/bloody.otool"
+          strip -x "$stage/bloody"
+          printf 'bloody size: %s bytes\n' "$(wc -c < "$stage/bloody" | tr -d ' ')"
+          size "$stage/bloody"
+          codesign --force --sign - --timestamp=none "$stage/bloody"
+          codesign --verify --strict "$stage/bloody"
+          version=$("$stage/bloody" --json --version | jq -er '.version | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))')
           test "$version" = "$EXPECTED_VERSION"
-          (cd "$boot_ws" && BLOOD_STD_STORE=0 "$stage/blood" build --std-store "$stage/std-store")
+          (cd "$boot_ws" && BDC_STD_STORE=0 "$stage/bloody" build --std-store "$stage/std-store")
           test -s "$stage/std-store/sysroot.k2"
           chmod -R u+rwX,go+rX,go-w "$stage/std-store"
           cp -R std "$bdev_src/std"
           cp -R pkg/binfmt pkg/tar "$bdev_src/pkg/"
           cp -R apps/bdev "$bdev_src/apps/bdev"
           printf 'Workspace { members: ["std", "pkg/binfmt", "pkg/tar", "apps/bdev"] }\n' > "$bdev_src/workspace.bd"
-          (cd "$bdev_src" && BLOOD_STD_STORE=0 "$stage/blood" --db "$bdev_db" build bdev.main -o "$stage/bdc-dev")
+          (cd "$bdev_src" && BDC_STD_STORE=0 "$stage/bloody" --db "$bdev_db" build bdev.main -o "$stage/bdc-dev")
           chmod 0755 "$stage/bdc-dev"
           strip -x "$stage/bdc-dev"
           codesign --force --sign - --timestamp=none "$stage/bdc-dev"
@@ -1267,9 +1267,9 @@ jobs:
           sh tools/stage-compiler-share.sh "${stage_args[@]}"
           . .github/release/lib.sh
           check_release_metadata_parity --allow-older-seed --root . --staged-skill "$stage/share/skill/SKILL.md"
-          archive="blood-$version-macos-arm64.tar.gz"
+          archive="bdc-$version-macos-arm64.tar.gz"
           tar --format=pax --owner=0 --group=0 --numeric-owner --no-xattrs -czf "$RUNNER_TEMP/dist/$archive" \
-            -C "$stage" blood bdc-dev std-store share LICENSE README.md THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt
+            -C "$stage" bloody bdc-dev std-store share LICENSE README.md THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt
           sh tools/check-release-tarball.sh --strict --name bdc --target macos-arm64 "$RUNNER_TEMP/dist/$archive"
           cd "$RUNNER_TEMP/dist"
           shasum -a 256 "$archive" > SHA256SUMS.txt
@@ -1282,8 +1282,8 @@ jobs:
           rm -rf "$unpack" "$RUNNER_TEMP/unpack-home"
           mkdir "$unpack" "$RUNNER_TEMP/unpack-home"
           cd "$unpack"
-          tar -xzf "$RUNNER_TEMP"/dist/blood-*-macos-arm64.tar.gz
-          codesign --verify --strict ./blood
+          tar -xzf "$RUNNER_TEMP"/dist/bdc-*-macos-arm64.tar.gz
+          codesign --verify --strict ./bloody
           codesign --verify --strict ./bdc-dev
           bdev_version=$(env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/unpack-home" TMPDIR="$RUNNER_TEMP" ./bdc-dev --version | head -n 1)
           echo "bdc-dev --version: $bdev_version"
@@ -1292,13 +1292,13 @@ jobs:
             *) echo "unexpected bdc-dev --version: $bdev_version" >&2; exit 1 ;;
           esac
           env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/unpack-home" TMPDIR="$RUNNER_TEMP" ./bdc-dev --help >/dev/null
-          sh "$GITHUB_WORKSPACE/tools/check-packaged-std.sh" "$PWD/blood"
-          sh "$GITHUB_WORKSPACE/tools/smoke-real-pkg.sh" "$PWD/blood" "$GITHUB_WORKSPACE/pkg/toml"
-          ./blood new hello
+          sh "$GITHUB_WORKSPACE/tools/check-packaged-std.sh" "$PWD/bloody"
+          sh "$GITHUB_WORKSPACE/tools/smoke-real-pkg.sh" "$PWD/bloody" "$GITHUB_WORKSPACE/pkg/toml"
+          ./bloody new hello
           cd hello
-          ../blood --json check | jq -e '.ok and .route == "query-v2"'
-          ../blood test
-          ../blood build hello.main -o hello
+          ../bloody --json check | jq -e '.ok and .route == "query-v2"'
+          ../bloody test
+          ../bloody build hello.main -o hello
           result=$(./hello)
           test "$result" = "hello from hello"
       - id: digest
@@ -1308,9 +1308,9 @@ jobs:
         run: |
           set -euo pipefail
           dist="$RUNNER_TEMP/dist"
-          archive="blood-${VERSION}-macos-arm64.tar.gz"
+          archive="bdc-${VERSION}-macos-arm64.tar.gz"
           [ -f "$dist/$archive" ] && [ ! -L "$dist/$archive" ] || { echo "::error::Missing $dist/$archive"; exit 1; }
-          count=$(find "$dist" -maxdepth 1 -type f -name 'blood-*.tar.gz' | wc -l | tr -d ' ')
+          count=$(find "$dist" -maxdepth 1 -type f -name 'bdc-*.tar.gz' | wc -l | tr -d ' ')
           [ "$count" -eq 1 ] || { echo "::error::Expected 1 tarball in $dist, found $count"; exit 1; }
           (cd "$dist" && shasum -a 256 -c SHA256SUMS.txt)
           echo "manifest_digest=$(shasum -a 256 "$dist/SHA256SUMS.txt" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
@@ -1318,7 +1318,7 @@ jobs:
       - name: Upload compiler release artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: blood-macos-arm64-release
+          name: bdc-macos-arm64-release
           path: ${{ runner.temp }}/dist/
           compression-level: 0
           if-no-files-found: error
@@ -1349,7 +1349,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-linux-x86_64-release
+          name: bdc-linux-x86_64-release
           path: ${{ runner.temp }}/linux-release
       - name: Verify shipping compiler digest and unpack
         env:
@@ -1363,7 +1363,7 @@ jobs:
           is_sha256 "$MANIFEST_DIGEST" || die "Invalid manifest digest."
           is_sha256 "$ARCHIVE_SHA256" || die "Invalid archive digest."
           dir="$RUNNER_TEMP/linux-release"
-          archive="blood-${VERSION}-linux-x86_64.tar.gz"
+          archive="bdc-${VERSION}-linux-x86_64.tar.gz"
           expected_list=$(printf '%s\n%s\n' "SHA256SUMS.txt" "$archive" | LC_ALL=C sort)
           actual_list=$(cd "$dir" && find . -mindepth 1 | sed 's|^\./||' | LC_ALL=C sort)
           [ "$actual_list" = "$expected_list" ] || die "Unexpected files in linux release artifact."
@@ -1381,8 +1381,8 @@ jobs:
           if [ -d "$unpack/std-store" ] && [ ! -L "$unpack/std-store" ]; then
             chmod -R u+rwX "$unpack/std-store"
           fi
-          [ -f "$unpack/blood" ] && [ ! -L "$unpack/blood" ] || die "Archive did not unpack a regular blood binary."
-          chmod +x "$unpack/blood"
+          [ -f "$unpack/bloody" ] && [ ! -L "$unpack/bloody" ] || die "Archive did not unpack a regular bloody binary."
+          chmod +x "$unpack/bloody"
       - name: Provision clang and lld
         run: |
           set -eu
@@ -1391,15 +1391,15 @@ jobs:
           fi
       - name: Build driver, harness, and pull BINSEC image
         env:
-          BLOOD_CPU: x86-64
-          BLOOD_LTO: off
+          BDC_CPU: x86-64
+          BDC_LTO: off
           SHARD_INDEX: ${{ matrix.shard }}
         run: |
           set -euo pipefail
-          blood="$RUNNER_TEMP/shipping-blood/blood"
+          bloody="$RUNNER_TEMP/shipping-blood/bloody"
           rm -rf "$RUNNER_TEMP/binsec-bin" "$RUNNER_TEMP/binsec-out" "$RUNNER_TEMP/binsec-db" "$RUNNER_TEMP/docker-pull.log"
           mkdir -p "$RUNNER_TEMP/binsec-bin" "$RUNNER_TEMP/binsec-out"
-          # Overlap `docker pull` (~25s) with compiling `blood-binsec` and the harness inside this step.
+          # Overlap `docker pull` (~25s) with compiling `bdc-binsec` and the harness inside this step.
           (
             for i in 1 2 3; do
               docker pull "$BINSEC_IMAGE" && exit 0
@@ -1415,15 +1415,15 @@ jobs:
             fi
           }
           trap cleanup_pull EXIT
-          # Run `blood-binsec` unit tests once (on shard 1); every shard runs `check-spec` and harness build/smoke.
+          # Run `bdc-binsec` unit tests once (on shard 1); every shard runs `check-spec` and harness build/smoke.
           if [ "$SHARD_INDEX" = "1" ]; then
-            (cd tools/binsec && "$blood" --db "$RUNNER_TEMP/binsec-db" test && "$blood" --db "$RUNNER_TEMP/binsec-db" build blood_binsec.main -o "$RUNNER_TEMP/binsec-bin/blood-binsec")
+            (cd tools/binsec && "$bloody" --db "$RUNNER_TEMP/binsec-db" test && "$bloody" --db "$RUNNER_TEMP/binsec-db" build bloody_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec")
           else
-            (cd tools/binsec && "$blood" --db "$RUNNER_TEMP/binsec-db" build blood_binsec.main -o "$RUNNER_TEMP/binsec-bin/blood-binsec")
+            (cd tools/binsec && "$bloody" --db "$RUNNER_TEMP/binsec-db" build bloody_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec")
           fi
-          chmod +x "$RUNNER_TEMP/binsec-bin/blood-binsec"
-          "$RUNNER_TEMP/binsec-bin/blood-binsec" check-spec
-          "$RUNNER_TEMP/binsec-bin/blood-binsec" build --blood "$blood" --bin "$RUNNER_TEMP/binsec-bin/harness"
+          chmod +x "$RUNNER_TEMP/binsec-bin/bdc-binsec"
+          "$RUNNER_TEMP/binsec-bin/bdc-binsec" check-spec
+          "$RUNNER_TEMP/binsec-bin/bdc-binsec" build --blood "$bloody" --bin "$RUNNER_TEMP/binsec-bin/harness"
           if ! wait "$pull_pid"; then
             echo "::error::Failed to pull $BINSEC_IMAGE" >&2
             cat "$RUNNER_TEMP/docker-pull.log" >&2 || true
@@ -1433,8 +1433,8 @@ jobs:
       - name: Run BINSEC/Rel verification (shard)
         id: verify
         env:
-          BLOOD_CPU: x86-64
-          BLOOD_LTO: off
+          BDC_CPU: x86-64
+          BDC_LTO: off
           SHARD_INDEX: ${{ matrix.shard }}
         run: |
           set -euo pipefail
@@ -1442,9 +1442,9 @@ jobs:
           [[ "$SHARD_INDEX" =~ ^[1-9][0-9]*$ ]] || { echo "invalid SHARD_INDEX" >&2; exit 1; }
           [ "$SHARD_INDEX" -le "$BINSEC_SHARDS" ] || { echo "SHARD_INDEX exceeds BINSEC_SHARDS" >&2; exit 1; }
           docker run --rm --network none --user "$(id -u):$(id -g)" --group-add "$BINSEC_IMAGE_GID" \
-            -e BLOOD_CPU -e BLOOD_LTO \
+            -e BDC_CPU -e BDC_LTO \
             -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/binsec-bin:/bin-in:ro" -v "$RUNNER_TEMP/binsec-out:/out:rw" \
-            -w /src --entrypoint /bin-in/blood-binsec "$BINSEC_IMAGE" \
+            -w /src --entrypoint /bin-in/bdc-binsec "$BINSEC_IMAGE" \
             run --bin /bin-in/harness --out /out --summary-md /out/summary.md --shard "${SHARD_INDEX}/${BINSEC_SHARDS}" -- all
       - name: Append step summary
         if: always()
@@ -1466,7 +1466,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: blood-linux-x86_64-binsec-logs-${{ matrix.shard }}-of-6
+          name: bdc-linux-x86_64-binsec-logs-${{ matrix.shard }}-of-6
           path: ${{ runner.temp }}/binsec-out
           if-no-files-found: ${{ steps.verify.outcome == 'success' && 'error' || 'warn' }}
           retention-days: 7
@@ -1499,7 +1499,7 @@ jobs:
         if: needs.plan.outputs.binsec_run == 'true' && needs.crypto-binsec-shard.result == 'success'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: blood-linux-x86_64-binsec-logs-*-of-6
+          pattern: bdc-linux-x86_64-binsec-logs-*-of-6
           path: ${{ runner.temp }}/binsec-shards
           merge-multiple: false
       - id: gate
@@ -1546,7 +1546,7 @@ jobs:
               die "Refusing skip with force_binsec set."
             fi
             [ "$GH_REPO_OWNER" = "anomalyco" ] || die "Refusing BINSEC/Rel skip outside anomalyco."
-            if ! [[ "$GH_REPO" =~ ^anomalyco/[A-Za-z0-9._-]+$ ]] || [ "$GH_REPO" = "anomalyco/blood" ]; then
+            if ! [[ "$GH_REPO" =~ ^anomalyco/[A-Za-z0-9._-]+$ ]] || [ "$GH_REPO" = "awfixer/bloody" ]; then
               die "Refusing BINSEC/Rel skip outside a private anomalyco repository."
             fi
             [ "$EVENT_REPO_PRIVATE" = "true" ] || die "Refusing BINSEC/Rel skip on non-private repository."
@@ -1582,7 +1582,7 @@ jobs:
               .visibility == "private" and
               .full_name == $repo and
               (.owner.login // "") == "anomalyco" and
-              .full_name != "anomalyco/blood"
+              .full_name != "awfixer/bloody"
             ' <<< "$repo_json" >/dev/null 2>&1 || \
               die "Refusing skip: live repository is not private."
 
@@ -1591,7 +1591,7 @@ jobs:
               echo "### Crypto constant-time gate (BINSEC/Rel) — skipped"
               printf -- '- Reason: %s\n' "$BINSEC_REASON"
               printf -- "- Baseline executed \`main\` run: \`%s\` (\`%s\`)\n" "$BINSEC_BASE_RUN_ID" "$BINSEC_BASE_SHA"
-              printf -- "- Note: no \`blood-binsec-receipt\` artifact is emitted on skipped runs, so future skips can never chain past a skip.\n"
+              printf -- "- Note: no \`bdc-binsec-receipt\` artifact is emitted on skipped runs, so future skips can never chain past a skip.\n"
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -1603,7 +1603,7 @@ jobs:
           root="$RUNNER_TEMP/binsec-shards"
           [ -d "$root" ] || die "Missing downloaded shard directory."
 
-          expected_dirs=$(for k in $(seq 1 "$BINSEC_SHARDS"); do printf 'blood-linux-x86_64-binsec-logs-%s-of-%s\n' "$k" "$BINSEC_SHARDS"; done | LC_ALL=C sort)
+          expected_dirs=$(for k in $(seq 1 "$BINSEC_SHARDS"); do printf 'bdc-linux-x86_64-binsec-logs-%s-of-%s\n' "$k" "$BINSEC_SHARDS"; done | LC_ALL=C sort)
           actual_dirs=$(cd "$root" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | LC_ALL=C sort)
           [ "$actual_dirs" = "$expected_dirs" ] || die "Shard artifact directory set mismatch."
 
@@ -1622,7 +1622,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           for k in $(seq 1 "$BINSEC_SHARDS"); do
-            sdir="$root/blood-linux-x86_64-binsec-logs-${k}-of-${BINSEC_SHARDS}"
+            sdir="$root/bdc-linux-x86_64-binsec-logs-${k}-of-${BINSEC_SHARDS}"
             [ -d "$sdir" ] && [ ! -L "$sdir" ] || die "Shard $k directory is missing or a symlink."
             sj="$sdir/summary.json"
             [ -f "$sj" ] && [ ! -L "$sj" ] || die "Shard $k missing regular summary.json."
@@ -1633,8 +1633,8 @@ jobs:
               (.binsec_version | type == "string" and length > 0) and
               .solver == "bitwuzla:native" and
               .features == "control-flow,memory-access,dividend,divisor" and
-              .blood_cpu == "x86-64" and
-              .blood_lto == "off" and
+              .bloody_cpu == "x86-64" and
+              .bloody_lto == "off" and
               (.results | type == "array") and
               .passed == (.results | length) and
               .passed >= 4 and
@@ -1733,13 +1733,13 @@ jobs:
         if: >-
           steps.gate.outputs.mode == 'executed' &&
           github.repository_owner == 'anomalyco' &&
-          github.repository != 'anomalyco/blood' &&
+          github.repository != 'awfixer/bloody' &&
           github.event.repository.private == true &&
           (github.event_name == 'workflow_dispatch' || github.event_name == 'push') &&
           (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: blood-binsec-receipt
+          name: bdc-binsec-receipt
           path: ${{ runner.temp }}/binsec-receipt/receipt.json
           if-no-files-found: error
           retention-days: 90
@@ -1765,7 +1765,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-linux-x86_64-release
+          name: bdc-linux-x86_64-release
           path: ${{ runner.temp }}/linux-release
       - name: Verify shipping compiler digest and unpack
         env:
@@ -1779,7 +1779,7 @@ jobs:
           is_sha256 "$MANIFEST_DIGEST" || die "Invalid manifest digest."
           is_sha256 "$ARCHIVE_SHA256" || die "Invalid archive digest."
           dir="$RUNNER_TEMP/linux-release"
-          archive="blood-${VERSION}-linux-x86_64.tar.gz"
+          archive="bdc-${VERSION}-linux-x86_64.tar.gz"
           expected_list=$(printf '%s\n%s\n' "SHA256SUMS.txt" "$archive" | LC_ALL=C sort)
           actual_list=$(cd "$dir" && find . -mindepth 1 | sed 's|^\./||' | LC_ALL=C sort)
           [ "$actual_list" = "$expected_list" ] || die "Unexpected files in linux release artifact."
@@ -1797,8 +1797,8 @@ jobs:
           if [ -d "$unpack/std-store" ] && [ ! -L "$unpack/std-store" ]; then
             chmod -R u+rwX "$unpack/std-store"
           fi
-          [ -f "$unpack/blood" ] && [ ! -L "$unpack/blood" ] || die "Archive did not unpack a regular blood binary."
-          chmod +x "$unpack/blood"
+          [ -f "$unpack/bloody" ] && [ ! -L "$unpack/bloody" ] || die "Archive did not unpack a regular bloody binary."
+          chmod +x "$unpack/bloody"
       - name: Install toolchain
         run: |
           if ! command -v valgrind >/dev/null || [ ! -f /usr/include/valgrind/memcheck.h ] || ! command -v clang >/dev/null || ! command -v ld.lld >/dev/null || ! command -v objdump >/dev/null || ! command -v llvm-objdump >/dev/null; then
@@ -1809,14 +1809,14 @@ jobs:
         run: |
           set -eu
           rm -rf "$RUNNER_TEMP/ctgrind-driver-db" "$RUNNER_TEMP/ctgrind-logs" "$RUNNER_TEMP/ctgrind"
-          (cd tools/ctgrind && BLOOD_LTO=off BLOOD_OBJ_CACHE=0 "$RUNNER_TEMP/shipping-blood/blood" --db "$RUNNER_TEMP/ctgrind-driver-db" build ctgrind.main -o "$RUNNER_TEMP/ctgrind")
+          (cd tools/ctgrind && BDC_LTO=off BDC_OBJ_CACHE=0 "$RUNNER_TEMP/shipping-blood/bloody" --db "$RUNNER_TEMP/ctgrind-driver-db" build ctgrind.main -o "$RUNNER_TEMP/ctgrind")
       - name: Run ctgrind
         id: verify
         env:
-          BLOOD_CPU: ${{ matrix.cpu }}
-          BLOOD_LTO: ${{ matrix.lto }}
+          BDC_CPU: ${{ matrix.cpu }}
+          BDC_LTO: ${{ matrix.lto }}
         run: |
-          "$RUNNER_TEMP/ctgrind" --blood "$RUNNER_TEMP/shipping-blood/blood" --cpu "$BLOOD_CPU" --lto "$BLOOD_LTO" --root "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/ctgrind-logs" --include-known-leaks --arm64-div
+          "$RUNNER_TEMP/ctgrind" --blood "$RUNNER_TEMP/shipping-blood/bloody" --cpu "$BDC_CPU" --lto "$BDC_LTO" --root "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/ctgrind-logs" --include-known-leaks --arm64-div
       - name: Append step summary
         if: always()
         env:
@@ -1834,7 +1834,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: blood-linux-x86_64-ctgrind-${{ matrix.cpu }}-${{ matrix.lto }}-logs
+          name: bdc-linux-x86_64-ctgrind-${{ matrix.cpu }}-${{ matrix.lto }}-logs
           path: ${{ runner.temp }}/ctgrind-logs
           if-no-files-found: ${{ steps.verify.outcome == 'success' && 'error' || 'warn' }}
           retention-days: 7
@@ -1854,7 +1854,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-linux-x86_64-release
+          name: bdc-linux-x86_64-release
           path: ${{ runner.temp }}/linux-release
       - name: Verify shipping compiler digest and unpack
         env:
@@ -1868,7 +1868,7 @@ jobs:
           is_sha256 "$MANIFEST_DIGEST" || die "Invalid manifest digest."
           is_sha256 "$ARCHIVE_SHA256" || die "Invalid archive digest."
           dir="$RUNNER_TEMP/linux-release"
-          archive="blood-${VERSION}-linux-x86_64.tar.gz"
+          archive="bdc-${VERSION}-linux-x86_64.tar.gz"
           expected_list=$(printf '%s\n%s\n' "SHA256SUMS.txt" "$archive" | LC_ALL=C sort)
           actual_list=$(cd "$dir" && find . -mindepth 1 | sed 's|^\./||' | LC_ALL=C sort)
           [ "$actual_list" = "$expected_list" ] || die "Unexpected files in linux release artifact."
@@ -1886,8 +1886,8 @@ jobs:
           if [ -d "$unpack/std-store" ] && [ ! -L "$unpack/std-store" ]; then
             chmod -R u+rwX "$unpack/std-store"
           fi
-          [ -f "$unpack/blood" ] && [ ! -L "$unpack/blood" ] || die "Archive did not unpack a regular blood binary."
-          chmod +x "$unpack/blood"
+          [ -f "$unpack/bloody" ] && [ ! -L "$unpack/bloody" ] || die "Archive did not unpack a regular bloody binary."
+          chmod +x "$unpack/bloody"
       - name: Provision clang and lld
         run: |
           set -eu
@@ -1913,7 +1913,7 @@ jobs:
       - name: Check, lint, test, build, and run Wycheproof suite
         run: |
           set -eu
-          blood="$RUNNER_TEMP/shipping-blood/blood"
+          bloody="$RUNNER_TEMP/shipping-blood/bloody"
           WORK="$RUNNER_TEMP/wycheproof-ws"
           rm -rf "$WORK"
           mkdir -p "$WORK/pkg" "$WORK/tools"
@@ -1924,13 +1924,13 @@ jobs:
           printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/wycheproof"] }\n' > "$WORK/workspace.bd"
           (
             cd "$WORK"
-            export BLOOD_STD_STORE=0
-            export BLOOD_OBJ_CACHE=0
-            "$blood" load --db .db .
-            "$blood" check --db .db --all-errors tools/wycheproof/
-            "$blood" lint --db .db tools/wycheproof/
-            BLOOD_RT_SCRUB=1 "$blood" test --db .db tools/wycheproof/
-            "$blood" build --db .db wycheproof.main -o wycheproof
+            export BDC_STD_STORE=0
+            export BDC_OBJ_CACHE=0
+            "$bloody" load --db .db .
+            "$bloody" check --db .db --all-errors tools/wycheproof/
+            "$bloody" lint --db .db tools/wycheproof/
+            BDC_RT_SCRUB=1 "$bloody" test --db .db tools/wycheproof/
+            "$bloody" build --db .db wycheproof.main -o wycheproof
           )
           "$WORK/wycheproof" --vectors-dir "$RUNNER_TEMP/wycheproof-vectors/testvectors_v1"
 
@@ -1949,7 +1949,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-linux-x86_64-release
+          name: bdc-linux-x86_64-release
           path: ${{ runner.temp }}/linux-release
       - name: Verify shipping compiler digest and unpack
         env:
@@ -1963,7 +1963,7 @@ jobs:
           is_sha256 "$MANIFEST_DIGEST" || die "Invalid manifest digest."
           is_sha256 "$ARCHIVE_SHA256" || die "Invalid archive digest."
           dir="$RUNNER_TEMP/linux-release"
-          archive="blood-${VERSION}-linux-x86_64.tar.gz"
+          archive="bdc-${VERSION}-linux-x86_64.tar.gz"
           expected_list=$(printf '%s\n%s\n' "SHA256SUMS.txt" "$archive" | LC_ALL=C sort)
           actual_list=$(cd "$dir" && find . -mindepth 1 | sed 's|^\./||' | LC_ALL=C sort)
           [ "$actual_list" = "$expected_list" ] || die "Unexpected files in linux release artifact."
@@ -1981,8 +1981,8 @@ jobs:
           if [ -d "$unpack/std-store" ] && [ ! -L "$unpack/std-store" ]; then
             chmod -R u+rwX "$unpack/std-store"
           fi
-          [ -f "$unpack/blood" ] && [ ! -L "$unpack/blood" ] || die "Archive did not unpack a regular blood binary."
-          chmod +x "$unpack/blood"
+          [ -f "$unpack/bloody" ] && [ ! -L "$unpack/bloody" ] || die "Archive did not unpack a regular bloody binary."
+          chmod +x "$unpack/bloody"
       - name: Provision clang and lld
         run: |
           set -eu
@@ -2018,7 +2018,7 @@ jobs:
       - name: Check, lint, test, build, and run x509-limbo suite
         run: |
           set -eu
-          blood="$RUNNER_TEMP/shipping-blood/blood"
+          bloody="$RUNNER_TEMP/shipping-blood/bloody"
           WORK="$RUNNER_TEMP/tls-limbo-ws"
           rm -rf "$WORK"
           mkdir -p "$WORK/pkg" "$WORK/tools"
@@ -2029,20 +2029,20 @@ jobs:
           printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-limbo"] }\n' > "$WORK/workspace.bd"
           (
             cd "$WORK"
-            export BLOOD_STD_STORE=0
-            export BLOOD_OBJ_CACHE=0
-            "$blood" load --db .db .
-            "$blood" check --db .db --all-errors tools/tls-limbo/
-            "$blood" lint --db .db tools/tls-limbo/
-            BLOOD_RT_SCRUB=1 "$blood" test --db .db tools/tls-limbo/
-            "$blood" build --db .db tls_limbo.main -o tls-limbo
+            export BDC_STD_STORE=0
+            export BDC_OBJ_CACHE=0
+            "$bloody" load --db .db .
+            "$bloody" check --db .db --all-errors tools/tls-limbo/
+            "$bloody" lint --db .db tools/tls-limbo/
+            BDC_RT_SCRUB=1 "$bloody" test --db .db tools/tls-limbo/
+            "$bloody" build --db .db tls_limbo.main -o tls-limbo
           )
           tools/tls-limbo/run.sh \
             --limbo "$RUNNER_TEMP/limbo-${LIMBO_REV}.json" \
             --bin "$WORK/tls-limbo"
 
   # Experimental Windows x86_64 archive, built and verified in this same run via windows.yml
-  # cold-bootstrap (zero shared caches; uploads blood-windows-x86_64-release and reports digests).
+  # cold-bootstrap (zero shared caches; uploads bdc-windows-x86_64-release and reports digests).
   windows:
     name: Windows x86_64 compiler archive (experimental)
     needs: [plan]
@@ -2094,25 +2094,25 @@ jobs:
           sparse-checkout: .github/release
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-linux-x86_64-release
+          name: bdc-linux-x86_64-release
           path: ${{ runner.temp }}/linux
       - if: needs.plan.outputs.include_linux_arm64 == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-linux-arm64-release
+          name: bdc-linux-arm64-release
           path: ${{ runner.temp }}/linux-arm64
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-macos-arm64-release
+          name: bdc-macos-arm64-release
           path: ${{ runner.temp }}/macos
       - if: needs.plan.outputs.include_windows == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-windows-x86_64-release
+          name: bdc-windows-x86_64-release
           path: ${{ runner.temp }}/windows
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-release-notes
+          name: bdc-release-notes
           path: ${{ runner.temp }}/meta
       - id: verify
         name: Verify handoff digests and join checksums
@@ -2162,7 +2162,7 @@ jobs:
       - name: Upload the release assets
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: blood-compiler-release
+          name: bdc-compiler-release
           path: ${{ runner.temp }}/release/
           compression-level: 0
           if-no-files-found: error
@@ -2190,7 +2190,7 @@ jobs:
         (needs.plan.outputs.binsec_run == 'true' && needs.crypto-binsec.outputs.mode == 'executed') ||
         (
           github.repository_owner == 'anomalyco' &&
-          github.repository != 'anomalyco/blood' &&
+          github.repository != 'awfixer/bloody' &&
           github.event.repository.private == true &&
           inputs.open_seed_pr &&
           needs.plan.outputs.open_seed_pr == 'true' &&
@@ -2228,7 +2228,7 @@ jobs:
           sparse-checkout: .github/release
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-compiler-release
+          name: bdc-compiler-release
           path: ${{ runner.temp }}/in
       - id: publish
         name: Verify artifact handoff and publish release
@@ -2307,7 +2307,7 @@ jobs:
       always() &&
       !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
-      github.repository == 'anomalyco/blood' &&
+      github.repository == 'awfixer/bloody' &&
       toJSON(github.event.repository.private) == 'false' &&
       (
         (inputs.mirror_tag != '' && !inputs.publish && needs.plan.result == 'skipped') ||
@@ -2341,8 +2341,8 @@ jobs:
               ;;
           esac
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
-          if [ "$REPO" != "anomalyco/blood" ]; then
-            echo "::error::release-head requires exact repository anomalyco/blood (got '$REPO')." >&2
+          if [ "$REPO" != "awfixer/bloody" ]; then
+            echo "::error::release-head requires exact repository awfixer/bloody (got '$REPO')." >&2
             exit 1
           fi
           if [ "$IS_PRIVATE" != "false" ]; then
@@ -2358,7 +2358,7 @@ jobs:
       !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
       (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production' || startsWith(github.ref, 'refs/tags/v')) &&
-      github.repository == 'anomalyco/blood' &&
+      github.repository == 'awfixer/bloody' &&
       toJSON(github.event.repository.private) == 'false' &&
       needs.release-head-check.result == 'success' &&
       (
@@ -2425,15 +2425,15 @@ jobs:
               valid_ref=true
               ;;
           esac
-          if [ "$INPUT_PUBLISH" = true ] && [ "$REPO" = "anomalyco/blood" ] && [ "$IS_PRIVATE" = false ] && [ "$valid_ref" = true ]; then
+          if [ "$INPUT_PUBLISH" = true ] && [ "$REPO" = "awfixer/bloody" ] && [ "$IS_PRIVATE" = false ] && [ "$valid_ref" = true ]; then
             if [ "$RELEASE_HEAD_RESULT" != success ]; then
-              echo "::error::publish=true on refs/heads/dev, refs/heads/production, or refs/tags/v* of public anomalyco/blood ended with release-head result '$RELEASE_HEAD_RESULT'." >&2
+              echo "::error::publish=true on refs/heads/dev, refs/heads/production, or refs/tags/v* of public awfixer/bloody ended with release-head result '$RELEASE_HEAD_RESULT'." >&2
               exit 1
             fi
           fi
           if [ -n "$MIRROR_TAG" ]; then
-            if [ "$REPO" != "anomalyco/blood" ] || [ "$IS_PRIVATE" != false ] || [ "$valid_ref" != true ]; then
-              echo "::error::mirror_tag is only allowed on refs/heads/dev, refs/heads/production, or refs/tags/v* of public anomalyco/blood." >&2
+            if [ "$REPO" != "awfixer/bloody" ] || [ "$IS_PRIVATE" != false ] || [ "$valid_ref" != true ]; then
+              echo "::error::mirror_tag is only allowed on refs/heads/dev, refs/heads/production, or refs/tags/v* of public awfixer/bloody." >&2
               exit 1
             fi
             if [ "$RELEASE_HEAD_RESULT" != success ]; then

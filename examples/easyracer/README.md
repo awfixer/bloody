@@ -28,7 +28,7 @@ Scenario 10 reads process CPU ticks from `/proc/self/stat` (Linux) to stay zero-
 
 ## Build and verify
 
-From a checkout with `blood` on `PATH` (outside the root `workspace.bd`):
+From a checkout with `bloody` on `PATH` (outside the root `workspace.bd`):
 
 ```sh
 examples/easyracer/build.sh /tmp/easyracer

@@ -1,25 +1,25 @@
 // Linux-specific C interface on top of the shared WindowHost ABI (../ui_host_abi.h):
-// optional Wayland/X11/wgpu/HarfBuzz/AT-SPI header probes, ELF .deplibs, blood_linux_* smoke
+// optional Wayland/X11/wgpu/HarfBuzz/AT-SPI header probes, ELF .deplibs, bloody_linux_* smoke
 // entry points, and internal text/GPU/a11y renderer interfaces.
 #pragma once
 #if !defined(__clang__) && defined(__GNUC__)
 #include <stdint.h>
-#define blood_f32x4_defined
-typedef float blood_f32x4 __attribute__((vector_size(16)));
-#define blood_f32x2_defined
-typedef float blood_f32x2 __attribute__((vector_size(8)));
-#define blood_u32x4_defined
-typedef uint32_t blood_u32x4 __attribute__((vector_size(16)));
+#define bloody_f32x4_defined
+typedef float bloody_f32x4 __attribute__((vector_size(16)));
+#define bloody_f32x2_defined
+typedef float bloody_f32x2 __attribute__((vector_size(8)));
+#define bloody_u32x4_defined
+typedef uint32_t bloody_u32x4 __attribute__((vector_size(16)));
 #ifdef __FLT16_MANT_DIG__
-#define blood_f16x4_defined
-typedef _Float16 blood_f16x4 __attribute__((vector_size(8)));
-#define blood_f16x2_defined
-typedef _Float16 blood_f16x2 __attribute__((vector_size(4)));
+#define bloody_f16x4_defined
+typedef _Float16 bloody_f16x4 __attribute__((vector_size(8)));
+#define bloody_f16x2_defined
+typedef _Float16 bloody_f16x2 __attribute__((vector_size(4)));
 #else
-#define blood_f16x4_defined
-typedef uint16_t blood_f16x4 __attribute__((vector_size(8)));
-#define blood_f16x2_defined
-typedef uint16_t blood_f16x2 __attribute__((vector_size(4)));
+#define bloody_f16x4_defined
+typedef uint16_t bloody_f16x4 __attribute__((vector_size(8)));
+#define bloody_f16x2_defined
+typedef uint16_t bloody_f16x2 __attribute__((vector_size(4)));
 #endif
 #endif
 #include "../ui_host_abi.h"
@@ -83,12 +83,12 @@ extern "C" {
 
 // Native Linux C entry points (also called by smoke_linux.c). HostEvent uses the shared wire
 // format (UI_KEY_* and UI_MOD_* in ../ui_host_abi.h) across macOS, Linux, and Windows.
-uint64_t blood_linux_open(uint64_t w, uint64_t h, const uint8_t *title, uint64_t title_len);
-uint64_t blood_linux_open_kind(uint64_t w, uint64_t h, const uint8_t *title, uint64_t title_len, uint64_t kind);
-uint64_t blood_linux_set_visible(uint64_t host, uint64_t visible);
-uint64_t blood_linux_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b);
-uint64_t blood_linux_poll(uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, uint64_t ev_cap);
-uint64_t blood_linux_present(
+uint64_t bloody_linux_open(uint64_t w, uint64_t h, const uint8_t *title, uint64_t title_len);
+uint64_t bloody_linux_open_kind(uint64_t w, uint64_t h, const uint8_t *title, uint64_t title_len, uint64_t kind);
+uint64_t bloody_linux_set_visible(uint64_t host, uint64_t visible);
+uint64_t bloody_linux_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b);
+uint64_t bloody_linux_poll(uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, uint64_t ev_cap);
+uint64_t bloody_linux_present(
     uint64_t host,
     const QuadInst *quads, uint64_t quad_count,
     const TextRun *runs, uint64_t run_count,
@@ -99,15 +99,15 @@ uint64_t blood_linux_present(
     uint64_t flags,
     uint64_t sidebar_w_milli
 );
-uint64_t blood_linux_close(uint64_t host);
-uint64_t blood_linux_toggle_fullscreen(uint64_t host);
-uint64_t blood_linux_font(uint64_t host, uint64_t face, const uint8_t *spec, uint64_t spec_len, uint64_t weight);
-uint64_t blood_linux_image(uint64_t host, uint64_t image, const uint8_t *rgba, uint64_t rgba_len, uint64_t w, uint64_t h);
-uint64_t blood_linux_image_release(uint64_t host, uint64_t image);
-uint64_t blood_linux_screenshot(uint64_t host, const uint8_t *path, uint64_t path_len);
-uint64_t blood_linux_read_pixels(uint64_t host, uint8_t *dst, uint64_t dst_cap);
-uint64_t blood_linux_display_at_pointer(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap);
-uint64_t blood_linux_window_display(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap);
+uint64_t bloody_linux_close(uint64_t host);
+uint64_t bloody_linux_toggle_fullscreen(uint64_t host);
+uint64_t bloody_linux_font(uint64_t host, uint64_t face, const uint8_t *spec, uint64_t spec_len, uint64_t weight);
+uint64_t bloody_linux_image(uint64_t host, uint64_t image, const uint8_t *rgba, uint64_t rgba_len, uint64_t w, uint64_t h);
+uint64_t bloody_linux_image_release(uint64_t host, uint64_t image);
+uint64_t bloody_linux_screenshot(uint64_t host, const uint8_t *path, uint64_t path_len);
+uint64_t bloody_linux_read_pixels(uint64_t host, uint8_t *dst, uint64_t dst_cap);
+uint64_t bloody_linux_display_at_pointer(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap);
+uint64_t bloody_linux_window_display(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap);
 
 // TextRun.face slots 0..3 are the system sans at regular, medium, semibold and bold, 4 the system
 // monospace, 5 light sans, 6 tabular-digits mono; from UI_FACE_USER on an app registers its own.
@@ -201,7 +201,7 @@ typedef struct UiGpu UiGpu;
 typedef void (*UiLinuxPostPass)(void *ctx, void *device, void *encoder, void *target,
                                 uint32_t width, uint32_t height);
 bool ui_gpu_post_next(UiGpu *g, UiLinuxPostPass fn, void *ctx);
-uint64_t blood_linux_post_next(uint64_t host, UiLinuxPostPass fn, void *ctx);
+uint64_t bloody_linux_post_next(uint64_t host, UiLinuxPostPass fn, void *ctx);
 
 UiGpu   *ui_gpu_create(const UiSurface *surf, uint32_t width_pt, uint32_t height_pt, float scale);
 // The most pixels a side this GPU makes an image or a window; UI_MAX_IMAGE_DIM before there is one.

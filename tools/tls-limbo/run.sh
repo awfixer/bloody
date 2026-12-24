@@ -10,7 +10,7 @@ LIMBO_URL="https://raw.githubusercontent.com/C2SP/x509-limbo/${LIMBO_REV}/limbo.
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(CDPATH='' cd -- "${SCRIPT_DIR}/../.." && pwd)
 
-BLOOD_BIN="${BLOOD:-bdc}"
+BDC_BIN="${BLOOD:-bdc}"
 RUNNER_BIN=""
 LIMBO_FILE=""
 CACHE_DIR=""
@@ -49,7 +49,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --blood)
             [ "$#" -ge 2 ] || { echo "tls-limbo: missing value for --blood" >&2; exit 2; }
-            BLOOD_BIN="$2"
+            BDC_BIN="$2"
             shift 2
             ;;
         --bin)
@@ -183,10 +183,10 @@ if [ -z "$RUNNER_BIN" ]; then
     printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-limbo"] }\n' > "${WORK}/workspace.bd"
     (
         CDPATH='' cd -- "$WORK"
-        export BLOOD_STD_STORE=0
-        export BLOOD_OBJ_CACHE="${BLOOD_OBJ_CACHE:-0}"
-        "$BLOOD_BIN" load --db .db .
-        "$BLOOD_BIN" build --db .db tls_limbo.main -o tls-limbo
+        export BDC_STD_STORE=0
+        export BDC_OBJ_CACHE="${BDC_OBJ_CACHE:-0}"
+        "$BDC_BIN" load --db .db .
+        "$BDC_BIN" build --db .db tls_limbo.main -o tls-limbo
     )
     RUNNER_BIN="${WORK}/tls-limbo"
 fi

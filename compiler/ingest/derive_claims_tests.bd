@@ -1,8 +1,8 @@
-namespace blood.ingest;
+namespace bloody.ingest;
 
 test "derive claims: the owner slot and lexical namespace survive a qualified declaration" {
     let unit = SourceUnit { path: "src/data.bd", batch: "app", text: "namespace app;\nfn f() {}\n@derive(a.Pack) struct inner.Data { id: u64 }" }
-    let s = blood.resolve.parse_for_unit(unit.path, unit.batch, unit.text)?
+    let s = bloody.resolve.parse_for_unit(unit.path, unit.batch, unit.text)?
     let (claims, faults) = surface_derive_claims(s, unit.path)
     assert faults.len() == 0
     assert claims.len() == 1
@@ -21,7 +21,7 @@ test "derive claims: the owner slot and lexical namespace survive a qualified de
 // ------------------------------------------------------------- test support
 
 /// M1's text witness must be byte-identical to the source M2 seals.
-priv fn fb_claim_text(text: str, it: blood.SurfaceItem, c: DeriveClaim) -> (str, str) {
+priv fn fb_claim_text(text: str, it: bloody.SurfaceItem, c: DeriveClaim) -> (str, str) {
     let (stub_src, sp) = fb_format_claim(text, it, c)
     let prefix = if sp.prefix_len == 0 { "" } else { stub_src[0..sp.prefix_len].clone() }
     (prefix, stub_src)
@@ -47,8 +47,8 @@ priv fn dq_parent_lins(unit: SourceUnit, base: u64) -> Vec<Lineage> {
     let out: Vec<Lineage> = Vec.filled(s.items.len() + claims.len(), zero_lineage())
     for k in 0..s.items.len() {
         let it = s.items[k]
-        let derivable = it.kind is blood.SurfaceItemKind.Fn || it.kind is blood.SurfaceItemKind.Struct
-            || it.kind is blood.SurfaceItemKind.Enum || it.kind is blood.SurfaceItemKind.Service
+        let derivable = it.kind is bloody.SurfaceItemKind.Fn || it.kind is bloody.SurfaceItemKind.Struct
+            || it.kind is bloody.SurfaceItemKind.Enum || it.kind is bloody.SurfaceItemKind.Service
         if derivable && it.name != "" { out[k] = dq_lin(base + k, 1u64) }
     }
     out
@@ -68,19 +68,19 @@ impl NameLookup for DqFake {
         NameLookup.hit_public(n, full)
     }
     fn fast_miss(n: Self) -> bool { let _ = n; false }
-    fn lookup_priv_pkg(n: Self, file: str, pkg: blood.PackageId, ns: str, short: str, trust: Option<blood.PackageTrust>) -> ProbeHit {
+    fn lookup_priv_pkg(n: Self, file: str, pkg: bloody.PackageId, ns: str, short: str, trust: Option<bloody.PackageTrust>) -> ProbeHit {
         let _ = file; let _ = pkg; let _ = trust
         let full: str = if ns == "" { short.clone() } else { "${ns}.$short" }
         match n.names.lookup(full) { Option.Some(lin) => ProbeHit.Hit { lineage: lin }, Option.None => ProbeHit.Missing }
     }
-    fn pkg_id(n: Self, file: str) -> blood.PackageId {
+    fn pkg_id(n: Self, file: str) -> bloody.PackageId {
         let _ = n; let _ = file
-        blood.PackageId.of_root("")
+        bloody.PackageId.of_root("")
     }
 }
 
 /// A real cold index for `units`, the R1 names M2 resolves against.
-priv fn dq_stage_ix(units: Vec<SourceUnit>) -> NameIndex fails { blood.drive_core.Corrupt, blood.Unsupported } {
+priv fn dq_stage_ix(units: Vec<SourceUnit>) -> NameIndex fails { bloody.drive_core.Corrupt, bloody.Unsupported } {
     let delta = IngestDelta { ops: [DeltaOp.Upsert { unit: u.clone() } for u in units] }
     let cand = stage_projected(delta, CommitRule.Always, 1)?
     cand.index
@@ -109,7 +109,7 @@ priv fn dq_traits() -> SourceUnit {
 
 test "derive claims: only a written @derive impl projects a nominal target" {
     let unit = SourceUnit { path: "src/p.bd", batch: "app", text: "namespace app;\n@derive impl a.Pack for inner.Data;" }
-    let s = blood.resolve.parse_for_unit(unit.path, unit.batch, unit.text)?
+    let s = bloody.resolve.parse_for_unit(unit.path, unit.batch, unit.text)?
     let it0 = s.items[0]
     let head = projected_claim_head(s, it0) ?? fail NotFound {}
     assert head.trait_path == "a.Pack"
@@ -121,12 +121,12 @@ test "derive claims: only a written @derive impl projects a nominal target" {
     assert projected == "inner.Data"
 
     let attached = SourceUnit { path: "src/a.bd", batch: "app", text: "namespace app;\n@derive(a.Pack) struct Data { id: u64 }" }
-    let as_ = blood.resolve.parse_for_unit(attached.path, attached.batch, attached.text)?
+    let as_ = bloody.resolve.parse_for_unit(attached.path, attached.batch, attached.text)?
     let a0 = as_.items[0]
     assert projected_claim_head(as_, a0) is .None
 
     let written = SourceUnit { path: "src/w.bd", batch: "app", text: "namespace app;\nstruct Data { id: u64 }\nimpl a.Pack for Data { }\npriv impl a.Pack for Data { }" }
-    let ws = blood.resolve.parse_for_unit(written.path, written.batch, written.text)?
+    let ws = bloody.resolve.parse_for_unit(written.path, written.batch, written.text)?
     assert ws.items.len() == 3
     let w1 = ws.items[1]
     let w2 = ws.items[2]
@@ -198,7 +198,7 @@ test "derive claims: a missing trait mints nothing and an ordinary impl yields n
 
 test "derive claims: a function claim keeps the lexical home of its attribute" {
     let unit = SourceUnit { path: "src/f.bd", batch: "app", text: "namespace app;\n@derive(Pack) fn helper() -> u64 { 1 }" }
-    let s = blood.resolve.parse_for_unit(unit.path, unit.batch, unit.text)?
+    let s = bloody.resolve.parse_for_unit(unit.path, unit.batch, unit.text)?
     let (claims, faults) = surface_derive_claims(s, unit.path)
     assert faults.len() == 0 && claims.len() == 1
     let c = claims[0]
@@ -290,7 +290,7 @@ priv fn dc_fmt_faults(faults: Vec<LocatedFault>) -> str {
 }
 
 test "derive_site marker codec round-trips companions, primary maps, and rejects malformed inputs" {
-    for kind in [blood.OutKind.Struct, blood.OutKind.Enum, blood.OutKind.Fn, blood.OutKind.Impl, blood.OutKind.Layer, blood.OutKind.Const] {
+    for kind in [bloody.OutKind.Struct, bloody.OutKind.Enum, bloody.OutKind.Fn, bloody.OutKind.Impl, bloody.OutKind.Layer, bloody.OutKind.Const] {
         let site = encode_companion_derive_site(kind, 3u64, 1u64)
         assert derive_site_is_companion(site)
         assert parse_companion_derive_site(site) == .Some(CompanionStub { kind, index: 3u64, stub_slot: 1u64 })
@@ -453,11 +453,11 @@ priv struct A { x: u64 }
 @derive(P2, std.Eq)
 priv struct AB { y: u64 }
 "
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false },
-        blood.PkgMeta { id: blood.PackageId.of_root("traits"), root: "traits", entry: "", trust: .User, allow_ffi: false },
-        blood.PkgMeta { id: blood.PackageId.of_root("a"), root: "a", entry: "", trust: .User, allow_ffi: false },
-        blood.PkgMeta { id: blood.PackageId.of_root("b"), root: "b", entry: "", trust: .User, allow_ffi: false },
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("traits"), root: "traits", entry: "", trust: .User, allow_ffi: false },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("a"), root: "a", entry: "", trust: .User, allow_ffi: false },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("b"), root: "b", entry: "", trust: .User, allow_ffi: false },
     ]
     let c_priv = stage_projected(
         IngestDelta {
@@ -519,8 +519,8 @@ pub struct Todo { id: u64 }
         let _ = stage_mounted(IngestDelta { ops: [DeltaOp.Upsert { unit: u_p2.clone() }] }, CommitRule.WhenClean, 1u64, base.index.clone())?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert blocked
 
@@ -544,8 +544,8 @@ pub struct Todo { id: u64 }
         let _ = stage_mounted(IngestDelta { ops: [DeltaOp.Upsert { unit: u_p_del.clone() }] }, CommitRule.WhenClean, 1u64, base.index.clone())?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert del_blocked
     let del_ok = stage_mounted(
@@ -558,11 +558,11 @@ pub struct Todo { id: u64 }
 }
 // -------------------------------------------------- direct derive stub surface
 
-priv fn dc_assert_span_eq(a: blood.TextSpan, b: blood.TextSpan) {
+priv fn dc_assert_span_eq(a: bloody.TextSpan, b: bloody.TextSpan) {
     assert a.lo == b.lo && a.hi == b.hi
 }
 
-priv fn dc_assert_stub_surface_eq(got: blood.Surface, want: blood.Surface) {
+priv fn dc_assert_stub_surface_eq(got: bloody.Surface, want: bloody.Surface) {
     assert got.ns == want.ns
     assert got.docs.len() == want.docs.len() && got.docs.len() == 0u64
     assert got.scopes.len() == want.scopes.len() && got.scopes.len() == 0u64
@@ -572,8 +572,8 @@ priv fn dc_assert_stub_surface_eq(got: blood.Surface, want: blood.Surface) {
     assert got.types.len() == want.types.len()
     for i in 0..want.types.len() {
         dc_assert_span_eq(got.types[i].span, want.types[i].span)
-        let blood.SurfaceTypeKind.Path { name: gn, args: ga } = got.types[i].kind else { assert false; return }
-        let blood.SurfaceTypeKind.Path { name: wn, args: wa } = want.types[i].kind else { assert false; return }
+        let bloody.SurfaceTypeKind.Path { name: gn, args: ga } = got.types[i].kind else { assert false; return }
+        let bloody.SurfaceTypeKind.Path { name: wn, args: wa } = want.types[i].kind else { assert false; return }
         assert gn == wn && ga.len() == wa.len()
         for j in 0..wa.len() { assert ga[j].index() == wa[j].index() }
     }
@@ -582,15 +582,15 @@ priv fn dc_assert_stub_surface_eq(got: blood.Surface, want: blood.Surface) {
     let wi = want.items[0]
     assert gi.name == wi.name && gi.ns == wi.ns && gi.head == wi.head
     assert gi.private_item == wi.private_item && gi.local_companion == wi.local_companion
-    assert gi.ownership is blood.DeclOwnership.Affine && wi.ownership is blood.DeclOwnership.Affine
+    assert gi.ownership is bloody.DeclOwnership.Affine && wi.ownership is bloody.DeclOwnership.Affine
     assert gi.generics.len() == 0u64 && wi.generics.len() == 0u64
     dc_assert_span_eq(gi.span, wi.span)
     dc_assert_span_eq(gi.name_span, wi.name_span)
     assert gi.attrs.len() == 1u64 && wi.attrs.len() == 1u64
     assert gi.attrs[0].path == wi.attrs[0].path && gi.attrs[0].args.len() == wi.attrs[0].args.len()
     dc_assert_span_eq(gi.attrs[0].span, wi.attrs[0].span)
-    let blood.SurfaceItemKind.DerivedImpl { generics: gg, trait_ty: gt, for_ty: gf } = gi.kind else { assert false; return }
-    let blood.SurfaceItemKind.DerivedImpl { generics: wg, trait_ty: wt, for_ty: wf } = wi.kind else { assert false; return }
+    let bloody.SurfaceItemKind.DerivedImpl { generics: gg, trait_ty: gt, for_ty: gf } = gi.kind else { assert false; return }
+    let bloody.SurfaceItemKind.DerivedImpl { generics: wg, trait_ty: wt, for_ty: wf } = wi.kind else { assert false; return }
     assert gt.index() == wt.index() && gf.index() == wf.index() && gg.len() == wg.len()
     for i in 0..wg.len() {
         assert gg[i].name == wg[i].name && gg[i].bounds.len() == 0u64 && wg[i].bounds.len() == 0u64
@@ -599,83 +599,83 @@ priv fn dc_assert_stub_surface_eq(got: blood.Surface, want: blood.Surface) {
     }
 }
 
-priv fn dc_check_direct_stub(unit: SourceUnit, it: blood.SurfaceItem, c: DeriveClaim) fails { blood.Rejected } {
+priv fn dc_check_direct_stub(unit: SourceUnit, it: bloody.SurfaceItem, c: DeriveClaim) fails { bloody.Rejected } {
     let (prefix, text) = fb_claim_text(unit.text, it, c)
     let ClaimStub { prefix_len, stub_src, surface } = fb_claim_stub(unit, it, c)
     assert prefix_len == prefix.len && stub_src == text
     let .Some(got) = move surface else { assert false; return }
-    let want = blood.resolve.parse_for_unit(unit.path, unit.batch, stub_src)?
+    let want = bloody.resolve.parse_for_unit(unit.path, unit.batch, stub_src)?
     dc_assert_stub_surface_eq(got, want)
 }
 
 test "derive claims: direct stub Surface matches parse_for_unit across namespaces, keywords and generics" {
     let u_plain = SourceUnit { path: "src/p.bd", batch: "app", text: "@derive(Eq) struct Row { v: u64 }" }
-    let s_plain = blood.resolve.parse_for_unit(u_plain.path, u_plain.batch, u_plain.text)?
+    let s_plain = bloody.resolve.parse_for_unit(u_plain.path, u_plain.batch, u_plain.text)?
     let (cp, _) = surface_derive_claims(s_plain, u_plain.path)
     dc_check_direct_stub(u_plain, s_plain.items[0], cp[0])?
 
     let u_std_batch = SourceUnit { path: "a.bd", batch: "std", text: "@derive(Eq) struct Row { v: u64 }" }
-    let s_std_batch = blood.resolve.parse_for_unit(u_std_batch.path, u_std_batch.batch, u_std_batch.text)?
+    let s_std_batch = bloody.resolve.parse_for_unit(u_std_batch.path, u_std_batch.batch, u_std_batch.text)?
     let (csb, _) = surface_derive_claims(s_std_batch, u_std_batch.path)
     dc_check_direct_stub(u_std_batch, s_std_batch.items[0], csb[0])?
 
     let u_std_path = SourceUnit { path: "std/x.bd", batch: "edit", text: "@derive(Eq) struct Row { v: u64 }" }
-    let s_std_path = blood.resolve.parse_for_unit(u_std_path.path, u_std_path.batch, u_std_path.text)?
+    let s_std_path = bloody.resolve.parse_for_unit(u_std_path.path, u_std_path.batch, u_std_path.text)?
     let (csp, _) = surface_derive_claims(s_std_path, u_std_path.path)
     dc_check_direct_stub(u_std_path, s_std_path.items[0], csp[0])?
 
     let u_no_lex_std = SourceUnit { path: "std/x.bd", batch: "std", text: "" }
-    let syn_it = blood.SurfaceItem {
+    let syn_it = bloody.SurfaceItem {
         name: "r_owner",
-        span: blood.TextSpan { lo: 0u32, hi: 0u32 },
-        kind: blood.SurfaceItemKind.Struct { fields: [] },
+        span: bloody.TextSpan { lo: 0u32, hi: 0u32 },
+        kind: bloody.SurfaceItemKind.Struct { fields: [] },
     }
     dc_check_direct_stub(u_no_lex_std, syn_it, DeriveClaim { item: 0u32, path: "fn.Self.dyn.view.u64._", ns: "", lex: "", full: "x" })?
     dc_check_direct_stub(u_plain, syn_it, DeriveClaim { item: 0u32, path: "a.b.Pack", ns: "m.n", lex: "m.n", full: "m.n.Pack_for_r_owner" })?
 
     let u_gen = SourceUnit { path: "src/g.bd", batch: "app", text: "namespace app.sub;\n@derive(std.Eq) struct Pair<T, U> { a: T, b: U }" }
-    let s_gen = blood.resolve.parse_for_unit(u_gen.path, u_gen.batch, u_gen.text)?
+    let s_gen = bloody.resolve.parse_for_unit(u_gen.path, u_gen.batch, u_gen.text)?
     let (cg, _) = surface_derive_claims(s_gen, u_gen.path)
     dc_check_direct_stub(u_gen, s_gen.items[0], cg[0])?
 
     // Synthetic generic with empty span uses g.name identically to fb_claim_text.
-    let syn_gen = blood.SurfaceItem {
+    let syn_gen = bloody.SurfaceItem {
         name: "Box",
-        span: blood.TextSpan { lo: 0u32, hi: 0u32 },
-        generics: [blood.SurfaceGeneric { name: "K", bounds: [], span: blood.TextSpan { lo: 0u32, hi: 0u32 } }],
-        kind: blood.SurfaceItemKind.Struct { fields: [] },
+        span: bloody.TextSpan { lo: 0u32, hi: 0u32 },
+        generics: [bloody.SurfaceGeneric { name: "K", bounds: [], span: bloody.TextSpan { lo: 0u32, hi: 0u32 } }],
+        kind: bloody.SurfaceItemKind.Struct { fields: [] },
     }
     dc_check_direct_stub(u_plain, syn_gen, DeriveClaim { item: 0u32, path: "Eq", ns: "app", lex: "app", full: "app.Eq_for_Box" })?
 
     // Bounded, relaxed, reserved-word, duplicate generics, and non-ident paths fall back to parse_for_unit.
     let u_bnd = SourceUnit { path: "src/b.bd", batch: "app", text: "namespace app;\n@derive(Eq) struct Page<T: Eq> { v: T }" }
-    let s_bnd = blood.resolve.parse_for_unit(u_bnd.path, u_bnd.batch, u_bnd.text)?
+    let s_bnd = bloody.resolve.parse_for_unit(u_bnd.path, u_bnd.batch, u_bnd.text)?
     let (cb, _) = surface_derive_claims(s_bnd, u_bnd.path)
     assert fb_claim_stub(u_bnd, s_bnd.items[0], cb[0]).surface is .None
 
     let u_rel = SourceUnit { path: "src/r.bd", batch: "app", text: "namespace app;\n@derive(Eq) struct Lin<T: ?Discard> { v: T }" }
-    let s_rel = blood.resolve.parse_for_unit(u_rel.path, u_rel.batch, u_rel.text)?
+    let s_rel = bloody.resolve.parse_for_unit(u_rel.path, u_rel.batch, u_rel.text)?
     let (cr, _) = surface_derive_claims(s_rel, u_rel.path)
     assert fb_claim_stub(u_rel, s_rel.items[0], cr[0]).surface is .None
 
     let ok_claim = DeriveClaim { item: 0u32, path: "Eq", ns: "app", lex: "app", full: "app.Eq_for_X" }
     for bad_gen in ["view", "dyn", "buf", "String", "_", "fn", "Self"] {
-        let bad_it = blood.SurfaceItem {
+        let bad_it = bloody.SurfaceItem {
             name: "X",
-            span: blood.TextSpan { lo: 0u32, hi: 0u32 },
-            generics: [blood.SurfaceGeneric { name: bad_gen.clone(), bounds: [], span: blood.TextSpan { lo: 0u32, hi: 0u32 } }],
-            kind: blood.SurfaceItemKind.Struct { fields: [] },
+            span: bloody.TextSpan { lo: 0u32, hi: 0u32 },
+            generics: [bloody.SurfaceGeneric { name: bad_gen.clone(), bounds: [], span: bloody.TextSpan { lo: 0u32, hi: 0u32 } }],
+            kind: bloody.SurfaceItemKind.Struct { fields: [] },
         }
         assert fb_claim_stub(u_plain, bad_it, ok_claim).surface is .None
     }
-    let dup_it = blood.SurfaceItem {
+    let dup_it = bloody.SurfaceItem {
         name: "X",
-        span: blood.TextSpan { lo: 0u32, hi: 0u32 },
+        span: bloody.TextSpan { lo: 0u32, hi: 0u32 },
         generics: [
-            blood.SurfaceGeneric { name: "T", bounds: [], span: blood.TextSpan { lo: 0u32, hi: 0u32 } },
-            blood.SurfaceGeneric { name: "T", bounds: [], span: blood.TextSpan { lo: 0u32, hi: 0u32 } },
+            bloody.SurfaceGeneric { name: "T", bounds: [], span: bloody.TextSpan { lo: 0u32, hi: 0u32 } },
+            bloody.SurfaceGeneric { name: "T", bounds: [], span: bloody.TextSpan { lo: 0u32, hi: 0u32 } },
         ],
-        kind: blood.SurfaceItemKind.Struct { fields: [] },
+        kind: bloody.SurfaceItemKind.Struct { fields: [] },
     }
     assert fb_claim_stub(u_plain, dup_it, ok_claim).surface is .None
     for bad_path in ["", "a..b", ".a", "a.", "1abc", "a.0"] {
@@ -690,20 +690,20 @@ test "derive claims: direct stub Surface matches parse_for_unit across namespace
 test "parse: take_token moves heap-backed token text while keeping slot metadata intact" {
     let long_lit = "\"abcdefghijklmnopqrstuvwxyz0123456789\""
     let src = "${long_lit} \"hi\""
-    let c = blood.ParseCursor { tokens: blood.parse_lex(src)?, pos: 0u64 }
-    let t0 = blood.take_token(mut c)
-    assert t0.text == long_lit && t0.kind is blood.Tok.Quoted && t0.span.lo == 0u32 && t0.span.hi == long_lit.len.to_u32()
-    assert c.pos == 1u64 && c.tokens[0].text == "" && c.tokens[0].kind is blood.Tok.Quoted && c.tokens[0].span.hi == long_lit.len.to_u32()
-    let t1 = blood.take_token(mut c)
-    assert t1.text == "\"hi\"" && t1.kind is blood.Tok.Quoted && c.pos == 2u64
+    let c = bloody.ParseCursor { tokens: bloody.parse_lex(src)?, pos: 0u64 }
+    let t0 = bloody.take_token(mut c)
+    assert t0.text == long_lit && t0.kind is bloody.Tok.Quoted && t0.span.lo == 0u32 && t0.span.hi == long_lit.len.to_u32()
+    assert c.pos == 1u64 && c.tokens[0].text == "" && c.tokens[0].kind is bloody.Tok.Quoted && c.tokens[0].span.hi == long_lit.len.to_u32()
+    let t1 = bloody.take_token(mut c)
+    assert t1.text == "\"hi\"" && t1.kind is bloody.Tok.Quoted && c.pos == 2u64
     // angle_tail takes precedence over c.tokens[c.pos].
-    c.angle_tail = Option.Some(blood.AngleTail { p: blood.Punct.Gt, span: blood.TextSpan { lo: 5u32, hi: 6u32 } })
-    let tail = blood.take_token(mut c)
-    assert tail.text == ">" && tail.kind is blood.Tok.Punct { p: blood.Punct.Gt } && c.angle_tail is .None && c.pos == 2u64
+    c.angle_tail = Option.Some(bloody.AngleTail { p: bloody.Punct.Gt, span: bloody.TextSpan { lo: 5u32, hi: 6u32 } })
+    let tail = bloody.take_token(mut c)
+    assert tail.text == ">" && tail.kind is bloody.Tok.Punct { p: bloody.Punct.Gt } && c.angle_tail is .None && c.pos == 2u64
     // End sentinel stays intact across repeated take_token calls.
-    let e0 = blood.take_token(mut c)
-    let e1 = blood.take_token(mut c)
-    assert e0.kind is blood.Tok.End && e1.kind is blood.Tok.End && c.pos == 2u64
+    let e0 = bloody.take_token(mut c)
+    let e1 = bloody.take_token(mut c)
+    assert e0.kind is bloody.Tok.End && e1.kind is bloody.Tok.End && c.pos == 2u64
 }
 
 test "R1 expand_derives expands bundles transitively, deduplicates, forwards std.json leaves, preserves generics, and tracks incremental edits" {
@@ -780,7 +780,7 @@ test "R1 expand_derives expands bundles transitively, deduplicates, forwards std
                 let sf = slot_form_decode_view(srec.payload.view_of())?
                 let d = hydrate_slot_def(sf, binding.targets)?
                 assert match d.kind {
-                    blood.DefKind.Impl { type_params, .. } => type_params.len() == 1u64
+                    bloody.DefKind.Impl { type_params, .. } => type_params.len() == 1u64
                     _ => false
                 }
             }
@@ -830,8 +830,8 @@ test "R1 expand_derives expands bundles transitively, deduplicates, forwards std
         let _ = stage_mounted(IngestDelta { ops: [DeltaOp.Upsert { unit: u_lib2.clone() }] }, CommitRule.WhenClean, 1u64, c2.index.clone())?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert blocked
 
@@ -857,9 +857,9 @@ test "R1 expand_derives expands bundles transitively, deduplicates, forwards std
 priv fn dc_has_derive_fault_word(faults: Vec<LocatedFault>, needle: str) -> bool {
     for f in faults {
         for d in f.diags {
-            if !(d.code is blood.Code.DeriveAttr) { continue }
+            if !(d.code is bloody.Code.DeriveAttr) { continue }
             for a in d.args {
-                if a is blood.DiagArg.Word { text } && text.contains(needle) { return true }
+                if a is bloody.DiagArg.Word { text } && text.contains(needle) { return true }
             }
         }
     }
@@ -1164,8 +1164,8 @@ test "R1 expand_derives blocks moving a bundle between non-std and std while std
         )?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert move_in_blocked
 
@@ -1182,8 +1182,8 @@ test "R1 expand_derives blocks moving a bundle between non-std and std while std
         )?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert move_same_blocked
 
@@ -1212,8 +1212,8 @@ test "R1 expand_derives blocks moving a bundle between non-std and std while std
         )?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert move_out_blocked
 
@@ -1230,13 +1230,13 @@ test "R1 expand_derives blocks moving a bundle between non-std and std while std
     assert c3.index.entries.get_view(BindKey.Item { scope: VisScope.Public, ns: "app", name: "LocalPack_for_U" }) is .None
 }
 
-priv fn dc_stage_unsupported(pkgs: Vec<blood.PkgMeta>, ops: Vec<DeltaOp>, base: NameIndex) -> bool {
+priv fn dc_stage_unsupported(pkgs: Vec<bloody.PkgMeta>, ops: Vec<DeltaOp>, base: NameIndex) -> bool {
     try {
         let _ = stage_mounted(IngestDelta { pkgs: pkgs.clone(), ops: ops.clone() }, CommitRule.WhenClean, 1, base.clone())?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
 }
 
@@ -1256,9 +1256,9 @@ test "R1 expand_derives classifies before and after trait_outputs against their 
     let u_pb = SourceUnit { path: "std/sub/p.bd", batch: "std", text: pack_b }
     let k_a = BindKey.Item { scope: VisScope.Public, ns: "std", name: "A_for_T" }
     let k_b = BindKey.Item { scope: VisScope.Public, ns: "std", name: "B_for_T" }
-    let split_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: blood.PackageTrust.Std, allow_ffi: false, root: "std", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("std/sub"), trust: blood.PackageTrust.User, allow_ffi: false, root: "std/sub", entry: "" },
+    let split_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: bloody.PackageTrust.Std, allow_ffi: false, root: "std", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("std/sub"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "std/sub", entry: "" },
     ]
 
     let c1 = stage_projected(
@@ -1298,7 +1298,7 @@ test "R1 expand_derives classifies before and after trait_outputs against their 
 
     // Adding an unrelated package that does not reclassify any existing `trait_outputs` still passes.
     let ext_pkgs = split_pkgs.clone()
-    ext_pkgs.push(blood.PkgMeta { id: blood.PackageId.of_root("pkg2"), trust: blood.PackageTrust.User, allow_ffi: false, root: "pkg2", entry: "" })
+    ext_pkgs.push(bloody.PkgMeta { id: bloody.PackageId.of_root("pkg2"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "pkg2", entry: "" })
     let c_ext = stage_mounted(
         IngestDelta { pkgs: ext_pkgs, ops: [DeltaOp.Upsert { unit: SourceUnit { path: "pkg2/u.bd", batch: "pkg2", text: "namespace pkg2;\npub struct U { x: u64 }\n" } }] },
         CommitRule.WhenClean,
@@ -1326,8 +1326,8 @@ test "R1 expand_derives classifies before and after trait_outputs against their 
         )?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert sub_blocked
 }
@@ -1360,12 +1360,12 @@ test "R1 expand_derives blocks partial restage when a non-trait-outputs base fil
     let pack_src = "namespace app;\n@deriver(expand_derives: [Leaf]) pub trait Pack {}\n@derive(Pack) pub struct T { x: u64 }\n"
     let u_a = SourceUnit { path: "app/sub/a.bd", batch: "app", text: leaf_src }
     let u_b = SourceUnit { path: "app/b.bd", batch: "app", text: pack_src }
-    let app_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: blood.PackageTrust.User, allow_ffi: false, root: "app", entry: "" },
+    let app_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "app", entry: "" },
     ]
-    let split_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: blood.PackageTrust.User, allow_ffi: false, root: "app", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("app/sub"), trust: blood.PackageTrust.User, allow_ffi: false, root: "app/sub", entry: "" },
+    let split_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "app", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("app/sub"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "app/sub", entry: "" },
     ]
     let k_leaf = BindKey.Item { scope: VisScope.Public, ns: "app", name: "Leaf_for_T" }
     let k_pack = BindKey.Item { scope: VisScope.Public, ns: "app", name: "Pack_for_T" }
@@ -1401,7 +1401,7 @@ test "R1 expand_derives blocks partial restage when a non-trait-outputs base fil
         1,
         c1.index,
     )?
-    assert c_full.faults.len() == 1 && c_full.faults[0].diags[0].code is blood.Code.UnboundName
+    assert c_full.faults.len() == 1 && c_full.faults[0].diags[0].code is bloody.Code.UnboundName
     assert c_full.index.entries.get_view(k_leaf) is .None && c_full.index.entries.get_view(k_pack) is .Some(_)
 }
 
@@ -1421,12 +1421,12 @@ test "R1 expand_derives blocks partial restage when a non-std bundle changes pac
     let u_pb = SourceUnit { path: "std/sub/deep/p.bd", batch: "std", text: pack_b }
     let k_a = BindKey.Item { scope: VisScope.Public, ns: "std", name: "A_for_T" }
     let k_b = BindKey.Item { scope: VisScope.Public, ns: "std", name: "B_for_T" }
-    let split_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: blood.PackageTrust.Std, allow_ffi: false, root: "std", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("std/sub"), trust: blood.PackageTrust.User, allow_ffi: false, root: "std/sub", entry: "" },
+    let split_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: bloody.PackageTrust.Std, allow_ffi: false, root: "std", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("std/sub"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "std/sub", entry: "" },
     ]
     let deep_pkgs = split_pkgs.clone()
-    deep_pkgs.push(blood.PkgMeta { id: blood.PackageId.of_root("std/sub/deep"), trust: blood.PackageTrust.User, allow_ffi: false, root: "std/sub/deep", entry: "" })
+    deep_pkgs.push(bloody.PkgMeta { id: bloody.PackageId.of_root("std/sub/deep"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "std/sub/deep", entry: "" })
 
     let c1 = stage_projected(
         IngestDelta { pkgs: split_pkgs, ops: [DeltaOp.Upsert { unit: u_s.clone() }, DeltaOp.Upsert { unit: u_pa.clone() }] },
@@ -1460,16 +1460,16 @@ test "R1 expand_derives blocks partial restage when a frozen private leaf change
     let u_a = SourceUnit { path: "lib/sub/a.bd", batch: "lib", text: leaf_src }
     let u_b = SourceUnit { path: "lib/b.bd", batch: "lib", text: pack_src }
     let u_c = SourceUnit { path: "app/c.bd", batch: "app", text: app_src }
-    let lib_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("lib"), trust: blood.PackageTrust.User, allow_ffi: false, root: "lib", entry: "" },
+    let lib_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("lib"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "lib", entry: "" },
     ]
-    let split_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("lib"), trust: blood.PackageTrust.User, allow_ffi: false, root: "lib", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("lib/sub"), trust: blood.PackageTrust.User, allow_ffi: false, root: "lib/sub", entry: "" },
+    let split_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("lib"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "lib", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("lib/sub"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "lib/sub", entry: "" },
     ]
-    let other_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("lib"), trust: blood.PackageTrust.User, allow_ffi: false, root: "lib", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("other"), trust: blood.PackageTrust.User, allow_ffi: false, root: "other", entry: "" },
+    let other_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("lib"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "lib", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("other"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "other", entry: "" },
     ]
     let k_leaf = BindKey.Item { scope: VisScope.Public, ns: "app", name: "Leaf_for_T" }
     let k_pack = BindKey.Item { scope: VisScope.Public, ns: "app", name: "Pack_for_T" }
@@ -1550,9 +1550,9 @@ test "R1 expand_derives blocks partial restage of user bundle derived by untouch
     let u_pb = SourceUnit { path: "std/sub/p.bd", batch: "std", text: pack_b }
     let k_a = BindKey.Item { scope: VisScope.Public, ns: "std", name: "A_for_T" }
     let k_b = BindKey.Item { scope: VisScope.Public, ns: "std", name: "B_for_T" }
-    let split_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: blood.PackageTrust.Std, allow_ffi: false, root: "std", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("std/sub"), trust: blood.PackageTrust.User, allow_ffi: false, root: "std/sub", entry: "" },
+    let split_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: bloody.PackageTrust.Std, allow_ffi: false, root: "std", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("std/sub"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "std/sub", entry: "" },
     ]
 
     let c1 = stage_projected(
@@ -2063,8 +2063,8 @@ test "R1 expand_derives mounted and frozen staging agree on lower-precedence and
         let _ = stage_mounted(IngestDelta { pkgs: [], ops: [DeltaOp.Upsert { unit: u_dup }] }, CommitRule.WhenClean, 1, NameIndex { frozen })?
         false
     } catch {
-        blood.drive_core.Corrupt { .. } => true
-        blood.Unsupported { .. } => false
+        bloody.drive_core.Corrupt { .. } => true
+        bloody.Unsupported { .. } => false
     }
     assert dup_corrupt
 
@@ -2280,8 +2280,8 @@ test "R1 expand_derives guards mixed frozen/live mounts and reports Corrupt befo
         let _ = stage_mounted(IngestDelta { pkgs: [], ops: [DeltaOp.Upsert { unit: u_dup }] }, CommitRule.WhenClean, 1, c_live.index)?
         false
     } catch {
-        blood.drive_core.Corrupt { .. } => true
-        blood.Unsupported { .. } => false
+        bloody.drive_core.Corrupt { .. } => true
+        bloody.Unsupported { .. } => false
     }
     assert dup_corrupt
 }
@@ -2376,10 +2376,10 @@ test "R1 expand_derives guards root public shadowing of dotted prelude paths acr
     let u_root_h_edit = SourceUnit { path: "root/h.bd", batch: "root", text: "pub fn helper() -> u64 { 2 }\npub struct Hash {}\n" }
     let u_root_h_drop = SourceUnit { path: "root/h.bd", batch: "root", text: "pub fn helper() -> u64 { 1 }\n" }
     let u_root_h_priv = SourceUnit { path: "other/ph.bd", batch: "other", text: "priv struct Hash {}\n" }
-    let std_root_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false },
-        blood.PkgMeta { id: blood.PackageId.of_root("stdroot"), root: "stdroot", entry: "", trust: .Std, allow_ffi: false },
-        blood.PkgMeta { id: blood.PackageId.of_root("root"), root: "root", entry: "", trust: .User, allow_ffi: false },
+    let std_root_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("stdroot"), root: "stdroot", entry: "", trust: .Std, allow_ffi: false },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("root"), root: "root", entry: "", trust: .User, allow_ffi: false },
     ]
     let k_app_foo = BindKey.Item { scope: VisScope.Public, ns: "app", name: "Foo_for_T" }
     let k_root_foo = BindKey.Item { scope: VisScope.Public, ns: "", name: "Foo_for_T" }
@@ -2575,7 +2575,7 @@ test "R1 expand_derives guards root public shadowing of dotted prelude paths acr
     let _ = ch_pub.insert("std.u64.Foo")
     let ch_priv: Map<str, Vec<str>> = Map.new()
     let no_vis: Map<str, Vec<str>> = Map.new()
-    let no_pkgs: Vec<blood.PkgMeta> = []
+    let no_pkgs: Vec<bloody.PkgMeta> = []
     let app_pkg = pkg_id_of_path(no_pkgs, "app/b.bd")
     let u64_site = ChangeScanSite { file: "app/b.bd", lex: "app", pkg: app_pkg, trust: .None }
     assert dc_fmt_faults(c_u64.faults) == ""
@@ -2615,8 +2615,8 @@ test "R1 expand_derives guards root public shadowing of dotted prelude paths acr
     assert dc_fmt_faults(c_lib_ok.faults) == ""
 }
 
-priv fn dc_full_span(s: str) -> blood.TextSpan {
-    blood.TextSpan { lo: 0u32, hi: s.len.to_u32() }
+priv fn dc_full_span(s: str) -> bloody.TextSpan {
+    bloody.TextSpan { lo: 0u32, hi: s.len.to_u32() }
 }
 
 test "R1 uncached trait header scanner matches parser on spaced/commented attributes and over-budget stages" {
@@ -2645,7 +2645,7 @@ test "R1 uncached trait header scanner matches parser on spaced/commented attrib
 
     let prefix = "namespace app;\npub fn skip() {}\n"
     let embedded = "${prefix}${t_space}\n"
-    assert sv3_header_is_trait(embedded, blood.TextSpan { lo: prefix.len.to_u32(), hi: (prefix.len + t_space.len).to_u32() })
+    assert sv3_header_is_trait(embedded, bloody.TextSpan { lo: prefix.len.to_u32(), hi: (prefix.len + t_space.len).to_u32() })
 
     // Over SV3_KEEP_SURF_MAX_BYTES on 1 worker (keep_surfs == false), `@ deriver(gh)` still records
     // `app.Hash`'s digest so a later unrelated edit succeeds while editing `Hash` fails closed.
@@ -2681,8 +2681,8 @@ test "R1 uncached trait header scanner matches parser on spaced/commented attrib
     assert dc_stage_unsupported([], [DeltaOp.Upsert { unit: SourceUnit { path: "app/hash.bd", batch: "app", text: body_edit } }], c2.index)
 }
 
-priv fn dc_user_pkg(root: str) -> blood.PkgMeta {
-    blood.PkgMeta { id: blood.PackageId.of_root(root), root: root.clone(), entry: "", trust: .User, allow_ffi: false }
+priv fn dc_user_pkg(root: str) -> bloody.PkgMeta {
+    bloody.PkgMeta { id: bloody.PackageId.of_root(root), root: root.clone(), entry: "", trust: .User, allow_ffi: false }
 }
 
 priv fn dc_proj_is(cand: Candidate, key: str, ns: str, label: str) -> bool {
@@ -2805,7 +2805,7 @@ test "dotted generated fn stays unfolded when owner is absent, non-type, or priv
 test "dotted generated fn does not fold to a written or synthetic owner in another package" {
     let app = dc_user_pkg("app")
     let other = dc_user_pkg("other")
-    let pkgs: Vec<blood.PkgMeta> = [app, other]
+    let pkgs: Vec<bloody.PkgMeta> = [app, other]
     let derivers = """
         namespace app;
         pub fn gen() {}
@@ -3072,8 +3072,8 @@ test "dotted generated impl keeps priv file_only parity and matches cold vs warm
 
 test "forward_derives on dotted companions matches OutKind.Impl namespace, folding, and privacy" {
     let app = dc_user_pkg("app")
-    let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }
-    let pkgs: Vec<blood.PkgMeta> = [std_pkg.clone(), app.clone()]
+    let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }
+    let pkgs: Vec<bloody.PkgMeta> = [std_pkg.clone(), app.clone()]
     let u_std = SourceUnit { path: "std/eq.bd", batch: "std", text: "namespace std;\npub trait Eq {}\n" }
     let u_der = SourceUnit {
         path: "app/soa.bd",
@@ -3216,7 +3216,7 @@ test "forward_derives on dotted companions matches OutKind.Impl namespace, foldi
 
 test "freeze_names keeps file_only private companions invisible cross-file while preserving same-file and free privates" {
     let app = dc_user_pkg("app")
-    let trust = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
+    let trust = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
     let a_unit = SourceUnit {
         path: "app/src/a.bd",
         batch: "app",
@@ -3233,8 +3233,8 @@ test "freeze_names keeps file_only private companions invisible cross-file while
     let k_secret = BindKey.Item { scope: VisScope.Private { unit_path: "app/src/a.bd" }, ns: "a.Foo", name: "secret" }
     assert frozen_raw.keys.probe(k_secret) is .Some(_)
 
-    let packed = blood.codec.pack(frozen_raw)
-    let frozen: FrozenNames = blood.codec.unpack(packed)?
+    let packed = bloody.codec.pack(frozen_raw)
+    let frozen: FrozenNames = bloody.codec.unpack(packed)?
     let sib_bad = SourceUnit { path: "app/src/sib.bd", batch: "app", text: "namespace a.Foo;\npub fn leak() -> u64 { secret() }\n" }
     let sib_ok = SourceUnit { path: "app/src/ok.bd", batch: "app", text: "namespace a;\npub fn use_helper() -> u64 { helper() }\nnamespace a.sub;\npub fn use_free() -> u64 { free_helper() }\n" }
     let c_m = stage_mounted(
@@ -3244,7 +3244,7 @@ test "freeze_names keeps file_only private companions invisible cross-file while
         NameIndex { pkgs: [app.clone()], frozen },
     )?
     assert c_m.faults.len() == 1
-    assert c_m.faults[0].path == "app/src/sib.bd" && c_m.faults[0].diags.len() == 1 && c_m.faults[0].diags[0].code is blood.Code.UnboundName
+    assert c_m.faults[0].path == "app/src/sib.bd" && c_m.faults[0].diags.len() == 1 && c_m.faults[0].diags[0].code is bloody.Code.UnboundName
     assert NameLookup.lookup_priv_pkg(c_m.index, "app/src/sib.bd", app.id, "a.Foo", "secret", trust) is .Missing
     assert NameLookup.lookup_priv_pkg(c_m.index, "app/src/sib.bd", app.id, "a.Foo", "Bar", trust) is .Missing
     assert NameLookup.lookup_priv_pkg(c_m.index, "app/src/a.bd", app.id, "a.Foo", "secret", trust) is .Hit
@@ -3254,8 +3254,8 @@ test "freeze_names keeps file_only private companions invisible cross-file while
 }
 
 test "R1 std_external_derives tracks OutKind.Impl derive outputs" {
-    let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }
-    let pkgs: Vec<blood.PkgMeta> = [std_pkg, dc_user_pkg("lib"), dc_user_pkg("app")]
+    let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }
+    let pkgs: Vec<bloody.PkgMeta> = [std_pkg, dc_user_pkg("lib"), dc_user_pkg("app")]
     let std_base = """
         namespace std;
         pub trait Default {}
@@ -3415,8 +3415,8 @@ test "R1 std_external_derives tracks OutKind.Impl derive outputs" {
 }
 
 test "R1 dc_trait_reaches_non_std handles unresolved, cached, and intermediate OutKind.Impl outputs" {
-    let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }
-    let pkgs: Vec<blood.PkgMeta> = [std_pkg, dc_user_pkg("lib")]
+    let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }
+    let pkgs: Vec<bloody.PkgMeta> = [std_pkg, dc_user_pkg("lib")]
     let u_std = SourceUnit {
         path: "std/s.bd",
         batch: "std",
@@ -3482,7 +3482,7 @@ test "R1 dc_trait_reaches_non_std handles unresolved, cached, and intermediate O
     ix.trait_outputs.insert(e_mid.lineage, TraitDeriveOutputs {
         lex: "std",
         file: "std/s.bd",
-        outputs: [M1DeriveOut.Named { kind: blood.OutKind.Impl, pattern: "{T}M", trait_path: "lib.Ext" }],
+        outputs: [M1DeriveOut.Named { kind: bloody.OutKind.Impl, pattern: "{T}M", trait_path: "lib.Ext" }],
         expand_derives: ["Leaf"],
     })
     let mid_map: Map<Lineage, BundleMemo> = Map.new()
@@ -3495,7 +3495,7 @@ test "R1 dc_trait_reaches_non_std handles unresolved, cached, and intermediate O
     ix.trait_outputs.insert(e_mid.lineage, TraitDeriveOutputs {
         lex: "std",
         file: "std/s.bd",
-        outputs: [M1DeriveOut.Named { kind: blood.OutKind.Impl, pattern: "{T}M", trait_path: "std.Default" }],
+        outputs: [M1DeriveOut.Named { kind: bloody.OutKind.Impl, pattern: "{T}M", trait_path: "std.Default" }],
         expand_derives: ["Root"],
     })
     let cyc_ok_map: Map<Lineage, BundleMemo> = Map.new()
@@ -3512,9 +3512,9 @@ priv fn dc_test_has_derive_fault_at(faults: Vec<LocatedFault>, path: str, a: str
     for f in faults {
         if f.path != path { continue }
         for d in f.diags {
-            if !(d.code is blood.Code.DeriveAttr) { continue }
+            if !(d.code is bloody.Code.DeriveAttr) { continue }
             for arg in d.args {
-                if arg is blood.DiagArg.Word { text } && text.contains(a) && text.contains(b) { return true }
+                if arg is bloody.DiagArg.Word { text } && text.contains(a) && text.contains(b) { return true }
             }
         }
     }
@@ -3530,7 +3530,7 @@ priv fn dc_test_corrupt_stub(name: str, lin: Lineage) -> ParBoundItem {
 }
 
 priv fn dc_test_empty_bound() -> Vec<ParBindOut> {
-    [ParBindOut { path: "app/m.bd", digest: blood.zero_hash(), ns: "app" }]
+    [ParBindOut { path: "app/m.bd", digest: bloody.zero_hash(), ns: "app" }]
 }
 
 test "R1 plan_derive_companions emits DeriveAttr on unexpandable pattern and unresolved impl output" {
@@ -3614,7 +3614,7 @@ test "R1 materialize_synth_plan reports DeriveAttr faults on missing or malforme
 
     // Missing source stub when M2 already faulted on the unit avoids cascading duplicate noise.
     let bound_m2 = dc_test_empty_bound()
-    bound_m2[0].faults.push(dc_derive_attr_fault("app/m.bd", blood.TextSpan { lo: 0u32, hi: 0u32 }, "prior m2 fault"))
+    bound_m2[0].faults.push(dc_derive_attr_fault("app/m.bd", bloody.TextSpan { lo: 0u32, hi: 0u32 }, "prior m2 fault"))
     let projs_m2 = materialize_synth_plan(SynthPlan { expanded: [exp_entry.clone()] }, mut bound_m2)
     assert projs_m2.len() == 0 && bound_m2[0].faults.len() == 1
 
@@ -3639,7 +3639,7 @@ test "R1 materialize_synth_plan reports DeriveAttr faults on missing or malforme
         primaries: [PlannedPrimary { unit_idx: 0u64, primary_lin: src_lin, total_outputs: 1u64, companions: [(0u64, comp_lin)] }],
         companions: [PlannedCompanion {
             unit_idx: 0u64,
-            kind: blood.OutKind.Struct,
+            kind: bloody.OutKind.Struct,
             out_idx: 0u64,
             fold_companion: false,
             key: key_comp,
@@ -3683,7 +3683,7 @@ test "R1 materialize_synth_plan reports DeriveAttr faults on missing or malforme
 
     // Missing primary stub when M2 already faulted on the unit suppresses duplicate fault noise.
     let bound_pm2 = dc_test_empty_bound()
-    bound_pm2[0].faults.push(dc_derive_attr_fault("app/m.bd", blood.TextSpan { lo: 0u32, hi: 0u32 }, "prior m2 fault"))
+    bound_pm2[0].faults.push(dc_derive_attr_fault("app/m.bd", bloody.TextSpan { lo: 0u32, hi: 0u32 }, "prior m2 fault"))
     let projs_pm2 = materialize_synth_plan(
         SynthPlan { primaries: [PlannedPrimary { unit_idx: 0u64, primary_lin: src_lin, total_outputs: 1u64, companions: [] }] },
         mut bound_pm2,
@@ -3701,30 +3701,30 @@ test "R1 materialize_synth_plan forwards a detached generic primary derive stub"
     let eq_lin = dq_lin(24u64, 1u64)
 
     // Detached primary derive stub `impl<T: Mark> Patch for Data<T>`; `Data` is not a bound item.
-    let d = blood.codec.empty_def()
+    let d = bloody.codec.empty_def()
     d.slots = [
-        blood.Slot { target: blood.slot_lineage_handle(patch_lin.hi, patch_lin.lo), iface: true, body: false, calls: false },
-        blood.Slot { target: blood.slot_lineage_handle(data_lin.hi, data_lin.lo), iface: true, body: false, calls: false },
-        blood.Slot { target: blood.slot_lineage_handle(mark_lin.hi, mark_lin.lo), iface: true, body: false, calls: false },
+        bloody.Slot { target: bloody.slot_lineage_handle(patch_lin.hi, patch_lin.lo), iface: true, body: false, calls: false },
+        bloody.Slot { target: bloody.slot_lineage_handle(data_lin.hi, data_lin.lo), iface: true, body: false, calls: false },
+        bloody.Slot { target: bloody.slot_lineage_handle(mark_lin.hi, mark_lin.lo), iface: true, body: false, calls: false },
     ]
     d.refs = [
-        blood.DefRef.External { slot: 0u16 },
-        blood.DefRef.External { slot: 1u16 },
-        blood.DefRef.External { slot: 2u16 },
+        bloody.DefRef.External { slot: 0u16 },
+        bloody.DefRef.External { slot: 1u16 },
+        bloody.DefRef.External { slot: 2u16 },
     ]
     d.types = [
         std.meta.TyNode.Param { index: 0 },
         std.meta.TyNode.Named { def: std.meta.Def { id: 1u64 }, args: [std.meta.Ty { id: 0 }] },
     ]
-    d.kind = blood.DefKind.Impl {
-        type_params: [blood.TypeParam { bounds: [blood.TypeBound { target: std.meta.Def { id: 2u64 }, args: [] }], linear: false }],
+    d.kind = bloody.DefKind.Impl {
+        type_params: [bloody.TypeParam { bounds: [bloody.TypeBound { target: std.meta.Def { id: 2u64 }, args: [] }], linear: false }],
         target: std.meta.Def { id: 0u64 },
         args: [],
         self_type: std.meta.Ty { id: 1u64 },
         ops: [],
         derive_site: Option<str>.Some { value: "app" },
     }
-    let sealed_primary = seal_bound_draft(blood.Draft { def: move d, open: [] })?
+    let sealed_primary = seal_bound_draft(bloody.Draft { def: move d, open: [] })?
     let bound = dc_test_empty_bound()
     bound[0].items.push(dc_synth_bound_item(
         0u64,
@@ -3759,18 +3759,18 @@ test "R1 materialize_synth_plan forwards a detached generic primary derive stub"
     let fwd = bound[0].items[1]
     let sf = slot_form_decode_view(fwd.sf_payload.view_of())?
     let pd = hydrate_slot_def(sf, fwd.sealed.targets)?
-    let blood.DefKind.Impl { type_params, target, self_type, .. } = pd.kind else { assert false; return }
+    let bloody.DefKind.Impl { type_params, target, self_type, .. } = pd.kind else { assert false; return }
     assert type_params.len() == 1u64 && type_params[0].bounds.len() == 1u64 && !type_params[0].linear
     let bound_ref = type_params[0].bounds[0].target
     assert bound_ref.id < pd.refs.len()
-    let blood.DefRef.External { slot: bslot } = pd.refs[bound_ref.id] else { assert false; return }
-    assert pd.slots[bslot.to_u64()].target == blood.slot_lineage_handle(mark_lin.hi, mark_lin.lo)
-    let blood.DefRef.External { slot: tslot } = pd.refs[target.id] else { assert false; return }
-    assert pd.slots[tslot.to_u64()].target == blood.slot_lineage_handle(eq_lin.hi, eq_lin.lo)
+    let bloody.DefRef.External { slot: bslot } = pd.refs[bound_ref.id] else { assert false; return }
+    assert pd.slots[bslot.to_u64()].target == bloody.slot_lineage_handle(mark_lin.hi, mark_lin.lo)
+    let bloody.DefRef.External { slot: tslot } = pd.refs[target.id] else { assert false; return }
+    assert pd.slots[tslot.to_u64()].target == bloody.slot_lineage_handle(eq_lin.hi, eq_lin.lo)
     let std.meta.TyNode.Named { def: self_ref, args: self_args } = pd.types[self_type.id] else { assert false; return }
     assert self_args.len() == 1u64 && pd.types[self_args[0].id] is std.meta.TyNode.Param { index: 0 }
-    let blood.DefRef.External { slot: sslot } = pd.refs[self_ref.id] else { assert false; return }
-    assert pd.slots[sslot.to_u64()].target == blood.slot_lineage_handle(comp_lin.hi, comp_lin.lo)
+    let bloody.DefRef.External { slot: sslot } = pd.refs[self_ref.id] else { assert false; return }
+    assert pd.slots[sslot.to_u64()].target == bloody.slot_lineage_handle(comp_lin.hi, comp_lin.lo)
 }
 
 test "R1 dc_patch_primary_stub returns false on malformed stubs and true on valid primary stubs" {
@@ -3790,13 +3790,13 @@ test "R1 dc_patch_primary_stub returns false on malformed stubs and true on vali
     assert !dc_patch_primary_stub(mut bad_targets, 1u64, [(0u64, comp_lin)])
 
     // 3. Valid non-derive impl (`derive_site: None`).
-    let plain = blood.codec.empty_def()
-    plain.slots.push(blood.Slot { target: blood.slot_lineage_handle(trait_lin.hi, trait_lin.lo), iface: true, body: false, calls: false })
-    plain.slots.push(blood.Slot { target: blood.slot_lineage_handle(self_lin.hi, self_lin.lo), iface: true, body: false, calls: false })
-    plain.refs.push(blood.DefRef.External { slot: 0u16 })
-    plain.refs.push(blood.DefRef.External { slot: 1u16 })
+    let plain = bloody.codec.empty_def()
+    plain.slots.push(bloody.Slot { target: bloody.slot_lineage_handle(trait_lin.hi, trait_lin.lo), iface: true, body: false, calls: false })
+    plain.slots.push(bloody.Slot { target: bloody.slot_lineage_handle(self_lin.hi, self_lin.lo), iface: true, body: false, calls: false })
+    plain.refs.push(bloody.DefRef.External { slot: 0u16 })
+    plain.refs.push(bloody.DefRef.External { slot: 1u16 })
     plain.types.push(std.meta.TyNode.Named { def: std.meta.Def { id: 1u64 }, args: [] })
-    plain.kind = blood.DefKind.Impl {
+    plain.kind = bloody.DefKind.Impl {
         type_params: [],
         target: std.meta.Def { id: 0u64 },
         args: [],
@@ -3804,7 +3804,7 @@ test "R1 dc_patch_primary_stub returns false on malformed stubs and true on vali
         ops: [],
         derive_site: Option<str>.None,
     }
-    let sealed_plain = seal_bound_draft(blood.Draft { def: move plain, open: [] })?
+    let sealed_plain = seal_bound_draft(bloody.Draft { def: move plain, open: [] })?
     let non_derive = dc_synth_bound_item(0u64, key, "app.Patch_for_S", "app.Patch_for_S", prim_lin, sealed_plain.slot_form, move sealed_plain.targets, true)
     assert !dc_patch_primary_stub(mut non_derive, 1u64, [(0u64, comp_lin)])
 
@@ -3813,13 +3813,13 @@ test "R1 dc_patch_primary_stub returns false on malformed stubs and true on vali
     assert dc_patch_primary_stub(mut good, 2u64, [(0u64, comp_lin)])
     let patched_sf = slot_form_decode_view(good.sf_payload.view_of())?
     let patched_def = hydrate_slot_def(patched_sf, good.sealed.targets)?
-    let blood.DefKind.Impl { derive_site: Option.Some { value: site }, .. } = patched_def.kind else { assert false; return }
+    let bloody.DefKind.Impl { derive_site: Option.Some { value: site }, .. } = patched_def.kind else { assert false; return }
     let .Some(parsed) = parse_primary_derive_site(site) else { assert false; return }
     assert parsed.total == 2u64 && parsed.companions == [(0u64, 2u64)]
 }
 
 test "derive_claims expands per-op {op} outputs for services, empty services, detached derives, and rejects non-services and duplicates" {
-    let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), root: "app", entry: "", trust: .User, allow_ffi: false }
+    let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), root: "app", entry: "", trust: .User, allow_ffi: false }
     let u_der = SourceUnit {
         path: "app/api.bd",
         batch: "app",
@@ -3934,16 +3934,16 @@ test "derive_claims expands per-op {op} outputs for services, empty services, de
         let _ = stage_mounted(IngestDelta { pkgs: [app.clone()], ops: [.Upsert { unit: u_plain_svc2.clone() }] }, .WhenClean, 1, iso_ix)?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert iso_blocked
     let partial_blocked = try {
         let _ = stage_mounted(IngestDelta { pkgs: [app.clone()], ops: [.Upsert { unit: u_plain_svc2 }] }, .WhenClean, 1, c_det.index)?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert partial_blocked
 
@@ -3982,16 +3982,16 @@ test "derive_claims expands per-op {op} outputs for services, empty services, de
         let _ = stage_mounted(IngestDelta { pkgs: [], ops: [.Upsert { unit: u_snip_pat }] }, .WhenClean, 1, c_sn1.index.clone())?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert snip_pat_blocked
     let snip_blocked = try {
         let _ = stage_mounted(IngestDelta { pkgs: [], ops: [.Upsert { unit: u_snip2 }] }, .WhenClean, 1, c_sn1.index)?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert snip_blocked
 
@@ -4013,8 +4013,8 @@ test "derive_claims expands per-op {op} outputs for services, empty services, de
         let _ = stage_mounted(IngestDelta { pkgs: [], ops: [.Upsert { unit: u_snip_fix2 }] }, .WhenClean, 1, c_fix1.index)?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
     assert fix_to_op_blocked
 }
@@ -4062,8 +4062,8 @@ test "R1 dc_has_frozen_projected_target fails back to full staging on frozen-onl
         let _ = stage_mounted(IngestDelta { ops: [.Upsert { unit: u_ov }] }, .WhenClean, 1, NameIndex { pkgs: [app.clone()], frozen: frozen.clone() })?
         false
     } catch {
-        blood.drive_core.Corrupt { .. } => true
-        blood.Unsupported { .. } => false
+        bloody.drive_core.Corrupt { .. } => true
+        bloody.Unsupported { .. } => false
     }
     assert ov_corrupt
 
@@ -4220,11 +4220,11 @@ test "service operation names collide with hand-written and derived declarations
     }
     let u_by_op = SourceUnit { path: "app/s1.bd", batch: "app", text: "namespace app;\n@derive(ByOp)\npub service Store { fn read() -> u64; }\n" }
     let c_by_op = stage_projected(IngestDelta { pkgs: [app.clone()], ops: [.Upsert { unit: u_der.clone() }, .Upsert { unit: u_by_op }] }, .WhenClean, 1u64)?
-    assert dc_fmt_faults(c_by_op.faults) == "app/s1.bd:derive_attr" && c_by_op.faults[0].diags[0].args[0] is blood.DiagArg.Word { text } && text.contains("collides with service operation `Store.read`")
+    assert dc_fmt_faults(c_by_op.faults) == "app/s1.bd:derive_attr" && c_by_op.faults[0].diags[0].args[0] is bloody.DiagArg.Word { text } && text.contains("collides with service operation `Store.read`")
 
     let u_by_lit = SourceUnit { path: "app/s2.bd", batch: "app", text: "namespace app;\n@derive(ByLit)\npub service Store { fn read() -> u64; }\n" }
     let c_by_lit = stage_projected(IngestDelta { pkgs: [app.clone()], ops: [.Upsert { unit: u_der.clone() }, .Upsert { unit: u_by_lit }] }, .WhenClean, 1u64)?
-    assert dc_fmt_faults(c_by_lit.faults) == "app/s2.bd:derive_attr" && c_by_lit.faults[0].diags[0].args[0] is blood.DiagArg.Word { text } && text.contains("collides with service operation `Store.read`")
+    assert dc_fmt_faults(c_by_lit.faults) == "app/s2.bd:derive_attr" && c_by_lit.faults[0].diags[0].args[0] is bloody.DiagArg.Word { text } && text.contains("collides with service operation `Store.read`")
 
     let u_other = SourceUnit { path: "app/s3.bd", batch: "app", text: "namespace app;\npub service Store { fn read() -> u64; }\n@derive(ByOther)\npub struct S {}\n" }
     let c_other = stage_projected(IngestDelta { pkgs: [app.clone()], ops: [.Upsert { unit: u_der }, .Upsert { unit: u_other }] }, .WhenClean, 1u64)?

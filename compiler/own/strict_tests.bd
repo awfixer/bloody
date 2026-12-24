@@ -1,9 +1,9 @@
 /// Strict ownership probes: affine nominals, view/slice copies, linear values, and `?Discard`.
-namespace blood.own;
+namespace bloody.own;
 
 pub const STRICT_STD: str = "namespace std;\ntrait Copy {}\ntrait Clone {}\ntrait Discard {}\nnamespace p;\nstruct Cursor { at: u64, end: u64 }\n@derive(Copy) struct Id { raw: u32 }\n@derive(Copy) struct Wrap<T> { v: T }\nstruct Two { a: Cursor, b: Cursor }\nfn eat(move c: Cursor) -> u64 { c.at }\nfn peek(c: Cursor) -> u64 { c.at }\nfn idv(move i: Id) -> u32 { i.raw }\nfn two<T>(move a: T, move b: T) -> u64 { 0 }\n"
 
-priv fn strict(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn strict(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     compile_probe("${STRICT_STD}${src}", want)?.verdict
 }
 
@@ -22,8 +22,8 @@ test "Strict: reading an affine bit-struct borrows nothing, and nothing drops it
     assert p.verdict == "accepted"
     let checked = check_body_full(p.cfg.clone(), p.env, p.callees, Option<u32>.None)?
     assert checked.facts.drops.len() == 0
-    assert checked.domains.type_own[blood.Ordinal.index(checked.cfg.locals.rows[0].ty)].kind is CopyKind.Bits
-    assert !checked.domains.type_own[blood.Ordinal.index(checked.cfg.locals.rows[0].ty)].implicit_copy
+    assert checked.domains.type_own[bloody.Ordinal.index(checked.cfg.locals.rows[0].ty)].kind is CopyKind.Bits
+    assert !checked.domains.type_own[bloody.Ordinal.index(checked.cfg.locals.rows[0].ty)].implicit_copy
     // Moved once and never read again: still no drop, the bits just leave.
     let once = compile_probe("${STRICT_STD}fn once(move c: Cursor) -> u64 { eat(c) }", ".once")?
     let moved = check_body_full(once.cfg.clone(), once.env, once.callees, Option<u32>.None)?
@@ -138,10 +138,10 @@ test ".to_owned() and .copy() own what one view looks at: a view of a view gives
     assert num.verdict == "accepted"
     let copies: u64 = 0
     for op in num.cfg.ops.rows {
-        let blood.cfg.Op.Read { dst, site } = op else { continue }
-        if num.cfg.use_site(site).how != blood.cfg.Use.Copy { continue }
+        let bloody.cfg.Op.Read { dst, site } = op else { continue }
+        if num.cfg.use_site(site).how != bloody.cfg.Use.Copy { continue }
         copies += 1
-        assert blood.Ordinal.index(num.cfg.temp_ty(dst)) == blood.Ordinal.index(num.cfg.place_view(num.cfg.use_site(site).place).ty)
+        assert bloody.Ordinal.index(num.cfg.temp_ty(dst)) == bloody.Ordinal.index(num.cfg.place_view(num.cfg.use_site(site).place).ty)
     }
     assert copies == 2
 }
@@ -152,21 +152,21 @@ test "Strict: an array repeat needs an element that copies" {
 }
 
 test "a type walk that cannot answer fails closed: linear, a reference and text" {
-    let env = blood.Sigs { slot: [], defs: [], sigs: [], edges: [] }
-    let var: blood.UVarId = blood.Ordinal.of(0)
-    let ctx = type_ctx_new(blood.zero_hash(), blood.Types { nodes: [blood.TyNode.Infer { var }, blood.TyNode.Bool] }, env.clone(), [])
+    let env = bloody.Sigs { slot: [], defs: [], sigs: [], edges: [] }
+    let var: bloody.UVarId = bloody.Ordinal.of(0)
+    let ctx = type_ctx_new(bloody.zero_hash(), bloody.Types { nodes: [bloody.TyNode.Infer { var }, bloody.TyNode.Bool] }, env.clone(), [])
     let memo = type_memo_new()
     let own = type_own_table(ctx, mut memo)
     assert own[0].linear && own[0].holds_ref && own[0].has_str && own[0].has_param && own[0].owns_non_text && own[0].owns_elements && !own[0].implicit_copy && own[0].kind_refused is Option.Some && !own[0].copyable
     assert !own[1].linear && !own[1].holds_ref && !own[1].has_str && own[1].implicit_copy && !own[1].affine_bits()
     // Out of depth: seventy one-tuples around a bool. The outer ones are past the cap; the inner
     // ones are read to the end.
-    let nodes: Vec<blood.TyNode> = []
-    for i in 0..70 { nodes.push(blood.TyNode.Tuple { items: [blood.Ordinal.of(i + 1)] }) }
-    nodes.push(blood.TyNode.Bool)
+    let nodes: Vec<bloody.TyNode> = []
+    for i in 0..70 { nodes.push(bloody.TyNode.Tuple { items: [bloody.Ordinal.of(i + 1)] }) }
+    nodes.push(bloody.TyNode.Bool)
     let deep_memo = type_memo_new()
-    let deep = type_own_table(type_ctx_new(blood.zero_hash(), blood.Types { nodes }, env, []), mut deep_memo)
-    assert deep[0].linear && deep[0].holds_ref && deep[0].has_str && deep[0].has_param && deep[0].owns_non_text && deep[0].owns_elements && !deep[0].implicit_copy && deep[0].kind_refused is Option.Some(blood.Feature.Budget)
+    let deep = type_own_table(type_ctx_new(bloody.zero_hash(), bloody.Types { nodes }, env, []), mut deep_memo)
+    assert deep[0].linear && deep[0].holds_ref && deep[0].has_str && deep[0].has_param && deep[0].owns_non_text && deep[0].owns_elements && !deep[0].implicit_copy && deep[0].kind_refused is Option.Some(bloody.Feature.Budget)
     assert !deep[69].linear && !deep[69].holds_ref && !deep[69].has_str && deep[69].kind_refused is Option.None
 }
 
@@ -263,11 +263,11 @@ test "Strict: a std.Clone parameter's clone holds what its argument held, and th
     let p = compile_probe("${STRICT_STD}${STRICT_GCL}", ".gcl")?
     assert p.verdict == "accepted"
     let s = check_body_full(p.cfg.clone(), p.env, p.callees, Option<u32>.None)?.facts.sig
-    assert s.result_origins[0].len() == 1 && s.result_origins[0][0].sources == [blood.OriginSource.Held { input: 0, steps: [] }]
+    assert s.result_origins[0].len() == 1 && s.result_origins[0][0].sources == [bloody.OriginSource.Held { input: 0, steps: [] }]
     let r = compile_probe("${STRICT_STD}${STRICT_RC}", ".rc")?
     assert r.verdict == "accepted"
     let rs = check_body_full(r.cfg.clone(), r.env, r.callees, Option<u32>.None)?.facts.sig
-    assert rs.result_origins[0].len() == 1 && rs.result_origins[0][0].sources == [blood.OriginSource.Held { input: 0, steps: [] }]
+    assert rs.result_origins[0].len() == 1 && rs.result_origins[0][0].sources == [bloody.OriginSource.Held { input: 0, steps: [] }]
 
     // Filled with an owner or plain bits, the clone borrows nothing: it is returned freely.
     assert strict("${STRICT_GCL}fn owns(s: str) -> str { gcl<str>(s) }", ".owns")? == "accepted"
@@ -299,7 +299,7 @@ test "Strict: a clone of an element a generic container lends borrows only what 
     assert strict("${STRICT_GET}fn mown(move s: str) -> str { let m = mk<str>(); std.buf_push<str>(mut m.values, move s); let r = mget<u64, str>(m, 0u64); std.buf_push<str>(mut m.values, std.text.concat(\"a\", \"b\")); r }", ".mown")? == "accepted"
     assert strict("${STRICT_GET}fn mopt(move s: str) -> std.Option<str> { let m = mk<str>(); std.buf_push<str>(mut m.values, move s); look<u64, str>(m, 0u64) }", ".mopt")? == "accepted"
     // A clone of an owner read out of a field of a read parameter owns nothing of it, though the
-    // element has no slot of its own there (`blood.at(g.closures, id)` in `Cfg.closure`).
+    // element has no slot of its own there (`bloody.at(g.closures, id)` in `Cfg.closure`).
     let cfg = "struct Clo { params: std.Vec<u64>, ret: u64 }\nstruct Col<V> { rows: std.Vec<V> }\nfn cat<V: std.Clone>(c: Col<V>, i: u64) -> V { c.rows.items[i].clone() }\nstruct G { clos: Col<Clo>, list: std.Vec<Clo>, names: std.Vec<str> }\n"
     assert strict("${STRICT_GET}${cfg}fn clo(g: G, i: u64) -> Clo { cat<Clo>(g.clos, i) }", ".clo")? == "accepted"
     assert strict("${STRICT_GET}${cfg}fn item(g: view G, i: u64) -> Clo { get<Clo>(g.list, i) }", ".item")? == "accepted"
@@ -486,16 +486,16 @@ test "fails { E } needs E: std.Discard: check refuses a linear error, and access
     let at = env.sigs.len()
     let forged = 0u64
     for i in 0..env.sigs.len() {
-        if env.sigs[i].node is blood.SigNode.Struct { fields, .. } && fields.len() == 1 && fields[0].name == "n" { at = i; forged = forged + 1 }
+        if env.sigs[i].node is bloody.SigNode.Struct { fields, .. } && fields.len() == 1 && fields[0].name == "n" { at = i; forged = forged + 1 }
     }
     assert forged == 1
     let sig = env.sigs[at].clone()
-    if env.sigs[at].node is blood.SigNode.Struct { origin, fields, .. } { sig.node = blood.SigNode.Struct { origin, fields: fields.clone(), ownership: blood.DeclOwnership.Linear } }
+    if env.sigs[at].node is bloody.SigNode.Struct { origin, fields, .. } { sig.node = bloody.SigNode.Struct { origin, fields: fields.clone(), ownership: bloody.DeclOwnership.Linear } }
     env.sigs[at] = sig
     assert forged_verdict(p, env) == "invalid_error_type"
     let forged_ok = try { check_body_full(p.cfg.clone(), env, p.callees, Option<u32>.None)?; false } catch {
-        blood.Rejected { diags } => diags[0].code is blood.Code.InvalidErrorType && diags[0].args.len() >= 2 && diags[0].args[0] is blood.DiagArg.Def && (match diags[0].args[1] { blood.DiagArg.Word { text } => text.contains("Discard"), _ => false })
-        blood.Unsupported { .. } => false
+        bloody.Rejected { diags } => diags[0].code is bloody.Code.InvalidErrorType && diags[0].args.len() >= 2 && diags[0].args[0] is bloody.DiagArg.Def && (match diags[0].args[1] { bloody.DiagArg.Word { text } => text.contains("Discard"), _ => false })
+        bloody.Unsupported { .. } => false
     }
     assert forged_ok
     // A forwarded `fails E` callback returning a linear `R: ?Discard` must not mistake `R` for `E`.
@@ -503,10 +503,10 @@ test "fails { E } needs E: std.Discard: check refuses a linear error, and access
 }
 
 /// What access says of probe `p`'s body against `env`, a table check never saw.
-priv fn forged_verdict(p: ProbeBody, env: blood.Sigs) -> str {
+priv fn forged_verdict(p: ProbeBody, env: bloody.Sigs) -> str {
     try { check_body_full(p.cfg.clone(), env, p.callees, Option<u32>.None)?; "accepted" } catch {
-        blood.Rejected { diags } => blood.code_name(diags[0].code)
-        blood.Unsupported { feature, .. } => "unsupported:${blood.feature_name(feature)}"
+        bloody.Rejected { diags } => bloody.code_name(diags[0].code)
+        bloody.Unsupported { feature, .. } => "unsupported:${bloody.feature_name(feature)}"
     }
 }
 
@@ -534,7 +534,7 @@ test "Strict: a trait's unmarked <T> takes no linear type from an impl header, a
     assert strict("${lboxed}impl LBoxed<Fd> for S { fn get(x: S) -> Fd { open() } }\nfn use_it(s: S) -> i32 { close(LBoxed.get(s)) }", ".use_it")? == "accepted"
     assert strict("${lboxed}fn f<U: LBoxed<Fd>>(u: U) -> u64 { 0 }", ".f")? == "accepted"
 }
-priv fn lin_strict(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn lin_strict(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     // Destructuring a linear aggregate can put field types in the CFG's closing slots.
     compile_probe_closed("${STRICT_STD}${STRICT_LIN}${src}", want)?.verdict
 }
@@ -586,8 +586,8 @@ test "the owner an opened linear struct leaves under .. is dropped once, and the
     let c = check_body_full(p.cfg.clone(), p.env, p.callees, Option<u32>.None)?
     assert c.facts.drops.len() == 1
     let dropped = c.cfg.place_view(c.facts.drops[0].place)
-    assert dropped.steps.len() == 1 && c.cfg.types.nodes[blood.Ordinal.index(dropped.ty)] is blood.TyNode.Str
-    assert dropped.root is blood.cfg.Root.Local { local } && c.cfg.local_of(local).role is blood.LocalRole.PatternRoot
+    assert dropped.steps.len() == 1 && c.cfg.types.nodes[bloody.Ordinal.index(dropped.ty)] is bloody.TyNode.Str
+    assert dropped.root is bloody.cfg.Root.Local { local } && c.cfg.local_of(local).role is bloody.LocalRole.PatternRoot
 }
 
 /// A pattern over `move e` where `e` names no one place reached the checker's
@@ -695,8 +695,8 @@ test "Strict: a closure parameter's `from` keeps a mut argument and the captures
     let on_impl = "${run}trait Run { fn run(s: Self, move x: Holder, f: |move Holder| -> Holder) -> Holder }\nimpl Run for Bag { fn run(s: Bag, move x: Holder, f: |move Holder| -> Holder from { x }) -> Holder { f(move x) } }\nfn t(move x: Holder) -> u64 { 1u64 }"
     for src in [on_trait, on_impl] {
         assert try { let _ = strict(src, ".t")?; false } catch {
-            blood.Unsupported { feature, .. } => blood.feature_name(feature) == "construct: fn_type_from"
-            blood.Rejected { .. } => false
+            bloody.Unsupported { feature, .. } => bloody.feature_name(feature) == "construct: fn_type_from"
+            bloody.Rejected { .. } => false
             std.Malformed { .. } => false
             NotFound { .. } => false
         }
@@ -920,29 +920,29 @@ test "Pain #136 soundness: linear fields, partial takes, unopened linear enums, 
     // Forged CFG check 1: take an unopened linear enum body with a VariantField place in its switch arm,
     // forge an Op.Fill onto that non-linear VariantField place, and verify both policies refuse it.
     let ep = compile_probe("${STRICT_STD}${STRICT_LIN}linear enum LinState { Live { count: u64, fd: Fd }, Closed }\nfn probe_enum(mut e: LinState) -> u64 { if e is LinState.Live { count, .. } { count } else { 0u64 } }", ".probe_enum")?
-    let vf_place: Option<blood.cfg.PlaceId> = Option.None
+    let vf_place: Option<bloody.cfg.PlaceId> = Option.None
     for pi in 0..ep.cfg.places.rows.len() {
         let pl = ep.cfg.places.rows[pi]
-        if pl.steps.len() == 1 && pl.steps[0] is blood.cfg.Step.VariantField { vf_place = Option.Some(blood.Ordinal.of(pi)); break }
+        if pl.steps.len() == 1 && pl.steps[0] is bloody.cfg.Step.VariantField { vf_place = Option.Some(bloody.Ordinal.of(pi)); break }
     }
-    let lit_temp: Option<blood.cfg.TempId> = Option.None
+    let lit_temp: Option<bloody.cfg.TempId> = Option.None
     for oi in 0..ep.cfg.ops.rows.len() {
-        if ep.cfg.ops.rows[oi] is blood.cfg.Op.Pure { dst, scalar: blood.cfg.Scalar.Lit, .. } { lit_temp = Option.Some(dst); break }
+        if ep.cfg.ops.rows[oi] is bloody.cfg.Op.Pure { dst, scalar: bloody.cfg.Scalar.Lit, .. } { lit_temp = Option.Some(dst); break }
     }
     assert vf_place is Option.Some && lit_temp is Option.Some
     let forged_cfg = ep.cfg.clone()
-    let dst_pl = vf_place ?? blood.Ordinal.of(0)
-    let src_tmp = lit_temp ?? blood.Ordinal.of(0)
+    let dst_pl = vf_place ?? bloody.Ordinal.of(0)
+    let src_tmp = lit_temp ?? bloody.Ordinal.of(0)
     let patched = false
     for bi in 0..forged_cfg.blocks.rows.len() {
         for pos in 0..forged_cfg.blocks.rows[bi].ops.len() {
             let oid = forged_cfg.blocks.rows[bi].ops[pos]
-            let hits_vf = match forged_cfg.op_view(oid) { blood.cfg.Op.Read { site, .. } | blood.cfg.Op.Bind { site, .. } => forged_cfg.use_site(site).place == dst_pl, _ => false }
+            let hits_vf = match forged_cfg.op_view(oid) { bloody.cfg.Op.Read { site, .. } | bloody.cfg.Op.Bind { site, .. } => forged_cfg.use_site(site).place == dst_pl, _ => false }
             if hits_vf {
-                let fill_id = blood.push_id(mut forged_cfg.ops, blood.cfg.Op.Fill { dst: dst_pl, src: src_tmp })
+                let fill_id = bloody.push_id(mut forged_cfg.ops, bloody.cfg.Op.Fill { dst: dst_pl, src: src_tmp })
                 let new_ops = forged_cfg.blocks.rows[bi].ops.clone()
                 new_ops.push(fill_id)
-                blood.put(mut forged_cfg.blocks, blood.Ordinal.of<blood.cfg.BlockId>(bi), blood.cfg.Block { ops: new_ops, ..forged_cfg.blocks.rows[bi] })?
+                bloody.put(mut forged_cfg.blocks, bloody.Ordinal.of<bloody.cfg.BlockId>(bi), bloody.cfg.Block { ops: new_ops, ..forged_cfg.blocks.rows[bi] })?
                 patched = true
                 break
             }
@@ -962,7 +962,7 @@ test "Pain #136 soundness: linear fields, partial takes, unopened linear enums, 
     assert forged_verdict(sp, stripped_env) == "unsupported:ownership"
 }
 
-priv fn s1c_lin_strict(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn s1c_lin_strict(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     compile_probe_closed("${STRICT_STD}${STRICT_LIN}${src}", want)?.verdict
 }
 
@@ -1146,14 +1146,14 @@ test "Strict: @repr(C, union) fields alias across distinct members for mut exclu
     let pf = compile_probe("${STRICT_STD}${aff}fn act(move o: Outer) -> u64 { o.u.b = NoCopy { x: 1u64 }; let x = move o.u.a; o.u.b = NoCopy { x: 9u64 }; let y = move o.u.b; x.x + y.x }", ".act")?
     assert pf.verdict == "accepted"
     let fl = probe_flow(pf)?
-    let acts: Vec<blood.cfg.StoreAction> = []
+    let acts: Vec<bloody.cfg.StoreAction> = []
     for oi in 0..pf.cfg.ops.rows.len() {
-        if pf.cfg.ops.rows[oi] is blood.cfg.Op.Fill { dst, .. } && pf.cfg.place_view(dst).steps.len() > 0 {
-            let oid: blood.cfg.OpId = blood.Ordinal.of(oi)
-            acts.push(fl.store_actions.get(oid) ?? blood.cfg.StoreAction.IntoEmpty)
+        if pf.cfg.ops.rows[oi] is bloody.cfg.Op.Fill { dst, .. } && pf.cfg.place_view(dst).steps.len() > 0 {
+            let oid: bloody.cfg.OpId = bloody.Ordinal.of(oi)
+            acts.push(fl.store_actions.get(oid) ?? bloody.cfg.StoreAction.IntoEmpty)
         }
     }
-    assert acts.len() == 2 && acts[0] is blood.cfg.StoreAction.ReplaceOld && acts[1] is blood.cfg.StoreAction.IntoEmpty
+    assert acts.len() == 2 && acts[0] is bloody.cfg.StoreAction.ReplaceOld && acts[1] is bloody.cfg.StoreAction.IntoEmpty
 }
 
 /// Pain #273: a consuming `if ... is P` on a fresh linear enum temporary (or explicit `move`)

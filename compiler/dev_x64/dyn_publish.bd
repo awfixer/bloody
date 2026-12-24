@@ -1,8 +1,8 @@
 /// Companion library installation and deterministic dynamic PIE publishing
 /// (`build_dynamic_elf`, `publish_dynamic_bytes`, `publish_dynamic_digest`)
-/// for `blood.dev_x64`. Keeps filesystem publication separate from the pure
+/// for `bloody.dev_x64`. Keeps filesystem publication separate from the pure
 /// in-memory ELF64 writer in `elf_dyn.bd`.
-namespace blood.dev_x64;
+namespace bloody.dev_x64;
 
 const DYN_COMPANION_CHUNK: u64 = 65536u64
 const DYN_MODE_OWNER_EXEC: u32 = 64u32 // 0100
@@ -25,9 +25,9 @@ pub fn dynamic_companion_path(out_path: str, lib_name: str) -> str {
 @derive(Copy)
 priv enum DynExistingCompanion {
     Missing
-    Verified(blood.Hash)
+    Verified(bloody.Hash)
     Replace(u64, u64)
-    NeedsSrcSameCheck(u64, u64, blood.Hash)
+    NeedsSrcSameCheck(u64, u64, bloody.Hash)
 }
 
 priv fn dyn_same_regular_stat(a: std.sys.CStat, b: std.sys.CStat) -> bool {
@@ -47,9 +47,9 @@ priv fn dyn_same_regular_stat(a: std.sys.CStat, b: std.sys.CStat) -> bool {
 priv fn dyn_inspect_existing_companion(
     out_dfd: std.os.BorrowedDirFd,
     lib_name: str,
-    lib_digest: blood.Hash,
+    lib_digest: bloody.Hash,
     out_domain: str,
-) -> DynExistingCompanion needs { std.os.Libc } fails { blood.dev.Fallback } {
+) -> DynExistingCompanion needs { std.os.Libc } fails { bloody.dev.Fallback } {
     let name_bytes = std.bytes.of_str(lib_name)
     let flags = std.os.O_RDONLY | std.os.o_nofollow() | std.os.O_NONBLOCK | std.os.O_CLOEXEC
     let fd: std.os.Fd = try {
@@ -69,13 +69,13 @@ priv fn dyn_inspect_existing_companion(
     }
     let dev = std.sys.stat_dev(st)
     let ino = std.sys.stat_ino(st)
-    if (mode & blood.dev.GROUP_OTHER_WRITE_MASK) != 0u16 { return .Replace(dev, ino) }
+    if (mode & bloody.dev.GROUP_OTHER_WRITE_MASK) != 0u16 { return .Replace(dev, ino) }
     let size_i = std.sys.stat_size(st)
-    if size_i <= 0 || size_i.to_u64() > blood.dev.LAYER1_MAX_LIB_BYTES {
+    if size_i <= 0 || size_i.to_u64() > bloody.dev.LAYER1_MAX_LIB_BYTES {
         return .Replace(dev, ino)
     }
     let perm = mode.to_u32() & 0xfffu32
-    let owned = std.sys.stat_uid(st) == blood.dev.checked_worker_uid()?
+    let owned = std.sys.stat_uid(st) == bloody.dev.checked_worker_uid()?
     // `access_bytes` probes `faccessat(AT_EACCESS)` without `AT_SYMLINK_NOFOLLOW`; the
     // `O_NOFOLLOW` open plus the post-read `fstatat_bytes(AT_SYMLINK_NOFOLLOW)` and
     // `dyn_same_regular_stat` comparisons below pin the name to this verified inode, and
@@ -102,7 +102,7 @@ priv fn dyn_inspect_existing_companion(
         h_out.update(slice)
         total += n
     }
-    if total != size || blood.hash_from_bytes(h_file.finish()) != lib_digest {
+    if total != size || bloody.hash_from_bytes(h_file.finish()) != lib_digest {
         return .Replace(dev, ino)
     }
     let after_fd = fd.fstat() ?? return .Replace(dev, ino)
@@ -119,7 +119,7 @@ priv fn dyn_inspect_existing_companion(
         fail decline("dynamic x64: companion is not a regular file")
     }
     if !dyn_same_regular_stat(st, after_at) { return .Replace(dev, ino) }
-    let out_digest = blood.hash_from_bytes(h_out.finish())
+    let out_digest = bloody.hash_from_bytes(h_out.finish())
     if owned { .Verified(out_digest) } else { .NeedsSrcSameCheck(dev, ino, out_digest) }
 }
 
@@ -134,15 +134,15 @@ priv fn install_dynamic_companion(
     layer1_dir: str,
     require_private: bool,
     lib_name: str,
-    lib_digest: blood.Hash,
+    lib_digest: bloody.Hash,
     out_path: str,
     out_domain: str,
-) -> (str, blood.Hash) needs { std.os.Libc } fails { blood.dev.Fallback } {
-    let clean_dir = blood.dev.strip_trailing_slashes(layer1_dir)
+) -> (str, bloody.Hash) needs { std.os.Libc } fails { bloody.dev.Fallback } {
+    let clean_dir = bloody.dev.strip_trailing_slashes(layer1_dir)
     if !dyn_cstr_ok(clean_dir) || !clean_dir.starts_with("/") {
         fail decline("dynamic x64: invalid layer 1 directory")
     }
-    if layer1_so_name_digest(lib_name) is .None || lib_digest == blood.zero_hash() {
+    if layer1_so_name_digest(lib_name) is .None || lib_digest == bloody.zero_hash() {
         fail decline("dynamic x64: invalid layer 1 library identity")
     }
     if dyn_output_collides_with_companion(out_path, lib_name) {
@@ -163,11 +163,11 @@ priv fn install_dynamic_companion(
         return (companion_path, out_digest)
     }
 
-    let src_fd: std.os.Fd = blood.dev.open_regular_at(src_dfd, lib_name, require_private)?
+    let src_fd: std.os.Fd = bloody.dev.open_regular_at(src_dfd, lib_name, require_private)?
     defer std.os.close_quiet(move src_fd)
     let src_st = src_fd.fstat() ?? fail decline("dynamic x64: stat source companion")
     let src_size_i = std.sys.stat_size(src_st)
-    if src_size_i <= 0 || src_size_i.to_u64() > blood.dev.LAYER1_MAX_LIB_BYTES {
+    if src_size_i <= 0 || src_size_i.to_u64() > bloody.dev.LAYER1_MAX_LIB_BYTES {
         fail decline("dynamic x64: source companion size out of bounds")
     }
     let src_dev = std.sys.stat_dev(src_st)
@@ -213,8 +213,8 @@ priv fn install_dynamic_companion(
         }
         true
     } catch { std.os.Errno { .. } => false }
-    let digest_ok = io_ok && !grew && total == src_size && blood.hash_from_bytes(h_file.finish()) == lib_digest
-    let out_digest = blood.hash_from_bytes(h_out.finish())
+    let digest_ok = io_ok && !grew && total == src_size && bloody.hash_from_bytes(h_file.finish()) == lib_digest
+    let out_digest = bloody.hash_from_bytes(h_out.finish())
     let chmod_ok = digest_ok && (try { std.os.fchmod(tmp_raw, LAUNCHER_MODE)?; true } catch { std.os.Errno { .. } => false })
     let closed_ok = try { std.os.close(move tmp_fd)?; true } catch { std.os.Errno { .. } => false }
     if !chmod_ok || !closed_ok {
@@ -257,17 +257,17 @@ pub fn build_dynamic_elf(
     image: Image,
     entry_slot: u32,
     ret_u8: bool,
-    const_ids: Vec<blood.Hash>,
-    manifest: blood.dev.Layer1Exports,
+    const_ids: Vec<bloody.Hash>,
+    manifest: bloody.dev.Layer1Exports,
     interp: str,
-) -> Vec<u8> needs { std.os.Libc } fails { blood.dev.Fallback } {
+) -> Vec<u8> needs { std.os.Libc } fails { bloody.dev.Fallback } {
     if !std.os.linux() { fail decline("dynamic x64: requires Linux") }
-    if layer1_so_name_digest(manifest.lib_name) is .None || manifest.lib_digest == blood.zero_hash() {
+    if layer1_so_name_digest(manifest.lib_name) is .None || manifest.lib_digest == bloody.zero_hash() {
         fail decline("dynamic x64: layer 1 library name is not digest-bound")
     }
-    let dir: std.os.DirFd = blood.dev.open_private_dir(image.root)?
+    let dir: std.os.DirFd = bloody.dev.open_private_dir(image.root)?
     defer std.os.DirFd.close_quiet(move dir)
-    let units: Vec<blood.dev.DevUnit> = Vec.with_capacity(image.bodies.len())
+    let units: Vec<bloody.dev.DevUnit> = Vec.with_capacity(image.bodies.len())
     for i in 0u64..image.bodies.len() { units.push(read_unit_from_dir(dir, image.bodies[i], i)?) }
     let consts: Vec<StandaloneConst> = Vec.with_capacity(const_ids.len())
     for id in const_ids { consts.push(read_const(dir, id)?) }
@@ -293,10 +293,10 @@ pub fn publish_dynamic_bytes(
     bytes: [u8],
     layer1_dir: str,
     require_private: bool,
-    manifest: blood.dev.Layer1Exports,
+    manifest: bloody.dev.Layer1Exports,
     path: str,
     domain: str,
-) -> (Ack, blood.Hash, str, blood.Hash) needs { std.os.Libc } fails { blood.dev.Fallback } {
+) -> (Ack, bloody.Hash, str, bloody.Hash) needs { std.os.Libc } fails { bloody.dev.Fallback } {
     if !std.os.linux() { fail decline("dynamic x64: requires Linux") }
     if !dyn_cstr_ok(path) || path.ends_with("/") || std.path.file_name_view_in(std.path.PathFlavor.Posix, path) is .None {
         fail decline("dynamic x64: invalid output path")
@@ -308,7 +308,7 @@ pub fn publish_dynamic_bytes(
         layer1_dir, require_private, manifest.lib_name, manifest.lib_digest, path, domain,
     )?
     let total = bytes.len
-    let digest = blood.digest(domain, bytes)
+    let digest = bloody.digest(domain, bytes)
     write_executable(path, bytes)?
     (Ack { pid: 0u32, stats: PatchStats { changed, added: 0u64, overflow: 0u64, bytes: total } }, digest, companion_path, companion_digest)
 }
@@ -321,14 +321,14 @@ pub fn publish_dynamic_digest(
     image: Image,
     entry_slot: u32,
     ret_u8: bool,
-    const_ids: Vec<blood.Hash>,
+    const_ids: Vec<bloody.Hash>,
     layer1_dir: str,
     require_private: bool,
-    manifest: blood.dev.Layer1Exports,
+    manifest: bloody.dev.Layer1Exports,
     interp: str,
     path: str,
     domain: str,
-) -> (Ack, blood.Hash, str, blood.Hash) needs { std.os.Libc } fails { blood.dev.Fallback } {
+) -> (Ack, bloody.Hash, str, bloody.Hash) needs { std.os.Libc } fails { bloody.dev.Fallback } {
     if !dyn_cstr_ok(path) || path.ends_with("/") || std.path.file_name_view_in(std.path.PathFlavor.Posix, path) is .None {
         fail decline("dynamic x64: invalid output path")
     }

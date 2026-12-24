@@ -126,7 +126,7 @@ function suppressionTargets(frame) {
   return [null, null]
 }
 
-// Suppress Blood's internal caret/selection/preedit marks for the focused single-line textField
+// Suppress Bloody's internal caret/selection/preedit marks for the focused single-line textField
 // (tagged `QUAD_FIELD_MARK` by `emit_paint_rect(..., own_clip = true)` in paint_rect.bd, on
 // the matching overlay layer) and the focus-ring quad when focus came from a pointer
 // (`gpu_encode.bd:449-461`: same overlay bit, clear fill, 1.5 pt border, outset 3.5 pt on all

@@ -1,6 +1,6 @@
 /// Tests for headerless 24-byte `buf<T>` and `str` (`{ ptr, len, cap }`), static `cap == 0`
 /// semantics, symmetric `class_of(bytes)` free-list caching, per-class depth budgets, deep cyclic drops, and the
-/// `BLOOD_RT_SCRUB=1` / `BLOOD_RT_NOCACHE=1` sanitizers.
+/// `BDC_RT_SCRUB=1` / `BDC_RT_NOCACHE=1` sanitizers.
 namespace std.rt;
 
 /// A malloc'd headerless block holding `len` u64 items `1..=len` at offset 0 (like static `.rodata`
@@ -604,7 +604,7 @@ test "plain cache reuses encoded links across inline and extended classes" {
     restore_sanitizer(saved)
 }
 
-test "BLOOD_RT_SCRUB keeps the cache on, scrubs past the link words and finds a write after free" {
+test "BDC_RT_SCRUB keeps the cache on, scrubs past the link words and finds a write after free" {
     let saved = with_sanitizer(CACHE_SCRUB_ON)
     assert rt_scrub_enabled() && !rt_nocache_enabled()
     let h = buf_alloc_checked(3u64, 8u64, 0u64)
@@ -630,7 +630,7 @@ test "BLOOD_RT_SCRUB keeps the cache on, scrubs past the link words and finds a 
     restore_sanitizer(saved)
 }
 
-test "BLOOD_RT_SCRUB finds a second free of a cached block and a write into its link words" {
+test "BDC_RT_SCRUB finds a second free of a cached block and a write into its link words" {
     let saved = with_sanitizer(CACHE_SCRUB_ON)
     let a = buf_alloc_checked(3u64, 8u64, 0u64)
     let b = buf_alloc_checked(3u64, 8u64, 0u64)
@@ -705,7 +705,7 @@ test "CACHE_DEPTH_MASK fits buf_cache_depth tightly in 9 bits and cache_link_tag
     restore_sanitizer(saved)
 }
 
-test "BLOOD_RT_NOCACHE hands every block straight to the host and leaves every class empty" {
+test "BDC_RT_NOCACHE hands every block straight to the host and leaves every class empty" {
     let saved = with_sanitizer(CACHE_NOCACHE_ON)
     assert rt_nocache_enabled() && !rt_scrub_enabled()
     for k in 0..BUF_CACHE_CLASSES {
@@ -746,7 +746,7 @@ test "every class's blocks align an @align(32) or @align(64) item, fresh, reused
     buf_flush()
 }
 
-test "BLOOD_RT_SCRUB hands an @align(32) or @align(64) item's cached block back aligned and intact" {
+test "BDC_RT_SCRUB hands an @align(32) or @align(64) item's cached block back aligned and intact" {
     let saved = with_sanitizer(CACHE_SCRUB_ON)
     for size in [32u64, 64u64] {
         for cap in 1u64..70u64 {
@@ -782,7 +782,7 @@ priv fn wide_vecs_hold(n: u64) -> bool {
     ok && narrow.len() == n && wide.len() == n
 }
 
-test "a Vec of @align(32) or @align(64) items grows, reads back and drops under BLOOD_RT_SCRUB" {
+test "a Vec of @align(32) or @align(64) items grows, reads back and drops under BDC_RT_SCRUB" {
     assert std.mem.align_of<Line32>() == 32u64 && std.mem.size_of<Line32>() == 32u64
     assert std.mem.align_of<Line64>() == 64u64 && std.mem.size_of<Line64>() == 64u64
     let saved = with_sanitizer(CACHE_SCRUB_ON)
@@ -904,12 +904,12 @@ priv fn c_string(text: str) -> u64 {
     p
 }
 
-test "BLOOD_THREADS accepts only whole decimal pool limits within the slot count" {
+test "BDC_THREADS accepts only whole decimal pool limits within the slot count" {
     let env = rt_alloc(16)
     defer rt_free(env)
     rt_store_u64(env, 8, 0)
     for value in ["1", "8", "64", "65", "4096", "0", "4097", "", "8x", "-2", "999999999999999999999"] {
-        let entry = c_string("BLOOD_THREADS=$value")
+        let entry = c_string("BDC_THREADS=$value")
         rt_store_u64(env, 0, entry)
         let expected = if value == "1" || value == "8" || value == "64" || value == "65" || value == "4096" { std.text.parse_u64(value) ?? 0 } else { 0 }
         assert pool_env_limit(env) == expected
@@ -973,13 +973,13 @@ priv fn pool_env_write_file(dir: str, name: str, content: Vec<u8>) -> str needs 
     path
 }
 
-test "PoolEnvScan streams BLOOD_THREADS values across 1, 3 and full-slice splits" {
+test "PoolEnvScan streams BDC_THREADS values across 1, 3 and full-slice splits" {
     let buf: u64 = rt_alloc(256u64);
     defer rt_free(buf)
     let values: [str; 10] = ["1", "2", "64", "4096", "0", "4097", "", "8x", "-2", "999999999999999999999"];
     let want: [u64; 10] = [1u64, 2u64, 64u64, 4096u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64];
     for vi in 0..values.len {
-        let text: str = "BLOOD_THREADS=${values[vi]}";
+        let text: str = "BDC_THREADS=${values[vi]}";
         let len: u64 = env_test_put(buf, 0u64, text);
         rt_store_u8(buf, len, 0u8);
         let total: u64 = len + 1u64;
@@ -989,7 +989,7 @@ test "PoolEnvScan streams BLOOD_THREADS values across 1, 3 and full-slice splits
             assert env_scan_buffer_limit(buf, len, chunk, EnvCase.Exact) == want[vi]
         }
     }
-    let bare_len: u64 = env_test_put(buf, 0u64, "BLOOD_THREADS=42");
+    let bare_len: u64 = env_test_put(buf, 0u64, "BDC_THREADS=42");
     assert env_scan_buffer_limit(buf, bare_len, 1u64, EnvCase.Exact) == 42u64
     assert env_scan_buffer_limit(buf, bare_len, 3u64, EnvCase.Exact) == 42u64
     assert env_scan_buffer_limit(buf, bare_len, bare_len, EnvCase.Exact) == 42u64
@@ -998,43 +998,43 @@ test "PoolEnvScan streams BLOOD_THREADS values across 1, 3 and full-slice splits
 test "PoolEnvScan honors first-wins and ignores prefix and suffix near-matches" {
     let buf: u64 = rt_alloc(256u64);
     defer rt_free(buf)
-    let a1: u64 = env_test_put(buf, 0u64, "BLOOD_THREADS=6");
+    let a1: u64 = env_test_put(buf, 0u64, "BDC_THREADS=6");
     rt_store_u8(buf, a1, 0u8);
-    let b1: u64 = env_test_put(buf, a1 + 1u64, "BLOOD_THREADS=4");
+    let b1: u64 = env_test_put(buf, a1 + 1u64, "BDC_THREADS=4");
     rt_store_u8(buf, b1, 0u8);
     let valid_total: u64 = b1 + 1u64;
     assert env_scan_buffer_limit(buf, valid_total, 1u64, EnvCase.Exact) == 6u64
     assert env_scan_buffer_limit(buf, valid_total, 3u64, EnvCase.Exact) == 6u64
     assert env_scan_buffer_limit(buf, valid_total, valid_total, EnvCase.Exact) == 6u64
 
-    let a2: u64 = env_test_put(buf, 0u64, "BLOOD_THREADS=bad");
+    let a2: u64 = env_test_put(buf, 0u64, "BDC_THREADS=bad");
     rt_store_u8(buf, a2, 0u8);
-    let b2: u64 = env_test_put(buf, a2 + 1u64, "BLOOD_THREADS=4");
+    let b2: u64 = env_test_put(buf, a2 + 1u64, "BDC_THREADS=4");
     rt_store_u8(buf, b2, 0u8);
     let bad_total: u64 = b2 + 1u64;
     assert env_scan_buffer_limit(buf, bad_total, 1u64, EnvCase.Exact) == 0u64
     assert env_scan_buffer_limit(buf, bad_total, 3u64, EnvCase.Exact) == 0u64
 
-    let p1: u64 = env_test_put(buf, 0u64, "MY_BLOOD_THREADS=1");
+    let p1: u64 = env_test_put(buf, 0u64, "MY_BDC_THREADS=1");
     rt_store_u8(buf, p1, 0u8);
-    let p2: u64 = env_test_put(buf, p1 + 1u64, "BLOOD_THREADS=6");
+    let p2: u64 = env_test_put(buf, p1 + 1u64, "BDC_THREADS=6");
     rt_store_u8(buf, p2, 0u8);
     let pref_total: u64 = p2 + 1u64;
     assert env_scan_buffer_limit(buf, pref_total, 1u64, EnvCase.Exact) == 6u64
     assert env_scan_buffer_limit(buf, p1 + 1u64, 3u64, EnvCase.Exact) == 0u64
 
-    let s1: u64 = env_test_put(buf, 0u64, "BLOOD_THREADS_X=1");
+    let s1: u64 = env_test_put(buf, 0u64, "BDC_THREADS_X=1");
     rt_store_u8(buf, s1, 0u8);
-    let s2: u64 = env_test_put(buf, s1 + 1u64, "BLOOD_THREADS=6");
+    let s2: u64 = env_test_put(buf, s1 + 1u64, "BDC_THREADS=6");
     rt_store_u8(buf, s2, 0u8);
     assert env_scan_buffer_limit(buf, s2 + 1u64, 1u64, EnvCase.Exact) == 6u64
     assert env_scan_buffer_limit(buf, s1 + 1u64, 3u64, EnvCase.Exact) == 0u64
 
-    let lower: u64 = env_test_put(buf, 0u64, "blood_threads=5");
+    let lower: u64 = env_test_put(buf, 0u64, "bloody_threads=5");
     rt_store_u8(buf, lower, 0u8);
     assert env_scan_buffer_limit(buf, lower + 1u64, 1u64, EnvCase.Exact) == 0u64
     assert env_scan_buffer_limit(buf, lower + 1u64, 3u64, EnvCase.WinKey) == 5u64
-    let mixed: u64 = env_test_put(buf, 0u64, "Blood_Threads=5");
+    let mixed: u64 = env_test_put(buf, 0u64, "Bloody_Threads=5");
     rt_store_u8(buf, mixed, 0u8);
     assert env_scan_buffer_limit(buf, mixed + 1u64, 1u64, EnvCase.WinKey) == 5u64
     assert env_scan_buffer_limit(buf, mixed + 1u64, 3u64, EnvCase.Exact) == 0u64
@@ -1056,17 +1056,17 @@ test "procargs2_env_offset and pool_env_limit_procargs2 parse Darwin KERN_PROCAR
     let env_off: u64 = off;
     off = env_test_put(buf, off, "PATH=/bin");
     rt_store_u8(buf, off, 0u8); off = off + 1u64;
-    off = env_test_put(buf, off, "BLOOD_THREADS=5");
+    off = env_test_put(buf, off, "BDC_THREADS=5");
     rt_store_u8(buf, off, 0u8); off = off + 1u64;
     rt_store_u8(buf, off, 0u8); off = off + 1u64;
-    off = env_test_put(buf, off, "BLOOD_THREADS=9");
+    off = env_test_put(buf, off, "BDC_THREADS=9");
     rt_store_u8(buf, off, 0u8); off = off + 1u64;
     assert procargs2_env_offset(buf, off) == env_off
     assert pool_env_limit_procargs2(buf, off) == 5u64
     assert procargs2_env_offset(buf, env_off) == env_off
     assert pool_env_limit_procargs2(buf, env_off) == 0u64
 
-    // argc = 1, argv[0] = "a", envp ["FOO=bar"] then post-envp apple[] "BLOOD_THREADS=9".
+    // argc = 1, argv[0] = "a", envp ["FOO=bar"] then post-envp apple[] "BDC_THREADS=9".
     env_put_u32_le(buf, 0u64, 1u32);
     off = 4u64;
     off = env_test_put(buf, off, "p");
@@ -1079,7 +1079,7 @@ test "procargs2_env_offset and pool_env_limit_procargs2 parse Darwin KERN_PROCAR
     off = env_test_put(buf, off, "FOO=bar");
     rt_store_u8(buf, off, 0u8); off = off + 1u64;
     rt_store_u8(buf, off, 0u8); off = off + 1u64;
-    off = env_test_put(buf, off, "BLOOD_THREADS=9");
+    off = env_test_put(buf, off, "BDC_THREADS=9");
     rt_store_u8(buf, off, 0u8); off = off + 1u64;
     assert argv_off == 12u64
     assert procargs2_env_offset(buf, off) == foo_off
@@ -1095,7 +1095,7 @@ test "procargs2_env_offset and pool_env_limit_procargs2 parse Darwin KERN_PROCAR
         off = env_pad_xnu_exec(buf, off);
         rt_store_u8(buf, off, 0u8); off = off + 1u64;
         let empty_argv_off: u64 = off;
-        off = env_test_put(buf, off, "BLOOD_THREADS=3");
+        off = env_test_put(buf, off, "BDC_THREADS=3");
         rt_store_u8(buf, off, 0u8); off = off + 1u64;
         rt_store_u8(buf, off, 0u8); off = off + 1u64;
         assert procargs2_env_offset(buf, off) == empty_argv_off
@@ -1113,7 +1113,7 @@ test "procargs2_env_offset and pool_env_limit_procargs2 parse Darwin KERN_PROCAR
     rt_store_u8(buf, off, 0u8); off = off + 1u64;
     let empty_env_off: u64 = off;
     rt_store_u8(buf, off, 0u8); off = off + 1u64;
-    off = env_test_put(buf, off, "BLOOD_THREADS=9");
+    off = env_test_put(buf, off, "BDC_THREADS=9");
     rt_store_u8(buf, off, 0u8); off = off + 1u64;
     assert procargs2_env_offset(buf, off) == empty_env_off
     assert pool_env_limit_procargs2(buf, off) == 0u64
@@ -1146,13 +1146,13 @@ test "procargs2_env_offset and pool_env_limit_procargs2 parse Darwin KERN_PROCAR
 test "pool_env_limit_fd scans Linux environ files across chunk boundaries and NUL rules" {
     if std.os.target_os() != 0u8 || std.perf.steps() != 0u64 { return }
     provide { std.os.Libc } {
-        let dir: str = std.os.temp_dir("/tmp", "blood-pool-env")?
+        let dir: str = std.os.temp_dir("/tmp", "bdc-pool-env")?
         defer { let _ = (try std.os.remove_all(dir)).ok() }
         let straddle: Vec<u8> = Vec.new()
         straddle.push_str("PAD=")
         for _i in 0..500u64 { straddle.push(120u8) }
         straddle.push(0u8)
-        straddle.push_str("BLOOD_THREADS=3")
+        straddle.push_str("BDC_THREADS=3")
         straddle.push(0u8)
         let p1: str = pool_env_write_file(dir, "straddle.env", straddle)?
         let fd1: std.os.Fd = std.os.open(p1, std.os.O_RDONLY, 0u32)?
@@ -1161,9 +1161,9 @@ test "pool_env_limit_fd scans Linux environ files across chunk boundaries and NU
         assert pool_env_limit_fd(raw1) == 3u64
 
         let bad_first: Vec<u8> = Vec.new()
-        bad_first.push_str("BLOOD_THREADS=bad")
+        bad_first.push_str("BDC_THREADS=bad")
         bad_first.push(0u8)
-        bad_first.push_str("BLOOD_THREADS=4")
+        bad_first.push_str("BDC_THREADS=4")
         bad_first.push(0u8)
         let p2: str = pool_env_write_file(dir, "bad-first.env", bad_first)?
         let fd2: std.os.Fd = std.os.open(p2, std.os.O_RDONLY, 0u32)?
@@ -1172,7 +1172,7 @@ test "pool_env_limit_fd scans Linux environ files across chunk boundaries and NU
         assert pool_env_limit_fd(raw2) == 0u64
 
         let no_nul: Vec<u8> = Vec.new()
-        no_nul.push_str("BLOOD_THREADS=42")
+        no_nul.push_str("BDC_THREADS=42")
         let p3: str = pool_env_write_file(dir, "no-nul.env", no_nul)?
         let fd3: std.os.Fd = std.os.open(p3, std.os.O_RDONLY, 0u32)?
         let raw3: i32 = fd3.borrow().raw_fd()
@@ -1182,7 +1182,7 @@ test "pool_env_limit_fd scans Linux environ files across chunk boundaries and NU
 
         // Mid-digit cap truncation fails closed to 0 instead of reporting the partial number.
         let cap_trunc: Vec<u8> = Vec.new()
-        cap_trunc.push_str("BLOOD_THREADS=128")
+        cap_trunc.push_str("BDC_THREADS=128")
         cap_trunc.push(0u8)
         let p4: str = pool_env_write_file(dir, "cap-trunc.env", cap_trunc)?
         let fd4: std.os.Fd = std.os.open(p4, std.os.O_RDONLY, 0u32)?
@@ -1191,7 +1191,7 @@ test "pool_env_limit_fd scans Linux environ files across chunk boundaries and NU
         assert pool_env_limit_fd_capped(raw4, 15u64) == 0u64
 
         let cap_bad: Vec<u8> = Vec.new()
-        cap_bad.push_str("BLOOD_THREADS=1bad")
+        cap_bad.push_str("BDC_THREADS=1bad")
         cap_bad.push(0u8)
         let p5: str = pool_env_write_file(dir, "cap-bad.env", cap_bad)?
         let fd5: std.os.Fd = std.os.open(p5, std.os.O_RDONLY, 0u32)?
@@ -1201,7 +1201,7 @@ test "pool_env_limit_fd scans Linux environ files across chunk boundaries and NU
 
         // Including the terminating NUL reaches Done before the cap.
         let cap_ok: Vec<u8> = Vec.new()
-        cap_ok.push_str("BLOOD_THREADS=12")
+        cap_ok.push_str("BDC_THREADS=12")
         cap_ok.push(0u8)
         let p6: str = pool_env_write_file(dir, "cap-ok.env", cap_ok)?
         let fd6: std.os.Fd = std.os.open(p6, std.os.O_RDONLY, 0u32)?
@@ -1211,7 +1211,7 @@ test "pool_env_limit_fd scans Linux environ files across chunk boundaries and NU
 
         // A bare number with no NUL: 16 bytes hits the cap (0), while 17 reaches EOF and succeeds.
         let cap_no_nul: Vec<u8> = Vec.new()
-        cap_no_nul.push_str("BLOOD_THREADS=12")
+        cap_no_nul.push_str("BDC_THREADS=12")
         let p7: str = pool_env_write_file(dir, "cap-no-nul.env", cap_no_nul)?
         let fd7: std.os.Fd = std.os.open(p7.clone(), std.os.O_RDONLY, 0u32)?
         let raw7: i32 = fd7.borrow().raw_fd()
@@ -1302,9 +1302,9 @@ priv fn rt_buf_test_nop_pthread_entry(arg: u64) -> u64 {
     0u64
 }
 
-/// Mutates live `environ` (`BLOOD_THREADS=77`, `BLOOD_RT_SCRUB=1`) while still single-threaded,
+/// Mutates live `environ` (`BDC_THREADS=77`, `BDC_RT_SCRUB=1`) while still single-threaded,
 /// spawns and joins one foreign pthread, then checks that `rt_sanitize_init` latches
-/// `BLOOD_THREADS` from the kernel's initial `execve` string block (never mutated by
+/// `BDC_THREADS` from the kernel's initial `execve` string block (never mutated by
 /// `setenv`/`putenv`, never read from mutated live `environ`, never sanitizer knobs) and
 /// `PoolTasks.width()`.
 priv fn rt_buf_test_mt_latch() {
@@ -1314,9 +1314,9 @@ priv fn rt_buf_test_mt_latch() {
     assert pool_state() == POOL_IDLE
     if !was_mt {
         assert exec_limit == pool_env_limit(rt_knob_env(rt_state_get(STATE_ENVIRON), rt_env_secure()))
-        let set_threads: i32 = provide { RtBufEnvSys } { RtBufEnvSys.setenv("BLOOD_THREADS", "77", 1i32) };
+        let set_threads: i32 = provide { RtBufEnvSys } { RtBufEnvSys.setenv("BDC_THREADS", "77", 1i32) };
         assert set_threads == 0i32
-        let set_scrub: i32 = provide { RtBufEnvSys } { RtBufEnvSys.setenv("BLOOD_RT_SCRUB", "1", 1i32) };
+        let set_scrub: i32 = provide { RtBufEnvSys } { RtBufEnvSys.setenv("BDC_RT_SCRUB", "1", 1i32) };
         assert set_scrub == 0i32
     }
     if false { let _ = rt_buf_test_nop_pthread_entry(0u64) }
@@ -1343,9 +1343,9 @@ priv fn rt_buf_test_mt_latch() {
     assert std.rt.atomic_load_at<u32>(root_at(ROOT_SAN_ONCE), std.sync.Ordering.Acquire) == (san.to_u32() | SAN_LATCH_MT)
 
     // A non-pool thread on a multi-threaded host skips sanitizer/profiler/lockdep/guard knobs and
-    // reads BLOOD_THREADS from the kernel's initial `execve` string block through the shared
+    // reads BDC_THREADS from the kernel's initial `execve` string block through the shared
     // rt_once_commit_u32 hook. Seed ROOT_POOL_LIMIT with a distinct sentinel so we prove the hook
-    // actively overwrote it even when BLOOD_THREADS is unset.
+    // actively overwrote it even when BDC_THREADS is unset.
     let sentinel: u64 = if exec_limit == 99u64 { 98u64 } else { 99u64 };
     std.rt.atomic_store_at<u32>(root_at(ROOT_SAN_ONCE), 0u32, std.sync.Ordering.Release)
     std.rt.atomic_store_at<u64>(root_at(ROOT_POOL_LIMIT), sentinel, std.sync.Ordering.Release)
@@ -1370,7 +1370,7 @@ priv fn rt_buf_test_mt_latch() {
     }
 }
 
-test "rt_sanitize_init latches BLOOD_THREADS and Tasks.width when a foreign pthread exists before pool_start" {
+test "rt_sanitize_init latches BDC_THREADS and Tasks.width when a foreign pthread exists before pool_start" {
     if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return }
     provide { std.test.TrapChild } {
         std.test.expect_clean(|| { rt_buf_test_mt_latch() })
@@ -1380,8 +1380,8 @@ test "rt_sanitize_init latches BLOOD_THREADS and Tasks.width when a foreign pthr
 test "secure execution masks runtime flags and guard settings before scanning environ" {
     assert !rt_env_secure()
     let env = rt_alloc(48u64)
-    let keys: [str; 5] = ["BLOOD_RT_SCRUB=1", "BLOOD_RT_NOCACHE=1", "BLOOD_RT_GUARD=1",
-        "BLOOD_RT_GUARD_UNDERFLOW=1", "BLOOD_RT_GUARD_QUARANTINE=7"]
+    let keys: [str; 5] = ["BDC_RT_SCRUB=1", "BDC_RT_NOCACHE=1", "BDC_RT_GUARD=1",
+        "BDC_RT_GUARD_UNDERFLOW=1", "BDC_RT_GUARD_QUARANTINE=7"]
     for i in 0..keys.len { rt_store_u64(env, i * 8u64, c_string(keys[i])) }
     rt_store_u64(env, 40u64, 0u64)
     let normal = rt_knob_env(env, false)
@@ -1396,26 +1396,26 @@ test "secure execution masks runtime flags and guard settings before scanning en
     rt_free(env)
 }
 
-test "the sanitizer flags come from exact BLOOD_RT_SCRUB=1 and BLOOD_RT_NOCACHE=1 environ entries" {
-    let nocache = c_string("BLOOD_RT_NOCACHE=1")
-    let near = c_string("BLOOD_RT_SCRUB=10")
+test "the sanitizer flags come from exact BDC_RT_SCRUB=1 and BDC_RT_NOCACHE=1 environ entries" {
+    let nocache = c_string("BDC_RT_NOCACHE=1")
+    let near = c_string("BDC_RT_SCRUB=10")
     let other = c_string("PATH=/bin")
-    assert env_is(nocache, "BLOOD_RT_NOCACHE=1") && !env_is(nocache, "BLOOD_RT_SCRUB=1")
-    assert !env_is(near, "BLOOD_RT_SCRUB=1") && !env_is(other, "BLOOD_RT_NOCACHE=1")
+    assert env_is(nocache, "BDC_RT_NOCACHE=1") && !env_is(nocache, "BDC_RT_SCRUB=1")
+    assert !env_is(near, "BDC_RT_SCRUB=1") && !env_is(other, "BDC_RT_NOCACHE=1")
     let env = rt_alloc(32u64)
     rt_store_u64(env, 0u64, other)
     rt_store_u64(env, 8u64, near)
     rt_store_u64(env, 16u64, nocache)
     rt_store_u64(env, 24u64, 0u64)
-    assert env_has(env, "BLOOD_RT_NOCACHE=1") && !env_has(env, "BLOOD_RT_SCRUB=1") && !env_has(0u64, "PATH=/bin")
+    assert env_has(env, "BDC_RT_NOCACHE=1") && !env_has(env, "BDC_RT_SCRUB=1") && !env_has(0u64, "PATH=/bin")
     let flags = sanitize_word(0u64, env)
     assert flags == CACHE_SAN_INIT | CACHE_NOCACHE_ON
     assert sanitize_word(0u64, 0u64) == CACHE_SAN_INIT
-    rt_store_u64(env, 8u64, c_string("BLOOD_RT_SCRUB=1"))
+    rt_store_u64(env, 8u64, c_string("BDC_RT_SCRUB=1"))
     assert sanitize_word(0u64, env) == CACHE_SAN_INIT | CACHE_NOCACHE_ON | CACHE_SCRUB_ON
-    // `BLOOD_RT_GUARD=1` latches the guard and, with it, the cache-less path.
+    // `BDC_RT_GUARD=1` latches the guard and, with it, the cache-less path.
     rt_free(rt_load_u64(env, 8u64))
-    let guard = c_string("BLOOD_RT_GUARD=1")
+    let guard = c_string("BDC_RT_GUARD=1")
     rt_store_u64(env, 8u64, guard)
     assert sanitize_word(0u64, env) == CACHE_SAN_INIT | CACHE_NOCACHE_ON | CACHE_GUARD_ON
     assert sanitize_word(CACHE_GUARD_ON, 0u64) == CACHE_SAN_INIT
@@ -1429,14 +1429,14 @@ test "the sanitizer flags come from exact BLOOD_RT_SCRUB=1 and BLOOD_RT_NOCACHE=
     rt_free(other)
 }
 
-test "Windows sanitizer env matching handles mixed-case BLOOD_RT_* keys while Exact stays case-sensitive" {
-    let lower_p = c_string("blood_rt_scrub=1")
-    let mixed_n = c_string("Blood_Rt_Nocache=1")
-    let bad_val = c_string("blood_rt_scrub=10")
-    assert !env_is_case(lower_p, "BLOOD_RT_SCRUB=1", EnvCase.Exact)
-    assert env_is_case(lower_p, "BLOOD_RT_SCRUB=1", EnvCase.WinKey)
-    assert env_is_case(mixed_n, "BLOOD_RT_NOCACHE=1", EnvCase.WinKey)
-    assert !env_is_case(bad_val, "BLOOD_RT_SCRUB=1", EnvCase.WinKey)
+test "Windows sanitizer env matching handles mixed-case BDC_RT_* keys while Exact stays case-sensitive" {
+    let lower_p = c_string("bloody_rt_scrub=1")
+    let mixed_n = c_string("Bloody_Rt_Nocache=1")
+    let bad_val = c_string("bloody_rt_scrub=10")
+    assert !env_is_case(lower_p, "BDC_RT_SCRUB=1", EnvCase.Exact)
+    assert env_is_case(lower_p, "BDC_RT_SCRUB=1", EnvCase.WinKey)
+    assert env_is_case(mixed_n, "BDC_RT_NOCACHE=1", EnvCase.WinKey)
+    assert !env_is_case(bad_val, "BDC_RT_SCRUB=1", EnvCase.WinKey)
     let env = rt_alloc(32u64)
     rt_store_u64(env, 0u64, lower_p)
     rt_store_u64(env, 8u64, mixed_n)
@@ -1444,7 +1444,7 @@ test "Windows sanitizer env matching handles mixed-case BLOOD_RT_* keys while Ex
     rt_store_u64(env, 24u64, 0u64)
     assert sanitize_word_in(0u64, env, EnvCase.Exact) == CACHE_SAN_INIT
     assert sanitize_word_in(0u64, env, EnvCase.WinKey) == CACHE_SAN_INIT | CACHE_SCRUB_ON | CACHE_NOCACHE_ON
-    let lower_g = c_string("blood_rt_guard=1")
+    let lower_g = c_string("bloody_rt_guard=1")
     rt_store_u64(env, 16u64, lower_g)
     assert sanitize_word_in(0u64, env, EnvCase.Exact) == CACHE_SAN_INIT
     assert sanitize_word_in(0u64, env, EnvCase.WinKey) == CACHE_SAN_INIT | CACHE_SCRUB_ON | CACHE_NOCACHE_ON | CACHE_GUARD_ON
@@ -1632,7 +1632,7 @@ test "strings worker threads carve read back and free on the caller after the wo
     }
 }
 
-test "a slab block freed under BLOOD_RT_NOCACHE goes back to its slab, and a host block to the host" {
+test "a slab block freed under BDC_RT_NOCACHE goes back to its slab, and a host block to the host" {
     if rt_nocache_enabled() { return }
     buf_flush()
     let b = buf_alloc_checked(3u64, 8u64, 0u64)
@@ -1651,7 +1651,7 @@ test "a slab block freed under BLOOD_RT_NOCACHE goes back to its slab, and a hos
     assert cache_count(0u64) == 0u64
 }
 
-test "BLOOD_RT_SCRUB scrubs a block its slab lists and finds a write after its free" {
+test "BDC_RT_SCRUB scrubs a block its slab lists and finds a write after its free" {
     let saved = with_sanitizer(CACHE_SCRUB_ON)
     let k = 0u64
     let filler = take_blocks(k, buf_cache_depth(k))
@@ -1676,7 +1676,7 @@ test "BLOOD_RT_SCRUB scrubs a block its slab lists and finds a write after its f
 /// A block the cache handed back to its slab and then freed again sits on the slab's list, not the
 /// cache's: the cache's own walk misses it, so the scrubbed free asks the slab too, and only for a
 /// well-formed block of the slab range and the right class.
-test "BLOOD_RT_SCRUB sees a second free of a block its slab already lists, which the cache's list misses" {
+test "BDC_RT_SCRUB sees a second free of a block its slab already lists, which the cache's list misses" {
     let saved = with_sanitizer(CACHE_SCRUB_ON)
     let k = 0u64
     let filler = take_blocks(k, buf_cache_depth(k))
@@ -1700,7 +1700,7 @@ test "BLOOD_RT_SCRUB sees a second free of a block its slab already lists, which
 /// The cache's scrubbed free asks a slab's atomic owner word before it reads that slab's class or
 /// free-list bits, so it never races the owner's words; the slab's own remote free ([[slab_give]])
 /// then reads the free-list bit atomically, and only under `scrub`.
-test "BLOOD_RT_SCRUB's cache-level double-free check reads no free-list bits of a slab another thread owns" {
+test "BDC_RT_SCRUB's cache-level double-free check reads no free-list bits of a slab another thread owns" {
     let saved = with_sanitizer(CACHE_SCRUB_ON)
     let k = 0u64
     let filler = take_blocks(k, buf_cache_depth(k))
@@ -1726,18 +1726,18 @@ priv fn free_worker_strings() -> u64 {
 }
 
 /// A scrubbed free of a block another thread's slab carved asks that slab's owner word, never its
-/// class or free-list bits: thousands of such frees under `BLOOD_RT_SCRUB` trap nothing.
-test "BLOOD_RT_SCRUB frees strings worker threads carved without reading their slabs' bits" {
+/// class or free-list bits: thousands of such frees under `BDC_RT_SCRUB` trap nothing.
+test "BDC_RT_SCRUB frees strings worker threads carved without reading their slabs' bits" {
     let saved = with_sanitizer(CACHE_SCRUB_ON)
     let n = free_worker_strings()
     restore_sanitizer(saved)
     assert n == 8u64
 }
 
-/// Under `BLOOD_RT_SCRUB` only a class `k` block of a slab this thread owns is cacheable: another
+/// Under `BDC_RT_SCRUB` only a class `k` block of a slab this thread owns is cacheable: another
 /// thread's slab block goes to [[slab_give]] (counted in `SLAB_REMOTE`), and a released one goes
 /// there too, where its late free traps `double_free` instead of being cached and handed out again.
-test "BLOOD_RT_SCRUB caches only a class-k block its own thread's slab carved" {
+test "BDC_RT_SCRUB caches only a class-k block its own thread's slab carved" {
     let at = slab_chunk_new()
     assert at != 0u64
     let s = at + SLAB_BYTES
@@ -2455,7 +2455,7 @@ test "rt_latch_slow_free tags SAN_LATCH_BUSY, parks, and returns only after the 
     }
     provide { std.tasks.Tasks = std.rt.OffPoolTasks } {
         scope {
-            // An `std.rt.OffPoolTasks` worker is a dedicated OS thread even under `BLOOD_THREADS=1`; spawning it
+            // An `std.rt.OffPoolTasks` worker is a dedicated OS thread even under `BDC_THREADS=1`; spawning it
             // also latches `SAN_LATCH_MT`, so the test takes the latch back to a bare
             // `SAN_LATCH_BUSY` itself, the shape `rt_sanitize_init` publishes.
             let p = fork { latch_release_worker(job) }
@@ -2493,7 +2493,7 @@ test "a live block out of an abandoned slab never splices into this thread's TLS
     std.rt.atomic_store_at<u32>(root_at(ROOT_SAN_ONCE), CACHE_SAN_INIT.to_u32(), std.sync.Ordering.Release)
     tls_set(TLS_FLAGS, CACHE_SAN_INIT)
     // One class-0 block stays live across the flush, so its slab is abandoned with the block still
-    // out: the `BLOOD_THREADS=1` shape, where `buf_flush` is the only abandonment and no worker
+    // out: the `BDC_THREADS=1` shape, where `buf_flush` is the only abandonment and no worker
     // ever spawned to latch the slow path.
     let b: u64 = buf_alloc_checked(3u64, 8u64, 0u64)
     assert b != 0u64
@@ -2648,7 +2648,7 @@ test "buf_block and cache_take handle align 0 with warm cache and reject non-pow
 }
 
 test "buf_free_bytes and buf_free_sized treat null address as a safe no-op in every mode" {
-    // Under active process sanitizer (BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1).
+    // Under active process sanitizer (BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1).
     buf_free_bytes(0u64, 32u64);
     buf_free_bytes(0u64, 128u64);
     buf_free_bytes(0u64, 8192u64);
@@ -2910,18 +2910,18 @@ test "cache_ext_new preserves an already-installed TLS_BUF_EXT" {
 test "prof_env_fd rejects unset, stdio, negative, overflow, and non-digit values" {
     assert prof_env_fd(0u64) == 0u64
     let cases: [str; 12] = [
-        "BLOOD_PROFILE_STATS_FD=",
-        "BLOOD_PROFILE_STATS_FD=0",
-        "BLOOD_PROFILE_STATS_FD=1",
-        "BLOOD_PROFILE_STATS_FD=2",
-        "BLOOD_PROFILE_STATS_FD=-1",
-        "BLOOD_PROFILE_STATS_FD=+3",
-        "BLOOD_PROFILE_STATS_FD= 3",
-        "BLOOD_PROFILE_STATS_FD=3abc",
-        "BLOOD_PROFILE_STATS_FD=0x3",
-        "BLOOD_PROFILE_STATS_FD=1048577",
-        "BLOOD_PROFILE_STATS_FD=999999999999999999999",
-        "blood_profile_stats_fd=3",
+        "BDC_PROFILE_STATS_FD=",
+        "BDC_PROFILE_STATS_FD=0",
+        "BDC_PROFILE_STATS_FD=1",
+        "BDC_PROFILE_STATS_FD=2",
+        "BDC_PROFILE_STATS_FD=-1",
+        "BDC_PROFILE_STATS_FD=+3",
+        "BDC_PROFILE_STATS_FD= 3",
+        "BDC_PROFILE_STATS_FD=3abc",
+        "BDC_PROFILE_STATS_FD=0x3",
+        "BDC_PROFILE_STATS_FD=1048577",
+        "BDC_PROFILE_STATS_FD=999999999999999999999",
+        "bloody_profile_stats_fd=3",
     ]
     let env: u64 = rt_alloc(16u64)
     rt_store_u64(env, 8u64, 0u64)
@@ -2931,11 +2931,11 @@ test "prof_env_fd rejects unset, stdio, negative, overflow, and non-digit values
         assert prof_env_fd(env) == 0u64
         rt_free(s)
     }
-    let ok3: u64 = c_string("BLOOD_PROFILE_STATS_FD=3")
+    let ok3: u64 = c_string("BDC_PROFILE_STATS_FD=3")
     rt_store_u64(env, 0u64, ok3)
     assert prof_env_fd(env) == 4u64
     rt_free(ok3)
-    let ok_max: u64 = c_string("BLOOD_PROFILE_STATS_FD=1048576")
+    let ok_max: u64 = c_string("BDC_PROFILE_STATS_FD=1048576")
     rt_store_u64(env, 0u64, ok_max)
     assert prof_env_fd(env) == 1048577u64
     rt_free(ok_max)
@@ -3135,20 +3135,20 @@ test "rt_prof_init_env rejects closed fd, mismatched PPID, and skips fcntl when 
         let closed_fd = std.os.open("/dev/null", std.os.O_RDONLY, 0u32)?
         let closed_raw: i32 = closed_fd.borrow().raw_fd()
         std.os.close_quiet(move closed_fd)
-        let s_closed: u64 = c_string("BLOOD_PROFILE_STATS_FD=$closed_raw")
+        let s_closed: u64 = c_string("BDC_PROFILE_STATS_FD=$closed_raw")
         rt_store_u64(env, 0u64, s_closed)
         rt_store_u64(env, 8u64, 0u64)
         assert !rt_prof_init_env(env)
         rt_free(s_closed)
 
         // Mismatched PPID (malformed or impossible 1999999999) fails before touching fd.
-        let s_fd3: u64 = c_string("BLOOD_PROFILE_STATS_FD=3")
-        let s_ppid_bad: u64 = c_string("BLOOD_PROFILE_STATS_PPID=1999999999")
+        let s_fd3: u64 = c_string("BDC_PROFILE_STATS_FD=3")
+        let s_ppid_bad: u64 = c_string("BDC_PROFILE_STATS_PPID=1999999999")
         rt_store_u64(env, 0u64, s_fd3)
         rt_store_u64(env, 8u64, s_ppid_bad)
         assert !rt_prof_init_env(env)
         rt_free(s_ppid_bad)
-        let s_ppid_nan: u64 = c_string("BLOOD_PROFILE_STATS_PPID=abc")
+        let s_ppid_nan: u64 = c_string("BDC_PROFILE_STATS_PPID=abc")
         rt_store_u64(env, 8u64, s_ppid_nan)
         assert !rt_prof_init_env(env)
         rt_free(s_ppid_nan)
@@ -3165,7 +3165,7 @@ test "rt_prof_init_env rejects closed fd, mismatched PPID, and skips fcntl when 
         let before_fl: i32 = std.os.Libc.fcntl(live_raw, f_getfd, 0i32)?
         assert (before_fl & std.os.FD_CLOEXEC) == 0i32
         std.rt.atomic_store_at<u64>(ctl_slot, PROF_CTL_NONE, std.sync.Ordering.Release)
-        let s_live: u64 = c_string("BLOOD_PROFILE_STATS_FD=$live_raw")
+        let s_live: u64 = c_string("BDC_PROFILE_STATS_FD=$live_raw")
         rt_store_u64(env, 0u64, s_live)
         rt_store_u64(env, 8u64, 0u64)
         assert !rt_prof_init_env(env)
@@ -3178,7 +3178,7 @@ test "rt_prof_init_env rejects closed fd, mismatched PPID, and skips fcntl when 
 test "prof_emit_exit_to_fd emits incomplete marker without hanging when lock is held" {
     if std.os.target_os() >= 2u8 { return }
     provide { std.os.Libc } {
-        let path: str = "/tmp/blood-prof-lock-test-${std.os.current_pid()}.tsv"
+        let path: str = "/tmp/bdc-prof-lock-test-${std.os.current_pid()}.tsv"
         defer { std.os.unlink_quiet(path.clone()) }
         let wfd = std.os.open(path.clone(), std.os.O_WRONLY | std.os.O_CREAT | std.os.O_TRUNC, 384u32)?
         let wraw: i32 = wfd.borrow().raw_fd()
@@ -3198,7 +3198,7 @@ test "prof_emit_exit_to_fd emits incomplete marker without hanging when lock is 
         let out = std.bytes.Bytes.with_capacity(n.to_u64())
         for i in 0..n.to_u64() { out.push_byte(buf[i]) }
         let text: str = out.to_str()?
-        assert text.starts_with("blood.profile.stats.v1\t")
+        assert text.starts_with("bloody.profile.stats.v1\t")
         assert text.contains("\nincomplete\t1\n")
         assert !text.contains("site\t")
     }
@@ -3206,7 +3206,7 @@ test "prof_emit_exit_to_fd emits incomplete marker without hanging when lock is 
 
 priv fn prof_test_emit_once() -> str needs { std.os.Libc } fails { std.os.Errno, std.Malformed } {
     if std.os.target_os() >= 2u8 { return "" }
-    let path: str = "/tmp/blood-prof-inf-${std.os.current_pid()}-${std.sync.next_unique_id()}.tsv"
+    let path: str = "/tmp/bdc-prof-inf-${std.os.current_pid()}-${std.sync.next_unique_id()}.tsv"
     let wfd = std.os.open(path.clone(), std.os.O_RDWR | std.os.O_CREAT | std.os.O_EXCL, 384u32)?
     defer { std.os.unlink_quiet(path.clone()) }
     let raw: i32 = wfd.borrow().raw_fd()
@@ -3265,7 +3265,7 @@ test "prof_emit_exit_to_fd flags in-flight peer jobs and non-owner exit even whe
         std.rt.atomic_store_at<u64>(inf_slot, 0u64, std.sync.Ordering.SeqCst)
         tls_set(TLS_PROF_STATE, PROF_TLS_OWNER)
         let t_ok: str = prof_test_emit_once()?
-        assert t_ok.starts_with("blood.profile.stats.v1\t") && !t_ok.contains("incomplete")
+        assert t_ok.starts_with("bloody.profile.stats.v1\t") && !t_ok.contains("incomplete")
         // 2. Owner inside its own nested helper job (inflight == my_depth == 1) -> complete.
         assert rt_prof_job_enter()
         assert std.rt.atomic_load_at<u64>(inf_slot, std.sync.Ordering.SeqCst) == 1u64
@@ -3350,7 +3350,7 @@ test "rt_prof_enable_counters and rt_prof_snapshot_allocs track scalar totals wi
     std.rt.atomic_store_at<u64>(ctl_slot, PROF_CTL_NONE, std.sync.Ordering.Release)
     assert !rt_prof_active() && rt_prof_snapshot_allocs() is .None
 
-    // 2. Existing BLOOD_PROFILE_STATS_FD + PROF_CTL_SITES is preserved intact.
+    // 2. Existing BDC_PROFILE_STATS_FD + PROF_CTL_SITES is preserved intact.
     let active_fd: u64 = 4u64 | PROF_CTL_SITES
     std.rt.atomic_store_at<u64>(ctl_slot, active_fd, std.sync.Ordering.Release)
     assert rt_prof_enable_counters()

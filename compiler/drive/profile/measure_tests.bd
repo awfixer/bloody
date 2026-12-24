@@ -1,6 +1,6 @@
 /// Focused regressions for `bdc profile` child-stdout capture bounds, `--no-checksum` skipping,
 /// and keeping cap overflow distinct from unrelated `EINVAL` (errno 22).
-namespace blood.drive;
+namespace bloody.drive;
 
 @derive(Copy, Eq)
 priv enum ProfStdoutFaultMode {
@@ -128,7 +128,7 @@ priv fn pm_with_nul(prefix: str, suffix: str) -> str {
 
 test "profile measure: prof_read_child_stdout distinguishes cap overflow from EINVAL and other I/O errors" {
     provide { std.os.Libc, std.sys.SystemFs } {
-        let dir = blood.drive_core.scratch_work_dir("prof-stdout-read")?
+        let dir = bloody.drive_core.scratch_work_dir("prof-stdout-read")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
 
         let exact = "$dir/four.bin"
@@ -170,45 +170,45 @@ test "profile measure: prof_read_child_stdout distinguishes cap overflow from EI
 
 test "profile measure: error renderer reports stream and cap in human/JSON and preserves unrelated errno 22" {
     // Unrelated errno 22 stays run_failed without mentioning capture limits or stdout.
-    let os_tty = prof_run_error_rendered(.Run, .Os { code: std.os.EINVAL }, true, blood.diag.RenderFormat.Tty)
+    let os_tty = prof_run_error_rendered(.Run, .Os { code: std.os.EINVAL }, true, bloody.diag.RenderFormat.Tty)
     assert os_tty.code == 1u8 && os_tty.text == "profile: run failed (errno 22)\n"
-    let os_json = prof_run_error_rendered(.Duel, .Os { code: std.os.EINVAL }, true, blood.diag.RenderFormat.Json)
-    let os_doc = std.json.decode<blood.diag.ErrorJson>(os_json.text.trim())?
+    let os_json = prof_run_error_rendered(.Duel, .Os { code: std.os.EINVAL }, true, bloody.diag.RenderFormat.Json)
+    let os_doc = std.json.decode<bloody.diag.ErrorJson>(os_json.text.trim())?
     assert os_json.code == 1u8 && !os_doc.ok && os_doc.error == "run_failed" && os_doc.message == "duel failed (errno 22)"
-    let os_thr = prof_run_error_rendered(.ThreadSweep, .Os { code: std.os.ENOENT }, true, blood.diag.RenderFormat.Compact)
+    let os_thr = prof_run_error_rendered(.ThreadSweep, .Os { code: std.os.ENOENT }, true, bloody.diag.RenderFormat.Compact)
     assert os_thr.code == 1u8 && os_thr.text == "profile: thread sweep failed (errno 2)\n"
 
     // 16 MiB cap overflow reports output_too_large, stream, both MiB and exact bytes, and respects the --sums hint guard.
     let cap_err = ProfRunError.OutputTooLarge { stream: .Stdout, limit: PROFILE_TEXT_MAX_BYTES }
-    let cap_tty = prof_run_error_rendered(.Run, cap_err, true, blood.diag.RenderFormat.Tty)
+    let cap_tty = prof_run_error_rendered(.Run, cap_err, true, bloody.diag.RenderFormat.Tty)
     assert cap_tty.code == 1u8
     assert cap_tty.text == "profile: stdout exceeded capture limit of 16 MiB (16777216 bytes); pass --no-checksum to skip capturing stdout\n"
-    let cap_json = prof_run_error_rendered(.Run, cap_err, true, blood.diag.RenderFormat.Json)
-    let cap_doc = std.json.decode<blood.diag.ErrorJson>(cap_json.text.trim())?
+    let cap_json = prof_run_error_rendered(.Run, cap_err, true, bloody.diag.RenderFormat.Json)
+    let cap_doc = std.json.decode<bloody.diag.ErrorJson>(cap_json.text.trim())?
     assert cap_json.code == 1u8 && !cap_doc.ok && cap_doc.error == "output_too_large"
     assert cap_doc.message == "stdout exceeded capture limit of 16 MiB (16777216 bytes); pass --no-checksum to skip capturing stdout"
 
-    let no_hint = prof_run_error_rendered(.Run, cap_err, false, blood.diag.RenderFormat.Tty)
+    let no_hint = prof_run_error_rendered(.Run, cap_err, false, bloody.diag.RenderFormat.Tty)
     assert no_hint.text == "profile: stdout exceeded capture limit of 16 MiB (16777216 bytes)\n"
     assert !no_hint.text.contains("--no-checksum")
 
     // Duel (Bloody vs rival) and thread sweep name their stream without blaming child launch.
-    let duel_b = prof_run_error_rendered(.Duel, cap_err, true, blood.diag.RenderFormat.Tty)
+    let duel_b = prof_run_error_rendered(.Duel, cap_err, true, bloody.diag.RenderFormat.Tty)
     assert duel_b.text.contains("duel stdout exceeded capture limit of 16 MiB (16777216 bytes)")
-    let duel_r = prof_run_error_rendered(.Duel, .OutputTooLarge { stream: .RivalStdout, limit: PROFILE_TEXT_MAX_BYTES }, true, blood.diag.RenderFormat.Tty)
+    let duel_r = prof_run_error_rendered(.Duel, .OutputTooLarge { stream: .RivalStdout, limit: PROFILE_TEXT_MAX_BYTES }, true, bloody.diag.RenderFormat.Tty)
     assert duel_r.text.contains("duel rival stdout exceeded capture limit of 16 MiB (16777216 bytes)")
-    let thr_c = prof_run_error_rendered(.ThreadSweep, cap_err, false, blood.diag.RenderFormat.Tty)
+    let thr_c = prof_run_error_rendered(.ThreadSweep, cap_err, false, bloody.diag.RenderFormat.Tty)
     assert thr_c.text == "profile: thread sweep stdout exceeded capture limit of 16 MiB (16777216 bytes)\n"
 
     // Non-MiB-multiple caps render exact bytes only without rounding.
-    let odd = prof_run_error_rendered(.Run, .OutputTooLarge { stream: .Stdout, limit: 16u64 }, false, blood.diag.RenderFormat.Tty)
+    let odd = prof_run_error_rendered(.Run, .OutputTooLarge { stream: .Stdout, limit: 16u64 }, false, bloody.diag.RenderFormat.Tty)
     assert odd.text == "profile: stdout exceeded capture limit of 16 bytes\n"
 }
 
 test "profile measure: live 16 MiB and 16 MiB + 1 stdout boundaries with and without checksum" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        let dir = blood.drive_core.scratch_work_dir("prof-16m-bound")?
+        let dir = bloody.drive_core.scratch_work_dir("prof-16m-bound")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
 
         let emit_sh = "$dir/emit.sh"
@@ -218,7 +218,7 @@ test "profile measure: live 16 MiB and 16 MiB + 1 stdout boundaries with and wit
         let ok_exact = profile_bin_standalone(
             ProfileRequest { entry: "", bin: .Some(emit_sh.clone()), runs: 1u64, warmup: 0u64 },
             "deadbeef",
-            blood.diag.RenderFormat.Json,
+            bloody.diag.RenderFormat.Json,
         )
         assert ok_exact.code == 0u8 && ok_exact.text.contains("\"ok\":true") && !ok_exact.text.contains("\"checksum\":null")
 
@@ -226,7 +226,7 @@ test "profile measure: live 16 MiB and 16 MiB + 1 stdout boundaries with and wit
         let over_tty = profile_bin_standalone(
             ProfileRequest { entry: "", bin: .Some(emit_sh.clone()), runs: 1u64, warmup: 0u64, args: ["+1"] },
             "deadbeef",
-            blood.diag.RenderFormat.Tty,
+            bloody.diag.RenderFormat.Tty,
         )
         assert over_tty.code == 1u8
         assert over_tty.text.contains("stdout") && over_tty.text.contains("16 MiB") && over_tty.text.contains("16777216 bytes")
@@ -235,9 +235,9 @@ test "profile measure: live 16 MiB and 16 MiB + 1 stdout boundaries with and wit
         let over_json = profile_bin_standalone(
             ProfileRequest { entry: "", bin: .Some(emit_sh.clone()), runs: 1u64, warmup: 0u64, args: ["+1"] },
             "deadbeef",
-            blood.diag.RenderFormat.Json,
+            bloody.diag.RenderFormat.Json,
         )
-        let over_doc = std.json.decode<blood.diag.ErrorJson>(over_json.text.trim())?
+        let over_doc = std.json.decode<bloody.diag.ErrorJson>(over_json.text.trim())?
         assert over_json.code == 1u8 && !over_doc.ok && over_doc.error == "output_too_large"
         assert over_doc.message.contains("stdout") && over_doc.message.contains("16 MiB") && over_doc.message.contains("16777216 bytes")
         assert over_doc.message.contains("--no-checksum") && !over_doc.message.contains("errno 22")
@@ -248,7 +248,7 @@ test "profile measure: live 16 MiB and 16 MiB + 1 stdout boundaries with and wit
         let over_sums = profile_bin_standalone(
             ProfileRequest { entry: "", bin: .Some(emit_sh.clone()), runs: 1u64, warmup: 0u64, sums: .Some(sums_path), args: ["+1"] },
             "deadbeef",
-            blood.diag.RenderFormat.Tty,
+            bloody.diag.RenderFormat.Tty,
         )
         assert over_sums.code == 1u8 && over_sums.text.contains("16 MiB (16777216 bytes)") && !over_sums.text.contains("--no-checksum")
 
@@ -256,14 +256,14 @@ test "profile measure: live 16 MiB and 16 MiB + 1 stdout boundaries with and wit
         let nck_exact = profile_bin_standalone(
             ProfileRequest { entry: "", bin: .Some(emit_sh.clone()), runs: 1u64, warmup: 0u64, no_checksum: true },
             "deadbeef",
-            blood.diag.RenderFormat.Json,
+            bloody.diag.RenderFormat.Json,
         )
         assert nck_exact.code == 0u8 && nck_exact.text.contains("\"ok\":true")
 
         let nck_over = profile_bin_standalone(
             ProfileRequest { entry: "", bin: .Some(emit_sh.clone()), runs: 1u64, warmup: 0u64, no_checksum: true, args: ["+1"] },
             "deadbeef",
-            blood.diag.RenderFormat.Json,
+            bloody.diag.RenderFormat.Json,
         )
         assert nck_over.code == 0u8 && nck_over.text.contains("\"ok\":true")
 

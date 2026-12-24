@@ -1,5 +1,5 @@
-// DOM selection is UTF-16, Blood uses UTF-8. Keep native clipboard, drag
-// selection, autocorrect and preedit. Only the committed range mutates Blood.
+// DOM selection is UTF-16, Bloody uses UTF-8. Keep native clipboard, drag
+// selection, autocorrect and preedit. Only the committed range mutates Bloody.
 import { EDIT_OP } from './abi.js'
 
 const encode = new TextEncoder()
@@ -15,7 +15,7 @@ function graphemes(s) {
 }
 
 // Computes a UTF-8 byte splice `[startByte, endByte) -> replacement` aligned to
-// whole grapheme clusters so Blood's boundary snapping never truncates a shared base
+// whole grapheme clusters so Bloody's boundary snapping never truncates a shared base
 // scalar or emoji. Falls back to full-string replacement without `Intl.Segmenter`.
 function diffGraphemes(prev, next) {
   if (!segmenter) return [0, encode.encode(prev).length, next]

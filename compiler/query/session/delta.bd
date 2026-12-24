@@ -1,8 +1,8 @@
-namespace blood.query;
+namespace bloody.query;
 
 /// Decode a resident `InstanceBody` directly from `wave.computed` via `decode_instance_body`
 /// (`QUERY_UNPACK_LIMIT`) instead of the 16 MiB default cap in `decode_resident_facet`.
-priv fn decode_resident_instance_body(wave: Wave, key: blood_core.OutputKey) -> Option<InstanceBody> {
+priv fn decode_resident_instance_body(wave: Wave, key: bloody_core.OutputKey) -> Option<InstanceBody> {
     let rows = wave.computed.get_view(key.provider) ?? return .None
     for row in rows.view_of() {
         if row.facet == key.facet && row.answer is .Ready(bytes) {
@@ -12,7 +12,7 @@ priv fn decode_resident_instance_body(wave: Wave, key: blood_core.OutputKey) -> 
     .None
 }
 
-priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cache: Cache, mut wave: Wave, inputs: LinkInputs, env: DeltaSnapshotEnv, move header: DeltaSnapshotHeader, mut manifest: CloseManifest, mut saw_corrupt: bool) -> Option<(ClosedBundle, Option<PendingCloseWrite>)> needs { std.sys.Fs } {
+priv fn close_try_delta_snapshot_body(mut owner: bloody.store_v2.Session, mut cache: Cache, mut wave: Wave, inputs: LinkInputs, env: DeltaSnapshotEnv, move header: DeltaSnapshotHeader, mut manifest: CloseManifest, mut saw_corrupt: bool) -> Option<(ClosedBundle, Option<PendingCloseWrite>)> needs { std.sys.Fs } {
     let cur_seal = header.seal
     let dispatch_unit_opt = header.dispatch_unit
     if inputs.units.len() != manifest.units.len() { return .None }
@@ -76,7 +76,7 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
     } else { false }
     if !exact_seal {
         for (id, want) in manifest.bindings {
-            let bk = blood.store_v2.member(id, .Binding)
+            let bk = bloody.store_v2.member(id, .Binding)
             if same_base && !wave.changed.contains(bk) && !wave.removed.contains(id) { continue }
             if close_live_binding_digest(mut owner, env.pin, wave, id) != .Some(want) { return .None }
         }
@@ -97,7 +97,7 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
             if close_live_facet_digest(mut cache, mut wave, p, .BakedValue) != .Some(want) { return .None }
         }
     }
-    let dirty: Vec<(u64, u64, blood_core.ContentDigest)> = []
+    let dirty: Vec<(u64, u64, bloody_core.ContentDigest)> = []
     if !exact_seal {
         for mi in 0..manifest.units.len() {
             let p = manifest.units[mi].key.instance()
@@ -115,7 +115,7 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
     if dirty.len() > 4 && dirty.len() > manifest.units.len() / 2 { return .None }
     if dirty.len() != 0 {
         if manifest.entry is .Tests { cases, .. } {
-            let test_ids = Set.with_capacity<blood.Hash>(cases.len())
+            let test_ids = Set.with_capacity<bloody.Hash>(cases.len())
             for c in cases { let _ = test_ids.insert(c.run_id) }
             for (mi, _, _) in dirty {
                 if test_ids.contains(manifest.units[mi].content) { return .None }
@@ -124,10 +124,10 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
     }
     let dirty_final = Map.with_capacity<u64, FinalUnit>(dirty.len())
     let dirty_buckets = Set.new<u64>()
-    let dirty_updates: Vec<(u64, blood_core.ContentDigest, blood.Hash)> = Vec.with_capacity(dirty.len())
+    let dirty_updates: Vec<(u64, bloody_core.ContentDigest, bloody.Hash)> = Vec.with_capacity(dirty.len())
     let dirty_indices: Vec<u64> = Vec.with_capacity(dirty.len())
     if dirty.len() != 0 {
-        let unit_hashes = Set.with_capacity<blood.Hash>(manifest.total_units)
+        let unit_hashes = Set.with_capacity<bloody.Hash>(manifest.total_units)
         if manifest.dispatch_hash is .Some(dh) { let _ = unit_hashes.insert(dh) }
         for mi in 0..manifest.units.len() { let _ = unit_hashes.insert(manifest.units[mi].content) }
         let digest_buf: Vec<u8> = []
@@ -146,11 +146,11 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
             let label = display_name(binding)
             let qual = if binding.pkg == "std" && header.std_trusted { label } else { "${binding.pkg}:$label" }
             let sym = close_symbol(ukey, qual, answer.spec ?? answer.id)
-            let lu = blood.link.LinkUnit {
+            let lu = bloody.link.LinkUnit {
                 id: answer.id, unit: answer.unit, refs: answer.refs, nominals: answer.nominals
                 origin: close_origin(answer.origin), symbol: .Some(sym), inst_digest: answer.inst_digest
             }
-            let uid = blood.link.unit_id_of(lu)
+            let uid = bloody.link.unit_id_of(lu)
             if uid != manifest.units[mi].id { return .None }
             let content_digest = raw_unit_content_digest(lu.unit)
             let uidx = manifest.units[mi].unit_index
@@ -175,7 +175,7 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
         saw_corrupt = true
         return .None
     }
-    let .Some(tail) = (try blood_core.unpacked_within<CloseTailWire>(tail_plain.view_of(), QUERY_UNPACK_LIMIT)).ok() else {
+    let .Some(tail) = (try bloody_core.unpacked_within<CloseTailWire>(tail_plain.view_of(), QUERY_UNPACK_LIMIT)).ok() else {
         saw_corrupt = true
         return .None
     }
@@ -213,7 +213,7 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
                 return .None
             }
             let fu = close_unit_from_wire(move dw)
-            if !fu.content_digest.eq(raw_unit_content_digest(fu.unit.unit)) || fu.id != blood.link.unit_id_of(fu.unit) {
+            if !fu.content_digest.eq(raw_unit_content_digest(fu.unit.unit)) || fu.id != bloody.link.unit_id_of(fu.unit) {
                 saw_corrupt = true
                 return .None
             }
@@ -269,8 +269,8 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
         let .Some(fu) = move slot else { saw_corrupt = true; return .None }
         units.push(move fu)
     }
-    let unit_by_id = Map.with_capacity<blood.link.UnitId, u64>(units.len())
-    let unit_by_hash = Map.with_capacity<blood.Hash, u64>(units.len())
+    let unit_by_id = Map.with_capacity<bloody.link.UnitId, u64>(units.len())
+    let unit_by_hash = Map.with_capacity<bloody.Hash, u64>(units.len())
     for i in 0..units.len() {
         if unit_by_id.contains(units[i].id) || unit_by_hash.contains(units[i].content) {
             saw_corrupt = true
@@ -306,29 +306,29 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
         return .None
     }
     let consts: Vec<FinalConst> = Vec.with_capacity(tail.consts.len())
-    let const_by_id = Map.with_capacity<blood.link.UnitId, u64>(tail.consts.len())
+    let const_by_id = Map.with_capacity<bloody.link.UnitId, u64>(tail.consts.len())
     for cw in move tail.consts {
         let FinalConstWire { id, row, baked, symbol, slice } = move cw
         if row >= sig_len || const_by_id.contains(id) { saw_corrupt = true; return .None }
-        let b = blood.Baked { def: baked.def, ty: move baked.ty, refs: move baked.refs, nodes: move baked.nodes, root: baked.root, symbol: move symbol }
+        let b = bloody.Baked { def: baked.def, ty: move baked.ty, refs: move baked.refs, nodes: move baked.nodes, root: baked.root, symbol: move symbol }
         const_by_id.insert(id, consts.len())
         consts.push(FinalConst { id, row, baked: move b, slice: move slice })
     }
     if tail.nominal_order.len() != tail.nominals.len() { saw_corrupt = true; return .None }
-    let nominals = Map.with_capacity<blood.link.LayoutId, blood.link.NominalLayout>(tail.nominals.len())
+    let nominals = Map.with_capacity<bloody.link.LayoutId, bloody.link.NominalLayout>(tail.nominals.len())
     let nominal_order = move tail.nominal_order
     let nom_i: u64 = 0
     for nom in move tail.nominals {
         let lh = nominal_order[nom_i]
         nom_i += 1
-        if blood.link.nominal_layout_id(nom) != lh || nominals.contains(lh) {
+        if bloody.link.nominal_layout_id(nom) != lh || nominals.contains(lh) {
             saw_corrupt = true
             return .None
         }
         nominals.insert(lh, move nom)
     }
     let runtime: Vec<FinalRuntime> = Vec.with_capacity(tail.runtime.len())
-    let rt_by_name = Map.with_capacity<str, blood.link.UnitId>(tail.runtime.len())
+    let rt_by_name = Map.with_capacity<str, bloody.link.UnitId>(tail.runtime.len())
     for rw in move tail.runtime {
         let FinalRuntimeWire { name, id, unit_index } = move rw
         if unit_index >= units.len() || units[unit_index].id != id {
@@ -341,13 +341,13 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
     if dirty_indices.len() != 0 {
         if !close_check_dirty_runtime(units.view_of(), dirty_indices.view_of(), runtime.view_of(), nominals) { return .None }
     }
-    let sigs = blood.Sigs {
+    let sigs = bloody.Sigs {
         lineages: move sw.lineages, slot: move sw.slot, defs: move sw.defs, sigs: move sw.sigs
         edges: move sw.edges, names: move sw.names, edge_lens: move sw.edge_lens
         slot_index: move sw.slot_index
-        shells: [match s { .Some((flags, packet)) => .Some(blood.ShellValue { flags, packet }), .None => .None } for s in sw.shells]
+        shells: [match s { .Some((flags, packet)) => .Some(bloody.ShellValue { flags, packet }), .None => .None } for s in sw.shells]
     }
-    let def_rows = Map.with_capacity<blood.Hash, u32>(tail.def_rows.len())
+    let def_rows = Map.with_capacity<bloody.Hash, u32>(tail.def_rows.len())
     for (h, r) in tail.def_rows {
         if r.to_u64() >= sig_len { saw_corrupt = true; return .None }
         def_rows.insert(h, r)
@@ -373,7 +373,7 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
             manifest.units[mi].content_digest = new_cd
         }
         manifest.seal = cur_ref
-        let new_buckets: Vec<(u64, Vec<u8>, blood_core.ContentDigest)> = []
+        let new_buckets: Vec<(u64, Vec<u8>, bloody_core.ContentDigest)> = []
         let encode_ok = true
         if dirty_buckets.len() != 0 {
             let plan_of = Map.with_capacity<u64, u64>(dirty_buckets.len())
@@ -425,9 +425,9 @@ priv fn close_try_delta_snapshot_body(mut owner: blood.store_v2.Session, mut cac
     .Some((move program, move pending))
 }
 
-priv fn close_verified_memo_slot(mut cache: Cache, mut wave: Wave, p: blood_core.Product) -> Option<(u64, u64)> needs { std.sys.Fs } {
+priv fn close_verified_memo_slot(mut cache: Cache, mut wave: Wave, p: bloody_core.Product) -> Option<(u64, u64)> needs { std.sys.Fs } {
     if wave.ranked && wave.invalidated.contains(p) { return .None }
-    let probe = blood_core.Probe { product: p, domain: wave.domains.at(p.phase) }
+    let probe = bloody_core.Probe { product: p, domain: wave.domains.at(p.phase) }
     let (at, i) = ((try read_memo_slot(mut cache, probe)).ok() ?? .None) ?? return .None
     if cache.rows[at].memos[i].reads.len() == 0 || cache.rows[at].memos[i].outputs.len() == 0 { return .None }
     if !wave.verified_clean.contains(p) {
@@ -444,7 +444,7 @@ priv fn close_verified_memo_slot(mut cache: Cache, mut wave: Wave, p: blood_core
     .Some((at, i))
 }
 
-priv fn close_live_facet_digest(mut cache: Cache, mut wave: Wave, p: blood_core.Product, facet: blood_core.Facet) -> Option<blood_core.ContentDigest> needs { std.sys.Fs } {
+priv fn close_live_facet_digest(mut cache: Cache, mut wave: Wave, p: bloody_core.Product, facet: bloody_core.Facet) -> Option<bloody_core.ContentDigest> needs { std.sys.Fs } {
     let key = output_key(p, facet)
     if wave.computed.get_view(p) is .Some(rows) {
         for out in rows.view_of() {
@@ -453,7 +453,7 @@ priv fn close_live_facet_digest(mut cache: Cache, mut wave: Wave, p: blood_core.
         if wave.memo.digests.get_cloned(key) is .Some(d) { return .Some(d) }
         for out in rows.view_of() {
             if out.facet == facet {
-                if out.answer is .Ready(_) { return .Some(blood_core.projection(out).digest) }
+                if out.answer is .Ready(_) { return .Some(bloody_core.projection(out).digest) }
                 return .None
             }
         }
@@ -466,15 +466,15 @@ priv fn close_live_facet_digest(mut cache: Cache, mut wave: Wave, p: blood_core.
     .None
 }
 
-priv fn close_live_instance_digests(mut cache: Cache, mut wave: Wave, p: blood_core.Product) -> Option<(blood_core.ContentDigest, blood_core.ContentDigest)> needs { std.sys.Fs } {
+priv fn close_live_instance_digests(mut cache: Cache, mut wave: Wave, p: bloody_core.Product) -> Option<(bloody_core.ContentDigest, bloody_core.ContentDigest)> needs { std.sys.Fs } {
     if wave.computed.contains(p) {
         let checked = close_live_facet_digest(mut cache, mut wave, p, .CheckedUnit) ?? return .None
         let calls = close_live_facet_digest(mut cache, mut wave, p, .Calls) ?? return .None
         return .Some((checked, calls))
     }
     let (at, i) = close_verified_memo_slot(mut cache, mut wave, p) ?? return .None
-    let checked: Option<blood_core.ContentDigest> = .None
-    let calls: Option<blood_core.ContentDigest> = .None
+    let checked: Option<bloody_core.ContentDigest> = .None
+    let calls: Option<bloody_core.ContentDigest> = .None
     for saved in cache.rows[at].memos[i].outputs {
         if saved.facet is .CheckedUnit { checked = .Some(saved.blob.digest) }
         else if saved.facet is .Calls { calls = .Some(saved.blob.digest) }
@@ -485,7 +485,7 @@ priv fn close_live_instance_digests(mut cache: Cache, mut wave: Wave, p: blood_c
     }
 }
 
-priv fn close_live_contract_matches(mut cache: Cache, mut wave: Wave, p: blood_core.Product, want_sig: blood_core.ContentDigest, want_fields: Option<blood_core.ContentDigest>) -> bool needs { std.sys.Fs } {
+priv fn close_live_contract_matches(mut cache: Cache, mut wave: Wave, p: bloody_core.Product, want_sig: bloody_core.ContentDigest, want_fields: Option<bloody_core.ContentDigest>) -> bool needs { std.sys.Fs } {
     if wave.computed.contains(p) {
         if close_live_facet_digest(mut cache, mut wave, p, .Signature) != .Some(want_sig) { return false }
         if want_fields is .Some(wf) {
@@ -494,8 +494,8 @@ priv fn close_live_contract_matches(mut cache: Cache, mut wave: Wave, p: blood_c
         return true
     }
     let .Some((at, i)) = close_verified_memo_slot(mut cache, mut wave, p) else { return false }
-    let got_sig: Option<blood_core.ContentDigest> = .None
-    let got_fields: Option<blood_core.ContentDigest> = .None
+    let got_sig: Option<bloody_core.ContentDigest> = .None
+    let got_fields: Option<bloody_core.ContentDigest> = .None
     for saved in cache.rows[at].memos[i].outputs {
         if saved.facet is .Signature { got_sig = .Some(saved.blob.digest) }
         else if saved.facet is .Fields { got_fields = .Some(saved.blob.digest) }
@@ -505,27 +505,27 @@ priv fn close_live_contract_matches(mut cache: Cache, mut wave: Wave, p: blood_c
     true
 }
 
-priv fn close_live_binding_digest(mut owner: blood.store_v2.Session, pin: blood_core.PublishFence, wave: Wave, id: blood_core.DefId) -> Option<blood_core.ContentDigest> needs { std.sys.Fs } {
-    let key = blood.store_v2.member(id, .Binding)
+priv fn close_live_binding_digest(mut owner: bloody.store_v2.Session, pin: bloody_core.PublishFence, wave: Wave, id: bloody_core.DefId) -> Option<bloody_core.ContentDigest> needs { std.sys.Fs } {
+    let key = bloody.store_v2.member(id, .Binding)
     if wave_memo_inputs_fresh(wave, pin) && wave.memo.inputs.get_view(key) is .Some(hit) {
         return match hit.seen { .Present(d) => .Some(d), .Absent => .None }
     }
     let fact = (try fetch_input(mut owner, pin, key)).ok() ?? return .None
     let bytes = fact.bytes ?? return .None
-    .Some(blood_core.input_digest(bytes.view_of()))
+    .Some(bloody_core.input_digest(bytes.view_of()))
 }
 
-priv fn close_live_binding_name(mut owner: blood.store_v2.Session, pin: blood_core.PublishFence, wave: Wave, id: blood_core.DefId, want: blood_core.ContentDigest) -> Option<blood_core.DefName> needs { std.sys.Fs } {
-    let key = blood.store_v2.member(id, .Binding)
+priv fn close_live_binding_name(mut owner: bloody.store_v2.Session, pin: bloody_core.PublishFence, wave: Wave, id: bloody_core.DefId, want: bloody_core.ContentDigest) -> Option<bloody_core.DefName> needs { std.sys.Fs } {
+    let key = bloody.store_v2.member(id, .Binding)
     if wave_memo_inputs_fresh(wave, pin) && wave.memo.inputs.get_view(key) is .Some(hit) {
         if hit.seen != .Present(want) { return .None }
         if hit.bytes is .Some(bytes) {
-            return (try decode_answer<blood_core.DefName>(bytes.view_of())).ok()
+            return (try decode_answer<bloody_core.DefName>(bytes.view_of())).ok()
         }
         return .None
     }
     let fact = (try fetch_input(mut owner, pin, key)).ok() ?? return .None
     let bytes = fact.bytes ?? return .None
-    if blood_core.input_digest(bytes.view_of()) != want { return .None }
-    (try decode_answer<blood_core.DefName>(bytes.view_of())).ok()
+    if bloody_core.input_digest(bytes.view_of()) != want { return .None }
+    (try decode_answer<bloody_core.DefName>(bytes.view_of())).ok()
 }

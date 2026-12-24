@@ -1,6 +1,6 @@
 /// Sanitizer-partitioned shard compilation (`emit_compile_partitioned`), partial-rebuild
 /// completion (`emit_receipt_finish_partial`), and cold emission (`emit_receipt_cold`) for `direct/receipt.bd`.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// Whether `kind` must compile without `-fsanitize=*` during sanitized builds so LLVM cannot
 /// inject TSan atomic/func-entry hooks or ASan module ctors into runtime or entry code.
@@ -116,10 +116,10 @@ priv fn emit_compile_partitioned(
 priv fn emit_receipt_finish_partial(
     move work: ReceiptPartialWork,
     receipts: ObjectReceipts,
-    scope: blood.Hash,
+    scope: bloody.Hash,
     plain_cc: CcIdentity,
     sanitized: bool,
-    mut bd: blood.drive_core.EmitProfile,
+    mut bd: bloody.drive_core.EmitProfile,
 ) -> DirectEmitResult needs { std.os.Libc } fails { EmitFault } {
     let t_publish = std.rt.monotonic_ns()
     let ReceiptPartialWork {
@@ -148,9 +148,9 @@ priv fn emit_receipt_finish_partial(
     // covers every receipt and bundle, each distinct bundle is written once, and each receipt binds
     // the digest the compile computed or one hash of the moved bytes.
     let _ = receipts.ensure_dir()
-    let written_glue = Set.new<blood.Hash>()
+    let written_glue = Set.new<bloody.Hash>()
     let glue_keys = emit_receipt_publish_glue(receipts, mut built, mut written_glue, mut verified_glue, workers)
-    let specs: Vec<Option<blood.Hash>> = [Option.Some { value: d } for d in missed_digests]
+    let specs: Vec<Option<bloody.Hash>> = [Option.Some { value: d } for d in missed_digests]
     let host_pub_dir: str = if !cfg.remarks && !cc_is_profile(cc) && cfg.host_cache_access is HostCacheAccess.ReadWrite {
         match std.mem.replace<Option<str>>(mut host_pub_cache, Option<str>.None) {
             Option.Some { value: d } => d
@@ -167,7 +167,7 @@ priv fn emit_receipt_finish_partial(
     let t_fence = std.rt.monotonic_ns()
     // The publish interval holds writing the IR, the native compile and the object and receipt
     // writes; the compile itself stays charged to `Clang` / `LibLlvm`.
-    bd.publish_ns += blood.drive_core.profile_since_ns(run.cc_ns, blood.drive_core.profile_since_ns(t_publish, t_fence))
+    bd.publish_ns += bloody.drive_core.profile_since_ns(run.cc_ns, bloody.drive_core.profile_since_ns(t_publish, t_fence))
     let rk = n_missed
     while rk > 0u64 {
         rk -= 1u64
@@ -180,11 +180,11 @@ priv fn emit_receipt_finish_partial(
     // published object concurrently truncated, replaced or symlinked during compile fails closed
     // instead of linking against a half-published set.
     emit_receipt_fence_or_fail(objs_dir, all_receipts)?
-    bd.fence_ns += blood.drive_core.profile_since_ns(t_fence, std.rt.monotonic_ns())
+    bd.fence_ns += bloody.drive_core.profile_since_ns(t_fence, std.rt.monotonic_ns())
     if host_pub_dir != "" && host_pending.len() > 0u64 {
         let t_host = std.rt.monotonic_ns()
         emit_receipt_publish_host(receipts, objs_dir, host_pub_dir, scope, cc_is_pgo_use(cc), move host_pending)
-        bd.publish_ns += blood.drive_core.profile_since_ns(t_host, std.rt.monotonic_ns())
+        bd.publish_ns += bloody.drive_core.profile_since_ns(t_host, std.rt.monotonic_ns())
     }
     emit_charge_obj_counts(mut bd, run)
     DirectEmitResult {
@@ -196,7 +196,7 @@ priv fn emit_receipt_finish_partial(
 }
 /// The spec digest a cold shard's receipt binds: a glue bucket's key from `glue_specs` (`None` when
 /// the bucket has none), every other shard's own folded digest.
-priv fn emit_receipt_cold_spec(kind: ShardKind, spec_digest: blood.Hash, glue_specs: Map<u8, (blood.Hash, Vec<ParGlueRef>)>) -> Option<blood.Hash> {
+priv fn emit_receipt_cold_spec(kind: ShardKind, spec_digest: bloody.Hash, glue_specs: Map<u8, (bloody.Hash, Vec<ParGlueRef>)>) -> Option<bloody.Hash> {
     let ShardKind.GlueShard { bucket } = kind else { return Option.Some { value: spec_digest } }
     let Option.Some { value: glue } = glue_specs.get_view(bucket) else { return Option.None }
     Option.Some { value: glue.0 }
@@ -206,7 +206,7 @@ priv fn emit_receipt_cold_spec(kind: ShardKind, spec_digest: blood.Hash, glue_sp
 /// `inp.host_cache` only when `keep_evidence` is true so oracle/remarks/profile runs stay isolated),
 /// compile it, publish each object into the CAS object directory (allowing Windows receipt fallback
 /// only when `keep_evidence` is true) and only then its receipt.
-priv fn emit_receipt_cold(folded: ShardPlan, mut inp: DirectEmitInput, receipts: ObjectReceipts, scope: blood.Hash, keep_evidence: bool, plain_cc: CcIdentity, sanitized: bool, host_corrupt: bool) -> DirectEmitResult needs { std.os.Libc } fails { EmitFault } {
+priv fn emit_receipt_cold(folded: ShardPlan, mut inp: DirectEmitInput, receipts: ObjectReceipts, scope: bloody.Hash, keep_evidence: bool, plain_cc: CcIdentity, sanitized: bool, host_corrupt: bool) -> DirectEmitResult needs { std.os.Libc } fails { EmitFault } {
     let locate = inp.locate
     let remarks = inp.remarks
     // Remarks are clang-only, so the identity switches backend; its flags must switch too, or a
@@ -263,15 +263,15 @@ priv fn emit_receipt_cold(folded: ShardPlan, mut inp: DirectEmitInput, receipts:
     let glue_specs = emit_receipt_glue_specs(folded.shards, cold_glue.refs, cold_glue.pool.defs, cold_glue.pool.types, cold_glue.pool.decls, cold_glue.pool.attrs, folded.target, emitter, locate)
     // Every distinct glue bundle lands once, before any receipt that names it. Profile/remarks
     // runs keep no ordinary evidence, so they write no bundle.
-    let written_glue = Set.new<blood.Hash>()
-    let verified_glue = Map.new<blood.Hash, str>()
-    let glue_keys: Vec<Option<blood.Hash>> = if keep_evidence {
+    let written_glue = Set.new<bloody.Hash>()
+    let verified_glue = Map.new<bloody.Hash, str>()
+    let glue_keys: Vec<Option<bloody.Hash>> = if keep_evidence {
         let _ = receipts.ensure_dir()
         emit_receipt_publish_glue(receipts, mut built, mut written_glue, mut verified_glue, workers)
     } else {
-        Vec.filled<Option<blood.Hash>>(n_built, Option<blood.Hash>.None)
+        Vec.filled<Option<bloody.Hash>>(n_built, Option<bloody.Hash>.None)
     }
-    let spec_of: Vec<Option<blood.Hash>> = [
+    let spec_of: Vec<Option<bloody.Hash>> = [
         emit_receipt_cold_spec(folded.shards[i].kind, folded.shards[i].spec_digest, glue_specs)
         for i: u64 in 0..n
     ]
@@ -287,16 +287,16 @@ priv fn emit_receipt_cold(folded: ShardPlan, mut inp: DirectEmitInput, receipts:
         host_pub_dir != "",
     )?
     let t_fence = std.rt.monotonic_ns()
-    let publish_ns = blood.drive_core.profile_since_ns(run.cc_ns, blood.drive_core.profile_since_ns(t_publish, t_fence))
+    let publish_ns = bloody.drive_core.profile_since_ns(run.cc_ns, bloody.drive_core.profile_since_ns(t_publish, t_fence))
     emit_receipt_fence_or_fail(objs_dir, fence_receipts)?
-    let fence_ns = blood.drive_core.profile_since_ns(t_fence, std.rt.monotonic_ns())
+    let fence_ns = bloody.drive_core.profile_since_ns(t_fence, std.rt.monotonic_ns())
     let publish_ns_total = if host_pub_dir != "" && host_pending.len() > 0u64 {
         let t_host = std.rt.monotonic_ns()
         emit_receipt_publish_host(receipts, objs_dir, host_pub_dir, scope, cc_is_pgo_use(cc), move host_pending)
-        publish_ns + blood.drive_core.profile_since_ns(t_host, std.rt.monotonic_ns())
+        publish_ns + bloody.drive_core.profile_since_ns(t_host, std.rt.monotonic_ns())
     } else { publish_ns }
-    let bd = blood.drive_core.EmitProfile {
-        ir_ns: blood.drive_core.profile_since_ns(t_ir, t_publish),
+    let bd = bloody.drive_core.EmitProfile {
+        ir_ns: bloody.drive_core.profile_since_ns(t_ir, t_publish),
         publish_ns: publish_ns_total,
         fence_ns,
         ir_bytes,

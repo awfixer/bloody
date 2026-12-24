@@ -1,5 +1,5 @@
 /// ELF modeling (`PT_TLS`, CPUID latches, PLT stubs, abort traps) and aligned leak context.
-namespace blood_binsec;
+namespace bloody_binsec;
 
 priv const FS_BASE: u64 = 536870912u64
 /// Scratch buffers in `scripts/*.ini` occupy `0x10000000..0x10030000`; keep TLS above `0x11000000`.
@@ -115,11 +115,11 @@ priv fn is_code_sym_kind(k: str) -> bool {
     k == "T" || k == "t" || k == "W" || k == "w"
 }
 
-priv fn is_abort_blood_sym(name: str) -> bool {
-    name.starts_with("__blood_trap_") ||
-        name.starts_with("__blood_panic") ||
-        name.starts_with("__blood_abort") ||
-        name.starts_with("__blood_arena_alloc")
+priv fn is_abort_bloody_sym(name: str) -> bool {
+    name.starts_with("__bloody_trap_") ||
+        name.starts_with("__bloody_panic") ||
+        name.starts_with("__bloody_abort") ||
+        name.starts_with("__bloody_arena_alloc")
 }
 
 priv fn parse_plt_header(line: str) -> Option<(str, str)> {
@@ -190,7 +190,7 @@ pub fn build_env_ini(inp: ElfInputs, bin_label: str) -> str fails { DriverError 
         out.push("load sections .rodata from file\n")
     }
 
-    // Latch every 1-byte `__blood_cpuid_*` probe to 1 (scalar path); fail closed on any other layout/size.
+    // Latch every 1-byte `__bloody_cpuid_*` probe to 1 (scalar path); fail closed on any other layout/size.
     let saw_shani = false
     let saw_aesni = false
     let saw_pclmul = false
@@ -199,20 +199,20 @@ pub fn build_env_ini(inp: ElfInputs, bin_label: str) -> str fails { DriverError 
         let cols = split_ws(line)
         if cols.len() == 0 { continue }
         let last = cols[cols.len() - 1].clone()
-        if !last.starts_with("__blood_cpuid_") { continue }
+        if !last.starts_with("__bloody_cpuid_") { continue }
         if cols.len() != 4 || !is_lower_hex(cols[0]) || !is_lower_hex(cols[1]) || !is_data_sym_kind(cols[2]) {
-            fail .Runtime { message: "unsupported __blood_cpuid_* symbol record in nm -nS: $line" }
+            fail .Runtime { message: "unsupported __bloody_cpuid_* symbol record in nm -nS: $line" }
         }
         let sz = parse_hex_u64(cols[1]) ?? 0u64
         if sz != 1u64 {
             fail .Runtime { message: "unexpected size for $last: ${cols[1]}" }
         }
         let addr = parse_hex_u64(cols[0]) ?? fail .Runtime { message: "invalid nm -nS address for $last: ${cols[0]}" }
-        if last == "__blood_cpuid_shani" {
+        if last == "__bloody_cpuid_shani" {
             saw_shani = true
-        } else if last == "__blood_cpuid_aesni" {
+        } else if last == "__bloody_cpuid_aesni" {
             saw_aesni = true
-        } else if last == "__blood_cpuid_pclmul" {
+        } else if last == "__bloody_cpuid_pclmul" {
             saw_pclmul = true
         }
         nms_cpuid_addrs.push(addr)
@@ -229,26 +229,26 @@ pub fn build_env_ini(inp: ElfInputs, bin_label: str) -> str fails { DriverError 
         let cols = split_ws(line)
         if cols.len() == 0 { continue }
         let last = cols[cols.len() - 1].clone()
-        if last.starts_with("__blood_cpuid_") {
+        if last.starts_with("__bloody_cpuid_") {
             if cols.len() != 3 || !is_lower_hex(cols[0]) || !is_data_sym_kind(cols[1]) {
-                fail .Runtime { message: "unsupported __blood_cpuid_* symbol record in nm -n: $line" }
+                fail .Runtime { message: "unsupported __bloody_cpuid_* symbol record in nm -n: $line" }
             }
             let addr = parse_hex_u64(cols[0]) ?? fail .Runtime { message: "invalid nm -n address for $last: ${cols[0]}" }
             nm_cpuid_addrs.push(addr)
             continue
         }
         if cols.len() == 3 && is_lower_hex(cols[0]) && is_code_sym_kind(cols[1]) {
-            if last == "__blood_sha256_dispatch" {
+            if last == "__bloody_sha256_dispatch" {
                 saw_sha256_dispatch = true
-            } else if last == "__blood_has_aesni" || last == "__blood_try_aes_ctr" {
+            } else if last == "__bloody_has_aesni" || last == "__bloody_try_aes_ctr" {
                 saw_aesni_dispatch = true
-            } else if last == "__blood_has_pclmul" || last == "__blood_try_ghash" || last == "__blood_try_ghash_pows" {
+            } else if last == "__bloody_has_pclmul" || last == "__bloody_try_ghash" || last == "__bloody_try_ghash_pows" {
                 saw_pclmul_dispatch = true
             }
-            if is_abort_blood_sym(last) {
+            if is_abort_bloody_sym(last) {
                 let addr = parse_hex_u64(cols[0]) ?? fail .Runtime { message: "invalid nm address for $last: ${cols[0]}" }
                 aborts.push(addr)
-                if last.starts_with("__blood_trap_") {
+                if last.starts_with("__bloody_trap_") {
                     trap_count += 1
                 }
             }
@@ -258,24 +258,24 @@ pub fn build_env_ini(inp: ElfInputs, bin_label: str) -> str fails { DriverError 
     nm_cpuid_addrs.sort_u64()
     nms_cpuid_addrs.sort_u64()
     if nm_cpuid_addrs.len() != nms_cpuid_addrs.len() {
-        fail .Runtime { message: "__blood_cpuid_* count mismatch between nm -n and nm -nS" }
+        fail .Runtime { message: "__bloody_cpuid_* count mismatch between nm -n and nm -nS" }
     }
     for i in 0u64..nm_cpuid_addrs.len() {
         if nm_cpuid_addrs[i] != nms_cpuid_addrs[i] {
-            fail .Runtime { message: "__blood_cpuid_* address mismatch between nm -n and nm -nS" }
+            fail .Runtime { message: "__bloody_cpuid_* address mismatch between nm -n and nm -nS" }
         }
     }
     if saw_sha256_dispatch && !saw_shani {
-        fail .Runtime { message: "__blood_sha256_dispatch present without 1-byte __blood_cpuid_shani latch" }
+        fail .Runtime { message: "__bloody_sha256_dispatch present without 1-byte __bloody_cpuid_shani latch" }
     }
     if saw_aesni_dispatch && !saw_aesni {
-        fail .Runtime { message: "__blood_has_aesni/__blood_try_aes_ctr present without 1-byte __blood_cpuid_aesni latch" }
+        fail .Runtime { message: "__bloody_has_aesni/__bloody_try_aes_ctr present without 1-byte __bloody_cpuid_aesni latch" }
     }
     if saw_pclmul_dispatch && !saw_pclmul {
-        fail .Runtime { message: "__blood_has_pclmul/__blood_try_ghash/__blood_try_ghash_pows present without 1-byte __blood_cpuid_pclmul latch" }
+        fail .Runtime { message: "__bloody_has_pclmul/__bloody_try_ghash/__bloody_try_ghash_pows present without 1-byte __bloody_cpuid_pclmul latch" }
     }
     if trap_count == 0 {
-        fail .Runtime { message: "no __blood_trap_* handlers found in $bin_label" }
+        fail .Runtime { message: "no __bloody_trap_* handlers found in $bin_label" }
     }
 
     let memcpy_addr = ""

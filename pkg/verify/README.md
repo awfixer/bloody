@@ -174,7 +174,7 @@ are printed separately.
   3. `SwarmMask.enabled` and in-range `std.Tape.pick` on pre-reserved storage.
   4. `verify.spec` and `Spec.fold` on a `Copy` model.
 - Cacheable (`needs {}`, fiber-free) tests are remembered in the store's verdict cache keyed by the compiler
-  image, target, `BLOOD_*` settings, and transitive cone digest (`BLOOD_NO_VERDICT_CACHE=1` forces
+  image, target, `BDC_*` settings, and transitive cone digest (`BDC_NO_VERDICT_CACHE=1` forces
   re-execution).
 - `pkg/verify/segstore_spec_tests.bd` exercises all four model-checking engines (safety,
   liveness, byte-framed SUT refinement, linearizability + seeded sweeps, and mutation gates) on a

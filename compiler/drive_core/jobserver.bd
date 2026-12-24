@@ -15,13 +15,13 @@
 ///   the pool whenever a slot is free so solo and racing runs avoid overshoot.
 ///
 /// Environment controls:
-/// - `BLOOD_JOBSERVER`: `"off"` / `"0"` / `"none"` / `"false"` disables coordination; an absolute
+/// - `BDC_JOBSERVER`: `"off"` / `"0"` / `"none"` / `"false"` disables coordination; an absolute
 ///   directory path selects an explicit slot directory; unset / `"auto"` / `"on"` / `"1"` uses
-///   `$XDG_RUNTIME_DIR/blood-jobserver` (when absolute, uid-owned, and `0700`) or
-///   `/tmp/blood-jobserver-<uid>` on POSIX, and `%LOCALAPPDATA%\blood-jobserver` (else `%TEMP%` /
+///   `$XDG_RUNTIME_DIR/bdc-jobserver` (when absolute, uid-owned, and `0700`) or
+///   `/tmp/bdc-jobserver-<uid>` on POSIX, and `%LOCALAPPDATA%\bdc-jobserver` (else `%TEMP%` /
 ///   `%TMP%`) on Windows.
-/// - `BLOOD_JOBSERVER_SLOTS`: optional positive decimal override (`1..=64`) for the pool slot cap.
-///   Precedence: `BLOOD_JOBSERVER_SLOTS` -> explicit `BLOOD_JOBS` (if `> 64`, coordination falls
+/// - `BDC_JOBSERVER_SLOTS`: optional positive decimal override (`1..=64`) for the pool slot cap.
+///   Precedence: `BDC_JOBSERVER_SLOTS` -> explicit `BDC_JOBS` (if `> 64`, coordination falls
 ///   open so explicit widths above the slot ceiling stay exact) -> `ram_aware_jobs_default` using
 ///   effective cores (clamped by Linux cgroup v2 `cpu.max`) and available memory (Linux
 ///   `/proc/meminfo` `MemAvailable` and cgroup v2 `min(memory.max, memory.high) -
@@ -29,7 +29,7 @@
 ///   capping or adding to RAM — falling back to [[host_ram_gib]]).
 /// - Determinism: slot indices only bound how many workers execute concurrently; callers always
 ///   reassemble outputs and diagnostics in deterministic plan order.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 /// Maximum number of per-slot lock files scanned in one jobserver directory.
 pub const JOBSERVER_MAX_SLOTS: u64 = 64u64
@@ -62,7 +62,7 @@ pub struct JobPool {
 }
 
 /// A batch of acquired jobserver slot descriptors for a parallel emit fan-out.
-/// Release promptly via `defer blood.drive_core.jobserver_release(mut lease)`.
+/// Release promptly via `defer bloody.drive_core.jobserver_release(mut lease)`.
 pub struct JobLease {
     fds: Vec<i32>,
     active: bool,
@@ -155,15 +155,15 @@ priv fn js_is_abs_windows(path: str) -> bool {
     }
 }
 
-/// Validates automatic Windows base dir and appends `blood-jobserver` only after confirming
+/// Validates automatic Windows base dir and appends `bdc-jobserver` only after confirming
 /// the base itself is fully qualified (a server-only `\\server` cannot become a share root).
 priv fn js_win_auto_dir(base: str) -> Option<str> {
     let norm_base = trim_trailing_win_seps(base)
     if norm_base == "" || !js_is_abs_windows(norm_base) { return .None }
     if path_is_sep(norm_base.byte(norm_base.len() - 1u64)) {
-        .Some("${norm_base}blood-jobserver")
+        .Some("${norm_base}bdc-jobserver")
     } else {
-        .Some("${norm_base}\\blood-jobserver")
+        .Some("${norm_base}\\bdc-jobserver")
     }
 }
 
@@ -420,11 +420,11 @@ priv fn js_linux_limits() -> (Option<u64>, Option<u64>) needs { std.os.Libc } {
 }
 
 /// Resolves the pool slot cap (`1..=64`) with precedence:
-/// `BLOOD_JOBSERVER_SLOTS` -> explicit `BLOOD_JOBS` (returns `None` when `> 64` so callers fail
+/// `BDC_JOBSERVER_SLOTS` -> explicit `BDC_JOBS` (returns `None` when `> 64` so callers fail
 /// open instead of silently capping an explicit width) -> automatic `ram_aware_jobs_default` over
 /// effective cores and available/total RAM.
 pub fn jobserver_resolve_cap(gib_per_worker: u64) -> Option<u64> needs { std.os.Libc } {
-    if parse_jobs_override(env_text("BLOOD_JOBSERVER_SLOTS")) is .Some(n) {
+    if parse_jobs_override(env_text("BDC_JOBSERVER_SLOTS")) is .Some(n) {
         return .Some(js_clamp_slots(n))
     }
     if env_jobs() is .Some(explicit) {
@@ -534,12 +534,12 @@ pub fn jobserver_open_in(dir_path: str, cap: u64) -> JobPool needs { std.os.Libc
 }
 
 /// Opens the configured host jobserver pool for a worker tier costing `gib_per_worker` GiB.
-/// Returns an inactive [[JobPool]] when disabled (`BLOOD_JOBSERVER=off`), when explicit
-/// `BLOOD_JOBS` exceeds `64`, when unsupported, or when the slot directory cannot be opened safely
+/// Returns an inactive [[JobPool]] when disabled (`BDC_JOBSERVER=off`), when explicit
+/// `BDC_JOBS` exceeds `64`, when unsupported, or when the slot directory cannot be opened safely
 /// (`0700`/UID on POSIX; non-symlink/junction directory handle on Windows).
 pub fn jobserver_open(gib_per_worker: u64) -> JobPool needs { std.os.Libc } {
     if std.os.target() is .Wasm { return js_inactive() }
-    let raw_env = std.text.trim(env_text("BLOOD_JOBSERVER"))
+    let raw_env = std.text.trim(env_text("BDC_JOBSERVER"))
     if js_is_disabled_value(raw_env) { return js_inactive() }
     let .Some(cap) = jobserver_resolve_cap(gib_per_worker) else { return js_inactive() }
     if !js_is_auto_value(raw_env) {
@@ -558,11 +558,11 @@ pub fn jobserver_open(gib_per_worker: u64) -> JobPool needs { std.os.Libc } {
     let uid = host_geteuid()
     let xdg = std.text.trim(provide { std.sys.SystemEnv } { std.sys.Env.var("XDG_RUNTIME_DIR") ?? "" })
     if xdg.len() > 0u64 && xdg.byte(0u64) == '/' && !js_has_dot_or_nul(xdg) {
-        if js_open_private_leaf(trim_trailing_slash(xdg), "blood-jobserver", uid, true) is .Some(raw) {
+        if js_open_private_leaf(trim_trailing_slash(xdg), "bdc-jobserver", uid, true) is .Some(raw) {
             return JobPool { dir_fd: raw, cap, active: true }
         }
     }
-    let leaf = "blood-jobserver-${uid.to_u64()}"
+    let leaf = "bdc-jobserver-${uid.to_u64()}"
     match js_open_private_leaf("/tmp", leaf, uid, false) {
         .Some(raw) => JobPool { dir_fd: raw, cap, active: true }
         .None => js_inactive()

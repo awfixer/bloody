@@ -1,5 +1,5 @@
 /**
- * Kawaii Mode: the Midnight Cotton-Candy edition of every Blood page. Run #1's finale (and the
+ * Kawaii Mode: the Midnight Cotton-Candy edition of every Bloody page. Run #1's finale (and the
  * Requiem lab's Preview 18→20) calls activateHemoKawaiiMode(); Run #2's Bar 20 wipe calls
  * deactivateHemoKawaiiMode() and the dark Swiss sheet comes back exactly as it was.
  *
@@ -9,7 +9,7 @@
  * whichever page the router swaps in, so /bgrep, /bfd, /bdu, /bjq, /bawk and /changelog get it too.
  */
 import { type HemoProgress, mountHemoCharacter } from "./hemoCharacter"
-import { playSfx, sfxAudible, sfxContext } from "./bloodSfx"
+import { playSfx, sfxAudible, sfxContext } from "./bloodySfx"
 import { disposeHemoCaptives, mountHemoCaptives } from "./hemoCaptives"
 
 const STYLE_ID = "hemo-kawaii-style"
@@ -129,7 +129,7 @@ const PIN_SHADOW = `inset 0 2px #ffffff9c, inset 0 -3px #69263630, 0 0 0 2px #2a
 const SPRING = `cubic-bezier(0.22, 1.5, 0.36, 1)`
 
 const HEMO_STYLE_CSS = `
-/* ═════════ MIDNIGHT COTTON-CANDY KAWAII MODE · Hemo-chan the Blood God ═════════ */
+/* ═════════ MIDNIGHT COTTON-CANDY KAWAII MODE · Hemo-chan the Bloody God ═════════ */
 ${H} {
   --hm-display: "HemoFredoka", "HemoMPlus", ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", sans-serif;
   --hm-body: "HemoMPlus", ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", sans-serif;
@@ -153,7 +153,7 @@ ${H} #hemo-cloud-sky {
   position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0;
   pointer-events: none; image-rendering: auto;
 }
-${H} .blood-sheet {
+${H} .bloody-sheet {
   z-index: 1;
   --bs-ground: #1d1730;
   --bs-red: #ff8fb1;
@@ -172,10 +172,10 @@ ${H} .blood-sheet {
   font-weight: 500;
   font-synthesis: none;
 }
-${H} .blood-sheet ::selection { background: #ff8fb1; color: var(--hm-cocoa); }
+${H} .bloody-sheet ::selection { background: #ff8fb1; color: var(--hm-cocoa); }
 ${H} .bs-ink-grain { display: none !important; }
-${H} .blood-sheet a { transition: color 0.16s ease; }
-${H} .blood-sheet :is(.bs-anote, .bs-fn, .bs-foot-left, .tk-c, .nb-note, .bs-chart-meta) { font-style: normal; }
+${H} .bloody-sheet a { transition: color 0.16s ease; }
+${H} .bloody-sheet :is(.bs-anote, .bs-fn, .bs-foot-left, .tk-c, .nb-note, .bs-chart-meta) { font-style: normal; }
 
 /* Keep the title and prose in the clear patch beneath the left end of the bow. */
 ${H} .ink-field { visibility: hidden; }
@@ -394,10 +394,10 @@ ${H} .bs-full .bs-col-head {
   color: var(--hm-mute); background: rgba(255, 178, 206, 0.07); box-shadow: inset 0 0 0 1px rgba(255, 176, 204, 0.14);
 }
 ${H} :is(.bs-lbl, .bs-col-head > span) { font-family: var(--hm-body); font-weight: 700; }
-${H} .bs-full :is(.bs-lbl, .bs-val-blood) { color: var(--hm-cream); }
-${H} .bs-full .bs-val-blood { font-weight: 700; }
+${H} .bs-full :is(.bs-lbl, .bs-val-bloody) { color: var(--hm-cream); }
+${H} .bs-full .bs-val-bloody { font-weight: 700; }
 ${H} .bs-full :is(.bs-val-rival, .bs-gain-muted) { color: var(--hm-mute); }
-${H} .bs-ch-blood { color: var(--hm-pink); }
+${H} .bs-ch-bloody { color: var(--hm-pink); }
 ${H} .bs-full .bs-ch-rival { color: var(--hm-mute); }
 ${H} .bs-cell-right { font-variant-numeric: tabular-nums; }
 /* Match TickerView's 1.38em viewport, not its shorter 1em digit pitch. Round the
@@ -420,7 +420,7 @@ ${H} .bs-canvas-layer canvas { image-rendering: auto !important; }
 /* A win and a loss share one face, one weight and the same two twinkle cells (a loss just
    leaves them dark), so a row that turns from "2.40× faster" to "1.02× slower" never changes
    font or right edge: only its colour and its twinkles fade. The face is the mono one because
-   the digit wheels and word sweeps (bloodUi) move on character cells: a proportional face
+   the digit wheels and word sweeps (bloodyUi) move on character cells: a proportional face
    spreads mid-turn ("1. 02×") and snaps back when the turn ends. */
 ${H} .bs-full :is(.bs-gain, .bs-gain-muted) {
   font-family: var(--hm-mono); font-weight: 700; font-variant-numeric: tabular-nums;
@@ -441,7 +441,7 @@ ${H} .bs-full .bs-foot { color: var(--hm-mute); }
 ${H} .bs-full .bs-foot-link { color: var(--hm-blush) !important; }
 
 /* ── Code: soft midnight-plum terminal cards with pastel syntax ── */
-${H} .blood-sheet :is(pre, code) { font-family: var(--hm-mono); }
+${H} .bloody-sheet :is(pre, code) { font-family: var(--hm-mono); }
 ${H} .bs-full :is(.nb-wrap, .bs-acode, pre.bg-verify-code, .bs-term, .sd-prose pre) {
   border-radius: 18px !important;
   padding: 1.05em 1.25em !important;
@@ -450,21 +450,21 @@ ${H} .bs-full :is(.nb-wrap, .bs-acode, pre.bg-verify-code, .bs-term, .sd-prose p
 }
 ${H} .bs-full .bs-acode { margin-left: 0; }
 ${H} .bs-full .bg-verify-head { color: var(--hm-mute); }
-${H} .blood-sheet .bs-code { color: #f7e6ee; }
-${H} .blood-sheet .tk-k { color: #ff8fb1; }
-${H} .blood-sheet .tk-t { color: var(--hm-lav); }
-${H} .blood-sheet :is(.tk-f, .tk-a) { color: #fff3f6; }
-${H} .blood-sheet .tk-s { color: var(--hm-mint); }
-${H} .blood-sheet .tk-n { color: var(--hm-peach); }
-${H} .blood-sheet .tk-p { color: #c497ad; }
-${H} .blood-sheet .tk-c { color: #a4819a; }
+${H} .bloody-sheet .bs-code { color: #f7e6ee; }
+${H} .bloody-sheet .tk-k { color: #ff8fb1; }
+${H} .bloody-sheet .tk-t { color: var(--hm-lav); }
+${H} .bloody-sheet :is(.tk-f, .tk-a) { color: #fff3f6; }
+${H} .bloody-sheet .tk-s { color: var(--hm-mint); }
+${H} .bloody-sheet .tk-n { color: var(--hm-peach); }
+${H} .bloody-sheet .tk-p { color: #c497ad; }
+${H} .bloody-sheet .tk-c { color: #a4819a; }
 ${H} .bs-full .bs-aline > code { color: #f7e6ee; }
 ${H} .bs-mark, ${H} .nb-mark {
   border-radius: 7px !important; filter: none !important;
   background: linear-gradient(180deg, #ffb0c6, #ff86a7) !important;
   box-shadow: inset 0 1px 0 rgba(255, 240, 245, 0.7), 0 0 0 1px rgba(110, 42, 68, 0.6);
 }
-${H} .blood-sheet :is(.bs-acode, .nb-code) .bs-ref { color: #4a1428 !important; }
+${H} .bloody-sheet :is(.bs-acode, .nb-code) .bs-ref { color: #4a1428 !important; }
 ${H} .bs-anote, ${H} .bs-fn, ${H} .nb-note { color: var(--hm-mute); }
 ${H} :is(.bs-anote-ok, .bs-fn-ok, .nb-note-ok, .nb-note-fact) { color: var(--hm-blush); }
 ${H} :is(.bs-anote-fact, .bs-fn-fact) { color: var(--hm-cream); }
@@ -600,20 +600,20 @@ ${H} .bs-full .cl-upgrade-cmd:hover { transform: translateY(-1px); color: #fff; 
 ${H} .cl-prompt { color: var(--hm-pink); }
 
 /* ── Corner buttons, footer ── */
-${H} .blood-sheet .bs-corner-btn {
+${H} .bloody-sheet .bs-corner-btn {
   padding: 8px; margin: -8px; border-radius: 999px;
   --pin: #f5b8cc; color: var(--hm-cocoa); background: ${ENAMEL}; box-shadow: ${PIN_SHADOW};
   transition: transform 0.38s ${SPRING}, color 0.16s;
 }
-${H} .blood-sheet .bs-corner-btn:hover { color: #fff !important; transform: translateY(-2px) scale(1.06); }
+${H} .bloody-sheet .bs-corner-btn:hover { color: #fff !important; transform: translateY(-2px) scale(1.06); }
 ${H} .bs-corner-btn[data-muted] { color: #8a5d73; }
 ${H} .bs-corner { gap: 18px; }
 ${H} .bs-full .bs-footer { padding-top: clamp(42px, 5vw, 76px); }
 ${H} .bs-full .bs-copyright { padding: 14px 24px; border-radius: 28px; background: #1d1730; box-shadow: 0 3px 0 #130b1c; }
 ${H} .bs-full .bs-sig-mark { background-color: var(--hm-pink); opacity: 0.85; }
-${H} .blood-sheet .bs-colophon, ${H} .bs-full .bs-copyright { color: var(--hm-mute); font-family: var(--hm-body); }
-${H} .blood-sheet .bs-colophon a { color: var(--hm-blush); }
-${H} .blood-sheet .bs-colophon::after { content: " ♡"; color: var(--hm-pink); }
+${H} .bloody-sheet .bs-colophon, ${H} .bs-full .bs-copyright { color: var(--hm-mute); font-family: var(--hm-body); }
+${H} .bloody-sheet .bs-colophon a { color: var(--hm-blush); }
+${H} .bloody-sheet .bs-colophon::after { content: " ♡"; color: var(--hm-pink); }
 
 /* ── Docs prose on the same sheet ── */
 ${H} .bs-full .sd-prose, ${H} .bs-full .bs-doc-prose, ${H} .bs-doc-head p { color: var(--hm-blush); }
@@ -1042,7 +1042,7 @@ function mountHemoLogo(primary: HTMLElement, progress: HemoProgress): MountedLog
   wrap.addEventListener("mousedown", e => { if (e.detail > 1) e.preventDefault() })
   wrap.addEventListener("selectstart", e => e.preventDefault())
   wrap.addEventListener("dragstart", e => e.preventDefault())
-  wrap.setAttribute("aria-label", "Hemo-chan · Blood kawaii logo")
+  wrap.setAttribute("aria-label", "Hemo-chan · Bloody kawaii logo")
 
   const charSlot = document.createElement("span")
   charSlot.className = "hm-char-slot"
@@ -1298,7 +1298,7 @@ function followCloudRims(): () => void {
 
 // Match the shader's 420ms smoothstep in both directions, including teardown.
 function setSkyMode(on: boolean) {
-  const sheet = document.querySelector(".blood-sheet")
+  const sheet = document.querySelector(".bloody-sheet")
   const from = sheet && getComputedStyle(sheet).backgroundColor
   if (on) document.documentElement.dataset.hemoMode = "1"
   else delete document.documentElement.dataset.hemoMode

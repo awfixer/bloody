@@ -86,7 +86,7 @@ bdc-dev bench-run --suite ui --blood bdc --out bench/out/ui.json
 
 ```sh
 # Trace multi-shard LLVM codegen batches (keep symbols for disassembly checks)
-BLOOD_LIBLLVM_TRACE=1 bdc build --release --symbols bench.ui.main -o /tmp/ui-bench 2>&1 | head -n 40
+BDC_LIBLLVM_TRACE=1 bdc build --release --symbols bench.ui.main -o /tmp/ui-bench 2>&1 | head -n 40
 
 # Or inspect disassembled functions directly via bdc profile
 bdc profile bench.ui.main --release --fn bench.ui --asm

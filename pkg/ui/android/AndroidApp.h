@@ -1,4 +1,4 @@
-// C23 ABI contract between a Blood app cdylib and an Android ANativeActivity host
+// C23 ABI contract between a Bloody app cdylib and an Android ANativeActivity host
 // driving `ui.android.Surface<Msg>` (main / UI thread only).
 //
 // Coordinates are encoded in 1/16 logical density-independent points (dp); timestamps
@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 // Wire HostEvent.kind constants (matching pkg/ui/window/core.bd,
-// pkg/ui/ios/BloodViewController.m, and pkg/ui/ui_host_abi.h).
+// pkg/ui/ios/BloodyViewController.m, and pkg/ui/ui_host_abi.h).
 #define BLOOD_ANDROID_EV_TICK        1u
 #define BLOOD_ANDROID_EV_RESIZE      2u
 #define BLOOD_ANDROID_EV_MOVE        3u
@@ -38,7 +38,7 @@ extern "C" {
 #define BLOOD_ANDROID_EV_A11Y_ACTION 17u
 #define BLOOD_ANDROID_EV_KEY_UP      18u
 
-// Request bitfield returned by blood_android_event (matching ui.android.Surface.requests).
+// Request bitfield returned by bloody_android_event (matching ui.android.Surface.requests).
 // Bits 8..31 carry the active editor's UTF-8 byte budget (0 closes the IME session).
 #define BLOOD_ANDROID_REQ_WANTS_FRAME    1u
 #define BLOOD_ANDROID_REQ_WANTS_KEYBOARD 2u
@@ -48,7 +48,7 @@ extern "C" {
 #define BLOOD_ANDROID_REQ_HANDLED        8u
 // Active View.on_drag gesture on the surface (matching ui.ios.REQ_DRAGGING).
 #define BLOOD_ANDROID_REQ_DRAGGING       16u
-// BloodView can close a page or overlay with Escape.
+// BloodyView can close a page or overlay with Escape.
 #define BLOOD_ANDROID_REQ_BACK           32u
 // A DOWN reply can claim both axes from the first movement.
 #define BLOOD_ANDROID_REQ_CAPTURE        64u
@@ -58,15 +58,15 @@ extern "C" {
 // Open a surface instance, optionally restoring from `snapshot[0..snapshot_len]`.
 // Pass `(NULL, 0)` when no snapshot is provided. Returns an opaque non-zero generational
 // handle, or 0 on failure (inspect trap helpers).
-uint64_t blood_android_open(const uint8_t *snapshot, size_t snapshot_len);
+uint64_t bloody_android_open(const uint8_t *snapshot, size_t snapshot_len);
 
 // Close and release the surface identified by `handle`. Returns true if it was active.
-bool blood_android_close(uint64_t handle);
+bool bloody_android_close(uint64_t handle);
 
 // Deliver one wire HostEvent to `handle`. Pass `(NULL, 0)` for `text` when no UTF-8 payload
 // is attached. Returns packed BLOOD_ANDROID_REQ_* bits with the editor UTF-8 byte budget
 // shifted left by BLOOD_ANDROID_EDITOR_BYTES_SHIFT.
-uint32_t blood_android_event(
+uint32_t bloody_android_event(
     uint64_t handle,
     uint32_t kind,
     uint32_t mods,
@@ -80,14 +80,14 @@ uint32_t blood_android_event(
 // Write a serialized state snapshot for `handle` into `out[0..cap]`. Pass `(NULL, 0)` to
 // query the required byte length. Returns the required byte length (if > cap, resize `out`
 // and retry), or 0 on error.
-uint64_t blood_android_snapshot(uint64_t handle, uint8_t *out, size_t cap);
+uint64_t bloody_android_snapshot(uint64_t handle, uint8_t *out, size_t cap);
 
-// Thread-local trap record emitted by Blood cdylibs: 1-based trap kind, or 0 for none
+// Thread-local trap record emitted by Bloody cdylibs: 1-based trap kind, or 0 for none
 // (inspect after a 0 handle or failed call; cleared on the next trap-checked entrypoint).
-int32_t blood_last_trap_code(void);
+int32_t bloody_last_trap_code(void);
 
 // Thread-local NUL-terminated trap message (never null; empty when no trap occurred).
-const char *blood_last_trap_msg(void);
+const char *bloody_last_trap_msg(void);
 
 #ifdef __cplusplus
 }

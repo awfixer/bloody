@@ -1,10 +1,10 @@
 const decoder = new TextDecoder()
 
-// Reads `@__blood_last_trap = { i32 kind, i32 expr_id, ptr fn_name_or_id, i32 fn_len }`
+// Reads `@__bloody_last_trap = { i32 kind, i32 expr_id, ptr fn_name_or_id, i32 fn_len }`
 // from freestanding wasm32 linear memory (16 bytes, align 4).
 export function decodeTrap(exports) {
-  if (!exports || typeof exports.__blood_last_trap_ptr !== 'function' || !exports.memory) return null
-  const ptr = exports.__blood_last_trap_ptr() >>> 0
+  if (!exports || typeof exports.__bloody_last_trap_ptr !== 'function' || !exports.memory) return null
+  const ptr = exports.__bloody_last_trap_ptr() >>> 0
   const buf = exports.memory.buffer
   if (!ptr || ptr + 16 > buf.byteLength) return null
   const view = new DataView(buf, ptr, 16)
@@ -25,5 +25,5 @@ export function formatTrap(exports, err) {
     return err instanceof Error ? err : Error(String(err))
   }
   const where = trap.fn ? ` in ${trap.fn}` : trap.fnWord ? ` (fn #${trap.fnWord})` : ''
-  return Error(`Blood Wasm trap kind=${trap.kind} expr=${trap.exprId}${where}`)
+  return Error(`Bloody Wasm trap kind=${trap.kind} expr=${trap.exprId}${where}`)
 }

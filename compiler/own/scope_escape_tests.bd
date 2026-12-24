@@ -1,18 +1,18 @@
 /// #151: a slice or view of a block-local binder may not outlive the block that owns it.
 /// The compiler's own store must also stay accepted: a view of a binding whose storage outlives
 /// the block it is used in (an outer local, a parameter, a moved-out value) reads live memory.
-namespace blood.own;
+namespace bloody.own;
 
 /// The std this file's probes call, past `probes_spec`'s `OWN_STD` (which `compile_probe`
 /// prepends): a buffer slice, so an escape can name a `Vec`'s heap.
 priv const SCOPE_STD: str = "namespace std;\nfn std.buf.slice<T>(b: buf<T>, start: u64, end: u64) -> [T] = @intrinsic(\"buf_slice\")\n"
 
 /// The verdict `check_body` gives the probe named `want`.
-priv fn scope_verdict(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn scope_verdict(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     compile_probe(std.text.concat(SCOPE_STD, src), want)?.verdict
 }
 
-fn scope_task(src: str) -> ProbeBody fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+fn scope_task(src: str) -> ProbeBody fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     compile_probe_closed_home("${OWN_TASK_STD}${src}", ".f")?
 }
 
@@ -59,7 +59,7 @@ test "scope escape: a worker cannot keep a block-local owner past its lexical en
     let unjoined = scope_task("fn f() needs { std.tasks.Tasks } { scope { { ${spawn}() }; () } }")?
     // The linear handle is also unused. Require the lifetime diagnostic independently.
     let diags = probe_diags(unjoined)?
-    assert diags.any(|d| d.code is blood.Code.ViewEscapes)
+    assert diags.any(|d| d.code is bloody.Code.ViewEscapes)
     let cancelled = scope_task("fn f() needs { std.tasks.Tasks } { scope { { ${spawn}t.cancel() }; () } }")?
     let joined = scope_task("fn f() -> u64 needs { std.tasks.Tasks } { scope { let n = { ${spawn}t.join_ok() }; n } }")?
     assert cancelled.verdict == "view_escapes"
@@ -76,7 +76,7 @@ test "scope escape: cancellation does not join on a failure, return or loop exit
     assert returned.verdict == "view_escapes"
     assert broken.verdict == "view_escapes"
     let diags = probe_diags(next)?
-    assert diags.any(|d| d.code is blood.Code.ViewEscapes)
+    assert diags.any(|d| d.code is bloody.Code.ViewEscapes)
 }
 
 test "scope escape: a repeated pattern bind cannot replace an owner still lent to a worker or slice" {
@@ -85,8 +85,8 @@ test "scope escape: a repeated pattern bind cannot replace an owner still lent t
     let uaf_seq_bind = compile_probe("${SCOPE_STD}namespace p;\n${mk}fn f() -> u64 { let keep: Vec<[u64]> = []; for i in 0u64..2u64 { match mk(i) { Option.Some { value: xs } => keep.push(std.buf.slice<u64>(xs.items, 0u64, 2u64)), Option.None => () } }; keep.items[0][0] }", ".f")?
     for p in [uaf_conc_bind, uaf_seq_bind] {
         let diags = probe_diags(p)?
-        assert diags.any(|d| d.code is blood.Code.LiveView)
-        assert diags.any(|d| d.code is blood.Code.ViewEscapes)
+        assert diags.any(|d| d.code is bloody.Code.LiveView)
+        assert diags.any(|d| d.code is bloody.Code.ViewEscapes)
     }
 }
 
@@ -130,7 +130,7 @@ test "scope escape: a worker borrows the stack slot of an in-place Vec binding" 
     let race_rebind_borrowed_vec = scope_task("fn f(rows: [Vec<u64>]) -> u64 needs { std.tasks.Tasks } { scope { let v = rows[0]; let t = fork { v.len() + v.items[0] }; v = rows[1]; t.join_ok() } }")?
     let sync = scope_task("fn now(job: || -> u64) -> u64 { job() }\nfn f(rows: [Vec<u64>]) -> u64 { let v = rows[0]; let n = now(|| -> u64 { v.len() }); v = rows[1]; n + v.len() }")?
     let diags = probe_diags(race_loop_let_borrowed_vec)?
-    assert diags.any(|d| d.code is blood.Code.ViewEscapes)
+    assert diags.any(|d| d.code is bloody.Code.ViewEscapes)
     assert race_rebind_borrowed_vec.verdict == "live_view"
     assert sync.verdict == "accepted"
 }
@@ -200,7 +200,7 @@ test "scope escape: a closure used as a value keeps no block-local's borrow in a
     // (a capture of a block-local view refused, or the closure construct unsupported) the
     // probe must never be accepted.
     let verdict = try { scope_verdict(src, ".bad")? } catch {
-        blood.Unsupported { .. } => "unsupported:closure"
+        bloody.Unsupported { .. } => "unsupported:closure"
         other => fail other
     }
     assert verdict == "view_escapes" || verdict == "unsupported:closure"
@@ -208,15 +208,15 @@ test "scope escape: a closure used as a value keeps no block-local's borrow in a
 
 /// How many `view_escapes` diagnostics `check_body` states for the probe named `want`: one escape is
 /// one diagnostic, whichever check (`check_scope_end` or the `return`) meets it first.
-priv fn scope_escape_count(src: str, want: str) -> u64 fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn scope_escape_count(src: str, want: str) -> u64 fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     let pb = compile_probe(std.text.concat(SCOPE_STD, src), want)?
     try {
         let _ = check_body_full(pb.cfg, pb.env, pb.callees, Option<u32>.None)?
         0u64
     } catch {
-        blood.Rejected { diags } => {
+        bloody.Rejected { diags } => {
             let n = 0u64
-            for d in diags { if d.code is blood.Code.ViewEscapes { n += 1 } }
+            for d in diags { if d.code is bloody.Code.ViewEscapes { n += 1 } }
             n
         }
         other => fail other
@@ -243,45 +243,45 @@ test "scope escape: a block-local slice returned is refused once" {
 }
 
 test "scope escape: an outer scope's end never trails an inner region's Leave" {
-    let types = blood.Types { nodes: [blood.TyNode.Int { signed: false, bits: 64 }] }
-    let header = blood.cfg.FnHeader { hash: blood.zero_hash(), ret: blood.Ordinal.of(0), overflow: std.meta.OverflowMode.Default }
+    let types = bloody.Types { nodes: [bloody.TyNode.Int { signed: false, bits: 64 }] }
+    let header = bloody.cfg.FnHeader { hash: bloody.zero_hash(), ret: bloody.Ordinal.of(0), overflow: std.meta.OverflowMode.Default }
     // An exit out of both (`return` inside a region inside a `let`): the unwind writes them innermost first.
-    let b = blood.check.CfgBuilder.start(types.clone(), blood.Column.new<blood.LocalId, blood.cfg.CfgLocal>(), header.clone())
-    let x = b.add_local(blood.cfg.CfgLocal { ty: blood.Ordinal.of(0), binder: blood.Binder.View })
+    let b = bloody.check.CfgBuilder.start(types.clone(), bloody.Column.new<bloody.LocalId, bloody.cfg.CfgLocal>(), header.clone())
+    let x = b.add_local(bloody.cfg.CfgLocal { ty: bloody.Ordinal.of(0), binder: bloody.Binder.View })
     let _ = b.open_scope([x])
     let _ = b.begin_region()?
     let bb = b.open()
     b.unwind(0)?
-    let ops = b.blocks[blood.Ordinal.index(bb)].ops
+    let ops = b.blocks[bloody.Ordinal.index(bb)].ops
     assert ops.len() == 3
-    assert b.g.op(ops[1]) is blood.cfg.Op.ScopeEnd
-    assert b.g.op(ops[2]) is blood.cfg.Op.Leave
+    assert b.g.op(ops[1]) is bloody.cfg.Op.ScopeEnd
+    assert b.g.op(ops[2]) is bloody.cfg.Op.Leave
     assert b.g.restore_at(ops) == 2
     // A fallthrough: the region ends, then the `let` whose body it was.
-    let f = blood.check.CfgBuilder.start(types, blood.Column.new<blood.LocalId, blood.cfg.CfgLocal>(), header)
-    let y = f.add_local(blood.cfg.CfgLocal { ty: blood.Ordinal.of(0), binder: blood.Binder.View })
+    let f = bloody.check.CfgBuilder.start(types, bloody.Column.new<bloody.LocalId, bloody.cfg.CfgLocal>(), header)
+    let y = f.add_local(bloody.cfg.CfgLocal { ty: bloody.Ordinal.of(0), binder: bloody.Binder.View })
     let scope = f.open_scope([y])
     let arena = f.begin_region()?
     let fb = f.open()
     f.pop_region(arena)?
     f.close_scope(scope)?
-    let fops = f.blocks[blood.Ordinal.index(fb)].ops
+    let fops = f.blocks[bloody.Ordinal.index(fb)].ops
     assert fops.len() == 3
-    assert f.g.op(fops[1]) is blood.cfg.Op.ScopeEnd
+    assert f.g.op(fops[1]) is bloody.cfg.Op.ScopeEnd
     assert f.g.restore_at(fops) == 2
 }
 
 /// Ends of a block's scopes in `g`, and whether a read of a local one of them names comes after it
 /// in the same block: a read past the end reads storage the scope already freed.
-priv fn scope_ends_then_reads(g: blood.cfg.Cfg) -> (u64, bool) {
+priv fn scope_ends_then_reads(g: bloody.cfg.Cfg) -> (u64, bool) {
     let ends = 0u64
     let late = false
     for blk in g.blocks.rows {
-        let ended: Vec<blood.LocalId> = []
+        let ended: Vec<bloody.LocalId> = []
         for id in blk.ops {
             match g.op(id) {
-                blood.cfg.Op.ScopeEnd { locals } => { ends += 1; for l in locals { ended.push(l) } }
-                blood.cfg.Op.Read { site, .. } => if g.place(g.uses.rows[blood.Ordinal.index(site)].place).root is blood.cfg.Root.Local { local } && ended.contains(local) { late = true }
+                bloody.cfg.Op.ScopeEnd { locals } => { ends += 1; for l in locals { ended.push(l) } }
+                bloody.cfg.Op.Read { site, .. } => if g.place(g.uses.rows[bloody.Ordinal.index(site)].place).root is bloody.cfg.Root.Local { local } && ended.contains(local) { late = true }
                 _ => ()
             }
         }
@@ -301,17 +301,17 @@ test "scope escape: a let's open-typed tail is read before its scope ends" {
 }
 
 test "scope escape: a scope end naming a local the graph lacks is malformed" {
-    let types = blood.Types { nodes: [blood.TyNode.Int { signed: false, bits: 64 }] }
-    let b = blood.check.CfgBuilder.start(types, blood.Column.new<blood.LocalId, blood.cfg.CfgLocal>(), blood.cfg.FnHeader { hash: blood.zero_hash(), ret: blood.Ordinal.of(0), overflow: std.meta.OverflowMode.Default })
-    let x = b.add_local(blood.cfg.CfgLocal { ty: blood.Ordinal.of(0), binder: blood.Binder.View })
-    let end = b.emit(blood.cfg.Op.ScopeEnd { locals: [x] })?
-    let v = b.temp(blood.Ordinal.of(0))
-    let _ = b.emit(blood.cfg.Op.Pure { dst: v, scalar: blood.cfg.Scalar.Lit { bits: 0 }, args: [], traps: false })?
+    let types = bloody.Types { nodes: [bloody.TyNode.Int { signed: false, bits: 64 }] }
+    let b = bloody.check.CfgBuilder.start(types, bloody.Column.new<bloody.LocalId, bloody.cfg.CfgLocal>(), bloody.cfg.FnHeader { hash: bloody.zero_hash(), ret: bloody.Ordinal.of(0), overflow: std.meta.OverflowMode.Default })
+    let x = b.add_local(bloody.cfg.CfgLocal { ty: bloody.Ordinal.of(0), binder: bloody.Binder.View })
+    let end = b.emit(bloody.cfg.Op.ScopeEnd { locals: [x] })?
+    let v = b.temp(bloody.Ordinal.of(0))
+    let _ = b.emit(bloody.cfg.Op.Pure { dst: v, scalar: bloody.cfg.Scalar.Lit { bits: 0 }, args: [], traps: false })?
     b.return_value(v)?
-    let g = b.finish(blood.Sigs.empty())?
+    let g = b.finish(bloody.Sigs.empty())?
     g.validate()?
-    blood.put(mut g.ops, end, blood.cfg.Op.ScopeEnd { locals: [x, blood.Ordinal.of(7)] })?
-    let refused = try { g.validate()?; false } catch { blood.Unsupported { .. } => true }
+    bloody.put(mut g.ops, end, bloody.cfg.Op.ScopeEnd { locals: [x, bloody.Ordinal.of(7)] })?
+    let refused = try { g.validate()?; false } catch { bloody.Unsupported { .. } => true }
     assert refused
 }
 
@@ -323,31 +323,31 @@ priv const SLOT_DEFS: str = "namespace std;\nfn std.buf.slice_mut<T>(mut b: buf<
 /// `a` beside a formal that is not.
 priv const SLOT_TRAITS: str = "trait Wide<T> { fn wide(x: Self, a: T, y: view T) -> view T from { y } }\ntrait Pick { fn first(x: Self, a: view (view Vec<u64>), y: view Vec<u64>) -> view (view Vec<u64>) from { a }\n fn second(x: Self, a: view (view Vec<u64>), y: view Vec<u64>) -> view Vec<u64> from { y } }\n"
 
-priv fn slot_verdict(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn slot_verdict(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     compile_probe(std.text.concat(SLOT_DEFS, src), want)?.verdict
 }
 
 /// `slot_verdict` for a body that calls itself, judged at its group's fixed point
 /// (`solve_scc_sigs`): `compile_probe_closed` leaves a `SelfRef` call unsummarized.
-priv fn slot_scc_verdict(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn slot_scc_verdict(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     let p = compile_probe_closed(std.text.concat(SLOT_DEFS, src), want)?
     if p.cfg.blocks.rows.len() == 0 { return p.verdict }
     try {
         let _ = solve_scc_sigs([SccMemberInput { cfg: p.cfg.clone(), env: p.env.clone(), base_callees: p.callees.clone(), slot_to_member: [], self_row: Option<u32>.None }])?
         "accepted"
     } catch {
-        SccRejected { diags, .. } => if diags.len() > 0 { blood.code_name(diags[0].code) } else { "rejected" }
+        SccRejected { diags, .. } => if diags.len() > 0 { bloody.code_name(diags[0].code) } else { "rejected" }
         SccGap { .. } => "unsupported"
-        blood.Unsupported { .. } => "unsupported"
+        bloody.Unsupported { .. } => "unsupported"
     }
 }
 
 /// What `&p` of parameter `i`'s whole slot borrows (`flow_slot_source`).
-priv fn slot_source_of(p: ProbeBody, i: u64) -> LoanSource fails { NotFound, blood.Unsupported } {
+priv fn slot_source_of(p: ProbeBody, i: u64) -> LoanSource fails { NotFound, bloody.Unsupported } {
     let d = build_body_domains_with(p.cfg, p.env, p.callees)?
-    let o = build_callee_oracle(p.cfg, p.env, mut d, p.callees, Option<blood.FactsSig>.None, [])?
+    let o = build_callee_oracle(p.cfg, p.env, mut d, p.callees, Option<bloody.FactsSig>.None, [])?
     let m = build_mode_with(p.cfg, p.env, d, o)?
-    let root = flow_root(d, blood.cfg.Root.Local { local: blood.Ordinal.of(i) }) ?? fail NotFound {}
+    let root = flow_root(d, bloody.cfg.Root.Local { local: bloody.Ordinal.of(i) }) ?? fail NotFound {}
     flow_slot_source(p.cfg, d, m, root)
 }
 
@@ -385,8 +385,8 @@ test "scope escape S1: a read view parameter's slot is this frame's, any other r
     let p = compile_probe("namespace p; fn f(v: view Vec<u64>, o: Vec<u64>, mut w: view Vec<u64>, move t: view Vec<u64>) -> u64 { v.len() + o.len() + w.len() + t.len() }", ".f")?
     assert p.verdict == "accepted"
     assert slot_source_of(p, 0)? is LoanSource.FrameLocal
-    assert slot_source_of(p, 1)? is LoanSource.External { origin: blood.OriginSource.Storage { input: 1 } }
-    assert slot_source_of(p, 2)? is LoanSource.External { origin: blood.OriginSource.Storage { input: 2 } }
+    assert slot_source_of(p, 1)? is LoanSource.External { origin: bloody.OriginSource.Storage { input: 1 } }
+    assert slot_source_of(p, 2)? is LoanSource.External { origin: bloody.OriginSource.Storage { input: 2 } }
     assert slot_source_of(p, 3)? is LoanSource.MoveParamStorage { param: 3 }
 }
 
@@ -541,7 +541,7 @@ priv struct TempProbeItem {
     body: Option<ProbeBody>
 }
 
-priv fn temp_drop_solve_verdict(cfg: blood.cfg.Cfg, env: blood.Sigs, callees: Vec<Option<blood.FactsSig>>) -> (str, u64) {
+priv fn temp_drop_solve_verdict(cfg: bloody.cfg.Cfg, env: bloody.Sigs, callees: Vec<Option<bloody.FactsSig>>) -> (str, u64) {
     try {
         let _ = solve_scc_sigs([SccMemberInput {
             cfg: cfg.clone(), env: env.clone(), base_callees: callees.clone(),
@@ -551,42 +551,42 @@ priv fn temp_drop_solve_verdict(cfg: blood.cfg.Cfg, env: blood.Sigs, callees: Ve
     } catch {
         SccRejected { diags, .. } => {
             let n = 0u64
-            for d in diags { if d.code is blood.Code.ViewEscapes { n += 1u64 } }
-            let code = if diags.len() > 0 { blood.code_name(diags[0].code) } else { "rejected" }
+            for d in diags { if d.code is bloody.Code.ViewEscapes { n += 1u64 } }
+            let code = if diags.len() > 0 { bloody.code_name(diags[0].code) } else { "rejected" }
             (code, n)
         }
         SccGap { .. } => ("scc_gap", 0u64)
-        blood.Unsupported { feature, .. } => ("scc_unsup:${blood.feature_name(feature)}", 0u64)
+        bloody.Unsupported { feature, .. } => ("scc_unsup:${bloody.feature_name(feature)}", 0u64)
     }
 }
 
 /// Compiles `OWN_STD` + `src` once, summarizing shared helpers and solving every leaf `p.t_*`
 /// function once (skipping `deps` growth for leaf probes). Items matching `keep_prefix` retain
 /// their compiled `ProbeBody` for CFG-level checks without running `solve_scc_sigs` yet.
-priv fn compile_temp_drop_batch(src: str, keep_prefix: str) -> Vec<TempProbeItem> fails { std.Malformed, blood.Rejected, blood.Unsupported } {
+priv fn compile_temp_drop_batch(src: str, keep_prefix: str) -> Vec<TempProbeItem> fails { std.Malformed, bloody.Rejected, bloody.Unsupported } {
     let full = "${OWN_STD}\n${src}"
-    let names = blood.Names { bindings: Map.new(), by_hash: Map.new(), prelude: blood.resolve.std_prelude() }
-    let deps = blood.Sigs { slot: [], defs: [], sigs: [], edges: [] }
-    let summaries: Vec<Option<blood.FactsSig>> = []
+    let names = bloody.Names { bindings: Map.new(), by_hash: Map.new(), prelude: bloody.resolve.std_prelude() }
+    let deps = bloody.Sigs { slot: [], defs: [], sigs: [], edges: [] }
+    let summaries: Vec<Option<bloody.FactsSig>> = []
     let out: Vec<TempProbeItem> = []
-    let source = blood.parse(full)?
+    let source = bloody.parse(full)?
     for i in 0..source.items.len() {
         let name = probe_name_of(source, i)
         if name.starts_with("p.t_") || (keep_prefix != "" && name.starts_with(keep_prefix)) { continue }
         let _ = try {
-            let d = blood.resolve.resolve_at(source, i.to_u32(), names, "std/own_probe.bd")?
-            names.bind(name, blood.resolve.group_plain_hash(d.def, blood.TextSpan { lo: 0, hi: 0 })?)
+            let d = bloody.resolve.resolve_at(source, i.to_u32(), names, "std/own_probe.bd")?
+            names.bind(name, bloody.resolve.group_plain_hash(d.def, bloody.TextSpan { lo: 0, hi: 0 })?)
             true
-        } catch { blood.Rejected { .. } => false, blood.Unsupported { .. } => false }
+        } catch { bloody.Rejected { .. } => false, bloody.Unsupported { .. } => false }
     }
     for i in 0..source.items.len() {
         let name = probe_name_of(source, i)
         let is_leaf = name.starts_with("p.t_")
         let keep = keep_prefix != "" && name.starts_with(keep_prefix)
-        let draft = try { blood.resolve.resolve_at(source, i.to_u32(), names, "std/own_probe.bd")? } catch {
-            blood.Rejected { diags } => {
+        let draft = try { bloody.resolve.resolve_at(source, i.to_u32(), names, "std/own_probe.bd")? } catch {
+            bloody.Rejected { diags } => {
                 if is_leaf || keep {
-                    let v = if diags.len() > 0 { "resolve:${blood.code_name(diags[0].code)}" } else { "resolve:empty" }
+                    let v = if diags.len() > 0 { "resolve:${bloody.code_name(diags[0].code)}" } else { "resolve:empty" }
                     out.push(TempProbeItem { name, verdict: v, escapes: 0u64, body: .None })
                 }
                 continue
@@ -594,20 +594,20 @@ priv fn compile_temp_drop_batch(src: str, keep_prefix: str) -> Vec<TempProbeItem
             _ => ?
         }
         let env0 = probe_deps(draft.def, deps)
-        let sig = try { blood.check.sig_of(draft.def, env0)? } catch {
-            blood.Rejected { diags } => {
+        let sig = try { bloody.check.sig_of(draft.def, env0)? } catch {
+            bloody.Rejected { diags } => {
                 if is_leaf || keep {
-                    let v = if diags.len() > 0 { "sig:${blood.code_name(diags[0].code)}" } else { "sig:empty" }
+                    let v = if diags.len() > 0 { "sig:${bloody.code_name(diags[0].code)}" } else { "sig:empty" }
                     out.push(TempProbeItem { name, verdict: v, escapes: 0u64, body: .None })
                 }
                 continue
             }
             _ => ?
         }
-        let checked = try { blood.check.check_draft(draft, env0)? } catch {
-            blood.Rejected { diags } => {
+        let checked = try { bloody.check.check_draft(draft, env0)? } catch {
+            bloody.Rejected { diags } => {
                 if is_leaf || keep {
-                    let v = if diags.len() > 0 { "check:${blood.code_name(diags[0].code)}" } else { "check:empty" }
+                    let v = if diags.len() > 0 { "check:${bloody.code_name(diags[0].code)}" } else { "check:empty" }
                     out.push(TempProbeItem { name, verdict: v, escapes: 0u64, body: .None })
                 }
                 continue
@@ -624,7 +624,7 @@ priv fn compile_temp_drop_batch(src: str, keep_prefix: str) -> Vec<TempProbeItem
             env.slot.push(if old.to_u64() < env0.slot.len() { env0.slot[old.to_u64()] } else { std.u32.MAX })
         }
         for di in 0..deps.defs.len() { if !env.slot.contains(di.to_u32()) { env.slot.push(di.to_u32()) } }
-        let callees: Vec<Option<blood.FactsSig>> = []
+        let callees: Vec<Option<bloody.FactsSig>> = []
         for row in env.slot { callees.push(probe_callee(summaries, row)) }
         let main = checked.cfg.blocks.rows.len() != 0
         if is_leaf {
@@ -636,13 +636,13 @@ priv fn compile_temp_drop_batch(src: str, keep_prefix: str) -> Vec<TempProbeItem
             }
             continue
         }
-        let summary: Option<blood.FactsSig> = .None
+        let summary: Option<bloody.FactsSig> = .None
         if main && !keep {
             let _ = try {
                 let facts = check_body_full(checked.cfg.clone(), env, callees, .None)?.facts.sig
                 summary = .Some(facts)
                 true
-            } catch { blood.Rejected { .. } => false, blood.Unsupported { .. } => false }
+            } catch { bloody.Rejected { .. } => false, bloody.Unsupported { .. } => false }
         }
         let save_helper = keep_prefix != "" && main && name.starts_with("p.stash_cl")
         if keep || save_helper {
@@ -652,7 +652,7 @@ priv fn compile_temp_drop_batch(src: str, keep_prefix: str) -> Vec<TempProbeItem
             out.push(TempProbeItem { name: name.clone(), verdict: if main { "kept" } else { "empty_cfg" }, escapes: 0u64, body })
             if keep && main { continue }
         }
-        let hash = blood.resolve.group_plain_hash(checked.def, blood.TextSpan { lo: 0, hi: 0 })?
+        let hash = bloody.resolve.group_plain_hash(checked.def, bloody.TextSpan { lo: 0, hi: 0 })?
         if name != "" { names.bind(name, hash) }
         deps.defs.push(hash)
         deps.sigs.push(sig)
@@ -882,60 +882,60 @@ fn t_ok_42(mut dst: view str) -> u64 { let x = slice_owned(make_str()); x.len + 
 priv fn temp_drop_rewrite_local_closure(hp: ProbeBody, p: ProbeBody) -> str {
     let g = p.cfg.clone()
     let call_oi = for i in 0..g.ops.rows.len() {
-        if g.ops.rows[i] is blood.cfg.Op.Call { conventions, .. } && conventions.len() == 2 && conventions[0] is blood.Binder.Mut {
+        if g.ops.rows[i] is bloody.cfg.Op.Call { conventions, .. } && conventions.len() == 2 && conventions[0] is bloody.Binder.Mut {
             break Option<u64>.Some(i)
         }
     } else { Option<u64>.None }
     let .Some(coi) = call_oi else { return "no_call" }
-    let call_id: blood.cfg.OpId = blood.Ordinal.of(coi)
-    let blood.cfg.Op.Call { dst: orig_dst, args: orig_args, conventions: orig_convs, .. } = g.ops.rows[coi].clone() else { return "no_call" }
-    let blood.cfg.Arg.Site { site: dst_site } = orig_args[0] else { return "no_dst_site" }
-    let dst_place = g.uses.rows[blood.Ordinal.index(dst_site)].place
-    let raw_str_ty: blood.TyId = blood.Ordinal.of(g.types.nodes.len())
-    g.types.nodes.push(blood.TyNode.Str)
-    let param_ty: blood.TyId = if hp.cfg.locals.rows.len() > 1 && hp.cfg.type_node(hp.cfg.locals.rows[1].ty) is .Some(blood.TyNode.View) {
-        let vty: blood.TyId = blood.Ordinal.of(g.types.nodes.len())
-        g.types.nodes.push(blood.TyNode.View { elem: raw_str_ty })
+    let call_id: bloody.cfg.OpId = bloody.Ordinal.of(coi)
+    let bloody.cfg.Op.Call { dst: orig_dst, args: orig_args, conventions: orig_convs, .. } = g.ops.rows[coi].clone() else { return "no_call" }
+    let bloody.cfg.Arg.Site { site: dst_site } = orig_args[0] else { return "no_dst_site" }
+    let dst_place = g.uses.rows[bloody.Ordinal.index(dst_site)].place
+    let raw_str_ty: bloody.TyId = bloody.Ordinal.of(g.types.nodes.len())
+    g.types.nodes.push(bloody.TyNode.Str)
+    let param_ty: bloody.TyId = if hp.cfg.locals.rows.len() > 1 && hp.cfg.type_node(hp.cfg.locals.rows[1].ty) is .Some(bloody.TyNode.View) {
+        let vty: bloody.TyId = bloody.Ordinal.of(g.types.nodes.len())
+        g.types.nodes.push(bloody.TyNode.View { elem: raw_str_ty })
         vty
     } else {
         raw_str_ty
     }
     let ret_ty = g.temp_ty(orig_dst)
-    let cid: blood.ClosureId = blood.Ordinal.of(g.closures.rows.len())
-    g.closures.append(blood.cfg.CfgClosure {
-        params: [blood.Ordinal.of(1)],
-        captures: [blood.Ordinal.of(0)],
-        capture_modes: [blood.Binder.Mut],
+    let cid: bloody.ClosureId = bloody.Ordinal.of(g.closures.rows.len())
+    g.closures.append(bloody.cfg.CfgClosure {
+        params: [bloody.Ordinal.of(1)],
+        captures: [bloody.Ordinal.of(0)],
+        capture_modes: [bloody.Binder.Mut],
         ret: hp.cfg.header.ret,
         body: hp.cfg.clone(),
         inline: .None,
     })
-    let cl_ty: blood.TyId = blood.Ordinal.of(g.types.nodes.len())
-    g.types.nodes.push(blood.TyNode.Closure {
-        params: [blood.SigParam { binder: blood.Binder.View, ty: param_ty }],
+    let cl_ty: bloody.TyId = bloody.Ordinal.of(g.types.nodes.len())
+    g.types.nodes.push(bloody.TyNode.Closure {
+        params: [bloody.SigParam { binder: bloody.Binder.View, ty: param_ty }],
         ret: ret_ty,
         forwards_fails: false,
     })
-    let t_cl: blood.cfg.TempId = blood.Ordinal.of(g.temps.rows.len())
+    let t_cl: bloody.cfg.TempId = bloody.Ordinal.of(g.temps.rows.len())
     g.temps.append(cl_ty)
-    let st_local: blood.LocalId = blood.Ordinal.of(g.locals.rows.len())
-    g.locals.append(blood.cfg.CfgLocal { ty: cl_ty, binder: blood.Binder.View, role: blood.LocalRole.User, pres_local: .None })
-    let st_path: blood.cfg.PathId = blood.Ordinal.of(g.paths.rows.len())
-    g.paths.append(blood.cfg.Path { root: blood.cfg.Root.Local { local: st_local }, steps: [], up: .None })
-    let st_place: blood.cfg.PlaceId = blood.Ordinal.of(g.places.rows.len())
-    g.places.append(blood.cfg.Place { root: blood.cfg.Root.Local { local: st_local }, steps: [], ty: cl_ty, path: st_path, up: .None })
-    let cl_op: blood.cfg.OpId = blood.Ordinal.of(g.ops.rows.len())
-    let cap_site: blood.cfg.UseId = blood.Ordinal.of(g.uses.rows.len())
-    g.uses.append(blood.cfg.UseSite { place: dst_place, how: blood.cfg.Use.Mut, op: cl_op })
-    g.ops.append(blood.cfg.Op.Closure { dst: t_cl, closure: cid, captures: [cap_site] })
+    let st_local: bloody.LocalId = bloody.Ordinal.of(g.locals.rows.len())
+    g.locals.append(bloody.cfg.CfgLocal { ty: cl_ty, binder: bloody.Binder.View, role: bloody.LocalRole.User, pres_local: .None })
+    let st_path: bloody.cfg.PathId = bloody.Ordinal.of(g.paths.rows.len())
+    g.paths.append(bloody.cfg.Path { root: bloody.cfg.Root.Local { local: st_local }, steps: [], up: .None })
+    let st_place: bloody.cfg.PlaceId = bloody.Ordinal.of(g.places.rows.len())
+    g.places.append(bloody.cfg.Place { root: bloody.cfg.Root.Local { local: st_local }, steps: [], ty: cl_ty, path: st_path, up: .None })
+    let cl_op: bloody.cfg.OpId = bloody.Ordinal.of(g.ops.rows.len())
+    let cap_site: bloody.cfg.UseId = bloody.Ordinal.of(g.uses.rows.len())
+    g.uses.append(bloody.cfg.UseSite { place: dst_place, how: bloody.cfg.Use.Mut, op: cl_op })
+    g.ops.append(bloody.cfg.Op.Closure { dst: t_cl, closure: cid, captures: [cap_site] })
     g.spans.append(.None)
-    let fill_op: blood.cfg.OpId = blood.Ordinal.of(g.ops.rows.len())
-    g.ops.append(blood.cfg.Op.Fill { dst: st_place, src: t_cl })
+    let fill_op: bloody.cfg.OpId = bloody.Ordinal.of(g.ops.rows.len())
+    g.ops.append(bloody.cfg.Op.Fill { dst: st_place, src: t_cl })
     g.spans.append(.None)
     try {
-        blood.put(mut g.ops, call_id, blood.cfg.Op.Call {
+        bloody.put(mut g.ops, call_id, bloody.cfg.Op.Call {
             dst: orig_dst,
-            callee: blood.Callee.Local { local: blood.Ordinal.index(st_local).to_u32() },
+            callee: bloody.Callee.Local { local: bloody.Ordinal.index(st_local).to_u32() },
             args: [orig_args[1]],
             type_args: [],
             evidence: [],
@@ -945,13 +945,13 @@ priv fn temp_drop_rewrite_local_closure(hp: ProbeBody, p: ProbeBody) -> str {
     for bi in 0..g.blocks.rows.len() {
         let blk = g.blocks.rows[bi].clone()
         if !blk.ops.contains(call_id) { continue }
-        let nops: Vec<blood.cfg.OpId> = []
+        let nops: Vec<bloody.cfg.OpId> = []
         for oid in blk.ops {
             if oid == call_id { nops.push(cl_op); nops.push(fill_op) }
             nops.push(oid)
         }
         try {
-            blood.put(mut g.blocks, blood.Ordinal.of(bi), blood.cfg.Block { ops: nops, term: blk.term, loop_head: blk.loop_head, term_span: blk.term_span, params: blk.params, edge_args: blk.edge_args })?
+            bloody.put(mut g.blocks, bloody.Ordinal.of(bi), bloody.cfg.Block { ops: nops, term: blk.term, loop_head: blk.loop_head, term_span: blk.term_span, params: blk.params, edge_args: blk.edge_args })?
         } catch { std.NotFound => return "put_blk" }
     }
     temp_drop_solve_verdict(g, p.env, p.callees).0
@@ -1057,60 +1057,60 @@ fn f(a: RecMut, b: FlatMut, c: RefFn, d: BoxW<BoxW<fn() -> u64>>, e: D20, f0: C2
     let g = p.cfg.clone()
     for si in 0..env.sigs.len() {
         match env.sigs[si].node {
-            blood.SigNode.Enum { variants, .. } if variants.len() >= 2 && variants[1].fields.len() == 1 => {
-                let old_i = blood.Ordinal.index(variants[1].fields[0].ty)
-                if old_i < env.sigs[si].types.nodes.len() && env.sigs[si].types.nodes[old_i] is blood.TyNode.Int { signed: false, bits: 8 } {
-                    let u64_id: blood.TyId = blood.Ordinal.of(env.sigs[si].types.nodes.len())
-                    env.sigs[si].types.nodes.push(blood.TyNode.Int { signed: false, bits: 64 })
-                    env.sigs[si].types.nodes[old_i] = blood.TyNode.Mut { elem: u64_id }
+            bloody.SigNode.Enum { variants, .. } if variants.len() >= 2 && variants[1].fields.len() == 1 => {
+                let old_i = bloody.Ordinal.index(variants[1].fields[0].ty)
+                if old_i < env.sigs[si].types.nodes.len() && env.sigs[si].types.nodes[old_i] is bloody.TyNode.Int { signed: false, bits: 8 } {
+                    let u64_id: bloody.TyId = bloody.Ordinal.of(env.sigs[si].types.nodes.len())
+                    env.sigs[si].types.nodes.push(bloody.TyNode.Int { signed: false, bits: 64 })
+                    env.sigs[si].types.nodes[old_i] = bloody.TyNode.Mut { elem: u64_id }
                 }
             }
-            blood.SigNode.Struct { fields, .. } if fields.len() == 1 && fields[0].name == "r" => {
-                let old_i = blood.Ordinal.index(fields[0].ty)
-                if old_i < env.sigs[si].types.nodes.len() && env.sigs[si].types.nodes[old_i] is blood.TyNode.Int { signed: false, bits: 8 } {
-                    let u64_id: blood.TyId = blood.Ordinal.of(env.sigs[si].types.nodes.len())
-                    env.sigs[si].types.nodes.push(blood.TyNode.Int { signed: false, bits: 64 })
-                    env.sigs[si].types.nodes[old_i] = blood.TyNode.Mut { elem: u64_id }
+            bloody.SigNode.Struct { fields, .. } if fields.len() == 1 && fields[0].name == "r" => {
+                let old_i = bloody.Ordinal.index(fields[0].ty)
+                if old_i < env.sigs[si].types.nodes.len() && env.sigs[si].types.nodes[old_i] is bloody.TyNode.Int { signed: false, bits: 8 } {
+                    let u64_id: bloody.TyId = bloody.Ordinal.of(env.sigs[si].types.nodes.len())
+                    env.sigs[si].types.nodes.push(bloody.TyNode.Int { signed: false, bits: 64 })
+                    env.sigs[si].types.nodes[old_i] = bloody.TyNode.Mut { elem: u64_id }
                 }
             }
-            blood.SigNode.Struct { fields, .. } if fields.len() == 1 && fields[0].name == "f" => {
-                let old_i = blood.Ordinal.index(fields[0].ty)
-                if old_i < env.sigs[si].types.nodes.len() && env.sigs[si].types.nodes[old_i] is blood.TyNode.Int { signed: false, bits: 8 } {
-                    let u64_id: blood.TyId = blood.Ordinal.of(env.sigs[si].types.nodes.len())
-                    env.sigs[si].types.nodes.push(blood.TyNode.Int { signed: false, bits: 64 })
-                    let fn_id: blood.TyId = blood.Ordinal.of(env.sigs[si].types.nodes.len())
-                    env.sigs[si].types.nodes.push(blood.TyNode.Fn { params: [], ret: u64_id })
-                    env.sigs[si].node = blood.SigNode.Refined { origin: blood.NominalOrigin { a: 97, b: 7 }, base: fn_id, law: blood.SigLaw { clauses: [] } }
+            bloody.SigNode.Struct { fields, .. } if fields.len() == 1 && fields[0].name == "f" => {
+                let old_i = bloody.Ordinal.index(fields[0].ty)
+                if old_i < env.sigs[si].types.nodes.len() && env.sigs[si].types.nodes[old_i] is bloody.TyNode.Int { signed: false, bits: 8 } {
+                    let u64_id: bloody.TyId = bloody.Ordinal.of(env.sigs[si].types.nodes.len())
+                    env.sigs[si].types.nodes.push(bloody.TyNode.Int { signed: false, bits: 64 })
+                    let fn_id: bloody.TyId = bloody.Ordinal.of(env.sigs[si].types.nodes.len())
+                    env.sigs[si].types.nodes.push(bloody.TyNode.Fn { params: [], ret: u64_id })
+                    env.sigs[si].node = bloody.SigNode.Refined { origin: bloody.NominalOrigin { a: 97, b: 7 }, base: fn_id, law: bloody.SigLaw { clauses: [] } }
                 }
             }
-            blood.SigNode.Struct { fields, .. } if fields.len() == 1 && fields[0].name == "c" => {
-                let old_i = blood.Ordinal.index(fields[0].ty)
-                if old_i < env.sigs[si].types.nodes.len() && env.sigs[si].types.nodes[old_i] is blood.TyNode.Int { signed: false, bits: 8 } {
-                    let u64_id: blood.TyId = blood.Ordinal.of(env.sigs[si].types.nodes.len())
-                    env.sigs[si].types.nodes.push(blood.TyNode.Int { signed: false, bits: 64 })
-                    let cl_id: blood.TyId = blood.Ordinal.of(env.sigs[si].types.nodes.len())
-                    env.sigs[si].types.nodes.push(blood.TyNode.Closure { params: [], ret: u64_id, forwards_fails: false })
-                    env.sigs[si].node = blood.SigNode.Refined { origin: blood.NominalOrigin { a: 97, b: 8 }, base: cl_id, law: blood.SigLaw { clauses: [] } }
+            bloody.SigNode.Struct { fields, .. } if fields.len() == 1 && fields[0].name == "c" => {
+                let old_i = bloody.Ordinal.index(fields[0].ty)
+                if old_i < env.sigs[si].types.nodes.len() && env.sigs[si].types.nodes[old_i] is bloody.TyNode.Int { signed: false, bits: 8 } {
+                    let u64_id: bloody.TyId = bloody.Ordinal.of(env.sigs[si].types.nodes.len())
+                    env.sigs[si].types.nodes.push(bloody.TyNode.Int { signed: false, bits: 64 })
+                    let cl_id: bloody.TyId = bloody.Ordinal.of(env.sigs[si].types.nodes.len())
+                    env.sigs[si].types.nodes.push(bloody.TyNode.Closure { params: [], ret: u64_id, forwards_fails: false })
+                    env.sigs[si].node = bloody.SigNode.Refined { origin: bloody.NominalOrigin { a: 97, b: 8 }, base: cl_id, law: bloody.SigLaw { clauses: [] } }
                 }
             }
             _ => ()
         }
     }
-    let temps: Vec<blood.cfg.TempId> = []
+    let temps: Vec<bloody.cfg.TempId> = []
     for li in 0u64..9u64 {
-        let tid: blood.cfg.TempId = blood.Ordinal.of(g.temps.rows.len())
+        let tid: bloody.cfg.TempId = bloody.Ordinal.of(g.temps.rows.len())
         g.temps.append(g.locals.rows[li].ty)
         temps.push(tid)
     }
     let d = build_body_domains(g, env)?
-    assert d.type_own[blood.Ordinal.index(g.locals.rows[0].ty)].kind is CopyKind.MoveOnly
-    assert d.type_own[blood.Ordinal.index(g.locals.rows[1].ty)].kind is CopyKind.MoveOnly
-    assert d.type_own[blood.Ordinal.index(g.locals.rows[2].ty)].kind is CopyKind.Bits
-    assert d.type_own[blood.Ordinal.index(g.locals.rows[2].ty)].kind_refused is .None
-    assert d.type_own[blood.Ordinal.index(g.locals.rows[5].ty)].kind is CopyKind.MoveOnly
-    assert d.type_own[blood.Ordinal.index(g.locals.rows[7].ty)].has_closure && d.type_own[blood.Ordinal.index(g.locals.rows[7].ty)].kind_refused is .None
-    assert d.type_own[blood.Ordinal.index(g.locals.rows[8].ty)].kind is CopyKind.Bits
-    assert d.type_own[blood.Ordinal.index(g.locals.rows[8].ty)].kind_refused is .None
+    assert d.type_own[bloody.Ordinal.index(g.locals.rows[0].ty)].kind is CopyKind.MoveOnly
+    assert d.type_own[bloody.Ordinal.index(g.locals.rows[1].ty)].kind is CopyKind.MoveOnly
+    assert d.type_own[bloody.Ordinal.index(g.locals.rows[2].ty)].kind is CopyKind.Bits
+    assert d.type_own[bloody.Ordinal.index(g.locals.rows[2].ty)].kind_refused is .None
+    assert d.type_own[bloody.Ordinal.index(g.locals.rows[5].ty)].kind is CopyKind.MoveOnly
+    assert d.type_own[bloody.Ordinal.index(g.locals.rows[7].ty)].has_closure && d.type_own[bloody.Ordinal.index(g.locals.rows[7].ty)].kind_refused is .None
+    assert d.type_own[bloody.Ordinal.index(g.locals.rows[8].ty)].kind is CopyKind.Bits
+    assert d.type_own[bloody.Ordinal.index(g.locals.rows[8].ty)].kind_refused is .None
     assert check_temp_counted(g, env, d, temps[0])
     assert !check_temp_counted(g, env, d, temps[1])
     assert check_temp_counted(g, env, d, temps[2])
@@ -1120,12 +1120,12 @@ fn f(a: RecMut, b: FlatMut, c: RefFn, d: BoxW<BoxW<fn() -> u64>>, e: D20, f0: C2
     assert !check_temp_counted(g, env, d, temps[6])
     assert !check_temp_counted(g, env, d, temps[7])
     assert check_temp_counted(g, env, d, temps[8])
-    let u_ty = blood.Ordinal.index(g.locals.rows[6].ty)
+    let u_ty = bloody.Ordinal.index(g.locals.rows[6].ty)
     let d_bud = d.clone()
-    d_bud.type_own[u_ty].kind_refused = .Some(blood.Feature.Budget)
+    d_bud.type_own[u_ty].kind_refused = .Some(bloody.Feature.Budget)
     assert check_temp_counted(g, env, d_bud, temps[6])
     let d_own = d.clone()
-    d_own.type_own[u_ty].kind_refused = .Some(blood.Feature.Ownership)
+    d_own.type_own[u_ty].kind_refused = .Some(bloody.Feature.Ownership)
     assert check_temp_counted(g, env, d_own, temps[6])
 }
 
@@ -1145,9 +1145,9 @@ fn k_cell_ty(c: std.sync.CellHold, wc: WrapCell, vc: view std.sync.CellHold, p0:
     let kf = check_temp_kinds(cbf.cfg, pf.env, cbf.domains, cbf.mode, cbf.flow.loans, cbf.oracle, mut mf)
     let saw_f = false
     for op in cbf.cfg.ops.rows {
-        if op is blood.cfg.Op.Intrinsic { dst, row: blood.intrinsics.IntrinsicId.StrSlice, .. } {
+        if op is bloody.cfg.Op.Intrinsic { dst, row: bloody.intrinsics.IntrinsicId.StrSlice, .. } {
             saw_f = true
-            assert (kf[blood.Ordinal.index(dst)] & 2u8) == 0u8
+            assert (kf[bloody.Ordinal.index(dst)] & 2u8) == 0u8
         }
     }
     assert saw_f
@@ -1157,9 +1157,9 @@ fn k_cell_ty(c: std.sync.CellHold, wc: WrapCell, vc: view std.sync.CellHold, p0:
     let ko = check_temp_kinds(cbo.cfg, po.env, cbo.domains, cbo.mode, cbo.flow.loans, cbo.oracle, mut mo)
     let saw_o = false
     for op in cbo.cfg.ops.rows {
-        if op is blood.cfg.Op.Intrinsic { dst, row: blood.intrinsics.IntrinsicId.StrSlice, .. } {
+        if op is bloody.cfg.Op.Intrinsic { dst, row: bloody.intrinsics.IntrinsicId.StrSlice, .. } {
             saw_o = true
-            assert (ko[blood.Ordinal.index(dst)] & 2u8) != 0u8
+            assert (ko[bloody.Ordinal.index(dst)] & 2u8) != 0u8
         }
     }
     assert saw_o
@@ -1169,20 +1169,20 @@ fn k_cell_ty(c: std.sync.CellHold, wc: WrapCell, vc: view std.sync.CellHold, p0:
     let kt = check_temp_kinds(cbt.cfg, pt.env, cbt.domains, cbt.mode, cbt.flow.loans, cbt.oracle, mut mt)
     let saw_t = false
     for op in cbt.cfg.ops.rows {
-        if op is blood.cfg.Op.Intrinsic { dst, row: blood.intrinsics.IntrinsicId.BufGet, .. } {
+        if op is bloody.cfg.Op.Intrinsic { dst, row: bloody.intrinsics.IntrinsicId.BufGet, .. } {
             saw_t = true
-            assert (kt[blood.Ordinal.index(dst)] & 2u8) == 0u8
+            assert (kt[bloody.Ordinal.index(dst)] & 2u8) == 0u8
         }
     }
     assert saw_t
-    assert cbt.mode.releases.any(|rel| rel is blood.Release.Take)
+    assert cbt.mode.releases.any(|rel| rel is bloody.Release.Take)
     // Rewrite `std.buf_slice(b, 0, 1)` inside the loop to take the preheader `make_buf()` temp directly.
     let pb = batch_body(items, "k_buf_pre")?
     let gb = pb.cfg.clone()
-    let pre_buf: Option<blood.cfg.TempId> = .None
+    let pre_buf: Option<bloody.cfg.TempId> = .None
     for op in gb.ops.rows {
-        if op is blood.cfg.Op.Call { dst, .. } {
-            if gb.types.nodes[blood.Ordinal.index(gb.temp_ty(dst))] is blood.TyNode.Buf {
+        if op is bloody.cfg.Op.Call { dst, .. } {
+            if gb.types.nodes[bloody.Ordinal.index(gb.temp_ty(dst))] is bloody.TyNode.Buf {
                 pre_buf = .Some(dst)
                 break
             }
@@ -1191,10 +1191,10 @@ fn k_cell_ty(c: std.sync.CellHold, wc: WrapCell, vc: view std.sync.CellHold, p0:
     let .Some(tb) = pre_buf else { assert false; return }
     let rewrote = false
     for oi in 0..gb.ops.rows.len() {
-        if gb.ops.rows[oi] is blood.cfg.Op.Intrinsic { dst, row: blood.intrinsics.IntrinsicId.BufSlice, args } && args.len() == 3 {
-            let nargs: Vec<blood.cfg.Arg> = [blood.cfg.Arg.Temp { temp: tb }, args[1], args[2]]
+        if gb.ops.rows[oi] is bloody.cfg.Op.Intrinsic { dst, row: bloody.intrinsics.IntrinsicId.BufSlice, args } && args.len() == 3 {
+            let nargs: Vec<bloody.cfg.Arg> = [bloody.cfg.Arg.Temp { temp: tb }, args[1], args[2]]
             try {
-                blood.put(mut gb.ops, blood.Ordinal.of(oi), blood.cfg.Op.Intrinsic { dst, row: blood.intrinsics.IntrinsicId.BufSlice, args: nargs })?
+                bloody.put(mut gb.ops, bloody.Ordinal.of(oi), bloody.cfg.Op.Intrinsic { dst, row: bloody.intrinsics.IntrinsicId.BufSlice, args: nargs })?
                 rewrote = true
             } catch { std.NotFound => assert false }
         }
@@ -1209,10 +1209,10 @@ fn k_cell_ty(c: std.sync.CellHold, wc: WrapCell, vc: view std.sync.CellHold, p0:
     let vcell_ty = pc.cfg.locals.rows[2].ty
     let pair_ty = pc.cfg.locals.rows[3].ty
     let str_ty = pc.cfg.locals.rows[4].ty
-    assert check_call_escape_target_defers(pc.cfg, pc.env, mut ctx, str_ty, blood.Binder.View, cell_ty)
-    assert check_call_escape_target_defers(pc.cfg, pc.env, mut ctx, str_ty, blood.Binder.View, wcell_ty)
-    assert check_call_escape_target_defers(pc.cfg, pc.env, mut ctx, str_ty, blood.Binder.View, vcell_ty)
-    assert !check_call_escape_target_defers(pc.cfg, pc.env, mut ctx, str_ty, blood.Binder.View, pair_ty)
+    assert check_call_escape_target_defers(pc.cfg, pc.env, mut ctx, str_ty, bloody.Binder.View, cell_ty)
+    assert check_call_escape_target_defers(pc.cfg, pc.env, mut ctx, str_ty, bloody.Binder.View, wcell_ty)
+    assert check_call_escape_target_defers(pc.cfg, pc.env, mut ctx, str_ty, bloody.Binder.View, vcell_ty)
+    assert !check_call_escape_target_defers(pc.cfg, pc.env, mut ctx, str_ty, bloody.Binder.View, pair_ty)
 }
 
 test "temp scope end: tuple scans past capped elements without poisoning memo" {
@@ -1240,23 +1240,23 @@ fn f(v: view str, c: std.sync.CellHold, wv: WrapView, wc: WrapCell, u: u64) -> u
     // Build a MAX_TYPE_DEPTH-deep array chain and an out-of-bounds TyId (check_unwrap_key -> None).
     let deep_ty = u64_ty
     for _ in 0u32..MAX_TYPE_DEPTH {
-        let next_ty: blood.TyId = blood.Ordinal.of(g.types.nodes.len())
-        g.types.nodes.push(blood.TyNode.Array { len: 1u32, elem: deep_ty })
+        let next_ty: bloody.TyId = bloody.Ordinal.of(g.types.nodes.len())
+        g.types.nodes.push(bloody.TyNode.Array { len: 1u32, elem: deep_ty })
         deep_ty = next_ty
     }
-    let bad_ty: blood.TyId = blood.Ordinal.of(g.types.nodes.len() + 10)
-    let tup_deep_view: blood.TyId = blood.Ordinal.of(g.types.nodes.len())
-    g.types.nodes.push(blood.TyNode.Tuple { items: [deep_ty, view_ty] })
-    let tup_bad_view: blood.TyId = blood.Ordinal.of(g.types.nodes.len())
-    g.types.nodes.push(blood.TyNode.Tuple { items: [bad_ty, view_ty] })
-    let tup_deep_cell: blood.TyId = blood.Ordinal.of(g.types.nodes.len())
-    g.types.nodes.push(blood.TyNode.Tuple { items: [deep_ty, cell_ty] })
-    let tup_bad_cell: blood.TyId = blood.Ordinal.of(g.types.nodes.len())
-    g.types.nodes.push(blood.TyNode.Tuple { items: [bad_ty, cell_ty] })
-    let tup_deep_u64: blood.TyId = blood.Ordinal.of(g.types.nodes.len())
-    g.types.nodes.push(blood.TyNode.Tuple { items: [deep_ty, u64_ty] })
-    let tup_bad_u64: blood.TyId = blood.Ordinal.of(g.types.nodes.len())
-    g.types.nodes.push(blood.TyNode.Tuple { items: [bad_ty, u64_ty] })
+    let bad_ty: bloody.TyId = bloody.Ordinal.of(g.types.nodes.len() + 10)
+    let tup_deep_view: bloody.TyId = bloody.Ordinal.of(g.types.nodes.len())
+    g.types.nodes.push(bloody.TyNode.Tuple { items: [deep_ty, view_ty] })
+    let tup_bad_view: bloody.TyId = bloody.Ordinal.of(g.types.nodes.len())
+    g.types.nodes.push(bloody.TyNode.Tuple { items: [bad_ty, view_ty] })
+    let tup_deep_cell: bloody.TyId = bloody.Ordinal.of(g.types.nodes.len())
+    g.types.nodes.push(bloody.TyNode.Tuple { items: [deep_ty, cell_ty] })
+    let tup_bad_cell: bloody.TyId = bloody.Ordinal.of(g.types.nodes.len())
+    g.types.nodes.push(bloody.TyNode.Tuple { items: [bad_ty, cell_ty] })
+    let tup_deep_u64: bloody.TyId = bloody.Ordinal.of(g.types.nodes.len())
+    g.types.nodes.push(bloody.TyNode.Tuple { items: [deep_ty, u64_ty] })
+    let tup_bad_u64: bloody.TyId = bloody.Ordinal.of(g.types.nodes.len())
+    g.types.nodes.push(bloody.TyNode.Tuple { items: [bad_ty, u64_ty] })
 
     let m = type_memo_new()
     let bdone: Vec<ReachMemo> = []
@@ -1298,21 +1298,21 @@ fn f(v: view str, c: std.sync.CellHold, wv: WrapView, wc: WrapCell, u: u64) -> u
 }
 /// Returns a copy of `g` with every `Op.ScopeEnd` removed from block op lists (leaving the rest
 /// of the CFG, including `Root.Temp` staging calls, intact) and the number of removed ops.
-priv fn strip_scope_ends(g: blood.cfg.Cfg) -> (blood.cfg.Cfg, u64) fails { std.NotFound } {
+priv fn strip_scope_ends(g: bloody.cfg.Cfg) -> (bloody.cfg.Cfg, u64) fails { std.NotFound } {
     let out = g.clone()
     let removed = 0u64
     for bi in 0..out.blocks.rows.len() {
         let blk = out.blocks.rows[bi].clone()
-        let keep: Vec<blood.cfg.OpId> = []
+        let keep: Vec<bloody.cfg.OpId> = []
         for oid in blk.ops {
-            if out.ops.rows[blood.Ordinal.index(oid)] is blood.cfg.Op.ScopeEnd {
+            if out.ops.rows[bloody.Ordinal.index(oid)] is bloody.cfg.Op.ScopeEnd {
                 removed += 1u64
             } else {
                 keep.push(oid)
             }
         }
         if keep.len() != blk.ops.len() {
-            blood.put(mut out.blocks, blood.Ordinal.of(bi), blood.cfg.Block {
+            bloody.put(mut out.blocks, bloody.Ordinal.of(bi), bloody.cfg.Block {
                 ops: keep, term: blk.term, loop_head: blk.loop_head,
                 term_span: blk.term_span, params: blk.params, edge_args: blk.edge_args,
             })?
@@ -1322,13 +1322,13 @@ priv fn strip_scope_ends(g: blood.cfg.Cfg) -> (blood.cfg.Cfg, u64) fails { std.N
 }
 
 /// Runs `check_body` directly on `cfg` and returns `"accepted"` or the first diagnostic code name.
-priv fn temp_drop_check_verdict(cfg: blood.cfg.Cfg, env: blood.Sigs, callees: Vec<Option<blood.FactsSig>>) -> str {
+priv fn temp_drop_check_verdict(cfg: bloody.cfg.Cfg, env: bloody.Sigs, callees: Vec<Option<bloody.FactsSig>>) -> str {
     try {
         let _ = check_body(cfg.clone(), env.clone(), callees.clone())?
         "accepted"
     } catch {
-        blood.Rejected { diags } => if diags.len() > 0 { blood.code_name(diags[0].code) } else { "rejected" }
-        blood.Unsupported { feature, .. } => "unsup:${blood.feature_name(feature)}"
+        bloody.Rejected { diags } => if diags.len() > 0 { bloody.code_name(diags[0].code) } else { "rejected" }
+        bloody.Unsupported { feature, .. } => "unsup:${bloody.feature_name(feature)}"
     }
 }
 
@@ -1465,7 +1465,7 @@ fn k_pair_fill(p0: view Pair) -> u64 { let dst: view Pair = p0; for i in 0u64..3
         let o = build_callee_oracle(pb.cfg, pb.env, mut d, pb.callees, .None, [])?
         let m = build_mode_with(pb.cfg, pb.env, d, o)?
         let fl = solve_flow(pb.cfg, pb.env, d, m, o)?
-        assert fl.loans.metas.any(|meta| meta.source is LoanSource.FrameLocal { root: blood.cfg.Root.Temp { .. } })
+        assert fl.loans.metas.any(|meta| meta.source is LoanSource.FrameLocal { root: bloody.cfg.Root.Temp { .. } })
         assert temp_drop_solve_verdict(pb.cfg, pb.env, pb.callees).0 == "view_escapes"
         assert temp_drop_check_verdict(pb.cfg, pb.env, pb.callees) == "view_escapes"
         let (stripped, removed) = strip_scope_ends(pb.cfg)?
@@ -1486,9 +1486,9 @@ fn k_pair_fill(p0: view Pair) -> u64 { let dst: view Pair = p0; for i in 0u64..3
     // `Arg.Temp`, then verify reuse is rejected both with and without `Op.ScopeEnd`.
     let pp = batch_body(items, "k_pair_pre")?
     let gp = pp.cfg.clone()
-    let pre_pair: Option<blood.cfg.TempId> = .None
+    let pre_pair: Option<bloody.cfg.TempId> = .None
     for op in gp.ops.rows {
-        if op is blood.cfg.Op.Make { dst, shape: blood.cfg.Shape.Struct, .. } {
+        if op is bloody.cfg.Op.Make { dst, shape: bloody.cfg.Shape.Struct, .. } {
             pre_pair = .Some(dst)
             break
         }
@@ -1496,10 +1496,10 @@ fn k_pair_fill(p0: view Pair) -> u64 { let dst: view Pair = p0; for i in 0u64..3
     let .Some(tp) = pre_pair else { assert false; return }
     let rewrote = false
     for oi in 0..gp.ops.rows.len() {
-        if gp.ops.rows[oi].clone() is blood.cfg.Op.Call { dst, callee, args, type_args, evidence, conventions } && args.len() == 1 {
-            if args[0] is blood.cfg.Arg.Site { site } && gp.places.rows[blood.Ordinal.index(gp.uses.rows[blood.Ordinal.index(site)].place)].ty == gp.temp_ty(tp) {
-                blood.put(mut gp.ops, blood.Ordinal.of(oi), blood.cfg.Op.Call {
-                    dst, callee, args: [blood.cfg.Arg.Temp { temp: tp }], type_args: type_args.clone(), evidence: evidence.clone(), conventions: conventions.clone(),
+        if gp.ops.rows[oi].clone() is bloody.cfg.Op.Call { dst, callee, args, type_args, evidence, conventions } && args.len() == 1 {
+            if args[0] is bloody.cfg.Arg.Site { site } && gp.places.rows[bloody.Ordinal.index(gp.uses.rows[bloody.Ordinal.index(site)].place)].ty == gp.temp_ty(tp) {
+                bloody.put(mut gp.ops, bloody.Ordinal.of(oi), bloody.cfg.Op.Call {
+                    dst, callee, args: [bloody.cfg.Arg.Temp { temp: tp }], type_args: type_args.clone(), evidence: evidence.clone(), conventions: conventions.clone(),
                 })?
                 rewrote = true
             }
@@ -1516,35 +1516,35 @@ fn k_pair_fill(p0: view Pair) -> u64 { let dst: view Pair = p0; for i in 0u64..3
     // is rejected (both with and without `Op.ScopeEnd`) when a loan to it crosses the back edge.
     let pf = batch_body(items, "k_pair_fill")?
     let gf = pf.cfg.clone()
-    let fill_loc: Option<blood.LocalId> = .None
+    let fill_loc: Option<bloody.LocalId> = .None
     let fill_ty = gf.locals.rows[0].ty
     for li in gf.header.param_count.to_u64()..gf.locals.rows.len() {
-        if gf.locals.rows[li].ty != gf.locals.rows[0].ty && gf.types.nodes[blood.Ordinal.index(gf.locals.rows[li].ty)] is blood.TyNode.Named {
-            fill_loc = .Some(blood.Ordinal.of(li))
+        if gf.locals.rows[li].ty != gf.locals.rows[0].ty && gf.types.nodes[bloody.Ordinal.index(gf.locals.rows[li].ty)] is bloody.TyNode.Named {
+            fill_loc = .Some(bloody.Ordinal.of(li))
             fill_ty = gf.locals.rows[li].ty
             break
         }
     }
     let .Some(floc) = fill_loc else { assert false; return }
-    let slot_t: blood.cfg.TempId = blood.Ordinal.of(gf.temps.rows.len())
+    let slot_t: bloody.cfg.TempId = bloody.Ordinal.of(gf.temps.rows.len())
     gf.temps.append(fill_ty)
     let moved_places = 0u64
     for pi in 0..gf.places.rows.len() {
-        if gf.places.rows[pi].root == (blood.cfg.Root.Local { local: floc }) {
+        if gf.places.rows[pi].root == (bloody.cfg.Root.Local { local: floc }) {
             let row = gf.places.rows[pi].clone()
-            blood.put(mut gf.places, blood.Ordinal.of(pi), blood.cfg.Place { root: blood.cfg.Root.Temp { temp: slot_t }, steps: row.steps, ty: row.ty, path: row.path, up: row.up })?
+            bloody.put(mut gf.places, bloody.Ordinal.of(pi), bloody.cfg.Place { root: bloody.cfg.Root.Temp { temp: slot_t }, steps: row.steps, ty: row.ty, path: row.path, up: row.up })?
             moved_places += 1u64
         }
     }
     for pi in 0..gf.paths.rows.len() {
-        if gf.paths.rows[pi].root == (blood.cfg.Root.Local { local: floc }) {
+        if gf.paths.rows[pi].root == (bloody.cfg.Root.Local { local: floc }) {
             let row = gf.paths.rows[pi].clone()
-            blood.put(mut gf.paths, blood.Ordinal.of(pi), blood.cfg.Path { root: blood.cfg.Root.Temp { temp: slot_t }, steps: row.steps, up: row.up })?
+            bloody.put(mut gf.paths, bloody.Ordinal.of(pi), bloody.cfg.Path { root: bloody.cfg.Root.Temp { temp: slot_t }, steps: row.steps, up: row.up })?
         }
     }
     assert moved_places > 0u64
     gf.validate()?
-    assert gf.ops.rows.any(|op| op is blood.cfg.Op.Fill { dst, .. } && gf.places.rows[blood.Ordinal.index(dst)].root == (blood.cfg.Root.Temp { temp: slot_t }))
+    assert gf.ops.rows.any(|op| op is bloody.cfg.Op.Fill { dst, .. } && gf.places.rows[bloody.Ordinal.index(dst)].root == (bloody.cfg.Root.Temp { temp: slot_t }))
     let vf = temp_drop_solve_verdict(gf, pf.env, pf.callees).0
     assert vf == "live_view" || vf == "view_escapes"
     let (gf_stripped, gf_removed) = strip_scope_ends(gf)?

@@ -33,10 +33,10 @@
  *             crisply under every kick so the low-end hits huge and clean.
  *   Layer 2 — High-passed (>98 Hz) snarling slap-funk / picked J-rock bass with a 4 ms metallic string
  *             snap + resonant low-pass envelope sweeping 2400 Hz → 420 Hz on slapped/popped notes.
- * `site/wasm/requiem_seq.bd` is the primary lock-free Blood wasm32 AudioWorklet engine; this file
+ * `site/wasm/requiem_seq.bd` is the primary lock-free Bloody wasm32 AudioWorklet engine; this file
  * is its WebAudio fallback and mirrors it 1:1.
  */
-import { sfxContext } from "./bloodSfx"
+import { sfxContext } from "./bloodySfx"
 import { buildStudioDrumBank, type DrumVoiceId, layerFor, type StudioDrumBank, type StudioDrumConfig } from "./requiemDsp"
 import type {
   BeatEvent,
@@ -100,11 +100,11 @@ export const HEMO_ANIME_OP_META: HemoAnimeOpMeta = {
   key: "E♭ → C Major",
   tagline: "Run #2 on /: a 172 BPM J-rock idol opening with a slowed rainy spotlight multi-formant vocoder solo, C-major supernova, and dark return.",
   grooveSummary: "Dual-layer sub + slap-funk J-rock bass · Royal Road unison hook · half-time sub-drop → rave build · ~82 BPM rainy vocoder solo · C-major supernova",
-  choirName: "Pure-Blood multi-formant vocoder solo + \"La-ahh!\" key-change chorus",
+  choirName: "Pure-Bloody multi-formant vocoder solo + \"La-ahh!\" key-change chorus",
   choirSummary: "Slowed ~82 BPM rainy spotlight vocoded ballad solo over E♭maj9 → F9sus4 → D7/F♯ → Gm11 → G7 before exploding up a whole step at bar 14.",
   pageFxSummary: "Idol stage: hearts, stars, slow rain spotlight at Bar 12, supernova at Bar 14; Bar 18 turns dark and Bar 20 wipes back to the serious sheet.",
   verdictTitle: "HEMO-CHAN SUPREMACY",
-  verdictSub: "blood · very · good",
+  verdictSub: "bloody · very · good",
   grooveLabels: ["kick", "snare", "bass", "hats", "guitar + lead", "keys + bells"],
   choirLabels: ["kick", "snare", "bass", "hats", "vocoder + lead", "rain + choir"],
 }
@@ -203,9 +203,9 @@ const PHASE_START: Record<Phase, number> = {
   leadin: -3, lockin: 0, doubletime: 4, choir: 8, rain: 12, freeze: 18, return: 19, verdict: 20,
 }
 const END_BAR = 22
-/** Where a held arrow's lead-in starts: full 3-bar mysterious ramp from Bar -3 (Blood: `HELD_LEAD_BAR`). */
+/** Where a held arrow's lead-in starts: full 3-bar mysterious ramp from Bar -3 (Bloody: `HELD_LEAD_BAR`). */
 const HELD_LEAD_BAR = -3
-/** The Blood sequencer's track for the same song from `HELD_LEAD_BAR` (`TRACK_ANIME_OP_HELD` in requiem_seq.bd). */
+/** The Bloody sequencer's track for the same song from `HELD_LEAD_BAR` (`TRACK_ANIME_OP_HELD` in requiem_seq.bd). */
 const SEQ_TRACK_ANIME_OP_HELD = 2 as number as SeqTrackId
 const TAIL_SECONDS = 9.5
 const RELEASE_TAIL = 2.6
@@ -654,7 +654,7 @@ const TRITONE_DOWN = Math.SQRT1_2
 const TAPE_BEND_S = 0.34
 const TAPE_HALT_S = 0.44
 const TAPE_HALT = 0.36
-/** Bar 18's cheer: the bright C-major chime & music-box chord shattered by the blood eclipse. */
+/** Bar 18's cheer: the bright C-major chime & music-box chord shattered by the bloody eclipse. */
 const MUSIC_BOX = [72, 84, 88, 91, 96] as const
 /** Chilling low metallic iron-vault plate modes locked shut on Bar 20.0. */
 const LOCK_FREQS = [110, 163.4, 241.8, 358.2] as const
@@ -1936,9 +1936,9 @@ class Engine {
       }
     }
 
-    /* ---- Bar 18, the blood eclipse: glass-crack + tonic music-box dragged down into D Phrygian + 40 Hz sub-drop ---- */
+    /* ---- Bar 18, the bloody eclipse: glass-crack + tonic music-box dragged down into D Phrygian + 40 Hz sub-drop ---- */
     if (bar === 18 && step === 0) {
-      this.bloodEclipse(t)
+      this.bloodyEclipse(t)
       this.musicBox(t, MUSIC_BOX.map(m => m + tr), 1, t + 2 * s16)
       ev.bell = 1; ev.sub = 0.85; ev.choir = 0.5
     }
@@ -2671,8 +2671,8 @@ class Engine {
    * Bar 18's cheer: a music box (a sine and its 4th-partial tine) rings `midis` on the freeze's bus;
    * at `bendAt` the tape stops, the pitch bending a tritone down, accelerating, then grinding to a halt.
    */
-  /** Bar 18.0 blood-eclipse sound effect: sharp crystalline glass-crack fracture + deep 40 Hz abyssal eclipse sub-drop. */
-  private bloodEclipse(t: number): void {
+  /** Bar 18.0 bloody-eclipse sound effect: sharp crystalline glass-crack fracture + deep 40 Hz abyssal eclipse sub-drop. */
+  private bloodyEclipse(t: number): void {
     this.hitCount[AIR]++
     this.hitCount[BASS]++
     const nodes: AudioNode[] = [], srcs: OscillatorNode[] = []

@@ -1,6 +1,6 @@
 type Codecs = {
   memory: WebAssembly.Memory
-  blood_alloc: (size: number, alignment: number) => number
+  bloody_alloc: (size: number, alignment: number) => number
   derived_pack: (ptr: number, len: number) => void
   derived_flags: (moons: number, rings: number) => number
   derived_record: Write
@@ -13,7 +13,7 @@ type Write = (dst: number, cap: number, ...args: number[]) => number
 // A call may grow Wasm memory, so borrow a fresh view before reading the result.
 export function bindDerived(instance: WebAssembly.Instance) {
   const api = instance.exports as unknown as Codecs
-  const addr = api.blood_alloc(512, 8)
+  const addr = api.bloody_alloc(512, 8)
   const encoder = new TextEncoder(), decoder = new TextDecoder()
   const bytes = () => new Uint8Array(api.memory.buffer, addr, 512)
   function read(fn: Write, arg: string | number) {

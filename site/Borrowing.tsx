@@ -1,10 +1,10 @@
 import {memo, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react"
 import {cellsHtml, inkCells} from "../highlight"
 import {Try} from "./Try"
-import {BloodStamp} from "./bloodUi"
+import {BloodyStamp} from "./bloodyUi"
 import {Tabs} from "./FeatureSections"
 import {reducedMotion} from "./inkSim"
-import {CodeRow, NeoBloodCode, Source, Syntax} from "./NeoBloodCode"
+import {CodeRow, NeoBloodyCode, Source, Syntax} from "./NeoBloodyCode"
 import {usePosition} from "./Travel"
 import {disc, KAWAII, kawaiiHeart, kawaiiSparkle, noise, paper, plate, screen, seed, sq, tau, unit, type Ink} from "./Halftone"
 import {isDanceActive, isKawaii, REST_DANCE, sampleDance, subscribeDance, subscribeKawaii, type DanceFrame} from "./Dance"
@@ -14,7 +14,7 @@ import "./Borrowing.css"
 
 export const Code = memo(function Code({source, mark}: {source:string, mark?:string}) {
   const lines = source.split("\n").map((code,i)=>({code,id:`code-${i}`,mark:mark && code.includes(mark) ? mark : undefined}))
-  return <NeoBloodCode rows={lines.length} lines={lines}/>
+  return <NeoBloodyCode rows={lines.length} lines={lines}/>
 })
 export const Rust = memo(function Rust({source, mark}: {source:string, mark?:string}) {
   return <pre className="rust-example">{source.split("\n").map((line,i)=>{
@@ -356,7 +356,7 @@ export function Borrowing() {
         <Loan p={p} q={q} visible={visible}/>
       </button>
       <div className="loan-examples">
-        <h3><BloodStamp>Bloody</BloodStamp></h3>
+        <h3><BloodyStamp>Bloody</BloodyStamp></h3>
         <div className="ink-scene loan-compare" aria-hidden={late} inert={late} style={{opacity:before(q),transform:`translateX(${-14*q}px)`}}>
           <LoanCode position={p}/>
           <h3><span>RUST</span></h3>

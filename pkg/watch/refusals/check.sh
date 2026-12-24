@@ -1,13 +1,13 @@
 #!/bin/sh
 # Checks each fixture here on its own against the std the given `bdc` mounts (outside a Bloody
-# checkout, the sealed `std-store` beside it or `$BLOOD_STD_STORE`): every one must be refused,
+# checkout, the sealed `std-store` beside it or `$BDC_STD_STORE`): every one must be refused,
 # with the kind its first line ends on.
 #
 #   sh pkg/watch/refusals/check.sh [path/to/bdc]
 set -u
-unset CDPATH BLOOD_DB
-BLOOD_DAEMON=0
-export BLOOD_DAEMON
+unset CDPATH BDC_DB
+BDC_DAEMON=0
+export BDC_DAEMON
 bdc=${1:-bdc}
 script_dir=$(dirname -- "$0") || exit 1
 here=$(cd -- "$script_dir" && pwd -P) || exit 1

@@ -1,12 +1,12 @@
 /// Tests for `unused_needs` (`rules/unused/needs.bd`): real checked snippets whose `needs` rows are
 /// used directly, through a call or a provided layer, or not at all.
-namespace blood.lint;
+namespace bloody.lint;
 
 /// Items: 0 Fs, 1 Clock, 2 Marker, 3 FakeFs, 4 ClockFs, 5 read_twice, 6 dead, 7 direct,
 /// 8 transitive, 9 half, 10 via_layer, 11 shadowed, 12 marker_only.
 priv const UN_SRC: str = "namespace demo;\nservice Fs { fn read() -> u64 }\nservice Clock { fn now() -> u64 }\nservice Marker {}\nlayer FakeFs: Fs { fn read() -> u64 { 1u64 } }\nlayer ClockFs: Fs needs { Clock } { fn read() -> u64 { Clock.now() } }\nfn read_twice() -> u64 needs { Fs } { Fs.read() + Fs.read() }\nfn dead() -> u64 needs { Fs } { 1u64 }\nfn direct() -> u64 needs { Fs } { Fs.read() }\nfn transitive() -> u64 needs { Fs } { read_twice() }\nfn half() -> u64 needs { Fs, Clock } { Fs.read() }\nfn via_layer() -> u64 needs { Clock } { provide { ClockFs } { Fs.read() } }\nfn shadowed() -> u64 needs { Fs } { provide { FakeFs } { Fs.read() } }\nfn marker_only() -> u64 needs { Marker } { 1u64 }\n"
 
-priv fn un_count(target: u32, cfg: LintConfig) -> u64 fails { blood.Rejected, blood.Unsupported } {
+priv fn un_count(target: u32, cfg: LintConfig) -> u64 fails { bloody.Rejected, bloody.Unsupported } {
     LintReport.count_rule(lint_checked_snippet(UN_SRC, target, cfg)?, RuleId.UnusedNeeds)
 }
 
@@ -29,16 +29,16 @@ test "lint UnusedNeeds: a need used directly, through a call or through a provid
     assert un_count(12u32, LintConfig.empty())? == 0
 }
 
-test "lint UnusedNeeds: allowing unused_needs in blood-lint.json silences it" {
+test "lint UnusedNeeds: allowing unused_needs in bdc-lint.json silences it" {
     assert RuleId.from_code("unused_needs") is Option.Some(r) && r.eq(RuleId.UnusedNeeds)
     assert un_count(6u32, LintConfig.with_allowed([RuleId.UnusedNeeds]))? == 0
     assert un_count(9u32, LintConfig.with_allowed([RuleId.UnusedNeeds]))? == 0
 }
 test "collect_need_evidence covers bound==0 filter" {
-    let g = blood.cfg.Cfg { entry: blood.Ordinal.of(0u64) }
+    let g = bloody.cfg.Cfg { entry: bloody.Ordinal.of(0u64) }
     g.evidence = [
-        blood.Evidence.Bound { param: 2u32, bound: 0u32 },
-        blood.Evidence.Bound { param: 3u32, bound: 1u32 },
+        bloody.Evidence.Bound { param: 2u32, bound: 0u32 },
+        bloody.Evidence.Bound { param: 3u32, bound: 1u32 },
     ]
     let found = Set.new<u32>()
     assert collect_need_evidence_in(g, 1u64, mut found)
@@ -46,20 +46,20 @@ test "collect_need_evidence covers bound==0 filter" {
 }
 
 test "lint UnusedNeeds: collect_need_evidence fails closed when closure fuel runs out" {
-    let leaf = blood.cfg.Cfg { entry: blood.Ordinal.of(0u64) }
-    leaf.evidence = [blood.Evidence.Bound { param: 0u32, bound: 0u32 }]
+    let leaf = bloody.cfg.Cfg { entry: bloody.Ordinal.of(0u64) }
+    leaf.evidence = [bloody.Evidence.Bound { param: 0u32, bound: 0u32 }]
     let ok_leaf = Set.new<u32>()
     assert collect_need_evidence_in(leaf, 0u64, mut ok_leaf) && ok_leaf.contains(0u32)
 
-    let mid = blood.cfg.Cfg { entry: blood.Ordinal.of(0u64) }
-    let _ = blood.push_id(mut mid.closures, blood.cfg.CfgClosure { params: [], captures: [], ret: blood.TY_ZERO, body: leaf })
+    let mid = bloody.cfg.Cfg { entry: bloody.Ordinal.of(0u64) }
+    let _ = bloody.push_id(mut mid.closures, bloody.cfg.CfgClosure { params: [], captures: [], ret: bloody.TY_ZERO, body: leaf })
     let cut_mid = Set.new<u32>()
     assert !collect_need_evidence_in(mid, 0u64, mut cut_mid)
     let ok_mid = Set.new<u32>()
     assert collect_need_evidence_in(mid, 1u64, mut ok_mid) && ok_mid.contains(0u32)
 
-    let outer = blood.cfg.Cfg { entry: blood.Ordinal.of(0u64) }
-    let _ = blood.push_id(mut outer.closures, blood.cfg.CfgClosure { params: [], captures: [], ret: blood.TY_ZERO, body: mid })
+    let outer = bloody.cfg.Cfg { entry: bloody.Ordinal.of(0u64) }
+    let _ = bloody.push_id(mut outer.closures, bloody.cfg.CfgClosure { params: [], captures: [], ret: bloody.TY_ZERO, body: mid })
     let cut_outer = Set.new<u32>()
     assert !collect_need_evidence_in(outer, 1u64, mut cut_outer)
     let ok_outer = Set.new<u32>()
@@ -82,10 +82,10 @@ test "lint UnusedNeeds: resolves reordered env.slot and lineage handles by targe
     // indices miss `Clock` (the unused need) unless resolved by target identity.
     let shifted_slot: Vec<u32> = [2u32]
     for s in base_env.slot { shifted_slot.push(s) }
-    let shifted_needs: Vec<blood.SlotPath> = []
+    let shifted_needs: Vec<bloody.SlotPath> = []
     for p in base_checked.cfg.header.needs {
         assert p.slots.len() == 1u64
-        shifted_needs.push(blood.SlotPath { slots: [p.slots[0] + 1u16], forwarded: p.forwarded })
+        shifted_needs.push(bloody.SlotPath { slots: [p.slots[0] + 1u16], forwarded: p.forwarded })
     }
 
     let hash_env = base_env.clone()
@@ -101,23 +101,23 @@ test "lint UnusedNeeds: resolves reordered env.slot and lineage handles by targe
     // Lineage-handle targets in checked.def resolve via env.lineages even when env.defs holds
     // unrelated hashes, env.slot is shifted, and subject.def.slots is empty.
     let rn = base_env.defs.len()
-    let lin_slots: Vec<blood.Slot> = []
+    let lin_slots: Vec<bloody.Slot> = []
     for sl in base_def.slots {
         let row = base_env.defs.index_of(sl.target) ?? rn
         assert row < rn
-        lin_slots.push(blood.Slot { target: blood.slot_lineage_handle(88u64, row), iface: sl.iface, body: sl.body, calls: sl.calls })
+        lin_slots.push(bloody.Slot { target: bloody.slot_lineage_handle(88u64, row), iface: sl.iface, body: sl.body, calls: sl.calls })
     }
     let orig_slot = base_env.slot.clone()
     let lin_env = base_env
     lin_env.slot = shifted_slot
-    lin_env.lineages = [blood.DefSubject.Definition { hi: 88u64, lo: r } for r in 0..rn]
+    lin_env.lineages = [bloody.DefSubject.Definition { hi: 88u64, lo: r } for r in 0..rn]
     lin_env.defs = [test_hash(8000u64 + r) for r in 0..rn]
     let lin_checked = base_checked.clone()
-    lin_checked.def = blood.Def { slots: lin_slots, ..base_def.clone() }
+    lin_checked.def = bloody.Def { slots: lin_slots, ..base_def.clone() }
     lin_checked.cfg.header.needs = shifted_needs
     let lin_sub = LintSubject {
         def_name: base_name.clone(),
-        def: blood.Def { slots: [], ..base_def.clone() },
+        def: bloody.Def { slots: [], ..base_def.clone() },
         env: lin_env.clone(),
         presentation: base_pres.clone(),
     }
@@ -130,11 +130,11 @@ test "lint UnusedNeeds: resolves reordered env.slot and lineage handles by targe
     let miss_env = lin_env
     miss_env.slot = orig_slot
     let miss_checked = base_checked
-    let miss_slots: Vec<blood.Slot> = [
-        blood.Slot { target: blood.slot_lineage_handle(88u64, 9999u64 + i), iface: false, body: true, calls: false }
+    let miss_slots: Vec<bloody.Slot> = [
+        bloody.Slot { target: bloody.slot_lineage_handle(88u64, 9999u64 + i), iface: false, body: true, calls: false }
         for i in 0..base_def.slots.len()
     ]
-    miss_checked.def = blood.Def { slots: miss_slots, ..base_def.clone() }
+    miss_checked.def = bloody.Def { slots: miss_slots, ..base_def.clone() }
     let miss_sub = LintSubject { def_name: base_name, def: base_def, env: miss_env, presentation: base_pres }
     let miss_rep = LintReport.empty()
     check_unused_needs(miss_sub, sig, miss_checked, mut miss_rep)
@@ -156,10 +156,10 @@ test "lint UnusedNeeds: empty env name and presentation slot fall back to this s
     // Both env.names[row] and presentation.slots[at] are empty while slot_name_idx still yields Some(at).
     let empty_env = base_env.clone()
     empty_env.names = blank_names.clone()
-    let empty_pres = Option.Some(blood.Presentation { slots: blank_slots.clone(), ..base_pres.clone() })
+    let empty_pres = Option.Some(bloody.Presentation { slots: blank_slots.clone(), ..base_pres.clone() })
     let empty_sub = LintSubject { def_name: base_name.clone(), def: base_def.clone(), env: empty_env.clone(), presentation: empty_pres }
     let def_kind = base_checked.def.kind.clone()
-    let blood.DefKind.Fn { func } = def_kind else { assert false; return }
+    let bloody.DefKind.Fn { func } = def_kind else { assert false; return }
     assert func.services.len() == 2u64
     let Option.Some(at) = slot_name_idx(empty_sub, func.services[1]) else { assert false; return }
     assert at < blank_slots.len() && empty_sub.presentation is Option.Some(p) && p.slots[at] == ""
@@ -173,7 +173,7 @@ test "lint UnusedNeeds: empty env name and presentation slot fall back to this s
     // A non-empty presentation slot still names the row when env.names[row] is empty.
     let named_slots = blank_slots.clone()
     named_slots[at] = "MyClock"
-    let named_pres = Option.Some(blood.Presentation { slots: named_slots, ..base_pres.clone() })
+    let named_pres = Option.Some(bloody.Presentation { slots: named_slots, ..base_pres.clone() })
     let named_sub = LintSubject { def_name: base_name.clone(), def: base_def.clone(), env: empty_env, presentation: named_pres }
     let named_rep = LintReport.empty()
     check_unused_needs(named_sub, sig, base_checked, mut named_rep)
@@ -192,8 +192,8 @@ test "lint UnusedNeeds: empty env name and presentation slot fall back to this s
         def_name: fails_base.def_name,
         def: fails_base.def,
         env: fails_env,
-        presentation: Option.Some(blood.Presentation { slots: ["" for _ in 0..fails_pres.slots.len()], ..fails_pres }),
+        presentation: Option.Some(bloody.Presentation { slots: ["" for _ in 0..fails_pres.slots.len()], ..fails_pres }),
     }
-    let Option.Some(fails_row) = blood.row_at(fails_sub.env, fails_checked.cfg.header.fails[0]) else { assert false; return }
+    let Option.Some(fails_row) = bloody.row_at(fails_sub.env, fails_checked.cfg.header.fails[0]) else { assert false; return }
     assert unused_row_name(fails_sub, fails_row.to_u64(), 0u64, UnusedRowKind.Fails) == "this error"
 }

@@ -1,32 +1,32 @@
 /// Pre-load toolchain version dispatcher (Go `GOTOOLCHAIN` model).
 ///
-/// Runs at the top of `blood.drive.main()` immediately after the internal worker and daemon fast paths,
+/// Runs at the top of `bloody.drive.main()` immediately after the internal worker and daemon fast paths,
 /// before opening any store. Resolves the desired `X.Y.Z` compiler version from
-/// `BLOOD_TOOLCHAIN` or the enclosing root `workspace.bd` (else standalone `package.bd`),
-/// locates `~/.blood/toolchains/v<ver>/blood` (or `%LOCALAPPDATA%/Bloody/toolchains/v<ver>/bin/blood.exe`),
-/// sets `BLOOD_TOOLCHAIN_ACTIVE=1` (which descendant `blood` processes inherit so they stay on the
-/// dispatched toolchain and never recurse), unsets any inherited path-valued `BLOOD_STD_STORE`
+/// `BDC_TOOLCHAIN` or the enclosing root `workspace.bd` (else standalone `package.bd`),
+/// locates `~/.bdc/toolchains/v<ver>/bloody` (or `%LOCALAPPDATA%/Bloody/toolchains/v<ver>/bin/bloody.exe`),
+/// sets `BDC_TOOLCHAIN_ACTIVE=1` (which descendant `bloody` processes inherit so they stay on the
+/// dispatched toolchain and never recurse), unsets any inherited path-valued `BDC_STD_STORE`
 /// (preserving blank and `env_value_disabled` values `0`/`off`/`none`), and execs the target binary.
 ///
 /// Discovery always starts at `.` (the caller's working directory), even for commands that take a
 /// path operand such as `bdc load /other/project`. Intentionally does NOT support `+X.Y.Z`
 /// positional syntax so wrapper guards cannot be bypassed by shifting the verb position. Manifest
-/// pins older than `OLDEST_CHECKOUT_PIN` are rejected unless the caller sets `BLOOD_TOOLCHAIN`
+/// pins older than `OLDEST_CHECKOUT_PIN` are rejected unless the caller sets `BDC_TOOLCHAIN`
 /// explicitly (or is already running that exact version).
 ///
 /// `bdc --version` and `bdc -V` (in pre-verb position) still exec a complete local install of
 /// the selected toolchain when present, never trigger an automatic download, and run in place when
 /// a manifest pin is missing, incomplete, below `OLDEST_CHECKOUT_PIN`, or has no configured
 /// toolchain root directory (invalid or duplicate manifest pins and missing explicit
-/// `BLOOD_TOOLCHAIN` overrides still fail closed).
-namespace blood.drive_core;
+/// `BDC_TOOLCHAIN` overrides still fail closed).
+namespace bloody.drive_core;
 
-pub const TOOLCHAIN_ENV: str = "BLOOD_TOOLCHAIN"
-pub const TOOLCHAIN_ACTIVE_ENV: str = "BLOOD_TOOLCHAIN_ACTIVE"
+pub const TOOLCHAIN_ENV: str = "BDC_TOOLCHAIN"
+pub const TOOLCHAIN_ACTIVE_ENV: str = "BDC_TOOLCHAIN_ACTIVE"
 
 /// The oldest release a checkout manifest may select during pre-load dispatch. Raise this
 /// constant when a release closes a security issue so a manifest cannot downgrade dispatch to
-/// an earlier version. Setting `BLOOD_TOOLCHAIN=X.Y.Z` (or `BLOOD_TOOLCHAIN=local`) still runs
+/// an earlier version. Setting `BDC_TOOLCHAIN=X.Y.Z` (or `BDC_TOOLCHAIN=local`) still runs
 /// any explicitly chosen version.
 pub const OLDEST_CHECKOUT_PIN: str = "0.0.20"
 
@@ -66,7 +66,7 @@ pub enum ToolchainDispatchPlan {
     Fail { message: str }
 }
 
-/// Root directory holding installed Bloody toolchains (`~/.blood` on POSIX, `%LOCALAPPDATA%/Bloody`
+/// Root directory holding installed Bloody toolchains (`~/.bdc` on POSIX, `%LOCALAPPDATA%/Bloody`
 /// on Windows). Returns `""` when the platform home variable is unset or empty.
 pub fn toolchain_root_dir() -> str needs { std.os.Libc } {
     if std.os.target() is .Windows {
@@ -75,7 +75,7 @@ pub fn toolchain_root_dir() -> str needs { std.os.Libc } {
         return ""
     }
     let home = env_text("HOME")
-    if home != "" { return "$home/.blood" }
+    if home != "" { return "$home/.bdc" }
     ""
 }
 
@@ -87,9 +87,9 @@ priv fn toolchain_bin_path_for(style: PathStyle, root: str, ver: str) -> str {
     }
     let version_dir = tc_version_dir_for(style, clean, ver)
     if style is PathStyle.Windows {
-        join_root_rel_for(version_dir, "bin/blood.exe", style)
+        join_root_rel_for(version_dir, "bin/bloody.exe", style)
     } else {
-        join_root_rel_for(version_dir, "blood", style)
+        join_root_rel_for(version_dir, "bloody", style)
     }
 }
 
@@ -207,7 +207,7 @@ priv fn tc_read_manifest_pin(mut disk: Disk, start_dir: str) -> Result<Option<(s
             Option.None => Result.Ok(Option<(str, str)>.None),
         }
     } catch {
-        blood.Rejected { .. } => Result.Ok(Option<(str, str)>.None)
+        bloody.Rejected { .. } => Result.Ok(Option<(str, str)>.None)
         err => Result.Err("$chosen: ${pkg_error_plain(err)}")
     }
 }
@@ -230,7 +230,7 @@ pub fn toolchain_plan_dispatch(
     let (target, source) = if env_toolchain != "" {
         if !pkg_toolchain_version_ok(env_toolchain) {
             return ToolchainDispatchPlan.Fail {
-                message: "invalid BLOOD_TOOLCHAIN '$env_toolchain': expected X.Y.Z (no leading 'v') or 'local'",
+                message: "invalid BDC_TOOLCHAIN '$env_toolchain': expected X.Y.Z (no leading 'v') or 'local'",
             }
         }
         (env_toolchain.clone(), ToolchainPinSource.Env)
@@ -275,7 +275,7 @@ pub fn toolchain_plan_dispatch(
             return ToolchainDispatchPlan.Install { version: target, source, unset_std_store: unset_std }
         }
         return ToolchainDispatchPlan.Fail {
-            message: "toolchain $target is not installed; run `bdc toolchain install $target` (or set BLOOD_TOOLCHAIN=local)",
+            message: "toolchain $target is not installed; run `bdc toolchain install $target` (or set BDC_TOOLCHAIN=local)",
         }
     }
     let bin = toolchain_bin_path(tc_root, target)
@@ -286,12 +286,12 @@ pub fn toolchain_plan_dispatch(
     }
 }
 
-/// Build the dispatched toolchain's environment from `base`: sets `BLOOD_TOOLCHAIN_ACTIVE=1`
-/// and removes `BLOOD_STD_STORE` when `unset_std_store` is true, without mutating the process.
+/// Build the dispatched toolchain's environment from `base`: sets `BDC_TOOLCHAIN_ACTIVE=1`
+/// and removes `BDC_STD_STORE` when `unset_std_store` is true, without mutating the process.
 fn toolchain_dispatch_env(move base: std.sys.EnvMap, unset_std_store: bool) -> std.sys.EnvMap fails { std.Malformed } {
     let patch = std.sys.EnvPatch.new().set(TOOLCHAIN_ACTIVE_ENV, "1")?
     if unset_std_store {
-        patch = patch.unset("BLOOD_STD_STORE")
+        patch = patch.unset("BDC_STD_STORE")
     }
     base.apply(patch)
 }
@@ -318,7 +318,7 @@ priv fn toolchain_auto_install_notice(version: str, source: ToolchainPinSource) 
     "bdc: toolchain $version $why; auto-installing (set $TOOLCHAIN_AUTO_ENV=0 or $TOOLCHAIN_ENV=local to skip)\n"
 }
 
-/// Inspect `BLOOD_TOOLCHAIN` and the enclosing manifest; return `.None` to keep running this
+/// Inspect `BDC_TOOLCHAIN` and the enclosing manifest; return `.None` to keep running this
 /// binary, or `.Some(exit_code)` when dispatching fails (or finishes on Windows). On POSIX, a
 /// successful dispatch replaces the process via `execve` and never returns.
 pub fn toolchain_maybe_dispatch(args: Vec<str>) -> Option<u8> needs { std.os.Libc } {
@@ -327,11 +327,11 @@ pub fn toolchain_maybe_dispatch(args: Vec<str>) -> Option<u8> needs { std.os.Lib
     if env_tc == "local" || env_active == "1" || toolchain_is_self_verb(args) {
         return Option<u8>.None
     }
-    let env_std = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_STD_STORE") }
+    let env_std = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_STD_STORE") }
     let tc_root = toolchain_root_dir()
     let auto_ok = toolchain_auto_install_allowed(args, env_text(TOOLCHAIN_AUTO_ENV), env_text(TOOLCHAIN_OFFLINE_ENV))
     let disk = system_disk()
-    match toolchain_plan_dispatch(mut disk, ".", args, env_tc, env_active, env_std, tc_root, blood.BLOOD_VERSION, auto_ok) {
+    match toolchain_plan_dispatch(mut disk, ".", args, env_tc, env_active, env_std, tc_root, bloody.BDC_VERSION, auto_ok) {
         ToolchainDispatchPlan.RunInPlace => Option<u8>.None
         ToolchainDispatchPlan.Fail { message } => {
             let _ = try std.os.eprint("bdc: $message\n")

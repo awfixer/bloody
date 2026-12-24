@@ -1,14 +1,14 @@
 /// Staged links, scratch cleanup, the publish lock and end-to-end image checks.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
-pub fn probe_hash() -> blood.Hash { blood.Hash { a: 1, b: 0, c: 0, d: 0 } }
+pub fn probe_hash() -> bloody.Hash { bloody.Hash { a: 1, b: 0, c: 0, d: 0 } }
 
 test "drive test_runner: link scratch paths sit in the output parent with bounded fixed-width hex names" {
     let s0 = LinkScratch.of("build/app", 42i32, 0u64)
     let s = LinkScratch.of("build/app", 42i32, 77u64)
     let smax = LinkScratch.of("build/app", 42i32, std.u64.MAX)
-    assert s.rsp.starts_with("build/.blood-link-") && s.rsp.ends_with("-42-000000000000004d.rsp")
-    assert s.tmp.starts_with("build/.blood-link-") && s.tmp.ends_with("-42-000000000000004d.tmp")
+    assert s.rsp.starts_with("build/.bdc-link-") && s.rsp.ends_with("-42-000000000000004d.rsp")
+    assert s.tmp.starts_with("build/.bdc-link-") && s.tmp.ends_with("-42-000000000000004d.tmp")
     assert s.state.ends_with("-42-000000000000004d.state-abi.json")
     assert s.ver == "${s.rsp}.ver"
     assert s0.rsp.ends_with("-0000000000000000.rsp")
@@ -16,7 +16,7 @@ test "drive test_runner: link scratch paths sit in the output parent with bounde
     assert s0.rsp.len() == s.rsp.len() && s.rsp.len() == smax.rsp.len()
     assert LinkScratch.of("build/other", 42i32, 77u64).rsp != s.rsp
     let bare = LinkScratch.of("app", 42i32, 77u64)
-    assert bare.rsp.starts_with(".blood-link-") && !bare.rsp.contains("/")
+    assert bare.rsp.starts_with(".bdc-link-") && !bare.rsp.contains("/")
 }
 
 /// The link seam's exit mapping, the shell convention a failed cc or test child reports through.
@@ -51,7 +51,7 @@ test "drive test_runner: CDylib dead-strips hidden unreachable runtime symbols w
         let dir = scratch_work_dir("cdylib-gc")?
         defer { std.os.remove_all(dir) ?? () }
         let cc = cc_program()
-        write_rsp("$dir/lib.c", "int b2_keep_export(int x) { return x + 1; }\nint __blood_dead_rt_probe(int x) { return x + 99; }\n")?
+        write_rsp("$dir/lib.c", "int b2_keep_export(int x) { return x + 1; }\nint __bloody_dead_rt_probe(int x) { return x + 99; }\n")?
         let c_argv: Vec<str> = [cc.clone(), "-c", "-O0", "-ffunction-sections", "-fdata-sections"]
         if std.os.target() is .Linux { c_argv.push("-fPIC") }
         let tf = link_target_flag(host)
@@ -67,9 +67,9 @@ test "drive test_runner: CDylib dead-strips hidden unreachable runtime symbols w
         let disk = system_disk()
         let obj_bytes = disk_read(mut disk, "$dir/lib.o")?
         let lib_bytes = disk_read(mut disk, out_lib.clone())?
-        assert link_bytes_has(obj_bytes.view_of(), "__blood_dead_rt_probe")
+        assert link_bytes_has(obj_bytes.view_of(), "__bloody_dead_rt_probe")
         assert link_bytes_has(lib_bytes.view_of(), "b2_keep_export")
-        assert !link_bytes_has(lib_bytes.view_of(), "__blood_dead_rt_probe")
+        assert !link_bytes_has(lib_bytes.view_of(), "__bloody_dead_rt_probe")
         if link_is_apple(host) {
             // Prove dyld loads the renamed dylib via @rpath/libprobe.dylib instead of the deleted .tmp path.
             write_rsp("$dir/caller.c", "extern int b2_keep_export(int x);\nint main(void) { return b2_keep_export(41) == 42 ? 0 : 1; }\n")?
@@ -144,7 +144,7 @@ test "drive test_runner: freestanding wasm32 and WASI executable/cdylib link mod
 /// Regression for issue #2770: `wasm-ld` (LLD 18+) records the basename of `-o` in the module's
 /// `name` section when symbols are retained (both `Release` with `keep_syms` and `Dev` builds),
 /// so linking the same object twice to different output paths must produce byte-identical
-/// modules with no temporary `.blood-link-` stem or output filename embedded, and leave no
+/// modules with no temporary `.bdc-link-` stem or output filename embedded, and leave no
 /// scratch entries behind on success or failure.
 test "drive test_runner: wasm32 links with retained symbols are byte-identical across output paths and clean up scratch" {
     provide { std.os.Libc } {
@@ -202,7 +202,7 @@ test "drive test_runner: wasm32 links with retained symbols are byte-identical a
             if expect_module_name {
                 assert link_bytes_has(b1.view_of(), "module.wasm")
             }
-            assert !link_bytes_has(b1.view_of(), ".blood-link-")
+            assert !link_bytes_has(b1.view_of(), ".bdc-link-")
             assert !link_bytes_has(b1.view_of(), "1.wasm")
             assert !link_bytes_has(b1.view_of(), "2.wasm")
 
@@ -326,9 +326,9 @@ test "drive test_runner: the publish lock directory is owner-only" {
             let st: std.sys.CStat = dir_fd.fstatat_bytes(".", 0)?
             assert (std.sys.stat_mode(st) & 511) == 448
         }
-        assert std.os.exists(path_join_sep(base.clone(), "blood-publish-${uid.to_u64()}"))?
+        assert std.os.exists(path_join_sep(base.clone(), "bdc-publish-${uid.to_u64()}"))?
         // A path whose parent is missing cannot be made ours, so it returns None rather than claiming it.
-        assert link_test_lock_dir_rejected(path_join_sep(path_join_sep(base, "blood-missing"), "a"), uid)
+        assert link_test_lock_dir_rejected(path_join_sep(path_join_sep(base, "bdc-missing"), "a"), uid)
     }
 }
 
@@ -347,7 +347,7 @@ test "drive test_runner: publication leaves no .publish.lock beside the binary a
         assert std.os.exists(out)?
         assert !std.os.exists("$out.publish.lock")?
         assert !std.os.exists("$out.state-abi.json")?
-        let lock_dir = path_join_sep(host_temp_dir(), "blood-publish-${host_geteuid().to_u64()}")
+        let lock_dir = path_join_sep(host_temp_dir(), "bdc-publish-${host_geteuid().to_u64()}")
         let lock_path = path_join_sep(lock_dir, link_lock_key_leaf(link_publish_lock_key(out.clone())))
         assert std.os.exists(lock_path)?
         write_rsp(scratch.tmp, "next")?
@@ -449,13 +449,13 @@ test "drive test_runner: publish lock refuses flat temp fallback when lock dir c
         let uid: u32 = host_geteuid()
         let blocked_base = path_join_sep(dir.clone(), "blocked")
         std.os.mkdir_all(blocked_base.clone())?
-        let blocker = path_join_sep(blocked_base.clone(), "blood-publish-${uid.to_u64()}")
+        let blocker = path_join_sep(blocked_base.clone(), "bdc-publish-${uid.to_u64()}")
         write_rsp_exclusive(blocker, "not-a-dir")?
 
         let key = link_publish_lock_key_for("/abs/app", Option<str>.None)
         let flat_hex = ""
         flat_hex.push_hex_u64(std.hash.fnv1a(key[0u64..key.len()]), 16u64)
-        let flat_lock = path_join_sep(blocked_base.clone(), "blood-publish-${uid.to_u64()}.$flat_hex.lock")
+        let flat_lock = path_join_sep(blocked_base.clone(), "bdc-publish-${uid.to_u64()}.$flat_hex.lock")
         assert link_test_lock_dir_rejected(blocked_base.clone(), uid)
         assert link_test_lock_dir_rejected(path_join_sep(dir.clone(), "missing/sub"), uid)
         assert !std.os.exists(flat_lock.clone())?
@@ -465,7 +465,7 @@ test "drive test_runner: publish lock refuses flat temp fallback when lock dir c
             let sym_target = path_join_sep(dir.clone(), "sym-target")
             std.os.mkdir_all(sym_base.clone())?
             std.os.mkdir_all(sym_target.clone())?
-            std.os.symlink(sym_target, path_join_sep(sym_base.clone(), "blood-publish-${uid.to_u64()}"))?
+            std.os.symlink(sym_target, path_join_sep(sym_base.clone(), "bdc-publish-${uid.to_u64()}"))?
             assert link_test_lock_dir_rejected(sym_base, uid)
         }
 
@@ -498,7 +498,7 @@ test "drive test_runner: publish lock refuses flat temp fallback when lock dir c
 
         if std.os.target_os() != 2 {
             let ok_base = path_join_sep(dir.clone(), "ok-base")
-            let lock_dir = path_join_sep(ok_base.clone(), "blood-publish-${uid.to_u64()}")
+            let lock_dir = path_join_sep(ok_base.clone(), "bdc-publish-${uid.to_u64()}")
             std.os.mkdir_all(lock_dir.clone())?
             link_test_set_tmp_env(ok_base.clone(), ok_base.clone(), ok_base)
             let lock_path = path_join_sep(lock_dir, link_lock_key_leaf(link_publish_lock_key(out.clone())))
@@ -1026,7 +1026,7 @@ priv layer LinkReplaceClock: std.sys.Clock needs { std.os.Libc, LinkReplaceCtrl,
 }
 
 priv fn link_test_lock_path(out: str) -> str needs { std.os.Libc } {
-    let lock_dir = path_join_sep(host_temp_dir(), "blood-publish-${host_geteuid().to_u64()}")
+    let lock_dir = path_join_sep(host_temp_dir(), "bdc-publish-${host_geteuid().to_u64()}")
     path_join_sep(lock_dir, link_lock_key_leaf(link_publish_lock_key(out)))
 }
 
@@ -1147,16 +1147,16 @@ test "drive test_runner: link_objects_with skips scratch.rsp for small inline EL
     provide { std.os.Libc } {
         if !std.os.linux() { return }
         let names: Vec<str> = [
-            "PATH", "HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "BLOOD_CC", "BLOOD_LD",
-            "BLOOD_USE_MOLD", "BLOOD_DIRECT_LD", "BLOOD_VERIFY", "BLOOD_NO_LTO",
-            "BLOOD_NO_LLD", "BLOOD_RT_NOCACHE", "TEST_OUT_DIR", "TEST_LOG",
+            "PATH", "HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "BDC_CC", "BDC_LD",
+            "BDC_USE_MOLD", "BDC_DIRECT_LD", "BDC_VERIFY", "BDC_NO_LTO",
+            "BDC_NO_LLD", "BDC_RT_NOCACHE", "TEST_OUT_DIR", "TEST_LOG",
         ]
         let saved = letest_save_env(names.clone())
         defer { letest_restore_env(names, saved) }
         for k in [
-            "XDG_CACHE_HOME", "XDG_STATE_HOME", "BLOOD_CC", "BLOOD_LD", "BLOOD_USE_MOLD",
-            "BLOOD_DIRECT_LD", "BLOOD_VERIFY", "BLOOD_NO_LTO", "BLOOD_NO_LLD",
-            "BLOOD_RT_NOCACHE", "TEST_OUT_DIR", "TEST_LOG",
+            "XDG_CACHE_HOME", "XDG_STATE_HOME", "BDC_CC", "BDC_LD", "BDC_USE_MOLD",
+            "BDC_DIRECT_LD", "BDC_VERIFY", "BDC_NO_LTO", "BDC_NO_LLD",
+            "BDC_RT_NOCACHE", "TEST_OUT_DIR", "TEST_LOG",
         ] {
             host_unsetenv(k)
         }
@@ -1171,8 +1171,8 @@ test "drive test_runner: link_objects_with skips scratch.rsp for small inline EL
         std.os.mkdir_all("$dir/syslib")?
         host_setenv("PATH", bin.clone())
         host_setenv("HOME", home)
-        host_setenv("BLOOD_USE_MOLD", "0")
-        host_setenv("BLOOD_DIRECT_LD", "1")
+        host_setenv("BDC_USE_MOLD", "0")
+        host_setenv("BDC_DIRECT_LD", "1")
 
         let host = physical_host_target()
         let emul = if host.arch() is compiler.TargetArch.Aarch64 { "aarch64linux" } else { "elf_x86_64" }
@@ -1551,7 +1551,7 @@ test "drive test_runner: per-DB ThinLTO lock disables cache on symlinks, non-dir
             match tmp_st_opt {
                 Option.Some { value: tmp_st } => {
                     if (std.sys.stat_meta(tmp_st).kind is std.sys.FileKind.Dir) && std.sys.stat_uid(tmp_st) != euid {
-                        let cache_dir = "$sys_tmp/blood-c80-unowned-${std.os.current_pid()}"
+                        let cache_dir = "$sys_tmp/bdc-c80-unowned-${std.os.current_pid()}"
                         let lock_path = "${cache_dir}.lock"
                         assert link_test_lock_disabled(cache_dir.clone())
                         assert !std.os.exists(cache_dir)?
@@ -1728,16 +1728,16 @@ test "drive test_runner: link_objects_staged clears ThinLTO cache on disabled pe
     if std.os.target() is .Windows | .Wasm { return }
     provide { std.os.Libc } {
         let names: Vec<str> = [
-            "BLOOD_CC", "BLOOD_LD", "BLOOD_USE_MOLD", "BLOOD_DIRECT_LD",
-            "BLOOD_NO_LTO", "BLOOD_NO_LLD", "BLOOD_VERIFY", "TEST_LOG",
+            "BDC_CC", "BDC_LD", "BDC_USE_MOLD", "BDC_DIRECT_LD",
+            "BDC_NO_LTO", "BDC_NO_LLD", "BDC_VERIFY", "TEST_LOG",
         ]
         let saved = letest_save_env(names)
         defer { letest_restore_env(names, saved) }
-        for k in ["BLOOD_CC", "BLOOD_LD", "BLOOD_NO_LTO", "BLOOD_NO_LLD", "BLOOD_VERIFY"] {
+        for k in ["BDC_CC", "BDC_LD", "BDC_NO_LTO", "BDC_NO_LLD", "BDC_VERIFY"] {
             host_unsetenv(k)
         }
-        host_setenv("BLOOD_DIRECT_LD", "0")
-        host_setenv("BLOOD_USE_MOLD", "0")
+        host_setenv("BDC_DIRECT_LD", "0")
+        host_setenv("BDC_USE_MOLD", "0")
         let dir = scratch_work_dir("link-objects-thinlto-lock")?
         defer { std.os.remove_all(dir) ?? () }
         std.os.mkdir_all("$dir/bin")?
@@ -1978,16 +1978,16 @@ test "drive test_runner: link_objects_staged purges ThinLTO cache after stack-fr
     if std.os.target() is .Windows | .Wasm { return }
     provide { std.os.Libc } {
         let names: Vec<str> = [
-            "BLOOD_CC", "BLOOD_LD", "BLOOD_USE_MOLD", "BLOOD_DIRECT_LD",
-            "BLOOD_NO_LTO", "BLOOD_NO_LLD", "BLOOD_VERIFY",
+            "BDC_CC", "BDC_LD", "BDC_USE_MOLD", "BDC_DIRECT_LD",
+            "BDC_NO_LTO", "BDC_NO_LLD", "BDC_VERIFY",
         ]
         let saved = letest_save_env(names)
         defer { letest_restore_env(names, saved) }
-        for k in ["BLOOD_CC", "BLOOD_LD", "BLOOD_NO_LTO", "BLOOD_NO_LLD", "BLOOD_VERIFY"] {
+        for k in ["BDC_CC", "BDC_LD", "BDC_NO_LTO", "BDC_NO_LLD", "BDC_VERIFY"] {
             host_unsetenv(k)
         }
-        host_setenv("BLOOD_DIRECT_LD", "0")
-        host_setenv("BLOOD_USE_MOLD", "0")
+        host_setenv("BDC_DIRECT_LD", "0")
+        host_setenv("BDC_USE_MOLD", "0")
         let dir = scratch_work_dir("link-objects-thinlto-overflow")?
         defer { std.os.remove_all(dir) ?? () }
         std.os.mkdir_all("$dir/bin")?
@@ -2224,9 +2224,9 @@ test "elf_rosetta_data_anchor_bytes encodes a valid retained x86-64 ELF64 .data 
     assert parsed.ehdr.e_machine == binfmt.EM_X86_64
     assert parsed.ehdr.e_phnum == 0u16
     assert parsed.shdrs.len() == 6u64
-    // [1] .data.__blood_rosetta: SHT_PROGBITS (1), SHF_WRITE | SHF_ALLOC | SHF_GNU_RETAIN (0x0020_0003), 1 byte == 1u8.
+    // [1] .data.__bloody_rosetta: SHT_PROGBITS (1), SHF_WRITE | SHF_ALLOC | SHF_GNU_RETAIN (0x0020_0003), 1 byte == 1u8.
     let s_data = parsed.shdrs[1u64]
-    assert binfmt.section_name(bytes.view_of(), parsed, 1u64) == Option.Some(".data.__blood_rosetta")
+    assert binfmt.section_name(bytes.view_of(), parsed, 1u64) == Option.Some(".data.__bloody_rosetta")
     assert s_data.sh_type == 1u32 && s_data.sh_flags == 0x0020_0003u64 && s_data.sh_size == 1u64
     assert bytes.byte(s_data.sh_offset) == 1u8
     // [2] .note.gnu.property: SHT_NOTE (7), SHF_ALLOC (2), 8-byte aligned, 32 bytes advertising IBT | SHSTK (0x3).
@@ -2254,12 +2254,12 @@ test "elf_rosetta_data_anchor_bytes encodes a valid retained x86-64 ELF64 .data 
 test "link_objects_with fails closed for ELF Release LTO when lld resolves Absent and allows LtoMode.Off" {
     if std.os.target() is .Windows | .Wasm { return }
     provide { std.os.Libc, std.sys.Host } {
-        let names: Vec<str> = ["PATH", "COMPILER_PATH", "BLOOD_DIRECT_LD", "BLOOD_USE_MOLD"]
+        let names: Vec<str> = ["PATH", "COMPILER_PATH", "BDC_DIRECT_LD", "BDC_USE_MOLD"]
         let saved = letest_save_env(names)
         defer { letest_restore_env(names, saved) }
         host_unsetenv("COMPILER_PATH")
-        host_setenv("BLOOD_DIRECT_LD", "0")
-        host_setenv("BLOOD_USE_MOLD", "0")
+        host_setenv("BDC_DIRECT_LD", "0")
+        host_setenv("BDC_USE_MOLD", "0")
         let dir = scratch_work_dir("elf-lto-absent-fail")?
         defer { std.os.remove_all(dir) ?? () }
         let ok_bin = "$dir/ok"
@@ -2356,10 +2356,10 @@ test "link_objects_with eliminates bss-only PT_LOAD segments on Linux x86-64 acr
     provide { std.os.Libc, std.sys.Host } {
         let cc = cc_program()
         if !link_cc_is_clang(cc) || (link_elf_lld_for(LINUX_X64, cc) is .Absent) { return }
-        let names: Vec<str> = ["BLOOD_DIRECT_LD", "BLOOD_USE_MOLD"]
+        let names: Vec<str> = ["BDC_DIRECT_LD", "BDC_USE_MOLD"]
         let saved = letest_save_env(names)
         defer { letest_restore_env(names, saved) }
-        host_setenv("BLOOD_USE_MOLD", "0")
+        host_setenv("BDC_USE_MOLD", "0")
 
         let dir = scratch_work_dir("elf-rosetta-bss-955")?
         defer { std.os.remove_all(dir) ?? () }
@@ -2487,7 +2487,7 @@ test "link_objects_with eliminates bss-only PT_LOAD segments on Linux x86-64 acr
         }
 
         // 4. Hosted `main` executable with zero `.data` + `.bss` across Direct `ld.lld`
-        //    (`BLOOD_DIRECT_LD=1`), Clang driver (`BLOOD_DIRECT_LD=0`), Dev, Release, and ThinLTO.
+        //    (`BDC_DIRECT_LD=1`), Clang driver (`BDC_DIRECT_LD=0`), Dev, Release, and ThinLTO.
         let hello_src = "$dir/hello_bss.c"
         let hello_obj = "$dir/hello_bss.o"
         let hello_lto_obj = "$dir/hello_bss_lto.o"
@@ -2513,7 +2513,7 @@ test "link_objects_with eliminates bss-only PT_LOAD segments on Linux x86-64 acr
             ("driver_dev", "0", EmitPurpose.Dev),
             ("driver_rel", "0", EmitPurpose.Release),
         ] {
-            host_setenv("BLOOD_DIRECT_LD", direct_val)
+            host_setenv("BDC_DIRECT_LD", direct_val)
             let bin = "$dir/hello_$tag"
             let r = link_objects_with(
                 LinkPlan { objects: [hello_obj.clone()], out_path: bin.clone(), purpose, target: LINUX_X64, kind: LinkKind.Executable },

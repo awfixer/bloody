@@ -40,7 +40,7 @@ Canonical top-level receipt files (`bvr41.json`, `build.json`, `csv.json`, `repo
 ### Suite-specific `results` shapes
 
 - **`bvr41`**:
-  - `configs`: non-empty array of `{ label, vs_std, vs_crates, vs_crates_mi, wall_blood_vs_mi }` (non-empty strings).
+  - `configs`: non-empty array of `{ label, vs_std, vs_crates, vs_crates_mi, wall_bloody_vs_mi }` (non-empty strings).
   - `metrics`: non-empty array of `{ label, text }` (non-empty strings).
   - `compiler_bullet`: non-empty string (bullet body without a leading `- `).
   - `readme_rows`: non-empty array of `{ workload, baseline, result, notes }` (non-empty strings; `notes` may be empty).
@@ -51,7 +51,7 @@ Canonical top-level receipt files (`bvr41.json`, `build.json`, `csv.json`, `repo
   - `baseline_header`: optional non-empty string (defaults to `"Baseline"`).
   - `readme_row`: `{ workload, baseline, result, notes }`.
 - **`repo-stats`**:
-  - Non-negative integers: `tracked_files`, `blood_files`, `std_blood_files`, `compiler_blood_files`, `pkg_count` (`pkg/*/package.bd`), `app_count` (`apps/*/package.bd`).
+  - Non-negative integers: `tracked_files`, `bloody_files`, `std_bloody_files`, `compiler_bloody_files`, `pkg_count` (`pkg/*/package.bd`), `app_count` (`apps/*/package.bd`).
 
 ### Privacy
 

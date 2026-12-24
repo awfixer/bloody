@@ -1,10 +1,10 @@
 /// One fault rendered: its human headline, site and snippets (causal spans and duplicate
 /// declarations), the hydrated `ws.Diagnostic`, and the cause line a `needs callee` echo prints.
-namespace blood.diag;
+namespace bloody.diag;
 
 /// Whether `label` names a definition from the libraries a lane rarely edits: `std.` and the
-/// compiler's own `blood.` modules. One fix there unblocks every caller.
-priv fn upstream_callee(label: str) -> bool { label.starts_with("std.") || label.starts_with("blood.") }
+/// compiler's own `bloody.` modules. One fix there unblocks every caller.
+priv fn upstream_callee(label: str) -> bool { label.starts_with("std.") || label.starts_with("bloody.") }
 
 /// What a blocked caller says about its callee: the rejected definition is `label`, not this line,
 /// so the next command checks the callee itself (Pain #78: an unedited std body refused under its
@@ -15,10 +15,10 @@ pub fn callee_cause_text(label: str) -> str {
 }
 
 /// The cause line a `needs callee` fault prints under itself; every other fault prints none.
-priv fn callee_cause_note(f: blood.drive_core.Fault) -> str {
+priv fn callee_cause_note(f: bloody.drive_core.Fault) -> str {
     match f.why {
-        blood.drive.Why.NeedsCallee { callee, .. } => {
-            let lbl = blood.drive_core.def_id_label(callee)
+        bloody.drive.Why.NeedsCallee { callee, .. } => {
+            let lbl = bloody.drive_core.def_id_label(callee)
             if lbl.starts_with("#") { "\n  cause: the callee is an anonymous derived definition (see the derived table, not this line)" }
             else { "\n  cause: $lbl was ${callee_cause_text(lbl)}" }
         }
@@ -70,19 +70,19 @@ priv struct CausalSpanKey {
     priv msg: str
 }
 
-priv fn causal_span_key(site: blood.Site, message: str) -> CausalSpanKey {
+priv fn causal_span_key(site: bloody.Site, message: str) -> CausalSpanKey {
     let (tag, a, b): (u8, u64, u64) = match site {
-        blood.Site.Expr { id } => (1u8, id.to_u64(), 0u64)
-        blood.Site.Text { lo, hi } => (2u8, lo.to_u64(), hi.to_u64())
-        blood.Site.Whole => (3u8, 0u64, 0u64)
-        blood.Site.Decl { part } => match part {
-            blood.DeclSitePart.Header => (4u8, 0u64, 0u64)
-            blood.DeclSitePart.StructField { index } => (5u8, index, 0u64)
-            blood.DeclSitePart.EnumVariant { index, field } => match field {
+        bloody.Site.Expr { id } => (1u8, id.to_u64(), 0u64)
+        bloody.Site.Text { lo, hi } => (2u8, lo.to_u64(), hi.to_u64())
+        bloody.Site.Whole => (3u8, 0u64, 0u64)
+        bloody.Site.Decl { part } => match part {
+            bloody.DeclSitePart.Header => (4u8, 0u64, 0u64)
+            bloody.DeclSitePart.StructField { index } => (5u8, index, 0u64)
+            bloody.DeclSitePart.EnumVariant { index, field } => match field {
                 Option.Some(fi) => (7u8, index, fi)
                 Option.None => (6u8, index, 0u64)
             }
-            blood.DeclSitePart.Op { index } => (8u8, index, 0u64)
+            bloody.DeclSitePart.Op { index } => (8u8, index, 0u64)
         }
     }
     CausalSpanKey { tag, a, b, msg: message.clone() }
@@ -101,37 +101,37 @@ priv fn dedup_causal_spans(move spans: Vec<CausalSpan>) -> Vec<CausalSpan> {
 /// An access fault belongs to one definition, but each escape site needs its own
 /// headline and hint. Keep all loans at the same site together for causal dedup,
 /// and leave the remaining diagnostics in their original group.
-pub fn diagnostic_groups(move fault: blood.drive_core.Fault) -> Vec<blood.drive_core.Fault> {
-    let blood.drive_core.Fault { stage, item, why } = move fault
+pub fn diagnostic_groups(move fault: bloody.drive_core.Fault) -> Vec<bloody.drive_core.Fault> {
+    let bloody.drive_core.Fault { stage, item, why } = move fault
     let diags = match move why {
         .Rejected { diags } if stage is .Access && diags.len() > 1 => diags
-        other => return [blood.drive_core.Fault { stage, item, why: other }]
+        other => return [bloody.drive_core.Fault { stage, item, why: other }]
     }
     if !diags.any(|d| d.code is .ViewEscapes) {
-        return [blood.drive_core.Fault { stage, item, why: .Rejected { diags } }]
+        return [bloody.drive_core.Fault { stage, item, why: .Rejected { diags } }]
     }
-    let groups = Map.new<CausalSpanKey, Vec<blood.Diag>>()
+    let groups = Map.new<CausalSpanKey, Vec<bloody.Diag>>()
     for d in move diags {
         let key = if d.code is .ViewEscapes {
-            causal_span_key(d.site, blood.code_name(d.code))
+            causal_span_key(d.site, bloody.code_name(d.code))
         } else {
             causal_span_key(.Whole, "")
         }
-        groups.push_entry<CausalSpanKey, blood.Diag>(move key, move d)
+        groups.push_entry<CausalSpanKey, bloody.Diag>(move key, move d)
     }
-    let out: Vec<blood.drive_core.Fault> = []
+    let out: Vec<bloody.drive_core.Fault> = []
     for entry in move groups.into_entries() {
         let (_, group) = move entry
-        out.push(blood.drive_core.Fault { stage, item: item.clone(), why: .Rejected { diags: group } })
+        out.push(bloody.drive_core.Fault { stage, item: item.clone(), why: .Rejected { diags: group } })
     }
     out
 }
 
 /// Several failed uses can point back to one move or borrow. Keep the first occurrence
 /// of each label at each site, before distinct expressions resolve to the same source range.
-priv fn fault_causal_spans(why: blood.drive.Why, pres: Option<blood.Presentation>) -> Vec<CausalSpan> {
+priv fn fault_causal_spans(why: bloody.drive.Why, pres: Option<bloody.Presentation>) -> Vec<CausalSpan> {
     let spans: Vec<CausalSpan> = []
-    let blood.drive.Why.Rejected { diags } = why else { return spans }
+    let bloody.drive.Why.Rejected { diags } = why else { return spans }
     for d in diags {
         let found = diag_causal_spans(d, pres)
         for cs in move found { spans.push(move cs) }
@@ -139,7 +139,7 @@ priv fn fault_causal_spans(why: blood.drive.Why, pres: Option<blood.Presentation
     dedup_causal_spans(move spans)
 }
 
-priv fn render_causal_snippets(why: blood.drive.Why, ctx: DiagSpanContext, pres: Option<blood.Presentation>, fmt: RenderFormat) -> str {
+priv fn render_causal_snippets(why: bloody.drive.Why, ctx: DiagSpanContext, pres: Option<bloody.Presentation>, fmt: RenderFormat) -> str {
     let out = ""
     for cs in fault_causal_spans(why, pres) {
         if resolve_site_ctx(ctx, cs.site) is .Some(causal) {
@@ -151,9 +151,9 @@ priv fn render_causal_snippets(why: blood.drive.Why, ctx: DiagSpanContext, pres:
     out
 }
 
-priv fn unresolved_site_text(ctx: DiagSpanContext, site: blood.Site) -> str {
-    let base = blood.drive_core.render_site_human(site)
-    if !(site is blood.Site.Expr || site is blood.Site.Whole) { return base }
+priv fn unresolved_site_text(ctx: DiagSpanContext, site: bloody.Site) -> str {
+    let base = bloody.drive_core.render_site_human(site)
+    if !(site is bloody.Site.Expr || site is bloody.Site.Whole) { return base }
     match ctx {
         DiagSpanContext.Store { ctx: sctx } => {
             if sctx.path == "" { return base }
@@ -178,9 +178,9 @@ priv fn unresolved_site_text(ctx: DiagSpanContext, site: blood.Site) -> str {
 /// An unresolved `Site.Whole` or `Site.Expr` store diagnostic names its item only by anchor; emit
 /// a zero-width span at the item's first byte so synthetic stub text can never mis-slice real file
 /// bytes.
-priv fn store_whole_file_span(ctx: DiagSpanContext, site: Option<blood.Site>) -> Option<ws.FileSpan> {
+priv fn store_whole_file_span(ctx: DiagSpanContext, site: Option<bloody.Site>) -> Option<ws.FileSpan> {
     let .Some(s) = site else { return Option<ws.FileSpan>.None }
-    if !(s is blood.Site.Whole || s is blood.Site.Expr) { return Option<ws.FileSpan>.None }
+    if !(s is bloody.Site.Whole || s is bloody.Site.Expr) { return Option<ws.FileSpan>.None }
     match ctx {
         DiagSpanContext.Store { ctx: sctx } => {
             if sctx.path == "" { return Option<ws.FileSpan>.None }
@@ -295,7 +295,7 @@ priv fn dup_norm_path_key(flavor: std.path.PathFlavor, path: str) -> str {
 priv struct DupQuery {
     priv flavor: std.path.PathFlavor
     priv primary_start: Option<u64>
-    priv diag_site: blood.Site
+    priv diag_site: bloody.Site
     priv prim_is_zero: bool
 }
 
@@ -317,7 +317,7 @@ priv fn dup_collect_in_file(
 ) {
     if file.source == "" { return }
     let .Some(surf) = parse_surface_for_path(file.path, file.source, file.default_ns.to_owned()) else { return }
-    let want = blood.ingest.vis_label(target_sym)
+    let want = bloody.ingest.vis_label(target_sym)
     let claimed_items = surface_derive_claimed_items(surf, file.path, want)
     let norm_file = dup_norm_path_key(q.flavor, file.path)
     let norm_cur = dup_norm_path_key(q.flavor, cur_path)
@@ -333,7 +333,7 @@ priv fn dup_collect_in_file(
             if q.primary_start is .Some(pstart) && pstart >= it.span.lo.to_u64() && pstart < it.span.hi.to_u64() {
                 continue
             }
-            if q.diag_site is blood.Site.Text { lo, .. } && lo.to_u64() >= it.span.lo.to_u64() && lo.to_u64() < it.span.hi.to_u64() {
+            if q.diag_site is bloody.Site.Text { lo, .. } && lo.to_u64() >= it.span.lo.to_u64() && lo.to_u64() < it.span.hi.to_u64() {
                 continue
             }
         }
@@ -359,20 +359,20 @@ priv fn dup_collect_in_file(
 }
 
 priv fn dup_prior_spans(
-    d: blood.Diag,
+    d: bloody.Diag,
     ctx: DiagSpanContext,
     item_name: str,
     peers: Map<str, DiagSpanContext>,
 ) -> Vec<ResolvedSpan> {
-    if !(d.code is blood.Code.DuplicateDefinition) { return [] }
+    if !(d.code is bloody.Code.DuplicateDefinition) { return [] }
     let primary = resolve_site_ctx_item(ctx, d.site, item_name)
     if duplicate_offsets(d) is .Some((lo, hi)) {
         let start = sat_u32(lo)
         let end = if hi > lo { sat_u32(hi) } else { sat_add_u32(start, dup_token_len_in_ctx(ctx, lo)) }
-        if resolve_site_ctx(ctx, blood.Site.Text { lo: start, hi: end }) is .Some(r) { return [r] }
+        if resolve_site_ctx(ctx, bloody.Site.Text { lo: start, hi: end }) is .Some(r) { return [r] }
         return []
     }
-    let .Some(pair) = blood.declaration_sites(d) else { return [] }
+    let .Some(pair) = bloody.declaration_sites(d) else { return [] }
     if pair.label == "" { return [] }
     let cur_path = match ctx {
         DiagSpanContext.Text { path, .. } | DiagSpanContext.Presented { path, .. } => path.clone()
@@ -417,25 +417,25 @@ priv fn dup_prior_spans(
     out
 }
 
-priv fn is_prim_zero_site(site: blood.Site) -> bool {
+priv fn is_prim_zero_site(site: bloody.Site) -> bool {
     match site {
-        blood.Site.Text { lo, hi } => lo == 0u32 && hi == 0u32
-        blood.Site.Whole => true
+        bloody.Site.Text { lo, hi } => lo == 0u32 && hi == 0u32
+        bloody.Site.Whole => true
         _ => false
     }
 }
 
-priv fn dup_primary_site(why: blood.drive.Why) -> Option<blood.Site> {
-    let blood.drive.Why.Rejected { diags } = why else { return .None }
-    if diags.len() > 0 && diags[0].code is blood.Code.DuplicateDefinition { .Some(diags[0].site) } else { .None }
+priv fn dup_primary_site(why: bloody.drive.Why) -> Option<bloody.Site> {
+    let bloody.drive.Why.Rejected { diags } = why else { return .None }
+    if diags.len() > 0 && diags[0].code is bloody.Code.DuplicateDefinition { .Some(diags[0].site) } else { .None }
 }
 
-priv fn dup_why_prior_spans(why: blood.drive.Why, ctx: DiagSpanContext, item_name: str, peers: Map<str, DiagSpanContext>) -> Vec<ResolvedSpan> {
-    let blood.drive.Why.Rejected { diags } = why else { return [] }
-    if diags.len() > 0 && diags[0].code is blood.Code.DuplicateDefinition { dup_prior_spans(diags[0], ctx, item_name, peers) } else { [] }
+priv fn dup_why_prior_spans(why: bloody.drive.Why, ctx: DiagSpanContext, item_name: str, peers: Map<str, DiagSpanContext>) -> Vec<ResolvedSpan> {
+    let bloody.drive.Why.Rejected { diags } = why else { return [] }
+    if diags.len() > 0 && diags[0].code is bloody.Code.DuplicateDefinition { dup_prior_spans(diags[0], ctx, item_name, peers) } else { [] }
 }
 
-priv fn dup_headline_suffix(why: blood.drive.Why, primary: Option<ResolvedSpan>, priors: Vec<ResolvedSpan>) -> str {
+priv fn dup_headline_suffix(why: bloody.drive.Why, primary: Option<ResolvedSpan>, priors: Vec<ResolvedSpan>) -> str {
     if priors.len() == 0 { return "" }
     let .Some(site) = dup_primary_site(why) else { return "" }
     let prim_zero = is_prim_zero_site(site)
@@ -453,7 +453,7 @@ priv fn dup_headline_suffix(why: blood.drive.Why, primary: Option<ResolvedSpan>,
     }
 }
 
-priv fn dup_prior_snippets(why: blood.drive.Why, priors: Vec<ResolvedSpan>, fmt: RenderFormat) -> str {
+priv fn dup_prior_snippets(why: bloody.drive.Why, priors: Vec<ResolvedSpan>, fmt: RenderFormat) -> str {
     if priors.len() == 0 { return "" }
     let .Some(site) = dup_primary_site(why) else { return "" }
     let prim_zero = is_prim_zero_site(site)
@@ -502,7 +502,7 @@ priv fn trim_trivia_bounds(raw: str, lo: u64, hi: u64) -> (u64, u64) {
             i += 1u64
             continue
         }
-        if blood.lex_line_comment_at(bytes, i, hi) {
+        if bloody.lex_line_comment_at(bytes, i, hi) {
             i += 2u64
             while i < hi && raw.byte(i) != '\n' && raw.byte(i) != '\r' { i += 1u64 }
             continue
@@ -531,7 +531,7 @@ priv fn strip_outer_parens(raw: str) -> str {
             if quote != 0u8 {
                 if b == '\\' { i += 2u64; continue }
                 if b == quote { quote = 0u8 }
-            } else if blood.lex_line_comment_at(bytes, i, hi) {
+            } else if bloody.lex_line_comment_at(bytes, i, hi) {
                 i += 2u64
                 while i < hi && raw.byte(i) != '\n' && raw.byte(i) != '\r' { i += 1u64 }
                 continue
@@ -555,12 +555,12 @@ priv fn strip_outer_parens(raw: str) -> str {
 }
 
 /// Whether `tok` is a single ASCII Bloody character literal (`'a'`, `'\n'`, `'\''`, `'\x41'`),
-/// matching `compiler/resolve/literal.bd` via `blood.string_escape` so multi-char spans and
+/// matching `compiler/resolve/literal.bd` via `bloody.string_escape` so multi-char spans and
 /// non-ASCII escapes (e.g. `'\u{e9}'`) are rejected.
 priv fn is_single_ascii_char_lit(tok: str) -> bool {
     if tok.len < 3u64 || tok.byte(0) != '\'' || tok.byte(tok.len - 1u64) != '\'' { return false }
     let (end, code): (u64, u32) = if tok.byte(1) == '\\' {
-        (try blood.string_escape(tok, 1u64)).ok() ?? return false
+        (try bloody.string_escape(tok, 1u64)).ok() ?? return false
     } else {
         let b1 = tok.byte(1)
         if b1 == '\'' || b1 > 127u8 { return false }
@@ -607,59 +607,59 @@ priv fn is_neg_int_lit_tok(tok: str) -> bool {
 /// negative zero (`-0`) to `high = 0, low = 0`. Refine `Code.UntypedLiteral` wording from the
 /// resolved source token so ASCII chars never get numeric-suffix or out-of-range advice and `-0`
 /// never receives a rejected `-0u64` suggestion.
-priv fn source_untyped_literal_diag(d: blood.Diag, resolved: Option<ResolvedSpan>) -> Option<blood.Diag> {
-    if !(d.code is blood.Code.UntypedLiteral) { return Option.None }
+priv fn source_untyped_literal_diag(d: bloody.Diag, resolved: Option<ResolvedSpan>) -> Option<bloody.Diag> {
+    if !(d.code is bloody.Code.UntypedLiteral) { return Option.None }
     let Option.Some(res) = resolved else { return Option.None }
     let tok = strip_outer_parens(span_text(res.source, res.span.start, res.span.end))
     if tok.len == 0u64 { return Option.None }
-    let word: Option<str> = if d.args.len() == 1u64 && d.args[0] is blood.DiagArg.Word { text } {
+    let word: Option<str> = if d.args.len() == 1u64 && d.args[0] is bloody.DiagArg.Word { text } {
         Option.Some(text.clone())
     } else { Option.None }
     let msg: Option<str> = if is_single_ascii_char_lit(tok) {
         match word {
-            Option.None if d.args.len() == 0u64 => Option.Some(blood.UNTYPED_CHAR_ASCII_MSG)
-            Option.Some(t) if t == blood.UNTYPED_SIGNED_INT_MSG => Option.Some(blood.UNTYPED_SIGNED_CHAR_MSG)
-            Option.Some(t) if t == blood.UNTYPED_INT_U32_MSG || t == blood.UNTYPED_INT_WIDE_MSG => Option.Some(blood.UNTYPED_CHAR_WIDE_MSG)
-            Option.Some(t) if t == blood.UNTYPED_INT_U64_ONLY_MSG => Option.Some(blood.UNTYPED_CHAR_U64_MSG)
-            Option.Some(t) if t == blood.UNTYPED_LIST_INT_MSG => Option.Some(blood.UNTYPED_LIST_CHAR_ASCII_MSG)
-            Option.Some(t) if t == blood.UNTYPED_LIST_U32_INT_MSG => Option.Some(blood.UNTYPED_LIST_CHAR_U32_MSG)
-            Option.Some(t) if t == blood.UNTYPED_LIST_SIGNED_INT_MSG => Option.Some(blood.UNTYPED_LIST_SIGNED_CHAR_MSG)
-            Option.Some(t) if t == blood.UNTYPED_LIST_I64_INT_MSG || t == blood.UNTYPED_LIST_U64_ONLY_MSG || t == blood.UNTYPED_LIST_NEUTRAL_INT_MSG || t.starts_with(blood.UNTYPED_LIST_MATCH_INT_PREFIX) => Option.Some(blood.UNTYPED_LIST_NEUTRAL_CHAR_MSG)
-            Option.Some(t) if t == blood.UNTYPED_REPEAT_INT_MSG => Option.Some(blood.UNTYPED_REPEAT_CHAR_ASCII_MSG)
-            Option.Some(t) if t == blood.UNTYPED_REPEAT_SIGNED_INT_MSG => Option.Some(blood.UNTYPED_REPEAT_SIGNED_CHAR_MSG)
-            Option.Some(t) if t == blood.UNTYPED_REPEAT_NEUTRAL_INT_MSG => Option.Some(blood.UNTYPED_REPEAT_NEUTRAL_CHAR_MSG)
+            Option.None if d.args.len() == 0u64 => Option.Some(bloody.UNTYPED_CHAR_ASCII_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_SIGNED_INT_MSG => Option.Some(bloody.UNTYPED_SIGNED_CHAR_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_INT_U32_MSG || t == bloody.UNTYPED_INT_WIDE_MSG => Option.Some(bloody.UNTYPED_CHAR_WIDE_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_INT_U64_ONLY_MSG => Option.Some(bloody.UNTYPED_CHAR_U64_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_LIST_INT_MSG => Option.Some(bloody.UNTYPED_LIST_CHAR_ASCII_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_LIST_U32_INT_MSG => Option.Some(bloody.UNTYPED_LIST_CHAR_U32_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_LIST_SIGNED_INT_MSG => Option.Some(bloody.UNTYPED_LIST_SIGNED_CHAR_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_LIST_I64_INT_MSG || t == bloody.UNTYPED_LIST_U64_ONLY_MSG || t == bloody.UNTYPED_LIST_NEUTRAL_INT_MSG || t.starts_with(bloody.UNTYPED_LIST_MATCH_INT_PREFIX) => Option.Some(bloody.UNTYPED_LIST_NEUTRAL_CHAR_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_REPEAT_INT_MSG => Option.Some(bloody.UNTYPED_REPEAT_CHAR_ASCII_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_REPEAT_SIGNED_INT_MSG => Option.Some(bloody.UNTYPED_REPEAT_SIGNED_CHAR_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_REPEAT_NEUTRAL_INT_MSG => Option.Some(bloody.UNTYPED_REPEAT_NEUTRAL_CHAR_MSG)
             _ => Option.None
         }
     } else if is_neg_int_lit_tok(tok) {
-        let pfx_len = blood.UNTYPED_LIST_MATCH_INT_PREFIX.len
+        let pfx_len = bloody.UNTYPED_LIST_MATCH_INT_PREFIX.len
         match word {
-            Option.None if d.args.len() == 0u64 => Option.Some(blood.UNTYPED_SIGNED_INT_MSG)
-            Option.Some(t) if t == blood.UNTYPED_INT_U32_MSG || t == blood.UNTYPED_INT_WIDE_MSG => Option.Some(blood.UNTYPED_SIGNED_INT_MSG)
-            Option.Some(t) if t == blood.UNTYPED_INT_U64_ONLY_MSG => Option.Some(blood.UNTYPED_INT_NEUTRAL_MSG)
-            Option.Some(t) if t == blood.UNTYPED_LIST_INT_MSG || t == blood.UNTYPED_LIST_U32_INT_MSG || t == blood.UNTYPED_LIST_I64_INT_MSG => Option.Some(blood.UNTYPED_LIST_SIGNED_INT_MSG)
-            Option.Some(t) if t == blood.UNTYPED_LIST_U64_ONLY_MSG => Option.Some(blood.UNTYPED_LIST_NEUTRAL_INT_MSG)
-            Option.Some(t) if t == blood.UNTYPED_REPEAT_INT_MSG => Option.Some(blood.UNTYPED_REPEAT_SIGNED_INT_MSG)
-            Option.Some(t) if t.starts_with(blood.UNTYPED_LIST_MATCH_INT_PREFIX) && t.len > pfx_len + 1u64 && t.byte(pfx_len + 1u64) == 'u' => Option.Some(blood.UNTYPED_LIST_NEUTRAL_INT_MSG)
+            Option.None if d.args.len() == 0u64 => Option.Some(bloody.UNTYPED_SIGNED_INT_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_INT_U32_MSG || t == bloody.UNTYPED_INT_WIDE_MSG => Option.Some(bloody.UNTYPED_SIGNED_INT_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_INT_U64_ONLY_MSG => Option.Some(bloody.UNTYPED_INT_NEUTRAL_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_LIST_INT_MSG || t == bloody.UNTYPED_LIST_U32_INT_MSG || t == bloody.UNTYPED_LIST_I64_INT_MSG => Option.Some(bloody.UNTYPED_LIST_SIGNED_INT_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_LIST_U64_ONLY_MSG => Option.Some(bloody.UNTYPED_LIST_NEUTRAL_INT_MSG)
+            Option.Some(t) if t == bloody.UNTYPED_REPEAT_INT_MSG => Option.Some(bloody.UNTYPED_REPEAT_SIGNED_INT_MSG)
+            Option.Some(t) if t.starts_with(bloody.UNTYPED_LIST_MATCH_INT_PREFIX) && t.len > pfx_len + 1u64 && t.byte(pfx_len + 1u64) == 'u' => Option.Some(bloody.UNTYPED_LIST_NEUTRAL_INT_MSG)
             _ => Option.None
         }
     } else {
         Option.None
     }
     let Option.Some(text) = msg else { return Option.None }
-    Option.Some(blood.Diag { code: d.code, site: d.site, args: [blood.DiagArg.Word { text }] })
+    Option.Some(bloody.Diag { code: d.code, site: d.site, args: [bloody.DiagArg.Word { text }] })
 }
 
-priv fn source_untyped_literal_why(why: blood.drive.Why, ctx: DiagSpanContext, item_name: str) -> Option<blood.drive.Why> {
-    let blood.drive.Why.Rejected { diags } = why else { return Option.None }
-    if diags.len() == 0u64 || !(diags[0].code is blood.Code.UntypedLiteral) { return Option.None }
+priv fn source_untyped_literal_why(why: bloody.drive.Why, ctx: DiagSpanContext, item_name: str) -> Option<bloody.drive.Why> {
+    let bloody.drive.Why.Rejected { diags } = why else { return Option.None }
+    if diags.len() == 0u64 || !(diags[0].code is bloody.Code.UntypedLiteral) { return Option.None }
     let Option.Some(rewritten) = source_untyped_literal_diag(diags[0], resolve_site_ctx_item(ctx, diags[0].site, item_name)) else { return Option.None }
     let out = diags.clone()
     out[0] = move rewritten
-    Option.Some(blood.drive.Why.Rejected { diags: out })
+    Option.Some(bloody.drive.Why.Rejected { diags: out })
 }
 
 priv fn render_why_human_ctx_peers(
-    why: blood.drive.Why,
+    why: bloody.drive.Why,
     ctx: DiagSpanContext,
     item_name: str,
     peers: Map<str, DiagSpanContext>,
@@ -667,17 +667,17 @@ priv fn render_why_human_ctx_peers(
 ) -> (str, str, Option<str>) {
     let names = diag_span_names(ctx)
     let r = if is_typed_hole_why(why) {
-        blood.drive_core.diag_row(hole_render_why(hole_located_in(why, ctx), names), names)
+        bloody.drive_core.diag_row(hole_render_why(hole_located_in(why, ctx), names), names)
     } else if source_untyped_literal_why(why, ctx, item_name) is Option.Some(rewritten) {
-        blood.drive_core.diag_row(rewritten, names)
+        bloody.drive_core.diag_row(rewritten, names)
     } else {
-        blood.drive_core.diag_row(why, names)
+        bloody.drive_core.diag_row(why, names)
     }
     let extra = ctx_hint(ctx)
     let dup_priors: Vec<ResolvedSpan> = dup_why_prior_spans(why, ctx, item_name, peers)
     let .Some(site) = r.site else {
-        let base_msg = "${blood.drive_core.diag_row_message(r)}${dup_headline_suffix(why, Option.None, dup_priors)}"
-        if why is blood.drive.Why.MissingDef { .. } && extra != "" {
+        let base_msg = "${bloody.drive_core.diag_row_message(r)}${dup_headline_suffix(why, Option.None, dup_priors)}"
+        if why is bloody.drive.Why.MissingDef { .. } && extra != "" {
             return ("$base_msg; $extra", "", Option<str>.None)
         }
         let hint = combine_fix_hint(fault_hint(why, names), extra)
@@ -690,7 +690,7 @@ priv fn render_why_human_ctx_peers(
     }
     let primary_opt = resolve_site_ctx_item(ctx, site, item_name)
     let hint = combine_fix_hint(fault_hint_resolved(why, names, primary_opt), extra)
-    let msg = "${blood.drive_core.diag_row_message(r)}${dup_headline_suffix(why, primary_opt, dup_priors)}"
+    let msg = "${bloody.drive_core.diag_row_message(r)}${dup_headline_suffix(why, primary_opt, dup_priors)}"
     match primary_opt {
         .Some(res) => {
             let snippet = render_fault_snippet(res, r.label, fmt)
@@ -706,7 +706,7 @@ priv fn render_why_human_ctx_peers(
     }
 }
 
-priv fn ws_stage(s: blood.drive_core.Stage) -> ws.Stage {
+priv fn ws_stage(s: bloody.drive_core.Stage) -> ws.Stage {
     match s {
         .Load => .Load
         .Sig => .Sig
@@ -720,18 +720,18 @@ priv fn ws_stage(s: blood.drive_core.Stage) -> ws.Stage {
 }
 
 pub fn hydrate_fault_with_peers(
-    f: blood.drive_core.Fault,
+    f: bloody.drive_core.Fault,
     ctx: Option<DiagSpanContext>,
     peers: Map<str, DiagSpanContext>,
     blocked_callers: u32,
 ) -> ws.Diagnostic {
     let names = ctx_names(ctx)
     let r = if is_typed_hole_why(f.why) {
-        blood.drive_core.diag_row(hole_render_why(match ctx { .Some(v) => hole_located_in(f.why, v), .None => f.why }, names), names)
+        bloody.drive_core.diag_row(hole_render_why(match ctx { .Some(v) => hole_located_in(f.why, v), .None => f.why }, names), names)
     } else if ctx is .Some(v) && source_untyped_literal_why(f.why, v, f.item) is Option.Some(rewritten) {
-        blood.drive_core.diag_row(rewritten, names)
+        bloody.drive_core.diag_row(rewritten, names)
     } else {
-        blood.drive_core.diag_row(f.why, names)
+        bloody.drive_core.diag_row(f.why, names)
     }
     let primary_opt: Option<ResolvedSpan> = match (ctx, r.site) {
         (.Some(c), .Some(site)) => resolve_site_ctx_item(c, site, f.item)
@@ -770,18 +770,18 @@ pub fn hydrate_fault_with_peers(
             }
         }
     }
-    let msg = "${blood.drive_core.diag_row_message(r)}${dup_headline_suffix(f.why, primary_opt, dup_priors)}"
+    let msg = "${bloody.drive_core.diag_row_message(r)}${dup_headline_suffix(f.why, primary_opt, dup_priors)}"
     let extra = ctx_extra_hint(ctx)
     if extra != "" { notes.push(extra.clone()) }
     let fix_extra = match ctx { .Some(DiagSpanContext.Store { .. }) => "", _ => move extra }
     let hint = combine_fix_hint(fault_hint_resolved(f.why, names, primary_opt), move fix_extra)
     let base_fix = std.mem.take(mut r.fix) ?? ""
-    let fix = blood.drive_core.opt_non_empty(combine_fix_hint(move base_fix, move hint))
-    ws.Diagnostic { code: move r.code, stage: ws_stage(f.stage), symbol: blood.drive_core.opt_non_empty(blood.ingest.vis_label(f.item)), message: msg, span, fix, blocked_callers, notes }
+    let fix = bloody.drive_core.opt_non_empty(combine_fix_hint(move base_fix, move hint))
+    ws.Diagnostic { code: move r.code, stage: ws_stage(f.stage), symbol: bloody.drive_core.opt_non_empty(bloody.ingest.vis_label(f.item)), message: msg, span, fix, blocked_callers, notes }
 }
 
 pub fn render_fault_with_peers(
-    f: blood.drive_core.Fault,
+    f: bloody.drive_core.Fault,
     ctx: Option<DiagSpanContext>,
     peers: Map<str, DiagSpanContext>,
     fmt: RenderFormat,
@@ -802,9 +802,9 @@ pub struct FaultLocation {
 
 /// Resolve a fault's primary `(path, line, col)` source location when `ctx` supplies one.
 /// Falls back to the item's anchored file position when the specific site does not resolve.
-pub fn fault_source_location(f: blood.drive_core.Fault, ctx: Option<DiagSpanContext>) -> Option<FaultLocation> {
+pub fn fault_source_location(f: bloody.drive_core.Fault, ctx: Option<DiagSpanContext>) -> Option<FaultLocation> {
     let Option.Some(c) = ctx else { return Option.None }
-    if blood.drive_core.why_site(f.why) is Option.Some(site) {
+    if bloody.drive_core.why_site(f.why) is Option.Some(site) {
         if resolve_site_ctx_item(c, site, f.item) is Option.Some(res) {
             if res.span.path != "" || res.loc.line > 0u64 {
                 return Option.Some(FaultLocation { path: res.span.path, line: res.loc.line, col: res.loc.col })
@@ -825,29 +825,29 @@ pub fn fault_source_location(f: blood.drive_core.Fault, ctx: Option<DiagSpanCont
     }
 }
 
-pub fn render_fault_with_context(f: blood.drive_core.Fault, ctx: Option<DiagSpanContext>, fmt: RenderFormat) -> str {
+pub fn render_fault_with_context(f: bloody.drive_core.Fault, ctx: Option<DiagSpanContext>, fmt: RenderFormat) -> str {
     render_fault_with_peers(f, ctx, Map.new<str, DiagSpanContext>(), fmt)
 }
 
 /// A fault's human line: the headline, then the site and its snippet when `ctx` resolves it.
 priv fn render_fault_human_peers(
-    f: blood.drive_core.Fault,
+    f: bloody.drive_core.Fault,
     ctx: Option<DiagSpanContext>,
     peers: Map<str, DiagSpanContext>,
     fmt: RenderFormat,
 ) -> str {
     match ctx {
         .None => {
-            let head = "[${blood.drive_core.stage_name(f.stage)}] ${blood.drive_core.render_why_human(f.why)}"
+            let head = "[${bloody.drive_core.stage_name(f.stage)}] ${bloody.drive_core.render_why_human(f.why)}"
             if f.item == "" { head } else { "$head (${f.item})" }
         }
         .Some(c) => {
             let (why_line, site_text, snip) = render_why_human_ctx_peers(f.why, c, f.item, peers, fmt)
-            let head = "[${blood.drive_core.stage_name(f.stage)}] $why_line"
+            let head = "[${bloody.drive_core.stage_name(f.stage)}] $why_line"
             let titled = if f.item == "" { "$head$site_text" } else { "$head (${f.item})$site_text" }
             match snip { .Some(value) => "$titled\n$value", .None => titled }
         }
     }
 }
 
-pub fn render_fault(f: blood.drive_core.Fault, fmt: RenderFormat) -> str { render_fault_with_context(f, Option<DiagSpanContext>.None, fmt) }
+pub fn render_fault(f: bloody.drive_core.Fault, fmt: RenderFormat) -> str { render_fault_with_context(f, Option<DiagSpanContext>.None, fmt) }

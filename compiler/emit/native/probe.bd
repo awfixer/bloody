@@ -10,7 +10,7 @@
 /// Not chased, by design: a header newly installed under an undeclared system root, and a
 /// `__has_include` operand a macro computes inside a system header. Both are seen once a source,
 /// flag or local header changes. A computed operand in a package file or flag is never cached.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// First line of a dependency receipt, `#b2-hdr4:<headers>:<dirs>:<date_time>:<n_pure_or_dash>`,
 /// where `-` marks a probe without `-header-include-file` (`pure_embeds = .None`) and a count
@@ -35,7 +35,7 @@ pub const NATIVE_PROBE_TIMEOUT_NS: u64 = 60_000_000_000u64
 /// directives whose operand contains a `..` segment (as `(operand, direct_quoted)`), plus whether
 /// any include directive had a non-literal operand.
 struct NativeMemoFile {
-    digest: blood.Hash
+    digest: bloody.Hash
     ponce: bool
     mutes_dt: bool = false
     sys_hdr: bool = false
@@ -86,7 +86,7 @@ priv struct NativePendingProbe {
 
 /// What one probe settled for its source.
 priv struct NativeProbed {
-    priv hdr: blood.Hash
+    priv hdr: bloody.Hash
     priv date_time: bool = false
     priv ponce: bool = false
     priv force: bool = false
@@ -279,7 +279,7 @@ priv fn np_any_local_sys_mute(
             if pure_embeds.contains(p) { continue }
             let .Some(f) = memo.files.get_view(p) else { continue }
             if !f.sys_hdr { continue }
-            let from = blood.drive_core.path_parent_dir(np_lexical_abs_preserve_case(p))
+            let from = bloody.drive_core.path_parent_dir(np_lexical_abs_preserve_case(p))
             if np_inside_local(local_roots, local_canon, from, mut memo) && !np_in_system_sdk(sys_roots, p, mut memo) {
                 return true
             }
@@ -291,7 +291,7 @@ priv fn np_any_local_sys_mute(
             if pure_embeds.contains(p) { continue }
             let .Some(f) = memo.files.get_view(p) else { continue }
             if !f.has_dt_macro { continue }
-            let from = blood.drive_core.path_parent_dir(np_lexical_abs_preserve_case(p))
+            let from = bloody.drive_core.path_parent_dir(np_lexical_abs_preserve_case(p))
             if np_inside_local(isys_roots, isys_canon, from, mut memo) && !np_in_system_sdk(sys_roots, p, mut memo) {
                 return true
             }
@@ -307,7 +307,7 @@ priv struct NpReadProbe {
     priv text: str
     priv deps: NativeDeps
     priv pure_embeds: Option<Set<str>>
-    priv hdr: blood.Hash
+    priv hdr: bloody.Hash
     priv ponce: bool
     priv bs_inc_paths: Vec<(str, str)> = []
     priv inc_log: NpIncLogState = .Pure
@@ -315,7 +315,7 @@ priv struct NpReadProbe {
 
 /// A probe's depfile and header-include log, strictly read for `src_path`, with the header digest it proves.
 priv fn np_read_probe(
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     mut memo: NativeProbeMemo,
     dep_path: str,
     inc_path: str,
@@ -327,7 +327,7 @@ priv fn np_read_probe(
         std.text.from_utf8(np_disk_read_regular(mut disk, dep_path)?)?
     } catch {
         NotFound { .. } => return .None
-        blood.drive_core.IoFailed { .. } => return .None
+        bloody.drive_core.IoFailed { .. } => return .None
         std.Malformed { .. } => return .None
     }
     let .Some(deps) = np_parse_depfile_strict_deps(text.clone(), src_path) else { return .None }
@@ -346,14 +346,14 @@ priv fn np_read_probe(
         np_headers_digest(mut disk, mut memo, deps.paths, deps.dotdots, date_time, pure_set)?
     } catch {
         NotFound { .. } => return .None
-        blood.drive_core.IoFailed { .. } => return .None
+        bloody.drive_core.IoFailed { .. } => return .None
     }
     .Some(NpReadProbe { text, deps, pure_embeds: pure_opt, hdr, ponce, bs_inc_paths, inc_log })
 }
 
 priv fn np_probe_failed(why: str) -> NativeProbed {
     let wb = std.bytes.of_str(why)
-    NativeProbed { hdr: blood.digest("b2.native.dep-err.v1", wb.view_of()), force: true }
+    NativeProbed { hdr: bloody.digest("b2.native.dep-err.v1", wb.view_of()), force: true }
 }
 
 /// Run every miss's probe in one `run_batch` window, each under `plan.probe_timeout_ns`, and settle
@@ -366,18 +366,18 @@ priv fn np_run_probes(
     plan: NativePlan,
     misses: Vec<NativePendingProbe>,
     strict_dep: bool,
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     mut memo: NativeProbeMemo,
-) -> (Vec<NativeProbed>, u64) needs { std.os.Libc } fails { blood.drive_core.IoFailed } {
-    let .Some(dir) = (try blood.drive_core.scratch_work_dir("b2-dep")).ok() else {
-        if strict_dep { fail blood.drive_core.IoFailed { path: "b2-dep", code: std.os.EIO } }
+) -> (Vec<NativeProbed>, u64) needs { std.os.Libc } fails { bloody.drive_core.IoFailed } {
+    let .Some(dir) = (try bloody.drive_core.scratch_work_dir("b2-dep")).ok() else {
+        if strict_dep { fail bloody.drive_core.IoFailed { path: "b2-dep", code: std.os.EIO } }
         return ([np_probe_failed("tmpdir") for _ in 0..misses.len()], 0)
     }
     defer { let _ = (try std.os.remove_all(dir)).ok() }
     let env = native_cc_env()
     let cmds: Vec<std.sys.Command> = Vec.with_capacity(misses.len())
     let timeout_ns = if plan.probe_timeout_ns == NATIVE_PROBE_TIMEOUT_NS {
-        let parsed: Option<u64> = try std.num.parse_u64(blood.drive_core.env_text("BLOOD_NATIVE_PROBE_TIMEOUT_MS").trim())
+        let parsed: Option<u64> = try std.num.parse_u64(bloody.drive_core.env_text("BDC_NATIVE_PROBE_TIMEOUT_MS").trim())
         match parsed {
             .Some(ms) if ms > 0u64 && ms <= NATIVE_PROBE_TIMEOUT_NS / 1_000_000u64 => ms * 1_000_000u64
             _ => plan.probe_timeout_ns
@@ -394,7 +394,7 @@ priv fn np_run_probes(
     }
     let outs: Vec<std.sys.Output> = try { emit_run_batch_leased(cmds, native_width())? } catch {
         std.sys.IoError { .. } => {
-            if strict_dep { fail blood.drive_core.IoFailed { path: plan.cc_path.clone(), code: std.os.ENOENT } }
+            if strict_dep { fail bloody.drive_core.IoFailed { path: plan.cc_path.clone(), code: std.os.ENOENT } }
             return ([np_probe_failed("spawn") for _ in 0..misses.len()], 0)
         }
     }
@@ -403,28 +403,28 @@ priv fn np_run_probes(
     for k in 0..misses.len() {
         let m = misses[k]
         let o = outs[k]
-        if o.timed_out { fail blood.drive_core.IoFailed { path: "${m.src_path}: clang probe timed out", code: std.os.ETIMEDOUT } }
-        if blood.drive_core.exit_code(o.status) != 0 {
+        if o.timed_out { fail bloody.drive_core.IoFailed { path: "${m.src_path}: clang probe timed out", code: std.os.ETIMEDOUT } }
+        if bloody.drive_core.exit_code(o.status) != 0 {
             if m.external {
                 if np_check_external_depfile_on_error(
                     mut disk, plan, m.pkg, m.confine_root, m.src_path,
                     m.flags, "$dir/dep-$k.d", "$dir/inc-$k.txt", mut memo,
                 ) is .Some(msg) {
-                    fail blood.drive_core.IoFailed { path: msg, code: std.os.EPERM }
+                    fail bloody.drive_core.IoFailed { path: msg, code: std.os.EPERM }
                 }
             }
-            if strict_dep { fail blood.drive_core.IoFailed { path: m.src_path.clone(), code: std.os.EIO } }
+            if strict_dep { fail bloody.drive_core.IoFailed { path: m.src_path.clone(), code: std.os.EIO } }
             let eb = std.bytes.of_str(o.stderr)
-            out.push(NativeProbed { hdr: blood.digest("b2.native.dep-err.v1", eb.view_of()), force: true })
+            out.push(NativeProbed { hdr: bloody.digest("b2.native.dep-err.v1", eb.view_of()), force: true })
             continue
         }
         let orig_date_time = np_date_time(o.stderr, m.flags)
         let .Some(pr) = np_read_probe(mut disk, mut memo, "$dir/dep-$k.d", "$dir/inc-$k.txt", m.src_path, m.flags, orig_date_time) else {
             if m.external {
                 let label = np_ext_label(m.pkg)
-                fail blood.drive_core.IoFailed { path: "refused external package `$label` (${m.src_path}): missing or malformed clang depfile", code: std.os.EPERM }
+                fail bloody.drive_core.IoFailed { path: "refused external package `$label` (${m.src_path}): missing or malformed clang depfile", code: std.os.EPERM }
             }
-            if strict_dep { fail blood.drive_core.IoFailed { path: m.src_path.clone(), code: std.os.EIO } }
+            if strict_dep { fail bloody.drive_core.IoFailed { path: m.src_path.clone(), code: std.os.EIO } }
             out.push(np_probe_failed("bad-dep"))
             continue
         }
@@ -436,13 +436,13 @@ priv fn np_run_probes(
         }
         if m.external {
             if np_check_external_deps(plan, m.pkg, m.confine_root, m.src_path, deps, mut memo) is .Some(msg) {
-                fail blood.drive_core.IoFailed { path: msg, code: std.os.EPERM }
+                fail bloody.drive_core.IoFailed { path: msg, code: std.os.EPERM }
             }
             if msvc_x86 {
                 let pp_res = np_check_external_preprocessed(mut disk, m.pkg, m.src_path, "$dir/pp-$k.i", m.flags)
                 std.os.unlink_quiet("$dir/pp-$k.i")
                 if pp_res is .Some(msg) {
-                    fail blood.drive_core.IoFailed { path: msg, code: std.os.EPERM }
+                    fail bloody.drive_core.IoFailed { path: msg, code: std.os.EPERM }
                 }
             }
         }
@@ -454,13 +454,13 @@ priv fn np_run_probes(
             np_posix_bs_verdict(plan, roots, deps, pure_embeds, m.flags, bs_inc_paths, inc_log, memo)
         }
         if m.external && !std.os.windows() && (inc_log is .Failed) {
-            fail blood.drive_core.IoFailed {
+            fail bloody.drive_core.IoFailed {
                 path: np_posix_bs_refuse_msg(m.pkg, m.src_path, .Failed),
                 code: std.os.EPERM,
             }
         }
         if m.external && (posix_bs is .RefuseExt) {
-            fail blood.drive_core.IoFailed {
+            fail bloody.drive_core.IoFailed {
                 path: np_posix_bs_refuse_msg(m.pkg, m.src_path, inc_log),
                 code: std.os.EPERM,
             }
@@ -476,11 +476,11 @@ priv fn np_run_probes(
         let hdr_final = hdr
         let ponce_final = ponce
         if local_sys_muted {
-            let recomputed: Option<(blood.Hash, bool)> = try {
+            let recomputed: Option<(bloody.Hash, bool)> = try {
                 .Some(np_headers_digest_memo(mut disk, mut memo, deps.paths, deps.dotdots, true, pure_embeds)?)
             } catch {
                 NotFound { .. } => .None
-                blood.drive_core.IoFailed { .. } => .None
+                bloody.drive_core.IoFailed { .. } => .None
             }
             match recomputed {
                 .Some((h, p)) => { hdr_final = h; ponce_final = p }
@@ -525,14 +525,14 @@ priv fn np_run_probes(
 priv struct NativeProofSnapshot {
     priv jobs: Vec<NativeJob>
     priv spawned_probes: u64
-    priv file_digests: Vec<(str, blood.Hash)> = []
+    priv file_digests: Vec<(str, bloody.Hash)> = []
     priv pragma_inodes: Vec<(str, std.sys.FileId)> = []
     priv has_active_timestamp: bool = false
     priv tz_env: Option<Vec<u8>> = .None
     priv timestamp_mtimes: Vec<(str, i64)> = []
     priv dotdot_deps: Vec<(str, str)> = []
     priv watched_dirs: Vec<str> = []
-    priv dirs_digest: Option<blood.Hash> = .None
+    priv dirs_digest: Option<bloody.Hash> = .None
     priv snapshot_ok: bool = true
 }
 
@@ -554,23 +554,23 @@ priv fn np_env_inc() -> Vec<(str, std.bytes.Bytes)> needs { std.os.Libc } {
 /// failing.
 priv fn native_jobs_with_proof_snapshot(
     plan: NativePlan,
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     mode: NativeJobsMode,
-) -> NativeProofSnapshot needs { std.os.Libc } fails { NotFound, blood.drive_core.IoFailed } {
+) -> NativeProofSnapshot needs { std.os.Libc } fails { NotFound, bloody.drive_core.IoFailed } {
     let count = plan.sources.len()
     if count == 0 { return NativeProofSnapshot { jobs: [], spawned_probes: 0, dirs_digest: np_hash_watched_dirs_snapshot([], NativeProbeMemo.new()) } }
     // Check `plan.c_flags` and each source's own flags before joining or touching disk so a
     // trailing two-arg flag in `plan.c_flags` cannot swallow `s.flags[0]`.
     if native_flags_hazard(plan.c_flags) is .Some(bad) {
-        fail blood.drive_core.IoFailed { path: "${plan.sources[0].path}: c_flags `$bad`", code: std.os.EINVAL }
+        fail bloody.drive_core.IoFailed { path: "${plan.sources[0].path}: c_flags `$bad`", code: std.os.EINVAL }
     }
     for idx in 0..count {
         let s = plan.sources[idx]
         if native_source_path_hazard(s.path) {
-            fail blood.drive_core.IoFailed { path: "${s.path}: source path starts with `@`", code: std.os.EINVAL }
+            fail bloody.drive_core.IoFailed { path: "${s.path}: source path starts with `@`", code: std.os.EINVAL }
         }
         if native_flags_hazard(s.flags) is .Some(bad) {
-            fail blood.drive_core.IoFailed { path: "${s.path}: c_flags `$bad`", code: std.os.EINVAL }
+            fail bloody.drive_core.IoFailed { path: "${s.path}: c_flags `$bad`", code: std.os.EINVAL }
         }
     }
     let sys = disk.is_system()
@@ -590,18 +590,18 @@ priv fn native_jobs_with_proof_snapshot(
         let s = plan.sources[idx]
         let src_path = if sys && !np_path_has_dotdot_seg(s.path) { np_lexical_abs_preserve_case(s.path) } else { s.path.clone() }
         if native_source_path_hazard(src_path) {
-            fail blood.drive_core.IoFailed { path: "${src_path}: source path starts with `@`", code: std.os.EINVAL }
+            fail bloody.drive_core.IoFailed { path: "${src_path}: source path starts with `@`", code: std.os.EINVAL }
         }
         let own = if sys { native_normalize_search_flags(s.flags) } else { s.flags.clone() }
         if native_flags_hazard(own) is .Some(bad) {
-            fail blood.drive_core.IoFailed { path: "${src_path}: c_flags `$bad`", code: std.os.EINVAL }
+            fail bloody.drive_core.IoFailed { path: "${src_path}: c_flags `$bad`", code: std.os.EINVAL }
         }
         let flags = native_flags(plan.c_flags, own)
         if s.external {
             flags = native_with_external_no_asm(flags, true)
             if sys {
                 if np_check_external_source_fields(plan, s.pkg, s.confine_root, src_path, flags, mut memo) is .Some(msg) {
-                    fail blood.drive_core.IoFailed { path: msg, code: std.os.EPERM }
+                    fail bloody.drive_core.IoFailed { path: msg, code: std.os.EPERM }
                 }
             }
         }
@@ -692,9 +692,9 @@ priv fn native_jobs_with_proof_snapshot(
 /// `(jobs, spawned_probes)`. With `strict_dep`, a probe that fails fails the call.
 pub fn native_jobs_with_stats(
     plan: NativePlan,
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     strict_dep: bool,
-) -> (Vec<NativeJob>, u64) needs { std.os.Libc } fails { NotFound, blood.drive_core.IoFailed } {
+) -> (Vec<NativeJob>, u64) needs { std.os.Libc } fails { NotFound, bloody.drive_core.IoFailed } {
     let snap = native_jobs_with_proof_snapshot(plan, mut disk, if strict_dep { NativeJobsMode.StrictStats } else { NativeJobsMode.EmitBuild })?
     (snap.jobs, snap.spawned_probes)
 }
@@ -710,7 +710,7 @@ priv enum NpVerifiedDep {
 /// every file it lists still hash to `job.key` before the object is published (an edit that raced
 /// the compile answers `None`). A forced job only needs a well-formed depfile.
 priv fn native_verify_compiled_job_unchanged(
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     plan: NativePlan,
     job: NativeJob,
     tmp_dep: str,
@@ -721,7 +721,7 @@ priv fn native_verify_compiled_job_unchanged(
         std.text.from_utf8(np_disk_read_regular(mut disk, tmp_dep)?)?
     } catch {
         NotFound { .. } => return .None
-        blood.drive_core.IoFailed { .. } => return .None
+        bloody.drive_core.IoFailed { .. } => return .None
         std.Malformed { .. } => return .None
     }
     if job.force {
@@ -770,7 +770,7 @@ priv fn native_verify_compiled_job_unchanged(
         (src, hdr)
     } catch {
         NotFound { .. } => return .None
-        blood.drive_core.IoFailed { .. } => return .None
+        bloody.drive_core.IoFailed { .. } => return .None
     }
     let key = native_job_key(plan.cc, plan.target_flag, job.flags, plan.include_dirs, np_env_inc(), job.src, np_c_driver_id(plan, disk), src.view_of(), hdr)
     if !key.eq(job.key) { return .None }
@@ -778,7 +778,7 @@ priv fn native_verify_compiled_job_unchanged(
 }
 
 /// The digest of `watched_dirs`' listings in `memo`, in order; `None` if one was not listed.
-priv fn np_hash_watched_dirs_snapshot(watched_dirs: Vec<str>, memo: view NativeProbeMemo) -> Option<blood.Hash> {
+priv fn np_hash_watched_dirs_snapshot(watched_dirs: Vec<str>, memo: view NativeProbeMemo) -> Option<bloody.Hash> {
     let hasher = std.hash.Blake3.derive_key("b2.native.proof-dirs.v1")
     for d in watched_dirs {
         let .Some(names_opt) = memo.dirs.get_view(d) else { return .None }
@@ -787,11 +787,11 @@ priv fn np_hash_watched_dirs_snapshot(watched_dirs: Vec<str>, memo: view NativeP
         np_hash_field(mut hasher, "${names.len()}")
         for name in names { np_hash_field(mut hasher, name) }
     }
-    .Some(blood.hash_from_bytes(hasher.finish()))
+    .Some(bloody.hash_from_bytes(hasher.finish()))
 }
 
 /// Whether `watched_dirs` still list exactly what `want` digested.
-fn np_verify_watched_dirs_digest(watched_dirs: Vec<str>, want: blood.Hash) -> bool needs { std.os.Libc } {
+fn np_verify_watched_dirs_digest(watched_dirs: Vec<str>, want: bloody.Hash) -> bool needs { std.os.Libc } {
     match np_dirs_guard(watched_dirs, mut NativeProbeMemo.new()) {
         .Some(got) => got.eq(want)
         .None => false

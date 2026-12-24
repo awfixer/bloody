@@ -1,6 +1,6 @@
 /// The link plan shared by the emitter and test runner. Translate it into driver flags,
 /// package inputs and response files for the destination, independent of staging and publication.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 /// The link half of the emit seam: object paths in link order and the binary they become.
 /// The emitter fills this in; `bdc build` and `bdc test` link it the same one
@@ -15,7 +15,7 @@ namespace blood.drive_core;
 /// `link_objects_with` only narrows them to its driver (`link_knobs_for_driver`), and neither
 /// `link_argv` nor the direct-linker argv built from it reads the environment. The default links
 /// plain. `rt_prefix` is `--rt-prefix`: a `CDylib` or `StaticLib` publishes its five host hooks as
-/// `<rt_prefix>_*` ([[cdylib_host_hooks_for]]); empty keeps the `blood_*` spellings.
+/// `<rt_prefix>_*` ([[cdylib_host_hooks_for]]); empty keeps the `bloody_*` spellings.
 /// `debug_symbols` requests an ELF build ID and asks macOS linked images to run `dsymutil` into a staged `.dSYM` bundle and
 /// publish it atomically beside `out_path` (set only for `--symbols`, never plain `--dev`).
 pub struct LinkPlan { objects: Vec<str>, out_path: str, purpose: EmitPurpose = EmitPurpose.Test, target: Target, keep_syms: bool = false, debug_symbols: bool = false, kind: LinkKind = LinkKind.Executable, export_symbols: Option<Vec<str>> = Option.None, state_abi: Option<compiler.StateAbiHash> = Option.None, thinlto_cache_dir: Option<str> = Option.None, wasm_lto_features: str = "", lto_cpu: str = "", lto_features: str = "", knobs: LinkKnobs = LinkKnobs {}, rt_prefix: str = "" }
@@ -111,14 +111,14 @@ pub fn link_effective_target_flag(target: Target) -> str {
 @derive(Copy)
 pub enum LinkFlavor { Apple, Elf, ElfIcf }
 
-/// The ELF release link's relative-relocation switch. `BLOOD_NO_RELR=1` emits
+/// The ELF release link's relative-relocation switch. `BDC_NO_RELR=1` emits
 /// `-z nopack-relative-relocs`, so a Linux release tarball carries zero `DT_RELR` and a
-/// pre-2.36 loader (glibc <= 2.34) can start it, with no `BLOOD_CC` wrapper in between. Unset keeps
+/// pre-2.36 loader (glibc <= 2.34) can start it, with no `BDC_CC` wrapper in between. Unset keeps
 /// the packing newer `ld`/`lld` default to on a matching modern GNU/Linux host, and
 /// `pack-relative-relocs` states it outright; an older/unknown host glibc or a cross target keeps
 /// the loader-compatible `nopack-relative-relocs` spelling. The target-less `link_flags` keeps
 /// its historical packed ELF default for callers that name no target.
-priv const NO_RELR_ENV: str = "BLOOD_NO_RELR"
+priv const NO_RELR_ENV: str = "BDC_NO_RELR"
 
 /// First glibc loader release that starts `DT_RELR`: 2.36.
 priv const GLIBC_RELR_VERSION: str = "2.36"
@@ -154,7 +154,7 @@ priv fn glibc_version_packs_relr(version: str) -> bool {
 }
 
 /// Whether destination `target` is the same typed GNU/Linux ELF target as `host_target`. The
-/// physical host `Target` is supplied by the caller without `BLOOD_NATIVE_TARGET`,
+/// physical host `Target` is supplied by the caller without `BDC_NATIVE_TARGET`,
 /// so a cross-target override never inherits the host loader's packing decision.
 priv fn relr_target_matches_host(target: Target, host_target: Target) -> bool {
     target == host_target
@@ -163,9 +163,9 @@ priv fn relr_target_matches_host(target: Target, host_target: Target) -> bool {
         && target.env() is compiler.ParsedEnv.Gnu
 }
 
-/// The single Release flag decision, pure over destination, host facts and `BLOOD_NO_RELR`: Apple
+/// The single Release flag decision, pure over destination, host facts and `BDC_NO_RELR`: Apple
 /// keeps ld64's flags, and an ELF flavor packs only on the host's own GNU/Linux target when
-/// glibc >= 2.36 and `BLOOD_NO_RELR` is not 1; cross/musl/old/unknown fail safe to
+/// glibc >= 2.36 and `BDC_NO_RELR` is not 1; cross/musl/old/unknown fail safe to
 /// `nopack-relative-relocs`. ICF and strip stay as `link_flags_for` states them.
 priv fn link_flags_for_target(
     target: Target, purpose: EmitPurpose, flavor: LinkFlavor, host_target: Target, glibc_version: str, no_relr: bool,
@@ -177,8 +177,8 @@ priv fn link_flags_for_target(
     link_flags_for(purpose, flavor, !packs)
 }
 
-/// `link_flags_for_target` for `target` on the physical host: gathers `BLOOD_NO_RELR`, the physical
-/// host `Target` (never `BLOOD_NATIVE_TARGET`), and the running glibc version
+/// `link_flags_for_target` for `target` on the physical host: gathers `BDC_NO_RELR`, the physical
+/// host `Target` (never `BDC_NATIVE_TARGET`), and the running glibc version
 /// only for an eligible Release GNU/Linux link, then calls that exact pure flag decision.
 priv fn link_flags_target(target: Target, purpose: EmitPurpose, flavor: LinkFlavor) -> Vec<str> {
     let host = physical_host_target()
@@ -199,7 +199,7 @@ priv fn link_flags_target(target: Target, purpose: EmitPurpose, flavor: LinkFlav
 @derive(Eq, bind.Pack, Copy)
 pub enum LtoMode { Off, Thin, Full }
 
-/// The LTO `opt_in` (`BLOOD_LTO`) and `opt_out` (`BLOOD_NO_LTO`) ask for: an opt-out that is on
+/// The LTO `opt_in` (`BDC_LTO`) and `opt_out` (`BDC_NO_LTO`) ask for: an opt-out that is on
 /// wins; `full` (any case) is `Full`; `thin` or any on-switch (`1`, `true`, `on`, `yes`) is
 /// `Thin`; anything else is `Off`. The compile flags and the link flags read this one answer, so
 /// a build can never mix bitcode with a linker told not to read it. Ordinary Release builds stay
@@ -213,8 +213,8 @@ pub fn lto_mode_from(opt_in: str, opt_out: str) -> LtoMode {
     LtoMode.Off
 }
 
-/// `lto_mode_from` fed from `BLOOD_LTO` / `BLOOD_NO_LTO` (and their `B2_` spellings).
-pub fn lto_mode() -> LtoMode needs { std.os.Libc } { lto_mode_from(env_text("BLOOD_LTO"), env_text("BLOOD_NO_LTO")) }
+/// `lto_mode_from` fed from `BDC_LTO` / `BDC_NO_LTO` (and their `B2_` spellings).
+pub fn lto_mode() -> LtoMode needs { std.os.Libc } { lto_mode_from(env_text("BDC_LTO"), env_text("BDC_NO_LTO")) }
 
 /// Whether a Release `--cdylib` for `target` defaults to ThinLTO when the environment names no
 /// LTO mode: native ELF and Mach-O targets only. WebAssembly's `wasm-ld` owns its own `--lto-O3`,
@@ -227,7 +227,7 @@ pub fn lto_default_eligible(target: Target) -> bool {
 }
 
 /// The LTO mode for a build of `purpose` and `kind` for `target`: an explicit `opt_in`
-/// (`BLOOD_LTO`, including `off`/`none`/`0`) or on `opt_out` (`BLOOD_NO_LTO=1`) always wins;
+/// (`BDC_LTO`, including `off`/`none`/`0`) or on `opt_out` (`BDC_NO_LTO=1`) always wins;
 /// otherwise a Release `--cdylib` on an eligible target defaults to `Thin` and every other build
 /// stays `Off`. The compile flags and the link flags read this one answer, so a build can never
 /// mix bitcode with a linker told not to read it.
@@ -238,9 +238,9 @@ pub fn lto_mode_for(opt_in: str, opt_out: str, purpose: EmitPurpose, kind: LinkK
     LtoMode.Off
 }
 
-/// `lto_mode_for` fed from `BLOOD_LTO` / `BLOOD_NO_LTO` (and their `B2_` spellings).
+/// `lto_mode_for` fed from `BDC_LTO` / `BDC_NO_LTO` (and their `B2_` spellings).
 pub fn lto_mode_for_purpose(purpose: EmitPurpose, kind: LinkKind, target: Target) -> LtoMode needs { std.os.Libc } {
-    lto_mode_for(env_text("BLOOD_LTO"), env_text("BLOOD_NO_LTO"), purpose, kind, target)
+    lto_mode_for(env_text("BDC_LTO"), env_text("BDC_NO_LTO"), purpose, kind, target)
 }
 
 /// `lto_mode_for_purpose` overridden by an explicit CLI `--lto` mode when supplied.
@@ -268,7 +268,7 @@ pub fn lto_clang_flag(mode: LtoMode) -> Option<str> {
 @derive(Eq, bind.Pack)
 pub enum PgoMode { Off, Generate { dir: str }, Use { profdata: str } }
 
-/// The PGO `generate` (`BLOOD_PGO_GENERATE`) and `use_path` (`BLOOD_PGO_USE`) ask for. A
+/// The PGO `generate` (`BDC_PGO_GENERATE`) and `use_path` (`BDC_PGO_USE`) ask for. A
 /// `use_path` naming a profile wins over `generate`: an instrumented build and a
 /// profile-optimized build are different binaries, and the explicit profile names the one the
 /// caller can measure. An off-switch (`0`, `false`, `off`, `no`) in either is no request.
@@ -288,8 +288,8 @@ priv fn pgo_switch_off(raw: str) -> bool {
     v == "0" || v == "false" || v == "off" || v == "no"
 }
 
-/// `pgo_mode_from` fed from `BLOOD_PGO_GENERATE` / `BLOOD_PGO_USE` (and their `B2_` spellings).
-pub fn pgo_mode() -> PgoMode needs { std.os.Libc } { pgo_mode_from(env_text("BLOOD_PGO_GENERATE"), env_text("BLOOD_PGO_USE")) }
+/// `pgo_mode_from` fed from `BDC_PGO_GENERATE` / `BDC_PGO_USE` (and their `B2_` spellings).
+pub fn pgo_mode() -> PgoMode needs { std.os.Libc } { pgo_mode_from(env_text("BDC_PGO_GENERATE"), env_text("BDC_PGO_USE")) }
 
 /// `pgo_mode` overridden by an explicit CLI `--pgo` mode when supplied.
 pub fn pgo_mode_or_env(override_pgo: Option<PgoMode>) -> PgoMode needs { std.os.Libc } {
@@ -344,7 +344,7 @@ priv fn opt_level_from_clang_flag(flag: str) -> Option<OptLevel> {
 pub fn opt_level_is_optimized(level: OptLevel) -> bool { !(level is OptLevel.O0) }
 
 /// Explicit CLI overrides for `bdc build`. Each `None` field preserves the existing environment
-/// variable (`BLOOD_LTO`/`BLOOD_NO_LTO`, `BLOOD_PGO_*`) or purpose default.
+/// variable (`BDC_LTO`/`BDC_NO_LTO`, `BDC_PGO_*`) or purpose default.
 @derive(Eq, bind.Pack)
 pub struct BuildKnobs {
     lto: Option<LtoMode> = Option.None
@@ -384,7 +384,7 @@ priv fn pgo_mode_flag_name(mode: PgoMode) -> str {
 
 /// If `knobs` sets an explicit `--lto` or `--pgo` override that WebAssembly does not honor for
 /// `purpose`, returns `Some((flag, reason))`. Omitted overrides (`None`) return `None` so
-/// `BLOOD_LTO`/`BLOOD_PGO_*` environment variables and default Wasm behavior stay unchanged.
+/// `BDC_LTO`/`BDC_PGO_*` environment variables and default Wasm behavior stay unchanged.
 /// Recognized `wasm32` targets (`supported_wasm == true`) always run ThinLTO on Release (so only
 /// `--lto thin` matches) and no LTO on Dev/Test (so only `--lto off` matches); unrecognized Wasm
 /// spellings (such as `wasm64*`) reject every explicit `--lto` on Release and every active `--lto`
@@ -432,9 +432,9 @@ pub fn pgo_clang_flag(mode: PgoMode) -> Option<str> {
     }
 }
 
-/// `BLOOD_EMIT_RELOCS=1`: keep static relocations in a Release ELF image so `llvm-bolt` can
+/// `BDC_EMIT_RELOCS=1`: keep static relocations in a Release ELF image so `llvm-bolt` can
 /// rewrite it after the link.
-priv const EMIT_RELOCS_ENV: str = "BLOOD_EMIT_RELOCS"
+priv const EMIT_RELOCS_ENV: str = "BDC_EMIT_RELOCS"
 
 /// The process-wide switches one link passes, carried on `LinkPlan.knobs` so `link_argv` stays a
 /// pure answer a test can pin without writing the environment every other test shares.
@@ -457,7 +457,7 @@ priv const EMIT_RELOCS_ENV: str = "BLOOD_EMIT_RELOCS"
 /// `link_knobs_for_driver(..., false)` alongside the other ThinLTO switches.
 pub struct LinkKnobs { lto: LtoMode = LtoMode.Off, pgo: PgoMode = PgoMode.Off, emit_relocs: bool = false, tls_gnu2: bool = false, lld_tlsdesc: bool = false, sanitizer: compiler.Sanitizer = compiler.Sanitizer.None, opt: Option<OptLevel> = Option.None, thinlto_jobs: Option<u64> = Option.None, thinlto_cache_shared: bool = false, probed_lld: Option<LinkLld> = Option.None, probed_tlsdesc: Option<bool> = Option.None }
 
-/// Whether `BLOOD_EMIT_RELOCS` asks a Release ELF image to keep its relocations for BOLT.
+/// Whether `BDC_EMIT_RELOCS` asks a Release ELF image to keep its relocations for BOLT.
 pub fn link_emit_relocs() -> bool needs { std.os.Libc } { env_switch_on(env_text(EMIT_RELOCS_ENV)) }
 
 /// The TLS dialect switch the compile takes on a Clang 19+ x86_64 Linux musl `--cdylib`.
@@ -473,7 +473,7 @@ priv const PGO_USE_FLAG: str = "-fprofile-use="
 /// [[TLS_GNU2_FLAG]], beside `emit_relocs`. A link reads LTO and PGO from the identity its
 /// objects were compiled under, never from the environment: it names the same `.profdata`
 /// snapshot the compile read (the LTO backend opens it again as the CS profile), and a libLLVM
-/// identity or a plain one, whose flags carry neither, links plain whatever `BLOOD_LTO` says.
+/// identity or a plain one, whose flags carry neither, links plain whatever `BDC_LTO` says.
 pub fn link_knobs_of_flags(flags: Vec<str>, emit_relocs: bool) -> LinkKnobs {
     let lto = LtoMode.Off
     let pgo = PgoMode.Off
@@ -495,7 +495,7 @@ pub fn link_knobs_of_flags(flags: Vec<str>, emit_relocs: bool) -> LinkKnobs {
 
 /// `knobs` as a link through a driver that is (`clang`) or is not a Clang driver takes them: only
 /// Clang links LTO bitcode or runs PGO, the same gate `cc_lto_mode_for` and `cc_pgo_mode_for` put
-/// on the compile, so a `BLOOD_CC=gcc` build never hands `gcc` an `-flto=` or `-fprofile-`
+/// on the compile, so a `BDC_CC=gcc` build never hands `gcc` an `-flto=` or `-fprofile-`
 /// switch on any platform (nor a `-mtls-dialect=` it may reject). `thinlto_jobs`,
 /// `thinlto_cache_shared`, `probed_lld` and `probed_tlsdesc` are dropped alongside them,
 /// because only a Clang-driven ThinLTO link reads the worker cap, shared-cache policy and probed
@@ -587,7 +587,7 @@ pub const THINLTO_CACHE_POLICY: str = "cache_size_bytes=4g:cache_size=10%:prune_
 pub const THINLTO_SHARED_CACHE_POLICY: str = "cache_size_bytes=4g:cache_size=10%:prune_after=259200s:prune_interval=87600h"
 
 /// Upper cap on `--thinlto-jobs` / `/opt:lldltojobs`, matching `EMIT_CC_MAX_WIDTH`: an extreme
-/// `BLOOD_JOBS` value such as `u32::MAX` or `>= 2^32` would otherwise hang or fail
+/// `BDC_JOBS` value such as `u32::MAX` or `>= 2^32` would otherwise hang or fail
 /// `ld.lld`/`lld-link` instead of bounding the backend pool.
 pub const THINLTO_MAX_JOBS: u64 = 64u64
 
@@ -865,7 +865,7 @@ pub fn link_lto_target_args(target: Target, cpu: str, features: str) -> Vec<str>
 /// `plan.knobs.thinlto_jobs` when positive), then the target CPU/feature switches the
 /// LTO backend codegens with. The cache switches (`--thinlto-cache-dir`, `-cache_path_lto`,
 /// `/lldltocache:`) name ThinLTO's per-module backend cache, which a full-LTO link never has, so
-/// `Full` omits them. Pure, so a test pins every side of `BLOOD_LTO` without writing the
+/// `Full` omits them. Pure, so a test pins every side of `BDC_LTO` without writing the
 /// environment.
 pub fn link_lto_args_for(plan: LinkPlan, lld: LinkLld, mode: LtoMode) -> Vec<str> {
     let target = plan.target
@@ -914,7 +914,7 @@ pub fn link_sanitizer_args_for(plan: LinkPlan, sanitizer: compiler.Sanitizer) ->
     }
 }
 
-/// Whether `plan` retains debug symbols under `knobs` (or `env_keep_syms` from `BLOOD_KEEP_SYMS`):
+/// Whether `plan` retains debug symbols under `knobs` (or `env_keep_syms` from `BDC_KEEP_SYMS`):
 /// true when `plan.keep_syms` or `env_keep_syms` is set, or when `link_sanitizer_args_for` emits
 /// sanitizer link flags (native linked images only, never WebAssembly or static archives).
 /// Single source of truth shared by `link_argv_with_ver`, `link_objects_with`, `link_publish`,
@@ -923,7 +923,7 @@ pub fn link_effective_keep_syms(plan: LinkPlan, knobs: LinkKnobs, env_keep_syms:
     plan.keep_syms || env_keep_syms || link_sanitizer_args_for(plan, knobs.sanitizer).len() > 0u64
 }
 
-/// `-Wl,--emit-relocs` for a Release ELF image when `emit_relocs` (`BLOOD_EMIT_RELOCS=1`) asks
+/// `-Wl,--emit-relocs` for a Release ELF image when `emit_relocs` (`BDC_EMIT_RELOCS=1`) asks
 /// for it, so `llvm-bolt` can rewrite the linked binary. Apple, Windows and WebAssembly links,
 /// Dev/Test links and static archives get nothing.
 pub fn link_emit_relocs_args_for(plan: LinkPlan, emit_relocs: bool) -> Vec<str> {
@@ -1232,16 +1232,16 @@ pub fn link_linker_name_is_lld(name: str) -> bool {
     base == "lld" || base.starts_with("lld-") || base == "ld.lld" || base.starts_with("ld.lld-")
 }
 
-/// Glob matching Bloody's reserved `__blood_*` internal runtime namespace.
-priv const CDYLIB_HIDDEN_GLOB: str = "__blood_*"
+/// Glob matching Bloody's reserved `__bloody_*` internal runtime namespace.
+priv const CDYLIB_HIDDEN_GLOB: str = "__bloody_*"
 
 /// Internal runtime symbols kept local in a standalone `CDylib` on both Mach-O and ELF when a
 /// link carries no explicit `@export` allowlist (the low-level synthetic-plan fallback). Mirrors
-/// [[blood.internal_runtime_symbol]] ([[blood.INTERNAL_EXPORT_HOOKS]] plus the `"__blood_*"`
+/// [[bloody.internal_runtime_symbol]] ([[bloody.INTERNAL_EXPORT_HOOKS]] plus the `"__bloody_*"`
 /// glob), so the fallback hide list stays in sync with the runtime automatically.
 pub fn cdylib_hidden_syms() -> Vec<str> {
-    let out = Vec.with_capacity<str>(blood.INTERNAL_EXPORT_HOOKS.len() + 1u64)
-    for hook in blood.INTERNAL_EXPORT_HOOKS { out.push(hook.clone()) }
+    let out = Vec.with_capacity<str>(bloody.INTERNAL_EXPORT_HOOKS.len() + 1u64)
+    for hook in bloody.INTERNAL_EXPORT_HOOKS { out.push(hook.clone()) }
     out.push(CDYLIB_HIDDEN_GLOB.clone())
     out
 }
@@ -1249,11 +1249,11 @@ pub fn cdylib_hidden_syms() -> Vec<str> {
 /// The five C entry points a `--cdylib` host may resolve directly beside its `@export` roots
 /// (`compiler/llvm/ffi/cdylib_embed.bd`); the exact export allowlist always keeps them.
 pub const CDYLIB_HOST_HOOKS: [str; 5] = [
-    "blood_thread_enter",
-    "blood_thread_leave",
-    "blood_last_trap_code",
-    "blood_last_trap_msg",
-    "blood_cdylib_last_trap",
+    "bloody_thread_enter",
+    "bloody_thread_leave",
+    "bloody_last_trap_code",
+    "bloody_last_trap_msg",
+    "bloody_cdylib_last_trap",
 ]
 
 /// Platform loader entry points kept visible in every Android `CDylib`. Apps define
@@ -1265,11 +1265,11 @@ pub const ANDROID_CDYLIB_ENTRYPOINTS: [str; 3] = [
 ]
 
 /// Whether `sym` is an internal runtime hook that must stay unexported from a `CDylib`
-/// (matching `llvm_unit.bd`'s `is_internal_export_sym` and [[blood.internal_runtime_symbol]]).
-priv fn cdylib_internal_sym(sym: str) -> bool { blood.internal_runtime_symbol(sym) }
+/// (matching `llvm_unit.bd`'s `is_internal_export_sym` and [[bloody.internal_runtime_symbol]]).
+priv fn cdylib_internal_sym(sym: str) -> bool { bloody.internal_runtime_symbol(sym) }
 
 /// Whether `p` is a usable `--rt-prefix`: an ASCII letter, then up to 31 letters, digits or `_`,
-/// never ending in `_` (the hook names add their own). `blood` itself is the default.
+/// never ending in `_` (the hook names add their own). `bloody` itself is the default.
 pub fn rt_prefix_ok(p: str) -> bool {
     if p.len == 0 || p.len > 32 || !std.text.is_ascii_alpha(p.byte(0)) || p.byte(p.len - 1) == 95 { return false }
     for i in 1..p.len {
@@ -1278,14 +1278,14 @@ pub fn rt_prefix_ok(p: str) -> bool {
     } else { true }
 }
 
-/// The prefix a link renames the host hooks to: empty for none or the default `blood`.
+/// The prefix a link renames the host hooks to: empty for none or the default `bloody`.
 pub fn rt_prefix_effective(p: str) -> str {
-    if p == "blood" { "" } else { p.clone() }
+    if p == "bloody" { "" } else { p.clone() }
 }
 
 /// The five host hooks a library with `--rt-prefix pfx` publishes: [[CDYLIB_HOST_HOOKS]] with
-/// `blood_` replaced by `<pfx>_`, in the same order; the plain table when `pfx` is empty or
-/// `blood`. Two Bloody libraries in one process (two `RTLD_GLOBAL` `--cdylib`s, or two
+/// `bloody_` replaced by `<pfx>_`, in the same order; the plain table when `pfx` is empty or
+/// `bloody`. Two Bloody libraries in one process (two `RTLD_GLOBAL` `--cdylib`s, or two
 /// `--staticlib`s in one app) each keep their own surface this way.
 pub fn cdylib_host_hooks_for(pfx: str) -> Vec<str> {
     let p = rt_prefix_effective(pfx)
@@ -1296,9 +1296,9 @@ pub fn cdylib_host_hooks_for(pfx: str) -> Vec<str> {
     out
 }
 
-/// The linker arguments that publish the runtime's `blood_*` host hooks under `<pfx>_*`: ELF
+/// The linker arguments that publish the runtime's `bloody_*` host hooks under `<pfx>_*`: ELF
 /// `--defsym`, Mach-O `-alias` and COFF `/EXPORT:new=old`. The exact export list names only the
-/// prefixed spellings, so the `blood_*` definitions stay local (ELF, Mach-O); a COFF DLL keeps
+/// prefixed spellings, so the `bloody_*` definitions stay local (ELF, Mach-O); a COFF DLL keeps
 /// exporting both, which no import resolves by accident since DLL symbols never interpose. Empty
 /// when there is no prefix, and for Wasm, whose library has no host hooks.
 pub fn rt_prefix_link_args(target: Target, pfx: str) -> Vec<str> {
@@ -1321,7 +1321,7 @@ pub fn rt_prefix_link_args(target: Target, pfx: str) -> Vec<str> {
 
 /// The closed linker allowlist for a `--cdylib` built with `--rt-prefix pfx`: every explicit
 /// `@export` C symbol plus the host hooks from [[cdylib_host_hooks_for]] ([[CDYLIB_HOST_HOOKS]]
-/// when `pfx` is `""` or `"blood"`, prefixed otherwise so the `blood_*` spellings stay local),
+/// when `pfx` is `""` or `"bloody"`, prefixed otherwise so the `bloody_*` spellings stay local),
 /// sorted and unique, with internal runtime hooks kept out.
 pub fn cdylib_export_allowlist_for(exports: Vec<str>, pfx: str) -> Vec<str> {
     let seen = Set.new<str>()
@@ -1330,7 +1330,7 @@ pub fn cdylib_export_allowlist_for(exports: Vec<str>, pfx: str) -> Vec<str> {
         if sym != "" && !cdylib_internal_sym(sym) { let _ = seen.insert_str_view(sym) }
     }
     for hook in cdylib_host_hooks_for(pfx) { let _ = seen.insert_str_view(hook) }
-    blood.sorted<str>(seen.items_view())
+    bloody.sorted<str>(seen.items_view())
 }
 
 /// Anonymous ELF version script hiding [[cdylib_hidden_syms]] (`global:` precedes `local:` for
@@ -1368,7 +1368,7 @@ pub fn cdylib_elf_version_script_prefixed(exports: Option<Vec<str>>, pfx: str, t
 
 /// Exact Mach-O `-exported_symbols_list` contents for `exports` with `--rt-prefix pfx`: each
 /// allowlisted C symbol and host hook from [[cdylib_host_hooks_for]] ([[CDYLIB_HOST_HOOKS]] when
-/// `pfx` is `""` or `"blood"`) with the Mach-O leading underscore, one per line. ld64's
+/// `pfx` is `""` or `"bloody"`) with the Mach-O leading underscore, one per line. ld64's
 /// `-exported_symbols_list` is a strict closed allowlist: every listed name must be a defined
 /// `_`-prefixed symbol in the image (a stale or misspelled name fails the link), and only listed
 /// symbols are exported.
@@ -1381,7 +1381,7 @@ pub fn cdylib_apple_export_list_for(exports: Vec<str>, pfx: str) -> str {
 }
 
 /// Default 8 MiB main-thread stack reserve on Windows (matches POSIX and prevents stack
-/// overflows during deep compiler recursion in self-hosted `blood.exe`).
+/// overflows during deep compiler recursion in self-hosted `bloody.exe`).
 priv const WINDOWS_STACK_RESERVE_FLAG: str = "-Wl,/STACK:8388608"
 
 /// Required Windows system and dynamic UCRT libraries passed when linking via `clang.exe` + `lld-link`.

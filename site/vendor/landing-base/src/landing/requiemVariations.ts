@@ -46,7 +46,7 @@
  * resonance, three peaking formants that glide between vowels (OOOH, OHH, AHH, a hum, and the
  * /b/ /l/ /ɔː/ /d/ of "BLOOD"), and a high shelf that keeps them velvet rather than buzz.
  */
-import { sfxContext } from "./bloodSfx"
+import { sfxContext } from "./bloodySfx"
 import {
   boundedAsymCurve,
   buildFdnReverbIRs,
@@ -230,7 +230,7 @@ function gallop(notes: readonly number[], accents = "-oxo-oxo-oxo-oxo"): BassNot
 
 /* ------------------------------------------------------------------ the choir score */
 
-type Vowel = "u" | "o" | "a" | "m" | "blood"
+type Vowel = "u" | "o" | "a" | "m" | "bloody"
 /** [beat offset inside the phrase, midi of the melody]. */
 type Note = readonly [number, number]
 interface Phrase {
@@ -331,12 +331,12 @@ const ABBEY_CHOIR: readonly Line[] = [
       { off: -24, voices: 4, level: 0.45, stem: 0, width: 0.25 },
     ],
     phrases: [
-      ph(8, 3.9, "blood", [[0, 55]], { amp: 1.15 }),
-      ph(20, 3.9, "blood", [[0, 55], [2, 53]], { amp: 1.1 }),
-      ph(24, 5.8, "blood", [[0, 55], [3, 56], [4, 55]], { amp: 1.15 }),
-      ph(30, 1.9, "blood", [[0, 53]], { amp: 1.1 }),
-      ph(32, 3.8, "blood", [[0, 56], [2, 55]], { amp: 1.2 }),
-      ph(36, 4, "blood", [[0, 55]], { amp: 1.3, cut: true }),
+      ph(8, 3.9, "bloody", [[0, 55]], { amp: 1.15 }),
+      ph(20, 3.9, "bloody", [[0, 55], [2, 53]], { amp: 1.1 }),
+      ph(24, 5.8, "bloody", [[0, 55], [3, 56], [4, 55]], { amp: 1.15 }),
+      ph(30, 1.9, "bloody", [[0, 53]], { amp: 1.1 }),
+      ph(32, 3.8, "bloody", [[0, 56], [2, 55]], { amp: 1.2 }),
+      ph(36, 4, "bloody", [[0, 55]], { amp: 1.3, cut: true }),
     ],
   },
   {
@@ -350,7 +350,7 @@ const ABBEY_CHOIR: readonly Line[] = [
       { off: 4, voices: 7, level: 0.62, stem: 1, width: 0.85 },
       { off: 12, voices: 5, level: 0.42, stem: 1, width: 0.95 },
     ],
-    phrases: [ph(48, 4, "blood", [[0, 55]], { amp: 1.3 }), ph(52, 8, "o", [[0, 55]], { amp: 1.15 })],
+    phrases: [ph(48, 4, "bloody", [[0, 55]], { amp: 1.3 }), ph(52, 8, "o", [[0, 55]], { amp: 1.15 })],
   },
 ]
 
@@ -364,13 +364,13 @@ const DIES_CHOIR: readonly Line[] = [
     ],
     phrases: [
       ph(0, 5.8, "u", [[0, 41], [1, 40], [2, 41], [3, 38], [4, 40], [5, 36]]),
-      ph(6, 1.9, "blood", [[0, 38]]),
+      ph(6, 1.9, "bloody", [[0, 38]]),
       ph(8, 7.8, "m", [[0, 38]], { amp: 0.55 }),
       ph(16, 7.8, "o", [[0, 41], [1, 40], [2, 41], [3, 38], [4, 40], [5, 36], [6, 38]], { amp: 1.1 }),
       ph(24, 5.8, "a", [[0, 45], [1, 43], [2, 41], [3, 43], [4, 40], [5, 38]], { amp: 1.15 }),
-      ph(30, 1.9, "blood", [[0, 38]], { amp: 1.2 }),
-      ph(32, 3.8, "blood", [[0, 41]], { amp: 1.25 }),
-      ph(36, 4, "blood", [[0, 38]], { amp: 1.3, cut: true }),
+      ph(30, 1.9, "bloody", [[0, 38]], { amp: 1.2 }),
+      ph(32, 3.8, "bloody", [[0, 41]], { amp: 1.25 }),
+      ph(36, 4, "bloody", [[0, 38]], { amp: 1.3, cut: true }),
       ph(44, 4, "a", [[0, 33], [2, 38]], { swell: true }),
     ],
   },
@@ -384,21 +384,21 @@ const DIES_CHOIR: readonly Line[] = [
     phrases: [
       ph(8, 2.9, "u", [[0, 53], [1, 52], [2, 53]]),
       ph(11, 2.9, "a", [[0, 50], [1, 52], [2, 48]]),
-      ph(14, 1.9, "blood", [[0, 50]]),
+      ph(14, 1.9, "bloody", [[0, 50]]),
       ph(16, 7.8, "o", [[0, 53], [1, 52], [2, 53], [3, 50], [4, 52], [5, 48], [6, 50]], { amp: 1.05 }),
       ph(24, 5.8, "a", [[0, 57], [1, 55], [2, 53], [3, 55], [4, 52], [5, 50]], { amp: 1.1 }),
-      ph(30, 1.9, "blood", [[0, 50]], { amp: 1.15 }),
-      ph(32, 3.8, "blood", [[0, 53]], { amp: 1.2 }),
-      ph(36, 4, "blood", [[0, 50]], { amp: 1.25, cut: true }),
+      ph(30, 1.9, "bloody", [[0, 50]], { amp: 1.15 }),
+      ph(32, 3.8, "bloody", [[0, 53]], { amp: 1.2 }),
+      ph(36, 4, "bloody", [[0, 50]], { amp: 1.25, cut: true }),
       ph(44, 4, "u", [[0, 45], [2, 50]], { swell: true }),
     ],
   },
   // The Dies Irae answer an octave over the baritones, rising to D5 at the peak.
   cantors(24, [
     ph(24, 5.8, "a", [[0, 69], [1, 67], [2, 65], [3, 67], [4, 64], [5, 62]], { amp: 0.9 }),
-    ph(30, 1.9, "blood", [[0, 62]]),
+    ph(30, 1.9, "bloody", [[0, 62]]),
     ph(32, 3.8, "a", [[0, 65], [1, 64], [2, 65], [3, 69]], { amp: 1.05 }),
-    ph(36, 4, "blood", [[0, 74]], { amp: 1.2, cut: true }),
+    ph(36, 4, "bloody", [[0, 74]], { amp: 1.2, cut: true }),
   ]),
   {
     // D major at the verdict.
@@ -412,7 +412,7 @@ const DIES_CHOIR: readonly Line[] = [
       { off: 7, voices: 7, level: 0.62, stem: 1, width: 0.85 },
       { off: 12, voices: 5, level: 0.4, stem: 1, width: 0.95 },
     ],
-    phrases: [ph(48, 4, "blood", [[0, 50]], { amp: 1.3 }), ph(52, 8, "o", [[0, 50]], { amp: 1.15 })],
+    phrases: [ph(48, 4, "bloody", [[0, 50]], { amp: 1.3 }), ph(52, 8, "o", [[0, 50]], { amp: 1.15 })],
   },
 ]
 
@@ -461,11 +461,11 @@ const CATACOMB_CHOIR: readonly Line[] = [
       { off: -24, voices: 6, level: 0.4, stem: 0, width: 0.25 },
     ],
     phrases: [
-      ph(12, 3.9, "blood", [[0, 48]]),
-      ph(24, 5.8, "blood", [[0, 48], [3, 49], [4, 48]], { amp: 1.15 }),
-      ph(30, 1.9, "blood", [[0, 46]], { amp: 1.1 }),
-      ph(32, 3.8, "blood", [[0, 49], [2, 48]], { amp: 1.2 }),
-      ph(36, 4, "blood", [[0, 48]], { amp: 1.3, cut: true }),
+      ph(12, 3.9, "bloody", [[0, 48]]),
+      ph(24, 5.8, "bloody", [[0, 48], [3, 49], [4, 48]], { amp: 1.15 }),
+      ph(30, 1.9, "bloody", [[0, 46]], { amp: 1.1 }),
+      ph(32, 3.8, "bloody", [[0, 49], [2, 48]], { amp: 1.2 }),
+      ph(36, 4, "bloody", [[0, 48]], { amp: 1.3, cut: true }),
     ],
   },
   {
@@ -479,7 +479,7 @@ const CATACOMB_CHOIR: readonly Line[] = [
       { off: 7, voices: 6, level: 0.6, stem: 1, width: 0.85 },
       { off: 12, voices: 5, level: 0.4, stem: 1, width: 0.95 },
     ],
-    phrases: [ph(48, 4, "blood", [[0, 48]], { amp: 1.3 }), ph(52, 8, "o", [[0, 48]], { amp: 1.15 })],
+    phrases: [ph(48, 4, "bloody", [[0, 48]], { amp: 1.3 }), ph(52, 8, "o", [[0, 48]], { amp: 1.15 })],
   },
 ]
 /* ------------------------------------------------------------------ the three songs */
@@ -497,7 +497,7 @@ const IRON_ABBEY: Song = {
     choirSummary:
       "Oktavists hum an unbroken drone on G1, G2 and D3 as one solo cantor enters alone on the half-time drop, gliding through the Phrygian melisma G, A flat, B flat, A flat, G, F, G; the dark brotherhood roars BLOOD back in an 8.6 s stone nave, the cantor soars an octave higher through the overdrive, and a G major chord closes it.",
     pageFxSummary:
-      "Gunmetal scanlines lock to the kick at bar 0, the page strobes rust-red on the 2x shift, drops to candlelit stone for the solo cantor, then blood rain floods the nave and the overdrive shakes it apart.",
+      "Gunmetal scanlines lock to the kick at bar 0, the page strobes rust-red on the 2x shift, drops to candlelit stone for the solo cantor, then bloody rain floods the nave and the overdrive shakes it apart.",
     verdictTitle: "BLOOD RUNS DEEP",
     verdictSub: "ZERO UNSAFE · COMPILED",
     grooveLabels: ["KICK", "ACID REESE", "CLAP", "HATS", "PLUCK", "ANVIL"],
@@ -958,12 +958,12 @@ function shapeAt(b: Bank, t: number, v: VowelShape, tau: number): void {
 }
 
 function vowelOf(v: Vowel): VowelShape {
-  return v === "blood" ? VOWELS.aw : VOWELS[v]
+  return v === "bloody" ? VOWELS.aw : VOWELS[v]
 }
 
 function envelope(p: AudioParam, ph: Phrase, on: number, len: number, level: number, cutAt: number, r: () => number): void {
   const A = level * (ph.amp ?? 1)
-  if (ph.v === "blood") {
+  if (ph.v === "bloody") {
     // /b/ murmur, the dark /l/ opening it, then a slow bloom to full voice on the /ɔː/ -> /ɑː/.
     p.setTargetAtTime(A * 0.34, on + 0.012, 0.022)
     p.setTargetAtTime(A * 0.86, on + 0.15, 0.1)
@@ -1099,7 +1099,7 @@ function renderLine(oc: BaseAudioContext, line: Line, beat: number, stems: reado
     for (const p of phrases) {
       const t = p.at * beat - origin + 0.02
       const len = p.len * beat
-      if (p.v === "blood") {
+      if (p.v === "bloody") {
         // BLOO-OOD: lips, a dark /l/, a long cavernous /ɔː/ opening into /ɑː/ at the peak, /d/.
         const long = len > 1.1
         shapeAt(b, t - 0.03, VOWELS.b, 0.012)
@@ -1133,7 +1133,7 @@ function renderLine(oc: BaseAudioContext, line: Line, beat: number, stems: reado
     for (const p of phrases) {
       const t = p.at * beat - origin
       const len = p.len * beat
-      if (p.v === "blood") {
+      if (p.v === "bloody") {
         bp.frequency.setValueAtTime(420, Math.max(0, t - 0.035))
         bg.gain.setTargetAtTime(B * 0.9, Math.max(0, t - 0.025), 0.006)
         bg.gain.setTargetAtTime(0, t + 0.01, 0.015)

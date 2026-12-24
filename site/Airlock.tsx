@@ -6,19 +6,19 @@ import {Chamber} from "./Chamber"
 import "./Airlock.css"
 import {instantiate} from "./ExhibitWasm"
 import {useEffect,useMemo,useRef,useState} from "react"
-import {BloodStamp} from "./bloodUi"
+import {BloodyStamp} from "./bloodyUi"
 import {Tabs} from "./FeatureSections"
-import {NeoBloodCode} from "./NeoBloodCode"
+import {NeoBloodyCode} from "./NeoBloodyCode"
 import examples from "./examples.json"
 
 type Result={states:number,race:Frame[],safe:Frame[]}
 async function check():Promise<Result>{
   const {instance}=await instantiate()
   const wasm=instance.exports as unknown as {
-    memory:WebAssembly.Memory,blood_alloc:(n:number,align:number)=>number,
+    memory:WebAssembly.Memory,bloody_alloc:(n:number,align:number)=>number,
     airlock_check:(ptr:number,len:number,locked:number)=>number
   }
-  const p=wasm.blood_alloc(64,16)
+  const p=wasm.bloody_alloc(64,16)
   const n=wasm.airlock_check(p,16,0)
   if(!n||n>16)throw Error("missing witness")
   const trace=Array.from(new Uint32Array(wasm.memory.buffer,p,n))
@@ -149,7 +149,7 @@ export function Verification() {
           <Chamber sound={sound} frames={frames} step={step} scrub={scrub}/>
           <Moves frames={frames} step={step} go={go} scrub={scrub} drag={drag}/>
           <div className="air-caption" role="status">
-            <BloodStamp>{!done?`${verb} ${door}`.trim():mode==="safe"?"blocked":"both open"}</BloodStamp>
+            <BloodyStamp>{!done?`${verb} ${door}`.trim():mode==="safe"?"blocked":"both open"}</BloodyStamp>
             {" "}{!done?caption:mode==="race"
               ? `${caption} both doors open in ${end} steps.`
               : `${caption} none of the ${result?.states} states has both doors open.`}
@@ -157,7 +157,7 @@ export function Verification() {
         </div>
         {!result && <div className="air-pending" role="status">{result===null?"checker unavailable":"checking…"}</div>}
       </div>
-      <NeoBloodCode lines={lines} rows={6}/>
+      <NeoBloodyCode lines={lines} rows={6}/>
     </div>
   </section>
 }

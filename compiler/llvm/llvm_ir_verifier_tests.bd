@@ -10,7 +10,7 @@ pub const IR_JUDGE_MIN_LLVM: u64 = 23;
 
 /// `$name` from the environment, or empty when nothing set it.
 pub fn ir_judge_env(name: str) -> str needs { std.os.Libc } {
-    if name.starts_with("BLOOD_") { return provide { std.sys.SystemEnv } { std.sys.env_knob(name[6u64..name.len]) } ?? "" }
+    if name.starts_with("BDC_") { return provide { std.sys.SystemEnv } { std.sys.env_knob(name[6u64..name.len]) } ?? "" }
     provide { std.sys.SystemEnv } { std.sys.Env.var(name) } ?? ""
 }
 
@@ -37,14 +37,14 @@ pub fn ir_judge_major(cc: str) -> u64 needs { std.os.Libc } {
 /// Whether a named judge whose `--version` reports `major` may answer on this OS: LLVM 23 or
 /// newer on GNU/Linux, and any working clang (`major > 0`) on non-Linux hosts -- both macOS (whose
 /// Apple clang counts a different major) and Windows (where CI ships LLVM 21.1.8). On GNU/Linux a
-/// `BLOOD_CC=clang-18` therefore never answers: it parses IR 23 refuses and would green-light a
+/// `BDC_CC=clang-18` therefore never answers: it parses IR 23 refuses and would green-light a
 /// module the real judge rejects.
 pub fn ir_judge_named_ok(major: u64, linux: bool) -> bool { major >= IR_JUDGE_MIN_LLVM || (!linux && major > 0) }
 
-/// The compiler that judges emitted IR: `$BLOOD_CC` when the harness names one, else the LLVM 23
+/// The compiler that judges emitted IR: `$BDC_CC` when the harness names one, else the LLVM 23
 /// `clang-23` (or Scoop LLVM 23 on Windows), else on non-Linux hosts a working fallback (`clang` on
 /// macOS; `find_clang()` or Scoop `clang.exe` on Windows). On GNU/Linux a named judge must be LLVM
-/// 23 or newer: Ubuntu's bare `clang` is 18, and a `BLOOD_CC=clang-18` harness would otherwise
+/// 23 or newer: Ubuntu's bare `clang` is 18, and a `BDC_CC=clang-18` harness would otherwise
 /// downgrade the judge that parses IR 23 refuses. Non-Linux hosts -- macOS (whose Apple clang
 /// counts a different major) and Windows (which ships LLVM 21.1.8) -- intentionally allow a named
 /// judge below the minimum when `major > 0`. On GNU/Linux the
@@ -68,7 +68,7 @@ pub fn ir_judge_host_target() -> str {
 }
 
 pub fn ir_judge_cc() -> str needs { std.os.Libc } {
-    let named = ir_judge_env("BLOOD_CC")
+    let named = ir_judge_env("BDC_CC")
     if named != "" && ir_judge_named_ok(ir_judge_major(named), std.os.linux()) { return named.clone() }
     if std.os.target_os() == 2u8 {
         let profile = ir_judge_env("USERPROFILE")
@@ -97,7 +97,7 @@ pub fn ir_judge_cc() -> str needs { std.os.Libc } {
 }
 
 /// Target triple to hand `cc` before `-x ir`: the module's own `target triple = "..."` when
-/// present, else `x86_64-unknown-linux-gnu` for ELF-only fixtures (`comdat` or `.blood_blame`).
+/// present, else `x86_64-unknown-linux-gnu` for ELF-only fixtures (`comdat` or `.bloody_blame`).
 pub fn ir_judge_triple(ir: str) -> str {
     let needle = "target triple = \""
     let at: u64 = try { ir.find(needle)? } catch { NotFound {} => ir.len }
@@ -107,7 +107,7 @@ pub fn ir_judge_triple(ir: str) -> str {
         while end < ir.len && std.text.byte(ir, end) != 34 { end = end + 1 }
         if end > start { return ir[start..end].clone() }
     }
-    if ir.contains("comdat") || ir.contains(".blood_blame") { return "x86_64-unknown-linux-gnu" }
+    if ir.contains("comdat") || ir.contains(".bloody_blame") { return "x86_64-unknown-linux-gnu" }
     ""
 }
 
@@ -115,7 +115,7 @@ pub fn ir_judge_triple(ir: str) -> str {
 /// what it said, so a failing test prints the judge's own diagnostics. `what` also names the file
 /// the module is written to.
 pub fn ir_judge_run(cc: str, what: str, ir: str) -> Option<std.sys.Output> needs { std.os.Libc } fails { std.os.Errno, std.sys.IoError } {
-    let dir = std.os.temp_dir("/tmp", "blood-ir-judge")?
+    let dir = std.os.temp_dir("/tmp", "bdc-ir-judge")?
     shard_test_write("$dir/$what.ll", ir)?
     let cmd = std.sys.command(cc)
     let triple = ir_judge_triple(ir)
@@ -148,7 +148,7 @@ pub fn wrap_module_ir(
 ) -> str fails { BodyGap } {
     let full: str = "target triple = \"x86_64-unknown-linux-gnu\"\n"
     push_unit_typedefs(mut full, m, mut memo, roots, [], [])?
-    full.push("$DECL_MEMCPY\n$DECL_UMUL_OVF_I64\n$DECL_UADD_OVF_I64\ndeclare void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\n")
+    full.push("$DECL_MEMCPY\n$DECL_UMUL_OVF_I64\n$DECL_UADD_OVF_I64\ndeclare void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\n")
     full.push("${memo_blame_symbol(m, memo, 0)?} = private constant [2 x i8] c\"f\\00\"\n")
     for i in 0..traps.sites.len() {
         let dup = false
@@ -319,9 +319,9 @@ test "clang-23 verifies the host runtime and shared TLS imports for ELF and Mach
             ir_judge(cc, "host_rt", host)?
             let shared = "target triple = \"$triple\"\n"
             let meta = emit_meta()
-            add_rt_syms(mut meta.tls, ["@__blood_arena_base", "@__blood_export_jmp"])
+            add_rt_syms(mut meta.tls, ["@__bloody_arena_base", "@__bloody_export_jmp"])
             push_tracked_rt_decls(mut shared, runtime_decls(RtMode.Shared), meta, PtrWidth.B64)?
-            shared.push("$DECL_TLS_ADDR\ndefine ptr @hot_probe(i64 %wm, ptr %jmp) {\nentry:\n  %cell = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_base)\n  %base = load ptr, ptr %cell, align 8\n  %jp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  store ptr %jmp, ptr %jp, align 8\n  call void @__blood_arena_restore(i64 %wm)\n  ret ptr %base\n}\n")
+            shared.push("$DECL_TLS_ADDR\ndefine ptr @hot_probe(i64 %wm, ptr %jmp) {\nentry:\n  %cell = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_arena_base)\n  %base = load ptr, ptr %cell, align 8\n  %jp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  store ptr %jmp, ptr %jp, align 8\n  call void @__bloody_arena_restore(i64 %wm)\n  ret ptr %base\n}\n")
             ir_judge(cc, "shared_rt", shared)?
         }
     }
@@ -564,8 +564,8 @@ test "clang-23 accepts a buffer lent by value to a Read parameter and dropped af
         let free_sym = rt_symbol_in(w.module, emit_memo(w.module), "std.rt.buf_free_sized")?
         assert after.contains("  %bdcp_0 = getelementptr inbounds { ptr, i64, i64 }, ptr %areg_1, i64 0, i32 2\n")
         assert after.contains("  call fastcc i8 ${free_sym}(i64 %bdpi_0, i64 %bdcap_0, i64 8) noinline\n  br label %bddn_0\nbddn_0:\n  ret i8 %r_0")
-        assert !after.contains("call void @__blood_drop_")
-        assert !before.contains("call void @__blood_retain_") && !before.contains("call void @__blood_drop_") && !before.contains("call fastcc i8 ${free_sym}(")
+        assert !after.contains("call void @__bloody_drop_")
+        assert !before.contains("call void @__bloody_retain_") && !before.contains("call void @__bloody_drop_") && !before.contains("call fastcc i8 ${free_sym}(")
         ir_judge(cc, "read_by_value_drop", ir)?
     }
 }
@@ -740,11 +740,11 @@ priv fn arena_slice_probe(owned: bool, located: bool) -> str needs { std.test.As
     let fe = plain_frame()
     fe.frame = ValueFrame { slots: [], regs: ["%r_0", "%r_1", "%r_2", "%r_3", "%r_4"], next: 0 }
     fe.blame_sym = "@.blame_probe"
-    let out: str = "source_filename = \"arena_slice\"\ntarget triple = \"x86_64-unknown-linux-gnu\"\n@__blood_arena_wm = external thread_local global i64, align 8\n@.blame_probe = private unnamed_addr constant [6 x i8] c\"probe\\00\", align 1\ndeclare ptr @llvm.threadlocal.address.p0(ptr)\ndeclare { i64, i1 } @llvm.umul.with.overflow.i64(i64, i64)\n"
+    let out: str = "source_filename = \"arena_slice\"\ntarget triple = \"x86_64-unknown-linux-gnu\"\n@__bloody_arena_wm = external thread_local global i64, align 8\n@.blame_probe = private unnamed_addr constant [6 x i8] c\"probe\\00\", align 1\ndeclare ptr @llvm.threadlocal.address.p0(ptr)\ndeclare { i64, i1 } @llvm.umul.with.overflow.i64(i64, i64)\n"
     out.push("declare fastcc i64 ${rt_symbol_in(m, memo, "std.rt.arena_alloc")?}(i64, i64, i64, i1, i64)\n")
     if owned {
         let tag = memo_glue_tag(m, memo, 0, elem)?
-        out.push("declare void @__blood_arena_link_drop(ptr, i64, ptr, i64, ptr)\ndeclare void @__blood_retain_$tag(ptr)\ndeclare void @__blood_drop_slice_$tag()\n")
+        out.push("declare void @__bloody_arena_link_drop(ptr, i64, ptr, i64, ptr)\ndeclare void @__bloody_retain_$tag(ptr)\ndeclare void @__bloody_drop_slice_$tag()\n")
     }
     let sp: u64 = if located {
         let s = profile_subprogram(mut md, "compiler/llvm/probe.bd", "probe", 1u32)
@@ -776,7 +776,7 @@ test "clang-23 accepts an owned ArenaAllocSlice: aw_done closes the fill loop an
         assert cc != ""
         let ir = arena_slice_probe(true, false)?
         assert ir.contains("\naw_done_1:\n  %aw_has_1 = icmp ugt i64 %r_2, 0\n")
-        assert ir.contains("aw_reg_1:\n  call void @__blood_arena_link_drop(ptr %aw_nd_1, i64 %aw0_1, ptr %aw_ptr_2, i64 %r_2, ptr nonnull @__blood_drop_slice_0)")
+        assert ir.contains("aw_reg_1:\n  call void @__bloody_arena_link_drop(ptr %aw_nd_1, i64 %aw0_1, ptr %aw_ptr_2, i64 %r_2, ptr nonnull @__bloody_drop_slice_0)")
         assert ir.contains("aw_fin_1:\n  %aws0_1 = insertvalue { ptr, i64 } poison, ptr %aw_ptr_2, 0\n")
         ir_judge(cc, "arena_owned_slice", ir)?
     }
@@ -788,7 +788,7 @@ test "clang-23 accepts a non-owned ArenaAllocSlice: no drop node, and aw_done st
         assert cc != ""
         let ir = arena_slice_probe(false, false)?
         assert ir.contains("\naw_done_1:\n  %aws0_1 = insertvalue { ptr, i64 } poison, ptr %aw_ptr_2, 0\n")
-        assert !ir.contains("aw_has_") && !ir.contains("__blood_arena_link_drop")
+        assert !ir.contains("aw_has_") && !ir.contains("__bloody_arena_link_drop")
         ir_judge(cc, "arena_plain_slice", ir)?
     }
 }
@@ -1000,7 +1000,7 @@ test "DX1 native assert prints scalar and string operands under clang 23" {
         assert cc != ""
         let rt = test_rt_input()
         rt.target = ir_judge_host_target()
-        let dir = std.os.temp_dir("/tmp", "blood-native-assert")?
+        let dir = std.os.temp_dir("/tmp", "bdc-native-assert")?
         defer { std.os.remove_all(dir) ?? () }
         for mode in 0..2 {
             let m = empty_module()
@@ -1271,7 +1271,7 @@ test "LLVM push_check_row and push_check_site_exit emit file:line when located a
     assert row_ir.contains("ptr nonnull @.chk_loc_fmt, ptr nonnull @fn_helper, ptr nonnull @.loc_")
     assert !row_ir.contains("@.chk_miss_fmt")
     assert row_defs.contains("@.chk_loc_fmt = private unnamed_addr constant")
-    assert row_defs.contains("c\"blood failure: assert failed in %s (%s)\\0A\\00\"")
+    assert row_defs.contains("c\"bloody failure: assert failed in %s (%s)\\0A\\00\"")
     assert row_defs.contains("c\"helper.bd:27\\00\"")
 
     // Located via UnitSource.line fallback when origin is None (and repo-relative path preserved).
@@ -1315,7 +1315,7 @@ test "clang-23 native assert prints file:line for Full and Miss and keeps (site 
         assert cc != ""
         let rt = test_rt_input()
         rt.target = ir_judge_host_target()
-        let dir = std.os.temp_dir("/tmp", "blood-assert-loc")?
+        let dir = std.os.temp_dir("/tmp", "bdc-assert-loc")?
         defer { std.os.remove_all(dir) ?? () }
         // mode 0: Full located, mode 1: Miss located (helper), mode 2: Full stripped, mode 3: Miss empty file.
         for mode in 0..4 {
@@ -1366,13 +1366,13 @@ test "clang-23 native assert prints file:line for Full and Miss and keeps (site 
                 let failed = provide { std.sys.SystemProcess } { std.sys.Process.run_status(std.sys.command("$dir/bin_$mode"))? }
                 assert failed.status is std.sys.Exit.Code { code: 1 }
                 let want = if mode == 0 {
-                    "blood failure: assert failed in assert-probe (src/check_full.bd:14)\n0 != 1\n"
+                    "bloody failure: assert failed in assert-probe (src/check_full.bd:14)\n0 != 1\n"
                 } else if mode == 1 {
-                    "blood failure: assert failed in check_ok (src/check_ok.bd:6)\n"
+                    "bloody failure: assert failed in check_ok (src/check_ok.bd:6)\n"
                 } else if mode == 2 {
-                    "blood failure: assert failed in assert-probe (site 42)\n0 != 1\n"
+                    "bloody failure: assert failed in assert-probe (site 42)\n0 != 1\n"
                 } else {
-                    "blood failure: assert failed in assert-probe (site 42)\n"
+                    "bloody failure: assert failed in assert-probe (site 42)\n"
                 }
                 assert failed.stderr == want
             }
@@ -1380,19 +1380,19 @@ test "clang-23 native assert prints file:line for Full and Miss and keeps (site 
     }
 }
 
-test "dev_program_rt_ir @__blood_dev_check keeps 8-arg ABI and formats file:line or (site N)" {
+test "dev_program_rt_ir @__bloody_dev_check keeps 8-arg ABI and formats file:line or (site N)" {
     let rt_x64 = test_rt_input()
     rt_x64.target = "x86_64-unknown-linux-gnu"
     rt_x64.mode = RtMode.Resident
     let ir_x64 = dev_program_rt_ir(rt_x64)?
-    assert ir_x64.contains("define hidden void @__blood_dev_check(i64 %kind, ptr %owner, i64 %site, i64 %lhs, i64 %llen, i64 %rhs, i64 %rlen, ptr %op) cold noreturn")
+    assert ir_x64.contains("define hidden void @__bloody_dev_check(i64 %kind, ptr %owner, i64 %site, i64 %lhs, i64 %llen, i64 %rhs, i64 %rlen, ptr %op) cold noreturn")
     assert ir_x64.contains("@.chk_loc_fmt = private unnamed_addr constant")
 
     let rt_arm = test_rt_input()
     rt_arm.target = "aarch64-apple-darwin"
     rt_arm.mode = RtMode.Program
     let ir_arm = dev_program_rt_ir(rt_arm)?
-    assert ir_arm.contains("define hidden void @__blood_dev_check(i64 %kind, ptr %owner, i64 %site, i64 %lhs, i64 %llen, i64 %rhs, i64 %rlen, ptr %op) cold noreturn")
+    assert ir_arm.contains("define hidden void @__bloody_dev_check(i64 %kind, ptr %owner, i64 %site, i64 %lhs, i64 %llen, i64 %rhs, i64 %rlen, ptr %op) cold noreturn")
     assert ir_arm.contains("@.chk_loc_fmt = private unnamed_addr constant")
 
     if !std.os.linux() { return }
@@ -1406,19 +1406,19 @@ test "dev_program_rt_ir @__blood_dev_check keeps 8-arg ABI and formats file:line
         shard_test_write("$dir/rt.ll", ir_x64)?
         let k_uint_loc = CHECK_UINT | CHECK_LOCATED_BIT
         let k_miss_loc = CHECK_MISS | CHECK_LOCATED_BIT
-        let driver = "#include <stdint.h>\n#include <stdlib.h>\nextern void __blood_dev_check(uint64_t, const char *, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, const char *);\nint main(int argc, char **argv) {\n  int m = argc > 1 ? atoi(argv[1]) : 0;\n  if (m == 0) __blood_dev_check(${k_uint_loc}ULL, \"dev.fn\", (uintptr_t)\"src/helper.bd:19\", 0, 0, 1, 0, \" != \");\n  if (m == 1) __blood_dev_check(${k_miss_loc}ULL, \"dev.fn\", (uintptr_t)\"src/helper.bd:23\", 0, 0, 0, 0, 0);\n  if (m == 2) __blood_dev_check(${CHECK_UINT}ULL, \"dev.fn\", 42, 0, 0, 1, 0, \" != \");\n  if (m == 3) __blood_dev_check(${CHECK_MISS}ULL, \"dev.fn\", 7, 0, 0, 0, 0, 0);\n  if (m == 4) __blood_dev_check(${k_uint_loc}ULL, \"dev.fn\", 0, 0, 0, 1, 0, \" != \");\n  __blood_dev_check(${CHECK_PROP}ULL, \"dev.fn\", 3, 0, 0, 0, 0, 0);\n  return 0;\n}\n"
+        let driver = "#include <stdint.h>\n#include <stdlib.h>\nextern void __bloody_dev_check(uint64_t, const char *, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, const char *);\nint main(int argc, char **argv) {\n  int m = argc > 1 ? atoi(argv[1]) : 0;\n  if (m == 0) __bloody_dev_check(${k_uint_loc}ULL, \"dev.fn\", (uintptr_t)\"src/helper.bd:19\", 0, 0, 1, 0, \" != \");\n  if (m == 1) __bloody_dev_check(${k_miss_loc}ULL, \"dev.fn\", (uintptr_t)\"src/helper.bd:23\", 0, 0, 0, 0, 0);\n  if (m == 2) __bloody_dev_check(${CHECK_UINT}ULL, \"dev.fn\", 42, 0, 0, 1, 0, \" != \");\n  if (m == 3) __bloody_dev_check(${CHECK_MISS}ULL, \"dev.fn\", 7, 0, 0, 0, 0, 0);\n  if (m == 4) __bloody_dev_check(${k_uint_loc}ULL, \"dev.fn\", 0, 0, 0, 1, 0, \" != \");\n  __bloody_dev_check(${CHECK_PROP}ULL, \"dev.fn\", 3, 0, 0, 0, 0, 0);\n  return 0;\n}\n"
         shard_test_write("$dir/main.c", driver)?
         let cmd = std.sys.command(cc)
         for arg in ["-Wno-override-module", "-O0", "-x", "ir", "$dir/rt.ll", "-x", "c", "$dir/main.c", "-lm", "-o", "$dir/dev_check"] { std.sys.arg(mut cmd, arg) }
         let built = provide { std.sys.SystemProcess } { std.sys.Process.run_status(cmd)? }
         assert built.status is std.sys.Exit.Code { code: 0 }
         let expected: Vec<str> = [
-            "blood failure: assert failed in dev.fn (src/helper.bd:19)\n0 != 1\n",
-            "blood failure: assert failed in dev.fn (src/helper.bd:23)\n",
-            "blood failure: assert failed in dev.fn (site 42)\n0 != 1\n",
-            "blood failure: assert failed in dev.fn (site 7)\n",
-            "blood failure: assert failed in dev.fn (site 0)\n0 != 1\n",
-            "blood failure: dispatched case 3 failed\n",
+            "bloody failure: assert failed in dev.fn (src/helper.bd:19)\n0 != 1\n",
+            "bloody failure: assert failed in dev.fn (src/helper.bd:23)\n",
+            "bloody failure: assert failed in dev.fn (site 42)\n0 != 1\n",
+            "bloody failure: assert failed in dev.fn (site 7)\n",
+            "bloody failure: assert failed in dev.fn (site 0)\n0 != 1\n",
+            "bloody failure: dispatched case 3 failed\n",
         ]
         for i in 0..expected.len() {
             let run = std.sys.command("$dir/dev_check")

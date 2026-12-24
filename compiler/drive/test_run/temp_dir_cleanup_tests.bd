@@ -3,13 +3,13 @@
 /// across both default and `--engine native` runs, while preserving immediate cleanup on
 /// return/`fail`, nested directories, non-following symlink safety, and VM-runnable purity under
 /// `Fs.Empty`.
-namespace blood.drive;
+namespace bloody.drive;
 
-priv fn tdc_list_blood_tmps(dir: str) -> Vec<str> needs { std.sys.Fs } {
+priv fn tdc_list_bloody_tmps(dir: str) -> Vec<str> needs { std.sys.Fs } {
     let out: Vec<str> = []
     let entries = try { std.sys.Fs.list(dir)? } catch { std.sys.IoError { .. } => [] }
     for e in entries {
-        if e.name.contains(".blood-tmp-") { out.push(e.name.clone()) }
+        if e.name.contains(".bdc-tmp-") { out.push(e.name.clone()) }
     }
     out
 }
@@ -45,7 +45,7 @@ test "issue 1223: failed assert, assert_eq, fail_msg, trap, nested dirs, and sym
         let quiet = lc_quiet()
         defer { lc_restore(quiet) }
 
-        let dir_raw = blood.drive_core.scratch_work_dir("k2-1223-cleanup")?
+        let dir_raw = bloody.drive_core.scratch_work_dir("k2-1223-cleanup")?
         defer { std.os.remove_all(dir_raw) ?? () }
         let dir = std.sys.Fs.resolve(dir_raw)?
         let root = "$dir/ws"
@@ -61,7 +61,7 @@ test "issue 1223: failed assert, assert_eq, fail_msg, trap, nested dirs, and sym
         std.sys.write_text(victim_a_file, "untouched-a")?
         std.sys.write_text(victim_b_file, "untouched-b")?
 
-        let base = blood.Hash { a: 12, b: 23, c: 12, d: 23 }
+        let base = bloody.Hash { a: 12, b: 23, c: 12, d: 23 }
         let (std_lib, id) = match tgt_std_store(repo, base) {
             Option.Some((lib, run_id)) => {
                 b2b_put(root, "workspace.bd", "Workspace { members: [\"repro\"] }\n")
@@ -71,7 +71,7 @@ test "issue 1223: failed assert, assert_eq, fail_msg, trap, nested dirs, and sym
                 br_copy_std_tree("${repo}std", "$root/std")?
                 b2b_put(root, "std/package.bd", "Package { name: \"std\", trust: .Std, batches: [Batch { name: \"std\", include: [\"std/\"] }] }\n")
                 b2b_put(root, "workspace.bd", "Workspace { members: [\"std\", \"repro\"] }\n")
-                (QueryStd {}, blood.emit.BinaryIdentity.from_hash(base, "")?)
+                (QueryStd {}, bloody.emit.BinaryIdentity.from_hash(base, "")?)
             }
         }
         b2b_put(root, "repro/package.bd", "Package { name: \"repro\", test_caps: [.Fs, .Env, .Process] }\n")
@@ -193,15 +193,15 @@ test "issue 1223: failed assert, assert_eq, fail_msg, trap, nested dirs, and sym
 
         let saved_tmp = bp_save_env(["TMPDIR"])
         defer { bp_restore_env(saved_tmp) }
-        blood.drive_core.host_setenv("TMPDIR", run_tmp)
-        blood.dev_x64.enable_test_host_override()
+        bloody.drive_core.host_setenv("TMPDIR", run_tmp)
+        bloody.dev_x64.enable_test_host_override()
 
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let db = "$dir/db"
 
         // 1. Default (Auto) engine: runs all host tests + pure test.
         let req_auto = TestRequest { targets: ["repro/main_tests.bd"], engine: .Auto }
-        let prof_auto = blood.drive_core.RunProfile.off()
+        let prof_auto = bloody.drive_core.RunProfile.off()
         let inv_auto = CliInvocation { db: db.clone(), branch: "main", format: .Compact, cmd: .Test { req: req_auto.clone() } }
         let lib_auto = std_lib.clone()
         let r_auto = k2_test_checkout(mut disk, inv_auto, req_auto, root, root, mut lib_auto, id.clone(), mut prof_auto)?
@@ -211,14 +211,14 @@ test "issue 1223: failed assert, assert_eq, fail_msg, trap, nested dirs, and sym
         for p in recorded_auto {
             assert !std.sys.Fs.exists(p)?
         }
-        assert tdc_list_blood_tmps(run_tmp).len() == 0u64
+        assert tdc_list_bloody_tmps(run_tmp).len() == 0u64
         assert std.sys.Fs.read_text(victim_a_file)? == "untouched-a"
         assert std.sys.Fs.read_text(victim_b_file)? == "untouched-b"
 
         // 2. Explicit --engine native: reset marker and verify zero leaks & untouched victims again.
         std.sys.Fs.remove(record_file) ?? ()
         let req_nat = TestRequest { targets: ["repro/main_tests.bd"], engine: .Native }
-        let prof_nat = blood.drive_core.RunProfile.off()
+        let prof_nat = bloody.drive_core.RunProfile.off()
         let inv_nat = CliInvocation { db: db.clone(), branch: "main", format: .Compact, cmd: .Test { req: req_nat.clone() } }
         let lib_nat = std_lib.clone()
         let r_nat = k2_test_checkout(mut disk, inv_nat, req_nat, root, root, mut lib_nat, id.clone(), mut prof_nat)?
@@ -228,24 +228,24 @@ test "issue 1223: failed assert, assert_eq, fail_msg, trap, nested dirs, and sym
         for p in recorded_nat {
             assert !std.sys.Fs.exists(p)?
         }
-        assert tdc_list_blood_tmps(run_tmp).len() == 0u64
+        assert tdc_list_bloody_tmps(run_tmp).len() == 0u64
         assert std.sys.Fs.read_text(victim_a_file)? == "untouched-a"
         assert std.sys.Fs.read_text(victim_b_file)? == "untouched-b"
 
         // 3. Explicit --engine vm on the pure Fs.Empty test: runs in VM and leaves zero temp dirs.
         {
-            let saved_rt = bp_save_env(["BLOOD_RT_SCRUB", "BLOOD_RT_NOCACHE", "BLOOD_RT_GUARD", "BLOOD_RT_GUARD_UNDERFLOW"])
+            let saved_rt = bp_save_env(["BDC_RT_SCRUB", "BDC_RT_NOCACHE", "BDC_RT_GUARD", "BDC_RT_GUARD_UNDERFLOW"])
             defer { bp_restore_env(saved_rt) }
-            for k in ["BLOOD_RT_SCRUB", "BLOOD_RT_NOCACHE", "BLOOD_RT_GUARD", "BLOOD_RT_GUARD_UNDERFLOW"] { bp_unsetenv(k) }
+            for k in ["BDC_RT_SCRUB", "BDC_RT_NOCACHE", "BDC_RT_GUARD", "BDC_RT_GUARD_UNDERFLOW"] { bp_unsetenv(k) }
             let req_vm = TestRequest { targets: ["repro/main_tests.bd"], filter: ["pure vm with_temp_dir_in under Fs.Empty"], engine: .Vm }
-            let prof_vm = blood.drive_core.RunProfile.off()
+            let prof_vm = bloody.drive_core.RunProfile.off()
             let inv_vm = CliInvocation { db: db.clone(), branch: "main", format: .Compact, cmd: .Test { req: req_vm.clone() } }
             let lib_vm = std_lib.clone()
             let r_vm = k2_test_checkout(mut disk, inv_vm, req_vm, root, root, mut lib_vm, id.clone(), mut prof_vm)?
             assert !r_vm.ok && r_vm.picked == 1 && r_vm.passed == 0 && r_vm.failed == 1 && r_vm.refused == 0
             let .Some(vm_choice) = tdc_find_choice(r_vm, "pure vm with_temp_dir_in under Fs.Empty") else { assert false; return }
-            assert vm_choice.observation is Option.Some { value: blood.runner.TestObservation { engine: blood.runner.TestEngine.Vm, .. } }
-            assert tdc_list_blood_tmps(run_tmp).len() == 0u64
+            assert vm_choice.observation is Option.Some { value: bloody.runner.TestObservation { engine: bloody.runner.TestEngine.Vm, .. } }
+            assert tdc_list_bloody_tmps(run_tmp).len() == 0u64
         }
     }
 }

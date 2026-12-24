@@ -1,17 +1,17 @@
 name: ci
 
-# The public CI for anomalyco/blood. Every non-draft pull request runs `check` (the repository hygiene gate,
+# The public CI for awfixer/bloody. Every non-draft pull request runs `check` (the repository hygiene gate,
 # well under a minute, including the public installer and shell-tool self-tests). A PR that touches
 # compiler inputs runs `stage1-build` (the pinned seed loads the bootstrap closure listed in
-# `tools/bootstrap-members.txt`, builds this PR's compiler and uploads `blood-stage1`), followed in
+# `tools/bootstrap-members.txt`, builds this PR's compiler and uploads `bdc-stage1`), followed in
 # parallel by `compiler-build` (downstream validation), `compiler-tests` (PR compiler and std tests
-# on `blood-stage1`), `apps-check` (full-workspace check plus `apps/bdev/ab` for compiler or
+# on `bdc-stage1`), `apps-check` (full-workspace check plus `apps/bdev/ab` for compiler or
 # workspace-package inputs), `ui-preview` (wasm32 build and replay when `pkg/ui/` or
 # `tools/ui-preview/` changes), `everyday-bench` (everyday benchmark apps), and Linux
-# `k2-stage2` (reusing `blood-stage1`), alongside `k2-stage2-macos` (macOS arm64, which along
+# `k2-stage2` (reusing `bdc-stage1`), alongside `k2-stage2-macos` (macOS arm64, which along
 # with `windows.yml` still exercises the `--dev` seed bootstrap) and `install-test-macos` when
 # the installer changes. A PR that touches what compiler/drive/skill_drift_tests.bd reads runs
-# `skill-drift` on `blood-stage1`. `ci-merge-gate` is the single required status check for
+# `skill-drift` on `bdc-stage1`. `ci-merge-gate` is the single required status check for
 # branch protection.
 # A push to dev and the daily schedule run the two self-builds and `warm-apt-cache` (on a 4 vCPU /
 # 16 GB `blacksmith-4vcpu-ubuntu-2404` runner); workflow_dispatch runs every job except the PR-only
@@ -21,15 +21,15 @@ name: ci
 # .github/release/seed.sh: unauthenticated curl first, checked against its SHA-256 pin.
 #
 # `stage1-build`, `apps-check`, and `ui-preview` run on 16 vCPU / 64 GB runners; the remaining
-# Linux Blood jobs run on 8 vCPU / 32 GB runners (the build peaks near 10 GB and focused tests
+# Linux Bloody jobs run on 8 vCPU / 32 GB runners (the build peaks near 10 GB and focused tests
 # near 12.4 GB). Same-repo PRs perform exact-key restore-only lookups (no `restore-keys` and no
 # cache writes on PRs); fork PRs and `workflow_dispatch` restore nothing and build cold. Trusted
-# `push`/`schedule` runs on `dev` of `anomalyco/blood` build Stage-1 cold and publish both
-# `blood-ci-stage1-linux-x86_64-v1-*` and `blood-apt-llvm23-ubuntu2404-v1` on cache miss. The
+# `push`/`schedule` runs on `dev` of `awfixer/bloody` build Stage-1 cold and publish both
+# `bdc-ci-stage1-linux-x86_64-v1-*` and `bdc-apt-llvm23-ubuntu2404-v1` on cache miss. The
 # token is read-only: no job holds secrets. Fork pull requests still run untrusted code on these
 # runners, so the repository requires maintainer approval before a fork PR's workflows run.
 #
-# Every job is gated to anomalyco/blood (or a manual dispatch), so forks and mirrors, which have
+# Every job is gated to awfixer/bloody (or a manual dispatch), so forks and mirrors, which have
 # no access to these runners, do not queue it.
 
 on:
@@ -50,7 +50,7 @@ concurrency:
 
 jobs:
   check:
-    if: (github.repository == 'anomalyco/blood' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)) || github.event_name == 'workflow_dispatch'
+    if: (github.repository == 'awfixer/bloody' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -78,7 +78,7 @@ jobs:
   # the heavy jobs start in seconds and in parallel with `check` without burning the GITHUB_TOKEN
   # rate limit. A manual dispatch runs every job.
   scope:
-    if: (github.repository == 'anomalyco/blood' && github.event_name == 'pull_request' && !github.event.pull_request.draft) || github.event_name == 'workflow_dispatch'
+    if: (github.repository == 'awfixer/bloody' && github.event_name == 'pull_request' && !github.event.pull_request.draft) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -222,14 +222,14 @@ jobs:
             echo "install_test=$OUT_INSTALL"
           } >> "$GITHUB_OUTPUT"
 
-  # Fills the immutable LLVM 23 apt cache (`blood-apt-llvm23-ubuntu2404-v1`) that same-repo PR
+  # Fills the immutable LLVM 23 apt cache (`bdc-apt-llvm23-ubuntu2404-v1`) that same-repo PR
   # jobs read through install-clang-23, only while the cache does not yet exist (bump the key to
   # refresh). Because the key is immutable, it runs on trusted `push`/`schedule` runs on `main`
-  # of `anomalyco/blood`, with its own concurrency group and a `lookup-only` probe so it is a no-op
+  # of `awfixer/bloody`, with its own concurrency group and a `lookup-only` probe so it is a no-op
   # once populated. It is the key's only writer; a failed download fails the job.
   warm-apt-cache:
     name: warm-apt-cache (LLVM 23 .debs, main)
-    if: github.repository == 'anomalyco/blood' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule')
+    if: github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule')
     concurrency:
       group: warm-apt-cache-${{ github.ref }}
       cancel-in-progress: false
@@ -241,14 +241,14 @@ jobs:
         continue-on-error: true
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.cache/blood-apt
-          key: blood-apt-llvm23-ubuntu2404-v1
+          path: ~/.cache/bdc-apt
+          key: bdc-apt-llvm23-ubuntu2404-v1
           lookup-only: true
       - name: Download clang-23, lld-23, libclang-rt-23-dev, rsync, and time
         if: steps.probe-apt.outcome == 'success' && steps.probe-apt.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          tc="$HOME/.cache/blood-apt"
+          tc="$HOME/.cache/bdc-apt"
           curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key |
             sudo gpg --dearmor --yes -o /usr/share/keyrings/apt-llvm.gpg
           echo "deb [signed-by=/usr/share/keyrings/apt-llvm.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" |
@@ -266,8 +266,8 @@ jobs:
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.cache/blood-apt
-          key: blood-apt-llvm23-ubuntu2404-v1
+          path: ~/.cache/bdc-apt
+          key: bdc-apt-llvm23-ubuntu2404-v1
 
   # Lightweight macOS arm64 check of the public installer when the installer scripts change.
   install-test-macos:
@@ -283,10 +283,10 @@ jobs:
       - name: Installer self-test (macOS)
         run: sh tools/install/install_sh_test.sh
 
-  # The PR's compiler, built by the seed and uploaded immediately as `blood-stage1` so
+  # The PR's compiler, built by the seed and uploaded immediately as `bdc-stage1` so
   # `compiler-build`, `compiler-tests`, `skill-drift`, and Linux `k2-stage2` run in parallel.
   stage1-build:
-    name: stage1-build (optimized PR blood binary, Linux)
+    name: stage1-build (optimized PR bloody binary, Linux)
     needs: scope
     if: needs.scope.outputs.compiler == 'true' || needs.scope.outputs.workspace_pkg == 'true' || needs.scope.outputs.pr_tests == 'true' || needs.scope.outputs.ui_preview == 'true' || needs.scope.outputs.everyday_bench == 'true'
     runs-on: blacksmith-16vcpu-ubuntu-2404
@@ -304,7 +304,7 @@ jobs:
         run: |
           nproc
           free -h
-      # Stage before computing the cache key and before any seed build, so `.blood/store-main` is
+      # Stage before computing the cache key and before any seed build, so `.bdc/store-main` is
       # absent from the hashed workspace and the staged tree is reused by the seed build.
       - name: Stage bootstrap workspace
         id: stage-bootstrap-ws
@@ -344,7 +344,7 @@ jobs:
             fi
           done
           libllvm_path=""
-          for cand in "${BLOOD_LIBLLVM:-}" "${BLOOD_LLVM_DLL:-}" \
+          for cand in "${BDC_LIBLLVM:-}" "${BDC_LLVM_DLL:-}" \
             /usr/lib/x86_64-linux-gnu/libLLVM.so.23.1 /usr/lib/x86_64-linux-gnu/libLLVM-23.so /usr/lib/llvm-23/lib/libLLVM.so.23.1 \
             /usr/lib/x86_64-linux-gnu/libLLVM.so.22.1 /usr/lib/llvm-22/lib/libLLVM.so.22.1 \
             /usr/lib/x86_64-linux-gnu/libLLVM.so.21.1 /usr/lib/llvm-21/lib/libLLVM.so.21.1 \
@@ -356,7 +356,7 @@ jobs:
               break
             fi
           done
-          cc_prog="${BLOOD_CC:-}"
+          cc_prog="${BDC_CC:-}"
           if [ -z "$cc_prog" ]; then
             best_major=0
             IFS=: read -r -a path_dirs <<< "${PATH:-}"
@@ -431,7 +431,7 @@ jobs:
           key_file="$RUNNER_TEMP/stage1-key.sha256"
           rm -f -- "$key_file"
           {
-            printf 'schema=blood-ci-stage1-linux-x86_64-v1\0'
+            printf 'schema=bdc-ci-stage1-linux-x86_64-v1\0'
             printf 'seed_tag\0%s\0' "$seed_tag"
             printf 'seed_sha\0%s\0' "$seed_sha"
             printf 'uname\0%s\0%s\0' "$(uname -s)" "$(uname -m)"
@@ -448,23 +448,23 @@ jobs:
             printf 'cc\0%s\0%s\0%s\0%s\0' "$cc_prog" "$cc_resolved" "$cc_real" "$cc_ver"
             printf 'ld\0%s\0%s\0%s\0%s\0' "$ld_prog" "$ld_resolved" "$ld_real" "$ld_ver"
             printf 'env\0'
-            env -0 | LC_ALL=C sort -z | { grep_z_or_empty -zE '^(BLOOD_|CC=|CXX=|LD=|CFLAGS=|LDFLAGS=|CPPFLAGS=|CXXFLAGS=|LIBRARY_PATH=|LD_LIBRARY_PATH=|LD_RUN_PATH=|COMPILER_PATH=|GCC_EXEC_PREFIX=|CPATH=|C_INCLUDE_PATH=|CPLUS_INCLUDE_PATH=|TZ=)'; } | \
-              { grep_z_or_empty -zvE '^(BLOOD_SEED_DIR|BLOOD_DB|BLOOD_DAEMON[^=]*)='; } || exit 1
+            env -0 | LC_ALL=C sort -z | { grep_z_or_empty -zE '^(BDC_|CC=|CXX=|LD=|CFLAGS=|LDFLAGS=|CPPFLAGS=|CXXFLAGS=|LIBRARY_PATH=|LD_LIBRARY_PATH=|LD_RUN_PATH=|COMPILER_PATH=|GCC_EXEC_PREFIX=|CPATH=|C_INCLUDE_PATH=|CPLUS_INCLUDE_PATH=|TZ=)'; } | \
+              { grep_z_or_empty -zvE '^(BDC_SEED_DIR|BDC_DB|BDC_DAEMON[^=]*)='; } || exit 1
             printf 'SOURCE_DATE_EPOCH=0\0'
             printf 'meta\0'
             sha256sum -z -- "${meta_files[@]}" || exit 1
             printf 'tree\0'
             (
               cd -- "$ws" || exit 1
-              { find . -path './.blood' -prune -o -type d -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
+              { find . -path './.bdc' -prune -o -type d -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
                 printf 'D\0%s\0' "$f"
               done || exit 1
-              { find . -path './.blood' -prune -o -type l -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
+              { find . -path './.bdc' -prune -o -type l -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
                 target=$(readlink -- "$f") || exit 1
                 printf 'L\0%s\0%s\0' "$f" "$target"
               done || exit 1
-              { find . -path './.blood' -prune -o -type f ! -name '*.md' -print0 || exit 1; } | LC_ALL=C sort -z | xargs -0 -r sha256sum -z -- || exit 1
-              { find . -path './.blood' -prune -o -type f ! -name '*.md' -perm /111 -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
+              { find . -path './.bdc' -prune -o -type f ! -name '*.md' -print0 || exit 1; } | LC_ALL=C sort -z | xargs -0 -r sha256sum -z -- || exit 1
+              { find . -path './.bdc' -prune -o -type f ! -name '*.md' -perm /111 -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
                 printf 'X\0%s\0' "$f"
               done || exit 1
             ) || exit 1
@@ -472,7 +472,7 @@ jobs:
           key_sha=$(cat -- "$key_file") || { echo "::warning::stage1-key: failed to read key digest"; exit 1; }
           rm -f -- "$key_file"
           [[ "$key_sha" =~ ^[0-9a-f]{64}$ ]] || { echo "::warning::stage1-key: invalid stage-1 cache hash: $key_sha"; exit 1; }
-          key="blood-ci-stage1-linux-x86_64-v1-${seed_tag}-${key_sha}"
+          key="bdc-ci-stage1-linux-x86_64-v1-${seed_tag}-${key_sha}"
           [[ "$key" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::warning::stage1-key: invalid stage-1 cache key: $key"; exit 1; }
           echo "key=$key" >> "$GITHUB_OUTPUT"
           echo "Stage-1 cache key: $key"
@@ -493,7 +493,7 @@ jobs:
         run: |
           set -uo pipefail
           cache_dir="$RUNNER_TEMP/stage1-cache"
-          dest="$RUNNER_TEMP/blood-pr"
+          dest="$RUNNER_TEMP/bdc-pr"
           tmp_bin=""
           cleanup() {
             [ -n "$tmp_bin" ] && rm -f -- "$tmp_bin"
@@ -503,19 +503,19 @@ jobs:
           hit=false
           if [ -n "${STAGE1_KEY:-}" ] && \
              [ -d "$cache_dir" ] && [ ! -L "$cache_dir" ] && \
-             [ -f "$cache_dir/blood-pr" ] && [ ! -L "$cache_dir/blood-pr" ] && \
+             [ -f "$cache_dir/bdc-pr" ] && [ ! -L "$cache_dir/bdc-pr" ] && \
              [ -f "$cache_dir/cache.key" ] && [ ! -L "$cache_dir/cache.key" ] && \
-             [ -f "$cache_dir/blood.sha256" ] && [ ! -L "$cache_dir/blood.sha256" ] && \
+             [ -f "$cache_dir/bloody.sha256" ] && [ ! -L "$cache_dir/bloody.sha256" ] && \
              [ "$(wc -c < "$cache_dir/cache.key")" -le 512 ] && \
-             [ "$(wc -c < "$cache_dir/blood.sha256")" -le 512 ]; then
+             [ "$(wc -c < "$cache_dir/bloody.sha256")" -le 512 ]; then
             got_key=$(head -c 512 "$cache_dir/cache.key")
             got_key="${got_key%$'\n'}"
-            want_sha=$(head -c 512 "$cache_dir/blood.sha256")
+            want_sha=$(head -c 512 "$cache_dir/bloody.sha256")
             want_sha="${want_sha%$'\n'}"
             if [ "$got_key" = "$STAGE1_KEY" ] && [[ "$want_sha" =~ ^[0-9a-f]{64}$ ]]; then
               rm -f -- "$dest"
               tmp_bin="$dest.tmp.$$"
-              if cp -- "$cache_dir/blood-pr" "$tmp_bin" && \
+              if cp -- "$cache_dir/bdc-pr" "$tmp_bin" && \
                  got_sha=$(sha256sum "$tmp_bin" | awk '{print $1}') && \
                  [ "$got_sha" = "$want_sha" ] && \
                  chmod 0755 "$tmp_bin" && \
@@ -553,18 +553,18 @@ jobs:
             sh tools/stage-bootstrap-ws.sh "$RUNNER_TEMP/bootstrap-ws"
           fi
           rm -rf -- "$RUNNER_TEMP/stage1-db"
-          (cd "$RUNNER_TEMP/bootstrap-ws" && SOURCE_DATE_EPOCH=0 "$RUNNER_TEMP/seed/blood" build --db "$RUNNER_TEMP/stage1-db" blood.drive.main -o "$RUNNER_TEMP/blood-pr")
+          (cd "$RUNNER_TEMP/bootstrap-ws" && SOURCE_DATE_EPOCH=0 "$RUNNER_TEMP/seed/bloody" build --db "$RUNNER_TEMP/stage1-db" bloody.drive.main -o "$RUNNER_TEMP/bdc-pr")
       - name: Upload Stage-1 compiler artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: blood-stage1
-          path: ${{ runner.temp }}/blood-pr
+          name: bdc-stage1
+          path: ${{ runner.temp }}/bdc-pr
           if-no-files-found: error
           retention-days: 1
 
-  # Downstream validation of the Stage-1 binary ($RUNNER_TEMP/blood-pr) against a fresh store.
+  # Downstream validation of the Stage-1 binary ($RUNNER_TEMP/bdc-pr) against a fresh store.
   compiler-build:
-    name: compiler-build (PR blood binary, Linux)
+    name: compiler-build (PR bloody binary, Linux)
     needs: [scope, stage1-build]
     if: needs.scope.outputs.compiler == 'true'
     runs-on: blacksmith-8vcpu-ubuntu-2404
@@ -580,10 +580,10 @@ jobs:
       - name: Download Stage-1 compiler (from stage1-build)
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-stage1
+          name: bdc-stage1
           path: ${{ runner.temp }}
       - name: Make Stage-1 executable
-        run: chmod +x "$RUNNER_TEMP/blood-pr"
+        run: chmod +x "$RUNNER_TEMP/bdc-pr"
       # Native comptime and the LLVM 23 IR judge / x64 differential lane both need clang-23 before load.
       - name: Install clang-23 (native comptime)
         uses: ./.github/actions/install-clang-23
@@ -591,24 +591,24 @@ jobs:
           use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
       - name: New binary loads the PR's sources into a fresh store
         env:
-          BLOOD_DB: ${{ runner.temp }}/pr-store
+          BDC_DB: ${{ runner.temp }}/pr-store
         run: |
           mkdir -p apps
-          "$RUNNER_TEMP/blood-pr" --version
-          "$RUNNER_TEMP/blood-pr" load .
+          "$RUNNER_TEMP/bdc-pr" --version
+          "$RUNNER_TEMP/bdc-pr" load .
           # Save an isolated copy before check/test can add any generated images. Preserve
           # nanosecond memo stamps; the oracle checks the same tree with the same binary.
-          cp -a --reflink=auto "$BLOOD_DB" "$RUNNER_TEMP/x64-oracle"
+          cp -a --reflink=auto "$BDC_DB" "$RUNNER_TEMP/x64-oracle"
       - name: New binary checks compiler/ (a check, not the Stage-2 build; k2-stage2 owns that)
         env:
-          BLOOD_DB: ${{ runner.temp }}/pr-store
+          BDC_DB: ${{ runner.temp }}/pr-store
         run: |
-          "$RUNNER_TEMP/blood-pr" --frozen check compiler/
+          "$RUNNER_TEMP/bdc-pr" --frozen check compiler/
       - name: New binary runs std/core_tests.bd
         env:
-          BLOOD_DB: ${{ runner.temp }}/pr-store
+          BDC_DB: ${{ runner.temp }}/pr-store
         run: |
-          "$RUNNER_TEMP/blood-pr" --frozen test std/core_tests.bd
+          "$RUNNER_TEMP/bdc-pr" --frozen test std/core_tests.bd
       # A real package outside the checkout, the way a user meets this compiler: pkg/toml copied to a
       # temporary directory, a fresh store, and the six verbs of the edit loop (check, show --sig,
       # map --sig, lint, cold and warm test, a VM smoke). The warm loop must answer from the
@@ -617,19 +617,19 @@ jobs:
       # The app has no std/ of its own, so it mounts a sysroot this PR's binary seals first.
       - name: New binary seals a std-store and passes the pkg/toml real-package gate
         env:
-          BLOOD_DB: ${{ runner.temp }}/pr-store
+          BDC_DB: ${{ runner.temp }}/pr-store
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/blood-pr" build --std-store "$RUNNER_TEMP/pr-std-store"
+          "$RUNNER_TEMP/bdc-pr" build --std-store "$RUNNER_TEMP/pr-std-store"
           test -s "$RUNNER_TEMP/pr-std-store/sysroot.k2"
           [ -x /usr/bin/time ] || { sudo apt-get update -qq && sudo apt-get install -yqq --no-install-recommends time; }
-          env BLOOD_STD_STORE="$RUNNER_TEMP/pr-std-store" sh tools/smoke-real-pkg.sh "$RUNNER_TEMP/blood-pr" pkg/toml
-      - name: New binary seals a std-store with BLOOD_COMPTIME_DIFF=1
+          env BDC_STD_STORE="$RUNNER_TEMP/pr-std-store" sh tools/smoke-real-pkg.sh "$RUNNER_TEMP/bdc-pr" pkg/toml
+      - name: New binary seals a std-store with BDC_COMPTIME_DIFF=1
         run: |
           set -euo pipefail
           chmod -R u+w "$RUNNER_TEMP/pr-std-store-native" "$RUNNER_TEMP/pr-store-native" 2>/dev/null || true
           rm -rf "$RUNNER_TEMP/pr-std-store-native" "$RUNNER_TEMP/pr-store-native"
-          BLOOD_COMPTIME_DIFF=1 "$RUNNER_TEMP/blood-pr" --db "$RUNNER_TEMP/pr-store-native" build --std-store "$RUNNER_TEMP/pr-std-store-native"
+          BDC_COMPTIME_DIFF=1 "$RUNNER_TEMP/bdc-pr" --db "$RUNNER_TEMP/pr-store-native" build --std-store "$RUNNER_TEMP/pr-std-store-native"
           test -s "$RUNNER_TEMP/pr-std-store-native/sysroot.k2"
           chmod -R u+w "$RUNNER_TEMP/pr-std-store-native" "$RUNNER_TEMP/pr-store-native" 2>/dev/null || true
           rm -rf "$RUNNER_TEMP/pr-std-store-native" "$RUNNER_TEMP/pr-store-native"
@@ -638,9 +638,9 @@ jobs:
       # seed cannot run these; they need the freshly built one on the PATH-independent path below.
       - name: New binary runs the Linux x64 development stack
         env:
-          BLOOD_DB: ${{ runner.temp }}/pr-store
+          BDC_DB: ${{ runner.temp }}/pr-store
         run: |
-          "$RUNNER_TEMP/blood-pr" --frozen test \
+          "$RUNNER_TEMP/bdc-pr" --frozen test \
             compiler/dev_x64/ compiler/asm/ \
             compiler/emit/dev_x64_tests.bd compiler/emit/dev_routes_tests.bd \
             compiler/drive/test_plan_k2_cohort_x64_tests.bd
@@ -648,26 +648,26 @@ jobs:
       # and warm, compared row for row against a store loaded once at a fixed branch head.
       - name: New binary runs one x64 differential smoke
         env:
-          BLOOD_COMPILER: ${{ runner.temp }}/blood-pr
-          BLOOD_DB: ${{ runner.temp }}/x64-oracle
-          BLOOD_ORACLE_DIR: ${{ runner.temp }}/x64-oracle-run
+          BDC_COMPILER: ${{ runner.temp }}/bdc-pr
+          BDC_DB: ${{ runner.temp }}/x64-oracle
+          BDC_ORACLE_DIR: ${{ runner.temp }}/x64-oracle-run
         run: |
           tools/dev-x64-oracle.sh std/core_tests.bd
       - name: New binary enforces build --dev --no-fallback on Linux x64
         env:
-          BLOOD_COMPILER: ${{ runner.temp }}/blood-pr
-          BLOOD_STD_STORE: ${{ runner.temp }}/pr-std-store
+          BDC_COMPILER: ${{ runner.temp }}/bdc-pr
+          BDC_STD_STORE: ${{ runner.temp }}/pr-std-store
         run: |
           set -euo pipefail
-          N="$BLOOD_COMPILER"
+          N="$BDC_COMPILER"
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
           cd "$tmp" && "$N" new nf_smoke >/dev/null && printf 'Workspace { members: ["nf_smoke"] }\n' >workspace.bd
-          BLOOD_DEV_BACKEND=x64 BLOOD_DEV_STATS="$tmp/stats" "$N" --db "$tmp/db" build --dev --no-fallback nf_smoke.main -o "$tmp/bin"
+          BDC_DEV_BACKEND=x64 BDC_DEV_STATS="$tmp/stats" "$N" --db "$tmp/db" build --dev --no-fallback nf_smoke.main -o "$tmp/bin"
           "$tmp/bin"
           grep -q '^backend=x64 ' "$tmp/stats"
           rc=0
-          out=$(BLOOD_DEV_BACKEND=x64 "$N" --db "$tmp/db" build --dev --no-fallback --opt 2 nf_smoke.main -o "$tmp/bad" 2>&1) || rc=$?
+          out=$(BDC_DEV_BACKEND=x64 "$N" --db "$tmp/db" build --dev --no-fallback --opt 2 nf_smoke.main -o "$tmp/bad" 2>&1) || rc=$?
           if [ "$rc" -eq 0 ]; then
             printf '%s\n' "$out"
             echo "::error::--no-fallback did not refuse --opt 2"
@@ -687,11 +687,11 @@ jobs:
           test ! -e "$tmp/bad"
       - name: New binary compiles and runs a new test, and rejects a type error
         env:
-          BLOOD_DB: ${{ runner.temp }}/pr-store
+          BDC_DB: ${{ runner.temp }}/pr-store
         run: |
           # Actions runs bash -e: capture each exit status with || so the expected failure is inspected.
           set -uo pipefail
-          N="$RUNNER_TEMP/blood-pr"
+          N="$RUNNER_TEMP/bdc-pr"
           # Scratch files in the runner's checkout only. std/ is a member, so the store syncs them.
           printf '%s\n' 'namespace std.ci_smoke;' '' 'fn add(a: i64, b: i64) -> i64 { a + b }' '' \
             'test "ci smoke: the PR compiler builds and runs a new test" {' '    assert add(2, 3) == 5' '}' \
@@ -724,7 +724,7 @@ jobs:
     env:
       # Native drive e2e tests compile scratch workspaces in parallel on the 8-vCPU runner and hit
       # the 30 s default; 120 s also stays above the 60 s implicit sanitizer default.
-      BLOOD_TEST_TIMEOUT_MS: "120000"
+      BDC_TEST_TIMEOUT_MS: "120000"
     steps:
       # Keep default credentials so the pull_request base `git fetch` and `git sparse-checkout disable`
       # work when the repository is private.
@@ -737,11 +737,11 @@ jobs:
       - name: Download Stage-1 compiler (from stage1-build)
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-stage1
+          name: bdc-stage1
           path: ${{ runner.temp }}/stage1
       - name: Put Stage-1 compiler on PATH
         run: |
-          mv "$RUNNER_TEMP/stage1/blood-pr" "$RUNNER_TEMP/stage1/bdc"
+          mv "$RUNNER_TEMP/stage1/bdc-pr" "$RUNNER_TEMP/stage1/bdc"
           chmod +x "$RUNNER_TEMP/stage1/bdc"
           echo "$RUNNER_TEMP/stage1" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/stage1/bdc" --version
@@ -822,7 +822,7 @@ jobs:
           grep -E '^(std/crypto/|std/os/ktls|std/sys/.*tls_roots|pkg/tls/|pkg/http/tls/)' "$RUNNER_TEMP/pr-tests.txt" > "$RUNNER_TEMP/crypto-tests.txt" || true
           if [ -s "$RUNNER_TEMP/crypto-tests.txt" ]; then
             mapfile -t ctests < "$RUNNER_TEMP/crypto-tests.txt"
-            BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 bdc ${bdc_frozen[@]+"${bdc_frozen[@]}"} test --all-reaching "${ctests[@]}"
+            BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1 bdc ${bdc_frozen[@]+"${bdc_frozen[@]}"} test --all-reaching "${ctests[@]}"
           fi
 
   # Full-workspace semantic check (every `apps/*` package plus `apps/bdev/ab`) on the PR's
@@ -842,23 +842,23 @@ jobs:
       - name: Download Stage-1 compiler (from stage1-build)
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-stage1
+          name: bdc-stage1
           path: ${{ runner.temp }}/stage1-pkg
       - name: Make Stage-1 executable
-        run: chmod +x "$RUNNER_TEMP/stage1-pkg/blood-pr"
+        run: chmod +x "$RUNNER_TEMP/stage1-pkg/bdc-pr"
       - name: Install clang-23 (native comptime)
         uses: ./.github/actions/install-clang-23
         with:
           use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
       - name: Stage-1 checks workspace members
         env:
-          BLOOD_DB: ${{ runner.temp }}/apps-store
+          BDC_DB: ${{ runner.temp }}/apps-store
           SCOPE_COMPILER: ${{ needs.scope.outputs.compiler }}
         run: |
           set -euo pipefail
           LC_ALL=C; export LC_ALL
           test -f apps/bgrep/package.bd
-          "$RUNNER_TEMP/stage1-pkg/blood-pr" --version
+          "$RUNNER_TEMP/stage1-pkg/bdc-pr" --version
           # Parse every member declared in workspace.bd strictly, expand `/*` entries strictly
           # from tracked non-symlink `package.bd` blobs at HEAD, and check 100% of selected
           # members in a single invocation.
@@ -967,19 +967,19 @@ jobs:
           mapfile -t targets < "$targets_file"
           [ "${#targets[@]}" -eq "$total" ] || { echo "::error::apps-check target count mismatch: ${#targets[@]} != $total"; exit 2; }
           echo "apps-check: ${#targets[@]} workspace members"
-          "$RUNNER_TEMP/stage1-pkg/blood-pr" --self-profile-json check "${targets[@]}"
+          "$RUNNER_TEMP/stage1-pkg/bdc-pr" --self-profile-json check "${targets[@]}"
       - name: Stage-1 tests apps/bdev/ab
         env:
-          BLOOD_DB: ${{ runner.temp }}/apps-store
+          BDC_DB: ${{ runner.temp }}/apps-store
         run: |
           set -euo pipefail
           members_file="$RUNNER_TEMP/apps-check-members.txt"
           [ -f "$members_file" ] || { echo "::error::missing $members_file"; exit 2; }
           grep -qxF 'apps/bdev' "$members_file" || { echo "::error::apps/bdev missing from workspace members"; exit 2; }
-          "$RUNNER_TEMP/stage1-pkg/blood-pr" --self-profile-json test apps/bdev/ab/ab_tests.bd
+          "$RUNNER_TEMP/stage1-pkg/bdc-pr" --self-profile-json test apps/bdev/ab/ab_tests.bd
 
   # Builds the ui-preview Wasm module and runs its replay harness, the host C header test, the
-  # Windows DXIL manifest check, and the pkg/ui* headless Blood tests on the PR's Stage-1 compiler.
+  # Windows DXIL manifest check, and the pkg/ui* headless Bloody tests on the PR's Stage-1 compiler.
   ui-preview:
     name: ui-preview (wasm32 build + replay, Linux)
     needs: [scope, stage1-build]
@@ -998,12 +998,12 @@ jobs:
       - name: Download Stage-1 compiler (from stage1-build)
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-stage1
+          name: bdc-stage1
           path: ${{ runner.temp }}/stage1
       - name: Put Stage-1 compiler on PATH
         run: |
           set -euo pipefail
-          mv "$RUNNER_TEMP/stage1/blood-pr" "$RUNNER_TEMP/stage1/bdc"
+          mv "$RUNNER_TEMP/stage1/bdc-pr" "$RUNNER_TEMP/stage1/bdc"
           chmod +x "$RUNNER_TEMP/stage1/bdc"
           echo "$RUNNER_TEMP/stage1" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/stage1/bdc" --version
@@ -1028,12 +1028,12 @@ jobs:
       - name: Build ui-preview Wasm module and run replay
         run: |
           set -euo pipefail
-          BLOOD="$(command -v blood)" tools/ui-preview/build.sh
+          BLOOD="$(command -v bloody)" tools/ui-preview/build.sh
           bun tools/ui-preview/replay.js target/ui-preview
-      - name: Run pkg/ui* headless Blood tests
+      - name: Run pkg/ui* headless Bloody tests
         env:
-          BLOOD_DB: ${{ runner.temp }}/ui-tests-store
-          BLOOD_STD_STORE: '0'
+          BDC_DB: ${{ runner.temp }}/ui-tests-store
+          BDC_STD_STORE: '0'
         run: |
           set -euo pipefail
           mkdir -p apps
@@ -1073,20 +1073,20 @@ jobs:
       - name: Download Stage-1 compiler (from stage1-build)
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-stage1
+          name: bdc-stage1
           path: ${{ runner.temp }}/stage1
       - name: Make Stage-1 executable
-        run: chmod +x "$RUNNER_TEMP/stage1/blood-pr"
+        run: chmod +x "$RUNNER_TEMP/stage1/bdc-pr"
       - name: Install clang-23 (native comptime)
         uses: ./.github/actions/install-clang-23
         with:
           use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
       - name: Check, test, lint, and build everyday benchmark apps
         env:
-          BLOOD_STD_STORE: '0'
+          BDC_STD_STORE: '0'
         run: |
           set -euo pipefail
-          B="$RUNNER_TEMP/stage1/blood-pr"
+          B="$RUNNER_TEMP/stage1/bdc-pr"
           work="$RUNNER_TEMP/everyday-ws"
           mkdir -p "$work/pkg" "$work/bench"
           cp -R std "$work/std"
@@ -1124,7 +1124,7 @@ jobs:
           sparse-checkout: |
             /*
             !/apps/
-      # Stage before computing the cache key and before any seed build, so `.blood/store-main` is
+      # Stage before computing the cache key and before any seed build, so `.bdc/store-main` is
       # absent from the hashed workspace and the staged tree is reused by the fallback build.
       - name: Stage bootstrap workspace
         id: stage-bootstrap-ws
@@ -1165,7 +1165,7 @@ jobs:
             fi
           done
           libllvm_path=""
-          for cand in "${BLOOD_LIBLLVM:-}" "${BLOOD_LLVM_DLL:-}" \
+          for cand in "${BDC_LIBLLVM:-}" "${BDC_LLVM_DLL:-}" \
             /usr/lib/x86_64-linux-gnu/libLLVM.so.23.1 /usr/lib/x86_64-linux-gnu/libLLVM-23.so /usr/lib/llvm-23/lib/libLLVM.so.23.1 \
             /usr/lib/x86_64-linux-gnu/libLLVM.so.22.1 /usr/lib/llvm-22/lib/libLLVM.so.22.1 \
             /usr/lib/x86_64-linux-gnu/libLLVM.so.21.1 /usr/lib/llvm-21/lib/libLLVM.so.21.1 \
@@ -1177,7 +1177,7 @@ jobs:
               break
             fi
           done
-          cc_prog="${BLOOD_CC:-}"
+          cc_prog="${BDC_CC:-}"
           if [ -z "$cc_prog" ]; then
             best_major=0
             IFS=: read -r -a path_dirs <<< "${PATH:-}"
@@ -1252,7 +1252,7 @@ jobs:
           key_file="$RUNNER_TEMP/stage1-key.sha256"
           rm -f -- "$key_file"
           {
-            printf 'schema=blood-ci-stage1-linux-x86_64-v1\0'
+            printf 'schema=bdc-ci-stage1-linux-x86_64-v1\0'
             printf 'seed_tag\0%s\0' "$seed_tag"
             printf 'seed_sha\0%s\0' "$seed_sha"
             printf 'uname\0%s\0%s\0' "$(uname -s)" "$(uname -m)"
@@ -1269,23 +1269,23 @@ jobs:
             printf 'cc\0%s\0%s\0%s\0%s\0' "$cc_prog" "$cc_resolved" "$cc_real" "$cc_ver"
             printf 'ld\0%s\0%s\0%s\0%s\0' "$ld_prog" "$ld_resolved" "$ld_real" "$ld_ver"
             printf 'env\0'
-            env -0 | LC_ALL=C sort -z | { grep_z_or_empty -zE '^(BLOOD_|CC=|CXX=|LD=|CFLAGS=|LDFLAGS=|CPPFLAGS=|CXXFLAGS=|LIBRARY_PATH=|LD_LIBRARY_PATH=|LD_RUN_PATH=|COMPILER_PATH=|GCC_EXEC_PREFIX=|CPATH=|C_INCLUDE_PATH=|CPLUS_INCLUDE_PATH=|TZ=)'; } | \
-              { grep_z_or_empty -zvE '^(BLOOD_SEED_DIR|BLOOD_DB|BLOOD_DAEMON[^=]*)='; } || exit 1
+            env -0 | LC_ALL=C sort -z | { grep_z_or_empty -zE '^(BDC_|CC=|CXX=|LD=|CFLAGS=|LDFLAGS=|CPPFLAGS=|CXXFLAGS=|LIBRARY_PATH=|LD_LIBRARY_PATH=|LD_RUN_PATH=|COMPILER_PATH=|GCC_EXEC_PREFIX=|CPATH=|C_INCLUDE_PATH=|CPLUS_INCLUDE_PATH=|TZ=)'; } | \
+              { grep_z_or_empty -zvE '^(BDC_SEED_DIR|BDC_DB|BDC_DAEMON[^=]*)='; } || exit 1
             printf 'SOURCE_DATE_EPOCH=0\0'
             printf 'meta\0'
             sha256sum -z -- "${meta_files[@]}" || exit 1
             printf 'tree\0'
             (
               cd -- "$ws" || exit 1
-              { find . -path './.blood' -prune -o -type d -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
+              { find . -path './.bdc' -prune -o -type d -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
                 printf 'D\0%s\0' "$f"
               done || exit 1
-              { find . -path './.blood' -prune -o -type l -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
+              { find . -path './.bdc' -prune -o -type l -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
                 target=$(readlink -- "$f") || exit 1
                 printf 'L\0%s\0%s\0' "$f" "$target"
               done || exit 1
-              { find . -path './.blood' -prune -o -type f ! -name '*.md' -print0 || exit 1; } | LC_ALL=C sort -z | xargs -0 -r sha256sum -z -- || exit 1
-              { find . -path './.blood' -prune -o -type f ! -name '*.md' -perm /111 -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
+              { find . -path './.bdc' -prune -o -type f ! -name '*.md' -print0 || exit 1; } | LC_ALL=C sort -z | xargs -0 -r sha256sum -z -- || exit 1
+              { find . -path './.bdc' -prune -o -type f ! -name '*.md' -perm /111 -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
                 printf 'X\0%s\0' "$f"
               done || exit 1
             ) || exit 1
@@ -1293,7 +1293,7 @@ jobs:
           key_sha=$(cat -- "$key_file") || { echo "::warning::stage1-key: failed to read key digest"; exit 1; }
           rm -f -- "$key_file"
           [[ "$key_sha" =~ ^[0-9a-f]{64}$ ]] || { echo "::warning::stage1-key: invalid stage-1 cache hash: $key_sha"; exit 1; }
-          key="blood-ci-stage1-linux-x86_64-v1-${seed_tag}-${key_sha}"
+          key="bdc-ci-stage1-linux-x86_64-v1-${seed_tag}-${key_sha}"
           [[ "$key" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::warning::stage1-key: invalid stage-1 cache key: $key"; exit 1; }
           echo "key=$key" >> "$GITHUB_OUTPUT"
           echo "Stage-1 cache key: $key"
@@ -1301,12 +1301,12 @@ jobs:
         if: needs.stage1-build.result == 'success'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-stage1
+          name: bdc-stage1
           path: ${{ runner.temp }}/stage1
       - name: Put Stage-1 compiler on PATH
         if: needs.stage1-build.result == 'success'
         run: |
-          mv "$RUNNER_TEMP/stage1/blood-pr" "$RUNNER_TEMP/stage1/bdc"
+          mv "$RUNNER_TEMP/stage1/bdc-pr" "$RUNNER_TEMP/stage1/bdc"
           chmod +x "$RUNNER_TEMP/stage1/bdc"
           echo "$RUNNER_TEMP/stage1" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/stage1/bdc" --version
@@ -1327,7 +1327,7 @@ jobs:
         run: |
           set -uo pipefail
           cache_dir="$RUNNER_TEMP/stage1-cache"
-          dest="$RUNNER_TEMP/stage1/blood"
+          dest="$RUNNER_TEMP/stage1/bloody"
           tmp_bin=""
           cleanup() {
             [ -n "$tmp_bin" ] && rm -f -- "$tmp_bin"
@@ -1337,20 +1337,20 @@ jobs:
           hit=false
           if [ -n "${STAGE1_KEY:-}" ] && \
              [ -d "$cache_dir" ] && [ ! -L "$cache_dir" ] && \
-             [ -f "$cache_dir/blood-pr" ] && [ ! -L "$cache_dir/blood-pr" ] && \
+             [ -f "$cache_dir/bdc-pr" ] && [ ! -L "$cache_dir/bdc-pr" ] && \
              [ -f "$cache_dir/cache.key" ] && [ ! -L "$cache_dir/cache.key" ] && \
-             [ -f "$cache_dir/blood.sha256" ] && [ ! -L "$cache_dir/blood.sha256" ] && \
+             [ -f "$cache_dir/bloody.sha256" ] && [ ! -L "$cache_dir/bloody.sha256" ] && \
              [ "$(wc -c < "$cache_dir/cache.key")" -le 512 ] && \
-             [ "$(wc -c < "$cache_dir/blood.sha256")" -le 512 ]; then
+             [ "$(wc -c < "$cache_dir/bloody.sha256")" -le 512 ]; then
             got_key=$(head -c 512 "$cache_dir/cache.key")
             got_key="${got_key%$'\n'}"
-            want_sha=$(head -c 512 "$cache_dir/blood.sha256")
+            want_sha=$(head -c 512 "$cache_dir/bloody.sha256")
             want_sha="${want_sha%$'\n'}"
             if [ "$got_key" = "$STAGE1_KEY" ] && [[ "$want_sha" =~ ^[0-9a-f]{64}$ ]]; then
               mkdir -p -- "$RUNNER_TEMP/stage1"
               rm -f -- "$dest"
               tmp_bin="$dest.tmp.$$"
-              if cp -- "$cache_dir/blood-pr" "$tmp_bin" && \
+              if cp -- "$cache_dir/bdc-pr" "$tmp_bin" && \
                  got_sha=$(sha256sum "$tmp_bin" | awk '{print $1}') && \
                  [ "$got_sha" = "$want_sha" ] && \
                  chmod 0755 "$tmp_bin" && \
@@ -1378,17 +1378,17 @@ jobs:
           BOOTSTRAP_STAGED: ${{ steps.stage-bootstrap-ws.outputs.staged }}
         run: |
           set -euo pipefail
-          env -u GITHUB_PATH BLOOD_SEED_DIR="$RUNNER_TEMP/seed" \
+          env -u GITHUB_PATH BDC_SEED_DIR="$RUNNER_TEMP/seed" \
             .github/release/seed.sh linux-x86_64
           if [ "${BOOTSTRAP_STAGED:-}" != "true" ]; then
             sh tools/stage-bootstrap-ws.sh "$RUNNER_TEMP/bootstrap-ws"
           fi
           rm -rf -- "$RUNNER_TEMP/stage1-db"
           mkdir -p "$RUNNER_TEMP/stage1"
-          (cd "$RUNNER_TEMP/bootstrap-ws" && SOURCE_DATE_EPOCH=0 "$RUNNER_TEMP/seed/blood" build --db "$RUNNER_TEMP/stage1-db" blood.drive.main -o "$RUNNER_TEMP/stage1/blood")
-          chmod +x "$RUNNER_TEMP/stage1/blood"
+          (cd "$RUNNER_TEMP/bootstrap-ws" && SOURCE_DATE_EPOCH=0 "$RUNNER_TEMP/seed/bloody" build --db "$RUNNER_TEMP/stage1-db" bloody.drive.main -o "$RUNNER_TEMP/stage1/bloody")
+          chmod +x "$RUNNER_TEMP/stage1/bloody"
           echo "$RUNNER_TEMP/stage1" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/stage1/blood" --version
+          "$RUNNER_TEMP/stage1/bloody" --version
       - name: Install clang-23 (native comptime)
         uses: ./.github/actions/install-clang-23
         with:
@@ -1401,7 +1401,7 @@ jobs:
   # This commit's compiler, opened on the full workspace and asked to build itself. The pinned seed
   # cannot load 64 packages, so Stage 1 is built with `apps/` empty; Stage 2 restores the tree.
   #
-  # K2 is the default driver (V1 cutover), so every step runs with `BLOOD_QUERY_V2` UNSET:
+  # K2 is the default driver (V1 cutover), so every step runs with `BDC_QUERY_V2` UNSET:
   # `tools/k2-stage2.sh` proves the default route with typed JSON receipts and the `query files=`
   # witness for both generations, a fresh app that exits 37, one passing and one failing test, an
   # empty selection, an unchanged head after a refused edit, the `=0` refusal and the `=1` repeat.
@@ -1409,11 +1409,11 @@ jobs:
   k2-stage2:
     name: k2-stage2 (this commit's compiler builds itself, Linux)
     needs: [scope, stage1-build]
-    if: ${{ !cancelled() && (github.repository == 'anomalyco/blood' || github.event_name == 'workflow_dispatch') && ((github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch') || (needs.scope.result == 'success' && needs.scope.outputs.compiler == 'true' && needs.stage1-build.result == 'success')) && (needs.stage1-build.result == 'success' || needs.stage1-build.result == 'skipped') }}
+    if: ${{ !cancelled() && (github.repository == 'awfixer/bloody' || github.event_name == 'workflow_dispatch') && ((github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch') || (needs.scope.result == 'success' && needs.scope.outputs.compiler == 'true' && needs.stage1-build.result == 'success')) && (needs.stage1-build.result == 'success' || needs.stage1-build.result == 'skipped') }}
     runs-on: blacksmith-8vcpu-ubuntu-2404
     timeout-minutes: 45
     steps:
-      # Check out the full tree directly: PRs and workflow_dispatch reuse `blood-stage1` from
+      # Check out the full tree directly: PRs and workflow_dispatch reuse `bdc-stage1` from
       # `stage1-build`, and the push/schedule fallback copies only the packages listed in
       # `tools/bootstrap-members.txt` into a staged workspace.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -1424,7 +1424,7 @@ jobs:
           nproc
           free -h
       # Stage before computing the cache key and before the fallback seed build, so
-      # `.blood/store-main` is absent from the hashed workspace and the staged tree is reused.
+      # `.bdc/store-main` is absent from the hashed workspace and the staged tree is reused.
       - name: Stage bootstrap workspace
         id: stage-bootstrap-ws
         if: needs.stage1-build.result == 'skipped'
@@ -1434,7 +1434,7 @@ jobs:
           echo "staged=true" >> "$GITHUB_OUTPUT"
       - name: Compute exact-key Stage-1 cache key
         id: stage1-key
-        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'anomalyco/blood' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule')
+        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule')
         continue-on-error: true
         run: |
           set -euo pipefail
@@ -1464,7 +1464,7 @@ jobs:
             fi
           done
           libllvm_path=""
-          for cand in "${BLOOD_LIBLLVM:-}" "${BLOOD_LLVM_DLL:-}" \
+          for cand in "${BDC_LIBLLVM:-}" "${BDC_LLVM_DLL:-}" \
             /usr/lib/x86_64-linux-gnu/libLLVM.so.23.1 /usr/lib/x86_64-linux-gnu/libLLVM-23.so /usr/lib/llvm-23/lib/libLLVM.so.23.1 \
             /usr/lib/x86_64-linux-gnu/libLLVM.so.22.1 /usr/lib/llvm-22/lib/libLLVM.so.22.1 \
             /usr/lib/x86_64-linux-gnu/libLLVM.so.21.1 /usr/lib/llvm-21/lib/libLLVM.so.21.1 \
@@ -1476,7 +1476,7 @@ jobs:
               break
             fi
           done
-          cc_prog="${BLOOD_CC:-}"
+          cc_prog="${BDC_CC:-}"
           if [ -z "$cc_prog" ]; then
             best_major=0
             IFS=: read -r -a path_dirs <<< "${PATH:-}"
@@ -1551,7 +1551,7 @@ jobs:
           key_file="$RUNNER_TEMP/stage1-key.sha256"
           rm -f -- "$key_file"
           {
-            printf 'schema=blood-ci-stage1-linux-x86_64-v1\0'
+            printf 'schema=bdc-ci-stage1-linux-x86_64-v1\0'
             printf 'seed_tag\0%s\0' "$seed_tag"
             printf 'seed_sha\0%s\0' "$seed_sha"
             printf 'uname\0%s\0%s\0' "$(uname -s)" "$(uname -m)"
@@ -1568,23 +1568,23 @@ jobs:
             printf 'cc\0%s\0%s\0%s\0%s\0' "$cc_prog" "$cc_resolved" "$cc_real" "$cc_ver"
             printf 'ld\0%s\0%s\0%s\0%s\0' "$ld_prog" "$ld_resolved" "$ld_real" "$ld_ver"
             printf 'env\0'
-            env -0 | LC_ALL=C sort -z | { grep_z_or_empty -zE '^(BLOOD_|CC=|CXX=|LD=|CFLAGS=|LDFLAGS=|CPPFLAGS=|CXXFLAGS=|LIBRARY_PATH=|LD_LIBRARY_PATH=|LD_RUN_PATH=|COMPILER_PATH=|GCC_EXEC_PREFIX=|CPATH=|C_INCLUDE_PATH=|CPLUS_INCLUDE_PATH=|TZ=)'; } | \
-              { grep_z_or_empty -zvE '^(BLOOD_SEED_DIR|BLOOD_DB|BLOOD_DAEMON[^=]*)='; } || exit 1
+            env -0 | LC_ALL=C sort -z | { grep_z_or_empty -zE '^(BDC_|CC=|CXX=|LD=|CFLAGS=|LDFLAGS=|CPPFLAGS=|CXXFLAGS=|LIBRARY_PATH=|LD_LIBRARY_PATH=|LD_RUN_PATH=|COMPILER_PATH=|GCC_EXEC_PREFIX=|CPATH=|C_INCLUDE_PATH=|CPLUS_INCLUDE_PATH=|TZ=)'; } | \
+              { grep_z_or_empty -zvE '^(BDC_SEED_DIR|BDC_DB|BDC_DAEMON[^=]*)='; } || exit 1
             printf 'SOURCE_DATE_EPOCH=0\0'
             printf 'meta\0'
             sha256sum -z -- "${meta_files[@]}" || exit 1
             printf 'tree\0'
             (
               cd -- "$ws" || exit 1
-              { find . -path './.blood' -prune -o -type d -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
+              { find . -path './.bdc' -prune -o -type d -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
                 printf 'D\0%s\0' "$f"
               done || exit 1
-              { find . -path './.blood' -prune -o -type l -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
+              { find . -path './.bdc' -prune -o -type l -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
                 target=$(readlink -- "$f") || exit 1
                 printf 'L\0%s\0%s\0' "$f" "$target"
               done || exit 1
-              { find . -path './.blood' -prune -o -type f ! -name '*.md' -print0 || exit 1; } | LC_ALL=C sort -z | xargs -0 -r sha256sum -z -- || exit 1
-              { find . -path './.blood' -prune -o -type f ! -name '*.md' -perm /111 -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
+              { find . -path './.bdc' -prune -o -type f ! -name '*.md' -print0 || exit 1; } | LC_ALL=C sort -z | xargs -0 -r sha256sum -z -- || exit 1
+              { find . -path './.bdc' -prune -o -type f ! -name '*.md' -perm /111 -print0 || exit 1; } | LC_ALL=C sort -z | while IFS= read -r -d '' f; do
                 printf 'X\0%s\0' "$f"
               done || exit 1
             ) || exit 1
@@ -1592,7 +1592,7 @@ jobs:
           key_sha=$(cat -- "$key_file") || { echo "::warning::stage1-key: failed to read key digest"; exit 1; }
           rm -f -- "$key_file"
           [[ "$key_sha" =~ ^[0-9a-f]{64}$ ]] || { echo "::warning::stage1-key: invalid stage-1 cache hash: $key_sha"; exit 1; }
-          key="blood-ci-stage1-linux-x86_64-v1-${seed_tag}-${key_sha}"
+          key="bdc-ci-stage1-linux-x86_64-v1-${seed_tag}-${key_sha}"
           [[ "$key" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::warning::stage1-key: invalid stage-1 cache key: $key"; exit 1; }
           echo "key=$key" >> "$GITHUB_OUTPUT"
           echo "Stage-1 cache key: $key"
@@ -1600,13 +1600,13 @@ jobs:
         if: needs.stage1-build.result == 'success'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: blood-stage1
+          name: bdc-stage1
           path: ${{ runner.temp }}/stage1
       - name: Stage downloaded Stage-1 compiler
         if: needs.stage1-build.result == 'success'
         run: |
-          mv "$RUNNER_TEMP/stage1/blood-pr" "$RUNNER_TEMP/blood-stage1"
-          chmod +x "$RUNNER_TEMP/blood-stage1"
+          mv "$RUNNER_TEMP/stage1/bdc-pr" "$RUNNER_TEMP/bdc-stage1"
+          chmod +x "$RUNNER_TEMP/bdc-stage1"
       # Build an optimized Stage-1 when `stage1-build` was skipped (push/schedule) so Stage 2 runs
       # on an optimized driver matching PR runs rather than an unoptimized `--dev` binary.
       - name: Seed builds this commit's optimized compiler (Stage 1, stage1-build was skipped)
@@ -1616,22 +1616,22 @@ jobs:
           BOOTSTRAP_STAGED: ${{ steps.stage-bootstrap-ws.outputs.staged }}
         run: |
           set -euo pipefail
-          env -u GITHUB_PATH BLOOD_SEED_DIR="$RUNNER_TEMP/seed" \
+          env -u GITHUB_PATH BDC_SEED_DIR="$RUNNER_TEMP/seed" \
             .github/release/seed.sh linux-x86_64
           if [ "${BOOTSTRAP_STAGED:-}" != "true" ]; then
             sh tools/stage-bootstrap-ws.sh "$RUNNER_TEMP/bootstrap-ws"
           fi
           rm -rf -- "$RUNNER_TEMP/stage1-db"
-          (cd "$RUNNER_TEMP/bootstrap-ws" && SOURCE_DATE_EPOCH=0 "$RUNNER_TEMP/seed/blood" build --db "$RUNNER_TEMP/stage1-db" blood.drive.main -o "$RUNNER_TEMP/blood-stage1")
+          (cd "$RUNNER_TEMP/bootstrap-ws" && SOURCE_DATE_EPOCH=0 "$RUNNER_TEMP/seed/bloody" build --db "$RUNNER_TEMP/stage1-db" bloody.drive.main -o "$RUNNER_TEMP/bdc-stage1")
       # A sparse tree would build a smaller program and still pass, so prove the tree is whole.
       - name: Verify full checkout and Stage-1 binary
         run: |
           test -f apps/bgrep/package.bd
-          "$RUNNER_TEMP/blood-stage1" --version
-          printf 'tracked Blood files: %s\n' "$(git ls-files '*.bd' | wc -l)"
+          "$RUNNER_TEMP/bdc-stage1" --version
+          printf 'tracked Bloody files: %s\n' "$(git ls-files '*.bd' | wc -l)"
       - name: Probe exact-key Stage-1 cache (trusted main push/schedule only)
         id: probe-stage1
-        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'anomalyco/blood' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != ''
+        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != ''
         continue-on-error: true
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -1640,7 +1640,7 @@ jobs:
           lookup-only: true
       - name: Stage Stage-1 binary for cache publish
         id: stage-stage1-cache
-        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'anomalyco/blood' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != '' && steps.probe-stage1.outcome == 'success' && steps.probe-stage1.outputs.cache-hit != 'true'
+        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != '' && steps.probe-stage1.outcome == 'success' && steps.probe-stage1.outputs.cache-hit != 'true'
         continue-on-error: true
         env:
           STAGE1_KEY: ${{ steps.stage1-key.outputs.key }}
@@ -1648,13 +1648,13 @@ jobs:
           set -euo pipefail
           rm -rf -- "$RUNNER_TEMP/stage1-cache"
           mkdir -p -- "$RUNNER_TEMP/stage1-cache"
-          [ -f "$RUNNER_TEMP/blood-stage1" ] && [ ! -L "$RUNNER_TEMP/blood-stage1" ] || { echo "::error::missing or symlinked Stage-1 binary"; exit 1; }
-          cp -- "$RUNNER_TEMP/blood-stage1" "$RUNNER_TEMP/stage1-cache/blood-pr"
-          chmod 0755 "$RUNNER_TEMP/stage1-cache/blood-pr"
+          [ -f "$RUNNER_TEMP/bdc-stage1" ] && [ ! -L "$RUNNER_TEMP/bdc-stage1" ] || { echo "::error::missing or symlinked Stage-1 binary"; exit 1; }
+          cp -- "$RUNNER_TEMP/bdc-stage1" "$RUNNER_TEMP/stage1-cache/bdc-pr"
+          chmod 0755 "$RUNNER_TEMP/stage1-cache/bdc-pr"
           printf '%s\n' "$STAGE1_KEY" > "$RUNNER_TEMP/stage1-cache/cache.key"
-          sha256sum "$RUNNER_TEMP/stage1-cache/blood-pr" | awk '{print $1}' > "$RUNNER_TEMP/stage1-cache/blood.sha256"
+          sha256sum "$RUNNER_TEMP/stage1-cache/bdc-pr" | awk '{print $1}' > "$RUNNER_TEMP/stage1-cache/bloody.sha256"
       - name: Publish exact-key Stage-1 cache (trusted main push/schedule only)
-        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'anomalyco/blood' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != '' && steps.probe-stage1.outcome == 'success' && steps.probe-stage1.outputs.cache-hit != 'true' && steps.stage-stage1-cache.outcome == 'success'
+        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != '' && steps.probe-stage1.outcome == 'success' && steps.probe-stage1.outputs.cache-hit != 'true' && steps.stage-stage1-cache.outcome == 'success'
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -1669,13 +1669,13 @@ jobs:
       # exit 37.
       - name: Stage 2 builds itself and runs its own fresh app
         run: |
-          sh tools/k2-stage2.sh "$RUNNER_TEMP/blood-stage1" "$RUNNER_TEMP/k2"
+          sh tools/k2-stage2.sh "$RUNNER_TEMP/bdc-stage1" "$RUNNER_TEMP/k2"
       - name: Stage 2 binary compiles and runs a new test, and rejects a type error
         env:
-          BLOOD_DB: ${{ runner.temp }}/k2-smoke-store
+          BDC_DB: ${{ runner.temp }}/k2-smoke-store
         run: |
           set -uo pipefail
-          N="$RUNNER_TEMP/k2/blood-stage2"
+          N="$RUNNER_TEMP/k2/bdc-stage2"
           "$N" load .
           printf '%s\n' 'namespace std.ci_k2_smoke;' '' 'fn add(a: i64, b: i64) -> i64 { a + b }' '' \
             'test "ci k2 smoke: the Stage-2 compiler builds and runs a new test" {' '    assert add(2, 3) == 5' '}' \
@@ -1703,12 +1703,12 @@ jobs:
   k2-stage2-macos:
     name: k2-stage2 (this commit's compiler builds itself, macOS arm64)
     needs: scope
-    if: ${{ !cancelled() && (github.repository == 'anomalyco/blood' || github.event_name == 'workflow_dispatch') && (github.event_name != 'pull_request' || (needs.scope.result == 'success' && needs.scope.outputs.compiler == 'true')) }}
+    if: ${{ !cancelled() && (github.repository == 'awfixer/bloody' || github.event_name == 'workflow_dispatch') && (github.event_name != 'pull_request' || (needs.scope.result == 'success' && needs.scope.outputs.compiler == 'true')) }}
     runs-on: blacksmith-6vcpu-macos-15
     timeout-minutes: 120
     # Worker and pool counts default via compiler/drive_core/host.bd (RAM-aware since #1334) and
-    # std/rt_sync.bd. Keeping BLOOD_WORKERS=1 serialized Stage 2 to 1/6 cores once #1334 aliased
-    # it into BLOOD_JOBS; BLOOD_THREADS=2 is read by std/rt_buf.bd (ROOT_POOL_LIMIT) and clamped
+    # std/rt_sync.bd. Keeping BDC_WORKERS=1 serialized Stage 2 to 1/6 cores once #1334 aliased
+    # it into BDC_JOBS; BDC_THREADS=2 is read by std/rt_buf.bd (ROOT_POOL_LIMIT) and clamped
     # PoolTasks to 2/6 threads across conduct/emit/ingest. Uncapping all 6 cores hit 13.13 GiB peak
     # RSS pre-#1670 (431.4 s vs 1,164.7 s) and 12.21-12.43 GiB post-#1670 (under the 14 GiB cap).
     steps:
@@ -1728,21 +1728,21 @@ jobs:
       - name: Seed builds this commit's compiler (Stage 1)
         run: |
           sh tools/stage-bootstrap-ws.sh "$RUNNER_TEMP/bootstrap-ws"
-          (cd "$RUNNER_TEMP/bootstrap-ws" && "$RUNNER_TEMP/seed/blood" build --dev blood.drive.main -o "$RUNNER_TEMP/blood-stage1")
+          (cd "$RUNNER_TEMP/bootstrap-ws" && "$RUNNER_TEMP/seed/bloody" build --dev bloody.drive.main -o "$RUNNER_TEMP/bdc-stage1")
       - name: Verify full checkout and Stage-1 binary
         run: |
           test -f apps/bgrep/package.bd
-          "$RUNNER_TEMP/blood-stage1" --version
+          "$RUNNER_TEMP/bdc-stage1" --version
       - name: Stage 2 builds itself and runs its own fresh app
         run: |
-          sh tools/k2-stage2.sh "$RUNNER_TEMP/blood-stage1" "$RUNNER_TEMP/k2"
+          sh tools/k2-stage2.sh "$RUNNER_TEMP/bdc-stage1" "$RUNNER_TEMP/k2"
       - name: Stage 2 runs the arm64 query development stack
         run: |
           # The sysroot tools/k2-stage2.sh sealed with this Stage-2 binary.
-          N="$RUNNER_TEMP/k2/blood-stage2"
-          env BLOOD_COMPILER="$N" BLOOD_STD_STORE="$RUNNER_TEMP/k2/std-store" sh tools/query-arm64-test.sh
+          N="$RUNNER_TEMP/k2/bdc-stage2"
+          env BDC_COMPILER="$N" BDC_STD_STORE="$RUNNER_TEMP/k2/std-store" sh tools/query-arm64-test.sh
 
-  # Single unique status check for `anomalyco/blood` `main` branch protection (named
+  # Single unique status check for `awfixer/bloody` `main` branch protection (named
   # `ci-merge-gate` so it stays distinct from any external check named `merge-gate`).
   # `skill-drift` stays optional for now. Every gated job must succeed when its scope boolean is
   # true and otherwise be success or skipped (never failure or cancelled); `scope` fail-closed
@@ -1750,7 +1750,7 @@ jobs:
   ci-merge-gate:
     name: ci-merge-gate
     needs: [check, scope, stage1-build, apps-check, compiler-build, compiler-tests, k2-stage2, k2-stage2-macos, ui-preview, everyday-bench, install-test-macos]
-    if: always() && github.repository == 'anomalyco/blood' && github.event_name == 'pull_request' && !github.event.pull_request.draft
+    if: always() && github.repository == 'awfixer/bloody' && github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # build.sh <linux|macos> <tool> <version> <out-dir> [channel]: builds the tool's release archives
-# with the `blood` on PATH for the Anomaly Releases channel (dev or stable, default stable) their
+# with the `bloody` on PATH for the Anomaly Releases channel (dev or stable, default stable) their
 # READMEs name. Runs only in build jobs (no secrets, no id-token).
 #
 # Builds in a trimmed copy of the repo (std, pkg/*, apps/<tool>, the release scripts and
 # .github/release/tools.json, whose homepage the README links) at the same paths so each per-target
-# `blood load .` skips the compiler and unrelated workspace members. linux runs
+# `bloody load .` skips the compiler and unrelated workspace members. linux runs
 # tools/build-linux-tarballs.sh (linux-x64, linux-x64-baseline, linux-arm64); macos runs
 # tools/build-macos-tarball.sh (macos-arm64). Both gate every archive with
 # tools/check-release-tarball.sh --strict and check it prints `<tool> <version>`.
@@ -28,10 +28,10 @@ echo "Workspace { members: [\"std\", \"pkg/**\", \"apps/$app\"] }" > "$work/work
 cd "$work"
 case $os in
   linux)
-    sh tools/build-linux-tarballs.sh --channel "$channel" --app "$app" "$tool" "$version" blood "$out"
+    sh tools/build-linux-tarballs.sh --channel "$channel" --app "$app" "$tool" "$version" bloody "$out"
     ;;
   macos)
-    sh tools/build-macos-tarball.sh --channel "$channel" --app "$app" "$tool" "$version" blood "$out"
+    sh tools/build-macos-tarball.sh --channel "$channel" --app "$app" "$tool" "$version" bloody "$out"
     ;;
   *) die "Unknown os $os." ;;
 esac

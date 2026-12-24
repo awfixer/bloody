@@ -1,4 +1,4 @@
-namespace blood.eval;
+namespace bloody.eval;
 
 /// One step allowance for a derivation, const or meter run, whichever verb asks (b3044): a
 /// deriver that finishes under one entry point must not be refused by another.
@@ -40,8 +40,8 @@ pub fn budget_copy_runs(m: compiler.BirModule, copies: u64) -> bool {
 /// A const's own `@budget(max_buffer_copies)` now reaches the run instead of being dropped, and a
 /// writable slice copies the bank (`heap_unshare_bank`), so it spends one copy of that bound.
 test "a writable buffer slice spends the run's copy budget" {
-    let zero: Option<blood.DefBudget> = Option.Some(blood.DefBudget { copies: Option.Some(0), allocs: Option.None, steps: Option.None })
-    let unbound: Option<blood.DefBudget> = Option.None
+    let zero: Option<bloody.DefBudget> = Option.Some(bloody.DefBudget { copies: Option.Some(0), allocs: Option.None, steps: Option.None })
+    let unbound: Option<bloody.DefBudget> = Option.None
     assert const_copy_allowance(zero, Option<compiler.BirBudget>.None) == 0
     assert const_copy_allowance(unbound, Option<compiler.BirBudget>.None) == NO_LIMIT
     let slice: Vec<compiler.BirOp> = [compiler.BirOp.BufSlice { dst: 3, elem_ty: 0, place: interp_root(0), start: 5, end: 1, writable: true, bounds: compiler.Bounds.Checked }]
@@ -329,7 +329,7 @@ test "VM buf<u8> reserve(1368) + 1368 pushes incurs zero extra allocs and isolat
 /// A const's `@budget(max_heap_allocs: 0, max_steps: 5)` names its limits with the canonical
 /// colon and still reaches eval's allowances.
 test "a const's colon-keyed @budget reaches eval's allowances" {
-    let colon = blood.resolve.spec_resolve("namespace t; @budget(max_heap_allocs: 0, max_steps: 5) const K: u64 = 1u64;", blood.resolve.spec_names([]))?.def
+    let colon = bloody.resolve.spec_resolve("namespace t; @budget(max_heap_allocs: 0, max_steps: 5) const K: u64 = 1u64;", bloody.resolve.spec_names([]))?.def
     let b = const_declared_budget(colon)
     assert b is Option.Some
     assert const_alloc_allowance(b, Option<compiler.BirBudget>.None) == 0
@@ -337,32 +337,32 @@ test "a const's colon-keyed @budget reaches eval's allowances" {
 }
 
 test "a const's @budget rejects values above MAX_CONST_STEPS / MAX_CONST_ALLOCS and clamps synthetic budgets" {
-    let empty = blood.resolve.spec_names([])
+    let empty = bloody.resolve.spec_names([])
     // Opt-in budgets above defaults but within ceilings are accepted.
-    let ok_def = blood.resolve.spec_resolve("namespace t; @budget(max_steps: 500000000, max_heap_allocs: 2000000) const K: u64 = 1u64;", empty.clone())?.def
+    let ok_def = bloody.resolve.spec_resolve("namespace t; @budget(max_steps: 500000000, max_heap_allocs: 2000000) const K: u64 = 1u64;", empty.clone())?.def
     let ok_b = const_declared_budget(ok_def)
-    assert const_step_allowance(ok_b, Option<compiler.BirBudget>.None) == blood.MAX_CONST_STEPS
+    assert const_step_allowance(ok_b, Option<compiler.BirBudget>.None) == bloody.MAX_CONST_STEPS
     assert const_alloc_allowance(ok_b, Option<compiler.BirBudget>.None) == 2000000
     // Runtime functions are not capped by the const compile-time ceiling.
-    let _ = blood.resolve.spec_resolve("namespace t; @budget(max_steps: 500000001) fn f() -> u64 { 1u64 }", empty.clone())?
+    let _ = bloody.resolve.spec_resolve("namespace t; @budget(max_steps: 500000001) fn f() -> u64 { 1u64 }", empty.clone())?
     // Over-ceiling const budgets fail loud during resolve, naming the ceiling.
     let bad_steps: bool = try {
-        let _ = blood.resolve.spec_resolve("namespace t; @budget(max_steps: 500000001) const K: u64 = 1u64;", empty.clone())?
+        let _ = bloody.resolve.spec_resolve("namespace t; @budget(max_steps: 500000001) const K: u64 = 1u64;", empty.clone())?
         false
-    } catch { blood.Rejected { diags } => diags.len() == 1 && diags[0].args.len() == 1 && diags[0].args[0] is blood.DiagArg.Word { text } && text.contains("500000000"), _ => false }
+    } catch { bloody.Rejected { diags } => diags.len() == 1 && diags[0].args.len() == 1 && diags[0].args[0] is bloody.DiagArg.Word { text } && text.contains("500000000"), _ => false }
     assert bad_steps
     let bad_allocs: bool = try {
-        let _ = blood.resolve.spec_resolve("namespace t; @budget(max_heap_allocs: 10000001) const K: u64 = 1u64;", empty)?
+        let _ = bloody.resolve.spec_resolve("namespace t; @budget(max_heap_allocs: 10000001) const K: u64 = 1u64;", empty)?
         false
-    } catch { blood.Rejected { diags } => diags.len() == 1 && diags[0].args.len() == 1 && diags[0].args[0] is blood.DiagArg.Word { text } && text.contains("10000000"), _ => false }
+    } catch { bloody.Rejected { diags } => diags.len() == 1 && diags[0].args.len() == 1 && diags[0].args[0] is bloody.DiagArg.Word { text } && text.contains("10000000"), _ => false }
     assert bad_allocs
     // Defense-in-depth clamp for synthetic DefBudget / BirBudget values bypassing resolve.
-    let syn_def = Option<blood.DefBudget>.Some(blood.DefBudget { copies: Option.None, allocs: Option.Some(std.u64.MAX), steps: Option.Some(std.u64.MAX) })
-    assert const_step_allowance(syn_def, Option<compiler.BirBudget>.None) == blood.MAX_CONST_STEPS
-    assert const_alloc_allowance(syn_def, Option<compiler.BirBudget>.None) == blood.MAX_CONST_ALLOCS
-    let syn_init = Option<compiler.BirBudget>.Some(compiler.BirBudget { max_steps: Option.Some(blood.MAX_CONST_STEPS + 1u64), max_heap_allocs: Option.Some(blood.MAX_CONST_ALLOCS + 1u64), max_buffer_copies: Option.None })
-    assert const_step_allowance(Option<blood.DefBudget>.None, syn_init) == blood.MAX_CONST_STEPS
-    assert const_alloc_allowance(Option<blood.DefBudget>.None, syn_init) == blood.MAX_CONST_ALLOCS
+    let syn_def = Option<bloody.DefBudget>.Some(bloody.DefBudget { copies: Option.None, allocs: Option.Some(std.u64.MAX), steps: Option.Some(std.u64.MAX) })
+    assert const_step_allowance(syn_def, Option<compiler.BirBudget>.None) == bloody.MAX_CONST_STEPS
+    assert const_alloc_allowance(syn_def, Option<compiler.BirBudget>.None) == bloody.MAX_CONST_ALLOCS
+    let syn_init = Option<compiler.BirBudget>.Some(compiler.BirBudget { max_steps: Option.Some(bloody.MAX_CONST_STEPS + 1u64), max_heap_allocs: Option.Some(bloody.MAX_CONST_ALLOCS + 1u64), max_buffer_copies: Option.None })
+    assert const_step_allowance(Option<bloody.DefBudget>.None, syn_init) == bloody.MAX_CONST_STEPS
+    assert const_alloc_allowance(Option<bloody.DefBudget>.None, syn_init) == bloody.MAX_CONST_ALLOCS
 }
 
 /// Copying bytes into a mutable `View` materializes a `count`-byte staging slice, so it reserves

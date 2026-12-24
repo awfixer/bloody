@@ -3,7 +3,7 @@
 /// compiler, the deployment target, the flags, the source bytes and every header it may read,
 /// so an ordinary warm build spawns no `clang`: a `#b2-hdr4:` receipt (`native/probe.bd`) proves
 /// the headers unchanged, and only a miss re-runs one bounded `clang -E -MD` probe.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// One native source a package links: its path, and the flags only it needs (`-fobjc-arc` for a
 /// `.m`, where a sibling `.c` must not read it).
@@ -38,7 +38,7 @@ pub struct NativeJob {
     pub obj: str
     pub dep_cache: str
     pub flags: Vec<str>
-    pub key: blood.Hash
+    pub key: bloody.Hash
     pub force: bool = false
     pub uncertain: bool = false
     pub date_time: bool = false
@@ -58,7 +58,7 @@ pub struct NativeJob {
 /// are not overridden by trailing target defaults. Package manifests (`pkg_link_ok` in
 /// `compiler/drive_core/manifest_parse.bd`) still intentionally reject `-m*` flags as
 /// `ManifestError.UnsafeLink`. Compiled objects land in `objs_dir` under `cc`.
-pub fn NativePlan.for_spec(spec: NativeLinkSpec, objs_dir: str, cc_path: str, cc: CcIdentity, target_flag: str, purpose: blood.drive_core.EmitPurpose) -> NativePlan {
+pub fn NativePlan.for_spec(spec: NativeLinkSpec, objs_dir: str, cc_path: str, cc: CcIdentity, target_flag: str, purpose: bloody.drive_core.EmitPurpose) -> NativePlan {
     if spec.units.len() > 0 {
         if spec.c_sources.len() == 0u64 {
             return NativePlan { objs_dir: objs_dir.clone(), cc_path: cc_path.clone(), cc: cc.clone(), target_flag: target_flag.clone(), sources: [] }
@@ -177,14 +177,14 @@ priv fn native_search_dir_is_competing_host_libc(
         // is allowed ONLY when it carries no competing libc headers (so a wrong-arch or glibc
         // subtree nested inside a flat sysroot's `$sr/usr/include` is still refused).
         if native_in_allowed_musl_libc_subtree(canon, roots) {
-            return blood.drive_core.musl_is_competing_libc_dir(raw_canon)
+            return bloody.drive_core.musl_is_competing_libc_dir(raw_canon)
         }
         if native_clean_path_is_host_libc_root(canon, roots.host_usr_inc_key)
             || native_clean_path_is_host_libc_root(lex, roots.host_usr_inc_key) {
             return true
         }
         // Positive libc-implementation markers (`bits/alltypes.h` or glibc markers) and competing
-        // subtrees inside the active `BLOOD_MUSL_SYSROOT` are always rejected, even if the sysroot
+        // subtrees inside the active `BDC_MUSL_SYSROOT` are always rejected, even if the sysroot
         // lives inside `unit.root`. Only ordinary package-local wrappers (e.g. `compat/stdlib.h`)
         // staying strictly inside `unit.root` are exempted.
         let canon_key = np_cmp_key(canon)
@@ -193,19 +193,19 @@ priv fn native_search_dir_is_competing_host_libc(
             .None => false
         }
         if !in_active_sysroot
-            && !blood.drive_core.musl_is_positive_libc_dir(raw_canon)
+            && !bloody.drive_core.musl_is_positive_libc_dir(raw_canon)
             && unit_root_key is .Some(uk)
             && np_path_within(uk, canon_key) {
             return false
         }
-        return blood.drive_core.musl_is_competing_libc_dir(raw_canon)
+        return bloody.drive_core.musl_is_competing_libc_dir(raw_canon)
     }
     if native_exact_allowed_musl(lex, roots) { return false }
     if native_in_allowed_musl_libc_subtree(lex, roots) {
-        return blood.drive_core.musl_is_competing_libc_dir(raw)
+        return bloody.drive_core.musl_is_competing_libc_dir(raw)
     }
     native_clean_path_is_host_libc_root(lex, roots.host_usr_inc_key)
-        || blood.drive_core.musl_is_competing_libc_dir(raw)
+        || bloody.drive_core.musl_is_competing_libc_dir(raw)
 }
 
 priv fn native_check_competing_host_libc_in_flags(
@@ -230,7 +230,7 @@ priv fn native_check_competing_host_libc_in_flags(
 }
 
 priv fn native_musl_allowed_roots(
-    layout_opt: Option<blood.drive_core.MuslLayout>,
+    layout_opt: Option<bloody.drive_core.MuslLayout>,
 ) -> MuslAllowedRoots needs { std.os.Libc } {
     let roots = MuslAllowedRoots {}
     if layout_opt is .Some(layout) {
@@ -277,7 +277,7 @@ priv fn native_musl_allowed_roots(
 
 priv fn native_refuse_musl_flag_check(
     check: NativeMuslFlagCheck,
-    target: blood.drive_core.Target,
+    target: bloody.drive_core.Target,
 ) fails { NativeFault } {
     match check {
         .Ok => ()
@@ -301,18 +301,18 @@ priv struct ValidatedMuslOverride {
 
 priv fn native_validate_musl_sysroot_flag(
     sr: str,
-    target: blood.drive_core.Target,
+    target: bloody.drive_core.Target,
     mut cache: Map<str, ValidatedMuslOverride>,
 ) -> ValidatedMuslOverride needs { std.os.Libc } fails { NativeFault } {
     if cache.get_cloned(sr) is .Some(hit) { return hit }
-    let .Some(layout) = blood.drive_core.musl_validate_sysroot_override(target, sr) else {
+    let .Some(layout) = bloody.drive_core.musl_validate_sysroot_override(target, sr) else {
         fail .Cc {
             at: "c_flags",
             exit: 2,
             stderr: "refused invalid or non-musl --sysroot `$sr` for ${target.triple()}: --sysroot must point to an arch-verified musl sysroot",
         }
     }
-    let .Some(flags) = blood.drive_core.musl_c_compile_flags_for_layout(layout) else {
+    let .Some(flags) = bloody.drive_core.musl_c_compile_flags_for_layout(layout) else {
         fail .Cc {
             at: "c_flags",
             exit: 2,
@@ -336,7 +336,7 @@ priv fn native_validate_musl_sysroot_flag(
 /// refused pre-spawn (`exit: 2`) on every source regardless of `-nostdinc` / `--sysroot`.
 priv fn native_plan_with_musl_headers(
     move plan: NativePlan,
-    target: blood.drive_core.Target,
+    target: bloody.drive_core.Target,
 ) -> NativePlan needs { std.os.Libc } fails { NativeFault } {
     if plan.sources.len() == 0 || !target.is_musl() {
         return plan
@@ -368,21 +368,21 @@ priv fn native_plan_with_musl_headers(
     }
 
     let need_plan_roots = plan.include_dirs.len() > 0 || plan.c_flags.len() > 0 || !all_sources_have_sysroot
-    let default_layout: Option<blood.drive_core.MuslLayout> = .None
+    let default_layout: Option<bloody.drive_core.MuslLayout> = .None
     let default_mflags: Vec<str> = []
     if any_need_default {
-        let .Some(layout) = blood.drive_core.musl_resolve_layout(target) else {
+        let .Some(layout) = bloody.drive_core.musl_resolve_layout(target) else {
             fail .Cc {
                 at: "compile ${target.triple()}",
                 exit: 2,
-                stderr: blood.drive_core.musl_missing_headers_message(target),
+                stderr: bloody.drive_core.musl_missing_headers_message(target),
             }
         }
-        let .Some(resolved_flags) = blood.drive_core.musl_c_compile_flags_for_layout(layout) else {
+        let .Some(resolved_flags) = bloody.drive_core.musl_c_compile_flags_for_layout(layout) else {
             fail .Cc {
                 at: "compile ${target.triple()}",
                 exit: 2,
-                stderr: blood.drive_core.musl_missing_headers_message(target),
+                stderr: bloody.drive_core.musl_missing_headers_message(target),
             }
         }
         default_layout = .Some(layout)
@@ -391,7 +391,7 @@ priv fn native_plan_with_musl_headers(
         // Opportunistically resolve the target's musl layout so explicit `-nostdinc`/`-nostdlibinc`
         // callers passing the target's own validated musl headers are not falsely refused; skipped
         // when `plan.include_dirs`/`plan.c_flags` are empty and every source passes `--sysroot`.
-        default_layout = blood.drive_core.musl_resolve_layout(target)
+        default_layout = bloody.drive_core.musl_resolve_layout(target)
     }
 
     let plan_roots = if !need_plan_roots {
@@ -471,18 +471,18 @@ priv fn native_plan_for_target(
     objs_dir: str,
     cc_path: str,
     cc: CcIdentity,
-    target: blood.drive_core.Target,
-    purpose: blood.drive_core.EmitPurpose,
+    target: bloody.drive_core.Target,
+    purpose: bloody.drive_core.EmitPurpose,
 ) -> NativePlan needs { std.os.Libc } fails { NativeFault } {
     let target_flag = cc_target_flag_for_identity(cc, target)
-    let eff_cc = blood.drive_core.cc_resolve_for_target(cc_path, target)
+    let eff_cc = bloody.drive_core.cc_resolve_for_target(cc_path, target)
     let plan = NativePlan.for_spec(spec, objs_dir, eff_cc, cc_identity_for_target(cc, target), target_flag, purpose)
     native_plan_with_musl_headers(move plan, target)?
 }
 
 /// Map each claimed source path to its winning unit index, preferring the first external unit
 /// when multiple units claim the same source, otherwise the first claiming unit.
-priv fn native_unit_index_by_source(units: Vec<blood.drive_core.NativeUnitGroup>) -> Map<str, u64> {
+priv fn native_unit_index_by_source(units: Vec<bloody.drive_core.NativeUnitGroup>) -> Map<str, u64> {
     let by_src = Map.new<str, u64>()
     for ui in 0u64..units.len() {
         let ext = units[ui].is_external
@@ -496,7 +496,7 @@ priv fn native_unit_index_by_source(units: Vec<blood.drive_core.NativeUnitGroup>
     by_src
 }
 
-priv fn native_compile_flags(purpose: blood.drive_core.EmitPurpose, cc: CcIdentity, flags: Vec<str>, dirs: Vec<str>) -> Vec<str> {
+priv fn native_compile_flags(purpose: bloody.drive_core.EmitPurpose, cc: CcIdentity, flags: Vec<str>, dirs: Vec<str>) -> Vec<str> {
     let all = flags.clone()
     if native_flags_hazard(flags) is .None {
         for d in dirs { if d != "" { all.push("-I$d") } }
@@ -511,7 +511,7 @@ priv fn native_source_for(
     spec: NativeLinkSpec,
     src: str,
     cc: CcIdentity,
-    purpose: blood.drive_core.EmitPurpose,
+    purpose: bloody.drive_core.EmitPurpose,
     by_src: Map<str, u64>,
     mut unit_flags: Vec<Option<Vec<str>>>,
     mut flat_flags: Option<Vec<str>>,
@@ -577,7 +577,7 @@ pub fn native_spec_refused(spec: NativeLinkSpec) -> Option<str> {
     }
     for f in flags {
         if f == "-fvisibility=hidden" || f == "-mtls-dialect=gnu2" { continue }
-        if !blood.drive_core.c_flag_allowed(f, true) { return .Some(f.clone()) }
+        if !bloody.drive_core.c_flag_allowed(f, true) { return .Some(f.clone()) }
     }
     .None
 }
@@ -614,7 +614,7 @@ priv fn dep_is_ws(b: u8) -> bool {
 /// Makefile rule target separator.
 priv fn dep_is_drive_colon(text: str, i: u64) -> bool {
     if i == 0 || i + 1 >= text.len { return false }
-    if !blood.drive_core.ascii_is_alpha(text.byte(i - 1)) { return false }
+    if !bloody.drive_core.ascii_is_alpha(text.byte(i - 1)) { return false }
     if i >= 2 && !dep_is_ws(text.byte(i - 2)) { return false }
     let nxt = text.byte(i + 1)
     nxt == '\\' || nxt == '/'
@@ -657,7 +657,7 @@ priv fn native_parse_depfile(text: str) -> Vec<str> {
 /// kind or lookup error; the depfile handles the selected header's bytes.
 priv fn native_search_entry(dir: str, e: std.sys.DirEntry) -> str needs { std.os.Libc } {
     if !(e.kind is .Symlink) { return "${e.kind}:${e.name}" }
-    let path = std.bytes.of_str(blood.drive_core.path_join_sep(dir, e.name))
+    let path = std.bytes.of_str(bloody.drive_core.path_join_sep(dir, e.name))
     let target = try {
         let st = std.sys.stat_meta(std.os.stat_bytes(path.view_of())?)
         "${st.kind}"
@@ -673,12 +673,12 @@ const NATIVE_INCLUDE_ENV: [str; 2] = ["SDKROOT", "INCLUDE"]
 /// Include-path and option-override variables Clang would read from the caller's environment.
 /// Every `clang` a native compile or probe starts runs without them (`native_cc_command`), so a
 /// package's sources see only the flags, `include_dirs`, and `-I` its manifest declares.
-pub const NATIVE_SCRUBBED_ENV: [str; 6] = blood.drive_core.CC_SCRUBBED_ENV
+pub const NATIVE_SCRUBBED_ENV: [str; 6] = bloody.drive_core.CC_SCRUBBED_ENV
 
 /// The inherited environment without `NATIVE_SCRUBBED_ENV` (names matched ASCII
 /// case-insensitively, as Windows reads them).
 pub fn native_cc_env() -> Vec<str> needs { std.os.Libc } {
-    blood.drive_core.cc_scrubbed_env()
+    bloody.drive_core.cc_scrubbed_env()
 }
 
 /// `argv` as the `Command` a native compile or probe runs: stderr captured, stdout dropped, and
@@ -717,7 +717,7 @@ priv fn native_dep_cache_path(plan: NativePlan, src_path: str, c_driver_id: str,
         }
     }
     native_field(mut m, src_path); native_field_bytes(mut m, src)
-    "${plan.objs_dir}/c${blood.digest("blood.native.dep.v4", m.view_of()).hex()}.d"
+    "${plan.objs_dir}/c${bloody.digest("bloody.native.dep.v4", m.view_of()).hex()}.d"
 }
 
 /// One key field: its byte length, a newline, then its bytes, so no two field lists can spell one
@@ -736,21 +736,21 @@ priv fn native_field_bytes(mut m: std.bytes.Bytes, bytes: [u8]) {
 /// Clang expands date and time macros from SOURCE_DATE_EPOCH, even in
 /// include directives. Bind the epoch to the digest checked on depfile
 /// hits and used in object keys. An empty value is distinct from unset.
-priv fn native_preprocessor_digest(headers: blood.Hash, epoch: Option<std.bytes.Bytes>) -> blood.Hash {
+priv fn native_preprocessor_digest(headers: bloody.Hash, epoch: Option<std.bytes.Bytes>) -> bloody.Hash {
     let m = std.bytes.Bytes.new()
-    m.push_bytes(blood.hash_to_bytes(headers))
+    m.push_bytes(bloody.hash_to_bytes(headers))
     if epoch is .Some(value) { native_field_bytes(mut m, value.view_of()) }
-    blood.digest("b2.native.cpp.v1", m.view_of())
+    bloody.digest("b2.native.cpp.v1", m.view_of())
 }
 
 /// The digest of the selected paths, their contents and the reproducible build epoch.
-priv fn native_header_digest(mut disk: blood.drive_core.Disk, headers: Vec<str>) -> blood.Hash needs { std.os.Libc } fails { NotFound, blood.drive_core.IoFailed } {
+priv fn native_header_digest(mut disk: bloody.drive_core.Disk, headers: Vec<str>) -> bloody.Hash needs { std.os.Libc } fails { NotFound, bloody.drive_core.IoFailed } {
     let memo = NativeProbeMemo.new()
     let (digest, _) = np_headers_digest(mut disk, mut memo, headers, [], false, Set.new())?
     digest
 }
 
-/// One native object's key: `BLAKE3("blood.native.obj.v2", …)` over the compiler identity, the
+/// One native object's key: `BLAKE3("bloody.native.obj.v2", …)` over the compiler identity, the
 /// deployment target, the flags, the ordered `include_dirs` and ordered `NATIVE_INCLUDE_ENV`
 /// roots (when non-empty, so `#include_next` order flips `[A, B]` vs `[B, A]` or `CPATH=A:B` vs
 /// `CPATH=B:A` never collide even when the sorted depfile set matches), the source bytes and the
@@ -764,8 +764,8 @@ priv fn native_job_key(
     src_path: str,
     c_driver_id: str,
     src: [u8],
-    headers: blood.Hash,
-) -> blood.Hash {
+    headers: bloody.Hash,
+) -> bloody.Hash {
     let m = std.bytes.Bytes.new()
     native_push_identity_fields(mut m, cc, c_driver_id, target_flag, flags)
     if include_dirs.len() > 0 {
@@ -784,16 +784,16 @@ priv fn native_job_key(
     }
     native_field_bytes(mut m, src)
     native_field(mut m, headers.hex())
-    blood.digest("blood.native.obj.v2", m.view_of())
+    bloody.digest("bloody.native.obj.v2", m.view_of())
 }
 
-priv fn native_obj_key(cc: CcIdentity, target_flag: str, flags: Vec<str>, src: [u8], headers: blood.Hash) -> blood.Hash {
+priv fn native_obj_key(cc: CcIdentity, target_flag: str, flags: Vec<str>, src: [u8], headers: bloody.Hash) -> bloody.Hash {
     native_job_key(cc, target_flag, flags, [], [], "", "", src, headers)
 }
 
 /// One native object's place in `objs_dir`: `c<hex>.o`, beside the LLVM emitters' `o<hex>.o` so a
 /// cache reader tells a C object from a `.ll` one by its name alone.
-pub fn native_obj_path(objs_dir: str, key: blood.Hash) -> str { "$objs_dir/c${key.hex()}.o" }
+pub fn native_obj_path(objs_dir: str, key: bloody.Hash) -> str { "$objs_dir/c${key.hex()}.o" }
 
 /// Target library filename dialect for `native_lib_cands`.
 @derive(Copy)
@@ -809,7 +809,7 @@ priv fn native_lib_cands(l: str, os: NativeLibOs) -> Vec<str> {
             let ext = compiler.target_profile(compiler.LlvmTarget.Aarch64MacOs).dylib_ext()
             ["lib$l$ext", "lib$l.tbd", "lib$l.so", "lib$l.a"]
         }
-        NativeLibOs.Windows => if blood.drive_core.ascii_ends_with_ignore_case(l, ".lib") {
+        NativeLibOs.Windows => if bloody.drive_core.ascii_ends_with_ignore_case(l, ".lib") {
             [l.clone()]
         } else {
             ["$l.lib", "lib$l.lib", "lib$l.a"]
@@ -823,7 +823,7 @@ priv fn native_lib_cands(l: str, os: NativeLibOs) -> Vec<str> {
 
 /// Last Apple sysroot named by driver or linker flags in `list`.
 priv fn np_last_link_sysroot_in(list: Vec<str>) -> Option<str> {
-    blood.drive_core.cc_flags_last_apple_sysroot(list)
+    bloody.drive_core.cc_flags_last_apple_sysroot(list)
 }
 
 /// Zero-spawn lookup of the active host `MacOSX.sdk` directory (`DEVELOPER_DIR`, Xcode.app, or CLT).
@@ -832,7 +832,7 @@ pub fn np_default_macos_sdk_dir() -> Option<str> needs { std.os.Libc } {
     let cands: Vec<str> = []
     if provide { std.sys.SystemEnv } { std.sys.Env.var_bytes("DEVELOPER_DIR") } is .Some(raw) {
         if (try std.bytes.to_str(raw.view_of())).ok() is .Some(dev) {
-            let d = blood.drive_core.path_to_slashes(dev.trim())
+            let d = bloody.drive_core.path_to_slashes(dev.trim())
             if d != "" {
                 cands.push("$d/$NP_XCODE_MACOS_SDKS_REL/MacOSX.sdk")
                 cands.push("$d/SDKs/MacOSX.sdk")
@@ -856,7 +856,7 @@ pub fn native_apple_link_sysroot(cc_flags: Vec<str>, ld_flags: Vec<str>) -> Opti
     if provide { std.sys.SystemEnv } { std.sys.Env.var_bytes("SDKROOT") } is .Some(raw) {
         if (try std.bytes.to_str(raw.view_of())).ok() is .Some(sdk) {
             let trimmed = sdk.trim()
-            if trimmed != "" { return .Some(blood.drive_core.path_to_slashes(trimmed)) }
+            if trimmed != "" { return .Some(bloody.drive_core.path_to_slashes(trimmed)) }
         }
     }
     .None

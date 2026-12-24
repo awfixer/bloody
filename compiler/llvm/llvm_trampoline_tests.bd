@@ -51,7 +51,7 @@ test "a mutable slice crosses a trampoline without readonly, a record slot takes
     let ir: str = ""
     trampoline_ir(mut ir, m, mut memo, mut traps, LlvmTarget.X86_64Linux, flags, 1, cb)?
 
-    assert ir.contains("define internal void @__blood_cb_")
+    assert ir.contains("define internal void @__bloody_cb_")
     assert ir.contains("(ptr %p0, i64 %pl0, i64 %p1")
     assert !ir.contains("ptr readonly %p0") && !ir.contains("nocapture %p0")
     assert ir.contains("ptr align 4 %p0, i64 %pl0")
@@ -59,10 +59,10 @@ test "a mutable slice crosses a trampoline without readonly, a record slot takes
     assert ir.contains("%pa1 = alloca i64, align 4")
     assert ir.contains("store i64 %p1, ptr %pa1, align 4")
     assert ir.contains("ptr nonnull align 4 %pa1") && !ir.contains("readonly align 4 %pa1")
-    assert !ir.contains("@__blood_cbctx_")
-    assert ir.contains("%cb_base_p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_base)") && ir.contains("%cb_base_in = load ptr, ptr %cb_base_p") && ir.contains("%cb_arena_owned = icmp eq ptr %cb_base_in, null")
-    assert ir.contains("call void @__blood_cb_arena_exit()")
-    assert tracked_meta(memo).tls.contains("@__blood_arena_wm") && tracked_meta(memo).tls.contains("@__blood_arena_base")
+    assert !ir.contains("@__bloody_cbctx_")
+    assert ir.contains("%cb_base_p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_arena_base)") && ir.contains("%cb_base_in = load ptr, ptr %cb_base_p") && ir.contains("%cb_arena_owned = icmp eq ptr %cb_base_in, null")
+    assert ir.contains("call void @__bloody_cb_arena_exit()")
+    assert tracked_meta(memo).tls.contains("@__bloody_arena_wm") && tracked_meta(memo).tls.contains("@__bloody_arena_base")
 }
 
 test "a trampoline traps C pointers overlapping a noalias mut record that an atomic slice may write" {
@@ -328,19 +328,19 @@ test "a trampoline checks mut slices and %sret for overlap, traps a length or po
         assert cc != ""
         let full: str = ""
         push_unit_typedefs(mut full, m, mut memo, [3u32], [], [])?
-        full.push("$DECL_TLS_ADDR\n$DECL_UMUL_OVF_I64\n$DECL_UADD_OVF_I64\ndeclare void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\n")
-        full.push("@__blood_rt_tls = dso_local thread_local(initialexec) global { i64, [63 x i64] } { i64 ${std.rt.TLS_FLAG_EXT_512}, [63 x i64] zeroinitializer }, align 16\n")
+        full.push("$DECL_TLS_ADDR\n$DECL_UMUL_OVF_I64\n$DECL_UADD_OVF_I64\ndeclare void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\n")
+        full.push("@__bloody_rt_tls = dso_local thread_local(initialexec) global { i64, [63 x i64] } { i64 ${std.rt.TLS_FLAG_EXT_512}, [63 x i64] zeroinitializer }, align 16\n")
         full.push("${memo_blame_symbol(m, memo, 1)?} = private constant [2 x i8] c\"f\\00\"\n")
         let seen: Vec<str> = []
-        for s in traps.sites { if !seen.contains(s.key) { seen.push(s.key.clone()); if s.key != "@__blood_rt_tls" { full.push(s.text) } } }
+        for s in traps.sites { if !seen.contains(s.key) { seen.push(s.key.clone()); if s.key != "@__bloody_rt_tls" { full.push(s.text) } } }
         let sig = llvm_signature(for_function(m, mut memo.abi, m.functions[0].function))
         full.push("define internal fastcc void ${memo_fn_symbol(m, memo, 1)?}(${c_join(sig.params)}) #0 {\nentry:\n  ret void\n}\n$ir")
-        full.push("define void @w06c_cb(ptr %s, ptr %a, i64 %al, ptr %b, i64 %bl) #0 {\nentry:\n  call void @__blood_cb_${memo_cb_tag(m, memo, 1)?}(ptr sret(${c_agg_type_name(m, mut memo, 0)?}) %s, ptr %a, i64 %al, ptr %b, i64 %bl)\n  ret void\n}\n$UNIT_ATTRS")
+        full.push("define void @w06c_cb(ptr %s, ptr %a, i64 %al, ptr %b, i64 %bl) #0 {\nentry:\n  call void @__bloody_cb_${memo_cb_tag(m, memo, 1)?}(ptr sret(${c_agg_type_name(m, mut memo, 0)?}) %s, ptr %a, i64 %al, ptr %b, i64 %bl)\n  ret void\n}\n$UNIT_ATTRS")
         ir_judge(cc, "w06c_tramp", full)?
-        let dir = std.os.temp_dir("/tmp", "blood-w06c-tramp")?
+        let dir = std.os.temp_dir("/tmp", "bdc-w06c-tramp")?
         shard_test_write("$dir/t.ll", full)?
         let h = "#include <stdint.h>\n#include <unistd.h>\n#include <sys/wait.h>\ntypedef struct { uint64_t a, b, c; } Big;\n"
-        h.push("void __blood_trap_assertion_failed(const void *s) { (void)s; _exit(42); }\nextern void w06c_cb(Big *, uint32_t *, uint64_t, uint32_t *, uint64_t);\nstatic uint32_t buf[64]; static Big out;\n")
+        h.push("void __bloody_trap_assertion_failed(const void *s) { (void)s; _exit(42); }\nextern void w06c_cb(Big *, uint32_t *, uint64_t, uint32_t *, uint64_t);\nstatic uint32_t buf[64]; static Big out;\n")
         h.push("static int trapped(void (*f)(void)) { pid_t p = fork(); if (!p) { f(); _exit(0); } int s = 0; waitpid(p, &s, 0); return WIFEXITED(s) && WEXITSTATUS(s) == 42; }\n")
         h.push("static void t_overlap(void) { w06c_cb(&out, buf, 8, buf + 4, 8); }\nstatic void t_mul(void) { w06c_cb(&out, buf, (1ULL << 62) + 1, buf + 32, 1); }\n")
         h.push("static void t_wrap(void) { w06c_cb(&out, (uint32_t *)(uintptr_t)-16, 8, buf, 1); }\nstatic void t_sret(void) { w06c_cb((Big *)(void *)(buf + 2), buf, 8, buf + 32, 8); }\n")
@@ -397,7 +397,7 @@ test "a C slice its closure reads as view str refuses without the UTF-8 validato
     trampoline_ir(mut ir, m, mut memo2, mut traps2, LlvmTarget.X86_64Linux, unit_flags(), 1, cb)?
     let sym_utf8 = rt_symbol_in(m, memo2, "std.rt.str_utf8_valid")?
     assert ir.contains("call fastcc i1 ${sym_utf8}(i64 %psaddr0, i64 %pl0)")
-    assert ir.contains("%psbad0 = xor i1 %psv0, true") && ir.contains("@__blood_trap_utf8_boundary")
+    assert ir.contains("%psbad0 = xor i1 %psv0, true") && ir.contains("@__bloody_trap_utf8_boundary")
 }
 
 
@@ -455,23 +455,23 @@ test "a C callback's lone slice traps a bool byte past 1, a length whose bytes o
     if std.os.linux() { provide { std.os.Libc } {
         let cc = ir_judge_cc()
         assert cc != ""
-        let full: str = "$DECL_TLS_ADDR\n$DECL_UMUL_OVF_I64\n$DECL_UADD_OVF_I64\ndeclare void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\n"
-        full.push("@__blood_rt_tls = dso_local thread_local(initialexec) global { i64, [63 x i64] } { i64 ${std.rt.TLS_FLAG_EXT_512}, [63 x i64] zeroinitializer }, align 16\n")
+        let full: str = "$DECL_TLS_ADDR\n$DECL_UMUL_OVF_I64\n$DECL_UADD_OVF_I64\ndeclare void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\n"
+        full.push("@__bloody_rt_tls = dso_local thread_local(initialexec) global { i64, [63 x i64] } { i64 ${std.rt.TLS_FLAG_EXT_512}, [63 x i64] zeroinitializer }, align 16\n")
         for d in [1u32, 2u32] { full.push("${memo_blame_symbol(m, memo, d)?} = private constant [2 x i8] c\"f\\00\"\n") }
         let seen: Vec<str> = []
-        for s in traps.sites { if !seen.contains(s.key) { seen.push(s.key.clone()); if s.key != "@__blood_rt_tls" { full.push(s.text) } } }
+        for s in traps.sites { if !seen.contains(s.key) { seen.push(s.key.clone()); if s.key != "@__bloody_rt_tls" { full.push(s.text) } } }
         for d in [1u32, 2u32] {
             let sig = llvm_signature(for_function(m, mut memo.abi, m.functions[(d - 1u32).to_u64()].function))
             full.push("define internal fastcc void ${memo_fn_symbol(m, memo, d)?}(${c_join(sig.params)}) #0 {\nentry:\n  ret void\n}\n")
         }
         full.push(ir)
-        full.push("define void @lone_bool(ptr %a, i64 %al) #0 {\nentry:\n  call void @__blood_cb_${memo_cb_tag(m, memo, 1)?}(ptr %a, i64 %al)\n  ret void\n}\n")
-        full.push("define void @lone_u32(ptr %a, i64 %al) #0 {\nentry:\n  call void @__blood_cb_${memo_cb_tag(m, memo, 2)?}(ptr %a, i64 %al)\n  ret void\n}\n$UNIT_ATTRS")
+        full.push("define void @lone_bool(ptr %a, i64 %al) #0 {\nentry:\n  call void @__bloody_cb_${memo_cb_tag(m, memo, 1)?}(ptr %a, i64 %al)\n  ret void\n}\n")
+        full.push("define void @lone_u32(ptr %a, i64 %al) #0 {\nentry:\n  call void @__bloody_cb_${memo_cb_tag(m, memo, 2)?}(ptr %a, i64 %al)\n  ret void\n}\n$UNIT_ATTRS")
         ir_judge(cc, "lone_slice_tramp", full)?
-        let dir = std.os.temp_dir("/tmp", "blood-lone-tramp")?
+        let dir = std.os.temp_dir("/tmp", "bdc-lone-tramp")?
         shard_test_write("$dir/t.ll", full)?
         let h = "#include <stdint.h>\n#include <unistd.h>\n#include <sys/wait.h>\n"
-        h.push("void __blood_trap_assertion_failed(const void *s) { (void)s; _exit(42); }\nextern void lone_bool(uint8_t *, uint64_t);\nextern void lone_u32(uint32_t *, uint64_t);\nstatic uint8_t flags[4] = { 0, 1, 1, 0 }, bad[4] = { 0, 1, 2, 0 }; static uint32_t buf[16];\n")
+        h.push("void __bloody_trap_assertion_failed(const void *s) { (void)s; _exit(42); }\nextern void lone_bool(uint8_t *, uint64_t);\nextern void lone_u32(uint32_t *, uint64_t);\nstatic uint8_t flags[4] = { 0, 1, 1, 0 }, bad[4] = { 0, 1, 2, 0 }; static uint32_t buf[16];\n")
         h.push("static int trapped(void (*f)(void)) { pid_t p = fork(); if (!p) { f(); _exit(0); } int s = 0; waitpid(p, &s, 0); return WIFEXITED(s) && WEXITSTATUS(s) == 42; }\n")
         h.push("static void t_bool(void) { lone_bool(bad, 4); }\nstatic void t_mul(void) { lone_u32(buf, (1ULL << 62) + 1); }\nstatic void t_wrap(void) { lone_u32((uint32_t *)(uintptr_t)-16, 8); }\n")
         h.push("int main(void) { lone_bool(flags, 4); lone_u32(buf, 16);\n  return (trapped(t_bool) ? 0 : 1) | (trapped(t_mul) ? 0 : 2) | (trapped(t_wrap) ? 0 : 4); }\n")
@@ -506,9 +506,9 @@ test "a mut [bool] lent to a C call has its bytes checked when the call returns,
     c_allocas(mut allocs, fe, mut slots, c, m, mut memo, sig.clone())?
     let body = ""
     c_call(mut body, mut fe, c, m, mut memo, 0, Option.None, sig.clone(), [BirCallArg.ByPlace { place: BirPlace { root: 0, projections: [] }, convention: ParamConvention.Inout }])?
-    assert body.contains("_lh:") && body.contains("call void @__blood_trap_assertion_failed")
+    assert body.contains("_lh:") && body.contains("call void @__bloody_trap_assertion_failed")
     let mb_decl = extern_declaration(m, mut memo, LlvmTarget.X86_64Linux, sig)?
-    let ir = "source_filename = \"mut_bool_slice_probe\"\n${mb_decl}\ndeclare void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\n"
+    let ir = "source_filename = \"mut_bool_slice_probe\"\n${mb_decl}\ndeclare void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\n"
     let seen: Vec<str> = []
     for sd in fe.traps.sites { if !seen.contains(sd.key) { seen.push(sd.key.clone()); ir.push("${sd.key} = private constant [2 x i8] c\"s\\00\"\n") } }
     ir.push("define void @mb_probe(ptr %s_flags) #0 {\nentry_alloca:\n${allocs}${body}  ret void\n}\n${UNIT_ATTRS}")
@@ -516,10 +516,10 @@ test "a mut [bool] lent to a C call has its bytes checked when the call returns,
         let cc = ir_judge_cc()
         assert cc != ""
         ir_judge(cc, "mut_bool_slice", ir)?
-        let dir = std.os.temp_dir("/tmp", "blood-mut-bool-slice")?
+        let dir = std.os.temp_dir("/tmp", "bdc-mut-bool-slice")?
         shard_test_write("${dir}/r.ll", ir)?
         let h = "#include <stdint.h>\n#include <unistd.h>\n#include <sys/wait.h>\ntypedef struct { uint8_t *p; uint64_t n; } Sl;\n"
-        h.push("static uint8_t v = 1, buf[4];\nvoid mb_fill(uint8_t *p, uint64_t n) { if (n > 1) p[1] = v; }\nvoid __blood_trap_assertion_failed(const void *s) { (void)s; _exit(42); }\nextern void mb_probe(Sl *s);\n")
+        h.push("static uint8_t v = 1, buf[4];\nvoid mb_fill(uint8_t *p, uint64_t n) { if (n > 1) p[1] = v; }\nvoid __bloody_trap_assertion_failed(const void *s) { (void)s; _exit(42); }\nextern void mb_probe(Sl *s);\n")
         h.push("static void t_bad(void) { Sl s = { buf, 4 }; v = 2; mb_probe(&s); }\n")
         h.push("int main(void) {\n  Sl s = { buf, 4 }; mb_probe(&s);\n  if (buf[1] != 1) return 1;\n  pid_t p = fork(); if (!p) { t_bad(); _exit(0); } int st = 0; waitpid(p, &st, 0);\n  return (WIFEXITED(st) && WEXITSTATUS(st) == 42) ? 0 : 2;\n}\n")
         shard_test_write("${dir}/h.c", h)?
@@ -1000,7 +1000,7 @@ test "callback trampolines isolate TLS_CONT_STATE across all modes and targets, 
         let ret = ltf_pos(ir, "  ret i64 ")
         assert pop < r_do && r_do < r_st && r_st < r_done && r_done < ret && ret < ir.len
         if uses_arena { assert ltf_pos(ir, "cb_ret:\n") < pop }
-        let has_tls = for r in traps.sites { if r.key == "@__blood_rt_tls" { break true } } else { false }
+        let has_tls = for r in traps.sites { if r.key == "@__bloody_rt_tls" { break true } } else { false }
         assert has_tls
     }
 
@@ -1030,9 +1030,9 @@ test "callback trampolines isolate TLS_CONT_STATE across all modes and targets, 
             assert call < pop && pop < r_do && r_do < r_done
             assert std.text.count(ir, "  store ptr %cb_uw_in, ptr %cb_uw_hp, align 8\n") == 1
             assert !ir.contains("store ptr %cb_csn_in, ptr %cb_csn_hp")
-            let has_ctx = for r in traps.sites { if r.key == "@__blood_ctx_restore_head" { break true } } else { false }
-            let has_jmp = for r in traps.sites { if r.key == "@__blood_export_jmp" { break true } } else { false }
-            let has_tls = for r in traps.sites { if r.key == "@__blood_rt_tls" { break true } } else { false }
+            let has_ctx = for r in traps.sites { if r.key == "@__bloody_ctx_restore_head" { break true } } else { false }
+            let has_jmp = for r in traps.sites { if r.key == "@__bloody_export_jmp" { break true } } else { false }
+            let has_tls = for r in traps.sites { if r.key == "@__bloody_rt_tls" { break true } } else { false }
             assert has_ctx && has_jmp && has_tls
         }
     }
@@ -1044,7 +1044,7 @@ test "callback trampolines isolate TLS_CONT_STATE across all modes and targets, 
     let ir_r = ltf_tramp_ir(mr, mut memo_r, mut traps_r, target, unit_flags(), 10, ltf_cb_bare(), RtMode.Resident)?
     assert ir_r.contains("  %cb_csave = alloca i64, align 8\n") && ir_r.contains("cbc_saved:\n") && ir_r.contains("cbr_done:\n")
     assert !ir_r.contains("%cb_csnode") && !ir_r.contains("%cb_uwnode")
-    let res_tls = for r in traps_r.sites { if r.key == "@__blood_rt_tls" { break true } } else { false }
+    let res_tls = for r in traps_r.sites { if r.key == "@__bloody_rt_tls" { break true } } else { false }
     assert res_tls
 
     let eh_m = ltf_cb_module()
@@ -1053,12 +1053,12 @@ test "callback trampolines isolate TLS_CONT_STATE across all modes and targets, 
     let eh_traps = trap_table()
     let ir_eh = ltf_tramp_ir(eh_m, mut eh_memo, mut eh_traps, LlvmTarget.Aarch64MacOs, unit_flags(), 10, ltf_cb_bare(), RtMode.HostExport)?
     let eh_saved = ltf_pos(ir_eh, "cbc_saved:\n")
-    let eh_enter = ltf_pos(ir_eh, "call void @__blood_export_enter(ptr %cb_xframe")
+    let eh_enter = ltf_pos(ir_eh, "call void @__bloody_export_enter(ptr %cb_xframe")
     let eh_push = ltf_pos(ir_eh, "  store ptr %cb_mnode, ptr %cb_ctx_hp, align 8\n")
     let eh_cs = ltf_pos(ir_eh, "  store ptr %cb_csnode, ptr %cb_csn_hp, align 8\n")
     let eh_call = ltf_pos(ir_eh, "invoke fastcc i64 ")
     assert eh_saved < eh_enter && eh_enter < eh_push && eh_push < eh_cs && eh_cs < eh_call
-    let eh_leave = ltf_pos(ir_eh, "  store ptr %cb_ctx_in, ptr %cb_ctx_hp, align 8\n  call void @__blood_export_leave(ptr %cb_xframe)\n")
+    let eh_leave = ltf_pos(ir_eh, "  store ptr %cb_ctx_in, ptr %cb_ctx_hp, align 8\n  call void @__bloody_export_leave(ptr %cb_xframe)\n")
     let eh_r_do = ltf_pos(ir_eh, "cbr_do:\n")
     assert eh_call < eh_leave && eh_leave < eh_r_do
     let eh_pad = ir_eh[ltf_pos(ir_eh, "cb_eh_cleanup:\n")..].clone()
@@ -1076,7 +1076,7 @@ test "callback trampolines isolate TLS_CONT_STATE across all modes and targets, 
     let ir_l = ""
     push_rows_text(mut ir_l, rows_l)
     let l_ret = ltf_pos(ir_l, "cb_ret:\n")
-    let l_pop = ltf_pos(ir_l, "  store ptr %cb_ctx_in, ptr %cb_ctx_hp, align 8\n  call void @__blood_export_leave(ptr %cb_xframe)\n")
+    let l_pop = ltf_pos(ir_l, "  store ptr %cb_ctx_in, ptr %cb_ctx_hp, align 8\n  call void @__bloody_export_leave(ptr %cb_xframe)\n")
     let l_jmp = ltf_pos(ir_l, "  store ptr %cb_jp_back_ret, ptr %cb_jp_tp_ret, align 8\n")
     let l_r_do = ltf_pos(ir_l, "cbr_do:\n")
     assert l_ret < l_pop && l_pop < l_jmp && l_jmp < l_r_do
@@ -1140,7 +1140,7 @@ test "callback trampolines isolate TLS_CONT_STATE across all modes and targets, 
             let sym = memo_fn_symbol(m, memo, 10)?
             let sig = llvm_signature(for_function(m, mut memo.abi, m.functions[3].function))
             let full: str = "source_filename = \"cb_cont\"\n$DECL_TLS_ADDR\n"
-            full.push("declare void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\n")
+            full.push("declare void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\n")
             for sd in sorted_defs(traps.sites) {
                 if sd.key.starts_with("@.site_") || sd.key.starts_with("@.lsite_") {
                     full.push("${sd.key} = private constant [2 x i8] c\"s\\00\"\n")
@@ -1148,7 +1148,7 @@ test "callback trampolines isolate TLS_CONT_STATE across all modes and targets, 
             }
             full.push("define internal fastcc ${sig.ret} $sym(${c_join(sig.params)}) #0 {\nentry:\n  ret ${sig.ret} 0\n}\n")
             full.push(tr)
-            full.push("define void @cb_cont_$tag(i64 %x) #0 {\nentry:\n  %r = call ${sig.ret} @__blood_cb_$tag(i64 %x)\n  ret void\n}\n$UNIT_ATTRS")
+            full.push("define void @cb_cont_$tag(i64 %x) #0 {\nentry:\n  %r = call ${sig.ret} @__bloody_cb_$tag(i64 %x)\n  ret void\n}\n$UNIT_ATTRS")
             ir_judge(cc, "cb_cont", full)?
         }
         // Fallible adopted-arena callback: cb_abort runs arena teardown, sentinel/mask
@@ -1165,14 +1165,14 @@ test "callback trampolines isolate TLS_CONT_STATE across all modes and targets, 
             push_rows_text(mut tr_f, rows_f)
             let sym_f = memo_fn_symbol(mf, memo_f, 4)?
             let sig_f = llvm_signature(for_function(mf, mut memo_f.abi, mf.functions[1].function))
-            let full_f: str = "source_filename = \"cb_fall_arena\"\n$DECL_TLS_ADDR\n@__blood_arena_base = external thread_local(initialexec) global ptr, align 8\n@__blood_arena_wm = external thread_local(initialexec) global i64, align 8\ndeclare void @__blood_arena_restore(i64) nounwind\ndeclare hidden void @__blood_arena_foreign_exit() noinline nounwind\ndeclare void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\ndeclare hidden void @__blood_trap_callback_off_thread(ptr) cold noreturn nounwind\n"
+            let full_f: str = "source_filename = \"cb_fall_arena\"\n$DECL_TLS_ADDR\n@__bloody_arena_base = external thread_local(initialexec) global ptr, align 8\n@__bloody_arena_wm = external thread_local(initialexec) global i64, align 8\ndeclare void @__bloody_arena_restore(i64) nounwind\ndeclare hidden void @__bloody_arena_foreign_exit() noinline nounwind\ndeclare void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\ndeclare hidden void @__bloody_trap_callback_off_thread(ptr) cold noreturn nounwind\n"
             emit_enum_typedefs(mut full_f, mf, mut memo_f)
             for sd in sorted_defs(traps_f.sites) {
                 if sd.key.starts_with("@.site_") || sd.key.starts_with("@.lsite_") {
                     full_f.push("${sd.key} = private constant [2 x i8] c\"s\\00\"\n")
                 } else { full_f.push(sd.text) }
             }
-            push_cb_arena_exit(mut full_f, "@__blood_cb_arena_exit")
+            push_cb_arena_exit(mut full_f, "@__bloody_cb_arena_exit")
             let ret_f: str = if sig_f.ret == "void" { "  ret void\n" } else { "  ret ${sig_f.ret} zeroinitializer\n" }
             full_f.push("define internal fastcc ${sig_f.ret} $sym_f(${c_join(sig_f.params)}) #0 {\nentry:\n${ret_f}}\n")
             full_f.push(tr_f)
@@ -1202,8 +1202,8 @@ test "a Program or Resident callback trampoline isolates TLS_CONT_STATE with its
         let r_done = ltf_pos(ir, "cbr_done:\n")
         assert sv_do < sv_p && sv_p < saved && saved < call && call < cb_ret && cb_ret < r_do && r_do < r_st && r_st < r_done
         assert !ir.contains("%cb_csnode") && !ir.contains("%cb_uwnode") && !ir.contains("cb_csn_do:") && !ir.contains("cb_uwm_do:")
-        let decl: str = for r in traps.sites { if r.key == "@__blood_rt_tls" { break r.text.clone() } } else { "" }
-        assert decl.contains("@__blood_rt_tls = external dso_local") && decl.contains("thread_local") && decl.contains("[512 x i8]")
+        let decl: str = for r in traps.sites { if r.key == "@__bloody_rt_tls" { break r.text.clone() } } else { "" }
+        assert decl.contains("@__bloody_rt_tls = external dso_local") && decl.contains("thread_local") && decl.contains("[512 x i8]")
     }
 }
 
@@ -1224,10 +1224,10 @@ test "a Wasm callback trampoline isolates TLS_CONT_STATE with its 32-bit GEP and
         let off = std.rt.TLS_CONT_STATE
         assert ir.contains("  %cb_csave = alloca i64, align 8\n") && ir.contains("cs_sv_do:\n") && ir.contains("cbc_saved:\n") && ir.contains("cbr_do:\n") && ir.contains("cbr_done:\n")
         assert ir.contains("%css_p = getelementptr i8, ptr %css_tp, i32 ${off}") && ir.contains("%cbr_p = getelementptr i8, ptr %cbr_tp, i32 ${off}")
-        assert ir.contains("@__blood_rt_tls") && !ir.contains("%cb_csnode") && !ir.contains("%cb_uwnode") && !ir.contains("cb_csn_do:") && !ir.contains("cb_uwm_do:")
-        let has_tls = for r in traps.sites { if r.key == "@__blood_rt_tls" { break true } } else { false }
+        assert ir.contains("@__bloody_rt_tls") && !ir.contains("%cb_csnode") && !ir.contains("%cb_uwnode") && !ir.contains("cb_csn_do:") && !ir.contains("cb_uwm_do:")
+        let has_tls = for r in traps.sites { if r.key == "@__bloody_rt_tls" { break true } } else { false }
         assert has_tls
-        let decl: str = for r in traps.sites { if r.key == "@__blood_rt_tls" { break r.text.clone() } } else { "" }
+        let decl: str = for r in traps.sites { if r.key == "@__bloody_rt_tls" { break r.text.clone() } } else { "" }
         assert decl == rt_cell_global_for(mode, wt, RtSingleton.Tls)
         assert decl.contains(if mode is RtMode.Shared { "[256 x i8]" } else { "[512 x i8]" })
     }
@@ -1254,7 +1254,7 @@ test "trampoline_for validates fails return_type and inline-vs-nominal enum pari
     let cb = ltf_cb_tls()
 
     // Missing nominal enum row (with valid return_type so preflight reaches the nominal lookup)
-    // fails before pushing @__blood_cbctx_* or recording TLS tracking.
+    // fails before pushing @__bloody_cbctx_* or recording TLS tracking.
     let m_miss = ltf_cb_module()
     m_miss.enums = []
     m_miss.enum_order = []
@@ -1321,7 +1321,7 @@ test "trampoline_for validates fails return_type and inline-vs-nominal enum pari
     dup_res.variants[0].fields[0].ty = dup_i32
     m_dup.functions[2].function.fails = Option.Some(dup_res)
     let (r_ok, rows_ok, _, tls_ok) = ltt_tls_run(m_dup, LlvmTarget.X86_64Linux, RtMode.Program, cb)
-    assert r_ok == "" && rows_ok.len() == 2 && rows_ok[0].key.starts_with("@__blood_cbctx_") && rows_ok[1].key.starts_with("@__blood_cb_")
+    assert r_ok == "" && rows_ok.len() == 2 && rows_ok[0].key.starts_with("@__bloody_cbctx_") && rows_ok[1].key.starts_with("@__bloody_cb_")
     assert tls_ok.len() == 1 && tls_ok[0] == rows_ok[0].key
 
     // Late emission failure past the capture loop (exact 16 MiB capture fits; continuation save
@@ -1343,12 +1343,12 @@ test "trampoline_for validates fails return_type and inline-vs-nominal enum pari
     let (r_late, nr_late, _, tls_late) = ltt_tls_fail_reason(m_late, cb)
     assert r_late.contains("stack frame size") && nr_late == 0 && tls_late == 0
 
-    // Darwin embeds_eh with !uses_arena: late failure leaves @__blood_arena_wm untracked, and
-    // success preserves @__blood_cbctx_* before @__blood_arena_wm.
+    // Darwin embeds_eh with !uses_arena: late failure leaves @__bloody_arena_wm untracked, and
+    // success preserves @__bloody_cbctx_* before @__bloody_arena_wm.
     let m_eh = ltf_cb_module()
     let cb_bad_handle = CCallback { params: [CParam.Int { scalar: BirScalar.I64 }], ret: CRet.Handle { nullable: true }, target: Option.Some(9), captures: 2 }
     let (r_eh_fail, rows_eh_fail, _, tls_eh_fail) = ltt_tls_run(m_eh, LlvmTarget.Aarch64MacOs, RtMode.HostExport, cb_bad_handle)
     assert r_eh_fail != "" && rows_eh_fail.len() == 0 && tls_eh_fail.len() == 0
     let (r_eh_ok, rows_eh_ok, _, tls_eh_ok) = ltt_tls_run(m_eh, LlvmTarget.Aarch64MacOs, RtMode.HostExport, cb)
-    assert r_eh_ok == "" && rows_eh_ok.len() == 2 && tls_eh_ok.len() == 2 && tls_eh_ok[0] == rows_eh_ok[0].key && tls_eh_ok[1] == "@__blood_arena_wm"
+    assert r_eh_ok == "" && rows_eh_ok.len() == 2 && tls_eh_ok.len() == 2 && tls_eh_ok[0] == rows_eh_ok[0].key && tls_eh_ok[1] == "@__bloody_arena_wm"
 }

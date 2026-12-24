@@ -1,37 +1,37 @@
 /// `--rt-prefix`: two Bloody libraries in one process each keep their own five host hooks, both as
 /// `--cdylib`s loaded `RTLD_GLOBAL` and as `--staticlib`s linked into one app.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 test "--rt-prefix renames the five host hooks in the allowlist, the version script, the Mach-O list, every format's link aliases and the archive prelink" {
-    assert rt_prefix_ok("liba") && rt_prefix_ok("Lib_2") && rt_prefix_ok("blood") && rt_prefix_ok("a")
+    assert rt_prefix_ok("liba") && rt_prefix_ok("Lib_2") && rt_prefix_ok("bloody") && rt_prefix_ok("a")
     for bad in ["", "1lib", "_lib", "lib_", "li-b", "lib.a", "li b", "abcdefghijklmnopqrstuvwxyzabcdefg"] { assert !rt_prefix_ok(bad) }
-    assert rt_prefix_effective("blood") == "" && rt_prefix_effective("") == "" && rt_prefix_effective("liba") == "liba"
+    assert rt_prefix_effective("bloody") == "" && rt_prefix_effective("") == "" && rt_prefix_effective("liba") == "liba"
     let plain = cdylib_host_hooks_for("")
     assert plain.len() == 5u64
-    for i in 0..5 { assert plain[i] == CDYLIB_HOST_HOOKS[i] && cdylib_host_hooks_for("blood")[i] == CDYLIB_HOST_HOOKS[i] }
+    for i in 0..5 { assert plain[i] == CDYLIB_HOST_HOOKS[i] && cdylib_host_hooks_for("bloody")[i] == CDYLIB_HOST_HOOKS[i] }
     let hooks = cdylib_host_hooks_for("liba")
     assert hooks.len() == 5u64
     assert hooks[0] == "liba_thread_enter" && hooks[1] == "liba_thread_leave" && hooks[2] == "liba_last_trap_code"
     assert hooks[3] == "liba_last_trap_msg" && hooks[4] == "liba_cdylib_last_trap"
 
-    let allow = cdylib_export_allowlist_for(["c_add", "__blood_rt_init"], "liba")
+    let allow = cdylib_export_allowlist_for(["c_add", "__bloody_rt_init"], "liba")
     assert allow.len() == 6u64 && allow.contains("c_add")
     for h in hooks { assert allow.contains(h) }
     for h in CDYLIB_HOST_HOOKS { assert !allow.contains(h) }
     let ver = cdylib_elf_version_script_prefixed(Option.Some(["c_add"]), "liba", LINUX_X64)
-    assert ver.contains("    \"liba_last_trap_code\";\n") && !ver.contains("\"blood_last_trap_code\"") && ver.ends_with("  local: *;\n};\n")
-    assert cdylib_elf_version_script_prefixed(Option.Some(["c_add"]), "blood", LINUX_X64) == cdylib_elf_version_script_prefixed(Option.Some(["c_add"]), "", LINUX_X64)
+    assert ver.contains("    \"liba_last_trap_code\";\n") && !ver.contains("\"bloody_last_trap_code\"") && ver.ends_with("  local: *;\n};\n")
+    assert cdylib_elf_version_script_prefixed(Option.Some(["c_add"]), "bloody", LINUX_X64) == cdylib_elf_version_script_prefixed(Option.Some(["c_add"]), "", LINUX_X64)
     let mac = cdylib_apple_export_list_for(["c_add"], "liba")
-    assert mac.contains("_c_add\n") && mac.contains("_liba_thread_enter\n") && !mac.contains("_blood_thread_enter")
+    assert mac.contains("_c_add\n") && mac.contains("_liba_thread_enter\n") && !mac.contains("_bloody_thread_enter")
 
     let elf = rt_prefix_link_args(LINUX_X64, "liba")
-    assert elf.len() == 5u64 && elf.contains("-Wl,--defsym=liba_thread_enter=blood_thread_enter") && elf.contains("-Wl,--defsym=liba_cdylib_last_trap=blood_cdylib_last_trap")
+    assert elf.len() == 5u64 && elf.contains("-Wl,--defsym=liba_thread_enter=bloody_thread_enter") && elf.contains("-Wl,--defsym=liba_cdylib_last_trap=bloody_cdylib_last_trap")
     let macho = rt_prefix_link_args(MACOS_ARM64, "liba")
-    assert macho.len() == 5u64 && macho.contains("-Wl,-alias,_blood_last_trap_msg,_liba_last_trap_msg")
+    assert macho.len() == 5u64 && macho.contains("-Wl,-alias,_bloody_last_trap_msg,_liba_last_trap_msg")
     let coff = rt_prefix_link_args(WINDOWS_X64, "liba")
-    assert coff.len() == 10u64 && coff.contains("/EXPORT:liba_last_trap_code=blood_last_trap_code") && coff[0] == "-Xlinker"
+    assert coff.len() == 10u64 && coff.contains("/EXPORT:liba_last_trap_code=bloody_last_trap_code") && coff[0] == "-Xlinker"
     assert rt_prefix_link_args(WASM32_UNKNOWN, "liba").len() == 0u64
-    assert rt_prefix_link_args(LINUX_X64, "").len() == 0u64 && rt_prefix_link_args(LINUX_X64, "blood").len() == 0u64
+    assert rt_prefix_link_args(LINUX_X64, "").len() == 0u64 && rt_prefix_link_args(LINUX_X64, "bloody").len() == 0u64
 
     // The clang-driver argv carries the aliases on a CDylib only; the direct Apple `ld` translation
     // keeps `-alias` as its three words.
@@ -39,18 +39,18 @@ test "--rt-prefix renames the five host hooks in the allowlist, the version scri
     let lib_argv = link_argv(lib_plan.clone(), LinkInputs {}, "lib.rsp", "lib.tmp", LinkLld.Versioned { ver: 23 })
     for a in elf { assert lib_argv.contains(a) }
     let exe_argv = link_argv(LinkPlan { kind: LinkKind.Executable, export_symbols: Option.None, ..lib_plan.clone() }, LinkInputs {}, "lib.rsp", "lib.tmp", LinkLld.Versioned { ver: 23 })
-    assert !exe_argv.contains("-Wl,--defsym=liba_thread_enter=blood_thread_enter")
+    assert !exe_argv.contains("-Wl,--defsym=liba_thread_enter=bloody_thread_enter")
     let mac_argv = link_argv(LinkPlan { target: MACOS_ARM64, out_path: "out/liba.dylib", ..lib_plan.clone() }, LinkInputs {}, "lib.rsp", "lib.tmp", LinkLld.Absent)
-    assert mac_argv.contains("-Wl,-alias,_blood_thread_enter,_liba_thread_enter")
-    let .Some(direct) = unwrap_posix_driver_ld_argv(["-Wl,-alias,_blood_thread_enter,_liba_thread_enter"], "") else { assert false; return }
-    assert direct.len() == 3u64 && direct[0] == "-alias" && direct[1] == "_blood_thread_enter" && direct[2] == "_liba_thread_enter"
+    assert mac_argv.contains("-Wl,-alias,_bloody_thread_enter,_liba_thread_enter")
+    let .Some(direct) = unwrap_posix_driver_ld_argv(["-Wl,-alias,_bloody_thread_enter,_liba_thread_enter"], "") else { assert false; return }
+    assert direct.len() == 3u64 && direct[0] == "-alias" && direct[1] == "_bloody_thread_enter" && direct[2] == "_liba_thread_enter"
 
     let pre = staticlib_prelink_argv(StaticlibPrelinkSpec { pfx: "liba", filelist: "f.list", exp: "f.exp", out: "f.o" })
     assert pre[0] == "-r" && pre[1] == "-arch" && pre[2] == "arm64" && pre[3] == "-exported_symbols_list" && pre[4] == "f.exp"
-    assert pre[5] == "-alias" && pre[6] == "_blood_thread_enter" && pre[7] == "_liba_thread_enter"
+    assert pre[5] == "-alias" && pre[6] == "_bloody_thread_enter" && pre[7] == "_liba_thread_enter"
     assert pre.len() == 24u64 && pre[20] == "-filelist" && pre[21] == "f.list" && pre[22] == "-o" && pre[23] == "f.o"
     let exp = staticlib_prelink_export_list(["c_add"], "liba")
-    assert exp.contains("_c_add\n") && exp.contains("_liba_cdylib_last_trap\n") && exp.contains("_OBJC_CLASS_$$_*\n") && !exp.contains("_blood_")
+    assert exp.contains("_c_add\n") && exp.contains("_liba_cdylib_last_trap\n") && exp.contains("_OBJC_CLASS_$$_*\n") && !exp.contains("_bloody_")
 }
 
 priv fn rpt_run(argv: Vec<str>) -> Option<std.sys.Output> needs { std.os.Libc } {
@@ -66,10 +66,10 @@ priv fn rpt_ok(argv: Vec<str>) -> bool needs { std.os.Libc } {
     match rpt_run(argv) { Option.Some(o) => exit_code(o.status) == 0, Option.None => false }
 }
 
-/// A stand-in for one Bloody library's runtime: the five `blood_*` host hooks over this library's own
+/// A stand-in for one Bloody library's runtime: the five `bloody_*` host hooks over this library's own
 /// thread-local trap record, a hidden runtime symbol every Bloody library defines, and one `@export`.
 priv fn rpt_lib_c(name: str, id: u64) -> str {
-    "__attribute__((visibility(\"hidden\"))) int __blood_rt_shared = $id;\nstatic __thread int code;\nint blood_thread_enter(void) { return 0; }\nvoid blood_thread_leave(void) { }\nint blood_last_trap_code(void) { return code; }\nconst char *blood_last_trap_msg(void) { return \"$name\"; }\nint blood_cdylib_last_trap(void) { return code != 0; }\nint ${name}_go(int x) { code = x; return x + __blood_rt_shared; }\n"
+    "__attribute__((visibility(\"hidden\"))) int __bloody_rt_shared = $id;\nstatic __thread int code;\nint bloody_thread_enter(void) { return 0; }\nvoid bloody_thread_leave(void) { }\nint bloody_last_trap_code(void) { return code; }\nconst char *bloody_last_trap_msg(void) { return \"$name\"; }\nint bloody_cdylib_last_trap(void) { return code != 0; }\nint ${name}_go(int x) { code = x; return x + __bloody_rt_shared; }\n"
 }
 
 priv fn rpt_compile(cc: str, host: Target, src: str, obj: str) -> bool needs { std.os.Libc } {
@@ -81,7 +81,7 @@ priv fn rpt_compile(cc: str, host: Target, src: str, obj: str) -> bool needs { s
 }
 
 /// Two `--cdylib`s with distinct prefixes load `RTLD_GLOBAL` side by side and also link into one
-/// host: each prefixed hook answers for its own library, and no `blood_*` hook is left global.
+/// host: each prefixed hook answers for its own library, and no `bloody_*` hook is left global.
 test "two --rt-prefix cdylibs load RTLD_GLOBAL and link into one host, each answering its own trap record" {
     let host = host_target()
     if host.is_windows() { return }
@@ -105,9 +105,9 @@ test "two --rt-prefix cdylibs load RTLD_GLOBAL and link into one host, each answ
             let Option.Some(syms) = nm_out else { assert false; return }
             let pfx = if apple { "_" } else { "" }
             for h in cdylib_host_hooks_for(name) { assert syms.stdout.contains("$pfx$h") }
-            assert !syms.stdout.contains("${pfx}blood_")
+            assert !syms.stdout.contains("${pfx}bloody_")
         }
-        write_rsp("$dir/dl.c", "#define _GNU_SOURCE\n#include <dlfcn.h>\n#include <stdio.h>\ntypedef int (*f1)(int);\ntypedef int (*f0)(void);\nint main(int argc, char **argv) {\n  if (argc < 3) return 1;\n  void *a = dlopen(argv[1], RTLD_NOW | RTLD_GLOBAL), *b = dlopen(argv[2], RTLD_NOW | RTLD_GLOBAL);\n  if (!a || !b) { puts(dlerror()); return 2; }\n  f1 ga = (f1)dlsym(a, \"liba_go\"), gb = (f1)dlsym(b, \"libb_go\");\n  f0 ca = (f0)dlsym(a, \"liba_last_trap_code\"), cb = (f0)dlsym(b, \"libb_last_trap_code\");\n  f0 ta = (f0)dlsym(a, \"liba_cdylib_last_trap\"), tb = (f0)dlsym(b, \"libb_cdylib_last_trap\");\n  if (!ga || !gb || !ca || !cb || !ta || !tb) return 3;\n  if (dlsym(RTLD_DEFAULT, \"blood_last_trap_code\") || dlsym(RTLD_DEFAULT, \"blood_thread_enter\")) return 4;\n  if (ga(5) != 15 || gb(0) != 20) return 5;\n  if (ca() != 5 || cb() != 0 || ta() != 1 || tb() != 0) return 6;\n  puts(\"OK\");\n  return 0;\n}\n")?
+        write_rsp("$dir/dl.c", "#define _GNU_SOURCE\n#include <dlfcn.h>\n#include <stdio.h>\ntypedef int (*f1)(int);\ntypedef int (*f0)(void);\nint main(int argc, char **argv) {\n  if (argc < 3) return 1;\n  void *a = dlopen(argv[1], RTLD_NOW | RTLD_GLOBAL), *b = dlopen(argv[2], RTLD_NOW | RTLD_GLOBAL);\n  if (!a || !b) { puts(dlerror()); return 2; }\n  f1 ga = (f1)dlsym(a, \"liba_go\"), gb = (f1)dlsym(b, \"libb_go\");\n  f0 ca = (f0)dlsym(a, \"liba_last_trap_code\"), cb = (f0)dlsym(b, \"libb_last_trap_code\");\n  f0 ta = (f0)dlsym(a, \"liba_cdylib_last_trap\"), tb = (f0)dlsym(b, \"libb_cdylib_last_trap\");\n  if (!ga || !gb || !ca || !cb || !ta || !tb) return 3;\n  if (dlsym(RTLD_DEFAULT, \"bloody_last_trap_code\") || dlsym(RTLD_DEFAULT, \"bloody_thread_enter\")) return 4;\n  if (ga(5) != 15 || gb(0) != 20) return 5;\n  if (ca() != 5 || cb() != 0 || ta() != 1 || tb() != 0) return 6;\n  puts(\"OK\");\n  return 0;\n}\n")?
         let dl_argv: Vec<str> = [cc.clone(), "$dir/dl.c", "-o", "$dir/dl"]
         if !apple { dl_argv.push("-ldl") }
         assert rpt_ok(dl_argv)

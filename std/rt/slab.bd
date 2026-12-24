@@ -1,4 +1,4 @@
-/// std.rt's small-block slabs: unless `BLOOD_RT_NOCACHE=1`, the 32- and 64-byte classes of
+/// std.rt's small-block slabs: unless `BDC_RT_NOCACHE=1`, the 32- and 64-byte classes of
 /// [[buf_block]] and the 16-byte [[SLAB_CLASS_BOX16]] class for `std.Box<T>` carve their fresh
 /// blocks from 16 KiB slabs the thread owns, take its own frees back onto a per-slab free list,
 /// count other threads' frees, and hand a slab back to the host
@@ -6,13 +6,13 @@
 ///
 /// Slabs come in 1 MiB chunks a thread maps wherever the host puts them, and whether a block is a
 /// slab's is a range check and one bit ([[slab_holds]]): a free never reads the block to find out,
-/// so a host block, a C caller's block or a `BLOOD_RT_NOCACHE=1` block goes to the host untouched.
+/// so a host block, a C caller's block or a `BDC_RT_NOCACHE=1` block goes to the host untouched.
 /// The bits live in a two-level radix rooted in [[RtRoot]]: one first-level word per 4 TiB of a
 /// 48-bit address space ([[SLAB_L1_WORDS]]), each the address of a lazily mapped bitmap with one
 /// bit per chunk of that range, so the runtime assumes no address of its own and runs wherever the
 /// host lays memory out (a 39-bit arm64 kernel, a sanitizer's shadow, two runtimes in one process).
 /// A chunk's first slab is its header: how many of its slabs have not gone back, and a chunk every
-/// slab of which went back gives its whole 1 MiB back to the host, or under `BLOOD_RT_SCRUB=1`
+/// slab of which went back gives its whole 1 MiB back to the host, or under `BDC_RT_SCRUB=1`
 /// keeps it mapped so a late free still traps instead of faulting ([[slab_chunk_unmap]] says what
 /// each mode owes one). That is why at most [[SLAB_CHUNKS]] chunks are mapped at once: a scrub run
 /// never gives a chunk back, and a stock Linux host refuses a process a VMA past
@@ -33,7 +33,7 @@ pub const SLAB_CHUNK_MASK: u64 = 0xFFFF_FFFF_FFF0_0000u64;
 pub const SLAB_CHUNK_SHIFT: u64 = 20u64;
 
 /// The most chunks mapped at once: 16 GiB. A plain run gives a chunk back the moment its last slab
-/// does, so the count bounds only the chunks mapped at once; `BLOOD_RT_SCRUB=1` keeps every chunk it
+/// does, so the count bounds only the chunks mapped at once; `BDC_RT_SCRUB=1` keeps every chunk it
 /// ever mapped ([[slab_chunk_unmap]]), so there it is the whole slab memory a process has. It must
 /// stay under a stock Linux host's `vm.max_map_count` (65,530 VMAs), or the `mmap` that maps a chunk
 /// fails and every slab after it falls back to the host.
@@ -287,7 +287,7 @@ priv fn slab_listed(s: u64, addr: u64, k: u64) -> bool {
 
 /// Whether `addr`, freed as a class `k` block, was already freed back to its own slab
 /// ([[slab_freed]]): a block of the slab range, past the slab's header, of a slab this thread owns
-/// of class `k`. Only the `BLOOD_RT_SCRUB=1` free path asks, since it reads the slab's header;
+/// of class `k`. Only the `BDC_RT_SCRUB=1` free path asks, since it reads the slab's header;
 /// the owner word is read first, atomically, so another thread's slab, whose words its owner
 /// writes unlocked, is never read past it.
 @cold
@@ -945,7 +945,7 @@ priv fn slab_abandon(s: u64) {
     } else {
         // Live blocks stay out of an ownerless slab: their frees land on threads that are not this
         // slab's owner, so no one may splice them into a TLS free list. Latching here covers a
-        // single-threaded run (`BLOOD_THREADS=1`), where no worker ever spawned.
+        // single-threaded run (`BDC_THREADS=1`), where no worker ever spawned.
         rt_latch_slow_free()
     }
 }

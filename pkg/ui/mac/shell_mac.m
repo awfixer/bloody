@@ -3,10 +3,10 @@
 //   full screen) titled with the caller's title, or a borderless non-activating floating NSPanel
 // - Carbon system-wide hotkeys, delivered as UI_EV_HOTKEY events
 // - Real NSVisualEffectView behind the leading `sidebar_w` points the host presents with (none at 0)
-// - Native glass behind the whole window (blood_ui_set_glass): NSGlassEffectView on macOS 26 and
+// - Native glass behind the whole window (bloody_ui_set_glass): NSGlassEffectView on macOS 26 and
 //   later, found at run time so any SDK builds it, a behind-window NSVisualEffectView before, and a
 //   frosted NSVisualEffectView under it
-// - External texture slots an app binds live textures to (blood_mac_set_external_texture)
+// - External texture slots an app binds live textures to (bloody_mac_set_external_texture)
 // - Real NSMenu named for the app: App (Quit), Edit (Undo/Redo/Cut/Copy/Paste/Select All),
 //   View (Enter Full Screen), and Window (Minimize/Zoom/Close)
 // - inLiveResize synchronous presentsWithTransaction = YES (steady state async)
@@ -14,9 +14,9 @@
 // - Headless offscreen Metal mode (--headless-render <png> [--frames N]); silent/inbox-only by
 //   default, or driven by a fixed smoke script when BLOOD_UI_HEADLESS_SCRIPT=1 (never wakes displays!)
 //
-// G5 landed, but an @export takes scalars only and cannot reach the Blood host it steps (ui.md G9),
-// so the Blood-owned poll loop drains this inbox; NSWindow/NSView callbacks will call
-// blood_ui_step(host) once G9 lands. HostEvent, QuadInst, ImageInst and TextRun keep the layouts
+// G5 landed, but an @export takes scalars only and cannot reach the Bloody host it steps (ui.md G9),
+// so the Bloody-owned poll loop drains this inbox; NSWindow/NSView callbacks will call
+// bloody_ui_step(host) once G9 lands. HostEvent, QuadInst, ImageInst and TextRun keep the layouts
 // ui_types.h derives from pkg/ui/gpu_abi.bd.
 #if !__has_feature(objc_arc)
 #error "pkg/ui/mac requires -fobjc-arc"
@@ -109,14 +109,14 @@ typedef struct MacShell {
     bool               has_origin;
     float              win_x;
     float              win_y;
-    // NSWindow.delegate does not own it: this field does, until blood_ui_close.
+    // NSWindow.delegate does not own it: this field does, until bloody_ui_close.
     UiWinDelegate     *delegate;
     NSWindow          *window;
     NSVisualEffectView *vibrancy;
     NSView            *content_bg;
     NSView            *metal_view;
     // Lazily created transparent CAMetalLayer above hosted sibling NSViews. Once
-    // overlay_hits_explicit is set via blood_ui_set_overlay_hits, only overlay_hits_* capture
+    // overlay_hits_explicit is set via bloody_ui_set_overlay_hits, only overlay_hits_* capture
     // input while decorative blocks_input: false overlays keep painting on top.
     NSView            *overlay_metal_view;
     // Guarded by s->mu: logical-point overlay hit rects (inline up to UI_OVERLAY_INLINE_CAP).
@@ -127,10 +127,10 @@ typedef struct MacShell {
     bool               overlay_hits_explicit;
     // Main-thread-only: true while pointer hover last routed to a hosted sibling (latches one leave event).
     bool               pointer_on_sibling;
-    // Left-button drag owner latched at LeftMouseDown (main thread only): 0 none, 1 Blood, 2 hosted sibling.
+    // Left-button drag owner latched at LeftMouseDown (main thread only): 0 none, 1 Bloody, 2 hosted sibling.
     uint8_t            left_drag_owner;
     NSView            *left_drag_sibling;
-    // Native glass and frost behind the whole window, made the first time blood_ui_set_glass asks
+    // Native glass and frost behind the whole window, made the first time bloody_ui_set_glass asks
     // for them; glass_native says glass_view is an NSGlassEffectView rather than its fallback.
     NSView            *glass_view;
     NSVisualEffectView *frost_view;
@@ -234,7 +234,7 @@ static void finish_close_shell_cb(void *ptr) {
 static void wake_shell_for_close(void *ptr) {
     MacShell *s = (MacShell *)ptr;
     if (!s) return;
-    // Wake any headless thread blocked inside blood_ui_poll on this shell before draining.
+    // Wake any headless thread blocked inside bloody_ui_poll on this shell before draining.
     pthread_mutex_lock(&s->mu);
     (void)ui_shell_core_begin_close(&s->core);
     pthread_cond_broadcast(&s->cv);
@@ -257,7 +257,7 @@ static uint64_t alloc_shell_slot(MacShell *s) {
     return handle;
 }
 
-// Acquires a scoped borrow on slot `host`, preventing blood_ui_close from destroying `s`
+// Acquires a scoped borrow on slot `host`, preventing bloody_ui_close from destroying `s`
 // while cross-thread callers (post_event, reload_shaders, shader_reload_status, etc.) run.
 static MacShell *borrow_shell(uint64_t host) {
     return (MacShell *)ui_host_table_borrow(&g_shells, host);
@@ -1185,7 +1185,7 @@ static inline void shell_clear_pointer_latch(MacShell *s) {
 }
 
 // True when a visible overlay blocks keyboard/drag delivery to `view` (legacy callers without
-// blood_ui_set_overlay_hits block everything while visible; explicit callers block only when a
+// bloody_ui_set_overlay_hits block everything while visible; explicit callers block only when a
 // `blocks_input: true` rect in `0..overlay_hits_blocking` covers `view`'s visible bounds in metal_view).
 static bool shell_overlay_blocks_view(MacShell *s, bool overlay_active, NSView *view) {
     if (!s || !overlay_active) return false;
@@ -1870,7 +1870,7 @@ static bool visit_pick_reopen_shell(void *ptr, void *ctx_ptr) {
     (void)sender;
     // shell_mac.m pumps AppKit with nextEventMatchingMask: rather than [NSApp run], so returning
     // NSTerminateLater would block inside AppKit's nested NSModalPanelRunLoopMode loop; returning
-    // NSTerminateCancel returns immediately so Blood receives EV_QUIT(UI_QUIT_APP).
+    // NSTerminateCancel returns immediately so Bloody receives EV_QUIT(UI_QUIT_APP).
     uint32_t live = fan_out_quit_app();
     return live > 0u ? NSTerminateCancel : NSTerminateNow;
 }
@@ -2183,7 +2183,7 @@ static bool event_is_close_key(NSEvent *e) {
 }
 
 // Dispatches a Cmd key equivalent through the main menu bar, skipping the Edit submenu when a
-// Blood view (or an active Blood overlay) owns the key so Cmd+Z/X/C/V/A stay routed to Blood
+// Bloody view (or an active Bloody overlay) owns the key so Cmd+Z/X/C/V/A stay routed to Bloody
 // fields rather than being swallowed by AppKit or an obscured hosted sibling view. When
 // `skip_close_key` is true (a Cmd chord addressed to a non-key tabbed window), skips the Window
 // submenu on W/keyCode 13 without mutating `g_close_menu_item` or closing the key window.
@@ -2243,7 +2243,7 @@ static void print_percentiles(const char *label, uint64_t *arr, uint32_t n) {
     printf("%s: n=%u min=%llu us p50=%llu us p99=%llu us max=%llu us\n", label, n, mn, p50, p99, mx);
 }
 
-uint64_t blood_ui_open(uint64_t w, uint64_t h, const uint8_t *title, uint64_t title_len, uint64_t kind) {
+uint64_t bloody_ui_open(uint64_t w, uint64_t h, const uint8_t *title, uint64_t title_len, uint64_t kind) {
     MacShell *s = calloc(1, sizeof(MacShell));
     if (!s) return 0;
     if (pthread_mutex_init(&s->mu, NULL) != 0) { free(s); return 0; }
@@ -2380,7 +2380,7 @@ uint64_t blood_ui_open(uint64_t w, uint64_t h, const uint8_t *title, uint64_t ti
             win.titlebarAppearsTransparent = YES;
             win.titleVisibility = NSWindowTitleHidden;
             if (unified_toolbar) {
-                NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"blood.unified"];
+                NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"bloody.unified"];
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
                 toolbar.showsBaselineSeparator = NO;
@@ -2491,11 +2491,11 @@ uint64_t blood_ui_open(uint64_t w, uint64_t h, const uint8_t *title, uint64_t ti
             }
         }
     }
-    if (!start_hidden) blood_ui_set_visible(handle, 1);
+    if (!start_hidden) bloody_ui_set_visible(handle, 1);
     return handle;
 }
 
-uint64_t blood_ui_set_visible(uint64_t host, uint64_t visible) {
+uint64_t bloody_ui_set_visible(uint64_t host, uint64_t visible) {
     BORROW_SHELL(s, host);
     if (!s) return 0;
     bool wake = false;
@@ -2528,7 +2528,7 @@ uint64_t blood_ui_set_visible(uint64_t host, uint64_t visible) {
     return 1;
 }
 
-uint64_t blood_ui_set_title(uint64_t host, const uint8_t *title, uint64_t title_len) {
+uint64_t bloody_ui_set_title(uint64_t host, const uint8_t *title, uint64_t title_len) {
     BORROW_SHELL(s, host);
     if (!s || (title_len > 0uLL && !title)) return 0;
     char buf[256];
@@ -2549,7 +2549,7 @@ uint64_t blood_ui_set_title(uint64_t host, const uint8_t *title, uint64_t title_
     return 1;
 }
 
-uint64_t blood_ui_set_theme(uint64_t host, uint64_t light) {
+uint64_t bloody_ui_set_theme(uint64_t host, uint64_t light) {
     BORROW_SHELL(s, host);
     if (!s || light > 1uLL) return 0;
     s->theme_light = (light != 0uLL);
@@ -2561,7 +2561,7 @@ uint64_t blood_ui_set_theme(uint64_t host, uint64_t light) {
     return 1;
 }
 
-uint64_t blood_ui_set_window_level(uint64_t host, uint64_t level) {
+uint64_t bloody_ui_set_window_level(uint64_t host, uint64_t level) {
     BORROW_SHELL(s, host);
     if (!s || level > UI_WINDOW_LEVEL_SCREEN_SAVER) return 0;
     if (s->headless || !s->window) return 1;
@@ -2680,7 +2680,7 @@ static uint64_t headless_next_event(MacShell *s, HostEvent *ev_buf) {
     return 1;
 }
 
-uint64_t blood_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b) {
+uint64_t bloody_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b) {
     BORROW_SHELL(s, host);
     if (!s) return 0;
     HostEvent ev = { .kind = (uint32_t)kind, .mods = (uint32_t)mods, .a = (int32_t)a, .b = (int32_t)b, .t_ns = shell_now_ns(s) };
@@ -2862,7 +2862,7 @@ static NSView *shell_hit_view(const MacShell *s, NSPoint win_pt) {
     return [root hitTest:local_pt];
 }
 
-static uint64_t blood_ui_poll_impl(
+static uint64_t bloody_ui_poll_impl(
     uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, uint64_t ev_cap,
     UiLiveEventFn on_live, uint64_t ctx
 ) {
@@ -2931,7 +2931,7 @@ static uint64_t blood_ui_poll_impl(
                         NSView *hit_v = nil;
                         if (t == NSEventTypeLeftMouseDragged && dst->left_drag_owner != 0u) {
                             // Route drags by the owner latched at LeftMouseDown so drags crossing the
-                            // Blood / hosted-NSView boundary never stall or get hijacked mid-gesture.
+                            // Bloody / hosted-NSView boundary never stall or get hijacked mid-gesture.
                             NSView *drag_sib = (dst->left_drag_owner == 2u && has_sibling)
                                 ? hosted_sibling_root(dst, dst->left_drag_sibling) : nil;
                             if (dst->left_drag_owner == 2u && drag_sib == nil) dst->left_drag_sibling = nil;
@@ -2979,7 +2979,7 @@ static uint64_t blood_ui_poll_impl(
                             dst->left_drag_owner = 1u;
                             dst->left_drag_sibling = nil;
                             dst->pointer_on_sibling = false;
-                            // Route clicks on an active Blood overlay straight to Blood without
+                            // Route clicks on an active Bloody overlay straight to Bloody without
                             // forwarding to AppKit so they never leak through to occluded sibling NSViews.
                             if (dst->metal_view) {
                                 NSPoint pt = [dst->metal_view convertPoint:e.locationInWindow fromView:nil];
@@ -3104,7 +3104,7 @@ static uint64_t blood_ui_poll_impl(
                         int32_t named = named_key_code(e.keyCode);
                         int32_t hw_kc = (int32_t)e.keyCode;
                         // A Cmd chord the menu bar owns (Quit, Enter Full Screen, Minimize, Close) runs there
-                        // and nowhere else; Edit chords stay with Blood fields when no hosted sibling owns focus.
+                        // and nowhere else; Edit chords stay with Bloody fields when no hosted sibling owns focus.
                         // Release borrow before menu dispatch and re-borrow afterward in case the window closed.
                         bool by_menu = false;
                         if ((mods & 1u) != 0) {
@@ -3219,22 +3219,22 @@ static uint64_t blood_ui_poll_impl(
     return written;
 }
 
-uint64_t blood_ui_poll(uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, uint64_t ev_cap) {
-    return blood_ui_poll_impl(host, wait_ms, ev_buf, ev_cap, NULL, 0u);
+uint64_t bloody_ui_poll(uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, uint64_t ev_cap) {
+    return bloody_ui_poll_impl(host, wait_ms, ev_buf, ev_cap, NULL, 0u);
 }
 
-uint64_t blood_ui_poll_live(
+uint64_t bloody_ui_poll_live(
     uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, uint64_t ev_cap,
     UiLiveEventFn on_live, uint64_t ctx
 ) {
-    if (!on_live) return blood_ui_poll_impl(host, wait_ms, ev_buf, ev_cap, NULL, 0u);
+    if (!on_live) return bloody_ui_poll_impl(host, wait_ms, ev_buf, ev_cap, NULL, 0u);
     bool entered_live = mac_live_enter(host);
-    uint64_t n = blood_ui_poll_impl(host, wait_ms, ev_buf, ev_cap, on_live, ctx);
+    uint64_t n = bloody_ui_poll_impl(host, wait_ms, ev_buf, ev_cap, on_live, ctx);
     if (entered_live) mac_live_leave(host);
     return n;
 }
 
-void blood_ui_wait(uint64_t wait_ms) {
+void bloody_ui_wait(uint64_t wait_ms) {
     if (wait_ms == 0uLL || tl_live_poll.in_callback || any_scripted_headless() || any_live_inbox_pending() ||
         any_headless_inbox_pending()) {
         return;
@@ -3267,7 +3267,7 @@ void blood_ui_wait(uint64_t wait_ms) {
     (void)poll(NULL, 0, (int)capped);
 }
 
-uint64_t blood_ui_gpu_fence(uint64_t host, uint64_t token) {
+uint64_t bloody_ui_gpu_fence(uint64_t host, uint64_t token) {
     BORROW_SHELL(s, host);
     return s ? ui_metal_gpu_fence(s->metal, token) : 0;
 }
@@ -3351,7 +3351,7 @@ static _Thread_local uint32_t tl_test_present_seq = 0u;
 #endif
 
 // Every slice is lent for this call only: ui_metal_render_frame copies them, and keeps no pointer.
-uint64_t blood_ui_present_frame(
+uint64_t bloody_ui_present_frame(
     uint64_t host,
     const QuadInst *quads, uint64_t quad_count,
     const TriInst *tris, uint64_t tri_count,
@@ -3492,7 +3492,7 @@ uint64_t blood_ui_present_frame(
     return mus;
 }
 
-uint64_t blood_ui_toggle_fullscreen(uint64_t host) {
+uint64_t bloody_ui_toggle_fullscreen(uint64_t host) {
     BORROW_SHELL(s, host);
     if (!s || s->headless || !s->window || s->is_panel) return 0;
     @autoreleasepool {
@@ -3509,13 +3509,13 @@ static uint64_t unregister_hotkey_shell(MacShell *s, uint32_t id) {
     return 1;
 }
 
-uint64_t blood_ui_unregister_hotkey(uint64_t host, uint64_t id) {
+uint64_t bloody_ui_unregister_hotkey(uint64_t host, uint64_t id) {
     BORROW_SHELL(s, host);
     if (!s || id > UINT32_MAX) return 0;
     return unregister_hotkey_shell(s, (uint32_t)id);
 }
 
-uint64_t blood_ui_register_hotkey(uint64_t host, uint64_t id, uint64_t key_code, uint64_t mods) {
+uint64_t bloody_ui_register_hotkey(uint64_t host, uint64_t id, uint64_t key_code, uint64_t mods) {
     BORROW_SHELL(s, host);
     if (!s || id > UINT32_MAX || key_code > UINT32_MAX) return 0;
     (void)unregister_hotkey_shell(s, (uint32_t)id);
@@ -3541,7 +3541,7 @@ uint64_t blood_ui_register_hotkey(uint64_t host, uint64_t id, uint64_t key_code,
     return 1;
 }
 
-uint64_t blood_ui_font(uint64_t host, uint64_t face, const uint8_t *spec, uint64_t spec_len, uint64_t weight) {
+uint64_t bloody_ui_font(uint64_t host, uint64_t face, const uint8_t *spec, uint64_t spec_len, uint64_t weight) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal || face > 255u) return 0;
     bool ok;
@@ -3551,7 +3551,7 @@ uint64_t blood_ui_font(uint64_t host, uint64_t face, const uint8_t *spec, uint64
     return ok ? 1u : 0u;
 }
 
-uint64_t blood_ui_image(uint64_t host, uint64_t image, const uint8_t *rgba, uint64_t rgba_len, uint64_t w, uint64_t h) {
+uint64_t bloody_ui_image(uint64_t host, uint64_t image, const uint8_t *rgba, uint64_t rgba_len, uint64_t w, uint64_t h) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal || image > UINT32_MAX || w > UINT32_MAX || h > UINT32_MAX) return 0;
     uint32_t got;
@@ -3561,14 +3561,14 @@ uint64_t blood_ui_image(uint64_t host, uint64_t image, const uint8_t *rgba, uint
     return got;
 }
 
-uint64_t blood_ui_image_release(uint64_t host, uint64_t image) {
+uint64_t bloody_ui_image_release(uint64_t host, uint64_t image) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal || image == 0 || image > UINT32_MAX) return 0;
     ui_metal_release_image(s->metal, (uint32_t)image);
     return 1;
 }
 
-uint64_t blood_ui_set_glass(uint64_t host, const GlassKnobs *knobs, uint64_t count) {
+uint64_t bloody_ui_set_glass(uint64_t host, const GlassKnobs *knobs, uint64_t count) {
     BORROW_SHELL(s, host);
     if (!s || !knobs || count < 1) return 0;
     s->glass = knobs[0];
@@ -3579,7 +3579,7 @@ uint64_t blood_ui_set_glass(uint64_t host, const GlassKnobs *knobs, uint64_t cou
     return 1;
 }
 
-uint64_t blood_mac_set_external_texture(uint64_t host, uint64_t slot, uint64_t kind, uint64_t object, uint64_t flags) {
+uint64_t bloody_mac_set_external_texture(uint64_t host, uint64_t slot, uint64_t kind, uint64_t object, uint64_t flags) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal || slot == 0 || slot > UI_MAX_EXTERNAL || kind > UINT32_MAX || flags > UINT32_MAX || object == 0) return 0;
     bool ok;
@@ -3589,7 +3589,7 @@ uint64_t blood_mac_set_external_texture(uint64_t host, uint64_t slot, uint64_t k
     return ok ? 1u : 0u;
 }
 
-uint64_t blood_ui_upload_external_pixels(uint64_t host, uint64_t slot, const uint8_t *pixels, uint64_t pixels_len, uint64_t w, uint64_t h, uint64_t row_bytes, uint64_t order) {
+uint64_t bloody_ui_upload_external_pixels(uint64_t host, uint64_t slot, const uint8_t *pixels, uint64_t pixels_len, uint64_t w, uint64_t h, uint64_t row_bytes, uint64_t order) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal || slot == 0 || slot > UI_MAX_EXTERNAL || w > UINT32_MAX || h > UINT32_MAX || order > UINT32_MAX) return 0;
     bool ok;
@@ -3599,13 +3599,13 @@ uint64_t blood_ui_upload_external_pixels(uint64_t host, uint64_t slot, const uin
     return ok ? 1u : 0u;
 }
 
-uint64_t blood_ui_clear_external_texture(uint64_t host, uint64_t slot) {
+uint64_t bloody_ui_clear_external_texture(uint64_t host, uint64_t slot) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal || slot == 0 || slot > UI_MAX_EXTERNAL) return 0;
     return ui_metal_clear_external(s->metal, (uint32_t)slot) ? 1u : 0u;
 }
 
-uint64_t blood_ui_field_offsets(uint64_t host, const uint8_t *text, uint64_t len, float size,
+uint64_t bloody_ui_field_offsets(uint64_t host, const uint8_t *text, uint64_t len, float size,
                                 uint64_t face, const uint64_t *bytes, uint64_t count,
                                 float *out, uint64_t cap) {
     BORROW_SHELL(s, host);
@@ -3615,7 +3615,7 @@ uint64_t blood_ui_field_offsets(uint64_t host, const uint8_t *text, uint64_t len
     }
 }
 
-uint64_t blood_ui_clipboard_read(uint64_t host, uint8_t *out, uint64_t cap) {
+uint64_t bloody_ui_clipboard_read(uint64_t host, uint8_t *out, uint64_t cap) {
     BORROW_SHELL(s, host);
     if (!s || !s->window) return 0;
     @autoreleasepool {
@@ -3628,7 +3628,7 @@ uint64_t blood_ui_clipboard_read(uint64_t host, uint8_t *out, uint64_t cap) {
     }
 }
 
-uint64_t blood_ui_clipboard_write(uint64_t host, const uint8_t *text, uint64_t len) {
+uint64_t bloody_ui_clipboard_write(uint64_t host, const uint8_t *text, uint64_t len) {
     BORROW_SHELL(s, host);
     if (!s || !s->window || (len > 0uLL && !text)) return 0;
     @autoreleasepool {
@@ -3644,7 +3644,7 @@ uint64_t blood_ui_clipboard_write(uint64_t host, const uint8_t *text, uint64_t l
     }
 }
 
-float blood_ui_measure_text(
+float bloody_ui_measure_text(
     uint64_t host,
     const uint8_t *text, uint64_t text_len,
     float size_pt,
@@ -3661,7 +3661,7 @@ float blood_ui_measure_text(
     return w;
 }
 
-uint64_t blood_ui_font_metrics(uint64_t host, float size_pt, uint64_t face, float *out, uint64_t out_cap) {
+uint64_t bloody_ui_font_metrics(uint64_t host, float size_pt, uint64_t face, float *out, uint64_t out_cap) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal || !out || out_cap < 4u || face > UINT32_MAX) return 0;
     float m[4] = { 0 };
@@ -3670,7 +3670,7 @@ uint64_t blood_ui_font_metrics(uint64_t host, float size_pt, uint64_t face, floa
     return 4;
 }
 
-uint64_t blood_ui_haptic(uint64_t host, uint64_t kind) {
+uint64_t bloody_ui_haptic(uint64_t host, uint64_t kind) {
     BORROW_SHELL(s, host);
     if (!s || kind > UI_HAPTIC_GENERIC) return 0;
     if (s->headless) return 1;
@@ -3683,7 +3683,7 @@ uint64_t blood_ui_haptic(uint64_t host, uint64_t kind) {
     return 1;
 }
 
-uint64_t blood_ui_set_screen_share_private(uint64_t host, uint64_t hidden) {
+uint64_t bloody_ui_set_screen_share_private(uint64_t host, uint64_t hidden) {
     BORROW_SHELL(s, host);
     if (!s || hidden > 1u) return 0;
     s->screen_share_private = hidden != 0;
@@ -3694,7 +3694,7 @@ uint64_t blood_ui_set_screen_share_private(uint64_t host, uint64_t hidden) {
     return 1;
 }
 
-uint64_t blood_ui_set_dock_icon_visible(uint64_t host, uint64_t visible) {
+uint64_t bloody_ui_set_dock_icon_visible(uint64_t host, uint64_t visible) {
     BORROW_SHELL(s, host);
     if (!s || visible > 1u) return 0;
     s->dock_icon_visible = visible != 0;
@@ -3711,7 +3711,7 @@ uint64_t blood_ui_set_dock_icon_visible(uint64_t host, uint64_t visible) {
     return ok ? 1u : 0u;
 }
 
-uint64_t blood_ui_evict_icon(uint64_t host, const uint8_t *key, uint64_t key_len) {
+uint64_t bloody_ui_evict_icon(uint64_t host, const uint8_t *key, uint64_t key_len) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal) return 0;
     uint64_t n = 0;
@@ -3721,7 +3721,7 @@ uint64_t blood_ui_evict_icon(uint64_t host, const uint8_t *key, uint64_t key_len
     return n;
 }
 
-uint64_t blood_ui_screenshot(uint64_t host, const uint8_t *path, uint64_t path_len) {
+uint64_t bloody_ui_screenshot(uint64_t host, const uint8_t *path, uint64_t path_len) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal || !path || path_len == 0 || path_len >= 4096u) return 0;
     if (memchr(path, 0, (size_t)path_len) != NULL) return 0;
@@ -3735,7 +3735,7 @@ uint64_t blood_ui_screenshot(uint64_t host, const uint8_t *path, uint64_t path_l
     return ok ? 1u : 0u;
 }
 
-uint64_t blood_ui_read_pixels(uint64_t host, uint8_t *dst, uint64_t dst_cap) {
+uint64_t bloody_ui_read_pixels(uint64_t host, uint8_t *dst, uint64_t dst_cap) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal) return 0uLL;
     return ui_metal_read_pixels(s->metal, dst, dst_cap);
@@ -3746,8 +3746,8 @@ static void fill_display_metrics(NSScreen *scr, UiDisplayMetrics *out) {
     if (!scr) return;
     NSRect fr = scr.frame;
     NSRect vf = scr.visibleFrame;
-    out->frame = (blood_f32x4){ (float)fr.origin.x, (float)fr.origin.y, (float)fr.size.width, (float)fr.size.height };
-    out->visible = (blood_f32x4){ (float)vf.origin.x, (float)vf.origin.y, (float)vf.size.width, (float)vf.size.height };
+    out->frame = (bloody_f32x4){ (float)fr.origin.x, (float)fr.origin.y, (float)fr.size.width, (float)fr.size.height };
+    out->visible = (bloody_f32x4){ (float)vf.origin.x, (float)vf.origin.y, (float)vf.size.width, (float)vf.size.height };
     float sc = (float)scr.backingScaleFactor;
     out->scale = sc > 0.0f ? sc : 1.0f;
     uint32_t flags = 0u;
@@ -3755,7 +3755,7 @@ static void fill_display_metrics(NSScreen *scr, UiDisplayMetrics *out) {
     if (screens.count > 0 && screens[0] == scr) flags |= UI_DISPLAY_IS_PRIMARY;
     if (@available(macOS 12.0, *)) {
         NSEdgeInsets si = scr.safeAreaInsets;
-        out->safe_insets = (blood_f32x4){ (float)si.left, (float)si.top, (float)si.right, (float)si.bottom };
+        out->safe_insets = (bloody_f32x4){ (float)si.left, (float)si.top, (float)si.right, (float)si.bottom };
         out->aux_top_left_w = (float)scr.auxiliaryTopLeftArea.size.width;
         out->aux_top_right_w = (float)scr.auxiliaryTopRightArea.size.width;
         if (si.top > 0.0) flags |= UI_DISPLAY_HAS_NOTCH;
@@ -3763,7 +3763,7 @@ static void fill_display_metrics(NSScreen *scr, UiDisplayMetrics *out) {
     out->flags = flags;
 }
 
-uint64_t blood_ui_display_at_pointer(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap) {
+uint64_t bloody_ui_display_at_pointer(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap) {
     BORROW_SHELL(s, host);
     if (!s || !out || out_cap < 1u || s->headless) return 0u;
     @autoreleasepool {
@@ -3784,7 +3784,7 @@ uint64_t blood_ui_display_at_pointer(uint64_t host, UiDisplayMetrics *out, uint6
     return 1u;
 }
 
-uint64_t blood_ui_window_display(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap) {
+uint64_t bloody_ui_window_display(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap) {
     BORROW_SHELL(s, host);
     if (!s || !out || out_cap < 1u || s->headless || !s->window) return 0u;
     @autoreleasepool {
@@ -3795,7 +3795,7 @@ uint64_t blood_ui_window_display(uint64_t host, UiDisplayMetrics *out, uint64_t 
     return 1u;
 }
 
-uint64_t blood_ui_panel_has_key_focus(uint64_t host) {
+uint64_t bloody_ui_panel_has_key_focus(uint64_t host) {
     BORROW_SHELL(s, host);
     if (!s || s->headless || !s->is_panel || !ui_shell_core_is_visible(&s->core) || s->changing_policy) return 1u;
     bool focused = true;
@@ -3809,7 +3809,7 @@ uint64_t blood_ui_panel_has_key_focus(uint64_t host) {
     return focused ? 1u : 0u;
 }
 
-uint64_t blood_ui_panel_origin(uint64_t host, float *xy_out, uint64_t xy_cap) {
+uint64_t bloody_ui_panel_origin(uint64_t host, float *xy_out, uint64_t xy_cap) {
     BORROW_SHELL(s, host);
     if (!s || !xy_out || xy_cap < 2u) return 0u;
     if (!s->headless && s->window) {
@@ -3852,7 +3852,7 @@ static bool mac_frame_on_any_screen(NSRect want) {
     return false;
 }
 
-uint64_t blood_ui_set_panel_origin(uint64_t host, float x, float y) {
+uint64_t bloody_ui_set_panel_origin(uint64_t host, float x, float y) {
     BORROW_SHELL(s, host);
     if (!s || !isfinite(x) || !isfinite(y)) return 0u;
     if (s->headless || !s->window) {
@@ -3919,7 +3919,7 @@ static void apply_min_size(MacShell *s) {
     }
 }
 
-uint64_t blood_ui_set_min_size(uint64_t host, float min_w_pt, float min_h_pt) {
+uint64_t bloody_ui_set_min_size(uint64_t host, float min_w_pt, float min_h_pt) {
     BORROW_SHELL(s, host);
     if (!s || !isfinite(min_w_pt) || !isfinite(min_h_pt)) return 0u;
     s->min_w_pt = clamp_min_dim_pt(min_w_pt);
@@ -3969,7 +3969,7 @@ static void apply_cursor_invalidation(uint64_t host) {
     if (wake) post_wakeup_event();
 }
 
-uint64_t blood_ui_set_cursor(uint64_t host, uint32_t kind) {
+uint64_t bloody_ui_set_cursor(uint64_t host, uint32_t kind) {
     if (kind > UI_CURSOR_RESIZE_NS) return 0u;
     bool has_win = false;
     {
@@ -4017,7 +4017,7 @@ static void apply_overlay_cursor_invalidation(uint64_t host) {
     if (wake) post_wakeup_event();
 }
 
-uint64_t blood_ui_set_overlay_hits(uint64_t host, const ClipRect *rects, uint64_t rects_len, uint64_t blocking_len) {
+uint64_t bloody_ui_set_overlay_hits(uint64_t host, const ClipRect *rects, uint64_t rects_len, uint64_t blocking_len) {
     if (blocking_len > rects_len) return 0uLL;
     if (rects_len > (uint64_t)UI_OVERLAY_HIT_CAP || (rects_len > 0uLL && !rects)) return 0uLL;
     UiOverlayRect stack[UI_OVERLAY_INLINE_CAP];
@@ -4098,7 +4098,7 @@ uint64_t blood_ui_set_overlay_hits(uint64_t host, const ClipRect *rects, uint64_
     return 1uLL;
 }
 
-uint64_t blood_ui_set_ui_scale(uint64_t host, uint64_t scale_milli) {
+uint64_t bloody_ui_set_ui_scale(uint64_t host, uint64_t scale_milli) {
     BORROW_SHELL(s, host);
     if (!s || scale_milli == 0uLL) return 0u;
     if (scale_milli < 750uLL) scale_milli = 750uLL;
@@ -4184,13 +4184,13 @@ uint64_t blood_ui_set_ui_scale(uint64_t host, uint64_t scale_milli) {
     return 1u;
 }
 
-float blood_ui_ui_scale(uint64_t host) {
+float bloody_ui_ui_scale(uint64_t host) {
     BORROW_SHELL(s, host);
     if (!s || s->ui_scale <= 0.0f) return 1.0f;
     return s->ui_scale;
 }
 
-void blood_ui_set_logical_size(uint64_t host, uint32_t w_pt, uint32_t h_pt) {
+void bloody_ui_set_logical_size(uint64_t host, uint32_t w_pt, uint32_t h_pt) {
     BORROW_SHELL(s, host);
     if (!s || w_pt < 10u || h_pt < 10u) return;
     uint32_t min_w_u = s->min_w_pt > 0.0f ? (uint32_t)ceilf(s->min_w_pt) : 0u;
@@ -4239,7 +4239,7 @@ void blood_ui_set_logical_size(uint64_t host, uint32_t w_pt, uint32_t h_pt) {
     }
 }
 
-uint64_t blood_ui_reload_shaders(uint64_t host, const uint8_t *msl_src, uint64_t msl_len) {
+uint64_t bloody_ui_reload_shaders(uint64_t host, const uint8_t *msl_src, uint64_t msl_len) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal || !msl_src || msl_len == 0) return 0u;
     bool ok = false;
@@ -4249,19 +4249,19 @@ uint64_t blood_ui_reload_shaders(uint64_t host, const uint8_t *msl_src, uint64_t
     return ok ? 1u : 0u;
 }
 
-uint64_t blood_ui_shader_reload_status(uint64_t host, uint8_t *msg_out, uint64_t msg_cap) {
+uint64_t bloody_ui_shader_reload_status(uint64_t host, uint8_t *msg_out, uint64_t msg_cap) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal) return 0u;
     return ui_metal_shader_reload_status(s->metal, msg_out, msg_cap);
 }
 
-int32_t blood_ui_launch_prev_pid(uint64_t host) {
+int32_t bloody_ui_launch_prev_pid(uint64_t host) {
     BORROW_SHELL(s, host);
     if (!s || s->headless) return 0;
     return s->launch_prev_pid;
 }
 
-uint64_t blood_ui_hide_to_app(uint64_t host, int32_t target_pid) {
+uint64_t bloody_ui_hide_to_app(uint64_t host, int32_t target_pid) {
     BORROW_SHELL(s, host);
     if (!s) return 0u;
     ui_shell_core_set_visible(&s->core, false);
@@ -4289,7 +4289,7 @@ uint64_t blood_ui_hide_to_app(uint64_t host, int32_t target_pid) {
     return 1u;
 }
 
-uint64_t blood_ui_a11y_update(
+uint64_t bloody_ui_a11y_update(
     uint64_t host,
     const UiA11yNode *nodes, uint64_t node_count,
     const uint64_t *removed, uint64_t removed_count,
@@ -4311,7 +4311,7 @@ uint64_t blood_ui_a11y_update(
     return ok;
 }
 
-uint64_t blood_ui_a11y_announce(uint64_t host, const uint8_t *text, uint64_t text_len, uint64_t polite) {
+uint64_t bloody_ui_a11y_announce(uint64_t host, const uint8_t *text, uint64_t text_len, uint64_t polite) {
     BORROW_SHELL(s, host);
     if (!s || !text || text_len == 0u) return 0u;
     pthread_mutex_lock(&s->a11y_mu);
@@ -4321,7 +4321,7 @@ uint64_t blood_ui_a11y_announce(uint64_t host, const uint8_t *text, uint64_t tex
     return ok;
 }
 
-uint64_t blood_ui_set_ime_cursor(uint64_t host, const UiImeCursor *cursor, uint64_t count) {
+uint64_t bloody_ui_set_ime_cursor(uint64_t host, const UiImeCursor *cursor, uint64_t count) {
     BORROW_SHELL(s, host);
     if (!s || !cursor || count == 0u) return 0u;
     UiImeCursor next = cursor[0];
@@ -4346,7 +4346,7 @@ uint64_t blood_ui_set_ime_cursor(uint64_t host, const UiImeCursor *cursor, uint6
     return 1u;
 }
 
-uint64_t blood_ui_ime_preedit(uint64_t host, uint8_t *out, uint64_t out_cap) {
+uint64_t bloody_ui_ime_preedit(uint64_t host, uint8_t *out, uint64_t out_cap) {
     BORROW_SHELL(s, host);
     if (!s || !out || out_cap == 0u) return 0u;
     size_t cap = out_cap > (uint64_t)UI_IME_BUF_CAP ? (size_t)UI_IME_BUF_CAP : (size_t)out_cap;
@@ -4361,7 +4361,7 @@ uint64_t blood_ui_ime_preedit(uint64_t host, uint8_t *out, uint64_t out_cap) {
     return n;
 }
 
-uint64_t blood_ui_ime_commit(uint64_t host, uint8_t *out, uint64_t out_cap) {
+uint64_t bloody_ui_ime_commit(uint64_t host, uint8_t *out, uint64_t out_cap) {
     BORROW_SHELL(s, host);
     if (!s || !out || out_cap == 0u) return 0u;
     size_t cap = out_cap > (uint64_t)UI_IME_BUF_CAP ? (size_t)UI_IME_BUF_CAP : (size_t)out_cap;
@@ -4590,7 +4590,7 @@ static void fd_watch_cancel_and_drain_locked(uint32_t idx, bool wait_flush) {
     w.src = nil;
 }
 
-uint64_t blood_ui_watch_fd(uint64_t host, int32_t fd, uint32_t event_kind) {
+uint64_t bloody_ui_watch_fd(uint64_t host, int32_t fd, uint32_t event_kind) {
     if (host == 0uLL || fd < 0) return 0uLL;
     {
         BORROW_SHELL(s, host);
@@ -4693,7 +4693,7 @@ uint64_t blood_ui_watch_fd(uint64_t host, int32_t fd, uint32_t event_kind) {
     return handle;
 }
 
-uint64_t blood_ui_rearm_fd(uint64_t watch) {
+uint64_t bloody_ui_rearm_fd(uint64_t watch) {
     pthread_mutex_lock(&g_fd_mu);
     UiFdWatch *w = fd_watch_lookup_locked(watch, NULL);
     if (!w || w.canceled) {
@@ -4710,7 +4710,7 @@ uint64_t blood_ui_rearm_fd(uint64_t watch) {
     return 1uLL;
 }
 
-uint64_t blood_ui_unwatch_fd(uint64_t watch) {
+uint64_t bloody_ui_unwatch_fd(uint64_t watch) {
     pthread_mutex_lock(&g_fd_mu);
     uint32_t idx = 0u;
     UiFdWatch *w = fd_watch_lookup_locked(watch, &idx);
@@ -4722,7 +4722,7 @@ uint64_t blood_ui_unwatch_fd(uint64_t watch) {
     return 1uLL;
 }
 
-uint64_t blood_ui_font_features(uint64_t host, uint64_t face, const uint8_t *features, uint64_t features_len) {
+uint64_t bloody_ui_font_features(uint64_t host, uint64_t face, const uint8_t *features, uint64_t features_len) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal || face > 255uLL) return 0uLL;
     if (features_len > 0uLL && !features) return 0uLL;
@@ -4755,7 +4755,7 @@ static void unwatch_all_fds_for_host(uint64_t host) {
     }
 }
 
-void *blood_mac_nswindow(uint64_t host) {
+void *bloody_mac_nswindow(uint64_t host) {
     BORROW_SHELL(s, host);
     if (!s || s->headless || !s->window) return NULL;
     // Retain-autorelease while borrowed so the returned pointer stays valid for the
@@ -4763,13 +4763,13 @@ void *blood_mac_nswindow(uint64_t host) {
     return (void *)CFAutorelease(CFBridgingRetain(s->window));
 }
 
-void blood_mac_set_post_pass(uint64_t host, UiMetalPostPassFn fn, void *ctx) {
+void bloody_mac_set_post_pass(uint64_t host, UiMetalPostPassFn fn, void *ctx) {
     BORROW_SHELL(s, host);
     if (!s || !s->metal) return;
     ui_metal_set_post_pass(s->metal, fn, ctx);
 }
 
-uint32_t blood_mac_register_material(
+uint32_t bloody_mac_register_material(
     uint64_t host, uint32_t slot,
     const char *msl_src, uint64_t msl_len,
     const char *fn_name, uint64_t fn_len
@@ -4791,7 +4791,7 @@ static void finish_close_shell(MacShell *s) {
                 printf("saved PNG: %s (%s)\n", s->png_path, ok ? "ok" : "FAILED");
             }
         }
-        printf("ui headless run (Blood arm64 + owned Metal + CoreText R8 + BGRA8 icon atlas):\n");
+        printf("ui headless run (Bloody arm64 + owned Metal + CoreText R8 + BGRA8 icon atlas):\n");
         printf("  last frame: %u quads, %u icons, %u text runs, %u strokes, %u images, viewport %ux%u@%.0fx\n",
                s->last_quads, s->last_icons, s->last_runs, s->last_strokes, s->last_images, s->w_pt, s->h_pt, s->scale);
         printf("  frames: %u paint, %u relayout, %u rebuild\n", s->paint_n, s->relayout_n, s->rebuild_n);
@@ -4829,7 +4829,7 @@ static void finish_close_shell(MacShell *s) {
     free(s);
 }
 
-uint64_t blood_ui_close(uint64_t host) {
+uint64_t bloody_ui_close(uint64_t host) {
     bool wrong_thread = false;
     {
         BORROW_SHELL(s, host);
@@ -4845,7 +4845,7 @@ uint64_t blood_ui_close(uint64_t host) {
     return 0uLL;
 }
 
-uint64_t blood_ui_adopt(uint64_t host) {
+uint64_t bloody_ui_adopt(uint64_t host) {
     if (host == 0uLL || tl_live_poll.active || tl_live_poll.in_callback) return 0uLL;
     BORROW_SHELL(s, host);
     if (!s) return 0uLL;
@@ -5164,7 +5164,7 @@ static bool async_wake_clear_inbox(uint64_t host) {
     if (!async_wake_drain()) return false;
     HostEvent tmp[8] = { 0 };
     for (int i = 0; i < 64; i++) {
-        if (blood_ui_poll_live(host, 0, tmp, 8, NULL, 0) == 0u) break;
+        if (bloody_ui_poll_live(host, 0, tmp, 8, NULL, 0) == 0u) break;
     }
     return true;
 }
@@ -5191,7 +5191,7 @@ static bool async_wake_fire_and_wait(
         uint64_t elapsed_ns = mac_mono_ns() - t0;
         uint64_t wait_ns = elapsed_ns < budget_ns ? budget_ns - elapsed_ns : 0u;
         uint64_t rem_ms = (wait_ns + 999999uLL) / 1000000uLL;
-        n = blood_ui_poll_live(host, rem_ms, evs, 8, NULL, 0);
+        n = bloody_ui_poll_live(host, rem_ms, evs, 8, NULL, 0);
     }
     if (!fired || n != 1u || elapsed_ms >= 1000u) {
         fprintf(stderr, "async_wakes failed: %s n=%llu fired=%d elapsed_ms=%llu\n",
@@ -5214,7 +5214,7 @@ bool ui_shell_test_async_wakes(void) {
             return false;
         }
         const char title[] = "async-wakes";
-        uint64_t h = blood_ui_open(200, 150, (const uint8_t *)title, sizeof(title) - 1,
+        uint64_t h = bloody_ui_open(200, 150, (const uint8_t *)title, sizeof(title) - 1,
             UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X);
         if (!h) {
             fprintf(stderr, "async_wakes failed: open\n");
@@ -5247,7 +5247,7 @@ bool ui_shell_test_async_wakes(void) {
         if (!state_set) {
             fprintf(stderr, "async_wakes failed: borrow\n");
             view.shellHandle = 0uLL;
-            blood_ui_close(h);
+            bloody_ui_close(h);
             return false;
         }
 
@@ -5447,7 +5447,7 @@ bool ui_shell_test_async_wakes(void) {
             end_shell_borrow(ms);
         }
         tl_live_poll.in_appkit_send = orig_in_appkit_send;
-        blood_ui_close(h);
+        bloody_ui_close(h);
         return ok;
     }
 }
@@ -5471,7 +5471,7 @@ bool ui_shell_test_icon_ready_wake(void) {
             return false;
         }
         const char title[] = "icon-wake";
-        uint64_t h = blood_ui_open(300, 200, (const uint8_t *)title, sizeof(title) - 1,
+        uint64_t h = bloody_ui_open(300, 200, (const uint8_t *)title, sizeof(title) - 1,
             UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X);
         if (!h) {
             fprintf(stderr, "icon_wake failed: open\n");
@@ -5517,7 +5517,7 @@ bool ui_shell_test_icon_ready_wake(void) {
         if (!state_set) {
             fprintf(stderr, "icon_wake failed: borrow\n");
             view.shellHandle = 0uLL;
-            blood_ui_close(h);
+            bloody_ui_close(h);
             return false;
         }
 
@@ -5542,7 +5542,7 @@ bool ui_shell_test_icon_ready_wake(void) {
         // 2. An already-queued EV_RESIZE is preserved and not overwritten by on_icon_ready.
         if (ok) {
             if (!async_wake_clear_inbox(h)) ok = false;
-            if (ok && !blood_ui_post_event(h, 2u, 0u, 410 * 16, 260 * 16)) ok = false;
+            if (ok && !bloody_ui_post_event(h, 2u, 0u, 410 * 16, 260 * 16)) ok = false;
             if (ok) {
                 MacShell *ms = borrow_shell(h);
                 if (ms) on_icon_ready(ms);
@@ -5550,7 +5550,7 @@ bool ui_shell_test_icon_ready_wake(void) {
                 if (!async_wake_reset()) ok = false;
             }
             HostEvent evs[4] = { 0 };
-            uint64_t n = ok ? blood_ui_poll_live(h, 0, evs, 4, NULL, 0) : 0u;
+            uint64_t n = ok ? bloody_ui_poll_live(h, 0, evs, 4, NULL, 0) : 0u;
             if (!(n == 1u && evs[0].kind == 2u && evs[0].a == 410 * 16 && evs[0].b == 260 * 16)) {
                 fprintf(stderr, "icon_wake failed: queued resize n=%llu kind=%u a=%d b=%d\n",
                         (unsigned long long)n, evs[0].kind, evs[0].a, evs[0].b);
@@ -5574,7 +5574,7 @@ bool ui_shell_test_icon_ready_wake(void) {
             if (ms) on_icon_ready(ms);
             end_shell_borrow(ms);
             HostEvent evs[4] = { 0 };
-            uint64_t n = blood_ui_poll_live(h, 0, evs, 4, NULL, 0);
+            uint64_t n = bloody_ui_poll_live(h, 0, evs, 4, NULL, 0);
             bool pending = false;
             MacShell *mp = borrow_shell(h);
             if (mp) {
@@ -5589,7 +5589,7 @@ bool ui_shell_test_icon_ready_wake(void) {
                 ok = false;
             }
             if (ok) {
-                if (!blood_ui_set_visible(h, 1)) ok = false;
+                if (!bloody_ui_set_visible(h, 1)) ok = false;
                 bool pending2 = true;
                 MacShell *mq = borrow_shell(h);
                 if (mq) {
@@ -5599,7 +5599,7 @@ bool ui_shell_test_icon_ready_wake(void) {
                 }
                 end_shell_borrow(mq);
                 HostEvent evs2[4] = { 0 };
-                uint64_t n2 = blood_ui_poll_live(h, 0, evs2, 4, NULL, 0);
+                uint64_t n2 = bloody_ui_poll_live(h, 0, evs2, 4, NULL, 0);
                 if (!(n2 == 1u && evs2[0].kind == 2u && evs2[0].a == 300 * 16 + 8 &&
                       evs2[0].b == 200 * 16 + 4 && !pending2)) {
                     fprintf(stderr, "icon_wake failed: visible flush n=%llu kind=%u a=%d b=%d pending=%d\n",
@@ -5668,7 +5668,7 @@ bool ui_shell_test_icon_ready_wake(void) {
             }
             end_shell_borrow(mu);
             HostEvent evs[4] = { 0 };
-            uint64_t n = ok ? blood_ui_poll_live(h, 0, evs, 4, NULL, 0) : 0u;
+            uint64_t n = ok ? bloody_ui_poll_live(h, 0, evs, 4, NULL, 0) : 0u;
             if (!(synthetic && n == 1u && evs[0].kind == 2u &&
                   evs[0].a == 400 * 16 && evs[0].b == 250 * 16)) {
                 fprintf(stderr, "icon_wake failed: synthetic resize update synthetic=%d n=%llu kind=%u a=%d b=%d\n",
@@ -5676,7 +5676,7 @@ bool ui_shell_test_icon_ready_wake(void) {
                 ok = false;
             }
             if (ok) {
-                if (!blood_ui_post_event(h, 2u, 0u, 410 * 16, 260 * 16)) ok = false;
+                if (!bloody_ui_post_event(h, 2u, 0u, 410 * 16, 260 * 16)) ok = false;
                 bool not_synthetic = false;
                 MacShell *mg = borrow_shell(h);
                 if (mg) {
@@ -5687,7 +5687,7 @@ bool ui_shell_test_icon_ready_wake(void) {
                 }
                 end_shell_borrow(mg);
                 HostEvent evs2[4] = { 0 };
-                uint64_t n2 = ok ? blood_ui_poll_live(h, 0, evs2, 4, NULL, 0) : 0u;
+                uint64_t n2 = ok ? bloody_ui_poll_live(h, 0, evs2, 4, NULL, 0) : 0u;
                 if (!(not_synthetic && n2 == 1u && evs2[0].kind == 2u &&
                       evs2[0].a == 410 * 16 && evs2[0].b == 260 * 16)) {
                     fprintf(stderr, "icon_wake failed: genuine resize overwritten synthetic=%d n=%llu kind=%u a=%d b=%d\n",
@@ -5721,7 +5721,7 @@ bool ui_shell_test_icon_ready_wake(void) {
                 }
                 end_shell_borrow(ms);
                 for (uint32_t i = 0u; i < INBOX_CAP - 1u; i++) {
-                    if (!blood_ui_post_event(h, 7u, 0u, (int64_t)('a' + (i % 26u)), 0)) {
+                    if (!bloody_ui_post_event(h, 7u, 0u, (int64_t)('a' + (i % 26u)), 0)) {
                         fprintf(stderr, "icon_wake failed: inbox saturation at %u\n", i);
                         ok = false;
                         break;
@@ -5837,7 +5837,7 @@ bool ui_shell_test_icon_ready_wake(void) {
             end_shell_borrow(ms);
         }
         tl_live_poll.in_appkit_send = orig_in_appkit_send;
-        blood_ui_close(h);
+        bloody_ui_close(h);
         return ok;
     }
 }
@@ -5865,11 +5865,11 @@ static bool ime_repeat_post_key(NSWindow *win, NSString *chars, BOOL is_repeat) 
 static bool ime_repeat_find_commit(uint64_t h, HostEvent *commit_out, uint8_t *bytes_out, uint64_t cap, uint64_t *len_out) {
     HostEvent evs[8];
     for (int pass = 0; pass < 4; pass++) {
-        uint64_t n = blood_ui_poll(h, 0, evs, 8);
+        uint64_t n = bloody_ui_poll(h, 0, evs, 8);
         for (uint64_t i = 0; i < n; i++) {
             if (evs[i].kind == UI_EV_COMMIT) {
                 *commit_out = evs[i];
-                *len_out = blood_ui_ime_commit(h, bytes_out, cap);
+                *len_out = bloody_ui_ime_commit(h, bytes_out, cap);
                 return true;
             }
         }
@@ -5881,7 +5881,7 @@ static bool ime_repeat_find_commit(uint64_t h, HostEvent *commit_out, uint8_t *b
 static bool ime_repeat_find_kind(uint64_t h, uint32_t kind, HostEvent *out) {
     HostEvent evs[8];
     for (int pass = 0; pass < 4; pass++) {
-        uint64_t n = blood_ui_poll(h, 0, evs, 8);
+        uint64_t n = bloody_ui_poll(h, 0, evs, 8);
         for (uint64_t i = 0; i < n; i++) {
             if (evs[i].kind == kind) {
                 *out = evs[i];
@@ -5932,7 +5932,7 @@ bool ui_shell_test_ime_repeat(void) {
             return false;
         }
         const char title[] = "ime-repeat";
-        uint64_t h = blood_ui_open(200, 100, (const uint8_t *)title, sizeof(title) - 1,
+        uint64_t h = bloody_ui_open(200, 100, (const uint8_t *)title, sizeof(title) - 1,
             UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN | UI_WINDOW_SCALE_1X);
         if (!h) {
             fprintf(stderr, "ime_repeat failed: open\n");
@@ -5949,16 +5949,16 @@ bool ui_shell_test_ime_repeat(void) {
         }
         if (!win || !mv) {
             fprintf(stderr, "ime_repeat failed: no window or metal view\n");
-            blood_ui_close(h);
+            bloody_ui_close(h);
             return false;
         }
         (void)[win makeFirstResponder:mv];
         UiImeCursor cur = { .x = 10.0f, .y = 10.0f, .w = 2.0f, .h = 14.0f, .active = 1u };
-        bool ok = blood_ui_set_ime_cursor(h, &cur, 1u) != 0u;
+        bool ok = bloody_ui_set_ime_cursor(h, &cur, 1u) != 0u;
         if (!ok) fprintf(stderr, "ime_repeat failed: set_ime_cursor\n");
         HostEvent initial[8];
         for (int i = 0; i < 16 && ok; i++) {
-            if (blood_ui_poll(h, 0, initial, 8) == 0u) break;
+            if (bloody_ui_poll(h, 0, initial, 8) == 0u) break;
         }
 
         uint8_t bytes[64];
@@ -6004,7 +6004,7 @@ bool ui_shell_test_ime_repeat(void) {
         // (b2) Skipping interpretKeyEvents skips all NSTextInputClient callbacks; the post-return
         // reset still clears the latched repeat flag.
         if (ok) {
-            if (blood_ui_set_ime_cursor(h, &cur, 1u) == 0u) {
+            if (bloody_ui_set_ime_cursor(h, &cur, 1u) == 0u) {
                 fprintf(stderr, "ime_repeat failed: reactivate ime_cursor for skip test\n");
                 ok = false;
             }
@@ -6023,7 +6023,7 @@ bool ui_shell_test_ime_repeat(void) {
                 bool saw_preedit = false;
                 HostEvent drain[8];
                 for (int pass = 0; pass < 4; pass++) {
-                    uint64_t n = blood_ui_poll(h, 0, drain, 8);
+                    uint64_t n = bloody_ui_poll(h, 0, drain, 8);
                     for (uint64_t i = 0; i < n; i++) {
                         if (drain[i].kind == UI_EV_COMMIT) saw_commit = true;
                         if (drain[i].kind == UI_EV_PREEDIT) saw_preedit = true;
@@ -6055,7 +6055,7 @@ bool ui_shell_test_ime_repeat(void) {
             bool saw_preedit = false;
             HostEvent drain[8];
             for (int pass = 0; pass < 4 && !saw_preedit; pass++) {
-                uint64_t n = blood_ui_poll(h, 0, drain, 8);
+                uint64_t n = bloody_ui_poll(h, 0, drain, 8);
                 for (uint64_t i = 0; i < n; i++) {
                     if (drain[i].kind == UI_EV_PREEDIT) saw_preedit = true;
                 }
@@ -6118,7 +6118,7 @@ bool ui_shell_test_ime_repeat(void) {
         // UI_MOD_REPEAT only on OS auto-repeat events.
         if (ok) {
             UiImeCursor off_cur = { .x = 0.0f, .y = 0.0f, .w = 2.0f, .h = 14.0f, .active = 0u };
-            if (blood_ui_set_ime_cursor(h, &off_cur, 1u) == 0u) {
+            if (bloody_ui_set_ime_cursor(h, &off_cur, 1u) == 0u) {
                 fprintf(stderr, "ime_repeat failed: deactivate ime_cursor\n");
                 ok = false;
             }
@@ -6217,7 +6217,7 @@ bool ui_shell_test_ime_repeat(void) {
         // (i) Deactivating ime_cursor clears a latched repeat flag.
         if (ok) {
             UiImeCursor on_cur = { .x = 0.0f, .y = 0.0f, .w = 2.0f, .h = 14.0f, .active = 1u };
-            if (blood_ui_set_ime_cursor(h, &on_cur, 1u) == 0u) {
+            if (bloody_ui_set_ime_cursor(h, &on_cur, 1u) == 0u) {
                 fprintf(stderr, "ime_repeat failed: activate ime_cursor before deactivation\n");
                 ok = false;
             } else if (!ime_repeat_test_latch(h)) {
@@ -6225,7 +6225,7 @@ bool ui_shell_test_ime_repeat(void) {
                 ok = false;
             } else {
                 UiImeCursor off_cur = { .x = 0.0f, .y = 0.0f, .w = 2.0f, .h = 14.0f, .active = 0u };
-                if (blood_ui_set_ime_cursor(h, &off_cur, 1u) == 0u) {
+                if (bloody_ui_set_ime_cursor(h, &off_cur, 1u) == 0u) {
                     fprintf(stderr, "ime_repeat failed: deactivate ime_cursor for repeat reset\n");
                     ok = false;
                 } else if (!ime_repeat_test_clear(h)) {
@@ -6235,12 +6235,12 @@ bool ui_shell_test_ime_repeat(void) {
             }
         }
 
-        // (j) blood_ui_adopt clears a latched repeat flag.
+        // (j) bloody_ui_adopt clears a latched repeat flag.
         if (ok) {
             if (!ime_repeat_test_latch(h)) {
                 fprintf(stderr, "ime_repeat failed: latch before adopt\n");
                 ok = false;
-            } else if (blood_ui_adopt(h) != h) {
+            } else if (bloody_ui_adopt(h) != h) {
                 fprintf(stderr, "ime_repeat failed: adopt\n");
                 ok = false;
             } else if (!ime_repeat_test_clear(h)) {
@@ -6259,7 +6259,7 @@ bool ui_shell_test_ime_repeat(void) {
             }
         }
         if (!async_wake_clear_inbox(h)) ok = false;
-        blood_ui_close(h);
+        bloody_ui_close(h);
         return ok;
     }
 }
@@ -6276,7 +6276,7 @@ bool ui_shell_test_modal_present_no_glyph_budget(void) {
             return false;
         }
         const char title[] = "modal-budget";
-        uint64_t h = blood_ui_open(320, 200, (const uint8_t *)title, sizeof(title) - 1,
+        uint64_t h = bloody_ui_open(320, 200, (const uint8_t *)title, sizeof(title) - 1,
             UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN | UI_WINDOW_SCALE_1X);
         if (!h) {
             fprintf(stderr, "modal_budget failed: open\n");
@@ -6312,7 +6312,7 @@ bool ui_shell_test_modal_present_no_glyph_budget(void) {
         LivePollScope saved_live = tl_live_poll;
         TextRun tr;
         memset(&tr, 0, sizeof(tr));
-        tr.rect = (blood_f32x4){ 2.0f, 2.0f, 300.0f, 48.0f };
+        tr.rect = (bloody_f32x4){ 2.0f, 2.0f, 300.0f, 48.0f };
         tr.size_milli = 20u * 16u;
         tr.rgba[0] = tr.rgba[1] = tr.rgba[2] = tr.rgba[3] = 255u;
         tr.byte_len = 6u;
@@ -6326,7 +6326,7 @@ bool ui_shell_test_modal_present_no_glyph_budget(void) {
             uint32_t seq0 = tl_test_present_seq;
             tl_live_poll.in_appkit_send = true;
             tl_live_poll.in_callback = false;
-            uint64_t r1 = blood_ui_present_frame(h, NULL, 0, NULL, 0, NULL, 0, &tr, 1, txt1, 6u,
+            uint64_t r1 = bloody_ui_present_frame(h, NULL, 0, NULL, 0, NULL, 0, &tr, 1, txt1, 6u,
                                                  NULL, 0, NULL, 0, NULL, 0, 0uLL, 0uLL);
             tl_live_poll = saved_live;
             bool a_ok = r1 > 0u && tl_test_present_seq == seq0 + 1u &&
@@ -6348,7 +6348,7 @@ bool ui_shell_test_modal_present_no_glyph_budget(void) {
             uint32_t seq0 = tl_test_present_seq;
             tl_live_poll.in_appkit_send = true;
             tl_live_poll.in_callback = true;
-            uint64_t r2 = blood_ui_present_frame(h, NULL, 0, NULL, 0, NULL, 0, &tr, 1, txt2, 6u,
+            uint64_t r2 = bloody_ui_present_frame(h, NULL, 0, NULL, 0, NULL, 0, &tr, 1, txt2, 6u,
                                                  NULL, 0, NULL, 0, NULL, 0, 0uLL, 0uLL);
             tl_live_poll = saved_live;
             bool b_ok = r2 > 0u && tl_test_present_seq == seq0 + 1u &&
@@ -6372,7 +6372,7 @@ bool ui_shell_test_modal_present_no_glyph_budget(void) {
             uint32_t seq0 = tl_test_present_seq;
             tl_live_poll.in_appkit_send = false;
             tl_live_poll.in_callback = true;
-            uint64_t r3 = blood_ui_present_frame(h, NULL, 0, NULL, 0, NULL, 0, &tr, 1, txt3, 6u,
+            uint64_t r3 = bloody_ui_present_frame(h, NULL, 0, NULL, 0, NULL, 0, &tr, 1, txt3, 6u,
                                                  NULL, 0, NULL, 0, NULL, 0, 0uLL, 0uLL);
             tl_live_poll = saved_live;
             bool c_ok = r3 > 0u && tl_test_present_seq == seq0 + 1u &&
@@ -6401,11 +6401,11 @@ bool ui_shell_test_modal_present_no_glyph_budget(void) {
             }
         }
         if (!async_wake_clear_inbox(h)) ok = false;
-        blood_ui_close(h);
+        bloody_ui_close(h);
         return ok;
     }
 }
 #endif
 
-uint64_t blood_ui_capabilities(void) { return UI_CAP_MAC_ALL; }
-uint64_t blood_ui_now_ns(void) { return any_scripted_headless() ? 0uLL : mac_mono_ns(); }
+uint64_t bloody_ui_capabilities(void) { return UI_CAP_MAC_ALL; }
+uint64_t bloody_ui_now_ns(void) { return any_scripted_headless() ? 0uLL : mac_mono_ns(); }

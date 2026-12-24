@@ -59,11 +59,11 @@ Pure-Bloody, zero-`unsafe`, zero-FFI, transport-independent JSON-RPC 2.0 impleme
 ## Verification
 
 ```sh
-BLOOD_JOBS=2 bdc --db /tmp/blood-jsonrpc-db load --stage-only .
-BLOOD_JOBS=2 bdc --db /tmp/blood-jsonrpc-db check pkg/jsonrpc/
-BLOOD_JOBS=2 bdc --db /tmp/blood-jsonrpc-db lint pkg/jsonrpc/
-BLOOD_JOBS=2 bdc --db /tmp/blood-jsonrpc-db test pkg/jsonrpc/
-BLOOD_JOBS=2 bdc --db /tmp/blood-jsonrpc-db test --release pkg/jsonrpc/
+BDC_JOBS=2 bdc --db /tmp/bdc-jsonrpc-db load --stage-only .
+BDC_JOBS=2 bdc --db /tmp/bdc-jsonrpc-db check pkg/jsonrpc/
+BDC_JOBS=2 bdc --db /tmp/bdc-jsonrpc-db lint pkg/jsonrpc/
+BDC_JOBS=2 bdc --db /tmp/bdc-jsonrpc-db test pkg/jsonrpc/
+BDC_JOBS=2 bdc --db /tmp/bdc-jsonrpc-db test --release pkg/jsonrpc/
 ```
 
 ## Limitations

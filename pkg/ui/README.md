@@ -56,12 +56,12 @@ Package {
     name: "counter"
     entry: "counter.main"
     deps: [
-        Dep { name: "ui", source: .Bloody, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui", source: .Bloody, allow_ffi: true, allow_callbacks: ["bloody_ui_live_relayout_cb"] }
     ]
 }
 ```
 
-Or run `bdc pkg add ui --allow-ffi --allow-callback blood_ui_live_relayout_cb`. The callback lets the window redraw while you drag its edge. `allow_callbacks` is accepted only on `.Bloody` and `.Git` dependencies. See [Packages](../../docs/guide/packages.md) for the rest of the manifest.
+Or run `bdc pkg add ui --allow-ffi --allow-callback bloody_ui_live_relayout_cb`. The callback lets the window redraw while you drag its edge. `allow_callbacks` is accepted only on `.Bloody` and `.Git` dependencies. See [Packages](../../docs/guide/packages.md) for the rest of the manifest.
 
 Your program needs these to build and open a window:
 

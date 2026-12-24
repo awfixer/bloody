@@ -1,5 +1,5 @@
 /// Refresh, request handlers, and stdio loop for the `bdc lsp` backend.
-namespace blood.drive;
+namespace bloody.drive;
 
 /// Read all non-upstream user declarations from an already-authenticated lazy checkout catalog.
 /// Shares the lazy catalog walk with `compiler/drive/qv2/evidence.bd` so the LSP keeps `std` rows
@@ -8,8 +8,8 @@ namespace blood.drive;
 priv fn lsp_catalog_user_decls(
     cache_dir: str,
     slot: CatalogSlot,
-    digest: blood_core.ContentDigest,
-    files: [blood.drive_core.ManifestFile],
+    digest: bloody_core.ContentDigest,
+    files: [bloody.drive_core.ManifestFile],
     upstream_paths: Set<str>,
     upstream_pkgs: Set<str>,
 ) -> Option<Vec<V2Decl>> needs { std.sys.Fs } {
@@ -29,16 +29,16 @@ priv fn lsp_single_fault_reply(
     be: LspBackend,
     rel: str,
     msg: str,
-    code: blood.Code,
+    code: bloody.Code,
     uri_by_rel: Map<str, str>,
     upstream_paths: Set<str>,
-) -> blood.lsp.LspReply needs { std.sys.Fs } {
-    let item = blood.drive_core.build_fault_word(.Load, rel, msg, code)
-    let wd = blood.diag.hydrate_fault_with_peers(item, .None, Map.new(), 0u32)
-    let by_uri: Map<str, Vec<blood.lsp.Diagnostic>> = Map.new()
-    let file_cache: Map<str, (str, blood.lsp.LineIndex)> = Map.new()
+) -> bloody.lsp.LspReply needs { std.sys.Fs } {
+    let item = bloody.drive_core.build_fault_word(.Load, rel, msg, code)
+    let wd = bloody.diag.hydrate_fault_with_peers(item, .None, Map.new(), 0u32)
+    let by_uri: Map<str, Vec<bloody.lsp.Diagnostic>> = Map.new()
+    let file_cache: Map<str, (str, bloody.lsp.LineIndex)> = Map.new()
     if lsp_ws_to_diagnostic(be, wd, rel, uri_by_rel, upstream_paths, mut file_cache, be.encoding) is .Some((uri, diag)) {
-        by_uri.push_entry<str, blood.lsp.Diagnostic>(uri, diag)
+        by_uri.push_entry<str, bloody.lsp.Diagnostic>(uri, diag)
     }
     lsp_build_diag_reply(be.open_docs, by_uri)
 }
@@ -46,13 +46,13 @@ priv fn lsp_single_fault_reply(
 priv fn lsp_clear_index(mut be: LspBackend) {
     be.defs = []
     be.defs_by_path = Map.new()
-    be.snapshots = blood.lsp.SnapshotStore.new()
+    be.snapshots = bloody.lsp.SnapshotStore.new()
     be.nav_by_uri = Map.new()
     be.uri_by_rel = Map.new()
     be.has_indexed = false
 }
 
-priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
+priv fn lsp_refresh(mut be: LspBackend) -> bloody.lsp.LspReply needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
     lsp_ensure_roots(mut be)
     if be.open_docs.len() == 0u64 {
         lsp_clear_index(mut be)
@@ -64,7 +64,7 @@ priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Lib
     }
     // Sort open URIs before deduplicating by canonical relative path so `overlays` and
     // `uri_by_rel` always pick the exact same winner when two client URIs alias one file.
-    // Mounted external dependencies under `.blood/pkgs/<hash>` are never overlaid.
+    // Mounted external dependencies under `.bdc/pkgs/<hash>` are never overlaid.
     let open_uris: Vec<str> = [u.clone() for u in be.open_docs.keys_view()]
     open_uris.sort()
     let overlays: Map<str, str> = Map.new()
@@ -72,7 +72,7 @@ priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Lib
     let open_rels: Vec<str> = []
     for uri in open_uris {
         if lsp_rel_path(be.cfg.root, uri) is .Some(rel) {
-            if blood.drive_core.pkg_external_dir(rel) { continue }
+            if bloody.drive_core.pkg_external_dir(rel) { continue }
             if !uri_by_rel.contains_str(rel) {
                 if be.open_docs.get_view_str(uri) is .Some(doc) {
                     overlays.insert(rel.clone(), doc.text.clone())
@@ -88,7 +88,7 @@ priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Lib
         return lsp_build_diag_reply(be.open_docs, Map.new())
     }
 
-    let disk = blood.drive_core.system_disk()
+    let disk = bloody.drive_core.system_disk()
     let found = query_v2_discover_with_overlays(mut disk, be.cfg.root, true, open_rels.view_of())
     let program = match found {
         .Ok(p) => p
@@ -101,8 +101,8 @@ priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Lib
         lsp_ensure_std(mut be, mut disk)?
         .None
     } catch {
-        blood.drive_core.IoFailed { path, code } => .Some("std-store I/O error at $path ($code)")
-        blood.drive_core.BackingRefused { dir, .. } => .Some("std-store refused at $dir")
+        bloody.drive_core.IoFailed { path, code } => .Some("std-store I/O error at $path ($code)")
+        bloody.drive_core.BackingRefused { dir, .. } => .Some("std-store refused at $dir")
     }
     if std_err is .Some(why) {
         be.std_loaded = false
@@ -159,15 +159,15 @@ priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Lib
     request.workers = workers
     let sites = ImportSites {}
     let decls: Vec<V2Decl> = []
-    let patch: Option<Vec<blood_core.EditOp>> = .None
+    let patch: Option<Vec<bloody_core.EditOp>> = .None
     let lazy_catalog_used = false
     let staged_edit = false
-    let pre_edit_pin = blood.query.CacheStamp.of(owner)
+    let pre_edit_pin = bloody.query.CacheStamp.of(owner)
     if request.mode is .Incremental && !using_scratch && owner.owner().generation.value != 0u64 {
         if checkout_index(be.std_lib.key, capture.delta, capture.digests, program.files.view_of(), program.names, request, cmd, be.cfg.root) is .Some(ix) {
             let ce_changed = Set.new<str>()
-            let ce_prof = blood.drive_core.RunProfile.off()
-            let ce_fallback = blood.drive_core.QueryFallback.NoFallback
+            let ce_prof = bloody.drive_core.RunProfile.off()
+            let ce_fallback = bloody.drive_core.QueryFallback.NoFallback
             let ce_decls: Vec<V2Decl> = []
             let ce_sites = ImportSites {}
             let source_files = qv2_source_map(program, capture.digests)
@@ -216,36 +216,36 @@ priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Lib
         patch = be.std_lib.overlay(mut disk, be.cfg.root, std_cache, cmd, mut owner, capture.delta, workers, program.names, mut decls, mut sites)
         overlay_used = patch is .Some(_)
     }
-    let imported: Vec<blood_core.EditOp> = if patch is .Some(edits) { edits } else {
+    let imported: Vec<bloody_core.EditOp> = if patch is .Some(edits) { edits } else {
         let kept_delta = qv2_capture_copy(capture.delta)
         let load_err: Option<str> = try {
             be.std_lib.load(mut disk, std_cache)?
             .None
         } catch {
-            blood.drive_core.IoFailed { path, code } => .Some("std-store load failed at $path ($code)")
-            blood.drive_core.BackingRefused { dir, .. } => .Some("std-store load refused at $dir")
+            bloody.drive_core.IoFailed { path, code } => .Some("std-store load failed at $path ($code)")
+            bloody.drive_core.BackingRefused { dir, .. } => .Some("std-store load refused at $dir")
         }
         if load_err is .Some(why) {
-            let _ = blood.query.ResidentState.put_session(mut be.resident, move owner)
+            let _ = bloody.query.ResidentState.put_session(mut be.resident, move owner)
             lsp_log(why)
             return .None
         }
         sites = ImportSites {}
-        let imported_edits: Vec<blood_core.EditOp> = try {
+        let imported_edits: Vec<bloody_core.EditOp> = try {
             import_query_edits(mut owner, be.std_lib, kept_delta, .WhenClean, [], workers, program.names, mut decls, mut sites)?
         } catch {
             fault => {
                 if !(fault is .Query(_)) {
-                    let _ = blood.query.ResidentState.put_session(mut be.resident, move owner)
+                    let _ = bloody.query.ResidentState.put_session(mut be.resident, move owner)
                 }
                 return match fault {
                     .Rejected(rows) => lsp_located_faults_reply(be, rows, capture.delta, uri_by_rel, upstream_paths)
                     .Duplicate(name) => {
-                        let label = blood.declared_join(name.ns, name.label)
+                        let label = bloody.declared_join(name.ns, name.label)
                         let who = "${name.pkg}:$label"
-                        lsp_single_fault_reply(be, open_rels[0u64], "'$who' is claimed twice or against the wrong branch", blood.Code.DuplicateDefinition, uri_by_rel, upstream_paths)
+                        lsp_single_fault_reply(be, open_rels[0u64], "'$who' is claimed twice or against the wrong branch", bloody.Code.DuplicateDefinition, uri_by_rel, upstream_paths)
                     }
-                    .Malformed(msg) => lsp_single_fault_reply(be, open_rels[0u64], msg, blood.Code.Syntax, uri_by_rel, upstream_paths)
+                    .Malformed(msg) => lsp_single_fault_reply(be, open_rels[0u64], msg, bloody.Code.Syntax, uri_by_rel, upstream_paths)
                     .Query(qf) => {
                         lsp_log("import query fault: ${qv2_query_fault_text(qf)}")
                         .None
@@ -260,19 +260,19 @@ priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Lib
     }
     let prefix = move sites.library.prefix
     sites.library.prefix = .None
-    if (try blood.query.ingest_mounted(mut owner, move imported, move prefix)) is .Err(qf) {
+    if (try bloody.query.ingest_mounted(mut owner, move imported, move prefix)) is .Err(qf) {
         lsp_log("ingest failed: ${qv2_query_fault_text(qf)}")
         return .None
     }
-    let ct_key = blood.query.close_target_key()
+    let ct_key = bloody.query.close_target_key()
     if request.parameters.get_cloned(ct_key) is .Some(raw_ct) {
-        if (try blood_core.unpacked<blood.query.CloseTarget>(raw_ct)) is .Ok(target) {
+        if (try bloody_core.unpacked<bloody.query.CloseTarget>(raw_ct)) is .Ok(target) {
             let closed = qv2_close_target_runtime(mut owner, decls, sites, target)
-            request.parameters.insert(ct_key, blood_core.packed(closed))
+            request.parameters.insert(ct_key, bloody_core.packed(closed))
         }
     }
 
-    let idx_pin = match (try blood.query.PinnedCheckout.open(owner.clone())) {
+    let idx_pin = match (try bloody.query.PinnedCheckout.open(owner.clone())) {
         .Ok(p) => p
         .Err(qf) => {
             lsp_log("pin checkout failed: ${qv2_query_fault_text(qf)}")
@@ -302,7 +302,7 @@ priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Lib
             return .None
         }
     }
-    let idx_err: Option<blood.query.QueryFault> = try {
+    let idx_err: Option<bloody.query.QueryFault> = try {
         lsp_index_from_read(mut be, mut owner, mut read, uri_by_rel, open_rels, upstream_pkgs, lazy_decls)?
         .None
     } catch {
@@ -315,13 +315,13 @@ priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Lib
 
     // Request `Phase.Access` (matching `Command.Check` in `qv2_host_roots`) so ownership, borrow,
     // and linearity diagnostics are produced alongside `.Check` / `.Contract`.
-    let open_products: Vec<blood_core.Product> = [
-        blood.query.member_product(d.id, .Access)
+    let open_products: Vec<bloody_core.Product> = [
+        bloody.query.member_product(d.id, .Access)
         for d in be.defs
         if !d.is_upstream_std && uri_by_rel.contains_str(d.path) && (d.id.hi != 0u64 || d.id.lo != 0u64)
     ]
     if open_products.len() == 0u64 {
-        let _ = blood.query.ResidentState.put_session(mut be.resident, move owner)
+        let _ = bloody.query.ResidentState.put_session(mut be.resident, move owner)
         return lsp_build_diag_reply(be.open_docs, Map.new())
     }
     request.scope = .Roots(open_products)
@@ -331,20 +331,20 @@ priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Lib
     if qv2_wants_std_proofs(read.sites, request.upstream is .Some(_), staged_edit) {
         be.std_lib.proofs(disk, std_cache, read.sites.library.prefetch.clone(), mut request)
     }
-    let cs = match (try blood.query.QuerySession.inspect_resident(mut be.resident, move owner, request)) {
+    let cs = match (try bloody.query.QuerySession.inspect_resident(mut be.resident, move owner, request)) {
         .Ok(s) => s
         .Err(qf) => {
             lsp_log("inspect failed: ${qv2_query_fault_text(qf)}")
             return .None
         }
     }
-    let by_uri: Map<str, Vec<blood.lsp.Diagnostic>> = Map.new()
-    let file_cache: Map<str, (str, blood.lsp.LineIndex)> = Map.new()
+    let by_uri: Map<str, Vec<bloody.lsp.Diagnostic>> = Map.new()
+    let file_cache: Map<str, (str, bloody.lsp.LineIndex)> = Map.new()
     let contexts = query_issue_contexts(mut cs, read.sites)
-    for issue in blood.query.reported_issues(cs.result.issues.view_of()) {
+    for issue in bloody.query.reported_issues(cs.result.issues.view_of()) {
         let .Some(groups) = qv2_diagnostic_groups(issue) else {
             lsp_log("refresh failed: malformed fault payload")
-            blood.query.QuerySession.into_resident(move cs, mut be.resident)
+            bloody.query.QuerySession.into_resident(move cs, mut be.resident)
             return .None
         }
         let ctx = contexts.get_cloned(issue.member)
@@ -353,18 +353,18 @@ priv fn lsp_refresh(mut be: LspBackend) -> blood.lsp.LspReply needs { std.os.Lib
             .None => ""
         }
         for group in groups {
-            let wd = blood.diag.hydrate_fault_with_peers(group, ctx, Map.new(), 0u32)
+            let wd = bloody.diag.hydrate_fault_with_peers(group, ctx, Map.new(), 0u32)
             if lsp_ws_to_diagnostic(be, wd, fb, uri_by_rel, upstream_paths, mut file_cache, be.encoding) is .Some((uri, diag)) {
-                by_uri.push_entry<str, blood.lsp.Diagnostic>(uri, diag)
+                by_uri.push_entry<str, bloody.lsp.Diagnostic>(uri, diag)
             }
         }
     }
     lsp_enrich_implicit_variants(mut be, mut cs, read, uri_by_rel, by_uri)
-    blood.query.QuerySession.into_resident(move cs, mut be.resident)
+    bloody.query.QuerySession.into_resident(move cs, mut be.resident)
     lsp_build_diag_reply(be.open_docs, by_uri)
 }
 
-priv fn lsp_lookup_doc(be: LspBackend, doc: blood.lsp.OpenDoc, byte_offset: u64) -> Option<(blood.lsp.DocSnapshot, blood.lsp.LookupHit)> {
+priv fn lsp_lookup_doc(be: LspBackend, doc: bloody.lsp.OpenDoc, byte_offset: u64) -> Option<(bloody.lsp.DocSnapshot, bloody.lsp.LookupHit)> {
     let snap = be.snapshots.get_cloned(doc.uri) ?? return .None
     let hit = if snap.text == doc.text {
         snap.lookup(byte_offset)
@@ -375,7 +375,7 @@ priv fn lsp_lookup_doc(be: LspBackend, doc: blood.lsp.OpenDoc, byte_offset: u64)
     .Some((snap, hit))
 }
 
-priv fn lsp_resolve_target(be: LspBackend, hit: blood.lsp.LookupHit, include_self: bool) -> Option<u64> {
+priv fn lsp_resolve_target(be: LspBackend, hit: bloody.lsp.LookupHit, include_self: bool) -> Option<u64> {
     let d = be.defs[hit.def_index]
     if hit.expr_id is .Some(eid) {
         if d.expr_targets.get_cloned(eid) is .Some(to) && to < be.defs.len() {
@@ -391,21 +391,21 @@ priv fn lsp_resolve_target(be: LspBackend, hit: blood.lsp.LookupHit, include_sel
 priv fn lsp_def_location(
     be: LspBackend,
     target: LspDefInfo,
-    mut cache: Map<str, (str, blood.lsp.LineIndex)>,
-) -> Option<blood.lsp.Location> needs { std.sys.Fs } {
+    mut cache: Map<str, (str, bloody.lsp.LineIndex)>,
+) -> Option<bloody.lsp.Location> needs { std.sys.Fs } {
     if target.is_upstream_std || !target.has_span || target.path.len() == 0u64 { return .None }
     let uri = lsp_uri_for_rel(be, be.uri_by_rel, target.path) ?? return .None
     // Prefer the last-good snapshot for open documents because `selection_span` was computed
     // against that snapshot rather than an unindexed syntax-errored live buffer.
     let (text, li) = lsp_read_file_text(be, be.uri_by_rel, target.path, mut cache, true) ?? return .None
     let range = target.selection_span.to_range(li, text, be.encoding)
-    .Some(blood.lsp.Location { uri, range })
+    .Some(bloody.lsp.Location { uri, range })
 }
 
 /// Maps a half-open `ByteSpan` recorded in `snap_text` forward into `live_text` using their
 /// longest common byte prefix and suffix (preserving unchanged prefix spans and shifting
 /// unchanged suffix spans by the edit delta).
-priv fn lsp_map_span_to_live(snap_text: str, live_text: str, span: blood.lsp.ByteSpan) -> blood.lsp.ByteSpan {
+priv fn lsp_map_span_to_live(snap_text: str, live_text: str, span: bloody.lsp.ByteSpan) -> bloody.lsp.ByteSpan {
     let snap_len = snap_text.len()
     let live_len = live_text.len()
     let min_len = if snap_len < live_len { snap_len } else { live_len }
@@ -427,37 +427,37 @@ priv fn lsp_map_span_to_live(snap_text: str, live_text: str, span: blood.lsp.Byt
     if suff > 0u64 && span.lo >= suff_start {
         let new_lo = live_text.floor_char_boundary(live_len - (snap_len - span.lo))
         let new_hi = live_text.floor_char_boundary(live_len - (snap_len - span.hi))
-        return blood.lsp.ByteSpan.new(new_lo, if new_hi >= new_lo { new_hi } else { new_lo })
+        return bloody.lsp.ByteSpan.new(new_lo, if new_hi >= new_lo { new_hi } else { new_lo })
     }
-    let new_lo = blood.lsp.map_offset_to_old(live_text, snap_text, span.lo)
-    let new_hi = blood.lsp.map_offset_to_old(live_text, snap_text, span.hi)
-    blood.lsp.ByteSpan.new(new_lo, if new_hi >= new_lo { new_hi } else { new_lo })
+    let new_lo = bloody.lsp.map_offset_to_old(live_text, snap_text, span.lo)
+    let new_hi = bloody.lsp.map_offset_to_old(live_text, snap_text, span.hi)
+    bloody.lsp.ByteSpan.new(new_lo, if new_hi >= new_lo { new_hi } else { new_lo })
 }
 
 /// Converts a same-document `snap`-relative `ByteSpan` to a `Location`, mapping it forward to
 /// `doc` when serving from a last-good fallback snapshot after an unindexed edit.
 priv fn lsp_same_doc_location(
-    encoding: blood.lsp.PositionEncoding,
-    snap: blood.lsp.DocSnapshot,
-    doc: blood.lsp.OpenDoc,
-    span: blood.lsp.ByteSpan,
-) -> blood.lsp.Location {
+    encoding: bloody.lsp.PositionEncoding,
+    snap: bloody.lsp.DocSnapshot,
+    doc: bloody.lsp.OpenDoc,
+    span: bloody.lsp.ByteSpan,
+) -> bloody.lsp.Location {
     let range = if snap.text == doc.text {
         span.to_range(snap.line_index, snap.text, encoding)
     } else {
         let live_span = lsp_map_span_to_live(snap.text, doc.text, span)
         live_span.to_range(doc.index, doc.text, encoding)
     }
-    blood.lsp.Location { uri: snap.uri.clone(), range }
+    bloody.lsp.Location { uri: snap.uri.clone(), range }
 }
 
 priv fn lsp_def_location_for_doc(
     be: LspBackend,
-    snap: blood.lsp.DocSnapshot,
-    doc: blood.lsp.OpenDoc,
+    snap: bloody.lsp.DocSnapshot,
+    doc: bloody.lsp.OpenDoc,
     target: LspDefInfo,
-    mut cache: Map<str, (str, blood.lsp.LineIndex)>,
-) -> Option<blood.lsp.Location> needs { std.sys.Fs } {
+    mut cache: Map<str, (str, bloody.lsp.LineIndex)>,
+) -> Option<bloody.lsp.Location> needs { std.sys.Fs } {
     if target.is_upstream_std || !target.has_span || target.path.len() == 0u64 { return .None }
     let uri = lsp_uri_for_rel(be, be.uri_by_rel, target.path) ?? return .None
     if uri == snap.uri {
@@ -468,11 +468,11 @@ priv fn lsp_def_location_for_doc(
 
 priv fn lsp_nav_location(
     be: LspBackend,
-    snap: blood.lsp.DocSnapshot,
-    doc: blood.lsp.OpenDoc,
+    snap: bloody.lsp.DocSnapshot,
+    doc: bloody.lsp.OpenDoc,
     target: LspNavTarget,
-    mut cache: Map<str, (str, blood.lsp.LineIndex)>,
-) -> Option<blood.lsp.Location> needs { std.sys.Fs } {
+    mut cache: Map<str, (str, bloody.lsp.LineIndex)>,
+) -> Option<bloody.lsp.Location> needs { std.sys.Fs } {
     match target {
         .Def { def_index } => if def_index < be.defs.len() {
             lsp_def_location_for_doc(be, snap, doc, be.defs[def_index], mut cache)
@@ -485,16 +485,16 @@ priv fn lsp_nav_location(
 
 priv fn lsp_resolve_definition(
     be: LspBackend,
-    doc: blood.lsp.OpenDoc,
+    doc: bloody.lsp.OpenDoc,
     byte_offset: u64,
-) -> Option<blood.lsp.Location> needs { std.sys.Fs } {
+) -> Option<bloody.lsp.Location> needs { std.sys.Fs } {
     let snap = be.snapshots.get_cloned(doc.uri) ?? return .None
     let query_off = if snap.text == doc.text {
         byte_offset
     } else {
-        blood.lsp.map_offset_to_old(snap.text, doc.text, byte_offset)
+        bloody.lsp.map_offset_to_old(snap.text, doc.text, byte_offset)
     }
-    let expr_hit: Option<(blood.lsp.ByteSpan, u64)> = match snap.index.lookup(query_off) {
+    let expr_hit: Option<(bloody.lsp.ByteSpan, u64)> = match snap.index.lookup(query_off) {
         .Some(hit) => if hit.def_index < be.defs.len() {
             match lsp_resolve_target(be, hit, false) {
                 .Some(ti) => .Some((hit.span, ti))
@@ -509,7 +509,7 @@ priv fn lsp_resolve_definition(
         .Some(nav) => lsp_doc_nav_lookup(nav, query_off)
         .None => .None
     }
-    let mut_cache: Map<str, (str, blood.lsp.LineIndex)> = Map.new()
+    let mut_cache: Map<str, (str, bloody.lsp.LineIndex)> = Map.new()
     match (expr_hit, nav_hit) {
         (.Some((esp, ti)), .Some(nh)) => {
             // Prefer the tighter navigation span (for example `Item` inside `foo<Item>(x)` or
@@ -535,12 +535,12 @@ priv fn lsp_resolve_definition(
     }
 }
 
-priv fn lsp_handle_initialize(mut be: LspBackend, root_uri: Option<str>, root_path: Option<str>, encoding: blood.lsp.PositionEncoding) needs { std.os.Libc, std.sys.Fs } {
+priv fn lsp_handle_initialize(mut be: LspBackend, root_uri: Option<str>, root_path: Option<str>, encoding: bloody.lsp.PositionEncoding) needs { std.os.Libc, std.sys.Fs } {
     be.encoding = encoding
-    let cwd = blood.drive_core.call_cwd() ?? "/"
+    let cwd = bloody.drive_core.call_cwd() ?? "/"
     let raw_root = if be.cfg.root.len() > 0u64 {
         be.cfg.root.clone()
-    } else if root_uri is .Some(u) && (try blood.lsp.uri_to_path(u)) is .Ok(p) {
+    } else if root_uri is .Some(u) && (try bloody.lsp.uri_to_path(u)) is .Ok(p) {
         p
     } else if root_path is .Some(p) && p.len() > 0u64 {
         p
@@ -549,7 +549,7 @@ priv fn lsp_handle_initialize(mut be: LspBackend, root_uri: Option<str>, root_pa
     }
     let abs_raw = lsp_normalize_abs(cwd, raw_root)
     let canon_raw = lsp_resolve_path(abs_raw)
-    let disk = blood.drive_core.system_disk()
+    let disk = bloody.drive_core.system_disk()
     let discovered = query_v2_cwd_root_from(mut disk, canon_raw) ?? canon_raw.clone()
     let canon_root = lsp_resolve_path(lsp_normalize_abs(cwd, discovered))
     be.cfg.root = canon_root.clone()
@@ -562,11 +562,11 @@ priv fn lsp_handle_initialize(mut be: LspBackend, root_uri: Option<str>, root_pa
     be.roots_ready = true
 }
 
-/// Executes one `blood.lsp.LspAction` against `be` and returns its matching `LspReply`.
+/// Executes one `bloody.lsp.LspAction` against `be` and returns its matching `LspReply`.
 priv fn lsp_backend_handle(
     mut be: LspBackend,
-    move action: blood.lsp.LspAction,
-) -> blood.lsp.LspReply needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
+    move action: bloody.lsp.LspAction,
+) -> bloody.lsp.LspReply needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
     match move action {
         .Initialize { root_uri, root_path, encoding } => {
             lsp_handle_initialize(mut be, root_uri, root_path, encoding)
@@ -599,18 +599,18 @@ priv fn lsp_backend_handle(
         }
         .Hover { id, doc, byte_offset, token } => {
             lsp_ensure_roots(mut be)
-            let result: Option<blood.lsp.Hover> = if !be.has_indexed {
+            let result: Option<bloody.lsp.Hover> = if !be.has_indexed {
                 .None
             } else {
                 match lsp_lookup_doc(be, doc, byte_offset) {
                     .Some((snap, hit)) => match lsp_resolve_target(be, hit, true) {
                         .Some(ti) => {
-                            let hover_span: Option<blood.lsp.ByteSpan> = if snap.text == doc.text {
+                            let hover_span: Option<bloody.lsp.ByteSpan> = if snap.text == doc.text {
                                 .Some(hit.span)
                             } else {
                                 .None
                             }
-                            blood.lsp.build_hover(be.defs[ti].sig, be.defs[ti].doc, "", hover_span, snap.line_index, snap.text, be.encoding)
+                            bloody.lsp.build_hover(be.defs[ti].sig, be.defs[ti].doc, "", hover_span, snap.line_index, snap.text, be.encoding)
                         }
                         .None => .None
                     }
@@ -621,7 +621,7 @@ priv fn lsp_backend_handle(
         }
         .Definition { id, doc, byte_offset, token } => {
             lsp_ensure_roots(mut be)
-            let result: Option<blood.lsp.Location> = if !be.has_indexed {
+            let result: Option<bloody.lsp.Location> = if !be.has_indexed {
                 .None
             } else {
                 lsp_resolve_definition(be, doc, byte_offset)
@@ -630,31 +630,31 @@ priv fn lsp_backend_handle(
         }
         .DocumentSymbols { id, doc, token } => {
             lsp_ensure_roots(mut be)
-            let result: Vec<blood.lsp.DocumentSymbol> = match lsp_rel_path(be.cfg.root, doc.uri) {
+            let result: Vec<bloody.lsp.DocumentSymbol> = match lsp_rel_path(be.cfg.root, doc.uri) {
                 .Some(rel) => if be.uri_by_rel.get_view_str(rel) is .Some(win_uri) && win_uri != doc.uri {
                     []
                 } else {
                     let rows = be.defs_by_path.get_cloned_str(rel) ?? []
-                    let drafts: Vec<blood.lsp.SymbolDraft> = Vec.with_capacity(rows.len())
+                    let drafts: Vec<bloody.lsp.SymbolDraft> = Vec.with_capacity(rows.len())
                     for di in rows {
                         let d = be.defs[di]
                         let parent_id: Option<u64> = match d.parent_def_index {
                             .Some(pi) => if pi < be.defs.len() && be.defs[pi].has_span && be.defs[pi].path == rel { .Some(pi) } else { .None }
                             .None => .None
                         }
-                        drafts.push(blood.lsp.SymbolDraft {
+                        drafts.push(bloody.lsp.SymbolDraft {
                             id: d.def_index,
                             parent_id,
                             name: d.name.clone(),
                             detail: .Some(d.sig.clone()),
-                            kind: blood.lsp.def_tag_to_symbol_kind(d.tag),
+                            kind: bloody.lsp.def_tag_to_symbol_kind(d.tag),
                             span: d.span,
                             selection_span: d.selection_span,
                         })
                     }
                     match be.snapshots.get_cloned(doc.uri) {
-                        .Some(snap) => blood.lsp.build_document_symbols(drafts, snap.line_index, snap.text, be.encoding)
-                        .None => blood.lsp.build_document_symbols(drafts, doc.index, doc.text, be.encoding)
+                        .Some(snap) => bloody.lsp.build_document_symbols(drafts, snap.line_index, snap.text, be.encoding)
+                        .None => bloody.lsp.build_document_symbols(drafts, doc.index, doc.text, be.encoding)
                     }
                 }
                 .None => []
@@ -664,23 +664,23 @@ priv fn lsp_backend_handle(
         .WorkspaceSymbols { id, query, token, .. } => {
             lsp_ensure_roots(mut be)
             let needle = std.text.lower(std.text.trim(query))
-            let result: Vec<blood.lsp.SymbolInformation> = []
-            let cache: Map<str, (str, blood.lsp.LineIndex)> = Map.new()
+            let result: Vec<bloody.lsp.SymbolInformation> = []
+            let cache: Map<str, (str, bloody.lsp.LineIndex)> = Map.new()
             for d in be.defs {
                 if d.is_upstream_std || !d.has_span || d.path.len() == 0u64 { continue }
                 if needle != "" && !std.text.lower(d.display).contains(needle) && !std.text.lower(d.name).contains(needle) {
                     continue
                 }
                 if lsp_def_location(be, d, mut cache) is .Some(loc) {
-                    result.push(blood.lsp.SymbolInformation {
+                    result.push(bloody.lsp.SymbolInformation {
                         name: d.display.clone(),
-                        kind: blood.lsp.def_tag_to_symbol_kind(d.tag),
+                        kind: bloody.lsp.def_tag_to_symbol_kind(d.tag),
                         location: loc,
                         container_name: d.container_name.clone(),
                     })
                 }
             }
-            blood.lsp.sort_and_cap_workspace_symbols(mut result, blood.lsp.WORKSPACE_SYMBOL_CAP)
+            bloody.lsp.sort_and_cap_workspace_symbols(mut result, bloody.lsp.WORKSPACE_SYMBOL_CAP)
             .WorkspaceSymbols { id, result, token }
         }
     }
@@ -689,13 +689,13 @@ priv fn lsp_backend_handle(
 /// Runs `bdc lsp` over stdio until `exit` or EOF (entry point for `CommandVerb.Lsp`, dispatched from `compiler/drive/cli.bd`).
 priv fn lsp_run_stdio(move cfg: LspBackendConfig) -> u8 {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemStdio } {
-        let srv = blood.lsp.Server.new(blood.BLOOD_VERSION.clone())
+        let srv = bloody.lsp.Server.new(bloody.BDC_VERSION.clone())
         let be = lsp_backend_new(move cfg)
         defer lsp_backend_close(mut be)
         try {
-            blood.lsp.run_stdio(mut srv, |move action| lsp_backend_handle(mut be, move action))?
+            bloody.lsp.run_stdio(mut srv, |move action| lsp_backend_handle(mut be, move action))?
         } catch {
-            blood.lsp.FrameError { kind, message } => {
+            bloody.lsp.FrameError { kind, message } => {
                 std.sys.Stdio.eprintln("bdc lsp: frame error ($kind): $message")
                 1u8
             }

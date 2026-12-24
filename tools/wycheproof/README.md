@@ -32,7 +32,7 @@ printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/wycheproof"
 
 (
   cd "$WORK"
-  export BLOOD_STD_STORE=0
+  export BDC_STD_STORE=0
   bdc load  --db .db .
   bdc check --db .db tools/wycheproof/
   bdc test  --db .db tools/wycheproof/

@@ -1185,9 +1185,9 @@ mode_stage() {
 
     _root=$(cd_phys "$_root") || die "cannot resolve root: $_root"
     assert_no_symlink_components "$_root/skills"
-    assert_no_symlink_components "$_root/skills/blood"
-    [ -d "$_root/skills/blood" ] && [ ! -L "$_root/skills/blood" ] || die "missing or symlinked skills/blood"
-    [ -f "$_root/skills/blood/SKILL.md" ] && [ ! -L "$_root/skills/blood/SKILL.md" ] || die "missing or symlinked skills/blood/SKILL.md"
+    assert_no_symlink_components "$_root/skills/bloody"
+    [ -d "$_root/skills/bloody" ] && [ ! -L "$_root/skills/bloody" ] || die "missing or symlinked skills/bloody"
+    [ -f "$_root/skills/bloody/SKILL.md" ] && [ ! -L "$_root/skills/bloody/SKILL.md" ] || die "missing or symlinked skills/bloody/SKILL.md"
     [ -f "$_root/README.md" ] && [ ! -L "$_root/README.md" ] || die "missing or symlinked README.md"
 
     valid_text "$_bdev" || usage_error "invalid bdev path"
@@ -1237,14 +1237,14 @@ mode_stage() {
     rm -rf -- "$share_out/skill" "$share_out/migrations" || die "cannot clear share-out"
     mkdir -p -- "$share_out/skill" "$share_out/migrations" || die "cannot create share-out directories"
 
-    _skill_src=$_root/skills/blood
-    valid_text "$_skill_src" || die "invalid skills/blood path"
+    _skill_src=$_root/skills/bloody
+    valid_text "$_skill_src" || die "invalid skills/bloody path"
     _links=$work/symlinks
     find "$_skill_src" -type l -print > "$_links" || die "find failed"
-    [ ! -s "$_links" ] || die "refusing symlink under skills/blood"
+    [ ! -s "$_links" ] || die "refusing symlink under skills/bloody"
     _odd=$work/odd
     find "$_skill_src" '!' -type f '!' -type d -print > "$_odd" || die "find failed"
-    [ ! -s "$_odd" ] || die "refusing non-regular entry under skills/blood"
+    [ ! -s "$_odd" ] || die "refusing non-regular entry under skills/bloody"
 
     _nl_flag=$work/skill-nl
     rm -f -- "$_nl_flag"
@@ -1256,7 +1256,7 @@ mode_stage() {
             esac
         done
     ' sh "$_nl_flag" "$nl" "$cr" {} + || die "find failed"
-    [ ! -e "$_nl_flag" ] || die "refusing newline or carriage return in skills/blood entry name"
+    [ ! -e "$_nl_flag" ] || die "refusing newline or carriage return in skills/bloody entry name"
 
     find "$_skill_src" -type d -print > "$work/skill-dirs" || die "find failed"
     find "$_skill_src" -type f -print > "$work/skill-files" || die "find failed"
@@ -1264,7 +1264,7 @@ mode_stage() {
         if [ "$_p" = "$_skill_src" ]; then continue; fi
         case $_p in
             "$_skill_src"/*) _rel=${_p#"$_skill_src"/} ;;
-            *) die "unexpected path outside skills/blood: $_p" ;;
+            *) die "unexpected path outside skills/bloody: $_p" ;;
         esac
         case $_rel in
             ''|/*|.|..|*/.|*/..|./*|../*|*/./*|*/../*|*//*) die "unsafe relative skill directory: $_rel" ;;
@@ -1275,7 +1275,7 @@ mode_stage() {
     while IFS= read -r _p || [ -n "$_p" ]; do
         case $_p in
             "$_skill_src"/*) _rel=${_p#"$_skill_src"/} ;;
-            *) die "unexpected path outside skills/blood: $_p" ;;
+            *) die "unexpected path outside skills/bloody: $_p" ;;
         esac
         case $_rel in
             ''|/*|.|..|*/.|*/..|./*|../*|*/./*|*/../*|*//*) die "unsafe relative skill file: $_rel" ;;
@@ -1316,7 +1316,7 @@ mode_stage() {
         if [ "$_require_upgrade" = 1 ]; then
             die "missing required release notes: $_pending"
         fi
-        printf '# Upgrading to Blood %s\n\nDraft check build: `releases/pending/v%s.md` has not been added yet.\n' "$_version" "$_version" > "$_upgrade" || die "cannot write placeholder UPGRADE.md"
+        printf '# Upgrading to Bloody %s\n\nDraft check build: `releases/pending/v%s.md` has not been added yet.\n' "$_version" "$_version" > "$_upgrade" || die "cannot write placeholder UPGRADE.md"
         _upgrade_bdev=$(to_bdev_path "$_upgrade") || die "cannot convert path for bdev"
         "$bdev" release-diff --check "$_upgrade_bdev" --max-bytes 4096 || die "release-diff validation failed for placeholder UPGRADE.md"
     fi

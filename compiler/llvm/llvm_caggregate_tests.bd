@@ -558,7 +558,7 @@ test "c_agg_result uses reg_alloca_ty_align and never smashes adjacent stack slo
         csrc.push("  if (a.tag != 0 || a.x != 77) return 1;\n")
         csrc.push("  if (b.tag != 0 || b.u.x != 0x12345678u) return 2;\n")
         csrc.push("  if (c.tag != 0 || c.a.x != 11u || c.a.y != 22u) return 3;\n  return 0; }\n")
-        let dir = std.os.temp_dir("/tmp", "blood-cagg-enum")?
+        let dir = std.os.temp_dir("/tmp", "bdc-cagg-enum")?
         shard_test_write("$dir/e.ll", ll)?
         shard_test_write("$dir/e.c", csrc)?
         let out = shard_test_command(["-c", "clang -std=c11 -Wall -Wextra -Werror -Wno-override-module -O2 \"$$1/e.c\" \"$$1/e.ll\" -o \"$$1/run\" && \"$$1/run\" && echo OK", "sh", dir.clone()])?
@@ -638,7 +638,7 @@ test "a C call returning a record with a cstr argument keeps its result at %areg
     let allocs = ""; let slots = CallSlots { block: 0, inst: 0, next: 0 }
     c_allocas(mut allocs, fe, mut slots, c, m, mut memo, sig.clone())?
     let a = c_aggregate(m, mut memo, LlvmTarget.X86_64Linux, def)?
-    let body = "define void @blood_rec(ptr %s_p) #0 {\nentry_alloca:\n$allocs  %areg_0 = alloca ${a.ty}, align ${a.align}\n"
+    let body = "define void @bloody_rec(ptr %s_p) #0 {\nentry_alloca:\n$allocs  %areg_0 = alloca ${a.ty}, align ${a.align}\n"
     c_call(mut body, mut fe, c, m, mut memo, 0, Option<u32>.None, sig, [BirCallArg.ByPlace { place: BirPlace { root: 0, projections: [] }, convention: ParamConvention.Read }])?
     assert !body.contains("%ccres_") && !body.contains("%r_0") && !body.contains("[ -1, ")
     body.push("  ret void\n}\n\n")
@@ -647,7 +647,7 @@ test "a C call returning a record with a cstr argument keeps its result at %areg
     let rec_decl = extern_declaration(m, mut memo, LlvmTarget.X86_64Linux, sig)?
     ir.push("${rec_decl}\n")
     ir.push("declare ptr @memchr(ptr, i32, i64) nounwind\ndeclare void @free(ptr) nounwind\ndeclare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1)\ndeclare void @llvm.memset.p0.i64(ptr, i8, i64, i1)\ndeclare noalias ptr @malloc(i64) nounwind\n")
-    ir.push("declare hidden void @__blood_trap_arena_out_of_memory(ptr) cold noreturn nounwind\ndeclare hidden void @__blood_trap_utf8_boundary(ptr) cold noreturn nounwind\ndeclare hidden void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\n")
+    ir.push("declare hidden void @__bloody_trap_arena_out_of_memory(ptr) cold noreturn nounwind\ndeclare hidden void @__bloody_trap_utf8_boundary(ptr) cold noreturn nounwind\ndeclare hidden void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\n")
     let seen: Vec<str> = []
     for sd in fe.traps.sites { if !seen.contains(sd.key) { seen.push(sd.key.clone()); ir.push("${sd.key} = private constant [2 x i8] c\"s\\00\"\n") } }
     ir.push(body)
@@ -733,7 +733,7 @@ test "a record C wrote is walked for out-of-range bools and enum tags, and clang
     assert body.contains("icmp ugt i8") && body.contains("icmp uge i32") && body.contains("phi i64") && fe.looped
     let ir = "source_filename = \"foreign_tags\"\n"
     for sd in fe.traps.sites { ir.push("${sd.key} = private constant [2 x i8] c\"s\\00\"\n") }
-    ir.push("declare hidden void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\n\ndefine void @check(ptr %p) #0 {\nentry:\n$body  ret void\n}\n\n")
+    ir.push("declare hidden void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\n\ndefine void @check(ptr %p) #0 {\nentry:\n$body  ret void\n}\n\n")
     ir.push(UNIT_ATTRS)
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
@@ -804,7 +804,7 @@ test "B8.1: SysV64 refuses unaligned fields, records, and enums per §3.2.3 Rule
 
         // Outside-judge check against clang-23 --target=x86_64-unknown-linux-gnu -O2 IR
         let c_oracle = "#include <stdint.h>\ntypedef float v2f __attribute__((ext_vector_type(2)));\ntypedef float v4f __attribute__((ext_vector_type(4)));\nstruct __attribute__((packed)) P1 { uint8_t a; uint32_t b; };\nstruct __attribute__((packed)) P2 { uint8_t a; uint8_t b; uint16_t c; };\nstruct __attribute__((aligned(8))) Over8 { uint8_t x; };\nstruct __attribute__((packed)) P3 { uint8_t a; struct Over8 b; };\nstruct __attribute__((packed)) P4 { uint64_t a; v4f b; };\nstruct __attribute__((packed)) P5 { uint32_t a; v2f b; };\nstruct P1 c_flip_p1(struct P1 x) { struct P1 r = { (uint8_t)(x.a + 3), x.b ^ 0xa5a55a5aU }; return r; }\nuint16_t c_p2(struct P2 x) { return x.c; }\nuint8_t c_p3(struct P3 x) { return x.b.x; }\nfloat c_p4(struct P4 x) { return x.b[0]; }\nfloat c_p5(struct P5 x) { return x.b[0]; }\n"
-        let dir = std.os.temp_dir("/tmp", "blood-b81-sysv")?
+        let dir = std.os.temp_dir("/tmp", "bdc-b81-sysv")?
         shard_test_write("$dir/oracle.c", c_oracle)?
         let scmd = std.sys.command(cc)
         for a in ["--target=x86_64-unknown-linux-gnu", "-O2", "-S", "-emit-llvm", "$dir/oracle.c", "-o", "-"] { std.sys.arg(mut scmd, a) }
@@ -821,13 +821,13 @@ test "B8.1: SysV64 refuses unaligned fields, records, and enums per §3.2.3 Rule
         if std.os.linux() {
             let ll_drv = "target triple = \"x86_64-unknown-linux-gnu\"\n%P1 = type <{ i8, i32 }>\n"
             ll_drv.push("declare void @c_flip_p1(ptr noalias nocapture nonnull writable sret(%P1) align 1, ptr byval(%P1) align 8)\n")
-            ll_drv.push("define i64 @blood_call_p1(i8 %a, i32 %b) {\nentry:\n")
+            ll_drv.push("define i64 @bloody_call_p1(i8 %a, i32 %b) {\nentry:\n")
             ll_drv.push("  %in_a = alloca [5 x i8], align 8\n  %out_s = alloca %P1, align 1\n")
             ll_drv.push("  store i8 %a, ptr %in_a, align 8\n  %bp = getelementptr inbounds i8, ptr %in_a, i64 1\n  store i32 %b, ptr %bp, align 1\n")
             ll_drv.push("  call void @c_flip_p1(ptr noalias nocapture nonnull writable sret(%P1) align 1 %out_s, ptr byval(%P1) align 8 %in_a)\n")
             ll_drv.push("  %ra = load i8, ptr %out_s, align 1\n  %rbp = getelementptr inbounds i8, ptr %out_s, i64 1\n  %rb = load i32, ptr %rbp, align 1\n")
             ll_drv.push("  %za = zext i8 %ra to i64\n  %zb = zext i32 %rb to i64\n  %sh = shl i64 %za, 32\n  %ans = or i64 %sh, %zb\n  ret i64 %ans\n}\n")
-            let c_main = "#include <stdint.h>\nextern uint64_t blood_call_p1(uint8_t a, uint32_t b);\nint main(void) {\n  uint64_t r = blood_call_p1(0x14, 0x12345678U);\n  uint64_t exp = ((uint64_t)0x17 << 32) | (uint64_t)(0x12345678U ^ 0xa5a55a5aU);\n  return r == exp ? 0 : 1;\n}\n"
+            let c_main = "#include <stdint.h>\nextern uint64_t bloody_call_p1(uint8_t a, uint32_t b);\nint main(void) {\n  uint64_t r = bloody_call_p1(0x14, 0x12345678U);\n  uint64_t exp = ((uint64_t)0x17 << 32) | (uint64_t)(0x12345678U ^ 0xa5a55a5aU);\n  return r == exp ? 0 : 1;\n}\n"
             shard_test_write("$dir/drv.ll", ll_drv)?
             shard_test_write("$dir/main.c", c_main)?
             let lcmd = std.sys.command(cc)
@@ -884,7 +884,7 @@ test "Wasm32 unwraps unpadded single-leaf records, drops empty records, passes m
 
         // Outside-judge check against clang-23 --target=wasm32-unknown-unknown -O2 -S -emit-llvm
         let c_oracle = "#include <stdint.h>\n#include <stdbool.h>\nstruct Empty {};\nstruct S1 { uint8_t a; };\nstruct SB { bool a; };\nstruct Wrap { struct Empty e; float x; };\nstruct SP { void *p; };\nstruct P2 { uint8_t a, b; };\nstruct S8 { uint32_t a, b; };\nstruct __attribute__((aligned(8))) AlignF { float a; };\nstruct Empty f_empty(struct Empty x) { return x; }\nstruct S1 f_s1(struct S1 x) { return x; }\nstruct SB f_sb(struct SB x) { return x; }\nstruct Wrap f_wrap(struct Wrap x) { return x; }\nstruct SP f_sp(struct SP x) { return x; }\nstruct P2 f_p2(struct P2 x) { return x; }\nstruct S8 f_s8(struct S8 x) { return x; }\nstruct AlignF f_af(struct AlignF x) { return x; }\n"
-        let dir = std.os.temp_dir("/tmp", "blood-wasm32-cabi")?
+        let dir = std.os.temp_dir("/tmp", "bdc-wasm32-cabi")?
         shard_test_write("$dir/oracle.c", c_oracle)?
         let scmd = std.sys.command(cc)
         for a in ["--target=wasm32-unknown-unknown", "-O2", "-S", "-emit-llvm", "$dir/oracle.c", "-o", "-"] { std.sys.arg(mut scmd, a) }
@@ -946,7 +946,7 @@ test "Wasm32 unwraps unpadded single-leaf records, drops empty records, passes m
         push_unit_typedefs(mut hir, hm, mut hmemo, [2u32, 3u32], [], [])?
         hir.push("@.fn_00000000000000000000000000000000 = private constant [2 x i8] c\"f\\00\"\n")
         push_sorted_defs(mut hir, hfe.traps.sites)
-        hir.push("declare void @__blood_trap_assertion_failed(ptr) noreturn nounwind\n")
+        hir.push("declare void @__bloody_trap_assertion_failed(ptr) noreturn nounwind\n")
         hir.push("declare void @wasm_fill_handles(ptr, ptr) nounwind\n${DECL_MEMSET}\n")
         hir.push("define void @wasm_handle_probe(ptr %s_h, ptr %s_opt) #0 {\nentry_alloca:\n${hallocs}${hbody}  ret void\n}\n${UNIT_ATTRS}")
         ir_judge(cc, "wasm32_handleptr", hir)?
@@ -1176,7 +1176,7 @@ test "SysV64 float/half unions and structs and Wasm32 unions match clang-23" {
 
     provide { std.os.Libc } {
         let cc = ir_judge_cc(); assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-union-cabi")?
+        let dir = std.os.temp_dir("/tmp", "bdc-union-cabi")?
         let c_sysv = "union U { float a; _Float16 b; };\nunion U2 { _Float16 a; _Float16 b; };\nunion U3 { float a; float b; };\nunion U4 { double a; float b; };\nstruct S { float a; _Float16 b; };\nunion U f_u(union U x) { return x; }\nunion U2 f_u2(union U2 x) { return x; }\nunion U3 f_u3(union U3 x) { return x; }\nunion U4 f_u4(union U4 x) { return x; }\nstruct S f_s(struct S x) { return x; }\n"
         shard_test_write("$dir/sysv.c", c_sysv)?
         let scmd = std.sys.command(cc.clone())
@@ -1304,7 +1304,7 @@ test "SysV64 SSEUP vector unions, union IR representative and half-pair widening
 
     provide { std.os.Libc } {
         let cc = ir_judge_cc(); assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-union-r5")?
+        let dir = std.os.temp_dir("/tmp", "bdc-union-r5")?
         let c_src = "typedef float float4 __attribute__((vector_size(16)));\ntypedef double double2 __attribute__((vector_size(16)));\nunion UV { float4 x; float y; };\nunion UV2 { double2 x; float y; };\nunion UV3 { float4 x; double y; };\nunion UVI { float4 x; int y; };\nunion UVA { float4 x; float y[4]; };\nunion UFH4 { float f; _Float16 h[4]; };\nunion UFH2 { float f; _Float16 h[2]; };\nunion UFH8 { float f; _Float16 h[8]; };\nstruct SU { union { _Float16 h[2]; _Float16 a; } u; _Alignas(8) float f; };\nstruct SF { union { float f; _Float16 a; } u; _Alignas(8) float g; };\nstruct SH { _Float16 h[2]; _Alignas(8) float f; };\nstruct SH4 { _Float16 h[4]; float f; };\nunion UI { float f; int i; };\nunion UV f_uv(union UV x) { return x; }\nunion UV2 f_uv2(union UV2 x) { return x; }\nunion UV3 f_uv3(union UV3 x) { return x; }\nunion UVI f_uvi(union UVI x) { return x; }\nunion UVA f_uva(union UVA x) { return x; }\nunion UFH4 f_ufh4(union UFH4 x) { return x; }\nunion UFH2 f_ufh2(union UFH2 x) { return x; }\nunion UFH8 f_ufh8(union UFH8 x) { return x; }\nstruct SU f_su(struct SU x) { return x; }\nstruct SF f_sf(struct SF x) { return x; }\nstruct SH f_sh(struct SH x) { return x; }\nstruct SH4 f_sh4(struct SH4 x) { return x; }\nunion UI f_ui(union UI x) { return x; }\n"
         shard_test_write("$dir/r5.c", c_src)?
         let scmd = std.sys.command(cc)

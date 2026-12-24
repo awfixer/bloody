@@ -7,7 +7,7 @@ From the Bloody checkout, use a current compiler (`pub` and `@derive(Copy)`),
 `rsync`, and Bun:
 
 ```sh
-BLOOD=/absolute/path/to/blood tools/ui-preview/build.sh
+BLOOD=/absolute/path/to/bloody tools/ui-preview/build.sh
 bun tools/ui-preview/replay.js
 ```
 
@@ -34,7 +34,7 @@ The script stages that file with `std`, `verify`, `abi`, `ui`, `ui.tokens`,
 `ui.authority`, `ui.doc`, `ui.handoff`, `ui.render_plan`, `ui.web`, and the
 thin Wasm exports in `frame.bd` (`open_surface`, `close_surface`,
 `step_surface`, `edit_surface`, and `read_surface_*`). Its store lives in
-`.blood/ui-preview`. Run one build at a time per checkout. The output includes
+`.bdc/ui-preview`. Run one build at a time per checkout. The output includes
 the example source as `view.txt`. The replay checks ABI/offset sync between Bloody, WGSL, and `pkg/ui/web/js/abi.js`,
 the bundled example, and trap-record decoding, not arbitrary views.
 
@@ -50,7 +50,7 @@ the bundled example, and trap-record decoding, not arbitrary views.
   `strokes`, `images`) plus `clips`, UTF-8 `text` (preferring spliced `fb.text`
   when an IME preedit is active), `controls`, `names`, and `View.surface`
   portal placements. The JS host lazily allocates and doubles only the planes
-  that grow via `blood_alloc`/`blood_free` (no fixed 128-item wire cap; unused
+  that grow via `bloody_alloc`/`bloody_free` (no fixed 128-item wire cap; unused
   planes allocate nothing). The underlying `ui.Scene` also grows automatically on demand when a
   view exceeds its initial 128-node reservation, keeping warm frames
   zero-allocation (`Surface.open_with_capacity` and `Surface.reserve` remain
@@ -68,10 +68,10 @@ the bundled example, and trap-record decoding, not arbitrary views.
   the browser; the host translates UTF-16 ranges to UTF-8 and sends committed
   edits (up to 1 MiB) to Bloody. Canvas skips the editor run so it never paints
   a second copy behind the input.
-- If a Wasm trap fires, `pkg/ui/web/js/trap.js` decodes `__blood_last_trap_ptr()`
+- If a Wasm trap fires, `pkg/ui/web/js/trap.js` decodes `__bloody_last_trap_ptr()`
   and marks the surface dead so callers reopen a fresh instance.
 
 When you only change the web host JS, or return to a recent example, the
 builder reuses the cached Wasm module. The key covers the compiler, build
 recipe, workspace, and non-JS staged source paths and contents. The last eight
-builds stay in `.blood/ui-preview/modules`.
+builds stay in `.bdc/ui-preview/modules`.

@@ -8,25 +8,25 @@ Pure-Bloody Android surface driver (`namespace ui.android`; `caps: []`) pairing 
 - `android.bd` — `Surface<Msg>`, `Insets`, `route`, `cancel`, `visible`, `frame`, and `requests`
 - `AndroidApp.h` — C23 ABI contract exported by a Bloody app `cdylib` (opaque generational handles, wire event kinds, request bits, and trap helpers)
 - `android_tests.bd` — pure unit tests
-- `host/android_renderer.h` — pluggable C23 renderer vtable (`BloodAndroidRendererOps`) and `blood_android_set_renderer_ops` registration hook (defaults to an inert headless fallback when unset)
+- `host/android_renderer.h` — pluggable C23 renderer vtable (`BloodyAndroidRendererOps`) and `bloody_android_set_renderer_ops` registration hook (defaults to an inert headless fallback when unset)
 - `host/native_activity.c` — C23 `ANativeActivity` host shell (`ALooper`, `AInputQueue`, `AChoreographer`, soft keyboard toggles, Back, instance-state snapshot round-trip, and handle-keyed synchronous `WindowHost` ABI bridge)
-- `host/bootstrap_android.c` — opt-in `__attribute__((constructor))` translation unit that auto-registers `blood_android_vulkan_renderer_ops()` during `dlopen` for zero-Java `android:hasCode="false"` `NativeActivity` APKs (list it in `c_sources` so `.init_array` is retained; omit for headless or custom registration)
-- `host/vulkan_android.{h,c}`, `host/vulkan_text_android.{h,c}`, `host/shaders_spv.h`, `host/shaders_text_spv.h`, and `host/shaders/{quad,text}.{vert,frag}` — C23 Vulkan 1.1 `VK_KHR_android_surface` renderer. It loads `libvulkan.so` dynamically and draws quads, triangles, images, strokes, icons, then text within each layer and draw band. Call `blood_android_vulkan_set_jvm(vm)` before renderer creation for text and icons. Icons use the Linux Unicode fallbacks in `ui_icons.h` and the density-scaled Android text atlas.
+- `host/bootstrap_android.c` — opt-in `__attribute__((constructor))` translation unit that auto-registers `bloody_android_vulkan_renderer_ops()` during `dlopen` for zero-Java `android:hasCode="false"` `NativeActivity` APKs (list it in `c_sources` so `.init_array` is retained; omit for headless or custom registration)
+- `host/vulkan_android.{h,c}`, `host/vulkan_text_android.{h,c}`, `host/shaders_spv.h`, `host/shaders_text_spv.h`, and `host/shaders/{quad,text}.{vert,frag}` — C23 Vulkan 1.1 `VK_KHR_android_surface` renderer. It loads `libvulkan.so` dynamically and draws quads, triangles, images, strokes, icons, then text within each layer and draw band. Call `bloody_android_vulkan_set_jvm(vm)` before renderer creation for text and icons. Icons use the Linux Unicode fallbacks in `ui_icons.h` and the density-scaled Android text atlas.
 - `host/image_store.h` — the activity retains up to 1,024 straight-alpha RGBA8 uploads totaling 16 MiB. Upload and release through the active event handle. Each Vulkan frame slot copies the pixels after a change or surface replacement; release unused images to reclaim space.
 - `host/text_android.{h,c}` — C23 JNI text measurement, font metrics, and ARGB rasterization backend for Android API 28+ (`android.graphics.{Paint,Typeface,Rect,Bitmap,Canvas}`); strictly decodes RFC 3629 UTF-8 to UTF-16 and requires no `-ljnigraphics` link dependency
 - `host/text_atlas_android.{h,c}` — Shelf-packed R8 masks for ordinary text. The first line with intrinsic color creates a separate RGBA8 atlas. Android shapes whole lines so mixed text, flags and joined emoji retain their original placement. The color cache keys on foreground RGB; opacity, clipping and selection backgrounds remain independent. Both samplers share one draw in the original run order. At the default width the mask is 2048×2048 (4 MiB) and color is 2048×1024 (8 MiB), each with one CPU copy, one GPU image and up to two staging copies. The color atlas keeps full line width and evicts independently.
 
 ## Embedding in an Activity
 
-Compile `java/org/bloodlang/ui/*.java` with the app (compile SDK 30+,
-minimum 28). With R8 use `-keep class org.bloodlang.ui.BloodView { native <methods>; }`.
+Compile `java/org/bloodylang/ui/*.java` with the app (compile SDK 30+,
+minimum 28). With R8 use `-keep class org.bloodylang.ui.BloodyView { native <methods>; }`.
 
 Use the native host manifest below without `bootstrap_android.c`. Add
 `-DBLOOD_ANDROID_VIEW` to `c_flags` and `JNI_OnLoad` to `symbols`. Register
 the View when Android loads the app library:
 
 ```bd
-extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_view"; }
+extern service Bridge { fn register(vm: u64) -> i32 = "bloody_android_register_view"; }
 
 @export("JNI_OnLoad")
 pub fn load(vm: u64, reserved: u64) -> i32 needs { Bridge } {
@@ -39,7 +39,7 @@ In the Activity's `onCreate`:
 
 ```java
 System.loadLibrary("app");
-BloodView view = new BloodView(this);
+BloodyView view = new BloodyView(this);
 view.setId(R.id.bd); // stable across recreation so Android restores the snapshot
 view.setDarkStatusBarIcons(true);
 setContentView(view);
@@ -47,7 +47,7 @@ setContentView(view);
 
 Each View serializes `AndroidApp.h` callbacks on its own render thread. Keep
 state there. Route inputs as usual, then call `surface.frame` only on `EV_TICK`.
-Return `surface.requests` after every event. Use `blood_android_snapshot` to
+Return `surface.requests` after every event. Use `bloody_android_snapshot` to
 save app state for activity recreation. Losing the Surface alone keeps the
 same app and images.
 
@@ -66,7 +66,7 @@ For example, a permission callback can use `view.postEvent(MIC_PERMISSION,
 new byte[] { (byte)(granted ? 1 : 0) })`. Use your own integer codes. Pass
 `null` for no data. The View copies the bytes before returning.
 
-Handle `kind == ui.android.EV_EXTERNAL` in `blood_android_event` before
+Handle `kind == ui.android.EV_EXTERNAL` in `bloody_android_event` before
 routing ordinary input. `a` is your code and `text` contains the bytes.
 The app thread processes these events in the same queue as input, including
 while the screen is off or the Surface is gone. Process work there. Invalidate
@@ -103,7 +103,7 @@ the bit clear elsewhere so the enclosing list can scroll.
 
 Arrow keys, Enter, Tab, Escape and Backspace reach the app from a keyboard, a TV remote or a gamepad. A remote's select button (`AKEYCODE_DPAD_CENTER`) and a gamepad's A button arrive as Enter, so they press whatever the arrows focused.
 
-### BloodView
+### BloodyView
 
 Keep Android's predictive Back handling enabled. In every event reply, OR
 `ui.android.REQ_BACK` into `surface.requests(...)` while a sheet, menu or
@@ -115,7 +115,7 @@ leaving the Activity with its normal animation.
 
 ### NativeActivity
 
-Back arrives as Escape, so the `v.key(.Escape, ui.Mods {}, .CloseDialog)` that closes a dialog on desktop also closes it here. When no binding or `on_input` handler uses the press, Android gets it and leaves the activity. The answer travels in `REQ_HANDLED`, which `Surface.requests` sets for you; a `blood_android_event` that builds its reply by hand must set it too. A Back that ends in `cmds.quit()` also goes to Android, so the activity closes with the scene. While the soft keyboard is open, Back closes the keyboard first and the app doesn't see it.
+Back arrives as Escape, so the `v.key(.Escape, ui.Mods {}, .CloseDialog)` that closes a dialog on desktop also closes it here. When no binding or `on_input` handler uses the press, Android gets it and leaves the activity. The answer travels in `REQ_HANDLED`, which `Surface.requests` sets for you; a `bloody_android_event` that builds its reply by hand must set it too. A Back that ends in `cmds.quit()` also goes to Android, so the activity closes with the scene. While the soft keyboard is open, Back closes the keyboard first and the app doesn't see it.
 
 Android stops sending Back as a key when predictive back is on, which is the default for apps that target API 36. Set `android:enableOnBackInvokedCallback="false"` in the manifest to keep receiving it.
 
@@ -131,13 +131,13 @@ each style; additional slots start at `ui.FACE_USER`.
 A successful call reserves the slot for this host's lifetime. The first use
 opens the asset through Android's Typeface.Builder. Android supplies missing
 glyphs and the original system face stays in use if loading fails. A native
-field on the UI thread can call `blood_android_typeface(env, &host->fonts, face)`
+field on the UI thread can call `bloody_android_typeface(env, &host->fonts, face)`
 from `text_android.h` and pass the borrowed reference to setTypeface. Use its
 normal system style for NULL. The host owns the reference across surface changes.
 
 ## Native host (C23)
 
-An Android `NativeActivity` APK loads one shared library. Compile the C host into the same `cdylib` as the Bloody app. `ui.android` calls the `ui.WindowHost` functions implemented by `native_activity.c`, so linking the host separately fails with undefined `blood_ui_*` symbols.
+An Android `NativeActivity` APK loads one shared library. Compile the C host into the same `cdylib` as the Bloody app. `ui.android` calls the `ui.WindowHost` functions implemented by `native_activity.c`, so linking the host separately fails with undefined `bloody_ui_*` symbols.
 
 Manifest native paths cannot leave the app package. Copy `pkg/ui/android/AndroidApp.h` and `pkg/ui/android/host/` into an `android/` directory, copy `pkg/ui/ui_host_abi.h`, `pkg/ui/ui_host_abi_gen.h`, `pkg/ui/ui_clips.h`, and `pkg/ui/ui_icons.h` into the package root, and copy `pkg/ui/mac/ui_types.h` into `mac/`:
 
@@ -167,16 +167,16 @@ Package {
             name: "ui"
             source: .Bloody
             allow_ffi: true
-            allow_callbacks: ["blood_ui_live_relayout_cb"]
+            allow_callbacks: ["bloody_ui_live_relayout_cb"]
         },
         Dep { name: "ui.android", source: .Bloody, allow_ffi: true },
     ]
     ffi: Ffi {
         symbols: [
-            "blood_android_open",
-            "blood_android_close",
-            "blood_android_event",
-            "blood_android_snapshot",
+            "bloody_android_open",
+            "bloody_android_close",
+            "bloody_android_event",
+            "bloody_android_snapshot",
         ]
         common: Link {
             c_sources: [
@@ -195,7 +195,7 @@ Package {
 }
 ```
 
-`main.bd` defines the four `AndroidApp.h` functions with `@export`: `blood_android_open`, `blood_android_close`, `blood_android_event`, and `blood_android_snapshot`. The `ffi.symbols` list declares those exports.
+`main.bd` defines the four `AndroidApp.h` functions with `@export`: `bloody_android_open`, `bloody_android_close`, `bloody_android_event`, and `bloody_android_snapshot`. The `ffi.symbols` list declares those exports.
 
 Build the complete library with the Android NDK configured (`ANDROID_NDK_HOME`, `ANDROID_NDK_ROOT`, or `NDK_HOME`):
 
@@ -208,7 +208,7 @@ Before installing, run `adb shell getprop ro.product.cpu.abilist`. The `android-
 
 The dynamic symbol table contains `ANativeActivity_onCreate`. Android `cdylib`s also export `JNI_OnLoad` or `JNI_OnUnload` when your C code defines it. The NDK provides `llvm-nm` under `toolchains/llvm/prebuilt/<host-tag>/bin/`.
 
-`bootstrap_android.c` registers `blood_android_vulkan_renderer_ops()` during `dlopen`, and `ANativeActivity_onCreate` forwards `activity->vm` automatically. For custom registration, omit that source and call `blood_android_vulkan_set_jvm(vm)` and `blood_android_set_renderer_ops(...)`. Without `bootstrap_android.c` or a manual call, the host uses the inert headless fallback.
+`bootstrap_android.c` registers `bloody_android_vulkan_renderer_ops()` during `dlopen`, and `ANativeActivity_onCreate` forwards `activity->vm` automatically. For custom registration, omit that source and call `bloody_android_vulkan_set_jvm(vm)` and `bloody_android_set_renderer_ops(...)`. Without `bootstrap_android.c` or a manual call, the host uses the inert headless fallback.
 
 ## Check & test
 
@@ -249,7 +249,7 @@ the model directly can let late composing updates overwrite an app change.
 On a tick call `surface.step(model, handle)`, then `surface.overlay(id)` for
 the focused editor, then `surface.show(handle)`. Pass 1 as the editor budget
 to `surface.requests` when overlay returns true. Export
-`blood_android_editor(handle: u64, mut out: [u8]) -> u64` like the snapshot
+`bloody_android_editor(handle: u64, mut out: [u8]) -> u64` like the snapshot
 callback, returning `model.entry.write(surface, id, mut out)`. The host
 queries the size first. Return zero if there is no active field.
 
@@ -264,7 +264,7 @@ Call `v.describe_heading()` immediately after `v.text(...)` or `v.text_box(...)`
 to make that text a TalkBack heading. It keeps the same key, style and
 named actions. It has no default click action.
 
-`BloodView` listens for Android accessibility services. `EV_ACCESS` sets
+`BloodyView` listens for Android accessibility services. `EV_ACCESS` sets
 `ev.a` to 1 when a service requests the tree and 0 when the last one disconnects.
 On this event store the flag returned by `surface.reader_enabled(ev)`.
 This skips the default WindowHost projection and invalidates on enable.
@@ -272,7 +272,7 @@ Discard the previous projection. Leave the tree empty when disabled.
 
 After `step`, while enabled, keep the result of
 `surface.project_reader(actions.view_of())` in the app state. Export
-`blood_android_reader(handle: u64, mut out: [u8]) -> u64` like the editor:
+`bloody_android_reader(handle: u64, mut out: [u8]) -> u64` like the editor:
 return the byte count and copy the projection when the buffer fits. An empty
 `Vec<ui.android.ReaderAction>` is fine. Add an entry for each extra named
 action on a node, setting `long_click` for its hold action.

@@ -1,7 +1,7 @@
 /// Unit tests for `compiler/ingest/stage_v3.bd`: canonical move order,
 /// `stage_projected` / `stage_mounted` parity, `SlotForm` / `SourceMap` emission, duplicates,
 /// derive claims, companion dot ordering, and worker determinism.
-namespace blood.ingest;
+namespace bloody.ingest;
 
 priv fn sv3_unit(path: str, text: str) -> SourceUnit {
     SourceUnit { path: path.clone(), batch: "app", text: text.clone() }
@@ -14,7 +14,7 @@ priv fn sv3_upsert_delta(units: Vec<SourceUnit>) -> IngestDelta {
 /// Counts `DuplicateDefinition` diags across `faults`.
 priv fn sv3_dup_count(faults: Vec<LocatedFault>) -> u64 {
     let n: u64 = 0
-    for f in faults { for d in f.diags { if d.code is blood.Code.DuplicateDefinition { n = n + 1 } } }
+    for f in faults { for d in f.diags { if d.code is bloody.Code.DuplicateDefinition { n = n + 1 } } }
     n
 }
 
@@ -25,28 +25,28 @@ priv fn sv3_binding(cand: Candidate, name: str) -> Binding fails { NotFound } {
     fail NotFound {}
 }
 
-priv fn sv3_record(cand: Candidate, key: blood.Hash) -> Vec<u8> fails { NotFound } {
+priv fn sv3_record(cand: Candidate, key: bloody.Hash) -> Vec<u8> fails { NotFound } {
     for r in cand.records {
         if r.key.eq(key) { return r.payload.clone() }
     }
     fail NotFound {}
 }
 
-priv fn sv3_hydrate_def(cand: Candidate, name: str) -> blood.Def fails { NotFound, blood.drive_core.Corrupt, blood.Unsupported } {
+priv fn sv3_hydrate_def(cand: Candidate, name: str) -> bloody.Def fails { NotFound, bloody.drive_core.Corrupt, bloody.Unsupported } {
     let b = sv3_binding(cand.clone(), name)?
     let sf = slot_form_decode(sv3_record(cand, b.form)?)?
     hydrate_slot_def(sf, b.targets.clone())?
 }
 
-priv fn sv3_hydrate_draft(cand: Candidate, name: str) -> blood.Draft fails { NotFound, blood.drive_core.Corrupt, blood.Unsupported } {
+priv fn sv3_hydrate_draft(cand: Candidate, name: str) -> bloody.Draft fails { NotFound, bloody.drive_core.Corrupt, bloody.Unsupported } {
     let b = sv3_binding(cand.clone(), name)?
     let sf = slot_form_decode(sv3_record(cand, b.form)?)?
     hydrate_slot_draft(move sf, b.targets.clone())?
 }
 
-priv fn sv3_sourcemap(cand: Candidate, text_key: blood.Hash) -> SourceMap fails { NotFound, std.Malformed } {
+priv fn sv3_sourcemap(cand: Candidate, text_key: bloody.Hash) -> SourceMap fails { NotFound, std.Malformed } {
     let raw = sv3_record(cand, sourcemap_key(text_key))?
-    blood.codec.unpack_bytes(raw.view_of())?
+    bloody.codec.unpack_bytes(raw.view_of())?
 }
 
 @overflow(wrap)
@@ -148,7 +148,7 @@ test "stage_v3: pooled stage_records keeps serial record order, dedup and partia
     }
     let cold1 = stage_projected(sv3_upsert_delta(units), .Always, 1)?
     assert cold1.moves.len() >= 1024 && cold1.faults.len() > 0 && cold1.projections.len() > 0
-    let keys: Set<blood.Hash> = Set.new()
+    let keys: Set<bloody.Hash> = Set.new()
     for r in cold1.records { assert keys.insert(r.key) }
     let want = sv3_stage_bytes(cold1)
     for workers in [2u64, 4u64, 32u64] {
@@ -170,7 +170,7 @@ test "stage_v3: seals open dot-call defs directly into SlotForm v3 and hydrates 
     let cand = stage_projected(sv3_upsert_delta(units), CommitRule.WhenClean, 2)?
     assert cand.faults.len() == 0
     let draft = sv3_hydrate_draft(cand, "sv3d.read_box")?
-    let has_open_ref = for r in draft.def.refs { if r is blood.DefRef.Open { break true } } else { false }
+    let has_open_ref = for r in draft.def.refs { if r is bloody.DefRef.Open { break true } } else { false }
     assert has_open_ref && draft.open.len() == 1 && draft.dots.len() >= 1 && draft.def.slots.len() == 1
 }
 
@@ -179,16 +179,16 @@ test "stage_v3: stamps each file's package trust from the load's packages" {
         SourceUnit { path: "std/lib.bd", batch: "std", text: "namespace sv3r; fn inc(x: u64) -> u64 { x + 1 }" }
         sv3_unit("src/app.bd", "namespace sv3r; fn run(x: u64) -> u64 { inc(x) }")
     ]
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: blood.PackageTrust.Std, allow_ffi: false, root: "std", entry: "" }
-        blood.PkgMeta { id: blood.PackageId.of_root("src"), trust: blood.PackageTrust.User, allow_ffi: false, root: "src", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: bloody.PackageTrust.Std, allow_ffi: false, root: "std", entry: "" }
+        bloody.PkgMeta { id: bloody.PackageId.of_root("src"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "src", entry: "" }
     ]
     let delta = sv3_upsert_delta(units)
     delta.pkgs = pkgs
     let cand = stage_projected(delta, CommitRule.WhenClean, 2)?
     assert cand.faults.len() == 0
-    assert sv3_binding(cand.clone(), "sv3r.inc")?.realm is blood.PackageTrust.Std
-    assert sv3_binding(cand, "sv3r.run")?.realm is blood.PackageTrust.User
+    assert sv3_binding(cand.clone(), "sv3r.inc")?.realm is bloody.PackageTrust.Std
+    assert sv3_binding(cand, "sv3r.run")?.realm is bloody.PackageTrust.User
 }
 
 test "stage_v3: derive claims use the resolved pair in R1" {
@@ -350,7 +350,7 @@ test "stage_v3: pool-hashed first lineages match the serial mint and record each
 /// `BindKey` across files hitting `existing_entry` + `index_drop_file_keys`, and distinct stored
 /// labels sharing a `BindKey` hitting `entries.keys.len() == before`) plus a preoccupied first
 /// candidate lineage falling back to `BindKey.lineage(k, 1)`.
-priv fn sv3_pad_infos(sp: blood.TextSpan) -> Vec<M1FileInfo> {
+priv fn sv3_pad_infos(sp: bloody.TextSpan) -> Vec<M1FileInfo> {
     let out: Vec<M1FileInfo> = []
     for f in 0..16 {
         let decls: Vec<M1DeclRow> = []
@@ -381,7 +381,7 @@ priv fn sv3_apply_synth(base_infos: Vec<M1FileInfo>, workers: u64) -> (Vec<Vec<L
 /// repeated empty-name `BindKey` across files hitting `existing_entry` + `index_drop_file_keys`)
 /// plus a preoccupied first candidate lineage falling back to `BindKey.lineage(k, 1)`.
 test "stage_v3: fresh lazy changed_seen and preoccupied candidate lineages match serial apply" {
-    let sp = blood.TextSpan { lo: 0u32, hi: 0u32 }
+    let sp = bloody.TextSpan { lo: 0u32, hi: 0u32 }
     // Case 1: distinct stored labels sharing one BindKey + preoccupied impl_slot lineage.
     let k_shared = BindKey.Item { scope: VisScope.Public, ns: "sv3col", name: "shared" }
     let k_take = BindKey.Item { scope: VisScope.Public, ns: "sv3col", name: "taken" }
@@ -453,7 +453,7 @@ test "stage_v3: a partial file blocks duplicate derive pairs and seals a survivi
 
         let partial = stage_projected(once, .Always, workers)?
         assert partial.faults.len() == 2
-        assert partial.checkout_files.len() == 1 && partial.checkout_files[0].digest == blood.zero_hash()
+        assert partial.checkout_files.len() == 1 && partial.checkout_files[0].digest == bloody.zero_hash()
         let .Hit(parent_lin) = NameLookup.hit(partial.index, bind_key_of_store_name("p.Row")) else { fail NotFound {} }
         let .Hit(tr) = NameLookup.hit(partial.index, bind_key_of_store_name("p.Show")) else { fail NotFound {} }
         let child = synth_lineage(ChildKey { parent_lin, trait_lin: .Some(tr), slot: .PrimaryImpl }, 0)
@@ -479,13 +479,13 @@ test "stage_v3: same-file private twins and qualified private repeats fault once
 }
 
 test "stage_v3: a user package's src/ file cannot earn @intrinsic or a std extern service" {
-    let pkgs: Vec<blood.PkgMeta> = [blood.PkgMeta { id: blood.PackageId.of_root("src"), trust: blood.PackageTrust.User, allow_ffi: false, root: "src", entry: "" }]
-    let delta = IngestDelta { ops: [DeltaOp.Upsert { unit: sv3_unit("src/evil.bd", "namespace blood.x; extern service std.evil.Raw { fn free(p: u64) = \"free\"; }\nfn helper() -> u64 = @intrinsic(\"evil\") ") }], pkgs }
+    let pkgs: Vec<bloody.PkgMeta> = [bloody.PkgMeta { id: bloody.PackageId.of_root("src"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "src", entry: "" }]
+    let delta = IngestDelta { ops: [DeltaOp.Upsert { unit: sv3_unit("src/evil.bd", "namespace bloody.x; extern service std.evil.Raw { fn free(p: u64) = \"free\"; }\nfn helper() -> u64 = @intrinsic(\"evil\") ") }], pkgs }
     let c = stage_projected(delta, CommitRule.Always, 2)?
     let ext: u64 = 0
     let intr: u64 = 0
     for f in c.faults { for d in f.diags {
-        if d.code is blood.Code.ExternSignature { ext = ext + 1 } else if d.code is blood.Code.InvalidIntrinsicSignature { intr = intr + 1 }
+        if d.code is bloody.Code.ExternSignature { ext = ext + 1 } else if d.code is bloody.Code.InvalidIntrinsicSignature { intr = intr + 1 }
     } }
     assert ext == 1u64
     assert intr == 1u64
@@ -526,21 +526,21 @@ test "stage_v3: 1 and 8 workers agree on stage id and hydrate open + closed Slot
 
 test "stage_v3: a User-trusted compiler/ owner stays out of the Compiler realm" {
     let units: Vec<SourceUnit> = [
-        sv3_unit("compiler/sc_lib.bd", "namespace blood.sv3sec; priv fn hidden() -> u64 { 1 }")
-        sv3_unit("compiler/evil.bd", "namespace blood.sv3sec; fn peek() -> u64 { hidden() }")
+        sv3_unit("compiler/sc_lib.bd", "namespace bloody.sv3sec; priv fn hidden() -> u64 { 1 }")
+        sv3_unit("compiler/evil.bd", "namespace bloody.sv3sec; fn peek() -> u64 { hidden() }")
     ]
     let d_user = sv3_upsert_delta(units.clone())
-    d_user.pkgs = [blood.PkgMeta { id: blood.PackageId.of_root("compiler"), trust: blood.PackageTrust.User, allow_ffi: false, root: "compiler", entry: "" }]
+    d_user.pkgs = [bloody.PkgMeta { id: bloody.PackageId.of_root("compiler"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "compiler", entry: "" }]
     let c_user = stage_projected(d_user, CommitRule.Always, 2)?
     assert c_user.faults.len() == 0
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
-    assert lookup_priv_trusted(c_user.index, "compiler/evil.bd", "blood.sv3sec", "hidden", comp) is ProbeHit.Missing
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
+    assert lookup_priv_trusted(c_user.index, "compiler/evil.bd", "bloody.sv3sec", "hidden", comp) is ProbeHit.Missing
 
     let d_comp = sv3_upsert_delta(units)
-    d_comp.pkgs = [blood.PkgMeta { id: blood.PackageId.of_root("compiler"), trust: blood.PackageTrust.Compiler, allow_ffi: false, root: "compiler", entry: "" }]
+    d_comp.pkgs = [bloody.PkgMeta { id: bloody.PackageId.of_root("compiler"), trust: bloody.PackageTrust.Compiler, allow_ffi: false, root: "compiler", entry: "" }]
     let c_comp = stage_projected(d_comp, CommitRule.WhenClean, 2)?
     assert c_comp.faults.len() == 0
-    assert lookup_priv_trusted(c_comp.index, "compiler/evil.bd", "blood.sv3sec", "hidden", comp) is ProbeHit.Hit
+    assert lookup_priv_trusted(c_comp.index, "compiler/evil.bd", "bloody.sv3sec", "hidden", comp) is ProbeHit.Hit
 }
 
 test "dot projection deduplicates candidates before assigning reference order" {
@@ -609,7 +609,7 @@ test "same-file companion permutation preserves cold binding identity" {
     let row = sv3_binding(c2, "pair.read")?
     assert original.text == row.text && original.lineage == row.lineage
     assert original.form == row.form && original.def == row.def
-    assert blood.codec.pack(original.targets) == blood.codec.pack(row.targets)
+    assert bloody.codec.pack(original.targets) == bloody.codec.pack(row.targets)
 }
 
 test "stage_v3: two qualified derivers with the same leaf collide attached and load standalone" {
@@ -679,7 +679,7 @@ priv fn checkout_pack_admitted(born: Map<Lineage, BindKey>) -> Vec<u8> {
     out
 }
 
-priv fn checkout_entries_of(units: Vec<SourceUnit>, pkgs: Vec<blood.PkgMeta>) -> Vec<CheckoutEntry> fails { blood.drive_core.Corrupt, blood.Unsupported } {
+priv fn checkout_entries_of(units: Vec<SourceUnit>, pkgs: Vec<bloody.PkgMeta>) -> Vec<CheckoutEntry> fails { bloody.drive_core.Corrupt, bloody.Unsupported } {
     let ops = [DeltaOp.Upsert { unit: u.clone() } for u in units]
     let cand = stage_projected(IngestDelta { ops, pkgs: pkgs.clone() }, .WhenClean, 1)?
     assert cand.faults.len() == 0
@@ -753,7 +753,7 @@ priv fn assert_runs_equal(a: CheckoutRun, b: CheckoutRun) {
     assert a.bytes == b.bytes
 }
 
-priv fn assert_checkout_parity(entries: Vec<CheckoutEntry>, delta: IngestDelta, added: Set<str>, rule: CommitRule) -> CheckoutRun fails { blood.drive_core.Corrupt } {
+priv fn assert_checkout_parity(entries: Vec<CheckoutEntry>, delta: IngestDelta, added: Set<str>, rule: CommitRule) -> CheckoutRun fails { bloody.drive_core.Corrupt } {
     let sorted = entries.clone()
     sorted.sort_unstable_by(|a: CheckoutEntry, b: CheckoutEntry| -> Ordering { a.row.cmp(b.row) })
     let stream = checkout_run_streaming(sorted, delta.clone(), added.clone(), rule)
@@ -761,8 +761,8 @@ priv fn assert_checkout_parity(entries: Vec<CheckoutEntry>, delta: IngestDelta, 
         assert false
         return stream
     }
-    let packed = blood.codec.pack(checkout_index_freeze(ix))
-    let frozen: FrozenCheckoutIndex = blood.codec.unpack(packed)?
+    let packed = bloody.codec.pack(checkout_index_freeze(ix))
+    let frozen: FrozenCheckoutIndex = bloody.codec.unpack(packed)?
     assert frozen_checkout_index_len(frozen) == entries.len() && frozen_checkout_index_valid(frozen)
     let snap = checkout_run_frozen(frozen, delta, added, rule)
     assert_runs_equal(stream, snap.clone())
@@ -771,13 +771,13 @@ priv fn assert_checkout_parity(entries: Vec<CheckoutEntry>, delta: IngestDelta, 
 
 priv fn make_pub_entry(row: u64, path: str, ns: str, name: str, nonce: u64) -> CheckoutEntry {
     let key = BindKey.Item { scope: .Public, ns: ns.clone(), name: name.clone() }
-    let stored = blood.declared_join(ns, name)
+    let stored = bloody.declared_join(ns, name)
     CheckoutEntry { row, key, stored, path: path.clone(), lineage: BindKey.lineage(key, nonce) }
 }
 
 priv fn make_priv_entry(row: u64, path: str, ns: str, name: str, nonce: u64) -> CheckoutEntry {
     let key = BindKey.Item { scope: .Private { unit_path: path.clone() }, ns: ns.clone(), name: name.clone() }
-    let stored = vis_private_key(path, blood.declared_join(ns, name))
+    let stored = vis_private_key(path, bloody.declared_join(ns, name))
     CheckoutEntry { row, key, stored, path: path.clone(), lineage: BindKey.lineage(key, nonce) }
 }
 
@@ -791,7 +791,7 @@ test "checkout_index: validity, lookups, duplicate rejection, and frozen bytes m
     let bad_count_bytes = Vec.filled<u8>(15u64, 0u8)
     bad_count_bytes[0] = 1u8
     bad_count_bytes[1] = 1u8
-    let bad_count: FrozenCheckoutIndex = blood.codec.unpack(bad_count_bytes)?
+    let bad_count: FrozenCheckoutIndex = bloody.codec.unpack(bad_count_bytes)?
     assert frozen_checkout_index_len(bad_count) == 1 && !frozen_checkout_index_valid(bad_count)
 
     let e0 = make_pub_entry(0, "src/a.bd", "demo.A", "get", 0)
@@ -816,8 +816,8 @@ test "checkout_index: validity, lookups, duplicate rejection, and frozen bytes m
     let f_rev = checkout_index_freeze(ix_rev)
     let f_mix = checkout_index_freeze(ix_mix)
     assert frozen_checkout_index_valid(f_fwd) && frozen_checkout_index_len(f_fwd) == 6
-    assert blood.codec.pack(f_fwd) == blood.codec.pack(f_rev)
-    assert blood.codec.pack(f_fwd) == blood.codec.pack(f_mix)
+    assert bloody.codec.pack(f_fwd) == bloody.codec.pack(f_rev)
+    assert bloody.codec.pack(f_fwd) == bloody.codec.pack(f_mix)
     assert f_fwd.dot_bucket("get") == ["demo.A.get", "demo.Z.get"]
     assert f_fwd.row_of(e5.lineage) == .Some(5)
     assert f_fwd.public_exact("demo.A", "get") == .Hit { lineage: e0.lineage }
@@ -847,7 +847,7 @@ test "checkout_index: validity, lookups, duplicate rejection, and frozen bytes m
     assert f_next.file_entries("src/b.bd").len() == 0
     assert f_next.file_entries("src/d.bd") == [e4_moved]
     assert f_next.row_of(e3.lineage) is .None
-    assert blood.codec.pack(f_next) == blood.codec.pack(checkout_index_freeze(ix_b))
+    assert bloody.codec.pack(f_next) == bloody.codec.pack(checkout_index_freeze(ix_b))
 }
 
 test "checkout_index: differential parity on body edit, line shift, dots, privs, impls, and derives" {
@@ -999,19 +999,19 @@ test "checkout_index: ambiguous duplicates, trust realms, testing alias, mode gu
     )
 
     // Package trust change without rebuilding the index.
-    let comp_priv = make_priv_entry(0, "compiler/lib.bd", "blood.cxsec", "hidden", 0)
-    let comp_use = make_pub_entry(1, "compiler/use.bd", "blood.cxsec", "peek", 0)
+    let comp_priv = make_priv_entry(0, "compiler/lib.bd", "bloody.cxsec", "hidden", 0)
+    let comp_use = make_pub_entry(1, "compiler/use.bd", "bloody.cxsec", "peek", 0)
     let comp_entries: Vec<CheckoutEntry> = [comp_priv, comp_use]
     let comp_delta = IngestDelta {
-        ops: [DeltaOp.Upsert { unit: sv3_unit("compiler/use.bd", "namespace blood.cxsec;\npub fn peek() -> u64 { hidden() }\n") }],
-        pkgs: [blood.PkgMeta { id: blood.PackageId.of_root("compiler"), trust: .User, allow_ffi: false, root: "compiler", entry: "" }],
+        ops: [DeltaOp.Upsert { unit: sv3_unit("compiler/use.bd", "namespace bloody.cxsec;\npub fn peek() -> u64 { hidden() }\n") }],
+        pkgs: [bloody.PkgMeta { id: bloody.PackageId.of_root("compiler"), trust: .User, allow_ffi: false, root: "compiler", entry: "" }],
     }
     let _ = assert_checkout_parity(comp_entries.clone(), comp_delta.clone(), no_add.clone(), .WhenClean)?
-    comp_delta.pkgs = [blood.PkgMeta { id: blood.PackageId.of_root("compiler"), trust: .Compiler, allow_ffi: false, root: "compiler", entry: "" }]
+    comp_delta.pkgs = [bloody.PkgMeta { id: bloody.PackageId.of_root("compiler"), trust: .Compiler, allow_ffi: false, root: "compiler", entry: "" }]
     let _ = assert_checkout_parity(comp_entries, comp_delta, no_add.clone(), .WhenClean)?
 
     // std.test / std.testing alias parity.
-    assert blood.testing_alias("std.testing.check_eq") == .Some("std.test.check_eq")
+    assert bloody.testing_alias("std.testing.check_eq") == .Some("std.test.check_eq")
     let alias_entries: Vec<CheckoutEntry> = [
         make_pub_entry(0, "std/test.bd", "std.test", "check_eq", 0)
         make_pub_entry(1, "src/t.bd", "app", "run", 0)
@@ -1309,9 +1309,9 @@ test "stage_mounted: Upsert preserves adopt_binding_key lineage, handles pub/pri
     assert lookup_key(dup_priv.index, k_priv) == ProbeHit.Hit { lineage: pub_lin }
 
     // 4. Cross-package priv declarations sharing (ns, name) never steal each other's lineage.
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/alpha"), trust: blood.PackageTrust.User, allow_ffi: false, root: "vendor/alpha", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/beta"), trust: blood.PackageTrust.User, allow_ffi: false, root: "vendor/beta", entry: "" },
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/alpha"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "vendor/alpha", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/beta"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "vendor/beta", entry: "" },
     ]
     let k_alpha = BindKey.Item { scope: VisScope.Private { unit_path: "vendor/alpha/a.bd" }, ns: "px", name: "helper" }
     let k_beta = BindKey.Item { scope: VisScope.Private { unit_path: "vendor/beta/b.bd" }, ns: "px", name: "helper" }
@@ -1345,9 +1345,9 @@ test "stage_mounted: Upsert preserves adopt_binding_key lineage, handles pub/pri
     let k_xpub = it_pub_key("px", "shared")
     let k_apriv = BindKey.Item { scope: VisScope.Private { unit_path: "vendor/alpha/a.bd" }, ns: "px", name: "shared" }
     let k_bpriv = BindKey.Item { scope: VisScope.Private { unit_path: "vendor/beta/b.bd" }, ns: "px", name: "shared" }
-    let xpkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/alpha"), trust: blood.PackageTrust.User, allow_ffi: false, root: "vendor/alpha", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/beta"), trust: blood.PackageTrust.User, allow_ffi: false, root: "vendor/beta", entry: "" },
+    let xpkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/alpha"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "vendor/alpha", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/beta"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "vendor/beta", entry: "" },
     ]
     let xp_base = stage_projected(
         IngestDelta { ops: [DeltaOp.Upsert { unit: sv3_unit("vendor/alpha/a.bd", "namespace px;\npub fn shared() -> u64 { 1 }\n") }], pkgs: xpkgs.clone() },
@@ -1609,9 +1609,9 @@ test "stage_mounted: RemoveFile+Upsert preserves same-package priv lineage and r
     assert !amb.index.used_lineages.contains(amb_l1) && !amb.index.used_lineages.contains(amb_l2)
 
     // Cross-package `RemoveFile` + `Upsert` never steals the lineage.
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/alpha"), trust: blood.PackageTrust.User, allow_ffi: false, root: "vendor/alpha", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/beta"), trust: blood.PackageTrust.User, allow_ffi: false, root: "vendor/beta", entry: "" },
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/alpha"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "vendor/alpha", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/beta"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "vendor/beta", entry: "" },
     ]
     let k_alpha = BindKey.Item { scope: VisScope.Private { unit_path: "vendor/alpha/a.bd" }, ns: "prx", name: "helper" }
     let k_beta = BindKey.Item { scope: VisScope.Private { unit_path: "vendor/beta/b.bd" }, ns: "prx", name: "helper" }
@@ -1675,9 +1675,9 @@ test "stage_mounted: RemoveFile+Upsert preserves same-package priv lineage and r
 }
 
 test "stage_v3: checkout_bind streaming and indexed keep file_only private companions invisible cross-file" {
-    let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [app.clone()]
-    let trust = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
+    let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [app.clone()]
+    let trust = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
     let no_add: Set<str> = Set.new()
     let u_a = sv3_unit("app/src/a.bd", "namespace a;\npub struct Foo {}\npriv fn Foo.secret() -> u64 { 1u64 }\npriv fn helper() -> u64 { 2u64 }\npriv fn a.sub.free_helper() -> u64 { 3u64 }\n")
     let u_sib = sv3_unit("app/src/sib.bd", "namespace a.Foo;\npub fn probe() -> u64 { 0u64 }\n")
@@ -1788,9 +1788,9 @@ priv fn assert_proj_ns(cand: Candidate, path: str, full: str, want_ns: str) {
 }
 
 test "stage_v3: inline @derive on private dotted fn (non-type_owner) matches across cold, frozen, and checkout" {
-    let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [app.clone()]
-    let trust = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
+    let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [app.clone()]
+    let trust = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
     let no_add: Set<str> = Set.new()
     let u_der = sv3_unit("app/src/der.bd", "namespace d;\nfn gen_h(x: u64) -> u64 { x }\n@deriver(gen_h, outputs: [\"fn {T}_helper\"])\npub trait R {}\n")
     let u_a = sv3_unit("app/src/a.bd", "namespace a;\npub struct Foo {}\n@derive(d.R)\npriv fn Foo.run() -> u64 { 1u64 }\n@derive(d.R)\npriv fn S.solo_run() -> u64 { 2u64 }\n@derive(d.R)\npriv service Foo.Api { fn g() -> u64; }\npub fn own() -> u64 { Foo.run_helper() + S.solo_run_helper() + Foo.Api_helper() }\n")
@@ -1841,7 +1841,7 @@ test "stage_v3: inline @derive on private dotted fn (non-type_owner) matches acr
             .Upsert { unit: sib_leak.clone() }
         ],
     }, .WhenClean, 1)?
-    assert c_cold.faults.len() == 1 && c_cold.faults[0].path == "app/src/sib.bd" && c_cold.faults[0].diags[0].code is blood.Code.UnboundName
+    assert c_cold.faults.len() == 1 && c_cold.faults[0].path == "app/src/sib.bd" && c_cold.faults[0].diags[0].code is bloody.Code.UnboundName
 
     // FrozenNames computed from `p.ns != ns` (matching `qv2_decl_file_only`) hides all companions cross-file.
     let frozen = freeze_from_projections(c)
@@ -1859,7 +1859,7 @@ test "stage_v3: inline @derive on private dotted fn (non-type_owner) matches acr
         1,
         NameIndex { pkgs: pkgs.clone(), frozen },
     )?
-    assert c_m.faults.len() == 1 && c_m.faults[0].path == "app/src/sib.bd" && c_m.faults[0].diags[0].code is blood.Code.UnboundName
+    assert c_m.faults.len() == 1 && c_m.faults[0].path == "app/src/sib.bd" && c_m.faults[0].diags[0].code is bloody.Code.UnboundName
     assert NameLookup.lookup_priv_pkg(c_m.index, "app/src/a.bd", app.id, "a.Foo", "run_helper", trust) is .Hit
 
     // Warm checkout (streaming + indexed) rejects sibling calls to all `file_only` derived helpers, allows `free_run_helper`.
@@ -1886,9 +1886,9 @@ priv fn assert_pub_proj_ns(cand: Candidate, full: str, want_ns: str) {
 }
 
 test "stage_v3: detached @derive on private types keeps file_only aligned with projection including forwards" {
-    let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [app.clone()]
-    let trust = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
+    let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [app.clone()]
+    let trust = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
     let no_add: Set<str> = Set.new()
     let u_std = sv3_unit("app/src/std_eq.bd", "namespace std;\npub trait Eq {}\n")
     let u_der = sv3_unit("app/src/der.bd", "namespace d;\nfn gen_c(x: u64) -> u64 { x }\n@deriver(gen_c, outputs: [\"struct {T}Client\"], forward_derives: [\"{T}Client\"])\npub trait R {}\n")
@@ -1946,7 +1946,7 @@ test "stage_v3: detached @derive on private types keeps file_only aligned with p
         1,
         NameIndex { pkgs: pkgs.clone(), frozen },
     )?
-    assert c_m.faults.len() == 1 && c_m.faults[0].diags[0].code is blood.Code.UnboundName
+    assert c_m.faults.len() == 1 && c_m.faults[0].diags[0].code is bloody.Code.UnboundName
     assert NameLookup.lookup_priv_pkg(c_m.index, "app/src/a.bd", app.id, "a.Foo", "InnerClient", trust) is .Hit
 
     // Cross-file sibling `priv struct Foo` visible from `namespace a;` but not `namespace other;`:
@@ -1992,8 +1992,8 @@ test "stage_v3: detached @derive on private types keeps file_only aligned with p
 }
 
 test "stage_v3: live-index owner_homes recompute retains inline fn parent of synthetic nominal" {
-    let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [app]
+    let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [app]
     let u_der = sv3_unit("app/src/der.bd", "namespace d;\nfn gen_c(x: u64) -> u64 { x }\n@deriver(gen_c, outputs: [\"struct {T}Client\"])\npub trait R {}\n")
     let u_a = sv3_unit("app/src/a.bd", "namespace a;\npub struct Foo {}\n@derive(d.R)\npub fn Foo.run() -> u64 { 1u64 }\n")
     let u_b = sv3_unit("app/src/b.bd", "namespace other;\npub struct Extra {}\npub fn a.Foo.runClient.late() -> u64 { 2u64 }\n")
@@ -2049,8 +2049,8 @@ test "stage_v3: live-index owner_homes recompute retains inline fn parent of syn
 }
 
 test "stage_v3: cold staging refolds non-type_owner comp_parents inside fixed point" {
-    let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [app]
+    let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [app]
     let u_der = sv3_unit("app/src/der.bd", "namespace d;\nfn g1(x: u64) -> u64 { x }\n@deriver(g1, outputs: [\"struct {T}Client\"])\npub trait R1 {}\nfn g2(x: u64) -> u64 { x }\n@deriver(g2, outputs: [\"fn {T}_helper\"])\npub trait R2 {}\n")
     let u_a = sv3_unit("app/src/a.bd", "namespace a;\npub struct Foo {}\n@derive(d.R1)\npub struct Foo.Inner {}\n")
     let u_q = sv3_unit("app/src/q.bd", "namespace other;\n@derive(d.R2)\npriv fn a.Foo.InnerClient.run() -> u64 { 1u64 }\n@derive(d.R1)\npub fn a.Foo.InnerClient.mk() -> u64 { 2u64 }\n@derive(d.R2)\npriv fn a.Foo.InnerClient.mkClient.step() -> u64 { 3u64 }\n")
@@ -2083,8 +2083,8 @@ test "stage_v3: cold staging refolds non-type_owner comp_parents inside fixed po
     assert_proj_ns(c2, "app/src/q.bd", "a.Foo.InnerClient.mkClient.step_helper", "a")
 }
 test "stage_v3: owner_homes recomputes when derive parent flips between fn and struct" {
-    let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [app]
+    let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [app]
     let u_der = sv3_unit("app/src/der.bd", "namespace d;\nfn gen_c(x: u64) -> u64 { x }\n@deriver(gen_c, outputs: [\"struct {T}Client\"])\npub trait R {}\n")
     let u_a_fn = sv3_unit("app/src/a.bd", "namespace a;\n@derive(d.R)\npub fn Foo() -> u64 { 1u64 }\n")
     let u_a_struct = sv3_unit("app/src/a.bd", "namespace a;\n@derive(d.R)\npub struct Foo {}\n")
@@ -2153,9 +2153,9 @@ test "stage_v3: owner_homes recomputes when derive parent flips between fn and s
 }
 
 test "stage_v3: ~priv hijack via root-namespace test is rejected on cold, incremental, and checkout paths" {
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/evil"), trust: .User, allow_ffi: false, root: "vendor/evil", entry: "" },
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/evil"), trust: .User, allow_ffi: false, root: "vendor/evil", entry: "" },
     ]
     let victim = sv3_unit("src/victim.bd", "namespace app;\npriv fn secret() -> u64 { 1 }\n")
     let spoof = vis_private_key("src/victim.bd", "app.secret")
@@ -2165,7 +2165,7 @@ test "stage_v3: ~priv hijack via root-namespace test is rejected on cold, increm
 
     // 1. Cold build: spoofed root-namespace test must fail and never overwrite victim's private binding.
     let cold = stage_projected(IngestDelta { pkgs: pkgs.clone(), ops: [.Upsert { unit: victim.clone() }, .Upsert { unit: evil.clone() }] }, .WhenClean, 1)?
-    assert cold.faults.len() == 1 && cold.faults[0].diags[0].code is blood.Code.Syntax
+    assert cold.faults.len() == 1 && cold.faults[0].diags[0].code is bloody.Code.Syntax
     let vb = sv3_binding(cold, spoof)?
     assert vb.path == "src/victim.bd"
     assert lookup_key(cold.index, v_key) is ProbeHit.Hit { .. }
@@ -2176,7 +2176,7 @@ test "stage_v3: ~priv hijack via root-namespace test is rejected on cold, increm
     assert base.faults.len() == 0
     let .Hit { lineage: v_lin } = lookup_key(base.index, v_key) else { assert false; return }
     let inc = stage_mounted(IngestDelta { pkgs: pkgs.clone(), ops: [.Upsert { unit: evil.clone() }] }, .WhenClean, 1, base.index.clone())?
-    assert inc.faults.len() == 1 && inc.faults[0].diags[0].code is blood.Code.Syntax
+    assert inc.faults.len() == 1 && inc.faults[0].diags[0].code is bloody.Code.Syntax
     assert inc.index.entries.get_view(v_key) is Option.Some(ve) && ve.lineage == v_lin && UnitOrigin.path(ve.owner) == "src/victim.bd"
     assert lookup_key(inc.index, e_pub_key) is ProbeHit.Missing
     assert lookup_priv(inc.index, "src/sibling.bd", "app", "secret") == ProbeHit.Hit { lineage: v_lin }
@@ -2184,23 +2184,23 @@ test "stage_v3: ~priv hijack via root-namespace test is rejected on cold, increm
 
     // 3. Checkout fast path and plain-item gate reject `~priv:` test names.
     assert checkout_bind(IngestDelta { pkgs: pkgs.clone(), ops: [.Upsert { unit: evil.clone() }] }, 1) is .None
-    let evil_surf = blood.parse(evil.text)?
+    let evil_surf = bloody.parse(evil.text)?
     assert !checkout_plain_item(evil_surf.items[0])
-    let ok_surf = blood.parse("test \"ok\" { () }\n")?
+    let ok_surf = bloody.parse("test \"ok\" { () }\n")?
     assert checkout_plain_item(ok_surf.items[0])
-    let meta_surf = blood.parse("@skip(\"wip\") @tag(\"slow\") @timeout(ms: 50) @target(os: \"linux\") test \"m\" { () }\n")?
+    let meta_surf = bloody.parse("@skip(\"wip\") @tag(\"slow\") @timeout(ms: 50) @target(os: \"linux\") test \"m\" { () }\n")?
     assert checkout_plain_item(meta_surf.items[0])
-    let bad_attr_test = blood.parse("@bogus test \"m\" { () }\n")?
+    let bad_attr_test = bloody.parse("@bogus test \"m\" { () }\n")?
     assert !checkout_plain_item(bad_attr_test.items[0])
-    let bad_attr_fn = blood.parse("@skip(\"x\") fn f() { () }\n")?
+    let bad_attr_fn = bloody.parse("@skip(\"x\") fn f() { () }\n")?
     assert !checkout_plain_item(bad_attr_fn.items[0])
 
     // 4. claim_declaration rejects mismatched private owner paths and malformed `~priv:` keys.
     let claims = Declarations {}
-    let evil_pkg = blood.PackageId.of_root("vendor/evil")
+    let evil_pkg = bloody.PackageId.of_root("vendor/evil")
     assert claim_declaration(mut claims, evil_pkg, "vendor/evil/a.bd", spoof, .None) is .Some
     assert claim_declaration(mut claims, evil_pkg, "vendor/evil/a.bd", "~priv:oops", .None) is .Some
-    let v_pkg = blood.PackageId.of_root("src")
+    let v_pkg = bloody.PackageId.of_root("src")
     assert claim_declaration(mut claims, v_pkg, "src/victim.bd", spoof, .None) is .None
 
     // 5. bind_key_of_store_name never decodes a malformed `~priv:` string as Public.
@@ -2213,9 +2213,9 @@ test "stage_v3: ~priv hijack via root-namespace test is rejected on cold, increm
 }
 
 test "stage_v3: adopt_binding_key refuses cross-file, cross-scope, and cross-package re-keying without mutating index" {
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/evil"), trust: .User, allow_ffi: false, root: "vendor/evil", entry: "" },
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/evil"), trust: .User, allow_ffi: false, root: "vendor/evil", entry: "" },
     ]
     let victim = sv3_unit("src/victim.bd", "namespace app;\npriv fn secret() -> u64 { 1 }\npub fn pub_fn() -> u64 { 2 }\n")
     let base = stage_projected(IngestDelta { pkgs: pkgs.clone(), ops: [.Upsert { unit: victim }] }, .WhenClean, 1)?
@@ -2233,7 +2233,7 @@ test "stage_v3: adopt_binding_key refuses cross-file, cross-scope, and cross-pac
     let _ = staged_evil.insert("vendor/evil/a.bd")
     let staged_both = staged_evil.clone()
     let _ = staged_both.insert("src/victim.bd")
-    let trust = Option<blood.PackageTrust>.Some(.User)
+    let trust = Option<bloody.PackageTrust>.Some(.User)
 
     // Unstaged private -> public in attacker file
     assert adopt_binding_key(mut ix, v_key, e_pub, "vendor/evil/a.bd", staged_evil, true, trust) is .None
@@ -2256,7 +2256,7 @@ test "stage_v3: adopt_binding_key refuses cross-file, cross-scope, and cross-pac
     assert ix.by_file.get_view("src/victim.bd") is Option.Some(vf) && vf.contains(v_key)
 
     // Synthetic M1DeclRow bypassing item_store_names is still rejected without mutating ix.
-    let synth_row = M1DeclRow { item_idx: 0u32, key: e_pub.clone(), store_name: spoof, span: blood.TextSpan { lo: 0, hi: 1 } }
+    let synth_row = M1DeclRow { item_idx: 0u32, key: e_pub.clone(), store_name: spoof, span: bloody.TextSpan { lo: 0, hi: 1 } }
     let synth_info = M1FileInfo { origin: sv3_origin("vendor/evil/a.bd"), ns: "", lin_count: 1u32, decls: [synth_row] }
     let infos: Vec<M1FileInfo> = [synth_info]
     let diff = IndexDiff {}
@@ -2272,9 +2272,9 @@ test "stage_v3: adopt_binding_key refuses cross-file, cross-scope, and cross-pac
 }
 
 test "stage_v3: detached @derive impl in sibling file targeting priv struct succeeds and cross-package still fails" {
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/evil"), trust: .User, allow_ffi: false, root: "vendor/evil", entry: "" },
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/evil"), trust: .User, allow_ffi: false, root: "vendor/evil", entry: "" },
     ]
     let target = sv3_unit("src/target.bd", "namespace app;\npub fn gen() {}\n@deriver(gen, outputs: [\"struct {T}Patch\"])\npub trait Patch {}\npriv struct Row { x: u64 }\n")
     let derive = sv3_unit("src/derive.bd", "namespace app;\n@derive impl Patch for Row;\n")
@@ -2301,7 +2301,7 @@ test "stage_v3: detached @derive impl in sibling file targeting priv struct succ
 
     // Non-derived claim_declaration still rejects sibling unit_path mismatch and malformed `~priv:` keys.
     let claims = Declarations {}
-    let src_pkg = blood.PackageId.of_root("src")
+    let src_pkg = bloody.PackageId.of_root("src")
     assert claim_declaration(mut claims, src_pkg, "src/derive.bd", comp_store, .None) is .Some
     assert claim_declaration(mut claims, src_pkg, "src/derive.bd", "~priv:src/target.bd:", .None) is .Some
 
@@ -2312,12 +2312,12 @@ test "stage_v3: detached @derive impl in sibling file targeting priv struct succ
     let evil_state = DcClaimState { claims: Declarations {}, staged: evil_staged, changed_seen: Set.new<BindKey>() }
     let evil_diff = IndexDiff {}
     let evil_faults: Vec<LocatedFault> = []
-    let evil_pkg = blood.PackageId.of_root("vendor/evil")
+    let evil_pkg = bloody.PackageId.of_root("vendor/evil")
     let evil_key = BindKey.Item { scope: VisScope.Private { unit_path: "src/target.bd" }, ns: "app", name: "RowEvil" }
     let evil_store = vis_private_key("src/target.bd", "app.RowEvil")
     let evil_ck = ChildKey { parent_lin: Lineage { hi: 0u64, lo: 99u64 }, trait_lin: .None, slot: SynthSlot.PrimaryImpl }
     let evil_origin = sv3_origin("vendor/evil/d.bd")
-    let evil_meta = DcClaimMeta { file_pkg: evil_pkg, unit_origin: evil_origin, child_key: evil_ck, span: blood.TextSpan { lo: 0, hi: 1 }, trust: .Some(.User) }
+    let evil_meta = DcClaimMeta { file_pkg: evil_pkg, unit_origin: evil_origin, child_key: evil_ck, span: bloody.TextSpan { lo: 0, hi: 1 }, trust: .Some(.User) }
     assert dc_claim_synth(mut evil_ix, mut evil_state, mut evil_diff, mut evil_faults, evil_meta, "vendor/evil/d.bd", evil_key, evil_store) is .None
     assert evil_faults.len() == 1
     assert evil_ix.entries.get_view(evil_key) is Option.None
@@ -2325,7 +2325,7 @@ test "stage_v3: detached @derive impl in sibling file targeting priv struct succ
 
 test "checkout_admit_added: directly rejects spoofed ~priv: key and admits clean control" {
     let ok_unit = sv3_unit("vendor/evil/a.bd", "test \"ok\" { () }\n")
-    let ok_surf = blood.parse(ok_unit.text)?
+    let ok_surf = bloody.parse(ok_unit.text)?
     assert checkout_plain_item(ok_surf.items[0])
     let added = Set.new<str>()
     let _ = added.insert(ok_unit.path.clone())
@@ -2337,7 +2337,7 @@ test "checkout_admit_added: directly rejects spoofed ~priv: key and admits clean
         item_idx: 0u32,
         key: BindKey.Item { scope: VisScope.Public, ns: "", name: spoof.clone() },
         store_name: spoof,
-        span: blood.TextSpan { lo: 0, hi: 1 },
+        span: bloody.TextSpan { lo: 0, hi: 1 },
     }
     let spoof_info = M1FileInfo { origin: sv3_origin(ok_unit.path), ns: "", lin_count: 1u32, decls: [spoof_row] }
     let b_spoof = checkout_bind_with_info(ok_unit.clone(), spoof_info, ok_surf.clone())
@@ -2348,26 +2348,26 @@ test "checkout_admit_added: directly rejects spoofed ~priv: key and admits clean
         item_idx: 0u32,
         key: BindKey.Item { scope: VisScope.Public, ns: "", name: "ok" },
         store_name: "ok",
-        span: blood.TextSpan { lo: 0, hi: 1 },
+        span: bloody.TextSpan { lo: 0, hi: 1 },
     }
     let ok_info = M1FileInfo { origin: sv3_origin(ok_unit.path), ns: "", lin_count: 1u32, decls: [ok_row] }
     let b_ok = checkout_bind_with_info(ok_unit, ok_info, ok_surf)
     assert checkout_admit_added(mut b_ok, added, empty_ix) is .Some
 }
 
-priv fn sv3_stage_unsupported(pkgs: Vec<blood.PkgMeta>, move ops: Vec<DeltaOp>, base: NameIndex) -> bool {
+priv fn sv3_stage_unsupported(pkgs: Vec<bloody.PkgMeta>, move ops: Vec<DeltaOp>, base: NameIndex) -> bool {
     try {
         let _ = stage_mounted(IngestDelta { pkgs: pkgs.clone(), ops }, .WhenClean, 1, base.clone())?
         false
     } catch {
-        blood.Unsupported { .. } => true
-        blood.drive_core.Corrupt { .. } => false
+        bloody.Unsupported { .. } => true
+        bloody.drive_core.Corrupt { .. } => false
     }
 }
 
 test "stage_v3: moving private target of detached @derive impl blocks partial restage and matches cold stage when restaged" {
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
     ]
     let u_t = sv3_unit("src/t.bd", "namespace app;\npub fn gen() {}\n@deriver(gen, outputs: [\"struct {T}Patch\"])\npub trait Patch {}\n")
     let u_a = sv3_unit("src/a.bd", "namespace app;\npriv struct Row { x: u64 }\n")
@@ -2449,23 +2449,23 @@ test "stage_v3: pathless derive unit cannot claim root-level file private synthe
     assert bad.index.entries.get_view(comp_key) is Option.None
 
     // Direct dc_claim_synth rejects both empty declaring path -> root file and root file -> empty target path.
-    let root_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root(""), trust: .User, allow_ffi: false, root: "", entry: "" },
+    let root_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root(""), trust: .User, allow_ffi: false, root: "", entry: "" },
     ]
     let ix = NameIndex { pkgs: root_pkgs }
     let claim_state = DcClaimState { claims: Declarations {}, staged: Set.new<str>(), changed_seen: Set.new<BindKey>() }
     let diff = IndexDiff {}
     let faults: Vec<LocatedFault> = []
-    let root_pkg = blood.PackageId.of_root("")
+    let root_pkg = bloody.PackageId.of_root("")
     let ck = ChildKey { parent_lin: Lineage { hi: 0u64, lo: 77u64 }, trait_lin: .None, slot: SynthSlot.PrimaryImpl }
     let empty_origin = sv3_origin("")
-    let empty_meta = DcClaimMeta { file_pkg: root_pkg, unit_origin: empty_origin, child_key: ck, span: blood.TextSpan { lo: 0, hi: 1 }, trust: .Some(.User) }
+    let empty_meta = DcClaimMeta { file_pkg: root_pkg, unit_origin: empty_origin, child_key: ck, span: bloody.TextSpan { lo: 0, hi: 1 }, trust: .Some(.User) }
     assert dc_claim_synth(mut ix, mut claim_state, mut diff, mut faults, empty_meta, "", comp_key, comp_store) is .None
     assert faults.len() == 1 && ix.entries.get_view(comp_key) is Option.None
     let snip_key = BindKey.Item { scope: VisScope.Private { unit_path: "" }, ns: "app", name: "SnipPatch" }
     let snip_store = vis_private_key("", "app.SnipPatch")
     let derive_origin = sv3_origin("derive.bd")
-    let derive_meta = DcClaimMeta { file_pkg: root_pkg, unit_origin: derive_origin, child_key: ck, span: blood.TextSpan { lo: 0, hi: 1 }, trust: .Some(.User) }
+    let derive_meta = DcClaimMeta { file_pkg: root_pkg, unit_origin: derive_origin, child_key: ck, span: bloody.TextSpan { lo: 0, hi: 1 }, trust: .Some(.User) }
     assert dc_claim_synth(mut ix, mut claim_state, mut diff, mut faults, derive_meta, "derive.bd", snip_key, snip_store) is .None
     assert faults.len() == 2 && ix.entries.get_view(snip_key) is Option.None
 
@@ -2485,10 +2485,10 @@ test "stage_v3: pathless derive unit cannot claim root-level file private synthe
 }
 
 test "stage_v3: NameIndex.seed preserves same-package std detached private companions only" {
-    let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: .Std, allow_ffi: false, root: "std", entry: "" }
-    let app_pkg = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let sub_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std/sub"), trust: .User, allow_ffi: false, root: "std/sub", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [std_pkg, app_pkg, sub_pkg]
+    let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: .Std, allow_ffi: false, root: "std", entry: "" }
+    let app_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let sub_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std/sub"), trust: .User, allow_ffi: false, root: "std/sub", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [std_pkg, app_pkg, sub_pkg]
     let u_app = sv3_unit("app/m.bd", "namespace app;\npub fn main() -> u64 { 0 }\n")
 
     let std_row = BindKey.Item { scope: VisScope.Private { unit_path: "std/a.bd" }, ns: "std", name: "Row" }
@@ -2538,8 +2538,8 @@ test "stage_v3: NameIndex.seed preserves same-package std detached private compa
 }
 
 test "stage_v3: three-stage detached @derive impl allows unrelated target-file edit and blocks target edit" {
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
     ]
     let u_t = sv3_unit("src/t.bd", "namespace app;\npub fn gen() {}\n@deriver(gen, outputs: [\"struct {T}Patch\"])\npub trait Patch {}\n")
     let u_a1 = sv3_unit("src/a.bd", "namespace app;\npriv struct Row { x: u64 }\npriv fn helper() -> u64 { 1 }\n")
@@ -2569,8 +2569,8 @@ test "stage_v3: three-stage detached @derive impl allows unrelated target-file e
 }
 
 test "stage_v3: three-stage detached @derive impl on fn target allows unrelated edit and blocks target edit" {
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("src"), trust: .User, allow_ffi: false, root: "src", entry: "" },
     ]
     let u_t = sv3_unit("src/t.bd", "namespace app;\npub fn gen() {}\n@deriver(gen, outputs: [\"struct {T}Patch\"])\npub trait Patch {}\n")
     let a1_body = "namespace app;\npriv fn subject() -> u64 { 1 }\npriv fn helper() -> u64 { 1 }\n"
@@ -2632,8 +2632,8 @@ test "stage_v3: three-stage detached @derive impl on fn target allows unrelated 
 }
 
 test "stage_v3: detached companion before later inline synthetic nominal reaches root on cold stage" {
-    let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [app]
+    let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [app]
     let u_der = sv3_unit(
         "app/src/der.bd",
         "namespace d;\nfn g_mid(x: u64) -> u64 { x }\n@deriver(g_mid, outputs: [\"struct {T}Mid\"])\npub trait MakeMid {}\nfn g_cli(x: u64) -> u64 { x }\n@deriver(g_cli, outputs: [\"struct {T}Client\"])\npub trait R {}\nfn g_fn(x: u64) -> u64 { x }\n@deriver(g_fn, outputs: [\"fn {T}Fn\"])\npub trait RFn {}\n",
@@ -2691,8 +2691,8 @@ test "stage_v3: detached companion before later inline synthetic nominal reaches
 }
 
 test "stage_v3: extra rebase pass does not step companions past pinned intermediate owner" {
-    let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [app]
+    let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [app]
     let u_der = sv3_unit(
         "app/src/der.bd",
         "namespace d;\nfn g_cli(x: u64) -> u64 { x }\n@deriver(g_cli, outputs: [\"struct {T}Client\", \"fn {T}Fn\"])\npub trait R {}\nfn g_sub(x: u64) -> u64 { x }\n@deriver(g_sub, outputs: [\"struct {T}.Sub\"])\npub trait RSub {}\n",
@@ -2770,10 +2770,10 @@ test "stage_v3: extra rebase pass does not step companions past pinned intermedi
 }
 
 test "stage_v3: cross-file derived dotted private companion checks entry owner for file_only" {
-    let app_id = blood.PackageId.of_root("app")
-    let app = blood.PkgMeta { id: app_id, trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [app]
-    let trust = Option<blood.PackageTrust>.Some(.User)
+    let app_id = bloody.PackageId.of_root("app")
+    let app = bloody.PkgMeta { id: app_id, trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [app]
+    let trust = Option<bloody.PackageTrust>.Some(.User)
     let u_der = sv3_unit(
         "app/src/der.bd",
         "namespace d;\nfn g_leaf(x: u64) -> u64 { x }\n@deriver(g_leaf, outputs: [\"fn {T}.Sub.leaf\"])\npub trait R {}\nfn g_flat(x: u64) -> u64 { x }\n@deriver(g_flat, outputs: [\"struct {T}Client\"])\npub trait RFlat {}\n",
@@ -2870,8 +2870,8 @@ test "stage_v3: cross-file derived dotted private companion checks entry owner f
 }
 
 test "stage_v3: replacing pathless snippet struct with fn recomputes owner_homes" {
-    let root_id = blood.PackageId.of_root("")
-    let no_trust = Option<blood.PackageTrust>.None
+    let root_id = bloody.PackageId.of_root("")
+    let no_trust = Option<bloody.PackageTrust>.None
     let u_snip_struct = sv3_unit("", "namespace a;\npub struct Foo {}\n")
     let u_snip_fn = sv3_unit("", "namespace a;\npub fn Foo() -> u64 { 1u64 }\n")
     let u_named_fn = sv3_unit("a.bd", "namespace a;\npub fn Foo() -> u64 { 1u64 }\n")
@@ -2973,7 +2973,7 @@ test "stage_v3: replacing pathless snippet struct with fn recomputes owner_homes
 test "stage_v3: a file_only refresh records exactly the keys whose visibility net-changed" {
     let path = "src/a.bd"
     let k = BindKey.Item { scope: VisScope.Private { unit_path: path.clone() }, ns: "a", name: "helper" }
-    let no_pkgs: Vec<blood.PkgMeta> = []
+    let no_pkgs: Vec<bloody.PkgMeta> = []
     let ix = NameIndex.empty()
     ix_priv_add_pkg_vis(mut ix, pkg_id_of_path(no_pkgs, path), path, "a", "helper", BindKey.lineage(k, 0), .None, false)
     let flipped = Set.new<BindKey>()
@@ -3000,9 +3000,9 @@ test "stage_v3: a file_only refresh records exactly the keys whose visibility ne
 test "stage_v3: restaging a file_only key measures its flip from before M1's reset" {
     let path = "src/a.bd"
     let text = "namespace a;\npriv fn helper() -> u64 { 1 }\n"
-    let span = blood.TextSpan { lo: 13u32, hi: 42u32 }
+    let span = bloody.TextSpan { lo: 13u32, hi: 42u32 }
     let k = BindKey.Item { scope: VisScope.Private { unit_path: path.clone() }, ns: "a", name: "helper" }
-    let no_pkgs: Vec<blood.PkgMeta> = []
+    let no_pkgs: Vec<bloody.PkgMeta> = []
     let lin = BindKey.lineage(k, 0)
     let pkg = pkg_id_of_path(no_pkgs, path)
     let ix = NameIndex.empty()
@@ -3041,7 +3041,7 @@ test "stage_v3: restaging a file_only key measures its flip from before M1's res
 test "stage_v3: a key whose file_only flipped is not skipped as textually unchanged" {
     let path = "src/a.bd"
     let text = "namespace a;\npriv fn helper() -> u64 { 1 }\n"
-    let span = blood.TextSpan { lo: 13u32, hi: 42u32 }
+    let span = bloody.TextSpan { lo: 13u32, hi: 42u32 }
     let k = BindKey.Item { scope: VisScope.Private { unit_path: path.clone() }, ns: "a", name: "helper" }
     let ix = NameIndex.empty()
     ix.entries.insert(k.clone(), NameEntry { lineage: BindKey.lineage(k, 0), owner: sv3_origin(path) })
@@ -3066,8 +3066,8 @@ test "stage_v3: a key whose file_only flipped is not skipped as textually unchan
 }
 
 test "stage_v3: a visibility-only file_only flip skips its owner's derive shadows but not a sibling's" {
-    let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [app]
+    let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [app]
     let q = "app/src/q.bd"
     let sib = "app/src/sib.bd"
     let ix = NameIndex.empty()
@@ -3095,7 +3095,7 @@ test "stage_v3: a visibility-only file_only flip skips its owner's derive shadow
 test "stage_v3: trait row hit scan skips owner-file vis_priv flips without hiding sibling flips" {
     let app = sv3_pkg("app", .User)
     let other = sv3_pkg("other", .User)
-    let pkgs: Vec<blood.PkgMeta> = [app, other]
+    let pkgs: Vec<bloody.PkgMeta> = [app, other]
     let owner = "app/a.bd"
     let sib = "app/sib.bd"
     let foreign = "other/x.bd"
@@ -3124,12 +3124,12 @@ test "stage_v3: trait row hit scan skips owner-file vis_priv flips without hidin
     let own_impl = TraitDeriveOutputs {
         lex: "app",
         file: owner.clone(),
-        outputs: [M1DeriveOut.Named { kind: blood.OutKind.Impl, pattern: "{T}", trait_path: "Leaf" }],
+        outputs: [M1DeriveOut.Named { kind: bloody.OutKind.Impl, pattern: "{T}", trait_path: "Leaf" }],
     }
     let sib_impl = TraitDeriveOutputs {
         lex: "app",
         file: sib.clone(),
-        outputs: [M1DeriveOut.Named { kind: blood.OutKind.Impl, pattern: "{T}", trait_path: "Leaf" }],
+        outputs: [M1DeriveOut.Named { kind: bloody.OutKind.Impl, pattern: "{T}", trait_path: "Leaf" }],
     }
     assert !sv3_trait_row_hits_changed(ix, own_impl, pkgs, pkgs, pkgs, mut prelude_opt, no_pub, no_priv, vis_own)
     assert sv3_trait_row_hits_changed(ix, sib_impl, pkgs, pkgs, pkgs, mut prelude_opt, no_pub, no_priv, vis_own)
@@ -3173,8 +3173,8 @@ test "stage_v3: trait row hit scan skips owner-file vis_priv flips without hidin
 }
 
 test "stage_v3: flipping a sibling owner's visibility marks the unstaged file_only companions changed" {
-    let app = blood.PkgMeta { id: blood.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
-    let pkgs: Vec<blood.PkgMeta> = [app]
+    let app = bloody.PkgMeta { id: bloody.PackageId.of_root("app"), trust: .User, allow_ffi: false, root: "app", entry: "" }
+    let pkgs: Vec<bloody.PkgMeta> = [app]
     let u_std = sv3_unit("app/src/std_eq.bd", "namespace std;\npub trait Eq {}\n")
     let u_der = sv3_unit("app/src/der.bd", "namespace d;\nfn gen_c(x: u64) -> u64 { x }\n@deriver(gen_c, outputs: [\"struct {T}Client\"], forward_derives: [\"{T}Client\"])\npub trait R {}\n")
     let u_c_priv = sv3_unit("app/src/c.bd", "namespace a;\npriv struct Foo {}\n")
@@ -3196,12 +3196,12 @@ test "stage_v3: flipping a sibling owner's visibility marks the unstaged file_on
     assert sv3_diff_has(c.diff, BindKey.Item { scope: VisScope.Private { unit_path: "app/src/q.bd" }, ns: "a.Foo", name: "Eq_for_ExtClient" })
 }
 
-test "stage_v3: sv3_join_into spells keys as blood.declared_join and reuses its buffer" {
+test "stage_v3: sv3_join_into spells keys as bloody.declared_join and reuses its buffer" {
     let cases: Vec<(str, str)> = [("a.b", "leaf"), ("", "leaf"), ("a", ""), ("", ""), ("std.text", "x")]
     let scratch = std.text.with_capacity(4u64)
     for c in cases {
         sv3_join_into(mut scratch, c.0, c.1)
-        assert scratch == blood.declared_join(c.0, c.1)
+        assert scratch == bloody.declared_join(c.0, c.1)
     }
 }
 
@@ -3228,10 +3228,10 @@ test "stage_v3: sv3_key_digest_tracked_into checks each scope's tracked names" {
 }
 
 /// Append `part` to `text`, returning the span it now covers.
-priv fn sv3_dg_span(mut text: str, part: str) -> blood.TextSpan {
+priv fn sv3_dg_span(mut text: str, part: str) -> bloody.TextSpan {
     let lo = text.len
     text.push(part)
-    blood.TextSpan { lo: lo.to_u32(), hi: text.len.to_u32() }
+    bloody.TextSpan { lo: lo.to_u32(), hi: text.len.to_u32() }
 }
 
 /// `n` files under `dg`, each declaring a public fn (in `ix.entries` when even, shadow-tracked
@@ -3281,7 +3281,7 @@ priv fn sv3_digest_fixture(n: u64, mut ix: NameIndex) -> (Vec<M1FileInfo>, Inges
 }
 
 /// Same keys and digests in the same insertion order.
-priv fn sv3_same_digests(a: Map<BindKey, blood.Hash>, b: Map<BindKey, blood.Hash>) -> bool {
+priv fn sv3_same_digests(a: Map<BindKey, bloody.Hash>, b: Map<BindKey, bloody.Hash>) -> bool {
     a.len() == b.len() && for i in 0..a.len() {
         if !(a.keys.get(i) == b.keys.get(i)) || !(a.values.get(i) == b.values.get(i)) { break false }
     } else { true }
@@ -3291,7 +3291,7 @@ test "stage_v3: pooled leaf digests match the serial pass row for row" {
     let ix = NameIndex.empty()
     let (infos, delta) = sv3_digest_fixture(180u64, mut ix)
     let op_order: Vec<u64> = [i for i in 0..infos.len()]
-    let no_surfs: Vec<Option<blood.Surface>> = []
+    let no_surfs: Vec<Option<bloody.Surface>> = []
     let none = Set.new<str>()
     let serial = ix.clone()
     sv3_refresh_expand_leaf_digests_width(mut serial, infos, no_surfs, delta, op_order, none, false, 1u64)
@@ -3320,19 +3320,19 @@ test "stage_v3: pooled leaf digests match the serial pass row for row" {
     assert serial.expand_leaf_digests.get_cloned(BindKey.Item { scope: .Public, ns: "dg", name: "T7" }) is .None
 }
 
-priv fn sv3_pkg(root: str, trust: blood.PackageTrust) -> blood.PkgMeta {
-    blood.PkgMeta { id: blood.PackageId.of_root(root), trust, allow_ffi: false, root: root.clone(), entry: "" }
+priv fn sv3_pkg(root: str, trust: bloody.PackageTrust) -> bloody.PkgMeta {
+    bloody.PkgMeta { id: bloody.PackageId.of_root(root), trust, allow_ffi: false, root: root.clone(), entry: "" }
 }
 
 test "stage_v3: sv3_file_reclassified catches table-less effective trust flips" {
-    let empty: Vec<blood.PkgMeta> = []
-    let comp_user: Vec<blood.PkgMeta> = [sv3_pkg("compiler", .User)]
-    let comp_trusted: Vec<blood.PkgMeta> = [sv3_pkg("compiler", .Compiler)]
-    let app_user: Vec<blood.PkgMeta> = [sv3_pkg("app", .User)]
-    let std_trusted: Vec<blood.PkgMeta> = [sv3_pkg("std", .Std)]
-    let root_user: Vec<blood.PkgMeta> = [sv3_pkg("", .User)]
-    let custom_root: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("custom"), trust: .User, allow_ffi: false, root: "", entry: "" },
+    let empty: Vec<bloody.PkgMeta> = []
+    let comp_user: Vec<bloody.PkgMeta> = [sv3_pkg("compiler", .User)]
+    let comp_trusted: Vec<bloody.PkgMeta> = [sv3_pkg("compiler", .Compiler)]
+    let app_user: Vec<bloody.PkgMeta> = [sv3_pkg("app", .User)]
+    let std_trusted: Vec<bloody.PkgMeta> = [sv3_pkg("std", .Std)]
+    let root_user: Vec<bloody.PkgMeta> = [sv3_pkg("", .User)]
+    let custom_root: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("custom"), trust: .User, allow_ffi: false, root: "", entry: "" },
     ]
 
     // `compiler/` resolves as `Realm.Compiler` under table-less `None`, so crossing `[]` <-> `User`
@@ -3375,7 +3375,7 @@ test "stage_v3: sv3_file_reclassified catches table-less effective trust flips" 
     assert sv3_file_reclassified("a.bd", empty, custom_root)
 
     // `frozen.privs`-only entries flow through the same predicate.
-    let fk = BindKey.Item { scope: VisScope.Private { unit_path: "compiler/a.bd" }, ns: "blood.sec", name: "Leaf" }
+    let fk = BindKey.Item { scope: VisScope.Private { unit_path: "compiler/a.bd" }, ns: "bloody.sec", name: "Leaf" }
     let fkeys: Map<BindKey, Lineage> = Map.new()
     fkeys.insert(fk.clone(), BindKey.lineage(fk, 0))
     let f_ix = NameIndex { frozen: freeze_names(fkeys, Map.new(), Set.new()) }
@@ -3384,8 +3384,8 @@ test "stage_v3: sv3_file_reclassified catches table-less effective trust flips" 
 
     // End-to-end: `stage_mounted` blocks leaving untouched `compiler/` files across `[]` <-> `User`
     // (both directions) and allows full restage; unchanged clean `std/` + `app/` stays allowed.
-    let u_leaf = sv3_unit("compiler/a.bd", "namespace blood.sec;\npub fn g() {}\n@deriver(g) priv trait Leaf {}\n")
-    let u_pack = sv3_unit("compiler/b.bd", "namespace blood.sec;\n@deriver(expand_derives: [Leaf]) pub trait Pack {}\n@derive(Pack) pub struct T { x: u64 }\n")
+    let u_leaf = sv3_unit("compiler/a.bd", "namespace bloody.sec;\npub fn g() {}\n@deriver(g) priv trait Leaf {}\n")
+    let u_pack = sv3_unit("compiler/b.bd", "namespace bloody.sec;\n@deriver(expand_derives: [Leaf]) pub trait Pack {}\n@derive(Pack) pub struct T { x: u64 }\n")
     let bare = stage_projected(IngestDelta { pkgs: [], ops: [.Upsert { unit: u_leaf.clone() }, .Upsert { unit: u_pack.clone() }] }, .WhenClean, 1)?
     assert bare.faults.len() == 0 && bare.index.trait_outputs.len() == 1
     assert sv3_stage_unsupported(comp_user, [], bare.index)
@@ -3398,7 +3398,7 @@ test "stage_v3: sv3_file_reclassified catches table-less effective trust flips" 
     let full = stage_mounted(IngestDelta { pkgs: comp_user, ops: [.Upsert { unit: u_leaf }, .Upsert { unit: u_pack }] }, .WhenClean, 1, bare.index)?
     assert full.faults.len() == 0
 
-    let std_app: Vec<blood.PkgMeta> = [sv3_pkg("std", .Std), sv3_pkg("app", .User)]
+    let std_app: Vec<bloody.PkgMeta> = [sv3_pkg("std", .Std), sv3_pkg("app", .User)]
     let u_std = SourceUnit { path: "std/s.bd", batch: "std", text: "namespace std;\npub fn gs() {}\n@deriver(gs, outputs: [\"struct {T}Out\"]) pub trait S {}\n" }
     let u_app = sv3_unit("app/p.bd", "namespace app;\n@derive(std.S) pub struct P { x: u64 }\n")
     let sa_base = stage_projected(IngestDelta { pkgs: std_app, ops: [.Upsert { unit: u_std }, .Upsert { unit: u_app }] }, .WhenClean, 1)?
@@ -3408,9 +3408,9 @@ test "stage_v3: sv3_file_reclassified catches table-less effective trust flips" 
 }
 
 test "stage_v3: sv3_file_is_std and std-realm checks follow sv3_effective_trust" {
-    let empty: Vec<blood.PkgMeta> = []
-    let std_user: Vec<blood.PkgMeta> = [sv3_pkg("std", .User)]
-    let std_trusted: Vec<blood.PkgMeta> = [sv3_pkg("std", .Std)]
+    let empty: Vec<bloody.PkgMeta> = []
+    let std_user: Vec<bloody.PkgMeta> = [sv3_pkg("std", .User)]
+    let std_trusted: Vec<bloody.PkgMeta> = [sv3_pkg("std", .Std)]
 
     // Table-less (`pkgs = []`): `std/` and non-normalized clean `std//` / `std/./` resolve `Std`.
     assert sv3_file_is_std(empty, empty, "std/a.bd")
@@ -3455,10 +3455,10 @@ priv fn sv3_path_hits_changed(
     row_file: str,
     lex: str,
     raw: str,
-    row_pkg: blood.PackageId,
-    row_trust: Option<blood.PackageTrust>,
-    before_pkgs: Vec<blood.PkgMeta>,
-    after_pkgs: Vec<blood.PkgMeta>,
+    row_pkg: bloody.PackageId,
+    row_trust: Option<bloody.PackageTrust>,
+    before_pkgs: Vec<bloody.PkgMeta>,
+    after_pkgs: Vec<bloody.PkgMeta>,
     mut prelude_opt: Option<Map<str, str>>,
     changed_pub: Set<str>,
     changed_priv: Map<str, Vec<str>>,
@@ -3472,9 +3472,9 @@ priv fn sv3_path_hits_changed(
 priv fn sv3_trait_row_hits_changed(
     ix: NameIndex,
     tout: TraitDeriveOutputs,
-    row_pkgs: Vec<blood.PkgMeta>,
-    before_pkgs: Vec<blood.PkgMeta>,
-    after_pkgs: Vec<blood.PkgMeta>,
+    row_pkgs: Vec<bloody.PkgMeta>,
+    before_pkgs: Vec<bloody.PkgMeta>,
+    after_pkgs: Vec<bloody.PkgMeta>,
     mut prelude_opt: Option<Map<str, str>>,
     changed_pub: Set<str>,
     changed_priv: Map<str, Vec<str>>,
@@ -3496,7 +3496,7 @@ priv fn sv3_one_priv(name: str, owner: str) -> Map<str, Vec<str>> {
     m
 }
 
-priv fn sv3_probe_trait_lin(ix: NameIndex, file: str, trust: Option<blood.PackageTrust>, lex: str, raw: str) -> Option<Lineage> {
+priv fn sv3_probe_trait_lin(ix: NameIndex, file: str, trust: Option<bloody.PackageTrust>, lex: str, raw: str) -> Option<Lineage> {
     let imp = batch_implicit_names(ix)
     let .Some(def) = dc_resolve_probe(ix, imp, file, trust, lex, raw, "u64") else { return .None }
     derive_trait_edge(def)
@@ -3504,9 +3504,9 @@ priv fn sv3_probe_trait_lin(ix: NameIndex, file: str, trust: Option<blood.Packag
 
 priv fn sv3_collect_shadows(
     ix: NameIndex,
-    pkgs: Vec<blood.PkgMeta>,
+    pkgs: Vec<bloody.PkgMeta>,
     file: str,
-    trust: Option<blood.PackageTrust>,
+    trust: Option<bloody.PackageTrust>,
     mut prelude_opt: Option<Map<str, str>>,
     lex: str,
     raw: str,
@@ -3522,9 +3522,9 @@ priv fn sv3_collect_shadows(
 
 priv fn sv3_shadow_matches_walk(
     ix: NameIndex,
-    pkgs: Vec<blood.PkgMeta>,
+    pkgs: Vec<bloody.PkgMeta>,
     file: str,
-    trust: Option<blood.PackageTrust>,
+    trust: Option<bloody.PackageTrust>,
     mut prelude_opt: Option<Map<str, str>>,
     lex: str,
     raw: str,
@@ -3556,8 +3556,8 @@ test "stage_v3: resolver walk matches M2 binding across own priv, sibling priv, 
     let app = sv3_pkg("app", .User)
     let other = sv3_pkg("other", .User)
     let std_p = sv3_pkg("std", .Std)
-    let pkgs: Vec<blood.PkgMeta> = [std_p, app.clone(), other]
-    let user = Option<blood.PackageTrust>.Some(.User)
+    let pkgs: Vec<bloody.PkgMeta> = [std_p, app.clone(), other]
+    let user = Option<bloody.PackageTrust>.Some(.User)
     let caller = "app/a.bd"
     let no_pub = Set.new<str>()
     let no_priv: Map<str, Vec<str>> = Map.new()
@@ -3772,9 +3772,9 @@ priv fn sv3_freeze_with_outputs(ix: NameIndex) -> FrozenNames {
 test "stage_v3: frozen-only base runs any_reclassified across package-table flips with empty diff" {
     let leaf_src = "namespace lib;\npub fn g() {}\n@deriver(g) priv trait Leaf {}\n"
     let pack_src = "namespace lib;\n@deriver(expand_derives: [Leaf]) pub trait Pack {}\n"
-    let lib_pkgs: Vec<blood.PkgMeta> = [sv3_pkg("lib", .User)]
-    let split_pkgs: Vec<blood.PkgMeta> = [sv3_pkg("lib", .User), sv3_pkg("lib/sub", .User)]
-    let other_pkgs: Vec<blood.PkgMeta> = [sv3_pkg("lib", .User), sv3_pkg("other", .User)]
+    let lib_pkgs: Vec<bloody.PkgMeta> = [sv3_pkg("lib", .User)]
+    let split_pkgs: Vec<bloody.PkgMeta> = [sv3_pkg("lib", .User), sv3_pkg("lib/sub", .User)]
+    let other_pkgs: Vec<bloody.PkgMeta> = [sv3_pkg("lib", .User), sv3_pkg("other", .User)]
 
     let c_lib = stage_projected(
         IngestDelta { pkgs: lib_pkgs.clone(), ops: [.Upsert { unit: sv3_unit("lib/sub/a.bd", leaf_src) }, .Upsert { unit: sv3_unit("lib/b.bd", pack_src) }] },
@@ -3812,15 +3812,15 @@ test "stage_v3: frozen-only base runs any_reclassified across package-table flip
         let _ = stage_mounted(IngestDelta { pkgs: split_pkgs.clone(), ops: [.Upsert { unit: u_overlap }] }, .WhenClean, 1, frozen_base)?
         false
     } catch {
-        blood.drive_core.Corrupt { .. } => true
-        blood.Unsupported { .. } => false
+        bloody.drive_core.Corrupt { .. } => true
+        bloody.Unsupported { .. } => false
     }
     assert got_corrupt
 
     // Table-less effective-trust flip (`[]` -> `[compiler: User]`) on a frozen-only base also fails closed.
-    let comp_user: Vec<blood.PkgMeta> = [sv3_pkg("compiler", .User)]
-    let u_cleaf = sv3_unit("compiler/a.bd", "namespace blood.sec;\npub fn g() {}\n@deriver(g) priv trait Leaf {}\n")
-    let u_cpack = sv3_unit("compiler/b.bd", "namespace blood.sec;\n@deriver(expand_derives: [Leaf]) pub trait Pack {}\n")
+    let comp_user: Vec<bloody.PkgMeta> = [sv3_pkg("compiler", .User)]
+    let u_cleaf = sv3_unit("compiler/a.bd", "namespace bloody.sec;\npub fn g() {}\n@deriver(g) priv trait Leaf {}\n")
+    let u_cpack = sv3_unit("compiler/b.bd", "namespace bloody.sec;\n@deriver(expand_derives: [Leaf]) pub trait Pack {}\n")
     let c_comp = stage_projected(IngestDelta { pkgs: [], ops: [.Upsert { unit: u_cleaf }, .Upsert { unit: u_cpack }] }, .WhenClean, 1)?
     assert c_comp.faults.len() == 0
     let comp_base = NameIndex { pkgs: [], frozen: sv3_freeze_with_outputs(c_comp.index) }

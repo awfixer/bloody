@@ -1,16 +1,16 @@
 /// Landmines: code that looks finished and is not. A catch-all that drops a failure
 /// (`silent_catch.bd`), a test that cannot fail (`test_quality.bd`), a public function only
 /// its tests reach (`unwired.bd`). This file is their shared ground: `push_expr_children`
-/// (backing `blood.Walk` over `std.meta.ExprNode` and every walker in `compiler/lint`) and
+/// (backing `bloody.Walk` over `std.meta.ExprNode` and every walker in `compiler/lint`) and
 /// borrowed zero-allocation leaf matchers.
-namespace blood.lint;
+namespace bloody.lint;
 
 /// The receiver of a builtin copy call at `value`, when `value` is one: either spelling, `.copy()`
-/// or `.clone()` (`blood.builtin_copy_member`). Takes `subject` by view so callers never copy `Def`.
+/// or `.clone()` (`bloody.builtin_copy_member`). Takes `subject` by view so callers never copy `Def`.
 priv fn landmine_copy_receiver(subject: LintSubject, value: std.meta.Expr) -> Option<std.meta.Expr> {
     if value.id >= subject.def.exprs.len() { return Option<std.meta.Expr>.None }
     if subject.def.exprs[value.id] is std.meta.ExprNode.Call { has_member, member, args, .. } {
-        if has_member && blood.builtin_copy_member(member) && args.len() == 1 && args[0].value.id < subject.def.exprs.len() {
+        if has_member && bloody.builtin_copy_member(member) && args.len() == 1 && args[0].value.id < subject.def.exprs.len() {
             return Option<std.meta.Expr>.Some { value: args[0].value }
         }
     }
@@ -18,7 +18,7 @@ priv fn landmine_copy_receiver(subject: LintSubject, value: std.meta.Expr) -> Op
 }
 
 /// Push one finding at the rule's default severity with an actionable suggestion.
-priv fn flag_finding(mut out: LintReport, rule: RuleId, def_name: str, site: blood.Site, move message: str, move suggestion: str) {
+priv fn flag_finding(mut out: LintReport, rule: RuleId, def_name: str, site: bloody.Site, move message: str, move suggestion: str) {
     LintReport.push(mut out, LintFinding {
         rule, severity: rule_meta(rule).severity, def_name: def_name.clone(), site,
         message, suggestion: Option<str>.Some { value: suggestion },
@@ -276,7 +276,7 @@ priv fn push_expr_children_inner(n: std.meta.ExprNode, limited: bool, mut budget
 
 /// Append the direct child expression ids of `n` onto `out` in evaluation order. Returns `false`
 /// when any child id exceeds `u32::MAX` (which is not appended), while still appending every
-/// representable child in order. Single source of truth shared by `blood.Walk` and every
+/// representable child in order. Single source of truth shared by `bloody.Walk` and every
 /// expression walker in `compiler/lint`; callers reuse one scratch `Vec<u32>` per rule pass.
 priv fn push_expr_children_checked(n: std.meta.ExprNode, mut out: Vec<u32>) -> bool {
     let b = 0u64
@@ -292,7 +292,7 @@ priv fn push_expr_children_budgeted(n: std.meta.ExprNode, mut budget: u64, mut o
 }
 
 /// Append the direct child expression ids of `n` onto `out` in evaluation order. Single source of
-/// truth shared by `blood.Walk` and every expression walker in `compiler/lint`; callers reuse one
+/// truth shared by `bloody.Walk` and every expression walker in `compiler/lint`; callers reuse one
 /// scratch `Vec<u32>` per rule pass to avoid per-node heap allocations. Callers that must reject
 /// unrepresentable (`> u32::MAX`) children call `push_expr_children_checked` directly.
 priv fn push_expr_children(n: std.meta.ExprNode, mut out: Vec<u32>) {
@@ -382,7 +382,7 @@ priv fn lint_collect_pat_names(pats: Vec<std.meta.PatNode>, pat: std.meta.Pat, d
 }
 
 /// The child expressions of `n`, in the order it evaluates them.
-impl blood.Walk for std.meta.ExprNode {
+impl bloody.Walk for std.meta.ExprNode {
     fn children(n: std.meta.ExprNode) -> Vec<u32> {
         let out: Vec<u32> = []
         push_expr_children(n, mut out)
@@ -436,16 +436,16 @@ priv fn leaf_ends_with(name: str, suffix: str) -> bool {
 /// Resolve `def`'s slot `slot` to its row in `env` by target identity rather than indexing
 /// `env.slot` directly, because draft lint pairs `draft.def` with a checked `env` whose slot
 /// order and length may differ. When `env.lineages` is non-empty, followed lineage handles
-/// (`blood.slot_lineage_words`) match `env.lineages` and return `None` on a miss without falling
+/// (`bloody.slot_lineage_words`) match `env.lineages` and return `None` on a miss without falling
 /// back to `env.defs`; when `env.lineages` is empty, they fall through to `env.defs` alongside
 /// other non-zero targets.
-priv fn def_slot_env_row_in(def: blood.Def, env: blood.Sigs, slot: u16) -> Option<u64> {
+priv fn def_slot_env_row_in(def: bloody.Def, env: bloody.Sigs, slot: u16) -> Option<u64> {
     let si = slot.to_u64()
     if si >= def.slots.len() { return Option<u64>.None }
     let target = def.slots[si].target
-    if target == blood.zero_hash() { return Option<u64>.None }
-    if blood.slot_lineage_words(target) is Option.Some((hi, lo)) && env.lineages.len() > 0u64 {
-        let want = blood.DefSubject.Definition { hi, lo }
+    if target == bloody.zero_hash() { return Option<u64>.None }
+    if bloody.slot_lineage_words(target) is Option.Some((hi, lo)) && env.lineages.len() > 0u64 {
+        let want = bloody.DefSubject.Definition { hi, lo }
         if si < env.slot.len() {
             let row = env.slot[si].to_u64()
             if row < env.lineages.len() && env.lineages[row] == want {
@@ -473,7 +473,7 @@ priv fn def_slot_env_row_in(def: blood.Def, env: blood.Sigs, slot: u16) -> Optio
 @inline
 priv fn slot_name_idx(subject: LintSubject, ref_: std.meta.Def) -> Option<u64> {
     if ref_.id >= subject.def.refs.len() { return Option<u64>.None }
-    if subject.def.refs[ref_.id] is blood.DefRef.External { slot } {
+    if subject.def.refs[ref_.id] is bloody.DefRef.External { slot } {
         let Option.Some { value: pres } = subject.presentation else { return Option<u64>.None }
         let at = slot.to_u64()
         if at < pres.slots.len() { return Option<u64>.Some { value: at } }

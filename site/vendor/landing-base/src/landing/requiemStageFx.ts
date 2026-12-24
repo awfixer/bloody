@@ -71,14 +71,14 @@
  *
  * Run #2 (the anime encore, `setAnimeEncore`) begins in starlight rain. The idol's stage
  * throws pastel hearts and confetti; lightning blooms inside the clouds at the chorus.
- * One pool of light and a solo voice in the rain at 12. At 14 the blood moon ignites;
+ * One pool of light and a solo voice in the rain at 12. At 14 the bloody moon ignites;
  * at 16 its jaw opens and the beam blasts the actual controls off the page. Bar 18 is
  * the dark turn: the mic goes off, `data-rqfx-encore-dark` snaps the pink to cold crimson and black,
  * everything hangs and goes dark, the storm's droplets come back, bar 19 swallows it all into the drop
  * and bar 20's bell hands back the serious sheet.
  *
  * The whiplash: a breath after the wipe has given the page back, a bright, dry voice says BLOOD IS
- * NEATO (`/audio/blood-is-neato.mp3`, fetched only from bar 18; silence if it cannot be had) and
+ * NEATO (`/audio/bloody-is-neato.mp3`, fetched only from bar 18; silence if it cannot be had) and
  * a sunny stamp pops out beside the drop for 2.6 s (`Neato`). It outlives the graceful teardown
  * and goes at once on `reset`.
  *
@@ -97,7 +97,7 @@ import {
 } from "./requiemGpu"
 import type { BeatEvent, RequiemPhase, StemLevels, VariationId, VariationMeta } from "./requiemLabTypes"
 import { hashNumbers } from "./requiemLiturgy"
-import { sfxAudible, sfxContext, subscribeSfx } from "./bloodSfx"
+import { sfxAudible, sfxContext, subscribeSfx } from "./bloodySfx"
 import { chantRack, type Rite } from "./grooveRack"
 import { activateHemoKawaiiMode, deactivateHemoKawaiiMode, isHemoKawaiiActive, prefetchHemoKawaii } from "./hemoKawaiiMode"
 import { requiemDspEngine, warmRequiemDspWasm } from "./requiemDsp"
@@ -191,7 +191,7 @@ html[data-rqfx-break][data-rqfx-encore-dark] [data-rqfx-root] :is(.hm-ch-img,.hm
 html[data-rqfx-break][data-rqfx-encore-dark] [data-rqfx-root] :is(.bs-stamp,.bs-install-link,[role=tab])::after{animation-play-state:paused}
 html[data-rqfx-break=flight][data-rqfx-encore-dark] [data-rqfx-layer=dark]{opacity:.66}
 html[data-rqfx-break=flight][data-rqfx-encore-dark] [data-rqfx-layer=vignette]{opacity:.52!important}
-html[data-rqfx] .blood-root,html[data-rqfx] [data-rqfx-root]{overflow:clip}
+html[data-rqfx] .bloody-root,html[data-rqfx] [data-rqfx-root]{overflow:clip}
 /* dies irae: the headline burns bone for the act (set once; the press prints its light), stamps invert on the 808 */
 html[data-rqfx-glow] [data-rqfx-root] :is(h1,h2,h3)${NOT_SACRED}{color:#f4ede4}
 html[data-rqfx-inv] [data-rqfx-root] .bs-stamp{color:${RED}!important}
@@ -218,7 +218,7 @@ html[data-rqfx-encore]:not([data-rqfx-encore-dark]) [data-rqfx-layer=vignette]{b
 html[data-rqfx-encore][data-rqfx-encore-dark] [data-rqfx-layer=gpu]{filter:saturate(1.15) brightness(.88) contrast(1.08)}
 html[data-rqfx-encore][data-rqfx-encore-dark] [data-rqfx-layer=vignette]{background:radial-gradient(130% 100% at 50% 45%,rgba(0,0,0,0) 40%,rgba(40,0,6,.62) 78%,rgba(0,0,0,.96) 100%)}
 html[data-rqfx-encore][data-rqfx-encore-dark] [data-rqfx-layer=dark]{background:radial-gradient(120% 95% at 50% 40%,rgba(30,0,4,.55),rgba(0,0,0,.93))}
-/* ...but the room's dark parts around the blood-eclipsed supermoon (hemoCloudSky.ts), so it burns through */
+/* ...but the room's dark parts around the bloody-eclipsed supermoon (hemoCloudSky.ts), so it burns through */
 html[data-rqfx-encore][data-rqfx-encore-dark] :is([data-rqfx-layer=dark],[data-rqfx-layer=vignette]){-webkit-mask-image:radial-gradient(var(--rq-aperture, circle 200px at 72% 20%),rgba(0,0,0,.16) 58%,#000 100%);mask-image:radial-gradient(var(--rq-aperture, circle 200px at 72% 20%),rgba(0,0,0,.16) 58%,#000 100%)}
 `
 /* ================================================================== the words */
@@ -1210,7 +1210,7 @@ const LEV_TAG = "rq-w"
 const LEV_WHOLE = `${SACRED}, .bs-stamp, ${LEV_TAG}`
 /** What lifts whole with the sentence it stands in: a stamp, a link, a run of code. Moved, and not one character of it touched. */
 const LEV_ATOM = "code, kbd, samp, a[href], .bs-stamp"
-/** The most words lifted at once (matches Blood wasm32 MAX_SIM_BODIES = 256). */
+/** The most words lifted at once (matches Bloody wasm32 MAX_SIM_BODIES = 256). */
 const LEV_MAX = MAX_SIM_BODIES
 
 /*
@@ -1376,7 +1376,7 @@ class Levitation {
   /** 0 on the ground, 1 stirring (bar 6), 2 afloat. */
   get level(): number { return this.stage }
   /** Which physics engine is driving the floating words. */
-  get engine(): "blood-wasm" | "js" { return this.wasmUsed || peekRequiemSimWasm() !== null ? "blood-wasm" : "js" }
+  get engine(): "bloody-wasm" | "js" { return this.wasmUsed || peekRequiemSimWasm() !== null ? "bloody-wasm" : "js" }
 
   private syncToWasm(sim: NonNullable<ReturnType<typeof peekRequiemSimWasm>>, sx: number, sy: number): void {
     const n = Math.min(this.bodies.length, MAX_SIM_BODIES)
@@ -1723,7 +1723,7 @@ class Levitation {
     const sx = window.scrollX, sy = window.scrollY, vw = window.innerWidth, vh = window.innerHeight
     if (mode === "float" || mode === "stir") this.readLock()
 
-    // Real compiled Blood wasm32 rigid-body physics solver (0 unsafe, ~0.049 ms/frame)!
+    // Real compiled Bloody wasm32 rigid-body physics solver (0 unsafe, ~0.049 ms/frame)!
     const sim = peekRequiemSimWasm()
     if (sim && mode !== "home" && this.bodies.length > 0 && this.bodies.length <= MAX_SIM_BODIES) {
       let wokeAny = false
@@ -2053,8 +2053,8 @@ function shakeEl(el: HTMLElement, px: number, ms: number): Animation {
 /* ================================================================== the stinger */
 
 /** The voice line, fetched only once the song reaches bar 18 (nothing on a cold load). */
-const NEATO_URL = "/audio/blood-is-neato.mp3"
-const NEATO_TEXT = "blood for the blood god..."
+const NEATO_URL = "/audio/bloody-is-neato.mp3"
+const NEATO_TEXT = "bloody for the bloody god..."
 /** How long the stamp holds (ms), and the voice's level: dry, no nave, so the whiplash lands. */
 const NEATO_HOLD = 2600
 const NEATO_GAIN = 0.92
@@ -2105,7 +2105,7 @@ class Neato {
         void neatoLoad.then(buf => { if (buf && run === this.run && this.el && performance.now() - asked < 700) this.say(buf) })
       }
     }
-    // Summon Hemo-chan the Blood God: Midnight Berry Dark Kawaii Mode stays until reload!
+    // Summon Hemo-chan the Bloody God: Midnight Berry Dark Kawaii Mode stays until reload!
     activateHemoKawaiiMode()
     this.pop(root)
     this.unmute = subscribeSfx(() => { if (!sfxAudible()) this.kill() })
@@ -4445,7 +4445,7 @@ class Stage implements StageFx {
     this.look = LOOKS[opts.meta.id]
     this.press = new TextPress(opts.root)
     this.lev = new Levitation(opts.root)
-    // Build the GPU press + both Blood wasm32 kernels (physics & 48 kHz studio DSP) lazily.
+    // Build the GPU press + both Bloody wasm32 kernels (physics & 48 kHz studio DSP) lazily.
     void warmRequiemGpu()
     void loadRequiemSimWasm().catch(() => {})
     void warmRequiemDspWasm().catch(() => {})

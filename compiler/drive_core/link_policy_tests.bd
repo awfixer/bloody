@@ -1,5 +1,5 @@
 /// Target flags, link kinds, ThinLTO, response files and WebAssembly link policy.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 /// The link is where `--target` used to be dropped: a Windows build linked with the host's ELF
 /// flags and `-lm`, so `bdc build --target windows-x64` always failed at link.
@@ -153,7 +153,7 @@ test "drive test_runner: opted-in Release links ThinLTO bitcode only through a l
     let wargv = link_lto_args_for(win, LinkLld.Absent, LtoMode.Thin)
     assert wargv == ["-flto=thin", "-Xlinker", "/lldltocache:objs\\thinlto\\abc123", "-Xlinker", "/lldltocachepolicy:$THINLTO_CACHE_POLICY"]
     assert !wargv.contains("-Wl,/lldltocache:objs\\thinlto\\abc123")
-    // Dev and Test links are the unchanged native `ld` lines whatever `BLOOD_LTO` says.
+    // Dev and Test links are the unchanged native `ld` lines whatever `BDC_LTO` says.
     for p in [EmitPurpose.Dev, EmitPurpose.Test] {
         let dev = LinkPlan { objects: ["/o/a.o"], out_path: "out/app", purpose: p, target: LINUX_X64, thinlto_cache_dir: Option.Some("/objs/thinlto/abc123") }
         for mode in [LtoMode.Thin, LtoMode.Full] {
@@ -327,9 +327,9 @@ test "ThinLTO cache policy and jobs tuning args stay per-linker and per-mode" {
     assert link_lto_args_for(shared_win, LinkLld.Absent, LtoMode.Thin) == ["-flto=thin", "-Xlinker", "/lldltocache:objs\\thinlto\\abc123", "-Xlinker", "/lldltocachepolicy:$THINLTO_SHARED_CACHE_POLICY"]
 }
 
-/// `BLOOD_LTO` names the LTO flavor: every on-switch and `thin` keep ThinLTO, `full` asks for
-/// monolithic LTO, and `BLOOD_NO_LTO` turns either off.
-test "lto_mode_from: 1/on/yes/true/thin pick ThinLTO, full picks full LTO, and BLOOD_NO_LTO wins over both" {
+/// `BDC_LTO` names the LTO flavor: every on-switch and `thin` keep ThinLTO, `full` asks for
+/// monolithic LTO, and `BDC_NO_LTO` turns either off.
+test "lto_mode_from: 1/on/yes/true/thin pick ThinLTO, full picks full LTO, and BDC_NO_LTO wins over both" {
     assert lto_mode_from("1", "") is LtoMode.Thin && lto_mode_from(" ON ", "0") is LtoMode.Thin
     assert lto_mode_from("yes", "") is LtoMode.Thin && lto_mode_from(" TRUE ", "false") is LtoMode.Thin
     assert lto_mode_from("thin", "") is LtoMode.Thin && lto_mode_from(" Thin\n", "") is LtoMode.Thin
@@ -379,10 +379,10 @@ test "full LTO links -flto=full with the CPU and feature switches but no ThinLTO
     assert !argv.contains("--thinlto-cache-dir=/objs/thinlto/abc123")
 }
 
-/// `BLOOD_PGO_USE` names a merged profile and wins over `BLOOD_PGO_GENERATE`; a generate switch
+/// `BDC_PGO_USE` names a merged profile and wins over `BDC_PGO_GENERATE`; a generate switch
 /// is Clang's default `default_%m.profraw`, any other text is the raw-profile directory, and an
-/// off-switch in `BLOOD_PGO_USE` is no profile at all.
-test "pgo_mode_from: BLOOD_PGO_USE wins, an on-switch is a bare generate, and other text is the profile dir" {
+/// off-switch in `BDC_PGO_USE` is no profile at all.
+test "pgo_mode_from: BDC_PGO_USE wins, an on-switch is a bare generate, and other text is the profile dir" {
     assert pgo_mode_from("", "") is PgoMode.Off && pgo_mode_from(" ", "  ") is PgoMode.Off
     assert pgo_mode_from("0", "") is PgoMode.Off && pgo_mode_from(" off ", "") is PgoMode.Off
     assert pgo_mode_from("False", "") is PgoMode.Off && pgo_mode_from("NO", "") is PgoMode.Off
@@ -448,7 +448,7 @@ test "a native Release image links with the compile's PGO switch, and Dev, Test,
 }
 
 /// Only a Clang driver links LTO bitcode or PGO, the gate the compile puts on `cc_path`, so a
-/// `BLOOD_CC=gcc` link gets neither on Linux, macOS or Windows (where `link_lto_flag` would
+/// `BDC_CC=gcc` link gets neither on Linux, macOS or Windows (where `link_lto_flag` would
 /// otherwise answer without an `ld.lld`), while `--emit-relocs` passes through any driver.
 test "a non-Clang driver links with no LTO or PGO switch on any platform, and keeps --emit-relocs" {
     let knobs = LinkKnobs { lto: LtoMode.Full, pgo: PgoMode.Use { profdata: "/p/m.profdata" }, emit_relocs: true }
@@ -467,8 +467,8 @@ test "a non-Clang driver links with no LTO or PGO switch on any platform, and ke
     }
 }
 
-/// `link_argv` reads the plan's own `knobs`, never the environment, so an ambient `BLOOD_LTO` or
-/// `BLOOD_PGO_*` cannot leak into a test (or a direct-linker argv) that never asked for it.
+/// `link_argv` reads the plan's own `knobs`, never the environment, so an ambient `BDC_LTO` or
+/// `BDC_PGO_*` cannot leak into a test (or a direct-linker argv) that never asked for it.
 test "link_argv takes LTO, PGO and relocations from LinkPlan.knobs, and a default plan names none" {
     let lx = LINUX_X64
     let rel = LinkPlan { objects: ["/o/a.o"], out_path: "out/app", purpose: EmitPurpose.Release, target: lx }
@@ -482,12 +482,12 @@ test "link_argv takes LTO, PGO and relocations from LinkPlan.knobs, and a defaul
     for i in 0u64..on_plan.len() { assert on_plan[i] == explicit[i] }
 }
 
-/// `BLOOD_EMIT_RELOCS=1` keeps static relocations so `llvm-bolt` can rewrite a Linux release
+/// `BDC_EMIT_RELOCS=1` keeps static relocations so `llvm-bolt` can rewrite a Linux release
 /// binary. It is an ELF-only switch on a linked image: ld64, lld-link and wasm-ld do not take it,
 /// and Dev/Test links and archives stay unchanged. `ld.lld` refuses `--strip-all` beside it,
 /// so the release `-Wl,-s` drops out.
-test "BLOOD_EMIT_RELOCS keeps relocations only in a Linux ELF Release image and drops the strip there" {
-    assert EMIT_RELOCS_ENV == "BLOOD_EMIT_RELOCS"
+test "BDC_EMIT_RELOCS keeps relocations only in a Linux ELF Release image and drops the strip there" {
+    assert EMIT_RELOCS_ENV == "BDC_EMIT_RELOCS"
     let knobs = LinkKnobs { emit_relocs: true }
     for lx in [LINUX_X64, LINUX_ARM64, LINUX_X64_MUSL] {
         let rel = LinkPlan { objects: ["/o/a.o"], out_path: "out/app", purpose: EmitPurpose.Release, target: lx }
@@ -700,9 +700,9 @@ test "drive test_runner: CDylib links standalone with hidden runtime symbols and
     assert s.ver == "${s.rsp}.ver"
     let ver = cdylib_elf_version_script()
     let hidden = cdylib_hidden_syms()
-    assert hidden.len() == blood.INTERNAL_EXPORT_HOOKS.len() + 1u64
-    assert hidden.contains("blood_rt_profile_exit")
-    assert hidden.contains("__blood_*")
+    assert hidden.len() == bloody.INTERNAL_EXPORT_HOOKS.len() + 1u64
+    assert hidden.contains("bloody_rt_profile_exit")
+    assert hidden.contains("__bloody_*")
     for hook in CDYLIB_HOST_HOOKS { assert !hidden.contains(hook) }
     assert ver.contains("global:\n    *;\n  local:\n")
     for sym in hidden { assert ver.contains("    $sym;\n") }
@@ -743,11 +743,11 @@ test "drive test_runner: CDylib links standalone with hidden runtime symbols and
     assert win.contains("-shared") && !win.contains("-Wl,--no-undefined") && !win.contains("--version-script=lib.rsp.ver")
 }
 
-/// A Linux release tarball must carry zero `DT_RELR` when the release build sets `BLOOD_NO_RELR=1`
+/// A Linux release tarball must carry zero `DT_RELR` when the release build sets `BDC_NO_RELR=1`
 /// (a pre-2.36 loader cannot start `DT_RELR`), and the opt-out is the linker's own switch, never
-/// a `BLOOD_CC` wrapper. Unset keeps the packing a modern `ld`/`lld` wants by default.
-test "drive test_runner: BLOOD_NO_RELR=1 nopacks Release ELF relative relocations; unset packs them" {
-    assert NO_RELR_ENV == "BLOOD_NO_RELR"
+/// a `BDC_CC` wrapper. Unset keeps the packing a modern `ld`/`lld` wants by default.
+test "drive test_runner: BDC_NO_RELR=1 nopacks Release ELF relative relocations; unset packs them" {
+    assert NO_RELR_ENV == "BDC_NO_RELR"
     let packed = link_flags_for(EmitPurpose.Release, LinkFlavor.Elf, false)
     assert packed.contains("-Wl,-z,pack-relative-relocs") && !packed.contains("-Wl,-z,nopack-relative-relocs")
     let packed_icf = link_flags_for(EmitPurpose.Release, LinkFlavor.ElfIcf, false)
@@ -765,9 +765,9 @@ test "drive test_runner: BLOOD_NO_RELR=1 nopacks Release ELF relative relocation
 }
 
 /// The single production Release flag decision is pure over target, physical host, glibc
-/// version and `BLOOD_NO_RELR`: old glibc keeps loader-compatible nopack, matching modern hosts
+/// version and `BDC_NO_RELR`: old glibc keeps loader-compatible nopack, matching modern hosts
 /// keep pack, cross/musl/non-ELF targets fail safe, and ICF/strip/Apple/Dev never change.
-test "drive test_runner: Release ELF RELR follows host glibc, typed GNU ABI and BLOOD_NO_RELR" {
+test "drive test_runner: Release ELF RELR follows host glibc, typed GNU ABI and BDC_NO_RELR" {
     let host = LINUX_X64
     let icf_pack: Vec<str> = ["-Wl,--icf=safe", "-Wl,-z,pack-relative-relocs", "-Wl,-s"]
     let icf_nopack: Vec<str> = ["-Wl,--icf=safe", "-Wl,-z,nopack-relative-relocs", "-Wl,-s"]
@@ -801,9 +801,9 @@ test "drive test_runner: Release ELF RELR follows host glibc, typed GNU ABI and 
 
 test "drive test_runner: targetless link_flags keeps the historical packed ELF contract" {
     provide { std.os.Libc } {
-        let old_public = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_NO_RELR") } ?? ""
-        defer { host_setenv("BLOOD_NO_RELR", old_public) }
-        host_setenv("BLOOD_NO_RELR", "")
+        let old_public = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_NO_RELR") } ?? ""
+        defer { host_setenv("BDC_NO_RELR", old_public) }
+        host_setenv("BDC_NO_RELR", "")
         let pack_icf: Vec<str> = ["-Wl,--icf=safe", "-Wl,-z,pack-relative-relocs", "-Wl,-s"]
         let pack_elf: Vec<str> = ["-Wl,-z,pack-relative-relocs", "-Wl,-s"]
         let apple: Vec<str> = ["-Wl,-x"]
@@ -812,7 +812,7 @@ test "drive test_runner: targetless link_flags keeps the historical packed ELF c
         assert link_flags(EmitPurpose.Release, LinkFlavor.Elf) == pack_elf
         assert link_flags(EmitPurpose.Release, LinkFlavor.Apple) == apple
         assert link_flags(EmitPurpose.Test, LinkFlavor.ElfIcf).len() == 0u64
-        host_setenv("BLOOD_NO_RELR", "1")
+        host_setenv("BDC_NO_RELR", "1")
         assert link_flags(EmitPurpose.Release, LinkFlavor.ElfIcf) == nopack_icf
     }
 }
@@ -823,14 +823,14 @@ test "drive test_runner: link_argv RELR policy ignores native-target override an
     let cross_triple = cross_target.triple()
     let cross = LinkPlan { objects: ["/o/a.o"], out_path: "out/cross", purpose: EmitPurpose.Release, target: cross_target }
     provide { std.os.Libc } {
-        let old_pub_target = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_NATIVE_TARGET") } ?? ""
-        let old_pub_relr = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_NO_RELR") } ?? ""
+        let old_pub_target = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_NATIVE_TARGET") } ?? ""
+        let old_pub_relr = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_NO_RELR") } ?? ""
         defer {
-            host_setenv("BLOOD_NATIVE_TARGET", old_pub_target)
-            host_setenv("BLOOD_NO_RELR", old_pub_relr)
+            host_setenv("BDC_NATIVE_TARGET", old_pub_target)
+            host_setenv("BDC_NO_RELR", old_pub_relr)
         }
-        host_setenv("BLOOD_NO_RELR", "")
-        host_setenv("BLOOD_NATIVE_TARGET", cross_triple.clone())
+        host_setenv("BDC_NO_RELR", "")
+        host_setenv("BDC_NATIVE_TARGET", cross_triple.clone())
         assert host_target() == cross_target && host_target_triple() == cross_triple
         let cross_flags: Vec<str> = ["-Wl,--icf=safe", "-Wl,-z,nopack-relative-relocs", "-Wl,-s"]
         assert link_flags_target(cross_target, EmitPurpose.Release, LinkFlavor.ElfIcf) == cross_flags
@@ -896,24 +896,24 @@ test "drive test_runner: a dylib, cdylib and static archive all use the library 
 
 test "drive test_runner: link_rsp_text escapes Windows backslashes for clang.exe and wasm-ld GNU tokenization" {
     let plan = LinkPlan {
-        objects: ["D:\\blood\\rt.o", "C:\\Users\\dev\\my build\\main.o"],
-        out_path: "D:\\blood\\out.exe",
+        objects: ["D:\\bloody\\rt.o", "C:\\Users\\dev\\my build\\main.o"],
+        out_path: "D:\\bloody\\out.exe",
         target: WINDOWS_X64,
     }
-    let inputs = LinkInputs { native_objs: ["D:\\blood\\native\\shim.o"] }
+    let inputs = LinkInputs { native_objs: ["D:\\bloody\\native\\shim.o"] }
     let rsp = link_rsp_text(plan, inputs)
-    assert rsp == "\"D:\\\\blood\\\\rt.o\"\n\"C:\\\\Users\\\\dev\\\\my build\\\\main.o\"\n\"D:\\\\blood\\\\native\\\\shim.o\"\n"
+    assert rsp == "\"D:\\\\bloody\\\\rt.o\"\n\"C:\\\\Users\\\\dev\\\\my build\\\\main.o\"\n\"D:\\\\bloody\\\\native\\\\shim.o\"\n"
     assert rsp_word("C:\\tmp\\dir\\") == "\"C:\\\\tmp\\\\dir\\\\\"\n"
     assert rsp_word("a\"b") == "\"a\\\"b\"\n"
 }
 
-test "D2: Target.parse_or_host resolves omitted targets to host and honors or rejects BLOOD_NATIVE_TARGET" {
+test "D2: Target.parse_or_host resolves omitted targets to host and honors or rejects BDC_NATIVE_TARGET" {
     provide { std.os.Libc } {
-        let old_pub = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_NATIVE_TARGET") } ?? ""
+        let old_pub = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_NATIVE_TARGET") } ?? ""
         defer {
-            host_setenv("BLOOD_NATIVE_TARGET", old_pub)
+            host_setenv("BDC_NATIVE_TARGET", old_pub)
         }
-        host_setenv("BLOOD_NATIVE_TARGET", "")
+        host_setenv("BDC_NATIVE_TARGET", "")
         let phys = physical_host_target()
         assert try_host_target()? == phys
         assert host_target() == phys
@@ -921,14 +921,14 @@ test "D2: Target.parse_or_host resolves omitted targets to host and honors or re
         assert Target.parse_or_host("   \n\t ")? == phys
         assert host_target_triple() == phys.triple()
 
-        // Explicit short-name and triple overrides on BLOOD_NATIVE_TARGET resolve
+        // Explicit short-name and triple overrides on BDC_NATIVE_TARGET resolve
         // omitted plan targets to the exact canonical Target.
-        host_setenv("BLOOD_NATIVE_TARGET", "windows-arm64")
+        host_setenv("BDC_NATIVE_TARGET", "windows-arm64")
         assert try_host_target()? == WINDOWS_ARM64
         assert Target.parse_or_host("")? == WINDOWS_ARM64
         assert host_target_triple() == "aarch64-pc-windows-msvc"
 
-        host_setenv("BLOOD_NATIVE_TARGET", "wasm32-wasi")
+        host_setenv("BDC_NATIVE_TARGET", "wasm32-wasi")
         assert try_host_target()? == WASM32_WASI
         assert Target.parse_or_host("  ")? == WASM32_WASI
         assert host_target_triple() == "wasm32-wasip1"
@@ -936,7 +936,7 @@ test "D2: Target.parse_or_host resolves omitted targets to host and honors or re
         assert Target.parse_or_host("linux-x64")? == LINUX_X64
 
         // Malformed host override fails try_host_target and Target.parse_or_host("").
-        host_setenv("BLOOD_NATIVE_TARGET", "not-windows-lookalike")
+        host_setenv("BDC_NATIVE_TARGET", "not-windows-lookalike")
         assert (try try_host_target()).ok() is Option.None
         assert (try Target.parse_or_host("")).ok() is Option.None
     }
@@ -982,12 +982,12 @@ test "D2: Target.parse and Target.parse_or_host reject malformed substring looka
 
 test "D2: complete argv and response-file matrix across ELF, Mach-O, COFF, freestanding Wasm and WASI for Dev, Test, Release and all library kinds" {
     provide { std.os.Libc } {
-        let old_pub_relr = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_NO_RELR") } ?? ""
+        let old_pub_relr = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_NO_RELR") } ?? ""
         defer {
-            host_setenv("BLOOD_NO_RELR", old_pub_relr)
+            host_setenv("BDC_NO_RELR", old_pub_relr)
         }
-        // Pin BLOOD_NO_RELR=1 so the ELF Release argv expectation is host-OS/glibc-independent.
-        host_setenv("BLOOD_NO_RELR", "1")
+        // Pin BDC_NO_RELR=1 so the ELF Release argv expectation is host-OS/glibc-independent.
+        host_setenv("BDC_NO_RELR", "1")
 
         let inputs = LinkInputs {
             native_objs: ["/n/shim.o", "/n/space dir/c.o"],
@@ -1005,7 +1005,7 @@ test "D2: complete argv and response-file matrix across ELF, Mach-O, COFF, frees
         let dylib_p = LinkPlan { objects: ["/o/rt.o", "/o/patch.o"], out_path: "dist/patch.so", kind: LinkKind.Dylib, target: LINUX_X64 }
         assert link_rsp_text(dylib_p, inputs.clone()) == "/o/rt.o\n/o/patch.o\n"
         let win_dylib_p = LinkPlan { objects: ["a.o"], out_path: "dist/plug.dll", kind: LinkKind.Dylib, target: WINDOWS_X64 }
-        assert link_rsp_text_with_res(win_dylib_p, inputs.clone(), Option.Some("dist/.stage/blood-embed.res")) == "a.o\ndist/.stage/blood-embed.res\n"
+        assert link_rsp_text_with_res(win_dylib_p, inputs.clone(), Option.Some("dist/.stage/bdc-embed.res")) == "a.o\ndist/.stage/bdc-embed.res\n"
 
         // 2. ELF (`LINUX_X64` and `LINUX_X64_MUSL`) exact complete argv across Dev/Test/Release and kinds.
         let lld23 = LinkLld.Versioned { ver: 23 }
@@ -1362,30 +1362,30 @@ test "drive test_runner: link_lto_target_args drops literal native cpu across EL
 
 test "lto_mode_for_override and pgo_mode_or_env beat env vars and cdylib defaults while None preserves them" {
     provide { std.os.Libc } {
-        let names: [str; 4] = ["BLOOD_LTO", "BLOOD_NO_LTO", "BLOOD_PGO_GENERATE", "BLOOD_PGO_USE"]
+        let names: [str; 4] = ["BDC_LTO", "BDC_NO_LTO", "BDC_PGO_GENERATE", "BDC_PGO_USE"]
         let saved: Vec<str> = [provide { std.sys.SystemEnv } { std.sys.Env.var(n) } ?? "" for n in names]
         defer {
             for i in 0u64..4u64 { host_setenv(names[i], saved[i].clone()) }
         }
-        host_setenv("BLOOD_LTO", "full")
-        host_setenv("BLOOD_NO_LTO", "0")
+        host_setenv("BDC_LTO", "full")
+        host_setenv("BDC_NO_LTO", "0")
         assert lto_mode_for_override(.None, EmitPurpose.Release, LinkKind.Executable, LINUX_X64) is LtoMode.Full
         assert lto_mode_for_override(.Some(LtoMode.Off), EmitPurpose.Release, LinkKind.Executable, LINUX_X64) is LtoMode.Off
         assert lto_mode_for_override(.Some(LtoMode.Thin), EmitPurpose.Release, LinkKind.Executable, LINUX_X64) is LtoMode.Thin
 
-        // Explicit --lto beats BLOOD_NO_LTO=1 and --lto off beats Release --cdylib ThinLTO default.
-        host_setenv("BLOOD_LTO", "")
-        host_setenv("BLOOD_NO_LTO", "1")
+        // Explicit --lto beats BDC_NO_LTO=1 and --lto off beats Release --cdylib ThinLTO default.
+        host_setenv("BDC_LTO", "")
+        host_setenv("BDC_NO_LTO", "1")
         assert lto_mode_for_override(.None, EmitPurpose.Release, LinkKind.CDylib, LINUX_X64) is LtoMode.Off
         assert lto_mode_for_override(.Some(LtoMode.Thin), EmitPurpose.Release, LinkKind.Executable, LINUX_X64) is LtoMode.Thin
         assert lto_mode_for_override(.Some(LtoMode.Full), EmitPurpose.Release, LinkKind.Executable, LINUX_X64) is LtoMode.Full
-        host_setenv("BLOOD_NO_LTO", "")
+        host_setenv("BDC_NO_LTO", "")
         assert lto_mode_for_override(.None, EmitPurpose.Release, LinkKind.CDylib, LINUX_X64) is LtoMode.Thin
         assert lto_mode_for_override(.Some(LtoMode.Off), EmitPurpose.Release, LinkKind.CDylib, LINUX_X64) is LtoMode.Off
 
-        // Explicit --pgo beats BLOOD_PGO_USE and BLOOD_PGO_GENERATE.
-        host_setenv("BLOOD_PGO_USE", "/env/use.profdata")
-        host_setenv("BLOOD_PGO_GENERATE", "/env/gen")
+        // Explicit --pgo beats BDC_PGO_USE and BDC_PGO_GENERATE.
+        host_setenv("BDC_PGO_USE", "/env/use.profdata")
+        host_setenv("BDC_PGO_GENERATE", "/env/gen")
         assert pgo_mode_or_env(.None) == PgoMode.Use { profdata: "/env/use.profdata" }
         assert pgo_mode_or_env(.Some(PgoMode.Off)) is PgoMode.Off
         assert pgo_mode_or_env(.Some(PgoMode.Generate { dir: "/cli/gen" })) == PgoMode.Generate { dir: "/cli/gen" }

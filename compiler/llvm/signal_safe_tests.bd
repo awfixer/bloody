@@ -1,5 +1,5 @@
 /// `@c_fn("sym", signal_safe: true)` through a whole unit: every trap its body raises is the bare
-/// `@llvm.trap()`, never the runtime's `@__blood_trap_*`, and its entry is a bare `hidden` call.
+/// `@llvm.trap()`, never the runtime's `@__bloody_trap_*`, and its entry is a bare `hidden` call.
 namespace compiler;
 
 /// `fn on_sig(a: u64) -> u64 { assert a != 0; a + 1 }` exported as `demo_on_sig`: a checked add
@@ -41,16 +41,16 @@ priv fn sigsafe_wire(safe: bool) -> BirWire {
 test "a signal_safe @c_fn lowers its checked add and its assert to @llvm.trap(), and its entry to a hidden bare call" {
     let safe_ir = emit_fn_unit(fixture_unit_input(sigsafe_wire(true), 0, StepCount.Off, false)?)?
     assert safe_ir.contains("call void @llvm.trap()") && safe_ir.contains(DECL_TRAP)
-    assert !safe_ir.contains("call void @__blood_trap_") && !safe_ir.contains("@__blood_blame(")
+    assert !safe_ir.contains("call void @__bloody_trap_") && !safe_ir.contains("@__bloody_blame(")
     assert safe_ir.contains("define hidden ccc i64 @demo_on_sig(")
     // The unit's shared prelude declares the runtime; no body the unit defines may reach it.
     let defs: Vec<str> = safe_ir.split("\ndefine ")
     assert defs.len() == 3u64
     for i in 1..defs.len() {
-        for mark in ["_setjmp", "threadlocal.address", "@__blood_", "%xframe", "dllexport", "wasm-export-name", "@.site_"] { assert !defs[i].contains(mark) }
+        for mark in ["_setjmp", "threadlocal.address", "@__bloody_", "%xframe", "dllexport", "wasm-export-name", "@.site_"] { assert !defs[i].contains(mark) }
     }
     let plain_ir = emit_fn_unit(fixture_unit_input(sigsafe_wire(false), 0, StepCount.Off, false)?)?
-    assert plain_ir.contains("call void @__blood_trap_integer_overflow(") && plain_ir.contains("call void @__blood_trap_assertion_failed(")
+    assert plain_ir.contains("call void @__bloody_trap_integer_overflow(") && plain_ir.contains("call void @__bloody_trap_assertion_failed(")
     assert !plain_ir.contains("define hidden ccc i64 @demo_on_sig(")
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
@@ -107,13 +107,13 @@ test "a signal_safe @c_fn taking a C record on wasm32 demands no host allocator 
             u.rt_mode = mode
             u.simd_isa = SimdIsa.WasmSimd128
             let ir = emit_fn_unit(u)?
-            // A public export's record parameter keeps `@blood_alloc`/`@blood_free` for the host; the
+            // A public export's record parameter keeps `@bloody_alloc`/`@bloody_free` for the host; the
             // signal-safe callback is no host entry, so neither is declared nor kept in `@llvm.used`.
             if safe {
-                assert !ir.contains("@blood_alloc") && !ir.contains("@blood_free") && !ir.contains("@__blood_last_trap_ptr")
+                assert !ir.contains("@bloody_alloc") && !ir.contains("@bloody_free") && !ir.contains("@__bloody_last_trap_ptr")
             } else {
                 assert std.text.count(ir, "@llvm.used = appending global [") == 1
-                assert ir.contains("ptr @blood_alloc, ptr @blood_free") && ir.contains("section \"llvm.metadata\"")
+                assert ir.contains("ptr @bloody_alloc, ptr @bloody_free") && ir.contains("section \"llvm.metadata\"")
             }
         }
     }
@@ -144,8 +144,8 @@ priv fn sigsafe_rows_text(rows: Vec<EmitRow>) -> str {
 test "a @target(os = windows) internal signal_safe hook emits hidden ccc on Windows and is omitted on POSIX/Wasm" {
     let win_mask: u8 = 4u8
     let hooks: Vec<(str, u64)> = [
-        ("blood_restore_abnormal_exit", 0x5163u64),
-        ("blood_restore_abnormal_exit_async", 0x5164u64),
+        ("bloody_restore_abnormal_exit", 0x5163u64),
+        ("bloody_restore_abnormal_exit_async", 0x5164u64),
     ]
     for win_triple in ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"] {
         for mode in [RtMode.Program, RtMode.Library] {
@@ -161,7 +161,7 @@ test "a @target(os = windows) internal signal_safe hook emits hidden ccc on Wind
                 for ri in 0..em.rows.len() {
                     let t = em.rows[ri].text
                     if t.contains("define ") {
-                        for bad in ["dllexport", "_setjmp", "@__blood_trap_", "threadlocal.address"] {
+                        for bad in ["dllexport", "_setjmp", "@__bloody_trap_", "threadlocal.address"] {
                             assert !t.contains(bad)
                         }
                     }

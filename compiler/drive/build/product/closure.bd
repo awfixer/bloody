@@ -1,5 +1,5 @@
 /// Build-product runtime-const scans, effective keys, closure extraction, and second-chance checks.
-namespace blood.drive;
+namespace bloody.drive;
 
 priv const ARTIFACT_EFFECTIVE_DOMAIN: str = "b2.drive.artifact-effective.v3"
 priv const ARTIFACT_EFFECTIVE_CV: [u32; 8] = std.hash.derive_key_cv_short(ARTIFACT_EFFECTIVE_DOMAIN)
@@ -17,7 +17,7 @@ priv fn build_product_stream_flush(mut buf: Vec<u8>, mut hasher: std.hash.Blake3
 }
 
 fn build_product_sc_miss(why: str) -> BuildSecondChance needs { std.os.Libc } {
-    if blood.drive_core.env_text("BLOOD_QUERY_PROFILE") == "1" {
+    if bloody.drive_core.env_text("BDC_QUERY_PROFILE") == "1" {
         provide { std.sys.SystemStdio } { std.sys.Stdio.eprintln("artifact second_chance_miss=$why") }
     }
     .Miss
@@ -32,31 +32,31 @@ priv enum ClosedUnitScan {
 /// Collect non-graph runtime constant lineage IDs from one unit's aligned `(refs, urefs)` tables,
 /// returning `false` when the tables disagree in length.
 priv fn build_product_collect_unit_rt_consts(
-    refs: [Option<blood.Hash>],
-    urefs: [blood.UnitRef],
-    graph_nodes: Set<blood.query.CloseNode>,
-    mut rt_consts: Set<blood_core.DefId>,
+    refs: [Option<bloody.Hash>],
+    urefs: [bloody.UnitRef],
+    graph_nodes: Set<bloody.query.CloseNode>,
+    mut rt_consts: Set<bloody_core.DefId>,
 ) -> bool {
     if refs.len() != urefs.len() { return false }
     for i in 0..refs.len() {
         let .Some(h) = refs[i] else { continue }
         if urefs[i] is .QuoteDef { .. } { continue }
-        if blood.ingest.slot_handle_lineage(h) is .Some(lin) && !graph_nodes.contains(.Member { def: lin }) {
-            let _ = rt_consts.insert(blood.query.as_id(lin))
+        if bloody.ingest.slot_handle_lineage(h) is .Some(lin) && !graph_nodes.contains(.Member { def: lin }) {
+            let _ = rt_consts.insert(bloody.query.as_id(lin))
         }
     }
     true
 }
 
 priv fn build_product_collect_instance_rt_consts(
-    mut cs: blood.query.QuerySession,
-    key: blood.query.DevKey,
-    graph_nodes: Set<blood.query.CloseNode>,
-    mut rt_consts: Set<blood_core.DefId>,
+    mut cs: bloody.query.QuerySession,
+    key: bloody.query.DevKey,
+    graph_nodes: Set<bloody.query.CloseNode>,
+    mut rt_consts: Set<bloody_core.DefId>,
 ) -> bool needs { std.sys.Fs } {
     let unit_raw_opt = (try cs.output(key.instance(), .CheckedUnit)).ok() ?? return false
     let unit_raw = unit_raw_opt ?? return false
-    let body = (try blood_core.unpacked<blood.query.InstanceBody>(unit_raw.view_of())).ok() ?? return false
+    let body = (try bloody_core.unpacked<bloody.query.InstanceBody>(unit_raw.view_of())).ok() ?? return false
     build_product_collect_unit_rt_consts(body.refs.view_of(), body.unit.refs.view_of(), graph_nodes, mut rt_consts)
 }
 
@@ -66,12 +66,12 @@ priv fn build_product_collect_instance_rt_consts(
 /// whose shape neither `LinkUnit` IDs, `ResultOf` (`result_hash`), nor `CallbackResult` digests
 /// carry), so a split or absent entry returns `.Missing` for per-unit `.CheckedUnit` fallback.
 priv fn build_product_scan_closed_unit(
-    unit_by_id: Map<blood.link.UnitId, u64>,
-    units: [blood.query.FinalUnit],
-    id: blood.link.UnitId,
-    memo: blood.Hash,
-    graph_nodes: Set<blood.query.CloseNode>,
-    mut rt_consts: Set<blood_core.DefId>,
+    unit_by_id: Map<bloody.link.UnitId, u64>,
+    units: [bloody.query.FinalUnit],
+    id: bloody.link.UnitId,
+    memo: bloody.Hash,
+    graph_nodes: Set<bloody.query.CloseNode>,
+    mut rt_consts: Set<bloody_core.DefId>,
 ) -> ClosedUnitScan {
     let .Some(uidx) = unit_by_id.get_cloned(id) else { return .Missing }
     if uidx >= units.len() { return .Missing }
@@ -88,17 +88,17 @@ priv fn build_product_scan_closed_unit(
 /// for the same `root.product`, avoiding `QuerySession.output(.CheckedUnit)` memo re-validation,
 /// blob reads, and `InstanceBody` decoding for every unsplit runtime unit on receipt preparation.
 priv fn build_product_rt_consts_from_closed(
-    mut cs: blood.query.QuerySession,
-    link: blood.query.LinkInputs,
-    prog: blood.query.ClosedBundle,
-) -> Option<Vec<blood_core.DefId>> needs { std.sys.Fs } {
+    mut cs: bloody.query.QuerySession,
+    link: bloody.query.LinkInputs,
+    prog: bloody.query.ClosedBundle,
+) -> Option<Vec<bloody_core.DefId>> needs { std.sys.Fs } {
     if link.units.len() == 0 { return .Some([]) }
-    let graph_nodes = Set.with_capacity<blood.query.CloseNode>(link.graph.len())
+    let graph_nodes = Set.with_capacity<bloody.query.CloseNode>(link.graph.len())
     for node in link.graph { let _ = graph_nodes.insert(node.node) }
-    let rt_consts = Set.new<blood_core.DefId>()
+    let rt_consts = Set.new<bloody_core.DefId>()
     let units = prog.units.view_of()
     for row in link.units {
-        if graph_nodes.contains(blood.query.close_node(row.key)) { continue }
+        if graph_nodes.contains(bloody.query.close_node(row.key)) { continue }
         match build_product_scan_closed_unit(prog.unit_by_id, units, row.id, row.memo, graph_nodes, mut rt_consts) {
             .Matched => ()
             .Malformed => return .None
@@ -125,10 +125,10 @@ priv fn build_product_rt_consts_from_closed(
 /// row in `link.units` was already attempted against `sites` (with distinct `UnitId` per distinct
 /// `DefName`, so an absent entry means `None`); pass `false` when `sources` is empty or partial
 /// (e.g. `build_product_second_chance` or after a lazy `sites` restore) to fall back to `sites`.
-fn build_product_effective(mut cs: blood.query.QuerySession, base: blood_core.ContentDigest, inv: CliInvocation, request: blood.query.QueryRequest, root: V2Root, shape: V2BuildShape, source_request: blood.emit.SourceRequest, sites: ImportSites, sources: Map<blood.link.UnitId, compiler.UnitSource>, sources_complete: bool, program: blood.drive_core.PkgProgram, link: blood.query.LinkInputs, link_digest: blood_core.ContentDigest, move cached_rt: Option<Vec<blood_core.DefId>>) -> Option<(blood_core.ContentDigest, Vec<str>, Vec<blood_core.DefId>)> needs { std.sys.Fs } {
+fn build_product_effective(mut cs: bloody.query.QuerySession, base: bloody_core.ContentDigest, inv: CliInvocation, request: bloody.query.QueryRequest, root: V2Root, shape: V2BuildShape, source_request: bloody.emit.SourceRequest, sites: ImportSites, sources: Map<bloody.link.UnitId, compiler.UnitSource>, sources_complete: bool, program: bloody.drive_core.PkgProgram, link: bloody.query.LinkInputs, link_digest: bloody_core.ContentDigest, move cached_rt: Option<Vec<bloody_core.DefId>>) -> Option<(bloody_core.ContentDigest, Vec<str>, Vec<bloody_core.DefId>)> needs { std.sys.Fs } {
     if link.request.roots is .Tests { return .None }
     if !(root.product.phase is .Link) || root.path == "" { return .None }
-    let close_raw = request.parameters.get_cloned(blood.query.close_target_key()) ?? return .None
+    let close_raw = request.parameters.get_cloned(bloody.query.close_target_key()) ?? return .None
     let eff_hasher = std.hash.Blake3.derive_key_from_cv(ARTIFACT_EFFECTIVE_CV)
     let raw: Vec<u8> = Vec.with_capacity_u8(ARTIFACT_STREAM_FLUSH + 256u64)
     bind.Pack.pack(base, mut raw.items)
@@ -152,7 +152,7 @@ fn build_product_effective(mut cs: blood.query.QuerySession, base: blood_core.Co
         let form = cs.form(id) ?? return .None
         let _ = pkgs.insert(name.pkg.clone())
         bind.Pack.pack(name, mut raw.items)
-        bind.Pack.pack(blood_core.content_hash(form), mut raw.items)
+        bind.Pack.pack(bloody_core.content_hash(form), mut raw.items)
         build_product_stream_flush(mut raw, mut eff_hasher)
     }
     for id in shape.consts {
@@ -160,22 +160,22 @@ fn build_product_effective(mut cs: blood.query.QuerySession, base: blood_core.Co
         let form = cs.form(id) ?? return .None
         let _ = pkgs.insert(name.pkg.clone())
         bind.Pack.pack(name, mut raw.items)
-        bind.Pack.pack(blood_core.content_hash(form), mut raw.items)
+        bind.Pack.pack(bloody_core.content_hash(form), mut raw.items)
         build_product_stream_flush(mut raw, mut eff_hasher)
     }
     let collect_rt = cached_rt is .None
-    let graph_nodes = if collect_rt { Set.with_capacity<blood.query.CloseNode>(link.graph.len()) } else { Set.new<blood.query.CloseNode>() }
+    let graph_nodes = if collect_rt { Set.with_capacity<bloody.query.CloseNode>(link.graph.len()) } else { Set.new<bloody.query.CloseNode>() }
     if collect_rt {
         for node in link.graph { let _ = graph_nodes.insert(node.node) }
     }
-    let rt_consts = Set.new<blood_core.DefId>()
+    let rt_consts = Set.new<bloody_core.DefId>()
     // Only monomorphized rows share a generic `DefName` across many instances; skip allocating and
     // cloning a `DefName` cache entry for unspecialized rows (each hashes once from borrowed view).
-    let src_cache = Map.new<blood_core.DefName, blood_core.ContentDigest>()
+    let src_cache = Map.new<bloody_core.DefName, bloody_core.ContentDigest>()
     let src_buf: Vec<u8> = Vec.with_capacity_u8(512u64)
     let src_hasher = std.hash.Blake3.derive_key_from_cv(ARTIFACT_SRC_SOME_CV)
-    let none_digest = blood_core.digest(ARTIFACT_SRC_NONE_DOMAIN, b"")
-    let std_source_request = blood.emit.sealed_std_source_request(source_request, qv2_target_triple(inv.cmd))
+    let none_digest = bloody_core.digest(ARTIFACT_SRC_NONE_DOMAIN, b"")
+    let std_source_request = bloody.emit.sealed_std_source_request(source_request, qv2_target_triple(inv.cmd))
     bind.Pack.pack(link.units.len(), mut raw.items)
     for row in link.units {
         if !pkgs.contains(row.name.pkg) { let _ = pkgs.insert(row.name.pkg.clone()) }
@@ -187,7 +187,7 @@ fn build_product_effective(mut cs: blood.query.QuerySession, base: blood_core.Co
         // so their constants' `b2.query.baked.v1` digests are absent from `link_digest`, and
         // `DevRow.stamp` omits aggregate constant payloads. Collect and fold their `BakedValue`
         // projection digests via `cs.output_digest` below, failing closed if any is unavailable.
-        if collect_rt && !graph_nodes.contains(blood.query.close_node(row.key)) {
+        if collect_rt && !graph_nodes.contains(bloody.query.close_node(row.key)) {
             if !build_product_collect_instance_rt_consts(mut cs, row.key, graph_nodes, mut rt_consts) { return .None }
         }
     }
@@ -201,35 +201,35 @@ fn build_product_effective(mut cs: blood.query.QuerySession, base: blood_core.Co
     }
     bind.Pack.pack(sorted_rt_consts.len(), mut raw.items)
     for id in sorted_rt_consts {
-        let baked_opt = (try cs.output_digest(blood.query.member_product(id, .Bake), .BakedValue)).ok() ?? return .None
+        let baked_opt = (try cs.output_digest(bloody.query.member_product(id, .Bake), .BakedValue)).ok() ?? return .None
         let baked_digest = baked_opt ?? return .None
         bind.Pack.pack(id, mut raw.items)
         bind.Pack.pack(baked_digest, mut raw.items)
         build_product_stream_flush(mut raw, mut eff_hasher)
     }
-    let sorted_pkgs = blood.sorted<str>(pkgs.items_view())
+    let sorted_pkgs = bloody.sorted<str>(pkgs.items_view())
     bind.Pack.pack(sorted_pkgs.len(), mut raw.items)
     for pkg in sorted_pkgs {
         bind.Pack.pack(pkg, mut raw.items)
-        bind.Pack.pack(request.parameters.get_cloned(blood.query.pkg_meta_key(pkg)), mut raw.items)
+        bind.Pack.pack(request.parameters.get_cloned(bloody.query.pkg_meta_key(pkg)), mut raw.items)
         build_product_stream_flush(mut raw, mut eff_hasher)
     }
     let triple = qv2_target_triple(inv.cmd)
-    let is_wasm = (try blood.drive_core.Target.parse_or_host(triple)).ok() is .Some(pt) && pt.is_wasm()
+    let is_wasm = (try bloody.drive_core.Target.parse_or_host(triple)).ok() is .Some(pt) && pt.is_wasm()
     let reached: Vec<str> = if is_wasm {
         let reached_pkgs = qv2_reached_packages(link, program.pkgs, program.names)
-        blood.sorted<str>(reached_pkgs.items_view())
+        bloody.sorted<str>(reached_pkgs.items_view())
     } else { [] }
     bind.Pack.pack(is_wasm, mut raw.items)
     bind.Pack.pack(reached, mut raw.items)
     if raw.len() > 0u64 { eff_hasher.update(raw.view_of()) }
-    .Some((blood.query.as_digest(blood.hash_from_bytes(eff_hasher.finish())), reached, sorted_rt_consts))
+    .Some((bloody.query.as_digest(bloody.hash_from_bytes(eff_hasher.finish())), reached, sorted_rt_consts))
 }
 
 /// `query_unit_source_with_std` for `name`, asked once per definition: a link lists one row per
 /// monomorphized instance and every instance of a definition shares its source, so `memo`
 /// remembers each answer, an absent source included. The caller fixes `request`/`std_request` per memo.
-priv fn unit_source_memo_with_std(mut memo: Map<blood_core.DefName, Option<compiler.UnitSource>>, sites: ImportSites, name: blood_core.DefName, request: blood.emit.SourceRequest, std_request: blood.emit.SourceRequest) -> Option<compiler.UnitSource> {
+priv fn unit_source_memo_with_std(mut memo: Map<bloody_core.DefName, Option<compiler.UnitSource>>, sites: ImportSites, name: bloody_core.DefName, request: bloody.emit.SourceRequest, std_request: bloody.emit.SourceRequest) -> Option<compiler.UnitSource> {
     if memo.get_cloned(name) is .Some(held) { return held }
     let found = query_unit_source_with_std(sites, name, request, std_request)
     memo.insert(name.clone(), found.clone())
@@ -237,7 +237,7 @@ priv fn unit_source_memo_with_std(mut memo: Map<blood_core.DefName, Option<compi
 }
 
 /// `query_unit_source` for `name`, asked once per definition.
-priv fn unit_source_memo(mut memo: Map<blood_core.DefName, Option<compiler.UnitSource>>, sites: ImportSites, name: blood_core.DefName, request: blood.emit.SourceRequest) -> Option<compiler.UnitSource> {
+priv fn unit_source_memo(mut memo: Map<bloody_core.DefName, Option<compiler.UnitSource>>, sites: ImportSites, name: bloody_core.DefName, request: bloody.emit.SourceRequest) -> Option<compiler.UnitSource> {
     unit_source_memo_with_std(mut memo, sites, name, request, request)
 }
 
@@ -245,20 +245,20 @@ priv fn build_product_digest_src(
     src: compiler.UnitSource,
     mut src_buf: Vec<u8>,
     mut src_hasher: std.hash.Blake3,
-) -> blood_core.ContentDigest {
+) -> bloody_core.ContentDigest {
     src_buf.clear()
     src_hasher.reset()
     bind.Pack.pack(src, mut src_buf.items)
     src_hasher.update(src_buf.view_of())
-    blood.query.as_digest(blood.hash_from_bytes(src_hasher.finish()))
+    bloody.query.as_digest(bloody.hash_from_bytes(src_hasher.finish()))
 }
 
 priv fn build_product_digest_src_opt(
     opt: Option<compiler.UnitSource>,
     mut src_buf: Vec<u8>,
     mut src_hasher: std.hash.Blake3,
-    none_digest: blood_core.ContentDigest,
-) -> blood_core.ContentDigest {
+    none_digest: bloody_core.ContentDigest,
+) -> bloody_core.ContentDigest {
     match opt {
         .Some(src) => build_product_digest_src(src, mut src_buf, mut src_hasher)
         .None => none_digest
@@ -272,23 +272,23 @@ priv fn build_product_digest_unit_map_hit<K: std.Eq + std.Hash>(
     key: K,
     mut src_buf: Vec<u8>,
     mut src_hasher: std.hash.Blake3,
-) -> Option<blood_core.ContentDigest> {
+) -> Option<bloody_core.ContentDigest> {
     let .Some(idx) = map.index_of_opt(key) else { return .None }
     .Some(build_product_digest_src(map.values_view()[idx], mut src_buf, mut src_hasher))
 }
 
 priv fn build_product_src_digest_lookup(
-    sources: Map<blood.link.UnitId, compiler.UnitSource>,
+    sources: Map<bloody.link.UnitId, compiler.UnitSource>,
     sources_complete: bool,
     sites: ImportSites,
-    id: blood.link.UnitId,
-    name: blood_core.DefName,
-    request: blood.emit.SourceRequest,
-    std_request: blood.emit.SourceRequest,
+    id: bloody.link.UnitId,
+    name: bloody_core.DefName,
+    request: bloody.emit.SourceRequest,
+    std_request: bloody.emit.SourceRequest,
     mut src_buf: Vec<u8>,
     mut src_hasher: std.hash.Blake3,
-    none_digest: blood_core.ContentDigest,
-) -> blood_core.ContentDigest {
+    none_digest: bloody_core.ContentDigest,
+) -> bloody_core.ContentDigest {
     if sources.len() != 0u64 {
         if build_product_digest_unit_map_hit(sources, id, mut src_buf, mut src_hasher) is .Some(d) {
             return d
@@ -304,19 +304,19 @@ priv fn build_product_src_digest_lookup(
 }
 
 priv fn build_product_src_digest_for_row(
-    sources: Map<blood.link.UnitId, compiler.UnitSource>,
+    sources: Map<bloody.link.UnitId, compiler.UnitSource>,
     sources_complete: bool,
     sites: ImportSites,
-    id: blood.link.UnitId,
-    name: blood_core.DefName,
-    specialization: Option<blood_core.ContentDigest>,
-    request: blood.emit.SourceRequest,
-    std_request: blood.emit.SourceRequest,
-    mut src_cache: Map<blood_core.DefName, blood_core.ContentDigest>,
+    id: bloody.link.UnitId,
+    name: bloody_core.DefName,
+    specialization: Option<bloody_core.ContentDigest>,
+    request: bloody.emit.SourceRequest,
+    std_request: bloody.emit.SourceRequest,
+    mut src_cache: Map<bloody_core.DefName, bloody_core.ContentDigest>,
     mut src_buf: Vec<u8>,
     mut src_hasher: std.hash.Blake3,
-    none_digest: blood_core.ContentDigest,
-) -> blood_core.ContentDigest {
+    none_digest: bloody_core.ContentDigest,
+) -> bloody_core.ContentDigest {
     if specialization is .Some {
         if src_cache.get_cloned(name) is .Some(held) { return held }
         let d = build_product_src_digest_lookup(sources, sources_complete, sites, id, name, request, std_request, mut src_buf, mut src_hasher, none_digest)
@@ -328,10 +328,10 @@ priv fn build_product_src_digest_for_row(
 
 /// The effective digest's coordinates for one linked definition's source (`unit_source_memo`),
 /// so a line shift misses and an absent source hashes apart from every present one.
-priv fn build_product_src_digest(mut memo: Map<blood_core.DefName, Option<compiler.UnitSource>>, sites: ImportSites, name: blood_core.DefName, request: blood.emit.SourceRequest) -> blood_core.ContentDigest {
+priv fn build_product_src_digest(mut memo: Map<bloody_core.DefName, Option<compiler.UnitSource>>, sites: ImportSites, name: bloody_core.DefName, request: bloody.emit.SourceRequest) -> bloody_core.ContentDigest {
     let src_buf: Vec<u8> = Vec.with_capacity_u8(128u64)
     let src_hasher = std.hash.Blake3.derive_key_from_cv(ARTIFACT_SRC_SOME_CV)
-    let none_digest = blood_core.digest(ARTIFACT_SRC_NONE_DOMAIN, b"")
+    let none_digest = bloody_core.digest(ARTIFACT_SRC_NONE_DOMAIN, b"")
     let found = unit_source_memo(mut memo, sites, name, request)
     build_product_digest_src_opt(found, mut src_buf, mut src_hasher, none_digest)
 }
@@ -339,38 +339,38 @@ priv fn build_product_src_digest(mut memo: Map<blood_core.DefName, Option<compil
 /// Sorted closure definition and service IDs collected once and shared between lazy path checking
 /// in `qv2_artifacts` and `build_product_closure`.
 priv struct BuildClosureIds {
-    defs: Vec<blood_core.DefId>
-    services: Vec<blood_core.DefId>
+    defs: Vec<bloody_core.DefId>
+    services: Vec<bloody_core.DefId>
 }
 
 /// Pre-collected closure IDs and their resolved `DefName`s (parallel to `ids.defs`, or `.None`
 /// when any definition lacked a binding at the evaluated fence).
 priv struct BuildClosurePre {
     ids: BuildClosureIds
-    bindings: Option<Vec<blood_core.DefName>>
+    bindings: Option<Vec<bloody_core.DefName>>
 }
 
-priv fn build_product_closure_ids(link: blood.query.LinkInputs, prog: blood.query.ClosedBundle, shape: V2BuildShape) -> BuildClosureIds {
-    let seen = Set.with_capacity<blood_core.DefId>(link.units.len() + prog.sigs.lineages.len())
-    let svc_seen = Set.new<blood_core.DefId>()
+priv fn build_product_closure_ids(link: bloody.query.LinkInputs, prog: bloody.query.ClosedBundle, shape: V2BuildShape) -> BuildClosureIds {
+    let seen = Set.with_capacity<bloody_core.DefId>(link.units.len() + prog.sigs.lineages.len())
+    let svc_seen = Set.new<bloody_core.DefId>()
     for row in link.units { let _ = seen.insert(row.key.id) }
     for i in 0..prog.sigs.lineages.len() {
-        if prog.sigs.lineages[i] is blood.DefSubject.Definition { hi, lo } {
-            let id = blood_core.DefId { hi, lo }
+        if prog.sigs.lineages[i] is bloody.DefSubject.Definition { hi, lo } {
+            let id = bloody_core.DefId { hi, lo }
             let _ = seen.insert(id)
-            if i < prog.sigs.sig_count() && { let sig = prog.sigs.sig_view(i); sig.node is blood.SigNode.Service { .. } } {
+            if i < prog.sigs.sig_count() && { let sig = prog.sigs.sig_view(i); sig.node is bloody.SigNode.Service { .. } } {
                 let _ = svc_seen.insert(id)
             }
         }
     }
     for cu in prog.units {
         for key in cu.unit.nominals {
-            if blood.query.inst_lineage(key.def) is .Some(lin) {
-                let _ = seen.insert(blood.query.as_id(lin))
+            if bloody.query.inst_lineage(key.def) is .Some(lin) {
+                let _ = seen.insert(bloody.query.as_id(lin))
             }
             for dep in key.defs {
-                if blood.query.inst_lineage(dep) is .Some(lin) {
-                    let _ = seen.insert(blood.query.as_id(lin))
+                if bloody.query.inst_lineage(dep) is .Some(lin) {
+                    let _ = seen.insert(bloody.query.as_id(lin))
                 }
             }
         }
@@ -390,14 +390,14 @@ priv fn build_product_closure_ids(link: blood.query.LinkInputs, prog: blood.quer
 /// binding; specialized rows such as inherited derived defaults carry the declaring trait's
 /// source-owning `DefName`), and falling back to `cs.binding(id)` otherwise. Returns `.None` if
 /// any `DefId` lacks a binding.
-priv fn build_product_resolve_bindings(mut cs: blood.query.QuerySession, defs: [blood_core.DefId], link: blood.query.LinkInputs) -> Option<Vec<blood_core.DefName>> needs { std.sys.Fs } {
-    let by_id = Map.with_capacity<blood_core.DefId, u64>(link.units.len())
+priv fn build_product_resolve_bindings(mut cs: bloody.query.QuerySession, defs: [bloody_core.DefId], link: bloody.query.LinkInputs) -> Option<Vec<bloody_core.DefName>> needs { std.sys.Fs } {
+    let by_id = Map.with_capacity<bloody_core.DefId, u64>(link.units.len())
     for i in 0..link.units.len() {
         if link.units[i].key.specialization is .None {
             let _ = by_id.ensure(link.units[i].key.id, i)
         }
     }
-    let out = Vec.with_capacity<blood_core.DefName>(defs.len())
+    let out = Vec.with_capacity<bloody_core.DefName>(defs.len())
     for id in defs {
         if by_id.get_cloned(id) is .Some(idx) {
             out.push(link.units[idx].name.clone())
@@ -411,8 +411,8 @@ priv fn build_product_resolve_bindings(mut cs: blood.query.QuerySession, defs: [
 
 priv fn build_product_closure_push_idx(
     path: str,
-    files: [blood.drive_core.ManifestFile],
-    digests: [blood_core.ContentDigest],
+    files: [bloody.drive_core.ManifestFile],
+    digests: [bloody_core.ContentDigest],
     file_idx: Map<str, u64>,
     mut file_seen: Vec<u8>,
     mut files_list: Vec<BuildClosureFile>,
@@ -448,14 +448,14 @@ priv fn build_product_closure_pack_cap(defs_len: u64, services_len: u64, files_l
 /// non-mounted `DefName -> path` entries from the reused `checkout.pack` so
 /// `build_product_closure` does not need `presentations-v2` pages unpacked
 /// solely for `site.path`.
-fn build_product_closure(mut cs: blood.query.QuerySession, link: blood.query.LinkInputs, prog: blood.query.ClosedBundle, shape: V2BuildShape, sites: ImportSites, program: blood.drive_core.PkgProgram, digests: Vec<blood_core.ContentDigest>, lib: QueryStd, extra_paths: Map<blood_core.DefName, str>, move pre: Option<BuildClosurePre>) -> Option<Vec<u8>> needs { std.sys.Fs } {
+fn build_product_closure(mut cs: bloody.query.QuerySession, link: bloody.query.LinkInputs, prog: bloody.query.ClosedBundle, shape: V2BuildShape, sites: ImportSites, program: bloody.drive_core.PkgProgram, digests: Vec<bloody_core.ContentDigest>, lib: QueryStd, extra_paths: Map<bloody_core.DefName, str>, move pre: Option<BuildClosurePre>) -> Option<Vec<u8>> needs { std.sys.Fs } {
     let files_ok = program.files.len() == digests.len()
-    let (ids, pre_bindings): (BuildClosureIds, Option<Option<Vec<blood_core.DefName>>>) = match move pre {
+    let (ids, pre_bindings): (BuildClosureIds, Option<Option<Vec<bloody_core.DefName>>>) = match move pre {
         .Some(saved) => (move saved.ids, .Some(move saved.bindings))
         .None => (build_product_closure_ids(link, prog, shape), .None)
     }
     let BuildClosureIds { defs, services } = move ids
-    let apple_objc = blood.emit.emit_sigs_bind_objc(prog.sigs)
+    let apple_objc = bloody.emit.emit_sigs_bind_objc(prog.sigs)
     let files = program.files.view_of()
     let digest_view = digests.view_of()
     let file_count = if files_ok { files.len() } else { 0u64 }
@@ -499,7 +499,7 @@ fn build_product_closure(mut cs: blood.query.QuerySession, link: blood.query.Lin
             }
         }
     }
-    let max_packed = blood.store_v2.MAX_FRAME / 2u64
+    let max_packed = bloody.store_v2.MAX_FRAME / 2u64
     let est = build_product_closure_pack_cap(defs.len(), services.len(), if files_ok { files_list.len() } else { 0u64 }, max_packed)
     let packed: Vec<u8> = Vec.with_capacity_u8(est)
     bind.Pack.pack(BuildClosure { defs, files: if files_ok { .Some(files_list) } else { .None }, services, apple_objc }, mut packed.items)
@@ -509,14 +509,14 @@ fn build_product_closure(mut cs: blood.query.QuerySession, link: blood.query.Lin
 
 /// Check that the published K2 endpoint diff from `base_id` to `want_owner` touches
 /// none of `closure_defs` (and no asset/root/group input).
-fn build_product_delta_disjoint(store_dir: str, want_owner: blood_core.PublishFence, base_id: blood_core.SnapshotId, closure_defs: Vec<blood_core.DefId>) -> Result<(), str> needs { std.sys.Fs } {
+fn build_product_delta_disjoint(store_dir: str, want_owner: bloody_core.PublishFence, base_id: bloody_core.SnapshotId, closure_defs: Vec<bloody_core.DefId>) -> Result<(), str> needs { std.sys.Fs } {
     if want_owner.head == base_id { return .Ok(()) }
-    let opened = (try blood.query.QuerySession.open(store_dir)).ok() ?? return .Err("store open")
+    let opened = (try bloody.query.QuerySession.open(store_dir)).ok() ?? return .Err("store open")
     if opened.owner() != want_owner { return .Err("store moved") }
-    let view = (try blood.query.pin_delta(mut opened, .Some(base_id))).ok() ?? return .Err("delta")
-    let blood_core.Delta.Changes { base, touched, events } = view.delta else { return .Err("reconcile") }
+    let view = (try bloody.query.pin_delta(mut opened, .Some(base_id))).ok() ?? return .Err("delta")
+    let bloody_core.Delta.Changes { base, touched, events } = view.delta else { return .Err("reconcile") }
     if base != base_id || view.fence != want_owner { return .Err("delta base") }
-    let dirty = Set.with_capacity<blood_core.DefId>(touched.len())
+    let dirty = Set.with_capacity<bloody_core.DefId>(touched.len())
     for k in touched {
         match k.subject {
             .Member(id) => { let _ = dirty.insert(id) }
@@ -545,20 +545,20 @@ fn build_product_delta_disjoint(store_dir: str, want_owner: blood_core.PublishFe
 /// `closure.apple_objc` (`emit_sigs_bind_objc`), failing closed if any service contract is
 /// absent. Direct-`provide` unit calls outside `prog.sigs` are guarded by `closure.defs` via
 /// `build_product_delta_disjoint` (and `closure.files` on borrowed evaluations).
-fn build_product_objc_holds(mut cs: blood.query.QuerySession, closure: BuildClosure) -> Result<(), str> needs { std.sys.Fs } {
+fn build_product_objc_holds(mut cs: bloody.query.QuerySession, closure: BuildClosure) -> Result<(), str> needs { std.sys.Fs } {
     let live_objc = false
     for id in closure.services {
         let row_opt = (try cs.contract_row(id)).ok() ?? return .Err("service")
         let .Some(row) = row_opt else { return .Err("service") }
-        if blood.emit.emit_sig_binds_objc(row.sig) { live_objc = true; break }
+        if bloody.emit.emit_sig_binds_objc(row.sig) { live_objc = true; break }
     }
     if live_objc != closure.apple_objc { return .Err("apple_objc") }
     .Ok(())
 }
 
 priv fn build_product_closure_files_match(
-    files: [blood.drive_core.ManifestFile],
-    digests: [blood_core.ContentDigest],
+    files: [bloody.drive_core.ManifestFile],
+    digests: [bloody_core.ContentDigest],
     saved_files: [BuildClosureFile],
 ) -> bool {
     if files.len() != digests.len() { return false }
@@ -574,10 +574,10 @@ priv fn build_product_closure_files_match(
 /// Verify that a snapshot advance from `held.evaluated` to `cs.result.evaluated`
 /// could not change any input read by `cs.closed`, nominal labels, export symbols,
 /// header emission, or the `apple_objc` unwind flag.
-fn build_product_snapshot_holds(mut cs: blood.query.QuerySession, held: BuildReceipt, held_base: blood.query.CacheStamp, store_dir: str, program: blood.drive_core.PkgProgram, digests: Vec<blood_core.ContentDigest>) -> Result<(), str> needs { std.sys.Fs } {
+fn build_product_snapshot_holds(mut cs: bloody.query.QuerySession, held: BuildReceipt, held_base: bloody.query.CacheStamp, store_dir: str, program: bloody.drive_core.PkgProgram, digests: Vec<bloody_core.ContentDigest>) -> Result<(), str> needs { std.sys.Fs } {
     if cs.result.evaluated == held.evaluated { return .Ok(()) }
     let .Some(raw) = held.closure else { return .Err("no closure") }
-    let closure = (try blood_core.unpacked_within<BuildClosure>(raw.view_of(), blood.store_v2.MAX_FRAME)).ok() ?? return .Err("closure decode")
+    let closure = (try bloody_core.unpacked_within<BuildClosure>(raw.view_of(), bloody.store_v2.MAX_FRAME)).ok() ?? return .Err("closure decode")
     if cs.result.owner == cs.result.evaluated.fence {
         if held.owner != held_base.fence { return .Err("base moved") }
         build_product_delta_disjoint(store_dir, cs.result.owner, held_base.snapshot.id(), closure.defs)?
@@ -600,7 +600,7 @@ fn build_product_snapshot_holds(mut cs: blood.query.QuerySession, held: BuildRec
 /// finished output without calling `cs.closed`, LLVM emit, linking or `--json`
 /// `replay_evidence` whenever the effective inputs, snapshot closure, output
 /// artifact and native proofs all match. Never runs or writes under `--frozen`.
-fn build_product_second_chance(mut product: BuildProduct, mut cs: blood.query.QuerySession, mut disk: blood.drive_core.Disk, inv: CliInvocation, root_dir: str, lib: QueryStd, identity: blood.emit.BinaryIdentity, request: blood.query.QueryRequest, store_dir: str, selected: Vec<V2Root>, shape: V2BuildShape, source_request: blood.emit.SourceRequest, sites: ImportSites, program: blood.drive_core.PkgProgram, digests: Vec<blood_core.ContentDigest>, records: u64) -> BuildSecondChance needs { std.os.Libc, std.sys.Fs } {
+fn build_product_second_chance(mut product: BuildProduct, mut cs: bloody.query.QuerySession, mut disk: bloody.drive_core.Disk, inv: CliInvocation, root_dir: str, lib: QueryStd, identity: bloody.emit.BinaryIdentity, request: bloody.query.QueryRequest, store_dir: str, selected: Vec<V2Root>, shape: V2BuildShape, source_request: bloody.emit.SourceRequest, sites: ImportSites, program: bloody.drive_core.PkgProgram, digests: Vec<bloody_core.ContentDigest>, records: u64) -> BuildSecondChance needs { std.os.Libc, std.sys.Fs } {
     if inv.frozen || selected.len() != 1 { return .Miss }
     let slot = product.slot ?? return .Miss
     let _ = product.key ?? return .Miss
@@ -613,7 +613,7 @@ fn build_product_second_chance(mut product: BuildProduct, mut cs: blood.query.Qu
     if root.path == "" || !(root.product.phase is .Link) { return .Miss }
     let dir = "${inv.db}/k2-objects"
     let raw = build_product_file(dir, slot).read() ?? return build_product_sc_miss("none")
-    let held = blood.store_v2.open_envelope<BuildReceipt>(BUILD_PRODUCT_TAG, raw.view_of()) ?? return build_product_sc_miss("envelope")
+    let held = bloody.store_v2.open_envelope<BuildReceipt>(BUILD_PRODUCT_TAG, raw.view_of()) ?? return build_product_sc_miss("envelope")
     let pin = held.evaluated
     if pin.fence.scope != held.owner.scope || pin.snapshot.id() != pin.fence.head { return build_product_sc_miss("pin") }
     if held.installed.name != root.name || held.installed.path != root.path { return build_product_sc_miss("root") }
@@ -637,11 +637,11 @@ fn build_product_second_chance(mut product: BuildProduct, mut cs: blood.query.Qu
     let link = (try cs.selected_link(root.product)).ok() ?? return build_product_sc_miss("link")
     let link_digest_opt = (try cs.output_digest(root.product, .LinkInputs)).ok() ?? return build_product_sc_miss("link bytes")
     let link_digest = link_digest_opt ?? return build_product_sc_miss("link bytes")
-    let cached_rt: Option<Vec<blood_core.DefId>> = match held.rt_consts {
+    let cached_rt: Option<Vec<bloody_core.DefId>> = match held.rt_consts {
         .Some(rc) => if rc.base == base && rc.link == link_digest { .Some(rc.defs.clone()) } else { .None }
         .None => .None
     }
-    let empty_sources = Map.new<blood.link.UnitId, compiler.UnitSource>()
+    let empty_sources = Map.new<bloody.link.UnitId, compiler.UnitSource>()
     let (eff, reached, rt_defs) = build_product_effective(mut cs, base, inv, request, root, shape, source_request, sites, empty_sources, false, program, link, link_digest, move cached_rt) ?? return build_product_sc_miss("effective inputs")
     product.effective = .Some(eff)
     product.rt_consts = .Some(BuildRtConsts { base, link: link_digest, defs: rt_defs })
@@ -650,7 +650,7 @@ fn build_product_second_chance(mut product: BuildProduct, mut cs: blood.query.Qu
     let root_key = checkout_dir_key(disk, root_dir) ?? root_dir
     product.root = root_key.clone()
     let saved = held.installed.clone()
-    let emit_stage: Option<blood.Hash> = if request.mode is .Cold { .None } else { .Some(blood.drive_core.StageId.digest(identity.stages.emit)) }
+    let emit_stage: Option<bloody.Hash> = if request.mode is .Cold { .None } else { .Some(bloody.drive_core.StageId.digest(identity.stages.emit)) }
     let symbols_cache = build_symbols_cache(inv, emit_stage)
     let verified = match build_product_verify_installed(mut product, mut disk, inv, root_key, dir, saved.clone(), symbols_cache) {
         .Ok(v) => v
@@ -665,20 +665,20 @@ fn build_product_second_chance(mut product: BuildProduct, mut cs: blood.query.Qu
     product.closure = held.closure.clone()
     product.base_pin = if cs.result.owner == cs.result.evaluated.fence { .Some(cs.result.evaluated) } else { .Some(held_base) }
     product.warnings = held.warnings.clone()
-    if blood.drive_core.env_text("BLOOD_QUERY_PROFILE") == "1" {
+    if bloody.drive_core.env_text("BDC_QUERY_PROFILE") == "1" {
         provide { std.sys.SystemStdio } { std.sys.Stdio.eprintln("artifact hit=1 via=second-chance-${verified.how} native_probes=${verified.probes}") }
     }
     build_product_replay_pgo(saved.pgo_report)
     if inv.format is .Json {
         let .Some(prev) = held.evidence else { return .HitNeedJson }
-        if !prev.obs.accepted || prev.obs.exit_code != 0 || prev.defs != 0 || prev.packages.len() != 0 || blood.query.workspace_roots(request.scope) { return .HitNeedJson }
-        if disk.is_system() { blood.drive_core.link_sweep_stale_for_output(out) }
-        let roots_bytes = blood_core.packed((cs.result.owner, cs.result.evaluated.fence.head, blood.query.seal_coverage(request)))
-        let obs = blood.query.ReplayObservation {
+        if !prev.obs.accepted || prev.obs.exit_code != 0 || prev.defs != 0 || prev.packages.len() != 0 || bloody.query.workspace_roots(request.scope) { return .HitNeedJson }
+        if disk.is_system() { bloody.drive_core.link_sweep_stale_for_output(out) }
+        let roots_bytes = bloody_core.packed((cs.result.owner, cs.result.evaluated.fence.head, bloody.query.seal_coverage(request)))
+        let obs = bloody.query.ReplayObservation {
             exit_code: 0u8
             accepted: true
             head: cs.result.owner.head
-            roots: blood_core.digest("b2.query.roots.v1", roots_bytes)
+            roots: bloody_core.digest("b2.query.roots.v1", roots_bytes)
             diagnostics: prev.obs.diagnostics
             projections: prev.obs.projections
         }
@@ -694,7 +694,7 @@ fn build_product_second_chance(mut product: BuildProduct, mut cs: blood.query.Qu
         let report = qv2_report(e, cs.result.owner.generation.value, cs.result.evaluated.fence.head.root, false, records, [], stats)
         return .Hit(qv2_report_json(move report, 0, []))
     }
-    if disk.is_system() { blood.drive_core.link_sweep_stale_for_output(out) }
+    if disk.is_system() { bloody.drive_core.link_sweep_stale_for_output(out) }
     build_product_save(dir, product, cs, .None)
-    .Hit(blood.diag.Rendered { text: "ok: built ${saved.name} -> $out\n", code: 0u8 })
+    .Hit(bloody.diag.Rendered { text: "ok: built ${saved.name} -> $out\n", code: 0u8 })
 }

@@ -1,4 +1,4 @@
-namespace blood.query;
+namespace bloody.query;
 
 /// The library certificate has no owner, fence or project verdict. A branch
 /// can adopt the contents, never the identity, of its private certifier.
@@ -7,12 +7,12 @@ pub struct StdSource {
     // Optional directory holding `genesis.k2` when proofs live in a user cache
     // separate from the sysroot bundle; authenticated by `backing_genesis_delta`.
     pub genesis_dir: str = ""
-    priv key: blood_core.ContentDigest
+    priv key: bloody_core.ContentDigest
     // An untrusted prefetch hint, never a list of roots or changed inputs.
     used: Set<u64> = Set.new()
 }
 
-pub fn referenced_std(edits: Vec<blood_core.EditOp>) -> Set<u64> {
+pub fn referenced_std(edits: Vec<bloody_core.EditOp>) -> Set<u64> {
     let used = Set.new<u64>()
     for edit in edits {
         let .CreateDef { body, .. } = edit else { continue }
@@ -24,13 +24,13 @@ pub fn referenced_std(edits: Vec<blood_core.EditOp>) -> Set<u64> {
 }
 
 @derive(bind.Pack, Copy)
-struct StdProgram { lo: u64, digest: blood_core.ContentDigest, size: u64 }
+struct StdProgram { lo: u64, digest: bloody_core.ContentDigest, size: u64 }
 
 @derive(Eq, bind.Pack, Copy)
 pub struct StdPrefix {
     members: u32
     intern_len: u32
-    intern_digest: blood_core.ContentDigest
+    intern_digest: bloody_core.ContentDigest
     intern_size: u64
     memo_size: u64
     memo_root: Span
@@ -38,13 +38,13 @@ pub struct StdPrefix {
 
 @derive(bind.Pack)
 struct StdProof {
-    key: blood_core.ContentDigest
-    tree: blood_core.SnapshotId
+    key: bloody_core.ContentDigest
+    tree: bloody_core.SnapshotId
     prefix: StdPrefix
     library: u32
     root: Span
     programs: Vec<StdProgram>
-    summaries: blood_core.ContentDigest
+    summaries: bloody_core.ContentDigest
     summary_size: u64
     hints: Vec<u8>
 }
@@ -70,7 +70,7 @@ priv fn std_question(request: QueryRequest) -> Option<QueryRequest> {
     }
     let key = close_target_key()
     let target_raw = request.parameters.get_cloned(key) ?? return .None
-    let target = blood_core.unpacked<CloseTarget>(target_raw) ?? return .None
+    let target = bloody_core.unpacked<CloseTarget>(target_raw) ?? return .None
     // Bundled proofs are certified at `dev_image: false, exports: [], ffi_packages: [], native_callbacks: [], state: .None`.
     // Normalize only those fields so `triple`, `runtime`, and `options` remain bound.
     // Restrict normalized hits to `.Roots(_)` because `QuerySession.output` skips
@@ -82,7 +82,7 @@ priv fn std_question(request: QueryRequest) -> Option<QueryRequest> {
         target.ffi_packages = []
         target.native_callbacks = []
         target.state = .None
-        target_raw = blood_core.packed(target)
+        target_raw = bloody_core.packed(target)
     }
     q.parameters.insert(key, target_raw)
     for pkg in request.durable {
@@ -94,18 +94,18 @@ priv fn std_question(request: QueryRequest) -> Option<QueryRequest> {
 
 /// Both cache formats are inputs. Neither a phase wire change nor a new
 /// query seal interpretation can inherit a certificate from an older tool.
-priv fn std_key(request: QueryRequest) -> Option<blood_core.ContentDigest> {
+priv fn std_key(request: QueryRequest) -> Option<bloody_core.ContentDigest> {
     let q = std_question(request) ?? return .None
     let raw: Vec<u8> = []
-    bind.Pack.pack((request.domains.check.space.toolchain, request.upstream, blood_core.CACHE_FORMAT), mut raw.items)
+    bind.Pack.pack((request.domains.check.space.toolchain, request.upstream, bloody_core.CACHE_FORMAT), mut raw.items)
     bind.Pack.pack(SEAL_DOMAIN, mut raw.items)
     bind.Pack.pack((request.domains, request.ban, seal_coverage(q)), mut raw.items)
-    .Some(blood_core.digest("b2.query.std-key.v1", raw.view_of()))
+    .Some(bloody_core.digest("b2.query.std-key.v1", raw.view_of()))
 }
 
 pub fn StdSource.for_request(request: QueryRequest, root: str) -> Option<StdSource> {
     let key = std_key(request) ?? return .None
-    let id = std.text.to_hex(blood_core.packed(key))
+    let id = std.text.to_hex(bloody_core.packed(key))
     .Some(StdSource { dir: "$root/proofs/$id", key })
 }
 
@@ -154,7 +154,7 @@ priv fn std_stat(path: str, size: u64) -> std.sys.Stat needs { std.sys.Fs } fail
 
 /// Requires `path` to be a real directory (not a symlink or file).
 /// The caller-owned pin directory is assumed trusted; `std.sys.Fs` has no
-/// descriptor-relative `*at` ops, matching `blood.store_v2`'s path-based pin pattern.
+/// descriptor-relative `*at` ops, matching `bloody.store_v2`'s path-based pin pattern.
 priv fn std_require_dir(path: str) needs { std.sys.Fs } fails { CacheFault } {
     let trimmed = std.path.trim_dir_in(std.path.host_flavor(), path)
     let st = std.sys.Fs.lstat(trimmed) ?? fail CacheFault.Storage
@@ -169,7 +169,7 @@ priv fn std_sync_regular_stable(path: str, expected: std.sys.Stat) needs { std.s
         let same = false
         {
             errdefer std.sys.close_quiet(move fd)
-            if blood.store_v2.same_stat_stamp(std.sys.Fs.stat_fd(fd)?, expected) {
+            if bloody.store_v2.same_stat_stamp(std.sys.Fs.stat_fd(fd)?, expected) {
                 std.sys.Fs.sync(fd, std.os.SyncMode.Stable)?
                 same = true
             }
@@ -193,8 +193,8 @@ fn StdPrefix.check(p: StdPrefix, dir: str) needs { std.sys.Fs } fails { CacheFau
 }
 
 priv fn StdSource.read_proof(s: StdSource) -> StdProof needs { std.sys.Fs } fails { CacheFault } {
-    let (_, raw) = blood.store_v2.read_bounded("${s.dir}/std.proof", 4 * 1024 * 1024) ?? fail CacheFault.Missing
-    let proof = blood.store_v2.open_envelope<StdProof>(STD_PROOF_DOMAIN, raw) ?? fail CacheFault.Damaged
+    let (_, raw) = bloody.store_v2.read_bounded("${s.dir}/std.proof", 4 * 1024 * 1024) ?? fail CacheFault.Missing
+    let proof = bloody.store_v2.open_envelope<StdProof>(STD_PROOF_DOMAIN, raw) ?? fail CacheFault.Damaged
     let p = proof.prefix
     if s.key != proof.key || !p.valid() || proof.library.to_u64() != 2 * p.members.to_u64() + 1 || proof.library > p.intern_len { fail CacheFault.Stale }
     if proof.root != p.memo_root { fail CacheFault.Damaged }
@@ -231,7 +231,7 @@ priv fn certifiable(mut cache: Cache, wave: Wave) -> bool needs { std.sys.Fs } {
             .Environment => if !wave.parameters.contains(key) { return false }
             .Parameter => {
                 let .Some(raw) = wave.parameters.get_view(key) else { return false }
-                if key.argument != .Some(blood_core.digest(INSTANCE_DOMAIN, raw.view_of())) { return false }
+                if key.argument != .Some(bloody_core.digest(INSTANCE_DOMAIN, raw.view_of())) { return false }
             }
             _ => return false
         }
@@ -276,7 +276,7 @@ priv fn std_work_aliases_dir(work: str, dir: str) -> bool needs { std.sys.Fs } {
 /// Certify against exactly the same genesis tree, but with no project
 /// bindings or parameters. Only a clean, completely published wave can
 /// supply pages. Its HEAD stays in the disposable working directory.
-pub fn StdSource.certify(s: StdSource, move owner: blood.store_v2.Session, request: QueryRequest, work: str, workers: u64) needs { std.sys.Fs, std.sys.Process } fails { QueryFault } {
+pub fn StdSource.certify(s: StdSource, move owner: bloody.store_v2.Session, request: QueryRequest, work: str, workers: u64) needs { std.sys.Fs, std.sys.Process } fails { QueryFault } {
     if std_key(request) != .Some(s.key) || std_work_aliases_dir(work, s.dir) { fail QueryFault.Invalid }
     let q = std_question(request) ?? fail QueryFault.Invalid
     let (base, delta) = owner.genesis_delta(q.upstream ?? fail QueryFault.Invalid) ?? fail QueryFault.Invalid
@@ -287,11 +287,11 @@ pub fn StdSource.certify(s: StdSource, move owner: blood.store_v2.Session, reque
     let cache = engine_fresh(pin, q)
     defer cache.close()
     cache.certifying = true
-    let roots: Vec<blood_core.Product> = []
+    let roots: Vec<bloody_core.Product> = []
     let rows = owner.admit_catalog() ?? fail QueryFault.Unavailable
     let members = rows.len()
-    let extra: Vec<blood_core.Product> = []
-    let traits: Vec<blood_core.DefId> = []
+    let extra: Vec<bloody_core.Product> = []
+    let traits: Vec<bloody_core.DefId> = []
     for i in 0..members {
         let id = rows[i].id
         if id.hi != LIBRARY_WRITER || id.lo != i + 1 || !q.durable.contains(rows[i].name.pkg) { fail QueryFault.Invalid }
@@ -300,8 +300,8 @@ pub fn StdSource.certify(s: StdSource, move owner: blood.store_v2.Session, reque
         roots.push(member_product(id, .Access))
         // Trait derivers and constant initializers run programs. Ordinary
         // check roots alone need not demand every executable in the library.
-        let value = fetch_input(mut owner, pin.fence, blood.store_v2.member(id, .Form))?
-        let form = decode_answer<blood_core.DefContent>(value.bytes ?? fail QueryFault.Invalid) ?? fail QueryFault.Invalid
+        let value = fetch_input(mut owner, pin.fence, bloody.store_v2.member(id, .Form))?
+        let form = decode_answer<bloody_core.DefContent>(value.bytes ?? fail QueryFault.Invalid) ?? fail QueryFault.Invalid
         let member = decode_form(rows[i].name.clone(), form) ?? fail QueryFault.Invalid
         let def = expand_hydrate(member) ?? fail QueryFault.Invalid
         match def.kind {
@@ -327,18 +327,18 @@ pub fn StdSource.certify(s: StdSource, move owner: blood.store_v2.Session, reque
             for iss in wave.issues {
                 if iss.blocked && shown != 0 { continue }
                 let who = if iss.member.lo >= 1 && iss.member.lo <= members { display_name(rows[iss.member.lo - 1].name) } else { "${iss.member.hi}:${iss.member.lo}" }
-                let detail = match (try decode_answer<blood.drive_core.Fault>(iss.fault)).ok() {
+                let detail = match (try decode_answer<bloody.drive_core.Fault>(iss.fault)).ok() {
                     .Some(f) => {
-                        let st = blood.drive_core.stage_name(f.stage)
+                        let st = bloody.drive_core.stage_name(f.stage)
                         let why = match f.why {
                             .Rejected { diags } => if diags.len() != 0 {
-                                let code = blood.code_name(diags[0].code)
+                                let code = bloody.code_name(diags[0].code)
                                 let a0 = if diags[0].args.len() != 0 {
                                     match diags[0].args[0] { .Word { text } => ": $text", _ => "" }
                                 } else { "" }
                                 "rejected[$code]$a0"
                             } else { "rejected(0)" },
-                            .Unsupported { gap } => "unsupported[${blood.feature_name(gap.feature)}]",
+                            .Unsupported { gap } => "unsupported[${bloody.feature_name(gap.feature)}]",
                             .UnknownIntrinsic { op } => "intrinsic[$op]",
                             .MissingDef { .. } => "missing_def",
                             .NeedsCallee { .. } => "needs_callee",
@@ -386,7 +386,7 @@ pub fn StdSource.certify(s: StdSource, move owner: blood.store_v2.Session, reque
             if !staged.contains(name) { staged.push(move name) }
             std.sys.Fs.write_durable(path, raw, std.os.SyncMode.Stable) ?? fail QueryFault.Cache(.Storage)
             let st = std.sys.Fs.lstat(path) ?? fail QueryFault.Cache(.Storage)
-            programs.push(StdProgram { lo: id.lo, digest: blood_core.projection(out).digest, size: st.len })
+            programs.push(StdProgram { lo: id.lo, digest: bloody_core.projection(out).digest, size: st.len })
         }
     }
     let front = "$work/std.front"
@@ -413,9 +413,9 @@ pub fn StdSource.certify(s: StdSource, move owner: blood.store_v2.Session, reque
     }
     let proof = StdProof {
         key: s.key, tree: base.id(), prefix, library: seal.library, root: seal.image.root, hints, programs,
-        summaries: blood_core.digest(SUMMARY_DOMAIN, summaries), summary_size: stat.len
+        summaries: bloody_core.digest(SUMMARY_DOMAIN, summaries), summary_size: stat.len
     }
-    let body = blood.store_v2.envelope(STD_PROOF_DOMAIN, blood_core.packed(proof))
+    let body = bloody.store_v2.envelope(STD_PROOF_DOMAIN, bloody_core.packed(proof))
     try { std_require_dir(s.dir)? } catch { fault => fail QueryFault.Cache(fault) }
     // Rename, never write through a hard link held by an existing project.
     for name in staged.view_of() {
@@ -428,18 +428,18 @@ pub fn StdSource.certify(s: StdSource, move owner: blood.store_v2.Session, reque
 }
 
 priv fn seed_std_prepare(
-    mut ordinals: OrdinalInterner, mut owner: blood.store_v2.Session, fence: blood_core.PublishFence,
-    request: QueryRequest, source: StdSource, summary_digest: blood_core.ContentDigest,
-    programs: Vec<StdProgram>, delta: blood.store_v2.Changes
-) -> Option<Vec<blood_core.Product>> needs { std.sys.Fs } {
-    let roots: Vec<blood_core.Product> = []
-    let seen = Set.new<blood_core.Product>()
+    mut ordinals: OrdinalInterner, mut owner: bloody.store_v2.Session, fence: bloody_core.PublishFence,
+    request: QueryRequest, source: StdSource, summary_digest: bloody_core.ContentDigest,
+    programs: Vec<StdProgram>, delta: bloody.store_v2.Changes
+) -> Option<Vec<bloody_core.Product>> needs { std.sys.Fs } {
+    let roots: Vec<bloody_core.Product> = []
+    let seen = Set.new<bloody_core.Product>()
     for key in delta.touched {
         if key.subject is .Member(id) {
             if id.hi == LIBRARY_WRITER { return .None }
             if key.kind is .Binding {
                 let value = fetch_input(mut owner, fence, key) ?? return .None
-                let name = decode_answer<blood_core.DefName>(value.bytes ?? return .None) ?? return .None
+                let name = decode_answer<bloody_core.DefName>(value.bytes ?? return .None) ?? return .None
                 if request.durable.contains(name.pkg) { return .None }
             }
             if request.scope is .Default(_) { seed_key(mut roots, mut seen, key) }
@@ -449,13 +449,13 @@ priv fn seed_std_prepare(
     if request.scope is .Roots(wanted) { roots = wanted.clone() }
     for root in roots { let _ = ordinals.task(root) ?? return .None }
     if roots.len() != 0 {
-        let (_, summaries) = blood.store_v2.read_bounded("${source.dir}/std.front", blood.codec.DERIVED_FRAME_MAX) ?? return .None
-        if blood_core.digest(SUMMARY_DOMAIN, summaries) != summary_digest { return .None }
+        let (_, summaries) = bloody.store_v2.read_bounded("${source.dir}/std.front", bloody.codec.DERIVED_FRAME_MAX) ?? return .None
+        if bloody_core.digest(SUMMARY_DOMAIN, summaries) != summary_digest { return .None }
         for d in programs {
             if !source.used.contains(d.lo) { continue }
-            let (_, raw) = blood.store_v2.read_bounded("${source.dir}/behavior-${d.lo}", blood.codec.DERIVED_FRAME_MAX) ?? return .None
-            let out = blood_core.Output { facet: .Behavior, answer: .Ready(move raw) }
-            if blood_core.projection(out).digest != d.digest { return .None }
+            let (_, raw) = bloody.store_v2.read_bounded("${source.dir}/behavior-${d.lo}", bloody.codec.DERIVED_FRAME_MAX) ?? return .None
+            let out = bloody_core.Output { facet: .Behavior, answer: .Ready(move raw) }
+            if bloody_core.projection(out).digest != d.digest { return .None }
             let .Ready(bytes) = out.answer else { return .None }
             let slot = 8 + ((d.lo - 1) * FRONT_COLUMNS + 7) * 8
             if slot + 8 > summaries.len() { return .None }
@@ -476,9 +476,9 @@ priv fn std_genesis_fallback(source: StdSource, primary: Option<str>) -> Option<
 }
 
 priv fn std_try_backing_genesis(
-    mut owner: blood.store_v2.Session, upstream: blood_core.ContentDigest,
-    source: StdSource, want_tree: blood_core.SnapshotId,
-) -> Option<(blood_core.Snapshot, blood.store_v2.Changes)> needs { std.sys.Fs } {
+    mut owner: bloody.store_v2.Session, upstream: bloody_core.ContentDigest,
+    source: StdSource, want_tree: bloody_core.SnapshotId,
+) -> Option<(bloody_core.Snapshot, bloody.store_v2.Changes)> needs { std.sys.Fs } {
     let primary = std_source_root(source.dir)
     if primary is .Some(sr) {
         if owner.backing_genesis_delta(upstream, LIBRARY_WRITER, sr, want_tree) is .Some(gd) {
@@ -492,8 +492,8 @@ priv fn std_try_backing_genesis(
 }
 
 priv fn std_verify_backing_table(
-    mut owner: blood.store_v2.Session, upstream: blood_core.ContentDigest,
-    source: StdSource, want_tree: blood_core.SnapshotId,
+    mut owner: bloody.store_v2.Session, upstream: bloody_core.ContentDigest,
+    source: StdSource, want_tree: bloody_core.SnapshotId,
 ) needs { std.sys.Fs } {
     let primary = std_source_root(source.dir)
     if primary is .Some(sr) && owner.verify_backing_genesis_table(upstream, LIBRARY_WRITER, sr, want_tree) {
@@ -508,7 +508,7 @@ priv fn std_verify_backing_table(
 
 /// K2 derives the difference from the mounted roots. It is not a history
 /// edge, and the conductor still runs a Reconcile at the project's own pin.
-fn seed_std(mut cache: Cache, mut owner: blood.store_v2.Session, request: QueryRequest) -> Option<QueryRequest> needs { std.sys.Fs } {
+fn seed_std(mut cache: Cache, mut owner: bloody.store_v2.Session, request: QueryRequest) -> Option<QueryRequest> needs { std.sys.Fs } {
     if cache.parent is .Some(_) { return .None }
     owner.clear_backing_genesis_table()
     if request.staged_from is .Some(from) && cache.opened is .Some(seal) &&
@@ -519,7 +519,7 @@ fn seed_std(mut cache: Cache, mut owner: blood.store_v2.Session, request: QueryR
     let .Some(source) = request.proofs else { return .None }
     if cache.mode is .Cold || std_key(request) != .Some(source.key) { return .None }
     let target_raw = request.parameters.get_view(close_target_key()) ?? return .None
-    let target = blood_core.unpacked<CloseTarget>(target_raw.view_of()) ?? return .None
+    let target = bloody_core.unpacked<CloseTarget>(target_raw.view_of()) ?? return .None
     let options_changed = std_target_differs(target)
     let instance_changed = target.dev_image
     let start = std.rt.monotonic_ns()
@@ -595,7 +595,7 @@ fn seed_std(mut cache: Cache, mut owner: blood.store_v2.Session, request: QueryR
     })
 }
 
-priv fn memo_reads_input(mut cache: Cache, reads: [u32], key: blood_core.InputKey) -> bool needs { std.sys.Fs } fails { CacheFault } {
+priv fn memo_reads_input(mut cache: Cache, reads: [u32], key: bloody_core.InputKey) -> bool needs { std.sys.Fs } fails { CacheFault } {
     let foreign = cache.ordinals.find(.Observation { node: .Input(key), foreign: true })?
     let local = cache.ordinals.find(.Observation { node: .Input(key), foreign: false })?
     if foreign == 0 && local == 0 { return false }
@@ -613,12 +613,12 @@ priv fn memo_reads_changed_target(mut cache: Cache, memo: Memo) -> bool needs { 
     false
 }
 
-priv fn seed_phase_stale(cache: Cache, phase: blood_core.Phase) -> bool {
+priv fn seed_phase_stale(cache: Cache, phase: bloody_core.Phase) -> bool {
     (cache.instance_changed && phase is .Instance) ||
         (cache.options_changed && phase is .Unit | .CountedUnit | .Link | .Test)
 }
 
-priv fn replay_std(mut cache: Cache, mut wave: Wave, product: blood_core.Product) -> bool needs { std.sys.Fs } fails { QueryFault } {
+priv fn replay_std(mut cache: Cache, mut wave: Wave, product: bloody_core.Product) -> bool needs { std.sys.Fs } fails { QueryFault } {
     let .Some(p) = cache.seed else { return false }
     if cache.parent is .Some(_) || wave.computed.contains(product) { return false }
     // `std.proof` is certified at `dev_image: false, exports: [], ffi_packages: [], native_callbacks: [], state: .None`.
@@ -628,9 +628,9 @@ priv fn replay_std(mut cache: Cache, mut wave: Wave, product: blood_core.Product
     if id.hi != LIBRARY_WRITER || id.lo == 0 || id.lo > p.members.to_u64() { return false }
     if product.specialization is .Some(spec) {
         let .Some(raw) = wave.parameters.get_view(inst_key(product.subject, spec)) else { return false }
-        if blood_core.digest(INSTANCE_DOMAIN, raw.view_of()) != spec { return false }
+        if bloody_core.digest(INSTANCE_DOMAIN, raw.view_of()) != spec { return false }
     }
-    let probe = blood_core.Probe { product, domain: wave.domains.at(product.phase) }
+    let probe = bloody_core.Probe { product, domain: wave.domains.at(product.phase) }
     try {
         let .Some(memo) = read_memo(mut cache, probe)? else { return false }
         if memo.outputs.len() == 0 || memo_reads_changed_target(mut cache, memo)? { return false }
@@ -660,7 +660,7 @@ priv fn pin_pack_stage_temp(from: str, to: str, before: std.sys.Stat, size: u64)
                             fail CacheFault.Stale
                         }
                     }
-                    if !(after.kind is .File) || !blood.store_v2.same_stat_stamp(after, before) {
+                    if !(after.kind is .File) || !bloody.store_v2.same_stat_stamp(after, before) {
                         let _ = try std.sys.Fs.remove(tmp)
                         fail CacheFault.Stale
                     }
@@ -684,7 +684,7 @@ priv fn pin_pack_stage_temp(from: str, to: str, before: std.sys.Stat, size: u64)
         errdefer if !keep { let _ = try std.sys.Fs.remove(tmp) }
         if written != size { fail CacheFault.Storage }
         let .Some(after) = (try std.sys.Fs.lstat(from)).ok() else { fail CacheFault.Stale }
-        if !blood.store_v2.same_stat_stamp(after, before) { fail CacheFault.Stale }
+        if !bloody.store_v2.same_stat_stamp(after, before) { fail CacheFault.Stale }
         let copy = std.sys.Fs.lstat(tmp) ?? fail CacheFault.Storage
         if !(copy.kind is .File) || copy.len != size { fail CacheFault.Storage }
         std_sync_regular_stable(tmp, copy)?
@@ -706,7 +706,7 @@ priv fn pin_pack(from: str, to: str, size: u64, mut installed: bool) needs { std
     let has_id = before.file_id() is .Some(_)
     match (try std.sys.Fs.lstat(to)) {
         .Ok(existing) => {
-            if has_id && existing.file_id() is .Some(_) && existing.kind is .File && blood.store_v2.same_stat_stamp(existing, before) {
+            if has_id && existing.file_id() is .Some(_) && existing.kind is .File && bloody.store_v2.same_stat_stamp(existing, before) {
                 return
             }
         }
@@ -723,7 +723,7 @@ priv fn pin_pack(from: str, to: str, size: u64, mut installed: bool) needs { std
         // POSIX rename of two hard links to the same inode is a no-op, leaving tmp behind.
         match (try std.sys.Fs.lstat(tmp)) {
             .Ok(leftover) => {
-                if blood.store_v2.same_stat_stamp(leftover, before) {
+                if bloody.store_v2.same_stat_stamp(leftover, before) {
                     match (try std.sys.Fs.remove(tmp)) {
                         .Ok(_) => ()
                         .Err(std.sys.IoError { kind: .NotFound, .. }) => ()
@@ -739,7 +739,7 @@ priv fn pin_pack(from: str, to: str, size: u64, mut installed: bool) needs { std
 
 /// Pins the std proof packs under `$dir/std`. `$dir` is assumed caller-owned while
 /// pinning; `std.sys.Fs` has no descriptor-relative `*at` ops (`openat`/`linkat`/
-/// `renameat`/`unlinkat`), matching `blood.store_v2`'s path-based pin pattern.
+/// `renameat`/`unlinkat`), matching `bloody.store_v2`'s path-based pin pattern.
 fn StdPrefix.pin(p: StdPrefix, source: str, dir: str) -> StdPrefix needs { std.sys.Fs } fails { CacheFault } {
     let dst = "$dir/std"
     std.sys.Fs.make_dir_all(dst) ?? fail CacheFault.Storage
@@ -775,7 +775,7 @@ priv fn std_hints(ix: OrdinalInterner) -> Vec<u8> {
 }
 
 fn OrdinalInterner.std_find(mut ix: OrdinalInterner, subject: InternSubject) -> u32 needs { std.sys.Fs } fails { CacheFault } {
-    let dense: Option<blood_core.DefId> = match subject { .Member(id) => .Some(id), .Durable(id) => .Some(id), _ => .None }
+    let dense: Option<bloody_core.DefId> = match subject { .Member(id) => .Some(id), .Durable(id) => .Some(id), _ => .None }
     if dense is .Some(id) {
         if id.hi != LIBRARY_WRITER || id.lo == 0 || id.lo > ix.members.to_u64() { return 0 }
         if subject is .Member(_) { return id.lo.to_u32() }
@@ -800,7 +800,7 @@ fn OrdinalInterner.std_find(mut ix: OrdinalInterner, subject: InternSubject) -> 
 priv const SUMMARY_DOMAIN: str = "b2.query.std-front.v2"
 priv const FRONT_COLUMNS: u64 = 9
 
-priv fn front_column(phase: blood_core.Phase, facet: blood_core.Facet) -> Option<u64> {
+priv fn front_column(phase: bloody_core.Phase, facet: bloody_core.Facet) -> Option<u64> {
     match (phase, facet) {
         (.Contract, .Signature) => .Some(0)
         (.Contract, .Effects) => .Some(1)
@@ -853,7 +853,7 @@ priv fn clear_front_slot(mut table: Vec<u8>, base: u64, col: u64) {
 /// `front_column`). Called after `mark_target_readers` on a seeded wave whose `CloseTarget` differs
 /// from the certified proof, so every `std_summary` caller misses and recomputes instead of serving
 /// a memo whose transitive `.Instance` dependency is stale or about to be retired.
-priv fn mask_std_front(mut table: Vec<u8>, affected: Set<blood_core.Product>) {
+priv fn mask_std_front(mut table: Vec<u8>, affected: Set<bloody_core.Product>) {
     if table.len() < 8 { return }
     let count = std.bytes.load_u64_le(table, 0)
     if count > (table.len() - 8) / (FRONT_COLUMNS * 8) { return }
@@ -880,12 +880,12 @@ priv fn mask_std_front(mut table: Vec<u8>, affected: Set<blood_core.Product>) {
     }
 }
 
-priv fn std_summary(table: [u8], key: blood_core.OutputKey) -> Option<SettledRead> {
+priv fn std_summary(table: [u8], key: bloody_core.OutputKey) -> Option<SettledRead> {
     let .Some((pos, end)) = std_summary_span(table, key)? else {
         return .Some(SettledRead { seen: .Absent, answer: .None })
     }
-    let out = blood_core.Output { facet: key.facet, answer: .Ready(table[pos..end].to_vec()) }
-    let seen = blood_core.Presence.Present(blood_core.projection(out).digest)
+    let out = bloody_core.Output { facet: key.facet, answer: .Ready(table[pos..end].to_vec()) }
+    let seen = bloody_core.Presence.Present(bloody_core.projection(out).digest)
     .Some(SettledRead { seen, answer: .Some(move out.answer) })
 }
 

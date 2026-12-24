@@ -1,31 +1,31 @@
 /// Apple Silicon development image selection. Closing and proof diagnostics
 /// remain common to both backends. Only a complete plan reaches publication.
-namespace blood.emit;
+namespace bloody.emit;
 
-pub fn dev_arm64_candidate(purpose: blood.drive_core.EmitPurpose, target: str, opts: ConductBuildOptions) -> bool needs { std.os.Libc } {
-    // Line tables need the LLVM object path, even with BLOOD_DEV_BACKEND=arm64.
+pub fn dev_arm64_candidate(purpose: bloody.drive_core.EmitPurpose, target: str, opts: ConductBuildOptions) -> bool needs { std.os.Libc } {
+    // Line tables need the LLVM object path, even with BDC_DEV_BACKEND=arm64.
     !opts.symbols && dev_arm64_requested(purpose, target, !(opts.locate is .Off), dev_backend_for(opts))
         && opts.kind is .Executable && opts.state_abi is .None && opts.emit_header is .None
         && std.os.macos() && (provide { std.sys.SystemEnv } { std.os.host_arch() == .Some(.Aarch64) })
 }
 
-/// Keep the latest summary line in `BLOOD_DEV_STATS` while appending every `decline=` event
+/// Keep the latest summary line in `BDC_DEV_STATS` while appending every `decline=` event
 /// chronologically to `$path.declines`.
 priv fn dev_stats(line: str) needs { std.os.Libc } {
-    let path = blood.drive_core.env_text("BLOOD_DEV_STATS")
-    if blood.drive_core.dev_stats_path_ok(path) && blood.drive_core.dev_capture_process() {
+    let path = bloody.drive_core.env_text("BDC_DEV_STATS")
+    if bloody.drive_core.dev_stats_path_ok(path) && bloody.drive_core.dev_capture_process() {
         let clean = line.replace("\r", " ").replace("\n", " ")
-        if clean.contains("decline=") { let _ = blood.drive_core.dev_stats_append("$path.declines", clean) }
+        if clean.contains("decline=") { let _ = bloody.drive_core.dev_stats_append("$path.declines", clean) }
         std.os.replace_file(path, std.bytes.of_str("$clean\n"), .RenameOnly) ?? ()
     }
 }
 
 /// Keep cold timings and patch miss details independently observable.
 priv fn dev_patch_miss(reason: str) -> bool needs { std.os.Libc } {
-    let path = blood.drive_core.env_text("BLOOD_DEV_STATS")
-    if blood.drive_core.dev_stats_path_ok(path) && blood.drive_core.dev_capture_process() {
+    let path = bloody.drive_core.env_text("BDC_DEV_STATS")
+    if bloody.drive_core.dev_stats_path_ok(path) && bloody.drive_core.dev_capture_process() {
         let clean = reason.replace("\r", " ").replace("\n", " ")
-        let _ = blood.drive_core.dev_stats_append("$path.miss", clean)
+        let _ = bloody.drive_core.dev_stats_append("$path.miss", clean)
     }
     false
 }
@@ -50,16 +50,16 @@ priv fn dev_gaps(plan: DevUnits) -> str {
 /// hash pass (with in-call path deduplication), and cold misses pay a second pass
 /// after linking via `dev_native_pin_holds` before publishing. Packages without
 /// native inputs return early with no disk reads.
-pub fn dev_package(mut disk: blood.drive_core.Disk, opts: ConductBuildOptions, purpose: blood.drive_core.EmitPurpose) -> DevPackage needs { std.os.Libc } fails { EmitFault } {
+pub fn dev_package(mut disk: bloody.drive_core.Disk, opts: ConductBuildOptions, purpose: bloody.drive_core.EmitPurpose) -> DevPackage needs { std.os.Libc } fails { EmitFault } {
     if !dev_has_native(opts) || dev_backend_for(opts) is .X64 { return DevPackage {} }
     dev_native_inputs(mut disk, opts, purpose, dev_provider_cc(opts.cc_path, opts.target)?)?
 }
 
 priv fn dev_has_native(opts: ConductBuildOptions) -> bool {
-    opts.link.c_sources.len() != 0 || opts.link.inputs.native_objs.len() != 0 || blood.drive_core.link_plan_args(opts.link.inputs).len() != 0
+    opts.link.c_sources.len() != 0 || opts.link.inputs.native_objs.len() != 0 || bloody.drive_core.link_plan_args(opts.link.inputs).len() != 0
 }
 
-priv const DEV_NATIVE_LINK_DOMAIN: str = "blood.dev.native.link.v1"
+priv const DEV_NATIVE_LINK_DOMAIN: str = "bloody.dev.native.link.v1"
 
 /// Re-run the canonical `prove_native_inputs` proof for `pin` against the live
 /// system disk and confirm its digest still matches `pin.digest`. Fails closed
@@ -67,23 +67,23 @@ priv const DEV_NATIVE_LINK_DOMAIN: str = "blood.dev.native.link.v1"
 /// any fingerprinted object, library, framework, flag, or toolchain input moved.
 pub fn dev_native_pin_holds(pin: DevNativePin) -> bool needs { std.os.Libc } {
     if !pin.disk_is_system { return false }
-    let disk = blood.drive_core.system_disk()
+    let disk = bloody.drive_core.system_disk()
     match prove_native_inputs(pin.spec, .Dev, .Executable, pin.target, pin.objs_dir, pin.cc_path, pin.cc, mut disk) {
         .Some(proof) => proof.input_digest.eq(pin.digest)
         .None => false
     }
 }
 
-priv fn dev_native_inputs(mut disk: blood.drive_core.Disk, opts: ConductBuildOptions, purpose: blood.drive_core.EmitPurpose, cc: CcIdentity) -> DevPackage needs { std.os.Libc } fails { EmitFault } {
+priv fn dev_native_inputs(mut disk: bloody.drive_core.Disk, opts: ConductBuildOptions, purpose: bloody.drive_core.EmitPurpose, cc: CcIdentity) -> DevPackage needs { std.os.Libc } fails { EmitFault } {
     let pkg = DevPackage {}
     let (inputs, _) = try { link_inputs_native(opts.link, purpose, cc_identity_target(cc), opts.objs_dir, opts.cc_path, cc, mut disk)? } catch {
         NativeFault.Spawn { at, path } => fail EmitFault.CcSpawn { at, path }
         NativeFault.Cc { at, exit, stderr } => fail EmitFault.CcFailed { at, exit, stderr }
         NativeFault.Io { op, code, path } => fail EmitFault.Io { op, code, path }
         NotFound {} => fail EmitFault.BodyGap { item: "provider", reason: "missing package input" }
-        blood.drive_core.IoFailed { path, code } => fail EmitFault.StoreIo { path, code }
+        bloody.drive_core.IoFailed { path, code } => fail EmitFault.StoreIo { path, code }
     }
-    let plan_args = blood.drive_core.link_plan_args(inputs)
+    let plan_args = bloody.drive_core.link_plan_args(inputs)
     if inputs.native_objs.len() > 0 || plan_args.len() > 0 {
         let link_spec = NativeLinkSpec { inputs: inputs.clone() }
         let .Some(proof) = prove_native_inputs(link_spec, .Dev, .Executable, opts.target, opts.objs_dir, opts.cc_path, cc, mut disk) else {

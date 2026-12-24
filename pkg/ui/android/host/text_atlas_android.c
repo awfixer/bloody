@@ -62,12 +62,12 @@ typedef enum LookupStatus {
     LOOKUP_SKIP = 2,
 } LookupStatus;
 
-struct BloodAndroidTextAtlas {
+struct BloodyAndroidTextAtlas {
     uint32_t dim, height, stride;
-    BloodAndroidTextAtlas *color;
+    BloodyAndroidTextAtlas *color;
     float scale;
     uint32_t scale_bits;
-    BloodAndroidTextSource src;
+    BloodyAndroidTextSource src;
 
     uint8_t *pixels;
     float linear[256];
@@ -129,7 +129,7 @@ static uint64_t hash_run_key(uint8_t face, uint16_t size_milli, uint32_t scale_b
     return h == 0uLL ? 1uLL : h;
 }
 
-static bool shelf_alloc(BloodAndroidTextAtlas *a, uint32_t w, uint32_t h,
+static bool shelf_alloc(BloodyAndroidTextAtlas *a, uint32_t w, uint32_t h,
                         uint32_t *out_x, uint32_t *out_y) {
     uint32_t limit = a->dim - 1u; // Reserve 1 px zero-alpha outer border on all 4 sides.
     uint32_t max_item = a->dim - 2u;
@@ -160,11 +160,11 @@ static bool shelf_alloc(BloodAndroidTextAtlas *a, uint32_t w, uint32_t h,
     return true;
 }
 
-static BloodAndroidTextAtlas *create_atlas(uint32_t dim, float scale,
-                                           const BloodAndroidTextSource *src, bool color);
+static BloodyAndroidTextAtlas *create_atlas(uint32_t dim, float scale,
+                                           const BloodyAndroidTextSource *src, bool color);
 
 // Return either a matching entry or the insertion slot in this plane.
-static AtlasEntry *find_slot(BloodAndroidTextAtlas *a, uint64_t h, uint8_t face,
+static AtlasEntry *find_slot(BloodyAndroidTextAtlas *a, uint64_t h, uint8_t face,
                              uint16_t size_milli, const uint8_t *text, uint32_t byte_len,
                              uint32_t ink) {
     uint32_t idx = (uint32_t)h & BLOOD_ATLAS_HASH_MASK;
@@ -180,9 +180,9 @@ static AtlasEntry *find_slot(BloodAndroidTextAtlas *a, uint64_t h, uint8_t face,
     return NULL;
 }
 
-static LookupStatus atlas_get_or_insert(BloodAndroidTextAtlas *a, uint8_t face, uint16_t size_milli,
+static LookupStatus atlas_get_or_insert(BloodyAndroidTextAtlas *a, uint8_t face, uint16_t size_milli,
                                         const uint8_t *text, uint32_t byte_len, const uint8_t rgba[4],
-                                        const AtlasEntry **out_entry, BloodAndroidTextAtlas **plane) {
+                                        const AtlasEntry **out_entry, BloodyAndroidTextAtlas **plane) {
     uint64_t h = hash_run_key(face, size_milli, a->scale_bits, text, byte_len);
     uint32_t ink = 0xff000000u | ((uint32_t)rgba[0] << 16) | ((uint32_t)rgba[1] << 8) | rgba[2];
     AtlasEntry *empty = find_slot(a, h, face, size_milli, text, byte_len, 0);
@@ -200,7 +200,7 @@ static LookupStatus atlas_get_or_insert(BloodAndroidTextAtlas *a, uint8_t face, 
         }
     }
 
-    BloodAndroidTextBitmap bmp = {0};
+    BloodyAndroidTextBitmap bmp = {0};
     float size_pt = (float)size_milli / 16.0f;
     if (!a->src.rasterize(a->src.ctx, text, byte_len, size_pt, face, a->scale, UINT32_MAX, &bmp)) {
         return LOOKUP_SKIP;
@@ -290,7 +290,7 @@ static LookupStatus atlas_get_or_insert(BloodAndroidTextAtlas *a, uint8_t face, 
     return LOOKUP_OK;
 }
 
-static bool atlas_font_metrics(BloodAndroidTextAtlas *a, uint8_t face, uint16_t size_milli,
+static bool atlas_font_metrics(BloodyAndroidTextAtlas *a, uint8_t face, uint16_t size_milli,
                                float out[4]) {
     if (a->src.font_metrics == NULL) return false;
     uint32_t slot = (((uint32_t)face * 31u) ^ (uint32_t)size_milli) & (BLOOD_ATLAS_METRICS_CAP - 1u);
@@ -322,7 +322,7 @@ static bool atlas_font_metrics(BloodAndroidTextAtlas *a, uint8_t face, uint16_t 
     return ok;
 }
 
-static bool ensure_order_cap(BloodAndroidTextAtlas *a, uint32_t need) {
+static bool ensure_order_cap(BloodyAndroidTextAtlas *a, uint32_t need) {
     if (need <= a->order_cap) return true;
     uint32_t cap = a->order_cap == 0u ? 256u : a->order_cap;
     while (cap < need) {
@@ -367,8 +367,8 @@ static bool resolve_run_clip(const TextRun *tr, const ClipRect *clips, uint32_t 
         == (UI_RUN_BANDED | UI_RUN_CLIP_INDEX);
 
     ClipRect resolved;
-    resolved.rect = (blood_f32x4){ rx, ry, rw, rh };
-    resolved.radii = (blood_f32x4){ 0.0f, 0.0f, 0.0f, 0.0f };
+    resolved.rect = (bloody_f32x4){ rx, ry, rw, rh };
+    resolved.radii = (bloody_f32x4){ 0.0f, 0.0f, 0.0f, 0.0f };
     ClipRect parent = resolved;
     bool has_parent = false;
     float parent_y = 0.0f;
@@ -395,8 +395,8 @@ static bool resolve_run_clip(const TextRun *tr, const ClipRect *clips, uint32_t 
         memcpy(ic, &tr->clip, sizeof(ic));
         if (ic[0] != 0.0f || ic[1] != 0.0f || ic[2] != 0.0f || ic[3] != 0.0f) {
             if (!rect4_finite(ic[0], ic[1], ic[2], ic[3])) return false;
-            parent.rect = (blood_f32x4){ ic[0], ic[1], ic[2], ic[3] };
-            parent.radii = (blood_f32x4){ 0.0f, 0.0f, 0.0f, 0.0f };
+            parent.rect = (bloody_f32x4){ ic[0], ic[1], ic[2], ic[3] };
+            parent.radii = (bloody_f32x4){ 0.0f, 0.0f, 0.0f, 0.0f };
             has_parent = ic[2] > 0.0f && ic[3] > 0.0f;
             parent_y = ic[1];
             parent_h = ic[3];
@@ -428,26 +428,26 @@ static bool resolve_run_clip(const TextRun *tr, const ClipRect *clips, uint32_t 
     return true;
 }
 
-BloodAndroidTextAtlas *blood_android_text_atlas_create(uint32_t dim, float scale,
-                                                       const BloodAndroidTextSource *src) {
+BloodyAndroidTextAtlas *bloody_android_text_atlas_create(uint32_t dim, float scale,
+                                                       const BloodyAndroidTextSource *src) {
     return create_atlas(dim, scale, src, false);
 }
 
-BloodAndroidTextAtlas *blood_android_text_atlas_color(BloodAndroidTextAtlas *a, uint32_t *height) {
-    BloodAndroidTextAtlas *color = a ? a->color : NULL;
+BloodyAndroidTextAtlas *bloody_android_text_atlas_color(BloodyAndroidTextAtlas *a, uint32_t *height) {
+    BloodyAndroidTextAtlas *color = a ? a->color : NULL;
     if (height) *height = color ? color->height : 0;
     return color;
 }
 
-static BloodAndroidTextAtlas *create_atlas(uint32_t dim, float scale,
-                                           const BloodAndroidTextSource *src, bool color) {
+static BloodyAndroidTextAtlas *create_atlas(uint32_t dim, float scale,
+                                           const BloodyAndroidTextSource *src, bool color) {
     if (dim == 0u) dim = BLOOD_ANDROID_ATLAS_DEFAULT_DIM;
     if (!dim_valid(dim) || !scale_valid(scale)
         || src == NULL || src->rasterize == NULL || src->free_bitmap == NULL) {
         return NULL;
     }
 
-    BloodAndroidTextAtlas *a = (BloodAndroidTextAtlas *)calloc(1u, sizeof(*a));
+    BloodyAndroidTextAtlas *a = (BloodyAndroidTextAtlas *)calloc(1u, sizeof(*a));
     if (a == NULL) return NULL;
 
     // Preserve the maximum shaped line width, even on wide displays.
@@ -457,7 +457,7 @@ static BloodAndroidTextAtlas *create_atlas(uint32_t dim, float scale,
     for (unsigned c = 0; c < 256; ++c) a->linear[c] = srgb_u8_to_lin((uint8_t)c);
     a->key_arena = (uint8_t *)malloc(BLOOD_ATLAS_KEY_ARENA_CAP);
     if (a->pixels == NULL || a->key_arena == NULL) {
-        blood_android_text_atlas_destroy(a);
+        bloody_android_text_atlas_destroy(a);
         return NULL;
     }
 
@@ -475,16 +475,16 @@ static BloodAndroidTextAtlas *create_atlas(uint32_t dim, float scale,
     return a;
 }
 
-void blood_android_text_atlas_destroy(BloodAndroidTextAtlas *a) {
+void bloody_android_text_atlas_destroy(BloodyAndroidTextAtlas *a) {
     if (a == NULL) return;
-    blood_android_text_atlas_destroy(a->color);
+    bloody_android_text_atlas_destroy(a->color);
     free(a->pixels);
     free(a->key_arena);
     free(a->order);
     free(a);
 }
 
-static void clear_plane(BloodAndroidTextAtlas *a) {
+static void clear_plane(BloodyAndroidTextAtlas *a) {
     if (a == NULL) return;
     memset(a->pixels, 0, (size_t)a->dim * a->height * a->stride);
     a->cursor_x = 1u;
@@ -499,30 +499,30 @@ static void clear_plane(BloodAndroidTextAtlas *a) {
     if (a->generation < UINT64_MAX) a->generation++;
 }
 
-void blood_android_text_atlas_clear(BloodAndroidTextAtlas *a) {
+void bloody_android_text_atlas_clear(BloodyAndroidTextAtlas *a) {
     if (!a) return;
     clear_plane(a);
     clear_plane(a->color);
 }
 
-bool blood_android_text_atlas_set_scale(BloodAndroidTextAtlas *a, float scale) {
+bool bloody_android_text_atlas_set_scale(BloodyAndroidTextAtlas *a, float scale) {
     if (a == NULL || !scale_valid(scale) || a->scale == scale) return false;
     a->scale = scale;
     memcpy(&a->scale_bits, &scale, sizeof(a->scale_bits));
     clear_plane(a);
-    if (a->color) blood_android_text_atlas_set_scale(a->color, scale);
+    if (a->color) bloody_android_text_atlas_set_scale(a->color, scale);
     return true;
 }
 
-bool blood_android_text_atlas_shape(
-    BloodAndroidTextAtlas *a,
+bool bloody_android_text_atlas_shape(
+    BloodyAndroidTextAtlas *a,
     const TextRun *runs,
     uint32_t run_count,
     const uint8_t *text_bytes,
     uint64_t text_len,
     const ClipRect *clips,
     uint32_t clip_count,
-    BloodAndroidTextQuad *out,
+    BloodyAndroidTextQuad *out,
     uint32_t out_cap,
     uint32_t *out_base_count,
     uint32_t *out_overlay_count
@@ -589,7 +589,7 @@ restart:
 
         uint8_t face_slot = tr->face;
         const AtlasEntry *entry = NULL;
-        BloodAndroidTextAtlas *plane = a;
+        BloodyAndroidTextAtlas *plane = a;
         LookupStatus st = atlas_get_or_insert(
             a, face_slot, size_milli, text_bytes + byte_off, byte_len, tr->rgba, &entry, &plane);
         if (st == LOOKUP_FULL) {
@@ -655,7 +655,7 @@ restart:
         float alpha_f = (float)tr->rgba[3] / 255.0f;
         bool is_ov = (tr->align & UI_RUN_OVERLAY) != 0u;
         float inv_height = 1.0f / (float)plane->height;
-        out[emitted++] = (BloodAndroidTextQuad){
+        out[emitted++] = (BloodyAndroidTextQuad){
             .rect = { qx, qy, qw, qh },
             .uv = {
                 (float)entry->x * inv_dim,
@@ -686,7 +686,7 @@ restart:
     return true;
 }
 
-bool blood_android_text_atlas_take_dirty(BloodAndroidTextAtlas *a,
+bool bloody_android_text_atlas_take_dirty(BloodyAndroidTextAtlas *a,
                                          uint32_t *out_y0, uint32_t *out_y1) {
     if (out_y0 != NULL) *out_y0 = 0u;
     if (out_y1 != NULL) *out_y1 = 0u;
@@ -700,11 +700,11 @@ bool blood_android_text_atlas_take_dirty(BloodAndroidTextAtlas *a,
     return true;
 }
 
-const uint8_t *blood_android_text_atlas_pixels(const BloodAndroidTextAtlas *a, uint32_t *out_dim) {
+const uint8_t *bloody_android_text_atlas_pixels(const BloodyAndroidTextAtlas *a, uint32_t *out_dim) {
     if (out_dim != NULL) *out_dim = (a != NULL) ? a->dim : 0u;
     return (a != NULL) ? a->pixels : NULL;
 }
 
-uint64_t blood_android_text_atlas_generation(const BloodAndroidTextAtlas *a) {
+uint64_t bloody_android_text_atlas_generation(const BloodyAndroidTextAtlas *a) {
     return (a != NULL) ? a->generation : 0uLL;
 }

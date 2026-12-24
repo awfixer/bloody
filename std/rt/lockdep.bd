@@ -1,8 +1,8 @@
-/// std.rt: opt-in runtime lock-order inversion detector (`BLOOD_RT_LOCKDEP=1` or `strict`).
+/// std.rt: opt-in runtime lock-order inversion detector (`BDC_RT_LOCKDEP=1` or `strict`).
 ///
 /// Disabled by default (`0 B` mapped; once settled, each thread caches [[LOCKDEP_TLS_OFF]] in
 /// [[TLS_LOCKDEP]] so hot acquire/release paths take a single TLS load and predicted-not-taken
-/// branch). [[lockdep_capture_env]] captures `BLOOD_RT_LOCKDEP` during single-threaded
+/// branch). [[lockdep_capture_env]] captures `BDC_RT_LOCKDEP` during single-threaded
 /// [[rt_sanitize_init]] into `LD_STATE_PENDING_ON` / `LD_STATE_PENDING_STRICT` while keeping `0 B`
 /// mapped until the first lock (even when that lock occurs on a worker thread or after Windows
 /// pool initialization). When enabled, allocates one fixed-cap, page-mapped [[LockdepGraph]]
@@ -12,10 +12,10 @@
 /// formatting buffer, and up to `512` lazily handed-out `4 KiB` per-thread state slots.
 ///
 /// Mode semantics:
-/// - `BLOOD_RT_LOCKDEP=1`: traps with `TRAP_DEADLOCK` on lock-order cycles and on
+/// - `BDC_RT_LOCKDEP=1`: traps with `TRAP_DEADLOCK` on lock-order cycles and on
 ///   `std.sys.Waker.wake` / `std.sys.Waker.release` called while holding a tracked mutex; warns once to stderr
 ///   and disables lockdep if graph mapping fails; warns once per table and skips on saturation.
-/// - `BLOOD_RT_LOCKDEP=strict`: same cycle detection plus [[lockdep_strict]] `== true` (reserved
+/// - `BDC_RT_LOCKDEP=strict`: same cycle detection plus [[lockdep_strict]] `== true` (reserved
 ///   for strict channel/wait-edge enforcement in follow-up wiring). Unlike `1`, graph mapping
 ///   failure warns to stderr and traps with `TRAP_ARENA_OUT_OF_MEMORY` instead of degrading to
 ///   disabled; table saturation still warns once per table and skips.
@@ -32,7 +32,7 @@
 /// mutexes, Bloody allocators, or a future deterministic scheduler.
 ///
 /// Per-thread state slots are reclaimed on thread exit via a POSIX `pthread_key_create` or Windows
-/// `FlsAlloc` destructor (`blood_rt_lockdep_tls_dtor`), plus an explicit exit fallback in
+/// `FlsAlloc` destructor (`bloody_rt_lockdep_tls_dtor`), plus an explicit exit fallback in
 /// `pool_thread_entry`. POSIX `fork()` safety is maintained via a child-only `pthread_atfork`
 /// handler (registered outside `LD_STATE_BUSY` with null `prepare`/`parent` callbacks, so `fork()`
 /// never acquires `G_LOCK` or parks on `LD_STATE_BUSY` in the parent) that resets the child graph
@@ -73,7 +73,7 @@ priv fn lockdep_ensure_id_key(g: u64, id_a: u64) -> u64 {
     let fresh: u32 = loop {
         let n: u32 = std.rt.atomic_load_at<u32>(next_at, std.sync.Ordering.Relaxed);
         if n == LOCKDEP_ID_EXHAUSTED {
-            lockdep_warn_once(g, LD_WARN_IDS, "blood lockdep: mutex ID space exhausted; skipping additional mutexes\n");
+            lockdep_warn_once(g, LD_WARN_IDS, "bloody lockdep: mutex ID space exhausted; skipping additional mutexes\n");
             break 0u32
         }
         let candidate: u32 = if n == 0u32 { 1u32 } else { n };
@@ -135,7 +135,7 @@ pub const LOCKDEP_WAKER_WAKE: u32 = 1u32;
 /// Operation kind passed to [[lockdep_forbid_waker_under_lock]] from `std.sys.Waker.release`.
 pub const LOCKDEP_WAKER_RELEASE: u32 = 2u32;
 
-/// Parsed `BLOOD_RT_LOCKDEP` mode.
+/// Parsed `BDC_RT_LOCKDEP` mode.
 @derive(std.Eq, Copy)
 priv enum LockdepMode { Off, On, Strict }
 
@@ -240,7 +240,7 @@ priv const EDGE_SITE: u64 = 16u64;
 
 /// Per-thread `LockdepThreadState` layout (`4096 B`).
 /// Offset `0` (`TS_UNWIND_EPOCH`) and offset `8` (`TS_UNWIND_MIN_DEPTH`) are part of the contract
-/// with `@__blood_mutex_unwind` in `compiler/llvm/llvm_crash_unwind.bd`.
+/// with `@__bloody_mutex_unwind` in `compiler/llvm/llvm_crash_unwind.bd`.
 pub const LOCKDEP_TS_UNWIND_EPOCH: u64 = 0u64;
 pub const LOCKDEP_TS_UNWIND_MIN_DEPTH: u64 = 8u64;
 priv const TS_SEEN_EPOCH: u64 = 16u64;
@@ -328,13 +328,13 @@ priv shareable extern service LockdepAtforkSys {
 
 @target(os: "linux", os: "macos")
 priv shareable extern service LockdepPosixSyms {
-    @c_symbol("blood_rt_lockdep_tls_dtor") fn dtor() -> std.ffi.CFn<u64>;
-    @c_symbol("blood_rt_lockdep_atfork_child") fn child() -> std.ffi.CFn<u64>;
+    @c_symbol("bloody_rt_lockdep_tls_dtor") fn dtor() -> std.ffi.CFn<u64>;
+    @c_symbol("bloody_rt_lockdep_atfork_child") fn child() -> std.ffi.CFn<u64>;
 }
 
 @target(os: "windows")
 priv shareable extern service LockdepWinSyms {
-    @c_symbol("blood_rt_lockdep_tls_dtor") fn dtor() -> std.ffi.CFn<u64>;
+    @c_symbol("bloody_rt_lockdep_tls_dtor") fn dtor() -> std.ffi.CFn<u64>;
 }
 
 @target(os: "windows")
@@ -563,7 +563,7 @@ priv fn lockdep_write_stderr(ptr: u64, len: u64) {
     if std.os.target_os() < 2u8 {
         let _ = prof_write_all(2i32, ptr, len);
     } else if std.os.target_os() == 2u8 {
-        blood_rt_diag_write(ptr, len)
+        bloody_rt_diag_write(ptr, len)
     }
 }
 

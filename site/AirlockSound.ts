@@ -1,4 +1,4 @@
-import {sfxAudible,sfxContext} from "./bloodSfx"
+import {sfxAudible,sfxContext} from "./bloodySfx"
 import {air as playAir,noiseBuffer,panTo,swell,tone} from "./SfxVoice"
 
 export type AirlockSound=ReturnType<typeof airlockSound>

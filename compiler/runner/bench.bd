@@ -1,6 +1,6 @@
 /// Native `-O3` benchmark driver builder, runner, and formatter (`bdc bench`), built directly
 /// on `std.perf.Bencher`, `std.perf.HwCounters`, and `std.perf.BenchReport.to_json`.
-namespace blood.runner;
+namespace bloody.runner;
 
 pub const BENCH_DEFAULT_SAMPLES: u64 = 15u64
 pub const BENCH_HW_RUNS: u64 = 5u64
@@ -8,10 +8,10 @@ priv const BENCH_DEFAULT_WARMUP_BATCHES: u64 = 3u64
 priv const BENCH_DEFAULT_TARGET_BATCH_NS: u64 = 5_000_000u64
 priv const BENCH_MAX_BATCH_ITERS: u64 = 16_777_216u64
 priv const BENCH_NS_PER_MS: u64 = 1_000_000u64
-pub const BENCH_DRIVER_ROOT: str = "__blood_bench_driver"
-pub const BENCH_DRIVER_PATH: str = "__blood_bench_driver/main.bd"
-pub const BENCH_DRIVER_ENTRY: str = "blood_bench_driver.main"
-pub const BENCH_JSON_PREFIX: str = "__BLOOD_BENCH_JSON__"
+pub const BENCH_DRIVER_ROOT: str = "__bloody_bench_driver"
+pub const BENCH_DRIVER_PATH: str = "__bloody_bench_driver/main.bd"
+pub const BENCH_DRIVER_ENTRY: str = "bloody_bench_driver.main"
+pub const BENCH_JSON_PREFIX: str = "__BDC_BENCH_JSON__"
 priv const BENCH_EXIT_REGRESSION: u8 = 2u8
 priv const BENCH_INST_CONVICT_PCT: f64 = 3.0
 priv const BENCH_INST_WATCH_PCT: f64 = 2.0
@@ -42,7 +42,7 @@ pub struct BenchPick {
     name: str
     path: str
     row: u32
-    lineage: blood.ingest.Lineage
+    lineage: bloody.ingest.Lineage
 }
 
 /// Result of verifying a candidate definition against `fn <name>(mut b: std.perf.Bencher) -> u64`.
@@ -134,8 +134,8 @@ pub fn bench_is_convention_name(name: str) -> bool {
 
 /// Verify that `def` (with binding `targets`) has exact signature
 /// `fn <name>(mut b: std.perf.Bencher) -> u64` with no type params, `needs`, `fails`, or `requires`.
-pub fn bench_check_fn_sig(def: blood.Def, targets: [blood.ingest.Target], bencher_lin: blood.ingest.Lineage, bencher_def: blood.Hash) -> BenchSigCheck {
-    let blood.DefKind.Fn { func } = def.kind else { return BenchSigCheck.NotFn }
+pub fn bench_check_fn_sig(def: bloody.Def, targets: [bloody.ingest.Target], bencher_lin: bloody.ingest.Lineage, bencher_def: bloody.Hash) -> BenchSigCheck {
+    let bloody.DefKind.Fn { func } = def.kind else { return BenchSigCheck.NotFn }
     if func.type_params.len() > 0 { return BenchSigCheck.WrongSig { why: "benchmark function cannot be generic" } }
     if func.params.len() != 1 { return BenchSigCheck.WrongSig { why: "expected 1 parameter `(mut b: std.perf.Bencher)`, found ${func.params.len()}" } }
     let param_ty = match func.params[0].binder {
@@ -148,12 +148,12 @@ pub fn bench_check_fn_sig(def: blood.Def, targets: [blood.ingest.Target], benche
         std.meta.TyNode.Named { def: dref, args } => {
             if args.len() != 0 || dref.id >= def.refs.len() { false } else {
                 match def.refs[dref.id] {
-                    blood.DefRef.External { slot } => {
+                    bloody.DefRef.External { slot } => {
                         let si = slot.to_u64()
                         if si >= targets.len { false } else {
                             match targets[si] {
-                                blood.ingest.Target.Follow { lineage } => lineage == bencher_lin
-                                blood.ingest.Target.Pinned { def: h } => h.eq(bencher_def)
+                                bloody.ingest.Target.Follow { lineage } => lineage == bencher_lin
+                                bloody.ingest.Target.Pinned { def: h } => h.eq(bencher_def)
                             }
                         }
                     }
@@ -174,7 +174,7 @@ pub fn bench_check_fn_sig(def: blood.Def, targets: [blood.ingest.Target], benche
 
 /// Escape `s` as a Bloody double-quoted string literal (`\` / `"` / `$` / control bytes / UTF-8).
 priv fn bench_str_literal(s: str) -> str {
-    blood.print.quoted_item(s)
+    bloody.print.quoted_item(s)
 }
 
 priv fn bench_is_ident_start(b: u8) -> bool {
@@ -292,7 +292,7 @@ pub fn bench_driver_source(names: Vec<str>, cfg: std.perf.BenchConfig, hw: bool)
     .Ok(src)
 }
 
-/// Parse one `__BLOOD_BENCH_JSON__<json>` line emitted by the native benchmark driver.
+/// Parse one `__BDC_BENCH_JSON__<json>` line emitted by the native benchmark driver.
 pub fn bench_parse_report_line(line: str) -> Option<BenchRow> {
     let trimmed = if line.ends_with("\r") { line[0u64..line.len - 1u64].clone() } else { line.clone() }
     if !trimmed.starts_with(BENCH_JSON_PREFIX) { return Option<BenchRow>.None }
@@ -503,16 +503,16 @@ pub struct BenchJudgeConfig {
 /// Outcome of compiling, executing, and optionally judging (with 3-pass suspect re-runs) a batch.
 pub enum BenchJudgeOutcome {
     Done { rows: Vec<BenchRow>, verdict: BenchVerdict }
-    BuildFailed { faults: Vec<blood.drive_core.Fault> }
+    BuildFailed { faults: Vec<bloody.drive_core.Fault> }
     RunFailed { name: str, why: str, stderr: str }
 }
 
 @derive(std.Json)
 priv struct BenchVerdictEnvelope { ok: bool, status: str, exit_code: u8, saved: Option<str>, notes: Vec<str>, baseline: BenchBaseline }
 
-/// Resolve `--save` / `--compare`: bare `<NAME>` maps to `.blood/bench/<NAME>.jsonl`.
+/// Resolve `--save` / `--compare`: bare `<NAME>` maps to `.bdc/bench/<NAME>.jsonl`.
 pub fn bench_resolve_baseline_path(raw: str) -> str {
-    if raw.contains("/") || raw.ends_with(".jsonl") || raw.ends_with(".json") { raw.clone() } else { ".blood/bench/$raw.jsonl" }
+    if raw.contains("/") || raw.ends_with(".jsonl") || raw.ends_with(".json") { raw.clone() } else { ".bdc/bench/$raw.jsonl" }
 }
 
 priv fn bench_split_ws(line: str) -> Vec<str> {
@@ -561,7 +561,7 @@ priv fn bench_parse_ns_field(tok: str) -> f64 fails { std.Malformed } {
     }
 }
 
-/// Parse `--twin` stdout supporting `ROW <name> <ck> <ns> [...]` and `__BLOOD_BENCH_JSON__` lines.
+/// Parse `--twin` stdout supporting `ROW <name> <ck> <ns> [...]` and `__BDC_BENCH_JSON__` lines.
 priv fn bench_parse_twin_stdout(text: str) -> Map<str, BenchTwinSample> fails { std.Malformed } {
     let out = Map.new<str, BenchTwinSample>()
     let lines = std.text.split(text, "\n")
@@ -988,9 +988,9 @@ priv fn bench_run_maybe_twin(twin_bin: Option<str>) -> std.Result<Option<Map<str
 
 /// Run and judge an already linked benchmark binary. The caller owns compilation; this
 /// owns the isolated passes, the twin interleave and the three-pass confirmation.
-pub fn bench_judge_linked(linked_bin: str, picks: Vec<BenchPick>, judge: BenchJudgeConfig, target: str, mut prof: blood.drive_core.RunProfile) -> BenchJudgeOutcome needs { std.os.Libc } {
-    let sp_run = blood.drive_core.start_span(mut prof, blood.drive_core.ProfileStage.TestRun)
-    defer { let _ = blood.drive_core.finish_span(mut prof, sp_run) }
+pub fn bench_judge_linked(linked_bin: str, picks: Vec<BenchPick>, judge: BenchJudgeConfig, target: str, mut prof: bloody.drive_core.RunProfile) -> BenchJudgeOutcome needs { std.os.Libc } {
+    let sp_run = bloody.drive_core.start_span(mut prof, bloody.drive_core.ProfileStage.TestRun)
+    defer { let _ = bloody.drive_core.finish_span(mut prof, sp_run) }
     let all_idx: Vec<u64> = [i for i: u64 in 0..picks.len()]
     let rows1 = match bench_run_indices(linked_bin, picks, all_idx) { .Ok(v) => v, .Err(e) => return e }
     let twin1 = match bench_run_maybe_twin(judge.twin_bin) { .Ok(v) => v, .Err(e) => return e }

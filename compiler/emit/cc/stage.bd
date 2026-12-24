@@ -1,6 +1,6 @@
 /// Compile driver, jobserver-leased batch execution, stage-job planning, in-process
 /// libLLVM emission and option resolution, and `compile_objects_backed` for `cc.bd`.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// Most clang processes one emit batch runs at once.
 pub const EMIT_CC_MAX_WIDTH: u64 = 64
@@ -9,7 +9,7 @@ pub const EMIT_CC_MAX_WIDTH: u64 = 64
 priv const EMIT_JOBSERVER_GIB_PER_WORKER: u64 = 3u64
 
 priv fn emit_cc_width() -> std.sys.Width needs { std.os.Libc } {
-    let jobs = blood.drive_core.llvm_jobs()
+    let jobs = bloody.drive_core.llvm_jobs()
     std.sys.width(if jobs > EMIT_CC_MAX_WIDTH { EMIT_CC_MAX_WIDTH } else { jobs })
 }
 
@@ -22,10 +22,10 @@ priv fn emit_clamped_width(count: u64, width: u64) -> u64 {
 priv fn emit_run_batch_leased(cmds: Vec<std.sys.Command>, width: u64) -> Vec<std.sys.Output> needs { std.os.Libc } fails { std.sys.IoError } {
     if cmds.len() == 0u64 { return [] }
     let wanted = emit_clamped_width(cmds.len(), width)
-    let js_pool = blood.drive_core.jobserver_open(EMIT_JOBSERVER_GIB_PER_WORKER)
-    defer blood.drive_core.jobserver_close(js_pool)
-    let js_lease = blood.drive_core.jobserver_acquire(js_pool, wanted)
-    defer blood.drive_core.jobserver_release(mut js_lease)
+    let js_pool = bloody.drive_core.jobserver_open(EMIT_JOBSERVER_GIB_PER_WORKER)
+    defer bloody.drive_core.jobserver_close(js_pool)
+    let js_lease = bloody.drive_core.jobserver_acquire(js_pool, wanted)
+    defer bloody.drive_core.jobserver_release(mut js_lease)
     provide { std.sys.SystemProcess } { std.sys.run_batch(cmds, js_lease.width(wanted))? }
 }
 
@@ -69,7 +69,7 @@ priv fn emit_stage_scan_unit(u: EmittedUnit, is_libllvm: bool, plan_level: i32) 
 /// it.
 priv fn emit_stage_jobs(plan: EmitPlan, cfg: EmitConfig, objs_dir: str, pid: i32, nonce: u64, mut stage_dir: str, host_cache: Option<str>, backing_objs: Option<str>, write_ll: bool, pgo_use: bool, mut pgo_builder: PgoReportBuilder) -> CcStage needs { std.os.Libc } fails { EmitFault } {
     let n: u64 = plan.units.len()
-    let st = CcStage { jobs: [], staged: [], seen: Set.with_capacity<blood.Hash>(n), reused: 0 }
+    let st = CcStage { jobs: [], staged: [], seen: Set.with_capacity<bloody.Hash>(n), reused: 0 }
     let dir_ready: bool = false
     let bypass = cfg.remarks || cc_is_profile(cfg.cc)
     let backing_spec_opt: Option<BackingObjSpec> = if !bypass && !pgo_use && backing_objs is Option.Some { .. } {
@@ -101,7 +101,7 @@ priv fn emit_stage_jobs(plan: EmitPlan, cfg: EmitConfig, objs_dir: str, pid: i32
         if n <= 1u64 && u.bytes_hex != emit_bytes_hex(u.ir) {
             fail EmitFault.StoreCorrupt { what: "unit bytes_hex mismatch: ${u.name}", at: i }
         }
-        let key_hash = blood.Hash.of_def(emit_obj_key(cfg.cc, u.bytes_hex))
+        let key_hash = bloody.Hash.of_def(emit_obj_key(cfg.cc, u.bytes_hex))
         if !st.seen.insert(key_hash) { continue }
         let obj_name = blob_name(BlobKind.Obj, key_hash)
         let obj = blob_path(objs_dir, BlobKind.Obj, key_hash)
@@ -318,7 +318,7 @@ priv fn emit_llvm_options_at(cc: CcIdentity, forced: Option<i32>) -> ObjOptions 
     // An Apple device archive must run on every arm64 device of its platform; the simulator,
     // Mac Catalyst and macOS run on the Mac's Apple Silicon floor.
     let apple_device = match pt_opt {
-        Option.Some { value: pt } => match blood.drive_core.link_apple_os(pt) {
+        Option.Some { value: pt } => match bloody.drive_core.link_apple_os(pt) {
             Option.Some { value: os } => !compiler.apple_os_runs_on_mac(os),
             Option.None => false,
         }
@@ -393,7 +393,7 @@ priv fn emit_llvm_options_at(cc: CcIdentity, forced: Option<i32>) -> ObjOptions 
 /// Cache hits (`reused`) skip that batch; `compiled` counts only real jobs. `local_hits`,
 /// `backing_hits` and `host_hits` split `reused` by source; `host_misses` counts host-cache asks
 /// that compiled.
-/// The staging directory survives only under `BLOOD_KEEP_STAGE=1`.
+/// The staging directory survives only under `BDC_KEEP_STAGE=1`.
 pub struct CompileObjectsResult {
     compiled: u64
     cc_start_ns: u64 = 0
@@ -411,7 +411,7 @@ pub struct CompileObjectsResult {
     /// after host-cache publish as a single-link regular file of matching length via
     /// `emit_unshared_obj_len` before keeping its digest, so a receipt move renames only unshared
     /// objects without re-reading them.
-    obj_digests: Map<str, (u64, blood.Hash)> = Map.new()
+    obj_digests: Map<str, (u64, bloody.Hash)> = Map.new()
     /// Resolved portable backing object paths (`.../b<hex>.o`) keyed by the local `o<hex>.o`
     /// basename. Backing hits are never copied into `objs_dir` or `host_cache` under the host
     /// `CcIdentity` hash; callers read the backing path directly or keep it under its `b<hex>.o`
@@ -427,7 +427,7 @@ pub struct CompileObjectsResult {
 /// files, empty or oversized files, and length mismatches via `emit_unshared_obj_len`). Unowned
 /// entries are left untouched. On Windows `emit_unshared_obj_len` returns `None` and receipt moves
 /// never take the rename fast path, so recorded entries are preserved.
-priv fn emit_drop_shared_obj_digests(jobs: Vec<CcJob>, owned: Vec<bool>, mut obj_digests: Map<str, (u64, blood.Hash)>) needs { std.os.Libc } {
+priv fn emit_drop_shared_obj_digests(jobs: Vec<CcJob>, owned: Vec<bool>, mut obj_digests: Map<str, (u64, bloody.Hash)>) needs { std.os.Libc } {
     if std.os.windows() { return }
     for j: u64 in 0..jobs.len() {
         if j >= owned.len() || !owned[j] { continue }
@@ -451,10 +451,10 @@ priv fn emit_drop_shared_obj_digests(jobs: Vec<CcJob>, owned: Vec<bool>, mut obj
 /// build without remarks; no `.ll` is written, objects are written once atomically across
 /// `PoolTasks` with zero `.o.tmp` re-read, faults reported in deterministic shard-index order), else `width` at a time by one rolling queue of
 /// clang children over staged `.ll` files (deterministic `<hash>.ll` basenames keep ELF
-/// `STT_FILE` bit-identical). Safe under concurrent multi-process builds. `BLOOD_KEEP_STAGE=1`
+/// `STT_FILE` bit-identical). Safe under concurrent multi-process builds. `BDC_KEEP_STAGE=1`
 /// writes and keeps the staged `.ll` directory either way and prints its path.
 priv fn compile_objects(plan: EmitPlan, cfg: EmitConfig, objs_dir: str) -> CompileObjectsResult needs { std.os.Libc } fails { EmitFault } {
-    compile_objects_keeping(plan, cfg, objs_dir, blood.drive_core.env_is_one("BLOOD_KEEP_STAGE"))?
+    compile_objects_keeping(plan, cfg, objs_dir, bloody.drive_core.env_is_one("BDC_KEEP_STAGE"))?
 }
 
 /// `compile_objects` with the kept-stage choice given, so a test can say which way it ran.
@@ -484,11 +484,11 @@ priv fn compile_objects_backed(plan: EmitPlan, cfg: EmitConfig, objs_dir: str, k
     // configured driver rather than borrowing the host's.
     let cc_target = cc_target_resolved(if cfg.cc.target != "" { cfg.cc.target } else { plan.target })
     let eff_cc: str = match cc_target_resolved(cfg.cc.target) {
-        .Some(pt) => blood.drive_core.cc_resolve_for_target(cfg.cc_path, pt)
+        .Some(pt) => bloody.drive_core.cc_resolve_for_target(cfg.cc_path, pt)
         .None => cfg.cc_path.clone()
     }
     if !in_process && cc_target is .Some(pt) && pt.is_wasm() {
-        if blood.drive_core.check_cc_supports_target(emit_toolchain_cache_dir(), eff_cc, pt) is .Some(diag) {
+        if bloody.drive_core.check_cc_supports_target(emit_toolchain_cache_dir(), eff_cc, pt) is .Some(diag) {
             fail .BodyGap { item: pt.triple(), reason: diag }
         }
     }
@@ -496,10 +496,10 @@ priv fn compile_objects_backed(plan: EmitPlan, cfg: EmitConfig, objs_dir: str, k
     let pgo_builder = PgoReportBuilder.new()
     let st = emit_stage_jobs(plan, cfg, objs_dir, pid, nonce, mut stage_dir, host_cache, backing_guard, keep_stage || !in_process, pgo_use, mut pgo_builder)?
     let total = st.jobs.len()
-    blood.drive_core.test_phase_trace("clang_stage jobs=$total reused=${st.reused}", started)
+    bloody.drive_core.test_phase_trace("clang_stage jobs=$total reused=${st.reused}", started)
     if total == 0 { return CompileObjectsResult { compiled: 0u64, reused: st.reused, local_hits: st.local_hits, backing_hits: st.backing_hits, host_hits: st.host_hits, host_misses: st.host_misses, backing_paths: move st.backing_paths, pgo: PgoReportBuilder.finish(move pgo_builder) } }
     if in_process {
-        let cc_start_ns = blood.drive_core.clock_now_ns()
+        let cc_start_ns = bloody.drive_core.clock_now_ns()
         let raw: Vec<LlvmEmitResult> = try {
             emit_libllvm_objs(plan, cfg.cc, st.jobs)?
         } catch {
@@ -525,7 +525,7 @@ priv fn compile_objects_backed(plan: EmitPlan, cfg: EmitConfig, objs_dir: str, k
                 fail f
             }
         }
-        let obj_digests: Map<str, (u64, blood.Hash)> = Map.with_capacity(total)
+        let obj_digests: Map<str, (u64, bloody.Hash)> = Map.with_capacity(total)
         let owned: Vec<bool> = Vec.filled<bool>(total, false)
         let j: u64 = 0u64
         for w in move writes {
@@ -543,7 +543,7 @@ priv fn compile_objects_backed(plan: EmitPlan, cfg: EmitConfig, objs_dir: str, k
             }
             j += 1u64
         }
-        let cc_ns = blood.drive_core.profile_since_ns(cc_start_ns, blood.drive_core.clock_now_ns())
+        let cc_ns = bloody.drive_core.profile_since_ns(cc_start_ns, bloody.drive_core.clock_now_ns())
         if host_cache is Option.Some { value: cache_dir } {
             // Each cache slot is written from in-RAM bytes onto its own inode (never hard-linked
             // to `job.obj`). On POSIX, re-verify every owned object is still a single-link regular
@@ -567,7 +567,7 @@ priv fn compile_objects_backed(plan: EmitPlan, cfg: EmitConfig, objs_dir: str, k
         let rec_tmp: Option<str> = if job.remarks is Option.Some { Option<str>.Some { value: "$stage_dir/$k.opt.yaml" } } else { Option<str>.None }
         cmds.push(native_cc_command(emit_cc_argv(eff_cc, cfg.cc, job.ll, tmp_o, rec_tmp), cc_env))
     }
-    let cc_start_ns = blood.drive_core.clock_now_ns()
+    let cc_start_ns = bloody.drive_core.clock_now_ns()
     let codes: Vec<u32> = []
     let errs: Vec<str> = []
     let outs: Vec<std.sys.Output> = try { emit_run_batch_leased(cmds, width)? } catch {
@@ -578,17 +578,17 @@ priv fn compile_objects_backed(plan: EmitPlan, cfg: EmitConfig, objs_dir: str, k
             fail EmitFault.CcSpawn { at: "compile", path }
         }
     }
-    for o in outs { codes.push(blood.drive_core.exit_code(o.status)); errs.push(o.stderr.clone()) }
-    let cc_ns = blood.drive_core.profile_since_ns(cc_start_ns, blood.drive_core.clock_now_ns())
+    for o in outs { codes.push(bloody.drive_core.exit_code(o.status)); errs.push(o.stderr.clone()) }
+    let cc_ns = bloody.drive_core.profile_since_ns(cc_start_ns, bloody.drive_core.clock_now_ns())
     if !keep_stage { emit_unlink_remaining_ll(st.jobs, order, 0) }
     for k: u64 in 0..total {
         let code = codes[k]
-        if code != 0 || blood.drive_core.stderr_has_stack_frame_overflow(errs[k]) {
+        if code != 0 || bloody.drive_core.stderr_has_stack_frame_overflow(errs[k]) {
             let job = st.jobs[order[k]]
             emit_unlink_all(tmps)
             emit_finish_stage(stage_dir, keep_stage)
             let raw_err = errs[k].clone()
-            let decorated = match blood.drive_core.diagnose_cc_failure(eff_cc, cc_target, raw_err, false) {
+            let decorated = match bloody.drive_core.diagnose_cc_failure(eff_cc, cc_target, raw_err, false) {
                 Option.Some { value: hint } => "${std.text.trim_end(raw_err)}\n$hint"
                 Option.None => raw_err
             }
@@ -610,9 +610,9 @@ priv fn compile_objects_backed(plan: EmitPlan, cfg: EmitConfig, objs_dir: str, k
                 }
             }
         }
-        let pgo_pk: blood.Hash = blood.zero_hash()
+        let pgo_pk: bloody.Hash = bloody.zero_hash()
         let pgo_local_note: str = ""
-        let pgo_note: PgoNote = PgoNote { obj_key: blood.zero_hash() }
+        let pgo_note: PgoNote = PgoNote { obj_key: bloody.zero_hash() }
         let pgo_frame: Vec<u8> = []
         if pgo_use {
             let Option.Some { value: pk } = emit_pgo_obj_key(job.obj_name) else {

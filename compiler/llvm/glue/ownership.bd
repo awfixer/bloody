@@ -52,7 +52,7 @@ pub fn glue_retain(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, mut 
         let tag = memo_glue_tag(m, memo, id, ty)?
         let str_guarded = emit_guarded_str_glue_if_eligible(mut out, mut fe, m, memo, ty, tag, ptr, GlueOp.Retain)
         if !str_guarded && !emit_guarded_enum_glue_if_eligible(mut out, mut fe, m, mut memo, ty, tag, ptr, GlueOp.Retain) {
-            inst_ir2(mut out, fe, "  call void @__blood_retain_~0(ptr nonnull ~1)", tag, ptr)
+            inst_ir2(mut out, fe, "  call void @__bloody_retain_~0(ptr nonnull ~1)", tag, ptr)
         }
     }
 }
@@ -61,7 +61,7 @@ pub fn glue_retain(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, mut 
 pub fn glue_rehome(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, mut memo: EmitMemo, ty: u32, dst: str, src: str) fails { BodyGap } {
     let id = glue_id(mut fe, c, m, mut memo.abi, ty)
     let tag = memo_glue_tag(m, memo, id, ty)?
-    inst_ir3(mut out, fe, "  call void @__blood_rehome_~0(ptr nonnull ~1, ptr nonnull ~2)", tag, dst, src)
+    inst_ir3(mut out, fe, "  call void @__bloody_rehome_~0(ptr nonnull ~1, ptr nonnull ~2)", tag, dst, src)
 }
 
 /// Whether tagged enum `e`'s variant `vi` owns storage that its retain or drop glue visits: a
@@ -77,7 +77,7 @@ priv enum StrCapGuardStyle { Inline { n: u64 }, Glue }
 /// load it, and branch to `slow` or `fast` under the drop-versus-retain predicate stated once
 /// on [[emit_guarded_niche_glue_if_eligible]]. Shared by [[emit_guarded_str_glue_if_eligible]]
 /// (inline, `%srcp_N` / `%sdcp_N` names, carrying `fe`'s `!dbg` metadata) and `write_type_glue_in`'s
-/// `__blood_retain_*` / `__blood_drop_*` bodies (passed `plain_frame()`, exact `%cp` / `%cap`
+/// `__bloody_retain_*` / `__bloody_drop_*` bodies (passed `plain_frame()`, exact `%cp` / `%cap`
 /// names).
 priv fn push_str_cap_guard_ir(mut out: str, fe: FnEmitter, ptr: str, sty: str, ci: u64, kind: GlueOp, style: StrCapGuardStyle, slow: str, fast: str) {
     let (cp, cap) = match (kind, style) {
@@ -106,8 +106,8 @@ priv fn push_str_cap_guard_ir(mut out: str, fe: FnEmitter, ptr: str, sty: str, c
     }
 }
 
-/// Inline `cap` fast-path guard around the `alwaysinline` `@__blood_retain_t_Str` /
-/// `@__blood_drop_t_Str` glue calls. Mirrors [[emit_flat_buf_drop_if_eligible]] and
+/// Inline `cap` fast-path guard around the `alwaysinline` `@__bloody_retain_t_Str` /
+/// `@__bloody_drop_t_Str` glue calls. Mirrors [[emit_flat_buf_drop_if_eligible]] and
 /// [[emit_guarded_enum_glue_if_eligible]] so non-LTO shards (where those glue bodies are external
 /// `declare`s) skip calls under [[push_str_cap_guard_ir]]'s predicate (stated once on
 /// [[emit_guarded_niche_glue_if_eligible]]), and `SROAPass` / `InstCombine` fold constant `""`
@@ -123,13 +123,13 @@ priv fn emit_guarded_str_glue_if_eligible(mut out: str, mut fe: FnEmitter, m: Bi
     push_str_cap_guard_ir(mut out, fe, ptr, sty, ci, kind, StrCapGuardStyle.Inline { n }, call_lbl, done_lbl)
     push_ir_label(mut out, call_lbl)
     let verb = glue_op_name(kind)
-    inst_ir3(mut out, fe, "  call void @__blood_~0_~1(ptr nonnull ~2)", verb, tag, ptr)
+    inst_ir3(mut out, fe, "  call void @__bloody_~0_~1(ptr nonnull ~2)", verb, tag, ptr)
     push_ir_br(mut out, fe, done_lbl)
     push_ir_label(mut out, done_lbl)
     true
 }
 
-/// Inline niche-word guard around `__blood_drop_$tag` / `__blood_retain_$tag` glue for an eligible
+/// Inline niche-word guard around `__bloody_drop_$tag` / `__bloody_retain_$tag` glue for an eligible
 /// payload-niche enum whose only owning variant is its dataful one. A top-of-range `str` capacity
 /// niche (`niche.first >= 0x8000_0000_0000_0000`) reuses [[emit_guarded_str_glue_if_eligible]]'s
 /// `str` capacity predicate ([[push_str_cap_guard_ir]]): `Drop` skips every signed `cap <= 0` in
@@ -169,13 +169,13 @@ priv fn emit_guarded_niche_glue_if_eligible(mut out: str, mut fe: FnEmitter, m: 
     push_niche_live_ir(mut out, fe, ity, niche, tops, NicheLiveStyle.Inline { n })
     push_ir_cond_br(mut out, fe, edwn, erp, eddn)
     push_ir_label(mut out, erp)
-    inst_ir3(mut out, fe, "  call void @__blood_~0_~1(ptr nonnull ~2)", verb, tag, ptr)
+    inst_ir3(mut out, fe, "  call void @__bloody_~0_~1(ptr nonnull ~2)", verb, tag, ptr)
     push_ir_br(mut out, fe, eddn)
     push_ir_label(mut out, eddn)
     true
 }
 
-/// Inline guard around `__blood_drop_$tag` / `__blood_retain_$tag` glue for enums that can skip their glue on non-owning
+/// Inline guard around `__bloody_drop_$tag` / `__bloody_retain_$tag` glue for enums that can skip their glue on non-owning
 /// values: `is_cell_niche` enums check for a non-null cell pointer, eligible payload-niche
 /// (`niche_in_payload`) enums when only the dataful variant owns memory check the niche word
 /// (reusing [[emit_guarded_str_glue_if_eligible]] for top-of-range `str` capacity niches with
@@ -201,7 +201,7 @@ priv fn emit_guarded_enum_glue_if_eligible(mut out: str, mut fe: FnEmitter, m: B
         push_ir_icmp(mut out, fe, edwn, IcmpPred.Ne, "ptr", edp, "null")
         push_ir_cond_br(mut out, fe, edwn, erp, eddn)
         push_ir_label(mut out, erp)
-        inst_ir3(mut out, fe, "  call void @__blood_~0_~1(ptr nonnull ~2)", verb, tag, ptr)
+        inst_ir3(mut out, fe, "  call void @__bloody_~0_~1(ptr nonnull ~2)", verb, tag, ptr)
         push_ir_br(mut out, fe, eddn)
         push_ir_label(mut out, eddn)
         return true
@@ -262,7 +262,7 @@ priv fn emit_guarded_enum_glue_if_eligible(mut out: str, mut fe: FnEmitter, m: B
         inst_ir1(mut out, fe, "  ]~0", prof)
     }
     push_ir_label_id(mut out, call_pfx, n)
-    inst_ir3(mut out, fe, "  call void @__blood_~0_~1(ptr nonnull ~2)", verb, tag, ptr)
+    inst_ir3(mut out, fe, "  call void @__bloody_~0_~1(ptr nonnull ~2)", verb, tag, ptr)
     let eddn_end = ir_id(done_pfx, n)
     push_ir_br(mut out, fe, eddn_end)
     push_ir_label(mut out, eddn_end)
@@ -312,7 +312,7 @@ priv fn ty_wraps_std_box(m: BirModule, memo: AbiMemo, ty: u32) -> bool {
 
 /// Emit the capacity check and `noinline` `std.rt.buf_free_sized` call directly for flat
 /// (`!owns_buf`) buffers and their single-field struct wrappers (such as `std.Vec<T>`). Keeping the
-/// slot pointer out of a `@__blood_drop_t_*` call lets LLVM's `SROAPass` promote the 24-byte
+/// slot pointer out of a `@__bloody_drop_t_*` call lets LLVM's `SROAPass` promote the 24-byte
 /// buffer handle to SSA scalars before `IPSCCPPass` runs (which precedes `AlwaysInlinerPass` in
 /// `default<O3>`), sharing `push_flat_buf_free_ir` with `write_buf_type_glue_in`.
 priv fn emit_flat_buf_drop_if_eligible(mut out: str, mut fe: FnEmitter, m: BirModule, mut memo: EmitMemo, ty: u32, ptr: str) -> bool fails { BodyGap } {
@@ -332,7 +332,7 @@ priv fn emit_drop_call(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, 
     let tag = memo_glue_tag(m, memo, id, ty)?
     let str_guarded = emit_guarded_str_glue_if_eligible(mut out, mut fe, m, memo, ty, tag, ptr, GlueOp.Drop)
     if !str_guarded && !emit_guarded_enum_glue_if_eligible(mut out, mut fe, m, mut memo, ty, tag, ptr, GlueOp.Drop) {
-        inst_ir2(mut out, fe, "  call void @__blood_drop_~0(ptr nonnull ~1)", tag, ptr)
+        inst_ir2(mut out, fe, "  call void @__bloody_drop_~0(ptr nonnull ~1)", tag, ptr)
     }
 }
 
@@ -446,7 +446,7 @@ pub fn cleanup_slots(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, mu
             inst_ir2(mut out, fe, "  %scnxt_~0 = load ptr, ptr %sccur_~0, align ~1", mid, pals)
             if has_unwind {
                 // Keep the active block reachable with bit 0 set during `glue_drop` so a recoverable
-                // trap inside the drop frees it via `@__blood_stack_cap_unwind` without re-dropping it.
+                // trap inside the drop frees it via `@__bloody_stack_cap_unwind` without re-dropping it.
                 inst_ir1(mut out, fe, "  %sctag_~0 = getelementptr i8, ptr %sccur_~0, i64 1", mid)
                 inst_ir3(mut out, fe, "  store ptr %sctag_~0, ptr ~1, align ~2", mid, hd, pals)
             } else {

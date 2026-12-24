@@ -8,13 +8,13 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const OUT = resolve(ROOT, 'bench/wasm/out');
-const blood = process.env.BLOOD || 'bdc';
+const bloody = process.env.BLOOD || 'bdc';
 mkdirSync(OUT, { recursive: true });
 const dbPath = resolve(OUT, 'resolver-probe-store');
 rmSync(dbPath, { recursive: true, force: true });
-const run = (args) => execFileSync(blood, ['--db', dbPath, ...args], {
+const run = (args) => execFileSync(bloody, ['--db', dbPath, ...args], {
   cwd: ROOT,
-  env: { ...process.env, BLOOD_OBJ_CACHE: '0' },
+  env: { ...process.env, BDC_OBJ_CACHE: '0' },
   stdio: 'inherit',
   timeout: 180000,
 });
@@ -37,11 +37,11 @@ const sources = [
 ];
 for (const source of sources) {
   const input = new TextEncoder().encode(source);
-  const ptr = ex.blood_alloc(input.length, 1) >>> 0;
-  if (ptr === 0) throw new Error(`blood_alloc failed for ${source}`);
+  const ptr = ex.bloody_alloc(input.length, 1) >>> 0;
+  if (ptr === 0) throw new Error(`bloody_alloc failed for ${source}`);
   new Uint8Array(ex.memory.buffer, ptr, input.length).set(input);
   const expressions = ex.probe_resolve(ptr, input.length);
-  ex.blood_free(ptr, input.length);
+  ex.bloody_free(ptr, input.length);
   if (expressions !== 1n) throw new Error(`${source}: got ${expressions}, want one expression`);
   console.log(`ok ${source}`);
 }

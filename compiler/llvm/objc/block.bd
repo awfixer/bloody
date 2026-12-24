@@ -2,7 +2,7 @@
 /// `OnceBlock`, `ObjcBlock`): exact 32-byte 64-bit Apple ABI header (`PtrWidth.B64` required;
 /// 32-bit targets fail with `BodyGap` in `objc_block_layout` and `objc_block_type_encoding`), `_NSConcreteStackBlock`,
 /// `_Block_copy` / `_Block_release`, `objc_autoreleasePoolPush` / `Pop`, and B0-FFI-2
-/// foreign-pthread arena adoption/cleanup (`@__blood_cb_arena_exit`) with zero RC on Bloody values.
+/// foreign-pthread arena adoption/cleanup (`@__bloody_cb_arena_exit`) with zero RC on Bloody values.
 /// Non-Darwin 64-bit targets still emit layout/helpers paired with trapping runtime stubs.
 namespace compiler;
 
@@ -357,7 +357,7 @@ priv fn block_wraps_walk(m: BirModule, memo: AbiMemo, ty: u32, kind: BlockWrapKi
 
 /// Emit `%ObjcBlock_<tag>`, shared `%ObjcBlockDesc`, signature global, descriptor constant,
 /// `copy_helper`, `dispose_helper`, and `invoke` with autorelease pool + foreign-thread arena guard.
-/// Under [[cdylib_firewall]], helpers that can trap save and null `@__blood_export_jmp` before any
+/// Under [[cdylib_firewall]], helpers that can trap save and null `@__bloody_export_jmp` before any
 /// trapping operation and restore it on normal return (after `objc_autoreleasePoolPop` in `invoke`).
 /// Emitted rows are staged locally and newly recorded TLS tracking is truncated on `BodyGap`, so
 /// a late failure leaves `rows` and `memo.tracking.meta.tls` unchanged.
@@ -373,8 +373,8 @@ pub fn emit_objc_block_helpers(mut rows: Vec<EmitRow>, m: BirModule, mut memo: E
     let guard_jmp: bool = cdylib_firewall(rt_mode, target)
     let staged: Vec<EmitRow> = Vec.with_capacity(6u64)
     staged.push(named_row(bty, "$bty = type ${layout.struct_ty}\n"))
-    staged.push(cstr_row("@__blood_blk_sig_$tag", sig_txt))
-    staged.push(global_row("@__blood_blk_desc_$tag", "@__blood_blk_desc_$tag = internal constant $OBJC_BLOCK_DESC_TY { i64 0, i64 ${layout.total_size}, ptr @__blood_blk_copy_$tag, ptr @__blood_blk_dispose_$tag, ptr @__blood_blk_sig_$tag }, align 8\n", true))
+    staged.push(cstr_row("@__bloody_blk_sig_$tag", sig_txt))
+    staged.push(global_row("@__bloody_blk_desc_$tag", "@__bloody_blk_desc_$tag = internal constant $OBJC_BLOCK_DESC_TY { i64 0, i64 ${layout.total_size}, ptr @__bloody_blk_copy_$tag, ptr @__bloody_blk_dispose_$tag, ptr @__bloody_blk_sig_$tag }, align 8\n", true))
     let copy: str = ""
     if kind is ObjcBlockKind.View && layout.caps.len() > 0 {
         let site = intern_site(mut traps, blame_sym, Option<u32>.None, target)
@@ -384,13 +384,13 @@ pub fn emit_objc_block_helpers(mut rows: Vec<EmitRow>, m: BirModule, mut memo: E
             copy_i.push(CB_JMP_ALLOCA_INST.clone())
             for i in 0..CB_JMP_SAVE_INSTS.len() { copy_i.push(CB_JMP_SAVE_INSTS[i].clone()) }
         }
-        copy_i.push("call void @__blood_trap_assertion_failed(ptr $site) #1")
+        copy_i.push("call void @__bloody_trap_assertion_failed(ptr $site) #1")
         copy_i.push("unreachable")
-        push_ir_fn(mut copy, "define internal void @__blood_blk_copy_$tag(ptr %dst, ptr %src) #0", [("entry", copy_i)])
+        push_ir_fn(mut copy, "define internal void @__bloody_blk_copy_$tag(ptr %dst, ptr %src) #0", [("entry", copy_i)])
     } else {
-        push_ir_fn(mut copy, "define internal void @__blood_blk_copy_$tag(ptr %dst, ptr %src) #0", [("entry", ["ret void"])])
+        push_ir_fn(mut copy, "define internal void @__bloody_blk_copy_$tag(ptr %dst, ptr %src) #0", [("entry", ["ret void"])])
     }
-    staged.push(text_def_row("@__blood_blk_copy_$tag", copy, true))
+    staged.push(text_def_row("@__bloody_blk_copy_$tag", copy, true))
     let dispose: str = ""
     let disp_i: Vec<str> = Vec.new()
     if !(kind is ObjcBlockKind.View) {
@@ -399,7 +399,7 @@ pub fn emit_objc_block_helpers(mut rows: Vec<EmitRow>, m: BirModule, mut memo: E
             if cap.owns && cap.is_move {
                 let g = type_glue_tag_in(m, memo, cap.ty)?
                 disp_i.push("%dp$i = getelementptr inbounds $bty, ptr %src, i64 0, i32 ${cap.field_idx}")
-                disp_i.push("call void @__blood_drop_$g(ptr nonnull %dp$i)")
+                disp_i.push("call void @__bloody_drop_$g(ptr nonnull %dp$i)")
             }
         }
     }
@@ -422,7 +422,7 @@ pub fn emit_objc_block_helpers(mut rows: Vec<EmitRow>, m: BirModule, mut memo: E
         ]
         if guard_disp { push_front(mut entry_i, CB_JMP_ALLOCA_INST) }
         disp_i.push("br label %done")
-        push_ir_fn(mut dispose, "define internal void @__blood_blk_dispose_$tag(ptr %src) #0", [
+        push_ir_fn(mut dispose, "define internal void @__bloody_blk_dispose_$tag(ptr %src) #0", [
             ("entry", entry_i),
             ("drop_caps", disp_i),
             ("done", ["ret void"]),
@@ -430,11 +430,11 @@ pub fn emit_objc_block_helpers(mut rows: Vec<EmitRow>, m: BirModule, mut memo: E
     } else {
         if guard_disp { push_front(mut disp_i, CB_JMP_ALLOCA_INST) }
         disp_i.push("ret void")
-        push_ir_fn(mut dispose, "define internal void @__blood_blk_dispose_$tag(ptr %src) #0", [("entry", disp_i)])
+        push_ir_fn(mut dispose, "define internal void @__bloody_blk_dispose_$tag(ptr %src) #0", [("entry", disp_i)])
     }
-    staged.push(text_def_row("@__blood_blk_dispose_$tag", dispose, true))
+    staged.push(text_def_row("@__bloody_blk_dispose_$tag", dispose, true))
     let invoke: str = ""
-    let inv_sym = "@__blood_blk_invoke_$tag"
+    let inv_sym = "@__bloody_blk_invoke_$tag"
     let inv_ctx = ObjcBlockInvokeCtx {
         m, target, flags, key, kind, cb, layout, bty, rt_mode, apple_objc,
     }
@@ -480,13 +480,13 @@ priv fn emit_objc_block_invoke(mut out: str, mut memo: EmitMemo, mut traps: Trap
     if guard_jmp { push_cb_jmp_save(mut traps, mut t, mut head, rt_mode, target)? }
     if kind is ObjcBlockKind.Once {
         let site = intern_site(mut traps, blame_sym, Option<u32>.None, target)
-        head.push("  %clp = getelementptr inbounds $bty, ptr %block, i64 0, i32 5\n  %cas = cmpxchg ptr %clp, i32 0, i32 1 acq_rel acquire, align 4\n  %ok = extractvalue { i32, i1 } %cas, 1\n  br i1 %ok, label %blk_run, label %blk_double_call\nblk_double_call:\n  call void @__blood_trap_assertion_failed(ptr $site) #1\n  unreachable\nblk_run:\n")
+        head.push("  %clp = getelementptr inbounds $bty, ptr %block, i64 0, i32 5\n  %cas = cmpxchg ptr %clp, i32 0, i32 1 acq_rel acquire, align 4\n  %ok = extractvalue { i32, i1 } %cas, 1\n  br i1 %ok, label %blk_run, label %blk_double_call\nblk_double_call:\n  call void @__bloody_trap_assertion_failed(ptr $site) #1\n  unreachable\nblk_run:\n")
     }
     let wrap_pool = !(cb.ret is CRet.Handle)
     if wrap_pool { head.push("  %arp = call ptr @objc_autoreleasePoolPush()\n") }
     if m.uses_arena {
-        head.push("  %cb_base_p = ${rt_tls_addr_call(rt_mode, target, "@__blood_arena_base")}\n  %cb_base_in = load ptr, ptr %cb_base_p, align 8\n  %cb_arena_owned = icmp eq ptr %cb_base_in, null\n  %wm_p = ${rt_tls_addr_call(rt_mode, target, "@__blood_arena_wm")}\n  %wm_in = load i64, ptr %wm_p, align 8\n")
-        track_tls(mut memo, ["@__blood_arena_base", "@__blood_arena_wm"])
+        head.push("  %cb_base_p = ${rt_tls_addr_call(rt_mode, target, "@__bloody_arena_base")}\n  %cb_base_in = load ptr, ptr %cb_base_p, align 8\n  %cb_arena_owned = icmp eq ptr %cb_base_in, null\n  %wm_p = ${rt_tls_addr_call(rt_mode, target, "@__bloody_arena_wm")}\n  %wm_in = load i64, ptr %wm_p, align 8\n")
+        track_tls(mut memo, ["@__bloody_arena_base", "@__bloody_arena_wm"])
     }
     for k in 0..layout.caps.len() {
         let cap = layout.caps[k]
@@ -560,7 +560,7 @@ priv fn emit_objc_block_invoke(mut out: str, mut memo: EmitMemo, mut traps: Trap
     let blk_uw_save: bool = unwind_eh && !embeds_eh
     let blk_mask_node: bool = !unwind_eh && !guard_jmp && (rt_mode is RtMode.HostExport || rt_mode is RtMode.Shared) && !target_is_wasm(target)
     let guarded_pop: bool = wrap_pool && target_is_darwin(target) && apple_objc
-    let pop_sym: str = if guarded_pop { "blood_objc_try_pool_pop" } else { "objc_autoreleasePoolPop" }
+    let pop_sym: str = if guarded_pop { "bloody_objc_try_pool_pop" } else { "objc_autoreleasePoolPop" }
     push_cb_cont_save_clear(mut body, mut t, mut traps, rt_mode, target)?
     if embeds_eh {
         push_export_personality_decl(mut traps, rt_mode)
@@ -574,7 +574,7 @@ priv fn emit_objc_block_invoke(mut out: str, mut memo: EmitMemo, mut traps: Trap
     }
     if guarded_pop {
         let pop_link: str = if rt_mode is RtMode.HostExport { "" } else { "hidden " }
-        traps.sites.push(decl_row("@blood_objc_try_pool_pop", "declare ${pop_link}void @blood_objc_try_pool_pop(ptr) nounwind"))
+        traps.sites.push(decl_row("@bloody_objc_try_pool_pop", "declare ${pop_link}void @bloody_objc_try_pool_pop(ptr) nounwind"))
     }
     let unwind_mode = if unwind_eh { TrampUnwind.EhCleanup } else { TrampUnwind.Plain }
     let value = tramp_call(mut body, mut t, m, mut memo, f, abi, sym, move args, cb.ret, c_sret, "", "", "", 8, flags, unwind_mode)?
@@ -583,7 +583,7 @@ priv fn emit_objc_block_invoke(mut out: str, mut memo: EmitMemo, mut traps: Trap
         body.push("  store atomic i32 2, ptr %clp release, align 4\n")
     }
     let result = tramp_c_value(mut body, mut t, mut traps, m, mut memo, target, cb.ret, Option<u32>.Some(f.return_type), value)?
-    let pers: str = if embeds_eh { " personality ptr @__blood_export_personality" } else if unwind_eh { " personality ptr @__objc_personality_v0" } else { "" }
+    let pers: str = if embeds_eh { " personality ptr @__bloody_export_personality" } else if unwind_eh { " personality ptr @__objc_personality_v0" } else { "" }
     out.push("define internal $ext$rt $inv_sym(${c_join(c_params)}) ${loop_align(t.looped)}#0$pers {\nentry:\n${t.allocas}$head$body")
     tramp_arena_restore(mut out, m, flags)
     if m.uses_arena {
@@ -638,8 +638,8 @@ pub fn emit_objc_block_literal(mut out: str, mut fe: FnEmitter, c: FnCtx, m: Bir
         (0u64, "ptr", "@_NSConcreteStackBlock", 8u64),
         (1u64, "i32", "${layout.flags}", 4u64),
         (2u64, "i32", "0", 4u64),
-        (3u64, "ptr", "@__blood_blk_invoke_$tag", 8u64),
-        (4u64, "ptr", "@__blood_blk_desc_$tag", 8u64),
+        (3u64, "ptr", "@__bloody_blk_invoke_$tag", 8u64),
+        (4u64, "ptr", "@__bloody_blk_desc_$tag", 8u64),
     ] {
         let (fi, ty, val, al): (u64, str, str, u64) = h
         emit_ir3(mut out, fe, "  %bi_~n_~0 = getelementptr inbounds ~1, ptr ~2, i64 0, i32 ~0\n", id, "${fi}", bty, blk)

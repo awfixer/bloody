@@ -1,7 +1,7 @@
 /**
- * Main-thread TypeScript bridge to `/wasm/blood_requiem_seq.wasm` + `/wasm/blood_seq_worklet.js`.
+ * Main-thread TypeScript bridge to `/wasm/bloody_requiem_seq.wasm` + `/wasm/bloody_seq_worklet.js`.
  *
- * Streams lock-free stereo 48 kHz audio directly from the zero-`unsafe`, zero-import Blood `wasm32`
+ * Streams lock-free stereo 48 kHz audio directly from the zero-`unsafe`, zero-import Bloody `wasm32`
  * Step-Sequencer & Polyphonic Studio Synthesizer running on the OS audio thread inside an
  * `AudioWorkletProcessor`, dispatching exact sample-accurate 16th-note `BeatEvent`, `onPhase`,
  * `onLeadStep`, `onStop`, and 60 Hz 6-stem meter updates back to `RequiemLabPage` / `requiemStageFx`.
@@ -9,9 +9,9 @@
 
 import type { BeatEvent, RequiemPhase, StemLevels, VariationCallbacks } from "./requiemLabTypes"
 
-export const BLOOD_SEQ_WASM_URL = "/wasm/blood_requiem_seq.wasm"
-export const BLOOD_SEQ_WORKLET_URL = "/wasm/blood_seq_worklet.js"
-export const BLOOD_SEQ_WORKLET_NAME = "blood-requiem-seq"
+export const BLOOD_SEQ_WASM_URL = "/wasm/bloody_requiem_seq.wasm"
+export const BLOOD_SEQ_WORKLET_URL = "/wasm/bloody_seq_worklet.js"
+export const BLOOD_SEQ_WORKLET_NAME = "bloody-requiem-seq"
 
 export const SEQ_TRACK = {
   animeOp: 0,
@@ -77,7 +77,7 @@ const EV_FLAG_LEAD_STEP = 4
 const EV_FLAG_STOP = 8
 
 export interface RequiemSeqRuntimeStats {
-  backend: "idle" | "blood-wasm-worklet" | "webaudio-fallback"
+  backend: "idle" | "bloody-wasm-worklet" | "webaudio-fallback"
   workletLoaded: boolean
   wasmBytes: number
   blocksOrEvents: number
@@ -95,7 +95,7 @@ const runtimeStats: RequiemSeqRuntimeStats = {
 }
 
 if (typeof globalThis !== "undefined") {
-  ;(globalThis as Record<string, unknown>).__bloodRequiemSeqStats = runtimeStats
+  ;(globalThis as Record<string, unknown>).__bloodyRequiemSeqStats = runtimeStats
 }
 
 export function getRequiemSeqStats(): Readonly<RequiemSeqRuntimeStats> {
@@ -145,13 +145,13 @@ function loadSeqAssets(wasmUrl = BLOOD_SEQ_WASM_URL, workletUrl = BLOOD_SEQ_WORK
   return assetsPromise
 }
 
-/** Pre-fetches and compiles `/wasm/blood_requiem_seq.wasm` ahead of user gesture. */
+/** Pre-fetches and compiles `/wasm/bloody_requiem_seq.wasm` ahead of user gesture. */
 export function prefetchRequiemSeqAssets(): void {
   if (typeof window === "undefined" || typeof fetch !== "function") return
   void loadSeqAssets().catch(() => {})
 }
 
-/** Pre-fetches `/wasm/blood_requiem_seq.wasm` and registers `/wasm/blood_seq_worklet.js` on `ac`. */
+/** Pre-fetches `/wasm/bloody_requiem_seq.wasm` and registers `/wasm/bloody_seq_worklet.js` on `ac`. */
 export function warmRequiemSeqWorklet(ac: AudioContext): Promise<SeqAssets> {
   let reg = workletRegMap.get(ac)
   if (!reg) {
@@ -293,7 +293,7 @@ export class RequiemSeqWorkletSession {
 
     this.node = node
     this.outGain = out
-    runtimeStats.backend = "blood-wasm-worklet"
+    runtimeStats.backend = "bloody-wasm-worklet"
 
     node.port.onmessage = (e: MessageEvent) => {
       if (this.dead) return

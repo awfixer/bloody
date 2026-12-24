@@ -4,7 +4,7 @@
 /// worktree verification.
 namespace bdev;
 
-priv const CI_PKG_TESTS_USAGE: str = "usage: bdc-dev ci pkg-tests --members FILE [--blood BIN] [--db DIR] [--compare-base] [--all-pkgs] [--targets] [--max N] [--root DIR] [BASE]\n\nSelects tests reaching touched workspace packages (excluding std and compiler) and runs them\nvia `bdc --json test --all-reaching`.\n\nOptions:\n  --members FILE   Newline-separated workspace member directories (required)\n  --blood BIN      Bloody compiler binary (default: BLOOD env var or bdc[.exe])\n  --db DIR         Explicit Bloody store directory (default: isolated temp store; BLOOD_DB ignored)\n  --compare-base   Re-run failures in a temporary detached worktree at BASE\n  --all-pkgs       Select every member in --members except std and compiler\n  --targets        Print selected targets one per line and exit 0\n  --max N          Cap executed reaching tests (default: 3000)\n  --root DIR       Repository root (default: .)\n\nExit codes: 0 passed, 1 new failure, 2 usage/setup/fail-closed error.\n"
+priv const CI_PKG_TESTS_USAGE: str = "usage: bdc-dev ci pkg-tests --members FILE [--blood BIN] [--db DIR] [--compare-base] [--all-pkgs] [--targets] [--max N] [--root DIR] [BASE]\n\nSelects tests reaching touched workspace packages (excluding std and compiler) and runs them\nvia `bdc --json test --all-reaching`.\n\nOptions:\n  --members FILE   Newline-separated workspace member directories (required)\n  --blood BIN      Bloody compiler binary (default: BLOOD env var or bdc[.exe])\n  --db DIR         Explicit Bloody store directory (default: isolated temp store; BDC_DB ignored)\n  --compare-base   Re-run failures in a temporary detached worktree at BASE\n  --all-pkgs       Select every member in --members except std and compiler\n  --targets        Print selected targets one per line and exit 0\n  --max N          Cap executed reaching tests (default: 3000)\n  --root DIR       Repository root (default: .)\n\nExit codes: 0 passed, 1 new failure, 2 usage/setup/fail-closed error.\n"
 
 /// Outcome classification for one row parsed from a `bdc --json test` receipt.
 /// Execution failures (`ObservationFail`) are kept distinct from refusals (`RefusalFail`).
@@ -818,18 +818,18 @@ priv fn ci_pkg_arg_budget(arg: str) -> u64 {
     arg.len + extra
 }
 
-/// Splits `items` into command-line batches bounded by `max_bytes`, accounting for `blood_bin`,
+/// Splits `items` into command-line batches bounded by `max_bytes`, accounting for `bloody_bin`,
 /// `prefix_args`, the `--` option terminator, and quoting/separator/escape overhead. Fails closed
 /// with `.Err` if the prefix alone or any single operand exceeds `max_bytes`.
 pub fn ci_pkg_batch_items(
-    blood_bin: str,
+    bloody_bin: str,
     prefix_args: [str],
     items: [str],
     max_bytes: u64,
 ) -> Result<Vec<Vec<str>>, str> {
     let batches: Vec<Vec<str>> = []
     if items.len == 0u64 { return .Ok(batches) }
-    let base_bytes: u64 = ci_pkg_arg_budget(blood_bin) + ci_pkg_arg_budget("--")
+    let base_bytes: u64 = ci_pkg_arg_budget(bloody_bin) + ci_pkg_arg_budget("--")
     for p in prefix_args { base_bytes += ci_pkg_arg_budget(p) }
     if base_bytes >= max_bytes {
         return .Err("command prefix (${base_bytes} bytes) exceeds command-line budget (${max_bytes} bytes)")
@@ -886,8 +886,8 @@ priv fn ci_pkg_empty_receipt() -> CiPkgReceipt {
     }
 }
 
-priv fn ci_pkg_run_blood_batches(
-    blood_bin: str,
+priv fn ci_pkg_run_bloody_batches(
+    bloody_bin: str,
     prefix_args: [str],
     items: [str],
     cwd: str,
@@ -896,7 +896,7 @@ priv fn ci_pkg_run_blood_batches(
     allow_unknown_target: bool,
 ) -> Result<CiPkgReceipt, str> needs { std.sys.Process } {
     let total: CiPkgReceipt = ci_pkg_empty_receipt()
-    let batches: Vec<Vec<str>> = match ci_pkg_batch_items(blood_bin, prefix_args, items, VERIFY_CMDLINE_MAX_BYTES) {
+    let batches: Vec<Vec<str>> = match ci_pkg_batch_items(bloody_bin, prefix_args, items, VERIFY_CMDLINE_MAX_BYTES) {
         .Ok(b) => b,
         .Err(e) => return .Err(e),
     }
@@ -905,7 +905,7 @@ priv fn ci_pkg_run_blood_batches(
         for p in prefix_args { argv.push(p.clone()) }
         argv.push("--")
         for item in batch { argv.push(item.clone()) }
-        let run: CiRun = ci_exec(blood_bin, argv.view_of(), cwd, env_opt)
+        let run: CiRun = ci_exec(bloody_bin, argv.view_of(), cwd, env_opt)
         if !run.spawned { return .Err(run.stderr) }
         if std.text.trim(run.stdout).len == 0u64 {
             let detail: str = ci_first_output(run.stderr, run.stdout)
@@ -976,7 +976,7 @@ pub fn ci_pkg_fallback_targets(picked: [(str, str)], unknown: [str]) -> Vec<(str
 }
 
 priv fn ci_pkg_check_base_failures(
-    blood_abs: str,
+    bloody_abs: str,
     root_abs: str,
     base_oid: str,
     failed_names: [str],
@@ -999,16 +999,16 @@ priv fn ci_pkg_check_base_failures(
         return .Err(msg)
     }
     let env: Vec<str> = env_with_overrides(
-        ["BLOOD_DB", "FORCE_COLOR", "CLICOLOR_FORCE"],
-        ["BLOOD_TOOLCHAIN", "NO_COLOR"],
+        ["BDC_DB", "FORCE_COLOR", "CLICOLOR_FORCE"],
+        ["BDC_TOOLCHAIN", "NO_COLOR"],
         ["local", "1"],
     )
-    let load: CiRun = ci_exec(blood_abs, ["--db", db.clone(), "load", "--stage-only", "."], wt, .Some(env.view_of()))
+    let load: CiRun = ci_exec(bloody_abs, ["--db", db.clone(), "load", "--stage-only", "."], wt, .Some(env.view_of()))
     let out_res: Result<Vec<str>, str> = if !load.spawned || load.code != 0u64 {
         .Err("base worktree load failed: ${ci_first_output(load.stderr, load.stdout)}")
     } else {
         let prefix: [str; 6] = ["--db", db, "--frozen", "--json", "test", "--all-reaching"]
-        match ci_pkg_run_blood_batches(blood_abs, prefix, failed_names, wt, .Some(env.view_of()), false, false) {
+        match ci_pkg_run_bloody_batches(bloody_abs, prefix, failed_names, wt, .Some(env.view_of()), false, false) {
             .Ok(rec) => {
                 let top_err: Option<str> = .None
                 for row in rec.rows {
@@ -1059,7 +1059,7 @@ priv fn ci_pkg_check_base_failures(
 }
 
 /// Resolves an explicit `--db` flag canonically; `.None` leaves the caller to stage an isolated
-/// temporary store (ambient `BLOOD_DB` is never inherited).
+/// temporary store (ambient `BDC_DB` is never inherited).
 pub fn ci_pkg_resolve_db_opt(db_opt: Option<str>) -> Result<Option<str>, str> needs { std.sys.Fs } {
     match db_opt {
         .None => .Ok(.None),
@@ -1085,7 +1085,7 @@ priv fn ci_pkg_cleanup_head_tmp(head_tmp: Option<str>) needs { std.sys.Fs, std.s
 /// Runs `bdev ci pkg-tests`.
 pub fn run_ci_pkg_tests(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.ProcSys, std.sys.Stdio } {
     let members_file: Option<str> = .None
-    let blood_opt: Option<str> = .None
+    let bloody_opt: Option<str> = .None
     let db_opt: Option<str> = .None
     let compare_base: bool = false
     let all_pkgs: bool = false
@@ -1106,10 +1106,10 @@ pub fn run_ci_pkg_tests(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
             i += 1u64
         } else if tok == "--blood" {
             if i + 1u64 >= args.len { std.sys.Stdio.eprintln("bdc-dev ci pkg-tests: --blood requires a value"); return 2u8 }
-            blood_opt = .Some(args[i + 1u64].clone())
+            bloody_opt = .Some(args[i + 1u64].clone())
             i += 2u64
         } else if ci_split_flag_eq(tok, "--blood") is .Some(v) {
-            blood_opt = .Some(v)
+            bloody_opt = .Some(v)
             i += 1u64
         } else if tok == "--db" {
             if i + 1u64 >= args.len { std.sys.Stdio.eprintln("bdc-dev ci pkg-tests: --db requires a value"); return 2u8 }
@@ -1236,17 +1236,17 @@ pub fn run_ci_pkg_tests(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
         return ci_write_out("0 tests use what changed: passed=0 failed=0 skipped=0 failing-before=0\n")
     }
 
-    let blood_raw: str = match blood_opt {
+    let bloody_raw: str = match bloody_opt {
         .Some(b) => b,
-        .None => std.sys.Env.var("BLOOD") ?? default_blood_bin(),
+        .None => std.sys.Env.var("BLOOD") ?? default_bloody_bin(),
     }
-    let blood_abs: str = match ci_resolve_tool_bin(blood_raw) {
+    let bloody_abs: str = match ci_resolve_tool_bin(bloody_raw) {
         .Ok(p) => p,
         .Err(e) => { std.sys.Stdio.eprintln("bdc-dev ci pkg-tests: ${e}"); return 2u8 },
     }
     let head_env: Vec<str> = env_with_overrides(
-        ["BLOOD_DB", "FORCE_COLOR", "CLICOLOR_FORCE"],
-        ["BLOOD_TOOLCHAIN", "NO_COLOR"],
+        ["BDC_DB", "FORCE_COLOR", "CLICOLOR_FORCE"],
+        ["BDC_TOOLCHAIN", "NO_COLOR"],
         ["local", "1"],
     )
     let head_tmp: Option<str> = .None
@@ -1258,7 +1258,7 @@ pub fn run_ci_pkg_tests(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
                 .Err(e) => { std.sys.Stdio.eprintln("bdc-dev ci pkg-tests: ${e}"); return 2u8 },
             }
             let db_path: str = std.path.join_in(std.path.host_flavor(), td, "head-store")
-            let load: CiRun = ci_exec(blood_abs, ["--db", db_path.clone(), "load", "--stage-only", "."], root_abs, .Some(head_env.view_of()))
+            let load: CiRun = ci_exec(bloody_abs, ["--db", db_path.clone(), "load", "--stage-only", "."], root_abs, .Some(head_env.view_of()))
             if !load.spawned || load.code != 0u64 {
                 std.sys.Stdio.eprintln("bdc-dev ci pkg-tests: head store load failed: ${ci_first_output(load.stderr, load.stdout)}")
                 ci_remove_tree_quiet(td)
@@ -1272,7 +1272,7 @@ pub fn run_ci_pkg_tests(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
     let list_prefix: [str; 6] = ["--db", head_db.clone(), "--json", "test", "--all-reaching", "--list"]
     let target_list: Vec<str> = Vec.with_capacity(picked.len())
     for p in picked.view_of() { target_list.push(p.0.clone()) }
-    let listed: CiPkgReceipt = match ci_pkg_run_blood_batches(blood_abs, list_prefix, target_list.view_of(), root_abs, .Some(head_env.view_of()), true, true) {
+    let listed: CiPkgReceipt = match ci_pkg_run_bloody_batches(bloody_abs, list_prefix, target_list.view_of(), root_abs, .Some(head_env.view_of()), true, true) {
         .Ok(r) => r,
         .Err(e) => {
             std.sys.Stdio.eprintln("bdc-dev ci pkg-tests: ${e}")
@@ -1284,7 +1284,7 @@ pub fn run_ci_pkg_tests(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
         picked = ci_pkg_fallback_targets(picked.view_of(), listed.unknown_targets.view_of())
         let retry_targets: Vec<str> = Vec.with_capacity(picked.len())
         for p in picked.view_of() { retry_targets.push(p.0.clone()) }
-        listed = match ci_pkg_run_blood_batches(blood_abs, list_prefix, retry_targets.view_of(), root_abs, .Some(head_env.view_of()), true, false) {
+        listed = match ci_pkg_run_bloody_batches(bloody_abs, list_prefix, retry_targets.view_of(), root_abs, .Some(head_env.view_of()), true, false) {
             .Ok(r) => r,
             .Err(e) => {
                 std.sys.Stdio.eprintln("bdc-dev ci pkg-tests: ${e}")
@@ -1319,7 +1319,7 @@ pub fn run_ci_pkg_tests(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
 
     let run_rec: CiPkgReceipt = if names.len() > 0u64 {
         let run_prefix: [str; 5] = ["--db", head_db, "--json", "test", "--all-reaching"]
-        match ci_pkg_run_blood_batches(blood_abs, run_prefix, names.view_of(), root_abs, .Some(head_env.view_of()), false, false) {
+        match ci_pkg_run_bloody_batches(bloody_abs, run_prefix, names.view_of(), root_abs, .Some(head_env.view_of()), false, false) {
             .Ok(r) => r,
             .Err(e) => {
                 std.sys.Stdio.eprintln("bdc-dev ci pkg-tests: ${e}")
@@ -1356,7 +1356,7 @@ pub fn run_ci_pkg_tests(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
         }
         if fail_names.len() > 0u64 {
             let base_oid: str = base_oid_opt ?? ""
-            match ci_pkg_check_base_failures(blood_abs, root_abs, base_oid, fail_names.view_of()) {
+            match ci_pkg_check_base_failures(bloody_abs, root_abs, base_oid, fail_names.view_of()) {
                 .Ok(pre) => { pre_existing = pre },
                 .Err(e) => {
                     std.sys.Stdio.eprintln("bdc-dev ci pkg-tests: ${e}")

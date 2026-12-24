@@ -1,5 +1,5 @@
 /*
- * Narrow C11 shim bridging Blood's `pkg/quic` to libngtcp2 + libngtcp2_crypto_ossl + OpenSSL.
+ * Narrow C11 shim bridging Bloody's `pkg/quic` to libngtcp2 + libngtcp2_crypto_ossl + OpenSSL.
  *
  * Security & architecture notes:
  * - Zero bespoke cryptography: TLS 1.3 (RFC 9001), X.509 validation, CSPRNG (`RAND_bytes`),
@@ -376,7 +376,7 @@ static int bq_alpn_select_cb(
     return SSL_TLSEXT_ERR_OK;
 }
 
-void *blood_quic_tls_client_new(
+void *bloody_quic_tls_client_new(
     const uint8_t *alpn_wire,
     size_t alpn_len,
     const uint8_t *ca_pem,
@@ -504,7 +504,7 @@ void *blood_quic_tls_client_new(
     return ctx;
 }
 
-void *blood_quic_tls_server_new(
+void *bloody_quic_tls_server_new(
     const uint8_t *cert_pem,
     size_t cert_len,
     const uint8_t *key_pem,
@@ -621,7 +621,7 @@ fail:
     return NULL;
 }
 
-void blood_quic_tls_free(void *tls_ctx) {
+void bloody_quic_tls_free(void *tls_ctx) {
     bq_tls_release((bq_tls_ctx *)tls_ctx);
 }
 
@@ -1524,7 +1524,7 @@ static bq_conn *bq_conn_alloc_base(const bq_addr *local, const bq_addr *remote, 
     return c;
 }
 
-void blood_quic_conn_free(void *ptr) {
+void bloody_quic_conn_free(void *ptr) {
     if (!ptr) return;
     bq_conn *c = (bq_conn *)ptr;
     if (c->ssl) {
@@ -1578,7 +1578,7 @@ void blood_quic_conn_free(void *ptr) {
     free(c);
 }
 
-void *blood_quic_conn_client_new(
+void *bloody_quic_conn_client_new(
     void *tls_ctx_ptr,
     const uint8_t *server_name,
     size_t server_name_len,
@@ -1606,7 +1606,7 @@ void *blood_quic_conn_client_new(
     c->ssl = SSL_new(tctx->ssl_ctx);
     if (!c->ssl) {
         bq_set_ossl_err(err_buf, err_cap, err_len, "SSL_new failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     c->tls_ctx = bq_tls_retain(tctx);
@@ -1616,7 +1616,7 @@ void *blood_quic_conn_client_new(
     if (server_name && server_name_len > 0) {
         if (server_name_len >= 512u || memchr(server_name, 0, server_name_len) != NULL) {
             bq_set_err(err_buf, err_cap, err_len, "invalid server_name");
-            blood_quic_conn_free(c);
+            bloody_quic_conn_free(c);
             return NULL;
         }
         char host_buf[512];
@@ -1630,7 +1630,7 @@ void *blood_quic_conn_client_new(
         if (!is_ip) {
             if (SSL_set_tlsext_host_name(c->ssl, host_buf) != 1) {
                 bq_set_ossl_err(err_buf, err_cap, err_len, "SSL_set_tlsext_host_name failed");
-                blood_quic_conn_free(c);
+                bloody_quic_conn_free(c);
                 return NULL;
             }
         }
@@ -1642,7 +1642,7 @@ void *blood_quic_conn_client_new(
                 : X509_VERIFY_PARAM_set1_host(vparam, host_buf, server_name_len);
             if (ok != 1) {
                 bq_set_ossl_err(err_buf, err_cap, err_len, "failed to configure peer host verification");
-                blood_quic_conn_free(c);
+                bloody_quic_conn_free(c);
                 return NULL;
             }
         }
@@ -1650,12 +1650,12 @@ void *blood_quic_conn_client_new(
 
     if (ngtcp2_crypto_ossl_configure_client_session(c->ssl) != 0) {
         bq_set_ossl_err(err_buf, err_cap, err_len, "ngtcp2_crypto_ossl_configure_client_session failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     if (ngtcp2_crypto_ossl_ctx_new(&c->ossl_ctx, c->ssl) != 0) {
         bq_set_err(err_buf, err_cap, err_len, "ngtcp2_crypto_ossl_ctx_new failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
 
@@ -1665,7 +1665,7 @@ void *blood_quic_conn_client_new(
     if (RAND_bytes(dcid.data, (int)dcid.datalen) != 1 ||
         RAND_bytes(scid.data, (int)scid.datalen) != 1) {
         bq_set_err(err_buf, err_cap, err_len, "RAND_bytes failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
 
@@ -1675,7 +1675,7 @@ void *blood_quic_conn_client_new(
     bq_fill_callbacks(&cb, 0);
     if (bq_apply_settings_and_params(&settings, &params, cfg, now_ns, 0) != 0) {
         bq_set_err(err_buf, err_cap, err_len, "RAND_bytes failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     settings.rand_ctx.native_handle = c;
@@ -1701,12 +1701,12 @@ void *blood_quic_conn_client_new(
     );
     if (rv != 0) {
         bq_set_err(err_buf, err_cap, err_len, ngtcp2_strerror(rv));
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     if (c->rng_failed) {
         bq_set_err(err_buf, err_cap, err_len, "RAND_bytes failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     ngtcp2_conn_set_tls_native_handle(c->conn, c->ossl_ctx);
@@ -1716,7 +1716,7 @@ void *blood_quic_conn_client_new(
     return c;
 }
 
-void *blood_quic_conn_server_new(
+void *bloody_quic_conn_server_new(
     void *tls_ctx_ptr,
     const uint8_t *initial_pkt,
     size_t initial_len,
@@ -1764,7 +1764,7 @@ void *blood_quic_conn_server_new(
     c->ssl = SSL_new(tctx->ssl_ctx);
     if (!c->ssl) {
         bq_set_ossl_err(err_buf, err_cap, err_len, "SSL_new failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     c->tls_ctx = bq_tls_retain(tctx);
@@ -1773,12 +1773,12 @@ void *blood_quic_conn_server_new(
 
     if (ngtcp2_crypto_ossl_configure_server_session(c->ssl) != 0) {
         bq_set_ossl_err(err_buf, err_cap, err_len, "ngtcp2_crypto_ossl_configure_server_session failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     if (ngtcp2_crypto_ossl_ctx_new(&c->ossl_ctx, c->ssl) != 0) {
         bq_set_err(err_buf, err_cap, err_len, "ngtcp2_crypto_ossl_ctx_new failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
 
@@ -1786,7 +1786,7 @@ void *blood_quic_conn_server_new(
     scid.datalen = BQ_SCID_LEN;
     if (RAND_bytes(scid.data, (int)scid.datalen) != 1) {
         bq_set_err(err_buf, err_cap, err_len, "RAND_bytes failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
 
@@ -1796,7 +1796,7 @@ void *blood_quic_conn_server_new(
     bq_fill_callbacks(&cb, 1);
     if (bq_apply_settings_and_params(&settings, &params, cfg, now_ns, 1) != 0) {
         bq_set_err(err_buf, err_cap, err_len, "RAND_bytes failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     settings.rand_ctx.native_handle = c;
@@ -1824,12 +1824,12 @@ void *blood_quic_conn_server_new(
     );
     if (rv != 0) {
         bq_set_err(err_buf, err_cap, err_len, ngtcp2_strerror(rv));
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     if (c->rng_failed) {
         bq_set_err(err_buf, err_cap, err_len, "RAND_bytes failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     ngtcp2_conn_set_tls_native_handle(c->conn, c->ossl_ctx);
@@ -1843,12 +1843,12 @@ void *blood_quic_conn_server_new(
     int read_rv = ngtcp2_conn_read_pkt(c->conn, &path, &pi, initial_pkt, initial_len, now_ns);
     if (bq_transport_error(c) != BQ_OK) {
         bq_set_err(err_buf, err_cap, err_len, c->rng_failed ? "RAND_bytes failed" : "client ALPN verification failed");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     if (read_rv != 0) {
         bq_set_err(err_buf, err_cap, err_len, ngtcp2_strerror(read_rv));
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     ngtcp2_conn_info ci;
@@ -1856,7 +1856,7 @@ void *blood_quic_conn_server_new(
     ngtcp2_conn_get_conn_info2(c->conn, &ci);
     if (ci.pkt_recv == 0) {
         bq_set_err(err_buf, err_cap, err_len, "initial packet discarded");
-        blood_quic_conn_free(c);
+        bloody_quic_conn_free(c);
         return NULL;
     }
     return c;
@@ -1866,7 +1866,7 @@ void *blood_quic_conn_server_new(
 /* Packet pump (read, write, batch write, expiry, close)                      */
 /* -------------------------------------------------------------------------- */
 
-int32_t blood_quic_conn_read_pkt(
+int32_t bloody_quic_conn_read_pkt(
     void *ptr,
     const uint8_t *pkt,
     size_t pkt_len,
@@ -2144,7 +2144,7 @@ static int32_t bq_write_one_pkt(
     }
 }
 
-int32_t blood_quic_conn_write_pkt(
+int32_t bloody_quic_conn_write_pkt(
     void *ptr,
     uint8_t *out,
     size_t out_cap,
@@ -2166,7 +2166,7 @@ int32_t blood_quic_conn_write_pkt(
     return rv;
 }
 
-int32_t blood_quic_conn_write_batch(
+int32_t bloody_quic_conn_write_batch(
     void *ptr,
     uint8_t *out,
     size_t out_cap,
@@ -2230,13 +2230,13 @@ int32_t blood_quic_conn_write_batch(
     return BQ_OK;
 }
 
-uint64_t blood_quic_conn_expiry(void *ptr) {
+uint64_t bloody_quic_conn_expiry(void *ptr) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->conn) return UINT64_MAX;
     return ngtcp2_conn_get_expiry2(c->conn);
 }
 
-int32_t blood_quic_conn_handle_expiry(void *ptr, uint64_t now_ns) {
+int32_t bloody_quic_conn_handle_expiry(void *ptr, uint64_t now_ns) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->conn) return BQ_ERR_INVALID_ARG;
     if (bq_transport_error(c) != BQ_OK) return bq_transport_error(c);
@@ -2251,7 +2251,7 @@ int32_t blood_quic_conn_handle_expiry(void *ptr, uint64_t now_ns) {
     return bq_map_ngtcp2_err(rv);
 }
 
-int32_t blood_quic_conn_close(
+int32_t bloody_quic_conn_close(
     void *ptr,
     uint64_t app_code,
     const uint8_t *reason,
@@ -2303,7 +2303,7 @@ int32_t blood_quic_conn_close(
 /* Connection metadata, stats, key update, SCIDs                              */
 /* -------------------------------------------------------------------------- */
 
-void blood_quic_conn_status(void *ptr, bq_conn_status *out) {
+void bloody_quic_conn_status(void *ptr, bq_conn_status *out) {
     if (!out) return;
     memset(out, 0, sizeof(*out));
     bq_conn *c = (bq_conn *)ptr;
@@ -2331,7 +2331,7 @@ void blood_quic_conn_status(void *ptr, bq_conn_status *out) {
     }
 }
 
-int32_t blood_quic_conn_alpn(void *ptr, uint8_t *out, size_t out_cap) {
+int32_t bloody_quic_conn_alpn(void *ptr, uint8_t *out, size_t out_cap) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->ssl) return 0;
     const unsigned char *alpn = NULL;
@@ -2343,7 +2343,7 @@ int32_t blood_quic_conn_alpn(void *ptr, uint8_t *out, size_t out_cap) {
     return (int32_t)alpn_len;
 }
 
-size_t blood_quic_conn_close_reason(void *ptr, uint8_t *out, size_t out_cap) {
+size_t bloody_quic_conn_close_reason(void *ptr, uint8_t *out, size_t out_cap) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->conn || !out || out_cap == 0) return 0;
     const ngtcp2_ccerr *cc = ngtcp2_conn_get_ccerr2(c->conn);
@@ -2354,7 +2354,7 @@ size_t blood_quic_conn_close_reason(void *ptr, uint8_t *out, size_t out_cap) {
     return n;
 }
 
-void blood_quic_conn_stats(void *ptr, bq_conn_stats *out) {
+void bloody_quic_conn_stats(void *ptr, bq_conn_stats *out) {
     if (!out) return;
     memset(out, 0, sizeof(*out));
     bq_conn *c = (bq_conn *)ptr;
@@ -2376,7 +2376,7 @@ void blood_quic_conn_stats(void *ptr, bq_conn_stats *out) {
     out->bytes_lost = ci.bytes_lost;
 }
 
-int32_t blood_quic_conn_remote_params(void *ptr, bq_remote_params *out) {
+int32_t bloody_quic_conn_remote_params(void *ptr, bq_remote_params *out) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->conn || !out) return BQ_ERR_INVALID_ARG;
     const ngtcp2_transport_params *rp = ngtcp2_conn_get_remote_transport_params2(c->conn);
@@ -2394,7 +2394,7 @@ int32_t blood_quic_conn_remote_params(void *ptr, bq_remote_params *out) {
     return BQ_OK;
 }
 
-int32_t blood_quic_conn_remote_addr(void *ptr, bq_addr *out) {
+int32_t bloody_quic_conn_remote_addr(void *ptr, bq_addr *out) {
     if (!out) return BQ_ERR_INVALID_ARG;
     memset(out, 0, sizeof(*out));
     bq_conn *c = (bq_conn *)ptr;
@@ -2403,14 +2403,14 @@ int32_t blood_quic_conn_remote_addr(void *ptr, bq_addr *out) {
     return out->family != 0 ? BQ_OK : BQ_ERR_INVALID_STATE;
 }
 
-int32_t blood_quic_conn_key_update(void *ptr, uint64_t now_ns) {
+int32_t bloody_quic_conn_key_update(void *ptr, uint64_t now_ns) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->conn) return BQ_ERR_INVALID_ARG;
     int rv = ngtcp2_conn_initiate_key_update(c->conn, now_ns);
     return bq_map_ngtcp2_err(rv);
 }
 
-size_t blood_quic_conn_scids(void *ptr, uint8_t *out, size_t max_cids, uint8_t *lens_out) {
+size_t bloody_quic_conn_scids(void *ptr, uint8_t *out, size_t max_cids, uint8_t *lens_out) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->conn || !out || !lens_out || max_cids == 0) return 0;
     size_t n = ngtcp2_conn_get_scid(c->conn, NULL);
@@ -2435,7 +2435,7 @@ size_t blood_quic_conn_scids(void *ptr, uint8_t *out, size_t max_cids, uint8_t *
 /* Streams                                                                    */
 /* -------------------------------------------------------------------------- */
 
-int32_t blood_quic_stream_open(void *ptr, uint32_t is_uni, int64_t *stream_id_out) {
+int32_t bloody_quic_stream_open(void *ptr, uint32_t is_uni, int64_t *stream_id_out) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->conn || !stream_id_out) return BQ_ERR_INVALID_ARG;
     int64_t sid = -1;
@@ -2449,7 +2449,7 @@ int32_t blood_quic_stream_open(void *ptr, uint32_t is_uni, int64_t *stream_id_ou
     return BQ_OK;
 }
 
-int32_t blood_quic_stream_write(
+int32_t bloody_quic_stream_write(
     void *ptr,
     int64_t stream_id,
     const uint8_t *data,
@@ -2515,7 +2515,7 @@ int32_t blood_quic_stream_write(
     return BQ_OK;
 }
 
-int32_t blood_quic_stream_readable(
+int32_t bloody_quic_stream_readable(
     void *ptr,
     int64_t stream_id,
     size_t *avail_out,
@@ -2543,7 +2543,7 @@ int32_t blood_quic_stream_readable(
     return BQ_OK;
 }
 
-int32_t blood_quic_stream_read(
+int32_t bloody_quic_stream_read(
     void *ptr,
     int64_t stream_id,
     uint8_t *out,
@@ -2605,7 +2605,7 @@ int32_t blood_quic_stream_read(
     return BQ_OK;
 }
 
-int32_t blood_quic_stream_reset(void *ptr, int64_t stream_id, uint64_t app_code) {
+int32_t bloody_quic_stream_reset(void *ptr, int64_t stream_id, uint64_t app_code) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->conn || stream_id < 0) return BQ_ERR_INVALID_ARG;
     int rv = ngtcp2_conn_shutdown_stream_write(c->conn, 0, stream_id, app_code);
@@ -2619,7 +2619,7 @@ int32_t blood_quic_stream_reset(void *ptr, int64_t stream_id, uint64_t app_code)
     return bq_map_ngtcp2_err(rv);
 }
 
-int32_t blood_quic_stream_stop_sending(void *ptr, int64_t stream_id, uint64_t app_code) {
+int32_t bloody_quic_stream_stop_sending(void *ptr, int64_t stream_id, uint64_t app_code) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->conn || stream_id < 0) return BQ_ERR_INVALID_ARG;
     int rv = ngtcp2_conn_shutdown_stream_read(c->conn, 0, stream_id, app_code);
@@ -2641,13 +2641,13 @@ int32_t blood_quic_stream_stop_sending(void *ptr, int64_t stream_id, uint64_t ap
     return bq_map_ngtcp2_err(rv);
 }
 
-size_t blood_quic_conn_stream_count(void *ptr) {
+size_t bloody_quic_conn_stream_count(void *ptr) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c) return 0;
     return c->stream_count;
 }
 
-int32_t blood_quic_stream_state(void *ptr, int64_t stream_id, bq_stream_state *out) {
+int32_t bloody_quic_stream_state(void *ptr, int64_t stream_id, bq_stream_state *out) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->conn || !out || stream_id < 0) return BQ_ERR_INVALID_ARG;
     memset(out, 0, sizeof(*out));
@@ -2673,7 +2673,7 @@ int32_t blood_quic_stream_state(void *ptr, int64_t stream_id, bq_stream_state *o
 /* Events, datagrams, stateless version negotiation, UDP socket tuning        */
 /* -------------------------------------------------------------------------- */
 
-int32_t blood_quic_conn_next_event(void *ptr, bq_event *out) {
+int32_t bloody_quic_conn_next_event(void *ptr, bq_event *out) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !out) return BQ_ERR_INVALID_ARG;
     if (c->ev_len == 0) {
@@ -2703,7 +2703,7 @@ int32_t blood_quic_conn_next_event(void *ptr, bq_event *out) {
     return 1;
 }
 
-int32_t blood_quic_dgram_send(void *ptr, const uint8_t *data, size_t len) {
+int32_t bloody_quic_dgram_send(void *ptr, const uint8_t *data, size_t len) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !c->conn || (len > 0 && !data)) return BQ_ERR_INVALID_ARG;
     const ngtcp2_transport_params *rp = ngtcp2_conn_get_remote_transport_params2(c->conn);
@@ -2731,7 +2731,7 @@ int32_t blood_quic_dgram_send(void *ptr, const uint8_t *data, size_t len) {
     return BQ_OK;
 }
 
-int32_t blood_quic_dgram_recv(void *ptr, uint8_t *out, size_t out_cap, size_t *len_out) {
+int32_t bloody_quic_dgram_recv(void *ptr, uint8_t *out, size_t out_cap, size_t *len_out) {
     bq_conn *c = (bq_conn *)ptr;
     if (!c || !len_out) return BQ_ERR_INVALID_ARG;
     *len_out = 0;
@@ -2758,7 +2758,7 @@ int32_t blood_quic_dgram_recv(void *ptr, uint8_t *out, size_t out_cap, size_t *l
     return 1;
 }
 
-int32_t blood_quic_write_version_neg(
+int32_t bloody_quic_write_version_neg(
     const uint8_t *dcid,
     size_t dcid_len,
     const uint8_t *scid,
@@ -2792,7 +2792,7 @@ int32_t blood_quic_write_version_neg(
     return BQ_OK;
 }
 
-int32_t blood_quic_tune_udp_fd(int32_t fd, uint32_t buf_bytes) {
+int32_t bloody_quic_tune_udp_fd(int32_t fd, uint32_t buf_bytes) {
     if (fd < 0) return BQ_ERR_INVALID_ARG;
     int sz = (buf_bytes > (uint32_t)INT_MAX) ? INT_MAX : (int)buf_bytes;
     /* Best-effort kernel socket buffer sizing; fall back gracefully if capped by OS sysctl. */
@@ -2822,7 +2822,7 @@ extern ssize_t sendmsg_x(int s, const struct bq_msghdr_x *msgp, unsigned int cnt
 extern ssize_t recvmsg_x(int s, struct bq_msghdr_x *msgp, unsigned int cnt, int flags);
 #endif
 
-int32_t blood_quic_udp_send_batch(
+int32_t bloody_quic_udp_send_batch(
     int32_t fd,
     const bq_addr *remote,
     const uint8_t *buf,
@@ -2910,7 +2910,7 @@ int32_t blood_quic_udp_send_batch(
 #endif
 }
 
-int32_t blood_quic_udp_recv_batch(
+int32_t bloody_quic_udp_recv_batch(
     int32_t fd,
     uint8_t *buf,
     size_t slot_stride,
@@ -2991,7 +2991,7 @@ int32_t blood_quic_udp_recv_batch(
 #endif
 }
 
-int32_t blood_quic_conn_recv_udp_batch(
+int32_t bloody_quic_conn_recv_udp_batch(
     int32_t fd,
     void *ptr,
     const bq_addr *local,
@@ -3015,7 +3015,7 @@ int32_t blood_quic_conn_recv_udp_batch(
     uint32_t lens[BQ_UDP_BATCH_MAX];
     bq_addr remotes[BQ_UDP_BATCH_MAX];
     size_t got = 0;
-    int32_t rrv = blood_quic_udp_recv_batch(fd, c->rx_slab, 2048u, lens, remotes, max_pkts, &got);
+    int32_t rrv = bloody_quic_udp_recv_batch(fd, c->rx_slab, 2048u, lens, remotes, max_pkts, &got);
     if (rrv != BQ_OK) return rrv;
     if (got == 0) return BQ_OK;
 

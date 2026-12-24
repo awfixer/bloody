@@ -1260,8 +1260,8 @@ uint64_t ui_gpu_render_scene(
     if (sidebar) {
         QuadInst bg;
         memset(&bg, 0, sizeof(bg));
-        bg.rect = (blood_f32x4){ 0.0f, 0.0f, sidebar_w_pt, (float)g->height_pt };
-        bg.fill = (blood_f16x4){ (_Float16)srgb_to_lin(24), (_Float16)srgb_to_lin(24), (_Float16)srgb_to_lin(26), (_Float16)1.0f };
+        bg.rect = (bloody_f32x4){ 0.0f, 0.0f, sidebar_w_pt, (float)g->height_pt };
+        bg.fill = (bloody_f16x4){ (_Float16)srgb_to_lin(24), (_Float16)srgb_to_lin(24), (_Float16)srgb_to_lin(26), (_Float16)1.0f };
         g->quads[qn++] = bg;
         ui_band_mask_set(base_mask, 0u);
     }
@@ -2627,7 +2627,7 @@ static bool ui_linux_measure_visible(
     for (uint32_t k = 0; k < 4u; k++) {
         TextRun tr;
         memset(&tr, 0, sizeof(tr));
-        tr.rect = (blood_f32x4){ (float)k * q_pt, 0.0f, box_w, box_h };
+        tr.rect = (bloody_f32x4){ (float)k * q_pt, 0.0f, box_w, box_h };
         tr.byte_off = 0u;
         tr.byte_len = len;
         tr.size_milli = eff_sm;

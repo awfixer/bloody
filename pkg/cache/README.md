@@ -51,5 +51,5 @@ Pure-Bloody, zero-`unsafe`, zero-FFI bounded generic caches (`Lru`, `Cache`, `Sh
 bdc check pkg/cache/
 bdc lint pkg/cache/
 bdc test pkg/cache/
-BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 bdc test --release pkg/cache/
+BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1 bdc test --release pkg/cache/
 ```

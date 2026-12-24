@@ -3,10 +3,10 @@
 # of dev-x64-edit-oracle.sh, from BEFORE cold worker startup. Don't benchmark
 # under ptrace. Count even failed exec attempts in the resident windows.
 set -eu
-: "${BLOOD_COMPILER:?same compiler used for the trace}"
+: "${BDC_COMPILER:?same compiler used for the trace}"
 test "$#" = 2 || { echo "usage: $0 ORACLE_DIR EXEC_TRACE" >&2; exit 2; }
 test -s "$1/columns" && test -s "$1/times" && test -s "$2" || exit 1
-LC_ALL=C awk -v root="$1" -v cc="$(realpath "$BLOOD_COMPILER")" '
+LC_ALL=C awk -v root="$1" -v cc="$(realpath "$BDC_COMPILER")" '
 NR==FNR {
     if ($3==0 || $1=="fresh") next
     file=root "/" $3 "." $1 ".window"

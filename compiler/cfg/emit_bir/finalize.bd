@@ -1,6 +1,6 @@
 /// Post-emission block passes, call-mut indexing, view rewrites, and BIR type helpers for `emit_bir.bd`.
 /// Covers `remap_bir_blocks`, `fold_identity_tag_switches`, `cold_trap_tails_last`, `write_call_muts`, `write_view_*`, and `bir_*`.
-namespace blood.cfg;
+namespace bloody.cfg;
 
 /// Map a surviving terminator target through `to_new`, trapping instead of indexing out of bounds
 /// or emitting a dropped (`std.u32.MAX`) sentinel as a live block id.
@@ -312,11 +312,11 @@ priv fn mut_path_hash_finish(h: u64) -> u64 { h ^ (h >> 32) }
 
 /// Convert one path step into its BIR form, or None where the tracked prefix ends.
 @inline
-priv fn path_step_to_bir_mut(step: blood.PathStep) -> Option<compiler.BirMutStep> {
+priv fn path_step_to_bir_mut(step: bloody.PathStep) -> Option<compiler.BirMutStep> {
     match step {
-        blood.PathStep.Field { index } => Option.Some(compiler.BirMutStep.Field { field_idx: index.to_u64() })
-        blood.PathStep.VariantField { variant, index } => Option.Some(compiler.BirMutStep.Variant { variant_idx: variant, field_idx: index.to_u64() })
-        blood.PathStep.Element | blood.PathStep.Deref | blood.PathStep.UnionField => Option.None
+        bloody.PathStep.Field { index } => Option.Some(compiler.BirMutStep.Field { field_idx: index.to_u64() })
+        bloody.PathStep.VariantField { variant, index } => Option.Some(compiler.BirMutStep.Variant { variant_idx: variant, field_idx: index.to_u64() })
+        bloody.PathStep.Element | bloody.PathStep.Deref | bloody.PathStep.UnionField => Option.None
     }
 }
 
@@ -329,7 +329,7 @@ priv fn mut_path_hash_mix_step(h: u64, step: compiler.BirMutStep) -> u64 {
 }
 
 @overflow(wrap)
-priv fn mut_path_hash_steps(steps: Vec<blood.PathStep>, plen: u64) -> u64 {
+priv fn mut_path_hash_steps(steps: Vec<bloody.PathStep>, plen: u64) -> u64 {
     let h = mut_path_mix(MUT_PATH_HASH_SEED, plen)
     for k in 0..plen {
         match path_step_to_bir_mut(steps[k]) {
@@ -349,7 +349,7 @@ priv fn mut_path_hash_bir(steps: Vec<compiler.BirMutStep>) -> u64 {
 }
 
 @inline
-priv fn mut_path_prefix_len(steps: Vec<blood.PathStep>) -> u64 {
+priv fn mut_path_prefix_len(steps: Vec<bloody.PathStep>) -> u64 {
     let n = steps.len()
     let len: u64 = 0
     while len < n {
@@ -360,7 +360,7 @@ priv fn mut_path_prefix_len(steps: Vec<blood.PathStep>) -> u64 {
 }
 
 @inline
-priv fn mut_path_matches(existing: Vec<compiler.BirMutStep>, steps: Vec<blood.PathStep>, plen: u64) -> bool {
+priv fn mut_path_matches(existing: Vec<compiler.BirMutStep>, steps: Vec<bloody.PathStep>, plen: u64) -> bool {
     if existing.len() != plen { return false }
     for k in 0..plen {
         match path_step_to_bir_mut(steps[k]) {
@@ -403,7 +403,7 @@ priv fn path_index_insert(mut ps: PathIndex, k: u64, h: u64) {
     }
 }
 
-priv fn write_call_mut_add_steps(at: u64, j: u64, steps: Vec<blood.PathStep>, plen: u64, mut paths: Vec<Vec<compiler.BirMutStep>>, mut index: CallMutIndex) {
+priv fn write_call_mut_add_steps(at: u64, j: u64, steps: Vec<bloody.PathStep>, plen: u64, mut paths: Vec<Vec<compiler.BirMutStep>>, mut index: CallMutIndex) {
     if paths.len() <= CALL_MUT_INLINE_LIMIT {
         for k in 0..paths.len() { if mut_path_matches(paths[k], steps, plen) { return } }
         paths.push(write_mut_path(steps, plen))
@@ -426,7 +426,7 @@ priv fn write_call_mut_add_steps(at: u64, j: u64, steps: Vec<blood.PathStep>, pl
     path_index_insert(mut index.path_sets[sid], k, h)
 }
 
-priv fn write_call_mut_op(env: WriteEnv, n_env_ops: u64, i: u64, key: u32, conventions: Vec<blood.Binder>, mut out: Vec<compiler.BirCallMut>, mut index: CallMutIndex) {
+priv fn write_call_mut_op(env: WriteEnv, n_env_ops: u64, i: u64, key: u32, conventions: Vec<bloody.Binder>, mut out: Vec<compiler.BirCallMut>, mut index: CallMutIndex) {
     let at = if out.len() <= CALL_MUT_INLINE_LIMIT {
         for k in 0..out.len() { if out[k].callee == key { break k } } else { out.len() }
     } else {
@@ -442,7 +442,7 @@ priv fn write_call_mut_op(env: WriteEnv, n_env_ops: u64, i: u64, key: u32, conve
         }
     }
     let need = conventions.len()
-    while need > 0 && !(conventions[need - 1] is blood.Binder.Mut) { need -= 1 }
+    while need > 0 && !(conventions[need - 1] is bloody.Binder.Mut) { need -= 1 }
     if need == 0 { return }
     if out[at].args.len() < need {
         out[at].args.reserve(need - out[at].args.len())
@@ -451,7 +451,7 @@ priv fn write_call_mut_op(env: WriteEnv, n_env_ops: u64, i: u64, key: u32, conve
     let has_env = i < n_env_ops
     let n_changed = if has_env { env.ops[i].changed.len() } else { 0 }
     for j in 0..need {
-        if !(conventions[j] is blood.Binder.Mut) { continue }
+        if !(conventions[j] is bloody.Binder.Mut) { continue }
         if has_env && j < n_changed && env.ops[i].changed[j] is Option.Some(value) {
             for vi in 0..value.len() {
                 let plen = mut_path_prefix_len(value[vi])
@@ -476,25 +476,25 @@ priv fn write_call_muts(env: WriteEnv, g: Cfg) -> Vec<compiler.BirCallMut> {
     let vals = env.call_refs.values_view()
     let prev: u64 = 0
     let sorted = for c in 0..n_refs {
-        let idx = blood.Ordinal.index(keys[c])
+        let idx = bloody.Ordinal.index(keys[c])
         if c > 0 && idx <= prev { break false }
         prev = idx
     } else { true }
     if sorted {
         for c in 0..n_refs {
-            let i = blood.Ordinal.index(keys[c])
+            let i = bloody.Ordinal.index(keys[c])
             if i >= n_ops { break }
             let Op.Call { callee, conventions, .. } = g.ops.rows[i] else { continue }
-            if callee is blood.Callee.Local { continue }
+            if callee is bloody.Callee.Local { continue }
             if i < n_env_ops && env.ops[i].extern_call is Option.Some { continue }
             write_call_mut_op(env, n_env_ops, i, vals[c], conventions, mut out, mut index)
         }
     } else {
         for i in 0..n_ops {
             let Op.Call { callee, conventions, .. } = g.ops.rows[i] else { continue }
-            if callee is blood.Callee.Local { continue }
+            if callee is bloody.Callee.Local { continue }
             if i < n_env_ops && env.ops[i].extern_call is Option.Some { continue }
-            let Option.Some(key) = env.call_refs.lookup(blood.Ordinal.of(i)) else { continue }
+            let Option.Some(key) = env.call_refs.lookup(bloody.Ordinal.of(i)) else { continue }
             write_call_mut_op(env, n_env_ops, i, key, conventions, mut out, mut index)
         }
     }
@@ -503,7 +503,7 @@ priv fn write_call_muts(env: WriteEnv, g: Cfg) -> Vec<compiler.BirCallMut> {
 
 /// A callee-changed path's valid prefix (`0..plen`) as BIR steps; an index, deref or union field
 /// ends the prefix in `mut_path_prefix_len`, so all below it counts.
-priv fn write_mut_path(steps: Vec<blood.PathStep>, plen: u64) -> Vec<compiler.BirMutStep> {
+priv fn write_mut_path(steps: Vec<bloody.PathStep>, plen: u64) -> Vec<compiler.BirMutStep> {
     if plen == 0 { return [] }
     let out = Vec.with_capacity<compiler.BirMutStep>(plen)
     for i in 0..plen { match path_step_to_bir_mut(steps[i]) {

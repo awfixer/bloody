@@ -1,8 +1,8 @@
 /// S2 lender eligibility, bitset/sparse loan tables (`S2LoanTab`), BIR temp/place queries,
 /// and stack-closure capture touch analysis for `plan.bd`.
-namespace blood.own;
+namespace bloody.own;
 
-priv fn plan_s2_eligible_local(source: blood.cfg.Cfg, env: blood.cfg.WriteEnv, domains: BodyDomains, in_place: Vec<bool>, slot_loan: bool, loc: u64, mut memo: compiler.AbiMemo) -> bool {
+priv fn plan_s2_eligible_local(source: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, domains: BodyDomains, in_place: Vec<bool>, slot_loan: bool, loc: u64, mut memo: compiler.AbiMemo) -> bool {
     let pc = source.header.param_count.to_u64()
     let nl = source.locals.rows.len()
     let ns = env.header.slots.len()
@@ -10,7 +10,7 @@ priv fn plan_s2_eligible_local(source: blood.cfg.Cfg, env: blood.cfg.WriteEnv, d
     if loc >= domains.local_root_cap.len() || domains.local_root_cap[loc] != RootCap.Owned { return false }
     let is_in_place = loc < in_place.len() && in_place[loc]
     if !slot_loan && is_in_place { return false }
-    let ti = blood.Ordinal.index(source.locals.rows[loc].ty)
+    let ti = bloody.Ordinal.index(source.locals.rows[loc].ty)
     // Linear locals (including structs, tuples, and enums holding linear fields) are excluded:
     // on unreachable paths their live drop is skipped, so a `DropKind.ScopeEnd` marker would emit
     // `DropSlot` on an initialized linear slot and trip `OwnRule.LinearAtExit`.
@@ -23,7 +23,7 @@ priv fn plan_s2_eligible_local(source: blood.cfg.Cfg, env: blood.cfg.WriteEnv, d
 /// Each receives a whole-slot no-free `DropSlot` marker (`DropKind.ScopeEnd`) before every
 /// non-conflicting `Op.ScopeEnd`, and slots with at least one surviving marker keep
 /// `BirSlotOwn.Ordinary` in `plan_boundary_kinds`.
-priv fn plan_s2_lenders(source: blood.cfg.Cfg, env: blood.cfg.WriteEnv, domains: BodyDomains, mode: ModeResult, flow: FlowResult, mut memo: compiler.AbiMemo) -> Vec<bool> {
+priv fn plan_s2_lenders(source: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, domains: BodyDomains, mode: ModeResult, flow: FlowResult, mut memo: compiler.AbiMemo) -> Vec<bool> {
     let nl = source.locals.rows.len()
     let pc = source.header.param_count.to_u64()
     let out = Vec.filled(nl, false)
@@ -31,32 +31,32 @@ priv fn plan_s2_lenders(source: blood.cfg.Cfg, env: blood.cfg.WriteEnv, domains:
     let in_place = mode_in_place_borrow_locals(source, domains, mode)
     for li in 0..flow.loans.metas.len() {
         let meta = flow.loans.metas[li]
-        if meta.starts is blood.cfg.Point.BlockEntry { continue }
+        if meta.starts is bloody.cfg.Point.BlockEntry { continue }
         if meta.role is LoanRole.Entry || meta.role is LoanRole.Copy || meta.role is LoanRole.FrameAlias { continue }
         let slot = check_slot_loan(source, domains, flow.loans, li)
         let borrows_storage = if slot { true }
-            else if meta.role is LoanRole.Use { source.op_view(meta.site) is blood.cfg.Op.Closure }
+            else if meta.role is LoanRole.Use { source.op_view(meta.site) is bloody.cfg.Op.Closure }
             else if meta.role is LoanRole.Result {
                 match source.op_view(meta.site) {
-                    blood.cfg.Op.Intrinsic => true
-                    blood.cfg.Op.Call => plan_call_mints_borrow(source, domains, mode, meta.site)
+                    bloody.cfg.Op.Intrinsic => true
+                    bloody.cfg.Op.Call => plan_call_mints_borrow(source, domains, mode, meta.site)
                     _ => false
                 }
             } else { false }
         if !borrows_storage { continue }
         for k in 0..meta.lender_len.to_u64() {
             let lp = flow.loans.lender_pool[meta.lender_off.to_u64() + k]
-            let pi = blood.Ordinal.index(lp)
+            let pi = bloody.Ordinal.index(lp)
             if pi >= domains.tree.paths.len() { continue }
-            let blood.cfg.Root.Local { local } = domains.tree.paths[pi].root else { continue }
-            let loc = blood.Ordinal.index(local)
-            if !slot && (source.op_view(meta.site) is blood.cfg.Op.Call) && !plan_call_passes_by_place(source, env, meta.site, blood.cfg.Root.Local { local }) { continue }
+            let bloody.cfg.Root.Local { local } = domains.tree.paths[pi].root else { continue }
+            let loc = bloody.Ordinal.index(local)
+            if !slot && (source.op_view(meta.site) is bloody.cfg.Op.Call) && !plan_call_passes_by_place(source, env, meta.site, bloody.cfg.Root.Local { local }) { continue }
             if flow_behind_handle(domains, lp) || !(slot || path_handle(domains, lp) == HandleKind.Storage) { continue }
             if plan_s2_eligible_local(source, env, domains, in_place, slot, loc, mut memo) { out[loc] = true }
         }
-        if meta.source is LoanSource.FrameLocal { root: blood.cfg.Root.Local { local } } {
-            let loc = blood.Ordinal.index(local)
-            if (slot || !(source.op_view(meta.site) is blood.cfg.Op.Call) || plan_call_passes_by_place(source, env, meta.site, blood.cfg.Root.Local { local }))
+        if meta.source is LoanSource.FrameLocal { root: bloody.cfg.Root.Local { local } } {
+            let loc = bloody.Ordinal.index(local)
+            if (slot || !(source.op_view(meta.site) is bloody.cfg.Op.Call) || plan_call_passes_by_place(source, env, meta.site, bloody.cfg.Root.Local { local }))
                 && plan_s2_eligible_local(source, env, domains, in_place, slot, loc, mut memo) {
                 out[loc] = true
             }
@@ -202,42 +202,42 @@ priv fn s2_sparse_merge(mut entry: Vec<(u32, u32, u64)>, t: S2LoanTab, live_in: 
 /// The BIR type of register `t`: a CFG temp's own type, or an expansion register's
 /// (`lower_fresh_temp` appends `Op.Bind`'s `bind_reg` and staged loads to `layout.extra` past
 /// `g.temps`, as `emit_bir_core` numbers `reg_types`). One past the module's types when unknown.
-priv fn s2_temp_bir_ty(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, p: blood.cfg.Plan, t: blood.cfg.TempId) -> u32 {
-    let ri = blood.Ordinal.index(t)
+priv fn s2_temp_bir_ty(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, p: bloody.cfg.Plan, t: bloody.cfg.TempId) -> u32 {
+    let ri = bloody.Ordinal.index(t)
     let nrows = g.temps.rows.len()
     let unknown = env.module.types.len().to_u32()
     if ri >= nrows && ri - nrows >= p.temps.layout.extra.len() { return unknown }
-    let ty: blood.TyId = if ri < nrows { g.temps.rows[ri] } else { p.temps.layout.extra[ri - nrows].ty }
-    let ti = blood.Ordinal.index(ty)
+    let ty: bloody.TyId = if ri < nrows { g.temps.rows[ri] } else { p.temps.layout.extra[ri - nrows].ty }
+    let ti = bloody.Ordinal.index(ty)
     if ti < env.types.len() { env.types[ti] } else { unknown }
 }
 
 @inline
-priv fn s2_place_bir_ty(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, pid: blood.cfg.PlaceId) -> u32 {
-    let ti = blood.Ordinal.index(g.place_view(pid).ty)
+priv fn s2_place_bir_ty(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, pid: bloody.cfg.PlaceId) -> u32 {
+    let ti = bloody.Ordinal.index(g.place_view(pid).ty)
     if ti < env.types.len() { env.types[ti] } else { env.module.types.len().to_u32() }
 }
 
 @inline
-priv fn s2_temp_borrowed(p: blood.cfg.Plan, t: blood.cfg.TempId) -> bool {
-    let ti = blood.Ordinal.index(t)
+priv fn s2_temp_borrowed(p: bloody.cfg.Plan, t: bloody.cfg.TempId) -> bool {
+    let ti = bloody.Ordinal.index(t)
     ti < p.temps.flags.len() && p.temps.flags[ti].kind.borrowed()
 }
 
 @inline
-priv fn s2_temp_tracked(p: blood.cfg.Plan, t: blood.cfg.TempId) -> bool {
-    let ti = blood.Ordinal.index(t)
-    ti < p.temps.flags.len() && (p.temps.flags[ti].kind.storage is blood.cfg.TempStorage.Counted)
+priv fn s2_temp_tracked(p: bloody.cfg.Plan, t: bloody.cfg.TempId) -> bool {
+    let ti = bloody.Ordinal.index(t)
+    ti < p.temps.flags.len() && (p.temps.flags[ti].kind.storage is bloody.cfg.TempStorage.Counted)
 }
 
 @inline
-priv fn s2_temp_carries(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, p: blood.cfg.Plan, tb: Vec<bool>, vn: Vec<bool>, t: blood.cfg.TempId) -> bool {
+priv fn s2_temp_carries(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, p: bloody.cfg.Plan, tb: Vec<bool>, vn: Vec<bool>, t: bloody.cfg.TempId) -> bool {
     let bty = s2_temp_bir_ty(g, env, p, t)
-    if s2_temp_borrowed(p, t) || blood.prove.own_ty_borrows(tb, bty) { return true }
+    if s2_temp_borrowed(p, t) || bloody.prove.own_ty_borrows(tb, bty) { return true }
     !s2_temp_tracked(p, t) && bty.to_u64() < env.module.types.len()
         && !(env.module.types[bty.to_u64()] is compiler.BirTypeNode.Scalar
             || env.module.types[bty.to_u64()] is compiler.BirTypeNode.Unit
-            || blood.prove.own_ty_value_nominal(vn, bty))
+            || bloody.prove.own_ty_value_nominal(vn, bty))
 }
 
 @inline
@@ -256,17 +256,17 @@ priv fn s2_cap_or(mut tab: Vec<u64>, idx: u64, bits: u64) -> bool {
 }
 
 @inline
-priv fn s2_callee_cap_bits(slot_cap: Vec<u64>, callee: blood.Callee) -> u64 {
+priv fn s2_callee_cap_bits(slot_cap: Vec<u64>, callee: bloody.Callee) -> u64 {
     match callee {
-        blood.Callee.Local { local } => s2_cap_get(slot_cap, local.to_u64())
+        bloody.Callee.Local { local } => s2_cap_get(slot_cap, local.to_u64())
         _ => 0u64
     }
 }
 
 /// A store of `bits` through a deref in `pid` may land in any callable-holding slot
 /// (`vb_place_deref_mut` in `vb_cap_map_with_defs`); any `Step.Deref` over-approximates a `mut` one.
-priv fn s2_cap_broadcast_deref(g: blood.cfg.Cfg, pid: blood.cfg.PlaceId, slot_hold: Vec<bool>, mut slot_cap: Vec<u64>, bits: u64) -> bool {
-    if bits == 0u64 || !g.place_view(pid).steps.any(|st| st is blood.cfg.Step.Deref) { return false }
+priv fn s2_cap_broadcast_deref(g: bloody.cfg.Cfg, pid: bloody.cfg.PlaceId, slot_hold: Vec<bool>, mut slot_cap: Vec<u64>, bits: u64) -> bool {
+    if bits == 0u64 || !g.place_view(pid).steps.any(|st| st is bloody.cfg.Step.Deref) { return false }
     let ch = false
     for si in 0..slot_hold.len() { if slot_hold[si] && s2_cap_or(mut slot_cap, si, bits) { ch = true } }
     ch
@@ -277,13 +277,13 @@ priv fn s2_ty_holds_callable(hold: Vec<bool>, bir_ty: u32) -> bool {
     bir_ty.to_u64() >= hold.len() || hold[bir_ty.to_u64()]
 }
 
-priv fn s2_arg_cap_bits(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, reg_cap: Vec<u64>, slot_cap: Vec<u64>, arg: blood.cfg.Arg) -> u64 {
+priv fn s2_arg_cap_bits(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, reg_cap: Vec<u64>, slot_cap: Vec<u64>, arg: bloody.cfg.Arg) -> u64 {
     match arg {
-        blood.cfg.Arg.Temp { temp } => s2_cap_get(reg_cap, blood.Ordinal.index(temp))
-        blood.cfg.Arg.Site { site } => {
+        bloody.cfg.Arg.Temp { temp } => s2_cap_get(reg_cap, bloody.Ordinal.index(temp))
+        bloody.cfg.Arg.Site { site } => {
             let pl = g.place_view(g.use_site(site).place)
-            if pl.root is blood.cfg.Root.Temp { temp } && blood.cfg.cfg_defines(env, temp) {
-                s2_cap_get(reg_cap, blood.Ordinal.index(temp))
+            if pl.root is bloody.cfg.Root.Temp { temp } && bloody.cfg.cfg_defines(env, temp) {
+                s2_cap_get(reg_cap, bloody.Ordinal.index(temp))
             } else if plan_root_slot_fast(env, pl.root) is .Some(s) {
                 s2_cap_get(slot_cap, s)
             } else {
@@ -297,19 +297,19 @@ priv fn s2_arg_cap_bits(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, reg_cap: Vec<
 /// every other block that does not trap, then the trapping ones. `vb_cap_map_with_defs` numbers
 /// stack-closure captures in that order. `hoist_loop_guards` runs first, but it only rewrites a
 /// latch in place and appends a capture-free step block, so it moves no capture.
-priv fn s2_cold_last_order(g: blood.cfg.Cfg) -> Vec<u64> {
+priv fn s2_cold_last_order(g: bloody.cfg.Cfg) -> Vec<u64> {
     let nb = g.blocks.rows.len()
     let order = Vec.with_capacity<u64>(nb)
     if nb == 0 { return order }
-    for bi in 0..nb { if bi == 0 || !blood.cfg.term_traps(g.blocks.rows[bi].term) { order.push(bi) } }
-    for bi in 1..nb { if blood.cfg.term_traps(g.blocks.rows[bi].term) { order.push(bi) } }
+    for bi in 0..nb { if bi == 0 || !bloody.cfg.term_traps(g.blocks.rows[bi].term) { order.push(bi) } }
+    for bi in 1..nb { if bloody.cfg.term_traps(g.blocks.rows[bi].term) { order.push(bi) } }
     order
 }
 
 @inline
-priv fn s2_mark_defined(op: blood.cfg.Op, nt: u64, mut defined: Vec<bool>) {
+priv fn s2_mark_defined(op: bloody.cfg.Op, nt: u64, mut defined: Vec<bool>) {
     if op.defined_temp() is .Some(dt) {
-        let di = blood.Ordinal.index(dt)
+        let di = bloody.Ordinal.index(dt)
         if di < nt { defined[di] = true }
     }
 }
@@ -337,9 +337,9 @@ priv struct S2CapScan { priv caps: Vec<S2StackCap>, priv defined: Vec<bool>, pri
 /// Read-only inputs shared across the capture-propagation fixpoint and call-touch collection.
 @derive(Copy)
 priv struct S2CapCtx {
-    priv g: view blood.cfg.Cfg
-    priv env: view blood.cfg.WriteEnv
-    priv p: view blood.cfg.Plan
+    priv g: view bloody.cfg.Cfg
+    priv env: view bloody.cfg.WriteEnv
+    priv p: view bloody.cfg.Plan
     priv reg_hold: view Vec<bool>
     priv slot_hold: view Vec<bool>
     priv caps: view Vec<S2StackCap>
@@ -348,13 +348,13 @@ priv struct S2CapCtx {
 }
 
 @inline
-priv fn s2_is_closure_temp(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, p: blood.cfg.Plan, dst: blood.cfg.TempId) -> bool {
+priv fn s2_is_closure_temp(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, p: bloody.cfg.Plan, dst: bloody.cfg.TempId) -> bool {
     let dty = s2_temp_bir_ty(g, env, p, dst).to_u64()
     dty < env.module.types.len() && (env.module.types[dty] is compiler.BirTypeNode.Closure)
 }
 
 /// Scans non-elided stack-closure captures in `order`, lazily allocating `defined` on the first capture.
-priv fn s2_collect_stack_caps(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, p: blood.cfg.Plan, tb: Vec<bool>, order: Vec<u64>) -> S2CapScan {
+priv fn s2_collect_stack_caps(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, p: bloody.cfg.Plan, tb: Vec<bool>, order: Vec<u64>) -> S2CapScan {
     let nt = g.temps.rows.len()
     let caps: Vec<S2StackCap> = []
     let has_mut = false
@@ -369,13 +369,13 @@ priv fn s2_collect_stack_caps(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, p: bloo
             if env.op_elide_read(oi) { continue }
             let op = g.op_view(oi)
             if defined.len() > 0 { s2_mark_defined(op, nt, mut defined) }
-            let blood.cfg.Op.Closure { dst, captures } = op else { continue }
+            let bloody.cfg.Op.Closure { dst, captures } = op else { continue }
             if !s2_is_closure_temp(g, env, p, dst) { continue }
             if caps.len() == 0 && captures.len() > 0 && nt > 0 {
                 defined = Vec.filled(nt, false)
                 def_pos = pos
                 def_op = j
-                let di = blood.Ordinal.index(dst)
+                let di = bloody.Ordinal.index(dst)
                 if di < nt { defined[di] = true }
             }
             // `emit_bir` lowers every capture to a `ByPlace` `MakeStackFn` argument, and
@@ -383,7 +383,7 @@ priv fn s2_collect_stack_caps(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, p: bloo
             for cs in captures {
                 let u = g.use_site(cs)
                 let slot = match plan_place_slot(g, env, u.place) { .Some(s) => s.to_u32(), .None => std.u32.MAX }
-                let mutates = u.how is blood.cfg.Use.Mut
+                let mutates = u.how is bloody.cfg.Use.Mut
                 let (is_target, keep_plain) = if mutates && tb.len() > 0 {
                     match s2_place_inout_target(g, env, tb, u.place) {
                         .Some(t) => (true, t.keep_plain)
@@ -435,36 +435,36 @@ priv fn s2_stack_cap_entry_made(nb: u64, caps: Vec<S2StackCap>, succ_off: Vec<u3
 }
 
 /// Propagates stack-closure capability bits across one `Op.Intrinsic`, returning whether any bit changed.
-priv fn s2_cap_step_intrinsic(ctx: S2CapCtx, dst: blood.cfg.TempId, row: blood.intrinsics.IntrinsicId, args: Vec<blood.cfg.Arg>, mut reg_cap: Vec<u64>, mut slot_cap: Vec<u64>) -> bool {
-    let di = blood.Ordinal.index(dst)
+priv fn s2_cap_step_intrinsic(ctx: S2CapCtx, dst: bloody.cfg.TempId, row: bloody.intrinsics.IntrinsicId, args: Vec<bloody.cfg.Arg>, mut reg_cap: Vec<u64>, mut slot_cap: Vec<u64>) -> bool {
+    let di = bloody.Ordinal.index(dst)
     let nt = ctx.reg_hold.len()
     let ch = false
     match row {
-        blood.intrinsics.IntrinsicId.Lend | blood.intrinsics.IntrinsicId.SliceSub
-        | blood.intrinsics.IntrinsicId.BufSlice | blood.intrinsics.IntrinsicId.BufSliceMut | blood.intrinsics.IntrinsicId.SliceSplitAtMut
-        | blood.intrinsics.IntrinsicId.RtSliceFromParts | blood.intrinsics.IntrinsicId.RtBindBorrow | blood.intrinsics.IntrinsicId.BufGet
-        | blood.intrinsics.IntrinsicId.BufTake | blood.intrinsics.IntrinsicId.BufPop => if args.len() > 0 {
+        bloody.intrinsics.IntrinsicId.Lend | bloody.intrinsics.IntrinsicId.SliceSub
+        | bloody.intrinsics.IntrinsicId.BufSlice | bloody.intrinsics.IntrinsicId.BufSliceMut | bloody.intrinsics.IntrinsicId.SliceSplitAtMut
+        | bloody.intrinsics.IntrinsicId.RtSliceFromParts | bloody.intrinsics.IntrinsicId.RtBindBorrow | bloody.intrinsics.IntrinsicId.BufGet
+        | bloody.intrinsics.IntrinsicId.BufTake | bloody.intrinsics.IntrinsicId.BufPop => if args.len() > 0 {
             let bits = s2_arg_cap_bits(ctx.g, ctx.env, reg_cap, slot_cap, args[0])
             if args.len() > 1 {
-                if row is blood.intrinsics.IntrinsicId.RtBindBorrow { bits = bits | s2_arg_cap_bits(ctx.g, ctx.env, reg_cap, slot_cap, args[1]) }
+                if row is bloody.intrinsics.IntrinsicId.RtBindBorrow { bits = bits | s2_arg_cap_bits(ctx.g, ctx.env, reg_cap, slot_cap, args[1]) }
             }
             if s2_cap_or(mut reg_cap, di, bits) { ch = true }
         }
-        blood.intrinsics.IntrinsicId.BufFilled | blood.intrinsics.IntrinsicId.RegionSliceNew => if args.len() > 1 {
+        bloody.intrinsics.IntrinsicId.BufFilled | bloody.intrinsics.IntrinsicId.RegionSliceNew => if args.len() > 1 {
             let bits = s2_arg_cap_bits(ctx.g, ctx.env, reg_cap, slot_cap, args[1])
             if s2_cap_or(mut reg_cap, di, bits) { ch = true }
         }
         // `BufPush`/`BufSet` store into their place and `SliceSwap`/`BufSwap` lower to
         // `SwapPlaces` on two elements of it: like `Op.Fill`, a store through a deref
         // reaches every callable-holding slot (`vb_cap_map_with_defs`).
-        blood.intrinsics.IntrinsicId.BufPush | blood.intrinsics.IntrinsicId.BufPushWithinCap | blood.intrinsics.IntrinsicId.BufSet => if args.len() > 1 {
-            let elem = if row is blood.intrinsics.IntrinsicId.BufSet { 2u64 } else { 1u64 }
+        bloody.intrinsics.IntrinsicId.BufPush | bloody.intrinsics.IntrinsicId.BufPushWithinCap | bloody.intrinsics.IntrinsicId.BufSet => if args.len() > 1 {
+            let elem = if row is bloody.intrinsics.IntrinsicId.BufSet { 2u64 } else { 1u64 }
             if elem < args.len() {
                 let bits = s2_arg_cap_bits(ctx.g, ctx.env, reg_cap, slot_cap, args[elem])
-                if row is blood.intrinsics.IntrinsicId.BufPushWithinCap {
+                if row is bloody.intrinsics.IntrinsicId.BufPushWithinCap {
                     if s2_cap_or(mut reg_cap, di, bits) { ch = true }
                 }
-                if args[0] is blood.cfg.Arg.Site { site } {
+                if args[0] is bloody.cfg.Arg.Site { site } {
                     let pid = ctx.g.use_site(site).place
                     if plan_place_slot(ctx.g, ctx.env, pid) is .Some(s) {
                         if s2_cap_or(mut slot_cap, s, bits) { ch = true }
@@ -473,8 +473,8 @@ priv fn s2_cap_step_intrinsic(ctx: S2CapCtx, dst: blood.cfg.TempId, row: blood.i
                 }
             }
         }
-        blood.intrinsics.IntrinsicId.SliceSwap | blood.intrinsics.IntrinsicId.BufSwap => if args.len() > 0 {
-            if args[0] is blood.cfg.Arg.Site { site } {
+        bloody.intrinsics.IntrinsicId.SliceSwap | bloody.intrinsics.IntrinsicId.BufSwap => if args.len() > 0 {
+            if args[0] is bloody.cfg.Arg.Site { site } {
                 let pid = ctx.g.use_site(site).place
                 let bits = s2_arg_cap_bits(ctx.g, ctx.env, reg_cap, slot_cap, args[0])
                 if s2_cap_broadcast_deref(ctx.g, pid, ctx.slot_hold, mut slot_cap, bits) { ch = true }
@@ -486,7 +486,7 @@ priv fn s2_cap_step_intrinsic(ctx: S2CapCtx, dst: blood.cfg.TempId, row: blood.i
 }
 
 /// Propagates stack-closure capability bits across one `Op.Call`, returning whether any bit changed.
-priv fn s2_cap_step_call(ctx: S2CapCtx, dst: blood.cfg.TempId, callee: blood.Callee, args: Vec<blood.cfg.Arg>, conventions: Vec<blood.Binder>, oi: blood.cfg.OpId, mut reg_cap: Vec<u64>, mut slot_cap: Vec<u64>) -> bool {
+priv fn s2_cap_step_call(ctx: S2CapCtx, dst: bloody.cfg.TempId, callee: bloody.Callee, args: Vec<bloody.cfg.Arg>, conventions: Vec<bloody.Binder>, oi: bloody.cfg.OpId, mut reg_cap: Vec<u64>, mut slot_cap: Vec<u64>) -> bool {
     let nt = ctx.reg_hold.len()
     let ns = ctx.slot_hold.len()
     let ch = false
@@ -502,14 +502,14 @@ priv fn s2_cap_step_call(ctx: S2CapCtx, dst: blood.cfg.TempId, callee: blood.Cal
                 }
             }
         }
-        let binder = if j < conventions.len() { conventions[j] } else { blood.Binder.View }
-        if !(binder is blood.Binder.View) {
-            if args[j] is blood.cfg.Arg.Site { site } {
+        let binder = if j < conventions.len() { conventions[j] } else { bloody.Binder.View }
+        if !(binder is bloody.Binder.View) {
+            if args[j] is bloody.cfg.Arg.Site { site } {
                 let pid = ctx.g.use_site(site).place
                 if plan_place_slot(ctx.g, ctx.env, pid) is .Some(s) {
                     if s < ns && ctx.slot_hold[s] && s2_cap_or(mut slot_cap, s, S2_CAP_UNK) { ch = true }
                 }
-                if ctx.g.place_view(pid).steps.any(|st| st is blood.cfg.Step.Deref) { deref_mut = true }
+                if ctx.g.place_view(pid).steps.any(|st| st is bloody.cfg.Step.Deref) { deref_mut = true }
             }
         }
     }
@@ -532,7 +532,7 @@ priv fn s2_cap_step_call(ctx: S2CapCtx, dst: blood.cfg.TempId, callee: blood.Cal
             for si in 0..ns { if ctx.slot_hold[si] && s2_cap_or(mut slot_cap, si, cm) { ch = true } }
         }
     }
-    let di = blood.Ordinal.index(dst)
+    let di = bloody.Ordinal.index(dst)
     if di < nt && ctx.reg_hold[di] && s2_cap_or(mut reg_cap, di, S2_CAP_UNK) { ch = true }
     ch
 }
@@ -546,9 +546,9 @@ priv fn s2_solve_cap_bits(ctx: S2CapCtx, order: Vec<u64>, mut reg_cap: Vec<u64>,
         for bi in order {
             for oi in ctx.g.blocks.rows[bi].ops {
                 if ctx.env.op_elide_read(oi) { continue }
-                let idx = blood.Ordinal.index(oi)
+                let idx = bloody.Ordinal.index(oi)
                 match ctx.g.ops.rows[idx] {
-                    blood.cfg.Op.Closure { dst, captures } => if s2_is_closure_temp(ctx.g, ctx.env, ctx.p, dst) {
+                    bloody.cfg.Op.Closure { dst, captures } => if s2_is_closure_temp(ctx.g, ctx.env, ctx.p, dst) {
                         let bits: u64 = 0
                         for cs in captures {
                             let u = ctx.g.use_site(cs)
@@ -556,36 +556,36 @@ priv fn s2_solve_cap_bits(ctx: S2CapCtx, order: Vec<u64>, mut reg_cap: Vec<u64>,
                             if plan_place_slot(ctx.g, ctx.env, u.place) is .Some(s) { bits = bits | s2_cap_get(slot_cap, s) }
                             next_cap += 1
                         }
-                        if s2_cap_or(mut reg_cap, blood.Ordinal.index(dst), bits) { ch = true }
+                        if s2_cap_or(mut reg_cap, bloody.Ordinal.index(dst), bits) { ch = true }
                     }
-                    blood.cfg.Op.Read { dst, site } => {
-                        let bits = s2_arg_cap_bits(ctx.g, ctx.env, reg_cap, slot_cap, blood.cfg.Arg.Site { site })
-                        if s2_cap_or(mut reg_cap, blood.Ordinal.index(dst), bits) { ch = true }
+                    bloody.cfg.Op.Read { dst, site } => {
+                        let bits = s2_arg_cap_bits(ctx.g, ctx.env, reg_cap, slot_cap, bloody.cfg.Arg.Site { site })
+                        if s2_cap_or(mut reg_cap, bloody.Ordinal.index(dst), bits) { ch = true }
                     }
-                    blood.cfg.Op.Bind { local, site } => {
-                        let bits = s2_arg_cap_bits(ctx.g, ctx.env, reg_cap, slot_cap, blood.cfg.Arg.Site { site })
-                        if s2_cap_or(mut slot_cap, blood.Ordinal.index(local), bits) { ch = true }
+                    bloody.cfg.Op.Bind { local, site } => {
+                        let bits = s2_arg_cap_bits(ctx.g, ctx.env, reg_cap, slot_cap, bloody.cfg.Arg.Site { site })
+                        if s2_cap_or(mut slot_cap, bloody.Ordinal.index(local), bits) { ch = true }
                     }
-                    blood.cfg.Op.Fill { dst, src } => {
-                        let bits = s2_cap_get(reg_cap, blood.Ordinal.index(src))
+                    bloody.cfg.Op.Fill { dst, src } => {
+                        let bits = s2_cap_get(reg_cap, bloody.Ordinal.index(src))
                         if plan_place_slot(ctx.g, ctx.env, dst) is .Some(s) {
                             if s2_cap_or(mut slot_cap, s, bits) { ch = true }
                         }
                         if s2_cap_broadcast_deref(ctx.g, dst, ctx.slot_hold, mut slot_cap, bits) { ch = true }
                     }
-                    blood.cfg.Op.Make { dst, shape, parts } => {
+                    bloody.cfg.Op.Make { dst, shape, parts } => {
                         let bits: u64 = 0
-                        if shape is blood.cfg.Shape.Repeat {
-                            if parts.len() > 0 { bits = s2_cap_get(reg_cap, blood.Ordinal.index(parts[0])) }
+                        if shape is bloody.cfg.Shape.Repeat {
+                            if parts.len() > 0 { bits = s2_cap_get(reg_cap, bloody.Ordinal.index(parts[0])) }
                         } else {
-                            for pt in parts { bits = bits | s2_cap_get(reg_cap, blood.Ordinal.index(pt)) }
+                            for pt in parts { bits = bits | s2_cap_get(reg_cap, bloody.Ordinal.index(pt)) }
                         }
-                        if s2_cap_or(mut reg_cap, blood.Ordinal.index(dst), bits) { ch = true }
+                        if s2_cap_or(mut reg_cap, bloody.Ordinal.index(dst), bits) { ch = true }
                     }
-                    blood.cfg.Op.Intrinsic { dst, row, args } => if s2_cap_step_intrinsic(ctx, dst, row, args, mut reg_cap, mut slot_cap) { ch = true }
-                    blood.cfg.Op.Call { dst, callee, args, conventions } => if s2_cap_step_call(ctx, dst, callee, args, conventions, oi, mut reg_cap, mut slot_cap) { ch = true }
+                    bloody.cfg.Op.Intrinsic { dst, row, args } => if s2_cap_step_intrinsic(ctx, dst, row, args, mut reg_cap, mut slot_cap) { ch = true }
+                    bloody.cfg.Op.Call { dst, callee, args, conventions } => if s2_cap_step_call(ctx, dst, callee, args, conventions, oi, mut reg_cap, mut slot_cap) { ch = true }
                     _ => if ctx.g.ops.rows[idx].defined_temp() is .Some(dst) {
-                        let di = blood.Ordinal.index(dst)
+                        let di = bloody.Ordinal.index(dst)
                         if di < nt && ctx.reg_hold[di] && s2_cap_or(mut reg_cap, di, S2_CAP_UNK) { ch = true }
                     }
                 }
@@ -607,9 +607,9 @@ priv fn s2_collect_call_touches(ctx: S2CapCtx, order: Vec<u64>, reg_cap: Vec<u64
     for bi in order {
         for oi in ctx.g.blocks.rows[bi].ops {
             if ctx.env.op_elide_read(oi) { continue }
-            let idx = blood.Ordinal.index(oi)
+            let idx = bloody.Ordinal.index(oi)
             match ctx.g.ops.rows[idx] {
-                blood.cfg.Op.Call { callee, args } => {
+                bloody.cfg.Op.Call { callee, args } => {
                     let cm: u64 = s2_callee_cap_bits(slot_cap, callee)
                     for a in args { cm = cm | s2_arg_cap_bits(ctx.g, ctx.env, reg_cap, slot_cap, a) }
                     if cm != 0u64 {
@@ -625,7 +625,7 @@ priv fn s2_collect_call_touches(ctx: S2CapCtx, order: Vec<u64>, reg_cap: Vec<u64
                         }
                     }
                 }
-                blood.cfg.Op.Closure { dst, captures } => if s2_is_closure_temp(ctx.g, ctx.env, ctx.p, dst) {
+                bloody.cfg.Op.Closure { dst, captures } => if s2_is_closure_temp(ctx.g, ctx.env, ctx.p, dst) {
                     for _cs in captures {
                         if next_cap < ncaps { let _ = entry_made.set(bi, next_cap) }
                         next_cap += 1
@@ -649,7 +649,7 @@ priv fn s2_collect_call_touches(ctx: S2CapCtx, order: Vec<u64>, reg_cap: Vec<u64
 /// in `verify_bir` / `verify_bir_own` so an opaque callable invoked after a stack-captured local's
 /// `Op.ScopeEnd` never trips `OwnRule.UseUninit`, and `s2_xfer_call_inout` includes reachable
 /// stack-closure captures as `Inout` targets and source snapshots.
-priv fn s2_stack_closure_call_touches(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, p: blood.cfg.Plan, memo: compiler.AbiMemo, tb: Vec<bool>, succ_off: Vec<u32>, succ_ids: Vec<u32>) -> (Vec<u32>, Vec<S2CapTouch>) {
+priv fn s2_stack_closure_call_touches(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, p: bloody.cfg.Plan, memo: compiler.AbiMemo, tb: Vec<bool>, succ_off: Vec<u32>, succ_ids: Vec<u32>) -> (Vec<u32>, Vec<S2CapTouch>) {
     let nb = g.blocks.rows.len()
     let nt = g.temps.rows.len()
     let order = s2_cold_last_order(g)
@@ -658,9 +658,9 @@ priv fn s2_stack_closure_call_touches(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv,
     let ncaps = caps.len()
     if ncaps == 0 { return ([], []) }
     let entry_made = s2_stack_cap_entry_made(nb, caps, succ_off, succ_ids)
-    let hold = blood.prove.own_callable_carrier_types(env.module, memo)
+    let hold = bloody.prove.own_callable_carrier_types(env.module, memo)
     let ns = env.header.slots.len()
-    let reg_hold = [s2_ty_holds_callable(hold, s2_temp_bir_ty(g, env, p, blood.Ordinal.of(ti))) for ti in 0..nt]
+    let reg_hold = [s2_ty_holds_callable(hold, s2_temp_bir_ty(g, env, p, bloody.Ordinal.of(ti))) for ti in 0..nt]
     let slot_hold = [s2_ty_holds_callable(hold, env.header.slots[si].ty) for si in 0..ns]
     // A register no op defines starts fully unknown, as `vb_cap_map_with_defs` seeds it.
     // Backfill only the ops visited before the first stack-closure capture allocated `defined`.
@@ -703,56 +703,56 @@ priv fn s2_stack_closure_call_touches(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv,
     s2_collect_call_touches(ctx, order, reg_cap, slot_cap, mut entry_made)
 }
 
-priv fn s2_push_place_reg_reads(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, pid: blood.cfg.PlaceId, mut out: Vec<u32>) {
+priv fn s2_push_place_reg_reads(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, pid: bloody.cfg.PlaceId, mut out: Vec<u32>) {
     let pl = g.place_view(pid)
-    if pl.root is blood.cfg.Root.Temp { temp } && blood.cfg.cfg_defines(env, temp) {
-        out.push(blood.Ordinal.index(temp).to_u32())
+    if pl.root is bloody.cfg.Root.Temp { temp } && bloody.cfg.cfg_defines(env, temp) {
+        out.push(bloody.Ordinal.index(temp).to_u32())
     }
     for st in pl.steps {
-        if st is blood.cfg.Step.Element { at } { out.push(blood.Ordinal.index(at).to_u32()) }
+        if st is bloody.cfg.Step.Element { at } { out.push(bloody.Ordinal.index(at).to_u32()) }
     }
 }
 
-priv fn s2_push_op_reg_reads(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, oi: blood.cfg.OpId, mut out: Vec<u32>) {
+priv fn s2_push_op_reg_reads(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, oi: bloody.cfg.OpId, mut out: Vec<u32>) {
     out.clear()
     if env.op_elide_read(oi) { return }
     match g.op_view(oi) {
-        blood.cfg.Op.Read { site } | blood.cfg.Op.Bind { site } => s2_push_place_reg_reads(g, env, g.use_site(site).place, mut out)
-        blood.cfg.Op.Fill { dst, src } => {
-            out.push(blood.Ordinal.index(src).to_u32())
+        bloody.cfg.Op.Read { site } | bloody.cfg.Op.Bind { site } => s2_push_place_reg_reads(g, env, g.use_site(site).place, mut out)
+        bloody.cfg.Op.Fill { dst, src } => {
+            out.push(bloody.Ordinal.index(src).to_u32())
             s2_push_place_reg_reads(g, env, dst, mut out)
         }
-        blood.cfg.Op.Make { parts } => for pt in parts { out.push(blood.Ordinal.index(pt).to_u32()) }
-        blood.cfg.Op.Call { args } | blood.cfg.Op.Intrinsic { args } | blood.cfg.Op.Pure { args } => {
+        bloody.cfg.Op.Make { parts } => for pt in parts { out.push(bloody.Ordinal.index(pt).to_u32()) }
+        bloody.cfg.Op.Call { args } | bloody.cfg.Op.Intrinsic { args } | bloody.cfg.Op.Pure { args } => {
             for a in args {
                 match a {
-                    blood.cfg.Arg.Temp { temp } => out.push(blood.Ordinal.index(temp).to_u32())
-                    blood.cfg.Arg.Site { site } => s2_push_place_reg_reads(g, env, g.use_site(site).place, mut out)
+                    bloody.cfg.Arg.Temp { temp } => out.push(bloody.Ordinal.index(temp).to_u32())
+                    bloody.cfg.Arg.Site { site } => s2_push_place_reg_reads(g, env, g.use_site(site).place, mut out)
                 }
             }
         }
-        blood.cfg.Op.Closure { captures } => {
+        bloody.cfg.Op.Closure { captures } => {
             for cs in captures { s2_push_place_reg_reads(g, env, g.use_site(cs).place, mut out) }
         }
-        blood.cfg.Op.Assert { cond } => out.push(blood.Ordinal.index(cond).to_u32())
-        blood.cfg.Op.Enter | blood.cfg.Op.Leave | blood.cfg.Op.ScopeEnd | blood.cfg.Op.SpliceMut => ()
+        bloody.cfg.Op.Assert { cond } => out.push(bloody.Ordinal.index(cond).to_u32())
+        bloody.cfg.Op.Enter | bloody.cfg.Op.Leave | bloody.cfg.Op.ScopeEnd | bloody.cfg.Op.SpliceMut => ()
     }
 }
 
-priv fn s2_op_slot_access(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, oi: blood.cfg.OpId, cap_off: Vec<u32>, cap_touches: Vec<S2CapTouch>, mut reads: Vec<u32>) -> Option<u32> {
+priv fn s2_op_slot_access(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, oi: bloody.cfg.OpId, cap_off: Vec<u32>, cap_touches: Vec<S2CapTouch>, mut reads: Vec<u32>) -> Option<u32> {
     reads.clear()
     if env.op_elide_read(oi) { return .None }
-    let idx = blood.Ordinal.index(oi)
+    let idx = bloody.Ordinal.index(oi)
     let whole: Option<u32> = match g.ops.rows[idx] {
-        blood.cfg.Op.Read { site } => {
+        bloody.cfg.Op.Read { site } => {
             if plan_place_slot(g, env, g.use_site(site).place) is .Some(s) { reads.push(s.to_u32()) }
             Option.None
         }
-        blood.cfg.Op.Bind { local, site } => {
+        bloody.cfg.Op.Bind { local, site } => {
             if plan_place_slot(g, env, g.use_site(site).place) is .Some(s) { reads.push(s.to_u32()) }
-            Option.Some(blood.Ordinal.index(local).to_u32())
+            Option.Some(bloody.Ordinal.index(local).to_u32())
         }
-        blood.cfg.Op.Fill { dst } => {
+        bloody.cfg.Op.Fill { dst } => {
             if plan_place_slot(g, env, dst) is .Some(s) {
                 if g.place_view(dst).steps.len() == 0 {
                     Option.Some(s.to_u32())
@@ -764,10 +764,10 @@ priv fn s2_op_slot_access(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, oi: blood.c
                 Option.None
             }
         }
-        blood.cfg.Op.Call { callee, args } => {
-            if callee is blood.Callee.Local { local } { reads.push(local) }
+        bloody.cfg.Op.Call { callee, args } => {
+            if callee is bloody.Callee.Local { local } { reads.push(local) }
             for a in args {
-                if a is blood.cfg.Arg.Site { site } && plan_place_slot(g, env, g.use_site(site).place) is .Some(s) {
+                if a is bloody.cfg.Arg.Site { site } && plan_place_slot(g, env, g.use_site(site).place) is .Some(s) {
                     reads.push(s.to_u32())
                 }
             }
@@ -776,21 +776,21 @@ priv fn s2_op_slot_access(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, oi: blood.c
             }
             Option.None
         }
-        blood.cfg.Op.Intrinsic { args } | blood.cfg.Op.Pure { args } => {
+        bloody.cfg.Op.Intrinsic { args } | bloody.cfg.Op.Pure { args } => {
             for a in args {
-                if a is blood.cfg.Arg.Site { site } && plan_place_slot(g, env, g.use_site(site).place) is .Some(s) {
+                if a is bloody.cfg.Arg.Site { site } && plan_place_slot(g, env, g.use_site(site).place) is .Some(s) {
                     reads.push(s.to_u32())
                 }
             }
             Option.None
         }
-        blood.cfg.Op.Closure { captures } => {
+        bloody.cfg.Op.Closure { captures } => {
             for cs in captures {
                 if plan_place_slot(g, env, g.use_site(cs).place) is .Some(s) { reads.push(s.to_u32()) }
             }
             Option.None
         }
-        blood.cfg.Op.Make | blood.cfg.Op.Assert | blood.cfg.Op.Enter | blood.cfg.Op.Leave | blood.cfg.Op.ScopeEnd | blood.cfg.Op.SpliceMut => Option.None
+        bloody.cfg.Op.Make | bloody.cfg.Op.Assert | bloody.cfg.Op.Enter | bloody.cfg.Op.Leave | bloody.cfg.Op.ScopeEnd | bloody.cfg.Op.SpliceMut => Option.None
     }
     whole
 }

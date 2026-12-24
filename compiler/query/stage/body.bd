@@ -1,4 +1,4 @@
-namespace blood.query;
+namespace bloody.query;
 
 // Stratum 5 of the query spine (`Key.Access`): one member's ownership proof and BIR plan over the
 // typed core its `Check` published. Two independent facets leave here, and neither is a projection
@@ -19,27 +19,27 @@ namespace blood.query;
 @derive(bind.Pack)
 pub struct EmbeddedBody {
     kind: FrontBodyKind
-    cfg: blood.cfg.Cfg
-    ops: Vec<blood.cfg.Cfg>
-    slots: Vec<Option<blood_core.DefId>>
+    cfg: bloody.cfg.Cfg
+    ops: Vec<bloody.cfg.Cfg>
+    slots: Vec<Option<bloody_core.DefId>>
 }
 
-/// Build an owned `blood.Sig` replacing a partial derived impl stub's advertised
+/// Build an owned `bloody.Sig` replacing a partial derived impl stub's advertised
 /// `SigNode.Impl.ops` with the subset `wops` the expanded impl actually wrote, keeping the
 /// stub's slot space (`target`, `args`, `self_ty`) without redundant field clones.
-priv fn body_partial_impl_sig(move own: blood.Sig, wops: [u32]) -> blood.Sig {
-    let blood.Sig { hash, generics, types, node, values } = move own
-    let eff_node: blood.SigNode = match move node {
+priv fn body_partial_impl_sig(move own: bloody.Sig, wops: [u32]) -> bloody.Sig {
+    let bloody.Sig { hash, generics, types, node, values } = move own
+    let eff_node: bloody.SigNode = match move node {
         .Impl { target, args, self_ty, op_needs, op_inline, .. } =>
             .Impl { target, args, self_ty, ops: [op for op in wops], op_needs, op_inline }
         other => other
     }
-    blood.Sig { hash, generics, types, node: eff_node, values }
+    bloody.Sig { hash, generics, types, node: eff_node, values }
 }
 
 /// The member this product is about. Every `Access` question is about exactly one definition.
-priv fn body_member(product: blood_core.Product) -> blood_core.DefId fails { blood_core.ReadFault } {
-    let .Member(id) = product.subject else { fail blood_core.ReadFault.Inconsistent }
+priv fn body_member(product: bloody_core.Product) -> bloody_core.DefId fails { bloody_core.ReadFault } {
+    let .Member(id) = product.subject else { fail bloody_core.ReadFault.Inconsistent }
     id
 }
 
@@ -48,43 +48,43 @@ priv fn body_member(product: blood_core.Product) -> blood_core.DefId fails { blo
 /// callee's body, so a caller's recorded read set names the summary and never the code. The
 /// decoded summary comes through `FrontReads.loan`, which replays the exact read on a hit; a
 /// provider this wave has not answered is a demand there, never `.Unsettled`.
-priv fn body_loan<R: blood_core.Reads + FrontReads>(mut ctx: R, id: blood_core.DefId, sig: blood.Sig) -> Option<blood.FactsSig> fails { blood_core.ReadFault } {
+priv fn body_loan<R: bloody_core.Reads + FrontReads>(mut ctx: R, id: bloody_core.DefId, sig: bloody.Sig) -> Option<bloody.FactsSig> fails { bloody_core.ReadFault } {
     let row = FrontReads.loan(mut ctx, id)?
     match move row {
         .Ready(facts) => facts
         .Refused => {
             // A callee this run refused lends no ceiling: this member's answer is run-only, and the
             // callee's own refusal stays the one issue the driver reports for that definition.
-            blood_core.Reads.untracked(mut ctx, .UnknownReach)
+            bloody_core.Reads.untracked(mut ctx, .UnknownReach)
             .None
         }
         .Unsettled => {
             // A demanded Access provider always publishes a loan facet. Only an
             // unresolved peer in the current SCC starts with no observed lenders.
             let .Fn { params, fails: exits, .. } = sig.node else { return .None }
-            let initial = blood.own.empty_sig(params.len().to_u32())
+            let initial = bloody.own.empty_sig(params.len().to_u32())
             for _ in exits {
                 initial.origins.push([])
                 initial.result_origins.push([])
             }
-            initial.hash = blood.own.sig_hash(initial)
+            initial.hash = bloody.own.sig_hash(initial)
             .Some(initial)
         }
     }
 }
 
 /// Only a refusal needs to read the member's name for its diagnostic.
-priv fn body_refuse<R: blood_core.Reads>(mut ctx: R, id: blood_core.DefId, fault: ConductFault) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
+priv fn body_refuse<R: bloody_core.Reads>(mut ctx: R, id: bloody_core.DefId, fault: ConductFault) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
     let label = inst_label(mut ctx, id)?
-    [blood_core.Output {
+    [bloody_core.Output {
         facet: .Diagnostics
-        answer: .Rejected(blood_core.packed(inst_conduct_fault(label, fault)))
+        answer: .Rejected(bloody_core.packed(inst_conduct_fault(label, fault)))
     }]
 }
 
 /// The graph a splicer would need, published only when this body holds something to splice: a
 /// closure literal or an inline block. A plain body's `CheckedUnit` already carries its unit.
-priv fn body_embedded(kind: FrontBodyKind, cfg: blood.cfg.Cfg, ops: Vec<blood.cfg.Cfg>, move slots: Vec<Option<blood_core.DefId>>) -> Option<EmbeddedBody> {
+priv fn body_embedded(kind: FrontBodyKind, cfg: bloody.cfg.Cfg, ops: Vec<bloody.cfg.Cfg>, move slots: Vec<Option<bloody_core.DefId>>) -> Option<EmbeddedBody> {
     if cfg.callback_params().len() == 0 && !(for op in ops { if op.header.always_inline || op.header.inline_hint { break true } } else { false }) { return .None }
     .Some(EmbeddedBody { kind, cfg: cfg.clone(), ops: ops.clone(), slots })
 }
@@ -94,54 +94,54 @@ priv fn body_embedded(kind: FrontBodyKind, cfg: blood.cfg.Cfg, ops: Vec<blood.cf
 /// `CheckedUnit` (and `body_plan_unit`) is deferred to the final `SolvePass.VerifyLoans` pass:
 /// no `.Access` producer reads `CheckedUnit`, and `IterateLoans` outputs are never accepted into
 /// the cache (`solve_rounds` always transitions to `VerifyLoans` before `accept_task`).
-priv fn body_publish_summary(move facts_sig: BodyFactsSig, move embedded: Option<EmbeddedBody>) -> Vec<blood_core.Output> {
-    let out: Vec<blood_core.Output> = [
-        blood_core.Output { facet: .ControlFlowLoan, answer: .Ready(blood_core.packed(facts_sig)) }
+priv fn body_publish_summary(move facts_sig: BodyFactsSig, move embedded: Option<EmbeddedBody>) -> Vec<bloody_core.Output> {
+    let out: Vec<bloody_core.Output> = [
+        bloody_core.Output { facet: .ControlFlowLoan, answer: .Ready(bloody_core.packed(facts_sig)) }
     ]
     if embedded is .Some(value) {
-        out.push(blood_core.Output { facet: .EmbeddedBody, answer: .Ready(blood_core.packed(value)) })
+        out.push(bloody_core.Output { facet: .EmbeddedBody, answer: .Ready(bloody_core.packed(value)) })
     }
     out
 }
 
 /// Clear `host_reach` (and refresh `sig.hash`) for vouched `std` runtime/capability boundaries.
-priv fn body_mask_host_reach<R: blood_core.Reads + FrontReads>(mut ctx: R, id: blood_core.DefId, mut sig: blood.FactsSig) from {} fails { blood_core.ReadFault } {
+priv fn body_mask_host_reach<R: bloody_core.Reads + FrontReads>(mut ctx: R, id: bloody_core.DefId, mut sig: bloody.FactsSig) from {} fails { bloody_core.ReadFault } {
     if sig.host_reach != 0u32 && body_is_rt_host_boundary(mut ctx, id)? {
         sig.host_reach = 0u32
-        sig.hash = blood.own.sig_hash(sig)
+        sig.hash = bloody.own.sig_hash(sig)
     }
 }
 
 /// Emit the `Access` facets for one unit in canonical order: `ControlFlowLoan`, `CheckedUnit`,
 /// and `EmbeddedBody` only when present.
-priv fn body_publish_access(move loan: Vec<u8>, move unit: AccessUnit, move embedded: Option<EmbeddedBody>) -> Vec<blood_core.Output> {
-    let out: Vec<blood_core.Output> = [
-        blood_core.Output { facet: .ControlFlowLoan, answer: .Ready(loan) }
-        blood_core.Output { facet: .CheckedUnit, answer: .Ready(blood_core.packed(unit)) }
+priv fn body_publish_access(move loan: Vec<u8>, move unit: AccessUnit, move embedded: Option<EmbeddedBody>) -> Vec<bloody_core.Output> {
+    let out: Vec<bloody_core.Output> = [
+        bloody_core.Output { facet: .ControlFlowLoan, answer: .Ready(loan) }
+        bloody_core.Output { facet: .CheckedUnit, answer: .Ready(bloody_core.packed(unit)) }
     ]
     if embedded is .Some(value) {
-        out.push(blood_core.Output { facet: .EmbeddedBody, answer: .Ready(blood_core.packed(value)) })
+        out.push(bloody_core.Output { facet: .EmbeddedBody, answer: .Ready(bloody_core.packed(value)) })
     }
     out
 }
 
 /// One sealed member as the two facets its readers tell apart. The loan is published from the facts
 /// alone, so a reader of it never observes the unit; the unit carries the solved member.
-priv fn body_publish(lin: blood.ingest.Lineage, def_hash: blood.Hash, move kind: BodyMemberKind, move facts_sig: BodyFactsSig, move embedded: Option<EmbeddedBody>) -> Vec<blood_core.Output> {
-    let loan = blood_core.packed(facts_sig)
+priv fn body_publish(lin: bloody.ingest.Lineage, def_hash: bloody.Hash, move kind: BodyMemberKind, move facts_sig: BodyFactsSig, move embedded: Option<EmbeddedBody>) -> Vec<bloody_core.Output> {
+    let loan = bloody_core.packed(facts_sig)
     let unit = AccessUnit.Solved(BodyMemberSealed { lin, def_hash, kind, facts_sig })
     body_publish_access(move loan, move unit, move embedded)
 }
 
 /// The checked graphs and contract obligations published by one member's Check.
-pub fn body_run_own_input<R: blood_core.Reads>(mut ctx: R, id: blood_core.DefId) -> CheckCore from {} fails { blood_core.ReadFault } {
+pub fn body_run_own_input<R: bloody_core.Reads>(mut ctx: R, id: bloody_core.DefId) -> CheckCore from {} fails { bloody_core.ReadFault } {
     let key = output_key(member_product(id, .Check), .TypedCore)
     let bytes = required(mut ctx, .Output(key))?
     decode_answer<CheckCore>(bytes)?
 }
 
 /// Discard the proof list once Access knows whether Instance must read it.
-priv fn body_input<R: blood_core.Reads>(mut ctx: R, id: blood_core.DefId) -> (FrontTypesAnswer, bool) from {} fails { blood_core.ReadFault } {
+priv fn body_input<R: bloody_core.Reads>(mut ctx: R, id: bloody_core.DefId) -> (FrontTypesAnswer, bool) from {} fails { bloody_core.ReadFault } {
     let core = body_run_own_input(mut ctx, id)?
     (move core.types, core.bounds.len() != 0)
 }
@@ -149,8 +149,8 @@ priv fn body_input<R: blood_core.Reads>(mut ctx: R, id: blood_core.DefId) -> (Fr
 /// The task-join oracle recognizes standard bindings as well as the original
 /// store's built-in lineages. K2 assigns fresh ids. Only a called definition of the root-vouched
 /// `PackageTrust.Std` `std` package can supply a trusted name, and the binding is a recorded read.
-priv fn body_call_names<R: blood_core.Reads + FrontReads>(mut ctx: R, mut env: blood.Sigs, called: [bool]) fails { blood_core.ReadFault } {
-    let waiting: Option<blood_core.ReadFault> = .None
+priv fn body_call_names<R: bloody_core.Reads + FrontReads>(mut ctx: R, mut env: bloody.Sigs, called: [bool]) fails { bloody_core.ReadFault } {
+    let waiting: Option<bloody_core.ReadFault> = .None
     let std_trusted: Option<bool> = .None
     while env.names.len() < env.lineages.len() { env.names.push("") }
     for s in 0..called.len() {
@@ -183,18 +183,18 @@ priv fn body_call_names<R: blood_core.Reads + FrontReads>(mut ctx: R, mut env: b
 /// the slot space of the graph that named them, never a callee's source. A
 /// receiver a bundle supplies names no slot of its own: its path walks the
 /// bundle's signature edges to the layer it selects.
-priv fn splice_queue<R: blood_core.Reads + FrontReads>(mut ctx: R, mut v: SigsView, g: blood.cfg.Cfg, slots: Vec<Option<blood.ingest.Lineage>>, mut queue: Vec<blood_core.DefId>) fails { blood_core.ReadFault } {
+priv fn splice_queue<R: bloody_core.Reads + FrontReads>(mut ctx: R, mut v: SigsView, g: bloody.cfg.Cfg, slots: Vec<Option<bloody.ingest.Lineage>>, mut queue: Vec<bloody_core.DefId>) fails { bloody_core.ReadFault } {
     let direct: Vec<u64> = []
-    let paths: Vec<blood.SlotPath> = []
+    let paths: Vec<bloody.SlotPath> = []
     body_splice_receivers(g, mut direct, mut paths)
     for s in direct {
         if s < slots.len() && slots[s] is .Some(lin) { queue.push(as_id(lin)) }
     }
-    let waiting: Option<blood_core.ReadFault> = .None
+    let waiting: Option<bloody_core.ReadFault> = .None
     for path in paths {
         let first = path.slots[0].to_u64()
         if first >= slots.len() { continue }
-        let at: Option<blood.ingest.Lineage> = slots[first]
+        let at: Option<bloody.ingest.Lineage> = slots[first]
         for k in 1..path.slots.len() {
             let .Some(here) = at else { break }
             let got: Option<u32> = try { .Some(SigsView.row(mut v, mut ctx, as_id(here))?) } catch {
@@ -210,15 +210,15 @@ priv fn splice_queue<R: blood_core.Reads + FrontReads>(mut ctx: R, mut v: SigsVi
     if waiting is .Some(fault) { fail fault }
 }
 
-priv fn splice_graph(move g: blood.cfg.Cfg) -> Option<blood.cfg.Cfg> {
+priv fn splice_graph(move g: bloody.cfg.Cfg) -> Option<bloody.cfg.Cfg> {
     if g.blocks.rows.len() == 0 { .None } else { .Some(g) }
 }
 
-priv fn splice_bodies<R: blood_core.Reads + FrontReads>(mut ctx: R, mut v: SigsView, own: blood_core.DefId, move queue: Vec<blood_core.DefId>) -> Vec<blood.cfg.ExpandCfgBody> fails { blood_core.ReadFault } {
-    let seen = Set.new<blood_core.DefId>()
+priv fn splice_bodies<R: bloody_core.Reads + FrontReads>(mut ctx: R, mut v: SigsView, own: bloody_core.DefId, move queue: Vec<bloody_core.DefId>) -> Vec<bloody.cfg.ExpandCfgBody> fails { bloody_core.ReadFault } {
+    let seen = Set.new<bloody_core.DefId>()
     let _ = seen.insert(own)
-    let bodies: Vec<blood.cfg.ExpandCfgBody> = []
-    let waiting: Option<blood_core.ReadFault> = .None
+    let bodies: Vec<bloody.cfg.ExpandCfgBody> = []
+    let waiting: Option<bloody_core.ReadFault> = .None
     let cursor: u64 = 0
     while cursor < queue.len() {
         let id = queue[cursor]
@@ -248,9 +248,9 @@ priv fn splice_bodies<R: blood_core.Reads + FrontReads>(mut ctx: R, mut v: SigsV
             if waiting is .None { slots.push(row) }
         }
         if waiting is .None {
-            let spliced_ops: Vec<Option<blood.cfg.Cfg>> = Vec.with_capacity(ops.len())
+            let spliced_ops: Vec<Option<bloody.cfg.Cfg>> = Vec.with_capacity(ops.len())
             for op in move ops { spliced_ops.push(splice_graph(move op)) }
-            bodies.push(blood.cfg.ExpandCfgBody {
+            bodies.push(bloody.cfg.ExpandCfgBody {
                 def: sig_identity(id), name: "", cfg: splice_graph(move cfg)
                 ops: spliced_ops, slots, has_contract_bounds
             })
@@ -260,7 +260,7 @@ priv fn splice_bodies<R: blood_core.Reads + FrontReads>(mut ctx: R, mut v: SigsV
     bodies
 }
 
-priv fn splice_callee_name<R: blood_core.Reads + FrontReads>(mut ctx: R, env: blood.Sigs, def_hash: blood.Hash) -> str fails { blood_core.ReadFault } {
+priv fn splice_callee_name<R: bloody_core.Reads + FrontReads>(mut ctx: R, env: bloody.Sigs, def_hash: bloody.Hash) -> str fails { bloody_core.ReadFault } {
     for row: u64 in 0..env.defs.len() {
         if env.defs[row] == def_hash {
             return body_row_display_name(mut ctx, env, row)?
@@ -269,9 +269,9 @@ priv fn splice_callee_name<R: blood_core.Reads + FrontReads>(mut ctx: R, env: bl
     ""
 }
 
-priv fn splice_named_text<R: blood_core.Reads + FrontReads>(mut ctx: R, env: blood.Sigs, move text: str, callee: Option<blood.Hash>) -> str fails { blood_core.ReadFault } {
+priv fn splice_named_text<R: bloody_core.Reads + FrontReads>(mut ctx: R, env: bloody.Sigs, move text: str, callee: Option<bloody.Hash>) -> str fails { bloody_core.ReadFault } {
     let .Some(def_hash) = callee else { return text }
-    let .Some(rest) = (try text.strip_prefix(blood.cfg.EXPAND_CALLEE_PLACEHOLDER)).ok() else { return text }
+    let .Some(rest) = (try text.strip_prefix(bloody.cfg.EXPAND_CALLEE_PLACEHOLDER)).ok() else { return text }
     let name = splice_callee_name(mut ctx, env, def_hash)?
     if name.len == 0 { return text }
     "${name}${rest}"
@@ -279,16 +279,16 @@ priv fn splice_named_text<R: blood_core.Reads + FrontReads>(mut ctx: R, env: blo
 
 /// The shared expander remaps every spliced slot into the caller. Keep its
 /// new slots for loan discovery, ownership and any later specialization.
-priv fn splice_into<R: blood_core.Reads + FrontReads>(mut ctx: R, mut g: blood.cfg.Cfg, mut env: blood.Sigs, own: blood.Hash, kind: blood.DefKind, move bodies: Vec<blood.cfg.ExpandCfgBody>) -> Option<ConductFault> fails { blood_core.ReadFault } {
+priv fn splice_into<R: bloody_core.Reads + FrontReads>(mut ctx: R, mut g: bloody.cfg.Cfg, mut env: bloody.Sigs, own: bloody.Hash, kind: bloody.DefKind, move bodies: Vec<bloody.cfg.ExpandCfgBody>) -> Option<ConductFault> fails { bloody_core.ReadFault } {
     if g.closures.rows.len() == 0 { return .None }
-    let result = try { blood.cfg.expand_cfg(g, env, own, kind, move bodies)? } catch {
-        blood.cfg.ExpandCfgStop.Needs { text, site, callee } => {
+    let result = try { bloody.cfg.expand_cfg(g, env, own, kind, move bodies)? } catch {
+        bloody.cfg.ExpandCfgStop.Needs { text, site, callee } => {
             let named = splice_named_text(mut ctx, env, move text, callee)?
-            return .Some(.Rejected { stage: .Access, diags: [blood.Diag {
+            return .Some(.Rejected { stage: .Access, diags: [bloody.Diag {
                 code: .BlockExpand, site: body_or_site(g, site), args: [.Word { text: named }]
             }] })
         }
-        blood.cfg.ExpandCfgStop.Gap { feature, site } => return .Some(.Unsupported { stage: .Access, gap: blood.Unsupported { feature, site } })
+        bloody.cfg.ExpandCfgStop.Gap { feature, site } => return .Some(.Unsupported { stage: .Access, gap: bloody.Unsupported { feature, site } })
     }
     if result is .Some(x) {
         env = x.env
@@ -312,11 +312,11 @@ priv enum BodyAttemptMode {
 }
 
 struct AccessWork {
-    check: blood.own.SccMemberInput
+    check: bloody.own.SccMemberInput
     called: Vec<bool>
-    slot_lineages: Vec<Option<blood.ingest.Lineage>>
-    slot_hashes: Vec<blood.Hash>
-    def_hash: blood.Hash
+    slot_lineages: Vec<Option<bloody.ingest.Lineage>>
+    slot_hashes: Vec<bloody.Hash>
+    def_hash: bloody.Hash
     embedded: Option<EmbeddedBody>
     shape: BodyShape
 }
@@ -324,14 +324,14 @@ struct AccessWork {
 /// One member's ownership proof and BIR plan. The graph comes from this member's own typed core,
 /// the row space from the `Signature` facts of the definitions it names, and each called
 /// definition's ceiling from its published loan.
-pub fn body_run_waves<R: blood_core.Reads + FrontReads>(mut ctx: R, product: blood_core.Product) -> Vec<blood_core.Output> from {} fails { blood_core.ReadFault } {
+pub fn body_run_waves<R: bloody_core.Reads + FrontReads>(mut ctx: R, product: bloody_core.Product) -> Vec<bloody_core.Output> from {} fails { bloody_core.ReadFault } {
     let work: Vec<AccessWork> = []
     body_attempt(mut ctx, product, false, mut work)?
 }
 
 /// Access has its own demand test over the lowered graph. A projection,
 /// call (including foreign calls), splice or constructor needs a layout.
-priv fn body_value_only(g: blood.cfg.Cfg) -> bool {
+priv fn body_value_only(g: bloody.cfg.Cfg) -> bool {
     if g.header.export_name is .Some(_) || g.header.from.len() != 0 || g.header.fails.len() != 0 ||
         g.header.needs.len() != 0 || g.closures.rows.len() != 0 || g.spliced_calls.len() != 0 { return false }
     for t in g.types.nodes { if t is .Variant { return false } }
@@ -347,9 +347,9 @@ priv fn body_value_only(g: blood.cfg.Cfg) -> bool {
 }
 
 /// Record each constant slot directly read by `g` (or a nested closure), in discovery order.
-priv fn body_const_slots(g: blood.cfg.Cfg, mut out: Vec<u16>, fuel: u64) {
+priv fn body_const_slots(g: bloody.cfg.Cfg, mut out: Vec<u16>, fuel: u64) {
     for op in g.ops.rows {
-        if op is blood.cfg.Op.Pure { scalar: blood.cfg.Scalar.Const { target: blood.Callee.Slot { slot } }, .. } && !out.contains(slot) {
+        if op is bloody.cfg.Op.Pure { scalar: bloody.cfg.Scalar.Const { target: bloody.Callee.Slot { slot } }, .. } && !out.contains(slot) {
             out.push(slot)
         }
     }
@@ -357,39 +357,39 @@ priv fn body_const_slots(g: blood.cfg.Cfg, mut out: Vec<u16>, fuel: u64) {
     for cl in g.closures.rows { body_const_slots(cl.body, mut out, fuel - 1u64) }
 }
 
-priv fn body_slot_hashes(mut env: blood.Sigs, slot_hashes: Vec<blood.Hash>) {
+priv fn body_slot_hashes(mut env: bloody.Sigs, slot_hashes: Vec<bloody.Hash>) {
     // A slot the body-side checker resolved to another interface hash keeps that hash, so a call
     // made through the pinned or newer row is judged against the row it named.
     for i in 0..slot_hashes.len() {
         if i >= env.slot.len() { break }
-        if slot_hashes[i].eq(blood.zero_hash()) { continue }
+        if slot_hashes[i].eq(bloody.zero_hash()) { continue }
         let r = env.slot[i]
         if r == std.u32.MAX { continue }
         if r.to_u64() < env.defs.len() { env.defs[r.to_u64()] = slot_hashes[i] }
     }
 }
 
-priv fn body_needs_op_from_check(sig: blood.Sig) -> bool {
+priv fn body_needs_op_from_check(sig: bloody.Sig) -> bool {
     match sig.node {
         .Trait { ops: decl_ops, .. } | .Service { foreign: false, ops: decl_ops, .. } =>
-            decl_ops.any(|op| !blood.own.op_has_result_from(op.from))
+            decl_ops.any(|op| !bloody.own.op_has_result_from(op.from))
         _ => false
     }
 }
 
-priv fn body_attempt<R: blood_core.Reads + FrontReads>(mut ctx: R, product: blood_core.Product, grouped: bool, mut work: Vec<AccessWork>) -> Vec<blood_core.Output> from {} fails { blood_core.ReadFault } {
+priv fn body_attempt<R: bloody_core.Reads + FrontReads>(mut ctx: R, product: bloody_core.Product, grouped: bool, mut work: Vec<AccessWork>) -> Vec<bloody_core.Output> from {} fails { bloody_core.ReadFault } {
     let mode = if grouped { BodyAttemptMode.Grouped } else { BodyAttemptMode.Direct }
     body_attempt_mode(mut ctx, product, mode, mut work)?
 }
 
-priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product: blood_core.Product, mode: BodyAttemptMode, mut work: Vec<AccessWork>) -> Vec<blood_core.Output> from {} fails { blood_core.ReadFault } {
+priv fn body_attempt_mode<R: bloody_core.Reads + FrontReads>(mut ctx: R, product: bloody_core.Product, mode: BodyAttemptMode, mut work: Vec<AccessWork>) -> Vec<bloody_core.Output> from {} fails { bloody_core.ReadFault } {
     let grouped = mode is .Grouped
     let check_caps = !(mode is .DeferCaps)
-    if !(product.phase is .Access) { fail blood_core.ReadFault.Inconsistent }
+    if !(product.phase is .Access) { fail bloody_core.ReadFault.Inconsistent }
     let id = body_member(product)?
     let lin = as_lineage(id)
     // The own typed core and the own signature row are independent: ask for both before failing.
-    let waiting: Option<blood_core.ReadFault> = .None
+    let waiting: Option<bloody_core.ReadFault> = .None
     let got: Option<(FrontTypesAnswer, bool)> = .None
     try { got = .Some(body_input(mut ctx, id)?) } catch {
         fault => record_need(mut ctx, mut waiting, fault)?
@@ -400,7 +400,7 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
         fault => record_need(mut ctx, mut waiting, fault)?
     }
     if waiting is .Some(fault) { fail fault }
-    let (types, has_contract_bounds) = got ?? fail blood_core.ReadFault.Inconsistent
+    let (types, has_contract_bounds) = got ?? fail bloody_core.ReadFault.Inconsistent
     let def_hash = v.env.defs[own_row.to_u64()]
     let own_head_sig = v.env.sig_view(own_row.to_u64())
     let own_hash = own_head_sig.hash
@@ -410,23 +410,23 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
         if own_head_sig.node is .Fn { intrinsic: .Some(op), .. } {
             return body_publish(lin, def_hash, .Intrinsic { sig_hash: own_hash, op: op.clone() }, BodyFactsSig {}, .None)
         }
-        if blood.check.sig_has_field_defaults(own_head_sig) { body_layouts_header(mut ctx, mut v, own_row)? }
+        if bloody.check.sig_has_field_defaults(own_head_sig) { body_layouts_header(mut ctx, mut v, own_row)? }
         let head_sig = v.env.sig_view(own_row.to_u64())
         if body_needs_op_from_check(head_sig) {
             SigsView.complete(mut v, mut ctx)?
             let header_env = SigsView.finish(move v)
-            if blood.own.check_header_op_from(header_env, own_row) is .Some(diag) {
+            if bloody.own.check_header_op_from(header_env, own_row) is .Some(diag) {
                 return body_refuse(mut ctx, id, ConductFault.Rejected { stage: FaultStage.Access, diags: [diag] })?
             }
         }
         return body_publish(lin, def_hash, BodyMemberKind.Header { sig_hash: own_hash }, BodyFactsSig {}, Option.None)
     }
-    let slots: Vec<Option<blood_core.DefId>> = [match target {
+    let slots: Vec<Option<bloody_core.DefId>> = [match target {
         .Some(target_lin) => Option.Some { value: as_id(target_lin) }
         .None => Option.None
     } for target in slot_lineages]
     // Keep the slot numbers the checked graph uses, including repetitions and body-only slots.
-    let queue: Vec<blood_core.DefId> = []
+    let queue: Vec<bloody_core.DefId> = []
     try { splice_queue(mut ctx, mut v, cfg, slot_lineages, mut queue)? } catch {
         fault => record_need(mut ctx, mut waiting, fault)?
     }
@@ -437,7 +437,7 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     }
     if waiting is .None && queue.len() == 0 && ops.len() == 0 {
         let head_sig = v.env.sig_view(own_row.to_u64())
-        if head_sig.node is .Fn && head_sig.generics.len() == 0 && !blood.check.sig_has_field_defaults(head_sig) && body_value_only(cfg) {
+        if head_sig.node is .Fn && head_sig.generics.len() == 0 && !bloody.check.sig_has_field_defaults(head_sig) && body_value_only(cfg) {
             // Stop before `SigsView.slots` if `value_applications` is waiting: an empty application
             // map would fall back to `FrontReads.layout` and demand `.Fields` for value-only structs.
             v.applications = value_applications(mut ctx, cfg.types, slot_lineages)?
@@ -446,7 +446,7 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     try { SigsView.slots(mut v, mut ctx, slots)? } catch {
         fault => record_need(mut ctx, mut waiting, fault)?
     }
-    let bodies: Vec<blood.cfg.ExpandCfgBody> = try { splice_bodies(mut ctx, mut v, id, move queue)? } catch {
+    let bodies: Vec<bloody.cfg.ExpandCfgBody> = try { splice_bodies(mut ctx, mut v, id, move queue)? } catch {
         fault => { record_need(mut ctx, mut waiting, fault)?; [] }
     }
     try { body_layouts(mut ctx, mut v, own_row, cfg, ops, bodies)? } catch {
@@ -465,7 +465,7 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     // (`expand_cfg` keeps every signature row), so `env.sig_view(own_ix)` stays the row read above.
     let own_ix = own_row.to_u64()
     if body_needs_op_from_check(env.sig_view(own_ix)) {
-        if blood.own.check_header_op_from(env, own_row) is .Some(diag) {
+        if bloody.own.check_header_op_from(env, own_row) is .Some(diag) {
             return body_refuse(mut ctx, id, ConductFault.Rejected { stage: FaultStage.Access, diags: [diag] })?
         }
     }
@@ -475,13 +475,13 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     // receiver's body was found: expansion then names why.
     if bodies.len() != 0 || body_has_inline_block(cfg, ops) {
         let input = front_load_closure_with(mut ctx, product)?
-        let def = blood.ingest.hydrate_slot_def(input.form, input.targets) ?? fail blood_core.ReadFault.Inconsistent
+        let def = bloody.ingest.hydrate_slot_def(input.form, input.targets) ?? fail bloody_core.ReadFault.Inconsistent
         let last_op: Option<u64> = .None
         for i in 0..ops.len() {
             if ops[i].closures.rows.len() != 0 { last_op = .Some(i) }
         }
         if cfg.closures.rows.len() != 0 {
-            let cfg_bodies = if last_op is .Some { bodies.clone() } else { std.mem.replace<Vec<blood.cfg.ExpandCfgBody>>(mut bodies, []) }
+            let cfg_bodies = if last_op is .Some { bodies.clone() } else { std.mem.replace<Vec<bloody.cfg.ExpandCfgBody>>(mut bodies, []) }
             if splice_into(mut ctx, mut cfg, mut env, def_hash, def.kind, move cfg_bodies)? is .Some(fault) {
                 return body_refuse(mut ctx, id, fault)?
             }
@@ -489,7 +489,7 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
         if last_op is .Some(last) {
             for i in 0..(last + 1) {
                 if ops[i].closures.rows.len() == 0 { continue }
-                let op_bodies = if i < last { bodies.clone() } else { std.mem.replace<Vec<blood.cfg.ExpandCfgBody>>(mut bodies, []) }
+                let op_bodies = if i < last { bodies.clone() } else { std.mem.replace<Vec<bloody.cfg.ExpandCfgBody>>(mut bodies, []) }
                 if splice_into(mut ctx, mut ops[i], mut env, def_hash, def.kind, move op_bodies)? is .Some(fault) {
                     return body_refuse(mut ctx, id, fault)?
                 }
@@ -497,13 +497,13 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
         }
         while slot_lineages.len() < env.slot.len() {
             let row = env.slot[slot_lineages.len()].to_u64()
-            if row >= env.lineages.len() || row >= env.defs.len() { fail blood_core.ReadFault.Inconsistent }
+            if row >= env.lineages.len() || row >= env.defs.len() { fail bloody_core.ReadFault.Inconsistent }
             slot_lineages.push(qt_lineage(env.lineages[row]))
             slot_hashes.push(env.defs[row])
         }
     }
     // A layer a bundle supplies publishes its summary under a slot of its own, which its evidence
-    // path resolves to (`blood.own.impl_evidence_slot`): give each such row one, so its loan is asked.
+    // path resolves to (`bloody.own.impl_evidence_slot`): give each such row one, so its loan is asked.
     if body_impl_target_slots(cfg, ops, mut env) is .Some(fault) {
         return body_refuse(mut ctx, id, fault)?
     }
@@ -527,18 +527,18 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
         }
     }
     if slot_lineages.len() < env.slot.len() {
-        while slot_hashes.len() < slot_lineages.len() { slot_hashes.push(blood.zero_hash()) }
+        while slot_hashes.len() < slot_lineages.len() { slot_hashes.push(bloody.zero_hash()) }
     }
     while slot_lineages.len() < env.slot.len() {
         let row = env.slot[slot_lineages.len()].to_u64()
-        if row >= env.lineages.len() || row >= env.defs.len() { fail blood_core.ReadFault.Inconsistent }
+        if row >= env.lineages.len() || row >= env.defs.len() { fail bloody_core.ReadFault.Inconsistent }
         slot_lineages.push(qt_lineage(env.lineages[row]))
         slot_hashes.push(env.defs[row])
     }
     // Every slot this body calls, directly or through the impl evidence its calls use.
     // Ordinary bodies borrow `env.sig_view(own_ix)`; only a partial derived impl builds an
     // effective owned signature replacing its stub's full op list with `impl_written_ops`.
-    let partial_own_sig: Option<blood.Sig> = match impl_written_ops {
+    let partial_own_sig: Option<bloody.Sig> = match impl_written_ops {
         .Some(wops) => .Some(body_partial_impl_sig(move env.sig_view(own_ix).to_owned(), wops.view_of()))
         .None => .None
     }
@@ -555,13 +555,13 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     // A called definition's ceiling, from what it published. A body that calls itself keeps the
     // group's own fixed point (no base), which the one-model solve reads through `self_row`.
     // Every called loan is asked before failing, so a cold body settles its callees in one retry.
-    let callees: Vec<Option<blood.FactsSig>> = Vec.filled<Option<blood.FactsSig>>(n_slots, Option.None)
+    let callees: Vec<Option<bloody.FactsSig>> = Vec.filled<Option<bloody.FactsSig>>(n_slots, Option.None)
     for s in 0..n_slots {
         if !called[s] { continue }
         if s < slot_lineages.len() && slot_lineages[s] is .Some(callee) {
             if as_id(callee) != id {
                 let row = env.slot[s].to_u64()
-                if row >= env.sig_count() { fail blood_core.ReadFault.Inconsistent }
+                if row >= env.sig_count() { fail bloody_core.ReadFault.Inconsistent }
                 try { callees[s] = body_loan(mut ctx, as_id(callee), env.sig_view(row))? } catch {
                     fault => record_need(mut ctx, mut waiting, fault)?
                 }
@@ -572,7 +572,7 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     // demands the declaring service (`types_walk_of`): ask that service's loan, so a check that
     // selects only the layer proves them too. The loan itself feeds no written op.
     let own_row_sig = env.sig_view(own_ix)
-    if own_row_sig.node is blood.SigNode.Layer { services, .. } {
+    if own_row_sig.node is bloody.SigNode.Layer { services, .. } {
         for svc in services {
             if svc.slots.len() != 1 { continue }
             let s = svc.slots[0].to_u64()
@@ -581,16 +581,16 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
             let row = env.slot[s].to_u64()
             if as_id(owner) == id || row >= env.sig_count() { continue }
             let svc_sig = env.sig_view(row)
-            if !(svc_sig.node is blood.SigNode.Service { defaults, .. } && defaults.len() != 0) { continue }
+            if !(svc_sig.node is bloody.SigNode.Service { defaults, .. } && defaults.len() != 0) { continue }
             try { let _ = body_loan(mut ctx, as_id(owner), svc_sig)? } catch {
                 fault => record_need(mut ctx, mut waiting, fault)?
             }
         }
-    } else if own_row_sig.node is blood.SigNode.Impl { target, .. } {
+    } else if own_row_sig.node is bloody.SigNode.Impl { target, .. } {
         if body_op_row(env, self_row, target) is .Some(row) {
             let tr_sig = env.sig_view(row)
             if tr_sig.node is .Trait { defaults, .. } && defaults.len() != 0 {
-                let already = blood.Sigs.slot_of(env, row, n_slots) is .Some(s) && s < called.len() && called[s]
+                let already = bloody.Sigs.slot_of(env, row, n_slots) is .Some(s) && s < called.len() && called[s]
                 if !already && row < env.lineages.len() && qt_lineage(env.lineages[row]) is .Some(owner) && as_id(owner) != id {
                     try { let _ = body_loan(mut ctx, as_id(owner), tr_sig)? } catch {
                         fault => record_need(mut ctx, mut waiting, fault)?
@@ -614,7 +614,7 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
         let row = env.slot[s].to_u64()
         if row >= env.sig_count() { continue }
         let const_sig = env.sig_view(row)
-        if !(const_sig.node is blood.SigNode.Const) { continue }
+        if !(const_sig.node is bloody.SigNode.Const) { continue }
         try { let _ = body_loan(mut ctx, as_id(target), const_sig)? } catch {
             fault => record_need(mut ctx, mut waiting, fault)?
         }
@@ -638,8 +638,8 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     // provider body and revalidates on warm body-only edits, and check its
     // `ambient_caps | host_reach` against the entry root's capability ceiling (including when
     // `host_reach == 0`). The loan feeds no written op.
-    let entry_loans: Vec<(blood_core.DefId, u32)> = []
-    if blood.check.provide_fn_has_entry_shape(own_row_sig) &&
+    let entry_loans: Vec<(bloody_core.DefId, u32)> = []
+    if bloody.check.provide_fn_has_entry_shape(own_row_sig) &&
         own_row_sig.node is .Fn { needs, .. } && needs.len() != 0 {
         try {
             for (pid, psig) in entry_access_providers(mut ctx, id)? {
@@ -686,8 +686,8 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     // publishes what only a caller of it can be refused for: an unshared extern origin and the
     // bounds its ops infer on callable formals.
     if has_method_graphs(body_kind) {
-        let unshared: Option<blood.NominalOrigin> = .None
-        let bounds: Vec<blood.SlotBound> = []
+        let unshared: Option<bloody.NominalOrigin> = .None
+        let bounds: Vec<bloody.SlotBound> = []
         let deterministic = true
         let raw_host_reach: u32 = 0u32
         let op_host_reach: Vec<u32> = []
@@ -697,25 +697,25 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
         let own_sig = partial_own_sig ?? env.sig_view(own_ix).to_owned()
         let target_caps = body_layer_target_caps(own_sig, env, own_row)
         let own_ambient: u32 = match own_sig.node { .Layer { ambient_caps, .. } => ambient_caps, _ => 0u32 }
-        let self_provides: Vec<blood.ProvideCheck> = []
+        let self_provides: Vec<bloody.ProvideCheck> = []
         let self_services = ""
         if check_caps && provides.len() != 0 {
             if body_check_provides(mut ctx, .None, env, callees, own_row, own_ambient, 0u32, true, provides)? is .Some(fault) {
                 return body_refuse(mut ctx, id, fault)?
             }
             for pc in provides {
-                let mine: Vec<blood.ProvideLayer> = [pl.clone() for pl in pc.layers if body_provide_is_self(env, own_row, pl.path)]
+                let mine: Vec<bloody.ProvideLayer> = [pl.clone() for pl in pc.layers if body_provide_is_self(env, own_row, pl.path)]
                 if mine.len() != 0 {
                     let eff_avail = body_provide_outer_avail(mut ctx, env, callees, own_row, own_ambient, 0u32, pc)?
-                    self_provides.push(blood.ProvideCheck { at: pc.at, avail: eff_avail, ceiling: pc.ceiling, in_plain_fn: pc.in_plain_fn, is_parallel: pc.is_parallel, in_nested_body: pc.in_nested_body, has_pkg: pc.has_pkg, is_test: pc.is_test, external: pc.external, test_caps: pc.test_caps, cap_clamp: pc.cap_clamp, layers: mine, outer: [] })
+                    self_provides.push(bloody.ProvideCheck { at: pc.at, avail: eff_avail, ceiling: pc.ceiling, in_plain_fn: pc.in_plain_fn, is_parallel: pc.is_parallel, in_nested_body: pc.in_nested_body, has_pkg: pc.has_pkg, is_test: pc.is_test, external: pc.external, test_caps: pc.test_caps, cap_clamp: pc.cap_clamp, layers: mine, outer: [] })
                 }
             }
             if self_provides.len() != 0 { self_services = body_layer_services_label(mut ctx, env, own_ix)? }
         }
         if step_cfg is .Some(sc) {
             try {
-                raw_host_reach = raw_host_reach | blood.own.cfg_host_reach(sc, env, callees, target_os_mask)?
-                may_interrupt = may_interrupt || blood.own.cfg_may_interrupt(sc, env, callees)?
+                raw_host_reach = raw_host_reach | bloody.own.cfg_host_reach(sc, env, callees, target_os_mask)?
+                may_interrupt = may_interrupt || bloody.own.cfg_may_interrupt(sc, env, callees)?
             } catch {
                 gap => return body_refuse(mut ctx, id, ConductFault.Unsupported { stage: .Access, gap })?
             }
@@ -737,7 +737,7 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
         }
         let facts = body_layer_facts(body_kind, unshared, bounds, deterministic, host_reach, move op_host_reach, may_interrupt, move op_may_interrupt)
         if !check_caps { return body_publish_summary(move facts, move embedded) }
-        let packed_ops: Vec<Vec<u8>> = [blood_core.packed(op) for op in ops]
+        let packed_ops: Vec<Vec<u8>> = [bloody_core.packed(op) for op in ops]
         return body_publish(lin, def_hash, .ImplOps { ops: packed_ops, slot_lineages, written_ops: impl_written_ops }, move facts, move embedded)
     }
     if check_caps && provides.len() != 0 {
@@ -747,7 +747,7 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     }
     let is_template = body_is_template(env.sig_view(own_ix), cfg, env, self_row)
     let shape = BodyShape { is_template, has_closures: body_has_closures(cfg, ops), has_contract_bounds }
-    let check = blood.own.SccMemberInput { cfg, env, base_callees: callees, slot_to_member: [], self_row, target_os_mask }
+    let check = bloody.own.SccMemberInput { cfg, env, base_callees: callees, slot_to_member: [], self_row, target_os_mask }
     if grouped {
         // Record `std.rt.*` pure-boundary masking here while `ctx` can materialize missing inputs;
         // `solve_access` has no store and clears `host_reach` inside each SCC fixpoint round.
@@ -759,9 +759,9 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     }
     // The checker borrows the singleton input. Move its original graph
     // and environment straight on to planning once the solve is finished.
-    let one: Vec<blood.own.SccMemberInput> = [move check]
+    let one: Vec<bloody.own.SccMemberInput> = [move check]
     let judged = body_solve_one(one)
-    let row = one.pop() ?? fail blood_core.ReadFault.Inconsistent
+    let row = one.pop() ?? fail bloody_core.ReadFault.Inconsistent
     let cfg = move row.cfg
     match move judged {
         .Ok(checked) => {
@@ -789,7 +789,7 @@ priv fn body_attempt_mode<R: blood_core.Reads + FrontReads>(mut ctx: R, product:
     }
 }
 
-priv fn body_finish<R: blood_core.Reads + FrontReads>(mut ctx: R, id: blood_core.DefId, def_hash: blood.Hash, move cfg: blood.cfg.Cfg, move slot_lineages: Vec<Option<blood.ingest.Lineage>>, move slot_hashes: Vec<blood.Hash>, move embedded: Option<EmbeddedBody>, shape: BodyShape, move checked: blood.own.CheckedBody, plan_env: blood.Sigs) -> Vec<blood_core.Output> from {} fails { blood_core.ReadFault } {
+priv fn body_finish<R: bloody_core.Reads + FrontReads>(mut ctx: R, id: bloody_core.DefId, def_hash: bloody.Hash, move cfg: bloody.cfg.Cfg, move slot_lineages: Vec<Option<bloody.ingest.Lineage>>, move slot_hashes: Vec<bloody.Hash>, move embedded: Option<EmbeddedBody>, shape: BodyShape, move checked: bloody.own.CheckedBody, plan_env: bloody.Sigs) -> Vec<bloody_core.Output> from {} fails { bloody_core.ReadFault } {
     let lin = as_lineage(id)
     let BodyShape { is_template, has_closures, has_contract_bounds } = shape
     let root = body_root_site(cfg)
@@ -805,15 +805,15 @@ priv fn body_finish<R: blood_core.Reads + FrontReads>(mut ctx: R, id: blood_core
     // row is *not* a zero-field layout. Keep the checked CFG and loan proof;
     // plan only when Instance has loaded the real declarations.
     if plan_env.shells.len() != 0 {
-        let loan = blood_core.packed(BodyFactsSig { sig: Option.Some { value: checked.facts.sig } })
+        let loan = bloody_core.packed(BodyFactsSig { sig: Option.Some { value: checked.facts.sig } })
         let unit = AccessUnit.Value(ValueBody { lin, def_hash, cfg, slot_lineages, slot_hashes })
         return body_publish_access(move loan, move unit, move embedded)
     }
-    let keep_cfg = has_closures || blood.own.cfg_has_elided_nonplain_layer_state(cfg, plan_env)
+    let keep_cfg = has_closures || bloody.own.cfg_has_elided_nonplain_layer_state(cfg, plan_env)
     let kept = body_unit_cfg(move cfg, keep_cfg)
     match body_plan_unit(root, checked, [], plan_env) {
         .Ok(planned) => {
-            let blood.link.PlanUnitResult { unit, .. } = move planned
+            let bloody.link.PlanUnitResult { unit, .. } = move planned
             let facts_sig = BodyFactsSig { sig: Option.Some { value: checked.facts.sig } }
             body_publish(lin, def_hash, BodyMemberKind.Concrete { cfg: kept, slot_lineages, unit }, move facts_sig, move embedded)
         }

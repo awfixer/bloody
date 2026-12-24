@@ -6,7 +6,7 @@ cooperative stops. Neither package belongs to the default workspace.
 
 ## Register and build
 
-Start in the repository root in Bash with a compatible `blood` on `PATH`. The
+Start in the repository root in Bash with a compatible `bloody` on `PATH`. The
 commands below build the compiler, standard library and both benchmarks from the
 same commit. Only the disposable copy under `target/` gets a smaller workspace, so the default
 workspace and checkout stay untouched.
@@ -22,14 +22,14 @@ cd "$run"
 mkdir -p target
 printf 'source=%s\n' "$rev" > target/sources.log
 cat target/sources.log
-export BLOOD_OBJ_CACHE=0
-unset BLOOD_THREADS BLOOD_RT_SCRUB BLOOD_RT_NOCACHE
+export BDC_OBJ_CACHE=0
+unset BDC_THREADS BDC_RT_SCRUB BDC_RT_NOCACHE
 printf 'Workspace { members: ["std", "compiler", "pkg/**"] }\n' > workspace.bd
 bdc --version 2>&1 | tee -a target/sources.log
 compiler="$PWD/target/bdc-dev"
-bdc --db "$PWD/.blood/bootstrap" build --dev blood.drive.main -o "$compiler"
+bdc --db "$PWD/.bdc/bootstrap" build --dev bloody.drive.main -o "$compiler"
 printf 'Workspace { members: ["std", "bench/tasks", "bench/ingress"] }\n' > workspace.bd
-db="$PWD/.blood/bench"
+db="$PWD/.bdc/bench"
 "$compiler" --version 2>&1 | tee -a target/sources.log
 "$compiler" --db "$db" load .
 "$compiler" --db "$db" --frozen check bench/tasks/ bench/ingress/
@@ -44,10 +44,10 @@ Check them with allocator diagnostics before collecting timings:
 
 ```bash
 for shape in packed nested; do
-    BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 BLOOD_THREADS=2 SHAPE=$shape \
+    BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1 BDC_THREADS=2 SHAPE=$shape \
         WARMUP=1 ROUNDS=2 target/waves
 done
-BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 target/ingress 1
+BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1 target/ingress 1
 ```
 
 ## Measure
@@ -59,7 +59,7 @@ logs, including failures. Each shape and width gets a fresh process.
 ```bash
 for w in 1 2 4 8; do
     for shape in packed nested; do
-        BLOOD_THREADS=$w SHAPE=$shape WARMUP=8 ROUNDS=101 target/waves \
+        BDC_THREADS=$w SHAPE=$shape WARMUP=8 ROUNDS=101 target/waves \
             > "target/$shape-$w.log" 2>&1
     done
 done

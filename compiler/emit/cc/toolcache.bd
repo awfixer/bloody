@@ -1,6 +1,6 @@
 /// Tool-content fingerprint caching, file generation guards, sequential and parallel
 /// BLAKE3 file hashing, and store-backed compiler probe memos for `cc.bd`.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// A local memo guard, never part of an object key. POSIX ctime changes even when a writer
 /// restores mtime. Do not publish a digest in the file's own timestamp tick, or reuse one
@@ -32,15 +32,15 @@ priv fn tool_generation_reusable(generation: ToolGeneration) -> bool needs { std
 @derive(Copy, bind.Pack)
 priv struct ToolMemo {
     priv generation: ToolGeneration
-    priv content: blood.Hash
+    priv content: bloody.Hash
 }
 
 priv fn tool_cached<T: bind.Pack>(path: str) -> Option<T> needs { std.os.Libc } {
-    blood.drive_core.toolchain_cache_read<T>(path)
+    bloody.drive_core.toolchain_cache_read<T>(path)
 }
 
 priv fn tool_save(_store_dir: str, path: str, bytes: Vec<u8>) needs { std.os.Libc } {
-    let _ = blood.drive_core.toolchain_cache_write_bytes(path, bytes)
+    let _ = bloody.drive_core.toolchain_cache_write_bytes(path, bytes)
 }
 
 priv const TOOL_HASH_CHUNK: u64 = 262144u64
@@ -125,7 +125,7 @@ priv fn tool_hash_tile_range(raw_fd: i32, lo: u64, hi: u64) -> Option<Vec<[u32; 
 }
 
 /// Stream-hash `len` bytes of `raw_fd` sequentially through `std.hash.Blake3`.
-priv fn tool_hash_fd_seq(raw_fd: i32, len: u64) -> Option<blood.Hash> needs { std.os.Libc } {
+priv fn tool_hash_fd_seq(raw_fd: i32, len: u64) -> Option<bloody.Hash> needs { std.os.Libc } {
     let h = std.hash.Blake3.new()
     let chunk = std.bytes.Bytes.with_capacity(TOOL_HASH_CHUNK)
     let off: u64 = 0u64
@@ -138,13 +138,13 @@ priv fn tool_hash_fd_seq(raw_fd: i32, len: u64) -> Option<blood.Hash> needs { st
         h.update(chunk.view_of())
         off += got
     }
-    Option.Some { value: blood.hash_from_bytes(h.finish()) }
+    Option.Some { value: bloody.hash_from_bytes(h.finish()) }
 }
 
 /// Hash `len > TOOL_B3_TILE_BYTES` bytes of one open descriptor `raw_fd` across up to `max_runs`
 /// `PoolTasks` workers using aligned 1 MiB BLAKE3 subtrees, sharing `raw_fd` via offset reads
 /// (`pread` / overlapped `ReadFile`) so a path swap never alters what is read.
-priv fn tool_hash_fd_par(raw_fd: i32, len: u64, max_runs: u64) -> Option<blood.Hash> needs { std.os.Libc } {
+priv fn tool_hash_fd_par(raw_fd: i32, len: u64, max_runs: u64) -> Option<bloody.Hash> needs { std.os.Libc } {
     if len <= TOOL_B3_TILE_BYTES { return Option.None }
     let n_tiles: u64 = (len - 1u64) / TOOL_B3_TILE_BYTES
     let cap: u64 = if max_runs == 0u64 { 1u64 } else if max_runs > 64u64 { 64u64 } else { max_runs }
@@ -168,13 +168,13 @@ priv fn tool_hash_fd_par(raw_fd: i32, len: u64, max_runs: u64) -> Option<blood.H
     let tail_buf = std.bytes.Bytes.with_capacity(tail_len)
     if !tool_read_at_exact(raw_fd, tail_off, tail_len, mut tail_buf) { return Option.None }
     h.update(tail_buf.view_of())
-    Option.Some { value: blood.hash_from_bytes(h.finish()) }
+    Option.Some { value: bloody.hash_from_bytes(h.finish()) }
 }
 
 /// Shared identity modes (`Remember` and `Dirty`) reuse embedded tool IDs and `ToolMemo`; only
-/// `Verify` (`BLOOD_VERIFY=1` / `full`) skips both and hashes full file bytes.
+/// `Verify` (`BDC_VERIFY=1` / `full`) skips both and hashes full file bytes.
 priv fn tool_fast_identity_allowed() -> bool needs { std.os.Libc } {
-    !(blood.drive_core.VerifyMode.from_env() is blood.drive_core.VerifyMode.Verify)
+    !(bloody.drive_core.VerifyMode.from_env() is bloody.drive_core.VerifyMode.Verify)
 }
 
 /// Outcome of resolving a tool binary's embedded identity: a unique valid digest, an image with
@@ -182,7 +182,7 @@ priv fn tool_fast_identity_allowed() -> bool needs { std.os.Libc } {
 /// closed.
 @derive(Eq, Copy)
 priv enum ToolEmbeddedId {
-    Found { digest: blood.Hash }
+    Found { digest: bloody.Hash }
     Absent
     IoError
 }
@@ -266,7 +266,7 @@ priv fn tool_elf64_build_id(raw_fd: i32, file_len: u64, head: [u8]) -> ToolEmbed
         }
     }
     match found {
-        Option.Some { value: id } => ToolEmbeddedId.Found { digest: blood.digest(TOOL_ELF_BUILD_ID_DOMAIN, id.view_of()) },
+        Option.Some { value: id } => ToolEmbeddedId.Found { digest: bloody.digest(TOOL_ELF_BUILD_ID_DOMAIN, id.view_of()) },
         Option.None => ToolEmbeddedId.Absent,
     }
 }
@@ -307,7 +307,7 @@ priv fn tool_macho64_uuid(raw_fd: i32, file_len: u64, head: [u8]) -> ToolEmbedde
     }
     if pos != sizeofcmds { return ToolEmbeddedId.Absent }
     match found {
-        Option.Some { value: uuid } => ToolEmbeddedId.Found { digest: blood.digest(TOOL_MACHO_UUID_DOMAIN, uuid.view_of()) },
+        Option.Some { value: uuid } => ToolEmbeddedId.Found { digest: bloody.digest(TOOL_MACHO_UUID_DOMAIN, uuid.view_of()) },
         Option.None => ToolEmbeddedId.Absent,
     }
 }
@@ -326,19 +326,19 @@ priv fn tool_embedded_binary_id(raw_fd: i32, file_len: u64) -> ToolEmbeddedId ne
 }
 
 /// Hash the selected executable or DSO on one open descriptor under the trusted-toolchain
-/// contract. Under `Remember` and `Dirty` (`BLOOD_VERIFY` unset / `dirty`), `tool_content`
+/// contract. Under `Remember` and `Dirty` (`BDC_VERIFY` unset / `dirty`), `tool_content`
 /// returns a domain-separated digest of a unique valid ELF64 `NT_GNU_BUILD_ID`
 /// (`b2.emit.tool-elf-build-id.v1`) or thin Mach-O 64 `LC_UUID` (`b2.emit.tool-macho-uuid.v1`)
 /// when present, falling back to `ToolMemo` plus full-file unkeyed BLAKE3 when the ID is
 /// absent, unsupported or malformed. The embedded ID trusts the toolchain binary is not patched
-/// in place after link while preserving its ID; verifying such edits requires `BLOOD_VERIFY=1` /
+/// in place after link while preserving its ID; verifying such edits requires `BDC_VERIFY=1` /
 /// `full`. Under `Verify` (`1` / `full`), both embedded IDs and `ToolMemo` read/write are
 /// skipped, computing full-file unkeyed BLAKE3. Short `read_at` returns advance until complete;
 /// premature EOF (an incomplete read), over-read, or concurrent mutation is a failed probe,
 /// never permission to fall back to an unverified version string. Every digest is re-checked
 /// against `fstat` `ToolGeneration` on the same open descriptor before it is returned or
 /// memoized.
-priv fn tool_content(store_dir: str, path: str, lane: str) -> Option<blood.Hash> needs { std.os.Libc } {
+priv fn tool_content(store_dir: str, path: str, lane: str) -> Option<bloody.Hash> needs { std.os.Libc } {
     let fd: std.os.Fd = try { std.os.open(path, std.os.O_RDONLY | std.os.O_NONBLOCK, 0)? } catch { std.os.Errno { .. } => return Option.None }
     defer { std.os.close_quiet(move fd) }
     let st: std.sys.CStat = try { fd.fstat()? } catch { std.os.Errno { .. } => return Option.None }
@@ -365,7 +365,7 @@ priv fn tool_content(store_dir: str, path: str, lane: str) -> Option<blood.Hash>
     if allow_fast && reusable && tool_cached<ToolMemo>(cache) is .Some(memo) && memo.generation == generation {
         return Option.Some { value: memo.content }
     }
-    let content_opt: Option<blood.Hash> = if std.os.target() != std.os.Os.Wasm && generation.len >= TOOL_B3_PAR_MIN_BYTES {
+    let content_opt: Option<bloody.Hash> = if std.os.target() != std.os.Os.Wasm && generation.len >= TOOL_B3_PAR_MIN_BYTES {
         let w: u64 = provide { std.tasks.Tasks = std.tasks.PoolTasks } { std.tasks.Tasks.width() }
         if w >= 2u64 { tool_hash_fd_par(raw_fd, generation.len, w) } else { tool_hash_fd_seq(raw_fd, generation.len) }
     } else {
@@ -374,7 +374,7 @@ priv fn tool_content(store_dir: str, path: str, lane: str) -> Option<blood.Hash>
     let Option.Some { value: content } = content_opt else { return Option.None }
     let after: std.sys.CStat = try { fd.fstat()? } catch { std.os.Errno { .. } => return Option.None }
     if !(generation == tool_generation(after)) { return Option.None }
-    if allow_fast && reusable { let _ = blood.drive_core.toolchain_cache_write<ToolMemo>(cache, ToolMemo { generation, content }) }
+    if allow_fast && reusable { let _ = bloody.drive_core.toolchain_cache_write<ToolMemo>(cache, ToolMemo { generation, content }) }
     Option.Some { value: content }
 }
 
@@ -383,7 +383,7 @@ priv const CC_IDENTITY_CACHE: str = "cc-identity.v3.cache"
 @derive(bind.Pack)
 priv struct ClangProbe {
     priv path: str
-    priv content: blood.Hash
+    priv content: bloody.Hash
     priv version: str
     priv target: Option<str>
 }
@@ -449,7 +449,7 @@ priv fn probe_cc_meta_with(store_dir: str, cc_path: str, need_target: bool) -> (
                     fail EmitFault.CcSpawn { at: "compiler changed during probe", path: path.clone() }
                 }
                 let fresh = ClangProbe { path: path.clone(), content, version: hit.version, target: Option.Some { value: target } }
-                if allow_fast { let _ = blood.drive_core.toolchain_cache_write<ClangProbe>(cache, fresh) }
+                if allow_fast { let _ = bloody.drive_core.toolchain_cache_write<ClangProbe>(cache, fresh) }
                 fresh
             }
         }
@@ -464,7 +464,7 @@ priv fn probe_cc_meta_with(store_dir: str, cc_path: str, need_target: bool) -> (
                 fail EmitFault.CcSpawn { at: "compiler changed during probe", path: path.clone() }
             }
             let fresh = ClangProbe { path: path.clone(), content, version, target }
-            if allow_fast { let _ = blood.drive_core.toolchain_cache_write<ClangProbe>(cache, fresh) }
+            if allow_fast { let _ = bloody.drive_core.toolchain_cache_write<ClangProbe>(cache, fresh) }
             fresh
         }
     }
@@ -494,15 +494,15 @@ priv fn probe_cc_meta(store_dir: str, cc_path: str) -> (str, str, str) needs { s
 /// The probe cache skips both clang children on a hit. Under `Remember` and `Dirty`, the
 /// compiler digest is the domain-separated digest of a unique valid ELF64 `NT_GNU_BUILD_ID`
 /// or thin Mach-O 64 `LC_UUID` when present (trusted-toolchain contract: post-link in-place
-/// patching preserving the embedded ID requires `BLOOD_VERIFY=1` / `full`), falling back to
+/// patching preserving the embedded ID requires `BDC_VERIFY=1` / `full`), falling back to
 /// `ToolMemo` plus full-file unkeyed BLAKE3 otherwise; under `Verify` (`1` / `full`),
 /// embedded IDs and `ToolMemo` read/write are skipped and `cc-identity.v3.cache` is not read
 /// or written. The path selects a local probe; only normalized version, `tool_content` identity, target, flags
 /// and backend reach the object key.
-priv fn probe_cc_cached(store_dir: str, cc_path: str, purpose: blood.drive_core.EmitPurpose) -> CcIdentity needs { std.os.Libc } fails { EmitFault } {
+priv fn probe_cc_cached(store_dir: str, cc_path: str, purpose: bloody.drive_core.EmitPurpose) -> CcIdentity needs { std.os.Libc } fails { EmitFault } {
     let (path, version, target) = probe_cc_meta(store_dir, cc_path)?
     let resolved = cc_cpu_override_for(path, target)
-    let lto = cc_lto_policy_with(path, target, purpose, blood.drive_core.LinkKind.Executable, Option<blood.drive_core.LtoMode>.None)
-    let flags = cc_identity_flags_resolved_with(purpose, target, resolved, lto, blood.drive_core.env_text(MACOS_DEPLOYMENT_TARGET_ENV))
+    let lto = cc_lto_policy_with(path, target, purpose, bloody.drive_core.LinkKind.Executable, Option<bloody.drive_core.LtoMode>.None)
+    let flags = cc_identity_flags_resolved_with(purpose, target, resolved, lto, bloody.drive_core.env_text(MACOS_DEPLOYMENT_TARGET_ENV))
     CcIdentity { version, target, flags }
 }

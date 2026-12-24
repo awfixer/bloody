@@ -23,7 +23,7 @@
 /// `backing.idx`. Like `Session.audit`, it does not re-derive secondary
 /// indexes (`names`, `candidates`, `references`, `retired`, `asset_paths`,
 /// `members`) from raw `EditOp`s.
-namespace blood.store_v2;
+namespace bloody.store_v2;
 
 priv const STAGED_META_DOMAIN: str = "k2.staged.meta.v1"
 priv const STAGED_VERSION: u64 = 1u64
@@ -256,7 +256,7 @@ priv fn staged_counts_ok(durable_count: u64, base_gen: u64, frame: Frame) -> boo
     total - 1u64 <= frame.fence.generation.value && frame.serial - 1u64 <= frame.fence.generation.value
 }
 
-priv fn staged_frame_fence_matches(head: blood_core.Snapshot, frame: Frame) -> bool {
+priv fn staged_frame_fence_matches(head: bloody_core.Snapshot, frame: Frame) -> bool {
     let probe = Store {
         pages: Forest.new()
         versions: []
@@ -280,7 +280,7 @@ priv fn staged_frame_fence_matches(head: blood_core.Snapshot, frame: Frame) -> b
 priv fn staged_needs_full_history(s: Session, frame: Frame) -> bool fails { DiskFault } {
     if !s.sparse { return false }
     if !s.latest { return true }
-    let chain: Set<blood_core.SnapshotId> = []
+    let chain: Set<bloody_core.SnapshotId> = []
     let last = s.anchor.fence.head
     chain.insert(last)
     for snap in frame.added {
@@ -298,18 +298,18 @@ priv fn staged_needs_full_history(s: Session, frame: Frame) -> bool fails { Disk
     frame.fence.head != last
 }
 
-priv fn staged_append_object(address: blood_core.ContentDigest, move bytes: Vec<u8>, mut prev_addr: Option<blood_core.ContentDigest>, mut probe: Forest, mut keys: Vec<blood_core.ContentDigest>, mut reads: Reads) fails { DiskFault } {
+priv fn staged_append_object(address: bloody_core.ContentDigest, move bytes: Vec<u8>, mut prev_addr: Option<bloody_core.ContentDigest>, mut probe: Forest, mut keys: Vec<bloody_core.ContentDigest>, mut reads: Reads) fails { DiskFault } {
     if prev_addr is .Some(prev) && !(digest_order(prev, address) is .Less) { fail DiskFault.Corrupt }
-    if blood_core.blob_id(bytes.view_of()) != address { fail DiskFault.Corrupt }
+    if bloody_core.blob_id(bytes.view_of()) != address { fail DiskFault.Corrupt }
     prev_addr = .Some(address)
     reads.objects += 1u64
     probe.objects.insert(address, move bytes)
     keys.push(address)
 }
 
-priv fn staged_read_objects(staged_dir: str, slot: u8, frame: Frame, mut reads: Reads) -> (Forest, Vec<blood_core.ContentDigest>) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn staged_read_objects(staged_dir: str, slot: u8, frame: Frame, mut reads: Reads) -> (Forest, Vec<bloody_core.ContentDigest>) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let probe = Forest.new()
-    let keys: Vec<blood_core.ContentDigest> = []
+    let keys: Vec<bloody_core.ContentDigest> = []
     let expected_len = frame.end - frame.start
     if expected_len == 0u64 { return (move probe, move keys) }
     if expected_len > std.i64.MAX.to_u64() { fail DiskFault.Corrupt }
@@ -317,7 +317,7 @@ priv fn staged_read_objects(staged_dir: str, slot: u8, frame: Frame, mut reads: 
     defer std.sys.close_quiet(move fd)
     if std.sys.Fs.size(fd)? != expected_len { fail DiskFault.Corrupt }
     let cursor = frame.start
-    let prev_addr: Option<blood_core.ContentDigest> = .None
+    let prev_addr: Option<bloody_core.ContentDigest> = .None
     for block in frame.directory {
         let ix = block.index
         if ix.at < cursor { fail DiskFault.Corrupt }
@@ -359,7 +359,7 @@ priv fn staged_read_objects(staged_dir: str, slot: u8, frame: Frame, mut reads: 
 /// caches or writing `$dir/backing.idx`. Honors `s.backing_index_disabled`
 /// (matching `Session.load_backing_page`) by skipping `backing.idx` and
 /// `s.backing_index` and scanning the backing pack directly.
-priv fn staged_probe_backing(s: Session, h: blood_core.ContentDigest, mut probe: Forest, mut bfd: Option<std.os.Fd>, mut b_idx: Option<BackingIndex>, mut b_full: bool) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn staged_probe_backing(s: Session, h: bloody_core.ContentDigest, mut probe: Forest, mut bfd: Option<std.os.Fd>, mut b_idx: Option<BackingIndex>, mut b_full: bool) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if s.anchor.fence.generation.value == 0 || s.store.pages.mounted() || b_full { return }
     if !s.backing_index_disabled {
         match probe_backing_indexed_into(s.dir, s.backing_index, mut b_idx, mut bfd, h, mut probe)? {
@@ -379,7 +379,7 @@ priv fn staged_probe_backing(s: Session, h: blood_core.ContentDigest, mut probe:
     }
 }
 
-priv fn staged_admit_into_probe(s: Session, h: blood_core.ContentDigest, mut probe: Forest, mut obj_fd: Option<std.os.Fd>, mut bfd: Option<std.os.Fd>, mut blocks: Map<blood_core.ContentDigest, Vec<Locator>>, mut directory: Directory, mut b_idx: Option<BackingIndex>, mut b_full: bool, mut reads: Reads) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn staged_admit_into_probe(s: Session, h: bloody_core.ContentDigest, mut probe: Forest, mut obj_fd: Option<std.os.Fd>, mut bfd: Option<std.os.Fd>, mut blocks: Map<bloody_core.ContentDigest, Vec<Locator>>, mut directory: Directory, mut b_idx: Option<BackingIndex>, mut b_full: bool, mut reads: Reads) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if h.is_zero() { fail DiskFault.Corrupt }
     if probe.has(h) { return }
     match (try s.store.pages.bytes(h)) {
@@ -403,20 +403,20 @@ priv fn staged_admit_into_probe(s: Session, h: blood_core.ContentDigest, mut pro
     if !probe.has(h) { fail DiskFault.Corrupt }
 }
 
-priv fn staged_unpack_page<T: bind.Pack>(s: Session, h: blood_core.ContentDigest, mut probe: Forest, mut obj_fd: Option<std.os.Fd>, mut bfd: Option<std.os.Fd>, mut blocks: Map<blood_core.ContentDigest, Vec<Locator>>, mut directory: Directory, mut b_idx: Option<BackingIndex>, mut b_full: bool, mut reads: Reads) -> T needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn staged_unpack_page<T: bind.Pack>(s: Session, h: bloody_core.ContentDigest, mut probe: Forest, mut obj_fd: Option<std.os.Fd>, mut bfd: Option<std.os.Fd>, mut blocks: Map<bloody_core.ContentDigest, Vec<Locator>>, mut directory: Directory, mut b_idx: Option<BackingIndex>, mut b_full: bool, mut reads: Reads) -> T needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     staged_admit_into_probe(s, h, mut probe, mut obj_fd, mut bfd, mut blocks, mut directory, mut b_idx, mut b_full, mut reads)?
     let raw = probe.bytes(h) ?? fail DiskFault.Corrupt
-    blood_core.unpacked<T>(raw) ?? fail DiskFault.Corrupt
+    bloody_core.unpacked<T>(raw) ?? fail DiskFault.Corrupt
 }
 
 /// Reject any local-writer `DefId` outside `1..=issued` (matching `allocate`'s
 /// 1-based allocator in `model.bd`) so a lowered `frame.issued` cannot
 /// cause a subsequent fresh create to collide with an existing or retired ID.
-priv fn staged_check_leaf_issued(probe: Forest, root: blood_core.ContentDigest, writer: u64, issued: u64) fails { DiskFault } {
+priv fn staged_check_leaf_issued(probe: Forest, root: bloody_core.ContentDigest, writer: u64, issued: u64) fails { DiskFault } {
     let raw = probe.bytes(root) ?? fail DiskFault.Corrupt
-    let rows = blood_core.unpacked<Vec<Cell>>(raw) ?? fail DiskFault.Corrupt
+    let rows = bloody_core.unpacked<Vec<Cell>>(raw) ?? fail DiskFault.Corrupt
     for row in rows {
-        let id = blood_core.unpacked<blood_core.DefId>(row.key.view_of()) ?? fail DiskFault.Corrupt
+        let id = bloody_core.unpacked<bloody_core.DefId>(row.key.view_of()) ?? fail DiskFault.Corrupt
         if id.hi == writer && (id.lo == 0u64 || id.lo > issued) { fail DiskFault.Corrupt }
     }
 }
@@ -429,14 +429,14 @@ priv fn staged_check_leaf_issued(probe: Forest, root: blood_core.ContentDigest, 
 /// before probing later rows.
 priv fn staged_pre_admit_leaf(
     s: Session,
-    root: blood_core.ContentDigest,
-    bindings: Option<blood_core.ContentDigest>,
+    root: bloody_core.ContentDigest,
+    bindings: Option<bloody_core.ContentDigest>,
     kind: ScrubKind,
     routed: u64,
     mut probe: Forest,
     mut obj_fd: Option<std.os.Fd>,
     mut bfd: Option<std.os.Fd>,
-    mut blocks: Map<blood_core.ContentDigest, Vec<Locator>>,
+    mut blocks: Map<bloody_core.ContentDigest, Vec<Locator>>,
     mut directory: Directory,
     mut b_idx: Option<BackingIndex>,
     mut b_full: bool,
@@ -459,7 +459,7 @@ priv fn staged_pre_admit_leaf(
                 if !scrub_leaf_key_ok(rows, i, routed) { fail DiskFault.Corrupt }
                 if kind is .Definitions {
                     let blob = scrub_def_leaf_blob(rows[i], meta[i]) ?? fail DiskFault.Corrupt
-                    let _ = staged_unpack_page<blood_core.DefContent>(s, blob, mut probe, mut obj_fd, mut bfd, mut blocks, mut directory, mut b_idx, mut b_full, mut reads)?
+                    let _ = staged_unpack_page<bloody_core.DefContent>(s, blob, mut probe, mut obj_fd, mut bfd, mut blocks, mut directory, mut b_idx, mut b_full, mut reads)?
                 } else {
                     let (blob, spec_id) = scrub_asset_leaf_blobs(rows[i]) ?? fail DiskFault.Corrupt
                     staged_admit_into_probe(s, blob, mut probe, mut obj_fd, mut bfd, mut blocks, mut directory, mut b_idx, mut b_full, mut reads)?
@@ -487,10 +487,10 @@ priv fn staged_verify_diff(
     s: Session,
     writer: u64,
     issued: u64,
-    base_root: blood_core.ContentDigest,
-    base_bindings: Option<blood_core.ContentDigest>,
-    root: blood_core.ContentDigest,
-    bindings: Option<blood_core.ContentDigest>,
+    base_root: bloody_core.ContentDigest,
+    base_bindings: Option<bloody_core.ContentDigest>,
+    root: bloody_core.ContentDigest,
+    bindings: Option<bloody_core.ContentDigest>,
     kind: ScrubKind,
     depth: u64,
     routed: u64,
@@ -498,14 +498,14 @@ priv fn staged_verify_diff(
     mut probe: Forest,
     mut obj_fd: Option<std.os.Fd>,
     mut bfd: Option<std.os.Fd>,
-    mut blocks: Map<blood_core.ContentDigest, Vec<Locator>>,
+    mut blocks: Map<bloody_core.ContentDigest, Vec<Locator>>,
     mut directory: Directory,
     mut b_idx: Option<BackingIndex>,
     mut b_full: bool,
     mut reads: Reads,
 ) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if kind is .Definitions && bindings is .None { fail DiskFault.Corrupt }
-    let zero = blood_core.ContentDigest.zero()
+    let zero = bloody_core.ContentDigest.zero()
     if root.is_zero() {
         if bindings is .Some(b) && !b.is_zero() { fail DiskFault.Corrupt }
         return
@@ -569,7 +569,7 @@ priv fn staged_verify_diff(
         let link = links[i]
         if !dir_link_step_ok(link, i, prev) { fail DiskFault.Corrupt }
         prev = link.slot
-        let paired: Option<blood_core.ContentDigest> = match bindings {
+        let paired: Option<bloody_core.ContentDigest> = match bindings {
             .Some(_) => {
                 if other[i].slot != link.slot || other[i].address.is_zero() { fail DiskFault.Corrupt }
                 .Some(other[i].address)
@@ -580,7 +580,7 @@ priv fn staged_verify_diff(
             bi += 1u64
         }
         let b_child = zero
-        let b_paired: Option<blood_core.ContentDigest> = if bindings is .Some(_) { .Some(zero) } else { .None }
+        let b_paired: Option<bloody_core.ContentDigest> = if bindings is .Some(_) { .Some(zero) } else { .None }
         if bi < base_links.len() && base_links[bi].slot == link.slot {
             b_child = base_links[bi].address
             if bindings is .Some(_) {
@@ -597,18 +597,18 @@ priv fn staged_verify_diff(
     let _ = seen.insert(key)
 }
 
-priv fn staged_verify_added(s: Session, writer: u64, issued: u64, added: [blood_core.Snapshot], known: Map<blood_core.SnapshotId, blood_core.Snapshot>, mut probe: Forest, mut reads: Reads) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn staged_verify_added(s: Session, writer: u64, issued: u64, added: [bloody_core.Snapshot], known: Map<bloody_core.SnapshotId, bloody_core.Snapshot>, mut probe: Forest, mut reads: Reads) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if added.len == 0u64 { return }
     let seen: Set<ScrubKey> = []
     let obj_fd: Option<std.os.Fd> = .None
     defer close_backing_fd(move obj_fd)
     let bfd: Option<std.os.Fd> = .None
     defer close_backing_fd(move bfd)
-    let blocks: Map<blood_core.ContentDigest, Vec<Locator>> = []
+    let blocks: Map<bloody_core.ContentDigest, Vec<Locator>> = []
     let directory = Directory { pages: [] }
     let b_idx: Option<BackingIndex> = .None
     let b_full = false
-    let validated: Map<blood_core.SnapshotId, blood_core.Snapshot> = []
+    let validated: Map<bloody_core.SnapshotId, bloody_core.Snapshot> = []
     for snap in added {
         let parent_id = match snap.parents {
             .Genesis => fail DiskFault.Corrupt
@@ -735,7 +735,7 @@ pub fn Session.save_staged(s: Session, staged_dir: str, mut cuts: Cuts) -> bool 
         .None => 0u8
     }
     let record = StagedRecord { version: STAGED_VERSION, slot, base: s.anchor, frame: move frame }
-    let raw_meta = envelope(STAGED_META_DOMAIN, blood_core.packed(record))
+    let raw_meta = envelope(STAGED_META_DOMAIN, bloody_core.packed(record))
     if raw_meta.len() - ENVELOPE_OVERHEAD > MAX_FRAME { fail DiskFault.Limit }
 
     let obj_path = staged_path(clean_dir, staged_objects_name(slot))
@@ -808,7 +808,7 @@ pub fn Session.load_staged(mut s: Session, staged_dir: str) -> bool needs { std.
         (move frame, move probe, move staged_keys)
     }
 
-    let expanded: Option<Map<blood_core.SnapshotId, blood_core.Snapshot>> = .None
+    let expanded: Option<Map<bloody_core.SnapshotId, bloody_core.Snapshot>> = .None
     let head = genesis()
     if staged_needs_full_history(s, frame)? {
         let fd = read_part(s.dir, s.anchor.format, "objects")?
@@ -828,7 +828,7 @@ pub fn Session.load_staged(mut s: Session, staged_dir: str) -> bool needs { std.
         staged_verify_added(s, frame.writer, frame.issued, frame.added.view_of(), live.versions, mut probe, mut local_reads)?
         expanded = .Some(move live.versions)
     } else {
-        let seen: Map<blood_core.SnapshotId, blood_core.Snapshot> = []
+        let seen: Map<bloody_core.SnapshotId, bloody_core.Snapshot> = []
         for snap in frame.added {
             let id = snap.id()
             if s.store.versions.contains(id) || seen.contains(id) { fail DiskFault.Corrupt }
@@ -855,9 +855,9 @@ pub fn Session.load_staged(mut s: Session, staged_dir: str) -> bool needs { std.
         }
     }
     if s.backing_admitted.len() > 0u64 {
-        let backing_set: Set<blood_core.ContentDigest> = []
+        let backing_set: Set<bloody_core.ContentDigest> = []
         for h in s.backing_admitted.view_of() { backing_set.insert(h) }
-        let promoted: Set<blood_core.ContentDigest> = []
+        let promoted: Set<bloody_core.ContentDigest> = []
         for h in staged_keys {
             let bytes = probe.objects.remove(h) ?? []
             if backing_set.contains(h) {
@@ -873,7 +873,7 @@ pub fn Session.load_staged(mut s: Session, staged_dir: str) -> bool needs { std.
             }
         }
         if promoted.len() > 0u64 {
-            let kept: Vec<blood_core.ContentDigest> = []
+            let kept: Vec<bloody_core.ContentDigest> = []
             for h in s.backing_admitted.view_of() {
                 if !promoted.contains(h) { kept.push(h) }
             }
@@ -895,7 +895,7 @@ pub fn Session.load_staged(mut s: Session, staged_dir: str) -> bool needs { std.
 
 /// Remove the staged sidecar files in `staged_dir` under `staged.lock`
 /// (keeping `staged.lock` itself so concurrent callers share one inode; any
-/// `.blood-tmp-*` file left by an abrupt process kill is not collected, matching
+/// `.bdc-tmp-*` file left by an abrupt process kill is not collected, matching
 /// `HEAD` temporary files).
 ///
 /// When `expected_anchor` is `.Some(want)`, removes files only if `staged.meta`

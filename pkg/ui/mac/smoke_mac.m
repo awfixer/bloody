@@ -3,11 +3,11 @@
 //   smoke_mac --metal-startup (UI_METAL_TEST: compiled library, live reload and staging growth)
 //   smoke_mac --headless-render out.png --frames 180
 //   smoke_mac --headless-render out.png --large-glyphs (per-glyph ink and bounded cache pressure)
-// It drives every blood_ui_* entry the way Window does: the generic input script through
-// blood_ui_poll, a registered family and a font file, an uploaded, replaced and released RGBA
+// It drives every bloody_ui_* entry the way Window does: the generic input script through
+// bloody_ui_poll, a registered family and a font file, an uploaded, replaced and released RGBA
 // image, a full-screen toggle, a hotkey registered, replaced and dropped (the headless script fires
 // the one left once), animated strokes, quads and text runs at 120 Hz through
-// blood_ui_present_frame, then blood_ui_close (which writes the PNG). Native glass knobs are set, and
+// bloody_ui_present_frame, then bloody_ui_close (which writes the PNG). Native glass knobs are set, and
 // five external texture slots are bound: uploaded BGRA pixels, an id<MTLTexture>, an IOSurface, a
 // CVPixelBuffer, and one cleared again, beside a lit glass quad and a QUAD_FROST overlay over fine
 // stripes. It reads the PNG back and exits 0 only when the image, the text, the strokes, each
@@ -51,7 +51,7 @@ static uint64_t smoke_present_basic(
     const ImageInst *images, uint64_t image_count,
     uint64_t flags, uint64_t sidebar_w_milli
 ) {
-    return blood_ui_present_frame(
+    return bloody_ui_present_frame(
         host, quads, quad_count, NULL, 0, NULL, 0,
         runs, run_count, text_bytes, text_len,
         strokes, stroke_count, images, image_count, NULL, 0,
@@ -65,16 +65,16 @@ static uint64_t smoke_present_basic(
 static QuadInst quad(float x, float y, float w, float h, float r, float g, float b) {
     QuadInst q;
     memset(&q, 0, sizeof(q));
-    q.rect = (blood_f32x4){ x, y, w, h };
-    q.radii = (blood_f16x4){ 8, 8, 8, 8 };
-    q.fill = (blood_f16x4){ (_Float16)r, (_Float16)g, (_Float16)b, 1 };
+    q.rect = (bloody_f32x4){ x, y, w, h };
+    q.radii = (bloody_f16x4){ 8, 8, 8, 8 };
+    q.fill = (bloody_f16x4){ (_Float16)r, (_Float16)g, (_Float16)b, 1 };
     return q;
 }
 
 static TextRun run(float x, float y, float w, float h, uint32_t off, uint32_t len, uint16_t size_pt, uint8_t face) {
     TextRun t;
     memset(&t, 0, sizeof(t));
-    t.rect = (blood_f32x4){ x, y, w, h };
+    t.rect = (bloody_f32x4){ x, y, w, h };
     t.byte_off = off;
     t.byte_len = len;
     t.size_milli = (uint16_t)(size_pt * 16u);
@@ -87,22 +87,22 @@ static TextRun run(float x, float y, float w, float h, uint32_t off, uint32_t le
 static StrokeInst wire(float s0, float s1) {
     StrokeInst s;
     memset(&s, 0, sizeof(s));
-    s.ctrl = (blood_f32x4){ 24, 300, 200, 230 };
-    s.end_w = (blood_f32x4){ 456, 300, 3, 450 };
-    s.arc = (blood_f16x4){ (_Float16)s0, (_Float16)s1, 16, 0 };
-    s.ink = (blood_f16x4){ 0.8f, 0.5f, 0.05f, 1 };
-    s.meta = (blood_u32x4){ 0xFFFFFFFFu, 255, 1, 1 };
+    s.ctrl = (bloody_f32x4){ 24, 300, 200, 230 };
+    s.end_w = (bloody_f32x4){ 456, 300, 3, 450 };
+    s.arc = (bloody_f16x4){ (_Float16)s0, (_Float16)s1, 16, 0 };
+    s.ink = (bloody_f16x4){ 0.8f, 0.5f, 0.05f, 1 };
+    s.meta = (bloody_u32x4){ 0xFFFFFFFFu, 255, 1, 1 };
     return s;
 }
 
 static StrokeInst arc(float a0) {
     StrokeInst s;
     memset(&s, 0, sizeof(s));
-    s.ctrl = (blood_f32x4){ 400, 180, a0, a0 + 2.0f };
-    s.end_w = (blood_f32x4){ 30, 0, 3, 60 };
-    s.arc = (blood_f16x4){ 0, 1, 0, 0 };
-    s.ink = (blood_f16x4){ 0.8f, 0.5f, 0.05f, 1 };
-    s.meta = (blood_u32x4){ 0xFFFFFFFFu, 255, 1, 2 };
+    s.ctrl = (bloody_f32x4){ 400, 180, a0, a0 + 2.0f };
+    s.end_w = (bloody_f32x4){ 30, 0, 3, 60 };
+    s.arc = (bloody_f16x4){ 0, 1, 0, 0 };
+    s.ink = (bloody_f16x4){ 0.8f, 0.5f, 0.05f, 1 };
+    s.meta = (bloody_u32x4){ 0xFFFFFFFFu, 255, 1, 2 };
     return s;
 }
 
@@ -110,10 +110,10 @@ static StrokeInst arc(float a0) {
 static QuadInst glass(float x, float y, float w, float h) {
     QuadInst q = quad(x, y, w, h, 0.03f, 0.03f, 0.04f);
     q.kind = 2u;
-    q.fill = (blood_f16x4){ 0.02f, 0.02f, 0.03f, 0.6f };
-    q.border = (blood_f16x4){ 1, 14, 0.08f, 0 };
-    q.second_ink = (blood_f16x4){ 0.3f, 0.3f, 0.3f, 0.3f };
-    q.shadow = (blood_f16x4){ 0.6f, 0.5f, 0.03f, 0 };
+    q.fill = (bloody_f16x4){ 0.02f, 0.02f, 0.03f, 0.6f };
+    q.border = (bloody_f16x4){ 1, 14, 0.08f, 0 };
+    q.second_ink = (bloody_f16x4){ 0.3f, 0.3f, 0.3f, 0.3f };
+    q.shadow = (bloody_f16x4){ 0.6f, 0.5f, 0.03f, 0 };
     return q;
 }
 
@@ -121,9 +121,9 @@ static QuadInst glass(float x, float y, float w, float h) {
 static ImageInst ext_tile(uint32_t slot, float x) {
     ImageInst t;
     memset(&t, 0, sizeof(t));
-    t.rect = (blood_f32x4){ x, 180, 32, 32 };
-    t.uv = (blood_f32x4){ 0, 0, 1, 1 };
-    t.tint = (blood_f16x4){ 1, 1, 1, 1 };
+    t.rect = (bloody_f32x4){ x, 180, 32, 32 };
+    t.uv = (bloody_f32x4){ 0, 0, 1, 1 };
+    t.tint = (bloody_f16x4){ 1, 1, 1, 1 };
     t.image = UI_IMAGE_EXTERNAL | slot;
     return t;
 }
@@ -148,7 +148,7 @@ static bool bind_externals(uint64_t host) {
         uint8_t *c = red + y * 40 + x * 4;
         c[0] = 0; c[1] = 0; c[2] = 255; c[3] = 255;
     }
-    bool ok = blood_ui_upload_external_pixels(host, 1, red, sizeof(red), 8, 8, 40, PixelOrder_Bgra8) == 1;
+    bool ok = bloody_ui_upload_external_pixels(host, 1, red, sizeof(red), 8, 8, 40, PixelOrder_Bgra8) == 1;
 
     id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
     MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm_sRGB width:8 height:8 mipmapped:NO];
@@ -157,7 +157,7 @@ static bool bind_externals(uint64_t host) {
     static uint8_t gpx[8 * 8 * 4];
     for (uint32_t i = 0; i < 64; i++) { gpx[i * 4] = 0; gpx[i * 4 + 1] = 255; gpx[i * 4 + 2] = 0; gpx[i * 4 + 3] = 255; }
     [green replaceRegion:MTLRegionMake2D(0, 0, 8, 8) mipmapLevel:0 withBytes:gpx bytesPerRow:32];
-    ok = ok && green && blood_mac_set_external_texture(host, 2, ExternalSource_MetalTexture, (uint64_t)(uintptr_t)(__bridge void *)green, 0) == 1;
+    ok = ok && green && bloody_mac_set_external_texture(host, 2, ExternalSource_MetalTexture, (uint64_t)(uintptr_t)(__bridge void *)green, 0) == 1;
 
     NSDictionary *props = @{
         (id)kIOSurfaceWidth: @8, (id)kIOSurfaceHeight: @8, (id)kIOSurfaceBytesPerElement: @4,
@@ -165,7 +165,7 @@ static bool bind_externals(uint64_t host) {
     };
     IOSurfaceRef blue = IOSurfaceCreate((__bridge CFDictionaryRef)props);
     if (blue) fill_surface(blue, 255, 0, 0);
-    ok = ok && blue && blood_mac_set_external_texture(host, 3, ExternalSource_Surface, (uint64_t)(uintptr_t)blue, 0) == 1;
+    ok = ok && blue && bloody_mac_set_external_texture(host, 3, ExternalSource_Surface, (uint64_t)(uintptr_t)blue, 0) == 1;
     if (blue) CFRelease(blue);
 
     CVPixelBufferRef yellow = NULL;
@@ -176,7 +176,7 @@ static bool bind_externals(uint64_t host) {
         CFRetain(ysurf);
         fill_surface(ysurf, 0, 255, 255);
     }
-    ok = ok && yellow && blood_mac_set_external_texture(host, 4, ExternalSource_PixelBuffer, (uint64_t)(uintptr_t)yellow, 0) == 1;
+    ok = ok && yellow && bloody_mac_set_external_texture(host, 4, ExternalSource_PixelBuffer, (uint64_t)(uintptr_t)yellow, 0) == 1;
     if (yellow) CVPixelBufferRelease(yellow);
     // Releasing the CVPixelBuffer right after bind must leave its IOSurface marked in-use so a
     // CVPixelBufferPool cannot recycle it while the slot or an in-flight command buffer samples it.
@@ -189,31 +189,31 @@ static bool bind_externals(uint64_t host) {
     CVPixelBufferCreate(NULL, 8, 8, kCVPixelFormatType_32BGRA, (__bridge CFDictionaryRef)pb_attrs, &temp_pb);
     IOSurfaceRef tsurf = temp_pb ? CVPixelBufferGetIOSurface(temp_pb) : NULL;
     if (tsurf) CFRetain(tsurf);
-    ok = ok && temp_pb && blood_mac_set_external_texture(host, 6, ExternalSource_PixelBuffer, (uint64_t)(uintptr_t)temp_pb, 0) == 1;
+    ok = ok && temp_pb && bloody_mac_set_external_texture(host, 6, ExternalSource_PixelBuffer, (uint64_t)(uintptr_t)temp_pb, 0) == 1;
     if (temp_pb) CVPixelBufferRelease(temp_pb);
     ok = ok && tsurf && IOSurfaceIsInUse(tsurf);
-    ok = ok && blood_ui_clear_external_texture(host, 6) == 1;
+    ok = ok && bloody_ui_clear_external_texture(host, 6) == 1;
     ok = ok && tsurf && !IOSurfaceIsInUse(tsurf);
     if (tsurf) CFRelease(tsurf);
 
-    ok = ok && blood_ui_upload_external_pixels(host, 5, red, sizeof(red), 8, 8, 40, PixelOrder_Bgra8) == 1;
-    ok = ok && blood_ui_clear_external_texture(host, 5) == 1 && blood_ui_clear_external_texture(host, 5) == 0;
+    ok = ok && bloody_ui_upload_external_pixels(host, 5, red, sizeof(red), 8, 8, 40, PixelOrder_Bgra8) == 1;
+    ok = ok && bloody_ui_clear_external_texture(host, 5) == 1 && bloody_ui_clear_external_texture(host, 5) == 0;
 
     NSString *not_texture = @"not a texture";
-    ok = ok && blood_mac_set_external_texture(host, 6, ExternalSource_MetalTexture, (uint64_t)(uintptr_t)(__bridge void *)not_texture, 0) == 0;
-    ok = ok && blood_mac_set_external_texture(host, 0, ExternalSource_MetalTexture, (uint64_t)(uintptr_t)(__bridge void *)green, 0) == 0;
-    ok = ok && blood_ui_upload_external_pixels(host, UI_MAX_EXTERNAL + 1, red, sizeof(red), 8, 8, 40, PixelOrder_Rgba8) == 0;
-    ok = ok && blood_ui_upload_external_pixels(host, 7, red, 16, 8, 8, 40, PixelOrder_Rgba8) == 0;
-    ok = ok && blood_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, 40, 9) == 0;
+    ok = ok && bloody_mac_set_external_texture(host, 6, ExternalSource_MetalTexture, (uint64_t)(uintptr_t)(__bridge void *)not_texture, 0) == 0;
+    ok = ok && bloody_mac_set_external_texture(host, 0, ExternalSource_MetalTexture, (uint64_t)(uintptr_t)(__bridge void *)green, 0) == 0;
+    ok = ok && bloody_ui_upload_external_pixels(host, UI_MAX_EXTERNAL + 1, red, sizeof(red), 8, 8, 40, PixelOrder_Rgba8) == 0;
+    ok = ok && bloody_ui_upload_external_pixels(host, 7, red, 16, 8, 8, 40, PixelOrder_Rgba8) == 0;
+    ok = ok && bloody_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, 40, 9) == 0;
     // Overflowing row_bytes ((h - 1) * row_bytes wraps 2^64 into <= sizeof(red)) must be rejected.
     uint64_t wrap_stride = (UINT64_MAX / 7u) + 8u;
-    ok = ok && blood_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, wrap_stride, PixelOrder_Rgba8) == 0;
-    ok = ok && blood_ui_upload_external_pixels(host, 7, red, UINT64_MAX, 8, 8, (1uLL << 28) + 4u, PixelOrder_Rgba8) == 0;
-    ok = ok && blood_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, 28, PixelOrder_Rgba8) == 0;
+    ok = ok && bloody_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, wrap_stride, PixelOrder_Rgba8) == 0;
+    ok = ok && bloody_ui_upload_external_pixels(host, 7, red, UINT64_MAX, 8, 8, (1uLL << 28) + 4u, PixelOrder_Rgba8) == 0;
+    ok = ok && bloody_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, 28, PixelOrder_Rgba8) == 0;
     // Non-4-byte-aligned row_bytes must be rejected even when the buffer is large enough.
-    ok = ok && blood_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, 8u * 4u + 1u, PixelOrder_Rgba8) == 0;
-    ok = ok && blood_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, 8u * 4u + 2u, PixelOrder_Bgra8) == 0;
-    ok = ok && blood_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, 8u * 4u + 3u, PixelOrder_Rgba8) == 0;
+    ok = ok && bloody_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, 8u * 4u + 1u, PixelOrder_Rgba8) == 0;
+    ok = ok && bloody_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, 8u * 4u + 2u, PixelOrder_Bgra8) == 0;
+    ok = ok && bloody_ui_upload_external_pixels(host, 7, red, sizeof(red), 8, 8, 8u * 4u + 3u, PixelOrder_Rgba8) == 0;
     return ok;
 }
 
@@ -345,7 +345,7 @@ static bool verify_shader_startup(void) {
     if (!m) return false;
     QuadInst q[] = {quad(0, 0, 32, 32, 0.01, 0.01, 0.01), quad(32, 0, 32, 32, 0.01, 0.01, 0.01)};
     q[1].kind = 5;
-    q[1].second_ink = (blood_f16x4){0.05, 0.05, 0.05, 1};
+    q[1].second_ink = (bloody_f16x4){0.05, 0.05, 0.05, 1};
     uint8_t before[32][64][4] = {0}, after[32][64][4] = {0};
     bool ok = ui_metal_test_device_id(m) == MTLCreateSystemDefaultDevice().registryID &&
         ui_metal_test_used_metallib(m) && ui_metal_test_instance_grows(m) == 0 &&
@@ -415,20 +415,20 @@ static bool verify_shader_fixes(void) {
         memset(qs, 0, sizeof(qs));
         // Sharp white quad inside rounded clip: straight edge (10, 30) must be alpha 255 (not 213).
         qs[0] = quad(10, 10, 40, 40, 1, 1, 1);
-        qs[0].radii = (blood_f16x4){ 0, 0, 0, 0 };
+        qs[0].radii = (bloody_f16x4){ 0, 0, 0, 0 };
         qs[0].flags = 32u | (0u << 16u);
         // Rounded red-filled quad with 2px opaque blue border at (60, 10):
         // straight edge (60, 30) alpha 255; outer AA fringe (62, 13) has R == 0 (no red bleed).
         qs[1] = quad(60, 10, 40, 40, 1, 0, 0);
-        qs[1].radii = (blood_f16x4){ 10, 10, 10, 10 };
-        qs[1].border = (blood_f16x4){ 2, 0, 0, 0 };
-        qs[1].second_ink = (blood_f16x4){ 0, 0, 1, 1 };
+        qs[1].radii = (bloody_f16x4){ 10, 10, 10, 10 };
+        qs[1].border = (bloody_f16x4){ 2, 0, 0, 0 };
+        qs[1].second_ink = (bloody_f16x4){ 0, 0, 1, 1 };
         // Rounded 1px opaque white border at (10, 52) height 10: straight edge peaks at alpha 255.
         qs[2] = quad(10, 52, 20, 10, 0, 0, 0);
-        qs[2].fill = (blood_f16x4){ 0, 0, 0, 0 };
-        qs[2].radii = (blood_f16x4){ 3, 3, 3, 3 };
-        qs[2].border = (blood_f16x4){ 1, 0, 0, 0 };
-        qs[2].second_ink = (blood_f16x4){ 1, 1, 1, 1 };
+        qs[2].fill = (bloody_f16x4){ 0, 0, 0, 0 };
+        qs[2].radii = (bloody_f16x4){ 3, 3, 3, 3 };
+        qs[2].border = (bloody_f16x4){ 1, 0, 0, 0 };
+        qs[2].second_ink = (bloody_f16x4){ 1, 1, 1, 1 };
         // Gradient quad (kind 5) with pure red fill + opaque white 2px rim at (60, 10) -> check in next pass.
         ok = ok && ui_metal_render_frame(m, qs, 3, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, &cr, 1, 0, UI_METAL_FRAME_OFFSCREEN) > 0
                 && ui_metal_read_pixels(m, &px[0][0][0], sizeof(px)) == sizeof(px);
@@ -448,10 +448,10 @@ static bool verify_shader_fixes(void) {
         // Kind 5 gradient (red -> red) with opaque white 2px rim: fringe must be neutral white.
         qs[3] = quad(10, 10, 40, 40, 1, 0, 0);
         qs[3].kind = 5;
-        qs[3].radii = (blood_f16x4){ 10, 10, 10, 10 };
-        qs[3].border = (blood_f16x4){ 2, 0, 0, 0 };
-        qs[3].second_ink = (blood_f16x4){ 1, 0, 0, 1 };
-        qs[3].shadow = (blood_f16x4){ 0, 1, 0, 0 };
+        qs[3].radii = (bloody_f16x4){ 10, 10, 10, 10 };
+        qs[3].border = (bloody_f16x4){ 2, 0, 0, 0 };
+        qs[3].second_ink = (bloody_f16x4){ 1, 0, 0, 1 };
+        qs[3].shadow = (bloody_f16x4){ 0, 1, 0, 0 };
         ok = ok && ui_metal_render_frame(m, &qs[3], 1, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, 0, UI_METAL_FRAME_OFFSCREEN) > 0
                 && ui_metal_read_pixels(m, &px[0][0][0], sizeof(px)) == sizeof(px);
         bool g_fringe = px[13][12][2] == px[13][12][0] && px[13][12][1] == px[13][12][0]
@@ -468,21 +468,21 @@ static bool verify_shader_fixes(void) {
         QuadInst qs[24];
         uint32_t qn = 0;
         QuadInst bg = quad(0, 0, 128, 64, 0, 0, 0);
-        bg.radii = (blood_f16x4){ 0, 0, 0, 0 };
+        bg.radii = (bloody_f16x4){ 0, 0, 0, 0 };
         qs[qn++] = bg;
         for (float sx = 0; sx < 128 && qn < 20; sx += 8) {
             QuadInst st = quad(sx, 0, 4, 64, 1, 1, 1);
-            st.radii = (blood_f16x4){ 0, 0, 0, 0 };
+            st.radii = (bloody_f16x4){ 0, 0, 0, 0 };
             qs[qn++] = st;
         }
         // Frosted overlay (16, 8, 96, 48), asymmetric radii [20, 0, 20, 0] (TL/BR rounded, TR/BL sharp),
         // clipped inline to x in [16, 80).
         QuadInst fr = quad(16, 8, 96, 48, 0, 0, 0);
-        fr.fill = (blood_f16x4){ 0, 0, 0, 0 };
-        fr.radii = (blood_f16x4){ (_Float16)20, 0, (_Float16)20, 0 };
-        fr.clip = (blood_f32x4){ 16, 8, 64, 48 };
+        fr.fill = (bloody_f16x4){ 0, 0, 0, 0 };
+        fr.radii = (bloody_f16x4){ (_Float16)20, 0, (_Float16)20, 0 };
+        fr.clip = (bloody_f32x4){ 16, 8, 64, 48 };
         fr.flags = 4u | 16u;
-        fr.border = (blood_f16x4){ 0, 0, 0, 1 };
+        fr.border = (bloody_f16x4){ 0, 0, 0, 1 };
         qs[qn++] = fr;
         ok = ok && ui_metal_render_frame(m, qs, qn, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, 0, UI_METAL_FRAME_OFFSCREEN) > 0
                 && ui_metal_read_pixels(m, &px[0][0][0], sizeof(px)) == sizeof(px);
@@ -506,8 +506,8 @@ static bool verify_shader_fixes(void) {
         }
         // Indexed rounded ClipRect (TR r=24) clips a sharp frosted overlay corner at (108, 10) (black stripe).
         ClipRect fcr = { .rect = { 16, 8, 96, 48 }, .radii = { 0, 24, 0, 0 } };
-        qs[qn - 1].radii = (blood_f16x4){ 0, 0, 0, 0 };
-        qs[qn - 1].clip = (blood_f32x4){ 0, 0, 0, 0 };
+        qs[qn - 1].radii = (bloody_f16x4){ 0, 0, 0, 0 };
+        qs[qn - 1].clip = (bloody_f32x4){ 0, 0, 0, 0 };
         qs[qn - 1].flags = 4u | 16u | 32u | (0u << 16u);
         ok = ok && ui_metal_render_frame(m, qs, qn, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, &fcr, 1, 0, UI_METAL_FRAME_OFFSCREEN) > 0
                 && ui_metal_read_pixels(m, &px[0][0][0], sizeof(px)) == sizeof(px);
@@ -521,25 +521,25 @@ static bool verify_shader_fixes(void) {
     {
         TriInst tri;
         memset(&tri, 0, sizeof(tri));
-        tri.a = (blood_f32x2){ 0, 0 }; tri.b = (blood_f32x2){ 40, 0 }; tri.c = (blood_f32x2){ 0, 40 };
-        blood_f16x4 dark = (blood_f16x4){ (_Float16)0.005f, (_Float16)0.005f, (_Float16)0.005f, 1 };
+        tri.a = (bloody_f32x2){ 0, 0 }; tri.b = (bloody_f32x2){ 40, 0 }; tri.c = (bloody_f32x2){ 0, 40 };
+        bloody_f16x4 dark = (bloody_f16x4){ (_Float16)0.005f, (_Float16)0.005f, (_Float16)0.005f, 1 };
         tri.ink_a = dark; tri.ink_b = dark; tri.ink_c = dark;
-        tri.meta = (blood_u32x4){ 0xFFFFFFFFu, 0, 0, 0 };
+        tri.meta = (bloody_u32x4){ 0xFFFFFFFFu, 0, 0, 0 };
 
         StrokeInst st[2];
         memset(st, 0, sizeof(st));
         // Unfeathered dark straight stroke.
-        st[0].ctrl = (blood_f32x4){ 50, 12, 85, 12 };
-        st[0].end_w = (blood_f32x4){ 120, 12, 4, 70 };
-        st[0].arc = (blood_f16x4){ 0, 1, 0, 0 };
+        st[0].ctrl = (bloody_f32x4){ 50, 12, 85, 12 };
+        st[0].end_w = (bloody_f32x4){ 120, 12, 4, 70 };
+        st[0].arc = (bloody_f16x4){ 0, 1, 0, 0 };
         st[0].ink = dark;
-        st[0].meta = (blood_u32x4){ 0xFFFFFFFFu, 255, 0, 0 };
+        st[0].meta = (bloody_u32x4){ 0xFFFFFFFFu, 255, 0, 0 };
         // Asymmetric quadratic Bezier p0=(10,50), p1=(15,50), p2=(110,50): B(0.5)=37.5, arc s=0.5 is x=60.
-        st[1].ctrl = (blood_f32x4){ 10, 50, 15, 50 };
-        st[1].end_w = (blood_f32x4){ 110, 50, 3, 100 };
-        st[1].arc = (blood_f16x4){ 0, (_Float16)0.5f, 0, 0 };
-        st[1].ink = (blood_f16x4){ 1, 1, 1, 1 };
-        st[1].meta = (blood_u32x4){ 0xFFFFFFFFu, 255, 1, 1 };
+        st[1].ctrl = (bloody_f32x4){ 10, 50, 15, 50 };
+        st[1].end_w = (bloody_f32x4){ 110, 50, 3, 100 };
+        st[1].arc = (bloody_f16x4){ 0, (_Float16)0.5f, 0, 0 };
+        st[1].ink = (bloody_f16x4){ 1, 1, 1, 1 };
+        st[1].meta = (bloody_u32x4){ 0xFFFFFFFFu, 255, 1, 1 };
 
         ok = ok && ui_metal_render_frame(m, NULL, 0, &tri, 1, NULL, 0, NULL, 0, NULL, 0, st, 2, NULL, 0, NULL, 0, 0, UI_METAL_FRAME_OFFSCREEN) > 0
                 && ui_metal_read_pixels(m, &px[0][0][0], sizeof(px)) == sizeof(px);
@@ -807,7 +807,7 @@ static bool verify_icon_clip_zero(void) {
     };
     IconRun icons[2] = { 0 };
     for (uint32_t i = 0; i < 2u; i++) {
-        icons[i].rect = (blood_f32x4){ (float)(i * 32u), 0.0f, 32.0f, 32.0f };
+        icons[i].rect = (bloody_f32x4){ (float)(i * 32u), 0.0f, 32.0f, 32.0f };
         memcpy(&icons[i].clip, &i, sizeof(i));
         icons[i].byte_off = 0u;
         icons[i].byte_len = (uint32_t)(sizeof(name) - 1u);
@@ -882,8 +882,8 @@ static bool verify_label_changes(void) {
     // distinct tail pixels inside the clipped viewport.
     const uint8_t tail_w[] = "0123456789WWWW", tail_i[] = "0123456789iiii";
     TextRun st_run = run(8, 4, 56, 40, 0, sizeof(tail_w) - 1, 22, 16);
-    st_run.clip = (blood_f32x4){ 8, 4, 56, 40 };
-    st_run.shift = (blood_f32x2){ -132.0f, 0.0f };
+    st_run.clip = (bloody_f32x4){ 8, 4, 56, 40 };
+    st_run.shift = (bloody_f32x2){ -132.0f, 0.0f };
     ok = ok && label_pixels(m, &st_run, tail_w, before, sizeof(before)) &&
          label_pixels(m, &st_run, tail_i, after, sizeof(after)) &&
          memcmp(before, after, sizeof(before)) != 0;
@@ -1032,7 +1032,7 @@ static bool verify_fast_text_and_clip_dedup(void) {
         uint8_t align = (uint8_t)(i % 3u);
         TextRun t = run(4.0f, 8.0f, 248.0f, 28.0f, 0u, (uint32_t)strlen(samples[i]), 14u, face);
         t.align = align;
-        if (i == 1u) { t.shift = (blood_f32x2){ 0.35f, -0.25f }; t.loose = 0.5f; }
+        if (i == 1u) { t.shift = (bloody_f32x2){ 0.35f, -0.25f }; t.loose = 0.5f; }
         ok = label_pixels(mf, &t, (const uint8_t *)samples[i], px_fast, N) &&
              label_pixels(mr, &t, (const uint8_t *)samples[i], px_ref, N) &&
              memcmp(px_fast, px_ref, N) == 0;
@@ -1274,22 +1274,22 @@ static bool verify_instance_growth(void) {
     StrokeInst *ss = calloc(NS, sizeof(*ss));
     bool ok = m && qs && ss;
     for (unsigned i = 0; ok && i < NQ; i++) {
-        qs[i].rect = (blood_f32x4){i % 200, i / 200, 1, 1};
-        qs[i].fill = (blood_f16x4){1, 0, 0, 1};
+        qs[i].rect = (bloody_f32x4){i % 200, i / 200, 1, 1};
+        qs[i].fill = (bloody_f16x4){1, 0, 0, 1};
     }
     for (unsigned i = 0; ok && i < NS; i++) {
-        ss[i].ctrl = (blood_f32x4){120, 8, 124, 8};
-        ss[i].end_w = (blood_f32x4){128, 8, 1, 8};
-        ss[i].arc = (blood_f16x4){0, 1, 0, 0};
-        ss[i].ink = (blood_f16x4){0, 1, 0, 1};
-        ss[i].meta = (blood_u32x4){UINT32_MAX, 255, 0, 1};
+        ss[i].ctrl = (bloody_f32x4){120, 8, 124, 8};
+        ss[i].end_w = (bloody_f32x4){128, 8, 1, 8};
+        ss[i].arc = (bloody_f16x4){0, 1, 0, 0};
+        ss[i].ink = (bloody_f16x4){0, 1, 0, 1};
+        ss[i].meta = (bloody_u32x4){UINT32_MAX, 255, 0, 1};
     }
     if (ok) {
         qs[NQ - 1].flags = 4;
-        qs[NQ - 1].fill = (blood_f16x4){0, 0, 1, 1};
+        qs[NQ - 1].fill = (bloody_f16x4){0, 0, 1, 1};
         ss[NS - 1].meta[2] = 4;
-        ss[NS - 1].ctrl = (blood_f32x4){4, 8, 16, 8};
-        ss[NS - 1].end_w = (blood_f32x4){28, 8, 2, 24};
+        ss[NS - 1].ctrl = (bloody_f32x4){4, 8, 16, 8};
+        ss[NS - 1].end_w = (bloody_f32x4){28, 8, 2, 24};
     }
     uint8_t text[512];
     memset(text, 'H', sizeof(text));
@@ -1492,9 +1492,9 @@ static bool verify_offscreen_image_invalidation(void) {
     uint32_t id2 = ui_metal_upload_image(m, 0u, green, sizeof(green), 4, 4);
     ImageInst tile;
     memset(&tile, 0, sizeof(tile));
-    tile.rect = (blood_f32x4){ 0, 0, 16, 16 };
-    tile.uv = (blood_f32x4){ 0, 0, 1, 1 };
-    tile.tint = (blood_f16x4){ 1, 1, 1, 1 };
+    tile.rect = (bloody_f32x4){ 0, 0, 16, 16 };
+    tile.uv = (bloody_f32x4){ 0, 0, 1, 1 };
+    tile.tint = (bloody_f16x4){ 1, 1, 1, 1 };
     tile.image = id1;
 
     // 1. Fresh render draws red; unreferenced, empty, and failed image mutations leave replay valid.
@@ -1607,19 +1607,19 @@ static bool verify_fractional_scale_clip_seam(void) {
             QuadInst qs[4];
             memset(qs, 0, sizeof(qs));
             qs[0] = quad(0.0f, 0.0f, (float)w_pt, (float)h_pt, 0.0f, 0.0f, 0.0f);
-            qs[0].radii = (blood_f16x4){ 0, 0, 0, 0 };
+            qs[0].radii = (bloody_f16x4){ 0, 0, 0, 0 };
             qs[1] = quad(0.0f, yf - 15.0f, 300.0f, 40.0f, 1.0f, 1.0f, 1.0f);
-            qs[1].radii = (blood_f16x4){ 0, 0, 0, 0 };
-            qs[1].clip = (blood_f32x4){ 0.0f, yf, 300.0f, 300.0f };
+            qs[1].radii = (bloody_f16x4){ 0, 0, 0, 0 };
+            qs[1].clip = (bloody_f32x4){ 0.0f, yf, 300.0f, 300.0f };
             qs[2] = quad(12.0f, yf, 112.0f, 11.4f, 0.0f, 0.0f, 0.0f);
-            qs[2].radii = (blood_f16x4){ 0, 0, 0, 0 };
-            qs[2].clip = (blood_f32x4){ 12.0f, yf, 112.0f, 300.0f };
+            qs[2].radii = (bloody_f16x4){ 0, 0, 0, 0 };
+            qs[2].clip = (bloody_f32x4){ 12.0f, yf, 112.0f, 300.0f };
             qs[3] = quad(124.0f, yf, 112.0f, 11.52f, 0.0f, 0.0f, 0.0f);
-            qs[3].radii = (blood_f16x4){ 0, 0, 0, 0 };
+            qs[3].radii = (bloody_f16x4){ 0, 0, 0, 0 };
             qs[3].kind = 5u;
-            qs[3].second_ink = (blood_f16x4){ 0, 0, 0, (_Float16)0.52f };
-            qs[3].shadow = (blood_f16x4){ 1, 0, 0, 0 };
-            qs[3].clip = (blood_f32x4){ 124.0f, yf, 112.0f, 300.0f };
+            qs[3].second_ink = (bloody_f16x4){ 0, 0, 0, (_Float16)0.52f };
+            qs[3].shadow = (bloody_f16x4){ 1, 0, 0, 0 };
+            qs[3].clip = (bloody_f32x4){ 124.0f, yf, 112.0f, 300.0f };
             if (ui_metal_render(m, qs, 4, NULL, 0, NULL, 0, NULL, 0, NULL, 0, false, 0) <= 0 ||
                 ui_metal_read_pixels(m, px, nbytes) != nbytes) {
                 ok = false;
@@ -1662,13 +1662,13 @@ static bool verify_fractional_scale_clip_seam(void) {
             QuadInst qs[3];
             memset(qs, 0, sizeof(qs));
             qs[0] = quad(0.0f, 0.0f, (float)w_pt, (float)h_pt, 0.0f, 0.0f, 0.0f);
-            qs[0].radii = (blood_f16x4){ 0, 0, 0, 0 };
+            qs[0].radii = (bloody_f16x4){ 0, 0, 0, 0 };
             qs[1] = quad(0.0f, 187.0f, 256.0f, 12.0f, 0.0f, 0.0f, 0.0f);
-            qs[1].radii = (blood_f16x4){ 0, 0, 0, 0 };
-            qs[1].fill = (blood_f16x4){ (_Float16)0.5f, 0, 0, (_Float16)0.5f };
+            qs[1].radii = (bloody_f16x4){ 0, 0, 0, 0 };
+            qs[1].fill = (bloody_f16x4){ (_Float16)0.5f, 0, 0, (_Float16)0.5f };
             qs[2] = quad(0.0f, 199.0f, 256.0f, 12.0f, 0.0f, 0.0f, 0.0f);
-            qs[2].radii = (blood_f16x4){ 0, 0, 0, 0 };
-            qs[2].fill = (blood_f16x4){ 0, (_Float16)0.5f, 0, (_Float16)0.5f };
+            qs[2].radii = (bloody_f16x4){ 0, 0, 0, 0 };
+            qs[2].fill = (bloody_f16x4){ 0, (_Float16)0.5f, 0, (_Float16)0.5f };
             if (ui_metal_render(m, qs, 3, NULL, 0, NULL, 0, NULL, 0, NULL, 0, false, 0) <= 0 ||
                 ui_metal_read_pixels(m, px, nbytes) != nbytes) {
                 ok = false;
@@ -1705,18 +1705,18 @@ static bool verify_fractional_scale_clip_seam(void) {
             QuadInst qs[2];
             memset(qs, 0, sizeof(qs));
             qs[0] = quad(0.0f, 0.0f, (float)w_pt, (float)h_pt, 0.0f, 0.0f, 0.0f);
-            qs[0].radii = (blood_f16x4){ 0, 0, 0, 0 };
+            qs[0].radii = (bloody_f16x4){ 0, 0, 0, 0 };
             qs[1] = quad(0.0f, 180.0f, 150.0f, 40.0f, 1.0f, 1.0f, 1.0f);
-            qs[1].radii = (blood_f16x4){ 0, 0, 0, 0 };
-            qs[1].clip = (blood_f32x4){ 0.0f, 180.0f, 101.0f, 19.0f }; // [0, 101) x [180, 199)
+            qs[1].radii = (bloody_f16x4){ 0, 0, 0, 0 };
+            qs[1].clip = (bloody_f32x4){ 0.0f, 180.0f, 101.0f, 19.0f }; // [0, 101) x [180, 199)
             const uint8_t txt[] = "MMMMMMMM";
             TextRun trs[2];
             // Upper-bound clip_coverage: [120, 300) x [180, 199) -> row 496 inked, row 497 empty.
             trs[0] = run(124.0f, 190.0f, 160.0f, 24.0f, 0u, (uint32_t)(sizeof(txt) - 1u), 16u, 0u);
-            trs[0].clip = (blood_f32x4){ 120.0f, 180.0f, 180.0f, 19.0f };
+            trs[0].clip = (bloody_f32x4){ 120.0f, 180.0f, 180.0f, 19.0f };
             // Lower-bound clip_coverage: [320, 500) x [199, 599) -> row 496 empty, row 497 inked.
             trs[1] = run(324.0f, 190.0f, 160.0f, 24.0f, 0u, (uint32_t)(sizeof(txt) - 1u), 16u, 0u);
-            trs[1].clip = (blood_f32x4){ 320.0f, 199.0f, 180.0f, 400.0f };
+            trs[1].clip = (bloody_f32x4){ 320.0f, 199.0f, 180.0f, 400.0f };
             if (ui_metal_render(m, qs, 2, trs, 2, txt, sizeof(txt) - 1u, NULL, 0, NULL, 0, false, 0) <= 0 ||
                 ui_metal_read_pixels(m, px, nbytes) != nbytes) {
                 ok = false;
@@ -1765,8 +1765,8 @@ static bool verify_fractional_scale_clip_seam(void) {
             size_t nb = (size_t)pw * ph * 4u;
             uint8_t *px = malloc(nb);
             QuadInst q = quad(0.0f, 0.0f, (float)cases[ci].w, (float)cases[ci].h, 1.0f, 1.0f, 1.0f);
-            q.radii = (blood_f16x4){ 0, 0, 0, 0 };
-            q.clip = (blood_f32x4){ 0.0f, 0.0f, (float)cases[ci].w, (float)cases[ci].h };
+            q.radii = (bloody_f16x4){ 0, 0, 0, 0 };
+            q.clip = (bloody_f32x4){ 0.0f, 0.0f, (float)cases[ci].w, (float)cases[ci].h };
             if (!px || ui_metal_render(m, &q, 1, NULL, 0, NULL, 0, NULL, 0, NULL, 0, false, 0) <= 0 ||
                 ui_metal_read_pixels(m, px, nb) != nb) {
                 ok = false;
@@ -1783,10 +1783,10 @@ static bool verify_fractional_scale_clip_seam(void) {
                     QuadInst qs2[2];
                     memset(qs2, 0, sizeof(qs2));
                     qs2[0] = quad(0.0f, 0.0f, 95.0f, 32.0f, 0.0f, 0.0f, 0.0f);
-                    qs2[0].radii = (blood_f16x4){ 0, 0, 0, 0 };
+                    qs2[0].radii = (bloody_f16x4){ 0, 0, 0, 0 };
                     qs2[1] = quad(0.0f, 0.0f, 95.0f, 32.0f, 1.0f, 1.0f, 1.0f);
-                    qs2[1].radii = (blood_f16x4){ 0, 0, 0, 0 };
-                    qs2[1].clip = (blood_f32x4){ 0.0f, 0.0f, 94.0f, 32.0f };
+                    qs2[1].radii = (bloody_f16x4){ 0, 0, 0, 0 };
+                    qs2[1].clip = (bloody_f32x4){ 0.0f, 0.0f, 94.0f, 32.0f };
                     if (ui_metal_render(m, qs2, 2, NULL, 0, NULL, 0, NULL, 0, NULL, 0, false, 0) <= 0 ||
                         ui_metal_read_pixels(m, px, nb) != nb) {
                         ok = false;
@@ -1816,7 +1816,7 @@ static bool verify_glyph_atlas_clear(void) {
 
     TextRun tr;
     memset(&tr, 0, sizeof(tr));
-    tr.rect = (blood_f32x4){ 2.0f, 2.0f, 60.0f, 28.0f };
+    tr.rect = (bloody_f32x4){ 2.0f, 2.0f, 60.0f, 28.0f };
     tr.size_milli = 13u * 16u;
     tr.rgba[0] = tr.rgba[1] = tr.rgba[2] = tr.rgba[3] = 255u;
 
@@ -1884,7 +1884,7 @@ static bool verify_glyph_budget_and_atlas_wake(void) {
     if (!m) return false;
     TextRun tr;
     memset(&tr, 0, sizeof(tr));
-    tr.rect = (blood_f32x4){ 2.0f, 2.0f, 60.0f, 28.0f };
+    tr.rect = (bloody_f32x4){ 2.0f, 2.0f, 60.0f, 28.0f };
     tr.size_milli = 13u * 16u;
     tr.rgba[0] = tr.rgba[1] = tr.rgba[2] = tr.rgba[3] = 255u;
     tr.byte_len = 2u;
@@ -2175,7 +2175,7 @@ static bool verify_glyph_budget_and_atlas_wake(void) {
                 ui_metal_test_set_drop_retry_base_ns(mb, 10000uLL * 1000000uLL);
                 TextRun btr;
                 memset(&btr, 0, sizeof(btr));
-                btr.rect = (blood_f32x4){ 2.0f, 2.0f, 120.0f, 48.0f };
+                btr.rect = (bloody_f32x4){ 2.0f, 2.0f, 120.0f, 48.0f };
                 btr.size_milli = 16u * 16u;
                 btr.rgba[0] = btr.rgba[1] = btr.rgba[2] = btr.rgba[3] = 255u;
                 btr.byte_len = 2u;
@@ -2236,7 +2236,7 @@ static bool verify_glyph_budget_and_atlas_wake(void) {
                 ui_metal_test_set_glyph_budget(mw, 2u, 1uLL, false);
                 TextRun wtr;
                 memset(&wtr, 0, sizeof(wtr));
-                wtr.rect = (blood_f32x4){ 2.0f, 2.0f, 240.0f, 48.0f };
+                wtr.rect = (bloody_f32x4){ 2.0f, 2.0f, 240.0f, 48.0f };
                 wtr.size_milli = 20u * 16u;
                 wtr.rgba[0] = wtr.rgba[1] = wtr.rgba[2] = wtr.rgba[3] = 255u;
                 wtr.byte_len = 6u;
@@ -2478,7 +2478,7 @@ static bool verify_glyph_budget_and_atlas_wake(void) {
     if (!bg) return false;
     TextRun bt;
     memset(&bt, 0, sizeof(bt));
-    bt.rect = (blood_f32x4){ 2.0f, 2.0f, 240.0f, 48.0f };
+    bt.rect = (bloody_f32x4){ 2.0f, 2.0f, 240.0f, 48.0f };
     bt.size_milli = 20u * 16u;
     bt.rgba[0] = bt.rgba[1] = bt.rgba[2] = bt.rgba[3] = 255u;
     bt.byte_len = 6u;
@@ -2528,7 +2528,7 @@ static bool verify_glyph_budget_and_atlas_wake(void) {
         lprobe.sem = nil;
         TextRun ltr;
         memset(&ltr, 0, sizeof(ltr));
-        ltr.rect = (blood_f32x4){ 2.0f, 2.0f, 240.0f, 48.0f };
+        ltr.rect = (bloody_f32x4){ 2.0f, 2.0f, 240.0f, 48.0f };
         ltr.size_milli = 20u * 16u;
         ltr.rgba[0] = ltr.rgba[1] = ltr.rgba[2] = ltr.rgba[3] = 255u;
         ltr.byte_len = 6u;
@@ -2823,10 +2823,10 @@ static uint64_t smoke_on_live_resize(uint64_t target_host, const HostEvent *ev, 
     // Re-entrant poll / poll_live inside a live-resize callback must short-circuit to 0;
     // a nested EV_RESIZE post must queue for the next turn rather than re-entering synchronously.
     HostEvent nested[2];
-    if (blood_ui_poll(target_host, 0, nested, 2) != 0u) p->guard_ok = false;
-    if (blood_ui_poll_live(target_host, 0, nested, 2, smoke_on_live_resize, raw) != 0u) p->guard_ok = false;
+    if (bloody_ui_poll(target_host, 0, nested, 2) != 0u) p->guard_ok = false;
+    if (bloody_ui_poll_live(target_host, 0, nested, 2, smoke_on_live_resize, raw) != 0u) p->guard_ok = false;
     if (p->calls == 1u) {
-        if (blood_ui_post_event(target_host, 2u, 0, 260 * 16, 150 * 16) != 1u) p->guard_ok = false;
+        if (bloody_ui_post_event(target_host, 2u, 0, 260 * 16, 150 * 16) != 1u) p->guard_ok = false;
         if (p->calls != 1u) p->guard_ok = false;
     }
 
@@ -2834,12 +2834,12 @@ static uint64_t smoke_on_live_resize(uint64_t target_host, const HostEvent *ev, 
     float h_pt = (float)ev->b / 16.0f;
     QuadInst qs[2];
     qs[0] = quad(0, 0, w_pt, h_pt, 0.01f, 0.01f, 0.01f);
-    qs[0].radii = (blood_f16x4){ 0, 0, 0, 0 };
+    qs[0].radii = (bloody_f16x4){ 0, 0, 0, 0 };
     // Capsule pill (80x28, r=14) with QUAD_SQUIRCLE (bit 0): sdf_rrect must render a true circular
     // capsule rather than a squared-off p=4.4 box.
     qs[1] = quad(20.0f, 20.0f, 80.0f, 28.0f, 0.1f, 0.9f, 0.3f);
     qs[1].flags = 1u;
-    qs[1].radii = (blood_f16x4){ 14, 14, 14, 14 };
+    qs[1].radii = (bloody_f16x4){ 14, 14, 14, 14 };
     smoke_present_basic(target_host, qs, 2, NULL, 0, NULL, 0, NULL, 0, NULL, 0, 2u | UI_PRESENT_OFFSCREEN, 0);
 
     p->cur_depth--;
@@ -2860,10 +2860,10 @@ static void smoke_close_in_post_pass(
     uint64_t *hp = (uint64_t *)ctx;
     if (hp && *hp != 0uLL) {
         uint64_t h = *hp;
-        blood_ui_close(h);
+        bloody_ui_close(h);
         // Repeat close while deferred is idempotent and borrows reject immediately.
-        blood_ui_close(h);
-        if (blood_ui_post_event(h, 1u, 0, 0, 0) != 0uLL) *hp = 0uLL;
+        bloody_ui_close(h);
+        if (bloody_ui_post_event(h, 1u, 0, 0, 0) != 0uLL) *hp = 0uLL;
     }
 }
 
@@ -2871,7 +2871,7 @@ static uint64_t smoke_close_in_live_cb(uint64_t target_host, const HostEvent *ev
     (void)ev;
     uint32_t *calls = (uint32_t *)(uintptr_t)raw;
     if (calls) (*calls)++;
-    blood_ui_close(target_host);
+    bloody_ui_close(target_host);
     return 0u;
 }
 
@@ -3112,10 +3112,10 @@ static bool verify_a11y_headless(void) {
 static void *poster_thread(void *raw) {
     PosterArg *arg = (PosterArg *)raw;
     usleep(5000);
-    bool ok = blood_ui_post_event(arg->host, UI_EV_FOCUS, 0, 0, 0) == 1;
-    ok = ok && blood_ui_post_event(arg->host, UI_EV_BLUR, 0, 0, 0) == 1;
-    ok = ok && blood_ui_post_event(arg->host, 200u, 5u, -42, 1234) == 1;
-    ok = ok && blood_ui_post_event(arg->host, 10u, 0, 0, 0) == 1;
+    bool ok = bloody_ui_post_event(arg->host, UI_EV_FOCUS, 0, 0, 0) == 1;
+    ok = ok && bloody_ui_post_event(arg->host, UI_EV_BLUR, 0, 0, 0) == 1;
+    ok = ok && bloody_ui_post_event(arg->host, 200u, 5u, -42, 1234) == 1;
+    ok = ok && bloody_ui_post_event(arg->host, 10u, 0, 0, 0) == 1;
     arg->ok = ok;
     return NULL;
 }
@@ -3170,7 +3170,7 @@ static bool verify_fullscreen_fail_delegate(void) {
             if (close_on_enter != 0uLL) {
                 uint64_t target = close_on_enter;
                 close_on_enter = 0uLL;
-                blood_ui_close(target);
+                bloody_ui_close(target);
             }
         }];
         id exit_obs = [nc addObserverForName:@UI_MAC_WINDOW_DID_FAIL_TO_EXIT_FULLSCREEN_NOTIFICATION
@@ -3182,7 +3182,7 @@ static bool verify_fullscreen_fail_delegate(void) {
         }];
 
         static const char title[] = "FsFail";
-        uint64_t h = blood_ui_open(64u, 64u, (const uint8_t *)title, sizeof(title) - 1,
+        uint64_t h = bloody_ui_open(64u, 64u, (const uint8_t *)title, sizeof(title) - 1,
             UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON);
         bool ok = (h != 0uLL);
         if (ok) {
@@ -3241,7 +3241,7 @@ static bool verify_fullscreen_fail_delegate(void) {
             close_on_enter = h;
             [del windowDidFailToEnterFullScreen:win];
             ok = ok && enter_n == 3u && close_on_enter == 0uLL
-                && blood_ui_post_event(h, 1u, 0, 0, 0) == 0uLL;
+                && bloody_ui_post_event(h, 1u, 0, 0, 0) == 0uLL;
             h = 0uLL;
 
             // Closed shell handle no longer posts notifications.
@@ -3249,7 +3249,7 @@ static bool verify_fullscreen_fail_delegate(void) {
             ok = ok && exit_n == 1u;
         }
         del.shellHandle = 0uLL;
-        if (h != 0uLL) blood_ui_close(h);
+        if (h != 0uLL) bloody_ui_close(h);
         [nc removeObserver:enter_obs];
         [nc removeObserver:exit_obs];
         return ok;
@@ -3310,7 +3310,7 @@ static bool verify_scroll_phase_encoding(void) {
 #endif
 
     static const char stitle[] = "ScrollPhase";
-    uint64_t hs = blood_ui_open(64u, 64u, (const uint8_t *)stitle, sizeof(stitle) - 1,
+    uint64_t hs = bloody_ui_open(64u, 64u, (const uint8_t *)stitle, sizeof(stitle) - 1,
         UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON);
     if (!hs) return false;
     const uint32_t mods_seq[7] = {
@@ -3324,15 +3324,15 @@ static bool verify_scroll_phase_encoding(void) {
     };
     const int32_t dy_seq[7] = { 0, -16, -32, -8, 0, -24, 0 };
     for (int i = 0; i < 7 && ok; i++) {
-        ok = ok && blood_ui_post_event(hs, 6u, mods_seq[i], 0, dy_seq[i]) == 1uLL;
+        ok = ok && bloody_ui_post_event(hs, 6u, mods_seq[i], 0, dy_seq[i]) == 1uLL;
     }
     HostEvent got[8] = { 0 };
-    uint64_t n = blood_ui_poll(hs, 0, got, 8);
+    uint64_t n = bloody_ui_poll(hs, 0, got, 8);
     ok = ok && n == 7uLL;
     for (int i = 0; i < 7 && ok; i++) {
         ok = ok && got[i].kind == 6u && got[i].mods == mods_seq[i] && got[i].a == 0 && got[i].b == dy_seq[i];
     }
-    blood_ui_close(hs);
+    bloody_ui_close(hs);
     return ok;
 }
 
@@ -3434,7 +3434,7 @@ typedef struct {
 
 static void *cursor_setter_thread(void *raw) {
     CursorThreadArg *arg = (CursorThreadArg *)raw;
-    arg->rc = blood_ui_set_cursor(arg->host, arg->kind);
+    arg->rc = bloody_ui_set_cursor(arg->host, arg->kind);
     return NULL;
 }
 
@@ -3462,7 +3462,7 @@ typedef struct {
 
 static void *overlay_setter_thread(void *raw) {
     OverlayThreadArg *arg = (OverlayThreadArg *)raw;
-    arg->rc = blood_ui_set_overlay_hits(arg->host, arg->count > 0uLL ? &arg->rect : NULL, arg->count, arg->blocking_len);
+    arg->rc = bloody_ui_set_overlay_hits(arg->host, arg->count > 0uLL ? &arg->rect : NULL, arg->count, arg->blocking_len);
     return NULL;
 }
 
@@ -3601,7 +3601,7 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
         ok = ok && ui_shell_test_nscursor(999u) == (__bridge void *)[NSCursor arrowCursor];
 
         static const char ctitle[] = "Cursor";
-        uint64_t h = blood_ui_open(200u, 100u, (const uint8_t *)ctitle, sizeof(ctitle) - 1,
+        uint64_t h = bloody_ui_open(200u, 100u, (const uint8_t *)ctitle, sizeof(ctitle) - 1,
             UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X);
         Class mvCls = smoke_cursor_metal_view_class();
         ok = ok && h != 0uLL && mvCls != Nil;
@@ -3616,25 +3616,25 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
             ui_shell_test_set_cursor_view(h, (__bridge void *)mwin, (__bridge void *)mv, mv_ax);
 
             UiA11yNode mf = make_ax_box(1, 0, UI_A11Y_ROLE_TEXT_FIELD, 0u, 12.0f, 16.0f, 70.0f, 22.0f);
-            ok = ok && blood_ui_a11y_update(h, &mf, 1, NULL, 0, NULL, 0, 0, 0uLL) == 1uLL;
+            ok = ok && bloody_ui_a11y_update(h, &mf, 1, NULL, 0, NULL, 0, 0, 0uLL) == 1uLL;
             ok = ok && mwin.invalidations == 1u;
             mwin.invalidations = 0u;
 
             // Default -> Default: no-op (0 invalidations); invalid handle / kind rejected without state change.
-            ok = ok && blood_ui_set_cursor(0uLL, UI_CURSOR_POINTER) == 0uLL;
-            ok = ok && blood_ui_set_cursor(h, UI_CURSOR_DEFAULT) == 1uLL && mwin.invalidations == 0u;
-            ok = ok && blood_ui_set_cursor(h, 5u) == 0uLL && ui_shell_test_cursor_kind(h) == UI_CURSOR_DEFAULT && mwin.invalidations == 0u;
-            ok = ok && blood_ui_set_cursor(h, UINT32_MAX) == 0uLL && mwin.invalidations == 0u;
+            ok = ok && bloody_ui_set_cursor(0uLL, UI_CURSOR_POINTER) == 0uLL;
+            ok = ok && bloody_ui_set_cursor(h, UI_CURSOR_DEFAULT) == 1uLL && mwin.invalidations == 0u;
+            ok = ok && bloody_ui_set_cursor(h, 5u) == 0uLL && ui_shell_test_cursor_kind(h) == UI_CURSOR_DEFAULT && mwin.invalidations == 0u;
+            ok = ok && bloody_ui_set_cursor(h, UINT32_MAX) == 0uLL && mwin.invalidations == 0u;
 
             // Default -> Pointer (1), repeated Pointer (still 1), invalid keeps Pointer (still 1).
-            ok = ok && blood_ui_set_cursor(h, UI_CURSOR_POINTER) == 1uLL && mwin.invalidations == 1u;
+            ok = ok && bloody_ui_set_cursor(h, UI_CURSOR_POINTER) == 1uLL && mwin.invalidations == 1u;
             ok = ok && ui_shell_test_cursor_kind(h) == UI_CURSOR_POINTER;
-            ok = ok && blood_ui_set_cursor(h, UI_CURSOR_POINTER) == 1uLL && mwin.invalidations == 1u;
-            ok = ok && blood_ui_set_cursor(h, 77u) == 0uLL && ui_shell_test_cursor_kind(h) == UI_CURSOR_POINTER && mwin.invalidations == 1u;
+            ok = ok && bloody_ui_set_cursor(h, UI_CURSOR_POINTER) == 1uLL && mwin.invalidations == 1u;
+            ok = ok && bloody_ui_set_cursor(h, 77u) == 0uLL && ui_shell_test_cursor_kind(h) == UI_CURSOR_POINTER && mwin.invalidations == 1u;
 
             // While Pointer is active, moving the text field does NOT invalidate cursor rects.
             UiA11yNode mf2 = make_ax_box(1, 0, UI_A11Y_ROLE_TEXT_FIELD, 0u, 40.0f, 30.0f, 70.0f, 22.0f);
-            ok = ok && blood_ui_a11y_update(h, &mf2, 1, NULL, 0, NULL, 0, 0, 0uLL) == 1uLL;
+            ok = ok && bloody_ui_a11y_update(h, &mf2, 1, NULL, 0, NULL, 0, 0, 0uLL) == 1uLL;
             ok = ok && mwin.invalidations == 1u;
 
             // resetCursorRects installs pointingHandCursor over bounds (not a11y IBeamCursor).
@@ -3650,18 +3650,18 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
             [mv cursorUpdate:nil_ev];
 
             // ResizeEW -> ResizeNS -> Default.
-            ok = ok && blood_ui_set_cursor(h, UI_CURSOR_RESIZE_EW) == 1uLL && mwin.invalidations == 2u;
+            ok = ok && bloody_ui_set_cursor(h, UI_CURSOR_RESIZE_EW) == 1uLL && mwin.invalidations == 2u;
             g_smoke_mv_probe.rect_count = 0u;
             [mv resetCursorRects];
             ok = ok && g_smoke_mv_probe.rect_count == 1u
                 && g_smoke_mv_probe.last_cursor == [NSCursor resizeLeftRightCursor];
 
-            ok = ok && blood_ui_set_cursor(h, UI_CURSOR_RESIZE_NS) == 1uLL && mwin.invalidations == 3u;
-            ok = ok && blood_ui_set_cursor(h, UI_CURSOR_DEFAULT) == 1uLL && mwin.invalidations == 4u;
+            ok = ok && bloody_ui_set_cursor(h, UI_CURSOR_RESIZE_NS) == 1uLL && mwin.invalidations == 3u;
+            ok = ok && bloody_ui_set_cursor(h, UI_CURSOR_DEFAULT) == 1uLL && mwin.invalidations == 4u;
 
             // Back at Default: a11y rect already synced to mf2 (no spurious invalidation on repeat)
             // and resetCursorRects delegates to a11y IBeamCursor at mf2.
-            ok = ok && blood_ui_a11y_update(h, &mf2, 1, NULL, 0, NULL, 0, 0, 0uLL) == 1uLL;
+            ok = ok && bloody_ui_a11y_update(h, &mf2, 1, NULL, 0, NULL, 0, 0, 0uLL) == 1uLL;
             ok = ok && mwin.invalidations == 4u;
             g_smoke_mv_probe.rect_count = 0u;
             [mv resetCursorRects];
@@ -3689,10 +3689,10 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
 
                 // Validation rejects bad handle, blocking_len > rects_len, NULL with non-zero count, and oversized count.
                 ClipRect bad = { .rect = { 10.0f, 10.0f, 20.0f, 20.0f } };
-                ok = ok && blood_ui_set_overlay_hits(0uLL, &bad, 1uLL, 0uLL) == 0uLL;
-                ok = ok && blood_ui_set_overlay_hits(h, &bad, 1uLL, 2uLL) == 0uLL;
-                ok = ok && blood_ui_set_overlay_hits(h, NULL, 1uLL, 0uLL) == 0uLL;
-                ok = ok && blood_ui_set_overlay_hits(h, &bad, (uint64_t)UI_OVERLAY_HIT_CAP + 1uLL, 0uLL) == 0uLL;
+                ok = ok && bloody_ui_set_overlay_hits(0uLL, &bad, 1uLL, 0uLL) == 0uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, &bad, 1uLL, 2uLL) == 0uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, NULL, 1uLL, 0uLL) == 0uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, &bad, (uint64_t)UI_OVERLAY_HIT_CAP + 1uLL, 0uLL) == 0uLL;
                 ok = ok && ui_shell_test_overlay_state(h) == 0u;
 
                 // Legacy mode (no set_overlay_hits call yet): full-frame hitTest, full-bounds cursor rect, blocks siblings when visible.
@@ -3700,7 +3700,7 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
                 ok = ok && [ov hitTest:NSMakePoint(190, 90)] == ov;
                 ok = ok && ui_shell_test_overlay_blocks_view(h, true, (__bridge void *)sib_far);
                 ok = ok && !ui_shell_test_overlay_blocks_view(h, false, (__bridge void *)sib_far);
-                ok = ok && blood_ui_set_cursor(h, UI_CURSOR_POINTER) == 1uLL;
+                ok = ok && bloody_ui_set_cursor(h, UI_CURSOR_POINTER) == 1uLL;
                 uint32_t inv0 = mwin.invalidations;
                 g_smoke_mv_probe.rect_count = 0u;
                 [ov resetCursorRects];
@@ -3710,10 +3710,10 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
                 [ov cursorUpdate:nil_ev]; // legacy mode accepts nil without crash
 
                 // Explicit empty (decorative blocks_input: false overlay): passes all hits, adds 0 cursor rects, never blocks.
-                ok = ok && blood_ui_set_overlay_hits(h, NULL, 0uLL, 0uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, NULL, 0uLL, 0uLL) == 1uLL;
                 ok = ok && ui_shell_test_overlay_state(h) == 1u;
                 ok = ok && mwin.invalidations == inv0 + 1u;
-                ok = ok && blood_ui_set_overlay_hits(h, NULL, 0uLL, 0uLL) == 1uLL && mwin.invalidations == inv0 + 1u;
+                ok = ok && bloody_ui_set_overlay_hits(h, NULL, 0uLL, 0uLL) == 1uLL && mwin.invalidations == inv0 + 1u;
                 ok = ok && [ov hitTest:NSMakePoint(10, 10)] == nil;
                 ok = ok && !ui_shell_test_overlay_blocks_view(h, true, (__bridge void *)sib_far);
                 g_smoke_mv_probe.rect_count = 0u;
@@ -3728,7 +3728,7 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
                     { .rect = { 0.0f, 0.0f, 0.0f, 10.0f } },
                     { .rect = { 20.0f, 10.0f, 40.0f, 20.0f } },
                 };
-                ok = ok && blood_ui_set_overlay_hits(h, mixed, 3uLL, 2uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, mixed, 3uLL, 2uLL) == 1uLL;
                 ok = ok && ui_shell_test_overlay_state(h) == (1u | 4u | (1u << 16u));
                 ok = ok && mwin.invalidations == inv0 + 2u;
                 ok = ok && [ov hitTest:NSMakePoint(20, 90)] == ov;
@@ -3744,7 +3744,7 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
 
                 // Partial-window blocking popover [20, 10, 40, 20] (blocking_len=1): no spurious cursor invalidation,
                 // blocks covered sib_in, does NOT block uncovered sib_far, and respects overlay_active=false.
-                ok = ok && blood_ui_set_overlay_hits(h, &mixed[2], 1uLL, 1uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, &mixed[2], 1uLL, 1uLL) == 1uLL;
                 ok = ok && ui_shell_test_overlay_state(h) == (1u | 2u | 4u | (1u << 8u) | (1u << 16u));
                 ok = ok && mwin.invalidations == inv0 + 2u;
                 ok = ok && ui_shell_test_overlay_blocks_view(h, true, (__bridge void *)sib_in);
@@ -3753,7 +3753,7 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
 
                 // Full-window modal backdrop hits inclusive bottom edge y == 0 of unflipped superview and blocks sib_far.
                 ClipRect full = { .rect = { 0.0f, 0.0f, 200.0f, 100.0f } };
-                ok = ok && blood_ui_set_overlay_hits(h, &full, 1uLL, 1uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, &full, 1uLL, 1uLL) == 1uLL;
                 ok = ok && [ov hitTest:NSMakePoint(50, 0)] == ov;
                 ok = ok && ui_shell_test_overlay_blocks_view(h, true, (__bridge void *)sib_far);
 
@@ -3766,8 +3766,8 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
                 ov.hidden = NO;
 
                 // ui_scale = 1.5 scales cursor rects and tolerates 1/16 pt EV_RESIZE quantization & bottom edge.
-                ok = ok && blood_ui_set_ui_scale(h, 1500uLL) == 1uLL;
-                ok = ok && blood_ui_set_overlay_hits(h, &mixed[2], 1uLL, 0uLL) == 1uLL;
+                ok = ok && bloody_ui_set_ui_scale(h, 1500uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, &mixed[2], 1uLL, 0uLL) == 1uLL;
                 g_smoke_mv_probe.rect_count = 0u;
                 [ov resetCursorRects];
                 ok = ok && g_smoke_mv_probe.rect_count == 1u
@@ -3775,7 +3775,7 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
                 NSView *sib_edge = [[NSView alloc] initWithFrame:NSMakeRect(100, 0, 100, 100)]; // flush bottom-right
                 [parent addSubview:sib_edge positioned:NSWindowBelow relativeTo:ov];
                 ClipRect qfull_15 = { .rect = { 0.0f, 0.0f, 133.3125f, 66.625f } }; // floor-quantized 200/1.5, 100/1.5 at 1/16 pt
-                ok = ok && blood_ui_set_overlay_hits(h, &qfull_15, 1uLL, 1uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, &qfull_15, 1uLL, 1uLL) == 1uLL;
                 ok = ok && ui_shell_test_overlay_blocks_view(h, true, (__bridge void *)sib_edge);
                 ok = ok && [ov hitTest:NSMakePoint(50, 0)] == ov;      // inclusive bottom edge at 1.5x
                 ok = ok && [ov hitTest:NSMakePoint(50, 0.05)] == ov;   // quantized bottom strip at 1.5x
@@ -3783,23 +3783,23 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
                 ok = ok && [ov hitTest:NSMakePoint(199.98, 0)] == ov;  // quantized bottom-right corner at 1.5x
                 // Near-edge rect ending strictly past eps (~0.396 pt at 1.5x) must NOT extend to the edge.
                 ClipRect near_15 = { .rect = { 0.0f, 0.0f, 132.0f, 66.0f } };
-                ok = ok && blood_ui_set_overlay_hits(h, &near_15, 1uLL, 1uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, &near_15, 1uLL, 1uLL) == 1uLL;
                 ok = ok && [ov hitTest:NSMakePoint(199.98, 50)] == nil;
                 ok = ok && [ov hitTest:NSMakePoint(50, 0.05)] == nil;
                 ok = ok && !ui_shell_test_overlay_blocks_view(h, true, NULL);
                 // ui_scale = 1.1 quantized viewport (200/1.1 = 181.818... -> 181.8125) also blocks flush sibling.
-                ok = ok && blood_ui_set_ui_scale(h, 1100uLL) == 1uLL;
+                ok = ok && bloody_ui_set_ui_scale(h, 1100uLL) == 1uLL;
                 ClipRect qfull_11 = { .rect = { 0.0f, 0.0f, 181.8125f, 90.875f } };
-                ok = ok && blood_ui_set_overlay_hits(h, &qfull_11, 1uLL, 1uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, &qfull_11, 1uLL, 1uLL) == 1uLL;
                 ok = ok && ui_shell_test_overlay_blocks_view(h, true, (__bridge void *)sib_edge);
                 // ui_scale = 1.45 exact division edge (no 1-ulp inverse-multiply miss).
                 ClipRect edge = { .rect = { 100.0f, 10.0f, 20.0f, 20.0f } };
-                ok = ok && blood_ui_set_overlay_hits(h, &edge, 1uLL, 0uLL) == 1uLL;
-                ok = ok && blood_ui_set_ui_scale(h, 1450uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, &edge, 1uLL, 0uLL) == 1uLL;
+                ok = ok && bloody_ui_set_ui_scale(h, 1450uLL) == 1uLL;
                 ok = ok && [ov hitTest:NSMakePoint(100.0 * (double)1.45f, 80.0)] == ov;
-                ok = ok && blood_ui_set_ui_scale(h, 1000uLL) == 1uLL;
+                ok = ok && bloody_ui_set_ui_scale(h, 1000uLL) == 1uLL;
                 ClipRect overhang = { .rect = { 180.0f, 80.0f, 50.0f, 50.0f } };
-                ok = ok && blood_ui_set_overlay_hits(h, &overhang, 1uLL, 0uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, &overhang, 1uLL, 0uLL) == 1uLL;
                 g_smoke_mv_probe.rect_count = 0u;
                 [ov resetCursorRects];
                 ok = ok && g_smoke_mv_probe.rect_count == 1u
@@ -3810,13 +3810,13 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
                 for (int i = 0; i < 40; i++) {
                     many[i] = (ClipRect){ .rect = { (float)(i * 4), 2.0f, 3.0f, 10.0f } };
                 }
-                ok = ok && blood_ui_set_overlay_hits(h, many, 40uLL, 0uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, many, 40uLL, 0uLL) == 1uLL;
                 ok = ok && ui_shell_test_overlay_state(h) == (1u | 4u | (40u << 16u));
                 ok = ok && [ov hitTest:NSMakePoint(39 * 4 + 1, 95)] == ov;
-                ok = ok && blood_ui_set_overlay_hits(h, many, 36uLL, 1uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, many, 36uLL, 1uLL) == 1uLL;
                 ok = ok && ui_shell_test_overlay_state(h) == (1u | 2u | 4u | (1u << 8u) | (36u << 16u));
                 for (int i = 1; i < 40; i++) many[i].rect[2] = 0.0f;
-                ok = ok && blood_ui_set_overlay_hits(h, many, 40uLL, 0uLL) == 1uLL;
+                ok = ok && bloody_ui_set_overlay_hits(h, many, 40uLL, 0uLL) == 1uLL;
                 ok = ok && ui_shell_test_overlay_state(h) == (1u | 4u | (1u << 16u));
 
                 // Off-main-thread update on windowed probe shell dispatches cursor invalidation to main queue.
@@ -3840,10 +3840,10 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
             ui_shell_test_set_cursor_view(h, NULL, NULL, NULL);
             g_smoke_mv_probe = (SmokeMetalCursorProbe){ 0 };
         }
-        if (h != 0uLL) blood_ui_close(h);
+        if (h != 0uLL) bloody_ui_close(h);
 
         // Off-main-thread call on a windowless headless shell updates cursor safely.
-        uint64_t hbg = blood_ui_open(64u, 64u, (const uint8_t *)ctitle, sizeof(ctitle) - 1,
+        uint64_t hbg = bloody_ui_open(64u, 64u, (const uint8_t *)ctitle, sizeof(ctitle) - 1,
             UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X);
         if (hbg != 0uLL) {
             CursorThreadArg arg = { .host = hbg, .kind = UI_CURSOR_TEXT, .rc = 0uLL };
@@ -3868,7 +3868,7 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
             } else {
                 ok = false;
             }
-            blood_ui_close(hbg);
+            bloody_ui_close(hbg);
         } else {
             ok = false;
         }
@@ -3877,8 +3877,8 @@ static bool verify_pointer_cursor_and_a11y_rects(void) {
     }
 }
 
-// Exercises custom headless inbox override, cross-thread blood_ui_post_event coalescing,
-// blood_mac_nswindow (NULL when headless), UI_WINDOW_START_HIDDEN, and blood_mac_set_post_pass.
+// Exercises custom headless inbox override, cross-thread bloody_ui_post_event coalescing,
+// bloody_mac_nswindow (NULL when headless), UI_WINDOW_START_HIDDEN, and bloody_mac_set_post_pass.
 static bool verify_hooks_headless(const char *png, int frames_arg) {
     const char *prev_script = getenv("BLOOD_UI_HEADLESS_SCRIPT");
     char saved_script[32] = { 0 };
@@ -3889,48 +3889,48 @@ static bool verify_hooks_headless(const char *png, int frames_arg) {
         unsetenv("BLOOD_UI_HEADLESS_SCRIPT");
     }
     static const char htitle[] = "Hooks";
-    uint64_t h = blood_ui_open(W_PT, H_PT, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_FLOATING_PANEL | UI_WINDOW_START_HIDDEN);
+    uint64_t h = bloody_ui_open(W_PT, H_PT, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_FLOATING_PANEL | UI_WINDOW_START_HIDDEN);
     uint64_t hs = 0;
     if (frames_arg > 0) {
-        hs = blood_ui_open(W_PT, H_PT, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_FLOATING_PANEL | UI_WINDOW_START_HIDDEN);
+        hs = bloody_ui_open(W_PT, H_PT, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_FLOATING_PANEL | UI_WINDOW_START_HIDDEN);
     }
     if (had_script) setenv("BLOOD_UI_HEADLESS_SCRIPT", saved_script, 1);
-    if (!h) { if (hs) blood_ui_close(hs); return false; }
-    bool ok = blood_mac_nswindow(h) == NULL && blood_mac_nswindow(0) == NULL;
+    if (!h) { if (hs) bloody_ui_close(hs); return false; }
+    bool ok = bloody_mac_nswindow(h) == NULL && bloody_mac_nswindow(0) == NULL;
     if (frames_arg > 0) {
         ok = ok && hs != 0;
         if (hs) {
             HostEvent sev[4];
             int limit = frames_arg > 100000 ? 100000 : frames_arg;
             for (int f = 0; f < limit && ok; f++) {
-                ok = ok && blood_ui_poll(hs, 0, sev, 4) == 0;
+                ok = ok && bloody_ui_poll(hs, 0, sev, 4) == 0;
             }
-            uint64_t qn = blood_ui_poll(hs, 0, sev, 4);
+            uint64_t qn = bloody_ui_poll(hs, 0, sev, 4);
             ok = ok && qn == 1 && sev[0].kind == 10u;
-            blood_ui_close(hs);
+            bloody_ui_close(hs);
         }
     }
     // Headless defaults to silent/inbox-only without BLOOD_UI_HEADLESS_SCRIPT=1 (no canned events).
     HostEvent pre_ev[4];
-    ok = ok && blood_ui_poll(h, 0, pre_ev, 4) == 0;
+    ok = ok && bloody_ui_poll(h, 0, pre_ev, 4) == 0;
     // Headless has no window, so even a zero-length clipboard clear still returns 0.
-    ok = ok && blood_ui_clipboard_write(h, NULL, 0) == 0;
-    ok = ok && blood_ui_post_event(0, 1u, 0, 0, 0) == 0;
+    ok = ok && bloody_ui_clipboard_write(h, NULL, 0) == 0;
+    ok = ok && bloody_ui_post_event(0, 1u, 0, 0, 0) == 0;
 
     // Three identical EV_TICKs coalesce to one; consecutive trailing EV_MOVEs with matching mods
     // coalesce to the latest position; EV_MOVEs across another event or different mods stay separate.
-    ok = ok && blood_ui_post_event(h, 1u, 0, 0, 0) == 1;
-    ok = ok && blood_ui_post_event(h, 1u, 0, 0, 0) == 1;
-    ok = ok && blood_ui_post_event(h, 1u, 0, 0, 0) == 1;
-    ok = ok && blood_ui_post_event(h, 3u, 0, -16, -16) == 1;
-    ok = ok && blood_ui_post_event(h, 3u, 0, -16, -16) == 1;
-    ok = ok && blood_ui_post_event(h, 3u, 0, 64, 96) == 1;
-    ok = ok && blood_ui_post_event(h, 3u, 1, 16, 16) == 1;
-    ok = ok && blood_ui_post_event(h, 7u, 0, 13, 36) == 1;
-    ok = ok && blood_ui_post_event(h, 3u, 0, 128, 32) == 1;
+    ok = ok && bloody_ui_post_event(h, 1u, 0, 0, 0) == 1;
+    ok = ok && bloody_ui_post_event(h, 1u, 0, 0, 0) == 1;
+    ok = ok && bloody_ui_post_event(h, 1u, 0, 0, 0) == 1;
+    ok = ok && bloody_ui_post_event(h, 3u, 0, -16, -16) == 1;
+    ok = ok && bloody_ui_post_event(h, 3u, 0, -16, -16) == 1;
+    ok = ok && bloody_ui_post_event(h, 3u, 0, 64, 96) == 1;
+    ok = ok && bloody_ui_post_event(h, 3u, 1, 16, 16) == 1;
+    ok = ok && bloody_ui_post_event(h, 7u, 0, 13, 36) == 1;
+    ok = ok && bloody_ui_post_event(h, 3u, 0, 128, 32) == 1;
 
     HostEvent ev[8];
-    uint64_t n = blood_ui_poll(h, 0, ev, 8);
+    uint64_t n = bloody_ui_poll(h, 0, ev, 8);
     ok = ok && n == 5
         && ev[0].kind == 1u && ev[0].t_ns > 0
         && ev[1].kind == 3u && ev[1].mods == 0u && ev[1].a == 64 && ev[1].b == 96
@@ -3939,27 +3939,27 @@ static bool verify_hooks_headless(const char *png, int frames_arg) {
         && ev[4].kind == 3u && ev[4].mods == 0u && ev[4].a == 128 && ev[4].b == 32;
     // Flooding >256 distinct EV_MOVEs must coalesce without overflowing or dropping EV_QUIT.
     for (int i = 0; i < 300; i++) {
-        ok = ok && blood_ui_post_event(h, 3u, 0, (int64_t)i * 16, (int64_t)i * 8) == 1;
+        ok = ok && bloody_ui_post_event(h, 3u, 0, (int64_t)i * 16, (int64_t)i * 8) == 1;
     }
-    ok = ok && blood_ui_post_event(h, 10u, 0, 0, 0) == 1;
-    uint64_t fn = blood_ui_poll(h, 0, ev, 8);
+    ok = ok && bloody_ui_post_event(h, 10u, 0, 0, 0) == 1;
+    uint64_t fn = bloody_ui_poll(h, 0, ev, 8);
     ok = ok && fn == 2
         && ev[0].kind == 3u && ev[0].a == 299 * 16 && ev[0].b == 299 * 8
         && ev[1].kind == 10u;
     // Empty custom headless inbox returns 0 immediately rather than falling back to canned script.
-    ok = ok && blood_ui_poll(h, 0, ev, 8) == 0;
+    ok = ok && bloody_ui_poll(h, 0, ev, 8) == 0;
 
     // Cross-thread wake + drain on blocking poll.
     PosterArg parg = { .host = h, .ok = false };
     pthread_t th;
     if (pthread_create(&th, NULL, poster_thread, &parg) != 0) {
-        blood_ui_close(h);
+        bloody_ui_close(h);
         return false;
     }
     uint32_t seen = 0;
     HostEvent got[8];
     for (int tries = 0; tries < 16 && seen < 4; tries++) {
-        uint64_t m = blood_ui_poll(h, 250, ev, 8);
+        uint64_t m = bloody_ui_poll(h, 250, ev, 8);
         for (uint64_t i = 0; i < m && seen < 8; i++) got[seen++] = ev[i];
     }
     pthread_join(th, NULL);
@@ -3972,32 +3972,32 @@ static bool verify_hooks_headless(const char *png, int frames_arg) {
     // Post-pass hook: NULL is a no-op; non-NULL runs right before commit on headless offscreen_tex.
     PostPassProbe pp = { .calls = 0, .args_ok = true };
     QuadInst bg = quad(0, 0, W_PT, H_PT, 0.02f, 0.02f, 0.03f);
-    blood_mac_set_post_pass(h, NULL, &pp);
+    bloody_mac_set_post_pass(h, NULL, &pp);
     smoke_present_basic(h, &bg, 1, NULL, 0, NULL, 0, NULL, 0, NULL, 0, 2u, 0);
     ok = ok && pp.calls == 0;
 
-    blood_mac_set_post_pass(h, smoke_post_pass, &pp);
+    bloody_mac_set_post_pass(h, smoke_post_pass, &pp);
     smoke_present_basic(h, &bg, 1, NULL, 0, NULL, 0, NULL, 0, NULL, 0, 2u, 0);
     ok = ok && pp.calls == 1 && pp.args_ok;
-    ok = ok && blood_ui_screenshot(0, (const uint8_t *)png, strlen(png)) == 0;
-    ok = ok && blood_ui_screenshot(h, NULL, 0) == 0;
-    ok = ok && blood_ui_screenshot(h, (const uint8_t *)png, strlen(png)) == 1;
-    blood_ui_close(h);
+    ok = ok && bloody_ui_screenshot(0, (const uint8_t *)png, strlen(png)) == 0;
+    ok = ok && bloody_ui_screenshot(h, NULL, 0) == 0;
+    ok = ok && bloody_ui_screenshot(h, (const uint8_t *)png, strlen(png)) == 1;
+    bloody_ui_close(h);
 
     // UI_WINDOW_HEADLESS_DAEMON starts directly on the custom inbox (never firing canned demo steps).
-    uint64_t hd = blood_ui_open(W_PT, H_PT, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_FLOATING_PANEL | UI_WINDOW_HEADLESS_DAEMON);
-    ok = ok && hd != 0 && blood_mac_nswindow(hd) == NULL && blood_ui_poll(hd, 0, ev, 8) == 0;
+    uint64_t hd = bloody_ui_open(W_PT, H_PT, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_FLOATING_PANEL | UI_WINDOW_HEADLESS_DAEMON);
+    ok = ok && hd != 0 && bloody_mac_nswindow(hd) == NULL && bloody_ui_poll(hd, 0, ev, 8) == 0;
     // Before any frame is presented, screenshot must fail rather than saving an unrendered texture.
-    ok = ok && blood_ui_screenshot(hd, (const uint8_t *)png, strlen(png)) == 0;
-    // Minimum content size + EV_RESIZE coalescing + blood_ui_poll_live synchronous callback + re-entrancy guard.
-    ok = ok && blood_ui_set_min_size(0, 200.0f, 120.0f) == 0;
-    ok = ok && blood_ui_set_min_size(hd, NAN, 120.0f) == 0;
-    ok = ok && blood_ui_set_min_size(hd, 200.0f, 120.0f) == 1;
-    ok = ok && blood_ui_post_event(hd, 2u, 0, 140 * 16, 80 * 16) == 1;
-    ok = ok && blood_ui_post_event(hd, 2u, 0, 160 * 16, 90 * 16) == 1;
-    ok = ok && blood_ui_post_event(hd, 7u, 0, 13, 36) == 1;
+    ok = ok && bloody_ui_screenshot(hd, (const uint8_t *)png, strlen(png)) == 0;
+    // Minimum content size + EV_RESIZE coalescing + bloody_ui_poll_live synchronous callback + re-entrancy guard.
+    ok = ok && bloody_ui_set_min_size(0, 200.0f, 120.0f) == 0;
+    ok = ok && bloody_ui_set_min_size(hd, NAN, 120.0f) == 0;
+    ok = ok && bloody_ui_set_min_size(hd, 200.0f, 120.0f) == 1;
+    ok = ok && bloody_ui_post_event(hd, 2u, 0, 140 * 16, 80 * 16) == 1;
+    ok = ok && bloody_ui_post_event(hd, 2u, 0, 160 * 16, 90 * 16) == 1;
+    ok = ok && bloody_ui_post_event(hd, 7u, 0, 13, 36) == 1;
     LiveResizeProbe lrp = { .host = hd, .guard_ok = true };
-    uint64_t ln = blood_ui_poll_live(hd, 0, ev, 8, smoke_on_live_resize, (uint64_t)(uintptr_t)&lrp);
+    uint64_t ln = bloody_ui_poll_live(hd, 0, ev, 8, smoke_on_live_resize, (uint64_t)(uintptr_t)&lrp);
     // Coalesced EV_RESIZE clamped to (200, 120) pt was handled synchronously; EV_KEY stayed in ev[0];
     // nested EV_RESIZE (260, 150) queued during callback drains on the next turn without re-entry.
     ok = ok && ln == 1 && ev[0].kind == 7u && ev[0].a == 13
@@ -4006,7 +4006,7 @@ static bool verify_hooks_headless(const char *png, int frames_arg) {
     char pill_png[512];
     snprintf(pill_png, sizeof(pill_png), "%s.pill.png", png);
     Png pill = { 0 };
-    bool pill_saved = blood_ui_screenshot(hd, (const uint8_t *)pill_png, strlen(pill_png)) == 1 && load_png(pill_png, &pill);
+    bool pill_saved = bloody_ui_screenshot(hd, (const uint8_t *)pill_png, strlen(pill_png)) == 1 && load_png(pill_png, &pill);
     unlink(pill_png);
     bool pill_ok = pill_saved && pill.w == 400 && pill.h == 240;
     if (pill_ok) {
@@ -4018,30 +4018,30 @@ static bool verify_hooks_headless(const char *png, int frames_arg) {
     }
     free(pill.px);
     ok = ok && pill_ok;
-    uint64_t ln2 = blood_ui_poll_live(hd, 0, ev, 8, smoke_on_live_resize, (uint64_t)(uintptr_t)&lrp);
+    uint64_t ln2 = bloody_ui_poll_live(hd, 0, ev, 8, smoke_on_live_resize, (uint64_t)(uintptr_t)&lrp);
     ok = ok && ln2 == 0 && lrp.calls == 2u && lrp.max_depth == 1u && lrp.guard_ok
         && lrp.last_a == 260 * 16 && lrp.last_b == 150 * 16;
-    if (hd) blood_ui_close(hd);
+    if (hd) bloody_ui_close(hd);
 
     // Re-entrant close inside post_pass_fn (held BORROW_SHELL) must defer instead of self-deadlocking.
-    uint64_t hpp = blood_ui_open(64u, 64u, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON);
+    uint64_t hpp = bloody_ui_open(64u, 64u, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON);
     ok = ok && hpp != 0uLL;
     if (hpp != 0uLL) {
-        blood_mac_set_post_pass(hpp, smoke_close_in_post_pass, &hpp);
+        bloody_mac_set_post_pass(hpp, smoke_close_in_post_pass, &hpp);
         QuadInst q1 = quad(0, 0, 64, 64, 0.1f, 0.1f, 0.1f);
         smoke_present_basic(hpp, &q1, 1, NULL, 0, NULL, 0, NULL, 0, NULL, 0, 2u | UI_PRESENT_OFFSCREEN, 0);
-        ok = ok && hpp != 0uLL && blood_ui_post_event(hpp, 1u, 0, 0, 0) == 0uLL;
+        ok = ok && hpp != 0uLL && bloody_ui_post_event(hpp, 1u, 0, 0, 0) == 0uLL;
     }
 
-    // Re-entrant close inside blood_ui_poll_live callback must not UAF when callback returns 0.
-    uint64_t hlv = blood_ui_open(64u, 64u, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON);
+    // Re-entrant close inside bloody_ui_poll_live callback must not UAF when callback returns 0.
+    uint64_t hlv = bloody_ui_open(64u, 64u, (const uint8_t *)htitle, sizeof(htitle) - 1, UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON);
     ok = ok && hlv != 0uLL;
     if (hlv != 0uLL) {
         uint32_t close_calls = 0u;
-        ok = ok && blood_ui_post_event(hlv, 2u, 0, 120 * 16, 80 * 16) == 1uLL;
-        ok = ok && blood_ui_post_event(hlv, 7u, 0, 13, 36) == 1uLL;
-        (void)blood_ui_poll_live(hlv, 0, ev, 8, smoke_close_in_live_cb, (uint64_t)(uintptr_t)&close_calls);
-        ok = ok && close_calls == 1u && blood_ui_post_event(hlv, 1u, 0, 0, 0) == 0uLL;
+        ok = ok && bloody_ui_post_event(hlv, 2u, 0, 120 * 16, 80 * 16) == 1uLL;
+        ok = ok && bloody_ui_post_event(hlv, 7u, 0, 13, 36) == 1uLL;
+        (void)bloody_ui_poll_live(hlv, 0, ev, 8, smoke_close_in_live_cb, (uint64_t)(uintptr_t)&close_calls);
+        ok = ok && close_calls == 1u && bloody_ui_post_event(hlv, 1u, 0, 0, 0) == 0uLL;
     }
 
     ok = ok && verify_a11y_headless();
@@ -4050,23 +4050,23 @@ static bool verify_hooks_headless(const char *png, int frames_arg) {
     ok = ok && verify_pointer_cursor_and_a11y_rects();
 
     // Custom material slot registration, rendering, and clearing + document vs panel ui_scale clamp.
-    uint64_t hmat = blood_ui_open(64u, 64u, (const uint8_t *)htitle, sizeof(htitle) - 1,
+    uint64_t hmat = bloody_ui_open(64u, 64u, (const uint8_t *)htitle, sizeof(htitle) - 1,
         UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X);
-    uint64_t hpan = blood_ui_open(64u, 64u, (const uint8_t *)htitle, sizeof(htitle) - 1,
+    uint64_t hpan = bloody_ui_open(64u, 64u, (const uint8_t *)htitle, sizeof(htitle) - 1,
         UI_WINDOW_FLOATING_PANEL | UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X);
     if (hmat != 0uLL && hpan != 0uLL) {
-        ok = ok && blood_ui_set_ui_scale(hmat, 2500uLL) == 1uLL && fabsf(blood_ui_ui_scale(hmat) - 2.0f) < 0.001f;
-        ok = ok && blood_ui_set_ui_scale(hmat, 1000uLL) == 1uLL && fabsf(blood_ui_ui_scale(hmat) - 1.0f) < 0.001f;
-        ok = ok && blood_ui_set_ui_scale(hpan, 2500uLL) == 1uLL && fabsf(blood_ui_ui_scale(hpan) - 1.6f) < 0.001f;
+        ok = ok && bloody_ui_set_ui_scale(hmat, 2500uLL) == 1uLL && fabsf(bloody_ui_ui_scale(hmat) - 2.0f) < 0.001f;
+        ok = ok && bloody_ui_set_ui_scale(hmat, 1000uLL) == 1uLL && fabsf(bloody_ui_ui_scale(hmat) - 1.0f) < 0.001f;
+        ok = ok && bloody_ui_set_ui_scale(hpan, 2500uLL) == 1uLL && fabsf(bloody_ui_ui_scale(hpan) - 1.6f) < 0.001f;
         const char mat_src[] =
             "fragment QuadFOut smoke_cyan_mat(QuadVOut in [[stage_in]], device const QuadInst *quads [[buffer(0)]]) {\n"
             "    (void)in; (void)quads;\n"
             "    return quad_over(float4(0.0f, 1.0f, 1.0f, 1.0f));\n"
             "}\n";
         const char mat_fn[] = "smoke_cyan_mat";
-        ok = ok && blood_mac_register_material(hmat, 0u, mat_src, sizeof(mat_src) - 1, mat_fn, sizeof(mat_fn) - 1) == 0u;
-        ok = ok && blood_mac_register_material(hmat, UI_MAX_MATERIALS + 1u, mat_src, sizeof(mat_src) - 1, mat_fn, sizeof(mat_fn) - 1) == 0u;
-        ok = ok && blood_mac_register_material(hmat, 1u, mat_src, sizeof(mat_src) - 1, mat_fn, sizeof(mat_fn) - 1) == 1u;
+        ok = ok && bloody_mac_register_material(hmat, 0u, mat_src, sizeof(mat_src) - 1, mat_fn, sizeof(mat_fn) - 1) == 0u;
+        ok = ok && bloody_mac_register_material(hmat, UI_MAX_MATERIALS + 1u, mat_src, sizeof(mat_src) - 1, mat_fn, sizeof(mat_fn) - 1) == 0u;
+        ok = ok && bloody_mac_register_material(hmat, 1u, mat_src, sizeof(mat_src) - 1, mat_fn, sizeof(mat_fn) - 1) == 1u;
         QuadInst mqs[2];
         mqs[0] = quad(0, 0, 64, 64, 0.0f, 0.0f, 0.0f);
         mqs[1] = quad(16, 16, 32, 32, 1.0f, 0.0f, 0.0f);
@@ -4074,16 +4074,16 @@ static bool verify_hooks_headless(const char *png, int frames_arg) {
         smoke_present_basic(hmat, mqs, 2, NULL, 0, NULL, 0, NULL, 0, NULL, 0, 2u | UI_PRESENT_OFFSCREEN, 0);
         uint8_t mpx[64 * 64 * 4];
         memset(mpx, 0, sizeof(mpx));
-        uint64_t mread = blood_ui_read_pixels(hmat, mpx, sizeof(mpx));
+        uint64_t mread = bloody_ui_read_pixels(hmat, mpx, sizeof(mpx));
         size_t center_off = (32u * 64u + 32u) * 4u;
         // BGRA8: cyan is B>200, G>200, R<40.
         ok = ok && mread == sizeof(mpx) && mpx[center_off + 0] > 200 && mpx[center_off + 1] > 200 && mpx[center_off + 2] < 40;
-        ok = ok && blood_mac_register_material(hmat, 1u, NULL, 0uLL, NULL, 0uLL) == 1u;
+        ok = ok && bloody_mac_register_material(hmat, 1u, NULL, 0uLL, NULL, 0uLL) == 1u;
     } else {
         ok = false;
     }
-    if (hpan != 0uLL) blood_ui_close(hpan);
-    if (hmat != 0uLL) blood_ui_close(hmat);
+    if (hpan != 0uLL) bloody_ui_close(hpan);
+    if (hmat != 0uLL) bloody_ui_close(hmat);
 
     Png hp = { 0 };
     bool hloaded = load_png(png, &hp);
@@ -4105,10 +4105,10 @@ static bool verify_hooks_headless(const char *png, int frames_arg) {
 static bool shifted_text(uint64_t h, const char *png, float y, float dx, float dy, float loose, Png *out) {
     static const char text[] = "Shift 0.25 px";
     TextRun t = run(60, y, 320, 40, 0, sizeof(text) - 1, 24, 0);
-    t.shift = (blood_f32x2){ dx, dy };
+    t.shift = (bloody_f32x2){ dx, dy };
     t.loose = loose;
     smoke_present_basic(h, NULL, 0, &t, 1, (const uint8_t *)text, sizeof(text) - 1, NULL, 0, NULL, 0, 2u, 0);
-    return blood_ui_screenshot(h, (const uint8_t *)png, strlen(png)) == 1 && load_png(png, out);
+    return bloody_ui_screenshot(h, (const uint8_t *)png, strlen(png)) == 1 && load_png(png, out);
 }
 
 static double undo_white_text_cov(double b) {
@@ -4141,7 +4141,7 @@ static double ink_centre(const Png *p, double *cx, double *cy) {
 // where its rect says rather than on the pixel its rest rounds to.
 static bool verify_text_shift(const char *png) {
     static const char title[] = "Shift";
-    uint64_t h = blood_ui_open(W_PT, H_PT, (const uint8_t *)title, sizeof(title) - 1, UI_WINDOW_FLOATING_PANEL | UI_WINDOW_START_HIDDEN);
+    uint64_t h = bloody_ui_open(W_PT, H_PT, (const uint8_t *)title, sizeof(title) - 1, UI_WINDOW_FLOATING_PANEL | UI_WINDOW_START_HIDDEN);
     if (!h) return false;
     Png rest = { 0 }, at = { 0 };
     double rx = 0, ry = 0, x = 0, y = 0;
@@ -4178,7 +4178,7 @@ static bool verify_text_shift(const char *png) {
     ok = ok && ink_centre(&at, &x, &y) > 500 && fabs(x - lx - 0.125) < 0.05 && fabs(y - ly - 0.25) < 0.03;
     free(at.px);
     free(rest.px);
-    blood_ui_close(h);
+    bloody_ui_close(h);
     return ok;
 }
 
@@ -4249,7 +4249,7 @@ static bool verify_overlay_layer_lifecycle(int *out_allocated) {
 
     // 2. sync_overlay_metal_view tears down UiOverlayMetalView on dismiss and allocates a fresh view on reopen.
     const char *title = "ov-sync";
-    uint64_t h = blood_ui_open(120, 80, (const uint8_t *)title, strlen(title), UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X);
+    uint64_t h = bloody_ui_open(120, 80, (const uint8_t *)title, strlen(title), UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X);
     if (!h) return false;
     NSView *root = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 120, 80)];
     NSView *mv = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 120, 80)];
@@ -4275,7 +4275,7 @@ static bool verify_overlay_layer_lifecycle(int *out_allocated) {
         && root.subviews.lastObject == second && second.shellHandle == h;
     bool dismissed = ui_shell_test_sync_overlay(h, (__bridge void *)root, (__bridge void *)mv, false, &p);
     ok = ok && dismissed && p == NULL;
-    blood_ui_close(h);
+    bloody_ui_close(h);
     return ok;
 }
 #endif
@@ -4333,15 +4333,15 @@ int main(int argc, char **argv) {
     bool shift_ok = verify_text_shift(png);
     setenv("BLOOD_UI_HEADLESS_SCRIPT", "1", 1);
     static const char title[] = "UI Smoke";
-    uint64_t host = blood_ui_open(W_PT, H_PT, (const uint8_t *)title, sizeof(title) - 1, UI_WINDOW_STANDARD);
+    uint64_t host = bloody_ui_open(W_PT, H_PT, (const uint8_t *)title, sizeof(title) - 1, UI_WINDOW_STANDARD);
     if (!host) { fprintf(stderr, "smoke_mac: no host\n"); return 2; }
 
     static const char family[] = "Avenir Next";
     static const char file[] = "/System/Library/Fonts/Supplemental/Chalkduster.ttf";
     static const char missing[] = "No Such Family Anywhere";
-    uint64_t fam_ok = blood_ui_font(host, 16, (const uint8_t *)family, sizeof(family) - 1, 2);
-    uint64_t file_ok = blood_ui_font(host, 17, (const uint8_t *)file, sizeof(file) - 1, 0);
-    uint64_t miss_ok = blood_ui_font(host, 18, (const uint8_t *)missing, sizeof(missing) - 1, 0);
+    uint64_t fam_ok = bloody_ui_font(host, 16, (const uint8_t *)family, sizeof(family) - 1, 2);
+    uint64_t file_ok = bloody_ui_font(host, 17, (const uint8_t *)file, sizeof(file) - 1, 0);
+    uint64_t miss_ok = bloody_ui_font(host, 18, (const uint8_t *)missing, sizeof(missing) - 1, 0);
 
     // A 64x64 checker of blue and green, opaque.
     static uint8_t rgba[64 * 64 * 4];
@@ -4350,49 +4350,49 @@ int main(int argc, char **argv) {
         bool on = ((x / 8) + (y / 8)) % 2 == 0;
         c[0] = on ? 30 : 20; c[1] = on ? 90 : 200; c[2] = on ? 230 : 60; c[3] = 255;
     }
-    uint64_t image = blood_ui_image(host, 0, rgba, sizeof(rgba), 64, 64);
-    uint64_t again = blood_ui_image(host, image, rgba, sizeof(rgba), 64, 64);
-    uint64_t spare = blood_ui_image(host, 0, rgba, sizeof(rgba), 64, 64);
-    uint64_t freed = blood_ui_image_release(host, spare);
-    uint64_t short_ok = blood_ui_image(host, 0, rgba, 16, 64, 64);
-    uint64_t full = blood_ui_toggle_fullscreen(host);
-    uint64_t shown = blood_ui_set_visible(host, 1);
-    uint64_t hk_add = blood_ui_register_hotkey(host, 7, 49, UI_MOD_CTRL | UI_MOD_OPT);
-    uint64_t hk_swap = blood_ui_register_hotkey(host, 7, 40, UI_MOD_CMD);
-    uint64_t hk_two = blood_ui_register_hotkey(host, 9, 49, UI_MOD_CMD);
-    uint64_t hk_drop = blood_ui_unregister_hotkey(host, 9);
-    uint64_t hk_gone = blood_ui_unregister_hotkey(host, 9);
+    uint64_t image = bloody_ui_image(host, 0, rgba, sizeof(rgba), 64, 64);
+    uint64_t again = bloody_ui_image(host, image, rgba, sizeof(rgba), 64, 64);
+    uint64_t spare = bloody_ui_image(host, 0, rgba, sizeof(rgba), 64, 64);
+    uint64_t freed = bloody_ui_image_release(host, spare);
+    uint64_t short_ok = bloody_ui_image(host, 0, rgba, 16, 64, 64);
+    uint64_t full = bloody_ui_toggle_fullscreen(host);
+    uint64_t shown = bloody_ui_set_visible(host, 1);
+    uint64_t hk_add = bloody_ui_register_hotkey(host, 7, 49, UI_MOD_CTRL | UI_MOD_OPT);
+    uint64_t hk_swap = bloody_ui_register_hotkey(host, 7, 40, UI_MOD_CMD);
+    uint64_t hk_two = bloody_ui_register_hotkey(host, 9, 49, UI_MOD_CMD);
+    uint64_t hk_drop = bloody_ui_unregister_hotkey(host, 9);
+    uint64_t hk_gone = bloody_ui_unregister_hotkey(host, 9);
     bool hk_ok = shown == 1 && hk_add == 1 && hk_swap == 1 && hk_two == 1 && hk_drop == 1 && hk_gone == 0;
     GlassKnobs knobs = { .glass_opacity = 1.0f, .frost_opacity = 0.4f, .tint_alpha = 0.2f, .corner_radius = 16.0f,
                          .tint_rgb = 0x203040u, .style = GlassStyle_Clear, .appearance = GlassAppearance_Dark };
-    bool glass_ok = blood_ui_set_glass(host, &knobs, 1) == 1 && blood_ui_set_glass(host, NULL, 1) == 0 && blood_ui_set_glass(host, &knobs, 0) == 0;
+    bool glass_ok = bloody_ui_set_glass(host, &knobs, 1) == 1 && bloody_ui_set_glass(host, NULL, 1) == 0 && bloody_ui_set_glass(host, &knobs, 0) == 0;
     bool ext_ok = bind_externals(host);
 
     // Chrome helpers: CoreText measurement (proportional, scaled, mono, custom family/file), haptics,
     // screen-share privacy, and Dock icon visibility.
-    static const char m_sample[] = "Blood UI";
+    static const char m_sample[] = "Bloody UI";
     static const char m_narrow[] = "iiiiiiii";
     static const char m_wide[]   = "WWWWWWWW";
     static const char m_menlo[]  = "Menlo";
-    float w16 = blood_ui_measure_text(host, (const uint8_t *)m_sample, sizeof(m_sample) - 1, 16.0f, 0, NULL, 0);
-    float w32 = blood_ui_measure_text(host, (const uint8_t *)m_sample, sizeof(m_sample) - 1, 32.0f, 0, NULL, 0);
-    float wi_prop = blood_ui_measure_text(host, (const uint8_t *)m_narrow, sizeof(m_narrow) - 1, 16.0f, 0, NULL, 0);
-    float ww_prop = blood_ui_measure_text(host, (const uint8_t *)m_wide, sizeof(m_wide) - 1, 16.0f, 0, NULL, 0);
-    float wi_mono = blood_ui_measure_text(host, (const uint8_t *)m_narrow, sizeof(m_narrow) - 1, 16.0f, 4, NULL, 0);
-    float ww_mono = blood_ui_measure_text(host, (const uint8_t *)m_wide, sizeof(m_wide) - 1, 16.0f, 4, NULL, 0);
-    float w_fam   = blood_ui_measure_text(host, (const uint8_t *)m_sample, sizeof(m_sample) - 1, 16.0f, 1, (const uint8_t *)m_menlo, sizeof(m_menlo) - 1);
-    float w_file  = blood_ui_measure_text(host, (const uint8_t *)m_sample, sizeof(m_sample) - 1, 16.0f, 0, (const uint8_t *)file, sizeof(file) - 1);
-    float w_zero  = blood_ui_measure_text(host, (const uint8_t *)m_sample, 0, 16.0f, 0, NULL, 0)
-                  + blood_ui_measure_text(0, (const uint8_t *)m_sample, sizeof(m_sample) - 1, 16.0f, 0, NULL, 0);
+    float w16 = bloody_ui_measure_text(host, (const uint8_t *)m_sample, sizeof(m_sample) - 1, 16.0f, 0, NULL, 0);
+    float w32 = bloody_ui_measure_text(host, (const uint8_t *)m_sample, sizeof(m_sample) - 1, 32.0f, 0, NULL, 0);
+    float wi_prop = bloody_ui_measure_text(host, (const uint8_t *)m_narrow, sizeof(m_narrow) - 1, 16.0f, 0, NULL, 0);
+    float ww_prop = bloody_ui_measure_text(host, (const uint8_t *)m_wide, sizeof(m_wide) - 1, 16.0f, 0, NULL, 0);
+    float wi_mono = bloody_ui_measure_text(host, (const uint8_t *)m_narrow, sizeof(m_narrow) - 1, 16.0f, 4, NULL, 0);
+    float ww_mono = bloody_ui_measure_text(host, (const uint8_t *)m_wide, sizeof(m_wide) - 1, 16.0f, 4, NULL, 0);
+    float w_fam   = bloody_ui_measure_text(host, (const uint8_t *)m_sample, sizeof(m_sample) - 1, 16.0f, 1, (const uint8_t *)m_menlo, sizeof(m_menlo) - 1);
+    float w_file  = bloody_ui_measure_text(host, (const uint8_t *)m_sample, sizeof(m_sample) - 1, 16.0f, 0, (const uint8_t *)file, sizeof(file) - 1);
+    float w_zero  = bloody_ui_measure_text(host, (const uint8_t *)m_sample, 0, 16.0f, 0, NULL, 0)
+                  + bloody_ui_measure_text(0, (const uint8_t *)m_sample, sizeof(m_sample) - 1, 16.0f, 0, NULL, 0);
     bool measure_ok = w16 > 25.0f && w32 > w16 * 1.7f && ww_prop > wi_prop * 1.8f
         && fabsf(ww_mono - wi_mono) < 0.25f && w_fam > 25.0f && w_file > 25.0f && w_zero == 0.0f;
     float fm13[4] = {0}, fm26[4] = {0}, fm256[4] = {0}, fm_bad[4] = {0};
-    uint64_t fm13_n = blood_ui_font_metrics(host, 13.0f, 0, fm13, 4);
-    uint64_t fm26_n = blood_ui_font_metrics(host, 26.0f, 0, fm26, 4);
-    uint64_t fm256_n = blood_ui_font_metrics(host, 13.0f, 256, fm256, 4);
-    uint64_t fm_bad_n = blood_ui_font_metrics(host, NAN, 0, fm_bad, 4)
-                      + blood_ui_font_metrics(host, 0.0f, 0, fm_bad, 4)
-                      + blood_ui_font_metrics(host, 13.0f, 0, fm_bad, 3);
+    uint64_t fm13_n = bloody_ui_font_metrics(host, 13.0f, 0, fm13, 4);
+    uint64_t fm26_n = bloody_ui_font_metrics(host, 26.0f, 0, fm26, 4);
+    uint64_t fm256_n = bloody_ui_font_metrics(host, 13.0f, 256, fm256, 4);
+    uint64_t fm_bad_n = bloody_ui_font_metrics(host, NAN, 0, fm_bad, 4)
+                      + bloody_ui_font_metrics(host, 0.0f, 0, fm_bad, 4)
+                      + bloody_ui_font_metrics(host, 13.0f, 0, fm_bad, 3);
     bool metrics_ok = fm13_n == 4 && fm26_n == 4 && fm_bad_n == 0 &&
         fm256_n == 4 && fm256[0] == fm13[0] &&
         fm13[0] > 0 && fm13[1] > 0 && fm13[3] < fm13[0] &&
@@ -4409,26 +4409,26 @@ int main(int argc, char **argv) {
     bool exact_size_ok = true, colon_ok = true, text_cache_ok = true, label_cache_ok = true;
 #endif
     bool chrome_ok = measure_ok
-        && blood_ui_haptic(host, UI_HAPTIC_ALIGNMENT) == 1
-        && blood_ui_haptic(host, UI_HAPTIC_LEVEL_CHANGE) == 1
-        && blood_ui_haptic(host, UI_HAPTIC_GENERIC) == 1
-        && blood_ui_haptic(host, 99) == 0 && blood_ui_haptic(0, 0) == 0
-        && blood_ui_set_screen_share_private(host, 1) == 1
-        && blood_ui_set_screen_share_private(host, 0) == 1
-        && blood_ui_set_screen_share_private(host, 2) == 0
-        && blood_ui_set_dock_icon_visible(host, 0) == 1
-        && blood_ui_set_dock_icon_visible(host, 1) == 1
-        && blood_ui_set_dock_icon_visible(host, 2) == 0;
+        && bloody_ui_haptic(host, UI_HAPTIC_ALIGNMENT) == 1
+        && bloody_ui_haptic(host, UI_HAPTIC_LEVEL_CHANGE) == 1
+        && bloody_ui_haptic(host, UI_HAPTIC_GENERIC) == 1
+        && bloody_ui_haptic(host, 99) == 0 && bloody_ui_haptic(0, 0) == 0
+        && bloody_ui_set_screen_share_private(host, 1) == 1
+        && bloody_ui_set_screen_share_private(host, 0) == 1
+        && bloody_ui_set_screen_share_private(host, 2) == 0
+        && bloody_ui_set_dock_icon_visible(host, 0) == 1
+        && bloody_ui_set_dock_icon_visible(host, 1) == 1
+        && bloody_ui_set_dock_icon_visible(host, 2) == 0;
 
-    // Text table: [0..17) "Blood UI on macOS", [17..22) "chalk", [22..31) "let x = 1",
+    // Text table: [0..17) "Bloody UI on macOS", [17..22) "chalk", [22..31) "let x = 1",
     // [31..40) "star.fill", [40..46) "folder", [46..50) U+1F525 fire emoji, [50..53) "txt".
-    static const char text[] = "Blood UI on macOS" "chalk" "let x = 1" "star.fill" "folder" "\xF0\x9F\x94\xA5" "txt";
+    static const char text[] = "Bloody UI on macOS" "chalk" "let x = 1" "star.fill" "folder" "\xF0\x9F\x94\xA5" "txt";
     uint64_t evicted_prewarm = 0, evicted_miss = 99;
     uint32_t keys = 0, frames = 0, ticks = 0, hotkeys = 0;
     bool quit = false;
     HostEvent ev[8];
     while (!quit && frames < 100000) {
-        uint64_t n = blood_ui_poll(host, 0, ev, 8);
+        uint64_t n = bloody_ui_poll(host, 0, ev, 8);
         uint64_t t_ns = 0;
         for (uint64_t i = 0; i < n; i++) {
             if (ev[i].kind == 7 || ev[i].kind == 8) keys++;
@@ -4447,17 +4447,17 @@ int main(int argc, char **argv) {
         quads[qn++] = glass(24, 100, 320, 60);
         for (float sx = 300; sx < 476 && qn < 31; sx += 8) {
             QuadInst st = quad(sx, 20, 4, 40, 1, 1, 1);
-            st.radii = (blood_f16x4){ 0, 0, 0, 0 };
+            st.radii = (bloody_f16x4){ 0, 0, 0, 0 };
             quads[qn++] = st;
         }
         QuadInst frost = quad(384, 16, 84, 48, 0, 0, 0);
-        frost.fill = (blood_f16x4){ 0, 0, 0, 0 };
+        frost.fill = (bloody_f16x4){ 0, 0, 0, 0 };
         frost.flags = 1u | 4u | 16u;
-        frost.border = (blood_f16x4){ 0, 0, 0, 1 };
+        frost.border = (bloody_f16x4){ 0, 0, 0, 1 };
         quads[qn++] = frost;
         QuadInst glow = quad(390, 96, 56, 56, 0.9f, 0.55f, 0.1f);
         glow.kind = 4u;
-        glow.shadow = (blood_f16x4){ (_Float16)0.4f, 0, 0, 0 };
+        glow.shadow = (bloody_f16x4){ (_Float16)0.4f, 0, 0, 0 };
         if (qn < 32) quads[qn++] = glow;
         TriInst tris[1] = {{
             .a = { 356.0f, 100.0f }, .b = { 384.0f, 100.0f }, .c = { 370.0f, 144.0f },
@@ -4470,24 +4470,24 @@ int main(int argc, char **argv) {
         StrokeInst strokes[2] = { wire(phase * 1.25f - 0.25f, phase * 1.25f), arc(phase * 6.2831855f) };
         ImageInst img;
         memset(&img, 0, sizeof(img));
-        img.rect = (blood_f32x4){ 24, 170, 128, 100 };
-        img.uv = (blood_f32x4){ 0, 0, 1, 1 };
-        img.tint = (blood_f16x4){ 1, 1, 1, 1 };
+        img.rect = (bloody_f32x4){ 24, 170, 128, 100 };
+        img.uv = (bloody_f32x4){ 0, 0, 1, 1 };
+        img.tint = (bloody_f16x4){ 1, 1, 1, 1 };
         img.image = (uint32_t)image;
         ImageInst imgs[6] = { img, ext_tile(1, 164), ext_tile(2, 200), ext_tile(3, 236), ext_tile(4, 272), ext_tile(5, 308) };
         IconRun icons[4];
         memset(icons, 0, sizeof(icons));
-        icons[0].rect = (blood_f32x4){ 180, 64, 28, 28 };
+        icons[0].rect = (bloody_f32x4){ 180, 64, 28, 28 };
         icons[0].byte_off = 31; icons[0].byte_len = 9;
         icons[0].size_milli = (uint16_t)(20u * 16u);
         icons[0].kind = UI_ICON_SYMBOL; icons[0].weight = 2;
         icons[0].rgba[0] = 40; icons[0].rgba[1] = 220; icons[0].rgba[2] = 255; icons[0].rgba[3] = 255;
 
-        icons[1].rect = (blood_f32x4){ 220, 64, 28, 28 };
+        icons[1].rect = (bloody_f32x4){ 220, 64, 28, 28 };
         icons[1].byte_off = 40; icons[1].byte_len = 6;
         icons[1].kind = UI_ICON_FILE; icons[1].rgba[3] = 255;
 
-        icons[2].rect = (blood_f32x4){ 260, 64, 28, 28 };
+        icons[2].rect = (bloody_f32x4){ 260, 64, 28, 28 };
         icons[2].byte_off = 46; icons[2].byte_len = 4;
         icons[2].kind = UI_ICON_EMOJI; icons[2].rgba[3] = 255;
 
@@ -4497,15 +4497,15 @@ int main(int argc, char **argv) {
         if (frames == 0) {
             smoke_present_basic(host, quads, qn, runs, 3, (const uint8_t *)text, sizeof(text) - 1, strokes, 2, imgs, 6, 2u, 0);
         } else {
-            blood_ui_present_frame(host, quads, qn, tris, 1, icons, 4, runs, 3, (const uint8_t *)text, sizeof(text) - 1, strokes, 2, imgs, 6, NULL, 0, 2u, 0);
+            bloody_ui_present_frame(host, quads, qn, tris, 1, icons, 4, runs, 3, (const uint8_t *)text, sizeof(text) - 1, strokes, 2, imgs, 6, NULL, 0, 2u, 0);
         }
         if (frames == 10) {
-            evicted_prewarm = blood_ui_evict_icon(host, (const uint8_t *)"txt", 3);
-            evicted_miss = blood_ui_evict_icon(host, (const uint8_t *)"no_such_icon_key", 16);
+            evicted_prewarm = bloody_ui_evict_icon(host, (const uint8_t *)"txt", 3);
+            evicted_miss = bloody_ui_evict_icon(host, (const uint8_t *)"no_such_icon_key", 16);
         }
         frames++;
     }
-    blood_ui_close(host);
+    bloody_ui_close(host);
 
     Png p = { 0 };
     bool loaded = load_png(png, &p);

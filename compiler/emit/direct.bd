@@ -1,25 +1,25 @@
 /// Single-path sharded LLVM emission over a `ShardPlan`:
 /// public emission contracts, `ReceiptBank` glue index/def caching, `emit_closed_shards`
 /// orchestration, and missed-shard object compilation + receipt sealing.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// One missed function unit payload supplied only for missed `FnShard` buckets.
 @derive(bind.Pack)
 pub struct DirectFnUnit {
     fname: str
-    id: blood.link.UnitId
-    content: blood.Hash
-    unit: blood.Unit
-    unit_refs: Vec<Option<blood.Hash>>
-    refs: Vec<Option<blood.link.DefRef>>
+    id: bloody.link.UnitId
+    content: bloody.Hash
+    unit: bloody.Unit
+    unit_refs: Vec<Option<bloody.Hash>>
+    refs: Vec<Option<bloody.link.DefRef>>
     counted: bool
     source: Option<compiler.UnitSource> = Option<compiler.UnitSource>.None
     /// A release move specialization retains the base function's expression and binder indices.
-    source_base: Option<blood.link.UnitId> = .None
+    source_base: Option<bloody.link.UnitId> = .None
     uses_arena_cone: bool = true
     uses_frame_cone: bool = true
     elide_heap_deadline: bool = false
-    content_digest: blood.Hash = blood.zero_hash()
+    content_digest: bloody.Hash = bloody.zero_hash()
 }
 
 /// What the shard emitter works over: the roots and reachable graph a close walked
@@ -27,31 +27,31 @@ pub struct DirectFnUnit {
 /// `emit_build_fn_shards` cut it into. A link keeps one for its next patch.
 @derive(bind.Pack)
 pub struct ShardPlan {
-    roots: blood.query.RootSpec
+    roots: bloody.query.RootSpec
     target: str
-    nodes: Vec<blood.query.ClosedNodeEntry>
+    nodes: Vec<bloody.query.ClosedNodeEntry>
     shards: Vec<ShardSpec>
 }
 
 /// `closed`'s plan before its shards are cut: what a fresh link keeps.
-pub fn ShardPlan.of(closed: blood.query.ClosedBundle) -> ShardPlan {
+pub fn ShardPlan.of(closed: bloody.query.ClosedBundle) -> ShardPlan {
     ShardPlan { roots: closed.roots(), target: closed.target.clone(), nodes: closed.graph_nodes.clone(), shards: [] }
 }
 
 /// Inputs accompanying a `ShardPlan` for `emit_closed_shards` (zero `World`).
 pub struct DirectEmitInput {
-    purpose: blood.drive_core.EmitPurpose
+    purpose: bloody.drive_core.EmitPurpose
     cc_path: str
     cc: CcIdentity
     objs_dir: str
     table: EmitFrozenTable
-    fn_units: Map<blood.query.CloseNode, DirectFnUnit>
+    fn_units: Map<bloody.query.CloseNode, DirectFnUnit>
     const_units: Map<u8, Vec<EmittedUnit>>
     rt_unit: EmittedUnit
     entry_unit: EmittedUnit
     workers: u64 = 8u64
     /// Host `.o` cache this emit may reuse, and publish into unless `host_cache_access` is
-    /// `ReadOnly`; callers thread it from `EmitConfig.host_cache` (the CLI's resolved `BLOOD_OBJ_CACHE`).
+    /// `ReadOnly`; callers thread it from `EmitConfig.host_cache` (the CLI's resolved `BDC_OBJ_CACHE`).
     host_cache: Option<str> = Option<str>.None
     host_cache_access: HostCacheAccess = HostCacheAccess.ReadWrite
     /// Optional read-only prebuilt object directory (e.g. `<std-store>/objs`), probed by portable
@@ -76,10 +76,10 @@ pub struct DirectEmitInput {
     leaf_cands: Option<Vec<LeafCandSummary>> = Option.None
     /// Each unit's direct `(callee, call sites, loop call sites)` from the cached scan, so release leaf
     /// selection counts tier-2 call sites without decoding bodies; `None` decodes them as before.
-    call_sites: Option<Map<blood.link.UnitId, Vec<(blood.link.UnitId, u64, u64)>>> = Option.None
+    call_sites: Option<Map<bloody.link.UnitId, Vec<(bloody.link.UnitId, u64, u64)>>> = Option.None
     /// Each scanned unit's `MakeFn`/`MakeStackFn` targets (non-empty lists only), so shard-private
     /// linkage reads which units are address-taken without decoding a body; `None` decodes them.
-    make_fn_targets: Option<Map<blood.link.UnitId, Vec<blood.link.UnitId>>> = Option.None
+    make_fn_targets: Option<Map<bloody.link.UnitId, Vec<bloody.link.UnitId>>> = Option.None
     /// The release leaf plan a patch replays from its link's `LeafRecipe` (`patch_leaf_plan`).
     /// None selects it from `fn_units`, which must then hold every unit.
     leaf_plan: Option<ReleaseLeafPlan> = Option.None
@@ -87,18 +87,18 @@ pub struct DirectEmitInput {
     /// builds so LTO leaf suppression keeps cross-shard leaves only for buckets holding an export
     /// (preserving `export_is_pure_leaf` and `export_is_trap_free_leaf_opt` for C wrappers).
     /// Empty outside Release LTO or when none exist.
-    export_units: Vec<blood.link.UnitId> = []
+    export_units: Vec<bloody.link.UnitId> = []
     /// Read-only archived `std` units removed from `plan.shards` and `fn_units` by
     /// `apply_std_archive_filter`. Kept out of emitted shards so canonical definitions link from
-    /// `libblood_std.a`, while release leaf planning treats them as a distinct foreign bucket
+    /// `libbloody_std.a`, while release leaf planning treats them as a distinct foreign bucket
     /// (`available_externally` mirrors and closed-world `GlobalBufFacts`). Cleared once
     /// `leaf_plan` is built or in `emit_release_direct_input`.
     foreign_leaf_units: Vec<DirectFnUnit> = []
-    /// A cold-oracle run (`BLOOD_QUERY_V2_COLD=1`, `BLOOD_VERIFY`): never read and
+    /// A cold-oracle run (`BDC_QUERY_V2_COLD=1`, `BDC_VERIFY`): never read and
     /// never write ordinary object receipts, so the oracle cannot be answered by them.
     cold_oracle: bool = false
     /// Retain each compiled unit's `.ll` IR text in `DirectEmitResult.plan` after compilation.
-    /// Ephemeral banks (`bdc emit-ir`) and `BLOOD_KEEP_STAGE=1` also preserve IR; production
+    /// Ephemeral banks (`bdc emit-ir`) and `BDC_KEEP_STAGE=1` also preserve IR; production
     /// builds clear `.ll` strings immediately so linking does not hold megabytes of IR live.
     keep_ir: bool = false
 }
@@ -115,7 +115,7 @@ priv const EMIT_GLUE_SORT_PAR_MIN: u64 = 64u64
 
 /// One constant in a `ConstShard` bucket: its file name, its emit input, that input's key,
 /// and the link unit it was built for when known (so release shards can mirror it).
-pub struct ConstShardRow { name: str, input: compiler.ConstUnitInput, key: compiler.DefHash, id: Option<blood.link.UnitId> = Option.None }
+pub struct ConstShardRow { name: str, input: compiler.ConstUnitInput, key: compiler.DefHash, id: Option<bloody.link.UnitId> = Option.None }
 
 /// `RtShard` and `ConstShard` inputs `emit_closed_shards` renders to IR only when a receipt misses.
 pub struct PendingShards {
@@ -137,7 +137,7 @@ pub struct DirectEmitResult {
     cc_ns: u64
     leaves: Option<LeafRecipe> = Option.None
     /// Where this emit's wall time went outside the native compile, and why its shards missed.
-    breakdown: blood.drive_core.EmitProfile = blood.drive_core.EmitProfile {}
+    breakdown: bloody.drive_core.EmitProfile = bloody.drive_core.EmitProfile {}
     /// Verified precompiled `std` static archive to append last to `LinkPlan.objects`, when at
     /// least one archived `std` unit was skipped from this emit.
     std_archive: Option<str> = Option.None
@@ -151,16 +151,16 @@ priv const EMIT_SHARD_LOCATE_CV: [u32; 8] = std.hash.derive_key_cv_short("b2.sha
 /// Stream-fold `locate` and (for `LocateMode.Profile`) member/leaf `UnitSource` payloads into
 /// `spec_digest` without cloning `spec.members` or `UnitSource` entries.
 priv fn emit_shard_digest_with_locate_sources(
-    spec_digest: blood.Hash,
+    spec_digest: bloody.Hash,
     spec: ShardSpec,
     locate: compiler.LocateMode,
-    fn_units: Map<blood.query.CloseNode, DirectFnUnit>,
+    fn_units: Map<bloody.query.CloseNode, DirectFnUnit>,
     rl: Option<ReleaseLeafPlan>,
-    sources: Map<blood.link.UnitId, compiler.UnitSource>,
+    sources: Map<bloody.link.UnitId, compiler.UnitSource>,
     has_sources: bool,
     mut buf: Vec<u8>,
     mut hasher: std.hash.Blake3,
-) -> blood.Hash {
+) -> bloody.Hash {
     buf.clear()
     hasher.reset()
     bind.Pack.pack(spec_digest, mut buf.items)
@@ -188,12 +188,12 @@ priv fn emit_shard_digest_with_locate_sources(
         }
     }
     if buf.len() > 0u64 { hasher.update(buf.view_of()) }
-    blood.hash_from_bytes(hasher.finish())
+    bloody.hash_from_bytes(hasher.finish())
 }
 
 /// Fold `locate` and member/leaf `UnitSource` payloads into a `FnShard`'s `spec_digest`.
-priv fn emit_shard_spec_with_locate(spec: ShardSpec, locate: compiler.LocateMode, fn_units: Map<blood.query.CloseNode, DirectFnUnit>, rl: Option<ReleaseLeafPlan>) -> ShardSpec {
-    let empty = Map.new<blood.link.UnitId, compiler.UnitSource>()
+priv fn emit_shard_spec_with_locate(spec: ShardSpec, locate: compiler.LocateMode, fn_units: Map<bloody.query.CloseNode, DirectFnUnit>, rl: Option<ReleaseLeafPlan>) -> ShardSpec {
+    let empty = Map.new<bloody.link.UnitId, compiler.UnitSource>()
     let buf: Vec<u8> = []
     let hasher = std.hash.Blake3.derive_key_from_cv(EMIT_SHARD_LOCATE_CV)
     emit_shard_spec_with_digest(spec, emit_shard_digest_with_locate_sources(spec.spec_digest, spec, locate, fn_units, rl, empty, false, mut buf, mut hasher))
@@ -201,12 +201,12 @@ priv fn emit_shard_spec_with_locate(spec: ShardSpec, locate: compiler.LocateMode
 
 /// Fold `sanitizer` into `spec_digest` so sanitized receipts never collide with unsanitized ones
 /// (or across sanitizers). Returns `spec_digest` unchanged for `Sanitizer.None`.
-priv fn emit_shard_digest_with_sanitizer(spec_digest: blood.Hash, sanitizer: compiler.Sanitizer) -> blood.Hash {
+priv fn emit_shard_digest_with_sanitizer(spec_digest: bloody.Hash, sanitizer: compiler.Sanitizer) -> bloody.Hash {
     if !sanitizer.is_enabled() { return spec_digest }
     let buf: Vec<u8> = []
     bind.Pack.pack(spec_digest, mut buf.items)
     bind.Pack.pack(sanitizer, mut buf.items)
-    blood.digest("b2.shard.sanitizer.v1", buf.view_of())
+    bloody.digest("b2.shard.sanitizer.v1", buf.view_of())
 }
 
 /// Fold `sanitizer` into a `FnShard`'s `spec_digest` so sanitized receipts never collide with
@@ -216,7 +216,7 @@ priv fn emit_shard_spec_with_sanitizer(spec: ShardSpec, sanitizer: compiler.Sani
 }
 
 /// Charges one object batch's compiles and its reuse by source to an emit breakdown.
-priv fn emit_charge_obj_counts(mut bd: blood.drive_core.EmitProfile, run: CompileObjectsResult) {
+priv fn emit_charge_obj_counts(mut bd: bloody.drive_core.EmitProfile, run: CompileObjectsResult) {
     bd.compiled += run.compiled
     bd.obj_local_hits += run.local_hits
     bd.obj_backing_hits += run.backing_hits
@@ -236,7 +236,7 @@ pub fn emit_direct_cold_shards(plan: ShardPlan, mut inp: DirectEmitInput, skip_e
 /// row, and the content key (`ParGlueRef.def`) each symbol was first pooled under, in the order the
 /// built shards are returned. A receipt build keys its glue buckets from it instead of pooling
 /// every shard's glue a second time.
-pub struct DirectColdGlue { pool: GluePool, refs: Map<str, blood.Hash> }
+pub struct DirectColdGlue { pool: GluePool, refs: Map<str, bloody.Hash> }
 
 /// `emit_direct_cold_shards` and the per-bucket glue each function shard hoisted, so a receipt
 /// can carry the glue bodies its cached function calls into, and the pool they were merged into.
@@ -245,7 +245,7 @@ pub fn emit_direct_cold_plan(plan: ShardPlan, mut inp: DirectEmitInput, skip_emp
         inp.table.emitter = compiler.unit_emitter_id_sanitizer(inp.table.emitter, inp.sanitizer)
     }
     let taken_leaves: Option<ReleaseLeafPlan> = std.mem.replace<Option<ReleaseLeafPlan>>(mut inp.leaf_plan, Option.None)
-    let leaves: Option<ReleaseLeafPlan> = if inp.purpose is blood.drive_core.EmitPurpose.Release {
+    let leaves: Option<ReleaseLeafPlan> = if inp.purpose is bloody.drive_core.EmitPurpose.Release {
         Option.Some { value: match taken_leaves {
             Option.Some { value: rlp } => rlp
             Option.None => emit_direct_plan_release_leaves(plan, mut inp)?
@@ -265,7 +265,7 @@ pub fn emit_direct_cold_plan(plan: ShardPlan, mut inp: DirectEmitInput, skip_emp
         emit_direct_run_fn_specs_take(mut inp.table, plan.shards, fn_idxs, mut inp.fn_units, mut leaves, inp.locate, inp.sanitizer, direct_emit_is_optimized(inp.cc), inp.workers)?
     }
     let pool = GluePool {}
-    let glue_keys = Map.new<str, blood.Hash>()
+    let glue_keys = Map.new<str, bloody.Hash>()
     let n_built = built.len()
     let fns = Map.with_capacity<ShardBucket, EmittedUnit>(n_built)
     let renders: u64 = 0
@@ -530,8 +530,8 @@ priv fn emit_receipt_shard_relocated(spec: ShardSpec, locate: compiler.LocateMod
 
 /// `spec_digest` folded with `bucket`'s release leaf digests and `Internal` private symbols, read
 /// in place from `rlp`.
-priv fn emit_fold_release_leaves_digest(spec_digest: blood.Hash, rlp: ReleaseLeafPlan, bucket: ShardBucket) -> blood.Hash {
-    let no_digests: Vec<(str, blood.Hash)> = []
+priv fn emit_fold_release_leaves_digest(spec_digest: bloody.Hash, rlp: ReleaseLeafPlan, bucket: ShardBucket) -> bloody.Hash {
+    let no_digests: Vec<(str, bloody.Hash)> = []
     let no_units: Vec<ShardPrivateUnit> = []
     if rlp.digests_by_bucket.get_view(bucket) is Option.Some(ds) {
         if rlp.private_by_bucket.get_view(bucket) is Option.Some(pv) { return emit_shard_digest_with_private_units(spec_digest, ds, pv) }
@@ -543,7 +543,7 @@ priv fn emit_fold_release_leaves_digest(spec_digest: blood.Hash, rlp: ReleaseLea
 
 /// `spec_digest` folded with `bucket`'s release leaf digests, private symbols and (under
 /// closed-world buffer facts) masks, each row read in place from `rlp`.
-priv fn emit_fold_release_fn_digest(spec_digest: blood.Hash, rlp: ReleaseLeafPlan, bucket: ShardBucket) -> blood.Hash {
+priv fn emit_fold_release_fn_digest(spec_digest: bloody.Hash, rlp: ReleaseLeafPlan, bucket: ShardBucket) -> bloody.Hash {
     let base = emit_fold_release_leaves_digest(spec_digest, rlp, bucket)
     let with_facts = if rlp.buf_facts_global { emit_fold_release_buf_facts(base, rlp, bucket) } else { base }
     if rlp.const_digests_by_bucket.get_view(bucket) is Option.Some(cs) && cs.len() > 0u64 {
@@ -559,8 +559,8 @@ priv fn emit_fold_release_fn_spec(spec: ShardSpec, rlp: ReleaseLeafPlan, bucket:
 
 /// `base` folded with `bucket`'s closed-world buffer masks, read in place from `rlp` (a bucket with
 /// no row folds an empty list).
-priv fn emit_fold_release_buf_facts(base: blood.Hash, rlp: ReleaseLeafPlan, bucket: ShardBucket) -> blood.Hash {
-    let none: Vec<(blood.link.UnitId, u64)> = []
+priv fn emit_fold_release_buf_facts(base: bloody.Hash, rlp: ReleaseLeafPlan, bucket: ShardBucket) -> bloody.Hash {
+    let none: Vec<(bloody.link.UnitId, u64)> = []
     if rlp.buf_clean_by_bucket.get_view(bucket) is Option.Some(clean) {
         if rlp.buf_ns_by_bucket.get_view(bucket) is Option.Some(ns) { return emit_shard_digest_with_buf_facts(base, clean, ns) }
         return emit_shard_digest_with_buf_facts(base, clean, none)
@@ -574,13 +574,13 @@ priv fn emit_receipt_spec_digest(
     spec: ShardSpec,
     locate: compiler.LocateMode,
     sanitizer: compiler.Sanitizer,
-    fn_units: Map<blood.query.CloseNode, DirectFnUnit>,
+    fn_units: Map<bloody.query.CloseNode, DirectFnUnit>,
     release_leaves: Option<ReleaseLeafPlan>,
-    sources: Map<blood.link.UnitId, compiler.UnitSource>,
+    sources: Map<bloody.link.UnitId, compiler.UnitSource>,
     has_sources: bool,
     mut buf: Vec<u8>,
     mut loc_hasher: std.hash.Blake3,
-) -> blood.Hash {
+) -> bloody.Hash {
     if spec.kind is ShardKind.GlueShard { .. } { return spec.spec_digest }
     let base_digest = if release_leaves is Option.Some { value: rlp } && spec.kind is ShardKind.FnShard { bucket } {
         emit_fold_release_fn_digest(spec.spec_digest, rlp, bucket)
@@ -600,9 +600,9 @@ priv fn emit_receipt_spec_digest(
 }
 
 /// Fold all receipt-relevant digests for one `ShardSpec`, cloning `spec.members` once.
-priv fn emit_receipt_spec_one(spec: ShardSpec, locate: compiler.LocateMode, sanitizer: compiler.Sanitizer, fn_units: Map<blood.query.CloseNode, DirectFnUnit>, release_leaves: Option<ReleaseLeafPlan>) -> ShardSpec {
+priv fn emit_receipt_spec_one(spec: ShardSpec, locate: compiler.LocateMode, sanitizer: compiler.Sanitizer, fn_units: Map<bloody.query.CloseNode, DirectFnUnit>, release_leaves: Option<ReleaseLeafPlan>) -> ShardSpec {
     if spec.kind is ShardKind.GlueShard { .. } { return spec.clone() }
-    let empty = Map.new<blood.link.UnitId, compiler.UnitSource>()
+    let empty = Map.new<bloody.link.UnitId, compiler.UnitSource>()
     let buf: Vec<u8> = []
     let loc_hasher = std.hash.Blake3.derive_key_from_cv(EMIT_SHARD_LOCATE_CV)
     emit_shard_spec_with_digest(spec, emit_receipt_spec_digest(spec, locate, sanitizer, fn_units, release_leaves, empty, false, mut buf, mut loc_hasher))
@@ -613,12 +613,12 @@ priv fn emit_receipt_spec_digests_range(
     span: ChunkSpan,
     locate: compiler.LocateMode,
     sanitizer: compiler.Sanitizer,
-    fn_units: Map<blood.query.CloseNode, DirectFnUnit>,
+    fn_units: Map<bloody.query.CloseNode, DirectFnUnit>,
     release_leaves: Option<ReleaseLeafPlan>,
-    sources: Map<blood.link.UnitId, compiler.UnitSource>,
+    sources: Map<bloody.link.UnitId, compiler.UnitSource>,
     has_sources: bool,
-) -> Vec<blood.Hash> {
-    let out: Vec<blood.Hash> = Vec.with_capacity(span.end.to_u64() - span.start.to_u64())
+) -> Vec<bloody.Hash> {
+    let out: Vec<bloody.Hash> = Vec.with_capacity(span.end.to_u64() - span.start.to_u64())
     let buf_cap = if locate is compiler.LocateMode.Profile { EMIT_SHARD_STREAM_FLUSH + 256u64 } else { 64u64 }
     let buf: Vec<u8> = Vec.with_capacity_u8(buf_cap)
     let loc_hasher = std.hash.Blake3.derive_key_from_cv(EMIT_SHARD_LOCATE_CV)
@@ -635,9 +635,9 @@ priv fn emit_receipt_specs_in_place(
     mut shards: Vec<ShardSpec>,
     locate: compiler.LocateMode,
     sanitizer: compiler.Sanitizer,
-    fn_units: Map<blood.query.CloseNode, DirectFnUnit>,
+    fn_units: Map<bloody.query.CloseNode, DirectFnUnit>,
     release_leaves: Option<ReleaseLeafPlan>,
-    sources: Map<blood.link.UnitId, compiler.UnitSource>,
+    sources: Map<bloody.link.UnitId, compiler.UnitSource>,
     workers: u64,
 ) {
     let n = shards.len()
@@ -653,7 +653,7 @@ priv fn emit_receipt_specs_in_place(
     for sp in shards { weights.push(sp.members.len() + 1u64) }
     let spans = balance_spans(weights, w_n)
     let parts = provide { std.tasks.Tasks = std.tasks.PoolTasks } {
-        std.tasks.par_map(spans.view_of(), |span: ChunkSpan| -> Vec<blood.Hash> {
+        std.tasks.par_map(spans.view_of(), |span: ChunkSpan| -> Vec<bloody.Hash> {
             emit_receipt_spec_digests_range(shards, span, locate, sanitizer, fn_units, release_leaves, sources, has_sources)
         })
     }
@@ -666,13 +666,13 @@ priv fn emit_receipt_specs_in_place(
     }
 }
 
-/// Whether this K2 emit is the cold oracle for receipt reuse (`cold_oracle`, `BLOOD_QUERY_V2_COLD=1`,
-/// `BLOOD_VERIFY=1|full`): it must answer as a first build, so it neither reads nor writes any
+/// Whether this K2 emit is the cold oracle for receipt reuse (`cold_oracle`, `BDC_QUERY_V2_COLD=1`,
+/// `BDC_VERIFY=1|full`): it must answer as a first build, so it neither reads nor writes any
 /// evidence, its receipts and its scan table alike.
 pub fn emit_receipt_oracle(cold_oracle: bool) -> bool needs { std.os.Libc } {
     if cold_oracle { return true }
     let verify_raw: str = provide { std.sys.SystemEnv } { std.sys.env_knob("VERIFY") } ?? ""
-    verify_raw == "1" || verify_raw == "full" || blood.drive_core.env_text("BLOOD_QUERY_V2_COLD") == "1"
+    verify_raw == "1" || verify_raw == "full" || bloody.drive_core.env_text("BDC_QUERY_V2_COLD") == "1"
 }
 
 /// `emit_closed_shards` under the name existing K2 callers invoke it by.
@@ -681,7 +681,7 @@ priv fn emit_receipt_shards(plan: ShardPlan, mut inp: DirectEmitInput, receipts:
 }
 
 /// K2's receipt emitter: every shard's evidence comes from `receipts` (framed files under the
-/// object directory), never a `ReceiptBank`. `blood.emit.emit_closed_shards` is the name the
+/// object directory), never a `ReceiptBank`. `bloody.emit.emit_closed_shards` is the name the
 /// release seed binds as an emit stage root (`compiler/conduct/stage_cone.bd`), so this is the
 /// function that name must denote. Each shard is asked on its own: a hit links the receipt's
 /// object and renders nothing, a miss recompiles only that shard (plus any glue bucket whose
@@ -691,8 +691,8 @@ priv fn emit_receipt_shards(plan: ShardPlan, mut inp: DirectEmitInput, receipts:
 /// compile; once the lowering corpus is released, a post-compile or post-publish fence failure
 /// fails closed with `EmitFault.BodyGap`.
 pub fn emit_closed_shards(plan: ShardPlan, mut inp: DirectEmitInput, receipts: ObjectReceipts) -> DirectEmitResult needs { std.os.Libc } fails { EmitFault } {
-    let empty_sources = Map.new<blood.link.UnitId, compiler.UnitSource>()
-    let need_nodes = inp.purpose is blood.drive_core.EmitPurpose.Release && inp.leaf_plan is Option.None
+    let empty_sources = Map.new<bloody.link.UnitId, compiler.UnitSource>()
+    let need_nodes = inp.purpose is bloody.drive_core.EmitPurpose.Release && inp.leaf_plan is Option.None
     let owned = ShardPlan {
         roots: plan.roots.clone(),
         target: plan.target.clone(),
@@ -706,7 +706,7 @@ pub fn emit_closed_shards(plan: ShardPlan, mut inp: DirectEmitInput, receipts: O
 /// and borrows `sources` lazily, attaching `UnitSource` only to missed function buckets (and
 /// their release leaves) on the partial path, or to all units before a cold or bypassed emit.
 /// Callers passing a non-empty `sources` map must leave every unit's `source` as `Option.None`.
-priv fn emit_closed_shards_in_place(move plan: ShardPlan, mut inp: DirectEmitInput, receipts: ObjectReceipts, sources: Map<blood.link.UnitId, compiler.UnitSource>) -> DirectEmitResult needs { std.os.Libc } fails { EmitFault } {
+priv fn emit_closed_shards_in_place(move plan: ShardPlan, mut inp: DirectEmitInput, receipts: ObjectReceipts, sources: Map<bloody.link.UnitId, compiler.UnitSource>) -> DirectEmitResult needs { std.os.Libc } fails { EmitFault } {
     let sanitized = inp.sanitizer.is_enabled()
     let plain_cc = if sanitized {
         if inp.cc.backend is CcBackend.LibLlvm {
@@ -726,7 +726,7 @@ priv fn emit_closed_shards_in_place(move plan: ShardPlan, mut inp: DirectEmitInp
     let scope = obj_receipt_scope_digest(inp.cc.clone(), inp.purpose, inp.table.emitter.clone(), plan.target, cc_info.digest, inp.locate, inp.remarks)
     // A cold-oracle run is the oracle for receipt reuse: it must answer as a first build, never
     // from evidence, so it neither reads nor writes one. Read via `env_knob("VERIFY")` so
-    // `BLOOD_VERIFY=1`/`full` activates it and `BLOOD_VERIFY=0`/`dirty` does not.
+    // `BDC_VERIFY=1`/`full` activates it and `BDC_VERIFY=0`/`dirty` does not.
     let cold_oracle = emit_receipt_oracle(inp.cold_oracle)
     let bypass = inp.remarks || inp.locate is compiler.LocateMode.Profile || cold_oracle
     if bypass || sanitized || !emit_cc_backing_eligible(inp.cc, inp.remarks) {
@@ -750,11 +750,11 @@ priv fn emit_closed_shards_in_place(move plan: ShardPlan, mut inp: DirectEmitInp
     let t_leaves = std.rt.monotonic_ns()
     let taken_leaf_plan: Option<ReleaseLeafPlan> = std.mem.replace<Option<ReleaseLeafPlan>>(mut inp.leaf_plan, Option.None)
     let release_leaves: Option<ReleaseLeafPlan> = match inp.purpose {
-        blood.drive_core.EmitPurpose.Release => Option.Some { value: match taken_leaf_plan {
+        bloody.drive_core.EmitPurpose.Release => Option.Some { value: match taken_leaf_plan {
             Option.Some { value } => value
             Option.None => emit_direct_plan_release_leaves_cached(plan, mut inp)?
         } }
-        blood.drive_core.EmitPurpose.Test | blood.drive_core.EmitPurpose.Dev => Option.None
+        bloody.drive_core.EmitPurpose.Test | bloody.drive_core.EmitPurpose.Dev => Option.None
     }
     // Nothing below reads `release_leaves.recipe`, so the link's copy moves out instead of cloning.
     let leaves: Option<LeafRecipe> = Option.None
@@ -771,8 +771,8 @@ priv fn emit_closed_shards_in_place(move plan: ShardPlan, mut inp: DirectEmitInp
     emit_receipt_specs_in_place(mut plan.shards, inp.locate, inp.sanitizer, inp.fn_units, release_leaves, sources, inp.workers)
     let folded = move plan
     emit_release_prep_inputs(mut inp)
-    let bd = blood.drive_core.EmitProfile {}
-    bd.leaves_ns = blood.drive_core.profile_since_ns(t_leaves, std.rt.monotonic_ns())
+    let bd = bloody.drive_core.EmitProfile {}
+    bd.leaves_ns = bloody.drive_core.profile_since_ns(t_leaves, std.rt.monotonic_ns())
     // The last plan of this program and scope, to say why a function shard missed. Bypassed
     // (oracle, remarks, profile) builds neither read nor write it, exactly like their receipts.
     let history = if bypass { "" } else { shard_history_path(inp.objs_dir, scope, folded.roots) }

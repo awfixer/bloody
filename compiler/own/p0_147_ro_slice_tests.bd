@@ -7,7 +7,7 @@
 /// written whatever its callee's body does (`mut_formal_handle_step`). `Map.values_view`,
 /// `Map.keys_view`, `Shared.with` and `par_map` hand out the same `[T]` a `buf_slice` does
 /// (`buf_slice`, `view [T]`), so the `buf_slice` pins below cover them.
-namespace blood.own;
+namespace bloody.own;
 
 /// The `std` surface these probes use beyond `OWN_STD`: `std.Storable`, `Vec.slice`/`.slice_mut`.
 pub const P0_STD: str = "namespace std;\ntrait Storable {}\nfn std.buf.slice<T>(b: buf<T>, lo: u64, hi: u64) -> [T] = @intrinsic(\"buf_slice\");\nfn std.buf.slice_mut<T>(mut b: buf<T>, lo: u64, hi: u64) -> [T] = @intrinsic(\"buf_slice_mut\");\n"
@@ -15,7 +15,7 @@ pub const P0_STD: str = "namespace std;\ntrait Storable {}\nfn std.buf.slice<T>(
 /// A callee that writes one element, one that touches none, and a `mut` slice forwarder.
 pub const P0_W: str = "fn put(mut c: [u64]) { c[0] = 1u64 }\nfn touch(mut c: [u64]) { let n = c.len }\n"
 
-priv fn p0(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn p0(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     compile_probe_closed("${STRICT_STD}${P0_STD}${src}", want)?.verdict
 }
 
@@ -276,45 +276,45 @@ test "R8.5: a handle read through a local view is read-only" {
 
 /// A body whose own recursive call is judged at its group's fixed point (`solve_scc_sigs`):
 /// `compile_probe_closed` solves one body at a time and leaves a `SelfRef` call unsummarized.
-priv fn p0_scc(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn p0_scc(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     let p = compile_probe_closed("${STRICT_STD}${P0_STD}${src}", want)?
     if p.cfg.blocks.rows.len() == 0 { return p.verdict }
     try {
         let _ = solve_scc_sigs([SccMemberInput { cfg: p.cfg.clone(), env: p.env.clone(), base_callees: p.callees.clone(), slot_to_member: [], self_row: Option<u32>.None }])?
         "accepted"
     } catch {
-        SccRejected { diags, .. } => if diags.len() > 0 { blood.code_name(diags[0].code) } else { "rejected" }
+        SccRejected { diags, .. } => if diags.len() > 0 { bloody.code_name(diags[0].code) } else { "rejected" }
         SccGap { .. } => "unsupported"
-        blood.Unsupported { .. } => "unsupported"
+        bloody.Unsupported { .. } => "unsupported"
     }
 }
 
 /// `want`'s generic slot call recast as a call of recursion-group member 0 (`Callee.Member`):
 /// the member's row is the one defining its member hash (`sg_member_row`), and its summary is
 /// the group's (`group_sigs`), so the call is judged exactly as the slot call was.
-priv fn p0_member(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn p0_member(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     let p = compile_probe_closed("${STRICT_STD}${P0_STD}${src}", want)?
-    let group_hash = blood.member_hash(blood.zero_hash(), 147u64)
+    let group_hash = bloody.member_hash(bloody.zero_hash(), 147u64)
     let cfg = p.cfg.clone()
     let env = p.env.clone()
-    let group_sigs: Vec<Option<blood.FactsSig>> = []
+    let group_sigs: Vec<Option<bloody.FactsSig>> = []
     for i in 0..cfg.ops.rows.len() {
-        let blood.cfg.Op.Call { dst, callee: blood.Callee.Slot { slot }, args, type_args, evidence, conventions } = cfg.ops.rows[i] else { continue }
+        let bloody.cfg.Op.Call { dst, callee: bloody.Callee.Slot { slot }, args, type_args, evidence, conventions } = cfg.ops.rows[i] else { continue }
         let row = env.slot[slot.to_u64()].to_u64()
         if group_sigs.len() > 0 || row >= env.sigs.len() || env.sigs[row].generics.len() == 0 { continue }
-        env.defs[row] = blood.member_hash(group_hash, 0u64)
+        env.defs[row] = bloody.member_hash(group_hash, 0u64)
         group_sigs.push(p.callees[slot.to_u64()].clone())
-        blood.put(mut cfg.ops, blood.Ordinal.of(i), blood.cfg.Op.Call { dst, callee: blood.Callee.Member { index: 0u32 }, args: args.clone(), type_args: type_args.clone(), evidence: evidence.clone(), conventions: conventions.clone() })?
+        bloody.put(mut cfg.ops, bloody.Ordinal.of(i), bloody.cfg.Op.Call { dst, callee: bloody.Callee.Member { index: 0u32 }, args: args.clone(), type_args: type_args.clone(), evidence: evidence.clone(), conventions: conventions.clone() })?
     }
     assert group_sigs.len() == 1
-    cfg.header.group = Option.Some(blood.GroupMember { group_hash, index: 1u32, count: 2u32 })
+    cfg.header.group = Option.Some(bloody.GroupMember { group_hash, index: 1u32, count: 2u32 })
     let d = build_body_domains_with(cfg, env, p.callees)?
-    let o = build_callee_oracle(cfg, env, mut d, p.callees, Option<blood.FactsSig>.None, group_sigs)?
+    let o = build_callee_oracle(cfg, env, mut d, p.callees, Option<bloody.FactsSig>.None, group_sigs)?
     let m = build_mode_with(cfg, env, d, o)?
     let f = solve_flow(cfg, env, d, m, o)?
     let l = solve_live(cfg, d, m, f, o)
     let c = check_body_rules(cfg, env, d, m, f, l, o)?
-    if c.diags.len() == 0 { "accepted" } else { blood.code_name(c.diags[0].code) }
+    if c.diags.len() == 0 { "accepted" } else { bloody.code_name(c.diags[0].code) }
 }
 
 test "R9.1a: a generic element copied out of a read array forges no element write" {
@@ -581,7 +581,7 @@ test "R12.1e: a value nested past MAX_TYPE_DEPTH is refused before any loan is f
     // Its cut prefix would hold every handle under it (`flow_fold_slot` reads a non-root `Storage`
     // slot as that catch-all), but no body reaches it: the ownership pass fails closed first.
     let src = "${P0_W}${p0_deep(70)}fn bad(o: D0<[u64]>) { let y = o.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.n.e\n put(mut y[0..1]) }"
-    let v = try { p0(src, ".bad")? } catch { blood.Unsupported { .. } => "unsupported", blood.Rejected { .. } => "rejected", std.Malformed { .. } => "malformed", NotFound { .. } => "not_found" }
+    let v = try { p0(src, ".bad")? } catch { bloody.Unsupported { .. } => "unsupported", bloody.Rejected { .. } => "rejected", std.Malformed { .. } => "malformed", NotFound { .. } => "not_found" }
     assert v == "unsupported"
 }
 
@@ -908,9 +908,9 @@ test "R13.5: cross-PR held-entry copy, mut-return, and callee summary shapes" {
         assert p0("${P0_W}${pre}fn ok(mut m: [u64]) { let h: H = H { s: m }\n ${fname}(mut h) }", ".ok")? == "accepted"
     }
     let pb = compile_probe_closed("${STRICT_STD}${P0_STD}${P0_W}${pre}fn probe(mut m: [u64]) { let h: H = H { s: m }\n poke_h(mut h) }", ".probe")?
-    let want: Vec<blood.PathStep> = [blood.PathStep.Field { index: 0 }, blood.PathStep.Element]
+    let want: Vec<bloody.PathStep> = [bloody.PathStep.Field { index: 0 }, bloody.PathStep.Element]
     let slot: u16 = for op in pb.cfg.ops.rows {
-        if op is blood.cfg.Op.Call { callee: blood.Callee.Slot { slot }, .. } { break slot }
+        if op is bloody.cfg.Op.Call { callee: bloody.Callee.Slot { slot }, .. } { break slot }
     } else { 0xffffu16 }
     match pb.callees[slot.to_u64()] {
         Option.Some { value: sig } => assert sig.changes.len() > 0u64 && sig.changes[0].any(|row| row.steps == want),
@@ -937,13 +937,13 @@ test "R13.6: catch-all and recursive folded fields keep descendant write paths" 
     let ps = compile_probe_closed("${STRICT_STD}${P0_STD}${ro}${w}${relay_s}fn probe(mut w: W, move s: [u64]) { relay_s(mut w, move s) }", ".probe")?
     assert ps.verdict == "accepted"
     let slot: u16 = for op in ps.cfg.ops.rows {
-        if op is blood.cfg.Op.Call { callee: blood.Callee.Slot { slot }, .. } { break slot }
+        if op is bloody.cfg.Op.Call { callee: bloody.Callee.Slot { slot }, .. } { break slot }
     } else { 0xffffu16 }
-    let want_e: Vec<blood.PathStep> = [blood.PathStep.Element]
+    let want_e: Vec<bloody.PathStep> = [bloody.PathStep.Element]
     match ps.callees[slot.to_u64()] {
         Option.Some { value: sig } => {
             assert sig.changes[1].any(|row| row.steps == want_e)
-            assert !sig.changes[1].any(|row| row.steps.contains(blood.PathStep.Field { index: 256 }))
+            assert !sig.changes[1].any(|row| row.steps.contains(bloody.PathStep.Field { index: 256 }))
         }
         Option.None => assert false,
     }
@@ -954,10 +954,10 @@ test "R13.6: catch-all and recursive folded fields keep descendant write paths" 
     let pm = compile_probe_closed("${STRICT_STD}${P0_STD}${mo}fn probe(mut m: MixOwn) { poke_a(mut m) }", ".probe")?
     assert pm.verdict == "accepted"
     let mslot: u16 = for op in pm.cfg.ops.rows {
-        if op is blood.cfg.Op.Call { callee: blood.Callee.Slot { slot }, .. } { break slot }
+        if op is bloody.cfg.Op.Call { callee: bloody.Callee.Slot { slot }, .. } { break slot }
     } else { 0xffffu16 }
-    let want_a: Vec<blood.PathStep> = [blood.PathStep.Field { index: 1 }, blood.PathStep.Field { index: 1 }, blood.PathStep.Element]
-    let bad_a: Vec<blood.PathStep> = [blood.PathStep.Field { index: 1 }, blood.PathStep.Element]
+    let want_a: Vec<bloody.PathStep> = [bloody.PathStep.Field { index: 1 }, bloody.PathStep.Field { index: 1 }, bloody.PathStep.Element]
+    let bad_a: Vec<bloody.PathStep> = [bloody.PathStep.Field { index: 1 }, bloody.PathStep.Element]
     match pm.callees[mslot.to_u64()] {
         Option.Some { value: sig } => {
             assert sig.changes[0].any(|row| row.steps == want_a)
@@ -970,26 +970,26 @@ test "R13.6: catch-all and recursive folded fields keep descendant write paths" 
     assert pr.verdict == "accepted"
     let dr = build_body_domains_with(pr.cfg, pr.env, pr.callees)?
     let _ = build_callee_oracle(pr.cfg, pr.env, mut dr, pr.callees, .None, [])?
-    let (a_r, s_r, w_r) = (flow_root(dr, blood.cfg.Root.Local { local: blood.Ordinal.of(0) }) ?? fail NotFound {}, flow_root(dr, blood.cfg.Root.Local { local: blood.Ordinal.of(1) }) ?? fail NotFound {}, flow_root(dr, blood.cfg.Root.Local { local: blood.Ordinal.of(5) }) ?? fail NotFound {})
-    let wrp = flow_child(dr, w_r, blood.PathStep.Field { index: 0 }) ?? fail NotFound {}
-    let c1p = flow_child(dr, wrp, blood.PathStep.VariantField { variant: 1, index: 1 }) ?? fail NotFound {}
-    let c0p = flow_child(dr, c1p, blood.PathStep.VariantField { variant: 1, index: 0 }) ?? fail NotFound {}
-    assert !dr.catch_all_roots.contains(w_r) && path_handle(dr, wrp) == HandleKind.Storage && dr.path_view_slot[blood.Ordinal.index(c0p)] is Option.None
-    match dr.path_view_slot[blood.Ordinal.index(wrp)] {
+    let (a_r, s_r, w_r) = (flow_root(dr, bloody.cfg.Root.Local { local: bloody.Ordinal.of(0) }) ?? fail NotFound {}, flow_root(dr, bloody.cfg.Root.Local { local: bloody.Ordinal.of(1) }) ?? fail NotFound {}, flow_root(dr, bloody.cfg.Root.Local { local: bloody.Ordinal.of(5) }) ?? fail NotFound {})
+    let wrp = flow_child(dr, w_r, bloody.PathStep.Field { index: 0 }) ?? fail NotFound {}
+    let c1p = flow_child(dr, wrp, bloody.PathStep.VariantField { variant: 1, index: 1 }) ?? fail NotFound {}
+    let c0p = flow_child(dr, c1p, bloody.PathStep.VariantField { variant: 1, index: 0 }) ?? fail NotFound {}
+    assert !dr.catch_all_roots.contains(w_r) && path_handle(dr, wrp) == HandleKind.Storage && dr.path_view_slot[bloody.Ordinal.index(c0p)] is Option.None
+    match dr.path_view_slot[bloody.Ordinal.index(wrp)] {
         Option.Some { value: wr_vs } => {
             assert flow_read_write_slot(dr, c0p) == wrp
             let loans = LoanTable { metas: [], lender_pool: [], parent_words: [], entry_param_loans: [], use_loan: [], read_loan: [] }
-            let pt = blood.cfg.Point.BlockEntry { block: blood.Ordinal.of(0) }
-            let lh = blood.Ordinal.index(flow_mint(mut loans, Option<blood.cfg.PlaceId>.None, [], blood.LoanKind.View, blood.Ordinal.of(0), pt, LoanSource.External { origin: blood.OriginSource.Held { input: 0u32, steps: [blood.PathStep.Element] } }, LoanRole.Entry))
-            let lm = blood.Ordinal.index(flow_mint(mut loans, Option<blood.cfg.PlaceId>.None, [s_r], blood.LoanKind.Mut, blood.Ordinal.of(0), pt, LoanSource.Static, LoanRole.Entry))
+            let pt = bloody.cfg.Point.BlockEntry { block: bloody.Ordinal.of(0) }
+            let lh = bloody.Ordinal.index(flow_mint(mut loans, Option<bloody.cfg.PlaceId>.None, [], bloody.LoanKind.View, bloody.Ordinal.of(0), pt, LoanSource.External { origin: bloody.OriginSource.Held { input: 0u32, steps: [bloody.PathStep.Element] } }, LoanRole.Entry))
+            let lm = bloody.Ordinal.index(flow_mint(mut loans, Option<bloody.cfg.PlaceId>.None, [s_r], bloody.LoanKind.Mut, bloody.Ordinal.of(0), pt, LoanSource.Static, LoanRole.Entry))
             loans.parent_words = Vec.filled(2, 0u64)
             let cur = StateCursor { discover: false, leaves: [], origins: origin_scratch_new(dr.view_slots.len().to_u32(), 1), vacancies: [] }
             flow_slot_add_bit(mut cur.origins, wr_vs, lh)
             flow_slot_add_bit(mut cur.origins, wr_vs, lm)
-            let rows: Vec<Vec<blood.ParamPath>> = Vec.filled(5, Vec.new<blood.ParamPath>())
-            flow_note_write(pr.cfg, pr.env, dr, loans, cur, 0u32, w_r, [blood.PathStep.Field { index: 0 }, blood.PathStep.VariantField { variant: 1, index: 1 }, blood.PathStep.VariantField { variant: 1, index: 0 }, blood.PathStep.Element], false, mut rows)?
-            let want_h = blood.ParamPath { input: 0, steps: [blood.PathStep.Element, blood.PathStep.Element] }
-            let want_m = blood.ParamPath { input: 1, steps: [blood.PathStep.Element] }
+            let rows: Vec<Vec<bloody.ParamPath>> = Vec.filled(5, Vec.new<bloody.ParamPath>())
+            flow_note_write(pr.cfg, pr.env, dr, loans, cur, 0u32, w_r, [bloody.PathStep.Field { index: 0 }, bloody.PathStep.VariantField { variant: 1, index: 1 }, bloody.PathStep.VariantField { variant: 1, index: 0 }, bloody.PathStep.Element], false, mut rows)?
+            let want_h = bloody.ParamPath { input: 0, steps: [bloody.PathStep.Element, bloody.PathStep.Element] }
+            let want_m = bloody.ParamPath { input: 1, steps: [bloody.PathStep.Element] }
             assert a_r != w_r && rows[0].contains(want_h) && rows[1].contains(want_m) && !rows[1].any(|r| r.steps.len() > 1)
         }
         Option.None => assert false,

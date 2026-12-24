@@ -55,10 +55,10 @@ git clone --depth 1 --branch v0.3.17 https://github.com/supranational/blst.git "
 (cd "$BLST_DIR" && ./build.sh)
 
 # Type-check, lint, and run debug + release tests against an isolated store DB:
-bdc --db /tmp/blood-bls-db check pkg/bls/
-bdc --db /tmp/blood-bls-db lint pkg/bls/
-LIBRARY_PATH="$BLST_DIR" bdc --db /tmp/blood-bls-db test pkg/bls/
-LIBRARY_PATH="$BLST_DIR" bdc --db /tmp/blood-bls-db test --release pkg/bls/
+bdc --db /tmp/bdc-bls-db check pkg/bls/
+bdc --db /tmp/bdc-bls-db lint pkg/bls/
+LIBRARY_PATH="$BLST_DIR" bdc --db /tmp/bdc-bls-db test pkg/bls/
+LIBRARY_PATH="$BLST_DIR" bdc --db /tmp/bdc-bls-db test --release pkg/bls/
 ```
 
 ### System install (optional)

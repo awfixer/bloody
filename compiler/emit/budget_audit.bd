@@ -1,8 +1,8 @@
 /// Temporary env-gated Step-0 dry-run audit for static zero-alloc checking (`b1422`, deleted in
-/// PR 5; tracked in `docs/blood-debt.md` row 46). When `BLOOD_BUDGET_AUDIT` is set to a non-empty
+/// PR 5; tracked in `docs/bdc-debt.md` row 46). When `BDC_BUDGET_AUDIT` is set to a non-empty
 /// file path, appends one TSV row per heap-budgeted unit in the closed bundle with its shortest-hop
 /// witness chain and offending cause. Does nothing when unset.
-namespace blood.emit;
+namespace bloody.emit;
 
 priv fn audit_has_make_stack_fn(f: compiler.BirFunction) -> bool {
     for block in f.blocks {
@@ -13,7 +13,7 @@ priv fn audit_has_make_stack_fn(f: compiler.BirFunction) -> bool {
     false
 }
 
-priv fn audit_unit_label(labels: Map<blood.link.UnitId, str>, id: blood.link.UnitId) -> str {
+priv fn audit_unit_label(labels: Map<bloody.link.UnitId, str>, id: bloody.link.UnitId) -> str {
     match labels.get_cloned(id) {
         Option.Some(s) if s.len > 0u64 => s
         _ => emit_unit_file_name(id)
@@ -21,40 +21,40 @@ priv fn audit_unit_label(labels: Map<blood.link.UnitId, str>, id: blood.link.Uni
 }
 
 priv fn emit_maybe_budget_audit(
-    prog: blood.query.ClosedBundle,
-    all_refs: Vec<Vec<Option<blood.link.DefRef>>>,
+    prog: bloody.query.ClosedBundle,
+    all_refs: Vec<Vec<Option<bloody.link.DefRef>>>,
     flags: EmitFlags,
     collect_leaves: bool,
     workers: u64,
 ) needs { std.os.Libc } {
-    let out_path = blood.drive_core.env_text("BLOOD_BUDGET_AUDIT")
+    let out_path = bloody.drive_core.env_text("BDC_BUDGET_AUDIT")
     if out_path.len == 0u64 { return }
     let n = prog.units.len()
     if n == 0u64 || flags.heap_budget_units.len() == 0u64 { return }
     let key_deps = emit_scan_key_deps(prog)
-    let edges = Map.with_capacity<blood.link.UnitId, blood.link.UnitEdges>(n)
-    let local_alloc = Map.with_capacity<blood.link.UnitId, bool>(n)
-    let local_detail = Map.new<blood.link.UnitId, (str, str)>()
-    let has_stack_fn = Set.new<blood.link.UnitId>()
-    let has_call_fn = Set.new<blood.link.UnitId>()
-    let limits = Map.new<blood.link.UnitId, u64>()
+    let edges = Map.with_capacity<bloody.link.UnitId, bloody.link.UnitEdges>(n)
+    let local_alloc = Map.with_capacity<bloody.link.UnitId, bool>(n)
+    let local_detail = Map.new<bloody.link.UnitId, (str, str)>()
+    let has_stack_fn = Set.new<bloody.link.UnitId>()
+    let has_call_fn = Set.new<bloody.link.UnitId>()
+    let limits = Map.new<bloody.link.UnitId, u64>()
     for i in 0..n {
         if i >= all_refs.len() { break }
         let cu = prog.units[i]
         let refs = all_refs[i]
         let rview = refs.view_of()
         let const_u8: Vec<(u32, u8)> = if key_deps.const_u8.len() > 0u64 {
-            blood.link.rt_refs_const_u8_map(rview, key_deps.const_u8)
+            bloody.link.rt_refs_const_u8_map(rview, key_deps.const_u8)
         } else { [] }
-        let alloc_tags = blood.link.unit_refs_alloc_tags(rview, key_deps.nom_reach, key_deps.nom_im, key_deps.static_text)
+        let alloc_tags = bloody.link.unit_refs_alloc_tags(rview, key_deps.nom_reach, key_deps.nom_im, key_deps.static_text)
         let Result.Ok(dec) = (try emit_decode_fn_unit_consts(cu.unit.id, cu.unit.unit, cu.unit.refs, refs.clone(), prog.rt_by_name, const_u8.view_of())) else { continue }
         let Result.Ok(ue) = (try emit_unit_edges(cu.id, dec.function, dec.refs)) else { continue }
         if dec.function.budget is Option.Some(b) && b.max_heap_allocs is Option.Some(lim) {
             limits.insert(cu.id, lim)
         }
-        if ue.indirect_calls is blood.link.IndirectCallUse.CallsClosures { let _ = has_call_fn.insert(cu.id) }
+        if ue.indirect_calls is bloody.link.IndirectCallUse.CallsClosures { let _ = has_call_fn.insert(cu.id) }
         if ue.make_fn_targets.len() > 0u64 && audit_has_make_stack_fn(dec.function) { let _ = has_stack_fn.insert(cu.id) }
-        let cause = blood.link.unit_local_alloc_cause(dec.function, dec.types.view_of(), dec.refs.view_of(), alloc_tags.view_of())
+        let cause = bloody.link.unit_local_alloc_cause(dec.function, dec.types.view_of(), dec.refs.view_of(), alloc_tags.view_of())
         let dirty = cause is Option.Some
         if cause is Option.Some(c) {
             let rname = compiler.alloc_reason_name(c.reason)
@@ -67,7 +67,7 @@ priv fn emit_maybe_budget_audit(
         local_alloc.insert(cu.id, dirty || prev)
         edges.insert(cu.id, ue)
     }
-    let witness = blood.link.propagate_alloc_witness(edges, local_alloc)
+    let witness = bloody.link.propagate_alloc_witness(edges, local_alloc)
     let labels = emit_label_map_from_pairs(emit_program_labels(prog, workers).view_of())
     let mode = if collect_leaves { "release" } else { "dev" }
     let lines: Vec<str> = []
@@ -86,7 +86,7 @@ priv fn emit_maybe_budget_audit(
             dirty_n += 1u64
             let cur = cu.id
             let hops: u64 = 0u64
-            let seen = Set.new<blood.link.UnitId>()
+            let seen = Set.new<bloody.link.UnitId>()
             let _ = seen.insert(cur)
             let chain: Vec<str> = [lbl.clone()]
             let truncated = false

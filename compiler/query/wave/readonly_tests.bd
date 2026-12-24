@@ -2,9 +2,9 @@
 /// fast paths, multi-root dirty-seed pre-settling without widening outside `scope`,
 /// parity with `.WhenClean` / `.Cold`, error/observation preservation, corrupt-blob
 /// fallback, and zero writes to the read-only cache.
-namespace blood.query;
+namespace bloody.query;
 
-priv fn ro_dir_digest(dir: str) -> blood_core.ContentDigest needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn ro_dir_digest(dir: str) -> bloody_core.ContentDigest needs { std.sys.Fs } fails { std.sys.IoError } {
     let entries = std.sys.Fs.list(dir)?
     entries.sort_by_key(|e: std.sys.DirEntry| -> str { e.name.clone() })
     let acc = std.bytes.Bytes.new()
@@ -20,36 +20,36 @@ priv fn ro_dir_digest(dir: str) -> blood_core.ContentDigest needs { std.sys.Fs }
             .File => {
                 acc.push_bytes([2u8])
                 let bytes = std.sys.Fs.read(full)?
-                blood_core.digest("ro.test.file", bytes.view_of()).append_le(mut acc)
+                bloody_core.digest("ro.test.file", bytes.view_of()).append_le(mut acc)
             }
             _ => acc.push_bytes([3u8])
         }
     }
-    blood_core.digest("ro.test.dir", acc.view_of())
+    bloody_core.digest("ro.test.dir", acc.view_of())
 }
 
-priv fn ro_init_ws() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault } {
+priv fn ro_init_ws() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault } {
     std.sys.Fs.make_dir_all("/cache")?
-    let cuts = blood.store_v2.Cuts {}
-    blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+    let cuts = bloody.store_v2.Cuts {}
+    bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
 }
 
-priv fn ro_assert_untouched(cache: Cache, stats: QueryStats, dir_before: blood_core.ContentDigest, held: QueryIndex, accepted: blood_core.PublishFence) needs { std.sys.Fs } fails { std.sys.IoError, CacheFault, blood.store_v2.DiskFault } {
+priv fn ro_assert_untouched(cache: Cache, stats: QueryStats, dir_before: bloody_core.ContentDigest, held: QueryIndex, accepted: bloody_core.PublishFence) needs { std.sys.Fs } fails { std.sys.IoError, CacheFault, bloody.store_v2.DiskFault } {
     assert cache.read_only
     assert cache.dirty.len() == 0
     assert stats.work.pages_dirtied == 0
     assert stats.work.staged_segment_bytes == 0
     assert ro_dir_digest("/cache")? == dir_before
     assert read_seal("/cache")? == held
-    assert blood.store_v2.recover_tip("/store")?.owner() == accepted
+    assert bloody.store_v2.recover_tip("/store")?.owner() == accepted
 }
 
 priv fn ro_issues_match(a: [QueryIssue], b: [QueryIssue]) -> bool {
     let ra = reported_issues(a)
     let rb = reported_issues(b)
     if ra.len() != rb.len() { return false }
-    let pa: Vec<Vec<u8>> = [blood_core.packed(i) for i in ra]
-    let pb: Vec<Vec<u8>> = [blood_core.packed(i) for i in rb]
+    let pa: Vec<Vec<u8>> = [bloody_core.packed(i) for i in ra]
+    let pb: Vec<Vec<u8>> = [bloody_core.packed(i) for i in rb]
     pa.sort()
     pb.sort()
     pa == pb
@@ -308,8 +308,8 @@ test "serve_facet matches replay_slot_outputs bytes and digests, guards removed/
             ws_q.copy_answers = false
             let initial = cutoff_start(ws_q.clone())?
             let pin = initial.evaluated
-            let leaf_id = blood_core.DefId { hi: 7, lo: 1 }
-            let caller_id = blood_core.DefId { hi: 7, lo: 2 }
+            let leaf_id = bloody_core.DefId { hi: 7, lo: 1 }
+            let caller_id = bloody_core.DefId { hi: 7, lo: 2 }
             let leaf_access = member_product(leaf_id, .Access)
             let caller_check = member_product(caller_id, .Check)
             let loan_key = output_key(leaf_access, .ControlFlowLoan)
@@ -320,7 +320,7 @@ test "serve_facet matches replay_slot_outputs bytes and digests, guards removed/
             c_sf.read_only = true
             let w_sf = Wave { domains: ws_q.domains, parameters: Map.new(), publication: .ReadOnly, facets_only: true }
             let _ = w_sf.target_affected.insert(leaf_access)
-            let saved = Map.new<blood_core.OutputKey, Option<blood_core.Answer>>()
+            let saved = Map.new<bloody_core.OutputKey, Option<bloody_core.Answer>>()
             assert serve_facet(mut c_sf, mut w_sf, mut saved, loan_key)?
             assert serve_facet(mut c_sf, mut w_sf, mut saved, absent_key)?
 
@@ -330,7 +330,7 @@ test "serve_facet matches replay_slot_outputs bytes and digests, guards removed/
             assert replay_task(mut c_rp, mut w_rp, leaf_access)?
 
             let .Some(rp_rows) = w_rp.computed.get_view(leaf_access) else { fail NotFound {} }
-            let rp_loan: Option<blood_core.Answer> = for row in rp_rows.view_of() {
+            let rp_loan: Option<bloody_core.Answer> = for row in rp_rows.view_of() {
                 if row.facet is .ControlFlowLoan { break .Some(row.answer.clone()) }
             } else { .None }
             assert rp_loan is .Some(_)
@@ -349,7 +349,7 @@ test "serve_facet matches replay_slot_outputs bytes and digests, guards removed/
             let _ = w_sf.removed.remove(leaf_id)
 
             // 3. Refused cached answer is rejected as `CacheFault.Damaged`.
-            cache_object_insert(mut c_sf, loan_key, blood_core.Output { facet: .ControlFlowLoan, answer: .Rejected([9u8]) })
+            cache_object_insert(mut c_sf, loan_key, bloody_core.Output { facet: .ControlFlowLoan, answer: .Rejected([9u8]) })
             assert (try serve_facet(mut c_sf, mut w_sf, mut saved, loan_key)) is .Err(.Damaged)
             c_sf.close()
             c_rp.close()
@@ -357,7 +357,7 @@ test "serve_facet matches replay_slot_outputs bytes and digests, guards removed/
             // 4. Corrupt `BlobRef` (`block = 0`) is rejected as `CacheFault.Damaged`.
             let c_bad = open_cache(pin, ws_q.clone())?
             c_bad.read_only = true
-            let probe = blood_core.Probe { product: leaf_access, domain: ws_q.domains.access }
+            let probe = bloody_core.Probe { product: leaf_access, domain: ws_q.domains.access }
             let .Some((row, slot)) = read_memo_slot(mut c_bad, probe)? else { fail NotFound {} }
             for j in 0..c_bad.rows[row].memos[slot].outputs.len() {
                 if c_bad.rows[row].memos[slot].outputs[j].facet is .ControlFlowLoan {
@@ -365,7 +365,7 @@ test "serve_facet matches replay_slot_outputs bytes and digests, guards removed/
                 }
             }
             let w_bad = Wave { domains: ws_q.domains, parameters: Map.new(), publication: .ReadOnly, facets_only: true }
-            let saved_bad = Map.new<blood_core.OutputKey, Option<blood_core.Answer>>()
+            let saved_bad = Map.new<bloody_core.OutputKey, Option<bloody_core.Answer>>()
             assert (try serve_facet(mut c_bad, mut w_bad, mut saved_bad, loan_key)) is .Err(.Damaged)
 
             // 5. End-to-end corrupt answer block in `memo.pack`: `.ReadOnly` `run_query` falls back
@@ -389,7 +389,7 @@ test "serve_facet matches replay_slot_outputs bytes and digests, guards removed/
             std.sys.Fs.write(memo_file, raw_pack)?
             let corrupt_digest = ro_dir_digest("/cache")?
 
-            let owner = blood.store_v2.recover_tip("/store")?
+            let owner = bloody.store_v2.recover_tip("/store")?
             let body = draft_definition(cutoff_member("", "arg", "u64", "leaf(arg) + 1", [DraftSlot.Follow(.Bound(leaf_id))]))?
             let prep = owner.prepare(owner.current(), [.UpdateDef { id: caller_id, body }])?
             if prep is .Err(fault) { fail QueryFault.Conflict(fault.clone()) }
@@ -435,7 +435,7 @@ test "serve_facet on Contract.Signature co-serves sibling Fields without reading
             let c_sf = open_cache(pin, ws_q.clone())?
             c_sf.read_only = true
             let w_sf = Wave { domains: ws_q.domains, parameters: Map.new(), selection: true, facets_only: true }
-            let saved = Map.new<blood_core.OutputKey, Option<blood_core.Answer>>()
+            let saved = Map.new<bloody_core.OutputKey, Option<bloody_core.Answer>>()
             assert serve_facet(mut c_sf, mut w_sf, mut saved, sig_key)?
             assert saved.contains(sig_key) && saved.contains(fld_key)
             assert w_sf.memo.digests.contains(sig_key) && w_sf.memo.digests.contains(fld_key)
@@ -450,7 +450,7 @@ test "serve_facet on Contract.Signature co-serves sibling Fields without reading
             let w_rp = Wave { domains: ws_q.domains, parameters: Map.new(), selection: true }
             assert replay_task(mut c_rp, mut w_rp, boxed_c)?
             let .Some(rp_rows) = w_rp.computed.get_view(boxed_c) else { fail NotFound {} }
-            let rp_fld: Option<blood_core.Answer> = for row in rp_rows.view_of() {
+            let rp_fld: Option<bloody_core.Answer> = for row in rp_rows.view_of() {
                 if row.facet is .Fields { break .Some(row.answer.clone()) }
             } else { .None }
             assert rp_fld is .Some(_) && saved.get_cloned(fld_key) == .Some(rp_fld)
@@ -469,7 +469,7 @@ test "serve_facet on Contract.Signature co-serves sibling Fields without reading
             // Corrupt sibling Fields blob propagates `CacheFault.Damaged`.
             let c_bad = open_cache(pin, ws_q.clone())?
             c_bad.read_only = true
-            let probe = blood_core.Probe { product: boxed_c, domain: ws_q.domains.contract }
+            let probe = bloody_core.Probe { product: boxed_c, domain: ws_q.domains.contract }
             let .Some((row, slot)) = read_memo_slot(mut c_bad, probe)? else { fail NotFound {} }
             for j in 0..c_bad.rows[row].memos[slot].outputs.len() {
                 if c_bad.rows[row].memos[slot].outputs[j].facet is .Fields {
@@ -477,7 +477,7 @@ test "serve_facet on Contract.Signature co-serves sibling Fields without reading
                 }
             }
             let w_bad = Wave { domains: ws_q.domains, parameters: Map.new(), selection: true, facets_only: true }
-            let saved_bad = Map.new<blood_core.OutputKey, Option<blood_core.Answer>>()
+            let saved_bad = Map.new<bloody_core.OutputKey, Option<bloody_core.Answer>>()
             assert (try serve_facet(mut c_bad, mut w_bad, mut saved_bad, sig_key)) is .Err(.Damaged)
             c_bad.close()
         }
@@ -507,7 +507,7 @@ priv fn ro_qf_name(f: QueryFault) -> str {
     }
 }
 
-priv fn ro_ext(step: str, mut cs: QuerySession, extra: Vec<blood_core.Product>, req: QueryRequest) -> bool needs { std.sys.Fs, std.sys.Process, std.test.Asserts } {
+priv fn ro_ext(step: str, mut cs: QuerySession, extra: Vec<bloody_core.Product>, req: QueryRequest) -> bool needs { std.sys.Fs, std.sys.Process, std.test.Asserts } {
     try { cs.inspect_more(extra, req)? } catch {
         f => {
             std.r#test.assert_msg(false, "$step: inspect_more failed with ${ro_qf_name(f)}")
@@ -539,8 +539,8 @@ test "inspect_more extends cold and warm-dirty readonly sessions without re-chec
             let caller_a = member_product(caller_id, .Access)
             let keep_c = member_product(keep_id, .Check)
             let keep_a = member_product(keep_id, .Access)
-            let phase1: Vec<blood_core.Product> = [leaf_c, leaf_a]
-            let all: Vec<blood_core.Product> = [leaf_c, leaf_a, caller_c, caller_a, keep_c, keep_a]
+            let phase1: Vec<bloody_core.Product> = [leaf_c, leaf_a]
+            let all: Vec<bloody_core.Product> = [leaf_c, leaf_a, caller_c, caller_a, keep_c, keep_a]
 
             // 1. Cold continuation reuses Phase 1 without double-checking and matches single-pass evidence.
             let cold_p1_q = QueryRequest { cache_dir: "/cache/cold-ro", mode: .Cold, copy_answers: false, workers: 2, scope: .Roots(phase1.clone()), ..ws_q.clone() }
@@ -606,7 +606,7 @@ test "inspect_more extends cold and warm-dirty readonly sessions without re-chec
             let cat_q = QueryRequest { cache_dir: "/cache/ro-cat", borrow_dir: .Some("/cache"), copy_answers: false, scope: .Roots([keep_c]), ..ws_q.clone() }
             let ext_cat = QuerySession.inspect(real_owner(base)?, cat_q.clone())?
             defer ext_cat.close()
-            let bad_cat = blood_core.digest("ro.test.cat", [9u8])
+            let bad_cat = bloody_core.digest("ro.test.cat", [9u8])
             let cat_mismatch_q = QueryRequest { catalog: .Some(bad_cat), scope: .Roots(all.clone()), ..cat_q }
             assert !ro_ext("s4c", mut ext_cat, all.clone(), cat_mismatch_q)
             assert ext_cat.output(keep_c, .Diagnostics)? is .Some(_)
@@ -617,7 +617,7 @@ test "inspect_more extends cold and warm-dirty readonly sessions without re-chec
             defer ext_bad.close()
             assert ext_bad.is_clean()
             let caller_k = member_product(caller_id, .Contract)
-            let probe = blood_core.Probe { product: caller_k, domain: bad_q.domains.contract }
+            let probe = bloody_core.Probe { product: caller_k, domain: bad_q.domains.contract }
             let .Some((row, slot)) = read_memo_slot(mut ext_bad.reader.cache, probe)? else { fail NotFound {} }
             let corrupted = false
             for j in 0..ext_bad.reader.cache.rows[row].memos[slot].outputs.len() {
@@ -628,7 +628,7 @@ test "inspect_more extends cold and warm-dirty readonly sessions without re-chec
                 }
             }
             assert corrupted
-            let bad_next: Vec<blood_core.Product> = [caller_k]
+            let bad_next: Vec<bloody_core.Product> = [caller_k]
             assert !ro_ext("s5", mut ext_bad, bad_next.clone(), QueryRequest { scope: .Roots(bad_next.clone()), ..bad_q.clone() })
             assert (try ext_bad.inspect_more(bad_next.clone(), QueryRequest { scope: .Roots(bad_next), ..bad_q })) is .Err(.Unavailable)
             assert (try ext_bad.output(keep_c, .Diagnostics)) is .Err(.Unavailable)

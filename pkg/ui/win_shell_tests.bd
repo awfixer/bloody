@@ -55,7 +55,7 @@ test "shaders.hlsl matches ui_types.h byte-for-byte with f16tof32 unpacking and 
         let hlsl: str = std.sys.Fs.read_text("pkg/ui/win/shaders.hlsl")?
         let dxil: str = std.sys.Fs.read_text("pkg/ui/win/shaders_dxil.inc")?
         let c: str = ui.engine.abi_c_header()
-        assert c.contains("typedef struct QuadInst {\n    blood_f32x4 rect;\n    blood_f32x4 clip;\n    uint32_t kind;\n    uint32_t flags;\n    blood_f16x4 radii;\n    blood_f16x4 border;\n    blood_f16x4 fill;\n    blood_f16x4 second_ink;\n    blood_f16x4 shadow;\n}")
+        assert c.contains("typedef struct QuadInst {\n    bloody_f32x4 rect;\n    bloody_f32x4 clip;\n    uint32_t kind;\n    uint32_t flags;\n    bloody_f16x4 radii;\n    bloody_f16x4 border;\n    bloody_f16x4 fill;\n    bloody_f16x4 second_ink;\n    bloody_f16x4 shadow;\n}")
         assert hlsl.contains("struct QuadInst {\n    float4 rect;\n    float4 clip;\n    uint   kind;\n    uint   flags;\n    uint2  radii;\n    uint2  border;\n    uint2  fill;\n    uint2  second_ink;\n    uint2  shadow;\n};")
         assert hlsl.contains("struct TriInst {\n    float2 a;\n    float2 b;\n    float2 c;\n    uint2  ink_a;\n    uint2  ink_b;\n    uint2  ink_c;\n    uint4  meta;\n};")
         assert hlsl.contains("struct GlyphInst {\n    float2 pos;\n    uint2  color;\n    uint   size;\n    uint   uv_pos;\n    uint   uv_size;\n    uint   clip_ix;\n};")
@@ -146,7 +146,7 @@ test "d3d12_win.c and text_win.c uphold minimum-power adapter selection, bounded
         assert !txt.contains("96.0f / 72.0f") && !txt.contains("96.0 / 72.0")
         assert dw.contains("_Static_assert(sizeof(DWRITE_GLYPH_RUN) == 48")
         for src in [gpu, txt, hdr, dw] {
-            assert !src.contains("Knife") && !src.contains("knife") && !src.contains("blood_mac_")
+            assert !src.contains("Knife") && !src.contains("knife") && !src.contains("bloody_mac_")
         }
     }
 }
@@ -182,7 +182,7 @@ test "Windows D3D12 swapchain paces VSync with a frame-latency waitable handle a
         assert !gpu.contains("DXGI_FORMAT_B8G8R8A8_UNORM, 0u")
 
         let poll_ix = sh.find("static uint64_t poll_internal(") ?? 0
-        let poll_end = sh.find("uint64_t blood_ui_poll(") ?? 0
+        let poll_end = sh.find("uint64_t bloody_ui_poll(") ?? 0
         assert poll_ix > 0 && poll_end > poll_ix
         let poll_fn: str = sh[poll_ix..poll_end].clone()
         for row in [
@@ -347,7 +347,7 @@ test "shell_win.c and uia_win.c wire DirectComposition, Per-Monitor V2 DPI, DWM 
         assert pkg.contains("\"win/shell_win.c\"") && pkg.contains("\"win/uia_win.c\"")
         assert !sh.contains("ui_host_table_release(&g_shells")
         for src in [sh, uia] {
-            assert !src.contains("Knife") && !src.contains("knife") && !src.contains("blood_mac_")
+            assert !src.contains("Knife") && !src.contains("knife") && !src.contains("bloody_mac_")
         }
         assert win_host_target_flag_for(std.os.CpuArch.X86_64) == "--target=x86_64-pc-windows-msvc"
         assert win_host_target_flag_for(std.os.CpuArch.Aarch64) == "--target=aarch64-pc-windows-msvc"
@@ -414,7 +414,7 @@ test "Windows DirectWrite ui_text_shape fails closed when clip table is full or 
         defer std.r#test.TempDir.close_quiet(move td)
         let cpath: str = td.join("win_clip_exhaust.c")?
         let exe: str = td.join("win_clip_exhaust.exe")?
-        let c_src: str = "#include <math.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\n#include \"pkg/ui/ui_clips.h\"\n#include \"pkg/ui/win/ui_win.h\"\nstatic TextRun make_run(float x, float y, uint32_t len) {\n    TextRun r;\n    memset(&r, 0, sizeof(r));\n    r.rect = (blood_f32x4){ x, y, 200.0f, 30.0f };\n    r.byte_off = 0u;\n    r.byte_len = len;\n    r.size_milli = (uint16_t)(14u * 16u);\n    r.rgba[0] = 255u; r.rgba[1] = 255u; r.rgba[2] = 255u; r.rgba[3] = 255u;\n    return r;\n}\nint main(void) {\n    UiText *t = ui_text_create(1.0f);\n    if (!t) return 1;\n    const char *msg = \"ClipFailClosed\";\n    const uint8_t *bytes = (const uint8_t *)msg;\n    uint64_t blen = (uint64_t)strlen(msg);\n    TextRun runs[2] = { make_run(10.0f, 10.0f, (uint32_t)blen), make_run(10.0f, 50.0f, (uint32_t)blen) };\n    GlyphInst glyphs[128];\n    ClipRect *clips = calloc(UI_CLIP_CAP, sizeof(ClipRect));\n    if (!clips) { ui_text_destroy(t); return 2; }\n    uint32_t cn = 0u;\n    uint32_t base_n = ui_text_shape(t, &runs[0], 1u, bytes, blen, false, glyphs, 0u, 128u, clips, &cn, UI_CLIP_CAP, 0u);\n    if (base_n == 0u || cn != 1u) return 3;\n    for (uint32_t i = 0u; i < base_n; i++) { if (glyphs[i].clip_ix != 0u) return 4; }\n    cn = UI_CLIP_CAP - 1u;\n    uint32_t n1 = ui_text_shape(t, runs, 2u, bytes, blen, false, glyphs, 0u, 128u, clips, &cn, UI_CLIP_CAP, 0u);\n    if (n1 != base_n || cn != UI_CLIP_CAP) return 5;\n    for (uint32_t i = 0u; i < n1; i++) { if (glyphs[i].clip_ix != UI_CLIP_CAP - 1u || glyphs[i].clip_ix == UI_NO_CLIP) return 6; }\n    uint32_t n_full = ui_text_shape(t, runs, 2u, bytes, blen, false, glyphs, 0u, 128u, clips, &cn, UI_CLIP_CAP, 0u);\n    if (n_full != 0u || cn != UI_CLIP_CAP) return 7;\n    if (ui_text_shape(t, runs, 1u, bytes, blen, false, glyphs, 0u, 128u, NULL, &cn, UI_CLIP_CAP, 0u) != 0u) return 8;\n    if (ui_text_shape(t, runs, 1u, bytes, blen, false, glyphs, 0u, 128u, clips, NULL, UI_CLIP_CAP, 0u) != 0u) return 9;\n    cn = 0u;\n    TextRun bad = make_run(10.0f, 10.0f, (uint32_t)blen);\n    bad.clip = (blood_f32x4){ NAN, 0.0f, 100.0f, 100.0f };\n    if (ui_text_shape(t, &bad, 1u, bytes, blen, false, glyphs, 0u, 128u, clips, &cn, UI_CLIP_CAP, 0u) != 0u || cn != 0u) return 10;\n    free(clips);\n    ui_text_destroy(t);\n    return 0;\n}\n"
+        let c_src: str = "#include <math.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\n#include \"pkg/ui/ui_clips.h\"\n#include \"pkg/ui/win/ui_win.h\"\nstatic TextRun make_run(float x, float y, uint32_t len) {\n    TextRun r;\n    memset(&r, 0, sizeof(r));\n    r.rect = (bloody_f32x4){ x, y, 200.0f, 30.0f };\n    r.byte_off = 0u;\n    r.byte_len = len;\n    r.size_milli = (uint16_t)(14u * 16u);\n    r.rgba[0] = 255u; r.rgba[1] = 255u; r.rgba[2] = 255u; r.rgba[3] = 255u;\n    return r;\n}\nint main(void) {\n    UiText *t = ui_text_create(1.0f);\n    if (!t) return 1;\n    const char *msg = \"ClipFailClosed\";\n    const uint8_t *bytes = (const uint8_t *)msg;\n    uint64_t blen = (uint64_t)strlen(msg);\n    TextRun runs[2] = { make_run(10.0f, 10.0f, (uint32_t)blen), make_run(10.0f, 50.0f, (uint32_t)blen) };\n    GlyphInst glyphs[128];\n    ClipRect *clips = calloc(UI_CLIP_CAP, sizeof(ClipRect));\n    if (!clips) { ui_text_destroy(t); return 2; }\n    uint32_t cn = 0u;\n    uint32_t base_n = ui_text_shape(t, &runs[0], 1u, bytes, blen, false, glyphs, 0u, 128u, clips, &cn, UI_CLIP_CAP, 0u);\n    if (base_n == 0u || cn != 1u) return 3;\n    for (uint32_t i = 0u; i < base_n; i++) { if (glyphs[i].clip_ix != 0u) return 4; }\n    cn = UI_CLIP_CAP - 1u;\n    uint32_t n1 = ui_text_shape(t, runs, 2u, bytes, blen, false, glyphs, 0u, 128u, clips, &cn, UI_CLIP_CAP, 0u);\n    if (n1 != base_n || cn != UI_CLIP_CAP) return 5;\n    for (uint32_t i = 0u; i < n1; i++) { if (glyphs[i].clip_ix != UI_CLIP_CAP - 1u || glyphs[i].clip_ix == UI_NO_CLIP) return 6; }\n    uint32_t n_full = ui_text_shape(t, runs, 2u, bytes, blen, false, glyphs, 0u, 128u, clips, &cn, UI_CLIP_CAP, 0u);\n    if (n_full != 0u || cn != UI_CLIP_CAP) return 7;\n    if (ui_text_shape(t, runs, 1u, bytes, blen, false, glyphs, 0u, 128u, NULL, &cn, UI_CLIP_CAP, 0u) != 0u) return 8;\n    if (ui_text_shape(t, runs, 1u, bytes, blen, false, glyphs, 0u, 128u, clips, NULL, UI_CLIP_CAP, 0u) != 0u) return 9;\n    cn = 0u;\n    TextRun bad = make_run(10.0f, 10.0f, (uint32_t)blen);\n    bad.clip = (bloody_f32x4){ NAN, 0.0f, 100.0f, 100.0f };\n    if (ui_text_shape(t, &bad, 1u, bytes, blen, false, glyphs, 0u, 128u, clips, &cn, UI_CLIP_CAP, 0u) != 0u || cn != 0u) return 10;\n    free(clips);\n    ui_text_destroy(t);\n    return 0;\n}\n"
         std.sys.write_text(cpath, c_src)?
         let argv: Vec<str> = [
             "clang.exe", "-std=c23", "-Wall", "-Wextra", "-Wshadow", "-Werror",
@@ -505,7 +505,7 @@ test "Windows render helpers match FACE_ID_CAP, chunk >128 script runs, reverse-
         defer std.r#test.TempDir.close_quiet(move td)
         let cpath: str = td.join("win_render_fixes.c")?
         let exe: str = td.join("win_render_fixes.exe")?
-        let c_src: str = "#include <math.h>\n#include <stdint.h>\n#include <string.h>\n#include \"pkg/ui/win/ui_win.h\"\nint main(void) {\n    if (ui_win_srgb_to_lin(0u) != 0.0f) return 1;\n    if (fabsf(ui_win_srgb_to_lin(255u) - 1.0f) > 1e-6f) return 2;\n    if (fabsf(ui_win_srgb_to_lin(10u) - ((10.0f / 255.0f) / 12.92f)) > 1e-7f) return 3;\n    for (uint32_t c = 1u; c <= 255u; c++) {\n        if (!(ui_win_srgb_to_lin((uint8_t)c) > ui_win_srgb_to_lin((uint8_t)(c - 1u)))) return 4;\n    }\n    UiText *t = ui_text_create(1.0f);\n    if (!t) return 5;\n    uint8_t alt[160u * 3u];\n    for (uint32_t i = 0u; i < 160u; i++) {\n        alt[i * 3u + 0u] = 0x41u;\n        alt[i * 3u + 1u] = 0xCEu;\n        alt[i * 3u + 2u] = 0x91u;\n    }\n    float w64 = ui_text_measure(t, 1.0f, alt, 64u * 3u, 14.0f, 0u, NULL, 0u);\n    float w160 = ui_text_measure(t, 1.0f, alt, 160u * 3u, 14.0f, 0u, NULL, 0u);\n    if (!(w64 > 0.0f && w160 > w64 * 2.2f)) return 6;\n    TextRun r;\n    memset(&r, 0, sizeof(r));\n    r.rect = (blood_f32x4){ 0.0f, 0.0f, 20000.0f, 30.0f };\n    r.byte_len = 64u * 3u;\n    r.size_milli = (uint16_t)(14u * 16u);\n    r.rgba[0] = 255u; r.rgba[1] = 255u; r.rgba[2] = 255u; r.rgba[3] = 255u;\n    GlyphInst glyphs[512];\n    ClipRect clips[4];\n    memset(clips, 0, sizeof(clips));\n    uint32_t cn = 0u;\n    uint32_t n64 = ui_text_shape(t, &r, 1u, alt, sizeof(alt), false, glyphs, 0u, 512u, clips, &cn, 4u, 0u);\n    r.byte_len = 160u * 3u;\n    uint32_t n160 = ui_text_shape(t, &r, 1u, alt, sizeof(alt), false, glyphs, 0u, 512u, clips, &cn, 4u, 0u);\n    if (n64 == 0u || n160 != 320u) return 7;\n    const char *wrap = \"alpha beta gamma delta\";\n    r.rect = (blood_f32x4){ 0.0f, 0.0f, 55.0f, 120.0f };\n    r.byte_len = (uint32_t)strlen(wrap);\n    uint32_t nw = ui_text_shape(t, &r, 1u, (const uint8_t *)wrap, r.byte_len, false, glyphs, 0u, 512u, clips, &cn, 4u, 0u);\n    if (nw == 0u || !(glyphs[nw - 1u].pos[1] > glyphs[0].pos[1])) return 8;\n    ui_text_destroy(t);\n    return 0;\n}\n"
+        let c_src: str = "#include <math.h>\n#include <stdint.h>\n#include <string.h>\n#include \"pkg/ui/win/ui_win.h\"\nint main(void) {\n    if (ui_win_srgb_to_lin(0u) != 0.0f) return 1;\n    if (fabsf(ui_win_srgb_to_lin(255u) - 1.0f) > 1e-6f) return 2;\n    if (fabsf(ui_win_srgb_to_lin(10u) - ((10.0f / 255.0f) / 12.92f)) > 1e-7f) return 3;\n    for (uint32_t c = 1u; c <= 255u; c++) {\n        if (!(ui_win_srgb_to_lin((uint8_t)c) > ui_win_srgb_to_lin((uint8_t)(c - 1u)))) return 4;\n    }\n    UiText *t = ui_text_create(1.0f);\n    if (!t) return 5;\n    uint8_t alt[160u * 3u];\n    for (uint32_t i = 0u; i < 160u; i++) {\n        alt[i * 3u + 0u] = 0x41u;\n        alt[i * 3u + 1u] = 0xCEu;\n        alt[i * 3u + 2u] = 0x91u;\n    }\n    float w64 = ui_text_measure(t, 1.0f, alt, 64u * 3u, 14.0f, 0u, NULL, 0u);\n    float w160 = ui_text_measure(t, 1.0f, alt, 160u * 3u, 14.0f, 0u, NULL, 0u);\n    if (!(w64 > 0.0f && w160 > w64 * 2.2f)) return 6;\n    TextRun r;\n    memset(&r, 0, sizeof(r));\n    r.rect = (bloody_f32x4){ 0.0f, 0.0f, 20000.0f, 30.0f };\n    r.byte_len = 64u * 3u;\n    r.size_milli = (uint16_t)(14u * 16u);\n    r.rgba[0] = 255u; r.rgba[1] = 255u; r.rgba[2] = 255u; r.rgba[3] = 255u;\n    GlyphInst glyphs[512];\n    ClipRect clips[4];\n    memset(clips, 0, sizeof(clips));\n    uint32_t cn = 0u;\n    uint32_t n64 = ui_text_shape(t, &r, 1u, alt, sizeof(alt), false, glyphs, 0u, 512u, clips, &cn, 4u, 0u);\n    r.byte_len = 160u * 3u;\n    uint32_t n160 = ui_text_shape(t, &r, 1u, alt, sizeof(alt), false, glyphs, 0u, 512u, clips, &cn, 4u, 0u);\n    if (n64 == 0u || n160 != 320u) return 7;\n    const char *wrap = \"alpha beta gamma delta\";\n    r.rect = (bloody_f32x4){ 0.0f, 0.0f, 55.0f, 120.0f };\n    r.byte_len = (uint32_t)strlen(wrap);\n    uint32_t nw = ui_text_shape(t, &r, 1u, (const uint8_t *)wrap, r.byte_len, false, glyphs, 0u, 512u, clips, &cn, 4u, 0u);\n    if (nw == 0u || !(glyphs[nw - 1u].pos[1] > glyphs[0].pos[1])) return 8;\n    ui_text_destroy(t);\n    return 0;\n}\n"
         std.sys.write_text(cpath, c_src)?
         let argv: Vec<str> = [
             "clang.exe", "-std=c23", "-Wall", "-Wextra", "-Wshadow", "-Werror",
@@ -552,7 +552,7 @@ test "WinShell saturated 256-slot inbox never drops EV_UP, UI_EV_KEY_UP, UI_EV_C
             "!s->quit_pending",
         ] { assert sh.contains(row) }
         let poll_ix = sh.find("static uint64_t poll_internal(") ?? 0
-        let poll_end = sh.find("uint64_t blood_ui_poll(uint64_t host") ?? 0
+        let poll_end = sh.find("uint64_t bloody_ui_poll(uint64_t host") ?? 0
         assert poll_ix > 0 && poll_end > poll_ix
         let poll: str = sh[poll_ix..poll_end].clone()
         assert std.text.count(poll, "bool empty = (s->head == s->tail) && !s->quit_pending;") >= 2u64
@@ -570,13 +570,13 @@ test "WinShell saturated 256-slot inbox never drops EV_UP, UI_EV_KEY_UP, UI_EV_C
 #include "ui_host_abi.h"
 
 static uint64_t open_headless(const char *name) {
-    return blood_ui_open(128u, 96u, (const uint8_t *)name, (uint64_t)strlen(name),
+    return bloody_ui_open(128u, 96u, (const uint8_t *)name, (uint64_t)strlen(name),
                          UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X);
 }
 
 static bool post_mixed_fill(uint64_t h) {
-    if (blood_ui_post_event(h, 2uLL, 0uLL, 64 * 16, 64 * 16) != 1uLL) return false;
-    if (blood_ui_post_event(h, UI_EV_PREEDIT, 0uLL, 0, 0) != 1uLL) return false;
+    if (bloody_ui_post_event(h, 2uLL, 0uLL, 64 * 16, 64 * 16) != 1uLL) return false;
+    if (bloody_ui_post_event(h, UI_EV_PREEDIT, 0uLL, 0, 0) != 1uLL) return false;
     for (int i = 0; i < 253; i++) {
         uint64_t kind;
         int64_t a;
@@ -586,7 +586,7 @@ static bool post_mixed_fill(uint64_t h) {
         else if (i % 9 == 2) { kind = 3uLL; a = i; b = i * 2; }
         else if (i % 9 == 5) { kind = 1uLL; a = i; b = i; }
         else { kind = 6uLL; a = i; b = i; }
-        if (blood_ui_post_event(h, kind, 0uLL, a, b) != 1uLL) return false;
+        if (bloody_ui_post_event(h, kind, 0uLL, a, b) != 1uLL) return false;
     }
     return true;
 }
@@ -626,61 +626,61 @@ int main(void) {
     uint64_t h = open_headless("inbox mixed");
     if (!h) return 1;
     if (!post_mixed_fill(h)) return 2;
-    if (blood_ui_post_event(h, 7uLL, 0uLL, 'q', 0) != 0uLL) return 3;
-    if (blood_ui_post_event(h, 2uLL, 5uLL, 10, 10) != 0uLL) return 4;
-    if (blood_ui_post_event(h, 5uLL, 0uLL, 1000, 1) != 1uLL) return 5;
-    if (blood_ui_post_event(h, UI_EV_KEY_UP, 0uLL, 1001, 1) != 1uLL) return 6;
-    if (blood_ui_post_event(h, UI_EV_COMMIT, 0uLL, 2, 65) != 1uLL) return 7;
-    if (blood_ui_post_event(h, 10uLL, 0uLL, 0, 0) != 1uLL) return 8;
-    uint64_t got = blood_ui_poll(h, 0uLL, ev, 260uLL);
+    if (bloody_ui_post_event(h, 7uLL, 0uLL, 'q', 0) != 0uLL) return 3;
+    if (bloody_ui_post_event(h, 2uLL, 5uLL, 10, 10) != 0uLL) return 4;
+    if (bloody_ui_post_event(h, 5uLL, 0uLL, 1000, 1) != 1uLL) return 5;
+    if (bloody_ui_post_event(h, UI_EV_KEY_UP, 0uLL, 1001, 1) != 1uLL) return 6;
+    if (bloody_ui_post_event(h, UI_EV_COMMIT, 0uLL, 2, 65) != 1uLL) return 7;
+    if (bloody_ui_post_event(h, 10uLL, 0uLL, 0, 0) != 1uLL) return 8;
+    uint64_t got = bloody_ui_poll(h, 0uLL, ev, 260uLL);
     int rc = check_mixed_drain(ev, got);
     if (rc != 0) {
         fprintf(stderr, "win mixed drain failed rc=%d got=%llu\n", rc, (unsigned long long)got);
         return 9;
     }
-    if (blood_ui_poll(h, 0uLL, ev, 4uLL) != 0uLL) return 10;
-    blood_ui_close(h);
+    if (bloody_ui_poll(h, 0uLL, ev, 4uLL) != 0uLL) return 10;
+    bloody_ui_close(h);
 
     h = open_headless("inbox protected");
     if (!h) return 11;
     for (int i = 0; i < 255; i++) {
-        if (blood_ui_post_event(h, UI_EV_KEY_UP, 0uLL, 9000 + i, 1) != 1uLL) return 12;
+        if (bloody_ui_post_event(h, UI_EV_KEY_UP, 0uLL, 9000 + i, 1) != 1uLL) return 12;
     }
-    if (blood_ui_post_event(h, 5uLL, 0uLL, 9500, 1) != 0uLL) return 13;
-    if (blood_ui_post_event(h, UI_EV_KEY_UP, 0uLL, 9501, 1) != 0uLL) return 14;
-    if (blood_ui_post_event(h, UI_EV_COMMIT, 0uLL, 1, 65) != 0uLL) return 15;
-    if (blood_ui_post_event(h, 10uLL, 0uLL, 0, 0) != 1uLL) return 16;
-    got = blood_ui_poll(h, 0uLL, ev, 260uLL);
+    if (bloody_ui_post_event(h, 5uLL, 0uLL, 9500, 1) != 0uLL) return 13;
+    if (bloody_ui_post_event(h, UI_EV_KEY_UP, 0uLL, 9501, 1) != 0uLL) return 14;
+    if (bloody_ui_post_event(h, UI_EV_COMMIT, 0uLL, 1, 65) != 0uLL) return 15;
+    if (bloody_ui_post_event(h, 10uLL, 0uLL, 0, 0) != 1uLL) return 16;
+    got = bloody_ui_poll(h, 0uLL, ev, 260uLL);
     if (got != 256uLL) return 17;
     for (int i = 0; i < 255; i++) {
         if (ev[i].kind != UI_EV_KEY_UP || ev[i].a != 9000 + i) return 18;
     }
     if (ev[255].kind != 10u) return 19;
-    if (blood_ui_poll(h, 0uLL, ev, 4uLL) != 0uLL) return 20;
-    blood_ui_close(h);
+    if (bloody_ui_poll(h, 0uLL, ev, 4uLL) != 0uLL) return 20;
+    bloody_ui_close(h);
 
     h = open_headless("inbox keys");
     if (!h) return 21;
     for (int i = 0; i < 255; i++) {
-        if (blood_ui_post_event(h, 7uLL, 0uLL, 'a', i) != 1uLL) return 22;
+        if (bloody_ui_post_event(h, 7uLL, 0uLL, 'a', i) != 1uLL) return 22;
     }
-    if (blood_ui_post_event(h, 10uLL, 0uLL, 0, 0) != 1uLL) return 23;
-    got = blood_ui_poll(h, 0uLL, ev, 260uLL);
+    if (bloody_ui_post_event(h, 10uLL, 0uLL, 0, 0) != 1uLL) return 23;
+    got = bloody_ui_poll(h, 0uLL, ev, 260uLL);
     if (got != 256uLL || ev[254].kind != 7u || ev[255].kind != 10u) return 24;
-    if (blood_ui_poll(h, 0uLL, ev, 4uLL) != 0uLL) return 25;
-    blood_ui_close(h);
+    if (bloody_ui_poll(h, 0uLL, ev, 4uLL) != 0uLL) return 25;
+    bloody_ui_close(h);
 
     // Partial-drain quit delivery (ev_cap = 64) + repeated-quit coalescing: 255 keys + 2 quits -> 255 keys + 1 quit.
     h = open_headless("inbox quit partial");
     if (!h) return 26;
     for (int i = 0; i < 255; i++) {
-        if (blood_ui_post_event(h, 7uLL, 0uLL, 'k', i) != 1uLL) return 27;
+        if (bloody_ui_post_event(h, 7uLL, 0uLL, 'k', i) != 1uLL) return 27;
     }
-    if (blood_ui_post_event(h, 10uLL, 0uLL, 0, 0) != 1uLL) return 28;
-    if (blood_ui_post_event(h, 10uLL, 0uLL, 0, 0) != 1uLL) return 29;
+    if (bloody_ui_post_event(h, 10uLL, 0uLL, 0, 0) != 1uLL) return 28;
+    if (bloody_ui_post_event(h, 10uLL, 0uLL, 0, 0) != 1uLL) return 29;
     uint64_t pkeys = 0uLL, pquits = 0uLL;
     for (int pass = 0; pass < 8; pass++) {
-        uint64_t gotp = blood_ui_poll(h, 0uLL, ev, 64uLL);
+        uint64_t gotp = bloody_ui_poll(h, 0uLL, ev, 64uLL);
         if (gotp == 0uLL) break;
         for (uint64_t k = 0uLL; k < gotp; k++) {
             if (ev[k].kind == 7u) pkeys++;
@@ -688,8 +688,8 @@ int main(void) {
         }
     }
     if (pkeys != 255uLL || pquits != 1uLL) return 30;
-    if (blood_ui_poll(h, 0uLL, ev, 4uLL) != 0uLL) return 31;
-    blood_ui_close(h);
+    if (bloody_ui_poll(h, 0uLL, ev, 4uLL) != 0uLL) return 31;
+    bloody_ui_close(h);
 
     printf("inbox_never_drop_win=1\n");
     return 0;
@@ -732,7 +732,7 @@ test "shell_win.c borrows live shells by HWND without GWLP_USERDATA, guards re-e
         assert win_c.contains("WinShell *s = borrow_shell_for_hwnd(hwnd, &wb.handle);")
         assert win_c.contains("if (!s && tl_win_creating_shell != NULL && tl_win_creating_hwnd == hwnd)")
 
-        let wnd_ix = win_c.find("static LRESULT CALLBACK blood_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {") ?? 0
+        let wnd_ix = win_c.find("static LRESULT CALLBACK bloody_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {") ?? 0
         let wnd_end = win_c.find("static bool fill_win_display_metrics(HMONITOR mon, HWND fallback_hwnd, UiDisplayMetrics *out) {") ?? 0
         assert wnd_ix > 0 && wnd_end > wnd_ix
         let wnd_body: str = win_c[wnd_ix..wnd_end].clone()
@@ -751,7 +751,7 @@ test "shell_win.c borrows live shells by HWND without GWLP_USERDATA, guards re-e
         assert !wnd_body.contains("return DefWindowProcW(")
         assert !wnd_body.contains("? DefWindowProcW(")
 
-        let open_ix = win_c.find("uint64_t blood_ui_open(") ?? 0
+        let open_ix = win_c.find("uint64_t bloody_ui_open(") ?? 0
         let open_end = win_c.find("static void close_shell_deferred(") ?? 0
         assert open_ix > 0 && open_end > open_ix
         let open_fn: str = win_c[open_ix..open_end].clone()
@@ -776,8 +776,8 @@ test "shell_win.c borrows live shells by HWND without GWLP_USERDATA, guards re-e
         assert open_fn.contains("s->com_init = (com_hr == S_OK || com_hr == S_FALSE);")
         assert std.text.count(open_fn, "CoInitializeEx") == 1u64
 
-        let close_ix = win_c.find("uint64_t blood_ui_close(uint64_t host)") ?? 0
-        let close_end = win_c.find("// 3b. blood_ui_adopt") ?? 0
+        let close_ix = win_c.find("uint64_t bloody_ui_close(uint64_t host)") ?? 0
+        let close_end = win_c.find("// 3b. bloody_ui_adopt") ?? 0
         assert close_ix > 0 && close_end > close_ix
         let close_fn: str = win_c[close_ix..close_end].clone()
         assert close_fn.contains("BORROW_SHELL(s, host);")
@@ -794,8 +794,8 @@ test "shell_win.c borrows live shells by HWND without GWLP_USERDATA, guards re-e
 
         // Adopt-off-owner-thread rejects before mutating hotkeys, messages, IME, cursor, a11y,
         // or the inbox, and computes the focus flag only inside the second locked critical section.
-        let adopt_ix = win_c.find("uint64_t blood_ui_adopt(uint64_t host) {") ?? 0
-        let adopt_end = win_c.find("// 4. blood_ui_set_visible") ?? 0
+        let adopt_ix = win_c.find("uint64_t bloody_ui_adopt(uint64_t host) {") ?? 0
+        let adopt_end = win_c.find("// 4. bloody_ui_set_visible") ?? 0
         assert adopt_ix > 0 && adopt_end > adopt_ix
         let adopt_fn: str = win_c[adopt_ix..adopt_end].clone()
         let adopt_guard_ix = adopt_fn.find("if (ui_win_wrong_owner_thread(s->headless, (uint32_t)s->owner_tid, (uint32_t)GetCurrentThreadId())) {") ?? 0
@@ -834,8 +834,8 @@ test "shell_win.c borrows live shells by HWND without GWLP_USERDATA, guards re-e
         let toggle_fn: str = win_c[tf_ix..tf_end].clone()
         assert toggle_fn.contains("s->in_fullscreen_toggle = true;")
         assert toggle_fn.contains("in_fullscreen_toggle")
-        let bt_ix = win_c.find("uint64_t blood_ui_toggle_fullscreen(uint64_t host)") ?? 0
-        let bt_end = win_c.find("// 9. blood_ui_post_event") ?? 0
+        let bt_ix = win_c.find("uint64_t bloody_ui_toggle_fullscreen(uint64_t host)") ?? 0
+        let bt_end = win_c.find("// 9. bloody_ui_post_event") ?? 0
         assert bt_ix > 0 && bt_end > bt_ix
         let toggle_api: str = win_c[bt_ix..bt_end].clone()
         assert toggle_api.contains("if (tl_win_in_live_cb) return 0uLL;")
@@ -855,24 +855,24 @@ test "shell_win.c borrows live shells by HWND without GWLP_USERDATA, guards re-e
         assert dpi_body.contains("if (s->resizing_programmatic_depth > 0u) s->resizing_programmatic_depth--")
         assert dpi_body.contains("if (!win_shell_alive(s)) return 0;")
 
-        let ls_ix = win_c.find("void blood_ui_set_logical_size(") ?? 0
-        let ls_end = win_c.find("uint64_t blood_ui_set_min_size(") ?? 0
+        let ls_ix = win_c.find("void bloody_ui_set_logical_size(") ?? 0
+        let ls_end = win_c.find("uint64_t bloody_ui_set_min_size(") ?? 0
         assert ls_ix > 0 && ls_end > ls_ix
         let ls_body: str = win_c[ls_ix..ls_end].clone()
         assert ls_body.contains("resize_hwnd_for_shell(s);")
         assert ls_body.contains("if (!win_shell_alive(s)) return;")
         assert ls_body.contains("resize_gpu_for_shell(s);")
 
-        let ms_ix = win_c.find("uint64_t blood_ui_set_min_size(") ?? 0
-        let ms_end = win_c.find("uint64_t blood_ui_set_cursor(") ?? 0
+        let ms_ix = win_c.find("uint64_t bloody_ui_set_min_size(") ?? 0
+        let ms_end = win_c.find("uint64_t bloody_ui_set_cursor(") ?? 0
         assert ms_ix > 0 && ms_end > ms_ix
         let ms_body: str = win_c[ms_ix..ms_end].clone()
         assert ms_body.contains("resize_hwnd_for_shell(s);")
         assert ms_body.contains("if (!win_shell_alive(s)) return 0uLL;")
         assert ms_body.contains("resize_gpu_for_shell(s);")
 
-        let us_ix = win_c.find("uint64_t blood_ui_set_ui_scale(") ?? 0
-        let us_end = win_c.find("float blood_ui_ui_scale(") ?? 0
+        let us_ix = win_c.find("uint64_t bloody_ui_set_ui_scale(") ?? 0
+        let us_end = win_c.find("float bloody_ui_ui_scale(") ?? 0
         assert us_ix > 0 && us_end > us_ix
         let us_body: str = win_c[us_ix..us_end].clone()
         assert us_body.contains("resize_hwnd_for_shell(s);")
@@ -1178,7 +1178,7 @@ test "ui_win_repeat_mod classifies fresh, repeat, and KF_UP LPARAM bits" {
         assert win_c.contains("return ui_win_repeat_mod((uint64_t)(uintptr_t)lp);")
         assert std.text.count(win_c, ".mods = mods | win_repeat_mod(lp),") == 4u64
         let wo_ix = win_c.find("static inline bool ui_win_wrong_owner_thread(bool headless, uint32_t owner_tid, uint32_t cur_tid) {") ?? 0
-        let wo_end = win_c.find("// 3. blood_ui_close") ?? 0
+        let wo_end = win_c.find("// 3. bloody_ui_close") ?? 0
         assert wo_ix > 0 && wo_end > wo_ix
         let wo: str = win_c[wo_ix..wo_end].clone()
         assert wo.contains("return !headless && owner_tid != cur_tid;")
@@ -1260,7 +1260,7 @@ static size_t count_bright_white(const uint8_t *bgra, uint32_t w, uint32_t h, ui
 static IconRun make_ic(float x, float y, float sz, uint32_t off, uint32_t len, uint16_t sm, uint8_t kind, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
     IconRun ic;
     memset(&ic, 0, sizeof(ic));
-    ic.rect = (blood_f32x4){ x, y, sz, sz };
+    ic.rect = (bloody_f32x4){ x, y, sz, sz };
     ic.byte_off = off;
     ic.byte_len = len;
     ic.size_milli = sm;
@@ -1272,7 +1272,7 @@ static IconRun make_ic(float x, float y, float sz, uint32_t off, uint32_t len, u
 int main(void) {
     const uint8_t title[] = "WinIcons";
     const uint32_t W = 400u, H = 160u;
-    uint64_t host = blood_ui_open(W, H, title, 8uLL, UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X);
+    uint64_t host = bloody_ui_open(W, H, title, 8uLL, UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X);
     if (!host) return 1;
 
     const char *names[7] = { "star.fill", "folder", "\xF0\x9F\x94\xA5", "arrow.up", "unknown.sym.xyz", "flame", "M" };
@@ -1296,7 +1296,7 @@ int main(void) {
     ics[n++] = make_ic(170.0f, 10.0f, 32.0f, offs[4], lens[4], 22u * 16u, UI_ICON_SYMBOL, 90u, 200u, 255u, 255u);
     // Banded inline-clip icon synthesizing clip slot 0 covering the ENTIRE canvas so any aliasing OOB item in row 1 would be visible.
     IconRun banded = make_ic(210.0f, 10.0f, 32.0f, offs[0], lens[0], 22u * 16u, (uint8_t)(UI_ICON_SYMBOL | (2u << UI_ICON_BAND_LO_SHIFT)), 255u, 220u, 80u, 255u);
-    banded.clip = (blood_f32x4){ 0.0f, 0.0f, (float)W, (float)H };
+    banded.clip = (bloody_f32x4){ 0.0f, 0.0f, (float)W, (float)H };
     ics[n++] = banded;
     ics[n++] = make_ic(250.0f, 10.0f, 24.0f, offs[5], lens[5], 20u * 16u, UI_ICON_SYMBOL, 255u, 140u, 60u, 255u);
     // Same-band z-order: blue star.fill at (290, 10) behind white "M" TextRun at (290, 10) (RANK_ICON < RANK_GLYPH).
@@ -1313,7 +1313,7 @@ int main(void) {
     uint32_t none_ix = UI_NO_CLIP; memcpy(&noclip_ix.clip, &none_ix, 4u);
     ics[n++] = noclip_ix;
     IconRun empty_clip = make_ic(210.0f, 60.0f, 32.0f, offs[0], lens[0], 22u * 16u, (uint8_t)(UI_ICON_SYMBOL | (2u << UI_ICON_BAND_LO_SHIFT)), 255u, 255u, 255u, 255u);
-    empty_clip.clip = (blood_f32x4){ -1.0f, -1.0f, 0.0f, 0.0f };
+    empty_clip.clip = (bloody_f32x4){ -1.0f, -1.0f, 0.0f, 0.0f };
     ics[n++] = empty_clip;
     IconRun noclip_band = make_ic(365.0f, 60.0f, 32.0f, offs[0], lens[0], 22u * 16u, (uint8_t)(UI_ICON_SYMBOL | UI_ICON_CLIP_INDEX | (1u << UI_ICON_BAND_LO_SHIFT)), 255u, 255u, 255u, 255u);
     memcpy(&noclip_band.clip, &none_ix, 4u);
@@ -1322,13 +1322,13 @@ int main(void) {
     // Caller TextRuns: (0) valid white "M" overlapping blue star.fill at (290, 10); (1) OOB byte_off at (250, 60); (2) OOB clip_ix=0 at (290, 60).
     TextRun runs[3];
     memset(runs, 0, sizeof(runs));
-    runs[0].rect = (blood_f32x4){ 290.0f, 10.0f, 32.0f, 32.0f };
+    runs[0].rect = (bloody_f32x4){ 290.0f, 10.0f, 32.0f, 32.0f };
     runs[0].byte_off = offs[6]; runs[0].byte_len = lens[6]; runs[0].size_milli = 22u * 16u; runs[0].align = 1u | UI_RUN_TRIM_CAP;
     runs[0].rgba[0] = 255u; runs[0].rgba[1] = 255u; runs[0].rgba[2] = 255u; runs[0].rgba[3] = 255u;
-    runs[1].rect = (blood_f32x4){ 250.0f, 60.0f, 32.0f, 32.0f };
+    runs[1].rect = (bloody_f32x4){ 250.0f, 60.0f, 32.0f, 32.0f };
     runs[1].byte_off = po; runs[1].byte_len = 3u; runs[1].size_milli = 22u * 16u; runs[1].align = 1u;
     runs[1].rgba[0] = 255u; runs[1].rgba[1] = 255u; runs[1].rgba[2] = 255u; runs[1].rgba[3] = 255u;
-    runs[2].rect = (blood_f32x4){ 290.0f, 60.0f, 32.0f, 32.0f };
+    runs[2].rect = (bloody_f32x4){ 290.0f, 60.0f, 32.0f, 32.0f };
     runs[2].byte_off = offs[6]; runs[2].byte_len = lens[6]; runs[2].size_milli = 22u * 16u; runs[2].align = 1u | UI_RUN_CLIP_INDEX;
     memcpy(&runs[2].clip, &bad_ix, 4u);
     runs[2].rgba[0] = 255u; runs[2].rgba[1] = 255u; runs[2].rgba[2] = 255u; runs[2].rgba[3] = 255u;
@@ -1336,16 +1336,16 @@ int main(void) {
     // Caller QuadInst with OOB clip index 0 at (330, 60): must NOT alias synthesized clip slot 0.
     QuadInst q;
     memset(&q, 0, sizeof(q));
-    q.rect = (blood_f32x4){ 330.0f, 60.0f, 32.0f, 32.0f };
+    q.rect = (bloody_f32x4){ 330.0f, 60.0f, 32.0f, 32.0f };
     q.flags = UI_FLAG_CLIP_INDEX; // slot 0
     q.fill = ui_f16x4(1.0f, 0.0f, 0.0f, 1.0f);
 
-    (void)blood_ui_present_frame(host, &q, 1uLL, NULL, 0uLL, ics, n, runs, 3uLL, pool, po, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 0uLL);
+    (void)bloody_ui_present_frame(host, &q, 1uLL, NULL, 0uLL, ics, n, runs, 3uLL, pool, po, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 0uLL);
     size_t nbytes = (size_t)W * (size_t)H * 4u;
     uint8_t *bgra = (uint8_t *)calloc(1u, nbytes);
-    if (!bgra) { blood_ui_close(host); return 2; }
-    uint64_t got = blood_ui_read_pixels(host, bgra, nbytes);
-    if (got != (uint64_t)nbytes) { free(bgra); blood_ui_close(host); return 4; }
+    if (!bgra) { bloody_ui_close(host); return 2; }
+    uint64_t got = bloody_ui_read_pixels(host, bgra, nbytes);
+    if (got != (uint64_t)nbytes) { free(bgra); bloody_ui_close(host); return 4; }
 
     size_t l_star = count_lit(bgra, W, H, 10u, 10u, 32u, 32u);
     size_t l_dir  = count_lit(bgra, W, H, 50u, 10u, 32u, 32u);
@@ -1358,26 +1358,26 @@ int main(void) {
     size_t l_bad  = count_lit(bgra, W, H, 0u, 60u, W, 40u);
     printf("win_icons: star=%zu dir=%zu fire=%zu up=%zu unk=%zu band=%zu flm=%zu zord=%zu bad=%zu\n",
            l_star, l_dir, l_fire, l_up, l_unk, l_band, l_flm, l_zord, l_bad);
-    // Verify UI_FACE_ICON (7) is isolated from blood_ui_measure_text / blood_ui_font_metrics and 0-icon frames.
-    float w0 = blood_ui_measure_text(host, (const uint8_t *)"Hello", 5uLL, 14.0f, 0uLL, NULL, 0uLL);
-    float w7 = blood_ui_measure_text(host, (const uint8_t *)"Hello", 5uLL, 14.0f, (uint64_t)UI_FACE_ICON, NULL, 0uLL);
+    // Verify UI_FACE_ICON (7) is isolated from bloody_ui_measure_text / bloody_ui_font_metrics and 0-icon frames.
+    float w0 = bloody_ui_measure_text(host, (const uint8_t *)"Hello", 5uLL, 14.0f, 0uLL, NULL, 0uLL);
+    float w7 = bloody_ui_measure_text(host, (const uint8_t *)"Hello", 5uLL, 14.0f, (uint64_t)UI_FACE_ICON, NULL, 0uLL);
     float fm0[4] = {0}, fm7[4] = {0};
-    uint64_t r0 = blood_ui_font_metrics(host, 14.0f, 0uLL, fm0, 4uLL);
-    uint64_t r7 = blood_ui_font_metrics(host, 14.0f, (uint64_t)UI_FACE_ICON, fm7, 4uLL);
+    uint64_t r0 = bloody_ui_font_metrics(host, 14.0f, 0uLL, fm0, 4uLL);
+    uint64_t r7 = bloody_ui_font_metrics(host, 14.0f, (uint64_t)UI_FACE_ICON, fm7, 4uLL);
     int face_iso = (w0 > 0.0f && w0 == w7 && r0 == 4uLL && r7 == 4uLL
                  && fm0[0] == fm7[0] && fm0[1] == fm7[1] && fm0[2] == fm7[2] && fm0[3] == fm7[3]);
     uint8_t *bgra0 = (uint8_t *)calloc(1u, nbytes);
     if (bgra0) {
         TextRun t0, t7;
         memset(&t0, 0, sizeof(t0));
-        t0.rect = (blood_f32x4){ 10.0f, 10.0f, 32.0f, 32.0f };
+        t0.rect = (bloody_f32x4){ 10.0f, 10.0f, 32.0f, 32.0f };
         t0.byte_off = offs[6]; t0.byte_len = lens[6]; t0.size_milli = 22u * 16u; t0.align = 1u;
         t0.rgba[0] = 255u; t0.rgba[1] = 255u; t0.rgba[2] = 255u; t0.rgba[3] = 255u;
         t7 = t0; t7.face = (uint8_t)UI_FACE_ICON;
-        (void)blood_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, &t0, 1uLL, pool, po, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 0uLL);
-        uint64_t rb0 = blood_ui_read_pixels(host, bgra0, nbytes);
-        (void)blood_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, &t7, 1uLL, pool, po, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 0uLL);
-        uint64_t rb7 = blood_ui_read_pixels(host, bgra, nbytes);
+        (void)bloody_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, &t0, 1uLL, pool, po, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 0uLL);
+        uint64_t rb0 = bloody_ui_read_pixels(host, bgra0, nbytes);
+        (void)bloody_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, &t7, 1uLL, pool, po, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 0uLL);
+        uint64_t rb7 = bloody_ui_read_pixels(host, bgra, nbytes);
         face_iso = face_iso && rb0 == (uint64_t)nbytes && rb7 == (uint64_t)nbytes && (memcmp(bgra0, bgra, nbytes) == 0);
         free(bgra0);
     } else { face_iso = 0; }
@@ -1387,33 +1387,33 @@ int main(void) {
     if (full_clips) {
         TextRun tr_ok;
         memset(&tr_ok, 0, sizeof(tr_ok));
-        tr_ok.rect = (blood_f32x4){ 10.0f, 10.0f, 32.0f, 32.0f };
+        tr_ok.rect = (bloody_f32x4){ 10.0f, 10.0f, 32.0f, 32.0f };
         tr_ok.byte_off = offs[6]; tr_ok.byte_len = lens[6]; tr_ok.size_milli = 22u * 16u; tr_ok.align = 1u;
         tr_ok.rgba[0] = 255u; tr_ok.rgba[1] = 255u; tr_ok.rgba[2] = 255u; tr_ok.rgba[3] = 255u;
         IconRun drop_ic = make_ic(100.0f, 10.0f, 32.0f, offs[0], lens[0], 22u * 16u, (uint8_t)(UI_ICON_SYMBOL | (2u << UI_ICON_BAND_LO_SHIFT)), 255u, 255u, 255u, 255u);
-        drop_ic.clip = (blood_f32x4){ 0.0f, 0.0f, (float)W, (float)H };
-        (void)blood_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, &drop_ic, 1uLL, &tr_ok, 1uLL, pool, po, NULL, 0uLL, NULL, 0uLL, full_clips, UI_CLIP_CAP - 1u, 0uLL, 0uLL);
-        if (blood_ui_read_pixels(host, bgra, nbytes) == (uint64_t)nbytes) {
+        drop_ic.clip = (bloody_f32x4){ 0.0f, 0.0f, (float)W, (float)H };
+        (void)bloody_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, &drop_ic, 1uLL, &tr_ok, 1uLL, pool, po, NULL, 0uLL, NULL, 0uLL, full_clips, UI_CLIP_CAP - 1u, 0uLL, 0uLL);
+        if (bloody_ui_read_pixels(host, bgra, nbytes) == (uint64_t)nbytes) {
             cap_ok = (count_lit(bgra, W, H, 10u, 10u, 32u, 32u) > 0u) && (count_lit(bgra, W, H, 100u, 10u, 32u, 32u) == 0u);
         }
         // Band-0 multi-icon budget: orig_cn = UI_CLIP_CAP - 2, rn = 2, 2 band-0 icons -> both icons dropped, both runs render.
         TextRun tr2[2] = { tr_ok, tr_ok };
-        tr2[1].rect = (blood_f32x4){ 50.0f, 10.0f, 32.0f, 32.0f };
+        tr2[1].rect = (bloody_f32x4){ 50.0f, 10.0f, 32.0f, 32.0f };
         IconRun b0[2] = {
             make_ic(100.0f, 10.0f, 32.0f, offs[0], lens[0], 22u * 16u, UI_ICON_SYMBOL, 255u, 255u, 255u, 255u),
             make_ic(140.0f, 10.0f, 32.0f, offs[0], lens[0], 22u * 16u, UI_ICON_SYMBOL, 255u, 255u, 255u, 255u),
         };
-        (void)blood_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, b0, 2uLL, tr2, 2uLL, pool, po, NULL, 0uLL, NULL, 0uLL, full_clips, UI_CLIP_CAP - 2u, 0uLL, 0uLL);
-        if (blood_ui_read_pixels(host, bgra, nbytes) == (uint64_t)nbytes) {
+        (void)bloody_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, b0, 2uLL, tr2, 2uLL, pool, po, NULL, 0uLL, NULL, 0uLL, full_clips, UI_CLIP_CAP - 2u, 0uLL, 0uLL);
+        if (bloody_ui_read_pixels(host, bgra, nbytes) == (uint64_t)nbytes) {
             cap_ok = cap_ok && (count_lit(bgra, W, H, 10u, 10u, 32u, 32u) > 0u)
                   && (count_lit(bgra, W, H, 50u, 10u, 32u, 32u) > 0u)
                   && (count_lit(bgra, W, H, 100u, 10u, 80u, 32u) == 0u);
         } else { cap_ok = 0; }
         // Reused synthesized clip: orig_cn = UI_CLIP_CAP - 3, rn = 1, 2 icons sharing 1 clip -> 1st fits, 2nd dropped, caller renders.
         IconRun dup[2] = { drop_ic, drop_ic };
-        dup[1].rect = (blood_f32x4){ 140.0f, 10.0f, 32.0f, 32.0f };
-        (void)blood_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, dup, 2uLL, &tr_ok, 1uLL, pool, po, NULL, 0uLL, NULL, 0uLL, full_clips, UI_CLIP_CAP - 3u, 0uLL, 0uLL);
-        if (blood_ui_read_pixels(host, bgra, nbytes) == (uint64_t)nbytes) {
+        dup[1].rect = (bloody_f32x4){ 140.0f, 10.0f, 32.0f, 32.0f };
+        (void)bloody_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, dup, 2uLL, &tr_ok, 1uLL, pool, po, NULL, 0uLL, NULL, 0uLL, full_clips, UI_CLIP_CAP - 3u, 0uLL, 0uLL);
+        if (bloody_ui_read_pixels(host, bgra, nbytes) == (uint64_t)nbytes) {
             cap_ok = cap_ok && (count_lit(bgra, W, H, 10u, 10u, 32u, 32u) > 0u)
                   && (count_lit(bgra, W, H, 100u, 10u, 32u, 32u) > 0u)
                   && (count_lit(bgra, W, H, 140u, 10u, 32u, 32u) == 0u);
@@ -1430,26 +1430,26 @@ int main(void) {
     int glyph_prio = 0;
     if (gruns) {
         for (uint32_t i = 0u; i < 256u; i++) {
-            gruns[i].rect = (blood_f32x4){ 0.0f, 0.0f, 2000.0f, 20.0f };
+            gruns[i].rect = (bloody_f32x4){ 0.0f, 0.0f, 2000.0f, 20.0f };
             gruns[i].byte_off = 0u; gruns[i].byte_len = (i == 255u) ? 127u : 128u; gruns[i].size_milli = 10u * 16u;
             gruns[i].rgba[0] = 255u; gruns[i].rgba[1] = 255u; gruns[i].rgba[2] = 255u; gruns[i].rgba[3] = 255u;
         }
-        gruns[256].rect = (blood_f32x4){ 10.0f, 110.0f, 32.0f, 32.0f };
+        gruns[256].rect = (bloody_f32x4){ 10.0f, 110.0f, 32.0f, 32.0f };
         gruns[256].byte_off = 127u; gruns[256].byte_len = 1u; gruns[256].size_milli = 22u * 16u; gruns[256].align = 1u;
         gruns[256].rgba[0] = 255u; gruns[256].rgba[1] = 255u; gruns[256].rgba[2] = 255u; gruns[256].rgba[3] = 255u;
         IconRun gic[2] = {
             make_ic(100.0f, 110.0f, 32.0f, 128u, 9u, 22u * 16u, UI_ICON_SYMBOL, 255u, 255u, 255u, 255u),
             make_ic(140.0f, 110.0f, 32.0f, 128u, 9u, 22u * 16u, UI_ICON_SYMBOL, 255u, 255u, 255u, 255u),
         };
-        (void)blood_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, gic, 2uLL, gruns, 257uLL, gpool, 137uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 0uLL);
-        if (blood_ui_read_pixels(host, bgra, nbytes) == (uint64_t)nbytes) {
+        (void)bloody_ui_present_frame(host, NULL, 0uLL, NULL, 0uLL, gic, 2uLL, gruns, 257uLL, gpool, 137uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 0uLL);
+        if (bloody_ui_read_pixels(host, bgra, nbytes) == (uint64_t)nbytes) {
             glyph_prio = (count_lit(bgra, W, H, 10u, 110u, 32u, 32u) > 0u) && (count_lit(bgra, W, H, 100u, 110u, 80u, 32u) == 0u);
         }
         free(gruns);
     }
     printf("win_icons_r5: face_iso=%d cap_ok=%d glyph_prio=%d\n", face_iso, cap_ok, glyph_prio);
     free(bgra);
-    blood_ui_close(host);
+    bloody_ui_close(host);
     return (l_star > 0u && l_dir > 0u && l_fire > 100u && l_up > 0u && l_unk > 0u
          && l_band > 0u && l_flm > 60u && l_zord > 10u && l_bad == 0u && face_iso && cap_ok && glyph_prio) ? 0 : 3;
 }
@@ -1496,54 +1496,54 @@ int main(void) {
     if (ui_win_decode_wm_char(&hi, 0x20u) != 0x20u || hi != 0u) return 7;
 
     const uint8_t title[] = "SpaceTest";
-    uint64_t host = blood_ui_open(200uLL, 120uLL, title, 9uLL, UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN);
+    uint64_t host = bloody_ui_open(200uLL, 120uLL, title, 9uLL, UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN);
     if (!host) return 8;
     HWND hwnd = (HWND)ui_win_hwnd_for_host(host);
-    if (!hwnd) { blood_ui_close(host); return 9; }
+    if (!hwnd) { bloody_ui_close(host); return 9; }
 
     HostEvent evs[128];
-    (void)blood_ui_poll(host, 20uLL, evs, 128uLL);
+    (void)bloody_ui_poll(host, 20uLL, evs, 128uLL);
 
     // 1. Standalone WM_CHAR(0x20) + WM_UNICHAR(0x20) -> 2 EV_TEXT(32), 0 EV_KEY(32).
     PostMessageW(hwnd, WM_CHAR, 0x20u, 0);
     PostMessageW(hwnd, WM_UNICHAR, 0x20u, 0);
-    uint64_t n = blood_ui_poll(host, 50uLL, evs, 128uLL);
+    uint64_t n = bloody_ui_poll(host, 50uLL, evs, 128uLL);
     int keys = 0, spaces = 0;
     for (uint64_t i = 0u; i < n; i++) {
         if (evs[i].kind == 7u && evs[i].a == 32) keys++;
         if (evs[i].kind == 8u && evs[i].b == 32) spaces++;
     }
-    if (keys != 0 || spaces != 2) { printf("FAIL 1 k=%d s=%d\n", keys, spaces); blood_ui_close(host); return 10; }
+    if (keys != 0 || spaces != 2) { printf("FAIL 1 k=%d s=%d\n", keys, spaces); bloody_ui_close(host); return 10; }
 
     // 2. Physical VK_SPACE skips TranslateMessage -> 1 EV_KEY(32), 0 EV_TEXT(32).
     LPARAM lp_sp = (LPARAM)0x00390001uLL;
     PostMessageW(hwnd, WM_KEYDOWN, VK_SPACE, lp_sp);
     PostMessageW(hwnd, WM_KEYUP, VK_SPACE, (LPARAM)((1uLL << 30) | (1uLL << 31) | 0x00390001uLL));
-    n = blood_ui_poll(host, 50uLL, evs, 128uLL);
+    n = bloody_ui_poll(host, 50uLL, evs, 128uLL);
     keys = spaces = 0;
     for (uint64_t i = 0u; i < n; i++) {
         if (evs[i].kind == 7u && evs[i].a == 32) keys++;
         if (evs[i].kind == 8u && evs[i].b == 32) spaces++;
     }
-    if (keys != 1 || spaces != 0) { printf("FAIL 2 k=%d s=%d\n", keys, spaces); blood_ui_close(host); return 11; }
+    if (keys != 1 || spaces != 0) { printf("FAIL 2 k=%d s=%d\n", keys, spaces); bloody_ui_close(host); return 11; }
 
     // 3. Direct SendMessageW(WM_KEYDOWN, VK_SPACE) + follow-up standalone WM_CHAR(0x20).
     SendMessageW(hwnd, WM_KEYDOWN, VK_SPACE, lp_sp);
     SendMessageW(hwnd, WM_KEYUP, VK_SPACE, (LPARAM)((1uLL << 30) | (1uLL << 31) | 0x00390001uLL));
     PostMessageW(hwnd, WM_CHAR, 0x20u, 0);
-    n = blood_ui_poll(host, 50uLL, evs, 128uLL);
+    n = bloody_ui_poll(host, 50uLL, evs, 128uLL);
     keys = spaces = 0;
     for (uint64_t i = 0u; i < n; i++) {
         if (evs[i].kind == 7u && evs[i].a == 32) keys++;
         if (evs[i].kind == 8u && evs[i].b == 32) spaces++;
     }
-    if (keys != 1 || spaces != 1) { printf("FAIL 3 k=%d s=%d\n", keys, spaces); blood_ui_close(host); return 12; }
+    if (keys != 1 || spaces != 1) { printf("FAIL 3 k=%d s=%d\n", keys, spaces); bloody_ui_close(host); return 12; }
 
     // 4. Identical-lParam order: [WM_KEYDOWN(Space, 0), WM_CHAR(' ', 0), WM_CHAR('a', 0)] -> KEY(' '), TEXT(' '), TEXT('a').
     PostMessageW(hwnd, WM_KEYDOWN, VK_SPACE, 0);
     PostMessageW(hwnd, WM_CHAR, 0x20u, 0);
     PostMessageW(hwnd, WM_CHAR, 'a', 0);
-    n = blood_ui_poll(host, 50uLL, evs, 128uLL);
+    n = bloody_ui_poll(host, 50uLL, evs, 128uLL);
     uint32_t seq_k[8], seq_v[8];
     int sn = 0;
     for (uint64_t i = 0u; i < n && sn < 8; i++) {
@@ -1552,14 +1552,14 @@ int main(void) {
     }
     if (sn != 3 || seq_k[0] != 7u || seq_v[0] != 32u || seq_k[1] != 8u || seq_v[1] != 32u || seq_k[2] != 8u || seq_v[2] != 'a') {
         printf("FAIL 4 sn=%d\n", sn);
-        blood_ui_close(host);
+        bloody_ui_close(host);
         return 13;
     }
 
     // 5. >16 queued VK_SPACE keydowns ahead of a WM_CHAR -> 24 EV_KEY(32), 0 EV_TEXT(32), 1 EV_TEXT('x').
     for (int i = 0; i < 24; i++) PostMessageW(hwnd, WM_KEYDOWN, VK_SPACE, lp_sp);
     PostMessageW(hwnd, WM_CHAR, 'x', 0);
-    n = blood_ui_poll(host, 50uLL, evs, 128uLL);
+    n = bloody_ui_poll(host, 50uLL, evs, 128uLL);
     int xs = 0;
     keys = spaces = 0;
     for (uint64_t i = 0u; i < n; i++) {
@@ -1567,22 +1567,22 @@ int main(void) {
         if (evs[i].kind == 8u && evs[i].b == 32) spaces++;
         if (evs[i].kind == 8u && evs[i].b == 'x') xs++;
     }
-    if (keys != 24 || spaces != 0 || xs != 1) { printf("FAIL 5 k=%d s=%d x=%d\n", keys, spaces, xs); blood_ui_close(host); return 14; }
+    if (keys != 24 || spaces != 0 || xs != 1) { printf("FAIL 5 k=%d s=%d x=%d\n", keys, spaces, xs); bloody_ui_close(host); return 14; }
 
     // 6. Orphan high surrogate before physical VK_SPACE is cleared so a following stray low surrogate yields nothing.
     PostMessageW(hwnd, WM_CHAR, 0xD83Du, 0);
     PostMessageW(hwnd, WM_KEYDOWN, VK_SPACE, lp_sp);
     PostMessageW(hwnd, WM_CHAR, 0xDE80u, 0);
-    n = blood_ui_poll(host, 50uLL, evs, 128uLL);
+    n = bloody_ui_poll(host, 50uLL, evs, 128uLL);
     int texts = 0;
     keys = 0;
     for (uint64_t i = 0u; i < n; i++) {
         if (evs[i].kind == 7u && evs[i].a == 32) keys++;
         if (evs[i].kind == 8u) texts++;
     }
-    if (keys != 1 || texts != 0) { printf("FAIL 6 k=%d t=%d\n", keys, texts); blood_ui_close(host); return 15; }
+    if (keys != 1 || texts != 0) { printf("FAIL 6 k=%d t=%d\n", keys, texts); bloody_ui_close(host); return 15; }
 
-    blood_ui_close(host);
+    bloody_ui_close(host);
     puts("win_wm_char_space: ok");
     return 0;
 }

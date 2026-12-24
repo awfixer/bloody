@@ -1,9 +1,9 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react"
 import { cellsHtml, inkCells } from "../highlight"
-import { BloodCode, BloodTabSpot, BloodText, type Cell, suggestTravel, useTabStrip } from "./bloodUi"
+import { BloodyCode, BloodyTabSpot, BloodyText, type Cell, suggestTravel, useTabStrip } from "./bloodyUi"
 import { BGREP_LAUNCH } from "./launchMode"
 import { type EffectMode, EffectsVisSim, FAULT_OPS, type HandlerEnv } from "./EffectsVisSim"
-import { NeoBloodCode, type NeoLineSpec } from "./NeoBloodCode"
+import { NeoBloodyCode, type NeoLineSpec } from "./NeoBloodyCode"
 import { type ProofMode, ProofVisSim } from "./ProofVisSim"
 import { STORE_NODES, type StoreCycle, StoreWaveSim, storeBfs } from "./StoreWaveSim"
 
@@ -36,7 +36,7 @@ const ink = (cells: Cell[]): Ink => ({ html: cellsHtml(cells), cells })
  */
 interface InkLine extends Ink { len: number; side?: string; tone?: Tone; ref?: { at: number; len: number }; numbered?: Ink; foot?: Ink }
 
-/** Lines of Blood as character cells: each with its token's class, and the expression a note is about marked `bs-ref`. */
+/** Lines of Bloody as character cells: each with its token's class, and the expression a note is about marked `bs-ref`. */
 function inkLines(lines: readonly Line[]): InkLine[] {
   let n = 0
   return lines.map(({ code, note, brief, tone, mark }) => {
@@ -166,10 +166,10 @@ function AnnotatedCode({ lines, room, tally }: { lines: InkLine[]; room: Room; t
               <code className={l.side === undefined ? "bs-acode-wide" : undefined} style={{ gridRow: i + 1 }}>
                 {/* The block of crimson behind the expression, on the code's own character grid. */}
                 {l.ref && <span className="bs-mark" style={{ "--at": l.ref.at, "--len": l.ref.len } as CSSProperties} aria-hidden="true" />}
-                <BloodCode html={print.html} cells={print.cells} />
+                <BloodyCode html={print.html} cells={print.cells} />
               </code>
               <span className={`bs-anote${l.tone ? ` bs-anote-${l.tone}` : ""}`} style={{ gridRow: i + 1 }}>
-                <BloodText text={below || l.side === undefined ? "" : l.side} />
+                <BloodyText text={below || l.side === undefined ? "" : l.side} />
               </span>
             </div>
           )
@@ -177,7 +177,7 @@ function AnnotatedCode({ lines, room, tally }: { lines: InkLine[]; room: Room; t
       </div>
       {tally !== undefined && (
         <div className="bs-foot">
-          <BloodText className="bs-foot-left" text={tally} />
+          <BloodyText className="bs-foot-left" text={tally} />
         </div>
       )}
     </div>
@@ -201,7 +201,7 @@ export function Tabs<T extends string>({ items, value, onChange, label }: { item
           {text}
         </button>
       ))}
-      <BloodTabSpot />
+      <BloodyTabSpot />
     </div>
   )
 }
@@ -314,7 +314,7 @@ export function EffectsBand({ showLink = true }: { showLink?: boolean } = {}) {
           onPickFault={pickFault}
         />
         <div className="ef-code-wrap">
-          <NeoBloodCode lines={effectLines} tally={tally} rows={10} />
+          <NeoBloodyCode lines={effectLines} tally={tally} rows={10} />
         </div>
       </div>
     </section>
@@ -324,7 +324,7 @@ export function EffectsBand({ showLink = true }: { showLink?: boolean } = {}) {
 /* Band · Zero unsafe, checks proved away                                     */
 /* -------------------------------------------------------------------------- */
 
-const PROOF_TABS: [ProofMode, string][] = [["proved", "blood (proved)"], ["naive", "naive checks"], ["rust", "rust (unsafe)"]]
+const PROOF_TABS: [ProofMode, string][] = [["proved", "bloody (proved)"], ["naive", "naive checks"], ["rust", "rust (unsafe)"]]
 
 const PROOF_NEO: Record<ProofMode, NeoLineSpec[]> = {
   proved: [
@@ -386,7 +386,7 @@ export function ProofBand({ showLink = true }: { showLink?: boolean } = {}) {
     <section id="proof" className="bs-band" aria-label="Zero unsafe, checks proved away" data-proof={mode}>
       <div className="bs-rail">
         <h2>zero unsafe</h2>
-        <p>Blood checks indexing, SIMD loads and arithmetic without <code>unsafe</code>.</p>
+        <p>Bloody checks indexing, SIMD loads and arithmetic without <code>unsafe</code>.</p>
         <p>the compiler removes checks it proves redundant. the Rust example uses <code>unsafe</code> and <code>get_unchecked</code>.</p>
         {!BGREP_LAUNCH && showLink && <a className="bs-rail-link" href="/contracts">proofs &amp; checks →</a>}
       </div>
@@ -401,7 +401,7 @@ export function ProofBand({ showLink = true }: { showLink?: boolean } = {}) {
         </div>
         <ProofVisSim mode={mode} wave={wave} />
         <div className="ef-code-wrap">
-          <NeoBloodCode lines={padLines(PROOF_NEO[mode], 14)} rows={14} tally={tally} />
+          <NeoBloodyCode lines={padLines(PROOF_NEO[mode], 14)} rows={14} tally={tally} />
         </div>
       </div>
     </section>
@@ -449,7 +449,7 @@ export function StoreBand({ showLink = true }: { showLink?: boolean } = {}) {
     <section id="store" className="bs-band" aria-label="Typed store">
       <div className="bs-rail">
         <h2>typed store</h2>
-        <p>Blood caches checks and tests by function ID and hash. unlike a crate rebuild in <code>cargo</code>, an edit can reuse results within the crate.</p>
+        <p>Bloody caches checks and tests by function ID and hash. unlike a crate rebuild in <code>cargo</code>, an edit can reuse results within the crate.</p>
         {!BGREP_LAUNCH && showLink && <a className="bs-rail-link" href="/store">inside the store →</a>}
       </div>
       <div className="bs-body bs-explain">
@@ -480,12 +480,12 @@ export function StoreBand({ showLink = true }: { showLink?: boolean } = {}) {
           />
         </div>
         <p className="bs-store-stat">
-          <BloodText text={stat} />
+          <BloodyText text={stat} />
         </p>
         <StoreWaveSim cycle={cycle} selected={selected} hops={hops} wave={wave} renamed={renamed} onPick={pickNode} />
         <div className="bs-foot">
           <span className="bs-foot-left">
-            <BloodText text={note} />
+            <BloodyText text={note} />
           </span>
         </div>
       </div>
@@ -534,7 +534,7 @@ const TOOL_OUT: Record<ToolTab, { cmd: string; say: string; lines: { text: strin
     say: "# races your program against a rival and checks both print the same output",
     lines: [
       { text: "schedule ABBA · 5 runs · output checksums equal" },
-      { text: "wall     blood 16.95 ms  vs  rival 29.39 ms  (1.73× faster)", tone: "red" },
+      { text: "wall     bloody 16.95 ms  vs  rival 29.39 ms  (1.73× faster)", tone: "red" },
       { text: "flags    --sample · --alloc · --mca (llvm-mca) · --threads · --save", tone: "hi" },
     ],
   },
@@ -552,15 +552,15 @@ export function ToolchainBand() {
       </div>
       <div className="bs-body bs-explain">
         <div className="bs-charts-head">
-          <Tabs items={TOOL_TABS} value={tab} onChange={setTab} label="Blood commands" />
+          <Tabs items={TOOL_TABS} value={tab} onChange={setTab} label="Bloody commands" />
           <span className="bs-rival-tag">one binary · json &amp; human</span>
         </div>
         <div className="bs-term">
-          <div className="bs-term-cmd"><BloodText text={out.cmd} /></div>
-          <div className="bs-term-say"><BloodText text={out.say} /></div>
+          <div className="bs-term-cmd"><BloodyText text={out.cmd} /></div>
+          <div className="bs-term-say"><BloodyText text={out.say} /></div>
           {out.lines.map((l, i) => (
             <div key={i} className={`bs-term-line${l.tone ? ` bs-term-${l.tone}` : ""}`}>
-              <BloodText text={l.text} />
+              <BloodyText text={l.text} />
             </div>
           ))}
         </div>

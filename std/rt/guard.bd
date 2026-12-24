@@ -1,4 +1,4 @@
-/// std.rt: `BLOOD_RT_GUARD=1`'s page-guarded heap.
+/// std.rt: `BDC_RT_GUARD=1`'s page-guarded heap.
 ///
 /// Every allocation is placed right-justified against a trailing page the host protects
 /// `PROT_NONE` (POSIX `mmap`/`mprotect`) or leaves reserved (`VirtualAlloc`), so a read or write
@@ -6,7 +6,7 @@
 /// `SIGSEGV` / `STATUS_ACCESS_VIOLATION`. The user pointer keeps at least `malloc`'s 16-byte
 /// alignment, so a block whose length is not a multiple of 16 ends in a short `0xFE` tail that the
 /// free checks; a byte before the block is caught by the `0xFD` prefix canary (or by a leading guard
-/// page under `BLOOD_RT_GUARD_UNDERFLOW=1`). On `free` the payload pages go straight back to
+/// page under `BDC_RT_GUARD_UNDERFLOW=1`). On `free` the payload pages go straight back to
 /// `PROT_NONE` with one `mmap(MAP_FIXED)` (`MEM_DECOMMIT` on Windows), so a use-after-free read or
 /// write traps at once and the freed range merges back into the surrounding guard VMAs instead of
 /// leaking `vm.max_map_count`.
@@ -16,15 +16,15 @@
 /// entry (never in band, so freeing a stack, `.rodata` or interior pointer traps `double_free`
 /// instead of faulting inside `std.rt`). A free moves that entry `LIVE -> FREED` with one
 /// compare-and-swap, so of two racing frees exactly one wins and the other traps. Freed spans go
-/// into a bounded quarantine ring (`BLOOD_RT_GUARD_QUARANTINE` slots, default `65536`) and are
+/// into a bounded quarantine ring (`BDC_RT_GUARD_QUARANTINE` slots, default `65536`) and are
 /// recycled only once the bump cursor runs dry, so a use-after-free keeps faulting for as long as
 /// address space allows.
 ///
 /// Because the page size is a multiple of every alignment the vault serves, the user pointer always
 /// lies in its span's first page, so its meta entry is found in O(1) with no hashing.
 ///
-/// Knobs: `BLOOD_RT_GUARD=1` enables the vault; `BLOOD_RT_GUARD_UNDERFLOW=1` left-justifies
-/// payloads so `ptr[-1]` faults; `BLOOD_RT_GUARD_QUARANTINE=N` sets the ring size (`0` never
+/// Knobs: `BDC_RT_GUARD=1` enables the vault; `BDC_RT_GUARD_UNDERFLOW=1` left-justifies
+/// payloads so `ptr[-1]` faults; `BDC_RT_GUARD_QUARANTINE=N` sets the ring size (`0` never
 /// recycles, larger counts saturate at `GUARD_MAX_QUARANTINE`).
 ///
 /// Nothing here runs unless the flag is set: the allocator seams in `std/rt/buf.bd` test one
@@ -294,12 +294,12 @@ priv fn guard_read_knobs(env: u64) -> (u64, u64) {
 /// Scans `env` for guard knobs using the requested key-casing `mode`.
 @overflow(trap)
 fn guard_read_knobs_in(env: u64, mode: EnvCase) -> (u64, u64) {
-    let ring_key: str = "BLOOD_RT_GUARD_QUARANTINE="
+    let ring_key: str = "BDC_RT_GUARD_QUARANTINE="
     loop (i: u64 = 0u64, flags: u64 = 0u64, cap: u64 = GUARD_DEFAULT_QUARANTINE) {
         let entry: u64 = if env == 0u64 { 0u64 } else { rt_load_u64(env, i << 3u64) }
         if entry == 0u64 {
             break (flags, cap)
-        } else if env_is_case(entry, "BLOOD_RT_GUARD_UNDERFLOW=1", mode) {
+        } else if env_is_case(entry, "BDC_RT_GUARD_UNDERFLOW=1", mode) {
             continue(i + 1u64, flags | GUARD_FLAG_UNDERFLOW, cap)
         } else if env_prefix_case(entry, ring_key, mode) {
             continue(i + 1, flags, guard_env_digits(entry, ring_key.len(), cap))
@@ -547,12 +547,12 @@ priv fn guard_ready_ctl() -> u64 {
 
 /// Whether the guarded heap is live in this process: the flag is latched *and* the host granted
 /// the reservation (the regression tests' own probe). Asking never maps anything when the flag is
-/// off, which is what keeps `BLOOD_RT_GUARD` unset free of page work.
+/// off, which is what keeps `BDC_RT_GUARD` unset free of page work.
 pub fn std.rt.rt_guard_active() -> bool {
     (rt_sanitize_flags() & CACHE_GUARD_ON) != 0u64 && guard_ensure() != 0u64
 }
 
-/// Whether `BLOOD_RT_GUARD_UNDERFLOW=1` left-justifies payloads.
+/// Whether `BDC_RT_GUARD_UNDERFLOW=1` left-justifies payloads.
 pub fn std.rt.rt_guard_underflow() -> bool {
     if !std.rt.rt_guard_active() { return false }
     (guard_ctl(guard_ensure(), GUARD_CTL_FLAGS) & GUARD_FLAG_UNDERFLOW) != 0u64
@@ -619,7 +619,7 @@ priv fn guard_claim_span(ctl: u64, pages: u64, span: u64) -> (u64, u64, bool) {
 
 /// Returns a claimed span whose [[guard_commit]] failed before metadata was published. A fresh
 /// bump rewinds the cursor in place while no later claim moved it (keeping reserved capacity flat
-/// even when `BLOOD_RT_GUARD_QUARANTINE=0` and avoiding evicting live-freed spans); a contended
+/// even when `BDC_RT_GUARD_QUARANTINE=0` and avoiding evicting live-freed spans); a contended
 /// bump or a recycled span goes back into the quarantine ring without touching its pages.
 @overflow(trap)
 priv fn guard_return_uncommitted(ctl: u64, p0: u64, span: u64, from_cursor: bool) {

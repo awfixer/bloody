@@ -1,23 +1,23 @@
 /// Exercise the same Program-mode runtime bytes as provisioning, including
 /// its constructor, without requiring a compiler store inside this test.
-namespace blood.dev_arm64;
+namespace bloody.dev_arm64;
 
 /// The one Darwin triple the arm64 development image targets.
 priv const DEV_TARGET: str = "aarch64-apple-darwin"
 
-pub fn test_module_key(src: blood.dev.RuntimeSource, clang: str, identity: str, index: u64) -> str fails { blood.dev.BackendFault } {
+pub fn test_module_key(src: bloody.dev.RuntimeSource, clang: str, identity: str, index: u64) -> str fails { bloody.dev.BackendFault } {
     let plan = runtime_plan(move src.clone(), clang, identity)?
     module_key(plan, plan.modules[index])
 }
 
-priv fn fixture_runtime_source() -> blood.dev.RuntimeSource {
-    blood.dev.RuntimeSource {
+priv fn fixture_runtime_source() -> bloody.dev.RuntimeSource {
+    bloody.dev.RuntimeSource {
         rt: compiler.RtInput { target: DEV_TARGET, arena_capacity_bytes: 1048576, unchecked_bounds: false },
         helpers: [], dependencies: [], bridges: []
     }
 }
 
-priv fn check_provider_links(path: str, lib: str) -> str needs { std.sys.Process } fails { blood.dev.BackendFault } {
+priv fn check_provider_links(path: str, lib: str) -> str needs { std.sys.Process } fails { bloody.dev.BackendFault } {
     verify_signature(path)?
     let info = run_tool("/usr/bin/otool", ["-l", path.clone()])?
     for value in [SYSTEM_PATH, RUNTIME_PATH, "LC_RPATH", lib.clone()] {
@@ -47,24 +47,24 @@ test "provider identity includes runtime configuration, helper closure and compi
 /// Force both crossings. LLVM's main enters the exported veneer and its
 /// internal target returns through a second veneer and immutable entry 1.
 /// Check register and stack arguments and displace the body by patching.
-fn verify_linked_program(dir: str) needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Clock, std.os.FdAtSys, std.os.Libc, std.sys.Stdio } fails { blood.dev.BackendFault } {
+fn verify_linked_program(dir: str) needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Clock, std.os.FdAtSys, std.os.Libc, std.sys.Stdio } fails { bloody.dev.BackendFault } {
     let src = fixture_runtime_source()
     let args: Vec<str> = []
     let vals: Vec<str> = []
     for i in 0..16 { args.push("i64"); vals.push("i64 $i") }
     let types = std.text.join(args, ", ")
     let values = std.text.join(vals, ", ")
-    let ir = "declare hidden fastcc i64 @sum($types)\ndeclare fastcc i64 @blood_dev_forward()\n"
+    let ir = "declare hidden fastcc i64 @sum($types)\ndeclare fastcc i64 @bloody_dev_forward()\n"
     ir.push("define hidden fastcc i64 @forward() {\n  %x = call fastcc i64 @sum($values)\n  ret i64 %x\n}\n")
-    ir.push("define i32 @main(i32 %ac, ptr %av, ptr %envp) {\n  %y = call fastcc i64 @blood_dev_forward()\n  %n = trunc i64 %y to i32\n  %r = add i32 %n, %ac\n  ret i32 %r\n}\n")
+    ir.push("define i32 @main(i32 %ac, ptr %av, ptr %envp) {\n  %y = call fastcc i64 @bloody_dev_forward()\n  %n = trunc i64 %y to i32\n  %r = add i32 %n, %ac\n  ret i32 %r\n}\n")
     src.helpers.push(ir)
-    src.edges = [blood.dev.UnitEdge { symbol: "_sum", target: .Body(1) }, blood.dev.UnitEdge { symbol: "_forward", target: .Import("blood_dev_forward") }]
+    src.edges = [bloody.dev.UnitEdge { symbol: "_sum", target: .Body(1) }, bloody.dev.UnitEdge { symbol: "_forward", target: .Import("bloody_dev_forward") }]
     let plan = runtime_plan(move src, "/usr/bin/clang", "test")?
     let lib = provision_runtime("$dir/cache", plan, 3)?
     let cold: Vec<compiler.ObjImage> = [sum_object("spare", 0)?, sum_object("sum", 0)?]
     let image = emit_image(cold, Provisioned { dir: lib.clone(), exports: plan.exports.clone() }, "$dir/linked")?
     // Neither native object called forward when the image was written.
-    let _ = import_stub(image.imports, .Runtime, "blood_dev_forward")?
+    let _ = import_stub(image.imports, .Runtime, "bloody_dev_forward")?
     let before_name = check_provider_links(image.path, lib)?
     for i in 0..2 {
         if i != 0 {
@@ -93,7 +93,7 @@ test "Program entry preserves register and stack words across provider boundarie
 
 /// Shared BIR and the ordinary lowerer; even these fixture objects go through
 /// exactly the assembler and relocations used by the executable emitter.
-priv fn sum_object(name: str, extra: u64) -> compiler.ObjImage fails { blood.dev.BackendFault } {
+priv fn sum_object(name: str, extra: u64) -> compiler.ObjImage fails { bloody.dev.BackendFault } {
     let m = compiler.empty_module()
     m.types = [.Unit, .Scalar(.U64)]
     let params: Vec<compiler.BirParam> = []
@@ -128,7 +128,7 @@ priv extern service DevArm64TestLinkSys {
 }
 
 fn arm64_fixture_provider(dir: str) -> Provisioned {
-    Provisioned { dir: dir.clone(), exports: ["blood_dev_run"] }
+    Provisioned { dir: dir.clone(), exports: ["bloody_dev_run"] }
 }
 
 fn arm64_ret_obj(imm: u8) -> compiler.ObjImage {
@@ -196,7 +196,7 @@ test "refuses stale images before rename, unlinks temp clones, and rejects symli
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.Host, DevArm64TestLinkSys } {
         let root = provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp"
-        let dir = std.os.temp_dir(root, "blood-arm64-stale")?
+        let dir = std.os.temp_dir(root, "bdc-arm64-stale")?
         defer { std.sys.Fs.remove_tree(dir) ?? () }
         let path = "$dir/img"
         let path_lock = image_lock_path(path)?
@@ -252,7 +252,7 @@ test "refuses stale images before rename, unlinks temp clones, and rejects symli
         let sym_path = "$dir/sym-img"
         let sym_lock = image_lock_path(sym_path)?
         assert sym_lock != "$sym_path.patch.lock"
-        assert sym_lock.starts_with("/tmp/bdc-dev-arm64-${blood.dev.worker_uid()}/")
+        assert sym_lock.starts_with("/tmp/bdc-dev-arm64-${bloody.dev.worker_uid()}/")
         if std.os.target_os() != 1u8 {
             defer { std.sys.Fs.remove(sym_lock) ?? () }
             let _ = DevArm64TestLinkSys.symlink(decoy, sym_lock)?
@@ -269,14 +269,14 @@ test "image_lock_path uses a private 0700 directory and honors per-OS lock scopi
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.Host, DevArm64TestLinkSys } {
         let root = provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp"
-        let dir = std.os.temp_dir(root, "blood-arm64-lockpath")?
+        let dir = std.os.temp_dir(root, "bdc-arm64-lockpath")?
         defer { std.sys.Fs.remove_tree(dir) ?? () }
         let real_dir = "$dir/real"
         let alias_dir = "$dir/alias"
         std.sys.Fs.make_dir_all("$real_dir/sub")?
         let _ = DevArm64TestLinkSys.symlink(real_dir, alias_dir)?
 
-        let uid = blood.dev.worker_uid()
+        let uid = bloody.dev.worker_uid()
         let lock_dir = "/tmp/bdc-dev-arm64-$uid"
         let a = image_lock_path("$real_dir/app")?
         assert a == image_lock_path("$real_dir/./app")?
@@ -293,7 +293,7 @@ test "image_lock_path uses a private 0700 directory and honors per-OS lock scopi
         assert rel == image_lock_path(std.path.join(cwd_real, "app"))?
 
         let tmp_real = std.sys.Fs.resolve("/tmp")?
-        assert image_lock_path("/tmp/blood-arm64-canon-check")? == image_lock_path("$tmp_real/blood-arm64-canon-check")?
+        assert image_lock_path("/tmp/bdc-arm64-canon-check")? == image_lock_path("$tmp_real/bdc-arm64-canon-check")?
 
         let target = "$real_dir/target"
         let leaf_link = "$real_dir/leaf-link"
@@ -315,7 +315,7 @@ test "image_lock_path uses a private 0700 directory and honors per-OS lock scopi
         }
         assert !a.starts_with("$dir/")
         let st = std.os.lstat(lock_dir)?
-        assert std.sys.stat_mode(st).to_u32() == blood.dev.PRIVATE_DIR_MODE
+        assert std.sys.stat_mode(st).to_u32() == bloody.dev.PRIVATE_DIR_MODE
         assert std.sys.stat_uid(st) == uid
 
         assert (try image_lock_path("")) is .Err(.Io(_))
@@ -371,7 +371,7 @@ test "image_lock_canonical_key, image_lock_file_name, and windows_lock_base_in h
 test "lstat_regular_sized checks regular file kind and exact length without following symlinks" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.Host, DevArm64TestLinkSys } {
-        let dir = std.os.temp_dir("/tmp", "blood-arm64-lstat")?
+        let dir = std.os.temp_dir("/tmp", "bdc-arm64-lstat")?
         defer { std.sys.Fs.remove_tree(dir) ?? () }
         let regular = "$dir/regular"
         std.sys.Fs.write(regular, [1u8, 2u8, 3u8])?
@@ -385,46 +385,46 @@ test "lstat_regular_sized checks regular file kind and exact length without foll
 }
 
 test "windows_private_dir_path scopes by SID and rejects relative or dot-segment bases" {
-    assert blood.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "S-1-5-21-1")? == "C:\\Temp\\bdc-dev-arm64-S-1-5-21-1"
-    assert blood.dev.windows_private_dir_path("  C:\\Users\\dev\\Temp\\  ", "bdc-dev-arm64", "S-1-5-21-1")? == "C:\\Users\\dev\\Temp\\bdc-dev-arm64-S-1-5-21-1"
-    assert blood.dev.windows_private_dir_path("C:\\", "bdc-dev-arm64", "S-1-5-21-1")? == "C:\\bdc-dev-arm64-S-1-5-21-1"
-    assert blood.dev.windows_private_dir_path("C:/Users/dev/Temp", "bdc-dev-arm64", "S-1-5-21-1")? == "C:/Users/dev/Temp\\bdc-dev-arm64-S-1-5-21-1"
-    assert blood.dev.windows_private_dir_path("\\\\server\\share\\tmp", "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\server\\share\\tmp\\bdc-dev-arm64-S-1-5-21-1"
-    assert blood.dev.windows_private_dir_path("\\\\?\\C:\\Temp", "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\?\\C:\\Temp\\bdc-dev-arm64-S-1-5-21-1"
-    assert blood.dev.windows_private_dir_path("\\\\?\\C:\\", "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\?\\C:\\bdc-dev-arm64-S-1-5-21-1"
-    assert blood.dev.windows_private_dir_path("\\\\?\\UNC\\server\\share\\tmp", "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\?\\UNC\\server\\share\\tmp\\bdc-dev-arm64-S-1-5-21-1"
+    assert bloody.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "S-1-5-21-1")? == "C:\\Temp\\bdc-dev-arm64-S-1-5-21-1"
+    assert bloody.dev.windows_private_dir_path("  C:\\Users\\dev\\Temp\\  ", "bdc-dev-arm64", "S-1-5-21-1")? == "C:\\Users\\dev\\Temp\\bdc-dev-arm64-S-1-5-21-1"
+    assert bloody.dev.windows_private_dir_path("C:\\", "bdc-dev-arm64", "S-1-5-21-1")? == "C:\\bdc-dev-arm64-S-1-5-21-1"
+    assert bloody.dev.windows_private_dir_path("C:/Users/dev/Temp", "bdc-dev-arm64", "S-1-5-21-1")? == "C:/Users/dev/Temp\\bdc-dev-arm64-S-1-5-21-1"
+    assert bloody.dev.windows_private_dir_path("\\\\server\\share\\tmp", "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\server\\share\\tmp\\bdc-dev-arm64-S-1-5-21-1"
+    assert bloody.dev.windows_private_dir_path("\\\\?\\C:\\Temp", "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\?\\C:\\Temp\\bdc-dev-arm64-S-1-5-21-1"
+    assert bloody.dev.windows_private_dir_path("\\\\?\\C:\\", "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\?\\C:\\bdc-dev-arm64-S-1-5-21-1"
+    assert bloody.dev.windows_private_dir_path("\\\\?\\UNC\\server\\share\\tmp", "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\?\\UNC\\server\\share\\tmp\\bdc-dev-arm64-S-1-5-21-1"
 
-    let one = blood.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "S-1-5-21-1")?
-    let two = blood.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "S-1-5-21-2")?
+    let one = bloody.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "S-1-5-21-1")?
+    let two = bloody.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "S-1-5-21-2")?
     assert one != two
     assert one == "C:\\Temp\\bdc-dev-arm64-S-1-5-21-1"
 
-    assert (try blood.dev.windows_private_dir_path("", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("   ", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("tmp", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:rel", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("\\tmp", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("/tmp", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:\\a\\..\\b", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:\\a\\.\\b", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:/a/../b", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:\\Temp\0bad", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:\\Temp\\.", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:\\Temp\\..", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("\\\\?\\C:\\Temp\\..", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("\\\\?\\C:", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("\\\\?\\C:\\Temp/sub", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("\\\\?\\C:\\Temp/", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("\\\\?/C:/Temp", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("//?/C:", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("\\\\.\\C:\\Temp", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("\\\\?\\UNC", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:\\Temp", "", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:\\Temp", "C:\\other", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:\\Temp", "a/b", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "   ")) is .Err(blood.dev.Fallback { .. })
-    assert (try blood.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "S-1/2")) is .Err(blood.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("   ", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("tmp", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:rel", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("\\tmp", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("/tmp", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:\\a\\..\\b", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:\\a\\.\\b", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:/a/../b", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:\\Temp\0bad", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:\\Temp\\.", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:\\Temp\\..", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("\\\\?\\C:\\Temp\\..", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("\\\\?\\C:", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("\\\\?\\C:\\Temp/sub", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("\\\\?\\C:\\Temp/", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("\\\\?/C:/Temp", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("//?/C:", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("\\\\.\\C:\\Temp", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("\\\\?\\UNC", "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:\\Temp", "", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:\\Temp", "C:\\other", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:\\Temp", "a/b", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "   ")) is .Err(bloody.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path("C:\\Temp", "bdc-dev-arm64", "S-1/2")) is .Err(bloody.dev.Fallback { .. })
 }
 
 test "windows_lock_base_in follows TEMP, TMP, TMPDIR precedence" {
@@ -434,22 +434,22 @@ test "windows_lock_base_in follows TEMP, TMP, TMPDIR precedence" {
     assert windows_lock_base_in("C:\\", "", "")? == "C:\\"
     assert windows_lock_base_in("\\\\server\\share", "", "")? == "\\\\server\\share"
     assert windows_lock_base_in("\\\\?\\C:\\", "", "")? == "\\\\?\\C:\\"
-    assert blood.dev.windows_private_dir_path(windows_lock_base_in("C:\\", "", "")?, "bdc-dev-arm64", "S-1-5-21-1")? == "C:\\bdc-dev-arm64-S-1-5-21-1"
-    assert blood.dev.windows_private_dir_path(windows_lock_base_in("\\\\server\\share", "", "")?, "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\server\\share\\bdc-dev-arm64-S-1-5-21-1"
-    assert blood.dev.windows_private_dir_path(windows_lock_base_in("\\\\?\\C:\\", "", "")?, "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\?\\C:\\bdc-dev-arm64-S-1-5-21-1"
+    assert bloody.dev.windows_private_dir_path(windows_lock_base_in("C:\\", "", "")?, "bdc-dev-arm64", "S-1-5-21-1")? == "C:\\bdc-dev-arm64-S-1-5-21-1"
+    assert bloody.dev.windows_private_dir_path(windows_lock_base_in("\\\\server\\share", "", "")?, "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\server\\share\\bdc-dev-arm64-S-1-5-21-1"
+    assert bloody.dev.windows_private_dir_path(windows_lock_base_in("\\\\?\\C:\\", "", "")?, "bdc-dev-arm64", "S-1-5-21-1")? == "\\\\?\\C:\\bdc-dev-arm64-S-1-5-21-1"
     let bare = windows_lock_base_in("\\\\?\\C:", "", "")?
     assert bare == "\\\\?\\C:"
-    assert (try blood.dev.windows_private_dir_path(bare, "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path(bare, "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
     let dot = windows_lock_base_in("C:\\Temp\\..", "", "")?
     assert dot == "C:\\Temp\\.."
-    assert (try blood.dev.windows_private_dir_path(dot, "bdc-dev-arm64", "S-1-5-21-1")) is .Err(blood.dev.Fallback { .. })
+    assert (try bloody.dev.windows_private_dir_path(dot, "bdc-dev-arm64", "S-1-5-21-1")) is .Err(bloody.dev.Fallback { .. })
     assert (try windows_lock_base_in("", "", "")) is .Err(.Io(_))
 }
 
 test "ensure_windows_private_dir validates base before OS or SID lookup" {
     provide { std.os.Libc } {
-        match (try blood.dev.ensure_windows_private_dir("tmp", "bdc-dev-arm64")) {
-            .Err(blood.dev.Fallback { reason }) => assert reason.contains("absolute path"),
+        match (try bloody.dev.ensure_windows_private_dir("tmp", "bdc-dev-arm64")) {
+            .Err(bloody.dev.Fallback { reason }) => assert reason.contains("absolute path"),
             _ => assert false,
         }
     }
@@ -459,7 +459,7 @@ test "serializes case-variant and Unicode-alias output paths on macOS" {
     if std.os.target_os() != 1u8 { return }
     provide { std.os.Libc, std.sys.Host, std.tasks.Tasks = std.tasks.PoolTasks } {
         let root = provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp"
-        let dir = std.os.temp_dir(root, "blood-arm64-alias")?
+        let dir = std.os.temp_dir(root, "bdc-arm64-alias")?
         defer { std.sys.Fs.remove_tree(dir) ?? () }
 
         // Probe each alias pair via `file_id()` so we test blocking whenever the
@@ -516,7 +516,7 @@ test "serializes patch_objects and publish_objects on the shared writer lock" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.Host, std.tasks.Tasks = std.tasks.PoolTasks } {
         let root = provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp"
-        let dir = std.os.temp_dir(root, "blood-arm64-lock")?
+        let dir = std.os.temp_dir(root, "bdc-arm64-lock")?
         defer { std.sys.Fs.remove_tree(dir) ?? () }
         let path = "$dir/img"
         let lock_path = image_lock_path(path)?

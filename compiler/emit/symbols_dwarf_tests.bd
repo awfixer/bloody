@@ -4,7 +4,7 @@
 /// the exact `.bd` file and 1-based line of a function and of a trap site, and a build without
 /// `--symbols` must carry no DWARF at all. On macOS the linked checks require `dsymutil`,
 /// `dwarfdump` and `atos`; a missing tool fails the test instead of skipping its checks.
-namespace blood.emit;
+namespace bloody.emit;
 
 priv fn sd_read(path: str) -> Vec<u8> needs { std.os.Libc } fails { std.os.Errno } {
     let b = std.bytes.Bytes.new()
@@ -113,13 +113,13 @@ test "build --symbols links DWARF line tables that binfmt, dsymutil, dwarfdump a
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         // Windows emits a PDB and cannot launch this extensionless Mach-O/ELF fixture; neither
         // it nor WebAssembly has a DWARF line table to read.
-        if std.os.windows() || !build_line_tables_target(blood.drive_core.host_target_triple()) { return }
+        if std.os.windows() || !build_line_tables_target(bloody.drive_core.host_target_triple()) { return }
         let dir = ed_scratch("symbols-dwarf")?
         defer { let _ = try std.os.remove_all(dir.clone()) }
         let ws = "$dir/ws"
         let main_src = "namespace dw;\nfn main() -> u8 {\n    let got: u64 = pick(5u64)\n    if got == 0u64 { 0u8 } else { 1u8 }\n}\n"
         let util_src = "namespace dw;\n/// Reads past the end when `i` is 2 or more.\nfn pick(i: u64) -> u64 {\n    let xs: [u64; 2] = [10u64, 20u64]\n    xs[i]\n}\n"
-        blood.drive.tgt_app(ws.clone(), [
+        bloody.drive.tgt_app(ws.clone(), [
             ("src/dw_main.bd", main_src),
             ("src/dw_util.bd", util_src.clone()),
         ])?
@@ -130,15 +130,15 @@ test "build --symbols links DWARF line tables that binfmt, dsymutil, dwarfdump a
         let sym_objs = "$sym_db/k2-objects"
         let sym_rc = "$sym_objs/object_receipt"
         let sym_bin = "$dir/dw_sym"
-        let rep_sym = blood.drive.tgt_run(blood.drive.tgt_inv(sym_db.clone(), blood.drive.Command.Build { entry: "dw.main", out: sym_bin.clone(), symbols: true }), ws.clone())?
+        let rep_sym = bloody.drive.tgt_run(bloody.drive.tgt_inv(sym_db.clone(), bloody.drive.Command.Build { entry: "dw.main", out: sym_bin.clone(), symbols: true }), ws.clone())?
         assert rep_sym.code == 0u8
-        let rc_after_first = blood.drive.tgt_count_receipts(sym_rc.clone())
+        let rc_after_first = bloody.drive.tgt_count_receipts(sym_rc.clone())
         assert rc_after_first > 0u64
         // An identical second build reuses every compiled shard instead of publishing new receipts.
         let same_bin = "$dir/dw_same"
-        let rep_same = blood.drive.tgt_run(blood.drive.tgt_inv(sym_db.clone(), blood.drive.Command.Build { entry: "dw.main", out: same_bin, symbols: true }), ws.clone())?
+        let rep_same = bloody.drive.tgt_run(bloody.drive.tgt_inv(sym_db.clone(), bloody.drive.Command.Build { entry: "dw.main", out: same_bin, symbols: true }), ws.clone())?
         assert rep_same.code == 0u8
-        assert blood.drive.tgt_count_receipts(sym_rc.clone()) == rc_after_first
+        assert bloody.drive.tgt_count_receipts(sym_rc.clone()) == rc_after_first
         let ran = sd_run(sym_bin.clone(), [])?
         assert ran.status is std.sys.Exit.Code { code: 101 }
         assert ran.stderr.contains("bounds_check in app:dw.pick at src/dw_util.bd:5:")
@@ -182,22 +182,22 @@ test "build --symbols links DWARF line tables that binfmt, dsymutil, dwarfdump a
 
         // Inserting two blank lines before pick changes only the checkout anchors. The
         // semantic code is identical, and the inlined index must now be line 7.
-        blood.drive.tgt_write("$ws/src/dw_util.bd", "\n\n$util_src")?
+        bloody.drive.tgt_write("$ws/src/dw_util.bd", "\n\n$util_src")?
         let moved_bin = "$dir/dw_moved"
-        let moved = blood.drive.tgt_run(blood.drive.tgt_inv(sym_db, blood.drive.Command.Build { entry: "dw.main", out: moved_bin.clone(), symbols: true }), ws.clone())?
+        let moved = bloody.drive.tgt_run(bloody.drive.tgt_inv(sym_db, bloody.drive.Command.Build { entry: "dw.main", out: moved_bin.clone(), symbols: true }), ws.clone())?
         assert moved.code == 0u8
-        assert blood.drive.tgt_count_receipts(sym_rc) > rc_after_first
+        assert bloody.drive.tgt_count_receipts(sym_rc) > rc_after_first
         let moved_dwarf = sd_dwarf_image(moved_bin)?
         let moved_bytes: Vec<u8> = sd_debug_line(moved_dwarf)?.0 ?? fail std.Malformed { at: 14 }
         let moved_programs = binfmt.parse_debug_line(moved_bytes.view_of()) ?? fail std.Malformed { at: 15 }
         assert sd_row_address(moved_programs, "src/dw_util.bd", 7) is Option.Some
         assert sd_row_address(moved_programs, "src/dw_util.bd", 5) is Option.None
 
-        blood.drive.tgt_write("$ws/src/dw_util.bd", util_src)?
+        bloody.drive.tgt_write("$ws/src/dw_util.bd", util_src)?
         // `--dev --symbols` inlines nothing: `pick` keeps its own code, whose entry row is its `fn`
         // line (3), never the doc comment above it (2), and `main`'s call row is line 3.
         let dev_bin = "$dir/dw_dev"
-        let rep_dev = blood.drive.tgt_run(blood.drive.tgt_inv("$dir/db_dev", blood.drive.Command.Build { entry: "dw.main", out: dev_bin.clone(), dev: true, symbols: true }), ws.clone())?
+        let rep_dev = bloody.drive.tgt_run(bloody.drive.tgt_inv("$dir/db_dev", bloody.drive.Command.Build { entry: "dw.main", out: dev_bin.clone(), dev: true, symbols: true }), ws.clone())?
         assert rep_dev.code == 0u8
         let dev_dwarf = sd_dwarf_image(dev_bin.clone())?
         let (dev_line, _) = sd_debug_line(dev_dwarf)?
@@ -216,7 +216,7 @@ test "build --symbols links DWARF line tables that binfmt, dsymutil, dwarfdump a
         // Without `--symbols` nothing changes: the link carries no line table and no object any DWARF.
         let plain_db = "$dir/db_plain"
         let plain_bin = "$dir/dw_plain"
-        let rep_plain = blood.drive.tgt_run(blood.drive.tgt_inv(plain_db.clone(), blood.drive.Command.Build { entry: "dw.main", out: plain_bin.clone() }), ws)?
+        let rep_plain = bloody.drive.tgt_run(bloody.drive.tgt_inv(plain_db.clone(), bloody.drive.Command.Build { entry: "dw.main", out: plain_bin.clone() }), ws)?
         assert rep_plain.code == 0u8
         assert sd_debug_line(plain_bin)?.0 is Option.None
         assert !sd_objects_have_dwarf("$plain_db/k2-objects")?
@@ -232,7 +232,7 @@ test "a --symbols build asks for line tables on Mach-O and ELF only, under disti
     // Plain, line-table and profile builds each receive distinct shard locate digests.
     let base = ed_hash(9762)
     let spec = ShardSpec { kind: ShardKind.FnShard { bucket: ShardBucket.body(0u8) }, spec_digest: base, members: [] }
-    let no_units = Map.new<blood.query.CloseNode, DirectFnUnit>()
+    let no_units = Map.new<bloody.query.CloseNode, DirectFnUnit>()
     let off = emit_shard_spec_with_locate(spec, compiler.LocateMode.Off, no_units, Option.None).spec_digest
     let lines = emit_shard_spec_with_locate(spec, compiler.LocateMode.Lines, no_units, Option.None).spec_digest
     let prof = emit_shard_spec_with_locate(spec, compiler.LocateMode.Profile, no_units, Option.None).spec_digest

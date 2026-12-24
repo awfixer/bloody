@@ -1,7 +1,7 @@
 /// `blocking_sleep_in_task`: calling `std.time.sleep` inside `scope`, `race`, `race_ok`, `all`,
 /// `fork`, or `with_timeout` blocks the underlying OS thread and ignores structured-concurrency cancellation.
 /// Suggests `std.tasks.sleep`, which parks cooperatively and fails with `std.tasks.Cancelled`.
-namespace blood.lint;
+namespace bloody.lint;
 
 /// Whether `slot` in `subject.def` resolves directly to `std.time.sleep` (never an open dot-call
 /// slot, never a local `sleep`, never `std.tasks.sleep`, and never `std.sys.Clock.sleep`).
@@ -9,7 +9,7 @@ namespace blood.lint;
 /// handles), falling back to `subject.presentation` only when `subject.env` has no matching row.
 priv fn slot_is_std_time_sleep(subject: LintSubject, slot: u16) -> bool {
     let si = slot.to_u64()
-    if si < subject.def.slots.len() && subject.def.slots[si].target == blood.zero_hash() {
+    if si < subject.def.slots.len() && subject.def.slots[si].target == bloody.zero_hash() {
         return false
     }
     if def_slot_env_row_in(subject.def, subject.env, slot) is Option.Some(row) {
@@ -26,8 +26,8 @@ priv fn slot_is_std_time_sleep(subject: LintSubject, slot: u16) -> bool {
 priv fn call_is_blocking_time_sleep(subject: LintSubject, callee: std.meta.Def, has_member: bool) -> bool {
     if has_member || callee.id >= subject.def.refs.len() { return false }
     match subject.def.refs[callee.id] {
-        blood.DefRef.External { slot } => slot_is_std_time_sleep(subject, slot)
-        blood.DefRef.SelfRef => subject.def_name == "std.time.sleep"
+        bloody.DefRef.External { slot } => slot_is_std_time_sleep(subject, slot)
+        bloody.DefRef.SelfRef => subject.def_name == "std.time.sleep"
         _ => false
     }
 }
@@ -74,7 +74,7 @@ priv fn walk_blocking_sleep_expr(
                     mut out,
                     RuleId.BlockingSleepInTask,
                     subject.def_name,
-                    blood.Site.Expr { id: frame.id },
+                    bloody.Site.Expr { id: frame.id },
                     "`std.time.sleep` blocks the worker thread and ignores cancellation inside a concurrent task",
                     "use `std.tasks.sleep(d)` (takes `std.time.Duration`, `needs { std.tasks.Tasks } fails { std.tasks.Cancelled }`) with `?` or `try`/`catch`",
                 )
@@ -102,7 +102,7 @@ priv fn walk_blocking_sleep_expr(
 
 priv fn walk_blocking_sleep_fn(
     subject: LintSubject,
-    func: blood.DefFn,
+    func: bloody.DefFn,
     mut stack: Vec<SleepWalkFrame>,
     mut children: Vec<u32>,
     mut seen_out: Set<u32>,
@@ -123,29 +123,29 @@ priv fn check_blocking_sleep_in_task(subject: LintSubject, mut out: LintReport) 
     let seen_out: Set<u32> = Set.new<u32>()
     let seen_in: Set<u32> = Set.new<u32>()
     match subject.def.kind {
-        blood.DefKind.Fn { func } => walk_blocking_sleep_fn(subject, func, mut stack, mut children, mut seen_out, mut seen_in, mut out)
-        blood.DefKind.Test { body, guard, .. } => {
+        bloody.DefKind.Fn { func } => walk_blocking_sleep_fn(subject, func, mut stack, mut children, mut seen_out, mut seen_in, mut out)
+        bloody.DefKind.Test { body, guard, .. } => {
             walk_blocking_sleep_expr(subject, body, mut stack, mut children, mut seen_out, mut seen_in, mut out)
             if guard is Option.Some(g) {
                 walk_blocking_sleep_expr(subject, g, mut stack, mut children, mut seen_out, mut seen_in, mut out)
             }
         }
-        blood.DefKind.Const { value, .. } => walk_blocking_sleep_expr(subject, value, mut stack, mut children, mut seen_out, mut seen_in, mut out)
-        blood.DefKind.Impl { ops, derive_site, .. } => {
+        bloody.DefKind.Const { value, .. } => walk_blocking_sleep_expr(subject, value, mut stack, mut children, mut seen_out, mut seen_in, mut out)
+        bloody.DefKind.Impl { ops, derive_site, .. } => {
             if derive_site is Option.Some { return }
             for op in ops { walk_blocking_sleep_fn(subject, op.func, mut stack, mut children, mut seen_out, mut seen_in, mut out) }
         }
-        blood.DefKind.Layer { steps, ops, .. } => {
+        bloody.DefKind.Layer { steps, ops, .. } => {
             for step in steps {
                 match step {
-                    blood.LayerStep.Let { state } => walk_blocking_sleep_expr(subject, state.value, mut stack, mut children, mut seen_out, mut seen_in, mut out)
-                    blood.LayerStep.Cleanup { action, .. } => walk_blocking_sleep_expr(subject, action, mut stack, mut children, mut seen_out, mut seen_in, mut out)
+                    bloody.LayerStep.Let { state } => walk_blocking_sleep_expr(subject, state.value, mut stack, mut children, mut seen_out, mut seen_in, mut out)
+                    bloody.LayerStep.Cleanup { action, .. } => walk_blocking_sleep_expr(subject, action, mut stack, mut children, mut seen_out, mut seen_in, mut out)
                 }
             }
             for op in ops { walk_blocking_sleep_fn(subject, op.func, mut stack, mut children, mut seen_out, mut seen_in, mut out) }
         }
-        blood.DefKind.Service { ops, defaults: Option.Some(methods), .. }
-        | blood.DefKind.Trait { ops, defaults: Option.Some(methods), .. } => {
+        bloody.DefKind.Service { ops, defaults: Option.Some(methods), .. }
+        | bloody.DefKind.Trait { ops, defaults: Option.Some(methods), .. } => {
             for i in 0..ops.len() {
                 if methods.body(i) is Option.Some(body) {
                     walk_blocking_sleep_expr(subject, body, mut stack, mut children, mut seen_out, mut seen_in, mut out)

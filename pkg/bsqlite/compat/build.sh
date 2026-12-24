@@ -4,10 +4,10 @@
 #   -o, --out PATH        Output shared library path
 #   --prefix DIR          Install lib/, include/, and lib/pkgconfig/sqlite3.pc into DIR (PREFIX)
 #   --install             Install into --prefix / PREFIX (implied when --prefix or PREFIX is set)
-#   --dual                Also export bsqlite_* and blood_* runtime symbols (DUAL_EXPORT=1)
+#   --dual                Also export bsqlite_* and bloody_* runtime symbols (DUAL_EXPORT=1)
 #   --symlink             Create libsqlite3.so / libsqlite3.dylib symlink next to OUT (SYMLINK=1)
 #   --ir-dir DIR          Reuse an existing --emit-ir directory (IR_DIR)
-#   --header PATH         Generated blood_sqlite.h path (BLOOD_HEADER)
+#   --header PATH         Generated bloody_sqlite.h path (BDC_HEADER)
 #   --obj-dir DIR         Persist/reuse compiled LLVM IR bitcode objects (OBJ_DIR)
 #   --db DIR              Reuse a Bloody store directory instead of a temporary one (DB)
 set -eu
@@ -25,7 +25,7 @@ NL='
 '
 SYMLINK=${SYMLINK:-0}
 IR_DIR=${IR_DIR:-}
-BLOOD_HEADER=${BLOOD_HEADER:-}
+BDC_HEADER=${BDC_HEADER:-}
 OBJ_DIR=${OBJ_DIR:-}
 DB=${DB:-}
 
@@ -53,7 +53,7 @@ while [ "$#" -gt 0 ]; do
         --dual)       DUAL_EXPORT=1; shift ;;
         --symlink)    SYMLINK=1; shift ;;
         --ir-dir)     need_arg "$#" "$1"; IR_DIR=$2; shift 2 ;;
-        --header)     need_arg "$#" "$1"; BLOOD_HEADER=$2; shift 2 ;;
+        --header)     need_arg "$#" "$1"; BDC_HEADER=$2; shift 2 ;;
         --obj-dir)    need_arg "$#" "$1"; OBJ_DIR=$2; shift 2 ;;
         --db)         need_arg "$#" "$1"; DB=$2; shift 2 ;;
         -h|--help)
@@ -117,7 +117,7 @@ if [ -z "$OUT" ]; then
 fi
 OUT=$(abs_path "$OUT")
 [ -n "$IR_DIR" ] && IR_DIR=$(abs_path "$IR_DIR")
-[ -n "$BLOOD_HEADER" ] && BLOOD_HEADER=$(abs_path "$BLOOD_HEADER")
+[ -n "$BDC_HEADER" ] && BDC_HEADER=$(abs_path "$BDC_HEADER")
 [ -n "$OBJ_DIR" ] && OBJ_DIR=$(abs_path "$OBJ_DIR")
 [ -n "$DB" ] && DB=$(abs_path "$DB")
 
@@ -155,11 +155,11 @@ mkdir -p "$INC"
 
 if [ -n "$IR_DIR" ]; then
     IR="$IR_DIR"
-    if [ -z "$BLOOD_HEADER" ]; then
-        if [ -f "$IR/blood_sqlite.h" ]; then
-            BLOOD_HEADER="$IR/blood_sqlite.h"
+    if [ -z "$BDC_HEADER" ]; then
+        if [ -f "$IR/bloody_sqlite.h" ]; then
+            BDC_HEADER="$IR/bloody_sqlite.h"
         else
-            echo "build.sh: --ir-dir set without blood_sqlite.h; pass --header PATH" >&2
+            echo "build.sh: --ir-dir set without bloody_sqlite.h; pass --header PATH" >&2
             exit 1
         fi
     fi
@@ -188,26 +188,26 @@ else
     cp -R "$ROOT/std" "$WS/std"
     cp -R "$ROOT/pkg/bsqlite" "$WS/pkg/bsqlite"
     printf 'Workspace { members: ["std", "pkg/bsqlite", "pkg/bsqlite/cabi"] }\n' >"$WS/workspace.bd"
-    USER_HEADER="$BLOOD_HEADER"
-    if [ -z "$BLOOD_HEADER" ]; then
-        BLOOD_HEADER="$INC/blood_sqlite.h"
+    USER_HEADER="$BDC_HEADER"
+    if [ -z "$BDC_HEADER" ]; then
+        BDC_HEADER="$INC/bloody_sqlite.h"
     fi
 
     echo "build.sh: emitting IR ($BLOOD)"
     (
         cd "$WS"
         "$BLOOD" --db "$USE_DB" build bsqlite.cabi --cdylib --release --emit-ir \
-            -o "$IR" --emit-header "$BLOOD_HEADER"
+            -o "$IR" --emit-header "$BDC_HEADER"
     ) >"$TMP/ir.log" 2>&1 || {
         cat "$TMP/ir.log" >&2
         exit 1
     }
-    if [ -z "$USER_HEADER" ] && [ ! -f "$BLOOD_HEADER" ]; then
+    if [ -z "$USER_HEADER" ] && [ ! -f "$BDC_HEADER" ]; then
         echo "build.sh: emitting C header ($BLOOD)"
         (
             cd "$WS"
             "$BLOOD" --db "$USE_DB" build bsqlite.cabi --cdylib --dev \
-                -o "$TMP/libbsqlite_hdr.so" --emit-header "$BLOOD_HEADER"
+                -o "$TMP/libbsqlite_hdr.so" --emit-header "$BDC_HEADER"
         ) >"$TMP/hdr.log" 2>&1 || {
             cat "$TMP/hdr.log" >&2
             exit 1
@@ -215,12 +215,12 @@ else
     fi
 fi
 
-if [ ! -f "$BLOOD_HEADER" ]; then
-    echo "build.sh: generated header not found: $BLOOD_HEADER" >&2
+if [ ! -f "$BDC_HEADER" ]; then
+    echo "build.sh: generated header not found: $BDC_HEADER" >&2
     exit 1
 fi
-if [ "$BLOOD_HEADER" != "$INC/blood_sqlite.h" ]; then
-    cp "$BLOOD_HEADER" "$INC/blood_sqlite.h"
+if [ "$BDC_HEADER" != "$INC/bloody_sqlite.h" ]; then
+    cp "$BDC_HEADER" "$INC/bloody_sqlite.h"
 fi
 
 MANIFEST="$IR/MANIFEST.txt"
@@ -338,8 +338,8 @@ if [ "$OS" = "Darwin" ]; then
         EXP="$TMP/sqlite3_dual.exp"
         INSTALL_NAME="@rpath/$(basename "$OUT")"
         cp "$SCRIPT_DIR/sqlite3.exp" "$EXP"
-        sed -nE 's/^extern [^;]*[ *]((bsqlite|blood)_[A-Za-z0-9_]*)\(.*/_\1/p' \
-            "$INC/blood_sqlite.h" >>"$EXP"
+        sed -nE 's/^extern [^;]*[ *]((bsqlite|bloody)_[A-Za-z0-9_]*)\(.*/_\1/p' \
+            "$INC/bloody_sqlite.h" >>"$EXP"
     fi
     "$CLANG" -dynamiclib -flto=thin $SHARED_FLAGS \
         -Wl,-dead_strip \
@@ -363,11 +363,11 @@ else
         awk '
             /^[[:space:]]*local:/ {
                 print "    bsqlite_*;"
-                print "    blood_thread_enter;"
-                print "    blood_thread_leave;"
-                print "    blood_last_trap_code;"
-                print "    blood_last_trap_msg;"
-                print "    blood_cdylib_last_trap;"
+                print "    bloody_thread_enter;"
+                print "    bloody_thread_leave;"
+                print "    bloody_last_trap_code;"
+                print "    bloody_last_trap_msg;"
+                print "    bloody_cdylib_last_trap;"
             }
             { print }
         ' "$SCRIPT_DIR/sqlite3.map" >"$MAP"

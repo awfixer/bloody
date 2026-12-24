@@ -95,13 +95,13 @@ Not supported or bounded:
 
 ## Verification
 
-Run tests normally and again prefixed with `BLOOD_RT_SCRUB=1`, using `--engine native`:
+Run tests normally and again prefixed with `BDC_RT_SCRUB=1`, using `--engine native`:
 
 ```sh
-BLOOD_STD_STORE=0 BLOOD_CALLS=off bdc --db target/grpc-verify/db check pkg/grpc/ pkg/proto/gen/ apps/bproto/
-BLOOD_STD_STORE=0 BLOOD_CALLS=off bdc --db target/grpc-verify/db test --engine native pkg/grpc/
-BLOOD_STD_STORE=0 BLOOD_CALLS=off bdc --db target/grpc-verify/db test --engine native pkg/proto/gen/
-BLOOD_STD_STORE=0 BLOOD_CALLS=off bdc --db target/grpc-verify/db test --engine native apps/bproto/
+BDC_STD_STORE=0 BDC_CALLS=off bdc --db target/grpc-verify/db check pkg/grpc/ pkg/proto/gen/ apps/bproto/
+BDC_STD_STORE=0 BDC_CALLS=off bdc --db target/grpc-verify/db test --engine native pkg/grpc/
+BDC_STD_STORE=0 BDC_CALLS=off bdc --db target/grpc-verify/db test --engine native pkg/proto/gen/
+BDC_STD_STORE=0 BDC_CALLS=off bdc --db target/grpc-verify/db test --engine native apps/bproto/
 ```
 
 Run `bdc map pkg/grpc` for the module map and `bdc show <symbol>` for details. Tests live beside sources; fixtures live in [`apps/bproto`](../../apps/bproto).

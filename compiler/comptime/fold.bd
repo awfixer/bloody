@@ -10,7 +10,7 @@
 /// `StrSlice`/`SliceSub`/`BufSlice` windows (a whole-slot `mut` one aliases its base slot, which
 /// each `inout` callee works on directly), `ContractBegin`/`ContractEnd`, step-bounded `Branch`/`Switch`/`Jump` loops, and up to
 /// 10 levels of pure helper calls with up to 24 arguments (BLAKE3 `mix_round` takes 20) including disjoint whole-root `inout`
-/// slots) directly into `blood.eval.Val` without invoking the VM, `clang`, `lld-link`, or the
+/// slots) directly into `bloody.eval.Val` without invoking the VM, `clang`, `lld-link`, or the
 /// out-of-process worker. Each unbaked `LoadConstDef` and each callee is resolved once per fold.
 ///
 /// Any overflow, division by zero, out-of-range shift/index, unsupported op/type (float math,
@@ -18,13 +18,13 @@
 /// interior writes through a borrowed slice slot or a slice inside an aggregate, rebinding a `mut`
 /// slice param, slice-holding results, `@budget`, `@target`-masked bodies, or unbaked constants)
 /// or budget overrun returns `Option.None` so `comptime_exec` runs the real native
-/// library instead; `BLOOD_QUERY_PROFILE=1` prints one `ct_fold_miss` line naming why. `Diff`
+/// library instead; `BDC_QUERY_PROFILE=1` prints one `ct_fold_miss` line naming why. `Diff`
 /// mode bypasses this folder so VM-vs-native parity stays exercised.
 ///
 /// Scalar op folding, unbaking, the type, shape and const gates, and the miss trace live in
 /// `fold_aux.bd`; slice windows, little-endian loads and SIMD lanes in `lane_fold.bd`;
 /// frame state, place projections, and per-op handlers under `fold/`.
-namespace blood.comptime;
+namespace bloody.comptime;
 
 /// Power-of-two caps sized from the measured `std` + `compiler` peaks (0 `ct_fold_miss` on both):
 /// `std.CRC32_SHIFT1024` (343,278 steps / 130,898 items), `std.CRC32_T` (196,105 / 119,998),
@@ -96,15 +96,15 @@ priv fn ct_fold_simple_inst(
     f: compiler.BirFunction,
     mut st: CtFoldState,
     op: compiler.BirOp,
-    mut heap: blood.eval.Heap,
+    mut heap: bloody.eval.Heap,
     mut items: u64,
 ) -> bool {
     match op {
         compiler.BirOp.Const { dst, value } => {
-            let v: blood.eval.Val = match value {
-                compiler.BirLiteral.Unit => blood.eval.Val.Unit,
-                compiler.BirLiteral.Bool { value: b } => blood.eval.Val.Bool { b },
-                compiler.BirLiteral.Scalar { scalar, bits } => blood.eval.Val.Bits { bits: compiler.mask_scalar(bits, scalar) },
+            let v: bloody.eval.Val = match value {
+                compiler.BirLiteral.Unit => bloody.eval.Val.Unit,
+                compiler.BirLiteral.Bool { value: b } => bloody.eval.Val.Bool { b },
+                compiler.BirLiteral.Scalar { scalar, bits } => bloody.eval.Val.Bits { bits: compiler.mask_scalar(bits, scalar) },
             }
             ct_set_reg(m, f, mut st, dst, move v)
         },
@@ -117,18 +117,18 @@ priv fn ct_fold_simple_inst(
         },
         compiler.BirOp.StrConst { dst, value } => {
             if !ct_charge_extra(value.len, mut items) { return false }
-            ct_set_reg(m, f, mut st, dst, blood.eval.Val.Str { s: value.clone() })
+            ct_set_reg(m, f, mut st, dst, bloody.eval.Val.Str { s: value.clone() })
         },
         compiler.BirOp.TargetLinux { dst } => {
             let .Some(os) = cx.target_os else { return false }
             if dst.to_u64() >= st.n_regs { return false }
             let rty = f.reg_types[dst.to_u64()].to_u64()
             if rty >= m.types.len() || !(m.types[rty] is compiler.BirTypeNode.Bool) { return false }
-            ct_set_reg(m, f, mut st, dst, blood.eval.Val.Bool { b: os == 0u8 })
+            ct_set_reg(m, f, mut st, dst, bloody.eval.Val.Bool { b: os == 0u8 })
         },
         compiler.BirOp.MakeTuple { dst, elems, .. } => {
             let .Some(fields) = ct_read_reg_fields(m, mut cx, mut heap, st, elems, mut items) else { return false }
-            let rec = blood.eval.heap_put_move(mut heap, blood.eval.Cell.Record { fields })
+            let rec = bloody.eval.heap_put_move(mut heap, bloody.eval.Cell.Record { fields })
             ct_set_reg(m, f, mut st, dst, move rec)
         },
         compiler.BirOp.MakeStruct { dst, struct_hash, fields: fregs } => {
@@ -136,7 +136,7 @@ priv fn ct_fold_simple_inst(
             let sd = m.structs[si]
             if sd.repr is compiler.BirRepr.Union || fregs.len() != sd.fields.len() { return false }
             let .Some(fields) = ct_read_reg_fields(m, mut cx, mut heap, st, fregs, mut items) else { return false }
-            let rec = blood.eval.heap_put_move(mut heap, blood.eval.Cell.Record { fields })
+            let rec = bloody.eval.heap_put_move(mut heap, bloody.eval.Cell.Record { fields })
             ct_set_reg(m, f, mut st, dst, move rec)
         },
         compiler.BirOp.MakeEnum { dst, enum_hash, variant_idx, fields: fregs } => {
@@ -144,7 +144,7 @@ priv fn ct_fold_simple_inst(
             let ed = m.enums[ei]
             if variant_idx.to_u64() >= ed.variants.len() || fregs.len() != ed.variants[variant_idx.to_u64()].fields.len() { return false }
             let .Some(fields) = ct_read_reg_fields(m, mut cx, mut heap, st, fregs, mut items) else { return false }
-            let ev = blood.eval.heap_put_move(mut heap, blood.eval.Cell.Enum { variant: variant_idx, fields })
+            let ev = bloody.eval.heap_put_move(mut heap, bloody.eval.Cell.Enum { variant: variant_idx, fields })
             ct_set_reg(m, f, mut st, dst, move ev)
         },
         compiler.BirOp.Unary { dst, ty, op: uop, src } => {
@@ -176,7 +176,7 @@ priv fn ct_fold_inst(
     f: compiler.BirFunction,
     mut st: CtFoldState,
     inst: compiler.BirInst,
-    mut heap: blood.eval.Heap,
+    mut heap: bloody.eval.Heap,
     mut steps: u64,
     mut items: u64,
     depth: u64,
@@ -200,14 +200,14 @@ priv fn ct_fold_inst(
         compiler.BirOp.LendPlace { dst, place } => ct_op_load_place(m, mut cx, f, mut st, dst, place, true, mut heap, mut items),
         compiler.BirOp.SliceLen { dst, place } => {
             let .Some(n) = ct_place_len(m, f, mut cx, mut heap, st.slot_flags, mut st.slots, st.regs, place, mut items) else { return false }
-            ct_set_reg(m, f, mut st, dst, blood.eval.Val.Bits { bits: n })
+            ct_set_reg(m, f, mut st, dst, bloody.eval.Val.Bits { bits: n })
         },
         compiler.BirOp.LoadLe { dst, is_u64, src, index, bounds } => ct_op_load_le(env, mut cx, mut st, CtLoadLeOp { dst, is_u64, src, index, bounds }, mut heap, mut items),
         compiler.BirOp.TakeSlot { dst, slot } => ct_op_take_slot(m, f, mut st, dst, slot, mut heap),
         compiler.BirOp.ExtractField { dst, base, field_idx, .. } => ct_op_extract_field(m, mut cx, f, mut st, dst, base, field_idx, mut heap, mut items),
         compiler.BirOp.ExtractEnumTag { dst, src, .. } => {
             let .Some(sv) = ct_regs_view(st.regs, src) else { return false }
-            let .Ok(tv) = (try blood.eval.heap_enum_tag_val(heap, sv)) else { return false }
+            let .Ok(tv) = (try bloody.eval.heap_enum_tag_val(heap, sv)) else { return false }
             ct_set_reg(m, f, mut st, dst, move tv)
         },
         compiler.BirOp.ExtractEnumField { dst, variant_idx, field_idx, src, .. } => ct_op_extract_enum_field(m, f, mut st, dst, variant_idx, field_idx, src, heap, mut items),
@@ -221,12 +221,12 @@ priv fn ct_fold_inst(
                 bs.len
             } else {
                 match ct_regs_view(st.regs, src) {
-                    .Some(blood.eval.Val.Str { s, .. }) => s.len,
-                    .Some(blood.eval.Val.Unit) | .Some(blood.eval.Val.Bool { .. }) | .Some(blood.eval.Val.Bits { .. })
-                    | .Some(blood.eval.Val.Cell { .. }) | .Some(blood.eval.Val.Fn { .. }) | .None => return false,
+                    .Some(bloody.eval.Val.Str { s, .. }) => s.len,
+                    .Some(bloody.eval.Val.Unit) | .Some(bloody.eval.Val.Bool { .. }) | .Some(bloody.eval.Val.Bits { .. })
+                    | .Some(bloody.eval.Val.Cell { .. }) | .Some(bloody.eval.Val.Fn { .. }) | .None => return false,
                 }
             }
-            ct_set_reg(m, f, mut st, dst, blood.eval.Val.Bits { bits: n })
+            ct_set_reg(m, f, mut st, dst, bloody.eval.Val.Bits { bits: n })
         },
         compiler.BirOp.StrEq { dst, lhs, rhs } => {
             let eq: bool = if st.bregs.len() > 0u64 {
@@ -238,15 +238,15 @@ priv fn ct_fold_inst(
                 let .Some(eq) = res else { return false }
                 eq
             } else if st.regs.dense {
-                let .Some(blood.eval.Val.Str { s: a, .. }) = ct_regs_view(st.regs, lhs) else { return false }
-                let .Some(blood.eval.Val.Str { s: b, .. }) = ct_regs_view(st.regs, rhs) else { return false }
+                let .Some(bloody.eval.Val.Str { s: a, .. }) = ct_regs_view(st.regs, lhs) else { return false }
+                let .Some(bloody.eval.Val.Str { s: b, .. }) = ct_regs_view(st.regs, rhs) else { return false }
                 let .Some(eq) = ct_str_eq_cost(mut cx, a, b, mut items) else { return false }
                 eq
             } else {
                 let .Some(eq) = ct_str_eager_eq(mut cx, st.regs.map, lhs, rhs, mut items) else { return false }
                 eq
             }
-            ct_set_reg(m, f, mut st, dst, blood.eval.Val.Bool { b: eq })
+            ct_set_reg(m, f, mut st, dst, bloody.eval.Val.Bool { b: eq })
         },
         compiler.BirOp.StrConcat { dst, lhs, rhs } => ct_op_str_concat(m, mut cx, f, mut st, dst, lhs, rhs, mut items),
         compiler.BirOp.StrSlice { dst, src, start, end, .. } => ct_op_str_slice(m, f, mut st, dst, src, start, end, mut items),
@@ -286,7 +286,7 @@ priv fn ct_fold_term(
             if target == cur_bb && !st.slot_mutated { CtTermNext.Decline } else { CtTermNext.Next(target) }
         },
         compiler.BirTerminator.Branch { cond, then_bb, else_bb, .. } => {
-            let .Some(blood.eval.Val.Bool { b }) = ct_regs_view(st.regs, cond) else { return CtTermNext.Decline }
+            let .Some(bloody.eval.Val.Bool { b }) = ct_regs_view(st.regs, cond) else { return CtTermNext.Decline }
             let next_bb = if b { then_bb } else { else_bb }
             if next_bb == cur_bb && !st.slot_mutated { CtTermNext.Decline } else { CtTermNext.Next(next_bb) }
         },
@@ -297,7 +297,7 @@ priv fn ct_fold_term(
                 let canon = if signed { ct_sext(c.case, discr_ty).to_u64() } else { compiler.mask_scalar(c.case, discr_ty) }
                 if c.case != canon { return CtTermNext.Decline }
             }
-            let .Some(blood.eval.Val.Bits { bits }) = ct_regs_view(st.regs, discr) else { return CtTermNext.Decline }
+            let .Some(bloody.eval.Val.Bits { bits }) = ct_regs_view(st.regs, discr) else { return CtTermNext.Decline }
             let key = if signed { ct_sext(bits, discr_ty).to_u64() } else { compiler.mask_scalar(bits, discr_ty) }
             let next_bb = for c in cases { if c.case == key { break c.block } } else { default_bb }
             if next_bb == cur_bb && !st.slot_mutated { CtTermNext.Decline } else { CtTermNext.Next(next_bb) }
@@ -313,7 +313,7 @@ priv fn ct_fold_fn(
     f: compiler.BirFunction,
     move call_args: Vec<FoldSlot>,
     inout_backs: Vec<(u64, u32)>,
-    mut heap: blood.eval.Heap,
+    mut heap: bloody.eval.Heap,
     mut steps: u64,
     mut items: u64,
     depth: u64,
@@ -346,15 +346,15 @@ priv fn ct_fold_fn(
 
 /// Try to fold the constant initializer `entry_def` in `m` without compiling or running a native
 /// library (or invoking the VM). Returns `None` whenever the initializer could trap, exceed a
-/// budget, or use an unsupported operation; under `BLOOD_QUERY_PROFILE=1` each such decline prints
+/// budget, or use an unsupported operation; under `BDC_QUERY_PROFILE=1` each such decline prints
 /// one `ct_fold_miss` line (why, where, and the steps/items spent) to stderr.
 pub fn comptime_fold_const(
     m: compiler.BirModule,
     entry_def: u32,
     target_os: Option<u8>,
-    mut heap: blood.eval.Heap,
-) -> Option<blood.eval.Val> {
-    let prof = (provide { std.sys.Env.Snapshot } { std.sys.Env.var("BLOOD_QUERY_PROFILE") } ?? "") == "1"
+    mut heap: bloody.eval.Heap,
+) -> Option<bloody.eval.Val> {
+    let prof = (provide { std.sys.Env.Snapshot } { std.sys.Env.var("BDC_QUERY_PROFILE") } ?? "") == "1"
     let cx = ct_fold_cx_new(target_os, prof, 0u32)
     let ci: u64 = match ct_const_gate_cx(m, mut cx, entry_def, target_os) {
         .Ok(i) => i,
@@ -367,7 +367,7 @@ pub fn comptime_fold_const(
     cx.at_def = cd.init_fn.def
     let items: u64 = 0u64
     let steps: u64 = 0u64
-    let out: Option<blood.eval.Val> = match ct_fold_fn(m, mut cx, cd.init_fn, [], [], mut heap, mut steps, mut items, 0u64) {
+    let out: Option<bloody.eval.Val> = match ct_fold_fn(m, mut cx, cd.init_fn, [], [], mut heap, mut steps, mut items, 0u64) {
         .Some((FoldVal.Val(v), _)) => .Some(move v),
         .Some((FoldVal.Baked(bs), _)) => ct_materialize_baked(m, mut cx, bs, mut heap, mut items),
         .None => .None,

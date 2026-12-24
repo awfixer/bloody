@@ -12,7 +12,7 @@ pub const CLI_SUITE_VERSION: u64 = 1u64
 pub const CLI_SUITE_CORPUS_VERSION: str = "cli-suite-corpus-v3"
 
 /// The `--help` text.
-pub const CLI_SUITE_USAGE: str = "usage: bdev bench-cli-suite [--tool bgrep|bfd|bjq|bawk|bdiff|bwc|bsed|bsort|bdu|bhash|all]\n                           [--out JSON|-] [--runs N] [--pin-core SPEC] [--collect-counters LIBCNT]\n\n  --tool              tool lane to run (default: all)\n  --out               JSON report path (default: bench/cli-suite/out/cli-suite.json; - for stdout)\n  --runs              timed runs per command (default: 10; bbench needs >= 6 for a verdict)\n  --pin-core          pin execution via taskset -c SPEC (e.g. 0 or 0-3)\n  --collect-counters  collect 1-shot untimed libcnt.so counters per candidate (Linux)\n\nenvironment:\n  BENCH_CORPUS    corpus cache (default: $$XDG_CACHE_HOME/blood/bench-corpus, $$HOME/.cache/blood/bench-corpus, or $$TMPDIR/blood-bench-corpus-u<uid>)\n  BENCH_BIN       optional prebuilt Bloody tool directory (default: private per-run work dir)\n  BENCH_REBUILD   set to 1 to regenerate the corpus\n  BENCH_WARMUP    untimed warmup runs per command (default: 3)\n  BENCH_PIN_CORE  default CPU list spec for --pin-core\n  BENCH_LIBCNT    default libcnt.so path for --collect-counters\n  BENCH_KEEP      set to 1 to keep the work directory\n  BLOOD           bdc compiler CLI (default: bdc, then ~/bdc-head)\n  BLOOD_CC        C compiler for bdc build (default: clang-23 when found)\n"
+pub const CLI_SUITE_USAGE: str = "usage: bdev bench-cli-suite [--tool bgrep|bfd|bjq|bawk|bdiff|bwc|bsed|bsort|bdu|bhash|all]\n                           [--out JSON|-] [--runs N] [--pin-core SPEC] [--collect-counters LIBCNT]\n\n  --tool              tool lane to run (default: all)\n  --out               JSON report path (default: bench/cli-suite/out/cli-suite.json; - for stdout)\n  --runs              timed runs per command (default: 10; bbench needs >= 6 for a verdict)\n  --pin-core          pin execution via taskset -c SPEC (e.g. 0 or 0-3)\n  --collect-counters  collect 1-shot untimed libcnt.so counters per candidate (Linux)\n\nenvironment:\n  BENCH_CORPUS    corpus cache (default: $$XDG_CACHE_HOME/bloody/bench-corpus, $$HOME/.cache/bloody/bench-corpus, or $$TMPDIR/bdc-bench-corpus-u<uid>)\n  BENCH_BIN       optional prebuilt Bloody tool directory (default: private per-run work dir)\n  BENCH_REBUILD   set to 1 to regenerate the corpus\n  BENCH_WARMUP    untimed warmup runs per command (default: 3)\n  BENCH_PIN_CORE  default CPU list spec for --pin-core\n  BENCH_LIBCNT    default libcnt.so path for --collect-counters\n  BENCH_KEEP      set to 1 to keep the work directory\n  BLOOD           bdc compiler CLI (default: bdc, then ~/bdc-head)\n  BDC_CC        C compiler for bdc build (default: clang-23 when found)\n"
 
 /// A run that stops early: `cli-suite: msg` on stderr and exit `code`.
 pub struct CliStop {
@@ -222,28 +222,28 @@ priv fn cli_abs_nonroot_posix(p: str) -> bool {
     p.starts_with("/") && std.path.normalize_in(std.path.PathFlavor.Posix, p) != "/"
 }
 
-/// Per-user default corpus directory on POSIX: `$XDG_CACHE_HOME/blood/bench-corpus`,
-/// `$HOME/.cache/blood/bench-corpus`, or `$TMPDIR/blood-bench-corpus-u<uid>`.
+/// Per-user default corpus directory on POSIX: `$XDG_CACHE_HOME/bloody/bench-corpus`,
+/// `$HOME/.cache/bloody/bench-corpus`, or `$TMPDIR/bdc-bench-corpus-u<uid>`.
 priv fn cli_default_corpus_posix(uid: Option<u32>) -> str needs { std.sys.Env } fails { CliStop } {
     let xdg: str = cli_env_or("XDG_CACHE_HOME", "")
-    if cli_abs_nonroot_posix(xdg) { return bench_join(xdg, "blood/bench-corpus") }
+    if cli_abs_nonroot_posix(xdg) { return bench_join(xdg, "bloody/bench-corpus") }
     let home: str = cli_env_or("HOME", "")
-    if cli_abs_nonroot_posix(home) { return bench_join(home, ".cache/blood/bench-corpus") }
+    if cli_abs_nonroot_posix(home) { return bench_join(home, ".cache/bloody/bench-corpus") }
     let tmp: str = cli_env_or("TMPDIR", "/tmp")
     match uid {
-        .Some(u) => bench_join(tmp, "blood-bench-corpus-u${u.to_u64()}"),
+        .Some(u) => bench_join(tmp, "bdc-bench-corpus-u${u.to_u64()}"),
         .None => fail cli_die("cannot determine user id for default BENCH_CORPUS; set BENCH_CORPUS or XDG_CACHE_HOME"),
     }
 }
 
-/// Per-user default corpus directory on Windows: `%LOCALAPPDATA%\\blood\\bench-corpus` or `%TEMP%\\blood-bench-corpus`.
+/// Per-user default corpus directory on Windows: `%LOCALAPPDATA%\\bloody\\bench-corpus` or `%TEMP%\\bdc-bench-corpus`.
 priv fn cli_default_corpus_win() -> str needs { std.sys.Env } {
     let local: str = cli_env_or("LOCALAPPDATA", "")
     if local.len() > 0u64 {
-        return std.path.join_in(std.path.PathFlavor.Windows, local, "blood\\bench-corpus")
+        return std.path.join_in(std.path.PathFlavor.Windows, local, "bloody\\bench-corpus")
     }
     let tmp: str = cli_env_or("TEMP", cli_env_or("TMP", cli_env_or("TMPDIR", "/tmp")))
-    std.path.join_in(std.path.PathFlavor.Windows, tmp, "blood-bench-corpus")
+    std.path.join_in(std.path.PathFlavor.Windows, tmp, "bdc-bench-corpus")
 }
 
 /// `BENCH_WARMUP`, `BENCH_CORPUS` and optional `BENCH_BIN` against `pwd`, using `uid` when falling back to `$TMPDIR`.
@@ -397,7 +397,7 @@ priv fn cli_suite_run(opts: CliSuiteOpts, work: str) -> u8 needs { std.sys.Fs, s
     cli_ensure_corpus(s.corpus)?
     s.bbench = match cli_build_tool(mut s, "bbench") {
         .Some(p) => p,
-        .None => fail cli_die("could not build apps/bbench with ${s.blood}"),
+        .None => fail cli_die("could not build apps/bbench with ${s.bdc}"),
     }
     let bb: str = s.bbench.clone()
     cli_add_binary(mut s, "bbench", "engine", bb)

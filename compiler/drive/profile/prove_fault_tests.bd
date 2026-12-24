@@ -1,6 +1,6 @@
 /// Regression tests for `bdc profile --prove` propagating `QueryFault` from `closed` and
 /// `selected_link` instead of swallowing it as "no checked function body".
-namespace blood.drive;
+namespace bloody.drive;
 
 @derive(Copy, Eq)
 priv enum PpfAction {
@@ -85,13 +85,13 @@ priv fn ppf_run(
     root: str,
     db: str,
     entry: str,
-    fmt: blood.diag.RenderFormat,
-    id: blood.emit.BinaryIdentity,
+    fmt: bloody.diag.RenderFormat,
+    id: bloody.emit.BinaryIdentity,
     head_path: str,
     trip_at: u64,
     action: PpfAction,
     alt_head: str,
-) -> (blood.diag.Rendered, u64) needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
+) -> (bloody.diag.Rendered, u64) needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
     provide { PpfStore } {
         PpfGate.arm(head_path, trip_at, action, alt_head)
         let req = ProfileRequest { entry: entry.clone(), mode: ProfileMode.Prove {} }
@@ -109,7 +109,7 @@ test "profile --prove propagates QueryFault from closed and selected_link instea
         let db = "$dir/db"
         b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
         b2b_put(root, "lib.bd", "namespace app;\npub fn add(a: u64, b: u64) -> u64 { a + b }\npub fn mul(a: u64, b: u64) -> u64 { a * b }\n")
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 4, b: 5, c: 6, d: 91 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 4, b: 5, c: 6, d: 91 }, "")?
         assert b2b_check(root, db, id.clone()).code == 0u8
 
         // Build a second accepted store with a distinct owner fence to simulate a concurrent
@@ -122,9 +122,9 @@ test "profile --prove propagates QueryFault from closed and selected_link instea
         let head_path = "${k2_store_dir(db)}/HEAD"
         let alt_head = "${k2_store_dir(db2)}/HEAD"
 
-        let (base_one, opens_one) = ppf_run(root, db, "app.add", blood.diag.RenderFormat.Compact, id.clone(), head_path, 0u64, PpfAction.Pass, alt_head)
+        let (base_one, opens_one) = ppf_run(root, db, "app.add", bloody.diag.RenderFormat.Compact, id.clone(), head_path, 0u64, PpfAction.Pass, alt_head)
         assert base_one.code == 0u8
-        let (base_two, opens_two) = ppf_run(root, db, "lib.bd", blood.diag.RenderFormat.Compact, id.clone(), head_path, 0u64, PpfAction.Pass, alt_head)
+        let (base_two, opens_two) = ppf_run(root, db, "lib.bd", bloody.diag.RenderFormat.Compact, id.clone(), head_path, 0u64, PpfAction.Pass, alt_head)
         assert base_two.code == 0u8
         assert base_two.text.contains("def app.add") && base_two.text.contains("def app.mul")
         // Each selected root performs four live_fence HEAD reads: closed (enter, exit) then
@@ -135,13 +135,13 @@ test "profile --prove propagates QueryFault from closed and selected_link instea
         // Fault `closed` on the second root after the first root already proved/checked sites:
         // must exit 2 with QueryFault and stop before calling `selected_link`.
         let closed_trip = opens_two - 3u64
-        let (cf_txt, cf_opens) = ppf_run(root, db, "lib.bd", blood.diag.RenderFormat.Compact, id.clone(), head_path, closed_trip, PpfAction.SwapHead, alt_head)
+        let (cf_txt, cf_opens) = ppf_run(root, db, "lib.bd", bloody.diag.RenderFormat.Compact, id.clone(), head_path, closed_trip, PpfAction.SwapHead, alt_head)
         assert cf_txt.code == 2u8
         assert cf_txt.text.contains("superseded")
         assert !cf_txt.text.contains("no checked function body")
         assert cf_opens == closed_trip
 
-        let (cf_json, cf_jopens) = ppf_run(root, db, "lib.bd", blood.diag.RenderFormat.Json, id.clone(), head_path, closed_trip, PpfAction.SwapHead, alt_head)
+        let (cf_json, cf_jopens) = ppf_run(root, db, "lib.bd", bloody.diag.RenderFormat.Json, id.clone(), head_path, closed_trip, PpfAction.SwapHead, alt_head)
         assert cf_json.code == 2u8
         assert !cf_json.text.contains("no checked function body")
         assert cf_json.text.contains("superseded")
@@ -153,13 +153,13 @@ test "profile --prove propagates QueryFault from closed and selected_link instea
         // Fault `selected_link` on the second root after `closed` succeeded: must exit 2 with
         // QueryFault (both Superseded and Unavailable/I/O), never exit 0 as cold.
         let link_trip = opens_two - 1u64
-        let (lf_txt, lf_opens) = ppf_run(root, db, "lib.bd", blood.diag.RenderFormat.Compact, id.clone(), head_path, link_trip, PpfAction.SwapHead, alt_head)
+        let (lf_txt, lf_opens) = ppf_run(root, db, "lib.bd", bloody.diag.RenderFormat.Compact, id.clone(), head_path, link_trip, PpfAction.SwapHead, alt_head)
         assert lf_txt.code == 2u8
         assert lf_txt.text.contains("superseded")
         assert !lf_txt.text.contains("no checked function body")
         assert lf_opens == link_trip
 
-        let (lf_io, lf_io_opens) = ppf_run(root, db, "lib.bd", blood.diag.RenderFormat.Json, id.clone(), head_path, link_trip, PpfAction.IoFail, alt_head)
+        let (lf_io, lf_io_opens) = ppf_run(root, db, "lib.bd", bloody.diag.RenderFormat.Json, id.clone(), head_path, link_trip, PpfAction.IoFail, alt_head)
         assert lf_io.code == 2u8
         assert lf_io.text.contains("unavailable")
         assert !lf_io.text.contains("no checked function body")
@@ -168,7 +168,7 @@ test "profile --prove propagates QueryFault from closed and selected_link instea
         // Fault `closed` on a single-root target where zero sites were proved: must exit 2,
         // not exit 1 with "have no checked function body to prove".
         let one_trip = opens_one - 3u64
-        let (of_txt, of_opens) = ppf_run(root, db, "app.add", blood.diag.RenderFormat.Compact, id, head_path, one_trip, PpfAction.IoFail, alt_head)
+        let (of_txt, of_opens) = ppf_run(root, db, "app.add", bloody.diag.RenderFormat.Compact, id, head_path, one_trip, PpfAction.IoFail, alt_head)
         assert of_txt.code == 2u8
         assert of_txt.text.contains("unavailable")
         assert !of_txt.text.contains("no checked function body")
@@ -184,14 +184,14 @@ test "profile --prove still reports genuine cold definitions with no checked fun
         let db = "$dir/db"
         b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
         b2b_put(root, "cold.bd", "namespace app;\npub fn add(a: u64, b: u64) -> u64 { a + b }\npub const ANSWER: u64 = 42\n")
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 4, b: 5, c: 6, d: 92 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 4, b: 5, c: 6, d: 92 }, "")?
         assert b2b_check(root, db, id.clone()).code == 0u8
 
         let only_const = b2b_profile(root, b2b_inv(db, Command.Profile { req: ProfileRequest { entry: "app.ANSWER", mode: ProfileMode.Prove {} } }), id.clone())
         assert only_const.code == 1u8
         assert only_const.text.contains("no checked function body")
 
-        let only_const_json = b2b_profile(root, CliInvocation { format: blood.diag.RenderFormat.Json, ..b2b_inv(db, Command.Profile { req: ProfileRequest { entry: "app.ANSWER", mode: ProfileMode.Prove {} } }) }, id.clone())
+        let only_const_json = b2b_profile(root, CliInvocation { format: bloody.diag.RenderFormat.Json, ..b2b_inv(db, Command.Profile { req: ProfileRequest { entry: "app.ANSWER", mode: ProfileMode.Prove {} } }) }, id.clone())
         assert only_const_json.code == 1u8
         let cdoc = std.json.decode<std.json.Value>(only_const_json.text.trim())?
         assert b2b_json_get(cdoc, "ok") is std.json.Value.Bool { value: false }
@@ -214,7 +214,7 @@ test "profile --prove skips non-closed functions and emits per-site JSON" {
         b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
         b2b_put(root, "mixed.bd", "namespace app;\npub service Marker {}\npub service Counter default ZeroCounter { fn get() -> u64 }\npub layer ZeroCounter: Counter { fn get() -> u64 { 0u64 } }\npub fn add(a: u64, b: u64) -> u64 { a + b }\npub fn id<T>(move x: T) -> T { x }\npub fn uses_svc(a: u64) -> u64 needs { Counter } { a + Counter.get() }\npub fn uses_marker(a: u64) -> u64 needs { Marker } { a + 1u64 }\npub fn main() -> u64 needs { Counter } { Counter.get() + 1u64 }\n")
         b2b_put(root, "only_open.bd", "namespace app;\npub fn only_gen<T>(move x: T) -> T { x }\npub const K: u64 = 1u64\n")
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 4, b: 5, c: 6, d: 93 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 4, b: 5, c: 6, d: 93 }, "")?
         let chk = b2b_check(root, db, id)
         if chk.code != 0u8 { assert chk.text == "" }
 
@@ -224,7 +224,7 @@ test "profile --prove skips non-closed functions and emits per-site JSON" {
         assert !txt.text.contains("def app.id") && !txt.text.contains("def app.uses_svc")
         assert txt.text.contains("skipped 2 non-closed functions")
 
-        let jout = b2b_profile(root, CliInvocation { format: blood.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: ProfileRequest { entry: "mixed.bd", mode: ProfileMode.Prove {} } }) }, id)
+        let jout = b2b_profile(root, CliInvocation { format: bloody.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: ProfileRequest { entry: "mixed.bd", mode: ProfileMode.Prove {} } }) }, id)
         if jout.code != 0u8 { assert jout.text == "" }
         let rep = std.json.decode<ProveReport>(jout.text.trim())?
         assert rep.ok && rep.skipped_fns == 2u64 && rep.cold == 3u64 && rep.defs.len() == 3u64
@@ -243,12 +243,12 @@ test "profile --prove skips non-closed functions and emits per-site JSON" {
         if open_txt.code != 0u8 { assert open_txt.text == "" }
         assert open_txt.text.contains("0 proved, 0 checked") && open_txt.text.contains("skipped 1 non-closed function")
 
-        let open_json = b2b_profile(root, CliInvocation { format: blood.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: ProfileRequest { entry: "only_open.bd", mode: ProfileMode.Prove {} } }) }, id)
+        let open_json = b2b_profile(root, CliInvocation { format: bloody.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: ProfileRequest { entry: "only_open.bd", mode: ProfileMode.Prove {} } }) }, id)
         if open_json.code != 0u8 { assert open_json.text == "" }
         let orep = std.json.decode<ProveReport>(open_json.text.trim())?
         assert orep.ok && orep.skipped_fns == 1u64 && orep.cold == 1u64 && orep.proved == 0u64 && orep.checked == 0u64 && orep.defs.len() == 0u64
 
-        let one_gen = b2b_profile(root, CliInvocation { format: blood.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: ProfileRequest { entry: "app.id", mode: ProfileMode.Prove {} } }) }, id)
+        let one_gen = b2b_profile(root, CliInvocation { format: bloody.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: ProfileRequest { entry: "app.id", mode: ProfileMode.Prove {} } }) }, id)
         if one_gen.code != 0u8 { assert one_gen.text == "" }
         let grep = std.json.decode<ProveReport>(one_gen.text.trim())?
         assert grep.ok && grep.skipped_fns == 1u64 && grep.cold == 0u64 && grep.defs.len() == 0u64
@@ -260,7 +260,7 @@ test "profile --prove skips non-closed functions and emits per-site JSON" {
         b2b_put(sroot, "std/intr.bd", "namespace std;\npub fn raw_byte(s: str, i: u64) -> u8 = @intrinsic(\"str_byte\")\npub fn bump(a: u64) -> u64 { a + 1u64 }\n")
         let schk = b2b_check(sroot, sdb, id)
         if schk.code != 0u8 { assert schk.text == "" }
-        let sj = b2b_profile(sroot, CliInvocation { format: blood.diag.RenderFormat.Json, frozen: true, ..b2b_inv(sdb, Command.Profile { req: ProfileRequest { entry: "std/intr.bd", mode: ProfileMode.Prove {} } }) }, id)
+        let sj = b2b_profile(sroot, CliInvocation { format: bloody.diag.RenderFormat.Json, frozen: true, ..b2b_inv(sdb, Command.Profile { req: ProfileRequest { entry: "std/intr.bd", mode: ProfileMode.Prove {} } }) }, id)
         if sj.code != 0u8 { assert sj.text == "" }
         let srep = std.json.decode<ProveReport>(sj.text.trim())?
         assert srep.ok && srep.skipped_fns == 1u64 && srep.cold == 0u64 && srep.defs.len() == 1u64 && srep.defs[0].name == "std.bump"
@@ -279,26 +279,26 @@ test "profile --prove batches files, directories, and packages, deduplicates, an
         b2b_put(root, "pkg_a/src/b.bd", "namespace alpha;\npub fn fb(x: u64) -> u64 { x + 2u64 }\n")
         b2b_put(root, "pkg_b/package.bd", "Package { name: \"beta\", version: \"0.1.0\" }\n")
         b2b_put(root, "pkg_b/c.bd", "namespace beta;\npub fn fc(x: u64) -> u64 { x + 3u64 }\n")
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 4, b: 5, c: 6, d: 94 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 4, b: 5, c: 6, d: 94 }, "")?
         assert b2b_check(root, db, id.clone()).code == 0u8
 
         // Multi-file + duplicate target deduplicates cleanly.
         let dup_req = ProfileRequest { entry: "pkg_a/src/a.bd", mode: ProfileMode.Prove { targets: ["pkg_a/src/a.bd", "pkg_a/src/a.bd", "pkg_a/src/b.bd"] } }
-        let dup_out = b2b_profile(root, CliInvocation { format: blood.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: dup_req }) }, id.clone())
+        let dup_out = b2b_profile(root, CliInvocation { format: bloody.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: dup_req }) }, id.clone())
         if dup_out.code != 0u8 { assert dup_out.text == "" }
         let dup_rep = std.json.decode<ProveReport>(dup_out.text.trim())?
         assert dup_rep.ok && dup_rep.schema_version == 1u64 && dup_rep.defs.len() == 2u64
 
         // Directory prefix (with and without trailing slash) + package name in one call.
         let mix_req = ProfileRequest { entry: "pkg_a/src", mode: ProfileMode.Prove { targets: ["pkg_a/src", "beta"] } }
-        let mix_out = b2b_profile(root, CliInvocation { format: blood.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: mix_req }) }, id.clone())
+        let mix_out = b2b_profile(root, CliInvocation { format: bloody.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: mix_req }) }, id.clone())
         if mix_out.code != 0u8 { assert mix_out.text == "" }
         let mix_rep = std.json.decode<ProveReport>(mix_out.text.trim())?
         assert mix_rep.ok && mix_rep.defs.len() == 3u64 && mix_rep.checked == 3u64
 
         // Trailing slash directory works identically.
         let slash_req = ProfileRequest { entry: "pkg_a/src/", mode: ProfileMode.Prove { targets: ["pkg_a/src/"] } }
-        let slash_out = b2b_profile(root, CliInvocation { format: blood.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: slash_req }) }, id.clone())
+        let slash_out = b2b_profile(root, CliInvocation { format: bloody.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: slash_req }) }, id.clone())
         assert slash_out.code == 0u8
         assert (std.json.decode<ProveReport>(slash_out.text.trim())?).defs.len() == 2u64
 
@@ -319,15 +319,15 @@ test "profile --prove batches files, directories, and packages, deduplicates, an
             std.sys.Fs.make_dir_all(bin_dir)?
             let script_path = "$bin_dir/llvm-profdata"
             let fail_flag = "$dir/fail-show"
-            let script = "#!/bin/sh\nif [ -f \"$fail_flag\" ]; then\n  echo 'error: truncated profile data' >&2\n  exit 1\nfi\necho 'Instrumentation level: Front-end'\necho 'Total functions: 2'\necho 'Maximum function count: 500'\necho 'Maximum internal block count: 500'\necho 'Top 1000000 functions with the largest internal block counts: '\necho '  blood$$beta.fc$$aaaaaaaaaaaaaaaa, max count = 500'\necho '  blood$$alpha.fa$$bbbbbbbbbbbbbbbb, max count = 20'\n"
+            let script = "#!/bin/sh\nif [ -f \"$fail_flag\" ]; then\n  echo 'error: truncated profile data' >&2\n  exit 1\nfi\necho 'Instrumentation level: Front-end'\necho 'Total functions: 2'\necho 'Maximum function count: 500'\necho 'Maximum internal block count: 500'\necho 'Top 1000000 functions with the largest internal block counts: '\necho '  bloody$$beta.fc$$aaaaaaaaaaaaaaaa, max count = 500'\necho '  bloody$$alpha.fa$$bbbbbbbbbbbbbbbb, max count = 20'\n"
             profdata_t_write_exec(script_path, script)?
             let pd_file = "$dir/app.profdata"
-            blood.drive_core.write_rsp(pd_file, "fake")?
-            let old_llvm = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_LLVM_BIN") } ?? ""
+            bloody.drive_core.write_rsp(pd_file, "fake")?
+            let old_llvm = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_LLVM_BIN") } ?? ""
             defer {
-                blood.drive_core.host_setenv("BLOOD_LLVM_BIN", old_llvm)
+                bloody.drive_core.host_setenv("BDC_LLVM_BIN", old_llvm)
             }
-            blood.drive_core.host_setenv("BLOOD_LLVM_BIN", bin_dir)
+            bloody.drive_core.host_setenv("BDC_LLVM_BIN", bin_dir)
 
             let rank_req = ProfileRequest { entry: "pkg_a/src", mode: ProfileMode.Prove { targets: ["pkg_a/src", "beta"], profdata: Option.Some(pd_file.clone()) }, limit: 2u64, limit_explicit: true }
             let rank_out = b2b_profile(root, CliInvocation { frozen: true, ..b2b_inv(db, Command.Profile { req: rank_req }) }, id.clone())
@@ -340,7 +340,7 @@ test "profile --prove batches files, directories, and packages, deduplicates, an
             let p_fa = (try std.text.find(rank_out.text, "alpha.fa")).ok() ?? 999999u64
             assert p_fc < p_fa
 
-            blood.drive_core.write_rsp(fail_flag, "1")?
+            bloody.drive_core.write_rsp(fail_flag, "1")?
             let bad_pd_req = ProfileRequest { entry: "pkg_a/src/a.bd", mode: ProfileMode.Prove { targets: ["pkg_a/src/a.bd"], profdata: Option.Some(pd_file) } }
             let bad_pd_out = b2b_profile(root, CliInvocation { frozen: true, ..b2b_inv(db, Command.Profile { req: bad_pd_req }) }, id)
             assert bad_pd_out.code != 0u8 && bad_pd_out.text.contains("truncated profile data") && !bad_pd_out.text.contains("0 proved")
@@ -348,9 +348,9 @@ test "profile --prove batches files, directories, and packages, deduplicates, an
     }
 }
 
-priv fn ppf_sym_hex(root: str, db: str, entry: str, id: blood.emit.BinaryIdentity) -> str needs { std.os.Libc, std.sys.Fs, std.sys.Process } fails { blood.drive_core.IoFailed, blood.drive_core.BackingRefused } {
-    blood.dev_x64.enable_test_host_override()
-    let prof = blood.drive_core.RunProfile.with_sink(.Off)
+priv fn ppf_sym_hex(root: str, db: str, entry: str, id: bloody.emit.BinaryIdentity) -> str needs { std.os.Libc, std.sys.Fs, std.sys.Process } fails { bloody.drive_core.IoFailed, bloody.drive_core.BackingRefused } {
+    bloody.dev_x64.enable_test_host_override()
+    let prof = bloody.drive_core.RunProfile.with_sink(.Off)
     let lib = QueryStd {}
     let req = ProfileRequest { entry: entry.clone(), mode: ProfileMode.Prove {} }
     let inv = CliInvocation { frozen: true, ..b2b_inv(db, Command.Profile { req }) }
@@ -365,10 +365,10 @@ priv fn ppf_sym_hex(root: str, db: str, entry: str, id: blood.emit.BinaryIdentit
     let .Ok(link) = (try read.cs.selected_link(r.product)) else { return "" }
     let unit_names = prof_k2_unit_names(link)
     for cu in prog.units {
-        let blood.link.UnitId.Symbol { sym } = cu.id else { continue }
-        if !(cu.unit.origin is blood.link.LinkOrigin.Plain) { continue }
+        let bloody.link.UnitId.Symbol { sym } = cu.id else { continue }
+        if !(cu.unit.origin is bloody.link.LinkOrigin.Plain) { continue }
         let .Some(dn) = unit_names.get_view(cu.id) else { continue }
-        if blood.declared_join(dn.ns, dn.label) == entry {
+        if bloody.declared_join(dn.ns, dn.label) == entry {
             return compiler.symbol_hex(sym, compiler.INTERNAL_HEX_DIGITS)
         }
     }
@@ -388,7 +388,7 @@ test "profile --prove --profdata matches IR PGO semicolon prefix via sym_labels 
         b2b_put(root, "pkg_a/src/b.bd", "namespace alpha;\npub fn fb(x: u64) -> u64 { x + 2u64 }\n")
         b2b_put(root, "pkg_b/package.bd", "Package { name: \"beta\", version: \"0.1.0\" }\n")
         b2b_put(root, "pkg_b/c.bd", "namespace beta;\npub fn fc(x: u64) -> u64 { x + 3u64 }\n")
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 4, b: 5, c: 6, d: 95 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 4, b: 5, c: 6, d: 95 }, "")?
         assert b2b_check(root, db, id.clone()).code == 0u8
 
         let fa_hex = ppf_sym_hex(root, db, "alpha.fa", id.clone())?
@@ -401,18 +401,18 @@ test "profile --prove --profdata matches IR PGO semicolon prefix via sym_labels 
         let script_path = "$bin_dir/llvm-profdata"
         profdata_t_write_exec(script_path, "#!/bin/sh\ncat \"$out_file\"\n")?
         let pd_file = "$dir/app.profdata"
-        blood.drive_core.write_rsp(pd_file, "fake")?
-        let old_llvm = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_LLVM_BIN") } ?? ""
+        bloody.drive_core.write_rsp(pd_file, "fake")?
+        let old_llvm = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_LLVM_BIN") } ?? ""
         defer {
-            blood.drive_core.host_setenv("BLOOD_LLVM_BIN", old_llvm)
+            bloody.drive_core.host_setenv("BDC_LLVM_BIN", old_llvm)
         }
-        blood.drive_core.host_setenv("BLOOD_LLVM_BIN", bin_dir)
+        bloody.drive_core.host_setenv("BDC_LLVM_BIN", bin_dir)
 
         let req = ProfileRequest { entry: "pkg_a/src", mode: ProfileMode.Prove { targets: ["pkg_a/src", "beta"], profdata: Option.Some(pd_file.clone()) } }
 
         // 1. IR PGO `shard0.ll;` and `dir:1/shard0.ll;` prefixes match via `sym_labels` (scoped count 900 wins over unscoped decoy 1, rather than summing to 901 or falling to unmatched).
-        let ir_out = "Instrumentation level: IR  entry_first = 0  instrument_loop_entries = 0\nTotal functions: 4\nMaximum function count: 900\nMaximum internal block count: 900\nTotal number of blocks: 8\nTotal count: 1176\nTop 1000000 functions with the largest internal block counts: \n  shard0.ll;blood$$alpha.fa$$${fa_hex}, max count = 900\n  blood$$beta.fc$$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, max count = 200\n  dir:1/shard0.ll;blood$$alpha.fb$$${fb_hex}, max count = 75\n  blood$$alpha.fa$$00000000000000000000000000000000, max count = 1\n"
-        blood.drive_core.write_rsp(out_file, ir_out)?
+        let ir_out = "Instrumentation level: IR  entry_first = 0  instrument_loop_entries = 0\nTotal functions: 4\nMaximum function count: 900\nMaximum internal block count: 900\nTotal number of blocks: 8\nTotal count: 1176\nTop 1000000 functions with the largest internal block counts: \n  shard0.ll;bloody$$alpha.fa$$${fa_hex}, max count = 900\n  bloody$$beta.fc$$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, max count = 200\n  dir:1/shard0.ll;bloody$$alpha.fb$$${fb_hex}, max count = 75\n  bloody$$alpha.fa$$00000000000000000000000000000000, max count = 1\n"
+        bloody.drive_core.write_rsp(out_file, ir_out)?
         let ranked = b2b_profile(root, CliInvocation { frozen: true, ..b2b_inv(db, Command.Profile { req: req.clone() }) }, id.clone())
         assert ranked.code == 0u8
         assert ranked.text.contains("matched 3/3 checked functions")
@@ -426,33 +426,33 @@ test "profile --prove --profdata matches IR PGO semicolon prefix via sym_labels 
         assert p_fa < p_fc && p_fc < p_fb
 
         // 2. Exit-0 garbage stdout is refused (both text and JSON, and standalone --profdata) with no unweighted report.
-        blood.drive_core.write_rsp(out_file, "not a profdata report\n")?
+        bloody.drive_core.write_rsp(out_file, "not a profdata report\n")?
         let gar_txt = b2b_profile(root, CliInvocation { frozen: true, ..b2b_inv(db, Command.Profile { req: req.clone() }) }, id.clone())
         assert gar_txt.code != 0u8 && gar_txt.text.contains("malformed profdata") && gar_txt.text.contains(pd_file)
         assert !gar_txt.text.contains("0 proved") && !gar_txt.text.contains("CHECKED")
-        let gar_json = b2b_profile(root, CliInvocation { format: blood.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: req.clone() }) }, id.clone())
+        let gar_json = b2b_profile(root, CliInvocation { format: bloody.diag.RenderFormat.Json, frozen: true, ..b2b_inv(db, Command.Profile { req: req.clone() }) }, id.clone())
         assert gar_json.code != 0u8 && gar_json.text.contains("profdata_malformed") && gar_json.text.contains(pd_file)
         let gar_doc = std.json.decode<std.json.Value>(gar_json.text.trim())?
         assert b2b_json_get(gar_doc, "ok") is std.json.Value.Bool { value: false }
-        let gar_standalone = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: pd_file.clone() } }, "1234abcd", blood.diag.RenderFormat.Tty)
+        let gar_standalone = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: pd_file.clone() } }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert gar_standalone.code != 0u8 && gar_standalone.text.contains("malformed profdata") && gar_standalone.text.contains(pd_file)
 
         // 3. Exit-0 nonzero header with only invalid Top rows is refused.
         let bad_rows = "Instrumentation level: IR\nTotal functions: 2\nMaximum function count: 10\nMaximum internal block count: 10\nTop 10 functions with the largest internal block counts: \n  bad_row_without_max_count\n  , max count = 5\n"
-        blood.drive_core.write_rsp(out_file, bad_rows)?
+        bloody.drive_core.write_rsp(out_file, bad_rows)?
         let br_out = b2b_profile(root, CliInvocation { frozen: true, ..b2b_inv(db, Command.Profile { req: req.clone() }) }, id.clone())
         assert br_out.code != 0u8 && br_out.text.contains("malformed profdata") && br_out.text.contains(pd_file)
         assert !br_out.text.contains("0 proved") && !br_out.text.contains("CHECKED")
 
         // 4. Exit-0 valid empty profile (`Total functions: 0`) succeeds cleanly with all sites unmatched.
         let empty_out = "Instrumentation level: Front-end\nTotal functions: 0\nMaximum function count: 0\nMaximum internal block count: 0\nTotal number of blocks: 0\nTotal count: 0\nTop 10 functions with the largest internal block counts: \n"
-        blood.drive_core.write_rsp(out_file, empty_out)?
+        bloody.drive_core.write_rsp(out_file, empty_out)?
         let em_out = b2b_profile(root, CliInvocation { frozen: true, ..b2b_inv(db, Command.Profile { req: req.clone() }) }, id.clone())
         assert em_out.code == 0u8 && em_out.text.contains("matched 0/3 checked functions") && em_out.text.contains("hot=unmatched (0)")
 
         // 5. Exit-0 valid non-empty profile whose symbols do not match the target succeeds cleanly with all sites unmatched.
-        let miss_out = "Instrumentation level: IR\nTotal functions: 1\nMaximum function count: 50\nMaximum internal block count: 50\nTop 10 functions with the largest internal block counts: \n  blood$$other.unrelated$$0123456789abcdef0123456789abcdef, max count = 50\n"
-        blood.drive_core.write_rsp(out_file, miss_out)?
+        let miss_out = "Instrumentation level: IR\nTotal functions: 1\nMaximum function count: 50\nMaximum internal block count: 50\nTop 10 functions with the largest internal block counts: \n  bloody$$other.unrelated$$0123456789abcdef0123456789abcdef, max count = 50\n"
+        bloody.drive_core.write_rsp(out_file, miss_out)?
         let ms_out = b2b_profile(root, CliInvocation { frozen: true, ..b2b_inv(db, Command.Profile { req }) }, id)
         assert ms_out.code == 0u8 && ms_out.text.contains("matched 0/3 checked functions") && ms_out.text.contains("hot=unmatched (0)")
     }
@@ -460,21 +460,21 @@ test "profile --prove --profdata matches IR PGO semicolon prefix via sym_labels 
 
 test "prof_k2_attach_std_proofs attaches proofs only after Roots scope for catalog or staged edit" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
-        let saved_env = bp_save_env(["BLOOD_VERIFY", "BLOOD_STD_SNAPSHOT", "XDG_CACHE_HOME", "LOCALAPPDATA"])
+        bloody.dev_x64.enable_test_host_override()
+        let saved_env = bp_save_env(["BDC_VERIFY", "BDC_STD_SNAPSHOT", "XDG_CACHE_HOME", "LOCALAPPDATA"])
         defer { bp_restore_env(saved_env) }
-        bp_unsetenv("BLOOD_VERIFY")
-        bp_unsetenv("BLOOD_STD_SNAPSHOT")
+        bp_unsetenv("BDC_VERIFY")
+        bp_unsetenv("BDC_STD_SNAPSHOT")
         let raw_dir = std.os.temp_dir(sse_tmp(), "ppf-attach-std")?
         let dir = std.sys.Fs.resolve(raw_dir)?
         defer { lc_chmod_tree("u+w", dir); std.os.remove_all(dir) ?? () }
         let cache_home = "$dir/xdg-cache"
-        blood.drive_core.host_setenv("XDG_CACHE_HOME", cache_home)
-        blood.drive_core.host_setenv("LOCALAPPDATA", cache_home)
+        bloody.drive_core.host_setenv("XDG_CACHE_HOME", cache_home)
+        bloody.drive_core.host_setenv("LOCALAPPDATA", cache_home)
 
         assert qv2_std_seed(dir, "x + 1")? == 0u8
-        let disk = blood.drive_core.system_disk()
-        let image = blood.zero_hash()
+        let disk = bloody.drive_core.system_disk()
+        let image = bloody.zero_hash()
         qv2_std_seal(mut disk, dir, image)?
         let lib = query_std(mut disk, "$dir/sysroot", image)?
 
@@ -485,17 +485,17 @@ test "prof_k2_attach_std_proofs attaches proofs only after Roots scope for catal
         base.copy_answers = false
         base.scope = .Roots([])
         base.parameters.insert(
-            blood.query.pkg_meta_key("std"),
-            blood_core.packed(blood.PkgMeta { id: blood.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }),
+            bloody.query.pkg_meta_key("std"),
+            bloody_core.packed(bloody.PkgMeta { id: bloody.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }),
         )
         base.parameters.insert(
-            blood.query.close_target_key(),
-            blood_core.packed(blood.query.CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image: false }),
+            bloody.query.close_target_key(),
+            bloody_core.packed(bloody.query.CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image: false }),
         )
         std.sys.Fs.make_dir_all("$dir/queries")?
 
         let plain = ImportSites {}
-        let catalog = ImportSites { library: StdOverlay { catalog: .Some(StdSummary { runtime: [], sources: blood_core.ContentDigest.zero() }) } }
+        let catalog = ImportSites { library: StdOverlay { catalog: .Some(StdSummary { runtime: [], sources: bloody_core.ContentDigest.zero() }) } }
 
         // The premature call under `Workspace` scope was a silent no-op even when the catalog
         // or staged-edit gate wanted proofs; scope must be finalized to `.Roots(_)` first.
@@ -522,7 +522,7 @@ test "prof_k2_attach_std_proofs attaches proofs only after Roots scope for catal
 
         // A staged edit without a mounted upstream cannot attach proofs.
         let no_upstream = move base
-        no_upstream.upstream = Option<blood_core.ContentDigest>.None
+        no_upstream.upstream = Option<bloody_core.ContentDigest>.None
         prof_k2_attach_std_proofs(disk, lib, plain, true, mut no_upstream)
         assert no_upstream.proofs is .None
     }
@@ -530,31 +530,31 @@ test "prof_k2_attach_std_proofs attaches proofs only after Roots scope for catal
 
 test "profile --prove reuses std proofs once on a staged-catalog head" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
+        bloody.dev_x64.enable_test_host_override()
         let saved_env = bp_save_env([
-            "BLOOD_VERIFY", "BLOOD_STD_SNAPSHOT", "BLOOD_QUERY_V2_COLD", "BLOOD_RT_NOCACHE",
-            "BLOOD_NO_VERDICT_CACHE", "BLOOD_OBJ_CACHE", "BLOOD_QUERY_PROFILE",
+            "BDC_VERIFY", "BDC_STD_SNAPSHOT", "BDC_QUERY_V2_COLD", "BDC_RT_NOCACHE",
+            "BDC_NO_VERDICT_CACHE", "BDC_OBJ_CACHE", "BDC_QUERY_PROFILE",
             "XDG_CACHE_HOME", "LOCALAPPDATA",
         ])
         defer { bp_restore_env(saved_env) }
-        bp_unsetenv("BLOOD_VERIFY")
-        bp_unsetenv("BLOOD_STD_SNAPSHOT")
-        bp_unsetenv("BLOOD_QUERY_V2_COLD")
-        bp_unsetenv("BLOOD_RT_NOCACHE")
-        bp_unsetenv("BLOOD_NO_VERDICT_CACHE")
-        blood.drive_core.host_setenv("BLOOD_OBJ_CACHE", "0")
-        blood.drive_core.host_setenv("BLOOD_QUERY_PROFILE", "0")
+        bp_unsetenv("BDC_VERIFY")
+        bp_unsetenv("BDC_STD_SNAPSHOT")
+        bp_unsetenv("BDC_QUERY_V2_COLD")
+        bp_unsetenv("BDC_RT_NOCACHE")
+        bp_unsetenv("BDC_NO_VERDICT_CACHE")
+        bloody.drive_core.host_setenv("BDC_OBJ_CACHE", "0")
+        bloody.drive_core.host_setenv("BDC_QUERY_PROFILE", "0")
         let raw_dir = std.os.temp_dir(sse_tmp(), "ppf-std-proofs-once")?
         let dir = std.sys.Fs.resolve(raw_dir)?
         defer { lc_chmod_tree("u+w", dir); std.os.remove_all(dir) ?? () }
         let cache_home = "${dir}/xdg-cache"
-        blood.drive_core.host_setenv("XDG_CACHE_HOME", cache_home)
-        blood.drive_core.host_setenv("LOCALAPPDATA", cache_home)
+        bloody.drive_core.host_setenv("XDG_CACHE_HOME", cache_home)
+        bloody.drive_core.host_setenv("LOCALAPPDATA", cache_home)
 
         let std_src = "namespace std;\npub fn std_helper(x: u64) -> u64 { x + 1u64 }\nnamespace std.rt;\npub fn rt_leaf() {}\npub fn buf_flush() { rt_leaf() }\n"
         assert staged_std_source("profile prove std seed", dir, std_src) == 0u8
-        let disk = blood.drive_core.system_disk()
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 4, b: 5, c: 6, d: 96 }, "")?
+        let disk = bloody.drive_core.system_disk()
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 4, b: 5, c: 6, d: 96 }, "")?
 
         let ws = "${dir}/ws"
         b2b_put(ws, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
@@ -578,7 +578,7 @@ test "profile --prove reuses std proofs once on a staged-catalog head" {
         let lib_profile = staged_open_std("profile prove std", mut disk, dir, id)
         let target_names = "${std_bundle(lib_profile.dir, lib_profile.key)}/std.names"
         let req = ProfileRequest { entry: "app.add", mode: ProfileMode.Prove { targets: ["app.add"] } }
-        let inv = CliInvocation { db: move db, branch: "main", format: blood.diag.RenderFormat.Json, frozen: false, cmd: Command.Profile { req: req.clone() } }
+        let inv = CliInvocation { db: move db, branch: "main", format: bloody.diag.RenderFormat.Json, frozen: false, cmd: Command.Profile { req: req.clone() } }
         let p_prof = qv2_test_profile()
         let (res, opens) = provide { PpfStore } {
             PpfGate.arm(target_names, 0u64, PpfAction.Pass, "")

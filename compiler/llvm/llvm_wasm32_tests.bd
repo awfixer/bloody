@@ -51,7 +51,7 @@ priv fn w32_assert_clean_ptr_align(ir: str) needs { std.test.Asserts, std.os.Lib
 }
 
 priv fn w32_judge_opt(cc: str, triple: str, what: str, extra: Vec<str>, ir: str) needs { std.os.Libc } fails { std.os.Errno, std.sys.IoError, std.sys.Nonzero } {
-    let dir = std.os.temp_dir("/tmp", "blood-w32-judge")?
+    let dir = std.os.temp_dir("/tmp", "bdc-w32-judge")?
     defer { std.os.remove_all(dir) ?? () }
     let path = "$dir/$what.ll"
     shard_test_write(path.clone(), ir)?
@@ -145,7 +145,7 @@ test "Wasm32 target recognition, PtrWidth.B32 layouts, zero-padding { ptr, i32, 
     assert ir64.contains("{ ptr, i64, i64 }") && !ir64.contains("{ ptr, i32, i64, i64 }")
     assert !ir64.contains("wasm-export-name") && !ir64.contains("@llvm.used")
     let rt64 = unit_rt_ir(RtInput { target: "x86_64-unknown-linux-gnu", arena_capacity_bytes: 65536, unchecked_bounds: false })?
-    assert !rt64.contains("@__blood_buf_cache") && rt64.contains("@__blood_rt_tls = hidden thread_local(initialexec) global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16")
+    assert !rt64.contains("@__bloody_buf_cache") && rt64.contains("@__bloody_rt_tls = hidden thread_local(initialexec) global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16")
 }
 
 test "clang-23 accepts all shared emitter matrix wires and unit_rt_ir on wasm32-unknown-unknown and wasm32-wasip1 at -O3 -msimd128 and -O0" {
@@ -177,12 +177,12 @@ test "clang-23 accepts all shared emitter matrix wires and unit_rt_ir on wasm32-
         }
         // Verify unit_rt_ir on wasm32-unknown-unknown (freestanding) and wasm32-wasip1 (WASI libc)
         let rt_unk = unit_rt_ir(RtInput { target: "wasm32-unknown-unknown", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library })?
-        assert rt_unk.contains("@__blood_wasm_alloc") && !rt_unk.contains("@__blood_buf_cache")
+        assert rt_unk.contains("@__bloody_wasm_alloc") && !rt_unk.contains("@__bloody_buf_cache")
         w32_judge_opt(cc.clone(), "wasm32-unknown-unknown", "rt_unk_o3", ["-O3", "-msimd128"], rt_unk)?
 
         let rt_wasi = unit_rt_ir(RtInput { target: "wasm32-wasip1", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Program })?
         assert rt_wasi.contains("target triple = \"wasm32-wasip1\"")
-        assert !rt_wasi.contains("@__blood_buf_cache")
+        assert !rt_wasi.contains("@__bloody_buf_cache")
         assert !rt_wasi.contains("@sigaction") && !rt_wasi.contains("@sigaltstack")
         w32_assert_clean_ptr_align(rt_wasi)?
         w32_judge_opt(cc.clone(), "wasm32-wasip1", "rt_wasi_o3", ["-O3", "-msimd128"], rt_wasi.clone())?
@@ -567,7 +567,7 @@ priv fn w32_full_spine_wire(target: str) -> BirWire {
         11, 11, 12, 18, 1,         // r8: swiz16(v16, idx16), r9: splat16(needle), r10: eq16, r11: mask16(u32), r12: mask16_u64
         14, 14, 14, 14,            // r13: v64 load, r14: splat64(0x0f), r15: idx64, r16: swiz64
         14, 15, 1, 1,              // r17: splat64(needle), r18: eq64, r19: mask64(u64), r20: combined
-        10,                        // r21: empty [u32] slice for sha_st (0 blocks -> 0 iterations, emits @__blood_sha256_scalar!)
+        10,                        // r21: empty [u32] slice for sha_st (0 blocks -> 0 iterations, emits @__bloody_sha256_scalar!)
         9,                         // r22: empty [u8] slice for sha256 blocks
         1,                         // r23: 64u64
         3, 11, 11, 14, 14,         // r24: xor_key, r25: splat16(xor_key), r26: v16^k, r27: splat64(xor_key), r28: v64^k
@@ -600,7 +600,7 @@ priv fn w32_full_spine_wire(target: str) -> BirWire {
         ir_probe_inst(BirOp.LaneSplat { dst: 17, ty: 14, src: 0 }),
         ir_probe_inst(BirOp.LaneBinary { dst: 18, ty: 14, op: BirBinOp.Eq, lhs: 16, rhs: 17 }),
         ir_probe_inst(BirOp.LaneOp { dst: Option.Some(19), ty: 15, kind: LaneOpKind.Movemask, args: [18], place: Option.None, bounds: Bounds.Proved }),
-        // Also emit CryptoSha256Blocks over empty block slice so @__blood_sha256_scalar is emitted and compiled
+        // Also emit CryptoSha256Blocks over empty block slice so @__bloody_sha256_scalar is emitted and compiled
         ir_probe_inst(BirOp.RtSliceFromParts { dst: 21, elem_ty: 18, place: BirPlace { root: 2, projections: [] }, data: 3, len: 3 }),
         ir_probe_inst(BirOp.StorePlace { place: BirPlace { root: 2, projections: [] }, src: 21 }),
         ir_probe_inst(BirOp.RtSliceFromParts { dst: 22, elem_ty: 3, place: BirPlace { root: 2, projections: [] }, data: 3, len: 3 }),
@@ -877,7 +877,7 @@ test "end-to-end Wasm32 shard, baked ConstBlob, and freestanding runtime compile
         assert shard_ir.contains("{ ptr, i32, i64, i64 }")
         assert shard_ir.contains("@llvm.wasm.swizzle(<16 x i8>")
         assert shard_ir.contains("@llvm.wasm.bitmask.v16i8(<16 x i8>")
-        assert shard_ir.contains("@__blood_sha256_scalar")
+        assert shard_ir.contains("@__bloody_sha256_scalar")
         assert !shard_ir.contains("@llvm.x86.") && !shard_ir.contains("@llvm.aarch64.")
         for exp in ["wasm_arith", "wasm_sso_probe", "wasm_vec_probe", "wasm_simd_probe", "wasm_sizeof_probe", "wasm_closure_probe", "wasm_const_probe"] {
             assert shard_ir.contains("\"wasm-export-name\"=\"$exp\"")
@@ -894,7 +894,7 @@ test "end-to-end Wasm32 shard, baked ConstBlob, and freestanding runtime compile
 
         let rt_ir = unit_rt_ir(RtInput { target: "wasm32-unknown-unknown", arena_capacity_bytes: 65536, unchecked_bounds: false, apple_objc: false, mode: RtMode.Library })?
 
-        let dir = std.os.temp_dir("/tmp", "blood-w32-e2e")?
+        let dir = std.os.temp_dir("/tmp", "bdc-w32-e2e")?
         shard_test_write("$dir/shard.ll", shard_ir)?
         shard_test_write("$dir/const.ll", const_ir)?
         shard_test_write("$dir/meta.ll", meta_ir)?
@@ -922,7 +922,7 @@ test "end-to-end Wasm32 shard, baked ConstBlob, and freestanding runtime compile
             let sum = wasm_parse_binary(wasm_bytes)?
             assert sum.import_sections == 0
             assert wasm_has_export(sum, "memory", 2u8)
-            for exp in ["blood_alloc", "blood_free", "__blood_last_trap_ptr", "wasm_arith", "wasm_sso_probe", "wasm_vec_probe", "wasm_simd_probe", "wasm_sizeof_probe", "wasm_closure_probe", "wasm_const_probe"] {
+            for exp in ["bloody_alloc", "bloody_free", "__bloody_last_trap_ptr", "wasm_arith", "wasm_sso_probe", "wasm_vec_probe", "wasm_simd_probe", "wasm_sizeof_probe", "wasm_closure_probe", "wasm_const_probe"] {
                 assert wasm_has_export(sum, exp, 0u8)
             }
 
@@ -1029,7 +1029,7 @@ test "C_RT_SIGS: wasm32-unknown alias, i32 size_t strlen/memcmp/memchr CCall, an
         let wasm_ld = wasm_find_ld()
         if std.os.linux() { assert wasm_ld != "" }
         if wasm_ld != "" {
-            let dir = std.os.temp_dir("/tmp", "blood-w32-sizet")?
+            let dir = std.os.temp_dir("/tmp", "bdc-w32-sizet")?
             defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
             shard_test_write("$dir/u.ll", u_ir)?
             shard_test_write("$dir/rt.ll", rt_ir)?
@@ -1193,7 +1193,7 @@ test "wasm32 size_t C calls declare and call one 32-bit ABI whatever the extern'
             assert !u_ir.contains("(i32, i32) @calloc(i64") && !u_ir.contains("i64 @malloc(")
             let cc = ir_judge_cc()
             assert cc != ""
-            let dir = std.os.temp_dir("/tmp", "blood-w32-sizet-abi")?
+            let dir = std.os.temp_dir("/tmp", "bdc-w32-sizet-abi")?
             defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
             shard_test_write("$dir/u.ll", u_ir)?
             let asm = w32_run_out(cc, ["-x", "ir", "-Wno-override-module", "--target=wasm32-unknown-unknown", "-O0", "-S", "$dir/u.ll", "-o", "-"])?
@@ -1269,7 +1269,7 @@ test "wasm32 raw u64 externs of free, malloc, memcmp, memcpy and snprintf declar
             assert !u_ir.contains("@snprintf(i") && !u_ir.contains("i32 @malloc(") && !u_ir.contains("i32 @memcpy(") && !u_ir.contains("i64 @memcpy(")
             let cc = ir_judge_cc()
             assert cc != ""
-            let dir = std.os.temp_dir("/tmp", "blood-w32-raw-c")?
+            let dir = std.os.temp_dir("/tmp", "bdc-w32-raw-c")?
             defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
             shard_test_write("$dir/u.ll", u_ir)?
             let asm = w32_run_out(cc, ["-x", "ir", "-Wno-override-module", "--target=wasm32-unknown-unknown", "-O0", "-S", "$dir/u.ll", "-o", "-"])?
@@ -1324,7 +1324,7 @@ test "wasm32 narrowed signed i64 results sign-extend and their errno check types
         assert !u_ir.contains("icmp slt i64 %cbraw_")
         let cc = ir_judge_cc()
         assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-w32-sext-errno")?
+        let dir = std.os.temp_dir("/tmp", "bdc-w32-sext-errno")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/u.ll", u_ir)?
         let asm = w32_run_out(cc, ["-x", "ir", "-Wno-override-module", "--target=wasm32-wasip1", "-O0", "-S", "$dir/u.ll", "-o", "-"])?
@@ -1401,7 +1401,7 @@ test "wasm32 read and write meet WASI libc's 32-bit size_t at the declare, the c
 
             let cc = ir_judge_cc()
             assert cc != ""
-            let dir = std.os.temp_dir("/tmp", "blood-w32-rw")?
+            let dir = std.os.temp_dir("/tmp", "bdc-w32-rw")?
             defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
             shard_test_write("$dir/u.ll", u_ir)?
             let asm = w32_run_out(cc, ["-x", "ir", "-Wno-override-module", "--target=wasm32-wasip1", "-O0", "-S", "$dir/u.ll", "-o", "-"])?
@@ -1417,7 +1417,7 @@ test "WASI stdio links without libc and returns Preview 1 counts and errors" {
         let ld = wasm_find_ld()
         if std.os.linux() { assert ld != "" }
         if ld == "" { return }
-        let dir = std.os.temp_dir("/tmp", "blood-wasi-stdio")?
+        let dir = std.os.temp_dir("/tmp", "bdc-wasi-stdio")?
         defer { let _ = (try std.os.remove_all(dir)).ok() }
         let ir = unit_rt_ir(RtInput { target: "wasm32-wasip1", arena_capacity_bytes: 65536, unchecked_bounds: false })?
         shard_test_write("$dir/rt.ll", ir)?
@@ -1617,12 +1617,12 @@ test "wasm32 @export and callback trampoline with two mut u64 slices emit 32-bit
             assert cb_ir.contains("br i1 %djw32_0, label %djwok0_trap")
             assert !cb_ir.contains("icmp ne ptr %dje")
 
-            let dir = std.os.temp_dir("/tmp", "blood-w32-tramp-wrap")?
+            let dir = std.os.temp_dir("/tmp", "bdc-w32-tramp-wrap")?
             defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
             shard_test_write("$dir/exp.ll", exp_ir)?
             let _ = w32_run_out(cc, ["-x", "ir", "-Wno-override-module", "--target=$triple", "-O2", "-c", "$dir/exp.ll", "-o", ir_judge_null_out()])?
 
-            let full: str = "target datalayout = \"${shard_layout(target)}\"\ntarget triple = \"$triple\"\n$DECL_TLS_ADDR\n$DECL_UMUL_OVF_I64\n$DECL_UADD_OVF_I64\ndeclare void @__blood_trap_assertion_failed(ptr) cold noreturn nounwind\n"
+            let full: str = "target datalayout = \"${shard_layout(target)}\"\ntarget triple = \"$triple\"\n$DECL_TLS_ADDR\n$DECL_UMUL_OVF_I64\n$DECL_UADD_OVF_I64\ndeclare void @__bloody_trap_assertion_failed(ptr) cold noreturn nounwind\n"
             for s in sorted_defs(traps.sites) {
                 if s.key.starts_with("@.site_") || s.key.starts_with("@.lsite_") {
                     full.push("${s.key} = private constant i8 0\n")
@@ -1899,7 +1899,7 @@ test "wasm32 narrowed C runtime declarations, runtime defs, and combined LLVM mo
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
         assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-w32-combined-rt")?
+        let dir = std.os.temp_dir("/tmp", "bdc-w32-combined-rt")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/combined.ll", combined)?
         let asm = w32_run_out(cc.clone(), ["-x", "ir", "-Werror", "-Wno-override-module", "--target=wasm32-unknown-unknown", "-O0", "-S", "$dir/combined.ll", "-o", "-"])?
@@ -1976,7 +1976,7 @@ test "Wasm32 lowers MathUnary floor, ceil, and trunc for f32 and f64 to MVP inst
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
         assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-w32-round")?
+        let dir = std.os.temp_dir("/tmp", "bdc-w32-round")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/round.ll", ir)?
         let _ = w32_run_out(cc, ["-x", "ir", "-Werror", "-Wno-override-module", "--target=wasm32-unknown-unknown", "-O3", "-mno-simd128", "-c", "$dir/round.ll", "-o", "$dir/round.o"])?

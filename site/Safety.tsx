@@ -15,10 +15,10 @@ type Scan = (bytes: Uint8Array, byte: number) => Uint8Array
 async function loadScan(): Promise<Scan> {
   const {instance} = await instantiate()
   const wasm = instance.exports as unknown as {
-    memory: WebAssembly.Memory, blood_alloc: (n: number, align: number) => number,
+    memory: WebAssembly.Memory, bloody_alloc: (n: number, align: number) => number,
     airlock_scan: (ptr: number, n: number, b: number) => number
   }
-  const cap = 128, ptr = wasm.blood_alloc(cap, 16)
+  const cap = 128, ptr = wasm.bloody_alloc(cap, 16)
   return (bytes, byte) => {
     const n = Math.min(bytes.length, cap)
     new Uint8Array(wasm.memory.buffer, ptr, n).set(bytes.subarray(0, n))
@@ -511,7 +511,7 @@ const assembly = [
 ]
 
 export function Bounds() {
-  const [lang, pick] = useState<"blood" | "x86" | "rust">("blood")
+  const [lang, pick] = useState<"bloody" | "x86" | "rust">("bloody")
   return <section id="proof" className="bs-band">
     <div className="bs-rail"><h2>zero unsafe</h2>
       <p>safe code can load 32 bytes at once. the length check in the loop lets the compiler remove the extra bounds check in release builds.</p>
@@ -519,9 +519,9 @@ export function Bounds() {
     <div className="bs-body bs-explain">
       <Search/>
       <div className="bs-charts-head bs-charts-head-only">
-        <Tabs items={[["blood", "Bloody"], ["x86", "compiled"], ["rust", "Rust"]]} value={lang} onChange={pick} label="Byte search"/>
+        <Tabs items={[["bloody", "Bloody"], ["x86", "compiled"], ["rust", "Rust"]]} value={lang} onChange={pick} label="Byte search"/>
       </div>
-      <Pages className="ink-pages scan-versions" index={["blood","x86","rust"].indexOf(lang)}>
+      <Pages className="ink-pages scan-versions" index={["bloody","x86","rust"].indexOf(lang)}>
         <div>
           <p className="model-use scan-from">the loop condition shows the compiler that <code>load</code> stays in bounds.</p>
           <Code source={examples.simd} mark="pos + 32 <= data.len()"/>

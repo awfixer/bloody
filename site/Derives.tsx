@@ -6,8 +6,8 @@ import {craters} from "./Planets"
 import {charts, pitch, position, px, py} from "./Sky"
 import type {Derived} from "./Derived"
 import {Tabs} from "./FeatureSections"
-import {BloodNumber} from "./bloodUi"
-import {Lines, Roll, Source} from "./NeoBloodCode"
+import {BloodyNumber} from "./bloodyUi"
+import {Lines, Roll, Source} from "./NeoBloodyCode"
 import {useTravel} from "./Travel"
 import {useDerived} from "./useDerived"
 import {whoosh} from "./Click"
@@ -175,7 +175,7 @@ function Observation({api}: Demo) {
 function Stepper({label, value, set, min = 0, max}: {label: string, value: number, set: (n: number)=>void, min?: number, max: number}) {
   return <span className="derive-step">
     <button aria-label={`Fewer ${label}`} disabled={value<=min} onClick={() => set(value-1)}>−</button>
-    <strong><BloodNumber n={value}/></strong>
+    <strong><BloodyNumber n={value}/></strong>
     <button aria-label={`More ${label}`} disabled={value>=max} onClick={() => set(value+1)}>+</button>
   </span>
 }
@@ -195,7 +195,7 @@ function OrbitCommand({n, flag}: {n:number, flag:boolean}) {
     rings.current!.style.visibility = a ? "" : "hidden"
   }, false, .25, true)
   return <div className="orbit-command" role="status">
-    $ orbit<span ref={option} aria-hidden={n===1}> -n <strong><BloodNumber n={n}/></strong></span>
+    $ orbit<span ref={option} aria-hidden={n===1}> -n <strong><BloodyNumber n={n}/></strong></span>
     <span ref={rings} aria-hidden={!flag}> --rings</span>
   </div>
 }

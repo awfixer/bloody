@@ -1,4 +1,4 @@
-namespace blood.codec;
+namespace bloody.codec;
 
 /// A missing wire codec differs from a truncated or malformed stream. Discard the cursor on either failure.
 pub struct Unsupported { what: str }
@@ -12,7 +12,7 @@ pub struct SlotSite { at: u64, slot: u16 }
 /// in the input stream (`at` is relative to the start of the stream, including any member header).
 /// `projected` holds `project(bs, uses, 0, bs.len, ...)` when the decoder already built it (a plain
 /// non-`const` definition with at least one use) and is empty otherwise.
-pub struct Decoded { def: blood.Def, uses: Vec<SlotSite>, projected: Vec<u8> = [] }
+pub struct Decoded { def: bloody.Def, uses: Vec<SlotSite>, projected: Vec<u8> = [] }
 
 /// Stored templates can change reference-key order when their dependency hashes are patched.
 @derive(Copy)
@@ -22,9 +22,9 @@ pub enum OrderCheck { Strict, RelaxPatched }
 /// `projected` matches [[Decoded.projected]]: populated for plain non-`const` definitions with at
 /// least one slot site, and empty otherwise.
 pub struct SealedDecode {
-    slots: Vec<blood.Slot>
-    stem: blood.Hash
-    iface_stem: blood.Hash
+    slots: Vec<bloody.Slot>
+    stem: bloody.Hash
+    iface_stem: bloody.Hash
     uses: Vec<SlotSite>
     projected: Vec<u8> = []
 }
@@ -41,7 +41,7 @@ priv fn codec_keep_vec<T>(mut dst: Vec<T>, move src: Vec<T>, max_cap: u64) {
     }
 }
 
-priv fn codec_keep_slot_map(mut dst: Map<blood.Hash, u64>, move src: Map<blood.Hash, u64>, max_cap: u64) {
+priv fn codec_keep_slot_map(mut dst: Map<bloody.Hash, u64>, move src: Map<bloody.Hash, u64>, max_cap: u64) {
     let cap = src.capacity()
     if cap > 0u64 && cap <= max_cap && cap >= dst.capacity() {
         src.clear()
@@ -57,8 +57,8 @@ pub struct CodecScratch {
     encode_buf: Vec<u8> = []
     full_stem: Vec<u8> = []
     iface: Vec<u8> = []
-    slot_of: Map<blood.Hash, u64> = Map.new<blood.Hash, u64>()
-    refs: Vec<blood.DefRef> = []
+    slot_of: Map<bloody.Hash, u64> = Map.new<bloody.Hash, u64>()
+    refs: Vec<bloody.DefRef> = []
     types: Vec<std.meta.TyNode> = []
     exprs: Vec<std.meta.ExprNode> = []
     pats: Vec<std.meta.PatNode> = []
@@ -77,10 +77,10 @@ pub fn CodecScratch.put_encode_buf(mut scratch: CodecScratch, move buf: Vec<u8>)
 }
 
 @inline
-priv fn digest_with_hasher(mut h: std.hash.Blake3, bytes: [u8]) -> blood.Hash {
+priv fn digest_with_hasher(mut h: std.hash.Blake3, bytes: [u8]) -> bloody.Hash {
     std.hash.Blake3.reset(mut h)
     h.update(bytes)
-    blood.hash_from_bytes(h.finish())
+    bloody.hash_from_bytes(h.finish())
 }
 
 /// One decode's cursor, slot uses, ordering policy and lexical scope.
@@ -88,8 +88,8 @@ pub struct Reader {
     order: OrderCheck = OrderCheck.Strict
     at: u64 = 0
     uses: Vec<SlotSite> = []
-    slot_of: Map<blood.Hash, u64> = Map.new<blood.Hash, u64>()
-    member_uses: Map<u32, blood.SlotUse> = Map.new<u32, blood.SlotUse>()
+    slot_of: Map<bloody.Hash, u64> = Map.new<bloody.Hash, u64>()
+    member_uses: Map<u32, bloody.SlotUse> = Map.new<u32, bloody.SlotUse>()
     in_iface: bool = true
     params: u64 = 0
     type_params: u64 = 0
@@ -144,13 +144,13 @@ priv fn put_str_bytes(mut out: Vec<u8>, text: str) {
 }
 
 @inline
-pub fn slice_hash_at_checked(bs: [u8], at: u64) -> blood.Hash fails { Malformed } {
+pub fn slice_hash_at_checked(bs: [u8], at: u64) -> bloody.Hash fails { Malformed } {
     if at > bs.len || 32 > bs.len - at { fail Malformed { at } }
-    blood.Hash { a: std.bytes.load_u64_le(bs, at), b: std.bytes.load_u64_le(bs, at + 8), c: std.bytes.load_u64_le(bs, at + 16), d: std.bytes.load_u64_le(bs, at + 24) }
+    bloody.Hash { a: std.bytes.load_u64_le(bs, at), b: std.bytes.load_u64_le(bs, at + 8), c: std.bytes.load_u64_le(bs, at + 16), d: std.bytes.load_u64_le(bs, at + 24) }
 }
 
 @inline
-pub fn put_hash(mut out: Vec<u8>, h: blood.Hash) {
+pub fn put_hash(mut out: Vec<u8>, h: bloody.Hash) {
     out.reserve(32)
     out.items.push_le(h.a, 8); out.items.push_le(h.b, 8); out.items.push_le(h.c, 8); out.items.push_le(h.d, 8)
 }
@@ -170,7 +170,7 @@ pub const MAX_FROM_DEPTH: u64 = 32;
 /// walk so shared-node DAGs and pathological wide inputs fail closed in bounded time.
 pub const MAX_SCOPE_WORK: u64 = 65536;
 
-pub fn decode(bs: [u8]) -> blood.Def fails { Unsupported, Malformed } { decode_with_uses(bs)?.def }
+pub fn decode(bs: [u8]) -> bloody.Def fails { Unsupported, Malformed } { decode_with_uses(bs)?.def }
 pub fn decode_with_uses(bs: [u8]) -> Decoded fails { Unsupported, Malformed } { decode_order_with_uses(bs, OrderCheck.Strict)? }
 
 pub fn decode_order_with_uses(bs: [u8], order: OrderCheck) -> Decoded fails { Unsupported, Malformed } {
@@ -181,14 +181,14 @@ pub fn decode_order_with_uses(bs: [u8], order: OrderCheck) -> Decoded fails { Un
 /// Decode a slot-projected definition directly under `OrderCheck.RelaxPatched`, reading 2-byte
 /// `u16le` slot indices against pre-populated `slots` and deriving `stem` and `iface_stem` from
 /// `bs` (matching `decode_order_with_uses` without widening). `slots` must satisfy
-/// `blood.slot_rows_ok` and hold pairwise-distinct target hashes in first-encounter order; each
+/// `bloody.slot_rows_ok` and hold pairwise-distinct target hashes in first-encounter order; each
 /// `slots[i]`'s `iface`/`body`/`calls` flags are cleared and recomputed from the references
 /// decoded in `bs` (including member sibling merges in `merge_member_slot`), so callers can verify
 /// them against stored `SlotUse` metadata. Each `uses[i].at` is a projected-stream byte offset in
 /// `bs` (including any 41-byte member header, not a 32-byte widened `Use.at` offset); every
 /// external ref must match in order and every site must be consumed at EOF.
-pub fn decode_projected(bs: [u8], move slots: Vec<blood.Slot>, move uses: Vec<SlotSite>) -> blood.Def fails { Unsupported, Malformed } {
-    if !blood.slot_rows_ok(slots.len()) { fail Malformed { at: 0 } }
+pub fn decode_projected(bs: [u8], move slots: Vec<bloody.Slot>, move uses: Vec<SlotSite>) -> bloody.Def fails { Unsupported, Malformed } {
+    if !bloody.slot_rows_ok(slots.len()) { fail Malformed { at: 0 } }
     for i: u64 in 0..slots.len() {
         slots[i].iface = false
         slots[i].body = false
@@ -255,7 +255,7 @@ pub fn decode_plain_with_uses(bs: [u8], order: OrderCheck) -> Decoded fails { Un
 priv fn decode_plain_core(
     bs: [u8],
     mut r: Reader,
-    mut d: blood.Def,
+    mut d: bloody.Def,
     mut full_stem: Vec<u8>,
     mut iface: Vec<u8>,
     mut stem_h: std.hash.Blake3,
@@ -266,9 +266,9 @@ priv fn decode_plain_core(
     let tag = read_le(bs, mut r, 1)?.to_u8()
     let kind_tag: DefTag = def_tag_of(tag) ?? fail Unsupported { what: "definition kind $tag" }
     r.allow_self = def_tag_allows_self(kind_tag)
-    let const_iface: Option<blood.Hash> = Option.None
+    let const_iface: Option<bloody.Hash> = Option.None
     let iface_end: Option<u64> = Option.None
-    let kind: blood.DefKind = match kind_tag {
+    let kind: bloody.DefKind = match kind_tag {
         DefTag.Const => {
             let origin = read_origin(bs, mut r)?
             let ty = read_type(bs, mut r, mut d)?
@@ -290,7 +290,7 @@ priv fn decode_plain_core(
                 const_iface = Option.Some { value: digest_with_hasher(mut iface_h, full_stem.view_of()) }
                 project_span(bs, r.projected, r.uses, end_of_type, r.at, mut full_stem)?
             }
-            blood.DefKind.Const { origin, ty, value, budget, export_name }
+            bloody.DefKind.Const { origin, ty, value, budget, export_name }
         }
         DefTag.Struct | DefTag.Enum => read_nominal(kind_tag, bs, mut r, mut d)?
         DefTag.Test => {
@@ -312,7 +312,7 @@ priv fn decode_plain_core(
                 r.in_iface = false; r.params = params.len(); r.locals = r.params
                 Option.Some { value: read_expr(bs, mut r, mut d)? }
             } else { Option.None }
-            let hooks: Option<blood.PropHooks> = if r.at < bs.len && bs[r.at] == TEST_HOOKS_TRAILER {
+            let hooks: Option<bloody.PropHooks> = if r.at < bs.len && bs[r.at] == TEST_HOOKS_TRAILER {
                 let hat = r.at
                 r.at = r.at + 1
                 if !(meta is Option.Some { value: m } && m.prop is Option.Some) { fail Malformed { at: hat } }
@@ -329,15 +329,15 @@ priv fn decode_plain_core(
                 let any = read_external_ref_use(bs, mut r, mut d, true)?
                 let show = read_external_ref_use(bs, mut r, mut d, true)?
                 let reject = read_external_ref_use(bs, mut r, mut d, true)?
-                Option.Some { value: blood.PropHooks { tape, gen, memory, open_from, close_into, any, show, reject, header_provide: flags == 1u8 } }
+                Option.Some { value: bloody.PropHooks { tape, gen, memory, open_from, close_into, any, show, reject, header_provide: flags == 1u8 } }
             } else { Option.None }
-            blood.DefKind.Test { params, body, meta, guard, hooks }
+            bloody.DefKind.Test { params, body, meta, guard, hooks }
         }
         DefTag.Refined => {
             let origin = read_origin(bs, mut r)?
             let base = read_type(bs, mut r, mut d)?
             r.locals = 1
-            blood.DefKind.Refined { origin, base, rule: read_expr(bs, mut r, mut d)? }
+            bloody.DefKind.Refined { origin, base, rule: read_expr(bs, mut r, mut d)? }
         }
         DefTag.Impl => read_impl_projected(bs, mut r, mut d, mut iface)?
         DefTag.Service => {
@@ -351,7 +351,7 @@ priv fn decode_plain_core(
             tr
         }
         DefTag.Layer | DefTag.Bundle => read_table_item(kind_tag, bs, mut r, mut d, mut iface)?
-        DefTag.Fn => blood.DefKind.Fn { func: read_fn_at(bs, mut r, mut d, mut iface, FnSite.Item)? }
+        DefTag.Fn => bloody.DefKind.Fn { func: read_fn_at(bs, mut r, mut d, mut iface, FnSite.Item)? }
     }
     if r.at < bs.len && bs[r.at] == LANG_TRAILER {
         let lang_at = r.at
@@ -390,7 +390,7 @@ priv fn decode_plain_core(
     is_const
 }
 
-priv fn decode_plain_with(bs: [u8], move r: Reader, move d: blood.Def) -> Decoded fails { Unsupported, Malformed } {
+priv fn decode_plain_with(bs: [u8], move r: Reader, move d: bloody.Def) -> Decoded fails { Unsupported, Malformed } {
     let full_stem: Vec<u8> = Vec.new()
     let iface: Vec<u8> = Vec.new()
     let stem_h = std.hash.Blake3.derive_key_from_cv(STEM_CV)
@@ -402,8 +402,8 @@ priv fn decode_plain_with(bs: [u8], move r: Reader, move d: blood.Def) -> Decode
 
 priv fn codec_restore_scratch(
     mut scratch: CodecScratch,
-    move slot_of: Map<blood.Hash, u64>,
-    move refs: Vec<blood.DefRef>,
+    move slot_of: Map<bloody.Hash, u64>,
+    move refs: Vec<bloody.DefRef>,
     move types: Vec<std.meta.TyNode>,
     move exprs: Vec<std.meta.ExprNode>,
     move pats: Vec<std.meta.PatNode>,
@@ -432,7 +432,7 @@ pub fn decode_seal_with(bs: [u8], mut scratch: CodecScratch) -> SealedDecode fai
         let Decoded { def, uses, projected } = decode_member_with_uses(bs, OrderCheck.Strict)?
         let stem = def.stem
         let iface_stem = def.iface_stem
-        let blood.Def { slots, .. } = move def
+        let bloody.Def { slots, .. } = move def
         return SealedDecode { slots: move slots, stem, iface_stem, uses: move uses, projected: move projected }
     }
     let reuse_stem = bs.len > 0 && bs[0] == def_tag_byte(DefTag.Const)
@@ -461,14 +461,14 @@ pub fn decode_seal_with(bs: [u8], mut scratch: CodecScratch) -> SealedDecode fai
     } catch {
         Malformed { at } => {
             let Reader { slot_of, expr_work, expr_depths, .. } = move r
-            let blood.Def { refs, types, exprs, pats, .. } = move d
+            let bloody.Def { refs, types, exprs, pats, .. } = move d
             codec_restore_scratch(mut scratch, move slot_of, move refs, move types, move exprs, move pats, move iface, move expr_work, move expr_depths)
             if reuse_stem { codec_keep_vec(mut scratch.full_stem, move full_stem, CODEC_SCRATCH_MAX_BYTES) }
             fail Malformed { at }
         }
         Unsupported { what } => {
             let Reader { slot_of, expr_work, expr_depths, .. } = move r
-            let blood.Def { refs, types, exprs, pats, .. } = move d
+            let bloody.Def { refs, types, exprs, pats, .. } = move d
             codec_restore_scratch(mut scratch, move slot_of, move refs, move types, move exprs, move pats, move iface, move expr_work, move expr_depths)
             if reuse_stem { codec_keep_vec(mut scratch.full_stem, move full_stem, CODEC_SCRATCH_MAX_BYTES) }
             fail Unsupported { what }
@@ -477,7 +477,7 @@ pub fn decode_seal_with(bs: [u8], mut scratch: CodecScratch) -> SealedDecode fai
     let stem = d.stem
     let iface_stem = d.iface_stem
     let Reader { uses, slot_of, expr_work, expr_depths, .. } = move r
-    let blood.Def { slots, refs, types, exprs, pats, .. } = move d
+    let bloody.Def { slots, refs, types, exprs, pats, .. } = move d
     codec_restore_scratch(mut scratch, move slot_of, move refs, move types, move exprs, move pats, move iface, move expr_work, move expr_depths)
     let projected: Vec<u8> = if is_const {
         codec_keep_vec(mut scratch.full_stem, move full_stem, CODEC_SCRATCH_MAX_BYTES)
@@ -489,18 +489,18 @@ pub fn decode_seal_with(bs: [u8], mut scratch: CodecScratch) -> SealedDecode fai
 }
 
 @inline
-pub fn decode_stem(domain: str, bytes: Vec<u8>) -> blood.Hash {
+pub fn decode_stem(domain: str, bytes: Vec<u8>) -> bloody.Hash {
     let view = bytes.view_of()
     if domain == STEM_DOMAIN {
         let h = std.hash.Blake3.derive_key_from_cv(STEM_CV)
         h.update(view)
-        blood.hash_from_bytes(h.finish())
+        bloody.hash_from_bytes(h.finish())
     } else if domain == IFACE_STEM_DOMAIN {
         let h = std.hash.Blake3.derive_key_from_cv(IFACE_STEM_CV)
         h.update(view)
-        blood.hash_from_bytes(h.finish())
+        bloody.hash_from_bytes(h.finish())
     } else {
-        blood.digest(domain, view)
+        bloody.digest(domain, view)
     }
 }
 
@@ -540,22 +540,22 @@ pub const TEST_GUARD_TRAILER: u8 = 71u8
 pub const TEST_HOOKS_TRAILER: u8 = 72u8
 
 /// Write one `DefRef.External` row for a prop hook, refusing any other `DefRef` variant.
-priv fn put_external_ref(d: blood.Def, ref_id: std.meta.Def, mut out: Vec<u8>) fails { Malformed, Unsupported } {
-    if ref_id.id >= d.refs.len() || !(d.refs[ref_id.id] is blood.DefRef.External { .. }) {
+priv fn put_external_ref(d: bloody.Def, ref_id: std.meta.Def, mut out: Vec<u8>) fails { Malformed, Unsupported } {
+    if ref_id.id >= d.refs.len() || !(d.refs[ref_id.id] is bloody.DefRef.External { .. }) {
         fail Malformed { at: out.len() }
     }
     put_ref(d, ref_id, mut out)?
 }
 
 /// Read one prop hook ref and require it to be `DefRef.External` (never SelfRef, Member, or Open).
-priv fn read_external_ref_use(bs: [u8], mut r: Reader, mut d: blood.Def, calls: bool) -> std.meta.Def fails { Malformed, Unsupported } {
+priv fn read_external_ref_use(bs: [u8], mut r: Reader, mut d: bloody.Def, calls: bool) -> std.meta.Def fails { Malformed, Unsupported } {
     let at = r.at
     let ref_ = read_ref_use(bs, mut r, mut d, calls)?
-    if !(d.refs[ref_.id] is blood.DefRef.External { .. }) { fail Malformed { at } }
+    if !(d.refs[ref_.id] is bloody.DefRef.External { .. }) { fail Malformed { at } }
     ref_
 }
 
-priv fn read_test_meta(bs: [u8], mut r: Reader) -> Option<blood.TestMeta> fails { Malformed } {
+priv fn read_test_meta(bs: [u8], mut r: Reader) -> Option<bloody.TestMeta> fails { Malformed } {
     if r.at >= bs.len || bs[r.at] != TEST_META_TRAILER { return Option.None }
     r.at = r.at + 1
     let flags_at = r.at
@@ -565,7 +565,7 @@ priv fn read_test_meta(bs: [u8], mut r: Reader) -> Option<blood.TestMeta> fails 
     let skip: Option<str> = if (flags & TEST_META_SKIP) != 0u8 {
         let at = r.at
         let reason = item_text(bs, mut r)?
-        if !blood.test_skip_reason_ok(reason) { fail Malformed { at } }
+        if !bloody.test_skip_reason_ok(reason) { fail Malformed { at } }
         Option.Some { value: reason }
     } else { Option.None }
     let timeout_ms: Option<u64> = if (flags & TEST_META_TIMEOUT) != 0u8 {
@@ -578,12 +578,12 @@ priv fn read_test_meta(bs: [u8], mut r: Reader) -> Option<blood.TestMeta> fails 
     if (flags & TEST_META_TAGS) != 0u8 {
         let at = r.at
         let n = compound_count(bs, mut r)?
-        if n == 0u64 || n > blood.MAX_TEST_TAGS { fail Malformed { at } }
+        if n == 0u64 || n > bloody.MAX_TEST_TAGS { fail Malformed { at } }
         tags = Vec.with_capacity<str>(wire_cap(n))
         for i: u64 in 0..n {
             let tat = r.at
             let tag = item_text(bs, mut r)?
-            if !blood.test_tag_ok(tag) { fail Malformed { at: tat } }
+            if !bloody.test_tag_ok(tag) { fail Malformed { at: tat } }
             if i > 0u64 && !(tags[i - 1u64].cmp(tag) is Ordering.Less) { fail Malformed { at: tat } }
             tags.push(tag)
         }
@@ -591,30 +591,30 @@ priv fn read_test_meta(bs: [u8], mut r: Reader) -> Option<blood.TestMeta> fails 
     let target_mask: u8 = if (flags & TEST_META_TARGET_OS) != 0u8 {
         let at = r.at
         let mask = read_le(bs, mut r, 1)?.to_u8()
-        if mask == 0u8 || mask > blood.TARGET_OS_MASK { fail Malformed { at } }
+        if mask == 0u8 || mask > bloody.TARGET_OS_MASK { fail Malformed { at } }
         mask
     } else { 255u8 }
-    let prop: Option<blood.PropMeta> = if (flags & TEST_META_PROP) != 0u8 {
+    let prop: Option<bloody.PropMeta> = if (flags & TEST_META_PROP) != 0u8 {
         let trials: Option<u64> = if (flags & TEST_META_PROP_TRIALS) != 0u8 {
             let at = r.at
             let n = read_le(bs, mut r, 8)?
-            if !blood.prop_trials_ok(n) { fail Malformed { at } }
+            if !bloody.prop_trials_ok(n) { fail Malformed { at } }
             Option.Some { value: n }
         } else { Option.None }
         let seed: Option<u64> = if (flags & TEST_META_PROP_SEED) != 0u8 {
             Option.Some { value: read_le(bs, mut r, 8)? }
         } else { Option.None }
-        Option.Some { value: blood.PropMeta { trials, seed } }
+        Option.Some { value: bloody.PropMeta { trials, seed } }
     } else { Option.None }
-    Option.Some { value: blood.TestMeta { skip, timeout_ms, tags, target_mask, prop } }
+    Option.Some { value: bloody.TestMeta { skip, timeout_ms, tags, target_mask, prop } }
 }
 
-priv fn put_test_meta(meta: Option<blood.TestMeta>, mut out: Vec<u8>) fails { Malformed } {
+priv fn put_test_meta(meta: Option<bloody.TestMeta>, mut out: Vec<u8>) fails { Malformed } {
     let Option.Some { value: m } = meta else { return }
     if m.is_empty() { return }
     let flags: u8 = 0u8
     if m.skip is Option.Some { value: reason } {
-        if !blood.test_skip_reason_ok(reason) { fail Malformed { at: out.len() } }
+        if !bloody.test_skip_reason_ok(reason) { fail Malformed { at: out.len() } }
         flags = flags | TEST_META_SKIP
     }
     if m.timeout_ms is Option.Some { value: ms } {
@@ -622,21 +622,21 @@ priv fn put_test_meta(meta: Option<blood.TestMeta>, mut out: Vec<u8>) fails { Ma
         flags = flags | TEST_META_TIMEOUT
     }
     if m.tags.len() > 0u64 {
-        if m.tags.len() > blood.MAX_TEST_TAGS { fail Malformed { at: out.len() } }
+        if m.tags.len() > bloody.MAX_TEST_TAGS { fail Malformed { at: out.len() } }
         for i: u64 in 0..m.tags.len() {
             let tag = m.tags[i]
-            if !blood.test_tag_ok(tag) { fail Malformed { at: out.len() } }
+            if !bloody.test_tag_ok(tag) { fail Malformed { at: out.len() } }
             if i > 0u64 && !(m.tags[i - 1u64].cmp(tag) is Ordering.Less) { fail Malformed { at: out.len() } }
         }
         flags = flags | TEST_META_TAGS
     }
     if m.target_mask != 255u8 {
-        if m.target_mask == 0u8 || m.target_mask > blood.TARGET_OS_MASK { fail Malformed { at: out.len() } }
+        if m.target_mask == 0u8 || m.target_mask > bloody.TARGET_OS_MASK { fail Malformed { at: out.len() } }
         flags = flags | TEST_META_TARGET_OS
     }
     if m.prop is Option.Some { value: pm } {
         if pm.trials is Option.Some { value: n } {
-            if !blood.prop_trials_ok(n) { fail Malformed { at: out.len() } }
+            if !bloody.prop_trials_ok(n) { fail Malformed { at: out.len() } }
         }
         flags = flags | TEST_META_PROP
         if pm.trials is Option.Some { .. } { flags = flags | TEST_META_PROP_TRIALS }
@@ -662,7 +662,7 @@ priv fn read_const_export(bs: [u8], mut r: Reader) -> Option<str> fails { Malfor
     r.at = r.at + 1
     let at = r.at
     let ename = item_text(bs, mut r)?
-    if !blood.export_name_ok(ename) { fail Malformed { at } }
+    if !bloody.export_name_ok(ename) { fail Malformed { at } }
     Option.Some { value: ename }
 }
 
@@ -670,34 +670,34 @@ priv fn read_const_export(bs: [u8], mut r: Reader) -> Option<str> fails { Malfor
 /// on a `fn`, `struct` or `enum`, as `resolve` admits it. Bytes naming any other never decode,
 /// and a definition holding one never encodes.
 priv fn lang_trailer_ok(tag: DefTag, lang: str) -> bool {
-    (tag is DefTag.Fn || tag is DefTag.Struct || tag is DefTag.Enum) && blood.lang_item_known(lang)
+    (tag is DefTag.Fn || tag is DefTag.Struct || tag is DefTag.Enum) && bloody.lang_item_known(lang)
 }
 
-priv fn def_kind_tag(kind: blood.DefKind) -> Option<DefTag> {
+priv fn def_kind_tag(kind: bloody.DefKind) -> Option<DefTag> {
     match kind {
-        blood.DefKind.Fn { .. } => Option.Some { value: DefTag.Fn }
-        blood.DefKind.Struct { .. } => Option.Some { value: DefTag.Struct }
-        blood.DefKind.Enum { .. } => Option.Some { value: DefTag.Enum }
-        blood.DefKind.Const { .. } => Option.Some { value: DefTag.Const }
-        blood.DefKind.Test { .. } => Option.Some { value: DefTag.Test }
-        blood.DefKind.Service { .. } => Option.Some { value: DefTag.Service }
-        blood.DefKind.Layer { .. } => Option.Some { value: DefTag.Layer }
-        blood.DefKind.Refined { .. } => Option.Some { value: DefTag.Refined }
-        blood.DefKind.Trait { .. } => Option.Some { value: DefTag.Trait }
-        blood.DefKind.Impl { .. } => Option.Some { value: DefTag.Impl }
-        blood.DefKind.Bundle { .. } => Option.Some { value: DefTag.Bundle }
-        blood.DefKind.Unsupported { .. } => Option.None
+        bloody.DefKind.Fn { .. } => Option.Some { value: DefTag.Fn }
+        bloody.DefKind.Struct { .. } => Option.Some { value: DefTag.Struct }
+        bloody.DefKind.Enum { .. } => Option.Some { value: DefTag.Enum }
+        bloody.DefKind.Const { .. } => Option.Some { value: DefTag.Const }
+        bloody.DefKind.Test { .. } => Option.Some { value: DefTag.Test }
+        bloody.DefKind.Service { .. } => Option.Some { value: DefTag.Service }
+        bloody.DefKind.Layer { .. } => Option.Some { value: DefTag.Layer }
+        bloody.DefKind.Refined { .. } => Option.Some { value: DefTag.Refined }
+        bloody.DefKind.Trait { .. } => Option.Some { value: DefTag.Trait }
+        bloody.DefKind.Impl { .. } => Option.Some { value: DefTag.Impl }
+        bloody.DefKind.Bundle { .. } => Option.Some { value: DefTag.Bundle }
+        bloody.DefKind.Unsupported { .. } => Option.None
     }
 }
 
 /// Every concrete `DefKind` follows `def_tag_allows_self`. Scratch `DefKind.Unsupported`
 /// definitions (from `empty_def()`) remain permissive for standalone fragment encoders because
 /// they carry no writer flag; `encode` and `put_member` reject `Unsupported`.
-priv fn def_allows_self(kind: blood.DefKind) -> bool {
+priv fn def_allows_self(kind: bloody.DefKind) -> bool {
     if def_kind_tag(kind) is Option.Some { value: tag } { def_tag_allows_self(tag) } else { true }
 }
 
-pub fn encode(d: blood.Def) -> Vec<u8> fails { Unsupported, Malformed } {
+pub fn encode(d: bloody.Def) -> Vec<u8> fails { Unsupported, Malformed } {
     if d.group is Option.Some {
         return put_member(d)?
     }
@@ -708,7 +708,7 @@ pub fn encode(d: blood.Def) -> Vec<u8> fails { Unsupported, Malformed } {
 
 /// Like [[encode]], clearing and reusing `out`'s backing buffer for plain (non-group) definitions.
 /// On failure `out` may hold partial bytes; callers reusing it across items should clear it.
-pub fn encode_into(d: blood.Def, mut out: Vec<u8>) fails { Unsupported, Malformed } {
+pub fn encode_into(d: bloody.Def, mut out: Vec<u8>) fails { Unsupported, Malformed } {
     out.clear()
     if d.group is Option.Some {
         out = put_member(d)?
@@ -717,20 +717,20 @@ pub fn encode_into(d: blood.Def, mut out: Vec<u8>) fails { Unsupported, Malforme
     let est = 64 + d.exprs.len() * 10 + d.types.len() * 4 + ref_wire_bytes(d)
     out.reserve(est)
     match d.kind {
-        blood.DefKind.Const { origin, ty, value, budget, export_name } => {
+        bloody.DefKind.Const { origin, ty, value, budget, export_name } => {
             out.push(def_tag_byte(DefTag.Const)); put_origin(mut out, origin); put_type(d, ty, mut out)?; put_expr(d, value, mut out)?
             put_budget(mut out, budget, false)?
             if export_name is Option.Some { value: ename } {
-                if !blood.export_name_ok(ename) { fail Malformed { at: out.len() } }
+                if !bloody.export_name_ok(ename) { fail Malformed { at: out.len() } }
                 out.push(CONST_EXPORT_TRAILER); put_item_text(ename, mut out)?
             }
         }
-        blood.DefKind.Fn { func } => put_fn_at(d, func, mut out, 0)?
-        blood.DefKind.Refined { origin, base, rule } => {
+        bloody.DefKind.Fn { func } => put_fn_at(d, func, mut out, 0)?
+        bloody.DefKind.Refined { origin, base, rule } => {
             out.push(def_tag_byte(DefTag.Refined)); put_origin(mut out, origin); put_type(d, base, mut out)?
             put_expr_in_scope(d, rule, mut out, 0, 1)?
         }
-        blood.DefKind.Test { params, body, meta, guard, hooks } => {
+        bloody.DefKind.Test { params, body, meta, guard, hooks } => {
             out.push(def_tag_byte(DefTag.Test)); put_params(d, params, mut out)?; put_expr(d, body, mut out)?; put_test_meta(meta, mut out)?
             if guard is Option.Some { value: g } {
                 if !(meta is Option.Some { value: m } && m.prop is Option.Some) { fail Malformed { at: out.len() } }
@@ -750,10 +750,10 @@ pub fn encode_into(d: blood.Def, mut out: Vec<u8>) fails { Unsupported, Malforme
                 put_external_ref(d, h.reject, mut out)?
             }
         }
-        blood.DefKind.Impl { .. } => put_impl(d, mut out)?
-        blood.DefKind.Service { .. } | blood.DefKind.Layer { .. } | blood.DefKind.Trait { .. } | blood.DefKind.Bundle { .. } => put_table_item(d, mut out)?
-        blood.DefKind.Struct { .. } | blood.DefKind.Enum { .. } => put_nominal(d, mut out)?
-        blood.DefKind.Unsupported { .. } => fail Unsupported { what: "definition kind" }
+        bloody.DefKind.Impl { .. } => put_impl(d, mut out)?
+        bloody.DefKind.Service { .. } | bloody.DefKind.Layer { .. } | bloody.DefKind.Trait { .. } | bloody.DefKind.Bundle { .. } => put_table_item(d, mut out)?
+        bloody.DefKind.Struct { .. } | bloody.DefKind.Enum { .. } => put_nominal(d, mut out)?
+        bloody.DefKind.Unsupported { .. } => fail Unsupported { what: "definition kind" }
     }
     if d.lang.len != 0 {
         let lang_ok: bool = if def_kind_tag(d.kind) is Option.Some { value: tag } { lang_trailer_ok(tag, d.lang) } else { false }
@@ -765,10 +765,10 @@ pub fn encode_into(d: blood.Def, mut out: Vec<u8>) fails { Unsupported, Malforme
 /// One encoding of every `DefRef` row (`put_ref_raw`): a tag byte, plus a 32-byte hash for
 /// `External` or a u32le index for `Member`. A capacity hint only, so it stops at `REF_EST_CAP`
 /// and the buffer grows past it on demand.
-priv fn ref_wire_bytes(d: blood.Def) -> u64 {
+priv fn ref_wire_bytes(d: bloody.Def) -> u64 {
     let n: u64 = 0
     for x in d.refs {
-        n = n + if x is blood.DefRef.External { 33 } else if x is blood.DefRef.Member { 5 } else { 1 }
+        n = n + if x is bloody.DefRef.External { 33 } else if x is bloody.DefRef.Member { 5 } else { 1 }
         if n >= REF_EST_CAP { return REF_EST_CAP }
     }
     n
@@ -778,14 +778,14 @@ priv const REF_EST_CAP: u64 = 1 << 32
 
 /// The domain tag every definition hash outside a recursion group starts with. `def_hash` and the
 /// store's branch-head vintage both read it.
-pub const DEF_DOMAIN: str = "blood.def.v4"
+pub const DEF_DOMAIN: str = "bloody.def.v4"
 
 /// The domain of a definition's full `stem`: its whole encoded body with every external slot hash
 /// projected in. The store's branch-head vintage reads it, so it is stated here once.
-pub const STEM_DOMAIN: str = "blood.stem.v1"
+pub const STEM_DOMAIN: str = "bloody.stem.v1"
 
 /// The domain of a definition's `iface_stem`, the interface-only projection of the same bytes.
-pub const IFACE_STEM_DOMAIN: str = "blood.iface-stem.v1"
+pub const IFACE_STEM_DOMAIN: str = "bloody.iface-stem.v1"
 
 priv const STEM_CV: [u32; 8] = std.hash.derive_key_cv_short(STEM_DOMAIN)
 priv const IFACE_STEM_CV: [u32; 8] = std.hash.derive_key_cv_short(IFACE_STEM_DOMAIN)

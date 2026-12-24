@@ -1,11 +1,11 @@
 /**
- * Lazy-loaded live Requiem engine for every public page on blood-lang.org.
- * Never imported on cold page load: bloodGroove.ts fetches this chunk ONLY after a visitor
+ * Lazy-loaded live Requiem engine for every public page on bloody-lang.org.
+ * Never imported on cold page load: bloodyGroove.ts fetches this chunk ONLY after a visitor
  * starts holding ← or → across tabs. Each route plays its own Requiem variation and WebGPU/WebGL2
  * coarse-ink finale through the full 20-bar progression.
  */
 
-import { hushTabSfx, setTabSfxGain } from "./bloodSfx"
+import { hushTabSfx, setTabSfxGain } from "./bloodySfx"
 import {
   createHemoAnimeOpController,
   getHemoAnimeVariantMeta,
@@ -33,8 +33,8 @@ interface RoutePreset {
 }
 
 const ROUTE_PRESETS: Record<string, RoutePreset> = {
-  "/": { id: "infinite-blood", finale: "shatter" },
-  "/teaser": { id: "infinite-blood", finale: "shatter" },
+  "/": { id: "infinite-bloody", finale: "shatter" },
+  "/teaser": { id: "infinite-bloody", finale: "shatter" },
   "/bgrep": { id: "iron-abbey", finale: "shatter" },
   "/bfd": { id: "catacomb", finale: "bloom" },
   "/bdu": { id: "acid-monastery", finale: "caustic" },
@@ -85,7 +85,7 @@ const ACT_LABELS: Record<RequiemPhase, string | null> = {
   lockin: null,
   doubletime: "double-time",
   choir: "choir",
-  rain: "blood rain",
+  rain: "bloody rain",
   freeze: "freeze",
   return: "return",
   verdict: "finale",

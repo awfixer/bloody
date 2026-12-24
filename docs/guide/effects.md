@@ -45,7 +45,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
 - `?` propagates; on Option/Result values it early-returns `.None`/`.Err(e)` when the fn returns that enum. `??` defaults a failure or `.None` (right-associative). `try f()`, or `try { .. }` with no `catch`, turns one error type into a `Result<T, E>`.
 - `try { .. } catch { .. }`: name an enum error's variant; `|` joins patterns, even across error types; cover every failure or end `_ => ?` / `_ => v`. `SilentCatch`/`EmptyCatchSwallow` warn on dropping catch-alls or `()`/`""` arms.
 - `catch` guards must be pure read-only: no assignment, mutation, move, `defer`, `fail`, or `needs` calls (`invalid_pattern_guard`).
-- `main` returns `()` or its `u8` exit status. Uncaught failures print `blood failure:` and exit 1; catch them to say more.
+- `main` returns `()` or its `u8` exit status. Uncaught failures print `bloody failure:` and exit 1; catch them to say more.
 - A last arm `e => ..` catches what the earlier arms leave. If that's one error type, `"$e"` prints it (with `Show`). If it's several, `e` can only be raised again (`fail e`), so give each type its own arm: `std.sys.IoError { path, kind } => ..`.
 
 ## defer and errdefer

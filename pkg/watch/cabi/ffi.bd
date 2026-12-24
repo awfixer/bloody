@@ -1,10 +1,10 @@
 /// The C11 `@export` ABI for hosts that are not Bloody (an Electron main process, a Rust daemon).
 /// One opaque `u64` handle owns one `std.sync.Shared<std.sync.Mutex<FfiWatch>>` in `std.hot`. Calls
 /// briefly clone the `Shared` reference without leaving the `std.hot` slot `TAKEN`, so a concurrent
-/// `blood_watch_close` while `blood_watch_next` is blocked retires the slot immediately and defers
-/// closing the underlying `Watch` until `blood_watch_next` returns. Zero OS branches.
+/// `bloody_watch_close` while `bloody_watch_next` is blocked retires the slot immediately and defers
+/// closing the underlying `Watch` until `bloody_watch_next` returns. Zero OS branches.
 ///
-/// Wire format of `blood_watch_next` (little-endian), repeated until the buffer or the batch ends:
+/// Wire format of `bloody_watch_next` (little-endian), repeated until the buffer or the batch ends:
 ///
 ///     [0]      kind   u8   1 = create, 2 = update, 3 = delete, 4 = overflow
 ///     [1]      flags  u8   reserved, always 0
@@ -12,7 +12,7 @@
 ///     [4..8]   len    u32  path byte length, or the root id for an overflow record
 ///     [8..]    path   len bytes, not NUL-terminated
 ///
-/// `blood_watch_next` returns the bytes written. Records that do not fit are kept in the handle and
+/// `bloody_watch_next` returns the bytes written. Records that do not fit are kept in the handle and
 /// delivered on the next call, in order, so a small buffer loses nothing; pass at least
 /// `8 + PATH_MAX` bytes to always make progress.
 namespace watch.cabi
@@ -38,7 +38,7 @@ priv fn wire_kind(tag: u8) -> Option<WireKind> {
 
 priv const WIRE_HDR: u64 = 8u64
 
-/// Partial-batch wire bytes kept per handle across `blood_watch_next` calls.
+/// Partial-batch wire bytes kept per handle across `bloody_watch_next` calls.
 priv struct WireBuf {
     priv bytes: std.bytes.Bytes,
     priv at: u64,
@@ -54,7 +54,7 @@ priv struct FfiWatch {
     priv closed: bool,
 }
 
-/// A checked-out `Watch` plus its in-progress wire bytes, held only while `blood_watch_next` is
+/// A checked-out `Watch` plus its in-progress wire bytes, held only while `bloody_watch_next` is
 /// inside a blocking call.
 priv struct Checkout {
     priv w: watch.Watch,
@@ -163,7 +163,7 @@ priv fn ffi_release(move state: std.sync.Shared<std.sync.Mutex<FfiWatch>>) needs
 }
 
 /// ABI version (`1`).
-@export("blood_watch_abi_version")
+@export("bloody_watch_abi_version")
 pub fn c_abi_version() -> u32 { 1u32 }
 
 priv fn wire_push(mut b: std.bytes.Bytes, kind: WireKind, aux: u32, path: [u8]) {
@@ -203,7 +203,7 @@ priv fn strict_utf8(raw: [u8]) -> Option<str> {
 /// `root` and `ignore` must be valid UTF-8 (invalid bytes return `0`). `ignore` is a
 /// newline-separated `walk.Ignore` rule list (empty is fine; CRLF or LF); `coalesce_ms` is the
 /// burst window (`0` delivers immediately).
-@export("blood_watch_open")
+@export("bloody_watch_open")
 pub fn c_open(root: [u8], coalesce_ms: u32, ignore: [u8]) -> u64 {
     let path: str = match strict_utf8(root) {
         .Some(value) => value,
@@ -310,7 +310,7 @@ priv fn next_into(mut w: watch.Watch, mut wire: WireBuf, timeout_ms: u32, mut ou
 /// count, or `-1` for a handle that is null, stale, closed, busy on another thread, not a `Watch`,
 /// or whose watcher reported a backend fault (a dead kernel descriptor fails here rather than
 /// masquerading as a quiet `0`).
-@export("blood_watch_next")
+@export("bloody_watch_next")
 pub fn c_next(handle: u64, timeout_ms: u32, mut out: [u8]) -> i64 {
     let state: std.sync.Shared<std.sync.Mutex<FfiWatch>> = provide { std.sys.Clock.Live } {
         match ffi_share(handle) {
@@ -336,8 +336,8 @@ pub fn c_next(handle: u64, timeout_ms: u32, mut out: [u8]) -> i64 {
 }
 
 /// The number of live kernel watches (`DirSlab.count()` on Linux; live root handles on Windows),
-/// or `-1` for a handle that is not live or currently busy in `blood_watch_next`.
-@export("blood_watch_count")
+/// or `-1` for a handle that is not live or currently busy in `bloody_watch_next`.
+@export("bloody_watch_count")
 pub fn c_count(handle: u64) -> i32 {
     let state: std.sync.Shared<std.sync.Mutex<FfiWatch>> = provide { std.sys.Clock.Live } {
         match ffi_share(handle) {
@@ -359,8 +359,8 @@ pub fn c_count(handle: u64) -> i32 {
 }
 
 /// Retires the handle immediately and closes all kernel handles (or marks the watch closed so an
-/// in-flight `blood_watch_next` closes it upon return). Safe on `0` and already-closed handles.
-@export("blood_watch_close")
+/// in-flight `bloody_watch_next` closes it upon return). Safe on `0` and already-closed handles.
+@export("bloody_watch_close")
 pub fn c_close(handle: u64) {
     if handle == 0u64 { return }
     let state: std.sync.Shared<std.sync.Mutex<FfiWatch>> = provide { std.sys.Clock.Live } {

@@ -1,8 +1,8 @@
 /// Standalone static Linux x86-64 ELF64 (`ET_EXEC`) publisher for self-contained
-/// `BLOOD_DEV_BACKEND=x64 BLOOD_DEV_STANDALONE=1` builds. Emits the executable
+/// `BDC_DEV_BACKEND=x64 BDC_DEV_STANDALONE=1` builds. Emits the executable
 /// directly in memory using `pkg/binfmt` and the already-lowered `DevUnit`s,
 /// without spawning Clang, LLVM, an external linker, or the resident worker.
-namespace blood.dev_x64;
+namespace bloody.dev_x64;
 
 const STANDALONE_BASE_VADDR: u64 = 0x40_0000
 const STANDALONE_PAGE_SIZE: u64 = 0x1000
@@ -12,20 +12,20 @@ const STANDALONE_MIN_RO_ALIGN: u64 = 16 // align_up(64 + 3 * 56, 16) == 240
 const STANDALONE_START_BYTES: u64 = 23
 const STANDALONE_TRAP_BYTES: u64 = 41
 const STANDALONE_MAX_BYTES: u64 = 0x4000_0000 // 1 GiB
-const STANDALONE_CONST_DOMAIN: str = "blood.x64.const.v1"
+const STANDALONE_CONST_DOMAIN: str = "bloody.x64.const.v1"
 
 const PT_GNU_STACK: u32 = 0x6474_e551
 const PF_X: u32 = 1
 const PF_W: u32 = 2
 const PF_R: u32 = 4
 
-const TRAP_PREFIX: str = "__blood_trap_"
+const TRAP_PREFIX: str = "__bloody_trap_"
 
 /// Target of an 8-byte little-endian `Abs64` relocation inside a `StandaloneConst`.
 @derive(bind.Pack)
 pub enum StandaloneConstTarget {
     Const(str)
-    Function(blood.dev.Entry)
+    Function(bloody.dev.Entry)
     Local(u64)
 }
 
@@ -59,8 +59,8 @@ pub fn standalone_const_align_ok(align: u64) -> bool {
 }
 
 /// Deterministic sentinel stored in `Image.provider` when no `.so` provider is built.
-pub fn standalone_provider() -> blood.Hash {
-    blood.digest("blood.x64.standalone.v1", b"standalone")
+pub fn standalone_provider() -> bloody.Hash {
+    bloody.digest("bloody.x64.standalone.v1", b"standalone")
 }
 
 /// If `sym` is a built-in trap runtime hook that the standalone ELF stub can serve
@@ -95,7 +95,7 @@ priv fn push_shdr(mut out: binfmt.ByteSink, name: u32, sh_type: u32, flags: u64,
 }
 
 /// `_start`: align stack per SysV AMD64, call `entry`, then `exit_group(al)`.
-priv fn push_start_stub(mut text: std.bytes.Bytes, start_vaddr: u64, entry_vaddr: u64) fails { blood.dev.Fallback } {
+priv fn push_start_stub(mut text: std.bytes.Bytes, start_vaddr: u64, entry_vaddr: u64) fails { bloody.dev.Fallback } {
     // xor ebp, ebp
     text.push_byte(0x31u8); text.push_byte(0xedu8)
     // and rsp, -16
@@ -133,7 +133,7 @@ priv fn push_trap_stub(mut text: std.bytes.Bytes, msg_vaddr: u64, msg_len: u32) 
     text.push_byte(0x0fu8); text.push_byte(0x0bu8)
 }
 
-priv fn got_key_for(target: blood.dev.Target) -> str fails { blood.dev.Fallback } {
+priv fn got_key_for(target: bloody.dev.Target) -> str fails { bloody.dev.Fallback } {
     match target {
         .Function(entry) => "fn:${entry.slot}"
         .Import { name, .. } => "imp:$name"
@@ -141,7 +141,7 @@ priv fn got_key_for(target: blood.dev.Target) -> str fails { blood.dev.Fallback 
     }
 }
 
-priv fn unit_seg_len(u: blood.dev.DevUnit, seg: blood.dev.Segment) -> u64 {
+priv fn unit_seg_len(u: bloody.dev.DevUnit, seg: bloody.dev.Segment) -> u64 {
     match seg { .Code => u.code.len(), .Rodata => u.rodata.len(), .Data => u.data.len() }
 }
 
@@ -259,7 +259,7 @@ fn elf_sysv_hash(bytes: [u8]) -> u32 {
 
 /// `_start` (32 bytes): preserve original `%rsp` and `%rdx` (`rtld_fini`), load
 /// `&user_main` into `%rdx` and `ret_u8` into `%ecx`, 16-byte-align `%rsp`, and
-/// `call qword ptr [rip + blood_dev_start_main@GOTPCREL]` (leaving `%rsp % 16 == 8`
+/// `call qword ptr [rip + bloody_dev_start_main@GOTPCREL]` (leaving `%rsp % 16 == 8`
 /// inside the callee), followed by `ud2`.
 priv fn dyn_push_start_stub(
     mut text: std.bytes.Bytes,
@@ -267,7 +267,7 @@ priv fn dyn_push_start_stub(
     entry_vaddr: u64,
     start_main_got_vaddr: u64,
     ret_u8: bool,
-) fails { blood.dev.Fallback } {
+) fails { bloody.dev.Fallback } {
     // 0..2: xor ebp, ebp
     text.push_byte(0x31u8); text.push_byte(0xedu8)
     // 2..5: mov rdi, rsp
@@ -290,14 +290,14 @@ priv fn dyn_push_start_stub(
 }
 
 /// 6-byte indirect jump stub for `Call32` targeting an external dynamic symbol.
-priv fn dyn_push_call_stub(mut text: std.bytes.Bytes, stub_vaddr: u64, got_vaddr: u64) fails { blood.dev.Fallback } {
+priv fn dyn_push_call_stub(mut text: std.bytes.Bytes, stub_vaddr: u64, got_vaddr: u64) fails { bloody.dev.Fallback } {
     // jmp qword ptr [rip + disp32] (next RIP is stub_vaddr + 6)
     text.push_byte(0xffu8); text.push_byte(0x25u8)
     text.push_u32_le(rel32(got_vaddr, stub_vaddr + 6u64)?)
 }
 
 /// Core C/POSIX symbols guaranteed to be exported by `libc.so.6` / musl, which
-/// `libblood_rt_dev-<digest>.so` always links via `DT_NEEDED`. Any other `.System`
+/// `libbloody_rt_dev-<digest>.so` always links via `DT_NEEDED`. Any other `.System`
 /// import declines cleanly so the caller falls back to the thin-shim or LLVM path.
 priv const DYNAMIC_LIBC_SYMS: [str; 22] = [
     "__errno_location",
@@ -338,7 +338,7 @@ priv fn dyn_cstr_ok(s: str) -> bool {
 /// Resolve an external import without cloning its symbol name. Returns `Some(idx)` into
 /// `exports.values_view()` for `.Runtime` imports and `None` when `name` itself is the resolved
 /// `.System` symbol.
-priv fn dyn_resolve_ext(provider: blood.dev.Provider, name: str, exports: Map<str, str>) -> Option<u64> fails { blood.dev.Fallback } {
+priv fn dyn_resolve_ext(provider: bloody.dev.Provider, name: str, exports: Map<str, str>) -> Option<u64> fails { bloody.dev.Fallback } {
     match provider {
         .Runtime => {
             let idx = exports.index_of_opt(name) ?? fail decline("dynamic x64: unsupported runtime import $name")
@@ -355,7 +355,7 @@ priv fn dyn_resolve_ext(provider: blood.dev.Provider, name: str, exports: Map<st
     }
 }
 
-priv fn dyn_addend_i64(val: u64, what: str) -> i64 fails { blood.dev.Fallback } {
+priv fn dyn_addend_i64(val: u64, what: str) -> i64 fails { bloody.dev.Fallback } {
     if val > 0x7fff_ffff_ffff_ffffu64 {
         fail decline("dynamic x64: $what addend overflow")
     }
@@ -364,14 +364,14 @@ priv fn dyn_addend_i64(val: u64, what: str) -> i64 fails { blood.dev.Fallback } 
 
 const DYN_MAX_BYTES: u64 = 0x4000_0000u64 // 1 GiB
 
-priv fn dyn_add(a: u64, b: u64, what: str) -> u64 fails { blood.dev.Fallback } {
+priv fn dyn_add(a: u64, b: u64, what: str) -> u64 fails { bloody.dev.Fallback } {
     if a > DYN_MAX_BYTES || b > DYN_MAX_BYTES || b > DYN_MAX_BYTES - a {
         fail decline("dynamic x64: $what too large")
     }
     a + b
 }
 
-priv fn dyn_align_up(v: u64, a: u64, what: str) -> u64 fails { blood.dev.Fallback } {
+priv fn dyn_align_up(v: u64, a: u64, what: str) -> u64 fails { bloody.dev.Fallback } {
     if a <= 1u64 { return v }
     let rem = v % a
     if rem == 0u64 { return v }
@@ -400,7 +400,7 @@ priv fn index_sorted_consts(
     prefix: str,
     collision_kind: str,
     collides: str -> bool,
-) -> (Vec<u64>, Map<str, u64>) fails { blood.dev.Fallback } {
+) -> (Vec<u64>, Map<str, u64>) fails { bloody.dev.Fallback } {
     let n_consts = consts.len()
     let ordered: Vec<u64> = Vec.with_capacity(n_consts)
     let const_index = Map.with_capacity<str, u64>(n_consts)
@@ -422,7 +422,7 @@ priv fn index_sorted_consts(
     (ordered, const_index)
 }
 
-priv fn standalone_plan(units: Vec<blood.dev.DevUnit>, consts: Vec<StandaloneConst>, entry_slot: u32) -> StandalonePlan fails { blood.dev.Fallback } {
+priv fn standalone_plan(units: Vec<bloody.dev.DevUnit>, consts: Vec<StandaloneConst>, entry_slot: u32) -> StandalonePlan fails { bloody.dev.Fallback } {
     let n = units.len()
     if n == 0 || entry_slot.to_u64() >= n { fail decline("standalone x64: invalid entry slot") }
 
@@ -598,7 +598,7 @@ priv struct StandaloneLayout {
     priv text_seg_size: u64
 }
 
-priv fn standalone_layout(units: Vec<blood.dev.DevUnit>, consts: Vec<StandaloneConst>, plan: StandalonePlan) -> StandaloneLayout fails { blood.dev.Fallback } {
+priv fn standalone_layout(units: Vec<bloody.dev.DevUnit>, consts: Vec<StandaloneConst>, plan: StandalonePlan) -> StandaloneLayout fails { bloody.dev.Fallback } {
     let n = units.len()
     let max_ro_align = plan.max_ro_align
     // Pass 2: lay out read-only segment (headers + .rodata + consts + trap strings + .got) and .text.
@@ -635,7 +635,7 @@ priv fn standalone_layout(units: Vec<blood.dev.DevUnit>, consts: Vec<StandaloneC
     let trap_msg_offs: Vec<u64> = Vec.with_capacity(plan.trap_names.len())
     let trap_msg_vaddrs: Vec<u64> = Vec.with_capacity(plan.trap_names.len())
     for t in 0..plan.trap_names.len() {
-        let msg = "blood trap: ${plan.trap_names[t]}\n"
+        let msg = "bloody trap: ${plan.trap_names[t]}\n"
         if msg.len > STANDALONE_MAX_BYTES - ro_cursor { fail decline("standalone x64: rodata too large") }
         trap_msg_offs.push(ro_cursor)
         trap_msg_vaddrs.push(STANDALONE_BASE_VADDR + ro_start + ro_cursor)
@@ -709,7 +709,7 @@ priv fn standalone_layout(units: Vec<blood.dev.DevUnit>, consts: Vec<StandaloneC
     }
 }
 
-priv fn standalone_fill_sections(units: Vec<blood.dev.DevUnit>, consts: Vec<StandaloneConst>, plan: StandalonePlan, layout: StandaloneLayout, entry_slot: u32) -> (std.bytes.Bytes, std.bytes.Bytes) fails { blood.dev.Fallback } {
+priv fn standalone_fill_sections(units: Vec<bloody.dev.DevUnit>, consts: Vec<StandaloneConst>, plan: StandalonePlan, layout: StandaloneLayout, entry_slot: u32) -> (std.bytes.Bytes, std.bytes.Bytes) fails { bloody.dev.Fallback } {
     let n = units.len()
     // Pass 3: populate section buffers, GOT slots, and apply relocations.
     let ro_buf = std.bytes.Bytes.with_capacity(layout.ro_buf_len)
@@ -850,7 +850,7 @@ priv fn standalone_emit_image(layout: StandaloneLayout, ro_buf: std.bytes.Bytes,
 
 /// Encode `units` alongside read-only `consts` (ordered deterministically by `name`)
 /// as a static W^X Linux x86-64 ELF64 executable entering `units[entry_slot]`.
-pub fn standalone_elf_with_consts(units: Vec<blood.dev.DevUnit>, consts: Vec<StandaloneConst>, entry_slot: u32) -> Vec<u8> fails { blood.dev.Fallback } {
+pub fn standalone_elf_with_consts(units: Vec<bloody.dev.DevUnit>, consts: Vec<StandaloneConst>, entry_slot: u32) -> Vec<u8> fails { bloody.dev.Fallback } {
     let plan = standalone_plan(units, consts, entry_slot)?
     let layout = standalone_layout(units, consts, plan)?
     let (ro_buf, text_buf) = standalone_fill_sections(units, consts, plan, layout, entry_slot)?
@@ -859,17 +859,17 @@ pub fn standalone_elf_with_consts(units: Vec<blood.dev.DevUnit>, consts: Vec<Sta
 
 /// Stage each `StandaloneConst` as a content-addressed `.const` file under the
 /// verified `0700` directory `root` and return their BLAKE3 digests in order.
-pub fn stage_consts(root: str, consts: Vec<StandaloneConst>) -> Vec<blood.Hash> needs { std.os.Libc } fails { blood.dev.Fallback } {
+pub fn stage_consts(root: str, consts: Vec<StandaloneConst>) -> Vec<bloody.Hash> needs { std.os.Libc } fails { bloody.dev.Fallback } {
     if consts.len() == 0u64 { return [] }
     check_private_dir(root)?
-    let ids: Vec<blood.Hash> = Vec.with_capacity(consts.len())
+    let ids: Vec<bloody.Hash> = Vec.with_capacity(consts.len())
     provide { std.sys.SystemFs } {
         for c in consts {
-            let raw = blood.dev.encode(c)
-            if raw.len() > blood.dev.MAX_PACKET_BYTES {
+            let raw = bloody.dev.encode(c)
+            if raw.len() > bloody.dev.MAX_PACKET_BYTES {
                 fail decline("standalone x64: const ${c.name} exceeds staging limit")
             }
-            let id = blood.digest(STANDALONE_CONST_DOMAIN, raw.view_of())
+            let id = bloody.digest(STANDALONE_CONST_DOMAIN, raw.view_of())
             let path = "$root/${id.hex()}.const"
             std.sys.Fs.write_atomic(path, raw.view_of()) ?? fail decline("write const ${c.name}")
             ids.push(id)
@@ -878,14 +878,14 @@ pub fn stage_consts(root: str, consts: Vec<StandaloneConst>) -> Vec<blood.Hash> 
     ids
 }
 
-priv fn read_const(dir: std.os.DirFd, id: blood.Hash) -> StandaloneConst needs { std.os.Libc } fails { blood.dev.Fallback } {
+priv fn read_const(dir: std.os.DirFd, id: bloody.Hash) -> StandaloneConst needs { std.os.Libc } fails { bloody.dev.Fallback } {
     let hex = id.hex()
     let name = "$hex.const"
-    let fd: std.os.Fd = blood.dev.open_regular_at(dir, name, true)?
+    let fd: std.os.Fd = bloody.dev.open_regular_at(dir, name, true)?
     defer std.os.close_quiet(move fd)
     let st = fd.fstat() ?? fail decline("stat const $hex")
     let sz = std.sys.stat_size(st)
-    if sz < 0i64 || sz.to_u64() > blood.dev.MAX_PACKET_BYTES { fail decline("const $hex exceeds staging limit") }
+    if sz < 0i64 || sz.to_u64() > bloody.dev.MAX_PACKET_BYTES { fail decline("const $hex exceeds staging limit") }
     let out = std.bytes.Bytes.with_capacity(sz.to_u64())
     let buf = std.bytes.Bytes.zeroed(65536u64)
     let raw_fd = fd.borrow().raw_fd()
@@ -897,10 +897,10 @@ priv fn read_const(dir: std.os.DirFd, id: blood.Hash) -> StandaloneConst needs {
             .Err(std.os.Errno { code }) => if code == std.os.EINTR { continue } else { fail decline("read const $hex") }
         }
         if n == 0u64 { break }
-        if n > blood.dev.MAX_PACKET_BYTES - out.len() { fail decline("const $hex exceeds staging limit") }
+        if n > bloody.dev.MAX_PACKET_BYTES - out.len() { fail decline("const $hex exceeds staging limit") }
         out.push_bytes(buf.view_of()[0u64..n])
     }
     let bytes = out.into_vec()
-    if blood.digest(STANDALONE_CONST_DOMAIN, bytes.view_of()) != id { fail decline("invalid const $hex") }
-    blood.dev.decode<StandaloneConst>(bytes.view_of())?
+    if bloody.digest(STANDALONE_CONST_DOMAIN, bytes.view_of()) != id { fail decline("invalid const $hex") }
+    bloody.dev.decode<StandaloneConst>(bytes.view_of())?
 }

@@ -31,9 +31,9 @@ BLST_DIR="/tmp/blst-build"
 git clone --depth 1 --branch v0.3.17 https://github.com/supranational/blst.git "$BLST_DIR"
 (cd "$BLST_DIR" && ./build.sh)
 
-bdc --db /tmp/blood-kzg-db check pkg/kzg/
-bdc --db /tmp/blood-kzg-db lint pkg/kzg/
-LIBRARY_PATH="$BLST_DIR" bdc --db /tmp/blood-kzg-db test pkg/kzg/
+bdc --db /tmp/bdc-kzg-db check pkg/kzg/
+bdc --db /tmp/bdc-kzg-db lint pkg/kzg/
+LIBRARY_PATH="$BLST_DIR" bdc --db /tmp/bdc-kzg-db test pkg/kzg/
 ```
 
 ### Example

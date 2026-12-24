@@ -1,14 +1,14 @@
-/// One record per `blood` invocation, appended as one JSON line: schema v2 (retaining every v1 key).
+/// One record per `bloody` invocation, appended as one JSON line: schema v2 (retaining every v1 key).
 ///
 /// A record states only facts the run already computed — its stage times, the counts its report
 /// carried, the branch head either side of it, and the diagnostic codes it rejected with — so the
 /// time a verb takes can be graphed per day without a rebuild. A key a verb does not compute is
 /// left out, never guessed.
 ///
-/// `BLOOD_CALLS` is opt-in: unset, empty/whitespace, or `0`, `off`, `none`, `false`, or `no`
-/// (case-insensitive) writes nothing. `BLOOD_CALLS=1` (or `true`, `on`, `yes`, any case) enables
-/// `~/.blood/calls.jsonl` on POSIX (`%LOCALAPPDATA%/blood/calls.jsonl` on Windows) for a store on
-/// disk; an in-process `DiskBackend.Mem` store still records nothing unless `BLOOD_CALLS` names an
+/// `BDC_CALLS` is opt-in: unset, empty/whitespace, or `0`, `off`, `none`, `false`, or `no`
+/// (case-insensitive) writes nothing. `BDC_CALLS=1` (or `true`, `on`, `yes`, any case) enables
+/// `~/.bdc/calls.jsonl` on POSIX (`%LOCALAPPDATA%/bloody/calls.jsonl` on Windows) for a store on
+/// disk; an in-process `DiskBackend.Mem` store still records nothing unless `BDC_CALLS` names an
 /// explicit path, because a test suite's synthetic runs are not a box's calls. Any other non-empty
 /// value names an explicit file for both live and `Mem` stores. The file is opened `0600` on POSIX
 /// (tightening wider existing files via `fchmod`), with `O_NOFOLLOW` and a regular-file check;
@@ -17,10 +17,10 @@
 /// record is never worth failing a command over. A usage refusal (parse error) writes none:
 /// nothing ran. Appended by `drive_run_parsed` once the command's verdict is rendered. Tested in
 /// telemetry_tests.bd.
-namespace blood.diag;
+namespace bloody.diag;
 
 priv const CALLS_SCHEMA: u64 = 2
-priv const CALLS_DEFAULT_DIR: str = ".blood"
+priv const CALLS_DEFAULT_DIR: str = ".bdc"
 priv const CALLS_DEFAULT_FILE: str = "calls.jsonl"
 priv const CALL_TRACE_BYTES: u64 = 16
 priv const CALL_SESSION_MAX_BYTES: u64 = 4096
@@ -84,7 +84,7 @@ pub struct CallObj {
 
 /// The invocation's own facts, taken once when it starts: when, where, and what was asked.
 /// `trace_id` is this call's W3C trace id and `session` the agent turn that asked for it, so an
-/// OTLP trace backend joins a turn's spans to the `blood` calls it made.
+/// OTLP trace backend joins a turn's spans to the `bloody` calls it made.
 pub struct CallBegun {
     pub ts: str
     pub trace_id: Option<str>
@@ -99,7 +99,7 @@ pub struct CallBegun {
     pub start_ns: u64
     /// Non-default verifier, object-cache, and runtime-sanitizer flags active for this run.
     pub env: Vec<str> = []
-    /// Whether `BLOOD_QUERY_V2_COLD=1` was active when the call began. Kept as a typed flag
+    /// Whether `BDC_QUERY_V2_COLD=1` was active when the call began. Kept as a typed flag
     /// rather than appended to `env` so `calls.jsonl` `env` arrays stay unchanged while
     /// `perf_alarms` still suppresses `host_obj_bypass` on cold-oracle runs.
     pub query_cold: bool = false
@@ -128,7 +128,7 @@ pub struct CallRecord {
     pub rebuilds: Option<u64> = .None
     pub seal_hit: Option<bool> = .None
     pub fallback_reason: Option<str> = .None
-    pub compiler_version: str = blood.BLOOD_VERSION
+    pub compiler_version: str = bloody.BDC_VERSION
     /// Compiler build git commit SHA when embedded; omitted until build/release scripts stamp one.
     pub compiler_commit: Option<str> = .None
     /// Wall time minus the union of timed non-nested `RunProfile.intervals`, in whole ms (`None` when profiling was off).
@@ -144,7 +144,7 @@ pub struct CallRecord {
 }
 
 /// The record a run fills in as it goes. `begun` is `None` until `begin` finds a sink or
-/// `BLOOD_PERF_WARN` is enabled, so a run nobody records pays two environment lookups in `begin`
+/// `BDC_PERF_WARN` is enabled, so a run nobody records pays two environment lookups in `begin`
 /// and one branch per hook, and nothing else.
 pub struct CallTelemetry {
     pub verb: str = ""
@@ -162,21 +162,21 @@ pub struct CallTelemetry {
     pub faults: Vec<CallTally> = []
     pub head_before: Option<str> = Option<str>.None
     pub head_after: Option<str> = Option<str>.None
-    /// Whether `BLOOD_PERF_WARN` was enabled when this invocation began.
+    /// Whether `BDC_PERF_WARN` was enabled when this invocation began.
     pub perf_warn: bool = false
 }
 
 pub fn CallTelemetry.off() -> CallTelemetry { CallTelemetry {} }
 
 /// Starts a record for the invocation whose words are `argv`, redacted in `argv` and `begun`.
-/// `live` is "the store is on disk", the only case where an explicit opt-in (`BLOOD_CALLS=1`,
+/// `live` is "the store is on disk", the only case where an explicit opt-in (`BDC_CALLS=1`,
 /// `true`, `on`, `yes`) enables the default calls file; unset or an off value writes nothing.
-/// A run with neither a calls sink nor `BLOOD_PERF_WARN` enabled stays `begun: None`.
+/// A run with neither a calls sink nor `BDC_PERF_WARN` enabled stays `begun: None`.
 pub fn CallTelemetry.begin(argv: Vec<str>, verb: str, db: str, branch: str, live: bool) -> CallTelemetry {
     call_begin_with(argv, verb, db, branch, live, calls_sink(live), perf_warn_enabled())
 }
 
-/// `begin` with an explicit sink and `BLOOD_PERF_WARN` decision: a sink writes every sink-only
+/// `begin` with an explicit sink and `BDC_PERF_WARN` decision: a sink writes every sink-only
 /// field, while `perf_warn` alone keeps `begun` minimal and skips `/dev/urandom`, hostname,
 /// cwd and `<db>/.b2-session` reads.
 priv fn call_begin_with(argv: Vec<str>, verb: str, db: str, branch: str, live: bool, move sink: Option<str>, perf_warn: bool) -> CallTelemetry {
@@ -186,7 +186,7 @@ priv fn call_begin_with(argv: Vec<str>, verb: str, db: str, branch: str, live: b
         t.argv = call_redact_argv_for(verb.clone(), argv.clone())
         return t
     }
-    let query_cold = call_env_nonempty("BLOOD_QUERY_V2_COLD") is .Some("1")
+    let query_cold = call_env_nonempty("BDC_QUERY_V2_COLD") is .Some("1")
     let record_argv = call_redact_argv_for(verb.clone(), argv.clone())
     match sink {
         .Some(path) => CallTelemetry {
@@ -200,12 +200,12 @@ priv fn call_begin_with(argv: Vec<str>, verb: str, db: str, branch: str, live: b
                 session: call_session(db, live)
                 host: call_host()
                 pid: call_pid()
-                cwd: blood.drive_core.call_cwd()
+                cwd: bloody.drive_core.call_cwd()
                 argv: record_argv
                 verb: verb.clone()
                 db: db.clone()
                 branch: branch.clone()
-                start_ns: blood.drive_core.clock_now_ns()
+                start_ns: bloody.drive_core.clock_now_ns()
                 env: call_active_env()
                 query_cold: query_cold
             } }
@@ -226,7 +226,7 @@ priv fn call_begin_with(argv: Vec<str>, verb: str, db: str, branch: str, live: b
                 verb: verb.clone()
                 db: db.clone()
                 branch: branch.clone()
-                start_ns: blood.drive_core.clock_now_ns()
+                start_ns: bloody.drive_core.clock_now_ns()
                 env: call_active_env()
                 query_cold: query_cold
             } }
@@ -271,10 +271,10 @@ priv fn call_phase_put(mut xs: Vec<CallTally>, move row: CallTally) {
 
 /// `unsupported:<gap>`: a Construct names itself (`callee_facts`, `borrowed_view`), not the
 /// feature spelling's `construct: callee_facts`, so one dashboard row is one piece of work.
-priv fn call_unsupported_code(f: blood.Feature) -> str {
+priv fn call_unsupported_code(f: bloody.Feature) -> str {
     match f {
-        blood.Feature.Construct { what } => "unsupported:${blood.Name.name(what)}"
-        _ => "unsupported:${blood.feature_name(f)}"
+        bloody.Feature.Construct { what } => "unsupported:${bloody.Name.name(what)}"
+        _ => "unsupported:${bloody.feature_name(f)}"
     }
 }
 
@@ -288,8 +288,8 @@ priv fn call_tally(mut t: CallTelemetry, name: str) {
 
 /// `prof`'s stages that ran, in pipeline order, as whole milliseconds: the record's `phases`,
 /// taken from the same rows `--profile` prints.
-pub fn call_phases(prof: blood.drive_core.RunProfile) -> Vec<CallTally> {
-    let all = blood.drive_core.profile_stages()
+pub fn call_phases(prof: bloody.drive_core.RunProfile) -> Vec<CallTally> {
+    let all = bloody.drive_core.profile_stages()
     let out: Vec<CallTally> = []
     let limit = if prof.stats.len() < all.len() { prof.stats.len() } else { all.len() }
     for i in 0..limit {
@@ -300,12 +300,12 @@ pub fn call_phases(prof: blood.drive_core.RunProfile) -> Vec<CallTally> {
 
 /// Per-stage unexplained residual time (whole ms) for stages with an active breakdown and
 /// residual >= 1 ms, in pipeline order.
-pub fn call_residual_ms(prof: blood.drive_core.RunProfile) -> Vec<CallTally> {
-    let all = blood.drive_core.profile_stages()
+pub fn call_residual_ms(prof: bloody.drive_core.RunProfile) -> Vec<CallTally> {
+    let all = bloody.drive_core.profile_stages()
     let limit = if prof.stats.len() < all.len() { prof.stats.len() } else { all.len() }
     let out: Vec<CallTally> = []
     for i in 0..limit {
-        if blood.drive_core.profile_stage_residual_ns(prof, all[i]) is .Some(ns) {
+        if bloody.drive_core.profile_stage_residual_ns(prof, all[i]) is .Some(ns) {
             let ms: u64 = ns / 1000000
             if ms > 0 { out.push(CallTally { name: all[i].name(), n: ms }) }
         }
@@ -314,8 +314,8 @@ pub fn call_residual_ms(prof: blood.drive_core.RunProfile) -> Vec<CallTally> {
 }
 
 /// Per-stage cache hit/miss counts for stages with non-zero hits or misses, in pipeline order.
-pub fn call_phase_cache(prof: blood.drive_core.RunProfile) -> Vec<CallPhaseCache> {
-    let all = blood.drive_core.profile_stages()
+pub fn call_phase_cache(prof: bloody.drive_core.RunProfile) -> Vec<CallPhaseCache> {
+    let all = bloody.drive_core.profile_stages()
     let limit = if prof.stats.len() < all.len() { prof.stats.len() } else { all.len() }
     let out: Vec<CallPhaseCache> = []
     for i in 0..limit {
@@ -329,7 +329,7 @@ pub fn call_phase_cache(prof: blood.drive_core.RunProfile) -> Vec<CallPhaseCache
 
 /// `finish` at an explicit clock reading: builds the finished record from `t`, `prof`, and
 /// `now`, or returns `None` when `t` never began.
-priv fn call_finish_at(mut t: CallTelemetry, exit: u8, now: u64, prof: blood.drive_core.RunProfile, compiler: blood.Hash) -> Option<CallRecord> {
+priv fn call_finish_at(mut t: CallTelemetry, exit: u8, now: u64, prof: bloody.drive_core.RunProfile, compiler: bloody.Hash) -> Option<CallRecord> {
     let .Some(b) = std.mem.take(mut t.begun) else { return Option<CallRecord>.None }
     let wall_ns: u64 = std.u64.saturating_sub(now, b.start_ns)
     let phases = call_phases(prof)
@@ -364,14 +364,14 @@ priv fn call_finish_at(mut t: CallTelemetry, exit: u8, now: u64, prof: blood.dri
         })
         .None => Option<CallObj>.None
     }
-    let unaccounted_ms: Option<u64> = if prof.mode is blood.drive_core.ProfileMode.On { .. } {
-        Option<u64>.Some(blood.drive_core.profile_unattributed_ns_for(prof, wall_ns) / 1000000)
+    let unaccounted_ms: Option<u64> = if prof.mode is bloody.drive_core.ProfileMode.On { .. } {
+        Option<u64>.Some(bloody.drive_core.profile_unattributed_ns_for(prof, wall_ns) / 1000000)
     } else {
         Option<u64>.None
     }
     let rec = CallRecord {
         begun: b
-        compiler: blood.drive_core.short_hash(compiler)
+        compiler: bloody.drive_core.short_hash(compiler)
         mode: std.mem.take(mut t.mode)
         exit
         wall_ms: wall_ns / 1000000
@@ -385,7 +385,7 @@ priv fn call_finish_at(mut t: CallTelemetry, exit: u8, now: u64, prof: blood.dri
         rebuilds: rebuilds
         seal_hit: seal_hit
         fallback_reason: fallback_reason
-        compiler_version: blood.BLOOD_VERSION
+        compiler_version: bloody.BDC_VERSION
         compiler_commit: Option<str>.None
         unaccounted_ms: unaccounted_ms
         residual_ms: call_residual_ms(prof)
@@ -399,18 +399,18 @@ priv fn call_finish_at(mut t: CallTelemetry, exit: u8, now: u64, prof: blood.dri
 }
 
 /// Stamps the wall time, appends the one line, and prints at most one `perf warning:` line to
-/// stderr when `BLOOD_PERF_WARN` is enabled and an alarm fired. Never fails the command: a
+/// stderr when `BDC_PERF_WARN` is enabled and an alarm fired. Never fails the command: a
 /// record that cannot be written is dropped, and a `Mem`-store run that named no file writes nothing.
-pub fn CallTelemetry.finish(mut t: CallTelemetry, exit: u8, prof: blood.drive_core.RunProfile, compiler: blood.Hash) {
+pub fn CallTelemetry.finish(mut t: CallTelemetry, exit: u8, prof: bloody.drive_core.RunProfile, compiler: bloody.Hash) {
     if t.begun is .None { return }
     provide { std.sys.SystemStdio } {
-        call_finish_at_with_stdio(mut t, exit, blood.drive_core.clock_now_ns(), prof, compiler)
+        call_finish_at_with_stdio(mut t, exit, bloody.drive_core.clock_now_ns(), prof, compiler)
     }
 }
 
 /// `finish` over the active `Stdio`: builds the record and warn line, appends the JSON line
 /// when a sink is set, then prints the single warn line when enabled.
-priv fn call_finish_at_with_stdio(mut t: CallTelemetry, exit: u8, now: u64, prof: blood.drive_core.RunProfile, compiler: blood.Hash) needs { std.sys.Stdio } {
+priv fn call_finish_at_with_stdio(mut t: CallTelemetry, exit: u8, now: u64, prof: bloody.drive_core.RunProfile, compiler: bloody.Hash) needs { std.sys.Stdio } {
     if t.begun is .None { return }
     let .Some(rec) = call_finish_at(mut t, exit, now, prof, compiler) else { return }
     let warn_line: Option<str> = if t.perf_warn && rec.alarms.len() > 0 {
@@ -430,7 +430,7 @@ priv fn call_finish_at_with_stdio(mut t: CallTelemetry, exit: u8, now: u64, prof
 
 /// `finish` for commands that never reach the dispatch table and so have no stage
 /// profile to state; hands `out` back so a caller can return it in one line.
-pub fn CallTelemetry.finish_and(mut t: CallTelemetry, move out: Rendered, prof: blood.drive_core.RunProfile, compiler: blood.Hash) -> Rendered {
+pub fn CallTelemetry.finish_and(mut t: CallTelemetry, move out: Rendered, prof: bloody.drive_core.RunProfile, compiler: bloody.Hash) -> Rendered {
     CallTelemetry.finish(mut t, out.code, prof, compiler)
     out
 }
@@ -508,7 +508,7 @@ priv fn call_record_json(move r: CallRecord) -> str {
 }
 
 
-/// Where a record goes: `BLOOD_CALLS` is opt-in, so unset, whitespace/empty, or an off word writes
+/// Where a record goes: `BDC_CALLS` is opt-in, so unset, whitespace/empty, or an off word writes
 /// nothing; an explicit path writes there for live and `Mem` stores; an on word (`1`, `true`, `on`,
 /// `yes`) enables the default file only for a store on disk.
 priv enum CallsSinkChoice { Off, Default, Path { value: str } }
@@ -516,21 +516,21 @@ priv enum CallsSinkChoice { Off, Default, Path { value: str } }
 priv fn calls_sink_choice(move env_val: Option<str>) -> CallsSinkChoice {
     let .Some(value) = env_val else { return CallsSinkChoice.Off }
     let trimmed = value.trim()
-    if trimmed.len() == 0u64 || value == blood.drive_core.CALLS_OFF || blood.drive_core.env_value_disabled(value) {
+    if trimmed.len() == 0u64 || value == bloody.drive_core.CALLS_OFF || bloody.drive_core.env_value_disabled(value) {
         return CallsSinkChoice.Off
     }
     let lower = std.text.lower(trimmed)
     if lower == "false" || lower == "no" || lower == "off" || lower == "none" {
         return CallsSinkChoice.Off
     }
-    if blood.drive_core.env_switch_on(value) {
+    if bloody.drive_core.env_switch_on(value) {
         return CallsSinkChoice.Default
     }
     CallsSinkChoice.Path { value }
 }
 
 priv fn calls_sink(live: bool) -> Option<str> {
-    let raw = provide { std.sys.SystemEnv } { std.sys.Env.var(blood.drive_core.CALLS_ENV) }
+    let raw = provide { std.sys.SystemEnv } { std.sys.Env.var(bloody.drive_core.CALLS_ENV) }
     match calls_sink_choice(move raw) {
         CallsSinkChoice.Off => Option<str>.None
         CallsSinkChoice.Default => if live { default_calls_path() } else { Option<str>.None }
@@ -547,7 +547,7 @@ priv fn tel_trim_trailing_len(s: str) -> u64 {
 priv fn default_calls_path_from(os: std.os.Os, local_app_data: Option<str>, userprofile: Option<str>, home: Option<str>) -> Option<str> {
     if os is .Windows {
         if local_app_data is .Some(lad) {
-            return Option<str>.Some("${lad[0u64..tel_trim_trailing_len(lad)]}/blood/$CALLS_DEFAULT_FILE")
+            return Option<str>.Some("${lad[0u64..tel_trim_trailing_len(lad)]}/bloody/$CALLS_DEFAULT_FILE")
         }
         if userprofile is .Some(up) {
             return Option<str>.Some("${up[0u64..tel_trim_trailing_len(up)]}/$CALLS_DEFAULT_DIR/$CALLS_DEFAULT_FILE")
@@ -579,8 +579,8 @@ priv fn call_trace_id() -> Option<str> {
     }
 }
 
-/// The agent turn that asked for this call, so an OTLP trace backend joins a turn's `blood` calls:
-/// `OPENCODE_SESSION_ID`, then `BLOOD_SESSION`, then the one
+/// The agent turn that asked for this call, so an OTLP trace backend joins a turn's `bloody` calls:
+/// `OPENCODE_SESSION_ID`, then `BDC_SESSION`, then the one
 /// line `<store>/.b2-session` keeps (a
 /// forked store stamps it, so a call made over `ssh`, where neither variable crosses, still names
 /// its turn). `None` outside an agent shell.
@@ -597,10 +597,10 @@ priv fn call_session(db: str, live: bool) -> Option<str> {
 /// Non-default verifier, cache, and runtime-sanitizer flags active for this process.
 priv fn call_active_env() -> Vec<str> {
     let out: Vec<str> = []
-    if provide { std.os.Libc } { blood.drive_core.VerifyMode.from_env().telemetry_env() } is .Some(value) { out.push(value) }
-    if call_env_nonempty("BLOOD_OBJ_CACHE") is .Some(value) { out.push("BLOOD_OBJ_CACHE=$value") }
-    if call_env_nonempty("BLOOD_RT_SCRUB") is .Some("1") { out.push("BLOOD_RT_SCRUB=1") }
-    if call_env_nonempty("BLOOD_RT_NOCACHE") is .Some("1") { out.push("BLOOD_RT_NOCACHE=1") }
+    if provide { std.os.Libc } { bloody.drive_core.VerifyMode.from_env().telemetry_env() } is .Some(value) { out.push(value) }
+    if call_env_nonempty("BDC_OBJ_CACHE") is .Some(value) { out.push("BDC_OBJ_CACHE=$value") }
+    if call_env_nonempty("BDC_RT_SCRUB") is .Some("1") { out.push("BDC_RT_SCRUB=1") }
+    if call_env_nonempty("BDC_RT_NOCACHE") is .Some("1") { out.push("BDC_RT_NOCACHE=1") }
     out
 }
 
@@ -611,7 +611,7 @@ priv fn nonempty_opt(move v: Option<str>) -> Option<str> {
     }
 }
 
-/// A tuning knob's value (`BLOOD_<suffix>`), unless it is unset or empty.
+/// A tuning knob's value (`BDC_<suffix>`), unless it is unset or empty.
 priv fn call_env_knob(suffix: str) -> Option<str> {
     let v = provide { std.sys.SystemEnv } { std.sys.env_knob(suffix) }
     nonempty_opt(move v)
@@ -689,7 +689,7 @@ priv fn call_pid() -> u64 {
 /// consumed as the separate value of `--db` (or `--profdata` on `profile`) — the two flags
 /// `flag_rejects_flag_value` allows to take a leading-dash separate value — is kept rather than
 /// treated as the end-of-options separator. A direct script invocation (`verb == "run"` with a
-/// leading `.blood` entry and no `--`) collapses all arguments after the script path to
+/// leading `.bdc` entry and no `--`) collapses all arguments after the script path to
 /// `"<redacted>"`. Idempotent.
 priv fn call_redact_argv_for(verb: str, move argv: Vec<str>) -> Vec<str> {
     if verb == "run" && argv.len() > 1u64 && !argv[0u64].starts_with("-") && argv[0u64].ends_with(".bd") {
@@ -953,7 +953,7 @@ priv fn call_same_file(a: Option<std.sys.FileId>, b: Option<std.sys.FileId>) -> 
 
 /// Rotates `path` to `<path>.1` when it is still the regular file observed on `orig_id` and at
 /// least as long as `orig_len`. The sibling `flock` on `"$path.lock"` is an advisory lock that
-/// serializes cooperating `blood` writers (preventing concurrent backup loss and double-rotation
+/// serializes cooperating `bloody` writers (preventing concurrent backup loss and double-rotation
 /// and serializing near-cap size checks and appends), while keeping `fd` open across
 /// `lstat`/`rename` on POSIX avoids inode reuse. Uncooperative external processes that ignore
 /// the lock require exclusive control of the directory.

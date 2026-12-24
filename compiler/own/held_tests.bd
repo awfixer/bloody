@@ -1,17 +1,17 @@
 /// `OriginSource.{Storage, Held}` and the pain rows it closes: what a result holds of an
 /// argument (its own storage, or only what it already held), and a body's written `from`.
-namespace blood.own;
+namespace bloody.own;
 
-priv fn held(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn held(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     compile_probe("${STRICT_STD}${src}", want)?.verdict
 }
 
-priv fn held_sig(src: str, want: str) -> blood.FactsSig fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn held_sig(src: str, want: str) -> bloody.FactsSig fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     let p = compile_probe("${STRICT_STD}${src}", want)?
     check_body_full(p.cfg.clone(), p.env, p.callees, Option<u32>.None)?.facts.sig
 }
 
-priv fn held_closed(src: str, want: str) -> str fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn held_closed(src: str, want: str) -> str fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     compile_probe_closed("${STRICT_STD}${src}", want)?.verdict
 }
 
@@ -21,8 +21,8 @@ pub const HELD_FIRST: str = "fn first(xs: [str]) -> view str { xs[0][0..1] }\n"
 test "a result that forwards what its argument held leaves the argument's own place free (Pain #82)" {
     // The view read out of the stack borrows what the stack's views borrow, not the stack.
     let s = held_sig(HELD_AT, ".at")?
-    assert s.result_origins[0].any(|r| r.sources.contains(blood.OriginSource.Held { input: 0, steps: [blood.PathStep.Element] }))
-    assert !s.result_origins[0].any(|r| r.sources.any(|src| src is blood.OriginSource.Storage))
+    assert s.result_origins[0].any(|r| r.sources.contains(bloody.OriginSource.Held { input: 0, steps: [bloody.PathStep.Element] }))
+    assert !s.result_origins[0].any(|r| r.sources.any(|src| src is bloody.OriginSource.Storage))
     assert held("${HELD_AT}fn two(move a: view str, move b: view str) -> u64 { let xs: buf<view str> = std.buf_new<view str>(); std.buf_push<view str>(mut xs, move a); let t = at(xs, 0u64); std.buf_push<view str>(mut xs, move b); t.len }", ".two")? == "accepted"
     assert held("fn walk(move root: view str, move other: view str) -> u64 { let stack: buf<view str> = std.buf_new<view str>(); std.buf_push<view str>(mut stack, move root); let top = std.buf_get<view str>(stack, 0u64); std.buf_push<view str>(mut stack, move other); top.len }", ".walk")? == "accepted"
     assert held("fn last(mut stack: buf<view str>) -> view str { std.buf_pop<view str>(mut stack) }", ".last")? == "accepted"
@@ -59,9 +59,9 @@ test "an optional view of a read parameter is a borrow, never a deep copy (Pain 
     let p = compile_probe("${STRICT_STD}${base}fn wrap(base: Base) -> Option<view Base> { Option.Some { value: base } }", ".wrap")?
     assert p.verdict == "accepted"
     let lends = 0u64
-    for op in p.cfg.ops.rows { if op is blood.cfg.Op.Intrinsic { row, .. } && blood.Name.name(row) == "lend" { lends = lends + 1 } }
+    for op in p.cfg.ops.rows { if op is bloody.cfg.Op.Intrinsic { row, .. } && bloody.Name.name(row) == "lend" { lends = lends + 1 } }
     assert lends == 1
-    for u in p.cfg.uses.rows { assert !(u.how is blood.cfg.Use.Copy) }
+    for u in p.cfg.uses.rows { assert !(u.how is bloody.cfg.Use.Copy) }
 }
 
 pub const HELD_CUT: str = "fn cutv(s: view str, sep: str) -> buf<view str> from { s } { let out: buf<view str> = std.buf_new<view str>(); let seg: view str = s[0..sep.len]; std.buf_push<view str>(mut out, move seg); out }\n"
@@ -69,8 +69,8 @@ pub const HELD_CUT: str = "fn cutv(s: view str, sep: str) -> buf<view str> from 
 test "a body's `from` is the lender set its callers read, and the body is held to it (Pain #105)" {
     // One element-slot row naming `s` alone: the buffer spine stays owned and `sep` dies with the call.
     let s = held_sig(HELD_CUT, ".cutv")?
-    assert s.result_origins[0].len() == 1 && s.result_origins[0][0].out_steps == [blood.PathStep.Element]
-    assert s.result_origins[0][0].sources == [blood.OriginSource.Held { input: 0, steps: [] }]
+    assert s.result_origins[0].len() == 1 && s.result_origins[0][0].out_steps == [bloody.PathStep.Element]
+    assert s.result_origins[0][0].sources == [bloody.OriginSource.Held { input: 0, steps: [] }]
     assert held("${HELD_CUT}fn usev(line: view str) -> buf<view str> { let sep = std.text.concat(\",\", \"\"); cutv(line, sep) }", ".usev")? == "accepted"
     assert held("${HELD_CUT}fn bad() -> buf<view str> { let line = std.text.concat(\"a\", \"b\"); cutv(line, \",\") }", ".bad")? == "view_escapes"
     // A result that borrows a parameter the rows leave out is refused where it leaves.
@@ -91,9 +91,9 @@ test "explicit `from` keeps container spines owned and places borrows on minimal
     // stays at `[Field(0), Element]`, never `[]`, so callers own the returned vector spine.
     let split = "fn splitv(s: str, sep: str) -> Vec<view str> from { s } { let out: Vec<view str> = Vec.new(); let seg: view str = s[0..sep.len]; out.push(seg); out }\n"
     let ss = held_sig(split, ".splitv")?
-    let vec_elem: Vec<blood.PathStep> = [blood.PathStep.Field { index: 0 }, blood.PathStep.Element]
+    let vec_elem: Vec<bloody.PathStep> = [bloody.PathStep.Field { index: 0 }, bloody.PathStep.Element]
     assert ss.result_origins[0].len() == 1 && ss.result_origins[0][0].out_steps == vec_elem
-    assert ss.result_origins[0][0].sources == [blood.OriginSource.Storage { input: 0, steps: [] }]
+    assert ss.result_origins[0][0].sources == [bloody.OriginSource.Storage { input: 0, steps: [] }]
     assert ss.transient == [1u32]
     assert held("${split}fn ret_ok(line: str) -> Vec<view str> { splitv(line, \",\") }", ".ret_ok")? == "accepted"
     assert held("${split}fn local_ok(line: str) -> Vec<view str> { let parts = splitv(line, \",\"); parts }", ".local_ok")? == "accepted"
@@ -109,14 +109,14 @@ test "explicit `from` keeps container spines owned and places borrows on minimal
     let empty_v = "fn emptyv(s: str) -> Vec<view str> from { s } { Vec.new() }\n"
     let es = held_sig(empty_v, ".emptyv")?
     assert es.result_origins[0].len() == 1 && es.result_origins[0][0].out_steps == vec_elem
-    assert es.result_origins[0][0].sources == [blood.OriginSource.Storage { input: 0, steps: [] }]
+    assert es.result_origins[0][0].sources == [bloody.OriginSource.Storage { input: 0, steps: [] }]
     assert held("${empty_v}fn ret_ok(line: str) -> Vec<view str> { emptyv(line) }", ".ret_ok")? == "accepted"
     assert held("${empty_v}fn bad_drop() -> Vec<view str> { let line = std.text.concat(\"a\", \"b\"); emptyv(line) }", ".bad_drop")? == "view_escapes"
 
     // Mixed view + owned tuple/struct: only the view field borrows `s`.
     let pair = "struct Pair { v: view str, owned: str }\nfn mk(s: str) -> Pair from { s } { Pair { v: s[0..1], owned: std.text.concat(\"o\", \"k\") } }\nfn tup(s: str) -> (view str, str) from { s } { (s[0..1], std.text.concat(\"o\", \"k\")) }\n"
     let ps = held_sig(pair, ".mk")?
-    assert ps.result_origins[0].len() == 1 && ps.result_origins[0][0].out_steps == [blood.PathStep.Field { index: 0 }]
+    assert ps.result_origins[0].len() == 1 && ps.result_origins[0][0].out_steps == [bloody.PathStep.Field { index: 0 }]
     assert held("${pair}fn ok_pair(s: str) -> Pair { mk(s) }", ".ok_pair")? == "accepted"
     assert held("${pair}fn ok_tup(s: str) -> (view str, str) { tup(s) }", ".ok_tup")? == "accepted"
     assert held("${pair}fn bad_pair() -> Pair { let s = std.text.concat(\"a\", \"b\"); mk(s) }", ".bad_pair")? == "view_escapes"
@@ -125,8 +125,8 @@ test "explicit `from` keeps container spines owned and places borrows on minimal
     let two_v = "fn twov(s: str) -> (view str, view str) from { s } { (s[0..1], \"lit\") }\n"
     let ts = held_sig(two_v, ".twov")?
     assert ts.result_origins[0].len() == 2
-    assert ts.result_origins[0][0].out_steps == [blood.PathStep.Field { index: 0 }]
-    assert ts.result_origins[0][1].out_steps == [blood.PathStep.Field { index: 1 }]
+    assert ts.result_origins[0][0].out_steps == [bloody.PathStep.Field { index: 0 }]
+    assert ts.result_origins[0][1].out_steps == [bloody.PathStep.Field { index: 1 }]
     assert held("${two_v}fn bad_second() -> view str { let s = std.text.concat(\"a\", \"b\"); let (_a, b) = twov(s); b }", ".bad_second")? == "view_escapes"
 
     // Direct views, `str`, and nested `view (view u64)` stay a single root `[]` row (prefix-minimal).
@@ -146,8 +146,8 @@ test "explicit `from` keeps container spines owned and places borrows on minimal
     // Mutable borrow inside a tuple preserves `out_steps` and `LoanKind.Mut`.
     let mut_pair = "fn std.buf_slice_mut_h<T>(mut b: buf<T>, lo: u64, hi: u64) -> [T] = @intrinsic(\"buf_slice_mut\")\nfn mp(mut b: buf<u64>) -> ([u64], str) from { b } { (std.buf_slice_mut_h<u64>(mut b, 0u64, 1u64), std.text.concat(\"o\", \"k\")) }\n"
     let ms = held_sig(mut_pair, ".mp")?
-    assert ms.result_origins[0].len() == 1 && ms.result_origins[0][0].out_steps == [blood.PathStep.Field { index: 0 }]
-    assert ms.result_origins[0][0].kind is blood.LoanKind.Mut
+    assert ms.result_origins[0].len() == 1 && ms.result_origins[0][0].out_steps == [bloody.PathStep.Field { index: 0 }]
+    assert ms.result_origins[0][0].kind is bloody.LoanKind.Mut
     assert held("${mut_pair}fn ok(mut b: buf<u64>) -> ([u64], str) { mp(mut b) }", ".ok")? == "accepted"
     assert held("${mut_pair}fn bad(mut b: buf<u64>) -> u64 { let (sl, _s) = mp(mut b); let _ = std.buf_len<u64>(b); sl.len }", ".bad")? == "live_view"
 
@@ -215,7 +215,7 @@ test "b2865: from mut keeps inner read-only slice provenance" {
     assert held("${br}fn bad(r: [u64]) { let a: [[u64]; 1] = [r]; poke_b(mut a[0..1]) }", ".bad")? == "cannot_mutate_immutable_borrow"
     assert held("${br}fn ok(mut m: [u64]) { let a: [[u64]; 1] = [m]; poke_b(mut a[0..1]) }", ".ok")? == "accepted"
     let b_sig = held_sig("${br}", ".poke_b")?
-    assert b_sig.changes[0].contains(blood.ParamPath { input: 0, steps: [blood.PathStep.Element, blood.PathStep.Element] })
+    assert b_sig.changes[0].contains(bloody.ParamPath { input: 0, steps: [bloody.PathStep.Element, bloody.PathStep.Element] })
 
     // Recursive Node type makes collect_view_paths cut; body builds fresh kids because a bare
     // return of the owned Vec field is view_escapes.
@@ -226,7 +226,7 @@ test "b2865: from mut keeps inner read-only slice provenance" {
 
     let mp = "fn std.buf_slice_mut_h<T>(mut b: buf<T>, lo: u64, hi: u64) -> [T] = @intrinsic(\"buf_slice_mut\")\nfn mp(mut b: buf<u64>) -> ([u64], str) from { b } { (std.buf_slice_mut_h<u64>(mut b, 0u64, 1u64), std.text.concat(\"o\", \"k\")) }\n"
     let ms = held_sig(mp, ".mp")?
-    assert ms.result_origins[0][0].sources == [blood.OriginSource.Storage { input: 0, steps: [] }]
+    assert ms.result_origins[0][0].sources == [bloody.OriginSource.Storage { input: 0, steps: [] }]
 }
 
 test "b2866: inner read-only slices stay read-only across mut returns and view_of_mut" {

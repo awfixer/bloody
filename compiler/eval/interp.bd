@@ -1,5 +1,5 @@
 /// Pure evaluator for linked BIR. Explicit guest stack with host-op table dispatch for `std.meta.*`.
-namespace blood.eval;
+namespace bloody.eval;
 
 priv const NO_LIMIT: u64 = std.u64.MAX
 /// The deepest call stack one run builds. A suspended call keeps a whole `EvalFrame` (its
@@ -20,18 +20,18 @@ pub struct EvalClock { steps: u64, max: u64, left: u64, step_synced: u64 = NO_LI
 /// block for the run and one per fiber slot, made on first use; `0` is not made yet. Off
 /// (`program: false`) in compile-time evaluation, where each of them is a `Gap`.
 pub struct RtCells { program: bool = false, root: u64 = 0, tls: Vec<u64> = [] }
-pub struct Reach { reached: Vec<blood.Hash> = [], sealed: Vec<blood.Hash> = [], quotes: QuoteHandles = QuoteHandles {} }
+pub struct Reach { reached: Vec<bloody.Hash> = [], sealed: Vec<bloody.Hash> = [], quotes: QuoteHandles = QuoteHandles {} }
 /// Each module ref's sealed-handle spelling, one row per `m.refs` entry: `quote_handles` fills
-/// a `BirRef.Lineage` row with its lineage handle (`blood.slot_lineage_handle`, lossless) and
+/// a `BirRef.Lineage` row with its lineage handle (`bloody.slot_lineage_handle`, lossless) and
 /// leaves every other role None, so eval reads no store and never names a quote by its content.
-pub struct QuoteHandles { rows: Vec<Option<blood.Hash>> = [] }
+pub struct QuoteHandles { rows: Vec<Option<bloody.Hash>> = [] }
 
 /// `m`'s quote table: each `BirRef.Lineage` row as the handle of the lineage it names, word for
 /// word, every other role None. Eval owns it so both conduct and the query stages call down to it.
 pub fn quote_handles(m: compiler.BirModule) -> QuoteHandles {
     QuoteHandles { rows: [match r {
-        compiler.BirRef.Lineage { lin } => Option<blood.Hash>.Some(blood.slot_lineage_handle(lin.hi, lin.lo))
-        _ => Option<blood.Hash>.None
+        compiler.BirRef.Lineage { lin } => Option<bloody.Hash>.Some(bloody.slot_lineage_handle(lin.hi, lin.lo))
+        _ => Option<bloody.Hash>.None
     } for r in m.refs] }
 }
 @derive(Copy)
@@ -41,13 +41,13 @@ pub struct StackEnvResume { owner_depth: u64, frame: u64, captures: Vec<compiler
 pub struct EvalResume { caller: EvalFrame, pc: EvalPc, dst: u32, has_args: bool, saved_chain: u64 = 0, saved_step_chain: u64 = 0, saved_copy_chain: u64 = 0, stack_env: Option<StackEnvResume> = Option.None }
 /// `Fiber`: a `Park` the scheduler serves (`vm_fibers.bd`).
 priv enum EvalStep { Call { dst: u32, func: u32, has_args: bool, captures: Vec<Val>, stack_env: Option<StackEnvResume> = Option.None }, Return { value: Val, lent: u64 = 0 }, Fiber { act: FiberAct }, Interrupt }
-pub struct EvalAnswer { value: Val, steps: u64, reached: Vec<blood.Hash> = [] }
+pub struct EvalAnswer { value: Val, steps: u64, reached: Vec<bloody.Hash> = [] }
 /// What one instruction asks of the run loop, one word wide: a call's captures go in its `EvalCallee`.
 @derive(Copy)
 pub enum EvalNext { Continue, Call { dst: u32, func: u32 }, Fiber { act: FiberAct } }
 /// What a call needs beyond its callee and the instruction's own args: a closure's captures or the stack env it reads.
 priv struct EvalCallee { captures: Vec<Val> = [], stack_env: Option<StackEnvResume> = Option.None }
-pub struct EvalRun { budget: Budget, target_os: Option<u8> = Option<u8>.None, sealed: Vec<blood.Hash> = [], quotes: QuoteHandles = QuoteHandles {}, hosts: MetaHostTable = meta_hosts_empty(), ptr_width: compiler.PtrWidth = compiler.PtrWidth.B64 }
+pub struct EvalRun { budget: Budget, target_os: Option<u8> = Option<u8>.None, sealed: Vec<bloody.Hash> = [], quotes: QuoteHandles = QuoteHandles {}, hosts: MetaHostTable = meta_hosts_empty(), ptr_width: compiler.PtrWidth = compiler.PtrWidth.B64 }
 
 priv fn rt_raw_gap() -> Gap { Gap { what: "rt: raw memory answers only a program run, not compile-time evaluation" } }
 
@@ -94,7 +94,7 @@ priv fn eval_quote_def(m: compiler.BirModule, ref_id: u32, f: EvalFrame, mut h: 
     if ref_id.to_u64() >= m.refs.len() { fail Gap { what: "quote definition outside module" } }
     if !(m.refs[ref_id.to_u64()] is compiler.BirRef.Lineage { .. }) { fail Gap { what: "quote of a non-lineage reference" } }
     let row = ref_id.to_u64()
-    let target = (if row < clk.reach.quotes.rows.len() { clk.reach.quotes.rows[row] } else { Option<blood.Hash>.None }) ?? fail Gap { what: "quoted lineage without a sealed handle" }
+    let target = (if row < clk.reach.quotes.rows.len() { clk.reach.quotes.rows[row] } else { Option<bloody.Hash>.None }) ?? fail Gap { what: "quoted lineage without a sealed handle" }
     let sealed_at = for i in 0..clk.reach.sealed.len() { if clk.reach.sealed[i] == target { break i } } else { clk.reach.sealed.len() }
     if sealed_at != clk.reach.sealed.len() { return heap_own(mut h, move Cell.Record { fields: [Val.Bits { bits: sealed_at }] }, mut clk, f)? }
     let n = clk.reach.reached.len(); let at = for i in 0..n { if clk.reach.reached[i] == target { break i } } else { n }
@@ -1318,7 +1318,7 @@ priv fn eval_check_detail(m: compiler.BirModule, fn_: compiler.BirFunction, f: E
         if inst.op is compiler.BirOp.StrEq { dst, lhs, rhs } && dst == cond {
             match (try eval_reg(f, lhs)).ok() {
                 Option.Some { value: Val.Str { s: ls, .. } } => match (try eval_reg(f, rhs)).ok() {
-                    Option.Some { value: Val.Str { s: rs, .. } } => return blood.format_assert_str_cmp(ls, rs, if inverted { "==" } else { "!=" })
+                    Option.Some { value: Val.Str { s: rs, .. } } => return bloody.format_assert_str_cmp(ls, rs, if inverted { "==" } else { "!=" })
                     _ => ()
                 }
                 _ => ()
@@ -1373,7 +1373,7 @@ priv fn eval_val_text(m: compiler.BirModule, ty: u32, f: EvalFrame, reg: u32) ->
             "$bits"
         }
         Option.Some(Val.Bool { b }) => if b { "true" } else { "false" }
-        Option.Some { value: Val.Str { s, .. } } => blood.format_assert_str(s)
+        Option.Some { value: Val.Str { s, .. } } => bloody.format_assert_str(s)
         _ => "?"
     }
 }
@@ -3249,7 +3249,7 @@ priv fn eval_atomic(m: compiler.BirModule, op: compiler.BirOp, mut f: EvalFrame,
 }
 
 /// The running fiber's tightest `@budget(max_heap_allocs)` deadline as an absolute allocation
-/// count matching native `@__blood_heap_deadline` (`NO_LIMIT` when unbounded). The VM's own
+/// count matching native `@__bloody_heap_deadline` (`NO_LIMIT` when unbounded). The VM's own
 /// `alloc_cap` is excluded because crossing it is a `Gap`, not a `HeapBudgetExceeded` trap.
 priv fn eval_heap_deadline(clk: EvalClock) -> u64 {
     let left: u64 = NO_LIMIT

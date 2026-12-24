@@ -2,7 +2,7 @@
 /// every local and closure parameter read, reports the unused ones and the locals that shadow a
 /// parameter, and records the quote temporaries the copy rules skip. `rules.bd`'s `lint_core`
 /// drives it through `walk_fn_body` and `walk_expr`.
-namespace blood.lint;
+namespace bloody.lint;
 
 @inline
 priv fn is_ignored_name(name: str) -> bool {
@@ -59,11 +59,11 @@ priv fn check_shadow_at(subject: LintSubject, ctx: BodyCtx, local_idx: u64, fall
         let Option.Some(pres) = subject.presentation else { return }
         let written = pres.locals[local_idx]
         if is_ignored_name(written) || !param_has_name(subject, ctx, written) { return }
-        flag_finding(mut out, RuleId.ShadowedParam, subject.def_name, blood.Site.Expr { id: site_id },
+        flag_finding(mut out, RuleId.ShadowedParam, subject.def_name, bloody.Site.Expr { id: site_id },
             "local binding `$written` shadows parameter `$written` in `${subject.label()}`",
             "rename the local binding so parameter `$written` remains unambiguous")
     } else if !is_ignored_name(fallback) && param_has_name(subject, ctx, fallback) {
-        flag_finding(mut out, RuleId.ShadowedParam, subject.def_name, blood.Site.Expr { id: site_id },
+        flag_finding(mut out, RuleId.ShadowedParam, subject.def_name, bloody.Site.Expr { id: site_id },
             "local binding `$fallback` shadows parameter `$fallback` in `${subject.label()}`",
             "rename the local binding so parameter `$fallback` remains unambiguous")
     }
@@ -94,11 +94,11 @@ priv fn check_shadow_let_at(subject: LintSubject, ctx: BodyCtx, local_idx: u64, 
         Option.None => false,
     }
     if self_copy {
-        flag_finding(mut out, RuleId.ShadowedParam, subject.def_name, blood.Site.Expr { id: site_id },
+        flag_finding(mut out, RuleId.ShadowedParam, subject.def_name, bloody.Site.Expr { id: site_id },
             "avoid shadowing `$written` with a copy of it — take `move $written` on single-caller sinks or copy only at the exact keep site",
             "keep the parameter and copy once where the value is kept, or `move $written` where this definition is its only consumer")
     } else {
-        flag_finding(mut out, RuleId.ShadowedParam, subject.def_name, blood.Site.Expr { id: site_id },
+        flag_finding(mut out, RuleId.ShadowedParam, subject.def_name, bloody.Site.Expr { id: site_id },
             "local binding `$written` shadows parameter `$written` in `${subject.label()}`",
             "rename the local binding so parameter `$written` remains unambiguous")
     }
@@ -226,21 +226,21 @@ priv fn mark_read(subject: LintSubject, mut frames: Vec<Frame>, name: str) {
     }
 }
 
-priv fn cfg_ty_is_slice(types: blood.Types, id: blood.TyId) -> bool {
+priv fn cfg_ty_is_slice(types: bloody.Types, id: bloody.TyId) -> bool {
     let Option.Some(idx) = peel_sig_ty_idx(types, id) else { return false }
-    types.nodes[idx] is blood.TyNode.Slice
+    types.nodes[idx] is bloody.TyNode.Slice
 }
 
-priv fn place_indexes_slice(g: blood.cfg.Cfg, place: blood.cfg.PlaceId) -> bool {
+priv fn place_indexes_slice(g: bloody.cfg.Cfg, place: bloody.cfg.PlaceId) -> bool {
     let n = g.places.rows.len()
     let cur = place
     loop (steps: u64 = 0) {
-        let pi = blood.Ordinal.index(cur)
+        let pi = bloody.Ordinal.index(cur)
         if steps >= 32 || pi >= n { break false }
         let Option.Some(parent) = g.places.rows[pi].up else { break false }
         let sn = g.places.rows[pi].steps.len()
-        let parent_i = blood.Ordinal.index(parent)
-        if sn != 0 && g.places.rows[pi].steps[sn - 1] is blood.cfg.Step.Element && parent_i < n {
+        let parent_i = bloody.Ordinal.index(parent)
+        if sn != 0 && g.places.rows[pi].steps[sn - 1] is bloody.cfg.Step.Element && parent_i < n {
             if cfg_ty_is_slice(g.types, g.places.rows[parent_i].ty) { break true }
         }
         cur = parent
@@ -255,23 +255,23 @@ priv struct MutClosureIndex {
     priv has_pres: bool = false
     priv pres: Set<u32> = Set.new<u32>()
     priv unmapped: Set<u64> = Set.new<u64>()
-    priv pres_table: Option<blood.PresLocalTable> = Option.None
+    priv pres_table: Option<bloody.PresLocalTable> = Option.None
 }
 
 /// Records mapped closure parameter slots from `g.closures` so hardcoded outer or layer parameter
 /// `pres_local` entries cannot trip `idx.has_pres` when `build_pres_locals` is cut.
-priv fn collect_mut_pres_locals(g: blood.cfg.Cfg, mut idx: MutClosureIndex) {
+priv fn collect_mut_pres_locals(g: bloody.cfg.Cfg, mut idx: MutClosureIndex) {
     let param_skip = g.header.param_count.to_u64()
     let n_locals = g.locals.rows.len()
     for ci in 0..g.closures.rows.len() {
         let n_params = g.closures.rows[ci].params.len()
         for pi in 0..n_params {
-            let lid = blood.Ordinal.index(g.closures.rows[ci].params[pi])
+            let lid = bloody.Ordinal.index(g.closures.rows[ci].params[pi])
             if lid < param_skip || lid >= n_locals { continue }
             let loc = g.locals.rows[lid]
-            if loc.pres_local is Option.Some(ps) && ps != std.u32.MAX && loc.role is blood.LocalRole.User {
+            if loc.pres_local is Option.Some(ps) && ps != std.u32.MAX && loc.role is bloody.LocalRole.User {
                 idx.has_pres = true
-                if loc.binder is blood.Binder.Mut {
+                if loc.binder is bloody.Binder.Mut {
                     let _ = idx.pres.insert(ps)
                 }
             }
@@ -280,9 +280,9 @@ priv fn collect_mut_pres_locals(g: blood.cfg.Cfg, mut idx: MutClosureIndex) {
 }
 
 priv fn collect_unmapped_closure_ops(
-    cur: blood.cfg.Cfg,
-    closures: blood.Column<blood.ClosureId, blood.cfg.CfgClosure>,
-    locals: blood.Column<blood.LocalId, blood.cfg.CfgLocal>,
+    cur: bloody.cfg.Cfg,
+    closures: bloody.Column<bloody.ClosureId, bloody.cfg.CfgClosure>,
+    locals: bloody.Column<bloody.LocalId, bloody.cfg.CfgLocal>,
     mut idx: MutClosureIndex,
 ) {
     let n_ops = cur.ops.rows.len()
@@ -291,28 +291,28 @@ priv fn collect_unmapped_closure_ops(
     let n_closures = closures.rows.len()
     let n_locals = locals.rows.len()
     for oi in 0..lim {
-        let blood.cfg.Op.Closure { closure, .. } = cur.ops.rows[oi] else { continue }
+        let bloody.cfg.Op.Closure { closure, .. } = cur.ops.rows[oi] else { continue }
         let Option.Some(span) = cur.spans.rows[oi] else { continue }
-        let ci = blood.Ordinal.index(closure)
+        let ci = bloody.Ordinal.index(closure)
         if ci >= n_closures { continue }
         let n_params = closures.rows[ci].params.len()
         for pi in 0..n_params {
             if pi > std.u32.MAX.to_u64() { break }
-            let lid = blood.Ordinal.index(closures.rows[ci].params[pi])
-            if lid < n_locals && locals.rows[lid].binder is blood.Binder.Mut && locals.rows[lid].pres_local is Option.None {
+            let lid = bloody.Ordinal.index(closures.rows[ci].params[pi])
+            if lid < n_locals && locals.rows[lid].binder is bloody.Binder.Mut && locals.rows[lid].pres_local is Option.None {
                 let _ = idx.unmapped.insert((span.to_u64() << 32) | pi)
             }
         }
     }
 }
 
-priv fn collect_unmapped_closures_in(g: blood.cfg.Cfg, mut idx: MutClosureIndex) {
+priv fn collect_unmapped_closures_in(g: bloody.cfg.Cfg, mut idx: MutClosureIndex) {
     let n_locals = g.locals.rows.len()
     let has_mut = for ci in 0..g.closures.rows.len() {
         let n_params = g.closures.rows[ci].params.len()
         let hit = for pi in 0..n_params {
-            let lid = blood.Ordinal.index(g.closures.rows[ci].params[pi])
-            if lid < n_locals && g.locals.rows[lid].binder is blood.Binder.Mut && g.locals.rows[lid].pres_local is Option.None {
+            let lid = bloody.Ordinal.index(g.closures.rows[ci].params[pi])
+            if lid < n_locals && g.locals.rows[lid].binder is bloody.Binder.Mut && g.locals.rows[lid].pres_local is Option.None {
                 break true
             }
         } else { false }
@@ -349,7 +349,7 @@ priv fn checked_closure_param_is_mut(subject: LintSubject, expr_id: u32, body_id
     if idx.has_pres {
         if idx.pres.len() == 0 { return false }
         if idx.pres_table is Option.None {
-            idx.pres_table = Option.Some(blood.build_pres_locals(subject.def))
+            idx.pres_table = Option.Some(bloody.build_pres_locals(subject.def))
         }
         let Option.Some(tbl) = idx.pres_table else { return false }
         return tbl.binder_at(expr_id.to_u64(), ci) is Option.Some(slot) && idx.pres.contains(slot)
@@ -366,17 +366,17 @@ priv struct SliceWriteIndex {
     priv mut_closures: MutClosureIndex = MutClosureIndex {}
 }
 
-priv fn collect_slice_writes_in(g: blood.cfg.Cfg, fuel: u32, mut assigns: Set<u32>, mut locals: Set<u32>) {
+priv fn collect_slice_writes_in(g: bloody.cfg.Cfg, fuel: u32, mut assigns: Set<u32>, mut locals: Set<u32>) {
     let n_ops = g.ops.rows.len()
     let n_spans = g.spans.rows.len()
     let lim = if n_ops < n_spans { n_ops } else { n_spans }
     for oi in 0..lim {
         let Option.Some(span) = g.spans.rows[oi] else { continue }
         match g.ops.rows[oi] {
-            blood.cfg.Op.Fill { dst, .. } => if place_indexes_slice(g, dst) { let _ = assigns.insert(span) }
-            blood.cfg.Op.Intrinsic { row, args, .. } => {
-                if row is blood.intrinsics.IntrinsicId.BufSet && args.len() != 0 && args[0] is blood.cfg.Arg.Site { site } {
-                    let ui = blood.Ordinal.index(site)
+            bloody.cfg.Op.Fill { dst, .. } => if place_indexes_slice(g, dst) { let _ = assigns.insert(span) }
+            bloody.cfg.Op.Intrinsic { row, args, .. } => {
+                if row is bloody.intrinsics.IntrinsicId.BufSet && args.len() != 0 && args[0] is bloody.cfg.Arg.Site { site } {
+                    let ui = bloody.Ordinal.index(site)
                     if ui < g.uses.rows.len() && place_indexes_slice(g, g.uses.rows[ui].place) { let _ = assigns.insert(span) }
                 }
             }
@@ -409,7 +409,7 @@ priv fn slice_call_leaf(name: str) -> bool {
 priv fn def_call_is_slice(subject: LintSubject, call_id: u32, callee: std.meta.Def, has_member: bool, member: str) -> bool {
     if has_member { return slice_call_leaf(member) }
     for o in subject.open {
-        if o is blood.Open.DotCall { expr, member: open_member } && expr == call_id {
+        if o is bloody.Open.DotCall { expr, member: open_member } && expr == call_id {
             return slice_call_leaf(open_member)
         }
     }
@@ -544,11 +544,11 @@ priv fn report_frame(subject: LintSubject, ctx: BodyCtx, f: Frame, mut out: Lint
         s
     }
     if is_closure {
-        flag_finding(mut out, RuleId.UnusedClosureParam, subject.def_name, blood.Site.Expr { id: f.site },
+        flag_finding(mut out, RuleId.UnusedClosureParam, subject.def_name, bloody.Site.Expr { id: f.site },
             "closure parameter `$display` is never read",
             "remove the parameter, or write it `_` or `_$display` if intentionally discarded")
     } else {
-        flag_finding(mut out, RuleId.UnusedLocal, subject.def_name, blood.Site.Expr { id: f.site },
+        flag_finding(mut out, RuleId.UnusedLocal, subject.def_name, bloody.Site.Expr { id: f.site },
             "local binding `$display` is never read",
             "remove the binding or prefix it with `_` (`_$display`) if intentionally discarded")
     }
@@ -881,12 +881,12 @@ pub fn body_ctx(opts: WalkBodyOpts, start: u64, count: u64) -> BodyCtx {
     BodyCtx { allowed_mask: opts.allowed_mask, track_quote: opts.track_quote, has_pres: opts.has_pres, locals_len: opts.locals_len, param_start: start, param_end: end }
 }
 
-pub fn walk_fn_body(subject: LintSubject, opts: WalkBodyOpts, mut cursor: u64, func: blood.DefFn, mut budget: u64, mut frames: Vec<Frame>, mut synthetic: Set<u32>, mut out: LintReport) {
+pub fn walk_fn_body(subject: LintSubject, opts: WalkBodyOpts, mut cursor: u64, func: bloody.DefFn, mut budget: u64, mut frames: Vec<Frame>, mut synthetic: Set<u32>, mut out: LintReport) {
     let slices = SliceWriteIndex {}
     walk_fn_body_with(subject, opts, mut cursor, func, mut budget, mut frames, mut synthetic, mut slices, mut out)
 }
 
-priv fn walk_fn_body_with(subject: LintSubject, opts: WalkBodyOpts, mut cursor: u64, func: blood.DefFn, mut budget: u64, mut frames: Vec<Frame>, mut synthetic: Set<u32>, mut slices: SliceWriteIndex, mut out: LintReport) {
+priv fn walk_fn_body_with(subject: LintSubject, opts: WalkBodyOpts, mut cursor: u64, func: bloody.DefFn, mut budget: u64, mut frames: Vec<Frame>, mut synthetic: Set<u32>, mut slices: SliceWriteIndex, mut out: LintReport) {
     let raw_fuel = subject.def.exprs.len() + 64u64
     let fuel = if raw_fuel < MAX_LINT_DEPTH { raw_fuel } else { MAX_LINT_DEPTH }
     let ctx = body_ctx(opts, cursor, func.params.len())

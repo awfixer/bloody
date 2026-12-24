@@ -1,5 +1,5 @@
 /// Tests for the confined multi-file checkout applier in `compiler/drive/span_apply.bd`.
-namespace blood.drive
+namespace bloody.drive
 
 /// Fault injected on a matching `FileReplaceHook` attempt.
 @derive(Copy)
@@ -227,7 +227,7 @@ test "check_edit_path confines edits to normalized non-manifest .bd files" {
     assert check_edit_path(".git/hooks.bd") is .Err(.ForbiddenDir)
     assert check_edit_path(".GIT/hooks.bd") is .Err(.ForbiddenDir)
     assert check_edit_path(".github/workflows/ci.bd") is .Err(.ForbiddenDir)
-    assert check_edit_path("sub/.blood/tmp.bd") is .Err(.ForbiddenDir)
+    assert check_edit_path("sub/.bdc/tmp.bd") is .Err(.ForbiddenDir)
     assert check_edit_path("notes.txt") is .Err(.NotBloodFile)
     assert check_edit_path(".bd") is .Err(.NotBloodFile)
     assert check_edit_path(".hidden.bd") is .Err(.NotBloodFile)
@@ -253,7 +253,7 @@ test "commit_file_edits_hooked writes atomically, preserves mode, leaves no temp
         b2b_put(root, "src/b.bd", src_b)
         b2b_put(root, "src/target/x.bd", src_t)
         k2f_chmod("$root/src/a.bd", 488)?
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let .Ready { snap: snap_a } = read_checkout_snapshot(mut disk, root, "src/a.bd") else {
             assert false
             return
@@ -281,7 +281,7 @@ test "commit_file_edits_hooked writes atomically, preserves mode, leaves no temp
                 base: src_t,
                 next: "pub fn t() {}\n",
             },
-        ], ".blood-rewrite")
+        ], ".bdc-rewrite")
         match out {
             .Applied { committed } => assert committed.len() == 3
             _ => assert false
@@ -291,7 +291,7 @@ test "commit_file_edits_hooked writes atomically, preserves mode, leaves no temp
         assert b2b_read(root, "src/target/x.bd") == "pub fn t() {}\n"
         assert k2f_perm("$root/src/a.bd")? == 488
         for entry in std.sys.Fs.list("$root/src")? {
-            assert !entry.name.starts_with(".blood-rewrite.")
+            assert !entry.name.starts_with(".bdc-rewrite.")
         }
         // No-op plan validates path/duplicates and skips rewriting inode or mode.
         let inode_before = file_inode("$root/src/a.bd")?
@@ -302,7 +302,7 @@ test "commit_file_edits_hooked writes atomically, preserves mode, leaves no temp
                 base: "pub fn cafe() {}\n",
                 next: "pub fn cafe() {}\n",
             },
-        ], ".blood-rewrite")
+        ], ".bdc-rewrite")
         match noop {
             .Applied { committed } => assert committed.len() == 0
             _ => assert false
@@ -320,7 +320,7 @@ test "commit_file_edits_hooked rejects unsafe and duplicate paths with zero writ
         let root = "$dir/ws"
         let src = "fn café() {}\n"
         b2b_put(root, "a.bd", src)
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         // Seed real files on POSIX for forbidden/Windows-ambiguous paths so snapshot and commit
         // are both proven to refuse them before reading or editing.
         for bad_disk in [
@@ -355,7 +355,7 @@ test "commit_file_edits_hooked rejects unsafe and duplicate paths with zero writ
             assert commit_file_edits_hooked(mut disk, root, [
                 FileEditPlan { path: "a.bd", base: src.clone(), next: "changed\n" },
                 FileEditPlan { path: bad.clone(), base: src.clone(), next: src.clone() },
-            ], ".blood-rewrite") is .Aborted { abort: .PathDenied { .. }, .. }
+            ], ".bdc-rewrite") is .Aborted { abort: .PathDenied { .. }, .. }
             assert b2b_read(root, "a.bd") == src
         }
         // `lint_fix_render_abort` includes the `EditPathError` reason for every variant.
@@ -382,11 +382,11 @@ test "commit_file_edits_hooked rejects unsafe and duplicate paths with zero writ
         assert denied_one.text.contains("src/aux.bd")
             && denied_one.text.contains("reserved Windows device name")
             && !denied_one.text.contains("cannot read")
-        assert blood.rewrite.spans_overlap(5, 5, 5, 5)
+        assert bloody.rewrite.spans_overlap(5, 5, 5, 5)
         assert commit_file_edits_hooked(mut disk, root, [
             FileEditPlan { path: "a.bd", base: src.clone(), next: src.clone() },
             FileEditPlan { path: "a.bd", base: src.clone(), next: src.clone() },
-        ], ".blood-rewrite") is .Aborted {
+        ], ".bdc-rewrite") is .Aborted {
             abort: .PathDenied { reason: .DuplicatePath, .. },
             ..
         }
@@ -409,7 +409,7 @@ test "span applier rejects symlinks, symlink ancestors, and FIFOs on read and co
             let _ = B2bPosixLink.symlink(outside.clone(), "$root/linkdir")?
             let _ = B2bPosixLink.mkfifo("$root/pipe.bd", 438)?
         }
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         assert read_checkout_snapshot(mut disk, root, "leaf.bd") is .Unreadable
         assert read_checkout_snapshot(mut disk, root, "linkdir/target.bd") is .Unreadable
         assert read_checkout_snapshot(mut disk, root, "../outside/target.bd") is .PathDenied { .. }
@@ -418,7 +418,7 @@ test "span applier rejects symlinks, symlink ancestors, and FIFOs on read and co
             assert commit_file_edits_hooked(mut disk, root, [
                 FileEditPlan { path: "a.bd", base: "fn a() {}\n", next: "pub fn a() {}\n" },
                 FileEditPlan { path: bad.clone(), base: secret.clone(), next: "pwned\n" },
-            ], ".blood-rewrite") is .Aborted { abort: .NotAFile { .. }, .. }
+            ], ".bdc-rewrite") is .Aborted { abort: .NotAFile { .. }, .. }
             assert b2b_read(root, "a.bd") == "fn a() {}\n"
         }
         assert b2b_read(outside, "target.bd") == secret
@@ -434,13 +434,13 @@ test "span applier rejects stale bytes or replaced inode and preserves concurren
         b2b_put(root, "a.bd", "fn a() {}\n")
         b2b_put(root, "b.bd", "fn b() {}\n")
         k2f_chmod("$root/a.bd", 384)?
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
 
         // Stale bytes on second file roll back first file and preserve its mode.
         let r_stale = commit_file_edits_hooked(mut disk, root, [
             FileEditPlan { path: "a.bd", base: "fn a() {}\n", next: "pub fn a() {}\n" },
             FileEditPlan { path: "b.bd", base: "fn old() {}\n", next: "pub fn b() {}\n" },
-        ], ".blood-rewrite")
+        ], ".bdc-rewrite")
         assert r_stale is .Aborted { abort: .Stale { path: "b.bd" }, unrestored }
             && unrestored.len() == 0
         assert b2b_read(root, "a.bd") == "fn a() {}\n"
@@ -460,7 +460,7 @@ test "span applier rejects stale bytes or replaced inode and preserves concurren
                 next: "pub fn b() {}\n",
                 identity: snap.identity,
             },
-        ], ".blood-rewrite") is .Aborted { abort: .Stale { path: "b.bd" }, .. }
+        ], ".bdc-rewrite") is .Aborted { abort: .Stale { path: "b.bd" }, .. }
         assert b2b_read(root, "a.bd") == "fn a() {}\n"
 
         // Read-only second file fails as WriteFailed and rolls back first file.
@@ -468,7 +468,7 @@ test "span applier rejects stale bytes or replaced inode and preserves concurren
         assert commit_file_edits_hooked(mut disk, root, [
             FileEditPlan { path: "a.bd", base: "fn a() {}\n", next: "pub fn a() {}\n" },
             FileEditPlan { path: "b.bd", base: "fn b() {}\n", next: "pub fn b() {}\n" },
-        ], ".blood-rewrite") is .Aborted { abort: .WriteFailed { path: "b.bd" }, .. }
+        ], ".bdc-rewrite") is .Aborted { abort: .WriteFailed { path: "b.bd" }, .. }
         assert b2b_read(root, "a.bd") == "fn a() {}\n"
         assert b2b_read(root, "b.bd") == "fn b() {}\n"
 
@@ -481,7 +481,7 @@ test "span applier rejects stale bytes or replaced inode and preserves concurren
             commit_file_edits_hooked(mut disk, root, [
                 FileEditPlan { path: "a.bd", base: "fn a() {}\n", next: "pub fn a() {}\n" },
                 FileEditPlan { path: "d.bd", base: "fn d() {}\n", next: "pub fn d() {}\n" },
-            ], ".blood-rewrite")
+            ], ".bdc-rewrite")
         }
         assert r_unpub is .Aborted { abort: .WriteFailed { path: "d.bd" }, unrestored }
             && unrestored.len() == 0
@@ -498,7 +498,7 @@ test "span applier rejects stale bytes or replaced inode and preserves concurren
             commit_file_edits_hooked(mut disk, root, [
                 FileEditPlan { path: "a.bd", base: "fn a() {}\n", next: "pub fn a() {}\n" },
                 FileEditPlan { path: "e.bd", base: "fn e() {}\n", next: "pub fn e() {}\n" },
-            ], ".blood-rewrite")
+            ], ".bdc-rewrite")
         }
         assert r_same is .Aborted { abort: .WriteFailed { path: "e.bd" }, unrestored }
             && unrestored.len() == 1 && unrestored[0] == "e.bd"
@@ -514,7 +514,7 @@ test "ambiguous renameat EIO reconciles via staged identity without overwriting 
         let dir = std.os.temp_dir(sse_tmp(), "b2-span-apply-eio")?
         defer { std.os.remove_all(dir) ?? () }
         let root = "$dir/ws"
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         b2b_put(root, "a.bd", "fn a() {}\n")
         b2b_put(root, "d.bd", "fn d() {}\n")
         let batch: Vec<FileEditPlan> = [
@@ -527,7 +527,7 @@ test "ambiguous renameat EIO reconciles via staged identity without overwriting 
         StageHookGate.reset()
         StageHookGate.arm_rename(1, .FailAfterRename { code: std.os.EIO }, "", .None)
         let r_after = provide { TestCheckoutStageHook } {
-            commit_file_edits_staged(mut disk, root, batch.view_of(), ".blood-rewrite")
+            commit_file_edits_staged(mut disk, root, batch.view_of(), ".bdc-rewrite")
         }
         assert r_after is .Aborted { abort: .WriteFailed { path: "d.bd" }, unrestored }
             && unrestored.len() == 0
@@ -540,7 +540,7 @@ test "ambiguous renameat EIO reconciles via staged identity without overwriting 
         StageHookGate.reset()
         StageHookGate.arm_rename(1, .FailWithoutRename { code: std.os.EIO }, "", .None)
         let r_same = provide { TestCheckoutStageHook } {
-            commit_file_edits_staged(mut disk, root, batch.view_of(), ".blood-rewrite")
+            commit_file_edits_staged(mut disk, root, batch.view_of(), ".bdc-rewrite")
         }
         assert r_same is .Aborted { abort: .WriteFailed { path: "d.bd" }, unrestored }
             && unrestored.len() == 0
@@ -559,7 +559,7 @@ test "ambiguous renameat EIO reconciles via staged identity without overwriting 
             .Some("pub fn d() {}\n"),
         )
         let r_race = provide { TestCheckoutStageHook } {
-            commit_file_edits_staged(mut disk, root, batch.view_of(), ".blood-rewrite")
+            commit_file_edits_staged(mut disk, root, batch.view_of(), ".bdc-rewrite")
         }
         assert r_race is .Aborted { abort: .WriteFailed { path: "d.bd" }, unrestored }
             && unrestored.len() == 1 && unrestored[0] == "d.bd"
@@ -578,7 +578,7 @@ test "ambiguous renameat EIO reconciles via staged identity without overwriting 
             .Some("pub fn d() {}\n"),
         )
         let r_eacces = provide { TestCheckoutStageHook } {
-            commit_file_edits_staged(mut disk, root, batch.view_of(), ".blood-rewrite")
+            commit_file_edits_staged(mut disk, root, batch.view_of(), ".bdc-rewrite")
         }
         assert r_eacces is .Aborted { abort: .WriteFailed { path: "d.bd" }, unrestored }
             && unrestored.len() == 0
@@ -590,7 +590,7 @@ test "ambiguous renameat EIO reconciles via staged identity without overwriting 
         StageHookGate.reset()
         StageHookGate.arm_rename(1, .FailAfterRename { code: std.os.ENOMEM }, "", .None)
         let r_nomem = provide { TestCheckoutStageHook } {
-            commit_file_edits_staged(mut disk, root, batch.view_of(), ".blood-rewrite")
+            commit_file_edits_staged(mut disk, root, batch.view_of(), ".bdc-rewrite")
         }
         assert r_nomem is .Aborted { abort: .WriteFailed { path: "d.bd" }, unrestored }
             && unrestored.len() == 0
@@ -601,7 +601,7 @@ test "ambiguous renameat EIO reconciles via staged identity without overwriting 
         StageHookGate.reset()
         StageHookGate.arm_close(1, std.os.EIO)
         let r_close = provide { TestCheckoutStageHook } {
-            commit_file_edits_staged(mut disk, root, batch.view_of(), ".blood-rewrite")
+            commit_file_edits_staged(mut disk, root, batch.view_of(), ".bdc-rewrite")
         }
         assert r_close is .Aborted { abort: .WriteFailed { path: "d.bd" }, unrestored }
             && unrestored.len() == 0
@@ -613,7 +613,7 @@ test "ambiguous renameat EIO reconciles via staged identity without overwriting 
         StageHookGate.reset()
         StageHookGate.arm_rename(1, .FailAfterRename { code: std.os.ENOENT }, "", .None)
         let r_enoent = provide { TestCheckoutStageHook } {
-            commit_file_edits_staged(mut disk, root, batch.view_of(), ".blood-rewrite")
+            commit_file_edits_staged(mut disk, root, batch.view_of(), ".bdc-rewrite")
         }
         assert r_enoent is .Aborted { abort: .WriteFailed { path: "d.bd" }, unrestored }
             && unrestored.len() == 0
@@ -626,7 +626,7 @@ test "ambiguous renameat EIO reconciles via staged identity without overwriting 
         StageHookGate.arm_rename(1, .FailAfterRename { code: std.os.EIO }, "", .None)
         StageHookGate.arm_close(1, std.os.EIO)
         let r_after_close = provide { TestCheckoutStageHook } {
-            commit_file_edits_staged(mut disk, root, batch.view_of(), ".blood-rewrite")
+            commit_file_edits_staged(mut disk, root, batch.view_of(), ".bdc-rewrite")
         }
         assert r_after_close is .Aborted { abort: .WriteFailed { path: "d.bd" }, unrestored }
             && unrestored.len() == 0
@@ -651,7 +651,7 @@ test "ambiguous renameat EIO reconciles via staged identity without overwriting 
             identity: d_snap.identity,
         }
         let direct = provide { NoFileReplaceHook, TestCheckoutStageHook } {
-            replace_one_posix(root, d_parts.view_of(), d_plan, ".blood-rewrite")
+            replace_one_posix(root, d_parts.view_of(), d_plan, ".bdc-rewrite")
         }
         assert direct is .PostPublishFailed { state: .Ours, .. }
         assert StageHookGate.close_calls() == 1 && StageHookGate.take_close_errno() is .None
@@ -659,8 +659,8 @@ test "ambiguous renameat EIO reconciles via staged identity without overwriting 
 }
 
 test "lint_render_fix avoids trailing blank list when every committed change is a no-op" {
-    let report = blood.lint.LintReport.empty()
-    let ctx = Map.new<str, blood.diag.DiagSpanContext>()
+    let report = bloody.lint.LintReport.empty()
+    let ctx = Map.new<str, bloody.diag.DiagSpanContext>()
     let plan = LintFixPlan { edits: [], unmarked: [] }
     let tty = lint_render_fix(report, ctx, plan, 0, [], .Some([]), .Tty)
     assert tty.text.contains("no files changed\n") && !tty.text.contains("committed: wrote ")

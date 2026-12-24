@@ -53,7 +53,7 @@ test "wide_mul_op_preserves_mem rejects UnwindBegin and UnwindEnd" {
 test "UnwindBegin/UnwindEnd emit guarded TLS_MASK_DEPTH updates without inbounds GEP and pass clang across targets" {
     let (_, shared_b) = uw_emit(uw_begin_wire("x86_64-unknown-linux-gnu"), RtMode.Shared)?
     let (_, shared_e) = uw_emit(uw_end_wire("x86_64-unknown-linux-gnu"), RtMode.Shared)?
-    assert shared_b.contains("@__blood_rt_tls = external thread_local global [256 x i8], align 16")
+    assert shared_b.contains("@__bloody_rt_tls = external thread_local global [256 x i8], align 16")
     assert shared_b.contains("getelementptr i8, ptr %uwb_tp_") && !shared_b.contains("getelementptr inbounds i8, ptr %uwb_tp_")
     assert shared_b.contains("and i64 %uwb_fl_") && shared_b.contains("${std.rt.TLS_FLAG_EXT_512}")
     assert shared_b.contains("i64 ${std.rt.TLS_MASK_DEPTH}") && shared_b.contains("phi i32 [ 0, %uwb_ent_")
@@ -66,7 +66,7 @@ test "UnwindBegin/UnwindEnd emit guarded TLS_MASK_DEPTH updates without inbounds
     if std.os.linux() {
         provide { std.os.Libc } {
             let cc = ir_judge_cc(); assert cc != ""
-            let dir = std.os.temp_dir("/tmp", "blood-unwind-cross")?
+            let dir = std.os.temp_dir("/tmp", "bdc-unwind-cross")?
             defer { std.os.remove_all(dir) ?? () }
             for t in ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "aarch64-apple-darwin", "x86_64-pc-windows-msvc", "wasm32-wasip1", "wasm32-unknown-unknown"] {
                 let (_, bi) = uw_emit(uw_begin_wire(t), RtMode.Program)?
@@ -90,7 +90,7 @@ test "compiled UnwindBegin/UnwindEnd nest, preserve bit 63, saturate without sig
         let rt = unit_rt_ir(RtInput { target, arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.HostExport })?
         let b_shim = "\ndefine i32 @c_uw_begin() nounwind {\n  %r = call fastcc i32 $sb()\n  ret i32 %r\n}\n"
         let e_shim = "\ndefine void @c_uw_end(i32 %p) nounwind {\n  call fastcc void $se(i32 %p)\n  ret void\n}\n"
-        let rt_shim = "\ndefine i64 @c_uw_get(i64 %off) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_uw_set(i64 %off, i64 %v) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n"
+        let rt_shim = "\ndefine i64 @c_uw_get(i64 %off) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_uw_set(i64 %off, i64 %v) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n"
         let c_lines: Vec<str> = [
             "#include <assert.h>",
             "#include <stdint.h>",
@@ -138,7 +138,7 @@ test "compiled UnwindBegin/UnwindEnd nest, preserve bit 63, saturate without sig
             "  return 0;",
             "}",
         ]
-        let dir = std.os.temp_dir("/tmp", "blood-unwind-live")?
+        let dir = std.os.temp_dir("/tmp", "bdc-unwind-live")?
         defer { std.os.remove_all(dir) ?? () }
         shard_test_write("$dir/rt.ll", "${rt}${rt_shim}")?
         shard_test_write("$dir/begin.ll", "${bi}${b_shim}")?
@@ -254,7 +254,7 @@ test "InterruptTake/Interrupt emit guarded TLS_CONT_STATE updates and zero-value
     assert take_ir.contains("= phi i1 [ false, %itk_ent_") && take_ir.contains("[ false, %itk_chk_") && take_ir.contains("[ true, %itk_clr_")
 
     let (_, shared_take) = uw_emit(uw_interrupt_take_wire("x86_64-unknown-linux-gnu", false), RtMode.Shared)?
-    assert shared_take.contains("@__blood_rt_tls = external thread_local global [256 x i8], align 16")
+    assert shared_take.contains("@__bloody_rt_tls = external thread_local global [256 x i8], align 16")
     assert shared_take.contains("getelementptr i8, ptr %itk_tp_") && !shared_take.contains("getelementptr inbounds i8, ptr %itk_tp_")
     assert shared_take.contains("i64 ${std.rt.TLS_CONT_STATE}")
 
@@ -263,7 +263,7 @@ test "InterruptTake/Interrupt emit guarded TLS_CONT_STATE updates and zero-value
 
     let (_, safe_take) = uw_emit(uw_interrupt_take_wire("x86_64-unknown-linux-gnu", true), RtMode.Program)?
     assert safe_take.contains("= add i1 false, false")
-    assert !safe_take.contains("%itk_") && !safe_take.contains("call ptr @llvm.threadlocal.address") && !safe_take.contains("@__blood_rt_tls")
+    assert !safe_take.contains("%itk_") && !safe_take.contains("call ptr @llvm.threadlocal.address") && !safe_take.contains("@__bloody_rt_tls")
 
     let (_, scalar_ir) = uw_emit(uw_interrupt_scalar_wire(false), RtMode.Program)?
     assert scalar_ir.contains("ret i64 0")
@@ -274,16 +274,16 @@ test "InterruptTake/Interrupt emit guarded TLS_CONT_STATE updates and zero-value
     assert !scalar_ir.contains("memory(none)") && !scalar_ir.contains("memory(read)")
 
     let (_, shared_scalar) = uw_emit(uw_interrupt_scalar_wire(false), RtMode.Shared)?
-    assert shared_scalar.contains("@__blood_rt_tls = external thread_local global [256 x i8], align 16")
+    assert shared_scalar.contains("@__bloody_rt_tls = external thread_local global [256 x i8], align 16")
     assert shared_scalar.contains("getelementptr i8, ptr %its_tp_") && !shared_scalar.contains("getelementptr inbounds i8, ptr %its_tp_")
     assert shared_scalar.contains("store i64 $interrupted, ptr %its_p_")
 
     let (_, safe_scalar) = uw_emit(uw_interrupt_scalar_wire(true), RtMode.Program)?
     assert safe_scalar.contains("ret i64 0")
-    assert !safe_scalar.contains("%its_") && !safe_scalar.contains("call ptr @llvm.threadlocal.address") && !safe_scalar.contains("@__blood_rt_tls")
+    assert !safe_scalar.contains("%its_") && !safe_scalar.contains("call ptr @llvm.threadlocal.address") && !safe_scalar.contains("@__bloody_rt_tls")
 
     let (_, cleanup_ir) = uw_emit_rt(uw_interrupt_cleanup_wire(), RtMode.Program, ["std.rt.str_clone_val", "std.rt.str_free_val"])?
-    let drop_at = try { cleanup_ir.find("call void @__blood_drop_")? } catch { NotFound {} => 0 }
+    let drop_at = try { cleanup_ir.find("call void @__bloody_drop_")? } catch { NotFound {} => 0 }
     let set_at = try { cleanup_ir.find("store i64 $interrupted, ptr %its_p_")? } catch { NotFound {} => 0 }
     assert drop_at > 0 && set_at > drop_at
     assert cleanup_ir.contains("getelementptr i8, ptr %its_tp_") && !cleanup_ir.contains("getelementptr inbounds i8, ptr %its_tp_")
@@ -301,7 +301,7 @@ test "InterruptTake/Interrupt emit guarded TLS_CONT_STATE updates and zero-value
     assert sret_zero_at > 0 && sret_ret_at > sret_zero_at
 
     let (_, shared_sret) = uw_emit(uw_interrupt_sret_wire(), RtMode.Shared)?
-    assert shared_sret.contains("@__blood_rt_tls = external thread_local global [256 x i8], align 16")
+    assert shared_sret.contains("@__bloody_rt_tls = external thread_local global [256 x i8], align 16")
     assert shared_sret.contains("getelementptr i8, ptr %its_tp_") && !shared_sret.contains("getelementptr inbounds i8, ptr %its_tp_")
     assert shared_sret.contains("ret void")
     let shared_zero_at = try { shared_sret.find(sret_zero)? } catch { NotFound {} => 0 }
@@ -311,7 +311,7 @@ test "InterruptTake/Interrupt emit guarded TLS_CONT_STATE updates and zero-value
     if std.os.linux() {
         provide { std.os.Libc } {
             let cc = ir_judge_cc(); assert cc != ""
-            let dir = std.os.temp_dir("/tmp", "blood-interrupt-cross")?
+            let dir = std.os.temp_dir("/tmp", "bdc-interrupt-cross")?
             defer { std.os.remove_all(dir) ?? () }
             for t in ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "wasm32-wasip1"] {
                 let (_, t_take) = uw_emit(uw_interrupt_take_wire(t, false), RtMode.Program)?
@@ -348,14 +348,14 @@ test "compiled InterruptTake/Interrupt gate on TLS_FLAG_EXT_512, honor signal_sa
         let (s_scalar_safe, scalar_safe_ir) = uw_emit(uw_interrupt_scalar_wire(true), RtMode.Shared)?
         let (s_sret, sret_ir) = uw_emit(uw_interrupt_sret_wire(), RtMode.Shared)?
         let rt = unit_rt_ir(RtInput { target, arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.HostExport })?
-        let rt_shim = "\ndefine i64 @c_it_get(i64 %off) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_it_set(i64 %off, i64 %v) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n"
+        let rt_shim = "\ndefine i64 @c_it_get(i64 %off) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_it_set(i64 %off, i64 %v) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n"
         let take_shim = "\ndefine i32 @c_it_take() nounwind {\n  %r = call fastcc i1 $s_take()\n  %z = zext i1 %r to i32\n  ret i32 %z\n}\n"
         let take_safe_shim = "\ndefine i32 @c_it_take_safe() nounwind {\n  %r = call fastcc i1 $s_take_safe()\n  %z = zext i1 %r to i32\n  ret i32 %z\n}\n"
         let scalar_shim = "\ndefine i64 @c_it_irq() nounwind {\n  %r = call fastcc i64 $s_scalar()\n  ret i64 %r\n}\n"
         let scalar_safe_shim = "\ndefine i64 @c_it_irq_safe() nounwind {\n  %r = call fastcc i64 $s_scalar_safe()\n  ret i64 %r\n}\n"
         let sret_shim = "\ndefine void @c_it_irq_sret(ptr %buf) nounwind {\n  call fastcc void $s_sret(ptr noalias nonnull sret([4 x i64]) align 8 %buf)\n  ret void\n}\n"
-        let legacy_take_ir = std.text.replace(std.text.replace(take_ir, s_take, "@c_it_legacy_take_fn"), "call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)", "call ptr @c_it_legacy_tls()")
-        let legacy_scalar_ir = std.text.replace(std.text.replace(scalar_ir, s_scalar, "@c_it_legacy_irq_fn"), "call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)", "call ptr @c_it_legacy_tls()")
+        let legacy_take_ir = std.text.replace(std.text.replace(take_ir, s_take, "@c_it_legacy_take_fn"), "call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)", "call ptr @c_it_legacy_tls()")
+        let legacy_scalar_ir = std.text.replace(std.text.replace(scalar_ir, s_scalar, "@c_it_legacy_irq_fn"), "call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)", "call ptr @c_it_legacy_tls()")
         assert legacy_take_ir.contains("call ptr @c_it_legacy_tls()") && !legacy_take_ir.contains("call ptr @llvm.threadlocal.address")
         assert legacy_scalar_ir.contains("call ptr @c_it_legacy_tls()") && !legacy_scalar_ir.contains("call ptr @llvm.threadlocal.address")
         let legacy_take_shim = "\n@g_it_legacy_tls = global ptr null, align 8\ndefine ptr @c_it_legacy_tls() nounwind {\n  %p = load ptr, ptr @g_it_legacy_tls, align 8\n  ret ptr %p\n}\ndefine void @c_it_set_legacy_tls(ptr %p) nounwind {\n  store ptr %p, ptr @g_it_legacy_tls, align 8\n  ret void\n}\ndefine i32 @c_it_legacy_take() nounwind {\n  %r = call fastcc i1 @c_it_legacy_take_fn()\n  %z = zext i1 %r to i32\n  ret i32 %z\n}\n"
@@ -460,7 +460,7 @@ test "compiled InterruptTake/Interrupt gate on TLS_FLAG_EXT_512, honor signal_sa
             "  return 0;",
             "}",
         ]
-        let dir = std.os.temp_dir("/tmp", "blood-interrupt-live")?
+        let dir = std.os.temp_dir("/tmp", "bdc-interrupt-live")?
         defer { std.os.remove_all(dir) ?? () }
         shard_test_write("$dir/rt.ll", "${rt}${rt_shim}")?
         shard_test_write("$dir/take.ll", "${take_ir}${take_shim}")?
@@ -508,15 +508,15 @@ test "pure-leaf @export skips the export frame unless a body or local callee end
 
     let a_pure = for_function(m, mut e.memo.abi, m.functions[0].function)
     let w_pure = emit_export_wrapper(m, mut e, LlvmTarget.X86_64Linux, m.functions[0].function, a_pure, "@impl_leaf_pure", "u", "leaf_pure")?
-    assert !w_pure.contains("@__blood_export_enter") && !w_pure.contains("@__blood_export_leave") && !w_pure.contains("%xframe")
+    assert !w_pure.contains("@__bloody_export_enter") && !w_pure.contains("@__bloody_export_leave") && !w_pure.contains("%xframe")
 
     let a_irq = for_function(m, mut e.memo.abi, f_irq)
     let w_irq = emit_export_wrapper(m, mut e, LlvmTarget.X86_64Linux, f_irq, a_irq, "@impl_leaf_irq", "u", "leaf_irq")?
-    assert w_irq.contains("@__blood_export_enter") && w_irq.contains("@__blood_export_leave")
+    assert w_irq.contains("@__bloody_export_enter") && w_irq.contains("@__bloody_export_leave")
 
     let a_call = for_function(m, mut e.memo.abi, f_call_irq)
     let w_call = emit_export_wrapper(m, mut e, LlvmTarget.X86_64Linux, f_call_irq, a_call, "@impl_leaf_call_irq", "u", "leaf_call_irq")?
-    assert w_call.contains("@__blood_export_enter") && w_call.contains("@__blood_export_leave")
+    assert w_call.contains("@__bloody_export_enter") && w_call.contains("@__bloody_export_leave")
 
     // A callee carried only as a UnitLeaf (absent from m.functions) must be walked through the
     // ExportCalleeRef.Leaf arm: a pure leaf stays bare, one ending in Interrupt forces the frame.
@@ -538,11 +538,11 @@ test "pure-leaf @export skips the export frame unless a body or local callee end
 
     let a_upure = for_function(m2, mut e2.memo.abi, f_ucall)
     let w_upure = emit_export_wrapper_at(m2, mut e2, LlvmTarget.X86_64Linux, f_ucall, a_upure, "@impl_uleaf_pure", "u", "uleaf_pure", StepCount.Off, [UnitLeaf { sym: "@uleaf_pure", function: uleaf_pure }], RtMode.Program)?
-    assert !w_upure.contains("@__blood_export_enter") && !w_upure.contains("@__blood_export_leave") && !w_upure.contains("%xframe")
+    assert !w_upure.contains("@__bloody_export_enter") && !w_upure.contains("@__bloody_export_leave") && !w_upure.contains("%xframe")
 
     let a_uirq = for_function(m2, mut e2.memo.abi, f_ucall)
     let w_uirq = emit_export_wrapper_at(m2, mut e2, LlvmTarget.X86_64Linux, f_ucall, a_uirq, "@impl_uleaf_irq", "u", "uleaf_irq", StepCount.Off, [UnitLeaf { sym: "@uleaf_irq", function: uleaf_irq }], RtMode.Program)?
-    assert w_uirq.contains("@__blood_export_enter") && w_uirq.contains("@__blood_export_leave")
+    assert w_uirq.contains("@__bloody_export_enter") && w_uirq.contains("@__bloody_export_leave")
 }
 
 /// A framed exported probe (uses_arena = true so it is never pure-leaf) emitting the real
@@ -614,30 +614,30 @@ test "framed exports save/clear/restore TLS_CONT_STATE across modes and targets"
             assert !w.contains("guard_arm")
         }
         if mode is RtMode.HostExport {
-            let arena_at = w.find("@__blood_arena_restore")?
+            let arena_at = w.find("@__bloody_arena_restore")?
             let done_at = w.find("done:\n  store ptr %uw_in, ptr %uw_hp, align 8\n")?
-            let leave_at = w.find("@__blood_export_leave")?
+            let leave_at = w.find("@__bloody_export_leave")?
             assert arena_at < done_at && done_at < leave_at
         }
         // The wrapper's own trap-site declarations: Program reads only the TLS cell; HostExport
         // and Shared also link the context-restore and export-jump TLS globals.
         if mode is RtMode.Program {
-            assert sites.len() == 1u64 && sites[0].key == "@__blood_rt_tls"
-            assert sites[0].text == "@__blood_rt_tls = external dso_local thread_local(initialexec) global [512 x i8], align 16\n"
+            assert sites.len() == 1u64 && sites[0].key == "@__bloody_rt_tls"
+            assert sites[0].text == "@__bloody_rt_tls = external dso_local thread_local(initialexec) global [512 x i8], align 16\n"
         } else if mode is RtMode.HostExport {
             assert sites.len() == 3u64
-            assert uw_site_text(sites, "@__blood_rt_tls") == "@__blood_rt_tls = external dso_local thread_local(initialexec) global [512 x i8], align 16\n"
-            assert uw_site_text(sites, "@__blood_ctx_restore_head") == "@__blood_ctx_restore_head = external thread_local(initialexec) global ptr, align 8\n"
-            assert uw_site_text(sites, "@__blood_export_jmp") == "@__blood_export_jmp = external thread_local(initialexec) global ptr, align 8\n"
+            assert uw_site_text(sites, "@__bloody_rt_tls") == "@__bloody_rt_tls = external dso_local thread_local(initialexec) global [512 x i8], align 16\n"
+            assert uw_site_text(sites, "@__bloody_ctx_restore_head") == "@__bloody_ctx_restore_head = external thread_local(initialexec) global ptr, align 8\n"
+            assert uw_site_text(sites, "@__bloody_export_jmp") == "@__bloody_export_jmp = external thread_local(initialexec) global ptr, align 8\n"
         } else if mode is RtMode.Shared {
             assert sites.len() == 3u64
-            assert uw_site_text(sites, "@__blood_rt_tls") == "@__blood_rt_tls = external thread_local global [256 x i8], align 16\n"
-            assert uw_site_text(sites, "@__blood_ctx_restore_head") == "@__blood_ctx_restore_head = external thread_local global ptr, align 8\n"
-            assert uw_site_text(sites, "@__blood_export_jmp") == "@__blood_export_jmp = external thread_local global ptr, align 8\n"
+            assert uw_site_text(sites, "@__bloody_rt_tls") == "@__bloody_rt_tls = external thread_local global [256 x i8], align 16\n"
+            assert uw_site_text(sites, "@__bloody_ctx_restore_head") == "@__bloody_ctx_restore_head = external thread_local global ptr, align 8\n"
+            assert uw_site_text(sites, "@__bloody_export_jmp") == "@__bloody_export_jmp = external thread_local global ptr, align 8\n"
         } else if mode is RtMode.Library {
-            assert uw_site_text(sites, "@__blood_rt_tls") == "@__blood_rt_tls = external dso_local thread_local global [512 x i8], align 16\n"
-            assert uw_site_text(sites, "@__blood_export_jmp") == "@__blood_export_jmp = external dso_local thread_local global ptr, align 8\n"
-            assert uw_site_text(sites, "@__blood_ctx_restore_head") == ""
+            assert uw_site_text(sites, "@__bloody_rt_tls") == "@__bloody_rt_tls = external dso_local thread_local global [512 x i8], align 16\n"
+            assert uw_site_text(sites, "@__bloody_export_jmp") == "@__bloody_export_jmp = external dso_local thread_local global ptr, align 8\n"
+            assert uw_site_text(sites, "@__bloody_ctx_restore_head") == ""
         }
     }
     let (wasm, _) = cont_probe_wrapper(LlvmTarget.Wasm32Unknown, RtMode.Program, false, "@impl_cont", "cont_wasm", ExportFrameNeed.Full)?
@@ -652,13 +652,13 @@ test "framed exports save/clear/restore TLS_CONT_STATE across modes and targets"
     let (dar_host, _) = cont_probe_wrapper(LlvmTarget.Aarch64MacOs, RtMode.HostExport, true, "@impl_cont", "cont_dar_host", ExportFrameNeed.Full)?
     assert dar_host.contains("%csnode = alloca { [4 x ptr], i64 }, align 8")
     // HostExport orders the EH sentinel, mask sentinel, and cont-state sentinel push, and unlinks
-    // the EH sentinel in done: after @__blood_arena_restore on normal return.
+    // the EH sentinel in done: after @__bloody_arena_restore on normal return.
     let eh_push_at = dar_host.find("store ptr %mnode, ptr %ctx_hp, align 8")?
     let mask_push_at = dar_host.find("store ptr %uwnode, ptr %uw_hp, align 8")?
     let cs_push_at = dar_host.find("store ptr %csnode, ptr %csn_hp, align 8")?
-    let arena_at = dar_host.find("@__blood_arena_restore")?
+    let arena_at = dar_host.find("@__bloody_arena_restore")?
     let eh_pop_at = dar_host.find("done:\n  store ptr %ctx_in, ptr %ctx_hp, align 8\n")?
-    let leave_at = dar_host.find("@__blood_export_leave")?
+    let leave_at = dar_host.find("@__bloody_export_leave")?
     assert eh_push_at < mask_push_at && mask_push_at < cs_push_at
     assert arena_at < eh_pop_at && eh_pop_at < leave_at
     let dar_rt = "source_filename = \"cont_darwin\"\n"
@@ -668,55 +668,55 @@ test "framed exports save/clear/restore TLS_CONT_STATE across modes and targets"
 
     for mode in [RtMode.Program, RtMode.Library, RtMode.HostExport, RtMode.Shared] {
         let s = cont_special_wrapper(LlvmTarget.X86_64Linux, mode, true, "cont_sig")?
-        assert !s.contains("%cs_save") && !s.contains("%csnode") && !s.contains("@__blood_rt_tls") && !s.contains("${off}")
+        assert !s.contains("%cs_save") && !s.contains("%csnode") && !s.contains("@__bloody_rt_tls") && !s.contains("${off}")
     }
     for mode in [RtMode.Program, RtMode.HostExport, RtMode.Shared] {
         let p = cont_special_wrapper(LlvmTarget.X86_64Linux, mode, false, "cont_pure")?
-        assert !p.contains("%cs_save") && !p.contains("%csnode") && !p.contains("@__blood_rt_tls") && !p.contains("${off}")
+        assert !p.contains("%cs_save") && !p.contains("%csnode") && !p.contains("@__bloody_rt_tls") && !p.contains("${off}")
     }
 }
 
 test "FrameOnly exports skip arena tracking unless Shared, unwind restores cont-state late, and Darwin wrappers verify" {
     let (fo_prog, fo_prog_sites) = cont_probe_wrapper(LlvmTarget.X86_64Linux, RtMode.Program, false, "@impl_cont", "cont_fo_prog", ExportFrameNeed.FrameOnly)?
-    assert fo_prog.contains("call void @__blood_export_enter(ptr %xframe, ptr inttoptr (i64 2 to ptr), i64 0)")
+    assert fo_prog.contains("call void @__bloody_export_enter(ptr %xframe, ptr inttoptr (i64 2 to ptr), i64 0)")
     assert fo_prog.contains("%cs_save = alloca i64, align 8") && fo_prog.contains("done:")
-    assert !fo_prog.contains("@__blood_arena_base") && !fo_prog.contains("@__blood_arena_wm")
-    assert !fo_prog.contains("arena_exit") && !fo_prog.contains("@__blood_arena_restore")
+    assert !fo_prog.contains("@__bloody_arena_base") && !fo_prog.contains("@__bloody_arena_wm")
+    assert !fo_prog.contains("arena_exit") && !fo_prog.contains("@__bloody_arena_restore")
     assert fo_prog_sites.len() == 1u64
-    assert uw_site_text(fo_prog_sites, "@__blood_rt_tls") == "@__blood_rt_tls = external dso_local thread_local(initialexec) global [512 x i8], align 16\n"
+    assert uw_site_text(fo_prog_sites, "@__bloody_rt_tls") == "@__bloody_rt_tls = external dso_local thread_local(initialexec) global [512 x i8], align 16\n"
 
     // Shared forces arena tracking even for FrameOnly: no skip sentinel, real TLS loads/restore.
     let (fo_shared, fo_shared_sites) = cont_probe_wrapper(LlvmTarget.X86_64Linux, RtMode.Shared, false, "@impl_cont", "cont_fo_shared", ExportFrameNeed.FrameOnly)?
-    assert fo_shared.contains("@__blood_arena_base") && fo_shared.contains("@__blood_arena_wm")
-    assert fo_shared.contains("arena_exit") && fo_shared.contains("@__blood_arena_restore")
+    assert fo_shared.contains("@__bloody_arena_base") && fo_shared.contains("@__bloody_arena_wm")
+    assert fo_shared.contains("arena_exit") && fo_shared.contains("@__bloody_arena_restore")
     assert !fo_shared.contains("inttoptr (i64 2 to ptr)")
     assert fo_shared_sites.len() == 3u64
-    assert uw_site_text(fo_shared_sites, "@__blood_rt_tls") == "@__blood_rt_tls = external thread_local global [256 x i8], align 16\n"
+    assert uw_site_text(fo_shared_sites, "@__bloody_rt_tls") == "@__bloody_rt_tls = external thread_local global [256 x i8], align 16\n"
 
     // HostExport and Library (Embedded) runtime unwind helpers save and clear TLS_CONT_STATE
     // before teardown, and write it back only after scope and stack-cap unwinding finish.
     for fm in [ExportFrameMode.Host, ExportFrameMode.Embedded] {
         let rt_src = "source_filename = \"cont_order\"\n"
         write_export_frame_runtime(mut rt_src, "internal ", fm, LlvmTarget.Aarch64MacOs)
-        let uw = ltf_extract_fn(rt_src, "define internal void @__blood_export_unwind(")
+        let uw = ltf_extract_fn(rt_src, "define internal void @__bloody_export_unwind(")
         let save_at = uw.find("store volatile i64 %css_cur, ptr %cwu_save, align 8")?
         let clr_at = uw.find("store i64 ${std.rt.CONT_STATE_RUNNING}, ptr %css_p, align 8")?
         let next_at = uw.find("\nnext:\n")?
-        let scope_at = uw.find("call void @__blood_scope_unwind(ptr %stop_p)")?
-        let cap_at = uw.find("call void @__blood_stack_cap_unwind(ptr %jp)")?
+        let scope_at = uw.find("call void @__bloody_scope_unwind(ptr %stop_p)")?
+        let cap_at = uw.find("call void @__bloody_stack_cap_unwind(ptr %jp)")?
         let restore_at = uw.find("%cwr_sv = load i64, ptr %cwu_save, align 8")?
         let store_at = uw.find("store i64 %cwr_sv, ptr %cwr_p, align 8")?
         assert save_at < clr_at && clr_at < next_at
         assert next_at < scope_at && scope_at < cap_at
         assert cap_at < restore_at && restore_at < store_at
 
-        let marked_name = if fm is ExportFrameMode.Embedded { "__blood_export_unwind_marked" } else { "__blood_export_unwind_frame" }
+        let marked_name = if fm is ExportFrameMode.Embedded { "__bloody_export_unwind_marked" } else { "__bloody_export_unwind_frame" }
         let marked = ltf_extract_fn(rt_src, "define internal void @${marked_name}(")
         let msave_at = marked.find("store volatile i64 %css_cur, ptr %cwu_save, align 8")?
         let mclr_at = marked.find("store i64 ${std.rt.CONT_STATE_RUNNING}, ptr %css_p, align 8")?
         let mnext_at = marked.find("\nnext:\n")?
-        let mscope_at = marked.find("call void @__blood_scope_unwind(ptr %stop_p)")?
-        let mcap_at = marked.find("call void @__blood_stack_cap_unwind_to(ptr %sc_stop)")?
+        let mscope_at = marked.find("call void @__bloody_scope_unwind(ptr %stop_p)")?
+        let mcap_at = marked.find("call void @__bloody_stack_cap_unwind_to(ptr %sc_stop)")?
         let mrestore_at = marked.find("%ccr_sv = load i64, ptr %cwu_save, align 8")?
         let mstore_at = marked.find("store i64 %ccr_sv, ptr %ccr_p, align 8")?
         assert msave_at < mclr_at && mclr_at < mnext_at
@@ -746,10 +746,10 @@ test "FrameOnly exports skip arena tracking unless Shared, unwind restores cont-
             for mode in [RtMode.Library, RtMode.HostExport] {
                 let rt = unit_rt_ir(RtInput { target: triple.clone(), arena_capacity_bytes: 65536, unchecked_bounds: false, apple_objc: true, mode })?
                 if mode is RtMode.Library {
-                    assert rt.contains("@__blood_export_unwind_marked(") && rt.contains("@__blood_export_unwind_frame(")
+                    assert rt.contains("@__bloody_export_unwind_marked(") && rt.contains("@__bloody_export_unwind_frame(")
                     ir_judge(cc, "uw_dar_rt_lib", "target triple = \"$triple\"\n${rt}")?
                 } else {
-                    assert rt.contains("@__blood_export_unwind_frame(")
+                    assert rt.contains("@__bloody_export_unwind_frame(")
                     ir_judge(cc, "uw_dar_rt_host", "target triple = \"$triple\"\n${rt}")?
                 }
             }
@@ -766,18 +766,18 @@ test "compiled exports save/clear/restore TLS_CONT_STATE and stay safe on pre-pa
         let (w_lib, _) = cont_probe_wrapper(target, RtMode.Library, false, "@impl_cont_lib", "cont_lib", ExportFrameNeed.Full)?
         let sj = target_setjmp_abi(target)
         let mod_ir = "source_filename = \"cont_live\"\n"
-        mod_ir.push("@__blood_arena_base = thread_local global ptr null, align 8\n@__blood_arena_wm = thread_local global i64 0, align 8\n@__blood_arena_cap = global i64 4096, align 8\n")
-        mod_ir.push("@__blood_export_jmp = thread_local global ptr null, align 8\n@__blood_trap_code = thread_local global i32 0, align 4\n@__blood_rt_tls = thread_local global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16\n")
+        mod_ir.push("@__bloody_arena_base = thread_local global ptr null, align 8\n@__bloody_arena_wm = thread_local global i64 0, align 8\n@__bloody_arena_cap = global i64 4096, align 8\n")
+        mod_ir.push("@__bloody_export_jmp = thread_local global ptr null, align 8\n@__bloody_trap_code = thread_local global i32 0, align 4\n@__bloody_rt_tls = thread_local global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16\n")
         mod_ir.push("declare ptr @llvm.threadlocal.address.p0(ptr)\n${sj.setjmp_decl}\n${sj.longjmp_decl}\n")
         mod_ir.push("declare void @c_probe_callee()\ndeclare void @c_probe_lib_callee()\n")
-        mod_ir.push("define internal void @__blood_arena_restore(i64 %wm) noinline #0 {\nentry:\n  ret void\n}\n")
-        mod_ir.push("define internal void @__blood_arena_scratch_reset() noinline #0 {\nentry:\n  ret void\n}\n")
-        mod_ir.push("define internal void @__blood_arena_foreign_exit() noinline #0 {\nentry:\n  ret void\n}\n")
-        mod_ir.push("define internal void @__blood_export_enter(ptr %f, ptr %o, i64 %w) #0 {\nentry:\n  ret void\n}\ndefine internal void @__blood_export_leave(ptr %f) #0 {\nentry:\n  ret void\n}\n")
-        mod_ir.push("define internal void @__blood_trap_guard_reset() nounwind #0 {\nentry:\n  ret void\n}\n")
-        mod_ir.push("define i64 @c_tls_get(i64 %off) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_tls_set(i64 %off, i64 %v) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n")
-        mod_ir.push("define ptr @c_get_jmp() nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  %v = load ptr, ptr %p, align 8\n  ret ptr %v\n}\n")
-        mod_ir.push("define void @c_trap_jump() noinline #0 {\nentry:\n  %cp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_trap_code)\n  store i32 7, ptr %cp, align 4\n  %jpa = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  %jp = load ptr, ptr %jpa, align 8\n  call void @${sj.longjmp_sym}(ptr %jp, i32 1)\n  unreachable\n}\n")
+        mod_ir.push("define internal void @__bloody_arena_restore(i64 %wm) noinline #0 {\nentry:\n  ret void\n}\n")
+        mod_ir.push("define internal void @__bloody_arena_scratch_reset() noinline #0 {\nentry:\n  ret void\n}\n")
+        mod_ir.push("define internal void @__bloody_arena_foreign_exit() noinline #0 {\nentry:\n  ret void\n}\n")
+        mod_ir.push("define internal void @__bloody_export_enter(ptr %f, ptr %o, i64 %w) #0 {\nentry:\n  ret void\n}\ndefine internal void @__bloody_export_leave(ptr %f) #0 {\nentry:\n  ret void\n}\n")
+        mod_ir.push("define internal void @__bloody_trap_guard_reset() nounwind #0 {\nentry:\n  ret void\n}\n")
+        mod_ir.push("define i64 @c_tls_get(i64 %off) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_tls_set(i64 %off, i64 %v) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %t, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n")
+        mod_ir.push("define ptr @c_get_jmp() nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  %v = load ptr, ptr %p, align 8\n  ret ptr %v\n}\n")
+        mod_ir.push("define void @c_trap_jump() noinline #0 {\nentry:\n  %cp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_trap_code)\n  store i32 7, ptr %cp, align 4\n  %jpa = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  %jp = load ptr, ptr %jpa, align 8\n  call void @${sj.longjmp_sym}(ptr %jp, i32 1)\n  unreachable\n}\n")
         mod_ir.push("define internal fastcc i64 @impl_cont_prog() #0 {\nentry:\n  call void @c_probe_callee()\n  ret i64 7\n}\n")
         mod_ir.push("define internal fastcc i64 @impl_cont_lib() #0 {\nentry:\n  call void @c_probe_lib_callee()\n  ret i64 7\n}\n")
         mod_ir.push(w_prog); mod_ir.push(w_lib)
@@ -848,7 +848,7 @@ test "compiled exports save/clear/restore TLS_CONT_STATE and stay safe on pre-pa
             "  return 0;",
             "}",
         ]
-        let dir = std.os.temp_dir("/tmp", "blood-cont-live")?
+        let dir = std.os.temp_dir("/tmp", "bdc-cont-live")?
         defer { std.os.remove_all(dir) ?? () }
         shard_test_write("$dir/mod.ll", mod_ir)?
         shard_test_write("$dir/main.c", "${std.text.join(c_lines, "\n")}\n")?
@@ -860,7 +860,7 @@ test "compiled exports save/clear/restore TLS_CONT_STATE and stay safe on pre-pa
 test "ctx restore unwinds cont-state sentinels and leaves pre-patch hosts untouched under clang" {
     let rt_src = "source_filename = \"cont_ctx_restore\"\n"
     write_export_frame_runtime(mut rt_src, "internal ", ExportFrameMode.Host, LlvmTarget.X86_64Linux)
-    let head = "define internal void @__blood_ctx_restore_unwind(ptr %jp) cold noinline #0 {"
+    let head = "define internal void @__bloody_ctx_restore_unwind(ptr %jp) cold noinline #0 {"
     let at: u64 = try { rt_src.find(head)? } catch { NotFound {} => rt_src.len }
     let end: u64 = try { rt_src.find_from("\n}\n", at)? } catch { NotFound {} => rt_src.len }
     let walk = rt_src[at..(end + 3)].clone()
@@ -870,9 +870,9 @@ test "ctx restore unwinds cont-state sentinels and leaves pre-patch hosts untouc
     if !std.os.linux() || !(std.os.host_cpu() is std.os.CpuArch.X86_64) { return }
     provide { std.os.Libc } {
         let cc = ir_judge_cc(); assert cc != ""
-        let mod_ir = "source_filename = \"cont_ctx_restore\"\n${DECL_TLS_ADDR}\n@__blood_ctx_restore_head = thread_local global ptr null, align 8\n@__blood_rt_tls = thread_local global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16\n"
+        let mod_ir = "source_filename = \"cont_ctx_restore\"\n${DECL_TLS_ADDR}\n@__bloody_ctx_restore_head = thread_local global ptr null, align 8\n@__bloody_rt_tls = thread_local global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16\n"
         mod_ir.push(walk_pub)
-        mod_ir.push("define void @c_set_head(ptr %h) nounwind {\n  %hp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_ctx_restore_head)\n  store ptr %h, ptr %hp, align 8\n  ret void\n}\ndefine ptr @c_head() nounwind {\n  %hp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_ctx_restore_head)\n  %h = load ptr, ptr %hp, align 8\n  ret ptr %h\n}\ndefine i64 @c_tls_get(i64 %off) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_tls_set(i64 %off, i64 %v) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n")
+        mod_ir.push("define void @c_set_head(ptr %h) nounwind {\n  %hp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_ctx_restore_head)\n  store ptr %h, ptr %hp, align 8\n  ret void\n}\ndefine ptr @c_head() nounwind {\n  %hp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_ctx_restore_head)\n  %h = load ptr, ptr %hp, align 8\n  ret ptr %h\n}\ndefine i64 @c_tls_get(i64 %off) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_tls_set(i64 %off, i64 %v) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n")
         mod_ir.push(UNIT_ATTRS)
         let c_lines: Vec<str> = [
             "#include <assert.h>",
@@ -882,7 +882,7 @@ test "ctx restore unwinds cont-state sentinels and leaves pre-patch hosts untouc
             "#include <string.h>",
             "typedef struct Node { struct Node *prev; void **slot; void *old; void *jp; } Node;",
             "typedef struct ContNode { Node n; uint64_t saved; } ContNode;",
-            "extern void __blood_ctx_restore_unwind(void *jp);",
+            "extern void __bloody_ctx_restore_unwind(void *jp);",
             "extern void c_set_head(void *h);",
             "extern void *c_head(void);",
             "extern uint64_t c_tls_get(int64_t off);",
@@ -910,7 +910,7 @@ test "ctx restore unwinds cont-state sentinels and leaves pre-patch hosts untouc
             "  c_tls_set(CONT, 0x9999ULL);",
             "  c_tls_set(MASK, (uint64_t)((1ULL << 63) | 0x99ULL));",
             "  c_set_head(&real);",
-            "  __blood_ctx_restore_unwind(&jb1);",
+            "  __bloody_ctx_restore_unwind(&jb1);",
             "  // Both inner ContNodes match jb1: LIFO leaves the outer one (0x1111...).",
             "  assert(c_head() == (void *)&outer_cont);",
             "  assert(slot == (void *)&old_val);",
@@ -922,7 +922,7 @@ test "ctx restore unwinds cont-state sentinels and leaves pre-patch hosts untouc
             "  c_tls_set(MASK, (uint64_t)((1ULL << 63) | 0x99ULL));",
             "  c_tls_set(0, 0ULL);",
             "  c_set_head(&real);",
-            "  __blood_ctx_restore_unwind(&jb1);",
+            "  __bloody_ctx_restore_unwind(&jb1);",
             "  assert(c_head() == (void *)&outer_cont);",
             "  assert(slot == (void *)&old_val);",
             "  assert(c_tls_get(CONT) == 0x7777ULL);",
@@ -931,7 +931,7 @@ test "ctx restore unwinds cont-state sentinels and leaves pre-patch hosts untouc
             "  return 0;",
             "}",
         ]
-        let dir = std.os.temp_dir("/tmp", "blood-cont-ctx")?
+        let dir = std.os.temp_dir("/tmp", "bdc-cont-ctx")?
         defer { std.os.remove_all(dir) ?? () }
         shard_test_write("$dir/mod.ll", mod_ir)?
         shard_test_write("$dir/main.c", "${std.text.join(c_lines, "\n")}\n")?
@@ -943,7 +943,7 @@ test "ctx restore unwinds cont-state sentinels and leaves pre-patch hosts untouc
 test "HostExport arena restore trap unwinds cont-state sentinel and done unlinks it on normal return under clang" {
     let rt_src = "source_filename = \"cont_arena\"\n"
     write_export_frame_runtime(mut rt_src, "internal ", ExportFrameMode.Host, LlvmTarget.X86_64Linux)
-    let head = "define internal void @__blood_ctx_restore_unwind(ptr %jp) cold noinline #0 {"
+    let head = "define internal void @__bloody_ctx_restore_unwind(ptr %jp) cold noinline #0 {"
     let at: u64 = try { rt_src.find(head)? } catch { NotFound {} => rt_src.len }
     let end: u64 = try { rt_src.find_from("\n}\n", at)? } catch { NotFound {} => rt_src.len }
     let walk = rt_src[at..(end + 3)].clone()
@@ -956,12 +956,12 @@ test "HostExport arena restore trap unwinds cont-state sentinel and done unlinks
         let (w_host, _) = cont_probe_wrapper(target, RtMode.HostExport, false, "@impl_cont_host", "cont_host", ExportFrameNeed.Full)?
         let sj = target_setjmp_abi(target)
         let mod_ir = "source_filename = \"cont_arena\"\n${DECL_TLS_ADDR}\n"
-        mod_ir.push("@__blood_arena_base = thread_local global ptr inttoptr (i64 4096 to ptr), align 8\n@__blood_arena_wm = thread_local global i64 0, align 8\n")
-        mod_ir.push("@__blood_export_frame = thread_local global ptr null, align 8\n@__blood_export_jmp = thread_local global ptr null, align 8\n@__blood_ctx_restore_head = thread_local global ptr null, align 8\n")
-        mod_ir.push("@__blood_rt_tls = thread_local global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16\n")
-        mod_ir.push("${sj.setjmp_decl}\n${sj.longjmp_decl}\ndeclare void @c_probe_host_body() nounwind\ndeclare void @__blood_export_enter(ptr, ptr, i64)\ndeclare void @__blood_export_leave(ptr)\ndeclare void @__blood_arena_restore(i64)\ndeclare void @__blood_arena_foreign_exit()\n")
-        mod_ir.push("define void @c_set_jmp(ptr %p) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  store ptr %p, ptr %t, align 8\n  ret void\n}\ndefine void @c_set_head(ptr %h) nounwind {\n  %hp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_ctx_restore_head)\n  store ptr %h, ptr %hp, align 8\n  ret void\n}\ndefine ptr @c_head() nounwind {\n  %hp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_ctx_restore_head)\n  %h = load ptr, ptr %hp, align 8\n  ret ptr %h\n}\n")
-        mod_ir.push("define i64 @c_tls_get(i64 %off) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_tls_set(i64 %off, i64 %v) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n")
+        mod_ir.push("@__bloody_arena_base = thread_local global ptr inttoptr (i64 4096 to ptr), align 8\n@__bloody_arena_wm = thread_local global i64 0, align 8\n")
+        mod_ir.push("@__bloody_export_frame = thread_local global ptr null, align 8\n@__bloody_export_jmp = thread_local global ptr null, align 8\n@__bloody_ctx_restore_head = thread_local global ptr null, align 8\n")
+        mod_ir.push("@__bloody_rt_tls = thread_local global { i64, [63 x i64] } { i64 4294967296, [63 x i64] zeroinitializer }, align 16\n")
+        mod_ir.push("${sj.setjmp_decl}\n${sj.longjmp_decl}\ndeclare void @c_probe_host_body() nounwind\ndeclare void @__bloody_export_enter(ptr, ptr, i64)\ndeclare void @__bloody_export_leave(ptr)\ndeclare void @__bloody_arena_restore(i64)\ndeclare void @__bloody_arena_foreign_exit()\n")
+        mod_ir.push("define void @c_set_jmp(ptr %p) nounwind {\n  %t = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  store ptr %p, ptr %t, align 8\n  ret void\n}\ndefine void @c_set_head(ptr %h) nounwind {\n  %hp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_ctx_restore_head)\n  store ptr %h, ptr %hp, align 8\n  ret void\n}\ndefine ptr @c_head() nounwind {\n  %hp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_ctx_restore_head)\n  %h = load ptr, ptr %hp, align 8\n  ret ptr %h\n}\n")
+        mod_ir.push("define i64 @c_tls_get(i64 %off) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_tls_set(i64 %off, i64 %v) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n")
         mod_ir.push("define internal fastcc i64 @impl_cont_host() #0 {\nentry:\n  call void @c_probe_host_body()\n  ret i64 7\n}\n")
         mod_ir.push(w_host)
         mod_ir.push(walk_pub)
@@ -982,7 +982,7 @@ test "HostExport arena restore trap unwinds cont-state sentinel and done unlinks
             "extern void *c_head(void);",
             "extern uint64_t c_tls_get(int64_t off);",
             "extern void c_tls_set(int64_t off, uint64_t v);",
-            "extern void __blood_ctx_restore_unwind(void *jp);",
+            "extern void __bloody_ctx_restore_unwind(void *jp);",
             "static jmp_buf g_host_jb;",
             "static const int64_t OFF = ${std.rt.TLS_CONT_STATE};",
             "static uint64_t g_seen;",
@@ -990,14 +990,14 @@ test "HostExport arena restore trap unwinds cont-state sentinel and done unlinks
             "static int g_restore_calls;",
             "static int g_leave_calls;",
             "static int g_foreign_calls;",
-            "void __blood_export_enter(void *f, void *o, int64_t w) { (void)f; (void)o; (void)w; }",
-            "void __blood_export_leave(void *f) { (void)f; g_leave_calls++; }",
-            "void __blood_arena_foreign_exit(void) { g_foreign_calls++; }",
-            "void __blood_arena_restore(int64_t wm) {",
+            "void __bloody_export_enter(void *f, void *o, int64_t w) { (void)f; (void)o; (void)w; }",
+            "void __bloody_export_leave(void *f) { (void)f; g_leave_calls++; }",
+            "void __bloody_arena_foreign_exit(void) { g_foreign_calls++; }",
+            "void __bloody_arena_restore(int64_t wm) {",
             "  (void)wm;",
             "  g_restore_calls++;",
             "  if (g_trap_in_arena) {",
-            "    __blood_ctx_restore_unwind((void *)g_host_jb);",
+            "    __bloody_ctx_restore_unwind((void *)g_host_jb);",
             "    _longjmp(g_host_jb, 1);",
             "  }",
             "}",
@@ -1006,7 +1006,7 @@ test "HostExport arena restore trap unwinds cont-state sentinel and done unlinks
             "  const uint64_t EXT = ${std.rt.TLS_FLAG_EXT_512}ULL;",
             "  uint64_t saved_flags = c_tls_get(0);",
             "  assert((saved_flags & EXT) != 0ULL);",
-            "  // Trap in @__blood_arena_restore: linked %csnode/%uwnode unwind to host_jb.",
+            "  // Trap in @__bloody_arena_restore: linked %csnode/%uwnode unwind to host_jb.",
             "  c_set_jmp((void *)g_host_jb);",
             "  c_set_head(NULL);",
             "  c_tls_set(OFF, 0x1234ULL);",
@@ -1042,7 +1042,7 @@ test "HostExport arena restore trap unwinds cont-state sentinel and done unlinks
             "  return 0;",
             "}",
         ]
-        let dir = std.os.temp_dir("/tmp", "blood-cont-arena")?
+        let dir = std.os.temp_dir("/tmp", "bdc-cont-arena")?
         defer { std.os.remove_all(dir) ?? () }
         shard_test_write("$dir/mod.ll", mod_ir)?
         shard_test_write("$dir/main.c", "${std.text.join(c_lines, "\n")}\n")?
@@ -1054,18 +1054,18 @@ test "HostExport arena restore trap unwinds cont-state sentinel and done unlinks
 test "export unwind hooks bracket teardown with TLS_CONT_STATE save/clear/restore and skip pre-patch hosts" {
     let order_ir = "source_filename = \"cont_unwind_order\"\n"
     write_export_frame_runtime(mut order_ir, "", ExportFrameMode.Embedded, LlvmTarget.Aarch64MacOs)
-    let uw = ltf_extract_fn(order_ir, "define void @__blood_export_unwind(")
+    let uw = ltf_extract_fn(order_ir, "define void @__bloody_export_unwind(")
     assert uw.contains("getelementptr i8, ptr %css_tp, i64 ${std.rt.TLS_CONT_STATE}")
     assert uw.contains("getelementptr i8, ptr %cwr_tp, i64 ${std.rt.TLS_CONT_STATE}")
-    let ctx_at = uw.find("call void @__blood_ctx_restore_unwind(ptr %jp)")?
+    let ctx_at = uw.find("call void @__bloody_ctx_restore_unwind(ptr %jp)")?
     let save_alloc = uw.find("%cwu_save = alloca i64, align 8")?
     let save_init = uw.find("store volatile i64 ${std.rt.CONT_STATE_RUNNING}, ptr %cwu_save, align 8")?
     let save_do = uw.find("cs_sv_do:")?
     let save_load = uw.find("store volatile i64 %css_cur, ptr %cwu_save, align 8")?
     let save_clr = uw.find("store i64 ${std.rt.CONT_STATE_RUNNING}, ptr %css_p, align 8")?
     let next_at = uw.find("\nnext:\n")?
-    let scope_at = uw.find("call void @__blood_scope_unwind(ptr %stop_p)")?
-    let cap_at = uw.find("call void @__blood_stack_cap_unwind(ptr %jp)")?
+    let scope_at = uw.find("call void @__bloody_scope_unwind(ptr %stop_p)")?
+    let cap_at = uw.find("call void @__bloody_stack_cap_unwind(ptr %jp)")?
     let restore_do = uw.find("cwr_do:")?
     let restore_load = uw.find("%cwr_sv = load i64, ptr %cwu_save, align 8")?
     let restore_st = uw.find("cwr_st:")?
@@ -1077,7 +1077,7 @@ test "export unwind hooks bracket teardown with TLS_CONT_STATE save/clear/restor
     assert cap_at < restore_do && restore_do < restore_load && restore_load < restore_st
     assert restore_st < restore_store && restore_store < ret_at
 
-    let mk = ltf_extract_fn(order_ir, "define internal void @__blood_export_unwind_marked(")
+    let mk = ltf_extract_fn(order_ir, "define internal void @__bloody_export_unwind_marked(")
     assert mk.contains("getelementptr i8, ptr %css_tp, i64 ${std.rt.TLS_CONT_STATE}")
     assert mk.contains("getelementptr i8, ptr %ccr_tp, i64 ${std.rt.TLS_CONT_STATE}")
     let msave_alloc = mk.find("%cwu_save = alloca i64, align 8")?
@@ -1086,8 +1086,8 @@ test "export unwind hooks bracket teardown with TLS_CONT_STATE save/clear/restor
     let msave_load = mk.find("store volatile i64 %css_cur, ptr %cwu_save, align 8")?
     let msave_clr = mk.find("store i64 ${std.rt.CONT_STATE_RUNNING}, ptr %css_p, align 8")?
     let mnext = mk.find("\nnext:\n")?
-    let mscope = mk.find("call void @__blood_scope_unwind(ptr %stop_p)")?
-    let mcap = mk.find("call void @__blood_stack_cap_unwind_to(ptr %sc_stop)")?
+    let mscope = mk.find("call void @__bloody_scope_unwind(ptr %stop_p)")?
+    let mcap = mk.find("call void @__bloody_stack_cap_unwind_to(ptr %sc_stop)")?
     let mrestore_do = mk.find("ccr_do:")?
     let mrestore_load = mk.find("%ccr_sv = load i64, ptr %cwu_save, align 8")?
     let mrestore_st = mk.find("ccr_st:")?
@@ -1104,18 +1104,18 @@ test "export unwind hooks bracket teardown with TLS_CONT_STATE save/clear/restor
         let cc = ir_judge_cc(); assert cc != ""
         let mod_ir = "source_filename = \"cont_unwind_run\"\n${DECL_TLS_ADDR}\n"
         write_export_frame_runtime(mut mod_ir, "", ExportFrameMode.Embedded, LlvmTarget.Aarch64MacOs)
-        mod_ir.push("@__blood_rt_tls = thread_local global { i64, [63 x i64] } { i64 ${std.rt.TLS_FLAG_EXT_512}, [63 x i64] zeroinitializer }, align 16\n")
-        mod_ir.push("@__blood_export_jmp = thread_local global ptr null, align 8\n@__blood_trap_code = thread_local global i32 0, align 4\n")
-        mod_ir.push("@__blood_active_scope = thread_local global ptr null, align 8\n@__blood_arena_wm = thread_local global i64 0, align 8\n@__blood_arena_drops = thread_local global ptr null, align 8\n")
-        mod_ir.push("@__blood_dead_len = thread_local global i64 0, align 8\n@__blood_dead_head = thread_local global ptr null, align 8\n@__blood_dead_cap = thread_local global i64 0, align 8\n")
-        mod_ir.push("@__blood_heap_allocs = thread_local global i64 0, align 8\n@__blood_heap_deadline = thread_local global i64 0, align 8\n@__blood_buffer_copies = thread_local global i64 0, align 8\n@__blood_copy_deadline = thread_local global i64 0, align 8\n")
-        mod_ir.push("@__blood_draining = thread_local global i1 false, align 1\n@__blood_steps_left = thread_local global i64 -1, align 8\n@__blood_tls_tid = thread_local global [1 x i8] zeroinitializer, align 16\n")
-        mod_ir.push("@__blood_clone_len = thread_local global i64 0, align 8\n@__blood_cloning = thread_local global i1 false, align 1\n@__blood_clone_head = thread_local global ptr null, align 8\n@__blood_clone_cap = thread_local global i64 0, align 8\n")
+        mod_ir.push("@__bloody_rt_tls = thread_local global { i64, [63 x i64] } { i64 ${std.rt.TLS_FLAG_EXT_512}, [63 x i64] zeroinitializer }, align 16\n")
+        mod_ir.push("@__bloody_export_jmp = thread_local global ptr null, align 8\n@__bloody_trap_code = thread_local global i32 0, align 4\n")
+        mod_ir.push("@__bloody_active_scope = thread_local global ptr null, align 8\n@__bloody_arena_wm = thread_local global i64 0, align 8\n@__bloody_arena_drops = thread_local global ptr null, align 8\n")
+        mod_ir.push("@__bloody_dead_len = thread_local global i64 0, align 8\n@__bloody_dead_head = thread_local global ptr null, align 8\n@__bloody_dead_cap = thread_local global i64 0, align 8\n")
+        mod_ir.push("@__bloody_heap_allocs = thread_local global i64 0, align 8\n@__bloody_heap_deadline = thread_local global i64 0, align 8\n@__bloody_buffer_copies = thread_local global i64 0, align 8\n@__bloody_copy_deadline = thread_local global i64 0, align 8\n")
+        mod_ir.push("@__bloody_draining = thread_local global i1 false, align 1\n@__bloody_steps_left = thread_local global i64 -1, align 8\n@__bloody_tls_tid = thread_local global [1 x i8] zeroinitializer, align 16\n")
+        mod_ir.push("@__bloody_clone_len = thread_local global i64 0, align 8\n@__bloody_cloning = thread_local global i1 false, align 1\n@__bloody_clone_head = thread_local global ptr null, align 8\n@__bloody_clone_cap = thread_local global i64 0, align 8\n")
         mod_ir.push("declare void @free(ptr) nounwind\n")
-        mod_ir.push("define void @__blood_arena_scratch_reset() noinline nounwind {\nentry:\n  ret void\n}\n")
-        mod_ir.push("define void @__blood_arena_foreign_exit() noinline nounwind {\nentry:\n  ret void\n}\n")
-        mod_ir.push("define i64 @c_tls_get(i64 %off) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_tls_set(i64 %off, i64 %v) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n")
-        mod_ir.push("define void @c_set_jmp(ptr %v) nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_jmp)\n  store ptr %v, ptr %p, align 8\n  ret void\n}\ndefine void @c_set_ctx_head(ptr %v) nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_ctx_restore_head)\n  store ptr %v, ptr %p, align 8\n  ret void\n}\ndefine ptr @c_ctx_head() nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_ctx_restore_head)\n  %v = load ptr, ptr %p, align 8\n  ret ptr %v\n}\ndefine ptr @c_export_frame() nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_export_frame)\n  %v = load ptr, ptr %p, align 8\n  ret ptr %v\n}\ndefine void @c_call_marked() nounwind {\n  call void @__blood_export_unwind_marked()\n  ret void\n}\n")
+        mod_ir.push("define void @__bloody_arena_scratch_reset() noinline nounwind {\nentry:\n  ret void\n}\n")
+        mod_ir.push("define void @__bloody_arena_foreign_exit() noinline nounwind {\nentry:\n  ret void\n}\n")
+        mod_ir.push("define i64 @c_tls_get(i64 %off) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine void @c_tls_set(i64 %off, i64 %v) nounwind {\n  %tp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_rt_tls)\n  %p = getelementptr i8, ptr %tp, i64 %off\n  store i64 %v, ptr %p, align 8\n  ret void\n}\n")
+        mod_ir.push("define void @c_set_jmp(ptr %v) nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_jmp)\n  store ptr %v, ptr %p, align 8\n  ret void\n}\ndefine void @c_set_ctx_head(ptr %v) nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_ctx_restore_head)\n  store ptr %v, ptr %p, align 8\n  ret void\n}\ndefine ptr @c_ctx_head() nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_ctx_restore_head)\n  %v = load ptr, ptr %p, align 8\n  ret ptr %v\n}\ndefine ptr @c_export_frame() nounwind {\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_export_frame)\n  %v = load ptr, ptr %p, align 8\n  ret ptr %v\n}\ndefine void @c_call_marked() nounwind {\n  call void @__bloody_export_unwind_marked()\n  ret void\n}\n")
         mod_ir.push(UNIT_ATTRS)
         let c_lines: Vec<str> = [
             "#define _GNU_SOURCE",
@@ -1123,8 +1123,8 @@ test "export unwind hooks bracket teardown with TLS_CONT_STATE save/clear/restor
             "#include <stddef.h>",
             "#include <stdint.h>",
             "#include <stdio.h>",
-            "extern void __blood_export_enter(uint64_t *f, void *owned, uint64_t wm);",
-            "extern void __blood_export_unwind(void *jp);",
+            "extern void __bloody_export_enter(uint64_t *f, void *owned, uint64_t wm);",
+            "extern void __bloody_export_unwind(void *jp);",
             "extern void c_call_marked(void);",
             "extern uint64_t c_tls_get(int64_t off);",
             "extern void c_tls_set(int64_t off, uint64_t v);",
@@ -1141,7 +1141,7 @@ test "export unwind hooks bracket teardown with TLS_CONT_STATE save/clear/restor
             "static uint64_t g_nested;",
             "static uint64_t g_expect;",
             "static int g_write;",
-            "void blood_rt_scope_unwind(uint64_t stop) {",
+            "void bloody_rt_scope_unwind(uint64_t stop) {",
             "  (void)stop;",
             "  g_calls++;",
             "  uint64_t cur = c_tls_get(OFF);",
@@ -1158,8 +1158,8 @@ test "export unwind hooks bracket teardown with TLS_CONT_STATE save/clear/restor
             "  g_calls = 0; g_write = write; g_nested = nested; g_expect = incoming;",
             "  c_tls_set(OFF, incoming);",
             "  c_set_jmp(&jp);",
-            "  __blood_export_enter(frame, NULL, 0);",
-            "  __blood_export_unwind(&jp);",
+            "  __bloody_export_enter(frame, NULL, 0);",
+            "  __bloody_export_unwind(&jp);",
             "  assert(g_calls == 1);",
             "  assert(c_tls_get(OFF) == incoming);",
             "  assert(c_export_frame() == NULL);",
@@ -1171,7 +1171,7 @@ test "export unwind hooks bracket teardown with TLS_CONT_STATE save/clear/restor
             "  g_calls = 0; g_write = write; g_nested = nested; g_expect = incoming;",
             "  c_tls_set(OFF, incoming);",
             "  c_set_jmp(NULL);",
-            "  __blood_export_enter(frame, NULL, 0);",
+            "  __bloody_export_enter(frame, NULL, 0);",
             "  marker[0] = 0;",
             "  marker[1] = (uintptr_t)&marker[2];",
             "  marker[2] = (uintptr_t)frame;",
@@ -1203,7 +1203,7 @@ test "export unwind hooks bracket teardown with TLS_CONT_STATE save/clear/restor
             "  return 0;",
             "}",
         ]
-        let dir = std.os.temp_dir("/tmp", "blood-cont-unwind-hooks")?
+        let dir = std.os.temp_dir("/tmp", "bdc-cont-unwind-hooks")?
         defer { std.os.remove_all(dir) ?? () }
         shard_test_write("$dir/mod.ll", mod_ir)?
         shard_test_write("$dir/main.c", "${std.text.join(c_lines, "\n")}\n")?

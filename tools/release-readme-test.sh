@@ -13,7 +13,7 @@
 #          the channel the tarball is built for (--channel dev or stable, default stable), the one
 #          place its checksums are published, never a SHA256SUMS file
 #   home   the closing link is the tool's `homepage` in .github/release/tools.json (bpm and
-#          blood-tools link the site root), or https://blood-lang.org/<tool> with no row or homepage
+#          bdc-tools link the site root), or https://bloody-lang.org/<tool> with no row or homepage
 #
 # Exits 0 when every control behaved, 1 naming the control that lied. POSIX sh, zero Python.
 set -u
@@ -149,7 +149,7 @@ else
     bad "a tool with no TSV row failed to render"
     : >"$work/fallback.md"
 fi
-if grep -qxF 'not-a-real-tool — a fast native CLI written in Blood.' "$work/fallback.md"; then
+if grep -qxF 'not-a-real-tool — a fast native CLI written in Bloody.' "$work/fallback.md"; then
     pass "a tool with no TSV row gets the clean generic about line"
 else
     bad "a tool with no TSV row did not get the clean generic about line"
@@ -160,8 +160,8 @@ home_of() { # tool -> the README's closing link, or nothing when it fails to ren
     sh "$readme" macos "$1" 1.0.0 "$1-1.0.0-macos-arm64.tar.gz" 2>/dev/null |
         sed -n 's/^Documentation and releases: //p'
 }
-for pair in bgrep=https://blood-lang.org/bgrep bpm=https://blood-lang.org \
-    blood-tools=https://blood-lang.org not-a-real-tool=https://blood-lang.org/not-a-real-tool; do
+for pair in bgrep=https://bloody-lang.org/bgrep bpm=https://bloody-lang.org \
+    bdc-tools=https://bloody-lang.org not-a-real-tool=https://bloody-lang.org/not-a-real-tool; do
     t=${pair%%=*}
     want=${pair#*=}
     got=$(home_of "$t")
@@ -171,7 +171,7 @@ for pair in bgrep=https://blood-lang.org/bgrep bpm=https://blood-lang.org \
         bad "$t README links '$got', want $want"
     fi
 done
-if grep -qxF 'Documentation and releases: https://blood-lang.org/bgrep' "$work/linux.md"; then
+if grep -qxF 'Documentation and releases: https://bloody-lang.org/bgrep' "$work/linux.md"; then
     pass "linux README links the tool's homepage"
 else
     bad "linux README does not link the tool's homepage"
@@ -303,7 +303,7 @@ for rt_case in exit0:0 exit7:7 die:2 hup:129 int:130 term:143; do
     rt_want=${rt_case#*:}
     rt_err=$work/rt-$rt_mode.err
     rt_rc=0
-    TMPDIR="$work/rt-tmp" BLOOD_KEEP_WORK=1 sh -c '
+    TMPDIR="$work/rt-tmp" BDC_KEEP_WORK=1 sh -c '
         set -eu
         rt_prog=probe
         tool=demo
@@ -327,7 +327,7 @@ for rt_case in exit0:0 exit7:7 die:2 hup:129 int:130 term:143; do
 done
 rt_dir_file=$work/rt-rm.path
 rt_rc=0
-TMPDIR="$work/rt-tmp" BLOOD_KEEP_WORK=0 sh -c '
+TMPDIR="$work/rt-tmp" BDC_KEEP_WORK=0 sh -c '
     set -eu
     rt_prog=probe
     tool=demo
@@ -346,11 +346,11 @@ fi
 mkdir -p "$work/fake/.github/release" "$work/fake/tools"
 cp "$readme" "$work/fake/tools/release-readme.sh"
 for bad_case in \
-    'unterminated:{"bgrep":{"homepage":"https://blood-lang.org' \
+    'unterminated:{"bgrep":{"homepage":"https://bloody-lang.org' \
     'non-string:{"bgrep":{"homepage":null}}' \
     'bool:{"bgrep":{"homepage":true}}' \
     'empty:{"bgrep":{"homepage":""}}' \
-    'truncated:{"bgrep":{"homepage":"https://blood-lang.org/bgrep"}'; do
+    'truncated:{"bgrep":{"homepage":"https://bloody-lang.org/bgrep"}'; do
     label=${bad_case%%:*}
     payload=${bad_case#*:}
     printf '%s' "$payload" > "$work/fake/.github/release/tools.json"
@@ -467,7 +467,7 @@ fi
 
 # --- the registry itself ----------------------------------------------------------------------
 if awk -F '\t' '!/^[ \t]*#/ && NF >= 2 { print $2 }' "$targets" |
-    grep -qE '/Users/|/home/|\.ts\.net|apps/|BLOOD_'; then
+    grep -qE '/Users/|/home/|\.ts\.net|apps/|BDC_'; then
     bad "the TSV about column names a private or internal detail"
 else
     pass "every TSV about cell is public-safe"

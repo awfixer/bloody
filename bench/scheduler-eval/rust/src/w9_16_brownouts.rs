@@ -1,4 +1,4 @@
-//! Brownout benchmarks w9..w16: identical work, metrics and checksums to the Blood, Go and C copies.
+//! Brownout benchmarks w9..w16: identical work, metrics and checksums to the Bloody, Go and C copies.
 
 use crate::common::{fold, mix, now_ns, pct, spin, Pool, Region, Tally};
 use std::collections::VecDeque;

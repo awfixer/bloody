@@ -296,11 +296,11 @@ test "lockdep env parser handles unset, 0, 1, strict, invalid, and WinKey casing
     assert env != 0u64;
     defer rt_free_host(env);
     let e_other: u64 = ld_cstr("FOO=bar");
-    let e_zero: u64 = ld_cstr("BLOOD_RT_LOCKDEP=0");
-    let e_bad: u64 = ld_cstr("BLOOD_RT_LOCKDEP=yes");
-    let e_one: u64 = ld_cstr("BLOOD_RT_LOCKDEP=1");
-    let e_strict: u64 = ld_cstr("BLOOD_RT_LOCKDEP=strict");
-    let e_lower: u64 = ld_cstr("blood_rt_lockdep=1");
+    let e_zero: u64 = ld_cstr("BDC_RT_LOCKDEP=0");
+    let e_bad: u64 = ld_cstr("BDC_RT_LOCKDEP=yes");
+    let e_one: u64 = ld_cstr("BDC_RT_LOCKDEP=1");
+    let e_strict: u64 = ld_cstr("BDC_RT_LOCKDEP=strict");
+    let e_lower: u64 = ld_cstr("bloody_rt_lockdep=1");
     defer {
         rt_free_host(e_other);
         rt_free_host(e_zero);
@@ -351,7 +351,7 @@ test "raw futex and raw mutex primitives lock, unlock, wake, and time out withou
     assert locked_st == std.sync.MUTEX_LOCKED && unlocked_st == std.sync.MUTEX_UNLOCKED;
 }
 
-test "lockdep disabled by default maps 0 B and honors BLOOD_RT_LOCKDEP env when set" {
+test "lockdep disabled by default maps 0 B and honors BDC_RT_LOCKDEP env when set" {
     if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
     let env_mode: LockdepMode = lockdep_parse_env(rt_state_get(STATE_ENVIRON), EnvCase.Exact);
     if env_mode is LockdepMode.Off {
@@ -410,9 +410,9 @@ test "lockdep detects 2-lock AB-BA inversion with TRAP_DEADLOCK and cycle report
             let _ = std.sync.Mutex.into_inner<u64>(move b);
         })?;
         assert ld_exited(status, 101i32);
-        assert msg.contains("blood lockdep: lock-order inversion");
+        assert msg.contains("bloody lockdep: lock-order inversion");
         assert msg.contains("cycle (2 edges)");
-        assert msg.contains("blood trap:");
+        assert msg.contains("bloody trap:");
         assert msg.contains("deadlock");
         assert msg.contains(" at ");
     }
@@ -642,7 +642,7 @@ priv fn child_shared_poison_body() {
     let s1: std.sync.Shared<std.sync.Mutex<u64>> = std.sync.Shared.new_mutex<u64>(11u64);
     let sa1: u64 = shared_lock_pair(anchor, s1);
     let n1_before: u32 = ld_u32(g, G_NODE_LIVE);
-    // Simulate @__blood_mutex_unwind poisoning state directly without calling lockdep_retire_if_ready.
+    // Simulate @__bloody_mutex_unwind poisoning state directly without calling lockdep_retire_if_ready.
     if sa1 != 0u64 { std.rt.atomic_store_at<u32>(sa1, std.sync.MUTEX_POISONED, std.sync.Ordering.Release) }
     let n1_poisoned: u32 = ld_u32(g, G_NODE_LIVE);
     std.sync.Shared.release_mutex<u64>(move s1);
@@ -750,11 +750,11 @@ priv fn child_startup_capture_worker(env_entry: str, want_strict: bool) {
 test "lockdep startup capture stays 0 B until worker-thread first lock, silent on unavailable/unset, warns on map fail" {
     if std.os.target_os() >= 2u8 || std.perf.steps() != 0u64 { return () }
     provide { std.os.Libc, std.test.TrapChild } {
-        let (status, msg): (i32, str) = std.test.child_report(|| { child_startup_capture_worker("BLOOD_RT_LOCKDEP=1", false) })?;
+        let (status, msg): (i32, str) = std.test.child_report(|| { child_startup_capture_worker("BDC_RT_LOCKDEP=1", false) })?;
         assert ld_exited(status, 0i32) && msg.len() == 0u64;
     }
     provide { std.os.Libc, std.test.TrapChild } {
-        let (status, msg): (i32, str) = std.test.child_report(|| { child_startup_capture_worker("BLOOD_RT_LOCKDEP=strict", true) })?;
+        let (status, msg): (i32, str) = std.test.child_report(|| { child_startup_capture_worker("BDC_RT_LOCKDEP=strict", true) })?;
         assert ld_exited(status, 0i32) && msg.len() == 0u64;
     }
     provide { std.os.Libc, std.test.TrapChild } {
@@ -794,7 +794,7 @@ test "lockdep startup capture stays 0 B until worker-thread first lock, silent o
             child_reset_lockdep();
             lockdep_handle_map_failure(root_at(ROOT_LOCKDEP_STATE), LockdepMode.Strict);
         })?;
-        assert ld_exited(status, 101i32) && msg.contains("BLOOD_RT_LOCKDEP=strict");
+        assert ld_exited(status, 101i32) && msg.contains("BDC_RT_LOCKDEP=strict");
     }
 }
 
@@ -1264,7 +1264,7 @@ test "lockdep child-only atfork avoids prepare/init deadlocks, handles TS_IN_LOC
         let (s1, m1): (i32, str) = std.test.child_report(|| {
             child_reset_lockdep();
             // Register unconditionally inside this isolated child (lockdep has no prepare hook,
-            // so `ld_test_prepare_reenter` always executes on fork even under BLOOD_RT_LOCKDEP=1).
+            // so `ld_test_prepare_reenter` always executes on fork even under BDC_RT_LOCKDEP=1).
             if false { ld_test_prepare_reenter() }
             let prep: std.ffi.CFn<u64> = provide { LdTestAtforkSym } { LdTestAtforkSym.prepare() };
             let rc: i32 = provide { LockdepAtforkSys } { LockdepAtforkSys.atfork(std.Option.Some(prep), std.Option.None, std.Option.None) };
@@ -1424,7 +1424,7 @@ test "lockdep sweeps stale parent-PID BUSY and ATFORK_INIT latches across pre-re
         }
 
         // Always execute child-side stale-PID sweeps (even when the outer test runner already
-        // registered `lockdep_atfork_child` under BLOOD_RT_LOCKDEP=1/strict).
+        // registered `lockdep_atfork_child` under BDC_RT_LOCKDEP=1/strict).
         let (s_sim, m_sim): (i32, str) = std.test.child_report(|| {
             let my_pid: u32 = lockdep_os_pid();
             let fake_pid: u32 = if my_pid == 1u32 { 2u32 } else { my_pid - 1u32 };
@@ -1673,7 +1673,7 @@ test "lockdep sweeps stale parent-PID READY latch with held G_LOCK across fork" 
             assert ld_exited(sc, 0i32) && mc.len() == 0u64;
         }
 
-        // Always execute child-side stale-READY sweeps (even when BLOOD_RT_LOCKDEP=1/strict already
+        // Always execute child-side stale-READY sweeps (even when BDC_RT_LOCKDEP=1/strict already
         // registered `lockdep_atfork_child` in the outer runner).
         let (ss, ms): (i32, str) = std.test.child_report(|| {
             let my_pid: u32 = lockdep_os_pid();

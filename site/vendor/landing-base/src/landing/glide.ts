@@ -1,7 +1,7 @@
-import type { BloodSpringPool, SpringSpec } from "./bloodMotion"
+import type { BloodySpringPool, SpringSpec } from "./bloodyMotion"
 
 /*
- * The page's one scroll glide: the window's scroll position on a Blood spring, for a step
+ * The page's one scroll glide: the window's scroll position on a Bloody spring, for a step
  * between sections with the keyboard and a click in the index. There is one at a time; a new
  * target takes over the one in flight with its velocity, and a hand on the wheel or the screen
  * stops it (useSectionKeys listens for those). Under reduced motion it is a jump.
@@ -9,7 +9,7 @@ import type { BloodSpringPool, SpringSpec } from "./bloodMotion"
 
 const SCROLL_SPRING: SpringSpec = { duration: 0.44, bounce: 0 }
 
-let bank: BloodSpringPool | null = null
+let bank: BloodySpringPool | null = null
 let track = -1
 let off: (() => void) | null = null
 let jsRaf = 0
@@ -24,7 +24,7 @@ export function stopGlide(): void {
 }
 
 /** Glide the window to scrollY `targetY`, on `pool` when the page has it. */
-export function glideTo(pool: BloodSpringPool | null, targetY: number): void {
+export function glideTo(pool: BloodySpringPool | null, targetY: number): void {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
   if (reduced || Math.abs(targetY - window.scrollY) < 2) {
     stopGlide()

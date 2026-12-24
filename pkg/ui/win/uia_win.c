@@ -1,5 +1,5 @@
 // Pure C23 Windows UI Automation provider (pkg/ui/win/uia_win.c):
-// Bridges UiA11yNode semantic trees submitted via blood_ui_a11y_update into COM
+// Bridges UiA11yNode semantic trees submitted via bloody_ui_a11y_update into COM
 // IRawElementProviderSimple + IRawElementProviderFragment + IRawElementProviderFragmentRoot
 // + IInvokeProvider + IValueProvider + IToggleProvider, loading uiautomationcore.dll dynamically so minimal Windows environments
 // suffer zero hard import failures.
@@ -577,7 +577,7 @@ static HRESULT STDMETHODCALLTYPE root_simple_get_prop(IRawElementProviderSimple 
                 break;
             case UI_UIA_ProviderDescriptionPropertyId:
                 pRetVal->vt = VT_BSTR;
-                pRetVal->bstrVal = SysAllocString(L"Blood UI Native UIA Provider");
+                pRetVal->bstrVal = SysAllocString(L"Bloody UI Native UIA Provider");
                 break;
             default:
                 break;
@@ -1362,9 +1362,9 @@ UiWinA11y *ui_win_a11y_create(const char *title_utf8, UiWinA11yActionFn on_actio
     a->root_last_child = -1;
     if (title_utf8 && title_utf8[0] != '\0') {
         int n = MultiByteToWideChar(CP_UTF8, 0u, title_utf8, -1, a->title, 255);
-        if (n <= 0) wcscpy_s(a->title, 256u, L"Blood UI");
+        if (n <= 0) wcscpy_s(a->title, 256u, L"Bloody UI");
     } else {
-        wcscpy_s(a->title, 256u, L"Blood UI");
+        wcscpy_s(a->title, 256u, L"Bloody UI");
     }
     return a;
 }
@@ -1688,7 +1688,7 @@ bool ui_win_a11y_announce(UiWinA11y *a, const uint8_t *text, uint64_t text_len, 
             UiWinUiaRoot *root = uia_root_create(a);
             if (root) {
                 BSTR b_msg = SysAllocString(wmsg);
-                BSTR b_act = SysAllocString(L"BloodUiAnnounce");
+                BSTR b_act = SysAllocString(L"BloodyUiAnnounce");
                 if (b_msg && b_act) {
                     HRESULT nhr = api->raise_notification(
                         &root->simple,

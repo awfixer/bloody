@@ -5,16 +5,16 @@ Pure-Bloody constrained-decoding engine with a C11 shared-library ABI (`bg_*`) s
 ## Layout
 
 - `package.bd`, `*.bd` — `grammar` package source at the package root
-- `include/blood_grammar.h` — C11 header (status/dialect/flag constants, lifetime contract, `bg_*` exports)
-- `build.sh` — builds `libblood_grammar.{so,dylib}`
+- `include/bloody_grammar.h` — C11 header (status/dialect/flag constants, lifetime contract, `bg_*` exports)
+- `build.sh` — builds `libbloody_grammar.{so,dylib}`
 - `test_capi.c` — standalone C11 ABI and concurrency test
 
 ## Build and test
 
 ```sh
-./pkg/grammar/build.sh -o target/libblood_grammar.so
+./pkg/grammar/build.sh -o target/libbloody_grammar.so
 cc -std=c11 -Wall -Wextra -Werror -O2 -Ipkg/grammar/include pkg/grammar/test_capi.c \
-  target/libblood_grammar.so -Wl,-rpath,'$ORIGIN' -lpthread -o target/test_capi
+  target/libbloody_grammar.so -Wl,-rpath,'$ORIGIN' -lpthread -o target/test_capi
 ./target/test_capi
 ```
 
@@ -40,4 +40,4 @@ bdc test pkg/grammar/
 - **Triggers:** `bg_matcher_set_trigger` and `bg_matcher_set_trigger_tokens` validate every trigger ID and `bound_token_id` against `bg_vocab_size` before mutating the matcher. `bg_matcher_accept_bytes` returns `BG_ERR_ARGS` while the matcher is in the bound-forced trigger state.
 - **Rollback and speculation:** each matcher keeps a circular rollback ring of `BG_HIST_CAP` (256) committed steps. `bg_matcher_verify_draft` verifies and commits the longest valid prefix of a draft token array (and optionally fills the next-token bitmask) in a single lock/stripe acquisition, rolling back cleanly on `BG_ERR_LIMIT`. `bg_matcher_speculative_step` evaluates drafts without pushing onto the committed rollback ring.
 - **Safety limits:** exceeding stack depth (1024), active fork states (4096), epsilon work (16384), stack frames (131072), or DFS stack entries (262144) returns `BG_ERR_LIMIT` without publishing a partial mask or corrupting matcher state.
-- **Lifetime and errors:** see `include/blood_grammar.h` for refcounted handle lifetime, thread registration, and batch preflight rules. `BG_ERR_COMPILE_TIMEOUT` (`-8`) is reserved for caller-side deadlines.
+- **Lifetime and errors:** see `include/bloody_grammar.h` for refcounted handle lifetime, thread registration, and batch preflight rules. `BG_ERR_COMPILE_TIMEOUT` (`-8`) is reserved for caller-side deadlines.

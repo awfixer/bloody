@@ -1,4 +1,4 @@
-/** Blood text, highlighted with the site's `tk-*` classes (the same palette as the package's Rust and TS). */
+/** Bloody text, highlighted with the site's `tk-*` classes (the same palette as the package's Rust and TS). */
 import { BGREP_LAUNCH } from "./landing/launchMode"
 
 type Role = "k" | "s" | "n" | "t" | "f" | "a" | "c" | "p"
@@ -51,13 +51,13 @@ function scan(code: string, rules: [RegExp, Role | null][]): Run[] {
   return runs
 }
 
-/** Blood text as runs of one role each; a run's trailing whitespace belongs to no role. */
-export function bloodRuns(code: string): Run[] {
+/** Bloody text as runs of one role each; a run's trailing whitespace belongs to no role. */
+export function bloodyRuns(code: string): Run[] {
   return scan(code, RULES)
 }
 
-/* The other languages the tool pages quote beside Blood, in the same six inks. */
-export type CodeLang = "blood" | "rust" | "c" | "ts" | "sh"
+/* The other languages the tool pages quote beside Bloody, in the same six inks. */
+export type CodeLang = "bloody" | "rust" | "c" | "ts" | "sh"
 
 const words = (list: string) => new RegExp(`\\b(?:${list.split(" ").join("|")})\\b`, "y")
 const C_LIKE: [RegExp, Role | null][] = [
@@ -71,7 +71,7 @@ const C_TAIL: [RegExp, Role | null][] = [
   [/[A-Za-z_]\w*/y, null],
   [/->|=>|::|[{}()[\];,<>=:|&.+*/%!?-]/y, "p"],
 ]
-const LANG_RULES: Record<Exclude<CodeLang, "blood" | "sh">, [RegExp, Role | null][]> = {
+const LANG_RULES: Record<Exclude<CodeLang, "bloody" | "sh">, [RegExp, Role | null][]> = {
   rust: [
     ...C_LIKE,
     [/#!?\[[^\]\n]*\]/y, "a"],
@@ -95,13 +95,13 @@ const LANG_RULES: Record<Exclude<CodeLang, "blood" | "sh">, [RegExp, Role | null
 }
 
 /* The tools the docs run, and the everyday commands beside them: a command's own name is crisp
- * white, a Blood tool's is the drop's crimson. */
+ * white, a Bloody tool's is the drop's crimson. */
 const BLOOD_TOOLS = BGREP_LAUNCH
-  ? new Set(["bgrep", "blood"])
+  ? new Set(["bgrep", "bloody"])
   : new Set([
       "bgrep", "bfd", "bcsv", "bdu", "btoml", "btoml-adapter", "bdiff",
-      "blood", "1brc", "blood_1brc", "bawk", "bwc", "bjq",
-      "blood-sd", "bfzf", "bbench",
+      "bloody", "1brc", "bloody_1brc", "bawk", "bwc", "bjq",
+      "bdc-sd", "bfzf", "bbench",
     ])
 const CLI_TOOLS = BGREP_LAUNCH
   ? new Set([
@@ -139,7 +139,7 @@ interface ShellState {
  * Scan one line of a shell script (carrying open multi-line quotes and `\` line continuations
  * across lines when scanning a whole block): comments stepped back and italic, quoted text and
  * standalone numbers in warm cream, flags in stone, pipes/redirections/connectors/prompt quiet,
- * and commands in crisp white — or crimson when a Blood tool.
+ * and commands in crisp white — or crimson when a Bloody tool.
  */
 function scanShellLine(line: string, st: ShellState): Run[] {
   const runs: Run[] = []
@@ -292,8 +292,8 @@ function shellRuns(line: string): Run[] {
 export interface InkCell { ch: string; cls: string }
 
 /** One line of code as character cells, each with its token's class. An empty line is one blank cell. */
-export function inkCells(line: string, lang: CodeLang = "blood"): InkCell[] {
-  const runs: Run[] = lang === "blood" ? bloodRuns(line)
+export function inkCells(line: string, lang: CodeLang = "bloody"): InkCell[] {
+  const runs: Run[] = lang === "bloody" ? bloodyRuns(line)
     : lang === "sh" ? shellRuns(line)
     : /^\s*\*(?:\s|\/|$)/.test(line) ? [{ role: "c", text: line }] // a block comment's next line
     : scan(line, LANG_RULES[lang])
@@ -318,8 +318,8 @@ export function cellsHtml(cells: readonly InkCell[]): string {
   }
   return html
 }
-export function highlightBlood(code: string): string {
-  return bloodRuns(code).map(({ role, text }) => {
+export function highlightBloody(code: string): string {
+  return bloodyRuns(code).map(({ role, text }) => {
     if (!role) return escape(text)
     const body = text.trimEnd()
     return `<span class="tk-${role}">${escape(body)}</span>${escape(text.slice(body.length))}`
@@ -327,7 +327,7 @@ export function highlightBlood(code: string): string {
 }
 
 /** A block whose first line is a command: `$ ...`, a comment, or one of the tools the docs run. */
-const SHELL = /^\s*(?:\$ |# |(?:blood|bgrep|brew|curl|rg|git|sh)(?: |$))/
+const SHELL = /^\s*(?:\$ |# |(?:bloody|bgrep|brew|curl|rg|git|sh)(?: |$))/
 
 /** A shell block in the sheet's inks: comments, pipes and the prompt stepped back, quoted text in the literal tone, the command white or crimson, its flags stone. */
 export function highlightShell(code: string): string {
@@ -347,11 +347,11 @@ const decode = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").repl
 const DIAGRAM = /[│▼▲─┌┐└┘├┤]/
 
 /** Highlight the page's unhighlighted code blocks. The package highlights the languages it knows and leaves the
- *  rest as plain escaped text, so a block with no spans is a diagram, a shell command, or Blood text. */
-export function highlightBloodBlocks(html: string): string {
+ *  rest as plain escaped text, so a block with no spans is a diagram, a shell command, or Bloody text. */
+export function highlightBloodyBlocks(html: string): string {
   return html.replace(/<pre><code>([^<]*)<\/code><\/pre>/g, (whole, body: string) => {
     if (DIAGRAM.test(body)) return whole
     const code = decode(body)
-    return `<pre><code>${SHELL.test(code) ? highlightShell(code) : highlightBlood(code)}</code></pre>`
+    return `<pre><code>${SHELL.test(code) ? highlightShell(code) : highlightBloody(code)}</code></pre>`
   })
 }

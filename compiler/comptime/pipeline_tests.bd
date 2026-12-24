@@ -1,7 +1,7 @@
 /// Tests for the native comptime pipeline: mode selection, `QuoteDef` numbering, staged-const
 /// order, the gates a run passes before any worker, and a derive's diff verdict. A native run end
-/// to end needs a linked module's runtime, so `BLOOD_COMPTIME_DIFF=1` over a real package covers it.
-namespace blood.comptime;
+/// to end needs a linked module's runtime, so `BDC_COMPTIME_DIFF=1` over a real package covers it.
+namespace bloody.comptime;
 
 fn pipe_lin(hi: u64) -> Quote { Quote { ref_id: (hi / 10u64).to_u32(), lin: compiler.BirLineage { hi, lo: 1u64 } } }
 
@@ -30,7 +30,7 @@ fn pipe_load(def: u32, of: u32) -> compiler.BirFunction {
     pipe_owned(pt_fn(def, [pt_inst(.LoadConstDef { dst: 0u32, def_hash: of })], [0u32], 0u32, 0u32))
 }
 
-fn pipe_run(entry_def: u32, budget: blood.eval.Budget) -> Run {
+fn pipe_run(entry_def: u32, budget: bloody.eval.Budget) -> Run {
     Run {
         kind: Kind.ConstInit, entry_def, budget, std_defs: Set.new<u32>(),
         target: Target { target_os: Option.Some(std.os.target_os()), ptr_width: .B64 },
@@ -59,15 +59,15 @@ test "comptime mode: diff wins over native, VM is the default, 1 opts into nativ
     assert nat_0.len() == 33u64 && nat_0[0] == 1u8 && diff_0.len() == 33u64 && diff_0[0] == 2u8
     assert nat_0.view_of().eq(nat_empty.view_of()) && nat_0.view_of().eq(nat_bad.view_of())
     assert !nat_0.view_of().eq(nat_2.view_of()) && !nat_0.view_of().eq(diff_0.view_of())
-    assert ct_trap_kind_from_reason("worker child exited with code 101: blood trap: division_by_zero in f (expr 1)") is compiler.BirTrapKind.DivisionByZero
-    assert ct_trap_kind_from_reason("blood trap: integer_overflow in f at a.bd:1") is compiler.BirTrapKind.IntegerOverflow
-    assert ct_trap_kind_from_reason("worker child exited with code 101: blood trap: bounds_check") is compiler.BirTrapKind.BoundsCheck
+    assert ct_trap_kind_from_reason("worker child exited with code 101: bloody trap: division_by_zero in f (expr 1)") is compiler.BirTrapKind.DivisionByZero
+    assert ct_trap_kind_from_reason("bloody trap: integer_overflow in f at a.bd:1") is compiler.BirTrapKind.IntegerOverflow
+    assert ct_trap_kind_from_reason("worker child exited with code 101: bloody trap: bounds_check") is compiler.BirTrapKind.BoundsCheck
     assert ct_trap_kind_from_reason("worker child exited with code 101") is compiler.BirTrapKind.AssertionFailed
 }
 
 test "ct_quote_table maps sealed refs to their index and every other definition to one class" {
     let quotes: Vec<Quote> = [pipe_lin(30u64), pipe_lin(50u64), pipe_lin(90u64)]
-    let sealed: Vec<blood.Hash> = [blood.slot_lineage_handle(1u64, 1u64), blood.slot_lineage_handle(50u64, 1u64)]
+    let sealed: Vec<bloody.Hash> = [bloody.slot_lineage_handle(1u64, 1u64), bloody.slot_lineage_handle(50u64, 1u64)]
     let res = try ct_quote_table(quotes.clone(), sealed.clone())
     let .Ok(t) = res else { assert false; return }
     assert t.len() == 8u64 && t[0] == 2u64 && t[1] == 3u64
@@ -82,9 +82,9 @@ test "ct_quote_table maps sealed refs to their index and every other definition 
 
 test "ct_remap_quotes keeps first-evaluation order and fails closed on bad logs" {
     let quotes: Vec<Quote> = [pipe_lin(30u64), pipe_lin(50u64), pipe_lin(90u64)]
-    let sealed: Vec<blood.Hash> = [blood.slot_lineage_handle(50u64, 1u64)]
+    let sealed: Vec<bloody.Hash> = [bloody.slot_lineage_handle(50u64, 1u64)]
     let .Ok(r) = (try ct_remap_quotes(Option.Some([9u64, 3u64]), quotes.clone(), sealed.clone())) else { assert false; return }
-    assert r.len() == 2u64 && r[0] == blood.slot_lineage_handle(90u64, 1u64) && r[1] == blood.slot_lineage_handle(30u64, 1u64)
+    assert r.len() == 2u64 && r[0] == bloody.slot_lineage_handle(90u64, 1u64) && r[1] == bloody.slot_lineage_handle(30u64, 1u64)
     let none: Vec<u64> = []
     assert (try ct_remap_quotes(Option.Some(none), quotes.clone(), sealed.clone())) is .Ok(_)
     // An overflowed log, an unknown ref, a sealed definition or one numbered twice.
@@ -97,18 +97,18 @@ test "ct_remap_quotes keeps first-evaluation order and fails closed on bad logs"
 test "ct_remap_quotes keeps the first duplicate ref and ct_quote_table keeps the first sealed index" {
     let quotes: Vec<Quote> = [pipe_lin(30u64), Quote { ref_id: 3u32, lin: compiler.BirLineage { hi: 70u64, lo: 1u64 } }]
     let .Ok(r) = (try ct_remap_quotes(Option.Some([3u64]), quotes, [])) else { assert false; return }
-    assert r.len() == 1u64 && r[0] == blood.slot_lineage_handle(30u64, 1u64)
-    let sealed: Vec<blood.Hash> = [blood.slot_lineage_handle(30u64, 1u64), blood.slot_lineage_handle(30u64, 1u64)]
+    assert r.len() == 1u64 && r[0] == bloody.slot_lineage_handle(30u64, 1u64)
+    let sealed: Vec<bloody.Hash> = [bloody.slot_lineage_handle(30u64, 1u64), bloody.slot_lineage_handle(30u64, 1u64)]
     let .Ok(t) = (try ct_quote_table([pipe_lin(30u64)], sealed)) else { assert false; return }
     assert t.len() == 4u64 && t[0] == 2u64 && t[3] == 0u64
 }
 
 test "ct_trap_kind_from_reason matches end, mid-string, rejects partial names, and keeps TRAPS priority" {
-    assert ct_trap_kind_from_reason("blood trap: bounds_check") is compiler.BirTrapKind.BoundsCheck
-    assert ct_trap_kind_from_reason("x blood trap: division_by_zero y") is compiler.BirTrapKind.DivisionByZero
-    assert ct_trap_kind_from_reason("blood trap: bounds_check_x") is compiler.BirTrapKind.AssertionFailed
-    assert ct_trap_kind_from_reason("blood trap: bounds_check tall; blood trap: integer_overflow in f") is compiler.BirTrapKind.IntegerOverflow
-    assert ct_trap_kind_from_reason("blood trap: buffer_copy_budget_exceeded") is compiler.BirTrapKind.AssertionFailed
+    assert ct_trap_kind_from_reason("bloody trap: bounds_check") is compiler.BirTrapKind.BoundsCheck
+    assert ct_trap_kind_from_reason("x bloody trap: division_by_zero y") is compiler.BirTrapKind.DivisionByZero
+    assert ct_trap_kind_from_reason("bloody trap: bounds_check_x") is compiler.BirTrapKind.AssertionFailed
+    assert ct_trap_kind_from_reason("bloody trap: bounds_check tall; bloody trap: integer_overflow in f") is compiler.BirTrapKind.IntegerOverflow
+    assert ct_trap_kind_from_reason("bloody trap: buffer_copy_budget_exceeded") is compiler.BirTrapKind.AssertionFailed
 }
 
 /// A load of an unbaked const, a staged one included, keeps the entry off the library.
@@ -163,7 +163,7 @@ test "comptime_fold_const folds pure arith, strings, target-os, signed switch, b
     sw_fn.blocks.push(compiler.BirBlock { id: 1u32, label: "hit", insts: [pt_inst(.Const { dst: 1u32, value: .Scalar { scalar: .U64, bits: 77u64 } })], term: .Return { value: 1u32, origin: .None }, loop_origin: .None })
     sw_fn.blocks.push(compiler.BirBlock { id: 2u32, label: "def", insts: [pt_inst(.Const { dst: 2u32, value: .Scalar { scalar: .U64, bits: 11u64 } })], term: .Return { value: 2u32, origin: .None }, loop_origin: .None })
     m.consts.push(compiler.BirConstDef { def: 19u32, ty: 0u32, init_fn: sw_fn, value: .None, blob: .None, baked: .None })
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 10u32, .Some(2u8), mut h) is .Some(.Bits { bits: 42u64 })
     assert comptime_fold_const(m, 11u32, .Some(2u8), mut h) is .None
     assert comptime_fold_const(m, 12u32, .Some(2u8), mut h) is .Some(.Bits { bits: 2u64 })
@@ -241,8 +241,8 @@ test "comptime_fold_const folds pure arith, strings, target-os, signed switch, b
         value: .None, blob: .None, baked: .None,
     })
     let .Some(grid) = comptime_fold_const(m, 24u32, .Some(2u8), mut h) else { assert false; return }
-    let r0 = blood.eval.heap_id(blood.eval.heap_record_at(h, grid, 0u64)?)?.raw
-    let r1 = blood.eval.heap_id(blood.eval.heap_record_at(h, grid, 1u64)?)?.raw
+    let r0 = bloody.eval.heap_id(bloody.eval.heap_record_at(h, grid, 0u64)?)?.raw
+    let r1 = bloody.eval.heap_id(bloody.eval.heap_record_at(h, grid, 1u64)?)?.raw
     assert r0 != r1
     m.types.push(.Array { elem: 0u32, len: 4096u32 }) // 8=[u64; 4096]
     m.types.push(.Array { elem: 8u32, len: 2048u32 }) // 9=[[u64; 4096]; 2048] (8M > CT_FOLD_MAX_ITEMS)
@@ -482,7 +482,7 @@ test "comptime_fold_const reads str bytes, windows strs, and writes nested recor
     m.consts[10].ty = 3u32
     m.consts[11].ty = 3u32
     m.functions.push(compiler.BirFunctionEntry { def: 60u32, function: pipe_poke(60u32, 1u64, false) })
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 40u32, .Some(2u8), mut h) is .Some(.Bits { bits: 33u64 })
     assert comptime_fold_const(m, 41u32, .Some(2u8), mut h) is .None
     assert match comptime_fold_const(m, 42u32, .Some(2u8), mut h) { .Some(.Str { s, .. }) => s == "é", _ => false }
@@ -495,9 +495,9 @@ test "comptime_fold_const reads str bytes, windows strs, and writes nested recor
     // 4,096 nested writes stay O(1): copying the inner array per write would bill ~16.8M items.
     assert comptime_fold_const(m, 48u32, .Some(2u8), mut h) is .Some(.Bits { bits: 4095u64 })
     let .Some(t) = comptime_fold_const(m, 49u32, .Some(2u8), mut h) else { assert false; return }
-    let arr = blood.eval.heap_record_at(h, t, 0u64)?
-    assert blood.eval.heap_record_at(h, arr, 7u64)? is .Bits { bits: 7u64 }
-    assert blood.eval.heap_record_at(h, arr, 4095u64)? is .Bits { bits: 4095u64 }
+    let arr = bloody.eval.heap_record_at(h, t, 0u64)?
+    assert bloody.eval.heap_record_at(h, arr, 7u64)? is .Bits { bits: 7u64 }
+    assert bloody.eval.heap_record_at(h, arr, 4095u64)? is .Bits { bits: 4095u64 }
     // A whole-array `mut` window carries the callee's write back to the array; a partial one
     // declines, and a read-only window `[1..3]` has length 2.
     assert comptime_fold_const(m, 50u32, .Some(2u8), mut h) is .Some(.Bits { bits: 9u64 })
@@ -702,7 +702,7 @@ test "comptime_fold_const shares a `mut` window's base and declines what it cann
     id_fn.slots = [compiler.BirSlot { id: 0u32, name: "x", ty: 4u32, kind: .ParamBorrow }]
     id_fn.params = [compiler.BirParam { name: "x", slot: 0u32, ty: 4u32, convention: .Read }]
     m.functions.push(compiler.BirFunctionEntry { def: 71u32, function: id_fn })
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 53u32, .Some(2u8), mut h) is .Some(.Bits { bits: 9u64 })
     assert comptime_fold_const(m, 54u32, .Some(2u8), mut h) is .None
     assert comptime_fold_const(m, 55u32, .Some(2u8), mut h) is .None
@@ -727,7 +727,7 @@ test "comptime_prepare_derive_in classifies Vm, missing entry, and host-stubbed 
     assert comptime_prepare_derive_in(Mode.Native, m, [], tgt, false, false) is PreparedDeriveState.Failed
     let m_stub = pipe_consts([])
     m_stub.types = [compiler.BirTypeNode.Unit]
-    let f = blood.eval.meta_host_stub_function(0u32, [], [], 0u32)
+    let f = bloody.eval.meta_host_stub_function(0u32, [], [], 0u32)
     m_stub.functions.push(compiler.BirFunctionEntry { def: 0u32, function: f })
     m_stub.names.push(compiler.BirName { def: 0u32, name: "std.meta.builder" })
     assert comptime_has_host_stubs(m_stub)
@@ -807,55 +807,55 @@ test "wk_dir_path names the directory wk_dir creates" {
 
 priv fn windows_resolve_reason(base: str) -> str {
     try {
-        let _ = blood.dev.resolve_windows_private_dir(base, "blood-comptime")?
+        let _ = bloody.dev.resolve_windows_private_dir(base, "bdc-comptime")?
         "unexpected-ok"
     } catch {
-        blood.dev.Fallback { reason } => reason.clone(),
+        bloody.dev.Fallback { reason } => reason.clone(),
     }
 }
 
 priv fn windows_ensure_reason(base: str) -> str needs { std.os.Libc } {
     try {
-        let _ = blood.dev.ensure_windows_private_dir(base, "blood-comptime")?
+        let _ = bloody.dev.ensure_windows_private_dir(base, "bdc-comptime")?
         "unexpected-ok"
     } catch {
-        blood.dev.Fallback { reason } => reason.clone(),
+        bloody.dev.Fallback { reason } => reason.clone(),
     }
 }
 
 priv fn windows_path_reason(base: str) -> str {
     try {
-        let _ = blood.dev.windows_private_dir_path(base, "blood-comptime", "S-1-5-21-1")?
+        let _ = bloody.dev.windows_private_dir_path(base, "bdc-comptime", "S-1-5-21-1")?
         "unexpected-ok"
     } catch {
-        blood.dev.Fallback { reason } => reason.clone(),
+        bloody.dev.Fallback { reason } => reason.clone(),
     }
 }
 
 priv fn windows_prefix_resolve_reason(prefix: str) -> str {
     try {
-        let _ = blood.dev.resolve_windows_private_dir("C:\\Temp", prefix)?
+        let _ = bloody.dev.resolve_windows_private_dir("C:\\Temp", prefix)?
         "unexpected-ok"
     } catch {
-        blood.dev.Fallback { reason } => reason.clone(),
+        bloody.dev.Fallback { reason } => reason.clone(),
     }
 }
 
 priv fn windows_prefix_ensure_reason(prefix: str) -> str needs { std.os.Libc } {
     try {
-        let _ = blood.dev.ensure_windows_private_dir("C:\\Temp", prefix)?
+        let _ = bloody.dev.ensure_windows_private_dir("C:\\Temp", prefix)?
         "unexpected-ok"
     } catch {
-        blood.dev.Fallback { reason } => reason.clone(),
+        bloody.dev.Fallback { reason } => reason.clone(),
     }
 }
 
 priv fn windows_prefix_path_reason(prefix: str) -> str {
     try {
-        let _ = blood.dev.windows_private_dir_path("C:\\Temp", prefix, "S-1-5-21-1")?
+        let _ = bloody.dev.windows_private_dir_path("C:\\Temp", prefix, "S-1-5-21-1")?
         "unexpected-ok"
     } catch {
-        blood.dev.Fallback { reason } => reason.clone(),
+        bloody.dev.Fallback { reason } => reason.clone(),
     }
 }
 
@@ -877,8 +877,8 @@ test "resolve_windows_private_dir matches ensure_windows_private_dir on rejected
         }
         let valid = ["C:\\Temp", "  C:\\Temp\\  ", "\\\\server\\share\\tmp", "\\\\?\\C:\\Temp"]
         for base in valid {
-            let path = blood.dev.windows_private_dir_path(base, "blood-comptime", "S-1-5-21-1")?
-            assert path.ends_with("blood-comptime-S-1-5-21-1")
+            let path = bloody.dev.windows_private_dir_path(base, "bdc-comptime", "S-1-5-21-1")?
+            assert path.ends_with("bdc-comptime-S-1-5-21-1")
             if std.os.target_os() != 2u8 {
                 assert windows_resolve_reason(base) == "Windows worker directory required"
                 assert windows_ensure_reason(base) == "Windows worker directory required"
@@ -896,25 +896,25 @@ test "a staged const's load of an unbaked const stays on the VM" {
 
 /// A native run fails as a `Gap` before any library or worker when the VM would bill it
 /// differently: a custom `max_bytes`, or an entry the module does not hold.
-fn pipe_exec_outcome(m: compiler.BirModule, run: Run, mut heap: blood.eval.Heap) -> str {
+fn pipe_exec_outcome(m: compiler.BirModule, run: Run, mut heap: bloody.eval.Heap) -> str {
     try {
-        let _ = comptime_exec(m, run, Option<blood.eval.Val>.None, mut heap)?
+        let _ = comptime_exec(m, run, Option<bloody.eval.Val>.None, mut heap)?
         "ok"
     } catch {
-        blood.eval.Gap { what } => "gap:$what",
-        blood.eval.Trap { detail, .. } => "trap:$detail",
+        bloody.eval.Gap { what } => "gap:$what",
+        bloody.eval.Trap { detail, .. } => "trap:$detail",
     }
 }
 
-fn pipe_exec_cached_outcome(m: compiler.BirModule, run: Run, mut heap: blood.eval.Heap) -> str {
+fn pipe_exec_cached_outcome(m: compiler.BirModule, run: Run, mut heap: bloody.eval.Heap) -> str {
     try {
-        match comptime_exec_cached(m, run, Option<blood.eval.Val>.None, mut heap)? {
+        match comptime_exec_cached(m, run, Option<bloody.eval.Val>.None, mut heap)? {
             Option.Some(_) => "ok",
             Option.None => "none",
         }
     } catch {
-        blood.eval.Gap { what } => "gap:$what",
-        blood.eval.Trap { detail, .. } => "trap:$detail",
+        bloody.eval.Gap { what } => "gap:$what",
+        bloody.eval.Trap { detail, .. } => "trap:$detail",
     }
 }
 
@@ -923,28 +923,28 @@ fn pipe_exec_cached_outcome(m: compiler.BirModule, run: Run, mut heap: blood.eva
 /// never a native run or a preparation `Gap`.
 test "comptime_exec_cached keeps the gates and never builds a missing library" {
     let m = pipe_consts([(10u32, pipe_lit(10u32, 4242u64))])
-    let heap = blood.eval.heap_new()
-    let custom = blood.eval.Budget { max_steps: 100u64, max_bytes: 1024u64 }
+    let heap = bloody.eval.heap_new()
+    let custom = bloody.eval.Budget { max_steps: 100u64, max_bytes: 1024u64 }
     let r1 = pipe_exec_cached_outcome(m, pipe_run(10u32, custom), mut heap)
     assert r1.starts_with("gap:") && r1.contains("max_bytes")
-    let r2 = pipe_exec_cached_outcome(m, pipe_run(99u32, blood.eval.Budget.derive()), mut heap)
+    let r2 = pipe_exec_cached_outcome(m, pipe_run(99u32, bloody.eval.Budget.derive()), mut heap)
     assert r2.starts_with("gap:")
     let m_stub = pipe_consts([(10u32, pipe_lit(10u32, 1u64))])
-    m_stub.functions.push(compiler.BirFunctionEntry { def: 0u32, function: blood.eval.meta_host_stub_function(0u32, [], [], 0u32) })
+    m_stub.functions.push(compiler.BirFunctionEntry { def: 0u32, function: bloody.eval.meta_host_stub_function(0u32, [], [], 0u32) })
     m_stub.names.push(compiler.BirName { def: 0u32, name: "std.meta.builder" })
-    let r3 = pipe_exec_cached_outcome(m_stub, pipe_run(10u32, blood.eval.Budget.derive()), mut heap)
+    let r3 = pipe_exec_cached_outcome(m_stub, pipe_run(10u32, bloody.eval.Budget.derive()), mut heap)
     assert r3.starts_with("gap:") && r3.contains("host stubs")
-    let r4 = pipe_exec_cached_outcome(m, pipe_run(10u32, blood.eval.Budget.derive()), mut heap)
+    let r4 = pipe_exec_cached_outcome(m, pipe_run(10u32, bloody.eval.Budget.derive()), mut heap)
     if host_llvm_target() is Option.None { assert r4.starts_with("gap:") } else { assert r4 == "none" }
 }
 
 test "comptime_exec refuses a custom max_bytes and an unknown entry before any worker" {
     let m = pipe_consts([(10u32, pipe_lit(10u32, 42u64))])
-    let heap = blood.eval.heap_new()
-    let custom = blood.eval.Budget { max_steps: 100u64, max_bytes: 1024u64 }
+    let heap = bloody.eval.heap_new()
+    let custom = bloody.eval.Budget { max_steps: 100u64, max_bytes: 1024u64 }
     let r1 = pipe_exec_outcome(m, pipe_run(10u32, custom), mut heap)
     assert r1.starts_with("gap:") && r1.contains("max_bytes")
-    let r2 = pipe_exec_outcome(m, pipe_run(99u32, blood.eval.Budget.derive()), mut heap)
+    let r2 = pipe_exec_outcome(m, pipe_run(99u32, bloody.eval.Budget.derive()), mut heap)
     assert r2.starts_with("gap:")
 }
 
@@ -970,7 +970,7 @@ test "LoadLibFault classifies every variant, round-trips, and matches producers"
     pipe_check_load_fault(.ChangedWhileLoading, .Retry, "comptime library changed while loading")
     pipe_check_load_fault(.SpawnedThread, .Fatal, "loaded comptime library spawned a thread")
     pipe_check_load_fault(.Abi("unresolved symbol x"), .Stale, "comptime library ABI: unresolved symbol x")
-    pipe_check_load_fault(.Abi("null blood_comptime_abi"), .Stale, "comptime library ABI: null blood_comptime_abi")
+    pipe_check_load_fault(.Abi("null bloody_comptime_abi"), .Stale, "comptime library ABI: null bloody_comptime_abi")
     pipe_check_load_fault(.Abi(""), .Stale, "comptime library ABI: ")
     pipe_check_load_fault(.AbiDigestMismatch, .Stale, "comptime library ABI digest mismatch")
 
@@ -984,7 +984,7 @@ test "LoadLibFault classifies every variant, round-trips, and matches producers"
 
     // Producer checks: wk_handle_load_lib validation, wk_open_pinned_lib, and wk_lib_check.
     provide { std.os.Libc, std.sys.SystemFs } {
-        let key = blood.digest("t", b"load-lib-fault-producer")
+        let key = bloody.digest("t", b"load-lib-fault-producer")
         let base = WorkerLibReq {
             key,
             lib_path: "not-a-cache-path",
@@ -994,7 +994,7 @@ test "LoadLibFault classifies every variant, round-trips, and matches producers"
             out_align: 8,
             in_borrowed: false,
         }
-        let loaded = Map.new<blood.Hash, LibSlot>()
+        let loaded = Map.new<bloody.Hash, LibSlot>()
         assert wk_handle_load_lib(mut loaded, WorkerLibReq { in_size: WORKER_MAX_VALUE_BYTES + 1, ..base.clone() })
             is .Err { reason } && wk_load_fault_from_reason(reason) == .Some(.IoSizeLimit)
         assert wk_handle_load_lib(mut loaded, WorkerLibReq { in_align: 3, ..base.clone() })
@@ -1013,10 +1013,10 @@ test "LoadLibFault classifies every variant, round-trips, and matches producers"
             let .Some(libs) = wk_libs_dir() else { assert false; return }
             let ext = wk_lib_ext()
             let tag = "llf-${std.os.current_pid()}-${std.rt.monotonic_ns()}"
-            let missing_hex = blood.Hash.hex(blood.digest("t.miss", std.bytes.of_str(tag).view_of()))[0..32]
+            let missing_hex = bloody.Hash.hex(bloody.digest("t.miss", std.bytes.of_str(tag).view_of()))[0..32]
             assert wk_open_pinned_lib("$libs/c_$missing_hex.$ext") == .Err(.OpenFailed)
 
-            let junk_hex = blood.Hash.hex(blood.digest("t.junk", std.bytes.of_str(tag).view_of()))[0..32]
+            let junk_hex = bloody.Hash.hex(bloody.digest("t.junk", std.bytes.of_str(tag).view_of()))[0..32]
             let junk = "$libs/c_$junk_hex.$ext"
             defer { let _ = try std.os.Libc.unlink(junk) }
             assert (try std.sys.Fs.write(junk, b"not a library")).is_ok()
@@ -1033,7 +1033,7 @@ test "LoadLibFault classifies every variant, round-trips, and matches producers"
         }
 
         let st_before = wk_single_threaded()
-        let check_res = wk_lib_check(WkPinnedLib { handle: 0, owned: false }, blood.zero_hash())
+        let check_res = wk_lib_check(WkPinnedLib { handle: 0, owned: false }, bloody.zero_hash())
         let st_after = wk_single_threaded()
         if st_before && st_after {
             assert check_res == .Err(.Abi("null library handle"))
@@ -1164,7 +1164,7 @@ test "comptime_fold_const folds integer simd lanes and declines floats, stores, 
     m.baked.push(.Array { items: [k + 4u32, k + 5u32, k + 6u32, k + 7u32] })
     m.consts.push(compiler.BirConstDef { def: 83u32, ty: 2u32, init_fn: pipe_lit(83u32, 0u64), value: .None, blob: .None, baked: .Some(.Value { value: k + 8u32 }) })
     m.consts.push(compiler.BirConstDef { def: 90u32, ty: 2u32, init_fn: pipe_lit(90u32, 0u64), value: .None, blob: .None, baked: .Some(.Value { value: k + 9u32 }) })
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 70u32, .Some(2u8), mut h) is .Some(.Bits { bits: 0xffff_7fffu64 })
     // The lanes' wrapping u32 sum: 0x3_8000 + 0x1_8000 + 0x7_8000 + 0xffff_7fff.
     assert comptime_fold_const(m, 71u32, .Some(2u8), mut h) is .Some(.Bits { bits: 0x000b_ffffu64 })
@@ -1185,9 +1185,9 @@ test "comptime_fold_const folds integer simd lanes and declines floats, stores, 
     assert comptime_fold_const(m, 74u32, .Some(2u8), mut h) is .Some(.Bits { bits: 0xfffc_7fffu64 })
     // `to_array` is a `Copy`, and a `simd<u32, 4>` const holds no slice, so both settle.
     let .Some(arr) = comptime_fold_const(m, 75u32, .Some(2u8), mut h) else { assert false; return }
-    assert blood.eval.heap_record_at(h, arr, 1u64)? is .Bits { bits: 0x0001_8000u64 }
+    assert bloody.eval.heap_record_at(h, arr, 1u64)? is .Bits { bits: 0x0001_8000u64 }
     let .Some(vec) = comptime_fold_const(m, 76u32, .Some(2u8), mut h) else { assert false; return }
-    assert blood.eval.heap_record_at(h, vec, 2u64)? is .Bits { bits: 0x0007_8000u64 }
+    assert bloody.eval.heap_record_at(h, vec, 2u64)? is .Bits { bits: 0x0007_8000u64 }
     // A store, float lanes, a width of 0 or 65, an overflowing checked add and lane 4 all decline.
     assert comptime_fold_const(m, 77u32, .Some(2u8), mut h) is .None
     assert comptime_fold_const(m, 78u32, .Some(2u8), mut h) is .None
@@ -1250,7 +1250,7 @@ test "comptime_fold_const folds a 20-argument mix_round-shaped call and declines
     let m = pipe_consts([(92u32, pipe_wide_call(92u32, 91u32, 16u64)), (94u32, pipe_wide_call(94u32, 93u32, 21u64))])
     m.functions.push(compiler.BirFunctionEntry { def: 91u32, function: pipe_wide_fn(91u32, 16u64) })
     m.functions.push(compiler.BirFunctionEntry { def: 93u32, function: pipe_wide_fn(93u32, 21u64) })
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     // `a = 1 + 2 + .. + 16 = 136` and `d = 16`.
     assert comptime_fold_const(m, 92u32, .Some(2u8), mut h) is .Some(.Bits { bits: 152u64 })
     assert comptime_fold_const(m, 94u32, .Some(2u8), mut h) is .None
@@ -1259,18 +1259,18 @@ test "comptime_fold_const folds a 20-argument mix_round-shaped call and declines
 /// Diff mode agrees only on the same outcome: two identical failures agree, any other pair is a
 /// mismatch, and the VM's answer is what a diff publishes.
 test "a derive diff agrees on identical failures and refuses any other pair" {
-    let gap = CtDerive.Gap(blood.eval.Gap { what: "x" })
-    assert ct_derive_mismatch(gap, CtDerive.Gap(blood.eval.Gap { what: "x" })) is Option.None
-    assert ct_derive_mismatch(gap, CtDerive.Gap(blood.eval.Gap { what: "y" })) is Option.Some { .. }
-    assert ct_derive_mismatch(gap, CtDerive.Refused(blood.eval.Refused { field: "f", reason: "x" })) is Option.Some { .. }
-    let refused = CtDerive.Refused(blood.eval.Refused { field: "f", reason: "r" })
-    assert ct_derive_mismatch(refused, CtDerive.Refused(blood.eval.Refused { field: "f", reason: "r" })) is Option.None
+    let gap = CtDerive.Gap(bloody.eval.Gap { what: "x" })
+    assert ct_derive_mismatch(gap, CtDerive.Gap(bloody.eval.Gap { what: "x" })) is Option.None
+    assert ct_derive_mismatch(gap, CtDerive.Gap(bloody.eval.Gap { what: "y" })) is Option.Some { .. }
+    assert ct_derive_mismatch(gap, CtDerive.Refused(bloody.eval.Refused { field: "f", reason: "x" })) is Option.Some { .. }
+    let refused = CtDerive.Refused(bloody.eval.Refused { field: "f", reason: "r" })
+    assert ct_derive_mismatch(refused, CtDerive.Refused(bloody.eval.Refused { field: "f", reason: "r" })) is Option.None
     assert ct_derive_mismatch(
-        CtDerive.Refused(blood.eval.Refused { field: "a", reason: "b: c" }),
-        CtDerive.Refused(blood.eval.Refused { field: "a: b", reason: "c" }),
+        CtDerive.Refused(bloody.eval.Refused { field: "a", reason: "b: c" }),
+        CtDerive.Refused(bloody.eval.Refused { field: "a: b", reason: "c" }),
     ) is Option.Some { .. }
-    let t_vm = CtDerive.Trap(blood.eval.Trap { kind: compiler.BirTrapKind.DivisionByZero, func: 7u32, steps: 12u64, site: Option.Some(3u32), detail: "vm" })
-    let t_nat = CtDerive.Trap(blood.eval.Trap { kind: compiler.BirTrapKind.AssertionFailed, func: 1u32, steps: 0u64, site: Option.None, detail: "native" })
+    let t_vm = CtDerive.Trap(bloody.eval.Trap { kind: compiler.BirTrapKind.DivisionByZero, func: 7u32, steps: 12u64, site: Option.Some(3u32), detail: "vm" })
+    let t_nat = CtDerive.Trap(bloody.eval.Trap { kind: compiler.BirTrapKind.AssertionFailed, func: 1u32, steps: 0u64, site: Option.None, detail: "native" })
     assert ct_derive_mismatch(t_vm, t_nat) is Option.None
     assert ct_derive_mismatch(t_vm, gap) is Option.Some { .. }
 }
@@ -1281,10 +1281,10 @@ test "a derive diff agrees on identical failures and refuses any other pair" {
 test "a native run declines a module without runtime glue and a load of an unbaked const" {
     if host_llvm_target() is Option.None { return }
     let m = pipe_consts([(10u32, pipe_lit(10u32, 42u64)), (11u32, pipe_load(11u32, 10u32))])
-    let heap = blood.eval.heap_new()
-    let bare = pipe_exec_outcome(m, pipe_run(10u32, blood.eval.Budget.derive()), mut heap)
+    let heap = bloody.eval.heap_new()
+    let bare = pipe_exec_outcome(m, pipe_run(10u32, bloody.eval.Budget.derive()), mut heap)
     assert bare.starts_with("gap:") && bare.contains("comptime library needs std.rt.")
-    let unbaked = pipe_exec_outcome(m, pipe_run(11u32, blood.eval.Budget.derive()), mut heap)
+    let unbaked = pipe_exec_outcome(m, pipe_run(11u32, bloody.eval.Budget.derive()), mut heap)
     assert unbaked.starts_with("gap:") && unbaked.contains("an unbaked const")
 }
 
@@ -1356,7 +1356,7 @@ priv fn pt_wire_vec_empty(g: WireGraph, node_id: u32, want_def: u32) -> bool {
     }
 }
 
-priv fn pt_expect_input_graph_gap(table: WireTable, root: u32, val: blood.eval.Val, heap: blood.eval.Heap) -> str {
+priv fn pt_expect_input_graph_gap(table: WireTable, root: u32, val: bloody.eval.Val, heap: bloody.eval.Heap) -> str {
     try {
         let _ = val_to_wire_graph(table, root, val, heap)?
         "ok"
@@ -1375,16 +1375,16 @@ test "ct_derive_build_heap emits 8-field Schema for native wire encoding and fai
         uses: [],
         layouts: [],
     }
-    let seal = blood.eval.Sealed {
+    let seal = bloody.eval.Sealed {
         schema,
         defs: [],
-        trait_: blood.Hash { a: 2u64, b: 0u64, c: 0u64, d: 0u64 },
-        target: blood.Hash { a: 1u64, b: 0u64, c: 0u64, d: 0u64 },
-        deriver: blood.Hash { a: 3u64, b: 0u64, c: 0u64, d: 0u64 },
+        trait_: bloody.Hash { a: 2u64, b: 0u64, c: 0u64, d: 0u64 },
+        target: bloody.Hash { a: 1u64, b: 0u64, c: 0u64, d: 0u64 },
+        deriver: bloody.Hash { a: 3u64, b: 0u64, c: 0u64, d: 0u64 },
         on_fn: false,
         label: Option<str>.None,
     }
-    let mask = blood.eval.PresMask { bits: blood.eval.PRES_NONE }
+    let mask = bloody.eval.PresMask { bits: bloody.eval.PRES_NONE }
 
     // 8-field target (with def 42 at functions[1]): includes empty def_attrs and wire-encodes cleanly.
     let m8 = pt_schema_derive_module(8u64)
@@ -1419,7 +1419,7 @@ test "ct_derive_build_heap emits 8-field Schema for native wire encoding and fai
     // Missing entry keeps ct_entry's diagnostic.
     let m_miss = pt_schema_derive_module(8u64)
     m_miss.entry = 999u32
-    assert (try { let _ = ct_derive_entry_index(m_miss)?; "" } catch { blood.eval.Gap { what } => what }) == "comptime entry 999 not found"
+    assert (try { let _ = ct_derive_entry_index(m_miss)?; "" } catch { bloody.eval.Gap { what } => what }) == "comptime entry 999 not found"
 }
 
 priv fn pt_fnsig_derive_module(fnsig_fields: u64) -> compiler.BirModule {
@@ -1562,16 +1562,16 @@ test "ct_derive_build_heap emits 6-field FnSig for native wire encoding and fail
         uses: [],
         layouts: [],
     }
-    let seal = blood.eval.Sealed {
+    let seal = bloody.eval.Sealed {
         schema,
         defs: [],
-        trait_: blood.Hash { a: 2u64, b: 0u64, c: 0u64, d: 0u64 },
-        target: blood.Hash { a: 1u64, b: 0u64, c: 0u64, d: 0u64 },
-        deriver: blood.Hash { a: 3u64, b: 0u64, c: 0u64, d: 0u64 },
+        trait_: bloody.Hash { a: 2u64, b: 0u64, c: 0u64, d: 0u64 },
+        target: bloody.Hash { a: 1u64, b: 0u64, c: 0u64, d: 0u64 },
+        deriver: bloody.Hash { a: 3u64, b: 0u64, c: 0u64, d: 0u64 },
         on_fn: true,
         label: Option<str>.None,
     }
-    let mask = blood.eval.PresMask { bits: blood.eval.PRES_NONE }
+    let mask = bloody.eval.PresMask { bits: bloody.eval.PRES_NONE }
 
     let m6 = pt_fnsig_derive_module(6u64)
     let (h6, arg6) = ct_derive_build_heap(seal.clone(), mask, m6, 0u32)?
@@ -1611,26 +1611,26 @@ test "ct_derive_outcome rebuilds VM meta host table when caller passes empty cal
     let entry_fn = m.functions[1].function.clone()
     entry_fn.blocks[0].insts = [pt_inst(.Call { dst: 0u32, callee: 0u32, args: [] })]
     m.functions[1].function = move entry_fn
-    let w = blood.eval.empty_world()
-    let s = blood.eval.plan_draft_seal()
+    let w = bloody.eval.empty_world()
+    let s = bloody.eval.plan_draft_seal()
     // Direct call with empty callees/hosts misses std.meta.def_info (cannot run host arity check).
     let raw_err = try {
-        let _ = blood.eval.derive_sealed_items(w, s.clone(), m, [], blood.eval.meta_hosts_empty(), blood.eval.QuoteHandles { rows: [] }, blood.eval.Budget.derive())?
+        let _ = bloody.eval.derive_sealed_items(w, s.clone(), m, [], bloody.eval.meta_hosts_empty(), bloody.eval.QuoteHandles { rows: [] }, bloody.eval.Budget.derive())?
         ""
     } catch {
-        blood.eval.Gap { what } => what,
-        blood.eval.Trap { .. } => "trap",
-        blood.eval.Refused { .. } => "refused",
+        bloody.eval.Gap { what } => what,
+        bloody.eval.Trap { .. } => "trap",
+        bloody.eval.Refused { .. } => "refused",
     }
     assert raw_err == "unknown function 0"
     // ct_derive_outcome routes through ct_derive_vm and rebuilds meta_host_table(m).
-    let got = match ct_derive_outcome(false, w, move s, m, [], blood.eval.meta_hosts_empty(), blood.eval.QuoteHandles { rows: [] }, []) {
-        CtDerive.Gap(blood.eval.Gap { what }) => what,
+    let got = match ct_derive_outcome(false, w, move s, m, [], bloody.eval.meta_hosts_empty(), bloody.eval.QuoteHandles { rows: [] }, []) {
+        CtDerive.Gap(bloody.eval.Gap { what }) => what,
         other => ct_derive_text(other),
     }
     assert got == "meta host def_info: expected 2 args, got 0"
-    let prebuilt = match ct_derive_outcome(false, w, blood.eval.plan_draft_seal(), m, blood.eval.eval_callees(m), blood.eval.meta_host_table(m), blood.eval.QuoteHandles { rows: [] }, []) {
-        CtDerive.Gap(blood.eval.Gap { what }) => what,
+    let prebuilt = match ct_derive_outcome(false, w, bloody.eval.plan_draft_seal(), m, bloody.eval.eval_callees(m), bloody.eval.meta_host_table(m), bloody.eval.QuoteHandles { rows: [] }, []) {
+        CtDerive.Gap(bloody.eval.Gap { what }) => what,
         other => ct_derive_text(other),
     }
     assert got == prebuilt
@@ -1740,12 +1740,12 @@ test "ct_prepare_derive_lib reports the VM Refused gap before entry IO layout" {
     let got = try {
         let _ = ct_prepare_derive_lib(m.clone(), [], tgt, host, Entry.DeriveFn { fn_index: 0u64 }, Option<u32>.None, 3u32, false, false)?
         ""
-    } catch { blood.eval.Gap { what } => what }
+    } catch { bloody.eval.Gap { what } => what }
     assert got == "deriver may only fail with std.meta.Refused"
     let vm = try {
-        let _ = blood.eval.entry_plans_for_module(m.clone(), 0u32)?
+        let _ = bloody.eval.entry_plans_for_module(m.clone(), 0u32)?
         ""
-    } catch { blood.eval.Gap { what } => what }
+    } catch { bloody.eval.Gap { what } => what }
     assert vm == "deriver may only fail with std.meta.Refused"
     let layout = match (try el_entry_io_layout(m, .DeriveFn { fn_index: 0u64 })) {
         .Err(.InvalidSignature(msg)) => msg,
@@ -1982,50 +1982,50 @@ priv fn pt_fallible_derive_exec_module(kind: u8, drift_refused: bool) -> (compil
     (m, [alloc_sym, free_sym])
 }
 
-priv fn pt_emit_result(mut h: blood.eval.Heap) -> blood.eval.Val {
-    let tb = blood.eval.heap_put_move(mut h, blood.eval.Cell.Buf { items: [] })
-    let tv = blood.eval.heap_put_move(mut h, blood.eval.Cell.Record { fields: [tb] })
-    let pb = blood.eval.heap_put_move(mut h, blood.eval.Cell.Buf { items: [] })
-    let pv = blood.eval.heap_put_move(mut h, blood.eval.Cell.Record { fields: [pb] })
-    let eb = blood.eval.heap_put_move(mut h, blood.eval.Cell.Buf { items: [] })
-    let ev = blood.eval.heap_put_move(mut h, blood.eval.Cell.Record { fields: [eb] })
-    let ib = blood.eval.heap_put_move(mut h, blood.eval.Cell.Buf { items: [] })
-    let iv = blood.eval.heap_put_move(mut h, blood.eval.Cell.Record { fields: [ib] })
-    let plan = blood.eval.heap_put_move(mut h, blood.eval.Cell.Enum { variant: 0u32, fields: [tv, pv, ev, iv] })
-    blood.eval.heap_put_move(mut h, blood.eval.Cell.Enum { variant: 0u32, fields: [plan] })
+priv fn pt_emit_result(mut h: bloody.eval.Heap) -> bloody.eval.Val {
+    let tb = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Buf { items: [] })
+    let tv = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Record { fields: [tb] })
+    let pb = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Buf { items: [] })
+    let pv = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Record { fields: [pb] })
+    let eb = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Buf { items: [] })
+    let ev = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Record { fields: [eb] })
+    let ib = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Buf { items: [] })
+    let iv = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Record { fields: [ib] })
+    let plan = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Enum { variant: 0u32, fields: [tv, pv, ev, iv] })
+    bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Enum { variant: 0u32, fields: [plan] })
 }
 
-priv fn pt_refuse_plan_result(mut h: blood.eval.Heap, field: str, reason: str) -> blood.eval.Val {
-    let f = blood.eval.Val.Str { s: field.clone() }
-    let r = blood.eval.Val.Str { s: reason.clone() }
-    let plan = blood.eval.heap_put_move(mut h, blood.eval.Cell.Enum { variant: 1u32, fields: [f, r] })
-    blood.eval.heap_put_move(mut h, blood.eval.Cell.Enum { variant: 0u32, fields: [plan] })
+priv fn pt_refuse_plan_result(mut h: bloody.eval.Heap, field: str, reason: str) -> bloody.eval.Val {
+    let f = bloody.eval.Val.Str { s: field.clone() }
+    let r = bloody.eval.Val.Str { s: reason.clone() }
+    let plan = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Enum { variant: 1u32, fields: [f, r] })
+    bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Enum { variant: 0u32, fields: [plan] })
 }
 
-priv fn pt_refused_result(mut h: blood.eval.Heap, field: str, reason: str, drift_order: bool) -> blood.eval.Val {
-    let f = blood.eval.Val.Str { s: field.clone() }
-    let r = blood.eval.Val.Str { s: reason.clone() }
-    let fields: Vec<blood.eval.Val> = if drift_order { [r, f] } else { [f, r] }
-    let rec = blood.eval.heap_put_move(mut h, blood.eval.Cell.Record { fields })
-    blood.eval.heap_put_move(mut h, blood.eval.Cell.Enum { variant: 1u32, fields: [rec] })
+priv fn pt_refused_result(mut h: bloody.eval.Heap, field: str, reason: str, drift_order: bool) -> bloody.eval.Val {
+    let f = bloody.eval.Val.Str { s: field.clone() }
+    let r = bloody.eval.Val.Str { s: reason.clone() }
+    let fields: Vec<bloody.eval.Val> = if drift_order { [r, f] } else { [f, r] }
+    let rec = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Record { fields })
+    bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Enum { variant: 1u32, fields: [rec] })
 }
 
-priv fn pt_fallible_finish_outcome(w: blood.eval.World, rp: Option<blood.eval.MaPlan>, val: blood.eval.Val, mut h: blood.eval.Heap) -> CtDerive {
+priv fn pt_fallible_finish_outcome(w: bloody.eval.World, rp: Option<bloody.eval.MaPlan>, val: bloody.eval.Val, mut h: bloody.eval.Heap) -> CtDerive {
     try {
-        CtDerive.Ok(ct_derive_finish(w, rp, blood.eval.plan_draft_seal(), val, mut h, [])?)
+        CtDerive.Ok(ct_derive_finish(w, rp, bloody.eval.plan_draft_seal(), val, mut h, [])?)
     } catch {
-        blood.eval.Gap { what } => CtDerive.Gap(blood.eval.Gap { what }),
-        blood.eval.Trap { kind, func, steps, site, detail } => CtDerive.Trap(blood.eval.Trap { kind, func, steps, site, detail }),
-        blood.eval.Refused { field, reason } => CtDerive.Refused(blood.eval.Refused { field, reason }),
+        bloody.eval.Gap { what } => CtDerive.Gap(bloody.eval.Gap { what }),
+        bloody.eval.Trap { kind, func, steps, site, detail } => CtDerive.Trap(bloody.eval.Trap { kind, func, steps, site, detail }),
+        bloody.eval.Refused { field, reason } => CtDerive.Refused(bloody.eval.Refused { field, reason }),
     }
 }
 
 priv fn pt_fallible_wire_finish(
     m: compiler.BirModule,
-    rp: Option<blood.eval.MaPlan>,
-    value: blood.eval.Val,
-    h: blood.eval.Heap,
-    w: blood.eval.World,
+    rp: Option<bloody.eval.MaPlan>,
+    value: bloody.eval.Val,
+    h: bloody.eval.Heap,
+    w: bloody.eval.World,
     out_size: u64,
 ) -> CtDerive fails { WireFault } {
     let (table, root) = build_wire_table(m, 17u32, compiler.PtrWidth.B64)?
@@ -2039,21 +2039,21 @@ priv fn pt_fallible_wire_finish(
     let t_free = table.clone()
     defer wt_free_native(t_free, root, mem)
     let read = read_native_value(table.clone(), root, mem)?
-    let h2 = blood.eval.heap_new()
+    let h2 = bloody.eval.heap_new()
     let back = wire_graph_to_val(table, root, read, mut h2)?
     pt_fallible_finish_outcome(w, rp, back, mut h2)
 }
 
-priv fn pt_check_disallowed_fails(w: blood.eval.World, m: compiler.BirModule) {
+priv fn pt_check_disallowed_fails(w: bloody.eval.World, m: compiler.BirModule) {
     let expected = "deriver may only fail with std.meta.Refused"
-    let vm = ct_derive_outcome(false, w, blood.eval.plan_draft_seal(), m.clone(), blood.eval.eval_callees(m.clone()), blood.eval.meta_host_table(m.clone()), blood.eval.QuoteHandles { rows: [] }, [])
-    let nat = ct_derive_outcome(true, w, blood.eval.plan_draft_seal(), m.clone(), blood.eval.eval_callees(m.clone()), blood.eval.meta_host_table(m.clone()), blood.eval.QuoteHandles { rows: [] }, [])
+    let vm = ct_derive_outcome(false, w, bloody.eval.plan_draft_seal(), m.clone(), bloody.eval.eval_callees(m.clone()), bloody.eval.meta_host_table(m.clone()), bloody.eval.QuoteHandles { rows: [] }, [])
+    let nat = ct_derive_outcome(true, w, bloody.eval.plan_draft_seal(), m.clone(), bloody.eval.eval_callees(m.clone()), bloody.eval.meta_host_table(m.clone()), bloody.eval.QuoteHandles { rows: [] }, [])
     let vm_what = match vm.clone() {
-        CtDerive.Gap(blood.eval.Gap { what }) => what,
+        CtDerive.Gap(bloody.eval.Gap { what }) => what,
         other => ct_derive_text(other),
     }
     let nat_what = match nat.clone() {
-        CtDerive.Gap(blood.eval.Gap { what }) => what,
+        CtDerive.Gap(bloody.eval.Gap { what }) => what,
         other => ct_derive_text(other),
     }
     assert vm_what == expected && nat_what == expected
@@ -2067,24 +2067,24 @@ test "fallible derive entry covers el_emit_wrap_ir, wire round-trip, ct_derive_f
     let memo = compiler.abi_memo_at(m.clone(), compiler.PtrWidth.B64)
     let out: str = ""
     el_emit_wrap_ir(mut out, m.clone(), mut memo, m.functions[0].function.clone(), 0u32, "@fake_fallible", in_size, in_align, out_size, out_align)?
-    assert out.contains("define i64 @blood_comptime_wrap(i64 %in_i, i64 %out_i)")
+    assert out.contains("define i64 @bloody_comptime_wrap(i64 %in_i, i64 %out_i)")
     assert out.contains("%out_null") && out.contains("sret") && out.contains("call fastcc") && out.contains("@fake_fallible") && out.contains("ret i64 0")
 
-    let (sp, rp) = blood.eval.entry_plans_for_module(m.clone(), 0u32)?
+    let (sp, rp) = bloody.eval.entry_plans_for_module(m.clone(), 0u32)?
     assert sp is Option.Some { .. }
     let Option.Some { value: rp_v } = rp else { assert false; return }
-    assert blood.eval.ma_plan_drifted(rp_v)
+    assert bloody.eval.ma_plan_drifted(rp_v)
 
-    let w = blood.eval.empty_world()
-    let hi = blood.eval.heap_new()
+    let w = bloody.eval.empty_world()
+    let hi = bloody.eval.heap_new()
     let vi = pt_emit_result(mut hi)
     let emit_ok = match pt_fallible_wire_finish(m.clone(), Option.Some { value: rp_v.clone() }, vi, hi, w, out_size)? {
-        CtDerive.Ok(b) => b.items.len() == 1u64 && b.items[0].out_kind is blood.OutKind.Impl,
+        CtDerive.Ok(b) => b.items.len() == 1u64 && b.items[0].out_kind is bloody.OutKind.Impl,
         _ => false,
     }
     assert emit_ok
 
-    let hr = blood.eval.heap_new()
+    let hr = bloody.eval.heap_new()
     let vr = pt_refuse_plan_result(mut hr, "a", "ok-refuse")
     let refuse_ok = match pt_fallible_wire_finish(m.clone(), Option.Some { value: rp_v.clone() }, vr, hr, w, out_size)? {
         CtDerive.Refused(r) => r.field == "a" && r.reason == "ok-refuse",
@@ -2092,7 +2092,7 @@ test "fallible derive entry covers el_emit_wrap_ir, wire round-trip, ct_derive_f
     }
     assert refuse_ok
 
-    let he = blood.eval.heap_new()
+    let he = bloody.eval.heap_new()
     let ve = pt_refused_result(mut he, "b", "err-refuse", false)
     let err_ok = match pt_fallible_wire_finish(m.clone(), Option.Some { value: rp_v.clone() }, ve, he, w, out_size)? {
         CtDerive.Refused(r) => r.field == "b" && r.reason == "err-refuse",
@@ -2101,12 +2101,12 @@ test "fallible derive entry covers el_emit_wrap_ir, wire round-trip, ct_derive_f
     assert err_ok
 
     let (drift_mod, _) = pt_fallible_derive_exec_module(2u8, true)
-    let (dsp, drp) = blood.eval.entry_plans_for_module(drift_mod.clone(), 0u32)?
+    let (dsp, drp) = bloody.eval.entry_plans_for_module(drift_mod.clone(), 0u32)?
     assert dsp is Option.Some { .. }
     let Option.Some { value: drp_v } = drp else { assert false; return }
-    assert blood.eval.ma_plan_drifted(drp_v)
+    assert bloody.eval.ma_plan_drifted(drp_v)
     let (_, _, dout_size, _, _) = el_entry_io_layout(drift_mod.clone(), .DeriveFn { fn_index: 0u64 })?
-    let hd = blood.eval.heap_new()
+    let hd = bloody.eval.heap_new()
     let vd = pt_refused_result(mut hd, "where", "why", true)
     let drift_ok = match pt_fallible_wire_finish(drift_mod.clone(), Option.Some { value: drp_v.clone() }, vd, hd, w, dout_size)? {
         CtDerive.Refused(r) => r.field == "where" && r.reason == "why",
@@ -2132,14 +2132,14 @@ test "fallible derive entry covers el_emit_wrap_ir, wire round-trip, ct_derive_f
     let wrong_gap = try {
         let _ = ct_prepare_derive_lib(m_wrong.clone(), wrong_syms, tgt, host, Entry.DeriveFn { fn_index: 0u64 }, Option<u32>.None, 3u32, false, false)?
         ""
-    } catch { blood.eval.Gap { what } => what }
+    } catch { bloody.eval.Gap { what } => what }
     assert wrong_gap == "deriver may only fail with std.meta.Refused"
     pt_check_disallowed_fails(w, m_wrong)
 }
 
 priv fn pt_check_fallible_outcome(o: CtDerive, kind: u8, drift: bool) {
     match o {
-        CtDerive.Ok(b) => assert kind == 0u8 && b.items.len() == 1u64 && b.items[0].out_kind is blood.OutKind.Impl,
+        CtDerive.Ok(b) => assert kind == 0u8 && b.items.len() == 1u64 && b.items[0].out_kind is bloody.OutKind.Impl,
         CtDerive.Refused(r) => {
             if kind == 1u8 {
                 assert r.field == "a" && r.reason == "ok-refuse"
@@ -2159,12 +2159,12 @@ priv fn pt_check_fallible_outcome(o: CtDerive, kind: u8, drift: bool) {
 
 priv fn pt_run_fallible_in_worker(
     sock: str,
-    w: blood.eval.World,
+    w: bloody.eval.World,
     tgt: Target,
     m: compiler.BirModule,
     std_syms: Vec<compiler.SymbolHash>,
     vm: CtDerive,
-) needs { std.os.Libc, std.sys.Fs } fails { blood.eval.Gap, blood.eval.Trap, WireFault, WorkerFault, std.Malformed, bind.TooLarge } {
+) needs { std.os.Libc, std.sys.Fs } fails { bloody.eval.Gap, bloody.eval.Trap, WireFault, WorkerFault, std.Malformed, bind.TooLarge } {
     let prep = comptime_prepare_derive_in(Mode.Diff, m, std_syms, tgt, false, true)
     let (meta, lib, was_cold) = match move prep {
         PreparedDeriveState.Ready(pd) => (pd.meta, pd.lib, false),
@@ -2179,12 +2179,12 @@ priv fn pt_run_fallible_in_worker(
     let evict_stamp: Option<CtLibStamp> = if was_cold { Option.Some(ct_lib_stamp(lib_evict.clone())) } else { Option.None }
     defer { if evict_stamp is Option.Some(_) { let _ = ct_lib_evict(lib_evict, evict_stamp) } }
     if !(worker_call_at(sock, .LoadLib(lib.clone()), 5_000i32)? is .Loaded { hit: false }) { fail WorkerFault.Protocol("expected cold LoadLib reply") }
-    let seal = blood.eval.plan_draft_seal()
+    let seal = bloody.eval.plan_draft_seal()
     let (h, in_graph) = if meta.has_in {
         let (h_in, input_val) = ct_derive_build_heap_with_plan(seal.clone(), meta.mask, meta.schema_plan.clone())?
         let graph: Vec<u8> = encode_wire_graph(val_to_wire_graph(meta.in_table.clone(), meta.in_root, input_val, h_in)?)
         (move h_in, graph)
-    } else { (blood.eval.heap_new(), Vec.new<u8>()) }
+    } else { (bloody.eval.heap_new(), Vec.new<u8>()) }
     let quote_table = ct_quote_table(meta.quotes.clone(), seal.defs.clone())?
     let ans = wt_run_req(sock, WireRunReq {
         key: lib.key,
@@ -2200,16 +2200,16 @@ priv fn pt_run_fallible_in_worker(
     if ct_derive_mismatch(vm, nat) is Option.Some(diff) { fail WorkerFault.Protocol("VM/native derive mismatch: $diff") }
 }
 
-/// CI `BLOOD_COMPTIME_DIFF=1` coverage follows once the non-test `--std-store` build expands a
+/// CI `BDC_COMPTIME_DIFF=1` coverage follows once the non-test `--std-store` build expands a
 /// fallible `std` `@deriver`.
 test "fallible derive entry compiles and executes natively with VM parity" {
     let tgt = Target { target_os: Option.Some(std.os.target_os()), ptr_width: .B64 }
     let cases: Vec<(u8, bool)> = [(0u8, false), (1u8, false), (2u8, false), (2u8, true)]
-    let specs: Vec<(compiler.BirModule, Vec<compiler.SymbolHash>, CtDerive, blood.eval.World)> = []
+    let specs: Vec<(compiler.BirModule, Vec<compiler.SymbolHash>, CtDerive, bloody.eval.World)> = []
     for (kind, drift) in cases {
         let (m, std_syms) = pt_fallible_derive_exec_module(kind, drift)
-        let w = blood.eval.empty_world()
-        let vm = ct_derive_outcome(false, w, blood.eval.plan_draft_seal(), m.clone(), blood.eval.eval_callees(m.clone()), blood.eval.meta_host_table(m.clone()), blood.eval.QuoteHandles { rows: [] }, std_syms.clone())
+        let w = bloody.eval.empty_world()
+        let vm = ct_derive_outcome(false, w, bloody.eval.plan_draft_seal(), m.clone(), bloody.eval.eval_callees(m.clone()), bloody.eval.meta_host_table(m.clone()), bloody.eval.QuoteHandles { rows: [] }, std_syms.clone())
         pt_check_fallible_outcome(vm.clone(), kind, drift)
         if wt_host_llvm() is Option.None {
             let prep = comptime_prepare_derive_in(Mode.Diff, m, std_syms, tgt, false, false)
@@ -2260,22 +2260,22 @@ test "ct_unbake_node memoizes shared DAG aggregates without exponential expansio
         m.types.push(compiler.BirTypeNode.Tuple { items: [i, i] })
         m.baked.push(compiler.BirConstNode.Tuple { items: [i, i] })
     }
-    let h = blood.eval.heap_new()
-    let seen = Map.new<u64, (blood.eval.Val, u64)>()
+    let h = bloody.eval.heap_new()
+    let seen = Map.new<u64, (bloody.eval.Val, u64)>()
     let items: u64 = 0u64
     let Option.Some(cur) = ct_unbake_node(m, 30u32, 30u32, mut h, mut seen, mut items, 0u64) else { assert false; return }
     assert items < 128u64
     // Walk down the left spine to confirm the leaf value survives intact.
     for _ in 0u64..30u64 {
-        cur = blood.eval.heap_record_at(h, cur, 0u64)?
+        cur = bloody.eval.heap_record_at(h, cur, 0u64)?
     }
-    assert cur is blood.eval.Val.Bits { bits } && bits == 42u64
+    assert cur is bloody.eval.Val.Bits { bits } && bits == 42u64
     // A self-referential baked node still returns None at CT_FOLD_MAX_UNBAKE_DEPTH.
     let mc = compiler.empty_module()
     mc.types.push(compiler.BirTypeNode.Tuple { items: [0u32] })
     mc.baked.push(compiler.BirConstNode.Tuple { items: [0u32] })
-    let hc = blood.eval.heap_new()
-    let seenc = Map.new<u64, (blood.eval.Val, u64)>()
+    let hc = bloody.eval.heap_new()
+    let seenc = Map.new<u64, (bloody.eval.Val, u64)>()
     let itemsc: u64 = 0u64
     assert ct_unbake_node(mc, 0u32, 0u32, mut hc, mut seenc, mut itemsc, 0u64) is Option.None
 }
@@ -2315,20 +2315,20 @@ test "ct_unbake_node_in enforces CT_FOLD_MAX_UNBAKE_DEPTH across DAG reuse and L
     m.types.push(compiler.BirTypeNode.Array { elem: b_bad_id, len: 1u32 })
     m.baked.push(compiler.BirConstNode.Array { items: [b_bad_id] })
 
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     // 1. Fresh memo: height-64 succeeds; height-65 forward and reverse reuse both decline.
-    let s_ok = Map.new<u64, (blood.eval.Val, u64)>()
+    let s_ok = Map.new<u64, (bloody.eval.Val, u64)>()
     let i_ok: u64 = 0u64
     assert ct_unbake_node(m, root_ok, root_ok, mut h, mut s_ok, mut i_ok, 0u64) is .Some(_)
-    let s_bad = Map.new<u64, (blood.eval.Val, u64)>()
+    let s_bad = Map.new<u64, (bloody.eval.Val, u64)>()
     let i_bad: u64 = 0u64
     assert ct_unbake_node(m, root_bad, root_bad, mut h, mut s_bad, mut i_bad, 0u64) is .None
-    let s_rev = Map.new<u64, (blood.eval.Val, u64)>()
+    let s_rev = Map.new<u64, (bloody.eval.Val, u64)>()
     let i_rev: u64 = 0u64
     assert ct_unbake_node(m, root_rev, root_rev, mut h, mut s_rev, mut i_rev, 0u64) is .None
 
     // 2. Pre-seeded memo: a_id cached at depth 0, then forward/reverse reuse and arrays.
-    let s_pre = Map.new<u64, (blood.eval.Val, u64)>()
+    let s_pre = Map.new<u64, (bloody.eval.Val, u64)>()
     let i_pre: u64 = 0u64
     assert ct_unbake_node(m, a_id, a_id, mut h, mut s_pre, mut i_pre, 0u64) is .Some(_)
     assert ct_unbake_node(m, b_bad_id, b_bad_id, mut h, mut s_pre, mut i_pre, 0u64) is .Some(_)
@@ -2339,7 +2339,7 @@ test "ct_unbake_node_in enforces CT_FOLD_MAX_UNBAKE_DEPTH across DAG reuse and L
     assert ct_unbake_node(m, arr_bad, arr_bad, mut h, mut s_pre, mut i_pre, 0u64) is .None
 
     // 3. Empty aggregate vs 1-child boundary.
-    let s_b = Map.new<u64, (blood.eval.Val, u64)>()
+    let s_b = Map.new<u64, (bloody.eval.Val, u64)>()
     let i_b: u64 = 0u64
     assert ct_unbake_node(m, empty_tup, empty_tup, mut h, mut s_b, mut i_b, 0u64) is .Some(_)
     assert ct_unbake_node(m, 1u32, 1u32, mut h, mut s_b, mut i_b, 0u64) is .Some(_)
@@ -2385,16 +2385,16 @@ priv extern service CtTestUnsetenv {
 
 priv fn ct_test_unsetenv(name: str) needs { std.os.Libc } {
     if std.os.target_os() == 2u8 {
-        blood.drive_core.host_setenv(name, "")
+        bloody.drive_core.host_setenv(name, "")
     } else if std.os.target_os() < 2u8 {
         provide { CtTestUnsetenv } { let _ = CtTestUnsetenv.unsetenv(name) }
     }
 }
 
-test "el_clang_cmd strips NATIVE_SCRUBBED_ENV via blood.emit.native_cc_env" {
+test "el_clang_cmd strips NATIVE_SCRUBBED_ENV via bloody.emit.native_cc_env" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc } {
-        let dir = std.os.temp_dir("/tmp", "blood-ct-scrub")?
+        let dir = std.os.temp_dir("/tmp", "bdc-ct-scrub")?
         defer { std.os.remove_all(dir) ?? () }
         let probe = "$dir/check_env.sh"
         let body = "#!/bin/sh\nif printenv CCC_OVERRIDE_OPTIONS >/dev/null 2>&1 || printenv CPATH >/dev/null 2>&1; then\n  echo leaked >&2\n  exit 1\nfi\nexit 0\n"
@@ -2405,13 +2405,13 @@ test "el_clang_cmd strips NATIVE_SCRUBBED_ENV via blood.emit.native_cc_env" {
         let prev = provide { std.sys.SystemEnv } { std.sys.Env.var("CCC_OVERRIDE_OPTIONS") }
         defer {
             match prev {
-                Option.Some(v) => blood.drive_core.host_setenv("CCC_OVERRIDE_OPTIONS", v)
+                Option.Some(v) => bloody.drive_core.host_setenv("CCC_OVERRIDE_OPTIONS", v)
                 Option.None => ct_test_unsetenv("CCC_OVERRIDE_OPTIONS")
             }
         }
-        blood.drive_core.host_setenv("CCC_OVERRIDE_OPTIONS", "+-O0")
+        bloody.drive_core.host_setenv("CCC_OVERRIDE_OPTIONS", "+-O0")
         provide { std.sys.SystemProcess } {
-            let cmd = el_clang_cmd(probe, blood.emit.native_cc_env())
+            let cmd = el_clang_cmd(probe, bloody.emit.native_cc_env())
             let out = std.sys.Process.run_status(cmd)?
             assert out.status is std.sys.Exit.Code { code: 0u8 }
         }
@@ -2452,16 +2452,16 @@ fn pipe_add_verified_const(mut m: compiler.BirModule, def: u32, ty: u32, move in
 }
 
 /// Fresh per-fold context for inspecting `cx.miss` and `items` after a declined fold.
-fn pipe_fold_miss(m: compiler.BirModule, f: compiler.BirFunction, mut heap: blood.eval.Heap) -> (Option<blood.eval.Val>, str, u64) {
+fn pipe_fold_miss(m: compiler.BirModule, f: compiler.BirFunction, mut heap: bloody.eval.Heap) -> (Option<bloody.eval.Val>, str, u64) {
     let items: u64 = 0u64
     let steps: u64 = 0u64
     let cx = FoldCx {
-        fib: Option<blood.eval.Fibers>.None, target_os: .Some(2u8), fns: Map.new<u32, u64>(), consts: Map.new<u32, blood.eval.Val>(),
-        baked_consts: Map.new<u32, BakedSlice>(), baked_slices: Map.new<BakedSlice, blood.eval.Val>(),
-        unbakeable_tys: Map.new<u32, i64>(), seen: Map.new<u64, (blood.eval.Val, u64)>(),
+        fib: Option<bloody.eval.Fibers>.None, target_os: .Some(2u8), fns: Map.new<u32, u64>(), consts: Map.new<u32, bloody.eval.Val>(),
+        baked_consts: Map.new<u32, BakedSlice>(), baked_slices: Map.new<BakedSlice, bloody.eval.Val>(),
+        unbakeable_tys: Map.new<u32, i64>(), seen: Map.new<u64, (bloody.eval.Val, u64)>(),
         prof: true, miss: "", at_def: f.def, at_bb: 0u64, at_ii: 0u64,
     }
-    let out: Option<blood.eval.Val> = match ct_fold_fn(m, mut cx, f, [], [], mut heap, mut steps, mut items, 0u64) {
+    let out: Option<bloody.eval.Val> = match ct_fold_fn(m, mut cx, f, [], [], mut heap, mut steps, mut items, 0u64) {
         .Some((FoldVal.Val(v), _)) => .Some(move v),
         .Some((FoldVal.Baked(bs), _)) => ct_materialize_baked(m, mut cx, bs, mut heap, mut items),
         .None => .None,
@@ -2631,7 +2631,7 @@ test "comptime_fold_const lazily indexes huge baked arrays, slices, and nested a
     pipe_add_verified_const(mut m, 20u32, 0u32, move f20)?
     pipe_add_verified_const(mut m, 21u32, 0u32, move f21)?
     pipe_add_verified_const(mut m, 22u32, 0u32, move nested)?
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 10u32, .Some(2u8), mut h) is .Some(.Bits { bits: 777u64 })
     assert comptime_fold_const(m, 11u32, .Some(2u8), mut h) is .Some(.Bits { bits: 10u64 })
     assert comptime_fold_const(m, 12u32, .Some(2u8), mut h) is .Some(.Bits { bits: 300_000u64 })
@@ -2641,7 +2641,7 @@ test "comptime_fold_const lazily indexes huge baked arrays, slices, and nested a
     assert comptime_fold_const(m, 16u32, .Some(2u8), mut h) is .None
     assert comptime_fold_const(m, 17u32, .Some(2u8), mut h) is .Some(.Bits { bits: 119u64 })
     let .Some(sm) = comptime_fold_const(m, 18u32, .Some(2u8), mut h) else { assert false; return }
-    assert blood.eval.heap_record_at(h, sm, 3u64)? is .Bits { bits: 40u64 }
+    assert bloody.eval.heap_record_at(h, sm, 3u64)? is .Bits { bits: 40u64 }
     assert comptime_fold_const(m, 19u32, .Some(2u8), mut h) is .Some(.Bits { bits: 777u64 })
     assert comptime_fold_const(m, 20u32, .Some(2u8), mut h) is .None
     assert comptime_fold_const(m, 21u32, .Some(2u8), mut h) is .None
@@ -2893,7 +2893,7 @@ test "comptime_fold_const borrows baked strings lazily and charges materializati
     pipe_add_verified_const(mut m, 23u32, 1u32, move f23)?
     pipe_add_verified_const(mut m, 24u32, 7u32, move f24)?
     pipe_add_verified_const(mut m, 25u32, 7u32, move f25)?
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 10u32, .Some(2u8), mut h) is .Some(.Bits { bits: 6_500u64 })
     assert comptime_fold_const(m, 11u32, .Some(2u8), mut h) is .None
     assert match comptime_fold_const(m, 12u32, .Some(2u8), mut h) { .Some(.Str { s, .. }) => s == "é", _ => false }
@@ -2965,7 +2965,7 @@ test "comptime_fold_const refuses baked arrays with VM-rejected SIMD elements" {
     pipe_add_const(mut m, 10u32, 0u32, move f_simd)
     pipe_add_const(mut m, 11u32, 0u32, move f_wrap)
     pipe_add_const(mut m, 12u32, 0u32, move f_union)
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 10u32, .Some(2u8), mut h) is .None
     assert comptime_fold_const(m, 11u32, .Some(2u8), mut h) is .None
     assert comptime_fold_const(m, 12u32, .Some(2u8), mut h) is .None
@@ -3063,7 +3063,7 @@ test "comptime_fold_const memoizes materialized StrBytes windows, guards MakeArr
     pipe_add_const(mut m, 11u32, 0u32, move f_off)
     pipe_add_const(mut m, 12u32, 6u32, f_rep.clone())
     pipe_add_const(mut m, 13u32, 8u32, f_nested_miss.clone())
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 10u32, .Some(2u8), mut h) is .Some(.Bits { bits: 50_066u64 })
     assert comptime_fold_const(m, 11u32, .Some(2u8), mut h) is .Some(.Bits { bits: 68u64 })
     let (rep_out, rep_miss, rep_items) = pipe_fold_miss(m, f_rep, mut h)
@@ -3074,9 +3074,9 @@ test "comptime_fold_const memoizes materialized StrBytes windows, guards MakeArr
     assert comptime_fold_const(m, 13u32, .Some(2u8), mut h) is .None
     // Partial slice `[[u8; 300_000]; 2][0..1]` via `ct_materialize_baked` also reports `why=items`.
     let cx = FoldCx {
-        fib: Option<blood.eval.Fibers>.None, target_os: .Some(2u8), fns: Map.new<u32, u64>(), consts: Map.new<u32, blood.eval.Val>(),
-        baked_consts: Map.new<u32, BakedSlice>(), baked_slices: Map.new<BakedSlice, blood.eval.Val>(),
-        unbakeable_tys: Map.new<u32, i64>(), seen: Map.new<u64, (blood.eval.Val, u64)>(),
+        fib: Option<bloody.eval.Fibers>.None, target_os: .Some(2u8), fns: Map.new<u32, u64>(), consts: Map.new<u32, bloody.eval.Val>(),
+        baked_consts: Map.new<u32, BakedSlice>(), baked_slices: Map.new<BakedSlice, bloody.eval.Val>(),
+        unbakeable_tys: Map.new<u32, i64>(), seen: Map.new<u64, (bloody.eval.Val, u64)>(),
         prof: true, miss: "", at_def: 13u32, at_bb: 0u64, at_ii: 0u64,
     }
     let p_items: u64 = 0u64
@@ -3116,13 +3116,13 @@ test "comptime_fold_const guards MakeArrayRepeat nested template cost and allows
     compiler.verify_fn(m, f_zero)?
     pipe_add_const(mut m, 10u32, 3u32, f_rep.clone())
     pipe_add_const(mut m, 11u32, 4u32, move f_zero)
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     let (rep_out, rep_miss, rep_items) = pipe_fold_miss(m, f_rep, mut h)
     assert rep_out is .None
     assert rep_miss == "items" && rep_items <= 200_010u64
     assert comptime_fold_const(m, 10u32, .Some(2u8), mut h) is .None
     let .Some(empty) = comptime_fold_const(m, 11u32, .Some(2u8), mut h) else { assert false; return }
-    assert blood.eval.heap_place_len(h, empty)? == 0u64
+    assert bloody.eval.heap_place_len(h, empty)? == 0u64
 }
 test "comptime_fold_const charges MakeArrayRepeat outer wrapper at budget boundary" {
     // types: 0=u64, 1=str, 2=[str; 0], 3=[u64; 2], 4=[u64; 3], 5=[u64; 262_143]
@@ -3173,15 +3173,15 @@ test "comptime_fold_const charges MakeArrayRepeat outer wrapper at budget bounda
     pipe_add_verified_const(mut m, 12u32, 3u32, f_bnd_ok.clone())?
     pipe_add_verified_const(mut m, 13u32, 4u32, f_bnd_over.clone())?
     pipe_add_verified_const(mut m, 14u32, 5u32, f_scalar_262143.clone())?
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     let (z_full_out, z_full_miss, _) = pipe_fold_miss(m, f_zero_full, mut h)
     assert z_full_out is .None && z_full_miss == "items"
     let (z_one_out, _, z_one_items) = pipe_fold_miss(m, f_zero_one, mut h)
     let .Some(z_one_v) = z_one_out else { assert false; return }
-    assert blood.eval.heap_place_len(h, z_one_v)? == 0u64 && z_one_items == CT_FOLD_MAX_ITEMS
+    assert bloody.eval.heap_place_len(h, z_one_v)? == 0u64 && z_one_items == CT_FOLD_MAX_ITEMS
     let (ok_out, _, ok_items) = pipe_fold_miss(m, f_bnd_ok, mut h)
     let .Some(ok_v) = ok_out else { assert false; return }
-    assert blood.eval.heap_place_len(h, ok_v)? == 2u64 && ok_items == CT_FOLD_MAX_ITEMS
+    assert bloody.eval.heap_place_len(h, ok_v)? == 2u64 && ok_items == CT_FOLD_MAX_ITEMS
     let (over_out, over_miss, _) = pipe_fold_miss(m, f_bnd_over, mut h)
     assert over_out is .None && over_miss == "items"
     let (s_out, s_miss, s_items) = pipe_fold_miss(m, f_scalar_262143, mut h)
@@ -3252,7 +3252,7 @@ test "comptime_fold_const rejects unsupported MakeArrayRepeat templates before c
     pipe_add_verified_const(mut m, 12u32, 9u32, f_enum_250k.clone())?
     pipe_add_verified_const(mut m, 13u32, 10u32, f_enum_zero.clone())?
     pipe_add_verified_const(mut m, 14u32, 11u32, f_d4_ok.clone())?
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     // Depth-5 template: 1 LoadConstDef + 6 unbake = 7 items; declines before cloning (0 clone items billed).
     let (d40_out, d40_miss, d40_items) = pipe_fold_miss(m, f_d5_40k, mut h)
     assert d40_out is .None && d40_miss == "" && d40_items == 7u64
@@ -3263,17 +3263,17 @@ test "comptime_fold_const rejects unsupported MakeArrayRepeat templates before c
     assert e_out is .None && e_miss == "" && e_items == 2u64
     // count == 0 on an enum still folds cleanly to an empty array without cloning.
     let .Some(ez_v) = comptime_fold_const(m, 13u32, .Some(2u8), mut h) else { assert false; return }
-    assert blood.eval.heap_place_len(h, ez_v)? == 0u64
+    assert bloody.eval.heap_place_len(h, ez_v)? == 0u64
     // Depth-4 template (4 array levels + scalar leaf at depth 4) still folds cleanly.
     let .Some(d4_v) = comptime_fold_const(m, 14u32, .Some(2u8), mut h) else { assert false; return }
-    assert blood.eval.heap_place_len(h, d4_v)? == 2u64
+    assert bloody.eval.heap_place_len(h, d4_v)? == 2u64
     // Direct estimator checks: enum, depth-5 string leaf, depth-4 scalar, and u64.MAX overflow.
-    let ev = blood.eval.heap_put_move(mut h, blood.eval.Cell.Enum { variant: 0u32, fields: [] })
+    let ev = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Enum { variant: 0u32, fields: [] })
     assert ct_val_item_cost(h, ev, CT_FOLD_MAX_ITEMS) is CtCost.Unsupported
-    let s_nest = blood.eval.Val.Str { s: "hi" }
-    for _ in 0u64..5u64 { s_nest = blood.eval.heap_put_move(mut h, blood.eval.Cell.Record { fields: [move s_nest] }) }
+    let s_nest = bloody.eval.Val.Str { s: "hi" }
+    for _ in 0u64..5u64 { s_nest = bloody.eval.heap_put_move(mut h, bloody.eval.Cell.Record { fields: [move s_nest] }) }
     assert ct_val_item_cost(h, s_nest, CT_FOLD_MAX_ITEMS) is CtCost.Unsupported
-    let d4_elem = blood.eval.heap_record_at(h, d4_v, 0u64)?
+    let d4_elem = bloody.eval.heap_record_at(h, d4_v, 0u64)?
     assert ct_val_item_cost(h, d4_elem, std.u64.MAX) is CtCost.Ok(5u64)
     assert ct_cost_add(std.u64.MAX, 1u64, std.u64.MAX) is CtCost.OverBudget
 }
@@ -3342,7 +3342,7 @@ test "comptime_fold_const charges eager StrEq against item budget" {
     pipe_add_verified_const(mut m, 14u32, 2u32, move f_fast_once)?
     pipe_add_verified_const(mut m, 15u32, 2u32, f_fast_loop.clone())?
     pipe_add_verified_const(mut m, 16u32, 2u32, move f_fast_len)?
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 10u32, .Some(2u8), mut h) is .Some(.Bool { b: true })
     assert comptime_fold_const(m, 11u32, .Some(2u8), mut h) is .Some(.Bool { b: false })
     let (bl_out, bl_miss, bl_items) = pipe_fold_miss(m, f_baked_loop, mut h)
@@ -3358,9 +3358,9 @@ test "comptime_fold_const charges eager StrEq against item budget" {
 
 priv fn pipe_blank_cx(at_def: u32) -> FoldCx {
     FoldCx {
-        fib: Option<blood.eval.Fibers>.None, target_os: .Some(2u8), fns: Map.new<u32, u64>(), consts: Map.new<u32, blood.eval.Val>(),
-        baked_consts: Map.new<u32, BakedSlice>(), baked_slices: Map.new<BakedSlice, blood.eval.Val>(),
-        unbakeable_tys: Map.new<u32, i64>(), seen: Map.new<u64, (blood.eval.Val, u64)>(),
+        fib: Option<bloody.eval.Fibers>.None, target_os: .Some(2u8), fns: Map.new<u32, u64>(), consts: Map.new<u32, bloody.eval.Val>(),
+        baked_consts: Map.new<u32, BakedSlice>(), baked_slices: Map.new<BakedSlice, bloody.eval.Val>(),
+        unbakeable_tys: Map.new<u32, i64>(), seen: Map.new<u64, (bloody.eval.Val, u64)>(),
         prof: false, miss: "", at_def, at_bb: 0u64, at_ii: 0u64,
     }
 }
@@ -3458,7 +3458,7 @@ test "ct_const_gate returns index and cx.fib initializes lazily on first Call" {
     assert match ct_const_gate(m, 22u32, .Some(2u8)) { .Err(tag) => tag == "slice", _ => false }
     m.functions.push(compiler.BirFunctionEntry { def: 100u32, function: pipe_lit(100u32, 42u64) })
     let cx = pipe_blank_cx(20u32)
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     let steps: u64 = 0u64
     let items: u64 = 0u64
     assert ct_fold_fn(m, mut cx, pipe_lit(20u32, 42u64), [], [], mut h, mut steps, mut items, 0u64) is .Some((FoldVal.Val(.Bits { bits: 42u64 }), _))
@@ -3614,7 +3614,7 @@ test "comptime_fold_const handles dense and sparse slot, block, and register tab
     f_miss_bb.blocks.push(compiler.BirBlock { id: 600u32, label: "other", insts: [], term: .Return { value: 0u32, origin: .None }, loop_origin: .None })
     pipe_add_const(mut m, 16u32, 0u32, move f_miss_bb)
 
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 10u32, .Some(2u8), mut h) is .Some(.Bits { bits: 42u64 })
     assert comptime_fold_const(m, 11u32, .Some(2u8), mut h) is .Some(.Bits { bits: 42u64 })
     assert comptime_fold_const(m, 12u32, .Some(2u8), mut h) is .Some(.Bits { bits: 42u64 })
@@ -3669,7 +3669,7 @@ test "comptime_fold_const enforces aliased vs unaliased LoadPlace and LendPlace 
         pipe_k(6u32, 1u64),
         pt_inst(.LoadPlace { dst: 8u32, place: pipe_ix(600u32, 6u32, 3u32) }),
     ], 3u32, 7u32))
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 10u32, .Some(2u8), mut h) is .Some(.Bits { bits: 7u64 })
     assert comptime_fold_const(m, 11u32, .Some(2u8), mut h) is .None
     assert comptime_fold_const(m, 12u32, .Some(2u8), mut h) is .None
@@ -3780,7 +3780,7 @@ test "comptime_fold_const rejects duplicate inout and read-inout call args while
         pt_inst(.Call { dst: 5u32, callee: 55u32, args: [.ByPlace { place: pipe_ix(0u32, 2u32, 3u32), convention: .Read }, pipe_io(1u32)] }),
         pt_inst(.LoadPlace { dst: 8u32, place: pipe_ix(0u32, 2u32, 3u32) }),
     ], 3u32, 7u32))
-    let h = blood.eval.heap_new()
+    let h = bloody.eval.heap_new()
     assert comptime_fold_const(m, 10u32, .Some(2u8), mut h) is .Some(.Bits { bits: 1122u64 })
     assert comptime_fold_const(m, 11u32, .Some(2u8), mut h) is .Some(.Bits { bits: 1122u64 })
     assert comptime_fold_const(m, 12u32, .Some(2u8), mut h) is .None
@@ -3792,8 +3792,8 @@ test "comptime_fold_const rejects duplicate inout and read-inout call args while
     assert comptime_fold_const(m, 18u32, .Some(2u8), mut h) is .None
 }
 
-priv fn pt_derive_hash(n: u64) -> blood.Hash {
-    blood.Hash { a: n, b: n * 3u64, c: n ^ 0x5au64, d: n + 1u64 }
+priv fn pt_derive_hash(n: u64) -> bloody.Hash {
+    bloody.Hash { a: n, b: n * 3u64, c: n ^ 0x5au64, d: n + 1u64 }
 }
 
 priv fn pt_derive_def(is_owner: bool) -> std.meta.DefInfo {
@@ -3801,7 +3801,7 @@ priv fn pt_derive_def(is_owner: bool) -> std.meta.DefInfo {
     std.meta.DefInfo { name: "d", has_origin: true, shape, path: "", generic_path: "", type_args: [] }
 }
 
-priv fn pt_derive_seal(move schema_defs: Vec<std.meta.DefInfo>, move defs: Vec<blood.Hash>) -> blood.eval.Sealed {
+priv fn pt_derive_seal(move schema_defs: Vec<std.meta.DefInfo>, move defs: Vec<bloody.Hash>) -> bloody.eval.Sealed {
     let schema = std.meta.Schema {
         target: std.meta.Def { id: 1u64 },
         trait_def: std.meta.Def { id: 2u64 },
@@ -3811,7 +3811,7 @@ priv fn pt_derive_seal(move schema_defs: Vec<std.meta.DefInfo>, move defs: Vec<b
         uses: [],
         layouts: [],
     }
-    blood.eval.Sealed {
+    bloody.eval.Sealed {
         schema,
         defs: move defs,
         trait_: pt_derive_hash(2u64),
@@ -3822,16 +3822,16 @@ priv fn pt_derive_seal(move schema_defs: Vec<std.meta.DefInfo>, move defs: Vec<b
     }
 }
 
-priv fn pt_derive_ok(move meta_reads: Vec<blood.Hash>) -> CtDerive {
-    CtDerive.Ok(blood.eval.DerivedBatch { items: [], reached: [], meta_reads: move meta_reads })
+priv fn pt_derive_ok(move meta_reads: Vec<bloody.Hash>) -> CtDerive {
+    CtDerive.Ok(bloody.eval.DerivedBatch { items: [], reached: [], meta_reads: move meta_reads })
 }
 
-priv fn pt_derive_ok_reached(move reached: Vec<blood.Hash>) -> CtDerive {
-    CtDerive.Ok(blood.eval.DerivedBatch { items: [], reached: move reached, meta_reads: [] })
+priv fn pt_derive_ok_reached(move reached: Vec<bloody.Hash>) -> CtDerive {
+    CtDerive.Ok(bloody.eval.DerivedBatch { items: [], reached: move reached, meta_reads: [] })
 }
 
-priv fn pt_derive_expect_miss(res: Option<str>, want_hash: blood.Hash) {
-    let want = "VM metadata read ${blood.Hash.hex(want_hash)} outside native's static mask"
+priv fn pt_derive_expect_miss(res: Option<str>, want_hash: bloody.Hash) {
+    let want = "VM metadata read ${bloody.Hash.hex(want_hash)} outside native's static mask"
     let got = match res {
         Option.Some(s) => s,
         Option.None => "",
@@ -3840,13 +3840,13 @@ priv fn pt_derive_expect_miss(res: Option<str>, want_hash: blood.Hash) {
 }
 
 test "ct_derive_build_heap_with_plan marks observed owners across set threshold" {
-    let param_mask = blood.eval.PresMask { bits: blood.eval.PRES_PARAM_NAMES }
-    let none_mask = blood.eval.PresMask { bits: blood.eval.PRES_NONE }
+    let param_mask = bloody.eval.PresMask { bits: bloody.eval.PRES_PARAM_NAMES }
+    let none_mask = bloody.eval.PresMask { bits: bloody.eval.PRES_NONE }
     for owner_count in [0u64, 1u64, 16u64, 17u64, 80u64] {
         let schema_defs: Vec<std.meta.DefInfo> = []
-        let defs: Vec<blood.Hash> = []
-        let slot_tags: Vec<blood.Hash> = []
-        let want_slots: Vec<blood.Hash> = []
+        let defs: Vec<bloody.Hash> = []
+        let slot_tags: Vec<bloody.Hash> = []
+        let want_slots: Vec<bloody.Hash> = []
         for i in 0u64..owner_count {
             let tag = pt_derive_hash(10_000u64 + slot_tags.len())
             schema_defs.push(pt_derive_def(true))
@@ -3883,26 +3883,26 @@ test "ct_derive_build_heap_with_plan marks observed owners across set threshold"
             slot_tags.push(pt_derive_hash(10_000u64 + slot_tags.len()))
         }
         let seal = pt_derive_seal(move schema_defs, move defs)
-        let (heap, _) = ct_derive_build_heap_with_plan(seal, param_mask, Option<blood.eval.MaPlan>.None)?
-        assert blood.eval.heap_take_meta_owners(heap, slot_tags) == want_slots
-        let (empty_heap, _) = ct_derive_build_heap_with_plan(seal, none_mask, Option<blood.eval.MaPlan>.None)?
-        assert blood.eval.heap_take_meta_owners(empty_heap, slot_tags).len() == 0u64
+        let (heap, _) = ct_derive_build_heap_with_plan(seal, param_mask, Option<bloody.eval.MaPlan>.None)?
+        assert bloody.eval.heap_take_meta_owners(heap, slot_tags) == want_slots
+        let (empty_heap, _) = ct_derive_build_heap_with_plan(seal, none_mask, Option<bloody.eval.MaPlan>.None)?
+        assert bloody.eval.heap_take_meta_owners(empty_heap, slot_tags).len() == 0u64
     }
 
     // Empty s.defs, shorter s.defs, and longer s.defs stay bounded by min(schema.defs.len(), s.defs.len()).
     let many_defs: Vec<std.meta.DefInfo> = [pt_derive_def(true) for _i in 0u64..18u64]
-    let tags18: Vec<blood.Hash> = [pt_derive_hash(20_000u64 + i) for i in 0u64..18u64]
-    let tags17: Vec<blood.Hash> = [pt_derive_hash(20_000u64 + i) for i in 0u64..17u64]
-    let (h_empty, _) = ct_derive_build_heap_with_plan(pt_derive_seal(many_defs.clone(), []), param_mask, Option<blood.eval.MaPlan>.None)?
-    assert blood.eval.heap_take_meta_owners(h_empty, tags18).len() == 0u64
+    let tags18: Vec<bloody.Hash> = [pt_derive_hash(20_000u64 + i) for i in 0u64..18u64]
+    let tags17: Vec<bloody.Hash> = [pt_derive_hash(20_000u64 + i) for i in 0u64..17u64]
+    let (h_empty, _) = ct_derive_build_heap_with_plan(pt_derive_seal(many_defs.clone(), []), param_mask, Option<bloody.eval.MaPlan>.None)?
+    assert bloody.eval.heap_take_meta_owners(h_empty, tags18).len() == 0u64
 
-    let short_hashes: Vec<blood.Hash> = [pt_derive_hash(1u64 + i) for i in 0u64..17u64]
-    let (h_short, _) = ct_derive_build_heap_with_plan(pt_derive_seal(many_defs.clone(), move short_hashes), param_mask, Option<blood.eval.MaPlan>.None)?
-    assert blood.eval.heap_take_meta_owners(h_short, tags18) == tags17
+    let short_hashes: Vec<bloody.Hash> = [pt_derive_hash(1u64 + i) for i in 0u64..17u64]
+    let (h_short, _) = ct_derive_build_heap_with_plan(pt_derive_seal(many_defs.clone(), move short_hashes), param_mask, Option<bloody.eval.MaPlan>.None)?
+    assert bloody.eval.heap_take_meta_owners(h_short, tags18) == tags17
 
-    let long_hashes: Vec<blood.Hash> = [pt_derive_hash(1u64 + i) for i in 0u64..20u64]
-    let (h_long, _) = ct_derive_build_heap_with_plan(pt_derive_seal(move many_defs, move long_hashes), param_mask, Option<blood.eval.MaPlan>.None)?
-    assert blood.eval.heap_take_meta_owners(h_long, tags18) == tags18
+    let long_hashes: Vec<bloody.Hash> = [pt_derive_hash(1u64 + i) for i in 0u64..20u64]
+    let (h_long, _) = ct_derive_build_heap_with_plan(pt_derive_seal(move many_defs, move long_hashes), param_mask, Option<bloody.eval.MaPlan>.None)?
+    assert bloody.eval.heap_take_meta_owners(h_long, tags18) == tags18
 }
 
 priv fn pt_derive_check_mismatch(
@@ -3912,7 +3912,7 @@ priv fn pt_derive_check_mismatch(
     vm_all_ok: CtDerive,
     single_miss: CtDerive,
     vm_two_misses: CtDerive,
-    miss1: blood.Hash,
+    miss1: bloody.Hash,
 ) {
     let empty_ok = ct_derive_mismatch(empty_vm, nat) is Option.None
     assert empty_ok
@@ -3934,7 +3934,7 @@ test "ct_derive_mismatch checks meta_reads subset across set threshold" {
     let miss2 = pt_derive_hash(90_002u64)
     let single_miss = pt_derive_ok([miss1])
     for n in [0u64, 1u64, 16u64, 17u64, 80u64] {
-        let base: Vec<blood.Hash> = [pt_derive_hash(1u64 + i) for i in 0u64..n]
+        let base: Vec<bloody.Hash> = [pt_derive_hash(1u64 + i) for i in 0u64..n]
         let nat_exact = pt_derive_ok(base.clone())
         let nat_dups_vec = base.clone()
         if n > 0u64 {
@@ -3942,7 +3942,7 @@ test "ct_derive_mismatch checks meta_reads subset across set threshold" {
             nat_dups_vec.push(pt_derive_hash(n))
         }
         let nat_dups = pt_derive_ok(move nat_dups_vec)
-        let vm_all: Vec<blood.Hash> = []
+        let vm_all: Vec<bloody.Hash> = []
         let i = n
         while i > 0u64 {
             i = i - 1u64
@@ -3958,7 +3958,7 @@ test "ct_derive_mismatch checks meta_reads subset across set threshold" {
 
     // Repeated single hash past threshold deduplicates without admitting unrelated hashes.
     let only = pt_derive_hash(777u64)
-    let repeated: Vec<blood.Hash> = [only for _i in 0u64..20u64]
+    let repeated: Vec<bloody.Hash> = [only for _i in 0u64..20u64]
     let nat_rep = pt_derive_ok(move repeated)
     let rep_ok = ct_derive_mismatch(pt_derive_ok([only, only]), nat_rep) is Option.None
     assert rep_ok
@@ -3975,8 +3975,8 @@ test "ct_derive_mismatch compares non-empty reached defs" {
 
     let differ = ct_derive_mismatch(pt_derive_ok_reached([h1, h2]), pt_derive_ok_reached([h1, h3]))
     assert differ is Option.Some(s) && s == want
-    let same_prefix_a = blood.Hash { a: 0x1122334455667788u64, b: 1u64, c: 2u64, d: 3u64 }
-    let same_prefix_b = blood.Hash { a: 0x1122334455667788u64, b: 1u64, c: 2u64, d: 4u64 }
+    let same_prefix_a = bloody.Hash { a: 0x1122334455667788u64, b: 1u64, c: 2u64, d: 3u64 }
+    let same_prefix_b = bloody.Hash { a: 0x1122334455667788u64, b: 1u64, c: 2u64, d: 4u64 }
     assert same_prefix_a != same_prefix_b
     let differ_late = ct_derive_mismatch(pt_derive_ok_reached([same_prefix_a]), pt_derive_ok_reached([same_prefix_b]))
     assert differ_late is Option.Some(s) && s == want
@@ -4006,28 +4006,28 @@ priv fn pt_nondet_glue_mod() -> (compiler.BirModule, Vec<compiler.SymbolHash>) {
 priv fn pt_nondet_run_gap(
     mode: Mode,
     build: bool,
-    w: blood.eval.World,
+    w: bloody.eval.World,
     m: compiler.BirModule,
     callees: Vec<Option<u32>>,
-    hosts: blood.eval.MetaHostTable,
+    hosts: bloody.eval.MetaHostTable,
     std_syms: Vec<compiler.SymbolHash>,
     native: PreparedDeriveState,
 ) -> str {
     try {
-        let _ = comptime_derive_prepared_in(mode, build, w, blood.eval.plan_draft_seal(), m, callees, hosts, Option.None, blood.eval.QuoteHandles { rows: [] }, std_syms, native)?
+        let _ = comptime_derive_prepared_in(mode, build, w, bloody.eval.plan_draft_seal(), m, callees, hosts, Option.None, bloody.eval.QuoteHandles { rows: [] }, std_syms, native)?
         "ok"
     } catch {
-        blood.eval.Gap { what } => what,
-        blood.eval.Trap { .. } => "trap",
-        blood.eval.Refused { .. } => "refused",
+        bloody.eval.Gap { what } => what,
+        bloody.eval.Trap { .. } => "trap",
+        bloody.eval.Refused { .. } => "refused",
     }
 }
 
 priv fn pt_assert_derive_nondet_rejected(m: compiler.BirModule, std_syms: Vec<compiler.SymbolHash>, needle: str) {
     let tgt = Target { target_os: Option.Some(std.os.target_os()), ptr_width: .B64 }
-    let w = blood.eval.empty_world()
-    let callees = blood.eval.eval_callees(m)
-    let hosts = blood.eval.meta_host_table(m)
+    let w = bloody.eval.empty_world()
+    let callees = bloody.eval.eval_callees(m)
+    let hosts = bloody.eval.meta_host_table(m)
 
     assert comptime_prepare_derive_in(Mode.Vm, m, std_syms, tgt, false, false) is PreparedDeriveState.Unprepared
     let prep_lazy = comptime_prepare_derive_in(Mode.Native, m, std_syms, tgt, false, false)
@@ -4046,10 +4046,10 @@ priv fn pt_assert_derive_nondet_rejected(m: compiler.BirModule, std_syms: Vec<co
     assert pt_nondet_run_gap(Mode.Diff, true, w, m, callees, hosts, std_syms, prep_diff) == vm_msg
     assert pt_nondet_run_gap(Mode.Diff, true, w, m, callees, hosts, std_syms, PreparedDeriveState.Unprepared) == vm_msg
 
-    let out_vm = ct_derive_outcome(false, w, blood.eval.plan_draft_seal(), m, callees, hosts, blood.eval.QuoteHandles { rows: [] }, std_syms)
-    let out_nat = ct_derive_outcome(true, w, blood.eval.plan_draft_seal(), m, callees, hosts, blood.eval.QuoteHandles { rows: [] }, std_syms)
-    assert out_vm is CtDerive.Gap(blood.eval.Gap { what }) && what == vm_msg
-    assert out_nat is CtDerive.Gap(blood.eval.Gap { what }) && what == vm_msg
+    let out_vm = ct_derive_outcome(false, w, bloody.eval.plan_draft_seal(), m, callees, hosts, bloody.eval.QuoteHandles { rows: [] }, std_syms)
+    let out_nat = ct_derive_outcome(true, w, bloody.eval.plan_draft_seal(), m, callees, hosts, bloody.eval.QuoteHandles { rows: [] }, std_syms)
+    assert out_vm is CtDerive.Gap(bloody.eval.Gap { what }) && what == vm_msg
+    assert out_nat is CtDerive.Gap(bloody.eval.Gap { what }) && what == vm_msg
 }
 
 test "deriver rejects reachable CpuHas and BufPushWithinCap uniformly across all modes" {
@@ -4183,9 +4183,9 @@ test "deriver rejects reachable CpuHas and BufPushWithinCap uniformly across all
 
     let m_stub = pipe_consts([])
     m_stub.types = [compiler.BirTypeNode.Unit]
-    m_stub.functions.push(compiler.BirFunctionEntry { def: 0u32, function: blood.eval.meta_host_stub_function(0u32, [], [], 0u32) })
+    m_stub.functions.push(compiler.BirFunctionEntry { def: 0u32, function: bloody.eval.meta_host_stub_function(0u32, [], [], 0u32) })
     m_stub.names.push(compiler.BirName { def: 0u32, name: "std.meta.builder" })
-    let stub_msg = pt_nondet_run_gap(Mode.Native, false, blood.eval.empty_world(), m_stub, [], blood.eval.meta_hosts_empty(), [], PreparedDeriveState.Failed)
+    let stub_msg = pt_nondet_run_gap(Mode.Native, false, bloody.eval.empty_world(), m_stub, [], bloody.eval.meta_hosts_empty(), [], PreparedDeriveState.Failed)
     assert stub_msg.contains("host stubs")
 
     // 9. Resetting `fn_work` when lazily indexing callees past `DEFAULT_CAP` would drop queued row 1.

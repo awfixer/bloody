@@ -76,7 +76,7 @@ priv fn ub_buf_ctx(elem: BirTypeNode) -> (FnCtx, FnEmitter, EmitMemo, BirModule)
 /// `clang-23` over `ir` for `triple`, then `opt-23`'s verifier when the box has one: an emitted
 /// unit names no target triple of its own, so the judge is told the triple the unit was built for.
 priv fn ub_clang_check(cc: str, what: str, triple: str, ir: str) needs { std.os.Libc } fails { std.os.Errno, std.sys.IoError, std.sys.Nonzero } {
-    let dir = std.os.temp_dir("/tmp", "blood-w0a-$what")?
+    let dir = std.os.temp_dir("/tmp", "bdc-w0a-$what")?
     defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
     shard_test_write("$dir/$what.ll", ir)?
     let cmd = std.sys.command(cc)
@@ -158,13 +158,13 @@ test "a body that can trap on RtSliceFromParts claims neither willreturn nor mem
 test "an over-aligned empty slice and its s[0..0] name one real zero global and clang accepts the module" {
     let w = ub_slice_wire("x86_64-unknown-linux-gnu", BirTypeNode.Struct { def: 1 }, true, 0x9103u64)
     let ir = emit_fn_unit(ir_probe_unit(w, [])?)?
-    assert ir.contains("$$__blood_buf_empty_a128 = comdat any\n")
-    assert ir.contains("@__blood_buf_empty_a128 = linkonce_odr constant [8 x i8] zeroinitializer, comdat, align 128")
-    assert ub_count(ir, "@__blood_buf_empty_a128 = linkonce_odr") == 1
+    assert ir.contains("$$__bloody_buf_empty_a128 = comdat any\n")
+    assert ir.contains("@__bloody_buf_empty_a128 = linkonce_odr constant [8 x i8] zeroinitializer, comdat, align 128")
+    assert ub_count(ir, "@__bloody_buf_empty_a128 = linkonce_odr") == 1
     // The sentinel is a real object, so the sub-slice's `getelementptr inbounds` at offset 0 is
     // never a dangling integer cast: LangRef makes that `poison` even at offset 0.
     assert !ir.contains("inttoptr (i64 128 to ptr)")
-    assert ir.contains("phi ptr [ @__blood_buf_empty_a128, %rsl_empty_0 ]")
+    assert ir.contains("phi ptr [ @__bloody_buf_empty_a128, %rsl_empty_0 ]")
     assert ir.contains("ptr %slsp0_1, i64 0")
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
@@ -174,11 +174,11 @@ test "an over-aligned empty slice and its s[0..0] name one real zero global and 
         ir_judge(cc, "w0a_empty_a128_wasm", emit_fn_unit(ir_probe_unit(w32, [])?)?)?
         let wwin = ub_slice_wire("x86_64-pc-windows-msvc", BirTypeNode.Struct { def: 1 }, true, 0x9109u64)
         let ir_win = emit_fn_unit(ir_probe_unit(wwin, [])?)?
-        assert ir_win.contains("$$__blood_buf_empty_a128 = comdat any\n") && ir_win.contains("@__blood_buf_empty_a128 = linkonce_odr constant [8 x i8] zeroinitializer, comdat, align 128")
+        assert ir_win.contains("$$__bloody_buf_empty_a128 = comdat any\n") && ir_win.contains("@__bloody_buf_empty_a128 = linkonce_odr constant [8 x i8] zeroinitializer, comdat, align 128")
         ir_judge(cc, "w0a_empty_a128_win", ir_win)?
         let wmac = ub_slice_wire("arm64-apple-darwin", BirTypeNode.Struct { def: 1 }, true, 0x910Bu64)
         let ir_mac = emit_fn_unit(ir_probe_unit(wmac, [])?)?
-        assert !ir_mac.contains("comdat") && ir_mac.contains("@__blood_buf_empty_a128 = linkonce_odr constant [8 x i8] zeroinitializer, align 128")
+        assert !ir_mac.contains("comdat") && ir_mac.contains("@__bloody_buf_empty_a128 = linkonce_odr constant [8 x i8] zeroinitializer, align 128")
         ir_judge(cc, "w0a_empty_a128_mac", ir_mac)?
     }
 }
@@ -388,12 +388,12 @@ test "an @inline Vec.filled-shaped byte wrapper folds zero to the zeroing alloca
                 let cc = ir_judge_cc()
                 assert cc != ""
                 ub_clang_check(cc, "filled_wrap_${tag}_${name}", target, ir)?
-                let dir = std.os.temp_dir("/tmp", "blood-filled-wrap")?
+                let dir = std.os.temp_dir("/tmp", "bdc-filled-wrap")?
                 shard_test_write("$dir/u.ll", ir)?
                 let opt = shard_test_command(["-c", "\"$$1\" --target=\"$$2\" -x ir -Wno-override-module -O2 -S -emit-llvm \"$$3/u.ll\" -o -", "sh", cc, target.clone(), dir.clone()])?
                 std.os.remove_all(dir)?
                 // The caller's own optimized body: the wrapper is inlined and its compare folded.
-                // LLVM quotes symbols containing `$` (`@"blood$..."`) when printing IR, so strip `@`.
+                // LLVM quotes symbols containing `$` (`@"bloody$..."`) when printing IR, so strip `@`.
                 let caller_name: str = caller_sym[1..caller_sym.len].clone()
                 let z_name: str = zsym[1..zsym.len].clone()
                 let p_name: str = psym[1..psym.len].clone()
@@ -444,12 +444,12 @@ test "an @inline Vec.filled-shaped float wrapper folds +0.0 to the zeroing alloc
                     let cc = ir_judge_cc()
                     assert cc != ""
                     ub_clang_check(cc, "filled_float_wrap_${tag}_${sname}_${name}", target, ir)?
-                    let dir = std.os.temp_dir("/tmp", "blood-filled-float-wrap")?
+                    let dir = std.os.temp_dir("/tmp", "bdc-filled-float-wrap")?
                     defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
                     shard_test_write("$dir/u.ll", ir)?
                     let opt = shard_test_command(["-c", "\"$$1\" --target=\"$$2\" -x ir -Wno-override-module -O2 -S -emit-llvm \"$$3/u.ll\" -o -", "sh", cc, target.clone(), dir.clone()])?
                     // The caller's own optimized body: the wrapper is inlined and its compare folded.
-                    // LLVM quotes symbols containing `$` (`@"blood$..."`) when printing IR, so strip `@`.
+                    // LLVM quotes symbols containing `$` (`@"bloody$..."`) when printing IR, so strip `@`.
                     let caller_name: str = caller_sym[1..caller_sym.len()].clone()
                     let z_name: str = zsym[1..zsym.len()].clone()
                     let p_name: str = psym[1..psym.len()].clone()

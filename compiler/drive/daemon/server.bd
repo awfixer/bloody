@@ -13,7 +13,7 @@
 /// race with locked spawners; an unlocked fast-path `connect` arriving between `poll` and
 /// `close(listener_fd)` receives EOF before any reply, which the CLI client retries once and then
 /// falls back in-process).
-namespace blood.drive;
+namespace bloody.drive;
 
 // Kept distinct from `PfPosixCwd` (which lives in `*_tests.bd` and is referenced across 6 test
 // files) so production code stays independent of test-only extern declarations.
@@ -29,7 +29,7 @@ priv fn daemon_chdir(dir: str) -> bool {
 /// Mutable server state kept across requests inside one `bdc daemon` process.
 priv struct DaemonServer {
     state: DaemonState
-    identity: blood.emit.BinaryIdentity
+    identity: bloody.emit.BinaryIdentity
     started_ns: u64
     requests: u64 = 0u64
     std_loaded: bool = false
@@ -41,8 +41,8 @@ priv struct DaemonServer {
     pressure_stage: u8 = 0u8
 }
 
-priv fn daemon_server_new(identity: blood.emit.BinaryIdentity, max_rss_bytes: u64) -> DaemonServer {
-    let initial_cap = daemon_initial_cache_cap_bytes(provide { std.sys.Env.Snapshot } { std.sys.Env.var("BLOOD_QUERY_CACHE_MB") } ?? "")
+priv fn daemon_server_new(identity: bloody.emit.BinaryIdentity, max_rss_bytes: u64) -> DaemonServer {
+    let initial_cap = daemon_initial_cache_cap_bytes(provide { std.sys.Env.Snapshot } { std.sys.Env.var("BDC_QUERY_CACHE_MB") } ?? "")
     DaemonServer {
         state: daemon_state_new(),
         identity: identity.clone(),
@@ -139,7 +139,7 @@ priv fn daemon_std_stamp(dir_opt: Option<str>) -> str needs { std.os.Libc } {
     }
 }
 
-priv fn daemon_ensure_std(mut srv: DaemonServer, mut disk: blood.drive_core.Disk, db: str) needs { std.os.Libc } fails { blood.drive_core.IoFailed, blood.drive_core.BackingRefused } {
+priv fn daemon_ensure_std(mut srv: DaemonServer, mut disk: bloody.drive_core.Disk, db: str) needs { std.os.Libc } fails { bloody.drive_core.IoFailed, bloody.drive_core.BackingRefused } {
     let dir_opt = resolve_std_store(mut disk, db)?
     let stamp = daemon_std_stamp(dir_opt)
     if srv.std_loaded && daemon_opt_str_eq(srv.std_dir, dir_opt) && srv.std_stamp == stamp {
@@ -190,7 +190,7 @@ priv fn daemon_run_invocation(
     if !(inv.cmd is .Check { .. } || inv.cmd is .Build { .. }) {
         return .Error { message: "daemon supports only `check` and `build` invocations" }
     }
-    let orig_cwd = blood.drive_core.call_cwd() ?? "/"
+    let orig_cwd = bloody.drive_core.call_cwd() ?? "/"
     if !daemon_chdir(cwd) {
         return .Error { message: "daemon cannot change directory to $cwd" }
     }
@@ -199,9 +199,9 @@ priv fn daemon_run_invocation(
     if inv.db.len() == 0u64 {
         return .Error { message: "daemon run request has empty root or db path" }
     }
-    let disk = blood.drive_core.system_disk()
-    // Run project and symlinked-`.blood/` refusals on raw `inv.db` (after `daemon_chdir(cwd)`)
-    // before resolving, so `.blood/link/../store` or a symlinked `.blood` cannot be masked.
+    let disk = bloody.drive_core.system_disk()
+    // Run project and symlinked-`.bdc/` refusals on raw `inv.db` (after `daemon_chdir(cwd)`)
+    // before resolving, so `.bdc/link/../store` or a symlinked `.bdc` cannot be masked.
     if cli_no_project_refusal(mut disk, inv.db.clone(), inv.argv.clone(), inv.format, false) is .Some(refusal) {
         return .Ran { code: refusal.code, text: refusal.text, warnings: [], to_stdout: inv.format is .Json }
     }
@@ -233,7 +233,7 @@ priv fn daemon_run_invocation(
             }
         }
     }
-    let prof = blood.drive_core.RunProfile.off()
+    let prof = bloody.drive_core.RunProfile.off()
     let warnings: Vec<str> = []
     let rendered = try {
         daemon_ensure_std(mut srv, mut disk, inv.db)?
@@ -247,15 +247,15 @@ priv fn daemon_run_invocation(
             qv2_run_with_warnings(mut slot, inv.clone(), abs_root, mut srv.std_lib, srv.identity, mut prof, Qv2RunOpts { build_resolved, emit_retention }, mut warnings)?
         }
     } catch {
-        blood.drive_core.BackingRefused { dir, fault } => {
+        bloody.drive_core.BackingRefused { dir, fault } => {
             srv.std_loaded = false
             srv.std_dir = .None
             srv.std_stamp = ""
             srv.std_lib = QueryStd {}
-            blood.diag.render_store_error(.StdStoreRefused { refused: blood.drive_core.BackingRefused { dir, fault } }, inv.format)
+            bloody.diag.render_store_error(.StdStoreRefused { refused: bloody.drive_core.BackingRefused { dir, fault } }, inv.format)
         }
-        blood.drive_core.IoFailed { path, code } => {
-            blood.diag.render_store_error(.Io { path, code }, inv.format)
+        bloody.drive_core.IoFailed { path, code } => {
+            bloody.diag.render_store_error(.Io { path, code }, inv.format)
         }
     }
     .Ran {
@@ -311,7 +311,7 @@ priv fn daemon_handle_request(mut srv: DaemonServer, req: DaemonRequest) -> (Dae
 }
 
 priv fn daemon_decode_and_handle(mut srv: DaemonServer, raw: [u8]) -> (DaemonReply, bool) needs { std.os.Libc } {
-    let decoded: DaemonDecoded = try { daemon_decode_request_with(raw, blood.dev.MAX_PACKET_BYTES)? } catch {
+    let decoded: DaemonDecoded = try { daemon_decode_request_with(raw, bloody.dev.MAX_PACKET_BYTES)? } catch {
         std.Malformed { at } => { return (.Error { message: "malformed dev packet at $at" }, false) }
         bind.TooLarge { len, limit } => { return (.Error { message: "dev packet too large ($len > $limit)" }, false) }
     }
@@ -345,9 +345,9 @@ priv fn daemon_retire_socket(mut srv: DaemonServer, endpoint: str, own_ino: u64,
     }
     // Drop `.spawn.lock` right after unlinking and closing `listener_fd` so waiting clients do not
     // block behind `daemon_server_close`; `.alive` remains held until `daemon_server_close` returns.
-    let locked = daemon_lock_exclusive_until(lock.borrow().raw_fd(), blood.dev.deadline_after_ms(DAEMON_RETIRE_LOCK_MS))
+    let locked = daemon_lock_exclusive_until(lock.borrow().raw_fd(), bloody.dev.deadline_after_ms(DAEMON_RETIRE_LOCK_MS))
     if locked {
-        let _ = blood.dev.unlink_if_inode(endpoint, own_ino)
+        let _ = bloody.dev.unlink_if_inode(endpoint, own_ino)
         if listener_fd >= 0i32 { std.sys.close_raw(listener_fd) }
         std.sys.Fs.lock(lock, .Unlock) ?? ()
     }
@@ -374,11 +374,11 @@ priv fn daemon_try_idle_retire(mut srv: DaemonServer, endpoint: str, own_ino: u6
             return true
         }
     }
-    let locked = daemon_lock_exclusive_until(lock.borrow().raw_fd(), blood.dev.deadline_after_ms(DAEMON_RETIRE_LOCK_MS))
+    let locked = daemon_lock_exclusive_until(lock.borrow().raw_fd(), bloody.dev.deadline_after_ms(DAEMON_RETIRE_LOCK_MS))
     let retired = false
     if locked {
         if !daemon_poll_now(listener_fd, std.os.POLLIN) {
-            let _ = blood.dev.unlink_if_inode(endpoint, own_ino)
+            let _ = bloody.dev.unlink_if_inode(endpoint, own_ino)
             if listener_fd >= 0i32 { std.sys.close_raw(listener_fd) }
             retired = true
         }
@@ -400,18 +400,18 @@ priv fn daemon_try_idle_retire(mut srv: DaemonServer, endpoint: str, own_ino: u6
 /// Binds `endpoint` under `.spawn.lock` + `.alive` and serves in the foreground (`bdc daemon serve`).
 priv fn daemon_serve_foreground(
     endpoint: str,
-    identity: blood.emit.BinaryIdentity,
+    identity: bloody.emit.BinaryIdentity,
     idle_ms: i32,
     max_rss_bytes: u64,
 ) -> Result<u8, str> needs { std.os.Libc, std.sys.Fs } {
     if std.os.target_os() > 1u8 { return .Err("bdc daemon requires Linux or macOS") }
-    let lock_dl = blood.dev.deadline_after_ms(DAEMON_READY_TIMEOUT_MS)
+    let lock_dl = bloody.dev.deadline_after_ms(DAEMON_READY_TIMEOUT_MS)
     let lock_fd: i32 = -1i32
     let alive_raw: i32 = -1i32
     let listener_raw: i32 = -1i32
     let bound_ino: Option<u64> = .None
     defer {
-        if bound_ino is .Some(ino) { let _ = blood.dev.unlink_if_inode(endpoint, ino) }
+        if bound_ino is .Some(ino) { let _ = bloody.dev.unlink_if_inode(endpoint, ino) }
         if listener_raw >= 0i32 { std.sys.close_raw(listener_raw) }
         if alive_raw >= 0i32 { std.sys.close_raw(alive_raw) }
         if lock_fd >= 0i32 {
@@ -510,7 +510,7 @@ priv fn daemon_serve_foreground(
 priv fn daemon_serve_stdio(
     in_fd: i32,
     out_fd: i32,
-    identity: blood.emit.BinaryIdentity,
+    identity: bloody.emit.BinaryIdentity,
     idle_ms: i32,
     max_rss_bytes: u64,
 ) -> u8 needs { std.os.Libc } {
@@ -522,13 +522,13 @@ priv fn daemon_serve_stdio(
         match daemon_recv_frame(in_fd, wait_ms, DAEMON_BODY_READ_MS, DAEMON_MAX_FRAME_BYTES) {
             .Data { bytes } => {
                 let (reply, should_exit) = daemon_decode_and_handle(mut srv, bytes.view_of())
-                let dl: Option<u64> = .Some(blood.dev.deadline_after_ms(DAEMON_REPLY_SEND_MS.to_u64()))
+                let dl: Option<u64> = .Some(bloody.dev.deadline_after_ms(DAEMON_REPLY_SEND_MS.to_u64()))
                 if daemon_send_reply_until(out_fd, false, reply, dl).is_err() { return 0u8 }
                 if should_exit || idle_ms == 0i32 { return 0u8 }
             }
             .Eof | .TimedOut => return 0u8
             .Failed { reason } => {
-                let dl: Option<u64> = .Some(blood.dev.deadline_after_ms(DAEMON_REPLY_SEND_MS.to_u64()))
+                let dl: Option<u64> = .Some(bloody.dev.deadline_after_ms(DAEMON_REPLY_SEND_MS.to_u64()))
                 let _ = daemon_send_reply_until(out_fd, false, .Error { message: reason }, dl)
                 return 0u8
             }
@@ -545,7 +545,7 @@ priv fn daemon_serve_socket(
     listener_fd: i32,
     alive_fd: i32,
     ready_fd: i32,
-    identity: blood.emit.BinaryIdentity,
+    identity: bloody.emit.BinaryIdentity,
     idle_ms: i32,
     max_rss_bytes: u64,
 ) -> u8 needs { std.os.Libc, std.sys.Fs } {
@@ -569,7 +569,7 @@ priv fn daemon_serve_socket(
     if rfd >= 0i32 {
         let ready_buf = std.bytes.Bytes.with_capacity(1u64)
         ready_buf.push_byte(DAEMON_READY_BYTE)
-        let _ = daemon_write_bytes_until(rfd, false, ready_buf.view_of(), .Some(blood.dev.deadline_after_ms(1000u64)))
+        let _ = daemon_write_bytes_until(rfd, false, ready_buf.view_of(), .Some(bloody.dev.deadline_after_ms(1000u64)))
         std.sys.close_raw(rfd)
         rfd = -1i32
     }
@@ -588,13 +588,13 @@ priv fn daemon_serve_socket(
         let conn = match (try std.os.unix_accept(listener)) {
             .Ok(c) => { einval_streak = 0u64; c }
             .Err(e) => {
-                if blood.dev.accept_error_is_transient(e.code, mut einval_streak) { continue }
+                if bloody.dev.accept_error_is_transient(e.code, mut einval_streak) { continue }
                 break
             }
         }
         let conn_raw = std.os.into_raw(move conn)
         let should_exit = false
-        let reply_opt: Option<DaemonReply> = if blood.dev.same_uid_peer(conn_raw).is_some() && (try std.os.fcntl_nonblocking(conn_raw, true)).is_ok() {
+        let reply_opt: Option<DaemonReply> = if bloody.dev.same_uid_peer(conn_raw).is_some() && (try std.os.fcntl_nonblocking(conn_raw, true)).is_ok() {
             match daemon_recv_frame(conn_raw, DAEMON_REQ_READ_MS, DAEMON_BODY_READ_MS, DAEMON_MAX_FRAME_BYTES) {
                 .Data { bytes } => {
                     let (reply, exit_now) = daemon_decode_and_handle(mut srv, bytes.view_of())
@@ -612,7 +612,7 @@ priv fn daemon_serve_socket(
             retired = true
         }
         if reply_opt is .Some(reply) {
-            let dl: Option<u64> = .Some(blood.dev.deadline_after_ms(DAEMON_REPLY_SEND_MS.to_u64()))
+            let dl: Option<u64> = .Some(bloody.dev.deadline_after_ms(DAEMON_REPLY_SEND_MS.to_u64()))
             // `EPIPE` / send deadline on reply is ignored; `qv2_run_in_resident` already finished.
             let _ = daemon_send_reply_until(conn_raw, true, reply, dl)
         }
@@ -626,7 +626,7 @@ priv fn daemon_serve_socket(
 /// directory with a strict 32-hex stem and currently resolves to inode `own_ino`.
 priv fn daemon_validate_endpoint_path(endpoint: str, own_ino: u64) -> bool needs { std.os.Libc } {
     if std.os.target_os() > 1u8 || endpoint.len() <= 33u64 || !endpoint.starts_with("/") { return false }
-    let uid = blood.dev.worker_uid()
+    let uid = bloody.dev.worker_uid()
     let split_at = endpoint.len() - 33u64
     if std.bytes.of_str(endpoint)[split_at] != 47u8 { return false } // '/'
     let dir = endpoint[0u64..split_at].clone()
@@ -676,8 +676,8 @@ priv fn daemon_internal_main(args: Vec<str>) -> u8 {
             std.sys.close_raw(DAEMON_ALIVE_FD)
             return 1u8
         }
-        if !blood.dev.single_threaded() { return 1u8 }
-        if !blood.dev.detach_worker_process() { return 1u8 }
+        if !bloody.dev.single_threaded() { return 1u8 }
+        if !bloody.dev.detach_worker_process() { return 1u8 }
         let handed = false
         defer {
             if !handed {
@@ -696,10 +696,10 @@ priv fn daemon_internal_main(args: Vec<str>) -> u8 {
         let _ = daemon_chdir("/")
         let pid_buf = std.bytes.Bytes.with_capacity(4u64)
         pid_buf.push_u32_le(std.os.current_pid())
-        if daemon_write_bytes_until(DAEMON_READY_FD, false, pid_buf.view_of(), .Some(blood.dev.deadline_after_ms(1000u64))).is_err() {
+        if daemon_write_bytes_until(DAEMON_READY_FD, false, pid_buf.view_of(), .Some(bloody.dev.deadline_after_ms(1000u64))).is_err() {
             return 0u8
         }
-        let identity = match (try blood.emit.resolve_image_identity_cached()) {
+        let identity = match (try bloody.emit.resolve_image_identity_cached()) {
             .Ok(id) => id
             .Err(_) => return 2u8
         }

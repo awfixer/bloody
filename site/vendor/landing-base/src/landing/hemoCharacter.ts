@@ -1,4 +1,4 @@
-import { isSfxMuted, playSfx, sfxAudible, sfxContext, subscribeSfx } from "./bloodSfx"
+import { isSfxMuted, playSfx, sfxAudible, sfxContext, subscribeSfx } from "./bloodySfx"
 import {
   HEMO_CMD_ALPHA,
   HEMO_CMD_ARC,
@@ -106,7 +106,7 @@ const LORE: readonly Beat[] = [
   { say: "I wrote the first compiler. then it wrote me." },
   { say: "your save file is a single bit. it used to be zero." },
   { say: "the moon is a breakpoint. don't hit it three times." },
-  { clip: CLIP(7), say: "hehehe~ blood is neat-o!", slip: { tag: "...", mood: "whisper", text: "sorry. old voice." } },
+  { clip: CLIP(7), say: "hehehe~ bloody is neat-o!", slip: { tag: "...", mood: "whisper", text: "sorry. old voice." } },
   { say: "I have five letters. say them with your mouse." },
   { say: "there is no memory leak. I remember on purpose." },
 ]
@@ -2058,7 +2058,7 @@ function speechMeter(slot: HTMLElement, progress: HemoProgress, hooks: HemoHooks
 
 /**
  * Thin Canvas2D command-stream executor: replays the zero-copy `Float32Array` draw buffer emitted
- * by `blood_hemo_rig.wasm` (`site/wasm/hemo_rig.bd`). The rig owns all geometry and poses.
+ * by `bloody_hemo_rig.wasm` (`site/wasm/hemo_rig.bd`). The rig owns all geometry and poses.
  */
 export function replayHemoCommands(c: CanvasRenderingContext2D, cmds: Float32Array, len: number, awakened = false): void {
   let i = 0, previous = -1, eyeDepth = 0

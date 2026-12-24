@@ -1,14 +1,14 @@
 /// Solve the provider with the ordinary conductor. No LLVM names, layouts or
 /// serialized helper declarations are scraped out of a compiler binary.
-namespace blood.emit;
+namespace bloody.emit;
 
-priv fn dev_solve_bridges(prog: blood.query.ClosedBundle, helpers: Map<str, blood.link.UnitId>) -> Vec<blood.dev.HelperBridge> fails { EmitFault } {
+priv fn dev_solve_bridges(prog: bloody.query.ClosedBundle, helpers: Map<str, bloody.link.UnitId>) -> Vec<bloody.dev.HelperBridge> fails { EmitFault } {
     let labels = emit_program_label_map(prog)
-    let const_by_hash = Map.new<blood.Hash, blood.link.UnitId>()
+    let const_by_hash = Map.new<bloody.Hash, bloody.link.UnitId>()
     for c in prog.consts { const_by_hash.insert(c.baked.def, c.id) }
-    let cache = Map.new<blood.link.UnitId, ResolvedCallee>()
-    let out: Vec<blood.dev.HelperBridge> = []
-    for r in blood.link.RT_HELPERS {
+    let cache = Map.new<bloody.link.UnitId, ResolvedCallee>()
+    let out: Vec<bloody.dev.HelperBridge> = []
+    for r in bloody.link.RT_HELPERS {
         let id = helpers.lookup(r.name) ?? continue
         let idx = prog.unit_by_id.lookup(id) ?? fail EmitFault.BodyGap { item: r.name.clone(), reason: "unresolved provider root" }
         let rc = emit_resolve_callee_with(prog, idx, const_by_hash, mut cache)?
@@ -18,25 +18,25 @@ priv fn dev_solve_bridges(prog: blood.query.ClosedBundle, helpers: Map<str, bloo
         let m = entry_shim_module(st)?
         let memo = compiler.abi_memo_at(m, .B64)
         let sym = emit_unit_syms(id, labels)?.fn_sym
-        let bridge = try { blood.dev.solved_helper(m, mut memo, row.function, r.name, sym, rc.abi.caller_site)? }
-            catch { e => fail EmitFault.BodyGap { item: "dev-runtime", reason: blood.dev.fault_text(e) } }
+        let bridge = try { bloody.dev.solved_helper(m, mut memo, row.function, r.name, sym, rc.abi.caller_site)? }
+            catch { e => fail EmitFault.BodyGap { item: "dev-runtime", reason: bloody.dev.fault_text(e) } }
         out.push(bridge)
     }
     out
 }
 
-priv fn dev_provision_root() -> str needs { std.os.Libc } { blood.drive_core.env_text("BLOOD_DEV_PROVISION") }
+priv fn dev_provision_root() -> str needs { std.os.Libc } { bloody.drive_core.env_text("BDC_DEV_PROVISION") }
 
 /// Resolve the verified Linux x64 Layer 1 runtime for a dev build:
 /// 1. Check `std_ref` (bundled `std-store` uses `require_private = false`; private cache refs
 ///    require `access is .ReadWrite` and `require_private = true`), requiring matching `target`.
 /// 2. Otherwise, when `access is .ReadWrite` and verify/cold-oracle knobs are off, probe
 ///    `cache_root` and lazily build via `ensure_dev_layer1_x64` when `std_key` and `lazy_prog` are provided.
-/// 3. Otherwise return `.None` without creating `cache_root` or `BLOOD_DEV_PROVISION`.
+/// 3. Otherwise return `.None` without creating `cache_root` or `BDC_DEV_PROVISION`.
 pub fn dev_resolve_layer1_x64(
-    std_ref: Option<blood.dev.Layer1Ref>,
-    std_key: Option<blood_core.ContentDigest>,
-    move lazy_prog: Option<blood.query.ClosedBundle>,
+    std_ref: Option<bloody.dev.Layer1Ref>,
+    std_key: Option<bloody_core.ContentDigest>,
+    move lazy_prog: Option<bloody.query.ClosedBundle>,
     cache_root: str,
     cc_path: str,
     target: str,
@@ -44,7 +44,7 @@ pub fn dev_resolve_layer1_x64(
     workers: u64,
     access: HostCacheAccess,
 ) -> Option<ResolvedLayer1> needs { std.os.Libc, std.sys.Fs } {
-    if !blood.dev_x64.supported() || !(compiler.target_from_triple(target) is .Some(.X86_64Linux)) {
+    if !bloody.dev_x64.supported() || !(compiler.target_from_triple(target) is .Some(.X86_64Linux)) {
         return .None
     }
     if std_ref is .Some(r) && (r.from_std_store || access is .ReadWrite) {
@@ -53,7 +53,7 @@ pub fn dev_resolve_layer1_x64(
             return .Some(hit)
         }
     }
-    if !(access is .ReadWrite) || verify_knob_on() || blood.drive_core.env_is_one("BLOOD_QUERY_V2_COLD") {
+    if !(access is .ReadWrite) || verify_knob_on() || bloody.drive_core.env_is_one("BDC_QUERY_V2_COLD") {
         return .None
     }
     if cache_root == "" { return .None }
@@ -70,16 +70,16 @@ pub fn dev_resolve_layer1_x64(
 }
 
 /// Resolve the provider cache root for `x64` or `arm64`. Never selects a shared
-/// `BLOOD_DEV_PROVISION` or `host_cache` directory when host-cache access is `ReadOnly`
-/// (such as `--frozen`), `BLOOD_VERIFY` is active, or `BLOOD_QUERY_V2_COLD=1` is set; for `x64`,
+/// `BDC_DEV_PROVISION` or `host_cache` directory when host-cache access is `ReadOnly`
+/// (such as `--frozen`), `BDC_VERIFY` is active, or `BDC_QUERY_V2_COLD=1` is set; for `x64`,
 /// also keeps builds with no `host_cache` (such as `bdc test --frozen`) inside `objs_dir` so
-/// they cannot write into an external `BLOOD_DEV_PROVISION` directory. Otherwise prefers explicit
-/// `BLOOD_DEV_PROVISION`, then a dedicated subdirectory of `host_cache` (`BLOOD_OBJ_CACHE`
-/// or default `~/.cache/blood/objs`), falling back to the build's own `objs_dir`.
+/// they cannot write into an external `BDC_DEV_PROVISION` directory. Otherwise prefers explicit
+/// `BDC_DEV_PROVISION`, then a dedicated subdirectory of `host_cache` (`BDC_OBJ_CACHE`
+/// or default `~/.cache/bloody/objs`), falling back to the build's own `objs_dir`.
 pub fn dev_provider_cache_dir(x64: bool, objs_dir: str, host_cache: Option<str>, access: HostCacheAccess) -> str needs { std.os.Libc } {
     let sub = if x64 { "dev-x64/provider" } else { "dev-provider" }
     let fallback = if objs_dir == "/" { "/$sub" } else { "$objs_dir/$sub" }
-    if access is .ReadOnly || verify_knob_on() || blood.drive_core.env_is_one("BLOOD_QUERY_V2_COLD") { return fallback }
+    if access is .ReadOnly || verify_knob_on() || bloody.drive_core.env_is_one("BDC_QUERY_V2_COLD") { return fallback }
     let base: str = if host_cache is .Some(hc) { hc.trim() } else { "" }
     if x64 && base == "" { return fallback }
     let explicit = dev_provision_root().trim()
@@ -100,7 +100,7 @@ pub fn dev_provider_cc(path: str, target: str) -> CcIdentity needs { std.os.Libc
 }
 
 /// Keep optimized std modules independent of the user companion.
-priv fn dev_provider_buckets(move units: Map<blood.query.CloseNode, DirectFnUnit>, optimized: Set<blood.link.UnitId>, move sources: Map<blood.link.UnitId, compiler.UnitSource>) -> Map<u8, DirectBucketJob> {
+priv fn dev_provider_buckets(move units: Map<bloody.query.CloseNode, DirectFnUnit>, optimized: Set<bloody.link.UnitId>, move sources: Map<bloody.link.UnitId, compiler.UnitSource>) -> Map<u8, DirectBucketJob> {
     let std_count: u64 = 0u64
     for u in units.values_view() {
         if optimized.contains(u.id) { std_count += 1u64 }
@@ -115,7 +115,7 @@ priv fn dev_provider_buckets(move units: Map<blood.query.CloseNode, DirectFnUnit
         u.source = sources.remove(u.id)
         let bucket = if optimized.contains(u.id) { compiler.shard_index(u.fname, std_width).to_u8() }
             else { (128 + compiler.shard_index(u.fname, user_width)).to_u8() }
-        let job = jobs.remove(bucket) ?? DirectBucketJob { bucket: ShardBucket.body(bucket), spec_digest: blood.zero_hash(), units: [] }
+        let job = jobs.remove(bucket) ?? DirectBucketJob { bucket: ShardBucket.body(bucket), spec_digest: bloody.zero_hash(), units: [] }
         job.units.push(u)
         jobs.insert(bucket, job)
     }
@@ -132,7 +132,7 @@ priv fn emit_direct_worker_ctx_take(mut table: EmitFrozenTable) -> DirectWorkerC
 
 /// Reuse the direct writer's proof verification, function glue extraction,
 /// constants and metadata. Only provisioning ever gives these bytes to clang.
-priv fn dev_provider_request(ctx: DirectWorkerCtx, move inp: DirectEmitInput, optimized: Set<blood.link.UnitId>, move sources: Map<blood.link.UnitId, compiler.UnitSource>, move bridges: Vec<blood.dev.HelperBridge>, root: str, move pool: GluePool) -> (DevCold, Vec<ParGlueRef>) fails { EmitFault } {
+priv fn dev_provider_request(ctx: DirectWorkerCtx, move inp: DirectEmitInput, optimized: Set<bloody.link.UnitId>, move sources: Map<bloody.link.UnitId, compiler.UnitSource>, move bridges: Vec<bloody.dev.HelperBridge>, root: str, move pool: GluePool) -> (DevCold, Vec<ParGlueRef>) fails { EmitFault } {
     let pending = inp.pending ?? fail EmitFault.BodyGap { item: "rt", reason: "missing runtime input" }
     let modules: Vec<str> = [inp.entry_unit.ir]
     let glue = dev_render_provider_modules(
@@ -140,8 +140,8 @@ priv fn dev_provider_request(ctx: DirectWorkerCtx, move inp: DirectEmitInput, op
         DevProviderRenderCtx { consts: pending.consts, optimized, workers: inp.workers, label: "rt", missing_msg: "missing provider module" },
         move inp.fn_units, move sources, move pool, mut modules,
     )?
-    let source = blood.dev.RuntimeSource {
-        rt: pending.rt, helpers: modules, dependencies: blood.codec.pack(ctx.emitter), bridges
+    let source = bloody.dev.RuntimeSource {
+        rt: pending.rt, helpers: modules, dependencies: bloody.codec.pack(ctx.emitter), bridges
     }
     let cache = if root == "" { "${inp.objs_dir}/dev-provider" } else { root.clone() }
     (DevCold { source, emitter: ctx.emitter.clone(), cache, clang: inp.cc_path, toolchain: inp.cc.version, workers: inp.workers }, glue)
@@ -150,7 +150,7 @@ priv fn dev_provider_request(ctx: DirectWorkerCtx, move inp: DirectEmitInput, op
 /// Shard inputs, worker cap, and fault labels for `dev_render_provider_modules`.
 priv struct DevProviderRenderCtx {
     priv consts: view Map<u8, Vec<ConstShardRow>>
-    priv optimized: view Set<blood.link.UnitId>
+    priv optimized: view Set<bloody.link.UnitId>
     priv workers: u64
     priv label: str
     priv missing_msg: str
@@ -161,8 +161,8 @@ priv struct DevProviderRenderCtx {
 priv fn dev_render_provider_modules(
     ctx: DirectWorkerCtx,
     render: DevProviderRenderCtx,
-    move fn_units: Map<blood.query.CloseNode, DirectFnUnit>,
-    move sources: Map<blood.link.UnitId, compiler.UnitSource>,
+    move fn_units: Map<bloody.query.CloseNode, DirectFnUnit>,
+    move sources: Map<bloody.link.UnitId, compiler.UnitSource>,
     move pool: GluePool,
     mut modules: Vec<str>,
 ) -> Vec<ParGlueRef> fails { EmitFault } {

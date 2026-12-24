@@ -1,5 +1,5 @@
 /**
- * Single source of truth for publicly shipped Blood CLI tools shown in the top-right header
+ * Single source of truth for publicly shipped Bloody CLI tools shown in the top-right header
  * switcher (`SheetCorner`) and the closing family index (`ToolCta`).
  *
  * Strictly contains ONLY shipped live tools (enforced by the Zero-Leak Gate in

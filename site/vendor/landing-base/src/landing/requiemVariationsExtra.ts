@@ -48,7 +48,7 @@
  *
  * Dev-only (:5295 `/requiem-lab`): excluded from `scripts/build-public-bgrep.ts`.
  */
-import { sfxContext } from "./bloodSfx"
+import { sfxContext } from "./bloodySfx"
 import { buildStudioDrumBank, type DrumVoiceId, layerFor, type StudioDrumBank, type StudioDrumConfig } from "./requiemDsp"
 import { stopAllVariations } from "./requiemVariations"
 import type {
@@ -60,7 +60,7 @@ import type {
   VariationMeta,
 } from "./requiemLabTypes"
 
-export type ExtraVariationId = "acid-monastery" | "phantom-synth" | "sub-ritual" | "infinite-blood"
+export type ExtraVariationId = "acid-monastery" | "phantom-synth" | "sub-ritual" | "infinite-bloody"
 
 export interface ExtraVariationMeta extends Omit<VariationMeta, "id"> {
   id: ExtraVariationId
@@ -366,7 +366,7 @@ function arp16(tones: readonly number[]): number[] {
 /* ------------------------------------------------------------------ the choir score */
 
 /** `sa` and `so` are the soprano's open /a/ and luminous /o/. */
-type Vowel = "u" | "o" | "a" | "m" | "blood" | "sa" | "so"
+type Vowel = "u" | "o" | "a" | "m" | "bloody" | "sa" | "so"
 /** [beat offset inside the phrase, midi of the melody]. */
 type Note = readonly [number, number]
 interface Phrase {
@@ -439,13 +439,13 @@ const ACID_CHOIR: readonly Line[] = [
       { off: 7, voices: 9, level: 0.72, stem: 1, width: 0.75 },
     ],
     phrases: [
-      ph(0, 7.6, "blood", [[0, 42], [4, 43], [6, 42]]),
+      ph(0, 7.6, "bloody", [[0, 42], [4, 43], [6, 42]]),
       ph(8, 7.6, "u", [[0, 42], [2, 43], [3, 42], [4, 40], [5.5, 42]]),
       ph(16, 3.8, "a", [[0, 42], [1, 43], [2, 45], [3, 43]], { amp: 1.1 }),
-      ph(20, 3.8, "blood", [[0, 42], [2, 40]], { amp: 1.15 }),
+      ph(20, 3.8, "bloody", [[0, 42], [2, 40]], { amp: 1.15 }),
       ph(24, 7.6, "a", [[0, 45], [2, 43], [3, 45], [4, 47], [6, 45]], { amp: 1.2 }),
-      ph(32, 3.6, "blood", [[0, 47], [2, 45]], { amp: 1.25 }),
-      ph(36, 4, "blood", [[0, 42]], { amp: 1.3, cut: true }),
+      ph(32, 3.6, "bloody", [[0, 47], [2, 45]], { amp: 1.25 }),
+      ph(36, 4, "bloody", [[0, 42]], { amp: 1.3, cut: true }),
       ph(44, 4, "u", [[0, 37], [2, 40], [3, 42]], { amp: 1.1, swell: true }),
     ],
   },
@@ -453,7 +453,7 @@ const ACID_CHOIR: readonly Line[] = [
   cantors(43, [
     ph(24, 7.6, "a", [[0, 66], [2, 67], [3, 69], [5, 67], [6, 66]], { amp: 0.9 }),
     ph(32, 3.8, "a", [[0, 66], [1, 67], [2, 69], [3, 71]], { amp: 1.05 }),
-    ph(36, 4, "blood", [[0, 73]], { amp: 1.2, cut: true }),
+    ph(36, 4, "bloody", [[0, 73]], { amp: 1.2, cut: true }),
   ]),
   {
     // F# major at the verdict: the A# Picardy third over the octaves.
@@ -466,7 +466,7 @@ const ACID_CHOIR: readonly Line[] = [
       { off: 4, voices: 7, level: 0.62, stem: 1, width: 0.85 },
       { off: 12, voices: 5, level: 0.42, stem: 1, width: 0.95 },
     ],
-    phrases: [ph(48, 4, "blood", [[0, 54]], { amp: 1.3 }), ph(52, 8, "o", [[0, 54]], { amp: 1.15 })],
+    phrases: [ph(48, 4, "bloody", [[0, 54]], { amp: 1.3 }), ph(52, 8, "o", [[0, 54]], { amp: 1.15 })],
   },
 ]
 
@@ -481,12 +481,12 @@ const PHANTOM_CHOIR: readonly Line[] = [
     phrases: [
       ph(0, 7.6, "u", [[0, 45], [1.5, 48], [3, 47], [4, 45], [5, 43], [6, 45]]),
       ph(8, 3.8, "o", [[0, 48], [1, 50], [2, 48], [3, 47]]),
-      ph(12, 3.8, "blood", [[0, 45]], { amp: 1.05 }),
+      ph(12, 3.8, "bloody", [[0, 45]], { amp: 1.05 }),
       ph(16, 7.8, "a", [[0, 45], [1, 48], [2, 52], [3, 50], [4, 48], [5, 47], [6, 45]], { amp: 1.1 }),
       ph(24, 5.8, "a", [[0, 52], [1, 53], [2, 52], [3, 50], [4, 48], [5, 47]], { amp: 1.15 }),
-      ph(30, 1.9, "blood", [[0, 45]], { amp: 1.2 }),
-      ph(32, 3.8, "blood", [[0, 48], [2, 47]], { amp: 1.25 }),
-      ph(36, 4, "blood", [[0, 45]], { amp: 1.3, cut: true }),
+      ph(30, 1.9, "bloody", [[0, 45]], { amp: 1.2 }),
+      ph(32, 3.8, "bloody", [[0, 48], [2, 47]], { amp: 1.25 }),
+      ph(36, 4, "bloody", [[0, 45]], { amp: 1.3, cut: true }),
       ph(44, 4, "a", [[0, 40], [2, 45]], { swell: true }),
     ],
   },
@@ -500,21 +500,21 @@ const PHANTOM_CHOIR: readonly Line[] = [
     phrases: [
       ph(4, 3.8, "u", [[0, 52], [1, 53], [2, 52], [3, 50]]),
       ph(8, 3.8, "a", [[0, 57], [1, 55], [2, 53], [3, 52]]),
-      ph(12, 3.8, "blood", [[0, 52]]),
+      ph(12, 3.8, "bloody", [[0, 52]]),
       ph(16, 7.8, "o", [[0, 52], [1, 55], [2, 57], [3, 55], [4, 53], [5, 52], [6, 52]], { amp: 1.05 }),
       ph(24, 5.8, "a", [[0, 57], [1, 59], [2, 60], [3, 59], [4, 57], [5, 56]], { amp: 1.1 }),
-      ph(30, 1.9, "blood", [[0, 57]], { amp: 1.15 }),
-      ph(32, 3.8, "blood", [[0, 60], [2, 59]], { amp: 1.2 }),
-      ph(36, 4, "blood", [[0, 57]], { amp: 1.25, cut: true }),
+      ph(30, 1.9, "bloody", [[0, 57]], { amp: 1.15 }),
+      ph(32, 3.8, "bloody", [[0, 60], [2, 59]], { amp: 1.2 }),
+      ph(36, 4, "bloody", [[0, 57]], { amp: 1.25, cut: true }),
       ph(44, 4, "u", [[0, 52], [2, 57]], { swell: true }),
     ],
   },
   // The cathedral's tenors: A4 up the scale to an E5 shout at the peak.
   cantors(53, [
     ph(24, 5.8, "a", [[0, 69], [1, 71], [2, 72], [3, 71], [4, 69], [5, 68]], { amp: 0.9 }),
-    ph(30, 1.9, "blood", [[0, 69]]),
+    ph(30, 1.9, "bloody", [[0, 69]]),
     ph(32, 3.8, "a", [[0, 72], [1, 74], [2, 72], [3, 74]], { amp: 1.05 }),
-    ph(36, 4, "blood", [[0, 76]], { amp: 1.15, cut: true }),
+    ph(36, 4, "bloody", [[0, 76]], { amp: 1.15, cut: true }),
   ]),
   {
     // A major at the verdict.
@@ -528,7 +528,7 @@ const PHANTOM_CHOIR: readonly Line[] = [
       { off: 7, voices: 4, level: 0.62, stem: 1, width: 0.85 },
       { off: 12, voices: 4, level: 0.4, stem: 1, width: 0.95 },
     ],
-    phrases: [ph(48, 4, "blood", [[0, 57]], { amp: 1.3 }), ph(52, 8, "o", [[0, 57]], { amp: 1.15 })],
+    phrases: [ph(48, 4, "bloody", [[0, 57]], { amp: 1.3 }), ph(52, 8, "o", [[0, 57]], { amp: 1.15 })],
   },
 ]
 
@@ -577,11 +577,11 @@ const RITUAL_CHOIR: readonly Line[] = [
       { off: -12, voices: 7, level: 0.6, stem: 0, width: 0.45 },
     ],
     phrases: [
-      ph(12, 3.9, "blood", [[0, 52]]),
-      ph(24, 5.8, "blood", [[0, 52], [3, 53], [4, 52]], { amp: 1.15 }),
-      ph(30, 1.9, "blood", [[0, 50]], { amp: 1.1 }),
-      ph(32, 3.8, "blood", [[0, 53], [2, 52]], { amp: 1.2 }),
-      ph(36, 4, "blood", [[0, 52]], { amp: 1.3, cut: true }),
+      ph(12, 3.9, "bloody", [[0, 52]]),
+      ph(24, 5.8, "bloody", [[0, 52], [3, 53], [4, 52]], { amp: 1.15 }),
+      ph(30, 1.9, "bloody", [[0, 50]], { amp: 1.1 }),
+      ph(32, 3.8, "bloody", [[0, 53], [2, 52]], { amp: 1.2 }),
+      ph(36, 4, "bloody", [[0, 52]], { amp: 1.3, cut: true }),
     ],
   },
   {
@@ -596,7 +596,7 @@ const RITUAL_CHOIR: readonly Line[] = [
       { off: 7, voices: 4, level: 0.6, stem: 1, width: 0.85 },
       { off: 12, voices: 4, level: 0.4, stem: 1, width: 0.95 },
     ],
-    phrases: [ph(48, 4, "blood", [[0, 52]], { amp: 1.3 }), ph(52, 8, "o", [[0, 52]], { amp: 1.15 })],
+    phrases: [ph(48, 4, "bloody", [[0, 52]], { amp: 1.3 }), ph(52, 8, "o", [[0, 52]], { amp: 1.15 })],
   },
 ]
 
@@ -652,11 +652,11 @@ const INFINITE_CHOIR: readonly Line[] = [
       { off: 7, voices: 6, level: 0.45, stem: 1, width: 0.85 },
     ],
     phrases: [
-      ph(12, 3.9, "blood", [[0, 47]]),
-      ph(24, 5.8, "blood", [[0, 47], [3, 48], [4, 47]], { amp: 1.15 }),
-      ph(30, 1.9, "blood", [[0, 45]], { amp: 1.1 }),
-      ph(32, 3.8, "blood", [[0, 48], [2, 47]], { amp: 1.2 }),
-      ph(36, 4, "blood", [[0, 47]], { amp: 1.3, cut: true }),
+      ph(12, 3.9, "bloody", [[0, 47]]),
+      ph(24, 5.8, "bloody", [[0, 47], [3, 48], [4, 47]], { amp: 1.15 }),
+      ph(30, 1.9, "bloody", [[0, 45]], { amp: 1.1 }),
+      ph(32, 3.8, "bloody", [[0, 48], [2, 47]], { amp: 1.2 }),
+      ph(36, 4, "bloody", [[0, 47]], { amp: 1.3, cut: true }),
     ],
   },
   {
@@ -672,7 +672,7 @@ const INFINITE_CHOIR: readonly Line[] = [
       { off: 12, voices: 4, level: 0.4, stem: 1, width: 0.95 },
       { off: 19, voices: 3, level: 0.26, stem: 1, width: 0.9 },
     ],
-    phrases: [ph(48, 4, "blood", [[0, 59]], { amp: 1.3 }), ph(52, 8, "o", [[0, 59]], { amp: 1.15 })],
+    phrases: [ph(48, 4, "bloody", [[0, 59]], { amp: 1.3 }), ph(52, 8, "o", [[0, 59]], { amp: 1.15 })],
   },
 ]
 
@@ -1100,7 +1100,7 @@ const IB_LEAD_ANSWER: readonly HookStep[] = [[12, 74, 0.45, 2, 75], [14, 71, 0.4
 
 const INFINITE_BLOOD: Song = {
   meta: {
-    id: "infinite-blood",
+    id: "infinite-bloody",
     fxStyle: "dies-irae",
     name: "INFINITE BLOOD",
     bpm: 104,
@@ -1248,7 +1248,7 @@ const SONGS: Record<ExtraVariationId, Song> = {
   "acid-monastery": ACID_MONASTERY,
   "phantom-synth": PHANTOM_SYNTH,
   "sub-ritual": SUB_RITUAL,
-  "infinite-blood": INFINITE_BLOOD,
+  "infinite-bloody": INFINITE_BLOOD,
 }
 
 export const EXTRA_VARIATIONS: readonly ExtraVariationMeta[] = [ACID_MONASTERY.meta, PHANTOM_SYNTH.meta, SUB_RITUAL.meta, INFINITE_BLOOD.meta]
@@ -1385,12 +1385,12 @@ function shapeAt(b: Bank, t: number, v: VowelShape, tau: number): void {
 }
 
 function vowelOf(v: Vowel): VowelShape {
-  return v === "blood" ? VOWELS.aw : VOWELS[v]
+  return v === "bloody" ? VOWELS.aw : VOWELS[v]
 }
 
 function envelope(p: AudioParam, ph: Phrase, on: number, len: number, level: number, cutAt: number, r: () => number): void {
   const A = level * (ph.amp ?? 1)
-  if (ph.v === "blood") {
+  if (ph.v === "bloody") {
     // /b/ murmur, the dark /l/ opening it, then a slow bloom to full voice on the /ɔː/ -> /ɑː/.
     p.setTargetAtTime(A * 0.34, on + 0.012, 0.022)
     p.setTargetAtTime(A * 0.86, on + 0.15, 0.1)
@@ -1523,7 +1523,7 @@ function renderLine(oc: BaseAudioContext, line: Line, beat: number, stems: reado
     for (const p of phrases) {
       const t = p.at * beat + 0.02
       const len = p.len * beat
-      if (p.v === "blood") {
+      if (p.v === "bloody") {
         // BLOO-OOD: lips, a dark /l/, a long cavernous /ɔː/ opening into /ɑː/ at the peak, /d/.
         const long = len > 1.1
         shapeAt(b, t - 0.03, VOWELS.b, 0.012)
@@ -1568,7 +1568,7 @@ function renderLine(oc: BaseAudioContext, line: Line, beat: number, stems: reado
     for (const p of phrases) {
       const t = p.at * beat
       const len = p.len * beat
-      if (p.v === "blood") {
+      if (p.v === "bloody") {
         bp.frequency.setValueAtTime(420, Math.max(0, t - 0.035))
         bg.gain.setTargetAtTime(B * 0.9, Math.max(0, t - 0.025), 0.006)
         bg.gain.setTargetAtTime(0, t + 0.01, 0.015)

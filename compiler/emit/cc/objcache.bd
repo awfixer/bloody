@@ -1,6 +1,6 @@
 /// Object keying, host object-cache directory resolution, atomic publish and write
 /// fan-out, and small filesystem helpers for `cc.bd`.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// Content-addressed object key folding the compiler identity and emitted unit bytes.
 /// On `-Os`/`-Oz` builds (both Clang and libLLVM), folds [[EMIT_SIZE_RECIPE]] into the key so
@@ -9,47 +9,47 @@ namespace blood.emit;
 priv fn emit_obj_key(cc: CcIdentity, bytes_hex: str) -> compiler.DefHash {
     if libllvm_level_is_size(emit_flags_opt_level(cc.flags.view_of())) {
         let tagged = CcIdentity { version: "${cc.version} $EMIT_SIZE_RECIPE", ..cc.clone() }
-        compiler.derive_key("blood.unit.obj.v4", tagged, bytes_hex)
+        compiler.derive_key("bloody.unit.obj.v4", tagged, bytes_hex)
     } else {
-        compiler.derive_key("blood.unit.obj.v4", cc, bytes_hex)
+        compiler.derive_key("bloody.unit.obj.v4", cc, bytes_hex)
     }
 }
 
 /// Path for one object file in `objs_dir` (`blob_path`'s `o<hex>.o`).
 priv fn emit_obj_path(objs_dir: str, cc: CcIdentity, bytes_hex: str) -> str {
-    blob_path(objs_dir, BlobKind.Obj, blood.Hash.of_def(emit_obj_key(cc, bytes_hex)))
+    blob_path(objs_dir, BlobKind.Obj, bloody.Hash.of_def(emit_obj_key(cc, bytes_hex)))
 }
 
 priv fn emit_trim_slash(p: str) -> str {
     std.path.trim_dir_in(std.path.host_flavor(), p)
 }
 
-priv fn emit_path_flavor(style: blood.drive_core.PathStyle) -> std.path.PathFlavor {
-    if style is blood.drive_core.PathStyle.Windows { std.path.PathFlavor.Windows } else { std.path.PathFlavor.Posix }
+priv fn emit_path_flavor(style: bloody.drive_core.PathStyle) -> std.path.PathFlavor {
+    if style is bloody.drive_core.PathStyle.Windows { std.path.PathFlavor.Windows } else { std.path.PathFlavor.Posix }
 }
 
 priv fn emit_host_cache_home_base_in(home_raw: str, flavor: std.path.PathFlavor) -> Option<str> {
     let home = std.text.trim(home_raw)
     if home == "" { return Option<str>.None }
     let base = std.path.trim_dir_in(flavor, home)
-    if base == "/" { return Option<str>.Some { value: "/.cache/blood" } }
-    Option<str>.Some { value: blood.drive_core.path_join_sep(blood.drive_core.path_join_sep(base, ".cache"), "blood") }
+    if base == "/" { return Option<str>.Some { value: "/.cache/bloody" } }
+    Option<str>.Some { value: bloody.drive_core.path_join_sep(bloody.drive_core.path_join_sep(base, ".cache"), "bloody") }
 }
 
 priv fn emit_host_cache_home_base(home_raw: str) -> Option<str> {
     emit_host_cache_home_base_in(home_raw, std.path.host_flavor())
 }
 
-/// Per-user cache root directory ignoring `BLOOD_OBJ_CACHE`: on Windows `LOCALAPPDATA\blood\cache`,
-/// then `USERPROFILE\.cache\blood`, then `HOME\.cache\blood`; on POSIX `HOME/.cache/blood`.
+/// Per-user cache root directory ignoring `BDC_OBJ_CACHE`: on Windows `LOCALAPPDATA\bloody\cache`,
+/// then `USERPROFILE\.cache\bloody`, then `HOME\.cache\bloody`; on POSIX `HOME/.cache/bloody`.
 /// Never falls back to `"."`.
-priv fn emit_host_cache_base_dir_for_host(local_app_data: str, user_profile: str, home_raw: str, style: blood.drive_core.PathStyle) -> Option<str> {
+priv fn emit_host_cache_base_dir_for_host(local_app_data: str, user_profile: str, home_raw: str, style: bloody.drive_core.PathStyle) -> Option<str> {
     let flavor = emit_path_flavor(style)
-    if style is blood.drive_core.PathStyle.Windows {
+    if style is bloody.drive_core.PathStyle.Windows {
         let la = std.text.trim(local_app_data)
         if la != "" {
             let base = std.path.trim_dir_in(flavor, la)
-            return Option<str>.Some { value: blood.drive_core.path_join_sep(blood.drive_core.path_join_sep(base, "blood"), "cache") }
+            return Option<str>.Some { value: bloody.drive_core.path_join_sep(bloody.drive_core.path_join_sep(base, "bloody"), "cache") }
         }
         let up = std.text.trim(user_profile)
         if up != "" { return emit_host_cache_home_base_in(up, flavor) }
@@ -58,50 +58,50 @@ priv fn emit_host_cache_base_dir_for_host(local_app_data: str, user_profile: str
 }
 
 /// Per-user cache root directory resolved from `LOCALAPPDATA` / `USERPROFILE` / `HOME` (never
-/// `BLOOD_OBJ_CACHE`), so an object-cache override cannot redirect the per-user plan-cache key.
+/// `BDC_OBJ_CACHE`), so an object-cache override cannot redirect the per-user plan-cache key.
 priv fn emit_host_cache_base_dir() -> Option<str> needs { std.os.Libc } {
-    let style = blood.drive_core.host_path_style()
-    let local_app_data: str = if style is blood.drive_core.PathStyle.Windows { blood.drive_core.env_text("LOCALAPPDATA") } else { "" }
-    let user_profile: str = if style is blood.drive_core.PathStyle.Windows { blood.drive_core.env_text("USERPROFILE") } else { "" }
-    let home: str = blood.drive_core.env_text("HOME")
+    let style = bloody.drive_core.host_path_style()
+    let local_app_data: str = if style is bloody.drive_core.PathStyle.Windows { bloody.drive_core.env_text("LOCALAPPDATA") } else { "" }
+    let user_profile: str = if style is bloody.drive_core.PathStyle.Windows { bloody.drive_core.env_text("USERPROFILE") } else { "" }
+    let home: str = bloody.drive_core.env_text("HOME")
     emit_host_cache_base_dir_for_host(local_app_data, user_profile, home, style)
 }
 
-/// Per-host shared object cache directory from `BLOOD_OBJ_CACHE` and `HOME`:
-/// values matching [[blood.drive_core.env_value_disabled]] disable the cache; any other
-/// non-empty `BLOOD_OBJ_CACHE` names the cache directory; otherwise `$HOME/.cache/blood/objs`
+/// Per-host shared object cache directory from `BDC_OBJ_CACHE` and `HOME`:
+/// values matching [[bloody.drive_core.env_value_disabled]] disable the cache; any other
+/// non-empty `BDC_OBJ_CACHE` names the cache directory; otherwise `$HOME/.cache/bloody/objs`
 /// when `HOME` is non-empty.
 priv fn emit_host_obj_cache_dir_for(env_raw: str, home_raw: str) -> Option<str> {
     let ov = std.text.trim(env_raw)
     if ov != "" {
-        if blood.drive_core.env_value_disabled(ov) { return Option<str>.None }
+        if bloody.drive_core.env_value_disabled(ov) { return Option<str>.None }
         return Option<str>.Some { value: emit_trim_slash(ov) }
     }
     let Option.Some { value: base } = emit_host_cache_home_base(home_raw) else { return Option<str>.None }
-    Option<str>.Some { value: blood.drive_core.path_join_sep(base, "objs") }
+    Option<str>.Some { value: bloody.drive_core.path_join_sep(base, "objs") }
 }
 
 /// Per-host shared object cache directory honoring Windows env precedence:
-/// `BLOOD_OBJ_CACHE` first, then on Windows `LOCALAPPDATA\blood\cache\objs`, then
-/// `USERPROFILE\.cache\blood\objs`, then `HOME`; on POSIX `HOME/.cache/blood/objs`.
-priv fn emit_host_obj_cache_dir_for_host(env_raw: str, local_app_data: str, user_profile: str, home_raw: str, style: blood.drive_core.PathStyle) -> Option<str> {
+/// `BDC_OBJ_CACHE` first, then on Windows `LOCALAPPDATA\bloody\cache\objs`, then
+/// `USERPROFILE\.cache\bloody\objs`, then `HOME`; on POSIX `HOME/.cache/bloody/objs`.
+priv fn emit_host_obj_cache_dir_for_host(env_raw: str, local_app_data: str, user_profile: str, home_raw: str, style: bloody.drive_core.PathStyle) -> Option<str> {
     let ov = std.text.trim(env_raw)
     if ov != "" {
-        if blood.drive_core.env_value_disabled(ov) { return Option<str>.None }
+        if bloody.drive_core.env_value_disabled(ov) { return Option<str>.None }
         return Option<str>.Some { value: std.path.trim_dir_in(emit_path_flavor(style), ov) }
     }
     let Option.Some { value: base } = emit_host_cache_base_dir_for_host(local_app_data, user_profile, home_raw, style) else { return Option<str>.None }
-    Option<str>.Some { value: blood.drive_core.path_join_sep(base, "objs") }
+    Option<str>.Some { value: bloody.drive_core.path_join_sep(base, "objs") }
 }
 
-/// Per-host shared object cache directory resolved from `BLOOD_OBJ_CACHE` / `LOCALAPPDATA` / `USERPROFILE` / `HOME`.
+/// Per-host shared object cache directory resolved from `BDC_OBJ_CACHE` / `LOCALAPPDATA` / `USERPROFILE` / `HOME`.
 pub fn emit_host_obj_cache_dir() -> Option<str> {
     provide { std.os.Libc } {
-        let style = blood.drive_core.host_path_style()
-        let raw: str = blood.drive_core.env_text("BLOOD_OBJ_CACHE")
-        let local_app_data: str = if style is blood.drive_core.PathStyle.Windows { blood.drive_core.env_text("LOCALAPPDATA") } else { "" }
-        let user_profile: str = if style is blood.drive_core.PathStyle.Windows { blood.drive_core.env_text("USERPROFILE") } else { "" }
-        let home: str = blood.drive_core.env_text("HOME")
+        let style = bloody.drive_core.host_path_style()
+        let raw: str = bloody.drive_core.env_text("BDC_OBJ_CACHE")
+        let local_app_data: str = if style is bloody.drive_core.PathStyle.Windows { bloody.drive_core.env_text("LOCALAPPDATA") } else { "" }
+        let user_profile: str = if style is bloody.drive_core.PathStyle.Windows { bloody.drive_core.env_text("USERPROFILE") } else { "" }
+        let home: str = bloody.drive_core.env_text("HOME")
         emit_host_obj_cache_dir_for_host(raw, local_app_data, user_profile, home, style)
     }
 }
@@ -148,7 +148,7 @@ priv fn emit_publish_obj(src: str, dst: str) -> bool needs { std.os.Libc } {
 /// Returns `Some(obj_cas_digest)` hashed directly from in-RAM `bytes` when our write landed
 /// (`err == 0` and valid object size), avoiding reopening/rereading `.o` from NTFS during seal;
 /// returns `None` when another writer already won so sealing re-hashes the winning on-disk file.
-priv fn emit_write_obj_bytes(dst: str, bytes: [u8]) -> Option<blood.Hash> needs { std.os.Libc } fails { EmitFault } {
+priv fn emit_write_obj_bytes(dst: str, bytes: [u8]) -> Option<bloody.Hash> needs { std.os.Libc } fails { EmitFault } {
     let err: i32 = try { std.os.replace_file(dst, bytes, std.os.Durability.RenameOnly)?; 0 } catch {
         std.os.Errno { code } => code
     }
@@ -210,13 +210,13 @@ priv fn emit_obj_io_par<R: std.Portable, S: std.Portable>(
 /// object first to the least-loaded worker (`partition_weighted`), so a multi-MB write and hash
 /// starts early instead of trailing a contiguous slice. Every job owns a distinct `obj`
 /// (`CcStage.seen`), so no two workers ever write one name; a job whose compile failed writes nothing.
-priv fn emit_write_objs_par(jobs: Vec<CcJob>, raw: Vec<LlvmEmitResult>, slot_of_job: Vec<u64>) -> Vec<std.Result<Option<blood.Hash>, EmitFault>> needs { std.os.Libc } fails { EmitFault } {
+priv fn emit_write_objs_par(jobs: Vec<CcJob>, raw: Vec<LlvmEmitResult>, slot_of_job: Vec<u64>) -> Vec<std.Result<Option<bloody.Hash>, EmitFault>> needs { std.os.Libc } fails { EmitFault } {
     let n: u64 = jobs.len()
     let ix: Vec<u64> = [j for j: u64 in 0..n]
     let dispatched = emit_obj_io_par(
         raw, slot_of_job, ix,
-        |j: u64| -> std.Result<Option<blood.Hash>, EmitFault> { emit_write_obj_job(jobs[j], raw[slot_of_job[j]]) },
-        |chunk: Vec<u64>| -> Vec<(u64, std.Result<Option<blood.Hash>, EmitFault>)> {
+        |j: u64| -> std.Result<Option<bloody.Hash>, EmitFault> { emit_write_obj_job(jobs[j], raw[slot_of_job[j]]) },
+        |chunk: Vec<u64>| -> Vec<(u64, std.Result<Option<bloody.Hash>, EmitFault>)> {
             [(j, emit_write_obj_job(jobs[j], raw[slot_of_job[j]])) for j in chunk]
         },
     )
@@ -229,11 +229,11 @@ priv fn emit_write_objs_par(jobs: Vec<CcJob>, raw: Vec<LlvmEmitResult>, slot_of_
 /// Scatters the per-span `(job, result)` answers of `emit_write_objs_par` back into job order
 /// `0..n`. A span count other than `spans_len`, a job index out of range or answered twice, or a
 /// job left unanswered is an emitter fault, never a shorter or reordered answer.
-priv fn emit_scatter_write_parts(n: u64, spans_len: u64, move parts: Vec<Vec<(u64, std.Result<Option<blood.Hash>, EmitFault>)>>) -> Vec<std.Result<Option<blood.Hash>, EmitFault>> fails { EmitFault } {
+priv fn emit_scatter_write_parts(n: u64, spans_len: u64, move parts: Vec<Vec<(u64, std.Result<Option<bloody.Hash>, EmitFault>)>>) -> Vec<std.Result<Option<bloody.Hash>, EmitFault>> fails { EmitFault } {
     if parts.len() != spans_len {
         fail EmitFault.BodyGap { item: "emit_write_objs", reason: "parallel object write returned mismatched span count" }
     }
-    let rows: Vec<Option<std.Result<Option<blood.Hash>, EmitFault>>> = Vec.filled<Option<std.Result<Option<blood.Hash>, EmitFault>>>(n, Option.None)
+    let rows: Vec<Option<std.Result<Option<bloody.Hash>, EmitFault>>> = Vec.filled<Option<std.Result<Option<bloody.Hash>, EmitFault>>>(n, Option.None)
     for part in move parts {
         for entry in move part {
             let (j, w) = move entry
@@ -246,7 +246,7 @@ priv fn emit_scatter_write_parts(n: u64, spans_len: u64, move parts: Vec<Vec<(u6
             rows[j] = Option.Some(move w)
         }
     }
-    let out: Vec<std.Result<Option<blood.Hash>, EmitFault>> = Vec.with_capacity(n)
+    let out: Vec<std.Result<Option<bloody.Hash>, EmitFault>> = Vec.with_capacity(n)
     for slot in mut rows {
         let row = slot.take() ?? fail EmitFault.BodyGap { item: "emit_write_objs", reason: "parallel object write dropped job result" }
         out.push(move row)
@@ -255,11 +255,11 @@ priv fn emit_scatter_write_parts(n: u64, spans_len: u64, move parts: Vec<Vec<(u6
 }
 
 /// Write one job's compiled object; a job whose compile failed writes nothing.
-priv fn emit_write_obj_job(job: CcJob, res: LlvmEmitResult) -> std.Result<Option<blood.Hash>, EmitFault> needs { std.os.Libc } {
+priv fn emit_write_obj_job(job: CcJob, res: LlvmEmitResult) -> std.Result<Option<bloody.Hash>, EmitFault> needs { std.os.Libc } {
     if res is LlvmEmitResult.Ok { bytes } {
         try { .Ok(emit_write_obj_bytes(job.obj, bytes.view_of())?) } catch { f => .Err(f) }
     } else {
-        .Ok(Option<blood.Hash>.None)
+        .Ok(Option<bloody.Hash>.None)
     }
 }
 
@@ -337,18 +337,18 @@ priv fn emit_obj_present(path: str) -> bool needs { std.os.Libc } fails { EmitFa
 }
 
 priv fn emit_make_dir(path: str) needs { std.os.Libc } fails { EmitFault } {
-    let disk = blood.drive_core.system_disk()
-    try { blood.drive_core.disk_make_dir(mut disk, path)? } catch {
-        blood.drive_core.IoFailed { path: p, code } => fail EmitFault.StoreIo { path: p, code }
+    let disk = bloody.drive_core.system_disk()
+    try { bloody.drive_core.disk_make_dir(mut disk, path)? } catch {
+        bloody.drive_core.IoFailed { path: p, code } => fail EmitFault.StoreIo { path: p, code }
     }
 }
 
 /// `path` and every missing parent: an object directory a fresh database has never held is made
 /// before a receipt build drops its private scratch inside it.
 priv fn emit_make_dir_all(path: str) needs { std.os.Libc } fails { EmitFault } {
-    let disk = blood.drive_core.system_disk()
-    try { blood.drive_core.disk_make_dir_all(mut disk, path)? } catch {
-        blood.drive_core.IoFailed { path: p, code } => fail EmitFault.StoreIo { path: p, code }
+    let disk = bloody.drive_core.system_disk()
+    try { bloody.drive_core.disk_make_dir_all(mut disk, path)? } catch {
+        bloody.drive_core.IoFailed { path: p, code } => fail EmitFault.StoreIo { path: p, code }
     }
 }
 

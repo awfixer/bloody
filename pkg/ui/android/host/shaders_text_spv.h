@@ -14,7 +14,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-static const uint32_t k_blood_android_text_vert_spv[] = {
+static const uint32_t k_bloody_android_text_vert_spv[] = {
     0x07230203u, 0x00010300u, 0x000d000au, 0x000000aeu, 0x00000000u, 0x00020011u, 0x00000001u, 0x0006000bu,
     0x00000001u, 0x4c534c47u, 0x6474732eu, 0x3035342eu, 0x00000000u, 0x0003000eu, 0x00000000u, 0x00000001u,
     0x0013000fu, 0x00000000u, 0x00000004u, 0x6e69616du, 0x00000000u, 0x00000009u, 0x0000000bu, 0x0000000du,
@@ -123,12 +123,12 @@ static const uint32_t k_blood_android_text_vert_spv[] = {
     0x00050041u, 0x00000008u, 0x000000a0u, 0x0000004au, 0x00000032u, 0x0003003eu, 0x000000a0u, 0x0000009fu,
     0x000200f9u, 0x000000a1u, 0x000200f8u, 0x000000a1u, 0x000100fdu, 0x00010038u,
 };
-_Static_assert(sizeof(k_blood_android_text_vert_spv) > 0u,
+_Static_assert(sizeof(k_bloody_android_text_vert_spv) > 0u,
                "text.vert SPIR-V must be non-empty");
-_Static_assert(sizeof(k_blood_android_text_vert_spv) % 4u == 0u,
+_Static_assert(sizeof(k_bloody_android_text_vert_spv) % 4u == 0u,
                "text.vert SPIR-V size must be a multiple of 4 bytes");
 
-static const uint32_t k_blood_android_text_frag_spv[] = {
+static const uint32_t k_bloody_android_text_frag_spv[] = {
     0x07230203u, 0x00010300u, 0x000d000bu, 0x0000038fu, 0x00000000u, 0x00020011u, 0x00000001u, 0x0006000bu,
     0x00000001u, 0x4c534c47u, 0x6474732eu, 0x3035342eu, 0x00000000u, 0x0003000eu, 0x00000000u, 0x00000001u,
     0x000c000fu, 0x00000004u, 0x00000004u, 0x6e69616du, 0x00000000u, 0x00000186u, 0x00000187u, 0x00000189u,
@@ -344,7 +344,7 @@ static const uint32_t k_blood_android_text_frag_spv[] = {
     0x000400fau, 0x000001e5u, 0x000001e6u, 0x000001e7u, 0x000200f8u, 0x000001e6u, 0x000100fcu, 0x000200f8u,
     0x000001e7u, 0x0003003eu, 0x000001eau, 0x00000389u, 0x000100fdu, 0x00010038u,
 };
-_Static_assert(sizeof(k_blood_android_text_frag_spv) > 0u,
+_Static_assert(sizeof(k_bloody_android_text_frag_spv) > 0u,
                "text.frag SPIR-V must be non-empty");
-_Static_assert(sizeof(k_blood_android_text_frag_spv) % 4u == 0u,
+_Static_assert(sizeof(k_bloody_android_text_frag_spv) % 4u == 0u,
                "text.frag SPIR-V size must be a multiple of 4 bytes");

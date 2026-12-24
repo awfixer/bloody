@@ -58,16 +58,16 @@ The version is in [`compiler/ir/version.bd`](../compiler/ir/version.bd) and the 
    ```
 
 4. Review and merge the `ci/seed-v<version>` pull request it opens. That moves the pinned compiler in
-   `.github/release/seed.json` and the version in `skills/blood/SKILL.md`, and files the release notes under
+   `.github/release/seed.json` and the version in `skills/bloody/SKILL.md`, and files the release notes under
    `releases/`.
 
 Each version can be released once, from `dev` or from `production` (`--ref production`), and GitHub
-marks it as the latest release either way. In the public `anomalyco/blood` repository, a run also
+marks it as the latest release either way. In the public `awfixer/bloody` repository, a run also
 updates the release service: the `dev` channel from `dev`, and `stable` from `production` or a `v*`
 tag. Before publishing, the workflow checks that the commit's `.github/workflows/` matches the default
 branch, so keep `production` in step with it.
 
-To try `bdc pkg add` before the tag is public, export `BLOOD_PKG_OFFICIAL_REPO` as the `https://` or
+To try `bdc pkg add` before the tag is public, export `BDC_PKG_OFFICIAL_REPO` as the `https://` or
 `file://` URL of a repository that has it. Once the tag is public, unset it and run `bdc pkg fetch`.
 
 | Input | Use |
@@ -100,20 +100,20 @@ it.
 
 ### Before you change an archive
 
-- The Linux and macOS archives hold `blood`, `bdc-dev`, a sealed `std-store/`, `share/`, the README and
-  the licenses. The Windows ZIP has `blood.exe` and `bdev.exe` in `bin/`, `std-store/` and the shared files in
-  `share/blood/`, and the README, licenses, `uninstall.ps1` and `.blood-proof-mtimes` at its root.
-- `std-store/` is sealed against one exact binary, so strip and sign `blood` first.
+- The Linux and macOS archives hold `bloody`, `bdc-dev`, a sealed `std-store/`, `share/`, the README and
+  the licenses. The Windows ZIP has `bloody.exe` and `bdev.exe` in `bin/`, `std-store/` and the shared files in
+  `share/bloody/`, and the README, licenses, `uninstall.ps1` and `.bdc-proof-mtimes` at its root.
+- `std-store/` is sealed against one exact binary, so strip and sign `bloody` first.
 - The compiler trusts the bundled proof of `std` by its file times; if those are lost, a user's first check
   verifies `std` again. Tar archives keep them with the pax format, and the Windows ZIP lists them in
-  `.blood-proof-mtimes`. `tools/check-packaged-std.sh` tests this in an empty home directory.
+  `.bdc-proof-mtimes`. `tools/check-packaged-std.sh` tests this in an empty home directory.
 - Keep an installed `std-store/` read-only. To delete one, run `chmod -R u+rwX` on it first.
 - The compiler pinned in `.github/release/seed.json` builds the new one from only the packages in
   `tools/bootstrap-members.txt`, so other packages can't break that step. The archive and its checks also
   use `apps/bdev`, `pkg/tar`, `pkg/toml` and `pkg/tls`, so those four can still stop a release.
 - `tools/check-release-tarball.sh --strict` must pass on every archive.
 - `tools/build-linux-compiler-release.sh` documents the Linux build. It links against glibc 2.28,
-  so `blood` needs no symbol newer than 2.27.
+  so `bloody` needs no symbol newer than 2.27.
 
 On Linux, glibc 2.28 or earlier lacks `posix_spawn_file_actions_addchdir_np`: `std.sys.Command`
 starts a child in another directory via `fork`, `chdir`, and `execve`; direct `std.sys.actions_dir`
@@ -144,11 +144,11 @@ pwsh -File tools/install/install.ps1 -Version X.Y.Z `
 In GitHub Actions:
 
 ```yaml
-- uses: anomalyco/blood/.github/actions/setup-blood@v<version>
+- uses: awfixer/bloody/.github/actions/setup-bdc@v<version>
 ```
 
 It reads the `toolchain` pin and caches the compiler and fetched packages. Passing `token:` signs
 `gh` in on the runner, so use that only on throwaway runners.
 
-Tool releases from before Anomaly Releases stay at `https://blood-lang.org/releases/<tool>/` so old
+Tool releases from before Anomaly Releases stay at `https://bloody-lang.org/releases/<tool>/` so old
 installers keep working.

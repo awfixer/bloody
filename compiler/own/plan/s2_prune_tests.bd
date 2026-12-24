@@ -1,6 +1,6 @@
 /// Direct unit regressions for `plan_s2_prune_scope_ends` CSR drop indexing and
 /// `s2_xfer_op` self-aliasing without `saved` heap allocations.
-namespace blood.own;
+namespace bloody.own;
 
 priv const S2P_EXTRA: str = """
 struct S2Box { a: u64, b: u64 }
@@ -12,21 +12,21 @@ test "own plan s2_prune: CSR op-drop buckets preserve emission order, block_has_
     let pb = compile_probe_closed("${GATE_STD}${GATE_LINEAR}${GATE_S2_STD}${S2P_EXTRA}${src}", ".t")?
     let checked = check_body_full(pb.cfg, pb.env, pb.callees, Option<u32>.None)?
     let env = gate_env(checked.cfg, pb.env)?
-    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<blood.cfg.OpId, compiler.CSignature>(), mut env)?
+    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<bloody.cfg.OpId, compiler.CSignature>(), mut env)?
     let g = planned.graph
     let p = planned.plan
     let memo = compiler.abi_memo(env.module)
     let ns = env.header.slots.len()
-    let e0 = blood.Ordinal.index(g.entry)
+    let e0 = bloody.Ordinal.index(g.entry)
     let ops = g.blocks.rows[e0].ops
     assert ns >= 4 && ops.len() >= 2
     let op_last = ops[ops.len() - 1]
     // Append an unreachable block holding its own distinct op.
     let g2 = g.clone()
     let op_seed = ops[0]
-    let dead_op = blood.push_id(mut g2.ops, g2.ops.rows[blood.Ordinal.index(op_seed)].clone())
+    let dead_op = bloody.push_id(mut g2.ops, g2.ops.rows[bloody.Ordinal.index(op_seed)].clone())
     env.set_op(dead_op, env.op_at(op_seed))
-    let dead_bb = blood.push_id(mut g2.blocks, blood.cfg.Block { ops: [dead_op], term: blood.cfg.Term.Unreachable, loop_head: .None })
+    let dead_bb = bloody.push_id(mut g2.blocks, bloody.cfg.Block { ops: [dead_op], term: bloody.cfg.Term.Unreachable, loop_head: .None })
     // Append dead non-linear slots (`s1..s5` S2 lenders, `s6` non-lender) so `t`'s body has no reads of them.
     let base_slot = compiler.BirSlot { kind: compiler.BirSlotKind.Local, ..env.header.slots[1].clone() }
     let s0 = env.header.slots.len().to_u32()
@@ -44,35 +44,35 @@ test "own plan s2_prune: CSR op-drop buckets preserve emission order, block_has_
     s2_lenders[s3.to_u64()] = true
     s2_lenders[s4.to_u64()] = true
     s2_lenders[s5.to_u64()] = true
-    let proj: Vec<blood.cfg.Step> = [blood.cfg.Step.Field { index: 0u32 }]
-    let oob_op: blood.cfg.OpId = blood.Ordinal.of(9999u64)
-    let drops: Vec<blood.cfg.Drop> = [
+    let proj: Vec<bloody.cfg.Step> = [bloody.cfg.Step.Field { index: 0u32 }]
+    let oob_op: bloody.cfg.OpId = bloody.Ordinal.of(9999u64)
+    let drops: Vec<bloody.cfg.Drop> = [
         // 0-1: `BeforeOp(op_last)`: `s1` ScopeEnd BEFORE `s1` projected Value -> ScopeEnd pruned.
-        blood.cfg.Drop { slot: s1, steps: [], at: blood.cfg.Point.BeforeOp { op: op_last }, kind: blood.cfg.DropKind.ScopeEnd },
-        blood.cfg.Drop { slot: s1, steps: proj.clone(), at: blood.cfg.Point.BeforeOp { op: op_last }, kind: blood.cfg.DropKind.Value },
+        bloody.cfg.Drop { slot: s1, steps: [], at: bloody.cfg.Point.BeforeOp { op: op_last }, kind: bloody.cfg.DropKind.ScopeEnd },
+        bloody.cfg.Drop { slot: s1, steps: proj.clone(), at: bloody.cfg.Point.BeforeOp { op: op_last }, kind: bloody.cfg.DropKind.Value },
         // 2-3: `BeforeOp(op_last)`: `s2` projected Value BEFORE `s2` ScopeEnd -> ScopeEnd kept.
-        blood.cfg.Drop { slot: s2, steps: proj.clone(), at: blood.cfg.Point.BeforeOp { op: op_last }, kind: blood.cfg.DropKind.Value },
-        blood.cfg.Drop { slot: s2, steps: [], at: blood.cfg.Point.BeforeOp { op: op_last }, kind: blood.cfg.DropKind.ScopeEnd },
+        bloody.cfg.Drop { slot: s2, steps: proj.clone(), at: bloody.cfg.Point.BeforeOp { op: op_last }, kind: bloody.cfg.DropKind.Value },
+        bloody.cfg.Drop { slot: s2, steps: [], at: bloody.cfg.Point.BeforeOp { op: op_last }, kind: bloody.cfg.DropKind.ScopeEnd },
         // 4: `AfterOp(op_last)`: projected `ScopeEnd` is unplaced -> pruned and must not be scattered into `after_ids`.
-        blood.cfg.Drop { slot: s3, steps: proj.clone(), at: blood.cfg.Point.AfterOp { op: op_last }, kind: blood.cfg.DropKind.ScopeEnd },
+        bloody.cfg.Drop { slot: s3, steps: proj.clone(), at: bloody.cfg.Point.AfterOp { op: op_last }, kind: bloody.cfg.DropKind.ScopeEnd },
         // 5-6: `AfterOp(op_last)`: `s3` whole no-free Value BEFORE `s3` projected Value -> whole Value pruned.
-        blood.cfg.Drop { slot: s3, steps: [], at: blood.cfg.Point.AfterOp { op: op_last }, kind: blood.cfg.DropKind.Value },
-        blood.cfg.Drop { slot: s3, steps: proj.clone(), at: blood.cfg.Point.AfterOp { op: op_last }, kind: blood.cfg.DropKind.Value },
+        bloody.cfg.Drop { slot: s3, steps: [], at: bloody.cfg.Point.AfterOp { op: op_last }, kind: bloody.cfg.DropKind.Value },
+        bloody.cfg.Drop { slot: s3, steps: proj.clone(), at: bloody.cfg.Point.AfterOp { op: op_last }, kind: bloody.cfg.DropKind.Value },
         // 7: `AfterOp(op_last)`: `s4` whole no-free Value with no later projected drop -> kept.
-        blood.cfg.Drop { slot: s4, steps: [], at: blood.cfg.Point.AfterOp { op: op_last }, kind: blood.cfg.DropKind.Value },
+        bloody.cfg.Drop { slot: s4, steps: [], at: bloody.cfg.Point.AfterOp { op: op_last }, kind: bloody.cfg.DropKind.Value },
         // 8-10: Unreachable block `dead_op`: candidates pruned, non-candidate projected `s6` kept.
-        blood.cfg.Drop { slot: s5, steps: [], at: blood.cfg.Point.BeforeOp { op: dead_op }, kind: blood.cfg.DropKind.ScopeEnd },
-        blood.cfg.Drop { slot: s5, steps: [], at: blood.cfg.Point.AfterOp { op: dead_op }, kind: blood.cfg.DropKind.Value },
-        blood.cfg.Drop { slot: s6, steps: proj.clone(), at: blood.cfg.Point.BeforeOp { op: dead_op }, kind: blood.cfg.DropKind.Value },
+        bloody.cfg.Drop { slot: s5, steps: [], at: bloody.cfg.Point.BeforeOp { op: dead_op }, kind: bloody.cfg.DropKind.ScopeEnd },
+        bloody.cfg.Drop { slot: s5, steps: [], at: bloody.cfg.Point.AfterOp { op: dead_op }, kind: bloody.cfg.DropKind.Value },
+        bloody.cfg.Drop { slot: s6, steps: proj.clone(), at: bloody.cfg.Point.BeforeOp { op: dead_op }, kind: bloody.cfg.DropKind.Value },
         // 11-12: Out-of-range `OpId`: never visited, kept without trapping.
-        blood.cfg.Drop { slot: s4, steps: [], at: blood.cfg.Point.BeforeOp { op: oob_op }, kind: blood.cfg.DropKind.ScopeEnd },
-        blood.cfg.Drop { slot: s4, steps: [], at: blood.cfg.Point.AfterOp { op: oob_op }, kind: blood.cfg.DropKind.Value },
+        bloody.cfg.Drop { slot: s4, steps: [], at: bloody.cfg.Point.BeforeOp { op: oob_op }, kind: bloody.cfg.DropKind.ScopeEnd },
+        bloody.cfg.Drop { slot: s4, steps: [], at: bloody.cfg.Point.AfterOp { op: oob_op }, kind: bloody.cfg.DropKind.Value },
     ]
     let types = PlanTypeCache {}
     let acts = PlanActs { drops, restores: [], unknown: [] }
     let marked = plan_s2_prune_scope_ends(g2, env, p, memo, s2_lenders, mut types, mut acts)
-    assert types.linear_types == Option.Some(blood.prove.own_linear_types(env.module, memo))
-    assert types.borrow_types == Option.Some(blood.prove.own_borrow_types(env.module, memo))
+    assert types.linear_types == Option.Some(bloody.prove.own_linear_types(env.module, memo))
+    assert types.borrow_types == Option.Some(bloody.prove.own_borrow_types(env.module, memo))
     assert !marked[s1.to_u64()]
     assert marked[s2.to_u64()]
     assert !marked[s3.to_u64()]
@@ -83,18 +83,18 @@ test "own plan s2_prune: CSR op-drop buckets preserve emission order, block_has_
     assert acts.drops.len() == 8
     assert acts.drops[0].slot == s1 && acts.drops[0].steps.len() == 1
     assert acts.drops[1].slot == s2 && acts.drops[1].steps.len() == 1
-    assert acts.drops[2].slot == s2 && acts.drops[2].kind is blood.cfg.DropKind.ScopeEnd
+    assert acts.drops[2].slot == s2 && acts.drops[2].kind is bloody.cfg.DropKind.ScopeEnd
     assert acts.drops[3].slot == s3 && acts.drops[3].steps.len() == 1
-    assert acts.drops[4].slot == s4 && acts.drops[4].kind is blood.cfg.DropKind.Value && (acts.drops[4].at is blood.cfg.Point.AfterOp)
+    assert acts.drops[4].slot == s4 && acts.drops[4].kind is bloody.cfg.DropKind.Value && (acts.drops[4].at is bloody.cfg.Point.AfterOp)
     assert acts.drops[5].slot == s6 && acts.drops[5].steps.len() == 1
-    assert acts.drops[6].at is blood.cfg.Point.BeforeOp { op } && blood.Ordinal.index(op) == 9999u64
-    assert acts.drops[7].at is blood.cfg.Point.AfterOp { op } && blood.Ordinal.index(op) == 9999u64
+    assert acts.drops[6].at is bloody.cfg.Point.BeforeOp { op } && bloody.Ordinal.index(op) == 9999u64
+    assert acts.drops[7].at is bloody.cfg.Point.AfterOp { op } && bloody.Ordinal.index(op) == 9999u64
 
     // Non-candidate projected op drop in entry + candidate `BeforeTerm` in `dead_bb` (`has_op_cand == false` path).
     let acts_term = PlanActs {
         drops: [
-            blood.cfg.Drop { slot: s6, steps: proj.clone(), at: blood.cfg.Point.BeforeOp { op: op_last }, kind: blood.cfg.DropKind.Value },
-            blood.cfg.Drop { slot: s1, steps: [], at: blood.cfg.Point.BeforeTerm { block: dead_bb }, kind: blood.cfg.DropKind.Value },
+            bloody.cfg.Drop { slot: s6, steps: proj.clone(), at: bloody.cfg.Point.BeforeOp { op: op_last }, kind: bloody.cfg.DropKind.Value },
+            bloody.cfg.Drop { slot: s1, steps: [], at: bloody.cfg.Point.BeforeTerm { block: dead_bb }, kind: bloody.cfg.DropKind.Value },
         ],
         restores: [],
         unknown: [],
@@ -107,9 +107,9 @@ test "own plan s2_prune: CSR op-drop buckets preserve emission order, block_has_
     // Aligned `acts.unknown` tags compact 1:1 with surviving drops (drop 0 pruned, drops 1 and 2 kept).
     let acts_unk = PlanActs {
         drops: [
-            blood.cfg.Drop { slot: s1, steps: [], at: blood.cfg.Point.BeforeOp { op: op_last }, kind: blood.cfg.DropKind.ScopeEnd },
-            blood.cfg.Drop { slot: s1, steps: proj, at: blood.cfg.Point.BeforeOp { op: op_last }, kind: blood.cfg.DropKind.Value },
-            blood.cfg.Drop { slot: s4, steps: [], at: blood.cfg.Point.AfterOp { op: op_last }, kind: blood.cfg.DropKind.Value },
+            bloody.cfg.Drop { slot: s1, steps: [], at: bloody.cfg.Point.BeforeOp { op: op_last }, kind: bloody.cfg.DropKind.ScopeEnd },
+            bloody.cfg.Drop { slot: s1, steps: proj, at: bloody.cfg.Point.BeforeOp { op: op_last }, kind: bloody.cfg.DropKind.Value },
+            bloody.cfg.Drop { slot: s4, steps: [], at: bloody.cfg.Point.AfterOp { op: op_last }, kind: bloody.cfg.DropKind.Value },
         ],
         restores: [],
         unknown: [Option.Some((1u64, true)), Option.Some((2u64, false)), Option<(u64, bool)>.None],
@@ -128,16 +128,16 @@ test "own plan s2_prune: PlanTypeCache stays lazy on skipped paths and reuses ca
     let pb = compile_probe_closed("${GATE_STD}${GATE_LINEAR}${GATE_S2_STD}${S2P_EXTRA}${src}", ".t")?
     let checked = check_body_full(pb.cfg, pb.env, pb.callees, Option<u32>.None)?
     let env = gate_env(checked.cfg, pb.env)?
-    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<blood.cfg.OpId, compiler.CSignature>(), mut env)?
+    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<bloody.cfg.OpId, compiler.CSignature>(), mut env)?
     let g = planned.graph
     let p = planned.plan
     let memo = compiler.abi_memo(env.module)
-    let e0 = blood.Ordinal.index(g.entry)
+    let e0 = bloody.Ordinal.index(g.entry)
     let op0 = g.blocks.rows[e0].ops[0]
     let g2 = g.clone()
-    let dead_op = blood.push_id(mut g2.ops, g2.ops.rows[blood.Ordinal.index(op0)].clone())
+    let dead_op = bloody.push_id(mut g2.ops, g2.ops.rows[bloody.Ordinal.index(op0)].clone())
     env.set_op(dead_op, env.op_at(op0))
-    let dead_bb = blood.push_id(mut g2.blocks, blood.cfg.Block { ops: [dead_op], term: blood.cfg.Term.Unreachable, loop_head: .None })
+    let dead_bb = bloody.push_id(mut g2.blocks, bloody.cfg.Block { ops: [dead_op], term: bloody.cfg.Term.Unreachable, loop_head: .None })
     let env0 = env.clone()
     let base_slot = compiler.BirSlot { kind: compiler.BirSlotKind.Local, ..env.header.slots[1].clone() }
     let s_lender = env.header.slots.len().to_u32()
@@ -159,37 +159,37 @@ test "own plan s2_prune: PlanTypeCache stays lazy on skipped paths and reuses ca
     let no_lenders = Vec.filled(ns + 1, false)
     no_lenders[ns] = true
     let c_nol = PlanTypeCache {}
-    let a_nol = PlanActs { drops: [blood.cfg.Drop { slot: s_lender, steps: [], at: blood.cfg.Point.BeforeTerm { block: dead_bb }, kind: blood.cfg.DropKind.Value }], restores: [], unknown: [] }
+    let a_nol = PlanActs { drops: [bloody.cfg.Drop { slot: s_lender, steps: [], at: bloody.cfg.Point.BeforeTerm { block: dead_bb }, kind: bloody.cfg.DropKind.Value }], restores: [], unknown: [] }
     let m_nol = plan_s2_prune_scope_ends(g2, env, p, memo, no_lenders, mut c_nol, mut a_nol)
     assert m_nol.len() == ns && !m_nol[s_lender.to_u64()] && a_nol.drops.len() == 1
     assert c_nol.linear_types is Option.None && c_nol.borrow_types is Option.None
 
     // 3. Only a Value drop on a non-lender (no ScopeEnd): neither table populated.
     let c_nonl = PlanTypeCache {}
-    let a_nonl = PlanActs { drops: [blood.cfg.Drop { slot: s_other, steps: [], at: blood.cfg.Point.BeforeTerm { block: dead_bb }, kind: blood.cfg.DropKind.Value }], restores: [], unknown: [] }
+    let a_nonl = PlanActs { drops: [bloody.cfg.Drop { slot: s_other, steps: [], at: bloody.cfg.Point.BeforeTerm { block: dead_bb }, kind: bloody.cfg.DropKind.Value }], restores: [], unknown: [] }
     let _ = plan_s2_prune_scope_ends(g2, env, p, memo, lenders, mut c_nonl, mut a_nonl)
     assert a_nonl.drops.len() == 1 && c_nonl.linear_types is Option.None && c_nonl.borrow_types is Option.None
 
     // 4. ScopeEnd-only drop: linear_types stays None while borrow_types is populated and restored.
     let c_se = PlanTypeCache {}
-    let a_se = PlanActs { drops: [blood.cfg.Drop { slot: s_lender, steps: [], at: blood.cfg.Point.BeforeTerm { block: dead_bb }, kind: blood.cfg.DropKind.ScopeEnd }], restores: [], unknown: [] }
+    let a_se = PlanActs { drops: [bloody.cfg.Drop { slot: s_lender, steps: [], at: bloody.cfg.Point.BeforeTerm { block: dead_bb }, kind: bloody.cfg.DropKind.ScopeEnd }], restores: [], unknown: [] }
     let m_se = plan_s2_prune_scope_ends(g2, env, p, memo, lenders, mut c_se, mut a_se)
     assert !m_se[s_lender.to_u64()] && a_se.drops.len() == 0
     assert c_se.linear_types is Option.None
-    assert c_se.borrow_types == Option.Some(blood.prove.own_borrow_types(env.module, memo))
+    assert c_se.borrow_types == Option.Some(bloody.prove.own_borrow_types(env.module, memo))
 
     // 5. Non-vacuous cache reuse: pre-seeded all-linear table prevents pruning a dead Value drop.
     let nt = env.module.types.len()
     let sentinel = Vec.filled(nt, 1u8)
     let c_hit = PlanTypeCache { linear_types: Option.Some(sentinel.clone()) }
-    let a_hit = PlanActs { drops: [blood.cfg.Drop { slot: s_lender, steps: [], at: blood.cfg.Point.BeforeTerm { block: dead_bb }, kind: blood.cfg.DropKind.Value }], restores: [], unknown: [] }
+    let a_hit = PlanActs { drops: [bloody.cfg.Drop { slot: s_lender, steps: [], at: bloody.cfg.Point.BeforeTerm { block: dead_bb }, kind: bloody.cfg.DropKind.Value }], restores: [], unknown: [] }
     let _ = plan_s2_prune_scope_ends(g2, env, p, memo, lenders, mut c_hit, mut a_hit)
     assert a_hit.drops.len() == 1 && c_hit.linear_types == Option.Some(sentinel.clone())
     assert c_hit.borrow_types is Option.None
     let c_fresh = PlanTypeCache {}
-    let a_fresh = PlanActs { drops: [blood.cfg.Drop { slot: s_lender, steps: [], at: blood.cfg.Point.BeforeTerm { block: dead_bb }, kind: blood.cfg.DropKind.Value }], restores: [], unknown: [] }
+    let a_fresh = PlanActs { drops: [bloody.cfg.Drop { slot: s_lender, steps: [], at: bloody.cfg.Point.BeforeTerm { block: dead_bb }, kind: bloody.cfg.DropKind.Value }], restores: [], unknown: [] }
     let _ = plan_s2_prune_scope_ends(g2, env, p, memo, lenders, mut c_fresh, mut a_fresh)
-    assert a_fresh.drops.len() == 0 && c_fresh.linear_types == Option.Some(blood.prove.own_linear_types(env.module, memo))
+    assert a_fresh.drops.len() == 0 && c_fresh.linear_types == Option.Some(bloody.prove.own_linear_types(env.module, memo))
 
     // 6. plan_slots keeps linear_types lazy when no ScopeEnd/Maybe drop fires, and restores a seeded cache.
     let c_sl = PlanTypeCache {}
@@ -212,9 +212,9 @@ test "own plan s2_prune: PlanTypeCache stays lazy on skipped paths and reuses ca
     let pb_l = compile_probe_closed("${GATE_STD}${GATE_LINEAR}fn t(mut p: (Fd, u64)) -> u64 { let old = move p.0; p.0 = open(1u64); shut(move old) }", ".t")?
     let ch_l = check_body_full(pb_l.cfg, pb_l.env, pb_l.callees, Option<u32>.None)?
     let env_l = gate_env(ch_l.cfg, pb_l.env)?
-    let pl_l = plan_cfg(ch_l.cfg, pb_l.env, ch_l.domains, ch_l.mode, ch_l.flow, ch_l.live, ch_l.facts, Map.new<blood.cfg.OpId, compiler.CSignature>(), mut env_l)?
+    let pl_l = plan_cfg(ch_l.cfg, pb_l.env, ch_l.domains, ch_l.mode, ch_l.flow, ch_l.live, ch_l.facts, Map.new<bloody.cfg.OpId, compiler.CSignature>(), mut env_l)?
     let memo_l = compiler.abi_memo(env_l.module)
-    let want_lin = blood.prove.own_linear_types(env_l.module, memo_l)
+    let want_lin = bloody.prove.own_linear_types(env_l.module, memo_l)
     assert want_lin.len() > 0
     let p_l = pl_l.plan
     let c_lin = PlanTypeCache {}
@@ -222,9 +222,9 @@ test "own plan s2_prune: PlanTypeCache stays lazy on skipped paths and reuses ca
     assert c_lin.linear_types == Option.Some(want_lin) && c_lin.borrow_types is Option.None
 
     // 8. borrow_types reuse (pre-seeded sentinel stays intact) and unextended base_tb retention on RtBindBorrow.
-    assert blood.prove.own_borrow_types(env.module, memo).len() > 0
+    assert bloody.prove.own_borrow_types(env.module, memo).len() > 0
     let c_tb = PlanTypeCache { borrow_types: Option.Some([]) }
-    let a_tb = PlanActs { drops: [blood.cfg.Drop { slot: s_lender, steps: [], at: blood.cfg.Point.BeforeTerm { block: dead_bb }, kind: blood.cfg.DropKind.ScopeEnd }], restores: [], unknown: [] }
+    let a_tb = PlanActs { drops: [bloody.cfg.Drop { slot: s_lender, steps: [], at: bloody.cfg.Point.BeforeTerm { block: dead_bb }, kind: bloody.cfg.DropKind.ScopeEnd }], restores: [], unknown: [] }
     let _ = plan_s2_prune_scope_ends(g2, env, p, memo, lenders, mut c_tb, mut a_tb)
     assert c_tb.borrow_types == Option.Some([]) && c_tb.linear_types is Option.None
     let rt_extra = """
@@ -239,16 +239,16 @@ fn ignore_wrap_bfd(mut dst: WrapFd, b: BorrowedFd) { let _ = b.raw; let _ = use_
     let pb_r = compile_probe_closed("${rt_extra}fn t(outer: BorrowedFd) -> i32 { let h = WrapFd { fd: outer }; { let f = OwnedFd { s: std.text.concat(\"ab\", \"cd\"), raw: 7i32 }; let b = bind_bfd(f, BorrowedFd { raw: f.raw }); ignore_wrap_bfd(mut h, b) }; use_wrap(h) }", ".t")?
     let ch_r = check_body_full(pb_r.cfg, pb_r.env, pb_r.callees, Option<u32>.None)?
     let env_r = gate_env(ch_r.cfg, pb_r.env)?
-    let pl_r = plan_cfg(ch_r.cfg, pb_r.env, ch_r.domains, ch_r.mode, ch_r.flow, ch_r.live, ch_r.facts, Map.new<blood.cfg.OpId, compiler.CSignature>(), mut env_r)?
+    let pl_r = plan_cfg(ch_r.cfg, pb_r.env, ch_r.domains, ch_r.mode, ch_r.flow, ch_r.live, ch_r.facts, Map.new<bloody.cfg.OpId, compiler.CSignature>(), mut env_r)?
     let memo_r = compiler.abi_memo(env_r.module)
-    assert blood.prove.own_borrow_types(env_r.module, memo_r).len() == 0
+    assert bloody.prove.own_borrow_types(env_r.module, memo_r).len() == 0
     assert s2_rt_borrow_roots(pl_r.graph, env_r, pl_r.plan).len() > 0
     let rs_slot = env_r.header.slots.len().to_u32()
     env_r.header.slots.push(compiler.BirSlot { kind: compiler.BirSlotKind.Local, ..env_r.header.slots[0].clone() })
     let r_lenders = Vec.filled(env_r.header.slots.len(), false)
     r_lenders[rs_slot.to_u64()] = true
     let c_rt = PlanTypeCache {}
-    let a_rt = PlanActs { drops: [blood.cfg.Drop { slot: rs_slot, steps: [], at: blood.cfg.Point.BeforeTerm { block: pl_r.graph.entry }, kind: blood.cfg.DropKind.ScopeEnd }], restores: [], unknown: [] }
+    let a_rt = PlanActs { drops: [bloody.cfg.Drop { slot: rs_slot, steps: [], at: bloody.cfg.Point.BeforeTerm { block: pl_r.graph.entry }, kind: bloody.cfg.DropKind.ScopeEnd }], restores: [], unknown: [] }
     let _ = plan_s2_prune_scope_ends(pl_r.graph, env_r, pl_r.plan, memo_r, r_lenders, mut c_rt, mut a_rt)
     assert c_rt.borrow_types == Option.Some([]) && c_rt.linear_types is Option.None
 }
@@ -258,27 +258,27 @@ test "own plan s2_prune: s2_xfer_op preserves or clears active dst loans across 
     let pb = compile_probe_closed("${GATE_STD}${GATE_LINEAR}${GATE_S2_STD}${S2P_EXTRA}${src}", ".t")?
     let checked = check_body_full(pb.cfg, pb.env, pb.callees, Option<u32>.None)?
     let env = gate_env(checked.cfg, pb.env)?
-    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<blood.cfg.OpId, compiler.CSignature>(), mut env)?
+    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<bloody.cfg.OpId, compiler.CSignature>(), mut env)?
     let g = planned.graph
     let p = planned.plan
     let memo = compiler.abi_memo(env.module)
-    let tb = blood.prove.own_borrow_types(env.module, memo)
-    let vn = blood.prove.own_value_nominal_types(env.module, memo)
+    let tb = bloody.prove.own_borrow_types(env.module, memo)
+    let vn = bloody.prove.own_value_nominal_types(env.module, memo)
     let nt = if p.temps.flags.len() > g.temps.rows.len() { p.temps.flags.len() } else { g.temps.rows.len() }
     let ns = env.header.slots.len()
     let s2b = Vec.filled(ns, std.u32.MAX)
-    let call_op_opt: Option<blood.cfg.OpId> = .None
-    let tv_opt: Option<blood.cfg.TempId> = .None
-    let tu_opt: Option<blood.cfg.TempId> = .None
+    let call_op_opt: Option<bloody.cfg.OpId> = .None
+    let tv_opt: Option<bloody.cfg.TempId> = .None
+    let tu_opt: Option<bloody.cfg.TempId> = .None
     for i in 0..g.ops.rows.len() {
-        let oi: blood.cfg.OpId = blood.Ordinal.of(i)
-        if g.ops.rows[i] is blood.cfg.Op.Call { dst, .. } {
-            if blood.prove.own_ty_borrows(tb, s2_temp_bir_ty(g, env, p, dst)) && call_op_opt is .None {
+        let oi: bloody.cfg.OpId = bloody.Ordinal.of(i)
+        if g.ops.rows[i] is bloody.cfg.Op.Call { dst, .. } {
+            if bloody.prove.own_ty_borrows(tb, s2_temp_bir_ty(g, env, p, dst)) && call_op_opt is .None {
                 call_op_opt = .Some(oi)
                 tv_opt = .Some(dst)
             }
-        } else if g.ops.rows[i] is blood.cfg.Op.Pure { dst, .. } {
-            if blood.cfg.cfg_defines(env, dst) && !s2_temp_carries(g, env, p, tb, vn, dst) && tu_opt is .None {
+        } else if g.ops.rows[i] is bloody.cfg.Op.Pure { dst, .. } {
+            if bloody.cfg.cfg_defines(env, dst) && !s2_temp_carries(g, env, p, tb, vn, dst) && tu_opt is .None {
                 tu_opt = .Some(dst)
             }
         }
@@ -286,22 +286,22 @@ test "own plan s2_prune: s2_xfer_op preserves or clears active dst loans across 
     let .Some(ocall) = call_op_opt else { assert false; return }
     let .Some(tv) = tv_opt else { assert false; return }
     let .Some(tu) = tu_opt else { assert false; return }
-    let tv32 = blood.Ordinal.index(tv).to_u32()
-    let tu32 = blood.Ordinal.index(tu).to_u32()
-    assert tv32 != tu32 && blood.cfg.cfg_defines(env, tv) && blood.cfg.cfg_defines(env, tu)
-    let blood.cfg.Op.Call { callee, args: cargs, .. } = g.op_view(ocall) else { assert false; return }
+    let tv32 = bloody.Ordinal.index(tv).to_u32()
+    let tu32 = bloody.Ordinal.index(tu).to_u32()
+    assert tv32 != tu32 && bloody.cfg.cfg_defines(env, tv) && bloody.cfg.cfg_defines(env, tu)
+    let bloody.cfg.Op.Call { callee, args: cargs, .. } = g.op_view(ocall) else { assert false; return }
     let cargs_owned = cargs.clone()
     let g2 = g.clone()
     let p2 = p.clone()
     let base_emit = env.op_at(ocall)
     // 1. `Op.Read` self-alias: `steps = []` keeps bits; `steps = [Field(0)]` with `!carries` clears bits.
-    let pl_whole = blood.push_id(mut g2.places, blood.cfg.Place { root: blood.cfg.Root.Temp { temp: tu }, steps: [], ty: blood.TY_ZERO, path: blood.Ordinal.of(0u64), up: .None })
-    let pl_proj = blood.push_id(mut g2.places, blood.cfg.Place { root: blood.cfg.Root.Temp { temp: tu }, steps: [blood.cfg.Step.Field { index: 0u32 }], ty: blood.TY_ZERO, path: blood.Ordinal.of(0u64), up: .Some(pl_whole) })
-    let dummy_op: blood.cfg.OpId = blood.Ordinal.of(0u64)
-    let us_whole = blood.push_id(mut g2.uses, blood.cfg.UseSite { place: pl_whole, how: blood.cfg.Use.Copy, op: dummy_op })
-    let us_proj = blood.push_id(mut g2.uses, blood.cfg.UseSite { place: pl_proj, how: blood.cfg.Use.Copy, op: dummy_op })
-    let or_whole = blood.push_id(mut g2.ops, blood.cfg.Op.Read { dst: tu, site: us_whole })
-    let or_proj = blood.push_id(mut g2.ops, blood.cfg.Op.Read { dst: tu, site: us_proj })
+    let pl_whole = bloody.push_id(mut g2.places, bloody.cfg.Place { root: bloody.cfg.Root.Temp { temp: tu }, steps: [], ty: bloody.TY_ZERO, path: bloody.Ordinal.of(0u64), up: .None })
+    let pl_proj = bloody.push_id(mut g2.places, bloody.cfg.Place { root: bloody.cfg.Root.Temp { temp: tu }, steps: [bloody.cfg.Step.Field { index: 0u32 }], ty: bloody.TY_ZERO, path: bloody.Ordinal.of(0u64), up: .Some(pl_whole) })
+    let dummy_op: bloody.cfg.OpId = bloody.Ordinal.of(0u64)
+    let us_whole = bloody.push_id(mut g2.uses, bloody.cfg.UseSite { place: pl_whole, how: bloody.cfg.Use.Copy, op: dummy_op })
+    let us_proj = bloody.push_id(mut g2.uses, bloody.cfg.UseSite { place: pl_proj, how: bloody.cfg.Use.Copy, op: dummy_op })
+    let or_whole = bloody.push_id(mut g2.ops, bloody.cfg.Op.Read { dst: tu, site: us_whole })
+    let or_proj = bloody.push_id(mut g2.ops, bloody.cfg.Op.Read { dst: tu, site: us_proj })
     env.set_op(or_whole, base_emit.clone())
     env.set_op(or_proj, base_emit.clone())
     let empty_b: Vec<bool> = []
@@ -316,9 +316,9 @@ test "own plan s2_prune: s2_xfer_op preserves or clears active dst loans across 
     s2_xfer_op(ctx1, or_proj, mut rl, mut sl)
     assert !s2_bit_has(rl.bits, 1u64, tu32.to_u64(), 0u64)
     // 2. `Op.Make`: self-alias preserves old bit (and `Repeat` self-alias preserves old bit); non-alias clears old bit.
-    let om_self = blood.push_id(mut g2.ops, blood.cfg.Op.Make { dst: tv, shape: blood.cfg.Shape.Tuple, parts: [tv] })
-    let om_rep = blood.push_id(mut g2.ops, blood.cfg.Op.Make { dst: tv, shape: blood.cfg.Shape.Repeat, parts: [tv] })
-    let om_other = blood.push_id(mut g2.ops, blood.cfg.Op.Make { dst: tv, shape: blood.cfg.Shape.Tuple, parts: [tu] })
+    let om_self = bloody.push_id(mut g2.ops, bloody.cfg.Op.Make { dst: tv, shape: bloody.cfg.Shape.Tuple, parts: [tv] })
+    let om_rep = bloody.push_id(mut g2.ops, bloody.cfg.Op.Make { dst: tv, shape: bloody.cfg.Shape.Repeat, parts: [tv] })
+    let om_other = bloody.push_id(mut g2.ops, bloody.cfg.Op.Make { dst: tv, shape: bloody.cfg.Shape.Tuple, parts: [tu] })
     env.set_op(om_self, base_emit.clone())
     env.set_op(om_rep, base_emit.clone())
     env.set_op(om_other, base_emit.clone())
@@ -331,13 +331,13 @@ test "own plan s2_prune: s2_xfer_op preserves or clears active dst loans across 
     s2_xfer_op(ctx2, om_other, mut rl, mut sl)
     assert !s2_bit_has(rl.bits, 1u64, tv32.to_u64(), 1u64)
     // 3. `Op.Intrinsic`: `BlackBox(tv)` keeps bit; `BlackBox(tu)` replaces with `tu`'s bit; `BufPush(slot, tv)` copies before clearing `tv`.
-    let oi_bb_self = blood.push_id(mut g2.ops, blood.cfg.Op.Intrinsic { dst: tv, row: blood.intrinsics.IntrinsicId.BlackBox, args: [blood.cfg.Arg.Temp { temp: tv }] })
-    let oi_bb_other = blood.push_id(mut g2.ops, blood.cfg.Op.Intrinsic { dst: tv, row: blood.intrinsics.IntrinsicId.BlackBox, args: [blood.cfg.Arg.Temp { temp: tu }] })
-    let pl_loc = blood.push_id(mut g2.places, blood.cfg.Place { root: blood.cfg.Root.Local { local: blood.Ordinal.of(0u64) }, steps: [], ty: blood.TY_ZERO, path: blood.Ordinal.of(0u64), up: .None })
-    let us_loc = blood.push_id(mut g2.uses, blood.cfg.UseSite { place: pl_loc, how: blood.cfg.Use.Mut, op: dummy_op })
-    let oi_push = blood.push_id(mut g2.ops, blood.cfg.Op.Intrinsic { dst: tv, row: blood.intrinsics.IntrinsicId.BufPush, args: [blood.cfg.Arg.Site { site: us_loc }, blood.cfg.Arg.Temp { temp: tv }] })
-    let us_tv = blood.push_id(mut g2.uses, blood.cfg.UseSite { place: pl_whole, how: blood.cfg.Use.View, op: dummy_op })
-    let oi_lend_site = blood.push_id(mut g2.ops, blood.cfg.Op.Intrinsic { dst: tu, row: blood.intrinsics.IntrinsicId.Lend, args: [blood.cfg.Arg.Site { site: us_tv }] })
+    let oi_bb_self = bloody.push_id(mut g2.ops, bloody.cfg.Op.Intrinsic { dst: tv, row: bloody.intrinsics.IntrinsicId.BlackBox, args: [bloody.cfg.Arg.Temp { temp: tv }] })
+    let oi_bb_other = bloody.push_id(mut g2.ops, bloody.cfg.Op.Intrinsic { dst: tv, row: bloody.intrinsics.IntrinsicId.BlackBox, args: [bloody.cfg.Arg.Temp { temp: tu }] })
+    let pl_loc = bloody.push_id(mut g2.places, bloody.cfg.Place { root: bloody.cfg.Root.Local { local: bloody.Ordinal.of(0u64) }, steps: [], ty: bloody.TY_ZERO, path: bloody.Ordinal.of(0u64), up: .None })
+    let us_loc = bloody.push_id(mut g2.uses, bloody.cfg.UseSite { place: pl_loc, how: bloody.cfg.Use.Mut, op: dummy_op })
+    let oi_push = bloody.push_id(mut g2.ops, bloody.cfg.Op.Intrinsic { dst: tv, row: bloody.intrinsics.IntrinsicId.BufPush, args: [bloody.cfg.Arg.Site { site: us_loc }, bloody.cfg.Arg.Temp { temp: tv }] })
+    let us_tv = bloody.push_id(mut g2.uses, bloody.cfg.UseSite { place: pl_whole, how: bloody.cfg.Use.View, op: dummy_op })
+    let oi_lend_site = bloody.push_id(mut g2.ops, bloody.cfg.Op.Intrinsic { dst: tu, row: bloody.intrinsics.IntrinsicId.Lend, args: [bloody.cfg.Arg.Site { site: us_tv }] })
     env.set_op(oi_bb_self, base_emit.clone())
     env.set_op(oi_bb_other, base_emit.clone())
     env.set_op(oi_push, base_emit.clone())
@@ -356,8 +356,8 @@ test "own plan s2_prune: s2_xfer_op preserves or clears active dst loans across 
     s2_xfer_op(ctx3, oi_lend_site, mut rl, mut sl)
     assert !s2_bit_has(rl.bits, 1u64, tu32.to_u64(), 4u64)
     // 4. Borrow-returning `Op.Call`: self-alias preserves old bit via lazy `saved`; non-alias clears stale bit.
-    let oc_self = blood.push_id(mut g2.ops, blood.cfg.Op.Call { dst: tv, callee, args: [blood.cfg.Arg.Temp { temp: tv }], type_args: [], evidence: [], conventions: [blood.Binder.View] })
-    let oc_other = blood.push_id(mut g2.ops, blood.cfg.Op.Call { dst: tv, callee, args: cargs_owned, type_args: [], evidence: [], conventions: [blood.Binder.View] })
+    let oc_self = bloody.push_id(mut g2.ops, bloody.cfg.Op.Call { dst: tv, callee, args: [bloody.cfg.Arg.Temp { temp: tv }], type_args: [], evidence: [], conventions: [bloody.Binder.View] })
+    let oc_other = bloody.push_id(mut g2.ops, bloody.cfg.Op.Call { dst: tv, callee, args: cargs_owned, type_args: [], evidence: [], conventions: [bloody.Binder.View] })
     env.set_op(oc_self, base_emit.clone())
     env.set_op(oc_other, base_emit)
     let ctx4 = S2XferCtx { g: g2, env, p: p2, memo, tb, has_handle: empty_b, vn, slot_to_bit: s2b, cap_off: empty_u, cap_touches: empty_c }
@@ -446,51 +446,51 @@ fn sink_bfd(b: BorrowedFd) -> i32 { b.raw }
     let pb = compile_probe_closed("${extra}fn t(outer: BorrowedFd) -> i32 { let h = WrapFd { fd: outer }; { let f = OwnedFd { s: std.text.concat(\"ab\", \"cd\"), raw: 7i32 }; let b = bind_bfd(f, BorrowedFd { raw: f.raw }); ignore_wrap_bfd(mut h, b) }; use_wrap(h) }", ".t")?
     let checked = check_body_full(pb.cfg, pb.env, pb.callees, Option<u32>.None)?
     let env = gate_env(checked.cfg, pb.env)?
-    assert blood.prove.own_borrow_types(env.module, compiler.abi_memo(env.module)).len() == 0
-    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<blood.cfg.OpId, compiler.CSignature>(), mut env)?
-    let fb = blood.cfg.emit_bir(env, planned)?
+    assert bloody.prove.own_borrow_types(env.module, compiler.abi_memo(env.module)).len() == 0
+    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<bloody.cfg.OpId, compiler.CSignature>(), mut env)?
+    let fb = bloody.cfg.emit_bir(env, planned)?
     compiler.verify_fn(env.module, fb)?
     assert gate_s2_raw_drops(fb, 2u32) == 0
     assert gate_frees(fb, 2u32) == 0
-    blood.prove.verify_bir_own(env.module, fb)?
+    bloody.prove.verify_bir_own(env.module, fb)?
 }
 
 priv struct S2pFixture {
-    priv g: blood.cfg.Cfg
-    priv env: blood.cfg.WriteEnv
-    priv p: blood.cfg.Plan
+    priv g: bloody.cfg.Cfg
+    priv env: bloody.cfg.WriteEnv
+    priv p: bloody.cfg.Plan
     priv memo: compiler.AbiMemo
     priv tb: Vec<bool>
     priv succ_off: Vec<u32>
     priv succ_ids: Vec<u32>
 }
 
-priv fn s2p_fixture(extra: str, src: str) -> S2pFixture fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported, blood.cfg.WriteGap } {
+priv fn s2p_fixture(extra: str, src: str) -> S2pFixture fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported, bloody.cfg.WriteGap } {
     let pb = compile_probe_closed("${GATE_STD}${GATE_LINEAR}${GATE_S2_STD}${S2P_EXTRA}${extra}${src}", ".t")?
     let checked = check_body_full(pb.cfg, pb.env, pb.callees, Option<u32>.None)?
     let env = gate_env(checked.cfg, pb.env)?
-    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<blood.cfg.OpId, compiler.CSignature>(), mut env)?
+    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<bloody.cfg.OpId, compiler.CSignature>(), mut env)?
     let g = planned.graph
     let nb = g.blocks.rows.len()
     let succ_off: Vec<u32> = Vec.with_capacity(nb + 1)
     let succ_ids: Vec<u32> = Vec.with_capacity(nb * 2)
     for bi in 0..nb {
         succ_off.push(succ_ids.len().to_u32())
-        for to in blood.cfg.term_targets(g.blocks.rows[bi].term) { succ_ids.push(blood.Ordinal.index(to).to_u32()) }
+        for to in bloody.cfg.term_targets(g.blocks.rows[bi].term) { succ_ids.push(bloody.Ordinal.index(to).to_u32()) }
     }
     succ_off.push(succ_ids.len().to_u32())
     let memo = compiler.abi_memo(env.module)
-    let tb = blood.prove.own_borrow_types(env.module, memo)
+    let tb = bloody.prove.own_borrow_types(env.module, memo)
     S2pFixture { g, env, p: planned.plan, memo, tb, succ_off, succ_ids }
 }
 
-priv fn s2p_call_touch_counts(g: blood.cfg.Cfg, off: Vec<u32>) -> Vec<u64> {
+priv fn s2p_call_touch_counts(g: bloody.cfg.Cfg, off: Vec<u32>) -> Vec<u64> {
     let counts: Vec<u64> = []
     if off.len() == 0 { return counts }
     for bi in 0..g.blocks.rows.len() {
         for oi in g.blocks.rows[bi].ops {
-            let idx = blood.Ordinal.index(oi)
-            if g.ops.rows[idx] is blood.cfg.Op.Call {
+            let idx = bloody.Ordinal.index(oi)
+            if g.ops.rows[idx] is bloody.cfg.Op.Call {
                 counts.push(off[idx + 1].to_u64() - off[idx].to_u64())
             }
         }
@@ -509,9 +509,9 @@ priv fn s2p_touches_eq(a_off: Vec<u32>, a_flat: Vec<S2CapTouch>, b_off: Vec<u32>
     true
 }
 
-priv fn s2p_find_struct_ty(env: blood.cfg.WriteEnv, g: blood.cfg.Cfg, p: blood.cfg.Plan) -> u32 {
+priv fn s2p_find_struct_ty(env: bloody.cfg.WriteEnv, g: bloody.cfg.Cfg, p: bloody.cfg.Plan) -> u32 {
     for ti in 0..g.temps.rows.len() {
-        let bty = s2_temp_bir_ty(g, env, p, blood.Ordinal.of(ti))
+        let bty = s2_temp_bir_ty(g, env, p, bloody.Ordinal.of(ti))
         if bty.to_u64() < env.module.types.len() && (env.module.types[bty.to_u64()] is compiler.BirTypeNode.Struct) {
             return bty
         }
@@ -519,7 +519,7 @@ priv fn s2p_find_struct_ty(env: blood.cfg.WriteEnv, g: blood.cfg.Cfg, p: blood.c
     std.u32.MAX
 }
 
-priv fn s2p_mark_ty_callable(mut env: blood.cfg.WriteEnv, target_bty: u32) {
+priv fn s2p_mark_ty_callable(mut env: bloody.cfg.WriteEnv, target_bty: u32) {
     let unk_ty = env.module.types.len().to_u32()
     for i in 0..env.types.len() {
         if env.types[i] == target_bty { env.types[i] = unk_ty }
@@ -595,21 +595,21 @@ test "own plan s2_analysis: stack-closure call touches match across shared block
     // Isolate sparse `!unk` `mut_hold_mask` by eliding `ext()` (call 2), then isolate `unk` `mut_hold_slots` by eliding `s2p_run0` (call 1).
     let env_sparse = f_mut.env
     s2p_mark_ty_callable(mut env_sparse, tag_ty)
-    let call_ops: Vec<blood.cfg.OpId> = []
+    let call_ops: Vec<bloody.cfg.OpId> = []
     for bi in 0..f_mut.g.blocks.rows.len() {
         for oi in f_mut.g.blocks.rows[bi].ops {
-            if f_mut.g.ops.rows[blood.Ordinal.index(oi)] is blood.cfg.Op.Call { call_ops.push(oi) }
+            if f_mut.g.ops.rows[bloody.Ordinal.index(oi)] is bloody.cfg.Op.Call { call_ops.push(oi) }
         }
     }
     let oe_run0 = env_sparse.op_at(call_ops[1])
     let oe_ext = env_sparse.op_at(call_ops[2])
-    env_sparse.set_op(call_ops[2], blood.cfg.OpEmit { elide_read: true, ..oe_ext })
+    env_sparse.set_op(call_ops[2], bloody.cfg.OpEmit { elide_read: true, ..oe_ext })
     let (m1_off, _m1_flat) = s2_stack_closure_call_touches(f_mut.g, env_sparse, f_mut.p, f_mut.memo, f_mut.tb, f_mut.succ_off, f_mut.succ_ids)
     let m1_counts = s2p_call_touch_counts(f_mut.g, m1_off)
     assert m1_counts[2] == 0u64 && m1_counts[m1_counts.len() - 1] == 2u64
     let env_unk = env_sparse
-    env_unk.set_op(call_ops[2], blood.cfg.OpEmit { elide_read: false, ..env_unk.op_at(call_ops[2]) })
-    env_unk.set_op(call_ops[1], blood.cfg.OpEmit { elide_read: true, ..oe_run0 })
+    env_unk.set_op(call_ops[2], bloody.cfg.OpEmit { elide_read: false, ..env_unk.op_at(call_ops[2]) })
+    env_unk.set_op(call_ops[1], bloody.cfg.OpEmit { elide_read: true, ..oe_run0 })
     let (m2_off, _m2_flat) = s2_stack_closure_call_touches(f_mut.g, env_unk, f_mut.p, f_mut.memo, f_mut.tb, f_mut.succ_off, f_mut.succ_ids)
     let m2_counts = s2p_call_touch_counts(f_mut.g, m2_off)
     assert m2_counts[1] == 0u64 && m2_counts[m2_counts.len() - 1] == 2u64
@@ -629,9 +629,9 @@ test "own plan s2_analysis: stack-closure call touches match across shared block
     let elided_pre = false
     for bi in 0..f_pre.g.blocks.rows.len() {
         for oi in f_pre.g.blocks.rows[bi].ops {
-            if f_pre.g.ops.rows[blood.Ordinal.index(oi)] is blood.cfg.Op.Make {
+            if f_pre.g.ops.rows[bloody.Ordinal.index(oi)] is bloody.cfg.Op.Make {
                 let oe = env_pre_el.op_at(oi)
-                env_pre_el.set_op(oi, blood.cfg.OpEmit { elide_read: true, ..oe })
+                env_pre_el.set_op(oi, bloody.cfg.OpEmit { elide_read: true, ..oe })
                 elided_pre = true
             }
         }
@@ -649,10 +649,10 @@ test "own plan s2_analysis: stack-closure call touches match across shared block
     let elided_post = false
     for bi in 0..f_post.g.blocks.rows.len() {
         for oi in f_post.g.blocks.rows[bi].ops {
-            if f_post.g.ops.rows[blood.Ordinal.index(oi)] is blood.cfg.Op.Closure { captures } {
+            if f_post.g.ops.rows[bloody.Ordinal.index(oi)] is bloody.cfg.Op.Closure { captures } {
                 if captures.len() == 0 {
                     let oe = env_post.op_at(oi)
-                    env_post.set_op(oi, blood.cfg.OpEmit { elide_read: true, ..oe })
+                    env_post.set_op(oi, bloody.cfg.OpEmit { elide_read: true, ..oe })
                     elided_post = true
                 }
             }
@@ -671,32 +671,32 @@ test "own plan s2_prune: s2_xfer_intrinsic propagates loans for lending/copying 
     let env = fx.env
     let p = fx.p
     let tb = fx.tb
-    let vn = blood.prove.own_value_nominal_types(env.module, fx.memo)
+    let vn = bloody.prove.own_value_nominal_types(env.module, fx.memo)
     let nt = if p.temps.flags.len() > g.temps.rows.len() { p.temps.flags.len() } else { g.temps.rows.len() }
-    let tv_str_opt: Option<blood.cfg.TempId> = .None
-    let tv_box_opt: Option<blood.cfg.TempId> = .None
-    let tu0_opt: Option<blood.cfg.TempId> = .None
-    let tu1_opt: Option<blood.cfg.TempId> = .None
+    let tv_str_opt: Option<bloody.cfg.TempId> = .None
+    let tv_box_opt: Option<bloody.cfg.TempId> = .None
+    let tu0_opt: Option<bloody.cfg.TempId> = .None
+    let tu1_opt: Option<bloody.cfg.TempId> = .None
     for i in 0..g.ops.rows.len() {
         match g.ops.rows[i] {
-            blood.cfg.Op.Call { dst, .. } => {
+            bloody.cfg.Op.Call { dst, .. } => {
                 let bty = s2_temp_bir_ty(g, env, p, dst)
                 let is_view = bty.to_u64() < env.module.types.len() && (env.module.types[bty.to_u64()] is compiler.BirTypeNode.View)
                 if is_view && tv_box_opt is .None {
                     tv_box_opt = .Some(dst)
-                } else if blood.prove.own_ty_borrows(tb, bty) && tv_str_opt is .None {
+                } else if bloody.prove.own_ty_borrows(tb, bty) && tv_str_opt is .None {
                     tv_str_opt = .Some(dst)
                 }
             }
-            blood.cfg.Op.Pure { dst, .. } => {
+            bloody.cfg.Op.Pure { dst, .. } => {
                 let bty = s2_temp_bir_ty(g, env, p, dst)
-                if blood.cfg.cfg_defines(env, dst) && !s2_temp_carries(g, env, p, tb, vn, dst)
-                    && !s2_temp_borrowed(p, dst) && !blood.prove.own_ty_borrows(tb, bty) {
+                if bloody.cfg.cfg_defines(env, dst) && !s2_temp_carries(g, env, p, tb, vn, dst)
+                    && !s2_temp_borrowed(p, dst) && !bloody.prove.own_ty_borrows(tb, bty) {
                     if tu0_opt is .None {
                         tu0_opt = .Some(dst)
                     } else if tu1_opt is .None {
                         let .Some(prev) = tu0_opt else { assert false; return }
-                        if blood.Ordinal.index(dst) != blood.Ordinal.index(prev) { tu1_opt = .Some(dst) }
+                        if bloody.Ordinal.index(dst) != bloody.Ordinal.index(prev) { tu1_opt = .Some(dst) }
                     }
                 }
             }
@@ -707,17 +707,17 @@ test "own plan s2_prune: s2_xfer_intrinsic propagates loans for lending/copying 
     let .Some(tv_box) = tv_box_opt else { assert false; return }
     let .Some(tu0) = tu0_opt else { assert false; return }
     let .Some(tu1) = tu1_opt else { assert false; return }
-    let tvs = blood.Ordinal.index(tv_str).to_u32()
-    let tvb = blood.Ordinal.index(tv_box).to_u32()
-    let t0 = blood.Ordinal.index(tu0).to_u32()
-    let t1 = blood.Ordinal.index(tu1).to_u32()
+    let tvs = bloody.Ordinal.index(tv_str).to_u32()
+    let tvb = bloody.Ordinal.index(tv_box).to_u32()
+    let t0 = bloody.Ordinal.index(tu0).to_u32()
+    let t1 = bloody.Ordinal.index(tu1).to_u32()
     assert tvs != tvb && tvs != t0 && tvb != t0 && t0 != t1
     let g2 = g
-    let dummy_op: blood.cfg.OpId = blood.Ordinal.of(0u64)
-    let pl_s0 = blood.push_id(mut g2.places, blood.cfg.Place { root: blood.cfg.Root.Local { local: blood.Ordinal.of(0u64) }, steps: [], ty: blood.TY_ZERO, path: blood.Ordinal.of(0u64), up: .None })
-    let pl_s1 = blood.push_id(mut g2.places, blood.cfg.Place { root: blood.cfg.Root.Local { local: blood.Ordinal.of(1u64) }, steps: [], ty: blood.TY_ZERO, path: blood.Ordinal.of(0u64), up: .None })
-    let us_s0 = blood.push_id(mut g2.uses, blood.cfg.UseSite { place: pl_s0, how: blood.cfg.Use.View, op: dummy_op })
-    let us_s1 = blood.push_id(mut g2.uses, blood.cfg.UseSite { place: pl_s1, how: blood.cfg.Use.View, op: dummy_op })
+    let dummy_op: bloody.cfg.OpId = bloody.Ordinal.of(0u64)
+    let pl_s0 = bloody.push_id(mut g2.places, bloody.cfg.Place { root: bloody.cfg.Root.Local { local: bloody.Ordinal.of(0u64) }, steps: [], ty: bloody.TY_ZERO, path: bloody.Ordinal.of(0u64), up: .None })
+    let pl_s1 = bloody.push_id(mut g2.places, bloody.cfg.Place { root: bloody.cfg.Root.Local { local: bloody.Ordinal.of(1u64) }, steps: [], ty: bloody.TY_ZERO, path: bloody.Ordinal.of(0u64), up: .None })
+    let us_s0 = bloody.push_id(mut g2.uses, bloody.cfg.UseSite { place: pl_s0, how: bloody.cfg.Use.View, op: dummy_op })
+    let us_s1 = bloody.push_id(mut g2.uses, bloody.cfg.UseSite { place: pl_s1, how: bloody.cfg.Use.View, op: dummy_op })
     let s2b: Vec<u32> = [0u32, 1u32]
     let empty_b: Vec<bool> = []
     let empty_u: Vec<u32> = []
@@ -727,15 +727,15 @@ test "own plan s2_prune: s2_xfer_intrinsic propagates loans for lending/copying 
     let sl = s2_tab_new(2u64, 1u64)
     s2_tab_set_bit(mut sl, 0u32, 10u32)
     s2_tab_set_bit(mut sl, 1u32, 11u32)
-    let arg_s0: Vec<blood.cfg.Arg> = [blood.cfg.Arg.Site { site: us_s0 }]
+    let arg_s0: Vec<bloody.cfg.Arg> = [bloody.cfg.Arg.Site { site: us_s0 }]
     // 1. Place-borrowing intrinsics set slot 0's cell bit (0) and copy sloans[0] (10), dropping stale dst bits.
     let borrow_site_rows = [
-        blood.intrinsics.IntrinsicId.Lend,
-        blood.intrinsics.IntrinsicId.BufSlice,
-        blood.intrinsics.IntrinsicId.BufSliceMut,
-        blood.intrinsics.IntrinsicId.SliceSplitAtMut,
-        blood.intrinsics.IntrinsicId.RtSliceFromParts,
-        blood.intrinsics.IntrinsicId.BufStrView,
+        bloody.intrinsics.IntrinsicId.Lend,
+        bloody.intrinsics.IntrinsicId.BufSlice,
+        bloody.intrinsics.IntrinsicId.BufSliceMut,
+        bloody.intrinsics.IntrinsicId.SliceSplitAtMut,
+        bloody.intrinsics.IntrinsicId.RtSliceFromParts,
+        bloody.intrinsics.IntrinsicId.BufStrView,
     ]
     for row in borrow_site_rows {
         s2_tab_clear_row(mut rl, tvs)
@@ -745,36 +745,36 @@ test "own plan s2_prune: s2_xfer_intrinsic propagates loans for lending/copying 
     }
     // BufStrView with non-borrowing dst clears stale bit instead of propagating.
     s2_tab_set_bit(mut rl, t0, 29u32)
-    s2_xfer_intrinsic(ctx, tu0, blood.intrinsics.IntrinsicId.BufStrView, arg_s0, mut rl, mut sl)
+    s2_xfer_intrinsic(ctx, tu0, bloody.intrinsics.IntrinsicId.BufStrView, arg_s0, mut rl, mut sl)
     assert rl.bits[t0.to_u64()] == 0u64
     // Lend on Arg.Temp propagates only when dst borrows.
     s2_tab_clear_row(mut rl, t1)
     s2_tab_set_bit(mut rl, t1, 7u32)
-    let arg_t1: Vec<blood.cfg.Arg> = [blood.cfg.Arg.Temp { temp: tu1 }]
+    let arg_t1: Vec<bloody.cfg.Arg> = [bloody.cfg.Arg.Temp { temp: tu1 }]
     s2_tab_set_bit(mut rl, t0, 28u32)
-    s2_xfer_intrinsic(ctx, tu0, blood.intrinsics.IntrinsicId.Lend, arg_t1, mut rl, mut sl)
+    s2_xfer_intrinsic(ctx, tu0, bloody.intrinsics.IntrinsicId.Lend, arg_t1, mut rl, mut sl)
     assert rl.bits[t0.to_u64()] == 0u64
     s2_tab_clear_row(mut rl, tvs)
     s2_tab_set_bit(mut rl, tvs, 28u32)
-    s2_xfer_intrinsic(ctx, tv_str, blood.intrinsics.IntrinsicId.Lend, arg_t1, mut rl, mut sl)
+    s2_xfer_intrinsic(ctx, tv_str, bloody.intrinsics.IntrinsicId.Lend, arg_t1, mut rl, mut sl)
     assert rl.bits[tvs.to_u64()] == (1u64 << 7u64)
     // 2. RtBindBorrow: arg 0 borrows cell (0) + sloans (10); arg 1 copies sloans (11) without cell bit (1); self-alias preserves saved bit.
     s2_tab_clear_row(mut rl, tvs)
     s2_tab_set_bit(mut rl, tvs, 27u32)
-    let bind_sites: Vec<blood.cfg.Arg> = [blood.cfg.Arg.Site { site: us_s0 }, blood.cfg.Arg.Site { site: us_s1 }]
-    s2_xfer_intrinsic(ctx, tv_str, blood.intrinsics.IntrinsicId.RtBindBorrow, bind_sites, mut rl, mut sl)
+    let bind_sites: Vec<bloody.cfg.Arg> = [bloody.cfg.Arg.Site { site: us_s0 }, bloody.cfg.Arg.Site { site: us_s1 }]
+    s2_xfer_intrinsic(ctx, tv_str, bloody.intrinsics.IntrinsicId.RtBindBorrow, bind_sites, mut rl, mut sl)
     assert rl.bits[tvs.to_u64()] == ((1u64 << 0u64) | (1u64 << 10u64) | (1u64 << 11u64))
     s2_tab_clear_row(mut rl, tvs)
     s2_tab_set_bit(mut rl, tvs, 12u32)
-    let bind_alias: Vec<blood.cfg.Arg> = [blood.cfg.Arg.Site { site: us_s0 }, blood.cfg.Arg.Temp { temp: tv_str }]
-    s2_xfer_intrinsic(ctx, tv_str, blood.intrinsics.IntrinsicId.RtBindBorrow, bind_alias, mut rl, mut sl)
+    let bind_alias: Vec<bloody.cfg.Arg> = [bloody.cfg.Arg.Site { site: us_s0 }, bloody.cfg.Arg.Temp { temp: tv_str }]
+    s2_xfer_intrinsic(ctx, tv_str, bloody.intrinsics.IntrinsicId.RtBindBorrow, bind_alias, mut rl, mut sl)
     assert rl.bits[tvs.to_u64()] == ((1u64 << 0u64) | (1u64 << 10u64) | (1u64 << 12u64))
     // 3. Temp-copying variants (SliceSub/BlackBox/SimdFromArray/SimdToArray unconditional; StrSlice/StrSliceCopy/AtomicIntoInner gated on dst).
     let copy_arg0_rows = [
-        blood.intrinsics.IntrinsicId.SliceSub,
-        blood.intrinsics.IntrinsicId.BlackBox,
-        blood.intrinsics.IntrinsicId.SimdFromArray,
-        blood.intrinsics.IntrinsicId.SimdToArray,
+        bloody.intrinsics.IntrinsicId.SliceSub,
+        bloody.intrinsics.IntrinsicId.BlackBox,
+        bloody.intrinsics.IntrinsicId.SimdFromArray,
+        bloody.intrinsics.IntrinsicId.SimdToArray,
     ]
     for row in copy_arg0_rows {
         s2_tab_set_bit(mut rl, t0, 26u32)
@@ -782,9 +782,9 @@ test "own plan s2_prune: s2_xfer_intrinsic propagates loans for lending/copying 
         assert rl.bits[t0.to_u64()] == (1u64 << 7u64)
     }
     let gated_arg0_rows = [
-        blood.intrinsics.IntrinsicId.StrSlice,
-        blood.intrinsics.IntrinsicId.StrSliceCopy,
-        blood.intrinsics.IntrinsicId.AtomicIntoInner,
+        bloody.intrinsics.IntrinsicId.StrSlice,
+        bloody.intrinsics.IntrinsicId.StrSliceCopy,
+        bloody.intrinsics.IntrinsicId.AtomicIntoInner,
     ]
     for row in gated_arg0_rows {
         s2_tab_set_bit(mut rl, t0, 25u32)
@@ -798,9 +798,9 @@ test "own plan s2_prune: s2_xfer_intrinsic propagates loans for lending/copying 
     // 4. BufFilled / RegionSliceNew copy args[1] (not args[0]) when args[1] borrows or dst is borrowed.
     s2_tab_clear_row(mut rl, tvs)
     s2_tab_set_bit(mut rl, tvs, 14u32)
-    let fill_bor: Vec<blood.cfg.Arg> = [blood.cfg.Arg.Temp { temp: tu1 }, blood.cfg.Arg.Temp { temp: tv_str }]
-    let fill_plain: Vec<blood.cfg.Arg> = [blood.cfg.Arg.Temp { temp: tv_str }, blood.cfg.Arg.Temp { temp: tu1 }]
-    let fill_rows = [blood.intrinsics.IntrinsicId.BufFilled, blood.intrinsics.IntrinsicId.RegionSliceNew]
+    let fill_bor: Vec<bloody.cfg.Arg> = [bloody.cfg.Arg.Temp { temp: tu1 }, bloody.cfg.Arg.Temp { temp: tv_str }]
+    let fill_plain: Vec<bloody.cfg.Arg> = [bloody.cfg.Arg.Temp { temp: tv_str }, bloody.cfg.Arg.Temp { temp: tu1 }]
+    let fill_rows = [bloody.intrinsics.IntrinsicId.BufFilled, bloody.intrinsics.IntrinsicId.RegionSliceNew]
     for row in fill_rows {
         s2_tab_set_bit(mut rl, t0, 24u32)
         s2_xfer_intrinsic(ctx, tu0, row, fill_bor, mut rl, mut sl)
@@ -811,9 +811,9 @@ test "own plan s2_prune: s2_xfer_intrinsic propagates loans for lending/copying 
     // 5. BufGet into View borrows cell (0) + sloans (10); BufTake/BufPop copy sloans (10) without cell bit (0); non-carrying dst clears.
     s2_tab_clear_row(mut rl, tvb)
     s2_tab_set_bit(mut rl, tvb, 23u32)
-    s2_xfer_intrinsic(ctx, tv_box, blood.intrinsics.IntrinsicId.BufGet, arg_s0, mut rl, mut sl)
+    s2_xfer_intrinsic(ctx, tv_box, bloody.intrinsics.IntrinsicId.BufGet, arg_s0, mut rl, mut sl)
     assert rl.bits[tvb.to_u64()] == ((1u64 << 0u64) | (1u64 << 10u64))
-    let take_rows = [blood.intrinsics.IntrinsicId.BufTake, blood.intrinsics.IntrinsicId.BufPop]
+    let take_rows = [bloody.intrinsics.IntrinsicId.BufTake, bloody.intrinsics.IntrinsicId.BufPop]
     for row in take_rows {
         s2_tab_clear_row(mut rl, tvb)
         s2_tab_set_bit(mut rl, tvb, 23u32)
@@ -821,49 +821,49 @@ test "own plan s2_prune: s2_xfer_intrinsic propagates loans for lending/copying 
         assert rl.bits[tvb.to_u64()] == (1u64 << 10u64)
     }
     s2_tab_set_bit(mut rl, t0, 23u32)
-    s2_xfer_intrinsic(ctx, tu0, blood.intrinsics.IntrinsicId.BufGet, arg_s0, mut rl, mut sl)
+    s2_xfer_intrinsic(ctx, tu0, bloody.intrinsics.IntrinsicId.BufGet, arg_s0, mut rl, mut sl)
     assert rl.bits[t0.to_u64()] == 0u64
     // 6. BufPush copies args[1] and BufSet copies args[2] (ignoring args[1]) into sloans[slot], then clears dst.
     s2_tab_clear_row(mut sl, 0u32)
     s2_tab_clear_row(mut rl, tvs)
     s2_tab_set_bit(mut rl, tvs, 15u32)
-    let set_args: Vec<blood.cfg.Arg> = [blood.cfg.Arg.Site { site: us_s0 }, blood.cfg.Arg.Temp { temp: tu1 }, blood.cfg.Arg.Temp { temp: tv_str }]
-    s2_xfer_intrinsic(ctx, tv_str, blood.intrinsics.IntrinsicId.BufSet, set_args, mut rl, mut sl)
+    let set_args: Vec<bloody.cfg.Arg> = [bloody.cfg.Arg.Site { site: us_s0 }, bloody.cfg.Arg.Temp { temp: tu1 }, bloody.cfg.Arg.Temp { temp: tv_str }]
+    s2_xfer_intrinsic(ctx, tv_str, bloody.intrinsics.IntrinsicId.BufSet, set_args, mut rl, mut sl)
     assert rl.bits[tvs.to_u64()] == 0u64 && sl.bits[0] == (1u64 << 15u64)
     s2_tab_set_bit(mut rl, tvs, 16u32)
-    let push_args: Vec<blood.cfg.Arg> = [blood.cfg.Arg.Site { site: us_s0 }, blood.cfg.Arg.Temp { temp: tv_str }]
-    s2_xfer_intrinsic(ctx, tv_str, blood.intrinsics.IntrinsicId.BufPush, push_args, mut rl, mut sl)
+    let push_args: Vec<bloody.cfg.Arg> = [bloody.cfg.Arg.Site { site: us_s0 }, bloody.cfg.Arg.Temp { temp: tv_str }]
+    s2_xfer_intrinsic(ctx, tv_str, bloody.intrinsics.IntrinsicId.BufPush, push_args, mut rl, mut sl)
     assert rl.bits[tvs.to_u64()] == 0u64 && sl.bits[0] == ((1u64 << 15u64) | (1u64 << 16u64))
     // Short arg lists clear dst without trapping or mutating sloans.
-    let empty_args: Vec<blood.cfg.Arg> = []
+    let empty_args: Vec<bloody.cfg.Arg> = []
     s2_tab_set_bit(mut rl, tvs, 22u32)
-    s2_xfer_intrinsic(ctx, tv_str, blood.intrinsics.IntrinsicId.Lend, empty_args, mut rl, mut sl)
+    s2_xfer_intrinsic(ctx, tv_str, bloody.intrinsics.IntrinsicId.Lend, empty_args, mut rl, mut sl)
     assert rl.bits[tvs.to_u64()] == 0u64
     s2_tab_set_bit(mut rl, tvs, 22u32)
-    s2_xfer_intrinsic(ctx, tv_str, blood.intrinsics.IntrinsicId.RtBindBorrow, empty_args, mut rl, mut sl)
+    s2_xfer_intrinsic(ctx, tv_str, bloody.intrinsics.IntrinsicId.RtBindBorrow, empty_args, mut rl, mut sl)
     assert rl.bits[tvs.to_u64()] == 0u64
     // 7. Non-lending intrinsics across every explicit clear-dst group clear dst and leave sloans untouched.
     let clear_rows = [
-        blood.intrinsics.IntrinsicId.SizeOf,
-        blood.intrinsics.IntrinsicId.Bitcast,
-        blood.intrinsics.IntrinsicId.CarryingAdd,
-        blood.intrinsics.IntrinsicId.VolatileZeroSlice,
-        blood.intrinsics.IntrinsicId.SimdLoad,
-        blood.intrinsics.IntrinsicId.AtomicAddr,
-        blood.intrinsics.IntrinsicId.AtomicLoad,
-        blood.intrinsics.IntrinsicId.ParkU32,
-        blood.intrinsics.IntrinsicId.BufLen,
-        blood.intrinsics.IntrinsicId.BufSwap,
-        blood.intrinsics.IntrinsicId.BufIntoStrUnchecked,
-        blood.intrinsics.IntrinsicId.SliceSwap,
-        blood.intrinsics.IntrinsicId.StrFromUtf8Unchecked,
-        blood.intrinsics.IntrinsicId.Crc32IeeeUpdate,
-        blood.intrinsics.IntrinsicId.CellLoadAt,
-        blood.intrinsics.IntrinsicId.RtStrFromParts,
-        blood.intrinsics.IntrinsicId.RtBufFromParts,
-        blood.intrinsics.IntrinsicId.RtSliceMutAt,
+        bloody.intrinsics.IntrinsicId.SizeOf,
+        bloody.intrinsics.IntrinsicId.Bitcast,
+        bloody.intrinsics.IntrinsicId.CarryingAdd,
+        bloody.intrinsics.IntrinsicId.VolatileZeroSlice,
+        bloody.intrinsics.IntrinsicId.SimdLoad,
+        bloody.intrinsics.IntrinsicId.AtomicAddr,
+        bloody.intrinsics.IntrinsicId.AtomicLoad,
+        bloody.intrinsics.IntrinsicId.ParkU32,
+        bloody.intrinsics.IntrinsicId.BufLen,
+        bloody.intrinsics.IntrinsicId.BufSwap,
+        bloody.intrinsics.IntrinsicId.BufIntoStrUnchecked,
+        bloody.intrinsics.IntrinsicId.SliceSwap,
+        bloody.intrinsics.IntrinsicId.StrFromUtf8Unchecked,
+        bloody.intrinsics.IntrinsicId.Crc32IeeeUpdate,
+        bloody.intrinsics.IntrinsicId.CellLoadAt,
+        bloody.intrinsics.IntrinsicId.RtStrFromParts,
+        bloody.intrinsics.IntrinsicId.RtBufFromParts,
+        bloody.intrinsics.IntrinsicId.RtSliceMutAt,
     ]
-    let clear_args: Vec<blood.cfg.Arg> = [blood.cfg.Arg.Site { site: us_s0 }, blood.cfg.Arg.Temp { temp: tu1 }]
+    let clear_args: Vec<bloody.cfg.Arg> = [bloody.cfg.Arg.Site { site: us_s0 }, bloody.cfg.Arg.Temp { temp: tu1 }]
     let sl0_before = sl.bits[0]
     for row in clear_rows {
         s2_tab_set_bit(mut rl, tvs, 21u32)
@@ -876,54 +876,54 @@ test "own plan s2_prune: s2_step_op_backward matches UseKill and LiveRow across 
     let fx = s2p_fixture("", "fn t(a: S2Box, b: S2Box, u: u64) -> u64 { let x = a.a + u; let y = b.a + x; y }")?
     let g2 = fx.g
     let env = fx.env
-    let seed_op = g2.blocks.rows[blood.Ordinal.index(g2.entry)].ops[0]
+    let seed_op = g2.blocks.rows[bloody.Ordinal.index(g2.entry)].ops[0]
     let base_emit = env.op_at(seed_op)
-    let r0: blood.cfg.TempId = blood.Ordinal.of(0u64)
-    let r1: blood.cfg.TempId = blood.Ordinal.of(1u64)
-    let r2: blood.cfg.TempId = blood.Ordinal.of(2u64)
-    let r3: blood.cfg.TempId = blood.Ordinal.of(3u64)
-    let r4: blood.cfg.TempId = blood.Ordinal.of(4u64)
-    let r5: blood.cfg.TempId = blood.Ordinal.of(5u64)
-    let r6: blood.cfg.TempId = blood.Ordinal.of(6u64)
+    let r0: bloody.cfg.TempId = bloody.Ordinal.of(0u64)
+    let r1: bloody.cfg.TempId = bloody.Ordinal.of(1u64)
+    let r2: bloody.cfg.TempId = bloody.Ordinal.of(2u64)
+    let r3: bloody.cfg.TempId = bloody.Ordinal.of(3u64)
+    let r4: bloody.cfg.TempId = bloody.Ordinal.of(4u64)
+    let r5: bloody.cfg.TempId = bloody.Ordinal.of(5u64)
+    let r6: bloody.cfg.TempId = bloody.Ordinal.of(6u64)
     let s_wr_plain = 0u32
     let s_wr_ov = 1u32
     let s_rd = 2u32
     let s_after = 3u32
     let s_before = 4u32
     let s_whole = 5u32
-    let dummy_op: blood.cfg.OpId = blood.Ordinal.of(0u64)
-    let pl_wr_plain = blood.push_id(mut g2.places, blood.cfg.Place { root: blood.cfg.Root.Local { local: blood.Ordinal.of(s_wr_plain.to_u64()) }, steps: [], ty: blood.TY_ZERO, path: blood.Ordinal.of(0u64), up: .None })
-    let pl_wr_ov = blood.push_id(mut g2.places, blood.cfg.Place { root: blood.cfg.Root.Local { local: blood.Ordinal.of(s_wr_ov.to_u64()) }, steps: [], ty: blood.TY_ZERO, path: blood.Ordinal.of(0u64), up: .None })
-    let pl_rd = blood.push_id(mut g2.places, blood.cfg.Place { root: blood.cfg.Root.Local { local: blood.Ordinal.of(s_rd.to_u64()) }, steps: [], ty: blood.TY_ZERO, path: blood.Ordinal.of(0u64), up: .None })
-    let us_rd = blood.push_id(mut g2.uses, blood.cfg.UseSite { place: pl_rd, how: blood.cfg.Use.Copy, op: dummy_op })
+    let dummy_op: bloody.cfg.OpId = bloody.Ordinal.of(0u64)
+    let pl_wr_plain = bloody.push_id(mut g2.places, bloody.cfg.Place { root: bloody.cfg.Root.Local { local: bloody.Ordinal.of(s_wr_plain.to_u64()) }, steps: [], ty: bloody.TY_ZERO, path: bloody.Ordinal.of(0u64), up: .None })
+    let pl_wr_ov = bloody.push_id(mut g2.places, bloody.cfg.Place { root: bloody.cfg.Root.Local { local: bloody.Ordinal.of(s_wr_ov.to_u64()) }, steps: [], ty: bloody.TY_ZERO, path: bloody.Ordinal.of(0u64), up: .None })
+    let pl_rd = bloody.push_id(mut g2.places, bloody.cfg.Place { root: bloody.cfg.Root.Local { local: bloody.Ordinal.of(s_rd.to_u64()) }, steps: [], ty: bloody.TY_ZERO, path: bloody.Ordinal.of(0u64), up: .None })
+    let us_rd = bloody.push_id(mut g2.uses, bloody.cfg.UseSite { place: pl_rd, how: bloody.cfg.Use.Copy, op: dummy_op })
     // 6-op sequence: plain slot write, slot write with after/before drops (including before-drop overriding kill),
     // self-read-and-def Make, pure def-only Make, elided Make, and slot Read.
-    let op0 = blood.push_id(mut g2.ops, blood.cfg.Op.Fill { dst: pl_wr_plain, src: r0 })
-    let op1 = blood.push_id(mut g2.ops, blood.cfg.Op.Fill { dst: pl_wr_ov, src: r1 })
-    let op2 = blood.push_id(mut g2.ops, blood.cfg.Op.Make { dst: r1, shape: blood.cfg.Shape.Tuple, parts: [r1, r2] })
-    let op3 = blood.push_id(mut g2.ops, blood.cfg.Op.Make { dst: r3, shape: blood.cfg.Shape.Tuple, parts: [] })
-    let op4 = blood.push_id(mut g2.ops, blood.cfg.Op.Make { dst: r4, shape: blood.cfg.Shape.Tuple, parts: [r5] })
-    let op5 = blood.push_id(mut g2.ops, blood.cfg.Op.Read { dst: r6, site: us_rd })
+    let op0 = bloody.push_id(mut g2.ops, bloody.cfg.Op.Fill { dst: pl_wr_plain, src: r0 })
+    let op1 = bloody.push_id(mut g2.ops, bloody.cfg.Op.Fill { dst: pl_wr_ov, src: r1 })
+    let op2 = bloody.push_id(mut g2.ops, bloody.cfg.Op.Make { dst: r1, shape: bloody.cfg.Shape.Tuple, parts: [r1, r2] })
+    let op3 = bloody.push_id(mut g2.ops, bloody.cfg.Op.Make { dst: r3, shape: bloody.cfg.Shape.Tuple, parts: [] })
+    let op4 = bloody.push_id(mut g2.ops, bloody.cfg.Op.Make { dst: r4, shape: bloody.cfg.Shape.Tuple, parts: [r5] })
+    let op5 = bloody.push_id(mut g2.ops, bloody.cfg.Op.Read { dst: r6, site: us_rd })
     env.set_op(op0, base_emit.clone())
     env.set_op(op1, base_emit.clone())
     env.set_op(op2, base_emit.clone())
     env.set_op(op3, base_emit.clone())
-    env.set_op(op4, blood.cfg.OpEmit { elide_read: true, ..base_emit.clone() })
+    env.set_op(op4, bloody.cfg.OpEmit { elide_read: true, ..base_emit.clone() })
     env.set_op(op5, base_emit)
     let ops = [op0, op1, op2, op3, op4, op5]
     let nops = g2.ops.rows.len()
-    let proj0: Vec<blood.cfg.Step> = [blood.cfg.Step.Field { index: 0u32 }]
-    let proj1: Vec<blood.cfg.Step> = [blood.cfg.Step.Field { index: 0u32 }]
-    let proj2: Vec<blood.cfg.Step> = [blood.cfg.Step.Field { index: 0u32 }]
-    let drops: Vec<blood.cfg.Drop> = [
-        blood.cfg.Drop { slot: s_after, steps: proj0, at: blood.cfg.Point.AfterOp { op: op1 }, kind: blood.cfg.DropKind.Value },
-        blood.cfg.Drop { slot: s_before, steps: proj1, at: blood.cfg.Point.BeforeOp { op: op1 }, kind: blood.cfg.DropKind.Value },
-        blood.cfg.Drop { slot: s_whole, steps: [], at: blood.cfg.Point.BeforeOp { op: op1 }, kind: blood.cfg.DropKind.Value },
-        blood.cfg.Drop { slot: s_wr_ov, steps: proj2, at: blood.cfg.Point.BeforeOp { op: op1 }, kind: blood.cfg.DropKind.Value },
+    let proj0: Vec<bloody.cfg.Step> = [bloody.cfg.Step.Field { index: 0u32 }]
+    let proj1: Vec<bloody.cfg.Step> = [bloody.cfg.Step.Field { index: 0u32 }]
+    let proj2: Vec<bloody.cfg.Step> = [bloody.cfg.Step.Field { index: 0u32 }]
+    let drops: Vec<bloody.cfg.Drop> = [
+        bloody.cfg.Drop { slot: s_after, steps: proj0, at: bloody.cfg.Point.AfterOp { op: op1 }, kind: bloody.cfg.DropKind.Value },
+        bloody.cfg.Drop { slot: s_before, steps: proj1, at: bloody.cfg.Point.BeforeOp { op: op1 }, kind: bloody.cfg.DropKind.Value },
+        bloody.cfg.Drop { slot: s_whole, steps: [], at: bloody.cfg.Point.BeforeOp { op: op1 }, kind: bloody.cfg.DropKind.Value },
+        bloody.cfg.Drop { slot: s_wr_ov, steps: proj2, at: bloody.cfg.Point.BeforeOp { op: op1 }, kind: bloody.cfg.DropKind.Value },
     ]
     let after_off = Vec.filled(nops + 1, 0u32)
     let before_off = Vec.filled(nops + 1, 0u32)
-    let o1u = blood.Ordinal.index(op1)
+    let o1u = bloody.Ordinal.index(op1)
     for k in (o1u + 1)..(nops + 1) { after_off[k] = 1u32 }
     for k in (o1u + 1)..(nops + 1) { before_off[k] = 3u32 }
     let after_ids: Vec<u64> = [0u64]

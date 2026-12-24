@@ -15,11 +15,11 @@ pub const MUTEX_LOCKED_CONTENDED: u32 = 2u32;
 pub const MUTEX_POISONED: u32 = 3u32;
 
 /// `std.rt.RtTls` word 7: this thread's head of the critical sections that currently hold `T`
-/// moved out of its slot (`MutexUnwindNode`s, innermost first). `@__blood_export_unwind` walks it
+/// moved out of its slot (`MutexUnwindNode`s, innermost first). `@__bloody_export_unwind` walks it
 /// before `_longjmp` and poisons every section the skipped `defer` would have unlocked.
 pub const TLS_HELD_MUTEX: u64 = 56u64;
 /// `std.rt.RtTls` word 8: how many `@export` frames this thread is inside.
-/// `@__blood_export_enter` raises it, `@__blood_export_leave` lowers it, and a section tagged at
+/// `@__bloody_export_enter` raises it, `@__bloody_export_leave` lowers it, and a section tagged at
 /// depth `d` is poisoned only by the unwind of a frame at depth `d` — so a nested `@export` whose
 /// call traps poisons its own sections and leaves an outer frame's live lock alone.
 pub const TLS_EXPORT_DEPTH: u64 = 64u64;
@@ -118,7 +118,7 @@ pub fn Mutex.is_locked<T: ?Discard + std.Portable>(m: Mutex<T>) -> bool {
 /// Declares the cell unrecoverable: clears the owner, moves the lock word to `MUTEX_POISONED` so
 /// no thread can acquire it, and wakes every parked contender so each traps with
 /// [[mutex_trap_unrecoverable]] instead of parking forever. This is the transition a trap-unwind
-/// guard performs once `T` may have been moved out of `slot_a`: `@__blood_export_unwind` performs
+/// guard performs once `T` may have been moved out of `slot_a`: `@__bloody_export_unwind` performs
 /// it for every section linked on [[TLS_HELD_MUTEX]] when a trap `_longjmp`s past the skipped
 /// `defer`, and `std.sync` tests replay it here. A normal `fail` never poisons: its defers write
 /// `T` back, pop the node and unlock.
@@ -401,13 +401,13 @@ priv fn mutex_unlock_slow(state_a: u64, owner_a: u64, id_a: u64, initial: u32, o
 }
 
 /// One critical section whose `T` is currently moved out of its slot: `{ prev, state_a, owner_a,
-/// depth, wake_a, wake_b }`, the node `@__blood_export_unwind` reads at exactly those six offsets.
+/// depth, wake_a, wake_b }`, the node `@__bloody_export_unwind` reads at exactly those six offsets.
 /// It is a stack value in the frame that runs the section, so the list costs no allocation, and
 /// `depth` is the export depth that pushed it: the unwind of the frame at that depth poisons it,
 /// and an outer frame's live lock (a smaller depth) is left alone. `wake_a` / `wake_b` name the
 /// futex words peers park on outside the lock ([[MUTEX_NODE_WAKE_A]]), `0` when there are none.
 /// `@interior_mut`: its stack address is taken via `atomic_addr` and linked into `TLS_HELD_MUTEX`,
-/// where fields are written via raw atomic stores and read by `@__blood_export_unwind`.
+/// where fields are written via raw atomic stores and read by `@__bloody_export_unwind`.
 @repr(C) @interior_mut
 priv struct MutexUnwindNode { prev: u64, state_a: u64, owner_a: u64, depth: u64, wake_a: u64, wake_b: u64 }
 @inline priv fn mutex_unwind_node_addr(node: MutexUnwindNode) -> u64 = @intrinsic("atomic_addr");

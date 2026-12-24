@@ -1,13 +1,13 @@
 /// `std.rt` lockdep environment parsing, lazy graph mapping, atfork, and thread-slot init.
 namespace std.rt;
 
-/// Parses `BLOOD_RT_LOCKDEP` (`1` -> `On`, `strict` -> `Strict`, anything else -> `Off`).
+/// Parses `BDC_RT_LOCKDEP` (`1` -> `On`, `strict` -> `Strict`, anything else -> `Off`).
 @overflow(trap)
 priv fn lockdep_parse_env(env: u64, mode: EnvCase) -> LockdepMode {
     if env == 0u64 { return LockdepMode.Off }
-    if env_has_case(env, "BLOOD_RT_LOCKDEP=strict", mode) {
+    if env_has_case(env, "BDC_RT_LOCKDEP=strict", mode) {
         LockdepMode.Strict
-    } else if env_has_case(env, "BLOOD_RT_LOCKDEP=1", mode) {
+    } else if env_has_case(env, "BDC_RT_LOCKDEP=1", mode) {
         LockdepMode.On
     } else {
         LockdepMode.Off
@@ -26,7 +26,7 @@ priv fn lockdep_probe_env() -> LockdepEnvProbe {
     LockdepEnvProbe.Read { env: rt_state_get(STATE_ENVIRON) }
 }
 
-/// Captures `BLOOD_RT_LOCKDEP` from the already-validated single-threaded `env` pointer during
+/// Captures `BDC_RT_LOCKDEP` from the already-validated single-threaded `env` pointer during
 /// [[rt_sanitize_init]] without mapping any memory (`0 B` until first lock). Returns `true` when
 /// the caller should invoke [[lockdep_register_atfork]] after dropping `ROOT_SAN_ONCE`.
 @cold
@@ -95,7 +95,7 @@ priv fn lockdep_init_graph_mem(g: u64, mode: LockdepMode) {
 /// state or double-unlocking `G_LOCK`.
 // Uses intrinsics directly (no calls to shared helpers like `ld_u32`/`st_u32`/`tls_slot_ptr`/
 // `cache_ptr`) so this function cannot call into a `StepCount.Shared` copy of a shared helper and
-// read `@__blood_steps_left` TLS when a `@budget(max_steps)` function locks a `Mutex`.
+// read `@__bloody_steps_left` TLS when a `@budget(max_steps)` function locks a `Mutex`.
 @overflow(wrap)
 priv fn lockdep_reset_graph_after_fork(g: u64, me: u64) -> bool {
     let rlx: std.sync.Ordering = std.sync.Ordering.Relaxed;
@@ -228,9 +228,9 @@ priv fn lockdep_release_slot_checked(g: u64, ts: u64, me: u64, check_tid: bool) 
 }
 
 /// POSIX `pthread_key_create` / Windows `FlsAlloc` thread-exit destructor.
-/// CDYLIB LIFETIME INVARIANT: matches `blood_win_fls_dtor` — registered only when lockdep is
+/// CDYLIB LIFETIME INVARIANT: matches `bloody_win_fls_dtor` — registered only when lockdep is
 /// enabled and stays pinned for process lifetime.
-@c_fn("blood_rt_lockdep_tls_dtor")
+@c_fn("bloody_rt_lockdep_tls_dtor")
 @overflow(wrap)
 priv fn lockdep_tls_dtor(val: u64) {
     if std.os.target_os() >= 3u8 || val <= LOCKDEP_TLS_OFF { return () }
@@ -264,7 +264,7 @@ priv fn lockdep_tls_dtor(val: u64) {
 // `lockdep_load_graph_ptr`, `lockdep_os_tid` that can enter `StepCount.Shared` when a
 // `@budget(max_steps)` function locks a `Mutex`) so the entire reachable call cone stays free of
 // TLS accesses even under `@budget(max_steps)`.
-@c_fn("blood_rt_lockdep_atfork_child")
+@c_fn("bloody_rt_lockdep_atfork_child")
 @overflow(wrap)
 priv fn lockdep_atfork_child() {
     if std.os.target_os() >= 2u8 { return () }
@@ -452,12 +452,12 @@ priv fn lockdep_unbind_thread_dtor(g: u64) {
 @overflow(trap)
 priv fn lockdep_handle_map_failure(state_at: u64, mode: LockdepMode) {
     if mode is LockdepMode.Strict {
-        lockdep_write_msg("blood lockdep: failed to map graph table (BLOOD_RT_LOCKDEP=strict); trapping\n");
+        lockdep_write_msg("bloody lockdep: failed to map graph table (BDC_RT_LOCKDEP=strict); trapping\n");
         std.rt.atomic_store_at<u32>(state_at, LD_STATE_OFF, std.sync.Ordering.Release);
         std.rt.wake_all_u32_raw(state_at);
         rt_trap(TRAP_ARENA_OUT_OF_MEMORY, 0u64);
     } else {
-        lockdep_write_msg("blood lockdep: failed to map graph table; lockdep disabled\n");
+        lockdep_write_msg("bloody lockdep: failed to map graph table; lockdep disabled\n");
         std.rt.atomic_store_at<u32>(state_at, LD_STATE_OFF, std.sync.Ordering.Release);
         std.rt.wake_all_u32_raw(state_at);
     }
@@ -489,7 +489,7 @@ priv fn lockdep_ensure_graph() -> u64 {
                     }
                     // Match `guard_fallback_env` / `rt_prof_try_late_init`: settle silently to
                     // off when `environ` cannot be read safely (e.g. glibc 2.27-2.31, static
-                    // musl, or a threaded cdylib where `BLOOD_RT_LOCKDEP` is unset).
+                    // musl, or a threaded cdylib where `BDC_RT_LOCKDEP` is unset).
                     LockdepEnvProbe.Secure | LockdepEnvProbe.Unavailable => LockdepMode.Off,
                 };
                 let next_st: u32 = match mode {
@@ -531,7 +531,7 @@ priv fn lockdep_ensure_graph() -> u64 {
                 );
                 if won {
                     std.rt.wake_all_u32_raw(state_at);
-                    lockdep_write_msg("blood lockdep: pthread_atfork failed; lockdep disabled\n");
+                    lockdep_write_msg("bloody lockdep: pthread_atfork failed; lockdep disabled\n");
                     break 0u64
                 }
                 continue(spins)
@@ -642,7 +642,7 @@ priv fn lockdep_init_thread() -> u64 {
         if bump >= LOCKDEP_MAX_THREADS {
             tls_set(TLS_LOCKDEP, LOCKDEP_TLS_OFF);
             lockdep_unlock_graph(g);
-            lockdep_warn_once(g, LD_WARN_THREADS, "blood lockdep: thread table saturated (512); skipping additional threads\n");
+            lockdep_warn_once(g, LD_WARN_THREADS, "bloody lockdep: thread table saturated (512); skipping additional threads\n");
             return 0u64
         }
         st_u32(g, G_TLS_BUMP, bump + 1u32);
@@ -680,7 +680,7 @@ priv fn lockdep_init_thread() -> u64 {
         if !lockdep_release_slot_checked(g, ts, me, false) {
             lockdep_leave_ts(ts);
         }
-        lockdep_warn_once(g, LD_WARN_TLS_KEY, "blood lockdep: failed to bind thread-exit destructor; skipping thread\n");
+        lockdep_warn_once(g, LD_WARN_TLS_KEY, "bloody lockdep: failed to bind thread-exit destructor; skipping thread\n");
         return 0u64
     }
     lockdep_leave_ts(ts);

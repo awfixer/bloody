@@ -25,4 +25,4 @@ mkdir -p "$work/bench"
 cp -R "$here" "$work/bench/concurrency-arena"
 rm -rf "$work/bench/concurrency-arena/concurrency-arena" "$work/bench/concurrency-arena/out"
 printf 'Workspace { members: ["std", "pkg/**", "bench/concurrency-arena"] }\n' > "$work/workspace.bd"
-(cd "$work" && BLOOD_STD_STORE=0 "$bdc" load --stage-only . && BLOOD_STD_STORE=0 "$bdc" --frozen build --release bench.conc.main -o "$out")
+(cd "$work" && BDC_STD_STORE=0 "$bdc" load --stage-only . && BDC_STD_STORE=0 "$bdc" --frozen build --release bench.conc.main -o "$out")

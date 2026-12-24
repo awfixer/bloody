@@ -32,7 +32,7 @@ The `.clone()` stays. Each name belongs to the new list, and the copy is worth s
 
 A dot call drops the mark on its receiver: `names.sort()` edits `names`, and only the verb says so. The [Bloody Lexicon](lexicon.md) shows how to choose a verb that does.
 
-[language.md](../skills/blood/references/language.md) has the language rules, [traps.md](../skills/blood/references/traps.md) lists refusals, and [bloody-defaults.md](bloody-defaults.md) covers tradeoffs. File a GitHub `pain` issue before working around a gap. **Pre-alpha, zero back-compat:** no shims, legacy wrappers, or `@deprecated`; delete the old path and retarget callers, tests, and docs in the same change (the rename tool migrates callers). Four small legacy surface spellings (`namespace foo;`, `@attr(key = val)`, `.len`, `Option.Some { value: }`) stay accepted in the parser for now with a lint warning and autofix/formatter normalization while tools emit only the canonical form.
+[language.md](../skills/bloody/references/language.md) has the language rules, [traps.md](../skills/bloody/references/traps.md) lists refusals, and [bloody-defaults.md](bloody-defaults.md) covers tradeoffs. File a GitHub `pain` issue before working around a gap. **Pre-alpha, zero back-compat:** no shims, legacy wrappers, or `@deprecated`; delete the old path and retarget callers, tests, and docs in the same change (the rename tool migrates callers). Four small legacy surface spellings (`namespace foo;`, `@attr(key = val)`, `.len`, `Option.Some { value: }`) stay accepted in the parser for now with a lint warning and autofix/formatter normalization while tools emit only the canonical form.
 
 **Conventions map:** [everyday idioms](#5-everyday-idioms-prefer--avoid) · [folder layout](#packages-folders-and-files) · [visibility](#visibility) · [linting](#8-linting) · [build DSLs](#build-dsls-from-ordinary-functions) · [fluent configuration](#reusable-fluent-configuration) · [UI and TUI](guide/ui.md).
 
@@ -45,7 +45,7 @@ A dot call drops the mark on its receiver: `names.sort()` edits `names`, and onl
 - **Control headers:** parenthesize callbacks, their calls, and struct literals in `if`, `while`, `match`, and `for` headers (`if xs.any({ x => x > 0 })` or `if (xs.any { x => x > 0 })`). A loop you `assert` needs parentheses too: `assert (for x in xs { .. } else { true })`.
 - **Ownership at calls:** `let i: u64 = 0` is mutable until borrowed; never write `let mut`. Parameters borrow unless marked `mut` (`f(mut x)`; a dot receiver supplies `mut`) or `move` (`f(move v)`). Returning or storing an owner from a borrow needs `move` or `.clone()`; borrowed `[T]`, `view`, and `str` do not keep their lender alive, and `.to_owned()` owns a view.
 - **Omit what context fixes:** no trailing `;` (including `namespace hello`); omit `let` and `for` binder types, generic arguments, and numeric suffixes when context fixes them (`Map.new()`, `[]`, `x + 1`, `16_777_216`; keep `Vec.with_capacity<Line>(8)` when nothing else does, and `0u8` or `let gap: u8 = '?' - ' '` when a cue is ambiguous). Char literals take the slot's integer type (`','`, `'\n'`); there is no `b'x'`.
-- **Values and prelude:** final expressions are values; bare `return` and `break` yield `()`, an empty block is `{}`, and discard blocks end `{ side_effect(); () }`. Write `s.len()`, not the field form `s.len`. Bare `@prelude` names resolve without `std.`; see [language.md](../skills/blood/references/language.md).
+- **Values and prelude:** final expressions are values; bare `return` and `break` yield `()`, an empty block is `{}`, and discard blocks end `{ side_effect(); () }`. Write `s.len()`, not the field form `s.len`. Bare `@prelude` names resolve without `std.`; see [language.md](../skills/bloody/references/language.md).
 
 ## 1. State a fact once; derive the rest
 
@@ -68,12 +68,12 @@ pub enum Door { Open, Closed, Locked }
 ```
 
 - **One id type per arena:** [`TyId`](../compiler/ir/ty.bd)/[`LocalId`](../compiler/ir/id.bd) wrap `priv raw: u32`; index arenas by `Ordinal`, not bare ints.
-- **Digests are `blood.Hash`**, never `[u8; 32]`/hex keys. **Enums for stages/modes/policies** (`FaultStage`, `CheckMode`), never `bool` flags; print text once.
+- **Digests are `bloody.Hash`**, never `[u8; 32]`/hex keys. **Enums for stages/modes/policies** (`FaultStage`, `CheckMode`), never `bool` flags; print text once.
 - **Refined types for ranges/laws**, e.g. [`type std.text.Ascii = u8 where self < 128`](../std/text.bd).
 - **Types carry proofs:** `Planned` is opaque, built only by `Planned.of`; after `if door is .Open`, don't match again.
 - **Records for independent choices:** public fields with defaults; `ui.Insets { top: 8.0 }` for one side, [`ui.Insets.all(8.0)`](../pkg/ui/slab/slab.bd) for a common combination.
 - **Seal construction** with `priv` fields/variants and a validating companion, e.g. [`Timebase.new`](../pkg/timeline/time.bd) rejects zero numerator/denominator and reduces. See [Visibility](#visibility).
-- **Closed failure sets** (`fails { Rejected, Unsupported }`); fail closed naming `Feature` (never `Feature.Other`) via one constructor (`blood.check.gap(at, feature)`).
+- **Closed failure sets** (`fails { Rejected, Unsupported }`); fail closed naming `Feature` (never `Feature.Other`) via one constructor (`bloody.check.gap(at, feature)`).
 
 ## 3. Effects at the edges
 
@@ -81,7 +81,7 @@ pub enum Door { Open, Closed, Locked }
 - **I/O behind services** wired by `provide` at entry or test (in-memory layers deterministic/cached; layers own `provide`-frame state). State preconditions with `requires lo <= hi`.
 - **Wiring `main`:** the compiler does it when it can, which is why the hello program has no `provide`. A public binary `main` with no parameters, type parameters, or `@export` gets a service's `default` layer if that layer is stateless, takes no parameters or generics, can't fail, and fits the manifest's grants. All 15 `std.sys` host services (such as `std.sys.Stdio`) declare explicit `default` layers — there is no implicit machine-layer fallback ([entry_needs.bd](../compiler/query/stage/entry_needs.bd)). Tests and overrides name the layer: `provide { std.sys.Stdio.Null } { ... }`.
 - **Layer names:** `Service.Impl`, such as `std.sys.Clock.Fixed` or `http.Client.Live` ([Service layer names](lexicon.md#service-layer-names)). Provide a single-service layer bare; bundles such as `std.sys.Host` group layers.
-- **Stateful layers:** `layer S.Impl(params): S fails { .. } { let name: T = ...; defer ...; errdefer ... }` binds `let` steps in order on the `provide` frame (LIFO drop). A step's type is required, unlike a local `let`. Params are `view`/`move`, never `mut`; header `fails` bounds initialization; each `let`/`defer`/`errdefer` is one direct non-generic call (no block, nested call, or explicit type arguments); `errdefer` cannot fail; linear `let` state is consumed once. `Shared<Mutex<T>>` auto-releases at `provide` exit unless holding raw handles/`?Discard` (`defer helper(state)` drains). Details: [Services](../skills/blood/references/language.md#services).
+- **Stateful layers:** `layer S.Impl(params): S fails { .. } { let name: T = ...; defer ...; errdefer ... }` binds `let` steps in order on the `provide` frame (LIFO drop). A step's type is required, unlike a local `let`. Params are `view`/`move`, never `mut`; header `fails` bounds initialization; each `let`/`defer`/`errdefer` is one direct non-generic call (no block, nested call, or explicit type arguments); `errdefer` cannot fail; linear `let` state is consumed once. `Shared<Mutex<T>>` auto-releases at `provide` exit unless holding raw handles/`?Discard` (`defer helper(state)` drains). Details: [Services](../skills/bloody/references/language.md#services).
 
 ## 4. Memory (Zero-RC, strict ownership)
 
@@ -178,7 +178,7 @@ When adding or changing a file dedicated to hand-tuned code, mark it if the tech
 - **Dot-chain extensions; flat nouns:** child `package.bd` only across a capability, FFI, or optional-dependency boundary (`ui.desktop`, `sql.pg`, `tls.io`, `http.tls`, `audio.sfx`); keep independent nouns flat (`http`, `toml`, `regex`, `gpu`, `color`, `motion`), never umbrellas (`pkg/text/toml`).
 - **Internal splits are plain subfolders:** no `package.bd`; facade `foo.bd` beside `foo/`; fold 3+ `x_*` into `x/`; no catch-all (`util/`, `misc/`, `helpers/`, `common/`) or stutter (`foo/foo.bd`). Keep parent's flat `namespace`; `internal/` is not a general split (see below).
 - **Breadth/size:** aim for ~15 non-test `.bd` files per folder and review >25 as qualitative guidance; CI warns at 41 to 60 and fails above 60. Split files for mixed concepts or merge hotspots, not arbitrary line counts.
-- **Tests/apps/compiler packages:** `*_tests.bd` in a `"tests"` batch; apps/tools use `kebab-case` dirs/package names (`apps/blood-loc`, `entry: "blood_loc.main"`). Only libraries meant for applications belong in `pkg/`; compiler-only packages (such as `blood_core`, planned move from `pkg/core` once the rewrite engine lands) live under `compiler/`.
+- **Tests/apps/compiler packages:** `*_tests.bd` in a `"tests"` batch; apps/tools use `kebab-case` dirs/package names (`apps/bdc-loc`, `entry: "bloody_loc.main"`). Only libraries meant for applications belong in `pkg/`; compiler-only packages (such as `bloody_core`, planned move from `pkg/core` once the rewrite engine lands) live under `compiler/`.
 - **`<pkg>.internal`:** `pub` helpers for tooling only (generated code, external fuzz) live in `namespace <pkg>.internal` in plain `internal/` with short names (`http.internal.register_leaf`); no stability promise, a stopgap until derive-only visibility. Elsewhere stay hidden per [Visibility](#visibility).
 
 ### Visibility
@@ -206,7 +206,7 @@ Never invent 2–4 letter Hungarian/file-scope prefixes (`osw_`, `osh_`, `ohx_`)
 
 ## 8. Linting
 
-`bdc lint` caches [per-definition checks](../compiler/lint/ask.bd); [RULE_META](../compiler/lint/types.bd) assigns tier/severity. Naming rules and their opt-in: [Lexicon enforcement](lexicon.md#10-enforcement). Warnings gate; advice guides review; style findings appear on normal runs. Suppress a rule with `{"allow":["<rule>"]}` in manifest-root `blood-lint.json`.
+`bdc lint` caches [per-definition checks](../compiler/lint/ask.bd); [RULE_META](../compiler/lint/types.bd) assigns tier/severity. Naming rules and their opt-in: [Lexicon enforcement](lexicon.md#10-enforcement). Warnings gate; advice guides review; style findings appear on normal runs. Suppress a rule with `{"allow":["<rule>"]}` in manifest-root `bdc-lint.json`.
 
 `--fix` edits only files its targets name (FILE|DIR|PKG or bare whole tree); callee/unrelated dirty files are never written. Directories are paths, never symbols; a symbol resolves via branch view to its file from the working directory. It stages `unmarked_copy` header edits and anchored expression rewrites, validated in memory across bounded non-overlapping passes.
 

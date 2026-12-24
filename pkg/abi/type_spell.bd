@@ -1,5 +1,5 @@
 /// How a Bloody type is spelled in C11, Metal, WGSL and HLSL: scalar lanes, SIMD and array spelling, and the
-/// prelude typedefs (`blood_f16`, `blood_cfn_t`, vectors, `blood_bytes_t`, `blood_strpool_t`, `blood_vec_<T>`)
+/// prelude typedefs (`bloody_f16`, `bloody_cfn_t`, vectors, `bloody_bytes_t`, `bloody_strpool_t`, `bloody_vec_<T>`)
 /// each declaration needs, guarded so `c_header` emits each one once.
 namespace abi
 
@@ -23,7 +23,7 @@ priv fn lane(k: std.meta.Scalar) -> Lane {
         std.meta.Scalar.I64 => Lane { c: "int64_t", metal: "long", wgsl: "", hlsl: "int64_t", short: "i64", size: 8 }
         std.meta.Scalar.F32 => Lane { c: "float", metal: "float", wgsl: "f32", hlsl: "float", short: "f32", size: 4 }
         std.meta.Scalar.F64 => Lane { c: "double", metal: "", wgsl: "", hlsl: "double", short: "f64", size: 8 }
-        std.meta.Scalar.F16 => Lane { c: "blood_f16", metal: "half", wgsl: "f16", hlsl: "float16_t", short: "f16", size: 2 }
+        std.meta.Scalar.F16 => Lane { c: "bloody_f16", metal: "half", wgsl: "f16", hlsl: "float16_t", short: "f16", size: 2 }
         std.meta.Scalar.Bool => Lane { c: "bool", metal: "bool", wgsl: "", hlsl: "", short: "bool", size: 1 }
     }
 }
@@ -88,7 +88,7 @@ priv fn align_spec(d: Dialect, n: u64) -> str { match d { Dialect.C => "_Alignas
 
 /// Bloody's in-memory SIMD alignment, matching `compiler/codegen/layout.bd`'s `simd_align`:
 /// 2/4/8/16 lanes align to their byte size capped at 16; other widths align to their lane.
-priv fn blood_simd_align(lane_size: u64, width: u32) -> u64 {
+priv fn bloody_simd_align(lane_size: u64, width: u32) -> u64 {
     if width == 2 || width == 4 || width == 8 || width == 16 {
         let s: u64 = lane_size * width.to_u64()
         if s < 16u64 { s } else { 16u64 }
@@ -102,31 +102,31 @@ priv fn emit_prelude(mut pre: Prelude, key: str, body: str) {
 /// Portable scalar IEEE-754 binary16 typedef for Clang (`_Float16`), GCC 12+ (`__FLT16_MANT_DIG__`),
 /// and older GCC / generic ISO C11 (`uint16_t` storage with identical 2-byte size & alignment).
 priv fn emit_f16_prelude(mut pre: Prelude) {
-    emit_prelude(mut pre, "blood_f16_defined",
-        "#if defined(__clang__) || defined(__FLT16_MANT_DIG__)\ntypedef _Float16 blood_f16;\n#else\ntypedef uint16_t blood_f16;\n#endif\n")
+    emit_prelude(mut pre, "bloody_f16_defined",
+        "#if defined(__clang__) || defined(__FLT16_MANT_DIG__)\ntypedef _Float16 bloody_f16;\n#else\ntypedef uint16_t bloody_f16;\n#endif\n")
 }
 
 priv fn emit_cfn_prelude(mut pre: Prelude) {
-    emit_prelude(mut pre, "blood_cfn_t_defined", "typedef void (*blood_cfn_t)(void);\n")
+    emit_prelude(mut pre, "bloody_cfn_t_defined", "typedef void (*bloody_cfn_t)(void);\n")
 }
 
 priv fn emit_iovec_prelude(mut pre: Prelude) {
-    emit_prelude(mut pre, "blood_iovec_t_defined", "typedef struct { const void *iov_base; size_t iov_len; } blood_iovec_t;\n")
+    emit_prelude(mut pre, "bloody_iovec_t_defined", "typedef struct { const void *iov_base; size_t iov_len; } bloody_iovec_t;\n")
 }
 
 priv fn emit_cnfds_prelude(mut pre: Prelude) {
-    emit_prelude(mut pre, "blood_cnfds_t_defined",
-        "#ifdef __linux__\ntypedef uint64_t blood_cnfds_t;\n#else\ntypedef uint32_t blood_cnfds_t;\n#endif\n")
+    emit_prelude(mut pre, "bloody_cnfds_t_defined",
+        "#ifdef __linux__\ntypedef uint64_t bloody_cnfds_t;\n#else\ntypedef uint32_t bloody_cnfds_t;\n#endif\n")
 }
 
 priv fn emit_coff_prelude(mut pre: Prelude) {
-    emit_prelude(mut pre, "blood_coff_t_defined",
-        "#ifdef _WIN32\ntypedef int32_t blood_coff_t;\n#else\ntypedef int64_t blood_coff_t;\n#endif\n")
+    emit_prelude(mut pre, "bloody_coff_t_defined",
+        "#ifdef _WIN32\ntypedef int32_t bloody_coff_t;\n#else\ntypedef int64_t bloody_coff_t;\n#endif\n")
 }
 
 priv fn emit_target_int_prelude(mut pre: Prelude, cty: str) {
-    if cty == "blood_cnfds_t" { emit_cnfds_prelude(mut pre) }
-    else if cty == "blood_coff_t" { emit_coff_prelude(mut pre) }
+    if cty == "bloody_cnfds_t" { emit_cnfds_prelude(mut pre) }
+    else if cty == "bloody_coff_t" { emit_coff_prelude(mut pre) }
 }
 
 priv fn spell_scalar(k: std.meta.Scalar, d: Dialect, field: str, mut pre: Prelude) -> Spelled fails { std.meta.Refused } {
@@ -190,7 +190,7 @@ priv fn spell_simd(k: std.meta.Scalar, width: u32, d: Dialect, field: str, mut p
     match d {
         Dialect.C => {
             if simd_layout_refusal(k, width) is .Some(why) { fail refuse(field, simd_refusal_text(k, width, why)) }
-            let name: str = "blood_${l.short}x${width}"
+            let name: str = "bloody_${l.short}x${width}"
             let msvc_arm64: str = if size == 8 {
                 "#elif defined(_MSC_VER) && defined(_M_ARM64)\n#include <arm_neon.h>\ntypedef __n64 ${name};\n#else\n#error \"${name} requires Clang, GCC, or MSVC ARM64 vector ABI support\"\n"
             } else if size == 16 {
@@ -217,7 +217,7 @@ priv fn spell_simd(k: std.meta.Scalar, width: u32, d: Dialect, field: str, mut p
             if l.wgsl == "" {
                 fail refuse(field, "`simd<${l.short}, ${width}>` has no WGSL vector type: `${l.short}` is not a host-shareable WGSL scalar")
             }
-            let c_align: u64 = blood_simd_align(l.size, width)
+            let c_align: u64 = bloody_simd_align(l.size, width)
             let w_align: u64 = if width == 3 { l.size * 4u64 } else { size }
             Spelled { base: "vec${width}<${l.wgsl}>", suffix: "", size, align: c_align, target_size: size, target_align: w_align }
         }
@@ -228,7 +228,7 @@ priv fn spell_simd(k: std.meta.Scalar, width: u32, d: Dialect, field: str, mut p
             if l.hlsl == "" {
                 fail refuse(field, "`simd<${l.short}, ${width}>` has no HLSL vector type: `${l.short}` is not a supported HLSL scalar")
             }
-            let c_align: u64 = blood_simd_align(l.size, width)
+            let c_align: u64 = bloody_simd_align(l.size, width)
             Spelled { base: "${l.hlsl}${width}", suffix: "", size, align: c_align, target_size: size, target_align: l.size }
         }
     }
@@ -285,26 +285,26 @@ priv fn spell_ty_checked(s: std.meta.Schema, ty: std.meta.Ty, d: Dialect, field:
 }
 
 priv fn emit_abi_intrinsics_prelude(mut pre: Prelude) {
-    emit_prelude(mut pre, "blood_abi_intrinsics_defined",
-        "#if defined(_MSC_VER) && !defined(__clang__)\n#include <intrin.h>\n#include <string.h>\n#define blood_abi_memcpy memcpy\n#define blood_abi_trap() __fastfail(7u)\n#elif defined(__clang__) || defined(__GNUC__)\n#define blood_abi_memcpy __builtin_memcpy\n#define blood_abi_trap() __builtin_trap()\n#else\n#include <stdlib.h>\n#include <string.h>\n#define blood_abi_memcpy memcpy\n#define blood_abi_trap() abort()\n#endif\n")
+    emit_prelude(mut pre, "bloody_abi_intrinsics_defined",
+        "#if defined(_MSC_VER) && !defined(__clang__)\n#include <intrin.h>\n#include <string.h>\n#define bloody_abi_memcpy memcpy\n#define bloody_abi_trap() __fastfail(7u)\n#elif defined(__clang__) || defined(__GNUC__)\n#define bloody_abi_memcpy __builtin_memcpy\n#define bloody_abi_trap() __builtin_trap()\n#else\n#include <stdlib.h>\n#include <string.h>\n#define bloody_abi_memcpy memcpy\n#define bloody_abi_trap() abort()\n#endif\n")
 }
 
 priv fn emit_bytes_prelude(mut pre: Prelude) {
     emit_abi_intrinsics_prelude(mut pre)
-    emit_prelude(mut pre, "blood_bytes_t_defined",
-        "typedef struct blood_bytes_s blood_bytes_t;\nextern uint8_t *blood_bytes_extend(blood_bytes_t *out, size_t n);\nextern const uint8_t *blood_bytes_base(const blood_bytes_t *out);\nstatic inline void blood_bytes_push(blood_bytes_t *out, const void *src, size_t n) {\n    if (n == 0) { return; }\n    uint8_t *dst = blood_bytes_extend(out, n);\n    blood_abi_memcpy(dst, src, n);\n}\n")
+    emit_prelude(mut pre, "bloody_bytes_t_defined",
+        "typedef struct bloody_bytes_s bloody_bytes_t;\nextern uint8_t *bloody_bytes_extend(bloody_bytes_t *out, size_t n);\nextern const uint8_t *bloody_bytes_base(const bloody_bytes_t *out);\nstatic inline void bloody_bytes_push(bloody_bytes_t *out, const void *src, size_t n) {\n    if (n == 0) { return; }\n    uint8_t *dst = bloody_bytes_extend(out, n);\n    bloody_abi_memcpy(dst, src, n);\n}\n")
 }
 
 priv fn emit_strpool_prelude(mut pre: Prelude) {
     emit_bytes_prelude(mut pre)
-    emit_prelude(mut pre, "blood_strpool_t_defined",
-        "typedef struct blood_strpool_s blood_strpool_t;\ntypedef struct { uint32_t off; uint32_t len; } blood_span_t;\nstatic inline blood_span_t blood_strpool_push(blood_strpool_t *pool, const char *s, size_t n) {\n    if (n > UINT32_MAX) { blood_abi_trap(); }\n    uint8_t *dst = blood_bytes_extend((blood_bytes_t *)pool, n);\n    uintptr_t raw_off = (uintptr_t)dst - (uintptr_t)blood_bytes_base((const blood_bytes_t *)pool);\n    if (raw_off > (uintptr_t)(UINT32_MAX - (uint32_t)n)) { blood_abi_trap(); }\n    if (n != 0) { blood_abi_memcpy(dst, s, n); }\n    return (blood_span_t){ (uint32_t)raw_off, (uint32_t)n };\n}\n")
+    emit_prelude(mut pre, "bloody_strpool_t_defined",
+        "typedef struct bloody_strpool_s bloody_strpool_t;\ntypedef struct { uint32_t off; uint32_t len; } bloody_span_t;\nstatic inline bloody_span_t bloody_strpool_push(bloody_strpool_t *pool, const char *s, size_t n) {\n    if (n > UINT32_MAX) { bloody_abi_trap(); }\n    uint8_t *dst = bloody_bytes_extend((bloody_bytes_t *)pool, n);\n    uintptr_t raw_off = (uintptr_t)dst - (uintptr_t)bloody_bytes_base((const bloody_bytes_t *)pool);\n    if (raw_off > (uintptr_t)(UINT32_MAX - (uint32_t)n)) { bloody_abi_trap(); }\n    if (n != 0) { bloody_abi_memcpy(dst, s, n); }\n    return (bloody_span_t){ (uint32_t)raw_off, (uint32_t)n };\n}\n")
 }
 
 priv fn emit_vec_prelude(mut pre: Prelude, elem: str, tag: str) {
-    emit_prelude(mut pre, "blood_vec_extend_defined", "extern void *blood_vec_extend(void *vec_slot, size_t count, size_t elem_size, size_t elem_align);\n")
-    emit_prelude(mut pre, "blood_vec_${tag}_defined",
-        "typedef struct blood_vec_${tag}_s blood_vec_${tag};\nstatic inline ${elem} *blood_vec_${tag}_extend(blood_vec_${tag} *out, size_t count) {\n    return (${elem} *)blood_vec_extend((void *)out, count, sizeof(${elem}), _Alignof(${elem}));\n}\nstatic inline void blood_vec_${tag}_push(blood_vec_${tag} *out, ${elem} value) {\n    ${elem} *slot = blood_vec_${tag}_extend(out, 1);\n    *slot = value;\n}\n")
+    emit_prelude(mut pre, "bloody_vec_extend_defined", "extern void *bloody_vec_extend(void *vec_slot, size_t count, size_t elem_size, size_t elem_align);\n")
+    emit_prelude(mut pre, "bloody_vec_${tag}_defined",
+        "typedef struct bloody_vec_${tag}_s bloody_vec_${tag};\nstatic inline ${elem} *bloody_vec_${tag}_extend(bloody_vec_${tag} *out, size_t count) {\n    return (${elem} *)bloody_vec_extend((void *)out, count, sizeof(${elem}), _Alignof(${elem}));\n}\nstatic inline void bloody_vec_${tag}_push(bloody_vec_${tag} *out, ${elem} value) {\n    ${elem} *slot = bloody_vec_${tag}_extend(out, 1);\n    *slot = value;\n}\n")
 }
 
 priv fn spell_vec_elem(s: std.meta.Schema, ty: std.meta.Ty, field: str, mut pre: Prelude) -> (str, str) fails { std.meta.Refused } {

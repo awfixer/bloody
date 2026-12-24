@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "blood_grammar.h"
+#include "bloody_grammar.h"
 
 #include <assert.h>
 #include <pthread.h>
@@ -60,14 +60,14 @@ struct WorkerArg {
 
 static void *worker_fn(void *arg) {
     struct WorkerArg *w = (struct WorkerArg *)arg;
-    (void)blood_thread_enter();
+    (void)bloody_thread_enter();
     uint64_t m = bg_matcher_new(w->gh);
     assert(m != 0);
     const uint8_t pfx[] = "{\"";
     assert(bg_matcher_accept_bytes(m, pfx, 2) == 1);
     w->rc = bg_matcher_fill_bitmask(m, w->out, w->mw);
     bg_matcher_free(m);
-    blood_thread_leave();
+    bloody_thread_leave();
     return NULL;
 }
 
@@ -282,7 +282,7 @@ struct StopRaceArg {
 
 static void *stop_race_fn(void *arg) {
     struct StopRaceArg *a = (struct StopRaceArg *)arg;
-    (void)blood_thread_enter();
+    (void)bloody_thread_enter();
     a->ok = 1;
     for (int iter = 0; iter < 50; iter++) {
         uint64_t m = a->use_override
@@ -299,7 +299,7 @@ static void *stop_race_fn(void *arg) {
         bg_matcher_free(m);
         if (!a->ok) break;
     }
-    blood_thread_leave();
+    bloody_thread_leave();
     return NULL;
 }
 
@@ -423,10 +423,10 @@ static void test_r3_capi_regressions(void) {
     const uint32_t stop = 0;
     assert(bg_vocab_new(bad_off1, 4, dat4, 4, &stop, 1, BG_DIALECT_XGRAMMAR) == 0);
     assert(bg_vocab_new_ex(bad_off1, 4, dat4, 4, &stop, 1, NULL, 0, 3, 0, BG_DIALECT_XGRAMMAR) == 0);
-    assert(blood_cdylib_last_trap() == 0);
+    assert(bloody_cdylib_last_trap() == 0);
     const uint32_t bad_off2[3] = {0, 0xffffffffu, 0};
     assert(bg_vocab_new(bad_off2, 3, NULL, 0, &stop, 1, BG_DIALECT_XGRAMMAR) == 0);
-    assert(blood_cdylib_last_trap() == 0);
+    assert(bloody_cdylib_last_trap() == 0);
 
     /* Fast Path 1b: nonaccepting 1-node exclusion trie ({"": false}) */
     const char *const toks[] = {"<eos>", "{", "}", ":", ",", "\"", "a\"", "a\":", "\":", "1"};
@@ -564,14 +564,14 @@ static void test_r4_capi_regressions(void) {
         int32_t err = 0;
         uint64_t g = bg_compile_json_schema_ex(vr, (const uint8_t *)bad_schemas[i], strlen(bad_schemas[i]), 0, -1, &err, 1);
         assert(g == 0 && err == BG_ERR_UNSUPPORTED);
-        assert(blood_cdylib_last_trap() == 0);
+        assert(bloody_cdylib_last_trap() == 0);
     }
     /* R5: cyclic allOf array merge hits BG_ERR_LIMIT, $ref siblings enforced, huge multipleOf:0.5 works */
     {
         const char *cyc = "{\"$defs\":{\"A\":{\"items\":{\"$ref\":\"#/$defs/A\"}}},\"allOf\":[{\"$ref\":\"#/$defs/A\"},{\"$ref\":\"#/$defs/A\"}]}";
         int32_t ce = 0;
         uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)cyc, strlen(cyc), 0, -1, &ce, 1);
-        assert(gc == 0 && ce == BG_ERR_LIMIT && blood_cdylib_last_trap() == 0);
+        assert(gc == 0 && ce == BG_ERR_LIMIT && bloody_cdylib_last_trap() == 0);
 
         const char *rsib = "{\"$defs\":{\"E\":{}},\"type\":\"string\",\"allOf\":[{\"$ref\":\"#/$defs/E\",\"minLength\":2}]}";
         int32_t re = 0;
@@ -588,11 +588,11 @@ static void test_r4_capi_regressions(void) {
         const char *bigm = "{\"type\":\"number\",\"minimum\":0,\"maximum\":2000000000000000000,\"multipleOf\":0.5}";
         int32_t be = 0;
         uint64_t gb = bg_compile_json_schema_ex(vr, (const uint8_t *)bigm, strlen(bigm), 0, -1, &be, 1);
-        assert(gb != 0 && be == BG_OK && blood_cdylib_last_trap() == 0);
+        assert(gb != 0 && be == BG_OK && bloody_cdylib_last_trap() == 0);
         const char *um64 = "{\"type\":[\"integer\",\"string\"],\"minimum\":0,\"maximum\":1,\"multipleOf\":9223372036854775808}";
         int32_t ue = 0;
         uint64_t gu = bg_compile_json_schema_ex(vr, (const uint8_t *)um64, strlen(um64), 0, -1, &ue, 1);
-        assert(gu != 0 && ue == BG_OK && blood_cdylib_last_trap() == 0);
+        assert(gu != 0 && ue == BG_OK && bloody_cdylib_last_trap() == 0);
         uint64_t mu = bg_matcher_new(gu);
         assert(bg_matcher_accept_bytes(mu, (const uint8_t *)"0", 1) == 1);
         bg_matcher_free(mu);
@@ -618,7 +618,7 @@ static void test_r4_capi_regressions(void) {
         const char *dtt = "{\"type\":\"integer\",\"minimum\":0,\"exclusiveMinimum\":true,\"exclusiveMinimum\":true}";
         int32_t de = 0;
         uint64_t gd = bg_compile_json_schema_ex(vr, (const uint8_t *)dtt, strlen(dtt), 0, -1, &de, 1);
-        assert(gd != 0 && de == BG_OK && blood_cdylib_last_trap() == 0);
+        assert(gd != 0 && de == BG_OK && bloody_cdylib_last_trap() == 0);
         uint64_t md1 = bg_matcher_new(gd);
         assert(bg_matcher_accept_bytes(md1, (const uint8_t *)"1", 1) == 1);
         bg_matcher_free(md1);
@@ -632,7 +632,7 @@ static void test_r4_capi_regressions(void) {
         for (size_t ri = 0; ri < 2; ri++) {
             int32_t ke = 0;
             uint64_t gk = bg_compile_json_schema_ex(vr, (const uint8_t *)r10_ok[ri], strlen(r10_ok[ri]), BG_FLAG_ANY_WHITESPACE, -1, &ke, 1);
-            assert(gk != 0 && ke == BG_OK && blood_cdylib_last_trap() == 0);
+            assert(gk != 0 && ke == BG_OK && bloody_cdylib_last_trap() == 0);
             uint64_t mk1 = bg_matcher_new(gk);
             assert(bg_matcher_accept_bytes(mk1, (const uint8_t *)"{\"allOf\":[]}", 12) == 1);
             assert(bg_matcher_is_complete(mk1) == 1);
@@ -654,7 +654,7 @@ static void test_r4_capi_regressions(void) {
         };
         for (size_t ri = 0; ri < 6; ri++) {
             uint64_t gt = bg_compile_structural_tag(vr, (const uint8_t *)r11_bad[ri], strlen(r11_bad[ri]), 0);
-            assert(gt == 0 && bg_vocab_last_error(vr) == BG_ERR_INVALID && blood_cdylib_last_trap() == 0);
+            assert(gt == 0 && bg_vocab_last_error(vr) == BG_ERR_INVALID && bloody_cdylib_last_trap() == 0);
         }
         {
             const char *pre = "{\"type\":\"qwen_xml_parameter\",\"json_schema\":\"{\\\"properties\\\":{\\\"a\\\":{\\\"type\\\":\\\"string\\\",\\\"allOf\\\":[]}},\\\"x\\\":";
@@ -667,18 +667,18 @@ static void test_r4_capi_regressions(void) {
             memset(deep + plen + 128u, ']', 128u);
             memcpy(deep + plen + 256u, suf, slen + 1u);
             uint64_t gt = bg_compile_structural_tag(vr, (const uint8_t *)deep, plen + 256u + slen, 0);
-            assert(gt == 0 && bg_vocab_last_error(vr) == BG_ERR_INVALID && blood_cdylib_last_trap() == 0);
+            assert(gt == 0 && bg_vocab_last_error(vr) == BG_ERR_INVALID && bloody_cdylib_last_trap() == 0);
         }
         const char *r11_unsup = "{\"type\":\"qwen_xml_parameter\",\"json_schema\":\"{\\\"properties\\\":{\\\"a\\\":{\\\"type\\\":\\\"string\\\",\\\"allOf\\\":[]}}}\"}";
         assert(bg_compile_structural_tag(vr, (const uint8_t *)r11_unsup, strlen(r11_unsup), 0) == 0);
-        assert(bg_vocab_last_error(vr) == BG_ERR_UNSUPPORTED && blood_cdylib_last_trap() == 0);
+        assert(bg_vocab_last_error(vr) == BG_ERR_UNSUPPORTED && bloody_cdylib_last_trap() == 0);
         const char *const r11_ok[2] = {
             "{\"type\":\"qwen_xml_parameter\",\"json_schema\":\" {\\\"properties\\\":{\\\"a\\\":{\\\"type\\\":\\\"string\\\"}}} \"}",
             "{\"type\":\"json_schema\",\"json_schema\":\" {\\\"type\\\":\\\"string\\\"} \"}"
         };
         for (size_t ri = 0; ri < 2; ri++) {
             uint64_t gt = bg_compile_structural_tag(vr, (const uint8_t *)r11_ok[ri], strlen(r11_ok[ri]), 0);
-            assert(gt != 0 && bg_vocab_last_error(vr) == BG_OK && blood_cdylib_last_trap() == 0);
+            assert(gt != 0 && bg_vocab_last_error(vr) == BG_OK && bloody_cdylib_last_trap() == 0);
             bg_grammar_free(gt);
         }
 
@@ -691,13 +691,13 @@ static void test_r4_capi_regressions(void) {
         for (size_t ri = 0; ri < 3; ri++) {
             int32_t ce = 0;
             uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)r12_cyc[ri], strlen(r12_cyc[ri]), 0, -1, &ce, 1);
-            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && blood_cdylib_last_trap() == 0);
+            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && bloody_cdylib_last_trap() == 0);
         }
         {
             const char *cyc_ao = "{\"allOf\":[{\"$ref\":\"#/allOf/0\"}]}";
             int32_t ce = 0;
             uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)cyc_ao, strlen(cyc_ao), 0, -1, &ce, 1);
-            assert(gc != 0 && ce == BG_OK && bg_matcher_new(gc) == 0 && blood_cdylib_last_trap() == 0);
+            assert(gc != 0 && ce == BG_OK && bg_matcher_new(gc) == 0 && bloody_cdylib_last_trap() == 0);
             bg_grammar_free(gc);
         }
         const struct { const char *tag; const char *ok1; const char *ok2; const char *bad1; const char *bad2; } r12_iso[4] = {
@@ -720,25 +720,25 @@ static void test_r4_capi_regressions(void) {
         };
         for (size_t ri = 0; ri < 4; ri++) {
             uint64_t gt = bg_compile_structural_tag(vr, (const uint8_t *)r12_iso[ri].tag, strlen(r12_iso[ri].tag), 0);
-            assert(gt != 0 && bg_vocab_last_error(vr) == BG_OK && blood_cdylib_last_trap() == 0);
+            assert(gt != 0 && bg_vocab_last_error(vr) == BG_OK && bloody_cdylib_last_trap() == 0);
             const char *oks[2] = {r12_iso[ri].ok1, r12_iso[ri].ok2};
             for (size_t oi = 0; oi < 2; oi++) {
                 if (!oks[oi]) continue;
                 uint64_t mt = bg_matcher_new(gt);
-                assert(mt != 0 && blood_cdylib_last_trap() == 0);
+                assert(mt != 0 && bloody_cdylib_last_trap() == 0);
                 assert(bg_matcher_accept_bytes(mt, (const uint8_t *)oks[oi], strlen(oks[oi])) == 1);
                 assert(bg_matcher_is_complete(mt) == 1);
                 assert(bg_matcher_accept_token(mt, 0) == 1);
-                assert(bg_matcher_is_terminated(mt) == 1 && blood_cdylib_last_trap() == 0);
+                assert(bg_matcher_is_terminated(mt) == 1 && bloody_cdylib_last_trap() == 0);
                 bg_matcher_free(mt);
             }
             const char *bads[2] = {r12_iso[ri].bad1, r12_iso[ri].bad2};
             for (size_t bi = 0; bi < 2; bi++) {
                 if (!bads[bi]) continue;
                 uint64_t mt = bg_matcher_new(gt);
-                assert(mt != 0 && blood_cdylib_last_trap() == 0);
+                assert(mt != 0 && bloody_cdylib_last_trap() == 0);
                 assert(bg_matcher_accept_bytes(mt, (const uint8_t *)bads[bi], strlen(bads[bi])) == 0);
-                assert(bg_matcher_is_terminated(mt) == 0 && blood_cdylib_last_trap() == 0);
+                assert(bg_matcher_is_terminated(mt) == 0 && bloody_cdylib_last_trap() == 0);
                 bg_matcher_free(mt);
             }
             bg_grammar_free(gt);
@@ -752,7 +752,7 @@ static void test_r4_capi_regressions(void) {
         for (size_t ri = 0; ri < 2; ri++) {
             int32_t ce = 0;
             uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)r13_bad[ri], strlen(r13_bad[ri]), 0, -1, &ce, 1);
-            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && blood_cdylib_last_trap() == 0);
+            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && bloody_cdylib_last_trap() == 0);
         }
         {
             char w31[512];
@@ -768,13 +768,13 @@ static void test_r4_capi_regressions(void) {
             assert(rn > 0 && (size_t)rn < sizeof(r13_depth));
             int32_t ce = 0;
             uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)r13_depth, (size_t)rn, 0, -1, &ce, 1);
-            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && blood_cdylib_last_trap() == 0);
+            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && bloody_cdylib_last_trap() == 0);
         }
         {
             const char *r13_ok = "{\"oneOf\":[{\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":10}},{\"type\":\"array\",\"items\":{\"type\":\"integer\",\"maximum\":5}}]}";
             int32_t ce = 0;
             uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)r13_ok, strlen(r13_ok), 0, -1, &ce, 1);
-            assert(gc != 0 && ce == BG_OK && blood_cdylib_last_trap() == 0);
+            assert(gc != 0 && ce == BG_OK && bloody_cdylib_last_trap() == 0);
             bg_grammar_free(gc);
         }
 
@@ -793,7 +793,7 @@ static void test_r4_capi_regressions(void) {
             assert(rn > 0 && (size_t)rn < sizeof(r14_depth));
             int32_t ce = 0;
             uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)r14_depth, (size_t)rn, 0, -1, &ce, 1);
-            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && blood_cdylib_last_trap() == 0);
+            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && bloody_cdylib_last_trap() == 0);
             char r14_obj[1280];
             int ro = snprintf(r14_obj, sizeof(r14_obj),
                 "{\"oneOf\":[{\"type\":\"object\",\"required\":[\"x\"],\"properties\":{\"x\":{\"const\":\"foo\",\"not\":{\"type\":\"null\"},\"anyOf\":[%s]}}},{\"type\":\"object\",\"required\":[\"x\"],\"properties\":{\"x\":{\"const\":\"bar\",\"not\":{\"type\":\"null\"},\"anyOf\":[%s]}}}]}",
@@ -801,19 +801,19 @@ static void test_r4_capi_regressions(void) {
             assert(ro > 0 && (size_t)ro < sizeof(r14_obj));
             int32_t coe = 0;
             uint64_t go = bg_compile_json_schema_ex(vr, (const uint8_t *)r14_obj, (size_t)ro, 0, -1, &coe, 1);
-            assert(go == 0 && coe == BG_ERR_UNSUPPORTED && blood_cdylib_last_trap() == 0);
+            assert(go == 0 && coe == BG_ERR_UNSUPPORTED && bloody_cdylib_last_trap() == 0);
         }
         {
             const char *r14_cyc = "{\"$defs\":{\"d0\":{\"anyOf\":[{\"type\":\"integer\"},{\"$ref\":\"#/$defs/d0\"}]}},\"oneOf\":[{\"type\":\"array\",\"items\":{\"enum\":[\"foo\"],\"not\":{\"type\":\"null\"},\"anyOf\":[{\"$ref\":\"#/$defs/d0\"}]}},{\"type\":\"array\",\"items\":{\"enum\":[\"bar\"],\"not\":{\"type\":\"null\"},\"anyOf\":[{\"$ref\":\"#/$defs/d0\"}]}}]}";
             int32_t ce = 0;
             uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)r14_cyc, strlen(r14_cyc), 0, -1, &ce, 1);
-            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && blood_cdylib_last_trap() == 0);
+            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && bloody_cdylib_last_trap() == 0);
         }
         {
             const char *r14_ok = "{\"oneOf\":[{\"type\":\"array\",\"items\":{\"const\":\"foo\"}},{\"type\":\"array\",\"items\":{\"const\":\"bar\"}}]}";
             int32_t ce = 0;
             uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)r14_ok, strlen(r14_ok), 0, -1, &ce, 1);
-            assert(gc != 0 && ce == BG_OK && blood_cdylib_last_trap() == 0);
+            assert(gc != 0 && ce == BG_OK && bloody_cdylib_last_trap() == 0);
             bg_grammar_free(gc);
         }
 
@@ -832,7 +832,7 @@ static void test_r4_capi_regressions(void) {
             assert(rn > 0 && (size_t)rn < sizeof(r15_depth));
             int32_t ce = 0;
             uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)r15_depth, (size_t)rn, 0, -1, &ce, 1);
-            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && blood_cdylib_last_trap() == 0);
+            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && bloody_cdylib_last_trap() == 0);
         }
         {
             char r15_dag[2048];
@@ -859,24 +859,24 @@ static void test_r4_capi_regressions(void) {
             dp += (size_t)dt;
             int32_t ce = 0;
             uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)r15_dag, dp, 0, -1, &ce, 1);
-            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && blood_cdylib_last_trap() == 0);
+            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && bloody_cdylib_last_trap() == 0);
         }
         {
             const char *r15_cyc = "{\"$defs\":{\"d0\":{\"anyOf\":[{\"type\":\"integer\"},{\"$ref\":\"#/$defs/d0\"}]}},\"type\":\"boolean\",\"not\":{\"allOf\":[{\"type\":\"string\"},{\"$ref\":\"#/$defs/d0\"}]}}";
             int32_t ce = 0;
             uint64_t gc = bg_compile_json_schema_ex(vr, (const uint8_t *)r15_cyc, strlen(r15_cyc), 0, -1, &ce, 1);
-            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && blood_cdylib_last_trap() == 0);
+            assert(gc == 0 && ce == BG_ERR_UNSUPPORTED && bloody_cdylib_last_trap() == 0);
         }
         {
             const char *r15_ok1 = "{\"type\":\"boolean\",\"not\":{\"type\":\"string\"}}";
             int32_t ce1 = 0;
             uint64_t g1 = bg_compile_json_schema_ex(vr, (const uint8_t *)r15_ok1, strlen(r15_ok1), 0, -1, &ce1, 1);
-            assert(g1 != 0 && ce1 == BG_OK && blood_cdylib_last_trap() == 0);
+            assert(g1 != 0 && ce1 == BG_OK && bloody_cdylib_last_trap() == 0);
             bg_grammar_free(g1);
             const char *r15_ok2 = "{\"type\":\"string\",\"not\":{\"const\":\"bad\"}}";
             int32_t ce2 = 0;
             uint64_t g2 = bg_compile_json_schema_ex(vr, (const uint8_t *)r15_ok2, strlen(r15_ok2), 0, -1, &ce2, 1);
-            assert(g2 != 0 && ce2 == BG_OK && blood_cdylib_last_trap() == 0);
+            assert(g2 != 0 && ce2 == BG_OK && bloody_cdylib_last_trap() == 0);
             bg_grammar_free(g2);
         }
     }
@@ -989,7 +989,7 @@ static void test_w2_verify_draft(void) {
     bg_matcher_free(mb);
     bg_grammar_free(gb);
     bg_vocab_free(vb);
-    assert(blood_cdylib_last_trap() == 0);
+    assert(bloody_cdylib_last_trap() == 0);
 }
 
 static void test_w2_verify_draft_r2(void) {
@@ -1075,18 +1075,18 @@ static void test_w2_verify_draft_r2(void) {
     assert(mask == sent);
     assert(bg_matcher_rollback(md, 2) == BG_OK);
 
-    /* (e) (NULL, >0) cdylib slice ABI trap returns 0 with blood_cdylib_last_trap() == 1 */
+    /* (e) (NULL, >0) cdylib slice ABI trap returns 0 with bloody_cdylib_last_trap() == 1 */
     mask = sent;
     acc = -11;
     assert(bg_matcher_verify_draft(md, NULL, 1, &mask, 1, &acc, 1) == 0);
-    assert(blood_cdylib_last_trap() == 1 && mask == sent && acc == -11);
+    assert(bloody_cdylib_last_trap() == 1 && mask == sent && acc == -11);
     assert(bg_matcher_verify_draft(md, d_ab, 2, NULL, 1, &acc, 1) == 0);
-    assert(blood_cdylib_last_trap() == 1 && acc == -11);
+    assert(bloody_cdylib_last_trap() == 1 && acc == -11);
     assert(bg_matcher_verify_draft(md, d_ab, 2, &mask, 1, NULL, 1) == 0);
-    assert(blood_cdylib_last_trap() == 1 && mask == sent);
+    assert(bloody_cdylib_last_trap() == 1 && mask == sent);
     /* Subsequent valid call clears trap flag and sees matcher untouched */
     assert(bg_matcher_verify_draft(md, NULL, 0, &mask, 1, &acc, 1) == BG_OK && acc == 0);
-    assert(blood_cdylib_last_trap() == 0 && bg_matcher_rollback(md, 1) == BG_ERR_ARGS);
+    assert(bloody_cdylib_last_trap() == 0 && bg_matcher_rollback(md, 1) == BG_ERR_ARGS);
 
     /* (g) & (h) non-repeating 280-step sequence: det & forked wraparound + exact rollback order */
     enum { SEQ_N = 280, PRE_N = 20 };
@@ -1234,7 +1234,7 @@ static void test_w2_verify_draft_r2(void) {
     bg_matcher_free(mfl);
     bg_grammar_free(g_fk);
     bg_vocab_free(vb);
-    assert(blood_cdylib_last_trap() == 0);
+    assert(bloody_cdylib_last_trap() == 0);
 }
 
 static void write_digits6(uint8_t *dst, uint32_t n) {
@@ -1507,7 +1507,7 @@ static void test_w2_plain_dfs_yield_r3(void) {
     free(ws_mask);
     free(ws_data);
     free(ws_offs);
-    assert(blood_cdylib_last_trap() == 0);
+    assert(bloody_cdylib_last_trap() == 0);
 }
 
 
@@ -1519,7 +1519,7 @@ typedef struct {
 
 static void *w3_shared_vocab_worker(void *argp) {
     W3MtArg *a = (W3MtArg *)argp;
-    (void)blood_thread_enter();
+    (void)bloody_thread_enter();
     uint32_t mask[4];
     for (int i = 0; i < 64; i++) {
         uint64_t mh = bg_matcher_new(a->gh);
@@ -1531,7 +1531,7 @@ static void *w3_shared_vocab_worker(void *argp) {
         }
         bg_matcher_free(mh);
     }
-    blood_thread_leave();
+    bloody_thread_leave();
     return NULL;
 }
 
@@ -1637,7 +1637,7 @@ static void test_w3_radix_and_shared_vocab(void) {
         pthread_join(th[i], NULL);
     }
     bg_grammar_free(gh);
-    assert(blood_cdylib_last_trap() == 0);
+    assert(bloody_cdylib_last_trap() == 0);
 }
 
 typedef struct {
@@ -1648,7 +1648,7 @@ typedef struct {
 
 static void *w4_cache_evict_worker(void *p) {
     W4MtArg *a = (W4MtArg *)p;
-    (void)blood_thread_enter();
+    (void)bloody_thread_enter();
     uint32_t mask[4];
     for (int i = 0; i < 64; i++) {
         uint64_t mh = bg_matcher_new(a->gh);
@@ -1664,7 +1664,7 @@ static void *w4_cache_evict_worker(void *p) {
         }
         bg_matcher_free(mh);
     }
-    blood_thread_leave();
+    bloody_thread_leave();
     return NULL;
 }
 
@@ -1731,10 +1731,10 @@ static void test_w4_regressions(void) {
     bg_vocab_free(vh2);
     bg_matcher_free(m1_clone);
     bg_matcher_free(m1);
-    assert(blood_cdylib_last_trap() == 0);
+    assert(bloody_cdylib_last_trap() == 0);
 }
 int main(void) {
-    (void)blood_thread_enter();
+    (void)bloody_thread_enter();
     assert(bg_abi_version() == BG_ABI_VERSION);
     test_lifetime_and_preflight();
     test_grammar_contracts();
@@ -1747,7 +1747,7 @@ int main(void) {
     test_w2_plain_dfs_yield_r3();
     test_w3_radix_and_shared_vocab();
     test_w4_regressions();
-    blood_thread_leave();
+    bloody_thread_leave();
     puts("test_capi: OK");
     return 0;
 }

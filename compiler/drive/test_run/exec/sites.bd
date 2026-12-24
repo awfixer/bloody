@@ -1,4 +1,4 @@
-namespace blood.drive;
+namespace bloody.drive;
 
 @derive(Copy)
 priv enum K2SiteRestore { Restored, Rejected, NeedFull }
@@ -8,30 +8,30 @@ priv enum K2BindVerify { Ok(ImportSites), Rejected, NeedFull }
 priv enum K2PageCheck { Page(CheckoutText), NeedBind, Rejected }
 
 priv struct K2SealedPin {
-    fence: blood_core.PublishFence
-    catalog: blood_core.ContentDigest
-    policy: blood_core.ContentDigest
+    fence: bloody_core.PublishFence
+    catalog: bloody_core.ContentDigest
+    policy: bloody_core.ContentDigest
 }
 
-priv fn k2_capture_one_file(mut disk: blood.drive_core.Disk, root: str, path: str) -> Option<(str, blood_core.ContentDigest)> needs { std.os.Libc } {
+priv fn k2_capture_one_file(mut disk: bloody.drive_core.Disk, root: str, path: str) -> Option<(str, bloody_core.ContentDigest)> needs { std.os.Libc } {
     let raw = qv2_read(mut disk, root, path).ok() ?? return .None
     let text = qv2_text(raw, path).ok() ?? return .None
-    let digest = blood.query.as_digest(blood.ingest.source_digest(text))
+    let digest = bloody.query.as_digest(bloody.ingest.source_digest(text))
     .Some((move text, digest))
 }
 
 priv fn k2_restore_find_seal(
     cache_dir: str,
-    pin: blood_core.PublishFence,
-    reuse_cat: Option<blood_core.ContentDigest>,
-    hint: Option<blood.query.QueryIndex>,
-    files: [blood.drive_core.ManifestFile],
-    pinned: Map<str, blood_core.ContentDigest>,
+    pin: bloody_core.PublishFence,
+    reuse_cat: Option<bloody_core.ContentDigest>,
+    hint: Option<bloody.query.QueryIndex>,
+    files: [bloody.drive_core.ManifestFile],
+    pinned: Map<str, bloody_core.ContentDigest>,
 ) -> Option<K2SealedPin> needs { std.sys.Fs } {
-    let candidates: Vec<blood.query.QueryIndex> = []
+    let candidates: Vec<bloody.query.QueryIndex> = []
     if hint is .Some(s) { candidates.push(s) }
-    for kind in [blood.query.IndexKind.BranchGreen, blood.query.IndexKind.Selection] {
-        if (try blood.query.read_index(cache_dir, kind)).ok() is .Some(s) { candidates.push(s) }
+    for kind in [bloody.query.IndexKind.BranchGreen, bloody.query.IndexKind.Selection] {
+        if (try bloody.query.read_index(cache_dir, kind)).ok() is .Some(s) { candidates.push(s) }
     }
     for seal in candidates {
         let .Some(cat_key) = seal.catalog else { continue }
@@ -55,9 +55,9 @@ priv fn k2_page_covers_and_matches(
     page: CheckoutText,
     expected: [u64],
     decls: [V2Decl],
-    admitted: [blood_core.DefName],
+    admitted: [bloody_core.DefName],
 ) -> K2SiteRestore {
-    let by_name = Map.with_capacity<blood_core.DefName, u64>(page.rows.len())
+    let by_name = Map.with_capacity<bloody_core.DefName, u64>(page.rows.len())
     for i in 0..page.rows.len() {
         if by_name.contains(page.rows[i].name) { return .Rejected }
         by_name.insert(page.rows[i].name.clone(), i)
@@ -94,14 +94,14 @@ priv fn k2_page_covers_and_matches(
 priv fn k2_try_load_verified_page(
     cache_dir: str,
     sealed: K2SealedPin,
-    pin: blood_core.PublishFence,
+    pin: bloody_core.PublishFence,
     matches_pin: bool,
     path: str,
-    digest: blood_core.ContentDigest,
+    digest: bloody_core.ContentDigest,
     sites: ImportSites,
     expected: [u64],
     decls: [V2Decl],
-    admitted: [blood_core.DefName],
+    admitted: [bloody_core.DefName],
 ) -> K2PageCheck needs { std.sys.Fs } {
     let same_fence = sealed.fence == pin
     if !same_fence || !matches_pin { return .NeedBind }
@@ -135,9 +135,9 @@ priv fn k2_merge_missing_sites(mut dst: ImportSites, src: ImportSites, missing_p
 }
 
 priv fn k2_bind_verify_paths(
-    owner: blood.store_v2.Session,
-    pin: blood_core.PublishFence,
-    pkgs: Vec<blood.PkgMeta>,
+    owner: bloody.store_v2.Session,
+    pin: bloody_core.PublishFence,
+    pkgs: Vec<bloody.PkgMeta>,
     decls: [V2Decl],
     file_batch: Map<str, str>,
     bind_paths: Set<str>,
@@ -145,14 +145,14 @@ priv fn k2_bind_verify_paths(
     admitted_sites: ImportSites,
     path_decls: Map<str, Vec<u64>>,
 ) -> K2BindVerify needs { std.sys.Fs } {
-    let delta_files = blood.ingest.IngestDelta { pkgs: pkgs.clone(), ops: Vec.with_capacity(bind_paths.len()) }
+    let delta_files = bloody.ingest.IngestDelta { pkgs: pkgs.clone(), ops: Vec.with_capacity(bind_paths.len()) }
     for p in bind_paths.items_view() {
         let .Some(text) = bind_texts.remove(p) else { return .Rejected }
         let .Some(batch) = file_batch.get_cloned(p) else { return .Rejected }
-        delta_files.ops.push(.Upsert { unit: blood.ingest.SourceUnit { path: p.clone(), batch, text } })
+        delta_files.ops.push(.Upsert { unit: bloody.ingest.SourceUnit { path: p.clone(), batch, text } })
     }
-    let .Some(bind) = blood.ingest.checkout_bind(delta_files, decls.len()) else { return .NeedFull }
-    let rows = Map.with_capacity<blood.ingest.Lineage, u64>(decls.len())
+    let .Some(bind) = bloody.ingest.checkout_bind(delta_files, decls.len()) else { return .NeedFull }
+    let rows = Map.with_capacity<bloody.ingest.Lineage, u64>(decls.len())
     for i in 0..decls.len() {
         let d = decls[i]
         if !bind.include(d.key, d.store_name, d.path, d.lineage) { return .NeedFull }
@@ -162,13 +162,13 @@ priv fn k2_bind_verify_paths(
     let .Some(cand) = bind.finish(.WhenClean) else { return .NeedFull }
     let projection = move cand.projections
     cand.projections = Map.new()
-    let record_at = Map.with_capacity<blood.Hash, u32>(cand.records.len())
+    let record_at = Map.with_capacity<bloody.Hash, u32>(cand.records.len())
     for i in 0..cand.records.len() {
         let key = cand.records[i].key
         let _ = record_at.ensure(key, i.to_u32())
     }
     let private_paths = qv2_private_paths(cand.moves)
-    let targets = Map.new<blood.ingest.Lineage, blood_core.DraftTarget>()
+    let targets = Map.new<bloody.ingest.Lineage, bloody_core.DraftTarget>()
     let bound_sites = ImportSites {}
     let probe_owner = owner.clone()
     for op in cand.moves {
@@ -179,15 +179,15 @@ priv fn k2_bind_verify_paths(
         if b.path != d.path || b.name != d.store_name || d.name.ns != proj.ns || d.name.label != proj.label || d.lexical != proj.lexical { return .NeedFull }
         bound_sites.note(d.name, b, record_at)
         let .Some(id) = qv2_maybe_id(mut probe_owner, d.name) else { return .NeedFull }
-        let .Some(value) = (try probe_owner.fetch_input(pin, blood.store_v2.member(id, .Form))).ok() else { return .Rejected }
+        let .Some(value) = (try probe_owner.fetch_input(pin, bloody.store_v2.member(id, .Form))).ok() else { return .Rejected }
         let .Some(prior_bytes) = value.bytes else { return .NeedFull }
-        let prior = blood_core.unpacked<blood_core.DefContent>(prior_bytes) ?? return .NeedFull
-        let admitted = blood.query.decode_form(d.name.clone(), prior) ?? return .NeedFull
-        let visibility: blood.query.Visibility = if b.is_private() { .Private } else { .Public }
+        let prior = bloody_core.unpacked<bloody_core.DefContent>(prior_bytes) ?? return .NeedFull
+        let admitted = bloody.query.decode_form(d.name.clone(), prior) ?? return .NeedFull
+        let visibility: bloody.query.Visibility = if b.is_private() { .Private } else { .Public }
         if admitted.visibility != visibility || admitted.trust != b.realm { return .Rejected }
         let decl = ImportDecl { name: d.name.clone(), lexical: d.lexical.clone(), lineage: b.lineage, binding: b.clone(), visibility, members: proj.members, op_params: proj.op_params }
         let .Some(rec) = record_at.get_cloned(b.form) else { return .NeedFull }
-        let form = blood.ingest.slot_form_decode_view(cand.records[rec.to_u64()].payload.view_of()) ?? return .NeedFull
+        let form = bloody.ingest.slot_form_decode_view(cand.records[rec.to_u64()].payload.view_of()) ?? return .NeedFull
         let scoped = qv2_scoped(move form, decl, private_paths) ?? return .NeedFull
         for target in scoped.targets {
             let .Follow { lineage } = target else { continue }
@@ -196,9 +196,9 @@ priv fn k2_bind_verify_paths(
             let .Some(callee) = qv2_maybe_id(mut probe_owner, decls[row].name) else { return .NeedFull }
             targets.insert(lineage, .Bound(callee))
         }
-        let (_, buckets) = blood.store_v2.form_buckets(prior.form.view_of()) ?? return .NeedFull
+        let (_, buckets) = bloody.store_v2.form_buckets(prior.form.view_of()) ?? return .NeedFull
         let body = qv2_draft(decl, move scoped, cand, record_at, targets, admitted.sidecar.owner, move buckets) ?? return .NeedFull
-        let slots: Vec<blood_core.DefId> = Vec.with_capacity(body.slots.len())
+        let slots: Vec<bloody_core.DefId> = Vec.with_capacity(body.slots.len())
         for slot in body.slots {
             let .Bound(target) = slot else { return .NeedFull }
             slots.push(target)
@@ -229,24 +229,24 @@ priv fn k2_bind_verify_paths(
 /// from authenticated `presentations-v2` pages or single-file `checkout_bind`, avoiding a full
 /// checkout reload/stage while staying fail-closed on missing files, digest mismatches, or drift.
 priv fn k2_try_restore_missing_sites(
-    mut disk: blood.drive_core.Disk,
-    owner: blood.store_v2.Session,
-    pin: blood_core.PublishFence,
-    prog: blood.drive_core.PkgProgram,
+    mut disk: bloody.drive_core.Disk,
+    owner: bloody.store_v2.Session,
+    pin: bloody_core.PublishFence,
+    prog: bloody.drive_core.PkgProgram,
     mut h: K2TestHost,
-    wanted: Option<Set<blood_core.DefName>>,
+    wanted: Option<Set<bloody_core.DefName>>,
 ) -> K2SiteRestore needs { std.os.Libc, std.sys.Fs } {
     if prog.unnameable.len() != 0 { return .Rejected }
     let .Some(pinned_map) = h.sealed_files else { return .NeedFull }
     if h.db == "" || h.mode is .Cold { return .NeedFull }
     let cache_dir = k2_cache_dir(h.db)
-    let reuse_cat: Option<blood_core.ContentDigest> = match h.sites.reuse { .Some((k, _)) => .Some(k), .None => .None }
+    let reuse_cat: Option<bloody_core.ContentDigest> = match h.sites.reuse { .Some((k, _)) => .Some(k), .None => .None }
     let .Some(sealed) = k2_restore_find_seal(cache_dir, pin, reuse_cat, h.sites.seal, prog.files.view_of(), pinned_map) else { return .NeedFull }
     let .Some(catalog) = checkout_directory(cache_dir, sealed.catalog) else { return .NeedFull }
     let decls = catalog.declarations.view_of()
     let file_batch = Map.with_capacity<str, str>(prog.files.len())
     for f in prog.files { file_batch.insert(f.path.clone(), f.batch.clone()) }
-    let decl_by_name = Map.with_capacity<blood_core.DefName, u64>(decls.len())
+    let decl_by_name = Map.with_capacity<bloody_core.DefName, u64>(decls.len())
     let path_decls = Map.with_capacity<str, Vec<u64>>(prog.files.len())
     for i in 0..decls.len() {
         let d = decls[i]
@@ -259,14 +259,14 @@ priv fn k2_try_restore_missing_sites(
         let p_slot = path_decls.ensure_str<Vec<u64>>(d.path, [])
         path_decls.push_at<str, u64>(p_slot, i)
     }
-    let admitted_by_path = Map.with_capacity<str, Vec<blood_core.DefName>>(prog.files.len())
+    let admitted_by_path = Map.with_capacity<str, Vec<bloody_core.DefName>>(prog.files.len())
     for old_name in h.sites.names.keys_view() {
         let .Some(old_site) = h.sites.names.get_view(old_name) else { continue }
         if old_name.pkg == "std" && !file_batch.contains(old_site.path) { continue }
         let .Some(di) = decl_by_name.get_cloned(old_name) else { return .NeedFull }
         if old_site.path != decls[di].path { return .NeedFull }
-        let a_slot = admitted_by_path.ensure_str<Vec<blood_core.DefName>>(old_site.path, [])
-        admitted_by_path.push_at<str, blood_core.DefName>(a_slot, old_name.clone())
+        let a_slot = admitted_by_path.ensure_str<Vec<bloody_core.DefName>>(old_site.path, [])
+        admitted_by_path.push_at<str, bloody_core.DefName>(a_slot, old_name.clone())
     }
     let missing_paths = Set.new<str>()
     match wanted {
@@ -302,13 +302,13 @@ priv fn k2_try_restore_missing_sites(
     let pages: Vec<CheckoutText> = Vec.with_capacity(missing_paths.len())
     let bind_paths = Set.new<str>()
     let bind_texts = Map.new<str, str>()
-    let empty_admitted: [blood_core.DefName] = []
+    let empty_admitted: [bloody_core.DefName] = []
     for p in missing_paths.items_view() {
         let .Some(expected) = path_decls.get_view(p) else { return .NeedFull }
         let .Some((text, digest)) = k2_capture_one_file(mut disk, h.root, p) else { return .Rejected }
         let matches_pin = pinned_map.get_cloned(p) == .Some(digest)
         if !matches_pin { return .Rejected }
-        let admitted_view: [blood_core.DefName] = match admitted_by_path.get_view(p) {
+        let admitted_view: [bloody_core.DefName] = match admitted_by_path.get_view(p) {
             .Some(v) => v.view_of()
             .None => empty_admitted
         }
@@ -366,7 +366,7 @@ priv fn k2_try_restore_missing_sites(
 /// semantic edits (`edits.len() == 0`), every admitted definition in `h.sites.names` keeps its
 /// exact path/anchor/snippet, and every file not 100% covered by `h.sites.names` matches
 /// `h.sealed_files` pinned at admission.
-priv fn k2_restore_host_sites_for(mut disk: blood.drive_core.Disk, owner: blood.store_v2.Session, pin: blood_core.PublishFence, mut h: K2TestHost, wanted: Option<Set<blood_core.DefName>>) needs { std.os.Libc, std.sys.Fs } {
+priv fn k2_restore_host_sites_for(mut disk: bloody.drive_core.Disk, owner: bloody.store_v2.Session, pin: bloody_core.PublishFence, mut h: K2TestHost, wanted: Option<Set<bloody_core.DefName>>) needs { std.os.Libc, std.sys.Fs } {
     if h.sites_restored || h.root == "" { return }
     if !k2_live(owner, pin) { h.sites_restored = true; return }
     let .Some(prog) = h.program else { h.sites_restored = true; return }
@@ -396,7 +396,7 @@ priv fn k2_restore_host_sites_for(mut disk: blood.drive_core.Disk, owner: blood.
     let fresh_decls: Vec<V2Decl> = []
     let fresh_sites = ImportSites {}
     let probe_owner = owner.clone()
-    let imported: Option<Vec<blood_core.EditOp>> = (try import_query_edits(mut probe_owner, mounted, fresh.delta, .WhenClean, [], h.workers, prog.names, mut fresh_decls, mut fresh_sites)).ok()
+    let imported: Option<Vec<bloody_core.EditOp>> = (try import_query_edits(mut probe_owner, mounted, fresh.delta, .WhenClean, [], h.workers, prog.names, mut fresh_decls, mut fresh_sites)).ok()
     let .Some(edits) = move imported else {
         h.lib = .Some(move mounted)
         return

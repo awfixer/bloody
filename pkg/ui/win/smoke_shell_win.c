@@ -1,5 +1,5 @@
-// Live empirical judge for Blood's Windows native shell (pkg/ui/win/shell_win.c + uia_win.c):
-// Exercises all 43 blood_ui_* exports, offscreen D3D12 present & readback, DirectWrite text
+// Live empirical judge for Bloody's Windows native shell (pkg/ui/win/shell_win.c + uia_win.c):
+// Exercises all 43 bloody_ui_* exports, offscreen D3D12 present & readback, DirectWrite text
 // measurement, IMM32 cursor, C23 UI Automation COM provider (QueryInterface / GetPropertyValue /
 // Navigate / ElementProviderFromPoint / GetFocus / IInvokeProvider::Invoke / SetFocus),
 // synthetic VK_* -> UI_KEY_* + WM_CHAR UTF-16 surrogate pairs, Win32 Clipboard UTF-8 round-trip,
@@ -70,7 +70,7 @@ static float srgb_to_lin(uint8_t c) {
 static QuadInst make_quad(float x, float y, float w, float h, uint8_t r, uint8_t g, uint8_t b) {
     QuadInst q;
     memset(&q, 0, sizeof(q));
-    q.rect = (blood_f32x4){ x, y, w, h };
+    q.rect = (bloody_f32x4){ x, y, w, h };
     q.fill = ui_f16x4(srgb_to_lin(r), srgb_to_lin(g), srgb_to_lin(b), 1.0f);
     return q;
 }
@@ -83,7 +83,7 @@ typedef struct WakeArgs {
 static DWORD WINAPI wake_thread_proc(LPVOID param) {
     WakeArgs *wa = (WakeArgs *)param;
     Sleep(wa->delay_ms);
-    (void)blood_ui_post_event(wa->host, 1uLL, 0uLL, 77, 88);
+    (void)bloody_ui_post_event(wa->host, 1uLL, 0uLL, 77, 88);
     (void)ui_win_post_wake(wa->host);
     return 0u;
 }
@@ -97,7 +97,7 @@ typedef struct CloseThreadArgs {
 static DWORD WINAPI close_thread_proc(LPVOID param) {
     CloseThreadArgs *ca = (CloseThreadArgs *)param;
     SetLastError(0u);
-    ca->ret = blood_ui_close(ca->host);
+    ca->ret = bloody_ui_close(ca->host);
     ca->err = GetLastError();
     return 0u;
 }
@@ -111,7 +111,7 @@ typedef struct AdoptThreadArgs {
 static DWORD WINAPI adopt_thread_proc(LPVOID param) {
     AdoptThreadArgs *aa = (AdoptThreadArgs *)param;
     SetLastError(0u);
-    aa->ret = blood_ui_adopt(aa->host);
+    aa->ret = bloody_ui_adopt(aa->host);
     aa->err = GetLastError();
     return 0u;
 }
@@ -126,9 +126,9 @@ typedef struct HeadlessXferArgs {
 
 static DWORD WINAPI headless_xfer_thread_proc(LPVOID param) {
     HeadlessXferArgs *ha = (HeadlessXferArgs *)param;
-    ha->adopted = blood_ui_adopt(ha->host);
-    ha->polled = blood_ui_poll(ha->host, 0uLL, ha->evs, 4uLL);
-    ha->close_ret = blood_ui_close(ha->host);
+    ha->adopted = bloody_ui_adopt(ha->host);
+    ha->polled = bloody_ui_poll(ha->host, 0uLL, ha->evs, 4uLL);
+    ha->close_ret = bloody_ui_close(ha->host);
     return 0u;
 }
 
@@ -146,8 +146,8 @@ static uint64_t live_cb_probe(uint64_t target_host, const HostEvent *ev, uint64_
     lp->last_a = ev->a;
     lp->last_b = ev->b;
     HostEvent dummy = { 0 };
-    uint64_t r1 = blood_ui_poll(target_host, 0uLL, &dummy, 1uLL);
-    uint64_t r2 = blood_ui_poll_live(target_host, 0uLL, &dummy, 1uLL, live_cb_probe, ctx);
+    uint64_t r1 = bloody_ui_poll(target_host, 0uLL, &dummy, 1uLL);
+    uint64_t r2 = bloody_ui_poll_live(target_host, 0uLL, &dummy, 1uLL, live_cb_probe, ctx);
     if (r1 != 0uLL || r2 != 0uLL) lp->reentry_blocked = false;
     return 1uLL;
 }
@@ -159,7 +159,7 @@ typedef struct CloseProbe {
 static uint64_t live_cb_close(uint64_t target_host, const HostEvent *ev, uint64_t ctx) {
     CloseProbe *cp = (CloseProbe *)(uintptr_t)ctx;
     if (ev->kind == 2u) cp->calls++;
-    (void)blood_ui_close(target_host);
+    (void)bloody_ui_close(target_host);
     return 1uLL;
 }
 
@@ -185,16 +185,16 @@ static uint64_t live_cb_wm_size(uint64_t target_host, const HostEvent *ev, uint6
     sp->last_a = ev->a;
     sp->last_b = ev->b;
     HostEvent dummy = { 0 };
-    uint64_t r1 = blood_ui_poll(target_host, 0uLL, &dummy, 1uLL);
-    uint64_t r2 = blood_ui_poll_live(target_host, 0uLL, &dummy, 1uLL, live_cb_wm_size, ctx);
-    uint64_t tf = blood_ui_toggle_fullscreen(target_host);
+    uint64_t r1 = bloody_ui_poll(target_host, 0uLL, &dummy, 1uLL);
+    uint64_t r2 = bloody_ui_poll_live(target_host, 0uLL, &dummy, 1uLL, live_cb_wm_size, ctx);
+    uint64_t tf = bloody_ui_toggle_fullscreen(target_host);
     sp->toggle_blocked = (tf == 0uLL);
     if (r1 != 0uLL || r2 != 0uLL || tf != 0uLL) sp->reentry_ok = false;
     if (sp->capture_hwnd && sp->watched_hwnd == NULL) {
         sp->watched_hwnd = (HWND)ui_win_hwnd_for_host(target_host);
     }
     if (sp->close_target) {
-        (void)blood_ui_close(target_host);
+        (void)bloody_ui_close(target_host);
         if (sp->send_second_wm_close && sp->watched_hwnd != NULL) {
             sp->second_close_consumed = (SendMessageW(sp->watched_hwnd, WM_CLOSE, 0u, 0) == 0);
         }
@@ -221,15 +221,15 @@ static LRESULT CALLBACK show_window_size_hook(int code, WPARAM wp, LPARAM lp) {
         const CWPSTRUCT *cwp = (const CWPSTRUCT *)lp;
         if (cwp->message == WM_SHOWWINDOW && cwp->wParam != 0) {
             wchar_t cls[32] = { 0 };
-            if (GetClassNameW(cwp->hwnd, cls, 32) == 0 || wcscmp(cls, L"BloodUiWindowClass") != 0) {
+            if (GetClassNameW(cwp->hwnd, cls, 32) == 0 || wcscmp(cls, L"BloodyUiWindowClass") != 0) {
                 return CallNextHookEx(NULL, code, wp, lp);
             }
             g_open_close_ctx->hook_fired = true;
             if (g_open_close_ctx->probe && g_open_close_ctx->probe->calls == 0uLL) {
                 (void)SendMessageW(cwp->hwnd, WM_SIZE, (WPARAM)SIZE_RESTORED, MAKELPARAM(220, 140));
             }
-            // WM_SIZE's wndproc borrow has already exited; blood_ui_open's scoped borrow
-            // must keep the HWND alive until ShowWindow returns and blood_ui_open exits.
+            // WM_SIZE's wndproc borrow has already exited; bloody_ui_open's scoped borrow
+            // must keep the HWND alive until ShowWindow returns and bloody_ui_open exits.
             if (g_open_close_ctx->probe && g_open_close_ctx->probe->watched_hwnd == cwp->hwnd) {
                 g_open_close_ctx->alive_after_wm_size = (IsWindow(cwp->hwnd) != FALSE);
             }
@@ -244,9 +244,9 @@ static VOID CALLBACK open_visible_timer_proc(HWND hw_unused, UINT msg_unused, UI
     OpenCloseCtx *oc = g_open_close_ctx;
     if (!oc || oc->timer_fired) return;
     oc->timer_fired = true;
-    static const uint8_t vis_title[] = "Blood Open Close";
+    static const uint8_t vis_title[] = "Bloody Open Close";
     HHOOK hk = SetWindowsHookExW(WH_CALLWNDPROC, show_window_size_hook, NULL, GetCurrentThreadId());
-    oc->opened = blood_ui_open(
+    oc->opened = bloody_ui_open(
         200uLL, 120uLL, vis_title, sizeof(vis_title) - 1u,
         UI_WINDOW_STANDARD | UI_WINDOW_NO_KEY
     );
@@ -254,15 +254,15 @@ static VOID CALLBACK open_visible_timer_proc(HWND hw_unused, UINT msg_unused, UI
     if (oc->probe && oc->probe->watched_hwnd != NULL) {
         oc->gone_after_open = (IsWindow(oc->probe->watched_hwnd) == FALSE);
     }
-    if (oc->opened != 0uLL) (void)blood_ui_close(oc->opened);
+    if (oc->opened != 0uLL) (void)bloody_ui_close(oc->opened);
 }
 
 // -----------------------------------------------------------------------------
-// 1. Offscreen shell lifecycle, all 43 blood_ui_* symbols, cross-thread wake,
+// 1. Offscreen shell lifecycle, all 43 bloody_ui_* symbols, cross-thread wake,
 //    live-resize callback, ABA safety & zero leaked handles
 // -----------------------------------------------------------------------------
 static bool test_offscreen_shell_and_43_symbols(void) {
-    uint64_t caps = blood_ui_capabilities();
+    uint64_t caps = bloody_ui_capabilities();
     bool caps_ok = (caps == UI_CAP_WIN_ALL)
         && ((caps & UI_CAP_TRIS) != 0uLL)
         && ((caps & UI_CAP_GLASS) == 0uLL)
@@ -276,13 +276,13 @@ static bool test_offscreen_shell_and_43_symbols(void) {
         && ((caps & UI_CAP_IME) != 0uLL)
         && ((caps & (UI_CAP_HAPTICS | UI_CAP_DOCK_ICON | UI_CAP_HIDE_TO_APP)) == 0uLL);
 
-    static const uint8_t title[] = "Blood Win Shell Smoke";
-    uint64_t host = blood_ui_open(
+    static const uint8_t title[] = "Bloody Win Shell Smoke";
+    uint64_t host = bloody_ui_open(
         320uLL, 200uLL, title, sizeof(title) - 1u,
         UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X
     );
     if (host == 0uLL) {
-        fprintf(stderr, "smoke_shell_win[offscreen]: blood_ui_open failed\n");
+        fprintf(stderr, "smoke_shell_win[offscreen]: bloody_ui_open failed\n");
         return false;
     }
 
@@ -290,15 +290,15 @@ static bool test_offscreen_shell_and_43_symbols(void) {
     QuadInst quads[2];
     quads[0] = make_quad(0.0f, 0.0f, 320.0f, 200.0f, 20u, 22u, 26u);
     quads[1] = make_quad(20.0f, 20.0f, 80.0f, 60.0f, 225u, 45u, 35u);
-    (void)blood_ui_present_frame(
+    (void)bloody_ui_present_frame(
         host, quads, 2uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL,
         NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, UI_PRESENT_OFFSCREEN | 2uLL, 0uLL
     );
 
-    uint64_t dims = blood_ui_read_pixels(host, NULL, 0uLL);
+    uint64_t dims = bloody_ui_read_pixels(host, NULL, 0uLL);
     size_t nbytes = 320u * 200u * 4u;
     uint8_t *bgra = calloc(1u, nbytes);
-    uint64_t got = bgra ? blood_ui_read_pixels(host, bgra, nbytes) : 0uLL;
+    uint64_t got = bgra ? bloody_ui_read_pixels(host, bgra, nbytes) : 0uLL;
     bool px_ok = false;
     if (dims == ((320uLL << 32) | 200uLL) && got == nbytes) {
         const uint8_t *p = bgra + (40u * 320u + 50u) * 4u;
@@ -307,46 +307,46 @@ static bool test_offscreen_shell_and_43_symbols(void) {
     free(bgra);
 
     static const uint8_t sample_txt[] = "Hello DirectWrite";
-    float w_txt = blood_ui_measure_text(host, sample_txt, sizeof(sample_txt) - 1u, 15.0f, 0uLL, NULL, 0uLL);
+    float w_txt = bloody_ui_measure_text(host, sample_txt, sizeof(sample_txt) - 1u, 15.0f, 0uLL, NULL, 0uLL);
     bool text_ok = isfinite(w_txt) && w_txt > 50.0f && w_txt < 400.0f;
 
     static const uint8_t font_spec[] = "Segoe UI";
-    bool font_ok = blood_ui_font(host, UI_FACE_USER, font_spec, sizeof(font_spec) - 1u, 0uLL) == 1uLL;
+    bool font_ok = bloody_ui_font(host, UI_FACE_USER, font_spec, sizeof(font_spec) - 1u, 0uLL) == 1uLL;
 
     uint8_t px4[16] = { 255u, 0u, 0u, 255u, 0u, 255u, 0u, 255u, 0u, 0u, 255u, 255u, 255u, 255u, 255u, 255u };
-    uint64_t img_id = blood_ui_image(host, 0uLL, px4, sizeof(px4), 2uLL, 2uLL);
-    bool img_ok = (img_id > 0uLL) && (blood_ui_image_release(host, img_id) == 1uLL);
-    bool ext_ok = (blood_ui_upload_external_pixels(host, 1uLL, px4, sizeof(px4), 2uLL, 2uLL, 8uLL, PixelOrder_Rgba8) == 1uLL)
-               && (blood_ui_clear_external_texture(host, 1uLL) == 1uLL);
+    uint64_t img_id = bloody_ui_image(host, 0uLL, px4, sizeof(px4), 2uLL, 2uLL);
+    bool img_ok = (img_id > 0uLL) && (bloody_ui_image_release(host, img_id) == 1uLL);
+    bool ext_ok = (bloody_ui_upload_external_pixels(host, 1uLL, px4, sizeof(px4), 2uLL, 2uLL, 8uLL, PixelOrder_Rgba8) == 1uLL)
+               && (bloody_ui_clear_external_texture(host, 1uLL) == 1uLL);
 
     GlassKnobs gk = { .glass_opacity = 0.8f, .frost_opacity = 0.4f, .style = GlassStyle_Regular, .appearance = GlassAppearance_Dark };
-    bool glass_ok = blood_ui_set_glass(host, &gk, 1uLL) == 0uLL;
-    bool lvl_ok = blood_ui_set_window_level(host, UI_WINDOW_LEVEL_FLOATING) == 1uLL;
-    bool theme_ok = (blood_ui_set_theme(host, 0uLL) == 1uLL)
-                 && (blood_ui_set_theme(host, 1uLL) == 1uLL)
-                 && (blood_ui_set_theme(host, 2uLL) == 0uLL);
-    bool hk_ok = (blood_ui_register_hotkey(host, 1uLL, 0x4BuLL, UI_MOD_CMD) == 1uLL)
-              && (blood_ui_unregister_hotkey(host, 1uLL) == 1uLL);
-    bool priv_ok = blood_ui_set_screen_share_private(host, 1uLL) == 1uLL;
+    bool glass_ok = bloody_ui_set_glass(host, &gk, 1uLL) == 0uLL;
+    bool lvl_ok = bloody_ui_set_window_level(host, UI_WINDOW_LEVEL_FLOATING) == 1uLL;
+    bool theme_ok = (bloody_ui_set_theme(host, 0uLL) == 1uLL)
+                 && (bloody_ui_set_theme(host, 1uLL) == 1uLL)
+                 && (bloody_ui_set_theme(host, 2uLL) == 0uLL);
+    bool hk_ok = (bloody_ui_register_hotkey(host, 1uLL, 0x4BuLL, UI_MOD_CMD) == 1uLL)
+              && (bloody_ui_unregister_hotkey(host, 1uLL) == 1uLL);
+    bool priv_ok = bloody_ui_set_screen_share_private(host, 1uLL) == 1uLL;
     float xy[2] = { 0.0f, 0.0f };
-    bool origin_ok = (blood_ui_set_panel_origin(host, 120.0f, 80.0f) == 1uLL)
-                  && (blood_ui_panel_origin(host, xy, 2uLL) == 1uLL)
+    bool origin_ok = (bloody_ui_set_panel_origin(host, 120.0f, 80.0f) == 1uLL)
+                  && (bloody_ui_panel_origin(host, xy, 2uLL) == 1uLL)
                   && fabsf(xy[0] - 120.0f) < 0.5f && fabsf(xy[1] - 80.0f) < 0.5f
-                  && (blood_ui_panel_has_key_focus(host) == 1uLL);
+                  && (bloody_ui_panel_has_key_focus(host) == 1uLL);
 
     // Scale (including < 1.0f at 0.75x!), min size, logical size & live resize callback.
     bool scale_75_ok = false;
-    if (blood_ui_set_ui_scale(host, 750uLL) == 1uLL && fabsf(blood_ui_ui_scale(host) - 0.75f) < 0.01f) {
-        (void)blood_ui_present_frame(
+    if (bloody_ui_set_ui_scale(host, 750uLL) == 1uLL && fabsf(bloody_ui_ui_scale(host) - 0.75f) < 0.01f) {
+        (void)bloody_ui_present_frame(
             host, quads, 2uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL,
             NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, UI_PRESENT_OFFSCREEN | 2uLL, 0uLL
         );
-        uint64_t dims75 = blood_ui_read_pixels(host, NULL, 0uLL);
-        float w75 = blood_ui_measure_text(host, sample_txt, sizeof(sample_txt) - 1u, 15.0f, 0uLL, NULL, 0uLL);
+        uint64_t dims75 = bloody_ui_read_pixels(host, NULL, 0uLL);
+        float w75 = bloody_ui_measure_text(host, sample_txt, sizeof(sample_txt) - 1u, 15.0f, 0uLL, NULL, 0uLL);
         // At 1x backing scale * 0.75 ui_scale, 320x200 logical pt -> 240x150 physical px.
         size_t n75 = 240u * 150u * 4u;
         uint8_t *b75 = calloc(1u, n75);
-        uint64_t g75 = b75 ? blood_ui_read_pixels(host, b75, n75) : 0uLL;
+        uint64_t g75 = b75 ? bloody_ui_read_pixels(host, b75, n75) : 0uLL;
         bool p75_ok = false;
         if (dims75 == ((240uLL << 32) | 150uLL) && g75 == n75) {
             // Red quad at logical (20,20,80,60) -> physical (15,15,60,45); sample (37, 30)
@@ -357,56 +357,56 @@ static bool test_offscreen_shell_and_43_symbols(void) {
         scale_75_ok = p75_ok && isfinite(w75) && w75 > 50.0f && w75 < 400.0f;
     }
     bool scale_ok = scale_75_ok
-                 && (blood_ui_set_ui_scale(host, 1250uLL) == 1uLL)
-                 && fabsf(blood_ui_ui_scale(host) - 1.25f) < 0.01f
-                 && (blood_ui_set_ui_scale(host, 1000uLL) == 1uLL);
-    bool min_ok = blood_ui_set_min_size(host, 240.0f, 160.0f) == 1uLL;
-    blood_ui_set_logical_size(host, 180u, 120u); // Should clamp to 240x160
-    min_ok &= (blood_ui_read_pixels(host, NULL, 0uLL) == ((240uLL << 32) | 160uLL));
-    min_ok &= (blood_ui_set_min_size(host, 260.0f, 180.0f) == 1uLL);
-    min_ok &= (blood_ui_read_pixels(host, NULL, 0uLL) == ((260uLL << 32) | 180uLL));
-    min_ok &= (blood_ui_set_min_size(host, 240.0f, 160.0f) == 1uLL);
-    blood_ui_set_logical_size(host, 180u, 120u); // Restore 240x160 for live_ok below
+                 && (bloody_ui_set_ui_scale(host, 1250uLL) == 1uLL)
+                 && fabsf(bloody_ui_ui_scale(host) - 1.25f) < 0.01f
+                 && (bloody_ui_set_ui_scale(host, 1000uLL) == 1uLL);
+    bool min_ok = bloody_ui_set_min_size(host, 240.0f, 160.0f) == 1uLL;
+    bloody_ui_set_logical_size(host, 180u, 120u); // Should clamp to 240x160
+    min_ok &= (bloody_ui_read_pixels(host, NULL, 0uLL) == ((240uLL << 32) | 160uLL));
+    min_ok &= (bloody_ui_set_min_size(host, 260.0f, 180.0f) == 1uLL);
+    min_ok &= (bloody_ui_read_pixels(host, NULL, 0uLL) == ((260uLL << 32) | 180uLL));
+    min_ok &= (bloody_ui_set_min_size(host, 240.0f, 160.0f) == 1uLL);
+    bloody_ui_set_logical_size(host, 180u, 120u); // Restore 240x160 for live_ok below
 
     LiveProbe lp = { .calls = 0uLL, .host = host, .last_a = 0, .last_b = 0, .reentry_blocked = true };
-    (void)blood_ui_post_event(host, 2uLL, 0uLL, 180LL * 16LL, 120LL * 16LL); // EV_RESIZE below min
+    (void)bloody_ui_post_event(host, 2uLL, 0uLL, 180LL * 16LL, 120LL * 16LL); // EV_RESIZE below min
     HostEvent evs[4];
-    uint64_t rem = blood_ui_poll_live(host, 0uLL, evs, 4uLL, live_cb_probe, (uint64_t)(uintptr_t)&lp);
+    uint64_t rem = bloody_ui_poll_live(host, 0uLL, evs, 4uLL, live_cb_probe, (uint64_t)(uintptr_t)&lp);
     bool live_ok = (rem == 0uLL && lp.calls == 1uLL && lp.reentry_blocked
                  && lp.last_a == 240 * 16 && lp.last_b == 160 * 16);
 
     // IME cursor + preedit/commit + a11y + cursor shape.
     UiImeCursor cur = { .x = 40.0f, .y = 60.0f, .w = 2.0f, .h = 18.0f, .sel_start = 0u, .sel_end = 0u, .active = 1u };
     uint8_t ime_buf[64] = { 0 };
-    bool ime_ok = (blood_ui_set_ime_cursor(host, &cur, 1uLL) == 1uLL)
-               && (blood_ui_ime_preedit(host, ime_buf, sizeof(ime_buf)) == 0uLL)
-               && (blood_ui_ime_commit(host, ime_buf, sizeof(ime_buf)) == 0uLL);
+    bool ime_ok = (bloody_ui_set_ime_cursor(host, &cur, 1uLL) == 1uLL)
+               && (bloody_ui_ime_preedit(host, ime_buf, sizeof(ime_buf)) == 0uLL)
+               && (bloody_ui_ime_commit(host, ime_buf, sizeof(ime_buf)) == 0uLL);
     static const uint8_t ann[] = "Build finished";
     // Offscreen host has no HWND, so no UIA notification can be dispatched.
-    bool a11y_ok = (blood_ui_a11y_announce(host, ann, sizeof(ann) - 1u, 1uLL) == 0uLL);
+    bool a11y_ok = (bloody_ui_a11y_announce(host, ann, sizeof(ann) - 1u, 1uLL) == 0uLL);
     bool cur_ok = (ui_win_set_cursor(host, UI_WIN_CURSOR_IBEAM) == 1uLL)
                && (ui_win_set_cursor(host, UI_WIN_CURSOR_ARROW) == 1uLL);
 
     // Verify capability-gated stubs return 0 cleanly.
     uint8_t msg_out[16] = { 0 };
     UiDisplayMetrics dm = { 0 };
-    bool stubs_ok = (blood_ui_evict_icon(host, ann, 5uLL) == 0uLL)
-                 && (blood_ui_haptic(host, UI_HAPTIC_GENERIC) == 0uLL)
-                 && (blood_ui_set_dock_icon_visible(host, 1uLL) == 0uLL)
-                 && (blood_ui_hide_to_app(host, 1) == 0uLL)
-                 && (blood_ui_launch_prev_pid(host) == 0)
-                 && (blood_ui_reload_shaders(host, ann, 5uLL) == 0uLL)
-                 && (blood_ui_shader_reload_status(host, msg_out, sizeof(msg_out)) == 0uLL)
-                 && (blood_ui_set_visible(host, 1uLL) == 0uLL)
-                 && (blood_ui_toggle_fullscreen(host) == 0uLL)
-                 && (blood_ui_display_at_pointer(host, &dm, 1uLL) == 0uLL)
-                 && (blood_ui_window_display(host, &dm, 1uLL) == 0uLL);
+    bool stubs_ok = (bloody_ui_evict_icon(host, ann, 5uLL) == 0uLL)
+                 && (bloody_ui_haptic(host, UI_HAPTIC_GENERIC) == 0uLL)
+                 && (bloody_ui_set_dock_icon_visible(host, 1uLL) == 0uLL)
+                 && (bloody_ui_hide_to_app(host, 1) == 0uLL)
+                 && (bloody_ui_launch_prev_pid(host) == 0)
+                 && (bloody_ui_reload_shaders(host, ann, 5uLL) == 0uLL)
+                 && (bloody_ui_shader_reload_status(host, msg_out, sizeof(msg_out)) == 0uLL)
+                 && (bloody_ui_set_visible(host, 1uLL) == 0uLL)
+                 && (bloody_ui_toggle_fullscreen(host) == 0uLL)
+                 && (bloody_ui_display_at_pointer(host, &dm, 1uLL) == 0uLL)
+                 && (bloody_ui_window_display(host, &dm, 1uLL) == 0uLL);
 
     // Cross-thread wake test: poll waits up to 1500 ms; worker wakes at ~20 ms -> must return fast!
     WakeArgs wa = { .host = host, .delay_ms = 20u };
     ULONGLONG t0 = GetTickCount64();
     HANDLE th = CreateThread(NULL, 0u, wake_thread_proc, &wa, 0u, NULL);
-    uint64_t wn = blood_ui_poll(host, 1500uLL, evs, 4uLL);
+    uint64_t wn = bloody_ui_poll(host, 1500uLL, evs, 4uLL);
     ULONGLONG elapsed = GetTickCount64() - t0;
     if (th) {
         WaitForSingleObject(th, 2000u);
@@ -415,28 +415,28 @@ static bool test_offscreen_shell_and_43_symbols(void) {
     bool wake_ok = (wn == 1uLL && evs[0].kind == 1u && evs[0].a == 77 && evs[0].b == 88 && elapsed < 500uLL);
 
     // Re-entrant close from a poll_live EV_RESIZE callback tears down cleanly without UAF.
-    uint64_t close_host = blood_ui_open(
+    uint64_t close_host = bloody_ui_open(
         320uLL, 200uLL, title, sizeof(title) - 1u,
         UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X
     );
     bool close_reentry_ok = false;
     if (close_host != 0uLL) {
         CloseProbe cp = { .calls = 0uLL };
-        (void)blood_ui_post_event(close_host, 2uLL, 0uLL, 200LL * 16LL, 120LL * 16LL);
+        (void)bloody_ui_post_event(close_host, 2uLL, 0uLL, 200LL * 16LL, 120LL * 16LL);
         HostEvent close_evs[4];
-        uint64_t close_rem = blood_ui_poll_live(
+        uint64_t close_rem = bloody_ui_poll_live(
             close_host, 0uLL, close_evs, 4uLL, live_cb_close, (uint64_t)(uintptr_t)&cp
         );
-        close_reentry_ok = (cp.calls == 1uLL && close_rem == 0uLL && blood_ui_close(close_host) == 0uLL);
+        close_reentry_ok = (cp.calls == 1uLL && close_rem == 0uLL && bloody_ui_close(close_host) == 0uLL);
     }
 
     uint64_t d3d_errs = ui_win_debug_error_count(host);
-    (void)blood_ui_close(host);
+    (void)bloody_ui_close(host);
 
     // ABA stale-handle check after close: every call on stale handle returns 0 cleanly.
-    bool aba_ok = (blood_ui_post_event(host, 1uLL, 0uLL, 0, 0) == 0uLL)
-               && (blood_ui_read_pixels(host, NULL, 0uLL) == 0uLL)
-               && (blood_ui_close(host) == 0uLL);
+    bool aba_ok = (bloody_ui_post_event(host, 1uLL, 0uLL, 0, 0) == 0uLL)
+               && (bloody_ui_read_pixels(host, NULL, 0uLL) == 0uLL)
+               && (bloody_ui_close(host) == 0uLL);
 
     bool ok = caps_ok && px_ok && text_ok && font_ok && img_ok && ext_ok && glass_ok && lvl_ok
            && theme_ok && hk_ok && priv_ok && origin_ok && scale_ok && min_ok && live_ok && ime_ok && a11y_ok
@@ -588,32 +588,32 @@ static bool test_clamp_rect_to_work(void) {
 }
 
 static bool test_set_logical_size_clamp(void) {
-    static const uint8_t title[] = "Blood SetLogicalSize Clamp";
-    uint64_t h = blood_ui_open(
+    static const uint8_t title[] = "Bloody SetLogicalSize Clamp";
+    uint64_t h = bloody_ui_open(
         320uLL, 200uLL, title, sizeof(title) - 1u,
         UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN
     );
     if (h == 0uLL) return false;
     HWND hw = (HWND)ui_win_hwnd_for_host(h);
-    if (!hw) { (void)blood_ui_close(h); return false; }
+    if (!hw) { (void)bloody_ui_close(h); return false; }
 
     HostEvent evs[8];
     for (int d = 0; d < 8; d++) {
-        if (blood_ui_poll(h, 0uLL, evs, 8uLL) == 0uLL) break;
+        if (bloody_ui_poll(h, 0uLL, evs, 8uLL) == 0uLL) break;
     }
 
     HMONITOR mon = MonitorFromWindow(hw, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi;
     memset(&mi, 0, sizeof(mi));
     mi.cbSize = sizeof(mi);
-    if (!mon || !GetMonitorInfoW(mon, &mi)) { (void)blood_ui_close(h); return false; }
+    if (!mon || !GetMonitorInfoW(mon, &mi)) { (void)bloody_ui_close(h); return false; }
     LONG ww = mi.rcWork.right - mi.rcWork.left;
     LONG wh = mi.rcWork.bottom - mi.rcWork.top;
-    if (ww <= 0 || wh <= 0) { (void)blood_ui_close(h); return false; }
+    if (ww <= 0 || wh <= 0) { (void)bloody_ui_close(h); return false; }
 
     uint32_t over_w = (ww < 15984) ? (uint32_t)(ww + 400) : 16384u;
     uint32_t over_h = (wh < 15984) ? (uint32_t)(wh + 400) : 16384u;
-    blood_ui_set_logical_size(h, over_w, over_h);
+    bloody_ui_set_logical_size(h, over_w, over_h);
 
     RECT wr = { 0 };
     RECT cr = { 0 };
@@ -637,7 +637,7 @@ static bool test_set_logical_size_clamp(void) {
     bool got_resize = false;
     int32_t got_a = 0, got_b = 0;
     for (int d = 0; d < 8; d++) {
-        uint64_t n = blood_ui_poll(h, 0uLL, evs, 8uLL);
+        uint64_t n = bloody_ui_poll(h, 0uLL, evs, 8uLL);
         if (n == 0uLL) break;
         for (uint64_t i = 0uLL; i < n; i++) {
             if (evs[i].kind == 2u && evs[i].mods == 0u) {
@@ -657,12 +657,12 @@ static bool test_set_logical_size_clamp(void) {
     bool patch_ok = true;
     bool quiet_ok = true;
     if ((double)ww / (double)es >= 400.0 && (double)wh / (double)es >= 300.0) {
-        blood_ui_set_logical_size(h, over_w, over_h);
-        blood_ui_set_logical_size(h, 240u, 160u);
+        bloody_ui_set_logical_size(h, over_w, over_h);
+        bloody_ui_set_logical_size(h, 240u, 160u);
         bool saw_patch = false;
         int32_t pa = 0, pb = 0;
         for (int d = 0; d < 8; d++) {
-            uint64_t n = blood_ui_poll(h, 0uLL, evs, 8uLL);
+            uint64_t n = bloody_ui_poll(h, 0uLL, evs, 8uLL);
             if (n == 0uLL) break;
             for (uint64_t i = 0uLL; i < n; i++) {
                 if (evs[i].kind == 2u && evs[i].mods == 0u) {
@@ -674,14 +674,14 @@ static bool test_set_logical_size_clamp(void) {
         }
         patch_ok = saw_patch && pa == 240 * 16 && pb == 160 * 16;
 
-        blood_ui_set_logical_size(h, 288u, 192u);
-        uint64_t qn = blood_ui_poll(h, 0uLL, evs, 8uLL);
+        bloody_ui_set_logical_size(h, 288u, 192u);
+        uint64_t qn = bloody_ui_poll(h, 0uLL, evs, 8uLL);
         for (uint64_t i = 0uLL; i < qn; i++) {
             if (evs[i].kind == 2u) quiet_ok = false;
         }
     }
 
-    (void)blood_ui_close(h);
+    (void)bloody_ui_close(h);
     bool ok = rect_ok && resize_ok && patch_ok && quiet_ok;
     printf("smoke_shell_win[set_logical_clamp]: rect=%d resize=%d(%ldx%ld) patch=%d quiet=%d -> %s\n",
            rect_ok, resize_ok, exp_w, exp_h, patch_ok, quiet_ok, ok ? "ok" : "FAILED");
@@ -690,8 +690,8 @@ static bool test_set_logical_size_clamp(void) {
 // 3. C23 UI Automation provider COM verification
 // -----------------------------------------------------------------------------
 static bool test_uia_provider_com(void) {
-    static const uint8_t title[] = "Blood UIA Test";
-    uint64_t host = blood_ui_open(
+    static const uint8_t title[] = "Bloody UIA Test";
+    uint64_t host = bloody_ui_open(
         320uLL, 200uLL, title, sizeof(title) - 1u,
         UI_WINDOW_STANDARD | UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X
     );
@@ -719,7 +719,7 @@ static bool test_uia_provider_com(void) {
     nodes[2].pos_in_set = 2u; nodes[2].set_size = 2u;
     nodes[2].role = UI_A11Y_ROLE_LABEL;
 
-    bool upd_ok = blood_ui_a11y_update(
+    bool upd_ok = bloody_ui_a11y_update(
         host, nodes, 3uLL, NULL, 0uLL, (const uint8_t *)text_pool, sizeof(text_pool) - 1u,
         200uLL, 1uLL
     ) == 1uLL;
@@ -744,7 +744,7 @@ static bool test_uia_provider_com(void) {
             && SUCCEEDED(root_s->lpVtbl->GetPropertyValue(root_s, UI_UIA_NamePropertyId, &v_name))
             && SUCCEEDED(root_s->lpVtbl->GetPropertyValue(root_s, UI_UIA_HasKeyboardFocusPropertyId, &v_rfoc))) {
             prop_ok = (v_ct.vt == VT_I4 && v_ct.lVal == UI_UIA_WindowControlTypeId
-                    && v_name.vt == VT_BSTR && v_name.bstrVal && wcscmp(v_name.bstrVal, L"Blood UIA Test") == 0
+                    && v_name.vt == VT_BSTR && v_name.bstrVal && wcscmp(v_name.bstrVal, L"Bloody UIA Test") == 0
                     && v_rfoc.vt == VT_BOOL && v_rfoc.boolVal == VARIANT_FALSE);
         }
         VariantClear(&v_ct); VariantClear(&v_name); VariantClear(&v_rfoc);
@@ -791,14 +791,14 @@ static bool test_uia_provider_com(void) {
                             HRESULT ihr = inv->lpVtbl->Invoke(inv);
                             HRESULT fhr = btn->lpVtbl->SetFocus(btn);
                             HostEvent evs[4];
-                            uint64_t n = blood_ui_poll(host, 0uLL, evs, 4uLL);
+                            uint64_t n = bloody_ui_poll(host, 0uLL, evs, 4uLL);
                             inv_ok = (ihr == S_OK && fhr == S_OK && n == 2uLL
                                    && evs[0].kind == UI_EV_A11Y_ACTION && evs[0].mods == UI_A11Y_ACT_PRESS && evs[0].a == 200
                                    && evs[1].kind == UI_EV_A11Y_ACTION && evs[1].mods == UI_A11Y_ACT_FOCUS && evs[1].a == 200);
 
                             // Disable node 200 -> Invoke & SetFocus must return UIA_E_ELEMENTNOTENABLED.
                             nodes[1].flags = UI_A11Y_FLAG_DISABLED;
-                            (void)blood_ui_a11y_update(
+                            (void)bloody_ui_a11y_update(
                                 host, &nodes[1], 1uLL, NULL, 0uLL,
                                 (const uint8_t *)text_pool, sizeof(text_pool) - 1u, 200uLL, 1uLL
                             );
@@ -807,13 +807,13 @@ static bool test_uia_provider_com(void) {
 
                             // Remove node 200 -> Invoke & SetFocus must return UIA_E_ELEMENTNOTAVAILABLE.
                             uint64_t rem_id = 200uLL;
-                            (void)blood_ui_a11y_update(host, NULL, 0uLL, &rem_id, 1uLL, NULL, 0uLL, 0uLL, 0uLL);
+                            (void)bloody_ui_a11y_update(host, NULL, 0uLL, &rem_id, 1uLL, NULL, 0uLL, 0uLL, 0uLL);
                             detached_hr_ok = (inv->lpVtbl->Invoke(inv) == UI_UIA_E_ELEMENTNOTAVAILABLE)
                                           && (btn->lpVtbl->SetFocus(btn) == UI_UIA_E_ELEMENTNOTAVAILABLE);
 
                             // Restore node 200 for ElementProviderFromPoint / GetFocus below.
                             nodes[1].flags = 0u;
-                            (void)blood_ui_a11y_update(
+                            (void)bloody_ui_a11y_update(
                                 host, &nodes[1], 1uLL, NULL, 0uLL,
                                 (const uint8_t *)text_pool, sizeof(text_pool) - 1u, 200uLL, 1uLL
                             );
@@ -878,13 +878,13 @@ static bool test_uia_provider_com(void) {
         // Focus delta contract & ancestor-offset bounds / hit-testing.
         if (root_fr && focus_ok && hit_ok) {
             // 1. focus_changed=0 must preserve Button 200 focus.
-            bool keep_ok = (blood_ui_a11y_update(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 0uLL) == 1uLL);
+            bool keep_ok = (bloody_ui_a11y_update(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 0uLL) == 1uLL);
             IRawElementProviderFragment *f_keep = NULL;
             keep_ok = keep_ok && SUCCEEDED(root_fr->lpVtbl->GetFocus(root_fr, &f_keep)) && f_keep != NULL;
             if (f_keep) f_keep->lpVtbl->Release(f_keep);
 
             // 2. focus_changed=1 with focus_id=0 clears focus (GetFocus returns NULL).
-            bool clr_ok = (blood_ui_a11y_update(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 1uLL) == 1uLL);
+            bool clr_ok = (bloody_ui_a11y_update(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 1uLL) == 1uLL);
             IRawElementProviderFragment *f_clr = NULL;
             clr_ok = clr_ok && SUCCEEDED(root_fr->lpVtbl->GetFocus(root_fr, &f_clr)) && f_clr == NULL;
             if (f_clr) f_clr->lpVtbl->Release(f_clr);
@@ -895,8 +895,8 @@ static bool test_uia_provider_com(void) {
             VariantClear(&v_rfoc_clr);
 
             // 3. focus_changed=1 with unknown ID clears focus cleanly.
-            bool unk_ok = (blood_ui_a11y_update(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 200uLL, 1uLL) == 1uLL)
-                       && (blood_ui_a11y_update(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0xDEADBEEFuLL, 1uLL) == 1uLL);
+            bool unk_ok = (bloody_ui_a11y_update(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 200uLL, 1uLL) == 1uLL)
+                       && (bloody_ui_a11y_update(host, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0xDEADBEEFuLL, 1uLL) == 1uLL);
             IRawElementProviderFragment *f_unk = NULL;
             unk_ok = unk_ok && SUCCEEDED(root_fr->lpVtbl->GetFocus(root_fr, &f_unk)) && f_unk == NULL;
             if (f_unk) f_unk->lpVtbl->Release(f_unk);
@@ -904,7 +904,7 @@ static bool test_uia_provider_com(void) {
 
             // 4. Moving Group 100 to (100, 40) shifts child Button 200 (20, 20) to (120, 60).
             nodes[0].x = 100.0f; nodes[0].y = 40.0f;
-            bool off_ok = (blood_ui_a11y_update(
+            bool off_ok = (bloody_ui_a11y_update(
                 host, &nodes[0], 1uLL, NULL, 0uLL,
                 (const uint8_t *)text_pool, sizeof(text_pool) - 1u, 0uLL, 0uLL
             ) == 1uLL);
@@ -955,7 +955,7 @@ static bool test_uia_provider_com(void) {
         big[i].set_size = 511u;
     }
     uint64_t old_ids[3] = { 100uLL, 200uLL, 300uLL };
-    if (blood_ui_a11y_update(host, big, 512uLL, old_ids, 3uLL, NULL, 0uLL, 1001uLL, 1uLL) == 1uLL) {
+    if (bloody_ui_a11y_update(host, big, 512uLL, old_ids, 3uLL, NULL, 0uLL, 1001uLL, 1uLL) == 1uLL) {
         IRawElementProviderSimple *rs2 = (IRawElementProviderSimple *)ui_win_a11y_root_for_host(host);
         IRawElementProviderFragment *rf2 = NULL;
         if (rs2 && SUCCEEDED(rs2->lpVtbl->QueryInterface(rs2, &TEST_IID_Fragment, (void **)&rf2)) && rf2) {
@@ -1002,7 +1002,7 @@ static bool test_uia_provider_com(void) {
     cyc[2].id = 5003uLL; cyc[2].parent = 5002uLL; cyc[2].role = UI_A11Y_ROLE_GROUP;
     uint64_t drop_big[512];
     for (uint32_t i = 0u; i < 512u; i++) drop_big[i] = 1000uLL + (uint64_t)i;
-    if (blood_ui_a11y_update(host, cyc, 3uLL, drop_big, 512uLL, NULL, 0uLL, 5002uLL, 1uLL) == 1uLL) {
+    if (bloody_ui_a11y_update(host, cyc, 3uLL, drop_big, 512uLL, NULL, 0uLL, 5002uLL, 1uLL) == 1uLL) {
         IRawElementProviderSimple *rs3 = (IRawElementProviderSimple *)ui_win_a11y_root_for_host(host);
         IRawElementProviderFragment *rf3 = NULL;
         if (rs3 && SUCCEEDED(rs3->lpVtbl->QueryInterface(rs3, &TEST_IID_Fragment, (void **)&rf3)) && rf3) {
@@ -1025,7 +1025,7 @@ static bool test_uia_provider_com(void) {
         if (rs3) rs3->lpVtbl->Release(rs3);
     }
 
-    (void)blood_ui_close(host);
+    (void)bloody_ui_close(host);
     bool ok = upd_ok && qi_ok && prop_ok && nav_ok && hit_ok && focus_ok && inv_ok && disabled_hr_ok && detached_hr_ok && scale512_ok && cycle_ok;
     printf("smoke_shell_win[uia]: upd=%d qi=%d prop=%d nav=%d hit=%d focus=%d invoke=%d dis_hr=%d det_hr=%d n512=%d(%llums) cycle=%d -> %s\n",
            upd_ok, qi_ok, prop_ok, nav_ok, hit_ok, focus_ok, inv_ok, disabled_hr_ok, detached_hr_ok,
@@ -1037,8 +1037,8 @@ static bool test_uia_provider_com(void) {
 // 4. Win32 Clipboard UTF-8 round-trip (preserving prior clipboard text if any)
 // -----------------------------------------------------------------------------
 static bool test_clipboard_utf8(void) {
-    static const uint8_t title[] = "Blood Clip Owner";
-    uint64_t host = blood_ui_open(128uLL, 96uLL, title, sizeof(title) - 1u, UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN);
+    static const uint8_t title[] = "Bloody Clip Owner";
+    uint64_t host = bloody_ui_open(128uLL, 96uLL, title, sizeof(title) - 1u, UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN);
     uint64_t orig_len = ui_win_clipboard_get_utf8(host, NULL, 0uLL);
     uint8_t *orig = NULL;
     if (orig_len > 0uLL && orig_len < 1048576uLL) {
@@ -1047,7 +1047,7 @@ static bool test_clipboard_utf8(void) {
     }
 
     // UTF-8 with ASCII, Latin accented, CJK, and 4-byte emoji surrogate pair
-    static const uint8_t payload[] = "Blood Win32 \xC3\xA9 \xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E \xF0\x9F\x9A\x80";
+    static const uint8_t payload[] = "Bloody Win32 \xC3\xA9 \xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E \xF0\x9F\x9A\x80";
     size_t plen = sizeof(payload) - 1u;
     bool set_ok = ui_win_clipboard_set_utf8(host, payload, plen);
     uint8_t out[128] = { 0 };
@@ -1058,7 +1058,7 @@ static bool test_clipboard_utf8(void) {
         (void)ui_win_clipboard_set_utf8(host, orig, orig_len);
         free(orig);
     }
-    if (host != 0uLL) (void)blood_ui_close(host);
+    if (host != 0uLL) (void)bloody_ui_close(host);
     printf("smoke_shell_win[clipboard]: set=%d len=%llu match=%d -> %s\n",
            set_ok, (unsigned long long)got, match, match ? "ok" : "FAILED");
     return match;
@@ -1068,50 +1068,50 @@ static bool test_clipboard_utf8(void) {
 // 5. Real hidden Win32 HWND + DirectComposition + DWM + Display Metrics + Handle Leak Check
 // -----------------------------------------------------------------------------
 static bool test_live_hidden_win32_dcomp_and_leaks(void) {
-    static const uint8_t title[] = "Blood Hidden DComp";
+    static const uint8_t title[] = "Bloody Hidden DComp";
     // Warm up one window cycle so one-time OS loader/DXGI/DComp/DWM handles settle.
-    uint64_t warm = blood_ui_open(256uLL, 160uLL, title, sizeof(title) - 1u, UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN);
+    uint64_t warm = bloody_ui_open(256uLL, 160uLL, title, sizeof(title) - 1u, UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN);
     if (warm == 0uLL) {
-        fprintf(stderr, "smoke_shell_win[win32_dcomp]: warm blood_ui_open failed\n");
+        fprintf(stderr, "smoke_shell_win[win32_dcomp]: warm bloody_ui_open failed\n");
         return false;
     }
-    (void)blood_ui_close(warm);
+    (void)bloody_ui_close(warm);
 
     DWORD h_before = 0u, h_after = 0u;
     (void)GetProcessHandleCount(GetCurrentProcess(), &h_before);
 
-    uint64_t host = blood_ui_open(320uLL, 200uLL, title, sizeof(title) - 1u, UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN);
+    uint64_t host = bloody_ui_open(320uLL, 200uLL, title, sizeof(title) - 1u, UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN);
     if (host == 0uLL) {
-        fprintf(stderr, "smoke_shell_win[win32_dcomp]: blood_ui_open failed\n");
+        fprintf(stderr, "smoke_shell_win[win32_dcomp]: bloody_ui_open failed\n");
         return false;
     }
 
     UiDisplayMetrics dm_win = { 0 }, dm_ptr = { 0 };
-    bool disp_ok = (blood_ui_window_display(host, &dm_win, 1uLL) == 1uLL)
-                && (blood_ui_display_at_pointer(host, &dm_ptr, 1uLL) == 1uLL)
+    bool disp_ok = (bloody_ui_window_display(host, &dm_win, 1uLL) == 1uLL)
+                && (bloody_ui_display_at_pointer(host, &dm_ptr, 1uLL) == 1uLL)
                 && (dm_win.scale >= 1.0f)
                 && ((dm_win.flags & UI_DISPLAY_TOP_LEFT_ORIGIN) != 0u);
 
     GlassKnobs gk = { .glass_opacity = 0.7f, .frost_opacity = 0.3f, .style = GlassStyle_Regular, .appearance = GlassAppearance_Dark };
-    bool dwm_ok = (blood_ui_set_glass(host, &gk, 1uLL) == 0uLL)
-               && (blood_ui_set_screen_share_private(host, 1uLL) == 1uLL)
-               && (blood_ui_set_screen_share_private(host, 0uLL) == 1uLL);
+    bool dwm_ok = (bloody_ui_set_glass(host, &gk, 1uLL) == 0uLL)
+               && (bloody_ui_set_screen_share_private(host, 1uLL) == 1uLL)
+               && (bloody_ui_set_screen_share_private(host, 0uLL) == 1uLL);
 
     // Window.pixel_size() query must return live windowed dimensions BEFORE any offscreen render.
-    uint64_t pre_dims = blood_ui_read_pixels(host, NULL, 0uLL);
+    uint64_t pre_dims = bloody_ui_read_pixels(host, NULL, 0uLL);
     uint32_t pre_w = (uint32_t)(pre_dims >> 32);
     uint32_t pre_h = (uint32_t)(pre_dims & 0xFFFFFFFFuLL);
     uint8_t pre_scratch[16] = { 0 };
     bool pre_dims_ok = (pre_w > 0u && pre_h > 0u)
-                    && (blood_ui_read_pixels(host, pre_scratch, sizeof(pre_scratch)) == 0uLL);
+                    && (bloody_ui_read_pixels(host, pre_scratch, sizeof(pre_scratch)) == 0uLL);
 
     // Offscreen present + readback + PNG screenshot (including UTF-8 Unicode path) on a live windowed DComp host!
     QuadInst q = make_quad(0.0f, 0.0f, 320.0f, 200.0f, 30u, 190u, 70u);
-    (void)blood_ui_present_frame(
+    (void)bloody_ui_present_frame(
         host, &q, 1uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL,
         NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, UI_PRESENT_OFFSCREEN | 2uLL, 0uLL
     );
-    uint64_t dims = blood_ui_read_pixels(host, NULL, 0uLL);
+    uint64_t dims = bloody_ui_read_pixels(host, NULL, 0uLL);
     wchar_t wtmp_dir[MAX_PATH] = { 0 };
     wchar_t wpng_path[MAX_PATH] = { 0 };
     char utf8_png_path[MAX_PATH * 4] = { 0 };
@@ -1119,11 +1119,11 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
     bool utf8_png_ok = false;
     DWORD wtn = GetTempPathW(MAX_PATH, wtmp_dir);
     if (wtn > 0u && wtn < MAX_PATH) {
-        int wn = swprintf(wpng_path, MAX_PATH, L"%lsblood_win_caf\x00E9_shot_%lu.png", wtmp_dir, (unsigned long)GetCurrentProcessId());
+        int wn = swprintf(wpng_path, MAX_PATH, L"%lsbloody_win_caf\x00E9_shot_%lu.png", wtmp_dir, (unsigned long)GetCurrentProcessId());
         if (wn > 0 && wn < MAX_PATH) {
             int u8n = WideCharToMultiByte(CP_UTF8, 0u, wpng_path, -1, utf8_png_path, (int)sizeof(utf8_png_path), NULL, NULL);
             if (u8n > 1) {
-                png_ok = (blood_ui_screenshot(host, (const uint8_t *)utf8_png_path, (uint64_t)(u8n - 1)) == 1uLL);
+                png_ok = (bloody_ui_screenshot(host, (const uint8_t *)utf8_png_path, (uint64_t)(u8n - 1)) == 1uLL);
                 if (png_ok) {
                     FILE *pf = NULL;
                     if (_wfopen_s(&pf, wpng_path, L"rb") == 0 && pf != NULL) {
@@ -1147,8 +1147,8 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
         && (SendMessageW(hw, WM_MENUCHAR, MAKEWPARAM(L'f', MF_POPUP), 0) == MAKELRESULT(0, MNC_CLOSE));
 
     // Cross-process click-through overlay HUD must carry WS_EX_LAYERED | WS_EX_TRANSPARENT.
-    static const uint8_t hud_title[] = "Blood ClickThrough HUD";
-    uint64_t hud = blood_ui_open(
+    static const uint8_t hud_title[] = "Bloody ClickThrough HUD";
+    uint64_t hud = bloody_ui_open(
         160uLL, 80uLL, hud_title, sizeof(hud_title) - 1u,
         UI_WINDOW_OVERLAY_HUD | UI_WINDOW_START_HIDDEN | UI_WINDOW_IGNORES_MOUSE
     );
@@ -1156,14 +1156,14 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
     LONG_PTR hud_ex = hud_hw ? GetWindowLongPtrW(hud_hw, GWL_EXSTYLE) : 0;
     bool clickthrough_ok = (hud != 0uLL && hud_hw != NULL)
         && ((hud_ex & (WS_EX_LAYERED | WS_EX_TRANSPARENT)) == (WS_EX_LAYERED | WS_EX_TRANSPARENT));
-    if (hud != 0uLL) (void)blood_ui_close(hud);
+    if (hud != 0uLL) (void)bloody_ui_close(hud);
 
     // Cross-thread PostMessageW(hwnd, WM_APP+1) wake test on a real HWND!
     WakeArgs wa = { .host = host, .delay_ms = 20u };
     ULONGLONG t0 = GetTickCount64();
     HANDLE th = CreateThread(NULL, 0u, wake_thread_proc, &wa, 0u, NULL);
     HostEvent evs[4];
-    uint64_t wn = blood_ui_poll(host, 1500uLL, evs, 4uLL);
+    uint64_t wn = bloody_ui_poll(host, 1500uLL, evs, 4uLL);
     ULONGLONG elapsed = GetTickCount64() - t0;
     if (th) {
         WaitForSingleObject(th, 2000u);
@@ -1175,42 +1175,42 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
     // sibling teardown until the active window procedure borrow exits.
     bool wm_borrow_ok = false;
     {
-        static const uint8_t size_title[] = "Blood WmSize Borrow";
-        uint64_t wm_host = blood_ui_open(
+        static const uint8_t size_title[] = "Bloody WmSize Borrow";
+        uint64_t wm_host = bloody_ui_open(
             320uLL, 200uLL, size_title, sizeof(size_title) - 1u,
             UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN
         );
         HWND wm_hw = wm_host != 0uLL ? (HWND)ui_win_hwnd_for_host(wm_host) : NULL;
         if (wm_host != 0uLL && wm_hw != NULL) {
             // Seed a stale EV_RESIZE; WM_SIZE live dispatch must drop it before the callback.
-            (void)blood_ui_post_event(wm_host, 2uLL, 0uLL, 111LL * 16LL, 222LL * 16LL);
+            (void)bloody_ui_post_event(wm_host, 2uLL, 0uLL, 111LL * 16LL, 222LL * 16LL);
             (void)PostMessageW(wm_hw, WM_SIZE, (WPARAM)SIZE_RESTORED, MAKELPARAM(400, 300));
             WmSizeProbe sp = { 0 };
             sp.reentry_ok = true;
             HostEvent wm_evs[4];
-            uint64_t wm_rem = blood_ui_poll_live(
+            uint64_t wm_rem = bloody_ui_poll_live(
                 wm_host, 0uLL, wm_evs, 4uLL, live_cb_wm_size, (uint64_t)(uintptr_t)&sp
             );
-            bool stale_dropped = (blood_ui_poll(wm_host, 0uLL, wm_evs, 4uLL) == 0uLL);
+            bool stale_dropped = (bloody_ui_poll(wm_host, 0uLL, wm_evs, 4uLL) == 0uLL);
             wm_borrow_ok = (sp.calls == 1uLL && sp.target == wm_host && sp.toggle_blocked
                          && sp.reentry_ok && wm_rem == 0uLL && stale_dropped
                          && sp.last_a > 0 && sp.last_b > 0
                          && sp.last_a != 111 * 16 && sp.last_b != 222 * 16);
         }
-        if (wm_host != 0uLL) (void)blood_ui_close(wm_host);
+        if (wm_host != 0uLL) (void)bloody_ui_close(wm_host);
     }
 
     // Sibling B's posted WM_SIZE dispatches during poll_live(A); the live callback closes B,
     // deferring DestroyWindow until B's wndproc borrow exits while A stays alive.
     bool sibling_close_ok = false;
     {
-        static const uint8_t sib_a_title[] = "Blood Sibling A";
-        static const uint8_t sib_b_title[] = "Blood Sibling B";
-        uint64_t sib_a = blood_ui_open(
+        static const uint8_t sib_a_title[] = "Bloody Sibling A";
+        static const uint8_t sib_b_title[] = "Bloody Sibling B";
+        uint64_t sib_a = bloody_ui_open(
             320uLL, 200uLL, sib_a_title, sizeof(sib_a_title) - 1u,
             UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN
         );
-        uint64_t sib_b = blood_ui_open(
+        uint64_t sib_b = bloody_ui_open(
             320uLL, 200uLL, sib_b_title, sizeof(sib_b_title) - 1u,
             UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN
         );
@@ -1223,27 +1223,27 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
             sp.send_second_wm_close = true;
             sp.watched_hwnd = sib_b_hw;
             HostEvent sib_evs[4];
-            uint64_t sib_rem = blood_ui_poll_live(
+            uint64_t sib_rem = bloody_ui_poll_live(
                 sib_a, 0uLL, sib_evs, 4uLL, live_cb_wm_size, (uint64_t)(uintptr_t)&sp
             );
             bool b_gone = !IsWindow(sib_b_hw)
                        && (ui_win_hwnd_for_host(sib_b) == NULL)
-                       && (blood_ui_post_event(sib_b, 1uLL, 0uLL, 0, 0) == 0uLL);
+                       && (bloody_ui_post_event(sib_b, 1uLL, 0uLL, 0, 0) == 0uLL);
             bool a_alive = (ui_win_hwnd_for_host(sib_a) != NULL);
             sibling_close_ok = (sp.calls == 1uLL && sp.target == sib_b && sp.toggle_blocked
                              && sp.reentry_ok && sp.second_close_consumed
                              && sp.closed_still_window && sib_rem == 0uLL && b_gone && a_alive);
         }
-        if (sib_b != 0uLL) (void)blood_ui_close(sib_b);
-        if (sib_a != 0uLL) (void)blood_ui_close(sib_a);
+        if (sib_b != 0uLL) (void)bloody_ui_close(sib_b);
+        if (sib_a != 0uLL) (void)bloody_ui_close(sib_a);
     }
 
     // Posted VK_F11 toggles fullscreen via the borrowing ABI entry; its synchronous WM_SIZE
     // runs the live callback which closes the shell mid-transition without crash or UAF.
     bool f11_live_close_ok = false;
     {
-        static const uint8_t f11_title[] = "Blood F11 Live Close";
-        uint64_t f11_host = blood_ui_open(
+        static const uint8_t f11_title[] = "Bloody F11 Live Close";
+        uint64_t f11_host = bloody_ui_open(
             320uLL, 200uLL, f11_title, sizeof(f11_title) - 1u,
             UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN
         );
@@ -1256,24 +1256,24 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
             sp.send_second_wm_close = true;
             sp.watched_hwnd = f11_hw;
             HostEvent f11_evs[4];
-            uint64_t f11_rem = blood_ui_poll_live(
+            uint64_t f11_rem = bloody_ui_poll_live(
                 f11_host, 0uLL, f11_evs, 4uLL, live_cb_wm_size, (uint64_t)(uintptr_t)&sp
             );
             bool f11_gone = (ui_win_hwnd_for_host(f11_host) == NULL)
                          && !IsWindow(f11_hw)
-                         && (blood_ui_post_event(f11_host, 1uLL, 0uLL, 0, 0) == 0uLL);
+                         && (bloody_ui_post_event(f11_host, 1uLL, 0uLL, 0, 0) == 0uLL);
             f11_live_close_ok = (sp.calls == 1uLL && sp.target == f11_host && sp.toggle_blocked
                               && sp.reentry_ok && sp.second_close_consumed
                               && sp.closed_still_window && f11_rem == 0uLL && f11_gone);
         }
-        if (f11_host != 0uLL) (void)blood_ui_close(f11_host);
+        if (f11_host != 0uLL) (void)bloody_ui_close(f11_host);
     }
 
     // Direct VK_F11 toggles fullscreen on and off cleanly on a live hidden HWND.
     bool f11_toggle_ok = false;
     {
-        static const uint8_t f11_ok_title[] = "Blood F11 Toggle";
-        uint64_t f11_ok_host = blood_ui_open(
+        static const uint8_t f11_ok_title[] = "Bloody F11 Toggle";
+        uint64_t f11_ok_host = bloody_ui_open(
             320uLL, 200uLL, f11_ok_title, sizeof(f11_ok_title) - 1u,
             UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN
         );
@@ -1291,15 +1291,15 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
                           && ((DWORD)style_on & WS_OVERLAPPEDWINDOW) == 0u
                           && ((DWORD)style_off & WS_OVERLAPPEDWINDOW) == ((DWORD)style_before & WS_OVERLAPPEDWINDOW));
         }
-        if (f11_ok_host != 0uLL) (void)blood_ui_close(f11_ok_host);
+        if (f11_ok_host != 0uLL) (void)bloody_ui_close(f11_ok_host);
     }
 
-    // Off-thread blood_ui_close is refused (owner-thread enforced) so a live HWND is never freed
+    // Off-thread bloody_ui_close is refused (owner-thread enforced) so a live HWND is never freed
     // remotely and the owner thread's STA CoUninitialize stays balanced.
     bool off_thread_close_ok = false;
     {
-        static const uint8_t off_close_title[] = "Blood OffThread Close";
-        uint64_t off_host = blood_ui_open(
+        static const uint8_t off_close_title[] = "Bloody OffThread Close";
+        uint64_t off_host = bloody_ui_open(
             200uLL, 120uLL, off_close_title, sizeof(off_close_title) - 1u,
             UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN
         );
@@ -1318,28 +1318,28 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
                             && (ca.err == (DWORD)ERROR_ACCESS_DENIED)
                             && (IsWindow(off_hw) != FALSE)
                             && (ui_win_hwnd_for_host(off_host) == (void *)off_hw);
-                uint64_t owner_close_ret = blood_ui_close(off_host);
+                uint64_t owner_close_ret = bloody_ui_close(off_host);
                 off_thread_close_ok = refused && (owner_close_ret == 0uLL) && !IsWindow(off_hw)
                                    && (ui_win_hwnd_for_host(off_host) == NULL);
             }
         }
-        if (off_host != 0uLL) (void)blood_ui_close(off_host);
+        if (off_host != 0uLL) (void)bloody_ui_close(off_host);
     }
 
-    // Off-thread blood_ui_adopt rejects windowed shells before mutating hotkeys, IME, cursor, a11y,
+    // Off-thread bloody_ui_adopt rejects windowed shells before mutating hotkeys, IME, cursor, a11y,
     // or the inbox, so a queued event survives intact and the HWND stays live.
     bool off_thread_adopt_ok = false;
     {
-        static const uint8_t off_adopt_title[] = "Blood OffThread Adopt";
-        uint64_t off_ad_host = blood_ui_open(
+        static const uint8_t off_adopt_title[] = "Bloody OffThread Adopt";
+        uint64_t off_ad_host = bloody_ui_open(
             200uLL, 120uLL, off_adopt_title, sizeof(off_adopt_title) - 1u,
             UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN
         );
         HWND off_ad_hw = off_ad_host != 0uLL ? (HWND)ui_win_hwnd_for_host(off_ad_host) : NULL;
         if (off_ad_host != 0uLL && off_ad_hw != NULL) {
             HostEvent drain[8];
-            while (blood_ui_poll(off_ad_host, 0uLL, drain, 8uLL) > 0uLL) {}
-            bool posted = blood_ui_post_event(off_ad_host, 14uLL, 0uLL, 4242, 777) == 1uLL;
+            while (bloody_ui_poll(off_ad_host, 0uLL, drain, 8uLL) > 0uLL) {}
+            bool posted = bloody_ui_post_event(off_ad_host, 14uLL, 0uLL, 4242, 777) == 1uLL;
             AdoptThreadArgs aa = { .host = off_ad_host, .ret = 1uLL, .err = 0u };
             HANDLE ath = CreateThread(NULL, 0u, adopt_thread_proc, &aa, 0u, NULL);
             if (ath) {
@@ -1350,7 +1350,7 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
                 }
                 (void)CloseHandle(ath);
                 HostEvent ad_evs[4];
-                uint64_t an = blood_ui_poll(off_ad_host, 0uLL, ad_evs, 4uLL);
+                uint64_t an = bloody_ui_poll(off_ad_host, 0uLL, ad_evs, 4uLL);
                 bool event_intact = (an == 1uLL)
                     && (ad_evs[0].kind == 14u)
                     && (ad_evs[0].a == 4242) && (ad_evs[0].b == 777);
@@ -1360,26 +1360,26 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
                     && (IsWindow(off_ad_hw) != FALSE)
                     && (ui_win_hwnd_for_host(off_ad_host) == (void *)off_ad_hw)
                     && event_intact;
-                uint64_t owner_close_ret = blood_ui_close(off_ad_host);
+                uint64_t owner_close_ret = bloody_ui_close(off_ad_host);
                 off_thread_adopt_ok = refused && (owner_close_ret == 0uLL)
                                    && !IsWindow(off_ad_hw)
                                    && (ui_win_hwnd_for_host(off_ad_host) == NULL);
             }
         }
-        if (off_ad_host != 0uLL) (void)blood_ui_close(off_ad_host);
+        if (off_ad_host != 0uLL) (void)bloody_ui_close(off_ad_host);
     }
 
     // DWM immersive dark mode attribute matches default-dark vs UI_WINDOW_LIGHT and set_theme.
     bool theme_dwm_ok = false;
     {
-        static const uint8_t light_title[] = "Blood Light Theme";
-        uint64_t light_host = blood_ui_open(
+        static const uint8_t light_title[] = "Bloody Light Theme";
+        uint64_t light_host = bloody_ui_open(
             320uLL, 200uLL, light_title, sizeof(light_title) - 1u,
             UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN | UI_WINDOW_LIGHT
         );
         HWND light_hw = light_host != 0uLL ? (HWND)ui_win_hwnd_for_host(light_host) : NULL;
         if (light_host != 0uLL && light_hw != NULL && hw != NULL) {
-            bool bad_val_ok = (blood_ui_set_theme(host, 2uLL) == 0uLL);
+            bool bad_val_ok = (bloody_ui_set_theme(host, 2uLL) == 0uLL);
             BOOL dark_val = FALSE;
             BOOL light_val = TRUE;
             HRESULT dark_hr = DwmGetWindowAttribute(hw, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_val, sizeof(dark_val));
@@ -1387,16 +1387,16 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
             bool attr_supported = SUCCEEDED(dark_hr) && SUCCEEDED(light_hr);
             if (attr_supported) {
                 bool initial_ok = (dark_val != FALSE) && (light_val == FALSE);
-                bool flip_ok = (blood_ui_set_theme(host, 1uLL) == 1uLL)
-                            && (blood_ui_set_theme(light_host, 0uLL) == 1uLL);
+                bool flip_ok = (bloody_ui_set_theme(host, 1uLL) == 1uLL)
+                            && (bloody_ui_set_theme(light_host, 0uLL) == 1uLL);
                 BOOL mid_dark = TRUE;
                 BOOL mid_light = FALSE;
                 HRESULT mid_dark_hr = DwmGetWindowAttribute(hw, DWMWA_USE_IMMERSIVE_DARK_MODE, &mid_dark, sizeof(mid_dark));
                 HRESULT mid_light_hr = DwmGetWindowAttribute(light_hw, DWMWA_USE_IMMERSIVE_DARK_MODE, &mid_light, sizeof(mid_light));
                 bool mid_ok = SUCCEEDED(mid_dark_hr) && SUCCEEDED(mid_light_hr)
                            && (mid_dark == FALSE) && (mid_light != FALSE);
-                bool restore_ok = (blood_ui_set_theme(host, 0uLL) == 1uLL)
-                               && (blood_ui_set_theme(light_host, 1uLL) == 1uLL);
+                bool restore_ok = (bloody_ui_set_theme(host, 0uLL) == 1uLL)
+                               && (bloody_ui_set_theme(light_host, 1uLL) == 1uLL);
                 BOOL dark_after = FALSE;
                 BOOL light_after = TRUE;
                 HRESULT dark_hr2 = DwmGetWindowAttribute(hw, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_after, sizeof(dark_after));
@@ -1405,10 +1405,10 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
                              && (dark_after != FALSE) && (light_after == FALSE);
                 theme_dwm_ok = bad_val_ok && initial_ok && flip_ok && mid_ok && restore_ok && after_ok;
             } else {
-                uint64_t unsup_r1 = blood_ui_set_theme(host, 1uLL);
-                uint64_t unsup_r2 = blood_ui_set_theme(host, 0uLL);
-                uint64_t unsup_r3 = blood_ui_set_theme(light_host, 0uLL);
-                uint64_t unsup_r4 = blood_ui_set_theme(light_host, 1uLL);
+                uint64_t unsup_r1 = bloody_ui_set_theme(host, 1uLL);
+                uint64_t unsup_r2 = bloody_ui_set_theme(host, 0uLL);
+                uint64_t unsup_r3 = bloody_ui_set_theme(light_host, 0uLL);
+                uint64_t unsup_r4 = bloody_ui_set_theme(light_host, 1uLL);
                 bool unsupported_ok = (unsup_r1 == 0uLL || unsup_r1 == 1uLL)
                                    && (unsup_r2 == 0uLL || unsup_r2 == 1uLL)
                                    && (unsup_r3 == 0uLL || unsup_r3 == 1uLL)
@@ -1416,11 +1416,11 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
                 theme_dwm_ok = bad_val_ok && unsupported_ok && FAILED(dark_hr) && FAILED(light_hr);
             }
         }
-        if (light_host != 0uLL) (void)blood_ui_close(light_host);
+        if (light_host != 0uLL) (void)bloody_ui_close(light_host);
     }
 
     uint64_t d3d_errs = ui_win_debug_error_count(host);
-    (void)blood_ui_close(host);
+    (void)bloody_ui_close(host);
 
     (void)GetProcessHandleCount(GetCurrentProcess(), &h_after);
     int64_t h_delta = (int64_t)h_after - (int64_t)h_before;
@@ -1435,15 +1435,15 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
         uint64_t anchor_hx = 0uLL;
         for (int i = 0; i < 18; i++) {
             if (i == 1) {
-                static const uint8_t anchor_title[] = "Blood Headless Xfer Anchor";
-                anchor_hx = blood_ui_open(
+                static const uint8_t anchor_title[] = "Bloody Headless Xfer Anchor";
+                anchor_hx = bloody_ui_open(
                     128uLL, 96uLL, anchor_title, sizeof(anchor_title) - 1u,
                     UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X
                 );
                 if (anchor_hx == 0uLL) { headless_xfer_ok = false; break; }
             }
-            static const uint8_t hx_title[] = "Blood Headless Xfer";
-            uint64_t hx = blood_ui_open(
+            static const uint8_t hx_title[] = "Bloody Headless Xfer";
+            uint64_t hx = bloody_ui_open(
                 128uLL, 96uLL, hx_title, sizeof(hx_title) - 1u,
                 UI_WINDOW_HEADLESS_DAEMON | UI_WINDOW_SCALE_1X
             );
@@ -1454,7 +1454,7 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
             ha.close_ret = UI_CLOSE_WRONG_THREAD;
             HANDLE xth = CreateThread(NULL, 0u, headless_xfer_thread_proc, &ha, 0u, NULL);
             if (!xth) {
-                (void)blood_ui_close(hx);
+                (void)bloody_ui_close(hx);
                 headless_xfer_ok = false;
                 break;
             }
@@ -1471,23 +1471,23 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
                 if (ha.evs[k].kind == 13u) saw_focus = true;
             }
             if (ha.adopted != hx || ha.polled < 2uLL || !saw_resize || !saw_focus
-                || ha.close_ret != 0uLL || blood_ui_post_event(hx, 1uLL, 0uLL, 0, 0) != 0uLL) {
-                (void)blood_ui_close(hx);
+                || ha.close_ret != 0uLL || bloody_ui_post_event(hx, 1uLL, 0uLL, 0, 0) != 0uLL) {
+                (void)bloody_ui_close(hx);
                 headless_xfer_ok = false;
                 break;
             }
         }
         if (anchor_hx != 0uLL) {
-            if (blood_ui_close(anchor_hx) != 0uLL) headless_xfer_ok = false;
+            if (bloody_ui_close(anchor_hx) != 0uLL) headless_xfer_ok = false;
         }
     }
 
-    // Visible-window blood_ui_open re-entrant close during ShowWindow (after h_after so one-time
+    // Visible-window bloody_ui_open re-entrant close during ShowWindow (after h_after so one-time
     // visible-window DWM handle caching cannot perturb handles_delta).
     bool open_close_ok = false;
     {
-        static const uint8_t pump_title[] = "Blood Open Close Pump";
-        uint64_t pump_host = blood_ui_open(
+        static const uint8_t pump_title[] = "Bloody Open Close Pump";
+        uint64_t pump_host = bloody_ui_open(
             160uLL, 100uLL, pump_title, sizeof(pump_title) - 1u,
             UI_WINDOW_STANDARD | UI_WINDOW_START_HIDDEN
         );
@@ -1495,7 +1495,7 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
             // Drain any setup EV_RESIZE so the live callback fires only for the visible window.
             HostEvent drain_evs[4];
             for (int drained = 0; drained < 8; drained++) {
-                if (blood_ui_poll(pump_host, 0uLL, drain_evs, 4uLL) == 0uLL) break;
+                if (bloody_ui_poll(pump_host, 0uLL, drain_evs, 4uLL) == 0uLL) break;
             }
             WmSizeProbe sp_oc = { 0 };
             sp_oc.reentry_ok = true;
@@ -1508,7 +1508,7 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
             if (tid != 0u) {
                 HostEvent oc_evs[4];
                 for (int tries = 0; tries < 20 && !oc.timer_fired; tries++) {
-                    (void)blood_ui_poll_live(
+                    (void)bloody_ui_poll_live(
                         pump_host, 50uLL, oc_evs, 4uLL, live_cb_wm_size, (uint64_t)(uintptr_t)&sp_oc
                     );
                 }
@@ -1521,7 +1521,7 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
                          && oc.alive_after_wm_size && oc.gone_after_open
                          && (sp_oc.target != 0uLL)
                          && (ui_win_hwnd_for_host(sp_oc.target) == NULL);
-            (void)blood_ui_close(pump_host);
+            (void)bloody_ui_close(pump_host);
         }
     }
 
@@ -1530,43 +1530,43 @@ static bool test_live_hidden_win32_dcomp_and_leaks(void) {
     // custom poll(0) + present, and repeated polls without an intervening present (no double-wait stall).
     bool anim_pace_ok = false;
     {
-        static const uint8_t anim_title[] = "Blood Anim Pace";
-        uint64_t anim_host = blood_ui_open(
+        static const uint8_t anim_title[] = "Bloody Anim Pace";
+        uint64_t anim_host = bloody_ui_open(
             160uLL, 100uLL, anim_title, sizeof(anim_title) - 1u, UI_WINDOW_STANDARD | UI_WINDOW_NO_KEY
         );
         if (anim_host != 0uLL) {
             QuadInst aq = make_quad(0.0f, 0.0f, 160.0f, 100.0f, 40u, 90u, 180u);
             HostEvent aevs[16];
             ULONGLONG at0 = GetTickCount64();
-            (void)blood_ui_present_frame(
+            (void)bloody_ui_present_frame(
                 anim_host, &aq, 1uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL,
                 NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 1uLL | 2uLL, 0uLL
             );
             bool saw_tick = false;
             for (int tries = 0; tries < 8 && !saw_tick; tries++) {
-                uint64_t an = blood_ui_poll(anim_host, 50uLL, aevs, 16uLL);
+                uint64_t an = bloody_ui_poll(anim_host, 50uLL, aevs, 16uLL);
                 for (uint64_t k = 0uLL; k < an && k < 16uLL; k++) {
                     if (aevs[k].kind == 1u) saw_tick = true;
                 }
             }
-            (void)blood_ui_present_frame(
+            (void)bloody_ui_present_frame(
                 anim_host, &aq, 1uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL,
                 NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 1uLL | 2uLL, 0uLL
             );
-            (void)blood_ui_poll(anim_host, 0uLL, aevs, 16uLL);
-            (void)blood_ui_present_frame(
+            (void)bloody_ui_poll(anim_host, 0uLL, aevs, 16uLL);
+            (void)bloody_ui_present_frame(
                 anim_host, &aq, 1uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL,
                 NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 1uLL | 2uLL, 0uLL
             );
-            (void)blood_ui_poll(anim_host, 25uLL, aevs, 16uLL);
-            (void)blood_ui_poll(anim_host, 25uLL, aevs, 16uLL);
+            (void)bloody_ui_poll(anim_host, 25uLL, aevs, 16uLL);
+            (void)bloody_ui_poll(anim_host, 25uLL, aevs, 16uLL);
             ULONGLONG anim_elapsed = GetTickCount64() - at0;
             uint64_t anim_errs = ui_win_debug_error_count(anim_host);
-            (void)blood_ui_present_frame(
+            (void)bloody_ui_present_frame(
                 anim_host, &aq, 1uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, NULL, 0uLL,
                 NULL, 0uLL, NULL, 0uLL, NULL, 0uLL, 0uLL, 0uLL
             );
-            (void)blood_ui_close(anim_host);
+            (void)bloody_ui_close(anim_host);
             anim_pace_ok = saw_tick && (anim_errs == 0uLL) && (anim_elapsed < 2000uLL);
         }
     }

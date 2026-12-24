@@ -1,17 +1,17 @@
 /// Regression tests for warm `.Link` producer pre-admission: stable-topology pass reduction
 /// across `.Selection`, `.BranchGreen`, generics, cohorts, and `@c_symbol` inputs, plus
 /// cold-parity quarantine for topology changes, cycles, target changes, and dependency traces.
-namespace blood.query;
+namespace bloody.query;
 
-priv fn lr_init_store(writer: u64, branch: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault } {
+priv fn lr_init_store(writer: u64, branch: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault } {
     std.sys.Fs.make_dir_all("/cache")?
-    let cuts = blood.store_v2.Cuts {}
-    blood.store_v2.initialize("/store", writer, branch, mut cuts)?
+    let cuts = bloody.store_v2.Cuts {}
+    bloody.store_v2.initialize("/store", writer, branch, mut cuts)?
 }
 
-priv fn lr_find_id(mut cs: QuerySession, writer: u64, label: str, limit: u64) -> blood_core.DefId needs { std.sys.Fs } fails { std.NotFound } {
+priv fn lr_find_id(mut cs: QuerySession, writer: u64, label: str, limit: u64) -> bloody_core.DefId needs { std.sys.Fs } fails { std.NotFound } {
     for lo in 1..limit {
-        let id = blood_core.DefId { hi: writer, lo }
+        let id = bloody_core.DefId { hi: writer, lo }
         if cs.binding(id) is .Some(name) && name.label == label { return id }
     }
     fail std.NotFound {}
@@ -21,14 +21,14 @@ priv fn lr_issues_match(a: [QueryIssue], b: [QueryIssue]) -> bool {
     let ra = reported_issues(a)
     let rb = reported_issues(b)
     if ra.len() != rb.len() { return false }
-    let pa: Vec<Vec<u8>> = [blood_core.packed(i) for i in ra]
-    let pb: Vec<Vec<u8>> = [blood_core.packed(i) for i in rb]
+    let pa: Vec<Vec<u8>> = [bloody_core.packed(i) for i in ra]
+    let pb: Vec<Vec<u8>> = [bloody_core.packed(i) for i in rb]
     pa.sort()
     pb.sort()
     pa == pb
 }
 
-priv fn lr_cold_matches(mut warm: QuerySession, source: str, request: QueryRequest) needs { std.sys.Fs, std.sys.Process } fails { QueryFault, blood.store_v2.DiskFault, std.sys.IoError, blood.drive.ImportFault } {
+priv fn lr_cold_matches(mut warm: QuerySession, source: str, request: QueryRequest) needs { std.sys.Fs, std.sys.Process } fails { QueryFault, bloody.store_v2.DiskFault, std.sys.IoError, bloody.drive.ImportFault } {
     let cold = QuerySession.inspect(real_owner(source)?, QueryRequest { mode: .Cold, ..request.clone() })?
     assert warm.is_clean() == cold.is_clean()
     assert lr_issues_match(warm.result.issues.view_of(), cold.result.issues.view_of())
@@ -48,7 +48,7 @@ test "link pre-admission: stable-topology Selection body edit finishes in <= 2 p
         provide { std.sim.SimDisk } {
             provide { std.sys.SimFs, std.sys.Process.Test } {
                 lr_init_store(IMAGE_WRITER, IMAGE_BRANCH)?
-                let main = blood_core.DefId { hi: IMAGE_WRITER, lo: 13 }
+                let main = bloody_core.DefId { hi: IMAGE_WRITER, lo: 13 }
                 let req = image_request(main, .Link)
                 req.workers = workers
                 req.copy_answers = false
@@ -76,7 +76,7 @@ test "link pre-admission: stable-topology Selection body edit finishes in <= 2 p
                 assert warm_top.result.stats.work.projected_units == 1
                 let replayed: u64 = 0
                 for lo in 1..13 {
-                    let callee = member_product(blood_core.DefId { hi: IMAGE_WRITER, lo }, .Instance)
+                    let callee = member_product(bloody_core.DefId { hi: IMAGE_WRITER, lo }, .Instance)
                     if warm_top.reader.wave.computed.contains(callee) { replayed += 1 }
                 }
                 assert replayed == 1
@@ -94,7 +94,7 @@ test "link pre-admission: BranchGreen Roots, generic specialization, and cohort 
             let base = "fn pick<T>(move x: T) -> T { x }\nfn leaf(x: u64) -> u64 { pick<u64>(x) + 1 }\nfn main() -> u64 { leaf(7) }\n"
             let ws_q = cutoff_request()
             ws_q.copy_answers = false
-            ws_q.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: true }))
+            ws_q.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: true }))
             let ws = real_check(base.clone(), ws_q.clone())?
             assert ws.is_clean()
             let main_id = lr_find_id(mut ws, 7, "main", 16)?
@@ -136,15 +136,15 @@ test "link pre-admission: BranchGreen Roots, generic specialization, and cohort 
         provide { std.sys.SimFs, std.sys.Process.Test } {
             lr_init_store(IMAGE_WRITER, IMAGE_BRANCH)?
             let src = "fn helper(x: u64) -> u64 { x + 1 }\ntest \"a\" { let _ = helper(1); () }\ntest \"b\" { let _ = helper(2); () }\n"
-            let id_a = blood_core.DefId { hi: IMAGE_WRITER, lo: 1 }
-            let id_b = blood_core.DefId { hi: IMAGE_WRITER, lo: 2 }
+            let id_a = bloody_core.DefId { hi: IMAGE_WRITER, lo: 1 }
+            let id_b = bloody_core.DefId { hi: IMAGE_WRITER, lo: 2 }
             let (_, d, raw) = test_cohort_roster([id_a, id_b])
             let prod = test_cohort_product(d)
             let req = cutoff_request()
             req.scope = .Roots([prod])
             req.index = .Selection
             req.copy_answers = false
-            req.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: true }))
+            req.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: true }))
             req.parameters.insert(test_cohort_param_key(d), move raw)
             let first = real_check(src.clone(), req.clone())?
             assert first.is_clean()
@@ -164,39 +164,39 @@ test "link pre-admission: batch-faults c_symbol candidate and binding inputs in 
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             lr_init_store(IMAGE_WRITER, IMAGE_BRANCH)?
-            let pkg = blood.PkgMeta {
-                id: blood.PackageId.of_root("pkg/app")
+            let pkg = bloody.PkgMeta {
+                id: bloody.PackageId.of_root("pkg/app")
                 trust: .Std
                 allow_ffi: true
                 is_root: true
                 is_external: false
-                caps: blood.Cap.Ffi.bit() | blood.Cap.Unsafe.bit()
-                test_caps: blood.Cap.Ffi.bit() | blood.Cap.Unsafe.bit()
+                caps: bloody.Cap.Ffi.bit() | bloody.Cap.Unsafe.bit()
+                test_caps: bloody.Cap.Ffi.bit() | bloody.Cap.Unsafe.bit()
                 root: "pkg/app"
                 entry: ""
             }
-            let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: true }
+            let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: true }
             let std_ffi = "namespace std.ffi;\n@repr(transparent) @derive(Copy) pub struct CFn<F> { priv addr: u64 }\n"
             let base = "namespace app;\nextern service Sys {\n    @c_symbol(\"lr_cb_one\")\n    fn cb_addr() -> std.ffi.CFn<u64>;\n}\n@c_fn(\"lr_cb_one\")\npub fn cb() -> i64 { 11 }\npub fn leaf() -> i64 { 3 }\npub fn main() -> i64 { provide { Sys } { let p = Sys.cb_addr(); let _ = p }; leaf() }\n"
-            let names = Map.new<blood.PackageId, str>()
+            let names = Map.new<bloody.PackageId, str>()
             names.insert(std_pkg.id, "std")
             names.insert(pkg.id, "app")
-            let owner = blood.store_v2.recover_tip("/store")?
-            let registry: Vec<blood.drive.V2Decl> = []
-            let sites = blood.drive.ImportSites {}
-            let delta = blood.ingest.IngestDelta {
+            let owner = bloody.store_v2.recover_tip("/store")?
+            let registry: Vec<bloody.drive.V2Decl> = []
+            let sites = bloody.drive.ImportSites {}
+            let delta = bloody.ingest.IngestDelta {
                 pkgs: [std_pkg.clone(), pkg.clone()]
                 ops: [
-                    .Upsert { unit: blood.ingest.SourceUnit { path: "std/ffi.bd", batch: "std", text: std_ffi.clone() } }
-                    .Upsert { unit: blood.ingest.SourceUnit { path: "pkg/app/src/main.bd", batch: "app", text: base.clone() } }
+                    .Upsert { unit: bloody.ingest.SourceUnit { path: "std/ffi.bd", batch: "std", text: std_ffi.clone() } }
+                    .Upsert { unit: bloody.ingest.SourceUnit { path: "pkg/app/src/main.bd", batch: "app", text: base.clone() } }
                 ]
             }
-            let edits = blood.drive.import_query_edits(mut owner, blood.drive.QueryStd {}, delta, .WhenClean, [], 1, names.clone(), mut registry, mut sites)?
+            let edits = bloody.drive.import_query_edits(mut owner, bloody.drive.QueryStd {}, delta, .WhenClean, [], 1, names.clone(), mut registry, mut sites)?
             let _ = ingest_k2(mut owner, move edits)?
-            let main_id = blood_core.DefId { hi: 0, lo: 0 }
+            let main_id = bloody_core.DefId { hi: 0, lo: 0 }
             let found_main = false
             for entry in owner.admit_catalog()? {
-                if blood.ingest.vis_label(entry.name.label) == "main" {
+                if bloody.ingest.vis_label(entry.name.label) == "main" {
                     main_id = entry.id
                     found_main = true
                 }
@@ -206,9 +206,9 @@ test "link pre-admission: batch-faults c_symbol candidate and binding inputs in 
             req.scope = .Roots([member_product(main_id, .Link)])
             req.index = .Selection
             req.copy_answers = false
-            req.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image: true }))
-            req.parameters.insert(pkg_meta_key("std"), blood_core.packed(std_pkg.clone()))
-            req.parameters.insert(pkg_meta_key("app"), blood_core.packed(pkg.clone()))
+            req.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image: true }))
+            req.parameters.insert(pkg_meta_key("std"), bloody_core.packed(std_pkg.clone()))
+            req.parameters.insert(pkg_meta_key("app"), bloody_core.packed(pkg.clone()))
             let cold = QuerySession.check(move owner, req.clone())?
             assert cold.is_clean()
             assert cold.selected_link(member_product(main_id, .Link))?.units.len() >= 3
@@ -216,17 +216,17 @@ test "link pre-admission: batch-faults c_symbol candidate and binding inputs in 
 
             // Reopen from disk so CExport candidate/binding pages are not resident, then edit `leaf` and `cb`.
             let edited = std.text.replace(std.text.replace(base, "11", "22"), "3", "7")
-            let owner2 = blood.store_v2.recover_tip("/store")?
-            let reg2: Vec<blood.drive.V2Decl> = []
-            let sites2 = blood.drive.ImportSites {}
-            let delta2 = blood.ingest.IngestDelta {
+            let owner2 = bloody.store_v2.recover_tip("/store")?
+            let reg2: Vec<bloody.drive.V2Decl> = []
+            let sites2 = bloody.drive.ImportSites {}
+            let delta2 = bloody.ingest.IngestDelta {
                 pkgs: [std_pkg, pkg]
                 ops: [
-                    .Upsert { unit: blood.ingest.SourceUnit { path: "std/ffi.bd", batch: "std", text: std_ffi } }
-                    .Upsert { unit: blood.ingest.SourceUnit { path: "pkg/app/src/main.bd", batch: "app", text: edited } }
+                    .Upsert { unit: bloody.ingest.SourceUnit { path: "std/ffi.bd", batch: "std", text: std_ffi } }
+                    .Upsert { unit: bloody.ingest.SourceUnit { path: "pkg/app/src/main.bd", batch: "app", text: edited } }
                 ]
             }
-            let edits2 = blood.drive.import_query_edits(mut owner2, blood.drive.QueryStd {}, delta2, .WhenClean, [], 1, names, mut reg2, mut sites2)?
+            let edits2 = bloody.drive.import_query_edits(mut owner2, bloody.drive.QueryStd {}, delta2, .WhenClean, [], 1, names, mut reg2, mut sites2)?
             let _ = ingest_k2(mut owner2, move edits2)?
             let warm = QuerySession.check(move owner2, req.clone())?
             assert warm.is_clean() && warm.result.stats.passes[phase_code(.Link)] <= 2
@@ -244,7 +244,7 @@ test "link pre-admission: topology changes quarantine broken unused, deleted, an
         provide { std.sys.SimFs, std.sys.Process.Test } {
             lr_init_store(IMAGE_WRITER, IMAGE_BRANCH)?
             let base = "fn aux() -> u64 { sub() }\nfn main() -> u64 { aux() + old_leaf() }\nfn new_leaf() -> u64 { 10 }\nfn old_leaf() -> u64 { 1 }\nfn sub() -> u64 { 2 }\n"
-            let first = real_check(base, image_request(blood_core.DefId { hi: IMAGE_WRITER, lo: 2 }, .Link))?
+            let first = real_check(base, image_request(bloody_core.DefId { hi: IMAGE_WRITER, lo: 2 }, .Link))?
             assert first.is_clean()
             let main_id = lr_find_id(mut first, IMAGE_WRITER, "main", 16)?
             let req = image_request(main_id, .Link)
@@ -290,7 +290,7 @@ test "link pre-admission: topology changes quarantine broken unused, deleted, an
             let base = "fn main() -> u64 { old_leaf() }\nfn new_leaf() -> u64 { 4 }\nfn old_leaf() -> u64 { 1 }\n"
             let ws_q = cutoff_request()
             ws_q.copy_answers = false
-            ws_q.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: true }))
+            ws_q.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: true }))
             let ws = real_check(base.clone(), ws_q.clone())?
             assert ws.is_clean()
             let main_id = lr_find_id(mut ws, 7, "main", 16)?
@@ -333,7 +333,7 @@ test "link pre-admission: cycles, target changes, and collect_dependencies match
                 fn cyc_b(n: u64) -> u64 { if n == 0 { 1 } else { cyc_a(n - 1) } }
                 fn main() -> u64 { cyc_a(3) }
                 """
-            let first = real_check(base, image_request(blood_core.DefId { hi: IMAGE_WRITER, lo: 3 }, .Link))?
+            let first = real_check(base, image_request(bloody_core.DefId { hi: IMAGE_WRITER, lo: 3 }, .Link))?
             assert first.is_clean()
             let main_id = lr_find_id(mut first, IMAGE_WRITER, "main", 16)?
             let req = image_request(main_id, .Link)
@@ -365,14 +365,14 @@ test "link pre-admission: cycles, target changes, and collect_dependencies match
 
             // 3. Selection target change (`dev_image: true -> false`, then `unchecked_bounds`).
             let rel_req = req.clone()
-            rel_req.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: false }))
+            rel_req.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: false }))
             let warm_rel = real_check(drop_cyc.clone(), rel_req.clone())?
             assert warm_rel.is_clean()
             lr_cold_matches(mut warm_rel, drop_cyc.clone(), rel_req.clone())?
             warm_rel.close()
 
             let opt_req = rel_req.clone()
-            opt_req.parameters.insert(close_target_key(), blood_core.packed(CloseTarget {
+            opt_req.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget {
                 triple: "aarch64-apple-darwin",
                 dev_image: false,
                 options: CloseOptions { unchecked_bounds: true }
@@ -404,7 +404,7 @@ test "link pre-admission: cycles, target changes, and collect_dependencies match
             let src = "fn helper(x: u64) -> u64 { x + 1 }\nfn main() -> u64 { helper(2) }\n"
             let ws_q = cutoff_request()
             ws_q.copy_answers = false
-            ws_q.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: false }))
+            ws_q.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: false }))
             let ws = real_check(src.clone(), ws_q.clone())?
             assert ws.is_clean()
             let main_id = lr_find_id(mut ws, 7, "main", 16)?
@@ -417,7 +417,7 @@ test "link pre-admission: cycles, target changes, and collect_dependencies match
                 copy_answers: false,
                 ..ws_q.clone()
             }
-            dev_q.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: true }))
+            dev_q.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "aarch64-apple-darwin", dev_image: true }))
             let dev = QuerySession.inspect(real_owner(src.clone())?, dev_q.clone())?
             assert dev.is_clean() && dev.reader.cache.parent is .Some(_)
             assert dev.reader.cache.options_changed && dev.reader.cache.instance_changed
@@ -430,7 +430,7 @@ test "link pre-admission: cycles, target changes, and collect_dependencies match
                 copy_answers: false,
                 ..ws_q
             }
-            ub_q.parameters.insert(close_target_key(), blood_core.packed(CloseTarget {
+            ub_q.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget {
                 triple: "aarch64-apple-darwin",
                 dev_image: false,
                 options: CloseOptions { unchecked_bounds: true }
@@ -448,16 +448,16 @@ test "link pre-admission: lazy facet Cache fault propagates without stripping la
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             lr_init_store(IMAGE_WRITER, IMAGE_BRANCH)?
-            let owner = blood.store_v2.recover_tip("/store")?
+            let owner = bloody.store_v2.recover_tip("/store")?
             let req = cutoff_request()
             let cache = engine_fresh(log_pin()?, req.clone())
             defer cache.close()
             let wave = Wave { domains: req.domains, parameters: Map.new() }
 
-            let dep = member_product(blood_core.DefId { hi: IMAGE_WRITER, lo: 1 }, .Instance)
-            let link = member_product(blood_core.DefId { hi: IMAGE_WRITER, lo: 2 }, .Link)
+            let dep = member_product(bloody_core.DefId { hi: IMAGE_WRITER, lo: 1 }, .Instance)
+            let link = member_product(bloody_core.DefId { hi: IMAGE_WRITER, lo: 2 }, .Link)
             let lazy_key = output_key(dep, .Abi)
-            let digest = blood_core.digest("test.lazy-facet", b"abi")
+            let digest = bloody_core.digest("test.lazy-facet", b"abi")
             wave.computed.insert(dep, [])
             wave.memo.digests.insert(lazy_key, digest)
             let _ = wave.lazy_facets.insert(lazy_key)
@@ -476,7 +476,7 @@ test "link pre-admission: lazy facet Cache fault propagates without stripping la
             assert wave.memo.digests.get_cloned(lazy_key) == .Some(digest)
             assert f.todo[link_i].needs == 0
 
-            let spec_i = f.enqueue_as(member_product(blood_core.DefId { hi: IMAGE_WRITER, lo: 3 }, .Unit), 1, true)
+            let spec_i = f.enqueue_as(member_product(bloody_core.DefId { hi: IMAGE_WRITER, lo: 3 }, .Unit), 1, true)
             let wait_fault = try {
                 frontier_wait(mut f, mut cache, mut owner, mut wave, spec_i, [.Output(lazy_key)], 0)?
                 false
@@ -499,27 +499,27 @@ test "link pre-admission: restore_operands rejects mismatched retained instance 
             defer cache.close()
             let wave = Wave { domains: req.domains, parameters: Map.new() }
 
-            let subject = blood_core.Subject.Member(blood_core.DefId { hi: IMAGE_WRITER, lo: 5 })
+            let subject = bloody_core.Subject.Member(bloody_core.DefId { hi: IMAGE_WRITER, lo: 5 })
             let good_raw = std.bytes.of_str("valid-inst-request")
-            let spec = blood_core.digest(INSTANCE_DOMAIN, good_raw.view_of())
-            let inst_prod = blood_core.Product { subject, phase: .Instance, specialization: .Some(spec) }
+            let spec = bloody_core.digest(INSTANCE_DOMAIN, good_raw.view_of())
+            let inst_prod = bloody_core.Product { subject, phase: .Instance, specialization: .Some(spec) }
             let ikey = inst_key(subject, spec)
             let read_ref = cache.ordinals.intern(.Observation { node: .Input(ikey), foreign: false })?
 
             let bad_memo = Memo {
                 operands: [std.bytes.of_str("poisoned-inst-request")]
-                probe: blood_core.Probe { domain: req.domains.instance, product: inst_prod }
+                probe: bloody_core.Probe { domain: req.domains.instance, product: inst_prod }
                 reads: [read_ref]
                 peers: []
                 outputs: []
             }
-            let saved = Map.new<blood_core.OutputKey, Option<blood_core.Answer>>()
+            let saved = Map.new<bloody_core.OutputKey, Option<bloody_core.Answer>>()
             assert (try restore_operands(mut cache, mut wave, mut saved, bad_memo)) is .Err(.Damaged)
             assert !wave.parameters.contains(ikey)
 
             let good_memo = Memo {
                 operands: [good_raw.clone()]
-                probe: blood_core.Probe { domain: req.domains.instance, product: inst_prod }
+                probe: bloody_core.Probe { domain: req.domains.instance, product: inst_prod }
                 reads: [read_ref]
                 peers: []
                 outputs: []
@@ -534,7 +534,7 @@ test "link pre-admission: restore_operands rejects mismatched retained instance 
 }
 
 priv fn lr_parent_seal(pin: CacheStamp, request: QueryRequest) -> QueryIndex {
-    let zero = blood_core.ContentDigest.zero()
+    let zero = bloody_core.ContentDigest.zero()
     let span = Span { at: 0u64, len: 0u32, plain: 0u32, digest: zero }
     QueryIndex {
         pin: pin,
@@ -567,13 +567,13 @@ test "replay_claim: caches suspect direct read across wakeups and still cuts off
             cache.parent = .Some(lr_parent_seal(pin, request))
             let wave = Wave { domains: request.domains, parameters: Map.new() }
 
-            let input_key = blood.store_v2.member(blood_core.DefId { hi: 7, lo: 1 }, .Form)
+            let input_key = bloody.store_v2.member(bloody_core.DefId { hi: 7, lo: 1 }, .Form)
             let _ = wave.changed.insert(input_key)
 
             let p = pr_product(300, .Check)
             let dep = pr_product(301, .Check)
-            let dep_digest = blood_core.projection(log_output(301)).digest
-            let dep_input = observe_node(mut cache.ordinals, dep, blood_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let dep_digest = bloody_core.projection(log_output(301)).digest
+            let dep_input = observe_node(mut cache.ordinals, dep, bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
             let _ = pr_store(mut cache, dom, dep, [dep_input], [], 301)?
 
             // r_bad is first so the LIFO walk drains all 64 clean sibling reads before it fails.
@@ -582,7 +582,7 @@ test "replay_claim: caches suspect direct read across wakeups and still cuts off
             let width: u64 = 64
             for j in 0..width {
                 let sib = pr_product(1000 + j, .Check)
-                let seen = blood_core.projection(log_output(1000 + j)).digest
+                let seen = bloody_core.projection(log_output(1000 + j)).digest
                 wave.computed.insert(sib, [log_output(1000 + j)])
                 p_reads.push(pr_out_read(mut cache, p, sib, .DevInput, .Present(seen))?)
             }
@@ -631,7 +631,7 @@ test "replay_claim: marks permanent refutations without re-walking reads" {
             let empty = pr_product(406, .Check)
             let empty_task = cache.ordinals.task(empty)?
             replace_memo(mut cache, empty_task, .Some(Memo {
-                probe: blood_core.Probe { domain: dom, product: empty },
+                probe: bloody_core.Probe { domain: dom, product: empty },
                 reads: [],
                 peers: [],
                 outputs: [],
@@ -644,10 +644,10 @@ test "replay_claim: marks permanent refutations without re-walking reads" {
             assert cache.stats.work.proof_reads == before_empty
 
             // Direct changed InputKey -> permanent Refuted.
-            let input_key = blood.store_v2.member(blood_core.DefId { hi: 7, lo: 2 }, .Form)
+            let input_key = bloody.store_v2.member(bloody_core.DefId { hi: 7, lo: 2 }, .Form)
             let _ = wave.changed.insert(input_key)
             let p_input = pr_product(401, .Check)
-            let in_read = observe_node(mut cache.ordinals, p_input, blood_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let in_read = observe_node(mut cache.ordinals, p_input, bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
             let _ = pr_store(mut cache, dom, p_input, [in_read], [], 401)?
             let (ok_in, state_in) = replay_claim(mut cache, mut wave, p_input, .Unknown)?
             assert !ok_in && state_in is .Refuted
@@ -659,7 +659,7 @@ test "replay_claim: marks permanent refutations without re-walking reads" {
             // including when a prior Suspect cut off at that direct read.
             let p_mismatch = pr_product(402, .Check)
             let prov = pr_product(403, .Check)
-            let expected = blood_core.projection(log_output(999)).digest
+            let expected = bloody_core.projection(log_output(999)).digest
             let r_mismatch = pr_out_read(mut cache, p_mismatch, prov, .DevInput, .Present(expected))?
             let _ = pr_store(mut cache, dom, p_mismatch, [r_mismatch], [], 402)?
             wave.computed.insert(prov, [log_output(1)])
@@ -679,7 +679,7 @@ test "replay_claim: marks permanent refutations without re-walking reads" {
             let _ = pr_store(mut cache, dom, p_refused, [r_refused], [], 404)?
             wave.computed.insert(prov_refused, [
                 log_output(999),
-                blood_core.Output { facet: .Diagnostics, answer: .Failed([]) },
+                bloody_core.Output { facet: .Diagnostics, answer: .Failed([]) },
             ])
             let _ = wave.produced.insert(prov_refused)
             let (ok_rf, state_rf) = replay_claim(mut cache, mut wave, p_refused, .Unknown)?
@@ -704,17 +704,17 @@ test "replay_claim skips cached suspect when rank drops below cut" {
 
             let p_ranked = pr_product(500, .Check)
             let mid = pr_product(502, .Check)
-            let r_mid = pr_out_read(mut cache, p_ranked, mid, .DevInput, .Present(blood_core.projection(log_output(502)).digest))?
+            let r_mid = pr_out_read(mut cache, p_ranked, mid, .DevInput, .Present(bloody_core.projection(log_output(502)).digest))?
             let _ = pr_store(mut cache, dom, p_ranked, [r_mid], [], 500)?
-            let (pat, pi) = read_memo_slot(mut cache, blood_core.Probe { domain: dom, product: p_ranked })? ?? fail NotFound {}
+            let (pat, pi) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom, product: p_ranked })? ?? fail NotFound {}
             cache.rows[pat].memos[pi].rank = 5u32
 
             // An invalidated memo at rank 3 anchors clean_prefix at 3, below p_ranked's rank 5.
             let anchor = pr_product(501, .Check)
-            let anchor_key = blood.store_v2.member(blood_core.DefId { hi: 7, lo: 3 }, .Form)
-            let anchor_read = observe_node(mut cache.ordinals, anchor, blood_core.Read { selector: .Input(anchor_key), seen: .Absent })?
+            let anchor_key = bloody.store_v2.member(bloody_core.DefId { hi: 7, lo: 3 }, .Form)
+            let anchor_read = observe_node(mut cache.ordinals, anchor, bloody_core.Read { selector: .Input(anchor_key), seen: .Absent })?
             let _ = pr_store(mut cache, dom, anchor, [anchor_read], [], 501)?
-            let (aat, ai) = read_memo_slot(mut cache, blood_core.Probe { domain: dom, product: anchor })? ?? fail NotFound {}
+            let (aat, ai) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom, product: anchor })? ?? fail NotFound {}
             cache.rows[aat].memos[ai].rank = 3u32
             let _ = wave.invalidated.insert(anchor)
 
@@ -738,7 +738,7 @@ test "link pre-admission: prefetches persisted link facets without changing admi
             lr_init_store(IMAGE_WRITER, IMAGE_BRANCH)?
             let dir = "/cache/lr_pf"
             std.sys.Fs.make_dir_all(dir)?
-            let owner0 = blood.store_v2.recover_tip("/store")?
+            let owner0 = bloody.store_v2.recover_tip("/store")?
             let head = owner0.current()
             owner0.checkout(head)?
             let pin = CacheStamp.of(owner0)
@@ -751,26 +751,26 @@ test "link pre-admission: prefetches persisted link facets without changing admi
             // One persisted link-facet output per leaf page so cold prefetch loads >= PAGE_PARALLEL_MIN
             // leaf pages and >= BLOCK_PREFETCH_MIN isolated LINK blocks.
             let page_total = 18u64
-            let probes: Vec<blood_core.Probe> = []
-            let expected: Vec<blood_core.Output> = []
-            let keys: Vec<blood_core.OutputKey> = []
+            let probes: Vec<bloody_core.Probe> = []
+            let expected: Vec<bloody_core.Output> = []
+            let keys: Vec<bloody_core.OutputKey> = []
             let filler = 0u64
             for p in 0..page_total {
                 let target = p * PG_ROWS.to_u64() + 1u64
                 while writer.ordinals.prefix.to_u64() + writer.ordinals.from_ord.len() < target - 1u64 {
                     filler += 1u64
-                    let _ = writer.ordinals.intern(.Durable(blood_core.DefId { hi: 961u64, lo: filler }))?
+                    let _ = writer.ordinals.intern(.Durable(bloody_core.DefId { hi: 961u64, lo: filler }))?
                 }
-                let id = blood_core.DefId { hi: 95u64, lo: p + 1u64 }
+                let id = bloody_core.DefId { hi: 95u64, lo: p + 1u64 }
                 let product = member_product(id, .Instance)
                 let task = writer.ordinals.task(product)?
                 assert task_ordinal(task).to_u64() == target
-                let probe = blood_core.Probe { product, domain: dom }
-                let out = blood_core.Output {
+                let probe = bloody_core.Probe { product, domain: dom }
+                let out = bloody_core.Output {
                     facet: .Calls,
                     answer: .Ready(Vec.filled(SUMMARY_BLOCK_MAX, (p + 1u64).to_u8()))
                 }
-                let facet = stage_blob(mut writer, product, out.clone(), blood_core.projection(out.clone()), .None)?
+                let facet = stage_blob(mut writer, product, out.clone(), bloody_core.projection(out.clone()), .None)?
                 wwave.computed.insert(product, [out.clone()])
                 let row = ensure_row(mut writer, target.to_u32())?
                 writer.rows[row].memos.push(Memo { probe, reads: [], peers: [], outputs: [facet] })
@@ -779,12 +779,12 @@ test "link pre-admission: prefetches persisted link facets without changing admi
                 expected.push(out)
                 keys.push(output_key(product, .Calls))
             }
-            let absent = member_product(blood_core.DefId { hi: 95u64, lo: 999u64 }, .Instance)
+            let absent = member_product(bloody_core.DefId { hi: 95u64, lo: 999u64 }, .Instance)
             keys.push(output_key(absent, .Calls))
             engine_install(mut writer, req.clone(), pin.fence, mut wwave)
             assert writer.stats.install_failures == 0u64
 
-            let link = member_product(blood_core.DefId { hi: 96u64, lo: 1u64 }, .Link)
+            let link = member_product(bloody_core.DefId { hi: 96u64, lo: 1u64 }, .Link)
 
             // Cold reader: prefetch loads persisted link blocks/leaves, admits the same producers,
             // and a `.ReadOnly` wave never interns the absent product's ordinal.
@@ -796,7 +796,7 @@ test "link pre-admission: prefetches persisted link facets without changing admi
             let wave_cold = Wave { domains: req.domains, parameters: Map.new(), publication: .ReadOnly }
             let f_cold = ReadyFrontier { bands: [[] for _ in 0..14], at: Vec.filled(14, 0u64) }
             let link_i_cold = f_cold.enqueue(link, 0)
-            let owner_cold = blood.store_v2.recover_tip("/store")?
+            let owner_cold = bloody.store_v2.recover_tip("/store")?
             let enqueued_cold = f_cold.pre_admit_link_outputs(
                 mut cold, owner_cold, mut wave_cold, QueryStage<WaveRecorder> {}, link_i_cold, link, keys.view_of()
             )?
@@ -833,7 +833,7 @@ test "link pre-admission: prefetches persisted link facets without changing admi
             let wave_warm = Wave { domains: req.domains, parameters: Map.new(), publication: .ReadOnly }
             let f_warm = ReadyFrontier { bands: [[] for _ in 0..14], at: Vec.filled(14, 0u64) }
             let link_i_warm = f_warm.enqueue(link, 0)
-            let owner_warm = blood.store_v2.recover_tip("/store")?
+            let owner_warm = bloody.store_v2.recover_tip("/store")?
             let enqueued_warm = f_warm.pre_admit_link_outputs(
                 mut warm, owner_warm, mut wave_warm, QueryStage<WaveRecorder> {}, link_i_warm, link, keys.view_of()
             )?
@@ -843,10 +843,10 @@ test "link pre-admission: prefetches persisted link facets without changing admi
             assert warm.ordinals.prefix.to_u64() + warm.ordinals.from_ord.len() == ords_warm_before
 
             let admitted_cold: Vec<Vec<u8>> = []
-            for p in f_cold.index.keys_view() { admitted_cold.push(blood_core.packed(p)) }
+            for p in f_cold.index.keys_view() { admitted_cold.push(bloody_core.packed(p)) }
             admitted_cold.sort()
             let admitted_warm: Vec<Vec<u8>> = []
-            for p in f_warm.index.keys_view() { admitted_warm.push(blood_core.packed(p)) }
+            for p in f_warm.index.keys_view() { admitted_warm.push(bloody_core.packed(p)) }
             admitted_warm.sort()
             assert admitted_cold == admitted_warm
             assert f_cold.todo.len() == f_warm.todo.len()

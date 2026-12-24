@@ -37,7 +37,7 @@ priv fn arena_cap_probe(kind: ArenaCapElem, target: LlvmTarget, located: bool, f
         _ => "x86_64-unknown-linux-gnu"
     }
     let sym = rt_symbol_in(m, memo, "std.rt.arena_alloc")?
-    let out: str = "source_filename = \"${fn_name}\"\ntarget triple = \"${triple}\"\n@__blood_arena_wm = external thread_local global i64, align 8\n@.blame_probe = private unnamed_addr constant [6 x i8] c\"probe\\00\", align 1\ndeclare ptr @llvm.threadlocal.address.p0(ptr)\ndeclare { i64, i1 } @llvm.umul.with.overflow.i64(i64, i64)\n"
+    let out: str = "source_filename = \"${fn_name}\"\ntarget triple = \"${triple}\"\n@__bloody_arena_wm = external thread_local global i64, align 8\n@.blame_probe = private unnamed_addr constant [6 x i8] c\"probe\\00\", align 1\ndeclare ptr @llvm.threadlocal.address.p0(ptr)\ndeclare { i64, i1 } @llvm.umul.with.overflow.i64(i64, i64)\n"
     if wrapper {
         out.push("declare i64 @harness_arena_alloc(i64, i64, i64, i8, i64)\ndefine internal fastcc i64 ${sym}(i64 %start, i64 %bytes, i64 %align, i1 %oom, i64 %site) {\n  %oom8 = zext i1 %oom to i8\n  %r = call i64 @harness_arena_alloc(i64 %start, i64 %bytes, i64 %align, i8 %oom8, i64 %site)\n  ret i64 %r\n}\n")
     } else {
@@ -90,7 +90,7 @@ test "clang-23 accepts ArenaAllocSlice CAP_LIMIT check and loop omission on ZSTs
         // yet has size 0: it must skip both the fill loop and drop-node registration.
         let (ir_zs, l_zs) = arena_cap_probe(ArenaCapElem.ZstStr, LlvmTarget.X86_64Linux, false, "mk_zs", false)?
         assert !l_zs && ir_zs.contains("icmp uge i64 %r_2, ${CAP_LIMIT}")
-        assert !ir_zs.contains("aw_hdr_") && !ir_zs.contains("__blood_arena_link_drop") && !ir_zs.contains("i64 40")
+        assert !ir_zs.contains("aw_hdr_") && !ir_zs.contains("__bloody_arena_link_drop") && !ir_zs.contains("i64 40")
         ir_judge(cc, "arena_zst_str_b64", ir_zs)?
 
         let (ir_u64, l_u64) = arena_cap_probe(ArenaCapElem.U64, LlvmTarget.X86_64Linux, false, "mk_u64", false)?
@@ -110,7 +110,7 @@ test "clang-23 native ArenaAllocSlice enforces CAP_LIMIT and stays O(1) for ZSTs
         let (ir_u64, _) = arena_cap_probe(ArenaCapElem.U64, LlvmTarget.X86_64Linux, false, "mk_u64", true)?
         let harness = "#include <stdint.h>\n#include <stdio.h>\n#include <sys/wait.h>\n#include <unistd.h>\n"
         harness.push("_Alignas(64) static uint8_t arena_buf[4096];\n")
-        harness.push("_Thread_local uint64_t __blood_arena_wm = 0;\n")
+        harness.push("_Thread_local uint64_t __bloody_arena_wm = 0;\n")
         harness.push("static uint64_t calls = 0, last_bytes = 999, last_align = 0;\n")
         harness.push("uint64_t harness_arena_alloc(uint64_t start, uint64_t bytes, uint64_t align, uint8_t oom, uint64_t site) {\n")
         harness.push("  (void)site; calls++; last_bytes = bytes; last_align = align;\n")
@@ -118,7 +118,7 @@ test "clang-23 native ArenaAllocSlice enforces CAP_LIMIT and stays O(1) for ZSTs
         harness.push("  if (oom) _exit(41);\n")
         harness.push("  uintptr_t p = (uintptr_t)arena_buf + start;\n")
         harness.push("  uintptr_t a = (p + (align - 1)) & ~(uintptr_t)(align - 1);\n")
-        harness.push("  __blood_arena_wm = (uint64_t)(a - (uintptr_t)arena_buf) + bytes;\n")
+        harness.push("  __bloody_arena_wm = (uint64_t)(a - (uintptr_t)arena_buf) + bytes;\n")
         harness.push("  return (uint64_t)a;\n}\n")
         harness.push("typedef struct { void *p; uint64_t n; } Sl;\n")
         harness.push("extern Sl mk_z8(uint64_t); extern Sl mk_zs(uint64_t); extern Sl mk_z16(uint64_t);\n")
@@ -135,16 +135,16 @@ test "clang-23 native ArenaAllocSlice enforces CAP_LIMIT and stays O(1) for ZSTs
         harness.push("  return WIFEXITED(st) && WEXITSTATUS(st) == 41;\n}\n")
         harness.push("int main(void) {\n")
         harness.push("  const uint64_t CAP = 281474976710656ULL;\n")
-        harness.push("  calls = 0; __blood_arena_wm = 3;\n")
+        harness.push("  calls = 0; __bloody_arena_wm = 3;\n")
         harness.push("  Sl s = mk_z8(0);\n")
         harness.push("  if (!s.p || ((uintptr_t)s.p & 7) || s.n != 0 || calls != 1 || last_bytes != 0 || last_align != 8) return 1;\n")
         harness.push("  calls = 0; s = mk_z8(CAP - 1);\n")
         harness.push("  if (!s.p || ((uintptr_t)s.p & 7) || s.n != CAP - 1 || calls != 1 || last_bytes != 0) return 2;\n")
         harness.push("  calls = 0; s = mk_zs(CAP - 1);\n")
         harness.push("  if (!s.p || ((uintptr_t)s.p & 7) || s.n != CAP - 1 || calls != 1 || last_bytes != 0) return 3;\n")
-        harness.push("  calls = 0; __blood_arena_wm = 1; s = mk_z16(3);\n")
+        harness.push("  calls = 0; __bloody_arena_wm = 1; s = mk_z16(3);\n")
         harness.push("  if (!s.p || ((uintptr_t)s.p & 15) || s.n != 3 || calls != 1 || last_bytes != 0 || last_align != 16) return 4;\n")
-        harness.push("  calls = 0; __blood_arena_wm = 0; s = mk_u64(4, 0x1122334455667788ULL);\n")
+        harness.push("  calls = 0; __bloody_arena_wm = 0; s = mk_u64(4, 0x1122334455667788ULL);\n")
         harness.push("  if (!s.p || s.n != 4 || calls != 1 || last_bytes != 32) return 5;\n")
         harness.push("  for (int i = 0; i < 4; i++) if (((uint64_t*)s.p)[i] != 0x1122334455667788ULL) return 6;\n")
         harness.push("  if (!must_oom_z(mk_z8, CAP)) return 10;\n")
@@ -155,7 +155,7 @@ test "clang-23 native ArenaAllocSlice enforces CAP_LIMIT and stays O(1) for ZSTs
         harness.push("  if (!must_oom_u(mk_u64, CAP)) return 15;\n")
         harness.push("  if (!must_oom_u(mk_u64, 1ULL << 61)) return 16;\n")
         harness.push("  return 0;\n}\n")
-        let dir = std.os.temp_dir("/tmp", "blood-arena-cap")?
+        let dir = std.os.temp_dir("/tmp", "bdc-arena-cap")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("${dir}/z8.ll", ir_z8)?
         shard_test_write("${dir}/zs.ll", ir_zs)?

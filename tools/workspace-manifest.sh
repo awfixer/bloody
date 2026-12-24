@@ -1,5 +1,5 @@
 # shellcheck shell=sh
-# tools/workspace-manifest.sh — shared POSIX helper matching `blood.is_workspace_manifest_text`
+# tools/workspace-manifest.sh — shared POSIX helper matching `bloody.is_workspace_manifest_text`
 # (`compiler/syntax/parse/lex.bd`) and `PKG_MANIFEST_MAX_BYTES` (`16_777_216`): classifies
 # whether a bounded (<= 16 MiB), NUL-free, strict RFC 3629 UTF-8 stream or regular file opens
 # with a `Workspace {` or `.Workspace {` manifest constructor after optional UTF-8 BOM, `#!`
@@ -145,7 +145,7 @@ has_symlink_parent_under() {
 }
 
 is_workspace_manifest_stream() {
-    _wm_tmp=$(mktemp "${TMPDIR:-/tmp}/blood-ws-manifest.XXXXXX") || return 1
+    _wm_tmp=$(mktemp "${TMPDIR:-/tmp}/bdc-ws-manifest.XXXXXX") || return 1
     _wm_rc=1
     _wm_limit=$((workspace_manifest_max_bytes + 1))
     if head -c "$_wm_limit" > "$_wm_tmp" 2>/dev/null; then

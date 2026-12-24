@@ -12,13 +12,13 @@
 #   --summary FILE     Write a compact Markdown summary to FILE
 #   --emit-head-json F Lint HEAD only and write the validated JSON report to F (exit 0 or 2)
 #   --emit-base-json F Lint BASE only and write the validated JSON report to F (exit 0 or 2)
-#   --head-json FILE   Compare using a pre-computed HEAD JSON report (does not invoke blood)
+#   --head-json FILE   Compare using a pre-computed HEAD JSON report (does not invoke bloody)
 #   --base-json FILE   Compare using a pre-computed BASE JSON report (requires --head-json)
 #   -h, --help         Show this help
 #
 # Temporary migration wrapper (compat: expires: 2027-01-17, #9705; delete once K2 admits
 # `bdc lint --ratchet --base <ref>` against a git ref/snapshot or this helper is ported to a
-# seed-built Blood tool): `--ratchet` and `--base` were removed from `lint` in `VERB_SPECS`
+# seed-built Bloody tool): `--ratchet` and `--base` were removed from `lint` in `VERB_SPECS`
 # (`compiler/drive/cli_parse.bd`) and are rejected as `UnknownFlag` because K2 has no second
 # branch snapshot to pin yet, and `bdc fmt` is not a CLI verb.
 #
@@ -39,7 +39,7 @@
 #     BASE inside a single detached worktree path sharing one `--db`, so K2 can reuse HEAD's
 #     checked store incrementally instead of cold-checking the full closure twice. Dirty or
 #     explicitly mismatched checkouts keep linting the live working tree with a separate base DB.
-#   - Validates a single JSON report object and matches `blood`'s exit code (0 iff 0 warnings,
+#   - Validates a single JSON report object and matches `bloody`'s exit code (0 iff 0 warnings,
 #     1 iff >=1 warning), failing closed with exit 2 otherwise.
 #
 # Exit status: 0 ratchet clean, 1 new finding(s) introduced, 2 usage/tool/git/compiler error.
@@ -75,7 +75,7 @@ check_safe_path() {
 }
 
 orig_pwd=$(pwd -P)
-blood_bin=blood
+bloody_bin=bloody
 base_ref=''
 head_ref=HEAD
 db_dir=''
@@ -93,7 +93,7 @@ while [ $# -gt 0 ]; do
     case $1 in
         --blood)
             [ $# -ge 2 ] || die "--blood needs a value"
-            blood_bin=$2
+            bloody_bin=$2
             shift 2
             ;;
         --base)
@@ -190,12 +190,12 @@ command -v git >/dev/null 2>&1 || die "git not found on PATH"
 command -v jq >/dev/null 2>&1 || die "jq not found on PATH"
 command -v awk >/dev/null 2>&1 || die "awk not found on PATH"
 if [ -z "$head_json_in" ]; then
-    if case $blood_bin in */*) true ;; *) false ;; esac; then
-        [ -x "$blood_bin" ] || die "blood binary is not executable: $blood_bin"
+    if case $bloody_bin in */*) true ;; *) false ;; esac; then
+        [ -x "$bloody_bin" ] || die "bloody binary is not executable: $bloody_bin"
     else
-        blood_bin=$(command -v "$blood_bin" 2>/dev/null) || die "blood binary not found on PATH: $blood_bin"
+        bloody_bin=$(command -v "$bloody_bin" 2>/dev/null) || die "bloody binary not found on PATH: $bloody_bin"
     fi
-    blood_bin=$(CDPATH='' cd -- "$(dirname -- "$blood_bin")" && pwd)/$(basename -- "$blood_bin")
+    bloody_bin=$(CDPATH='' cd -- "$(dirname -- "$bloody_bin")" && pwd)/$(basename -- "$bloody_bin")
 fi
 
 ratchet_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -218,7 +218,7 @@ else
     from_sha=$base_sha
 fi
 
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/blood-lint-ratchet.XXXXXX") || die "cannot create temporary directory"
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/bdc-lint-ratchet.XXXXXX") || die "cannot create temporary directory"
 base_wt=''
 active_child=''
 emit_stage=''
@@ -301,7 +301,7 @@ has_dot_segment() {
 
 # Manifest evaluator shared by `workspace.bd` (`mode=workspace`) and `package.bd`
 # (`mode=package`), mirroring `pkg_decode` and `pkg_workspace_decode` in
-# `compiler/drive_core/workspace/manifest/parse.bd` (which decode `blood.parse_data_expr` output).
+# `compiler/drive_core/workspace/manifest/parse.bd` (which decode `bloody.parse_data_expr` output).
 printf '%s\n' "$workspace_manifest_prefix_awk" > "$tmp/manifest-loaded.awk"
 cat >> "$tmp/manifest-loaded.awk" <<'AWK_EOF'
 function glob_match(pat, text,    pn, tn, pi, ti, star, match_at) {
@@ -1036,7 +1036,7 @@ run_lint() {
 
     _t0=$(date +%s 2>/dev/null || :)
     _rc=0
-    (cd "$_dir" && exec "$blood_bin" --db "$_db" lint --json "$@") > "$_out_json" 2> "$_err_log" &
+    (cd "$_dir" && exec "$bloody_bin" --db "$_db" lint --json "$@") > "$_out_json" 2> "$_err_log" &
     active_child=$!
     wait "$active_child" || _rc=$?
     active_child=''
@@ -1110,7 +1110,7 @@ if [ "$n_base" -gt 0 ] && [ -z "$emit_head_json" ] && [ -z "$emit_base_json" ] &
     if [ -n "$cur_head" ] && [ "$head_sha" = "$cur_head" ]; then
         # Force --untracked-files=all (overriding status.showUntrackedFiles=no), reject
         # --assume-unchanged (lowercase) and any --skip-worktree (S) path except absent apps/*
-        # entries mirrored by omit_apps, and reject ignored .bd / blood-lint.json files so
+        # entries mirrored by omit_apps, and reject ignored .bd / bdc-lint.json files so
         # the detached worktree matches the live package closure identically.
         if wt_status=$(git status --porcelain --untracked-files=all 2>/dev/null) && [ -z "$wt_status" ]; then
             if git -c core.quotePath=false ls-files -v > "$tmp/ls-files" 2>/dev/null; then
@@ -1137,7 +1137,7 @@ $(grep '^S ' "$tmp/ls-files" || :)
 EOF_SKIP
                 fi
                 if [ "$reuse_ok" -eq 1 ]; then
-                    ign_inputs=$(git ls-files --others --ignored --exclude-standard -- '*.bd' 'blood-lint.json' '*/blood-lint.json' 2>/dev/null || printf 'ERR')
+                    ign_inputs=$(git ls-files --others --ignored --exclude-standard -- '*.bd' 'bdc-lint.json' '*/bdc-lint.json' 2>/dev/null || printf 'ERR')
                     if [ "$ign_inputs" = "ERR" ]; then
                         reuse_ok=0
                     elif [ -n "$ign_inputs" ]; then

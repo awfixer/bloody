@@ -10,7 +10,7 @@
 /// - Linux and macOS: the compiler spawns `bdc --internal-comptime-worker <socket_path>
 ///   <bound_inode>` (dispatched in `compiler/drive/cli.bd` when `fast_args[0] == WORKER_FLAG`,
 ///   i.e. `argv[1]`, before opening any store) with fd 3 = listening Unix domain socket inside a
-///   private UID-checked directory (`/tmp/blood-comptime-$uid`), fd 4 = `LOCK_EX`
+///   private UID-checked directory (`/tmp/bdc-comptime-$uid`), fd 4 = `LOCK_EX`
 ///   `$endpoint.alive` lifetime lock file, and fd 5 = ready pipe write end. The launcher checks
 ///   single-threadedness, detaches via `fork()`, and signals `'R'` on fd 5. Each `RunWire` runs in
 ///   a fresh forked child in its own process group. All RPC sockets use nonblocking I/O with a
@@ -21,7 +21,7 @@
 ///
 /// Every OS helper guards directly on `std.os.target()` (`.Windows` vs Linux/macOS), so
 /// `prune_target_blocks` drops the other OS's foreign calls.
-namespace blood.comptime;
+namespace bloody.comptime;
 
 /// Internal hidden CLI flag consumed by `compiler/drive/cli.bd` before opening any store.
 pub const WORKER_FLAG: str = "--internal-comptime-worker"
@@ -43,8 +43,8 @@ pub const WORKER_MAX_PACKET: u64 = bind.MAX_PACK_BYTES
 pub const WORKER_MAX_VALUE_BYTES: u64 = WORKER_MAX_PACKET - 65_536u64
 
 /// Default idle timeout before the resident supervisor exits cleanly (30 s; `i32` matches `poll`).
-pub const WORKER_DEFAULT_IDLE_MS: i32 = blood.dev.WORKER_DEFAULT_IDLE_MS
-priv const WORKER_FIRST_CLIENT_MS: i32 = blood.dev.WORKER_FIRST_CLIENT_MS
+pub const WORKER_DEFAULT_IDLE_MS: i32 = bloody.dev.WORKER_DEFAULT_IDLE_MS
+priv const WORKER_FIRST_CLIENT_MS: i32 = bloody.dev.WORKER_FIRST_CLIENT_MS
 priv const WORKER_SERVER_RPC_MS: i32 = 15_000i32
 
 /// Default per-request execution deadline when `deadline_ms == 0` (30 s).
@@ -52,7 +52,7 @@ pub const WORKER_DEFAULT_DEADLINE_MS: u64 = 30_000u64
 
 priv const WORKER_MIN_CLOSE_HIGH: i32 = 256i32
 priv const WORKER_MAX_NOFILE_SCAN: u64 = 4096u64
-priv const WORKER_I32_MAX_U64: u64 = blood.dev.WORKER_I32_MAX_U64
+priv const WORKER_I32_MAX_U64: u64 = bloody.dev.WORKER_I32_MAX_U64
 
 /// Transport/lifecycle failure between compiler client and comptime worker.
 @derive(Eq)
@@ -104,30 +104,30 @@ pub const WORKER_MODULE_NOT_LOADED: str = "module not loaded"
 /// this reply instead of unloading one, and the caller retries on its successor.
 pub const WORKER_RECYCLED: str = "worker recycled"
 
-/// The private directory holding the worker's endpoints and its `libs` cache: `/tmp/blood-comptime-$uid`
-/// on POSIX, `%TEMP%\blood-comptime` on Windows (`blood.dev.private_worker_dir`).
+/// The private directory holding the worker's endpoints and its `libs` cache: `/tmp/bdc-comptime-$uid`
+/// on POSIX, `%TEMP%\bdc-comptime` on Windows (`bloody.dev.private_worker_dir`).
 priv fn wk_dir() -> str needs { std.os.Libc } fails { WorkerFault } {
     if std.os.target() is std.os.Os.Wasm { fail WorkerFault.Unsupported("comptime worker requires Linux, macOS or Windows") }
-    try { blood.dev.private_worker_dir("blood-comptime")? } catch { blood.dev.Fallback { reason } => fail WorkerFault.Io(reason) }
+    try { bloody.dev.private_worker_dir("bdc-comptime")? } catch { bloody.dev.Fallback { reason } => fail WorkerFault.Io(reason) }
 }
 
-/// `wk_dir()`'s path without creating or checking it (`blood.dev.private_worker_dir`'s naming:
-/// `/tmp/blood-comptime-$uid`, or `blood-comptime-$sid` under `%TEMP%` or `%LOCALAPPDATA%`), for
+/// `wk_dir()`'s path without creating or checking it (`bloody.dev.private_worker_dir`'s naming:
+/// `/tmp/bdc-comptime-$uid`, or `bdc-comptime-$sid` under `%TEMP%` or `%LOCALAPPDATA%`), for
 /// read-only probes (`wk_libs_dir_existing`); `None` when this host cannot name it. A drift from
 /// `wk_dir()` only makes the probe miss (a cold run on the VM), and a test pins the two equal.
 priv fn wk_dir_path() -> Option<str> {
     let os = std.os.target()
     if os == std.os.Os.Windows {
-        return match (try blood.dev.windows_worker_dir_path("blood-comptime")) {
+        return match (try bloody.dev.windows_worker_dir_path("bdc-comptime")) {
             .Ok(path) => Option.Some(path),
-            .Err(blood.dev.Fallback { .. }) => Option.None,
+            .Err(bloody.dev.Fallback { .. }) => Option.None,
         }
     }
     if os == std.os.Os.Wasm { return Option.None }
-    Option.Some("/tmp/blood-comptime-${blood.dev.worker_uid()}")
+    Option.Some("/tmp/bdc-comptime-${bloody.dev.worker_uid()}")
 }
 
-/// The 24 hex digits naming the worker of the `blood` executable `exe`: its path, full file
+/// The 24 hex digits naming the worker of the `bloody` executable `exe`: its path, full file
 /// identity (`std.sys.FileId`: the device and every inode word, all 128 bits of a Windows
 /// `FILE_ID_128`), size and modification time, so a rebuilt compiler never reaches a stale worker
 /// or reuses its libraries (`ct_lib_req`). Follows symlinks and requires a regular file; an
@@ -136,7 +136,7 @@ pub fn worker_exe_key(exe: str) -> str needs { std.sys.Fs } fails { WorkerFault 
     let st = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(exe)) ?? fail WorkerFault.Io("stat worker executable failed")
     if !(st.kind is std.sys.FileKind.File) { fail WorkerFault.Io("worker executable is not a regular file") }
     let fid = st.file_id() ?? fail WorkerFault.Io("worker executable has no file identity")
-    let key = std.hash.Blake3.derive_key("blood.comptime.worker.v2")
+    let key = std.hash.Blake3.derive_key("bloody.comptime.worker.v2")
     let meta: Vec<u8> = []
     bind.Pack.pack(exe, mut meta.items)
     bind.Pack.pack(fid.dev, mut meta.items)
@@ -192,7 +192,7 @@ priv fn wk_own_endpoint() -> str needs { std.os.Libc, std.sys.Fs } fails { Worke
 }
 
 priv fn wk_unlink_if_inode(endpoint: str, own_ino: u64) needs { std.os.Libc } {
-    let _ = blood.dev.unlink_if_inode(endpoint, own_ino)
+    let _ = bloody.dev.unlink_if_inode(endpoint, own_ino)
 }
 
 /// True iff `$endpoint.alive` is currently unlocked. Callers must hold `LOCK_EX` on
@@ -210,7 +210,7 @@ priv fn wk_alive_unlocked(alive_path: str) -> bool needs { std.os.Libc, std.sys.
 /// a locked singleton with no reachable socket). Returns `true` when `endpoint` was unlinked.
 priv fn wk_cleanup_failed_spawn(endpoint: str, bound_ino: u64) -> bool needs { std.os.Libc, std.sys.Fs } {
     if !wk_alive_unlocked("$endpoint.alive") { return false }
-    blood.dev.unlink_if_inode(endpoint, bound_ino)
+    bloody.dev.unlink_if_inode(endpoint, bound_ino)
 }
 
 /// Atomically unlink `endpoint` (iff its inode matches `own_ino`) and close `listener_fd` and
@@ -304,10 +304,10 @@ priv fn wk_spawn(
     defer { if r_dup { std.sys.close_raw(r_src) } }
 
     let argv: Vec<str> = [exe.clone(), WORKER_FLAG, endpoint.clone(), "$bound_ino"]
-    let env: Vec<str> = ["BLOOD_BACKTRACE=0", "BLOOD_COMPTIME_IDLE_MS=$idle_ms"]
+    let env: Vec<str> = ["BDC_BACKTRACE=0", "BDC_COMPTIME_IDLE_MS=$idle_ms"]
     let pass_fds: Vec<(i32, i32)> = [(l_src, WORKER_LISTENER_FD), (a_src, WORKER_ALIVE_FD), (r_src, WORKER_READY_FD)]
-    let pid = try { blood.dev.spawn_isolated_worker(exe, argv, env, pass_fds, WORKER_FIRST_FREE_FD)? } catch {
-        blood.dev.Fallback { reason } => fail WorkerFault.Io(reason),
+    let pid = try { bloody.dev.spawn_isolated_worker(exe, argv, env, pass_fds, WORKER_FIRST_FREE_FD)? } catch {
+        bloody.dev.Fallback { reason } => fail WorkerFault.Io(reason),
     }
     let st = match wk_reap_until(pid, deadline) {
         .Exited(s) => s,
@@ -334,7 +334,7 @@ pub fn worker_main(args: Vec<str>) -> u8 {
     let expected_ino: u64 = parsed_ino ?? return 2u8
     provide { std.os.Libc, std.sys.SystemFs, std.sys.ProcSys } {
         if !wk_single_threaded() { return 1u8 }
-        if !blood.dev.detach_worker_process() { return 1u8 }
+        if !bloody.dev.detach_worker_process() { return 1u8 }
         let retired = false
         defer {
             if !retired {
@@ -575,19 +575,19 @@ priv fn wk_ensure_locked(exe: str, endpoint: str, deadline: u64) -> Option<str> 
     }
 }
 
-/// The `blood` executable to spawn as the worker: itself, unless a test runner opened the
-/// `blood.dev_x64.enable_test_host_override` latch and names one in `BLOOD_DEV_TEST_HOST`. Reads
-/// the startup environment snapshot rather than `getenv` (`blood.dev_x64.host_exe`), so a query's
+/// The `bloody` executable to spawn as the worker: itself, unless a test runner opened the
+/// `bloody.dev_x64.enable_test_host_override` latch and names one in `BDC_DEV_TEST_HOST`. Reads
+/// the startup environment snapshot rather than `getenv` (`bloody.dev_x64.host_exe`), so a query's
 /// `PoolTasks` workers may call it.
 priv fn wk_host_exe() -> str needs { std.os.Libc, std.sys.Fs } fails { WorkerFault } {
-    let own = std.os.self_path() ?? fail WorkerFault.Io("cannot locate blood executable")
+    let own = std.os.self_path() ?? fail WorkerFault.Io("cannot locate bloody executable")
     if std.rt.atomic_load_at<u32>(std.rt.root_at(std.rt.ROOT_DEV_X64_TEST_HOST), std.sync.Ordering.Acquire) == 0u32 { return own }
-    let named = provide { std.sys.Env.Snapshot } { std.sys.Env.var("BLOOD_DEV_TEST_HOST") } ?? ""
+    let named = provide { std.sys.Env.Snapshot } { std.sys.Env.var("BDC_DEV_TEST_HOST") } ?? ""
     if named == "" { return own }
-    std.sys.Fs.resolve(named) ?? fail WorkerFault.Io("resolve BLOOD_DEV_TEST_HOST failed")
+    std.sys.Fs.resolve(named) ?? fail WorkerFault.Io("resolve BDC_DEV_TEST_HOST failed")
 }
 
-/// Ensure the resident comptime worker for the current `blood` executable is running and return
+/// Ensure the resident comptime worker for the current `bloody` executable is running and return
 /// its Unix socket path. Uses a nonblocking `flock` lifetime lock (`$endpoint.alive`) rather than
 /// probing `connect()`, so a healthy supervisor with a saturated accept queue is never replaced.
 /// Waits for a newly spawned supervisor to signal readiness before

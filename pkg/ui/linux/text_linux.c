@@ -499,7 +499,7 @@ static uint32_t shape(UiText *t, SizedFont *f, SizedFont *fb, const uint8_t *s, 
 }
 
 typedef struct {
-    blood_f16x4 color;
+    bloody_f16x4 color;
     uint32_t    clip_ix;
     GlyphInst  *out;
     uint32_t    n;
@@ -520,17 +520,17 @@ static void emit_glyph(UiText *t, Emit *em, SizedFont *f, uint32_t gid, float gx
     // on a whole pixel. A run in motion is that same raster moved by its shift, between pixels
     // (glyph_fs), plus the share of the rest's rounding it has let go of.
     float snap_y = roundf(base_px - dy);
-    g->pos = (blood_f32x2){ fl + (float)e->bx, snap_y - (float)e->by };
+    g->pos = (bloody_f32x2){ fl + (float)e->bx, snap_y - (float)e->by };
     if (em->shift_x != 0.0f || em->shift_y != 0.0f || em->loose != 0.0f) {
-        g->pos = (blood_f32x2){
+        g->pos = (bloody_f32x2){
             g->pos[0] + em->shift_x + em->loose * (gx - fl - 0.25f * (float)subbin),
             g->pos[1] + em->shift_y + em->loose * (base_px - dy - snap_y),
         };
     }
     g->color = em->color;
-    g->size = (blood_f16x2){ (_Float16)e->w, (_Float16)e->h };
-    g->uv_pos = (blood_f16x2){ (_Float16)((float)e->x * inv), (_Float16)((float)e->y * inv) };
-    g->uv_size = (blood_f16x2){ (_Float16)((float)e->w * inv), (_Float16)((float)e->h * inv) };
+    g->size = (bloody_f16x2){ (_Float16)e->w, (_Float16)e->h };
+    g->uv_pos = (bloody_f16x2){ (_Float16)((float)e->x * inv), (_Float16)((float)e->y * inv) };
+    g->uv_size = (bloody_f16x2){ (_Float16)((float)e->w * inv), (_Float16)((float)e->h * inv) };
     g->clip_ix = em->clip_ix;
 }
 
@@ -718,7 +718,7 @@ uint32_t ui_text_shape_band(
         uint32_t pol = (tr->align & UI_RUN_ON_LIGHT) ? 1u : ((tr->align & UI_RUN_ON_DARK) ? 2u : 0u);
         em.clip_ix = clip_ix | (pol << 30);
         float a = (float)tr->rgba[3] / 255.0f;
-        em.color = (blood_f16x4){
+        em.color = (bloody_f16x4){
             (_Float16)(srgb_to_lin(tr->rgba[0]) * a), (_Float16)(srgb_to_lin(tr->rgba[1]) * a),
             (_Float16)(srgb_to_lin(tr->rgba[2]) * a), (_Float16)a,
         };

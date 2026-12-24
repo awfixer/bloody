@@ -12,10 +12,10 @@
  *  2. `@repr(C)` structs of size 1, 2, 4, 8 B (Win64 GPR) AND 3, 5, 12, 16, 24 B
  *     (Win64 indirect `ptr` param + hidden `sret` return), plus `mut` & nullable `Option`.
  *  3. `CFn<F>` + `@c_fn` + `@c_symbol` callback vtable passing scalars and 16B/24B
- *     aggregates across C <-> Blood, plus C `CFn` & nullable `Option<CFn>` round-trips.
+ *     aggregates across C <-> Bloody, plus C `CFn` & nullable `Option<CFn>` round-trips.
  *  4. Concurrent calls into the CDylib from both the main thread AND multiple Win32
  *     `CreateThread` worker threads (proving `_DllMainCRTStartup` + `_tls_used` TLS
- *     initialization and per-thread Blood runtime/arena/slab isolation).
+ *     initialization and per-thread Bloody runtime/arena/slab isolation).
  *  5. `--trigger-ffi-trap`: a refused export records the bounds trap and returns zero.
  *     A subsequent valid call on the same thread succeeds and clears the record.
  */
@@ -67,7 +67,7 @@ static bool f64_near(double a, double b) {
     return fabs(a - b) < 1e-12;
 }
 
-/* Host C callbacks round-tripped through Blood as `CFn<F>` / `Option<CFn<F>>`. */
+/* Host C callbacks round-tripped through Bloody as `CFn<F>` / `Option<CFn<F>>`. */
 static int64_t c_host_cb(int32_t x, double y) {
     return (int64_t)x * 100 + (int64_t)y;
 }
@@ -124,7 +124,7 @@ static void prove_scalars(void) {
     /*
      * Dirty upper register bits test: on Win64/x64, callers are NOT required to sign-extend
      * the upper 56/48 bits of RCX when passing `int8_t` / `int16_t`. Passing garbage in bits
-     * [63:8] / [63:16] via an indirect cast proves Blood's `@export` wrapper properly extracts
+     * [63:8] / [63:16] via an indirect cast proves Bloody's `@export` wrapper properly extracts
      * and sign-extends only the low 8 / 16 bits.
      */
     typedef int64_t (*dirty_widen_fn)(uint64_t);
@@ -303,15 +303,15 @@ static void prove_multithread(void) {
 int main(int argc, char **argv) {
     if (argc >= 2 && strcmp(argv[1], "--trigger-ffi-trap") == 0) {
         uint64_t v = win_m1_trigger_trap(9ULL);
-        const char *msg = blood_last_trap_msg();
-        check(v == 0 && blood_cdylib_last_trap() == 1 && blood_last_trap_code() > 0 &&
+        const char *msg = bloody_last_trap_msg();
+        check(v == 0 && bloody_cdylib_last_trap() == 1 && bloody_last_trap_code() > 0 &&
                   msg != NULL && strstr(msg, "bounds_check") != NULL,
               "ffi.trap", "zero sentinel and a bounds-check record on the calling thread");
 
         /* The next export must work and clear the previous call's trap record. */
         v = win_m1_trigger_trap(1ULL);
-        msg = blood_last_trap_msg();
-        check(v == 22 && blood_cdylib_last_trap() == 0 && blood_last_trap_code() == 0 &&
+        msg = bloody_last_trap_msg();
+        check(v == 22 && bloody_cdylib_last_trap() == 0 && bloody_last_trap_code() == 0 &&
                   msg != NULL && msg[0] == '\0',
               "ffi.recovery", "valid index returns 22 and clears the trap");
         if (g_failures != 0) return 1;

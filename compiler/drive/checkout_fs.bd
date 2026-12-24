@@ -1,7 +1,7 @@
 /// Disk reads and checked POSIX `DirFd`/`O_NOFOLLOW` replacement (`CheckedCheckoutWriter`) the
 /// driver and in-source expect updates share: a regular file's bytes with what stood at the path
 /// instead, and whole-file text reads that answer `None` or a message rather than failing.
-namespace blood.drive;
+namespace bloody.drive;
 
 /// The `lstat` kind at `path`, never what a link points at: a write's ancestor must be a real
 /// directory and a read's leaf a real file, so no edit follows a link out of the checkout.
@@ -36,7 +36,7 @@ priv fn read_regular_fd(move fd: std.os.Fd, max_bytes: Option<u64>) -> FdRead ne
     if !(held.kind is .File) { return .NotRegular }
     if max_bytes is .Some(limit) && held.len > limit { return .TooBig { limit: .Some(limit) } }
     if held.len >= std.sys.MAX_FILE_LEN { return .TooBig { limit: .None } }
-    let bytes: std.bytes.Bytes = if held.len <= blood.drive_core.PKG_MANIFEST_MAX_BYTES {
+    let bytes: std.bytes.Bytes = if held.len <= bloody.drive_core.PKG_MANIFEST_MAX_BYTES {
         std.bytes.Bytes.with_capacity(held.len + 1)
     } else {
         std.bytes.Bytes.new()
@@ -74,7 +74,7 @@ pub fn ws_read_regular(path: str) -> WsRead needs { std.os.Libc } {
             return WsRead.Unreadable
         }
     }
-    match read_regular_fd(move fd, .Some(blood.drive_core.PKG_MANIFEST_MAX_BYTES)) {
+    match read_regular_fd(move fd, .Some(bloody.drive_core.PKG_MANIFEST_MAX_BYTES)) {
         .Bytes { bytes } => .Bytes { bytes }
         .NotRegular | .TooBig { .. } => .Special
         .Changed => .Changed
@@ -96,28 +96,28 @@ priv enum CliTextRead {
 
 /// Whether anything stands at `path` on `disk`, failing closed (`true`) on stat/IO faults so a
 /// broken path is never misclassified as absent.
-priv fn cli_path_present(mut disk: blood.drive_core.Disk, path: str) -> bool needs { std.os.Libc } {
+priv fn cli_path_present(mut disk: bloody.drive_core.Disk, path: str) -> bool needs { std.os.Libc } {
     if disk.is_system() {
         return provide { std.sys.SystemFs } { std.sys.Fs.exists(path) ?? true }
     }
-    try { let _ = blood.drive_core.disk_size(mut disk, path)?; true } catch {
+    try { let _ = bloody.drive_core.disk_size(mut disk, path)?; true } catch {
         NotFound {} => false,
-        blood.drive_core.IoFailed { .. } => true,
+        bloody.drive_core.IoFailed { .. } => true,
     }
 }
 
 /// Reads a bounded raw regular file, answering `None` for missing, refused, or oversized entries.
-priv fn cli_read_raw_bounded(mut disk: blood.drive_core.Disk, path: str, limit: u64) -> Option<Vec<u8>> {
+priv fn cli_read_raw_bounded(mut disk: bloody.drive_core.Disk, path: str, limit: u64) -> Option<Vec<u8>> {
     if disk.is_system() {
         provide { std.sys.SystemFs } { CheckoutFile { path: path.clone(), limit }.read() }
     } else {
-        let read: Option<blood.drive_core.DiskReadBounded> = try blood.drive_core.disk_read_bounded(mut disk, path, limit)
-        if read is .Some(blood.drive_core.DiskReadBounded.Ok { bytes }) { .Some(bytes) } else { .None }
+        let read: Option<bloody.drive_core.DiskReadBounded> = try bloody.drive_core.disk_read_bounded(mut disk, path, limit)
+        if read is .Some(bloody.drive_core.DiskReadBounded.Ok { bytes }) { .Some(bytes) } else { .None }
     }
 }
 
 /// Read a bounded regular UTF-8 text file, separating `Missing` from `Refused` in one place.
-priv fn cli_read_text_bounded(mut disk: blood.drive_core.Disk, path: str, limit: u64) -> CliTextRead needs { std.os.Libc } {
+priv fn cli_read_text_bounded(mut disk: bloody.drive_core.Disk, path: str, limit: u64) -> CliTextRead needs { std.os.Libc } {
     let raw: Option<Vec<u8>> = cli_read_raw_bounded(mut disk, path, limit)
     let .Some(bytes) = raw else {
         return if cli_path_present(mut disk, path) { CliTextRead.Refused } else { CliTextRead.Missing }
@@ -132,20 +132,20 @@ priv fn cli_read_text_bounded(mut disk: blood.drive_core.Disk, path: str, limit:
 /// A whole file's UTF-8 text, or `None`. On a system disk it reads only the regular file `lstat`
 /// names (`CheckoutFile.read`), so a symbolic link is not followed, a FIFO or device is not
 /// blocked on, and a file over 16 MiB is not read; a memory or simulated disk keeps the same cap.
-priv fn cli_read_text_opt(mut disk: blood.drive_core.Disk, path: str) -> Option<str> {
-    let limit = blood.drive_core.PKG_MANIFEST_MAX_BYTES
+priv fn cli_read_text_opt(mut disk: bloody.drive_core.Disk, path: str) -> Option<str> {
+    let limit = bloody.drive_core.PKG_MANIFEST_MAX_BYTES
     let raw: Option<Vec<u8>> = cli_read_raw_bounded(mut disk, path, limit)
     let .Some(bytes) = raw else { return .None }
     try bytes_to_utf8(bytes)
 }
 
 priv fn bench_read_file_text(path: str) -> CliTextRead needs { std.os.Libc } {
-    let disk = blood.drive_core.system_disk()
-    cli_read_text_bounded(mut disk, path, blood.drive_core.PKG_MANIFEST_MAX_BYTES)
+    let disk = bloody.drive_core.system_disk()
+    cli_read_text_bounded(mut disk, path, bloody.drive_core.PKG_MANIFEST_MAX_BYTES)
 }
 
 priv fn bench_read_baseline_text(path: str) -> CliTextRead needs { std.os.Libc } {
-    let disk = blood.drive_core.system_disk()
+    let disk = bloody.drive_core.system_disk()
     cli_read_text_bounded(mut disk, path, BENCH_BASELINE_MAX_BYTES)
 }
 
@@ -309,7 +309,7 @@ priv fn checkout_leaf_valid(base: str) -> bool {
 }
 
 priv fn checkout_too_big_msg(limit: u64) -> str {
-    if limit == blood.drive_core.PKG_MANIFEST_MAX_BYTES {
+    if limit == bloody.drive_core.PKG_MANIFEST_MAX_BYTES {
         "is larger than 16 MiB"
     } else {
         "is larger than ${limit} bytes"

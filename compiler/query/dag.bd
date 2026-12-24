@@ -1,4 +1,4 @@
-namespace blood.query;
+namespace bloody.query;
 
 // Versioned tables that overlapping worker epochs read while Thread 0 keeps admitting
 // (`run_frontier_dag`, `dag_wave.bd`). Thread 0 stages writes, then `EbrMap.publish` seals
@@ -7,7 +7,7 @@ namespace blood.query;
 // versions that see it. A table or chunk a newer one replaced stays alive in its `DagBag` until
 // no packet still runs on an epoch that can see it.
 
-/// Where a shared front row's signature lies: the raw `Shared<Vec<blood.Sig>>` box of
+/// Where a shared front row's signature lies: the raw `Shared<Vec<bloody.Sig>>` box of
 /// `DagState.sig_chunks` it was sealed in and its index there (`dag_sig_seal`).
 @derive(Copy)
 struct DagSigRef { chunk: u64, idx: u32 }
@@ -128,8 +128,8 @@ priv fn ebr_sees<K: std.Eq + std.Portable + std.Shareable, V: std.Portable + std
 }
 
 /// The digest `view` holds for `key`, copied out of its box.
-fn ebr_digest(view: EbrView, key: blood_core.OutputKey) -> Option<blood_core.ContentDigest> {
-    ebr_with<blood_core.OutputKey, blood_core.ContentDigest, blood_core.ContentDigest>(view, key, |d: blood_core.ContentDigest| -> blood_core.ContentDigest { d })
+fn ebr_digest(view: EbrView, key: bloody_core.OutputKey) -> Option<bloody_core.ContentDigest> {
+    ebr_with<bloody_core.OutputKey, bloody_core.ContentDigest, bloody_core.ContentDigest>(view, key, |d: bloody_core.ContentDigest| -> bloody_core.ContentDigest { d })
 }
 
 /// Every `Shared<T>` box an `EbrMap` lends to workers, by raw pointer. A box stays held until no
@@ -592,11 +592,11 @@ fn EbrMap.close_par<K: std.Portable + std.Shareable + std.Storable, V: std.Porta
 }
 
 /// A pinned parameter and its `input_digest`, read as one row (`read_settled`).
-struct DagParam { bytes: Vec<u8>, digest: blood_core.ContentDigest }
+struct DagParam { bytes: Vec<u8>, digest: bloody_core.ContentDigest }
 
 /// A deriver program Thread 0 decoded once: its Behavior read and the raw `Shared<DecodedProgram>`
 /// box every later epoch shares.
-struct DagProgram { read: blood_core.Read, item: u64 }
+struct DagProgram { read: bloody_core.Read, item: u64 }
 
 /// The tables one DAG epoch lends its workers, each an `EbrView`, and the raw `Shared<Store>`
 /// the owner's image is lent through. Each epoch boxes one (`DagState.views`); a packet carries
@@ -645,98 +645,98 @@ fn dag_table(view: u64, t: DagTable) -> EbrView {
 
 /// `read_settled` on the DAG epoch boxed at `view`: the answer a round's `Horizon` would give.
 /// A DAG wave is cold, so it has no saved facet (`ReadyFrontier.saved` stays empty without a parent).
-fn dag_read_settled(view: u64, at: blood_core.SnapshotId, selector: blood_core.Selector) -> Option<SettledRead> {
+fn dag_read_settled(view: u64, at: bloody_core.SnapshotId, selector: bloody_core.Selector) -> Option<SettledRead> {
     std.rt.shared_with_at<DagView, Option<SettledRead>>(view, |d: DagView| -> Option<SettledRead> { dag_read_on(d, at, selector) })
 }
 
-fn dag_read_on(d: DagView, at: blood_core.SnapshotId, selector: blood_core.Selector) -> Option<SettledRead> {
+fn dag_read_on(d: DagView, at: bloody_core.SnapshotId, selector: bloody_core.Selector) -> Option<SettledRead> {
     let absent = SettledRead { answer: .None, seen: .Absent }
     match selector {
         .Input(key) => {
             if key.kind is .Parameter | .Environment {
-                let row = ebr_with<blood_core.InputKey, DagParam, SettledRead>(d.params, key, |p: DagParam| -> SettledRead {
+                let row = ebr_with<bloody_core.InputKey, DagParam, SettledRead>(d.params, key, |p: DagParam| -> SettledRead {
                     SettledRead { answer: .Some(.Ready(p.bytes.clone())), seen: .Present(p.digest) }
                 })
                 return .Some(row ?? absent)
             }
-            let held = ebr_with<blood_core.InputKey, AdmittedInput, SettledRead>(d.admitted, key, |a: AdmittedInput| -> SettledRead { admitted_read(a) })
+            let held = ebr_with<bloody_core.InputKey, AdmittedInput, SettledRead>(d.admitted, key, |a: AdmittedInput| -> SettledRead { admitted_read(a) })
             match move held {
                 .Some(row) => .Some(row)
-                .None => std.rt.shared_with_at<blood.store_v2.Store, Option<SettledRead>>(d.store, |s: blood.store_v2.Store| -> Option<SettledRead> { store_read(s, at, key) })
+                .None => std.rt.shared_with_at<bloody.store_v2.Store, Option<SettledRead>>(d.store, |s: bloody.store_v2.Store| -> Option<SettledRead> { store_read(s, at, key) })
             }
         }
         .Output(key) => {
             let digests = d.digests
-            let hit = ebr_with<blood_core.Product, Vec<blood_core.Output>, Option<SettledRead>>(d.computed, key.provider, |rows: Vec<blood_core.Output>| -> Option<SettledRead> {
+            let hit = ebr_with<bloody_core.Product, Vec<bloody_core.Output>, Option<SettledRead>>(d.computed, key.provider, |rows: Vec<bloody_core.Output>| -> Option<SettledRead> {
                 rows_read(rows.view_of(), ebr_digest(digests, key), key)
             })
             match move hit {
                 .Some(row) => row
-                .None => std.rt.shared_with_at<blood.store_v2.Store, Option<SettledRead>>(d.store, |s: blood.store_v2.Store| -> Option<SettledRead> { std_summary(s.genesis_table(at), key) })
+                .None => std.rt.shared_with_at<bloody.store_v2.Store, Option<SettledRead>>(d.store, |s: bloody.store_v2.Store| -> Option<SettledRead> { std_summary(s.genesis_table(at), key) })
             }
         }
     }
 }
 
 /// `settled_output_digest` on the DAG epoch boxed at `view`.
-fn dag_output_digest(view: u64, at: blood_core.SnapshotId, key: blood_core.OutputKey) -> Option<blood_core.ContentDigest> {
-    std.rt.shared_with_at<DagView, Option<blood_core.ContentDigest>>(view, |d: DagView| -> Option<blood_core.ContentDigest> { dag_digest_on(d, at, key) })
+fn dag_output_digest(view: u64, at: bloody_core.SnapshotId, key: bloody_core.OutputKey) -> Option<bloody_core.ContentDigest> {
+    std.rt.shared_with_at<DagView, Option<bloody_core.ContentDigest>>(view, |d: DagView| -> Option<bloody_core.ContentDigest> { dag_digest_on(d, at, key) })
 }
 
-fn dag_digest_on(d: DagView, at: blood_core.SnapshotId, key: blood_core.OutputKey) -> Option<blood_core.ContentDigest> {
+fn dag_digest_on(d: DagView, at: bloody_core.SnapshotId, key: bloody_core.OutputKey) -> Option<bloody_core.ContentDigest> {
     let digests = d.digests
-    let hit = ebr_with<blood_core.Product, Vec<blood_core.Output>, Option<blood_core.ContentDigest>>(d.computed, key.provider, |rows: Vec<blood_core.Output>| -> Option<blood_core.ContentDigest> {
+    let hit = ebr_with<bloody_core.Product, Vec<bloody_core.Output>, Option<bloody_core.ContentDigest>>(d.computed, key.provider, |rows: Vec<bloody_core.Output>| -> Option<bloody_core.ContentDigest> {
         rows_digest(rows.view_of(), ebr_digest(digests, key), key)
     })
     match hit {
         .Some(found) => found
-        .None => std.rt.shared_with_at<blood.store_v2.Store, Option<blood_core.ContentDigest>>(d.store, |s: blood.store_v2.Store| -> Option<blood_core.ContentDigest> { genesis_digest(s.genesis_table(at), key) })
+        .None => std.rt.shared_with_at<bloody.store_v2.Store, Option<bloody_core.ContentDigest>>(d.store, |s: bloody.store_v2.Store| -> Option<bloody_core.ContentDigest> { genesis_digest(s.genesis_table(at), key) })
     }
 }
 
 /// `settled_output_with` on the DAG epoch boxed at `view`. Each borrow writes its decode out
 /// (`horizon_decode_output`), so the result borrows nothing.
-fn dag_output_with<T>(view: u64, at: blood_core.SnapshotId, key: blood_core.OutputKey, decode: |[u8]| -> Option<T> from {}) -> HorizonDecode<T> from {} {
+fn dag_output_with<T>(view: u64, at: bloody_core.SnapshotId, key: bloody_core.OutputKey, decode: |[u8]| -> Option<T> from {}) -> HorizonDecode<T> from {} {
     let result: HorizonDecode<T> = HorizonDecode {}
     std.rt.shared_with_at<DagView, ()>(view, |d: DagView| { result = dag_output_on(d, at, key, decode) })
     result
 }
 
-fn dag_output_on<T>(d: DagView, at: blood_core.SnapshotId, key: blood_core.OutputKey, decode: |[u8]| -> Option<T> from {}) -> HorizonDecode<T> from {} {
+fn dag_output_on<T>(d: DagView, at: bloody_core.SnapshotId, key: bloody_core.OutputKey, decode: |[u8]| -> Option<T> from {}) -> HorizonDecode<T> from {} {
     let digests = d.digests
     let result: HorizonDecode<T> = HorizonDecode {}
-    let hit = ebr_with<blood_core.Product, Vec<blood_core.Output>, ()>(d.computed, key.provider, |rows: Vec<blood_core.Output>| {
+    let hit = ebr_with<bloody_core.Product, Vec<bloody_core.Output>, ()>(d.computed, key.provider, |rows: Vec<bloody_core.Output>| {
         result = rows_decode(rows.view_of(), ebr_digest(digests, key), key, decode)
     })
     if hit is .Some(_) { return result }
-    std.rt.shared_with_at<blood.store_v2.Store, ()>(d.store, |s: blood.store_v2.Store| { result = genesis_decode(s.genesis_table(at), key, decode) })
+    std.rt.shared_with_at<bloody.store_v2.Store, ()>(d.store, |s: bloody.store_v2.Store| { result = genesis_decode(s.genesis_table(at), key, decode) })
     result
 }
 
 /// `settled_input_with` on the DAG epoch boxed at `view` (`dag_output_with`).
-fn dag_input_with<T>(view: u64, at: blood_core.SnapshotId, key: blood_core.InputKey, decode: |[u8]| -> Option<T> from {}) -> HorizonDecode<T> from {} {
+fn dag_input_with<T>(view: u64, at: bloody_core.SnapshotId, key: bloody_core.InputKey, decode: |[u8]| -> Option<T> from {}) -> HorizonDecode<T> from {} {
     let result: HorizonDecode<T> = HorizonDecode {}
     std.rt.shared_with_at<DagView, ()>(view, |d: DagView| { result = dag_input_on(d, at, key, decode) })
     result
 }
 
-fn dag_input_on<T>(d: DagView, at: blood_core.SnapshotId, key: blood_core.InputKey, decode: |[u8]| -> Option<T> from {}) -> HorizonDecode<T> from {} {
+fn dag_input_on<T>(d: DagView, at: bloody_core.SnapshotId, key: bloody_core.InputKey, decode: |[u8]| -> Option<T> from {}) -> HorizonDecode<T> from {} {
     let result: HorizonDecode<T> = HorizonDecode { kind: .Absent }
     if key.kind is .Parameter | .Environment {
-        let _ = ebr_with<blood_core.InputKey, DagParam, ()>(d.params, key, |p: DagParam| {
+        let _ = ebr_with<bloody_core.InputKey, DagParam, ()>(d.params, key, |p: DagParam| {
             result = settled_decode_ready(.Present(p.digest), false, p.bytes.view_of(), decode)
         })
         return result
     }
-    let held = ebr_with<blood_core.InputKey, AdmittedInput, ()>(d.admitted, key, |a: AdmittedInput| { result = admitted_decode(a, decode) })
+    let held = ebr_with<bloody_core.InputKey, AdmittedInput, ()>(d.admitted, key, |a: AdmittedInput| { result = admitted_decode(a, decode) })
     if held is .Some(_) { return result }
-    std.rt.shared_with_at<blood.store_v2.Store, ()>(d.store, |s: blood.store_v2.Store| { result = store_decode(s, at, key, decode) })
+    std.rt.shared_with_at<bloody.store_v2.Store, ()>(d.store, |s: bloody.store_v2.Store| { result = store_decode(s, at, key, decode) })
     result
 }
 
 /// The program the DAG epoch boxed at `view` shares for deriver `id`, if Thread 0 decoded it.
-fn dag_program(view: u64, id: blood_core.DefId) -> Option<DagProgram> {
-    ebr_with<blood_core.DefId, DagProgram, DagProgram>(dag_table(view, .Programs), id, |p: DagProgram| -> DagProgram { p.clone() })
+fn dag_program(view: u64, id: bloody_core.DefId) -> Option<DagProgram> {
+    ebr_with<bloody_core.DefId, DagProgram, DagProgram>(dag_table(view, .Programs), id, |p: DagProgram| -> DagProgram { p.clone() })
 }
 
 /// `horizon_shared_row` on the DAG epoch boxed at `view`: the pooled row `want` reads for `id`,
@@ -746,13 +746,13 @@ fn dag_program(view: u64, id: blood_core.DefId) -> Option<DagProgram> {
 /// evicted row has left all four. `.None` when the owned path must answer: a row not pooled or
 /// not sealed yet, an empty backing (the BIR VM), or a `Fields` row that is missing or disagrees
 /// with its signature's header.
-priv fn dag_shared_row(view: u64, id: blood_core.DefId, want: SharedRowUse) -> Option<(blood_core.Read, Option<blood_core.Read>, SharedSigRow)> {
-    std.rt.shared_with_at<DagView, Option<(blood_core.Read, Option<blood_core.Read>, SharedSigRow)>>(view, |d: DagView| -> Option<(blood_core.Read, Option<blood_core.Read>, SharedSigRow)> {
+priv fn dag_shared_row(view: u64, id: bloody_core.DefId, want: SharedRowUse) -> Option<(bloody_core.Read, Option<bloody_core.Read>, SharedSigRow)> {
+    std.rt.shared_with_at<DagView, Option<(bloody_core.Read, Option<bloody_core.Read>, SharedSigRow)>>(view, |d: DagView| -> Option<(bloody_core.Read, Option<bloody_core.Read>, SharedSigRow)> {
         dag_shared_row_on(d, id, want)
     })
 }
 
-priv fn dag_shared_row_on(d: DagView, id: blood_core.DefId, want: SharedRowUse) -> Option<(blood_core.Read, Option<blood_core.Read>, SharedSigRow)> {
+priv fn dag_shared_row_on(d: DagView, id: bloody_core.DefId, want: SharedRowUse) -> Option<(bloody_core.Read, Option<bloody_core.Read>, SharedSigRow)> {
     if d.sig_pool.table == 0 && d.field_pool.table == 0 { return .None }
     // A signature row lends from `sig_pool` whatever its facts: miss there before any row probe.
     let pool = d.sig_pool
@@ -760,7 +760,7 @@ priv fn dag_shared_row_on(d: DagView, id: blood_core.DefId, want: SharedRowUse) 
     if want is .Signature && early is .None { return .None }
     // The signature entry's read, and either the row it answers with itself (`.Signature`, or a
     // layout with no separate `Fields` facet) with its slot, or the header its `Fields` row must match.
-    let head = ebr_with<blood_core.DefId, (blood_core.Read, SigShellRow), (blood_core.Read, bool, bool, Option<(DagSigRef, SharedSigRow)>, LayoutHeader)>(d.signatures, id, |e: (blood_core.Read, SigShellRow)| -> (blood_core.Read, bool, bool, Option<(DagSigRef, SharedSigRow)>, LayoutHeader) {
+    let head = ebr_with<bloody_core.DefId, (bloody_core.Read, SigShellRow), (bloody_core.Read, bool, bool, Option<(DagSigRef, SharedSigRow)>, LayoutHeader)>(d.signatures, id, |e: (bloody_core.Read, SigShellRow)| -> (bloody_core.Read, bool, bool, Option<(DagSigRef, SharedSigRow)>, LayoutHeader) {
         let row = e.1.row
         let header = LayoutHeader.of(row)
         let inline = want is .Signature || e.1.facts is .None
@@ -774,7 +774,7 @@ priv fn dag_shared_row_on(d: DagView, id: blood_core.DefId, want: SharedRowUse) 
         return dag_lend_sig(read, .None, move row, at)
     }
     let .Some(at) = dag_sig_at(d.field_pool, id) else { return .None }
-    let fields = ebr_with<blood_core.DefId, (blood_core.Read, FrontSigRow), (blood_core.Read, Option<SharedSigRow>)>(d.fields, id, |e: (blood_core.Read, FrontSigRow)| -> (blood_core.Read, Option<SharedSigRow>) {
+    let fields = ebr_with<bloody_core.DefId, (bloody_core.Read, FrontSigRow), (bloody_core.Read, Option<SharedSigRow>)>(d.fields, id, |e: (bloody_core.Read, FrontSigRow)| -> (bloody_core.Read, Option<SharedSigRow>) {
         let row = e.1
         let fits = header.matches(row)
         (e.0, if fits { .Some(dag_lent_row(row, header.is_struct, false, .None, is_private)) } else { .None })
@@ -785,21 +785,21 @@ priv fn dag_shared_row_on(d: DagView, id: blood_core.DefId, want: SharedRowUse) 
 }
 
 /// Where `pool` seals `id`'s signature, or `.None` when it lends none (a miss, or the BIR VM's 0 chunk).
-priv fn dag_sig_at(pool: EbrView, id: blood_core.DefId) -> Option<DagSigRef> {
-    let at = ebr_with<blood_core.DefId, DagSigRef, DagSigRef>(pool, id, |r: DagSigRef| -> DagSigRef { r }) ?? return .None
+priv fn dag_sig_at(pool: EbrView, id: bloody_core.DefId) -> Option<DagSigRef> {
+    let at = ebr_with<bloody_core.DefId, DagSigRef, DagSigRef>(pool, id, |r: DagSigRef| -> DagSigRef { r }) ?? return .None
     if at.chunk == 0 { .None } else { .Some(at) }
 }
 
 /// Everything of `row` a `SharedSigRow` carries but its signature, whose pool `dag_lend_sig` fills.
-priv fn dag_lent_row(row: FrontSigRow, is_struct: bool, derived_companion: bool, derived_primary: Option<blood_core.DefId>, is_private: bool) -> SharedSigRow {
-    SharedSigRow { lin: row.lin, def_hash: row.def_hash, is_struct, derived_companion, derived_primary, is_private, pool_idx: 0u32, pool: std.rt.empty_backing<blood.Sig>(), edges: row.edges.clone() }
+priv fn dag_lent_row(row: FrontSigRow, is_struct: bool, derived_companion: bool, derived_primary: Option<bloody_core.DefId>, is_private: bool) -> SharedSigRow {
+    SharedSigRow { lin: row.lin, def_hash: row.def_hash, is_struct, derived_companion, derived_primary, is_private, pool_idx: 0u32, pool: std.rt.empty_backing<bloody.Sig>(), edges: row.edges.clone() }
 }
 
 /// `row` lending its signature from slot `at.idx` of the sealed chunk `at.chunk`, or `.None` when
 /// the chunk lends no backing (the BIR VM) or no such slot.
-priv fn dag_lend_sig(read: blood_core.Read, second: Option<blood_core.Read>, move row: SharedSigRow, at: DagSigRef) -> Option<(blood_core.Read, Option<blood_core.Read>, SharedSigRow)> {
+priv fn dag_lend_sig(read: bloody_core.Read, second: Option<bloody_core.Read>, move row: SharedSigRow, at: DagSigRef) -> Option<(bloody_core.Read, Option<bloody_core.Read>, SharedSigRow)> {
     if at.chunk == 0 { return .None }
-    let pool = std.rt.shared_with_at<Vec<blood.Sig>, std.rt.BorrowBacking<blood.Sig>>(at.chunk, |v: Vec<blood.Sig>| -> std.rt.BorrowBacking<blood.Sig> { std.rt.vec_backing<blood.Sig>(v) })
+    let pool = std.rt.shared_with_at<Vec<bloody.Sig>, std.rt.BorrowBacking<bloody.Sig>>(at.chunk, |v: Vec<bloody.Sig>| -> std.rt.BorrowBacking<bloody.Sig> { std.rt.vec_backing<bloody.Sig>(v) })
     if at.idx.to_u64() >= pool.len() { return .None }
     let lent = move row
     lent.pool_idx = at.idx
@@ -810,15 +810,15 @@ priv fn dag_lend_sig(read: blood_core.Read, second: Option<blood_core.Read>, mov
 /// A sealed or volatile input the lent image at `raw` serves at `head`, copied out; `.None` when
 /// only the owner can admit it (`Session.fetch_input`). A resident fault other than
 /// `SourceFault.Unavailable` (such as `Corrupt`) propagates so the scheduler preserves its kind.
-fn dag_store_input(raw: u64, head: blood_core.SnapshotId, key: blood_core.InputKey) -> Option<blood.store_v2.InputValue> fails { blood_core.SourceFault } {
+fn dag_store_input(raw: u64, head: bloody_core.SnapshotId, key: bloody_core.InputKey) -> Option<bloody.store_v2.InputValue> fails { bloody_core.SourceFault } {
     if raw == 0 { return .None }
-    let fetched = std.rt.shared_with_at<blood.store_v2.Store, Result<Option<blood.store_v2.InputValue>, blood_core.SourceFault>>(raw, |s: blood.store_v2.Store| -> Result<Option<blood.store_v2.InputValue>, blood_core.SourceFault> {
-        match (try blood_core.SnapshotSource.fetch(s, head, key)) {
+    let fetched = std.rt.shared_with_at<bloody.store_v2.Store, Result<Option<bloody.store_v2.InputValue>, bloody_core.SourceFault>>(raw, |s: bloody.store_v2.Store| -> Result<Option<bloody.store_v2.InputValue>, bloody_core.SourceFault> {
+        match (try bloody_core.SnapshotSource.fetch(s, head, key)) {
             .Ok { value: input } => {
                 let bytes: Option<Vec<u8>> = if input.bytes is .Some(b) { .Some(b.to_vec()) } else { .None }
-                .Ok(.Some(blood.store_v2.InputValue { bytes, stability: input.stability }))
+                .Ok(.Some(bloody.store_v2.InputValue { bytes, stability: input.stability }))
             }
-            .Err(blood_core.SourceFault.Unavailable) => .Ok(.None)
+            .Err(bloody_core.SourceFault.Unavailable) => .Ok(.None)
             .Err(fault) => .Err(fault)
         }
     })
@@ -829,13 +829,13 @@ fn dag_store_input(raw: u64, head: blood_core.SnapshotId, key: blood_core.InputK
 /// copying no bytes. Returns `true` for resident hits and non-`Unavailable` resident faults (such
 /// as `Corrupt`), matching `dag_store_input` so the scheduler preserves their fault kind without
 /// draining the pool; returns `false` only when `Unavailable` or unlent.
-fn dag_can_fetch(raw: u64, fence: Option<blood_core.PublishFence>, key: blood_core.InputKey) -> bool {
+fn dag_can_fetch(raw: u64, fence: Option<bloody_core.PublishFence>, key: bloody_core.InputKey) -> bool {
     let .Some(at) = fence else { return false }
     if raw == 0 { return false }
-    std.rt.shared_with_at<blood.store_v2.Store, bool>(raw, |s: blood.store_v2.Store| -> bool {
-        match (try blood_core.SnapshotSource.fetch(s, at.head, key)) {
+    std.rt.shared_with_at<bloody.store_v2.Store, bool>(raw, |s: bloody.store_v2.Store| -> bool {
+        match (try bloody_core.SnapshotSource.fetch(s, at.head, key)) {
             .Ok { value: _ } => true
-            .Err(blood_core.SourceFault.Unavailable) => false
+            .Err(bloody_core.SourceFault.Unavailable) => false
             .Err(_) => true
         }
     })

@@ -17,9 +17,9 @@
       6. PoolTasks par_map/fork, Mutex contention, linear Channel/Sink (bounded+unbounded + last-Sink
          atomic close), and WaitFlag.wait_timeout (WaitOnAddress / WakeByAddressAll).
       7. Heavy Vec/str/Map/Arena/Slab (multi-1MiB chunks + slab_release + buf_resize_realloc +
-         @align(32/64) + @align(64) recursive enum via @__blood_cell_alloc) across 10/10 normal
-         passes AND 10/10 BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 passes.
-      8. Trap subprocess (`--trigger-trap`): Blood trap diagnostic + RtlCaptureStackBackTrace
+         @align(32/64) + @align(64) recursive enum via @__bloody_cell_alloc) across 10/10 normal
+         passes AND 10/10 BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1 passes.
+      8. Trap subprocess (`--trigger-trap`): Bloody trap diagnostic + RtlCaptureStackBackTrace
          frames on stderr, exit code 101, < 200 ms (no WerFault.exe).
       9. CDylib ABI: _Bool/i8/i16/i32/i64/f32/f64 (including dirty upper register bits), S1..S24
          (Win64 GPR vs indirect ptr + sret), CFn + @c_fn vtable, 4 Win32 CreateThread workers
@@ -27,8 +27,8 @@
          containment and recovery on the calling thread.
 
 .EXAMPLE
-    # Mode A: Native blood.exe on Windows:
-    pwsh -File tools/verify/windows-abi/run_proof_windows.ps1 -BloodExe C:\path\to\blood.exe
+    # Mode A: Native bloody.exe on Windows:
+    pwsh -File tools/verify/windows-abi/run_proof_windows.ps1 -BloodExe C:\path\to\bloody.exe
 
 .EXAMPLE
     # Mode B: Cross-emitted Win64 LLVM IR shards (zero C shims):
@@ -75,7 +75,7 @@ $CanRunTarget = ($Target -eq "x86_64-pc-windows-msvc") -or $HostIsArm64
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if ([string]::IsNullOrWhiteSpace($OutDir)) {
-    $OutDir = Join-Path ([System.IO.Path]::GetTempPath()) "blood-win-m1-proof"
+    $OutDir = Join-Path ([System.IO.Path]::GetTempPath()) "bdc-win-m1-proof"
 }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
@@ -227,8 +227,8 @@ function Assert-TrapResult {
     if ($Res.ExitCode -ne 101) {
         throw "$Label expected trap exit code 101, got $($Res.ExitCode); stderr=$($Res.StderrText)"
     }
-    if (-not ($Res.StderrText.Contains("bounds_check") -or $Res.StderrText.Contains("blood trap"))) {
-        throw "$Label expected Blood trap message on stderr, got: $($Res.StderrText)"
+    if (-not ($Res.StderrText.Contains("bounds_check") -or $Res.StderrText.Contains("bloody trap"))) {
+        throw "$Label expected Bloody trap message on stderr, got: $($Res.StderrText)"
     }
     $btFrames = [regex]::Matches($Res.StderrText, '(?m)^[ \t]+#\d+[ \t]+(?:0x[0-9a-fA-F]+|\S(?:.*\S)?(?: \+ |\+)0x[0-9a-fA-F]+ \(0x[0-9a-fA-F]+\))\r?$')
     if (-not $Res.StderrText.Contains("backtrace:") -or $btFrames.Count -lt 1) {
@@ -296,9 +296,9 @@ if ($HasBloodExe) {
     New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
     Copy-Item -Recurse -Force (Join-Path $ScriptDir "exe") (Join-Path $stageDir "exe")
     Copy-Item -Recurse -Force (Join-Path $ScriptDir "dll") (Join-Path $stageDir "dll")
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $stageDir "exe\.blood"), (Join-Path $stageDir "dll\.blood")
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $stageDir "exe\.bdc"), (Join-Path $stageDir "dll\.bdc")
 
-    Write-Host "==> Building win_m1_exe.exe via native blood.exe (ZERO C shims)"
+    Write-Host "==> Building win_m1_exe.exe via native bloody.exe (ZERO C shims)"
     Push-Location (Join-Path $stageDir "exe")
     try {
         & $BloodExe load .
@@ -313,7 +313,7 @@ if ($HasBloodExe) {
         if ($LASTEXITCODE -ne 0) { throw "bdc build win_m1_exe failed" }
     } finally { Pop-Location }
 
-    Write-Host "==> Building win_m1_dll.dll + .lib + .h via native blood.exe ($Target, ZERO C shims)"
+    Write-Host "==> Building win_m1_dll.dll + .lib + .h via native bloody.exe ($Target, ZERO C shims)"
     Push-Location (Join-Path $stageDir "dll")
     try {
         & $BloodExe load .
@@ -329,7 +329,7 @@ if ($HasBloodExe) {
     } finally { Pop-Location }
 } else {
     if ([string]::IsNullOrWhiteSpace($ExeIrDir)) {
-        throw "Provide either -BloodExe <path\to\blood.exe> OR -ExeIrDir <path\to\exe-ir>."
+        throw "Provide either -BloodExe <path\to\bloody.exe> OR -ExeIrDir <path\to\exe-ir>."
     }
     Write-Host "==> Compiling & linking win_m1_exe.exe from $Target IR shards (dynamic UCRT, ZERO C shims)"
     $exeObjs = Compile-IrDirToObjs -IrDir $ExeIrDir -ObjDir (Join-Path $OutDir "exe-obj") -TargetTriple $Target
@@ -373,21 +373,21 @@ if (-not [System.Linq.Enumerable]::SequenceEqual($binRes.StderrBytes, $wantErr))
 Write-Host "[PASS] exe.binary_stdio: stdout=[$outHex] stderr=[$errHex]"
 
 $proofEnv = @{
-    "BLOOD_M1_CASE_VAR" = "HelloWinM1_CaseCheck"
-    "BLOOD_M1_UNICODE"  = ([char]0x8840) + "-Blood-" + ([char]0x65E5) + ([char]0x672C) + ([char]0x8A9E) + "-" + [char]::ConvertFromUtf32(0x1F680) + "-" + ([char]0x03A9)
+    "BDC_M1_CASE_VAR" = "HelloWinM1_CaseCheck"
+    "BDC_M1_UNICODE"  = ([char]0x8840) + "-Bloody-" + ([char]0x65E5) + ([char]0x672C) + ([char]0x8A9E) + "-" + [char]::ConvertFromUtf32(0x1F680) + "-" + ([char]0x03A9)
 }
 
 Write-Host "==> [EXE 2/4] Full proof suite ($StressIters/$StressIters normal mode)"
 Invoke-StressPass -Label "exe.normal" -FilePath $exePath -Env $proofEnv -PassMarker "WIN_M1_EXE_ALL_PASS" -Iters $StressIters -ForbidCr
 
-Write-Host "==> [EXE 3/4] Full proof suite ($StressIters/$StressIters BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1)"
+Write-Host "==> [EXE 3/4] Full proof suite ($StressIters/$StressIters BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1)"
 $scrubEnv = $proofEnv.Clone()
-$scrubEnv["BLOOD_RT_SCRUB"] = "1"
-$scrubEnv["BLOOD_RT_NOCACHE"] = "1"
+$scrubEnv["BDC_RT_SCRUB"] = "1"
+$scrubEnv["BDC_RT_NOCACHE"] = "1"
 Invoke-StressPass -Label "exe.scrub_nocache" -FilePath $exePath -Env $scrubEnv -PassMarker "WIN_M1_EXE_ALL_PASS" -Iters $StressIters -ForbidCr
 
 Write-Host "==> [EXE 4/4] Trap subprocess (--trigger-trap -> exit 101, SEH backtrace, < ${TrapMaxMs} ms, no WerFault)"
-$trapRes = Invoke-RawProcess -FilePath $exePath -Arguments @("--trigger-trap") -Env @{ BLOOD_BACKTRACE = "1" }
+$trapRes = Invoke-RawProcess -FilePath $exePath -Arguments @("--trigger-trap") -Env @{ BDC_BACKTRACE = "1" }
 Assert-TrapResult -Label "exe.trap_no_werfault" -Res $trapRes -MaxMs $TrapMaxMs
 }
 
@@ -413,8 +413,8 @@ if ((Test-Path $dllPath) -and (Test-Path $libPath) -and (Test-Path $hdrPath)) {
         Write-Host "==> [DLL 2/4] Running c_abi_driver.exe ($StressIters/$StressIters normal mode, 4 CreateThread workers)"
         Invoke-StressPass -Label "dll.normal" -FilePath $drvPath -Env @{} -PassMarker "WIN_M1_DLL_ALL_PASS" -Iters $StressIters
 
-        Write-Host "==> [DLL 3/4] Running c_abi_driver.exe ($StressIters/$StressIters BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1)"
-        Invoke-StressPass -Label "dll.scrub_nocache" -FilePath $drvPath -Env @{ "BLOOD_RT_SCRUB" = "1"; "BLOOD_RT_NOCACHE" = "1" } -PassMarker "WIN_M1_DLL_ALL_PASS" -Iters $StressIters
+        Write-Host "==> [DLL 3/4] Running c_abi_driver.exe ($StressIters/$StressIters BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1)"
+        Invoke-StressPass -Label "dll.scrub_nocache" -FilePath $drvPath -Env @{ "BDC_RT_SCRUB" = "1"; "BDC_RT_NOCACHE" = "1" } -PassMarker "WIN_M1_DLL_ALL_PASS" -Iters $StressIters
 
         Write-Host "==> [DLL 4/4] FFI bounds trap and recovery on the same thread"
         $dllTrap = Invoke-RawProcess -FilePath $drvPath -Arguments @("--trigger-ffi-trap")

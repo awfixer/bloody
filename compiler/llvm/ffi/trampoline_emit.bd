@@ -1,4 +1,4 @@
-/// Trampoline parameter lowering, `@__blood_cb_*` / `cb_abort` emission, and call/return dispatch.
+/// Trampoline parameter lowering, `@__bloody_cb_*` / `cb_abort` emission, and call/return dispatch.
 /// Also holds scalar, integer, enum-tag, and by-value aggregate param and struct-return marshaling.
 namespace compiler;
 
@@ -241,11 +241,11 @@ priv fn tramp_fails_enum_matches(m: BirModule, res: BirEnumDef, nom: BirEnumDef)
     true
 }
 
-/// One lifted closure's C entry point `@__blood_cb_<hash>` in `rt_mode`: receives C args +
+/// One lifted closure's C entry point `@__bloody_cb_<hash>` in `rt_mode`: receives C args +
 /// `ffi.Ctx` (or TLS fallback), restores the arena watermark, and unwinds `fails` via the stack
 /// `Env` error slot. A slice its closure takes as `view str` is C's bytes becoming Bloody's, so
 /// its UTF-8 check needs the bound validator: an unbound one is the gap, never a silently skipped
-/// check. Under [[cdylib_firewall]], saves and nulls `@__blood_export_jmp` before the first trap
+/// check. Under [[cdylib_firewall]], saves and nulls `@__bloody_export_jmp` before the first trap
 /// check (including `callback_off_thread`) and restores it on both normal and `cb_abort` returns
 /// after arena cleanup, so a trap inside a callback exits instead of jumping across intervening C
 /// frames.
@@ -308,7 +308,7 @@ pub fn trampoline_for(mut rows: Vec<EmitRow>, m: BirModule, mut memo: EmitMemo, 
     let head: str = ""
     if guard_jmp { push_cb_jmp_save(mut traps, mut t, mut head, rt_mode, target)? }
     let pal = ptr_bytes(memo.abi.ptr)
-    if m.uses_arena { head.push("  %cb_base_p = ${rt_tls_addr_call(rt_mode, target, "@__blood_arena_base")}\n  %cb_base_in = load ptr, ptr %cb_base_p, align $pal\n  %cb_arena_owned = icmp eq ptr %cb_base_in, null\n") }
+    if m.uses_arena { head.push("  %cb_base_p = ${rt_tls_addr_call(rt_mode, target, "@__bloody_arena_base")}\n  %cb_base_in = load ptr, ptr %cb_base_p, align $pal\n  %cb_arena_owned = icmp eq ptr %cb_base_in, null\n") }
     let pw = c_abi_ptr(c_abi(target))
     let TrampParams { c_params: params, args, backs, regions, body, post_disjoint } = tramp_lower_params(mut t, mut traps, m, mut memo, target, pw, f, abi, cb, TrampEntry.Callback { ctx_mode, hide_ctx: cb.captures > 0 || is_fallible })?
     let c_sret: bool = match cb.ret { CRet.StructVal { def } => c_in_memory(c_aggregate(m, mut memo, target, def)?), _ => false }
@@ -318,7 +318,7 @@ pub fn trampoline_for(mut rows: Vec<EmitRow>, m: BirModule, mut memo: EmitMemo, 
     let needs_tls_ctx = ctx_mode is CbCtxMode.Tls && (cb.captures > 0 || is_fallible)
     if cb.captures > 0 || is_fallible {
         if needs_tls_ctx {
-            head.push("  %ctxp = call ptr @llvm.threadlocal.address.p0(ptr @__blood_cbctx_$suffix)\n  %ctx = load ptr, ptr %ctxp, align $pal\n")
+            head.push("  %ctxp = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_cbctx_$suffix)\n  %ctx = load ptr, ptr %ctxp, align $pal\n")
         }
         head.push("  %ctxnull = icmp eq ptr $ctx_val, null\n")
         tramp_trap_if(mut head, t, mut traps, "callback_off_thread", "%ctxnull", "ctxok")
@@ -326,7 +326,7 @@ pub fn trampoline_for(mut rows: Vec<EmitRow>, m: BirModule, mut memo: EmitMemo, 
     if is_fallible {
         head.push("  %cb_esp = getelementptr inbounds $env_ty, ptr $ctx_val, i64 0, i32 1\n  %cb_es = load i64, ptr %cb_esp, align 8\n  %cb_was_err = icmp ne i64 %cb_es, 0\n  br i1 %cb_was_err, label %cb_abort_pre, label %cb_run\ncb_run:\n")
     }
-    if m.uses_arena { head.push("  %wm_p = ${rt_tls_addr_call(rt_mode, target, "@__blood_arena_wm")}\n  %wm_in = load i64, ptr %wm_p, align 8\n") }
+    if m.uses_arena { head.push("  %wm_p = ${rt_tls_addr_call(rt_mode, target, "@__bloody_arena_wm")}\n  %wm_in = load i64, ptr %wm_p, align 8\n") }
     let ncap = abi.params.len() - cb.params.len()
     for k in 0..ncap {
         let j = k + cb.params.len()
@@ -371,8 +371,8 @@ pub fn trampoline_for(mut rows: Vec<EmitRow>, m: BirModule, mut memo: EmitMemo, 
     let value = tramp_call(mut body, mut t, m, mut memo, f, abi, sym, move args, cb.ret, c_sret, env_ty, ctx_val, res_ty, res_al, flags, unwind_mode)?
     for b in backs { body.push(b) }
     let result = tramp_c_value(mut body, mut t, mut traps, m, mut memo, target, cb.ret, value_ty, value)?
-    let pers: str = if embeds_eh { " personality ptr @__blood_export_personality" } else if cb_uw_eh { " personality ptr @__objc_personality_v0" } else { "" }
-    let out = "define internal $ext$rt @__blood_cb_$suffix(${c_join(params)}) ${loop_align(t.looped)}#0$pers {\nentry:\n${t.allocas}$head$body"
+    let pers: str = if embeds_eh { " personality ptr @__bloody_export_personality" } else if cb_uw_eh { " personality ptr @__objc_personality_v0" } else { "" }
+    let out = "define internal $ext$rt @__bloody_cb_$suffix(${c_join(params)}) ${loop_align(t.looped)}#0$pers {\nentry:\n${t.allocas}$head$body"
     tramp_arena_restore(mut out, m, flags)
     if m.uses_arena { out.push("  br i1 %cb_arena_owned, label %cb_arena_out, label %cb_ret\ncb_arena_out:\n  call void ${cb_arena_exit_sym()}()\n  br label %cb_ret\ncb_ret:\n") }
     push_cb_sentinel_pop(mut out, embeds_eh, mask_node, pal)
@@ -405,12 +405,12 @@ pub fn trampoline_for(mut rows: Vec<EmitRow>, m: BirModule, mut memo: EmitMemo, 
     out.push("}\n")
     // Commit TLS global row and TLS tracking only once every fallible emission step succeeds.
     if needs_tls_ctx {
-        rows.push(global_row("@__blood_cbctx_$suffix", "@__blood_cbctx_$suffix = internal thread_local global ptr null, align $pal\n", true))
-        track_tls(mut memo, ["@__blood_cbctx_$suffix"])
+        rows.push(global_row("@__bloody_cbctx_$suffix", "@__bloody_cbctx_$suffix = internal thread_local global ptr null, align $pal\n", true))
+        track_tls(mut memo, ["@__bloody_cbctx_$suffix"])
     }
-    if m.uses_arena { track_tls(mut memo, ["@__blood_arena_base", "@__blood_arena_wm"]) }
+    if m.uses_arena { track_tls(mut memo, ["@__bloody_arena_base", "@__bloody_arena_wm"]) }
     if eh_tracked_tls.len() > 0u64 { track_tls(mut memo, eh_tracked_tls) }
-    rows.push(text_def_row("@__blood_cb_$suffix", out, true))
+    rows.push(text_def_row("@__bloody_cb_$suffix", out, true))
 }
 
 /// Emits the `{ ptr, i64 }` loads for a slice or pair-borrow capture cell at `at` and returns its

@@ -246,7 +246,7 @@ static const VSpec *vspec_find(const char *cell) {
 /* ---------------- engines ---------------- */
 
 #if defined(MODE_BSQLITE)
-#include "blood_sqlite.h"
+#include "bloody_sqlite.h"
 
 typedef uint64_t Db;
 typedef uint64_t Stmt;
@@ -254,8 +254,8 @@ typedef uint64_t Stmt;
 static void bdie(const char *w, int32_t rc, uint64_t h) {
     char msg[512] = {0};
     if (rc == BSQLITE_TRAP) {
-        fprintf(stderr, "BSQLITE TRAP at %s: code=%d msg=%s\n", w, blood_last_trap_code(),
-                blood_last_trap_msg() ? blood_last_trap_msg() : "");
+        fprintf(stderr, "BSQLITE TRAP at %s: code=%d msg=%s\n", w, bloody_last_trap_code(),
+                bloody_last_trap_msg() ? bloody_last_trap_msg() : "");
     } else {
         if (h) {
             uint64_t need = 0;
@@ -270,10 +270,10 @@ static void bdie(const char *w, int32_t rc, uint64_t h) {
 }
 static inline void eng_init(const char *cfg) {
     (void)cfg;
-    if (blood_thread_enter() != 0) exit(2);
+    if (bloody_thread_enter() != 0) exit(2);
     if (bsqlite_abi_version() != 1) exit(2);
 }
-static inline void eng_fini(void) { blood_thread_leave(); }
+static inline void eng_fini(void) { bloody_thread_leave(); }
 static inline uint64_t eng_abi_ver(void) { return bsqlite_abi_version(); }
 static inline uint64_t eng_abi_expect(void) { return 1; }
 static void eng_print_config(const char *cfg, const char *tag) {

@@ -5,7 +5,7 @@
 #   bash apps/bterm/scripts/package-mac.sh [OPTIONS]
 #
 # Options:
-#   --dev                  Build `Bloody Terminal Dev.app` (com.anomaly.blood-terminal.dev)
+#   --dev                  Build `Bloody Terminal Dev.app` (com.anomaly.bdc-terminal.dev)
 #   --release              Require timestamped hardened-runtime signing (no ad-hoc/dev fallback)
 #   --no-build             Reuse the existing staged binary at `<out>/bterm.stage`
 #   --stage-only <bin> <app.app>  Package an already-built binary into `<app.app>` without compiling
@@ -14,7 +14,7 @@
 #   --update-bin <path>    Atomically install a standalone signed copy of the binary at <path>
 #   --out <dir>            Output staging directory (default: `<repo>/target/bterm-mac`)
 #   --blood <path>         bdc compiler binary (default: BLOOD env, `bdc` on PATH, or
-#                          `~/.blood/toolchains/<tag>/blood` from `.github/release/seed.json`)
+#                          `~/.bdc/toolchains/<tag>/bloody` from `.github/release/seed.json`)
 #   --db <dir>             Bloody store directory (default: `<out>/store`)
 #   --id <bundle-id>       Override CFBundleIdentifier (also reads BTERM_BUNDLE_ID)
 #   --version <ver>        Override CFBundleShortVersionString (default: 0.1.0; BTERM_VERSION)
@@ -73,7 +73,7 @@ DO_INSTALL=0
 INSTALL_DIR="/Applications"
 UPDATE_BIN=""
 OUT_DIR="$REPO_ROOT/target/bterm-mac"
-BLOOD_BIN="${BLOOD:-}"
+BDC_BIN="${BLOOD:-}"
 DB_DIR=""
 BUNDLE_ID_OVERRIDE="${BTERM_BUNDLE_ID:-}"
 APP_VERSION="${BTERM_VERSION:-0.1.0}"
@@ -111,7 +111,7 @@ while [[ $# -gt 0 ]]; do
     --blood)
       [[ $# -ge 2 ]] || die_usage "missing value for --blood"
       require_nonempty "--blood" "$2"
-      BLOOD_BIN="$2"; shift 2 ;;
+      BDC_BIN="$2"; shift 2 ;;
     --db)
       [[ $# -ge 2 ]] || die_usage "missing value for --db"
       require_nonempty "--db" "$2"
@@ -148,11 +148,11 @@ done
 if [[ "$DEV_MODE" == "1" ]]; then
   DISPLAY_NAME="Bloody Terminal Dev"
   BUNDLE_NAME="Bloody Terminal Dev.app"
-  BUNDLE_ID="${BUNDLE_ID_OVERRIDE:-com.anomaly.blood-terminal.dev}"
+  BUNDLE_ID="${BUNDLE_ID_OVERRIDE:-com.anomaly.bdc-terminal.dev}"
 else
   DISPLAY_NAME="Bloody Terminal"
   BUNDLE_NAME="Bloody Terminal.app"
-  BUNDLE_ID="${BUNDLE_ID_OVERRIDE:-com.anomaly.blood-terminal}"
+  BUNDLE_ID="${BUNDLE_ID_OVERRIDE:-com.anomaly.bdc-terminal}"
 fi
 
 [[ "$BUNDLE_ID" =~ ^[A-Za-z0-9.-]+$ ]] || die_usage "invalid bundle identifier: $BUNDLE_ID"
@@ -186,24 +186,24 @@ fi
 
 resolve_blood() {
   local cand=""
-  if [[ -n "$BLOOD_BIN" ]]; then
-    if [[ "$BLOOD_BIN" == */* ]]; then
-      BLOOD_BIN="$(abs_path "$BLOOD_BIN")"
+  if [[ -n "$BDC_BIN" ]]; then
+    if [[ "$BDC_BIN" == */* ]]; then
+      BDC_BIN="$(abs_path "$BDC_BIN")"
     else
-      BLOOD_BIN="$(command -v -- "$BLOOD_BIN" 2>/dev/null || true)"
-      [[ -n "$BLOOD_BIN" ]] || die "compiler not found on PATH"
-      if [[ "$BLOOD_BIN" != */* ]]; then
+      BDC_BIN="$(command -v -- "$BDC_BIN" 2>/dev/null || true)"
+      [[ -n "$BDC_BIN" ]] || die "compiler not found on PATH"
+      if [[ "$BDC_BIN" != */* ]]; then
         die "compiler not found on PATH"
       fi
-      BLOOD_BIN="$(abs_path "$BLOOD_BIN")"
+      BDC_BIN="$(abs_path "$BDC_BIN")"
     fi
-    [[ -f "$BLOOD_BIN" && -x "$BLOOD_BIN" ]] || die "compiler not executable: $BLOOD_BIN"
+    [[ -f "$BDC_BIN" && -x "$BDC_BIN" ]] || die "compiler not executable: $BDC_BIN"
     return
   fi
   if cand="$(command -v -- bdc 2>/dev/null || true)" && [[ "$cand" == */* ]]; then
     cand="$(abs_path "$cand")"
     if [[ -f "$cand" && -x "$cand" ]]; then
-      BLOOD_BIN="$cand"
+      BDC_BIN="$cand"
       return
     fi
   fi
@@ -216,9 +216,9 @@ resolve_blood() {
       tag="$(sed -nE 's/^[[:space:]]*"tag"[[:space:]]*:[[:space:]]*"([^"]+)"[[:space:]]*,?[[:space:]]*$/\1/p' "$seed" | head -n 1)"
     fi
     if [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-      cand="$HOME/.blood/toolchains/$tag/blood"
+      cand="$HOME/.bdc/toolchains/$tag/bloody"
       if [[ -f "$cand" && -x "$cand" ]]; then
-        BLOOD_BIN="$cand"
+        BDC_BIN="$cand"
         return
       fi
     fi
@@ -353,13 +353,13 @@ if [[ "$DO_BUILD" == "1" ]]; then
   mkdir -p "$OUT_DIR"
   export MACOSX_DEPLOYMENT_TARGET
   if [[ ! -d "$DB_DIR" ]]; then
-    (cd "$REPO_ROOT" && BLOOD_STD_STORE=0 "$BLOOD_BIN" --db "$DB_DIR" load --stage-only .)
+    (cd "$REPO_ROOT" && BDC_STD_STORE=0 "$BDC_BIN" --db "$DB_DIR" load --stage-only .)
   fi
   BUILD_ARGS=(--db "$DB_DIR" build bterm.main -o "$BIN_STAGE")
   if [[ "$DEV_MODE" == "1" ]]; then
     BUILD_ARGS=(--db "$DB_DIR" build --dev bterm.main -o "$BIN_STAGE")
   fi
-  (cd "$REPO_ROOT" && BLOOD_STD_STORE=0 "$BLOOD_BIN" "${BUILD_ARGS[@]}")
+  (cd "$REPO_ROOT" && BDC_STD_STORE=0 "$BDC_BIN" "${BUILD_ARGS[@]}")
 elif [[ "$STAGE_ONLY" != "1" ]]; then
   mkdir -p "$OUT_DIR"
 fi

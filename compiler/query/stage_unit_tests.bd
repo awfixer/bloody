@@ -1,63 +1,63 @@
 /// End-to-end K2 `stage_unit` tests for `BirOp.RtStateGet` `DevRow.process` narrowing, including
 /// `pub const` slots lowered through `BirOp.LoadConstDef`, dynamic slots, unassigned/out-of-range
 /// slots, and `std.perf.*` counters remaining `HostEffectful`.
-namespace blood.query;
+namespace bloody.query;
 
-priv fn su_std_pkg() -> blood.PkgMeta {
-    blood.PkgMeta {
-        id: blood.PackageId.of_root("std")
+priv fn su_std_pkg() -> bloody.PkgMeta {
+    bloody.PkgMeta {
+        id: bloody.PackageId.of_root("std")
         trust: .Std
         allow_ffi: false
         is_root: true
         is_external: false
-        caps: blood.Cap.Unsafe.bit()
-        test_caps: blood.Cap.Unsafe.bit()
+        caps: bloody.Cap.Unsafe.bit()
+        test_caps: bloody.Cap.Unsafe.bit()
         root: "std"
         entry: ""
     }
 }
 
-priv fn su_row_process(link: LinkInputs, id: blood_core.DefId) -> bool fails { NotFound } {
+priv fn su_row_process(link: LinkInputs, id: bloody_core.DefId) -> bool fails { NotFound } {
     for row in link.units {
         if row.key.specialization is .None && row.key.id == id { return row.process }
     }
     fail NotFound {}
 }
 
-priv fn su_import(src: str) -> (blood.store_v2.Session, Map<str, blood_core.DefId>, Vec<(str, blood.PkgMeta)>) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, blood.drive.ImportFault, blood_core.SourceFault } {
+priv fn su_import(src: str) -> (bloody.store_v2.Session, Map<str, bloody_core.DefId>, Vec<(str, bloody.PkgMeta)>) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, bloody.drive.ImportFault, bloody_core.SourceFault } {
     std.sys.Fs.make_dir_all("/cache")?
-    let cuts = blood.store_v2.Cuts {}
-    blood.store_v2.initialize("/store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
-    let owner = blood.store_v2.recover_tip("/store")?
+    let cuts = bloody.store_v2.Cuts {}
+    bloody.store_v2.initialize("/store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
+    let owner = bloody.store_v2.recover_tip("/store")?
     let meta = su_std_pkg()
-    let names = Map.new<blood.PackageId, str>()
+    let names = Map.new<bloody.PackageId, str>()
     names.insert(meta.id, "std")
-    let delta = blood.ingest.IngestDelta {
+    let delta = bloody.ingest.IngestDelta {
         pkgs: [meta.clone()]
-        ops: [.Upsert { unit: blood.ingest.SourceUnit { path: "std/rtprobe.bd", batch: "std", text: src.clone() } }]
+        ops: [.Upsert { unit: bloody.ingest.SourceUnit { path: "std/rtprobe.bd", batch: "std", text: src.clone() } }]
     }
-    let registry: Vec<blood.drive.V2Decl> = []
-    let sites = blood.drive.ImportSites {}
-    let edits = blood.drive.import_query_edits(mut owner, blood.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
+    let registry: Vec<bloody.drive.V2Decl> = []
+    let sites = bloody.drive.ImportSites {}
+    let edits = bloody.drive.import_query_edits(mut owner, bloody.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
     let _ = ingest_k2(mut owner, move edits)?
-    let by_name = Map.new<str, blood_core.DefId>()
+    let by_name = Map.new<str, bloody_core.DefId>()
     for entry in owner.admit_catalog()? {
-        let full = blood.ingest.vis_label(display_name(entry.name))
+        let full = bloody.ingest.vis_label(display_name(entry.name))
         by_name.insert(full, entry.id)
     }
     (owner, by_name, [("std", meta)])
 }
 
-priv fn su_req(roots: Vec<blood_core.Product>, pkgs: Vec<(str, blood.PkgMeta)>, dev_image: bool, cache_dir: str) -> QueryRequest {
+priv fn su_req(roots: Vec<bloody_core.Product>, pkgs: Vec<(str, bloody.PkgMeta)>, dev_image: bool, cache_dir: str) -> QueryRequest {
     let req = cutoff_request()
     req.cache_dir = cache_dir.clone()
     req.scope = .Roots(roots.clone())
     req.index = .Selection
     req.workers = 1
     req.copy_answers = false
-    req.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image }))
+    req.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image }))
     for (pname, meta) in pkgs {
-        req.parameters.insert(pkg_meta_key(pname), blood_core.packed(meta))
+        req.parameters.insert(pkg_meta_key(pname), bloody_core.packed(meta))
     }
     req
 }
@@ -80,7 +80,7 @@ test "stage_unit narrows RtStateGet process flag across inline literals and Load
                 ("std.rtprobe.t_const_unknown", "std.rtprobe.read_const_unknown", true),
                 ("std.rtprobe.t_dyn", "std.rtprobe.read_dyn", true),
             ]
-            let roots: Vec<blood_core.Product> = []
+            let roots: Vec<bloody_core.Product> = []
             for (tname, _, _) in cases {
                 let tid = ids.get_cloned(tname) ?? fail NotFound {}
                 roots.push(member_product(tid, .Test))
@@ -103,7 +103,7 @@ test "stage_unit narrows RtStateGet process flag across inline literals and Load
             assert !plink_std.cones[0].tier.cacheable()
 
             std.sys.Fs.make_dir_all("/cache-dev")?
-            let cs_dev = QuerySession.check(blood.store_v2.recover_tip("/store")?, su_req(roots, pkgs, true, "/cache-dev"))?
+            let cs_dev = QuerySession.check(bloody.store_v2.recover_tip("/store")?, su_req(roots, pkgs, true, "/cache-dev"))?
             assert cs_dev.is_clean()
             for (tname, fname, want) in cases {
                 let tid = ids.get_cloned(tname) ?? fail NotFound {}
@@ -118,36 +118,36 @@ test "stage_unit narrows RtStateGet process flag across inline literals and Load
     }
 }
 
-fn su_def_id(lo: u64) -> blood_core.DefId {
-    blood_core.DefId { hi: 0u64, lo }
+fn su_def_id(lo: u64) -> bloody_core.DefId {
+    bloody_core.DefId { hi: 0u64, lo }
 }
 
-fn su_has_output_demand(rec: WaveRecorder, id: blood_core.DefId, phase: blood_core.Phase, facet: blood_core.Facet) -> bool {
-    let want = blood_core.Selector.Output(output_key(member_product(id, phase), facet))
+fn su_has_output_demand(rec: WaveRecorder, id: bloody_core.DefId, phase: bloody_core.Phase, facet: bloody_core.Facet) -> bool {
+    let want = bloody_core.Selector.Output(output_key(member_product(id, phase), facet))
     for d in rec.demands { if d == want { return true } }
     false
 }
 
-fn su_has_binding_demand(rec: WaveRecorder, id: blood_core.DefId) -> bool {
-    let want = blood_core.Selector.Input(blood.store_v2.member(id, .Binding))
+fn su_has_binding_demand(rec: WaveRecorder, id: bloody_core.DefId) -> bool {
+    let want = bloody_core.Selector.Input(bloody.store_v2.member(id, .Binding))
     for d in rec.demands { if d == want { return true } }
     false
 }
 
-fn su_empty_fn_sig(seed: u64) -> blood.Sig {
-    blood.Sig {
-        hash: blood.Hash { a: seed, b: 0u64, c: 0u64, d: 0u64 }
+fn su_empty_fn_sig(seed: u64) -> bloody.Sig {
+    bloody.Sig {
+        hash: bloody.Hash { a: seed, b: 0u64, c: 0u64, d: 0u64 }
         generics: []
-        types: blood.Types { nodes: [] }
-        node: blood.SigNode.Fn {
-            params: [], ret: blood.TY_ZERO, needs: [], fails: []
+        types: bloody.Types { nodes: [] }
+        node: bloody.SigNode.Fn {
+            params: [], ret: bloody.TY_ZERO, needs: [], fails: []
             has_requires: false, intrinsic: .None, inline: false, budget: .None, from: []
         }
     }
 }
 
 test "stage_unit and stage_inst batch independent missing demands in one pass and propagate Inconsistent" {
-    let snap = blood_core.SnapshotId { root: blood_core.digest("stage_unit.batch", b"0") }
+    let snap = bloody_core.SnapshotId { root: bloody_core.digest("stage_unit.batch", b"0") }
     let self_id = su_def_id(10)
     let c1 = su_def_id(11)
     let c2 = su_def_id(12)
@@ -159,7 +159,7 @@ test "stage_unit and stage_inst batch independent missing demands in one pass an
     let scope_ri = UnitScope {}
     let call1 = UnitCall.root(c1)
     let ri_need = try { let _ = read_interface(mut rec_ri, mut scope_ri, call1, false, false)?; false }
-        catch { blood_core.ReadFault.Need(_) => true, _ => false }
+        catch { bloody_core.ReadFault.Need(_) => true, _ => false }
     assert ri_need
     assert su_has_output_demand(rec_ri, c1, .Instance, .Abi)
     assert su_has_output_demand(rec_ri, c1, .Instance, .Failure)
@@ -169,18 +169,18 @@ test "stage_unit and stage_inst batch independent missing demands in one pass an
     rec_inc.outputs.insert(output_key(member_product(c1, .Instance), .Failure), .None)
     let scope_inc = UnitScope {}
     let ri_inc = try { let _ = read_interface(mut rec_inc, mut scope_inc, call1, false, false)?; false }
-        catch { blood_core.ReadFault.Inconsistent => true, _ => false }
+        catch { bloody_core.ReadFault.Inconsistent => true, _ => false }
     assert ri_inc
 
     // 3. `unit_runtime` demands every active missing runtime root in one wave.
     let rec_rt = WaveRecorder.new(snap, member_product(self_id, .Unit))
-    let scope_rt = UnitScope { needs_bits: blood.link.rt_need_bit(.Args) | blood.link.rt_need_bit(.Arena) }
+    let scope_rt = UnitScope { needs_bits: bloody.link.rt_need_bit(.Args) | bloody.link.rt_need_bit(.Arena) }
     let target_rt = CloseTarget {
         triple: "x86_64-unknown-linux-gnu"
         runtime: [RuntimeRoot { name: "std.rt.arg_at", id: c1 }, RuntimeRoot { name: "std.rt.arena_alloc", id: c2 }]
     }
     let rt_need = try { unit_runtime(mut rec_rt, mut scope_rt, target_rt)?; false }
-        catch { blood_core.ReadFault.Need(_) => true, _ => false }
+        catch { bloody_core.ReadFault.Need(_) => true, _ => false }
     assert rt_need
     assert su_has_output_demand(rec_rt, c1, .Instance, .Abi) && su_has_output_demand(rec_rt, c1, .Instance, .Failure)
     assert su_has_output_demand(rec_rt, c2, .Instance, .Abi) && su_has_output_demand(rec_rt, c2, .Instance, .Failure)
@@ -189,22 +189,22 @@ test "stage_unit and stage_inst batch independent missing demands in one pass an
     let self_unit = member_product(self_id, .Unit)
     let rec_up = WaveRecorder.new(snap, self_unit)
     let calls: Vec<UnitCall> = [UnitCall.root(c1), UnitCall.root(c2)]
-    rec_up.outputs.insert(output_key(member_product(self_id, .Instance), .Calls), .Some(.Ready(blood_core.packed(calls))))
+    rec_up.outputs.insert(output_key(member_product(self_id, .Instance), .Calls), .Some(.Ready(bloody_core.packed(calls))))
     let body = UnitBody {
         memo: close_identity(self_id)
-        name: blood_core.DefName { pkg: "app", ns: "app", label: "main" }
+        name: bloody_core.DefName { pkg: "app", ns: "app", label: "main" }
         process: .Absent
         needs_bits: 0u64
         flags: UnitFlags { bits: 0u8 }
         constants: []
         layouts: []
         plan: .None
-        checked_digest: blood.zero_hash()
+        checked_digest: bloody.zero_hash()
         c_symbols: []
         release_verify: false
     }
     let up_need = try { let _ = unit_project(mut rec_up, self_unit, DevKey { id: self_id }, CloseTarget { triple: "x86_64-unknown-linux-gnu" }, move body)?; false }
-        catch { blood_core.ReadFault.Need(_) => true, _ => false }
+        catch { bloody_core.ReadFault.Need(_) => true, _ => false }
     assert up_need
     for cid in [self_id, c1, c2] {
         assert su_has_output_demand(rec_up, cid, .Instance, .Abi) && su_has_output_demand(rec_up, cid, .Instance, .Failure)
@@ -212,11 +212,11 @@ test "stage_unit and stage_inst batch independent missing demands in one pass an
 
     // 5. `inst_env` demands own, `key.defs`, and `slots` contracts in one pass.
     let rec_ie = WaveRecorder.new(snap, member_product(self_id, .Instance))
-    let ckey = blood.link.key_blank(blood.DefSubject.Definition { hi: self_id.hi, lo: self_id.lo }, .None)
-    ckey.defs = [blood.DefSubject.Definition { hi: d1.hi, lo: d1.lo }, blood.DefSubject.Definition { hi: d2.hi, lo: d2.lo }]
-    let slots: Vec<Option<blood.ingest.Lineage>> = [.Some(as_lineage(c1)), .Some(as_lineage(c2))]
+    let ckey = bloody.link.key_blank(bloody.DefSubject.Definition { hi: self_id.hi, lo: self_id.lo }, .None)
+    ckey.defs = [bloody.DefSubject.Definition { hi: d1.hi, lo: d1.lo }, bloody.DefSubject.Definition { hi: d2.hi, lo: d2.lo }]
+    let slots: Vec<Option<bloody.ingest.Lineage>> = [.Some(as_lineage(c1)), .Some(as_lineage(c2))]
     let ie_need = try { let _ = inst_env(mut rec_ie, self_id, ckey, slots, false)?; false }
-        catch { blood_core.ReadFault.Need(_) => true, _ => false }
+        catch { bloody_core.ReadFault.Need(_) => true, _ => false }
     assert ie_need
     for id in [self_id, d1, d2, c1, c2] {
         let seen = su_has_output_demand(rec_ie, id, .Contract, .Fields) || su_has_output_demand(rec_ie, id, .Contract, .Signature)
@@ -225,19 +225,19 @@ test "stage_unit and stage_inst batch independent missing demands in one pass an
 
     // 6. `inst_solve` demands call names and every called callee's `.ControlFlowLoan` in one pass.
     let rec_is = WaveRecorder.new(snap, member_product(self_id, .Instance))
-    let ops = blood.Column.new<blood.cfg.OpId, blood.cfg.Op>()
-    blood.Column.append(mut ops, blood.cfg.Op.Call { dst: blood.Ordinal.of(0), callee: blood.Callee.Slot { slot: 0 }, args: [], type_args: [], evidence: [], conventions: [] })
-    blood.Column.append(mut ops, blood.cfg.Op.Call { dst: blood.Ordinal.of(1), callee: blood.Callee.Slot { slot: 1 }, args: [], type_args: [], evidence: [], conventions: [] })
-    let cfg = blood.cfg.Cfg { entry: blood.Ordinal.of(0), ops }
-    let env = blood.Sigs {
-        lineages: [blood.DefSubject.Definition { hi: c1.hi, lo: c1.lo }, blood.DefSubject.Definition { hi: c2.hi, lo: c2.lo }]
+    let ops = bloody.Column.new<bloody.cfg.OpId, bloody.cfg.Op>()
+    bloody.Column.append(mut ops, bloody.cfg.Op.Call { dst: bloody.Ordinal.of(0), callee: bloody.Callee.Slot { slot: 0 }, args: [], type_args: [], evidence: [], conventions: [] })
+    bloody.Column.append(mut ops, bloody.cfg.Op.Call { dst: bloody.Ordinal.of(1), callee: bloody.Callee.Slot { slot: 1 }, args: [], type_args: [], evidence: [], conventions: [] })
+    let cfg = bloody.cfg.Cfg { entry: bloody.Ordinal.of(0), ops }
+    let env = bloody.Sigs {
+        lineages: [bloody.DefSubject.Definition { hi: c1.hi, lo: c1.lo }, bloody.DefSubject.Definition { hi: c2.hi, lo: c2.lo }]
         slot: [0u32, 1u32]
-        defs: [blood.Hash { a: 1u64, b: 0u64, c: 0u64, d: 0u64 }, blood.Hash { a: 2u64, b: 0u64, c: 0u64, d: 0u64 }]
+        defs: [bloody.Hash { a: 1u64, b: 0u64, c: 0u64, d: 0u64 }, bloody.Hash { a: 2u64, b: 0u64, c: 0u64, d: 0u64 }]
         sigs: [su_empty_fn_sig(1), su_empty_fn_sig(2)]
         edges: [[], []]
     }
-    let is_wait = try { let _ = inst_solve(mut rec_is, blood.link.InstanceInput { cfg, env, args: [] }, .None)?; false }
-        catch { blood_core.ReadFault.Need(_) | blood_core.ReadFault.Unavailable => true, _ => false }
+    let is_wait = try { let _ = inst_solve(mut rec_is, bloody.link.InstanceInput { cfg, env, args: [] }, .None)?; false }
+        catch { bloody_core.ReadFault.Need(_) | bloody_core.ReadFault.Unavailable => true, _ => false }
     assert is_wait
     for cid in [c1, c2] {
         assert su_has_binding_demand(rec_is, cid)
@@ -249,11 +249,11 @@ test "inst_env reads a referenced struct's binding only when a test asks dispatc
     let (fence, probe) = spine_probe()
     let self_id = su_def_id(20)
     let s = su_def_id(21)
-    let blood.Sig { node, .. } = su_empty_fn_sig(20)
+    let bloody.Sig { node, .. } = su_empty_fn_sig(20)
     let own = spine_row(as_lineage(self_id), move node)
-    let st = spine_row(as_lineage(s), .Struct { origin: blood.NominalOrigin { a: 21, b: 1 }, fields: [], ownership: .Affine })
-    let key = blood.link.key_blank(blood.DefSubject.Definition { hi: self_id.hi, lo: self_id.lo }, .None)
-    let slots: Vec<Option<blood.ingest.Lineage>> = [.Some(as_lineage(s))]
+    let st = spine_row(as_lineage(s), .Struct { origin: bloody.NominalOrigin { a: 21, b: 1 }, fields: [], ownership: .Affine })
+    let key = bloody.link.key_blank(bloody.DefSubject.Definition { hi: self_id.hi, lo: self_id.lo }, .None)
+    let slots: Vec<Option<bloody.ingest.Lineage>> = [.Some(as_lineage(s))]
     let plain = WaveRecorder { at: fence.head, product: probe.product }
     let dispatch = WaveRecorder { at: fence.head, product: probe.product }
     spine_publish(mut plain, self_id, own)
@@ -261,23 +261,23 @@ test "inst_env reads a referenced struct's binding only when a test asks dispatc
     spine_publish(mut dispatch, self_id, own)
     spine_publish(mut dispatch, s, st)
     let (env, row) = inst_env(mut plain, self_id, key, slots, false)?
-    assert env.lineages[row.to_u64()] == (blood.DefSubject.Definition { hi: self_id.hi, lo: self_id.lo })
+    assert env.lineages[row.to_u64()] == (bloody.DefSubject.Definition { hi: self_id.hi, lo: self_id.lo })
     assert !su_has_binding_demand(plain, s)
     let waits = try { let _ = inst_env(mut dispatch, self_id, key, slots, true)?; false }
-        catch { blood_core.ReadFault.Unavailable => true, _ => ? }
+        catch { bloody_core.ReadFault.Unavailable => true, _ => ? }
     assert waits && su_has_binding_demand(dispatch, s)
 }
 
 test "VM string allocation requires the trusted symbol and matching signature" {
     let types: Vec<compiler.BirTypeNode> = [.Scalar { scalar: .U64 }, .Str, .Unit]
-    let cap = blood.link.unit_id_name(compiler.public_symbol("std.rt.str_with_capacity"))
-    let reserve = blood.link.unit_id_name(compiler.public_symbol("std.rt.str_reserve"))
+    let cap = bloody.link.unit_id_name(compiler.public_symbol("std.rt.str_with_capacity"))
+    let reserve = bloody.link.unit_id_name(compiler.public_symbol("std.rt.str_reserve"))
     let f = si_nondet_probe_fn([1], [], .Return { value: 0, origin: .None }, 1)
     let count = compiler.BirParam { name: "n", slot: 0, ty: 0, convention: .Read }
     let site = compiler.BirParam { name: "site", slot: 1, ty: 0, convention: .Read }
     f.params = [count.clone(), site.clone()]
     assert vm_string_allocator(cap, f, types)
-    assert !vm_string_allocator(blood.link.unit_id_name(compiler.public_symbol("user:std.rt.str_with_capacity")), f, types)
+    assert !vm_string_allocator(bloody.link.unit_id_name(compiler.public_symbol("user:std.rt.str_with_capacity")), f, types)
     f.return_type = 2
     assert !vm_string_allocator(cap, f, types)
     assert !vm_string_allocator(reserve, f, types)
@@ -304,8 +304,8 @@ test "unit_runtime_flags matches a plain unit by id and a specialization by iden
     let (c_root, c_flags) = unit_runtime_flags(DevKey { id: c }, close_identity(c), runtime)
     assert !c_root && c_flags == 0u8
     // A specialization of a root's definition is not that root: its memo is the instance hash.
-    let spec = DevKey { id: b, specialization: .Some(blood_core.input_digest(b"su-runtime-spec")) }
-    let spec_memo = blood.Hash { a: 7u64, b: 0u64, c: 0u64, d: 0u64 }
+    let spec = DevKey { id: b, specialization: .Some(bloody_core.input_digest(b"su-runtime-spec")) }
+    let spec_memo = bloody.Hash { a: 7u64, b: 0u64, c: 0u64, d: 0u64 }
     let (s_root, s_flags) = unit_runtime_flags(spec, spec_memo, runtime)
     assert !s_root && s_flags == 0u8
     // A specialization still matches by identity comparison against its memo.
@@ -314,21 +314,21 @@ test "unit_runtime_flags matches a plain unit by id and a specialization by iden
 }
 
 priv fn su_check_rt_boundary(
-    move owner: blood.store_v2.Session,
+    move owner: bloody.store_v2.Session,
     dev_image: bool,
     tag: str,
-    t_ids: Vec<blood_core.DefId>,
+    t_ids: Vec<bloody_core.DefId>,
     wants: Vec<bool>,
-    roots: Vec<blood_core.Product>,
-    pkgs: Vec<(str, blood.PkgMeta)>,
+    roots: Vec<bloody_core.Product>,
+    pkgs: Vec<(str, bloody.PkgMeta)>,
     rt_roots: Vec<RuntimeRoot>,
-) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, NotFound } {
+) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, NotFound } {
     std.sys.Fs.make_dir_all("/cache-rt-$tag")?
     let req = su_req(roots, pkgs.clone(), dev_image, "/cache-rt-$tag")
-    req.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image, runtime: rt_roots.clone() }))
+    req.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image, runtime: rt_roots.clone() }))
     let cs = QuerySession.check(move owner, req)?
     assert cs.is_clean()
-    let want_by_id = Map.new<blood_core.DefId, bool>()
+    let want_by_id = Map.new<bloody_core.DefId, bool>()
     for i in 0..t_ids.len() {
         want_by_id.insert(t_ids[i], wants[i])
         let link = cs.selected_link(member_product(t_ids[i], .Test))?
@@ -360,9 +360,9 @@ priv fn su_check_rt_boundary(
     let cprod = test_cohort_product(d)
     std.sys.Fs.make_dir_all("/cache-rtc-$tag")?
     let creq = su_req([cprod], pkgs, dev_image, "/cache-rtc-$tag")
-    creq.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image, runtime: rt_roots.clone() }))
+    creq.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image, runtime: rt_roots.clone() }))
     creq.parameters.insert(test_cohort_param_key(d), move raw)
-    let ccs = QuerySession.check(blood.store_v2.recover_tip("/store")?, creq)?
+    let ccs = QuerySession.check(bloody.store_v2.recover_tip("/store")?, creq)?
     assert ccs.is_clean()
     let manifest = ccs.test_manifest(cprod)?
     assert manifest.rows.len() == t_ids.len()
@@ -389,43 +389,43 @@ test "stage_unit: rt_alloc/rt_free/pool_block_hint/str_with_capacity/str_reserve
             ]
             let names: Vec<str> = ["std.rt.t_alloc", "std.rt.t_mutex", "std.rt.t_yield", "std.rt.t_str_cap", "std.rt.t_str_reserve", "std.rt.t_san", "std.rt.t_env", "std.rt.t_alloc_and_env", "std.rt.t_str_cap_and_env", "std.rt.t_str_reserve_and_env"]
             let wants: Vec<bool> = [false, false, false, false, false, true, true, true, true, true]
-            let t_ids: Vec<blood_core.DefId> = []
+            let t_ids: Vec<bloody_core.DefId> = []
             for nm in names {
                 assert ids.contains(nm)
                 t_ids.push(ids.get_cloned(nm) ?? fail NotFound {})
             }
-            let roots: Vec<blood_core.Product> = [member_product(tid, .Test) for tid in t_ids]
+            let roots: Vec<bloody_core.Product> = [member_product(tid, .Test) for tid in t_ids]
             su_check_rt_boundary(move owner, false, "std", t_ids.clone(), wants.clone(), roots.clone(), pkgs.clone(), rt_roots.clone())?
-            su_check_rt_boundary(blood.store_v2.recover_tip("/store")?, true, "dev", t_ids, wants, roots, pkgs, rt_roots)?
-            assert is_rt_process_boundary(blood.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol("std.rt.str_reserve")) })
-            assert !is_rt_process_boundary(blood.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol("evil:std.rt.str_reserve")) })
-            assert !is_rt_process_boundary(blood.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol("evil.str_reserve")) })
-            assert !is_rt_process_boundary(blood.link.UnitId.Content { hash: blood.Hash { a: 96u64, b: 0u64, c: 0u64, d: 0u64 } })
+            su_check_rt_boundary(bloody.store_v2.recover_tip("/store")?, true, "dev", t_ids, wants, roots, pkgs, rt_roots)?
+            assert is_rt_process_boundary(bloody.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol("std.rt.str_reserve")) })
+            assert !is_rt_process_boundary(bloody.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol("evil:std.rt.str_reserve")) })
+            assert !is_rt_process_boundary(bloody.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol("evil.str_reserve")) })
+            assert !is_rt_process_boundary(bloody.link.UnitId.Content { hash: bloody.Hash { a: 96u64, b: 0u64, c: 0u64, d: 0u64 } })
             // The fiber walk has no signature proof for str_reserve.
-            let h_spawn = blood.Hash { a: 90u64, b: 0u64, c: 0u64, d: 0u64 }
-            let h_ccall = blood.Hash { a: 91u64, b: 0u64, c: 0u64, d: 0u64 }
-            let h_reserve = blood.Hash { a: 92u64, b: 0u64, c: 0u64, d: 0u64 }
-            let h_root = blood.Hash { a: 93u64, b: 0u64, c: 0u64, d: 0u64 }
-            let fnodes = Map.new<blood.Hash, FiberNode>()
-            fnodes.insert(h_spawn, FiberNode { id: blood.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol("std.tasks.fiber_spawn")) }, ccall: false, callees: [] })
-            fnodes.insert(h_ccall, FiberNode { id: blood.link.UnitId.Content { hash: blood.Hash { a: 94u64, b: 0u64, c: 0u64, d: 0u64 } }, ccall: true, callees: [] })
-            fnodes.insert(h_reserve, FiberNode { id: blood.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol("std.rt.str_reserve")) }, ccall: false, callees: [h_ccall] })
-            fnodes.insert(h_root, FiberNode { id: blood.link.UnitId.Content { hash: blood.Hash { a: 95u64, b: 0u64, c: 0u64, d: 0u64 } }, ccall: false, callees: [h_spawn, h_reserve] })
-            assert !fiber_case(h_root, fnodes, Set.new<blood.Hash>())
+            let h_spawn = bloody.Hash { a: 90u64, b: 0u64, c: 0u64, d: 0u64 }
+            let h_ccall = bloody.Hash { a: 91u64, b: 0u64, c: 0u64, d: 0u64 }
+            let h_reserve = bloody.Hash { a: 92u64, b: 0u64, c: 0u64, d: 0u64 }
+            let h_root = bloody.Hash { a: 93u64, b: 0u64, c: 0u64, d: 0u64 }
+            let fnodes = Map.new<bloody.Hash, FiberNode>()
+            fnodes.insert(h_spawn, FiberNode { id: bloody.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol("std.tasks.fiber_spawn")) }, ccall: false, callees: [] })
+            fnodes.insert(h_ccall, FiberNode { id: bloody.link.UnitId.Content { hash: bloody.Hash { a: 94u64, b: 0u64, c: 0u64, d: 0u64 } }, ccall: true, callees: [] })
+            fnodes.insert(h_reserve, FiberNode { id: bloody.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol("std.rt.str_reserve")) }, ccall: false, callees: [h_ccall] })
+            fnodes.insert(h_root, FiberNode { id: bloody.link.UnitId.Content { hash: bloody.Hash { a: 95u64, b: 0u64, c: 0u64, d: 0u64 } }, ccall: false, callees: [h_spawn, h_reserve] })
+            assert !fiber_case(h_root, fnodes, Set.new<bloody.Hash>())
         }
     }
 }
 
-priv fn su_nom_key(def: blood_core.DefId, dep: Option<blood_core.DefId>) -> blood.link.CanonInstKey {
-    let key = blood.link.key_blank(blood.DefSubject.Definition { hi: def.hi, lo: def.lo }, .None)
-    if dep is .Some(d) { key.defs = [blood.DefSubject.Definition { hi: d.hi, lo: d.lo }] }
+priv fn su_nom_key(def: bloody_core.DefId, dep: Option<bloody_core.DefId>) -> bloody.link.CanonInstKey {
+    let key = bloody.link.key_blank(bloody.DefSubject.Definition { hi: def.hi, lo: def.lo }, .None)
+    if dep is .Some(d) { key.defs = [bloody.DefSubject.Definition { hi: d.hi, lo: d.lo }] }
     key
 }
 
-priv fn su_empty_unit_abi(id: blood_core.DefId) -> UnitAbi {
+priv fn su_empty_unit_abi(id: bloody_core.DefId) -> UnitAbi {
     UnitAbi {
-        abi: blood.link.CalleeAbi {
-            id: blood.link.UnitId.Content { hash: close_identity(id) }
+        abi: bloody.link.CalleeAbi {
+            id: bloody.link.UnitId.Content { hash: close_identity(id) }
             params: []
             return_type: 0u32
             caller_site: false
@@ -436,12 +436,12 @@ priv fn su_empty_unit_abi(id: blood_core.DefId) -> UnitAbi {
     }
 }
 
-priv fn su_seed_self_instance(mut wave: Wave, self_id: blood_core.DefId, calls: Vec<UnitCall>) {
-    let no_fail: Option<blood.link.FailureSet> = .None
+priv fn su_seed_self_instance(mut wave: Wave, self_id: bloody_core.DefId, calls: Vec<UnitCall>) {
+    let no_fail: Option<bloody.link.FailureSet> = .None
     wave.computed.insert(member_product(self_id, .Instance), [
-        blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(calls)) }
-        blood_core.Output { facet: .Abi, answer: .Ready(blood_core.packed(su_empty_unit_abi(self_id))) }
-        blood_core.Output { facet: .Failure, answer: .Ready(blood_core.packed(no_fail)) }
+        bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(calls)) }
+        bloody_core.Output { facet: .Abi, answer: .Ready(bloody_core.packed(su_empty_unit_abi(self_id))) }
+        bloody_core.Output { facet: .Failure, answer: .Ready(bloody_core.packed(no_fail)) }
     ])
 }
 
@@ -457,23 +457,23 @@ priv struct HorizonUnitProjectStage {
     expect_inconsistent: bool = false
 }
 
-impl blood_core.Stage<WaveRecorder> for HorizonUnitProjectStage {
-    fn produce(stage: Self, mut ctx: WaveRecorder, product: blood_core.Product) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
-        let self_id = blood_core.DefId { hi: stage.hi, lo: stage.self_lo.to_u64() }
-        let c1 = blood_core.DefId { hi: stage.hi, lo: stage.c1_lo.to_u64() }
-        let k1 = blood_core.DefId { hi: stage.hi, lo: stage.k1_lo.to_u64() }
-        let n1 = blood_core.DefId { hi: stage.hi, lo: stage.n1_lo.to_u64() }
-        let rt1 = blood_core.DefId { hi: stage.hi, lo: stage.rt1_lo.to_u64() }
+impl bloody_core.Stage<WaveRecorder> for HorizonUnitProjectStage {
+    fn produce(stage: Self, mut ctx: WaveRecorder, product: bloody_core.Product) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
+        let self_id = bloody_core.DefId { hi: stage.hi, lo: stage.self_lo.to_u64() }
+        let c1 = bloody_core.DefId { hi: stage.hi, lo: stage.c1_lo.to_u64() }
+        let k1 = bloody_core.DefId { hi: stage.hi, lo: stage.k1_lo.to_u64() }
+        let n1 = bloody_core.DefId { hi: stage.hi, lo: stage.n1_lo.to_u64() }
+        let rt1 = bloody_core.DefId { hi: stage.hi, lo: stage.rt1_lo.to_u64() }
         let body = UnitBody {
             memo: close_identity(self_id)
-            name: blood_core.DefName { pkg: "app", ns: "app", label: "main" }
+            name: bloody_core.DefName { pkg: "app", ns: "app", label: "main" }
             process: .Absent
-            needs_bits: blood.link.rt_need_bit(.Args)
+            needs_bits: bloody.link.rt_need_bit(.Args)
             flags: UnitFlags { bits: 0u8 }
             constants: [as_lineage(k1)]
             layouts: [su_nom_key(n1, .None)]
             plan: .None
-            checked_digest: blood.zero_hash()
+            checked_digest: bloody.zero_hash()
             c_symbols: []
             release_verify: false
         }
@@ -481,7 +481,7 @@ impl blood_core.Stage<WaveRecorder> for HorizonUnitProjectStage {
             triple: "x86_64-unknown-linux-gnu"
             runtime: [RuntimeRoot { name: "std.rt.arg_at", id: rt1 }]
         }
-        let want_c1: Vec<blood_core.Selector> = [
+        let want_c1: Vec<bloody_core.Selector> = [
             .Output(output_key(member_product(c1, .Instance), .Abi))
             .Output(output_key(member_product(c1, .Instance), .Failure))
         ]
@@ -490,21 +490,21 @@ impl blood_core.Stage<WaveRecorder> for HorizonUnitProjectStage {
             ctx.invalid = true
             []
         } catch {
-            blood_core.ReadFault.Unavailable => {
+            bloody_core.ReadFault.Unavailable => {
                 if !stage.expect_unavailable || ctx.demands != want_c1 { ctx.invalid = true }
-                fail blood_core.ReadFault.Unavailable
+                fail bloody_core.ReadFault.Unavailable
             }
-            blood_core.ReadFault.Inconsistent => {
+            bloody_core.ReadFault.Inconsistent => {
                 if !stage.expect_inconsistent || ctx.demands != want_c1 { ctx.invalid = true }
-                fail blood_core.ReadFault.Inconsistent
+                fail bloody_core.ReadFault.Inconsistent
             }
-            blood_core.ReadFault.Need(p) => {
+            bloody_core.ReadFault.Need(p) => {
                 if stage.expect_unavailable || stage.expect_inconsistent { ctx.invalid = true }
-                fail blood_core.ReadFault.Need(p)
+                fail bloody_core.ReadFault.Need(p)
             }
             _ => {
                 ctx.invalid = true
-                fail blood_core.ReadFault.Inconsistent
+                fail bloody_core.ReadFault.Inconsistent
             }
         }
     }
@@ -512,35 +512,35 @@ impl blood_core.Stage<WaveRecorder> for HorizonUnitProjectStage {
 
 @derive(Copy)
 priv struct HorizonUnitLayoutsStage {
-    k1: blood_core.DefId
-    n1: blood_core.DefId
-    n2: blood_core.DefId
+    k1: bloody_core.DefId
+    n1: bloody_core.DefId
+    n2: bloody_core.DefId
 }
 
-impl blood_core.Stage<WaveRecorder> for HorizonUnitLayoutsStage {
-    fn produce(stage: Self, mut ctx: WaveRecorder, _product: blood_core.Product) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
+impl bloody_core.Stage<WaveRecorder> for HorizonUnitLayoutsStage {
+    fn produce(stage: Self, mut ctx: WaveRecorder, _product: bloody_core.Product) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
         let scope = UnitScope { layouts: [su_nom_key(stage.n1, .Some(stage.n2))] }
-        let want: Vec<blood_core.Selector> = [.Output(output_key(member_product(stage.k1, .Contract), .Signature))]
+        let want: Vec<bloody_core.Selector> = [.Output(output_key(member_product(stage.k1, .Contract), .Signature))]
         try {
             unit_layouts(mut ctx, mut scope, [as_lineage(stage.k1)])?
             ctx.invalid = true
             []
         } catch {
-            blood_core.ReadFault.Unavailable => {
+            bloody_core.ReadFault.Unavailable => {
                 if ctx.demands != want { ctx.invalid = true }
-                fail blood_core.ReadFault.Unavailable
+                fail bloody_core.ReadFault.Unavailable
             }
-            blood_core.ReadFault.Inconsistent => {
+            bloody_core.ReadFault.Inconsistent => {
                 ctx.invalid = true
-                fail blood_core.ReadFault.Inconsistent
+                fail bloody_core.ReadFault.Inconsistent
             }
-            blood_core.ReadFault.Need(p) => {
+            bloody_core.ReadFault.Need(p) => {
                 ctx.invalid = true
-                fail blood_core.ReadFault.Need(p)
+                fail bloody_core.ReadFault.Need(p)
             }
             _ => {
                 ctx.invalid = true
-                fail blood_core.ReadFault.Inconsistent
+                fail bloody_core.ReadFault.Inconsistent
             }
         }
     }
@@ -548,15 +548,15 @@ impl blood_core.Stage<WaveRecorder> for HorizonUnitLayoutsStage {
 
 @derive(Copy)
 priv struct HorizonUnitRuntimeStage {
-    rt1: blood_core.DefId
-    rt2: blood_core.DefId
-    rt3: blood_core.DefId
+    rt1: bloody_core.DefId
+    rt2: bloody_core.DefId
+    rt3: bloody_core.DefId
 }
 
-impl blood_core.Stage<WaveRecorder> for HorizonUnitRuntimeStage {
-    fn produce(stage: Self, mut ctx: WaveRecorder, _product: blood_core.Product) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
+impl bloody_core.Stage<WaveRecorder> for HorizonUnitRuntimeStage {
+    fn produce(stage: Self, mut ctx: WaveRecorder, _product: bloody_core.Product) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
         let scope = UnitScope {
-            needs_bits: blood.link.rt_need_bit(.Args) | blood.link.rt_need_bit(.Arena) | blood.link.rt_need_bit(.AllocExact)
+            needs_bits: bloody.link.rt_need_bit(.Args) | bloody.link.rt_need_bit(.Arena) | bloody.link.rt_need_bit(.AllocExact)
         }
         let target = CloseTarget {
             triple: "x86_64-unknown-linux-gnu"
@@ -566,7 +566,7 @@ impl blood_core.Stage<WaveRecorder> for HorizonUnitRuntimeStage {
                 RuntimeRoot { name: "std.rt.buf_alloc_exact_buf", id: stage.rt3 }
             ]
         }
-        let want: Vec<blood_core.Selector> = [
+        let want: Vec<bloody_core.Selector> = [
             .Output(output_key(member_product(stage.rt1, .Instance), .Abi))
             .Output(output_key(member_product(stage.rt1, .Instance), .Failure))
         ]
@@ -575,9 +575,9 @@ impl blood_core.Stage<WaveRecorder> for HorizonUnitRuntimeStage {
             ctx.invalid = true
             []
         } catch {
-            blood_core.ReadFault.Unavailable => {
+            bloody_core.ReadFault.Unavailable => {
                 if ctx.demands != want { ctx.invalid = true }
-                fail blood_core.ReadFault.Unavailable
+                fail bloody_core.ReadFault.Unavailable
             }
             fault => {
                 ctx.invalid = true
@@ -588,7 +588,7 @@ impl blood_core.Stage<WaveRecorder> for HorizonUnitRuntimeStage {
 }
 
 test "unit_project and unit_layouts batch interfaces, constants, nominals, runtime roots, and CheckedUnit in one pass" {
-    let snap = blood_core.SnapshotId { root: blood_core.digest("unit.batch.full", b"0") }
+    let snap = bloody_core.SnapshotId { root: bloody_core.digest("unit.batch.full", b"0") }
     let self_id = su_def_id(40)
     let c1 = su_def_id(41)
     let k1 = su_def_id(42)
@@ -601,7 +601,7 @@ test "unit_project and unit_layouts batch interfaces, constants, nominals, runti
     let rec_lay = WaveRecorder.new(snap, member_product(self_id, .Unit))
     let scope_lay = UnitScope { layouts: [su_nom_key(n1, .Some(n2))] }
     let lay_need = try { unit_layouts(mut rec_lay, mut scope_lay, [as_lineage(k1)])?; false }
-        catch { blood_core.ReadFault.Need(_) => true, other => fail other }
+        catch { bloody_core.ReadFault.Need(_) => true, other => fail other }
     assert lay_need
     assert su_has_output_demand(rec_lay, k1, .Contract, .Signature)
     assert su_has_output_demand(rec_lay, n1, .Contract, .Signature)
@@ -612,17 +612,17 @@ test "unit_project and unit_layouts batch interfaces, constants, nominals, runti
     let self_unit = member_product(self_id, .Unit)
     let rec = WaveRecorder.new(snap, self_unit)
     let calls: Vec<UnitCall> = [UnitCall.root(c1)]
-    rec.outputs.insert(output_key(member_product(self_id, .Instance), .Calls), .Some(.Ready(blood_core.packed(calls))))
+    rec.outputs.insert(output_key(member_product(self_id, .Instance), .Calls), .Some(.Ready(bloody_core.packed(calls))))
     let body = UnitBody {
         memo: close_identity(self_id)
-        name: blood_core.DefName { pkg: "app", ns: "app", label: "main" }
+        name: bloody_core.DefName { pkg: "app", ns: "app", label: "main" }
         process: .Absent
-        needs_bits: blood.link.rt_need_bit(.Args) | blood.link.rt_need_bit(.Arena)
+        needs_bits: bloody.link.rt_need_bit(.Args) | bloody.link.rt_need_bit(.Arena)
         flags: UnitFlags { bits: 0u8 }
         constants: [as_lineage(k1)]
         layouts: [su_nom_key(n1, .Some(n2))]
         plan: .None
-        checked_digest: blood.zero_hash()
+        checked_digest: bloody.zero_hash()
         c_symbols: []
         release_verify: false
     }
@@ -634,7 +634,7 @@ test "unit_project and unit_layouts batch interfaces, constants, nominals, runti
         ]
     }
     let need = try { let _ = unit_project(mut rec, self_unit, DevKey { id: self_id }, target, move body)?; false }
-        catch { blood_core.ReadFault.Need(_) => true, other => fail other }
+        catch { bloody_core.ReadFault.Need(_) => true, other => fail other }
     assert need
     for cid in [self_id, c1, rt1, rt2] {
         assert su_has_output_demand(rec, cid, .Instance, .Abi)
@@ -649,27 +649,27 @@ test "unit_project and unit_layouts batch interfaces, constants, nominals, runti
 test "stage_unit halts immediately on blocked Unavailable and Inconsistent after an earlier Need" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 91, "unitblk", mut cuts)?
-            let owner = blood.store_v2.recover_tip("/store")?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 91, "unitblk", mut cuts)?
+            let owner = bloody.store_v2.recover_tip("/store")?
             let req = cutoff_request()
-            let self_id = blood_core.DefId { hi: 91, lo: 1 }
-            let c1 = blood_core.DefId { hi: 91, lo: 2 }
-            let c2 = blood_core.DefId { hi: 91, lo: 3 }
-            let c3 = blood_core.DefId { hi: 91, lo: 4 }
-            let k1 = blood_core.DefId { hi: 91, lo: 5 }
-            let n1 = blood_core.DefId { hi: 91, lo: 6 }
-            let n2 = blood_core.DefId { hi: 91, lo: 7 }
-            let rt1 = blood_core.DefId { hi: 91, lo: 8 }
-            let rt2 = blood_core.DefId { hi: 91, lo: 9 }
-            let rt3 = blood_core.DefId { hi: 91, lo: 10 }
+            let self_id = bloody_core.DefId { hi: 91, lo: 1 }
+            let c1 = bloody_core.DefId { hi: 91, lo: 2 }
+            let c2 = bloody_core.DefId { hi: 91, lo: 3 }
+            let c3 = bloody_core.DefId { hi: 91, lo: 4 }
+            let k1 = bloody_core.DefId { hi: 91, lo: 5 }
+            let n1 = bloody_core.DefId { hi: 91, lo: 6 }
+            let n2 = bloody_core.DefId { hi: 91, lo: 7 }
+            let rt1 = bloody_core.DefId { hi: 91, lo: 8 }
+            let rt2 = bloody_core.DefId { hi: 91, lo: 9 }
+            let rt3 = bloody_core.DefId { hi: 91, lo: 10 }
             let self_unit = member_product(self_id, .Unit)
 
             // 1. Blocked callee `c2` after missing `c1` halts immediately without probing `c3`
             // (settled-absent), constants, nominals, runtime roots, or `CheckedUnit`.
             let wave = Wave { domains: req.domains, parameters: Map.new(), reconcile: false }
             su_seed_self_instance(mut wave, self_id, [UnitCall.root(c1), UnitCall.root(c2), UnitCall.root(c3)])
-            wave.computed.insert(member_product(c2, .Instance), [blood_core.Output { facet: .Diagnostics, answer: .Rejected([9u8]) }])
+            wave.computed.insert(member_product(c2, .Instance), [bloody_core.Output { facet: .Diagnostics, answer: .Rejected([9u8]) }])
             wave.computed.insert(member_product(c3, .Instance), [])
             let f1 = ReadyFrontier {}
             let r1 = frontier_batch(mut owner, mut wave, mut f1, HorizonUnitProjectStage { hi: 91u64, self_lo: 1u32, c1_lo: 2u32, k1_lo: 5u32, n1_lo: 6u32, rt1_lo: 8u32, expect_unavailable: true }, [Claim { product: self_unit, gap: .None }], [], 1)?
@@ -679,7 +679,7 @@ test "stage_unit halts immediately on blocked Unavailable and Inconsistent after
             // without demanding `c3`, constants, nominals, runtime roots, or `CheckedUnit`.
             wave.computed.insert(member_product(c2, .Instance), [])
             let _ = wave.computed.remove(member_product(c3, .Instance))
-            let want_c1: Vec<blood_core.Selector> = [
+            let want_c1: Vec<bloody_core.Selector> = [
                 .Output(output_key(member_product(c1, .Instance), .Abi))
                 .Output(output_key(member_product(c1, .Instance), .Failure))
             ]
@@ -689,7 +689,7 @@ test "stage_unit halts immediately on blocked Unavailable and Inconsistent after
 
             // 3. Blocked nominal `n1` after missing constant `k1` halts `unit_layouts` before `n2`.
             let wave_lay = Wave { domains: req.domains, parameters: Map.new(), reconcile: false }
-            wave_lay.computed.insert(member_product(n1, .Contract), [blood_core.Output { facet: .Diagnostics, answer: .Rejected([8u8]) }])
+            wave_lay.computed.insert(member_product(n1, .Contract), [bloody_core.Output { facet: .Diagnostics, answer: .Rejected([8u8]) }])
             wave_lay.computed.insert(member_product(n2, .Contract), [])
             let f3 = ReadyFrontier {}
             let r3 = frontier_batch(mut owner, mut wave_lay, mut f3, HorizonUnitLayoutsStage { k1, n1, n2 }, [Claim { product: self_unit, gap: .None }], [], 1)?
@@ -697,7 +697,7 @@ test "stage_unit halts immediately on blocked Unavailable and Inconsistent after
 
             // 4. Blocked runtime root `rt2` after missing `rt1` halts `unit_runtime` before `rt3`.
             let wave_rt = Wave { domains: req.domains, parameters: Map.new(), reconcile: false }
-            wave_rt.computed.insert(member_product(rt2, .Instance), [blood_core.Output { facet: .Diagnostics, answer: .Rejected([7u8]) }])
+            wave_rt.computed.insert(member_product(rt2, .Instance), [bloody_core.Output { facet: .Diagnostics, answer: .Rejected([7u8]) }])
             wave_rt.computed.insert(member_product(rt3, .Instance), [])
             let f4 = ReadyFrontier {}
             let r4 = frontier_batch(mut owner, mut wave_rt, mut f4, HorizonUnitRuntimeStage { rt1, rt2, rt3 }, [Claim { product: self_unit, gap: .None }], [], 1)?
@@ -708,18 +708,18 @@ test "stage_unit halts immediately on blocked Unavailable and Inconsistent after
 
 /// One Release `stage_unit` over a self-only unit whose `UnitBody` was read from `CheckedUnit`
 /// bytes with digest `bound`, while the instance now answers `checked`.
-priv fn su_release_stage(self_id: blood_core.DefId, move name: blood_core.DefName, move checked: Vec<u8>, bound: blood.Hash) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
-    let no_fail: Option<blood.link.FailureSet> = .None
+priv fn su_release_stage(self_id: bloody_core.DefId, move name: bloody_core.DefName, move checked: Vec<u8>, bound: bloody.Hash) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
+    let no_fail: Option<bloody.link.FailureSet> = .None
     su_release_stage_with(self_id, move name, move checked, bound, su_empty_unit_abi(self_id), no_fail)?
 }
 
 /// [[su_release_stage]] with the unit's own `.Abi` and `.Failure` answers.
-priv fn su_release_stage_with(self_id: blood_core.DefId, move name: blood_core.DefName, move checked: Vec<u8>, bound: blood.Hash, face: UnitAbi, failure: Option<blood.link.FailureSet>) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
-    let snap = blood_core.SnapshotId { root: blood_core.digest("unit.checked.bind", b"0") }
+priv fn su_release_stage_with(self_id: bloody_core.DefId, move name: bloody_core.DefName, move checked: Vec<u8>, bound: bloody.Hash, face: UnitAbi, failure: Option<bloody.link.FailureSet>) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
+    let snap = bloody_core.SnapshotId { root: bloody_core.digest("unit.checked.bind", b"0") }
     let self_unit = member_product(self_id, .Unit)
     let inst = member_product(self_id, .Instance)
     let rec = WaveRecorder.new(snap, self_unit)
-    rec.pinned.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu" }))
+    rec.pinned.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu" }))
     let body = UnitBody {
         memo: close_identity(self_id)
         name
@@ -734,10 +734,10 @@ priv fn su_release_stage_with(self_id: blood_core.DefId, move name: blood_core.D
         release_verify: false
     }
     let calls: Vec<UnitCall> = []
-    rec.outputs.insert(output_key(inst, .Body), .Some(.Ready(blood_core.packed(body))))
-    rec.outputs.insert(output_key(inst, .Calls), .Some(.Ready(blood_core.packed(calls))))
-    rec.outputs.insert(output_key(inst, .Abi), .Some(.Ready(blood_core.packed(face))))
-    rec.outputs.insert(output_key(inst, .Failure), .Some(.Ready(blood_core.packed(failure))))
+    rec.outputs.insert(output_key(inst, .Body), .Some(.Ready(bloody_core.packed(body))))
+    rec.outputs.insert(output_key(inst, .Calls), .Some(.Ready(bloody_core.packed(calls))))
+    rec.outputs.insert(output_key(inst, .Abi), .Some(.Ready(bloody_core.packed(face))))
+    rec.outputs.insert(output_key(inst, .Failure), .Some(.Ready(bloody_core.packed(failure))))
     rec.outputs.insert(output_key(inst, .CheckedUnit), .Some(.Ready(move checked)))
     stage_unit(mut rec, self_unit)?
 }
@@ -745,11 +745,11 @@ priv fn su_release_stage_with(self_id: blood_core.DefId, move name: blood_core.D
 test "Release stage_unit validates CheckedUnit digest binding across malformed, mismatched, and bound bodies" {
     let self_id = su_def_id(60)
     let memo = close_identity(self_id)
-    let name = blood_core.DefName { pkg: "app", ns: "app", label: "main" }
-    let stale = blood.digest(CHECKED_UNIT_DOMAIN, b"stale")
+    let name = bloody_core.DefName { pkg: "app", ns: "app", label: "main" }
+    let stale = bloody.digest(CHECKED_UNIT_DOMAIN, b"stale")
     // 1. Same id, memo and ref counts as a prepared body, but empty inner BIR: refused as malformed BIR.
-    let bad = blood_core.packed(InstanceBody {
-        id: memo, unit: blood.Unit { hash: memo, strings: [], types: [], refs: [], body: [], type_args: [] }
+    let bad = bloody_core.packed(InstanceBody {
+        id: memo, unit: bloody.Unit { hash: memo, strings: [], types: [], refs: [], body: [], type_args: [] }
         refs: [], origin: .Plain, nominals: []
     })
     let refused = su_release_stage(self_id, name.clone(), move bad, stale)?
@@ -765,16 +765,16 @@ test "Release stage_unit validates CheckedUnit digest binding across malformed, 
             let cs = QuerySession.check(move owner, su_req([member_product(tid, .Test)], pkgs, false, "/cache-bind"))?
             assert cs.is_clean()
             let valid = cs.output(inst, .CheckedUnit)? ?? fail NotFound {}
-            let bound = blood.digest(CHECKED_UNIT_DOMAIN, valid.view_of())
+            let bound = bloody.digest(CHECKED_UNIT_DOMAIN, valid.view_of())
             let body_raw = cs.output(inst, .Body)? ?? fail NotFound {}
             let prepared = decode_answer<UnitBody>(body_raw.view_of())?
             assert prepared.checked_digest == bound && prepared.process is .Absent && !prepared.release_verify
-            let fn_name = blood_core.DefName { pkg: "std", ns: "std.rtprobe", label: "noop" }
+            let fn_name = bloody_core.DefName { pkg: "std", ns: "std.rtprobe", label: "noop" }
             let mismatch = try {
                 let _ = su_release_stage(fid, fn_name.clone(), valid.clone(), stale)?
                 false
             } catch {
-                blood_core.ReadFault.Inconsistent => true
+                bloody_core.ReadFault.Inconsistent => true
                 _ => ?
             }
             assert mismatch
@@ -786,24 +786,24 @@ test "Release stage_unit validates CheckedUnit digest binding across malformed, 
 
 /// The `DevRow` stamp and signature of one stamp-only Release `stage_unit` over a self-only unit
 /// whose `CheckedUnit` bytes still match its `UnitBody`, answering `face` and `failure`.
-priv fn su_release_stamp(face: UnitAbi, failure: Option<blood.link.FailureSet>) -> (blood.Hash, blood.Hash) fails { blood_core.ReadFault } {
+priv fn su_release_stamp(face: UnitAbi, failure: Option<bloody.link.FailureSet>) -> (bloody.Hash, bloody.Hash) fails { bloody_core.ReadFault } {
     let self_id = su_def_id(61)
     let memo = close_identity(self_id)
-    let checked = blood_core.packed(InstanceBody {
-        id: memo, unit: blood.Unit { hash: memo, strings: [], types: [], refs: [], body: [], type_args: [] }
+    let checked = bloody_core.packed(InstanceBody {
+        id: memo, unit: bloody.Unit { hash: memo, strings: [], types: [], refs: [], body: [], type_args: [] }
         refs: [], origin: .Plain, nominals: []
     })
-    let bound = blood.digest(CHECKED_UNIT_DOMAIN, checked.view_of())
-    let name = blood_core.DefName { pkg: "app", ns: "app", label: "main" }
+    let bound = bloody.digest(CHECKED_UNIT_DOMAIN, checked.view_of())
+    let name = bloody_core.DefName { pkg: "app", ns: "app", label: "main" }
     let out = su_release_stage_with(self_id, move name, move checked, bound, face, failure)?
-    let .Ready(bytes) = out[0].answer else { fail blood_core.ReadFault.Inconsistent }
+    let .Ready(bytes) = out[0].answer else { fail bloody_core.ReadFault.Inconsistent }
     let record = decode_answer<UnitRecord>(bytes)?
     (record.row.stamp, record.row.signature)
 }
 
 test "stamp-only Release stage_unit stamps move with the unit's own Abi and Failure answers" {
     let self_id = su_def_id(61)
-    let no_fail: Option<blood.link.FailureSet> = .None
+    let no_fail: Option<bloody.link.FailureSet> = .None
     let (base, base_sig) = su_release_stamp(su_empty_unit_abi(self_id), no_fail)?
     let (again, _) = su_release_stamp(su_empty_unit_abi(self_id), no_fail)?
     assert again == base
@@ -812,34 +812,34 @@ test "stamp-only Release stage_unit stamps move with the unit's own Abi and Fail
     nocapture.abi.body_nocapture = true
     let (moved, moved_sig) = su_release_stamp(nocapture, no_fail)?
     assert moved_sig == base_sig && moved != base
-    let fails: Option<blood.link.FailureSet> = .Some(blood.link.FailureSet {
-        result_layout: blood.link.layout_id_content(blood.Hash { a: 62, b: 0, c: 0, d: 0 }), ok_type: 0u32, error_types: [],
+    let fails: Option<bloody.link.FailureSet> = .Some(bloody.link.FailureSet {
+        result_layout: bloody.link.layout_id_content(bloody.Hash { a: 62, b: 0, c: 0, d: 0 }), ok_type: 0u32, error_types: [],
         group: [], types: [compiler.BirTypeNode.Unit], defs: [],
     })
     let (failing, _) = su_release_stamp(su_empty_unit_abi(self_id), fails)?
     assert failing != base && failing != moved
 }
 
-priv fn su_pool_read(id: blood_core.DefId, facet: blood_core.Facet, n: u64) -> blood_core.Read {
-    blood_core.Read { selector: .Output(output_key(member_product(id, .Contract), facet)), seen: .Present(blood_core.ContentDigest { a: id.lo, b: n, c: 0, d: 0 }) }
+priv fn su_pool_read(id: bloody_core.DefId, facet: bloody_core.Facet, n: u64) -> bloody_core.Read {
+    bloody_core.Read { selector: .Output(output_key(member_product(id, .Contract), facet)), seen: .Present(bloody_core.ContentDigest { a: id.lo, b: n, c: 0, d: 0 }) }
 }
 
-priv fn su_pool_struct(id: blood_core.DefId) -> FrontSigRow {
-    let field = blood.SigField { name: "zeta", ty: blood.Ordinal.of(0), has_default: false, private: false }
-    let row = spine_row(as_lineage(id), .Struct { origin: blood.NominalOrigin { a: id.hi, b: 1 }, fields: [field], ownership: .Affine })
+priv fn su_pool_struct(id: bloody_core.DefId) -> FrontSigRow {
+    let field = bloody.SigField { name: "zeta", ty: bloody.Ordinal.of(0), has_default: false, private: false }
+    let row = spine_row(as_lineage(id), .Struct { origin: bloody.NominalOrigin { a: id.hi, b: 1 }, fields: [field], ownership: .Affine })
     row.sig.types.nodes = [.Int { signed: false, bits: 64 }]
     row
 }
 
 test "promoted signatures reach a SigsView from the shared pool under the owned reads, and eviction unpools them" {
-    let id_fn = blood_core.DefId { hi: 104, lo: 1 }
-    let id_nom = blood_core.DefId { hi: 104, lo: 2 }
+    let id_fn = bloody_core.DefId { hi: 104, lo: 1 }
+    let id_nom = bloody_core.DefId { hi: 104, lo: 2 }
     let fn_row = spine_row(as_lineage(id_fn), .Test { params: [] })
     let nom_row = su_pool_struct(id_nom)
     let fn_read = su_pool_read(id_fn, .Signature, 1)
     let nom_read = su_pool_read(id_nom, .Signature, 2)
     let fld_read = su_pool_read(id_nom, .Fields, 3)
-    let nom_facts = blood.NominalShellFacts { flags: blood.SHELL_NEEDS_FIELDS, param_roles: [] }
+    let nom_facts = bloody.NominalShellFacts { flags: bloody.SHELL_NEEDS_FIELDS, param_roles: [] }
     let memo = FrontMemo { epoch: 2 }
     memo.signatures.insert(id_fn, HotSignature { read: fn_read, row: SigShellRow { row: fn_row.clone(), facts: .None }, verified: 2 })
     memo.signatures.insert(id_nom, HotSignature { read: nom_read, row: SigShellRow { row: nom_row.clone(), facts: .Some(nom_facts) }, verified: 2 })
@@ -853,13 +853,13 @@ test "promoted signatures reach a SigsView from the shared pool under the owned 
     let fld_at = front.field_pool_idx.get_cloned(id_nom) ?? fail NotFound {}
     assert front.sig_pool[fn_at.to_u64()].hash == fn_row.sig.hash && front.sig_pool[fld_at.to_u64()].hash == nom_row.sig.hash
     // The BIR VM lends no backing, so there every read below takes the owned path instead.
-    let lends = std.rt.vec_backing<blood.Sig>(front.sig_pool).len() != 0
-    let h = Horizon { store: blood.store_v2.Store.new(7, "su-pool"), parameters: Map.new(), computed: Map.new(), digests: Map.new(), shared_front: move front }
+    let lends = std.rt.vec_backing<bloody.Sig>(front.sig_pool).len() != 0
+    let h = Horizon { store: bloody.store_v2.Store.new(7, "su-pool"), parameters: Map.new(), computed: Map.new(), digests: Map.new(), shared_front: move front }
     let sh = std.sync.Shared.new<Horizon>(move h)
     defer std.sync.Shared.release<Horizon>(move sh)
     let raw = std.rt.shared_raw_ptr<Horizon>(sh)
-    let at = blood_core.SnapshotId { root: blood_core.input_digest(b"su-pool") }
-    let caller = member_product(blood_core.DefId { hi: 104, lo: 99 }, .Check)
+    let at = bloody_core.SnapshotId { root: bloody_core.input_digest(b"su-pool") }
+    let caller = member_product(bloody_core.DefId { hi: 104, lo: 99 }, .Check)
 
     // `shared_row` records exactly the reads `signature` and `layout` record, in their order.
     let rs = WaveRecorder { horizon: raw, at, product: caller }
@@ -897,8 +897,8 @@ test "promoted signatures reach a SigsView from the shared pool under the owned 
     again.fields.insert(id_nom, HotFields { read: fld_read, row: nom_row.clone(), verified: 0 })
     promote_shared_front(mut w.shared_front, mut again)
     assert w.shared_front.sig_pool_idx.contains(id_fn) && w.shared_front.field_pool_idx.contains(id_nom)
-    w.computed.insert(member_product(id_fn, .Contract), [blood_core.Output { facet: .Signature, answer: .Ready([]) }])
-    w.computed.insert(member_product(id_nom, .Contract), [blood_core.Output { facet: .Fields, answer: .Ready([]) }])
+    w.computed.insert(member_product(id_fn, .Contract), [bloody_core.Output { facet: .Signature, answer: .Ready([]) }])
+    w.computed.insert(member_product(id_nom, .Contract), [bloody_core.Output { facet: .Fields, answer: .Ready([]) }])
     assert shared_signature(mut w, id_fn) is .Some(_) && !w.shared_front.sig_pool_idx.contains(id_fn)
     assert shared_fields(mut w, id_nom) is .Some(_) && !w.shared_front.field_pool_idx.contains(id_nom)
 }
@@ -923,10 +923,10 @@ priv fn su_probe_fn(move reg_types: Vec<u32>, move ops: Vec<compiler.BirOp>, ter
 
 /// A deterministic single-unit `InstanceBody` over `types` and `body`.
 priv fn su_probe_raw(move strings: Vec<str>, move types: Vec<compiler.BirTypeNode>, move body: Vec<u8>) -> InstanceBody {
-    let here = blood.Hash { a: 4242u64, b: 7u64, c: 0u64, d: 0u64 }
+    let here = bloody.Hash { a: 4242u64, b: 7u64, c: 0u64, d: 0u64 }
     InstanceBody {
         id: here,
-        unit: blood.Unit { hash: here, strings, types, refs: [blood.UnitRef.Here], body, type_args: [] },
+        unit: bloody.Unit { hash: here, strings, types, refs: [bloody.UnitRef.Here], body, type_args: [] },
         refs: [Option.Some(here)],
         origin: .Plain,
         nominals: []
@@ -936,52 +936,52 @@ priv fn su_probe_raw(move strings: Vec<str>, move types: Vec<compiler.BirTypeNod
 test "unit_linked accepts a checked unit beyond the default pack message cap" {
     let raw = su_probe_raw([], [compiler.BirTypeNode.Unit], Vec.filled(bind.MAX_PACK_BYTES, 0u8))
     let here = raw.id
-    let checked = blood_core.packed(raw)
+    let checked = bloody_core.packed(raw)
     assert checked.len() > bind.MAX_PACK_BYTES
     let (lu, refs) = unit_linked(checked.view_of(), [], here)?
     assert lu.id == here && lu.unit.body.len() == bind.MAX_PACK_BYTES && refs.len() == 1u64
 }
 
 /// Run `prepare_unit` directly over a probe `InstanceBody`, initial unit flag bits, and planned function.
-priv fn su_prepare_raw_bits(move raw: InstanceBody, bits: u8, move planned: Option<compiler.BirFunction>) -> UnitBody fails { blood.Unsupported, std.Malformed, compiler.BodyGap } {
-    let calls: Vec<blood.link.QueuedCallee> = []
-    let out: Vec<blood_core.Output> = []
+priv fn su_prepare_raw_bits(move raw: InstanceBody, bits: u8, move planned: Option<compiler.BirFunction>) -> UnitBody fails { bloody.Unsupported, std.Malformed, compiler.BodyGap } {
+    let calls: Vec<bloody.link.QueuedCallee> = []
+    let out: Vec<bloody_core.Output> = []
     prepare_unit(
-        DevKey { id: blood_core.DefId { hi: 4242, lo: 7 } },
-        blood_core.DefName { pkg: "app", ns: "app", label: "probe" },
-        "app:probe", .None, move raw, calls, blood.Sigs.empty(),
-        InstanceTarget { runtime: [], dev_image: false }, bits, move planned, blood.zero_hash(), mut out
+        DevKey { id: bloody_core.DefId { hi: 4242, lo: 7 } },
+        bloody_core.DefName { pkg: "app", ns: "app", label: "probe" },
+        "app:probe", .None, move raw, calls, bloody.Sigs.empty(),
+        InstanceTarget { runtime: [], dev_image: false }, bits, move planned, bloody.zero_hash(), mut out
     )?
 }
 
 /// Run `prepare_unit` directly over a probe `InstanceBody` and planned function.
-priv fn su_prepare_raw(move raw: InstanceBody, move planned: Option<compiler.BirFunction>) -> UnitBody fails { blood.Unsupported, std.Malformed, compiler.BodyGap } {
+priv fn su_prepare_raw(move raw: InstanceBody, move planned: Option<compiler.BirFunction>) -> UnitBody fails { bloody.Unsupported, std.Malformed, compiler.BodyGap } {
     su_prepare_raw_bits(move raw, 0u8, move planned)?
 }
 
 /// Run `prepare_unit` on a probe body with explicit unit types and initial flag bits.
-priv fn su_probe_unit_bits(move types: Vec<compiler.BirTypeNode>, move f: compiler.BirFunction, bits: u8, planned: bool) -> UnitBody fails { blood.Unsupported, std.Malformed, compiler.BodyGap } {
+priv fn su_probe_unit_bits(move types: Vec<compiler.BirTypeNode>, move f: compiler.BirFunction, bits: u8, planned: bool) -> UnitBody fails { bloody.Unsupported, std.Malformed, compiler.BodyGap } {
     if planned {
         let raw = su_probe_raw([], move types, [])
         su_prepare_raw_bits(move raw, bits, Option.Some(f))?
     } else {
         let strings: Vec<str> = []
         let idx = Map.new<str, u64>()
-        let body = blood.link.write_function_indexed(f, mut strings, mut idx, compiler.WIRE_VERSION)?
+        let body = bloody.link.write_function_indexed(f, mut strings, mut idx, compiler.WIRE_VERSION)?
         let raw = su_probe_raw(strings, move types, body)
         su_prepare_raw_bits(move raw, bits, Option.None)?
     }
 }
 
 /// Run `prepare_unit` on a probe body, packing `f` into the unit bytes when not planned.
-priv fn su_probe_unit(move f: compiler.BirFunction, planned: bool) -> UnitBody fails { blood.Unsupported, std.Malformed, compiler.BodyGap } {
+priv fn su_probe_unit(move f: compiler.BirFunction, planned: bool) -> UnitBody fails { bloody.Unsupported, std.Malformed, compiler.BodyGap } {
     if planned {
         let raw = su_probe_raw([], [compiler.BirTypeNode.Unit, compiler.BirTypeNode.Bool], [])
         su_prepare_raw(move raw, Option.Some(f))?
     } else {
         let strings: Vec<str> = []
         let idx = Map.new<str, u64>()
-        let body = blood.link.write_function_indexed(f, mut strings, mut idx, compiler.WIRE_VERSION)?
+        let body = bloody.link.write_function_indexed(f, mut strings, mut idx, compiler.WIRE_VERSION)?
         let raw = su_probe_raw(strings, [compiler.BirTypeNode.Unit, compiler.BirTypeNode.Bool], body)
         su_prepare_raw(move raw, Option.None)?
     }
@@ -992,7 +992,7 @@ test "prepare_unit marks interrupt terminators and InterruptTake host effectful"
         let control = su_probe_unit(su_probe_fn([0u32], [compiler.BirOp.Const { dst: 0, value: compiler.BirLiteral.Unit }], compiler.BirTerminator.Return { value: 0, origin: Option.None }, 0u32), planned)?
         assert (control.flags.bits & UNIT_FLAG_PROCESS) == 0u8
         assert !(TestTier.from_flags(control.flags.bits) is TestTier.HostEffectful)
-        assert control.process is blood.link.ProcessUse.Absent
+        assert control.process is bloody.link.ProcessUse.Absent
     }
     let origins: Vec<Option<u32>> = [Option.Some(0u32), Option.None]
     for origin in origins {
@@ -1002,7 +1002,7 @@ test "prepare_unit marks interrupt terminators and InterruptTake host effectful"
             let body = su_probe_unit(f, planned)?
             assert (body.flags.bits & UNIT_FLAG_PROCESS) != 0u8
             assert TestTier.from_flags(body.flags.bits) is TestTier.HostEffectful
-            assert body.process is blood.link.ProcessUse.Absent
+            assert body.process is bloody.link.ProcessUse.Absent
         }
     }
     for planned in [false, true] {
@@ -1011,12 +1011,12 @@ test "prepare_unit marks interrupt terminators and InterruptTake host effectful"
         let body = su_probe_unit(f, planned)?
         assert (body.flags.bits & UNIT_FLAG_PROCESS) != 0u8
         assert TestTier.from_flags(body.flags.bits) is TestTier.HostEffectful
-        assert body.process is blood.link.ProcessUse.Absent
+        assert body.process is bloody.link.ProcessUse.Absent
     }
 }
 
 /// Run `prepare_unit` on a BufPush probe whose place and enum result stay in bounds.
-priv fn su_probe_buf_unit(move reg_types: Vec<u32>, move ops: Vec<compiler.BirOp>, planned: bool) -> UnitBody fails { blood.Unsupported, std.Malformed, compiler.BodyGap } {
+priv fn su_probe_buf_unit(move reg_types: Vec<u32>, move ops: Vec<compiler.BirOp>, planned: bool) -> UnitBody fails { bloody.Unsupported, std.Malformed, compiler.BodyGap } {
     let insts: Vec<compiler.BirInst> = []
     for op in ops { insts.push(compiler.BirInst { op: op.clone(), origin: Option.None, body_start: 0, body_len: 0 }) }
     let flags = compiler.RcFlags { needs_zero: false, borrowed: false }
@@ -1034,35 +1034,35 @@ priv fn su_probe_buf_unit(move reg_types: Vec<u32>, move ops: Vec<compiler.BirOp
         counted: Option.Some(counted), def: 0, always_inline: false, budget: Option.None, overflow: Option.None,
         params: [], return_type: 0u32, slots: [slot], reg_types, blocks: [b], uses_arena: false, fails: Option.None, wired: [], needs: [], call_caps: []
     }
-    let here = blood.Hash { a: 4242u64, b: 7u64, c: 0u64, d: 0u64 }
-    let cb_probe = blood.Unit {
+    let here = bloody.Hash { a: 4242u64, b: 7u64, c: 0u64, d: 0u64 }
+    let cb_probe = bloody.Unit {
         hash: here, strings: [], types: [compiler.BirTypeNode.Unit],
-        refs: [blood.UnitRef.CallbackResult { fields: [0u32, 0u32] }], body: [], type_args: []
+        refs: [bloody.UnitRef.CallbackResult { fields: [0u32, 0u32] }], body: [], type_args: []
     }
-    let scan = blood.link.instance_scan(cb_probe, here, blood.Sigs.empty())?
+    let scan = bloody.link.instance_scan(cb_probe, here, bloody.Sigs.empty())?
     let res_hash = scan.refs[0] ?? fail std.Malformed { at: 0 }
     let types: Vec<compiler.BirTypeNode> = [
         compiler.BirTypeNode.Unit, compiler.BirTypeNode.Bool,
         compiler.BirTypeNode.Buf { elem: 0u32 }, compiler.BirTypeNode.Enum { def: 1u32 }
     ]
-    let urefs: Vec<blood.UnitRef> = [
-        blood.UnitRef.Here, blood.UnitRef.CallbackResult { fields: [0u32, 0u32] }
+    let urefs: Vec<bloody.UnitRef> = [
+        bloody.UnitRef.Here, bloody.UnitRef.CallbackResult { fields: [0u32, 0u32] }
     ]
-    let resolved: Vec<Option<blood.Hash>> = [Option.Some(here), Option.Some(res_hash)]
+    let resolved: Vec<Option<bloody.Hash>> = [Option.Some(here), Option.Some(res_hash)]
     if planned {
         let raw = InstanceBody {
             id: here,
-            unit: blood.Unit { hash: here, strings: [], types, refs: urefs, body: [], type_args: [] },
+            unit: bloody.Unit { hash: here, strings: [], types, refs: urefs, body: [], type_args: [] },
             refs: resolved, origin: .Plain, nominals: []
         }
         su_prepare_raw(move raw, Option.Some(f))?
     } else {
         let strings: Vec<str> = []
         let idx = Map.new<str, u64>()
-        let body = blood.link.write_function_indexed(f, mut strings, mut idx, compiler.WIRE_VERSION)?
+        let body = bloody.link.write_function_indexed(f, mut strings, mut idx, compiler.WIRE_VERSION)?
         let raw = InstanceBody {
             id: here,
-            unit: blood.Unit { hash: here, strings, types, refs: urefs, body, type_args: [] },
+            unit: bloody.Unit { hash: here, strings, types, refs: urefs, body, type_args: [] },
             refs: resolved, origin: .Plain, nominals: []
         }
         su_prepare_raw(move raw, Option.None)?
@@ -1078,7 +1078,7 @@ test "prepare_unit marks BufPushWithinCap host effectful via rt_op_reads_host" {
         let body = su_probe_buf_unit([0u32, 3u32], ops, planned)?
         assert (body.flags.bits & UNIT_FLAG_PROCESS) != 0u8
         assert TestTier.from_flags(body.flags.bits) is TestTier.HostEffectful
-        assert body.process is blood.link.ProcessUse.Absent
+        assert body.process is bloody.link.ProcessUse.Absent
     }
     for planned in [false, true] {
         let ops: Vec<compiler.BirOp> = [
@@ -1088,51 +1088,51 @@ test "prepare_unit marks BufPushWithinCap host effectful via rt_op_reads_host" {
         let control = su_probe_buf_unit([0u32], ops, planned)?
         assert (control.flags.bits & UNIT_FLAG_PROCESS) == 0u8
         assert !(TestTier.from_flags(control.flags.bits) is TestTier.HostEffectful)
-        assert control.process is blood.link.ProcessUse.Absent
+        assert control.process is bloody.link.ProcessUse.Absent
     }
 }
 
 test "unit_refs maps QuoteDef to DefRef.Quote or None without mutating constants or code" {
     let hi = 0x1111_2222_3333_4444u64
     let lo = 0x5555_6666_7777_8888u64
-    let here = blood.Hash { a: 111u64, b: 222u64, c: 333u64, d: 444u64 }
-    let lin_hash = blood.slot_lineage_handle(hi, lo)
-    let plain_hash = blood.Hash { a: 0x1234u64, b: 0x5678u64, c: 0x9ABCu64, d: 0xDEF0u64 }
-    assert blood.ingest.slot_handle_lineage(lin_hash) is Option.Some(got_lin) && got_lin.hi == hi && got_lin.lo == lo
-    assert blood.slot_lineage_words(plain_hash) is Option.None
+    let here = bloody.Hash { a: 111u64, b: 222u64, c: 333u64, d: 444u64 }
+    let lin_hash = bloody.slot_lineage_handle(hi, lo)
+    let plain_hash = bloody.Hash { a: 0x1234u64, b: 0x5678u64, c: 0x9ABCu64, d: 0xDEF0u64 }
+    assert bloody.ingest.slot_handle_lineage(lin_hash) is Option.Some(got_lin) && got_lin.hi == hi && got_lin.lo == lo
+    assert bloody.slot_lineage_words(plain_hash) is Option.None
 
-    let urefs: Vec<blood.UnitRef> = [
-        blood.UnitRef.Here,
-        blood.UnitRef.QuoteDef { slot: 0u16 },
-        blood.UnitRef.QuoteDef { slot: 1u16 }
+    let urefs: Vec<bloody.UnitRef> = [
+        bloody.UnitRef.Here,
+        bloody.UnitRef.QuoteDef { slot: 0u16 },
+        bloody.UnitRef.QuoteDef { slot: 1u16 }
     ]
-    let lu_refs: Vec<Option<blood.Hash>> = [Option.Some(here), Option.Some(lin_hash), Option.Some(plain_hash)]
-    let lu = blood.link.LinkUnit {
+    let lu_refs: Vec<Option<bloody.Hash>> = [Option.Some(here), Option.Some(lin_hash), Option.Some(plain_hash)]
+    let lu = bloody.link.LinkUnit {
         id: here,
-        unit: blood.Unit { hash: here, strings: [], types: [], refs: urefs, body: [], type_args: [] },
+        unit: bloody.Unit { hash: here, strings: [], types: [], refs: urefs, body: [], type_args: [] },
         refs: lu_refs
     }
-    let code = Set.new<blood.Hash>()
-    let constants: Vec<blood.ingest.Lineage> = []
+    let code = Set.new<bloody.Hash>()
+    let constants: Vec<bloody.ingest.Lineage> = []
     let out = unit_refs(lu, mut code, mut constants, true)
     assert out.len() == 3u64
-    assert out[0] is Option.Some(blood.link.DefRef.Unit { .. })
-    assert out[1] is Option.Some(blood.link.DefRef.Quote { lin: qlin }) && qlin.hi == hi && qlin.lo == lo
+    assert out[0] is Option.Some(bloody.link.DefRef.Unit { .. })
+    assert out[1] is Option.Some(bloody.link.DefRef.Quote { lin: qlin }) && qlin.hi == hi && qlin.lo == lo
     assert out[2] is Option.None
     assert constants.len() == 0u64
     assert code.len() == 1u64 && code.contains(here) && !code.contains(lin_hash) && !code.contains(plain_hash)
 
     // A QuoteDef ref with no resolved hash maps to None too.
-    let lu_none = blood.link.LinkUnit {
+    let lu_none = bloody.link.LinkUnit {
         id: here,
-        unit: blood.Unit {
+        unit: bloody.Unit {
             hash: here, strings: [], types: [],
-            refs: [blood.UnitRef.QuoteDef { slot: 2u16 }], body: [], type_args: []
+            refs: [bloody.UnitRef.QuoteDef { slot: 2u16 }], body: [], type_args: []
         },
         refs: [Option.None]
     }
-    let code_none = Set.new<blood.Hash>()
-    let constants_none: Vec<blood.ingest.Lineage> = []
+    let code_none = Set.new<bloody.Hash>()
+    let constants_none: Vec<bloody.ingest.Lineage> = []
     let out_none = unit_refs(lu_none, mut code_none, mut constants_none, true)
     assert out_none.len() == 1u64 && out_none[0] is Option.None
     assert constants_none.len() == 0u64
@@ -1182,7 +1182,7 @@ test "prepare_unit sorts and deduplicates plain extern c_calls" {
             su_void_ccall("zeta", .Plain),
             su_void_ccall("alpha", .Plain),
             su_void_ccall("addr_only", .Address),
-            su_void_ccall("blood_arg", .RuntimeArg),
+            su_void_ccall("bloody_arg", .RuntimeArg),
             su_void_ccall("zeta", .Plain),
             su_void_ccall("mid", .Plain),
             su_void_ccall("alpha", .Plain),
@@ -1193,81 +1193,81 @@ test "prepare_unit sorts and deduplicates plain extern c_calls" {
         assert body.c_calls.len() == 3u64 && body.c_calls[0] == "alpha" && body.c_calls[1] == "mid" && body.c_calls[2] == "zeta"
         assert body.c_symbols.len() == 1u64 && body.c_symbols[0] == "addr_only"
         assert (body.flags.bits & UNIT_FLAG_CCALL) != 0u8
-        assert body.process is blood.link.ProcessUse.Used
+        assert body.process is bloody.link.ProcessUse.Used
 
-        let marker_only = su_probe_unit(su_probe_fn([0u32], [su_void_ccall("blood_arg", .RuntimeArg), unit_ok.clone()], ret, 0u32), planned)?
+        let marker_only = su_probe_unit(su_probe_fn([0u32], [su_void_ccall("bloody_arg", .RuntimeArg), unit_ok.clone()], ret, 0u32), planned)?
         assert marker_only.c_calls.len() == 0u64 && marker_only.c_symbols.len() == 0u64
         assert (marker_only.flags.bits & UNIT_FLAG_CCALL) == 0u8
-        assert marker_only.process is blood.link.ProcessUse.Used
+        assert marker_only.process is bloody.link.ProcessUse.Used
     }
 }
 
 test "prepare_unit and stage_unit preserve specialized dispatch UnitId and Dev owner while attributing DevRow.name and Release owner to source_name" {
     let impl_id = su_def_id(91)
     let trait_id = su_def_id(92)
-    let dispatch_name = blood_core.DefName { pkg: "app", ns: "app", label: "Trap_for_Local" }
-    let trait_name = blood_core.DefName { pkg: "dep", ns: "dep", label: "TrapTrait" }
-    let spec_digest = blood_core.digest("unit.source.spec", b"derived-default")
+    let dispatch_name = bloody_core.DefName { pkg: "app", ns: "app", label: "Trap_for_Local" }
+    let trait_name = bloody_core.DefName { pkg: "dep", ns: "dep", label: "TrapTrait" }
+    let spec_digest = bloody_core.digest("unit.source.spec", b"derived-default")
     let key = DevKey { id: impl_id, specialization: .Some(spec_digest) }
-    let trait_key = blood.link.key_blank(.Definition { hi: trait_id.hi, lo: trait_id.lo }, .Some(0))
-    let memo = blood.link.inst_hash_canonical(trait_key)
-    let spec_hash = blood.Hash { a: 0x11, b: 0x22, c: 0x33, d: 0x44 }
+    let trait_key = bloody.link.key_blank(.Definition { hi: trait_id.hi, lo: trait_id.lo }, .Some(0))
+    let memo = bloody.link.inst_hash_canonical(trait_key)
+    let spec_hash = bloody.Hash { a: 0x11, b: 0x22, c: 0x33, d: 0x44 }
     let f = su_probe_fn([0], [.Const { dst: 0, value: .Unit }], .Return { value: 0, origin: .None }, 0)
     let strings: Vec<str> = []
     let idx: Map<str, u64> = Map.new()
-    let body_bytes = blood.link.write_function_indexed(f, mut strings, mut idx, compiler.WIRE_VERSION)?
+    let body_bytes = bloody.link.write_function_indexed(f, mut strings, mut idx, compiler.WIRE_VERSION)?
     let raw = InstanceBody {
         id: memo
-        unit: blood.Unit { hash: memo, strings, types: [.Unit], refs: [.Here], body: body_bytes, type_args: [] }
+        unit: bloody.Unit { hash: memo, strings, types: [.Unit], refs: [.Here], body: body_bytes, type_args: [] }
         refs: [.Some(memo)]
         origin: .Instance { key: trait_key }
         nominals: []
         spec: .Some(spec_hash)
     }
-    let checked_bytes = blood_core.packed(raw)
-    let checked_digest = blood.digest(CHECKED_UNIT_DOMAIN, checked_bytes.view_of())
+    let checked_bytes = bloody_core.packed(raw)
+    let checked_digest = bloody.digest(CHECKED_UNIT_DOMAIN, checked_bytes.view_of())
     let want_sym = close_symbol(key, "app:app.Trap_for_Local", spec_hash)
-    let want_id = blood.link.unit_id_name(want_sym)
-    let want_dev_owner = compiler.wire_blame_text(.Some(compiler.symbol_wire_name(want_sym)), blood.link.unit_id_sym(want_id)?)
+    let want_id = bloody.link.unit_id_name(want_sym)
+    let want_dev_owner = compiler.wire_blame_text(.Some(compiler.symbol_wire_name(want_sym)), bloody.link.unit_id_sym(want_id)?)
 
     // (a) Release projection: dispatch UnitId preserved; DevRow.name and Release owner name the trait.
-    let out_rel: Vec<blood_core.Output> = []
+    let out_rel: Vec<bloody_core.Output> = []
     let prep_rel = prepare_unit(
         key, dispatch_name, "app:app.Trap_for_Local", .Some((trait_id, trait_name.clone())),
-        raw.clone(), [], blood.Sigs.empty(), InstanceTarget { runtime: [], dev_image: false },
+        raw.clone(), [], bloody.Sigs.empty(), InstanceTarget { runtime: [], dev_image: false },
         0, .Some(f.clone()), checked_digest, mut out_rel,
     )?
     assert prep_rel.name == dispatch_name && prep_rel.source_name == .Some(trait_name.clone())
-    let snap = blood_core.SnapshotId { root: blood_core.digest("unit.source.owner", b"0") }
+    let snap = bloody_core.SnapshotId { root: bloody_core.digest("unit.source.owner", b"0") }
     let self_unit = key.projection(false)
     let inst = key.instance()
     let rec_rel = WaveRecorder.new(snap, self_unit)
-    rec_rel.pinned.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image: false }))
-    rec_rel.outputs.insert(output_key(inst, .Body), .Some(.Ready(blood_core.packed(prep_rel))))
+    rec_rel.pinned.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image: false }))
+    rec_rel.outputs.insert(output_key(inst, .Body), .Some(.Ready(bloody_core.packed(prep_rel))))
     let empty_calls: Vec<UnitCall> = []
-    rec_rel.outputs.insert(output_key(inst, .Calls), .Some(.Ready(blood_core.packed(empty_calls.clone()))))
+    rec_rel.outputs.insert(output_key(inst, .Calls), .Some(.Ready(bloody_core.packed(empty_calls.clone()))))
     rec_rel.outputs.insert(output_key(inst, .CheckedUnit), .Some(.Ready(checked_bytes.clone())))
     for o in move out_rel { rec_rel.outputs.insert(output_key(inst, o.facet), .Some(o.answer)) }
     let outs_rel = stage_unit(mut rec_rel, self_unit)?
-    let .Ready(row_rel_bytes) = outs_rel[0].answer else { fail blood_core.ReadFault.Inconsistent }
+    let .Ready(row_rel_bytes) = outs_rel[0].answer else { fail bloody_core.ReadFault.Inconsistent }
     let rec_rel_out = decode_answer<UnitRecord>(row_rel_bytes.view_of())?
     assert rec_rel_out.row.id == want_id && rec_rel_out.row.name == trait_name && rec_rel_out.row.owner == "dep.TrapTrait"
 
     // (b) Dev projection: dispatch UnitId and Dev wire blame owner match dispatch symbol, while DevRow.name names the trait.
-    let out_dev: Vec<blood_core.Output> = []
+    let out_dev: Vec<bloody_core.Output> = []
     let prep_dev = prepare_unit(
         key, dispatch_name, "app:app.Trap_for_Local", .Some((trait_id, trait_name.clone())),
-        move raw, [], blood.Sigs.empty(), InstanceTarget { runtime: [], dev_image: true },
-        0, .Some(move f), blood.zero_hash(), mut out_dev,
+        move raw, [], bloody.Sigs.empty(), InstanceTarget { runtime: [], dev_image: true },
+        0, .Some(move f), bloody.zero_hash(), mut out_dev,
     )?
     let rec_dev = WaveRecorder.new(snap, self_unit)
-    rec_dev.pinned.insert(close_target_key(), blood_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image: true }))
-    rec_dev.outputs.insert(output_key(inst, .Body), .Some(.Ready(blood_core.packed(prep_dev))))
-    rec_dev.outputs.insert(output_key(inst, .Calls), .Some(.Ready(blood_core.packed(empty_calls))))
+    rec_dev.pinned.insert(close_target_key(), bloody_core.packed(CloseTarget { triple: "x86_64-unknown-linux-gnu", dev_image: true }))
+    rec_dev.outputs.insert(output_key(inst, .Body), .Some(.Ready(bloody_core.packed(prep_dev))))
+    rec_dev.outputs.insert(output_key(inst, .Calls), .Some(.Ready(bloody_core.packed(empty_calls))))
     rec_dev.outputs.insert(output_key(inst, .CheckedUnit), .Some(.Ready(move checked_bytes)))
     for o in move out_dev { rec_dev.outputs.insert(output_key(inst, o.facet), .Some(o.answer)) }
     let outs_dev = stage_unit(mut rec_dev, self_unit)?
-    let .Ready(row_dev_bytes) = outs_dev[0].answer else { fail blood_core.ReadFault.Inconsistent }
+    let .Ready(row_dev_bytes) = outs_dev[0].answer else { fail bloody_core.ReadFault.Inconsistent }
     let rec_dev_out = decode_answer<UnitRecord>(row_dev_bytes.view_of())?
     assert rec_dev_out.row.id == want_id && rec_dev_out.row.name == trait_name && rec_dev_out.row.owner == want_dev_owner
 }

@@ -1,9 +1,9 @@
 import {useEffect, useRef} from "react"
 import {Try} from "./Try"
 import {instantiate} from "./ExhibitWasm"
-import {NeoBloodCode} from "./NeoBloodCode"
+import {NeoBloodyCode} from "./NeoBloodyCode"
 import {isKawaii, sampleDance, subscribeKawaii} from "./Dance"
-import {playSfx} from "./bloodSfx"
+import {playSfx} from "./bloodySfx"
 import examples from "./examples.json"
 import "./Finale.css"
 
@@ -13,7 +13,7 @@ const columns = width/4, rows = height/4, size = columns*rows
 
 type Liquid = {
   memory: WebAssembly.Memory
-  blood_alloc(bytes:number, alignment:number):number
+  bloody_alloc(bytes:number, alignment:number):number
   airlock_particle_size():number
   airlock_grain_size():number
   airlock_seed(drops:number, count:number, grains:number, n:number, grid:number, cells:number):void
@@ -223,10 +223,10 @@ function exhibit(canvas:HTMLCanvasElement, stats:HTMLElement, wasm:Liquid) {
   const per = phone ? 2 : 5
   let count = phone ? 1024 : 2048
   const stride = wasm.airlock_grain_size()
-  const drops = wasm.blood_alloc(wasm.airlock_particle_size()*count,16)
-  const field = wasm.blood_alloc(size*12,16)
-  const pixels = wasm.blood_alloc(size*4,16)
-  const grains = wasm.blood_alloc(stride*per*count,16)
+  const drops = wasm.bloody_alloc(wasm.airlock_particle_size()*count,16)
+  const field = wasm.bloody_alloc(size*12,16)
+  const pixels = wasm.bloody_alloc(size*4,16)
+  const grains = wasm.bloody_alloc(stride*per*count,16)
   const data = new Uint8Array(wasm.memory.buffer,pixels,4*size)
   const marks = new Float32Array(wasm.memory.buffer,grains,stride*per*count/4)
   let screen = plate(canvas,marks,stride)
@@ -407,7 +407,7 @@ export function Finale(){
       <Try act="click to splash it, hold to pull it.">a fluid simulation written in Bloody. WebGL2 draws it.</Try>
       <canvas className="liquid" ref={canvas}/>
       <p ref={stats} className="liquid-stats" aria-live="off">{"\u00a0"}</p>
-      <NeoBloodCode lines={lines} rows={lines.length}/>
+      <NeoBloodyCode lines={lines} rows={lines.length}/>
     </div>
   </section>
 }

@@ -175,7 +175,7 @@ test "1,000 sequential and nested deterministic scopes leak 0 bytes" {
 
 /// A cancelled task's box is freed by the cancel only after its job has finished, and the box a
 /// later fork takes back (the allocator hands the same word out again) is written, marked and
-/// freed by that fork alone. Under BLOOD_RT_SCRUB=1 a state word read after its free reads 0xdd,
+/// freed by that fork alone. Under BDC_RT_SCRUB=1 a state word read after its free reads 0xdd,
 /// so a cancel that freed a running job's box, or a join that read a cancelled one, fails here.
 test "a cancel frees its finished box and the box a later fork reuses is that fork's own" (seed: u64) {
     fiber_seed(seed)
@@ -201,7 +201,7 @@ test "the outcome box's published layout is payload 16, done 1, cancelled 2, and
     // The compiler's `conc_fork` (`compiler/check/conc.bd`) allocates and marks the box from
     // these same constants; `compiler/check/conc_tests.bd` pins the payload site it writes.
     // A moved offset or a swapped mark here would corrupt or double-free the box under
-    // `BLOOD_RT_SCRUB`, which the join below and the box tests above run under.
+    // `BDC_RT_SCRUB`, which the join below and the box tests above run under.
     assert TASK_BOX_PAYLOAD == 16u64 && TASK_BOX_DONE == 1u64 && TASK_BOX_CANCELLED == 2u64
     provide { Tasks = Tasks.Deterministic } {
         let ok = scope {
@@ -271,7 +271,7 @@ test "PoolTasks: forks run on the pool, joins return each child's own Ok or Err"
         }
         assert ok
         let cpus: u64 = provide { std.os.Libc } { std.os.cpu_count() }
-        let raw = provide { std.os.Libc } { provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_THREADS") } ?? "" }
+        let raw = provide { std.os.Libc } { provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_THREADS") } ?? "" }
         let parsed = std.text.parse_u64(raw) ?? 0
         let limit = if parsed > std.rt.POOL_MAX_SLOTS { 0 } else { parsed }
         let base_want = if limit == 0 { std.num.min(cpus, std.rt.POOL_MAX_SLOTS) } else { limit }
@@ -282,7 +282,7 @@ test "PoolTasks: forks run on the pool, joins return each child's own Ok or Err"
         let width = Tasks.width()
         if std.os.linux() && limit == 0 && rescue_ok {
             // `pool_initial_want` may narrow the initial target to a Linux cgroup v2 `cpu.max`
-            // quota when `BLOOD_THREADS` is unset and rescue headroom exists.
+            // quota when `BDC_THREADS` is unset and rescue headroom exists.
             assert width >= 1 && width <= expected
         } else {
             assert width == expected
@@ -713,7 +713,7 @@ pub fn find_std_root() -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     ""
 }
 
-priv fn isolated_blood_cmd(compiler: str, db: str, cwd: str, verb: str) -> std.sys.Command needs { std.os.Libc, std.sys.ProcSys } {
+priv fn isolated_bloody_cmd(compiler: str, db: str, cwd: str, verb: str) -> std.sys.Command needs { std.os.Libc, std.sys.ProcSys } {
     let cmd: std.sys.Command = std.sys.command(compiler)
     std.sys.in_dir(mut cmd, cwd)
     std.sys.arg(mut cmd, "--db")
@@ -722,35 +722,35 @@ priv fn isolated_blood_cmd(compiler: str, db: str, cwd: str, verb: str) -> std.s
     std.sys.arg(mut cmd, verb)
     let envp: Vec<str> = []
     for kv: str in std.sys.inherited_env() {
-        if kv.starts_with("BLOOD_STD_STORE=") || kv.starts_with("BLOOD_CALLS=") || kv.starts_with("BLOOD_DB=") { continue }
+        if kv.starts_with("BDC_STD_STORE=") || kv.starts_with("BDC_CALLS=") || kv.starts_with("BDC_DB=") { continue }
         envp.push(kv.clone())
     }
-    envp.push("BLOOD_STD_STORE=0")
-    envp.push("BLOOD_CALLS=off")
+    envp.push("BDC_STD_STORE=0")
+    envp.push("BDC_CALLS=off")
     cmd.env = .Some(envp)
     cmd
 }
 
 /// Run `compiler` inside `cwd` against `db` with `--all-errors`, optional `flag`, and `arg`,
-/// stripping inherited store/call env vars and forcing `BLOOD_STD_STORE=0` and `BLOOD_CALLS=off`.
-pub fn run_blood_isolated_flag(compiler: str, db: str, cwd: str, verb: str, flag: str, arg: str) -> std.sys.Output needs { std.sys.Process, std.os.Libc, std.sys.ProcSys } fails { std.sys.IoError } {
-    let cmd: std.sys.Command = isolated_blood_cmd(compiler, db, cwd, verb)
+/// stripping inherited store/call env vars and forcing `BDC_STD_STORE=0` and `BDC_CALLS=off`.
+pub fn run_bloody_isolated_flag(compiler: str, db: str, cwd: str, verb: str, flag: str, arg: str) -> std.sys.Output needs { std.sys.Process, std.os.Libc, std.sys.ProcSys } fails { std.sys.IoError } {
+    let cmd: std.sys.Command = isolated_bloody_cmd(compiler, db, cwd, verb)
     if flag.len > 0u64 { std.sys.arg(mut cmd, flag) }
     std.sys.arg(mut cmd, arg)
     std.sys.Process.run_status(cmd)?
 }
 
 /// Run `compiler` inside `cwd` against `db` with `--all-errors` and `args`, stripping
-/// inherited store/call env vars and forcing `BLOOD_STD_STORE=0` and `BLOOD_CALLS=off`.
-pub fn run_blood_isolated_args(compiler: str, db: str, cwd: str, verb: str, args: [str]) -> std.sys.Output needs { std.sys.Process, std.os.Libc, std.sys.ProcSys } fails { std.sys.IoError } {
-    let cmd: std.sys.Command = isolated_blood_cmd(compiler, db, cwd, verb)
+/// inherited store/call env vars and forcing `BDC_STD_STORE=0` and `BDC_CALLS=off`.
+pub fn run_bloody_isolated_args(compiler: str, db: str, cwd: str, verb: str, args: [str]) -> std.sys.Output needs { std.sys.Process, std.os.Libc, std.sys.ProcSys } fails { std.sys.IoError } {
+    let cmd: std.sys.Command = isolated_bloody_cmd(compiler, db, cwd, verb)
     for a: str in args { std.sys.arg(mut cmd, a) }
     std.sys.Process.run_status(cmd)?
 }
 
 /// Run `compiler` inside `cwd` against `db` with `--all-errors` and `arg`.
-pub fn run_blood_isolated(compiler: str, db: str, cwd: str, verb: str, arg: str) -> std.sys.Output needs { std.sys.Process, std.os.Libc, std.sys.ProcSys } fails { std.sys.IoError } {
-    run_blood_isolated_flag(compiler, db, cwd, verb, "", arg)?
+pub fn run_bloody_isolated(compiler: str, db: str, cwd: str, verb: str, arg: str) -> std.sys.Output needs { std.sys.Process, std.os.Libc, std.sys.ProcSys } fails { std.sys.IoError } {
+    run_bloody_isolated_flag(compiler, db, cwd, verb, "", arg)?
 }
 
 priv fn has_diag_line(text: str, kind: str, target: str) -> bool {
@@ -762,7 +762,7 @@ priv fn has_diag_line(text: str, kind: str, target: str) -> bool {
 
 test "PoolTasks requires .Scheduler capability while Tasks.Deterministic compiles in caps: [] packages" {
     provide { std.os.Libc, std.sys.ProcSys, std.sys.SystemFs, std.sys.SystemProcess } {
-        let compiler: str = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_WS_TEST_COMPILER") } ?? ""
+        let compiler: str = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_WS_TEST_COMPILER") } ?? ""
         assert compiler.len > 0u64
         let std_root: str = find_std_root()?
         assert std_root.len > 0u64
@@ -797,21 +797,21 @@ test "PoolTasks requires .Scheduler capability while Tasks.Deterministic compile
         let borrowed = "fn borrowed(xs: [u64]) -> Vec<u64> needs { std.tasks.Tasks } { scope { std.tasks.par_map(xs, |x: u64| -> u64 { let job = fork { x }; job.join_ok() }) } }\n"
         std.sys.Fs.write("$ws/ok_sched/leak.bd", std.bytes.of_str("namespace ok_sched;\n${escaping}$borrowed"))?
 
-        let loaded = run_blood_isolated_flag(compiler, db, ws, "load", "--stage-only", ".")?
+        let loaded = run_bloody_isolated_flag(compiler, db, ws, "load", "--stage-only", ".")?
         if !(loaded.status is std.sys.Exit.Code { code: 0 }) {
             let _ = try std.os.eprint(loaded.stdout); let _ = try std.os.eprint(loaded.stderr)
         }
         assert loaded.status is std.sys.Exit.Code { code: 0 }
 
         let ok_targets: Vec<str> = ["ok_det.main", "ok_sched.main"]
-        let ok_both = run_blood_isolated_args(compiler, db, ws, "check", ok_targets.view_of())?
+        let ok_both = run_bloody_isolated_args(compiler, db, ws, "check", ok_targets.view_of())?
         if !(ok_both.status is std.sys.Exit.Code { code: 0 }) {
             let _ = try std.os.eprint(ok_both.stdout); let _ = try std.os.eprint(ok_both.stderr)
         }
         assert ok_both.status is std.sys.Exit.Code { code: 0 }
 
         let bad_targets: Vec<str> = ["bad_pool.main", "bad_sneak.main", "ok_sched.leak", "ok_sched.borrowed"]
-        let bad_all = run_blood_isolated_args(compiler, db, ws, "check", bad_targets.view_of())?
+        let bad_all = run_bloody_isolated_args(compiler, db, ws, "check", bad_targets.view_of())?
         assert !(bad_all.status is std.sys.Exit.Code { code: 0 })
         let detail = "${bad_all.stdout}${bad_all.stderr}"
         // `PoolTasks` capability checks run in `Access` via `FactsSig.host_reach`, so their
@@ -830,7 +830,7 @@ test "PoolTasks requires .Scheduler capability while Tasks.Deterministic compile
         let pinned = source.replace("pub layer std.tasks.Tasks.Deterministic: Tasks {", "pub layer std.tasks.Tasks.Deterministic: Tasks {\n    let meter: std.cell.Cell<u64> = std.cell.Cell.new<u64>(0u64)")
         assert pinned != source
         std.sys.Fs.write("$ws/std/tasks.bd", std.bytes.of_str(pinned))?
-        let rejected = run_blood_isolated(compiler, db, ws, "check", "ok_det.main")?
+        let rejected = run_bloody_isolated(compiler, db, ws, "check", "ok_det.main")?
         assert !(rejected.status is std.sys.Exit.Code { code: 0 })
         let why = "${rejected.stdout}${rejected.stderr}"
         assert why.contains("worker_violation")
@@ -839,7 +839,7 @@ test "PoolTasks requires .Scheduler capability while Tasks.Deterministic compile
 
 test "parallel maps and mutable chunks borrow a frozen record only until join" {
     provide { std.os.Libc, std.sys.ProcSys, std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess } {
-        let compiler = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_WS_TEST_COMPILER") } ?? ""
+        let compiler = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_WS_TEST_COMPILER") } ?? ""
         let src = find_std_root()?
         assert compiler != "" && src != ""
         let dir = std.r#test.TempDir.with_prefix("scoped_maps")?
@@ -875,13 +875,13 @@ test "parallel maps and mutable chunks borrow a frozen record only until join" {
             "}",
         ], "\n")
         std.sys.write_text(path, source)?
-        assert run_blood_isolated(compiler, db, ws, "load", ".")?.status is .Code(0)
-        let ran = run_blood_isolated(compiler, db, ws, "test", path)?
+        assert run_bloody_isolated(compiler, db, ws, "load", ".")?.status is .Code(0)
+        let ran = run_bloody_isolated(compiler, db, ws, "test", path)?
         if !(ran.status is .Code(0)) { let _ = try std.os.eprint("${ran.stdout}${ran.stderr}") }
         assert ran.status is .Code(0)
         let leak = "fn leak(t: Frozen, xs: [u64]) -> Vec<view u64> needs { std.tasks.Tasks } { std.tasks.par_map(xs, |x: u64| -> view u64 { t.token.scale }) }"
         std.sys.write_text(path, "$source\n$leak\n")?
-        let rejected = run_blood_isolated(compiler, db, ws, "check", path)?
+        let rejected = run_bloody_isolated(compiler, db, ws, "check", path)?
         assert rejected.status is .Code(1)
         assert "${rejected.stdout}${rejected.stderr}".contains("no impl of `Portable`")
     }
@@ -889,7 +889,7 @@ test "parallel maps and mutable chunks borrow a frozen record only until join" {
 
 test "external packages can map and cancel but cannot name task internals or test hooks" {
     provide { std.os.Libc, std.sys.ProcSys, std.sys.SystemFs, std.sys.SystemProcess } {
-        let compiler = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_WS_TEST_COMPILER") } ?? ""
+        let compiler = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_WS_TEST_COMPILER") } ?? ""
         assert compiler.len() > 0
         let src = find_std_root()?
         assert src.len() > 0
@@ -915,10 +915,10 @@ test "external packages can map and cancel but cannot name task internals or tes
             "} }",
         ], "\n")
         std.sys.Fs.write("$ws/client/main.bd", std.bytes.of_str(safe))?
-        let loaded = run_blood_isolated_flag(compiler, db, ws, "load", "--stage-only", ".")?
+        let loaded = run_bloody_isolated_flag(compiler, db, ws, "load", "--stage-only", ".")?
         if !(loaded.status is .Code(0)) { let _ = try std.os.eprint("${loaded.stdout}${loaded.stderr}") }
         assert loaded.status is .Code(0)
-        let ok = run_blood_isolated(compiler, db, ws, "check", "client.safe")?
+        let ok = run_bloody_isolated(compiler, db, ws, "check", "client.safe")?
         assert ok.status is .Code(0)
         let calls: Vec<(str, str)> = [
             ("fire_native_tree", "0, 0"), ("parked_tile", "0"),
@@ -939,7 +939,7 @@ test "external packages can map and cancel but cannot name task internals or tes
                 bad = "${bad}fn raw_$name(arg: std.$ns.$name) { let _ = arg }\n"
             }
             std.sys.Fs.write("$ws/client/bad.bd", std.bytes.of_str(bad))?
-            let rejected = run_blood_isolated(compiler, db, ws, "load", ".")?
+            let rejected = run_bloody_isolated(compiler, db, ws, "load", ".")?
             assert !(rejected.status is .Code(0))
             let why = "${rejected.stdout}${rejected.stderr}"
             for name in types {
@@ -961,7 +961,7 @@ test "external packages can map and cancel but cannot name task internals or tes
         for (rel, fn_name, src_text) in bad_cases {
             let full = "$ws/$rel"
             std.sys.Fs.write(full, std.bytes.of_str(src_text))?
-            let res = run_blood_isolated(compiler, db, ws, "check", full)?
+            let res = run_bloody_isolated(compiler, db, ws, "check", full)?
             let _ = try std.os.remove_all(full)
             assert !(res.status is .Code(0))
             let detail = "${res.stdout}${res.stderr}"
@@ -1266,7 +1266,7 @@ test "par_map_dynamic P1-1 lockout refuses to free while detached workers are in
     assert !par_map_dynamic_lockout(n4, d4, f4, 8u64)
     assert cell_load(n4, std.sync.Ordering.Acquire) == 8u64
 
-    // 2. Live subprocess torture under BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 with real detached
+    // 2. Live subprocess torture under BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1 with real detached
     //    blocking workers still writing heap `str` slots when `scope_exit` returns early (both
     //    inline <=64-chunk bitset and >64-chunk heap `done_bits`).
     let src: Vec<u64> = Vec.with_capacity(260u64)
@@ -1371,7 +1371,7 @@ test "par_for_chunks_mut and par_map_dynamic boundary, u64.MAX, heap-Vec, and >1
 
 test "TaskCell cancel-vs-completion race drops heap Result<str, WordErr> once across PoolTasks and OffPoolTasks" {
     // Race Task.cancel against real worker completion on BOTH PoolTasks and OffPoolTasks so both
-    // arms of the TASK_BOX_DONE + TASK_BOX_CANCELLED atomic handshake fire under BLOOD_RT_SCRUB=1.
+    // arms of the TASK_BOX_DONE + TASK_BOX_CANCELLED atomic handshake fire under BDC_RT_SCRUB=1.
     provide { Tasks = PoolTasks } {
         for round: u64 in 0u64..120u64 {
             scope {
@@ -2588,7 +2588,7 @@ test "a native cancel wakes every waiter outside the hub lock while others regis
 
 /// A host trap inside two nested waits on `tok`: each frame links a wait node with no `defer` to
 /// unregister it, and the inner one runs the trap unwind on top of both intact frames, the way
-/// `@__blood_export_unwind` does before its `_longjmp`: the export depth drops to `outer_depth`,
+/// `@__bloody_export_unwind` does before its `_longjmp`: the export depth drops to `outer_depth`,
 /// then the scope unwind runs (the runtime's [[std.rt.scope_unwind]] when `native`; holding the hub
 /// lock first when `hold_lock`, as a trap inside a hub critical section would). Answers whether both
 /// nodes were chained, then unlinked and unchained.
@@ -4917,7 +4917,7 @@ test "scope_watches holds when Tasks.Deterministic cancels a native Poll.Live wa
 }
 
 /// Pure callers of `scope_cancelled` and `scope_watches` must not pull in `fiber_spawn`/`fiber_join`
-/// via `fibers_active()`, which would mark them `vm_only` and refuse `BLOOD_RT_SCRUB=1` native runs.
+/// via `fibers_active()`, which would mark them `vm_only` and refuse `BDC_RT_SCRUB=1` native runs.
 test "scope_cancelled and scope_watches stay pure without Tasks or fibers" {
     let zero = make_cancel_token(0u64, 0u64)
     let cell = ScopeCell { cell: 0u64 }
@@ -5455,7 +5455,7 @@ priv fn det_trap_unwind_body(want_mask: u64, want_cont: u64, dirty_mask: u64, di
                 assert std.rt.task_tls_read(std.rt.TLS_UNWIND_CLEANUP_HEAD) != 0u64
                 std.rt.task_tls_write(std.rt.TLS_MASK_DEPTH, dirty_mask)
                 std.rt.task_tls_write(std.rt.TLS_CONT_STATE, dirty_cont)
-                // Simulate `@__blood_export_unwind`: `@__blood_ctx_restore_unwind` restores the
+                // Simulate `@__bloody_export_unwind`: `@__bloody_ctx_restore_unwind` restores the
                 // export-entry low 32 mask bits (here `0`) while keeping upper bits, `TLS_EXPORT_DEPTH`
                 // drops, then `scope_unwind` runs the cleanup node (which must keep those low 32 bits).
                 let hi_only = dirty_mask & (std.rt.TLS_MASK_DEPTH_MASK ^ 0xFFFF_FFFF_FFFF_FFFFu64)
@@ -5597,7 +5597,7 @@ test "Tasks.Deterministic det_fork_id isolates job_id values natively inline and
 }
 
 /// The forked half of [[det_trap_job_id_body]]: starts inline with no id, mints one, unwinds the
-/// way `@__blood_export_unwind` does, then traps once the forking job's raw word is back.
+/// way `@__bloody_export_unwind` does, then traps once the forking job's raw word is back.
 priv fn det_trap_job_id_child(want_word: u64) {
     assert std.rt.task_tls_read(std.rt.TLS_JOB_ID) == std.rt.JOB_INLINE_BIT
     let child_id = job_id()

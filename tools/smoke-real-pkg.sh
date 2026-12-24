@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/smoke-real-pkg.sh — the real-package latency, memory and verdict-cache gate.
 #
-#   tools/smoke-real-pkg.sh [options] <blood> <package-dir>
+#   tools/smoke-real-pkg.sh [options] <bloody> <package-dir>
 #
 #   --show SYMBOL      symbol for `show --sig` (default: toml.parse)
 #   --vm-filter TEXT   `-k` filter for the `--engine vm` smoke (default: TOML 1.1)
@@ -27,10 +27,10 @@
 # warm-loop, memory or cache regressions it exists for (v0.0.3) always do. The table it prints is
 # the evidence; a failed step also prints the tail of its output.
 #
-# The compiler runs with HOME and TMPDIR inside the temporary directory and every BLOOD_*
-# variable unset except BLOOD_STD_STORE, BLOOD_THREADS and BLOOD_JOBS, so a
+# The compiler runs with HOME and TMPDIR inside the temporary directory and every BDC_*
+# variable unset except BDC_STD_STORE, BDC_THREADS and BDC_JOBS, so a
 # developer's store, branch or route override cannot leak in. A release binary finds its bundled
-# std-store; a freshly built one needs BLOOD_STD_STORE (`bdc build --std-store DIR`).
+# std-store; a freshly built one needs BDC_STD_STORE (`bdc build --std-store DIR`).
 #
 # Exit status: 0 every step passed, 1 a step failed, 2 bad usage or a missing tool.
 set -u
@@ -69,11 +69,11 @@ done
 [ $# -eq 2 ] || { usage >&2; exit 2; }
 case $min_passed in '' | *[!0-9]*) die "--min-passed must be a number: $min_passed" ;; esac
 
-blood=$1
+bloody=$1
 pkg_src=$2
-[ -f "$blood" ] && [ -x "$blood" ] || die "not an executable: $blood"
+[ -f "$bloody" ] && [ -x "$bloody" ] || die "not an executable: $bloody"
 [ -f "$pkg_src/package.bd" ] || die "no package.bd in $pkg_src"
-blood=$(CDPATH='' cd "$(dirname "$blood")" && pwd)/$(basename "$blood") || die "cannot resolve $blood"
+bloody=$(CDPATH='' cd "$(dirname "$bloody")" && pwd)/$(basename "$bloody") || die "cannot resolve $bloody"
 
 if [ "$(uname -s)" = Darwin ]; then
     time_flag=-l
@@ -91,7 +91,7 @@ if [ -n "${TMPDIR:-}" ]; then
 else
     tmp_base=/tmp
 fi
-work=$(mktemp -d "$tmp_base/blood-real-pkg.XXXXXX") || die "cannot create a temporary directory"
+work=$(mktemp -d "$tmp_base/bdc-real-pkg.XXXXXX") || die "cannot create a temporary directory"
 work=$(CDPATH='' cd -P -- "$work" && pwd -P) || die "cannot resolve temporary directory"
 cleanup() {
     trap '' HUP INT TERM
@@ -149,9 +149,9 @@ time_stats() {
 }
 
 scrub_env() {
-    for v in $(env | sed -n 's/^\(BLOOD_[A-Za-z0-9_]*\)=.*/\1/p'); do
+    for v in $(env | sed -n 's/^\(BDC_[A-Za-z0-9_]*\)=.*/\1/p'); do
         case $v in
-            BLOOD_STD_STORE | BLOOD_THREADS | BLOOD_JOBS) ;;
+            BDC_STD_STORE | BDC_THREADS | BDC_JOBS) ;;
             *) unset "$v" ;;
         esac
     done
@@ -159,7 +159,7 @@ scrub_env() {
     export HOME TMPDIR XDG_CACHE_HOME
 }
 
-# run LABEL MAX_MS MAX_MIB -- blood-args...: run one timed step; leaves its output in $out, its
+# run LABEL MAX_MS MAX_MIB -- bdc-args...: run one timed step; leaves its output in $out, its
 # exit status in $rc, and records the row. The verdict is decided by the caller through `check`.
 run() {
     label=$1 max_ms=$2 max_mib=$3
@@ -172,7 +172,7 @@ run() {
         trap - EXIT HUP INT TERM
         cd "$pkg" || exit 2
         scrub_env
-        exec /usr/bin/time "$time_flag" -o "$tfile" "$blood" --db "$db" "$@"
+        exec /usr/bin/time "$time_flag" -o "$tfile" "$bloody" --db "$db" "$@"
     ) > "$out" 2>&1 || rc=$?
     wall_ms=''
     rss_mib=''
@@ -238,7 +238,7 @@ summary_line() {
     grep -E '(^|[ ])picked=[0-9]+' "$out" | tail -n 1
 }
 
-printf 'smoke-real-pkg: %s\n' "$( (trap - EXIT HUP INT TERM; scrub_env; exec "$blood" --version) 2>&1 | head -n 1)"
+printf 'smoke-real-pkg: %s\n' "$( (trap - EXIT HUP INT TERM; scrub_env; exec "$bloody" --version) 2>&1 | head -n 1)"
 printf 'smoke-real-pkg: package %s (copied to a temporary directory, fresh --db)\n' "$pkg_src"
 
 # check, cold and warm

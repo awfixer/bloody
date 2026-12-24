@@ -1,7 +1,7 @@
 /// Symlink-following file reads, per-plan `NativeProbeMemo` caching, header digests,
 /// strict depfile parsing, authoritative Clang `-header-include-file` classification, and
 /// `#b2-hdr4:` receipt persistence for `native/probe.bd`.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// `path`'s metadata through links, or `None` when it cannot be statted.
 priv fn np_stat_follow(path: str) -> Option<std.sys.Stat> needs { std.os.Libc } {
@@ -36,11 +36,11 @@ priv fn np_stat_mtime_and_id_follow(path: str) -> Option<(i64, Option<std.sys.Fi
 /// `OpenHow.ReadNonBlock` and enforces `FileKind.File` and `max_bytes` before allocating via
 /// `std.sys.Fs.read_regular_bounded`; on `Mem`/`Sim` disks, reads via `disk_read` and rejects
 /// files larger than `max_bytes` with `IoKind.Invalid`.
-priv fn np_disk_read_regular_bounded(mut disk: blood.drive_core.Disk, path: str, max_bytes: u64) -> Vec<u8> fails { NotFound, blood.drive_core.IoFailed } {
+priv fn np_disk_read_regular_bounded(mut disk: bloody.drive_core.Disk, path: str, max_bytes: u64) -> Vec<u8> fails { NotFound, bloody.drive_core.IoFailed } {
     if !disk.is_system() {
-        let raw = blood.drive_core.disk_read(mut disk, path)?
+        let raw = bloody.drive_core.disk_read(mut disk, path)?
         if raw.len() > max_bytes {
-            fail blood.drive_core.fs_io(path, .Invalid)
+            fail bloody.drive_core.fs_io(path, .Invalid)
         }
         return raw
     }
@@ -51,13 +51,13 @@ priv fn np_disk_read_regular_bounded(mut disk: blood.drive_core.Disk, path: str,
             if kind is .NotFound {
                 fail NotFound {}
             }
-            fail blood.drive_core.fs_io(path, kind)
+            fail bloody.drive_core.fs_io(path, kind)
         }
     }
     std.bytes.Bytes.into_vec(move bytes)
 }
 
-priv fn np_disk_read_regular(mut disk: blood.drive_core.Disk, path: str) -> Vec<u8> fails { NotFound, blood.drive_core.IoFailed } {
+priv fn np_disk_read_regular(mut disk: bloody.drive_core.Disk, path: str) -> Vec<u8> fails { NotFound, bloody.drive_core.IoFailed } {
     np_disk_read_regular_bounded(mut disk, path, std.sys.MAX_FILE_LEN)?
 }
 
@@ -97,7 +97,7 @@ priv fn np_memo_scan(raw_bytes: [u8], scan: [u8], marks: [u64]) -> NativeMemoFil
         .Ok
     }
     NativeMemoFile {
-        digest: blood.digest("b2.native.file.v1", raw_bytes),
+        digest: bloody.digest("b2.native.file.v1", raw_bytes),
         ponce,
         mutes_dt,
         sys_hdr,
@@ -164,7 +164,7 @@ priv fn np_memo_flush(mut memo: NativeProbeMemo, mut todo_paths: Vec<str>, mut t
 /// Read, hash, and scan every unique path in `paths` absent from `memo` once, preserving
 /// first-error order on the calling thread and fanning out pure hashing/scanning across
 /// `PoolTasks` in bounded chunks when a batch has at least `NP_PREFETCH_PAR_MIN` files.
-priv fn np_memo_prefetch(mut disk: blood.drive_core.Disk, mut memo: NativeProbeMemo, paths: [str]) fails { NotFound, blood.drive_core.IoFailed } {
+priv fn np_memo_prefetch(mut disk: bloody.drive_core.Disk, mut memo: NativeProbeMemo, paths: [str]) fails { NotFound, bloody.drive_core.IoFailed } {
     let todo_paths: Vec<str> = []
     let todo_raws: Vec<Vec<u8>> = []
     let pending = Set.new<str>()
@@ -181,7 +181,7 @@ priv fn np_memo_prefetch(mut disk: blood.drive_core.Disk, mut memo: NativeProbeM
 }
 
 /// `path`'s mtime in whole seconds and its `FileId`, statted once per memo.
-priv fn np_memo_stat(mut memo: NativeProbeMemo, path: str) -> (i64, std.sys.FileId) needs { std.os.Libc } fails { blood.drive_core.IoFailed } {
+priv fn np_memo_stat(mut memo: NativeProbeMemo, path: str) -> (i64, std.sys.FileId) needs { std.os.Libc } fails { bloody.drive_core.IoFailed } {
     let slot = memo.files.index_of_str_opt(path)
     match slot {
         .Some(idx) => {
@@ -193,8 +193,8 @@ priv fn np_memo_stat(mut memo: NativeProbeMemo, path: str) -> (i64, std.sys.File
         }
         .None => ()
     }
-    let .Some(st) = np_stat_follow(path) else { fail blood.drive_core.IoFailed { path: path.clone(), code: std.os.EIO } }
-    let .Some(fid) = st.file_id() else { fail blood.drive_core.IoFailed { path: path.clone(), code: std.os.EIO } }
+    let .Some(st) = np_stat_follow(path) else { fail bloody.drive_core.IoFailed { path: path.clone(), code: std.os.EIO } }
+    let .Some(fid) = st.file_id() else { fail bloody.drive_core.IoFailed { path: path.clone(), code: std.os.EIO } }
     let sec = np_timestamp_floor_sec(st.modified)
     if slot is .Some(idx) {
         memo.files.with_value_mut<str, NativeMemoFile>(idx, |mut f: NativeMemoFile| -> () {
@@ -280,7 +280,7 @@ priv enum NpNonIncResult {
 /// included target preprocessed). Distinguishes `.Absent` (`NotFound`) from `.Failed` (oversized,
 /// unreadable, unterminated, or malformed) so `-c` verification falls back only on `.Absent`.
 priv fn np_non_included_deps(
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     deps: NativeDeps,
     src_path: str,
     inc_path: str,
@@ -294,7 +294,7 @@ priv fn np_non_included_deps(
         std.text.from_utf8(np_disk_read_regular_bounded(mut disk, inc_path, max_bytes)?)?
     } catch {
         NotFound { .. } => return .Absent
-        blood.drive_core.IoFailed { .. } => return .Failed
+        bloody.drive_core.IoFailed { .. } => return .Failed
         std.Malformed { .. } => return .Failed
     }
     if inc_text.len() > 0 && !inc_text.ends_with("\n") { return .Failed }
@@ -391,7 +391,7 @@ priv enum NpIncLogResolved {
 }
 
 priv fn np_resolve_inc_log(
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     deps: NativeDeps,
     src_path: str,
     inc_path: str,
@@ -464,13 +464,13 @@ priv fn np_append_depfile_entries(mut dep_text: str, added: Vec<str>) -> bool {
 /// every input's `FileId` (so breaking a `#pragma once` hardlink invalidates even when Clang skipped
 /// the second path). `native_preprocessor_digest` then adds raw `SOURCE_DATE_EPOCH`.
 priv fn np_headers_digest_memo(
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     mut memo: NativeProbeMemo,
     paths: Vec<str>,
     dotdots: Vec<(str, str)>,
     date_time: bool,
     pure_embeds: Set<str>,
-) -> (blood.Hash, bool) needs { std.os.Libc } fails { NotFound, blood.drive_core.IoFailed } {
+) -> (bloody.Hash, bool) needs { std.os.Libc } fails { NotFound, bloody.drive_core.IoFailed } {
     let h = std.hash.Blake3.derive_key("b2.native.headers.v3")
     let ponce = false
     let dt = date_time
@@ -549,19 +549,19 @@ priv fn np_headers_digest_memo(
             np_hash_field(mut h, np_file_id_key(fid))
         }
     }
-    let raw = blood.hash_from_bytes(h.finish())
+    let raw = bloody.hash_from_bytes(h.finish())
     (native_preprocessor_digest(raw, provide { std.sys.SystemEnv } { std.sys.Env.var_bytes("SOURCE_DATE_EPOCH") }), ponce)
 }
 
 /// Prefetch `paths` once into `memo` and compute `np_headers_digest_memo`.
 priv fn np_headers_digest(
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     mut memo: NativeProbeMemo,
     paths: Vec<str>,
     dotdots: Vec<(str, str)>,
     date_time: bool,
     pure_embeds: Set<str>,
-) -> (blood.Hash, bool) needs { std.os.Libc } fails { NotFound, blood.drive_core.IoFailed } {
+) -> (bloody.Hash, bool) needs { std.os.Libc } fails { NotFound, bloody.drive_core.IoFailed } {
     np_memo_prefetch(mut disk, mut memo, paths.view_of())?
     np_headers_digest_memo(mut disk, mut memo, paths, dotdots, date_time, pure_embeds)?
 }
@@ -660,8 +660,8 @@ priv fn np_parse_depfile_strict_deps(text: str, src_path: str) -> Option<NativeD
 /// were taken from. Answers whether it landed.
 priv fn np_save_receipt(
     dep_cache: str,
-    hdr: blood.Hash,
-    guard: blood.Hash,
+    hdr: bloody.Hash,
+    guard: bloody.Hash,
     date_time: bool,
     pure_list: Option<Vec<str>>,
     dep_text: str,
@@ -698,7 +698,7 @@ priv fn np_save_receipt(
 /// missing or unreadable file (a FIFO swapped in reads as one, and the re-probe is bounded by
 /// `probe_timeout_ns`), or a changed listing.
 priv fn np_try_receipt(
-    mut disk: blood.drive_core.Disk,
+    mut disk: bloody.drive_core.Disk,
     mut memo: NativeProbeMemo,
     plan: NativePlan,
     src: NativeSource,
@@ -706,12 +706,12 @@ priv fn np_try_receipt(
     src_path: str,
     roots: Vec<str>,
     flags: Vec<str>,
-) -> Option<NativeProbed> needs { std.os.Libc } fails { blood.drive_core.IoFailed } {
+) -> Option<NativeProbed> needs { std.os.Libc } fails { bloody.drive_core.IoFailed } {
     let text = try {
         std.text.from_utf8(np_disk_read_regular(mut disk, dep_cache)?)?
     } catch {
         NotFound { .. } => return .None
-        blood.drive_core.IoFailed { .. } => return .None
+        bloody.drive_core.IoFailed { .. } => return .None
         std.Malformed { .. } => return .None
     }
     if !text.starts_with(NATIVE_DEP_CACHE_MAGIC) { return .None }
@@ -770,14 +770,14 @@ priv fn np_try_receipt(
             if checked.insert(r.clone()) && np_stat_follow(r) is .None { return .None }
         }
         if np_check_external_deps(plan, src.pkg, src.confine_root, src_path, deps, mut memo) is .Some(msg) {
-            fail blood.drive_core.IoFailed { path: msg, code: std.os.EPERM }
+            fail bloody.drive_core.IoFailed { path: msg, code: std.os.EPERM }
         }
     }
     let (now, ponce) = try {
         np_headers_digest(mut disk, mut memo, deps.paths, deps.dotdots, date_time, pure_embeds)?
     } catch {
         NotFound { .. } => return .None
-        blood.drive_core.IoFailed { .. } => return .None
+        bloody.drive_core.IoFailed { .. } => return .None
     }
     if now.hex() != head[0] { return .None }
     if !date_time && np_any_local_sys_mute(plan, roots, flags, deps.paths, deps.dotdots, pure_embeds, mut memo) {

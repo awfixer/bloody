@@ -2,7 +2,7 @@
 /// `buf_slice` once before the loop so the header is not reloaded across aliased stores or calls
 /// (such as `for v in edges[u]` with `parent[v] = u` and `queue.push(v)`), and the bounds prover
 /// discharges both the snapshot slice and every inner-loop element access to `Bounds.Proved`.
-namespace blood.check;
+namespace bloody.check;
 
 priv const FSH_EXTRA: str = "namespace p;\nstruct Pair { xs: std.Vec<u64>, ys: std.Vec<u64> }\nenum Act { Msg { payload: std.Vec<u64> }, None }\nfn push_u64(mut q: std.Vec<u64>, x: u64) { std.buf_push<u64>(mut q.items, x) }\nfn push_ys(mut g: Pair, x: u64) { std.buf_push<u64>(mut g.ys.items, x) }\nfn make_row() -> std.Vec<u64> { let v = std.Vec.new<u64>(); std.buf_push<u64>(mut v.items, 7u64); v }\nfn make_acts() -> std.Vec<Act> { let v = std.Vec.new<Act>(); std.buf_push<Act>(mut v.items, Act.Msg { payload: make_row() }); v }\nfn make_act_pairs() -> std.Vec<(u64, Act)> { let v = std.Vec.new<(u64, Act)>(); std.buf_push<(u64, Act)>(mut v.items, (1u64, Act.None)); v }\nfn read_acts(xs: [Act]) -> u64 { let _ = xs; 1u64 }\nfn touch_str(s: str) -> u64 { s.len }\n"
 
@@ -17,11 +17,11 @@ priv struct FshCounts {
     buf_idx_proved: u64 = 0
 }
 
-priv fn fsh_plan(src: str, want: str) -> (Vec<compiler.BirTypeNode>, compiler.BirFunction) fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported, compiler.InvalidBir } {
-    let p = blood.own.compile_probe_closed(std.text.concat(FSH_EXTRA, src), want)?
+priv fn fsh_plan(src: str, want: str) -> (Vec<compiler.BirTypeNode>, compiler.BirFunction) fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported, compiler.InvalidBir } {
+    let p = bloody.own.compile_probe_closed(std.text.concat(FSH_EXTRA, src), want)?
     assert p.verdict == "accepted"
-    let checked = blood.own.check_body_full(p.cfg.clone(), p.env.clone(), p.callees.clone(), Option<u32>.None)?
-    let res = blood.link.plan_unit(checked, [], p.env.clone())?
+    let checked = bloody.own.check_body_full(p.cfg.clone(), p.env.clone(), p.callees.clone(), Option<u32>.None)?
+    let res = bloody.link.plan_unit(checked, [], p.env.clone())?
     (res.unit.types.clone(), res.function)
 }
 
@@ -195,7 +195,7 @@ test "for over nested Vec[u] hoists proved BufSlice and eliminates inner-loop bo
     assert c2.buf_idx_checked >= 1
     assert !fsh_buf_header_in_loop(f2)
     let ir2 = fsh_emit_nested_u64_ir(t2, f2, "fsh.sum_neighbors")?
-    assert std.text.count(ir2, "call void @__blood_trap_bounds") == 2u64
+    assert std.text.count(ir2, "call void @__bloody_trap_bounds") == 2u64
     assert std.text.count(ir2, "\nidx_trap_") == 1u64
     assert std.text.count(ir2, "\nbs_trap_") == 1u64
     assert !ir2.contains("bg_trap_") && !ir2.contains("bg_ok_") && !ir2.contains("bsl_trap_")
@@ -204,7 +204,7 @@ test "for over nested Vec[u] hoists proved BufSlice and eliminates inner-loop bo
     // Read-only body over `edges[u]` emits exactly 1 bounds trap (outer `edges[u]`) and 0 in loop.
     let (t0, f0) = fsh_plan("fn sum_row(edges: std.Vec<std.Vec<u64>>, u: u64) -> u64 { let acc: u64 = 0u64; for v in edges[u] { acc = acc + v }; acc }", ".sum_row")?
     let ir0 = fsh_emit_nested_u64_ir(t0, f0, "fsh.sum_row")?
-    assert std.text.count(ir0, "call void @__blood_trap_bounds") == 1u64
+    assert std.text.count(ir0, "call void @__bloody_trap_bounds") == 1u64
     assert std.text.count(ir0, "\nidx_trap_") == 1u64
     assert !ir0.contains("bs_trap_") && !ir0.contains("bg_trap_") && !ir0.contains("bg_ok_") && !ir0.contains("bsl_trap_")
     assert ir0.contains("bsl_done_")
@@ -253,11 +253,11 @@ test "for over mut struct field, local alias, indexed struct field, rvalue and s
 }
 
 test "for slice hoist preserves mutation soundness and aliased_loop_source diagnostics" {
-    let mut_param = blood.own.compile_probe_closed(std.text.concat(FSH_EXTRA, "fn bad(mut xs: std.Vec<u64>) -> u64 { for v in xs { std.Vec.push<u64>(mut xs, v) }; 0u64 }"), ".bad")?.verdict
-    let mut_local = blood.own.compile_probe_closed(std.text.concat(FSH_EXTRA, "fn bad() -> u64 { let xs = make_row(); for v in xs { std.Vec.push<u64>(mut xs, v) }; 0u64 }"), ".bad")?.verdict
-    let mut_field = blood.own.compile_probe_closed(std.text.concat(FSH_EXTRA, "fn bad(mut g: Pair) -> u64 { for v in g.xs { std.Vec.push<u64>(mut g.xs, v) }; 0u64 }"), ".bad")?.verdict
-    let mut_outer = blood.own.compile_probe_closed(std.text.concat(FSH_EXTRA, "fn bad(mut edges: std.Vec<std.Vec<u64>>, u: u64) -> u64 { for _ in edges[u] { std.Vec.push<std.Vec<u64>>(mut edges, std.Vec.new<u64>()) }; 0u64 }"), ".bad")?.verdict
-    let ok_break = blood.own.compile_probe_closed(std.text.concat(FSH_EXTRA, "fn ok(mut g: Pair) -> u64 { for v in g.xs { std.Vec.push<u64>(mut g.xs, v); break v } else { 0u64 } }"), ".ok")?.verdict
+    let mut_param = bloody.own.compile_probe_closed(std.text.concat(FSH_EXTRA, "fn bad(mut xs: std.Vec<u64>) -> u64 { for v in xs { std.Vec.push<u64>(mut xs, v) }; 0u64 }"), ".bad")?.verdict
+    let mut_local = bloody.own.compile_probe_closed(std.text.concat(FSH_EXTRA, "fn bad() -> u64 { let xs = make_row(); for v in xs { std.Vec.push<u64>(mut xs, v) }; 0u64 }"), ".bad")?.verdict
+    let mut_field = bloody.own.compile_probe_closed(std.text.concat(FSH_EXTRA, "fn bad(mut g: Pair) -> u64 { for v in g.xs { std.Vec.push<u64>(mut g.xs, v) }; 0u64 }"), ".bad")?.verdict
+    let mut_outer = bloody.own.compile_probe_closed(std.text.concat(FSH_EXTRA, "fn bad(mut edges: std.Vec<std.Vec<u64>>, u: u64) -> u64 { for _ in edges[u] { std.Vec.push<std.Vec<u64>>(mut edges, std.Vec.new<u64>()) }; 0u64 }"), ".bad")?.verdict
+    let ok_break = bloody.own.compile_probe_closed(std.text.concat(FSH_EXTRA, "fn ok(mut g: Pair) -> u64 { for v in g.xs { std.Vec.push<u64>(mut g.xs, v); break v } else { 0u64 } }"), ".ok")?.verdict
     assert mut_param == "aliased_loop_source"
     assert mut_local == "aliased_loop_source"
     assert mut_field == "aliased_loop_source"
@@ -317,37 +317,37 @@ priv enum FshTag { A, B { v: u64 } }
 @derive(Copy)
 priv struct FshEmpty {}
 
-priv fn fsh_copy_probe(src: str, want: str) -> blood.own.ProbeBody fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
-    blood.own.compile_probe_closed(std.text.concat(FSH_COPY_EXTRA, src), want)?
+priv fn fsh_copy_probe(src: str, want: str) -> bloody.own.ProbeBody fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
+    bloody.own.compile_probe_closed(std.text.concat(FSH_COPY_EXTRA, src), want)?
 }
 
-priv fn fsh_copy_plan(src: str, want: str) -> (Vec<compiler.BirTypeNode>, compiler.BirFunction) fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported, compiler.InvalidBir } {
+priv fn fsh_copy_plan(src: str, want: str) -> (Vec<compiler.BirTypeNode>, compiler.BirFunction) fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported, compiler.InvalidBir } {
     let p = fsh_copy_probe(src, want)?
     assert p.verdict == "accepted"
-    let checked = blood.own.check_body_full(p.cfg.clone(), p.env.clone(), p.callees.clone(), Option<u32>.None)?
-    let res = blood.link.plan_unit(checked, [], p.env.clone())?
+    let checked = bloody.own.check_body_full(p.cfg.clone(), p.env.clone(), p.callees.clone(), Option<u32>.None)?
+    let res = bloody.link.plan_unit(checked, [], p.env.clone())?
     (res.unit.types.clone(), res.function)
 }
 
-priv fn fsh_cfg_count_intrinsic(g: blood.cfg.Cfg, want: blood.intrinsics.IntrinsicId) -> u64 {
+priv fn fsh_cfg_count_intrinsic(g: bloody.cfg.Cfg, want: bloody.intrinsics.IntrinsicId) -> u64 {
     let n: u64 = 0u64
     for op in g.ops.rows {
-        if op is blood.cfg.Op.Intrinsic { row, .. } && row == want { n += 1u64 }
+        if op is bloody.cfg.Op.Intrinsic { row, .. } && row == want { n += 1u64 }
     }
     n
 }
 
-priv fn fsh_assert_elem_reads_copy(src: str, want: str) fails { std.Malformed, NotFound, blood.Rejected, blood.Unsupported } {
+priv fn fsh_assert_elem_reads_copy(src: str, want: str) fails { std.Malformed, NotFound, bloody.Rejected, bloody.Unsupported } {
     let p = fsh_copy_probe(src, want)?
     assert p.verdict == "accepted"
-    let checked = blood.own.check_body_full(p.cfg.clone(), p.env.clone(), p.callees.clone(), Option<u32>.None)?
+    let checked = bloody.own.check_body_full(p.cfg.clone(), p.env.clone(), p.callees.clone(), Option<u32>.None)?
     let seen: u64 = 0u64
     for oi in 0..p.cfg.ops.rows.len() {
-        if p.cfg.ops.rows[oi] is blood.cfg.Op.Read { site, .. } {
-            let ui = blood.Ordinal.index(site)
-            let pl = p.cfg.places.rows[blood.Ordinal.index(p.cfg.uses.rows[ui].place)]
+        if p.cfg.ops.rows[oi] is bloody.cfg.Op.Read { site, .. } {
+            let ui = bloody.Ordinal.index(site)
+            let pl = p.cfg.places.rows[bloody.Ordinal.index(p.cfg.uses.rows[ui].place)]
             if pl.indexes() {
-                assert checked.mode.releases[ui] == blood.Release.Copy
+                assert checked.mode.releases[ui] == bloody.Release.Copy
                 seen += 1u64
             }
         }
@@ -385,8 +385,8 @@ test "for over plain-bits Copy Vec elements hoists proved BufSlice and lowers in
     // Consuming `for p in move xs` over a `Copy` element stays on `ForDrain` (`buf_take`).
     let drain = fsh_copy_probe("fn f(move xs: std.Vec<Point>) -> u64 { let a: u64 = 0u64; for p in move xs { a = a + p.x + p.y }; a }", ".f")?
     assert drain.verdict == "accepted"
-    assert fsh_cfg_count_intrinsic(drain.cfg, blood.intrinsics.IntrinsicId.BufSlice) == 0u64
-    assert fsh_cfg_count_intrinsic(drain.cfg, blood.intrinsics.IntrinsicId.BufTake) >= 1u64
+    assert fsh_cfg_count_intrinsic(drain.cfg, bloody.intrinsics.IntrinsicId.BufSlice) == 0u64
+    assert fsh_cfg_count_intrinsic(drain.cfg, bloody.intrinsics.IntrinsicId.BufTake) >= 1u64
 }
 
 test "for over affine, reference, fn, scope-ref, and generic Copy Vec elements stays on vec_get" {
@@ -416,8 +416,8 @@ test "for over affine, reference, fn, scope-ref, and generic Copy Vec elements s
     for (src, want) in generic_cases {
         let p = fsh_copy_probe(src, want)?
         assert p.verdict == "accepted"
-        assert fsh_cfg_count_intrinsic(p.cfg, blood.intrinsics.IntrinsicId.BufSlice) == 0u64
-        assert fsh_cfg_count_intrinsic(p.cfg, blood.intrinsics.IntrinsicId.BufGet) >= 1u64
+        assert fsh_cfg_count_intrinsic(p.cfg, bloody.intrinsics.IntrinsicId.BufSlice) == 0u64
+        assert fsh_cfg_count_intrinsic(p.cfg, bloody.intrinsics.IntrinsicId.BufGet) >= 1u64
     }
 }
 

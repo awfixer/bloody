@@ -14,7 +14,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-static const uint32_t k_blood_android_quad_vert_spv[] = {
+static const uint32_t k_bloody_android_quad_vert_spv[] = {
     0x07230203u, 0x00010300u, 0x000d000bu, 0x0000014eu, 0x00000000u, 0x00020011u, 0x00000001u, 0x0006000bu,
     0x00000001u, 0x4c534c47u, 0x6474732eu, 0x3035342eu, 0x00000000u, 0x0003000eu, 0x00000000u, 0x00000001u,
     0x001a000fu, 0x00000000u, 0x00000004u, 0x6e69616du, 0x00000000u, 0x00000009u, 0x0000000bu, 0x0000000du,
@@ -200,10 +200,10 @@ static const uint32_t k_blood_android_quad_vert_spv[] = {
     0x000000c2u, 0x0000003cu, 0x0003003eu, 0x00000135u, 0x00000134u, 0x000200f9u, 0x00000136u, 0x000200f8u,
     0x00000136u, 0x000100fdu, 0x00010038u,
 };
-_Static_assert(sizeof(k_blood_android_quad_vert_spv) % 4u == 0u,
+_Static_assert(sizeof(k_bloody_android_quad_vert_spv) % 4u == 0u,
                "quad.vert SPIR-V size must be a multiple of 4 bytes");
 
-static const uint32_t k_blood_android_quad_frag_spv[] = {
+static const uint32_t k_bloody_android_quad_frag_spv[] = {
     0x07230203u, 0x00010300u, 0x000d000bu, 0x000015a7u, 0x00000000u, 0x00020011u, 0x00000001u, 0x0006000bu,
     0x00000001u, 0x4c534c47u, 0x6474732eu, 0x3035342eu, 0x00000000u, 0x0003000eu, 0x00000000u, 0x00000001u,
     0x0010000fu, 0x00000004u, 0x00000004u, 0x6e69616du, 0x00000000u, 0x00000359u, 0x0000036cu, 0x000003a0u,
@@ -1361,5 +1361,5 @@ static const uint32_t k_blood_android_quad_frag_spv[] = {
     0x000200f8u, 0x000008d0u, 0x0003003eu, 0x00000751u, 0x00001353u, 0x000200f9u, 0x000008d3u, 0x000200f8u,
     0x000008d3u, 0x000100fdu, 0x00010038u,
 };
-_Static_assert(sizeof(k_blood_android_quad_frag_spv) % 4u == 0u,
+_Static_assert(sizeof(k_bloody_android_quad_frag_spv) % 4u == 0u,
                "quad.frag SPIR-V size must be a multiple of 4 bytes");

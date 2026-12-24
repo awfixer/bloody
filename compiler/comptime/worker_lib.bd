@@ -3,19 +3,19 @@
 /// directory's own descriptor on POSIX, `LoadLibraryExW` of a checked path on Windows), the table
 /// of at most `WK_MAX_LIBS` loaded libraries (`LoadLib`), and one run against a loaded library
 /// (`RunWire`: a forked child on POSIX, the worker process itself on Windows).
-namespace blood.comptime;
+namespace bloody.comptime;
 
 /// Every symbol a Resident comptime library must export, in `LibSlot` order; the last is the
-/// 32-byte `blood_comptime_abi` digest (data, never called).
+/// 32-byte `bloody_comptime_abi` digest (data, never called).
 priv const WK_LIB_SYMBOLS: [str; 8] = [
     COMPTIME_WRAP_SYMBOL,
-    "blood_comptime_alloc",
-    "blood_comptime_rt_init",
-    "blood_comptime_quote_setup",
-    "blood_comptime_quote_log",
-    "blood_comptime_quote_len",
-    "blood_comptime_free_buf",
-    "blood_comptime_abi",
+    "bloody_comptime_alloc",
+    "bloody_comptime_rt_init",
+    "bloody_comptime_quote_setup",
+    "bloody_comptime_quote_log",
+    "bloody_comptime_quote_len",
+    "bloody_comptime_free_buf",
+    "bloody_comptime_abi",
 ]
 priv const WK_LIB_ABI: u64 = 7u64
 
@@ -26,12 +26,12 @@ pub const WK_MAX_LIBS: u64 = 256u64
 
 /// Load a content-addressed Resident library (`compile_comptime_lib`) under slot `key`. The
 /// library must embed `el_lib_abi(key, in_size, in_align, out_size, out_align, in_borrowed)` as
-/// `blood_comptime_abi`, so a slot key can never name another entry's library, layout or input
+/// `bloody_comptime_abi`, so a slot key can never name another entry's library, layout or input
 /// ownership. `in_borrowed`: the entry only reads its input, so the caller still owns it after the
 /// call (`el_in_borrowed`).
 @derive(bind.Pack)
 pub struct WorkerLibReq {
-    pub key: blood.Hash,
+    pub key: bloody.Hash,
     pub lib_path: str,
     pub in_size: u64,
     pub in_align: u64,
@@ -213,7 +213,7 @@ priv fn wk_expect_eof_until(fd: i32, deadline: u64) -> WkEof needs { std.os.Libc
 /// library and checks its ABI digest and every entry point. A miss while all `WK_MAX_LIBS` are
 /// taken is refused with `WORKER_RECYCLED` (the dispatcher then retires the worker), and a
 /// rejected load releases its mapping.
-priv fn wk_handle_load_lib(mut libs: Map<blood.Hash, LibSlot>, req: WorkerLibReq) -> WorkerResp needs { std.os.Libc, std.sys.Fs } {
+priv fn wk_handle_load_lib(mut libs: Map<bloody.Hash, LibSlot>, req: WorkerLibReq) -> WorkerResp needs { std.os.Libc, std.sys.Fs } {
     if req.in_size > WORKER_MAX_VALUE_BYTES || req.out_size > WORKER_MAX_VALUE_BYTES {
         return wk_load_fault_resp(.IoSizeLimit)
     }
@@ -256,8 +256,8 @@ priv fn wk_handle_load_lib(mut libs: Map<blood.Hash, LibSlot>, req: WorkerLibReq
 }
 
 /// Resolve every `WK_LIB_SYMBOLS` entry of a pinned library and check its embedded
-/// `blood_comptime_abi` against `want`; the caller releases the library on `Err`.
-priv fn wk_lib_check(lib: WkPinnedLib, want: blood.Hash) -> Result<Vec<u64>, LoadLibFault> needs { std.sys.Fs } {
+/// `bloody_comptime_abi` against `want`; the caller releases the library on `Err`.
+priv fn wk_lib_check(lib: WkPinnedLib, want: bloody.Hash) -> Result<Vec<u64>, LoadLibFault> needs { std.sys.Fs } {
     if !wk_single_threaded() { return .Err(.SpawnedThread) }
     let fps: Vec<u64> = []
     for name in WK_LIB_SYMBOLS {
@@ -272,7 +272,7 @@ priv fn wk_lib_check(lib: WkPinnedLib, want: blood.Hash) -> Result<Vec<u64>, Loa
     let abi_bytes: Vec<u8> = Vec.with_capacity(32u64)
     for i in 0u64..32u64 { abi_bytes.push(wk_load_u8(abi_addr, i)) }
     let want_bytes = el_abi_bytes(want)
-    if want == blood.zero_hash() || !abi_bytes.view_of().eq(want_bytes.view_of()) {
+    if want == bloody.zero_hash() || !abi_bytes.view_of().eq(want_bytes.view_of()) {
         return .Err(.AbiDigestMismatch)
     }
     .Ok(fps)
@@ -299,7 +299,7 @@ priv fn wk_libs_dir_existing() -> Option<str> needs { std.os.Libc, std.sys.Fs } 
 }
 
 /// `base/libs`, created private (`0700`; owner-only under a protected DACL on Windows,
-/// `blood.dev.ensure_private_dir`), under the canonical spelling of `base`: `base` resolves once
+/// `bloody.dev.ensure_private_dir`), under the canonical spelling of `base`: `base` resolves once
 /// and must be a private directory, then `libs` itself is checked without following a link
 /// (`wk_private_dir_ok`) and must already be canonical, so a `libs` symlink or junction, even to
 /// another private directory, is refused.
@@ -313,9 +313,9 @@ priv fn wk_libs_dir_at(base: str, create: bool) -> Option<str> needs { std.os.Li
     if !wk_private_dir_ok(canon_base) { return Option.None }
     let libs = wk_path_in(canon_base, "libs")
     if create && std.os.target() == std.os.Os.Windows {
-        if (try blood.dev.ensure_private_dir(libs)).is_err() { return Option.None }
+        if (try bloody.dev.ensure_private_dir(libs)).is_err() { return Option.None }
     } else if create {
-        std.os.mkdir(libs, blood.dev.PRIVATE_DIR_CREATE_MODE) ?? ()
+        std.os.mkdir(libs, bloody.dev.PRIVATE_DIR_CREATE_MODE) ?? ()
     }
     if !wk_private_dir_ok(libs) { return Option.None }
     let canon = std.sys.Fs.resolve(libs) ?? return Option.None
@@ -324,9 +324,9 @@ priv fn wk_libs_dir_at(base: str, create: bool) -> Option<str> needs { std.os.Li
 }
 
 /// Whether `p` itself (no link followed) is a private directory: `wk_private_dir_stat_ok` of its
-/// `lstat` on POSIX, its owner and DACL on Windows (`blood.dev.win_path_private`).
+/// `lstat` on POSIX, its owner and DACL on Windows (`bloody.dev.win_path_private`).
 priv fn wk_private_dir_ok(p: str) -> bool needs { std.os.Libc } {
-    if std.os.target() == std.os.Os.Windows { return blood.dev.win_path_private(p, true) }
+    if std.os.target() == std.os.Os.Windows { return bloody.dev.win_path_private(p, true) }
     wk_private_dir_stat_ok(std.os.lstat(p) ?? return false)
 }
 
@@ -335,22 +335,22 @@ priv const WK_MODE_PRIVATE: u16 = 0x01C0u16 // 0o700 (owner rwx only, no special
 
 /// Whether `st`'s owner and permission bits are strictly `0700` (owner rwx only, no group/other or
 /// setuid/setgid/sticky bits) for this UID. POSIX only: on Windows the mode carries no owner, so
-/// the path's owner and DACL answer instead (`blood.dev.win_path_private`).
+/// the path's owner and DACL answer instead (`bloody.dev.win_path_private`).
 priv fn wk_owner_only(st: std.sys.CStat) -> bool {
     std.os.target() is std.os.Os.Linux | std.os.Os.MacOs
         && (std.sys.stat_mode(st) & WK_MODE_PERM_MASK) == WK_MODE_PRIVATE
-        && std.sys.stat_uid(st) == blood.dev.worker_uid()
+        && std.sys.stat_uid(st) == bloody.dev.worker_uid()
 }
 
 /// Whether `st` is a real `0700` directory (never a link or junction, no group/other or special
-/// bits) owned by this UID (`S_IFDIR | 0o700`, matching `blood.dev.PRIVATE_DIR_MODE`).
+/// bits) owned by this UID (`S_IFDIR | 0o700`, matching `bloody.dev.PRIVATE_DIR_MODE`).
 priv fn wk_private_dir_stat_ok(st: std.sys.CStat) -> bool {
     (std.sys.stat_mode(st) & 61440u16) == 16384u16 && wk_owner_only(st)
 }
 
 /// Whether `st` is a regular file (never a link) whose POSIX mode is strictly `0700` and owned by
 /// this UID. On Windows only the kind: every caller there also checks the path's owner and DACL
-/// (`blood.dev.win_path_private`).
+/// (`bloody.dev.win_path_private`).
 priv fn wk_lib_stat_ok(st: std.sys.CStat) -> bool {
     (std.sys.stat_mode(st) & 61440u16) == 32768u16 && (std.os.target() == std.os.Os.Windows || wk_owner_only(st))
 }
@@ -384,14 +384,14 @@ priv fn wk_lib_path_ok(path: str) -> bool needs { std.os.Libc, std.sys.Fs } {
 /// hang) and `fstat`-checked. Linux loads that very inode with `dlopen_verified_fd` (an unaliased
 /// `/proc/self/fd` slot reserved through the directory descriptor). macOS and Windows have no
 /// descriptor loader, so the leaf is checked by path (on Windows `lstat` and its owner and DACL,
-/// `blood.dev.win_path_private`, neither following a link or junction) and must still be the same
+/// `bloody.dev.win_path_private`, neither following a link or junction) and must still be the same
 /// file after loading (`wk_load_unchanged`); only this user can write the private directory
 /// between the two. Every descriptor closes before this returns.
 priv fn wk_open_pinned_lib(path: str) -> Result<WkPinnedLib, LoadLibFault> needs { std.os.Libc, std.sys.Fs } {
     if !wk_lib_path_ok(path) { return .Err(.PathOutsideCache) }
     if std.os.target() == std.os.Os.Windows {
         let before = std.os.lstat(path) ?? return .Err(.OpenFailed)
-        if !wk_lib_stat_ok(before) || !blood.dev.win_path_private(path, false) {
+        if !wk_lib_stat_ok(before) || !bloody.dev.win_path_private(path, false) {
             return .Err(.NotPrivateRegularFile)
         }
         return wk_load_unchanged(path, before)
@@ -407,7 +407,7 @@ priv fn wk_open_pinned_lib(path: str) -> Result<WkPinnedLib, LoadLibFault> needs
     let pinned = fd.fstat() ?? std.sys.zero_stat()
     if !wk_lib_stat_ok(pinned) { return .Err(.NotPrivateRegularFile) }
     if std.os.target() == std.os.Os.Linux {
-        let handle = match (try blood.dev_x64.dlopen_verified_fd(dir.raw_fd(), fd.borrow().raw_fd())) {
+        let handle = match (try bloody.dev_x64.dlopen_verified_fd(dir.raw_fd(), fd.borrow().raw_fd())) {
             .Ok(h) => h,
             .Err(f) => return .Err(.Load(f.reason)),
         }
@@ -489,7 +489,7 @@ priv struct CachedWireTables {
 /// (`ct_quote_table`: `[base, n, (ref, code) * n]`) and its deadline (`0` for `WORKER_DEFAULT_DEADLINE_MS`).
 @derive(bind.Pack)
 pub struct WireRunReq {
-    pub key: blood.Hash,
+    pub key: bloody.Hash,
     pub tables: Option<WireRunTables>,
     pub in_root: u32,
     pub in_graph: Vec<u8>,
@@ -529,7 +529,7 @@ priv fn wk_wire_reply(fd: i32, status: u8, payload: [u8]) needs { std.os.Libc, s
 priv fn wk_lib_rt_init(slot: LibSlot) -> bool { (wx_call0(slot.rt_init_fp) ?? 1u64) == 0u64 }
 
 /// What one run against a loaded library produced (`wk_wire_exec`).
-/// `Answer.reason` for a codec or disposal failure after `blood_comptime_wrap` succeeded:
+/// `Answer.reason` for a codec or disposal failure after `bloody_comptime_wrap` succeeded:
 /// distinct from `WORKER_MODULE_NOT_LOADED` (so the client never misclassifies it as a missing
 /// slot), and marked retiring (`wk_ans_recycles`) so an in-process worker drops any unfreed heap.
 priv const WORKER_DIRTY_CODEC: str = "comptime wire codec failed after run"
@@ -546,10 +546,10 @@ priv enum WkWireOut {
 
 /// One run of `req` on the initialized library `slot` in this process, shared by the POSIX forked
 /// child and the Windows worker: install the run's quote table, write the input graph into native
-/// memory through the library's own allocator, call `blood_comptime_wrap`, and frame its output
+/// memory through the library's own allocator, call `bloody_comptime_wrap`, and frame its output
 /// with the quote log. The quote table and both cells are freed once the run ends. With `reclaim`
 /// (a process that outlives the run: the Windows worker) every heap block the run leaves behind
-/// goes back through the library's own `blood_comptime_free_buf`: a rolled-back input, an input
+/// goes back through the library's own `bloody_comptime_free_buf`: a rolled-back input, an input
 /// the entry only borrowed (`LibSlot.in_borrowed`) or never received, and the output once read.
 /// A frame past `WORKER_MAX_VALUE_BYTES` or `WIRE_MAX_BYTES` is an `Oom`, as on the POSIX pipe.
 priv fn wk_wire_exec(slot: LibSlot, req: WireRunReq, in_table: WireTable, out_table: WireTable, reclaim: bool) -> WkWireOut {
@@ -629,7 +629,7 @@ priv fn wk_child_wire(slot: LibSlot, req: WireRunReq, in_table: WireTable, out_t
 /// Run `req` on the library its key loaded: in a fresh forked child on POSIX
 /// (`wk_run_wire_isolated`), in this process on Windows (`wk_run_wire_inproc`). A key this worker
 /// never loaded asks the caller to load it again.
-priv fn wk_run_wire(mut libs: Map<blood.Hash, LibSlot>, mut tables: Map<blood.Hash, CachedWireTables>, req: WireRunReq, high: i32) -> Answer needs { std.os.Libc, std.sys.Fs } {
+priv fn wk_run_wire(mut libs: Map<bloody.Hash, LibSlot>, mut tables: Map<bloody.Hash, CachedWireTables>, req: WireRunReq, high: i32) -> Answer needs { std.os.Libc, std.sys.Fs } {
     let .Some(slot) = libs.lookup(req.key) else { return wk_ans_err(.ProtocolError, WORKER_MODULE_NOT_LOADED) }
     if !wk_quote_fits(req.quote_table.len()) { return wk_ans_err(.ProtocolError, "wire run mismatches the library's cells") }
     match req.tables {
@@ -662,7 +662,7 @@ priv fn wk_run_wire(mut libs: Map<blood.Hash, LibSlot>, mut tables: Map<blood.Ha
 /// trap or crash ends the worker, whose client reads the status from its exit code, and the client
 /// kills the worker once `req.deadline_ms` (`wk_run_limit_ms`) passes (`win_worker.bd`). Any
 /// failed run recycles the worker (`wk_status_recycles`).
-priv fn wk_run_wire_inproc(mut libs: Map<blood.Hash, LibSlot>, slot: LibSlot, req: WireRunReq, in_table: WireTable, out_table: WireTable) -> Answer {
+priv fn wk_run_wire_inproc(mut libs: Map<bloody.Hash, LibSlot>, slot: LibSlot, req: WireRunReq, in_table: WireTable, out_table: WireTable) -> Answer {
     if !slot.rt_ready {
         if !wk_lib_rt_init(slot) { return wk_ans_err(.Trap, "comptime runtime initializer failed") }
         libs.insert(req.key, LibSlot {

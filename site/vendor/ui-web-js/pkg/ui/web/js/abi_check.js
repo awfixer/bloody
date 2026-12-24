@@ -1,4 +1,4 @@
-// Verifies `pkg/ui/web/js/abi.js` matches Blood's derived C ABI (`pkg/ui/mac/ui_types.h`),
+// Verifies `pkg/ui/web/js/abi.js` matches Bloody's derived C ABI (`pkg/ui/mac/ui_types.h`),
 // `pkg/ui/*.bd`, `pkg/ui/linux/shaders.wgsl.inc`, `pkg/ui/web/surface.bd`, and
 // `tools/ui-preview/frame.bd`.
 // Run directly (`bun pkg/ui/web/js/abi_check.js`) or imported by `tools/ui-preview/replay.js`.
@@ -15,7 +15,7 @@ const SCALAR_LAYOUT = {
   u64: [8, 8], i64: [8, 8], f64: [8, 8],
 }
 
-function parseBloodConsts(src) {
+function parseBloodyConsts(src) {
   const out = new Map()
   for (const m of src.matchAll(/^pub const ([A-Z0-9_]+)\s*:\s*[a-z0-9_]+\s*=\s*(\d+|0x[0-9a-fA-F]+)(?:[ui]\d+)?\b/gm)) {
     out.set(m[1], Number(m[2]))
@@ -122,7 +122,7 @@ export async function assertAbiSync(repoRoot = resolve(dirname(fileURLToPath(imp
     ['pad0', 'pad0'], ['pad1', 'pad1'],
   ]) assert.equal(abi.SURFACE[k], surfLayout.offsets.get(f), `offsetof(SurfaceWire, ${f}) drift`)
 
-  const surfConsts = parseBloodConsts(surface)
+  const surfConsts = parseBloodyConsts(surface)
   assert.equal(abi.ABI_VERSION, 2)
   assert.equal(abi.ABI_VERSION, surfConsts.get('ABI_VERSION'))
   assert.equal(abi.HEADER_WORDS, surfConsts.get('HEADER_WORDS'))
@@ -206,7 +206,7 @@ export async function assertAbiSync(repoRoot = resolve(dirname(fileURLToPath(imp
   assert.equal(slots.get(17), '(deadline_ns >> 32u64).to_u32()')
   assert.equal(slots.get(23), '(h.focus_rev >> 32u64).to_u32()')
 
-  const gpuConsts = parseBloodConsts(gpuAbi)
+  const gpuConsts = parseBloodyConsts(gpuAbi)
   for (const [k, c] of [
     ['rect', 'QUAD_RECT'], ['vibrancy', 'QUAD_VIBRANCY'], ['glass', 'QUAD_GLASS'],
     ['glassPill', 'QUAD_GLASS_PILL'], ['glow', 'QUAD_GLOW'], ['gradient', 'QUAD_GRADIENT'],
@@ -236,7 +236,7 @@ export async function assertAbiSync(repoRoot = resolve(dirname(fileURLToPath(imp
     ['tabularMono', 'FACE_TABULAR_MONO'], ['user', 'FACE_USER'],
   ]) assert.equal(abi.FACE[k], gpuConsts.get(c), `${c} drift`)
 
-  const a11yConsts = parseBloodConsts(a11y)
+  const a11yConsts = parseBloodyConsts(a11y)
   for (const [k, c] of [
     ['checked', 'CHECKED'], ['expanded', 'EXPANDED'], ['selected', 'SELECTED'],
     ['disabled', 'DISABLED'], ['selectable', 'SELECTABLE'], ['readOnly', 'READ_ONLY'],
@@ -255,7 +255,7 @@ export async function assertAbiSync(repoRoot = resolve(dirname(fileURLToPath(imp
     ['textField', 'TextField'], ['switch', 'Switch'], ['dialog', 'Dialog'], ['embed', 'Embed'],
   ]) assert.equal(abi.ROLE[k], roleMap.get(v), `Role.${v} drift`)
 
-  const evConsts = parseBloodConsts(shellCore)
+  const evConsts = parseBloodyConsts(shellCore)
   for (const [k, c] of [
     ['tick', 'EV_TICK'], ['resize', 'EV_RESIZE'], ['move', 'EV_MOVE'], ['down', 'EV_DOWN'],
     ['up', 'EV_UP'], ['scroll', 'EV_SCROLL'], ['key', 'EV_KEY'], ['text', 'EV_TEXT'],

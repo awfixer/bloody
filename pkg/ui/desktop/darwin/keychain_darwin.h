@@ -1,7 +1,7 @@
 /* Shared Darwin (macOS and iOS) Keychain C ABI for `pkg/ui/desktop` (`namespace ui.desktop`).
  *
  * Implemented in `darwin/keychain_darwin.m` using only `Foundation` and `Security`
- * (no AppKit or UIKit dependency). Blood validates keys and secrets before crossing FFI;
+ * (no AppKit or UIKit dependency). Bloody validates keys and secrets before crossing FFI;
  * the Darwin implementation repeats all boundary, NUL, and UTF-8 checks as defense-in-depth.
  */
 #pragma once
@@ -13,7 +13,7 @@
 extern "C" {
 #endif
 
-/* Status codes returned by `blood_ui_desktop_cred_*` operations. */
+/* Status codes returned by `bloody_ui_desktop_cred_*` operations. */
 #define BLOOD_UI_CRED_OK                   0
 #define BLOOD_UI_CRED_ERR_NOT_FOUND        (-1)
 #define BLOOD_UI_CRED_ERR_ACCESS_DENIED    (-2)
@@ -33,7 +33,7 @@ extern "C" {
  * If the stored secret exists and is larger than `out_cap` (or `out == NULL`),
  * `*out_len` is set to the required length and `BLOOD_UI_CRED_ERR_BUFFER_TOO_SMALL` is returned.
  */
-int32_t blood_ui_desktop_cred_get(
+int32_t bloody_ui_desktop_cred_get(
     const uint8_t *svc, uint64_t svc_len,
     const uint8_t *acct, uint64_t acct_len,
     uint8_t *out, uint64_t out_cap,
@@ -41,14 +41,14 @@ int32_t blood_ui_desktop_cred_get(
 );
 
 /* Atomically inserts or updates the generic-password secret for `(svc, acct)`. */
-int32_t blood_ui_desktop_cred_set(
+int32_t bloody_ui_desktop_cred_set(
     const uint8_t *svc, uint64_t svc_len,
     const uint8_t *acct, uint64_t acct_len,
     const uint8_t *secret, uint64_t secret_len
 );
 
 /* Deletes the generic-password secret for `(svc, acct)`, or returns `BLOOD_UI_CRED_ERR_NOT_FOUND`. */
-int32_t blood_ui_desktop_cred_delete(
+int32_t bloody_ui_desktop_cred_delete(
     const uint8_t *svc, uint64_t svc_len,
     const uint8_t *acct, uint64_t acct_len
 );

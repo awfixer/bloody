@@ -1,6 +1,6 @@
 # Bloody docs
 
-For people working on Bloody itself. To learn or use the language, start with [`bdc guide`](guide/README.md) or the [Bloody skill](../skills/blood/SKILL.md).
+For people working on Bloody itself. To learn or use the language, start with [`bdc guide`](guide/README.md) or the [Bloody skill](../skills/bloody/SKILL.md).
 
 | Page | Covers |
 | --- | --- |

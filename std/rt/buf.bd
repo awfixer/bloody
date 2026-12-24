@@ -3,8 +3,8 @@
 /// [[item_align]]'s size-derived alignment. A symmetric
 /// `class_of(bytes)` per-thread free cache over fifteen classes (32 and 64 B slabs plus 13
 /// guard-offset `1.5x + 8` classes), the sanitizers
-/// (`BLOOD_RT_SCRUB=1`: `0xDD` freed bytes, checked again when the cache hands a block back out;
-/// `BLOOD_RT_NOCACHE=1`, or ASan's runtime in the process: every block straight to the host's
+/// (`BDC_RT_SCRUB=1`: `0xDD` freed bytes, checked again when the cache hands a block back out;
+/// `BDC_RT_NOCACHE=1`, or ASan's runtime in the process: every block straight to the host's
 /// `malloc`/`free`, for ASan, `leaks` and Instruments), heap/copy budgets, growth, and deep copy.
 /// With the cache on, the 32- and 64-byte classes carve their fresh blocks from slabs
 /// ([[slab_take]]); every other block is one host allocation of its own size. A block goes back
@@ -16,7 +16,7 @@ namespace std.rt;
 
 /// The thread's flag word (`TLS_FLAGS`) without its sanitizer bits (0 and 29-31): bits 1-28.
 pub const CACHE_COUNT_MASK: u64 = 536870910u64;
-/// `BLOOD_RT_GUARD=1`: every block comes from the page-guarded vault (`std/rt_guard.bd`).
+/// `BDC_RT_GUARD=1`: every block comes from the page-guarded vault (`std/rt_guard.bd`).
 pub const CACHE_GUARD_ON: u64 = 1u64;
 pub const CACHE_NOCACHE_ON: u64 = 536870912u64;
 pub const CACHE_SCRUB_ON: u64 = 1073741824u64;
@@ -26,11 +26,11 @@ pub const CACHE_SAN_INIT: u64 = 2147483648u64;
 /// constant every hot-path test already names, so it takes the slow path under the guard and costs
 /// nothing when it is unset.
 pub const CACHE_SAN_ACTIVE: u64 = CACHE_SCRUB_ON | CACHE_NOCACHE_ON | CACHE_GUARD_ON;
-/// `BLOOD_PROFILE_ALLOC_SITES=1` (or `BLOOD_PROFILE_HEAP_LIVE=1`): routes allocation and free fast
+/// `BDC_PROFILE_ALLOC_SITES=1` (or `BDC_PROFILE_HEAP_LIVE=1`): routes allocation and free fast
 /// paths to the profiling hooks (including frees in sites-only mode, which skip the live table;
 /// zero added instructions when profiling is off; stays 32-bit).
 pub const CACHE_PROF_SITES_ON: u64 = 2u64;
-/// `BLOOD_PROFILE_HEAP_LIVE=1`: tracks live `buf<T>` allocations across threads in a side table
+/// `BDC_PROFILE_HEAP_LIVE=1`: tracks live `buf<T>` allocations across threads in a side table
 /// (always paired with `CACHE_PROF_SITES_ON` so hot-path masks remain single 32-bit immediates).
 /// Sits at bit 38 of `TLS_FLAGS` (outside low-32 flags, `TLS_FLAG_EXT_512`, and unwind locks).
 pub const CACHE_PROF_LIVE_ON: u64 = 1u64 << 38u64;
@@ -81,7 +81,7 @@ priv fn rt_host_alloc_aligned(bytes: u64, align: u64) -> u64 {
 }
 
 /// The runtime's `malloc`: a 16-byte aligned block of `bytes` bytes, or zero when the host refuses.
-/// `BLOOD_RT_GUARD=1` sends it to the page-guarded vault (`std/rt_guard.bd`), which answers
+/// `BDC_RT_GUARD=1` sends it to the page-guarded vault (`std/rt_guard.bd`), which answers
 /// zero only when the host refused the reservation; every other mode takes the host's `malloc`.
 @overflow(trap)
 pub fn rt_alloc(bytes: u64) -> u64 {
@@ -115,7 +115,7 @@ priv fn rt_host_free(addr: u64) {
     }
 }
 
-/// Guarded-vault arm of [[block_fresh_flags]] when `BLOOD_RT_GUARD=1`, falling back to the host
+/// Guarded-vault arm of [[block_fresh_flags]] when `BDC_RT_GUARD=1`, falling back to the host
 /// allocator if the vault refuses the reservation.
 @cold
 @overflow(trap)
@@ -165,7 +165,7 @@ pub fn cell_is_direct(align: u64) -> bool { align <= CELL_DIRECT_ALIGN }
 /// An aligned heap cell without a foreign service edge: Shared constructors remain worker-safe.
 /// Charges the thread's heap alloc/byte counters so `@budget(max_heap_allocs)` covers `Shared.new`,
 /// `std.hot.box_new`, and `std.sys.Waker`. Reading `a0`/`b0` before `rt_alloc` and writing `a0 + 1`/`b0 + total`
-/// after matches `@__blood_cell_alloc` (no charge on OOM) and stays idempotent under the BIR VM,
+/// after matches `@__bloody_cell_alloc` (no charge on OOM) and stays idempotent under the BIR VM,
 /// where `BirOp.RtAlloc` already advances `clk.allocs` and `clk.heap_bytes`. Wider cells keep malloc's
 /// base in the [[CELL_BASE_WORD]] bytes immediately before the cell.
 @overflow(trap)
@@ -193,12 +193,12 @@ pub fn cell_free_aligned(cell: u64, align: u64) {
     }
 }
 
-/// A recursive-enum cell of `bytes` bytes from the same allocator `@__blood_cell_alloc` uses, so a
-/// compiled `__blood_dispose_cell_*` frees it with the host's own `free` (`_aligned_free` on
+/// A recursive-enum cell of `bytes` bytes from the same allocator `@__bloody_cell_alloc` uses, so a
+/// compiled `__bloody_dispose_cell_*` frees it with the host's own `free` (`_aligned_free` on
 /// Windows): `malloc` up to 16 and `posix_memalign` past it, `_aligned_malloc` with
 /// `max(align, 16)` on Windows. The cell is the block itself, never an interior pointer and never
 /// from the page-guarded vault. Zero-byte requests clamp to 1 byte for both allocation and
-/// accounting, matching `@__blood_cell_alloc`. Charges the thread's heap counters like
+/// accounting, matching `@__bloody_cell_alloc`. Charges the thread's heap counters like
 /// [[cell_alloc_aligned]] (no charge on failure); zero for a bad alignment or when the host
 /// refuses. [[cell_free_native]] frees it.
 @overflow(trap)
@@ -364,7 +364,7 @@ priv fn cache_take_slow(k: u64, align: u64, flags: u64) -> u64 {
 /// from [[block_new]]. Every block is at least 16-aligned, so only a wider `align` can pass a free
 /// block over; that block stays at the head for the next narrower item.
 /// A class with no cell of its own reads the extended table without creating it: a head can only
-/// hold an address once the table exists. `BLOOD_RT_NOCACHE=1` never fills a list, so it always
+/// hold an address once the table exists. `BDC_RT_NOCACHE=1` never fills a list, so it always
 /// reaches [[block_new]] here without a check of its own. Callers pass latched `flags` from
 /// [[rt_sanitize_flags]].
 @overflow(trap)
@@ -402,7 +402,7 @@ priv fn block_new_slow(k: u64, align: u64, flags: u64) -> u64 {
 /// A new block of class `k` aligned to `align` when no listed one serves: carved from a slab for
 /// the small classes, whose 32- and 64-byte blocks sit at multiples of their own size and so hold
 /// any item they fit, else the host's `alloc_size(k)` block, as is every block under
-/// `BLOOD_RT_NOCACHE=1` and a small one when no slab could be had. Callers validate `align > 16`
+/// `BDC_RT_NOCACHE=1` and a small one when no slab could be had. Callers validate `align > 16`
 /// is a power of two and pass latched `flags` from [[rt_sanitize_flags]].
 @cold
 @overflow(wrap)
@@ -428,7 +428,7 @@ priv fn block_new(k: u64, align: u64, flags: u64) -> u64 {
 }
 
 /// Hands a block of class `k` (`bytes` long) that no list keeps back to where it came from: a
-/// slab's block to its slab, any other (an uncached class, a `BLOOD_RT_NOCACHE=1` block, one a C
+/// slab's block to its slab, any other (an uncached class, a `BDC_RT_NOCACHE=1` block, one a C
 /// caller made) to the host. A block is a slab's only when the slab radix says so ([[slab_holds]]):
 /// the range is no reservation, so a host block between two chunks goes to the host too.
 @cold
@@ -695,7 +695,7 @@ priv fn cache_drain_and_push_small(k: u64, addr: u64, head: u64, table: u64, che
     cache_drain_batch_small(k, table, mut popped, pop_n)
 }
 /// Tail-callable `TRAP_DOUBLE_FREE` sink so hot free paths emit a `jmp` instead of a non-tail
-/// `call __blood_rt_trap` (which prevents LLVM from shrink-wrapping `push %rbp` when multiple
+/// `call __bloody_rt_trap` (which prevents LLVM from shrink-wrapping `push %rbp` when multiple
 /// branches share the trap block).
 @cold
 @overflow(wrap)
@@ -902,10 +902,10 @@ priv fn env_is_case(p: u64, want: str, mode: EnvCase) -> bool {
     env_prefix_case(p, want, mode) && rt_load_u8(p, want.len()) == 0
 }
 
-/// `BLOOD_THREADS=` key matched by [[pool_env_scan_byte]].
-priv const POOL_THREADS_KEY: str = "BLOOD_THREADS=";
+/// `BDC_THREADS=` key matched by [[pool_env_scan_byte]].
+priv const POOL_THREADS_KEY: str = "BDC_THREADS=";
 
-/// Streaming state of the shared `BLOOD_THREADS=<decimal>` parser over an environment block: the
+/// Streaming state of the shared `BDC_THREADS=<decimal>` parser over an environment block: the
 /// live POSIX `environ` array on a single-threaded host, `/proc/self/environ` on Linux, or the
 /// `KERN_PROCARGS2` `envp` tail on macOS.
 @derive(Copy)
@@ -958,7 +958,7 @@ priv fn pool_env_scan_byte(st: PoolEnvScan, b: u8, mode: EnvCase) -> PoolEnvScan
     }
 }
 
-/// The settled `BLOOD_THREADS` limit from a final scan state: only a complete `Digits` with at
+/// The settled `BDC_THREADS` limit from a final scan state: only a complete `Digits` with at
 /// least one digit or a `Done` remembers the value; anything else is `0`.
 priv fn pool_env_scan_finish(st: PoolEnvScan) -> u64 {
     match st {
@@ -987,10 +987,10 @@ priv fn pool_env_scan_cstr(p: u64, st: PoolEnvScan, mode: EnvCase) -> PoolEnvSca
 }
 
 /// Startup only on a single-threaded host: scan the live environment array `env` for the first
-/// `BLOOD_THREADS=<decimal>` entry up to [[POOL_MAX_SLOTS]]. Shares [[PoolEnvScan]] with every
+/// `BDC_THREADS=<decimal>` entry up to [[POOL_MAX_SLOTS]]. Shares [[PoolEnvScan]] with every
 /// other reader. No allocation during allocator init. Live `environ` / `_NSGetEnviron()` is never
 /// walked when [[host_multi_threaded]] is true (safe even in `--cdylib` hosts calling `setenv`
-/// concurrently): on a multi-threaded host before `pool_start`, `BLOOD_THREADS` is read from the
+/// concurrently): on a multi-threaded host before `pool_start`, `BDC_THREADS` is read from the
 /// kernel's initial `execve` string block (never mutated by `setenv`/`putenv`, so safe against
 /// concurrent foreign `setenv`) (`/proc/self/environ` on Linux, `CTL_KERN`/`KERN_PROCARGS2` on
 /// macOS), masked to `0` when `AT_SECURE`/`issetugid` is set and
@@ -1263,7 +1263,7 @@ priv fn pool_env_run_linux_retry(path_ptr: u64, slot_a: u64, hook: (u64, u64, u6
     }
 }
 
-/// Linux only: reads `BLOOD_THREADS` from `/proc/self/environ`, the kernel's initial `execve`
+/// Linux only: reads `BDC_THREADS` from `/proc/self/environ`, the kernel's initial `execve`
 /// string block (never mutated by `setenv`/`putenv`, so safe against concurrent foreign
 /// `setenv`), without touching live `environ`. Fails closed to `0` when the open fails or the
 /// enclosing [[pool_env_run_linux]] firewall traps.
@@ -1285,7 +1285,7 @@ priv fn pool_env_limit_linux_proc() -> u64 {
     rt_load_u64(slot_a, 8u64)
 }
 
-/// macOS only: reads `BLOOD_THREADS` from `sysctl(CTL_KERN, KERN_PROCARGS2, pid)`, the kernel's
+/// macOS only: reads `BDC_THREADS` from `sysctl(CTL_KERN, KERN_PROCARGS2, pid)`, the kernel's
 /// initial `execve` string block (never mutated by `setenv`/`putenv`, so safe against concurrent
 /// foreign `setenv`), without touching live `environ` / `_NSGetEnviron()`. Fails closed to `0`
 /// when unavailable, over [[POOL_ENV_SCAN_MAX_BYTES]], or when the enclosing
@@ -1322,7 +1322,7 @@ priv fn pool_env_limit_darwin_proc() -> u64 {
     rt_load_u64(slot_a, 24u64)
 }
 
-/// Multi-threaded startup: read `BLOOD_THREADS` from the kernel's initial `execve` string block
+/// Multi-threaded startup: read `BDC_THREADS` from the kernel's initial `execve` string block
 /// (never mutated by `setenv`/`putenv`, so safe against concurrent foreign `setenv`), never
 /// from live `environ` / `_NSGetEnviron()`. Masked to `0` when `AT_SECURE`/`issetugid` is set
 /// and failing closed to `0` on unsupported targets or when the block is unavailable.
@@ -1362,13 +1362,13 @@ priv fn env_has(env: u64, want: str) -> bool { env_has_case(env, want, EnvCase.E
 /// The resolved sanitizer word for the cell value `raw` under the `environ` array `env` using `mode`.
 @overflow(trap)
 priv fn sanitize_word_in(raw: u64, env: u64, mode: EnvCase) -> u64 {
-    let scrub: u64 = if env_has_case(env, "BLOOD_RT_SCRUB=1", mode) { CACHE_SCRUB_ON } else { 0u64 };
-    let nocache: u64 = if env_has_case(env, "BLOOD_RT_NOCACHE=1", mode) { CACHE_NOCACHE_ON } else { 0u64 };
-    // `BLOOD_RT_GUARD=1` runs every block through the page-guarded vault, which needs no slab, no
+    let scrub: u64 = if env_has_case(env, "BDC_RT_SCRUB=1", mode) { CACHE_SCRUB_ON } else { 0u64 };
+    let nocache: u64 = if env_has_case(env, "BDC_RT_NOCACHE=1", mode) { CACHE_NOCACHE_ON } else { 0u64 };
+    // `BDC_RT_GUARD=1` runs every block through the page-guarded vault, which needs no slab, no
     // free list and no class rounding: a freed block must go straight back to the vault so its
     // pages turn `PROT_NONE` at once, and a cached block's 16-byte link words could not fit a
-    // 9-byte allocation anyway. So the guard implies `BLOOD_RT_NOCACHE=1`'s cache-less path.
-    let guard: u64 = if env_has_case(env, "BLOOD_RT_GUARD=1", mode) { CACHE_GUARD_ON | CACHE_NOCACHE_ON } else { 0u64 };
+    // 9-byte allocation anyway. So the guard implies `BDC_RT_NOCACHE=1`'s cache-less path.
+    let guard: u64 = if env_has_case(env, "BDC_RT_GUARD=1", mode) { CACHE_GUARD_ON | CACHE_NOCACHE_ON } else { 0u64 };
     (raw & CACHE_COUNT_MASK) | CACHE_SAN_INIT | scrub | nocache | guard
 }
 
@@ -1388,16 +1388,16 @@ priv fn linux_sym_multi_threaded(single: u64) -> bool {
 /// Whether the host libc reports another thread exists, failing safe (`true`) when the POSIX
 /// probe symbol is absent (e.g. Linux musl lacks `__libc_single_threaded`). When true, live
 /// `environ` / `_NSGetEnviron()` is never walked (safe even in `--cdylib` hosts calling `setenv`
-/// concurrently): before `pool_start`, `BLOOD_THREADS` is read from the kernel's initial
+/// concurrently): before `pool_start`, `BDC_THREADS` is read from the kernel's initial
 /// `execve` string block (never mutated by `setenv`/`putenv`, so safe against concurrent foreign
 /// `setenv`) (`/proc/self/environ` on Linux, `CTL_KERN`/`KERN_PROCARGS2` on macOS),
 /// masked to `0` when `AT_SECURE`/`issetugid` is set and failing closed to `0` if unavailable,
 /// while sanitizer/profiler/lockdep/guard knobs and `atexit`/`atfork`/`mallopt` stay off. On
 /// Windows there is no `dlsym` single-threaded probe, so checking `pool_state() != POOL_IDLE`
-/// keeps `BLOOD_RT_SCRUB=1`/`BLOOD_RT_NOCACHE=1` environment reads working before any Bloody worker
+/// keeps `BDC_RT_SCRUB=1`/`BDC_RT_NOCACHE=1` environment reads working before any Bloody worker
 /// thread starts. Runs at most once per thread in `rt_sanitize_init`: a multi-threaded host
 /// latches [[SAN_LATCH_MT]] and skips every sanitizer/profiler/lockdep/guard knob (so
-/// `atexit`/`atfork`/`mallopt` never register), while `BLOOD_THREADS` is still published once
+/// `atexit`/`atfork`/`mallopt` never register), while `BDC_THREADS` is still published once
 /// through [[pool_env_limit_mt]]. [[SAN_LATCH_MT]] is not an answer here, because
 /// [[rt_latch_slow_free]] also latches it with one thread (`slab_abandon`).
 @overflow(trap)
@@ -1413,7 +1413,7 @@ priv fn host_multi_threaded() -> bool {
 
 /// [[CACHE_NOCACHE_ON]] when AddressSanitizer's runtime is loaded in this process, else `0`. ASan
 /// learns of a free only when the block reaches the host's `free`, so an `--asan` image skips the
-/// cache without `BLOOD_RT_NOCACHE=1`. Asked by symbol because the pinned seed compiles this file
+/// cache without `BDC_RT_NOCACHE=1`. Asked by symbol because the pinned seed compiles this file
 /// too, and before `ROOT_SAN_ONCE` is claimed, so no thread parks on the latch while `dlsym` waits for
 /// the loader's lock. A plain build misses, so the miss is cleared from `dlerror` before host code
 /// can mistake it for its own. Linux and macOS only.
@@ -1468,7 +1468,7 @@ priv fn rt_sanitize_init() -> u64 {
             // `environ` / `_NSGetEnviron()` is never walked (safe even in `--cdylib` hosts calling
             // `setenv` concurrently): sanitizer/profiler/lockdep/guard knobs and
             // `atexit`/`atfork`/`mallopt` stay off and `SAN_LATCH_MT` is latched, while
-            // `BLOOD_THREADS` is read from the kernel's initial `execve` string block (never
+            // `BDC_THREADS` is read from the kernel's initial `execve` string block (never
             // mutated by `setenv`/`putenv`, so safe against concurrent foreign `setenv`)
             // (`/proc/self/environ` on Linux, `CTL_KERN`/`KERN_PROCARGS2` on macOS), masked to `0`
             // when `AT_SECURE`/`issetugid` is set and failing closed to `0` if unavailable. The busy
@@ -1574,7 +1574,7 @@ pub fn rt_sanitize_flags() -> u64 {
 /// then never splice a block from a slab another thread can abandon into this thread's TLS free
 /// list. Latched before a thread that may own slabs starts ([[std.rt.spawn_worker_raw]]) and when
 /// [[std.rt.slab_abandon]] leaves live blocks out of an ownerless slab, which covers
-/// `BLOOD_THREADS=1` where no worker ever runs.
+/// `BDC_THREADS=1` where no worker ever runs.
 ///
 /// Three arms, in this order: a settled latch takes the tag; a `SAN_LATCH_BUSY` latch tags itself
 /// and parks until the initializer publishes (never returning early); an unpublished `0` latch
@@ -1789,8 +1789,8 @@ pub fn buf_free_bytes(addr: u64, bytes: u64) {
     }
 }
 
-/// [[buf_free_bytes]] under a sanitizer, or with none on: `BLOOD_RT_NOCACHE=1` hands every block
-/// to the host, and `BLOOD_RT_SCRUB=1` keeps the cache on, scrubbed, so a write after free inside
+/// [[buf_free_bytes]] under a sanitizer, or with none on: `BDC_RT_NOCACHE=1` hands every block
+/// to the host, and `BDC_RT_SCRUB=1` keeps the cache on, scrubbed, so a write after free inside
 /// it still traps.
 @cold
 @overflow(trap)
@@ -1958,7 +1958,7 @@ priv fn box_give_16_mt(addr: u64, raw_flags: u64) {
     }
 }
 
-/// Sanitized / profiled / legacy-256B-TLS arm of [[box_free_16]]. Under `BLOOD_RT_SCRUB=1`
+/// Sanitized / profiled / legacy-256B-TLS arm of [[box_free_16]]. Under `BDC_RT_SCRUB=1`
 /// releases straight to [[box_release_16]] (`slab_give(..., true)` scrubs all 16 bytes with `0xDD`
 /// and checks slab-wide `SLAB_BITS` double-free + `slab_block_intact` UAF), keeping
 /// [[TLS_BOX_HEAD_16]] uniformly raw-linked.
@@ -2494,7 +2494,7 @@ priv fn box_flush_16(scrub: bool) {
     let table: u64 = tls_get(TLS_BUF_EXT)
     if table >= 8u64 { box_flush_stash_16(table, scrub) }
 }
-/// Sentinel `buf<u8>` capacity carried by `CStrFrameGuard` so `@__blood_arena_restore` retires
+/// Sentinel `buf<u8>` capacity carried by `CStrFrameGuard` so `@__bloody_arena_restore` retires
 /// and `PROT_NONE`-protects an `Arena`-backed `std.ffi.CStr` slot immediately on scope exit.
 pub const FFI_CSTR_RETIRE_CAP: u64 = 0x7FFF_5354_5200_0000u64;
 
@@ -2576,7 +2576,7 @@ priv fn buf_cache_ext_unused(table: u64) -> bool {
 /// Empties every class's list and gives up every slab this thread owns ([[slab_abandon_all]]), so
 /// a thread that ends pins none of its memory. Safe to call repeatedly (a second call sees zeroed
 /// heads and extension and returns immediately); native `RtMode.Library` calls it from
-/// `@__blood_arena_foreign_exit`.
+/// `@__bloody_arena_foreign_exit`.
 @overflow(trap)
 pub fn buf_flush() {
     if std.os.target_os() == 3u8 { return () }
@@ -2738,7 +2738,7 @@ pub fn buf_alloc_checked_aligned(want: u64, elem_size: u64, elem_align: u64, sit
 /// it starts from a scalar zero. A block of [[BUF_ZERO_CALLOC_MIN]] bytes or more, needing no more
 /// than `malloc`'s 16-byte alignment and with no sanitizer on, is the host's `calloc`, which can
 /// hand back pages it never wrote; every other block comes from the cache, which may hold a freed
-/// block's bytes, and is zeroed here (`BLOOD_RT_SCRUB=1`'s `0xDD` and `BLOOD_RT_NOCACHE=1`'s
+/// block's bytes, and is zeroed here (`BDC_RT_SCRUB=1`'s `0xDD` and `BDC_RT_NOCACHE=1`'s
 /// dirty `malloc` bytes must still read zero to the new owner).
 @overflow(trap)
 pub fn buf_alloc_zeroed_buf(want: u64, elem_size: u64, site: u64) -> u64 {
@@ -2998,7 +2998,7 @@ priv fn buf_reallocs_flags(data: u64, cap: u64, new_cap: u64, elem_size: u64, el
 /// `BUF_CACHE_CELL_CLASSES..BUF_CACHE_CLASSES` and uncached classes), so the block is the host's own
 /// `malloc` one (never a slab's) and so
 /// is the result; the item needs no more than `malloc`'s 16-byte alignment; and no sanitizer is on
-/// (`BLOOD_RT_SCRUB=1` fills a block before its free, `BLOOD_RT_NOCACHE=1` keeps plain
+/// (`BDC_RT_SCRUB=1` fills a block before its free, `BDC_RT_NOCACHE=1` keeps plain
 /// `malloc`/`free`, and a stale pointer to a grown block must stay detectably freed), nor unread
 /// yet. Always `false` on Windows: MSVC `_aligned_realloc` requires matching the original
 /// allocation alignment, so Windows grows through fresh-block-and-copy.
@@ -3330,7 +3330,7 @@ priv const PROF_CTL_COUNTERS: u64 = 1u64 << 34u64;
 priv const PROF_CTL_EXIT_REG: u64 = 1u64 << 35u64;
 /// Set once `ROOT_PROF_RETAIN_{LO,HI}` hold the `ProfRetain` counter block pointer.
 priv const PROF_CTL_RETAIN: u64 = 1u64 << 36u64;
-/// `BLOOD_PROFILE_HEAP_LIVE=1`: track live `buf<T>` allocations across threads in a side table.
+/// `BDC_PROFILE_HEAP_LIVE=1`: track live `buf<T>` allocations across threads in a side table.
 priv const PROF_CTL_LIVE: u64 = 1u64 << 37u64;
 priv const PROF_RETAIN_BYTES: u64 = 144u64;
 priv const PROF_RET_LIVE_LOCK: u64 = 64u64;
@@ -3357,7 +3357,7 @@ priv const PROF_RET_ARENA_REGION_PEAK: u64 = 32u64;
 priv const PROF_RET_DARWIN_RUSAGE_FP: u64 = 40u64;
 /// Cached POSIX `backtrace` pointer resolved and warmed once during init when `PROF_CTL_SITES` is set.
 priv const PROF_RET_BACKTRACE_FP: u64 = 48u64;
-/// Main-image load base (`dli_fbase` of `blood_rt_profile_exit`) resolved once during init when `PROF_CTL_SITES` is set.
+/// Main-image load base (`dli_fbase` of `bloody_rt_profile_exit`) resolved once during init when `PROF_CTL_SITES` is set.
 priv const PROF_RET_IMAGE_BASE: u64 = 56u64;
 priv const PROF_CTL_FD_MASK: u64 = 0xFFFF_FFFFu64;
 priv const PROF_CTL_ACTIVE_MASK: u64 = PROF_CTL_FD_MASK | PROF_CTL_COUNTERS;
@@ -3394,7 +3394,7 @@ priv const PROF_EINTR_MAX: u64 = 64u64;
 
 @target(os: "linux", os: "macos")
 priv shareable extern service RtProfExitSym {
-    @c_symbol("blood_rt_profile_exit")
+    @c_symbol("bloody_rt_profile_exit")
     fn entry() -> std.ffi.CFn<u64>;
 }
 
@@ -3507,11 +3507,11 @@ priv fn prof_env_u64(env: u64, key: str, max_val: u64) -> (u8, u64) {
     }
 }
 
-/// Parses `BLOOD_PROFILE_STATS_FD=<fd>` strictly: ASCII digits only, non-empty, no overflow,
+/// Parses `BDC_PROFILE_STATS_FD=<fd>` strictly: ASCII digits only, non-empty, no overflow,
 /// `3 <= fd <= 1_048_576` (never stdin/stdout/stderr). Returns `fd + 1`, or `0` if unset/invalid.
 @overflow(trap)
 pub fn prof_env_fd(env: u64) -> u64 {
-    let (st, n): (u8, u64) = prof_env_u64(env, "BLOOD_PROFILE_STATS_FD=", PROF_FD_MAX);
+    let (st, n): (u8, u64) = prof_env_u64(env, "BDC_PROFILE_STATS_FD=", PROF_FD_MAX);
     if st == 1u8 && n > 2u64 { n + 1u64 } else { 0u64 }
 }
 
@@ -3539,10 +3539,10 @@ priv fn rt_prof_set_cloexec(fd: i32) -> bool {
 }
 
 /// Startup only (while single-threaded inside [[rt_sanitize_init]] or [[rt_prof_try_late_init]]):
-/// validates POSIX `BLOOD_PROFILE_STATS_FD`, verifies optional `BLOOD_PROFILE_STATS_PPID` against
+/// validates POSIX `BDC_PROFILE_STATS_FD`, verifies optional `BDC_PROFILE_STATS_PPID` against
 /// `getppid()` (blocking raw `fork`+`execve` grandchildren from writing to a reused fd), sets
 /// `FD_CLOEXEC` on `fd`, and publishes `(fd + 1) | sites_bit` into `ROOT_PROF_CTL`.
-/// Returns `true` when the caller should register [[blood_rt_profile_exit]] via `atexit`.
+/// Returns `true` when the caller should register [[bloody_rt_profile_exit]] via `atexit`.
 @overflow(trap)
 priv fn rt_prof_init_env(env: u64) -> bool { rt_prof_init_env_with(env, true) }
 
@@ -3555,7 +3555,7 @@ priv fn rt_prof_init_env_with(env: u64, alloc_retain: bool) -> bool {
     }
     let fd_word: u64 = prof_env_fd(env);
     if fd_word == 0u64 { return false }
-    let (ppid_st, want_ppid): (u8, u64) = prof_env_u64(env, "BLOOD_PROFILE_STATS_PPID=", PROF_PID_MAX);
+    let (ppid_st, want_ppid): (u8, u64) = prof_env_u64(env, "BDC_PROFILE_STATS_PPID=", PROF_PID_MAX);
     if ppid_st == 2u8 { return false }
     if ppid_st == 1u8 {
         let cur_ppid: i32 = if std.os.target_os() < 2u8 {
@@ -3565,10 +3565,10 @@ priv fn rt_prof_init_env_with(env: u64, alloc_retain: bool) -> bool {
     }
     let fd: i32 = (fd_word - 1u64).to_i32();
     if !rt_prof_set_cloexec(fd) { return false }
-    let sites_bit: u64 = if env_has_case(env, "BLOOD_PROFILE_ALLOC_SITES=1", EnvCase.Exact) {
+    let sites_bit: u64 = if env_has_case(env, "BDC_PROFILE_ALLOC_SITES=1", EnvCase.Exact) {
         PROF_CTL_SITES
     } else { 0u64 };
-    let live_bit: u64 = if env_has_case(env, "BLOOD_PROFILE_HEAP_LIVE=1", EnvCase.Exact) {
+    let live_bit: u64 = if env_has_case(env, "BDC_PROFILE_HEAP_LIVE=1", EnvCase.Exact) {
         PROF_CTL_LIVE
     } else { 0u64 };
     // Publish owner PID before releasing `ROOT_PROF_CTL` so a `fork()` child without `exec()`
@@ -3602,7 +3602,7 @@ priv fn rt_prof_register_exit() {
             }
         };
         if won {
-            if false { blood_rt_profile_exit() }
+            if false { bloody_rt_profile_exit() }
             let cb: std.ffi.CFn<u64> = provide { RtProfExitSym } { RtProfExitSym.entry() };
             if provide { RtProfAtExit } { RtProfAtExit.atexit(cb) } != 0i32 {
                 loop {
@@ -3620,7 +3620,7 @@ priv fn rt_prof_register_exit() {
     }
 }
 
-/// Late single-threaded initialization for 0-allocation or `@__blood_cell_alloc`-only programs
+/// Late single-threaded initialization for 0-allocation or `@__bloody_cell_alloc`-only programs
 /// that never entered [[rt_sanitize_init]]. Leaves `ROOT_SAN_ONCE` untouched and records
 /// `PROF_CTL_NONE` when disabled so repeated [[buf_flush]] calls skip re-scanning `environ`.
 @overflow(trap)
@@ -3644,7 +3644,7 @@ priv fn rt_prof_try_late_init(register_exit: bool) -> u64 {
     std.rt.atomic_load_at<u64>(root_at(ROOT_PROF_CTL), std.sync.Ordering.Acquire)
 }
 
-/// Whether cross-thread profiling (`BLOOD_PROFILE_STATS_FD` or [[rt_prof_enable_counters]]) is
+/// Whether cross-thread profiling (`BDC_PROFILE_STATS_FD` or [[rt_prof_enable_counters]]) is
 /// active for this process (POSIX only).
 @inline
 @overflow(wrap)
@@ -3655,7 +3655,7 @@ pub fn rt_prof_active() -> bool {
 
 /// Enables in-process cross-thread scalar allocation counters (POSIX only) without setting an exit
 /// FD or `CACHE_PROF_SITES_ON` (zero fast-path allocation overhead). Preserves an already-active
-/// `BLOOD_PROFILE_STATS_FD` and `PROF_CTL_SITES`. Returns `false` on non-POSIX targets, on worker
+/// `BDC_PROFILE_STATS_FD` and `PROF_CTL_SITES`. Returns `false` on non-POSIX targets, on worker
 /// threads, or once the process is multi-threaded (avoiding un-baselined peer worker deltas).
 @cold
 @overflow(trap)
@@ -3739,7 +3739,7 @@ priv fn rt_prof_init_retain_with(want_sites: bool, want_live: bool) {
             }
             let dl_fp = rt_dlsym_optional(rtld, "dladdr")
             if dl_fp != 0u64 {
-                if false { blood_rt_profile_exit() }
+                if false { bloody_rt_profile_exit() }
                 let sym: std.ffi.CFn<u64> = provide { RtProfExitSym } { RtProfExitSym.entry() };
                 let info = ProfDlInfo { words: [0u64; 4] };
                 let ok: i32 = provide { RtProfBacktrace } { RtProfBacktrace.call_dladdr(dl_fp, sym, mut info) };
@@ -4737,14 +4737,14 @@ priv fn prof_emit_live_section(mut w: ProfWriter, max_spins: u64, budget: u64) -
     agg_missing
 }
 
-/// `atexit` entry point registered when `BLOOD_PROFILE_STATS_FD` is valid on POSIX.
-@c_fn("blood_rt_profile_exit")
+/// `atexit` entry point registered when `BDC_PROFILE_STATS_FD` is valid on POSIX.
+@c_fn("bloody_rt_profile_exit")
 @overflow(trap)
-pub fn blood_rt_profile_exit() {
+pub fn bloody_rt_profile_exit() {
     profile_process_exit()
 }
 
-/// Strictly heap-free, bounded emission of one `blood.profile.stats.v1` snapshot to `fd`.
+/// Strictly heap-free, bounded emission of one `bloody.profile.stats.v1` snapshot to `fd`.
 /// Takes `ROOT_PROF_LOCK` (up to `max_spins`) before flushing/reading scalars so the 3 totals and
 /// site table are consistent, then freezes the lock to `2u32`. If contention prevents locking,
 /// omits site rows and appends `incomplete\t1\n` without blocking or touching `ROOT_PROF_SITES`.
@@ -4763,7 +4763,7 @@ priv fn prof_emit_exit_to_fd(fd: i32, ctl: u64, max_spins: u64) {
     let buf = ProfOutBuf { bytes: [0u8; 4096] };
     let base: u64 = prof_out_buf_addr(buf);
     let w = ProfWriter { fd, base, cap: PROF_OUT_CAP, pos: 0u64, total: 0u64, ok: true };
-    prof_w_str(mut w, "blood.profile.stats.v1\t");
+    prof_w_str(mut w, "bloody.profile.stats.v1\t");
     prof_w_u64(mut w, allocs);
     prof_w_byte(mut w, 9u8);
     prof_w_u64(mut w, bytes);
@@ -4830,7 +4830,7 @@ priv fn prof_emit_exit_to_fd(fd: i32, ctl: u64, max_spins: u64) {
 }
 
 /// Flushes the calling thread's scalar watermarks inline and writes the one-shot
-/// `blood.profile.stats.v1` record to `BLOOD_PROFILE_STATS_FD` using a fixed 4 KiB stack buffer
+/// `bloody.profile.stats.v1` record to `BDC_PROFILE_STATS_FD` using a fixed 4 KiB stack buffer
 /// (zero heap allocation or free during exit — the OS reclaims site tables; `<= 64 KiB` total).
 /// Skips emission in a `fork()` child whose `getpid()` differs from the owner PID that latched
 /// `ROOT_PROF_CTL`. Safe to call repeatedly; no-op when inactive or on non-POSIX targets.

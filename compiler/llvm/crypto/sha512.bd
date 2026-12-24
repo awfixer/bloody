@@ -53,7 +53,7 @@ priv fn sha512_mode(target: LlvmTarget, isa: SimdIsa, attrs: TargetCpuAttrs) -> 
 }
 
 priv fn sha512_k_global() -> str {
-    let out: str = "@__blood_sha512_k = internal unnamed_addr constant [80 x i64] ["
+    let out: str = "@__bloody_sha512_k = internal unnamed_addr constant [80 x i64] ["
     for i in 0..80 {
         if i > 0 { out.push(", ") }
         out.push("i64 ${LLVM_SHA512_K[i].to_i64()}")
@@ -62,10 +62,10 @@ priv fn sha512_k_global() -> str {
     out
 }
 
-/// `@__blood_sha512_arm(ptr state, ptr blocks, i64 nblocks)`: one `sha512h`/`sha512h2` pair per two
+/// `@__bloody_sha512_arm(ptr state, ptr blocks, i64 nblocks)`: one `sha512h`/`sha512h2` pair per two
 /// rounds with the 8-register `<2 x i64>` message schedule rotated in place (`sha512su0`/`su1`).
 priv fn sha512_arm_ir() -> str {
-    let out: str = "define internal fastcc void @__blood_sha512_arm(ptr %state, ptr %blocks, i64 %nblocks) #5 {\nentry:\n  %z = icmp eq i64 %nblocks, 0\n  br i1 %z, label %done, label %init\n"
+    let out: str = "define internal fastcc void @__bloody_sha512_arm(ptr %state, ptr %blocks, i64 %nblocks) #5 {\nentry:\n  %z = icmp eq i64 %nblocks, 0\n  br i1 %z, label %done, label %init\n"
     out.push("init:\n  %p1 = getelementptr inbounds i8, ptr %state, i64 16\n  %p2 = getelementptr inbounds i8, ptr %state, i64 32\n  %p3 = getelementptr inbounds i8, ptr %state, i64 48\n")
     out.push("  %ab0 = load <2 x i64>, ptr %state, align 8\n  %cd0 = load <2 x i64>, ptr %p1, align 8\n  %ef0 = load <2 x i64>, ptr %p2, align 8\n  %gh0 = load <2 x i64>, ptr %p3, align 8\n  br label %blk\n")
     out.push("blk:\n  %bi = phi i64 [ 0, %init ], [ %bi1, %blk ]\n  %ab_s = phi <2 x i64> [ %ab0, %init ], [ %ab_n, %blk ]\n  %cd_s = phi <2 x i64> [ %cd0, %init ], [ %cd_n, %blk ]\n")
@@ -81,7 +81,7 @@ priv fn sha512_arm_ir() -> str {
         let r = s * 2
         let idx = s & 7
         let w = ws[idx]
-        out.push("  %kp_$s = getelementptr inbounds i64, ptr @__blood_sha512_k, i64 $r\n  %kv_$s = load <2 x i64>, ptr %kp_$s, align 16\n  %wk_$s = add <2 x i64> $w, %kv_$s\n")
+        out.push("  %kp_$s = getelementptr inbounds i64, ptr @__bloody_sha512_k, i64 $r\n  %kv_$s = load <2 x i64>, ptr %kp_$s, align 16\n  %wk_$s = add <2 x i64> $w, %kv_$s\n")
         out.push("  %wr_$s = shufflevector <2 x i64> %wk_$s, <2 x i64> poison, <2 x i32> <i32 1, i32 0>\n  %sm_$s = add <2 x i64> $gh, %wr_$s\n")
         out.push("  %fg_$s = shufflevector <2 x i64> $ef, <2 x i64> $gh, <2 x i32> <i32 1, i32 2>\n  %de_$s = shufflevector <2 x i64> $cd, <2 x i64> $ef, <2 x i32> <i32 1, i32 2>\n")
         out.push("  %h_$s = call <2 x i64> @llvm.aarch64.crypto.sha512h(<2 x i64> %sm_$s, <2 x i64> %fg_$s, <2 x i64> %de_$s)\n  %ne_$s = add <2 x i64> $cd, %h_$s\n")
@@ -103,8 +103,8 @@ priv fn sha512_arm_ir() -> str {
 
 /// Cached `getauxval(AT_HWCAP)` probe: 0 = unprobed, 1 = absent, 2 = both SHA-3 and SHA-512 present.
 priv fn sha512_hwcap_probe_ir() -> str {
-    let probe = arm64_cached_probe_ir("@__blood_hwcap_sha512", "  %hwcap = call i64 @getauxval(i64 16)\n  %b = and i64 %hwcap, ${SHA512_HWCAP_MASK}\n  %has = icmp eq i64 %b, ${SHA512_HWCAP_MASK}\n", "%has")
-    "define internal fastcc i1 @__blood_has_hwcap_sha512() #0 {\n${probe}  %ok = icmp eq i8 %cur, 2\n  ret i1 %ok\n}\n"
+    let probe = arm64_cached_probe_ir("@__bloody_hwcap_sha512", "  %hwcap = call i64 @getauxval(i64 16)\n  %b = and i64 %hwcap, ${SHA512_HWCAP_MASK}\n  %has = icmp eq i64 %b, ${SHA512_HWCAP_MASK}\n", "%has")
+    "define internal fastcc i1 @__bloody_has_hwcap_sha512() #0 {\n${probe}  %ok = icmp eq i8 %cur, 2\n  ret i1 %ok\n}\n"
 }
 
 priv fn push_sha512_arm_helpers(attrs: TargetCpuAttrs, mut traps: TrapSiteTable) {
@@ -114,8 +114,8 @@ priv fn push_sha512_arm_helpers(attrs: TargetCpuAttrs, mut traps: TrapSiteTable)
     traps.sites.push(c_decl("llvm.aarch64.crypto.sha512su0", "declare <2 x i64> @llvm.aarch64.crypto.sha512su0(<2 x i64>, <2 x i64>) nounwind readnone"))
     traps.sites.push(c_decl("llvm.aarch64.crypto.sha512su1", "declare <2 x i64> @llvm.aarch64.crypto.sha512su1(<2 x i64>, <2 x i64>, <2 x i64>) nounwind readnone"))
     traps.sites.push(target_feature_attr_row("#5", "+sha3", attrs))
-    traps.sites.push(global_row("@__blood_sha512_k", sha512_k_global(), true))
-    traps.allocs.push(text_def_row("@__blood_sha512_arm", sha512_arm_ir(), true))
+    traps.sites.push(global_row("@__bloody_sha512_k", sha512_k_global(), true))
+    traps.allocs.push(text_def_row("@__bloody_sha512_arm", sha512_arm_ir(), true))
 }
 
 /// Emits the shared `getauxval` declaration when [[sha512_mode]] selects `.Probe`, deduplicating
@@ -133,14 +133,14 @@ pub fn emit_crypto_sha512_blocks(mut out: str, mut fe: FnEmitter, c: FnCtx, m: B
         Sha512Mode.Off => emit_ir1(mut out, fe, "  ~0 = or i1 false, false\n", n, rr)
         Sha512Mode.Direct => {
             push_sha512_arm_helpers(c.target_attrs, mut fe.traps)
-            emit_sha_blocks_direct(mut out, fe, "s5", n, "@__blood_sha512_arm", sp, dst_ok)
+            emit_sha_blocks_direct(mut out, fe, "s5", n, "@__bloody_sha512_arm", sp, dst_ok)
         }
         Sha512Mode.Probe => {
             push_sha512_arm_helpers(c.target_attrs, mut fe.traps)
-            fe.traps.sites.push(global_row("@__blood_hwcap_sha512", "@__blood_hwcap_sha512 = internal global i8 0, align 1\n", true))
-            fe.traps.allocs.push(text_def_row("@__blood_has_hwcap_sha512", sha512_hwcap_probe_ir(), true))
-            fe.traps.allocs.push(text_def_row("@__blood_try_sha512", sha_arm_dispatch_ir("sha512"), true))
-            emit_ir2(mut out, fe, "  ~0 = call fastcc i1 @__blood_try_sha512(ptr ~1, ptr %s5_bp_~n, i64 %s5_nb_~n)\n", n, rr, sp)
+            fe.traps.sites.push(global_row("@__bloody_hwcap_sha512", "@__bloody_hwcap_sha512 = internal global i8 0, align 1\n", true))
+            fe.traps.allocs.push(text_def_row("@__bloody_has_hwcap_sha512", sha512_hwcap_probe_ir(), true))
+            fe.traps.allocs.push(text_def_row("@__bloody_try_sha512", sha_arm_dispatch_ir("sha512"), true))
+            emit_ir2(mut out, fe, "  ~0 = call fastcc i1 @__bloody_try_sha512(ptr ~1, ptr %s5_bp_~n, i64 %s5_nb_~n)\n", n, rr, sp)
         }
     }
 }

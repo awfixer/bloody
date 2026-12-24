@@ -252,7 +252,7 @@ priv shareable extern service AltStackSys {
 }
 
 /// Returns the calling thread's active 64 KiB `sigaltstack` base address (`ss_size == 65536` and
-/// `SS_DISABLE` clear), or `0` when absent or disabled (`BLOOD_BACKTRACE=0`).
+/// `SS_DISABLE` clear), or `0` when absent or disabled (`BDC_BACKTRACE=0`).
 priv fn probe_altstack_sp() -> u64 {
     let buf: u64 = rt_alloc(24u64)
     if buf == 0u64 { return 0u64 }
@@ -275,7 +275,7 @@ priv fn wave_altstack(job: u64) -> u64 { let _ = job; probe_altstack_sp() }
 
 /// Pool workers install their own 64 KiB thread-local `sigaltstack` on entry in `pool_worker_main`,
 /// so every job a worker runs sees one, never the caller's; repeated `thread_init` calls are no-ops.
-test "pool workers install their own active 64 KiB sigaltstacks via __blood_rt_thread_init" {
+test "pool workers install their own active 64 KiB sigaltstacks via __bloody_rt_thread_init" {
     let main_sp: u64 = probe_altstack_sp()
     provide { ThreadSys } { ThreadSys.thread_init(); ThreadSys.thread_init() }
     assert probe_altstack_sp() == main_sp
@@ -2821,7 +2821,7 @@ test "pool_slot hint: a pool rebuilt at the same address never answers from the 
     }
 }
 
-/// Recycled `@__blood_tls_tid` addresses across thread exit and lazy worker spawn, played on a
+/// Recycled `@__bloody_tls_tid` addresses across thread exit and lazy worker spawn, played on a
 /// private pool in a forked child: `pool_start` seeds slot 0 with `me` (the exited foreign thread
 /// whose tid the OS recycles for worker slot 2). Registering worker slot 2 must scrub slot 0 (and
 /// any other stale duplicate) so [[pool_slot]] (hint and fallback scan), [[current_root_tag]], and
@@ -2959,7 +2959,7 @@ test "pool_slot hint: worker registration scrubs recycled tids so pool_slot and 
 }
 
 /// Played in a forked child on a private pool page so `pool_slot()` reads `ROOT_POOL_PAGE` directly:
-/// when a `OffPoolTasks` worker recycles an exited slot-0 owner's `@__blood_tls_tid`, both
+/// when a `OffPoolTasks` worker recycles an exited slot-0 owner's `@__bloody_tls_tid`, both
 /// `blocking_worker_main()` scrubbing and the `BLK_WORKER_BIT` guards on [[pool_slot]],
 /// [[current_root_tag]], [[scope_unwind_wait]], and [[scope_unwind_with]] keep the blocking thread
 /// off compute slot 0's deque and `POOL_SLOT0_ACTIVE_OFF`.
@@ -3027,7 +3027,7 @@ fn blocking_recycled_slot0_scenario() -> i32 {
     rt_free(cells)
 
     // 3. `blocking_worker_main()` scrubs stale `me` from `POOL_TIDS_OFF[0..POOL_SLOTS]`, tears down
-    //    `STATE_ARENA_BASE` and `TLS_BUF_EXT` (even under `BLOOD_RT_SCRUB=1`), and clears
+    //    `STATE_ARENA_BASE` and `TLS_BUF_EXT` (even under `BDC_RT_SCRUB=1`), and clears
     //    `TLS_POOL_SLOT_HINT` / `TLS_POOL_SLOT_PAGE`, while leaving peer slot TIDs untouched.
     std.rt.atomic_store_at<u64>(page + POOL_TIDS_OFF, me, std.sync.Ordering.Release)
     std.rt.atomic_store_at<u64>(page + POOL_TIDS_OFF + (7u64 << 3u64), me, std.sync.Ordering.Release)
@@ -3204,7 +3204,7 @@ test "pool_scope_unlink unlinks non-LIFO nodes in place without dropping interme
 
     // Fail-closed traps in forked children:
     // - modes 1 & 2 (missing node on a valid chain) raise recoverable `rt_trap` (`code == 101`,
-    //   `"blood trap:"` report on stderr);
+    //   `"bloody trap:"` report on stderr);
     // - modes 0, 3, 4, 5, 6, 7 (corrupt or cyclic `STATE_ACTIVE_SCOPE`) abort fatally via
     //   `exit_fatal(101)` (`code == 101`, bypassing `@export` recovery).
     if std.os.target_os() == 0u8 || std.os.target_os() == 1u8 {
@@ -3268,7 +3268,7 @@ test "pool_scope_unlink unlinks non-LIFO nodes in place without dropping interme
                 let code: i32 = (status >> 8) & 255
                 assert exited && code == 101
                 if mode == 1u64 || mode == 2u64 {
-                    assert msg.contains("blood trap:")
+                    assert msg.contains("bloody trap:")
                 } else {
                     assert msg == ""
                 }
@@ -3278,7 +3278,7 @@ test "pool_scope_unlink unlinks non-LIFO nodes in place without dropping interme
 }
 
 /// Resets `ROOT_POOL_PAGE` and thread-local slot caches inside a forked child and latches `cpus`
-/// and `BLOOD_THREADS` override `limit` (`0` = unset) before starting a fresh pool.
+/// and `BDC_THREADS` override `limit` (`0` = unset) before starting a fresh pool.
 priv fn sync02_reset_pool(cpus: u64, limit: u64) {
     std.rt.atomic_store_at<u64>(root_at(ROOT_POOL_PAGE), 0, .SeqCst)
     tls_set(TLS_POOL_SLOT_PAGE, 0)
@@ -3289,7 +3289,7 @@ priv fn sync02_reset_pool(cpus: u64, limit: u64) {
 }
 
 /// Resets `ROOT_POOL_PAGE` to a fresh zeroed page inside a forked child and starts a pool with
-/// `cpus` available CPUs and `BLOOD_THREADS` override `limit` (`0` = unset) so neither compute
+/// `cpus` available CPUs and `BDC_THREADS` override `limit` (`0` = unset) so neither compute
 /// slots nor `OffPoolTasks` state inherit from the parent process.
 priv fn sync02_fresh_pool_with(cpus: u64, limit: u64) -> u64 {
     sync02_reset_pool(cpus, limit)
@@ -4620,7 +4620,7 @@ test "pool_wait_published blocks until POOL_SPAWNED_OFF publishes slot without m
     pool_wait_published(page, 2u64)
     assert std.rt.atomic_load_at<u64>(page + POOL_PARKED_OFF, std.sync.Ordering.SeqCst) == 0u64
 
-    // Delayed publication across a real OS thread (works even at BLOOD_THREADS=1).
+    // Delayed publication across a real OS thread (works even at BDC_THREADS=1).
     std.rt.atomic_store_at<u64>(page + POOL_WIDTH_OFF, 3u64, std.sync.Ordering.SeqCst)
     std.rt.atomic_store_at<u64>(page + POOL_SPAWNED_OFF, 2u64, std.sync.Ordering.SeqCst)
     std.rt.atomic_store_at<u32>(page_deque_at(page, 2u64) + DQ_WAKE, 0u32, std.sync.Ordering.SeqCst)
@@ -8687,14 +8687,14 @@ test "PR #2937 round 4 P0-3/P0-6: rescue keeps an armed deadline for unwoken wor
 test "PR #2937 round 4 P1-2: competing cgroup mounts take the smallest finite limit; unresolved paths fall back" {
     if !std.os.linux() { return }
     provide { std.os.Libc } {
-        std.fs_ops.ensure_parent("/tmp/blood-rt-cgroup-r4/leafmnt/pids.max")?
-        std.fs_ops.write_atomic("/tmp/blood-rt-cgroup-r4/leafmnt/pids.max", b"max\n")?
-        std.fs_ops.ensure_parent("/tmp/blood-rt-cgroup-r4/rootmnt/team/leaf/pids.max")?
-        std.fs_ops.write_atomic("/tmp/blood-rt-cgroup-r4/rootmnt/team/leaf/pids.max", b"max\n")?
-        std.fs_ops.write_atomic("/tmp/blood-rt-cgroup-r4/rootmnt/team/pids.max", b"12\n")?
+        std.fs_ops.ensure_parent("/tmp/bdc-rt-cgroup-r4/leafmnt/pids.max")?
+        std.fs_ops.write_atomic("/tmp/bdc-rt-cgroup-r4/leafmnt/pids.max", b"max\n")?
+        std.fs_ops.ensure_parent("/tmp/bdc-rt-cgroup-r4/rootmnt/team/leaf/pids.max")?
+        std.fs_ops.write_atomic("/tmp/bdc-rt-cgroup-r4/rootmnt/team/leaf/pids.max", b"max\n")?
+        std.fs_ops.write_atomic("/tmp/bdc-rt-cgroup-r4/rootmnt/team/pids.max", b"12\n")?
     }
     // The unlimited subtree mount comes first; the full hierarchy (finite at /team) second.
-    let mi: [u8] = b"30 25 0:26 /team/leaf /tmp/blood-rt-cgroup-r4/leafmnt rw - cgroup2 cgroup2 rw\n31 25 0:26 / /tmp/blood-rt-cgroup-r4/rootmnt rw - cgroup2 cgroup2 rw\n"
+    let mi: [u8] = b"30 25 0:26 /team/leaf /tmp/bdc-rt-cgroup-r4/leafmnt rw - cgroup2 cgroup2 rw\n31 25 0:26 / /tmp/bdc-rt-cgroup-r4/rootmnt rw - cgroup2 cgroup2 rw\n"
     provide { std.mem.Arena } {
         provide { CgroupRead.TestLive } {
             assert cgroup_pids_for(mi, 2, b"/team/leaf") == 12
@@ -9472,7 +9472,7 @@ priv fn pool_fork_trap_init(page: u64, ring_blk: u64, env: u64, live: u64, live_
 }
 
 priv fn pool_fork_trap_died(status: i32, msg: str) -> bool {
-    (status & 127i32) == 0i32 && ((status >> 8i32) & 255i32) == 101i32 && msg.contains("blood trap:")
+    (status & 127i32) == 0i32 && ((status >> 8i32) & 255i32) == 101i32 && msg.contains("bloody trap:")
 }
 
 priv fn pool_fork_trap_ok(status: i32) -> bool {
@@ -11532,11 +11532,11 @@ test "pool_exit_push_self pushes self_id on POSIX, creation handle on Windows, a
 test "wasm32 emit prunes pthread_self for Mutex and Stdio entries and reads Clock.Live from WASI" {
     if std.os.target_os() >= 2u8 { return () }
     provide { std.os.Libc, std.sys.ProcSys, std.sys.SystemFs, std.sys.SystemProcess } {
-        let compiler: str = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_WS_TEST_COMPILER") } ?? ""
+        let compiler: str = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_WS_TEST_COMPILER") } ?? ""
         assert compiler.len > 0u64
         let std_root: str = std.tasks.find_std_root()?
         assert std_root.len > 0u64
-        let root: str = std.os.temp_dir("/tmp", "blood-wasm-pthread")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-wasm-pthread")?
         defer { let _ = try std.os.remove_all(root) }
         let ws: str = "$root/ws"
         let db: str = "$root/st"
@@ -11560,7 +11560,7 @@ test "wasm32 emit prunes pthread_self for Mutex and Stdio entries and reads Cloc
         ], "\n")
         std.sys.Fs.write("$ws/app/main.bd", std.bytes.of_str(main_src))?
 
-        let loaded = std.tasks.run_blood_isolated_flag(compiler, db, ws, "load", "--stage-only", ".")?
+        let loaded = std.tasks.run_bloody_isolated_flag(compiler, db, ws, "load", "--stage-only", ".")?
         if !(loaded.status is std.sys.Exit.Code { code: 0 }) {
             let _ = try std.os.eprint("${loaded.stdout}${loaded.stderr}")
         }
@@ -11569,7 +11569,7 @@ test "wasm32 emit prunes pthread_self for Mutex and Stdio entries and reads Cloc
         for triple in ["wasm32-wasip1", "wasm32-unknown-unknown"] {
             let out_dir: str = "$root/ir-$triple"
             let args: Vec<str> = ["--emit-ir", "--target", triple.clone(), "-o", out_dir.clone(), "app.main"]
-            let built = std.tasks.run_blood_isolated_args(compiler, db, ws, "build", args.view_of())?
+            let built = std.tasks.run_bloody_isolated_args(compiler, db, ws, "build", args.view_of())?
             let detail: str = "${built.stdout}${built.stderr}"
             if !(built.status is std.sys.Exit.Code { code: 0 }) {
                 let _ = try std.os.eprint(detail)
@@ -11667,11 +11667,11 @@ test "pool_preempt_scan, bind, wake guard, and flag bits satisfy Track C4 invari
     }
 }
 
-/// Runs a fresh root pool in a forked child with explicit `cpus` and `BLOOD_THREADS` (`limit`),
+/// Runs a fresh root pool in a forked child with explicit `cpus` and `BDC_THREADS` (`limit`),
 /// verifies the resolved `pool_start()` / `pool_width()`, and when `spin_n > 0` proves `spin_n`
 /// non-yielding tasks run concurrently without lending their runnable token (which deadlocks if
-/// `BLOOD_THREADS > cpus` were clamped back down to `cpus`).
-priv fn blood_threads_width_child(cpus: u64, limit: u64, spin_n: u64) -> i32 fails { std.os.Errno } {
+/// `BDC_THREADS > cpus` were clamped back down to `cpus`).
+priv fn bloody_threads_width_child(cpus: u64, limit: u64, spin_n: u64) -> i32 fails { std.os.Errno } {
     if std.os.target_os() != 0u8 && std.os.target_os() != 1u8 { return 0i32 }
     assert (tls_get(TLS_FLAGS) & (POOL_WORKER_BIT | BLK_WORKER_BIT)) == 0u64
     provide { A17WaitUnwindChild } {
@@ -11729,7 +11729,7 @@ priv fn blood_threads_width_child(cpus: u64, limit: u64, spin_n: u64) -> i32 fai
     }
 }
 
-test "BLOOD_THREADS sets PoolTasks width above cpu_count up to carrier_limit and clamps above cap" {
+test "BDC_THREADS sets PoolTasks width above cpu_count up to carrier_limit and clamps above cap" {
     assert pool_base_want(3u64, 0u64) == 3u64
     assert pool_base_want(10u64, 1u64) == 1u64
     assert pool_base_want(10u64, 4u64) == 4u64
@@ -11782,12 +11782,12 @@ test "BLOOD_THREADS sets PoolTasks width above cpu_count up to carrier_limit and
         assert rt_load_u64(out_b, 0u64) == 4u64
         assert pool_target_on(sp) == 4u64 && pool_ld(sp + POOL_BASE_TARGET_OFF) == 4u64
 
-        assert blood_threads_width_child(10u64, 1u64, 0u64)? == 0i32
-        assert blood_threads_width_child(10u64, 4u64, 0u64)? == 0i32
-        assert blood_threads_width_child(3u64, 8u64, 8u64)? == 0i32
-        assert blood_threads_width_child(3u64, 64u64, 0u64)? == 0i32
-        assert blood_threads_width_child(3u64, POOL_MAX_SLOTS, 0u64)? == 0i32
-        assert blood_threads_width_child(10u64, 0u64, 0u64)? == 0i32
+        assert bloody_threads_width_child(10u64, 1u64, 0u64)? == 0i32
+        assert bloody_threads_width_child(10u64, 4u64, 0u64)? == 0i32
+        assert bloody_threads_width_child(3u64, 8u64, 8u64)? == 0i32
+        assert bloody_threads_width_child(3u64, 64u64, 0u64)? == 0i32
+        assert bloody_threads_width_child(3u64, POOL_MAX_SLOTS, 0u64)? == 0i32
+        assert bloody_threads_width_child(10u64, 0u64, 0u64)? == 0i32
     }
 }
 
@@ -12344,7 +12344,7 @@ priv fn cgroup_padded_file_path(root: str, target_len: u64) -> str {
 test "CgroupRead.Live opens and reads 255-, 256-, and 512-byte paths with zero heap allocations" {
     if !std.os.linux() { return }
     provide { std.os.Libc } {
-        let root = std.os.temp_dir("/tmp", "blood-rt-cg-budget")?
+        let root = std.os.temp_dir("/tmp", "bdc-rt-cg-budget")?
         defer { let _ = try std.os.remove_all(root) }
         let target_lens: [u64; 3] = [255, 256, 512]
         for tlen in target_lens {

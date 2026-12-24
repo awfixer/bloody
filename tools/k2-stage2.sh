@@ -4,7 +4,7 @@
 #
 #   tools/k2-stage2.sh STAGE1_BINARY WORK_DIR
 #
-# STAGE1_BINARY is the compiler this commit built from the seed. `BLOOD_QUERY_V2` is UNSET for
+# STAGE1_BINARY is the compiler this commit built from the seed. `BDC_QUERY_V2` is UNSET for
 # every step, so a pass proves K2 is the sole default driver. Everything this gate claims holds
 # inside ONE `bdev receipt run --gate k2.selfbuild.stage2`, so the receipt's log carries the
 # evidence: typed JSON receipts (`route`, `ok`, counts), the `query files=` K2 witness for both
@@ -12,29 +12,29 @@
 # able to hand a PASS to a run that fell back to the legacy driver.
 set -eu
 LC_ALL=C; export LC_ALL
-unset BLOOD_QUERY_V2 B2_QUERY_V2 || true
+unset BDC_QUERY_V2 B2_QUERY_V2 || true
 stage1=${1:?usage: tools/k2-stage2.sh STAGE1_BINARY WORK_DIR}
 work=${2:?usage: tools/k2-stage2.sh STAGE1_BINARY WORK_DIR}
 mkdir -p "$work"
 work=$(CDPATH='' cd -- "$work" && pwd)
-# Resolve a relative BLOOD_OBJ_CACHE against the caller's cwd (matching compiler/drive_core/host.bd
+# Resolve a relative BDC_OBJ_CACHE against the caller's cwd (matching compiler/drive_core/host.bd
 # env_value_disabled: trimmed exact lowercase "0", "off", or "none") before any subshell changes directory.
-if [ -n "${BLOOD_OBJ_CACHE:-}" ]; then
-    oc_trim=$(BLOOD_OBJ_CACHE_RAW=$BLOOD_OBJ_CACHE awk 'BEGIN { s = ENVIRON["BLOOD_OBJ_CACHE_RAW"]; sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); printf "%s", s }')
+if [ -n "${BDC_OBJ_CACHE:-}" ]; then
+    oc_trim=$(BDC_OBJ_CACHE_RAW=$BDC_OBJ_CACHE awk 'BEGIN { s = ENVIRON["BDC_OBJ_CACHE_RAW"]; sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); printf "%s", s }')
     case $oc_trim in
         '' | 0 | off | none | /*) ;;
         *)
             caller_pwd=$(pwd)
             if [ "$caller_pwd" = / ]; then
-                BLOOD_OBJ_CACHE=/$oc_trim
+                BDC_OBJ_CACHE=/$oc_trim
             else
-                BLOOD_OBJ_CACHE=$caller_pwd/$oc_trim
+                BDC_OBJ_CACHE=$caller_pwd/$oc_trim
             fi
-            export BLOOD_OBJ_CACHE
+            export BDC_OBJ_CACHE
             ;;
     esac
 fi
-stage2=$work/blood-stage2
+stage2=$work/bdc-stage2
 app=$work/app
 appdb=$work/app-store
 stdstore=$work/std-store
@@ -43,21 +43,21 @@ say() { printf 'k2-stage2: %s\n' "$*"; }
 die() { printf 'k2-stage2: %s\n' "$*" >&2; exit 1; }
 
 # Hard peak-RSS ceiling on `stage2-build` (Decision #103, mirroring tools/smoke-real-pkg.sh).
-# Override with BLOOD_MAX_STAGE2_RSS_GIB (positive GiB, default 14 = 15032385536 bytes).
+# Override with BDC_MAX_STAGE2_RSS_GIB (positive GiB, default 14 = 15032385536 bytes).
 # Ratchet roadmap: 14 GiB -> <= 5 GiB -> <= 2.5 GiB -> <= 1.5 GiB.
-max_rss_gib=${BLOOD_MAX_STAGE2_RSS_GIB:-14}
+max_rss_gib=${BDC_MAX_STAGE2_RSS_GIB:-14}
 case $max_rss_gib in
-    '' | *[!0-9.]* | *.*.* | .) die "BLOOD_MAX_STAGE2_RSS_GIB must be a positive number: $max_rss_gib" ;;
+    '' | *[!0-9.]* | *.*.* | .) die "BDC_MAX_STAGE2_RSS_GIB must be a positive number: $max_rss_gib" ;;
 esac
 max_rss_bytes=$(awk -v g="$max_rss_gib" 'BEGIN { b = g * 1073741824; if (b < 1) exit 1; printf "%.0f\n", b }') ||
-    die "BLOOD_MAX_STAGE2_RSS_GIB must be a positive number: $max_rss_gib"
+    die "BDC_MAX_STAGE2_RSS_GIB must be a positive number: $max_rss_gib"
 
 # k2_build [--self-profile] TAG BINARY DB ENTRY OUT [CWD]: a profiled `--json build` on the default
 # route. The JSON must be an ok `query-v2` receipt, OUT must be an executable, and the profile
 # (stderr) must carry the K2 `query files=` witness. `--self-profile` adds `--self-profile-json`:
 # one `{"profile":1,"mode":"on",...}` line (wall time, stages, peak RSS) joins the witness text on
 # stderr. `bdev receipt measure` projects it after the gate; `stage2-build` also enforces the
-# `BLOOD_MAX_STAGE2_RSS_GIB` peak-RSS ceiling via `check_peak_rss`.
+# `BDC_MAX_STAGE2_RSS_GIB` peak-RSS ceiling via `check_peak_rss`.
 #
 # The log block `k2-stage2: reports TAG`, TAG.json, TAG.profile, then a newline and
 # `k2-stage2: end-reports TAG` on its own line, is what `measure` matches the saved files against
@@ -68,7 +68,7 @@ k2_build() {
     if [ "$1" = --self-profile ]; then prof=--self-profile-json; shift; fi
     tag=$1 bin=$2 db=$3 entry=$4 out=$5 cwd=${6:-.}
     rc=0
-    ( cd "$cwd" && BLOOD_QUERY_PROFILE=1 BLOOD_LIBLLVM_TRACE="${prof:+1}" "$bin" --db "$db" --json ${prof:+"$prof"} build "$entry" -o "$out" ) \
+    ( cd "$cwd" && BDC_QUERY_PROFILE=1 BDC_LIBLLVM_TRACE="${prof:+1}" "$bin" --db "$db" --json ${prof:+"$prof"} build "$entry" -o "$out" ) \
         >"$work/$tag.json" 2>"$work/$tag.profile" || rc=$?
     say "reports $tag"
     cat "$work/$tag.json"
@@ -112,17 +112,17 @@ $(awk -v b="$peak_rss_bytes" -v m="$max_rss_bytes" 'BEGIN { printf "%.0f %.0f %.
 EOF
     say "$tag: peak RSS ${rss_mib} MiB / ${max_mib} MiB (${rss_gib} GiB / ${max_rss_gib} GiB, ${peak_rss_bytes} / ${max_rss_bytes} bytes)"
     awk -v b="$peak_rss_bytes" -v m="$max_rss_bytes" 'BEGIN { exit !(b <= m) }' ||
-        die "$tag: peak RSS ${rss_mib} MiB > ${max_mib} MiB (${rss_gib} GiB > ${max_rss_gib} GiB, ${peak_rss_bytes} > ${max_rss_bytes} bytes; override with BLOOD_MAX_STAGE2_RSS_GIB)"
+        die "$tag: peak RSS ${rss_mib} MiB > ${max_mib} MiB (${rss_gib} GiB > ${max_rss_gib} GiB, ${peak_rss_bytes} > ${max_rss_bytes} bytes; override with BDC_MAX_STAGE2_RSS_GIB)"
 }
 
-say "Stage 1 builds Stage 2 on the default route (BLOOD_QUERY_V2 unset)"
+say "Stage 1 builds Stage 2 on the default route (BDC_QUERY_V2 unset)"
 # Only the self-build is self-profiled: it is the build whose peak RAM and wall time CI tracks.
-k2_build --self-profile stage2-build "$stage1" "$work/k2-store" blood.drive.main "$stage2"
+k2_build --self-profile stage2-build "$stage1" "$work/k2-store" bloody.drive.main "$stage2"
 check_peak_rss stage2-build
-# stage2-build above uses any caller-supplied BLOOD_OBJ_CACHE; the fresh-app and smoke-test builds
+# stage2-build above uses any caller-supplied BDC_OBJ_CACHE; the fresh-app and smoke-test builds
 # below disable it so they do not export scratch app or EmitPurpose.Test .o blobs into a caller's
 # shared object cache (e.g. obj-cache-s2).
-BLOOD_OBJ_CACHE=0; export BLOOD_OBJ_CACHE
+BDC_OBJ_CACHE=0; export BDC_OBJ_CACHE
 "$stage2" --version
 
 say "Stage 2 seals its own K2 sysroot from this checkout's std/"
@@ -130,7 +130,7 @@ say "Stage 2 seals its own K2 sysroot from this checkout's std/"
 # gate proves Stage 2 can both seal and mount the K2 standard library with the selector unset.
 "$stage2" build --std-store "$stdstore" || die "Stage 2 could not seal its K2 sysroot"
 [ -f "$stdstore/sysroot.k2" ] || die "the sealed sysroot holds no K2 manifest (sysroot.k2)"
-BLOOD_STD_STORE=$stdstore; export BLOOD_STD_STORE
+BDC_STD_STORE=$stdstore; export BDC_STD_STORE
 
 say "Stage 2 builds and runs a fresh app that exits 37"
 mkdir -p "$app/src"

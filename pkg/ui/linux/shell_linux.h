@@ -87,7 +87,7 @@
 #define MOD_REPEAT  16u
 _Static_assert(MOD_REPEAT == UI_MOD_REPEAT, "MOD_REPEAT must match UI_MOD_REPEAT");
 
-// Events from blood_ui_post_event, apart from the shell's own inbox so that a producer on any
+// Events from bloody_ui_post_event, apart from the shell's own inbox so that a producer on any
 // thread can never use up the room compositor events need. Guarded by LinuxShell.mu.
 typedef struct LinuxPosts {
     HostEvent ring[INBOX_CAP];

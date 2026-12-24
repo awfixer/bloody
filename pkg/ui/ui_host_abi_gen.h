@@ -11,23 +11,23 @@
 extern "C" {
 #endif
 
-#ifndef blood_f32x4_defined
-#define blood_f32x4_defined
+#ifndef bloody_f32x4_defined
+#define bloody_f32x4_defined
 #if defined(__clang__)
-typedef float blood_f32x4 __attribute__((ext_vector_type(4)));
+typedef float bloody_f32x4 __attribute__((ext_vector_type(4)));
 #elif defined(__GNUC__)
-typedef float blood_f32x4 __attribute__((vector_size(16)));
+typedef float bloody_f32x4 __attribute__((vector_size(16)));
 #elif defined(_MSC_VER) && defined(_M_ARM64)
 #include <arm_neon.h>
-typedef __n128 blood_f32x4;
+typedef __n128 bloody_f32x4;
 #else
-#error "blood_f32x4 requires Clang, GCC, or MSVC ARM64 vector ABI support"
+#error "bloody_f32x4 requires Clang, GCC, or MSVC ARM64 vector ABI support"
 #endif
 #endif
 typedef struct DisplayMetrics {
-    blood_f32x4 frame;
-    blood_f32x4 visible;
-    blood_f32x4 safe_insets;
+    bloody_f32x4 frame;
+    bloody_f32x4 visible;
+    bloody_f32x4 safe_insets;
     float aux_top_left_w;
     float aux_top_right_w;
     float scale;
@@ -105,72 +105,72 @@ typedef DisplayMetrics UiDisplayMetrics;
 typedef A11yNode UiA11yNode;
 typedef ImeCursor UiImeCursor;
 
-// Synchronous modal/live-resize callback invoked on the UI thread while blood_ui_poll_live
+// Synchronous modal/live-resize callback invoked on the UI thread while bloody_ui_poll_live
 // is inside an OS modal tracking loop, or when draining EV_RESIZE on a custom headless shell.
 // Returning non-zero marks the event handled synchronously; returning 0 leaves it in target_host's
 // inbox. Re-entrant invocations while a callback is already active on the thread are suppressed.
 typedef uint64_t (*UiLiveEventFn)(uint64_t target_host, const HostEvent *ev, uint64_t ctx);
 _Static_assert(sizeof(size_t) == sizeof(uint64_t), "WindowHost slice lengths require 64-bit size_t");
 
-extern uint64_t blood_ui_capabilities(void);
-extern uint64_t blood_ui_now_ns(void);
-extern uint64_t blood_ui_open(uint64_t w, uint64_t h, const uint8_t *title_ptr, uint64_t title_len, uint64_t kind);
-extern uint64_t blood_ui_close(uint64_t host);
-extern uint64_t blood_ui_adopt(uint64_t host);
-extern uint64_t blood_ui_set_visible(uint64_t host, uint64_t visible);
-extern uint64_t blood_ui_set_title(uint64_t host, const uint8_t *title_ptr, uint64_t title_len);
-extern uint64_t blood_ui_set_theme(uint64_t host, uint64_t light);
-extern uint64_t blood_ui_set_window_level(uint64_t host, uint64_t level);
-extern void blood_ui_set_logical_size(uint64_t host, uint32_t w_pt, uint32_t h_pt);
-extern uint64_t blood_ui_set_min_size(uint64_t host, float min_w_pt, float min_h_pt);
-extern uint64_t blood_ui_set_cursor(uint64_t host, uint32_t kind);
-extern uint64_t blood_ui_set_overlay_hits(uint64_t host, const ClipRect *rects_ptr, uint64_t rects_len, uint64_t blocking_len);
-extern uint64_t blood_ui_toggle_fullscreen(uint64_t host);
-extern uint64_t blood_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b);
-extern uint64_t blood_ui_poll(uint64_t host, uint64_t wait_ms, HostEvent *ev_ptr, uint64_t ev_len);
-extern uint64_t blood_ui_poll_live(uint64_t host, uint64_t wait_ms, HostEvent *ev_ptr, uint64_t ev_len, UiLiveEventFn on_live, uint64_t ctx);
-extern void blood_ui_wait(uint64_t wait_ms);
-extern uint64_t blood_ui_present_frame(uint64_t host, const QuadInst *quads_ptr, uint64_t quads_len, const TriInst *tris_ptr, uint64_t tris_len, const IconRun *icons_ptr, uint64_t icons_len, const TextRun *runs_ptr, uint64_t runs_len, const uint8_t *text_bytes_ptr, uint64_t text_bytes_len, const StrokeInst *strokes_ptr, uint64_t strokes_len, const ImageInst *images_ptr, uint64_t images_len, const ClipRect *clips_ptr, uint64_t clips_len, uint64_t flags, uint64_t sidebar_w_milli);
-extern uint64_t blood_ui_gpu_fence(uint64_t host, uint64_t token);
-extern uint64_t blood_ui_font(uint64_t host, uint64_t face, const uint8_t *spec_ptr, uint64_t spec_len, uint64_t weight);
-extern uint64_t blood_ui_field_offsets(uint64_t host, const uint8_t *text_ptr, uint64_t text_len, float size_pt, uint64_t face, const uint64_t *bytes_ptr, uint64_t bytes_len, float *out_ptr, uint64_t out_len);
-extern uint64_t blood_ui_clipboard_read(uint64_t host, uint8_t *out_ptr, uint64_t out_len);
-extern uint64_t blood_ui_clipboard_write(uint64_t host, const uint8_t *text_ptr, uint64_t text_len);
-extern float blood_ui_measure_text(uint64_t host, const uint8_t *text_ptr, uint64_t text_len, float size_pt, uint64_t weight, const uint8_t *family_ptr, uint64_t family_len);
-extern uint64_t blood_ui_font_metrics(uint64_t host, float size_pt, uint64_t face, float *out_ptr, uint64_t out_len);
-extern uint64_t blood_ui_image(uint64_t host, uint64_t id, const uint8_t *rgba_ptr, uint64_t rgba_len, uint64_t w, uint64_t h);
-extern uint64_t blood_ui_image_release(uint64_t host, uint64_t id);
-extern uint64_t blood_ui_screenshot(uint64_t host, const uint8_t *path_ptr, uint64_t path_len);
-extern uint64_t blood_ui_read_pixels(uint64_t host, uint8_t *dst_ptr, uint64_t dst_len);
-extern uint64_t blood_ui_display_at_pointer(uint64_t host, DisplayMetrics *out_ptr, uint64_t out_len);
-extern uint64_t blood_ui_window_display(uint64_t host, DisplayMetrics *out_ptr, uint64_t out_len);
-extern uint64_t blood_ui_set_ui_scale(uint64_t host, uint64_t scale_milli);
-extern float blood_ui_ui_scale(uint64_t host);
-extern uint64_t blood_ui_register_hotkey(uint64_t host, uint64_t id, uint64_t key_code, uint64_t mods);
-extern uint64_t blood_ui_unregister_hotkey(uint64_t host, uint64_t id);
-extern uint64_t blood_ui_set_glass(uint64_t host, const GlassKnobs *knobs_ptr, uint64_t knobs_len);
-extern uint64_t blood_ui_upload_external_pixels(uint64_t host, uint64_t slot, const uint8_t *pixels_ptr, uint64_t pixels_len, uint64_t w, uint64_t h, uint64_t row_bytes, uint64_t order);
-extern uint64_t blood_ui_clear_external_texture(uint64_t host, uint64_t slot);
-extern uint64_t blood_ui_evict_icon(uint64_t host, const uint8_t *key_ptr, uint64_t key_len);
-extern uint64_t blood_ui_haptic(uint64_t host, uint64_t kind);
-extern uint64_t blood_ui_set_screen_share_private(uint64_t host, uint64_t hidden);
-extern uint64_t blood_ui_set_dock_icon_visible(uint64_t host, uint64_t visible);
-extern uint64_t blood_ui_panel_has_key_focus(uint64_t host);
-extern uint64_t blood_ui_panel_origin(uint64_t host, float *xy_out_ptr, uint64_t xy_out_len);
-extern uint64_t blood_ui_set_panel_origin(uint64_t host, float x, float y);
-extern uint64_t blood_ui_hide_to_app(uint64_t host, int32_t target_pid);
-extern int32_t blood_ui_launch_prev_pid(uint64_t host);
-extern uint64_t blood_ui_reload_shaders(uint64_t host, const uint8_t *msl_ptr, uint64_t msl_len);
-extern uint64_t blood_ui_shader_reload_status(uint64_t host, uint8_t *msg_out_ptr, uint64_t msg_out_len);
-extern uint64_t blood_ui_a11y_update(uint64_t host, const A11yNode *nodes_ptr, uint64_t nodes_len, const uint64_t *removed_ptr, uint64_t removed_len, const uint8_t *text_bytes_ptr, uint64_t text_bytes_len, uint64_t focus_id, uint64_t focus_changed);
-extern uint64_t blood_ui_a11y_announce(uint64_t host, const uint8_t *text_ptr, uint64_t text_len, uint64_t polite);
-extern uint64_t blood_ui_set_ime_cursor(uint64_t host, const ImeCursor *cursor_ptr, uint64_t cursor_len);
-extern uint64_t blood_ui_ime_preedit(uint64_t host, uint8_t *out_ptr, uint64_t out_len);
-extern uint64_t blood_ui_ime_commit(uint64_t host, uint8_t *out_ptr, uint64_t out_len);
-extern uint64_t blood_ui_watch_fd(uint64_t host, int32_t fd, uint32_t event_kind);
-extern uint64_t blood_ui_rearm_fd(uint64_t watch);
-extern uint64_t blood_ui_unwatch_fd(uint64_t watch);
-extern uint64_t blood_ui_font_features(uint64_t host, uint64_t face, const uint8_t *features_ptr, uint64_t features_len);
+extern uint64_t bloody_ui_capabilities(void);
+extern uint64_t bloody_ui_now_ns(void);
+extern uint64_t bloody_ui_open(uint64_t w, uint64_t h, const uint8_t *title_ptr, uint64_t title_len, uint64_t kind);
+extern uint64_t bloody_ui_close(uint64_t host);
+extern uint64_t bloody_ui_adopt(uint64_t host);
+extern uint64_t bloody_ui_set_visible(uint64_t host, uint64_t visible);
+extern uint64_t bloody_ui_set_title(uint64_t host, const uint8_t *title_ptr, uint64_t title_len);
+extern uint64_t bloody_ui_set_theme(uint64_t host, uint64_t light);
+extern uint64_t bloody_ui_set_window_level(uint64_t host, uint64_t level);
+extern void bloody_ui_set_logical_size(uint64_t host, uint32_t w_pt, uint32_t h_pt);
+extern uint64_t bloody_ui_set_min_size(uint64_t host, float min_w_pt, float min_h_pt);
+extern uint64_t bloody_ui_set_cursor(uint64_t host, uint32_t kind);
+extern uint64_t bloody_ui_set_overlay_hits(uint64_t host, const ClipRect *rects_ptr, uint64_t rects_len, uint64_t blocking_len);
+extern uint64_t bloody_ui_toggle_fullscreen(uint64_t host);
+extern uint64_t bloody_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b);
+extern uint64_t bloody_ui_poll(uint64_t host, uint64_t wait_ms, HostEvent *ev_ptr, uint64_t ev_len);
+extern uint64_t bloody_ui_poll_live(uint64_t host, uint64_t wait_ms, HostEvent *ev_ptr, uint64_t ev_len, UiLiveEventFn on_live, uint64_t ctx);
+extern void bloody_ui_wait(uint64_t wait_ms);
+extern uint64_t bloody_ui_present_frame(uint64_t host, const QuadInst *quads_ptr, uint64_t quads_len, const TriInst *tris_ptr, uint64_t tris_len, const IconRun *icons_ptr, uint64_t icons_len, const TextRun *runs_ptr, uint64_t runs_len, const uint8_t *text_bytes_ptr, uint64_t text_bytes_len, const StrokeInst *strokes_ptr, uint64_t strokes_len, const ImageInst *images_ptr, uint64_t images_len, const ClipRect *clips_ptr, uint64_t clips_len, uint64_t flags, uint64_t sidebar_w_milli);
+extern uint64_t bloody_ui_gpu_fence(uint64_t host, uint64_t token);
+extern uint64_t bloody_ui_font(uint64_t host, uint64_t face, const uint8_t *spec_ptr, uint64_t spec_len, uint64_t weight);
+extern uint64_t bloody_ui_field_offsets(uint64_t host, const uint8_t *text_ptr, uint64_t text_len, float size_pt, uint64_t face, const uint64_t *bytes_ptr, uint64_t bytes_len, float *out_ptr, uint64_t out_len);
+extern uint64_t bloody_ui_clipboard_read(uint64_t host, uint8_t *out_ptr, uint64_t out_len);
+extern uint64_t bloody_ui_clipboard_write(uint64_t host, const uint8_t *text_ptr, uint64_t text_len);
+extern float bloody_ui_measure_text(uint64_t host, const uint8_t *text_ptr, uint64_t text_len, float size_pt, uint64_t weight, const uint8_t *family_ptr, uint64_t family_len);
+extern uint64_t bloody_ui_font_metrics(uint64_t host, float size_pt, uint64_t face, float *out_ptr, uint64_t out_len);
+extern uint64_t bloody_ui_image(uint64_t host, uint64_t id, const uint8_t *rgba_ptr, uint64_t rgba_len, uint64_t w, uint64_t h);
+extern uint64_t bloody_ui_image_release(uint64_t host, uint64_t id);
+extern uint64_t bloody_ui_screenshot(uint64_t host, const uint8_t *path_ptr, uint64_t path_len);
+extern uint64_t bloody_ui_read_pixels(uint64_t host, uint8_t *dst_ptr, uint64_t dst_len);
+extern uint64_t bloody_ui_display_at_pointer(uint64_t host, DisplayMetrics *out_ptr, uint64_t out_len);
+extern uint64_t bloody_ui_window_display(uint64_t host, DisplayMetrics *out_ptr, uint64_t out_len);
+extern uint64_t bloody_ui_set_ui_scale(uint64_t host, uint64_t scale_milli);
+extern float bloody_ui_ui_scale(uint64_t host);
+extern uint64_t bloody_ui_register_hotkey(uint64_t host, uint64_t id, uint64_t key_code, uint64_t mods);
+extern uint64_t bloody_ui_unregister_hotkey(uint64_t host, uint64_t id);
+extern uint64_t bloody_ui_set_glass(uint64_t host, const GlassKnobs *knobs_ptr, uint64_t knobs_len);
+extern uint64_t bloody_ui_upload_external_pixels(uint64_t host, uint64_t slot, const uint8_t *pixels_ptr, uint64_t pixels_len, uint64_t w, uint64_t h, uint64_t row_bytes, uint64_t order);
+extern uint64_t bloody_ui_clear_external_texture(uint64_t host, uint64_t slot);
+extern uint64_t bloody_ui_evict_icon(uint64_t host, const uint8_t *key_ptr, uint64_t key_len);
+extern uint64_t bloody_ui_haptic(uint64_t host, uint64_t kind);
+extern uint64_t bloody_ui_set_screen_share_private(uint64_t host, uint64_t hidden);
+extern uint64_t bloody_ui_set_dock_icon_visible(uint64_t host, uint64_t visible);
+extern uint64_t bloody_ui_panel_has_key_focus(uint64_t host);
+extern uint64_t bloody_ui_panel_origin(uint64_t host, float *xy_out_ptr, uint64_t xy_out_len);
+extern uint64_t bloody_ui_set_panel_origin(uint64_t host, float x, float y);
+extern uint64_t bloody_ui_hide_to_app(uint64_t host, int32_t target_pid);
+extern int32_t bloody_ui_launch_prev_pid(uint64_t host);
+extern uint64_t bloody_ui_reload_shaders(uint64_t host, const uint8_t *msl_ptr, uint64_t msl_len);
+extern uint64_t bloody_ui_shader_reload_status(uint64_t host, uint8_t *msg_out_ptr, uint64_t msg_out_len);
+extern uint64_t bloody_ui_a11y_update(uint64_t host, const A11yNode *nodes_ptr, uint64_t nodes_len, const uint64_t *removed_ptr, uint64_t removed_len, const uint8_t *text_bytes_ptr, uint64_t text_bytes_len, uint64_t focus_id, uint64_t focus_changed);
+extern uint64_t bloody_ui_a11y_announce(uint64_t host, const uint8_t *text_ptr, uint64_t text_len, uint64_t polite);
+extern uint64_t bloody_ui_set_ime_cursor(uint64_t host, const ImeCursor *cursor_ptr, uint64_t cursor_len);
+extern uint64_t bloody_ui_ime_preedit(uint64_t host, uint8_t *out_ptr, uint64_t out_len);
+extern uint64_t bloody_ui_ime_commit(uint64_t host, uint8_t *out_ptr, uint64_t out_len);
+extern uint64_t bloody_ui_watch_fd(uint64_t host, int32_t fd, uint32_t event_kind);
+extern uint64_t bloody_ui_rearm_fd(uint64_t watch);
+extern uint64_t bloody_ui_unwatch_fd(uint64_t watch);
+extern uint64_t bloody_ui_font_features(uint64_t host, uint64_t face, const uint8_t *features_ptr, uint64_t features_len);
 
 #ifdef __cplusplus
 }

@@ -1,16 +1,16 @@
 #!/bin/sh
-# tools/build-linux-tarballs.sh — cut every Linux release tarball for one Blood app in one command.
+# tools/build-linux-tarballs.sh — cut every Linux release tarball for one Bloody app in one command.
 #
-#   tools/build-linux-tarballs.sh [--channel <channel>] [--app <dir>] <tool> <version> <blood-bin> <out-dir>
+#   tools/build-linux-tarballs.sh [--channel <channel>] [--app <dir>] <tool> <version> <bdc-bin> <out-dir>
 #
-#   tools/build-linux-tarballs.sh btoml 0.1.0 ~/blood-head target/release
-#   tools/build-linux-tarballs.sh --channel dev btoml 0.1.0 ~/blood-head target/release
+#   tools/build-linux-tarballs.sh btoml 0.1.0 ~/bdc-head target/release
+#   tools/build-linux-tarballs.sh --channel dev btoml 0.1.0 ~/bdc-head target/release
 #
 # --channel is the Anomaly Releases channel the tarball is cut for (dev or stable, default
 # stable); its README's verify line names that channel's manifest.
 #
 # Reads the app's entry def from apps/<tool>/package.bd (the same single source the Windows
-# release workflow reads), builds the three Linux release binaries with <blood-bin> at -O3, strips
+# release workflow reads), builds the three Linux release binaries with <bdc-bin> at -O3, strips
 # each, packs a flat 0/0 tarball named <tool>-<version>-<target>.tar.gz, gates all three with
 # tools/check-release-tarball.sh --strict, and writes <out-dir>/SHA256SUMS-linux.txt. Each tarball's
 # README.md comes from tools/release-readme.sh: the public `about` column of
@@ -22,23 +22,23 @@
 #   linux-arm64         aarch64, runs under qemu-aarch64 against the sysroot
 #
 # The compiler's own link step packs relative relocations (DT_RELR), so each target links through
-# a tiny BLOOD_CC shim that appends -Wl,-z,nopack-relative-relocs after the compiler's flags (last
+# a tiny BDC_CC shim that appends -Wl,-z,nopack-relative-relocs after the compiler's flags (last
 # wins) and, for x86-64-v3, the -Wl,-z,x86-64-v3 property note the gate requires. The baseline shim
 # also pins -mno-avx -mno-avx2 -mno-bmi -mno-bmi2, so no compiler-chosen VEX can reach that asset;
 # a per-function target feature the emitter wrote into the IR still wins, and then the gate refuses
 # the asset instead of shipping a baseline that needs AVX. Every target
-# builds in its own compiler database with BLOOD_OBJ_CACHE=0, so no object crosses an ISA.
+# builds in its own compiler database with BDC_OBJ_CACHE=0, so no object crosses an ISA.
 #
-# Needs: <blood-bin> (a release Blood compiler), clang 16+, GNU binutils (readelf, objdump, strip,
+# Needs: <bdc-bin> (a release Bloody compiler), clang 16+, GNU binutils (readelf, objdump, strip,
 # aarch64-linux-gnu-strip), qemu-user (qemu-x86_64, qemu-aarch64) and an aarch64 sysroot at
-# $BLOOD_AARCH64_SYSROOT. --strict fails on a skipped check, so qemu and binutils are required
+# $BDC_AARCH64_SYSROOT. --strict fails on a skipped check, so qemu and binutils are required
 # up front rather than discovered after a build.
 #
 # Environment:
-#   BLOOD_CLANG             clang to use (default: clang on PATH)
-#   BLOOD_AARCH64_SYSROOT   aarch64 sysroot with glibc (default: /usr/aarch64-linux-gnu)
-#   BLOOD_AARCH64_GCC       aarch64 gcc-cross dir holding crtbegin.o (default: newest match)
-#   BLOOD_KEEP_WORK=1       keep the staging directory and print its path
+#   BDC_CLANG             clang to use (default: clang on PATH)
+#   BDC_AARCH64_SYSROOT   aarch64 sysroot with glibc (default: /usr/aarch64-linux-gnu)
+#   BDC_AARCH64_GCC       aarch64 gcc-cross dir holding crtbegin.o (default: newest match)
+#   BDC_KEEP_WORK=1       keep the staging directory and print its path
 #
 # Zero Python, POSIX sh.
 set -eu
@@ -49,11 +49,11 @@ rt_prog=build-linux-tarballs
 . "$(dirname "$0")/release-tarball-lib.sh"
 rt_args "$@"
 
-clang=${BLOOD_CLANG:-clang}
+clang=${BDC_CLANG:-clang}
 case $clang in
-    *[!A-Za-z0-9_./+-]*) die "BLOOD_CLANG may not contain spaces or odd characters: $clang" ;;
+    *[!A-Za-z0-9_./+-]*) die "BDC_CLANG may not contain spaces or odd characters: $clang" ;;
 esac
-command -v "$clang" >/dev/null 2>&1 || die "clang not found: $clang (set BLOOD_CLANG)"
+command -v "$clang" >/dev/null 2>&1 || die "clang not found: $clang (set BDC_CLANG)"
 
 rt_need tar "install tar"
 rt_need readelf "install binutils"
@@ -99,19 +99,19 @@ for c in aarch64-linux-gnu-strip llvm-strip; do
 done
 [ -n "$aarch64_strip" ] || die "missing aarch64-linux-gnu-strip or llvm-strip; install binutils-aarch64-linux-gnu"
 
-sysroot=${BLOOD_AARCH64_SYSROOT:-/usr/aarch64-linux-gnu}
+sysroot=${BDC_AARCH64_SYSROOT:-/usr/aarch64-linux-gnu}
 [ -e "$sysroot/lib/ld-linux-aarch64.so.1" ] && [ -e "$sysroot/lib/libc.so.6" ] ||
-    die "no aarch64 glibc sysroot at $sysroot; install gcc-aarch64-linux-gnu libc6-arm64-cross (or set BLOOD_AARCH64_SYSROOT)"
+    die "no aarch64 glibc sysroot at $sysroot; install gcc-aarch64-linux-gnu libc6-arm64-cross (or set BDC_AARCH64_SYSROOT)"
 
-gcc_dir=${BLOOD_AARCH64_GCC:-}
+gcc_dir=${BDC_AARCH64_GCC:-}
 if [ -z "$gcc_dir" ]; then
     for d in "$sysroot/usr/lib/gcc/aarch64-linux-gnu"/* /usr/lib/gcc-cross/aarch64-linux-gnu/*; do
         [ -d "$d" ] && [ -e "$d/crtbegin.o" ] && gcc_dir=$d
     done
 fi
-[ -n "$gcc_dir" ] || die "no aarch64 gcc-cross directory with crtbegin.o; install gcc-aarch64-linux-gnu (or set BLOOD_AARCH64_GCC)"
+[ -n "$gcc_dir" ] || die "no aarch64 gcc-cross directory with crtbegin.o; install gcc-aarch64-linux-gnu (or set BDC_AARCH64_GCC)"
 
-# Both paths are pasted into the BLOOD_CC shim below, so refuse anything that is not a plain path.
+# Both paths are pasted into the BDC_CC shim below, so refuse anything that is not a plain path.
 case $sysroot in
     '' | -* | *[!A-Za-z0-9._/+:-]*) die "the sysroot may not be empty, start with '-', or contain spaces or odd characters: $sysroot" ;;
 esac
@@ -124,12 +124,12 @@ rt_workdir bin cc db logs stage
 
 printf 'build-linux-tarballs: %s %s\n' "$tool" "$version"
 printf '  app        %s (entry %s)\n' "$pkg" "$entry"
-printf '  compiler   %s (%s)\n' "$blood" "$("$blood" --version 2>/dev/null | head -n 1)"
+printf '  compiler   %s (%s)\n' "$bloody" "$("$bloody" --version 2>/dev/null | head -n 1)"
 printf '  sysroot    %s (gcc %s)\n' "$sysroot" "$gcc_dir"
 
-# One BLOOD_CC shim per target: forward probes unchanged, and append the link flags last so they
+# One BDC_CC shim per target: forward probes unchanged, and append the link flags last so they
 # override the compiler's own -Wl,-z,pack-relative-relocs. The shim is deliberately not named
-# clang*: when BLOOD_CC's basename starts with clang, the compiler links through lld-23 with
+# clang*: when BDC_CC's basename starts with clang, the compiler links through lld-23 with
 # --icf=safe and the GNU property note (the x86-64-v3 ISA declaration) disappears.
 make_cc() { # path, leading flags, trailing link flags
     {
@@ -157,16 +157,16 @@ do_build() { # target, cpu, cc shim, triple ("" = host)
     printf '  build      %-22s ' "$1"
     rt_load "$work/db/$1" "$log" "$1"
     if [ -n "$4" ]; then
-        BLOOD_OBJ_CACHE=0 BLOOD_CPU=$2 BLOOD_CC=$3 \
-            "$blood" --db "$db" build --target "$4" "$entry" -o "$work/bin/$1/$tool" >> "$log" 2>&1 ||
+        BDC_OBJ_CACHE=0 BDC_CPU=$2 BDC_CC=$3 \
+            "$bloody" --db "$db" build --target "$4" "$entry" -o "$work/bin/$1/$tool" >> "$log" 2>&1 ||
             {
                 printf 'FAILED\n'
                 tail -n 20 "$log" >&2
                 die "bdc build failed for $1 (full log: $log)"
             }
     else
-        BLOOD_OBJ_CACHE=0 BLOOD_CPU=$2 BLOOD_CC=$3 \
-            "$blood" --db "$db" build "$entry" -o "$work/bin/$1/$tool" >> "$log" 2>&1 ||
+        BDC_OBJ_CACHE=0 BDC_CPU=$2 BDC_CC=$3 \
+            "$bloody" --db "$db" build "$entry" -o "$work/bin/$1/$tool" >> "$log" 2>&1 ||
             {
                 printf 'FAILED\n'
                 tail -n 20 "$log" >&2

@@ -1,6 +1,6 @@
 # Working on the Bloody compiler
 
-How to change `compiler/`, `std/` or `pkg/`. [`SKILL.md`](../skills/blood/SKILL.md) teaches the language.
+How to change `compiler/`, `std/` or `pkg/`. [`SKILL.md`](../skills/bloody/SKILL.md) teaches the language.
 
 ## Set up a checkout
 
@@ -11,7 +11,7 @@ bdc load --stage-only .
 ```
 
 - `--stage-only` skips checking, so it's quick. `bdc load .` checks the whole workspace.
-- The store is in `.blood/`; `--db DIR` puts it somewhere else. Keep it between runs: a warm store is
+- The store is in `.bdc/`; `--db DIR` puts it somewhere else. Keep it between runs: a warm store is
   what makes the next check fast.
 - In this repository, Bloody uses the `std/` you're editing, not the copy that ships with your compiler.
 - Every command picks up your edits. `--frozen` turns that off, and refuses if a file has changed.
@@ -32,7 +32,7 @@ bdc load --stage-only .
 3. If you touched the driver, code generation, linking or the runtime, build the compiler and try it:
 
    ```sh
-   bdc build --dev blood.drive.main -o /tmp/bdc-dev
+   bdc build --dev bloody.drive.main -o /tmp/bdc-dev
    ```
 
 4. Stage only the files you changed.
@@ -52,9 +52,9 @@ bdc load --stage-only .
   in `.github/release/seed.json`, so a feature you add today can't be used there until the next
   release is pinned.
 - **Compile-time code** runs in the interpreter by default. On Linux x86-64, macOS arm64 and Windows
-  x86-64, `BLOOD_COMPTIME_NATIVE=1` runs supported code natively (reusing or building a cached
-  library), `BLOOD_COMPTIME_NATIVE=0` (or any value other than `1`) interprets, and
-  `BLOOD_COMPTIME_DIFF=1` (which wins) runs supported code both ways and rejects mismatched outcomes.
+  x86-64, `BDC_COMPTIME_NATIVE=1` runs supported code natively (reusing or building a cached
+  library), `BDC_COMPTIME_NATIVE=0` (or any value other than `1`) interprets, and
+  `BDC_COMPTIME_DIFF=1` (which wins) runs supported code both ways and rejects mismatched outcomes.
 - **Numbers need context.** Give the compiler version and the machine with every measurement.
 - **Something annoyed you?** File a GitHub issue labelled `pain` before you work around it.
 
@@ -86,7 +86,7 @@ bdc load --stage-only .
 | `--target TRIPLE` | Build for another platform ([supported targets](targets.md)) |
 
 On Linux and macOS, a program that runs with ASan skips the runtime's cache of freed blocks, so a read of a
-freed block is reported. You don't need `BLOOD_RT_NOCACHE=1`, and `BLOOD_RT_NOCACHE=0` doesn't turn the
+freed block is reported. You don't need `BDC_RT_NOCACHE=1`, and `BDC_RT_NOCACHE=0` doesn't turn the
 cache back on. `bdc test --tsan` sets the switch for you; set it yourself to run a `--tsan` build.
 
 Static libraries build for Linux (GNU and musl) and for Apple arm64: macOS 15, iOS 17, Mac Catalyst 17,
@@ -111,6 +111,6 @@ tvOS 17, visionOS 1 and watchOS 26 (10 in the simulator), or newer.
 `--self-profile` to a command that uses the store, such as `check`, `test` or `build`.
 
 To try a `std/` change in another project, build it into an empty folder with
-`bdc build --std-store DIR`, then run that same `bdc` there with `BLOOD_STD_STORE=DIR`.
+`bdc build --std-store DIR`, then run that same `bdc` there with `BDC_STD_STORE=DIR`.
 
 `bdc cache prune --max-gb N` trims the shared cache and the parts of this store that can be rebuilt.

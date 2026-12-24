@@ -1,6 +1,6 @@
-namespace blood.query;
+namespace bloody.query;
 
-priv fn body_layout_walk_path(v: SigsView, start: u64, path: blood.SlotPath, skip: u64) -> Option<u64> {
+priv fn body_layout_walk_path(v: SigsView, start: u64, path: bloody.SlotPath, skip: u64) -> Option<u64> {
     if path.forwarded { return .None }
     let cur = start
     for k in skip..path.slots.len() {
@@ -20,19 +20,19 @@ priv fn body_layout_mark(row: u64, mut seen: Vec<bool>, mut work: Vec<u64>) {
     }
 }
 
-priv fn body_layout_walk_cfg(v: SigsView, g: blood.cfg.Cfg, slot_rows: Vec<u32>, mut seen: Vec<bool>, mut work: Vec<u64>, mut overflow: bool, fuel: u64) {
+priv fn body_layout_walk_cfg(v: SigsView, g: bloody.cfg.Cfg, slot_rows: Vec<u32>, mut seen: Vec<bool>, mut work: Vec<u64>, mut overflow: bool, fuel: u64) {
     body_layout_walk_cfg_group(v, g, g.header.group, slot_rows, mut seen, mut work, mut overflow, fuel)
 }
 
-priv fn body_layout_walk_cfg_group(v: SigsView, g: blood.cfg.Cfg, group: Option<blood.GroupMember>, slot_rows: Vec<u32>, mut seen: Vec<bool>, mut work: Vec<u64>, mut overflow: bool, fuel: u64) {
+priv fn body_layout_walk_cfg_group(v: SigsView, g: bloody.cfg.Cfg, group: Option<bloody.GroupMember>, slot_rows: Vec<u32>, mut seen: Vec<bool>, mut work: Vec<u64>, mut overflow: bool, fuel: u64) {
     if overflow { return }
     for op in g.ops.rows {
         match op {
-            blood.cfg.Op.Make { dst, shape, .. } => {
+            bloody.cfg.Op.Make { dst, shape, .. } => {
                 if !(shape is .Struct | .Enum) { continue }
-                let ti = blood.Ordinal.index(dst)
+                let ti = bloody.Ordinal.index(dst)
                 if ti >= g.temps.rows.len() { continue }
-                let ni = blood.Ordinal.index(g.temps.rows[ti])
+                let ni = bloody.Ordinal.index(g.temps.rows[ti])
                 if ni >= g.types.nodes.len() { continue }
                 match g.types.nodes[ni] {
                     .Named { slot, .. } | .Variant { slot, .. } => {
@@ -51,7 +51,7 @@ priv fn body_layout_walk_cfg_group(v: SigsView, g: blood.cfg.Cfg, group: Option<
                     _ => ()
                 }
             }
-            blood.cfg.Op.Call { callee, .. } => {
+            bloody.cfg.Op.Call { callee, .. } => {
                 match callee {
                     .Slot { slot } | .Op { slot, .. } => {
                         let s0 = slot.to_u64()
@@ -64,7 +64,7 @@ priv fn body_layout_walk_cfg_group(v: SigsView, g: blood.cfg.Cfg, group: Option<
                     }
                     .Member { index } => {
                         if group is .Some(gm) {
-                            let target = blood.member_hash(gm.group_hash, index.to_u64())
+                            let target = bloody.member_hash(gm.group_hash, index.to_u64())
                             if (try v.env.defs.index_of(target)).ok() is .Some(row) {
                                 body_layout_mark(row, mut seen, mut work)
                             }
@@ -92,7 +92,7 @@ priv fn body_layout_close_values(v: SigsView, mut seen: Vec<bool>, mut work: Vec
         for val in sig.values {
             match val {
                 .MakeStruct { ty, .. } | .MakeEnum { ty, .. } => {
-                    let idx = blood.Ordinal.index(ty)
+                    let idx = bloody.Ordinal.index(ty)
                     if idx < sig.types.nodes.len() {
                         match sig.types.nodes[idx] {
                             .Named { slot, .. } | .Variant { slot, .. } => {
@@ -132,19 +132,19 @@ priv fn body_layouts_seed(v: SigsView, own: u32, mut seen: Vec<bool>, mut work: 
 
 priv fn body_layouts_has_default(v: SigsView, own: u32) -> bool {
     for row in 0..v.env.sig_count() {
-        if row != own.to_u64() && blood.check.sig_has_field_defaults(v.env.sig_view(row)) { return true }
+        if row != own.to_u64() && bloody.check.sig_has_field_defaults(v.env.sig_view(row)) { return true }
     }
     false
 }
 
-priv fn body_layouts_demand<R: blood_core.Reads + FrontReads>(mut ctx: R, v: SigsView, own: u32, seen: Vec<bool>, all: bool, mut waiting: Option<blood_core.ReadFault>) fails { blood_core.ReadFault } {
+priv fn body_layouts_demand<R: bloody_core.Reads + FrontReads>(mut ctx: R, v: SigsView, own: u32, seen: Vec<bool>, all: bool, mut waiting: Option<bloody_core.ReadFault>) fails { bloody_core.ReadFault } {
     for row in 0..v.env.sig_count() {
         if row == own.to_u64() { continue }
         if !all && !seen[row] { continue }
         let sig = v.env.sig_view(row)
-        if !blood.check.sig_has_field_defaults(sig) &&
+        if !bloody.check.sig_has_field_defaults(sig) &&
             !(sig.node is .Layer && sig.values.len() != 0) { continue }
-        let lin = qt_lineage(v.env.lineages[row]) ?? fail blood_core.ReadFault.Inconsistent
+        let lin = qt_lineage(v.env.lineages[row]) ?? fail bloody_core.ReadFault.Inconsistent
         let key = output_key(member_product(as_id(lin), .Check), .TypedCore)
         try { let _ = required(mut ctx, .Output(key))? } catch {
             fault => record_need(mut ctx, mut waiting, fault)?
@@ -153,7 +153,7 @@ priv fn body_layouts_demand<R: blood_core.Reads + FrontReads>(mut ctx: R, v: Sig
     if waiting is .Some(fault) { fail fault }
 }
 
-priv fn body_layouts_begin<R: blood_core.Reads + FrontReads>(mut ctx: R, mut v: SigsView, own: u32, mut waiting: Option<blood_core.ReadFault>) -> bool fails { blood_core.ReadFault } {
+priv fn body_layouts_begin<R: bloody_core.Reads + FrontReads>(mut ctx: R, mut v: SigsView, own: u32, mut waiting: Option<bloody_core.ReadFault>) -> bool fails { bloody_core.ReadFault } {
     try { SigsView.complete(mut v, mut ctx)? } catch {
         fault => record_need(mut ctx, mut waiting, fault)?
     }
@@ -170,8 +170,8 @@ priv fn body_layouts_begin<R: blood_core.Reads + FrontReads>(mut ctx: R, mut v: 
 /// `Sig.values` and each default-bearing struct or enum reachable from construction (`Op.Make`)
 /// or `Sig.values` (in `own`, `cfg`/`ops`, spliced `bodies`, or those layers), where its own
 /// home is known.
-priv fn body_layouts<R: blood_core.Reads + FrontReads>(mut ctx: R, mut v: SigsView, own: u32, cfg: blood.cfg.Cfg, ops: Vec<blood.cfg.Cfg>, bodies: Vec<blood.cfg.ExpandCfgBody>) fails { blood_core.ReadFault } {
-    let waiting: Option<blood_core.ReadFault> = .None
+priv fn body_layouts<R: bloody_core.Reads + FrontReads>(mut ctx: R, mut v: SigsView, own: u32, cfg: bloody.cfg.Cfg, ops: Vec<bloody.cfg.Cfg>, bodies: Vec<bloody.cfg.ExpandCfgBody>) fails { bloody_core.ReadFault } {
+    let waiting: Option<bloody_core.ReadFault> = .None
     if !body_layouts_begin(mut ctx, mut v, own, mut waiting)? { return }
     let seen = Vec.filled<bool>(v.env.sig_count(), false)
     let work: Vec<u64> = []
@@ -189,8 +189,8 @@ priv fn body_layouts<R: blood_core.Reads + FrontReads>(mut ctx: R, mut v: SigsVi
     body_layouts_demand(mut ctx, v, own, seen, overflow, mut waiting)?
 }
 
-priv fn body_layouts_header<R: blood_core.Reads + FrontReads>(mut ctx: R, mut v: SigsView, own: u32) fails { blood_core.ReadFault } {
-    let waiting: Option<blood_core.ReadFault> = .None
+priv fn body_layouts_header<R: bloody_core.Reads + FrontReads>(mut ctx: R, mut v: SigsView, own: u32) fails { bloody_core.ReadFault } {
+    let waiting: Option<bloody_core.ReadFault> = .None
     if !body_layouts_begin(mut ctx, mut v, own, mut waiting)? { return }
     let seen = Vec.filled<bool>(v.env.sig_count(), false)
     let work: Vec<u64> = []

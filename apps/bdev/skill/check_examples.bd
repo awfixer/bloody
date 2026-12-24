@@ -1,5 +1,5 @@
 /// `bdev check-examples [--idioms] [--blood BIN]`: proves what the Bloody skill teaches, the port of
-/// `skills/blood/check-examples`. It copies `std`, `pkg/abi` and the skill's examples into a fresh
+/// `skills/bloody/check-examples`. It copies `std`, `pkg/abi` and the skill's examples into a fresh
 /// temporary snapshot with a fresh `--db` store, then checks and tests every example with the
 /// ordinary unfrozen verbs of `$BLOOD` (default `bdc` on `PATH`; `--blood` overrides), run
 /// directly with no shell. `--idioms` checks `examples/idioms.bd` alone. The snapshot is removed
@@ -7,7 +7,7 @@
 namespace bdev;
 
 /// Where the skill lives, relative to the repository root.
-priv const EXAMPLES_PREFIX: str = "skills/blood"
+priv const EXAMPLES_PREFIX: str = "skills/bloody"
 
 /// The sixteen examples that must check and pass their tests.
 pub const EXAMPLES_EXPECTED: [str; 16] = [
@@ -153,13 +153,13 @@ priv fn ex_list_rec(dir: str, rel: str, mut out: Vec<str>) needs { std.sys.Fs } 
     }
 }
 
-/// A fresh `blood-check-examples.XXXXXX` directory under `base`, created mode 0700.
+/// A fresh `bdc-check-examples.XXXXXX` directory under `base`, created mode 0700.
 priv fn ex_make_scratch(base: str) -> Result<str, str> needs { std.sys.Fs } {
-    let (pid, nonce) = std.sys.Fs.temp_seed("blood-check-examples")
+    let (pid, nonce) = std.sys.Fs.temp_seed("bdc-check-examples")
     let alphabet: str = "abcdefghijklmnopqrstuvwxyz0123456789"
     for attempt in 0..64u64 {
         let v: u64 = nonce ^ (pid.to_u64() << 20) ^ attempt.wrapping_mul(0x9E3779B97F4A7C15u64)
-        let path: str = "$base/blood-check-examples."
+        let path: str = "$base/bdc-check-examples."
         for _ in 0..6u64 {
             path.push(alphabet[(v % 36)..(v % 36) + 1])
             v = v / 36
@@ -181,8 +181,8 @@ priv fn ex_make_scratch(base: str) -> Result<str, str> needs { std.sys.Fs } {
 
 /// Runs one `bdc --db DB VERB TARGET` in `cwd`; answers (ok, combined output without trailing
 /// newlines), or the spawn failure as the output.
-priv fn ex_run(blood: str, db: str, verb: str, target: str, cwd: str, env: [str]) -> (bool, str) needs { std.sys.Process } {
-    let cmd: std.sys.Command = std.sys.command(blood)
+priv fn ex_run(bloody: str, db: str, verb: str, target: str, cwd: str, env: [str]) -> (bool, str) needs { std.sys.Process } {
+    let cmd: std.sys.Command = std.sys.command(bloody)
     std.sys.arg(mut cmd, "--db")
     std.sys.arg(mut cmd, db)
     std.sys.arg(mut cmd, verb)
@@ -197,13 +197,13 @@ priv fn ex_run(blood: str, db: str, verb: str, target: str, cwd: str, env: [str]
         text.push(out.stderr)
         (out.status is std.sys.Exit.Code { code: 0u8 }, examples_chomp(text))
     } catch {
-        std.sys.IoError { kind, .. } => (false, "check-examples: cannot run $blood: $kind"),
+        std.sys.IoError { kind, .. } => (false, "check-examples: cannot run $bloody: $kind"),
     }
 }
 
 /// The sweep inside an existing scratch directory: prints each verdict, answers the first failure.
 priv fn ex_sweep(
-    root: str, scratch: str, blood: str, idioms: bool, env: [str],
+    root: str, scratch: str, bloody: str, idioms: bool, env: [str],
 ) -> Result<(), str> needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let db: str = "$scratch/db"
     let snap: str = "$scratch/snapshot"
@@ -249,9 +249,9 @@ priv fn ex_sweep(
     let total: u64 = 0
     for rel in examples {
         let target: str = "examples/src/$rel"
-        let (ok, out) = ex_run(blood, db, "check", target, snap, env)
+        let (ok, out) = ex_run(bloody, db, "check", target, snap, env)
         if !ok { return .Err("examples/$rel failed its check:\n$out") }
-        let (tok, tout) = ex_run(blood, db, "test", target, snap, env)
+        let (tok, tout) = ex_run(bloody, db, "test", target, snap, env)
         if !tok { return .Err("examples/$rel failed its tests:\n$tout") }
         let count: ExamplesCount = examples_count(tout) ?? return .Err("examples/$rel produced no test count:\n$tout")
         let passed: u64 = examples_number(count.passed) ?? return .Err("examples/$rel produced no test count:\n$tout")
@@ -269,14 +269,14 @@ priv fn ex_sweep(
 /// Runs `bdev check-examples [--idioms] [--blood BIN] [--root DIR]`; answers the exit code.
 /// Resolves the `bdc` binary path, matching `${BLOOD:-bdc}`: empty `--blood` or `BLOOD` falls
 /// through to the next source and finally `"bdc"`.
-pub fn ex_resolve_blood(blood_opt: Option<str>) -> str needs { std.sys.Env } {
-    if blood_opt is .Some(b) && b != "" { return b.clone() }
+pub fn ex_resolve_blood(bloody_opt: Option<str>) -> str needs { std.sys.Env } {
+    if bloody_opt is .Some(b) && b != "" { return b.clone() }
     let env_b: str = std.sys.Env.var("BLOOD") ?? ""
     if env_b != "" { env_b } else { "bdc" }
 }
 
 pub fn run_check_examples(
-    root_opt: Option<str>, blood_opt: Option<str>, idioms: bool, extra: [str],
+    root_opt: Option<str>, bloody_opt: Option<str>, idioms: bool, extra: [str],
 ) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.ProcSys, std.sys.Stdio } {
     if extra.len() > 0 {
         std.sys.Stdio.eprintln(EXAMPLES_USAGE)
@@ -285,15 +285,15 @@ pub fn run_check_examples(
     let root: str = try { std.sys.Fs.resolve(root_opt ?? ".")? } catch {
         std.sys.IoError { kind, .. } => return ex_die("cannot resolve the repository root: $kind"),
     }
-    let blood: str = ex_resolve_blood(blood_opt)
-    if blood.contains("/") && !blood.starts_with("/") {
-        let cut: u64 = std.text.rfind(blood, "/") ?? 0
-        let dir: str = if cut == 0 { "/" } else { blood[0..cut].clone() }
-        let leaf: str = blood[cut + 1..blood.len()].clone()
+    let bloody: str = ex_resolve_blood(bloody_opt)
+    if bloody.contains("/") && !bloody.starts_with("/") {
+        let cut: u64 = std.text.rfind(bloody, "/") ?? 0
+        let dir: str = if cut == 0 { "/" } else { bloody[0..cut].clone() }
+        let leaf: str = bloody[cut + 1..bloody.len()].clone()
         let d: str = try { std.sys.Fs.resolve(dir)? } catch {
-            std.sys.IoError { .. } => return ex_die("cannot resolve BLOOD path: $blood"),
+            std.sys.IoError { .. } => return ex_die("cannot resolve BLOOD path: $bloody"),
         }
-        blood = "$d/$leaf"
+        bloody = "$d/$leaf"
     }
     for need in ["std", "pkg/abi", "$EXAMPLES_PREFIX/examples"] {
         let what: str = if need == "std" { "std tree" } else if need == "pkg/abi" { "abi package" } else { "examples" }
@@ -322,8 +322,8 @@ pub fn run_check_examples(
     let scratch: str = try { std.sys.Fs.resolve(made)? } catch {
         std.sys.IoError { .. } => return ex_die("could not resolve scratch directory"),
     }
-    let env: Vec<str> = env_with_overrides([], ["BLOOD_CALLS", "TMPDIR"], ["off", base])
-    match ex_sweep(root, scratch, blood, idioms, env.view_of()) {
+    let env: Vec<str> = env_with_overrides([], ["BDC_CALLS", "TMPDIR"], ["off", base])
+    match ex_sweep(root, scratch, bloody, idioms, env.view_of()) {
         .Ok(_) => 0,
         .Err(msg) => ex_die(msg),
     }

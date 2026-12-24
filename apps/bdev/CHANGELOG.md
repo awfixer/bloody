@@ -10,7 +10,7 @@ sources.
   stores and a `B2 == B3` gate, streaming BLAKE3 hashing, and PE32+/ELF64/Mach-O section-level
   diffing when a stage diverges.
 - **Tiered verification** (`bdev verify`): timed `check`, `lint` and `test` batches, with an
-  optional `BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1` run.
+  optional `BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1` run.
 - **Public changelog** (`bdev changelog`): aggregates every `apps/<tool>/CHANGELOG.md` into one
   `changelog.json` (schema 1), refusing a malformed heading and any private reference.
 - **Interleaved ABBA benchmarking** (`bdev strobe`), either in-process over `std.perf.stats` or

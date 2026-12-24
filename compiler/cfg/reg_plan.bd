@@ -1,5 +1,5 @@
 /// Register ownership is computed before writing, including the producer's expansion steps.
-namespace blood.cfg
+namespace bloody.cfg
 
 @derive(Eq, Copy)
 pub enum TempStorage { Bits, Counted }
@@ -17,7 +17,7 @@ pub struct TempFlags { kind: TempKind, needs_zero: bool }
 /// (which also carries lowering-synthesized types appended past `g.types.nodes.len()`), so it is
 /// bounds-checked via `write_type` in `emit_bir_core` rather than against `g.types.nodes`.
 @derive(Eq, Copy)
-pub struct ExpansionTemp { ty: blood.TyId, kind: TempKind }
+pub struct ExpansionTemp { ty: bloody.TyId, kind: TempKind }
 
 @derive(Eq)
 pub struct TempOperands { reads: Vec<TempId> = [], def: Option<TempId> = Option.None }
@@ -76,7 +76,7 @@ priv trait TempReads {
 
 /// The temps a place reads: a temp root, and each element index on its path.
 priv fn temp_place_into<S: TempReads>(g: Cfg, place: PlaceId, mut s: S) {
-    let pi = blood.Ordinal.index(place)
+    let pi = bloody.Ordinal.index(place)
     if g.places.rows[pi].root is Root.Temp { temp } { TempReads.read(mut s, temp) }
     let sn = g.places.rows[pi].steps.len()
     for si in 0..sn { if g.places.rows[pi].steps[si] is Step.Element { at } { TempReads.read(mut s, at) } }
@@ -143,8 +143,8 @@ priv struct TempCsr {
 
 /// A graph op's step: its reads appended to `read_ids`, its def pushed as the step's `step_def`.
 impl TempReads for TempCsr {
-    fn read(mut c: Self, t: TempId) { c.read_ids.push(blood.Ordinal.index(t).to_u32()) }
-    fn def(mut c: Self, t: TempId) { c.step_def.push(blood.Ordinal.index(t).to_u32()) }
+    fn read(mut c: Self, t: TempId) { c.read_ids.push(bloody.Ordinal.index(t).to_u32()) }
+    fn def(mut c: Self, t: TempId) { c.step_def.push(bloody.Ordinal.index(t).to_u32()) }
 }
 impl RoleSink for TempCsr { fn role(mut c: Self, g: Cfg, r: Role) { temp_role(g, r, mut c) } }
 
@@ -156,7 +156,7 @@ priv fn temp_build_csr(g: Cfg, layout: TempLayout) -> TempCsr {
     if nexp != 0 {
         exp_at = Vec.filled(nops, std.u32.MAX)
         for ei in 0..nexp {
-            let oi = blood.Ordinal.index(layout.expansions[ei].op)
+            let oi = bloody.Ordinal.index(layout.expansions[ei].op)
             exp_at[oi] = ei.to_u32()
             est_steps += layout.expansions[ei].steps.len()
         }
@@ -172,10 +172,10 @@ priv fn temp_build_csr(g: Cfg, layout: TempLayout) -> TempCsr {
             let ns = layout.expansions[ei].steps.len()
             for si in 0..ns {
                 c.read_off.push(c.read_ids.len().to_u32())
-                let d = match layout.expansions[ei].steps[si].def { .Some(value) => blood.Ordinal.index(value).to_u32(), .None => std.u32.MAX }
+                let d = match layout.expansions[ei].steps[si].def { .Some(value) => bloody.Ordinal.index(value).to_u32(), .None => std.u32.MAX }
                 c.step_def.push(d)
                 let nr = layout.expansions[ei].steps[si].reads.len()
-                for ri in 0..nr { c.read_ids.push(blood.Ordinal.index(layout.expansions[ei].steps[si].reads[ri]).to_u32()) }
+                for ri in 0..nr { c.read_ids.push(bloody.Ordinal.index(layout.expansions[ei].steps[si].reads[ri]).to_u32()) }
             }
         } else if !(g.ops.rows[oi] is Op.ScopeEnd | Op.SpliceMut) {
             // An ownership marker is not an instruction, so it plans no step:
@@ -205,19 +205,19 @@ priv fn temp_bit(words: Vec<u64>, base: u64, i: u64) -> bool { ((words[base + i 
 
 priv fn temp_or_term_exit(term: Term, entry: Vec<u64>, nw: u64, mut after: Vec<u64>) {
     match term {
-        Term.Goto { to } => { let tb = blood.Ordinal.index(to) * nw; for w in 0..nw { after[w] = after[w] | entry[tb + w] } }
+        Term.Goto { to } => { let tb = bloody.Ordinal.index(to) * nw; for w in 0..nw { after[w] = after[w] | entry[tb + w] } }
         Term.Branch { yes, no, .. } => {
-            let ty = blood.Ordinal.index(yes) * nw; let tn = blood.Ordinal.index(no) * nw
+            let ty = bloody.Ordinal.index(yes) * nw; let tn = bloody.Ordinal.index(no) * nw
             for w in 0..nw { after[w] = after[w] | entry[ty + w] | entry[tn + w] }
         }
         Term.Switch { arms, default, .. } => {
-            for ai in 0..arms.len() { let tb = blood.Ordinal.index(arms[ai].to) * nw; for w in 0..nw { after[w] = after[w] | entry[tb + w] } }
-            if default is .Some(value) { let tb = blood.Ordinal.index(value) * nw; for w in 0..nw { after[w] = after[w] | entry[tb + w] } }
+            for ai in 0..arms.len() { let tb = bloody.Ordinal.index(arms[ai].to) * nw; for w in 0..nw { after[w] = after[w] | entry[tb + w] } }
+            if default is .Some(value) { let tb = bloody.Ordinal.index(value) * nw; for w in 0..nw { after[w] = after[w] | entry[tb + w] } }
         }
         Term.Fallible { ok, failures, interrupt } => {
-            let to = blood.Ordinal.index(ok) * nw; for w in 0..nw { after[w] = after[w] | entry[to + w] }
-            for fi in 0..failures.len() { let tb = blood.Ordinal.index(failures[fi].to) * nw; for w in 0..nw { after[w] = after[w] | entry[tb + w] } }
-            if interrupt is Option.Some(value) { let tb = blood.Ordinal.index(value) * nw; for w in 0..nw { after[w] = after[w] | entry[tb + w] } }
+            let to = bloody.Ordinal.index(ok) * nw; for w in 0..nw { after[w] = after[w] | entry[to + w] }
+            for fi in 0..failures.len() { let tb = bloody.Ordinal.index(failures[fi].to) * nw; for w in 0..nw { after[w] = after[w] | entry[tb + w] } }
+            if interrupt is Option.Some(value) { let tb = bloody.Ordinal.index(value) * nw; for w in 0..nw { after[w] = after[w] | entry[tb + w] } }
         }
         Term.Return | Term.Raise | Term.Unreachable | Term.Trap | Term.Interrupt | Term.Open | Term.Nonlocal => ()
     }
@@ -225,17 +225,17 @@ priv fn temp_or_term_exit(term: Term, entry: Vec<u64>, nw: u64, mut after: Vec<u
 
 priv fn temp_or_term_exit1(term: Term, entry: Vec<u64>) -> u64 {
     match term {
-        Term.Goto { to } => entry[blood.Ordinal.index(to)]
-        Term.Branch { yes, no, .. } => entry[blood.Ordinal.index(yes)] | entry[blood.Ordinal.index(no)]
+        Term.Goto { to } => entry[bloody.Ordinal.index(to)]
+        Term.Branch { yes, no, .. } => entry[bloody.Ordinal.index(yes)] | entry[bloody.Ordinal.index(no)]
         Term.Switch { arms, default, .. } => {
-            let acc = match default { .Some(value) => entry[blood.Ordinal.index(value)], .None => 0u64 }
-            for ai in 0..arms.len() { acc = acc | entry[blood.Ordinal.index(arms[ai].to)] }
+            let acc = match default { .Some(value) => entry[bloody.Ordinal.index(value)], .None => 0u64 }
+            for ai in 0..arms.len() { acc = acc | entry[bloody.Ordinal.index(arms[ai].to)] }
             acc
         }
         Term.Fallible { ok, failures, interrupt } => {
-            let acc = entry[blood.Ordinal.index(ok)]
-            for fi in 0..failures.len() { acc = acc | entry[blood.Ordinal.index(failures[fi].to)] }
-            if interrupt is Option.Some(value) { acc = acc | entry[blood.Ordinal.index(value)] }
+            let acc = entry[bloody.Ordinal.index(ok)]
+            for fi in 0..failures.len() { acc = acc | entry[bloody.Ordinal.index(failures[fi].to)] }
+            if interrupt is Option.Some(value) { acc = acc | entry[bloody.Ordinal.index(value)] }
             acc
         }
         Term.Return | Term.Raise | Term.Unreachable | Term.Trap | Term.Interrupt | Term.Open | Term.Nonlocal => 0u64
@@ -243,13 +243,13 @@ priv fn temp_or_term_exit1(term: Term, entry: Vec<u64>) -> u64 {
 }
 
 priv fn temp_add_term_bits(mut live: Vec<u64>, term: Term, tracked: Vec<bool>) {
-    if temp_term(term) is .Some(value) { let i = blood.Ordinal.index(value); if tracked[i] { live[i / 64] = live[i / 64] | (1u64 << (i % 64)) } }
+    if temp_term(term) is .Some(value) { let i = bloody.Ordinal.index(value); if tracked[i] { live[i / 64] = live[i / 64] | (1u64 << (i % 64)) } }
 }
 
 priv struct TempPredCsr { priv off: Vec<u32>, priv ids: Vec<u32> }
 
 priv fn temp_pred_push_unique(to: BlockId, bi: u32, off: Vec<u32>, mut cur: Vec<u32>, mut ids: Vec<u32>) {
-    let k = blood.Ordinal.index(to)
+    let k = bloody.Ordinal.index(to)
     let lo = off[k].to_u64(); let hi = cur[k].to_u64()
     for p in lo..hi { if ids[p] == bi { return } }
     ids[hi] = bi; cur[k] = (hi + 1).to_u32()
@@ -259,7 +259,7 @@ priv fn temp_build_preds(g: Cfg) -> TempPredCsr {
     let n = g.blocks.rows.len()
     let deg = Vec.filled(n, 0u32)
     for bi in 0..n {
-        let _ = term_each_target(g.blocks.rows[bi].term) { to => let k = blood.Ordinal.index(to); deg[k] += 1; true }
+        let _ = term_each_target(g.blocks.rows[bi].term) { to => let k = bloody.Ordinal.index(to); deg[k] += 1; true }
     }
     let off = Vec.with_capacity<u32>(n + 1)
     let sum: u32 = 0
@@ -311,14 +311,14 @@ priv fn temp_flow_csr(g: Cfg, csr: TempCsr, entry_def: Vec<u32>, tracked: Vec<bo
             if exit_changed || !seen[bi] {
                 seen[bi] = true
                 if temp_term(g.blocks.rows[bi].term) is .Some(value) {
-                    let ti = blood.Ordinal.index(value)
+                    let ti = bloody.Ordinal.index(value)
                     after = after | ((1u64 << ti) & tmask)
                 }
                 let bops_n = g.blocks.rows[bi].ops.len()
                 let back = bops_n
                 while back > 0 {
                     back -= 1
-                    let oi = blood.Ordinal.index(g.blocks.rows[bi].ops[back])
+                    let oi = bloody.Ordinal.index(g.blocks.rows[bi].ops[back])
                     let slo = csr.step_off[oi].to_u64()
                     let si = csr.step_off[oi + 1].to_u64()
                     while si > slo {
@@ -361,7 +361,7 @@ priv fn temp_flow_csr(g: Cfg, csr: TempCsr, entry_def: Vec<u32>, tracked: Vec<bo
             let back = g.blocks.rows[bi].ops.len()
             while back > 0 {
                 back -= 1
-                let oi = blood.Ordinal.index(g.blocks.rows[bi].ops[back])
+                let oi = bloody.Ordinal.index(g.blocks.rows[bi].ops[back])
                 let slo = csr.step_off[oi].to_u64()
                 let si = csr.step_off[oi + 1].to_u64()
                 while si > slo {
@@ -399,7 +399,7 @@ priv fn temp_kills_csr(csr: TempCsr, si: u64, tracked: Vec<bool>, mut after: Vec
     if d != std.u32.MAX {
         let di = d.to_u64()
         let dw = di / 64; let dbit = 1u64 << (di % 64)
-        if tracked[di] && (after[dw] & dbit) == 0u64 { row.unused_def = Option.Some(blood.Ordinal.of(di)) }
+        if tracked[di] && (after[dw] & dbit) == 0u64 { row.unused_def = Option.Some(bloody.Ordinal.of(di)) }
         after[dw] = after[dw] & (std.u64.MAX ^ dbit)
     }
     let rlo = csr.read_off[si].to_u64()
@@ -410,7 +410,7 @@ priv fn temp_kills_csr(csr: TempCsr, si: u64, tracked: Vec<bool>, mut after: Vec
         if tracked[i] {
             let rw = i / 64; let rbit = 1u64 << (i % 64)
             if (after[rw] & rbit) == 0u64 {
-                let tid: TempId = blood.Ordinal.of(i)
+                let tid: TempId = bloody.Ordinal.of(i)
                 row.dead_uses.push(tid)
                 row.single_use_dead.push(tid)
             }
@@ -421,7 +421,7 @@ priv fn temp_kills_csr(csr: TempCsr, si: u64, tracked: Vec<bool>, mut after: Vec
     for ri in rlo..rhi {
         let i = csr.read_ids[ri].to_u64()
         if tracked[i] && !temp_bit(after, 0, i) {
-            let tid: TempId = blood.Ordinal.of(i)
+            let tid: TempId = bloody.Ordinal.of(i)
             if !row.dead_uses.contains(tid) {
                 row.dead_uses.push(tid)
                 let dup = for rj in (ri + 1)..rhi { if csr.read_ids[rj].to_u64() == i { break true } } else { false }
@@ -463,7 +463,7 @@ priv fn temp_entry_bits_csr(bi: u64, pred: TempPredCsr, flow: TempFlowBits, entr
     let row = BlockTempPlan {}
     let plo = pred.off[bi].to_u64(); let phi = pred.off[bi + 1].to_u64()
     if plo == phi || flow.nw == 0 { return row }
-    let is_entry = bi == blood.Ordinal.index(entry); let base = bi * flow.nw
+    let is_entry = bi == bloody.Ordinal.index(entry); let base = bi * flow.nw
     for w in 0..flow.nw {
         let any = 0u64; let all = if is_entry { 0u64 } else { std.u64.MAX }
         for pi in plo..phi {
@@ -473,7 +473,7 @@ priv fn temp_entry_bits_csr(bi: u64, pred: TempPredCsr, flow: TempFlowBits, entr
         let dead: u64 = any & (std.u64.MAX ^ flow.entry[base + w])
         while dead != 0u64 {
             let b = dead.trailing_zeros(); let r = w * 64 + b
-            if r < flags.len() { row.dead_on_entry.push(blood.Ordinal.of(r)); if ((all >> b) & 1u64) == 0u64 { flags[r].needs_zero = true } }
+            if r < flags.len() { row.dead_on_entry.push(bloody.Ordinal.of(r)); if ((all >> b) & 1u64) == 0u64 { flags[r].needs_zero = true } }
             dead = dead & (dead - 1u64)
         }
     }
@@ -501,7 +501,7 @@ pub fn plan_temps(g: Cfg, move layout: TempLayout) -> TempPlan {
         for bi in 0..nb {
             if g.blocks.rows[bi].term is Term.Fallible { failures, .. } {
                 for fi in 0..failures.len() {
-                    entry_def[blood.Ordinal.index(failures[fi].to)] = blood.Ordinal.index(failures[fi].error).to_u32()
+                    entry_def[bloody.Ordinal.index(failures[fi].to)] = bloody.Ordinal.index(failures[fi].error).to_u32()
                 }
             }
         }
@@ -524,7 +524,7 @@ pub fn plan_temps(g: Cfg, move layout: TempLayout) -> TempPlan {
         let back = g.blocks.rows[bi].ops.len()
         while back > 0 {
             back -= 1
-            let oi = blood.Ordinal.index(g.blocks.rows[bi].ops[back])
+            let oi = bloody.Ordinal.index(g.blocks.rows[bi].ops[back])
             let slo = csr.step_off[oi].to_u64()
             let ns = csr.step_off[oi + 1].to_u64() - slo
             let rev = ns
@@ -536,13 +536,13 @@ pub fn plan_temps(g: Cfg, move layout: TempLayout) -> TempPlan {
         if has_fallible && entry_def[bi] != std.u32.MAX {
             let di = entry_def[bi].to_u64()
             let erow = OpTempPlan {}
-            if tracked[di] && !temp_bit(after, 0, di) { erow.unused_def = Option.Some(blood.Ordinal.of(di)) }
+            if tracked[di] && !temp_bit(after, 0, di) { erow.unused_def = Option.Some(bloody.Ordinal.of(di)) }
             after[di / 64] = after[di / 64] & (std.u64.MAX ^ (1u64 << (di % 64)))
             brow.entry = [erow]
         }
         brow.term_kill = match temp_term(g.blocks.rows[bi].term) {
             .Some(value) => {
-                let ri = blood.Ordinal.index(value)
+                let ri = bloody.Ordinal.index(value)
                 if ri < tracked.len() && tracked[ri] && !temp_bit(flow.exit, base, ri) { Option.Some(value) } else { Option.None }
             }
             .None => Option.None
@@ -557,22 +557,22 @@ pub fn plan_temps(g: Cfg, move layout: TempLayout) -> TempPlan {
 priv fn seal_mix(h: u64, v: u64) -> u64 { (h ^ v).wrapping_mul(std.hash.FNV_PRIME) }
 
 priv fn seal_opt_temp(h: u64, t: Option<TempId>) -> u64 {
-    match t { .Some(value) => seal_mix(seal_mix(h, 1), blood.Ordinal.index(value)), .None => seal_mix(h, 0) }
+    match t { .Some(value) => seal_mix(seal_mix(h, 1), bloody.Ordinal.index(value)), .None => seal_mix(h, 0) }
 }
 
 /// The own tag every seal and layout digest spells the same way.
 priv fn temp_own_tag(own: TempOwn) -> u64 {
-    match own { TempOwn.Plain => 1, TempOwn.Owned => 2, TempOwn.Static => 3, TempOwn.Borrowed { loan } => 4 + blood.Ordinal.index(loan) }
+    match own { TempOwn.Plain => 1, TempOwn.Owned => 2, TempOwn.Static => 3, TempOwn.Borrowed { loan } => 4 + bloody.Ordinal.index(loan) }
 }
 
 priv fn seal_kind(h: u64, k: TempKind) -> u64 {
     seal_mix(seal_mix(h, temp_own_tag(k.own)), if k.storage is TempStorage.Counted { 1u64 } else { 0 })
 }
 
-priv fn seal_temp(h: u64, t: TempId) -> u64 { seal_mix(h, blood.Ordinal.index(t) + 1) }
+priv fn seal_temp(h: u64, t: TempId) -> u64 { seal_mix(h, bloody.Ordinal.index(t) + 1) }
 
 priv fn seal_place_reads(h: u64, g: Cfg, place: PlaceId) -> u64 {
-    let pi = blood.Ordinal.index(place)
+    let pi = bloody.Ordinal.index(place)
     let x = if g.places.rows[pi].root is Root.Temp { temp } { seal_temp(h, temp) } else { h }
     let sn = g.places.rows[pi].steps.len()
     for si in 0..sn { if g.places.rows[pi].steps[si] is Step.Element { at } { x = seal_temp(x, at) } }
@@ -605,7 +605,7 @@ priv fn seal_op(h: u64, g: Cfg, op: Op) -> u64 {
 
 priv fn seal_operands(h: u64, ids: TempOperands) -> u64 {
     let x = seal_opt_temp(seal_mix(h, ids.reads.len()), ids.def)
-    for r in ids.reads { x = seal_mix(x, blood.Ordinal.index(r)) }
+    for r in ids.reads { x = seal_mix(x, bloody.Ordinal.index(r)) }
     x
 }
 
@@ -615,10 +615,10 @@ priv fn seal_layout(h: u64, layout: TempLayout) -> u64 {
     let x = seal_mix(h, layout.kinds.len())
     for k in layout.kinds { x = seal_kind(x, k) }
     x = seal_mix(x, layout.extra.len())
-    for e in layout.extra { x = seal_mix(seal_kind(x, e.kind), blood.Ordinal.index(e.ty)) }
+    for e in layout.extra { x = seal_mix(seal_kind(x, e.kind), bloody.Ordinal.index(e.ty)) }
     x = seal_mix(x, layout.expansions.len())
     for e in layout.expansions {
-        x = seal_mix(x, blood.Ordinal.index(e.op))
+        x = seal_mix(x, bloody.Ordinal.index(e.op))
         x = seal_mix(x, e.steps.len())
         for st in e.steps { x = seal_operands(x, st) }
     }
@@ -627,9 +627,9 @@ priv fn seal_layout(h: u64, layout: TempLayout) -> u64 {
 
 priv fn seal_op_plan(h: u64, r: OpTempPlan) -> u64 {
     let x = seal_mix(h, r.dead_uses.len())
-    for id in r.dead_uses { x = seal_mix(x, blood.Ordinal.index(id)) }
+    for id in r.dead_uses { x = seal_mix(x, bloody.Ordinal.index(id)) }
     x = seal_mix(x, r.single_use_dead.len())
-    for id in r.single_use_dead { x = seal_mix(x, blood.Ordinal.index(id)) }
+    for id in r.single_use_dead { x = seal_mix(x, bloody.Ordinal.index(id)) }
     seal_opt_temp(x, r.unused_def)
 }
 
@@ -638,28 +638,28 @@ priv fn seal_op_plan(h: u64, r: OpTempPlan) -> u64 {
 priv fn temp_plan_seal(g: Cfg, tp: TempPlan) -> u64 {
     let nb = g.blocks.rows.len()
     let no = g.ops.rows.len()
-    let h = seal_mix(std.hash.FNV_BASIS, blood.Ordinal.index(g.entry))
+    let h = seal_mix(std.hash.FNV_BASIS, bloody.Ordinal.index(g.entry))
     h = seal_mix(h, nb); h = seal_mix(h, no)
     h = seal_mix(h, g.temps.rows.len()); h = seal_mix(h, g.uses.rows.len())
     for bi in 0..nb {
         let bops_n = g.blocks.rows[bi].ops.len()
         h = seal_mix(h, bops_n)
-        for k in 0..bops_n { h = seal_mix(h, blood.Ordinal.index(g.blocks.rows[bi].ops[k])) }
+        for k in 0..bops_n { h = seal_mix(h, bloody.Ordinal.index(g.blocks.rows[bi].ops[k])) }
         h = seal_opt_temp(h, temp_term(g.blocks.rows[bi].term))
         match g.blocks.rows[bi].term {
-            Term.Goto { to } => { h = seal_mix(seal_mix(h, 1), blood.Ordinal.index(to)) }
-            Term.Branch { yes, no: fbb, .. } => { h = seal_mix(seal_mix(seal_mix(h, 2), blood.Ordinal.index(yes)), blood.Ordinal.index(fbb)) }
+            Term.Goto { to } => { h = seal_mix(seal_mix(h, 1), bloody.Ordinal.index(to)) }
+            Term.Branch { yes, no: fbb, .. } => { h = seal_mix(seal_mix(seal_mix(h, 2), bloody.Ordinal.index(yes)), bloody.Ordinal.index(fbb)) }
             Term.Switch { arms, default, .. } => {
                 let extra: u64 = if default is Option.Some { 1 } else { 0 }
                 h = seal_mix(h, arms.len() + extra)
-                for ai in 0..arms.len() { h = seal_mix(h, blood.Ordinal.index(arms[ai].to)) }
-                if default is .Some(value) { h = seal_mix(h, blood.Ordinal.index(value)) }
+                for ai in 0..arms.len() { h = seal_mix(h, bloody.Ordinal.index(arms[ai].to)) }
+                if default is .Some(value) { h = seal_mix(h, bloody.Ordinal.index(value)) }
             }
             Term.Fallible { ok, failures, interrupt } => {
                 let extra: u64 = if interrupt is Option.Some { 1 } else { 0 }
-                h = seal_mix(seal_mix(h, failures.len() + 1 + extra), blood.Ordinal.index(ok))
-                for fi in 0..failures.len() { h = seal_mix(seal_mix(h, blood.Ordinal.index(failures[fi].to)), blood.Ordinal.index(failures[fi].error)) }
-                if interrupt is Option.Some(value) { h = seal_mix(h, blood.Ordinal.index(value)) }
+                h = seal_mix(seal_mix(h, failures.len() + 1 + extra), bloody.Ordinal.index(ok))
+                for fi in 0..failures.len() { h = seal_mix(seal_mix(h, bloody.Ordinal.index(failures[fi].to)), bloody.Ordinal.index(failures[fi].error)) }
+                if interrupt is Option.Some(value) { h = seal_mix(h, bloody.Ordinal.index(value)) }
             }
             Term.Return | Term.Raise | Term.Unreachable | Term.Trap | Term.Interrupt | Term.Open | Term.Nonlocal => { h = seal_mix(h, 0) }
         }
@@ -681,7 +681,7 @@ priv fn temp_plan_seal(g: Cfg, tp: TempPlan) -> u64 {
     for bi in 0..tp.blocks.len() {
         let dn = tp.blocks[bi].dead_on_entry.len()
         h = seal_mix(h, dn)
-        for di in 0..dn { h = seal_mix(h, blood.Ordinal.index(tp.blocks[bi].dead_on_entry[di])) }
+        for di in 0..dn { h = seal_mix(h, bloody.Ordinal.index(tp.blocks[bi].dead_on_entry[di])) }
         let en = tp.blocks[bi].entry.len()
         h = seal_mix(h, en)
         for ei in 0..en { h = seal_op_plan(h, tp.blocks[bi].entry[ei]) }
@@ -690,7 +690,7 @@ priv fn temp_plan_seal(g: Cfg, tp: TempPlan) -> u64 {
     if h == 0 { 1u64 } else { h }
 }
 
-priv fn temp_in(g: Cfg, id: TempId) -> bool { blood.Ordinal.index(id) < g.temps.rows.len() }
+priv fn temp_in(g: Cfg, id: TempId) -> bool { bloody.Ordinal.index(id) < g.temps.rows.len() }
 
 priv fn temp_catches_valid(g: Cfg) -> bool {
     let nb = g.blocks.rows.len()
@@ -699,14 +699,14 @@ priv fn temp_catches_valid(g: Cfg) -> bool {
     let incoming = Vec.filled(nb, 0u64)
     for bi in 0..nb {
         if !term_targets_in_bounds(g.blocks.rows[bi].term, nb) { return false }
-        let _ = term_each_target(g.blocks.rows[bi].term) { to => let i = blood.Ordinal.index(to); incoming[i] += 1; true }
+        let _ = term_each_target(g.blocks.rows[bi].term) { to => let i = bloody.Ordinal.index(to); incoming[i] += 1; true }
     }
     for bi in 0..nb {
         if g.blocks.rows[bi].term is Term.Fallible { failures, .. } {
             for fi in 0..failures.len() {
                 let err = failures[fi].error
                 let to = failures[fi].to
-                if !temp_in(g, err) || incoming[blood.Ordinal.index(to)] != 1 || to == g.entry { return false }
+                if !temp_in(g, err) || incoming[bloody.Ordinal.index(to)] != 1 || to == g.entry { return false }
             }
         }
     }
@@ -714,24 +714,24 @@ priv fn temp_catches_valid(g: Cfg) -> bool {
 }
 
 priv fn temp_ids_valid(ids: TempOperands, count: u64) -> bool {
-    if ids.def is .Some(value) && blood.Ordinal.index(value) >= count { return false }
-    for id in ids.reads { if blood.Ordinal.index(id) >= count { break false } } else { true }
+    if ids.def is .Some(value) && bloody.Ordinal.index(value) >= count { return false }
+    for id in ids.reads { if bloody.Ordinal.index(id) >= count { break false } } else { true }
 }
 
 priv fn temp_places_valid(g: Cfg) -> bool {
     let np = g.places.rows.len()
     let nt = g.temps.rows.len()
     for ui in 0..g.uses.rows.len() {
-        if blood.Ordinal.index(g.uses.rows[ui].place) >= np { return false }
+        if bloody.Ordinal.index(g.uses.rows[ui].place) >= np { return false }
     }
     for pi in 0..np {
-        if g.places.rows[pi].root is Root.Temp { temp } && blood.Ordinal.index(temp) >= nt { return false }
+        if g.places.rows[pi].root is Root.Temp { temp } && bloody.Ordinal.index(temp) >= nt { return false }
         if !cfg_steps_valid(g.places.rows[pi].steps, nt) { return false }
     }
     true
 }
 
-priv fn temp_site_valid(g: Cfg, id: UseId) -> bool { blood.Ordinal.index(id) < g.uses.rows.len() }
+priv fn temp_site_valid(g: Cfg, id: UseId) -> bool { bloody.Ordinal.index(id) < g.uses.rows.len() }
 
 priv fn temp_arg_valid(g: Cfg, arg: Arg) -> bool {
     match arg {
@@ -766,7 +766,7 @@ priv fn temp_touches_valid(g: Cfg, op: Op) -> bool {
 }
 
 priv fn temp_expansion_valid(g: Cfg, e: TempExpansion, count: u64) -> bool {
-    if blood.Ordinal.index(e.op) >= g.ops.rows.len() || e.steps.len() == 0 { return false }
+    if bloody.Ordinal.index(e.op) >= g.ops.rows.len() || e.steps.len() == 0 { return false }
     let is_assert = g.op_view(e.op) is Op.Assert
     let base = temp_operands(g, g.op_view(e.op))
     let reads: Vec<TempId> = []
@@ -787,7 +787,7 @@ priv fn temp_expansion_valid(g: Cfg, e: TempExpansion, count: u64) -> bool {
     if base.def is .Some(value) && temp_occurrences(defs, value) != 1 { return false }
     let uses: bool = for id in base.reads { if !reads.contains(id) { break false } } else { true }
     let defines: bool = for id in defs {
-        if blood.Ordinal.index(id) < g.temps.rows.len() && !(base.def is .Some(value) && value == id) { break false }
+        if bloody.Ordinal.index(id) < g.temps.rows.len() && !(base.def is .Some(value) && value == id) { break false }
     } else { true }
     uses && defines
 }
@@ -803,7 +803,7 @@ priv fn temp_extra_valid(g: Cfg, layout: TempLayout) -> bool {
         let ns = layout.expansions[ei].steps.len()
         for si in 0..ns {
             if layout.expansions[ei].steps[si].def is .Some(value) {
-                let idx = blood.Ordinal.index(value)
+                let idx = bloody.Ordinal.index(value)
                 if idx >= base && idx - base < ne { counts[idx - base] = counts[idx - base] + 1 }
             }
         }
@@ -818,13 +818,13 @@ priv fn temp_layout_valid_core(g: Cfg, layout: TempLayout) -> bool {
     for oi in 0..no {
         if !temp_touches_valid(g, g.ops.rows[oi]) { return false }
         if g.ops.rows[oi] is Op.Pure { dst, scalar: Scalar.Text, .. } {
-            let kind = layout.kinds[blood.Ordinal.index(dst)]
+            let kind = layout.kinds[bloody.Ordinal.index(dst)]
             if !(kind.own is TempOwn.Static) || !(kind.storage is TempStorage.Counted) { return false }
         }
     }
     let nt = g.temps.rows.len()
     for bi in 0..g.blocks.rows.len() {
-        if temp_term(g.blocks.rows[bi].term) is .Some(value) && blood.Ordinal.index(value) >= nt { return false }
+        if temp_term(g.blocks.rows[bi].term) is .Some(value) && bloody.Ordinal.index(value) >= nt { return false }
     }
     if !temp_catches_valid(g) || !temp_extra_valid(g, layout) { return false }
     let nexp = layout.expansions.len()
@@ -833,7 +833,7 @@ priv fn temp_layout_valid_core(g: Cfg, layout: TempLayout) -> bool {
     if nexp == 1 { return temp_expansion_valid(g, layout.expansions[0], count) }
     let seen = Vec.filled(no, false)
     for ei in 0..nexp {
-        let oi = blood.Ordinal.index(layout.expansions[ei].op)
+        let oi = bloody.Ordinal.index(layout.expansions[ei].op)
         if oi >= no || seen[oi] || !temp_expansion_valid(g, layout.expansions[ei], count) { return false }
         seen[oi] = true
     }
@@ -845,7 +845,7 @@ priv fn planned_temps_graph_ok(g: Cfg, p: Plan) -> bool {
     if p.temps.seal != temp_plan_seal(g, p.temps) { return false }
     let nl = p.loans.rows.len()
     for i in 0..p.temps.flags.len() {
-        if p.temps.flags[i].kind.own is TempOwn.Borrowed { loan } && blood.Ordinal.index(loan) >= nl { return false }
+        if p.temps.flags[i].kind.own is TempOwn.Borrowed { loan } && bloody.Ordinal.index(loan) >= nl { return false }
     }
     true
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# tools/tls-audit-dump.sh — reproduce LLVM IR and disassembly for Blood's TLS/crypto target.
+# tools/tls-audit-dump.sh — reproduce LLVM IR and disassembly for Bloody's TLS/crypto target.
 #
 # Usage:
 #   tools/tls-audit-dump.sh [options] <out-dir>
@@ -7,10 +7,10 @@
 # Options:
 #   --harness NAME   Verification target: binsec (default) or wycheproof
 #   --blood PATH     Path or command name for the bdc compiler (default: bdc)
-#   --cc PATH        C/LLVM compiler driver (default: $BLOOD_CC, clang, or cc)
+#   --cc PATH        C/LLVM compiler driver (default: $BDC_CC, clang, or cc)
 #   --objdump PATH   Disassembler (default: llvm-objdump, else objdump)
 #   --target TRIPLE  Target triple passed to `bdc build --target`
-#   --cpu CPU        CPU profile exported as BLOOD_CPU (default: $BLOOD_CPU or compiler default)
+#   --cpu CPU        CPU profile exported as BDC_CPU (default: $BDC_CPU or compiler default)
 #   --lto MODE       LTO mode for the binary build: off (default), thin, or full
 #   --opt LEVEL      Optimization level for the binary build: 0, 1, 2, or 3
 #   --ir-only        Emit LLVM IR and metadata only; skip linking and disassembly
@@ -24,10 +24,10 @@
 #     workspace with `cp -R -P` (without following symlinks) and a fresh `--db` store.
 #     The source checkout is never modified.
 #   - Rejects symlink <out-dir> (including dangling symlinks), `/`, the repository root,
-#     and `$HOME`. Writes `.tls-audit-dump-marker` containing `blood-tls-audit-dump-v1`
+#     and `$HOME`. Writes `.tls-audit-dump-marker` containing `bdc-tls-audit-dump-v1`
 #     when populating <out-dir>; `--force` refuses any non-empty directory without a
 #     matching regular marker file.
-#   - Forces `BLOOD_STD_STORE=0` and `BLOOD_OBJ_CACHE=0` so builds compile directly from
+#   - Forces `BDC_STD_STORE=0` and `BDC_OBJ_CACHE=0` so builds compile directly from
 #     the staged checkout with no cached objects.
 #   - `--lto` and `--opt` apply only to the linked binary build; `bdc build --emit-ir`
 #     exports plain un-LTO'd release IR and rejects `--lto` and `--opt`.
@@ -38,7 +38,7 @@
 #     are omitted from `metadata.txt` to preserve deterministic output across runs.
 #
 # Outputs written under <out-dir>:
-#   .tls-audit-dump-marker Ownership marker (`blood-tls-audit-dump-v1`; excluded from SHA256SUMS.txt)
+#   .tls-audit-dump-marker Ownership marker (`bdc-tls-audit-dump-v1`; excluded from SHA256SUMS.txt)
 #   metadata.txt           Commit, toolchain versions, target triple, and build flags
 #   ir/                    LLVM IR shards (`0000-*.ll`), `MANIFEST.txt`, and `bootstrap.sh`
 #   bin/<harness>          Release executable with symbols (omitted under --ir-only)
@@ -72,7 +72,7 @@ require_value() {
 }
 
 MARKER_FILE=".tls-audit-dump-marker"
-MARKER_VALUE="blood-tls-audit-dump-v1"
+MARKER_VALUE="bdc-tls-audit-dump-v1"
 
 strip_trailing_slashes() {
     _p=$1
@@ -146,12 +146,12 @@ print_quoted_cmd() {
 }
 
 harness="binsec"
-blood_spec="bdc"
-cc_spec="${BLOOD_CC:-}"
+bloody_spec="bdc"
+cc_spec="${BDC_CC:-}"
 objdump_spec=""
 target=""
-cpu="${BLOOD_CPU:-}"
-lto="${BLOOD_LTO:-off}"
+cpu="${BDC_CPU:-}"
+lto="${BDC_LTO:-off}"
 opt=""
 ir_only=0
 force=0
@@ -171,11 +171,11 @@ while [ "$#" -gt 0 ]; do
             ;;
         --blood)
             require_value "$1" "$#"
-            blood_spec=$2
+            bloody_spec=$2
             shift 2
             ;;
         --blood=*)
-            blood_spec=${1#--blood=}
+            bloody_spec=${1#--blood=}
             shift
             ;;
         --cc)
@@ -381,12 +381,12 @@ if [ "$dry_run" -eq 1 ]; then
     printf 'harness_src: %s\n' "$harness_src"
     printf 'mode: %s\n' "$([ "$ir_only" -eq 1 ] && printf 'ir-only' || printf 'full')"
     printf 'target: %s\n' "${target:-host-default}"
-    printf 'blood_cpu: %s\n' "${cpu:-compiler-default}"
+    printf 'bloody_cpu: %s\n' "${cpu:-compiler-default}"
     printf 'lto: %s (ir: off)\n' "$lto"
     printf 'opt: %s (ir: compiler-default)\n' "${opt:-compiler-default}"
-    printf 'blood_std_store: 0\n'
-    printf 'blood_obj_cache: 0\n'
-    printf 'blood: %s\n' "$blood_spec"
+    printf 'bloody_std_store: 0\n'
+    printf 'bloody_obj_cache: 0\n'
+    printf 'bloody: %s\n' "$bloody_spec"
     printf 'cc: %s\n' "$cc_label"
     if [ "$ir_only" -eq 0 ]; then
         printf 'objdump: %s\n' "$objdump_label"
@@ -394,9 +394,9 @@ if [ "$dry_run" -eq 1 ]; then
     printf 'out_dir: %s\n' "$out_dir"
     printf 'commands:\n'
     printf '  '
-    print_quoted_cmd "$blood_spec" --db '<stage>/db' load .
+    print_quoted_cmd "$bloody_spec" --db '<stage>/db' load .
 
-    set -- "$blood_spec" --db '<stage>/db' build --release --emit-ir
+    set -- "$bloody_spec" --db '<stage>/db' build --release --emit-ir
     if [ "$use_export_rt" -eq 1 ]; then
         set -- "$@" --export-rt
     fi
@@ -408,7 +408,7 @@ if [ "$dry_run" -eq 1 ]; then
     print_quoted_cmd "$@"
 
     if [ "$ir_only" -eq 0 ]; then
-        set -- "$blood_spec" --db '<stage>/db' build --release --symbols
+        set -- "$bloody_spec" --db '<stage>/db' build --release --symbols
         if [ "$use_export_rt" -eq 1 ]; then
             set -- "$@" --export-rt
         fi
@@ -433,7 +433,7 @@ if [ "$dry_run" -eq 1 ]; then
 fi
 
 command -v git >/dev/null 2>&1 || die_usage "git not found on PATH"
-blood_abs=$(resolve_cmd "$blood_spec" "bdc compiler")
+bloody_abs=$(resolve_cmd "$bloody_spec" "bdc compiler")
 cc_abs=$(resolve_cmd "$cc_label" "C/LLVM compiler")
 
 objdump_abs=""
@@ -496,7 +496,7 @@ trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-stage_dir=$(mktemp -d "${TMPDIR:-/tmp}/blood-tls-audit-dump.XXXXXX")
+stage_dir=$(mktemp -d "${TMPDIR:-/tmp}/bdc-tls-audit-dump.XXXXXX")
 stage_abs=$(CDPATH='' cd -P -- "$stage_dir" && pwd -P)
 
 ws_dir="$stage_abs/ws"
@@ -515,8 +515,8 @@ for _staged in "$ws_dir/std" "$ws_dir/pkg/verify" "$ws_dir/pkg/tls" "$ws_dir/$ha
         "$stage_abs"/*) ;;
         *) die "staged directory escapes temporary staging root: $_staged_phys" ;;
     esac
-    if [ -e "$_staged_phys/.blood" ] || [ -L "$_staged_phys/.blood" ]; then
-        rm -rf -- "${_staged_phys:?}/.blood"
+    if [ -e "$_staged_phys/.bdc" ] || [ -L "$_staged_phys/.bdc" ]; then
+        rm -rf -- "${_staged_phys:?}/.bdc"
     fi
 done
 printf 'Workspace {\n    members: ["std", "pkg/verify", "pkg/tls", "%s"]\n}\n' "$harness_dst" > "$ws_dir/workspace.bd"
@@ -528,7 +528,7 @@ else
     git_status="clean"
 fi
 
-blood_version=$("$blood_abs" --version 2>&1)
+bloody_version=$("$bloody_abs" --version 2>&1)
 cc_version_full=$("$cc_abs" --version 2>&1)
 cc_version_first=$(printf '%s\n' "$cc_version_full" | sed -n '1p')
 host_triple=$("$cc_abs" -dumpmachine 2>/dev/null || printf 'unknown')
@@ -545,16 +545,16 @@ printf 'tls-audit-dump: staging %s (%s) into %s\n' "$harness" "$entry" "$out_dir
 
 (
     cd "$ws_dir"
-    unset BLOOD_LTO BLOOD_PGO BLOOD_OPT BLOOD_CPU BLOOD_CC
-    export BLOOD_STD_STORE=0
-    export BLOOD_OBJ_CACHE=0
-    export BLOOD_DB="$db_dir"
-    export BLOOD_CC="$cc_abs"
+    unset BDC_LTO BDC_PGO BDC_OPT BDC_CPU BDC_CC
+    export BDC_STD_STORE=0
+    export BDC_OBJ_CACHE=0
+    export BDC_DB="$db_dir"
+    export BDC_CC="$cc_abs"
     if [ -n "$cpu" ]; then
-        export BLOOD_CPU="$cpu"
+        export BDC_CPU="$cpu"
     fi
 
-    "$blood_abs" --db "$db_dir" load .
+    "$bloody_abs" --db "$db_dir" load .
 
     set -- --db "$db_dir" build --release --emit-ir
     if [ "$use_export_rt" -eq 1 ]; then
@@ -565,7 +565,7 @@ printf 'tls-audit-dump: staging %s (%s) into %s\n' "$harness" "$entry" "$out_dir
     fi
     set -- "$@" "$entry" -o "$out_dir/ir"
     printf 'tls-audit-dump: emitting LLVM IR\n'
-    "$blood_abs" "$@"
+    "$bloody_abs" "$@"
 
     if [ "$ir_only" -eq 0 ]; then
         mkdir -p "$out_dir/bin" "$out_dir/asm"
@@ -582,7 +582,7 @@ printf 'tls-audit-dump: staging %s (%s) into %s\n' "$harness" "$entry" "$out_dir
         fi
         set -- "$@" "$entry" -o "$out_dir/bin/$bin_name"
         printf 'tls-audit-dump: building release binary (lto=%s, opt=%s)\n' "$lto" "${opt:-compiler-default}"
-        "$blood_abs" "$@"
+        "$bloody_abs" "$@"
     fi
 )
 
@@ -605,15 +605,15 @@ fi
     printf 'target_triple=%s\n' "$effective_triple"
     printf 'host_triple=%s\n' "$host_triple"
     printf 'host_uname=%s\n' "$host_uname"
-    printf 'blood_cpu=%s\n' "${cpu:-compiler-default}"
+    printf 'bloody_cpu=%s\n' "${cpu:-compiler-default}"
     printf 'binary_lto=%s\n' "$([ "$ir_only" -eq 1 ] && printf 'skipped' || printf '%s' "$lto")"
     printf 'binary_opt=%s\n' "$([ "$ir_only" -eq 1 ] && printf 'skipped' || printf '%s' "${opt:-compiler-default}")"
     printf 'ir_lto=off\n'
     printf 'ir_opt=compiler-default\n'
-    printf 'blood_std_store=0\n'
-    printf 'blood_obj_cache=0\n'
-    printf 'blood_tool=%s\n' "$(basename -- "$blood_abs")"
-    printf 'blood_version=%s\n' "$blood_version"
+    printf 'bloody_std_store=0\n'
+    printf 'bloody_obj_cache=0\n'
+    printf 'bloody_tool=%s\n' "$(basename -- "$bloody_abs")"
+    printf 'bloody_version=%s\n' "$bloody_version"
     printf 'cc_tool=%s\n' "$(basename -- "$cc_abs")"
     printf 'cc_version=%s\n' "$cc_version_first"
     printf 'objdump_tool=%s\n' "$objdump_name"

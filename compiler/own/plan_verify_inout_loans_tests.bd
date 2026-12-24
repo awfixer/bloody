@@ -1,6 +1,6 @@
 /// End-to-end `check_body_full -> plan_cfg -> emit_bir -> verify_fn -> verify_bir_own`
 /// regressions for `Inout` (`mut`) call argument loan propagation regardless of return type.
-namespace blood.own;
+namespace bloody.own;
 
 priv const INOUT_EXTRA: str = """
 struct StrHolder { v: view str }
@@ -105,13 +105,13 @@ test "own plan inout: fallible scalar calls, try-catch return, multiple mut para
     assert cf4 == "ok"
 }
 
-priv fn inout_set_arg_bit(g: blood.cfg.Cfg, env: blood.cfg.WriteEnv, arg: blood.cfg.Arg, bit: u32, mut rloans: S2LoanTab, mut sloans: S2LoanTab) {
+priv fn inout_set_arg_bit(g: bloody.cfg.Cfg, env: bloody.cfg.WriteEnv, arg: bloody.cfg.Arg, bit: u32, mut rloans: S2LoanTab, mut sloans: S2LoanTab) {
     match arg {
-        blood.cfg.Arg.Temp { temp } => s2_tab_set_bit(mut rloans, blood.Ordinal.index(temp).to_u32(), bit)
-        blood.cfg.Arg.Site { site } => {
+        bloody.cfg.Arg.Temp { temp } => s2_tab_set_bit(mut rloans, bloody.Ordinal.index(temp).to_u32(), bit)
+        bloody.cfg.Arg.Site { site } => {
             let pl = g.place_view(g.use_site(site).place)
-            if pl.root is blood.cfg.Root.Temp { temp } && blood.cfg.cfg_defines(env, temp) {
-                s2_tab_set_bit(mut rloans, blood.Ordinal.index(temp).to_u32(), bit)
+            if pl.root is bloody.cfg.Root.Temp { temp } && bloody.cfg.cfg_defines(env, temp) {
+                s2_tab_set_bit(mut rloans, bloody.Ordinal.index(temp).to_u32(), bit)
             } else if plan_root_slot_fast(env, pl.root) is .Some(s) {
                 s2_tab_set_bit(mut sloans, s.to_u32(), bit)
             }
@@ -124,30 +124,30 @@ test "own plan inout: s2_xfer_op unit-returning CallFn callee capture, CCall unt
     let pb = compile_probe_closed("${GATE_STD}${GATE_LINEAR}${GATE_S2_STD}${INOUT_EXTRA}${src}", ".t")?
     let checked = check_body_full(pb.cfg, pb.env, pb.callees, Option<u32>.None)?
     let env = gate_env(checked.cfg, pb.env)?
-    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<blood.cfg.OpId, compiler.CSignature>(), mut env)?
+    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<bloody.cfg.OpId, compiler.CSignature>(), mut env)?
     let g = planned.graph
     let p = planned.plan
     let memo = compiler.abi_memo(env.module)
-    let tb = blood.prove.own_borrow_types(env.module, memo)
-    let vn = blood.prove.own_value_nominal_types(env.module, memo)
+    let tb = bloody.prove.own_borrow_types(env.module, memo)
+    let vn = bloody.prove.own_value_nominal_types(env.module, memo)
     let nt = if p.temps.flags.len() > g.temps.rows.len() { p.temps.flags.len() } else { g.temps.rows.len() }
     let ns = env.header.slots.len()
     let s2b = Vec.filled(ns, std.u32.MAX)
-    let op_direct: Option<blood.cfg.OpId> = .None
-    let op_local: Option<(blood.cfg.OpId, u32)> = .None
+    let op_direct: Option<bloody.cfg.OpId> = .None
+    let op_local: Option<(bloody.cfg.OpId, u32)> = .None
     for i in 0..g.ops.rows.len() {
-        let oi: blood.cfg.OpId = blood.Ordinal.of(i)
-        if g.ops.rows[i] is blood.cfg.Op.Call { callee, .. } {
+        let oi: bloody.cfg.OpId = bloody.Ordinal.of(i)
+        if g.ops.rows[i] is bloody.cfg.Op.Call { callee, .. } {
             match callee {
-                blood.Callee.Local { local } => if op_local is .None { op_local = .Some((oi, local)) }
+                bloody.Callee.Local { local } => if op_local is .None { op_local = .Some((oi, local)) }
                 _ => if op_direct is .None { op_direct = .Some(oi) }
             }
         }
     }
     let .Some(od) = op_direct else { assert false; return }
     let .Some((ol, flocal)) = op_local else { assert false; return }
-    let blood.cfg.Op.Call { dst: d_dir, args: a_dir, .. } = g.op_view(od) else { assert false; return }
-    let blood.cfg.Arg.Site { site: hsite } = a_dir[0] else { assert false; return }
+    let bloody.cfg.Op.Call { dst: d_dir, args: a_dir, .. } = g.op_view(od) else { assert false; return }
+    let bloody.cfg.Arg.Site { site: hsite } = a_dir[0] else { assert false; return }
     let .Some(hslot_u) = plan_place_slot(g, env, g.use_site(hsite).place) else { assert false; return }
     let empty_b: Vec<bool> = []
     let empty_u: Vec<u32> = []
@@ -162,7 +162,7 @@ test "own plan inout: s2_xfer_op unit-returning CallFn callee capture, CCall unt
     // 2. Untyped `CCall` (`extern_call: .Some`, `-> ()`) propagates even disjoint loans into `mut StrHolder`.
     let env_c = env.clone()
     let csig = compiler.CSignature { symbol: "c_inout_probe", kind: compiler.FfiKind.Plain, params: [], ret: compiler.CRet.Void, errno: false, variadic_from: .None, callbacks: [] }
-    env_c.set_op(od, blood.cfg.OpEmit { extern_call: .Some(blood.cfg.ExternCall { sig: csig, errno_reg: .None }), ..env_c.op_at(od) })
+    env_c.set_op(od, bloody.cfg.OpEmit { extern_call: .Some(bloody.cfg.ExternCall { sig: csig, errno_reg: .None }), ..env_c.op_at(od) })
     let ctx_c = S2XferCtx { g, env: env_c, p, memo, tb, has_handle: empty_b, vn, slot_to_bit: s2b, cap_off: empty_u, cap_touches: empty_c }
     let rl2 = s2_tab_new(nt, 1u64)
     let sl2 = s2_tab_new(ns, 1u64)
@@ -170,7 +170,7 @@ test "own plan inout: s2_xfer_op unit-returning CallFn callee capture, CCall unt
     s2_xfer_op(ctx_c, od, mut rl2, mut sl2)
     assert s2_bit_has(sl2.bits, 1u64, hslot_u, 0u64)
     // 3. `Callee.Local` (`CallFn`, `-> ()`) propagates both callee-captured loans and matching arg loans.
-    let blood.cfg.Op.Call { args: a_loc, .. } = g.op_view(ol) else { assert false; return }
+    let bloody.cfg.Op.Call { args: a_loc, .. } = g.op_view(ol) else { assert false; return }
     let rl3 = s2_tab_new(nt, 1u64)
     let sl3 = s2_tab_new(ns, 1u64)
     s2_tab_set_bit(mut sl3, flocal, 1u32)
@@ -179,9 +179,9 @@ test "own plan inout: s2_xfer_op unit-returning CallFn callee capture, CCall unt
     assert s2_bit_has(sl3.bits, 1u64, hslot_u, 1u64) && s2_bit_has(sl3.bits, 1u64, hslot_u, 2u64)
     // 4. When `dst` aliases an argument register on a `-> ()` call, `sloans` receives it before `rloans[dst]` clears.
     let g4 = g.clone()
-    let d32 = blood.Ordinal.index(d_dir).to_u32()
-    let blood.cfg.Op.Call { dst: d4, callee: c4, args: a4, .. } = g.op_view(od) else { assert false; return }
-    let od4 = blood.push_id(mut g4.ops, blood.cfg.Op.Call { dst: d4, callee: c4, args: [a4[0], blood.cfg.Arg.Temp { temp: d4 }], type_args: [], evidence: [], conventions: [blood.Binder.Mut, blood.Binder.View] })
+    let d32 = bloody.Ordinal.index(d_dir).to_u32()
+    let bloody.cfg.Op.Call { dst: d4, callee: c4, args: a4, .. } = g.op_view(od) else { assert false; return }
+    let od4 = bloody.push_id(mut g4.ops, bloody.cfg.Op.Call { dst: d4, callee: c4, args: [a4[0], bloody.cfg.Arg.Temp { temp: d4 }], type_args: [], evidence: [], conventions: [bloody.Binder.Mut, bloody.Binder.View] })
     env_c.set_op(od4, env_c.op_at(od))
     let ctx4 = S2XferCtx { g: g4, env: env_c, p, memo, tb, has_handle: empty_b, vn, slot_to_bit: s2b, cap_off: empty_u, cap_touches: empty_c }
     let rl4 = s2_tab_new(nt, 1u64)
@@ -282,24 +282,24 @@ test "own plan inout: s2_xfer_op zero-arg CallFn capture targets, keep_plain, an
     let pb = compile_probe_closed("${GATE_STD}${GATE_LINEAR}${GATE_S2_STD}${INOUT_EXTRA}${src}", ".t")?
     let checked = check_body_full(pb.cfg, pb.env, pb.callees, Option<u32>.None)?
     let env = gate_env(checked.cfg, pb.env)?
-    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<blood.cfg.OpId, compiler.CSignature>(), mut env)?
+    let planned = plan_cfg(checked.cfg, pb.env, checked.domains, checked.mode, checked.flow, checked.live, checked.facts, Map.new<bloody.cfg.OpId, compiler.CSignature>(), mut env)?
     let g = planned.graph
     let p = planned.plan
     let memo = compiler.abi_memo(env.module)
-    let tb = blood.prove.own_borrow_types(env.module, memo)
-    let vn = blood.prove.own_value_nominal_types(env.module, memo)
+    let tb = bloody.prove.own_borrow_types(env.module, memo)
+    let vn = bloody.prove.own_value_nominal_types(env.module, memo)
     let nt = if p.temps.flags.len() > g.temps.rows.len() { p.temps.flags.len() } else { g.temps.rows.len() }
     let ns = env.header.slots.len()
     let s2b = Vec.filled(ns, std.u32.MAX)
-    let op_zero: Option<(blood.cfg.OpId, u32)> = .None
+    let op_zero: Option<(bloody.cfg.OpId, u32)> = .None
     for i in 0..g.ops.rows.len() {
-        if g.ops.rows[i] is blood.cfg.Op.Call { callee: blood.Callee.Local { local }, args, .. } && args.len() == 0 {
-            op_zero = .Some((blood.Ordinal.of(i), local))
+        if g.ops.rows[i] is bloody.cfg.Op.Call { callee: bloody.Callee.Local { local }, args, .. } && args.len() == 0 {
+            op_zero = .Some((bloody.Ordinal.of(i), local))
             break
         }
     }
     let .Some((oz, flocal)) = op_zero else { assert false; return }
-    let oidx = blood.Ordinal.index(oz)
+    let oidx = bloody.Ordinal.index(oz)
     let no = g.ops.rows.len()
     let sl_slot: u32 = 2u32
     let h_slot: u32 = 4u32

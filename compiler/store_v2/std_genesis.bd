@@ -1,14 +1,14 @@
-namespace blood.store_v2;
+namespace bloody.store_v2;
 
 /// The first half of initial_layers, not a revision. No owner, branch,
 /// generation, local allocator state or history travels with these roots.
 @derive(bind.Pack)
 struct StdDirectory {
-    priv key: blood_core.ContentDigest
+    priv key: bloody_core.ContentDigest
     priv writer: u64
-    priv tree: blood_core.Snapshot
-    priv pack: blood_core.ContentDigest
-    priv catalog: blood_core.ContentDigest
+    priv tree: bloody_core.Snapshot
+    priv pack: bloody_core.ContentDigest
+    priv catalog: bloody_core.ContentDigest
     priv slots: Vec<u8>
     priv parts: Vec<StdPart>
 }
@@ -131,13 +131,13 @@ pub fn read_bounded_at(dir: std.os.DirFd, leaf: str, limit: u64) -> (std.sys.Sta
 /// `BACKING_DOMAIN` over `raw[0..raw.len - 32]`, contiguous `d.parts`, and
 /// the per-frame `blob_id` bijection in [[StdIndex.verify]].
 @derive(bind.Pack, Copy)
-struct StdPart { at: u64, len: u64, digest: blood_core.ContentDigest }
+struct StdPart { at: u64, len: u64, digest: bloody_core.ContentDigest }
 
 const PART_SIZE: u64 = 2 * 1024 * 1024
 const PART_DOMAIN: str = "k2.genesis.part.v1"
 
 fn std_part(bytes: [u8], at: u64, end: u64) -> StdPart {
-    StdPart { at, len: end - at, digest: blood_core.digest(PART_DOMAIN, bytes[at..end]) }
+    StdPart { at, len: end - at, digest: bloody_core.digest(PART_DOMAIN, bytes[at..end]) }
 }
 
 /// Each open-addressed slot holds the full blob address and a checked
@@ -175,20 +175,20 @@ fn std_slots(f: Forest, count: u64, raw: [u8]) -> (Vec<u8>, Vec<StdPart>) fails 
     (move slots, move parts)
 }
 
-fn std_directory(key: blood_core.ContentDigest, writer: u64, tree: blood_core.Snapshot, pack: blood_core.ContentDigest, catalog: blood_core.ContentDigest, move slots: Vec<u8>, move parts: Vec<StdPart>) -> Vec<u8> {
-    blood_core.packed(StdDirectory { key, writer, tree, pack, catalog, slots, parts })
+fn std_directory(key: bloody_core.ContentDigest, writer: u64, tree: bloody_core.Snapshot, pack: bloody_core.ContentDigest, catalog: bloody_core.ContentDigest, move slots: Vec<u8>, move parts: Vec<StdPart>) -> Vec<u8> {
+    bloody_core.packed(StdDirectory { key, writer, tree, pack, catalog, slots, parts })
 }
 
 /// Only the closed, library-only pass can generate a directory. Encode the
 /// backing pack and `STD_DIRECTORY_DOMAIN` genesis directory envelope without
 /// touching the filesystem so callers can persist both through pinned descriptors.
-pub fn Session.genesis_bytes(s: Session, key: blood_core.ContentDigest, writer: u64, catalog: blood_core.ContentDigest) -> (Vec<u8>, Vec<u8>) fails { DiskFault } {
+pub fn Session.genesis_bytes(s: Session, key: bloody_core.ContentDigest, writer: u64, catalog: bloody_core.ContentDigest) -> (Vec<u8>, Vec<u8>) fails { DiskFault } {
     if s.store.serial != 1 || s.store.issued != 0 || s.prefix == 0 || s.prefix != s.store.pages.mark() ||
         s.current().parents != .One(genesis().id()) || s.store.writer == writer { fail DiskFault.Corrupt }
     let rows = s.store.pages.entries(s.current()) ?? fail DiskFault.Corrupt
     for row in rows { if row.id.hi != writer { fail DiskFault.Corrupt } }
     let raw = backing_bytes(s.store.pages, s.prefix, key)?
-    let pack = blood_core.ContentDigest.load_le(raw.view_of(), raw.len() - 32) ?? fail DiskFault.Corrupt
+    let pack = bloody_core.ContentDigest.load_le(raw.view_of(), raw.len() - 32) ?? fail DiskFault.Corrupt
     let (slots, parts) = std_slots(s.store.pages, s.prefix, raw)?
     let meta = std_directory(key, writer, s.current(), pack, catalog, move slots, move parts)
     if meta.len() > MAX_FRAME { fail DiskFault.Limit }
@@ -201,14 +201,14 @@ pub fn Session.genesis_bytes(s: Session, key: blood_core.ContentDigest, writer: 
 /// (exclusive `CreateNew` sibling temp, `Stable` sync, close before rename, and
 /// parent directory sync, matching [[ensure_backing_pack]] without widening the
 /// public effect set to `std.sys.Process`).
-pub fn Session.save_genesis(s: Session, dir: str, key: blood_core.ContentDigest, writer: u64, catalog: blood_core.ContentDigest) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+pub fn Session.save_genesis(s: Session, dir: str, key: bloody_core.ContentDigest, writer: u64, catalog: bloody_core.ContentDigest) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let (raw, meta_env) = s.genesis_bytes(key, writer, catalog)?
     // Reuse an identical pack already written by `pin_backing` (flushing it `Stable`) so both paths share one inode.
     ensure_backing_pack(backing_pack_path(dir), raw.view_of())?
     std.sys.Fs.write_durable("$dir/genesis.k2", meta_env.view_of(), std.os.SyncMode.Stable)?
 }
 
-priv fn decode_std_directory(meta: [u8], key: blood_core.ContentDigest, writer: u64) -> StdDirectory fails { DiskFault } {
+priv fn decode_std_directory(meta: [u8], key: bloody_core.ContentDigest, writer: u64) -> StdDirectory fails { DiskFault } {
     let d = open_envelope<StdDirectory>(STD_DIRECTORY_DOMAIN, meta)?
     if d.key != key || d.writer != writer || d.tree.parents != .One(genesis().id()) || d.tree.image.definitions.is_zero() ||
         !std_slots_has_vacancy(d.slots.view_of()) { fail DiskFault.Corrupt }
@@ -226,10 +226,10 @@ priv fn check_std_stamp(d: StdDirectory, stamp: std.sys.Stat) fails { DiskFault 
     if pos != stamp.len || d.parts.len() > MAX_OBJECT / PART_SIZE + 1 { fail DiskFault.Corrupt }
 }
 
-priv fn finish_std_genesis(move d: StdDirectory, move raw: Vec<u8>, path: str, stamp: std.sys.Stat, key: blood_core.ContentDigest) -> StdGenesis fails { DiskFault } {
+priv fn finish_std_genesis(move d: StdDirectory, move raw: Vec<u8>, path: str, stamp: std.sys.Stat, key: bloody_core.ContentDigest) -> StdGenesis fails { DiskFault } {
     if raw.len() != stamp.len || raw.len() < 72 ||
-        blood_core.ContentDigest.load_le(raw.view_of(), 0) != .Some(key) ||
-        blood_core.ContentDigest.load_le(raw.view_of(), raw.len() - 32) != .Some(d.pack) { fail DiskFault.Corrupt }
+        bloody_core.ContentDigest.load_le(raw.view_of(), 0) != .Some(key) ||
+        bloody_core.ContentDigest.load_le(raw.view_of(), raw.len() - 32) != .Some(d.pack) { fail DiskFault.Corrupt }
     let count = std.bytes.load_u64_le(raw.view_of(), 32)
     let .Some(table_bytes) = std_table_bytes(count) else { fail DiskFault.Corrupt }
     if d.slots.len() != table_bytes { fail DiskFault.Corrupt }
@@ -244,7 +244,7 @@ priv fn finish_std_genesis(move d: StdDirectory, move raw: Vec<u8>, path: str, s
 /// and re-address every frame via `blob_id` before admission, so nothing is
 /// mounted that `recover_tip` could not read back and no slot can serve another
 /// blob's bytes. A simulated disk stays on its own service layer throughout.
-pub fn StdGenesis.open(dir: str, key: blood_core.ContentDigest, writer: u64) -> StdGenesis needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+pub fn StdGenesis.open(dir: str, key: bloody_core.ContentDigest, writer: u64) -> StdGenesis needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let (_, meta) = read_bounded("$dir/genesis.k2", MAX_FRAME + ENVELOPE_OVERHEAD)?
     let d = decode_std_directory(meta.view_of(), key, writer)?
     let path = backing_pack_path(dir)
@@ -257,7 +257,7 @@ pub fn StdGenesis.open(dir: str, key: blood_core.ContentDigest, writer: u64) -> 
 /// Descriptor-bound [[StdGenesis.open]]: reads `genesis.k2` and `backing.pack` strictly through
 /// pinned `dir` (`O_RDONLY | O_NONBLOCK | O_NOFOLLOW`), leaving `index.path` empty so
 /// [[pin_genesis]] persists the verified in-memory buffer without dereferencing any directory path.
-pub fn StdGenesis.open_at(dir: std.os.DirFd, key: blood_core.ContentDigest, writer: u64) -> StdGenesis needs { std.os.Libc } fails { DiskFault, std.sys.IoError } {
+pub fn StdGenesis.open_at(dir: std.os.DirFd, key: bloody_core.ContentDigest, writer: u64) -> StdGenesis needs { std.os.Libc } fails { DiskFault, std.sys.IoError } {
     let (_, meta) = read_bounded_at(dir, "genesis.k2", MAX_FRAME + ENVELOPE_OVERHEAD)?
     let d = decode_std_directory(meta.view_of(), key, writer)?
     let (stamp, raw) = read_bounded_at(dir, "backing.pack", MAX_OBJECT)?
@@ -303,7 +303,7 @@ fn StdIndex.verify(g: StdIndex, raw: [u8]) fails { DiskFault } {
             if end - at < 8 { fail DiskFault.Corrupt }
             let n = std.bytes.load_u64_le(raw, at)
             if n > PAGE_LIMIT - 8 || n > end - at - 8 { fail DiskFault.Corrupt }
-            let h = blood_core.blob_id(raw[at + 8..at + 8 + n])
+            let h = bloody_core.blob_id(raw[at + 8..at + 8 + n])
             let hit = g.range(raw, h) ?? fail DiskFault.Corrupt
             let .Some((lo, hi)) = hit else { fail DiskFault.Corrupt }
             if lo != at + 8 || hi != at + 8 + n { fail DiskFault.Corrupt }
@@ -312,17 +312,17 @@ fn StdIndex.verify(g: StdIndex, raw: [u8]) fails { DiskFault } {
         }
     }
     let sum = hasher.finish()
-    // The same words `blood_core.digest` reads from a one-shot derive_key hash.
-    let sealed = blood_core.ContentDigest {
+    // The same words `bloody_core.digest` reads from a one-shot derive_key hash.
+    let sealed = bloody_core.ContentDigest {
         a: std.bytes.load_u64_le(sum, 0), b: std.bytes.load_u64_le(sum, 8)
         c: std.bytes.load_u64_le(sum, 16), d: std.bytes.load_u64_le(sum, 24)
     }
-    if blood_core.ContentDigest.load_le(raw, raw.len - 32) != .Some(sealed) { fail DiskFault.Corrupt }
+    if bloody_core.ContentDigest.load_le(raw, raw.len - 32) != .Some(sealed) { fail DiskFault.Corrupt }
     if frames != count { fail DiskFault.Corrupt }
 }
 
-pub fn StdGenesis.catalog(g: StdGenesis) -> blood_core.ContentDigest { g.index.directory.catalog }
-pub fn StdGenesis.snapshot(g: StdGenesis) -> blood_core.Snapshot { g.index.directory.tree }
+pub fn StdGenesis.catalog(g: StdGenesis) -> bloody_core.ContentDigest { g.index.directory.catalog }
+pub fn StdGenesis.snapshot(g: StdGenesis) -> bloody_core.Snapshot { g.index.directory.tree }
 
 /// Where `h` sits in `raw`, or `.None` when the directory holds no such blob.
 /// [[decode_std_directory]] and [[StdIndex.verify]] reject full (no-vacancy)
@@ -331,7 +331,7 @@ pub fn StdGenesis.snapshot(g: StdGenesis) -> blood_core.Snapshot { g.index.direc
 /// encountered), or a slot that names a missing part or an out-of-bounds frame
 /// is damage, never a miss: it fails `damaged` so no caller looks for `h`
 /// elsewhere.
-fn StdIndex.range(g: StdIndex, raw: [u8], h: blood_core.ContentDigest) -> Option<(u64, u64)> fails { Demand } {
+fn StdIndex.range(g: StdIndex, raw: [u8], h: bloody_core.ContentDigest) -> Option<(u64, u64)> fails { Demand } {
     let index = g.directory.slots.view_of()
     let size = index.len / STD_SLOT_BYTES
     if size == 0 || index.len % STD_SLOT_BYTES != 0 { fail Demand { address: h, damaged: true } }
@@ -341,7 +341,7 @@ fn StdIndex.range(g: StdIndex, raw: [u8], h: blood_core.ContentDigest) -> Option
         let at = slot * STD_SLOT_BYTES
         let cell = std.bytes.load_u64_le(index, at + STD_SLOT_CELL_OFFSET)
         if cell == 0 { return .None }
-        if blood_core.ContentDigest.load_le(index, at) == .Some(h) {
+        if bloody_core.ContentDigest.load_le(index, at) == .Some(h) {
             let .Some((i, start)) = std_slot_unpack(cell) else { fail Demand { address: h, damaged: true } }
             if i >= part_count { fail Demand { address: h, damaged: true } }
             let part = g.directory.parts[i]
@@ -363,7 +363,7 @@ fn StdIndex.range(g: StdIndex, raw: [u8], h: blood_core.ContentDigest) -> Option
 /// The same allocation, validation and single genesis parent as the
 /// two-layer import. Only fresh project declarations are admissible here:
 /// an update or delete could otherwise invalidate the proof substrate.
-pub fn Session.prepare_genesis(mut s: Session, move g: StdGenesis, edits: Vec<blood_core.EditOp>) -> Result<blood_core.Snapshot, blood_core.Conflict> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+pub fn Session.prepare_genesis(mut s: Session, move g: StdGenesis, edits: Vec<bloody_core.EditOp>) -> Result<bloody_core.Snapshot, bloody_core.Conflict> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if s.store.serial != 0 || s.store.writer == g.index.directory.writer || s.current() != genesis() { return .Err(.InvalidBatch) }
     for edit in edits { if !(edit is .CreateDef { birth: .Fresh(_), .. }) { return .Err(.InvalidBatch) } }
     s.admit_history()?
@@ -372,7 +372,7 @@ pub fn Session.prepare_genesis(mut s: Session, move g: StdGenesis, edits: Vec<bl
     result
 }
 
-fn stage_genesis(mut store: Store, move g: StdGenesis, edits: Vec<blood_core.EditOp>) -> Result<blood_core.Snapshot, blood_core.Conflict> fails { DiskFault } {
+fn stage_genesis(mut store: Store, move g: StdGenesis, edits: Vec<bloody_core.EditOp>) -> Result<bloody_core.Snapshot, bloody_core.Conflict> fails { DiskFault } {
     let base = g.snapshot()
     let pages = Forest.new()
     pages.std_prefix = .Some(move g.index)
@@ -380,7 +380,7 @@ fn stage_genesis(mut store: Store, move g: StdGenesis, edits: Vec<blood_core.Edi
     let (tip, issued) = try {
         let picks = Vec.with_capacity<u64>(edits.len())
         for i in 0..edits.len() { picks.push(i) }
-        let ids = Map.with_capacity<blood_core.DraftId, blood_core.DefId>(edits.len())
+        let ids = Map.with_capacity<bloody_core.DraftId, bloody_core.DefId>(edits.len())
         let (p, edges) = seal_fresh_layer(mut pages, edits, picks.view_of(), store.writer, true, mut ids)?
         (materialize_with(mut pages, base, p, .One(genesis().id()), move edges)?, p.issued)
     } catch {
@@ -395,7 +395,7 @@ fn stage_genesis(mut store: Store, move g: StdGenesis, edits: Vec<blood_core.Edi
 
 /// Host-independent source for the guard check and local roots. It is
 /// deliberately not a SnapshotView: the prefix never owned this branch.
-pub fn Session.genesis_delta(s: Session, key: blood_core.ContentDigest) -> Option<(blood_core.Snapshot, Changes)> {
+pub fn Session.genesis_delta(s: Session, key: bloody_core.ContentDigest) -> Option<(bloody_core.Snapshot, Changes)> {
     let .Some(g) = s.store.pages.std_prefix else { return .None }
     if g.directory.key != key || s.store.serial != 1 || s.owner().generation.value != 0 { return .None }
     let base = g.directory.tree
@@ -411,7 +411,7 @@ priv fn raw_backing_matches_meta(raw: [u8], expected_len: u64, meta: BackingPack
     got.seal == meta.seal && got.count == meta.count && got.pack_digest == meta.pack_digest && got.end == meta.end
 }
 
-priv fn mounted_backing_matches(pages: Forest, key: blood_core.ContentDigest, expected_len: u64, meta: BackingPackMeta) -> bool {
+priv fn mounted_backing_matches(pages: Forest, key: bloody_core.ContentDigest, expected_len: u64, meta: BackingPackMeta) -> bool {
     if pages.backing.len() != 0 && !raw_backing_matches_meta(pages.backing.view_of(), expected_len, meta) {
         return false
     }
@@ -432,7 +432,7 @@ pub fn Session.clear_backing_genesis_table(mut s: Session) {
 /// and its parsed pack metadata. Loads `s.backing_index` only when `load_index`
 /// is true and no backing pack is already mounted. On failure `errdefer` closes
 /// `bfd`; the caller owns the returned descriptor.
-priv fn Session.verify_backing_genesis_checked(mut s: Session, move bfd: std.os.Fd, bst: std.sys.Stat, key: blood_core.ContentDigest, writer: u64, std_root: str, want_tree: blood_core.SnapshotId, load_index: bool) -> (StdDirectory, std.os.Fd, BackingPackMeta) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn Session.verify_backing_genesis_checked(mut s: Session, move bfd: std.os.Fd, bst: std.sys.Stat, key: bloody_core.ContentDigest, writer: u64, std_root: str, want_tree: bloody_core.SnapshotId, load_index: bool) -> (StdDirectory, std.os.Fd, BackingPackMeta) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     errdefer std.sys.close_quiet(move bfd)
     let meta = read_backing_meta(bfd, bst.len)?
     if !same_stat_stamp(std.sys.Fs.stat_fd(bfd)?, bst) { fail DiskFault.Corrupt }
@@ -462,7 +462,7 @@ priv fn Session.verify_backing_genesis_checked(mut s: Session, move bfd: std.os.
 /// its stat stamp and parsed pack metadata. The caller owns `bfd` and must close
 /// it on every path. Any read, parse, or mismatch failure returns `.None`
 /// without leaking `bfd`.
-priv fn Session.verify_backing_genesis_dir(mut s: Session, key: blood_core.ContentDigest, writer: u64, std_root: str, want_tree: blood_core.SnapshotId, load_index: bool) -> Option<(StdDirectory, std.os.Fd, std.sys.Stat, BackingPackMeta)> needs { std.sys.Fs } {
+priv fn Session.verify_backing_genesis_dir(mut s: Session, key: bloody_core.ContentDigest, writer: u64, std_root: str, want_tree: bloody_core.SnapshotId, load_index: bool) -> Option<(StdDirectory, std.os.Fd, std.sys.Stat, BackingPackMeta)> needs { std.sys.Fs } {
     if s.owner().generation.value == 0 || s.durable_count == 0 || s.dir == "" || std_root == "" || s.store.writer == writer || s.store.serial == 0 {
         return .None
     }
@@ -483,7 +483,7 @@ priv fn Session.verify_backing_genesis_dir(mut s: Session, key: blood_core.Conte
     checked
 }
 
-priv fn Session.admit_backing_genesis_delta(mut s: Session, base: blood_core.Snapshot, mut bfd: Option<std.os.Fd>) -> Changes needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn Session.admit_backing_genesis_delta(mut s: Session, base: bloody_core.Snapshot, mut bfd: Option<std.os.Fd>) -> Changes needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let fd = read_part(s.dir, s.anchor.format, "objects")?
     defer std.sys.close_quiet(move fd)
     s.admit_delta_between(fd, mut bfd, base)?
@@ -494,7 +494,7 @@ priv fn Session.admit_backing_genesis_delta(mut s: Session, base: blood_core.Sna
 /// from `want_tree` to the current snapshot needs, and authorize `swap_table`
 /// for this exact `(serial, tip_id)`. Any mismatch or I/O failure clears
 /// authorization and returns `.None`.
-pub fn Session.backing_genesis_delta(mut s: Session, key: blood_core.ContentDigest, writer: u64, std_root: str, want_tree: blood_core.SnapshotId) -> Option<(blood_core.Snapshot, Changes)> needs { std.sys.Fs } {
+pub fn Session.backing_genesis_delta(mut s: Session, key: bloody_core.ContentDigest, writer: u64, std_root: str, want_tree: bloody_core.SnapshotId) -> Option<(bloody_core.Snapshot, Changes)> needs { std.sys.Fs } {
     s.clear_backing_genesis_table()
     let .Some((d, raw_bfd, bst, meta)) = s.verify_backing_genesis_dir(key, writer, std_root, want_tree, true) else { return .None }
     let bfd: Option<std.os.Fd> = .Some(move raw_bfd)
@@ -529,7 +529,7 @@ pub fn Session.backing_genesis_delta(mut s: Session, key: blood_core.ContentDige
 /// `(serial, tip_id)` and authorize `swap_table` without admitting pages or
 /// loading a backing index. Returns false (clearing any prior authorization)
 /// on any mismatch or I/O failure.
-pub fn Session.verify_backing_genesis_table(mut s: Session, key: blood_core.ContentDigest, writer: u64, std_root: str, want_tree: blood_core.SnapshotId) -> bool needs { std.sys.Fs } {
+pub fn Session.verify_backing_genesis_table(mut s: Session, key: bloody_core.ContentDigest, writer: u64, std_root: str, want_tree: bloody_core.SnapshotId) -> bool needs { std.sys.Fs } {
     s.clear_backing_genesis_table()
     let .Some((_, bfd, bst, meta)) = s.verify_backing_genesis_dir(key, writer, std_root, want_tree, false) else { return false }
     let stamp_ok = match (try std.sys.Fs.stat_fd(bfd)).ok() {
@@ -596,16 +596,16 @@ pub fn Session.swap_table(mut s: Session, move table: Vec<u8>) -> Vec<u8> {
 }
 
 fn Store.swap_table(mut s: Store, move table: Vec<u8>) -> Vec<u8> {
-    let at: Option<(u64, blood_core.SnapshotId)> = if table.len() == 0 { .None } else { .Some((s.serial, s.tip_id)) }
+    let at: Option<(u64, bloody_core.SnapshotId)> = if table.len() == 0 { .None } else { .Some((s.serial, s.tip_id)) }
     s.pages.swap_table(at, move table)
 }
 
-pub fn Store.genesis_table(s: Store, at: blood_core.SnapshotId) -> [u8] from { s } {
+pub fn Store.genesis_table(s: Store, at: bloody_core.SnapshotId) -> [u8] from { s } {
     if s.serial == 0 || s.tip_id != at || s.pages.table_at != .Some((s.serial, at)) { return s.pages.table.view_of()[0..0] }
     s.pages.table.view_of()
 }
 
-fn Forest.swap_table(mut f: Forest, at: Option<(u64, blood_core.SnapshotId)>, move table: Vec<u8>) -> Vec<u8> {
+fn Forest.swap_table(mut f: Forest, at: Option<(u64, bloody_core.SnapshotId)>, move table: Vec<u8>) -> Vec<u8> {
     f.table_at = at
     let old = move f.table
     f.table = move table

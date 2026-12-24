@@ -1,5 +1,5 @@
 /// Heap and copy limits narrow the thread's deadline during a call, and every return puts
-/// it back. The charges are the runtime glue's (`__blood_cell_alloc`, the buffer runtime, and
+/// it back. The charges are the runtime glue's (`__bloody_cell_alloc`, the buffer runtime, and
 /// `stack_capture_cell` overflow nodes). The exhaustive BIR classifier itself lives in
 /// `compiler/codegen/heap_alloc.bd` so codegen and closed-bundle `alloc_cone` scans share
 /// one source of truth.
@@ -28,7 +28,7 @@ priv fn dl_static_text_defs(m: BirModule, memo: EmitMemo, f: BirFunction) -> Vec
 /// body charges the counter (it clones a buffer, swaps a place, writes thread state, or runs an op
 /// that may allocate). A definition that cannot charge (including one already proved clean in
 /// `memo.heap_clean`, e.g. via cross-shard `UnitInput.elide_heap_deadline`) never reads
-/// `__blood_heap_deadline`, so saving and restoring it would change nothing.
+/// `__bloody_heap_deadline`, so saving and restoring it would change nothing.
 pub fn function_counts_heap_calls(m: BirModule, mut memo: EmitMemo, f: BirFunction) -> bool {
     if !bir_has_heap_budget(f) { return false }
     if memo.heap_clean.contains(f.def) { return false }
@@ -80,7 +80,7 @@ pub fn heap_clean_bodies(m: BirModule, mut memo: EmitMemo, bodies: Vec<BirFuncti
 
 /// Whether a definition's own budget writes a thread deadline: it lowers a heap deadline its body
 /// can charge, a copy deadline the buffer runtime counts, or a step limit it counts down in
-/// `@__blood_steps_left` and traps on. A heap limit over a body that cannot charge writes nothing,
+/// `@__bloody_steps_left` and traps on. A heap limit over a body that cannot charge writes nothing,
 /// so that body earns its own memory class and automatic inlining; a step limit always writes.
 pub fn budget_saves_deadline(m: BirModule, mut memo: EmitMemo, f: BirFunction) -> bool {
     match f.budget {
@@ -167,22 +167,22 @@ priv fn bump_deadline(mut out: str, mut fe: FnEmitter, spec: DeadlineBumpSpec, l
 priv fn deadline_entry(mut out: str, mut fe: FnEmitter, f: BirFunction) {
     let Option.Some(budget) = f.budget else { return }
     match budget.max_heap_allocs {
-        Option.Some(limit) => if fe.saves_heap { bump_deadline(mut out, mut fe, DeadlineBumpSpec { cell: "__blood_heap_deadline", saved: "%__saved_hd", counter: "__blood_heap_allocs", cur: "%__cur_ha", cand: "%__cand_hd", newv: "%__new_hd" }, limit) }
+        Option.Some(limit) => if fe.saves_heap { bump_deadline(mut out, mut fe, DeadlineBumpSpec { cell: "__bloody_heap_deadline", saved: "%__saved_hd", counter: "__bloody_heap_allocs", cur: "%__cur_ha", cand: "%__cand_hd", newv: "%__new_hd" }, limit) }
         Option.None => ()
     }
     match budget.max_buffer_copies {
-        Option.Some(limit) => if fe.saves_copies { bump_deadline(mut out, mut fe, DeadlineBumpSpec { cell: "__blood_copy_deadline", saved: "%__saved_bcd", counter: "__blood_buffer_copies", cur: "%__cur_bc", cand: "%__cand_bcd", newv: "%__new_bcd" }, limit) }
+        Option.Some(limit) => if fe.saves_copies { bump_deadline(mut out, mut fe, DeadlineBumpSpec { cell: "__bloody_copy_deadline", saved: "%__saved_bcd", counter: "__bloody_buffer_copies", cur: "%__cur_bc", cand: "%__cand_bcd", newv: "%__new_bcd" }, limit) }
         Option.None => ()
     }
 }
 
 pub fn deadline_restore(mut out: str, mut fe: FnEmitter) {
     if fe.saves_heap {
-        let hd = tls_local(mut out, mut fe, "__blood_heap_deadline")
+        let hd = tls_local(mut out, mut fe, "__bloody_heap_deadline")
         push_ir_store(mut out, fe, "i64", "%__saved_hd", hd, 8)
     }
     if fe.saves_copies {
-        let cd = tls_local(mut out, mut fe, "__blood_copy_deadline")
+        let cd = tls_local(mut out, mut fe, "__bloody_copy_deadline")
         push_ir_store(mut out, fe, "i64", "%__saved_bcd", cd, 8)
     }
 }
@@ -196,7 +196,7 @@ pub fn effective_unit_steps(unit_name: str, steps: StepCount) -> StepCount {
 pub fn step_entry(mut out: str, mut fe: FnEmitter, steps: StepCount, ops: Vec<BirOp>) {
     if !(steps is StepCount.Off) {
         if fe.monotonic_contracts {
-            fe.traps.sites.push(c_decl("__blood_step_n", "declare hidden fastcc void @__blood_step_n(i64) nounwind"))
+            fe.traps.sites.push(c_decl("__bloody_step_n", "declare hidden fastcc void @__bloody_step_n(i64) nounwind"))
         } else {
             for i in 0..ops.len() { if ops[i] is BirOp.ContractBegin { inst_push(mut out, fe, "  %__contract_sl = alloca i64, align 8"); break () } }
         }
@@ -213,15 +213,15 @@ pub fn step_entry(mut out: str, mut fe: FnEmitter, steps: StepCount, ops: Vec<Bi
     }
 }
 
-/// Charge `count` steps against `@__blood_steps_left`. In comptime libraries
-/// (`fe.monotonic_contracts`, where `@__blood_step_n` is supplied by the Resident runtime object),
+/// Charge `count` steps against `@__bloody_steps_left`. In comptime libraries
+/// (`fe.monotonic_contracts`, where `@__bloody_step_n` is supplied by the Resident runtime object),
 /// emit a single 1-argument `fastcc` helper call instead of an inline 11-line
 /// TLS-lookup/branch/trap sequence (and without a per-call site pointer — the Resident runtime
 /// passes `@.rt_site` when trapping, because `ct_trap_kind_from_reason` parses only the trap kind).
 pub fn step_charge_n(mut out: str, mut fe: FnEmitter, count: u64, origin: Option<u32>) {
     if count == 0u64 || fe.steps is StepCount.Off { return }
     if fe.monotonic_contracts {
-        out.push("  call fastcc void @__blood_step_n(i64 ")
+        out.push("  call fastcc void @__bloody_step_n(i64 ")
         out.push_u64(count)
         out.push(")")
         push_inst_end(mut out, fe)

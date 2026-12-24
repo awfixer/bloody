@@ -4,9 +4,9 @@ namespace bench.sched_runner;
 
 pub fn build_cleared_rules() -> Vec<str> {
     [
-        "BLOOD_CPU", "BLOOD_LTO", "BLOOD_NO_LTO", "BLOOD_PGO_*", "BLOOD_NATIVE_TARGET",
-        "BLOOD_KEEP_SYMS", "BLOOD_NO_RELR", "BLOOD_EMIT_RELOCS", "BLOOD_DIRECT_LD",
-        "BLOOD_COMPTIME_OPT", "BLOOD_DEV_*",
+        "BDC_CPU", "BDC_LTO", "BDC_NO_LTO", "BDC_PGO_*", "BDC_NATIVE_TARGET",
+        "BDC_KEEP_SYMS", "BDC_NO_RELR", "BDC_EMIT_RELOCS", "BDC_DIRECT_LD",
+        "BDC_COMPTIME_OPT", "BDC_DEV_*",
         "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_*", "CARGO_PROFILE_*",
         "CARGO_TARGET_*", "RUSTC", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER",
         "GOFLAGS", "GOOS", "GOARCH", "GOAMD64", "GOARM64", "GOEXPERIMENT", "CGO_ENABLED",
@@ -17,7 +17,7 @@ pub fn run_cleared_rules() -> Vec<str> {
     [
         "GOMAXPROCS", "GOGC", "GODEBUG", "GOMEMLIMIT", "GOTRACEBACK",
         "RAYON_NUM_THREADS", "RAYON_RS_NUM_CPUS", "TOKIO_WORKER_THREADS", "RUST_MIN_STACK",
-        "BLOOD_THREADS", "BLOOD_RT_*", "BLOOD_WORKER*", "BLOOD_BACKTRACE",
+        "BDC_THREADS", "BDC_RT_*", "BDC_WORKER*", "BDC_BACKTRACE",
         "MALLOC_*", "Malloc*", "GLIBC_TUNABLES", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES",
     ]
 }
@@ -123,26 +123,26 @@ pub fn join_vec(xs: Vec<str>, sep: str) -> str {
     out
 }
 
-pub fn build_blood(suite_dir: str, bin_dir: str, blood_arg: str, wrap_arg: str, skip_build: bool, base_env: Vec<str>, priv_pairs: Vec<ScrubPair>) -> ToolRecord
+pub fn build_blood(suite_dir: str, bin_dir: str, bloody_arg: str, wrap_arg: str, skip_build: bool, base_env: Vec<str>, priv_pairs: Vec<ScrubPair>) -> ToolRecord
     needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.ProcSys, std.os.Libc, RunnerSys }
 {
-    let (env, cleared) = clear_env_list(base_env, build_cleared_rules(), ["BLOOD_CPU"], ["native"])
-    let passed = passed_blood_env(env)
-    let cmd_str = "BLOOD_CPU=native bdc build --release bench.sched.main -o <bin>/se-blood"
+    let (env, cleared) = clear_env_list(base_env, build_cleared_rules(), ["BDC_CPU"], ["native"])
+    let passed = passed_bloody_env(env)
+    let cmd_str = "BDC_CPU=native bdc build --release bench.sched.main -o <bin>/se-blood"
     let out = "$bin_dir/se-blood"
     if skip_build {
         let rec = match reuse_skip_build(out) {
-            .Some(st) => ToolRecord { lang: "blood", version: scrub(st.version, priv_pairs), command: if st.command.len > 0 { st.command } else { cmd_str }, error: .None, binary_sha256: st.sha256, cached: true, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" },
-            .None => ToolRecord { lang: "blood", version: "", command: cmd_str, error: .Some("not built (--skip-build)"), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" },
+            .Some(st) => ToolRecord { lang: "bloody", version: scrub(st.version, priv_pairs), command: if st.command.len > 0 { st.command } else { cmd_str }, error: .None, binary_sha256: st.sha256, cached: true, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" },
+            .None => ToolRecord { lang: "bloody", version: "", command: cmd_str, error: .Some("not built (--skip-build)"), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" },
         }
         print_tool(rec)
         return rec
     }
-    let blood = match which(blood_arg) {
+    let bloody = match which(bloody_arg) {
         .Some(p) => p,
         .None => {
             let pf = purge_stale(out)
-            let rec = ToolRecord { lang: "blood", version: "", command: cmd_str, error: .Some(scrub(pf ?? "$blood_arg: command not found", priv_pairs)), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "", purge_failed: pf is .Some(_) }
+            let rec = ToolRecord { lang: "bloody", version: "", command: cmd_str, error: .Some(scrub(pf ?? "$bloody_arg: command not found", priv_pairs)), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "", purge_failed: pf is .Some(_) }
             print_tool(rec)
             return rec
         }
@@ -151,58 +151,58 @@ pub fn build_blood(suite_dir: str, bin_dir: str, blood_arg: str, wrap_arg: str, 
     if wrap.len() > 0 {
         if which(wrap[0]) is .Some(wp) { wrap[0] = wp }
     }
-    let blood_real = resolve_or_self(blood)
-    let blood_sha = sha256_file(blood_real) ?? ""
-    let raw_store = env_get_knob(env, "BLOOD_STD_STORE")
+    let bloody_real = resolve_or_self(bloody)
+    let bloody_sha = sha256_file(bloody_real) ?? ""
+    let raw_store = env_get_knob(env, "BDC_STD_STORE")
     let store_dir = match raw_store {
         .Some(sd) => if sd == "0" { "0" } else { resolve_or_self(sd) },
-        .None => "${parent_dir(blood_real)}/std-store",
+        .None => "${parent_dir(bloody_real)}/std-store",
     }
     let store_hash = if store_dir == "0" { "disabled" } else { hash_dir_contents(store_dir) }
     let passed_kv = ""
     for k in passed { passed_kv.push("$k=${env_get(env, k) ?? ""}\n") }
-    let extra = "blood\n$blood_sha\n$store_dir\n$store_hash\nBLOOD_CPU=native\nflags=--release\nwrap=${join_vec(wrap, " ")}\n$passed_kv"
-    let key = hash_sources(suite_dir, "blood", [".bd"], extra)
+    let extra = "bloody\n$bloody_sha\n$store_dir\n$store_hash\nBDC_CPU=native\nflags=--release\nwrap=${join_vec(wrap, " ")}\n$passed_kv"
+    let key = hash_sources(suite_dir, "bloody", [".bd"], extra)
 
     if can_reuse(out, key, true) is .Some(st) {
-        let rec = ToolRecord { lang: "blood", version: scrub(st.version, priv_pairs), command: cmd_str, error: .None, binary_sha256: st.sha256, cached: true, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" }
+        let rec = ToolRecord { lang: "bloody", version: scrub(st.version, priv_pairs), command: cmd_str, error: .None, binary_sha256: st.sha256, cached: true, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" }
         print_tool(rec)
         return rec
     }
     if skip_build {
-        let rec = ToolRecord { lang: "blood", version: "", command: cmd_str, error: .Some("not built (--skip-build)"), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" }
+        let rec = ToolRecord { lang: "bloody", version: "", command: cmd_str, error: .Some("not built (--skip-build)"), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" }
         print_tool(rec)
         return rec
     }
     if purge_stale(out) is .Some(pe) {
-        let rec = ToolRecord { lang: "blood", version: "", command: cmd_str, error: .Some(pe), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "", purge_failed: true }
+        let rec = ToolRecord { lang: "bloody", version: "", command: cmd_str, error: .Some(pe), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "", purge_failed: true }
         print_tool(rec); return rec
     }
-    let stage = "$bin_dir/blood-src"
+    let stage = "$bin_dir/bdc-src"
     let _: bool = try { std.sys.Fs.remove_tree(stage)?; true } catch { std.sys.IoError { .. } => false }
     let mk_ok: bool = try { std.sys.Fs.make_dir_all(stage)?; true } catch { std.sys.IoError { .. } => false }
     if !mk_ok {
-        let rec = ToolRecord { lang: "blood", version: "", command: cmd_str, error: .Some("cannot create staging dir"), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" }
+        let rec = ToolRecord { lang: "bloody", version: "", command: cmd_str, error: .Some("cannot create staging dir"), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" }
         print_tool(rec)
         return rec
     }
-    for rel in collect_sorted_files("$suite_dir/blood", [".bd"]) {
-        let cp_ok: bool = try { let _ = std.sys.Fs.copy_file("$suite_dir/blood/$rel", "$stage/$rel")?; true } catch { std.sys.IoError { .. } => false }
+    for rel in collect_sorted_files("$suite_dir/bloody", [".bd"]) {
+        let cp_ok: bool = try { let _ = std.sys.Fs.copy_file("$suite_dir/bloody/$rel", "$stage/$rel")?; true } catch { std.sys.IoError { .. } => false }
         if !cp_ok {
-            let rec = ToolRecord { lang: "blood", version: "", command: cmd_str, error: .Some("failed to copy blood/$rel to staging dir"), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" }
+            let rec = ToolRecord { lang: "bloody", version: "", command: cmd_str, error: .Some("failed to copy bloody/$rel to staging dir"), binary_sha256: "", cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "" }
             print_tool(rec)
             return rec
         }
     }
-    let caller_db = env_get(env, "BLOOD_DB") ?? ""
-    let tmp_db = "$bin_dir/blood-db-${std.perf.now_ns()}"
+    let caller_db = env_get(env, "BDC_DB") ?? ""
+    let tmp_db = "$bin_dir/bdc-db-${std.perf.now_ns()}"
     let db_path = if caller_db.len > 0 { caller_db.clone() } else { tmp_db.clone() }
-    let run_env = env_set(env, "BLOOD_DB", db_path)
-    if raw_store is .Some(_) { run_env = env_set(run_env, "BLOOD_STD_STORE", store_dir.clone()) }
+    let run_env = env_set(env, "BDC_DB", db_path)
+    if raw_store is .Some(_) { run_env = env_set(run_env, "BDC_STD_STORE", store_dir.clone()) }
     let argv: Vec<str> = [w.clone() for w in wrap]
     argv.push("sh"); argv.push("-c")
     argv.push("\"$$0\" --version && \"$$0\" build --release bench.sched.main -o \"$$1\"")
-    argv.push(blood); argv.push(out.clone())
+    argv.push(bloody); argv.push(out.clone())
     let (code, log) = capture_cmd(argv, stage, run_env)
     if caller_db.len == 0 {
         let _: bool = try { std.sys.Fs.remove_tree(tmp_db)?; true } catch { std.sys.IoError { .. } => false }
@@ -221,7 +221,7 @@ pub fn build_blood(suite_dir: str, bin_dir: str, blood_arg: str, wrap_arg: str, 
         let base_err = if t.len > 0 { t } else { "exit $code" }
         .Some(match pf { .Some(pe) => "$pe ($base_err)", .None => base_err })
     }
-    let rec = ToolRecord { lang: "blood", version: scrub(ver, priv_pairs), command: cmd_str, error: err.clone(), binary_sha256: sha, cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "", purge_failed: (err is .Some(m)) && std.text.starts_with(m, "cannot remove stale") }
+    let rec = ToolRecord { lang: "bloody", version: scrub(ver, priv_pairs), command: cmd_str, error: err.clone(), binary_sha256: sha, cached: false, env_cleared: cleared, env_passed: passed, flavor: "", std_fallback: .None, crate_tokio: "", crate_rayon: "", purge_failed: (err is .Some(m)) && std.text.starts_with(m, "cannot remove stale") }
     print_tool(rec)
     rec
 }

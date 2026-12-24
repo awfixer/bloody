@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # compiler-release-head.sh <repo> <tag>: mirror the verified release archives of an already
-# published GitHub release tag on anomalyco/blood to Anomaly Releases' stable or dev channel.
+# published GitHub release tag on awfixer/bloody to Anomaly Releases' stable or dev channel.
 set -euo pipefail
 
 . "$(dirname "$0")/lib.sh"
@@ -9,7 +9,7 @@ set -euo pipefail
 repo=$1
 tag=$2
 channel=${CHANNEL:-stable}
-[ "$repo" = "anomalyco/blood" ] || die "Refusing to publish compiler head from '$repo': only anomalyco/blood is allowed."
+[ "$repo" = "awfixer/bloody" ] || die "Refusing to publish compiler head from '$repo': only awfixer/bloody is allowed."
 case "$channel" in
   stable|dev) ;;
   *) die "Unsupported compiler release channel '$channel': only 'stable' or 'dev' is allowed." ;;
@@ -27,8 +27,8 @@ trap 'rm -rf "$tmp"' EXIT
 
 gh api "repos/$repo" > "$tmp/repo.json" ||
   die "Could not read repository $repo."
-jq -e '.private == false and .visibility == "public" and .full_name == "anomalyco/blood"' "$tmp/repo.json" > /dev/null || \
-  die "Repository '$repo' is not public anomalyco/blood (refusing to publish)."
+jq -e '.private == false and .visibility == "public" and .full_name == "awfixer/bloody"' "$tmp/repo.json" > /dev/null || \
+  die "Repository '$repo' is not public awfixer/bloody (refusing to publish)."
 
 gh api "repos/$repo/releases/tags/$tag" > "$tmp/rel.json" ||
   die "Could not read release $tag in $repo."
@@ -40,10 +40,10 @@ else
     die "Release $tag in $repo is not a published release with tag_name '$tag' (channel '$channel')."
 fi
 
-linux_name="blood-${version}-linux-x86_64.tar.gz"
-linux_arm64_name="blood-${version}-linux-arm64.tar.gz"
-macos_name="blood-${version}-macos-arm64.tar.gz"
-windows_name="blood-${version}-windows-x86_64.zip"
+linux_name="bdc-${version}-linux-x86_64.tar.gz"
+linux_arm64_name="bdc-${version}-linux-arm64.tar.gz"
+macos_name="bdc-${version}-macos-arm64.tar.gz"
+windows_name="bdc-${version}-windows-x86_64.zip"
 
 count_asset() {
   jq --arg n "$1" '(.assets // []) | [.[] | select(.name == $n)] | length' "$tmp/rel.json"
@@ -184,7 +184,7 @@ if [ "$has_windows" = true ]; then
 fi
 
 jq -n --arg channel "$channel" --arg version "$version" \
-  --arg notes_url "https://github.com/anomalyco/blood/releases/tag/v${version}" \
+  --arg notes_url "https://github.com/awfixer/bloody/releases/tag/v${version}" \
   '{channel: $channel, version: $version, notes_url: $notes_url, distributions: [{kind: "direct"}]}' \
   > "$tmp/release.json" || die "Could not write release.json."
 

@@ -26,15 +26,15 @@ export const OS = 4
 export const SR_OS = SR * OS
 const TAU = Math.PI * 2
 
-/* ================================================================== Lazy Blood WASM DSP bridge */
+/* ================================================================== Lazy Bloody WASM DSP bridge */
 
 interface RequiemDspRawExports {
   memory: WebAssembly.Memory
   __wasm_call_ctors?: () => void
-  blood_alloc: (byteSize: number, align: number) => number
-  blood_free: (ptr: number, byteSize: number) => void
-  blood_requiem_init: (sinTabPtr: number, sinTabLen: number, hbPtr: number, hbLen: number) => number
-  blood_requiem_drum_voice: (
+  bloody_alloc: (byteSize: number, align: number) => number
+  bloody_free: (ptr: number, byteSize: number) => void
+  bloody_requiem_init: (sinTabPtr: number, sinTabLen: number, hbPtr: number, hbLen: number) => number
+  bloody_requiem_drum_voice: (
     voiceId: number,
     layer: number,
     rr: number,
@@ -63,7 +63,7 @@ interface RequiemDspRawExports {
     fdnBufPtr: number,
     fdnBufLen: number,
   ) => number
-  blood_requiem_fdn_ir: (
+  bloody_requiem_fdn_ir: (
     paramsPtr: number,
     paramsLen: number,
     outLPtr: number,
@@ -75,7 +75,7 @@ interface RequiemDspRawExports {
     apBufPtr: number,
     apBufLen: number,
   ) => number
-  blood_requiem_fdn_preset_ir: (
+  bloody_requiem_fdn_preset_ir: (
     presetId: number,
     sr: number,
     outLPtr: number,
@@ -87,7 +87,7 @@ interface RequiemDspRawExports {
     apBufPtr: number,
     apBufLen: number,
   ) => number
-  blood_requiem_reese_phrase: (
+  bloody_requiem_reese_phrase: (
     nFrames: number,
     notesPtr: number,
     notesLen: number,
@@ -136,35 +136,35 @@ interface PendingJsBank {
   readonly jsIds: Set<DrumVoiceId>
 }
 
-const WASM_URL = "/wasm/blood_requiem.wasm"
+const WASM_URL = "/wasm/bloody_requiem.wasm"
 
 let wasmCtx: RequiemWasmCtx | null = null
 let wasmEngineActive = false
 let wasmWarmPromise: Promise<boolean> | null = null
 const pendingJsBanks = new Set<PendingJsBank>()
 
-/** Reports which DSP kernel backend is currently active (`"js"` until `/wasm/blood_requiem.wasm` is warm). */
-export function requiemDspEngine(): "blood-wasm" | "js" {
-  return wasmEngineActive ? "blood-wasm" : "js"
+/** Reports which DSP kernel backend is currently active (`"js"` until `/wasm/bloody_requiem.wasm` is warm). */
+export function requiemDspEngine(): "bloody-wasm" | "js" {
+  return wasmEngineActive ? "bloody-wasm" : "js"
 }
 
 function allocF32(wasm: RequiemDspRawExports, len: number): WasmSlice {
-  const ptr = wasm.blood_alloc(len * 4, 16) >>> 0
-  if (!ptr) throw new Error("blood_requiem.wasm out of linear memory")
+  const ptr = wasm.bloody_alloc(len * 4, 16) >>> 0
+  if (!ptr) throw new Error("bloody_requiem.wasm out of linear memory")
   return { ptr, len }
 }
 
 function allocF64(wasm: RequiemDspRawExports, len: number): WasmSlice {
-  const ptr = wasm.blood_alloc(len * 8, 16) >>> 0
-  if (!ptr) throw new Error("blood_requiem.wasm out of linear memory")
+  const ptr = wasm.bloody_alloc(len * 8, 16) >>> 0
+  if (!ptr) throw new Error("bloody_requiem.wasm out of linear memory")
   return { ptr, len }
 }
 
 function ensureWasmOutCap(ctx: RequiemWasmCtx, n: number): void {
   if (n <= ctx.outL.len) return
   const next = Math.max(n, ctx.outL.len * 2)
-  ctx.wasm.blood_free(ctx.outL.ptr, ctx.outL.len * 4)
-  ctx.wasm.blood_free(ctx.outR.ptr, ctx.outR.len * 4)
+  ctx.wasm.bloody_free(ctx.outL.ptr, ctx.outL.len * 4)
+  ctx.wasm.bloody_free(ctx.outR.ptr, ctx.outR.len * 4)
   ctx.outL = allocF32(ctx.wasm, next)
   ctx.outR = allocF32(ctx.wasm, next)
 }
@@ -173,9 +173,9 @@ function ensureWasmOsCap(ctx: RequiemWasmCtx, nOs: number): void {
   if (nOs <= ctx.osL.len && (nOs >> 1) <= ctx.half.len) return
   const nextOs = Math.max(nOs, ctx.osL.len * 2)
   const nextHalf = (nextOs >> 1) + 8
-  ctx.wasm.blood_free(ctx.osL.ptr, ctx.osL.len * 4)
-  ctx.wasm.blood_free(ctx.osR.ptr, ctx.osR.len * 4)
-  ctx.wasm.blood_free(ctx.half.ptr, ctx.half.len * 4)
+  ctx.wasm.bloody_free(ctx.osL.ptr, ctx.osL.len * 4)
+  ctx.wasm.bloody_free(ctx.osR.ptr, ctx.osR.len * 4)
+  ctx.wasm.bloody_free(ctx.half.ptr, ctx.half.len * 4)
   ctx.osL = allocF32(ctx.wasm, nextOs)
   ctx.osR = allocF32(ctx.wasm, nextOs)
   ctx.half = allocF32(ctx.wasm, nextHalf)
@@ -184,7 +184,7 @@ function ensureWasmOsCap(ctx: RequiemWasmCtx, nOs: number): void {
 function ensureWasmNotesCap(ctx: RequiemWasmCtx, floats: number): void {
   if (floats <= ctx.reeseNotes.len) return
   const next = Math.max(floats, ctx.reeseNotes.len * 2)
-  ctx.wasm.blood_free(ctx.reeseNotes.ptr, ctx.reeseNotes.len * 8)
+  ctx.wasm.bloody_free(ctx.reeseNotes.ptr, ctx.reeseNotes.len * 8)
   ctx.reeseNotes = allocF64(ctx.wasm, next)
 }
 
@@ -220,7 +220,7 @@ async function instantiateRequiemDspWasm(): Promise<RequiemDspRawExports> {
     import(/* @vite-ignore */ pathSpec) as Promise<{ dirname: (p: string) => string; resolve: (...p: string[]) => string }>,
   ])
   const here = dirname(fileURLToPath(import.meta.url))
-  const diskBytes = await readFile(resolve(here, "..", "..", "public", "wasm", "blood_requiem.wasm"))
+  const diskBytes = await readFile(resolve(here, "..", "..", "public", "wasm", "bloody_requiem.wasm"))
   const { instance } = await WebAssembly.instantiate(diskBytes, {})
   return instance.exports as unknown as RequiemDspRawExports
 }
@@ -239,14 +239,14 @@ function initRequiemWasmCtx(wasm: RequiemDspRawExports): RequiemWasmCtx {
   const fdnBuf = allocF32(wasm, 65536)
   const fdnParams = allocF64(wasm, 32)
   const reeseNotes = allocF64(wasm, 256)
-  const ok = wasm.blood_requiem_init(sinTab.ptr, sinTab.len, hb.ptr, hb.len)
-  if (ok !== 1) throw new Error("blood_requiem_init failed")
+  const ok = wasm.bloody_requiem_init(sinTab.ptr, sinTab.len, hb.ptr, hb.len)
+  if (ok !== 1) throw new Error("bloody_requiem_init failed")
   const ctx: RequiemWasmCtx = { wasm, sinTab, hb, outL, outR, osL, osR, half, tmpL, tmpR, fdnBuf, fdnParams, reeseNotes }
   return ctx
 }
 
 /**
- * Lazily fetches and initializes `/wasm/blood_requiem.wasm` (0 bytes loaded on cold page load).
+ * Lazily fetches and initializes `/wasm/bloody_requiem.wasm` (0 bytes loaded on cold page load).
  * Upgrades any in-flight or cached JS-fallback drum banks in-place and resolves `true` when active.
  */
 export function warmRequiemDspWasm(): Promise<boolean> {
@@ -857,7 +857,7 @@ export function renderFdnIR(spec: FdnSpec, sr: number, seconds: number, preMs: n
     pView[28] = post.scoopDb
     pView[29] = post.scoopHz
     pView[30] = post.fade
-    const rendered = ctx.wasm.blood_requiem_fdn_ir(
+    const rendered = ctx.wasm.bloody_requiem_fdn_ir(
       ctx.fdnParams.ptr,
       31,
       ctx.outL.ptr,
@@ -1431,7 +1431,7 @@ const VOICE_WASM_ID: Record<DrumVoiceId, number> = {
 
 function renderVoiceWasm(ctx: RequiemWasmCtx, id: DrumVoiceId, layer: number, rr: number, cfg: DrumCfg): number {
   return (
-    ctx.wasm.blood_requiem_drum_voice(
+    ctx.wasm.bloody_requiem_drum_voice(
       VOICE_WASM_ID[id],
       layer >>> 0,
       rr >>> 0,
@@ -1569,7 +1569,7 @@ export function renderReesePhrase(L: F32, R: F32, n: number, notes: readonly Ree
       nv[b + 3] = nt.vel
       nv[b + 4] = nt.glideTo !== undefined ? nt.glideTo : nt.midi
     }
-    const rendered = ctx.wasm.blood_requiem_reese_phrase(
+    const rendered = ctx.wasm.bloody_requiem_reese_phrase(
       n >>> 0,
       ctx.reeseNotes.ptr,
       ctx.reeseNotes.len,
@@ -1725,7 +1725,7 @@ function yieldTask(): Promise<void> {
  * Pre-render the stereo studio drum bank at 48 kHz: every voice in velocity layers (ghost / mid /
  * accent) x 2 round-robins. Returns at once; voices land in DRUM_ORDER (kick and hats first) with a
  * yield between slices so the page never stalls, and `ready` resolves when the bank is complete.
- * Uses `/wasm/blood_requiem.wasm` automatically when warm (or kicks off lazy warming in the background
+ * Uses `/wasm/bloody_requiem.wasm` automatically when warm (or kicks off lazy warming in the background
  * with seamless JS fallback + in-place WASM upgrade).
  */
 export function buildStudioDrumBank(ac: BaseAudioContext | null, cfg: StudioDrumConfig = {}): StudioDrumBank {

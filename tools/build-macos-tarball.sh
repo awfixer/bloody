@@ -1,16 +1,16 @@
 #!/bin/sh
-# tools/build-macos-tarball.sh — cut the macOS arm64 release tarball for one Blood app in one command.
+# tools/build-macos-tarball.sh — cut the macOS arm64 release tarball for one Bloody app in one command.
 #
-#   tools/build-macos-tarball.sh [--channel <channel>] [--app <dir>] <tool> <version> <blood-bin> <out-dir>
+#   tools/build-macos-tarball.sh [--channel <channel>] [--app <dir>] <tool> <version> <bdc-bin> <out-dir>
 #
-#   tools/build-macos-tarball.sh btoml 0.1.0 ~/blood-head target/release
-#   tools/build-macos-tarball.sh --channel dev btoml 0.1.0 ~/blood-head target/release
+#   tools/build-macos-tarball.sh btoml 0.1.0 ~/bdc-head target/release
+#   tools/build-macos-tarball.sh --channel dev btoml 0.1.0 ~/bdc-head target/release
 #
 # --channel is the Anomaly Releases channel the tarball is cut for (dev or stable, default
 # stable); its README's verify line names that channel's manifest.
 #
 # Reads the app's entry def from apps/<tool>/package.bd, builds arm64-apple-darwin with
-# <blood-bin> at -O3, strips local symbols (`strip -x`), ad-hoc signs the result
+# <bdc-bin> at -O3, strips local symbols (`strip -x`), ad-hoc signs the result
 # (`codesign --force --sign -`) and verifies the signature, packs a flat 0/0 tarball named
 # <tool>-<version>-macos-arm64.tar.gz with COPYFILE_DISABLE=1 and no xattrs, gates it with
 # tools/check-release-tarball.sh --strict (otool must see nothing but libSystem), and writes
@@ -21,7 +21,7 @@
 # Runs on macOS with the Xcode command line tools. Zero Python, POSIX sh.
 #
 # Environment:
-#   BLOOD_KEEP_WORK=1       keep the staging directory and print its path
+#   BDC_KEEP_WORK=1       keep the staging directory and print its path
 set -eu
 LC_ALL=C
 export LC_ALL
@@ -45,13 +45,13 @@ rt_workdir bin db logs stage
 
 printf 'build-macos-tarball: %s %s\n' "$tool" "$version"
 printf '  app        %s (entry %s)\n' "$pkg" "$entry"
-printf '  compiler   %s (%s)\n' "$blood" "$("$blood" --version 2>/dev/null | head -n 1)"
+printf '  compiler   %s (%s)\n' "$bloody" "$("$bloody" --version 2>/dev/null | head -n 1)"
 
 bin=$work/bin/$tool
 log=$work/logs/build.log
 printf '  build      %-22s ' macos-arm64
 rt_load "$work/db" "$log" macos-arm64
-"$blood" --db "$db" build --target arm64-apple-darwin "$entry" -o "$bin" \
+"$bloody" --db "$db" build --target arm64-apple-darwin "$entry" -o "$bin" \
     >> "$log" 2>&1 || {
     printf 'FAILED\n'
     tail -n 20 "$log" >&2

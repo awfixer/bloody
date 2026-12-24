@@ -1,6 +1,6 @@
 /// Call-site splicing, exit wiring, block-formal splicing, and unwind chains for `expand_cfg.bd`.
 /// Covers `x_split`, `x_raise_def`, `x_splice`, `x_wire`, `x_block_formal`, `x_splice_block`, `x_nonlocal`, and `x_leave`.
-namespace blood.cfg;
+namespace bloody.cfg;
 
 // ---- splicing ----
 
@@ -34,14 +34,14 @@ priv fn x_split(mut d: XG, bi: u64, k: u64, remaining: u64) -> (BlockId, Vec<XCa
 
 /// Whether `a` and `b` name one error, both in one frame: a callback's forwarded failures, or
 /// one definition.
-priv fn x_same_error(env: blood.Sigs, a: blood.SlotPath, b: blood.SlotPath) -> bool {
+priv fn x_same_error(env: bloody.Sigs, a: bloody.SlotPath, b: bloody.SlotPath) -> bool {
     if a.forwarded || b.forwarded { return a.forwarded && b.forwarded }
-    let want = blood.def_at(env, a)
-    want is Option.Some && blood.def_at(env, b) == want
+    let want = bloody.def_at(env, a)
+    want is Option.Some && bloody.def_at(env, b) == want
 }
 
 /// The catch of `catches` for error `def`, if one takes it.
-priv fn x_find_catch(x: XOut, catches: Vec<XCatch>, def: blood.SlotPath) -> Option<u64> {
+priv fn x_find_catch(x: XOut, catches: Vec<XCatch>, def: bloody.SlotPath) -> Option<u64> {
     for i: u64 in 0..catches.len() { if x_same_error(x.env, def, catches[i].def) { break Option.Some { value: i } } } else { Option.None }
 }
 
@@ -54,8 +54,8 @@ priv fn x_find_catch(x: XOut, catches: Vec<XCatch>, def: blood.SlotPath) -> Opti
 priv fn x_landing(mut d: XG, mut catches: Vec<XCatch>, i: u64, trace: Trace, span: Option<u32>) -> (BlockId, PlaceId) {
     for l in catches[i].landings { if l.0 == trace { return (l.1, l.2) } }
     let to = catches[i].to
-    let ti = blood.Ordinal.index(to)
-    let only_restores = !d.blocks[ti].ops.any(|id| !(d.g.ops.rows[blood.Ordinal.index(id)] is Op.Leave))
+    let ti = bloody.Ordinal.index(to)
+    let only_restores = !d.blocks[ti].ops.any(|id| !(d.g.ops.rows[bloody.Ordinal.index(id)] is Op.Leave))
     let error = catches[i].error
     if d.blocks[ti].term is Term.Raise { row, value, trace: Trace.PassOn } && trace is Trace.New && only_restores {
         let landing = d.block()
@@ -64,20 +64,20 @@ priv fn x_landing(mut d: XG, mut catches: Vec<XCatch>, i: u64, trace: Trace, spa
         d.join_read(landing, own, slot, span)
         let copy = d.block()
         for id in d.blocks[ti].ops.clone() { let _ = d.op_at(copy, d.g.op_span(id), d.g.op(id)) }
-        let ci = blood.Ordinal.index(copy)
+        let ci = bloody.Ordinal.index(copy)
         d.blocks[ci].term = Term.Raise { row, value: if value == error { own } else { value }, trace: Trace.New }
         d.blocks[ci].term_span = d.blocks[ti].term_span
-        d.blocks[blood.Ordinal.index(landing)].term = Term.Goto { to: copy }
+        d.blocks[bloody.Ordinal.index(landing)].term = Term.Goto { to: copy }
         catches[i].landings.push((trace, landing, slot))
         return (landing, slot)
     }
     for l in catches[i].landings {
-        if d.blocks[blood.Ordinal.index(l.1)].term is Term.Goto { to: t } && t == to { catches[i].landings.push((trace, l.1, l.2)); return (l.1, l.2) }
+        if d.blocks[bloody.Ordinal.index(l.1)].term is Term.Goto { to: t } && t == to { catches[i].landings.push((trace, l.1, l.2)); return (l.1, l.2) }
     }
     let landing = d.block()
     let slot = d.slot(d.g.temp_ty(error))
     d.join_read(landing, error, slot, span)
-    d.blocks[blood.Ordinal.index(landing)].term = Term.Goto { to }
+    d.blocks[bloody.Ordinal.index(landing)].term = Term.Goto { to }
     catches[i].landings.push((trace, landing, slot))
     (landing, slot)
 }
@@ -86,15 +86,15 @@ priv const X_RAISE_DEF_CAP: u64 = 256
 
 /// The error a Raise of `src` names: its row of `fails`, or for a forwarded row the catch whose
 /// error it raises again.
-priv fn x_raise_def(src: Cfg, fails: Vec<blood.SlotPath>, row: ExitRow, value: TempId) -> blood.SlotPath fails { ExpandCfgStop } {
-    let r = blood.Ordinal.index(row)
+priv fn x_raise_def(src: Cfg, fails: Vec<bloody.SlotPath>, row: ExitRow, value: TempId) -> bloody.SlotPath fails { ExpandCfgStop } {
+    let r = bloody.Ordinal.index(row)
     if r >= 1 && r <= fails.len() { return fails[r - 1].clone() }
     if r != fails.len() + 1 { fail x_bad() }
     // Trace through `Op.Read` -> `Op.Fill` reloads (e.g. pass-through catch `open_landing` /
     // `pass_on_landing` locals or lowered join slots) to recover the original `Catch.def`.
     let work: Vec<TempId> = [value]
     let seen = Set.new<TempId>()
-    let found: Option<blood.SlotPath> = Option.None
+    let found: Option<bloody.SlotPath> = Option.None
     let steps: u64 = 0
     while work.len() != 0 && steps < X_RAISE_DEF_CAP {
         let cur = work.pop() ?? break
@@ -138,7 +138,7 @@ priv fn x_raise_def(src: Cfg, fails: Vec<blood.SlotPath>, row: ExitRow, value: T
         if !traced {
             // Also trace through block parameters (e.g. settled defer raise stubs).
             for b_i in 0..src.blocks.rows.len() {
-                let target: BlockId = blood.Ordinal.of(b_i)
+                let target: BlockId = bloody.Ordinal.of(b_i)
                 let params = src.blocks.rows[b_i].params
                 for pi in 0..params.len() {
                     if params[pi].temp != cur { continue }
@@ -164,11 +164,11 @@ priv fn x_raise_def(src: Cfg, fails: Vec<blood.SlotPath>, row: ExitRow, value: T
 }
 
 /// Whether two nominal slot paths name one definition; two empty self paths match themselves.
-priv fn x_slot_same(env: blood.Sigs, a: blood.SlotPath, b: blood.SlotPath) -> bool {
+priv fn x_slot_same(env: bloody.Sigs, a: bloody.SlotPath, b: bloody.SlotPath) -> bool {
     if a.forwarded || b.forwarded { return a.forwarded && b.forwarded && a.slots.len() == 0 && b.slots.len() == 0 }
     if a.slots.len() == b.slots.len() { let eq = for i in 0..a.slots.len() { if a.slots[i] != b.slots[i] { break false } } else { true }; if eq { return true } }
     a.slots.len() != 0 && b.slots.len() != 0 && x_same_error(env, a, b) }
-priv fn x_env_edge_len(env: blood.Sigs, r: u64) -> u64 {
+priv fn x_env_edge_len(env: bloody.Sigs, r: u64) -> u64 {
     if r >= env.edges.len() { return 0u64 }
     let raw = env.edges[r].len()
     if env.edge_lens.len() == env.edges.len() {
@@ -186,21 +186,21 @@ priv fn x_rollback_ty_state(mut x: XOut, saved_slots: u64, saved_types: u64) {
 }
 
 priv struct XRefinedCtx {
-    priv stypes: blood.Types
-    priv args: Vec<blood.TyId>
+    priv stypes: bloody.Types
+    priv args: Vec<bloody.TyId>
     priv row: u32
     priv n_edges: u64
     priv edge_slots: Vec<Option<u16>>
     priv self_slot: Option<u16>
-    priv memo: Vec<Option<blood.TyId>>
+    priv memo: Vec<Option<bloody.TyId>>
     priv visiting: Vec<bool>
 }
 
 priv fn x_empty_refined_ctx() -> XRefinedCtx {
-    XRefinedCtx { stypes: blood.Types { nodes: [] }, args: [], row: 0u32, n_edges: 0u64, edge_slots: [], self_slot: Option.None, memo: [], visiting: [] }
+    XRefinedCtx { stypes: bloody.Types { nodes: [] }, args: [], row: 0u32, n_edges: 0u64, edge_slots: [], self_slot: Option.None, memo: [], visiting: [] }
 }
 
-priv fn x_import_refined_slot(mut x: XOut, mut c: XRefinedCtx, p: blood.SlotPath, site: blood.Site) -> Option<blood.SlotPath> fails { ExpandCfgStop } {
+priv fn x_import_refined_slot(mut x: XOut, mut c: XRefinedCtx, p: bloody.SlotPath, site: bloody.Site) -> Option<bloody.SlotPath> fails { ExpandCfgStop } {
     let kind = x_slot_path_kind(p)
     let slot = match kind {
         XSlotPathKind.Keep => 0u16,
@@ -214,11 +214,11 @@ priv fn x_import_refined_slot(mut x: XOut, mut c: XRefinedCtx, p: blood.SlotPath
         }
         XSlotPathKind.FirstSlot => {
             let ei = p.slots[0].to_u64()
-            if ei >= c.n_edges { return Option<blood.SlotPath>.None }
+            if ei >= c.n_edges { return Option<bloody.SlotPath>.None }
             match c.edge_slots[ei] {
                 Option.Some { value: s } => s
                 Option.None => {
-                    let hop = blood.sig_hop(x.env, c.row, ei)
+                    let hop = bloody.sig_hop(x.env, c.row, ei)
                     let Option.Some { value: hr } = hop else {
                         fail x_needs("a callee names a definition its body never resolved", site)
                     }
@@ -235,11 +235,11 @@ priv fn x_import_refined_slot(mut x: XOut, mut c: XRefinedCtx, p: blood.SlotPath
     Option.Some { value: x_slot_path_build(p, kind, slot) }
 }
 
-priv fn x_import_refined_ty(mut x: XOut, mut c: XRefinedCtx, t: blood.TyId, site: blood.Site, depth: u32) -> Option<blood.TyId> fails { ExpandCfgStop } {
-    let ti = blood.Ordinal.index(t)
-    if depth >= 64u32 || ti >= c.stypes.nodes.len() { return Option<blood.TyId>.None }
+priv fn x_import_refined_ty(mut x: XOut, mut c: XRefinedCtx, t: bloody.TyId, site: bloody.Site, depth: u32) -> Option<bloody.TyId> fails { ExpandCfgStop } {
+    let ti = bloody.Ordinal.index(t)
+    if depth >= 64u32 || ti >= c.stypes.nodes.len() { return Option<bloody.TyId>.None }
     if c.memo[ti] is Option.Some { value } { return Option.Some { value } }
-    if c.visiting[ti] { return Option<blood.TyId>.None }
+    if c.visiting[ti] { return Option<bloody.TyId>.None }
     c.visiting[ti] = true
     let n = c.stypes.nodes[ti].clone()
     let unused_map = XMap { locals: [] }
@@ -256,21 +256,21 @@ priv fn x_import_refined_ty(mut x: XOut, mut c: XRefinedCtx, t: blood.TyId, site
     res
 }
 
-priv fn x_ty_kids_same(mut x: XOut, a: blood.TyId, b: blood.TyId, count: u64, depth: u32, mut seen: Set<u64>, site: blood.Site, unwrap: bool) -> bool fails { ExpandCfgStop } {
-    for k in 0..count { let ka = blood.ty_kid(x.types, a, k); let kb = blood.ty_kid(x.types, b, k); if !x_ty_same(mut x, ka, kb, depth, mut seen, site, unwrap)? { break false } } else { true }
+priv fn x_ty_kids_same(mut x: XOut, a: bloody.TyId, b: bloody.TyId, count: u64, depth: u32, mut seen: Set<u64>, site: bloody.Site, unwrap: bool) -> bool fails { ExpandCfgStop } {
+    for k in 0..count { let ka = bloody.ty_kid(x.types, a, k); let kb = bloody.ty_kid(x.types, b, k); if !x_ty_same(mut x, ka, kb, depth, mut seen, site, unwrap)? { break false } } else { true }
 }
 
 /// Unwraps SigNode.Refined aliases to their instantiated base type, up to 32 hops, matching SIG_WF_NOMINAL_HOPS.
-priv fn x_unwrap_refined(mut x: XOut, t: blood.TyId, site: blood.Site) -> blood.TyId fails { ExpandCfgStop } {
+priv fn x_unwrap_refined(mut x: XOut, t: bloody.TyId, site: bloody.Site) -> bloody.TyId fails { ExpandCfgStop } {
     let entry_slots = x.env.slot.len()
     let entry_types = x.types.nodes.len()
     let cur = t; let steps: u64 = 0
     while steps < 32u64 {
-        let ci = blood.Ordinal.index(cur); if ci >= x.types.nodes.len() { break }
-        let node = x.types.nodes[ci].clone(); let blood.TyNode.Named { slot, args } = node else { break }
-        let Option.Some { value: row } = blood.row_from(x.env, std.u32.MAX, slot) else { break }
-        let r = row.to_u64(); let (base, stypes, gen_len) = { let sig = x.env.sig_view(r); let blood.SigNode.Refined { base, .. } = sig.node else { break }; (base, sig.types.clone(), sig.generics.len()) }
-        if args.len() != gen_len { break }; let gi = blood.Ordinal.index(base); if gi >= stypes.nodes.len() { break }
+        let ci = bloody.Ordinal.index(cur); if ci >= x.types.nodes.len() { break }
+        let node = x.types.nodes[ci].clone(); let bloody.TyNode.Named { slot, args } = node else { break }
+        let Option.Some { value: row } = bloody.row_from(x.env, std.u32.MAX, slot) else { break }
+        let r = row.to_u64(); let (base, stypes, gen_len) = { let sig = x.env.sig_view(r); let bloody.SigNode.Refined { base, .. } = sig.node else { break }; (base, sig.types.clone(), sig.generics.len()) }
+        if args.len() != gen_len { break }; let gi = bloody.Ordinal.index(base); if gi >= stypes.nodes.len() { break }
         let n_edges = x_env_edge_len(x.env, r)
         let stype_count = stypes.nodes.len()
         let step_slots = x.env.slot.len()
@@ -279,15 +279,15 @@ priv fn x_unwrap_refined(mut x: XOut, t: blood.TyId, site: blood.Site) -> blood.
             stypes, args, row, n_edges,
             edge_slots: Vec.filled(n_edges, Option<u16>.None),
             self_slot: Option<u16>.None,
-            memo: Vec.filled(stype_count, Option<blood.TyId>.None),
+            memo: Vec.filled(stype_count, Option<bloody.TyId>.None),
             visiting: Vec.filled(stype_count, false),
         }
-        let next: Option<blood.TyId> = try {
+        let next: Option<bloody.TyId> = try {
             x_import_refined_ty(mut x, mut ctx, base, site, 0u32)?
         } catch {
             ExpandCfgStop.Needs { text, site: ns } => {
                 x_rollback_ty_state(mut x, entry_slots, entry_types)
-                fail x_needs(text, if ns is blood.Site.Whole { site } else { ns })
+                fail x_needs(text, if ns is bloody.Site.Whole { site } else { ns })
             }
             ExpandCfgStop.Gap { feature, site: gs } => {
                 x_rollback_ty_state(mut x, entry_slots, entry_types)
@@ -303,29 +303,29 @@ priv fn x_unwrap_refined(mut x: XOut, t: blood.TyId, site: blood.Site) -> blood.
     cur
 }
 /// Structural exact equality: nominal heads, unwrapped refined aliases, recursive children, 1,024-pair seen set, no view collapse.
-priv fn x_ty_same(mut x: XOut, a0: blood.TyId, b0: blood.TyId, depth: u32, mut seen: Set<u64>, site: blood.Site, unwrap: bool) -> bool fails { ExpandCfgStop } {
+priv fn x_ty_same(mut x: XOut, a0: bloody.TyId, b0: bloody.TyId, depth: u32, mut seen: Set<u64>, site: bloody.Site, unwrap: bool) -> bool fails { ExpandCfgStop } {
     if depth >= 64u32 || seen.len() >= 1024u64 { return false }
-    let ai0 = blood.Ordinal.index(a0); let bi0 = blood.Ordinal.index(b0)
+    let ai0 = bloody.Ordinal.index(a0); let bi0 = bloody.Ordinal.index(b0)
     if ai0 >= x.types.nodes.len() || bi0 >= x.types.nodes.len() { return false }
-    if a0 == b0 { return !(x.types.nodes[ai0] is blood.TyNode.Infer) }
+    if a0 == b0 { return !(x.types.nodes[ai0] is bloody.TyNode.Infer) }
     let a = if unwrap { x_unwrap_refined(mut x, a0, site)? } else { a0 }; let b = if unwrap { x_unwrap_refined(mut x, b0, site)? } else { b0 }
-    let ai = blood.Ordinal.index(a); let bi = blood.Ordinal.index(b)
+    let ai = bloody.Ordinal.index(a); let bi = bloody.Ordinal.index(b)
     if ai >= x.types.nodes.len() || bi >= x.types.nodes.len() { return false }
-    if a == b { return !(x.types.nodes[ai] is blood.TyNode.Infer) }
+    if a == b { return !(x.types.nodes[ai] is bloody.TyNode.Infer) }
     if ai >= 0x8000_0000u64 || bi >= 0x1_0000_0000u64 { return false }
     if !seen.insert((if unwrap { 1u64 << 63u64 } else { 0u64 }) | (ai << 32u64) | bi) { return true }
-    match blood.ty_step(x.types, a, x.types, b, blood.ViewRule.Exact) {
-        blood.TyStep.Same => true
-        blood.TyStep.Differ => false
-        blood.TyStep.Kid { left, right, .. } => x_ty_same(mut x, left, right, depth + 1u32, mut seen, site, unwrap)?
-        blood.TyStep.Kids { count } => x_ty_kids_same(mut x, a, b, count, depth + 1u32, mut seen, site, unwrap)?
-        blood.TyStep.Nominal { count } => match (x.types.nodes[ai].clone(), x.types.nodes[bi].clone()) {
-            (blood.TyNode.Named { slot: p, .. }, blood.TyNode.Named { slot: q, .. }) => if !x_slot_same(x.env, p, q) { false } else { x_ty_kids_same(mut x, a, b, count, depth + 1u32, mut seen, site, false)? },
-            (blood.TyNode.Variant { slot: p, variant: v }, blood.TyNode.Variant { slot: q, variant: w }) => v == w && x_slot_same(x.env, p, q), _ => false
+    match bloody.ty_step(x.types, a, x.types, b, bloody.ViewRule.Exact) {
+        bloody.TyStep.Same => true
+        bloody.TyStep.Differ => false
+        bloody.TyStep.Kid { left, right, .. } => x_ty_same(mut x, left, right, depth + 1u32, mut seen, site, unwrap)?
+        bloody.TyStep.Kids { count } => x_ty_kids_same(mut x, a, b, count, depth + 1u32, mut seen, site, unwrap)?
+        bloody.TyStep.Nominal { count } => match (x.types.nodes[ai].clone(), x.types.nodes[bi].clone()) {
+            (bloody.TyNode.Named { slot: p, .. }, bloody.TyNode.Named { slot: q, .. }) => if !x_slot_same(x.env, p, q) { false } else { x_ty_kids_same(mut x, a, b, count, depth + 1u32, mut seen, site, false)? },
+            (bloody.TyNode.Variant { slot: p, variant: v }, bloody.TyNode.Variant { slot: q, variant: w }) => v == w && x_slot_same(x.env, p, q), _ => false
         }
     }
 }
-priv fn x_ty_eq(mut x: XOut, a: blood.TyId, b: blood.TyId, site: blood.Site) -> bool fails { ExpandCfgStop } {
+priv fn x_ty_eq(mut x: XOut, a: bloody.TyId, b: bloody.TyId, site: bloody.Site) -> bool fails { ExpandCfgStop } {
     let saved_slots = x.env.slot.len()
     let saved_types = x.types.nodes.len()
     let seen: Set<u64> = Set.new<u64>()
@@ -345,20 +345,20 @@ priv fn x_ty_eq(mut x: XOut, a: blood.TyId, b: blood.TyId, site: blood.Site) -> 
     out
 }
 priv enum XPeel {
-    Ok { elems: Vec<blood.TyId> }
+    Ok { elems: Vec<bloody.TyId> }
     Needs { text: str }
     Mismatch
 }
-priv fn x_peel_once_or_more(mut x: XOut, from: blood.TyId, want: blood.TyId, site: blood.Site) -> XPeel fails { ExpandCfgStop } {
+priv fn x_peel_once_or_more(mut x: XOut, from: bloody.TyId, want: bloody.TyId, site: bloody.Site) -> XPeel fails { ExpandCfgStop } {
     if x_ty_eq(mut x, from, want, site)? { return XPeel.Ok { elems: [] } }
-    let elems: Vec<blood.TyId> = []
+    let elems: Vec<bloody.TyId> = []
     let cur = from
     let steps: u64 = 0
     while steps < 16u64 {
         cur = x_unwrap_refined(mut x, cur, site)?
-        let ci = blood.Ordinal.index(cur)
+        let ci = bloody.Ordinal.index(cur)
         if ci >= x.types.nodes.len() { return XPeel.Mismatch }
-        let blood.TyNode.View { elem } = x.types.nodes[ci] else { return XPeel.Mismatch }
+        let bloody.TyNode.View { elem } = x.types.nodes[ci] else { return XPeel.Mismatch }
         if x_ty_eq(mut x, elem, want, site)? {
             elems.push(want)
             return XPeel.Ok { elems }
@@ -368,14 +368,14 @@ priv fn x_peel_once_or_more(mut x: XOut, from: blood.TyId, want: blood.TyId, sit
         steps += 1u64
     }
     cur = x_unwrap_refined(mut x, cur, site)?
-    let ci = blood.Ordinal.index(cur)
-    if ci < x.types.nodes.len() && x.types.nodes[ci] is blood.TyNode.View {
+    let ci = bloody.Ordinal.index(cur)
+    if ci < x.types.nodes.len() && x.types.nodes[ci] is bloody.TyNode.View {
         return XPeel.Needs { text: "a view argument nested past the expansion peel limit cannot be expanded yet" }
     }
     XPeel.Mismatch
 }
 /// The Step.Deref element types peeling from (view^k T) to want, Ok([]) when equal.
-priv fn x_view_peel_elems(mut x: XOut, from: blood.TyId, want: blood.TyId, site: blood.Site) -> XPeel fails { ExpandCfgStop } {
+priv fn x_view_peel_elems(mut x: XOut, from: bloody.TyId, want: bloody.TyId, site: bloody.Site) -> XPeel fails { ExpandCfgStop } {
     let saved_slots = x.env.slot.len()
     let saved_types = x.types.nodes.len()
     let peeled: XPeel = try {
@@ -406,10 +406,10 @@ priv fn x_view_peel_elems(mut x: XOut, from: blood.TyId, want: blood.TyId, site:
             // multi-layer mismatches (u64 -> view^2 u64) and incompatible bases stay Mismatch.
             let widened: bool = try {
                 let uw = x_unwrap_refined(mut x, want, site)?
-                let wi = blood.Ordinal.index(uw)
+                let wi = bloody.Ordinal.index(uw)
                 if wi < x.types.nodes.len() {
                     match x.types.nodes[wi] {
-                        blood.TyNode.View { elem } => x_ty_eq(mut x, elem, from, site)?
+                        bloody.TyNode.View { elem } => x_ty_eq(mut x, elem, from, site)?
                         _ => false
                     }
                 } else { false }
@@ -428,28 +428,28 @@ priv fn x_view_peel_elems(mut x: XOut, from: blood.TyId, want: blood.TyId, site:
         }
     }
 }
-priv fn x_apply_derefs(mut d: XG, place: PlaceId, elems: Vec<blood.TyId>) -> PlaceId {
+priv fn x_apply_derefs(mut d: XG, place: PlaceId, elems: Vec<bloody.TyId>) -> PlaceId {
     let cur = place
     for ety in elems { cur = d.ix.step(mut d.g, cur, Step.Deref, ety) }
     cur
 }
-priv fn x_peel_temp(mut d: XG, at: BlockId, span: Option<u32>, src: TempId, arg_ty: blood.TyId, elems: Vec<blood.TyId>, want: blood.TyId) -> TempId {
+priv fn x_peel_temp(mut d: XG, at: BlockId, span: Option<u32>, src: TempId, arg_ty: bloody.TyId, elems: Vec<bloody.TyId>, want: bloody.TyId) -> TempId {
     let slot = d.slot(arg_ty); let _ = d.op_at(at, span, Op.Fill { dst: slot, src })
     let deref = x_apply_derefs(mut d, slot, elems); let t = d.temp(want)
-    let sid: UseId = blood.Ordinal.of(d.uses.len()); let op = d.op_at(at, span, Op.Read { dst: t, site: sid })
+    let sid: UseId = bloody.Ordinal.of(d.uses.len()); let op = d.op_at(at, span, Op.Read { dst: t, site: sid })
     let _ = d.site(deref, Use.Value, op); t
 }
 @derive(Copy)
-priv struct XBind { priv local: blood.LocalId, priv arg: Arg, priv ty: blood.TyId, priv allow_view_peel: bool }
+priv struct XBind { priv local: bloody.LocalId, priv arg: Arg, priv ty: bloody.TyId, priv allow_view_peel: bool }
 /// Binds args to their locals at end of block bi: temps fill directly; lent places read as values
 /// and reservation exits go; view args dereference before fill; eager reads keep order; refined aliases unwrap.
 priv fn x_bind(mut x: XOut, mut d: XG, bi: u64, binds: Vec<XBind>, span: Option<u32>) fails { ExpandCfgStop } {
-    let at: BlockId = blood.Ordinal.of(bi); let site_loc = x_site(span)
+    let at: BlockId = bloody.Ordinal.of(bi); let site_loc = x_site(span)
     for bind in binds {
         let bind_slots = x.env.slot.len()
         let bind_types = x.types.nodes.len()
-        let arg_ty = match bind.arg { Arg.Temp { temp } => d.g.temp_ty(temp), Arg.Site { site } => d.g.place(d.uses[blood.Ordinal.index(site)].place).ty }
-        let elems: Vec<blood.TyId> = if bind.allow_view_peel {
+        let arg_ty = match bind.arg { Arg.Temp { temp } => d.g.temp_ty(temp), Arg.Site { site } => d.g.place(d.uses[bloody.Ordinal.index(site)].place).ty }
+        let elems: Vec<bloody.TyId> = if bind.allow_view_peel {
             match x_view_peel_elems(mut x, arg_ty, bind.ty, site_loc)? {
                 XPeel.Ok { elems } => elems
                 XPeel.Needs { text } => fail x_needs(text, site_loc)
@@ -463,8 +463,8 @@ priv fn x_bind(mut x: XOut, mut d: XG, bi: u64, binds: Vec<XBind>, span: Option<
         let temp = match bind.arg {
             Arg.Temp { temp } => if elems.len() == 0u64 { temp } else { x_peel_temp(mut d, at, span, temp, arg_ty, elems, bind.ty) }
             Arg.Site { site } => {
-                let si = blood.Ordinal.index(site); let u = d.uses[si]; d.uses[si].how = Use.Value
-                let eager_dst: Option<TempId> = if !d.dead.contains(u.op) && d.g.ops.rows[blood.Ordinal.index(u.op)] is Op.Read { dst, site: s } && s == site { Option.Some { value: dst } } else { Option<TempId>.None }
+                let si = bloody.Ordinal.index(site); let u = d.uses[si]; d.uses[si].how = Use.Value
+                let eager_dst: Option<TempId> = if !d.dead.contains(u.op) && d.g.ops.rows[bloody.Ordinal.index(u.op)] is Op.Read { dst, site: s } && s == site { Option.Some { value: dst } } else { Option<TempId>.None }
                 match eager_dst {
                     Option.Some { value: dst } => {
                         d.drop_reads(site, Option.Some { value: u.op })
@@ -496,15 +496,15 @@ priv fn x_bind(mut x: XOut, mut d: XG, bi: u64, binds: Vec<XBind>, span: Option<
 /// The place a `mut` argument aliases: a local's place reached without an index. Its acquiring read
 /// and reservation exits give way to one activation at the original call, after argument
 /// evaluation and before the copied body. Keep the site even for an unused formal.
-priv fn x_alias(mut d: XG, bi: u64, arg: Arg, what: str, callee: Option<blood.Hash>, span: Option<u32>) -> PlaceId fails { ExpandCfgStop } {
+priv fn x_alias(mut d: XG, bi: u64, arg: Arg, what: str, callee: Option<bloody.Hash>, span: Option<u32>) -> PlaceId fails { ExpandCfgStop } {
     let site = x_site(span)
     let Arg.Site { site: s } = arg else { fail ExpandCfgStop.Needs { text: "${what}: a mut argument that is not a place cannot be expanded yet", site, callee } }
-    let u = d.uses[blood.Ordinal.index(s)]
+    let u = d.uses[bloody.Ordinal.index(s)]
     let p = d.g.place(u.place)
     if !(p.root is Root.Local) || p.indexes() { fail ExpandCfgStop.Needs { text: "${what}: a mut argument that is not a place cannot be expanded yet", site, callee } }
     d.drop_reads(s, Option<OpId>.None)
-    let marker = d.op_at(blood.Ordinal.of(bi), span, Op.SpliceMut { site: s })
-    d.uses[blood.Ordinal.index(s)] = UseSite { place: u.place, how: Use.Mut, op: marker }
+    let marker = d.op_at(bloody.Ordinal.of(bi), span, Op.SpliceMut { site: s })
+    d.uses[bloody.Ordinal.index(s)] = UseSite { place: u.place, how: Use.Mut, op: marker }
     u.place
 }
 
@@ -512,19 +512,19 @@ priv fn x_alias(mut d: XG, bi: u64, arg: Arg, what: str, callee: Option<blood.Ha
 /// temporary can fill a fresh local directly; a handle *to* a cell (view, buffer, slice) contains
 /// no cell bytes, and a `view^k Cell` (or mismatched) site falls through to `x_bind`'s view-peel
 /// and `InlineCell` guard instead of aliasing the pointer slot without `Step.Deref`.
-priv fn x_cell_view(mut x: XOut, d: XG, convention: blood.Binder, arg: Arg, ty: blood.TyId, site: blood.Site) -> bool fails { ExpandCfgStop } {
-    if !(convention is blood.Binder.View) { return false }
+priv fn x_cell_view(mut x: XOut, d: XG, convention: bloody.Binder, arg: Arg, ty: bloody.TyId, site: bloody.Site) -> bool fails { ExpandCfgStop } {
+    if !(convention is bloody.Binder.View) { return false }
     let Arg.Site { site: s } = arg else { return false }
     if !x_ty_has(x.types, x.env, XTyQuery.InlineCell, ty) { return false }
-    let arg_ty = d.g.place(d.uses[blood.Ordinal.index(s)].place).ty
+    let arg_ty = d.g.place(d.uses[bloody.Ordinal.index(s)].place).ty
     x_ty_eq(mut x, arg_ty, ty, site)?
 }
 
 /// A shared place keeps its address through expansion. The acquiring read goes;
 /// each use in the copied body names the caller's place directly.
-priv fn x_shared_place(mut d: XG, arg: Arg, what: str, callee: Option<blood.Hash>, role: str, site: blood.Site) -> PlaceId fails { ExpandCfgStop } {
+priv fn x_shared_place(mut d: XG, arg: Arg, what: str, callee: Option<bloody.Hash>, role: str, site: bloody.Site) -> PlaceId fails { ExpandCfgStop } {
     let Arg.Site { site: s } = arg else { fail ExpandCfgStop.Needs { text: "${what}: a ${role} argument that is not a place cannot be expanded yet", site, callee } }
-    let u = d.uses[blood.Ordinal.index(s)]
+    let u = d.uses[bloody.Ordinal.index(s)]
     let p = d.g.place(u.place)
     if !(p.root is Root.Local) || p.indexes() { fail ExpandCfgStop.Needs { text: "${what}: a ${role} argument that is not a place cannot be expanded yet", site, callee } }
     d.drop_reads(s, Option<OpId>.None)
@@ -538,7 +538,7 @@ priv fn x_extract_alias(g: Cfg, place: PlaceId) -> XAlias fails { ExpandCfgStop 
     let limit = g.places.rows.len()
     let seen: u64 = 0
     loop {
-        let idx = blood.Ordinal.index(cur)
+        let idx = bloody.Ordinal.index(cur)
         if idx >= limit || seen > limit { fail x_bad() }
         seen += 1
         let p = g.places.rows[idx]
@@ -562,26 +562,26 @@ priv fn x_extract_alias(g: Cfg, place: PlaceId) -> XAlias fails { ExpandCfgStop 
 /// Call-site target slot, type/evidence arguments, and forwarded capability metadata for `x_splice`.
 priv struct SpliceCall {
     priv at: u16
-    priv targs: Vec<blood.TyId>
-    priv evs: Vec<blood.EvidenceId>
+    priv targs: Vec<bloody.TyId>
+    priv evs: Vec<bloody.EvidenceId>
     priv forwarded_caps: u32
-    priv site_evidence: Vec<blood.EvidenceId>
+    priv site_evidence: Vec<bloody.EvidenceId>
 }
 
 /// Each block literal handed to the call brings the places it captured: the closure's own first
-/// parameters, which `blood.own` judges beside the call's arguments (`CallAliases`). Snapshots each
+/// parameters, which `bloody.own` judges beside the call's arguments (`CallAliases`). Snapshots each
 /// distinct capturing closure once per spliced call into `x.capture_facts` and returns its `SplicedCapture` rows.
 /// All live nested call frames travel with `x_copy` and share this expansion's flat fact table.
-priv fn x_splice_capture_facts(mut x: XOut, d: XG, args: Vec<Arg>) -> Vec<blood.cfg.SplicedCapture> fails { ExpandCfgStop } {
-    let scaps: Vec<blood.cfg.SplicedCapture> = []
-    let facts: Map<blood.ClosureId, u32> = Map.new<blood.ClosureId, u32>()
+priv fn x_splice_capture_facts(mut x: XOut, d: XG, args: Vec<Arg>) -> Vec<bloody.cfg.SplicedCapture> fails { ExpandCfgStop } {
+    let scaps: Vec<bloody.cfg.SplicedCapture> = []
+    let facts: Map<bloody.ClosureId, u32> = Map.new<bloody.ClosureId, u32>()
     for arg in args {
         let Option.Some { value: lit } = x_closure_arg(d, arg) else { continue }
-        if d.g.ops.rows[blood.Ordinal.index(lit.0)] is Op.Closure { captures: uses } {
+        if d.g.ops.rows[bloody.Ordinal.index(lit.0)] is Op.Closure { captures: uses } {
             // A capture-free literal names no row a snapshot could answer: nothing captures it, so
             // no splice ever reads a body for it.
             if uses.len() == 0 { continue }
-            let ci = blood.Ordinal.index(lit.1)
+            let ci = bloody.Ordinal.index(lit.1)
             if ci >= x.closures.rows.len() { fail x_bad() }
             let fact: u32 = match facts.lookup(lit.1) {
                 Option.Some { value: id } => id,
@@ -594,7 +594,7 @@ priv fn x_splice_capture_facts(mut x: XOut, d: XG, args: Vec<Arg>) -> Vec<blood.
                 },
             }
             for cap_at: u64 in 0..uses.len() {
-                scaps.push(blood.cfg.SplicedCapture { place: d.uses[blood.Ordinal.index(uses[cap_at])].place, facts: fact, row: cap_at.to_u32() })
+                scaps.push(bloody.cfg.SplicedCapture { place: d.uses[bloody.Ordinal.index(uses[cap_at])].place, facts: fact, row: cap_at.to_u32() })
             }
         }
     }
@@ -603,30 +603,30 @@ priv fn x_splice_capture_facts(mut x: XOut, d: XG, args: Vec<Arg>) -> Vec<blood.
 
 /// Maps each callee local into `m.locals` as `XLocal.Block`, `XLocal.Alias`, or a fresh caller
 /// `XLocal.Local`, returning the parameter bindings and bound block literals.
-priv fn x_splice_map_locals(mut x: XOut, mut d: XG, mut m: XMap, bi: u64, src: Cfg, name: str, callee_def: blood.Hash, args: Vec<Arg>, conventions: Vec<blood.Binder>, span: Option<u32>) -> (Vec<XBind>, Vec<(u64, blood.ClosureId)>) fails { ExpandCfgStop } {
+priv fn x_splice_map_locals(mut x: XOut, mut d: XG, mut m: XMap, bi: u64, src: Cfg, name: str, callee_def: bloody.Hash, args: Vec<Arg>, conventions: Vec<bloody.Binder>, span: Option<u32>) -> (Vec<XBind>, Vec<(u64, bloody.ClosureId)>) fails { ExpandCfgStop } {
     let site = x_site(span)
     let label = x_callee_label(name)
     let callee_opt = Option.Some { value: callee_def }
     let pc = src.header.param_count.to_u64()
     let binds: Vec<XBind> = []
-    let blocks: Vec<(u64, blood.ClosureId)> = []
+    let blocks: Vec<(u64, bloody.ClosureId)> = []
     let formals = src.callback_params()
     for li: u64 in 0..src.locals.rows.len() {
         let l = src.locals.rows[li]
         let ty = x_ty(m, l.ty)?
         let param = li < pc
-        if param && formals.contains(blood.Ordinal.of(li)) {
+        if param && formals.contains(bloody.Ordinal.of(li)) {
             let lit = x_closure_arg(d, args[li]) ?? fail x_needs_callee(callee_def, "${label} takes a callback here that is not a block literal", site)
             let top_calls: Vec<OpId> = []
             for oi: u64 in 0..src.ops.rows.len() {
-                if src.ops.rows[oi] is Op.Call { callee: blood.Callee.Local { local } } {
-                    if local.to_u64() == li { top_calls.push(blood.Ordinal.of(oi)) }
+                if src.ops.rows[oi] is Op.Call { callee: bloody.Callee.Local { local } } {
+                    if local.to_u64() == li { top_calls.push(bloody.Ordinal.of(oi)) }
                 }
             }
             let closure_calls: u64 = 0
             for scl in src.closures.rows {
                 for o in scl.body.ops.rows {
-                    if o is Op.Call { callee: blood.Callee.Local { local } } {
+                    if o is Op.Call { callee: bloody.Callee.Local { local } } {
                         if local.to_u64() == li { closure_calls += 1 }
                     }
                 }
@@ -638,7 +638,7 @@ priv fn x_splice_map_locals(mut x: XOut, mut d: XG, mut m: XMap, bi: u64, src: C
             blocks.push((li, lit.1))
             m.alias_targets.push(Option<XAlias>.None)
             m.locals.push(XLocal.Block)
-        } else if param && conventions[li] is blood.Binder.Mut {
+        } else if param && conventions[li] is bloody.Binder.Mut {
             let place = x_alias(mut d, bi, args[li], label, callee_opt, span)?
             m.alias_targets.push(Option.Some { value: x_extract_alias(d.g, place)? })
             m.locals.push(XLocal.Alias { place })
@@ -648,10 +648,10 @@ priv fn x_splice_map_locals(mut x: XOut, mut d: XG, mut m: XMap, bi: u64, src: C
             m.alias_targets.push(Option.Some { value: x_extract_alias(d.g, place)? })
             m.locals.push(XLocal.Alias { place })
         } else {
-            let binder = if param && l.binder is blood.Binder.View { blood.Binder.Move } else { l.binder }
+            let binder = if param && l.binder is bloody.Binder.View { bloody.Binder.Move } else { l.binder }
             // Callee-spliced locals do not belong to the caller's Presentation.locals table.
-            let id = blood.push_id(mut x.locals, CfgLocal { ty, binder, role: l.role, pres_local: Option<u32>.None })
-            if param { binds.push(XBind { local: id, arg: args[li], ty, allow_view_peel: conventions[li] is blood.Binder.View }) }
+            let id = bloody.push_id(mut x.locals, CfgLocal { ty, binder, role: l.role, pres_local: Option<u32>.None })
+            if param { binds.push(XBind { local: id, arg: args[li], ty, allow_view_peel: conventions[li] is bloody.Binder.View }) }
             m.alias_targets.push(Option<XAlias>.None)
             m.locals.push(XLocal.Local { id })
         }
@@ -664,7 +664,7 @@ priv fn x_splice(mut x: XOut, mut d: XG, bi: u64, k: u64, remaining: u64, body: 
     let SpliceCall { at, targs, evs, forwarded_caps, site_evidence } = move sc
     let call = d.blocks[bi].ops[k]
     let suppress_all = d.g.suppressed_calls.contains(call)
-    let Op.Call { dst, callee, args, conventions, .. } = d.g.ops.rows[blood.Ordinal.index(call)].clone() else { fail x_bad() }
+    let Op.Call { dst, callee, args, conventions, .. } = d.g.ops.rows[bloody.Ordinal.index(call)].clone() else { fail x_bad() }
     let span = d.g.op_span(call)
     let site = x_site(span)
     let label = x_callee_label(body.name)
@@ -684,17 +684,17 @@ priv fn x_splice(mut x: XOut, mut d: XG, bi: u64, k: u64, remaining: u64, body: 
     for ai in 0..args.len() {
         let binder = conventions[ai]
         sargs.push(match args[ai] {
-            Arg.Site { site: us } => SplicedArg { binder, place: .Some(d.uses[blood.Ordinal.index(us)].place) }
+            Arg.Site { site: us } => SplicedArg { binder, place: .Some(d.uses[bloody.Ordinal.index(us)].place) }
             Arg.Temp { temp } => SplicedArg { binder, temp: .Some(temp) }
         })
     }
     let scaps = x_splice_capture_facts(mut x, d, args)?
     let caller_ev_places: Vec<Vec<PlaceId>> = []
-    let caller_ev_locals: Vec<Vec<Option<blood.LocalId>>> = []
+    let caller_ev_locals: Vec<Vec<Option<bloody.LocalId>>> = []
     let s_at: u64 = pc
     for n in ev_counts {
         let ps: Vec<PlaceId> = []
-        let pls: Vec<Option<blood.LocalId>> = []
+        let pls: Vec<Option<bloody.LocalId>> = []
         for _ in 0..n {
             let pl = x_shared_place(mut d, args[s_at], label, Option.Some { value: body.def }, "layer state", site)?
             let pp = d.g.place(pl)
@@ -714,15 +714,15 @@ priv fn x_splice(mut x: XOut, mut d: XG, bi: u64, k: u64, remaining: u64, body: 
     x_types(mut x, src.types, mut m, targs, site)?
     for e in src.evidence {
         match e {
-            blood.Evidence.Bound { param, bound } => {
+            bloody.Evidence.Bound { param, bound } => {
                 let pos = x_bound_ev_pos(gen, evs, param, bound, site)?
                 m.evidence.push(evs[pos])
                 m.ev_state.push(caller_ev_places[pos].clone())
                 m.ev_state_locals.push(caller_ev_locals[pos].clone())
             }
-            blood.Evidence.Impl { slot, args: eargs, inner } => {
-                x.evidence.push(blood.Evidence.Impl { slot: x_path(m, slot, site)?, args: [x_ty(m, t)? for t in eargs], inner: [x_ev(m, i)? for i in inner] })
-                m.evidence.push(blood.Ordinal.of(x.evidence.len() - 1))
+            bloody.Evidence.Impl { slot, args: eargs, inner } => {
+                x.evidence.push(bloody.Evidence.Impl { slot: x_path(m, slot, site)?, args: [x_ty(m, t)? for t in eargs], inner: [x_ev(m, i)? for i in inner] })
+                m.evidence.push(bloody.Ordinal.of(x.evidence.len() - 1))
                 m.ev_state.push([])
                 m.ev_state_locals.push([])
             }
@@ -736,7 +736,7 @@ priv fn x_splice(mut x: XOut, mut d: XG, bi: u64, k: u64, remaining: u64, body: 
     x_bind(mut x, mut d, bi, binds, span)?
     let c = x_copy(mut x, mut d, src, m, Vec.filled(src.blocks.rows.len(), true), Option<XCopied>.None, suppress_all)?
     let entry = x_bl(c, src.entry)
-    d.g.spliced_calls.push(blood.cfg.SplicedCallSite { entry: .Some(entry), span, callee, args: sargs, captures: scaps, forwarded_caps, evidence: site_evidence })
+    d.g.spliced_calls.push(bloody.cfg.SplicedCallSite { entry: .Some(entry), span, callee, args: sargs, captures: scaps, forwarded_caps, evidence: site_evidence })
     d.blocks[bi].term = Term.Goto { to: entry }
     d.blocks[bi].term_span = span
     let w = XWire { slot, cont, catches, blocks, m, c: c.clone(), span, suppressed: suppress_all }
@@ -757,14 +757,14 @@ priv fn x_wire(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, keep: Vec<bool>, 
         match src.blocks.rows[i].term {
             Term.Return { value } => {
                 d.fill_out(bb, w.span, w.slot, x_temp(c, value))
-                d.blocks[blood.Ordinal.index(bb)].term = Term.Goto { to: w.cont }
+                d.blocks[bloody.Ordinal.index(bb)].term = Term.Goto { to: w.cont }
             }
             Term.Raise { row, value, trace } => {
                 let def = x_path(w.m, x_raise_def(src, src.header.fails, row, value)?, x_site(w.span))?
                 // The callee's forwarded row is its blocks' failures, and each splice of a block routes
                 // those from the block itself, so no live predecessor is expected here (unchecked
                 // locally; `Term.Unreachable` lowers to an assertion-failed trap if ever reached).
-                if def.forwarded { d.blocks[blood.Ordinal.index(bb)].term = Term.Unreachable; continue }
+                if def.forwarded { d.blocks[bloody.Ordinal.index(bb)].term = Term.Unreachable; continue }
                 let to = match x_find_catch(x, w.catches, def) {
                     Option.Some { value: ci } => {
                         let landing = x_landing(mut d, mut w.catches, ci, trace, w.span)
@@ -776,7 +776,7 @@ priv fn x_wire(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, keep: Vec<bool>, 
                         Option.None => fail x_needs("a spliced body raises an error its call site does not catch", x_site(w.span))
                     }
                 }
-                d.blocks[blood.Ordinal.index(bb)].term = Term.Goto { to }
+                d.blocks[bloody.Ordinal.index(bb)].term = Term.Goto { to }
             }
             Term.Nonlocal => fail x_bad()
             Term.Interrupt => fail x_bad()
@@ -786,9 +786,9 @@ priv fn x_wire(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, keep: Vec<bool>, 
 }
 
 /// The Fail stub of a block literal bound at this splice that takes error `def`.
-priv fn x_fail_stub(x: XOut, blocks: Vec<(u64, blood.ClosureId)>, def: blood.SlotPath) -> Option<NonlocalStub> {
+priv fn x_fail_stub(x: XOut, blocks: Vec<(u64, bloody.ClosureId)>, def: bloody.SlotPath) -> Option<NonlocalStub> {
     for b in blocks {
-        let Option.Some { value: meta } = x.closures.rows[blood.Ordinal.index(b.1)].inline else { continue }
+        let Option.Some { value: meta } = x.closures.rows[bloody.Ordinal.index(b.1)].inline else { continue }
         for s in meta.stubs {
             if s.kind is NonlocalKind.Fail && s.error is Option.Some { value: e } && x_same_error(x.env, def, e) { return Option.Some { value: s.clone() } }
         }
@@ -821,8 +821,8 @@ priv fn x_cfg_reach_without(src: Cfg, nb: u64, entry: u64, skip: Option<u64>) ->
     seen[entry] = true
     while work.len() != 0 {
         let u = work.pop() ?? break
-        for to in x_src_successors(src, src.closures, blood.Ordinal.of(u)) {
-            let vi = blood.Ordinal.index(to)
+        for to in x_src_successors(src, src.closures, bloody.Ordinal.of(u)) {
+            let vi = bloody.Ordinal.index(to)
             if vi >= nb || seen[vi] { continue }
             if skip is Option.Some { value: k } && k == vi { continue }
             seen[vi] = true
@@ -864,7 +864,7 @@ priv fn x_same_defer_call_copies(src: Cfg, calls: Vec<OpId>) -> bool {
     let head_ix: Vec<Option<u64>> = []
     let not_dom: Vec<Vec<bool>> = []
     if has_loops {
-        let entry = blood.Ordinal.index(src.entry)
+        let entry = bloody.Ordinal.index(src.entry)
         if entry >= nb { return false }
         reachable = x_cfg_reach_without(src, nb, entry, Option<u64>.None)
         head_ix = Vec.filled(nb, Option<u64>.None)
@@ -877,8 +877,8 @@ priv fn x_same_defer_call_copies(src: Cfg, calls: Vec<OpId>) -> bool {
     for s in starts {
         let seen = Vec.filled(nb, false)
         let work: Vec<u64> = []
-        for to in x_src_successors(src, src.closures, blood.Ordinal.of(s)) {
-            let vi = blood.Ordinal.index(to)
+        for to in x_src_successors(src, src.closures, bloody.Ordinal.of(s)) {
+            let vi = bloody.Ordinal.index(to)
             if vi >= nb || seen[vi] { continue }
             if has_loops && head_ix[vi] is Option.Some { value: hi } && reachable[s] && !not_dom[hi][s] { continue }
             seen[vi] = true
@@ -887,8 +887,8 @@ priv fn x_same_defer_call_copies(src: Cfg, calls: Vec<OpId>) -> bool {
         while work.len() != 0 {
             let u = work.pop() ?? break
             if call_blocks[u] { return false }
-            for to in x_src_successors(src, src.closures, blood.Ordinal.of(u)) {
-                let vi = blood.Ordinal.index(to)
+            for to in x_src_successors(src, src.closures, bloody.Ordinal.of(u)) {
+                let vi = bloody.Ordinal.index(to)
                 if vi >= nb || seen[vi] { continue }
                 if has_loops && head_ix[vi] is Option.Some { value: hi } && reachable[s] && !not_dom[hi][s] && reachable[u] && !not_dom[hi][u] { continue }
                 seen[vi] = true
@@ -903,8 +903,8 @@ priv fn x_same_defer_call_copies(src: Cfg, calls: Vec<OpId>) -> bool {
 priv fn x_block_formal(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, j: u64) fails { ExpandCfgStop } {
     let op = w.c.block_calls[j].0
     let src_op = w.c.block_calls[j].1
-    let Op.Call { callee: blood.Callee.Local { local } } = src.op(src_op) else { fail x_bad() }
-    let found: Option<blood.ClosureId> = for b in w.blocks { if b.0 == local.to_u64() { break Option.Some { value: b.1 } } } else { Option.None }
+    let Op.Call { callee: bloody.Callee.Local { local } } = src.op(src_op) else { fail x_bad() }
+    let found: Option<bloody.ClosureId> = for b in w.blocks { if b.0 == local.to_u64() { break Option.Some { value: b.1 } } } else { Option.None }
     let closure = found ?? fail x_bad()
     let bc: BlockCall = for b in src.block_calls { if b.op == src_op { break b } } else { BlockCall { op: src_op } }
     let step: Option<LoopStep> = match bc.step { Option.Some { value: s } => Option.Some { value: LoopStep { brk: x_obl(w.c, s.brk), cont: x_obl(w.c, s.cont) } }, Option.None => Option.None }
@@ -913,10 +913,10 @@ priv fn x_block_formal(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, j: u64) f
     x_splice_block(mut x, mut d, mut w, src, op, closure, step, mut chain, src_suppressed)?
 }
 
-priv fn x_copy_body_splice_one(mut x: XOut, mut d: XG, src: Cfg, m: XMap, c: XCopied, in_lifted: bool, op: OpId, src_op: OpId, mut extra: Vec<(blood.LocalId, blood.Binder)>) fails { ExpandCfgStop } {
-    let Op.Call { callee: blood.Callee.Local { local }, .. } = src.op(src_op) else { fail x_bad() }
+priv fn x_copy_body_splice_one(mut x: XOut, mut d: XG, src: Cfg, m: XMap, c: XCopied, in_lifted: bool, op: OpId, src_op: OpId, mut extra: Vec<(bloody.LocalId, bloody.Binder)>) fails { ExpandCfgStop } {
+    let Op.Call { callee: bloody.Callee.Local { local }, .. } = src.op(src_op) else { fail x_bad() }
     let closure = x_find_block(m.blocks, local.to_u64()) ?? fail x_bad()
-    let ci = blood.Ordinal.index(closure)
+    let ci = bloody.Ordinal.index(closure)
     if ci >= x.closures.rows.len() { fail x_bad() }
     let cl = x.closures.rows[ci].clone()
     let call_site = x_site(d.g.op_span(op))
@@ -947,32 +947,32 @@ priv struct XBlockSplice { priv cl: CfgClosure, priv span: Option<u32>, priv con
 /// splits `call`'s block, aliases/binds formals, allocates the join slot, copies `cl.body`, and
 /// wires the entry `Term.Goto`. Kept free of `x_wire`/`x_nonlocal`/`x_leave` so
 /// `x_splice_block_closure` does not pull them into `x_copy`'s SCC.
-priv fn x_splice_block_copy(mut x: XOut, mut d: XG, call: OpId, closure: blood.ClosureId, outer_suppressed: bool, cap_mode: XSpliceCap) -> XBlockSplice fails { ExpandCfgStop } {
+priv fn x_splice_block_copy(mut x: XOut, mut d: XG, call: OpId, closure: bloody.ClosureId, outer_suppressed: bool, cap_mode: XSpliceCap) -> XBlockSplice fails { ExpandCfgStop } {
     let at = d.locate(call)?
     let bi = at.0
-    let Op.Call { dst, args, conventions } = d.g.ops.rows[blood.Ordinal.index(call)].clone() else { fail x_bad() }
+    let Op.Call { dst, args, conventions } = d.g.ops.rows[bloody.Ordinal.index(call)].clone() else { fail x_bad() }
     let span = d.g.op_span(call)
     let site = x_site(span)
-    let cl = x.closures.rows[blood.Ordinal.index(closure)].clone()
+    let cl = x.closures.rows[bloody.Ordinal.index(closure)].clone()
     if cl.params.len() != args.len() || conventions.len() != args.len() { fail x_needs("a block called with the wrong number of arguments", site) }
     if cl.body.closures.rows.len() != 0 { fail x_bad() }
     if cl.body.header.overflow is std.meta.OverflowMode.Wrap && !(d.g.header.overflow is std.meta.OverflowMode.Wrap) {
         x_promote_graph_to_wrap(x.types, mut d, site)?
     }
-    if cap_mode is XSpliceCap.TrackInline && cl.inline is Option.Some && cl.body.ops.rows.any(|op| op is Op.Call { callee: blood.Callee.Local } || op is Op.Closure) {
+    if cap_mode is XSpliceCap.TrackInline && cl.inline is Option.Some && cl.body.ops.rows.any(|op| op is Op.Call { callee: bloody.Callee.Local } || op is Op.Closure) {
         x.added_closure_cap = true
     }
-    let m = XMap { locals: [XLocal.Local { id: blood.Ordinal.of(i) } for i: u64 in 0..x.locals.rows.len()] }
+    let m = XMap { locals: [XLocal.Local { id: bloody.Ordinal.of(i) } for i: u64 in 0..x.locals.rows.len()] }
     let binds: Vec<XBind> = []
     let (cont, inner_catches) = x_split(mut d, bi, at.1, 0)?
     for j: u64 in 0..args.len() {
         let p = cl.params[j]
-        let ty = x.locals.rows[blood.Ordinal.index(p)].ty
-        if conventions[j] is blood.Binder.Mut {
-            m.locals[blood.Ordinal.index(p)] = XLocal.Alias { place: x_alias(mut d, bi, args[j], "a block", Option.None, span)? }
+        let ty = x.locals.rows[bloody.Ordinal.index(p)].ty
+        if conventions[j] is bloody.Binder.Mut {
+            m.locals[bloody.Ordinal.index(p)] = XLocal.Alias { place: x_alias(mut d, bi, args[j], "a block", Option.None, span)? }
         } else if x_cell_view(mut x, d, conventions[j], args[j], ty, site)? {
-            m.locals[blood.Ordinal.index(p)] = XLocal.Alias { place: x_shared_place(mut d, args[j], "a block", Option.None, "cell view", site)? }
-        } else { binds.push(XBind { local: p, arg: args[j], ty, allow_view_peel: conventions[j] is blood.Binder.View }) }
+            m.locals[bloody.Ordinal.index(p)] = XLocal.Alias { place: x_shared_place(mut d, args[j], "a block", Option.None, "cell view", site)? }
+        } else { binds.push(XBind { local: p, arg: args[j], ty, allow_view_peel: conventions[j] is bloody.Binder.View }) }
     }
     let slot = d.slot(d.g.temp_ty(dst))
     d.join_read(cont, dst, slot, span)
@@ -1002,11 +1002,11 @@ priv fn x_loop_step_target(step: Option<LoopStep>, kind: NonlocalKind, span: Opt
 
 /// Splices block literal `closure` at a call `call` inside a separate callee closure body.
 /// Kept separate from `x_splice_block` so `x_wire`/`x_nonlocal`/`x_leave` stay out of `x_copy`'s SCC.
-priv fn x_splice_block_closure(mut x: XOut, mut d: XG, call: OpId, closure: blood.ClosureId, step: Option<LoopStep>) fails { ExpandCfgStop } {
+priv fn x_splice_block_closure(mut x: XOut, mut d: XG, call: OpId, closure: bloody.ClosureId, step: Option<LoopStep>) fails { ExpandCfgStop } {
     let s = x_splice_block_copy(mut x, mut d, call, closure, false, XSpliceCap.DeferToCaller)?
     for i: u64 in 0..s.cl.body.blocks.rows.len() {
         let bb = s.c.blocks[i]
-        let bs = d.blocks[blood.Ordinal.index(bb)].term_span
+        let bs = d.blocks[bloody.Ordinal.index(bb)].term_span
         let to: Option<BlockId> = match s.cl.body.blocks.rows[i].term {
             Term.Return { value } => {
                 d.fill_out(bb, s.span, s.slot, x_temp(s.c, value))
@@ -1022,7 +1022,7 @@ priv fn x_splice_block_closure(mut x: XOut, mut d: XG, call: OpId, closure: bloo
             Term.Interrupt => fail x_bad()
             Term.Goto | Term.Branch | Term.Switch | Term.Fallible | Term.Unreachable | Term.Trap | Term.Open => Option.None
         }
-        if to is Option.Some { value } { d.blocks[blood.Ordinal.index(bb)].term = Term.Goto { to: value } }
+        if to is Option.Some { value } { d.blocks[bloody.Ordinal.index(bb)].term = Term.Goto { to: value } }
     }
 }
 
@@ -1037,14 +1037,14 @@ priv fn x_suppress_publish_local(x: XOut, mut d: XG, blocks: Vec<BlockId>, pl: u
     let pli = pl.to_u64()
     if pli >= x.locals.rows.len() { fail x_bad() }
     let bty = x.locals.rows[pli].ty
-    let bti = blood.Ordinal.index(bty)
-    if bti >= x.types.nodes.len() || !(x.types.nodes[bti] is blood.TyNode.Bool) { fail x_bad() }
-    let flag: blood.LocalId = blood.Ordinal.of(pli)
+    let bti = bloody.Ordinal.index(bty)
+    if bti >= x.types.nodes.len() || !(x.types.nodes[bti] is bloody.TyNode.Bool) { fail x_bad() }
+    let flag: bloody.LocalId = bloody.Ordinal.of(pli)
     let patched = false
     for bb in blocks {
-        let bi = blood.Ordinal.index(bb)
+        let bi = bloody.Ordinal.index(bb)
         let hit = for oi in d.blocks[bi].ops {
-            if d.g.ops.rows[blood.Ordinal.index(oi)] is Op.Fill { dst, .. } {
+            if d.g.ops.rows[bloody.Ordinal.index(oi)] is Op.Fill { dst, .. } {
                 let p = d.g.place(dst)
                 if p.steps.len() == 0 && p.root is Root.Local { local } && local == flag { break true }
             }
@@ -1053,14 +1053,14 @@ priv fn x_suppress_publish_local(x: XOut, mut d: XG, blocks: Vec<BlockId>, pl: u
         let ops = d.blocks[bi].ops.clone()
         let new_ops: Vec<OpId> = Vec.with_capacity(ops.len() + 1)
         for oi in ops {
-            if d.g.ops.rows[blood.Ordinal.index(oi)] is Op.Fill { dst, .. } {
+            if d.g.ops.rows[bloody.Ordinal.index(oi)] is Op.Fill { dst, .. } {
                 let p = d.g.place(dst)
                 if p.steps.len() == 0 && p.root is Root.Local { local } && local == flag {
                     let t_false = d.temp(bty)
-                    let lit_id = blood.push_id(mut d.g.ops, Op.Pure { dst: t_false, scalar: Scalar.Lit { bits: 0 }, args: [], traps: false })
-                    blood.Column.append(mut d.g.spans, span)
+                    let lit_id = bloody.push_id(mut d.g.ops, Op.Pure { dst: t_false, scalar: Scalar.Lit { bits: 0 }, args: [], traps: false })
+                    bloody.Column.append(mut d.g.spans, span)
                     new_ops.push(lit_id)
-                    blood.put(mut d.g.ops, oi, Op.Fill { dst, src: t_false }) ?? fail x_bad()
+                    bloody.put(mut d.g.ops, oi, Op.Fill { dst, src: t_false }) ?? fail x_bad()
                     new_ops.push(oi)
                     patched = true
                     continue
@@ -1078,7 +1078,7 @@ priv fn x_suppress_publish_local(x: XOut, mut d: XG, blocks: Vec<BlockId>, pl: u
 /// (the callee's own `try` around the block), else, through the callee's unwind chain, on the
 /// spliced call's catch or the literal's Fail stub. A Nonlocal break or continue steps the callee
 /// loop the call runs in; any other Nonlocal leaves for the caller's stub through the chain.
-priv fn x_splice_block(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, call: OpId, closure: blood.ClosureId, step: Option<LoopStep>, mut chain: XChain, src_suppressed: bool) fails { ExpandCfgStop } {
+priv fn x_splice_block(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, call: OpId, closure: bloody.ClosureId, step: Option<LoopStep>, mut chain: XChain, src_suppressed: bool) fails { ExpandCfgStop } {
     let s = x_splice_block_copy(mut x, mut d, call, closure, w.suppressed, XSpliceCap.TrackInline)?
     let is_slot_adapter = x_is_slot_adapter(s.cl)
     if src_suppressed && is_slot_adapter && s.cl.body.header.publish_local is Option.Some(pl) {
@@ -1086,18 +1086,18 @@ priv fn x_splice_block(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, call: OpI
     }
     for i: u64 in 0..s.cl.body.blocks.rows.len() {
         let bb = s.c.blocks[i]
-        let bs = d.blocks[blood.Ordinal.index(bb)].term_span
+        let bs = d.blocks[bloody.Ordinal.index(bb)].term_span
         let to: Option<BlockId> = match s.cl.body.blocks.rows[i].term {
             Term.Return { value } => {
                 d.fill_out(bb, s.span, s.slot, x_temp(s.c, value))
                 Option.Some { value: s.cont }
             }
             Term.Raise { row, value, trace } => {
-                let def = if is_slot_adapter && blood.Ordinal.index(row) == 1 && {
-                    let vti = blood.Ordinal.index(d.g.temp_ty(x_temp(s.c, value)))
-                    vti < x.types.nodes.len() && x.types.nodes[vti] is blood.TyNode.Unit
+                let def = if is_slot_adapter && bloody.Ordinal.index(row) == 1 && {
+                    let vti = bloody.Ordinal.index(d.g.temp_ty(x_temp(s.c, value)))
+                    vti < x.types.nodes.len() && x.types.nodes[vti] is bloody.TyNode.Unit
                 } {
-                    blood.SlotPath { slots: [], forwarded: true }
+                    bloody.SlotPath { slots: [], forwarded: true }
                 } else {
                     x_raise_def(s.cl.body, s.cl.body.header.fails, row, value)?
                 }
@@ -1118,7 +1118,7 @@ priv fn x_splice_block(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, call: OpI
                     match x_find_catch(x, s.inner_catches, def) {
                         Option.Some { value: ci } => Option.Some { value: ci }
                         Option.None => if src_suppressed {
-                            match x_find_catch(x, s.inner_catches, blood.SlotPath { slots: [], forwarded: true }) {
+                            match x_find_catch(x, s.inner_catches, bloody.SlotPath { slots: [], forwarded: true }) {
                                 Option.Some { value: ci } => { fwd_swallow = true; Option.Some { value: ci } }
                                 Option.None => Option.None
                             }
@@ -1128,25 +1128,25 @@ priv fn x_splice_block(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, call: OpI
                 match inner_at {
                     Option.Some { value: ci } => {
                         let v = x_temp(s.c, value)
-                        if fwd_swallow && d.blocks[blood.Ordinal.index(s.inner_catches[ci].to)].term is Term.Unreachable | Term.Raise {
+                        if fwd_swallow && d.blocks[bloody.Ordinal.index(s.inner_catches[ci].to)].term is Term.Unreachable | Term.Raise {
                             fail x_bad()
                         }
                         if fwd_swallow && !def.forwarded {
                             let landing = x_landing(mut d, mut s.inner_catches, ci, trace, bs)
-                            // Park the concrete raised value in a fresh local so `blood.own` drops
+                            // Park the concrete raised value in a fresh local so `bloody.own` drops
                             // it (or rejects unconsumed linear values) before jumping to the
                             // unit-typed forwarded swallow landing.
                             let v_ty = d.g.temp_ty(v)
-                            let v_ti = blood.Ordinal.index(v_ty)
+                            let v_ti = bloody.Ordinal.index(v_ty)
                             if v_ti >= x.types.nodes.len() { fail x_bad() }
-                            if !(x.types.nodes[v_ti] is blood.TyNode.Unit | blood.TyNode.Never | blood.TyNode.Bool | blood.TyNode.Int) {
-                                let park_id = blood.push_id(mut x.locals, CfgLocal { ty: v_ty, binder: blood.Binder.View })
+                            if !(x.types.nodes[v_ti] is bloody.TyNode.Unit | bloody.TyNode.Never | bloody.TyNode.Bool | bloody.TyNode.Int) {
+                                let park_id = bloody.push_id(mut x.locals, CfgLocal { ty: v_ty, binder: bloody.Binder.View })
                                 let park_place = d.ix.root(mut d.g, Root.Local { local: park_id }, v_ty)
                                 d.fill_out(bb, bs, park_place, v)
                             }
                             let err_ty = d.g.temp_ty(s.inner_catches[ci].error)
-                            let err_ti = blood.Ordinal.index(err_ty)
-                            if err_ti >= x.types.nodes.len() || !(x.types.nodes[err_ti] is blood.TyNode.Unit) { fail x_bad() }
+                            let err_ti = bloody.Ordinal.index(err_ty)
+                            if err_ti >= x.types.nodes.len() || !(x.types.nodes[err_ti] is bloody.TyNode.Unit) { fail x_bad() }
                             let unit_v = d.temp(err_ty)
                             let _ = d.g.op_before_restore(mut d.blocks, bb, bs, Op.Pure { dst: unit_v, scalar: Scalar.Lit { bits: 0 }, args: [], traps: false })
                             d.fill_out(bb, bs, landing.1, unit_v)
@@ -1177,7 +1177,7 @@ priv fn x_splice_block(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, call: OpI
             Term.Interrupt => fail x_bad()
             Term.Goto | Term.Branch | Term.Switch | Term.Fallible | Term.Unreachable | Term.Trap | Term.Open => Option.None
         }
-        if to is Option.Some { value } { d.blocks[blood.Ordinal.index(bb)].term = Term.Goto { to: value } }
+        if to is Option.Some { value } { d.blocks[bloody.Ordinal.index(bb)].term = Term.Goto { to: value } }
     }
 }
 
@@ -1205,11 +1205,11 @@ priv fn x_nonlocal(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, spec: XNonloc
 
 /// The blocks block `b` of `src` (closures in `table`) goes on to: its terminator's targets, the
 /// stubs of the block literals it makes and its block formal calls' exit chains and loop steps.
-priv fn x_src_successors(src: Cfg, table: blood.Column<blood.ClosureId, CfgClosure>, b: BlockId) -> Vec<BlockId> {
+priv fn x_src_successors(src: Cfg, table: bloody.Column<bloody.ClosureId, CfgClosure>, b: BlockId) -> Vec<BlockId> {
     let out = term_targets(src.block(b).term)
     for id in src.block(b).ops {
         match src.op(id) {
-            Op.Closure { closure } => if blood.Ordinal.index(closure) < table.rows.len() && table.rows[blood.Ordinal.index(closure)].inline is Option.Some { value: meta } { for s in meta.stubs { out.push(s.to) } }
+            Op.Closure { closure } => if bloody.Ordinal.index(closure) < table.rows.len() && table.rows[bloody.Ordinal.index(closure)].inline is Option.Some { value: meta } { for s in meta.stubs { out.push(s.to) } }
             Op.Call => for bc in src.block_calls {
                 if bc.op != id { continue }
                 if bc.leave is Option.Some { value: c } { out.push(c.entry) }
@@ -1236,7 +1236,7 @@ priv fn x_leave(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, mut chain: XChai
     for e in done { if e.0 == target { return e.1 } }
     if done.len() == 0 {
         let last = x_bl(w.c, leave.last)
-        d.blocks[blood.Ordinal.index(last)].term = Term.Goto { to: target }
+        d.blocks[bloody.Ordinal.index(last)].term = Term.Goto { to: target }
         let entry = x_bl(w.c, leave.entry)
         if on_fail { chain.fail_done.push((target, entry)) } else { chain.done.push((target, entry)) }
         return entry
@@ -1245,7 +1245,7 @@ priv fn x_leave(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, mut chain: XChai
     let work: Vec<BlockId> = [leave.entry]
     while work.len() != 0 {
         let b = work.pop() ?? break
-        let i = blood.Ordinal.index(b)
+        let i = bloody.Ordinal.index(b)
         if keep[i] { continue }
         keep[i] = true
         if b == leave.last { continue }
@@ -1259,7 +1259,7 @@ priv fn x_leave(mut x: XOut, mut d: XG, mut w: XWire, src: Cfg, mut chain: XChai
     let c = std.mem.replace<XCopied>(mut w.c, move saved_c)
     x_wire(mut x, mut d, mut w, src, keep, c)?
     let last = x_bl(c, leave.last)
-    d.blocks[blood.Ordinal.index(last)].term = Term.Goto { to: target }
+    d.blocks[bloody.Ordinal.index(last)].term = Term.Goto { to: target }
     let entry = x_bl(c, leave.entry)
     if on_fail { chain.fail_done.push((target, entry)) } else { chain.done.push((target, entry)) }
     entry

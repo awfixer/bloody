@@ -29,7 +29,7 @@ behind a structurally linear `Pty` handle.
   `Clear(Vec<(str, str)>)` (empty baseline).
 - `SpawnOptions { cwd = "", env = .Inherit, size = WinSize.new(24, 80), raw_win_args = .None }` —
   `SpawnOptions.new(size)`.
-- `PtySys` — `shareable extern service` backed by `pty.c` (`blood_pty_*`) on Linux/macOS and direct
+- `PtySys` — `shareable extern service` backed by `pty.c` (`bloody_pty_*`) on Linux/macOS and direct
   `kernel32.dll` calls on Windows.
 
 ### `Pty` lifecycle

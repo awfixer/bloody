@@ -2,15 +2,15 @@
 # Run outside the source tree, with neither a prior checkout nor a private std proof.
 # A valid compiler and sysroot can still take seconds to re-certify after a lossy archive.
 set -eu
-blood=${1:?usage: check-packaged-std.sh /absolute/path/to/extracted/blood}
-case "$blood" in /*) ;; *) exit 2 ;; esac
-work=$(mktemp -d "${TMPDIR:-/tmp}/blood-proof.XXXXXX")
+bloody=${1:?usage: check-packaged-std.sh /absolute/path/to/extracted/bloody}
+case "$bloody" in /*) ;; *) exit 2 ;; esac
+work=$(mktemp -d "${TMPDIR:-/tmp}/bdc-proof.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/app" "$work/home"
 printf '%s\n' 'Package { name: "probe" }' >"$work/app/package.bd"
 printf '%s\n' 'namespace probe;' 'fn size(text: str) -> u64 { text.len() }' >"$work/app/main.bd"
 if ! (cd "$work/app" && env -i PATH="$PATH" HOME="$work/home" XDG_CACHE_HOME="$work/home/.cache" \
-    BLOOD_QUERY_PROFILE=1 "$blood" --db "$work/db" check) >"$work/profile" 2>&1; then
+    BDC_QUERY_PROFILE=1 "$bloody" --db "$work/db" check) >"$work/profile" 2>&1; then
     cat "$work/profile" >&2
     exit 1
 fi
@@ -24,7 +24,7 @@ fi
 grep '^proofs prefix=' "$work/profile"
 test_rc=0
 (cd "$work/app" && env -i PATH="$PATH" HOME="$work/home" XDG_CACHE_HOME="$work/home/.cache" \
-    "$blood" --db "$work/db" test --list .) >"$work/tests" 2>&1 || test_rc=$?
+    "$bloody" --db "$work/db" test --list .) >"$work/tests" 2>&1 || test_rc=$?
 if grep -Eq '^(skipped )?(std|bind|cli|ws)\.' "$work/tests"; then
     cat "$work/tests" >&2
     printf '%s\n' 'packaged std: test --list leaked a std-store test' >&2

@@ -1,8 +1,8 @@
 /// Unit, validation, and mock-`llvm-profdata` end-to-end tests for `bdc profile --profdata`.
-namespace blood.drive;
+namespace bloody.drive;
 
 priv fn profdata_t_write_exec(path: str, body: str) needs { std.os.Libc } fails { std.os.Errno } {
-    blood.drive_core.write_rsp(path, body)?
+    bloody.drive_core.write_rsp(path, body)?
     if std.os.target_os() != 2u8 {
         let fd = std.os.open(path, std.os.O_RDONLY, 0)?
         defer { std.os.close_quiet(move fd) }
@@ -11,10 +11,10 @@ priv fn profdata_t_write_exec(path: str, body: str) needs { std.os.Libc } fails 
 }
 
 test "profile profdata: parser handles LLVM 23 IR, Apple Clang front-end, extreme u64, demangling, and ProfK2Labels join" {
-    let llvm_ir = "Instrumentation level: IR  entry_first = 0  instrument_loop_entries = 0\nTotal functions: 4\nMaximum function count: 18446744073709551615\nMaximum internal block count: 100\nTotal number of blocks: 12\nTotal count: 18446744073709551615\nTop 10 functions with the largest internal block counts: \n  blood$$app.hot$$00112233445566778899aabbccddeeff, max count = 18446744073709551615\n  ___blood_drop_t_abcdef0123456789, max count = 500\n  unit.c:blood$$app.priv$$fedcba9876543210, max count = 25\n  ns::fn(int, int), max count = 10\n\nDetailed summary:\n  ignored, max count = 9999\n"
+    let llvm_ir = "Instrumentation level: IR  entry_first = 0  instrument_loop_entries = 0\nTotal functions: 4\nMaximum function count: 18446744073709551615\nMaximum internal block count: 100\nTotal number of blocks: 12\nTotal count: 18446744073709551615\nTop 10 functions with the largest internal block counts: \n  bloody$$app.hot$$00112233445566778899aabbccddeeff, max count = 18446744073709551615\n  ___bloody_drop_t_abcdef0123456789, max count = 500\n  unit.c:bloody$$app.priv$$fedcba9876543210, max count = 25\n  ns::fn(int, int), max count = 10\n\nDetailed summary:\n  ignored, max count = 9999\n"
     let labels = Map.new<str, (str, str)>()
     labels.insert("00112233445566778899aabbccddeeff", ("app.hot_joined", "src/hot.bd"))
-    labels.insert("__blood_drop_t_abcdef0123456789", ("drop<Row>", "src/row.bd"))
+    labels.insert("__bloody_drop_t_abcdef0123456789", ("drop<Row>", "src/row.bd"))
     labels.insert("raw:ns::fn(int, int)", ("ns::fn_labeled", "src/ns.bd"))
     let .Ok(pd) = profdata_parse_show(llvm_ir, "ir.profdata", "/usr/bin/llvm-profdata-23", 0u64, 0u64, "", labels) else { assert false; return }
     assert pd.metric_kind == PROFILE_PROFDATA_METRIC_KIND
@@ -34,15 +34,15 @@ test "profile profdata: parser handles LLVM 23 IR, Apple Clang front-end, extrem
     assert pd.top[2u64].fn_name == "app.priv" && pd.top[2u64].count == 25u64
     assert pd.top[3u64].fn_name == "ns::fn_labeled" && pd.top[3u64].count == 10u64
 
-    // Standalone (no labels): Mach-O leading underscore and `__blood_drop_t_` fall back to prof_demangle.
-    let apple = "Counters:\r\n  warm:\r\n    Hash: 0x01\r\n    Counters: 1\r\n    Function count: 5\r\nInstrumentation level: Front-end\r\nFunctions shown: 1\r\nTotal functions: 3\r\nMaximum function count: 100\r\nMaximum internal block count: 1000\r\nTop 10 functions with the largest internal block counts: \r\n  _blood$$app.main$$1111222233334444, max count = 1000\r\n  __blood_drop_t_00ff, max count = 200\r\n  warm, max count = 5\r\n"
+    // Standalone (no labels): Mach-O leading underscore and `__bloody_drop_t_` fall back to prof_demangle.
+    let apple = "Counters:\r\n  warm:\r\n    Hash: 0x01\r\n    Counters: 1\r\n    Function count: 5\r\nInstrumentation level: Front-end\r\nFunctions shown: 1\r\nTotal functions: 3\r\nMaximum function count: 100\r\nMaximum internal block count: 1000\r\nTop 10 functions with the largest internal block counts: \r\n  _blood$$app.main$$1111222233334444, max count = 1000\r\n  __bloody_drop_t_00ff, max count = 200\r\n  warm, max count = 5\r\n"
     let .Ok(pd_a) = profdata_parse_show(apple, "a.profdata", "xcrun-llvm-profdata", 0u64, 15u64, "", Map.new<str, (str, str)>()) else { assert false; return }
     assert pd_a.level == "Front-end" && pd_a.functions_shown == Option.Some(1u64)
     assert pd_a.total_count is Option.None
     assert pd_a.pct_denominator == 1000u64
     assert pd_a.top.len() == 3u64
     assert pd_a.top[0u64].fn_name == "app.main" && pd_a.top[0u64].pct == 100.0
-    assert pd_a.top[1u64].fn_name == "__blood_drop_t_00ff" && pd_a.top[1u64].pct == 20.0
+    assert pd_a.top[1u64].fn_name == "__bloody_drop_t_00ff" && pd_a.top[1u64].pct == 20.0
     assert pd_a.top[2u64].fn_name == "warm" && pd_a.top[2u64].fn_count == Option.Some(5u64) && pd_a.top[2u64].pct == 0.5
 
     // `--fn` filter keeps only matching rows while keeping the profile-wide denominator (1000).
@@ -83,19 +83,19 @@ test "profile profdata: strips IR PGO semicolon prefix and rejects malformed sho
     labels.insert(hex_a.clone(), ("app.priv", "src/priv.bd"))
     labels.insert(hex_b.clone(), ("app.win", "src/win.bd"))
 
-    assert profdata_strip_file_prefix("shard0.ll;blood$$app.priv$$${hex_a}") == "blood$$app.priv$$${hex_a}"
-    assert profdata_strip_file_prefix("dir:1/shard0.ll;blood$$app.priv$$${hex_a}") == "blood$$app.priv$$${hex_a}"
-    assert profdata_strip_file_prefix("dir;1/unit.c:blood$$app.priv$$${hex_a}") == "blood$$app.priv$$${hex_a}"
+    assert profdata_strip_file_prefix("shard0.ll;bloody$$app.priv$$${hex_a}") == "bloody$$app.priv$$${hex_a}"
+    assert profdata_strip_file_prefix("dir:1/shard0.ll;bloody$$app.priv$$${hex_a}") == "bloody$$app.priv$$${hex_a}"
+    assert profdata_strip_file_prefix("dir;1/unit.c:bloody$$app.priv$$${hex_a}") == "bloody$$app.priv$$${hex_a}"
     assert profdata_strip_file_prefix("shard0.ll;_blood$$app.priv$$${hex_a}") == "_blood$$app.priv$$${hex_a}"
-    assert profdata_strip_file_prefix("C:\\dir\\unit.c:blood$$app.win$$${hex_b}") == "blood$$app.win$$${hex_b}"
-    assert profdata_strip_file_prefix("blood$$app.priv$$${hex_a}") == "blood$$app.priv$$${hex_a}"
+    assert profdata_strip_file_prefix("C:\\dir\\unit.c:bloody$$app.win$$${hex_b}") == "bloody$$app.win$$${hex_b}"
+    assert profdata_strip_file_prefix("bloody$$app.priv$$${hex_a}") == "bloody$$app.priv$$${hex_a}"
     assert profdata_strip_file_prefix("ns::fn") == "ns::fn"
-    assert profdata_strip_file_prefix("ns::blood$$app.priv$$${hex_a}") == "ns::blood$$app.priv$$${hex_a}"
+    assert profdata_strip_file_prefix("ns::bloody$$app.priv$$${hex_a}") == "ns::bloody$$app.priv$$${hex_a}"
     assert profdata_strip_file_prefix("shard0.ll;helper") == "shard0.ll;helper"
-    assert profdata_strip_file_prefix(";blood$$app.priv$$${hex_a}") == ";blood$$app.priv$$${hex_a}"
+    assert profdata_strip_file_prefix(";bloody$$app.priv$$${hex_a}") == ";bloody$$app.priv$$${hex_a}"
     assert profdata_strip_file_prefix("shard0.ll;") == "shard0.ll;"
 
-    let ir_semi = "Instrumentation level: IR  entry_first = 0\nFunctions shown: 0\nTotal functions: 3\nMaximum function count: 40\nMaximum internal block count: 80\nTop 10 functions with largest internal block counts: \n  shard0.ll;blood$$app.priv$$${hex_a}, max count = 80\n  dir:1/shard0.ll;blood$$app.win$$${hex_b}, max count = 20\n  ns::fn, max count = 5\n"
+    let ir_semi = "Instrumentation level: IR  entry_first = 0\nFunctions shown: 0\nTotal functions: 3\nMaximum function count: 40\nMaximum internal block count: 80\nTop 10 functions with largest internal block counts: \n  shard0.ll;bloody$$app.priv$$${hex_a}, max count = 80\n  dir:1/shard0.ll;bloody$$app.win$$${hex_b}, max count = 20\n  ns::fn, max count = 5\n"
     let .Ok(pd_ir) = profdata_parse_show(ir_semi, "ir.profdata", "llvm-profdata", 0u64, 10u64, "", labels) else { assert false; return }
     assert pd_ir.functions_shown == Option.Some(0u64) && pd_ir.top.len() == 3u64
     assert pd_ir.top[0u64].fn_name == "app.priv" && pd_ir.top[0u64].file == "src/priv.bd" && pd_ir.top[0u64].count == 80u64
@@ -143,17 +143,17 @@ test "profile profdata: strips IR PGO semicolon prefix and rejects malformed sho
 
 test "profile profdata: CLI parsing, flag conflicts, path sanitization, EFBIG message, and LlvmMatchCc discovery" {
     // ENTRY is optional when --profdata is given; both orders work.
-    let inv0 = parse_args(["profile", "--profdata", "out.profdata"], "st", blood.diag.RenderFormat.Tty)?
+    let inv0 = parse_args(["profile", "--profdata", "out.profdata"], "st", bloody.diag.RenderFormat.Tty)?
     match inv0.cmd {
         Command.Profile { req } => assert req.entry == "" && req.mode is ProfileMode.Profdata { path: "out.profdata" }
         _ => assert false
     }
-    let inv1 = parse_args(["profile", "--profdata", "out.profdata", "app.main", "--fn", "hot", "--limit", "5"], "st", blood.diag.RenderFormat.Tty)?
+    let inv1 = parse_args(["profile", "--profdata", "out.profdata", "app.main", "--fn", "hot", "--limit", "5"], "st", bloody.diag.RenderFormat.Tty)?
     match inv1.cmd {
         Command.Profile { req } => assert req.entry == "app.main" && req.mode is ProfileMode.Profdata { path: "out.profdata" } && req.filter == "hot" && req.limit == 5u64
         _ => assert false
     }
-    let inv2 = parse_args(["profile", "app.main", "--profdata=out.profraw"], "st", blood.diag.RenderFormat.Tty)?
+    let inv2 = parse_args(["profile", "app.main", "--profdata=out.profraw"], "st", bloody.diag.RenderFormat.Tty)?
     match inv2.cmd {
         Command.Profile { req } => assert req.entry == "app.main" && req.mode is ProfileMode.Profdata { path: "out.profraw" }
         _ => assert false
@@ -164,7 +164,7 @@ test "profile profdata: CLI parsing, flag conflicts, path sanitization, EFBIG me
     assert verb_help("profile").contains("--profdata=")
 
     // Without --profdata, ENTRY is still required.
-    assert (try parse_args(["profile"], "st", blood.diag.RenderFormat.Tty)) is Result.Err { error: CliError.MissingOperand { .. } }
+    assert (try parse_args(["profile"], "st", bloody.diag.RenderFormat.Tty)) is Result.Err { error: CliError.MissingOperand { .. } }
 
     // Empty / whitespace / control-char paths, NUL --fn, and +limit rejected.
     let bad_argvs: Vec<Vec<str>> = [
@@ -210,10 +210,10 @@ test "profile profdata: CLI parsing, flag conflicts, path sanitization, EFBIG me
         ["profile", "--prove", "--profdata", "a.profdata", "app.main", "--", "arg1"],
     ]
     for argv in bad_argvs {
-        assert (try parse_args(argv, "st", blood.diag.RenderFormat.Tty)) is Result.Err
+        assert (try parse_args(argv, "st", bloody.diag.RenderFormat.Tty)) is Result.Err
     }
     // --prove combines with --profdata when at least one target is provided.
-    match (parse_args(["profile", "--prove", "--profdata", "a.profdata", "app.main"], "st", blood.diag.RenderFormat.Tty)?).cmd {
+    match (parse_args(["profile", "--prove", "--profdata", "a.profdata", "app.main"], "st", bloody.diag.RenderFormat.Tty)?).cmd {
         Command.Profile { req } => assert req.entry == "app.main" && req.mode is ProfileMode.Prove { targets, profdata: Option.Some("a.profdata") } && targets == ["app.main"]
         _ => assert false
     }
@@ -221,8 +221,8 @@ test "profile profdata: CLI parsing, flag conflicts, path sanitization, EFBIG me
     assert profdata_incompatible_reason(ProfileRequest { entry: "app.main", mode: ProfileMode.Prove { targets: ["app.main"], profdata: Option.Some("a.profdata") }, release_only: true }) is Option.Some
 
     // Leading-dash and leading-@ paths are accepted by CLI and safely prefixed with `./`.
-    assert (try parse_args(["profile", "--profdata", "-odd.profraw"], "st", blood.diag.RenderFormat.Tty)) is Result.Ok
-    assert (try parse_args(["profile", "--profdata", "@rsp.profdata"], "st", blood.diag.RenderFormat.Tty)) is Result.Ok
+    assert (try parse_args(["profile", "--profdata", "-odd.profraw"], "st", bloody.diag.RenderFormat.Tty)) is Result.Ok
+    assert (try parse_args(["profile", "--profdata", "@rsp.profdata"], "st", bloody.diag.RenderFormat.Tty)) is Result.Ok
     assert profdata_safe_path_arg("-odd.profraw") == "./-odd.profraw"
     assert profdata_safe_path_arg("@rsp.profdata") == "./@rsp.profdata"
     assert profdata_safe_path_arg("@dir/a.profraw") == "./@dir/a.profraw"
@@ -233,33 +233,33 @@ test "profile profdata: CLI parsing, flag conflicts, path sanitization, EFBIG me
     let big_msg = profdata_io_err_msg("show", "/usr/bin/llvm-profdata", std.sys.IoKind.Other { code: std.os.EFBIG })
     assert big_msg.contains("capture limit") && !big_msg.contains("spawn") && !big_msg.contains("K2") && !big_msg.contains("V1")
 
-    // Missing tool hints always name BLOOD_LLVM_BIN and never expose K2/V1.
+    // Missing tool hints always name BDC_LLVM_BIN and never expose K2/V1.
     for os in [0u8, 1u8, 2u8] {
         let hint = profdata_missing_tool_msg(os)
-        assert hint.contains("BLOOD_LLVM_BIN") && hint.contains("llvm-profdata") && !hint.contains("K2") && !hint.contains("V1")
+        assert hint.contains("BDC_LLVM_BIN") && hint.contains("llvm-profdata") && !hint.contains("K2") && !hint.contains("V1")
     }
 
     // Tool discovery uses LlvmMatchCc (prefers xcrun over Homebrew keg on macOS with Apple Clang).
-    assert PROFILE_PROFDATA_TOOL_KIND == blood.drive_core.ToolKind.LlvmMatchCc
+    assert PROFILE_PROFDATA_TOOL_KIND == bloody.drive_core.ToolKind.LlvmMatchCc
     provide { std.os.Libc } {
-        let dir = blood.drive_core.scratch_work_dir("profdata-kind")?
+        let dir = bloody.drive_core.scratch_work_dir("profdata-kind")?
         defer { std.os.remove_all(dir) ?? () }
-        let keg = blood.drive_core.path_join_sep(dir, "keg")
-        std.fs_ops.ensure_parent(blood.drive_core.path_join_sep(keg, "x"))?
-        profdata_t_write_exec(blood.drive_core.path_join_sep(keg, "llvm-profdata"), "#!/bin/sh\n")?
+        let keg = bloody.drive_core.path_join_sep(dir, "keg")
+        std.fs_ops.ensure_parent(bloody.drive_core.path_join_sep(keg, "x"))?
+        profdata_t_write_exec(bloody.drive_core.path_join_sep(keg, "llvm-profdata"), "#!/bin/sh\n")?
         let xc = "/Library/Developer/CommandLineTools/usr/bin/llvm-profdata"
-        let picked = blood.drive_core.find_host_tool_with(PROFILE_PROFDATA_TOOL, PROFILE_PROFDATA_TOOL_KIND, blood.drive_core.HostToolProbe {
+        let picked = bloody.drive_core.find_host_tool_with(PROFILE_PROFDATA_TOOL, PROFILE_PROFDATA_TOOL_KIND, bloody.drive_core.HostToolProbe {
             os: 1u8,
             cc_path: "/usr/bin/clang",
             extra_llvm_dirs: Option.Some([keg]),
-            xcrun_mode: blood.drive_core.XcrunProbe.Fixed { path: xc.clone() },
+            xcrun_mode: bloody.drive_core.XcrunProbe.Fixed { path: xc.clone() },
         })
         assert picked == Option.Some(xc)
-        let absent = blood.drive_core.find_host_tool_with(PROFILE_PROFDATA_TOOL, PROFILE_PROFDATA_TOOL_KIND, blood.drive_core.HostToolProbe {
+        let absent = bloody.drive_core.find_host_tool_with(PROFILE_PROFDATA_TOOL, PROFILE_PROFDATA_TOOL_KIND, bloody.drive_core.HostToolProbe {
             os: 0u8,
             extra_llvm_dirs: Option.Some([]),
             linux_usr_bin: "",
-            xcrun_mode: blood.drive_core.XcrunProbe.Disabled,
+            xcrun_mode: bloody.drive_core.XcrunProbe.Disabled,
         })
         assert absent is Option.None
     }
@@ -268,37 +268,37 @@ test "profile profdata: CLI parsing, flag conflicts, path sanitization, EFBIG me
 test "profile profdata: end-to-end direct inspect, .profraw merge + scratch cleanup, sorted dir merge, banner/JSON, and errors" {
     if std.os.target_os() == 2u8 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        let root = blood.drive_core.scratch_work_dir("profdata-e2e")?
+        let root = bloody.drive_core.scratch_work_dir("profdata-e2e")?
         defer { std.os.remove_all(root) ?? () }
-        let bin_dir = blood.drive_core.path_join_sep(root, "bin")
-        let log_file = blood.drive_core.path_join_sep(root, "calls.log")
-        let fail_flag = blood.drive_core.path_join_sep(root, "fail-merge")
-        let fail_show_flag = blood.drive_core.path_join_sep(root, "fail-show")
+        let bin_dir = bloody.drive_core.path_join_sep(root, "bin")
+        let log_file = bloody.drive_core.path_join_sep(root, "calls.log")
+        let fail_flag = bloody.drive_core.path_join_sep(root, "fail-merge")
+        let fail_show_flag = bloody.drive_core.path_join_sep(root, "fail-show")
         std.sys.Fs.make_dir_all(bin_dir)?
-        let script_path = blood.drive_core.path_join_sep(bin_dir, "llvm-profdata")
-        let script = "#!/bin/sh\nsub=\"$$1\"\nprintf '%s' \"$$sub\" >> \"$log_file\"\nshift\nfor a in \"$$@\"; do printf '|%s' \"$$a\" >> \"$log_file\"; done\nprintf '\\n' >> \"$log_file\"\nif [ \"$$sub\" = 'merge' ] && [ -f \"$fail_flag\" ]; then\n  echo 'error: unsupported instrumentation profile format version 99' >&2\n  exit 1\nfi\nif [ \"$$sub\" = 'show' ] && [ -f \"$fail_show_flag\" ]; then\n  echo 'error: truncated profile data' >&2\n  exit 1\nfi\ntopn=0\nfor a in \"$$@\"; do\n  if [ \"$$prev\" = '-o' ]; then\n    printf 'merged' > \"$$a\"\n    exit 0\n  fi\n  case \"$$a\" in --topn=*) topn=\"$$a\" ;; esac\n  prev=\"$$a\"\ndone\nif [ \"$$topn\" = '--topn=1000000' ]; then\n  echo 'Instrumentation level: Front-end'\n  echo 'Total functions: 5'\n  echo 'Maximum function count: 500'\n  echo 'Maximum internal block count: 1000'\n  echo 'Total count: 2000'\n  echo 'Top 1000000 functions with the largest internal block counts: '\n  echo '  r1, max count = 1000'\n  echo '  r2, max count = 800'\n  echo '  r3, max count = 600'\n  echo '  blood$$app.rank4$$aaaa1111, max count = 400'\n  echo '  r5, max count = 200'\n  exit 0\nfi\necho 'Instrumentation level: Front-end'\necho 'Total functions: 2'\necho 'Maximum function count: 10'\necho 'Maximum internal block count: 200'\necho 'Total count: 250'\necho 'Top 10 functions with the largest internal block counts: '\necho '  blood$$app.work$$0011223344556677, max count = 200'\necho '  __blood_drop_t_abcd, max count = 50'\n"
+        let script_path = bloody.drive_core.path_join_sep(bin_dir, "llvm-profdata")
+        let script = "#!/bin/sh\nsub=\"$$1\"\nprintf '%s' \"$$sub\" >> \"$log_file\"\nshift\nfor a in \"$$@\"; do printf '|%s' \"$$a\" >> \"$log_file\"; done\nprintf '\\n' >> \"$log_file\"\nif [ \"$$sub\" = 'merge' ] && [ -f \"$fail_flag\" ]; then\n  echo 'error: unsupported instrumentation profile format version 99' >&2\n  exit 1\nfi\nif [ \"$$sub\" = 'show' ] && [ -f \"$fail_show_flag\" ]; then\n  echo 'error: truncated profile data' >&2\n  exit 1\nfi\ntopn=0\nfor a in \"$$@\"; do\n  if [ \"$$prev\" = '-o' ]; then\n    printf 'merged' > \"$$a\"\n    exit 0\n  fi\n  case \"$$a\" in --topn=*) topn=\"$$a\" ;; esac\n  prev=\"$$a\"\ndone\nif [ \"$$topn\" = '--topn=1000000' ]; then\n  echo 'Instrumentation level: Front-end'\n  echo 'Total functions: 5'\n  echo 'Maximum function count: 500'\n  echo 'Maximum internal block count: 1000'\n  echo 'Total count: 2000'\n  echo 'Top 1000000 functions with the largest internal block counts: '\n  echo '  r1, max count = 1000'\n  echo '  r2, max count = 800'\n  echo '  r3, max count = 600'\n  echo '  bloody$$app.rank4$$aaaa1111, max count = 400'\n  echo '  r5, max count = 200'\n  exit 0\nfi\necho 'Instrumentation level: Front-end'\necho 'Total functions: 2'\necho 'Maximum function count: 10'\necho 'Maximum internal block count: 200'\necho 'Total count: 250'\necho 'Top 10 functions with the largest internal block counts: '\necho '  bloody$$app.work$$0011223344556677, max count = 200'\necho '  __bloody_drop_t_abcd, max count = 50'\n"
         profdata_t_write_exec(script_path, script)?
 
-        let old_llvm_bin = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_LLVM_BIN") } ?? ""
+        let old_llvm_bin = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_LLVM_BIN") } ?? ""
         defer {
-            blood.drive_core.host_setenv("BLOOD_LLVM_BIN", old_llvm_bin)
+            bloody.drive_core.host_setenv("BDC_LLVM_BIN", old_llvm_bin)
         }
-        blood.drive_core.host_setenv("BLOOD_LLVM_BIN", bin_dir)
+        bloody.drive_core.host_setenv("BDC_LLVM_BIN", bin_dir)
 
         // 1. Direct .profdata file: no merge, banner + demangled rows in text, metric_kind + warning in JSON.
-        let direct = blood.drive_core.path_join_sep(root, "app.profdata")
-        blood.drive_core.write_rsp(direct, "fake")?
+        let direct = bloody.drive_core.path_join_sep(root, "app.profdata")
+        bloody.drive_core.write_rsp(direct, "fake")?
         let req_direct = ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: direct.clone() }, limit: 10u64 }
-        let txt = profile_profdata_standalone(req_direct, "1234abcd", blood.diag.RenderFormat.Tty)
+        let txt = profile_profdata_standalone(req_direct, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert txt.code == 0u8
         assert txt.text.contains(PROFILE_PROFDATA_WARNING)
-        assert txt.text.contains("app.work") && txt.text.contains("__blood_drop_t_abcd")
+        assert txt.text.contains("app.work") && txt.text.contains("__bloody_drop_t_abcd")
         assert txt.text.contains("100.0%") && txt.text.contains("25.0%") && txt.text.contains("% of max=200")
         assert !txt.text.contains("K2") && !txt.text.contains("V1")
         let log1 = std.sys.Fs.read_text(log_file) ?? ""
         assert !log1.contains("merge|") && log1.contains("show|--instr|--topn=10|$direct")
 
-        let js = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: direct.clone() }, limit: 10u64 }, "1234abcd", blood.diag.RenderFormat.Json)
+        let js = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: direct.clone() }, limit: 10u64 }, "1234abcd", bloody.diag.RenderFormat.Json)
         assert js.code == 0u8
         let j_trim = js.text.trim()
         assert j_trim.contains("\"metric_kind\":\"execution_counts_not_cpu_time\"")
@@ -308,31 +308,31 @@ test "profile profdata: end-to-end direct inspect, .profraw merge + scratch clea
         assert dpd.metric_kind == "execution_counts_not_cpu_time" && dpd.merged_inputs == 0u64 && dpd.top.len() == 2u64
 
         // 2. Single .profraw file: merges into scratch and deletes scratch dir on return.
-        blood.drive_core.write_rsp(log_file, "")?
-        let single_raw = blood.drive_core.path_join_sep(root, "one.profraw")
-        blood.drive_core.write_rsp(single_raw, "raw")?
-        let res_raw = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: single_raw.clone() }, limit: 5u64 }, "1234abcd", blood.diag.RenderFormat.Tty)
+        bloody.drive_core.write_rsp(log_file, "")?
+        let single_raw = bloody.drive_core.path_join_sep(root, "one.profraw")
+        bloody.drive_core.write_rsp(single_raw, "raw")?
+        let res_raw = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: single_raw.clone() }, limit: 5u64 }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert res_raw.code == 0u8 && res_raw.text.contains("merged=1 .profraw")
         let log2_lines = [ln.clone() for ln in (std.sys.Fs.read_text(log_file) ?? "").trim().split("\n") if ln != ""]
         assert log2_lines.len() == 2u64
         let mparts = log2_lines[0u64].split("|")
         assert mparts.len() == 5u64 && mparts[0u64] == "merge" && mparts[1u64] == "-sparse" && mparts[2u64] == "-o" && mparts[4u64] == single_raw
-        let scratch_dir = blood.drive_core.path_parent_dir(mparts[3u64])
+        let scratch_dir = bloody.drive_core.path_parent_dir(mparts[3u64])
         assert scratch_dir != "" && !(std.os.exists(scratch_dir) ?? true)
 
         // 3. Directory of .profraw files: sorted deterministically, ignores non-.profraw and subdirs.
-        blood.drive_core.write_rsp(log_file, "")?
-        let raw_dir = blood.drive_core.path_join_sep(root, "raws")
+        bloody.drive_core.write_rsp(log_file, "")?
+        let raw_dir = bloody.drive_core.path_join_sep(root, "raws")
         std.sys.Fs.make_dir_all(raw_dir)?
-        let p_z = blood.drive_core.path_join_sep(raw_dir, "z.profraw")
-        let p_a = blood.drive_core.path_join_sep(raw_dir, "a.profraw")
-        let p_m = blood.drive_core.path_join_sep(raw_dir, "m.profraw")
-        blood.drive_core.write_rsp(p_z, "z")?
-        blood.drive_core.write_rsp(p_a, "a")?
-        blood.drive_core.write_rsp(p_m, "m")?
-        blood.drive_core.write_rsp(blood.drive_core.path_join_sep(raw_dir, "notes.txt"), "skip")?
-        std.sys.Fs.make_dir_all(blood.drive_core.path_join_sep(raw_dir, "sub.profraw"))?
-        let res_dir = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: raw_dir.clone() }, limit: 10u64 }, "1234abcd", blood.diag.RenderFormat.Json)
+        let p_z = bloody.drive_core.path_join_sep(raw_dir, "z.profraw")
+        let p_a = bloody.drive_core.path_join_sep(raw_dir, "a.profraw")
+        let p_m = bloody.drive_core.path_join_sep(raw_dir, "m.profraw")
+        bloody.drive_core.write_rsp(p_z, "z")?
+        bloody.drive_core.write_rsp(p_a, "a")?
+        bloody.drive_core.write_rsp(p_m, "m")?
+        bloody.drive_core.write_rsp(bloody.drive_core.path_join_sep(raw_dir, "notes.txt"), "skip")?
+        std.sys.Fs.make_dir_all(bloody.drive_core.path_join_sep(raw_dir, "sub.profraw"))?
+        let res_dir = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: raw_dir.clone() }, limit: 10u64 }, "1234abcd", bloody.diag.RenderFormat.Json)
         assert res_dir.code == 0u8
         let dec_dir = std.json.decode<ProfileReport>(res_dir.text.trim())?
         let Option.Some(pd_dir) = dec_dir.profdata else { assert false; return }
@@ -340,29 +340,29 @@ test "profile profdata: end-to-end direct inspect, .profraw merge + scratch clea
         let log3_lines = [ln.clone() for ln in (std.sys.Fs.read_text(log_file) ?? "").trim().split("\n") if ln != ""]
         let dparts = log3_lines[0u64].split("|")
         assert dparts.len() == 7u64 && dparts[4u64] == p_a && dparts[5u64] == p_m && dparts[6u64] == p_z
-        assert !(std.os.exists(blood.drive_core.path_parent_dir(dparts[3u64])) ?? true)
+        assert !(std.os.exists(bloody.drive_core.path_parent_dir(dparts[3u64])) ?? true)
 
-        // 4. Version mismatch on merge surfaces stderr + BLOOD_LLVM_BIN hint and cleans scratch.
-        blood.drive_core.write_rsp(log_file, "")?
-        blood.drive_core.write_rsp(fail_flag, "1")?
-        let res_fail = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: raw_dir }, limit: 10u64 }, "1234abcd", blood.diag.RenderFormat.Tty)
-        assert res_fail.code != 0u8 && res_fail.text.contains("unsupported") && res_fail.text.contains("BLOOD_LLVM_BIN")
+        // 4. Version mismatch on merge surfaces stderr + BDC_LLVM_BIN hint and cleans scratch.
+        bloody.drive_core.write_rsp(log_file, "")?
+        bloody.drive_core.write_rsp(fail_flag, "1")?
+        let res_fail = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: raw_dir }, limit: 10u64 }, "1234abcd", bloody.diag.RenderFormat.Tty)
+        assert res_fail.code != 0u8 && res_fail.text.contains("unsupported") && res_fail.text.contains("BDC_LLVM_BIN")
         let log4_lines = [ln.clone() for ln in (std.sys.Fs.read_text(log_file) ?? "").trim().split("\n") if ln != ""]
         let fparts = log4_lines[0u64].split("|")
-        assert fparts.len() >= 4u64 && !(std.os.exists(blood.drive_core.path_parent_dir(fparts[3u64])) ?? true)
+        assert fparts.len() >= 4u64 && !(std.os.exists(bloody.drive_core.path_parent_dir(fparts[3u64])) ?? true)
 
         // 5. Missing path and empty directory error cleanly.
-        let miss = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: blood.drive_core.path_join_sep(root, "nope.profdata") } }, "1234abcd", blood.diag.RenderFormat.Tty)
+        let miss = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: bloody.drive_core.path_join_sep(root, "nope.profdata") } }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert miss.code != 0u8 && miss.text.contains("not found")
-        let empty_dir = blood.drive_core.path_join_sep(root, "empty")
+        let empty_dir = bloody.drive_core.path_join_sep(root, "empty")
         std.sys.Fs.make_dir_all(empty_dir)?
-        blood.drive_core.write_rsp(blood.drive_core.path_join_sep(empty_dir, "ignore.log"), "x")?
-        let empty_res = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: empty_dir } }, "1234abcd", blood.diag.RenderFormat.Tty)
+        bloody.drive_core.write_rsp(bloody.drive_core.path_join_sep(empty_dir, "ignore.log"), "x")?
+        let empty_res = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: empty_dir } }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert empty_res.code != 0u8 && empty_res.text.contains("no .profraw files found")
 
         // 6. --fn finds a match ranked outside global --limit by passing --topn=PROFILE_PROFDATA_MAX_LIMIT.
-        blood.drive_core.write_rsp(log_file, "")?
-        let flt_res = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: direct.clone() }, filter: "rank4", limit: 1u64 }, "1234abcd", blood.diag.RenderFormat.Json)
+        bloody.drive_core.write_rsp(log_file, "")?
+        let flt_res = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: direct.clone() }, filter: "rank4", limit: 1u64 }, "1234abcd", bloody.diag.RenderFormat.Json)
         assert flt_res.code == 0u8
         let flt_dec = std.json.decode<ProfileReport>(flt_res.text.trim())?
         let Option.Some(flt_pd) = flt_dec.profdata else { assert false; return }
@@ -371,28 +371,28 @@ test "profile profdata: end-to-end direct inspect, .profraw merge + scratch clea
         assert log_flt.contains("show|--instr|--topn=1000000|--function=rank4|$direct")
 
         // 7. Non-zero `llvm-profdata show` exit returns exit code 1 with stderr surfaced.
-        blood.drive_core.write_rsp(fail_show_flag, "1")?
-        let show_fail = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: direct }, limit: 5u64 }, "1234abcd", blood.diag.RenderFormat.Tty)
+        bloody.drive_core.write_rsp(fail_show_flag, "1")?
+        let show_fail = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: direct }, limit: 5u64 }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert show_fail.code == 1u8 && show_fail.text.contains("truncated profile data")
 
         // 8. Direct incompatible ProfileRequest (including --runs, --bytes, bad --fn) returns exit code 2.
-        let bad_req = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, save: Option.Some("t") }, "1234abcd", blood.diag.RenderFormat.Tty)
+        let bad_req = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, save: Option.Some("t") }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert bad_req.code == 2u8
-        let bad_asm = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Asm {}, filter: "hot" }, "1234abcd", blood.diag.RenderFormat.Tty)
+        let bad_asm = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Asm {}, filter: "hot" }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert bad_asm.code == 2u8
-        let bad_bytes = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, bytes: 64u64 }, "1234abcd", blood.diag.RenderFormat.Tty)
+        let bad_bytes = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, bytes: 64u64 }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert bad_bytes.code == 2u8
-        let bad_runs = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, runs: 2u64 }, "1234abcd", blood.diag.RenderFormat.Tty)
+        let bad_runs = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, runs: 2u64 }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert bad_runs.code == 2u8
-        let bad_warmup = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, warmup: 0u64 }, "1234abcd", blood.diag.RenderFormat.Tty)
+        let bad_warmup = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, warmup: 0u64 }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert bad_warmup.code == 2u8
-        let bad_allow = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, allow_exit: [0u8, 1u8] }, "1234abcd", blood.diag.RenderFormat.Tty)
+        let bad_allow = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, allow_exit: [0u8, 1u8] }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert bad_allow.code == 2u8
-        let bad_nock = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, no_checksum: true }, "1234abcd", blood.diag.RenderFormat.Tty)
+        let bad_nock = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, no_checksum: true }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert bad_nock.code == 2u8
-        let bad_fn = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, filter: "-flag" }, "1234abcd", blood.diag.RenderFormat.Tty)
+        let bad_fn = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, filter: "-flag" }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert bad_fn.code == 2u8
-        let bad_fn_ctrl = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, filter: "a\nb" }, "1234abcd", blood.diag.RenderFormat.Tty)
+        let bad_fn_ctrl = profile_profdata_standalone(ProfileRequest { entry: "", mode: ProfileMode.Profdata { path: "x.profdata" }, filter: "a\nb" }, "1234abcd", bloody.diag.RenderFormat.Tty)
         assert bad_fn_ctrl.code == 2u8
     }
 }

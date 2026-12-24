@@ -1,10 +1,10 @@
 /// Expressions: each surface expression to canonical nodes in wire preorder, with binder levels
 /// and open entries. Owned by the expressions child; control forms are `control.bd`'s. The canonical shapes are
-/// what `blood.codec` decodes from Rust's bytes (`src/codec_nonliteral.bd`, `codec_expr*.bd`);
+/// what `bloody.codec` decodes from Rust's bytes (`src/codec_nonliteral.bd`, `codec_expr*.bd`);
 /// sugar Rust stores rewritten (format strings, `while`, `+=`, `return`, `a ?? b`, `region`
 /// spelled `provide { Arena }`) is rewritten exactly as Rust does or refused as `Unsupported`.
 /// Spec: `resolve_spec.bd`, `expr_spec.bd`.
-namespace blood.resolve;
+namespace bloody.resolve;
 
 /// `c.s.exprs[e]` in `scope` as a node of `c.d.exprs`, its id reserved before its children.
 /// A `Path`/`Field` chain is one name for `lookup`: a binder is `Param`/`Local` (then `Field`s),
@@ -17,38 +17,38 @@ namespace blood.resolve;
 @derive(Copy)
 priv enum FieldChainRoot { LocalOrParam { level: u32, steps: u64 }, NonPath, NeedLookup }
 
-priv fn classify_field_root(c: Ctx, scope: Scope, start: blood.SurfaceExprId) -> FieldChainRoot {
+priv fn classify_field_root(c: Ctx, scope: Scope, start: bloody.SurfaceExprId) -> FieldChainRoot {
     let cur = start.index()
     let steps: u64 = 0
     let limit = c.s.exprs.len()
     loop {
         if cur >= limit || steps >= limit { break FieldChainRoot.NonPath }
         match c.s.exprs[cur].kind {
-            blood.SurfaceExprKind.Path { name } => {
+            bloody.SurfaceExprKind.Path { name } => {
                 match level_of(c, scope, name) {
                     Option.Some(level) => break FieldChainRoot.LocalOrParam { level, steps }
                     Option.None => break FieldChainRoot.NeedLookup
                 }
             }
-            blood.SurfaceExprKind.Field { base, .. } => { cur = base.index(); steps = steps + 1 }
-            blood.SurfaceExprKind.Pinned { .. } | blood.SurfaceExprKind.Applied { .. } => break FieldChainRoot.NeedLookup
+            bloody.SurfaceExprKind.Field { base, .. } => { cur = base.index(); steps = steps + 1 }
+            bloody.SurfaceExprKind.Pinned { .. } | bloody.SurfaceExprKind.Applied { .. } => break FieldChainRoot.NeedLookup
             _ => break FieldChainRoot.NonPath
         }
     }
 }
 
-priv fn emit_local_field_chain(mut c: Ctx, e: blood.SurfaceExprId, level: u32, steps: u64, at: blood.TextSpan) -> std.meta.ExprNode fails { blood.Rejected, blood.Unsupported } {
+priv fn emit_local_field_chain(mut c: Ctx, e: bloody.SurfaceExprId, level: u32, steps: u64, at: bloody.TextSpan) -> std.meta.ExprNode fails { bloody.Rejected, bloody.Unsupported } {
     if c.depth + c.wire_extra + steps + 2 >= MAX_WIRE_RESOLVE_DEPTH { fail depth_reject(at) }
     let limit = c.s.exprs.len()
     let fnames: Vec<str> = Vec.with_capacity<str>(steps + 2)
-    let bspans: Vec<blood.TextSpan> = Vec.with_capacity<blood.TextSpan>(steps + 2)
+    let bspans: Vec<bloody.TextSpan> = Vec.with_capacity<bloody.TextSpan>(steps + 2)
     let cur = e.index()
     loop {
-        if cur >= limit || fnames.len() >= limit { fail gap(at, blood.Feature.Construct { what: blood.Construct.Malformed }) }
+        if cur >= limit || fnames.len() >= limit { fail gap(at, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
         match c.s.exprs[cur].kind {
-            blood.SurfaceExprKind.Field { base, name } => {
+            bloody.SurfaceExprKind.Field { base, name } => {
                 let bidx = base.index()
-                if bidx >= limit { fail gap(at, blood.Feature.Construct { what: blood.Construct.Malformed }) }
+                if bidx >= limit { fail gap(at, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
                 fnames.push(name.clone())
                 bspans.push(c.s.exprs[bidx].span)
                 cur = bidx
@@ -79,7 +79,7 @@ priv fn emit_local_field_chain(mut c: Ctx, e: blood.SurfaceExprId, level: u32, s
     std.meta.ExprNode.Field { field: fnames.pop() ?? "", base: bids[0] }
 }
 
-priv fn emit_two_field_fast(mut c: Ctx, id: std.meta.Expr, base: blood.SurfaceExprId, base_name: str, move field_name: str, span: blood.TextSpan) -> std.meta.ExprNode fails { blood.Rejected, blood.Unsupported } {
+priv fn emit_two_field_fast(mut c: Ctx, id: std.meta.Expr, base: bloody.SurfaceExprId, base_name: str, move field_name: str, span: bloody.TextSpan) -> std.meta.ExprNode fails { bloody.Rejected, bloody.Unsupported } {
     let Option.Some(hit) = lookup_two_mut(mut c, base_name, field_name, span, LookupHint.Suggest)? else {
         fail unbound(span, "${base_name}.${field_name}")
     }
@@ -111,7 +111,7 @@ priv fn emit_two_field_fast(mut c: Ctx, id: std.meta.Expr, base: blood.SurfaceEx
                 if recording(c) && is_orig {
                     push_ref_site(mut c, if self_owner { .None } else { .Some(owner) }, self_owner, bspan, 1u16, true, .Some(id.id.to_u32()))
                 }
-                add_open(mut c, blood.Open.TypeArgs { expr: id.id.to_u32() })
+                add_open(mut c, bloody.Open.TypeArgs { expr: id.id.to_u32() })
                 std.meta.ExprNode.EnumInit { ty: target, type_args: [], variant: field_name, fields: [] }
             }
         }
@@ -133,9 +133,9 @@ priv fn emit_two_field_fast(mut c: Ctx, id: std.meta.Expr, base: blood.SurfaceEx
 /// expression family. Names and fields, literals and aggregates, calls, block forms and
 /// operators each live in their own `expr_*` function below; every `control.bd` form
 /// (match, loops, closures, regions) goes to `control`, and sugar `Quote` lowers first.
-pub fn expr(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId) -> std.meta.Expr fails { blood.Rejected, blood.Unsupported } {
+pub fn expr(mut c: Ctx, scope: Scope, e: bloody.SurfaceExprId) -> std.meta.Expr fails { bloody.Rejected, bloody.Unsupported } {
     let idx = e.index()
-    if idx >= c.s.exprs.len() { fail gap(blood.TextSpan { lo: 0, hi: 0 }, blood.Feature.Construct { what: blood.Construct.Malformed }) }
+    if idx >= c.s.exprs.len() { fail gap(bloody.TextSpan { lo: 0, hi: 0 }, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
     let span = c.s.exprs[idx].span
     let prev_depth = c.depth
     enter_depth(mut c, span)?
@@ -145,20 +145,20 @@ pub fn expr(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId) -> std.meta.Expr f
     c.expr_offset = span.lo
     c.expr_end = span.hi
     let result: std.meta.Expr = match c.s.exprs[idx].kind {
-        blood.SurfaceExprKind.Path { .. } | blood.SurfaceExprKind.Field { .. } => expr_name(mut c, scope, e, idx, span)?,
-        blood.SurfaceExprKind.Lit { .. } | blood.SurfaceExprKind.Tuple { .. } | blood.SurfaceExprKind.Construct { .. }
-        | blood.SurfaceExprKind.ImplicitVariant { .. } | blood.SurfaceExprKind.Hole { .. } => expr_literal(mut c, scope, e, idx, span)?,
-        blood.SurfaceExprKind.DotCall { .. } | blood.SurfaceExprKind.Call { .. } => expr_call(mut c, scope, idx, span)?,
-        blood.SurfaceExprKind.Block { .. } | blood.SurfaceExprKind.Let { .. } | blood.SurfaceExprKind.If { .. } => expr_control(mut c, scope, e, idx, span)?,
-        blood.SurfaceExprKind.Binary { .. } | blood.SurfaceExprKind.Unary { .. } | blood.SurfaceExprKind.Assign { .. }
-        | blood.SurfaceExprKind.Index { .. } | blood.SurfaceExprKind.ByteSlice { .. } | blood.SurfaceExprKind.Propagate { .. }
-        | blood.SurfaceExprKind.Move { .. } | blood.SurfaceExprKind.Return { .. } | blood.SurfaceExprKind.Fail { .. }
-        | blood.SurfaceExprKind.Default { .. } | blood.SurfaceExprKind.TryResult { .. } | blood.SurfaceExprKind.Assert { .. } => expr_flow(mut c, scope, idx, span)?,
-        blood.SurfaceExprKind.Match | blood.SurfaceExprKind.Try | blood.SurfaceExprKind.Is | blood.SurfaceExprKind.LetPat
-        | blood.SurfaceExprKind.For | blood.SurfaceExprKind.TailLoop | blood.SurfaceExprKind.While | blood.SurfaceExprKind.Recur | blood.SurfaceExprKind.Break
-        | blood.SurfaceExprKind.Closure | blood.SurfaceExprKind.Provide | blood.SurfaceExprKind.List
-        | blood.SurfaceExprKind.Repeat | blood.SurfaceExprKind.Defer | blood.SurfaceExprKind.Errdefer | blood.SurfaceExprKind.Scope | blood.SurfaceExprKind.All | blood.SurfaceExprKind.Race | blood.SurfaceExprKind.Fork | blood.SurfaceExprKind.WithTimeout => control(mut c, scope, e)?
-        blood.SurfaceExprKind.Quote { body } => match quote_lower(mut c, scope, e, body)? {
+        bloody.SurfaceExprKind.Path { .. } | bloody.SurfaceExprKind.Field { .. } => expr_name(mut c, scope, e, idx, span)?,
+        bloody.SurfaceExprKind.Lit { .. } | bloody.SurfaceExprKind.Tuple { .. } | bloody.SurfaceExprKind.Construct { .. }
+        | bloody.SurfaceExprKind.ImplicitVariant { .. } | bloody.SurfaceExprKind.Hole { .. } => expr_literal(mut c, scope, e, idx, span)?,
+        bloody.SurfaceExprKind.DotCall { .. } | bloody.SurfaceExprKind.Call { .. } => expr_call(mut c, scope, idx, span)?,
+        bloody.SurfaceExprKind.Block { .. } | bloody.SurfaceExprKind.Let { .. } | bloody.SurfaceExprKind.If { .. } => expr_control(mut c, scope, e, idx, span)?,
+        bloody.SurfaceExprKind.Binary { .. } | bloody.SurfaceExprKind.Unary { .. } | bloody.SurfaceExprKind.Assign { .. }
+        | bloody.SurfaceExprKind.Index { .. } | bloody.SurfaceExprKind.ByteSlice { .. } | bloody.SurfaceExprKind.Propagate { .. }
+        | bloody.SurfaceExprKind.Move { .. } | bloody.SurfaceExprKind.Return { .. } | bloody.SurfaceExprKind.Fail { .. }
+        | bloody.SurfaceExprKind.Default { .. } | bloody.SurfaceExprKind.TryResult { .. } | bloody.SurfaceExprKind.Assert { .. } => expr_flow(mut c, scope, idx, span)?,
+        bloody.SurfaceExprKind.Match | bloody.SurfaceExprKind.Try | bloody.SurfaceExprKind.Is | bloody.SurfaceExprKind.LetPat
+        | bloody.SurfaceExprKind.For | bloody.SurfaceExprKind.TailLoop | bloody.SurfaceExprKind.While | bloody.SurfaceExprKind.Recur | bloody.SurfaceExprKind.Break
+        | bloody.SurfaceExprKind.Closure | bloody.SurfaceExprKind.Provide | bloody.SurfaceExprKind.List
+        | bloody.SurfaceExprKind.Repeat | bloody.SurfaceExprKind.Defer | bloody.SurfaceExprKind.Errdefer | bloody.SurfaceExprKind.Scope | bloody.SurfaceExprKind.All | bloody.SurfaceExprKind.Race | bloody.SurfaceExprKind.Fork | bloody.SurfaceExprKind.WithTimeout => control(mut c, scope, e)?
+        bloody.SurfaceExprKind.Quote { body } => match quote_lower(mut c, scope, e, body)? {
             Option.Some(value) => expr(mut c, scope, value)?
             Option.None => { let x = c.s.exprs[idx].clone(); expr_value(mut c, scope, x)? }
         }
@@ -173,9 +173,9 @@ pub fn expr(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId) -> std.meta.Expr f
 /// Paths and field chains: the two name forms a lookup reads whole. A bare binder is
 /// `Param`/`Local`; a field chain is the binder then a `Field` per step, or the resolved
 /// definition. A fieldless variant `E.V` becomes an `EnumInit`.
-fn expr_name(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span: blood.TextSpan) -> std.meta.Expr fails { blood.Rejected, blood.Unsupported } {
+fn expr_name(mut c: Ctx, scope: Scope, e: bloody.SurfaceExprId, idx: u64, span: bloody.TextSpan) -> std.meta.Expr fails { bloody.Rejected, bloody.Unsupported } {
     match c.s.exprs[idx].kind {
-        blood.SurfaceExprKind.Path { name } => {
+        bloody.SurfaceExprKind.Path { name } => {
             match level_of(c, scope, name) {
                 Option.Some(k) => {
                     let id = reserve_expr(mut c)
@@ -193,12 +193,12 @@ fn expr_name(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span: b
                 }
             }
         }
-        blood.SurfaceExprKind.Field { base, name } => {
+        bloody.SurfaceExprKind.Field { base, name } => {
             let fname = name.clone()
             let bidx = base.index()
             if bidx < c.s.exprs.len() {
                 match c.s.exprs[bidx].kind {
-                    blood.SurfaceExprKind.Path { name: bname } => match level_of(c, scope, bname) {
+                    bloody.SurfaceExprKind.Path { name: bname } => match level_of(c, scope, bname) {
                         Option.Some(k) => {
                             let id = reserve_expr(mut c)
                             let bspan = c.s.exprs[bidx].span
@@ -216,7 +216,7 @@ fn expr_name(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span: b
                             id
                         }
                     }
-                    blood.SurfaceExprKind.Field { base: b2, name: n2 } => match classify_field_root(c, scope, b2) {
+                    bloody.SurfaceExprKind.Field { base: b2, name: n2 } => match classify_field_root(c, scope, b2) {
                         FieldChainRoot.LocalOrParam { level, steps } => {
                             if steps == 0 && c.depth + c.wire_extra + 2 >= MAX_WIRE_RESOLVE_DEPTH { fail depth_reject(span) }
                             let id = reserve_expr(mut c)
@@ -249,7 +249,7 @@ fn expr_name(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span: b
                             id
                         }
                     }
-                    blood.SurfaceExprKind.Pinned { .. } | blood.SurfaceExprKind.Applied { .. } => {
+                    bloody.SurfaceExprKind.Pinned { .. } | bloody.SurfaceExprKind.Applied { .. } => {
                         let x = c.s.exprs[idx].clone()
                         let id = reserve_expr(mut c)
                         let node = expr_path_node(mut c, scope, x, id)?
@@ -270,16 +270,16 @@ fn expr_name(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span: b
                 id
             }
         }
-        _ => fail gap(span, blood.Feature.Construct { what: blood.Construct.Malformed })
+        _ => fail gap(span, bloody.Feature.Construct { what: bloody.Construct.Malformed })
     }
 }
 
 /// Literals, collections and aggregates: a literal spelling, a tuple, a struct or enum
 /// construction, an implicit variant, or a hole. Each reserves its id before its children, so
 /// preorder holds.
-fn expr_literal(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span: blood.TextSpan) -> std.meta.Expr fails { blood.Rejected, blood.Unsupported } {
+fn expr_literal(mut c: Ctx, scope: Scope, e: bloody.SurfaceExprId, idx: u64, span: bloody.TextSpan) -> std.meta.Expr fails { bloody.Rejected, bloody.Unsupported } {
     match c.s.exprs[idx].kind {
-        blood.SurfaceExprKind.Lit { spelling } => {
+        bloody.SurfaceExprKind.Lit { spelling } => {
             if spelling.len >= 3 && spelling.byte(0) == 'c' && spelling.byte(1) == '"' {
                 let text = cstr_literal_text(spelling, span)?
                 let id = reserve_expr(mut c)
@@ -293,15 +293,15 @@ fn expr_literal(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span
                 id
             }
         }
-        blood.SurfaceExprKind.Tuple { items } => {
+        bloody.SurfaceExprKind.Tuple { items } => {
             let n = items.len()
             if n == 0 {
                 let id = reserve_expr(mut c)
                 fill_expr(mut c, id, std.meta.ExprNode.Lit { lit: std.meta.Literal.Unit })
                 id
             } else {
-                let arr: [blood.SurfaceExprId; 8] = [e; 8]
-                let big: Vec<blood.SurfaceExprId> = if n <= 8 {
+                let arr: [bloody.SurfaceExprId; 8] = [e; 8]
+                let big: Vec<bloody.SurfaceExprId> = if n <= 8 {
                     for i in 0..n { arr[i] = items[i] }
                     []
                 } else { items.clone() }
@@ -312,54 +312,54 @@ fn expr_literal(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span
                 id
             }
         }
-        blood.SurfaceExprKind.Construct { head, fields, update } => {
+        bloody.SurfaceExprKind.Construct { head, fields, update } => {
             let owned_fields = if fields.len() == 0 { [] } else { fields.clone() }
             let id = reserve_expr(mut c)
             let node = expr_construct_node(mut c, scope, ExprSite { id, at: span }, head, owned_fields, update)?
             fill_expr(mut c, id, move node)
             id
         }
-        blood.SurfaceExprKind.ImplicitVariant { name } => {
+        bloody.SurfaceExprKind.ImplicitVariant { name } => {
             let nm = name.clone()
             let id = reserve_expr(mut c)
             let node = expr_implicit_node(mut c, scope, id, nm, [])?
             fill_expr(mut c, id, move node)
             id
         }
-        blood.SurfaceExprKind.Hole { name, ty: written } => {
+        bloody.SurfaceExprKind.Hole { name, ty: written } => {
             let nm = name.clone()
             let id = reserve_expr(mut c)
             let node = expr_hole_node(mut c, ExprSite { id, at: span }, nm, written)?
             fill_expr(mut c, id, move node)
             id
         }
-        _ => fail gap(span, blood.Feature.Construct { what: blood.Construct.Malformed })
+        _ => fail gap(span, bloody.Feature.Construct { what: bloody.Construct.Malformed })
     }
 }
 
 /// Calls and dot calls: a callee name resolves like any name (`expr_call_path`), a
 /// receiver plus member that names a definition is a plain call (`resolve_dot_owner`), and
 /// anything else is an open dot call that check completes (`open_dot_node`).
-fn expr_call(mut c: Ctx, scope: Scope, idx: u64, span: blood.TextSpan) -> std.meta.Expr fails { blood.Rejected, blood.Unsupported } {
+fn expr_call(mut c: Ctx, scope: Scope, idx: u64, span: bloody.TextSpan) -> std.meta.Expr fails { bloody.Rejected, bloody.Unsupported } {
     match c.s.exprs[idx].kind {
-        blood.SurfaceExprKind.DotCall { recv, member, member_hi, type_args, args } => {
+        bloody.SurfaceExprKind.DotCall { recv, member, member_hi, type_args, args } => {
             let nt = type_args.len()
             let mem = member.clone()
-            let tw: Vec<blood.SurfaceTyId> = if nt == 0 { [] } else { type_args.clone() }
+            let tw: Vec<bloody.SurfaceTyId> = if nt == 0 { [] } else { type_args.clone() }
             let ridx = recv.index()
             let kind_tag: u8 = 0u8 // 0=open(expr), 1=open(local), 2=owner, 3=need_lookup
             let local_k: u32 = 0u32
             let owner_name: str = ""
             if ridx < c.s.exprs.len() {
                 match c.s.exprs[ridx].kind {
-                    blood.SurfaceExprKind.Path { name } => match level_of(c, scope, name) {
+                    bloody.SurfaceExprKind.Path { name } => match level_of(c, scope, name) {
                         Option.Some(k) => { kind_tag = 1u8; local_k = k }
                         Option.None => { kind_tag = 2u8; owner_name = name.clone() }
                     }
-                    blood.SurfaceExprKind.Field { base, .. } => {
+                    bloody.SurfaceExprKind.Field { base, .. } => {
                         if classify_field_root(c, scope, base) is FieldChainRoot.NeedLookup { kind_tag = 3u8 }
                     }
-                    blood.SurfaceExprKind.Pinned { .. } | blood.SurfaceExprKind.Applied { .. } => { kind_tag = 3u8 }
+                    bloody.SurfaceExprKind.Pinned { .. } | bloody.SurfaceExprKind.Applied { .. } => { kind_tag = 3u8 }
                     _ => ()
                 }
             }
@@ -376,13 +376,13 @@ fn expr_call(mut c: Ctx, scope: Scope, idx: u64, span: blood.TextSpan) -> std.me
             fill_expr(mut c, id, move node)
             id
         }
-        blood.SurfaceExprKind.Call { callee, type_args, args } => {
+        bloody.SurfaceExprKind.Call { callee, type_args, args } => {
             let nt = type_args.len()
-            if callee.index() >= c.s.exprs.len() { fail gap(span, blood.Feature.Construct { what: blood.Construct.Malformed }) }
-            let tw: Vec<blood.SurfaceTyId> = if nt == 0 { [] } else { type_args.clone() }
+            if callee.index() >= c.s.exprs.len() { fail gap(span, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
+            let tw: Vec<bloody.SurfaceTyId> = if nt == 0 { [] } else { type_args.clone() }
             let call_args = CallArgs.from_vec(args)
             let callee_path: Option<str> = match c.s.exprs[callee.index()].kind {
-                blood.SurfaceExprKind.Path { name } => Option.Some(name.clone())
+                bloody.SurfaceExprKind.Path { name } => Option.Some(name.clone())
                 _ => Option.None
             }
             let id = reserve_expr(mut c)
@@ -393,32 +393,32 @@ fn expr_call(mut c: Ctx, scope: Scope, idx: u64, span: blood.TextSpan) -> std.me
             fill_expr(mut c, id, move node)
             id
         }
-        _ => fail gap(span, blood.Feature.Construct { what: blood.Construct.Malformed })
+        _ => fail gap(span, bloody.Feature.Construct { what: bloody.Construct.Malformed })
     }
 }
 
 /// Statements between sequential lets form a block with the next let as its tail.
 /// Empty blocks can represent explicit nesting and must still spend resolver depth.
-priv fn expr_let_tail(c: Ctx, idx: u64) -> Option<(u64, blood.SurfaceExprId)> {
+priv fn expr_let_tail(c: Ctx, idx: u64) -> Option<(u64, bloody.SurfaceExprId)> {
     if idx >= c.s.exprs.len() { return Option.None }
-    let blood.SurfaceExprKind.Block { stmts, tail: Option.Some(rest) } = c.s.exprs[idx].kind else { return Option.None }
+    let bloody.SurfaceExprKind.Block { stmts, tail: Option.Some(rest) } = c.s.exprs[idx].kind else { return Option.None }
     let n = stmts.len()
-    if n > 0 && rest.index() < c.s.exprs.len() && c.s.exprs[rest.index()].kind is blood.SurfaceExprKind.Let {
+    if n > 0 && rest.index() < c.s.exprs.len() && c.s.exprs[rest.index()].kind is bloody.SurfaceExprKind.Let {
         Option.Some((n, rest))
     } else { Option.None }
 }
 
 /// Resolve blocks, lets and ifs. Walk sequential lets and intervening statement blocks
 /// iteratively, charging one wire level per frame and advancing scope only at each let.
-fn expr_control(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span: blood.TextSpan) -> std.meta.Expr fails { blood.Rejected, blood.Unsupported } {
+fn expr_control(mut c: Ctx, scope: Scope, e: bloody.SurfaceExprId, idx: u64, span: bloody.TextSpan) -> std.meta.Expr fails { bloody.Rejected, bloody.Unsupported } {
     match c.s.exprs[idx].kind {
-        blood.SurfaceExprKind.Block { stmts, tail } => {
+        bloody.SurfaceExprKind.Block { stmts, tail } => {
             let n = stmts.len()
             if n == 0 {
                 match tail { Option.Some(value) => expr(mut c, scope, value)?, Option.None => unit_expr(mut c) }
             } else {
-                let arr: [blood.SurfaceExprId; 8] = [e; 8]
-                let big: Vec<blood.SurfaceExprId> = if n <= 8 {
+                let arr: [bloody.SurfaceExprId; 8] = [e; 8]
+                let big: Vec<bloody.SurfaceExprId> = if n <= 8 {
                     for i in 0..n { arr[i] = stmts[i] }
                     []
                 } else { stmts.clone() }
@@ -430,13 +430,13 @@ fn expr_control(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span
                 id
             }
         }
-        blood.SurfaceExprKind.Let { name, ty: written, value, body } => {
+        bloody.SurfaceExprKind.Let { name, ty: written, value, body } => {
             let bidx = body.index()
-            let chain = bidx < c.s.exprs.len() && (c.s.exprs[bidx].kind is blood.SurfaceExprKind.Let || expr_let_tail(c, bidx) is Option.Some)
+            let chain = bidx < c.s.exprs.len() && (c.s.exprs[bidx].kind is bloody.SurfaceExprKind.Let || expr_let_tail(c, bidx) is Option.Some)
             if !chain {
                 let nm = name.clone()
                 let id = reserve_expr(mut c)
-                let t = control_ty(mut c, written, blood.Open.LetType { expr: id.id.to_u32() })?
+                let t = control_ty(mut c, written, bloody.Open.LetType { expr: id.id.to_u32() })?
                 let empty: Option<std.meta.Expr> = match written { Option.Some(w) => expr_empty_collection(mut c, scope, w, t, value)?, Option.None => Option.None }
                 let v = match empty { Option.Some(n) => n, Option.None => expr(mut c, scope, value)? }
                 let inner = scope
@@ -452,7 +452,7 @@ fn expr_control(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span
                 let cur_scope = scope
                 loop {
                     let cidx = cur_e.index()
-                    if cidx >= c.s.exprs.len() { fail gap(span, blood.Feature.Construct { what: blood.Construct.Malformed }) }
+                    if cidx >= c.s.exprs.len() { fail gap(span, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
                     let lspan = c.s.exprs[cidx].span
                     if expr_let_tail(c, cidx) is Option.Some((stmts_len, rest)) {
                         if c.depth + base_wire_extra + frames.len() >= MAX_WIRE_RESOLVE_DEPTH { fail depth_reject(lspan) }
@@ -466,13 +466,13 @@ fn expr_control(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span
                         cur_e = rest
                         continue
                     }
-                    let blood.SurfaceExprKind.Let { name: ln, ty: lw, value: lv, body: lb } = c.s.exprs[cidx].kind else { break }
+                    let bloody.SurfaceExprKind.Let { name: ln, ty: lw, value: lv, body: lb } = c.s.exprs[cidx].kind else { break }
                     if c.depth + base_wire_extra + frames.len() >= MAX_WIRE_RESOLVE_DEPTH { fail depth_reject(lspan) }
                     c.expr_offset = lspan.lo
                     c.expr_end = lspan.hi
                     let nm = ln.clone()
                     let lid = reserve_expr(mut c)
-                    let t = control_ty(mut c, lw, blood.Open.LetType { expr: lid.id.to_u32() })?
+                    let t = control_ty(mut c, lw, bloody.Open.LetType { expr: lid.id.to_u32() })?
                     c.wire_extra = base_wire_extra + frames.len()
                     let empty: Option<std.meta.Expr> = match lw { Option.Some(w) => expr_empty_collection(mut c, cur_scope, w, t, lv)?, Option.None => Option.None }
                     let v = match empty { Option.Some(n) => n, Option.None => expr(mut c, cur_scope, lv)? }
@@ -488,7 +488,7 @@ fn expr_control(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span
                 body_frames_unwind(mut c, move frames, tail)
             }
         }
-        blood.SurfaceExprKind.If { cond, then_branch, else_branch } => {
+        bloody.SurfaceExprKind.If { cond, then_branch, else_branch } => {
             let id = reserve_expr(mut c)
             let pats_before = c.d.pats.len()
             let condition = expr(mut c, scope, cond)?
@@ -505,21 +505,21 @@ fn expr_control(mut c: Ctx, scope: Scope, e: blood.SurfaceExprId, idx: u64, span
             fill_expr(mut c, id, std.meta.ExprNode.If { cond: condition, then_branch: yes, else_branch: no })
             id
         }
-        _ => fail gap(span, blood.Feature.Construct { what: blood.Construct.Malformed })
+        _ => fail gap(span, bloody.Feature.Construct { what: bloody.Construct.Malformed })
     }
 }
 
 /// Push an enclosing failure-handling operator inward onto a tagged format's tail
 /// `finish()`, so `fail_operand` sees the `Call` directly in open and sealed definitions.
-priv fn expr_try_fail_wrap(mut c: Ctx, scope: Scope, operand: blood.SurfaceExprId, wrap: FailWrap) -> Option<std.meta.Expr> fails { blood.Rejected, blood.Unsupported } {
+priv fn expr_try_fail_wrap(mut c: Ctx, scope: Scope, operand: bloody.SurfaceExprId, wrap: FailWrap) -> Option<std.meta.Expr> fails { bloody.Rejected, bloody.Unsupported } {
     let op_idx = operand.index()
     if op_idx >= c.s.exprs.len() { return Option.None }
     let op_span = c.s.exprs[op_idx].span
     match c.s.exprs[op_idx].kind {
-        blood.SurfaceExprKind.TaggedFormat { .. } => {
+        bloody.SurfaceExprKind.TaggedFormat { .. } => {
             let x = c.s.exprs[op_idx].clone()
             let (tag, parts) = match x.kind {
-                blood.SurfaceExprKind.TaggedFormat { tag, parts, .. } => (tag, parts)
+                bloody.SurfaceExprKind.TaggedFormat { tag, parts, .. } => (tag, parts)
                 _ => return Option.None
             }
             let id = reserve_expr_at(mut c, op_span.lo, op_span.hi)
@@ -534,9 +534,9 @@ priv fn expr_try_fail_wrap(mut c: Ctx, scope: Scope, operand: blood.SurfaceExprI
 /// Operators and flow: binary and unary operators, assignment, index and byte slices,
 /// propagation, `move`, `return`, `fail`, `??` fallbacks, `try` results and `assert`. Each
 /// reserves its id, then resolves its operands in source order.
-fn expr_flow(mut c: Ctx, scope: Scope, idx: u64, span: blood.TextSpan) -> std.meta.Expr fails { blood.Rejected, blood.Unsupported } {
+fn expr_flow(mut c: Ctx, scope: Scope, idx: u64, span: bloody.TextSpan) -> std.meta.Expr fails { bloody.Rejected, bloody.Unsupported } {
     match c.s.exprs[idx].kind {
-        blood.SurfaceExprKind.Binary { op, lhs, rhs } => {
+        bloody.SurfaceExprKind.Binary { op, lhs, rhs } => {
             let id = reserve_expr(mut c)
             let pats_before = c.d.pats.len()
             let a = expr(mut c, scope, lhs)?
@@ -547,27 +547,27 @@ fn expr_flow(mut c: Ctx, scope: Scope, idx: u64, span: blood.TextSpan) -> std.me
             fill_expr(mut c, id, std.meta.ExprNode.Binary { op, lhs: a, rhs: b })
             id
         }
-        blood.SurfaceExprKind.Unary { op, operand } => {
+        bloody.SurfaceExprKind.Unary { op, operand } => {
             let id = reserve_expr(mut c)
             let node = expr_unary_node(mut c, scope, op, operand, span)?
             fill_expr(mut c, id, move node)
             id
         }
-        blood.SurfaceExprKind.Assign { place, value } => {
+        bloody.SurfaceExprKind.Assign { place, value } => {
             let id = reserve_expr(mut c)
             let p = expr(mut c, scope, place)?
             let v = expr(mut c, scope, value)?
             fill_expr(mut c, id, std.meta.ExprNode.Assign { place: p, value: v })
             id
         }
-        blood.SurfaceExprKind.Index { base, index } => {
+        bloody.SurfaceExprKind.Index { base, index } => {
             let id = reserve_expr(mut c)
             let b = expr(mut c, scope, base)?
             let ix = expr(mut c, scope, index)?
             fill_expr(mut c, id, std.meta.ExprNode.Index { base: b, index: ix })
             id
         }
-        blood.SurfaceExprKind.ByteSlice { base, lo, hi } => {
+        bloody.SurfaceExprKind.ByteSlice { base, lo, hi } => {
             let id = reserve_expr(mut c)
             let b = expr(mut c, scope, base)?
             let start = match lo { Option.Some(value) => expr(mut c, scope, value)?, Option.None => int_expr(mut c, 0) }
@@ -575,7 +575,7 @@ fn expr_flow(mut c: Ctx, scope: Scope, idx: u64, span: blood.TextSpan) -> std.me
             fill_expr(mut c, id, std.meta.ExprNode.ByteSlice { base: b, start, end })
             id
         }
-        blood.SurfaceExprKind.Propagate { operand } => {
+        bloody.SurfaceExprKind.Propagate { operand } => {
             if expr_try_fail_wrap(mut c, scope, operand, FailWrap.Propagate { at: span })? is Option.Some(out) {
                 out
             } else {
@@ -585,25 +585,25 @@ fn expr_flow(mut c: Ctx, scope: Scope, idx: u64, span: blood.TextSpan) -> std.me
                 id
             }
         }
-        blood.SurfaceExprKind.Move { value } => {
+        bloody.SurfaceExprKind.Move { value } => {
             let id = reserve_expr(mut c)
             let v = expr(mut c, scope, value)?
             fill_expr(mut c, id, std.meta.ExprNode.Move { value: v })
             id
         }
-        blood.SurfaceExprKind.Return { value } => {
+        bloody.SurfaceExprKind.Return { value } => {
             let id = reserve_expr(mut c)
             let rv = match value { Option.Some(v) => expr(mut c, scope, v)?, Option.None => unit_expr(mut c) }
             fill_expr(mut c, id, std.meta.ExprNode.Return { value: rv })
             id
         }
-        blood.SurfaceExprKind.Fail { value } => {
+        bloody.SurfaceExprKind.Fail { value } => {
             let id = reserve_expr(mut c)
             let v = expr(mut c, scope, value)?
             fill_expr(mut c, id, std.meta.ExprNode.Fail { value: v })
             id
         }
-        blood.SurfaceExprKind.Default { operand, fallback } => {
+        bloody.SurfaceExprKind.Default { operand, fallback } => {
             if expr_try_fail_wrap(mut c, scope, operand, FailWrap.Default { fallback, at: span })? is Option.Some(out) {
                 out
             } else {
@@ -614,7 +614,7 @@ fn expr_flow(mut c: Ctx, scope: Scope, idx: u64, span: blood.TextSpan) -> std.me
                 id
             }
         }
-        blood.SurfaceExprKind.TryResult { operand } => {
+        bloody.SurfaceExprKind.TryResult { operand } => {
             if expr_try_fail_wrap(mut c, scope, operand, FailWrap.TryResult { at: span })? is Option.Some(out) {
                 out
             } else {
@@ -624,7 +624,7 @@ fn expr_flow(mut c: Ctx, scope: Scope, idx: u64, span: blood.TextSpan) -> std.me
                 id
             }
         }
-        blood.SurfaceExprKind.Assert { cond } => {
+        bloody.SurfaceExprKind.Assert { cond } => {
             let id = reserve_expr(mut c)
             let m = lookup_dotted_mut(mut c, "std.test.Asserts", span)?
             let service = meaning_ref_synth(mut c, m, span)?
@@ -632,7 +632,7 @@ fn expr_flow(mut c: Ctx, scope: Scope, idx: u64, span: blood.TextSpan) -> std.me
             fill_expr(mut c, id, std.meta.ExprNode.Assert { service, cond: ce })
             id
         }
-        _ => fail gap(span, blood.Feature.Construct { what: blood.Construct.Malformed })
+        _ => fail gap(span, bloody.Feature.Construct { what: bloody.Construct.Malformed })
     }
 }
 
@@ -640,7 +640,7 @@ fn expr_flow(mut c: Ctx, scope: Scope, idx: u64, span: blood.TextSpan) -> std.me
 /// what `DEF.$name` addresses, and what tells its origin apart (`h<digits>` is a numbered hole).
 /// hand: reuses DuplicateDefinition rather than a hole-specific Code — an edit that changes the
 /// derived Code enum refuses every `code.name()` call as ambiguous_impl (b1686, Nov 19).
-pub fn duplicate_hole(name: str, at: blood.TextSpan, prev: blood.TextSpan) -> blood.Rejected {
+pub fn duplicate_hole(name: str, at: bloody.TextSpan, prev: bloody.TextSpan) -> bloody.Rejected {
     dup_reject_at(at, prev, name)
 }
 
@@ -655,11 +655,11 @@ pub fn int_expr(mut c: Ctx, value: u64) -> std.meta.Expr {
 /// A slice's upper bound. An open one (`a[i..]`, `a[..]`) is the unit literal, which check reads
 /// as the base's length after evaluating the base once; a written `()` bound would read the same,
 /// so it is refused as an index of the wrong type.
-priv fn slice_end(mut c: Ctx, scope: Scope, hi: Option<blood.SurfaceExprId>) -> std.meta.Expr fails { blood.Rejected, blood.Unsupported } {
+priv fn slice_end(mut c: Ctx, scope: Scope, hi: Option<bloody.SurfaceExprId>) -> std.meta.Expr fails { bloody.Rejected, bloody.Unsupported } {
     let Option.Some(value) = hi else { return unit_expr(mut c) }
     let end = expr(mut c, scope, value)?
     if c.d.exprs[end.id] is std.meta.ExprNode.Lit { lit: std.meta.Literal.Unit } {
-        fail blood.Rejected { diags: [blood.Diag { code: blood.Code.InvalidIndexType, site: span_site(c.s.exprs[value.index()].span), args: [] }] }
+        fail bloody.Rejected { diags: [bloody.Diag { code: bloody.Code.InvalidIndexType, site: span_site(c.s.exprs[value.index()].span), args: [] }] }
     }
     end
 }
@@ -678,72 +678,72 @@ pub fn unit_expr(mut c: Ctx) -> std.meta.Expr {
 }
 
 /// Visit children in codec order; grouping-only blocks allocate no node.
-pub fn expr_value(mut c: Ctx, scope: Scope, x: blood.SurfaceExpr) -> std.meta.Expr fails { blood.Rejected, blood.Unsupported } {
+pub fn expr_value(mut c: Ctx, scope: Scope, x: bloody.SurfaceExpr) -> std.meta.Expr fails { bloody.Rejected, bloody.Unsupported } {
     match x.kind {
-        blood.SurfaceExprKind.Block { stmts, tail } => expr_block_node(mut c, scope, stmts, tail)?
+        bloody.SurfaceExprKind.Block { stmts, tail } => expr_block_node(mut c, scope, stmts, tail)?
         _ => {
         let e = reserve_expr(mut c)
         let site = ExprSite { id: e, at: x.span }
         let n: std.meta.ExprNode = match x.kind {
-            blood.SurfaceExprKind.Lit { spelling } => if spelling.len >= 3 && spelling.byte(0) == 'c' && spelling.byte(1) == '"' {
+            bloody.SurfaceExprKind.Lit { spelling } => if spelling.len >= 3 && spelling.byte(0) == 'c' && spelling.byte(1) == '"' {
                 cstr_lit_node(mut c, cstr_literal_text(spelling, x.span)?, x.span)?
             } else {
                 std.meta.ExprNode.Lit { lit: literal(spelling, x.span)? }
             }
-            blood.SurfaceExprKind.Format { parts, .. } => expr_format_node(mut c, scope, e, parts, x.span)?
-            blood.SurfaceExprKind.TaggedFormat { tag, parts, .. } => expr_tagged_format_node(mut c, scope, e, tag, parts, x.span)?
-            blood.SurfaceExprKind.Unary { op, operand } => expr_unary_node(mut c, scope, op, operand, x.span)?
-            blood.SurfaceExprKind.Binary { op, lhs, rhs } => {
+            bloody.SurfaceExprKind.Format { parts, .. } => expr_format_node(mut c, scope, e, parts, x.span)?
+            bloody.SurfaceExprKind.TaggedFormat { tag, parts, .. } => expr_tagged_format_node(mut c, scope, e, tag, parts, x.span)?
+            bloody.SurfaceExprKind.Unary { op, operand } => expr_unary_node(mut c, scope, op, operand, x.span)?
+            bloody.SurfaceExprKind.Binary { op, lhs, rhs } => {
                 let a = expr(mut c, scope, lhs)?
                 let rhs_scope = if op is std.meta.BinOp.And { condition_scope(mut c, scope, lhs) } else if op is std.meta.BinOp.Or { condition_or_scope(mut c, scope, lhs) } else { condition_reserve(mut c, scope, lhs) }
                 std.meta.ExprNode.Binary { op, lhs: a, rhs: expr(mut c, rhs_scope, rhs)? }
             }
-            blood.SurfaceExprKind.Let { .. } => expr_let_node(mut c, scope, e, x)?
-            blood.SurfaceExprKind.If { cond, then_branch, else_branch } => {
+            bloody.SurfaceExprKind.Let { .. } => expr_let_node(mut c, scope, e, x)?
+            bloody.SurfaceExprKind.If { cond, then_branch, else_branch } => {
                 let condition = expr(mut c, scope, cond)?
                 let true_scope = condition_scope(mut c, scope, cond)
                 let yes = expr(mut c, true_scope, then_branch)?
                 let no = match else_branch { Option.Some(value) => { let other = condition_reserve(mut c, scope, cond); expr(mut c, other, value)? }, Option.None => unit_expr(mut c) }
                 std.meta.ExprNode.If { cond: condition, then_branch: yes, else_branch: no }
             }
-            blood.SurfaceExprKind.Tuple { items } => if items.len() == 0 { std.meta.ExprNode.Lit { lit: std.meta.Literal.Unit } } else {
+            bloody.SurfaceExprKind.Tuple { items } => if items.len() == 0 { std.meta.ExprNode.Lit { lit: std.meta.Literal.Unit } } else {
                 let out: Vec<std.meta.Expr> = []
                 for item in items { out.push(expr(mut c, scope, item)?) }
                 std.meta.ExprNode.Tuple { items: out }
             }
-            blood.SurfaceExprKind.Assign { place, value } => { let p = expr(mut c, scope, place)?; std.meta.ExprNode.Assign { place: p, value: expr(mut c, scope, value)? } }
-            blood.SurfaceExprKind.Index { base, index } => { let b = expr(mut c, scope, base)?; std.meta.ExprNode.Index { base: b, index: expr(mut c, scope, index)? } }
-            blood.SurfaceExprKind.ByteSlice { base, lo, hi } => {
+            bloody.SurfaceExprKind.Assign { place, value } => { let p = expr(mut c, scope, place)?; std.meta.ExprNode.Assign { place: p, value: expr(mut c, scope, value)? } }
+            bloody.SurfaceExprKind.Index { base, index } => { let b = expr(mut c, scope, base)?; std.meta.ExprNode.Index { base: b, index: expr(mut c, scope, index)? } }
+            bloody.SurfaceExprKind.ByteSlice { base, lo, hi } => {
                 let b = expr(mut c, scope, base)?
                 let start = match lo { Option.Some(value) => expr(mut c, scope, value)?, Option.None => int_expr(mut c, 0) }
                 let end = slice_end(mut c, scope, hi)?
                 std.meta.ExprNode.ByteSlice { base: b, start, end }
             }
-            blood.SurfaceExprKind.Propagate { operand } => std.meta.ExprNode.Propagate { value: expr(mut c, scope, operand)? }
-            blood.SurfaceExprKind.Move { value } => std.meta.ExprNode.Move { value: expr(mut c, scope, value)? }
-            blood.SurfaceExprKind.Return { value } => std.meta.ExprNode.Return { value: match value { Option.Some(v) => expr(mut c, scope, v)?, Option.None => unit_expr(mut c) } }
-            blood.SurfaceExprKind.Fail { value } => std.meta.ExprNode.Fail { value: expr(mut c, scope, value)? }
-            blood.SurfaceExprKind.Default { operand, fallback } => { let v = expr(mut c, scope, operand)?; std.meta.ExprNode.FailValue { value: v, on_fail: std.meta.OnFail.Default { fallback: expr(mut c, scope, fallback)? } } }
-            blood.SurfaceExprKind.Hole { name, ty: written } => expr_hole_node(mut c, site, name, written)?
-            blood.SurfaceExprKind.Path { .. } | blood.SurfaceExprKind.Pinned { .. } | blood.SurfaceExprKind.Field { .. } | blood.SurfaceExprKind.Applied { .. } => expr_path_node(mut c, scope, x, e)?
-            blood.SurfaceExprKind.Call { callee, type_args, args } => expr_call_node(mut c, scope, site, callee, type_args, CallArgs.from_vec(args))?
-            blood.SurfaceExprKind.DotCall { recv, member, member_hi, type_args, args } => expr_dot_node(mut c, scope, site, recv, member.clone(), member_hi, type_args, CallArgs.from_vec(args))?
-            blood.SurfaceExprKind.Construct { head, fields, update } => expr_construct_node(mut c, scope, site, head, fields, update)?
-            blood.SurfaceExprKind.Quote { body } => expr_quote_node(mut c, scope, body, x.span)?
-            blood.SurfaceExprKind.TryResult { operand } => expr_result_node(mut c, scope, e, operand)?
-            blood.SurfaceExprKind.ImplicitVariant { name } => expr_implicit_node(mut c, scope, e, name, [])?
-            blood.SurfaceExprKind.Comprehension { .. } => expr_comp_node(mut c, scope, e, x)?
-            blood.SurfaceExprKind.Assert { cond } => {
+            bloody.SurfaceExprKind.Propagate { operand } => std.meta.ExprNode.Propagate { value: expr(mut c, scope, operand)? }
+            bloody.SurfaceExprKind.Move { value } => std.meta.ExprNode.Move { value: expr(mut c, scope, value)? }
+            bloody.SurfaceExprKind.Return { value } => std.meta.ExprNode.Return { value: match value { Option.Some(v) => expr(mut c, scope, v)?, Option.None => unit_expr(mut c) } }
+            bloody.SurfaceExprKind.Fail { value } => std.meta.ExprNode.Fail { value: expr(mut c, scope, value)? }
+            bloody.SurfaceExprKind.Default { operand, fallback } => { let v = expr(mut c, scope, operand)?; std.meta.ExprNode.FailValue { value: v, on_fail: std.meta.OnFail.Default { fallback: expr(mut c, scope, fallback)? } } }
+            bloody.SurfaceExprKind.Hole { name, ty: written } => expr_hole_node(mut c, site, name, written)?
+            bloody.SurfaceExprKind.Path { .. } | bloody.SurfaceExprKind.Pinned { .. } | bloody.SurfaceExprKind.Field { .. } | bloody.SurfaceExprKind.Applied { .. } => expr_path_node(mut c, scope, x, e)?
+            bloody.SurfaceExprKind.Call { callee, type_args, args } => expr_call_node(mut c, scope, site, callee, type_args, CallArgs.from_vec(args))?
+            bloody.SurfaceExprKind.DotCall { recv, member, member_hi, type_args, args } => expr_dot_node(mut c, scope, site, recv, member.clone(), member_hi, type_args, CallArgs.from_vec(args))?
+            bloody.SurfaceExprKind.Construct { head, fields, update } => expr_construct_node(mut c, scope, site, head, fields, update)?
+            bloody.SurfaceExprKind.Quote { body } => expr_quote_node(mut c, scope, body, x.span)?
+            bloody.SurfaceExprKind.TryResult { operand } => expr_result_node(mut c, scope, e, operand)?
+            bloody.SurfaceExprKind.ImplicitVariant { name } => expr_implicit_node(mut c, scope, e, name, [])?
+            bloody.SurfaceExprKind.Comprehension { .. } => expr_comp_node(mut c, scope, e, x)?
+            bloody.SurfaceExprKind.Assert { cond } => {
                 let service = meaning_ref_synth(mut c, lookup(c, Scope {}, ["std", "test", "Asserts"], x.span)?.meaning, x.span)?
                 std.meta.ExprNode.Assert { service, cond: expr(mut c, scope, cond)? }
             }
-            _ => fail gap(x.span, blood.Feature.Construct { what: blood.Construct.Malformed })
+            _ => fail gap(x.span, bloody.Feature.Construct { what: bloody.Construct.Malformed })
         }
         fill_expr(mut c, e, move n); e
     } }
 }
 
-pub fn expr_block_node(mut c: Ctx, scope: Scope, stmts: Vec<blood.SurfaceExprId>, tail: Option<blood.SurfaceExprId>) -> std.meta.Expr fails { blood.Rejected, blood.Unsupported } {
+pub fn expr_block_node(mut c: Ctx, scope: Scope, stmts: Vec<bloody.SurfaceExprId>, tail: Option<bloody.SurfaceExprId>) -> std.meta.Expr fails { bloody.Rejected, bloody.Unsupported } {
     if stmts.len() == 0 { match tail { Option.Some(value) => expr(mut c, scope, value)?, Option.None => unit_expr(mut c) } } else {
         let e = reserve_expr(mut c)
         let items: Vec<std.meta.Expr> = Vec.with_capacity<std.meta.Expr>(stmts.len())
@@ -761,18 +761,18 @@ pub fn lit_takes_leading_minus(spelling: str) -> bool {
     spelling.len != 0 && std.text.is_ascii_digit(spelling.byte(0))
 }
 
-pub fn expr_unary_node(mut c: Ctx, scope: Scope, op: std.meta.UnOp, operand: blood.SurfaceExprId, at: blood.TextSpan) -> std.meta.ExprNode fails { blood.Rejected, blood.Unsupported } {
-    if operand.index() >= c.s.exprs.len() { fail gap(at, blood.Feature.Construct { what: blood.Construct.Malformed }) }
-    if op is std.meta.UnOp.Neg && c.s.exprs[operand.index()].kind is blood.SurfaceExprKind.Lit { spelling } && lit_takes_leading_minus(spelling) {
+pub fn expr_unary_node(mut c: Ctx, scope: Scope, op: std.meta.UnOp, operand: bloody.SurfaceExprId, at: bloody.TextSpan) -> std.meta.ExprNode fails { bloody.Rejected, bloody.Unsupported } {
+    if operand.index() >= c.s.exprs.len() { fail gap(at, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
+    if op is std.meta.UnOp.Neg && c.s.exprs[operand.index()].kind is bloody.SurfaceExprKind.Lit { spelling } && lit_takes_leading_minus(spelling) {
         std.meta.ExprNode.Lit { lit: literal("-$spelling", at)? }
     } else {
         std.meta.ExprNode.Unary { op, operand: expr(mut c, scope, operand)? }
     }
 }
 
-pub fn expr_let_node(mut c: Ctx, scope: Scope, e: std.meta.Expr, x: blood.SurfaceExpr) -> std.meta.ExprNode fails { blood.Rejected, blood.Unsupported } {
-    let blood.SurfaceExprKind.Let { name, ty: written, value, body } = x.kind else { fail gap(x.span, blood.Feature.Construct { what: blood.Construct.Malformed }) }
-    let t = control_ty(mut c, written, blood.Open.LetType { expr: e.id.to_u32() })?
+pub fn expr_let_node(mut c: Ctx, scope: Scope, e: std.meta.Expr, x: bloody.SurfaceExpr) -> std.meta.ExprNode fails { bloody.Rejected, bloody.Unsupported } {
+    let bloody.SurfaceExprKind.Let { name, ty: written, value, body } = x.kind else { fail gap(x.span, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
+    let t = control_ty(mut c, written, bloody.Open.LetType { expr: e.id.to_u32() })?
     let empty: Option<std.meta.Expr> = match written { Option.Some(w) => expr_empty_collection(mut c, scope, w, t, value)?, Option.None => Option.None }
     let v = match empty { Option.Some(n) => n, Option.None => expr(mut c, scope, value)? }
     let inner = scope
@@ -780,7 +780,7 @@ pub fn expr_let_node(mut c: Ctx, scope: Scope, e: std.meta.Expr, x: blood.Surfac
     std.meta.ExprNode.Let { ty: t, value: v, name: level_name(scope.depth), body: expr(mut c, inner, body)? }
 }
 
-pub fn expr_hole_node(mut c: Ctx, site: ExprSite, name: str, written: Option<blood.SurfaceTyId>) -> std.meta.ExprNode fails { blood.Rejected, blood.Unsupported } {
+pub fn expr_hole_node(mut c: Ctx, site: ExprSite, name: str, written: Option<bloody.SurfaceTyId>) -> std.meta.ExprNode fails { bloody.Rejected, bloody.Unsupported } {
     let expected_type = match written {
         Option.Some(value) => ty(mut c, value)?,
         Option.None => {
@@ -788,7 +788,7 @@ pub fn expr_hole_node(mut c: Ctx, site: ExprSite, name: str, written: Option<blo
             push_ty(mut c, std.meta.TyNode.Mut { elem })
         }
     }
-    if blood.hole_name_is_numbered(name) {
+    if bloody.hole_name_is_numbered(name) {
         std.meta.ExprNode.Hole { name: "h${site.id.id}", expected_type }
     } else {
         for hi_idx in 0..c.hole_names.len() {
@@ -805,20 +805,20 @@ pub fn expr_hole_node(mut c: Ctx, site: ExprSite, name: str, written: Option<blo
 
 /// A comprehension's clause binder sets loop arity 0 (`ClauseBinder` in the codec), like a `for` body (b3719).
 /// A `_` binder takes its level with no name, as the `for` binder already does.
-pub fn expr_comp_node(mut c: Ctx, scope: Scope, e: std.meta.Expr, x: blood.SurfaceExpr) -> std.meta.ExprNode fails { blood.Rejected, blood.Unsupported } {
-    let blood.SurfaceExprKind.Comprehension { item, pat: p, ty: written, source, end, filter } = x.kind else { fail gap(x.span, blood.Feature.Construct { what: blood.Construct.Malformed }) }
+pub fn expr_comp_node(mut c: Ctx, scope: Scope, e: std.meta.Expr, x: bloody.SurfaceExpr) -> std.meta.ExprNode fails { bloody.Rejected, bloody.Unsupported } {
+    let bloody.SurfaceExprKind.Comprehension { item, pat: p, ty: written, source, end, filter } = x.kind else { fail gap(x.span, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
     if std_binding(c, "Vec.new") is Option.Some(new_vec) && std_binding(c, "Vec.push") is Option.Some(push) {
         expr_vec_clause(mut c, scope, VecComp { e, clause: CompClause { pat: p, ty: written, source, end, filter }, item, new_vec, push })?
     } else {
-        let t = control_ty(mut c, written, blood.Open.ForType { expr: e.id.to_u32() })?
-        let input = control_source(mut c, scope, blood.Binder.View, source, end)?
-        if p.index() >= c.s.pats.len() { fail gap(x.span, blood.Feature.Construct { what: blood.Construct.Malformed }) }
+        let t = control_ty(mut c, written, bloody.Open.ForType { expr: e.id.to_u32() })?
+        let input = control_source(mut c, scope, bloody.Binder.View, source, end)?
+        if p.index() >= c.s.pats.len() { fail gap(x.span, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
         let name = match c.s.pats[p.index()].kind {
-            blood.SurfacePatKind.Name { path } => path.clone()
-            blood.SurfacePatKind.Wildcard => ""
-            _ => fail gap(x.span, blood.Feature.Construct { what: blood.Construct.For })
+            bloody.SurfacePatKind.Name { path } => path.clone()
+            bloody.SurfacePatKind.Wildcard => ""
+            _ => fail gap(x.span, bloody.Feature.Construct { what: bloody.Construct.For })
         }
-        if name.contains(".") { fail gap(x.span, blood.Feature.Construct { what: blood.Construct.Malformed }) }
+        if name.contains(".") { fail gap(x.span, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
         let inner = scope
         if name == "" { bind(mut c, mut inner, "") } else { bind_named(mut c, mut inner, name) }
         inner.reach = LoopReach.InLoop { arity: 0 }
@@ -828,9 +828,9 @@ pub fn expr_comp_node(mut c: Ctx, scope: Scope, e: std.meta.Expr, x: blood.Surfa
     }
 }
 
-priv fn surface_expr_is_orig(c: Ctx, x: blood.SurfaceExpr) -> bool {
+priv fn surface_expr_is_orig(c: Ctx, x: bloody.SurfaceExpr) -> bool {
     match x.kind {
-        blood.SurfaceExprKind.Field { base, .. } | blood.SurfaceExprKind.Applied { base, .. } => base.index() < c.orig_exprs
+        bloody.SurfaceExprKind.Field { base, .. } | bloody.SurfaceExprKind.Applied { base, .. } => base.index() < c.orig_exprs
         _ => true
     }
 }
@@ -841,7 +841,7 @@ priv enum AppliedRoot { NonPath, DuplicateArgs, Malformed }
 /// Classify the receiver under a bare `Applied` whose `expression_head` failed: a real
 /// call/index/other receiver rejects as misplaced type arguments, a nested `Applied` is a
 /// duplicate type argument list, and out-of-bounds or cyclic nodes stay malformed.
-priv fn applied_root(s: blood.Surface, start: blood.SurfaceExprId) -> AppliedRoot {
+priv fn applied_root(s: bloody.Surface, start: bloody.SurfaceExprId) -> AppliedRoot {
     let cur = start.index()
     let steps: u64 = 0
     let limit = s.exprs.len()
@@ -850,12 +850,12 @@ priv fn applied_root(s: blood.Surface, start: blood.SurfaceExprId) -> AppliedRoo
         if cur >= limit || steps >= limit { break AppliedRoot.Malformed }
         steps = steps + 1
         match s.exprs[cur].kind {
-            blood.SurfaceExprKind.Field { base, .. } => { cur = base.index() }
-            blood.SurfaceExprKind.Applied { base, type_args } => {
+            bloody.SurfaceExprKind.Field { base, .. } => { cur = base.index() }
+            bloody.SurfaceExprKind.Applied { base, type_args } => {
                 if type_args.len() == 0 { break AppliedRoot.Malformed }
                 nested = true; cur = base.index()
             }
-            blood.SurfaceExprKind.Path { .. } | blood.SurfaceExprKind.Pinned { .. } => {
+            bloody.SurfaceExprKind.Path { .. } | bloody.SurfaceExprKind.Pinned { .. } => {
                 if nested { break AppliedRoot.DuplicateArgs }
                 break AppliedRoot.Malformed
             }
@@ -868,14 +868,14 @@ priv fn applied_root(s: blood.Surface, start: blood.SurfaceExprId) -> AppliedRoo
 /// Report why a non-`Field` expression without a lookup head is refused. Outer `Field`
 /// wrappers are walked so a misplaced or duplicate `Applied` under a member chain names the
 /// offending `Applied` node, while malformed or cyclic chains stay malformed at `fallback_at`.
-priv fn reject_expression_head(s: blood.Surface, x: blood.SurfaceExpr, fallback_at: blood.TextSpan) -> ExpressionHead fails { blood.Rejected, blood.Unsupported } {
+priv fn reject_expression_head(s: bloody.Surface, x: bloody.SurfaceExpr, fallback_at: bloody.TextSpan) -> ExpressionHead fails { bloody.Rejected, bloody.Unsupported } {
     let limit = s.exprs.len()
     let cur = x.clone()
     let steps: u64 = 0
     let reached: bool = loop {
         if steps >= limit { break false }
         match cur.kind {
-            blood.SurfaceExprKind.Field { base, .. } => {
+            bloody.SurfaceExprKind.Field { base, .. } => {
                 if base.index() >= limit { break false }
                 steps = steps + 1
                 cur = s.exprs[base.index()].clone()
@@ -883,19 +883,19 @@ priv fn reject_expression_head(s: blood.Surface, x: blood.SurfaceExpr, fallback_
             _ => break true,
         }
     }
-    if !reached { fail gap(fallback_at, blood.Feature.Construct { what: blood.Construct.Malformed }) }
+    if !reached { fail gap(fallback_at, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
     match cur.kind {
-        blood.SurfaceExprKind.Applied { base, type_args } => {
+        bloody.SurfaceExprKind.Applied { base, type_args } => {
             if type_args.len() != 0 {
                 match applied_root(s, base) {
-                    AppliedRoot.NonPath => fail word_reject(blood.Code.TypeArgument, cur.span, "type arguments outside a call or path: remove `<...>` or call the member with parentheses")
-                    AppliedRoot.DuplicateArgs => fail word_reject(blood.Code.TypeArgument, cur.span, "duplicate type argument list; write `<...>` once on the type or call")
-                    AppliedRoot.Malformed => fail gap(fallback_at, blood.Feature.Construct { what: blood.Construct.Malformed })
+                    AppliedRoot.NonPath => fail word_reject(bloody.Code.TypeArgument, cur.span, "type arguments outside a call or path: remove `<...>` or call the member with parentheses")
+                    AppliedRoot.DuplicateArgs => fail word_reject(bloody.Code.TypeArgument, cur.span, "duplicate type argument list; write `<...>` once on the type or call")
+                    AppliedRoot.Malformed => fail gap(fallback_at, bloody.Feature.Construct { what: bloody.Construct.Malformed })
                 }
             }
-            fail gap(fallback_at, blood.Feature.Construct { what: blood.Construct.Malformed })
+            fail gap(fallback_at, bloody.Feature.Construct { what: bloody.Construct.Malformed })
         }
-        _ => fail gap(fallback_at, blood.Feature.Construct { what: blood.Construct.Malformed })
+        _ => fail gap(fallback_at, bloody.Feature.Construct { what: bloody.Construct.Malformed })
     }
 }
 
@@ -903,21 +903,21 @@ priv fn reject_expression_head(s: blood.Surface, x: blood.SurfaceExpr, fallback_
 /// `expr_path_node` when a bare `Applied` cannot form a head: well-formed non-path receivers
 /// reject misplaced or duplicate type arguments, and synthetic or malformed nodes stay
 /// malformed at `fallback_at`.
-priv fn require_expression_head(s: blood.Surface, x: blood.SurfaceExpr, fallback_at: blood.TextSpan) -> ExpressionHead fails { blood.Rejected, blood.Unsupported } {
+priv fn require_expression_head(s: bloody.Surface, x: bloody.SurfaceExpr, fallback_at: bloody.TextSpan) -> ExpressionHead fails { bloody.Rejected, bloody.Unsupported } {
     match expression_head(s, x) {
         Option.Some(h) => h
         Option.None => reject_expression_head(s, x, fallback_at)?
     }
 }
 
-priv fn surface_member_ref_span(c: Ctx, x: blood.SurfaceExpr, orig: bool) -> blood.TextSpan {
+priv fn surface_member_ref_span(c: Ctx, x: bloody.SurfaceExpr, orig: bool) -> bloody.TextSpan {
     if !recording(c) || !orig { return ZERO_SPAN }
     match x.kind {
-        blood.SurfaceExprKind.Field { base, .. } => expr_ref_span(c, base)
-        blood.SurfaceExprKind.Applied { base, .. } => {
+        bloody.SurfaceExprKind.Field { base, .. } => expr_ref_span(c, base)
+        bloody.SurfaceExprKind.Applied { base, .. } => {
             if base.index() < c.s.exprs.len() {
                 match c.s.exprs[base.index()].kind {
-                    blood.SurfaceExprKind.Field { base: inner_base, .. } => expr_ref_span(c, inner_base)
+                    bloody.SurfaceExprKind.Field { base: inner_base, .. } => expr_ref_span(c, inner_base)
                     _ => x.span
                 }
             } else { x.span }
@@ -929,22 +929,22 @@ priv fn surface_member_ref_span(c: Ctx, x: blood.SurfaceExpr, orig: bool) -> blo
 /// Field chains reserve outer fields before the base.
 /// `x`, a path's surface chain, as `r` with its last `count` fields: each node it makes is
 /// recorded at its own prefix of the chain, so `t` in `t.n` spans `t`.
-pub fn resolved_node(mut c: Ctx, r: Resolved, count: u64, x: blood.SurfaceExpr, total_parts: u64, e: std.meta.Expr) -> std.meta.ExprNode fails { blood.Rejected, blood.Unsupported } {
+pub fn resolved_node(mut c: Ctx, r: Resolved, count: u64, x: bloody.SurfaceExpr, total_parts: u64, e: std.meta.Expr) -> std.meta.ExprNode fails { bloody.Rejected, bloody.Unsupported } {
     let at = x.span
     if count > 0 {
-        if count > r.rest.len() { fail gap(at, blood.Feature.Construct { what: blood.Construct.Malformed }) }
+        if count > r.rest.len() { fail gap(at, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
         if c.depth + c.wire_extra + count >= MAX_WIRE_RESOLVE_DEPTH { fail depth_reject(at) }
-        let spans: Vec<blood.TextSpan> = Vec.with_capacity(count)
+        let spans: Vec<bloody.TextSpan> = Vec.with_capacity(count)
         let cur = x.clone()
         let cur_orig = surface_expr_is_orig(c, x)
         for _ in 0..count {
-            let next_base: Option<blood.SurfaceExprId> = match cur.kind {
-                blood.SurfaceExprKind.Field { base, .. } => Option.Some(base)
+            let next_base: Option<bloody.SurfaceExprId> = match cur.kind {
+                bloody.SurfaceExprKind.Field { base, .. } => Option.Some(base)
                 _ => Option.None
             }
             if next_base is Option.Some(base) {
                 let bi = base.index()
-                if bi >= c.s.exprs.len() { fail gap(at, blood.Feature.Construct { what: blood.Construct.Malformed }) }
+                if bi >= c.s.exprs.len() { fail gap(at, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
                 cur_orig = bi < c.orig_exprs
                 cur = c.s.exprs[bi].clone()
             }
@@ -997,12 +997,12 @@ pub fn resolved_node(mut c: Ctx, r: Resolved, count: u64, x: blood.SurfaceExpr, 
     }
 }
 
-pub fn expr_path_node(mut c: Ctx, scope: Scope, x: blood.SurfaceExpr, e: std.meta.Expr) -> std.meta.ExprNode fails { blood.Rejected, blood.Unsupported } {
+pub fn expr_path_node(mut c: Ctx, scope: Scope, x: bloody.SurfaceExpr, e: std.meta.Expr) -> std.meta.ExprNode fails { bloody.Rejected, bloody.Unsupported } {
     let h = match expression_head(c.s, x) {
         Option.Some(h) => h
         Option.None => {
             match x.kind {
-                blood.SurfaceExprKind.Field { base, name } => return std.meta.ExprNode.Field { field: name.clone(), base: expr(mut c, scope, base)? }
+                bloody.SurfaceExprKind.Field { base, name } => return std.meta.ExprNode.Field { field: name.clone(), base: expr(mut c, scope, base)? }
                 _ => ()
             }
             reject_expression_head(c.s, x, x.span)?
@@ -1011,8 +1011,8 @@ pub fn expr_path_node(mut c: Ctx, scope: Scope, x: blood.SurfaceExpr, e: std.met
     let r = lookup_head(mut c, scope, h, x.span, LookupHint.Suggest)?
     let orig = surface_expr_is_orig(c, x)
     if r.meaning is Meaning.Member { name, .. } {
-        if r.rest.len() != 0 { fail gap(x.span, blood.Feature.Construct { what: blood.Construct.Malformed }) }
-        if open_member(r.meaning) && h.written.len() == 0 && x.kind is blood.SurfaceExprKind.Field { base, .. } {
+        if r.rest.len() != 0 { fail gap(x.span, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
+        if open_member(r.meaning) && h.written.len() == 0 && x.kind is bloody.SurfaceExprKind.Field { base, .. } {
             return std.meta.ExprNode.Field { field: name.clone(), base: expr(mut c, scope, base)? }
         }
         let sc: u16 = if recording(c) { parts_seg_count(h.parts.len(), 0u64, true) } else { 0u16 }
@@ -1023,30 +1023,30 @@ pub fn expr_path_node(mut c: Ctx, scope: Scope, x: blood.SurfaceExpr, e: std.met
         // `id<u64>` in value position: the only value a generic named `fn` can take is a
         // direct call argument, and check refuses every other use of it. Reject binders
         // cleanly (matching `expr_call_path`) instead of reaching `meaning_ref`.
-        if r.meaning is Meaning.Local { .. } || r.meaning is Meaning.Param { .. } { fail gap(x.span, blood.Feature.Closure) }
-        if r.rest.len() != 0 { fail gap(x.span, blood.Feature.Generics) }
+        if r.meaning is Meaning.Local { .. } || r.meaning is Meaning.Param { .. } { fail gap(x.span, bloody.Feature.Closure) }
+        if r.rest.len() != 0 { fail gap(x.span, bloody.Feature.Generics) }
         let type_args = expr_types(mut c, e, h.written)?
         let sc: u16 = if recording(c) { parts_seg_count(h.parts.len(), 0u64, false) } else { 0u16 }
-        let ref_at = if !recording(c) || !orig { ZERO_SPAN } else if x.kind is blood.SurfaceExprKind.Applied { base, .. } { expr_ref_span(c, base) } else { x.span }
+        let ref_at = if !recording(c) || !orig { ZERO_SPAN } else if x.kind is bloody.SurfaceExprKind.Applied { base, .. } { expr_ref_span(c, base) } else { x.span }
         std.meta.ExprNode.Def { target: meaning_ref_with(mut c, r.meaning, x.span, ref_at, sc, .Some(e.id.to_u32()))?, type_args }
     } else {
         resolved_node(mut c, r, r.rest.len(), x, h.parts.len(), e)?
     }
 }
 
-pub struct ExpressionHead { parts: Vec<str>, written: Vec<blood.SurfaceTyId>, pin: Option<str> = Option<str>.None }
+pub struct ExpressionHead { parts: Vec<str>, written: Vec<bloody.SurfaceTyId>, pin: Option<str> = Option<str>.None }
 
 /// Pinned spellings cannot silently rebound: accept only the named definition's current hash.
 /// `hint` is Quiet for the dot-call probe, whose refusal becomes an open dot call: there the
 /// answer is thrown away, so a miss must not build a suggestion or scan every binding for one.
-pub fn lookup_head(mut c: Ctx, scope: Scope, h: ExpressionHead, at: blood.TextSpan, hint: LookupHint) -> Resolved fails { blood.Rejected, blood.Unsupported } {
+pub fn lookup_head(mut c: Ctx, scope: Scope, h: ExpressionHead, at: bloody.TextSpan, hint: LookupHint) -> Resolved fails { bloody.Rejected, bloody.Unsupported } {
     let r = try { lookup_at_mut(mut c, if h.pin is Option.None { scope } else { Scope {} }, h.parts, at, LookupSite.Item, hint)? } catch {
-        blood.Rejected { diags } => if h.pin is Option.Some { fail gap(at, blood.Feature.Construct { what: blood.Construct.Malformed }) } else { fail blood.Rejected { diags } }
+        bloody.Rejected { diags } => if h.pin is Option.Some { fail gap(at, bloody.Feature.Construct { what: bloody.Construct.Malformed }) } else { fail bloody.Rejected { diags } }
         _ => ?
     }
     if h.pin is Option.Some(pin) {
-        let target = match r.meaning { Meaning.Def { target } => target, _ => fail gap(at, blood.Feature.Construct { what: blood.Construct.Malformed }) }
-        if pin.len == 0 || pin.len > 64 || !blood.Hash.hex(target).starts_with(pin) { fail gap(at, blood.Feature.Construct { what: blood.Construct.Malformed }) }
+        let target = match r.meaning { Meaning.Def { target } => target, _ => fail gap(at, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
+        if pin.len == 0 || pin.len > 64 || !bloody.Hash.hex(target).starts_with(pin) { fail gap(at, bloody.Feature.Construct { what: bloody.Construct.Malformed }) }
     }
     r
 }
@@ -1056,24 +1056,24 @@ pub fn lookup_head(mut c: Ctx, scope: Scope, h: ExpressionHead, at: blood.TextSp
 /// a local head is an access ownership gap in the caller.
 /// A miss is Quiet: the caller opens the dot instead, and the receiver path resolves the head
 /// again with its own suggestion, so the scan this probe would pay for is thrown away.
-pub fn lookup_member(mut c: Ctx, scope: Scope, h: ExpressionHead, at: blood.TextSpan) -> Option<Resolved> fails { blood.Unsupported } {
-    try { Option.Some(lookup_head(mut c, scope, h, at, LookupHint.Quiet)?) } catch { blood.Rejected { .. } => Option.None, _ => ? }
+pub fn lookup_member(mut c: Ctx, scope: Scope, h: ExpressionHead, at: bloody.TextSpan) -> Option<Resolved> fails { bloody.Unsupported } {
+    try { Option.Some(lookup_head(mut c, scope, h, at, LookupHint.Quiet)?) } catch { bloody.Rejected { .. } => Option.None, _ => ? }
 }
 
 /// Strip Applied wrappers while retaining their written types; segments intentionally ignores them.
-pub fn expression_head(s: blood.Surface, x: blood.SurfaceExpr) -> Option<ExpressionHead> {
+pub fn expression_head(s: bloody.Surface, x: bloody.SurfaceExpr) -> Option<ExpressionHead> {
     let rev: Vec<str> = []
-    let written: Vec<blood.SurfaceTyId> = []
+    let written: Vec<bloody.SurfaceTyId> = []
     let has_written = false
     let pin: Option<str> = Option.None
     let next_idx: Option<u64> = Option.None
     match x.kind {
-        blood.SurfaceExprKind.Path { name } => return Option.Some(ExpressionHead { parts: [name.clone()], written: [] })
-        blood.SurfaceExprKind.Pinned { name, pin: p } => return Option.Some(ExpressionHead { parts: [name.clone()], written: [], pin: Option.Some(p.clone()) })
-        blood.SurfaceExprKind.Field { base, name } => { rev.push(name.clone()); next_idx = Option.Some(blood.Ordinal.index(base)) }
-        blood.SurfaceExprKind.Applied { base, type_args } => {
+        bloody.SurfaceExprKind.Path { name } => return Option.Some(ExpressionHead { parts: [name.clone()], written: [] })
+        bloody.SurfaceExprKind.Pinned { name, pin: p } => return Option.Some(ExpressionHead { parts: [name.clone()], written: [], pin: Option.Some(p.clone()) })
+        bloody.SurfaceExprKind.Field { base, name } => { rev.push(name.clone()); next_idx = Option.Some(bloody.Ordinal.index(base)) }
+        bloody.SurfaceExprKind.Applied { base, type_args } => {
             if type_args.len() != 0 { written = type_args.clone(); has_written = true }
-            next_idx = Option.Some(blood.Ordinal.index(base))
+            next_idx = Option.Some(bloody.Ordinal.index(base))
         }
         _ => return Option.None
     }
@@ -1084,13 +1084,13 @@ pub fn expression_head(s: blood.Surface, x: blood.SurfaceExpr) -> Option<Express
         if cur >= limit || steps >= limit { break false }
         steps = steps + 1
         match s.exprs[cur].kind {
-            blood.SurfaceExprKind.Path { name } => { rev.push(name.clone()); break true }
-            blood.SurfaceExprKind.Pinned { name, pin: p } => { rev.push(name.clone()); pin = Option.Some(p.clone()); break true }
-            blood.SurfaceExprKind.Field { base, name } => { rev.push(name.clone()); next_idx = Option.Some(blood.Ordinal.index(base)) }
-            blood.SurfaceExprKind.Applied { base, type_args } => {
+            bloody.SurfaceExprKind.Path { name } => { rev.push(name.clone()); break true }
+            bloody.SurfaceExprKind.Pinned { name, pin: p } => { rev.push(name.clone()); pin = Option.Some(p.clone()); break true }
+            bloody.SurfaceExprKind.Field { base, name } => { rev.push(name.clone()); next_idx = Option.Some(bloody.Ordinal.index(base)) }
+            bloody.SurfaceExprKind.Applied { base, type_args } => {
                 if has_written { break false }
                 if type_args.len() != 0 { written = type_args.clone(); has_written = true }
-                next_idx = Option.Some(blood.Ordinal.index(base))
+                next_idx = Option.Some(bloody.Ordinal.index(base))
             }
             _ => break false
         }
@@ -1102,9 +1102,9 @@ pub fn expression_head(s: blood.Surface, x: blood.SurfaceExpr) -> Option<Express
 
 /// The reserved output node id and its source span, carried together across expression builders.
 @derive(Copy)
-pub struct ExprSite { id: std.meta.Expr, at: blood.TextSpan }
+pub struct ExprSite { id: std.meta.Expr, at: bloody.TextSpan }
 
-pub fn expr_types(mut c: Ctx, e: std.meta.Expr, written: Vec<blood.SurfaceTyId>) -> Vec<std.meta.Ty> fails { blood.Rejected, blood.Unsupported } {
-    if written.len() == 0 { add_open(mut c, blood.Open.TypeArgs { expr: e.id.to_u32() }) }
+pub fn expr_types(mut c: Ctx, e: std.meta.Expr, written: Vec<bloody.SurfaceTyId>) -> Vec<std.meta.Ty> fails { bloody.Rejected, bloody.Unsupported } {
+    if written.len() == 0 { add_open(mut c, bloody.Open.TypeArgs { expr: e.id.to_u32() }) }
     tys(mut c, written)?
 }

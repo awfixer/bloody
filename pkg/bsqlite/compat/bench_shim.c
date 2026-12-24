@@ -9,7 +9,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "blood_sqlite.h"
+#include "bloody_sqlite.h"
 #include "bsqlite_ext.h"
 #include <sqlite3.h>
 

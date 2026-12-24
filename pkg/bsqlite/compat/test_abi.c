@@ -354,7 +354,7 @@ int main(int argc, char **argv) {
  * (never SQLITE_OK = 0) and latches db->trapped.
  * ========================================================================= */
 
-#include "blood_sqlite.h"
+#include "bloody_sqlite.h"
 #include "bsqlite_ext.h"
 
 extern int32_t bsqlite_trusted_schema(uint64_t db, int32_t val, uint32_t force_expire, uint32_t *out);
@@ -577,11 +577,11 @@ static void mock_xdel(void *p) {
     g_xdel_calls++;
 }
 
-int32_t blood_thread_enter(void) { return 0; }
-void blood_thread_leave(void) {}
-int32_t blood_last_trap_code(void) { return 99; }
-const char *blood_last_trap_msg(void) { return "simulated panic: boom"; }
-int32_t blood_cdylib_last_trap(void) { return 1; }
+int32_t bloody_thread_enter(void) { return 0; }
+void bloody_thread_leave(void) {}
+int32_t bloody_last_trap_code(void) { return 99; }
+const char *bloody_last_trap_msg(void) { return "simulated panic: boom"; }
+int32_t bloody_cdylib_last_trap(void) { return 1; }
 
 uint32_t bsqlite_abi_version(void) { return 1; }
 int32_t bsqlite_open(const uint8_t *p, size_t n, uint32_t f, uint64_t *db) { (void)p; (void)n; (void)f; *db = 1; return BSQLITE_OK; }
@@ -1988,7 +1988,7 @@ int main(void) {
                         CHECK_EQ_INT(sqlite3_errcode(tdb), exp_sql[ei]);
                         g_mock_exec_rc = BSQLITE_OK;
                         g_mock_exec_poison = 0;
-                        /* Shim-local API clears errmsg_dirty without entering Blood. */
+                        /* Shim-local API clears errmsg_dirty without entering Bloody. */
                         if (ci == 0) {
                             CHECK_EQ_INT(sqlite3_exec(tdb, "", NULL, NULL, NULL), SQLITE_OK);
                         } else if (ci == 1) {
@@ -3514,7 +3514,7 @@ static void test_bind_and_columns(void) {
     CHECK_EQ_INT(g_del_count, 4);
     CHECK_EQ_INT(sqlite3_errcode(db), SQLITE_MISUSE);
 
-    /* Huge 64-bit lengths must return SQLITE_TOOBIG + call xDel without tripping Blood slice trap. */
+    /* Huge 64-bit lengths must return SQLITE_TOOBIG + call xDel without tripping Bloody slice trap. */
     CHECK_EQ_INT(sqlite3_bind_blob64(st, 8, blob_buf, UINT64_MAX, test_xdel), SQLITE_TOOBIG);
     CHECK_EQ_INT(g_del_count, 5);
     CHECK_EQ_INT(sqlite3_bind_text64(st, 5, txt_buf, UINT64_MAX, test_xdel, SQLITE_UTF8), SQLITE_TOOBIG);
@@ -8150,7 +8150,7 @@ static void test_w12_last_pbinds_and_point_pack(void) {
     CHECK(strcmp(exp, "INSERT INTO t VALUES(NULL,NULL,NULL)") == 0);
     sqlite3_free(exp);
 
-    /* CREATE TABLE exercises Blood-side rebind; sqlite3_deserialize below exercises bs_reprepare_idle_stmts_locked. */
+    /* CREATE TABLE exercises Bloody-side rebind; sqlite3_deserialize below exercises bs_reprepare_idle_stmts_locked. */
     CHECK_EQ_INT(sqlite3_bind_int64(st, 1, 42), SQLITE_OK);
     CHECK_EQ_INT(sqlite3_bind_text(st, 2, "reprep", -1, SQLITE_STATIC), SQLITE_OK);
     CHECK_EQ_INT(sqlite3_bind_int64(st, 3, 420), SQLITE_OK);

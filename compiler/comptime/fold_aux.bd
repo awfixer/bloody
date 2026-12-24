@@ -1,9 +1,9 @@
 /// Pure helpers `comptime_fold_const` (`fold.bd`) folds with: scalar unary, binary and cast
-/// folding, unbaking `BirConstNode`s into `blood.eval.Val`s, lazy read-only windows over baked
+/// folding, unbaking `BirConstNode`s into `bloody.eval.Val`s, lazy read-only windows over baked
 /// arrays and strings, the type gate for values that can hold a slice, the per-fold `FoldCx`, the
 /// function and const shape gates, and the `ct_fold_miss` trace. Every helper returns `None`,
 /// `false` or a non-empty tag rather than trapping.
-namespace blood.comptime;
+namespace bloody.comptime;
 
 @derive(Eq, Hash, Copy)
 priv enum BakedKind {
@@ -33,15 +33,15 @@ priv struct BakedSlice {
     priv len: u64,
 }
 
-/// Either an eager `blood.eval.Val` or a lazy `BakedSlice` window backed by `m.baked`.
+/// Either an eager `bloody.eval.Val` or a lazy `BakedSlice` window backed by `m.baked`.
 priv enum FoldVal {
-    Val(blood.eval.Val),
+    Val(bloody.eval.Val),
     Baked(BakedSlice),
 }
 
 priv fn ct_is_int_scalar(s: compiler.BirScalar) -> bool { !compiler.is_float(s) }
 
-priv fn ct_sext(bits: u64, s: compiler.BirScalar) -> i64 { blood.eval.scalar_signed(s, bits) }
+priv fn ct_sext(bits: u64, s: compiler.BirScalar) -> i64 { bloody.eval.scalar_signed(s, bits) }
 
 priv fn ct_find_const(m: compiler.BirModule, def: u32) -> Option<u64> {
     for i in 0u64..m.consts.len() {
@@ -144,30 +144,30 @@ priv fn ct_find_enum_cx(m: compiler.BirModule, mut cx: FoldCx, def: u32) -> Opti
     ct_find_table_cx(m, mut cx.enum_rows, CtRowTable.Enum, def)
 }
 
-priv fn ct_fold_unary(ty: compiler.BirTypeNode, op: compiler.BirUnaryOp, v: blood.eval.Val) -> Option<blood.eval.Val> {
+priv fn ct_fold_unary(ty: compiler.BirTypeNode, op: compiler.BirUnaryOp, v: bloody.eval.Val) -> Option<bloody.eval.Val> {
     if op is compiler.BirUnaryOp.FloatNeg { return .None }
-    blood.eval.scalar_fold_unary(ty, op, v)
+    bloody.eval.scalar_fold_unary(ty, op, v)
 }
 
-priv fn ct_fold_int_bin(s: compiler.BirScalar, op: compiler.BirBinOp, a_raw: u64, b_raw: u64) -> Option<blood.eval.Val> {
+priv fn ct_fold_int_bin(s: compiler.BirScalar, op: compiler.BirBinOp, a_raw: u64, b_raw: u64) -> Option<bloody.eval.Val> {
     if !ct_is_int_scalar(s) || (op is compiler.BirBinOp.IntMulHigh | compiler.BirBinOp.Clmul) { return .None }
-    blood.eval.scalar_fold_binary(compiler.BirTypeNode.Scalar { scalar: s }, op, blood.eval.Val.Bits { bits: a_raw }, blood.eval.Val.Bits { bits: b_raw })
+    bloody.eval.scalar_fold_binary(compiler.BirTypeNode.Scalar { scalar: s }, op, bloody.eval.Val.Bits { bits: a_raw }, bloody.eval.Val.Bits { bits: b_raw })
 }
 
-priv fn ct_fold_binary(ty: compiler.BirTypeNode, op: compiler.BirBinOp, l: blood.eval.Val, r: blood.eval.Val) -> Option<blood.eval.Val> {
-    if ty is compiler.BirTypeNode.Bool { return blood.eval.scalar_fold_binary(ty, op, l, r) }
+priv fn ct_fold_binary(ty: compiler.BirTypeNode, op: compiler.BirBinOp, l: bloody.eval.Val, r: bloody.eval.Val) -> Option<bloody.eval.Val> {
+    if ty is compiler.BirTypeNode.Bool { return bloody.eval.scalar_fold_binary(ty, op, l, r) }
     let compiler.BirTypeNode.Scalar { scalar: s } = ty else { return .None }
     if !ct_is_int_scalar(s) { return .None }
-    let blood.eval.Val.Bits { bits: a } = l else { return .None }
-    let blood.eval.Val.Bits { bits: b } = r else { return .None }
+    let bloody.eval.Val.Bits { bits: a } = l else { return .None }
+    let bloody.eval.Val.Bits { bits: b } = r else { return .None }
     ct_fold_int_bin(s, op, a, b)
 }
 
-priv fn ct_fold_cast(src_ty: compiler.BirTypeNode, dst_ty: compiler.BirTypeNode, kind: compiler.BirCastKind, v: blood.eval.Val) -> Option<blood.eval.Val> {
+priv fn ct_fold_cast(src_ty: compiler.BirTypeNode, dst_ty: compiler.BirTypeNode, kind: compiler.BirCastKind, v: bloody.eval.Val) -> Option<bloody.eval.Val> {
     let compiler.BirTypeNode.Scalar { scalar: ss } = src_ty else { return .None }
     let compiler.BirTypeNode.Scalar { scalar: ds } = dst_ty else { return .None }
     if !(kind is compiler.BirCastKind.Bitcast) && (!ct_is_int_scalar(ss) || !ct_is_int_scalar(ds)) { return .None }
-    blood.eval.scalar_fold_cast(ss, ds, kind, v)
+    bloody.eval.scalar_fold_cast(ss, ds, kind, v)
 }
 
 /// Fast leaf verdict for `ct_shares` and `ct_ty_shares`, avoiding `Set<u32>` allocation or
@@ -238,7 +238,7 @@ priv fn ct_call_can_share_cx(m: compiler.BirModule, mut cx: FoldCx, cf: compiler
 
 priv fn ct_is_meta_host(m: compiler.BirModule, def: u32) -> bool {
     for row in m.names {
-        if row.def == def && blood.eval.meta_host_is_stubbed(row.name) { return true }
+        if row.def == def && bloody.eval.meta_host_is_stubbed(row.name) { return true }
     }
     false
 }
@@ -251,7 +251,7 @@ priv fn ct_is_meta_host_cx(m: compiler.BirModule, mut cx: FoldCx, def: u32) -> b
         let out: Set<u32> = Set.new<u32>()
         let hit = false
         for row in m.names {
-            if blood.eval.meta_host_is_stubbed(row.name) {
+            if bloody.eval.meta_host_is_stubbed(row.name) {
                 let _ = out.insert(row.def)
                 if row.def == def { hit = true }
             }
@@ -268,14 +268,14 @@ priv fn ct_is_meta_host_cx(m: compiler.BirModule, mut cx: FoldCx, def: u32) -> b
 /// `eval_const_shared`), lazy table indexes built on first lookup above `CT_FOLD_IDX_MIN`, and,
 /// for `ct_fold_miss`, the first shape refusal plus (only when `prof`) the position last run.
 priv struct FoldCx {
-    priv fib: Option<blood.eval.Fibers>,
+    priv fib: Option<bloody.eval.Fibers>,
     priv target_os: Option<u8>,
     priv fns: Map<u32, u64>,
-    priv consts: Map<u32, blood.eval.Val>,
+    priv consts: Map<u32, bloody.eval.Val>,
     priv baked_consts: Map<u32, BakedSlice>,
-    priv baked_slices: Map<BakedSlice, blood.eval.Val>,
+    priv baked_slices: Map<BakedSlice, bloody.eval.Val>,
     priv unbakeable_tys: Map<u32, i64>,
-    priv seen: Map<u64, (blood.eval.Val, u64)>,
+    priv seen: Map<u64, (bloody.eval.Val, u64)>,
     priv prof: bool,
     priv miss: str,
     priv at_def: u32,
@@ -289,9 +289,9 @@ priv struct FoldCx {
 
 priv fn ct_fold_cx_new(target_os: Option<u8>, prof: bool, at_def: u32) -> FoldCx {
     FoldCx {
-        fib: Option<blood.eval.Fibers>.None, target_os, fns: Map.new<u32, u64>(), consts: Map.new<u32, blood.eval.Val>(),
-        baked_consts: Map.new<u32, BakedSlice>(), baked_slices: Map.new<BakedSlice, blood.eval.Val>(),
-        unbakeable_tys: Map.new<u32, i64>(), seen: Map.new<u64, (blood.eval.Val, u64)>(),
+        fib: Option<bloody.eval.Fibers>.None, target_os, fns: Map.new<u32, u64>(), consts: Map.new<u32, bloody.eval.Val>(),
+        baked_consts: Map.new<u32, BakedSlice>(), baked_slices: Map.new<BakedSlice, bloody.eval.Val>(),
+        unbakeable_tys: Map.new<u32, i64>(), seen: Map.new<u64, (bloody.eval.Val, u64)>(),
         prof, miss: "", at_def, at_bb: 0u64, at_ii: 0u64,
     }
 }

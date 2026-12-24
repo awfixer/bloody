@@ -1,22 +1,22 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Per-user, zero-UAC Windows uninstaller for Blood.
+    Per-user, zero-UAC Windows uninstaller for Bloody.
 
 .DESCRIPTION
-    Removes only files and directories recorded in .blood-install-manifest.json
+    Removes only files and directories recorded in .bdc-install-manifest.json
     (plus stale tombstones and empty owned parent directories) and removes the
-    Blood bin entry from HKCU\Environment\Path while preserving REG_EXPAND_SZ
+    Bloody bin entry from HKCU\Environment\Path while preserving REG_EXPAND_SZ
     and broadcasting WM_SETTINGCHANGE("Environment").
 
-    Preserves %LOCALAPPDATA%\blood (caches, toolchain probes, keys) unless
+    Preserves %LOCALAPPDATA%\bloody (caches, toolchain probes, keys) unless
     -PurgeCache is explicitly passed.
 
 .EXAMPLE
-    pwsh -File "%LOCALAPPDATA%\Programs\Blood\uninstall.ps1"
+    pwsh -File "%LOCALAPPDATA%\Programs\Bloody\uninstall.ps1"
 
 .EXAMPLE
-    pwsh -File tools/install/uninstall.ps1 -InstallRoot C:\tmp\blood-test -NoPathUpdate
+    pwsh -File tools/install/uninstall.ps1 -InstallRoot C:\tmp\bdc-test -NoPathUpdate
 #>
 [CmdletBinding()]
 param(
@@ -294,7 +294,7 @@ function Assert-BloodDestinationPathChainSafe {
 function Assert-BloodManifestDestinationsSafe {
     <#
     .SYNOPSIS
-        Preflights bin, share\blood, manifest-owned destinations and the recorded
+        Preflights bin, share\bloody, manifest-owned destinations and the recorded
         std-store slot before any install or uninstall mutation. Rejects missing-safe
         containment, unsafe manifest entries, and reparse points on destination paths
         or their ancestors.
@@ -304,7 +304,7 @@ function Assert-BloodManifestDestinationsSafe {
         [AllowNull()]$Manifest
     )
 
-    foreach ($relDir in @("bin", "share", "share\blood")) {
+    foreach ($relDir in @("bin", "share", "share\bloody")) {
         $fullDir = [System.IO.Path]::GetFullPath((Join-Path $Root $relDir))
         Assert-BloodDestinationPathChainSafe -Root $Root -Path $fullDir -IncludePath
     }
@@ -330,7 +330,7 @@ function Assert-BloodManifestDestinationsSafe {
     }
     $slotProp = $Manifest.PSObject.Properties['std_store_slot']
     if ($null -ne $slotProp -and -not [string]::IsNullOrWhiteSpace([string]$slotProp.Value)) {
-        $slotRel = "share\blood\$([string]$slotProp.Value)"
+        $slotRel = "share\bloody\$([string]$slotProp.Value)"
         if (-not (Test-BloodPathInsideRoot -RootFull $Root -RelativePath $slotRel)) {
             throw "Refusing unsafe manifest std_store_slot entry: '$($slotProp.Value)'"
         }
@@ -398,12 +398,12 @@ function Remove-BloodPathForce {
 }
 
 function Send-BloodUninstallSettingChange {
-    if (-not ("Blood.Win32Native" -as [type])) {
+    if (-not ("Bloody.Win32Native" -as [type])) {
         $sig = @'
 using System;
 using System.Runtime.InteropServices;
 
-namespace Blood {
+namespace Bloody {
     public static class Win32Native {
         public const uint WM_SETTINGCHANGE = 0x001A;
         public const uint SMTO_ABORTIFHUNG = 0x0002;
@@ -425,12 +425,12 @@ namespace Blood {
         Add-Type -TypeDefinition $sig -Language CSharp | Out-Null
     }
     $result = [UIntPtr]::Zero
-    [void][Blood.Win32Native]::SendMessageTimeoutW(
-        [Blood.Win32Native]::HWND_BROADCAST,
-        [Blood.Win32Native]::WM_SETTINGCHANGE,
+    [void][Bloody.Win32Native]::SendMessageTimeoutW(
+        [Bloody.Win32Native]::HWND_BROADCAST,
+        [Bloody.Win32Native]::WM_SETTINGCHANGE,
         [UIntPtr]::Zero,
         "Environment",
-        [Blood.Win32Native]::SMTO_ABORTIFHUNG,
+        [Bloody.Win32Native]::SMTO_ABORTIFHUNG,
         2000,
         [ref]$result
     )
@@ -458,7 +458,7 @@ function Test-BloodUninstallOwnedTombstoneItem {
         if ($Name -notmatch '^\.(.+)\.old-\d{8}T\d{9}Z(?:-[0-9a-fA-F]{6})?$') { return $false }
         $slotName = $Matches[1]
         if (Test-BloodUninstallOwnedStdStoreDirName -Name $slotName) { return $true }
-        $relDir = "share\blood\$slotName"
+        $relDir = "share\bloody\$slotName"
         foreach ($od in $OwnedDirs) {
             if (([string]$od).Replace('/', '\').Equals($relDir, [System.StringComparison]::OrdinalIgnoreCase)) {
                 return $true
@@ -576,34 +576,34 @@ function Invoke-BloodUninstall {
     )
 
     $defaultRoot = if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
-        Join-Path $env:LOCALAPPDATA "Programs\Blood"
+        Join-Path $env:LOCALAPPDATA "Programs\Bloody"
     } else {
-        Join-Path ([System.Environment]::GetFolderPath("LocalApplicationData")) "Programs\Blood"
+        Join-Path ([System.Environment]::GetFolderPath("LocalApplicationData")) "Programs\Bloody"
     }
 
     $resolvedRoot = ""
     if (-not [string]::IsNullOrWhiteSpace($InstallRoot)) {
         $resolvedRoot = [System.IO.Path]::GetFullPath($InstallRoot)
-    } elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot ".blood-install-manifest.json"))) {
+    } elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot ".bdc-install-manifest.json"))) {
         $resolvedRoot = [System.IO.Path]::GetFullPath($PSScriptRoot)
-    } elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "bin\blood.exe"))) {
-        throw "Refusing to uninstall: '$PSScriptRoot' looks like an unpacked portable archive (contains bin\blood.exe without .blood-install-manifest.json). Delete the portable folder manually, or pass -InstallRoot explicitly to target an installed Blood root."
+    } elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "bin\bloody.exe"))) {
+        throw "Refusing to uninstall: '$PSScriptRoot' looks like an unpacked portable archive (contains bin\bloody.exe without .bdc-install-manifest.json). Delete the portable folder manually, or pass -InstallRoot explicitly to target an installed Bloody root."
     } else {
         $resolvedRoot = [System.IO.Path]::GetFullPath($defaultRoot)
     }
     Assert-BloodSupportedInstallRoot -Root $resolvedRoot
 
-    $manifestPath = Join-Path $resolvedRoot ".blood-install-manifest.json"
+    $manifestPath = Join-Path $resolvedRoot ".bdc-install-manifest.json"
     if (-not (Test-Path -LiteralPath $manifestPath)) {
         throw "Refusing to uninstall: ownership manifest not found at '$manifestPath'."
     }
 
     $manifest = [System.IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json
-    if ($manifest.product -ne "blood") {
+    if ($manifest.product -ne "bloody") {
         throw "Refusing to uninstall: unexpected manifest product '$($manifest.product)'."
     }
 
-    # Preflight bin, share\blood and every manifest-owned destination ancestor before
+    # Preflight bin, share\bloody and every manifest-owned destination ancestor before
     # deleting any owned file, current pointer, directory, or tombstone.
     Assert-BloodManifestDestinationsSafe -Root $resolvedRoot -Manifest $manifest
 
@@ -645,13 +645,13 @@ function Invoke-BloodUninstall {
         }
     }
 
-    # Ensure share\blood\std-store.current is unlinked for manifests recording std_store_slot
+    # Ensure share\bloody\std-store.current is unlinked for manifests recording std_store_slot
     if ($null -ne $manifest.PSObject.Properties['std_store_slot'] -and -not [string]::IsNullOrWhiteSpace([string]$manifest.std_store_slot)) {
-        $currentPtrPath = Join-Path $resolvedRoot "share\blood\std-store.current"
+        $currentPtrPath = Join-Path $resolvedRoot "share\bloody\std-store.current"
         if (Test-Path -LiteralPath $currentPtrPath) {
             try {
                 Remove-Item -LiteralPath $currentPtrPath -Force -ErrorAction Stop
-                $removedFiles.Add("share\blood\std-store.current")
+                $removedFiles.Add("share\bloody\std-store.current")
             } catch {
                 $deferredFiles.Add($currentPtrPath)
                 Write-Warning "Could not remove '$currentPtrPath': $_"
@@ -659,17 +659,17 @@ function Invoke-BloodUninstall {
         }
     }
 
-    # 2. Remove ONLY manifest-owned directories (never blindly sweeping unrelated share\blood\std-store*
+    # 2. Remove ONLY manifest-owned directories (never blindly sweeping unrelated share\bloody\std-store*
     #    directories absent from the manifest) inside per-item lock-resilient handling so a mapped pack
     #    never aborts HKCU\Environment\Path cleanup.
-    $shareBloodDir = Join-Path $resolvedRoot "share\blood"
+    $shareBloodDir = Join-Path $resolvedRoot "share\bloody"
     $sweptDirs = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
     $dirsToRemove = New-Object System.Collections.Generic.List[string]
     foreach ($relDir in @($manifest.owned_dirs)) {
         $dirsToRemove.Add(([string]$relDir).Replace('/', '\'))
     }
     if ($null -ne $manifest.PSObject.Properties['std_store_slot'] -and -not [string]::IsNullOrWhiteSpace([string]$manifest.std_store_slot)) {
-        $slotRel = "share\blood\$([string]$manifest.std_store_slot)"
+        $slotRel = "share\bloody\$([string]$manifest.std_store_slot)"
         $dirsToRemove.Add($slotRel)
     }
     foreach ($relDir in $dirsToRemove) {
@@ -684,7 +684,7 @@ function Invoke-BloodUninstall {
             $removedFiles.Add($relDir)
         } else {
             $deferredFiles.Add($fullDir)
-            Write-Warning "Directory '$relDir' is locked by a running process (e.g. mapped std-store pack). Close running blood processes and re-run uninstall.ps1 to finish cleanup."
+            Write-Warning "Directory '$relDir' is locked by a running process (e.g. mapped std-store pack). Close running bloody processes and re-run uninstall.ps1 to finish cleanup."
         }
     }
 
@@ -772,7 +772,7 @@ function Invoke-BloodUninstall {
     }
     $pathCandidates.Add((Join-Path $resolvedRoot "bin"))
     if ($resolvedRoot.Equals([System.IO.Path]::GetFullPath($defaultRoot), [System.StringComparison]::OrdinalIgnoreCase)) {
-        $pathCandidates.Add("%LOCALAPPDATA%\Programs\Blood\bin")
+        $pathCandidates.Add("%LOCALAPPDATA%\Programs\Bloody\bin")
     }
 
     $pathChanged = $false
@@ -780,7 +780,7 @@ function Invoke-BloodUninstall {
         $pRes = Remove-BloodUserPathRegistry -EntriesToRemove @($pathCandidates) -RegistrySubKey $EnvRegistrySubKey
         $pathChanged = [bool]$pRes.Changed
         if ($pathChanged) {
-            Write-Host "Removed Blood bin entry from user PATH (REG_EXPAND_SZ preserved) and broadcast WM_SETTINGCHANGE."
+            Write-Host "Removed Bloody bin entry from user PATH (REG_EXPAND_SZ preserved) and broadcast WM_SETTINGCHANGE."
         }
     } elseif ($NoPathUpdate) {
         Write-Host "Skipped user PATH update (-NoPathUpdate)."
@@ -788,35 +788,35 @@ function Invoke-BloodUninstall {
         Write-Host "Skipped user PATH removal (manifest records path_updated=false; pre-existing PATH entry preserved)."
     }
 
-    # 6. User cache/data preservation (%LOCALAPPDATA%\blood kept unless -PurgeCache)
+    # 6. User cache/data preservation (%LOCALAPPDATA%\bloody kept unless -PurgeCache)
     $cacheDir = if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
-        Join-Path $env:LOCALAPPDATA "blood"
+        Join-Path $env:LOCALAPPDATA "bloody"
     } else {
-        Join-Path ([System.Environment]::GetFolderPath("LocalApplicationData")) "blood"
+        Join-Path ([System.Environment]::GetFolderPath("LocalApplicationData")) "bloody"
     }
     $cachePurged = $false
     if ($PurgeCache) {
         if (Test-Path -LiteralPath $cacheDir) {
             Remove-Item -LiteralPath $cacheDir -Recurse -Force
             $cachePurged = $true
-            Write-Host "Purged Blood cache/data directory: $cacheDir"
+            Write-Host "Purged Bloody cache/data directory: $cacheDir"
         } else {
-            Write-Host "No Blood cache/data directory found at: $cacheDir"
+            Write-Host "No Bloody cache/data directory found at: $cacheDir"
         }
     } else {
         Write-Host "Preserved user caches/keys in '$cacheDir' (pass -PurgeCache to remove)."
     }
 
     if ($rootRemoved) {
-        Write-Host "Blood uninstalled cleanly from: $resolvedRoot"
+        Write-Host "Bloody uninstalled cleanly from: $resolvedRoot"
     } elseif ($deferredFiles.Count -gt 0) {
-        Write-Host "Partially uninstalled Blood from: $resolvedRoot ($($deferredFiles.Count) locked item(s) deferred; kept uninstall.ps1 and .blood-install-manifest.json; close running blood processes and re-run uninstall.ps1 to finish cleanup)."
+        Write-Host "Partially uninstalled Bloody from: $resolvedRoot ($($deferredFiles.Count) locked item(s) deferred; kept uninstall.ps1 and .bdc-install-manifest.json; close running bloody processes and re-run uninstall.ps1 to finish cleanup)."
     } else {
         $remainingEntries = @(Get-ChildItem -LiteralPath $resolvedRoot -Force -ErrorAction SilentlyContinue)
         if ($remainingEntries.Count -gt 0) {
-            Write-Host "Removed Blood-owned files from: $resolvedRoot (preserved non-owned user files)."
+            Write-Host "Removed Bloody-owned files from: $resolvedRoot (preserved non-owned user files)."
         } else {
-            Write-Host "Removed Blood-owned files from: $resolvedRoot (directory could not be removed; it may be in use as a working directory)."
+            Write-Host "Removed Bloody-owned files from: $resolvedRoot (directory could not be removed; it may be in use as a working directory)."
         }
     }
 

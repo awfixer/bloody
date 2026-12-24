@@ -1,5 +1,5 @@
-// Native Windows desktop shell for Blood UI (pkg/ui/win/shell_win.c):
-// Implements all 59 blood_ui_* host functions from pkg/ui/ui_host_abi.h backed by:
+// Native Windows desktop shell for Bloody UI (pkg/ui/win/shell_win.c):
+// Implements all 59 bloody_ui_* host functions from pkg/ui/ui_host_abi.h backed by:
 // - pkg/ui/ui_host_table.h (Win32 SRWLOCK + CONDITION_VARIABLE 16-slot ABA-safe handle table)
 // - pkg/ui/ui_ime.h (RFC-3629 UTF-8 clamping + UiImeCommitQueue FIFO)
 // - pkg/ui/win/d3d12_win.c (owned D3D12 renderer + offline signed DXIL)
@@ -108,40 +108,40 @@ static inline int win_lparam_y(LPARAM lp) { return (int)(short)(uint16_t)((lp >>
 // -----------------------------------------------------------------------------
 // Pure C23 DirectComposition COM vtables (exact x86_64-pc-windows-msvc layout)
 // -----------------------------------------------------------------------------
-typedef struct BloodDCompDevice BloodDCompDevice;
-typedef struct BloodDCompTarget BloodDCompTarget;
-typedef struct BloodDCompVisual BloodDCompVisual;
+typedef struct BloodyDCompDevice BloodyDCompDevice;
+typedef struct BloodyDCompTarget BloodyDCompTarget;
+typedef struct BloodyDCompVisual BloodyDCompVisual;
 
-typedef struct BloodDCompDeviceVtbl {
-    HRESULT (STDMETHODCALLTYPE *QueryInterface)(BloodDCompDevice *, REFIID, void **);
-    ULONG   (STDMETHODCALLTYPE *AddRef)(BloodDCompDevice *);
-    ULONG   (STDMETHODCALLTYPE *Release)(BloodDCompDevice *);
-    HRESULT (STDMETHODCALLTYPE *Commit)(BloodDCompDevice *);
-    HRESULT (STDMETHODCALLTYPE *WaitForCommitCompletion)(BloodDCompDevice *);
-    HRESULT (STDMETHODCALLTYPE *GetFrameStatistics)(BloodDCompDevice *, void *);
-    HRESULT (STDMETHODCALLTYPE *CreateTargetForHwnd)(BloodDCompDevice *, HWND, BOOL, BloodDCompTarget **);
-    HRESULT (STDMETHODCALLTYPE *CreateVisual)(BloodDCompDevice *, BloodDCompVisual **);
-} BloodDCompDeviceVtbl;
+typedef struct BloodyDCompDeviceVtbl {
+    HRESULT (STDMETHODCALLTYPE *QueryInterface)(BloodyDCompDevice *, REFIID, void **);
+    ULONG   (STDMETHODCALLTYPE *AddRef)(BloodyDCompDevice *);
+    ULONG   (STDMETHODCALLTYPE *Release)(BloodyDCompDevice *);
+    HRESULT (STDMETHODCALLTYPE *Commit)(BloodyDCompDevice *);
+    HRESULT (STDMETHODCALLTYPE *WaitForCommitCompletion)(BloodyDCompDevice *);
+    HRESULT (STDMETHODCALLTYPE *GetFrameStatistics)(BloodyDCompDevice *, void *);
+    HRESULT (STDMETHODCALLTYPE *CreateTargetForHwnd)(BloodyDCompDevice *, HWND, BOOL, BloodyDCompTarget **);
+    HRESULT (STDMETHODCALLTYPE *CreateVisual)(BloodyDCompDevice *, BloodyDCompVisual **);
+} BloodyDCompDeviceVtbl;
 
-struct BloodDCompDevice {
-    const BloodDCompDeviceVtbl *lpVtbl;
+struct BloodyDCompDevice {
+    const BloodyDCompDeviceVtbl *lpVtbl;
 };
 
-typedef struct BloodDCompTargetVtbl {
-    HRESULT (STDMETHODCALLTYPE *QueryInterface)(BloodDCompTarget *, REFIID, void **);
-    ULONG   (STDMETHODCALLTYPE *AddRef)(BloodDCompTarget *);
-    ULONG   (STDMETHODCALLTYPE *Release)(BloodDCompTarget *);
-    HRESULT (STDMETHODCALLTYPE *SetRoot)(BloodDCompTarget *, BloodDCompVisual *);
-} BloodDCompTargetVtbl;
+typedef struct BloodyDCompTargetVtbl {
+    HRESULT (STDMETHODCALLTYPE *QueryInterface)(BloodyDCompTarget *, REFIID, void **);
+    ULONG   (STDMETHODCALLTYPE *AddRef)(BloodyDCompTarget *);
+    ULONG   (STDMETHODCALLTYPE *Release)(BloodyDCompTarget *);
+    HRESULT (STDMETHODCALLTYPE *SetRoot)(BloodyDCompTarget *, BloodyDCompVisual *);
+} BloodyDCompTargetVtbl;
 
-struct BloodDCompTarget {
-    const BloodDCompTargetVtbl *lpVtbl;
+struct BloodyDCompTarget {
+    const BloodyDCompTargetVtbl *lpVtbl;
 };
 
-typedef struct BloodDCompVisualVtbl {
-    HRESULT (STDMETHODCALLTYPE *QueryInterface)(BloodDCompVisual *, REFIID, void **);
-    ULONG   (STDMETHODCALLTYPE *AddRef)(BloodDCompVisual *);
-    ULONG   (STDMETHODCALLTYPE *Release)(BloodDCompVisual *);
+typedef struct BloodyDCompVisualVtbl {
+    HRESULT (STDMETHODCALLTYPE *QueryInterface)(BloodyDCompVisual *, REFIID, void **);
+    ULONG   (STDMETHODCALLTYPE *AddRef)(BloodyDCompVisual *);
+    ULONG   (STDMETHODCALLTYPE *Release)(BloodyDCompVisual *);
     void   *slot3_set_offset_x_0;
     void   *slot4_set_offset_x_1;
     void   *slot5_set_offset_y_0;
@@ -154,18 +154,18 @@ typedef struct BloodDCompVisualVtbl {
     void   *slot12_set_border_mode;
     void   *slot13_set_clip_0;
     void   *slot14_set_clip_1;
-    HRESULT (STDMETHODCALLTYPE *SetContent)(BloodDCompVisual *, IUnknown *);
-} BloodDCompVisualVtbl;
+    HRESULT (STDMETHODCALLTYPE *SetContent)(BloodyDCompVisual *, IUnknown *);
+} BloodyDCompVisualVtbl;
 
-struct BloodDCompVisual {
-    const BloodDCompVisualVtbl *lpVtbl;
+struct BloodyDCompVisual {
+    const BloodyDCompVisualVtbl *lpVtbl;
 };
 
-_Static_assert(offsetof(BloodDCompDeviceVtbl, Commit) == 3u * sizeof(void *), "IDCompositionDevice::Commit slot");
-_Static_assert(offsetof(BloodDCompDeviceVtbl, CreateTargetForHwnd) == 6u * sizeof(void *), "IDCompositionDevice::CreateTargetForHwnd slot");
-_Static_assert(offsetof(BloodDCompDeviceVtbl, CreateVisual) == 7u * sizeof(void *), "IDCompositionDevice::CreateVisual slot");
-_Static_assert(offsetof(BloodDCompTargetVtbl, SetRoot) == 3u * sizeof(void *), "IDCompositionTarget::SetRoot slot");
-_Static_assert(offsetof(BloodDCompVisualVtbl, SetContent) == 15u * sizeof(void *), "IDCompositionVisual::SetContent slot");
+_Static_assert(offsetof(BloodyDCompDeviceVtbl, Commit) == 3u * sizeof(void *), "IDCompositionDevice::Commit slot");
+_Static_assert(offsetof(BloodyDCompDeviceVtbl, CreateTargetForHwnd) == 6u * sizeof(void *), "IDCompositionDevice::CreateTargetForHwnd slot");
+_Static_assert(offsetof(BloodyDCompDeviceVtbl, CreateVisual) == 7u * sizeof(void *), "IDCompositionDevice::CreateVisual slot");
+_Static_assert(offsetof(BloodyDCompTargetVtbl, SetRoot) == 3u * sizeof(void *), "IDCompositionTarget::SetRoot slot");
+_Static_assert(offsetof(BloodyDCompVisualVtbl, SetContent) == 15u * sizeof(void *), "IDCompositionVisual::SetContent slot");
 
 static const GUID DCOMP_IID_Device =
     { 0xC37EA93Au, 0xE7AAu, 0x450Du, { 0xB1u, 0x6Fu, 0x97u, 0x46u, 0xCBu, 0x04u, 0x07u, 0xF3u } };
@@ -183,7 +183,7 @@ static PFN_GetDpiForMonitor g_get_dpi_for_monitor = NULL;
 static LARGE_INTEGER        g_qpc_freq = { 0 };
 static bool                 g_wndclass_ready = false;
 
-static LRESULT CALLBACK blood_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+static LRESULT CALLBACK bloody_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
 static BOOL CALLBACK win_global_init_cb(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     (void)once; (void)param; (void)ctx;
@@ -197,11 +197,11 @@ static BOOL CALLBACK win_global_init_cb(PINIT_ONCE once, PVOID param, PVOID *ctx
     wc.cbSize = sizeof(wc);
     // Deliver repeated client clicks as WM_*BUTTONDOWN (EV_DOWN) rather than WM_*BUTTONDBLCLK.
     wc.style = CS_HREDRAW | CS_VREDRAW;
-    wc.lpfnWndProc = blood_win_wndproc;
+    wc.lpfnWndProc = bloody_win_wndproc;
     wc.hInstance = GetModuleHandleW(NULL);
     wc.hCursor = NULL; // Managed per-window in WM_SETCURSOR
     wc.hbrBackground = NULL; // Avoid white GDI flash before first D3D12 frame
-    wc.lpszClassName = L"BloodUiWindowClass";
+    wc.lpszClassName = L"BloodyUiWindowClass";
     ATOM a = RegisterClassExW(&wc);
     g_wndclass_ready = (a != 0) || (GetLastError() == ERROR_CLASS_ALREADY_EXISTS);
     return TRUE;
@@ -302,9 +302,9 @@ typedef struct WinShell {
     char              title[256];
 
     // DirectComposition & D3D12
-    BloodDCompDevice *dcomp_dev;
-    BloodDCompTarget *dcomp_target;
-    BloodDCompVisual *dcomp_visual;
+    BloodyDCompDevice *dcomp_dev;
+    BloodyDCompTarget *dcomp_target;
+    BloodyDCompVisual *dcomp_visual;
     void             *bound_swapchain;
     uint64_t          bound_swapchain_gen;
     UiGpu            *gpu;
@@ -363,7 +363,7 @@ static UiHostTable g_shells = UI_HOST_TABLE_INIT;
 #define BORROW_SHELL(var, host) UI_HOST_BORROW(WinShell, var, &g_shells, (host))
 
 // Per-thread creation context: during CreateWindowExW the shell is not yet published in
-// g_shells, so blood_win_wndproc resolves it from this thread-local pair until alloc succeeds.
+// g_shells, so bloody_win_wndproc resolves it from this thread-local pair until alloc succeeds.
 static _Thread_local WinShell *tl_win_creating_shell = NULL;
 static _Thread_local HWND      tl_win_creating_hwnd = NULL;
 
@@ -1002,7 +1002,7 @@ static inline LRESULT def_window_proc_unborrowed(
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-static LRESULT CALLBACK blood_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+static LRESULT CALLBACK bloody_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     UiHostBorrow wb __attribute__((cleanup(ui_host_borrow_end))) = { &g_shells, 0uLL, NULL };
     if (msg == WM_NCCREATE) {
         const CREATESTRUCTW *cs = (const CREATESTRUCTW *)lp;
@@ -1012,7 +1012,7 @@ static LRESULT CALLBACK blood_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
         }
         return def_window_proc_unborrowed(&wb, hwnd, msg, wp, lp);
     }
-    // min_w_pt/min_h_pt stay zero until blood_ui_set_min_size, so pre-WM_NCCREATE
+    // min_w_pt/min_h_pt stay zero until bloody_ui_set_min_size, so pre-WM_NCCREATE
     // messages during CreateWindowExW cleanly defer to DefWindowProcW.
     WinShell *s = borrow_shell_for_hwnd(hwnd, &wb.handle);
     wb.ptr = s;
@@ -1157,11 +1157,11 @@ static LRESULT CALLBACK blood_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
                 if (tl_win_live_fn && !tl_win_in_live_cb && target != 0uLL &&
                     !ui_shell_core_is_closing(&s->core)) {
                     // Pin sibling handles across the live callback (poll_internal only borrows the
-                    // polled host; blood_win_wndproc already holds its outer wb borrow across WM_SIZE,
+                    // polled host; bloody_win_wndproc already holds its outer wb borrow across WM_SIZE,
                     // and this inner BORROW_SHELL pins target as well), so re-entrant
-                    // blood_ui_close(target) sets closing and defers teardown until the outermost
+                    // bloody_ui_close(target) sets closing and defers teardown until the outermost
                     // borrow on this thread exits (this scope, wndproc's wb, and any outer
-                    // blood_ui_open / poll_internal borrow), avoiding use-after-free on enqueue.
+                    // bloody_ui_open / poll_internal borrow), avoiding use-after-free on enqueue.
                     BORROW_SHELL(live_s, target);
                     if (!live_s || ui_shell_core_is_closing(&live_s->core)) return 0;
                     AcquireSRWLockExclusive(&live_s->mu);
@@ -1297,7 +1297,7 @@ static LRESULT CALLBACK blood_win_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM
             }
             if (vk == VK_F11 && mods == 0u) {
                 uint64_t self = s->self_handle;
-                if (self != 0uLL) (void)blood_ui_toggle_fullscreen(self);
+                if (self != 0uLL) (void)bloody_ui_toggle_fullscreen(self);
                 return 0;
             }
             int32_t named = ui_win_vk_to_key(vk);
@@ -1432,13 +1432,13 @@ static bool fill_win_display_metrics(HMONITOR mon, HWND fallback_hwnd, UiDisplay
     if (!(scale > 0.0f)) scale = 1.0f;
 
     memset(out, 0, sizeof(*out));
-    out->frame = (blood_f32x4){
+    out->frame = (bloody_f32x4){
         (float)mi.rcMonitor.left / scale,
         (float)mi.rcMonitor.top / scale,
         (float)(mi.rcMonitor.right - mi.rcMonitor.left) / scale,
         (float)(mi.rcMonitor.bottom - mi.rcMonitor.top) / scale,
     };
-    out->visible = (blood_f32x4){
+    out->visible = (bloody_f32x4){
         (float)mi.rcWork.left / scale,
         (float)mi.rcWork.top / scale,
         (float)(mi.rcWork.right - mi.rcWork.left) / scale,
@@ -1647,7 +1647,7 @@ static bool init_windowed_surface(WinShell *s) {
 
     wchar_t wtitle[256];
     int tn = MultiByteToWideChar(CP_UTF8, 0u, s->title, -1, wtitle, 255);
-    if (tn <= 0) wcscpy_s(wtitle, 256u, L"Blood UI");
+    if (tn <= 0) wcscpy_s(wtitle, 256u, L"Bloody UI");
 
     DWORD style = s->is_panel ? (DWORD)WS_POPUP : (DWORD)WS_OVERLAPPEDWINDOW;
     DWORD ex_base = 0u;
@@ -1656,7 +1656,7 @@ static bool init_windowed_surface(WinShell *s) {
     if (s->is_panel || s->is_overlay) ex_base |= WS_EX_TOPMOST | WS_EX_TOOLWINDOW;
 
     // Try DirectComposition first for tear-free SwapChainForComposition + vibrancy.
-    BloodDCompDevice *dcomp_dev = NULL;
+    BloodyDCompDevice *dcomp_dev = NULL;
     bool try_dcomp = SUCCEEDED(DCompositionCreateDevice(NULL, &DCOMP_IID_Device, (void **)&dcomp_dev)) && dcomp_dev != NULL;
 
     for (int attempt = 0; attempt < 2; attempt++) {
@@ -1668,7 +1668,7 @@ static bool init_windowed_surface(WinShell *s) {
         tl_win_creating_hwnd = NULL;
         HWND hwnd = CreateWindowExW(
             ex_style,
-            L"BloodUiWindowClass",
+            L"BloodyUiWindowClass",
             wtitle,
             style,
             CW_USEDEFAULT, CW_USEDEFAULT,
@@ -1709,8 +1709,8 @@ static bool init_windowed_surface(WinShell *s) {
         apply_dwm_attributes(s);
 
         if (use_dcomp) {
-            BloodDCompTarget *target = NULL;
-            BloodDCompVisual *visual = NULL;
+            BloodyDCompTarget *target = NULL;
+            BloodyDCompVisual *visual = NULL;
             bool dc_ok = SUCCEEDED(dcomp_dev->lpVtbl->CreateTargetForHwnd(dcomp_dev, hwnd, TRUE, &target))
                       && target != NULL
                       && SUCCEEDED(dcomp_dev->lpVtbl->CreateVisual(dcomp_dev, &visual))
@@ -1782,7 +1782,7 @@ static void destroy_shell(WinShell *s, bool save_png) {
     if (save_png && s->headless && s->gpu && !s->headless_daemon && s->png_path) {
         bool ok = ui_gpu_save_png(s->gpu, s->png_path);
         printf("saved PNG: %s (%s)\n", s->png_path, ok ? "ok" : "FAILED");
-        printf("ui headless run (Blood + owned D3D12 + DirectWrite R8 atlas):\n");
+        printf("ui headless run (Bloody + owned D3D12 + DirectWrite R8 atlas):\n");
         printf("  last frame: %u quads, %u text runs, %u strokes, %u images, viewport %ux%u@%.0fx\n",
                s->last_quads, s->last_runs, s->last_strokes, s->last_images, s->w_pt, s->h_pt, (double)s->scale);
         printf("  frames: %u paint, %u relayout, %u rebuild\n", s->paint_n, s->relayout_n, s->rebuild_n);
@@ -2001,8 +2001,8 @@ void *ui_win_hwnd_for_host(uint64_t host) {
 // ALL 58 Unified WindowHost ABI Exports (pkg/ui/ui_host_abi.h)
 // -----------------------------------------------------------------------------
 
-// 1. blood_ui_capabilities
-uint64_t blood_ui_capabilities(void) {
+// 1. bloody_ui_capabilities
+uint64_t bloody_ui_capabilities(void) {
     return UI_CAP_WIN_ALL;
 }
 
@@ -2016,14 +2016,14 @@ static bool match_scripted_headless(void *ptr, void *ctx) {
     return scripted;
 }
 
-uint64_t blood_ui_now_ns(void) {
+uint64_t bloody_ui_now_ns(void) {
     return ui_host_table_for_each(&g_shells, match_scripted_headless, NULL) ? 0uLL : mono_ns();
 }
 
 static void close_shell_discard(void *ptr) { destroy_shell((WinShell *)ptr, false); }
 
-// 2. blood_ui_open
-uint64_t blood_ui_open(uint64_t w, uint64_t h, const uint8_t *title, uint64_t title_len, uint64_t kind) {
+// 2. bloody_ui_open
+uint64_t bloody_ui_open(uint64_t w, uint64_t h, const uint8_t *title, uint64_t title_len, uint64_t kind) {
     ensure_win_init();
     WinShell *s = calloc(1u, sizeof(WinShell));
     if (!s) return 0uLL;
@@ -2062,7 +2062,7 @@ uint64_t blood_ui_open(uint64_t w, uint64_t h, const uint8_t *title, uint64_t ti
         if (tl > 0u) memcpy(s->title, title, tl);
     }
     if (tl == 0u) {
-        snprintf(s->title, sizeof(s->title), "Blood UI");
+        snprintf(s->title, sizeof(s->title), "Bloody UI");
     }
 
     parse_win_cmdline(s);
@@ -2143,8 +2143,8 @@ static inline bool ui_win_wrong_owner_thread(bool headless, uint32_t owner_tid, 
     return !headless && owner_tid != cur_tid;
 }
 
-// 3. blood_ui_close
-uint64_t blood_ui_close(uint64_t host) {
+// 3. bloody_ui_close
+uint64_t bloody_ui_close(uint64_t host) {
     bool wrong_thread = false;
     {
         BORROW_SHELL(s, host);
@@ -2166,8 +2166,8 @@ uint64_t blood_ui_close(uint64_t host) {
     return 0uLL;
 }
 
-// 3b. blood_ui_adopt
-uint64_t blood_ui_adopt(uint64_t host) {
+// 3b. bloody_ui_adopt
+uint64_t bloody_ui_adopt(uint64_t host) {
     if (host == 0uLL || tl_win_live_fn != NULL || tl_win_in_live_cb) return 0uLL;
     BORROW_SHELL(s, host);
     if (!s || ui_shell_core_is_closing(&s->core)) return 0uLL;
@@ -2287,8 +2287,8 @@ uint64_t blood_ui_adopt(uint64_t host) {
     return host;
 }
 
-// 4. blood_ui_set_visible
-uint64_t blood_ui_set_visible(uint64_t host, uint64_t visible) {
+// 4. bloody_ui_set_visible
+uint64_t bloody_ui_set_visible(uint64_t host, uint64_t visible) {
     BORROW_SHELL(s, host);
     if (!s || s->headless || !s->hwnd) return 0uLL;
     bool want_hidden = (visible == 0uLL);
@@ -2303,8 +2303,8 @@ uint64_t blood_ui_set_visible(uint64_t host, uint64_t visible) {
     return 1uLL;
 }
 
-// 4b. blood_ui_set_title
-uint64_t blood_ui_set_title(uint64_t host, const uint8_t *title, uint64_t title_len) {
+// 4b. bloody_ui_set_title
+uint64_t bloody_ui_set_title(uint64_t host, const uint8_t *title, uint64_t title_len) {
     BORROW_SHELL(s, host);
     if (!s || (title_len > 0uLL && !title)) return 0uLL;
     size_t tl = 0u;
@@ -2324,8 +2324,8 @@ uint64_t blood_ui_set_title(uint64_t host, const uint8_t *title, uint64_t title_
     return SetWindowTextW(s->hwnd, wtitle) ? 1uLL : 0uLL;
 }
 
-// 4c. blood_ui_set_theme
-uint64_t blood_ui_set_theme(uint64_t host, uint64_t light) {
+// 4c. bloody_ui_set_theme
+uint64_t bloody_ui_set_theme(uint64_t host, uint64_t light) {
     BORROW_SHELL(s, host);
     if (!s || light > 1uLL) return 0uLL;
     s->theme_light = (light != 0uLL);
@@ -2336,8 +2336,8 @@ uint64_t blood_ui_set_theme(uint64_t host, uint64_t light) {
     return SUCCEEDED(hr) ? 1uLL : 0uLL;
 }
 
-// 5. blood_ui_set_window_level
-uint64_t blood_ui_set_window_level(uint64_t host, uint64_t level) {
+// 5. bloody_ui_set_window_level
+uint64_t bloody_ui_set_window_level(uint64_t host, uint64_t level) {
     BORROW_SHELL(s, host);
     if (!s || level > UI_WINDOW_LEVEL_SCREEN_SAVER) return 0uLL;
     if (s->headless || !s->hwnd) return 1uLL;
@@ -2346,8 +2346,8 @@ uint64_t blood_ui_set_window_level(uint64_t host, uint64_t level) {
     return 1uLL;
 }
 
-// 6. blood_ui_set_logical_size
-void blood_ui_set_logical_size(uint64_t host, uint32_t w_pt, uint32_t h_pt) {
+// 6. bloody_ui_set_logical_size
+void bloody_ui_set_logical_size(uint64_t host, uint32_t w_pt, uint32_t h_pt) {
     BORROW_SHELL(s, host);
     if (!s || w_pt < 10u || h_pt < 10u) return;
     if (w_pt > 16384u) w_pt = 16384u;
@@ -2376,8 +2376,8 @@ void blood_ui_set_logical_size(uint64_t host, uint32_t w_pt, uint32_t h_pt) {
     ReleaseSRWLockExclusive(&s->mu);
 }
 
-// 7. blood_ui_set_min_size
-uint64_t blood_ui_set_min_size(uint64_t host, float min_w_pt, float min_h_pt) {
+// 7. bloody_ui_set_min_size
+uint64_t bloody_ui_set_min_size(uint64_t host, float min_w_pt, float min_h_pt) {
     BORROW_SHELL(s, host);
     if (!s || !isfinite(min_w_pt) || !isfinite(min_h_pt)) return 0uLL;
     s->min_w_pt = clamp_min_dim_pt(min_w_pt);
@@ -2399,7 +2399,7 @@ uint64_t blood_ui_set_min_size(uint64_t host, float min_w_pt, float min_h_pt) {
     return 1uLL;
 }
 
-uint64_t blood_ui_set_cursor(uint64_t host, uint32_t kind) {
+uint64_t bloody_ui_set_cursor(uint64_t host, uint32_t kind) {
     uint32_t win_kind = UI_WIN_CURSOR_ARROW;
     switch (kind) {
         case UI_CURSOR_DEFAULT:   win_kind = UI_WIN_CURSOR_ARROW; break;
@@ -2412,22 +2412,22 @@ uint64_t blood_ui_set_cursor(uint64_t host, uint32_t kind) {
     return ui_win_set_cursor(host, win_kind);
 }
 
-uint64_t blood_ui_set_overlay_hits(uint64_t host, const ClipRect *rects, uint64_t rects_len, uint64_t blocking_len) {
+uint64_t bloody_ui_set_overlay_hits(uint64_t host, const ClipRect *rects, uint64_t rects_len, uint64_t blocking_len) {
     if (blocking_len > rects_len) return 0uLL;
     if (rects_len > (uint64_t)UI_OVERLAY_HIT_CAP || (rects_len > 0uLL && !rects)) return 0uLL;
     BORROW_SHELL(s, host);
     return s ? 1uLL : 0uLL;
 }
 
-// 8. blood_ui_toggle_fullscreen
-uint64_t blood_ui_toggle_fullscreen(uint64_t host) {
+// 8. bloody_ui_toggle_fullscreen
+uint64_t bloody_ui_toggle_fullscreen(uint64_t host) {
     if (tl_win_in_live_cb) return 0uLL;
     BORROW_SHELL(s, host);
     return s ? toggle_fullscreen_shell(s) : 0uLL;
 }
 
-// 9. blood_ui_post_event
-uint64_t blood_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b) {
+// 9. bloody_ui_post_event
+uint64_t bloody_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b) {
     BORROW_SHELL(s, host);
     if (!s) return 0uLL;
     HostEvent ev = {
@@ -2446,7 +2446,7 @@ uint64_t blood_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_
     return ok ? 1uLL : 0uLL;
 }
 
-// 10. blood_ui_poll
+// 10. bloody_ui_poll
 static uint64_t poll_internal(uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, uint64_t ev_cap) {
     BORROW_SHELL(s, host);
     if (!s || !ev_buf || ev_cap == 0uLL) return 0uLL;
@@ -2530,13 +2530,13 @@ static uint64_t poll_internal(uint64_t host, uint64_t wait_ms, HostEvent *ev_buf
     return drain_inbox(s, ev_buf, ev_cap);
 }
 
-uint64_t blood_ui_poll(uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, uint64_t ev_cap) {
+uint64_t bloody_ui_poll(uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, uint64_t ev_cap) {
     if (tl_win_in_live_cb) return 0uLL;
     return poll_internal(host, wait_ms, ev_buf, ev_cap);
 }
 
-// 11. blood_ui_poll_live
-uint64_t blood_ui_poll_live(
+// 11. bloody_ui_poll_live
+uint64_t bloody_ui_poll_live(
     uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, uint64_t ev_cap,
     UiLiveEventFn on_live, uint64_t ctx
 ) {
@@ -2600,13 +2600,13 @@ uint64_t blood_ui_poll_live(
     return dst;
 }
 
-uint64_t blood_ui_gpu_fence(uint64_t host, uint64_t token) {
+uint64_t bloody_ui_gpu_fence(uint64_t host, uint64_t token) {
     BORROW_SHELL(s, host);
     return s ? ui_gpu_pending_fence(s->gpu, token) : 0;
 }
 
 // Lower `IconRun` entries into centered DirectWrite `TextRun`s reusing per-shell scratch buffers.
-// `UI_CAP_ICONS` stays unset because full-color BGRA8 icon atlasing and `blood_ui_evict_icon` are
+// `UI_CAP_ICONS` stays unset because full-color BGRA8 icon atlasing and `bloody_ui_evict_icon` are
 // not implemented yet; this keeps SF Symbols, file icons, and emoji visible on Windows.
 typedef struct WinIconMap {
     const char *name;
@@ -3102,8 +3102,8 @@ static void win_lower_icons(
     }
 }
 
-// 12. blood_ui_present_frame
-uint64_t blood_ui_present_frame(
+// 12. bloody_ui_present_frame
+uint64_t bloody_ui_present_frame(
     uint64_t host, const QuadInst *quads, uint64_t quad_count, const TriInst *tris, uint64_t tri_count,
     const IconRun *icons, uint64_t icon_count, const TextRun *runs, uint64_t run_count,
     const uint8_t *text_bytes, uint64_t text_len, const StrokeInst *strokes, uint64_t stroke_count,
@@ -3213,15 +3213,15 @@ uint64_t blood_ui_present_frame(
     return us;
 }
 
-// 13. blood_ui_font
-uint64_t blood_ui_font(uint64_t host, uint64_t face, const uint8_t *spec, uint64_t spec_len, uint64_t weight) {
+// 13. bloody_ui_font
+uint64_t bloody_ui_font(uint64_t host, uint64_t face, const uint8_t *spec, uint64_t spec_len, uint64_t weight) {
     BORROW_SHELL(s, host);
     if (!s || !s->gpu || face > 255uLL) return 0uLL;
     return ui_gpu_register_face(s->gpu, (uint32_t)face, spec, spec_len, (uint32_t)(weight > 4uLL ? 4u : weight)) ? 1uLL : 0uLL;
 }
 
-// 14. blood_ui_measure_text
-float blood_ui_measure_text(
+// 14. bloody_ui_measure_text
+float bloody_ui_measure_text(
     uint64_t host, const uint8_t *text, uint64_t text_len, float size_pt, uint64_t weight,
     const uint8_t *family, uint64_t family_len
 ) {
@@ -3233,8 +3233,8 @@ float blood_ui_measure_text(
     );
 }
 
-// 14b. blood_ui_font_metrics
-uint64_t blood_ui_font_metrics(uint64_t host, float size_pt, uint64_t face, float *out, uint64_t out_cap) {
+// 14b. bloody_ui_font_metrics
+uint64_t bloody_ui_font_metrics(uint64_t host, float size_pt, uint64_t face, float *out, uint64_t out_cap) {
     BORROW_SHELL(s, host);
     if (!s || !s->gpu || !out || out_cap < 4uLL || face > (uint64_t)UINT32_MAX) return 0uLL;
     UiText *t = ui_gpu_text(s->gpu);
@@ -3245,23 +3245,23 @@ uint64_t blood_ui_font_metrics(uint64_t host, float size_pt, uint64_t face, floa
     return 4uLL;
 }
 
-// 15. blood_ui_image
-uint64_t blood_ui_image(uint64_t host, uint64_t image, const uint8_t *rgba, uint64_t rgba_len, uint64_t w, uint64_t h) {
+// 15. bloody_ui_image
+uint64_t bloody_ui_image(uint64_t host, uint64_t image, const uint8_t *rgba, uint64_t rgba_len, uint64_t w, uint64_t h) {
     BORROW_SHELL(s, host);
     if (!s || !s->gpu || image > UINT32_MAX || w > UINT32_MAX || h > UINT32_MAX) return 0uLL;
     return (uint64_t)ui_gpu_upload_image(s->gpu, (uint32_t)image, rgba, rgba_len, (uint32_t)w, (uint32_t)h);
 }
 
-// 16. blood_ui_image_release
-uint64_t blood_ui_image_release(uint64_t host, uint64_t image) {
+// 16. bloody_ui_image_release
+uint64_t bloody_ui_image_release(uint64_t host, uint64_t image) {
     BORROW_SHELL(s, host);
     if (!s || !s->gpu || image == 0uLL || image > UINT32_MAX) return 0uLL;
     ui_gpu_release_image(s->gpu, (uint32_t)image);
     return 1uLL;
 }
 
-// 17. blood_ui_screenshot
-uint64_t blood_ui_screenshot(uint64_t host, const uint8_t *path, uint64_t path_len) {
+// 17. bloody_ui_screenshot
+uint64_t bloody_ui_screenshot(uint64_t host, const uint8_t *path, uint64_t path_len) {
     BORROW_SHELL(s, host);
     if (!s || !s->gpu || !path || path_len == 0uLL || path_len >= 4096uLL) return 0uLL;
     if (memchr(path, 0, (size_t)path_len) != NULL) return 0uLL;
@@ -3271,15 +3271,15 @@ uint64_t blood_ui_screenshot(uint64_t host, const uint8_t *path, uint64_t path_l
     return ui_gpu_save_png(s->gpu, cpath) ? 1uLL : 0uLL;
 }
 
-// 18. blood_ui_read_pixels
-uint64_t blood_ui_read_pixels(uint64_t host, uint8_t *dst, uint64_t dst_cap) {
+// 18. bloody_ui_read_pixels
+uint64_t bloody_ui_read_pixels(uint64_t host, uint8_t *dst, uint64_t dst_cap) {
     BORROW_SHELL(s, host);
     if (!s || !s->gpu) return 0uLL;
     return ui_gpu_read_pixels(s->gpu, dst, dst_cap);
 }
 
-// 19. blood_ui_display_at_pointer
-uint64_t blood_ui_display_at_pointer(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap) {
+// 19. bloody_ui_display_at_pointer
+uint64_t bloody_ui_display_at_pointer(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap) {
     BORROW_SHELL(s, host);
     if (!s || !out || out_cap < 1uLL || s->headless) return 0uLL;
     POINT pt = { 0, 0 };
@@ -3293,16 +3293,16 @@ uint64_t blood_ui_display_at_pointer(uint64_t host, UiDisplayMetrics *out, uint6
     return fill_win_display_metrics(mon, s->hwnd, out) ? 1uLL : 0uLL;
 }
 
-// 20. blood_ui_window_display
-uint64_t blood_ui_window_display(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap) {
+// 20. bloody_ui_window_display
+uint64_t bloody_ui_window_display(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap) {
     BORROW_SHELL(s, host);
     if (!s || !out || out_cap < 1uLL || s->headless || !s->hwnd) return 0uLL;
     HMONITOR mon = MonitorFromWindow(s->hwnd, MONITOR_DEFAULTTONEAREST);
     return fill_win_display_metrics(mon, s->hwnd, out) ? 1uLL : 0uLL;
 }
 
-// 21. blood_ui_set_ui_scale
-uint64_t blood_ui_set_ui_scale(uint64_t host, uint64_t scale_milli) {
+// 21. bloody_ui_set_ui_scale
+uint64_t bloody_ui_set_ui_scale(uint64_t host, uint64_t scale_milli) {
     BORROW_SHELL(s, host);
     if (!s || scale_milli == 0uLL) return 0uLL;
     if (scale_milli < 750uLL) scale_milli = 750uLL;
@@ -3319,13 +3319,13 @@ uint64_t blood_ui_set_ui_scale(uint64_t host, uint64_t scale_milli) {
     return 1uLL;
 }
 
-// 22. blood_ui_ui_scale
-float blood_ui_ui_scale(uint64_t host) {
+// 22. bloody_ui_ui_scale
+float bloody_ui_ui_scale(uint64_t host) {
     BORROW_SHELL(s, host);
     return ui_scale_of(s);
 }
 
-// 23. blood_ui_register_hotkey
+// 23. bloody_ui_register_hotkey
 static uint64_t unregister_hotkey_locked_slot(WinShell *s, uint32_t id) {
     for (uint32_t i = 0u; i < MAX_HOTKEYS; i++) {
         if (s->hotkeys[i].used && s->hotkeys[i].id == id) {
@@ -3338,7 +3338,7 @@ static uint64_t unregister_hotkey_locked_slot(WinShell *s, uint32_t id) {
     return 0uLL;
 }
 
-uint64_t blood_ui_register_hotkey(uint64_t host, uint64_t id, uint64_t key_code, uint64_t mods) {
+uint64_t bloody_ui_register_hotkey(uint64_t host, uint64_t id, uint64_t key_code, uint64_t mods) {
     BORROW_SHELL(s, host);
     if (!s || id == 0uLL || id > 0xBFFFuLL || key_code > UINT32_MAX) return 0uLL;
     (void)unregister_hotkey_locked_slot(s, (uint32_t)id);
@@ -3360,21 +3360,21 @@ uint64_t blood_ui_register_hotkey(uint64_t host, uint64_t id, uint64_t key_code,
     return 1uLL;
 }
 
-// 24. blood_ui_unregister_hotkey
-uint64_t blood_ui_unregister_hotkey(uint64_t host, uint64_t id) {
+// 24. bloody_ui_unregister_hotkey
+uint64_t bloody_ui_unregister_hotkey(uint64_t host, uint64_t id) {
     BORROW_SHELL(s, host);
     if (!s || id > UINT32_MAX) return 0uLL;
     return unregister_hotkey_locked_slot(s, (uint32_t)id);
 }
 
-// 25. blood_ui_set_glass (UI_CAP_GLASS unset until D3D12 implements per-quad QUAD_FROST)
-uint64_t blood_ui_set_glass(uint64_t host, const GlassKnobs *knobs, uint64_t count) {
+// 25. bloody_ui_set_glass (UI_CAP_GLASS unset until D3D12 implements per-quad QUAD_FROST)
+uint64_t bloody_ui_set_glass(uint64_t host, const GlassKnobs *knobs, uint64_t count) {
     (void)host; (void)knobs; (void)count;
     return 0uLL;
 }
 
-// 26. blood_ui_upload_external_pixels
-uint64_t blood_ui_upload_external_pixels(
+// 26. bloody_ui_upload_external_pixels
+uint64_t bloody_ui_upload_external_pixels(
     uint64_t host, uint64_t slot, const uint8_t *pixels, uint64_t pixels_len,
     uint64_t w, uint64_t h, uint64_t row_bytes, uint64_t order
 ) {
@@ -3389,27 +3389,27 @@ uint64_t blood_ui_upload_external_pixels(
     ) ? 1uLL : 0uLL;
 }
 
-// 27. blood_ui_clear_external_texture
-uint64_t blood_ui_clear_external_texture(uint64_t host, uint64_t slot) {
+// 27. bloody_ui_clear_external_texture
+uint64_t bloody_ui_clear_external_texture(uint64_t host, uint64_t slot) {
     BORROW_SHELL(s, host);
     if (!s || !s->gpu || slot == 0uLL || slot > UI_MAX_EXTERNAL) return 0uLL;
     return ui_gpu_clear_external_texture(s->gpu, (uint32_t)slot) ? 1uLL : 0uLL;
 }
 
-// 28. blood_ui_evict_icon (UI_CAP_ICONS unset)
-uint64_t blood_ui_evict_icon(uint64_t host, const uint8_t *key, uint64_t key_len) {
+// 28. bloody_ui_evict_icon (UI_CAP_ICONS unset)
+uint64_t bloody_ui_evict_icon(uint64_t host, const uint8_t *key, uint64_t key_len) {
     (void)host; (void)key; (void)key_len;
     return 0uLL;
 }
 
-// 29. blood_ui_haptic (UI_CAP_HAPTICS unset)
-uint64_t blood_ui_haptic(uint64_t host, uint64_t kind) {
+// 29. bloody_ui_haptic (UI_CAP_HAPTICS unset)
+uint64_t bloody_ui_haptic(uint64_t host, uint64_t kind) {
     (void)host; (void)kind;
     return 0uLL;
 }
 
-// 30. blood_ui_set_screen_share_private
-uint64_t blood_ui_set_screen_share_private(uint64_t host, uint64_t hidden) {
+// 30. bloody_ui_set_screen_share_private
+uint64_t bloody_ui_set_screen_share_private(uint64_t host, uint64_t hidden) {
     BORROW_SHELL(s, host);
     if (!s || hidden > 1uLL) return 0uLL;
     s->screen_share_private = (hidden != 0uLL);
@@ -3417,22 +3417,22 @@ uint64_t blood_ui_set_screen_share_private(uint64_t host, uint64_t hidden) {
     return SetWindowDisplayAffinity(s->hwnd, s->screen_share_private ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE) ? 1uLL : 0uLL;
 }
 
-// 31. blood_ui_set_dock_icon_visible (UI_CAP_DOCK_ICON unset)
-uint64_t blood_ui_set_dock_icon_visible(uint64_t host, uint64_t visible) {
+// 31. bloody_ui_set_dock_icon_visible (UI_CAP_DOCK_ICON unset)
+uint64_t bloody_ui_set_dock_icon_visible(uint64_t host, uint64_t visible) {
     (void)host; (void)visible;
     return 0uLL;
 }
 
-// 32. blood_ui_panel_has_key_focus
-uint64_t blood_ui_panel_has_key_focus(uint64_t host) {
+// 32. bloody_ui_panel_has_key_focus
+uint64_t bloody_ui_panel_has_key_focus(uint64_t host) {
     BORROW_SHELL(s, host);
     if (!s) return 0uLL;
     if (s->headless || !s->is_panel || s->hidden || !s->hwnd) return 1uLL;
     return (GetForegroundWindow() == s->hwnd) ? 1uLL : 0uLL;
 }
 
-// 33. blood_ui_panel_origin
-uint64_t blood_ui_panel_origin(uint64_t host, float *xy_out, uint64_t xy_cap) {
+// 33. bloody_ui_panel_origin
+uint64_t bloody_ui_panel_origin(uint64_t host, float *xy_out, uint64_t xy_cap) {
     BORROW_SHELL(s, host);
     if (!s || !xy_out || xy_cap < 2uLL) return 0uLL;
     if (!s->headless && s->hwnd) {
@@ -3452,8 +3452,8 @@ uint64_t blood_ui_panel_origin(uint64_t host, float *xy_out, uint64_t xy_cap) {
     return 0uLL;
 }
 
-// 34. blood_ui_set_panel_origin
-uint64_t blood_ui_set_panel_origin(uint64_t host, float x, float y) {
+// 34. bloody_ui_set_panel_origin
+uint64_t bloody_ui_set_panel_origin(uint64_t host, float x, float y) {
     BORROW_SHELL(s, host);
     if (!s || !isfinite(x) || !isfinite(y)) return 0uLL;
     s->has_origin = true;
@@ -3474,32 +3474,32 @@ uint64_t blood_ui_set_panel_origin(uint64_t host, float x, float y) {
     return 1uLL;
 }
 
-// 35. blood_ui_hide_to_app (UI_CAP_HIDE_TO_APP unset)
-uint64_t blood_ui_hide_to_app(uint64_t host, int32_t target_pid) {
+// 35. bloody_ui_hide_to_app (UI_CAP_HIDE_TO_APP unset)
+uint64_t bloody_ui_hide_to_app(uint64_t host, int32_t target_pid) {
     (void)host; (void)target_pid;
     return 0uLL;
 }
 
-// 36. blood_ui_launch_prev_pid (UI_CAP_HIDE_TO_APP unset)
-int32_t blood_ui_launch_prev_pid(uint64_t host) {
+// 36. bloody_ui_launch_prev_pid (UI_CAP_HIDE_TO_APP unset)
+int32_t bloody_ui_launch_prev_pid(uint64_t host) {
     (void)host;
     return 0;
 }
 
-// 37. blood_ui_reload_shaders (UI_CAP_SHADER_RELOAD unset)
-uint64_t blood_ui_reload_shaders(uint64_t host, const uint8_t *msl_src, uint64_t msl_len) {
+// 37. bloody_ui_reload_shaders (UI_CAP_SHADER_RELOAD unset)
+uint64_t bloody_ui_reload_shaders(uint64_t host, const uint8_t *msl_src, uint64_t msl_len) {
     (void)host; (void)msl_src; (void)msl_len;
     return 0uLL;
 }
 
-// 38. blood_ui_shader_reload_status (UI_CAP_SHADER_RELOAD unset)
-uint64_t blood_ui_shader_reload_status(uint64_t host, uint8_t *msg_out, uint64_t msg_cap) {
+// 38. bloody_ui_shader_reload_status (UI_CAP_SHADER_RELOAD unset)
+uint64_t bloody_ui_shader_reload_status(uint64_t host, uint8_t *msg_out, uint64_t msg_cap) {
     (void)host; (void)msg_out; (void)msg_cap;
     return 0uLL;
 }
 
-// 39. blood_ui_a11y_update
-uint64_t blood_ui_a11y_update(
+// 39. bloody_ui_a11y_update
+uint64_t bloody_ui_a11y_update(
     uint64_t host,
     const UiA11yNode *nodes, uint64_t node_count,
     const uint64_t *removed, uint64_t removed_count,
@@ -3521,8 +3521,8 @@ uint64_t blood_ui_a11y_update(
     return ok;
 }
 
-// 40. blood_ui_a11y_announce
-uint64_t blood_ui_a11y_announce(uint64_t host, const uint8_t *text, uint64_t text_len, uint64_t polite) {
+// 40. bloody_ui_a11y_announce
+uint64_t bloody_ui_a11y_announce(uint64_t host, const uint8_t *text, uint64_t text_len, uint64_t polite) {
     BORROW_SHELL(s, host);
     if (!s || !text || text_len == 0uLL) return 0uLL;
     AcquireSRWLockShared(&s->a11y_mu);
@@ -3532,8 +3532,8 @@ uint64_t blood_ui_a11y_announce(uint64_t host, const uint8_t *text, uint64_t tex
     return ok;
 }
 
-// 41. blood_ui_set_ime_cursor
-uint64_t blood_ui_set_ime_cursor(uint64_t host, const UiImeCursor *cursor, uint64_t count) {
+// 41. bloody_ui_set_ime_cursor
+uint64_t bloody_ui_set_ime_cursor(uint64_t host, const UiImeCursor *cursor, uint64_t count) {
     BORROW_SHELL(s, host);
     if (!s || !cursor || count == 0uLL) return 0uLL;
     UiImeCursor next = cursor[0];
@@ -3561,8 +3561,8 @@ uint64_t blood_ui_set_ime_cursor(uint64_t host, const UiImeCursor *cursor, uint6
     return 1uLL;
 }
 
-// 42. blood_ui_ime_preedit
-uint64_t blood_ui_ime_preedit(uint64_t host, uint8_t *out, uint64_t out_cap) {
+// 42. bloody_ui_ime_preedit
+uint64_t bloody_ui_ime_preedit(uint64_t host, uint8_t *out, uint64_t out_cap) {
     BORROW_SHELL(s, host);
     if (!s || !out || out_cap == 0uLL) return 0uLL;
     size_t cap = out_cap > (uint64_t)UI_IME_BUF_CAP ? (size_t)UI_IME_BUF_CAP : (size_t)out_cap;
@@ -3577,8 +3577,8 @@ uint64_t blood_ui_ime_preedit(uint64_t host, uint8_t *out, uint64_t out_cap) {
     return n;
 }
 
-// 43. blood_ui_ime_commit
-uint64_t blood_ui_ime_commit(uint64_t host, uint8_t *out, uint64_t out_cap) {
+// 43. bloody_ui_ime_commit
+uint64_t bloody_ui_ime_commit(uint64_t host, uint8_t *out, uint64_t out_cap) {
     BORROW_SHELL(s, host);
     if (!s || !out || out_cap == 0uLL) return 0uLL;
     size_t cap = out_cap > (uint64_t)UI_IME_BUF_CAP ? (size_t)UI_IME_BUF_CAP : (size_t)out_cap;
@@ -3589,50 +3589,50 @@ uint64_t blood_ui_ime_commit(uint64_t host, uint8_t *out, uint64_t out_cap) {
     return n;
 }
 
-// 44. blood_ui_watch_fd (unsupported on Windows; returns 0 cleanly)
-uint64_t blood_ui_watch_fd(uint64_t host, int32_t fd, uint32_t event_kind) {
+// 44. bloody_ui_watch_fd (unsupported on Windows; returns 0 cleanly)
+uint64_t bloody_ui_watch_fd(uint64_t host, int32_t fd, uint32_t event_kind) {
     (void)host; (void)fd; (void)event_kind;
     return 0uLL;
 }
 
-// 45. blood_ui_rearm_fd (unsupported on Windows; returns 0 cleanly)
-uint64_t blood_ui_rearm_fd(uint64_t watch) {
+// 45. bloody_ui_rearm_fd (unsupported on Windows; returns 0 cleanly)
+uint64_t bloody_ui_rearm_fd(uint64_t watch) {
     (void)watch;
     return 0uLL;
 }
 
-// 46. blood_ui_unwatch_fd (unsupported on Windows; returns 0 cleanly)
-uint64_t blood_ui_unwatch_fd(uint64_t watch) {
+// 46. bloody_ui_unwatch_fd (unsupported on Windows; returns 0 cleanly)
+uint64_t bloody_ui_unwatch_fd(uint64_t watch) {
     (void)watch;
     return 0uLL;
 }
 
-// 47. blood_ui_font_features (unsupported on Windows; returns 0 cleanly)
-uint64_t blood_ui_font_features(uint64_t host, uint64_t face, const uint8_t *features, uint64_t features_len) {
+// 47. bloody_ui_font_features (unsupported on Windows; returns 0 cleanly)
+uint64_t bloody_ui_font_features(uint64_t host, uint64_t face, const uint8_t *features, uint64_t features_len) {
     (void)host; (void)face; (void)features; (void)features_len;
     return 0uLL;
 }
 
-// 48. blood_ui_wait
-void blood_ui_wait(uint64_t wait_ms) {
+// 48. bloody_ui_wait
+void bloody_ui_wait(uint64_t wait_ms) {
     if (wait_ms == 0uLL || tl_win_in_live_cb) return;
     DWORD timeout = wait_ms > 2000uLL ? 2000u : (DWORD)wait_ms;
     (void)MsgWaitForMultipleObjectsEx(0u, NULL, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
     pump_win_messages();
 }
 
-// Windows has no native caret map: pkg/ui/field_offsets.bd lays the line out in Blood
-// over blood_ui_measure_text when this returns 0.
-uint64_t blood_ui_field_offsets(uint64_t host, const uint8_t *text, uint64_t len, float size,
+// Windows has no native caret map: pkg/ui/field_offsets.bd lays the line out in Bloody
+// over bloody_ui_measure_text when this returns 0.
+uint64_t bloody_ui_field_offsets(uint64_t host, const uint8_t *text, uint64_t len, float size,
                                 uint64_t face, const uint64_t *bytes, uint64_t count,
                                 float *out, uint64_t cap) {
     (void)host; (void)text; (void)len; (void)size; (void)face; (void)bytes; (void)count; (void)out; (void)cap;
     return 0uLL;
 }
 
-uint64_t blood_ui_clipboard_read(uint64_t host, uint8_t *out, uint64_t cap) {
+uint64_t bloody_ui_clipboard_read(uint64_t host, uint8_t *out, uint64_t cap) {
     return ui_win_clipboard_get_utf8(host, out, cap);
 }
-uint64_t blood_ui_clipboard_write(uint64_t host, const uint8_t *text, uint64_t len) {
+uint64_t bloody_ui_clipboard_write(uint64_t host, const uint8_t *text, uint64_t len) {
     return ui_win_clipboard_set_utf8(host, text, len) ? 1 : 0;
 }

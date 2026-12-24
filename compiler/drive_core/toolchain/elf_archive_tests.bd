@@ -1,6 +1,6 @@
 /// Linux ELF static archives (`--staticlib`): gating, tool selection, argv builders, scratch
 /// ownership, and live archive + `--rt-prefix` (including COMDAT) linking.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 priv fn elf_test_run(argv: Vec<str>) -> Option<std.sys.Output> needs { std.os.Libc } {
     if argv.len() == 0u64 { return Option.None }
@@ -60,8 +60,8 @@ test "elf staticlib: target predicates, tool selection policy, keep list and arg
     assert elf_staticlib_objcopy_program_with(false, .Some("/opt/llvm/bin/llvm-objcopy"), .None) == .Some(ElfObjcopy { path: "/opt/llvm/bin/llvm-objcopy", is_gnu: false })
 
     // Keep list holds sorted @export roots and the five unprefixed host hooks, excluding internals.
-    let keep = elf_staticlib_keep_list(["z_fn", "a_fn", "z_fn", "__blood_rt_init"])
-    assert keep == "a_fn\nblood_cdylib_last_trap\nblood_last_trap_code\nblood_last_trap_msg\nblood_thread_enter\nblood_thread_leave\nz_fn\n"
+    let keep = elf_staticlib_keep_list(["z_fn", "a_fn", "z_fn", "__bloody_rt_init"])
+    assert keep == "a_fn\nbloody_cdylib_last_trap\nbloody_last_trap_code\nbloody_last_trap_msg\nbloody_thread_enter\nbloody_thread_leave\nz_fn\n"
 
     // Relative paths starting with '-' or '@' are prefixed with './'; normal paths stay unchanged.
     assert safe_arg_path("") == ""
@@ -114,8 +114,8 @@ test "elf staticlib: target predicates, tool selection policy, keep list and arg
     assert elf_staticlib_localize_argv("k.list", "@raw.o", "-loc.o") == ["--keep-global-symbols=k.list", "./@raw.o", "./-loc.o"]
     let red = elf_staticlib_redefine_argv("liba", "loc.o", "prelink.o")
     assert red.len() == 12u64
-    assert red[0] == "--redefine-sym" && red[1] == "blood_thread_enter=liba_thread_enter"
-    assert red[8] == "--redefine-sym" && red[9] == "blood_cdylib_last_trap=liba_cdylib_last_trap"
+    assert red[0] == "--redefine-sym" && red[1] == "bloody_thread_enter=liba_thread_enter"
+    assert red[8] == "--redefine-sym" && red[9] == "bloody_cdylib_last_trap=liba_cdylib_last_trap"
     assert red[10] == "loc.o" && red[11] == "prelink.o"
     let red_guarded = elf_staticlib_redefine_argv("liba", "-loc.o", "@prelink.o")
     assert red_guarded[10] == "./-loc.o" && red_guarded[11] == "./@prelink.o"
@@ -230,7 +230,7 @@ test "elf staticlib: builds deterministic plain and prefixed archives and links 
         defer { std.os.remove_all(dir) ?? () }
         let cc = cc_program()
         for (name, id, cval) in [("liba", 10u64, 100u64), ("libb", 20u64, 200u64)] {
-            let src = "__attribute__((visibility(\"hidden\"))) int __blood_rt_shared = $id;\nstatic __thread int code;\nint blood_thread_enter(void) { return 0; }\nvoid blood_thread_leave(void) { }\nint blood_last_trap_code(void) { return code; }\nconst char *blood_last_trap_msg(void) { return \"$name\"; }\nint blood_cdylib_last_trap(void) { return code != 0; }\nextern int call_comdat_${name}(void);\nint ${name}_go(int x) { code = x; return x + __blood_rt_shared + call_comdat_${name}(); }\n"
+            let src = "__attribute__((visibility(\"hidden\"))) int __bloody_rt_shared = $id;\nstatic __thread int code;\nint bloody_thread_enter(void) { return 0; }\nvoid bloody_thread_leave(void) { }\nint bloody_last_trap_code(void) { return code; }\nconst char *bloody_last_trap_msg(void) { return \"$name\"; }\nint bloody_cdylib_last_trap(void) { return code != 0; }\nextern int call_comdat_${name}(void);\nint ${name}_go(int x) { code = x; return x + __bloody_rt_shared + call_comdat_${name}(); }\n"
             write_rsp("$dir/$name.c", src)?
             let ll = "target triple = \"${host.triple()}\"\n$$shared_glue = comdat any\ndefine linkonce_odr hidden i32 @shared_glue() comdat { ret i32 $cval }\ndefine i32 @call_comdat_${name}() { %r = call i32 @shared_glue() ret i32 %r }\n"
             write_rsp("$dir/${name}_cd.ll", ll)?
@@ -270,7 +270,7 @@ test "elf staticlib: builds deterministic plain and prefixed archives and links 
             assert exit_code(syms.status) == 0u32
             assert syms.stdout.contains(" ${name}_go\n")
             for h in cdylib_host_hooks_for(name) { assert syms.stdout.contains(" $h\n") }
-            assert !syms.stdout.contains("blood_")
+            assert !syms.stdout.contains("bloody_")
             assert !syms.stdout.contains("call_comdat_")
         }
         write_rsp("$dir/main.c", "#include <stdio.h>\nint liba_go(int); int libb_go(int);\nint liba_last_trap_code(void); int libb_last_trap_code(void);\nint main(void) {\n  int ga = liba_go(1), gb = libb_go(2);\n  if (ga != 111 || gb != 222) return 1;\n  if (liba_last_trap_code() != 1 || libb_last_trap_code() != 2) return 2;\n  puts(\"OK\");\n  return 0;\n}\n")?
@@ -288,7 +288,7 @@ test "elf staticlib: lowers ThinLTO and FullLTO bitcode to deterministic PIC ELF
         if !link_cc_is_clang(cc) || !elf_test_ok([cc.clone(), "--version"]) || elf_staticlib_ar_program(cc) is .None || elf_staticlib_lld_program(host, cc) is .None { return }
         let dir = scratch_work_dir("elf-static-lto")?
         defer { std.os.remove_all(dir) ?? () }
-        let lib_c = "static __thread int tls_slot = 0;\nint blood_thread_enter(void) { return 0; }\nvoid blood_thread_leave(void) { }\nint blood_last_trap_code(void) { return tls_slot; }\nconst char *blood_last_trap_msg(void) { return \"ok\"; }\nint blood_cdylib_last_trap(void) { return 0; }\nextern const char *ir_msg(void);\nextern int ir_comdat(void);\nint add_one(int x) { tls_slot = x; return x + ir_comdat() + (int)(ir_msg()[0] == 'h'); }\n"
+        let lib_c = "static __thread int tls_slot = 0;\nint bloody_thread_enter(void) { return 0; }\nvoid bloody_thread_leave(void) { }\nint bloody_last_trap_code(void) { return tls_slot; }\nconst char *bloody_last_trap_msg(void) { return \"ok\"; }\nint bloody_cdylib_last_trap(void) { return 0; }\nextern const char *ir_msg(void);\nextern int ir_comdat(void);\nint add_one(int x) { tls_slot = x; return x + ir_comdat() + (int)(ir_msg()[0] == 'h'); }\n"
         write_rsp("$dir/lib.c", lib_c)?
         // Omit any `PIC Level` module flag (matching Bloody's emitted `.ll` units) so a missing
         // `-mllvm -relocation-model=pic` produces non-PIC relocations rejected by PIE/shared links.

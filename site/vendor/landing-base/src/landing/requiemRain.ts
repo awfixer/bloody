@@ -1,5 +1,5 @@
 /**
- * Act V of the requiem (bloodRequiem.ts): the page's crimson weeps, then it rains blood, then
+ * Act V of the requiem (bloodyRequiem.ts): the page's crimson weeps, then it rains bloody, then
  * time stops, and every drop goes home to its owner. One fixed, full-viewport canvas over the
  * page (pointer-events: none), in the site's own coarse crimson and wet highlight.
  *
@@ -10,7 +10,7 @@
  *           splash on it (at most 2.4 strikes a second).
  *   freeze  on a bar line every drop stops where it is, its streak gathering into a bead.
  *   gather  every drop springs back to one owner: the hero drop if it is on screen, else the tip
- *           of Blood's own bar, and is counted as it arrives. A drop never leaves the screen to
+ *           of Bloody's own bar, and is counted as it arrives. A drop never leaves the screen to
  *           be lost: one that falls past the bottom rains again from the top, so every drop the
  *           page made is still there to come home.
  *   blot    letting go at any moment: each drop sinks and spreads into the paper and is gone.
@@ -44,7 +44,7 @@ export interface RainHost {
 
 interface Ledge { x0: number; x1: number; y: number; hero: boolean }
 
-export class BloodRain {
+export class BloodyRain {
   private readonly canvas: HTMLCanvasElement
   private readonly g: CanvasRenderingContext2D
   private readonly x = new Float32Array(CAP)
@@ -230,7 +230,7 @@ export class BloodRain {
     return n
   }
 
-  /** Where the drops go home: the hero drop if it is on screen, else Blood's bar tip. Client coordinates. */
+  /** Where the drops go home: the hero drop if it is on screen, else Bloody's bar tip. Client coordinates. */
   private findOwner(): [number, number] {
     const on = (b: DOMRect | undefined) => b && b.width > 0 && b.bottom > 0 && b.top < this.h
     const drop = document.querySelector(".bs-lockup-drop")?.getBoundingClientRect()

@@ -47,18 +47,18 @@ markers and newlines.
 ## C ABI
 
 ```sh
-bdc build pkg/diff --cdylib --target wasm32-unknown-unknown -o libblood_diff.wasm
-bdc build pkg/diff --cdylib -o libblood_diff.so --emit-header blood_diff.h
+bdc build pkg/diff --cdylib --target wasm32-unknown-unknown -o libbloody_diff.wasm
+bdc build pkg/diff --cdylib -o libbloody_diff.so --emit-header bloody_diff.h
 ```
 
-Ten exports: `blood_diff_abi_version`, `blood_diff_unified`, `blood_diff_patch`,
-`blood_diff_lines`, `blood_edit_find`, `blood_edit_replace`, `blood_differ_new`,
-`blood_differ_lines`, `blood_differ_unified`, `blood_differ_free`.
-`blood_diff_abi_version()` returns `1`. `blood_diff_unified` writes jsdiff-compatible unified patches
-(one-shot header flags are separate from `blood_differ_unified`); `blood_diff_patch` prepends a
-little-endian 16-byte counts header; `blood_diff_lines` prepends a little-endian 16-byte header
+Ten exports: `bloody_diff_abi_version`, `bloody_diff_unified`, `bloody_diff_patch`,
+`bloody_diff_lines`, `bloody_edit_find`, `bloody_edit_replace`, `bloody_differ_new`,
+`bloody_differ_lines`, `bloody_differ_unified`, `bloody_differ_free`.
+`bloody_diff_abi_version()` returns `1`. `bloody_diff_unified` writes jsdiff-compatible unified patches
+(one-shot header flags are separate from `bloody_differ_unified`); `bloody_diff_patch` prepends a
+little-endian 16-byte counts header; `bloody_diff_lines` prepends a little-endian 16-byte header
 before 40-byte runs;
-`blood_edit_find` returns spans and matched tier; `blood_edit_replace` returns the replaced file.
+`bloody_edit_find` returns spans and matched tier; `bloody_edit_replace` returns the replaced file.
 
 Writers return the total byte length needed and write `min(total, cap)`; pass `cap == 0` to size.
 Lengths exceeding `INT64_MAX` (`std.i64.MAX`), packed-total overflow, or overflowing 32-bit header fields return
@@ -73,9 +73,9 @@ Lengths exceeding `INT64_MAX` (`std.i64.MAX`), packed-total overflow, or overflo
   with 3-byte `U+FFFD`, shifting returned byte offsets and spans. Reject or pass through unpaired
   surrogates before encoding and convert returned byte offsets back to UTF-16 indices (for example, `bytes.subarray(0, offset).toString("utf8").length` for valid UTF-8 on a character boundary).
 
-`blood_differ_new(base, len)` copies the base once and returns an opaque `uint64_t` handle (0 on
+`bloody_differ_new(base, len)` copies the base once and returns an opaque `uint64_t` handle (0 on
 failure); the base can be released immediately. Updates, labels, and output are borrowed for the
-call; reuse retains indexes, scratch, and buffers. Serialize calls. `blood_differ_lines` and
-`blood_differ_unified` take `flags = 0` or `BDIFF_MINIMAL` (1); bad flags or an invalid, stale,
-or busy handle return `-2` (`BDIFF_ERR_INVALID`) without writing. `blood_differ_free` ignores
+call; reuse retains indexes, scratch, and buffers. Serialize calls. `bloody_differ_lines` and
+`bloody_differ_unified` take `flags = 0` or `BDIFF_MINIMAL` (1); bad flags or an invalid, stale,
+or busy handle return `-2` (`BDIFF_ERR_INVALID`) without writing. `bloody_differ_free` ignores
 zero, invalid, busy, and freed handles; busy handles still need freeing.

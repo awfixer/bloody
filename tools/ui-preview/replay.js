@@ -12,7 +12,7 @@ await import('../../pkg/ui/web/js/window_render_test.js')
 const bytes = await readFile(`${process.argv[2] ?? 'target/ui-preview'}/surface.wasm`)
 const previewModule = new WebAssembly.Module(bytes)
 assert.deepEqual(WebAssembly.Module.imports(previewModule), [])
-assert.ok(!WebAssembly.Module.exports(previewModule).some(e => e.name === "blood_ui_live_relayout_cb"))
+assert.ok(!WebAssembly.Module.exports(previewModule).some(e => e.name === "bloody_ui_live_relayout_cb"))
 
 // Verify trap-record decoding on a synthetic wasm32 memory layout.
 {
@@ -24,9 +24,9 @@ assert.ok(!WebAssembly.Module.exports(previewModule).some(e => e.name === "blood
   view.setUint32(68, 42, true)
   view.setUint32(72, 256, true)
   view.setUint32(76, name.length, true)
-  const fake = { memory, __blood_last_trap_ptr: () => 64 }
+  const fake = { memory, __bloody_last_trap_ptr: () => 64 }
   assert.deepEqual(decodeTrap(fake), { kind: 7, exprId: 42, fnWord: 256, fnLen: name.length, fn: 'ui_web.step' })
-  assert.equal(formatTrap(fake, Error('unreachable')).message, 'Blood Wasm trap kind=7 expr=42 in ui_web.step')
+  assert.equal(formatTrap(fake, Error('unreachable')).message, 'Bloody Wasm trap kind=7 expr=42 in ui_web.step')
 }
 
 for (const reduced of [false, true]) {

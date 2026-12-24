@@ -15,7 +15,7 @@ sh bench/scheduler-eval/run.sh --only w5,w7 --runs 6
 sh bench/scheduler-eval/run.sh --list
 ```
 
-The runner is written in pure Bloody (`runner/`, launched via `run.sh`, zero Python required) and uses a single-threaded `poll` + `wait4(WNOHANG)` loop (zero helper threads per child, so tight `TasksMax` limits never fail mid-spawn or leak orphans). The benchmarks need `blood`, `go`, `rustc` with `cargo`, and `clang` (or `$CC`).
+The runner is written in pure Bloody (`runner/`, launched via `run.sh`, zero Python required) and uses a single-threaded `poll` + `wait4(WNOHANG)` loop (zero helper threads per child, so tight `TasksMax` limits never fail mid-spawn or leak orphans). The benchmarks need `bloody`, `go`, `rustc` with `cargo`, and `clang` (or `$CC`).
 A missing toolchain drops its rows, the report says which, and the exit status is 3.
 
 | Option | Meaning |
@@ -26,7 +26,7 @@ A missing toolchain drops its rows, the report says which, and the exit status i
 | `--only w1,w5` | Run a subset |
 | `--rust auto\|rt\|std` | `auto` uses Tokio and Rayon when `cargo` can build them, else only the `std` flavor, and says why |
 | `--blood PATH`, `$BLOOD` | The compiler to measure |
-| `--blood-wrap CMD`, `$BLOOD_WRAP` | A prefix for every `blood` invocation, such as a build lock |
+| `--bdc-wrap CMD`, `$BDC_WRAP` | A prefix for every `bloody` invocation, such as a build lock |
 | `--timeout-s S` | Hard kill for one run (default `10`) |
 | `--build-only`, `--skip-build` | Split building from measuring |
 | `--list` | Print every row with each variant's CPU budget |
@@ -41,16 +41,16 @@ A missing toolchain drops its rows, the report says which, and the exit status i
 Today the suite exits 3, because of the `w5` row described below.
 
 The Bloody sources are copied to `--bin-dir` before building, so the compiler sees a standalone
-package and links the standard library it shipped with. `$BLOOD_DB` names the store for that
+package and links the standard library it shipped with. `$BDC_DB` names the store for that
 build; without it the runner makes a temporary one and deletes it.
 
 A binary is reused only when nothing that shaped it changed: its sources, the compiler (for
 Bloody, the executable's SHA-256 and the standard-library store beside it), the flags, and the
 environment variables that reach the compiler. The report gives each binary's SHA-256. Variables
-that would change code generation behind the printed flags (`BLOOD_LTO`, `BLOOD_PGO_*`,
+that would change code generation behind the printed flags (`BDC_LTO`, `BDC_PGO_*`,
 `CARGO_ENCODED_RUSTFLAGS`, `GOFLAGS` and the rest of `build_cleared_rules` in `runner/build.bd`) are cleared for
-the build and listed; other `BLOOD_*` variables are passed through and named. The `blood` cache
-key hashes the compiler binary, `std-store` file contents, `BLOOD_CPU`, build flags, wrapper, and
+the build and listed; other `BDC_*` variables are passed through and named. The `bloody` cache
+key hashes the compiler binary, `std-store` file contents, `BDC_CPU`, build flags, wrapper, and
 sources. Under `--skip-build`, a valid Rust `std`-only fallback stamp from `--rust auto` is reused
 so split cgroup builds do not drop Rust.
 
@@ -102,7 +102,7 @@ variant.
 
 | Variant | `w1`, `w2`, `w8` | `w3` to `w7` | Width |
 |---|---|---|---|
-| `blood-pool` | `scope` + `fork` + `Task.join` on `PoolTasks` | the same; `std.sync.Channel`, `Mutex`, `WaitFlag`, `std.sys.Clock.sleep` | `BLOOD_THREADS` (at most 64) |
+| `bdc-pool` | `scope` + `fork` + `Task.join` on `PoolTasks` | the same; `std.sync.Channel`, `Mutex`, `WaitFlag`, `std.sys.Clock.sleep` | `BDC_THREADS` (at most 64) |
 | `go` | goroutine + `sync.WaitGroup` | goroutines, buffered `chan`, `sync.Mutex`, `time.Sleep` | `GOMAXPROCS` |
 | `rust-rayon` | `scope.spawn` (`w1`), `rayon::join` (`w2`) | | `num_threads` |
 | `rust-tokio` | `tokio::spawn` (`w8`) | tasks, `tokio::sync::mpsc`, `tokio::sync::Mutex`, `tokio::time::sleep`, `spawn_blocking` | `worker_threads` (`unrestricted` on `w3`: `spawn_blocking` pool) |
@@ -110,7 +110,7 @@ variant.
 | `c` | a work-stealing pool: per-worker deques behind spinlocks, helping join | one pthread per task, a mutex and condvar channel, `pthread_mutex_t` | pool threads; none in `w3` to `w7` |
 
 `rust-std` runs in `w3` to `w7`, where an OS thread per task is the point; it replaces Rayon and
-Tokio everywhere when they cannot be built. A row wider than 64 threads reports `blood-pool` as
+Tokio everywhere when they cannot be built. A row wider than 64 threads reports `bdc-pool` as
 `UNSUPPORTED`.
 
 ## CPU budgets
@@ -129,7 +129,7 @@ budget = min(tasks that can run at once, usable CPUs)             unrestricted
 
 `--list` prints it for every variant. Bloody is compared only with rivals on the same budget:
 
-- On an 18-CPU host, `w7 N=8` gives `blood-pool`, Go and Tokio 8 CPUs for 8 hogs and 16 probes,
+- On an 18-CPU host, `w7 N=8` gives `bdc-pool`, Go and Tokio 8 CPUs for 8 hogs and 16 probes,
   and gives the thread-per-task programs 18. Their probes run on idle CPUs, which says nothing
   about preemption, so they are compared with each other, never with
   the pool. `w7 N=every CPU` closes the gap: the hogs fill every CPU in every program.
@@ -205,7 +205,7 @@ claim of superiority. A row with a wrong digest gets no verdicts.
 - **Same work.** No program uses SIMD intrinsics, a closed form, a table or a weaker digest.
   `mix` and `spin` are written the same way in each language, and the pinned digests prove the
   work was done.
-- **Release flags.** `BLOOD_CPU=native bdc build --release`, `clang -O3 -mcpu=native -pthread`
+- **Release flags.** `BDC_CPU=native bdc build --release`, `clang -O3 -mcpu=native -pthread`
   (`-march=native` on x86-64), `cargo build --release` with `RUSTFLAGS="-C target-cpu=native"`
   and `opt-level = 3`, and `go build`. The report prints each compiler's version and command.
 - **Same measured region**, as tabled above.
@@ -258,7 +258,7 @@ text too.
 ## Layout
 
 ```
-blood/   package `scheduler-eval`: main.bd, common.bd, w1..w8
+bloody/   package `scheduler-eval`: main.bd, common.bd, w1..w8
 go/      module `scheduler-eval`
 rust/    cargo package; `rt` feature = tokio + rayon, without it only the std flavor compiles
 c/       common.h, common.c (channel and pool), w1..w8, main.c

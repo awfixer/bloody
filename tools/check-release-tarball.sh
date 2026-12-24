@@ -14,16 +14,16 @@
 #
 # Every asset must pass all of these:
 #
-#   manifest  tools ship at the archive root; the POSIX compiler tarball ships both blood and
-#             bdc-dev at the root, and the compiler zip ships both bin/blood.exe and
+#   manifest  tools ship at the archive root; the POSIX compiler tarball ships both bloody and
+#             bdc-dev at the root, and the compiler zip ships both bin/bloody.exe and
 #             bin/bdev.exe to match the Windows installer. All archives include LICENSE,
 #             README.md, THIRD-PARTY-NOTICES.md and a Unicode notice (NOTICE*,
 #             LICENSE-UNICODE*, or UNICODE-LICENSE*);
 #             no `._*` AppleDouble, `.DS_Store` or `__MACOSX/` entry; no absolute path, no `..`, no
 #             dot-slash-slash (`./` followed by `/`) and no leading-dash (`-`) path components.
-#             A compiler archive (`blood-X.Y.Z...`) pins its version in any present README.md,
-#             share/skill/SKILL.md, share/blood/skill/SKILL.md, share/skill/.version or
-#             share/blood/skill/.version: each must be a unique regular non-NUL file whose trimmed
+#             A compiler archive (`bdc-X.Y.Z...`) pins its version in any present README.md,
+#             share/skill/SKILL.md, share/bloody/skill/SKILL.md, share/skill/.version or
+#             share/bloody/skill/.version: each must be a unique regular non-NUL file whose trimmed
 #             `ver=X.Y.Z` lines or `.version` contents match `X.Y.Z`; absent pin files are skipped
 #   owner     POSIX only: every entry owned by 0/0, root/root or root/wheel — a 1000 uid or a
 #             developer user name fails. A zip stores no owner, so there is nothing to enforce
@@ -59,13 +59,13 @@
 #             nested relative segments (e.g. compiler/llvm/home/...) are allowed while unprefixed
 #             /home/<user> or /Users/<user> paths (including attached flags, shell defaults like
 #             ${HOME:-/home/...} and ${HOME-/home/...}, ./ and ../, file:// URIs, and canonical
-#             prefixed OS home roots) fail closed. Public hosts (blood-lang.org), the public tap and
-#             the public anomalyco/blood, anomalyco/opencode and anomalyco/opentui repos are fine.
+#             prefixed OS home roots) fail closed. Public hosts (bloody-lang.org), the public tap and
+#             the public awfixer/bloody, anomalyco/opencode and anomalyco/opentui repos are fine.
 #             The same tag covers a second, dedicated rule over every text doc the archive carries
 #             (README.md, CHANGELOG.md, *.md, *.txt, and shipped share/ text assets): no URL into a private source repository, and no
 #             `bbench` (not published yet) in a tool that is not bbench. The compiler itself is
 #             public, so `bdc build`, `bdc load`, `bdc check`, `bdc test` and
-#             github.com/anomalyco/blood URLs are allowed in a released tool's docs
+#             github.com/awfixer/bloody URLs are allowed in a released tool's docs
 #
 # --strict turns a skipped check (no otool, no qemu, no strings) into a failure, so CI can insist
 # that every asset was inspected by a machine able to inspect it.
@@ -211,11 +211,11 @@ kind_of() {
 
 name_of() {
     awk -v s="$1" 'BEGIN {
-        if (s ~ /^blood-(macos|darwin|linux|windows|win|win64|x86_64|x86-64|x64|amd64|arm64|aarch64)(-|$)/) {
-            print "blood"
+        if (s ~ /^bdc-(macos|darwin|linux|windows|win|win64|x86_64|x86-64|x64|amd64|arm64|aarch64)(-|$)/) {
+            print "bloody"
         } else if (match(s, /-v?[0-9]+[.][0-9]/)) {
             print substr(s, 1, RSTART - 1)
-        } else if (s ~ /^blood-[a-z0-9]+(-|$)/) {
+        } else if (s ~ /^bdc-[a-z0-9]+(-|$)/) {
             sub(/-(macos|darwin|linux|windows|win|win64|x86_64|x86-64|x64|amd64|arm64|aarch64).*$/, "", s)
             print s
         } else {
@@ -973,7 +973,7 @@ isa_awk='
         split("verr verw vmcall vmclear vmfunc vmlaunch vmload vmmcall vmptrld vmptrst vmread vmresume vmrun vmsave vmwrite vmxoff vmxon", t, " ")
         for (i in t) nonvex[t[i]] = 1
         # tzcnt (F3 0F BC) is intentionally omitted: it encodes rep bsf, which LLVM emits under
-        # -march=x86-64 / BLOOD_CPU=generic for non-zero cttz; pre-BMI1 CPUs run bsf with the same
+        # -march=x86-64 / BDC_CPU=generic for non-zero cttz; pre-BMI1 CPUs run bsf with the same
         # result on non-zero operands (matches apps/bdev/release_check.bd:1010).
         split("mulx bzhi shlx shrx sarx rorx pext pdep andn lzcnt blsi blsr blsmsk bextr adcx adox", t, " ")
         for (i in t) bmiset[t[i]] = 1
@@ -1161,7 +1161,7 @@ check_manifest() {
     else
         _clean=$(awk -v p="$tb_bin" "$norm_path_awk"' BEGIN { printf "%s", norm_path(p) }')
         _expected=$tb_member
-        if [ "$tb_kind:$tb_name" = zip:blood ]; then _expected=bin/$tb_member; fi
+        if [ "$tb_kind:$tb_name" = zip:bloody ]; then _expected=bin/$tb_member; fi
         case $_clean in
             "$_expected")
                 _mode=$(entry_mode "$tb_bin")
@@ -1633,7 +1633,7 @@ leak_re="$org/[a-z0-9]|${home_lead}(${users_seg}|${home_seg})|[a-z0-9-]+\.ts\.ne
 # The public org repositories: the compiler, the Homebrew tap (which brew also spells org/tap),
 # opencode and opentui (cited in THIRD-PARTY-NOTICES.md).
 # A match must end at a non-name byte, so a longer name that merely starts with one still fails.
-public_repo_re="$org/(blood|homebrew-tap|tap|opencode|opentui)(\.git)?([^A-Za-z0-9_.-]|\$)"
+public_repo_re="$org/(bloody|homebrew-tap|tap|opencode|opentui)(\.git)?([^A-Za-z0-9_.-]|\$)"
 # The one allowed home prefix, assembled from pieces like the pattern above: replace Linuxbrew's
 # own root with a single space (escaped dot, trailing slash; mirrored by RELEASE_BREW_ROOT in
 # apps/bdev/release_check.bd) before the scan so surrounding fragments cannot join into or hide
@@ -1642,9 +1642,9 @@ public_repo_re="$org/(blood|homebrew-tap|tap|opencode|opentui)(\.git)?([^A-Za-z0
 brew_root="/ho""me/linuxbrew/\\.linuxbrew/"
 
 # Replaces the public org repositories with an inert two-segment path-ident placeholder, keeping
-# the byte that ended each one so `.../blood/home/...` (and prefixed `-I<org>/blood/home/...`)
+# the byte that ended each one so `.../bloody/home/...` (and prefixed `-I<org>/bloody/home/...`)
 # keeps the same `/` boundary and trailing ident byte as release_check.bd while
-# `.../blood//home/...` and `.../blood /home/...` still hit the boundary.
+# `.../bloody//home/...` and `.../bloody /home/...` still hit the boundary.
 public_repos_blank() {
     sed -E "s#$public_repo_re#PUBLIC/REPO\\3#g"
 }
@@ -1712,7 +1712,7 @@ doc_members() {
             n = split(c, a, "/")
             b = a[n]
             if (b ~ /\.(md|txt)$/ || b ~ /^README/ || b ~ /^CHANGELOG/) { print p; next }
-            if (c ~ /^share\/.*\.(sig|json|bd)$/ || c == "share/skill/.version" || c == "share/blood/skill/.version") print p
+            if (c ~ /^share\/.*\.(sig|json|bd)$/ || c == "share/skill/.version" || c == "share/bloody/skill/.version") print p
         }
     ' "$1"
 }
@@ -1737,7 +1737,7 @@ check_docs_leak() {
             *.md | *.txt | README* | CHANGELOG*) ;;
             *)
                 case $_rel in
-                    share/*.sig | share/*.json | share/*.bd | share/skill/.version | share/blood/skill/.version) ;;
+                    share/*.sig | share/*.json | share/*.bd | share/skill/.version | share/bloody/skill/.version) ;;
                     *) continue ;;
                 esac
                 ;;
@@ -1772,17 +1772,17 @@ check_docs_leak() {
     fi
 }
 
-# Compiler archives (blood-X.Y.Z-...) pin the release version in README.md / SKILL.md
+# Compiler archives (bdc-X.Y.Z-...) pin the release version in README.md / SKILL.md
 # `ver=X.Y.Z` lines and in the shipped share/.../.version files. Archives with no pins emit nothing,
 # so existing fixtures and the pure bdev gate stay byte-identical.
 check_version_stamp() {
-    [ "$tb_name" = blood ] || return 0
+    [ "$tb_name" = bloody ] || return 0
     _expected=$(printf '%s\n' "$tb_stem" | awk '
         {
             s = $0
-            if (s !~ /^blood-[0-9]+\.[0-9]+\.[0-9]+(-|$)/) exit 1
+            if (s !~ /^bdc-[0-9]+\.[0-9]+\.[0-9]+(-|$)/) exit 1
             v = s
-            sub(/^blood-/, "", v)
+            sub(/^bdc-/, "", v)
             sub(/-.*$/, "", v)
             print v
         }
@@ -1793,7 +1793,7 @@ check_version_stamp() {
     mkdir -p "$_vdir"
     _dups=$(awk "$norm_path_awk"'
         BEGIN {
-            n = split("README.md share/skill/SKILL.md share/blood/skill/SKILL.md share/skill/.version share/blood/skill/.version", p, " ")
+            n = split("README.md share/skill/SKILL.md share/bloody/skill/SKILL.md share/skill/.version share/bloody/skill/.version", p, " ")
             for (i = 1; i <= n; i++) pin[p[i]] = 1
         }
         $0 ~ /\/$/ { next }
@@ -1819,7 +1819,7 @@ EOF
     fi
     : > "$tb_work/ver.list"
     _type_bad=0
-    for _want in README.md share/skill/SKILL.md share/blood/skill/SKILL.md share/skill/.version share/blood/skill/.version; do
+    for _want in README.md share/skill/SKILL.md share/bloody/skill/SKILL.md share/skill/.version share/bloody/skill/.version; do
         _found=$(awk -v want="$_want" "$norm_path_awk"'
             $0 ~ /\/$/ { next }
             {
@@ -1865,7 +1865,7 @@ EOF
 
     _checked=0
     _bad=0
-    for _p in README.md share/skill/SKILL.md share/blood/skill/SKILL.md; do
+    for _p in README.md share/skill/SKILL.md share/bloody/skill/SKILL.md; do
         _f=$_vdir/$_p
         [ -e "$_f" ] || [ -L "$_f" ] || continue
         if [ -L "$_f" ] || [ ! -f "$_f" ]; then
@@ -1908,7 +1908,7 @@ EOF
 $_out
 EOF
     done
-    for _p in share/skill/.version share/blood/skill/.version; do
+    for _p in share/skill/.version share/bloody/skill/.version; do
         _f=$_vdir/$_p
         [ -e "$_f" ] || [ -L "$_f" ] || continue
         if [ -L "$_f" ] || [ ! -f "$_f" ]; then
@@ -2078,7 +2078,7 @@ check_leak() {
     if [ -s "$tb_work/leaks" ]; then
         bad leak "$(wc -l < "$tb_work/leaks" | tr -d ' ') private reference(s) inside a public asset"
         head -n 5 "$tb_work/leaks" | while IFS= read -r _line; do more "$_line"; done
-        more "a release asset names only blood-lang.org and the public anomalyco repos (blood, homebrew-tap, opencode, opentui); strip build paths and private repo URLs"
+        more "a release asset names only bloody-lang.org and the public anomalyco repos (bloody, homebrew-tap, opencode, opentui); strip build paths and private repo URLs"
         return 1
     elif [ "$_missing" -eq 0 ]; then
         ok leak "no private reference in $_scanned scanned source(s)"
@@ -2101,11 +2101,11 @@ check_tar() {
     check_manifest "$tb_work/names" || return
     check_entry_types || return
     check_owner "$tb_work/long"
-    if [ "$tb_name" = blood ]; then
+    if [ "$tb_name" = bloody ]; then
         check_store "$tb_work/long"
     fi
     check_tar_member || return
-    if [ "$tb_name" = blood ]; then
+    if [ "$tb_name" = bloody ]; then
         tb_member=bdc-dev
         check_manifest "$tb_work/names" || return
         check_tar_member || return
@@ -2113,7 +2113,7 @@ check_tar() {
 }
 
 check_tar_member() {
-    if [ "$tb_name" = blood ] && [ "$tb_member" = blood ]; then
+    if [ "$tb_name" = bloody ] && [ "$tb_member" = bloody ]; then
         check_version_stamp || return 1
     fi
     if [ -z "$tb_bin" ]; then
@@ -2239,7 +2239,7 @@ check_zip() {
         fi
     fi
     check_zip_member || return
-    if [ "$tb_name" = blood ]; then
+    if [ "$tb_name" = bloody ]; then
         tb_member=bdev.exe
         check_zip_member || return
     fi
@@ -2251,7 +2251,7 @@ check_zip_member() {
     if [ "$_czm_rc" -ne 0 ]; then
         return "$_czm_rc"
     fi
-    if [ "$tb_name" = blood ] && [ "$tb_member" = blood.exe ]; then
+    if [ "$tb_name" = bloody ] && [ "$tb_member" = bloody.exe ]; then
         check_version_stamp || return 1
     fi
     if [ -z "$tb_bin" ]; then

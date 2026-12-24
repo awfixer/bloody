@@ -1,7 +1,7 @@
 // Short, dry, quiet micro-foley for Concurrency, Incremental, Refinements, Safety and Shrinking, built from the
 // same filtered-air and dropping-sine voice as Click.ts. Every cue renders cleanly
 // into a BaseAudioContext so OfflineAudioContext can measure peaks and lengths.
-import {sfxAudible, sfxContext, subscribeSfx} from "./bloodSfx"
+import {sfxAudible, sfxContext, subscribeSfx} from "./bloodySfx"
 import {air as playAir, nextHeat, noiseBuffer, panTo, swell, tone} from "./SfxVoice"
 
 export type StreamCue = "launch" | "fail" | "cancel" | "win" | "tick" | "print" | "feed" | "strip" | "error" | "ratchet" | "stop"

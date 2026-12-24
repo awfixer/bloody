@@ -6,7 +6,7 @@ root="$(cd "$here/../.." && pwd)"
 view="${1:-$here/switches.bd}"
 out="${2:-$root/target/ui-preview}"
 bdc="${BLOOD:-bdc}"
-stage="$root/.blood/ui-preview"
+stage="$root/.bdc/ui-preview"
 mkdir -p "$stage/pkg/preview" "$out"
 
 sha256() {
@@ -31,14 +31,14 @@ cp "$here/"{frame,package}.bd "$stage/pkg/preview/"
 cp "$view" "$stage/pkg/preview/view.bd"
 (
     cd "$stage"
-    export BLOOD_STD_STORE=0
+    export BDC_STD_STORE=0
     # A host edit or a return to a recent view doesn't need another link.
     # Hash bytes, not mtimes. Include filenames, the compiler and the recipe.
     mkdir -p modules
     key=$(
         {
             sha256 "$(command -v "$bdc")" "$here/build.sh" workspace.bd
-            printf 'lto=%s\0no_lto=%s\0cpu=%s\n' "${BLOOD_LTO:-}" "${BLOOD_NO_LTO:-}" "${BLOOD_CPU:-}"
+            printf 'lto=%s\0no_lto=%s\0cpu=%s\n' "${BDC_LTO:-}" "${BDC_NO_LTO:-}" "${BDC_CPU:-}"
             find std pkg -type f ! -path 'pkg/ui/web/js/*' -print0 | LC_ALL=C sort -z | xargs -0 bash -c 'if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi' _
         } | sha256 | cut -d' ' -f1
     )

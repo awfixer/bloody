@@ -1,5 +1,5 @@
 /// Tests for `AssertlessTest`, `ConditionalAssert` and `SleepInTest` (`test_quality.bd`).
-namespace blood.lint;
+namespace bloody.lint;
 
 test "landmine AssertlessTest flags a test that checks nothing" {
     assert landmine_parsed_count("namespace demo; test \"t\" { let x: u64 = 1 + 1; let _: u64 = x; () }", 0, RuleId.AssertlessTest)? == 1
@@ -37,7 +37,7 @@ test "landmine ConditionalAssert trusts a table loop and ignores a test with no 
 test "landmine SleepInTest flags a real sleep and leaves a provided FixedClock" {
     let slept = lint(snippet_parsed_subject("namespace demo; fn sleep(ns: u64) { () } test \"t\" { sleep(1000); assert true }", 1)?, LintConfig.empty())
     assert LintReport.count_rule(slept, RuleId.SleepInTest) == 1
-    assert slept.findings[0].site is blood.Site.Expr
+    assert slept.findings[0].site is bloody.Site.Expr
     assert landmine_parsed_count("namespace demo; fn sleepy(ns: u64) { () } test \"t\" { sleepy(1000); assert true }", 1, RuleId.SleepInTest)? == 0
     let fixed = "namespace demo; service Pause { fn sleep(ns: u64); } layer FixedClock: Pause { fn sleep(ns: u64) { () } } test \"t\" { provide { FixedClock } { Pause.sleep(5) }; assert true }"
     assert landmine_parsed_count(fixed, 2, RuleId.SleepInTest)? == 0
@@ -113,8 +113,8 @@ test "landmine SleepInTest accepts Tasks.Deterministic and still flags PoolTasks
     assert landmine_parsed_count("${pre}test \"t\" { provide { OtherLayer(std.tasks.Tasks.Deterministic) } { sleep(5) }; assert true }", 8, RuleId.SleepInTest)? == 1
 }
 
-priv fn ft_site_call_slot(subject: LintSubject, site: blood.Site) -> str {
-    let blood.Site.Expr { id } = site else { return "" }
+priv fn ft_site_call_slot(subject: LintSubject, site: bloody.Site) -> str {
+    let bloody.Site.Expr { id } = site else { return "" }
     let idx = id.to_u64()
     if idx >= subject.def.exprs.len() { return "" }
     let std.meta.ExprNode.Call { callee, has_member, member, .. } = subject.def.exprs[idx] else { return "" }
@@ -174,18 +174,18 @@ test "landmine SleepInTest: Tasks.Deterministic only exempts std.tasks.sleep and
     assert clk_rep.findings[0].suggestion == clock_hint
 
     let sealed_repro = snippet_subject("${checked_pre}test \"cached value expires\" { provide { std.tasks.Tasks.Deterministic, std.sys.Clock.Live } { std.time.sleep(std.time.seconds(3)); assert true } }", 9)?
-    let no_pres_repro = LintSubject { presentation: Option<blood.Presentation>.None, ..sealed_repro }
+    let no_pres_repro = LintSubject { presentation: Option<bloody.Presentation>.None, ..sealed_repro }
     let no_pres_rep = lint(no_pres_repro, LintConfig.empty())
     assert LintReport.count_rule(no_pres_rep, RuleId.SleepInTest) == 1
     assert no_pres_rep.findings[0].suggestion == clock_hint
 
     let sealed_det = snippet_subject("${checked_pre}test \"det sealed\" { provide { std.tasks.Tasks.Deterministic } { std.tasks.sleep(std.time.seconds(1)); assert true } }", 9)?
-    let no_pres_det = LintSubject { presentation: Option<blood.Presentation>.None, ..sealed_det }
+    let no_pres_det = LintSubject { presentation: Option<bloody.Presentation>.None, ..sealed_det }
     assert LintReport.count_rule(lint(no_pres_det, LintConfig.empty()), RuleId.SleepInTest) == 0
 }
 
-priv fn ft_sleep_arg_num(subject: LintSubject, site: blood.Site) -> Option<i64> {
-    let blood.Site.Expr { id } = site else { return Option.None }
+priv fn ft_sleep_arg_num(subject: LintSubject, site: bloody.Site) -> Option<i64> {
+    let bloody.Site.Expr { id } = site else { return Option.None }
     let idx = id.to_u64()
     if idx >= subject.def.exprs.len() { return Option.None }
     let std.meta.ExprNode.Call { args, .. } = subject.def.exprs[idx] else { return Option.None }
@@ -265,14 +265,14 @@ test "landmine SleepInTest tracks Tasks.Deterministic and fake Clock per provide
     // Sealed/checked subject (without presentation): sibling PoolTasks + nested custom Tasks layer both flag.
     let checked_pre = "namespace std.time; pub service std.r#test.Asserts { fn check(site: u64, ok: bool); } pub struct Duration { ns: i64 } pub fn seconds(n: i64) -> Duration { Duration { ns: n } } namespace std.tasks; pub fn sleep(_d: std.time.Duration) { () } pub service Tasks { fn fork(ns: u64); } pub layer std.tasks.Tasks.Deterministic: Tasks { fn fork(_ns: u64) { () } } pub layer PoolTasks: Tasks { fn fork(_ns: u64) { () } } namespace app; pub layer MyTasks: std.tasks.Tasks { fn fork(_ns: u64) { () } } namespace repro; "
     let sealed_sib = snippet_subject("${checked_pre}test \"sealed sib\" { provide { std.tasks.Tasks.Deterministic } { std.tasks.sleep(std.time.seconds(1)) }; provide { std.tasks.PoolTasks } { std.tasks.sleep(std.time.seconds(2)) }; assert true }", 8)?
-    let no_pres_sib = LintSubject { presentation: Option<blood.Presentation>.None, ..sealed_sib }
+    let no_pres_sib = LintSubject { presentation: Option<bloody.Presentation>.None, ..sealed_sib }
     let no_pres_sib_rep = lint(no_pres_sib, LintConfig.empty())
     assert LintReport.count_rule(no_pres_sib_rep, RuleId.SleepInTest) == 1
     assert ft_sleep_arg_num(no_pres_sib, no_pres_sib_rep.findings[0].site) == Option.Some(2i64)
     assert no_pres_sib_rep.findings[0].suggestion == tasks_hint
 
     let sealed_custom = snippet_subject("${checked_pre}test \"sealed custom override\" { provide { std.tasks.Tasks.Deterministic } { provide { app.MyTasks } { std.tasks.sleep(std.time.seconds(9)) } }; assert true }", 8)?
-    let no_pres_custom = LintSubject { presentation: Option<blood.Presentation>.None, ..sealed_custom }
+    let no_pres_custom = LintSubject { presentation: Option<bloody.Presentation>.None, ..sealed_custom }
     let no_pres_custom_rep = lint(no_pres_custom, LintConfig.empty())
     assert LintReport.count_rule(no_pres_custom_rep, RuleId.SleepInTest) == 1
     assert ft_sleep_arg_num(no_pres_custom, no_pres_custom_rep.findings[0].site) == Option.Some(9i64)
@@ -306,7 +306,7 @@ test "landmine SleepInTest requires exact canonical std.tasks.Tasks.Deterministi
     // Sealed/checked subject (without presentation): `app.Tasks.Deterministic: std.tasks.Tasks` still flags.
     let checked_pre = "namespace std.time; pub service std.r#test.Asserts { fn check(site: u64, ok: bool); } pub struct Duration { ns: i64 } pub fn seconds(n: i64) -> Duration { Duration { ns: n } } namespace std.tasks; pub fn sleep(_d: std.time.Duration) { () } pub service Tasks { fn fork(ns: u64); } pub layer std.tasks.Tasks.Deterministic: Tasks { fn fork(_ns: u64) { () } } namespace app; pub layer app.Tasks.Deterministic: std.tasks.Tasks { fn fork(_ns: u64) { () } } "
     let sealed_app = snippet_subject("${checked_pre}namespace repro; test \"sealed app det\" { provide { app.Tasks.Deterministic } { std.tasks.sleep(std.time.seconds(1)) }; assert true }", 7)?
-    let no_pres_app = LintSubject { presentation: Option<blood.Presentation>.None, ..sealed_app }
+    let no_pres_app = LintSubject { presentation: Option<bloody.Presentation>.None, ..sealed_app }
     let no_pres_app_rep = lint(no_pres_app, LintConfig.empty())
     assert LintReport.count_rule(no_pres_app_rep, RuleId.SleepInTest) == 1
     assert no_pres_app_rep.findings[0].suggestion == tasks_hint
@@ -319,7 +319,7 @@ test "landmine SleepInTest isolates Clock, Tasks, and raw std.os sleeps across m
 
     // Mixed bundle `{ Clock.Fixed, PoolTasks }` MUST NOT suppress `std.tasks.sleep`.
     let mix_tasks = snippet_subject("${checked_pre}test \"mixed tasks\" { provide { app.Mixed } { std.tasks.sleep(std.time.seconds(1)); assert true } }", 14)?
-    let mix_tasks_np = LintSubject { presentation: Option<blood.Presentation>.None, ..mix_tasks }
+    let mix_tasks_np = LintSubject { presentation: Option<bloody.Presentation>.None, ..mix_tasks }
     let mix_tasks_rep = lint(mix_tasks_np, LintConfig.empty())
     assert LintReport.count_rule(mix_tasks_rep, RuleId.SleepInTest) == 1
     assert ft_sleep_arg_num(mix_tasks_np, mix_tasks_rep.findings[0].site) == Option.Some(1i64)
@@ -327,12 +327,12 @@ test "landmine SleepInTest isolates Clock, Tasks, and raw std.os sleeps across m
 
     // Same mixed bundle DOES suppress `Clock.sleep` and `std.time.sleep`.
     let mix_clock = snippet_subject("${checked_pre}test \"mixed clock\" { provide { app.Mixed } { std.sys.Clock.sleep(std.time.seconds(1)); std.time.sleep(std.time.seconds(2)); assert true } }", 14)?
-    let mix_clock_np = LintSubject { presentation: Option<blood.Presentation>.None, ..mix_clock }
+    let mix_clock_np = LintSubject { presentation: Option<bloody.Presentation>.None, ..mix_clock }
     assert LintReport.count_rule(lint(mix_clock_np, LintConfig.empty()), RuleId.SleepInTest) == 0
 
     // Mixed bundle with both `Clock.sleep` and `std.tasks.sleep` flags ONLY `std.tasks.sleep`.
     let mix_both = snippet_subject("${checked_pre}test \"mixed both\" { provide { app.Mixed } { std.sys.Clock.sleep(std.time.seconds(1)); std.tasks.sleep(std.time.seconds(2)); assert true } }", 14)?
-    let mix_both_np = LintSubject { presentation: Option<blood.Presentation>.None, ..mix_both }
+    let mix_both_np = LintSubject { presentation: Option<bloody.Presentation>.None, ..mix_both }
     let mix_both_rep = lint(mix_both_np, LintConfig.empty())
     assert LintReport.count_rule(mix_both_rep, RuleId.SleepInTest) == 1
     assert ft_sleep_arg_num(mix_both_np, mix_both_rep.findings[0].site) == Option.Some(2i64)
@@ -340,7 +340,7 @@ test "landmine SleepInTest isolates Clock, Tasks, and raw std.os sleeps across m
 
     // Nested mixed bundle inside `Tasks.Deterministic` overrides `Tasks` with `PoolTasks` while faking `Clock`.
     let nest_mix = snippet_subject("${checked_pre}test \"nested mixed\" { provide { std.tasks.Tasks.Deterministic } { provide { app.Mixed } { std.tasks.sleep(std.time.seconds(3)); std.sys.Clock.sleep(std.time.seconds(4)) }; assert true } }", 14)?
-    let nest_mix_np = LintSubject { presentation: Option<blood.Presentation>.None, ..nest_mix }
+    let nest_mix_np = LintSubject { presentation: Option<bloody.Presentation>.None, ..nest_mix }
     let nest_mix_rep = lint(nest_mix_np, LintConfig.empty())
     assert LintReport.count_rule(nest_mix_rep, RuleId.SleepInTest) == 1
     assert ft_sleep_arg_num(nest_mix_np, nest_mix_rep.findings[0].site) == Option.Some(3i64)
@@ -348,7 +348,7 @@ test "landmine SleepInTest isolates Clock, Tasks, and raw std.os sleeps across m
 
     // Direct `Clock.Fixed` (no bundle) also must NOT suppress `std.tasks.sleep`.
     let clk_tasks = snippet_subject("${checked_pre}test \"clock fixed tasks sleep\" { provide { std.sys.Clock.Fixed } { std.tasks.sleep(std.time.seconds(5)); assert true } }", 14)?
-    let clk_tasks_np = LintSubject { presentation: Option<blood.Presentation>.None, ..clk_tasks }
+    let clk_tasks_np = LintSubject { presentation: Option<bloody.Presentation>.None, ..clk_tasks }
     let clk_tasks_rep = lint(clk_tasks_np, LintConfig.empty())
     assert LintReport.count_rule(clk_tasks_rep, RuleId.SleepInTest) == 1
     assert ft_sleep_arg_num(clk_tasks_np, clk_tasks_rep.findings[0].site) == Option.Some(5i64)
@@ -356,32 +356,32 @@ test "landmine SleepInTest isolates Clock, Tasks, and raw std.os sleeps across m
 
     // `Tasks.Deterministic` suppresses `std.tasks.sleep`, and `{ Clock.Fixed, Tasks.Deterministic }` suppresses both.
     let det_ok = snippet_subject("${checked_pre}test \"det ok\" { provide { std.tasks.Tasks.Deterministic } { std.tasks.sleep(std.time.seconds(1)); assert true } }", 14)?
-    assert LintReport.count_rule(lint(LintSubject { presentation: Option<blood.Presentation>.None, ..det_ok }, LintConfig.empty()), RuleId.SleepInTest) == 0
+    assert LintReport.count_rule(lint(LintSubject { presentation: Option<bloody.Presentation>.None, ..det_ok }, LintConfig.empty()), RuleId.SleepInTest) == 0
     let both_ok = snippet_subject("${checked_pre}test \"both ok\" { provide { std.sys.Clock.Fixed, std.tasks.Tasks.Deterministic } { std.sys.Clock.sleep(std.time.seconds(1)); std.tasks.sleep(std.time.seconds(2)); assert true } }", 14)?
-    assert LintReport.count_rule(lint(LintSubject { presentation: Option<blood.Presentation>.None, ..both_ok }, LintConfig.empty()), RuleId.SleepInTest) == 0
+    assert LintReport.count_rule(lint(LintSubject { presentation: Option<bloody.Presentation>.None, ..both_ok }, LintConfig.empty()), RuleId.SleepInTest) == 0
 
     // Raw `std.os.*` sleeps are NEVER suppressed by fake `Clock` or `Tasks.Deterministic` (even both together).
     let os_fn = snippet_subject("${checked_pre}test \"raw os sleep\" { provide { std.sys.Clock.Fixed, std.tasks.Tasks.Deterministic } { std.os.sleep(1u64); assert true } }", 14)?
-    let os_fn_rep = lint(LintSubject { presentation: Option<blood.Presentation>.None, ..os_fn }, LintConfig.empty())
+    let os_fn_rep = lint(LintSubject { presentation: Option<bloody.Presentation>.None, ..os_fn }, LintConfig.empty())
     assert LintReport.count_rule(os_fn_rep, RuleId.SleepInTest) == 1
     assert os_fn_rep.findings[0].suggestion == raw_os_hint
 
     let os_svc = snippet_subject("${checked_pre}test \"raw os posix sleep\" { provide { std.sys.Clock.Fixed, std.tasks.Tasks.Deterministic, std.os.Posix.Live } { std.os.Posix.sleep(1u64); assert true } }", 14)?
-    let os_svc_rep = lint(LintSubject { presentation: Option<blood.Presentation>.None, ..os_svc }, LintConfig.empty())
+    let os_svc_rep = lint(LintSubject { presentation: Option<bloody.Presentation>.None, ..os_svc }, LintConfig.empty())
     assert LintReport.count_rule(os_svc_rep, RuleId.SleepInTest) == 1
     assert os_svc_rep.findings[0].suggestion == raw_os_hint
 
     // Draft form with open dot calls (as K2 `bdc lint` passes them): `std.os.Posix.sleep` still flags and `Clock.sleep` under `Mixed` stays suppressed.
     let draft_os = snippet_draft_subject("${checked_pre}test \"draft raw os sleep\" { provide { std.sys.Clock.Fixed, std.tasks.Tasks.Deterministic, std.os.Posix.Live } { std.os.Posix.sleep(1u64); assert true } }", 14)?
-    let draft_os_rep = lint(LintSubject { presentation: Option<blood.Presentation>.None, ..draft_os }, LintConfig.empty())
+    let draft_os_rep = lint(LintSubject { presentation: Option<bloody.Presentation>.None, ..draft_os }, LintConfig.empty())
     assert LintReport.count_rule(draft_os_rep, RuleId.SleepInTest) == 1
     assert draft_os_rep.findings[0].suggestion == raw_os_hint
 
     let draft_mix_clk = snippet_draft_subject("${checked_pre}test \"draft mixed clock\" { provide { app.Mixed } { std.sys.Clock.sleep(std.time.seconds(1)); assert true } }", 14)?
-    assert LintReport.count_rule(lint(LintSubject { presentation: Option<blood.Presentation>.None, ..draft_mix_clk }, LintConfig.empty()), RuleId.SleepInTest) == 0
+    assert LintReport.count_rule(lint(LintSubject { presentation: Option<bloody.Presentation>.None, ..draft_mix_clk }, LintConfig.empty()), RuleId.SleepInTest) == 0
 
     let draft_mix_tasks = snippet_draft_subject("${checked_pre}test \"draft mixed tasks\" { provide { app.Mixed } { std.tasks.sleep(std.time.seconds(6)); assert true } }", 14)?
-    let draft_mix_tasks_np = LintSubject { presentation: Option<blood.Presentation>.None, ..draft_mix_tasks }
+    let draft_mix_tasks_np = LintSubject { presentation: Option<bloody.Presentation>.None, ..draft_mix_tasks }
     let draft_mix_tasks_rep = lint(draft_mix_tasks_np, LintConfig.empty())
     assert LintReport.count_rule(draft_mix_tasks_rep, RuleId.SleepInTest) == 1
     assert ft_sleep_arg_num(draft_mix_tasks_np, draft_mix_tasks_rep.findings[0].site) == Option.Some(6i64)
@@ -509,7 +509,7 @@ test "landmine AssertlessTest accepts verify.Spec.walk and still flags verify.Sp
     assert LintReport.count_rule(lint(sweep_s, LintConfig.empty()), RuleId.AssertlessTest) == 1
 }
 
-priv fn ft_verify_walk(dir: str, mut asserting: Set<str>, mut files_checked: u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, blood.Rejected } {
+priv fn ft_verify_walk(dir: str, mut asserting: Set<str>, mut files_checked: u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, bloody.Rejected } {
     let entries = std.sys.Fs.list(dir)?
     for e: std.sys.DirEntry in entries {
         let path = "$dir/${e.name}"
@@ -518,18 +518,18 @@ priv fn ft_verify_walk(dir: str, mut asserting: Set<str>, mut files_checked: u64
             ft_verify_walk(path, mut asserting, mut files_checked)?
         } else if e.kind is .File && e.name.ends_with(".bd") && !e.name.ends_with("_tests.bd") && path != "pkg/verify/verify_walks.bd" && e.name != "package.bd" {
             let text = std.sys.Fs.read_text(path)?
-            let surf = blood.parse(text)?
+            let surf = bloody.parse(text)?
             files_checked += 1u64
             for item in surf.items {
                 if item.private_item { continue }
-                if item.kind is blood.SurfaceItemKind.Fn { needs_row: Option.Some(needs), .. } {
+                if item.kind is bloody.SurfaceItemKind.Fn { needs_row: Option.Some(needs), .. } {
                     let asserts = for tid in needs {
-                        if surf.types[tid.index()].kind is blood.SurfaceTypeKind.Path { name, .. } && name == "std.test.Asserts" {
+                        if surf.types[tid.index()].kind is bloody.SurfaceTypeKind.Path { name, .. } && name == "std.test.Asserts" {
                             break true
                         }
                     } else { false }
                     if asserts {
-                        let full = blood.surface_binding(surf, item)
+                        let full = bloody.surface_binding(surf, item)
                         assert name_is_check(full)
                         let _ = asserting.insert(full)
                     }
@@ -558,7 +558,7 @@ test "name_is_check: stays in sync with pkg/verify public asserting functions" {
         } catch {
             std.sys.IoError { .. } => "io",
             std.Malformed { .. } => "malformed",
-            blood.Rejected { .. } => "rejected"
+            bloody.Rejected { .. } => "rejected"
         }
         assert err == ""
     }

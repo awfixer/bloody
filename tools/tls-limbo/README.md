@@ -37,7 +37,7 @@ tools/tls-limbo/run.sh
 Reuse a cached download or prebuilt compiler binary:
 
 ```sh
-tools/tls-limbo/run.sh --limbo /path/to/limbo.json --blood /path/to/blood
+tools/tls-limbo/run.sh --limbo /path/to/limbo.json --blood /path/to/bloody
 tools/tls-limbo/run.sh -- --dump-failures
 tools/tls-limbo/run.sh --filter webpki::
 ```
@@ -58,7 +58,7 @@ printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-limbo"]
 
 (
   cd "$WORK"
-  export BLOOD_STD_STORE=0
+  export BDC_STD_STORE=0
   bdc load  --db .db .
   bdc check --db .db --all-errors tools/tls-limbo/
   bdc lint  --db .db tools/tls-limbo/

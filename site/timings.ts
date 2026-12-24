@@ -2,7 +2,7 @@
  * matching output and a locked run on Linux x86-64. Every row is kept here; the page shows the wins. A result is a tie unless
  * time and CPU cycles both say otherwise. */
 const pin = "a093f1b164ce82a11b5e2d418816631dace3a19e"
-const repo = "anomalyco/blood-benchmarks"
+const repo = "awfixer/bloody-benchmarks"
 export const version = "0.0.17"
 const receipts = {
   zlib: "7c61eecdae02d8889376524559e29b2cc3f3d18dc39ee8a3ea74edf635bab02b",
@@ -24,7 +24,7 @@ export type Run = {
   host: {os: string, arch: string}, parity_checked: boolean, parity_ok: boolean,
   config: {runs: number, locked: boolean, hw: boolean, order: string, max_load: number | null}, results: Arm[],
 }
-export type Row = {label: string, blood: number, rival: number, tie: boolean}
+export type Row = {label: string, bloody: number, rival: number, tie: boolean}
 
 async function read(name: Name, cache: string) {
   const path = `results/v${version}/${name}.json`
@@ -59,9 +59,9 @@ export function passesFrom(command: string | undefined, pattern: RegExp, label: 
   return n
 }
 
-export function versus(label: string, run: Run, blood: string, rival: string, pattern?: RegExp): Row {
+export function versus(label: string, run: Run, bloody: string, rival: string, pattern?: RegExp): Row {
   const arm = (name: string) => run.results.find(r => r.name === name)
-  const b = arm(blood), r = arm(rival)
+  const b = arm(bloody), r = arm(rival)
   const {runs, locked, hw, order, max_load} = run.config
   if (!b || !r || b.disqualified || r.disqualified || !run.parity_checked || !run.parity_ok ||
       run.results.some(a => !a.parity.matches_baseline) || !Number.isInteger(runs) || runs < 10 || !locked || !hw ||
@@ -78,17 +78,17 @@ export function versus(label: string, run: Run, blood: string, rival: string, pa
     if (bp !== rp) throw Error(`Passes mismatch: ${label} (${bp} vs ${rp})`)
     passes = bp
   }
-  return {label, blood:b.stats.median_s*1000/passes, rival:r.stats.median_s*1000/passes, tie}
+  return {label, bloody:b.stats.median_s*1000/passes, rival:r.stats.median_s*1000/passes, tie}
 }
 
 export async function benchmarks(cache: string) {
   const [zlib, json, image, floats, cli, tools] = await Promise.all((["zlib","json","image","float-parse","cli-suite","film-cli6"] as const).map(n => read(n,cache)))
   const sizes = zlib.parity.sizes as Record<string,number>
   const sizePct = (level: number) => {
-    const blood = sizes[`l${level}_blood_bytes`], rival = sizes[`l${level}_libdeflate_bytes`]
-    if (typeof blood !== "number" || typeof rival !== "number" || !Number.isFinite(blood) || !Number.isFinite(rival) || blood <= 0 || rival <= 0)
+    const bloody = sizes[`l${level}_bloody_bytes`], rival = sizes[`l${level}_libdeflate_bytes`]
+    if (typeof bloody !== "number" || typeof rival !== "number" || !Number.isFinite(bloody) || !Number.isFinite(rival) || bloody <= 0 || rival <= 0)
       throw Error(`zlib size: l${level}`)
-    return 100*(blood/rival-1)
+    return 100*(bloody/rival-1)
   }
   const roundTenth = (pct: number) => Math.round(pct * 10) / 10
   const change = (level: number) => {
@@ -102,10 +102,10 @@ export async function benchmarks(cache: string) {
     return `${Math.abs(pct).toFixed(1)}% ${pct < 0 ? "smaller" : "larger"}`
   }
   if (!image.parity.decode_all_6_maxd0_sse0) throw Error("image parity")
-  const pictures = (label: string, id: string, rival: string) => versus(label, image.runs[id], "blood-image", rival, passPatterns.image)
-  const tool = (label: string, id: string, blood: string, rival: string) =>
-    versus(label, tools.workloads.find((w: {id:string}) => w.id === id).bbench, blood, rival)
-  const wasm = await Bun.file("wasm-sizes.json").json() as {blood:string, rows:{build:string, blood_gzip:number, rust_gzip:number}[]}
+  const pictures = (label: string, id: string, rival: string) => versus(label, image.runs[id], "bloody-image", rival, passPatterns.image)
+  const tool = (label: string, id: string, bloody: string, rival: string) =>
+    versus(label, tools.workloads.find((w: {id:string}) => w.id === id).bbench, bloody, rival)
+  const wasm = await Bun.file("wasm-sizes.json").json() as {bloody:string, rows:{build:string, bloody_gzip:number, rust_gzip:number}[]}
   return {
     version,
     // The first two rows use one thread on both sides. The rest use each tool's default.
@@ -120,13 +120,13 @@ export async function benchmarks(cache: string) {
       tool("sum a column, mawk", "bawk_tsv_sum", "bawk", "mawk"),
     ]},
     compression: {l6Size: sizePhrase(6), rows:[
-      ...[1,6,9].map(n => versus(change(n), zlib.runs[`zlib_compress_l${n}`], "blood-deflate", "libdeflate", passPatterns.zlib)),
-      versus("decompress", zlib.runs.zlib_decompress, "blood-deflate", "libdeflate", passPatterns.zlib),
+      ...[1,6,9].map(n => versus(change(n), zlib.runs[`zlib_compress_l${n}`], "bloody-deflate", "libdeflate", passPatterns.zlib)),
+      versus("decompress", zlib.runs.zlib_decompress, "bloody-deflate", "libdeflate", passPatterns.zlib),
     ]},
     json: {rows:[["gsoc","gsoc"],["canada","canada"],["citm","citm_catalog"],["twitter","twitter"]]
-      .map(([id,label]) => versus(label!, json.runs[`stream_${id}`], "blood-pull-rel", "simdjson-od-reuse", passPatterns.json))},
+      .map(([id,label]) => versus(label!, json.runs[`stream_${id}`], "bloody-pull-rel", "simdjson-od-reuse", passPatterns.json))},
     numbers: {rows:[["map coordinates","canada_it20"],["long decimals","hard_it5"],["3D mesh","mesh_it20"]]
-      .map(([label,id]) => versus(label!, floats.runs[`direct_${id}`], "blood-thin", "ff-memchr", passPatterns["float-parse"]))},
+      .map(([label,id]) => versus(label!, floats.runs[`direct_${id}`], "bloody-thin", "ff-memchr", passPatterns["float-parse"]))},
     images: {rows:[
       // PNG waits for results against the fastest decoders that check checksums, and an RGB8 encode.
       pictures("JPEG, libjpeg-turbo", "dec_photo_4k_jpg420", "libjpeg-turbo"),
@@ -134,7 +134,7 @@ export async function benchmarks(cache: string) {
       pictures("WebP photo", "dec_photo_4k_vp8", "libwebp"),
       pictures("write a JPEG", "enc_photo_4k_jpg420", "libjpeg-turbo"),
     ]},
-    size: {version:wasm.bd, rows:wasm.rows.map(r => ({label:r.build, blood:r.blood_gzip, rival:r.rust_gzip, tie:false}))},
+    size: {version:wasm.bd, rows:wasm.rows.map(r => ({label:r.build, bloody:r.bloody_gzip, rival:r.rust_gzip, tie:false}))},
   }
 }
 export type Benchmarks = Awaited<ReturnType<typeof benchmarks>>

@@ -10,10 +10,10 @@
 #
 # The one-line description is the public `about` column of tools/win-release-targets.tsv, the row
 # the Windows release reads too, so a shipped README never scrapes apps/<tool>/package.bd's
-# `///` notes (build host paths, BLOOD_RT_SCRUB, internal directories stay in the checkout). A
+# `///` notes (build host paths, BDC_RT_SCRUB, internal directories stay in the checkout). A
 # tool with no row falls back to a clean generic line. The closing link is the tool's `homepage`
 # in .github/release/tools.json, the registry the release workflow reads, or
-# https://blood-lang.org/<tool> when the tool has no row or no homepage there.
+# https://bloody-lang.org/<tool> when the tool has no row or no homepage there.
 #
 # Both tarball builders call this, so the verify line names the one place a release's checksums
 # are published: the tool's Anomaly Releases manifest. POSIX sh, zero Python.
@@ -93,7 +93,7 @@ if [ -f "$targets" ]; then
         }
     ' "$targets")
 fi
-[ -n "$about" ] || about="$tool — a fast native CLI written in Blood."
+[ -n "$about" ] || about="$tool — a fast native CLI written in Bloody."
 
 # The tool's homepage in tools.json. A tiny JSON scanner, not a line match, so it reads the
 # `homepage` key of the tool's own top-level object however the file is formatted; jq is not
@@ -155,7 +155,7 @@ if [ -f "$registry" ]; then
         *) die "$registry has a homepage for $tool that is not an https URL: '$homepage'" ;;
     esac
 fi
-[ -n "$homepage" ] || homepage=https://blood-lang.org/$tool
+[ -n "$homepage" ] || homepage=https://bloody-lang.org/$tool
 
 printf '# %s\n\n' "$tool"
 printf '%s\n\n' "$about"

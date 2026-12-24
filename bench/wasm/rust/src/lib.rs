@@ -5,11 +5,11 @@
 // (see `rust/.cargo/config.toml` and `README.md`), so the crates compile with whatever
 // wasm SIMD paths they have.
 //
-// Every export has the same shape as the Blood twin: `(ptr, len, seed, iters) -> u64`,
+// Every export has the same shape as the Bloody twin: `(ptr, len, seed, iters) -> u64`,
 // one call runs the kernel `iters` times and folds a per-call checksum with the iteration
 // index, so no optimizer can hoist the work out of the loop.
 //
-// The fold is bit-identical to `bench/wasm/blood/bench.bd` (see `README.md`):
+// The fold is bit-identical to `bench/wasm/bloody/bench.bd` (see `README.md`):
 //   P    = 0x100000001b3, FNV0 = 0xcbf29ce484222325
 //   mix(h, v)     = (h ^ v) * P                         (wrapping)
 //   fold_bytes(h, b) = every byte: h = (h ^ b) * P
@@ -23,7 +23,7 @@ use serde::Deserialize;
 
 const P: u64 = 0x100000001b3;
 const FNV0: u64 = 0xcbf29ce484222325;
-/// One rejection answer for every kernel, matching the Blood twin's sentinel.
+/// One rejection answer for every kernel, matching the Bloody twin's sentinel.
 const REJECTED: u64 = 0xdead_beef_dead_beef;
 
 #[inline]
@@ -57,7 +57,7 @@ fn drive(data: &[u8], seed: u32, iters: u32, one: fn(&[u8]) -> u64) -> u64 {
 
 // ── CSV: one RFC 4180 walk, shared by the span and count kernels ──────────────────────────────
 //
-// Field kinds are the Blood twin's `Quoting`: 0 Plain, 1 Quoted, 2 Escaped. A quoted field's
+// Field kinds are the Bloody twin's `Quoting`: 0 Plain, 1 Quoted, 2 Escaped. A quoted field's
 // span excludes its outer quotes, and `Escaped` means the quoted text contained a doubled quote.
 
 trait CsvSink {
@@ -149,7 +149,7 @@ fn csv_walk(data: &[u8], sink: &mut impl CsvSink) -> (u64, u64) {
     (rows, fields)
 }
 
-// ── 1. csv_parse: the Blood `SpanFold` sink, fold for fold ───────────────────────────────────
+// ── 1. csv_parse: the Bloody `SpanFold` sink, fold for fold ───────────────────────────────────
 
 /// `SpanFold`, field for field: hash (len, kind) per field, then `row.fields` per row.
 struct SpanFold {
@@ -364,7 +364,7 @@ pub extern "C" fn b_bench_sha256(ptr: u32, len: u32, seed: u32, iters: u32) -> u
     drive(slice(ptr, len), seed, iters, one_sha256)
 }
 
-/// Keep-alive anchor with the same tag as the Blood twin.
+/// Keep-alive anchor with the same tag as the Bloody twin.
 #[unsafe(no_mangle)]
 pub extern "C" fn b_bench_root(flag: u32) -> u32 {
     let one = [0u8];

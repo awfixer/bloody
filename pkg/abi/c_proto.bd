@@ -8,10 +8,10 @@ priv const MAX_FOREIGN_INDEX: u64 = 255
 /// Emits a deduplicated compile-time guard refusing compilers without native `_Float16` (such as
 /// MSVC `cl.exe`) whenever a C prototype crosses `f16` or `simd<f16, N>` by value (scalar,
 /// `@repr(transparent)` wrapper, or `@repr(C)` aggregate / HFA). Memory-only structs, pointers,
-/// `mut f16`, and slices keep `typedef uint16_t blood_f16;` without emitting this guard.
+/// `mut f16`, and slices keep `typedef uint16_t bloody_f16;` without emitting this guard.
 priv fn emit_f16_by_value_guard(mut pre: Prelude) {
-    if pre.seen.insert("blood_f16_abi_checked") {
-        pre.text.push("#ifndef blood_f16_abi_checked\n#define blood_f16_abi_checked 1\n#if !defined(__clang__) && !defined(__FLT16_MANT_DIG__)\n#error \"by-value blood_f16 prototypes require native _Float16 support (Clang or GCC 12+)\"\n#endif\n#endif\n")
+    if pre.seen.insert("bloody_f16_abi_checked") {
+        pre.text.push("#ifndef bloody_f16_abi_checked\n#define bloody_f16_abi_checked 1\n#if !defined(__clang__) && !defined(__FLT16_MANT_DIG__)\n#error \"by-value bloody_f16 prototypes require native _Float16 support (Clang or GCC 12+)\"\n#endif\n#endif\n")
     }
 }
 
@@ -212,7 +212,7 @@ priv fn spell_fn_decl(
 }
 
 /// Validate a retained `fn` or closure type inside a pointer/callback pointee with a scratch prelude
-/// so `blood_f16_abi_checked` / `blood_cfn_t` do not leak into enclosing struct layout checks.
+/// so `bloody_f16_abi_checked` / `bloody_cfn_t` do not leak into enclosing struct layout checks.
 priv fn check_fn_c_names_seen(
     s: std.meta.Schema, params: Vec<std.meta.Binder>, ret_ty: std.meta.Ty,
     field: str, depth: u32, mut active: AbiWalk,
@@ -221,7 +221,7 @@ priv fn check_fn_c_names_seen(
     let _ = spell_fn_decl(s, params, ret_ty, CDecl { text: "_cb", is_ptr: false }, field, mut scratch, depth, mut active)?
 }
 
-/// Spell a `CFn<F>` parameter (typed `R (*name)(P...)` when `F` is `fn`/`closure`, or `blood_cfn_t`).
+/// Spell a `CFn<F>` parameter (typed `R (*name)(P...)` when `F` is `fn`/`closure`, or `bloody_cfn_t`).
 priv fn spell_cfn_param(s: std.meta.Schema, arg: std.meta.Ty, name: str, conv: std.meta.Convention, mut pre: Prelude, depth: u32, mut active: AbiWalk) -> str fails { std.meta.Refused } {
     match std.meta.ty_node(s, arg) {
         std.meta.TyNode.Fn { ty } => {
@@ -237,7 +237,7 @@ priv fn spell_cfn_param(s: std.meta.Schema, arg: std.meta.Ty, name: str, conv: s
         _ => {
             check_c_names_seen(s, arg, name, 0, mut active)?
             emit_cfn_prelude(mut pre)
-            if conv is std.meta.Convention.Inout { "blood_cfn_t *${name}" } else { "blood_cfn_t ${name}" }
+            if conv is std.meta.Convention.Inout { "bloody_cfn_t *${name}" } else { "bloody_cfn_t ${name}" }
         }
     }
 }
@@ -340,12 +340,12 @@ priv fn spell_named_param(
     if args.len() == 0 && is_bytes_path(p) {
         if !(kind is ProtoKind.Extern) { fail refuse(name, "`mut Bytes` out-sink is only permitted on `extern service` ops, not `@export` or callbacks") }
         if !(conv is std.meta.Convention.Inout) { fail refuse(name, "`Bytes` crosses as a `mut Bytes` out-sink; pass `[u8]` via `.view_of()` for input") }
-        emit_bytes_prelude(mut pre); return "blood_bytes_t *${name}"
+        emit_bytes_prelude(mut pre); return "bloody_bytes_t *${name}"
     }
     if args.len() == 0 && is_strpool_path(p) {
         if !(kind is ProtoKind.Extern) { fail refuse(name, "`mut StringPool` out-sink is only permitted on `extern service` ops, not `@export` or callbacks") }
         if !(conv is std.meta.Convention.Inout) { fail refuse(name, "`StringPool` crosses only as a `mut StringPool` out-sink") }
-        emit_strpool_prelude(mut pre); return "blood_strpool_t *${name}"
+        emit_strpool_prelude(mut pre); return "bloody_strpool_t *${name}"
     }
     if args.len() == 1 && p == "std.Vec" {
         if !(kind is ProtoKind.Extern) { fail refuse(name, "`Vec<T>` is only permitted on `extern service` ops, not `@export` or callbacks") }
@@ -355,7 +355,7 @@ priv fn spell_named_param(
         }
         if !(conv is std.meta.Convention.Inout) { fail refuse(name, "`Vec<T>` crosses as a `mut Vec<T>` out-sink; pass `[T]` via `.view_of()` for input") }
         let (elem, tag) = spell_vec_elem(s, args[0], name, mut pre)?
-        emit_vec_prelude(mut pre, elem, tag); return "blood_vec_${tag} *${name}"
+        emit_vec_prelude(mut pre, elem, tag); return "bloody_vec_${tag} *${name}"
     }
     if args.len() == 1 && p == "std.Option" { return spell_option_param(s, args[0], name, conv, kind, mut pre, depth, mut active)? }
     if args.len() != 0 { fail refuse(name, "`${def_name}` is generic, and a C declaration needs a concrete type") }
@@ -443,7 +443,7 @@ priv fn spell_param_at(s: std.meta.Schema, p: std.meta.ParamSig, kind: ProtoKind
             if kind is ProtoKind.Extern && is_byte_slice(s, elem) {
                 if p.convention is std.meta.Convention.Inout { fail refuse(p.name, "`[[u8]]` iovecs cross only by view") }
                 emit_iovec_prelude(mut pre)
-                return "const blood_iovec_t *${p.name}_ptr, int32_t ${p.name}_len"
+                return "const bloody_iovec_t *${p.name}_ptr, int32_t ${p.name}_len"
             }
             if kind is ProtoKind.Extern && std.meta.ty_node(s, elem) is std.meta.TyNode.Str {
                 if p.convention is std.meta.Convention.Inout { fail refuse(p.name, "`[str]` argv crosses only by view") }
@@ -492,7 +492,7 @@ priv fn spell_ptr_ret_decl(
             _ => {
                 check_c_names_seen(s, arg, "return", 0, mut active)?
                 emit_cfn_prelude(mut pre)
-                return join_c_decl("blood_cfn_t", decl.text)
+                return join_c_decl("bloody_cfn_t", decl.text)
             }
         }
     }
@@ -622,7 +622,7 @@ priv fn c_data_ptr_has_bare_fn(s: std.meta.Schema, ty: std.meta.Ty) -> bool {
 /// so nested `Ptr<CFn<fn() -> ...>>` chains are spelled once rather than re-walked through
 /// `check_c_names_seen` at every level. When `top_unit_byte` is true, an unnested `()` leaf spells
 /// `uint8_t` (for `@c_symbol` `Ptr<()>` data globals); nested `()` spells `void`. Opaque
-/// `CFn<Marker>` markers are validated via `check_c_names_seen` and spell `blood_cfn_t`.
+/// `CFn<Marker>` markers are validated via `check_c_names_seen` and spell `bloody_cfn_t`.
 priv fn spell_c_decl(
     s: std.meta.Schema, ty: std.meta.Ty, head: CDecl, initial_const: bool, top_unit_byte: bool,
     field: str, mut pre: Prelude, depth: u32, mut active: AbiWalk,
@@ -684,7 +684,7 @@ priv fn spell_c_decl_inner(
                         _ => {
                             check_c_names_seen(s, args[0], field, nd, mut active)?
                             emit_cfn_prelude(mut pre)
-                            return join_c_leaf("blood_cfn_t", is_const, decl.text)
+                            return join_c_leaf("bloody_cfn_t", is_const, decl.text)
                         }
                     }
                 } else {

@@ -1293,14 +1293,14 @@ test "memoizes nested type probes across shared tuple DAGs, depth cutoffs, and c
 }
 
 priv fn bi_fetch_form(
-    mut owner: blood.store_v2.Session,
-    id: blood_core.DefId,
-) -> blood_core.DefContent needs { std.sys.Fs } fails { blood.store_v2.DiskFault, std.sys.IoError, blood_core.SourceFault, Malformed, NotFound } {
-    let key = blood.store_v2.member(id, .Form)
+    mut owner: bloody.store_v2.Session,
+    id: bloody_core.DefId,
+) -> bloody_core.DefContent needs { std.sys.Fs } fails { bloody.store_v2.DiskFault, std.sys.IoError, bloody_core.SourceFault, Malformed, NotFound } {
+    let key = bloody.store_v2.member(id, .Form)
     owner.admit_input(key)?
-    let input = blood_core.SnapshotSource.fetch(owner.view(), owner.current().id(), key)?
+    let input = bloody_core.SnapshotSource.fetch(owner.view(), owner.current().id(), key)?
     let .Some(raw) = input.bytes else { fail NotFound {} }
-    blood_core.unpacked<blood_core.DefContent>(raw)?
+    bloody_core.unpacked<bloody_core.DefContent>(raw)?
 }
 
 priv fn bi_schema_uses_contains(s: std.meta.Schema, def_id: u64) -> bool {
@@ -1314,76 +1314,76 @@ test "cross-package private-name collision does not pass BirIds allowlist" {
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "bir_ids_collision", mut cuts)?
-            let owner = blood.store_v2.recover_tip("/store")?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "bir_ids_collision", mut cuts)?
+            let owner = bloody.store_v2.recover_tip("/store")?
 
-            let std_pkg = blood.PkgMeta { id: blood.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }
-            let blood_pkg = blood.PkgMeta { id: blood.PackageId.of_root("blood"), root: "blood", entry: "", trust: .Compiler, allow_ffi: false }
-            let foreign_pkg = blood.PkgMeta { id: blood.PackageId.of_root("foreign"), root: "foreign", entry: "", trust: .User, allow_ffi: false }
-            let names = Map.new<blood.PackageId, str>()
+            let std_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("std"), root: "std", entry: "", trust: .Std, allow_ffi: false }
+            let bloody_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("bloody"), root: "bloody", entry: "", trust: .Compiler, allow_ffi: false }
+            let foreign_pkg = bloody.PkgMeta { id: bloody.PackageId.of_root("foreign"), root: "foreign", entry: "", trust: .User, allow_ffi: false }
+            let names = Map.new<bloody.PackageId, str>()
             names.insert(std_pkg.id, "std")
-            names.insert(blood_pkg.id, "blood")
+            names.insert(bloody_pkg.id, "bloody")
             names.insert(foreign_pkg.id, "foreign")
 
             let std_src = "namespace std;\npub enum Option<T> { None, Some { value: T } }\npub struct Vec<T> { items: buf<T> }\n"
-            let blood_src = "namespace compiler;\npub struct OpOperand {}\npub struct BirIdMap {}\npub struct LocalOperands { defs: Vec<u32> }\npub struct BirIdsAttrs { role: str = \"\", access: str = \"\", write_if: str = \"\", order: i64 = 0 }\npub fn derive_bir_ids_stub() -> u8 { 0u8 }\npub struct BirPlace {}\npub enum AtomRmwOp { Xchg, Add }\n@deriver(compiler.derive_bir_ids_stub, attrs: compiler.BirIdsAttrs, uses: [std.Option, std.Vec, compiler.BirPlace, compiler.AtomRmwOp])\npub trait BirIds {\n    fn push_operands(x: Self, mut out: Vec<OpOperand>)\n    fn map_ids(x: Self, maps: BirIdMap) -> Self from {}\n    fn local_defs(x: Self) -> (Option<u32>, Option<u32>)\n    fn push_reads(x: Self, mut out: Vec<u32>)\n    fn push_writes(x: Self, mut out: Vec<u32>)\n    fn push_locals(x: Self, mut out: LocalOperands)\n    fn map_ids_mut(mut x: Self, maps: BirIdMap)\n}\n@derive impl BirIds for AtomRmwOp;\n@derive(compiler.BirIds)\npub struct WrapRealPlus { op: AtomRmwOp, @compiler.BirIds(role: \"reg\", access: \"def\") dst: u32 }\n"
+            let bloody_src = "namespace compiler;\npub struct OpOperand {}\npub struct BirIdMap {}\npub struct LocalOperands { defs: Vec<u32> }\npub struct BirIdsAttrs { role: str = \"\", access: str = \"\", write_if: str = \"\", order: i64 = 0 }\npub fn derive_bir_ids_stub() -> u8 { 0u8 }\npub struct BirPlace {}\npub enum AtomRmwOp { Xchg, Add }\n@deriver(compiler.derive_bir_ids_stub, attrs: compiler.BirIdsAttrs, uses: [std.Option, std.Vec, compiler.BirPlace, compiler.AtomRmwOp])\npub trait BirIds {\n    fn push_operands(x: Self, mut out: Vec<OpOperand>)\n    fn map_ids(x: Self, maps: BirIdMap) -> Self from {}\n    fn local_defs(x: Self) -> (Option<u32>, Option<u32>)\n    fn push_reads(x: Self, mut out: Vec<u32>)\n    fn push_writes(x: Self, mut out: Vec<u32>)\n    fn push_locals(x: Self, mut out: LocalOperands)\n    fn map_ids_mut(mut x: Self, maps: BirIdMap)\n}\n@derive impl BirIds for AtomRmwOp;\n@derive(compiler.BirIds)\npub struct WrapRealPlus { op: AtomRmwOp, @compiler.BirIds(role: \"reg\", access: \"def\") dst: u32 }\n"
             let foreign_src = "namespace compiler;\npriv enum AtomRmwOp { Add }\nimpl compiler.BirIds for AtomRmwOp {\n    fn push_operands(_x: Self, mut _out: Vec<compiler.OpOperand>) {}\n    fn map_ids(x: Self, _maps: compiler.BirIdMap) -> Self { x }\n    fn local_defs(_x: Self) -> (Option<u32>, Option<u32>) { (Option.Some(10u32), Option.Some(11u32)) }\n    fn push_reads(_x: Self, mut _out: Vec<u32>) {}\n    fn push_writes(_x: Self, mut _out: Vec<u32>) {}\n    fn push_locals(_x: Self, mut out: compiler.LocalOperands) { let _ = out }\n    fn map_ids_mut(mut _x: Self, _maps: compiler.BirIdMap) {}\n}\npriv struct BirPlace {}\nimpl compiler.BirIds for BirPlace {\n    fn push_operands(_x: Self, mut _out: Vec<compiler.OpOperand>) {}\n    fn map_ids(x: Self, _maps: compiler.BirIdMap) -> Self { x }\n    fn local_defs(_x: Self) -> (Option<u32>, Option<u32>) { (Option.Some(20u32), Option.Some(21u32)) }\n    fn push_reads(_x: Self, mut _out: Vec<u32>) {}\n    fn push_writes(_x: Self, mut _out: Vec<u32>) {}\n    fn push_locals(_x: Self, mut out: compiler.LocalOperands) { let _ = out }\n    fn map_ids_mut(mut _x: Self, _maps: compiler.BirIdMap) {}\n}\n@derive(compiler.BirIds)\npriv struct WrapFake { op: AtomRmwOp }\n@derive(compiler.BirIds)\npriv struct WrapFakePlus { op: AtomRmwOp, @compiler.BirIds(role: \"reg\", access: \"def\") dst: u32 }\n@derive(compiler.BirIds)\npriv struct WrapFakePlace { p: BirPlace }\n@derive(compiler.BirIds)\npriv struct WrapFakePlacePlus { p: BirPlace, @compiler.BirIds(role: \"reg\", access: \"def\") dst: u32 }\n"
 
-            let delta = blood.ingest.IngestDelta {
-                pkgs: [std_pkg, blood_pkg, foreign_pkg]
+            let delta = bloody.ingest.IngestDelta {
+                pkgs: [std_pkg, bloody_pkg, foreign_pkg]
                 ops: [
-                    .Upsert { unit: blood.ingest.SourceUnit { path: "std/core.bd", batch: "std", text: std_src } }
-                    .Upsert { unit: blood.ingest.SourceUnit { path: "blood/operands.bd", batch: "blood", text: blood_src } }
-                    .Upsert { unit: blood.ingest.SourceUnit { path: "foreign/spoof.bd", batch: "foreign", text: foreign_src } }
+                    .Upsert { unit: bloody.ingest.SourceUnit { path: "std/core.bd", batch: "std", text: std_src } }
+                    .Upsert { unit: bloody.ingest.SourceUnit { path: "bloody/operands.bd", batch: "bloody", text: bloody_src } }
+                    .Upsert { unit: bloody.ingest.SourceUnit { path: "foreign/spoof.bd", batch: "foreign", text: foreign_src } }
                 ]
             }
-            let registry: Vec<blood.drive.V2Decl> = []
-            let sites = blood.drive.ImportSites {}
-            let edits = blood.drive.import_query_edits(mut owner, blood.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
-            let _ = blood.query.ingest_k2(mut owner, move edits)?
+            let registry: Vec<bloody.drive.V2Decl> = []
+            let sites = bloody.drive.ImportSites {}
+            let edits = bloody.drive.import_query_edits(mut owner, bloody.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
+            let _ = bloody.query.ingest_k2(mut owner, move edits)?
             owner.publish(mut cuts)?
 
-            let world = blood.query.eval_world("x86_64-unknown-linux-gnu")
-            let by_key = Map.new<str, blood_core.DefId>()
-            let plain_impls: Vec<blood.Hash> = []
+            let world = bloody.query.eval_world("x86_64-unknown-linux-gnu")
+            let by_key = Map.new<str, bloody_core.DefId>()
+            let plain_impls: Vec<bloody.Hash> = []
             for entry in owner.admit_catalog()? {
-                let short = blood.ingest.vis_label(entry.name.label)
+                let short = bloody.ingest.vis_label(entry.name.label)
                 by_key.insert("${entry.name.pkg}:${short}", entry.id)
                 let content = bi_fetch_form(mut owner, entry.id)?
-                let member = blood.query.decode_form(entry.name.clone(), content)?
-                let .Some(def) = blood.query.expand_hydrate(member) else { assert false; return }
-                let h = blood.query.sig_identity(entry.id)
-                if def.kind is blood.DefKind.Impl {
+                let member = bloody.query.decode_form(entry.name.clone(), content)?
+                let .Some(def) = bloody.query.expand_hydrate(member) else { assert false; return }
+                let h = bloody.query.sig_identity(entry.id)
+                if def.kind is bloody.DefKind.Impl {
                     plain_impls.push(h)
                 }
-                let header = blood.query.reflect_declaration(member, move def)?
-                blood.query.reflect_into(mut world, h, move header)?
+                let header = bloody.query.reflect_declaration(member, move def)?
+                bloody.query.reflect_into(mut world, h, move header)?
             }
 
-            let trait_id = by_key.get_cloned("blood:BirIds") ?? fail NotFound {}
-            let real_atom_id = by_key.get_cloned("blood:AtomRmwOp") ?? fail NotFound {}
+            let trait_id = by_key.get_cloned("bloody:BirIds") ?? fail NotFound {}
+            let real_atom_id = by_key.get_cloned("bloody:AtomRmwOp") ?? fail NotFound {}
             let fake_atom_id = by_key.get_cloned("foreign:AtomRmwOp") ?? fail NotFound {}
             assert real_atom_id != fake_atom_id
 
-            let idx = blood.eval.ImplIndex {}
-            idx.by_trait.insert(blood.query.sig_identity(trait_id), blood.eval.TraitImpls {
-                plain: blood.eval.sort_hashes_canon(plain_impls.view_of()),
+            let idx = bloody.eval.ImplIndex {}
+            idx.by_trait.insert(bloody.query.sig_identity(trait_id), bloody.eval.TraitImpls {
+                plain: bloody.eval.sort_hashes_canon(plain_impls.view_of()),
                 generic: [],
             })
 
             let stub_fake = by_key.get_cloned("foreign:BirIds_for_WrapFake") ?? fail NotFound {}
             let stub_fake_plus = by_key.get_cloned("foreign:BirIds_for_WrapFakePlus") ?? fail NotFound {}
-            let stub_real_plus = by_key.get_cloned("blood:BirIds_for_WrapRealPlus") ?? fail NotFound {}
+            let stub_real_plus = by_key.get_cloned("bloody:BirIds_for_WrapRealPlus") ?? fail NotFound {}
             let stub_fake_place = by_key.get_cloned("foreign:BirIds_for_WrapFakePlace") ?? fail NotFound {}
             let stub_fake_place_plus = by_key.get_cloned("foreign:BirIds_for_WrapFakePlacePlus") ?? fail NotFound {}
 
             // Reflection drops package identity so both `AtomRmwOp` defs share the display path
-            // `compiler.AtomRmwOp`, yet `Schema.uses` pins only `blood`'s `AtomRmwOp`.
-            let sealed_fake = blood.eval.seal_indexed<blood.print.PrintedRule>(world.clone(), idx.clone(), blood.query.sig_identity(stub_fake), Option.None)?
+            // `compiler.AtomRmwOp`, yet `Schema.uses` pins only `bloody`'s `AtomRmwOp`.
+            let sealed_fake = bloody.eval.seal_indexed<bloody.print.PrintedRule>(world.clone(), idx.clone(), bloody.query.sig_identity(stub_fake), Option.None)?
             let sf_schema = sealed_fake.schema
-            let real_atom_h = blood.query.sig_identity(real_atom_id)
-            let fake_atom_h = blood.query.sig_identity(fake_atom_id)
+            let real_atom_h = bloody.query.sig_identity(real_atom_id)
+            let fake_atom_h = bloody.query.sig_identity(fake_atom_id)
             let real_def_id = for i in 0..sealed_fake.defs.len() { if sealed_fake.defs[i] == real_atom_h { break i } } else { sealed_fake.defs.len() }
             let fake_def_id = for i in 0..sealed_fake.defs.len() { if sealed_fake.defs[i] == fake_atom_h { break i } } else { sealed_fake.defs.len() }
             assert real_def_id < sf_schema.defs.len() && fake_def_id < sf_schema.defs.len()
@@ -1401,26 +1401,26 @@ test "cross-package private-name collision does not pass BirIds allowlist" {
             assert bi_body_delegates_trait(fe, ff[5u64].body, sf_schema.trait_def.id, "push_locals", "op")
 
             // Adding a direct def beside the colliding private manual impl is refused (2 + 1 > 2).
-            let sealed_fake_plus = blood.eval.seal_indexed<blood.print.PrintedRule>(world.clone(), idx.clone(), blood.query.sig_identity(stub_fake_plus), Option.None)?
+            let sealed_fake_plus = bloody.eval.seal_indexed<bloody.print.PrintedRule>(world.clone(), idx.clone(), bloody.query.sig_identity(stub_fake_plus), Option.None)?
             let why_fake_plus = bi_refusal_of(sealed_fake_plus.schema)
             assert why_fake_plus.starts_with("dst:") && why_fake_plus.contains("at most two register def")
 
             // Mirror `stage_expand` when `outs.len() == 0` and the foreign target never mentions
-            // `blood:AtomRmwOp`: `real_atom_h` is absent from `world.defs`, yet `Schema.uses`
+            // `bloody:AtomRmwOp`: `real_atom_h` is absent from `world.defs`, yet `Schema.uses`
             // still reserves its lineage handle and keeps the colliding private type opaque.
             let partial_world = world.clone()
             let _ = partial_world.defs.remove(real_atom_h)
             let _ = partial_world.blobs.remove(real_atom_h)
             let _ = partial_world.names.by_hash.remove(real_atom_h)
-            let real_atom_stub = by_key.get_cloned("blood:BirIds_for_AtomRmwOp") ?? fail NotFound {}
-            let real_atom_stub_h = blood.query.sig_identity(real_atom_stub)
-            let partial_impls: Vec<blood.Hash> = [h for h in plain_impls if h != real_atom_stub_h]
-            let partial_idx = blood.eval.ImplIndex {}
-            partial_idx.by_trait.insert(blood.query.sig_identity(trait_id), blood.eval.TraitImpls {
-                plain: blood.eval.sort_hashes_canon(partial_impls.view_of()),
+            let real_atom_stub = by_key.get_cloned("bloody:BirIds_for_AtomRmwOp") ?? fail NotFound {}
+            let real_atom_stub_h = bloody.query.sig_identity(real_atom_stub)
+            let partial_impls: Vec<bloody.Hash> = [h for h in plain_impls if h != real_atom_stub_h]
+            let partial_idx = bloody.eval.ImplIndex {}
+            partial_idx.by_trait.insert(bloody.query.sig_identity(trait_id), bloody.eval.TraitImpls {
+                plain: bloody.eval.sort_hashes_canon(partial_impls.view_of()),
                 generic: [],
             })
-            let sealed_partial = blood.eval.seal_indexed<blood.print.PrintedRule>(partial_world.clone(), partial_idx.clone(), blood.query.sig_identity(stub_fake), Option.None)?
+            let sealed_partial = bloody.eval.seal_indexed<bloody.print.PrintedRule>(partial_world.clone(), partial_idx.clone(), bloody.query.sig_identity(stub_fake), Option.None)?
             let ps_schema = sealed_partial.schema
             let p_real_id = for i in 0..sealed_partial.defs.len() { if sealed_partial.defs[i] == real_atom_h { break i } } else { sealed_partial.defs.len() }
             let p_fake_id = for i in 0..sealed_partial.defs.len() { if sealed_partial.defs[i] == fake_atom_h { break i } } else { sealed_partial.defs.len() }
@@ -1430,22 +1430,22 @@ test "cross-package private-name collision does not pass BirIds allowlist" {
             let Option.Some(std.meta.DerivePlan.Emit { exprs: pfe, fns: pff, .. }) = bi_plan(ps_schema) else { assert false; return }
             assert bi_body_delegates_trait(pfe, pff[2u64].body, ps_schema.trait_def.id, "local_defs", "op")
             assert bi_body_delegates_trait(pfe, pff[5u64].body, ps_schema.trait_def.id, "push_locals", "op")
-            let sealed_partial_plus = blood.eval.seal_indexed<blood.print.PrintedRule>(partial_world, partial_idx, blood.query.sig_identity(stub_fake_plus), Option.None)?
+            let sealed_partial_plus = bloody.eval.seal_indexed<bloody.print.PrintedRule>(partial_world, partial_idx, bloody.query.sig_identity(stub_fake_plus), Option.None)?
             let why_partial_plus = bi_refusal_of(sealed_partial_plus.schema)
             assert why_partial_plus.starts_with("dst:") && why_partial_plus.contains("at most two register def")
 
-            // The real `blood` standalone-derived `AtomRmwOp` stays trusted alongside a direct def.
-            let sealed_real_plus = blood.eval.seal_indexed<blood.print.PrintedRule>(world.clone(), idx.clone(), blood.query.sig_identity(stub_real_plus), Option.None)?
+            // The real `bloody` standalone-derived `AtomRmwOp` stays trusted alongside a direct def.
+            let sealed_real_plus = bloody.eval.seal_indexed<bloody.print.PrintedRule>(world.clone(), idx.clone(), bloody.query.sig_identity(stub_real_plus), Option.None)?
             assert bi_plan(sealed_real_plus.schema) is Option.Some(std.meta.DerivePlan.Emit)
 
             // A colliding private `BirPlace` is not treated as the carrier leaf either.
-            let sealed_fake_place = blood.eval.seal_indexed<blood.print.PrintedRule>(world.clone(), idx.clone(), blood.query.sig_identity(stub_fake_place), Option.None)?
+            let sealed_fake_place = bloody.eval.seal_indexed<bloody.print.PrintedRule>(world.clone(), idx.clone(), bloody.query.sig_identity(stub_fake_place), Option.None)?
             let fp_schema = sealed_fake_place.schema
             let Option.Some(std.meta.DerivePlan.Emit { exprs: pe, fns: pf, .. }) = bi_plan(fp_schema) else { assert false; return }
             assert bi_body_delegates_trait(pe, pf[2u64].body, fp_schema.trait_def.id, "local_defs", "p")
             assert bi_body_delegates_trait(pe, pf[5u64].body, fp_schema.trait_def.id, "push_locals", "p")
 
-            let sealed_fake_place_plus = blood.eval.seal_indexed<blood.print.PrintedRule>(world, idx, blood.query.sig_identity(stub_fake_place_plus), Option.None)?
+            let sealed_fake_place_plus = bloody.eval.seal_indexed<bloody.print.PrintedRule>(world, idx, bloody.query.sig_identity(stub_fake_place_plus), Option.None)?
             let why_fake_place_plus = bi_refusal_of(sealed_fake_place_plus.schema)
             assert why_fake_place_plus.starts_with("dst:") && why_fake_place_plus.contains("at most two register def")
         }

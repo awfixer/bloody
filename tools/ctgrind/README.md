@@ -5,7 +5,7 @@
 
 Test-only, off-the-hot-path Valgrind Memcheck (`ctgrind`) harness and Bloody driver for
 `std.crypto` and `pkg/tls` (note: both `std.crypto` and `pkg/tls` are custom pure-Bloody implementations not yet
-independently audited). Never listed in the root `workspace.bd` and never linked into `blood`
+independently audited). Never listed in the root `workspace.bd` and never linked into `bloody`
 or release archives.
 
 ## Why it exists (and how it complements `tools/binsec/`)
@@ -25,10 +25,10 @@ or release archives.
 - `package.bd`, `workspace.bd`, `src/{main,anchors,report,valgrind,report_tests}.bd` — standalone Bloody
   driver and unit tests (zero `ffi`, zero `unsafe`, zero `.copy()`). Stages the checkout's `std/`,
   `pkg/verify/`, `pkg/tls/`, and `harness/` into a private temp workspace, runs `bdc lint` and `bdc test` on
-  the driver, lints and builds the harness with `BLOOD_STD_STORE=0` and `--release --symbols`,
+  the driver, lints and builds the harness with `BDC_STD_STORE=0` and `--release --symbols`,
   checks the native Valgrind guard (exit `3`), verifies both negative controls exit `42` with
   `1/1` matching taint context, runs all 33 fail-closed suites expecting exit `0` with `0/0`
-  Memcheck errors under `BLOOD_RT_NOCACHE=1 BLOOD_RT_SCRUB=1`, optionally runs the 4 tracked
+  Memcheck errors under `BDC_RT_NOCACHE=1 BDC_RT_SCRUB=1`, optionally runs the 4 tracked
   non-blocking audit suites (`--include-known-leaks`), runs the fail-closed
   `objdump -d` `div`/`idiv` gate (zero allowlisted instructions), and writes logs plus
   `summary.md` under `--out`.
@@ -71,8 +71,8 @@ or release archives.
   - **4 tracked known-issue / declassification audit modes (`--include-known-leaks`):**
     `--known-tls-ec-mul`, `--known-tls-ecdsa-sign`, `--known-tls-rsa-pss`, and
     `--known-tls-record-open` (see table below).
-- `ctgrind_shim.c` — tiny C shim exposing `blood_ctgrind_poison`, `blood_ctgrind_unpoison`,
-  `blood_ctgrind_unpoison_bool`, `blood_ctgrind_unpoison_u64`, and `blood_ctgrind_running`. Kept
+- `ctgrind_shim.c` — tiny C shim exposing `bloody_ctgrind_poison`, `bloody_ctgrind_unpoison`,
+  `bloody_ctgrind_unpoison_bool`, `bloody_ctgrind_unpoison_u64`, and `bloody_ctgrind_running`. Kept
   in C solely because Valgrind's `VALGRIND_MAKE_MEM_UNDEFINED`, `VALGRIND_MAKE_MEM_DEFINED`, and
   `RUNNING_ON_VALGRIND` are C inline-asm client-request macros in `<valgrind/memcheck.h>`.
 
@@ -80,14 +80,14 @@ or release archives.
 
 ```sh
 # Build the driver against the installed Bloody compiler's std-store
-(cd tools/ctgrind && BLOOD_LTO=off BLOOD_OBJ_CACHE=0 bdc build ctgrind.main -o /tmp/ctgrind)
+(cd tools/ctgrind && BDC_LTO=off BDC_OBJ_CACHE=0 bdc build ctgrind.main -o /tmp/ctgrind)
 
 # Run against this checkout's std/ and pkg/tls/ (defaults: --cpu x86-64-v3 --lto off)
 /tmp/ctgrind --root . --out /tmp/ctgrind-logs --include-known-leaks
 ```
 
-Optional flags: `--blood PATH`, `--cpu CPU` (defaults to `BLOOD_CPU` or `x86-64-v3`), `--lto
-off|thin|full` (defaults to `BLOOD_LTO` or `off`), `--arm64-div` (also cross-compile the
+Optional flags: `--blood PATH`, `--cpu CPU` (defaults to `BDC_CPU` or `x86-64-v3`), `--lto
+off|thin|full` (defaults to `BDC_LTO` or `off`), `--arm64-div` (also cross-compile the
 harness IR to `aarch64-unknown-linux-gnu` and run the fail-closed `udiv`/`sdiv` disassembly
 gate), `--arm64-div-only` (run driver/harness checks and the `aarch64` `udiv`/`sdiv` gate
 without Valgrind), `--include-known-leaks` (also runs the 4
@@ -101,7 +101,7 @@ markers, or any unexpected/new error still fail the run).
 - **`.github/workflows/crypto-ctgrind.yml`** — fast single-config check (`x86-64-v3`, `lto=off`)
   built — including the driver's own `lint-driver` and `test-driver` checks — in a disposable workspace against the checkout's `std` with the pinned Linux seed on path-filtered `push` to `dev` (see the workflow for the full filter), path-filtered `pull_request`
   (`tools/ctgrind/**`, `std/crypto/**`, `std/bits.bd`, `std/bytes.bd`, `std/hash.bd`, `std/mem.bd`, `std/cli/**`, `pkg/verify/**`, `pkg/tls/**`, the workflow file, and `.github/release/{seed.json,seed.sh,lib.sh}`), and
-  `workflow_dispatch` (selectable `blood_cpu` and `blood_lto`).
+  `workflow_dispatch` (selectable `bloody_cpu` and `bloody_lto`).
 - **`.github/workflows/compiler-release.yml`** — release-only `crypto-ctgrind` 2×3 matrix
   (`cpu: [x86-64-v3, generic]` × `lto: [off, thin, full]`) running against the **newly built shipping
   Linux compiler archive** (verified against `needs.build.outputs.{manifest_digest,archive_sha256}`
@@ -111,9 +111,9 @@ markers, or any unexpected/new error still fail the run).
 ## Runtime Flags
 
 Every Valgrind invocation runs with `--command-line-only=yes` (and stripped `VALGRIND_OPTS`),
-`BLOOD_RT_NOCACHE=1` (routes allocations straight to `malloc`/`free` so Memcheck observes every
-allocation and free directly), and `BLOOD_RT_SCRUB=1` (scrubs freed blocks and arenas with `0xDD`;
-independent of `BLOOD_RT_NOCACHE` in `std/rt/buf.bd` (`sanitize_word_in`, `buf_free_sanitized`, `block_release`), `std/rt/slab.bd`, and `std/rt/arena.bd`, verified with zero false
+`BDC_RT_NOCACHE=1` (routes allocations straight to `malloc`/`free` so Memcheck observes every
+allocation and free directly), and `BDC_RT_SCRUB=1` (scrubs freed blocks and arenas with `0xDD`;
+independent of `BDC_RT_NOCACHE` in `std/rt/buf.bd` (`sanitize_word_in`, `buf_free_sanitized`, `block_release`), `std/rt/slab.bd`, and `std/rt/arena.bd`, verified with zero false
 positives and both negative controls intact).
 
 ## Fail-Closed `objdump -d` `div`/`idiv` and AArch64 `udiv`/`sdiv` Gates
@@ -137,7 +137,7 @@ manifest's compiler flags (no ARM64 sysroot or linker required), disassembles ev
 
 ## Tracked Pre-Existing CT Findings & Scope Boundaries
 
-- **`BLOOD_CPU=generic` (SSE2-only):** The `SimdIsa.Generic` `emit_lane_swizzle`
+- **`BDC_CPU=generic` (SSE2-only):** The `SimdIsa.Generic` `emit_lane_swizzle`
   stack-spill/indexed-load issue was fixed on `main`, so all 13 fail-closed suites at the time
   passed on `--cpu generic` with the updated shipping compiler (`lto=off` and `lto=full`, included
   in `v0.0.9+`); the fail-closed set was later expanded to 33 suites.

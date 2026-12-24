@@ -92,16 +92,16 @@ priv fn finish_byval_capture_cell(mut out: str, mut fe: FnEmitter, m: BirModule,
 pub enum StackCapLifetime { Replace, RetainUntilReturn }
 
 /// LLVM type of a stack-allocated `RetainUntilReturn` unwind registration node linked onto
-/// `@__blood_stack_cap_head`: `{ next, pprev, head_slot, jp, drop_fn, voff }`. `pprev` points at
-/// the preceding `next` slot (or `@__blood_stack_cap_head`) for O(1) out-of-order unlink in
+/// `@__bloody_stack_cap_head`: `{ next, pprev, head_slot, jp, drop_fn, voff }`. `pprev` points at
+/// the preceding `next` slot (or `@__bloody_stack_cap_head`) for O(1) out-of-order unlink in
 /// `cleanup_slots`; `voff` is the direct payload byte offset when `!wide`, or `0` when the payload
 /// pointer sits at `node + pal`.
 pub const STACK_CAP_NODE_TY: str = "{ ptr, ptr, ptr, ptr, ptr, i64 }"
 
-/// Whether `RetainUntilReturn` overflow chains register on `@__blood_stack_cap_head` so
-/// `@__blood_export_unwind` reclaims them after `@__blood_scope_unwind` joins live workers.
+/// Whether `RetainUntilReturn` overflow chains register on `@__bloody_stack_cap_head` so
+/// `@__bloody_export_unwind` reclaims them after `@__bloody_scope_unwind` joins live workers.
 /// Skips programs, resident images, wasm targets, and `signal_safe` callbacks (none recover via
-/// `@__blood_export_unwind`).
+/// `@__bloody_export_unwind`).
 pub fn stack_cap_unwind_chain(c: FnCtx, fe: FnEmitter) -> bool {
     cbctx_chain(c) && !fe.signal_safe
 }
@@ -125,13 +125,13 @@ pub fn stack_cap_node_layout(pal: u64, size: u64, align: u64) -> (u64, u64, bool
     }
 }
 
-/// Guards a `RetainUntilReturn` overflow-node `@malloc` on `@__blood_heap_deadline`, trapping via
-/// `BirTrapKind.HeapBudgetExceeded` before allocating when `@__blood_heap_allocs` reached the limit.
+/// Guards a `RetainUntilReturn` overflow-node `@malloc` on `@__bloody_heap_deadline`, trapping via
+/// `BirTrapKind.HeapBudgetExceeded` before allocating when `@__bloody_heap_allocs` reached the limit.
 priv fn emit_stack_cap_budget_gate(mut out: str, mut fe: FnEmitter, n: u64) {
-    let ha = tls_local(mut out, mut fe, "__blood_heap_allocs")
+    let ha = tls_local(mut out, mut fe, "__bloody_heap_allocs")
     let scha = ir_id("%scha_", n)
     push_ir_load(mut out, fe, scha, "i64", ha, 8)
-    let hd = tls_local(mut out, mut fe, "__blood_heap_deadline")
+    let hd = tls_local(mut out, mut fe, "__bloody_heap_deadline")
     let schd = ir_id("%schd_", n)
     push_ir_load(mut out, fe, schd, "i64", hd, 8)
     let schov = ir_id("%schov_", n)
@@ -153,24 +153,24 @@ priv struct StackCapUnwindLink {
     priv voff_word: u64
 }
 
-/// Links `link.un` onto `@__blood_stack_cap_head` on the first overflow spill (`%scold_$n == null`),
-/// keyed by the active `@__blood_export_jmp`, then joins `scset_$n` (from `%sclink_$n` when already
+/// Links `link.un` onto `@__bloody_stack_cap_head` on the first overflow spill (`%scold_$n == null`),
+/// keyed by the active `@__bloody_export_jmp`, then joins `scset_$n` (from `%sclink_$n` when already
 /// linked or `%screg_done_$n` after linking).
 priv fn emit_stack_cap_unwind_link(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, mut memo: EmitMemo, n: u64, link: StackCapUnwindLink) fails { BodyGap } {
     let StackCapUnwindLink { pal, hd, un, rt, voff_word } = link
-    for sym in ["@__blood_stack_cap_head", "@__blood_export_jmp"] {
+    for sym in ["@__bloody_stack_cap_head", "@__bloody_export_jmp"] {
         if rt_export_tls_row(c.rt_mode, c.target, sym) is .Some(row) { fe.traps.sites.push(row) }
     }
     let gid = glue_id(mut fe, c, m, mut memo.abi, rt)
     let gtag = memo_glue_tag(m, memo, gid, rt)?
-    let drop_sym = "@__blood_drop_$gtag"
+    let drop_sym = "@__bloody_drop_$gtag"
     let scnew = ir_id("%scnew_", n)
     let scset = ir_id("scset_", n)
     push_ir_icmp(mut out, fe, scnew, IcmpPred.Eq, "ptr", ir_id("%scold_", n), "null")
     push_ir_cond_br(mut out, fe, scnew, ir_id("screg_", n), scset)
     push_ir_label_id(mut out, "screg_", n)
     let schp = ir_id("%schp_", n)
-    inst_ir2(mut out, fe, "  ~0 = ~1", schp, rt_tls_addr_call(c.rt_mode, c.target, "@__blood_stack_cap_head"))
+    inst_ir2(mut out, fe, "  ~0 = ~1", schp, rt_tls_addr_call(c.rt_mode, c.target, "@__bloody_stack_cap_head"))
     let scrh = ir_id("%scrh_", n)
     push_ir_load(mut out, fe, scrh, "ptr", schp, pal)
     push_ir_store(mut out, fe, "ptr", scrh, un, pal)
@@ -181,7 +181,7 @@ priv fn emit_stack_cap_unwind_link(mut out: str, mut fe: FnEmitter, c: FnCtx, m:
     push_ir_gep_field(mut out, fe, scrhs, STACK_CAP_NODE_TY, un, 2)
     push_ir_store(mut out, fe, "ptr", hd, scrhs, pal)
     let scja = ir_id("%scja_", n)
-    inst_ir2(mut out, fe, "  ~0 = ~1", scja, rt_tls_addr_call(c.rt_mode, c.target, "@__blood_export_jmp"))
+    inst_ir2(mut out, fe, "  ~0 = ~1", scja, rt_tls_addr_call(c.rt_mode, c.target, "@__bloody_export_jmp"))
     let scjp = ir_id("%scjp_", n)
     push_ir_load(mut out, fe, scjp, "ptr", scja, pal)
     let scrjp = ir_id("%scrjp_", n)
@@ -207,19 +207,19 @@ priv fn emit_stack_cap_unwind_link(mut out: str, mut fe: FnEmitter, c: FnCtx, m:
     push_ir_br(mut out, fe, scset)
 }
 
-/// Charges a successful `RetainUntilReturn` overflow-node allocation to `@__blood_heap_allocs` and
-/// `@__blood_heap_bytes`, matching `@__blood_cell_alloc` (no charge on OOM).
+/// Charges a successful `RetainUntilReturn` overflow-node allocation to `@__bloody_heap_allocs` and
+/// `@__bloody_heap_bytes`, matching `@__bloody_cell_alloc` (no charge on OOM).
 priv fn emit_stack_cap_budget_charge(mut out: str, mut fe: FnEmitter, n: u64, alloc_sz: u64) {
     let scha1 = ir_id("%scha1_", n)
     inst_ir2(mut out, fe, "  ~0 = add i64 ~1, 1", scha1, ir_id("%scha_", n))
-    let ha2 = tls_local(mut out, mut fe, "__blood_heap_allocs")
+    let ha2 = tls_local(mut out, mut fe, "__bloody_heap_allocs")
     push_ir_store(mut out, fe, "i64", scha1, ha2, 8)
-    let hb = tls_local(mut out, mut fe, "__blood_heap_bytes")
+    let hb = tls_local(mut out, mut fe, "__bloody_heap_bytes")
     let schb0 = ir_id("%schb0_", n)
     push_ir_load(mut out, fe, schb0, "i64", hb, 8)
     let schb1 = ir_id("%schb1_", n)
     inst_ir3(mut out, fe, "  ~0 = add i64 ~1, ~2", schb1, schb0, ir_id("", alloc_sz))
-    let hb2 = tls_local(mut out, mut fe, "__blood_heap_bytes")
+    let hb2 = tls_local(mut out, mut fe, "__bloody_heap_bytes")
     push_ir_store(mut out, fe, "i64", schb1, hb2, 8)
 }
 

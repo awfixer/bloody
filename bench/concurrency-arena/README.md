@@ -21,7 +21,7 @@ Note: `bytes_per_conn` is `null` for `--driver core` because `http.ClientReactor
 
 ## Build and run
 
-This package is opt-in (outside the root `workspace.bd`). From a repository checkout with `blood` on `PATH` (or `BLOOD=/path/to/blood`):
+This package is opt-in (outside the root `workspace.bd`). From a repository checkout with `bloody` on `PATH` (or `BLOOD=/path/to/bloody`):
 
 ```sh
 bench/concurrency-arena/build.sh
@@ -38,7 +38,7 @@ bench/concurrency-arena/run.sh --tier full      # adds 50k/100k HTTP & WS, 10k w
 
 ## Reference runs
 
-Sample receipts on an 8-vCPU Linux x86_64 host (`blood 0.0.14`, `ulimit -n 262144`, loopback, `0` failures, `parity: "pass"` / `"cancel-clean"` on `--impl both` runs, `"single"` on single-implementation runs):
+Sample receipts on an 8-vCPU Linux x86_64 host (`bloody 0.0.14`, `ulimit -n 262144`, loopback, `0` failures, `parity: "pass"` / `"cancel-clean"` on `--impl both` runs, `"single"` on single-implementation runs):
 
 | Workload | Shards / impl | Peak open / waiting | Completed | Wall | Client RSS | Server RSS |
 |---|---|---:|---:|---:|---:|---:|

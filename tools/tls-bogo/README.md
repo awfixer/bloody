@@ -17,7 +17,7 @@
 
 ## Run
 
-Prerequisites: `awk`, `blood`, `git`, `go`, `jq`, `tar`.
+Prerequisites: `awk`, `bloody`, `git`, `go`, `jq`, `tar`.
 
 ```sh
 tools/tls-bogo/run.sh
@@ -35,9 +35,9 @@ An empty variable, invalid option/value (including `--test ""` or `--skip ""`), 
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `BLOOD_BIN` | `blood` | Compiler path (canonicalized if it contains `/`) or command name |
+| `BDC_BIN` | `bloody` | Compiler path (canonicalized if it contains `/`) or command name |
 | `BOGO_SHIM_BIN` | unset | Prebuilt shim path (canonicalized; skips `bdc build`) |
-| `BOGO_CACHE_DIR` | `${XDG_CACHE_HOME:-${HOME}/.cache}/blood-tls-bogo` | Private BoringSSL cache (`umask 077`; non-symlink dir owned by current UID, mode `0700`). Without `HOME`, uses private temp dirs in `WORKDIR` for cache and (when unset) `GOCACHE`/`GOPATH`, cleaned on exit |
+| `BOGO_CACHE_DIR` | `${XDG_CACHE_HOME:-${HOME}/.cache}/bdc-tls-bogo` | Private BoringSSL cache (`umask 077`; non-symlink dir owned by current UID, mode `0700`). Without `HOME`, uses private temp dirs in `WORKDIR` for cache and (when unset) `GOCACHE`/`GOPATH`, cleaned on exit |
 | `BOGO_IDLE_TIMEOUT` | `5s` | Positive Go duration (e.g. `5s`, `500ms`) for BoGo `-idle-timeout` |
 | `BOGO_NUM_WORKERS` | unset | Positive integer for BoGo `-num-workers` |
 | `BOGO_PATCH_RFC5280_SAN` | `1` | `0` or `1`; marks empty-subject leaf `subjectAltName` critical in scratch `certs.go` |
@@ -63,10 +63,10 @@ printf 'Workspace { members: ["std", "pkg/verify", "pkg/tls", "tools/tls-bogo"] 
 
 (
   cd -- "$WORK" \
-    && BLOOD_STD_STORE=0 bdc load --db .db . \
-    && BLOOD_STD_STORE=0 bdc check --db .db tools/tls-bogo/ \
-    && BLOOD_STD_STORE=0 bdc lint --db .db --json tools/tls-bogo/main.bd \
-    && BLOOD_STD_STORE=0 bdc build --db .db --release tls_bogo.main -o tls-bogo
+    && BDC_STD_STORE=0 bdc load --db .db . \
+    && BDC_STD_STORE=0 bdc check --db .db tools/tls-bogo/ \
+    && BDC_STD_STORE=0 bdc lint --db .db --json tools/tls-bogo/main.bd \
+    && BDC_STD_STORE=0 bdc build --db .db --release tls_bogo.main -o tls-bogo
 )
 ```
 

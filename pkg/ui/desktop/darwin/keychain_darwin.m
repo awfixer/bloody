@@ -68,7 +68,7 @@ static NSDictionary *cred_base_query(NSString *service, NSString *account) {
     };
 }
 
-int32_t blood_ui_desktop_cred_get(
+int32_t bloody_ui_desktop_cred_get(
     const uint8_t *svc, uint64_t svc_len,
     const uint8_t *acct, uint64_t acct_len,
     uint8_t *out, uint64_t out_cap,
@@ -125,7 +125,7 @@ int32_t blood_ui_desktop_cred_get(
     }
 }
 
-int32_t blood_ui_desktop_cred_set(
+int32_t bloody_ui_desktop_cred_set(
     const uint8_t *svc, uint64_t svc_len,
     const uint8_t *acct, uint64_t acct_len,
     const uint8_t *secret, uint64_t secret_len
@@ -175,7 +175,7 @@ int32_t blood_ui_desktop_cred_set(
     }
 }
 
-int32_t blood_ui_desktop_cred_delete(
+int32_t bloody_ui_desktop_cred_delete(
     const uint8_t *svc, uint64_t svc_len,
     const uint8_t *acct, uint64_t acct_len
 ) {

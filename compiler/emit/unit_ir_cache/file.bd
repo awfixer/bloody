@@ -1,6 +1,6 @@
 /// Chunked-base and bounded delta-tail binary table framing, BLAKE3 verification, parallel
 /// decoding, loading, and locked append/atomic save I/O for `unit_ir_cache.bd`.
-namespace blood.emit;
+namespace bloody.emit;
 
 /// Binary file header magic (`"BLST"`), version byte (`EMIT_SCAN_FORMAT_VERSION`), and fixed
 /// header sizes.
@@ -33,7 +33,7 @@ priv const EMIT_SCAN_TABLE_RECORD_COST: u64 = 6u64
 @derive(Copy)
 priv struct ScanFrameSpan {
     priv kind: u8
-    priv digest: blood.Hash
+    priv digest: bloody.Hash
     priv body_start: u64
     priv body_end: u64
 }
@@ -99,15 +99,15 @@ priv fn emit_scan_read_fd_stable(fd: std.os.Fd, st0: std.sys.CStat, file_len: u6
 
 priv struct ScanPackedFrame {
     priv kind: u8
-    priv digest: blood.Hash
+    priv digest: bloody.Hash
     priv body: Vec<u8>
 }
 
 priv enum ScanDecoded {
     BaseRows { rows: Vec<CachedUnitScan> }
-    DeltaRows { removed: Vec<blood.Hash>, added: Vec<CachedUnitScan> }
-    BaseKeys { keys: Vec<blood.Hash> }
-    DeltaKeys { removed: Vec<blood.Hash>, added: Vec<blood.Hash> }
+    DeltaRows { removed: Vec<bloody.Hash>, added: Vec<CachedUnitScan> }
+    BaseKeys { keys: Vec<bloody.Hash> }
+    DeltaKeys { removed: Vec<bloody.Hash>, added: Vec<bloody.Hash> }
 }
 
 /// Verified structural metadata for a complete, strictly clean `"BLST"` snapshot at
@@ -123,7 +123,7 @@ priv struct ScanLoadedMeta {
 /// Decoded scan-table rows plus `meta` when the entire on-disk file passed strict frame,
 /// BLAKE3, unpack, and key-index verification (eligible to append a delta without re-reading).
 priv struct ScanLoadedTable {
-    priv rows: Map<blood.Hash, CachedUnitScan>
+    priv rows: Map<bloody.Hash, CachedUnitScan>
     priv meta: Option<ScanLoadedMeta> = Option.None
 }
 
@@ -132,12 +132,12 @@ priv struct ScanLoadedTable {
 priv struct ScanPriorDiff {
     priv meta: ScanLoadedMeta
     priv was_hit: Vec<bool>
-    priv removed: Vec<blood.Hash>
+    priv removed: Vec<bloody.Hash>
 }
 
 priv struct ScanVerifiedState {
     priv meta: ScanLoadedMeta
-    priv live: Set<blood.Hash>
+    priv live: Set<bloody.Hash>
 }
 
 @derive(Copy)
@@ -175,19 +175,19 @@ priv fn emit_scan_put_file_header(mut out: Vec<u8>) {
     out.push(0u8)
 }
 
-priv fn emit_scan_frame_digest(kind: u8, body: [u8], mut hasher: std.hash.Blake3) -> blood.Hash {
+priv fn emit_scan_frame_digest(kind: u8, body: [u8], mut hasher: std.hash.Blake3) -> bloody.Hash {
     hasher.reset()
     hasher.update([kind])
     hasher.update(body)
-    blood.hash_from_bytes(hasher.finish())
+    bloody.hash_from_bytes(hasher.finish())
 }
 
-priv fn emit_scan_parse_frame_header(hdr: [u8], at: u64) -> Option<(u8, u64, blood.Hash)> {
+priv fn emit_scan_parse_frame_header(hdr: [u8], at: u64) -> Option<(u8, u64, bloody.Hash)> {
     if at > hdr.len || hdr.len - at < EMIT_SCAN_FRAME_HEADER_LEN { return Option.None }
     let kind = hdr[at]
     if kind != EMIT_SCAN_FRAME_BASE && kind != EMIT_SCAN_FRAME_DELTA { return Option.None }
     let body_len = std.bytes.load_u64_le(hdr, at + 1u64)
-    let digest = try { blood.codec.slice_hash_at_checked(hdr, at + 9u64)? } catch {
+    let digest = try { bloody.codec.slice_hash_at_checked(hdr, at + 9u64)? } catch {
         std.Malformed { .. } => return Option.None
     }
     Option.Some((kind, body_len, digest))
@@ -220,11 +220,11 @@ priv fn emit_scan_read_fd_exact(raw_fd: i32, off: u64, len: u64) -> Option<Vec<u
     Option.Some(Vec<u8> { items: std.bytes.Bytes.into_buf(move b) })
 }
 
-priv fn emit_scan_read_hashes(body: [u8], at: u64, count: u64) -> Option<Vec<blood.Hash>> {
+priv fn emit_scan_read_hashes(body: [u8], at: u64, count: u64) -> Option<Vec<bloody.Hash>> {
     if at > body.len || count > (body.len - at) / 32u64 { return Option.None }
-    let out: Vec<blood.Hash> = Vec.with_capacity(count)
+    let out: Vec<bloody.Hash> = Vec.with_capacity(count)
     for i in 0..count {
-        let h = try { blood.codec.slice_hash_at_checked(body, at + i * 32u64)? } catch {
+        let h = try { bloody.codec.slice_hash_at_checked(body, at + i * 32u64)? } catch {
             std.Malformed { .. } => return Option.None
         }
         out.push(h)
@@ -236,7 +236,7 @@ priv fn emit_scan_keys_match_rows(body: [u8], at: u64, rows: Vec<CachedUnitScan>
     let n = rows.len()
     if at > body.len || n > (body.len - at) / 32u64 { return false }
     for i in 0..n {
-        let h = try { blood.codec.slice_hash_at_checked(body, at + i * 32u64)? } catch {
+        let h = try { bloody.codec.slice_hash_at_checked(body, at + i * 32u64)? } catch {
             std.Malformed { .. } => return false
         }
         if !h.eq(rows[i].key) { return false }
@@ -251,18 +251,18 @@ priv fn emit_scan_keys_match_rows(body: [u8], at: u64, rows: Vec<CachedUnitScan>
 priv fn emit_scan_table_unpack(payload: [u8], mut r: bind.Reader, expected: Option<u64>) -> Vec<CachedUnitScan> fails { std.Malformed } {
     bind.enter_record(mut r, EMIT_SCAN_TABLE_RECORD_COST)?
     defer bind.leave(mut r)
-    let out = blood.codec.unpack_vec_presized<CachedUnitScan>(payload, mut r, EMIT_SCAN_ROW_MIN_WIRE_BYTES, EMIT_SCAN_ROWS_RESERVE_MAX, expected)?
+    let out = bloody.codec.unpack_vec_presized<CachedUnitScan>(payload, mut r, EMIT_SCAN_ROW_MIN_WIRE_BYTES, EMIT_SCAN_ROWS_RESERVE_MAX, expected)?
     bind.finished(payload, r)?
     out
 }
 
 priv fn emit_scan_unpack_table(payload: [u8], expected_count: u64) -> Option<Vec<CachedUnitScan>> {
-    let r = (try { bind.reader_with_limit(payload, blood.codec.DERIVED_FRAME_MAX)? }).ok() ?? return Option.None
+    let r = (try { bind.reader_with_limit(payload, bloody.codec.DERIVED_FRAME_MAX)? }).ok() ?? return Option.None
     (try { emit_scan_table_unpack(payload, mut r, Option.Some(expected_count))? }).ok()
 }
 
-priv fn emit_scan_row_keys(rows: Vec<CachedUnitScan>) -> Vec<blood.Hash> {
-    let keys: Vec<blood.Hash> = Vec.with_capacity(rows.len())
+priv fn emit_scan_row_keys(rows: Vec<CachedUnitScan>) -> Vec<bloody.Hash> {
+    let keys: Vec<bloody.Hash> = Vec.with_capacity(rows.len())
     for r in rows { keys.push(r.key) }
     keys
 }
@@ -392,7 +392,7 @@ priv fn emit_scan_decode_prefix(raw: Vec<u8>, workers: u64, keys_only: bool, str
     Option.Some((decoded, cap, delta_frames, strict_ok))
 }
 
-priv fn emit_scan_insert_rows(mut dst: Map<blood.Hash, CachedUnitScan>, move rows: Vec<CachedUnitScan>) {
+priv fn emit_scan_insert_rows(mut dst: Map<bloody.Hash, CachedUnitScan>, move rows: Vec<CachedUnitScan>) {
     let n = rows.len()
     for _ in 0..n {
         let r = rows.pop() ?? break
@@ -413,11 +413,11 @@ priv fn emit_scan_read_file_exact(path: str, max_bytes: u64) -> Option<(Option<S
 /// hard-linked or unlinked inodes, or absent file IDs.
 /// Never writes to disk.
 priv fn emit_scan_file_load_verified(path: str) -> ScanLoadedTable needs { std.os.Libc } {
-    let empty = ScanLoadedTable { rows: Map.new<blood.Hash, CachedUnitScan>(), meta: Option.None }
+    let empty = ScanLoadedTable { rows: Map.new<bloody.Hash, CachedUnitScan>(), meta: Option.None }
     let (snap_opt, raw) = emit_scan_read_file_exact(path, EMIT_SCAN_FILE_MAX_BYTES) ?? return empty
     let (decoded, cap_rows, delta_frames, decoded_strict) = emit_scan_decode_prefix(raw, emit_width(), false, false) ?? return empty
     if cap_rows == 0u64 { return empty }
-    let sized = Map.with_capacity<blood.Hash, CachedUnitScan>(cap_rows)
+    let sized = Map.with_capacity<bloody.Hash, CachedUnitScan>(cap_rows)
     let base_live: u64 = 0u64
     let in_deltas = false
     let delta_ops: u64 = 0u64
@@ -449,7 +449,7 @@ priv fn emit_scan_file_load_verified(path: str) -> ScanLoadedTable needs { std.o
 /// oversized, a symlink, lacks the `"BLST"` `EMIT_SCAN_FORMAT_VERSION` header, or its first frame
 /// is truncated or fails its digest (one cold scan, never a wrong row). Trailing truncated or
 /// corrupt frames are ignored while keeping the verified prefix intact. Never writes to disk.
-priv fn emit_scan_file_load(path: str) -> Map<blood.Hash, CachedUnitScan> needs { std.os.Libc } {
+priv fn emit_scan_file_load(path: str) -> Map<bloody.Hash, CachedUnitScan> needs { std.os.Libc } {
     emit_scan_file_load_verified(path).rows
 }
 
@@ -458,8 +458,8 @@ priv fn emit_scan_file_load(path: str) -> Map<blood.Hash, CachedUnitScan> needs 
 /// matching `unpack_bytes<EmitScanTable>` without cloning rows into a temporary `EmitScanTable`).
 priv fn emit_scan_pack_table_rows(mut body: Vec<u8>, rows: Vec<CachedUnitScan>, indices: [u64]) {
     let count = indices.len
-    blood.codec.put_le(mut body, count, 8u64)
-    for idx in indices { blood.codec.put_hash(mut body, rows[idx].key) }
+    bloody.codec.put_le(mut body, count, 8u64)
+    for idx in indices { bloody.codec.put_hash(mut body, rows[idx].key) }
     bind.Pack.pack(count, mut body.items)
     for idx in indices { bind.Pack.pack(rows[idx], mut body.items) }
 }
@@ -478,21 +478,21 @@ priv fn emit_scan_pack_base_range(rows: Vec<CachedUnitScan>, unique_idx: Vec<u64
     emit_scan_seal_frame(EMIT_SCAN_FRAME_BASE, move body)
 }
 
-priv fn emit_scan_pack_delta(rows: Vec<CachedUnitScan>, added_idx: Vec<u64>, removed: Vec<blood.Hash>) -> ScanPackedFrame {
+priv fn emit_scan_pack_delta(rows: Vec<CachedUnitScan>, added_idx: Vec<u64>, removed: Vec<bloody.Hash>) -> ScanPackedFrame {
     let rc = removed.len()
     let ac = added_idx.len()
     let cap = 24u64 + sat_add_u64(rc * 32u64, if ac > 4_194_304u64 { 0u64 } else { ac * 160u64 })
     let body: Vec<u8> = Vec.with_capacity_u8(cap)
-    blood.codec.put_le(mut body, rc, 8u64)
-    for k in removed { blood.codec.put_hash(mut body, k) }
+    bloody.codec.put_le(mut body, rc, 8u64)
+    for k in removed { bloody.codec.put_hash(mut body, k) }
     emit_scan_pack_table_rows(mut body, rows, added_idx.view_of())
     emit_scan_seal_frame(EMIT_SCAN_FRAME_DELTA, move body)
 }
 
 priv fn emit_scan_append_encoded_frame(mut out: Vec<u8>, fr: ScanPackedFrame) {
     out.push(fr.kind)
-    blood.codec.put_le(mut out, fr.body.len(), 8u64)
-    blood.codec.put_hash(mut out, fr.digest)
+    bloody.codec.put_le(mut out, fr.body.len(), 8u64)
+    bloody.codec.put_hash(mut out, fr.digest)
     out.push_bytes(fr.body.view_of())
 }
 
@@ -567,7 +567,7 @@ priv fn emit_scan_inspect_verified(path: str, incoming_len: u64, max_bytes: u64,
     let (snapshot, raw) = emit_scan_read_candidate(path, incoming_len, max_bytes) ?? return Option.None
     // Every single frame must pass before appending or skipping a rewrite.
     let (verified, cap, delta_frames, _) = emit_scan_decode_prefix(raw, workers, true, true) ?? return Option.None
-    let live = Set.with_capacity<blood.Hash>(cap)
+    let live = Set.with_capacity<bloody.Hash>(cap)
     let base_live: u64 = 0u64
     let in_deltas = false
     let delta_ops: u64 = 0u64
@@ -696,7 +696,7 @@ priv fn emit_scan_try_append_delta(
     rows: Vec<CachedUnitScan>,
     meta: ScanLoadedMeta,
     added_idx: Vec<u64>,
-    removed: Vec<blood.Hash>,
+    removed: Vec<bloody.Hash>,
     max_bytes: u64,
 ) -> ScanAppendStep needs { std.os.Libc } {
     let step_ops = sat_add_u64(added_idx.len(), removed.len())
@@ -728,9 +728,9 @@ priv fn emit_scan_try_append_delta(
 
 priv const EMIT_SCAN_SMALL_MISS_SCAN_MAX: u64 = 8u64
 
-priv fn emit_scan_dedupe_rows(rows: Vec<CachedUnitScan>) -> (Set<blood.Hash>, Vec<u64>) {
+priv fn emit_scan_dedupe_rows(rows: Vec<CachedUnitScan>) -> (Set<bloody.Hash>, Vec<u64>) {
     let raw_n = rows.len()
-    let seen = Set.with_capacity<blood.Hash>(raw_n)
+    let seen = Set.with_capacity<bloody.Hash>(raw_n)
     let unique_idx: Vec<u64> = Vec.with_capacity(raw_n)
     for i in 0..raw_n {
         if seen.insert(rows[i].key) { unique_idx.push(i) }
@@ -788,7 +788,7 @@ priv fn emit_scan_prior_added_small(rows: Vec<CachedUnitScan>, was_hit: Vec<bool
 priv fn emit_scan_file_save_rows_with(path: str, rows: Vec<CachedUnitScan>, max_bytes: u64, move prior: Option<ScanPriorDiff>) -> bool needs { std.os.Libc } {
     let raw_n = rows.len()
     let need_inspect = true
-    let deduped: Option<(Set<blood.Hash>, Vec<u64>)> = Option.None
+    let deduped: Option<(Set<bloody.Hash>, Vec<u64>)> = Option.None
     if move prior is Option.Some(pd) && pd.meta.snapshot.len <= max_bytes && pd.was_hit.len() == raw_n {
         let added_idx: Vec<u64> = match emit_scan_prior_added_small(rows, pd.was_hit) {
             Option.Some(small) => small
@@ -824,7 +824,7 @@ priv fn emit_scan_file_save_rows_with(path: str, rows: Vec<CachedUnitScan>, max_
         for idx in unique_idx {
             if !cur.live.contains(rows[idx].key) { added_idx.push(idx) }
         }
-        let removed: Vec<blood.Hash> = []
+        let removed: Vec<bloody.Hash> = []
         for k in cur.live.items_view() {
             if !seen.contains(k) { removed.push(k) }
         }
@@ -834,7 +834,7 @@ priv fn emit_scan_file_save_rows_with(path: str, rows: Vec<CachedUnitScan>, max_
             ScanAppendStep.Stale | ScanAppendStep.Full => ()
         }
     }
-    seen = Set.new<blood.Hash>()
+    seen = Set.new<bloody.Hash>()
     emit_scan_file_write_full(path, rows, unique_idx, workers, max_bytes)
 }
 

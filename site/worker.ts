@@ -5,8 +5,8 @@ type Env = {
 }
 
 const INSTALL_SCRIPTS: Record<string, string> = {
-  "/install.sh": "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh",
-  "/install.ps1": "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1",
+  "/install.sh": "https://raw.githubusercontent.com/awfixer/bloody/HEAD/tools/install/install.sh",
+  "/install.ps1": "https://raw.githubusercontent.com/awfixer/bloody/HEAD/tools/install/install.ps1",
 }
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -82,7 +82,7 @@ export default {
       headers.set(k, v)
     }
 
-    if (env.CANONICAL_HOST !== "blood-lang.org") {
+    if (env.CANONICAL_HOST !== "bloody-lang.org") {
       headers.set("X-Robots-Tag", "noindex, nofollow")
     }
 

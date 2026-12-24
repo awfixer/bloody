@@ -1,15 +1,15 @@
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 /// Append one file's raw bytes to a digest input, length-prefixed so two files never run together.
 priv fn pkg_put_bytes(mut disk: Disk, path: str, mut out: Vec<u8>) needs { std.os.Libc } fails { WorkspaceFault } {
     let raw = pkg_file_raw(mut disk, path)?
-    blood.codec.put_le(mut out, raw.len(), 8)
+    bloody.codec.put_le(mut out, raw.len(), 8)
     for i in 0..raw.len() { out.push(raw[i]) }
 }
 
 /// Append one string's bytes to a digest input, length-prefixed so adjacent fields never run together.
 priv fn pkg_put_str(text: str, mut out: Vec<u8>) {
-    blood.codec.put_le(mut out, text.len(), 8)
+    bloody.codec.put_le(mut out, text.len(), 8)
     for i in 0..text.len() { out.push(text.byte(i)) }
 }
 
@@ -25,7 +25,7 @@ priv fn pkg_put_text(mut disk: Disk, path: str, mut out: Vec<u8>) needs { std.os
 /// `package.bd` bytes, is a different identity, so a recorded checkout is never taken for the
 /// tree it no longer describes, and a lock that only narrows `caps`/`allow_ffi` restages instead of
 /// warm-nooping on its old `PKG1` stamp.
-pub fn pkg_manifest_hash(mut disk: Disk, root: str) -> blood.Hash needs { std.os.Libc } fails { WorkspaceFault } {
+pub fn pkg_manifest_hash(mut disk: Disk, root: str) -> bloody.Hash needs { std.os.Libc } fails { WorkspaceFault } {
     let clean = pkg_clean(root)
     let shape = pkg_shape(mut disk, clean)?
     let root_is_member: bool = shape.dirs.len() == 1 && pkg_at_root(shape.dirs[0])
@@ -39,7 +39,7 @@ pub fn pkg_manifest_hash(mut disk: Disk, root: str) -> blood.Hash needs { std.os
         bytes.push(0u8)
     }
     bytes.push(2u8)
-    blood.codec.put_le(mut bytes, shape.dirs.len(), 8)
+    bloody.codec.put_le(mut bytes, shape.dirs.len(), 8)
     for dir in shape.dirs {
         pkg_put_str(dir, mut bytes)
         pkg_put_text(mut disk, pkg_file_of(clean, dir), mut bytes)?
@@ -59,7 +59,7 @@ pub fn pkg_manifest_hash(mut disk: Disk, root: str) -> blood.Hash needs { std.os
     } else {
         bytes.push(0u8)
     }
-    blood.digest("b2.load.workspace.v4", bytes.view_of())
+    bloody.digest("b2.load.workspace.v4", bytes.view_of())
 }
 priv struct PkgLinkPath { root: str, dir: str, text: str }
 
@@ -205,10 +205,10 @@ priv fn pkg_symbol_admitted(symbols: Vec<str>, name: str) -> bool {
 /// `@indirect` maps to `INDIRECT_SYMBOL_TOKEN` so indirect calls require an explicit grant instead
 /// of bypassing `ffi.symbols`.
 priv fn pkg_binding_symbol(name: str) -> str {
-    let kind = blood.ffi_binding(name)
-    if kind is blood.FfiBinding.Indirect { return INDIRECT_SYMBOL_TOKEN }
-    if kind is blood.FfiBinding.ObjcBlock { return "_Block_copy" }
-    blood.ffi_binding_name(name, kind)
+    let kind = bloody.ffi_binding(name)
+    if kind is bloody.FfiBinding.Indirect { return INDIRECT_SYMBOL_TOKEN }
+    if kind is bloody.FfiBinding.ObjcBlock { return "_Block_copy" }
+    bloody.ffi_binding_name(name, kind)
 }
 
 priv fn pkg_contains_from(source: str, needle: str, from: u64) -> bool {
@@ -244,8 +244,8 @@ pub fn pkg_source_symbols(source: str, path: str) -> Vec<str> fails { WorkspaceF
 pub fn pkg_source_symbol_split(source: str, path: str) -> (Vec<str>, Vec<str>) fails { WorkspaceFault } {
     let out: Vec<str> = Vec.new()
     let exports: Vec<str> = Vec.new()
-    let tree = try { blood.parse(source)? } catch {
-        blood.Rejected { diags } => fail WorkspaceFault.Malformed { path: path.clone(), at: "ffi.symbols cannot be checked: the parser refuses this source${pkg_parse_where(source, diags)}" }
+    let tree = try { bloody.parse(source)? } catch {
+        bloody.Rejected { diags } => fail WorkspaceFault.Malformed { path: path.clone(), at: "ffi.symbols cannot be checked: the parser refuses this source${pkg_parse_where(source, diags)}" }
     }
     for it in tree.items { pkg_item_symbols(mut out, mut exports, tree, it) }
     for it in tree.members { pkg_item_symbols(mut out, mut exports, tree, it) }
@@ -253,25 +253,25 @@ pub fn pkg_source_symbol_split(source: str, path: str) -> (Vec<str>, Vec<str>) f
 }
 
 /// Where the parser refused `source`, as ` (syntax_error at 2:7)`: its first refusal's code and line:col.
-priv fn pkg_parse_where(source: str, diags: Vec<blood.Diag>) -> str {
+priv fn pkg_parse_where(source: str, diags: Vec<bloody.Diag>) -> str {
     if diags.len() == 0 { return "" }
-    let code = blood.code_name(diags[0].code)
-    let blood.Site.Text { lo, .. } = diags[0].site else { return " ($code)" }
+    let code = bloody.code_name(diags[0].code)
+    let bloody.Site.Text { lo, .. } = diags[0].site else { return " ($code)" }
     let at = byte_to_line_col(source, lo.to_u64())
     " ($code at ${at.line}:${at.col})"
 }
 
-priv fn pkg_item_symbols(mut out: Vec<str>, mut exports: Vec<str>, tree: blood.Surface, it: blood.SurfaceItem) {
+priv fn pkg_item_symbols(mut out: Vec<str>, mut exports: Vec<str>, tree: bloody.Surface, it: bloody.SurfaceItem) {
     if it.extern_binding is Option.Some(sym) { out.push(pkg_binding_symbol(sym.name)) }
     // An `@export` const names a header `#define`, never a linked C symbol.
-    if it.kind is blood.SurfaceItemKind.Const { return }
+    if it.kind is bloody.SurfaceItemKind.Const { return }
     for a in it.attrs {
         if !(a.path == "export" || a.path == "c_fn") || a.args.len() == 0 { continue }
         let idx = a.args[0].value.index()
         if idx >= tree.exprs.len() { continue }
         let e = tree.exprs[idx]
-        if e.kind is blood.SurfaceExprKind.Lit { spelling } {
-            let name: Option<str> = try { Option.Some(blood.resolve.attr_text(spelling, e.span)?) } catch { blood.Rejected { .. } => Option.None, blood.Unsupported { .. } => Option.None }
+        if e.kind is bloody.SurfaceExprKind.Lit { spelling } {
+            let name: Option<str> = try { Option.Some(bloody.resolve.attr_text(spelling, e.span)?) } catch { bloody.Rejected { .. } => Option.None, bloody.Unsupported { .. } => Option.None }
             if name is Option.Some(value) && value.len() > 0 { exports.push(value.clone()); out.push(value) }
         }
     }
@@ -335,7 +335,7 @@ priv fn pkg_collect_exports_split(
     clean: str,
     index: u64,
     vouched: bool,
-    cache: Option<(str, blood.Hash)>,
+    cache: Option<(str, bloody.Hash)>,
     purpose: LoadPurpose,
     walk_root: PkgWalkRoot,
 ) -> (Vec<str>, Vec<str>) needs { std.os.Libc } fails { WorkspaceFault } {
@@ -364,7 +364,7 @@ pub fn pkg_ordinary_exports(
     tree_dir: str,
     manifest: PackageManifest,
     subpath: str,
-    cache: Option<(str, blood.Hash)>,
+    cache: Option<(str, bloody.Hash)>,
 ) -> Vec<str> needs { std.os.Libc } fails { WorkspaceFault } {
     let clean = pkg_clean(tree_dir)
     let rewritten = manifest.clone()
@@ -374,7 +374,7 @@ pub fn pkg_ordinary_exports(
     ordinary
 }
 
-priv fn pkg_symbols_gate(mut disk: Disk, found: Vec<PkgFound>, clean: str, index: u64, vouched: bool, trust: blood.PackageTrust, cache: Option<(str, blood.Hash)>, callbacks: Option<Vec<str>>, collect: GateExportCollect = .Skip) -> (Vec<str>, Vec<str>) needs { std.os.Libc } fails { WorkspaceFault } {
+priv fn pkg_symbols_gate(mut disk: Disk, found: Vec<PkgFound>, clean: str, index: u64, vouched: bool, trust: bloody.PackageTrust, cache: Option<(str, bloody.Hash)>, callbacks: Option<Vec<str>>, collect: GateExportCollect = .Skip) -> (Vec<str>, Vec<str>) needs { std.os.Libc } fails { WorkspaceFault } {
     let purpose: LoadPurpose = if pkg_external_dir(found[index].dir) { .Ordinary } else { .Test }
     try {
         pkg_symbols_gate_inner(mut disk, found, clean, index, vouched, trust, cache, callbacks, false, purpose, .Checkout, collect)?
@@ -390,8 +390,8 @@ priv fn pkg_symbols_gate_inner(
     clean: str,
     index: u64,
     vouched: bool,
-    trust: blood.PackageTrust,
-    cache: Option<(str, blood.Hash)>,
+    trust: bloody.PackageTrust,
+    cache: Option<(str, bloody.Hash)>,
     callbacks: Option<Vec<str>>,
     test_only: bool,
     purpose: LoadPurpose,
@@ -399,7 +399,7 @@ priv fn pkg_symbols_gate_inner(
     collect: GateExportCollect = .Skip,
 ) -> (Vec<str>, Vec<str>) needs { std.os.Libc } fails { WorkspaceFault, PkgAuthFault } {
     let f = found[index]
-    if blood.is_platform(trust) && f.manifest.ffi is .None { return ([], []) }
+    if bloody.is_platform(trust) && f.manifest.ffi is .None { return ([], []) }
     let want_exports = collect is .Collect && f.manifest.ffi is .Some(_)
     let files = pkg_select_files(mut disk, f, clean, vouched, purpose, walk_root)?
     let ordinary_exports: Vec<str> = []
@@ -460,13 +460,13 @@ pub struct PkgNativeResolver {
     priv grants: Vec<Grant> = []
     priv checked_test_deps: bool = false
     priv root_test_deps: Option<Vec<DepSpec>> = Option.None
-    priv cache: Option<(str, blood.Hash)> = Option.None
+    priv cache: Option<(str, bloody.Hash)> = Option.None
     priv gated: Set<u64> = Set.new<u64>()
     priv pkg_exports: Map<u64, (Vec<str>, Vec<str>)> = Map.new<u64, (Vec<str>, Vec<str>)>()
     priv by_home: Map<(u64, str, bool), LinkSpec> = Map.new<(u64, str, bool), LinkSpec>()
 }
 
-pub fn PkgNativeResolver.new(root: str, cache: Option<(str, blood.Hash)>) -> PkgNativeResolver {
+pub fn PkgNativeResolver.new(root: str, cache: Option<(str, bloody.Hash)>) -> PkgNativeResolver {
     PkgNativeResolver { root: root.clone(), cache: cache.clone() }
 }
 
@@ -600,59 +600,59 @@ pub fn pkg_native_link(mut disk: Disk, root: str, entry_path: str, target: str) 
 }
 
 /// Validate current manifests and sources; only the caller supplies a trusted store cache.
-pub fn pkg_native_validated(mut disk: Disk, root: str, entry_path: str, target: str, cache: Option<(str, blood.Hash)>, takes_tests: bool) -> LinkSpec needs { std.os.Libc } fails { WorkspaceFault } {
+pub fn pkg_native_validated(mut disk: Disk, root: str, entry_path: str, target: str, cache: Option<(str, bloody.Hash)>, takes_tests: bool) -> LinkSpec needs { std.os.Libc } fails { WorkspaceFault } {
     let resolver = PkgNativeResolver.new(root, cache)
     resolver.resolve(mut disk, entry_path, target, takes_tests)?
 }
 
 /// Compiler identity invalidates summaries whenever the parser or summary code changes.
-priv fn pkg_symbols_key(stage: blood.Hash, source: str) -> blood.Hash {
-    let bytes = blood.codec.pack((stage, source.clone()))
-    blood.digest("b2.ffi.symbols.v2", bytes.view_of())
+priv fn pkg_symbols_key(stage: bloody.Hash, source: str) -> bloody.Hash {
+    let bytes = bloody.codec.pack((stage, source.clone()))
+    bloody.digest("b2.ffi.symbols.v2", bytes.view_of())
 }
 
-pub fn pkg_symbols_cache(store_dir: str, stage: blood.Hash, verify: bool) -> Option<(str, blood.Hash)> {
+pub fn pkg_symbols_cache(store_dir: str, stage: bloody.Hash, verify: bool) -> Option<(str, bloody.Hash)> {
     if verify || store_dir == "" { Option.None }
     else { Option.Some((join_root_rel(store_dir, "ffi-symbols"), stage)) }
 }
 
 /// Empty summaries are successes too. Missing, torn or undecodable cache entries are misses;
 /// parse failures are never written. None and empty cache directories always parse directly.
-priv fn pkg_cached_symbols(mut disk: Disk, cache: Option<(str, blood.Hash)>, source: str, path: str) -> Vec<str> needs { std.os.Libc } fails { WorkspaceFault } {
+priv fn pkg_cached_symbols(mut disk: Disk, cache: Option<(str, bloody.Hash)>, source: str, path: str) -> Vec<str> needs { std.os.Libc } fails { WorkspaceFault } {
     let Option.Some((dir, stage)) = cache else { return pkg_source_symbols(source, path)? }
     if dir == "" { return pkg_source_symbols(source, path)? }
     let file = join_root_rel(dir, pkg_symbols_key(stage, source).hex())
     let held: Option<Vec<str>> = try {
         let bytes = disk_read(mut disk, file)?
-        Option.Some(blood.codec.unpack_bytes<Vec<str>>(bytes.view_of())?)
+        Option.Some(bloody.codec.unpack_bytes<Vec<str>>(bytes.view_of())?)
     } catch { NotFound {} => Option.None, IoFailed { .. } => Option.None, std.Malformed { .. } => Option.None }
     if held is Option.Some(value) { return value }
     let symbols = pkg_source_symbols(source, path)?
     if (try disk_make_dir(mut disk, dir)).ok() is Option.Some {
-        let _ = (try disk_replace_fast(mut disk, file, blood.codec.pack(symbols))).ok()
+        let _ = (try disk_replace_fast(mut disk, file, bloody.codec.pack(symbols))).ok()
     }
     symbols
 }
 
 /// `pkg_cached_symbols` for a fetched package's gate: the C symbols `source` names and, apart, its
 /// `@export`/`@c_fn` callbacks, summarized together under their own key by the same rules.
-priv fn pkg_cached_symbol_split(mut disk: Disk, cache: Option<(str, blood.Hash)>, source: str, path: str) -> (Vec<str>, Vec<str>) needs { std.os.Libc } fails { WorkspaceFault } {
+priv fn pkg_cached_symbol_split(mut disk: Disk, cache: Option<(str, bloody.Hash)>, source: str, path: str) -> (Vec<str>, Vec<str>) needs { std.os.Libc } fails { WorkspaceFault } {
     let Option.Some((dir, stage)) = cache else { return pkg_source_symbol_split(source, path)? }
     if dir == "" { return pkg_source_symbol_split(source, path)? }
     let file = join_root_rel(dir, pkg_symbol_split_key(stage, source).hex())
     let held: Option<(Vec<str>, Vec<str>)> = try {
         let bytes = disk_read(mut disk, file)?
-        Option.Some(blood.codec.unpack_bytes<(Vec<str>, Vec<str>)>(bytes.view_of())?)
+        Option.Some(bloody.codec.unpack_bytes<(Vec<str>, Vec<str>)>(bytes.view_of())?)
     } catch { NotFound {} => Option.None, IoFailed { .. } => Option.None, std.Malformed { .. } => Option.None }
     if held is Option.Some(value) { return value }
     let split = pkg_source_symbol_split(source, path)?
     if (try disk_make_dir(mut disk, dir)).ok() is Option.Some {
-        let _ = (try disk_replace_fast(mut disk, file, blood.codec.pack(split))).ok()
+        let _ = (try disk_replace_fast(mut disk, file, bloody.codec.pack(split))).ok()
     }
     split
 }
 
-priv fn pkg_symbol_split_key(stage: blood.Hash, source: str) -> blood.Hash {
-    let bytes = blood.codec.pack((stage, source.clone()))
-    blood.digest("b2.ffi.symbols.split.v1", bytes.view_of())
+priv fn pkg_symbol_split_key(stage: bloody.Hash, source: str) -> bloody.Hash {
+    let bytes = bloody.codec.pack((stage, source.clone()))
+    bloody.digest("b2.ffi.symbols.split.v1", bytes.view_of())
 }

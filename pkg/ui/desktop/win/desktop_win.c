@@ -105,7 +105,7 @@ static bool desktop_slot_store_owned(
     return true;
 }
 
-uint64_t blood_ui_desktop_result_copy(uint64_t token, uint8_t *out, uint64_t out_cap) {
+uint64_t bloody_ui_desktop_result_copy(uint64_t token, uint8_t *out, uint64_t out_cap) {
     if (token == 0u || out == NULL || out_cap == 0u) return 0u;
     uint32_t idx = (uint32_t)(token & 0xffffffffu);
     uint32_t gen = (uint32_t)(token >> 32u);
@@ -122,7 +122,7 @@ uint64_t blood_ui_desktop_result_copy(uint64_t token, uint8_t *out, uint64_t out
     return written;
 }
 
-void blood_ui_desktop_result_free(uint64_t token) {
+void bloody_ui_desktop_result_free(uint64_t token) {
     if (token == 0u) return;
     uint32_t idx = (uint32_t)(token & 0xffffffffu);
     uint32_t gen = (uint32_t)(token >> 32u);
@@ -549,7 +549,7 @@ static bool desktop_url_syntax_valid(const uint8_t *ptr, uint64_t len) {
     return desktop_url_authority_valid(ptr, auth_start, auth_end);
 }
 
-int32_t blood_ui_desktop_open_url(const uint8_t *url, uint64_t url_len) {
+int32_t bloody_ui_desktop_open_url(const uint8_t *url, uint64_t url_len) {
     if (!desktop_url_syntax_valid(url, url_len)) {
         return BLOOD_DESKTOP_ERR_INVALID_URL;
     }
@@ -578,7 +578,7 @@ static bool desktop_win_is_absolute_path(const uint8_t *ptr, uint64_t len) {
            (ptr[2] == (uint8_t)'\\' || ptr[2] == (uint8_t)'/');
 }
 
-int32_t blood_ui_desktop_reveal_file(const uint8_t *path, uint64_t path_len) {
+int32_t bloody_ui_desktop_reveal_file(const uint8_t *path, uint64_t path_len) {
     if (path_len == 0u || !desktop_win_is_absolute_path(path, path_len)) {
         return BLOOD_DESKTOP_ERR_INVALID_ARG;
     }
@@ -810,7 +810,7 @@ static IShellItem *desktop_shell_item_for_dir(const wchar_t *wdir) {
 
 // ---- File dialogs ----
 
-int32_t blood_ui_desktop_open_files(
+int32_t bloody_ui_desktop_open_files(
     const uint8_t *title, uint64_t title_len,
     const uint8_t *prompt, uint64_t prompt_len,
     const uint8_t *dir, uint64_t dir_len,
@@ -938,7 +938,7 @@ cleanup_args:
     return status;
 }
 
-int32_t blood_ui_desktop_save_file(
+int32_t bloody_ui_desktop_save_file(
     const uint8_t *title, uint64_t title_len,
     const uint8_t *prompt, uint64_t prompt_len,
     const uint8_t *dir, uint64_t dir_len,
@@ -1122,7 +1122,7 @@ static int32_t desktop_parse_dropfiles_ansi(const uint8_t *payload, size_t avail
     return BLOOD_DESKTOP_OK;
 }
 
-int32_t blood_ui_desktop_clipboard_read_files(uint64_t *out_token, uint64_t *out_len) {
+int32_t bloody_ui_desktop_clipboard_read_files(uint64_t *out_token, uint64_t *out_len) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) {
         return BLOOD_DESKTOP_ERR_INVALID_ARG;
     }
@@ -1189,7 +1189,7 @@ static int32_t desktop_clipboard_write_hmem(UINT fmt, HGLOBAL hmem) {
     return status;
 }
 
-int32_t blood_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64_t paths_nul_len) {
+int32_t bloody_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64_t paths_nul_len) {
     if (paths_nul == NULL || paths_nul_len == 0u ||
         paths_nul_len > BLOOD_DESKTOP_MAX_RESULT_BYTES || paths_nul_len > (uint64_t)SIZE_MAX) {
         return BLOOD_DESKTOP_ERR_INVALID_ARG;
@@ -1270,7 +1270,7 @@ int32_t blood_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64_
     return desktop_clipboard_write_hmem(CF_HDROP, hmem);
 }
 
-int32_t blood_ui_desktop_clipboard_read_png(uint64_t *out_token, uint64_t *out_len) {
+int32_t bloody_ui_desktop_clipboard_read_png(uint64_t *out_token, uint64_t *out_len) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) {
         return BLOOD_DESKTOP_ERR_INVALID_ARG;
     }
@@ -1315,7 +1315,7 @@ int32_t blood_ui_desktop_clipboard_read_png(uint64_t *out_token, uint64_t *out_l
     return BLOOD_DESKTOP_OK;
 }
 
-int32_t blood_ui_desktop_clipboard_write_png(const uint8_t *png, uint64_t png_len) {
+int32_t bloody_ui_desktop_clipboard_write_png(const uint8_t *png, uint64_t png_len) {
     if (png == NULL || png_len == 0u ||
         png_len > BLOOD_DESKTOP_MAX_CLIPBOARD_PNG_BYTES || png_len > (uint64_t)SIZE_MAX) {
         return BLOOD_DESKTOP_ERR_INVALID_ARG;
@@ -1338,7 +1338,7 @@ int32_t blood_ui_desktop_clipboard_write_png(const uint8_t *png, uint64_t png_le
 
 // ---- Unsupported desktop integrations ----
 
-int32_t blood_ui_desktop_set_dock_badge(uint32_t has_label, const uint8_t *label, uint64_t label_len) {
+int32_t bloody_ui_desktop_set_dock_badge(uint32_t has_label, const uint8_t *label, uint64_t label_len) {
     if (has_label == 0u && label_len != 0u) return BLOOD_DESKTOP_ERR_INVALID_ARG;
     if (has_label != 0u && !desktop_validate_utf8_no_nul(label, label_len, BLOOD_DESKTOP_MAX_INPUT_BYTES)) {
         return BLOOD_DESKTOP_ERR_INVALID_ARG;
@@ -1347,7 +1347,7 @@ int32_t blood_ui_desktop_set_dock_badge(uint32_t has_label, const uint8_t *label
     return BLOOD_DESKTOP_ERR_UNSUPPORTED;
 }
 
-int32_t blood_ui_desktop_notify(
+int32_t bloody_ui_desktop_notify(
     const uint8_t *title, uint64_t title_len,
     const uint8_t *body, uint64_t body_len,
     uint32_t has_subtitle, const uint8_t *subtitle, uint64_t subtitle_len,
@@ -1370,7 +1370,7 @@ int32_t blood_ui_desktop_notify(
     return BLOOD_DESKTOP_ERR_UNSUPPORTED;
 }
 
-int32_t blood_ui_desktop_dismiss_notification(const uint8_t *identifier, uint64_t identifier_len) {
+int32_t bloody_ui_desktop_dismiss_notification(const uint8_t *identifier, uint64_t identifier_len) {
     if (identifier_len == 0u || !desktop_validate_utf8_no_nul(identifier, identifier_len, BLOOD_DESKTOP_MAX_INPUT_BYTES)) {
         return BLOOD_DESKTOP_ERR_INVALID_ARG;
     }
@@ -1378,7 +1378,7 @@ int32_t blood_ui_desktop_dismiss_notification(const uint8_t *identifier, uint64_
     return BLOOD_DESKTOP_ERR_UNSUPPORTED;
 }
 
-int32_t blood_ui_desktop_poll_notification_click(uint64_t *out_token, uint64_t *out_len) {
+int32_t bloody_ui_desktop_poll_notification_click(uint64_t *out_token, uint64_t *out_len) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) {
         return BLOOD_DESKTOP_ERR_INVALID_ARG;
     }

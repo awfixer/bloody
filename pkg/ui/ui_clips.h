@@ -1,5 +1,5 @@
 // The frame's clip table, the same on both GPU hosts (mac/metal_mac.m, linux/wgpu_linux.c).
-// FrameBuffers.clips (blood_ui_present_frame's clips) fill clip-buffer slots 0..fb_cn, and each
+// FrameBuffers.clips (bloody_ui_present_frame's clips) fill clip-buffer slots 0..fb_cn, and each
 // StrokeInst.meta[0] / TriInst.meta[0] names one of them or UI_NO_CLIP. The host appends the clips
 // it shapes TextRuns and IconRuns with from fb_cn on, so neither overwrites the other.
 #ifndef UI_CLIPS_H
@@ -328,8 +328,8 @@ static inline float ui_clip_corner_eff(float r, float dx, float dy) {
 // a 24 pt rounded card) and never expand past the parent arc.
 static inline ClipRect ui_clip_intersect_aabb(ClipRect parent, float x, float y, float w, float h) {
     ClipRect out;
-    out.rect = (blood_f32x4){ -1.0f, -1.0f, 0.0f, 0.0f };
-    out.radii = (blood_f32x4){ 0.0f, 0.0f, 0.0f, 0.0f };
+    out.rect = (bloody_f32x4){ -1.0f, -1.0f, 0.0f, 0.0f };
+    out.radii = (bloody_f32x4){ 0.0f, 0.0f, 0.0f, 0.0f };
     if (!isfinite(x) || !isfinite(y) || !isfinite(w) || !isfinite(h) || !(w > 0.0f && h > 0.0f)) {
         return out;
     }
@@ -353,7 +353,7 @@ static inline ClipRect ui_clip_intersect_aabb(ClipRect parent, float x, float y,
         ih = (float)(iy1 - (double)iy0);
         if (!isfinite(iw) || !isfinite(ih) || !(iw > 0.0f && ih > 0.0f)) return out;
     }
-    out.rect = (blood_f32x4){ ix0, iy0, iw, ih };
+    out.rect = (bloody_f32x4){ ix0, iy0, iw, ih };
     if (no_parent || !(iw < 1e9f && ih < 1e9f)) return out;
     float r0 = (parent.radii[0] > 0.01f && parent.radii[0] < 1e9f) ? parent.radii[0] : 0.0f;
     float r1 = (parent.radii[1] > 0.01f && parent.radii[1] < 1e9f) ? parent.radii[1] : 0.0f;
@@ -374,7 +374,7 @@ static inline ClipRect ui_clip_intersect_aabb(ClipRect parent, float x, float y,
     float tr = ui_clip_corner_eff(r1, dr, dt);
     float br = ui_clip_corner_eff(r2, dr, db);
     float bl = ui_clip_corner_eff(r3, dl, db);
-    out.radii = (blood_f32x4){ tl, tr, br, bl };
+    out.radii = (bloody_f32x4){ tl, tr, br, bl };
     return out;
 }
 

@@ -17,4 +17,4 @@ Bloody's compiler, written in Bloody. To change it, follow the [compiler workflo
 
 - Change syntax: see `syntax/` and run `bdc test compiler/syntax/parse_expr_tests.bd` and `bdc test compiler/syntax/editor_drift_tests.bd`.
 - Change ownership: see `own/` and run `bdc test compiler/own/strict_tests.bd`.
-- Build a development compiler: `bdc build --dev blood.drive.main -o /tmp/bdc-dev`.
+- Build a development compiler: `bdc build --dev bloody.drive.main -o /tmp/bdc-dev`.

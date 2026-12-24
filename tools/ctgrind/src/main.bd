@@ -3,10 +3,10 @@
 /// Stages the checkout's `std/`, `pkg/tls/`, and `tools/ctgrind/harness/` (plus
 /// `tools/ctgrind/ctgrind_shim.c`) into a private scratch workspace, runs `bdc lint` and
 /// `bdc test` on the driver, lints and builds the release harness with symbols against `std/`
-/// (`BLOOD_STD_STORE=0`), verifies the native Valgrind guard, confirms both negative controls exit
+/// (`BDC_STD_STORE=0`), verifies the native Valgrind guard, confirms both negative controls exit
 /// 42 under Memcheck with exactly one matching taint context, runs the full fail-closed suite
-/// expecting exit 0 with zero unsuppressed or suppressed errors (under `BLOOD_RT_NOCACHE=1` and
-/// `BLOOD_RT_SCRUB=1`), optionally runs tracked known-issue suites (`--include-known-leaks`), runs
+/// expecting exit 0 with zero unsuppressed or suppressed errors (under `BDC_RT_NOCACHE=1` and
+/// `BDC_RT_SCRUB=1`), optionally runs tracked known-issue suites (`--include-known-leaks`), runs
 /// the fail-closed `objdump -d` `div`/`idiv` gate (every integer division is a violation),
 /// and writes logs plus `summary.md` under `--out`.
 namespace ctgrind;
@@ -23,11 +23,11 @@ priv struct Options {
     priv root: str,
     @cli.Command(default: "", last_wins: true, value_name: "DIR", help: "Output directory for logs and summary.md (default: temp dir)")
     priv out: str,
-    @cli.Command(last_wins: true, value_name: "PATH", help: "Bloody compiler binary (env: BLOOD_BIN, default: bdc)")
-    priv blood: Option<str>,
-    @cli.Command(last_wins: true, value_name: "CPU", help: "Target CPU profile for the harness build (env: BLOOD_CPU, default: x86-64-v3)")
+    @cli.Command(last_wins: true, value_name: "PATH", help: "Bloody compiler binary (env: BDC_BIN, default: bdc)")
+    priv bloody: Option<str>,
+    @cli.Command(last_wins: true, value_name: "CPU", help: "Target CPU profile for the harness build (env: BDC_CPU, default: x86-64-v3)")
     priv cpu: Option<str>,
-    @cli.Command(last_wins: true, value_name: "off|thin|full", help: "LTO mode for the harness build (env: BLOOD_LTO, default: off)")
+    @cli.Command(last_wins: true, value_name: "off|thin|full", help: "LTO mode for the harness build (env: BDC_LTO, default: off)")
     priv lto: Option<str>,
     @cli.Command(help: "Also run tracked known-issue suites")
     priv include_known_leaks: bool,
@@ -81,29 +81,29 @@ priv fn env_or(name: str, fallback: str) -> str needs { std.sys.Env } {
 }
 
 priv fn resolve_config(opts: Options) -> Result<Config, str> needs { std.sys.Env } {
-    let blood = match opts.blood {
+    let bloody = match opts.bdc {
         .Some(val) => val.clone(),
-        .None => env_or("BLOOD_BIN", "blood"),
+        .None => env_or("BDC_BIN", "bloody"),
     }
     let cpu = match opts.cpu {
         .Some(val) => val.clone(),
-        .None => env_or("BLOOD_CPU", DEFAULT_CPU),
+        .None => env_or("BDC_CPU", DEFAULT_CPU),
     }
     let lto = match opts.lto {
         .Some(val) => {
             let t = val.trim()
             if t.len() == 0 { DEFAULT_LTO.clone() } else { t }
         }
-        .None => env_or("BLOOD_LTO", DEFAULT_LTO),
+        .None => env_or("BDC_LTO", DEFAULT_LTO),
     }
     if opts.root.len() == 0 { return .Err("--root must not be empty") }
-    if blood.len() == 0 { return .Err("--blood must not be empty") }
+    if bloody.len() == 0 { return .Err("--blood must not be empty") }
     if !valid_cpu(cpu) { return .Err("invalid --cpu value: $cpu") }
     if !valid_lto(lto) { return .Err("invalid --lto value: $lto (expected off, thin, or full)") }
     .Ok(Config {
         root: opts.root.clone(),
         out: opts.out.clone(),
-        blood,
+        bloody,
         cpu,
         lto,
         include_known_leaks: opts.include_known_leaks,
@@ -228,7 +228,7 @@ priv struct IrManifest {
 }
 
 priv struct Arm64GateCtx {
-    priv blood: str,
+    priv bloody: str,
     priv ws: str,
     priv stage: str,
     priv out: str,
@@ -400,7 +400,7 @@ priv fn check_lto_toolchain(lto: str) -> str needs { std.sys.Env, std.sys.Fs } {
     // Read `CC` through `std.sys.env_knob` so the preflight matches the compiler's own lookup.
     let cc = (std.sys.env_knob("CC") ?? "").trim()
     if cc.len() > 0 && !is_clang_name(cc) {
-        return "--lto $lto requires Clang, but BLOOD_CC is '$cc'"
+        return "--lto $lto requires Clang, but BDC_CC is '$cc'"
     }
     if cc.len() == 0 {
         let names: [str; 9] = [
@@ -413,7 +413,7 @@ priv fn check_lto_toolchain(lto: str) -> str needs { std.sys.Env, std.sys.Fs } {
             if std.sys.which(name, std.sys.WhichMode.BinaryOnly) is .Some(_) { found_clang = true }
         }
         if !found_clang {
-            return "--lto $lto requires clang on PATH (or BLOOD_CC)"
+            return "--lto $lto requires clang on PATH (or BDC_CC)"
         }
     }
     if !has_elf_lld() {
@@ -463,7 +463,7 @@ priv fn copy_tree_skip_blood(src: str, dst: str) needs { std.sys.Fs } fails { st
     std.sys.Fs.make_dir_all(dst)?
     let entries = std.sys.Fs.list(src)?
     for e in entries {
-        if e.name == ".blood" { continue }
+        if e.name == ".bdc" { continue }
         let sp = "$src/${e.name}"
         let dp = "$dst/${e.name}"
         match e.kind {
@@ -705,7 +705,7 @@ priv fn resolve_out_dir(cfg: Config) -> str needs { std.sys.Env, std.sys.Fs, std
         std.sys.Fs.make_dir_all(cfg.out)?
         try { std.sys.Fs.resolve(cfg.out)? } catch { std.sys.IoError { .. } => cfg.out.clone() }
     } else {
-        make_stage_dir("blood-ctgrind-out")?
+        make_stage_dir("bdc-ctgrind-out")?
     }
 }
 
@@ -856,13 +856,13 @@ priv fn run_div_gate(harness_bin: str, out_dir: str) -> DivReport needs { std.sy
 priv fn emit_and_compile_arm64_objs(ctx: Arm64GateCtx, mut out_objs: Vec<str>) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let ir_dir = "${ctx.stage}/arm64-ir"
     let obj_dir = "${ctx.stage}/arm64-obj"
-    let strip: [str; 1] = ["BLOOD_CPU="]
+    let strip: [str; 1] = ["BDC_CPU="]
     let ov: [str; 5] = [
-        "BLOOD_STD_STORE=0",
-        "BLOOD_LTO=off",
-        "BLOOD_NO_LTO=1",
-        "BLOOD_DB=${ctx.stage}/arm64-db",
-        "BLOOD_OBJ_CACHE=0",
+        "BDC_STD_STORE=0",
+        "BDC_LTO=off",
+        "BDC_NO_LTO=1",
+        "BDC_DB=${ctx.stage}/arm64-db",
+        "BDC_OBJ_CACHE=0",
     ]
     let env = build_env(ov, strip)
     let emit_args: [str; 8] = [
@@ -872,9 +872,9 @@ priv fn emit_and_compile_arm64_objs(ctx: Arm64GateCtx, mut out_objs: Vec<str>) -
     let full_emit: Vec<str> = []
     for a in emit_args { full_emit.push(a.clone()) }
     full_emit.push(ir_dir.clone())
-    println("ctgrind: emitting $ARM64_TARGET LLVM IR for udiv/sdiv gate (BLOOD_STD_STORE=0)")
+    println("ctgrind: emitting $ARM64_TARGET LLVM IR for udiv/sdiv gate (BDC_STD_STORE=0)")
     let emit_log = "${ctx.out}/arm64-emit-ir.log"
-    match (try run_cmd(ctx.blood, full_emit.view_of(), ctx.ws, .Some(move env))) {
+    match (try run_cmd(ctx.bdc, full_emit.view_of(), ctx.ws, .Some(move env))) {
         .Ok(o) => {
             let _ = write_log(emit_log, o.stdout, o.stderr)
             if !exit_is(o.status, 0) {
@@ -988,15 +988,15 @@ priv fn run(cfg: Config) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process,
     }
     // Resolve explicit relative `--blood` paths once against the caller's cwd before spawning in
     // different working directories (`tools/ctgrind` and the staged workspace).
-    let blood_bin = if cfg.blood.contains("/") {
-        try { std.sys.Fs.resolve(cfg.blood)? } catch {
+    let bloody_bin = if cfg.bloody.contains("/") {
+        try { std.sys.Fs.resolve(cfg.bdc)? } catch {
             std.sys.IoError { kind, path } => {
                 std.sys.Stdio.eprintln("ctgrind: error: cannot resolve --blood $path: $kind")
                 return 2
             }
         }
     } else {
-        cfg.blood.clone()
+        cfg.bloody.clone()
     }
     let root = try { resolve_real_root(cfg.root)? } catch {
         std.sys.IoError { kind, path } => {
@@ -1033,7 +1033,7 @@ priv fn run(cfg: Config) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process,
             return 1
         }
     }
-    let stage = try { make_stage_dir("blood-ctgrind-stage")? } catch {
+    let stage = try { make_stage_dir("bdc-ctgrind-stage")? } catch {
         std.sys.IoError { kind, path } => {
             std.sys.Stdio.eprintln("ctgrind: error: cannot create $path: $kind")
             return 1
@@ -1059,33 +1059,33 @@ priv fn run(cfg: Config) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process,
     let overall_ok = true
     let no_strip: [str; 0] = []
 
-    // Keep driver lint/tests isolated and fast (`BLOOD_LTO=off`) regardless of caller env.
-    let driver_ov: [str; 4] = ["BLOOD_STD_STORE=0", "BLOOD_DB=$stage/driver-db", "BLOOD_LTO=off", "BLOOD_OBJ_CACHE=0"]
+    // Keep driver lint/tests isolated and fast (`BDC_LTO=off`) regardless of caller env.
+    let driver_ov: [str; 4] = ["BDC_STD_STORE=0", "BDC_DB=$stage/driver-db", "BDC_LTO=off", "BDC_OBJ_CACHE=0"]
     let driver_env = build_env(driver_ov, no_strip)
     let lint_drv_args: [str; 2] = ["lint", "."]
-    if !run_logged_exit0(mut checks, "lint-driver", blood_bin, lint_drv_args, driver_dir, .Some(driver_env.clone()), "$out_dir/lint-driver.log") {
+    if !run_logged_exit0(mut checks, "lint-driver", bloody_bin, lint_drv_args, driver_dir, .Some(driver_env.clone()), "$out_dir/lint-driver.log") {
         overall_ok = false
     }
     let test_drv_args: [str; 2] = ["test", "."]
-    if !run_logged_exit0(mut checks, "test-driver", blood_bin, test_drv_args, driver_dir, .Some(move driver_env), "$out_dir/test-driver.log") {
+    if !run_logged_exit0(mut checks, "test-driver", bloody_bin, test_drv_args, driver_dir, .Some(move driver_env), "$out_dir/test-driver.log") {
         overall_ok = false
     }
 
     let h_ov: [str; 6] = [
-        "BLOOD_STD_STORE=0",
-        "BLOOD_CPU=${cfg.cpu}",
-        "BLOOD_LTO=${cfg.lto}",
-        "BLOOD_NO_LTO=0",
-        "BLOOD_DB=$stage/harness-db",
-        "BLOOD_OBJ_CACHE=0",
+        "BDC_STD_STORE=0",
+        "BDC_CPU=${cfg.cpu}",
+        "BDC_LTO=${cfg.lto}",
+        "BDC_NO_LTO=0",
+        "BDC_DB=$stage/harness-db",
+        "BDC_OBJ_CACHE=0",
     ]
     let h_env = build_env(h_ov, no_strip)
     let lint_h_args: [str; 6] = ["lint", "harness/main.bd", "harness/tls.bd", "harness/extra.bd", "harness/more.bd", "harness/edges.bd"]
-    if !run_logged_exit0(mut checks, "lint-harness", blood_bin, lint_h_args, ws, .Some(h_env.clone()), "$out_dir/lint-harness.log") {
+    if !run_logged_exit0(mut checks, "lint-harness", bloody_bin, lint_h_args, ws, .Some(h_env.clone()), "$out_dir/lint-harness.log") {
         overall_ok = false
     }
 
-    let arm64_ctx = Arm64GateCtx { blood: blood_bin.clone(), ws: ws.clone(), stage: stage.clone(), out: out_dir.clone() }
+    let arm64_ctx = Arm64GateCtx { bloody: bloody_bin.clone(), ws: ws.clone(), stage: stage.clone(), out: out_dir.clone() }
     if cfg.arm64_div_only {
         let arm64_div = run_arm64_div_gate(arm64_ctx)
         if arm64_div.status is .Failed { overall_ok = false }
@@ -1099,8 +1099,8 @@ priv fn run(cfg: Config) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process,
 
     let harness_bin = "$stage/ctgrind_harness"
     let build_args: [str; 6] = ["build", "--release", "--symbols", "ctgrind_harness.main", "-o", harness_bin.clone()]
-    println("ctgrind: building harness (BLOOD_CPU=${cfg.cpu}, BLOOD_LTO=${cfg.lto}, BLOOD_STD_STORE=0)")
-    if !run_logged_exit0(mut checks, "build", blood_bin, build_args, ws, .Some(h_env.clone()), "$out_dir/build.log") {
+    println("ctgrind: building harness (BDC_CPU=${cfg.cpu}, BDC_LTO=${cfg.lto}, BDC_STD_STORE=0)")
+    if !run_logged_exit0(mut checks, "build", bloody_bin, build_args, ws, .Some(h_env.clone()), "$out_dir/build.log") {
         let skip_arm = empty_div_report_arch(.Aarch64, .Skipped, "skipped (build failed)")
         let _ = write_summary(out_dir, cfg, checks.view_of(), known.view_of(), empty_div_report(.Skipped, "skipped (build failed)"), skip_arm, false)
         println("ctgrind: logs written to $out_dir")
@@ -1121,10 +1121,10 @@ priv fn run(cfg: Config) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process,
         println("ctgrind: relinking harness with 16-byte RELRO pad (page-aligned LLD PT_LOAD)")
         let shim_path = "$ws/harness/ctgrind_shim.c"
         let padded_ok = match (try read_lossy(shim_path)) {
-            .Ok(src) => (try std.sys.Fs.write_atomic(shim_path, "#define BLOOD_CTGRIND_RELRO_PAD 1\n$src")) is .Ok(_),
+            .Ok(src) => (try std.sys.Fs.write_atomic(shim_path, "#define BDC_CTGRIND_RELRO_PAD 1\n$src")) is .Ok(_),
             .Err(_) => false,
         }
-        if !padded_ok || !run_logged_exit0(mut checks, "build-relro-pad", blood_bin, build_args, ws, .Some(h_env.clone()), "$out_dir/build-relro-pad.log") {
+        if !padded_ok || !run_logged_exit0(mut checks, "build-relro-pad", bloody_bin, build_args, ws, .Some(h_env.clone()), "$out_dir/build-relro-pad.log") {
             if !padded_ok {
                 record(mut checks, "build-relro-pad", false, "failed to update staged ctgrind_shim.c", "")
             }
@@ -1158,18 +1158,18 @@ priv fn run(cfg: Config) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process,
         }
     }
 
-    // `BLOOD_RT_NOCACHE=1` bypasses the slab cache so Valgrind observes every `malloc`/`free`.
-    // `BLOOD_RT_SCRUB=1` scrubs freed blocks/arenas with 0xDD independently of `BLOOD_RT_NOCACHE`
+    // `BDC_RT_NOCACHE=1` bypasses the slab cache so Valgrind observes every `malloc`/`free`.
+    // `BDC_RT_SCRUB=1` scrubs freed blocks/arenas with 0xDD independently of `BDC_RT_NOCACHE`
     // (`std/rt/buf.bd`, `std/rt/slab.bd`, and `std/rt/arena.bd`).
     let vg_strip: [str; 1] = ["VALGRIND_OPTS="]
-    let vg_ov: [str; 2] = ["BLOOD_RT_NOCACHE=1", "BLOOD_RT_SCRUB=1"]
+    let vg_ov: [str; 2] = ["BDC_RT_NOCACHE=1", "BDC_RT_SCRUB=1"]
     let vg_env = build_env(vg_ov, vg_strip)
 
     let br_needles: [str; 4] = [
         VG_COND_JUMP,
         "selftest_branch_leak",
         "Uninitialised value was created by a client request",
-        "blood_ctgrind_poison",
+        "bloody_ctgrind_poison",
     ]
     let br = run_valgrind_check(
         "selftest-branch-leak", harness_bin, "--self-test-leak", 42, 42,
@@ -1183,7 +1183,7 @@ priv fn run(cfg: Config) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process,
         "Use of uninitialised value",
         "selftest_mem_leak",
         "Uninitialised value was created by a client request",
-        "blood_ctgrind_poison",
+        "bloody_ctgrind_poison",
     ]
     let mem = run_valgrind_check(
         "selftest-mem-leak", harness_bin, "--self-test-mem-leak", 42, 42,

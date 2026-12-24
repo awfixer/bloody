@@ -1,6 +1,6 @@
 /// RPO worklist bitset (`FlowWorklist`), `FlowBlockPlan` gen/kill precomputation, slot reachability,
 /// active-op plan building (`flow_plan_build`), and narrow-edge offset helpers for `flow.bd`.
-namespace blood.own;
+namespace bloody.own;
 
 /// Compact bitset indexed by RPO position (`0..rpo_len`), keeping up to 128 blocks inline in
 /// `w0`/`w1` with no heap allocation and falling back to flat `u64` words beyond 128.
@@ -96,7 +96,7 @@ priv struct FlowBlockPlan {
     priv narrow_slot_off: Vec<u32>
     priv narrow_slot_kill: Vec<u64>
     priv act_op_off: Vec<u32>
-    priv act_ops: Vec<blood.cfg.OpId>
+    priv act_ops: Vec<bloody.cfg.OpId>
 }
 
 @inline
@@ -109,10 +109,10 @@ priv fn flow_gk_set2(mut kill: Vec<u64>, mut gen: Vec<u64>, base: u64, off: u64,
 }
 
 priv fn flow_gk_full_leaves(d: BodyDomains, loc_w: u64, base: u64, path: OwnPathId, value: u64, mut kill: Vec<u64>, mut gen: Vec<u64>) {
-    let pi = blood.Ordinal.index(path)
+    let pi = bloody.Ordinal.index(path)
     if d.tree.paths[pi].has_element || d.tree.paths[pi].has_deref { return }
-    let blood.cfg.Root.Local { local } = d.tree.paths[pi].root else { return }
-    let li = blood.Ordinal.index(local)
+    let bloody.cfg.Root.Local { local } = d.tree.paths[pi].root else { return }
+    let li = bloody.Ordinal.index(local)
     if li + 1 < d.local_leaf_off.len() {
         let lo = d.local_leaf_off[li].to_u64()
         let hi = d.local_leaf_off[li + 1].to_u64()
@@ -128,10 +128,10 @@ priv fn flow_gk_full_leaves(d: BodyDomains, loc_w: u64, base: u64, path: OwnPath
 }
 
 priv fn flow_gk_full(d: BodyDomains, loc_w: u64, base: u64, path: OwnPathId, value: u64, mut kill: Vec<u64>, mut gen: Vec<u64>) {
-    let pi = blood.Ordinal.index(path)
+    let pi = bloody.Ordinal.index(path)
     if d.tree.paths[pi].has_element || d.tree.paths[pi].has_deref { return }
-    if d.tree.paths[pi].root is blood.cfg.Root.Local { local } && d.tree.paths[pi].steps.len() == 0 {
-        flow_gk_set2(mut kill, mut gen, base, 0u64, blood.Ordinal.index(local), value)
+    if d.tree.paths[pi].root is bloody.cfg.Root.Local { local } && d.tree.paths[pi].steps.len() == 0 {
+        flow_gk_set2(mut kill, mut gen, base, 0u64, bloody.Ordinal.index(local), value)
     }
     flow_gk_full_leaves(d, loc_w, base, path, value, mut kill, mut gen)
 }
@@ -147,10 +147,10 @@ priv struct FlowStandingGenKill {
 }
 
 impl StandingSink for FlowStandingGenKill {
-    @inline fn set_full(mut s: Self, _g: blood.cfg.Cfg, d: BodyDomains, path: OwnPathId, value: u64) {
+    @inline fn set_full(mut s: Self, _g: bloody.cfg.Cfg, d: BodyDomains, path: OwnPathId, value: u64) {
         flow_gk_full(d, s.loc_w, s.base, path, value, mut s.kill, mut s.gen)
     }
-    @inline fn set_leaves(mut s: Self, _g: blood.cfg.Cfg, d: BodyDomains, path: OwnPathId, value: u64) {
+    @inline fn set_leaves(mut s: Self, _g: bloody.cfg.Cfg, d: BodyDomains, path: OwnPathId, value: u64) {
         flow_gk_full_leaves(d, s.loc_w, s.base, path, value, mut s.kill, mut s.gen)
     }
 }
@@ -174,18 +174,18 @@ priv fn flow_build_slot_reach(d: BodyDomains) -> Vec<PathSlotHit> {
     for sp in d.view_slots {
         let up: Option<OwnPathId> = .Some(sp)
         while up is .Some(at) {
-            let ai = blood.Ordinal.index(at)
+            let ai = bloody.Ordinal.index(at)
             if reach[ai] is .AtOrUnder || reach[ai] is .Both { break }
             reach[ai] = reach[ai].mark_at_or_under()
             up = d.tree.paths[ai].up
         }
-        let si = blood.Ordinal.index(sp)
-        for ch in d.tree.child_lists[si] { work.push(blood.Ordinal.index(ch)) }
+        let si = bloody.Ordinal.index(sp)
+        for ch in d.tree.child_lists[si] { work.push(bloody.Ordinal.index(ch)) }
         while work.len() > 0 {
             let ci = work.pop() ?? break
             if reach[ci] is .Above || reach[ci] is .Both { continue }
             reach[ci] = reach[ci].mark_above()
-            for ch in d.tree.child_lists[ci] { work.push(blood.Ordinal.index(ch)) }
+            for ch in d.tree.child_lists[ci] { work.push(bloody.Ordinal.index(ch)) }
         }
     }
     reach
@@ -193,7 +193,7 @@ priv fn flow_build_slot_reach(d: BodyDomains) -> Vec<PathSlotHit> {
 
 @inline
 priv fn flow_slot_hit(reach: Vec<PathSlotHit>, path: OwnPathId) -> bool {
-    let pi = blood.Ordinal.index(path)
+    let pi = bloody.Ordinal.index(path)
     pi < reach.len() && reach[pi].is_hit()
 }
 
@@ -202,7 +202,7 @@ priv fn flow_slot_hit(reach: Vec<PathSlotHit>, path: OwnPathId) -> bool {
 /// strict no-op on those states (ignoring `cur.origins.lost`, which is only collected after the
 /// fixpoint loop finishes).
 priv fn flow_plan_op_active(
-    g: blood.cfg.Cfg,
+    g: bloody.cfg.Cfg,
     d: BodyDomains,
     m: ModeResult,
     oracle: CalleeOracle,
@@ -210,9 +210,9 @@ priv fn flow_plan_op_active(
     slot_reach: Vec<PathSlotHit>,
     w: u64,
     has_elem: bool,
-    id: blood.cfg.OpId,
+    id: bloody.cfg.OpId,
 ) -> bool {
-    let oi = blood.Ordinal.index(id)
+    let oi = bloody.Ordinal.index(id)
     if oi < loans.op_loans.len() && loans.op_loans[oi].len() > 0 { return true }
     if oi < loans.frame_aliases.len() && loans.frame_aliases[oi].len() > 0 { return true }
     if oi < loans.storage_tree_loans.len() && loans.storage_tree_loans[oi].len() > 0 { return true }
@@ -220,43 +220,43 @@ priv fn flow_plan_op_active(
     let t_lo = d.op_touch_off[oi].to_u64()
     let t_hi = d.op_touch_off[oi + 1].to_u64()
     for ti in t_lo..t_hi {
-        if d.op_touches[ti].operand is blood.cfg.Operand.Site { site } {
-            let ui = blood.Ordinal.index(site)
+        if d.op_touches[ti].operand is bloody.cfg.Operand.Site { site } {
+            let ui = bloody.Ordinal.index(site)
             if w > 0 && g.uses.rows[ui].op == id && loans.use_loan[ui] is .Some { return true }
-            if has_elem && m.rpo.use_consumer[ui] == id && m.releases[ui] == blood.Release.Take && g.place(g.uses.rows[ui].place).indexes() { return true }
+            if has_elem && m.rpo.use_consumer[ui] == id && m.releases[ui] == bloody.Release.Take && g.place(g.uses.rows[ui].place).indexes() { return true }
         }
     }
     match g.ops.rows[oi] {
-        blood.cfg.Op.Read { dst, site, .. } => {
+        bloody.cfg.Op.Read { dst, site, .. } => {
             if w == 0 { return false }
-            let .Some(into) = flow_root(d, blood.cfg.Root.Temp { temp: dst }) else { return false }
-            let ui = blood.Ordinal.index(site)
-            if (g.uses.rows[ui].how == blood.cfg.Use.Copy || m.releases[ui] == blood.Release.Copy) && flow_holds_text(g, d, into) { return true }
+            let .Some(into) = flow_root(d, bloody.cfg.Root.Temp { temp: dst }) else { return false }
+            let ui = bloody.Ordinal.index(site)
+            if (g.uses.rows[ui].how == bloody.cfg.Use.Copy || m.releases[ui] == bloody.Release.Copy) && flow_holds_text(g, d, into) { return true }
             flow_slot_hit(slot_reach, into)
         }
-        blood.cfg.Op.Fill { dst, .. } => {
+        bloody.cfg.Op.Fill { dst, .. } => {
             if has_elem && g.place(dst).indexes() { return true }
             if w == 0 { return false }
             let path = flow_path(g, d, dst)
-            let pi = blood.Ordinal.index(path)
+            let pi = bloody.Ordinal.index(path)
             if d.tree.paths[pi].has_element || d.tree.paths[pi].has_deref { return true }
             flow_slot_hit(slot_reach, path)
         }
-        blood.cfg.Op.Bind { local, .. } => {
+        bloody.cfg.Op.Bind { local, .. } => {
             if w == 0 { return false }
-            let .Some(into) = flow_root(d, blood.cfg.Root.Local { local }) else { return false }
+            let .Some(into) = flow_root(d, bloody.cfg.Root.Local { local }) else { return false }
             flow_slot_hit(slot_reach, into)
         }
-        blood.cfg.Op.Make { dst, .. } | blood.cfg.Op.Closure { dst, .. } => {
+        bloody.cfg.Op.Make { dst, .. } | bloody.cfg.Op.Closure { dst, .. } => {
             if w == 0 { return false }
-            let .Some(into) = flow_root(d, blood.cfg.Root.Temp { temp: dst }) else { return false }
+            let .Some(into) = flow_root(d, bloody.cfg.Root.Temp { temp: dst }) else { return false }
             flow_slot_hit(slot_reach, into)
         }
-        blood.cfg.Op.Call { dst, callee, args, .. } => {
+        bloody.cfg.Op.Call { dst, callee, args, .. } => {
             if w == 0 { return false }
             if oi < loans.join_jobs.len() && loans.join_jobs[oi] is .Some { return true }
-            let rown = d.type_own[blood.Ordinal.index(g.temps.rows[blood.Ordinal.index(dst)])]
-            if rown.is_cancel_token || rown.is_task || callee is blood.Callee.Local { return true }
+            let rown = d.type_own[bloody.Ordinal.index(g.temps.rows[bloody.Ordinal.index(dst)])]
+            if rown.is_cancel_token || rown.is_task || callee is bloody.Callee.Local { return true }
             let si = oracle_sig_idx(oracle, oi)
             if si == std.u32.MAX { return false }
             let sig = oracle.summaries[si.to_u64()]
@@ -266,9 +266,9 @@ priv fn flow_plan_op_active(
             for ai in 0..call_args.len() { if !sig.transient.contains(ai.to_u32()) { return true } }
             false
         }
-        blood.cfg.Op.Intrinsic { row, .. } => {
+        bloody.cfg.Op.Intrinsic { row, .. } => {
             if w == 0 { return false }
-            if flow_borrowing_intrinsic(row) || row is blood.intrinsics.IntrinsicId.SliceSplitAtMut || row is blood.intrinsics.IntrinsicId.BufPush || row is blood.intrinsics.IntrinsicId.BufPushWithinCap || row is blood.intrinsics.IntrinsicId.BufSet || row is blood.intrinsics.IntrinsicId.AtomicIntoInner { return true }
+            if flow_borrowing_intrinsic(row) || row is bloody.intrinsics.IntrinsicId.SliceSplitAtMut || row is bloody.intrinsics.IntrinsicId.BufPush || row is bloody.intrinsics.IntrinsicId.BufPushWithinCap || row is bloody.intrinsics.IntrinsicId.BufSet || row is bloody.intrinsics.IntrinsicId.AtomicIntoInner { return true }
             oracle_sig_idx(oracle, oi) != std.u32.MAX
         }
         _ => false
@@ -276,19 +276,19 @@ priv fn flow_plan_op_active(
 }
 
 @inline
-priv fn flow_checked_narrow_off(len: u64, site: blood.Site) -> u32 fails { blood.Unsupported } {
-    if len >= std.u32.MAX.to_u64() { fail blood.Unsupported { feature: blood.Feature.Budget, site } }
+priv fn flow_checked_narrow_off(len: u64, site: bloody.Site) -> u32 fails { bloody.Unsupported } {
+    if len >= std.u32.MAX.to_u64() { fail bloody.Unsupported { feature: bloody.Feature.Budget, site } }
     len.to_u32()
 }
 
 @inline
-priv fn flow_switch_narrow_off(g: blood.cfg.Cfg, bid: blood.cfg.BlockId, len: u64) -> u32 fails { blood.Unsupported } {
+priv fn flow_switch_narrow_off(g: bloody.cfg.Cfg, bid: bloody.cfg.BlockId, len: u64) -> u32 fails { bloody.Unsupported } {
     if len < std.u32.MAX.to_u64() { return len.to_u32() }
-    flow_checked_narrow_off(len, own_point_site(g, blood.cfg.Point.BeforeTerm { block: bid }))?
+    flow_checked_narrow_off(len, own_point_site(g, bloody.cfg.Point.BeforeTerm { block: bid }))?
 }
 
 @inline
-priv fn flow_alloc_narrow_row(g: blood.cfg.Cfg, bid: blood.cfg.BlockId, mut pool: Vec<u64>, width: u64, off: Option<u32>) -> u32 fails { blood.Unsupported } {
+priv fn flow_alloc_narrow_row(g: bloody.cfg.Cfg, bid: bloody.cfg.BlockId, mut pool: Vec<u64>, width: u64, off: Option<u32>) -> u32 fails { bloody.Unsupported } {
     if off is Option.Some(base) { return base }
     let base = flow_switch_narrow_off(g, bid, pool.len())?
     for _ in 0..width { pool.push(0u64) }
@@ -296,7 +296,7 @@ priv fn flow_alloc_narrow_row(g: blood.cfg.Cfg, bid: blood.cfg.BlockId, mut pool
 }
 
 priv fn flow_plan_build(
-    g: blood.cfg.Cfg,
+    g: bloody.cfg.Cfg,
     d: BodyDomains,
     m: ModeResult,
     oracle: CalleeOracle,
@@ -306,7 +306,7 @@ priv fn flow_plan_build(
     loc_w: u64,
     w: u64,
     has_elem: bool,
-) -> FlowBlockPlan fails { blood.Unsupported } {
+) -> FlowBlockPlan fails { bloody.Unsupported } {
     let leaf_kill: Vec<u64> = if state_w > 0 { Vec.filled(n * state_w, 0u64) } else { [] }
     let leaf_gen: Vec<u64> = if state_w > 0 { Vec.filled(n * state_w, 0u64) } else { [] }
     let leaf_gk = FlowStandingGenKill { loc_w, base: 0, kill: move leaf_kill, gen: move leaf_gen }
@@ -326,14 +326,14 @@ priv fn flow_plan_build(
     let var_leaves: Vec<(u32, u32)> = []
     let var_slots: Vec<(u32, u32)> = []
     for bid in m.rpo.order {
-        let b = blood.Ordinal.index(bid)
+        let b = bloody.Ordinal.index(bid)
         if state_w > 0 {
             leaf_gk.base = b * state_w
             for id in g.blocks.rows[b].ops { flow_step_standing_op(g, d, m, id, mut leaf_gk) }
         }
-        if g.blocks.rows[b].term is blood.cfg.Term.Switch { on, arms, default } {
+        if g.blocks.rows[b].term is bloody.cfg.Term.Switch { on, arms, default } {
             if flow_switch_subject(g, d, bid, on) is .Some(subject) {
-                let prefix = d.tree.paths[blood.Ordinal.index(subject)].steps.len()
+                let prefix = d.tree.paths[bloody.Ordinal.index(subject)].steps.len()
                 var_leaves.truncate(0)
                 if state_w > 0 {
                     for li in 0..d.leaves.len() {
@@ -347,7 +347,7 @@ priv fn flow_plan_build(
                     }
                 }
                 if var_leaves.len() > 0 || var_slots.len() > 0 {
-                    let on_ty = g.temps.rows[blood.Ordinal.index(on)]
+                    let on_ty = g.temps.rows[bloody.Ordinal.index(on)]
                     let e_lo = edge_off[b].to_u64()
                     let succ_len = m.rpo.succs[b].len()
                     for k in 0..succ_len {
@@ -384,7 +384,7 @@ priv fn flow_plan_build(
     }
     let FlowStandingGenKill { kill: leaf_kill, gen: leaf_gen, .. } = move leaf_gk
     let act_op_off: Vec<u32> = []
-    let act_ops: Vec<blood.cfg.OpId> = []
+    let act_ops: Vec<bloody.cfg.OpId> = []
     if w > 0 || has_elem {
         let slot_reach = if w > 0 { flow_build_slot_reach(d) } else { [] }
         act_op_off = Vec.with_capacity(n + 1)

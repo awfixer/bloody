@@ -1,13 +1,13 @@
 /// Object staging, toolchain probing, LPT-ordered compilation (in-process libLLVM for a libLLVM
-/// identity, a rolling queue of clang children otherwise), and native linking for `blood.drive`.
-namespace blood.emit;
+/// identity, a rolling queue of clang children otherwise), and native linking for `bloody.drive`.
+namespace bloody.emit;
 
 priv struct CcJob {
     /// The unit's index in the plan, whose IR libLLVM reads from memory.
     priv unit: u64
     priv ll: str
     priv obj: str
-    /// Object basename (`o<hex>.o`), matching `blood.conduct.ShardObjReceipt.obj_path`.
+    /// Object basename (`o<hex>.o`), matching `bloody.conduct.ShardObjReceipt.obj_path`.
     priv obj_name: str
     priv cached: Option<str>
     priv label: str
@@ -23,7 +23,7 @@ priv struct CcJob {
 priv struct CcStage {
     priv jobs: Vec<CcJob>
     priv staged: Vec<str>
-    priv seen: Set<blood.Hash>
+    priv seen: Set<bloody.Hash>
     /// Units whose `.o` was already on disk or published from the host cache, so no clang ran.
     priv reused: u64
     /// `reused` split by where the object came from: this object directory, the backing
@@ -62,7 +62,7 @@ priv const EMIT_CC_PROFILE_FLAGS: [str; 5] = [
     "-foptimization-record-passes=loop-vectorize|inline|sroa|licm|regalloc",
 ]
 
-priv fn cc_pre_target_flags_resolved(purpose: blood.drive_core.EmitPurpose, target: str, resolved: ResolvedCpu, lto: blood.drive_core.LtoMode) -> Vec<str> {
+priv fn cc_pre_target_flags_resolved(purpose: bloody.drive_core.EmitPurpose, target: str, resolved: ResolvedCpu, lto: bloody.drive_core.LtoMode) -> Vec<str> {
     let out = emit_cc_flags_for_resolved(purpose, target, resolved, lto)
     if cc_target_resolved(target) is Option.Some { value: pt } {
         if pt.is_windows() {
@@ -76,28 +76,28 @@ priv fn cc_pre_target_flags_resolved(purpose: blood.drive_core.EmitPurpose, targ
     out
 }
 
-priv fn cc_identity_flags_resolved_with(purpose: blood.drive_core.EmitPurpose, target: str, resolved: ResolvedCpu, lto: blood.drive_core.LtoMode, macos_deployment_target: str) -> Vec<str> {
+priv fn cc_identity_flags_resolved_with(purpose: bloody.drive_core.EmitPurpose, target: str, resolved: ResolvedCpu, lto: bloody.drive_core.LtoMode, macos_deployment_target: str) -> Vec<str> {
     let t = cc_target_normalized(target)
     let out = cc_pre_target_flags_resolved(purpose, t, resolved, lto)
     if t != "" { out.push(cc_compile_target_flag_with(t, macos_deployment_target)) }
     out
 }
 
-priv fn cc_identity_flags_resolved(purpose: blood.drive_core.EmitPurpose, target: str, resolved: ResolvedCpu, lto: blood.drive_core.LtoMode) -> Vec<str> {
+priv fn cc_identity_flags_resolved(purpose: bloody.drive_core.EmitPurpose, target: str, resolved: ResolvedCpu, lto: bloody.drive_core.LtoMode) -> Vec<str> {
     cc_identity_flags_resolved_with(purpose, target, resolved, lto, "")
 }
 
-priv fn cc_identity_flags(purpose: blood.drive_core.EmitPurpose, target: str, cpu_override: str, lto: blood.drive_core.LtoMode) -> Vec<str> {
+priv fn cc_identity_flags(purpose: bloody.drive_core.EmitPurpose, target: str, cpu_override: str, lto: bloody.drive_core.LtoMode) -> Vec<str> {
     cc_identity_flags_resolved(purpose, target, ResolvedCpu.Override { value: cpu_override.clone() }, lto)
 }
 
-priv fn cc_target_flags_for_kind_resolved(purpose: blood.drive_core.EmitPurpose, target: str, resolved: ResolvedCpu, lto: blood.drive_core.LtoMode, pgo: blood.drive_core.PgoMode, kind: blood.drive_core.LinkKind, gnu2_supported: bool) -> Vec<str> needs { std.os.Libc } {
+priv fn cc_target_flags_for_kind_resolved(purpose: bloody.drive_core.EmitPurpose, target: str, resolved: ResolvedCpu, lto: bloody.drive_core.LtoMode, pgo: bloody.drive_core.PgoMode, kind: bloody.drive_core.LinkKind, gnu2_supported: bool) -> Vec<str> needs { std.os.Libc } {
     let t = cc_target_normalized(target)
     let out = cc_pre_target_flags_resolved(purpose, t, resolved, lto)
     if gnu2_supported && cc_tls_gnu2_needed(kind, t) && !out.contains("-mtls-dialect=gnu2") { out.push("-mtls-dialect=gnu2") }
-    if t != "" { out.push(cc_compile_target_flag_with(t, blood.drive_core.env_text(MACOS_DEPLOYMENT_TARGET_ENV))) }
+    if t != "" { out.push(cc_compile_target_flag_with(t, bloody.drive_core.env_text(MACOS_DEPLOYMENT_TARGET_ENV))) }
     for f in cc_pgo_flags(pgo) { out.push(f.clone()) }
-    if cc_parsed_target(t) is Option.Some { value: pt } && blood.drive_core.apple_sdk_flag(pt) is Option.Some { value: flag } { out.push(flag) }
+    if cc_parsed_target(t) is Option.Some { value: pt } && bloody.drive_core.apple_sdk_flag(pt) is Option.Some { value: flag } { out.push(flag) }
     out
 }
 
@@ -105,20 +105,20 @@ priv fn cc_target_flags_for_kind_resolved(purpose: blood.drive_core.EmitPurpose,
 /// set, the `pgo` switches (`cc_pgo_mode_for` already gated them to native Clang Release), the
 /// Apple SDK sysroot when the target needs one (so two Xcode selections never share an object
 /// key), and `-mtls-dialect=gnu2` for a Linux musl x86_64 `--cdylib` on Clang 19+.
-pub fn cc_target_flags_for_kind(purpose: blood.drive_core.EmitPurpose, target: str, cpu_override: str, lto: blood.drive_core.LtoMode, pgo: blood.drive_core.PgoMode, kind: blood.drive_core.LinkKind) -> Vec<str> needs { std.os.Libc } {
-    let supported = cc_tls_gnu2_needed(kind, target) && (blood.drive_core.probe_clang_major(blood.drive_core.cc_program()) ?? 0u64) >= 19u64
+pub fn cc_target_flags_for_kind(purpose: bloody.drive_core.EmitPurpose, target: str, cpu_override: str, lto: bloody.drive_core.LtoMode, pgo: bloody.drive_core.PgoMode, kind: bloody.drive_core.LinkKind) -> Vec<str> needs { std.os.Libc } {
+    let supported = cc_tls_gnu2_needed(kind, target) && (bloody.drive_core.probe_clang_major(bloody.drive_core.cc_program()) ?? 0u64) >= 19u64
     cc_target_flags_for_kind_resolved(purpose, target, ResolvedCpu.Override { value: cpu_override.clone() }, lto, pgo, kind, supported)
 }
 
 /// [[cc_target_flags_for_kind]] with an explicit Clang version string, so a caller holding a
 /// probed identity keys the same flags without another probe and tests pin Clang 18 vs 19.
-pub fn cc_target_flags_for_kind_with_version(purpose: blood.drive_core.EmitPurpose, target: str, cpu_override: str, lto: blood.drive_core.LtoMode, pgo: blood.drive_core.PgoMode, kind: blood.drive_core.LinkKind, clang_version: str) -> Vec<str> needs { std.os.Libc } {
+pub fn cc_target_flags_for_kind_with_version(purpose: bloody.drive_core.EmitPurpose, target: str, cpu_override: str, lto: bloody.drive_core.LtoMode, pgo: bloody.drive_core.PgoMode, kind: bloody.drive_core.LinkKind, clang_version: str) -> Vec<str> needs { std.os.Libc } {
     cc_target_flags_for_kind_resolved(purpose, target, ResolvedCpu.Override { value: cpu_override.clone() }, lto, pgo, kind, cc_tls_gnu2_supported_version(clang_version))
 }
 
 /// The `CcIdentity` for one `clang --version` + `clang -dumpmachine` probe. Pure so the Xcode and
 /// Command Line Tools outputs can be compared without spawning either compiler.
-priv fn cc_identity_probed(version_raw: str, target_raw: str, purpose: blood.drive_core.EmitPurpose, cpu_override: str, lto: blood.drive_core.LtoMode) -> CcIdentity {
+priv fn cc_identity_probed(version_raw: str, target_raw: str, purpose: bloody.drive_core.EmitPurpose, cpu_override: str, lto: bloody.drive_core.LtoMode) -> CcIdentity {
     let target = cc_target_normalized(target_raw)
     CcIdentity {
         version: cc_version_normalized(version_raw),
@@ -134,11 +134,11 @@ priv fn cc_identity_probed(version_raw: str, target_raw: str, purpose: blood.dri
 /// unit claims compiles with that unit's alone, and any other source with the flat lists.
 @derive(bind.Pack)
 pub struct NativeLinkSpec {
-    inputs: blood.drive_core.LinkInputs = blood.drive_core.LinkInputs {}
+    inputs: bloody.drive_core.LinkInputs = bloody.drive_core.LinkInputs {}
     c_sources: Vec<str> = []
     include_dirs: Vec<str> = []
     c_flags: Vec<str> = []
-    units: Vec<blood.drive_core.NativeUnitGroup> = []
+    units: Vec<bloody.drive_core.NativeUnitGroup> = []
 }
 
 /// Environment variable overriding the default macOS `15.0` deployment pin (`--target=*-apple-macosx<ver>`).
@@ -158,7 +158,7 @@ priv const MACOS_VERSION_PATCH_MAX: u16 = 99u16
 @derive(Eq, Show, Copy)
 priv struct MacOsVersion { priv major: u16, priv minor: u8, priv patch: u8 }
 
-priv fn cc_macos_triple_prefix(target: blood.drive_core.Target) -> Option<str> {
+priv fn cc_macos_triple_prefix(target: bloody.drive_core.Target) -> Option<str> {
     match target.llvm_target() {
         compiler.LlvmTarget.Aarch64MacOs => Option.Some { value: "--target=arm64-apple-macosx" }
         compiler.LlvmTarget.X86_64MacOs => Option.Some { value: "--target=x86_64-apple-macosx" }
@@ -168,23 +168,23 @@ priv fn cc_macos_triple_prefix(target: blood.drive_core.Target) -> Option<str> {
 
 /// `link_effective_target_flag(target)` with `macos_deployment_target` applied to macOS targets
 /// (`Aarch64MacOs`, `X86_64MacOs`) when valid; other targets and Apple app slices stay untouched.
-priv fn cc_effective_target_flag_with(target: blood.drive_core.Target, macos_deployment_target: str) -> str {
+priv fn cc_effective_target_flag_with(target: bloody.drive_core.Target, macos_deployment_target: str) -> str {
     if cc_macos_triple_prefix(target) is Option.Some { value: prefix }
         && cc_parse_macos_deployment_target(macos_deployment_target) is Option.Some { value: ver }
     {
         return "${prefix}${cc_macos_deployment_target_text(ver)}"
     }
-    blood.drive_core.link_effective_target_flag(target)
+    bloody.drive_core.link_effective_target_flag(target)
 }
 
 /// `cc_effective_target_flag_with` fed from `MACOSX_DEPLOYMENT_TARGET`.
-priv fn cc_effective_target_flag(target: blood.drive_core.Target) -> str needs { std.os.Libc } {
-    cc_effective_target_flag_with(target, blood.drive_core.env_text(MACOS_DEPLOYMENT_TARGET_ENV))
+priv fn cc_effective_target_flag(target: bloody.drive_core.Target) -> str needs { std.os.Libc } {
+    cc_effective_target_flag_with(target, bloody.drive_core.env_text(MACOS_DEPLOYMENT_TARGET_ENV))
 }
 
 /// The last validated `--target=<arch>-apple-macosx<ver>` flag in `cc.flags` when `cc` already
 /// compiles for macOS `target` (never borrowed across a cross-target identity).
-priv fn cc_identity_macos_target_flag(cc: CcIdentity, target: blood.drive_core.Target) -> Option<str> {
+priv fn cc_identity_macos_target_flag(cc: CcIdentity, target: bloody.drive_core.Target) -> Option<str> {
     let Option.Some { value: prefix } = cc_macos_triple_prefix(target) else { return Option<str>.None }
     let tcc = cc_identity_for_target(cc, target)
     let found: Option<str> = Option<str>.None
@@ -202,7 +202,7 @@ priv fn cc_identity_macos_target_flag(cc: CcIdentity, target: blood.drive_core.T
 /// The `--target=` flag native C compilation and linking use for `target`: preserves `cc`'s own
 /// macOS deployment pin when present so objects, C sources, and the final link agree, otherwise
 /// reads `MACOSX_DEPLOYMENT_TARGET` (or `link_effective_target_flag` for non-macOS targets).
-priv fn cc_target_flag_for_identity(cc: CcIdentity, target: blood.drive_core.Target) -> str needs { std.os.Libc } {
+priv fn cc_target_flag_for_identity(cc: CcIdentity, target: bloody.drive_core.Target) -> str needs { std.os.Libc } {
     cc_identity_macos_target_flag(cc, target) ?? cc_effective_target_flag(target)
 }
 
@@ -211,16 +211,16 @@ priv fn cc_target_flag_for_identity(cc: CcIdentity, target: blood.drive_core.Tar
 /// earlier `--target=...15.0` is overridden and `unwrap_posix_driver_ld_argv` routes through Clang
 /// instead of a cached direct-`ld64` prefix probed at `15.0.0`. Unset/default `15.0`, static
 /// archives, and non-macOS targets stay untouched, preserving the direct-`ld64` fast path.
-priv fn cc_link_inputs_for_target(inputs: blood.drive_core.LinkInputs, target: blood.drive_core.Target, kind: blood.drive_core.LinkKind, target_flag: str) -> blood.drive_core.LinkInputs {
-    if kind is blood.drive_core.LinkKind.StaticLib || cc_macos_triple_prefix(target) is Option.None { return inputs.clone() }
-    let default_flag = blood.drive_core.link_effective_target_flag(target)
+priv fn cc_link_inputs_for_target(inputs: bloody.drive_core.LinkInputs, target: bloody.drive_core.Target, kind: bloody.drive_core.LinkKind, target_flag: str) -> bloody.drive_core.LinkInputs {
+    if kind is bloody.drive_core.LinkKind.StaticLib || cc_macos_triple_prefix(target) is Option.None { return inputs.clone() }
+    let default_flag = bloody.drive_core.link_effective_target_flag(target)
     if target_flag == "" || target_flag == default_flag || !target_flag.starts_with("--target=") { return inputs.clone() }
     let triple = target_flag[9u64..target_flag.len].clone()
     if triple == "" { return inputs.clone() }
     if inputs.ld_flags.len() >= 2u64 && inputs.ld_flags[0] == "-target" && inputs.ld_flags[1] == triple { return inputs.clone() }
     let ld_flags: Vec<str> = ["-target", triple]
     for f in inputs.ld_flags { ld_flags.push(f.clone()) }
-    blood.drive_core.LinkInputs {
+    bloody.drive_core.LinkInputs {
         native_objs: inputs.native_objs.clone(),
         libs: inputs.libs.clone(),
         lib_dirs: inputs.lib_dirs.clone(),
@@ -253,7 +253,7 @@ priv fn cc_compile_target_flag(target: str) -> str {
 /// with how many `clang` children that took (zero on a warm cache). No `c_sources` answers the
 /// inputs untouched: no native plan, no header walk, no disk read, no `clang`, so a package with
 /// no C source pays nothing for the seam.
-priv fn link_inputs_native(spec: NativeLinkSpec, purpose: blood.drive_core.EmitPurpose, target: blood.drive_core.Target, objs_dir: str, cc_path: str, cc: CcIdentity, mut disk: blood.drive_core.Disk) -> (blood.drive_core.LinkInputs, u64) needs { std.os.Libc } fails { NativeFault, std.NotFound, blood.drive_core.IoFailed } {
+priv fn link_inputs_native(spec: NativeLinkSpec, purpose: bloody.drive_core.EmitPurpose, target: bloody.drive_core.Target, objs_dir: str, cc_path: str, cc: CcIdentity, mut disk: bloody.drive_core.Disk) -> (bloody.drive_core.LinkInputs, u64) needs { std.os.Libc } fails { NativeFault, std.NotFound, bloody.drive_core.IoFailed } {
     let inputs = spec.inputs.clone()
     if spec.c_sources.len() == 0 { return (inputs, 0) }
     let eff_cc = native_prepare_cc(spec, cc_path, target)?
@@ -268,11 +268,11 @@ priv fn link_inputs_native(spec: NativeLinkSpec, purpose: blood.drive_core.EmitP
 priv fn native_prepare_cc(
     spec: NativeLinkSpec,
     cc_path: str,
-    target: blood.drive_core.Target,
+    target: bloody.drive_core.Target,
 ) -> str needs { std.os.Libc } fails { NativeFault } {
     native_spec_gate(spec)?
-    let eff_cc = blood.drive_core.cc_resolve_for_target(cc_path, target)
-    if target.is_wasm() && blood.drive_core.check_cc_supports_target(emit_toolchain_cache_dir(), eff_cc, target) is .Some(diag) {
+    let eff_cc = bloody.drive_core.cc_resolve_for_target(cc_path, target)
+    if target.is_wasm() && bloody.drive_core.check_cc_supports_target(emit_toolchain_cache_dir(), eff_cc, target) is .Some(diag) {
         fail .Cc { at: "compile ${target.triple()}", exit: 2, stderr: diag }
     }
     eff_cc
@@ -297,12 +297,12 @@ priv fn native_spec_gate(spec: NativeLinkSpec) fails { NativeFault } {
 /// internalization. AArch64 ELF already uses TLSDESC and rejects the dialect option; older Clang
 /// keeps default `-fPIC` TLS. WebAssembly is position-independent already and has no TLS dialect,
 /// and Windows keeps MSVC's own visibility, so neither takes these flags.
-pub fn link_spec_for_kind_with_support(spec: NativeLinkSpec, kind: blood.drive_core.LinkKind, target: str, gnu2_supported: bool) -> NativeLinkSpec {
-    if !(kind is blood.drive_core.LinkKind.CDylib) || spec.c_sources.len() == 0 { return spec.clone() }
+pub fn link_spec_for_kind_with_support(spec: NativeLinkSpec, kind: bloody.drive_core.LinkKind, target: str, gnu2_supported: bool) -> NativeLinkSpec {
+    if !(kind is bloody.drive_core.LinkKind.CDylib) || spec.c_sources.len() == 0 { return spec.clone() }
     let Option.Some { value: pt } = cc_target_resolved(target) else { return spec.clone() }
     if pt.is_windows() || pt.is_wasm() { return spec.clone() }
     let gnu2 = gnu2_supported && cc_tls_gnu2_needed(kind, target)
-    let units = [blood.drive_core.NativeUnitGroup {
+    let units = [bloody.drive_core.NativeUnitGroup {
         pkg: u.pkg.clone(),
         sources: u.sources.clone(),
         include_dirs: u.include_dirs.clone(),
@@ -344,7 +344,7 @@ priv fn cc_cdylib_c_flags(flags: Vec<str>, elf: bool, gnu2: bool) -> Vec<str> {
 /// `-mtls-dialect=gnu2` exactly when the Bloody objects did, without another `clang --version`
 /// probe, and digest-reconstructed identities (`cc_identity_from_digest`, whose `version` is a
 /// hex hash rather than raw `clang --version` output) keep that parity.
-pub fn link_spec_for_identity(spec: NativeLinkSpec, kind: blood.drive_core.LinkKind, target: str, cc: CcIdentity) -> NativeLinkSpec {
+pub fn link_spec_for_identity(spec: NativeLinkSpec, kind: bloody.drive_core.LinkKind, target: str, cc: CcIdentity) -> NativeLinkSpec {
     let t = if target != "" { target.clone() } else { cc.target.clone() }
     link_spec_for_kind_with_support(spec, kind, t, cc.flags.contains("-mtls-dialect=gnu2"))
 }
@@ -353,11 +353,11 @@ pub fn link_spec_for_identity(spec: NativeLinkSpec, kind: blood.drive_core.LinkK
 /// objects, declared libs and frameworks handed to `link_objects_with` in one call, so a caller
 /// cannot link a package and forget the C its manifest names. A package with no `c_sources` links
 /// exactly the objects `plan` names (no compiler started, no disk read).
-pub fn link_package(plan: blood.drive_core.LinkPlan, spec: NativeLinkSpec, objs_dir: str, cc_path: str, cc: CcIdentity, mut disk: blood.drive_core.Disk) -> (blood.drive_core.LinkReceipt, u64) needs { std.os.Libc } fails { std.os.Errno, blood.drive_core.LinkFault, NativeFault, std.NotFound, blood.drive_core.IoFailed } {
+pub fn link_package(plan: bloody.drive_core.LinkPlan, spec: NativeLinkSpec, objs_dir: str, cc_path: str, cc: CcIdentity, mut disk: bloody.drive_core.Disk) -> (bloody.drive_core.LinkReceipt, u64) needs { std.os.Libc } fails { std.os.Errno, bloody.drive_core.LinkFault, NativeFault, std.NotFound, bloody.drive_core.IoFailed } {
     let eff_spec = link_spec_for_identity(spec, plan.kind, plan.target.triple(), cc)
     let (inputs, spawned) = link_inputs_native(eff_spec, plan.purpose, plan.target, objs_dir, cc_path, cc, mut disk)?
     let eff_inputs = cc_link_inputs_for_target(inputs, plan.target, plan.kind, cc_target_flag_for_identity(cc, plan.target))
-    let eff_plan = link_plan_for(plan, cc, objs_dir, blood.drive_core.link_emit_relocs())
+    let eff_plan = link_plan_for(plan, cc, objs_dir, bloody.drive_core.link_emit_relocs())
     // A shared ThinLTO root that aliases the build's own object directory must never fall back
     // to the unlocked per-DB `<objs_dir>/thinlto/<hex>` inside that same shared tree, even when
     // the shared path is skipped (unsafe inputs, static archive or non-Clang driver).
@@ -370,9 +370,9 @@ pub fn link_package(plan: blood.drive_core.LinkPlan, spec: NativeLinkSpec, objs_
         false
     }
     let shared_thinlto_dir: Option<str> = Option.None
-    let thinlto_lock: Option<std.os.Fd> = if plan.purpose is blood.drive_core.EmitPurpose.Release && eff_plan.knobs.lto is blood.drive_core.LtoMode.Thin {
+    let thinlto_lock: Option<std.os.Fd> = if plan.purpose is bloody.drive_core.EmitPurpose.Release && eff_plan.knobs.lto is bloody.drive_core.LtoMode.Thin {
         let jobs: u64 = emit_cc_width()
-        eff_plan.knobs.thinlto_jobs = Option.Some(if jobs > blood.drive_core.THINLTO_MAX_JOBS { blood.drive_core.THINLTO_MAX_JOBS } else { jobs })
+        eff_plan.knobs.thinlto_jobs = Option.Some(if jobs > bloody.drive_core.THINLTO_MAX_JOBS { bloody.drive_core.THINLTO_MAX_JOBS } else { jobs })
         let fmt = eff_plan.target.obj_format()
         // Only ELF `ld.lld` and COFF `lld-link` honor the shared cache policy; Mach-O `ld64` and
         // Wasm stay on the per-DB cache (ld64 would still prune its shared directory unsynchronized).
@@ -391,34 +391,34 @@ pub fn link_package(plan: blood.drive_core.LinkPlan, spec: NativeLinkSpec, objs_
             let lock_opt: Option<std.os.Fd> = if shared_disable {
                 Option.None
             } else if shared_fmt
-                && blood.drive_core.link_is_image(plan.kind)
-                && blood.drive_core.link_inputs_safe_for_shared_thinlto(eff_plan.target, eff_inputs)
-                && blood.drive_core.link_plan_safe_for_shared_thinlto(eff_plan)
+                && bloody.drive_core.link_is_image(plan.kind)
+                && bloody.drive_core.link_inputs_safe_for_shared_thinlto(eff_plan.target, eff_inputs)
+                && bloody.drive_core.link_plan_safe_for_shared_thinlto(eff_plan)
             {
                 let raw_cc = cc_path.clone()
-                let resolved_cc = blood.drive_core.cc_resolve_for_target(cc_path, eff_plan.target)
-                let cc_prog = blood.drive_core.link_cc_program(eff_plan.kind, eff_plan.target, resolved_cc, eff_plan.knobs.lto)
-                let is_clang = blood.drive_core.link_driver_is_clang(eff_plan.target, eff_plan.kind, resolved_cc, eff_plan.knobs.lto)
+                let resolved_cc = bloody.drive_core.cc_resolve_for_target(cc_path, eff_plan.target)
+                let cc_prog = bloody.drive_core.link_cc_program(eff_plan.kind, eff_plan.target, resolved_cc, eff_plan.knobs.lto)
+                let is_clang = bloody.drive_core.link_driver_is_clang(eff_plan.target, eff_plan.kind, resolved_cc, eff_plan.knobs.lto)
                 if is_clang {
-                    let non_lld_override = blood.drive_core.ld_flags_linker_non_lld(eff_inputs.ld_flags) is Option.Some(true)
-                    let lld: blood.drive_core.LinkLld = if !(fmt is compiler.ObjFormat.Elf) || non_lld_override {
-                        blood.drive_core.LinkLld.Absent
+                    let non_lld_override = bloody.drive_core.ld_flags_linker_non_lld(eff_inputs.ld_flags) is Option.Some(true)
+                    let lld: bloody.drive_core.LinkLld = if !(fmt is compiler.ObjFormat.Elf) || non_lld_override {
+                        bloody.drive_core.LinkLld.Absent
                     } else {
-                        blood.drive_core.link_elf_lld(blood.drive_core.ElfLldRequest {
+                        bloody.drive_core.link_elf_lld(bloody.drive_core.ElfLldRequest {
                             target: eff_plan.target, cc_path: cc_prog.clone(),
                             raw_cc: .Some(raw_cc), ld_flags: eff_inputs.ld_flags.clone(),
                         })
                     }
-                    let gnu2_lto = fmt is compiler.ObjFormat.Elf && eff_plan.purpose is blood.drive_core.EmitPurpose.Release
-                        && !(eff_plan.knobs.lto is blood.drive_core.LtoMode.Off) && !(lld is blood.drive_core.LinkLld.Absent)
-                        && eff_plan.knobs.tls_gnu2 && blood.drive_core.link_tls_gnu2_needed(eff_plan.kind, eff_plan.target)
-                    let lld_tlsdesc = gnu2_lto && blood.drive_core.link_lld_tlsdesc_for(
-                        blood.drive_core.toolchain_cache_dir(), cc_prog, eff_plan.target, lld, eff_inputs.ld_flags,
+                    let gnu2_lto = fmt is compiler.ObjFormat.Elf && eff_plan.purpose is bloody.drive_core.EmitPurpose.Release
+                        && !(eff_plan.knobs.lto is bloody.drive_core.LtoMode.Off) && !(lld is bloody.drive_core.LinkLld.Absent)
+                        && eff_plan.knobs.tls_gnu2 && bloody.drive_core.link_tls_gnu2_needed(eff_plan.kind, eff_plan.target)
+                    let lld_tlsdesc = gnu2_lto && bloody.drive_core.link_lld_tlsdesc_for(
+                        bloody.drive_core.toolchain_cache_dir(), cc_prog, eff_plan.target, lld, eff_inputs.ld_flags,
                     )
                     eff_plan.knobs.lld_tlsdesc = lld_tlsdesc
-                    if blood.drive_core.link_lto_flag(eff_plan.target, eff_plan.purpose, lld, eff_plan.knobs.lto) is Option.Some { .. } {
-                        if blood.drive_core.link_thinlto_cache_dir(eff_plan, lld, eff_plan.knobs) is Option.Some(eff_dir) {
-                            let tlsdesc = blood.drive_core.link_tls_args_for(eff_plan, lld, eff_plan.knobs).len() > 0u64
+                    if bloody.drive_core.link_lto_flag(eff_plan.target, eff_plan.purpose, lld, eff_plan.knobs.lto) is Option.Some { .. } {
+                        if bloody.drive_core.link_thinlto_cache_dir(eff_plan, lld, eff_plan.knobs) is Option.Some(eff_dir) {
+                            let tlsdesc = bloody.drive_core.link_tls_args_for(eff_plan, lld, eff_plan.knobs).len() > 0u64
                             let dig = emit_thinlto_partition_digest(eff_plan, tcc, lld, tlsdesc)
                             match emit_thinlto_prepare_shared(eff_dir, objs_dir, dig) {
                                 ThinLtoPrepare.Locked { fd } => {
@@ -475,10 +475,10 @@ pub fn link_package(plan: blood.drive_core.LinkPlan, spec: NativeLinkSpec, objs_
         }
         Option.None
     }
-    let link_res: Result<blood.drive_core.LinkReceipt, blood.drive_core.LinkFault> = {
+    let link_res: Result<bloody.drive_core.LinkReceipt, bloody.drive_core.LinkFault> = {
         defer emit_close_opt_fd(move thinlto_lock)
         try {
-            Result.Ok(blood.drive_core.link_objects_with(eff_plan, eff_inputs, cc_path)?)
+            Result.Ok(bloody.drive_core.link_objects_with(eff_plan, eff_inputs, cc_path)?)
         } catch {
             std.os.Errno { code } => fail std.os.Errno { code }
             fault => Result.Err(fault)
@@ -488,11 +488,11 @@ pub fn link_package(plan: blood.drive_core.LinkPlan, spec: NativeLinkSpec, objs_
     // exclusive non-blocking sibling lock without self-blocking or upgrading in place.
     match link_res {
         Result.Ok(linked) => (linked, spawned),
-        Result.Err(blood.drive_core.LinkFault.Cc { at, exit, stderr }) => {
+        Result.Err(bloody.drive_core.LinkFault.Cc { at, exit, stderr }) => {
             if shared_thinlto_dir is Option.Some(cache_dir) {
-                blood.drive_core.link_purge_thinlto_cache_on_overflow(cache_dir, stderr)
+                bloody.drive_core.link_purge_thinlto_cache_on_overflow(cache_dir, stderr)
             }
-            fail blood.drive_core.LinkFault.Cc { at, exit, stderr }
+            fail bloody.drive_core.LinkFault.Cc { at, exit, stderr }
         }
         Result.Err(other) => fail other,
     }
@@ -500,18 +500,18 @@ pub fn link_package(plan: blood.drive_core.LinkPlan, spec: NativeLinkSpec, objs_
 
 /// `plan` as the compile identity `cc` links it: its LTO and PGO knobs read from `cc.flags`
 /// (`link_knobs_of_flags`), so the link passes exactly the `-flto=` and the `-fprofile-use=`
-/// snapshot the objects were compiled with and never what `BLOOD_LTO` / `BLOOD_PGO_*` say now,
-/// beside `emit_relocs` (`BLOOD_EMIT_RELOCS`); and for Release, the identity-keyed ThinLTO
+/// snapshot the objects were compiled with and never what `BDC_LTO` / `BDC_PGO_*` say now,
+/// beside `emit_relocs` (`BDC_EMIT_RELOCS`); and for Release, the identity-keyed ThinLTO
 /// cache and the CPU and features the LTO backend codegens with. Pure, so a test pins the argv a
 /// snapshotted profile reaches. `cc` is read as the identity that compiles for `plan.target`
 /// ([[cc_identity_for_target]]), so a host identity handed a cross-target plan never leaks its own
 /// CPU (an x86-64 `-march=x86-64-v3`) into an AArch64 link's `-mllvm -mcpu=`.
-pub fn link_plan_for(plan: blood.drive_core.LinkPlan, cc: CcIdentity, objs_dir: str, emit_relocs: bool) -> blood.drive_core.LinkPlan {
+pub fn link_plan_for(plan: bloody.drive_core.LinkPlan, cc: CcIdentity, objs_dir: str, emit_relocs: bool) -> bloody.drive_core.LinkPlan {
     let tcc = cc_identity_for_target(cc, plan.target)
-    let knobs = blood.drive_core.link_knobs_of_flags(tcc.flags, emit_relocs)
-    let (thinlto_cache_dir, wasm_lto_features, lto_cpu, lto_features) = if plan.purpose is blood.drive_core.EmitPurpose.Release {
+    let knobs = bloody.drive_core.link_knobs_of_flags(tcc.flags, emit_relocs)
+    let (thinlto_cache_dir, wasm_lto_features, lto_cpu, lto_features) = if plan.purpose is bloody.drive_core.EmitPurpose.Release {
         // The ThinLTO backend's cache is keyed by the compiler identity that made the bitcode, so a
-        // later build with another CPU flag set (`BLOOD_CPU`, `-march=x86-64-v3` vs `native`) can
+        // later build with another CPU flag set (`BDC_CPU`, `-march=x86-64-v3` vs `native`) can
         // never read an optimized object another target produced. Wasm keeps its own dir and
         // target features. A TLSDESC link caches in this dir's `-tlsdesc` sibling
         // (`link_thinlto_cache_dir`), since LLVM's cache key omits the dialect.
@@ -535,7 +535,7 @@ pub fn link_plan_for(plan: blood.drive_core.LinkPlan, cc: CcIdentity, objs_dir: 
         (plan.thinlto_cache_dir.clone(), plan.wasm_lto_features.clone(), plan.lto_cpu.clone(), plan.lto_features.clone())
     }
     // List every `LinkPlan` field (including defaulted fields) explicitly here because there is no `..plan.clone()` spread.
-    blood.drive_core.LinkPlan {
+    bloody.drive_core.LinkPlan {
         objects: plan.objects.clone(),
         out_path: plan.out_path.clone(),
         purpose: plan.purpose,
@@ -556,11 +556,11 @@ pub fn link_plan_for(plan: blood.drive_core.LinkPlan, cc: CcIdentity, objs_dir: 
 
 /// The 16-hex ThinLTO partition name for compiler identity `tcc`.
 priv fn emit_thinlto_partition_hex(tcc: CcIdentity) -> str {
-    compiler.hash_hex(blood.Hash.def(cc_identity_digest(tcc)), 16)
+    compiler.hash_hex(bloody.Hash.def(cc_identity_digest(tcc)), 16)
 }
 
 /// Whether one host-cache path segment is forbidden (matching S6a's prune allowlist): `.`, `..`,
-/// or `.blood` (ASCII case-insensitive; on Windows trailing ASCII dots/spaces are stripped first
+/// or `.bdc` (ASCII case-insensitive; on Windows trailing ASCII dots/spaces are stripped first
 /// to match Win32 path normalization).
 priv fn emit_thinlto_seg_forbidden(flavor: std.path.PathFlavor, seg: str) -> bool {
     if flavor is std.path.PathFlavor.Windows {
@@ -569,9 +569,9 @@ priv fn emit_thinlto_seg_forbidden(flavor: std.path.PathFlavor, seg: str) -> boo
             end = end - 1u64
         }
         if end == 0u64 { return true }
-        return seg[0u64..end].eq_ignore_ascii_case(".blood")
+        return seg[0u64..end].eq_ignore_ascii_case(".bdc")
     }
-    seg == "." || seg == ".." || seg.eq_ignore_ascii_case(".blood")
+    seg == "." || seg == ".." || seg.eq_ignore_ascii_case(".bdc")
 }
 
 /// Whether `s` contains an embedded NUL byte.
@@ -711,13 +711,13 @@ priv fn emit_thinlto_is_forbidden_root_for(flavor: std.path.PathFlavor, case_ins
 /// `hc_matches_resolved_forbidden`). Collected once per shared-root preparation.
 priv fn emit_thinlto_forbidden_env_vars(flavor: std.path.PathFlavor, aliases: ThinLtoOsAliases) -> Vec<str> needs { std.os.Libc } {
     let vars: Vec<str> = [
-        blood.drive_core.env_text("HOME"),
-        blood.drive_core.env_text("XDG_CACHE_HOME"),
-        blood.drive_core.env_text("LOCALAPPDATA"),
-        blood.drive_core.env_text("USERPROFILE"),
-        blood.drive_core.env_text("TMPDIR"),
-        blood.drive_core.env_text("TEMP"),
-        blood.drive_core.env_text("TMP"),
+        bloody.drive_core.env_text("HOME"),
+        bloody.drive_core.env_text("XDG_CACHE_HOME"),
+        bloody.drive_core.env_text("LOCALAPPDATA"),
+        bloody.drive_core.env_text("USERPROFILE"),
+        bloody.drive_core.env_text("TMPDIR"),
+        bloody.drive_core.env_text("TEMP"),
+        bloody.drive_core.env_text("TMP"),
     ]
     let out: Vec<str> = []
     for raw in vars.view_of() {
@@ -744,7 +744,7 @@ priv fn emit_thinlto_forbidden_env_vars(flavor: std.path.PathFlavor, aliases: Th
 
 /// Whether `hc` is a usable host cache root for a shared ThinLTO partition: trimmed, NUL-free,
 /// absolute with a `DriveAbs` prefix on Windows, non-root, not UNC/verbatim, free of `.`,
-/// `..`, `.blood` or Windows dot/space-only and `:` segments, and not a built-in forbidden root
+/// `..`, `.bdc` or Windows dot/space-only and `:` segments, and not a built-in forbidden root
 /// (matching S6a, so roots `bdc cache prune` refuses never receive the shared
 /// `prune_interval=87600h` policy).
 priv fn emit_thinlto_hc_valid(flavor: std.path.PathFlavor, hc: str) -> bool {
@@ -818,7 +818,7 @@ priv fn emit_thinlto_lower_hex(s: str, at: u64, len: u64) -> bool {
 /// not ELF or COFF, `host_cache` is the build's own `objs_dir`, or `host_cache` is not a valid
 /// managed cache root. Mach-O `ld64` rejects the shared cache policy and would still prune its
 /// shared directory unsynchronized, and Wasm keeps its own per-DB cache.
-pub fn emit_thinlto_cache_dir(host_cache: str, objs_dir: str, cc: CcIdentity, target: blood.drive_core.Target) -> Option<str> {
+pub fn emit_thinlto_cache_dir(host_cache: str, objs_dir: str, cc: CcIdentity, target: bloody.drive_core.Target) -> Option<str> {
     let fmt = target.obj_format()
     if !((fmt is compiler.ObjFormat.Elf) || (fmt is compiler.ObjFormat.Coff)) { return Option.None }
     let Option.Some { value: hc } = emit_host_cache_guard(host_cache, emit_trim_slash(objs_dir)) else { return Option.None }
@@ -831,12 +831,12 @@ pub fn emit_thinlto_cache_dir(host_cache: str, objs_dir: str, cc: CcIdentity, ta
 /// Domain-separated digest of the ThinLTO partition identity: compiler identity, target triple,
 /// backend CPU and features, the probed TLS dialect (`tlsdesc`, following the driver and linker
 /// policy) and linker identity (`lld`).
-priv fn emit_thinlto_partition_digest(plan: blood.drive_core.LinkPlan, tcc: CcIdentity, lld: blood.drive_core.LinkLld, tlsdesc: bool) -> str {
+priv fn emit_thinlto_partition_digest(plan: bloody.drive_core.LinkPlan, tcc: CcIdentity, lld: bloody.drive_core.LinkLld, tlsdesc: bool) -> str {
     let lld_tag = match lld {
-        blood.drive_core.LinkLld.Absent => "absent",
-        blood.drive_core.LinkLld.Lld => "lld",
-        blood.drive_core.LinkLld.Versioned { ver } => "ver:$ver",
-        blood.drive_core.LinkLld.At { path } => "path:$path",
+        bloody.drive_core.LinkLld.Absent => "absent",
+        bloody.drive_core.LinkLld.Lld => "lld",
+        bloody.drive_core.LinkLld.Versioned { ver } => "ver:$ver",
+        bloody.drive_core.LinkLld.At { path } => "path:$path",
     }
     let out: Vec<u8> = []
     bind.Pack.pack(cc_identity_digest(tcc), mut out.items)
@@ -845,7 +845,7 @@ priv fn emit_thinlto_partition_digest(plan: blood.drive_core.LinkPlan, tcc: CcId
     bind.Pack.pack(plan.lto_features, mut out.items)
     bind.Pack.pack(tlsdesc, mut out.items)
     bind.Pack.pack(lld_tag, mut out.items)
-    blood.Hash.hex(blood.digest("b2.thinlto.partition.v1", out.view_of()))
+    bloody.Hash.hex(bloody.digest("b2.thinlto.partition.v1", out.view_of()))
 }
 
 /// Closes `opt`'s descriptor when present, releasing any ThinLTO shared lock first.
@@ -869,7 +869,7 @@ priv fn emit_thinlto_flock_blocking(fd: std.os.Fd, mode: std.os.FlockMode) -> bo
 /// check).
 priv fn emit_thinlto_owned_by_euid(st: std.sys.CStat) -> bool needs { std.os.Libc } {
     if std.os.target() is .Windows | .Wasm { return true }
-    std.sys.stat_uid(st) == blood.drive_core.dir_cache_euid()
+    std.sys.stat_uid(st) == bloody.drive_core.dir_cache_euid()
 }
 
 /// Whether `dir_fd` is a real directory owned by the effective user.

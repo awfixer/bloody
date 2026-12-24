@@ -154,7 +154,7 @@ test "a bgw_alloc grows through a value-returning helper and stores the handle c
 /// Every function `clang -O3` keeps from the module `ll`, one line per `define`, each followed by
 /// the attribute group it ends up with.
 priv fn clang_o3_define_attrs(cc: str, ll: str) -> str needs { std.os.Libc } fails { std.os.Errno, std.sys.IoError, std.sys.Nonzero } {
-    let dir = std.os.temp_dir("/tmp", "blood-o3-attrs")?
+    let dir = std.os.temp_dir("/tmp", "bdc-o3-attrs")?
     defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
     shard_test_write("$dir/in.ll", ll)?
     shard_test_command([
@@ -199,7 +199,7 @@ test "clang -O3 does not mark functions cold minsize on unconditional empty-buff
         let ll = "@.fn_01000000000000000000000000000000 = internal constant i8 0\n"
         ll.push("${DECL_ASSUME}\n")
         ll.push("declare { i64, i1 } @llvm.umul.with.overflow.i64(i64, i64) nocallback nofree nosync nounwind speculatable willreturn\n")
-        ll.push("declare void @__blood_trap_arena_out_of_memory(ptr) #1\n")
+        ll.push("declare void @__bloody_trap_arena_out_of_memory(ptr) #1\n")
         ll.push("declare fastcc { i64, i64 } ${grow_sym}(i64, i64, i64, i64, i64)\n")
         ll.push("declare fastcc { i64, i64, i64 } ${regrow_sym}(i64, i64, i64, i64, i64, i1, i64)\n")
         push_sorted_defs(mut ll, fe.traps.sites)
@@ -253,7 +253,7 @@ test "clang -O3 does not mark functions cold minsize on the drop of a live buffe
         let ll = "@.fn_01000000000000000000000000000000 = internal constant i8 0\n"
         ll.push("${DECL_ASSUME}\n")
         ll.push("declare { i64, i1 } @llvm.umul.with.overflow.i64(i64, i64) nocallback nofree nosync nounwind speculatable willreturn\n")
-        ll.push("declare void @__blood_trap_arena_out_of_memory(ptr) #1\n")
+        ll.push("declare void @__bloody_trap_arena_out_of_memory(ptr) #1\n")
         ll.push("declare fastcc { i64, i64, i64 } ${regrow_sym}(i64, i64, i64, i64, i64, i1, i64)\n")
         ll.push("declare fastcc i8 ${free_sym}(i64, i64, i64)\n")
         ll.push("declare fastcc { i64, i64, i64 } ${copy_sym}(i64, i64, i64, i64, i64, i64)\n")
@@ -262,7 +262,7 @@ test "clang -O3 does not mark functions cold minsize on the drop of a live buffe
         ll.push(glue)
         let head = "entry:\n  %slot_0 = alloca { ptr, i64, i64 }, align 8\n  store { ptr, i64, i64 } zeroinitializer, ptr %slot_0, align 8\n$grow"
         ll.push("define void @inline_drop() #0 {\n${head}${drop}  ret void\n}\n")
-        ll.push("define void @glue_drop() #0 {\n${head}  call void @__blood_drop_$id(ptr nonnull %slot_0)\n  ret void\n}\n")
+        ll.push("define void @glue_drop() #0 {\n${head}  call void @__bloody_drop_$id(ptr nonnull %slot_0)\n  ret void\n}\n")
         ll.push("attributes #0 = { nounwind }\nattributes #1 = { cold noreturn nounwind }\n${COLD_PROF_THEN_ROW}${COLD_PROF_ELSE_ROW}")
 
         let summary = clang_o3_define_attrs(cc, ll)?
@@ -365,7 +365,7 @@ test "a write to a local buffer only BufFilled fills skips the copy-on-write gua
         let (c, fe, memo, m): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_set_ctx(body, BirSlotKind.Local)
         let out = ""
         push_buf_op(mut out, mut fe, c, m, mut memo, set)?
-        assert !out.contains("icmp eq i64 %bs0_c, 0") && !out.contains("_cow_") && !out.contains("@__blood_buf_cow")
+        assert !out.contains("icmp eq i64 %bs0_c, 0") && !out.contains("_cow_") && !out.contains("@__bloody_buf_cow")
         assert out.contains("  %bs0_h = load ptr, ptr %slot_0, align 8\n")
         assert out.contains("  store i64 %r_0, ptr %bswep_0, align 8\n")
         assert !out.contains("!alias.scope") && !out.contains("!noalias")
@@ -407,25 +407,25 @@ test "a fresh local buffer's slice, word store, byte copy and pop skip the copy-
         assert c.never_static.len() == 1 && c.never_static[0] == 0
         let sout = ""
         push_buf_slice(mut sout, mut fe, c, m, mut memo, 0, 0, p0.clone(), 0, 0, true, Bounds.Proved)?
-        assert !sout.contains("%bslsh_0") && !sout.contains("@__blood_buf_cow")
+        assert !sout.contains("%bslsh_0") && !sout.contains("@__bloody_buf_cow")
         assert sout.contains("  %bslep_0 = getelementptr inbounds i64, ptr %bsl0_h, i64 %r_0\n")
         let store = BirOp.StoreLe { place: p0.clone(), width: WordWidth.U64, value: 0, index: 0, bounds: Bounds.Proved }
         let (tc, tfe, tmemo, tm): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_fresh_ctx(fill.clone(), store.clone())
         let tout = ""
         push_rt_view(mut tout, mut tfe, tc, tm, mut tmemo, store)?
-        assert !tout.contains("%stbsh_0") && !tout.contains("@__blood_buf_cow")
+        assert !tout.contains("%stbsh_0") && !tout.contains("@__bloody_buf_cow")
         assert tout.contains("  %stp_0 = getelementptr inbounds i8, ptr %stb0_h, i64 %r_0\n")
         let copy = BirOp.BufCopyBytes { place: p0.clone(), at: 0, src: Option.None, from: 0, count: 0, bounds: Bounds.Proved }
         let (cc, cfe, cmemo, cm): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_fresh_ctx(fill.clone(), copy.clone())
         let cout = ""
         push_buf_resize(mut cout, mut cfe, cc, cm, mut cmemo, copy)?
-        assert !cout.contains("%bcsh_0") && !cout.contains("@__blood_buf_cow")
+        assert !cout.contains("%bcsh_0") && !cout.contains("@__bloody_buf_cow")
         assert cout.contains("  %bc_to_p_0 = getelementptr inbounds i8, ptr %bc0_h, i64 %bc_ato_0\n")
         let pop = BirOp.BufPop { dst: 0, place: p0.clone(), bounds: Bounds.Proved }
         let (pc, pfe, pmemo, pm): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_fresh_ctx(fill, pop.clone())
         let pout = ""
         push_buf_resize(mut pout, mut pfe, pc, pm, mut pmemo, pop)?
-        assert !pout.contains("%bosh_0") && !pout.contains("bo_cow_0") && !pout.contains("@__blood_buf_cow")
+        assert !pout.contains("%bosh_0") && !pout.contains("bo_cow_0") && !pout.contains("@__bloody_buf_cow")
     }
 }
 
@@ -460,7 +460,7 @@ test "a mut buf parameter every caller passes a proved root skips the copy-on-wr
         assert c.never_static.len() == 1 && c.never_static[0] == 0
         let out = ""
         push_buf_op(mut out, mut fe, c, m, mut memo, set.clone())?
-        assert !out.contains("%bssh_0") && !out.contains("bs_cow_0") && !out.contains("@__blood_buf_cow")
+        assert !out.contains("%bssh_0") && !out.contains("bs_cow_0") && !out.contains("@__bloody_buf_cow")
         let (uc, ufe, umemo, um): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_param_ctx([bset_inst(set.clone())], 0)
         assert uc.never_static.len() == 0
         let uout = ""
@@ -484,7 +484,7 @@ test "a proved local passed Inout or Read into a clean callee parameter stays pr
         assert c.never_static.len() == 1 && c.never_static[0] == 0
         let out = ""
         push_buf_op(mut out, mut fe, c, m, mut memo, set.clone())?
-        assert !out.contains("%bssh_0") && !out.contains("@__blood_buf_cow")
+        assert !out.contains("%bssh_0") && !out.contains("@__bloody_buf_cow")
         let (uc, ufe, umemo, um): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_clean_ctx(buf_fresh_body(fill.clone(), call.clone()), BirSlotKind.Local, no_clean())
         assert uc.never_static.len() == 0
         let uout = ""
@@ -655,7 +655,7 @@ test "a local stored from a BUF_FRESH_RET call drops the copy-on-write guard, an
         assert c.never_static.len() == 1 && c.never_static[0] == 0
         let out = ""
         push_buf_op(mut out, mut fe, c, m, mut memo, set.clone())?
-        assert !out.contains("%bssh_0") && !out.contains("@__blood_buf_cow")
+        assert !out.contains("%bssh_0") && !out.contains("@__bloody_buf_cow")
         let (uc, _, _, _): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_clean_ctx(body.clone(), BirSlotKind.Local, clean_of(1, 1))
         assert uc.never_static.len() == 0
         let p0 = BirPlace { root: 0, projections: [] }
@@ -722,7 +722,7 @@ test "a local buffer a Read place argument lends keeps the copy-on-write guard" 
         push_buf_op(mut out, mut fe, c, m, mut memo, BirOp.BufSet { place: p0.clone(), index: 0, elem: 0, bounds: Bounds.Proved, taken: false })?
         assert out.contains("  %bssh_0 = icmp eq i64 %bs0_c, 0\n") && out.contains("bs_cow_0:\n")
         // The cold copy calls the glue directly with its site as the 4th argument: no per-site wrapper.
-        assert out.contains("%bsc_0cc = call ptr @__blood_buf_cow_") && out.contains("(ptr nonnull %bsc_0ct, i64 %bs0_l, i64 %bs0_l, ptr @.")
+        assert out.contains("%bsc_0cc = call ptr @__bloody_buf_cow_") && out.contains("(ptr nonnull %bsc_0ct, i64 %bs0_l, i64 %bs0_l, ptr @.")
         assert fe.traps.allocs.len() == 0
         let site_hit = false
         for r in fe.traps.sites { if out.contains("i64 %bs0_l, ptr ${r.key})") { site_hit = true } }
@@ -767,7 +767,7 @@ test "a failed check's composite operand prints the fallback token and reads no 
     assert out == "  %cop_0 = call i32 (i32, ptr, ...) @dprintf(i32 2, ptr nonnull @.chk_opaque)\n"
 }
 
-test "Windows check diagnostics use stack [512 x i8] + @snprintf + @__blood_rt_write_err with zero @dprintf" {
+test "Windows check diagnostics use stack [512 x i8] + @snprintf + @__bloody_rt_write_err with zero @dprintf" {
     let (m, c, fe): (BirModule, FnCtx, FnEmitter) = check_emit_ctx([BirTypeNode.Bool, ty_scalar(BirScalar.U64), ty_scalar(BirScalar.F64), BirTypeNode.Str], [])
     fe.target = LlvmTarget.X86_64Windows
     c.target = LlvmTarget.X86_64Windows
@@ -784,7 +784,7 @@ test "Windows check diagnostics use stack [512 x i8] + @snprintf + @__blood_rt_w
     assert out.contains("%cwcl_cfp_0_1 = select i1 %cwbig_cfp_0_1, i32 511, i32 %cwpos_cfp_0_1")
     assert out.contains("%cw64_cfp_0_1 = zext i32 %cwcl_cfp_0_1 to i64")
     assert !out.contains("sext i32 %cwcl_")
-    assert out.contains("call void @__blood_rt_write_err(ptr nonnull %chk_ebuf, i64 %cw64_cfp_0_1)")
+    assert out.contains("call void @__bloody_rt_write_err(ptr nonnull %chk_ebuf, i64 %cw64_cfp_0_1)")
     let allocs = take_entry_allocas(mut fe)
     assert allocs.len() == 1 && allocs[0].name == "%chk_ebuf" && allocs[0].ty == "[512 x i8]" && allocs[0].align == 16
 }
@@ -905,7 +905,7 @@ test "push_buf_slice on inline Array skips handle load, COW guard, alloc traps, 
         cz.f.slots[0].ty = 4
         let zero_ir = ""
         push_buf_slice(mut zero_ir, mut fez, cz, mz, mut memoz, 0, 0, p0.clone(), 0, 0, false, Bounds.Proved)?
-        assert zero_ir.contains("ptr @__blood_buf_empty, 0") && !zero_ir.contains("getelementptr") && !zero_ir.contains("br ")
+        assert zero_ir.contains("ptr @__bloody_buf_empty, 0") && !zero_ir.contains("getelementptr") && !zero_ir.contains("br ")
         // Trap 1c: writable BufSlice on stack Array is AllocKind.Never and skips rt alloc traps.
         let arr_op = BirOp.BufSlice { dst: 0, elem_ty: 0, place: p0.clone(), start: 0, end: 0, writable: true, bounds: Bounds.Proved }
         assert op_alloc_kind(m, mut memo, c.f, [], arr_op.clone()) is AllocKind.Never
@@ -917,7 +917,7 @@ test "push_buf_slice on inline Array skips handle load, COW guard, alloc traps, 
         sf.blocks[0].insts = [bset_inst(arr_op)]
         let arr_only_types: Vec<BirTypeNode> = [ty_scalar(BirScalar.U64), ty_scalar(BirScalar.U64), ty_scalar(BirScalar.U64), BirTypeNode.Array { elem: 0, len: 32 }]
         let syms = needed_unit_rt_syms(sf, StepCount.Off, false, arr_only_types, [])
-        assert syms.contains("@__blood_buf_empty") && !syms.contains("@__blood_trap_heap_budget_exceeded")
+        assert syms.contains("@__bloody_buf_empty") && !syms.contains("@__bloody_trap_heap_budget_exceeded")
     }
 }
 
@@ -995,25 +995,25 @@ test "clang -O3 folds push_buf_slice empty sentinel away in len-guarded loops wh
         let mut_allocas = ""
         push_ir_allocas(mut mut_allocas, take_entry_allocas(mut fe))
 
-        let hdr = "@.fn_01000000000000000000000000000000 = internal constant i8 0\n@__blood_buf_empty = external hidden global [8 x i8], align 64\n${DECL_ASSUME}\ndeclare void @__blood_trap_bounds_check(ptr) noreturn\ndeclare void @__blood_trap_bounds(ptr, i64, i64) noreturn\ndeclare void @sink_u64(i64)\ndeclare ptr @c_cow_fail(ptr, i64, i64, ptr) noreturn\n"
+        let hdr = "@.fn_01000000000000000000000000000000 = internal constant i8 0\n@__bloody_buf_empty = external hidden global [8 x i8], align 64\n${DECL_ASSUME}\ndeclare void @__bloody_trap_bounds_check(ptr) noreturn\ndeclare void @__bloody_trap_bounds(ptr, i64, i64) noreturn\ndeclare void @sink_u64(i64)\ndeclare ptr @c_cow_fail(ptr, i64, i64, ptr) noreturn\n"
 
         // Len-guarded loops matching `#4275` (`for v in edges[u]`): heap row, BFS-shaped nested
         // loop with aliasing store, and stack-rooted handle carrying `separate_storage`.
         let loop_ll = hdr.clone()
         loop_ll.push("define void @for_row_call(ptr %slot_0) {\nentry:\n  %s = alloca { ptr, i64 }, align 8\n  %lp = getelementptr inbounds { ptr, i64, i64 }, ptr %slot_0, i64 0, i32 1\n  %len0 = load i64, ptr %lp, align 8\n${param_body}  store { ptr, i64 } %sl, ptr %s, align 8\n  br label %hdr\nhdr:\n  %i = phi i64 [ 0, %bsl_done_0 ], [ %in, %body ]\n  %ok = icmp ult i64 %i, %len0\n  br i1 %ok, label %body, label %exit\nbody:\n  %p = load ptr, ptr %s, align 8\n  %ep = getelementptr inbounds i64, ptr %p, i64 %i\n  %v = load i64, ptr %ep, align 8\n  call void @sink_u64(i64 %v)\n  %in = add nuw i64 %i, 1\n  br label %hdr\nexit:\n  ret void\n}\n")
-        loop_ll.push("define i64 @for_edges_bfs(ptr %edges, i64 %n, i64 %u, ptr %parent) {\nentry:\n  %s = alloca { ptr, i64 }, align 8\n  %oob = icmp uge i64 %u, %n\n  br i1 %oob, label %trap, label %ok0\ntrap:\n  call void @__blood_trap_bounds(ptr @.fn_01000000000000000000000000000000, i64 %u, i64 %n)\n  unreachable\nok0:\n  %slot_0 = getelementptr inbounds { ptr, i64, i64 }, ptr %edges, i64 %u\n  %lp = getelementptr inbounds { ptr, i64, i64 }, ptr %slot_0, i64 0, i32 1\n  %len0 = load i64, ptr %lp, align 8\n${param_body}  store { ptr, i64 } %sl, ptr %s, align 8\n  br label %hdr\nhdr:\n  %i = phi i64 [ 0, %bsl_done_0 ], [ %in, %body ]\n  %acc = phi i64 [ 0, %bsl_done_0 ], [ %acc2, %body ]\n  %ok = icmp ult i64 %i, %len0\n  br i1 %ok, label %body, label %exit\nbody:\n  %p = load ptr, ptr %s, align 8\n  %ep = getelementptr inbounds i64, ptr %p, i64 %i\n  %v = load i64, ptr %ep, align 8\n  %pp = getelementptr inbounds i64, ptr %parent, i64 %v\n  store i64 %u, ptr %pp, align 8\n  %acc2 = add i64 %acc, %v\n  %in = add nuw i64 %i, 1\n  br label %hdr\nexit:\n  ret i64 %acc\n}\n")
+        loop_ll.push("define i64 @for_edges_bfs(ptr %edges, i64 %n, i64 %u, ptr %parent) {\nentry:\n  %s = alloca { ptr, i64 }, align 8\n  %oob = icmp uge i64 %u, %n\n  br i1 %oob, label %trap, label %ok0\ntrap:\n  call void @__bloody_trap_bounds(ptr @.fn_01000000000000000000000000000000, i64 %u, i64 %n)\n  unreachable\nok0:\n  %slot_0 = getelementptr inbounds { ptr, i64, i64 }, ptr %edges, i64 %u\n  %lp = getelementptr inbounds { ptr, i64, i64 }, ptr %slot_0, i64 0, i32 1\n  %len0 = load i64, ptr %lp, align 8\n${param_body}  store { ptr, i64 } %sl, ptr %s, align 8\n  br label %hdr\nhdr:\n  %i = phi i64 [ 0, %bsl_done_0 ], [ %in, %body ]\n  %acc = phi i64 [ 0, %bsl_done_0 ], [ %acc2, %body ]\n  %ok = icmp ult i64 %i, %len0\n  br i1 %ok, label %body, label %exit\nbody:\n  %p = load ptr, ptr %s, align 8\n  %ep = getelementptr inbounds i64, ptr %p, i64 %i\n  %v = load i64, ptr %ep, align 8\n  %pp = getelementptr inbounds i64, ptr %parent, i64 %v\n  store i64 %u, ptr %pp, align 8\n  %acc2 = add i64 %acc, %v\n  %in = add nuw i64 %i, 1\n  br label %hdr\nexit:\n  ret i64 %acc\n}\n")
         loop_ll.push("define i64 @for_stack_sum(ptr %in) {\nentry:\n  %slot_0 = alloca { ptr, i64, i64 }, align 8\n  %hv0 = load { ptr, i64, i64 }, ptr %in, align 8\n  store { ptr, i64, i64 } %hv0, ptr %slot_0, align 8\n  %lp = getelementptr inbounds { ptr, i64, i64 }, ptr %slot_0, i64 0, i32 1\n  %len0 = load i64, ptr %lp, align 8\n${stack_body}  %p = extractvalue { ptr, i64 } %sl, 0\n  br label %hdr\nhdr:\n  %i = phi i64 [ 0, %bsl_done_0 ], [ %inext, %body ]\n  %acc = phi i64 [ 0, %bsl_done_0 ], [ %acc2, %body ]\n  %ok = icmp ult i64 %i, %len0\n  br i1 %ok, label %body, label %exit\nbody:\n  %ep = getelementptr inbounds i64, ptr %p, i64 %i\n  %v = load i64, ptr %ep, align 8\n  %acc2 = add i64 %acc, %v\n  %inext = add nuw i64 %i, 1\n  br label %hdr\nexit:\n  ret i64 %acc\n}\n")
 
-        // Caller-proved `len > 0` still folds `@__blood_buf_empty` away and keeps `nonnull`.
+        // Caller-proved `len > 0` still folds `@__bloody_buf_empty` away and keeps `nonnull`.
         let pos_ll = hdr.clone()
-        pos_ll.push("define ptr @esc_known_pos(ptr %slot_0) {\nentry:\n  %lp = getelementptr inbounds { ptr, i64, i64 }, ptr %slot_0, i64 0, i32 1\n  %len0 = load i64, ptr %lp, align 8\n  %z = icmp eq i64 %len0, 0\n  br i1 %z, label %bad, label %good\nbad:\n  call void @__blood_trap_bounds_check(ptr @.fn_01000000000000000000000000000000)\n  unreachable\ngood:\n${param_body}  %p = extractvalue { ptr, i64 } %sl, 0\n  ret ptr %p\n}\n")
+        pos_ll.push("define ptr @esc_known_pos(ptr %slot_0) {\nentry:\n  %lp = getelementptr inbounds { ptr, i64, i64 }, ptr %slot_0, i64 0, i32 1\n  %len0 = load i64, ptr %lp, align 8\n  %z = icmp eq i64 %len0, 0\n  br i1 %z, label %bad, label %good\nbad:\n  call void @__bloody_trap_bounds_check(ptr @.fn_01000000000000000000000000000000)\n  unreachable\ngood:\n${param_body}  %p = extractvalue { ptr, i64 } %sl, 0\n  ret ptr %p\n}\n")
 
-        // Escaping slices keep `@__blood_buf_empty` for empty buffers (including `cap > 0`).
-        let esc_ll = "@.fn_01000000000000000000000000000000 = internal constant i8 0\n@__blood_buf_empty = hidden global [8 x i8] zeroinitializer, align 64\n${DECL_ASSUME}\ndeclare void @__blood_trap_bounds_check(ptr) noreturn\ndeclare ptr @c_cow_fail(ptr, i64, i64, ptr) noreturn\n"
+        // Escaping slices keep `@__bloody_buf_empty` for empty buffers (including `cap > 0`).
+        let esc_ll = "@.fn_01000000000000000000000000000000 = internal constant i8 0\n@__bloody_buf_empty = hidden global [8 x i8] zeroinitializer, align 64\n${DECL_ASSUME}\ndeclare void @__bloody_trap_bounds_check(ptr) noreturn\ndeclare ptr @c_cow_fail(ptr, i64, i64, ptr) noreturn\n"
         push_sorted_defs(mut esc_ll, fe.traps.sites)
         push_sorted_defs(mut esc_ll, fe.traps.allocs)
-        esc_ll.push("define ptr @__blood_buf_cow_${cow_tag}(ptr %t, i64 %a, i64 %k, ptr %s) {\n  %r = call ptr @c_cow_fail(ptr %t, i64 %a, i64 %k, ptr %s)\n  ret ptr %r\n}\n")
-        esc_ll.push("define ptr @empty_sentinel() {\n  ret ptr @__blood_buf_empty\n}\n")
+        esc_ll.push("define ptr @__bloody_buf_cow_${cow_tag}(ptr %t, i64 %a, i64 %k, ptr %s) {\n  %r = call ptr @c_cow_fail(ptr %t, i64 %a, i64 %k, ptr %s)\n  ret ptr %r\n}\n")
+        esc_ll.push("define ptr @empty_sentinel() {\n  ret ptr @__bloody_buf_empty\n}\n")
         esc_ll.push("define { ptr, i64 } @esc_view(ptr %slot_0) {\nentry:\n  %lp = getelementptr inbounds { ptr, i64, i64 }, ptr %slot_0, i64 0, i32 1\n  %len0 = load i64, ptr %lp, align 8\n${param_body}  ret { ptr, i64 } %sl\n}\n")
         esc_ll.push("define { ptr, i64 } @esc_view_mut(ptr %slot_0) {\nentry:\n${mut_allocas}  %lp = getelementptr inbounds { ptr, i64, i64 }, ptr %slot_0, i64 0, i32 1\n  %len0 = load i64, ptr %lp, align 8\n${mut_body}  ret { ptr, i64 } %sl\n}\n")
         esc_ll.push("define { ptr, i64 } @esc_sub(ptr %slot_0, i64 %lo, i64 %hi) {\nentry:\n${sub_body}  ret { ptr, i64 } %sl\n}\n")
@@ -1024,7 +1024,7 @@ test "clang -O3 folds push_buf_slice empty sentinel away in len-guarded loops wh
         pos_ll.push(attrs)
         esc_ll.push(attrs)
 
-        let dir = std.os.temp_dir("/tmp", "blood-bsl-fold")?
+        let dir = std.os.temp_dir("/tmp", "bdc-bsl-fold")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/loop.ll", loop_ll)?
         shard_test_write("$dir/pos.ll", pos_ll)?
@@ -1032,18 +1032,18 @@ test "clang -O3 folds push_buf_slice empty sentinel away in len-guarded loops wh
 
         let loop_ir = shard_test_command(["-c", "set -e; \"$$1\" -O3 -S -emit-llvm -Wno-override-module -x ir \"$$2/loop.ll\" -o - | awk '/^define /,/^}/'", "sh", cc.clone(), dir.clone()])?
         assert loop_ir.contains("@for_row_call") && loop_ir.contains("@for_edges_bfs") && loop_ir.contains("@for_stack_sum")
-        assert !loop_ir.contains("__blood_buf_empty")
+        assert !loop_ir.contains("__bloody_buf_empty")
 
         let loop_x64 = shard_test_command(["-c", "set -e; \"$$1\" --target=x86_64-unknown-linux-gnu -O3 -S -Wno-override-module -x ir \"$$2/loop.ll\" -o - | awk '/^[[:space:]]+[a-z]/'", "sh", cc.clone(), dir.clone()])?
-        assert loop_x64.len > 0 && !loop_x64.contains("__blood_buf_empty") && !loop_x64.contains("cmov")
+        assert loop_x64.len > 0 && !loop_x64.contains("__bloody_buf_empty") && !loop_x64.contains("cmov")
 
         let pos_ir = shard_test_command(["-c", "set -e; \"$$1\" -O3 -S -emit-llvm -Wno-override-module -x ir \"$$2/pos.ll\" -o - | awk '/^define /,/^}/'", "sh", cc.clone(), dir.clone()])?
-        assert pos_ir.contains("@esc_known_pos") && !pos_ir.contains("__blood_buf_empty") && pos_ir.contains("nonnull")
+        assert pos_ir.contains("@esc_known_pos") && !pos_ir.contains("__bloody_buf_empty") && pos_ir.contains("nonnull")
 
         let esc_ir = shard_test_command(["-c", "set -e; \"$$1\" -O3 -S -emit-llvm -Wno-override-module -x ir \"$$2/esc.ll\" -o - | awk '/^define .*@esc_is_nonnull/,/^}/'", "sh", cc.clone(), dir.clone()])?
         assert esc_ir.contains("ret i1 true")
 
-        let drv = "#include <assert.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdlib.h>\ntypedef struct { uint64_t *p; uint64_t l; uint64_t c; } Buf;\ntypedef struct { uint64_t *p; uint64_t l; } Slice;\nstatic uint64_t g_sum = 0, g_cnt = 0;\nvoid sink_u64(uint64_t v) { g_sum += v; g_cnt++; }\nvoid __blood_trap_bounds_check(const void *s) { (void)s; abort(); }\nvoid __blood_trap_bounds(const void *s, uint64_t i, uint64_t n) { (void)s; (void)i; (void)n; abort(); }\nvoid *c_cow_fail(void *t, uint64_t a, uint64_t k, void *s) { (void)t; (void)a; (void)k; (void)s; abort(); }\nextern uint8_t *empty_sentinel(void);\nextern Slice esc_view(Buf *);\nextern Slice esc_view_mut(Buf *);\nextern Slice esc_sub(Buf *, uint64_t, uint64_t);\nextern bool esc_is_nonnull(Buf *);\nextern uint64_t *esc_known_pos(Buf *);\nextern void for_row_call(Buf *);\nextern uint64_t for_edges_bfs(Buf *, uint64_t, uint64_t, uint64_t *);\nextern uint64_t for_stack_sum(Buf *);\nint main(void) {\n  uint64_t *sent = (uint64_t *)empty_sentinel();\n  assert(sent != NULL && ((uintptr_t)sent & 63ULL) == 0);\n  Buf emp = { NULL, 0, 0 };\n  Slice s0 = esc_view(&emp); assert(s0.p == sent && s0.l == 0);\n  Slice sw0 = esc_view_mut(&emp); assert(sw0.p == sent && sw0.l == 0);\n  Slice ss0 = esc_sub(&emp, 0, 0); assert(ss0.p == sent && ss0.l == 0);\n  assert(esc_is_nonnull(&emp));\n  uint64_t data[3] = { 10, 20, 30 };\n  Buf cleared = { data, 0, 3 };\n  Slice sc = esc_view(&cleared); assert(sc.p == sent && sc.l == 0);\n  Slice scw = esc_view_mut(&cleared); assert(scw.p == sent && scw.l == 0);\n  Buf full = { data, 3, 3 };\n  Slice sf = esc_view(&full); assert(sf.p == data && sf.l == 3);\n  Slice sm = esc_sub(&full, 1, 1); assert(sm.p == &data[1] && sm.l == 0);\n  assert(esc_known_pos(&full) == data);\n  for_row_call(&emp); for_row_call(&cleared); assert(g_cnt == 0 && g_sum == 0);\n  for_row_call(&full); assert(g_cnt == 3 && g_sum == 60);\n  assert(for_stack_sum(&emp) == 0 && for_stack_sum(&cleared) == 0 && for_stack_sum(&full) == 60);\n  uint64_t parent[4] = { 9, 9, 9, 9 };\n  uint64_t nbrs[2] = { 1, 3 };\n  Buf edges[2] = { emp, { nbrs, 2, 2 } };\n  assert(for_edges_bfs(edges, 2, 0, parent) == 0);\n  assert(for_edges_bfs(edges, 2, 1, parent) == 4 && parent[1] == 1 && parent[3] == 1 && parent[0] == 9);\n  return 0;\n}\n"
+        let drv = "#include <assert.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdlib.h>\ntypedef struct { uint64_t *p; uint64_t l; uint64_t c; } Buf;\ntypedef struct { uint64_t *p; uint64_t l; } Slice;\nstatic uint64_t g_sum = 0, g_cnt = 0;\nvoid sink_u64(uint64_t v) { g_sum += v; g_cnt++; }\nvoid __bloody_trap_bounds_check(const void *s) { (void)s; abort(); }\nvoid __bloody_trap_bounds(const void *s, uint64_t i, uint64_t n) { (void)s; (void)i; (void)n; abort(); }\nvoid *c_cow_fail(void *t, uint64_t a, uint64_t k, void *s) { (void)t; (void)a; (void)k; (void)s; abort(); }\nextern uint8_t *empty_sentinel(void);\nextern Slice esc_view(Buf *);\nextern Slice esc_view_mut(Buf *);\nextern Slice esc_sub(Buf *, uint64_t, uint64_t);\nextern bool esc_is_nonnull(Buf *);\nextern uint64_t *esc_known_pos(Buf *);\nextern void for_row_call(Buf *);\nextern uint64_t for_edges_bfs(Buf *, uint64_t, uint64_t, uint64_t *);\nextern uint64_t for_stack_sum(Buf *);\nint main(void) {\n  uint64_t *sent = (uint64_t *)empty_sentinel();\n  assert(sent != NULL && ((uintptr_t)sent & 63ULL) == 0);\n  Buf emp = { NULL, 0, 0 };\n  Slice s0 = esc_view(&emp); assert(s0.p == sent && s0.l == 0);\n  Slice sw0 = esc_view_mut(&emp); assert(sw0.p == sent && sw0.l == 0);\n  Slice ss0 = esc_sub(&emp, 0, 0); assert(ss0.p == sent && ss0.l == 0);\n  assert(esc_is_nonnull(&emp));\n  uint64_t data[3] = { 10, 20, 30 };\n  Buf cleared = { data, 0, 3 };\n  Slice sc = esc_view(&cleared); assert(sc.p == sent && sc.l == 0);\n  Slice scw = esc_view_mut(&cleared); assert(scw.p == sent && scw.l == 0);\n  Buf full = { data, 3, 3 };\n  Slice sf = esc_view(&full); assert(sf.p == data && sf.l == 3);\n  Slice sm = esc_sub(&full, 1, 1); assert(sm.p == &data[1] && sm.l == 0);\n  assert(esc_known_pos(&full) == data);\n  for_row_call(&emp); for_row_call(&cleared); assert(g_cnt == 0 && g_sum == 0);\n  for_row_call(&full); assert(g_cnt == 3 && g_sum == 60);\n  assert(for_stack_sum(&emp) == 0 && for_stack_sum(&cleared) == 0 && for_stack_sum(&full) == 60);\n  uint64_t parent[4] = { 9, 9, 9, 9 };\n  uint64_t nbrs[2] = { 1, 3 };\n  Buf edges[2] = { emp, { nbrs, 2, 2 } };\n  assert(for_edges_bfs(edges, 2, 0, parent) == 0);\n  assert(for_edges_bfs(edges, 2, 1, parent) == 4 && parent[1] == 1 && parent[3] == 1 && parent[0] == 9);\n  return 0;\n}\n"
         shard_test_write("$dir/main.c", drv)?
         let _ = shard_test_command(["-c", "set -e; \"$$1\" -O3 -Wno-override-module -x ir -c \"$$2/loop.ll\" -o \"$$2/loop.o\"; \"$$1\" -O3 -Wno-override-module -x ir -c \"$$2/pos.ll\" -o \"$$2/pos.o\"; \"$$1\" -O3 -Wno-override-module -x ir -c \"$$2/esc.ll\" -o \"$$2/esc.o\"; \"$$1\" -O3 \"$$2/main.c\" \"$$2/loop.o\" \"$$2/pos.o\" \"$$2/esc.o\" -o \"$$2/check\" && \"$$2/check\"", "sh", cc, dir.clone()])?
     }
@@ -1260,17 +1260,17 @@ test "clang folds checked index sum below buf length and keeps bounds traps on C
         assert cc != ""
         let (add_ir, get_ir) = emit_buf_assume_ir()?
 
-        let dir = std.os.temp_dir("/tmp", "blood-buflen-assume")?
+        let dir = std.os.temp_dir("/tmp", "bdc-buflen-assume")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/add.ll", add_ir)?
         shard_test_write("$dir/get.ll", get_ir)?
         let opt_ir = shard_test_command(["-c", "set -e; \"$$1\" -O3 -S -emit-llvm -Wno-override-module \"$$2/add.ll\" -o -", "sh", cc.clone(), dir.clone()])?
-        assert !opt_ir.contains("uadd.with.overflow") && !opt_ir.contains("call void @__blood_trap_integer_overflow")
+        assert !opt_ir.contains("uadd.with.overflow") && !opt_ir.contains("call void @__bloody_trap_integer_overflow")
 
         let drv = "#include <stdint.h>\n#include <assert.h>\n#include <sys/wait.h>\n#include <unistd.h>\n"
-        drv.push("void __blood_trap_integer_overflow(const void *s) { (void)s; _exit(74); }\n")
-        drv.push("void __blood_trap_bounds_check(const void *s) { (void)s; _exit(75); }\n")
-        drv.push("void __blood_trap_bounds(const void *s, uint64_t i, uint64_t n) { (void)s; (void)i; (void)n; _exit(75); }\n")
+        drv.push("void __bloody_trap_integer_overflow(const void *s) { (void)s; _exit(74); }\n")
+        drv.push("void __bloody_trap_bounds_check(const void *s) { (void)s; _exit(75); }\n")
+        drv.push("void __bloody_trap_bounds(const void *s, uint64_t i, uint64_t n) { (void)s; (void)i; (void)n; _exit(75); }\n")
         drv.push("typedef struct { void *p; uint64_t l; uint64_t c; } Buf;\n")
         drv.push("extern uint64_t buf_add_ok(Buf *, uint64_t, uint64_t);\n")
         drv.push("extern uint32_t buf_get_u8(Buf *, uint64_t, uint64_t);\n")
@@ -1300,7 +1300,7 @@ priv fn assert_buf_pop_no_cow(c: FnCtx, mut fe: FnEmitter, m: BirModule, mut mem
     let out = ""
     push_buf_resize(mut out, mut fe, c, m, mut memo, BirOp.BufPop { dst: 0, place: p0, bounds })?
     assert !out.contains("icmp eq i64 %bop0_c, 0")
-    assert !out.contains("%bosh_") && !out.contains("bo_cow_") && !out.contains("@__blood_buf_cow")
+    assert !out.contains("%bosh_") && !out.contains("bo_cow_") && !out.contains("@__bloody_buf_cow")
     assert fe.glue.len() == 0
     assert out.contains("store i64 %bonl_0, ptr %bonl_0_lp, align 8")
     if bounds is Bounds.Checked {
@@ -1452,15 +1452,15 @@ test "BufPop on an owning element keeps the static COW guard unless proved never
         push_buf_resize(mut sout, mut sfe, sc, sm, mut smemo, pop.clone())?
         assert sout.contains("  %bosh_0 = icmp eq i64 %bop0_c, 0\n")
         assert sout.contains("bo_cow_0:\n")
-        assert sout.contains("@__blood_buf_cow_")
-        assert sout.contains("call void @__blood_retain_")
+        assert sout.contains("@__bloody_buf_cow_")
+        assert sout.contains("call void @__bloody_retain_")
 
         // Proved never-static ParamInout buf<str> still skips COW.
         let (pc, pfe, pmemo, pm): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_pop_str_ctx(BirSlotKind.ParamInout, 1, false)
         assert pc.never_static.len() == 1 && pc.never_static[0] == 0
         let pout = ""
         push_buf_resize(mut pout, mut pfe, pc, pm, mut pmemo, pop.clone())?
-        assert !pout.contains("%bosh_") && !pout.contains("@__blood_buf_cow")
+        assert !pout.contains("%bosh_") && !pout.contains("@__bloody_buf_cow")
 
         // Unproved ParamInout buf<buf<u64>> must also keep COW.
         let (bc, bfe, bmemo, bm): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_op_ctx_at(2, [])
@@ -1476,17 +1476,17 @@ test "BufPop on an owning element keeps the static COW guard unless proved never
         push_buf_resize(mut bout, mut bfe, bc, bm, mut bmemo, pop)?
         assert bout.contains("  %bosh_0 = icmp eq i64 %bop0_c, 0\n")
         assert bout.contains("bo_cow_0:\n")
-        assert bout.contains("@__blood_buf_cow_")
-        assert bout.contains("call void @__blood_retain_")
+        assert bout.contains("@__bloody_buf_cow_")
+        assert bout.contains("call void @__bloody_retain_")
     }
 }
 
 priv fn buf_pop_static_driver_c() -> str {
     let s: str = "#include <assert.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\n#include <sys/mman.h>\n#include <sys/wait.h>\n#include <unistd.h>\n#ifndef MAP_ANON\n#define MAP_ANON MAP_ANONYMOUS\n#endif\n"
     s.push("typedef struct { uint64_t *p; uint64_t l; uint64_t c; } Buf;\n")
-    s.push("void __blood_trap_bounds_check(const void *s) { (void)s; _exit(75); }\n")
-    s.push("void __blood_trap_bounds(const void *s, uint64_t i, uint64_t n) { (void)s; (void)i; (void)n; _exit(75); }\n")
-    s.push("void __blood_trap_arena_out_of_memory(const void *s) { (void)s; _exit(76); }\n")
+    s.push("void __bloody_trap_bounds_check(const void *s) { (void)s; _exit(75); }\n")
+    s.push("void __bloody_trap_bounds(const void *s, uint64_t i, uint64_t n) { (void)s; (void)i; (void)n; _exit(75); }\n")
+    s.push("void __bloody_trap_arena_out_of_memory(const void *s) { (void)s; _exit(76); }\n")
     s.push("extern uint64_t buf_pop_u64(Buf *, uint64_t, uint64_t);\n")
     s.push("extern void buf_push_u64(Buf *, uint64_t, uint64_t);\n")
     s.push("extern void buf_drop_u64(Buf *);\n")
@@ -1501,7 +1501,7 @@ priv fn buf_pop_static_driver_c() -> str {
     s.push("  assert(fresh != NULL);\n")
     s.push("  if (data != 0 && len > 0) memcpy(fresh, (const void *)(uintptr_t)data, len * sz);\n")
     s.push("  if (cap != 0) {\n")
-    s.push("    if (getenv(\"BLOOD_RT_SCRUB\")) memset((void *)(uintptr_t)data, 0xdd, cap * sz);\n")
+    s.push("    if (getenv(\"BDC_RT_SCRUB\")) memset((void *)(uintptr_t)data, 0xdd, cap * sz);\n")
     s.push("    free((void *)(uintptr_t)data); g_live--; g_frees++;\n")
     s.push("  }\n")
     s.push("  g_live++; g_grows++;\n")
@@ -1509,7 +1509,7 @@ priv fn buf_pop_static_driver_c() -> str {
     s.push("}\n")
     s.push("void c_buf_free_u64(uint64_t addr, uint64_t cap, uint64_t sz) {\n")
     s.push("  assert(sz == 8 && cap != 0 && (const uint64_t *)(uintptr_t)addr != g_ro);\n")
-    s.push("  if (getenv(\"BLOOD_RT_SCRUB\")) memset((void *)(uintptr_t)addr, 0xdd, cap * sz);\n")
+    s.push("  if (getenv(\"BDC_RT_SCRUB\")) memset((void *)(uintptr_t)addr, 0xdd, cap * sz);\n")
     s.push("  free((void *)(uintptr_t)addr); g_live--; g_frees++;\n")
     s.push("}\n")
     s.push("uint64_t c_buf_copy_u64(uint64_t p, uint64_t al, uint64_t cl, uint64_t sz, uint64_t ea, uint64_t st) {\n")
@@ -1555,7 +1555,7 @@ priv fn buf_pop_static_driver_c() -> str {
     s
 }
 
-test "BufPop on a static cap == 0 buf<u64> leaves rodata intact and detaches on push under BLOOD_RT_SCRUB=1" {
+test "BufPop on a static cap == 0 buf<u64> leaves rodata intact and detaches on push under BDC_RT_SCRUB=1" {
     provide { std.os.Libc } {
         if std.os.target_os() == 2u8 { return () }
         let cc = ir_judge_cc()
@@ -1571,7 +1571,7 @@ test "BufPop on a static cap == 0 buf<u64> leaves rodata intact and detaches on 
         ])
         verify_fn(pop_wire.module, pop_wire.module.functions[0].function)?
         let pop_ir = emit_fn_unit(ir_probe_unit(pop_wire, [])?)?.replace(" = external hidden constant i8", " = internal constant i8 0")
-        assert !pop_ir.contains("@__blood_buf_cow") && !pop_ir.contains("icmp eq i64 %bop0_c, 0")
+        assert !pop_ir.contains("@__bloody_buf_cow") && !pop_ir.contains("icmp eq i64 %bop0_c, 0")
         let pop_sym = fn_symbol(tsym(0x7301))
         pop_ir.push("\ndefine i64 @buf_pop_u64(ptr %b, i64 %i, i64 %j) {\n  %r = call fastcc i64 $pop_sym(ptr %b, i64 %i, i64 %j)\n  ret i64 %r\n}\n")
 
@@ -1608,17 +1608,17 @@ test "BufPop on a static cap == 0 buf<u64> leaves rodata intact and detaches on 
         glue_ir.push("define fastcc i8 $free_sym(i64 %a, i64 %c, i64 %sz) #0 {\n  call void @c_buf_free_u64(i64 %a, i64 %c, i64 %sz)\n  ret i8 0\n}\n")
         glue_ir.push("define fastcc { i64, i64, i64 } $copy_sym(i64 %d, i64 %al, i64 %cl, i64 %sz, i64 %ea, i64 %st) #0 {\n  %q = alloca { i64, i64, i64 }, align 8\n  %v0 = insertvalue { i64, i64, i64 } poison, i64 %d, 0\n  %v1 = insertvalue { i64, i64, i64 } %v0, i64 %cl, 1\n  %v2 = insertvalue { i64, i64, i64 } %v1, i64 0, 2\n  store { i64, i64, i64 } %v2, ptr %q, align 8\n  %qi = ptrtoint ptr %q to i64\n  %ign = call i64 @c_buf_copy_u64(i64 %qi, i64 %al, i64 %cl, i64 %sz, i64 %ea, i64 %st)\n  %r = load { i64, i64, i64 }, ptr %q, align 8\n  ret { i64, i64, i64 } %r\n}\n")
         for i in 0..gids.len() { host_type_glue_ir(mut glue_ir, gm, mut gmemo, gids, i)? }
-        glue_ir.push("define void @buf_drop_u64(ptr %b) #0 {\n  call void @__blood_drop_$gid(ptr nonnull %b)\n  ret void\n}\n")
-        glue_ir.push("define void @buf_retain_u64(ptr %b) #0 {\n  call void @__blood_retain_$gid(ptr nonnull %b)\n  ret void\n}\n")
+        glue_ir.push("define void @buf_drop_u64(ptr %b) #0 {\n  call void @__bloody_drop_$gid(ptr nonnull %b)\n  ret void\n}\n")
+        glue_ir.push("define void @buf_retain_u64(ptr %b) #0 {\n  call void @__bloody_retain_$gid(ptr nonnull %b)\n  ret void\n}\n")
         glue_ir.push("attributes #0 = { nounwind }\n")
 
-        let dir = std.os.temp_dir("/tmp", "blood-bufpop-nocow")?
+        let dir = std.os.temp_dir("/tmp", "bdc-bufpop-nocow")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/pop.ll", pop_ir)?
         shard_test_write("$dir/push.ll", push_ir)?
         shard_test_write("$dir/glue.ll", glue_ir)?
         shard_test_write("$dir/main.c", buf_pop_static_driver_c())?
-        let _ = shard_test_command(["-c", "set -e; \"$$1\" -O3 -Wno-override-module \"$$2/pop.ll\" \"$$2/push.ll\" \"$$2/glue.ll\" \"$$2/main.c\" -o \"$$2/check\" && BLOOD_RT_SCRUB=1 \"$$2/check\"", "sh", cc, dir.clone()])?
+        let _ = shard_test_command(["-c", "set -e; \"$$1\" -O3 -Wno-override-module \"$$2/pop.ll\" \"$$2/push.ll\" \"$$2/glue.ll\" \"$$2/main.c\" -o \"$$2/check\" && BDC_RT_SCRUB=1 \"$$2/check\"", "sh", cc, dir.clone()])?
     }
 }
 
@@ -1651,8 +1651,8 @@ priv fn assert_buf_truncate_no_cow(c: FnCtx, mut fe: FnEmitter, m: BirModule, mu
     let out = ""
     push_buf_resize(mut out, mut fe, c, m, mut memo, BirOp.BufTruncate { place: p0, len: 0 })?
     assert !out.contains("icmp eq i64 %bt0_c, 0")
-    assert !out.contains("%btsh_") && !out.contains("bt_cow_") && !out.contains("@__blood_buf_cow")
-    assert !out.contains("bt_loop_") && !out.contains("@__blood_drop_")
+    assert !out.contains("%btsh_") && !out.contains("bt_cow_") && !out.contains("@__bloody_buf_cow")
+    assert !out.contains("bt_loop_") && !out.contains("@__bloody_drop_")
     assert fe.glue.len() == 0
     assert out.contains("store i64 $want_ssa, ptr %btl_0_lp, align 8")
 }
@@ -1722,8 +1722,8 @@ test "BufTruncate on an owning element keeps the static COW guard unless proved 
         assert sout.contains("  %btsh_0 = icmp eq i64 %bt0_c, 0\n")
         assert sout.contains("bt_cow_0:\n")
         assert sout.contains("bt_zero_0:\n") && sout.contains("bt_copy_0:\n")
-        assert sout.contains("@__blood_buf_cow_")
-        assert sout.contains("bt_loop_0:") && sout.contains("call void @__blood_drop_")
+        assert sout.contains("@__bloody_buf_cow_")
+        assert sout.contains("bt_loop_0:") && sout.contains("call void @__bloody_drop_")
 
         // Lent local buf<str> must also keep COW.
         let (lc, lfe, lmemo, lm): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_truncate_str_ctx(BirSlotKind.Local, 0, true)
@@ -1732,15 +1732,15 @@ test "BufTruncate on an owning element keeps the static COW guard unless proved 
         push_buf_resize(mut lout, mut lfe, lc, lm, mut lmemo, trunc)?
         assert lout.contains("  %btsh_0 = icmp eq i64 %bt0_c, 0\n")
         assert lout.contains("bt_cow_0:\n")
-        assert lout.contains("@__blood_buf_cow_")
+        assert lout.contains("@__bloody_buf_cow_")
 
         // Proved never-static ParamInout buf<str> skips COW while keeping the drop loop.
         let (pc, pfe, pmemo, pm): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_truncate_str_ctx(BirSlotKind.ParamInout, 1, false)
         assert pc.never_static.len() == 1 && pc.never_static[0] == 0
         let pout = ""
         push_buf_resize(mut pout, mut pfe, pc, pm, mut pmemo, trunc)?
-        assert !pout.contains("%btsh_") && !pout.contains("bt_cow_") && !pout.contains("@__blood_buf_cow")
-        assert pout.contains("bt_loop_0:") && pout.contains("call void @__blood_drop_")
+        assert !pout.contains("%btsh_") && !pout.contains("bt_cow_") && !pout.contains("@__bloody_buf_cow")
+        assert pout.contains("bt_loop_0:") && pout.contains("call void @__bloody_drop_")
 
         // Unproved ParamInout buf<buf<u64>> must also keep COW.
         let (bc, bfe, bmemo, bm): (FnCtx, FnEmitter, EmitMemo, BirModule) = buf_op_ctx_at(2, ["std.rt.buf_free_sized"])
@@ -1756,9 +1756,9 @@ test "BufTruncate on an owning element keeps the static COW guard unless proved 
         push_buf_resize(mut bout, mut bfe, bc, bm, mut bmemo, trunc)?
         assert bout.contains("  %btsh_0 = icmp eq i64 %bt0_c, 0\n")
         assert bout.contains("bt_cow_0:\n")
-        assert bout.contains("@__blood_buf_cow_")
+        assert bout.contains("@__bloody_buf_cow_")
         let bfree = rt_symbol_in(bm, bmemo, "std.rt.buf_free_sized")?
-        assert bout.contains("bt_loop_0:") && bout.contains("call fastcc i8 ${bfree}(") && !bout.contains("call void @__blood_drop_")
+        assert bout.contains("bt_loop_0:") && bout.contains("call fastcc i8 ${bfree}(") && !bout.contains("call void @__bloody_drop_")
     }
 }
 
@@ -1766,9 +1766,9 @@ priv fn buf_truncate_static_driver_c() -> str {
     let s: str = "#include <assert.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\n#include <sys/mman.h>\n#include <sys/wait.h>\n#include <unistd.h>\n#ifndef MAP_ANON\n#define MAP_ANON MAP_ANONYMOUS\n#endif\n"
     s.push("typedef struct { uint64_t *p; uint64_t l; uint64_t c; } Buf;\n")
     s.push("typedef struct { uint8_t *p; uint64_t l; uint64_t c; } BufU8;\n")
-    s.push("void __blood_trap_bounds_check(const void *s) { (void)s; _exit(75); }\n")
-    s.push("void __blood_trap_bounds(const void *s, uint64_t i, uint64_t n) { (void)s; (void)i; (void)n; _exit(75); }\n")
-    s.push("void __blood_trap_arena_out_of_memory(const void *s) { (void)s; _exit(76); }\n")
+    s.push("void __bloody_trap_bounds_check(const void *s) { (void)s; _exit(75); }\n")
+    s.push("void __bloody_trap_bounds(const void *s, uint64_t i, uint64_t n) { (void)s; (void)i; (void)n; _exit(75); }\n")
+    s.push("void __bloody_trap_arena_out_of_memory(const void *s) { (void)s; _exit(76); }\n")
     s.push("extern void buf_trunc_u64(Buf *, uint64_t, uint64_t);\n")
     s.push("extern void buf_clear_u64(Buf *, uint64_t, uint64_t);\n")
     s.push("extern void buf_trunc_u8(BufU8 *, uint64_t, uint64_t);\n")
@@ -1786,7 +1786,7 @@ priv fn buf_truncate_static_driver_c() -> str {
     s.push("  assert(fresh != NULL);\n")
     s.push("  if (data != 0 && len > 0) memcpy(fresh, (const void *)(uintptr_t)data, len * sz);\n")
     s.push("  if (cap != 0) {\n")
-    s.push("    if (getenv(\"BLOOD_RT_SCRUB\")) memset((void *)(uintptr_t)data, 0xdd, cap * sz);\n")
+    s.push("    if (getenv(\"BDC_RT_SCRUB\")) memset((void *)(uintptr_t)data, 0xdd, cap * sz);\n")
     s.push("    free((void *)(uintptr_t)data); g_live--; g_frees++;\n")
     s.push("  }\n")
     s.push("  g_live++; g_grows++;\n")
@@ -1794,7 +1794,7 @@ priv fn buf_truncate_static_driver_c() -> str {
     s.push("}\n")
     s.push("void c_buf_free_u64(uint64_t addr, uint64_t cap, uint64_t sz) {\n")
     s.push("  assert(sz == 8 && cap != 0 && (const uint64_t *)(uintptr_t)addr != g_ro);\n")
-    s.push("  if (getenv(\"BLOOD_RT_SCRUB\")) memset((void *)(uintptr_t)addr, 0xdd, cap * sz);\n")
+    s.push("  if (getenv(\"BDC_RT_SCRUB\")) memset((void *)(uintptr_t)addr, 0xdd, cap * sz);\n")
     s.push("  free((void *)(uintptr_t)addr); g_live--; g_frees++;\n")
     s.push("}\n")
     s.push("uint64_t c_buf_copy_u64(uint64_t place, uint64_t al, uint64_t cl, uint64_t sz, uint64_t ea, uint64_t st) {\n")
@@ -1871,7 +1871,7 @@ priv fn buf_truncate_static_driver_c() -> str {
     s
 }
 
-test "BufTruncate on a static cap == 0 buf<u64> and buf<u8> leaves rodata intact and detaches on push or set under BLOOD_RT_SCRUB=1" {
+test "BufTruncate on a static cap == 0 buf<u64> and buf<u8> leaves rodata intact and detaches on push or set under BDC_RT_SCRUB=1" {
     provide { std.os.Libc } {
         if std.os.target_os() == 2u8 { return () }
         let cc = ir_judge_cc()
@@ -1891,7 +1891,7 @@ test "BufTruncate on a static cap == 0 buf<u64> and buf<u8> leaves rodata intact
         ])
         verify_fn(trunc_wire.module, trunc_wire.module.functions[0].function)?
         let trunc_ir = emit_fn_unit(ir_probe_unit(trunc_wire, [])?)?.replace(" = external hidden constant i8", " = internal constant i8 0")
-        assert !trunc_ir.contains("@__blood_buf_cow") && !trunc_ir.contains("icmp eq i64 %bt0_c, 0")
+        assert !trunc_ir.contains("@__bloody_buf_cow") && !trunc_ir.contains("icmp eq i64 %bt0_c, 0")
         let trunc_sym = fn_symbol(tsym(0x7321))
         trunc_ir.push("\ndefine void @buf_trunc_u64(ptr %b, i64 %i, i64 %j) {\n  %ignored = call fastcc i64 $trunc_sym(ptr %b, i64 %i, i64 %j)\n  ret void\n}\n")
 
@@ -1903,7 +1903,7 @@ test "BufTruncate on a static cap == 0 buf<u64> and buf<u8> leaves rodata intact
         ])
         verify_fn(clear_wire.module, clear_wire.module.functions[0].function)?
         let clear_ir = emit_fn_unit(ir_probe_unit(clear_wire, [])?)?.replace(" = external hidden constant i8", " = internal constant i8 0")
-        assert !clear_ir.contains("@__blood_buf_cow") && !clear_ir.contains("icmp eq i64 %bt0_c, 0")
+        assert !clear_ir.contains("@__bloody_buf_cow") && !clear_ir.contains("icmp eq i64 %bt0_c, 0")
         let clear_sym = fn_symbol(tsym(0x7322))
         clear_ir.push("\ndefine void @buf_clear_u64(ptr %b, i64 %i, i64 %j) {\n  %ignored = call fastcc i64 $clear_sym(ptr %b, i64 %i, i64 %j)\n  ret void\n}\n")
 
@@ -1916,7 +1916,7 @@ test "BufTruncate on a static cap == 0 buf<u64> and buf<u8> leaves rodata intact
         ])
         verify_fn(trunc_u8_wire.module, trunc_u8_wire.module.functions[0].function)?
         let trunc_u8_ir = emit_fn_unit(ir_probe_unit(trunc_u8_wire, [])?)?.replace(" = external hidden constant i8", " = internal constant i8 0")
-        assert !trunc_u8_ir.contains("@__blood_buf_cow") && !trunc_u8_ir.contains("icmp eq i64 %bt0_c, 0")
+        assert !trunc_u8_ir.contains("@__bloody_buf_cow") && !trunc_u8_ir.contains("icmp eq i64 %bt0_c, 0")
         let trunc_u8_sym = fn_symbol(tsym(0x7323))
         trunc_u8_ir.push("\ndefine void @buf_trunc_u8(ptr %b, i64 %i, i64 %j) {\n  %ignored = call fastcc i64 $trunc_u8_sym(ptr %b, i64 %i, i64 %j)\n  ret void\n}\n")
 
@@ -1969,11 +1969,11 @@ test "BufTruncate on a static cap == 0 buf<u64> and buf<u8> leaves rodata intact
         glue_ir.push("define fastcc i8 $free_sym(i64 %a, i64 %c, i64 %sz) #0 {\n  call void @c_buf_free_u64(i64 %a, i64 %c, i64 %sz)\n  ret i8 0\n}\n")
         glue_ir.push("define fastcc { i64, i64, i64 } $copy_sym(i64 %d, i64 %al, i64 %cl, i64 %sz, i64 %ea, i64 %st) #0 {\n  %q = alloca { i64, i64, i64 }, align 8\n  %v0 = insertvalue { i64, i64, i64 } poison, i64 %d, 0\n  %v1 = insertvalue { i64, i64, i64 } %v0, i64 %cl, 1\n  %v2 = insertvalue { i64, i64, i64 } %v1, i64 0, 2\n  store { i64, i64, i64 } %v2, ptr %q, align 8\n  %qi = ptrtoint ptr %q to i64\n  %ign = call i64 @c_buf_copy_u64(i64 %qi, i64 %al, i64 %cl, i64 %sz, i64 %ea, i64 %st)\n  %r = load { i64, i64, i64 }, ptr %q, align 8\n  ret { i64, i64, i64 } %r\n}\n")
         for i in 0..gids.len() { host_type_glue_ir(mut glue_ir, gm, mut gmemo, gids, i)? }
-        glue_ir.push("define void @buf_drop_u64(ptr %b) #0 {\n  call void @__blood_drop_$gid(ptr nonnull %b)\n  ret void\n}\n")
-        glue_ir.push("define void @buf_retain_u64(ptr %b) #0 {\n  call void @__blood_retain_$gid(ptr nonnull %b)\n  ret void\n}\n")
+        glue_ir.push("define void @buf_drop_u64(ptr %b) #0 {\n  call void @__bloody_drop_$gid(ptr nonnull %b)\n  ret void\n}\n")
+        glue_ir.push("define void @buf_retain_u64(ptr %b) #0 {\n  call void @__bloody_retain_$gid(ptr nonnull %b)\n  ret void\n}\n")
         glue_ir.push("attributes #0 = { nounwind }\n")
 
-        let dir = std.os.temp_dir("/tmp", "blood-buftrunc-nocow")?
+        let dir = std.os.temp_dir("/tmp", "bdc-buftrunc-nocow")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/trunc.ll", trunc_ir)?
         shard_test_write("$dir/clear.ll", clear_ir)?
@@ -1982,7 +1982,7 @@ test "BufTruncate on a static cap == 0 buf<u64> and buf<u8> leaves rodata intact
         shard_test_write("$dir/set.ll", set_ir)?
         shard_test_write("$dir/glue.ll", glue_ir)?
         shard_test_write("$dir/main.c", buf_truncate_static_driver_c())?
-        let _ = shard_test_command(["-c", "set -e; \"$$1\" -O3 -Wno-override-module \"$$2/trunc.ll\" \"$$2/clear.ll\" \"$$2/trunc_u8.ll\" \"$$2/push.ll\" \"$$2/set.ll\" \"$$2/glue.ll\" \"$$2/main.c\" -o \"$$2/check\" && BLOOD_RT_SCRUB=1 \"$$2/check\"", "sh", cc, dir.clone()])?
+        let _ = shard_test_command(["-c", "set -e; \"$$1\" -O3 -Wno-override-module \"$$2/trunc.ll\" \"$$2/clear.ll\" \"$$2/trunc_u8.ll\" \"$$2/push.ll\" \"$$2/set.ll\" \"$$2/glue.ll\" \"$$2/main.c\" -o \"$$2/check\" && BDC_RT_SCRUB=1 \"$$2/check\"", "sh", cc, dir.clone()])?
     }
 }
 
@@ -2447,7 +2447,7 @@ priv fn cow_t_run_driver_c(cow_tag: str) -> str {
     s.push("typedef struct { uint64_t *p; uint64_t l; uint64_t c; } Buf;\n")
     s.push("static uint64_t g_cow_calls = 0;\n")
     s.push("static const uint64_t rodata[4] = { 7, 8, 9, 10 };\n")
-    s.push("void *__blood_buf_cow_${cow_tag}(void *h, uint64_t a, uint64_t k, void *site) {\n")
+    s.push("void *__bloody_buf_cow_${cow_tag}(void *h, uint64_t a, uint64_t k, void *site) {\n")
     s.push("  (void)a; (void)k; (void)site;\n")
     s.push("  g_cow_calls++;\n")
     s.push("  Buf *b = (Buf *)h;\n")
@@ -2584,16 +2584,16 @@ test "cow hoist: emits preheader and suppresses the body guard for a proved loop
         let ir = cow_t_emit(w, ["std.rt.buf_free_sized", "std.rt.buf_copy_val_aligned"])?
         assert ir.contains("cow_pre_1:\n") && ir.contains("cow_hdr_") && ir.contains("cow_do_")
         assert ir.contains("br label %cow_pre_1\n") && std.text.count(ir, "br label %cow_pre_1\n") == 1u64
-        assert ir.contains("cow_call_") && ir.contains("@__blood_buf_cow")
+        assert ir.contains("cow_call_") && ir.contains("@__bloody_buf_cow")
         assert !ir.contains("bs_cow_")
         let fn_ir = std.text.split_once(ir, "define ")?.after
         let call_block = std.text.split_once(std.text.split_once(ir, "\ncow_call_")?.after, "cow_next_")?.before
-        assert call_block.contains("@__blood_buf_cow_")
+        assert call_block.contains("@__bloody_buf_cow_")
         let bb2 = std.text.split_once(fn_ir, "bb_2:")?.after
         let latch = std.text.split_once(bb2, "bb_3:")?.before
         let bb3 = std.text.split_once(std.text.split_once(bb2, "bb_3:")?.after, "}")?.before
         assert latch.contains("br label %bb_1\n") && !latch.contains("cow_pre_1")
-        assert !latch.contains("@__blood_buf_cow") && !bb3.contains("@__blood_buf_cow")
+        assert !latch.contains("@__bloody_buf_cow") && !bb3.contains("@__bloody_buf_cow")
         ir_judge(cc, "cow_hoist_bufset", ir)?
     }
 }
@@ -2616,7 +2616,7 @@ test "cow hoist: emitted struct-field StorePlace hoists into the preheader" {
         let w = cow_t_struct_wire(0x7541u64, cow_t_struct_fn(false))
         let ir = cow_t_emit(w, ["std.rt.buf_free_sized", "std.rt.buf_copy_val_aligned"])?
         assert ir.contains("cow_pre_1:\n") && !ir.contains("bf_cow_")
-        assert ir.contains("cow_call_") && ir.contains("@__blood_buf_cow")
+        assert ir.contains("cow_call_") && ir.contains("@__bloody_buf_cow")
         ir_judge(cc, "cow_hoist_struct", ir)?
     }
 }
@@ -2637,14 +2637,14 @@ test "cow hoist: emitted preheader detaches static rodata once and leaves heap b
         assert ir.contains("cow_pre_1:\n") && ir.contains("cow_call_")
         let sym = fn_symbol(tsym(0x7551u64))
         ir.push("\ndefine i64 @cow_t_run(ptr %b, i64 %i, i64 %j) {\n  %r = call fastcc i64 ${sym}(ptr %b, i64 %i, i64 %j)\n  ret i64 %r\n}\n")
-        let cow_tag = std.text.split_once(std.text.split_once(ir, "@__blood_buf_cow_")?.after, "(")?.before
-        let decl = "declare ptr @__blood_buf_cow_${cow_tag}(ptr nonnull, i64, i64, ptr)\n"
-        let mark = std.text.rfind(ir, "@__blood_buf_cow_${cow_tag}(")?
+        let cow_tag = std.text.split_once(std.text.split_once(ir, "@__bloody_buf_cow_")?.after, "(")?.before
+        let decl = "declare ptr @__bloody_buf_cow_${cow_tag}(ptr nonnull, i64, i64, ptr)\n"
+        let mark = std.text.rfind(ir, "@__bloody_buf_cow_${cow_tag}(")?
         let line_start = std.text.rfind(ir[0..mark], "\ndefine ")? + 1u64
         let close = std.text.find_from(ir, "\n}\n", line_start)? + 3u64
         let patched = std.text.concat(std.text.concat(ir[0..line_start], decl), ir[close..ir.len()])
-        assert patched.contains(decl) && patched.contains("call ptr @__blood_buf_cow_${cow_tag}")
-        let dir = std.os.temp_dir("/tmp", "blood-cow-hoist")?
+        assert patched.contains(decl) && patched.contains("call ptr @__bloody_buf_cow_${cow_tag}")
+        let dir = std.os.temp_dir("/tmp", "bdc-cow-hoist")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         shard_test_write("$dir/cow.ll", patched)?
         shard_test_write("$dir/main.c", cow_t_run_driver_c(cow_tag))?
@@ -2943,20 +2943,20 @@ priv fn emit_swap_triple_probe(ba: Bounds, bb: Bounds, shape: SwapProbeShape) ->
 
 test "BufSwap CheckBounds+SwapPlaces triple elides proved bounds checks per side without duplicating unproved checks" {
     let both_proved = emit_swap_triple_probe(Bounds.Proved, Bounds.Proved, SwapProbeShape.Triple)?
-    assert !both_proved.contains("icmp uge") && !both_proved.contains("__blood_trap_bounds") && !both_proved.contains("buf_copy_val")
+    assert !both_proved.contains("icmp uge") && !both_proved.contains("__bloody_trap_bounds") && !both_proved.contains("buf_copy_val")
     assert both_proved.contains("%swa_") && both_proved.contains("%swb_")
 
     let a_proved = emit_swap_triple_probe(Bounds.Proved, Bounds.Checked, SwapProbeShape.Triple)?
-    assert std.text.count(a_proved, "icmp uge") == 1 && std.text.count(a_proved, "__blood_trap_bounds") == 1
+    assert std.text.count(a_proved, "icmp uge") == 1 && std.text.count(a_proved, "__bloody_trap_bounds") == 1
 
     let b_proved = emit_swap_triple_probe(Bounds.Checked, Bounds.Proved, SwapProbeShape.Triple)?
-    assert std.text.count(b_proved, "icmp uge") == 1 && std.text.count(b_proved, "__blood_trap_bounds") == 1
+    assert std.text.count(b_proved, "icmp uge") == 1 && std.text.count(b_proved, "__bloody_trap_bounds") == 1
 
     let none_proved = emit_swap_triple_probe(Bounds.Checked, Bounds.Checked, SwapProbeShape.Triple)?
-    assert std.text.count(none_proved, "icmp uge") == 2 && std.text.count(none_proved, "__blood_trap_bounds") == 2
+    assert std.text.count(none_proved, "icmp uge") == 2 && std.text.count(none_proved, "__bloody_trap_bounds") == 2
 
     let standalone = emit_swap_triple_probe(Bounds.Checked, Bounds.Checked, SwapProbeShape.Standalone)?
-    assert std.text.count(standalone, "icmp uge") == 2 && std.text.count(standalone, "__blood_trap_bounds") == 2
+    assert std.text.count(standalone, "icmp uge") == 2 && std.text.count(standalone, "__bloody_trap_bounds") == 2
 }
 test "cow intra-block: repeated checked BufSet emits one static guard" {
     provide { std.os.Libc } {
@@ -2977,7 +2977,7 @@ test "cow intra-block: repeated checked BufSet emits one static guard" {
             loop_origin: Option.None,
         }
         let ir = cow_t_emit(cow_t_bufset_wire(0x7551u64, [blk]), ["std.rt.buf_free_sized", "std.rt.buf_copy_val_aligned"])?
-        assert std.text.count(ir, "call ptr @__blood_buf_cow_") == 1u64
+        assert std.text.count(ir, "call ptr @__bloody_buf_cow_") == 1u64
         ir_judge(cc, "cow_local_bufset", ir)?
     }
 }
@@ -3011,7 +3011,7 @@ test "cow intra-block: repeated struct-field StorePlace and Replace emit one sta
         }
         let f = cow_t_base_fn([blk], cow_t_reg_types())
         let ir = cow_t_emit(cow_t_struct_wire(0x7552u64, f), ["std.rt.buf_free_sized", "std.rt.buf_copy_val_aligned"])?
-        assert std.text.count(ir, "call ptr @__blood_buf_cow_") == 1u64
+        assert std.text.count(ir, "call ptr @__bloody_buf_cow_") == 1u64
         ir_judge(cc, "cow_local_struct", ir)?
     }
 }
@@ -3036,7 +3036,7 @@ test "cow intra-block: intervening BufNew store or block edge resets active key"
     let w_kill = cow_t_bufset_wire(0x7553u64, [])
     w_kill.module.functions[0].function = f_kill
     let ir_kill = cow_t_emit(w_kill, ["std.rt.buf_free_sized", "std.rt.buf_copy_val_aligned"])?
-    assert std.text.count(ir_kill, "call ptr @__blood_buf_cow_") == 2u64
+    assert std.text.count(ir_kill, "call ptr @__bloody_buf_cow_") == 2u64
 
     let b0 = BirBlock {
         id: 0u32, label: "b0",
@@ -3058,7 +3058,7 @@ test "cow intra-block: intervening BufNew store or block edge resets active key"
         loop_origin: Option.None,
     }
     let ir_edge = cow_t_emit(cow_t_bufset_wire(0x7554u64, [b0, b1]), ["std.rt.buf_free_sized", "std.rt.buf_copy_val_aligned"])?
-    assert std.text.count(ir_edge, "call ptr @__blood_buf_cow_") == 2u64
+    assert std.text.count(ir_edge, "call ptr @__bloody_buf_cow_") == 2u64
 }
 /// Shared `#986` type/struct table:
 /// - types: `0=u32`, `1=u64`, `2=Node`, `3=Range`, `4=buf<Node>`, `5=Vec<Node>`, `6=buf<u32>`,
@@ -3400,7 +3400,7 @@ test "typed StorePlace on indexed Vec<Struct> and buffer-free fields preserves n
     let ir_ns = ""
     push_place_op(mut ir_ns, mut fe, c, m, mut memo, BirOp.StorePlace { place: p_node_next.clone(), src: 1u32 })?
     push_buf_op(mut ir_ns, mut fe, c, m, mut memo, BirOp.BufSet { place: p_free_buf.clone(), index: 0u32, elem: 1u32, bounds: Bounds.Proved, taken: false })?
-    assert !ir_ns.contains("@__blood_buf_cow") && !ir_ns.contains("%bfsh_") && !ir_ns.contains("%bssh_")
+    assert !ir_ns.contains("@__bloody_buf_cow") && !ir_ns.contains("%bfsh_") && !ir_ns.contains("%bssh_")
 
     // Negative control: unproved `never_static = []` MUST emit COW guards on both writes.
     let c_unp = c.clone(); c_unp.never_static = []
@@ -3411,7 +3411,7 @@ test "typed StorePlace on indexed Vec<Struct> and buffer-free fields preserves n
     let ir_unp = ""
     push_place_op(mut ir_unp, mut fe_unp, c_unp, m, mut memo, BirOp.StorePlace { place: p_node_next, src: 1u32 })?
     push_buf_op(mut ir_unp, mut fe_unp, c_unp, m, mut memo, BirOp.BufSet { place: p_free_buf, index: 0u32, elem: 1u32, bounds: Bounds.Proved, taken: false })?
-    assert ir_unp.contains("@__blood_buf_cow") && ir_unp.contains("%bfsh_") && ir_unp.contains("%bssh_")
+    assert ir_unp.contains("@__bloody_buf_cow") && ir_unp.contains("%bfsh_") && ir_unp.contains("%bssh_")
 
     // Negative controls: `UnionField`, `Deref`, `Variant`, `Slice` index, `Array<Vec>` static write,
     // and `HasStr` field write ALL kill the root.

@@ -1,6 +1,6 @@
 /// Stage each link under unique names, then serialize publication of the image and its
 /// sidecars on the resolved output path. Clean up every scratch path even on failure.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 /// Link inputs and unpublished binary/metadata, unique to this `(pid, nonce)`. When
 /// `scratch_dir` is set, that directory was created exclusively (`mkdir 0700`) for this attempt,
@@ -21,7 +21,7 @@ priv fn link_hex_u64(v: u64) -> str {
     hex
 }
 
-/// Bounded scratch prefix `.blood-link-<16hex-basename>-<pid>-<16hex-nonce>` inside `out_path`'s
+/// Bounded scratch prefix `.bdc-link-<16hex-basename>-<pid>-<16hex-nonce>` inside `out_path`'s
 /// parent directory (or bare when `out_path` has none). Independent of the output basename length
 /// and fixed-width hex for the nonce so derived scratch leaf names stay well under `NAME_MAX`
 /// even for a 255-byte output basename and `nonce = std.u64.MAX`.
@@ -278,7 +278,7 @@ priv fn link_publish_wait(plan: LinkPlan, scratch: LinkScratch, wait_ms: u64) ne
         dsym_stage: scratch.dsym_stage.clone(),
     }
     if plan.state_abi is .Some(hash) {
-        let claim = HotStateAbiV3 { schema: "blood.hot_state_abi.v3", hash: compiler.state_abi_hex(hash, 32) }
+        let claim = HotStateAbiV3 { schema: "bloody.hot_state_abi.v3", hash: compiler.state_abi_hex(hash, 32) }
         write_rsp_exclusive(scratch.state, "${std.json.encode(claim)}\n")?
         sidecars.state_stage = .Some(scratch.state.clone())
     }
@@ -298,7 +298,7 @@ priv fn link_publish_wait(plan: LinkPlan, scratch: LinkScratch, wait_ms: u64) ne
 /// another local user pre-created is not one to lock inside, and a lock never lands directly in
 /// a world-writable sticky `/tmp`.
 priv fn link_open_publish_lock_dir(base: str, uid: u32) -> Option<std.os.DirFd> needs { std.os.Libc } {
-    let dir = path_join_sep(base, "blood-publish-${uid.to_u64()}")
+    let dir = path_join_sep(base, "bdc-publish-${uid.to_u64()}")
     try {
         std.os.mkdir(dir, 448u32)?
     } catch {
@@ -612,7 +612,7 @@ priv fn link_stage_kind_from_pid_nonce(kind: LinkPidNonceKind) -> LinkStageKind 
 }
 
 /// Single canonical pinned private staging directory shared by proof, dSYM, scratch, and Windows
-/// PE staging. Retains `parent_fd`, `dir_fd`, `FileId`, and the best-effort `.blood-stage-owner`
+/// PE staging. Retains `parent_fd`, `dir_fd`, `FileId`, and the best-effort `.bdc-stage-owner`
 /// exclusive lease so teardown always clears through `dir_fd` and re-verifies `parent_fd`/`leaf`.
 priv linear struct PinnedStageDir {
     priv path: str
@@ -625,7 +625,7 @@ priv linear struct PinnedStageDir {
 
 /// Owned private `0700` sibling staging directory pinned by [[PinnedStageDir]]. Staged outputs
 /// live in a dedicated `out/` subdirectory ([[LinkStageDir.payload_path]]) so no user output
-/// basename (including `.blood-stage-owner`) can collide with the metadata file. Release via
+/// basename (including `.bdc-stage-owner`) can collide with the metadata file. Release via
 /// [[LinkStageDir.cleanup]].
 pub linear struct LinkStageDir {
     pub path: str
@@ -669,7 +669,7 @@ priv struct LinkBufferedEntry {
 
 /// Buffer non-owner entry names first (never mutating a directory while reading its `getdents`
 /// cursor), remove every buffered entry descriptor-relatively, then confirm via a fresh `"."`
-/// cursor that at most `.blood-stage-owner` remains (catching NFS `.nfs*` silly-rename files or
+/// cursor that at most `.bdc-stage-owner` remains (catching NFS `.nfs*` silly-rename files or
 /// concurrent child writes before unlinking the marker).
 priv fn link_clear_non_owner_entries(dir_fd: std.os.DirFd) -> bool needs { std.os.Libc } {
     let entries: Vec<LinkBufferedEntry> = []
@@ -729,7 +729,7 @@ priv fn link_clear_non_owner_entries(dir_fd: std.os.DirFd) -> bool needs { std.o
     all_ok && link_dir_only_has_owner(dir_fd)
 }
 
-/// Confirm via a fresh `"."` cursor that `dir_fd` contains at most `.blood-stage-owner`.
+/// Confirm via a fresh `"."` cursor that `dir_fd` contains at most `.bdc-stage-owner`.
 priv fn link_dir_only_has_owner(dir_fd: std.os.DirFd) -> bool needs { std.os.Libc } {
     let scan_res = try dir_fd.open_dir_at(".")
     let scan_fd: std.os.DirFd = match move scan_res {
@@ -751,7 +751,7 @@ priv fn link_dir_only_has_owner(dir_fd: std.os.DirFd) -> bool needs { std.os.Lib
 }
 
 /// Shared owner-last drain step for both creator cleanup and stale sweeping: clears all non-owner
-/// entries while `owner_lock` stays held, releases `owner_lock`, and unlinks `.blood-stage-owner`
+/// entries while `owner_lock` stays held, releases `owner_lock`, and unlinks `.bdc-stage-owner`
 /// only when zero non-owner entries remain.
 priv fn link_drain_and_unlink_owner(
     dir_fd: std.os.DirFd,
@@ -813,8 +813,8 @@ pub fn LinkStageDir.cleanup(move stage: LinkStageDir) needs { std.os.Libc } {
     link_pinned_stage_cleanup(move pinned)
 }
 
-priv const LINK_STAGE_OWNER_FILE: str = ".blood-stage-owner"
-priv const LINK_STAGE_OWNER_MAGIC: str = "blood-link-stage.v1"
+priv const LINK_STAGE_OWNER_FILE: str = ".bdc-stage-owner"
+priv const LINK_STAGE_OWNER_MAGIC: str = "bdc-link-stage.v1"
 priv const LINK_STAGE_MODE_PRIVATE: u16 = 448
 priv const LINK_STAGE_MODE_MASK: u16 = 511
 priv const LINK_STICKY_BIT: u16 = 512
@@ -824,9 +824,9 @@ priv const LINK_SWEEP_MAX_REMOVED: u64 = 64
 priv fn link_stage_prefix(kind: LinkStageKind) -> str {
     match kind {
         .Proof => ".b2-link-"
-        .Dsym => ".blood-dsym-"
-        .WinPe => ".blood-stage-"
-        .Scratch => ".blood-link-"
+        .Dsym => ".bdc-dsym-"
+        .WinPe => ".bdc-stage-"
+        .Scratch => ".bdc-link-"
     }
 }
 
@@ -980,7 +980,7 @@ priv fn link_linux_host_id() -> Option<str> needs { std.os.Libc } {
         link_read_trimmed_ascii_file("/proc/sys/kernel/random/boot_id")
     }
     let .Some(id_text) = raw else { return .None }
-    let digest = std.hash.blake3_derive_key("blood.link.stage.host.v1", id_text)
+    let digest = std.hash.blake3_derive_key("bloody.link.stage.host.v1", id_text)
     let lo = std.bytes.load_u64_le(digest, 0)
     let hi = std.bytes.load_u64_le(digest, 8)
     .Some("${link_hex_u64(lo)}${link_hex_u64(hi)}")
@@ -1072,7 +1072,7 @@ priv fn link_sticky_unlink_safe(is_posix: bool, my_uid: u32, st_p: std.sys.CStat
     is_posix && my_uid != 0 && (std.sys.stat_mode(st_p) & LINK_STICKY_BIT) != 0 && std.sys.stat_uid(st_p) != my_uid
 }
 
-/// Stamp `.blood-stage-owner` inside an already-pinned empty `dir_fd`, acquiring the exclusive
+/// Stamp `.bdc-stage-owner` inside an already-pinned empty `dir_fd`, acquiring the exclusive
 /// non-blocking `flock` lease before writing the payload bytes.
 priv fn link_stage_stamp_owner_fd(dir_fd: std.os.DirFd, payload: str) -> Option<std.os.Fd> needs { std.os.Libc } {
     let flags = std.os.O_RDWR | std.os.O_CREAT | std.os.O_EXCL | std.os.o_nofollow() | std.os.O_CLOEXEC
@@ -1093,7 +1093,7 @@ priv fn link_stage_stamp_owner_fd(dir_fd: std.os.DirFd, payload: str) -> Option<
 /// Create `<parent>/<leaf>` through an already-open `parent_fd` (`mkdir_at_bytes`, falling back
 /// to `std.os.mkdir` only if `parent` is not readable), open `dir_fd` with `O_DIRECTORY |
 /// O_NOFOLLOW`, verify it is empty and matches `fstatat(parent, leaf, NOFOLLOW)`, classify
-/// ownership via [[link_classify_stage_ownership]], normalize `0700` and stamp `.blood-stage-owner`
+/// ownership via [[link_classify_stage_ownership]], normalize `0700` and stamp `.bdc-stage-owner`
 /// when owned, and return a [[PinnedStageDir]].
 priv fn link_create_pinned_stage_dir_with(
     parent: str,
@@ -1556,7 +1556,7 @@ priv fn link_open_stage_dir_in(
 /// Create a private `0700` sibling staging directory for `kind` inside `parent`, sweeping
 /// verified stale Bloody staging directories in `parent` first, pinning the empty created
 /// directory via [[PinnedStageDir]], creating its dedicated `out/` payload subdir through
-/// `dir_fd`, and best-effort stamping an exclusively locked `.blood-stage-owner` lease (if
+/// `dir_fd`, and best-effort stamping an exclusively locked `.bdc-stage-owner` lease (if
 /// stamping fails on an unsupported or synthetic-UID filesystem, the build proceeds and future
 /// sweepers fail closed).
 pub fn link_open_stage_dir(parent: str, kind: LinkStageDirKind) -> LinkStageDir needs { std.os.Libc } fails { std.os.Errno } {

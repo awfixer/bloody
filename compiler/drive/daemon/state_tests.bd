@@ -3,14 +3,14 @@
 /// seal hits, separate-file trait impl changes/removals, type errors, scoped checks, `--frozen`
 /// checks and drift, external writer updates, and external `Session.compact`), plus slot/store
 /// isolation, wrong-branch refusal, missing-`HEAD` cleanup, cache cap override, and LRU eviction.
-namespace blood.drive;
+namespace bloody.drive;
 
 priv fn ds_put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.write(path, std.bytes.of_str(text))?
 }
 
 priv fn ds_inv(move db: str, move branch: str, frozen: bool, move cmd: Command) -> CliInvocation {
-    CliInvocation { db, branch, frozen, format: blood.diag.RenderFormat.Tty, cmd }
+    CliInvocation { db, branch, frozen, format: bloody.diag.RenderFormat.Tty, cmd }
 }
 
 priv fn ds_init_project(root: str) needs { std.os.Libc, std.sys.Fs } fails { std.sys.IoError, std.os.Errno } {
@@ -24,7 +24,7 @@ priv fn ds_init_project(root: str) needs { std.os.Libc, std.sys.Fs } fails { std
 
 test "daemon_state: 20-step edit loop matches cold qv2_run and reuses session and cache" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
+        bloody.dev_x64.enable_test_host_override()
         let dir = std.os.temp_dir(sse_tmp(), "b2-daemon-loop")?
         defer { std.os.remove_all(dir) ?? () }
         let root = "$dir/app"
@@ -34,7 +34,7 @@ test "daemon_state: 20-step edit loop matches cold qv2_run and reuses session an
         let id = k2r_identity()?
         let daemon = daemon_state_new()
         defer daemon_state_close(mut daemon)
-        let prof = blood.drive_core.RunProfile.off()
+        let prof = bloody.drive_core.RunProfile.off()
 
         let base_a = "namespace app.a;\n\npub trait Scale {\n    fn factor(v: Self) -> u64\n}\n\npub struct Val {\n    n: u64\n}\n\npub fn leaf(v: Val) -> u64 {\n    v.n + 1\n}\n"
         let base_b = "namespace app.b;\n\nimpl app.a.Scale for app.a.Val {\n    fn factor(v: app.a.Val) -> u64 { v.n * 2 }\n}\n\npub fn scaled(v: app.a.Val) -> u64 {\n    app.a.Scale.factor(v)\n}\n"
@@ -93,8 +93,8 @@ test "daemon_state: 20-step edit loop matches cold qv2_run and reuses session an
                 ds_put("$root/pkg/a/a.bd", "namespace app.a;\n\npub trait Scale {\n    fn factor(v: Self) -> u64\n}\n\npub struct Val {\n    n: u64\n}\n\npub fn leaf(v: Val) -> u64 {\n    v.n + 12\n}\n")?
             } else if step == 12u64 {
                 // External `Session.compact` bumps checkpoint incarnation without moving head.
-                let ext_s = blood.store_v2.recover_tip(k2_store_dir(res_db))?
-                let cuts = blood.store_v2.Cuts {}
+                let ext_s = bloody.store_v2.recover_tip(k2_store_dir(res_db))?
+                let cuts = bloody.store_v2.Cuts {}
                 let _ = ext_s.compact(mut cuts)?
                 compact_misses = daemon_state_stats(daemon).session_misses
                 ds_put("$root/pkg/a/a.bd", "namespace app.a;\n\npub trait Scale {\n    fn factor(v: Self) -> u64\n}\n\npub struct Val {\n    n: u64\n}\n\npub fn leaf(v: Val) -> u64 {\n    v.n + 13\n}\n")?
@@ -156,7 +156,7 @@ test "daemon_state: 20-step edit loop matches cold qv2_run and reuses session an
 
 test "daemon_state: slot isolation, wrong branch, missing head, cap override, and LRU eviction" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
+        bloody.dev_x64.enable_test_host_override()
         let dir = std.os.temp_dir(sse_tmp(), "b2-daemon-slots")?
         defer { std.os.remove_all(dir) ?? () }
         let root = "$dir/app"
@@ -164,7 +164,7 @@ test "daemon_state: slot isolation, wrong branch, missing head, cap override, an
         let id = k2r_identity()?
         let daemon = daemon_state_new()
         defer daemon_state_close(mut daemon)
-        let prof = blood.drive_core.RunProfile.off()
+        let prof = bloody.drive_core.RunProfile.off()
 
         let db_a = "$dir/db-a"
         let db_b = "$dir/db-b"
@@ -209,8 +209,8 @@ test "daemon_state: slot isolation, wrong branch, missing head, cap override, an
         let store_a = k2_store_dir(db_a)
         let sel_dir = "$db_a/k2-cache/image/cursor"
         let sel_r = daemon_state_take_store(mut daemon, db_a, "main", sel_dir)
-        let sel_s = blood.query.QuerySession.open(store_a)?
-        assert blood.query.ResidentState.put_session(mut sel_r, move sel_s)
+        let sel_s = bloody.query.QuerySession.open(store_a)?
+        assert bloody.query.ResidentState.put_session(mut sel_r, move sel_s)
         daemon_state_put_store(mut daemon, db_a, "main", sel_dir, move sel_r)
         assert daemon_state_store_count(daemon, db_a, "main") == 2u64
 
@@ -218,18 +218,18 @@ test "daemon_state: slot isolation, wrong branch, missing head, cap override, an
         // slot, keeping stats monotonic.
         daemon_state_close(mut daemon)
         let misses_pre_empty = daemon_state_stats(daemon).session_misses
-        let tmp_empty = blood.query.ResidentState.new()
-        let _ = blood.query.ResidentState.take_session(mut tmp_empty, "")
+        let tmp_empty = bloody.query.ResidentState.new()
+        let _ = bloody.query.ResidentState.take_session(mut tmp_empty, "")
         daemon_state_put_store(mut daemon, "/valid-db", "main", "/valid-db/k2", move tmp_empty)
-        let tmp_no_db = blood.query.ResidentState.new()
-        let _ = blood.query.ResidentState.take_session(mut tmp_no_db, "")
-        let s_no_db = blood.query.QuerySession.open(store_a)?
-        assert blood.query.ResidentState.put_session(mut tmp_no_db, move s_no_db)
+        let tmp_no_db = bloody.query.ResidentState.new()
+        let _ = bloody.query.ResidentState.take_session(mut tmp_no_db, "")
+        let s_no_db = bloody.query.QuerySession.open(store_a)?
+        assert bloody.query.ResidentState.put_session(mut tmp_no_db, move s_no_db)
         daemon_state_put_store(mut daemon, "", "main", "/x", move tmp_no_db)
-        let tmp_no_store = blood.query.ResidentState.new()
-        let _ = blood.query.ResidentState.take_session(mut tmp_no_store, "")
-        let s_no_store = blood.query.QuerySession.open(store_a)?
-        assert blood.query.ResidentState.put_session(mut tmp_no_store, move s_no_store)
+        let tmp_no_store = bloody.query.ResidentState.new()
+        let _ = bloody.query.ResidentState.take_session(mut tmp_no_store, "")
+        let s_no_store = bloody.query.QuerySession.open(store_a)?
+        assert bloody.query.ResidentState.put_session(mut tmp_no_store, move s_no_store)
         daemon_state_put_store(mut daemon, "/valid-db", "main", "", move tmp_no_store)
         assert daemon_state_slot_count(daemon) == 0u64
         assert daemon_state_stats(daemon).session_misses == misses_pre_empty + 3u64
@@ -240,18 +240,18 @@ test "daemon_state: slot isolation, wrong branch, missing head, cap override, an
         for i in 0u64..MAX_DAEMON_SLOTS {
             let db = "/lru-db-$i"
             let r = daemon_state_take_store(mut daemon, db, "main", "$db/k2")
-            let _ = blood.query.ResidentState.take_session(mut r, "")
-            let s = blood.query.QuerySession.open(store_a)?
-            assert blood.query.ResidentState.put_session(mut r, move s)
+            let _ = bloody.query.ResidentState.take_session(mut r, "")
+            let s = bloody.query.QuerySession.open(store_a)?
+            assert bloody.query.ResidentState.put_session(mut r, move s)
             daemon_state_put_store(mut daemon, db, "main", "$db/k2", move r)
         }
         assert daemon_state_slot_count(daemon) == MAX_DAEMON_SLOTS
         let touched = daemon_state_take_store(mut daemon, "/lru-db-0", "main", "/lru-db-0/k2")
         daemon_state_put_store(mut daemon, "/lru-db-0", "main", "/lru-db-0/k2", move touched)
         let extra = daemon_state_take_store(mut daemon, "/lru-db-extra", "main", "/lru-db-extra/k2")
-        let _ = blood.query.ResidentState.take_session(mut extra, "")
-        let extra_s = blood.query.QuerySession.open(store_a)?
-        assert blood.query.ResidentState.put_session(mut extra, move extra_s)
+        let _ = bloody.query.ResidentState.take_session(mut extra, "")
+        let extra_s = bloody.query.QuerySession.open(store_a)?
+        assert bloody.query.ResidentState.put_session(mut extra, move extra_s)
         daemon_state_put_store(mut daemon, "/lru-db-extra", "main", "/lru-db-extra/k2", move extra)
         assert daemon_state_slot_count(daemon) == MAX_DAEMON_SLOTS
         assert daemon_state_has_slot(daemon, "/lru-db-0", "main")
@@ -264,9 +264,9 @@ test "daemon_state: slot isolation, wrong branch, missing head, cap override, an
         for j in 0u64..(MAX_SLOT_STORES + 2u64) {
             let sdir = "/lru-db-0/s-$j"
             let r = daemon_state_take_store(mut daemon, "/lru-db-0", "main", sdir)
-            let _ = blood.query.ResidentState.take_session(mut r, "")
-            let s = blood.query.QuerySession.open(store_a)?
-            assert blood.query.ResidentState.put_session(mut r, move s)
+            let _ = bloody.query.ResidentState.take_session(mut r, "")
+            let s = bloody.query.QuerySession.open(store_a)?
+            assert bloody.query.ResidentState.put_session(mut r, move s)
             daemon_state_put_store(mut daemon, "/lru-db-0", "main", sdir, move r)
         }
         assert daemon_state_store_count(daemon, "/lru-db-0", "main") == MAX_SLOT_STORES

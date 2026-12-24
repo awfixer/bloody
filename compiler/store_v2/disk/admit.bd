@@ -1,12 +1,12 @@
 /// Demand resolution and snapshot prepare/admit paths.
-namespace blood.store_v2;
+namespace bloody.store_v2;
 
 @derive(Copy)
 priv enum SidecarState {
     Inactive
     Active {
         backing_admitted_len: u64
-        verified_backing_at: Option<(u64, blood_core.SnapshotId)>
+        verified_backing_at: Option<(u64, bloody_core.SnapshotId)>
     }
 }
 
@@ -35,7 +35,7 @@ pub fn Session.can_sidecar(s: Session) -> bool {
         && !s.backing_index_disabled
 }
 
-priv fn empty_sentinel(a: blood_core.ContentDigest, b: blood_core.ContentDigest, c: blood_core.ContentDigest) -> Store {
+priv fn empty_sentinel(a: bloody_core.ContentDigest, b: bloody_core.ContentDigest, c: bloody_core.ContentDigest) -> Store {
     for w in 0u64..4u64 {
         let s = Store.new(w, "")
         if s.scope != a && s.scope != b && s.scope != c { return move s }
@@ -82,7 +82,7 @@ pub fn Session.restore_sidecar(mut s: Session, move image: Store, move mark: Sid
     let prev = move s.store
     s.store = move image
     if mark.state is .Active { backing_admitted_len, verified_backing_at } {
-        let from_backing: Set<blood_core.ContentDigest> = []
+        let from_backing: Set<bloody_core.ContentDigest> = []
         while s.backing_admitted.len() > backing_admitted_len {
             let h = s.backing_admitted.pop() ?? break
             let _ = from_backing.insert(h)
@@ -118,7 +118,7 @@ pub fn Session.restore_sidecar(mut s: Session, move image: Store, move mark: Sid
 /// metadata and backing bookkeeping, then guarantees the replacement empty sentinel's scope
 /// differs from the previous store scope, `lent_scope`, and `anchor.fence.scope`. `mark` is
 /// accepted to pair with [[Session.lend_sidecar]].
-pub fn Session.abort_sidecar(mut s: Session, mark: SidecarMark, lent_scope: blood_core.ContentDigest) {
+pub fn Session.abort_sidecar(mut s: Session, mark: SidecarMark, lent_scope: bloody_core.ContentDigest) {
     let _ = mark
     let cur_scope = s.store.fence().scope
     let anchor_scope = s.anchor.fence.scope
@@ -142,14 +142,14 @@ fn Session.satisfy(mut s: Session, file: std.os.Fd, mut bfd: Option<std.os.Fd>, 
 }
 
 @derive(Eq, Hash, Copy)
-priv struct TreeSlot { root: blood_core.ContentDigest, route: u64 }
+priv struct TreeSlot { root: bloody_core.ContentDigest, route: u64 }
 
 priv struct PrepareAdmit {
     seen_slots: Set<TreeSlot>
     seen_paths: Set<str>
-    seen_refs: Set<blood_core.DefId>
-    seen_buckets: Set<blood_core.ContentDigest>
-    dirs: Map<blood_core.ContentDigest, Vec<Link>>
+    seen_refs: Set<bloody_core.DefId>
+    seen_buckets: Set<bloody_core.ContentDigest>
+    dirs: Map<bloody_core.ContentDigest, Vec<Link>>
 }
 
 priv fn prepare_admit_new() -> PrepareAdmit {
@@ -158,7 +158,7 @@ priv fn prepare_admit_new() -> PrepareAdmit {
 
 /// Load `h` if missing. `DiskFault.Corrupt` returns `false` so pre-admission stops
 /// early and lets `commit_batch` surface the exact conflict or corruption order.
-priv fn admit_page_soft(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, h: blood_core.ContentDigest) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_page_soft(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, h: bloody_core.ContentDigest) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     try {
         s.load_page(fd, mut bfd, h)?
         true
@@ -168,7 +168,7 @@ priv fn admit_page_soft(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd
     }
 }
 
-priv fn admit_dir_slot(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, dir: blood_core.ContentDigest, slot: u64) -> Option<blood_core.ContentDigest> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_dir_slot(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, dir: bloody_core.ContentDigest, slot: u64) -> Option<bloody_core.ContentDigest> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if !pa.dirs.contains(dir) {
         if !(admit_page_soft(mut s, fd, mut bfd, dir)?) { return .None }
         let links = forest_links(s.store.pages, dir) ?? return .None
@@ -179,10 +179,10 @@ priv fn admit_dir_slot(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut 
             if link.slot == slot { return .Some(link.address) }
         }
     }
-    .Some(blood_core.ContentDigest.zero())
+    .Some(bloody_core.ContentDigest.zero())
 }
 
-priv fn admit_tree_key(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, root: blood_core.ContentDigest, key: [u8]) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_tree_key(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, root: bloody_core.ContentDigest, key: [u8]) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if root.is_zero() { return true }
     let r = route(key)
     if !pa.seen_slots.insert(TreeSlot { root, route: r }) { return true }
@@ -195,19 +195,19 @@ priv fn admit_tree_key(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut 
     admit_page_soft(mut s, fd, mut bfd, leaf)?
 }
 
-priv fn admit_path_claims(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, root: blood_core.ContentDigest, path: blood_core.WorkspacePath) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_path_claims(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, root: bloody_core.ContentDigest, path: bloody_core.WorkspacePath) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if root.is_zero() { return true }
     let text = path.text()
     if pa.seen_paths.contains_str(text) { return true }
     let owned = text.to_owned()
-    let tk = blood_core.packed(owned)
+    let tk = bloody_core.packed(owned)
     let _ = pa.seen_paths.insert(move owned)
     for i in 0..text.len {
         if text.byte(i) == '/' {
             let pv: view str = text[0..i]
             if !pa.seen_paths.contains_str(pv) {
                 let prefix = pv.to_owned()
-                let pk = blood_core.packed(prefix)
+                let pk = bloody_core.packed(prefix)
                 let _ = pa.seen_paths.insert(move prefix)
                 if !(admit_tree_key(mut s, mut pa, fd, mut bfd, root, pk.view_of())?) { return false }
             }
@@ -216,8 +216,8 @@ priv fn admit_path_claims(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, m
     admit_tree_key(mut s, mut pa, fd, mut bfd, root, tk.view_of())?
 }
 
-priv fn admit_name(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, ix: Indexes, name: blood_core.DefName) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
-    let nk = blood_core.packed(name_id(name))
+priv fn admit_name(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, ix: Indexes, name: bloody_core.DefName) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+    let nk = bloody_core.packed(name_id(name))
     if !(admit_tree_key(mut s, mut pa, fd, mut bfd, ix.names, nk.view_of())?) { return false }
     if (try source_path(name)).ok() is .Some(sp) {
         if !(admit_path_claims(mut s, mut pa, fd, mut bfd, ix.asset_paths, sp)?) { return false }
@@ -225,32 +225,32 @@ priv fn admit_name(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd:
     true
 }
 
-priv fn admit_buckets(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, root: blood_core.ContentDigest, form: [u8]) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_buckets(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, root: bloody_core.ContentDigest, form: [u8]) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if root.is_zero() { return true }
     let (_, buckets) = form_buckets(form) ?? return true
     for bucket in buckets {
         if pa.seen_buckets.insert(bucket) {
-            let bk = blood_core.packed(bucket)
+            let bk = bloody_core.packed(bucket)
             if !(admit_tree_key(mut s, mut pa, fd, mut bfd, root, bk.view_of())?) { return false }
         }
     }
     true
 }
 
-priv fn admit_ref(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, tip: blood_core.Snapshot, ix: Indexes, target: blood_core.DefId) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_ref(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, tip: bloody_core.Snapshot, ix: Indexes, target: bloody_core.DefId) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if !pa.seen_refs.insert(target) { return true }
-    let tk = blood_core.packed(target)
+    let tk = bloody_core.packed(target)
     if !(admit_tree_key(mut s, mut pa, fd, mut bfd, ix.references, tk.view_of())?) { return false }
     admit_tree_key(mut s, mut pa, fd, mut bfd, tip.image.definitions, tk.view_of())?
 }
 
-priv fn admit_def_entry(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, snap: blood_core.Snapshot, id: blood_core.DefId) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
-    let key = blood_core.packed(id)
+priv fn admit_def_entry(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, snap: bloody_core.Snapshot, id: bloody_core.DefId) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+    let key = bloody_core.packed(id)
     if !(admit_tree_key(mut s, mut pa, fd, mut bfd, snap.image.definitions, key.view_of())?) { return false }
     admit_tree_key(mut s, mut pa, fd, mut bfd, snap.image.bindings, key.view_of())?
 }
 
-priv fn admit_def_tip(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, tip: blood_core.Snapshot, ix: Indexes, id: blood_core.DefId, need_name: bool, need_body: bool) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_def_tip(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, tip: bloody_core.Snapshot, ix: Indexes, id: bloody_core.DefId, need_name: bool, need_body: bool) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if !(admit_def_entry(mut s, mut pa, fd, mut bfd, tip, id)?) { return false }
     if !need_name && !need_body { return true }
     let found = s.store.pages.definition(tip, id) ?? return false
@@ -269,14 +269,14 @@ priv fn admit_def_tip(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut b
     true
 }
 
-priv fn admit_draft_refs(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, base: blood_core.Snapshot, tip: blood_core.Snapshot, ix: Indexes, rebasing: bool, body: blood_core.DefDraft, mut has_local: bool) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_draft_refs(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, base: bloody_core.Snapshot, tip: bloody_core.Snapshot, ix: Indexes, rebasing: bool, body: bloody_core.DefDraft, mut has_local: bool) -> bool needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if !(admit_buckets(mut s, mut pa, fd, mut bfd, ix.candidates, body.form.view_of())?) { return false }
     for slot in body.slots {
         match slot {
             .Bound(target) => {
                 if !(admit_ref(mut s, mut pa, fd, mut bfd, tip, ix, target)?) { return false }
                 if rebasing {
-                    let tk = blood_core.packed(target)
+                    let tk = bloody_core.packed(target)
                     if !(admit_tree_key(mut s, mut pa, fd, mut bfd, base.image.definitions, tk.view_of())?) { return false }
                 }
             }
@@ -289,7 +289,7 @@ priv fn admit_draft_refs(mut s: Session, mut pa: PrepareAdmit, fd: std.os.Fd, mu
 /// Pre-admit every radix page and body blob referenced by `edits` before invoking
 /// `commit_batch`, avoiding a quadratic full-batch restart per cold `Demand` fault.
 /// Only caches verified immutable pages; never mutates `pending`, `tip`, or `issued`.
-priv fn prepare_admit(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, base: blood_core.Snapshot, edits: [blood_core.EditOp]) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn prepare_admit(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, base: bloody_core.Snapshot, edits: [bloody_core.EditOp]) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if !s.store.knows(base) || s.store.serial == std.u64.MAX { return }
     let tip = s.current()
     let rebasing = base != tip
@@ -329,12 +329,12 @@ priv fn prepare_admit(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>,
                     if !(admit_def_entry(mut s, mut pa, fd, mut bfd, base, id)?) { return }
                 }
                 if !(admit_def_tip(mut s, mut pa, fd, mut bfd, tip, ix, id, true, true)?) { return }
-                let key = blood_core.packed(id)
+                let key = bloody_core.packed(id)
                 if !(admit_tree_key(mut s, mut pa, fd, mut bfd, ix.references, key.view_of())?) { return }
                 if !(admit_tree_key(mut s, mut pa, fd, mut bfd, ix.retired, key.view_of())?) { return }
             }
             .PutAsset { spec, .. } => {
-                let pk = blood_core.packed(blood_core.path_id(spec.path))
+                let pk = bloody_core.packed(bloody_core.path_id(spec.path))
                 if rebasing {
                     if !(admit_tree_key(mut s, mut pa, fd, mut bfd, base.image.assets, pk.view_of())?) { return }
                 }
@@ -350,7 +350,7 @@ priv fn prepare_admit(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>,
                 }
             }
             .DeleteAsset(path) => {
-                let pk = blood_core.packed(blood_core.path_id(path))
+                let pk = bloody_core.packed(bloody_core.path_id(path))
                 if rebasing {
                     if !(admit_tree_key(mut s, mut pa, fd, mut bfd, base.image.assets, pk.view_of())?) { return }
                 }
@@ -364,12 +364,12 @@ priv fn prepare_admit(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>,
     let issued = s.store.issued
     let writer = s.store.writer
     for i in 0..fresh_count {
-        let id = blood_core.DefId { hi: writer, lo: issued + 1 + i }
+        let id = bloody_core.DefId { hi: writer, lo: issued + 1 + i }
         if rebasing {
             if !(admit_def_entry(mut s, mut pa, fd, mut bfd, base, id)?) { return }
         }
         if !(admit_def_entry(mut s, mut pa, fd, mut bfd, tip, id)?) { return }
-        let key = blood_core.packed(id)
+        let key = bloody_core.packed(id)
         if !(admit_tree_key(mut s, mut pa, fd, mut bfd, ix.retired, key.view_of())?) { return }
         if has_local {
             if !(admit_tree_key(mut s, mut pa, fd, mut bfd, ix.references, key.view_of())?) { return }
@@ -377,7 +377,7 @@ priv fn prepare_admit(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>,
     }
 }
 
-priv fn prepare_counted(mut s: Session, base: blood_core.Snapshot, move edits: Vec<blood_core.EditOp>) -> (Result<blood_core.Snapshot, blood_core.Conflict>, u64) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn prepare_counted(mut s: Session, base: bloody_core.Snapshot, move edits: Vec<bloody_core.EditOp>) -> (Result<bloody_core.Snapshot, bloody_core.Conflict>, u64) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     errdefer { s.store.cancel_retry() }
     let fd = read_part(s.dir, s.anchor.format, "objects")?
     defer std.sys.close_quiet(move fd)
@@ -386,9 +386,9 @@ priv fn prepare_counted(mut s: Session, base: blood_core.Snapshot, move edits: V
     if s.sparse && (!s.latest || s.current() != base) { admit_history_with(mut s, fd)? }
     prepare_admit(mut s, fd, mut bfd, base, edits.view_of())?
     let attempts = 0u64
-    let result = loop (ops: Vec<blood_core.EditOp> = move edits) {
+    let result = loop (ops: Vec<bloody_core.EditOp> = move edits) {
         attempts += 1
-        let outcome = blood_core.BloodStore.commit_batch(mut s.store, base, move ops)
+        let outcome = bloody_core.BloodStore.commit_batch(mut s.store, base, move ops)
         if s.store.missing() is .Some(miss) {
             s.satisfy(fd, mut bfd, miss)?
             continue(s.store.interrupted()?)
@@ -402,14 +402,14 @@ priv fn prepare_counted(mut s: Session, base: blood_core.Snapshot, move edits: V
 /// Cold candidates pre-admit the pages and bodies referenced by `edits` before
 /// calling `commit_batch`, keeping the replay loop only as a fallback.
 /// Neither a rejected intent nor an incomplete admission can move the cursor.
-pub fn Session.prepare(mut s: Session, base: blood_core.Snapshot, move edits: Vec<blood_core.EditOp>) -> Result<blood_core.Snapshot, blood_core.Conflict> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+pub fn Session.prepare(mut s: Session, base: bloody_core.Snapshot, move edits: Vec<bloody_core.EditOp>) -> Result<bloody_core.Snapshot, bloody_core.Conflict> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let (result, _) = prepare_counted(mut s, base, move edits)?
     result
 }
 
 /// A staged library prefix and its seal belong to the cursor that staged them:
 /// a moved cursor must never pin pages for a tree it no longer heads.
-pub fn Session.checkout(mut s: Session, at: blood_core.Snapshot) needs { std.sys.Fs } fails { blood_core.SourceFault, DiskFault, std.sys.IoError } {
+pub fn Session.checkout(mut s: Session, at: bloody_core.Snapshot) needs { std.sys.Fs } fails { bloody_core.SourceFault, DiskFault, std.sys.IoError } {
     s.admit_history()?
     s.store.select(at)?
     s.prefix = 0
@@ -417,7 +417,7 @@ pub fn Session.checkout(mut s: Session, at: blood_core.Snapshot) needs { std.sys
     s.clear_backing_genesis_table()
 }
 
-pub fn Session.admit_delta(mut s: Session, base: blood_core.SnapshotId) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+pub fn Session.admit_delta(mut s: Session, base: bloody_core.SnapshotId) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if s.durable_count == 0 { fail DiskFault.Corrupt }
     if !s.sparse && s.store.version(base) is .None { fail DiskFault.Unavailable }
     let fd = read_part(s.dir, s.anchor.format, "objects")?
@@ -430,7 +430,7 @@ pub fn Session.admit_delta(mut s: Session, base: blood_core.SnapshotId) needs { 
 }
 
 /// Admit the endpoint diff's pages, candidates, and names, then return the changes from `base` to the tip.
-fn Session.admit_delta_between(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, base: blood_core.Snapshot) -> Changes needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+fn Session.admit_delta_between(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, base: bloody_core.Snapshot) -> Changes needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let tip = s.current()
     // Admit every page the endpoint diff visits before walking it. Satisfying one demand at a
     // time restarts the walk from its roots per cold page, which is quadratic from genesis.
@@ -457,10 +457,10 @@ fn Session.admit_delta_between(mut s: Session, fd: std.os.Fd, mut bfd: Option<st
 
 /// Admit both sides of one endpoint diff a level at a time, descending only where the two trees
 /// differ, so the diff that follows reads resident pages only.
-fn Session.admit_diff(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, a: blood_core.ContentDigest, b: blood_core.ContentDigest) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
-    let level: Vec<(blood_core.ContentDigest, blood_core.ContentDigest)> = [(a, b)]
+fn Session.admit_diff(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, a: bloody_core.ContentDigest, b: bloody_core.ContentDigest) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+    let level: Vec<(bloody_core.ContentDigest, bloody_core.ContentDigest)> = [(a, b)]
     for depth in 0..TREE_DEPTH + 1 {
-        let next: Vec<(blood_core.ContentDigest, blood_core.ContentDigest)> = []
+        let next: Vec<(bloody_core.ContentDigest, bloody_core.ContentDigest)> = []
         for (x, y) in level {
             if x == y { continue }
             s.reads.delta_nodes += 1
@@ -474,21 +474,21 @@ fn Session.admit_diff(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>,
     }
 }
 
-priv fn input_demand(s: Session, key: blood_core.InputKey) -> Option<blood_core.ContentDigest> fails { DiskFault, blood_core.SourceFault } {
-    let miss: Option<blood_core.ContentDigest> = try {
+priv fn input_demand(s: Session, key: bloody_core.InputKey) -> Option<bloody_core.ContentDigest> fails { DiskFault, bloody_core.SourceFault } {
+    let miss: Option<bloody_core.ContentDigest> = try {
         let _ = s.store.pages.read(s.current(), key)?
-        Option<blood_core.ContentDigest>.None
+        Option<bloody_core.ContentDigest>.None
     } catch {
         Demand { address, damaged, bulk } => {
             if damaged || bulk || address.is_zero() || s.store.pages.has(address) { fail DiskFault.Corrupt }
-            Option<blood_core.ContentDigest>.Some(address)
+            Option<bloody_core.ContentDigest>.Some(address)
         }
         _ => ?
     }
     miss
 }
 
-priv fn admit_input_with(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, key: blood_core.InputKey) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError, blood_core.SourceFault } {
+priv fn admit_input_with(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, key: bloody_core.InputKey) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError, bloody_core.SourceFault } {
     loop {
         let .Some(address) = input_demand(s, key)? else { break }
         s.load_page(fd, mut bfd, address)?
@@ -498,7 +498,7 @@ priv fn admit_input_with(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.F
 /// Admit `key`'s missing pages into `s`. Opens `objects` at most once (zero times
 /// when already resident) and closes it before returning: `Session` is not linear
 /// and holds no open descriptors between calls, avoiding leaks and pinned packs.
-pub fn Session.admit_input(mut s: Session, key: blood_core.InputKey) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError, blood_core.SourceFault } {
+pub fn Session.admit_input(mut s: Session, key: bloody_core.InputKey) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError, bloody_core.SourceFault } {
     let .Some(address) = input_demand(s, key)? else { return }
     let fd = read_part(s.dir, s.anchor.format, "objects")?
     defer std.sys.close_quiet(move fd)
@@ -511,7 +511,7 @@ pub fn Session.admit_input(mut s: Session, key: blood_core.InputKey) needs { std
 /// Admit every missing page across `keys` while holding at most one scoped
 /// `objects` descriptor (zero opens when every key is already resident).
 /// Preserves `DiskFault.Superseded` via `read_part` when the incarnation retired.
-pub fn Session.admit_inputs(mut s: Session, keys: [blood_core.InputKey]) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError, blood_core.SourceFault } {
+pub fn Session.admit_inputs(mut s: Session, keys: [bloody_core.InputKey]) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError, bloody_core.SourceFault } {
     for i in 0..keys.len {
         let .Some(address) = input_demand(s, keys[i])? else { continue }
         let fd = read_part(s.dir, s.anchor.format, "objects")?
@@ -544,7 +544,7 @@ priv enum AdmitJob {
         start: u64
         page: Option<IndexPage>
         raw: Vec<u8>
-        wants: Vec<(u64, blood_core.ContentDigest)>
+        wants: Vec<(u64, bloody_core.ContentDigest)>
     }
     Span {
         base_at: u64
@@ -556,8 +556,8 @@ priv enum AdmitJob {
 priv enum AdmitResult {
     Corrupt
     Ok {
-        index: Option<(blood_core.ContentDigest, Vec<Locator>)>
-        items: Vec<(u64, blood_core.ContentDigest, Vec<u8>)>
+        index: Option<(bloody_core.ContentDigest, Vec<Locator>)>
+        items: Vec<(u64, bloody_core.ContentDigest, Vec<u8>)>
     }
 }
 
@@ -572,7 +572,7 @@ priv struct AdmitBatchState {
 /// Intersect `rows` (sorted ascending by `address`) with `wants` (sorted ascending by digest),
 /// appending each matching `(index, row)` to `picks`. Shared by [[verify_admit_job]] and
 /// [[admit_batch_block]].
-priv fn merge_sorted_wants(rows: [Locator], wants: [(u64, blood_core.ContentDigest)], mut picks: Vec<(u64, Locator)>) {
+priv fn merge_sorted_wants(rows: [Locator], wants: [(u64, bloody_core.ContentDigest)], mut picks: Vec<(u64, Locator)>) {
     let ri = 0u64
     let wi = 0u64
     while ri < rows.len() && wi < wants.len() {
@@ -592,12 +592,12 @@ priv fn merge_sorted_wants(rows: [Locator], wants: [(u64, blood_core.ContentDige
 
 /// Slice and verify each `(idx, row)` against `raw` (anchored at file offset `base_at`),
 /// returning `.None` if any payload's `blob_id` disagrees with `row.address`.
-priv fn verify_admit_picks(raw: [u8], base_at: u64, picks: [(u64, Locator)]) -> Option<Vec<(u64, blood_core.ContentDigest, Vec<u8>)>> {
-    let items: Vec<(u64, blood_core.ContentDigest, Vec<u8>)> = Vec.with_capacity(picks.len())
+priv fn verify_admit_picks(raw: [u8], base_at: u64, picks: [(u64, Locator)]) -> Option<Vec<(u64, bloody_core.ContentDigest, Vec<u8>)>> {
+    let items: Vec<(u64, bloody_core.ContentDigest, Vec<u8>)> = Vec.with_capacity(picks.len())
     for (idx, row) in picks {
         let off = row.at - base_at
         let slice = raw[off..off + row.len]
-        if blood_core.blob_id(slice) != row.address { return .None }
+        if bloody_core.blob_id(slice) != row.address { return .None }
         items.push((idx, row.address, slice.to_vec()))
     }
     .Some(move items)
@@ -683,11 +683,11 @@ priv fn admit_load_block_index(mut s: Session, fd: std.os.Fd, block: Block, star
     if page is .Some(p) {
         let _ = find_row_in_leaf(fd, p, p.first, [], mut s.blocks, mut s.reads)?
     } else {
-        let _ = find_row_in_block(fd, block, start, blood_core.ContentDigest.zero(), [], mut s.blocks, mut s.reads)?
+        let _ = find_row_in_block(fd, block, start, bloody_core.ContentDigest.zero(), [], mut s.blocks, mut s.reads)?
     }
 }
 
-priv fn admit_batch_block(mut s: Session, fd: std.os.Fd, block: Block, start: u64, page: Option<IndexPage>, wants: [(u64, blood_core.ContentDigest)], mut st: AdmitBatchState) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_batch_block(mut s: Session, fd: std.os.Fd, block: Block, start: u64, page: Option<IndexPage>, wants: [(u64, bloody_core.ContentDigest)], mut st: AdmitBatchState) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     if wants.len() == 0u64 { return }
     let cached = s.blocks.contains(block.index.address)
     if !cached && wants.len() >= 2u64 && block.index.at >= start && block.index.len <= MAX_OBJECT && block.index.at - start <= MAX_OBJECT - block.index.len {
@@ -748,12 +748,12 @@ priv fn admit_batch_block(mut s: Session, fd: std.os.Fd, block: Block, start: u6
     }
 }
 
-priv fn admit_batch_segment(mut s: Session, fd: std.os.Fd, seg_idx: u64, missing: [blood_core.ContentDigest], mut st: AdmitBatchState) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_batch_segment(mut s: Session, fd: std.os.Fd, seg_idx: u64, missing: [bloody_core.ContentDigest], mut st: AdmitBatchState) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let n = missing.len()
     let n_blocks = s.frames[seg_idx].directory.len()
     let start = s.frames[seg_idx].start
     let mi = 0u64
-    let wants: Vec<(u64, blood_core.ContentDigest)> = []
+    let wants: Vec<(u64, bloody_core.ContentDigest)> = []
     for bi in 0u64..n_blocks {
         if st.rem == 0u64 { break }
         let block = s.frames[seg_idx].directory[bi]
@@ -791,10 +791,10 @@ priv fn admit_batch_segment(mut s: Session, fd: std.os.Fd, seg_idx: u64, missing
     flush_admit_jobs(mut s, mut st)?
 }
 
-priv fn admit_batch_base(mut s: Session, fd: std.os.Fd, tree: IndexTree, missing: [blood_core.ContentDigest], mut st: AdmitBatchState) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn admit_batch_base(mut s: Session, fd: std.os.Fd, tree: IndexTree, missing: [bloody_core.ContentDigest], mut st: AdmitBatchState) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let n = missing.len()
     let mi = 0u64
-    let wants: Vec<(u64, blood_core.ContentDigest)> = []
+    let wants: Vec<(u64, bloody_core.ContentDigest)> = []
     while mi < n && st.rem != 0u64 {
         while mi < n && st.done[mi] { mi += 1u64 }
         if mi == n { break }
@@ -818,8 +818,8 @@ priv fn admit_batch_base(mut s: Session, fd: std.os.Fd, tree: IndexTree, missing
 /// delegates to [[Session.load_page]]; for large batches sorts by `digest_order`, reads
 /// overlapping 128-object blocks in contiguous spans following [[object_lookup_tier]], and verifies
 /// digests in bounded parallel chunks before inserting via [[forest_admit_verified]].
-priv fn Session.admit_batch(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, digests: [blood_core.ContentDigest]) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
-    let missing: Vec<blood_core.ContentDigest> = []
+priv fn Session.admit_batch(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, digests: [bloody_core.ContentDigest]) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+    let missing: Vec<bloody_core.ContentDigest> = []
     for h in digests {
         if !h.is_zero() && !s.store.pages.has(h) { missing.push(h) }
     }
@@ -852,9 +852,9 @@ priv fn Session.admit_batch(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.o
     }
 }
 
-priv fn admit_trees(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, roots: [blood_core.ContentDigest]) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
-    let seen_roots: Set<blood_core.ContentDigest> = Set.new()
-    let level: Vec<blood_core.ContentDigest> = []
+priv fn admit_trees(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, roots: [bloody_core.ContentDigest]) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+    let seen_roots: Set<bloody_core.ContentDigest> = Set.new()
+    let level: Vec<bloody_core.ContentDigest> = []
     for root in roots {
         if !root.is_zero() && seen_roots.insert(root) { level.push(root) }
     }
@@ -869,7 +869,7 @@ priv fn admit_trees(mut s: Session, fd: std.os.Fd, mut bfd: Option<std.os.Fd>, r
 /// Cold catalog admission: only the head's definitions and bindings trees, one
 /// level at a time, never the history `audit` scrubs. A row still missing after
 /// admission is authoritative damage.
-pub fn Session.admit_catalog(mut s: Session) -> Vec<blood_core.DefEntry> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+pub fn Session.admit_catalog(mut s: Session) -> Vec<bloody_core.DefEntry> needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let head = s.current()
     let fd = read_part(s.dir, s.anchor.format, "objects")?
     defer std.sys.close_quiet(move fd)
@@ -911,21 +911,21 @@ pub fn Session.current_on_disk(s: Session) -> bool needs { std.sys.Fs } fails { 
 
 /// Owned across the next admission. None means the pinned source actually
 /// answered absent; an absent entry in the recorder means "ask the host".
-pub struct InputValue { pub bytes: Option<Vec<u8>>, pub stability: blood_core.Stability }
+pub struct InputValue { pub bytes: Option<Vec<u8>>, pub stability: bloody_core.Stability }
 
-priv fn copy_input<S: blood_core.SnapshotSource>(source: S, head: blood_core.SnapshotId, key: blood_core.InputKey) -> InputValue fails { blood_core.SourceFault } {
-    let input = blood_core.SnapshotSource.fetch(source, head, key)?
+priv fn copy_input<S: bloody_core.SnapshotSource>(source: S, head: bloody_core.SnapshotId, key: bloody_core.InputKey) -> InputValue fails { bloody_core.SourceFault } {
+    let input = bloody_core.SnapshotSource.fetch(source, head, key)?
     let bytes: Option<Vec<u8>> = if input.bytes is .Some(b) { .Some(b.to_vec()) } else { .None }
     InputValue { bytes, stability: input.stability }
 }
 
 /// Single-key adapter for a host with its own scheduler. Never broaden a
 /// failed fetch to enumeration. Unsupported selectors still fail on admission.
-pub fn Session.fetch_input(mut s: Session, fence: blood_core.PublishFence, key: blood_core.InputKey) -> InputValue needs { std.sys.Fs } fails { DiskFault, std.sys.IoError, blood_core.SourceFault } {
-    if s.view().fence() != fence { fail blood_core.SourceFault.Superseded }
+pub fn Session.fetch_input(mut s: Session, fence: bloody_core.PublishFence, key: bloody_core.InputKey) -> InputValue needs { std.sys.Fs } fails { DiskFault, std.sys.IoError, bloody_core.SourceFault } {
+    if s.view().fence() != fence { fail bloody_core.SourceFault.Superseded }
     s.store.prepare_routing()
     try { return copy_input(s.view(), fence.head, key)? } catch {
-        blood_core.SourceFault.Unavailable => s.admit_input(key)?
+        bloody_core.SourceFault.Unavailable => s.admit_input(key)?
         _ => ?
     }
     s.store.prepare_routing()

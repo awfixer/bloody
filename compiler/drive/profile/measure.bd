@@ -1,5 +1,5 @@
 /// Child-process stdio/spawn helpers, measurement loops, and thread sweeps for `bdc profile`.
-namespace blood.drive;
+namespace bloody.drive;
 
 /// Stdout and stderr redirect paths for a profiled child (`"/dev/null"` discards a stream).
 struct ProfStdio { stdout_path: str, stderr_path: str }
@@ -91,8 +91,8 @@ priv fn prof_spawn_win(bin: str, args: Vec<str>, io: ProfStdio, custom_env: Vec<
 /// Spawns `bin` on POSIX with `stdin`/`stdout`/`stderr` isolated and, when `stats_path != ""`,
 /// creates `stats_path` (`O_CREAT | O_EXCL | O_NOFOLLOW`, mode `0o600`) directly on child fd
 /// `PROFILE_STATS_FD` (without `O_CLOEXEC`, never leaking an fd in the parent or deadlocking on
-/// a pipe) with `BLOOD_PROFILE_STATS_FD` (and optionally `BLOOD_PROFILE_ALLOC_SITES=1` / `BLOOD_PROFILE_HEAP_LIVE=1`) set.
-/// Always strips inherited `BLOOD_PROFILE_*` stats env vars when `stats_path == ""`.
+/// a pipe) with `BDC_PROFILE_STATS_FD` (and optionally `BDC_PROFILE_ALLOC_SITES=1` / `BDC_PROFILE_HEAP_LIVE=1`) set.
+/// Always strips inherited `BDC_PROFILE_*` stats env vars when `stats_path == ""`.
 /// On Windows, `CreateProcessW` via `std.sys.SystemProcess` does not pass arbitrary POSIX FDs, so
 /// `stats_path` is ignored and callers receive no runtime stats record (static relocs still work).
 priv fn prof_spawn_env_stats(bin: str, args: Vec<str>, io: ProfStdio, custom_env: Vec<str>, stats_path: str, stats_sites: bool, stats_live: bool, hw: std.perf.HwCounters) -> (u64, std.perf.RusageDelta, std.perf.HwExtended, std.sys.Exit) needs { std.os.Libc } fails { std.os.Errno } {
@@ -133,7 +133,7 @@ priv fn prof_spawn_env(bin: str, args: Vec<str>, io: ProfStdio, custom_env: Vec<
 }
 /// Runs one untimed pass on POSIX capturing exact cross-thread allocation totals, optional
 /// per-site runtime breakdown (`want_sites`), and optional exit live-heap breakdown (`want_live`)
-/// over `BLOOD_PROFILE_STATS_FD`.
+/// over `BDC_PROFILE_STATS_FD`.
 /// Returns `Option.None` on Windows/WASM, disallowed exit status, or missing/malformed stats file.
 priv fn prof_run_alloc_stats(bin: str, args: Vec<str>, rdir: str, custom_env: Vec<str>, want_sites: bool, want_live: bool, allow_exit: Vec<u8>, glue_labels: Map<str, ProfGlueLabel>) -> Option<ProfParsedStats> needs { std.os.Libc } {
     if std.os.target_os() >= 2u8 { return Option<ProfParsedStats>.None }
@@ -173,7 +173,7 @@ priv struct ProfRssTarget {
 
 /// Returns `true` when a Linux `wait4(2)` child RSS reading may be floored by the parent
 /// process's own peak RSS (Linux updates a direct child's `signal->maxrss` from the inherited
-/// `mm_struct` on `execve`, so a 400 MiB `blood` parent hides a 10 MiB child).
+/// `mm_struct` on `execve`, so a 400 MiB `bloody` parent hides a 10 MiB child).
 priv fn prof_linux_rss_needs_probe(child_rss: Option<u64>, parent_peak_rss: Option<u64>) -> bool {
     let Option.Some(child) = child_rss else { return false }
     let Option.Some(parent) = parent_peak_rss else { return true }
@@ -201,7 +201,7 @@ priv fn prof_runs_have_allowed_exit(runs: Vec<ProfileRun>, allow_exit: Vec<u8>) 
 
 /// Runs `bin` as a grandchild of a tiny `wait4(2)` helper (GNU `time -q -o FILE -f %M --` when
 /// `is_gnu_time` is `true`, otherwise the scratch C trampoline taking `FILE` as `argv[1]`) so the
-/// child's `ru_maxrss` is measured from the tiny helper's address space instead of `blood`'s.
+/// child's `ru_maxrss` is measured from the tiny helper's address space instead of `bloody`'s.
 priv fn prof_run_linux_rss_with_tool(
     tool: str,
     is_gnu_time: bool,
@@ -297,7 +297,7 @@ priv fn prof_probe_linux_rss(
 ) -> Option<u64> needs { std.os.Libc, std.sys.Fs } {
     if !(std.os.target() is .Linux) { return Option<u64>.None }
     if backend is ProfLinuxRssBackend.Unchecked {
-        match blood.drive_core.find_host_tool("time", blood.drive_core.ToolKind.Plain) {
+        match bloody.drive_core.find_host_tool("time", bloody.drive_core.ToolKind.Plain) {
             Option.Some(tp) => {
                 if prof_run_linux_rss_with_tool(tp, true, bin, args, rdir, custom_env, allow_exit) is Option.Some(bytes) {
                     backend = ProfLinuxRssBackend.GnuTime { path: tp }
@@ -389,13 +389,13 @@ priv fn prof_refresh_linux_rss(
         Option.Some(dl) => {
             let b_rss: Option<u64> = match base_bin_rss {
                 Option.Some(bytes) => Option.Some(bytes)
-                Option.None => if prof_linux_rss_needs_probe(dl.blood.rss_bytes, self_peak) && prof_runs_have_allowed_exit(dl.blood.run_results, t.allow_exit) {
+                Option.None => if prof_linux_rss_needs_probe(dl.bloody.rss_bytes, self_peak) && prof_runs_have_allowed_exit(dl.bloody.run_results, t.allow_exit) {
                     match prof_probe_linux_rss(mut backend, t.cc_path, t.rdir, t.bin, t.args, [], t.allow_exit) {
                         Option.Some(bytes) => Option.Some(bytes)
-                        Option.None => dl.blood.rss_bytes
+                        Option.None => dl.bloody.rss_bytes
                     }
                 } else {
-                    dl.blood.rss_bytes
+                    dl.bloody.rss_bytes
                 }
             }
             let r_rss: Option<u64> = match t.rival_argv {
@@ -409,10 +409,10 @@ priv fn prof_refresh_linux_rss(
                 }
                 _ => dl.rival.rss_bytes
             }
-            if b_rss != dl.blood.rss_bytes || r_rss != dl.rival.rss_bytes {
-                let bside = ProfileDuelSide { rss_bytes: b_rss, ..dl.blood.clone() }
+            if b_rss != dl.bloody.rss_bytes || r_rss != dl.rival.rss_bytes {
+                let bside = ProfileDuelSide { rss_bytes: b_rss, ..dl.bloody.clone() }
                 let rside = ProfileDuelSide { rss_bytes: r_rss, ..dl.rival.clone() }
-                Option.Some(ProfileDuel { blood: bside, rival: rside, rss_ratio: prof_ratio_opt(r_rss, b_rss), ..dl.clone() })
+                Option.Some(ProfileDuel { bloody: bside, rival: rside, rss_ratio: prof_ratio_opt(r_rss, b_rss), ..dl.clone() })
             } else {
                 Option<ProfileDuel>.None
             }
@@ -461,8 +461,8 @@ priv fn prof_run_error_rendered(
     phase: ProfRunPhase,
     error: ProfRunError,
     allow_no_checksum_hint: bool,
-    fmt: blood.diag.RenderFormat,
-) -> blood.diag.Rendered {
+    fmt: bloody.diag.RenderFormat,
+) -> bloody.diag.Rendered {
     match error {
         ProfRunError.Os { code } => {
             let phase_name = match phase {
@@ -494,11 +494,11 @@ priv fn prof_run_error_rendered(
 /// embedded NUL path, or an OS `open`/`stat_fd`/`read_at` error).
 priv fn prof_read_child_stdout(path: str, max_bytes: u64) -> std.bytes.Bytes needs { std.sys.Fs } fails { ProfRunError } {
     let fd = try { std.sys.Fs.open(path, std.sys.OpenHow.ReadNonBlock)? } catch {
-        std.sys.IoError { kind, .. } => fail .Os { code: blood.drive_core.fs_code(kind) }
+        std.sys.IoError { kind, .. } => fail .Os { code: bloody.drive_core.fs_code(kind) }
     }
     defer std.sys.Fs.close_quiet(move fd)
     let st = try { std.sys.Fs.stat_fd(fd)? } catch {
-        std.sys.IoError { kind, .. } => fail .Os { code: blood.drive_core.fs_code(kind) }
+        std.sys.IoError { kind, .. } => fail .Os { code: bloody.drive_core.fs_code(kind) }
     }
     if !(st.kind is std.sys.FileKind.File) {
         let code = if st.kind is std.sys.FileKind.Dir { std.os.EISDIR } else { std.os.EINVAL }
@@ -533,7 +533,7 @@ priv fn prof_read_child_stdout(path: str, max_bytes: u64) -> std.bytes.Bytes nee
         let rem_file = std.sys.MAX_FILE_LEN - total
         let step = if want > rem_file { rem_file } else { want }
         let n = try { std.sys.Fs.read_at(fd, total, step, mut out)? } catch {
-            std.sys.IoError { kind, .. } => fail .Os { code: blood.drive_core.fs_code(kind) }
+            std.sys.IoError { kind, .. } => fail .Os { code: bloody.drive_core.fs_code(kind) }
         }
         if n == 0u64 { return out }
         if n > rem_allow || out.len() > max_bytes {
@@ -544,7 +544,7 @@ priv fn prof_read_child_stdout(path: str, max_bytes: u64) -> std.bytes.Bytes nee
     if total == max_bytes && total < std.sys.MAX_FILE_LEN {
         let probe = std.bytes.Bytes.with_capacity(1u64)
         let extra = try { std.sys.Fs.read_at(fd, total, 1u64, mut probe)? } catch {
-            std.sys.IoError { kind, .. } => fail .Os { code: blood.drive_core.fs_code(kind) }
+            std.sys.IoError { kind, .. } => fail .Os { code: bloody.drive_core.fs_code(kind) }
         }
         if extra > 0u64 {
             fail ProfRunError.OutputTooLarge { stream: ProfCaptureStream.Stdout, limit: max_bytes }

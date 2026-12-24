@@ -1,6 +1,6 @@
 /// Shared compiler stage identity and verification mode: `StageId`, `StageUnknown`, `StageSlot`,
 /// `StageIds`, and `VerifyMode`.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 /// What certifies the code that computed a kept answer:
 /// - `PerStage`: the closure hash of this stage's own code plus any outside tools it runs.
@@ -8,8 +8,8 @@ namespace blood.drive_core;
 ///   per-stage identity is unavailable, e.g. under cross-stage LTO).
 @derive(Eq, std.Hash, bind.Pack, Copy)
 pub enum StageId {
-    PerStage { code: blood.Hash, tools: blood.Hash = blood.zero_hash() }
-    WholeImage { image: blood.Hash, tools: blood.Hash = blood.zero_hash() }
+    PerStage { code: bloody.Hash, tools: bloody.Hash = bloody.zero_hash() }
+    WholeImage { image: bloody.Hash, tools: bloody.Hash = bloody.zero_hash() }
 }
 
 /// Neither a per-stage hash nor a whole-image hash was available: fail closed instead of
@@ -18,20 +18,20 @@ pub enum StageId {
 pub struct StageUnknown {}
 
 /// Whole-image stage identity with no outside tools.
-pub fn StageId.whole_image(image: blood.Hash) -> StageId {
-    StageId.WholeImage { image, tools: blood.zero_hash() }
+pub fn StageId.whole_image(image: bloody.Hash) -> StageId {
+    StageId.WholeImage { image, tools: bloody.zero_hash() }
 }
 
 /// Per-stage identity with optional outside tools hash.
-pub fn StageId.per_stage(code: blood.Hash, tools: blood.Hash) -> StageId {
+pub fn StageId.per_stage(code: bloody.Hash, tools: bloody.Hash) -> StageId {
     StageId.PerStage { code, tools }
 }
 
 /// Single digest of `s` for a stage hash.
-pub fn StageId.digest(s: StageId) -> blood.Hash {
+pub fn StageId.digest(s: StageId) -> bloody.Hash {
     let bytes: Vec<u8> = Vec.new()
     bind.Pack.pack(s, mut bytes.items)
-    blood.digest("b2.kept.stage.v1", bytes.view_of())
+    bloody.digest("b2.kept.stage.v1", bytes.view_of())
 }
 
 /// Which compiler stage computes a request; selects one `StageId` from `StageIds`.
@@ -50,18 +50,18 @@ pub struct StageIds {
 
 /// One slot's whole-image `StageId`: the image hash domain-separated by the slot's name, so two
 /// slots never claim one `StageLane` or mix their `.idx` buckets and blobs in one shard.
-priv fn rcpt_whole_image_stage(image: blood.Hash, slot: str) -> StageId {
+priv fn rcpt_whole_image_stage(image: bloody.Hash, slot: str) -> StageId {
     let buf: Vec<u8> = Vec.with_capacity<u8>(40u64 + slot.len())
-    blood.codec.put_hash(mut buf, image)
-    let sb = blood.codec.pack(slot)
+    bloody.codec.put_hash(mut buf, image)
+    let sb = bloody.codec.pack(slot)
     buf.push_bytes(sb.view_of())
-    StageId.whole_image(blood.digest("b2.kept.whole-image-stage.v1", buf.view_of()))
+    StageId.whole_image(bloody.digest("b2.kept.whole-image-stage.v1", buf.view_of()))
 }
 
 /// Build `StageIds` from one certified whole-image hash, deriving a distinct certified stage per
 /// slot; fails `StageUnknown` if the image hash is zero.
-pub fn StageIds.whole_image(image: blood.Hash) -> StageIds fails { StageUnknown } {
-    if image.eq(blood.zero_hash()) { fail StageUnknown {} }
+pub fn StageIds.whole_image(image: bloody.Hash) -> StageIds fails { StageUnknown } {
+    if image.eq(bloody.zero_hash()) { fail StageUnknown {} }
     StageIds {
         sig: rcpt_whole_image_stage(image, "sig")
         check: rcpt_whole_image_stage(image, "check")
@@ -73,8 +73,8 @@ pub fn StageIds.whole_image(image: blood.Hash) -> StageIds fails { StageUnknown 
 
 /// `StageIds` for a run that must never persist: one id derived from `by`, never a magic constant.
 pub fn StageIds.ephemeral(by: str) -> StageIds {
-    let bytes = blood.codec.pack(by)
-    let image = blood.digest("b2.kept.ephemeral.v1", bytes.view_of())
+    let bytes = bloody.codec.pack(by)
+    let image = bloody.digest("b2.kept.ephemeral.v1", bytes.view_of())
     let s = StageId.WholeImage { image }
     StageIds { sig: s, check: s, access: s, body: s, emit: s }
 }
@@ -82,10 +82,10 @@ pub fn StageIds.ephemeral(by: str) -> StageIds {
 /// Whether a find hands a held row back as kept, or recomputes it, read once at
 /// `ReceiptBank.open`:
 /// - `Remember` (`0`, `off`, unset/empty, or unknown): the ordinary reuse; a held row is a hit.
-/// - `Verify` (`BLOOD_VERIFY=1` or `BLOOD_VERIFY=full`): full
+/// - `Verify` (`BDC_VERIFY=1` or `BDC_VERIFY=full`): full
 ///   clean-room verification. Every hit recomputes and the seal fails `Conflict` when the
 ///   recomputed bytes differ, so a whole run re-derives every receipt it asks for.
-/// - `Dirty` (`BLOOD_VERIFY=dirty`): verified reuse. Clean
+/// - `Dirty` (`BDC_VERIFY=dirty`): verified reuse. Clean
 ///   rows are hits at `Remember` speed while a changed definition misses by content addressing
 ///   (its key and stage hash both moved) and is recomputed and sealed like any fresh row; the
 ///   drive layer re-runs the tests it picked instead of trusting a cached suite verdict. A
@@ -93,7 +93,7 @@ pub fn StageIds.ephemeral(by: str) -> StageIds {
 @derive(Eq, Copy)
 pub enum VerifyMode { Remember, Verify, Dirty }
 
-/// Parse a `BLOOD_VERIFY` value (`1`/`full` = `Verify`, `dirty` = `Dirty`,
+/// Parse a `BDC_VERIFY` value (`1`/`full` = `Verify`, `dirty` = `Dirty`,
 /// `0`/`off`/empty/anything else = `Remember`).
 pub fn VerifyMode.parse(raw: str) -> VerifyMode {
     if raw == "1" || raw == "full" {
@@ -105,18 +105,18 @@ pub fn VerifyMode.parse(raw: str) -> VerifyMode {
     }
 }
 
-/// Read `BLOOD_VERIFY` from the environment via [[std.sys.env_knob]]; defaults to `VerifyMode.Remember`.
+/// Read `BDC_VERIFY` from the environment via [[std.sys.env_knob]]; defaults to `VerifyMode.Remember`.
 pub fn VerifyMode.from_env() -> VerifyMode needs { std.os.Libc } {
     let raw: str = provide { std.sys.SystemEnv } { std.sys.env_knob("VERIFY") } ?? ""
     VerifyMode.parse(raw)
 }
 
-/// Canonical `BLOOD_VERIFY` telemetry tag when verification is active (`Verify` ->
-/// `"BLOOD_VERIFY=1"`, `Dirty` -> `"BLOOD_VERIFY=dirty"`), or `None` in `Remember`.
+/// Canonical `BDC_VERIFY` telemetry tag when verification is active (`Verify` ->
+/// `"BDC_VERIFY=1"`, `Dirty` -> `"BDC_VERIFY=dirty"`), or `None` in `Remember`.
 pub fn VerifyMode.telemetry_env(mode: VerifyMode) -> Option<str> {
     match mode {
-        VerifyMode.Verify => Option<str>.Some("BLOOD_VERIFY=1")
-        VerifyMode.Dirty => Option<str>.Some("BLOOD_VERIFY=dirty")
+        VerifyMode.Verify => Option<str>.Some("BDC_VERIFY=1")
+        VerifyMode.Dirty => Option<str>.Some("BDC_VERIFY=dirty")
         VerifyMode.Remember => Option<str>.None
     }
 }
@@ -125,16 +125,16 @@ pub fn VerifyMode.telemetry_env(mode: VerifyMode) -> Option<str> {
 /// and record formats that decide what stored bytes mean. Every format
 /// version is read from the constant that owns it, so bumping one moves the vintage in the same
 /// edit; `store_vintage_domains` lists them once.
-pub fn store_vintage() -> blood.Hash {
+pub fn store_vintage() -> bloody.Hash {
     let domains = store_vintage_domains()
     let bytes: Vec<u8> = Vec.with_capacity<u8>(domains.len())
     for i in 0..domains.len() { bytes.push(domains.byte(i)) }
-    blood.digest("b2.store.vintage.v1", bytes.view_of())
+    bloody.digest("b2.store.vintage.v1", bytes.view_of())
 }
 
 /// The domain list `store_vintage` digests, in order: one entry per live K2/ingest/codec identity
 /// domain and record format that decides what stored bytes mean. `store_vintage_tests.bd` pins
 /// each constant and the resulting digest.
 pub fn store_vintage_domains() -> str {
-    "${blood.ingest.RECORD_KEY_DOMAIN}|${blood.ingest.LINEAGE_DOMAIN}|${blood.ingest.PRIVATE_KEY_DOMAIN}|b2.store.slot-form.v${blood.ingest.SLOT_FORM_VERSION}|${blood.ingest.SLOT_DEF_DOMAIN}|${blood.ingest.SOURCEMAP_DOMAIN}|${blood.codec.DEF_DOMAIN}|${blood.codec.STEM_DOMAIN}|${blood.codec.IFACE_STEM_DOMAIN}|blood.group.v1|blood.member.v1|blood.origin.v1|${blood.SIG_HASH_DOMAIN}|${blood.FACTS_SIG_DOMAIN}|${blood.SOLVED_UNIT_DOMAIN}"
+    "${bloody.ingest.RECORD_KEY_DOMAIN}|${bloody.ingest.LINEAGE_DOMAIN}|${bloody.ingest.PRIVATE_KEY_DOMAIN}|b2.store.slot-form.v${bloody.ingest.SLOT_FORM_VERSION}|${bloody.ingest.SLOT_DEF_DOMAIN}|${bloody.ingest.SOURCEMAP_DOMAIN}|${bloody.codec.DEF_DOMAIN}|${bloody.codec.STEM_DOMAIN}|${bloody.codec.IFACE_STEM_DOMAIN}|bloody.group.v1|bloody.member.v1|bloody.origin.v1|${bloody.SIG_HASH_DOMAIN}|${bloody.FACTS_SIG_DOMAIN}|${bloody.SOLVED_UNIT_DOMAIN}"
 }

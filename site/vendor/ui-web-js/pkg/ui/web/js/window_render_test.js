@@ -35,7 +35,7 @@ function makeFakeWasm(overrides = {}) {
     __wasm_call_ctors() { calls.ctors++ },
     open_surface() { return 1n },
     close_surface() { return 1 },
-    blood_alloc(len) {
+    bloody_alloc(len) {
       calls.allocs.push(len)
       if (failNextAlloc) { failNextAlloc = false; return 0 }
       const ptr = (bump + 15) & ~15
@@ -43,7 +43,7 @@ function makeFakeWasm(overrides = {}) {
       bump = ptr + len
       return ptr
     },
-    blood_free(ptr, len) { calls.frees.push([ptr, len]) },
+    bloody_free(ptr, len) { calls.frees.push([ptr, len]) },
     step_surface(handle, nowNs, kind, mods, a, b, headerPtr) {
       calls.steps.push({ handle, nowNs, kind, mods, a, b })
       const dv = new DataView(memory.buffer, headerPtr, 128)
@@ -152,7 +152,7 @@ async function withMockWasm(exports, fn) {
   })
 }
 
-// 2. ensurePlane 32-bit overflow throws RangeError without calling blood_alloc or setting dead.
+// 2. ensurePlane 32-bit overflow throws RangeError without calling bloody_alloc or setting dead.
 {
   const fake = makeFakeWasm()
   await withMockWasm(fake.exports, async () => {
@@ -163,7 +163,7 @@ async function withMockWasm(exports, fn) {
     assert.equal(fake.calls.allocs.length, allocsBefore)
     assert.equal(win.dead, false)
 
-    // Failed blood_alloc (returns 0) leaves cap unset (0) and does not poison dead.
+    // Failed bloody_alloc (returns 0) leaves cap unset (0) and does not poison dead.
     fake.headerState.quads = 2
     fake.setFailNextAlloc()
     assert.throws(() => win.step(2), /Wasm allocation failed/)
@@ -1514,14 +1514,14 @@ function makeMockWindow() {
 
 // 18. openWindow closes handle if header allocation fails (and skips close_surface after a trap).
 {
-  // 18a. blood_alloc returning 0 closes handle and leaves live handle table empty.
+  // 18a. bloody_alloc returning 0 closes handle and leaves live handle table empty.
   {
     const live = new Set()
     const closed = []
     const fake = makeFakeWasm({
       open_surface() { live.add(42n); return 42n },
       close_surface(h) { live.delete(h); closed.push(h); return 1 },
-      blood_alloc() { return 0 },
+      bloody_alloc() { return 0 },
     })
     await withMockWasm(fake.exports, async () => {
       await assert.rejects(() => openWindow(new Uint8Array(0), 100, 100, false), /Wasm allocation failed/)
@@ -1531,14 +1531,14 @@ function makeMockWindow() {
     assert.deepEqual(fake.calls.frees, [])
   }
 
-  // 18b. blood_alloc returning an out-of-bounds pointer closes handle without freeing it.
+  // 18b. bloody_alloc returning an out-of-bounds pointer closes handle without freeing it.
   {
     const live = new Set()
     const closed = []
     const fake = makeFakeWasm({
       open_surface() { live.add(43n); return 43n },
       close_surface(h) { live.delete(h); closed.push(h); return 1 },
-      blood_alloc() { return fake.memory.buffer.byteLength - 64 },
+      bloody_alloc() { return fake.memory.buffer.byteLength - 64 },
     })
     await withMockWasm(fake.exports, async () => {
       await assert.rejects(() => openWindow(new Uint8Array(0), 100, 100, false), RangeError)
@@ -1555,7 +1555,7 @@ function makeMockWindow() {
     const fake = makeFakeWasm({
       open_surface() { live.add(44n); return 44n },
       close_surface(h) { closeCalls++; live.delete(h); throw Error('close boom') },
-      blood_alloc() { throw Error('alloc boom') },
+      bloody_alloc() { throw Error('alloc boom') },
     })
     await withMockWasm(fake.exports, async () => {
       await assert.rejects(() => openWindow(new Uint8Array(0), 100, 100, false), /alloc boom/)
@@ -1570,8 +1570,8 @@ function makeMockWindow() {
     const fake = makeFakeWasm({
       open_surface() { return 45n },
       close_surface() { closeCalls++; return 1 },
-      __blood_last_trap_ptr() { return 64 },
-      blood_alloc() {
+      __bloody_last_trap_ptr() { return 64 },
+      bloody_alloc() {
         const dv = new DataView(fake.memory.buffer)
         const name = new TextEncoder().encode('alloc_hdr')
         new Uint8Array(fake.memory.buffer, 128, name.length).set(name)
@@ -1585,13 +1585,13 @@ function makeMockWindow() {
     await withMockWasm(fake.exports, async () => {
       await assert.rejects(
         () => openWindow(new Uint8Array(0), 100, 100, false),
-        /Blood Wasm trap kind=5 expr=11 in alloc_hdr/,
+        /Bloody Wasm trap kind=5 expr=11 in alloc_hdr/,
       )
     })
     assert.equal(closeCalls, 0)
   }
 
-  // 18e. Failed open_surface (0n) throws without calling blood_alloc or close_surface.
+  // 18e. Failed open_surface (0n) throws without calling bloody_alloc or close_surface.
   {
     let closeCalls = 0
     const fake = makeFakeWasm({
@@ -1970,24 +1970,24 @@ function makeMockWindow() {
     undefined,
     {},
     { memory: mem },
-    { __blood_last_trap_ptr: () => 16 },
-    { memory: mem, __blood_last_trap_ptr: 'not-a-fn' },
-    { memory: emptyMem, __blood_last_trap_ptr: () => 0 },
-    { memory: emptyMem, __blood_last_trap_ptr: () => 4 },
-    { memory: mem, __blood_last_trap_ptr: () => 0 },
-    { memory: mem, __blood_last_trap_ptr: () => -1 },
-    { memory: mem, __blood_last_trap_ptr: () => -16 },
-    { memory: mem, __blood_last_trap_ptr: () => NaN },
-    { memory: mem, __blood_last_trap_ptr: () => size - 15 },
-    { memory: mem, __blood_last_trap_ptr: () => size },
-    { memory: mem, __blood_last_trap_ptr: () => 0xffffffff },
+    { __bloody_last_trap_ptr: () => 16 },
+    { memory: mem, __bloody_last_trap_ptr: 'not-a-fn' },
+    { memory: emptyMem, __bloody_last_trap_ptr: () => 0 },
+    { memory: emptyMem, __bloody_last_trap_ptr: () => 4 },
+    { memory: mem, __bloody_last_trap_ptr: () => 0 },
+    { memory: mem, __bloody_last_trap_ptr: () => -1 },
+    { memory: mem, __bloody_last_trap_ptr: () => -16 },
+    { memory: mem, __bloody_last_trap_ptr: () => NaN },
+    { memory: mem, __bloody_last_trap_ptr: () => size - 15 },
+    { memory: mem, __bloody_last_trap_ptr: () => size },
+    { memory: mem, __bloody_last_trap_ptr: () => 0xffffffff },
   ]) {
     assert.equal(decodeTrap(bad), null)
   }
 
   // All-zero record leaves original error intact and wraps non-Error values.
   writeTrap(32, 0, 0, 0, 0)
-  const zeroExp = { memory: mem, __blood_last_trap_ptr: () => 32 }
+  const zeroExp = { memory: mem, __bloody_last_trap_ptr: () => 32 }
   assert.deepEqual(decodeTrap(zeroExp), { kind: 0, exprId: 0, fnWord: 0, fnLen: 0, fn: '' })
   const origErr = Error('unreachable')
   assert.equal(formatTrap(zeroExp, origErr), origErr)
@@ -1998,23 +1998,23 @@ function makeMockWindow() {
 
   // fnLen = 0 (numeric fnWord and zero fnWord).
   writeTrap(64, 3, 9, 77, 0)
-  assert.equal(formatTrap({ memory: mem, __blood_last_trap_ptr: () => 64 }, origErr).message, 'Blood Wasm trap kind=3 expr=9 (fn #77)')
+  assert.equal(formatTrap({ memory: mem, __bloody_last_trap_ptr: () => 64 }, origErr).message, 'Bloody Wasm trap kind=3 expr=9 (fn #77)')
   writeTrap(64, 3, 9, 0, 0)
-  assert.equal(formatTrap({ memory: mem, __blood_last_trap_ptr: () => 64 }, origErr).message, 'Blood Wasm trap kind=3 expr=9')
+  assert.equal(formatTrap({ memory: mem, __bloody_last_trap_ptr: () => 64 }, origErr).message, 'Bloody Wasm trap kind=3 expr=9')
 
   // fnWord + fnLen overflow / OOB yields empty fn without throwing.
   for (const [fw, fl] of [[size - 2, 4], [size, 1], [0xffffffff, 1], [0xffffffff, 0xffffffff]]) {
     writeTrap(64, 2, 8, fw, fl)
-    assert.deepEqual(decodeTrap({ memory: mem, __blood_last_trap_ptr: () => 64 }), { kind: 2, exprId: 8, fnWord: fw, fnLen: fl, fn: '' })
+    assert.deepEqual(decodeTrap({ memory: mem, __bloody_last_trap_ptr: () => 64 }), { kind: 2, exprId: 8, fnWord: fw, fnLen: fl, fn: '' })
   }
 
   // Exact end-of-memory record and valid UTF-8 function name.
   const nameBytes = new TextEncoder().encode('ui_web.step_α')
   new Uint8Array(mem.buffer, 256, nameBytes.length).set(nameBytes)
   writeTrap(size - 16, 7, 42, 256, nameBytes.length)
-  const validExp = { memory: mem, __blood_last_trap_ptr: () => size - 16 }
+  const validExp = { memory: mem, __bloody_last_trap_ptr: () => size - 16 }
   assert.deepEqual(decodeTrap(validExp), { kind: 7, exprId: 42, fnWord: 256, fnLen: nameBytes.length, fn: 'ui_web.step_α' })
-  assert.equal(formatTrap(validExp, origErr).message, 'Blood Wasm trap kind=7 expr=42 in ui_web.step_α')
+  assert.equal(formatTrap(validExp, origErr).message, 'Bloody Wasm trap kind=7 expr=42 in ui_web.step_α')
 }
 
 // 22. host.js start() guards missing optional preview chrome IDs and rejects missing required IDs.
@@ -2859,7 +2859,7 @@ function makeMockWindow() {
     stop()
   })
 
-  // Non-trap edit failure (blood_alloc returns 0 -> Error, ui.dead stays false) clears the pending
+  // Non-trap edit failure (bloody_alloc returns 0 -> Error, ui.dead stays false) clears the pending
   // rAF/timer without tearing down the live host, reports the error once, and never steps again.
   for (const mode of ['raf', 'timer']) {
     await withHostEnv({}, async ({ doc, surface, access, winObj, fake, rafs, timers, cancelledRafs, cancelledTimers, getClosed, getDisconnected }) => {
@@ -3729,7 +3729,7 @@ function makeMockWindow() {
     sync({ ring: true, focus: 1n, focusRev: 0n, selection: [0, 0], controls }, false)
     assert.equal(access.classList.contains('pointer-focus'), true)
     assert.equal(accessOverlay.classList.contains('pointer-focus'), true)
-    assert.equal(access.classList.contains('blood-focus'), false)
+    assert.equal(access.classList.contains('bloody-focus'), false)
     const inp = access.children[0]
     const ovInp = accessOverlay.children[0]
     inp.focus()
@@ -3747,7 +3747,7 @@ function makeMockWindow() {
 
     sync({ ring: true, focus: 1n, focusRev: 0n, selection: [0, 0], controls }, false)
     assert.equal(access.classList.contains('pointer-focus'), false)
-    assert.equal(access.classList.contains('blood-focus'), true)
+    assert.equal(access.classList.contains('bloody-focus'), true)
 
     // Escape inside #access <input> and #access-overlay <textarea> fires EV.key(27); composing/mods/select ignored.
     const ovArea = makeEl('textarea')
@@ -3993,7 +3993,7 @@ function makeMockWindow() {
     clickDown(1)
     assert.equal(hAccess.classList.contains('pointer-focus'), true)
     assert.equal(hOv.classList.contains('pointer-focus'), true)
-    assert.equal(hAccess.classList.contains('blood-focus'), false)
+    assert.equal(hAccess.classList.contains('bloody-focus'), false)
 
     fake.calls.steps.length = 0
     const kTabA = mkKey(innerBtnA, { key: 'Tab' })
@@ -4003,7 +4003,7 @@ function makeMockWindow() {
     assert.equal(hAccess.classList.contains('pointer-focus'), false)
     innerBtnB.focus()
     assert.equal(hAccess.classList.contains('pointer-focus'), false)
-    assert.equal(hAccess.classList.contains('blood-focus'), true)
+    assert.equal(hAccess.classList.contains('bloody-focus'), true)
     assert.deepEqual(fake.calls.steps.map(s => [s.kind, s.mods, s.a]), [
       [EV.key, 0, 0],
       [EV.a11yAction, 2, 10],
@@ -4465,7 +4465,7 @@ function makeMockWindow() {
       inp.focus()
       inp.setSelectionRange(1, 4, 'forward')
 
-      // Scroll offscreen (c1 omitted, Blood retains focus: 1n) -> parked offscreen, still mounted & focused.
+      // Scroll offscreen (c1 omitted, Bloody retains focus: 1n) -> parked offscreen, still mounted & focused.
       sync({ ring: false, focus: 1n, focusRev: 1n, selection: [1, 4], controls: [c2] }, false)
       assert.equal(inp.parentNode, access)
       assert.equal(doc.activeElement, inp)
@@ -4602,7 +4602,7 @@ function makeMockWindow() {
       assert.equal(compBlurInp.parentNode, null)
       assert.deepEqual(actions, [focusClear])
 
-      // Blood clearing focus (focus: 0n) drops parked non-composing editor without a spurious focus(0n).
+      // Bloody clearing focus (focus: 0n) drops parked non-composing editor without a spurious focus(0n).
       sync({ ring: false, focus: 1n, focusRev: 1n, selection: [0, 0], controls: [c1] }, false)
       const inp2 = access.children[0]
       inp2.focus()
@@ -4613,7 +4613,7 @@ function makeMockWindow() {
       assert.equal(inp2.parentNode, null)
       assert.deepEqual(actions, [])
 
-      // Composing editor stays parked while composing even if Blood clears focus, then drops on compositionend (no extra 0n).
+      // Composing editor stays parked while composing even if Bloody clears focus, then drops on compositionend (no extra 0n).
       sync({ ring: false, focus: 1n, focusRev: 1n, selection: [0, 0], controls: [c1] }, false)
       const inp3 = access.children[0]
       inp3.focus()
@@ -4625,7 +4625,7 @@ function makeMockWindow() {
       assert.equal(inp3.parentNode, null)
       assert.deepEqual(actions, [])
 
-      // compositionend while parked and unfocused (lastFocus === 1n) clears Blood focus once (both with and without sync on commit).
+      // compositionend while parked and unfocused (lastFocus === 1n) clears Bloody focus once (both with and without sync on commit).
       for (const syncOnCommit of [false, true]) {
         sync({ ring: false, focus: 1n, focusRev: 1n, selection: [5, 5], controls: [c1] }, false)
         const inpUnfoc = access.children[0]
@@ -5079,20 +5079,20 @@ function makeMockWindow() {
       assert.equal(labelsEl.getAttribute('aria-hidden'), 'true')
       assert.equal(access.getAttribute('translate'), 'no')
       assert.equal(access.classList.contains('notranslate'), true)
-      assert.ok(doc.getElementById('blood-ui-host-style'))
-      assert.ok(doc.getElementById('blood-ui-live-polite'))
-      assert.ok(doc.getElementById('blood-ui-live-assertive'))
+      assert.ok(doc.getElementById('bloody-ui-host-style'))
+      assert.ok(doc.getElementById('bloody-ui-live-polite'))
+      assert.ok(doc.getElementById('bloody-ui-live-assertive'))
       assert.equal(stop.announce('Ready', true), true)
       await new Promise(r => setTimeout(r, 15))
-      assert.equal(doc.getElementById('blood-ui-live-polite').textContent, 'Ready')
+      assert.equal(doc.getElementById('bloody-ui-live-polite').textContent, 'Ready')
       stop()
       assert.equal(back.getAttribute('aria-hidden'), null)
       assert.equal(labelsEl.getAttribute('aria-hidden'), null)
       assert.equal(access.getAttribute('translate'), null)
       assert.equal(access.classList.contains('notranslate'), false)
-      assert.equal(doc.getElementById('blood-ui-host-style'), null)
-      assert.equal(doc.getElementById('blood-ui-live-polite'), null)
-      assert.equal(doc.getElementById('blood-ui-live-assertive'), null)
+      assert.equal(doc.getElementById('bloody-ui-host-style'), null)
+      assert.equal(doc.getElementById('bloody-ui-live-polite'), null)
+      assert.equal(doc.getElementById('bloody-ui-live-assertive'), null)
       assert.equal(stop.announce('After stop', true), false)
     })
   } finally {
@@ -5135,16 +5135,16 @@ function makeMockWindow() {
     // Self-contained host CSS is layered, deduplicated, and refcounted.
     const rel1 = ensureHostStyle()
     const rel2 = ensureHostStyle()
-    const styleEl = doc.getElementById('blood-ui-host-style')
-    assert.ok(styleEl && styleEl.textContent.includes('@layer blood-ui-host'))
+    const styleEl = doc.getElementById('bloody-ui-host-style')
+    assert.ok(styleEl && styleEl.textContent.includes('@layer bloody-ui-host'))
     rel1()
-    assert.equal(doc.getElementById('blood-ui-host-style'), styleEl)
+    assert.equal(doc.getElementById('bloody-ui-host-style'), styleEl)
     rel2()
-    assert.equal(doc.getElementById('blood-ui-host-style'), null)
+    assert.equal(doc.getElementById('bloody-ui-host-style'), null)
 
     // Pre-mounted live regions sit before #surface (outside #surface.children and #access).
     const { polite, assertive, createdIds } = ensureLiveRegions(surface)
-    assert.deepEqual(createdIds, ['blood-ui-live-polite', 'blood-ui-live-assertive'])
+    assert.deepEqual(createdIds, ['bloody-ui-live-polite', 'bloody-ui-live-assertive'])
     assert.equal(surface.children.includes(polite), false)
     assert.equal(polite.getAttribute('aria-live'), 'polite')
     assert.equal(assertive.getAttribute('aria-live'), 'assertive')
@@ -5225,7 +5225,7 @@ function makeMockWindow() {
     assert.equal(doc.activeElement, surface)
     assert.deepEqual(sent, [])
 
-    // Deferred target mount: Blood moves focus to 9n before 9n appears; focuses once mounted.
+    // Deferred target mount: Bloody moves focus to 9n before 9n appears; focuses once mounted.
     sync(frame([btn(1n, 0, 'A')], 9n), false)
     assert.equal(doc.activeElement, surface)
     sync(frame([btn(1n, 0, 'A'), btn(9n, 0, 'Late')], 9n), false)
@@ -5252,7 +5252,7 @@ function makeMockWindow() {
     assert.deepEqual(sent, [[EV.a11yAction, A11Y_ACT.focus, 10, 0]])
     sent.length = 0
 
-    // Close modal with focus=0n -> restores #access attrs and b1 focus, syncing Blood focus back to 1n.
+    // Close modal with focus=0n -> restores #access attrs and b1 focus, syncing Bloody focus back to 1n.
     sync(frame([btn(1n, 0, 'Open')], 0n, false), false)
     assert.equal(access.inert, false)
     assert.equal(access.getAttribute('aria-hidden'), null)
@@ -5295,7 +5295,7 @@ function makeMockWindow() {
   try {
     // ensureHostStyle prepends before existing host layers, includes margin:0, and tolerates unset document on release.
     const rel = ensureHostStyle()
-    const injected = doc.getElementById('blood-ui-host-style')
+    const injected = doc.getElementById('bloody-ui-host-style')
     assert.equal(head.children[0], injected)
     assert.ok(injected.textContent.includes('margin: 0'))
     delete globalThis.document

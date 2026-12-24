@@ -37,9 +37,9 @@ cmake --build "$SECP_DIR/build" -j
 cmake --install "$SECP_DIR/build"
 
 # Type-check, lint, and run tests against an isolated store DB:
-bdc --db /tmp/blood-secp256k1-db check pkg/secp256k1/
-bdc --db /tmp/blood-secp256k1-db lint pkg/secp256k1/
-LIBRARY_PATH="$SECP_DIR/prefix/lib" bdc --db /tmp/blood-secp256k1-db test pkg/secp256k1/
+bdc --db /tmp/bdc-secp256k1-db check pkg/secp256k1/
+bdc --db /tmp/bdc-secp256k1-db lint pkg/secp256k1/
+LIBRARY_PATH="$SECP_DIR/prefix/lib" bdc --db /tmp/bdc-secp256k1-db test pkg/secp256k1/
 ```
 
 If you build a shared library (`-DBUILD_SHARED_LIBS=ON`) instead of a static archive, also pass `DYLD_LIBRARY_PATH="$SECP_DIR/prefix/lib"` on macOS or `LD_LIBRARY_PATH="$SECP_DIR/prefix/lib"` on Linux at runtime.

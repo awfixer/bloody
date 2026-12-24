@@ -1,19 +1,19 @@
-namespace blood.store_v2;
+namespace bloody.store_v2;
 
-fn genesis_fixture() -> (blood_core.ContentDigest, blood_core.Snapshot) needs { std.sys.Fs, std.sys.Process } fails { DiskFault, std.sys.IoError } {
+fn genesis_fixture() -> (bloody_core.ContentDigest, bloody_core.Snapshot) needs { std.sys.Fs, std.sys.Process } fails { DiskFault, std.sys.IoError } {
     let cuts = Cuts {}
     initialize("/seed", 11, "other", mut cuts)?
     let s = recover_tip("/seed")?
-    let shared: Set<blood_core.DraftId> = []
-    let _ = shared.insert(blood_core.DraftId { index: 0 })
+    let shared: Set<bloody_core.DraftId> = []
+    let _ = shared.insert(bloody_core.DraftId { index: 0 })
     let .Ok(tree) = s.prepare_layers([k2_create(0, "library", b"body", [])], shared, 29)? else { fail DiskFault.Corrupt }
-    let key = blood_core.digest("test.seal", b"v1")
+    let key = bloody_core.digest("test.seal", b"v1")
     std.sys.Fs.make_dir_all("/cache")?
     s.save_genesis("/cache", key, 29, tree.id().root)?
     (key, tree)
 }
 
-fn open_fixture(key: blood_core.ContentDigest, writer: u64) -> StdGenesis needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+fn open_fixture(key: bloody_core.ContentDigest, writer: u64) -> StdGenesis needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     StdGenesis.open("/cache", key, writer)?
 }
 
@@ -25,7 +25,7 @@ test "a prebuilt K2 prefix has the two-layer identity but never owns the branch"
             initialize("/app", 7, "main", mut cuts)?
             let s = recover_tip("/app")?
             let before = s.owner()
-            let target = blood_core.DefId { hi: 29, lo: 1 }
+            let target = bloody_core.DefId { hi: 29, lo: 1 }
             let denied = open_fixture(key, 29)?
             assert s.prepare_genesis(move denied, [k2_update(target, [42u8])])? is .Err(.InvalidBatch)
             assert s.current() == genesis() && s.owner() == before && s.view().fence() == before
@@ -34,10 +34,10 @@ test "a prebuilt K2 prefix has the two-layer identity but never owns the branch"
             assert g.catalog() == base.id().root && g.snapshot() == base
             let app = k2_create(0, "main", [1u8], [.Bound(target)])
             let .Ok(tip) = s.prepare_genesis(move g, [app])? else { fail damaged() }
-            let library = blood_core.DraftId { index: 9 }
-            let shared: Set<blood_core.DraftId> = []
+            let library = bloody_core.DraftId { index: 9 }
+            let shared: Set<bloody_core.DraftId> = []
             let _ = shared.insert(library)
-            let edits: Vec<blood_core.EditOp> = [
+            let edits: Vec<bloody_core.EditOp> = [
                 k2_create(0, "main", [1u8], [.Local(library)])
                 k2_create(9, "library", b"body", [])
             ]
@@ -46,8 +46,8 @@ test "a prebuilt K2 prefix has the two-layer identity but never owns the branch"
             assert tip == oracle && tip.parents == .One(genesis().id())
             assert s.owner() == before && s.view().version(base.id()) is .None
             let .Some((tree, delta)) = s.genesis_delta(key) else { fail damaged() }
-            assert tree == base && delta.events == [.Create(blood_core.DefId { hi: 7, lo: 1 })]
-            assert s.genesis_delta(blood_core.ContentDigest.zero()) is .None
+            assert tree == base && delta.events == [.Create(bloody_core.DefId { hi: 7, lo: 1 })]
+            assert s.genesis_delta(bloody_core.ContentDigest.zero()) is .None
             // Replacing the cache between mount and publish cannot pin the wrong file.
             std.sys.Fs.write("/cache/backing.pack", b"replacement")?
             s.publish(mut cuts)?
@@ -58,7 +58,7 @@ test "a prebuilt K2 prefix has the two-layer identity but never owns the branch"
             assert back.current() == oracle && back.owner() == s.owner()
             // A second publication must extend the local branch even after
             // the original backing has gone away, without editing the base.
-            let edit = k2_update(blood_core.DefId { hi: 7, lo: 1 }, b"changed")
+            let edit = k2_update(bloody_core.DefId { hi: 7, lo: 1 }, b"changed")
             let .Ok(next) = back.prepare(tip, [edit])? else { fail damaged() }
             back.publish(mut cuts)?
             let reopened = recover_tip("/app")?
@@ -73,7 +73,7 @@ test "a K2 prefix checks the full key, writer, manifest and backing before admis
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             let (key, _) = genesis_fixture()?
-            assert try { let _ = open_fixture(blood_core.ContentDigest.zero(), 29)?; false } catch { DiskFault.Corrupt => true, _ => ? }
+            assert try { let _ = open_fixture(bloody_core.ContentDigest.zero(), 29)?; false } catch { DiskFault.Corrupt => true, _ => ? }
             assert try { let _ = open_fixture(key, 7)?; false } catch { DiskFault.Corrupt => true, _ => ? }
             for path in ["/cache/genesis.k2", "/cache/backing.pack"] {
                 let (_, raw) = read_bounded(path, MAX_OBJECT)?
@@ -115,7 +115,7 @@ test "a genesis directory whose slots name another blob's frame is refused at op
             let second = std.bytes.load_u64_le(d.slots.view_of(), cells[1])
             std.bytes.store_u64_le(mut d.slots.items, cells[0], second)
             std.bytes.store_u64_le(mut d.slots.items, cells[1], first)
-            std.sys.Fs.write("/cache/genesis.k2", envelope(STD_DIRECTORY_DOMAIN, blood_core.packed(d)))?
+            std.sys.Fs.write("/cache/genesis.k2", envelope(STD_DIRECTORY_DOMAIN, bloody_core.packed(d)))?
             assert try { let _ = open_fixture(key, 29)?; false } catch { DiskFault.Corrupt => true, _ => ? }
         }
     }
@@ -139,7 +139,7 @@ test "a genesis pack whose footer does not bind its objects is refused at open" 
                 d.parts[i] = std_part(raw.view_of(), part.at, part.at + part.len)
             }
             std.sys.Fs.write("/cache/backing.pack", raw)?
-            std.sys.Fs.write("/cache/genesis.k2", envelope(STD_DIRECTORY_DOMAIN, blood_core.packed(d)))?
+            std.sys.Fs.write("/cache/genesis.k2", envelope(STD_DIRECTORY_DOMAIN, bloody_core.packed(d)))?
             assert try { let _ = open_fixture(key, 29)?; false } catch { DiskFault.Corrupt => true, _ => ? }
         }
     }
@@ -155,7 +155,7 @@ test "a damaged genesis slot fails closed instead of reading as a miss" {
             let h = base.image.definitions
             let size = g.index.directory.slots.len() / STD_SLOT_BYTES
             let slot = h.a % size
-            while blood_core.ContentDigest.load_le(g.index.directory.slots.view_of(), slot * STD_SLOT_BYTES) != .Some(h) { slot = (slot + 1) % size }
+            while bloody_core.ContentDigest.load_le(g.index.directory.slots.view_of(), slot * STD_SLOT_BYTES) != .Some(h) { slot = (slot + 1) % size }
             std.bytes.store_u64_le(mut g.index.directory.slots.items, slot * STD_SLOT_BYTES + 32, (99u64 << 32) | 1u64)
             let pages = Forest.new()
             pages.std_prefix = .Some(move g.index)
@@ -280,16 +280,16 @@ test "StdGenesis.open reads a multi-part pack in one open and one buffer and rej
             let cuts = Cuts {}
             initialize("/seed", 11, "other", mut cuts)?
             let s = recover_tip("/seed")?
-            let shared: Set<blood_core.DraftId> = []
-            let _ = shared.insert(blood_core.DraftId { index: 0 })
-            let _ = shared.insert(blood_core.DraftId { index: 1 })
+            let shared: Set<bloody_core.DraftId> = []
+            let _ = shared.insert(bloody_core.DraftId { index: 0 })
+            let _ = shared.insert(bloody_core.DraftId { index: 1 })
             let big = Vec.filled(PART_SIZE + 64u64, 0x5au8)
             let small = b"tail-body".to_vec()
             let .Ok(tree) = s.prepare_layers([
                 k2_create(0, "big", big, [])
                 k2_create(1, "small", small, [])
             ], shared, 29)? else { fail DiskFault.Corrupt }
-            let key = blood_core.digest("test.seal", b"multi-part")
+            let key = bloody_core.digest("test.seal", b"multi-part")
             std.sys.Fs.make_dir_all("/cache")?
             s.save_genesis("/cache", key, 29, tree.id().root)?
             SgProbe.reset(.None)
@@ -301,12 +301,12 @@ test "StdGenesis.open reads a multi-part pack in one open and one buffer and rej
             initialize("/app", 7, "main", mut cuts)?
             let app = recover_tip("/app")?
             let .Ok(tip) = app.prepare_genesis(move g, [])? else { fail damaged() }
-            let k0 = member(blood_core.DefId { hi: 29, lo: 1 }, .Form)
-            let k1 = member(blood_core.DefId { hi: 29, lo: 2 }, .Form)
+            let k0 = member(bloody_core.DefId { hi: 29, lo: 1 }, .Form)
+            let k1 = member(bloody_core.DefId { hi: 29, lo: 2 }, .Form)
             app.admit_input(k0)?
             app.admit_input(k1)?
-            let .Some(b0) = k2_fetch<blood_core.DefContent>(app.view(), tip.id(), k0)? else { fail damaged() }
-            let .Some(b1) = k2_fetch<blood_core.DefContent>(app.view(), tip.id(), k1)? else { fail damaged() }
+            let .Some(b0) = k2_fetch<bloody_core.DefContent>(app.view(), tip.id(), k0)? else { fail damaged() }
+            let .Some(b1) = k2_fetch<bloody_core.DefContent>(app.view(), tip.id(), k1)? else { fail damaged() }
             assert b0.form.len() == PART_SIZE + 64u64
             assert b1.form == b"tail-body".to_vec()
             let (_, raw) = read_bounded("/cache/backing.pack", MAX_OBJECT)?
@@ -328,7 +328,7 @@ test "pin_genesis verifies identical_pack on a matching hardlink in Ordered and 
             initialize("/app", 7, "main", mut cuts)?
             let s = recover_tip("/app")?
             let g = StdGenesis.open("/cache", key, 29)?
-            let .Ok(_) = s.prepare_genesis(move g, [k2_create(0, "main", [1u8], [.Bound(blood_core.DefId { hi: 29, lo: 1 })])])? else { fail damaged() }
+            let .Ok(_) = s.prepare_genesis(move g, [k2_create(0, "main", [1u8], [.Bound(bloody_core.DefId { hi: 29, lo: 1 })])])? else { fail damaged() }
             SgProbe.reset(.None)
             provide { SgProbeFs } { s.publish(mut cuts)? }
             let ok_c = SgProbe.snapshot()
@@ -346,7 +346,7 @@ test "pin_genesis verifies identical_pack on a matching hardlink in Ordered and 
                 initialize("/app", 7, "main", mut cuts)?
                 let s = recover_tip("/app")?
                 let g = StdGenesis.open("/cache", key, 29)?
-                let .Ok(_) = s.prepare_genesis(move g, [k2_create(0, "main", [1u8], [.Bound(blood_core.DefId { hi: 29, lo: 1 })])])? else { fail damaged() }
+                let .Ok(_) = s.prepare_genesis(move g, [k2_create(0, "main", [1u8], [.Bound(bloody_core.DefId { hi: 29, lo: 1 })])])? else { fail damaged() }
                 SgProbe.reset(skew)
                 provide { SgResetSkewOnRenameFs } {
                     provide { SgProbeFs } { s.publish(mut cuts)? }
@@ -369,7 +369,7 @@ test "pin_genesis verifies identical_pack on a matching hardlink in Ordered and 
             let g = StdGenesis.open("/cache", key, 29)?
             g.index.stamp.inode = 0u64
             g.index.stamp.inode_hi = 0u64
-            let .Ok(_) = s.prepare_genesis(move g, [k2_create(0, "main", [1u8], [.Bound(blood_core.DefId { hi: 29, lo: 1 })])])? else { fail damaged() }
+            let .Ok(_) = s.prepare_genesis(move g, [k2_create(0, "main", [1u8], [.Bound(bloody_core.DefId { hi: 29, lo: 1 })])])? else { fail damaged() }
             SgProbe.reset(.None)
             provide { SgProbeFs } { s.publish(mut cuts)? }
             let c = SgProbe.snapshot()
@@ -386,7 +386,7 @@ test "pin_genesis verifies identical_pack on a matching hardlink in Ordered and 
             initialize("/app", 7, "main", mut cuts)?
             let s = recover_tip("/app")?
             let g = StdGenesis.open("/cache", key, 29)?
-            let .Ok(_) = s.prepare_genesis(move g, [k2_create(0, "main", [1u8], [.Bound(blood_core.DefId { hi: 29, lo: 1 })])])? else { fail damaged() }
+            let .Ok(_) = s.prepare_genesis(move g, [k2_create(0, "main", [1u8], [.Bound(bloody_core.DefId { hi: 29, lo: 1 })])])? else { fail damaged() }
             SgProbe.reset(.None)
             provide { SgProbeFs } { s.publish(mut cuts)? }
             let c = SgProbe.snapshot()
@@ -408,10 +408,10 @@ test "pin_genesis keeps hardlink across host ctime-only bump and still rejects c
         let cuts = Cuts {}
         initialize(seed, 11, "other", mut cuts)?
         let s_seed = recover_tip(seed)?
-        let shared: Set<blood_core.DraftId> = []
-        let _ = shared.insert(blood_core.DraftId { index: 0 })
+        let shared: Set<bloody_core.DraftId> = []
+        let _ = shared.insert(bloody_core.DraftId { index: 0 })
         let .Ok(tree) = s_seed.prepare_layers([k2_create(0, "library", b"body", [])], shared, 29)? else { fail damaged() }
-        let key = blood_core.digest("test.seal", b"ctime-v1")
+        let key = bloody_core.digest("test.seal", b"ctime-v1")
         std.sys.Fs.make_dir_all(cache.clone())?
         s_seed.save_genesis(cache.clone(), key, 29, tree.id().root)?
 
@@ -428,7 +428,7 @@ test "pin_genesis keeps hardlink across host ctime-only bump and still rejects c
         let older_changed = std.time.Timestamp { ns: if src_st.changed.ns > 1_000_000_000i64 { src_st.changed.ns - 1_000_000_000i64 } else { src_st.changed.ns + 1_000_000_000i64 } }
         g.index.stamp.changed = older_changed
         let older_stamp = g.index.stamp
-        let .Ok(_) = s.prepare_genesis(move g, [k2_create(0, "main", [1u8], [.Bound(blood_core.DefId { hi: 29, lo: 1 })])])? else { fail damaged() }
+        let .Ok(_) = s.prepare_genesis(move g, [k2_create(0, "main", [1u8], [.Bound(bloody_core.DefId { hi: 29, lo: 1 })])])? else { fail damaged() }
 
         provide { SgProbeStore } {
             SgProbe.reset(.None)
@@ -477,12 +477,12 @@ priv fn std_slots_fault(f: Forest, count: u64, raw: [u8]) -> Option<DiskFault> {
     }
 }
 
-priv fn reseal_pack_header(key: blood_core.ContentDigest, count: u64, body: [u8]) -> (Vec<u8>, blood_core.ContentDigest) {
+priv fn reseal_pack_header(key: bloody_core.ContentDigest, count: u64, body: [u8]) -> (Vec<u8>, bloody_core.ContentDigest) {
     let out = std.bytes.Bytes.with_capacity(72 + body.len)
     key.append_le(mut out)
     out.push_u64_le(count)
     out.push_bytes(body)
-    let digest = blood_core.digest(BACKING_DOMAIN, out.view_of())
+    let digest = bloody_core.digest(BACKING_DOMAIN, out.view_of())
     digest.append_le(mut out)
     (out.into_vec(), digest)
 }
@@ -506,13 +506,13 @@ test "genesis table bound accepts exact fit and fails closed on zero, overflow, 
     // Exact bound passes the Limit check and fails closed on truncated pack / missing staged rows.
     assert std_slots_fault(empty, STD_MAX_OBJECTS, short_raw.view_of()) == .Some(.Corrupt)
 
-    let key = blood_core.digest("test.seal", b"table-bound")
+    let key = bloody_core.digest("test.seal", b"table-bound")
     let one = Forest.new()
     let payload: Vec<u8> = b"payload"
     let h_one = one.stage(move payload)
     let ok_pack = backing_bytes(one, 1, key)?
     let (rt_pack, rt_digest) = reseal_pack_header(key, 1, ok_pack.view_of()[40..ok_pack.len() - 32])
-    assert rt_pack == ok_pack && blood_core.ContentDigest.load_le(ok_pack.view_of(), ok_pack.len() - 32) == .Some(rt_digest)
+    assert rt_pack == ok_pack && bloody_core.ContentDigest.load_le(ok_pack.view_of(), ok_pack.len() - 32) == .Some(rt_digest)
     let (ok_slots, ok_parts) = std_slots(one, 1, ok_pack.view_of())?
     assert ok_slots.len() == 3 * STD_SLOT_BYTES && ok_parts.len() == 1
     assert std_slots_fault(one, 2, ok_pack.view_of()) == .Some(.Corrupt)
@@ -547,7 +547,7 @@ test "genesis table bound accepts exact fit and fails closed on zero, overflow, 
                     std.bytes.store_u64_le(mut d_full.slots.items, cell_at, 1u64)
                 }
             }
-            let full_meta = envelope(STD_DIRECTORY_DOMAIN, blood_core.packed(d_full))
+            let full_meta = envelope(STD_DIRECTORY_DOMAIN, bloody_core.packed(d_full))
             assert try { let _ = decode_std_directory(full_meta.view_of(), fkey, 29)?; false } catch { DiskFault.Corrupt => true, _ => ? }
             std.sys.Fs.write("/cache/genesis.k2", full_meta)?
             assert try { let _ = open_fixture(fkey, 29)?; false } catch { DiskFault.Corrupt => true, _ => ? }
@@ -579,7 +579,7 @@ test "genesis table bound accepts exact fit and fails closed on zero, overflow, 
             // Empty, 1-byte short, 1-byte past, and 1-slot past slot tables are rejected at open.
             for bad_len in [0u64, base_len - 1, base_len + 1, base_len + STD_SLOT_BYTES] {
                 d.slots = Vec.filled(bad_len, 0u8)
-                std.sys.Fs.write("/cache/genesis.k2", envelope(STD_DIRECTORY_DOMAIN, blood_core.packed(d)))?
+                std.sys.Fs.write("/cache/genesis.k2", envelope(STD_DIRECTORY_DOMAIN, bloody_core.packed(d)))?
                 assert try { let _ = open_fixture(fkey, 29)?; false } catch { DiskFault.Corrupt => true, _ => ? }
             }
 
@@ -592,7 +592,7 @@ test "genesis table bound accepts exact fit and fails closed on zero, overflow, 
                 d.pack = forged_digest
                 d.parts = [std_part(forged_raw.view_of(), 0, forged_raw.len())]
                 std.sys.Fs.write("/cache/backing.pack", forged_raw)?
-                std.sys.Fs.write("/cache/genesis.k2", envelope(STD_DIRECTORY_DOMAIN, blood_core.packed(d)))?
+                std.sys.Fs.write("/cache/genesis.k2", envelope(STD_DIRECTORY_DOMAIN, bloody_core.packed(d)))?
                 assert try { let _ = open_fixture(fkey, 29)?; false } catch { DiskFault.Corrupt => true, _ => ? }
             }
             let over_count = STD_MAX_OBJECTS + 1
@@ -611,7 +611,7 @@ test "genesis table bound accepts exact fit and fails closed on zero, overflow, 
 
             // StdIndex.range fails closed on empty, misaligned (size >= 3), and full (no-vacancy)
             // tables when probing an absent key exhausts every slot.
-            let probe = blood_core.digest("test.probe", b"absent")
+            let probe = bloody_core.digest("test.probe", b"absent")
             let full_slots = Vec.filled(3 * STD_SLOT_BYTES, 0u8)
             for slot in 0..3u64 { std.bytes.store_u64_le(mut full_slots.items, slot * STD_SLOT_BYTES + 32, 1u64) }
             let bad_tables: Vec<Vec<u8>> = [[], Vec.filled(3 * STD_SLOT_BYTES + 1, 0u8), move full_slots]
@@ -699,8 +699,8 @@ priv shareable service SgIoProbe {
 
 priv fn sg_is_gen_tmp_path(gen_dir: str, path: str) -> bool {
     if gen_dir.len == 0 { return false }
-    let joined = std.path.join_in(std.path.host_flavor(), gen_dir, ".genesis.k2.blood-tmp-")
-    path.starts_with(joined) || path.starts_with("$gen_dir/.genesis.k2.blood-tmp-")
+    let joined = std.path.join_in(std.path.host_flavor(), gen_dir, ".genesis.k2.bdc-tmp-")
+    path.starts_with(joined) || path.starts_with("$gen_dir/.genesis.k2.bdc-tmp-")
 }
 
 priv fn sg_is_gen_file_path(gen_dir: str, path: str) -> bool {
@@ -917,12 +917,12 @@ priv layer SgIoProbeFs: std.sys.Fs needs { std.sys.Fs, SgIoProbe } {
     ..
 }
 
-priv fn make_seed_session(seed_dir: str, body: [u8]) -> (Session, blood_core.Snapshot) needs { std.sys.Fs, std.sys.Process } fails { DiskFault, std.sys.IoError } {
+priv fn make_seed_session(seed_dir: str, body: [u8]) -> (Session, bloody_core.Snapshot) needs { std.sys.Fs, std.sys.Process } fails { DiskFault, std.sys.IoError } {
     let cuts = Cuts {}
     initialize(seed_dir, 11, "other", mut cuts)?
     let s = recover_tip(seed_dir)?
-    let shared: Set<blood_core.DraftId> = []
-    let _ = shared.insert(blood_core.DraftId { index: 0 })
+    let shared: Set<bloody_core.DraftId> = []
+    let _ = shared.insert(bloody_core.DraftId { index: 0 })
     let .Ok(tree) = s.prepare_layers([k2_create(0, "library", body.to_vec(), [])], shared, 29)? else { fail DiskFault.Corrupt }
     (move s, tree)
 }
@@ -979,7 +979,7 @@ test "read_bounded opens with ReadNonBlockNoFollow and rejects TOCTOU symlink an
         let cache = "$root/cache"
         std.sys.Fs.make_dir_all(cache)?
         let (seed, tree) = make_seed_session("$root/seed", b"lib-body")?
-        let key = blood_core.digest("test.seal", b"sg-q7-open")
+        let key = bloody_core.digest("test.seal", b"sg-q7-open")
         seed.save_genesis(cache, key, 29, tree.id().root)?
         let pack = "$cache/backing.pack"
         SgIoProbe.reset_read(pack, "$root/pack.moved", .SymlinkToMoved)
@@ -992,8 +992,8 @@ test "read_bounded opens with ReadNonBlockNoFollow and rejects TOCTOU symlink an
 test "Session.save_genesis writes genesis.k2 durably via exclusive temp, Stable sync, rename, and dir sync" {
     provide { std.sim.SimDisk, SgIoProbeStore } {
         std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0u64, space: 0u64, ordered_volatile: true })
-        let key = blood_core.digest("test.seal", b"sg-q9-v1")
-        let key2 = blood_core.digest("test.seal", b"sg-q9-v2")
+        let key = bloody_core.digest("test.seal", b"sg-q9-v1")
+        let key2 = bloody_core.digest("test.seal", b"sg-q9-v2")
         provide { std.sys.SimFs, std.sys.Process.Test } {
             let dir = "/durable-gen"
             std.sys.Fs.make_dir_all(dir)?
@@ -1043,8 +1043,8 @@ test "Session.save_genesis writes genesis.k2 durably via exclusive temp, Stable 
     // (no prior retries or fault-injection passes that could independently sync `dir`).
     provide { std.sim.SimDisk } {
         std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0u64, space: 0u64, ordered_volatile: true })
-        let key = blood_core.digest("test.seal", b"sg-q9-crash")
-        let expected_catalog = blood_core.ContentDigest.zero()
+        let key = bloody_core.digest("test.seal", b"sg-q9-crash")
+        let expected_catalog = bloody_core.ContentDigest.zero()
         provide { std.sys.SimFs, std.sys.Process.Test } {
             let dir = "/durable-gen-clean"
             std.sys.Fs.make_dir_all(dir)?
@@ -1069,7 +1069,7 @@ test "Session.save_genesis writes genesis.k2 durably via exclusive temp, Stable 
         std.sys.Fs.write(outside, b"untouched".to_vec())?
         provide { SgIoTestPosix } { let _ = SgIoTestPosix.symlink(outside, "$cache/genesis.k2")? }
         let (s, t) = make_seed_session("$root/seed", b"body-host")?
-        let key = blood_core.digest("test.seal", b"sg-q9-host")
+        let key = bloody_core.digest("test.seal", b"sg-q9-host")
         s.save_genesis(cache, key, 29, t.id().root)?
         assert std.sys.Fs.lstat("$cache/genesis.k2")?.kind is .File
         assert std.sys.Fs.read(outside)? == b"untouched".to_vec()
@@ -1115,7 +1115,7 @@ test "std_slot_pack and std_slot_unpack round-trip boundaries and reject zero-of
             let h = base.image.definitions
             let size = g.index.directory.slots.len() / STD_SLOT_BYTES
             let slot = h.a % size
-            while blood_core.ContentDigest.load_le(g.index.directory.slots.view_of(), slot * STD_SLOT_BYTES) != .Some(h) { slot = (slot + 1) % size }
+            while bloody_core.ContentDigest.load_le(g.index.directory.slots.view_of(), slot * STD_SLOT_BYTES) != .Some(h) { slot = (slot + 1) % size }
             std.bytes.store_u64_le(mut g.index.directory.slots.items, slot * STD_SLOT_BYTES + STD_SLOT_CELL_OFFSET, 1u64 << STD_SLOT_PART_SHIFT)
             assert backing_index_from_std(g.index, g.raw.view_of()) is .None
             let damaged_range: bool = try {
@@ -1131,11 +1131,11 @@ test "std_slot_pack and std_slot_unpack round-trip boundaries and reject zero-of
 
 priv fn sg_draft_index(count: u64, i: u64) -> u32 { (count - i).to_u32() * 2u32 + 1u32 }
 
-priv fn sg_parity_edits(count: u64, std_target: blood_core.DefId) -> Vec<blood_core.EditOp> fails { blood_core.Conflict } {
+priv fn sg_parity_edits(count: u64, std_target: bloody_core.DefId) -> Vec<bloody_core.EditOp> fails { bloody_core.Conflict } {
     let spaces: Vec<str> = ["alpha", "alpha.beta", "gamma"]
-    let out = Vec.with_capacity<blood_core.EditOp>(count)
+    let out = Vec.with_capacity<bloody_core.EditOp>(count)
     for i in 0u64..count {
-        let d = blood_core.DraftId { index: sg_draft_index(count, i) }
+        let d = bloody_core.DraftId { index: sg_draft_index(count, i) }
         let form: Vec<u8> = if i == 0u64 {
             // Byte-identical to `genesis_fixture`'s std-store body so `fresh` stays false.
             std.bytes.of_str("body")
@@ -1148,33 +1148,33 @@ priv fn sg_parity_edits(count: u64, std_target: blood_core.DefId) -> Vec<blood_c
         } else {
             std.bytes.of_str("plain_$i")
         }
-        let slots: Vec<blood_core.DraftTarget> = if i == 0u64 {
+        let slots: Vec<bloody_core.DraftTarget> = if i == 0u64 {
             []
         } else if i % 7u64 == 0u64 {
             [.Bound(std_target)]
         } else if i % 3u64 == 1u64 && i + 1u64 < count {
-            [.Bound(std_target), .Local(blood_core.DraftId { index: sg_draft_index(count, i + 1u64) })]
+            [.Bound(std_target), .Local(bloody_core.DraftId { index: sg_draft_index(count, i + 1u64) })]
         } else if i % 3u64 == 2u64 {
-            [.Local(blood_core.DraftId { index: sg_draft_index(count, i - 1u64) }), .Bound(std_target)]
+            [.Local(bloody_core.DraftId { index: sg_draft_index(count, i - 1u64) }), .Bound(std_target)]
         } else {
             [.Bound(std_target)]
         }
         out.push(.CreateDef {
             birth: .Fresh(d),
             name: named("main", spaces[i % 3u64], "d$i"),
-            body: blood_core.DefDraft { form: move form, slots: move slots },
+            body: bloody_core.DefDraft { form: move form, slots: move slots },
         })
     }
     move out
 }
 
-priv fn sg_pad_edits(mut out: Vec<blood_core.EditOp>, from: u64, to: u64, count: u64, std_target: blood_core.DefId) {
+priv fn sg_pad_edits(mut out: Vec<bloody_core.EditOp>, from: u64, to: u64, count: u64, std_target: bloody_core.DefId) {
     for i in from..to {
         out.push(k2_create(sg_draft_index(count, i), "p$i", std.bytes.of_str("pad_$i"), [.Bound(std_target)]))
     }
 }
 
-priv fn sg_oracle_genesis(move g: StdGenesis, edits: Vec<blood_core.EditOp>, writer: u64) -> (Result<blood_core.Snapshot, blood_core.Conflict>, Forest) fails { DiskFault } {
+priv fn sg_oracle_genesis(move g: StdGenesis, edits: Vec<bloody_core.EditOp>, writer: u64) -> (Result<bloody_core.Snapshot, bloody_core.Conflict>, Forest) fails { DiskFault } {
     let base = g.snapshot()
     let pages = Forest.new()
     pages.std_prefix = .Some(move g.index)
@@ -1189,7 +1189,7 @@ priv fn sg_oracle_genesis(move g: StdGenesis, edits: Vec<blood_core.EditOp>, wri
     (.Ok(tip), move pages)
 }
 
-priv fn sg_sealed_genesis(move g: StdGenesis, edits: Vec<blood_core.EditOp>, writer: u64) -> (Result<blood_core.Snapshot, blood_core.Conflict>, Forest) fails { DiskFault } {
+priv fn sg_sealed_genesis(move g: StdGenesis, edits: Vec<bloody_core.EditOp>, writer: u64) -> (Result<bloody_core.Snapshot, bloody_core.Conflict>, Forest) fails { DiskFault } {
     let base = g.snapshot()
     let pages = Forest.new()
     pages.std_prefix = .Some(move g.index)
@@ -1197,7 +1197,7 @@ priv fn sg_sealed_genesis(move g: StdGenesis, edits: Vec<blood_core.EditOp>, wri
     let tip = try {
         let picks = Vec.with_capacity<u64>(edits.len())
         for i in 0u64..edits.len() { picks.push(i) }
-        let ids = Map.with_capacity<blood_core.DraftId, blood_core.DefId>(edits.len())
+        let ids = Map.with_capacity<bloody_core.DraftId, bloody_core.DefId>(edits.len())
         let (p, edges) = seal_fresh_layer(mut pages, edits, picks.view_of(), writer, true, mut ids)?
         materialize_with(mut pages, base, p, .One(genesis().id()), move edges)?
     } catch {
@@ -1207,14 +1207,14 @@ priv fn sg_sealed_genesis(move g: StdGenesis, edits: Vec<blood_core.EditOp>, wri
     (.Ok(tip), move pages)
 }
 
-priv fn sg_check_refusal(mut s: Session, key: blood_core.ContentDigest, edits: Vec<blood_core.EditOp>, move want: blood_core.Conflict) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
+priv fn sg_check_refusal(mut s: Session, key: bloody_core.ContentDigest, edits: Vec<bloody_core.EditOp>, move want: bloody_core.Conflict) needs { std.sys.Fs } fails { DiskFault, std.sys.IoError } {
     let g_got = open_fixture(key, 29u64)?
     let g_ref = open_fixture(key, 29u64)?
     let g_seal = open_fixture(key, 29u64)?
     let got = s.prepare_genesis(move g_got, edits)?
     let (oracle, o_pages) = sg_oracle_genesis(move g_ref, edits, 7u64)?
     let (sealed, s_pages) = sg_sealed_genesis(move g_seal, edits, 7u64)?
-    let expected: Result<blood_core.Snapshot, blood_core.Conflict> = .Err(move want)
+    let expected: Result<bloody_core.Snapshot, bloody_core.Conflict> = .Err(move want)
     assert got == expected && got == oracle && sealed == oracle
     assert s_pages.staged() == o_pages.staged()
     assert s.current() == genesis() && s.store.issued == 0u64 && s.store.pages.staged().len == 0u64
@@ -1224,13 +1224,13 @@ test "prepare_genesis above COLD_PAR_MIN matches normalize and materialize and k
     provide { std.sim.SimDisk, std.tasks.Tasks = std.tasks.PoolTasks } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             let (key, _) = genesis_fixture()?
-            let std_target = blood_core.DefId { hi: 29u64, lo: 1u64 }
+            let std_target = bloody_core.DefId { hi: 29u64, lo: 1u64 }
             let cuts = Cuts {}
 
             // Empty batch stays accepted with identical root, staged order, and zero issued ids.
             initialize("/app-empty", 7u64, "main", mut cuts)?
             let s_empty = recover_tip("/app-empty")?
-            let empty_edits: Vec<blood_core.EditOp> = []
+            let empty_edits: Vec<bloody_core.EditOp> = []
             let g_empty = open_fixture(key, 29u64)?
             let g_empty_ref = open_fixture(key, 29u64)?
             let .Ok(empty_tip) = s_empty.prepare_genesis(move g_empty, empty_edits)? else { fail damaged() }
@@ -1257,21 +1257,21 @@ test "prepare_genesis above COLD_PAR_MIN matches normalize and materialize and k
 
             // A blob already present in `std_prefix` must be excluded from `SealedEdges`
             // while still staged into `Forest`, so `materialize_with` reads it via `f.body`.
-            let collide_h = blood_core.content_hash(blood_core.DefContent { form: std.bytes.of_str("body"), slots: [] }).blob
-            let fresh_h = blood_core.content_hash(blood_core.DefContent { form: std.bytes.of_str("unique_gen_body"), slots: [std_target] }).blob
+            let collide_h = bloody_core.content_hash(bloody_core.DefContent { form: std.bytes.of_str("body"), slots: [] }).blob
+            let fresh_h = bloody_core.content_hash(bloody_core.DefContent { form: std.bytes.of_str("unique_gen_body"), slots: [std_target] }).blob
             let g_chk = open_fixture(key, 29u64)?
             let f_chk = Forest.new()
             f_chk.std_prefix = .Some(move g_chk.index)
             f_chk.std_raw = move g_chk.raw
             assert f_chk.has(collide_h) && !f_chk.has(fresh_h)
-            let chk_edits: Vec<blood_core.EditOp> = [
+            let chk_edits: Vec<bloody_core.EditOp> = [
                 k2_create(1u32, "same_as_std", std.bytes.of_str("body"), []),
                 k2_create(2u32, "fresh_only", std.bytes.of_str("unique_gen_body"), [.Bound(std_target)]),
                 k2_create(3u32, "same_as_std_again", std.bytes.of_str("body"), []),
                 k2_create(4u32, "fresh_only_again", std.bytes.of_str("unique_gen_body"), [.Bound(std_target)]),
             ]
             let chk_picks: Vec<u64> = [0u64, 1u64, 2u64, 3u64]
-            let chk_ids = Map.with_capacity<blood_core.DraftId, blood_core.DefId>(4u64)
+            let chk_ids = Map.with_capacity<bloody_core.DraftId, bloody_core.DefId>(4u64)
             let (chk_p, chk_edges) = seal_fresh_layer(mut f_chk, chk_edits, chk_picks.view_of(), 7u64, true, mut chk_ids)?
             assert chk_p.issued == 4u64 && !chk_edges.contains(collide_h) && chk_edges.contains(fresh_h) && chk_edges.len() == 1u64
             assert f_chk.staged().len == 2u64 && f_chk.staged()[0] == collide_h && f_chk.staged()[1] == fresh_h
@@ -1283,65 +1283,65 @@ test "prepare_genesis above COLD_PAR_MIN preserves refusal order against normali
     provide { std.sim.SimDisk, std.tasks.Tasks = std.tasks.PoolTasks } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             let (key, _) = genesis_fixture()?
-            let std_target = blood_core.DefId { hi: 29u64, lo: 1u64 }
+            let std_target = bloody_core.DefId { hi: 29u64, lo: 1u64 }
             let cuts = Cuts {}
             initialize("/app", 7u64, "main", mut cuts)?
             let s = recover_tip("/app")?
             let count = COLD_PAR_MIN + 32u64
-            let missing_local = blood_core.DraftId { index: 999999u32 }
-            let guess_lo = blood_core.DefId { hi: 7u64, lo: 1u64 }
-            let guess_hi = blood_core.DefId { hi: 7u64, lo: count }
+            let missing_local = bloody_core.DraftId { index: 999999u32 }
+            let guess_lo = bloody_core.DefId { hi: 7u64, lo: 1u64 }
+            let guess_hi = bloody_core.DefId { hi: 7u64, lo: count }
 
             // 1. Bad bucket tail at edit 0 does not preempt a guessed `.Bound` (lo == count) later in the batch.
-            let bad_then_guess: Vec<blood_core.EditOp> = Vec.with_capacity(count)
+            let bad_then_guess: Vec<bloody_core.EditOp> = Vec.with_capacity(count)
             bad_then_guess.push(k2_create(sg_draft_index(count, 0u64), "p0", bad_bucket_form(), []))
             sg_pad_edits(mut bad_then_guess, 1u64, count - 1u64, count, std_target)
             bad_then_guess.push(k2_create(sg_draft_index(count, count - 1u64), "plast", std.bytes.of_str("g"), [.Bound(guess_hi)]))
             sg_check_refusal(mut s, key, bad_then_guess, clash(guess_hi, .MissingTarget))?
 
             // 2. Within one edit, `prevent_guess` (lo == 1) runs before unwrapping a missing `.Local` from `sealed[k]`.
-            let local_and_guess: Vec<blood_core.EditOp> = Vec.with_capacity(count)
+            let local_and_guess: Vec<bloody_core.EditOp> = Vec.with_capacity(count)
             sg_pad_edits(mut local_and_guess, 0u64, 5u64, count, std_target)
             local_and_guess.push(k2_create(sg_draft_index(count, 5u64), "p5", std.bytes.of_str("lg"), [.Local(missing_local), .Bound(guess_lo)]))
             sg_pad_edits(mut local_and_guess, 6u64, count, count, std_target)
             sg_check_refusal(mut s, key, local_and_guess, clash(guess_lo, .MissingTarget))?
 
             // 3. Across edits, an earlier missing `.Local` beats a later guessed `.Bound`.
-            let local_then_guess: Vec<blood_core.EditOp> = Vec.with_capacity(count)
+            let local_then_guess: Vec<bloody_core.EditOp> = Vec.with_capacity(count)
             sg_pad_edits(mut local_then_guess, 0u64, 1u64, count, std_target)
             local_then_guess.push(k2_create(sg_draft_index(count, 1u64), "p1", std.bytes.of_str("l"), [.Local(missing_local)]))
             sg_pad_edits(mut local_then_guess, 2u64, count - 1u64, count, std_target)
             local_then_guess.push(k2_create(sg_draft_index(count, count - 1u64), "plast", std.bytes.of_str("g"), [.Bound(guess_lo)]))
-            sg_check_refusal(mut s, key, local_then_guess, clash(blood_core.DefId { hi: 7u64, lo: count - 1u64 }, .MissingTarget))?
+            sg_check_refusal(mut s, key, local_then_guess, clash(bloody_core.DefId { hi: 7u64, lo: count - 1u64 }, .MissingTarget))?
 
             // 4. Duplicate `DraftId` fails during allocation ahead of edit-0 bad bucket tail and guessed `.Bound`.
-            let dup_draft: Vec<blood_core.EditOp> = Vec.with_capacity(count)
+            let dup_draft: Vec<bloody_core.EditOp> = Vec.with_capacity(count)
             dup_draft.push(k2_create(sg_draft_index(count, 0u64), "p0", bad_bucket_form(), [.Bound(guess_lo)]))
             sg_pad_edits(mut dup_draft, 1u64, count - 1u64, count, std_target)
             dup_draft.push(k2_create(sg_draft_index(count, 0u64), "pdup", std.bytes.of_str("d"), []))
-            sg_check_refusal(mut s, key, dup_draft, blood_core.Conflict.InvalidBatch)?
+            sg_check_refusal(mut s, key, dup_draft, bloody_core.Conflict.InvalidBatch)?
 
             // 5. Bad bucket tail beats a later unknown external `.Bound`.
-            let bad_bucket: Vec<blood_core.EditOp> = Vec.with_capacity(count)
+            let bad_bucket: Vec<bloody_core.EditOp> = Vec.with_capacity(count)
             sg_pad_edits(mut bad_bucket, 0u64, 2u64, count, std_target)
             bad_bucket.push(k2_create(sg_draft_index(count, 2u64), "p2", bad_bucket_form(), []))
             sg_pad_edits(mut bad_bucket, 3u64, count - 1u64, count, std_target)
-            bad_bucket.push(k2_create(sg_draft_index(count, count - 1u64), "plast", std.bytes.of_str("u"), [.Bound(blood_core.DefId { hi: 99u64, lo: 1u64 })]))
-            sg_check_refusal(mut s, key, bad_bucket, blood_core.Conflict.InvalidBatch)?
+            bad_bucket.push(k2_create(sg_draft_index(count, count - 1u64), "plast", std.bytes.of_str("u"), [.Bound(bloody_core.DefId { hi: 99u64, lo: 1u64 })]))
+            sg_check_refusal(mut s, key, bad_bucket, bloody_core.Conflict.InvalidBatch)?
 
             // 6. Writer-owned `.Bound` outside `1..=count` (`0` and `count + 1`) is not a guess, so edit-0 bad bucket tail wins.
-            let outside_with_bad: Vec<blood_core.EditOp> = Vec.with_capacity(count)
+            let outside_with_bad: Vec<bloody_core.EditOp> = Vec.with_capacity(count)
             outside_with_bad.push(k2_create(sg_draft_index(count, 0u64), "p0", bad_bucket_form(), []))
             sg_pad_edits(mut outside_with_bad, 1u64, count - 1u64, count, std_target)
             outside_with_bad.push(k2_create(sg_draft_index(count, count - 1u64), "plast", std.bytes.of_str("o"), [
-                .Bound(blood_core.DefId { hi: 7u64, lo: 0u64 }),
-                .Bound(blood_core.DefId { hi: 7u64, lo: count + 1u64 }),
+                .Bound(bloody_core.DefId { hi: 7u64, lo: 0u64 }),
+                .Bound(bloody_core.DefId { hi: 7u64, lo: count + 1u64 }),
             ]))
-            sg_check_refusal(mut s, key, outside_with_bad, blood_core.Conflict.InvalidBatch)?
+            sg_check_refusal(mut s, key, outside_with_bad, bloody_core.Conflict.InvalidBatch)?
 
             // 7. Without a bad bucket tail, writer-owned `.Bound` with `lo == count + 1` still fails `MissingTarget`.
-            let past_issued_id = blood_core.DefId { hi: 7u64, lo: count + 1u64 }
-            let past_issued: Vec<blood_core.EditOp> = Vec.with_capacity(count)
+            let past_issued_id = bloody_core.DefId { hi: 7u64, lo: count + 1u64 }
+            let past_issued: Vec<bloody_core.EditOp> = Vec.with_capacity(count)
             sg_pad_edits(mut past_issued, 0u64, count - 1u64, count, std_target)
             past_issued.push(k2_create(sg_draft_index(count, count - 1u64), "plast", std.bytes.of_str("o"), [.Bound(past_issued_id)]))
             sg_check_refusal(mut s, key, past_issued, clash(past_issued_id, .MissingTarget))?
@@ -1349,7 +1349,7 @@ test "prepare_genesis above COLD_PAR_MIN preserves refusal order against normali
     }
 }
 
-priv fn assert_swap_table_refused(mut s: Session, at: blood_core.SnapshotId, probe: [u8]) {
+priv fn assert_swap_table_refused(mut s: Session, at: bloody_core.SnapshotId, probe: [u8]) {
     assert s.swap_table(probe.to_vec()).len() == 0
     assert s.view().genesis_table(at).len() == 0
     assert s.swap_table([]).len() == 0
@@ -1364,7 +1364,7 @@ test "backing_genesis_delta verifies gen>=1 clean, reopened, dirty, and gen>=2 s
             let s = recover_tip("/app-bgd")?
             assert s.backing_genesis_delta(key, 29, "/cache", base.id()) is .None
 
-            let target = blood_core.DefId { hi: 29, lo: 1 }
+            let target = bloody_core.DefId { hi: 29, lo: 1 }
             let g = open_fixture(key, 29)?
             let app = k2_create(0, "main", [1u8], [.Bound(target)])
             let .Ok(tip) = s.prepare_genesis(move g, [app])? else { fail damaged() }
@@ -1377,10 +1377,10 @@ test "backing_genesis_delta verifies gen>=1 clean, reopened, dirty, and gen>=2 s
             assert_swap_table_refused(mut back, tip.id(), b"x")
 
             // Wrong key, writer, want_tree, or std_root rejects and leaves swap_table refused.
-            assert back.backing_genesis_delta(blood_core.ContentDigest.zero(), 29, "/cache", base.id()) is .None
+            assert back.backing_genesis_delta(bloody_core.ContentDigest.zero(), 29, "/cache", base.id()) is .None
             assert back.backing_genesis_delta(key, 7, "/cache", base.id()) is .None
             assert back.backing_genesis_delta(key, 30, "/cache", base.id()) is .None
-            let bad_tree = blood_core.SnapshotId { root: blood_core.ContentDigest.zero() }
+            let bad_tree = bloody_core.SnapshotId { root: bloody_core.ContentDigest.zero() }
             assert back.backing_genesis_delta(key, 29, "/cache", bad_tree) is .None
             assert back.backing_genesis_delta(key, 29, "/missing", base.id()) is .None
             assert back.backing_genesis_delta(key, 29, "", base.id()) is .None
@@ -1390,7 +1390,7 @@ test "backing_genesis_delta verifies gen>=1 clean, reopened, dirty, and gen>=2 s
             // pinned backing and genesis.k2 are read.
             std.sys.Fs.write("/cache/backing.pack", b"replacement")?
             let .Some((tree, delta)) = back.backing_genesis_delta(key, 29, "/cache", base.id()) else { fail damaged() }
-            assert tree == base && delta.events == [.Create(blood_core.DefId { hi: 7, lo: 1 })]
+            assert tree == base && delta.events == [.Create(bloody_core.DefId { hi: 7, lo: 1 })]
             assert back.swap_table(b"front-v1").len() == 0
             assert back.view().genesis_table(tip.id()) == b"front-v1"
             assert back.view().genesis_table(base.id()).len() == 0
@@ -1401,14 +1401,14 @@ test "backing_genesis_delta verifies gen>=1 clean, reopened, dirty, and gen>=2 s
             assert back.view().genesis_table(tip.id()) == b"front-v1"
 
             // An uncommitted dirty snapshot invalidates the old tip authorization until verified.
-            let dirty_edit = k2_update(blood_core.DefId { hi: 7, lo: 1 }, b"dirty")
+            let dirty_edit = k2_update(bloody_core.DefId { hi: 7, lo: 1 }, b"dirty")
             let .Ok(dirty) = back.prepare(tip, [dirty_edit])? else { fail damaged() }
             assert dirty.id() != tip.id()
             assert back.view().genesis_table(dirty.id()).len() == 0
             assert back.view().genesis_table(tip.id()).len() == 0
             assert_swap_table_refused(mut back, dirty.id(), b"stale")
             let .Some((dirty_base, dirty_delta)) = back.backing_genesis_delta(key, 29, "/cache", base.id()) else { fail damaged() }
-            assert dirty_base == base && dirty_delta.events == [.Create(blood_core.DefId { hi: 7, lo: 1 })]
+            assert dirty_base == base && dirty_delta.events == [.Create(bloody_core.DefId { hi: 7, lo: 1 })]
             assert back.swap_table(b"dirty-front").len() == 0
             assert back.view().genesis_table(dirty.id()) == b"dirty-front"
 
@@ -1422,14 +1422,14 @@ test "backing_genesis_delta verifies gen>=1 clean, reopened, dirty, and gen>=2 s
             assert reopened.store.pages.mounted() && reopened.backing_index is .None
             assert_swap_table_refused(mut reopened, dirty.id(), b"x")
             let .Some((g2_base, g2_delta)) = reopened.backing_genesis_delta(key, 29, "/cache", base.id()) else { fail damaged() }
-            assert g2_base == base && g2_delta.events == [.Create(blood_core.DefId { hi: 7, lo: 1 })]
+            assert g2_base == base && g2_delta.events == [.Create(bloody_core.DefId { hi: 7, lo: 1 })]
             assert reopened.backing_index is .None
             assert reopened.verified_backing_at == .Some((reopened.store.serial, dirty.id()))
             assert reopened.swap_table(b"g2-front").len() == 0
             assert reopened.view().genesis_table(dirty.id()) == b"g2-front"
 
             // A failed call clears authorization; release_heap clears it too.
-            assert reopened.backing_genesis_delta(blood_core.ContentDigest.zero(), 29, "/cache", base.id()) is .None
+            assert reopened.backing_genesis_delta(bloody_core.ContentDigest.zero(), 29, "/cache", base.id()) is .None
             assert reopened.view().genesis_table(dirty.id()).len() == 0
             assert reopened.verified_backing_at is .None
             assert_swap_table_refused(mut reopened, dirty.id(), b"after-fail")
@@ -1457,7 +1457,7 @@ test "gen 0 prepare_genesis and prepare clear swap_table authorization on checko
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             let (key, _) = genesis_fixture()?
-            let target = blood_core.DefId { hi: 29, lo: 1 }
+            let target = bloody_core.DefId { hi: 29, lo: 1 }
             let app = k2_create(0, "main", [1u8], [.Bound(target)])
             let cuts = Cuts {}
             initialize("/app-g0-aba", 7, "main", mut cuts)?
@@ -1468,7 +1468,7 @@ test "gen 0 prepare_genesis and prepare clear swap_table authorization on checko
             let old_g0 = s.swap_table(b"g0")
             assert old_g0.len() == 0
             assert s.view().genesis_table(tip0.id()) == b"g0"
-            let dirty_edit = k2_update(blood_core.DefId { hi: 7, lo: 1 }, b"dirty")
+            let dirty_edit = k2_update(bloody_core.DefId { hi: 7, lo: 1 }, b"dirty")
             let .Ok(dirty) = s.prepare(tip0, [dirty_edit])? else { fail damaged() }
             assert dirty.id() != tip0.id()
             assert s.view().genesis_table(tip0.id()).len() == 0
@@ -1519,8 +1519,8 @@ test "backing_genesis_delta and verify_backing_genesis_table scope tables, load 
         provide { std.sys.SimFs, std.sys.Process.Test } {
             let (key, base) = genesis_fixture()?
             let cuts = Cuts {}
-            let target = blood_core.DefId { hi: 7, lo: 1 }
-            let app = k2_create(0, "main", [1u8], [.Bound(blood_core.DefId { hi: 29, lo: 1 })])
+            let target = bloody_core.DefId { hi: 7, lo: 1 }
+            let app = k2_create(0, "main", [1u8], [.Bound(bloody_core.DefId { hi: 29, lo: 1 })])
             initialize("/app-bg1", 7, "main", mut cuts)?
             let s = recover_tip("/app-bg1")?
             let g = open_fixture(key, 29)?
@@ -1627,7 +1627,7 @@ test "backing_genesis_delta and verify_backing_genesis_table scope tables, load 
             assert wrong.store.pages.std_prefix is .None
             let bad_pack = pack.clone()
             bad_pack[0] ^= 1u8
-            let no_ranges: Map<blood_core.ContentDigest, (u64, u64)> = Map.new()
+            let no_ranges: Map<bloody_core.ContentDigest, (u64, u64)> = Map.new()
             wrong.store.pages.attach(move bad_pack, move no_ranges)
             assert !wrong.verify_backing_genesis_table(key, 29, "/cache", base.id())
             assert wrong.verified_backing_at is .None

@@ -198,7 +198,7 @@ printf 'not a real sidecar, just a stray file\n' > ad/._bgrep
 # compiler's name, to prove the allowlist matches whole names only.
 org=$(printf '%s' 'anom''alyco')
 tool_cmd=$(printf '%s' 'bl''ood')
-repo_private="https://github.com/$org/blood-fork"
+repo_private="https://github.com/$org/bdc-fork"
 repo_other="https://github.com/$org/some-tool"
 stage leaky bgrep-v3
 {
@@ -210,7 +210,7 @@ pack "leaky/$asset" leaky --owner=0 --group=0
 
 # Case must not bypass the private-repo rule.
 case_org=$(printf '%s' 'Anoma''LyCo')
-repo_private_case="https://github.com/$case_org/blood-fork"
+repo_private_case="https://github.com/$case_org/bdc-fork"
 stage leakcase bgrep-v3
 {
     printf '# bgrep\n'
@@ -314,7 +314,7 @@ stage nestedok bgrep-v3
     printf 'Also pkg/var%s/mod.bd, pkg/a%s/list.bd, a%s/list.bd, foo/mnt/c%s/alice.\n' "$home_root" "$users_root_lo" "$users_root_lo" "$users_root"
     printf 'Flags: -L%s/lib\n' "$brew_root"
     printf 'Also pkg/usr%s/mod.bd and pkg/export%s/mod.bd.\n' "$home_root" "$home_root"
-    printf 'Repo URL: https://github.com/%s/blood%s/dest.bd -I%s/blood%s/dest.bd file://%s/blood%s/dest.bd\n' "$org" "$home_root" "$org" "$home_root" "$org" "$home_root"
+    printf 'Repo URL: https://github.com/%s/bloody%s/dest.bd -I%s/bloody%s/dest.bd file://%s/bloody%s/dest.bd\n' "$org" "$home_root" "$org" "$home_root" "$org" "$home_root"
 } > nestedok/README.md
 pack "nestedok/$asset" nestedok --owner=0 --group=0
 
@@ -503,7 +503,7 @@ pack "homeutf8/$asset" homeutf8 --owner=0 --group=0
 stage pubrepoleak bgrep-v3
 {
     printf '# bgrep\n'
-    printf 'https://github.com/%s/blood/%s/alice\n' "$org" "$home_root"
+    printf 'https://github.com/%s/bloody/%s/alice\n' "$org" "$home_root"
 } > pubrepoleak/README.md
 pack "pubrepoleak/$asset" pubrepoleak --owner=0 --group=0
 
@@ -542,44 +542,44 @@ stage_named bdevdoc bgrep-v3 bdev
 } > bdevdoc/README.md
 pack_named "bdevdoc/bdev-0.0.0-linux-x86_64.tar.gz" bdevdoc bdev
 
-stage_named btoolsgood bgrep-v3 blood-tools
+stage_named btoolsgood bgrep-v3 bdc-tools
 {
-    printf '# blood-tools\n'
-    printf 'Build it with %s bui''ld blood_tools.main.\n' "$tool_cmd"
+    printf '# bdc-tools\n'
+    printf 'Build it with %s bui''ld bloody_tools.main.\n' "$tool_cmd"
 } > btoolsgood/README.md
-pack_named "btoolsgood/blood-tools-0.2.0-linux-x86_64.tar.gz" btoolsgood blood-tools
+pack_named "btoolsgood/bdc-tools-0.2.0-linux-x86_64.tar.gz" btoolsgood bdc-tools
 
-stage_named btoolsleak bgrep-v3 blood-tools
+stage_named btoolsleak bgrep-v3 bdc-tools
 {
-    printf '# blood-tools\n'
+    printf '# bdc-tools\n'
     printf 'Source: %s\n' "$repo_other"
 } > btoolsleak/README.md
-pack_named "btoolsleak/blood-tools-0.2.0-linux-x86_64.tar.gz" btoolsleak blood-tools
+pack_named "btoolsleak/bdc-tools-0.2.0-linux-x86_64.tar.gz" btoolsleak bdc-tools
 
-# POSIX compiler tarballs must ship both blood and bdc-dev at the archive root, and both must
+# POSIX compiler tarballs must ship both bloody and bdc-dev at the archive root, and both must
 # satisfy every manifest, ELF, GLIBC and leak check.
-compiler_tar=blood-0.0.0-linux-x86_64.tar.gz
+compiler_tar=bdc-0.0.0-linux-x86_64.tar.gz
 printf '#include <stdio.h>\nint main(void) { puts("%s"); return 0; }\n' "$repo_private" > leaky.c
 gcc -O2 -march=x86-64-v3 -Wl,-z,x86-64-v3 -Wl,-z,nopack-relative-relocs leaky.c -o bgrep-leaky || exit 2
-stage_compiler() { # dir, blood-bin, bdc-dev-bin
+stage_compiler() { # dir, bdc-bin, bdc-dev-bin
     mkdir -p "$1"
-    cp "$2" "$1/blood"
+    cp "$2" "$1/bloody"
     cp "$3" "$1/bdc-dev"
     cp LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE "$1/"
 }
 pack_compiler() { # asset path under $work, dir
-    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" blood bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" bloody bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 }
 stage_compiler compgood bgrep-v3 bgrep-v3
 chmod 0444 compgood/LICENSE compgood/README.md compgood/NOTICE
 pack_compiler "compgood/$compiler_tar" compgood
-stage_named compnobdev bgrep-v3 blood
-pack_named "compnobdev/$compiler_tar" compnobdev blood
+stage_named compnobdev bgrep-v3 bloody
+pack_named "compnobdev/$compiler_tar" compnobdev bloody
 mkdir -p compnestbdev/bin
-cp bgrep-v3 compnestbdev/blood
+cp bgrep-v3 compnestbdev/bloody
 cp bgrep-v3 compnestbdev/bin/bdc-dev
 cp LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE compnestbdev/
-( cd compnestbdev && tar --numeric-owner --owner=0 --group=0 -czf "$work/compnestbdev/$compiler_tar" blood bin/bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+( cd compnestbdev && tar --numeric-owner --owner=0 --group=0 -czf "$work/compnestbdev/$compiler_tar" bloody bin/bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 stage_compiler compnoexec bgrep-v3 bgrep-v3
 chmod 0644 compnoexec/bdc-dev
 pack_compiler "compnoexec/$compiler_tar" compnoexec
@@ -602,7 +602,7 @@ stage_compiler_store() { # dir
     find "$1/std-store" -type f -exec chmod 0644 {} +
 }
 pack_compiler_store() { # asset path under $work, dir
-    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" blood bdc-dev std-store LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" bloody bdc-dev std-store LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 }
 stage_compiler_store compstore
 pack_compiler_store "compstore/$compiler_tar" compstore
@@ -615,23 +615,23 @@ pack_compiler_store "compstoregw/$compiler_tar" compstoregw
 stage_compiler_store compstorenest
 mkdir -p compstorenest/lib
 mv compstorenest/std-store compstorenest/lib/std-store
-( cd compstorenest && tar --numeric-owner --owner=0 --group=0 -czf "$work/compstorenest/$compiler_tar" blood bdc-dev lib LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+( cd compstorenest && tar --numeric-owner --owner=0 --group=0 -czf "$work/compstorenest/$compiler_tar" bloody bdc-dev lib LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 
 # Compiler version pins and share/ text assets.
-version_asset=blood-0.0.2-linux-x86_64.tar.gz
+version_asset=bdc-0.0.2-linux-x86_64.tar.gz
 stage_compiler_share() {
     stage_compiler "$1" bgrep-v3 bgrep-v3
     mkdir -p "$1/share/skill"
 }
 pack_compiler_share() {
-    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" blood bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
+    ( cd "$2" && tar --numeric-owner --owner=0 --group=0 -czf "$work/$1" bloody bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
 }
 stage_compiler_share shsigleak
-printf '# Blood\n' > shsigleak/README.md
+printf '# Bloody\n' > shsigleak/README.md
 printf 'Source: %s\n' "$repo_private" > shsigleak/share/skill/std.sig
 pack_compiler_share "shsigleak/$version_asset" shsigleak
 stage_compiler_share shbloodleak
-printf '# Blood\n' > shbloodleak/README.md
+printf '# Bloody\n' > shbloodleak/README.md
 printf 'Built at %s/work\n' "$home_dir" > shbloodleak/share/skill/ex.bd
 pack_compiler_share "shbloodleak/$version_asset" shbloodleak
 stage_compiler_share verreadme
@@ -639,12 +639,12 @@ printf 'ver=0.0.1\n' > verreadme/README.md
 printf 'fn std.ok() -> u8\n' > verreadme/share/skill/std.sig
 pack_compiler_share "verreadme/$version_asset" verreadme
 stage_compiler_share verskill
-printf '# Blood\n' > verskill/README.md
+printf '# Bloody\n' > verskill/README.md
 printf '  ver=0.0.1\n' > verskill/share/skill/SKILL.md
 printf 'fn std.ok() -> u8\n' > verskill/share/skill/std.sig
 pack_compiler_share "verskill/$version_asset" verskill
 stage_compiler_share verfile
-printf '# Blood\n' > verfile/README.md
+printf '# Bloody\n' > verfile/README.md
 printf '0.0.1\n' > verfile/share/skill/.version
 printf 'fn std.ok() -> u8\n' > verfile/share/skill/std.sig
 pack_compiler_share "verfile/$version_asset" verfile
@@ -655,20 +655,20 @@ printf '0.0.2\n' > vergood/share/skill/.version
 printf 'fn std.ok() -> u8\n' > vergood/share/skill/std.sig
 pack_compiler_share "vergood/$version_asset" vergood
 stage_compiler_share verdir
-printf '# Blood\nver=0.0.2\n' > verdir/README.md
+printf '# Bloody\nver=0.0.2\n' > verdir/README.md
 mkdir -p verdir/share/skill/.version
 printf 'fn std.ok() -> u8\n' > verdir/share/skill/std.sig
 pack_compiler_share "verdir/$version_asset" verdir
 stage_compiler_share verdup
 printf 'ver=0.0.2\n' > verdup/README.md
 printf 'fn std.ok() -> u8\n' > verdup/share/skill/std.sig
-( cd verdup && tar --numeric-owner --owner=0 --group=0 -czf "$work/verdup/$version_asset" blood bdc-dev LICENSE README.md ./README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
+( cd verdup && tar --numeric-owner --owner=0 --group=0 -czf "$work/verdup/$version_asset" bloody bdc-dev LICENSE README.md ./README.md THIRD-PARTY-NOTICES.md NOTICE share 2>/dev/null )
 stage_compiler_share vernorm
 printf 'ver=0.0.2\n' > vernorm/README.md
 printf '  ver=0.0.2\n' > vernorm/share/skill/SKILL.md
 printf '0.0.2\n' > vernorm/share/skill/.version
 printf 'fn std.ok() -> u8\n' > vernorm/share/skill/std.sig
-( cd vernorm && tar --numeric-owner --owner=0 --group=0 -czf "$work/vernorm/$version_asset" blood bdc-dev LICENSE ././README.md THIRD-PARTY-NOTICES.md NOTICE share/skill/SKILL.md share/./skill/.version ././share/skill/std.sig 2>/dev/null )
+( cd vernorm && tar --numeric-owner --owner=0 --group=0 -czf "$work/vernorm/$version_asset" bloody bdc-dev LICENSE ././README.md THIRD-PARTY-NOTICES.md NOTICE share/skill/SKILL.md share/./skill/.version ././share/skill/std.sig 2>/dev/null )
 stage_compiler_share versymlink
 printf 'ver=0.0.2\n' > versymlink/README.md
 printf '0.0.2\nSYMLINK_TARGET_SECRET\n' > versymlink/share/skill/secret.txt
@@ -702,7 +702,7 @@ stage_compiler_share vertok
 printf 'ver=0.0.2\n' > vertok/README.md
 printf 'fn std.ok() -> u8\n' > vertok/share/skill/std.sig
 mkdir -p "vertok/share/old README.md copies"
-( cd vertok && tar --numeric-owner --owner=0 --group=0 -czf "$work/vertok/$version_asset" share blood bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
+( cd vertok && tar --numeric-owner --owner=0 --group=0 -czf "$work/vertok/$version_asset" share bloody bdc-dev LICENSE README.md THIRD-PARTY-NOTICES.md NOTICE 2>/dev/null )
 stage_compiler_share verlinksib
 printf 'ver=0.0.2\n' > verlinksib/README.md
 printf 'fn std.ok() -> u8\n' > verlinksib/share/skill/std.sig
@@ -1059,28 +1059,28 @@ if command -v clang >/dev/null 2>&1 && command -v lld-link >/dev/null 2>&1 && co
         cp NOTICE win/NOTICE
         mkzip "$work/wingood/$win_asset" bgrep.exe=win/bgrep.exe LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md NOTICE=win/NOTICE
 
-        compiler_zip=blood-0.0.3-windows-x86_64.zip
-        mkzip "$work/wincompiler/$compiler_zip" bin/blood.exe=win/bgrep.exe bin/bdev.exe=win/bgrep.exe \
+        compiler_zip=bdc-0.0.3-windows-x86_64.zip
+        mkzip "$work/wincompiler/$compiler_zip" bin/bloody.exe=win/bgrep.exe bin/bdev.exe=win/bgrep.exe \
             LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt=win/NOTICE
-        mkzip "$work/winnobdev/$compiler_zip" bin/blood.exe=win/bgrep.exe \
+        mkzip "$work/winnobdev/$compiler_zip" bin/bloody.exe=win/bgrep.exe \
             LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt=win/NOTICE
 
         # Windows-native compiler zips (FAT origin, external_attr 0) with a matching and a
         # mismatched README ver= pin; unzip -Zl lists their mode as `?` from a non-unix host.
         mkdir -p winfatok
-        cp win/bgrep.exe winfatok/blood.exe
+        cp win/bgrep.exe winfatok/bloody.exe
         cp win/bgrep.exe winfatok/bdev.exe
         cp LICENSE winfatok/LICENSE
         cp NOTICE winfatok/UNICODE-LICENSE.txt
         cp THIRD-PARTY-NOTICES.md winfatok/THIRD-PARTY-NOTICES.md
         printf 'ver=0.0.3\n' > winfatok/README.md
-        mkzip_fat "$work/winfatok/$compiler_zip" bin/blood.exe=winfatok/blood.exe \
+        mkzip_fat "$work/winfatok/$compiler_zip" bin/bloody.exe=winfatok/bloody.exe \
             bin/bdev.exe=winfatok/bdev.exe LICENSE=winfatok/LICENSE README.md=winfatok/README.md \
             THIRD-PARTY-NOTICES.md=winfatok/THIRD-PARTY-NOTICES.md \
             UNICODE-LICENSE.txt=winfatok/UNICODE-LICENSE.txt
         cp -R winfatok winfatbad
         printf 'ver=0.0.2\n' > winfatbad/README.md
-        mkzip_fat "$work/winfatbad/$compiler_zip" bin/blood.exe=winfatbad/blood.exe \
+        mkzip_fat "$work/winfatbad/$compiler_zip" bin/bloody.exe=winfatbad/bloody.exe \
             bin/bdev.exe=winfatbad/bdev.exe LICENSE=winfatbad/LICENSE README.md=winfatbad/README.md \
             THIRD-PARTY-NOTICES.md=winfatbad/THIRD-PARTY-NOTICES.md \
             UNICODE-LICENSE.txt=winfatbad/UNICODE-LICENSE.txt
@@ -1088,19 +1088,19 @@ if command -v clang >/dev/null 2>&1 && command -v lld-link >/dev/null 2>&1 && co
         # Windows compiler zips with a unix symlink entry pointing at an external file.
         printf '%s' "$work/host-secret.txt" > "$work/win-sym-target.txt"
         printf '%s' "$work/host-clean.txt" > "$work/win-clean-target.txt"
-        mkzip "$work/winsym/$compiler_zip" bin/blood.exe=win/bgrep.exe \
+        mkzip "$work/winsym/$compiler_zip" bin/bloody.exe=win/bgrep.exe \
             bin/bdev.exe=win/bgrep.exe LICENSE=win/LICENSE README.md=win/README.md \
             THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md \
-            UNICODE-LICENSE.txt=win/NOTICE sym:share/blood/skill/.version="$work/win-sym-target.txt"
-        mkzip "$work/winsigsym/$compiler_zip" bin/blood.exe=win/bgrep.exe \
+            UNICODE-LICENSE.txt=win/NOTICE sym:share/bloody/skill/.version="$work/win-sym-target.txt"
+        mkzip "$work/winsigsym/$compiler_zip" bin/bloody.exe=win/bgrep.exe \
             bin/bdev.exe=win/bgrep.exe LICENSE=win/LICENSE README.md=win/README.md \
             THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md \
-            UNICODE-LICENSE.txt=win/NOTICE sym:share/blood/skill/std.sig="$work/win-clean-target.txt"
+            UNICODE-LICENSE.txt=win/NOTICE sym:share/bloody/skill/std.sig="$work/win-clean-target.txt"
         # A host-OS-30 (AtheOS) symlink entry: bsdtar ignores its Unix mode nibble, unzip honors it.
-        mkzip "$work/winsymos/$compiler_zip" bin/blood.exe=win/bgrep.exe \
+        mkzip "$work/winsymos/$compiler_zip" bin/bloody.exe=win/bgrep.exe \
             bin/bdev.exe=win/bgrep.exe LICENSE=win/LICENSE README.md=win/README.md \
             THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md \
-            UNICODE-LICENSE.txt=win/NOTICE sym30:share/blood/skill/.version="$work/win-sym-target.txt"
+            UNICODE-LICENSE.txt=win/NOTICE sym30:share/bloody/skill/.version="$work/win-sym-target.txt"
         # A trailing fake EOCD (disk 1, zero entries) hidden inside the real EOCD's comment: a
         # naive backwards scan latches onto the spoofed header instead of the real central directory.
         mkdir -p winsymeocd
@@ -1183,7 +1183,7 @@ if command -v clang >/dev/null 2>&1 && command -v lld-link >/dev/null 2>&1 && co
         mkdir -p win32
         if clang --target=i686-pc-windows-msvc -fuse-ld=lld-link -nostdlib \
             -Wl,/entry:main -Wl,/subsystem:console -Wl,/nodefaultlib win.c -o win32/bgrep.exe 2>/dev/null; then
-            mkzip "$work/winbadbdev/$compiler_zip" bin/blood.exe=win/bgrep.exe bin/bdev.exe=win32/bgrep.exe \
+            mkzip "$work/winbadbdev/$compiler_zip" bin/bloody.exe=win/bgrep.exe bin/bdev.exe=win32/bgrep.exe \
                 LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt=win/NOTICE
             cp LICENSE win32/LICENSE
             cp README.md win32/README.md
@@ -1295,17 +1295,17 @@ if command -v clang >/dev/null 2>&1 && command -v lld-link >/dev/null 2>&1 && co
         if clang --target=aarch64-pc-windows-msvc -fuse-ld=lld-link -nostdlib \
             -Wl,/entry:main -Wl,/subsystem:console -Wl,/nodefaultlib win.c -o win/bgrep-arm64.exe 2>>win/err; then
             arm64_pe_ok=1
-            compiler_arm64_zip=blood-0.0.3-windows-arm64.zip
+            compiler_arm64_zip=bdc-0.0.3-windows-arm64.zip
             mkzip "$work/winarm64good/$win_arm64_asset" bgrep.exe=win/bgrep-arm64.exe LICENSE=win/LICENSE \
                 README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md NOTICE=win/NOTICE
             mkzip "$work/winarm64alias/bgrep-0.0.0-win-arm64.zip" bgrep.exe=win/bgrep-arm64.exe \
                 LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md NOTICE=win/NOTICE
             mkzip "$work/winarm64plain/bgrep.zip" bgrep.exe=win/bgrep-arm64.exe \
                 LICENSE=win/LICENSE README.md=win/README.md THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md NOTICE=win/NOTICE
-            mkzip "$work/winarm64compiler/$compiler_arm64_zip" bin/blood.exe=win/bgrep-arm64.exe \
+            mkzip "$work/winarm64compiler/$compiler_arm64_zip" bin/bloody.exe=win/bgrep-arm64.exe \
                 bin/bdev.exe=win/bgrep-arm64.exe LICENSE=win/LICENSE README.md=win/README.md \
                 THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt=win/NOTICE
-            mkzip "$work/winarm64badbdev/$compiler_arm64_zip" bin/blood.exe=win/bgrep-arm64.exe \
+            mkzip "$work/winarm64badbdev/$compiler_arm64_zip" bin/bloody.exe=win/bgrep-arm64.exe \
                 bin/bdev.exe=win/bgrep.exe LICENSE=win/LICENSE README.md=win/README.md \
                 THIRD-PARTY-NOTICES.md=win/THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt=win/NOTICE
             mkzip "$work/winarm64asx64/$win_asset" bgrep.exe=win/bgrep-arm64.exe \
@@ -1689,8 +1689,8 @@ expect_ok "a tar member with a space holding a clean doc passes" "tarsplok/$asse
 expect_ok "a README naming the public compiler repo, the tap and bdc build passes" "publicdoc/$asset"
 expect_fail "a README naming an unreleased tool fails" "leakdoc/$asset" leak
 expect_ok "a bdev README naming the compiler passes --name bdev" "bdevdoc/bdev-0.0.0-linux-x86_64.tar.gz" --name bdev
-expect_ok "a hyphenated blood-tools tarball resolves blood-tools without --name" "btoolsgood/blood-tools-0.2.0-linux-x86_64.tar.gz"
-expect_fail "a blood-tools README naming a private repo fails" "btoolsleak/blood-tools-0.2.0-linux-x86_64.tar.gz" leak
+expect_ok "a hyphenated bdc-tools tarball resolves bdc-tools without --name" "btoolsgood/bdc-tools-0.2.0-linux-x86_64.tar.gz"
+expect_fail "a bdc-tools README naming a private repo fails" "btoolsleak/bdc-tools-0.2.0-linux-x86_64.tar.gz" leak
 expect_ok "a README naming Linuxbrew's own root passes" "brewok/$asset"
 expect_fail "a README naming /home/linuxbrewx fails closed" "homel/$asset" leak
 expect_fail "a README naming /home/builder fails closed" "homex/$asset" leak
@@ -1725,7 +1725,7 @@ expect_fail "a README naming public repo URL followed by double-slash home path 
 expect_fail "blanking Linuxbrew root with a space keeps an adjacent home path caught" "brewglue/$asset" leak
 expect_ok "a binary embedding a nested relative home repo path passes" "nestedbin/$asset"
 expect_fail "a binary embedding an attached -I home flag fails closed" "flagbin/$asset" leak
-expect_ok "the POSIX compiler tarball has both blood and bdc-dev" "compgood/$compiler_tar" --max-glibc 2.34
+expect_ok "the POSIX compiler tarball has both bloody and bdc-dev" "compgood/$compiler_tar" --max-glibc 2.34
 expect_fail "a compiler tarball without bdc-dev fails" "compnobdev/$compiler_tar" manifest
 expect_fail "a compiler tarball with bdc-dev in a subdirectory fails" "compnestbdev/$compiler_tar" manifest
 expect_fail "a compiler tarball with non-executable bdc-dev fails" "compnoexec/$compiler_tar" manifest
@@ -1925,7 +1925,7 @@ if [ "${FAKEZIP_FAIL_BLOOD:-0}" = 1 ]; then
     case " $* " in
         *" -xf "*)
             case " $* " in
-                *"bin/blood.exe"*)
+                *"bin/bloody.exe"*)
                     printf 'boom: fake bsdtar extraction failed\n' >&2
                     exit 1
                     ;;
@@ -1945,7 +1945,7 @@ if [ "${FAKEZIP_FAIL_BLOOD:-0}" = 1 ]; then
     case " $* " in
         *" -o -qq "*)
             case " $* " in
-                *"bin/blood.exe"*)
+                *"bin/bloody.exe"*)
                     printf 'boom: fake unzip extraction failed\n' >&2
                     exit 1
                     ;;
@@ -1968,29 +1968,29 @@ ZIP
     _fzip_out=$(sh "$gate" "wincompiler/$compiler_zip" 2>&1) || _fzip_rc=$?
     unset FAKEZIP_FAIL_BLOOD
     if [ "$_fzip_rc" -eq 0 ]; then
-        no "the gate accepted a compiler zip whose blood.exe extraction failed"
+        no "the gate accepted a compiler zip whose bloody.exe extraction failed"
     else
         case $_fzip_out in
-            *"bdev.exe"*) no "a failed blood.exe zip extraction still named bdev.exe" ;;
+            *"bdev.exe"*) no "a failed bloody.exe zip extraction still named bdev.exe" ;;
             *)
-                if printf '%s\n' "$_fzip_out" | grep -qE '^FAIL .*\[manifest\].*cannot unpack bin/blood\.exe: boom: fake (bsdtar|unzip) extraction failed'; then
-                    ok "a failed blood.exe zip extraction fails manifest"
+                if printf '%s\n' "$_fzip_out" | grep -qE '^FAIL .*\[manifest\].*cannot unpack bin/bloody\.exe: boom: fake (bsdtar|unzip) extraction failed'; then
+                    ok "a failed bloody.exe zip extraction fails manifest"
                 else
-                    no "a failed blood.exe zip extraction did not fail manifest on the injected error"
+                    no "a failed bloody.exe zip extraction did not fail manifest on the injected error"
                     show_out "$_fzip_out"
                 fi
                 ;;
         esac
     fi
-    if grep -q -e 'bin/blood.exe' "$work/fakezip/args.log"; then
+    if grep -q -e 'bin/bloody.exe' "$work/fakezip/args.log"; then
         ok "the fake zip lister wrapper logged its arguments"
     else
-        no "the fake zip lister wrapper did not log bin/blood.exe"
+        no "the fake zip lister wrapper did not log bin/bloody.exe"
     fi
     if grep -q -e 'bdev.exe' "$work/fakezip/args.log"; then
-        no "a failed blood.exe zip extraction still asked the zip lister for bdev.exe"
+        no "a failed bloody.exe zip extraction still asked the zip lister for bdev.exe"
     else
-        ok "a failed blood.exe zip extraction never asked the zip lister for bdev.exe"
+        ok "a failed bloody.exe zip extraction never asked the zip lister for bdev.exe"
     fi
     PATH=$saved_path
     export PATH

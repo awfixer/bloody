@@ -1,5 +1,5 @@
 /// Host cache cooldown locking, pruning policy, and `bdc cache prune` entry point.
-namespace blood.drive;
+namespace bloody.drive;
 
 priv fn hc_cooldown_active(stamp_ns: i64, now_ns: i64, cooldown_ns: i64) -> bool {
     if cooldown_ns <= 0i64 || stamp_ns > now_ns { return false }
@@ -135,8 +135,8 @@ priv fn hc_stamp_lock_raw(raw: i32) needs { std.os.Libc, std.sys.Fs } {
     hc_stamp_lock(lock)
 }
 
-/// Seeds `overlaps` from one excluded override (`BLOOD_PKG_CACHE` or the excluded
-/// `<BLOOD_OBJ_CACHE>/thinlto` child). The caller pre-fills `overlaps` from the matching root
+/// Seeds `overlaps` from one excluded override (`BDC_PKG_CACHE` or the excluded
+/// `<BDC_OBJ_CACHE>/thinlto` child). The caller pre-fills `overlaps` from the matching root
 /// allow flag; open `k2-std` roots still unflagged are matched lexically or via OS aliases and,
 /// when one remains unflagged, physically via the override's directory identity.
 priv fn hc_seed_one_overlap(
@@ -180,7 +180,7 @@ priv struct HcExcludedOverlapIds {
 }
 
 /// Seeds per-root `pkgs` and `thinlto` overlap flags from the matching root allow flags and any
-/// excluded `BLOOD_PKG_CACHE` and `<BLOOD_OBJ_CACHE>/thinlto` overrides
+/// excluded `BDC_PKG_CACHE` and `<BDC_OBJ_CACHE>/thinlto` overrides
 /// (`include_overrides == false`), returning each excluded override's physical identity only
 /// when an open `k2-std` root still needs a physical comparison.
 priv fn hc_seed_excluded_overlaps(
@@ -347,7 +347,7 @@ priv fn hc_pick_lock_dir_raw(xdg_base: Option<str>, roots: view Vec<HostCacheRoo
 
 priv fn hc_validate_explicit_override(raw: str, env: HostCacheEnv) fails { HostCacheError } {
     let ov = raw.trim()
-    if ov == "" || blood.drive_core.env_value_disabled(ov) { return }
+    if ov == "" || bloody.drive_core.env_value_disabled(ov) { return }
     if host_cache_validate_root_for(ov, env) is .None {
         fail HostCacheError { path: ov.clone(), code: std.os.EACCES, why: "refused unsafe or forbidden cache root" }
     }
@@ -555,7 +555,7 @@ priv fn hc_project_db_alias_path(db: str, mut ctx: HcSafeRootCtx) -> Option<str>
 /// Opens `db` (relative or absolute, never following symlinks) when it is a real `euid`-owned
 /// Bloody store with a `k2/` directory, populating `ps` with descriptors and allowed root specs
 /// for the rebuildable project-store caches that exist:
-/// - `k2-objects` (`o<64hex>.o`, `c<64hex>.o`, `o<64hex>.pgo` via `blood.emit.blob_path(..., BlobKind.Pgo, ...)`, matching `host_cache_objs_entry_ok`, plus plan/shard/scan metadata matching `host_cache_k2_objs_meta_entry_ok`)
+/// - `k2-objects` (`o<64hex>.o`, `c<64hex>.o`, `o<64hex>.pgo` via `bloody.emit.blob_path(..., BlobKind.Pgo, ...)`, matching `host_cache_objs_entry_ok`, plus plan/shard/scan metadata matching `host_cache_k2_objs_meta_entry_ok`)
 /// - `k2-objects/object_receipt` (`.k2r` and `.k2g` evidence)
 /// - `k2-objects/thinlto` (`<16hex>` / `<16hex>-tlsdesc` ThinLTO partitions guarded by sibling
 ///   `<16hex>[-tlsdesc].lock` files, matching `link_acquire_per_db_thinlto_lock`)
@@ -624,8 +624,8 @@ priv fn hc_project_store_open_into(db: str, mut ps: HcProjectStore, mut ctx: HcS
     if objs_raw >= 0i32 {
         ps.specs.push(HostCacheRoot { path: objs_path.clone(), allow_objs: true, allow_k2_objs_meta: true })
         ps.fds.push(objs_raw)
-        let rec_path = std.path.join_in(flavor, objs_path, blood.emit.OBJ_RECEIPT_LEAF)
-        let rec_raw = hc_open_project_child(objs_raw, blood.emit.OBJ_RECEIPT_LEAF, rec_path)?
+        let rec_path = std.path.join_in(flavor, objs_path, bloody.emit.OBJ_RECEIPT_LEAF)
+        let rec_raw = hc_open_project_child(objs_raw, bloody.emit.OBJ_RECEIPT_LEAF, rec_path)?
         if rec_raw >= 0i32 {
             ps.specs.push(HostCacheRoot { path: rec_path, allow_obj_receipts: true })
             ps.fds.push(rec_raw)
@@ -925,11 +925,11 @@ priv fn hc_probe_aliases_for_opt(mut ctx: HcSafeRootCtx, base_opt: Option<str>) 
 
 /// Trigger best-effort automatic host-cache pruning only when `dir` sits inside one of the canonical default
 /// host cache roots (skipping staging directories such as `bdc build --std-store` and
-/// external `BLOOD_OBJ_CACHE` override directories). Canonicalizes verified
+/// external `BDC_OBJ_CACHE` override directories). Canonicalizes verified
 /// top-level POSIX OS aliases on both sides when the raw lexical check does not match.
 pub fn host_cache_auto_prune_if_under(dir: str) needs { std.os.Libc, std.sys.Fs } {
-    if blood.drive_core.env_is_one("BLOOD_RT_NOCACHE") { return }
-    let HostCacheCap.Bytes { limit } = host_cache_cap_from(blood.drive_core.env_text("BLOOD_CACHE_MAX_GB")) else { return }
+    if bloody.drive_core.env_is_one("BDC_RT_NOCACHE") { return }
+    let HostCacheCap.Bytes { limit } = host_cache_cap_from(bloody.drive_core.env_text("BDC_CACHE_MAX_GB")) else { return }
     let env = hc_current_env()
     let .Some(norm) = host_cache_validate_root_for(dir, env) else { return }
     let ctx = hc_ctx_new(move env)
@@ -969,11 +969,11 @@ priv fn hc_format_bytes(n: u64) -> str {
     "${whole}.${tenths} GiB"
 }
 
-priv fn hc_render_err(msg: str, fmt: blood.diag.RenderFormat) -> blood.diag.Rendered {
-    if fmt is blood.diag.RenderFormat.Json {
-        return blood.diag.Rendered.json(CachePruneErrorJson { ok: false, error: msg.clone() }, 2u8)
+priv fn hc_render_err(msg: str, fmt: bloody.diag.RenderFormat) -> bloody.diag.Rendered {
+    if fmt is bloody.diag.RenderFormat.Json {
+        return bloody.diag.Rendered.json(CachePruneErrorJson { ok: false, error: msg.clone() }, 2u8)
     }
-    blood.diag.Rendered { text: "error: $msg\n", code: 2u8 }
+    bloody.diag.Rendered { text: "error: $msg\n", code: 2u8 }
 }
 
 /// Execute `bdc cache prune [--max-gb N] [--dry-run]` (`StorePolicy.NoStore`), accounting
@@ -986,28 +986,28 @@ priv fn hc_render_err(msg: str, fmt: blood.diag.RenderFormat) -> blood.diag.Rend
 /// closed with `object changed under the build`, and shared reader locks for build/test/profile
 /// consumers are tracked in `b1861`.
 /// An explicit `--max-gb 0` targets 0 bytes (pruning all eligible entries), while
-/// `BLOOD_CACHE_MAX_GB=0|off|none` disables pruning when `--max-gb` is omitted.
-pub fn exec_cache(req: CacheRequest, frozen: bool, fmt: blood.diag.RenderFormat, db: str = "") -> blood.diag.Rendered needs { std.os.Libc } {
+/// `BDC_CACHE_MAX_GB=0|off|none` disables pruning when `--max-gb` is omitted.
+pub fn exec_cache(req: CacheRequest, frozen: bool, fmt: bloody.diag.RenderFormat, db: str = "") -> bloody.diag.Rendered needs { std.os.Libc } {
     let CacheRequest.Prune { max_gb, dry_run } = req
     if frozen && !dry_run {
         return hc_render_err("`bdc cache prune` cannot modify the cache with --frozen (pass --dry-run to inspect)", fmt)
     }
     let cap_bytes: u64 = match max_gb {
         .Some(gb) => host_cache_gb_to_bytes(gb)
-        .None => match host_cache_cap_from(blood.drive_core.env_text("BLOOD_CACHE_MAX_GB")) {
+        .None => match host_cache_cap_from(bloody.drive_core.env_text("BDC_CACHE_MAX_GB")) {
             HostCacheCap.Bytes { limit } => limit
             HostCacheCap.Disabled => {
-                if fmt is blood.diag.RenderFormat.Json {
-                    return blood.diag.Rendered.json(CachePruneJson {
+                if fmt is bloody.diag.RenderFormat.Json {
+                    return bloody.diag.Rendered.json(CachePruneJson {
                         ok: true, dry_run, disabled: true, skipped_busy: false,
                         cap_bytes: 0u64, total_before: 0u64, freed_bytes: 0u64,
                         remaining_bytes: 0u64, removed_entries: 0u64, scanned_entries: 0u64,
                     }, 0u8)
                 }
-                return blood.diag.Rendered { text: "ok: cache prune: skipped (BLOOD_CACHE_MAX_GB disabled)\n", code: 0u8 }
+                return bloody.diag.Rendered { text: "ok: cache prune: skipped (BDC_CACHE_MAX_GB disabled)\n", code: 0u8 }
             }
             HostCacheCap.Invalid { raw } => {
-                return hc_render_err("invalid BLOOD_CACHE_MAX_GB '$raw' (expected a positive integer, '0', 'off', or 'none')", fmt)
+                return hc_render_err("invalid BDC_CACHE_MAX_GB '$raw' (expected a positive integer, '0', 'off', or 'none')", fmt)
             }
         }
     }
@@ -1027,8 +1027,8 @@ pub fn exec_cache(req: CacheRequest, frozen: bool, fmt: blood.diag.RenderFormat,
         .Ok(r) => r
         .Err(e) => return hc_render_err("cache prune: ${e.why}: ${e.path}", fmt)
     }
-    if fmt is blood.diag.RenderFormat.Json {
-        return blood.diag.Rendered.json(CachePruneJson {
+    if fmt is bloody.diag.RenderFormat.Json {
+        return bloody.diag.Rendered.json(CachePruneJson {
             ok: true, dry_run, disabled: false, skipped_busy: report.skipped_busy,
             cap_bytes, total_before: report.total_before, freed_bytes: report.freed_bytes,
             remaining_bytes: report.remaining_bytes, removed_entries: report.removed_entries,
@@ -1036,13 +1036,13 @@ pub fn exec_cache(req: CacheRequest, frozen: bool, fmt: blood.diag.RenderFormat,
         }, 0u8)
     }
     if report.skipped_busy {
-        return blood.diag.Rendered { text: "ok: cache prune: skipped (cache lock busy or unavailable)\n", code: 0u8 }
+        return bloody.diag.Rendered { text: "ok: cache prune: skipped (cache lock busy or unavailable)\n", code: 0u8 }
     }
     let noun = if report.removed_entries == 1u64 { "entry" } else { "entries" }
     let freed_s = hc_format_bytes(report.freed_bytes)
     let rem_s = hc_format_bytes(report.remaining_bytes)
     if dry_run {
-        return blood.diag.Rendered { text: "ok: cache prune (dry-run): would remove ${report.removed_entries} $noun, freeing $freed_s ($rem_s remaining)\n", code: 0u8 }
+        return bloody.diag.Rendered { text: "ok: cache prune (dry-run): would remove ${report.removed_entries} $noun, freeing $freed_s ($rem_s remaining)\n", code: 0u8 }
     }
-    blood.diag.Rendered { text: "ok: cache prune: removed ${report.removed_entries} $noun, freed $freed_s ($rem_s remaining)\n", code: 0u8 }
+    bloody.diag.Rendered { text: "ok: cache prune: removed ${report.removed_entries} $noun, freed $freed_s ($rem_s remaining)\n", code: 0u8 }
 }

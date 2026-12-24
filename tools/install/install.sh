@@ -1,11 +1,11 @@
 #!/bin/sh
-# POSIX installer for Blood compiler toolchains.
+# POSIX installer for Bloody compiler toolchains.
 #
-# Layout under $HOME/.blood (or --root DIR):
+# Layout under $HOME/.bdc (or --root DIR):
 #   default -> toolchains/v<ver>
-#   bin/blood -> ../default/blood
-#   bin/blood-dev -> ../default/blood-dev   (when present in the archive)
-#   toolchains/v<ver>/{blood, blood-dev, std-store/, ...}
+#   bin/bloody -> ../default/bloody
+#   bin/bdc-dev -> ../default/bdc-dev   (when present in the archive)
+#   toolchains/v<ver>/{bloody, bdc-dev, std-store/, ...}
 #
 # Features:
 #   - Verifies SHA-256 against SHA256SUMS.txt fail-closed before extracting any bytes.
@@ -15,22 +15,22 @@
 #     (symlinks, hard links, fifos, devices).
 #   - Uses HTTPS-only curl with timeouts first, falling back to `gh release download`.
 #   - Extracts into a same-volume staging directory (preserving pax nanosecond mtimes
-#     under std-store/), smoke-runs staged `blood --version`, and publishes atomically under
+#     under std-store/), smoke-runs staged `bloody --version`, and publishes atomically under
 #     a per-version lock directory.
 #   - Guard-safe: refuses to overwrite any non-symlink file or real directory at shim
-#     paths (including $HOME/.local/bin/blood).
+#     paths (including $HOME/.local/bin/bloody).
 set -eu
 
 say() { printf '%s\n' "$*"; }
-err() { printf 'blood-install: %s\n' "$*" >&2; }
+err() { printf 'bdc-install: %s\n' "$*" >&2; }
 die() { err "$*"; exit 1; }
 
 usage() {
   cat <<'EOF'
 usage: install.sh [options]
-  --version VER      Install exact X.Y.Z version (or "latest"; default: BLOOD_VERSION or latest)
-  --repo OWNER/REPO  GitHub release repository (default: BLOOD_TOOLCHAIN_REPO, BLOOD_RELEASE_REPO, or anomalyco/blood)
-  --root DIR         Toolchain root directory (default: BLOOD_HOME or $HOME/.blood; note: `blood` auto-dispatch reads $HOME/.blood)
+  --version VER      Install exact X.Y.Z version (or "latest"; default: BDC_VERSION or latest)
+  --repo OWNER/REPO  GitHub release repository (default: BDC_TOOLCHAIN_REPO, BDC_RELEASE_REPO, or awfixer/bloody)
+  --root DIR         Toolchain root directory (default: BDC_HOME or $HOME/.bdc; note: `bloody` auto-dispatch reads $HOME/.bdc)
   --archive FILE     Install from a local .tar.gz archive instead of downloading
   --checksums FILE   Local SHA256SUMS.txt to verify --archive against
   --no-default       Install into toolchains/v<ver> without updating default/bin symlinks
@@ -74,14 +74,14 @@ detect_host() {
     "Darwin arm64") printf '%s\n' "macos-arm64" ;;
     "Linux x86_64") printf '%s\n' "linux-x86_64" ;;
     "Linux aarch64") printf '%s\n' "linux-arm64" ;;
-    *) die "no prebuilt Blood toolchain for $platform (supported: macOS arm64, Linux x86_64, Linux arm64)" ;;
+    *) die "no prebuilt Bloody toolchain for $platform (supported: macOS arm64, Linux x86_64, Linux arm64)" ;;
   esac
 }
 
 is_install_complete() {
   dir=$1
   [ -d "$dir" ] && [ ! -L "$dir" ] &&
-    [ -f "$dir/blood" ] && [ ! -L "$dir/blood" ] && [ -x "$dir/blood" ] &&
+    [ -f "$dir/bloody" ] && [ ! -L "$dir/bloody" ] && [ -x "$dir/bloody" ] &&
     [ -d "$dir/std-store" ] && [ ! -L "$dir/std-store" ] &&
     [ -f "$dir/std-store/sysroot.k2" ] && [ ! -L "$dir/std-store/sysroot.k2" ] && [ -s "$dir/std-store/sysroot.k2" ]
 }
@@ -304,9 +304,9 @@ normalize_root_tail() {
 }
 
 main() {
-  ver="${BLOOD_VERSION:-latest}"
-  repo="${BLOOD_TOOLCHAIN_REPO:-${BLOOD_RELEASE_REPO:-anomalyco/blood}}"
-  root="${BLOOD_HOME:-}"
+  ver="${BDC_VERSION:-latest}"
+  repo="${BDC_TOOLCHAIN_REPO:-${BDC_RELEASE_REPO:-awfixer/bloody}}"
+  root="${BDC_HOME:-}"
   local_archive=""
   local_sums=""
   set_default=1
@@ -331,7 +331,7 @@ main() {
 
   if [ -z "$root" ]; then
     [ -n "${HOME:-}" ] || die "HOME is unset; pass --root DIR"
-    root="$HOME/.blood"
+    root="$HOME/.bdc"
   fi
   case "$root" in
     *'
@@ -407,7 +407,7 @@ main() {
   is_semver "$ver" || die "invalid version '$ver': expected X.Y.Z (e.g. 0.1.0)"
 
   host=$(detect_host)
-  archive_name="blood-$ver-$host.tar.gz"
+  archive_name="bdc-$ver-$host.tar.gz"
   target_dir="$root/toolchains/v$ver"
 
   dl_tmp=""
@@ -446,7 +446,7 @@ main() {
   trap 'exit 143' TERM
 
   if is_install_complete "$target_dir" && is_provenance_match "$target_dir" "$repo"; then
-    say "blood $ver is already installed at $target_dir"
+    say "bloody $ver is already installed at $target_dir"
   else
     if [ -n "$local_archive" ]; then
       [ -f "$local_archive" ] || die "archive not found: $local_archive"
@@ -454,8 +454,8 @@ main() {
       archive_path=$local_archive
       sums_path=$local_sums
     else
-      dl_tmp=$(mktemp -d "${TMPDIR:-/tmp}/blood-install.XXXXXX")
-      say "Downloading blood $ver ($host) from $repo..."
+      dl_tmp=$(mktemp -d "${TMPDIR:-/tmp}/bdc-install.XXXXXX")
+      say "Downloading bloody $ver ($host) from $repo..."
       download_asset "$repo" "v$ver" "SHA256SUMS.txt" "$dl_tmp"
       download_asset "$repo" "v$ver" "$archive_name" "$dl_tmp"
       archive_path="$dl_tmp/$archive_name"
@@ -466,10 +466,10 @@ main() {
     actual=$(sha256_of "$archive_path")
     [ "$actual" = "$expected" ] || die "SHA-256 mismatch for $archive_name (got $actual, expected $expected)"
 
-    list_tmp=$(mktemp "${TMPDIR:-/tmp}/blood-tarlist.XXXXXX")
-    verb_tmp=$(mktemp "${TMPDIR:-/tmp}/blood-tarverb.XXXXXX")
+    list_tmp=$(mktemp "${TMPDIR:-/tmp}/bdc-tarlist.XXXXXX")
+    verb_tmp=$(mktemp "${TMPDIR:-/tmp}/bdc-tarverb.XXXXXX")
     if command -v gzip >/dev/null 2>&1; then
-      tar_tmp=$(mktemp "${TMPDIR:-/tmp}/blood-tar.XXXXXX")
+      tar_tmp=$(mktemp "${TMPDIR:-/tmp}/bdc-tar.XXXXXX")
       gzip -dc < "$archive_path" > "$tar_tmp" 2>/dev/null || die "failed to unpack archive: $archive_name"
       tar_src=$tar_tmp
       tar_z=""
@@ -487,26 +487,26 @@ main() {
       tar_tmp=""
     fi
 
-    [ -f "$stage_tmp/blood" ] && [ ! -L "$stage_tmp/blood" ] || die "$archive_name did not unpack a regular blood executable"
-    chmod +x "$stage_tmp/blood"
-    if [ -f "$stage_tmp/blood-dev" ] && [ ! -L "$stage_tmp/blood-dev" ]; then
-      chmod +x "$stage_tmp/blood-dev"
+    [ -f "$stage_tmp/bloody" ] && [ ! -L "$stage_tmp/bloody" ] || die "$archive_name did not unpack a regular bloody executable"
+    chmod +x "$stage_tmp/bloody"
+    if [ -f "$stage_tmp/bdc-dev" ] && [ ! -L "$stage_tmp/bdc-dev" ]; then
+      chmod +x "$stage_tmp/bdc-dev"
     fi
-    is_install_complete "$stage_tmp" || die "$archive_name did not unpack a complete toolchain (blood + std-store/sysroot.k2)"
+    is_install_complete "$stage_tmp" || die "$archive_name did not unpack a complete toolchain (bloody + std-store/sysroot.k2)"
     stage_abs=$(CDPATH='' cd -P -- "$stage_tmp" && pwd -P) || die "cannot resolve staging directory: $stage_tmp"
     smoke_cwd=$(CDPATH='' cd -P -- "${TMPDIR:-/tmp}" && pwd -P) || die "cannot resolve temporary directory: ${TMPDIR:-/tmp}"
     smoke_err="$stage_abs/.smoke.err"
     smoke_rc=0
-    smoke_out=$(CDPATH='' cd -- "$smoke_cwd" && unset BLOOD_DB BLOOD_HOME BLOOD_STD_STORE && TMPDIR="$smoke_cwd" BLOOD_TOOLCHAIN=local BLOOD_TOOLCHAIN_AUTO=0 BLOOD_CALLS=off "$stage_abs/blood" --version 2>"$smoke_err") || smoke_rc=$?
+    smoke_out=$(CDPATH='' cd -- "$smoke_cwd" && unset BDC_DB BDC_HOME BDC_STD_STORE && TMPDIR="$smoke_cwd" BDC_TOOLCHAIN=local BDC_TOOLCHAIN_AUTO=0 BDC_CALLS=off "$stage_abs/bloody" --version 2>"$smoke_err") || smoke_rc=$?
     smoke_stderr=$(cat "$smoke_err" 2>/dev/null || true)
     rm -f "$smoke_err"
     if [ "$smoke_rc" -ne 0 ]; then
       smoke_detail=${smoke_stderr:-$smoke_out}
-      die "staged blood binary failed to run --version (exit $smoke_rc; incompatible CPU/libc or corrupt archive): $smoke_detail"
+      die "staged bloody binary failed to run --version (exit $smoke_rc; incompatible CPU/libc or corrupt archive): $smoke_detail"
     fi
     smoke_first=$(printf '%s\n' "$smoke_out" | head -n 1)
     case "$smoke_first" in
-      "bdc $ver" | "bdc $ver "* | "blood $ver" | "blood $ver "*) ;;
+      "bdc $ver" | "bdc $ver "* | "bloody $ver" | "bloody $ver "*) ;;
       *) die "staged bdc --version produced unexpected output: ${smoke_first:-<empty>}" ;;
     esac
     rm -f "$stage_tmp/.source-repo"
@@ -519,7 +519,7 @@ main() {
     # Uses a distinct .lock.d directory so it does not collide with manage.bd's
     # persistent flock file at .install-<ver>.lock; this serializes install.sh
     # instances only (not manage.bd), so the nested-mv recovery below cleans up
-    # any concurrent publish race with `blood update` / `blood toolchain install`.
+    # any concurrent publish race with `bloody update` / `bloody toolchain install`.
     want_lock="$root/toolchains/.install-$ver.lock.d"
     tries=0
     while ! mkdir -- "$want_lock" 2>/dev/null; do
@@ -537,7 +537,7 @@ main() {
     published_concurrent=0
     if [ -e "$target_dir" ] || [ -L "$target_dir" ]; then
       if is_install_complete "$target_dir" && is_provenance_match "$target_dir" "$repo"; then
-        say "blood $ver was installed concurrently at $target_dir"
+        say "bloody $ver was installed concurrently at $target_dir"
         published_concurrent=1
       else
         if [ ! -L "$target_dir" ] && [ -d "$target_dir" ]; then
@@ -563,13 +563,13 @@ main() {
         fi
         stage_tmp=""
         if is_install_complete "$target_dir" && is_provenance_match "$target_dir" "$repo"; then
-          say "blood $ver was installed concurrently at $target_dir"
+          say "bloody $ver was installed concurrently at $target_dir"
         else
           die "concurrent installation raced while publishing $target_dir; please retry"
         fi
       else
         stage_tmp=""
-        say "Installed blood $ver to $target_dir"
+        say "Installed bloody $ver to $target_dir"
       fi
     fi
     release_lock
@@ -578,30 +578,30 @@ main() {
   if [ "$set_default" -eq 1 ]; then
     mkdir -p "$root/bin"
     has_dev=0
-    if [ -f "$target_dir/blood-dev" ] && [ ! -L "$target_dir/blood-dev" ] && [ -x "$target_dir/blood-dev" ]; then
+    if [ -f "$target_dir/bdc-dev" ] && [ ! -L "$target_dir/bdc-dev" ] && [ -x "$target_dir/bdc-dev" ]; then
       has_dev=1
     fi
     # Prepare shims before atomically committing the default symlink.
-    swap_symlink "../default/blood" "$root/bin/blood"
+    swap_symlink "../default/bloody" "$root/bin/bloody"
     if [ "$has_dev" -eq 1 ]; then
-      swap_symlink "../default/blood-dev" "$root/bin/blood-dev"
+      swap_symlink "../default/bdc-dev" "$root/bin/bdc-dev"
     fi
     swap_symlink "toolchains/v$ver" "$root/default"
-    if [ "$has_dev" -eq 0 ] && [ -L "$root/bin/blood-dev" ]; then
-      rm -f "$root/bin/blood-dev"
+    if [ "$has_dev" -eq 0 ] && [ -L "$root/bin/bdc-dev" ]; then
+      rm -f "$root/bin/bdc-dev"
     fi
-    say "Set default toolchain to $ver ($root/bin/blood)"
+    say "Set default toolchain to $ver ($root/bin/bloody)"
   fi
 
-  if [ -n "${HOME:-}" ] && [ -f "$HOME/.local/bin/blood" ] && [ ! -L "$HOME/.local/bin/blood" ]; then
-    say "Note: $HOME/.local/bin/blood already exists and may shadow this install; remove it or put $root/bin first in PATH."
+  if [ -n "${HOME:-}" ] && [ -f "$HOME/.local/bin/bloody" ] && [ ! -L "$HOME/.local/bin/bloody" ]; then
+    say "Note: $HOME/.local/bin/bloody already exists and may shadow this install; remove it or put $root/bin first in PATH."
   fi
 
   case ":${PATH:-}:" in
     *":$root/bin:"*) ;;
     *)
       say ""
-      say "Add Blood to your PATH:"
+      say "Add Bloody to your PATH:"
       say "  export PATH=\"$root/bin:\$PATH\""
       ;;
   esac

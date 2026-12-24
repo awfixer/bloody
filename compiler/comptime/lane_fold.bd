@@ -3,63 +3,63 @@
 /// `eval_lane_unary` and `eval_lane_rotate` run them. A vector is a `Cell.Record` of `N`
 /// `Val.Bits`, exactly the VM's value, and `from_array`/`to_array` lower to `Copy`. Float or bool
 /// lanes, `N` outside `1..=64`, stores, a trapping lane, and every other `LaneOpKind` decline.
-namespace blood.comptime;
+namespace bloody.comptime;
 
 priv const CT_LANE_MAX_WIDTH: u64 = 64u64
 
 /// `src[lo..hi]` as a fresh record (`SliceSub`). A `str` source yields its bytes, as the VM's byte
 /// window does; a copy is never written through, since slice-typed slots refuse interior writes.
-priv fn ct_window(mut heap: blood.eval.Heap, src: blood.eval.Val, lo: u64, hi: u64, mut items: u64) -> Option<blood.eval.Val> {
+priv fn ct_window(mut heap: bloody.eval.Heap, src: bloody.eval.Val, lo: u64, hi: u64, mut items: u64) -> Option<bloody.eval.Val> {
     let n: u64 = match src {
-        blood.eval.Val.Str { s, .. } => s.len,
-        blood.eval.Val.Cell { id } => {
-            if !blood.eval.heap_is_record(heap, id) { return .None }
-            let .Ok(k) = (try blood.eval.heap_place_len(heap, src)) else { return .None }
+        bloody.eval.Val.Str { s, .. } => s.len,
+        bloody.eval.Val.Cell { id } => {
+            if !bloody.eval.heap_is_record(heap, id) { return .None }
+            let .Ok(k) = (try bloody.eval.heap_place_len(heap, src)) else { return .None }
             k
         },
-        blood.eval.Val.Unit | blood.eval.Val.Bool { .. } | blood.eval.Val.Bits { .. } | blood.eval.Val.Fn { .. } => return .None,
+        bloody.eval.Val.Unit | bloody.eval.Val.Bool { .. } | bloody.eval.Val.Bits { .. } | bloody.eval.Val.Fn { .. } => return .None,
     }
     if lo > hi || hi > n || !ct_charge_extra(hi - lo, mut items) { return .None }
-    let out: Vec<blood.eval.Val> = Vec.with_capacity(hi - lo)
+    let out: Vec<bloody.eval.Val> = Vec.with_capacity(hi - lo)
     for i in lo..hi {
-        let x: blood.eval.Val = match src {
-            blood.eval.Val.Str { s, .. } => blood.eval.Val.Bits { bits: s.byte(i).to_u64() },
-            blood.eval.Val.Cell { .. } | blood.eval.Val.Unit | blood.eval.Val.Bool { .. } | blood.eval.Val.Bits { .. }
-            | blood.eval.Val.Fn { .. } => {
-                let .Ok(fv) = (try blood.eval.heap_record_at(heap, src, i)) else { return .None }
-                if fv is blood.eval.Val.Str { s, .. } { if !ct_charge_extra(s.len, mut items) { return .None } }
+        let x: bloody.eval.Val = match src {
+            bloody.eval.Val.Str { s, .. } => bloody.eval.Val.Bits { bits: s.byte(i).to_u64() },
+            bloody.eval.Val.Cell { .. } | bloody.eval.Val.Unit | bloody.eval.Val.Bool { .. } | bloody.eval.Val.Bits { .. }
+            | bloody.eval.Val.Fn { .. } => {
+                let .Ok(fv) = (try bloody.eval.heap_record_at(heap, src, i)) else { return .None }
+                if fv is bloody.eval.Val.Str { s, .. } { if !ct_charge_extra(s.len, mut items) { return .None } }
                 move fv
             },
         }
         out.push(move x)
     }
-    .Some(blood.eval.heap_put_move(mut heap, blood.eval.Cell.Record { fields: out }))
+    .Some(bloody.eval.heap_put_move(mut heap, bloody.eval.Cell.Record { fields: out }))
 }
 
-priv fn ct_load_le(heap: blood.eval.Heap, v: blood.eval.Val, idx: u64, width: u64) -> Option<u64> {
+priv fn ct_load_le(heap: bloody.eval.Heap, v: bloody.eval.Val, idx: u64, width: u64) -> Option<u64> {
     match v {
-        blood.eval.Val.Str { s, .. } => {
+        bloody.eval.Val.Str { s, .. } => {
             if idx > s.len || width > s.len - idx { return .None }
             let word: u64 = 0u64
             for k in 0u64..width { word = word | (s.byte(idx + k).to_u64() << (k * 8u64)) }
             .Some(word)
         },
-        blood.eval.Val.Cell { id } => {
-            if blood.eval.heap_is_record(heap, id) {
-                let .Ok(n) = (try blood.eval.heap_place_len(heap, v)) else { return .None }
+        bloody.eval.Val.Cell { id } => {
+            if bloody.eval.heap_is_record(heap, id) {
+                let .Ok(n) = (try bloody.eval.heap_place_len(heap, v)) else { return .None }
                 if idx > n || width > n - idx { return .None }
                 let word: u64 = 0u64
                 for k in 0u64..width {
-                    let .Ok(blood.eval.Val.Bits { bits }) = (try blood.eval.heap_record_at(heap, v, idx + k)) else { return .None }
+                    let .Ok(bloody.eval.Val.Bits { bits }) = (try bloody.eval.heap_record_at(heap, v, idx + k)) else { return .None }
                     if bits > 255u64 { return .None }
                     word = word | (bits << (k * 8u64))
                 }
                 .Some(word)
             } else {
-                (try blood.eval.heap_load_le(heap, v, idx, width)).ok()
+                (try bloody.eval.heap_load_le(heap, v, idx, width)).ok()
             }
         },
-        blood.eval.Val.Unit | blood.eval.Val.Bool { .. } | blood.eval.Val.Bits { .. } | blood.eval.Val.Fn { .. } => .None,
+        bloody.eval.Val.Unit | bloody.eval.Val.Bool { .. } | bloody.eval.Val.Bits { .. } | bloody.eval.Val.Fn { .. } => .None,
     }
 }
 
@@ -83,37 +83,37 @@ priv fn ct_is_simd(m: compiler.BirModule, ty: u32) -> bool {
 }
 
 /// The `width` raw lanes of vector `v`, billing `width + 1` items.
-priv fn ct_lanes(heap: blood.eval.Heap, v: blood.eval.Val, width: u64, mut items: u64) -> Option<Vec<u64>> {
-    let blood.eval.Val.Cell { id } = v else { return .None }
-    if !blood.eval.heap_is_record(heap, id) || !ct_charge_extra(width, mut items) { return .None }
-    let .Ok(fs) = (try blood.eval.heap_record_fields(heap, v, width)) else { return .None }
+priv fn ct_lanes(heap: bloody.eval.Heap, v: bloody.eval.Val, width: u64, mut items: u64) -> Option<Vec<u64>> {
+    let bloody.eval.Val.Cell { id } = v else { return .None }
+    if !bloody.eval.heap_is_record(heap, id) || !ct_charge_extra(width, mut items) { return .None }
+    let .Ok(fs) = (try bloody.eval.heap_record_fields(heap, v, width)) else { return .None }
     let out: Vec<u64> = Vec.with_capacity(width)
     for x in fs {
-        let blood.eval.Val.Bits { bits } = x else { return .None }
+        let bloody.eval.Val.Bits { bits } = x else { return .None }
         out.push(bits)
     }
     .Some(out)
 }
 
 /// The live length of a folded slice: a `str`'s bytes or a record's fields (`heap_buf_len`).
-priv fn ct_seq_len(heap: blood.eval.Heap, v: blood.eval.Val) -> Option<u64> {
+priv fn ct_seq_len(heap: bloody.eval.Heap, v: bloody.eval.Val) -> Option<u64> {
     match v {
-        blood.eval.Val.Str { s, .. } => .Some(s.len),
-        blood.eval.Val.Cell { id } => {
-            if !blood.eval.heap_is_record(heap, id) { return .None }
-            (try blood.eval.heap_place_len(heap, v)).ok()
+        bloody.eval.Val.Str { s, .. } => .Some(s.len),
+        bloody.eval.Val.Cell { id } => {
+            if !bloody.eval.heap_is_record(heap, id) { return .None }
+            (try bloody.eval.heap_place_len(heap, v)).ok()
         },
-        blood.eval.Val.Unit | blood.eval.Val.Bool { .. } | blood.eval.Val.Bits { .. } | blood.eval.Val.Fn { .. } => .None,
+        bloody.eval.Val.Unit | bloody.eval.Val.Bool { .. } | bloody.eval.Val.Bits { .. } | bloody.eval.Val.Fn { .. } => .None,
     }
 }
 
 /// Item `i` of a folded slice as raw bits (`heap_buf_at`): a `str` byte or a scalar field.
-priv fn ct_seq_at(heap: blood.eval.Heap, v: blood.eval.Val, i: u64) -> Option<u64> {
+priv fn ct_seq_at(heap: bloody.eval.Heap, v: bloody.eval.Val, i: u64) -> Option<u64> {
     match v {
-        blood.eval.Val.Str { s, .. } => if i < s.len { .Some(s.byte(i).to_u64()) } else { .None },
-        blood.eval.Val.Cell { .. } | blood.eval.Val.Unit | blood.eval.Val.Bool { .. } | blood.eval.Val.Bits { .. }
-        | blood.eval.Val.Fn { .. } => {
-            let .Ok(blood.eval.Val.Bits { bits }) = (try blood.eval.heap_record_at(heap, v, i)) else { return .None }
+        bloody.eval.Val.Str { s, .. } => if i < s.len { .Some(s.byte(i).to_u64()) } else { .None },
+        bloody.eval.Val.Cell { .. } | bloody.eval.Val.Unit | bloody.eval.Val.Bool { .. } | bloody.eval.Val.Bits { .. }
+        | bloody.eval.Val.Fn { .. } => {
+            let .Ok(bloody.eval.Val.Bits { bits }) = (try bloody.eval.heap_record_at(heap, v, i)) else { return .None }
             .Some(bits)
         },
     }
@@ -124,19 +124,19 @@ priv fn ct_seq_at(heap: blood.eval.Heap, v: blood.eval.Val, i: u64) -> Option<u6
 priv fn ct_fold_lane(
     m: compiler.BirModule,
     f: compiler.BirFunction,
-    mut heap: blood.eval.Heap,
-    regs: Map<u32, blood.eval.Val>,
+    mut heap: bloody.eval.Heap,
+    regs: Map<u32, bloody.eval.Val>,
     op: compiler.BirOp,
     mut items: u64,
-) -> Option<(u32, blood.eval.Val)> {
-    let (dst, out): (u32, Vec<blood.eval.Val>) = match op {
+) -> Option<(u32, bloody.eval.Val)> {
+    let (dst, out): (u32, Vec<bloody.eval.Val>) = match op {
         compiler.BirOp.LaneSplat { dst, ty, src } => {
             let .Some((s, w)) = ct_lane_shape(m, ty) else { return .None }
-            let .Some(blood.eval.Val.Bits { bits }) = regs.get_view(src) else { return .None }
+            let .Some(bloody.eval.Val.Bits { bits }) = regs.get_view(src) else { return .None }
             if !ct_charge_extra(w, mut items) { return .None }
             let x = compiler.mask_scalar(bits, s)
-            let out: Vec<blood.eval.Val> = Vec.with_capacity(w)
-            for _ in 0..w { out.push(blood.eval.Val.Bits { bits: x }) }
+            let out: Vec<bloody.eval.Val> = Vec.with_capacity(w)
+            for _ in 0..w { out.push(bloody.eval.Val.Bits { bits: x }) }
             (dst, out)
         },
         compiler.BirOp.LaneBinary { dst, ty, op: bin, lhs, rhs } => {
@@ -145,7 +145,7 @@ priv fn ct_fold_lane(
             let .Some(a) = ct_lanes(heap, lv, w, mut items) else { return .None }
             let .Some(rv) = regs.get_view(rhs) else { return .None }
             let .Some(b) = ct_lanes(heap, rv, w, mut items) else { return .None }
-            let out: Vec<blood.eval.Val> = Vec.with_capacity(w)
+            let out: Vec<bloody.eval.Val> = Vec.with_capacity(w)
             for i in 0..w {
                 let .Some(x) = ct_fold_int_bin(s, bin, a[i], b[i]) else { return .None }
                 out.push(move x)
@@ -158,8 +158,8 @@ priv fn ct_fold_lane(
             let .Some((s, w)) = ct_lane_shape(m, operand_ty) else { return .None }
             let .Some(lv) = regs.get_view(lhs) else { return .None }
             let .Some(a) = ct_lanes(heap, lv, w, mut items) else { return .None }
-            let .Some(blood.eval.Val.Bits { bits: n }) = regs.get_view(rhs) else { return .None }
-            let out: Vec<blood.eval.Val> = Vec.with_capacity(w)
+            let .Some(bloody.eval.Val.Bits { bits: n }) = regs.get_view(rhs) else { return .None }
+            let out: Vec<bloody.eval.Val> = Vec.with_capacity(w)
             for i in 0..w {
                 let .Some(x) = ct_fold_int_bin(s, bin, a[i], n) else { return .None }
                 out.push(move x)
@@ -171,9 +171,9 @@ priv fn ct_fold_lane(
             let .Some(sv) = regs.get_view(src) else { return .None }
             let .Some(a) = ct_lanes(heap, sv, w, mut items) else { return .None }
             let lane_ty = compiler.BirTypeNode.Scalar { scalar: s }
-            let out: Vec<blood.eval.Val> = Vec.with_capacity(w)
+            let out: Vec<bloody.eval.Val> = Vec.with_capacity(w)
             for i in 0..w {
-                let .Some(x) = ct_fold_unary(lane_ty, un, blood.eval.Val.Bits { bits: a[i] }) else { return .None }
+                let .Some(x) = ct_fold_unary(lane_ty, un, bloody.eval.Val.Bits { bits: a[i] }) else { return .None }
                 out.push(move x)
             }
             (dst, out)
@@ -184,7 +184,7 @@ priv fn ct_fold_lane(
             if i >= w || !ct_bounds_ok(i, bounds) { return .None }
             let .Some(sv) = regs.get_view(src) else { return .None }
             let .Some(a) = ct_lanes(heap, sv, w, mut items) else { return .None }
-            return .Some((dst, blood.eval.Val.Bits { bits: a[i] }))
+            return .Some((dst, bloody.eval.Val.Bits { bits: a[i] }))
         },
         compiler.BirOp.LaneOp { dst, ty, kind, args, place, .. } => {
             let .Some(d) = dst else { return .None }
@@ -196,7 +196,7 @@ priv fn ct_fold_lane(
         },
         _ => return .None,
     }
-    .Some((dst, blood.eval.heap_put_move(mut heap, blood.eval.Cell.Record { fields: out })))
+    .Some((dst, bloody.eval.heap_put_move(mut heap, bloody.eval.Cell.Record { fields: out })))
 }
 
 /// The pure integer `LaneOpKind`s that make a value: `Load` (little-endian words of a byte slice),
@@ -205,16 +205,16 @@ priv fn ct_fold_lane(
 priv fn ct_fold_lane_op(
     m: compiler.BirModule,
     f: compiler.BirFunction,
-    mut heap: blood.eval.Heap,
-    regs: Map<u32, blood.eval.Val>,
+    mut heap: bloody.eval.Heap,
+    regs: Map<u32, bloody.eval.Val>,
     ty: u32,
     kind: compiler.LaneOpKind,
     args: Vec<u32>,
     mut items: u64,
-) -> Option<blood.eval.Val> {
+) -> Option<bloody.eval.Val> {
     let .Some((s, w)) = ct_lane_shape(m, ty) else { return .None }
     let mask = compiler.mask_scalar(std.u64.MAX, s)
-    let out: Vec<blood.eval.Val> = match kind {
+    let out: Vec<bloody.eval.Val> = match kind {
         compiler.LaneOpKind.Load | compiler.LaneOpKind.LoadSlice => {
             if args.len() != 2u64 { return .None }
             let .Some(at) = ct_read_index_reg(m, f, regs, args[1]) else { return .None }
@@ -223,7 +223,7 @@ priv fn ct_fold_lane_op(
             let words = kind is compiler.LaneOpKind.Load
             let eb: u64 = if words { compiler.bit_width(s) / 8u64 } else { 1u64 }
             if eb == 0u64 || at > n || w * eb > n - at || !ct_charge_extra(w, mut items) { return .None }
-            let out: Vec<blood.eval.Val> = Vec.with_capacity(w)
+            let out: Vec<bloody.eval.Val> = Vec.with_capacity(w)
             for i in 0..w {
                 let got: Option<u64> = if words {
                     match ct_load_le(heap, sv, at + i * eb, eb) { .Some(x) => .Some(x & mask), .None => .None }
@@ -231,7 +231,7 @@ priv fn ct_fold_lane_op(
                     ct_seq_at(heap, sv, at + i)
                 }
                 let .Some(bits) = got else { return .None }
-                out.push(blood.eval.Val.Bits { bits })
+                out.push(bloody.eval.Val.Bits { bits })
             }
             out
         },
@@ -241,14 +241,14 @@ priv fn ct_fold_lane_op(
             let .Some(a) = ct_lanes(heap, sv, w, mut items) else { return .None }
             let acc: u64 = 0u64
             for x in a { acc = std.u64.wrapping_add(acc, x & mask) & mask }
-            return .Some(blood.eval.Val.Bits { bits: acc })
+            return .Some(bloody.eval.Val.Bits { bits: acc })
         },
         compiler.LaneOpKind.PopCount => {
             if args.len() != 1u64 { return .None }
             let .Some(sv) = regs.get_view(args[0]) else { return .None }
             let .Some(a) = ct_lanes(heap, sv, w, mut items) else { return .None }
-            let out: Vec<blood.eval.Val> = Vec.with_capacity(w)
-            for x in a { out.push(blood.eval.Val.Bits { bits: (x & mask).popcount() & mask }) }
+            let out: Vec<bloody.eval.Val> = Vec.with_capacity(w)
+            for x in a { out.push(bloody.eval.Val.Bits { bits: (x & mask).popcount() & mask }) }
             out
         },
         compiler.LaneOpKind.Store | compiler.LaneOpKind.Movemask | compiler.LaneOpKind.Select | compiler.LaneOpKind.Swizzle
@@ -256,5 +256,5 @@ priv fn ct_fold_lane_op(
         | compiler.LaneOpKind.StoreSlice | compiler.LaneOpKind.UDot | compiler.LaneOpKind.SDot | compiler.LaneOpKind.Madd
         | compiler.LaneOpKind.WidenU8 | compiler.LaneOpKind.WidenI8 | compiler.LaneOpKind.UsDot | compiler.LaneOpKind.Compress => return .None,
     }
-    .Some(blood.eval.heap_put_move(mut heap, blood.eval.Cell.Record { fields: out }))
+    .Some(bloody.eval.heap_put_move(mut heap, bloody.eval.Cell.Record { fields: out }))
 }

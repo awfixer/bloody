@@ -6,7 +6,7 @@
 /// `push_sha256_decls`), dispatched through a cached `getauxval(AT_HWCAP)` `HWCAP_SHA1` probe on
 /// AArch64 Linux (since `FEAT_SHA1` can be absent independently of `FEAT_SHA256` on ARMv9 even when
 /// `+sha2` is set), and dispatched through a cached CPUID probe (`SSSE3` + `SSE4.1` in leaf 1 ECX
-/// and `SHA` in leaf 7 subleaf 0 EBX, shared `@__blood_cpuid_shani`) on x86-64 Linux, macOS, and
+/// and `SHA` in leaf 7 subleaf 0 EBX, shared `@__bloody_cpuid_shani`) on x86-64 Linux, macOS, and
 /// Windows. Returns `false` with zero emitted helpers on Wasm32, Windows ARM64, `SimdIsa.Generic`,
 /// or when target attributes disable SHA/crypto (or SSE/SSE2/SSE3/SSSE3/SSE4.1 on x86-64, or
 /// NEON/FP on ARM64).
@@ -14,7 +14,7 @@
 /// All declarations, internal helpers, and attribute group `#2` (`+sha2` on ARM64,
 /// `+sha,+ssse3,+sse4.1` on x86-64, matching `sha256`) are registered through [[push_sha1_decls]]
 /// (mirroring `push_sha256_decls`) so single-unit and sharded emissions deduplicate `attributes #2`,
-/// `llvm.bswap.v4i32`, `@__blood_cpuid_shani`, and `getauxval` together.
+/// `llvm.bswap.v4i32`, `@__bloody_cpuid_shani`, and `getauxval` together.
 namespace compiler;
 
 /// FIPS 180-4 §4.2.1 round constants; formatted into the IR so the splats cannot drift.
@@ -42,13 +42,13 @@ priv fn sha1_k_splat(g: u64) -> str {
     "<i32 $v, i32 $v, i32 $v, i32 $v>"
 }
 
-/// `@__blood_sha1_arm(ptr state, ptr blocks, i64 nblocks)`: 20 four-round `sha1{c,p,m}`/`sha1h`
+/// `@__bloody_sha1_arm(ptr state, ptr blocks, i64 nblocks)`: 20 four-round `sha1{c,p,m}`/`sha1h`
 /// steps per 64-byte block with a 4-register `<4 x i32>` rolling schedule (`sha1su0`/`sha1su1`).
 /// Carrying `e` across iterations in lane 0 of `<2 x i32>` (with `poison` in unused lane 1; `add`
 /// is per-lane and lane 1 is never read or stored) keeps the chaining addition in SIMD registers
 /// (`add.2s`, zero GPR/FPR `fmov` round-trips) and leaves zero stack schedule to wipe.
 priv fn sha1_arm_ir() -> str {
-    let out: str = "define internal fastcc void @__blood_sha1_arm(ptr %state, ptr %blocks, i64 %nblocks) #2 {\nentry:\n  %z = icmp eq i64 %nblocks, 0\n  br i1 %z, label %done, label %init\n"
+    let out: str = "define internal fastcc void @__bloody_sha1_arm(ptr %state, ptr %blocks, i64 %nblocks) #2 {\nentry:\n  %z = icmp eq i64 %nblocks, 0\n  br i1 %z, label %done, label %init\n"
     out.push("init:\n  %ep = getelementptr inbounds i8, ptr %state, i64 16\n  %abcd0 = load <4 x i32>, ptr %state, align 4\n  %e0s = load i32, ptr %ep, align 4\n  %e0v = insertelement <2 x i32> poison, i32 %e0s, i64 0\n  br label %blk\n")
     out.push("blk:\n  %bi = phi i64 [ 0, %init ], [ %bi1, %blk ]\n  %abcd_s = phi <4 x i32> [ %abcd0, %init ], [ %abcd_n, %blk ]\n  %ev_s = phi <2 x i32> [ %e0v, %init ], [ %ev_n, %blk ]\n")
     out.push("  %e_s = extractelement <2 x i32> %ev_s, i64 0\n  %boff = shl i64 %bi, 6\n  %bp = getelementptr inbounds i8, ptr %blocks, i64 %boff\n")
@@ -82,11 +82,11 @@ priv fn sha1_arm_ir() -> str {
     out
 }
 
-/// Shared AArch64 runtime-dispatch wrapper calling `@__blood_has_hwcap_<name>` and `@__blood_<name>_arm`.
+/// Shared AArch64 runtime-dispatch wrapper calling `@__bloody_has_hwcap_<name>` and `@__bloody_<name>_arm`.
 priv fn sha_arm_dispatch_ir(name: str) -> str {
-    let entry_br = "  %hw = call fastcc i1 @__blood_has_hwcap_${name}()\n  br i1 %hw, label %run, label %no\n"
-    let fn_sym = "@__blood_try_${name}"
-    let hw_sym = "@__blood_${name}_arm"
+    let entry_br = "  %hw = call fastcc i1 @__bloody_has_hwcap_${name}()\n  br i1 %hw, label %run, label %no\n"
+    let fn_sym = "@__bloody_try_${name}"
+    let hw_sym = "@__bloody_${name}_arm"
     crypto_dispatch_ir(CryptoDispatch { fn_sym, params: "ptr %state, ptr %blocks, i64 %nblocks", entry_br, count_var: "%nblocks", hw_sym })
 }
 
@@ -122,17 +122,17 @@ priv fn push_sha1_arm_decls(attrs: TargetCpuAttrs, mut set: Vec<EmitRow>) {
     set.push(c_decl("llvm.aarch64.crypto.sha1su0", "declare <4 x i32> @llvm.aarch64.crypto.sha1su0(<4 x i32>, <4 x i32>, <4 x i32>) nounwind readnone"))
     set.push(c_decl("llvm.aarch64.crypto.sha1su1", "declare <4 x i32> @llvm.aarch64.crypto.sha1su1(<4 x i32>, <4 x i32>) nounwind readnone"))
     set.push(target_feature_attr_row("#2", "+sha2", attrs))
-    set.push(text_def_row("@__blood_sha1_arm", sha1_arm_ir(), true))
+    set.push(text_def_row("@__bloody_sha1_arm", sha1_arm_ir(), true))
 }
 
-/// `@__blood_sha1_shani(ptr state, ptr blocks, i64 nblocks)`: 20 four-round `sha1rnds4`/`sha1nexte`
+/// `@__bloody_sha1_shani(ptr state, ptr blocks, i64 nblocks)`: 20 four-round `sha1rnds4`/`sha1nexte`
 /// steps per 64-byte block with a 4-register `<4 x i32>` rolling schedule (`sha1msg1`/`sha1msg2`).
 /// Lanes follow the Intel SHA-NI convention: `ABCD` is reversed to `<D, C, B, A>` (lane 3 = `A`),
 /// `E` sits in lane 3 of `<0, 0, 0, E>`, and each big-endian 16-byte chunk is byte-swapped and
 /// lane-reversed so `W[4j]` sits in lane 3. All state and schedule live in XMM registers with zero
 /// stack allocas to wipe.
 priv fn sha1_shani_ir() -> str {
-    let out: str = "define internal fastcc void @__blood_sha1_shani(ptr %state, ptr %blocks, i64 %nblocks) #2 {\nentry:\n  %z = icmp eq i64 %nblocks, 0\n  br i1 %z, label %done, label %init\n"
+    let out: str = "define internal fastcc void @__bloody_sha1_shani(ptr %state, ptr %blocks, i64 %nblocks) #2 {\nentry:\n  %z = icmp eq i64 %nblocks, 0\n  br i1 %z, label %done, label %init\n"
     out.push("init:\n  %ep = getelementptr inbounds i8, ptr %state, i64 16\n  %sr = load <4 x i32>, ptr %state, align 4\n  %abcd0 = shufflevector <4 x i32> %sr, <4 x i32> poison, <4 x i32> <i32 3, i32 2, i32 1, i32 0>\n  %e0s = load i32, ptr %ep, align 4\n  %e0 = insertelement <4 x i32> zeroinitializer, i32 %e0s, i64 3\n  br label %blk\n")
     out.push("blk:\n  %bi = phi i64 [ 0, %init ], [ %bi1, %blk ]\n  %abcd_s = phi <4 x i32> [ %abcd0, %init ], [ %abcd_n, %blk ]\n  %e0_s = phi <4 x i32> [ %e0, %init ], [ %e0_n, %blk ]\n  %boff = shl i64 %bi, 6\n  %bp = getelementptr inbounds i8, ptr %blocks, i64 %boff\n")
     let ms: [str; 4] = ["%m0", "%m1", "%m2", "%m3"]
@@ -169,12 +169,12 @@ priv fn sha1_shani_ir() -> str {
     out
 }
 
-/// Cached CPUID dispatch for x86-64 SHA-NI, sharing `@__blood_cpuid_shani` with SHA-256
+/// Cached CPUID dispatch for x86-64 SHA-NI, sharing `@__bloody_cpuid_shani` with SHA-256
 /// (0 = unprobed, 1 = absent, 2 = `SSSE3` + `SSE4.1` + `SHA` present).
 priv fn sha1_x86_dispatch_ir() -> str {
     let probe = x86_shani_probe_ir()
     let entry_br = "${probe}  %use_hw = icmp eq i8 %cur, 2\n  br i1 %use_hw, label %run, label %no\n"
-    crypto_dispatch_ir(CryptoDispatch { fn_sym: "@__blood_sha1_x86_dispatch", params: "ptr %state, ptr %blocks, i64 %nblocks", entry_br, count_var: "%nblocks", hw_sym: "@__blood_sha1_shani" })
+    crypto_dispatch_ir(CryptoDispatch { fn_sym: "@__bloody_sha1_x86_dispatch", params: "ptr %state, ptr %blocks, i64 %nblocks", entry_br, count_var: "%nblocks", hw_sym: "@__bloody_sha1_shani" })
 }
 
 priv fn push_sha1_x86_decls(attrs: TargetCpuAttrs, mut set: Vec<EmitRow>) {
@@ -183,15 +183,15 @@ priv fn push_sha1_x86_decls(attrs: TargetCpuAttrs, mut set: Vec<EmitRow>) {
     set.push(c_decl("llvm.x86.sha1nexte", "declare <4 x i32> @llvm.x86.sha1nexte(<4 x i32>, <4 x i32>) nounwind readnone"))
     set.push(c_decl("llvm.x86.sha1msg1", "declare <4 x i32> @llvm.x86.sha1msg1(<4 x i32>, <4 x i32>) nounwind readnone"))
     set.push(c_decl("llvm.x86.sha1msg2", "declare <4 x i32> @llvm.x86.sha1msg2(<4 x i32>, <4 x i32>) nounwind readnone"))
-    set.push(global_row("@__blood_cpuid_shani", "@__blood_cpuid_shani = internal global i8 0, align 1\n", true))
+    set.push(global_row("@__bloody_cpuid_shani", "@__bloody_cpuid_shani = internal global i8 0, align 1\n", true))
     set.push(target_feature_attr_row("#2", "+sha,+ssse3,+sse4.1", attrs))
-    set.push(text_def_row("@__blood_sha1_shani", sha1_shani_ir(), true))
-    set.push(text_def_row("@__blood_sha1_x86_dispatch", sha1_x86_dispatch_ir(), true))
+    set.push(text_def_row("@__bloody_sha1_shani", sha1_shani_ir(), true))
+    set.push(text_def_row("@__bloody_sha1_x86_dispatch", sha1_x86_dispatch_ir(), true))
 }
 
 /// Emits internal SHA-1 helper definitions, LLVM intrinsic decls, `attributes #2` (`+sha2` on
 /// ARM64, `+sha,+ssse3,+sse4.1` on x86-64), and probe globals/decls (`getauxval` on AArch64 Linux,
-/// `@__blood_cpuid_shani` on x86-64) into `set`, deduplicating with `push_sha256_decls` and the
+/// `@__bloody_cpuid_shani` on x86-64) into `set`, deduplicating with `push_sha256_decls` and the
 /// other crypto probes. Emits nothing when [[sha1_mode]] is `Off`.
 pub fn push_sha1_decls(target: LlvmTarget, isa: SimdIsa, attrs: TargetCpuAttrs, mut set: Vec<EmitRow>) {
     match sha1_mode(target, isa, attrs) {
@@ -200,9 +200,9 @@ pub fn push_sha1_decls(target: LlvmTarget, isa: SimdIsa, attrs: TargetCpuAttrs, 
         Sha1Mode.ProbeArm => {
             push_c_decls(mut set, ["getauxval"])
             push_sha1_arm_decls(attrs, mut set)
-            set.push(global_row("@__blood_hwcap_sha1", "@__blood_hwcap_sha1 = internal global i8 0, align 1\n", true))
-            set.push(text_def_row("@__blood_has_hwcap_sha1", arm_hwcap_probe_ir("@__blood_has_hwcap_sha1", "@__blood_hwcap_sha1", SHA1_HWCAP_MASK), true))
-            set.push(text_def_row("@__blood_try_sha1", sha_arm_dispatch_ir("sha1"), true))
+            set.push(global_row("@__bloody_hwcap_sha1", "@__bloody_hwcap_sha1 = internal global i8 0, align 1\n", true))
+            set.push(text_def_row("@__bloody_has_hwcap_sha1", arm_hwcap_probe_ir("@__bloody_has_hwcap_sha1", "@__bloody_hwcap_sha1", SHA1_HWCAP_MASK), true))
+            set.push(text_def_row("@__bloody_try_sha1", sha_arm_dispatch_ir("sha1"), true))
         }
         Sha1Mode.ProbeX86 => push_sha1_x86_decls(attrs, mut set)
     }
@@ -215,12 +215,12 @@ pub fn emit_crypto_sha1_blocks(mut out: str, mut fe: FnEmitter, c: FnCtx, m: Bir
     let rr = reg_ssa(fe, dst_ok)
     match if fe.monotonic_contracts { Sha1Mode.Off } else { sha1_mode(c.target, c.simd_isa, c.target_attrs) } {
         Sha1Mode.Off => emit_ir1(mut out, fe, "  ~0 = or i1 false, false\n", n, rr)
-        Sha1Mode.Direct => emit_sha_blocks_direct(mut out, fe, "s1", n, "@__blood_sha1_arm", sp, dst_ok)
+        Sha1Mode.Direct => emit_sha_blocks_direct(mut out, fe, "s1", n, "@__bloody_sha1_arm", sp, dst_ok)
         Sha1Mode.ProbeArm => {
-            emit_ir2(mut out, fe, "  ~0 = call fastcc i1 @__blood_try_sha1(ptr ~1, ptr %s1_bp_~n, i64 %s1_nb_~n)\n", n, rr, sp)
+            emit_ir2(mut out, fe, "  ~0 = call fastcc i1 @__bloody_try_sha1(ptr ~1, ptr %s1_bp_~n, i64 %s1_nb_~n)\n", n, rr, sp)
         }
         Sha1Mode.ProbeX86 => {
-            emit_ir2(mut out, fe, "  ~0 = call fastcc i1 @__blood_sha1_x86_dispatch(ptr ~1, ptr %s1_bp_~n, i64 %s1_nb_~n)\n", n, rr, sp)
+            emit_ir2(mut out, fe, "  ~0 = call fastcc i1 @__bloody_sha1_x86_dispatch(ptr ~1, ptr %s1_bp_~n, i64 %s1_nb_~n)\n", n, rr, sp)
         }
     }
 }

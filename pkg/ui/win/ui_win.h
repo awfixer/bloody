@@ -1,4 +1,4 @@
-// Internal C interface for Blood's owned Windows D3D12 + DirectWrite renderer (pkg/ui/win/).
+// Internal C interface for Bloody's owned Windows D3D12 + DirectWrite renderer (pkg/ui/win/).
 // Shared between d3d12_win.c, text_win.c, smoke_win.c, and the Win32/DComp shell (shell_win.c).
 #pragma once
 #include "../ui_host_abi.h"
@@ -61,19 +61,19 @@ static inline uint16_t ui_f32_to_f16_bits(float f) {
     return (uint16_t)h;
 }
 
-static inline blood_f16x2 ui_f16x2(float a, float b) {
+static inline bloody_f16x2 ui_f16x2(float a, float b) {
     uint16_t bits[2] = { ui_f32_to_f16_bits(a), ui_f32_to_f16_bits(b) };
-    blood_f16x2 out;
+    bloody_f16x2 out;
     memcpy(&out, bits, sizeof(out));
     return out;
 }
 
-static inline blood_f16x4 ui_f16x4(float a, float b, float c, float d) {
+static inline bloody_f16x4 ui_f16x4(float a, float b, float c, float d) {
     uint16_t bits[4] = {
         ui_f32_to_f16_bits(a), ui_f32_to_f16_bits(b),
         ui_f32_to_f16_bits(c), ui_f32_to_f16_bits(d)
     };
-    blood_f16x4 out;
+    bloody_f16x4 out;
     memcpy(&out, bits, sizeof(out));
     return out;
 }
@@ -226,7 +226,7 @@ typedef enum UiWinCursor {
 } UiWinCursor;
 
 // Posts a zero-polling wake signal (PostMessageW(hwnd, WM_APP + 1, 0, 0) + wake event)
-// to wake a UI thread blocked in blood_ui_poll / MsgWaitForMultipleObjectsEx.
+// to wake a UI thread blocked in bloody_ui_poll / MsgWaitForMultipleObjectsEx.
 uint64_t ui_win_post_wake(uint64_t host);
 // Sets the window's active Win32 cursor shape (applied on WM_SETCURSOR).
 uint64_t ui_win_set_cursor(uint64_t host, uint32_t cursor);

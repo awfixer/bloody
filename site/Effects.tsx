@@ -1,7 +1,7 @@
 import {useLayoutEffect, useMemo, useRef, useState} from "react"
 import {Try} from "./Try"
 import {Tabs} from "./FeatureSections"
-import {Lines, Source, Syntax} from "./NeoBloodCode"
+import {Lines, Source, Syntax} from "./NeoBloodyCode"
 import {Pages} from "./Travel"
 import {createEffectsStage, type EffectMode} from "./EffectsStage"
 import examples from "./examples.json"

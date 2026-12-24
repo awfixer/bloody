@@ -22,9 +22,9 @@ bdc build bdev.main -o target/bdev
 | `changelog` | Aggregate per-app `CHANGELOG.md` files into the public changelog (`--check` in CI) |
 | `receipt` | Capture and inspect build/test receipts |
 | `bench-validate`, `bench-check-receipts`, `bench-run`, `bench-cli-suite`, `bench-render-docs` | Benchmark manifest validation, execution, receipt checks, and doc rendering |
-| `ab` | Run isolated, interleaved AB/BA benchmarks for two `blood` binaries |
+| `ab` | Run isolated, interleaved AB/BA benchmarks for two `bloody` binaries |
 | `strobe` | Interleaved ABBA statistical regression benchmarking over `std.perf.stats` |
-| `gen-std-sig`, `gen-errors`, `gen-guide`, `check-examples` | Generate stdlib signature/error/guide tables and run `skills/blood/examples/` |
+| `gen-std-sig`, `gen-errors`, `gen-guide`, `check-examples` | Generate stdlib signature/error/guide tables and run `skills/bloody/examples/` |
 
 ## Tests
 

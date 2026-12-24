@@ -2,11 +2,11 @@
 /// creates the listener, enforces the bounded LRU pool cap, spawns a
 /// single-threaded supervisor and leaves it no database, locks or application
 /// descriptors. No store access here.
-namespace blood.dev_x64;
+namespace bloody.dev_x64;
 
 pub const WORKER_FLAG: str = "--internal-x64-worker"
 priv const LISTENER: i32 = 3
-priv const FIRST_CLIENT_MS: i32 = blood.dev.WORKER_FIRST_CLIENT_MS
+priv const FIRST_CLIENT_MS: i32 = bloody.dev.WORKER_FIRST_CLIENT_MS
 priv const MAX_POOL_WORKERS: u64 = 8
 priv const EVICT_TERM_MS: u64 = 200
 priv const EVICT_KILL_MS: u64 = 1000
@@ -28,7 +28,7 @@ struct WorkerMeta {
     sid: i32
     start_ticks: u64
     socket_ino: u64
-    cohort: blood.Hash
+    cohort: bloody.Hash
     last_used_ns: u64
 }
 
@@ -60,28 +60,28 @@ pub fn worker_pool_cap() -> u64 needs { std.os.Libc } {
     pool_cap_for(std.os.cpu_count())
 }
 
-fn worker_dir() -> str needs { std.os.Libc } fails { blood.dev.Fallback } {
+fn worker_dir() -> str needs { std.os.Libc } fails { bloody.dev.Fallback } {
     if !std.os.linux() { fail decline("Linux worker") }
-    blood.dev.private_worker_dir("blood-x64")?
+    bloody.dev.private_worker_dir("bdc-x64")?
 }
 
 /// Key the supervisor socket by session, executable, cache root and cohort identity
 /// (the canonical cohort's immutable provider digest, which for thin shims covers the embedded
 /// `Layer1Binding` and digest-bound `DT_NEEDED`), yielding one supervisor per cohort.
-fn endpoint_in(dir: str, exe: str, root: str, cohort: blood.Hash) -> str needs { std.os.Libc, LocalSys, std.sys.Fs } fails { blood.dev.Fallback } {
+fn endpoint_in(dir: str, exe: str, root: str, cohort: bloody.Hash) -> str needs { std.os.Libc, LocalSys, std.sys.Fs } fails { bloody.dev.Fallback } {
     if !std.os.linux() { fail decline("Linux worker") }
-    let _ = blood.dev.ensure_private_dir(dir)?
+    let _ = bloody.dev.ensure_private_dir(dir)?
     let tool = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(exe)) ?? fail decline("stat worker executable")
     if !(tool.kind is std.sys.FileKind.File) { fail decline("worker executable is not a regular file") }
     // Only a process in the launcher's session can join its terminal group.
     let sid = LocalSys.session(0)
     if sid < 0 { fail decline("worker session") }
-    let bytes = blood.dev.encode((sid, (exe.clone(), tool.inode, tool.len), ("${tool.modified}", root.clone(), cohort)))
-    let key = blood.digest("blood.x64.worker.v3", bytes.view_of())
+    let bytes = bloody.dev.encode((sid, (exe.clone(), tool.inode, tool.len), ("${tool.modified}", root.clone(), cohort)))
+    let key = bloody.digest("bloody.x64.worker.v3", bytes.view_of())
     "$dir/${key.hex()}"
 }
 
-fn endpoint(exe: str, root: str, cohort: blood.Hash) -> str needs { std.os.Libc, LocalSys, std.sys.Fs } fails { blood.dev.Fallback } {
+fn endpoint(exe: str, root: str, cohort: bloody.Hash) -> str needs { std.os.Libc, LocalSys, std.sys.Fs } fails { bloody.dev.Fallback } {
     endpoint_in(worker_dir()?, exe, root, cohort)?
 }
 
@@ -143,7 +143,7 @@ fn proc_start_ticks(pid: u32) -> Option<u64> needs { std.sys.Fs } {
 }
 
 fn write_worker_meta(path: str, meta: WorkerMeta) needs { std.sys.Fs } {
-    let bytes = blood.dev.encode(meta)
+    let bytes = bloody.dev.encode(meta)
     std.sys.Fs.write_atomic("$path.meta", bytes.view_of()) ?? ()
 }
 
@@ -163,7 +163,7 @@ priv fn probe_worker_meta(meta_path: str) -> MetaProbe needs { std.sys.Fs } {
             return .Unknown
         }
     }
-    let meta = (try blood.dev.decode<WorkerMeta>(raw.view_of())).ok() ?? return .Invalid
+    let meta = (try bloody.dev.decode<WorkerMeta>(raw.view_of())).ok() ?? return .Invalid
     if meta.magic != META_MAGIC || meta.version != META_VERSION || meta.pid <= 1u32 || meta.pid > 2147483647u32 || meta.sid <= 0 {
         return .Invalid
     }
@@ -221,7 +221,7 @@ priv fn probe_live_listener(sock: str) -> EndpointProbe needs { std.os.Libc } {
 }
 
 priv fn remove_worker_sidecars(sock: str, expected_ino: u64) needs { std.os.Libc } {
-    if !std.os.linux() || !blood.dev.unlink_if_inode(sock, expected_ino) { return }
+    if !std.os.linux() || !bloody.dev.unlink_if_inode(sock, expected_ino) { return }
     let _ = try std.os.Libc.unlink("$sock.meta")
     let _ = try std.os.Libc.unlink("$sock.busy")
 }
@@ -229,7 +229,7 @@ priv fn remove_worker_sidecars(sock: str, expected_ino: u64) needs { std.os.Libc
 /// Refuse non-socket paths before unlinking stale endpoints (callers hold `<path>.lock` and
 /// `<dir>/pool.lock`). Missing sockets still drop orphan `.meta`/`.busy` sidecars so a new
 /// worker avoids opening a retiring worker's locked `.busy` inode (best-effort `unlink_quiet`).
-priv fn remove_stale_socket_sidecars(path: str) needs { std.os.Libc } fails { blood.dev.Fallback } {
+priv fn remove_stale_socket_sidecars(path: str) needs { std.os.Libc } fails { bloody.dev.Fallback } {
     match (try std.os.lstat(path)) {
         .Ok(st) => {
             if (std.sys.stat_mode(st).to_u32() & 0xf000u32) != 0xc000u32 { fail decline("worker path is not a socket") }
@@ -259,7 +259,7 @@ priv fn retire_own_endpoint(path: str, own_ino: u64) needs { std.os.Libc, std.sy
         }
         .Err(_) => ()
     }
-    let _ = blood.dev.unlink_if_inode(path, own_ino)
+    let _ = bloody.dev.unlink_if_inode(path, own_ino)
 }
 
 fn pid_gone(pid: i32) -> bool needs { std.sys.ProcSys } {
@@ -272,12 +272,12 @@ fn pid_gone(pid: i32) -> bool needs { std.sys.ProcSys } {
 
 fn wait_worker_stopped(pid: u32, start_ticks: u64, timeout_ms: u64) -> bool needs { std.os.Libc, std.sys.Fs, std.sys.ProcSys } {
     if !std.os.linux() || pid <= 1u32 || pid > 2147483647u32 { return true }
-    let deadline = blood.dev.deadline_after_ms(timeout_ms)
+    let deadline = bloody.dev.deadline_after_ms(timeout_ms)
     loop {
         let stopped = pid_gone(pid.to_i32()) || (match proc_stat_probe(pid) { .Found(info) => info.start_ticks != start_ticks, .Gone => true, .Unknown => false })
         if stopped { return true }
         if std.rt.monotonic_ns() >= deadline { return false }
-        let _ = blood.dev.readable(-1, 5)
+        let _ = bloody.dev.readable(-1, 5)
     }
 }
 
@@ -354,7 +354,7 @@ priv fn sweep_orphan_busy(busy_path: str, uid: u32) needs { std.os.Libc, std.sys
             if (try std.sys.Fs.lock(fd, .ExclusiveNonBlocking)).is_err() { return }
             let ino = std.sys.stat_ino(st)
             if ino == 0u64 { return }
-            let _ = blood.dev.unlink_if_inode(busy_path, ino)
+            let _ = bloody.dev.unlink_if_inode(busy_path, ino)
         }
         .Err(_) => ()
     }
@@ -609,7 +609,7 @@ priv fn sweep_and_evict_in(dir: str, keep_path: str, cap: u64) -> (u64, bool) ne
                 }
                 // One short retry for candidates that were just releasing `.busy` right after `Ack`.
                 if remaining > target && skipped.len() > 0u64 {
-                    let _ = blood.dev.readable(-1, 10)
+                    let _ = bloody.dev.readable(-1, 10)
                     for entry in skipped {
                         if remaining <= target { break }
                         if try_evict_idle(entry, uid, sid) {
@@ -625,7 +625,7 @@ priv fn sweep_and_evict_in(dir: str, keep_path: str, cap: u64) -> (u64, bool) ne
     }
 }
 
-/// Allow `host_exe` to honor `BLOOD_DEV_TEST_HOST` for the rest of this process. Test runners
+/// Allow `host_exe` to honor `BDC_DEV_TEST_HOST` for the rest of this process. Test runners
 /// have no CLI and opt in here; production binaries leave the latch closed (`0`) so an ambient
 /// environment variable can never route a worker or launcher shebang to a different binary.
 pub fn enable_test_host_override() {
@@ -638,38 +638,38 @@ priv fn test_host_override_enabled() -> bool {
 
 /// The executable that hosts the resident supervisor and interprets a launcher. A production
 /// compiler always names itself: only a test runner, which has no CLI and opts in through
-/// `enable_test_host_override`, reads `BLOOD_DEV_TEST_HOST`.
-fn host_exe() -> str needs { std.os.Libc } fails { blood.dev.Fallback } {
+/// `enable_test_host_override`, reads `BDC_DEV_TEST_HOST`.
+fn host_exe() -> str needs { std.os.Libc } fails { bloody.dev.Fallback } {
     let own = std.os.self_path() ?? fail decline("locate interpreter")
     if !test_host_override_enabled() { return own }
-    let named = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_DEV_TEST_HOST") ?? "" }
+    let named = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_DEV_TEST_HOST") ?? "" }
     if named == "" { return own }
     // The endpoint key and the worker's own `self_path` must agree, so resolve symlinks here.
     provide { std.sys.SystemFs } {
-        std.sys.Fs.resolve(named) ?? fail decline("resolve BLOOD_DEV_TEST_HOST")
+        std.sys.Fs.resolve(named) ?? fail decline("resolve BDC_DEV_TEST_HOST")
     }
 }
 
 fn worker_peer(fd: i32) -> Option<i32> needs { std.os.Libc } {
     if !std.os.linux() { return .None }
-    let peer = blood.dev.same_uid_peer(fd) ?? return .None
+    let peer = bloody.dev.same_uid_peer(fd) ?? return .None
     if peer.pid is .Some(pid) && pid > 0 { .Some(pid) } else { .None }
 }
 
-fn receive<T: bind.Pack>(fd: i32, ms: i32) -> T needs { std.os.Libc } fails { blood.dev.Fallback } {
-    try { blood.dev.receive_packet<T>(fd, ms)? } catch {
+fn receive<T: bind.Pack>(fd: i32, ms: i32) -> T needs { std.os.Libc } fails { bloody.dev.Fallback } {
+    try { bloody.dev.receive_packet<T>(fd, ms)? } catch {
         bind.TooLarge { len, limit } => fail decline("dev packet too large ($len > $limit)"),
         std.Malformed { at } => fail decline("malformed dev packet at $at"),
-        blood.dev.Fallback { reason } => fail decline(reason),
+        bloody.dev.Fallback { reason } => fail decline(reason),
     }
 }
 
 priv const SEND_TIMEOUT_MS: u64 = 15_000u64
 
-priv fn send_packet_until<T: bind.Pack>(fd: i32, data: T, deadline_ns: u64) needs { std.os.Libc } fails { blood.dev.Fallback } {
-    try { blood.dev.send_packet_until(fd, data, deadline_ns)? } catch {
+priv fn send_packet_until<T: bind.Pack>(fd: i32, data: T, deadline_ns: u64) needs { std.os.Libc } fails { bloody.dev.Fallback } {
+    try { bloody.dev.send_packet_until(fd, data, deadline_ns)? } catch {
         bind.TooLarge { len, limit } => fail decline("dev packet too large ($len > $limit)"),
-        blood.dev.Fallback { reason } => fail decline(reason),
+        bloody.dev.Fallback { reason } => fail decline(reason),
     }
 }
 
@@ -677,15 +677,15 @@ priv fn send_packet_until<T: bind.Pack>(fd: i32, data: T, deadline_ns: u64) need
 /// `O_NONBLOCK` + `POLLOUT` so sends cannot block indefinitely on an unaccepted or stalled
 /// `AF_UNIX` peer (including while the supervisor holds `.busy` or a client submits a request
 /// exceeding the socket buffer). Always restores blocking mode before returning so shared-socket
-/// callers see blocking mode (`blood.dev.receive_bytes` retries `EAGAIN` unless `.PollOnce`).
-priv fn send_packet_timed<T: bind.Pack>(fd: i32, data: T, ms: u64) needs { std.os.Libc } fails { blood.dev.Fallback } {
-    try { blood.dev.send_packet_timed(fd, data, ms)? } catch {
+/// callers see blocking mode (`bloody.dev.receive_bytes` retries `EAGAIN` unless `.PollOnce`).
+priv fn send_packet_timed<T: bind.Pack>(fd: i32, data: T, ms: u64) needs { std.os.Libc } fails { bloody.dev.Fallback } {
+    try { bloody.dev.send_packet_timed(fd, data, ms)? } catch {
         bind.TooLarge { len, limit } => fail decline("dev packet too large ($len > $limit)"),
-        blood.dev.Fallback { reason } => fail decline(reason),
+        bloody.dev.Fallback { reason } => fail decline(reason),
     }
 }
 
-fn send<T: bind.Pack>(fd: i32, data: T) needs { std.os.Libc } fails { blood.dev.Fallback } {
+fn send<T: bind.Pack>(fd: i32, data: T) needs { std.os.Libc } fails { bloody.dev.Fallback } {
     send_packet_timed(fd, data, SEND_TIMEOUT_MS)?
 }
 
@@ -694,7 +694,7 @@ priv const REPLY_ERROR_MAX_BYTES: u64 = 4096u64
 
 @derive(bind.Pack)
 priv enum ObservedReplyHead {
-    Reply(blood.dev.WorkerReplyHead),
+    Reply(bloody.dev.WorkerReplyHead),
     Failed(str),
 }
 
@@ -714,15 +714,15 @@ priv fn send_reply_failure(fd: i32, reason: str) needs { std.os.Libc } {
     let _ = try send(fd, ObservedReplyHead.Failed(truncate_utf8_prefix(reason, REPLY_ERROR_MAX_BYTES)))
 }
 
-priv fn validate_observed_reply(seen: ObservedReply, limits: blood.dev.ReplyLimits, entered_chunk: u64) fails { blood.dev.Fallback } {
-    blood.dev.validate_reply_limits(limits)?
+priv fn validate_observed_reply(seen: ObservedReply, limits: bloody.dev.ReplyLimits, entered_chunk: u64) fails { bloody.dev.Fallback } {
+    bloody.dev.validate_reply_limits(limits)?
     if entered_chunk == 0u64 || entered_chunk > REPLY_ENTERED_CHUNK {
         fail decline("invalid reply witness chunk ($entered_chunk, max $REPLY_ENTERED_CHUNK)")
     }
     if seen.entered.len() != seen.reply.results.len() {
         fail decline("incomplete test witnesses")
     }
-    try { blood.dev.check_case_streams(seen.reply.results, limits.max_stream_bytes)? } catch {
+    try { bloody.dev.check_case_streams(seen.reply.results, limits.max_stream_bytes)? } catch {
         bind.TooLarge { len, limit } => fail decline("dev packet too large: worker output stream ($len > $limit)"),
     }
 }
@@ -730,29 +730,29 @@ priv fn validate_observed_reply(seen: ObservedReply, limits: blood.dev.ReplyLimi
 priv fn send_observed_reply_with_timeout(
     fd: i32,
     seen: ObservedReply,
-    limits: blood.dev.ReplyLimits,
+    limits: bloody.dev.ReplyLimits,
     entered_chunk: u64,
     timeout_ms: u64,
-) needs { std.os.Libc } fails { blood.dev.Fallback } {
+) needs { std.os.Libc } fails { bloody.dev.Fallback } {
     match (try validate_observed_reply(seen, limits, entered_chunk)) {
         .Ok(_) => ()
-        .Err(blood.dev.Fallback { reason }) => {
+        .Err(bloody.dev.Fallback { reason }) => {
             send_reply_failure(fd, reason.clone())
             fail decline(reason.clone())
         }
     }
     let count = seen.reply.results.len()
-    let deadline_ns = blood.dev.deadline_after_ms(timeout_ms)
+    let deadline_ns = bloody.dev.deadline_after_ms(timeout_ms)
     std.os.fcntl_nonblocking(fd, true) ?? fail decline("worker socket nonblocking")
-    let write_res: Result<(), blood.dev.Fallback> = try {
-        send_packet_until(fd, ObservedReplyHead.Reply(blood.dev.WorkerReplyHead {
+    let write_res: Result<(), bloody.dev.Fallback> = try {
+        send_packet_until(fd, ObservedReplyHead.Reply(bloody.dev.WorkerReplyHead {
             pid: seen.reply.pid,
             count,
             run_ns: seen.reply.run_ns,
         }), deadline_ns)?
-        try { blood.dev.send_case_heads_until(fd, seen.reply.results, limits.head_chunk, deadline_ns)? } catch {
+        try { bloody.dev.send_case_heads_until(fd, seen.reply.results, limits.head_chunk, deadline_ns)? } catch {
             bind.TooLarge { len, limit } => fail decline("dev packet too large ($len > $limit)"),
-            blood.dev.Fallback { reason } => fail decline(reason),
+            bloody.dev.Fallback { reason } => fail decline(reason),
         }
         let eoff: u64 = 0u64
         let batch: Vec<u64> = Vec.with_capacity(std.num.min<u64>(count, entered_chunk))
@@ -763,84 +763,84 @@ priv fn send_observed_reply_with_timeout(
             send_packet_until(fd, batch, deadline_ns)?
             eoff += take
         }
-        blood.dev.send_case_streams_until(fd, seen.reply.results, limits.chunk_bytes, deadline_ns)?
+        bloody.dev.send_case_streams_until(fd, seen.reply.results, limits.chunk_bytes, deadline_ns)?
     }
     let restored = (try std.os.fcntl_nonblocking(fd, false)).is_ok()
     if write_res is .Err(e) { fail e }
     if !restored { fail decline("worker socket blocking") }
 }
 
-priv fn send_observed_reply_with(fd: i32, seen: ObservedReply, limits: blood.dev.ReplyLimits, entered_chunk: u64) needs { std.os.Libc } fails { blood.dev.Fallback } {
-    // Share one monotonic deadline (`blood.dev.reply_send_ms(3u64)` = 35s: three 10s receiver
+priv fn send_observed_reply_with(fd: i32, seen: ObservedReply, limits: bloody.dev.ReplyLimits, entered_chunk: u64) needs { std.os.Libc } fails { bloody.dev.Fallback } {
+    // Share one monotonic deadline (`bloody.dev.reply_send_ms(3u64)` = 35s: three 10s receiver
     // phases plus 5s slack) across the reply stream so a stalled reader cannot hold `.busy`.
-    send_observed_reply_with_timeout(fd, seen, limits, entered_chunk, blood.dev.reply_send_ms(3u64))?
+    send_observed_reply_with_timeout(fd, seen, limits, entered_chunk, bloody.dev.reply_send_ms(3u64))?
 }
 
 /// Stream an `ObservedReply` as an `ObservedReplyHead`, bounded `WorkerCaseHead` and `entered`
 /// witness batches, and raw `<= 4 MiB` coalesced byte chunks so combined captures across a batch
-/// (up to `std.sys.MAX_CAPTURE_BYTES` per stream) never overflow `blood.dev.MAX_PACKET_BYTES`
+/// (up to `std.sys.MAX_CAPTURE_BYTES` per stream) never overflow `bloody.dev.MAX_PACKET_BYTES`
 /// (16 MiB).
-priv fn send_observed_reply(fd: i32, seen: ObservedReply) needs { std.os.Libc } fails { blood.dev.Fallback } {
-    send_observed_reply_with(fd, seen, blood.dev.default_reply_limits(), REPLY_ENTERED_CHUNK)?
+priv fn send_observed_reply(fd: i32, seen: ObservedReply) needs { std.os.Libc } fails { bloody.dev.Fallback } {
+    send_observed_reply_with(fd, seen, bloody.dev.default_reply_limits(), REPLY_ENTERED_CHUNK)?
 }
 
-priv fn receive_witness_bytes(fd: i32, n: u64, deadline: u64, cap_ms: i32) -> Vec<u8> needs { std.os.Libc } fails { blood.dev.Fallback } {
-    let (ms, _) = blood.dev.remaining_idle_ms_at(std.rt.monotonic_ns(), .Some(deadline), cap_ms)
+priv fn receive_witness_bytes(fd: i32, n: u64, deadline: u64, cap_ms: i32) -> Vec<u8> needs { std.os.Libc } fails { bloody.dev.Fallback } {
+    let (ms, _) = bloody.dev.remaining_idle_ms_at(std.rt.monotonic_ns(), .Some(deadline), cap_ms)
     if ms <= 0i32 { fail decline("timed out waiting for test witnesses") }
-    try { blood.dev.receive_bytes(fd, n, ms)? } catch {
+    try { bloody.dev.receive_bytes(fd, n, ms)? } catch {
         bind.TooLarge { len, limit } => fail decline("dev packet too large ($len > $limit)"),
-        blood.dev.Fallback { reason } => fail decline(reason),
+        bloody.dev.Fallback { reason } => fail decline(reason),
     }
 }
 
-priv fn receive_entered_stream(fd: i32, expected: u64, timeout_ms: i32) -> Vec<u64> needs { std.os.Libc } fails { blood.dev.Fallback } {
+priv fn receive_entered_stream(fd: i32, expected: u64, timeout_ms: i32) -> Vec<u64> needs { std.os.Libc } fails { bloody.dev.Fallback } {
     if timeout_ms <= 0i32 { fail decline("timed out waiting for test witnesses") }
-    let deadline = blood.dev.deadline_after_ms(timeout_ms.to_u64())
+    let deadline = bloody.dev.deadline_after_ms(timeout_ms.to_u64())
     let entered: Vec<u64> = Vec.with_capacity(std.num.min<u64>(expected, REPLY_ENTERED_CHUNK))
     while entered.len() < expected {
         let len = std.bytes.load_u64_le(receive_witness_bytes(fd, 8u64, deadline, timeout_ms)?.view_of(), 0u64)
-        let part: Vec<u64> = blood.dev.decode<Vec<u64>>(receive_witness_bytes(fd, len, deadline, timeout_ms)?.view_of())?
+        let part: Vec<u64> = bloody.dev.decode<Vec<u64>>(receive_witness_bytes(fd, len, deadline, timeout_ms)?.view_of())?
         if part.len() == 0u64 || part.len() > expected - entered.len() { fail decline("incomplete test witnesses") }
         for w in part { entered.push(w) }
     }
     entered
 }
 
-priv fn receive_observed_reply_with(fd: i32, expected: u64, head_ms: i32, limits: blood.dev.ReplyLimits) -> ObservedReply needs { std.os.Libc } fails { blood.dev.Fallback } {
-    blood.dev.validate_receive_limits(limits.chunk_bytes, limits.max_stream_bytes)?
-    let head: blood.dev.WorkerReplyHead = match receive<ObservedReplyHead>(fd, head_ms)? {
+priv fn receive_observed_reply_with(fd: i32, expected: u64, head_ms: i32, limits: bloody.dev.ReplyLimits) -> ObservedReply needs { std.os.Libc } fails { bloody.dev.Fallback } {
+    bloody.dev.validate_receive_limits(limits.chunk_bytes, limits.max_stream_bytes)?
+    let head: bloody.dev.WorkerReplyHead = match receive<ObservedReplyHead>(fd, head_ms)? {
         .Reply(h) => h
         .Failed(reason) => fail decline(reason)
     }
     if head.count != expected { fail decline("incomplete test window") }
-    let heads = try { blood.dev.receive_case_heads(fd, expected, blood.dev.REPLY_STREAM_MS)? } catch {
+    let heads = try { bloody.dev.receive_case_heads(fd, expected, bloody.dev.REPLY_STREAM_MS)? } catch {
         bind.TooLarge { len, limit } => fail decline("dev packet too large ($len > $limit)"),
         std.Malformed { at } => fail decline("malformed dev packet at $at"),
-        blood.dev.Fallback { reason } => fail decline(reason),
+        bloody.dev.Fallback { reason } => fail decline(reason),
     }
-    let entered = receive_entered_stream(fd, expected, blood.dev.REPLY_STREAM_MS)?
-    let results = try { blood.dev.receive_case_results(fd, heads, blood.dev.REPLY_STREAM_MS, limits.chunk_bytes, limits.max_stream_bytes)? } catch {
+    let entered = receive_entered_stream(fd, expected, bloody.dev.REPLY_STREAM_MS)?
+    let results = try { bloody.dev.receive_case_results(fd, heads, bloody.dev.REPLY_STREAM_MS, limits.chunk_bytes, limits.max_stream_bytes)? } catch {
         bind.TooLarge { len, limit } => fail decline("dev packet too large: worker output stream ($len > $limit)"),
-        blood.dev.Fallback { reason } => fail decline(reason),
+        bloody.dev.Fallback { reason } => fail decline(reason),
     }
     ObservedReply {
-        reply: blood.dev.WorkerReply { pid: head.pid, results, run_ns: head.run_ns },
+        reply: bloody.dev.WorkerReply { pid: head.pid, results, run_ns: head.run_ns },
         entered,
     }
 }
 
-priv fn receive_observed_reply(fd: i32, expected: u64, head_ms: i32) -> ObservedReply needs { std.os.Libc } fails { blood.dev.Fallback } { receive_observed_reply_with(fd, expected, head_ms, blood.dev.default_reply_limits())? }
+priv fn receive_observed_reply(fd: i32, expected: u64, head_ms: i32) -> ObservedReply needs { std.os.Libc } fails { bloody.dev.Fallback } { receive_observed_reply_with(fd, expected, head_ms, bloody.dev.default_reply_limits())? }
 
-fn spawn_worker(listener: i32, exe: str, image: Image, path: str, idle_ms: i32) needs { std.sys.ProcSys } fails { blood.dev.Fallback } {
+fn spawn_worker(listener: i32, exe: str, image: Image, path: str, idle_ms: i32) needs { std.sys.ProcSys } fails { bloody.dev.Fallback } {
     if !std.os.linux() { fail decline("Linux worker") }
     let bound_st = provide { std.os.Libc } { std.os.lstat(path) ?? fail decline("stat bound worker") }
     let argv: Vec<str> = [exe.clone(), WORKER_FLAG.clone(), image.root.clone(), image.provider.hex(), path.clone()]
     // fork inherits both sigaltstack and signal dispositions. Start the supervisor with
-    // neither; the provider initializer in each child reads *that child's* BLOOD_BACKTRACE
-    // after installing its environment. Forward only `BLOOD_WORKER_IDLE_MS` (test children
+    // neither; the provider initializer in each child reads *that child's* BDC_BACKTRACE
+    // after installing its environment. Forward only `BDC_WORKER_IDLE_MS` (test children
     // call `clearenv()` before installing `cmd.env`).
-    let env: Vec<str> = ["BLOOD_BACKTRACE=0", "BLOOD_WORKER_IDLE_MS=$idle_ms", "BLOOD_WORKER_INO=${std.sys.stat_ino(bound_st)}"]
-    let pid = blood.dev.spawn_isolated_worker(exe, argv, env, [(listener, LISTENER)], 4i32)?
+    let env: Vec<str> = ["BDC_BACKTRACE=0", "BDC_WORKER_IDLE_MS=$idle_ms", "BDC_WORKER_INO=${std.sys.stat_ino(bound_st)}"]
+    let pid = bloody.dev.spawn_isolated_worker(exe, argv, env, [(listener, LISTENER)], 4i32)?
     // `worker_main` forks the resident supervisor into its own process group and exits
     // immediately. Reap that intermediate child here so long-lived callers never accumulate
     // zombies when resident workers later retire on idle expiry or LRU eviction.
@@ -849,16 +849,16 @@ fn spawn_worker(listener: i32, exe: str, image: Image, path: str, idle_ms: i32) 
 }
 
 /// Wait up to 5 s for one child process to exit, retrying `EINTR`, and return its raw wait status.
-fn reap_child(pid: i32) -> i32 needs { std.sys.ProcSys } fails { blood.dev.Fallback } {
+fn reap_child(pid: i32) -> i32 needs { std.sys.ProcSys } fails { bloody.dev.Fallback } {
     if std.os.target_os() > 1u8 { fail decline("POSIX worker") }
     if pid <= 0 { fail decline("invalid worker pid") }
-    blood.dev.reap_pid_bounded(pid, 5_000u64) ?? fail decline("wait worker")
+    bloody.dev.reap_pid_bounded(pid, 5_000u64) ?? fail decline("wait worker")
 }
 
 /// Accept one client connection. Returns `-1i32` on transient accept failures
-/// (`ECONNABORTED`, `EAGAIN`, `EINTR`, `ECONNRESET` via `blood.dev.accept_error_is_transient`);
+/// (`ECONNABORTED`, `EAGAIN`, `EINTR`, `ECONNRESET` via `bloody.dev.accept_error_is_transient`);
 /// callers must check `fd < 0` before reading.
-fn accept_client(listener: i32) -> i32 needs { std.os.Libc } fails { blood.dev.Fallback } {
+fn accept_client(listener: i32) -> i32 needs { std.os.Libc } fails { bloody.dev.Fallback } {
     if !std.os.linux() { fail decline("Linux worker") }
     let socket: std.os.Fd = std.os.from_raw(listener)
     defer { let _ = std.os.into_raw(move socket) }
@@ -867,7 +867,7 @@ fn accept_client(listener: i32) -> i32 needs { std.os.Libc } fails { blood.dev.F
         .Err(err) => {
             // Guarded to Linux above, so the Darwin `EINVAL` streak never increments here.
             let einval_streak: u64 = 0u64
-            if blood.dev.accept_error_is_transient(err.code, mut einval_streak) {
+            if bloody.dev.accept_error_is_transient(err.code, mut einval_streak) {
                 return -1
             }
             fail decline("accept worker connection")
@@ -909,14 +909,14 @@ priv fn dial_with_backoff(path: str) -> DialAttempt needs { std.os.Libc, LocalSy
     let attempt = dial_attempt(path)
     if !(attempt is .Busy) { return attempt }
     for d in delays {
-        let _ = blood.dev.readable(-1, d)
+        let _ = bloody.dev.readable(-1, d)
         let next = dial_attempt(path)
         if !(next is .Busy) { return next }
     }
     .Busy
 }
 
-fn dial(path: str) -> i32 needs { std.os.Libc, LocalSys } fails { blood.dev.Fallback } {
+fn dial(path: str) -> i32 needs { std.os.Libc, LocalSys } fails { bloody.dev.Fallback } {
     match dial_attempt(path) {
         .Connected(fd) => fd
         .Absent => fail decline("connect worker")
@@ -928,7 +928,7 @@ fn dial(path: str) -> i32 needs { std.os.Libc, LocalSys } fails { blood.dev.Fall
 @derive(Copy)
 enum DialMode { Fast, Locked }
 
-priv fn connect_in(dir: str, image: Image, mode: DialMode, cap: u64, idle_ms: i32) -> i32 needs { std.os.Libc, LocalSys, std.sys.Fs } fails { blood.dev.Fallback } {
+priv fn connect_in(dir: str, image: Image, mode: DialMode, cap: u64, idle_ms: i32) -> i32 needs { std.os.Libc, LocalSys, std.sys.Fs } fails { bloody.dev.Fallback } {
     if !std.os.linux() { fail decline("Linux worker") }
     check_private_dir(image.root)?
     let exe = host_exe()?
@@ -943,7 +943,7 @@ priv fn connect_in(dir: str, image: Image, mode: DialMode, cap: u64, idle_ms: i3
     defer std.os.DirFd.close_quiet(move dir_fd)
     let lock = open_private_lock_at(dir_fd, "$leaf.lock", "worker lock")?
     defer { std.sys.Fs.close(move lock) ?? () }
-    match blood.dev.lock_exclusive_bounded(lock, PATH_LOCK_WAIT_MS) {
+    match bloody.dev.lock_exclusive_bounded(lock, PATH_LOCK_WAIT_MS) {
         .Acquired => ()
         .TimedOut => fail decline("worker lock timeout")
         .Failed(_) => fail decline("worker lock")
@@ -956,7 +956,7 @@ priv fn connect_in(dir: str, image: Image, mode: DialMode, cap: u64, idle_ms: i3
     }
     let pool_lock = open_private_lock_at(dir_fd, "pool.lock", "worker pool lock")?
     defer { std.sys.Fs.close(move pool_lock) ?? () }
-    match blood.dev.lock_exclusive_bounded(pool_lock, POOL_LOCK_WAIT_MS) {
+    match bloody.dev.lock_exclusive_bounded(pool_lock, POOL_LOCK_WAIT_MS) {
         .Acquired => ()
         .TimedOut => fail decline("worker pool lock timeout")
         .Failed(_) => fail decline("worker pool lock")
@@ -985,6 +985,6 @@ priv fn connect_in(dir: str, image: Image, mode: DialMode, cap: u64, idle_ms: i3
     dial(path)?
 }
 
-priv fn connect(image: Image, mode: DialMode, idle_ms: i32) -> i32 needs { std.os.Libc, LocalSys, std.sys.Fs } fails { blood.dev.Fallback } {
+priv fn connect(image: Image, mode: DialMode, idle_ms: i32) -> i32 needs { std.os.Libc, LocalSys, std.sys.Fs } fails { bloody.dev.Fallback } {
     connect_in(worker_dir()?, image, mode, worker_pool_cap(), idle_ms)?
 }

@@ -1,6 +1,6 @@
 /// Named-pipe connection, peer verification, stderr capture, framed RPC I/O, and server loop for `win_worker.bd`.
 /// Covers `wkw_connect`, `wkw_open_server`, `wkw_*_err*`, `wkw_{kill,death}`, `wkw_{send,recv}_frame`, `wk_win_{rpc,call}`, and `wk_win_{serve,main}`.
-namespace blood.comptime;
+namespace bloody.comptime;
 
 /// Open the worker pipe for overlapped I/O, waiting out `ERROR_PIPE_BUSY` (another request in
 /// flight) until `deadline_ns`. A missing pipe fails `Io`, so the caller restarts the worker.
@@ -34,7 +34,7 @@ priv fn wkw_open_private_job(job_name: str, access: u32) -> u64 {
     }
     let _keep = name.len()
     if job == 0u64 { return 0u64 }
-    if !blood.dev.win_kernel_obj_private(job) { wkw_close(job); return 0u64 }
+    if !bloody.dev.win_kernel_obj_private(job) { wkw_close(job); return 0u64 }
     job
 }
 
@@ -58,7 +58,7 @@ priv fn wkw_open_server(pipe: str, h_pipe: u64) -> WkwServer {
     if !named || pid == 0u32 { return none }
     let h = provide { WinWkClientSys } { WinWkClientSys.open_process(WKW_SERVER_ACCESS, 0i32, pid) }
     if h == 0u64 { return none }
-    if !blood.dev.win_process_same_user(h) { wkw_close(h); return none }
+    if !bloody.dev.win_process_same_user(h) { wkw_close(h); return none }
     let job = wkw_open_private_job(wkw_job_name(pipe), WKW_JOB_QUERY_READ)
     if job == 0u64 { wkw_close(h); return none }
     defer wkw_close(job)
@@ -102,7 +102,7 @@ priv fn wkw_open_err_read(pid: u32) -> std.os.Fd fails { WorkerFault } {
     provide { std.os.Libc, std.sys.SystemFs } {
         let path = wkw_err_path(pid) ?? fail WorkerFault.Io("comptime worker stderr path unavailable")
         let st = std.os.lstat(path) ?? fail WorkerFault.Io("stat comptime worker stderr capture failed")
-        if !wk_lib_stat_ok(st) || !blood.dev.win_path_private(path, false) {
+        if !wk_lib_stat_ok(st) || !bloody.dev.win_path_private(path, false) {
             fail WorkerFault.Io("comptime worker stderr capture is not private")
         }
         let .Some(want_id) = std.sys.stat_meta(st).file_id() else {
@@ -137,7 +137,7 @@ priv fn wkw_read_err_fd(fd: std.os.Fd) -> str fails { WorkerFault } {
 /// or deletes a pre-existing leaf on failure.
 priv fn wkw_create_err_file(path: str, sa: u64) -> u64 {
     if std.os.target() != std.os.Os.Windows || path.len == 0u64 { return 0u64 }
-    let wide = std.sys.utf8_to_utf16_nul(blood.dev.win_verbatim_path(path))
+    let wide = std.sys.utf8_to_utf16_nul(bloody.dev.win_verbatim_path(path))
     let h = provide { std.rt.WinKernelSys } {
         std.rt.WinKernelSys.create_file_w(
             std.rt.win_opt_ptr(wx_u16_slice_ptr(wide.view_of())),
@@ -392,7 +392,7 @@ pub fn wk_win_call(pipe: str, msg: WorkerMsg, timeout_ms: i32) -> WorkerResp fai
     if !wkw_pipe_ok(pipe) { fail WorkerFault.Invalid("invalid worker pipe name") }
     let run_ms: Option<u64> = if msg is .RunWire(r) { .Some(wk_run_limit_ms(r.deadline_ms)) } else { .None }
     let is_run = run_ms is .Some(_)
-    let req = blood.dev.encode(WorkerReqFrame { version: WORKER_PROTOCOL_VERSION, msg: msg.clone() })
+    let req = bloody.dev.encode(WorkerReqFrame { version: WORKER_PROTOCOL_VERSION, msg: msg.clone() })
     match wk_win_rpc(pipe, req.view_of(), wk_deadline_after_ms(timeout_ms.to_u64()), run_ms)? {
         .Reply(resp) => resp,
         .Died(ans) => {
@@ -425,7 +425,7 @@ priv fn wkw_peer_same_user(h_pipe: u64) -> bool {
     let h_cli = provide { WinWkClientSys } { WinWkClientSys.open_process(WKW_CLIENT_QUERY, 0i32, cpid) }
     if h_cli == 0u64 { return false }
     defer wkw_close(h_cli)
-    blood.dev.win_process_same_user(h_cli)
+    bloody.dev.win_process_same_user(h_cli)
 }
 
 /// Serve `pipe` one connection at a time, on a single synchronous `FIRST_PIPE_INSTANCE` instance
@@ -459,7 +459,7 @@ priv fn wk_win_serve(pipe: str) -> u8 needs { std.os.Libc, std.sys.Fs } {
     if !wkw_handle_ok(h) { return 1u8 }
     defer wkw_close(h)
     let p = WkwPipe { h, ov: 0u64, ev: 0u64, deadline_ns: std.u64.MAX }
-    let state = WkServe { libs: Map.new<blood.Hash, LibSlot>() }
+    let state = WkServe { libs: Map.new<bloody.Hash, LibSlot>() }
     while !state.stop {
         if !wkw_accept(h) { return 1u8 }
         if !wkw_peer_same_user(h) {

@@ -1,10 +1,10 @@
 /// Opt-in cooperative preemption safepoint LLVM IR emitters (Track C4).
 ///
 /// Hoists the worker's `ST_PREEMPT` flag pointer (`TLS_PREEMPT_PTR`, word 43 = `344`) once in the
-/// function prologue (falling back to a private read-only `@blood_preempt_zero` constant when
+/// function prologue (falling back to a private read-only `@bloody_preempt_zero` constant when
 /// `TLS_FLAG_EXT_512` is unset or `TLS_PREEMPT_PTR == null`). Each loop-backedge safepoint then
 /// executes a single `load atomic i64 monotonic` + `icmp ne 0` + predicted-not-taken branch
-/// (`!prof !0`) to a cold `@blood_rt_preempt_poll()` call (zero writes and zero cross-core
+/// (`!prof !0`) to a cold `@bloody_rt_preempt_poll()` call (zero writes and zero cross-core
 /// invalidations until Clotmon sets `ST_PREEMPT = 1`).
 ///
 /// All `RtTls` GEPs omit `inbounds` so legacy `RtMode.Shared` `[256 x i8]` declarations stay free
@@ -18,16 +18,16 @@
 /// for `std.rt`/`std.sync`/`std.hot` (and any split/migratable continuation function until resume
 /// entries reload `TLS_PREEMPT_PTR` with dominating PHIs, because the hoisted pointer is
 /// carrier-local — functions entered before first slot-0 attachment also stay on
-/// `@blood_preempt_zero` until the next call), and (3) update successor loop-header PHIs for both
+/// `@bloody_preempt_zero` until the next call), and (3) update successor loop-header PHIs for both
 /// predecessor edges (`done_lbl` and `call_lbl`).
 namespace compiler;
 
 /// Byte offset of `TLS_PREEMPT_PTR` inside `RtTls` (word 43; mirrors `std.rt.TLS_PREEMPT_PTR`).
 pub const PREEMPT_TLS_PTR_OFF: u64 = 344u64
-pub const PREEMPT_POLL_SYM: str = "@blood_rt_preempt_poll"
-pub const PREEMPT_DECL_POLL: str = "declare void @blood_rt_preempt_poll() cold noinline"
-pub const PREEMPT_ZERO_SYM: str = "@blood_preempt_zero"
-pub const PREEMPT_DEF_ZERO: str = "@blood_preempt_zero = internal constant i64 0, align 64"
+pub const PREEMPT_POLL_SYM: str = "@bloody_rt_preempt_poll"
+pub const PREEMPT_DECL_POLL: str = "declare void @bloody_rt_preempt_poll() cold noinline"
+pub const PREEMPT_ZERO_SYM: str = "@bloody_preempt_zero"
+pub const PREEMPT_DEF_ZERO: str = "@bloody_preempt_zero = internal constant i64 0, align 64"
 
 /// Returns `true` iff `f` may safely emit cooperative preemption safepoints.
 priv fn preempt_fn_eligible(target: LlvmTarget, rt_mode: RtMode, f: BirFunction, fe: FnEmitter, unit_name: str, is_runtime_internal: bool) -> bool {
@@ -46,7 +46,7 @@ priv fn preempt_register_decls(mut fe: FnEmitter, c: FnCtx) {
     let want: Vec<EmitRow> = [
         global_row(rc.sym, rt_cell_global_for(c.rt_mode, c.target, RtSingleton.Tls), false),
         global_row(PREEMPT_ZERO_SYM, PREEMPT_DEF_ZERO.clone(), true),
-        c_decl("blood_rt_preempt_poll", PREEMPT_DECL_POLL),
+        c_decl("bloody_rt_preempt_poll", PREEMPT_DECL_POLL),
     ]
     for row in move want {
         let dup: bool = for i in 0u64..fe.traps.sites.len() {
@@ -57,7 +57,7 @@ priv fn preempt_register_decls(mut fe: FnEmitter, c: FnCtx) {
 }
 
 /// Emits the hoisted entry-block load resolving `TLS_PREEMPT_PTR` (`344`, gated on
-/// `TLS_FLAG_EXT_512`) to a guaranteed non-null `ptr` (falling back to `@blood_preempt_zero`).
+/// `TLS_FLAG_EXT_512`) to a guaranteed non-null `ptr` (falling back to `@bloody_preempt_zero`).
 /// Returns `(ptr_ssa, done_label)`.
 priv fn preempt_emit_entry(mut out: str, mut fe: FnEmitter, c: FnCtx, entry_label: str) -> (str, str) fails { BodyGap } {
     if !(target_ptr_width(c.target) is PtrWidth.B64) {
@@ -91,7 +91,7 @@ priv fn preempt_emit_entry(mut out: str, mut fe: FnEmitter, c: FnCtx, entry_labe
 }
 
 /// Emits a 1-load predicted-not-taken safepoint checking `ptr_ssa` and calling
-/// `@blood_rt_preempt_poll()` before branching to `cont_label`. Returns the cold call-block label.
+/// `@bloody_rt_preempt_poll()` before branching to `cont_label`. Returns the cold call-block label.
 priv fn preempt_emit_safepoint(mut out: str, mut fe: FnEmitter, ptr_ssa: str, cont_label: str) -> str fails { BodyGap } {
     if ptr_ssa.len() == 0u64 || cont_label.len() == 0u64 {
         fail BodyGap { reason: "empty ptr_ssa or cont_label in preempt_emit_safepoint" }

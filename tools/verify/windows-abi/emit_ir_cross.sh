@@ -4,7 +4,7 @@
 #
 # Usage:
 #   ./tools/verify/windows-abi/emit_ir_cross.sh [OUT_DIR] [TARGET]
-#   TARGET=aarch64-pc-windows-msvc BLOOD=/path/to/blood BLOOD_STD_STORE=/path/to/std-store \
+#   TARGET=aarch64-pc-windows-msvc BLOOD=/path/to/bloody BDC_STD_STORE=/path/to/std-store \
 #       ./tools/verify/windows-abi/emit_ir_cross.sh /tmp/win-m1-out
 set -euo pipefail
 
@@ -19,30 +19,30 @@ case "$TARGET" in
         ;;
 esac
 BLOOD="${BLOOD:-$(command -v bdc || true)}"
-if [[ -z "$BLOOD" && -x "$HOME/.local/bin/blood" ]]; then
-    BLOOD="$HOME/.local/bin/blood"
+if [[ -z "$BLOOD" && -x "$HOME/.local/bin/bloody" ]]; then
+    BLOOD="$HOME/.local/bin/bloody"
 fi
 if [[ -z "$BLOOD" || ! -x "$BLOOD" ]]; then
-    echo "error: could not find blood binary (set BLOOD=/path/to/blood)" >&2
+    echo "error: could not find bloody binary (set BLOOD=/path/to/bloody)" >&2
     exit 1
 fi
 
-echo "==> Blood binary: $BLOOD ($("$BLOOD" --version))"
-if [[ -n "${BLOOD_STD_STORE:-}" ]]; then
-    echo "==> std-store:    $BLOOD_STD_STORE"
+echo "==> Bloody binary: $BLOOD ($("$BLOOD" --version))"
+if [[ -n "${BDC_STD_STORE:-}" ]]; then
+    echo "==> std-store:    $BDC_STD_STORE"
 fi
 echo "==> Target:       $TARGET"
 echo "==> Output dir:   $OUT_DIR"
 mkdir -p "$OUT_DIR"
 
-# Stage standalone packages outside any enclosing Blood repo checkout so `std-store`
-# mounts cleanly and the source tree stays free of `.blood/` directories.
+# Stage standalone packages outside any enclosing Bloody repo checkout so `std-store`
+# mounts cleanly and the source tree stays free of `.bdc/` directories.
 STAGE_DIR="$OUT_DIR/stage"
 rm -rf "$STAGE_DIR"
 mkdir -p "$STAGE_DIR"
 cp -R "$SCRIPT_DIR/exe" "$STAGE_DIR/exe"
 cp -R "$SCRIPT_DIR/dll" "$STAGE_DIR/dll"
-rm -rf "$STAGE_DIR/exe/.blood" "$STAGE_DIR/dll/.blood"
+rm -rf "$STAGE_DIR/exe/.bdc" "$STAGE_DIR/dll/.bdc"
 
 # 1. Verify win_m1_exe (load, check, lint, emit Win64 LLVM IR).
 echo "==> [1/4] win_m1_exe: load + check + lint"
@@ -54,15 +54,15 @@ pushd "$STAGE_DIR/exe" >/dev/null
 echo "==> [2/4] win_m1_exe: emit $TARGET LLVM IR"
 rm -rf "$OUT_DIR/exe-ir"
 "$BLOOD" build --emit-ir win_m1_exe.main --target "$TARGET" -o "$OUT_DIR/exe-ir"
-if ! grep -q "call ptr @__blood_cell_alloc(i64 [0-9]*, i64 64," "$OUT_DIR/exe-ir"/*.ll; then
-    echo "error: expected @__blood_cell_alloc(..., i64 64, ...) in emitted Win64 IR" >&2
+if ! grep -q "call ptr @__bloody_cell_alloc(i64 [0-9]*, i64 64," "$OUT_DIR/exe-ir"/*.ll; then
+    echo "error: expected @__bloody_cell_alloc(..., i64 64, ...) in emitted Win64 IR" >&2
     exit 1
 fi
 if ! grep -q "SetUnhandledExceptionFilter" "$OUT_DIR/exe-ir"/*.ll || ! grep -q "RtlCaptureStackBackTrace" "$OUT_DIR/exe-ir"/*.ll; then
     echo "error: expected Windows SEH crash handler (SetUnhandledExceptionFilter + RtlCaptureStackBackTrace) in Win64 IR" >&2
     exit 1
 fi
-echo "    verified @__blood_cell_alloc(align=64) + SEH backtrace runtime in Win64 EXE IR shards"
+echo "    verified @__bloody_cell_alloc(align=64) + SEH backtrace runtime in Win64 EXE IR shards"
 popd >/dev/null
 
 # 2. Verify win_m1_dll (load, check, lint, generate C11 header, emit Win64 CDylib IR, host smoke).
@@ -104,7 +104,7 @@ clang -std=c11 -Wall -Wextra -Werror -O2 \
     -o "$OUT_DIR/c_abi_driver_host"
 
 "$OUT_DIR/c_abi_driver_host"
-BLOOD_RT_SCRUB=1 BLOOD_RT_NOCACHE=1 "$OUT_DIR/c_abi_driver_host"
+BDC_RT_SCRUB=1 BDC_RT_NOCACHE=1 "$OUT_DIR/c_abi_driver_host"
 
 "$OUT_DIR/c_abi_driver_host" --trigger-ffi-trap | grep -x 'WIN_M1_FFI_TRAP_PASS'
 

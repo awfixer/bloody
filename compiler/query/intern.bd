@@ -1,4 +1,4 @@
-namespace blood.query;
+namespace bloody.query;
 
 // Store each full subject once, in dense ordinal order. A lookup opens
 // a small hash bucket of (hint, ordinal) pairs. A matching hint always
@@ -9,33 +9,33 @@ pub const MAX_ORDINAL: u32 = 268_435_455
 /// its provider's last evaluation, so it also names the projection observed at the time.
 @derive(Eq, std.Hash, bind.Pack, Copy)
 pub enum Node {
-    Library(blood_core.ContentDigest)
-    Input(blood_core.InputKey)
-    Output { task: u32, facet: blood_core.Facet, seen: blood_core.Presence }
+    Library(bloody_core.ContentDigest)
+    Input(bloody_core.InputKey)
+    Output { task: u32, facet: bloody_core.Facet, seen: bloody_core.Presence }
 }
 
 @derive(Eq, std.Hash, bind.Pack, Copy)
 pub enum InternSubject {
-    Member(blood_core.DefId)
-    Bucket(blood_core.ContentDigest)
-    Group(blood_core.ContentDigest)
-    Inst(blood_core.ContentDigest)
-    Asset(blood_core.ContentDigest)
-    Root(blood_core.ContentDigest)
-    Specialized { subject: blood_core.Subject, spec: blood_core.ContentDigest }
+    Member(bloody_core.DefId)
+    Bucket(bloody_core.ContentDigest)
+    Group(bloody_core.ContentDigest)
+    Inst(bloody_core.ContentDigest)
+    Asset(bloody_core.ContentDigest)
+    Root(bloody_core.ContentDigest)
+    Specialized { subject: bloody_core.Subject, spec: bloody_core.ContentDigest }
     Observation { node: Node, foreign: bool }
-    Durable(blood_core.DefId)
-    Guard(blood_core.InputKey)
+    Durable(bloody_core.DefId)
+    Guard(bloody_core.InputKey)
 }
 
 @derive(bind.Pack, Copy)
-struct InternPage { size: u64, plain: u64 = 0, digest: blood_core.ContentDigest }
+struct InternPage { size: u64, plain: u64 = 0, digest: bloody_core.ContentDigest }
 @derive(bind.Pack)
 struct InternDirectory {
     count: u32
     pages: Vec<InternPage>
-    instances: Vec<(blood_core.DefId, u32)>
-    missing: Vec<(u32, blood_core.Facet)>
+    instances: Vec<(bloody_core.DefId, u32)>
+    missing: Vec<(u32, bloody_core.Facet)>
 }
 struct InternFrame { base: u32, count: u32, pages: Vec<(u64, InternPage)> }
 
@@ -45,7 +45,7 @@ pub struct OrdinalInterner {
     members: u32 = 0
     base_path: str = ""
     path: str = ""
-    base_digest: blood_core.ContentDigest = blood_core.ContentDigest.zero()
+    base_digest: bloody_core.ContentDigest = bloody_core.ContentDigest.zero()
     base_size: u64 = 0
     size: u64 = 0
     prefix: u32 = 0
@@ -60,8 +60,8 @@ pub struct OrdinalInterner {
     // read it instead of rehashing a subject.
     hashes: Vec<u64> = []
     // Only specializations and observed optional facets need a family index.
-    instances: Map<blood_core.DefId, Vec<u32>> = Map.new()
-    missing: Map<u32, Vec<blood_core.Facet>> = Map.new()
+    instances: Map<bloody_core.DefId, Vec<u32>> = Map.new()
+    missing: Map<u32, Vec<bloody_core.Facet>> = Map.new()
     // Known `.Member` ordinals of one writer, indexed by `lo - 1`; zero is unknown. Ordinals
     // never move, so the cache only grows. Library members of a pinned std frame skip it.
     member_writer: u64 = 0
@@ -70,7 +70,7 @@ pub struct OrdinalInterner {
     // Ordinals a cold reconcile wave held before it ran (`run_frontier`): numbered in an order
     // no timing changes, so `canonicalize` keeps them.
     seed_base: u32 = 0
-    digest: blood_core.ContentDigest = blood_core.ContentDigest.zero()
+    digest: bloody_core.ContentDigest = bloody_core.ContentDigest.zero()
     base_map: PackMap = PackMap {}
     tail_map: PackMap = PackMap {}
     page_buf: std.bytes.Bytes = std.bytes.Bytes.new()
@@ -111,7 +111,7 @@ priv fn unpack_raw_node(bytes: [u8], mut r: bind.Reader) -> Node fails { std.Mal
     else if tag == 1u8 { .Input(unpack_raw_input_key(bytes, mut r)?) }
     else if tag == 2u8 {
         let task: u32 = bind.Pack.unpack(bytes, mut r)?
-        let facet: blood_core.Facet = bind.Pack.unpack(bytes, mut r)?
+        let facet: bloody_core.Facet = bind.Pack.unpack(bytes, mut r)?
         let seen = unpack_raw_presence(bytes, mut r)?
         .Output { task, facet, seen }
     } else { fail std.Malformed { at: r.at - 1 } }
@@ -198,15 +198,15 @@ priv fn stream_intern_pages(
 }
 
 priv fn stream_intern_instances(
-    bytes: [u8], mut r: bind.Reader, populate: bool, mut out: Map<blood_core.DefId, Vec<u32>>
+    bytes: [u8], mut r: bind.Reader, populate: bool, mut out: Map<bloody_core.DefId, Vec<u32>>
 ) fails { std.Malformed } {
-    let count: u64 = bind.open_vec_header<(blood_core.DefId, u32)>(bytes, mut r)?
+    let count: u64 = bind.open_vec_header<(bloody_core.DefId, u32)>(bytes, mut r)?
     defer bind.leave(mut r)
     // Each entry consumes a 16-byte `DefId` plus at least a 1-byte ordinal varint.
     let rem = if r.at <= bytes.len { bytes.len - r.at } else { 0u64 }
     if count > rem / 17u64 { fail std.Malformed { at: r.at } }
     let has_last = false
-    let last_id = blood_core.DefId { hi: 0, lo: 0 }
+    let last_id = bloody_core.DefId { hi: 0, lo: 0 }
     let last_slot = 0u64
     for _ in 0..count {
         let id = unpack_raw_defid(bytes, mut r)?
@@ -215,7 +215,7 @@ priv fn stream_intern_instances(
             if has_last && id == last_id {
                 out.push_at(last_slot, ord)
             } else {
-                last_slot = out.ensure_default<blood_core.DefId, Vec<u32>>(id)
+                last_slot = out.ensure_default<bloody_core.DefId, Vec<u32>>(id)
                 out.push_at(last_slot, ord)
                 last_id = id
                 has_last = true
@@ -225,9 +225,9 @@ priv fn stream_intern_instances(
 }
 
 priv fn stream_intern_missing(
-    bytes: [u8], mut r: bind.Reader, populate: bool, mut out: Map<u32, Vec<blood_core.Facet>>
+    bytes: [u8], mut r: bind.Reader, populate: bool, mut out: Map<u32, Vec<bloody_core.Facet>>
 ) fails { std.Malformed } {
-    let count: u64 = bind.open_vec_header<(u32, blood_core.Facet)>(bytes, mut r)?
+    let count: u64 = bind.open_vec_header<(u32, bloody_core.Facet)>(bytes, mut r)?
     defer bind.leave(mut r)
     // Each entry consumes at least a 1-byte task varint plus a 1-byte `Facet` tag.
     let rem = if r.at <= bytes.len { bytes.len - r.at } else { 0u64 }
@@ -236,12 +236,12 @@ priv fn stream_intern_missing(
     let last_task = 0u32
     let last_slot = 0u64
     for _ in 0..count {
-        let (task, facet): (u32, blood_core.Facet) = bind.Pack.unpack(bytes, mut r)?
+        let (task, facet): (u32, bloody_core.Facet) = bind.Pack.unpack(bytes, mut r)?
         if populate {
             if has_last && task == last_task {
                 out.push_at(last_slot, facet)
             } else {
-                last_slot = out.ensure_default<u32, Vec<blood_core.Facet>>(task)
+                last_slot = out.ensure_default<u32, Vec<bloody_core.Facet>>(task)
                 out.push_at(last_slot, facet)
                 last_task = task
                 has_last = true
@@ -274,7 +274,7 @@ priv fn pack_intern_directory(dir: InternDirectory) -> Vec<u8> {
 priv fn decode_intern_directory(
     bytes: [u8], max_bytes: u64, remaining: u32, exact_count: Option<u32>,
     file_size: u64, mut at: u64, populate: bool,
-    mut instances: Map<blood_core.DefId, Vec<u32>>, mut missing: Map<u32, Vec<blood_core.Facet>>
+    mut instances: Map<bloody_core.DefId, Vec<u32>>, mut missing: Map<u32, Vec<bloody_core.Facet>>
 ) -> (u32, Vec<(u64, InternPage)>) fails { std.Malformed } {
     let r = query_reader_within(bytes, max_bytes)?
     let count: u32 = bind.Pack.unpack(bytes, mut r)?
@@ -289,11 +289,11 @@ priv fn decode_intern_directory(
 
 /// Wire codes for the task word, in `Phase` declaration order. A code is a tag, never a
 /// scheduling order, and all codes fit the four ordinal bits the word reserves.
-const TASK_PHASES: [blood_core.Phase; 14] = [
+const TASK_PHASES: [bloody_core.Phase; 14] = [
     .Expand, .Members, .Contract, .Access, .Check, .Emit, .Behavior, .Link, .Test, .Bake, .Instance, .Verify, .Unit, .CountedUnit
 ]
 
-pub fn phase_code(phase: blood_core.Phase) -> u64 {
+pub fn phase_code(phase: bloody_core.Phase) -> u64 {
     match phase {
         .Expand => 1
         .Members => 2
@@ -312,14 +312,14 @@ pub fn phase_code(phase: blood_core.Phase) -> u64 {
     }
 }
 
-pub fn code_phase(code: u64) -> Option<blood_core.Phase> {
+pub fn code_phase(code: u64) -> Option<bloody_core.Phase> {
     if code == 0 || code > TASK_PHASES.len() { return .None }
     .Some(TASK_PHASES[code - 1])
 }
 
 /// The tagged subject an unspecialized product is addressed by. Every variant carries its whole
 /// identity, so high-word twins of one lineage stay two ordinals.
-priv fn subject_of(subject: blood_core.Subject) -> InternSubject {
+priv fn subject_of(subject: bloody_core.Subject) -> InternSubject {
     match subject {
         .Member(id) => .Member(id)
         .Bucket(h) => .Bucket(h)
@@ -331,14 +331,14 @@ priv fn subject_of(subject: blood_core.Subject) -> InternSubject {
 
 /// One ordinal per complete subject and specialization pair: a specialization never borrows its
 /// base subject's ordinal, so two closed instances of one member stay two tasks.
-fn task_subject(subject: blood_core.Subject, spec: Option<blood_core.ContentDigest>) -> InternSubject {
+fn task_subject(subject: bloody_core.Subject, spec: Option<bloody_core.ContentDigest>) -> InternSubject {
     match spec {
         .Some(h) => .Specialized { subject, spec: h }
         .None => subject_of(subject)
     }
 }
 
-fn OrdinalInterner.ordinal(mut ix: OrdinalInterner, subject: blood_core.Subject, spec: Option<blood_core.ContentDigest>) -> u32 needs { std.sys.Fs } fails { CacheFault } {
+fn OrdinalInterner.ordinal(mut ix: OrdinalInterner, subject: bloody_core.Subject, spec: Option<bloody_core.ContentDigest>) -> u32 needs { std.sys.Fs } fails { CacheFault } {
     let ord = OrdinalInterner.intern(mut ix, task_subject(subject, spec))?
     if ord == 0 { fail CacheFault.Exhausted }
     ord
@@ -612,7 +612,7 @@ fn intern_load_page(mut ix: OrdinalInterner, is_base: bool, at: u64, page: Inter
             fault => { intern_scratch_release(mut ix, page.plain); fail fault }
         }
     }
-    if blood_core.digest(INTERN_PAGE_TAG, ix.page_buf.view_of()) != page.digest {
+    if bloody_core.digest(INTERN_PAGE_TAG, ix.page_buf.view_of()) != page.digest {
         intern_scratch_release(mut ix, page.plain)
         fail CacheFault.Damaged
     }
@@ -898,9 +898,9 @@ fn OrdinalInterner.lookup_frames(mut ix: OrdinalInterner, subj: InternSubject, h
         } else {
             intern_load_page(mut ix, i == 0, at, page)?
             let decoded = if page.plain != 0 {
-                (try blood_core.unpacked_within<Vec<(u32, u32)>>(ix.page_out.view_of(), QUERY_UNPACK_LIMIT)).ok()
+                (try bloody_core.unpacked_within<Vec<(u32, u32)>>(ix.page_out.view_of(), QUERY_UNPACK_LIMIT)).ok()
             } else {
-                (try blood_core.unpacked_within<Vec<(u32, u32)>>(ix.page_buf.view_of(), QUERY_UNPACK_LIMIT)).ok()
+                (try bloody_core.unpacked_within<Vec<(u32, u32)>>(ix.page_buf.view_of(), QUERY_UNPACK_LIMIT)).ok()
             }
             intern_scratch_release(mut ix, page.plain)
             let .Some(hints) = decoded else { fail CacheFault.Damaged }
@@ -985,7 +985,7 @@ pub fn OrdinalInterner.resolve(mut ix: OrdinalInterner, ord: u32) -> Option<Inte
 
 /// A task is `(ordinal << 4) | phase_code`. The ordinal already pins the complete subject and
 /// its specialization, so two closed instances never share one task word.
-pub fn OrdinalInterner.task(mut ix: OrdinalInterner, product: blood_core.Product) -> u64 needs { std.sys.Fs } fails { CacheFault } {
+pub fn OrdinalInterner.task(mut ix: OrdinalInterner, product: bloody_core.Product) -> u64 needs { std.sys.Fs } fails { CacheFault } {
     let ord = OrdinalInterner.ordinal(mut ix, product.subject, product.specialization)?
     (ord.to_u64() << 4) | phase_code(product.phase)
 }
@@ -1021,10 +1021,10 @@ priv fn check_header(raw: [u8]) fails { CacheFault } {
 priv fn OrdinalInterner.read_frame_dir(
     mut ix: OrdinalInterner, dir_bytes: [u8], len: u32, size: u64,
     mut at: u64, mut frame_count: u64, populate: bool,
-    want_base: Option<(u32, blood_core.ContentDigest)>
+    want_base: Option<(u32, bloody_core.ContentDigest)>
 ) fails { CacheFault } {
-    let chunk = blood_core.digest(INTERN_FRAME_TAG, dir_bytes)
-    let next_digest = blood_core.digest(INTERN_CHAIN_TAG, blood_core.packed((ix.digest, chunk)))
+    let chunk = bloody_core.digest(INTERN_FRAME_TAG, dir_bytes)
+    let next_digest = bloody_core.digest(INTERN_CHAIN_TAG, bloody_core.packed((ix.digest, chunk)))
     let exact_count: Option<u32> = if frame_count == 0 {
         match want_base {
             .Some((want_len, want_digest)) => {
@@ -1055,7 +1055,7 @@ priv fn intern_read_chunk(bytes: [u8], map: PackMap, use_map: bool, at: u64, n: 
 
 priv fn OrdinalInterner.read_frames_from(
     mut ix: OrdinalInterner, bytes: [u8], map: PackMap, use_map: bool, len: u32, first: bool,
-    populate: bool, want_base: Option<(u32, blood_core.ContentDigest)>
+    populate: bool, want_base: Option<(u32, bloody_core.ContentDigest)>
 ) needs { std.sys.Fs } fails { CacheFault } {
     let size = if use_map { map.id.len } else { bytes.len }
     if size < INTERN_HEADER { fail CacheFault.Damaged }
@@ -1099,7 +1099,7 @@ priv fn OrdinalInterner.attach_map(mut ix: OrdinalInterner, first: bool, move ma
 /// one ordinal space. No frame may point outside the file that contains it.
 fn OrdinalInterner.read_frames(
     mut ix: OrdinalInterner, path: str, len: u32, first: bool, expect: PackExpect,
-    populate: bool, want_base: Option<(u32, blood_core.ContentDigest)>
+    populate: bool, want_base: Option<(u32, bloody_core.ContentDigest)>
 ) needs { std.sys.Fs } fails { CacheFault } {
     let id = PackId {}
     let has_file_id = false
@@ -1140,7 +1140,7 @@ fn OrdinalInterner.read_frames(
 }
 
 priv fn inspect_intern_base(
-    path: str, size: u64, len: u32, digest: blood_core.ContentDigest, populate: bool
+    path: str, size: u64, len: u32, digest: bloody_core.ContentDigest, populate: bool
 ) -> OrdinalInterner needs { std.sys.Fs } fails { CacheFault } {
     if len == 0 || len > MAX_ORDINAL || size < INTERN_HEADER { fail CacheFault.Damaged }
     let ix = OrdinalInterner { base_path: path.clone(), path: path.clone() }
@@ -1158,21 +1158,21 @@ priv fn inspect_intern_base(
 /// Verifies an immutable single-frame base `intern.pack` against its exact length,
 /// ordinal count, and frame-chain digest without materializing its directory tables,
 /// releasing its mapping before returning.
-fn verify_intern_base(path: str, size: u64, len: u32, digest: blood_core.ContentDigest) needs { std.sys.Fs } fails { CacheFault } {
+fn verify_intern_base(path: str, size: u64, len: u32, digest: bloody_core.ContentDigest) needs { std.sys.Fs } fails { CacheFault } {
     let ix = inspect_intern_base(path, size, len, digest, false)?
     ix.close()
 }
 
 /// Verifies and opens an immutable single-frame base `intern.pack` in one pass,
 /// retaining its verified directory and read-only mapping so callers do not hash it twice.
-fn open_intern_base(path: str, size: u64, len: u32, digest: blood_core.ContentDigest) -> OrdinalInterner needs { std.sys.Fs } fails { CacheFault } {
+fn open_intern_base(path: str, size: u64, len: u32, digest: bloody_core.ContentDigest) -> OrdinalInterner needs { std.sys.Fs } fails { CacheFault } {
     inspect_intern_base(path, size, len, digest, true)?
 }
 
 /// A pinned std prefix or layered foreign borrow (`$dir/base.ref`) moves the frozen
 /// first frame into that immutable base directory. Only the tail file is the project's
 /// own; no fold ever rewrites the base tier.
-fn open_ordinals(dir: str, tail: Option<PackSlot>, len: u32, digest: blood_core.ContentDigest, prefix: Option<StdPrefix>) -> OrdinalInterner needs { std.sys.Fs } fails { CacheFault } {
+fn open_ordinals(dir: str, tail: Option<PackSlot>, len: u32, digest: bloody_core.ContentDigest, prefix: Option<StdPrefix>) -> OrdinalInterner needs { std.sys.Fs } fails { CacheFault } {
     if len == 0 || len > MAX_ORDINAL { fail CacheFault.Damaged }
     let borrow_ref: Option<ResolvedBaseRef> = if prefix is .None && tail is .Some(_) && base_ref_exists(dir)? {
         .Some(read_base_ref_unpinned(dir)?)
@@ -1192,7 +1192,7 @@ fn open_ordinals(dir: str, tail: Option<PackSlot>, len: u32, digest: blood_core.
             .None => PackExpect { min_len: INTERN_HEADER }
         }
     }
-    let want_base: Option<(u32, blood_core.ContentDigest)> = match prefix {
+    let want_base: Option<(u32, bloody_core.ContentDigest)> = match prefix {
         .Some(p) => .Some((p.intern_len, p.intern_digest))
         .None => match borrow_ref {
             .Some(r) => .Some((r.info.intern_len, r.info.intern_digest))
@@ -1617,7 +1617,7 @@ priv struct InternPageMeta {
     priv len: u64
     priv plain: u64
     priv packed: bool
-    priv digest: blood_core.ContentDigest
+    priv digest: bloody_core.ContentDigest
 }
 
 /// One pool slice's reusable page state, kept across every batch of a frame: the compression
@@ -1642,10 +1642,10 @@ priv fn intern_page_into(src: InternPageSrc, slot: u64, mut scratch: std.compres
     let off = slab.len()
     let len = frame_into(raw, mut scratch, mut slab)
     if len != 0 {
-        return InternPageMeta { off, len, plain: raw.len, packed: true, digest: blood_core.digest(INTERN_PAGE_TAG, slab.view_of()[off..off + len]) }
+        return InternPageMeta { off, len, plain: raw.len, packed: true, digest: bloody_core.digest(INTERN_PAGE_TAG, slab.view_of()[off..off + len]) }
     }
     slab.push_bytes(raw)
-    InternPageMeta { off, len: raw.len, plain: raw.len, packed: false, digest: blood_core.digest(INTERN_PAGE_TAG, raw) }
+    InternPageMeta { off, len: raw.len, plain: raw.len, packed: false, digest: bloody_core.digest(INTERN_PAGE_TAG, raw) }
 }
 
 /// Pages `lo + slice.lo..lo + slice.hi` built, compressed and hashed in order into `worker` (its
@@ -1751,8 +1751,8 @@ fn intern_stage_fresh(path: str, lead: [u8], data: [u8]) needs { std.sys.Fs } fa
 priv struct InternStageScan {
     priv counts: Vec<u64>
     priv keys: Vec<(u32, u32)>
-    priv instances: Vec<(blood_core.DefId, u32)>
-    priv missing: Vec<(u32, blood_core.Facet)>
+    priv instances: Vec<(bloody_core.DefId, u32)>
+    priv missing: Vec<(u32, bloody_core.Facet)>
 }
 
 /// Subjects `slice.lo..slice.hi` scanned for `OrdinalInterner.staged`: the subject at `i` has id
@@ -1804,8 +1804,8 @@ fn OrdinalInterner.staged(ix: OrdinalInterner, dir: str, tail: Option<PackSlot>,
     for b in 0..width { offs[b + 1] += offs[b] }
     let next: Vec<u64> = offs.slice(0, width)
     let flat: Vec<(u32, u32)> = Vec.filled(count.to_u64(), (0u32, 0u32))
-    let instances: Vec<(blood_core.DefId, u32)> = []
-    let missing: Vec<(u32, blood_core.Facet)> = []
+    let instances: Vec<(bloody_core.DefId, u32)> = []
+    let missing: Vec<(u32, bloody_core.Facet)> = []
     let id = flushed
     for scan in scans {
         for key in scan.keys {
@@ -1834,7 +1834,7 @@ fn OrdinalInterner.staged(ix: OrdinalInterner, dir: str, tail: Option<PackSlot>,
     workers.clear()
     let raw = pack_intern_directory(InternDirectory { count, pages: move pages, instances: move instances, missing: move missing })
     if raw.len() > INTERN_DIRECTORY_MAX { fail CacheFault.Exhausted }
-    let chunk = blood_core.digest(INTERN_FRAME_TAG, raw.view_of())
+    let chunk = bloody_core.digest(INTERN_FRAME_TAG, raw.view_of())
     // The frame is `lead` (header when fresh, directory length, directory) then `data`, written
     // as two pieces rather than copied into one buffer.
     let lead = std.bytes.Bytes.with_capacity(INTERN_HEADER + 8 + raw.len())
@@ -1852,6 +1852,6 @@ fn OrdinalInterner.staged(ix: OrdinalInterner, dir: str, tail: Option<PackSlot>,
         let wrote = lead.len() + data.len()
         if size > ix.size + wrote { std.sys.Fs.truncate(fd, ix.size + wrote) ?? fail CacheFault.Storage }
     }
-    let digest = blood_core.digest(INTERN_CHAIN_TAG, blood_core.packed((ix.digest, chunk)))
+    let digest = bloody_core.digest(INTERN_CHAIN_TAG, bloody_core.packed((ix.digest, chunk)))
     open_ordinals(dir, tail, total.to_u32(), digest, prefix)?
 }

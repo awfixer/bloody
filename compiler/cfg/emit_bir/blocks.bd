@@ -1,6 +1,6 @@
 /// Drop scheduling, block and terminator assembly, and function emission for `emit_bir.bd`.
 /// Covers `WriteSchedule`, `write_schedule`, `WriteBlock`, `write_term`, `emit_bir`, and `emit_bir_core`.
-namespace blood.cfg;
+namespace bloody.cfg;
 
 /// Loan boundaries are proof-only; BirFunction carries executable accesses and counts.
 /// This is the same erasure its typed consumers require, without a wire frame.
@@ -12,10 +12,10 @@ priv struct WriteSchedule { priv has_any: bool = false, priv entry: Vec<Vec<Writ
 priv fn write_schedule_at(mut s: WriteSchedule, at: Point, move event: WriteEvent) fails { WriteGap } {
     s.has_any = true
     match at {
-        Point.BlockEntry { block } => s.entry[blood.Ordinal.index(block)].push(event)
-        Point.BeforeOp { op } => s.before[blood.Ordinal.index(op)].push(event)
-        Point.AfterOp { op } => s.after[blood.Ordinal.index(op)].push(event)
-        Point.BeforeTerm { block } => s.term[blood.Ordinal.index(block)].push(event)
+        Point.BlockEntry { block } => s.entry[bloody.Ordinal.index(block)].push(event)
+        Point.BeforeOp { op } => s.before[bloody.Ordinal.index(op)].push(event)
+        Point.AfterOp { op } => s.after[bloody.Ordinal.index(op)].push(event)
+        Point.BeforeTerm { block } => s.term[bloody.Ordinal.index(block)].push(event)
     }
 }
 
@@ -40,14 +40,14 @@ priv fn collect_assert_text_cmps(env: WriteEnv, g: Cfg) -> Option<Vec<AssertText
         let n = g.blocks.rows[bi].ops.len()
         for k in 1..n {
             let ao = g.blocks.rows[bi].ops[k]
-            let ai = blood.Ordinal.index(ao)
+            let ai = bloody.Ordinal.index(ao)
             if ai >= nops { continue }
             let Op.Assert { cond } = g.ops.rows[ai] else { continue }
             let target = cond
             let cmp_idx = k - 1
             let not_op: Option<OpId> = Option.None
             let p1 = g.blocks.rows[bi].ops[cmp_idx]
-            let p1i = blood.Ordinal.index(p1)
+            let p1i = bloody.Ordinal.index(p1)
             if p1i < nops && g.ops.rows[p1i] is Op.Pure { dst: nd, scalar: Scalar.Unary { op: std.meta.UnOp.Not }, args: nargs, .. } && nd == cond && nargs.len() == 1 && nargs[0] is Arg.Temp { temp: src } {
                 if cmp_idx == 0 { continue }
                 not_op = Option.Some(p1)
@@ -55,17 +55,17 @@ priv fn collect_assert_text_cmps(env: WriteEnv, g: Cfg) -> Option<Vec<AssertText
                 cmp_idx = cmp_idx - 1
             }
             let cmp_op = g.blocks.rows[bi].ops[cmp_idx]
-            let ci = blood.Ordinal.index(cmp_op)
+            let ci = bloody.Ordinal.index(cmp_op)
             if ci >= nops { continue }
             let Op.Pure { dst, scalar: Scalar.Binary { op }, args, .. } = g.ops.rows[ci] else { continue }
             if dst != target || !(op is std.meta.BinOp.Eq || op is std.meta.BinOp.Ne) || args.len() != 2 { continue }
             let Arg.Temp { temp: lhs } = args[0] else { continue }
             let Arg.Temp { temp: rhs } = args[1] else { continue }
-            let li = blood.Ordinal.index(lhs)
+            let li = bloody.Ordinal.index(lhs)
             if li >= n_temps { return Option.None }
             let lt = env_bir_ty(env, g.temps.rows[li]) ?? return Option.None
             if !bir_is_text(env.module, lt) { continue }
-            let ri = blood.Ordinal.index(rhs)
+            let ri = bloody.Ordinal.index(rhs)
             if ri >= n_temps { return Option.None }
             let rt = env_bir_ty(env, g.temps.rows[ri]) ?? return Option.None
             if !bir_is_text(env.module, rt) { continue }
@@ -82,11 +82,11 @@ priv fn write_assert_drop_delays(env: WriteEnv, g: Cfg) -> (Vec<u32>, Vec<u32>) 
     let delay_before = Vec.filled(nops, std.u32.MAX)
     let delay_after = Vec.filled(nops, std.u32.MAX)
     for c in cmps {
-        let ai_u64 = blood.Ordinal.index(c.assert_op)
+        let ai_u64 = bloody.Ordinal.index(c.assert_op)
         let ai = ai_u64.to_u32()
-        delay_after[blood.Ordinal.index(c.cmp_op)] = ai
+        delay_after[bloody.Ordinal.index(c.cmp_op)] = ai
         if c.not_op is Option.Some(nop) {
-            let ni = blood.Ordinal.index(nop)
+            let ni = bloody.Ordinal.index(nop)
             delay_before[ni] = ai
             delay_after[ni] = ai
         }
@@ -98,15 +98,15 @@ priv fn write_assert_drop_delays(env: WriteEnv, g: Cfg) -> (Vec<u32>, Vec<u32>) 
 priv fn write_redirect_drop(at: Point, delay_before: Vec<u32>, delay_after: Vec<u32>) -> Point {
     match at {
         Point.BeforeOp { op } => {
-            let idx = blood.Ordinal.index(op)
+            let idx = bloody.Ordinal.index(op)
             if idx < delay_before.len() && delay_before[idx] != std.u32.MAX {
-                Point.AfterOp { op: blood.Ordinal.of(delay_before[idx].to_u64()) }
+                Point.AfterOp { op: bloody.Ordinal.of(delay_before[idx].to_u64()) }
             } else { at }
         }
         Point.AfterOp { op } => {
-            let idx = blood.Ordinal.index(op)
+            let idx = bloody.Ordinal.index(op)
             if idx < delay_after.len() && delay_after[idx] != std.u32.MAX {
-                Point.AfterOp { op: blood.Ordinal.of(delay_after[idx].to_u64()) }
+                Point.AfterOp { op: bloody.Ordinal.of(delay_after[idx].to_u64()) }
             } else { at }
         }
         Point.BlockEntry | Point.BeforeTerm => at
@@ -174,7 +174,7 @@ priv fn write_pred_spans(g: Cfg) -> Vec<Option<u32>> {
         let sp = write_block_last_span(g, bi)
         if sp is Option.None { continue }
         for target in term_targets(g.blocks.rows[bi].term) {
-            let ti = blood.Ordinal.index(target)
+            let ti = bloody.Ordinal.index(target)
             if ti < n && out[ti] is Option.None { out[ti] = sp }
         }
     }
@@ -214,7 +214,7 @@ priv fn write_reg_ty(env: WriteEnv, regs: Vec<u32>, src: u32) -> u32 fails { Wri
 
 /// A `view E` scrutinee switches on the tag of the `E` it points at: ExtractEnumTag reads through it.
 priv fn write_block_term(env: WriteEnv, g: Cfg, regs: Vec<u32>, bi: BlockId, term: Term, term_span: Option<u32>, trap: u32, mut out: WriteBlock) -> compiler.BirTerminator fails { WriteGap } {
-    if blood.Ordinal.index(bi) < env.blocks.len() && env.blocks[blood.Ordinal.index(bi)].switch_tag is Option.Some(tag) {
+    if bloody.Ordinal.index(bi) < env.blocks.len() && env.blocks[bloody.Ordinal.index(bi)].switch_tag is Option.Some(tag) {
         let Term.Switch { on, arms, default } = term else { fail WriteGap.Control }
         let src = write_id(on)
         let on_ty = write_reg_ty(env, regs, src)?
@@ -227,8 +227,8 @@ priv fn write_block_term(env: WriteEnv, g: Cfg, regs: Vec<u32>, bi: BlockId, ter
             Option.None => compiler.InstOwnership { dead_uses: [], single_use_dead: [], unused_def: Option.None, changes: [] }
         }
         write_push(mut out, write_inst(compiler.BirOp.ExtractEnumTag { dst: tag.reg, enum_hash: def, src }, Option.None, term_span), move kill_count)
-        let cases = [compiler.BirSwitchCase { case: arm.tag, block: blood.Ordinal.index(arm.to).to_u32() } for arm in arms]
-        let default_bb = match default { Option.Some(value) => blood.Ordinal.index(value).to_u32(), Option.None => trap }
+        let cases = [compiler.BirSwitchCase { case: arm.tag, block: bloody.Ordinal.index(arm.to).to_u32() } for arm in arms]
+        let default_bb = match default { Option.Some(value) => bloody.Ordinal.index(value).to_u32(), Option.None => trap }
         return compiler.BirTerminator.Switch { discr: tag.reg, discr_ty: tag.scalar, cases, default_bb }
     }
     write_term(env, g, regs, term, term_span, trap)?
@@ -240,7 +240,7 @@ priv fn write_block_term(env: WriteEnv, g: Cfg, regs: Vec<u32>, bi: BlockId, ter
 pub fn term_traps(term: Term) -> bool { term is Term.Trap || term is Term.Unreachable }
 
 priv fn block_traps(g: Cfg, b: BlockId) -> bool {
-    let i = blood.Ordinal.index(b)
+    let i = bloody.Ordinal.index(b)
     if i >= g.blocks.rows.len() { return false }
     term_traps(g.blocks.rows[i].term)
 }
@@ -258,8 +258,8 @@ pub fn trap_branch_weights(g: Cfg, yes: BlockId, no: BlockId) -> Option<compiler
 
 priv fn write_term(env: WriteEnv, g: Cfg, regs: Vec<u32>, term: Term, term_span: Option<u32>, trap: u32) -> compiler.BirTerminator fails { WriteGap } {
     match term {
-        Term.Goto { to } => compiler.BirTerminator.Jump { target: blood.Ordinal.index(to).to_u32() }
-        Term.Branch { cond, yes, no } => compiler.BirTerminator.Branch { cond: write_id(cond), then_bb: blood.Ordinal.index(yes).to_u32(), else_bb: blood.Ordinal.index(no).to_u32(), weights: trap_branch_weights(g, yes, no) }
+        Term.Goto { to } => compiler.BirTerminator.Jump { target: bloody.Ordinal.index(to).to_u32() }
+        Term.Branch { cond, yes, no } => compiler.BirTerminator.Branch { cond: write_id(cond), then_bb: bloody.Ordinal.index(yes).to_u32(), else_bb: bloody.Ordinal.index(no).to_u32(), weights: trap_branch_weights(g, yes, no) }
         Term.Return { value } => compiler.BirTerminator.Return { value: write_id(value), origin: term_span }
         Term.Unreachable => compiler.BirTerminator.Trap { kind: compiler.BirTrapKind.AssertionFailed, origin: term_span }
         Term.Trap { kind } => compiler.BirTerminator.Trap { kind, origin: term_span }
@@ -268,8 +268,8 @@ priv fn write_term(env: WriteEnv, g: Cfg, regs: Vec<u32>, term: Term, term_span:
             let on_ty = write_reg_ty(env, regs, src)?
             let compiler.BirTypeNode.Scalar { scalar } = env.module.types[on_ty.to_u64()] else { fail WriteGap.Control }
             if !compiler.is_int(scalar) { fail WriteGap.Control }
-            let cases = [compiler.BirSwitchCase { case: arm.tag, block: blood.Ordinal.index(arm.to).to_u32() } for arm in arms]
-            let default_bb = match default { Option.Some(value) => blood.Ordinal.index(value).to_u32(), Option.None => trap }
+            let cases = [compiler.BirSwitchCase { case: arm.tag, block: bloody.Ordinal.index(arm.to).to_u32() } for arm in arms]
+            let default_bb = match default { Option.Some(value) => bloody.Ordinal.index(value).to_u32(), Option.None => trap }
             compiler.BirTerminator.Switch { discr: src, discr_ty: scalar, cases, default_bb }
         }
         Term.Interrupt => compiler.BirTerminator.Interrupt { origin: term_span }
@@ -298,14 +298,14 @@ priv fn write_op_at(env: WriteEnv, g: Cfg, plan: Plan, oi: OpId, regs: Vec<u32>,
     try { write_op(env, g, plan, oi, regs, mut memo, mut out)? } catch {
         gap => {
             let site = g.op_site(oi)
-            if site is blood.Site.Whole { fail gap } else { fail WriteGap.At { feature: write_gap_feature(gap), site } }
+            if site is bloody.Site.Whole { fail gap } else { fail WriteGap.At { feature: write_gap_feature(gap), site } }
         }
     }
 }
 
 priv fn emit_bir_core(env: WriteEnv, g: Cfg, plan: Plan) -> compiler.BirFunction fails { WriteGap } {
     if env.header.slots.len() != plan.boundary.slot_own.len() { fail WriteGap.SlotRows }
-    if blood.Ordinal.index(g.entry) != 0 { fail WriteGap.Control }
+    if bloody.Ordinal.index(g.entry) != 0 { fail WriteGap.Control }
     let n_temps = g.temps.rows.len()
     let n_extra = plan.temps.layout.extra.len()
     let n_ops = g.ops.rows.len()
@@ -351,7 +351,7 @@ priv fn emit_bir_core(env: WriteEnv, g: Cfg, plan: Plan) -> compiler.BirFunction
         let bops_n = g.blocks.rows[bi].ops.len()
         let cap: u64 = if schedule.has_any { schedule.entry[bi].len() + schedule.term[bi].len() } else { 0 }
         for k in 0..bops_n {
-            let idx = blood.Ordinal.index(g.blocks.rows[bi].ops[k])
+            let idx = bloody.Ordinal.index(g.blocks.rows[bi].ops[k])
             if schedule.has_any { cap += schedule.before[idx].len() + schedule.after[idx].len() }
             cap += plan.slot_steps.ops[idx].len()
         }
@@ -361,7 +361,7 @@ priv fn emit_bir_core(env: WriteEnv, g: Cfg, plan: Plan) -> compiler.BirFunction
         if schedule.has_any && schedule.entry[bi].len() != 0 { write_events(mut out, plan.slot_steps, mut schedule.entry[bi], entry_span) }
         for k in 0..bops_n {
             let oi = g.blocks.rows[bi].ops[k]
-            let i = blood.Ordinal.index(oi)
+            let i = bloody.Ordinal.index(oi)
             let op_origin: Option<u32> = if schedule.has_any { opt_or_u32(g.op_span(oi), entry_span) } else { Option.None }
             if schedule.has_any && schedule.before[i].len() != 0 { write_events(mut out, plan.slot_steps, mut schedule.before[i], op_origin) }
             let start = out.insts.len()
@@ -389,10 +389,10 @@ priv fn emit_bir_core(env: WriteEnv, g: Cfg, plan: Plan) -> compiler.BirFunction
             let term_origin: Option<u32> = opt_or_u32(write_block_last_span(g, bi), entry_span)
             write_events(mut out, plan.slot_steps, mut schedule.term[bi], term_origin)
         }
-        let term = try { write_block_term(env, g, reg_types, blood.Ordinal.of(bi), g.blocks.rows[bi].term, g.blocks.rows[bi].term_span, n_blocks.to_u32(), mut out)? } catch {
+        let term = try { write_block_term(env, g, reg_types, bloody.Ordinal.of(bi), g.blocks.rows[bi].term, g.blocks.rows[bi].term_span, n_blocks.to_u32(), mut out)? } catch {
             gap => {
-                let site = block_term_site(g, blood.Ordinal.of(bi))
-                if site is blood.Site.Whole { fail gap } else { fail WriteGap.At { feature: write_gap_feature(gap), site } }
+                let site = block_term_site(g, bloody.Ordinal.of(bi))
+                if site is bloody.Site.Whole { fail gap } else { fail WriteGap.At { feature: write_gap_feature(gap), site } }
             }
         }
         let term = if is_view_str_ret { write_view_return(env, plan, mut reg_types, mut reg_flags, mut out, move term)? } else { term }

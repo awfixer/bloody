@@ -1,5 +1,5 @@
 /// CPU detection, child-process stdout/regime parsing, and allocation stats for `bdc profile`.
-namespace blood.drive;
+namespace bloody.drive;
 
 priv fn prof_detect_cpu_for(target_os: u8, cpu: std.os.CpuArch) -> Option<str> {
     if target_os == 1u8 {
@@ -32,7 +32,7 @@ priv fn prof_detect_cpu() -> str needs { std.os.Libc } {
 
 /// Extracts an optional output checksum from child stdout (`ROW ...`, `ck=`, `checksum=`, or
 /// fallback hash). Allocation and copy counters are never scraped from stdout; they arrive only
-/// via `BLOOD_PROFILE_STATS_FD`.
+/// via `BDC_PROFILE_STATS_FD`.
 priv fn profile_parse_child_stdout(stdout: str, entry: str) -> ProfChildMeta {
     prof_parse_child_stdout_opt(stdout, entry, true)
 }
@@ -41,7 +41,7 @@ priv fn prof_parse_child_stdout_opt(stdout: str, entry: str, want_checksum: bool
     let ck: Option<u64> = Option.None
     for raw in stdout.split("\n") {
         let line = raw.trim(); if line == "" { continue }
-        if blood.runner.bench_parse_report_line(line) is Option.Some(row) {
+        if bloody.runner.bench_parse_report_line(line) is Option.Some(row) {
             if want_checksum { ck = Option.Some(row.checksum) }
             continue
         }
@@ -83,10 +83,10 @@ pub fn profile_parse_threads(raw: str) -> Result<Vec<u64>, str> {
     if out.len() == 0 { Result.Err("empty --threads list") } else { Result.Ok(out) }
 }
 
-/// Replaces `BLOOD_THREADS` and `RAYON_NUM_THREADS` in `base_env` with `threads`.
+/// Replaces `BDC_THREADS` and `RAYON_NUM_THREADS` in `base_env` with `threads`.
 pub fn profile_with_thread_env(base_env: Vec<str>, threads: u64) -> Vec<str> {
-    let out: Vec<str> = [kv.clone() for kv in base_env if !kv.starts_with("BLOOD_THREADS=") && !kv.starts_with("RAYON_NUM_THREADS=")]
-    out.push("BLOOD_THREADS=$threads"); out.push("RAYON_NUM_THREADS=$threads"); out
+    let out: Vec<str> = [kv.clone() for kv in base_env if !kv.starts_with("BDC_THREADS=") && !kv.starts_with("RAYON_NUM_THREADS=")]
+    out.push("BDC_THREADS=$threads"); out.push("RAYON_NUM_THREADS=$threads"); out
 }
 
 /// Computes `(speedup, efficiency_pct)` relative to `(base_threads, base_wall_ns)`.
@@ -141,12 +141,12 @@ pub fn profile_alloc_site_of(fn_name: str, file: str, relocs: Vec<str>) -> Optio
         let rs = prof_strip_under(r)
         if rs.starts_with(".L") || rs.starts_with("ltmp") || rs.starts_with("LBB") || rs.starts_with("LCPI") || rs.starts_with("LJTI") || rs.starts_with("Lswitch.") || rs.starts_with("L__unnamed_") { continue }
         if rs.contains("buf_copy") || rs.contains("str_clone") || rs.contains("str_copy") { cc += 1; if top == "" { top = rs.clone() } }
-        if rs.contains("__blood_buf_grow") || rs.contains("buf_grow") || rs.contains("buf_alloc") || rs.contains("buf_regrow") || rs.contains("cell_alloc") || rs.contains("__blood_alloc") || rs.contains("rt_alloc") || rs == "malloc" || rs == "realloc" || rs == "calloc" { ac += 1; if top == "" { top = rs } }
+        if rs.contains("__bloody_buf_grow") || rs.contains("buf_grow") || rs.contains("buf_alloc") || rs.contains("buf_regrow") || rs.contains("cell_alloc") || rs.contains("__bloody_alloc") || rs.contains("rt_alloc") || rs == "malloc" || rs == "realloc" || rs == "calloc" { ac += 1; if top == "" { top = rs } }
     }
     if ac + cc == 0 { Option.None } else { Option.Some(ProfileAllocSite { fn_name: fn_name.clone(), file: file.clone(), alloc_relocs: ac, copy_relocs: cc, top_reloc: top }) }
 }
 
-/// Validates a `BLOOD_PROFILE_STATS_FD` text value strictly: ASCII digits only, non-empty,
+/// Validates a `BDC_PROFILE_STATS_FD` text value strictly: ASCII digits only, non-empty,
 /// no overflow, `3 <= fd <= 1_048_576` (never stdin/stdout/stderr).
 priv fn profile_valid_stats_fd(raw: str) -> Option<i32> {
     if raw.len() == 0u64 { return Option<i32>.None }
@@ -165,7 +165,7 @@ priv fn profile_valid_stats_fd(raw: str) -> Option<i32> {
 priv struct ProfRtAllocOrder { inv_bytes: u64, inv_count: u64, fn_name: str, loc: str, elem_size: u64, caller: str = "", first_non_std: str = "" }
 
 /// Replaces ASCII control bytes (`< 0x20` and `0x7F`, e.g. ESC/CR) with `'?'` so a child writing
-/// directly to `BLOOD_PROFILE_STATS_FD` cannot inject terminal escapes into rendered output.
+/// directly to `BDC_PROFILE_STATS_FD` cannot inject terminal escapes into rendered output.
 priv fn prof_sanitize_ctrl(s: str) -> str {
     let dirty = false
     for i in 0..s.len() {
@@ -180,12 +180,12 @@ priv fn prof_sanitize_ctrl(s: str) -> str {
     }
     (try out.to_str()).ok() ?? "?"
 }
-/// Strictly parses a `blood.profile.stats.v1` record emitted to `BLOOD_PROFILE_STATS_FD`.
+/// Strictly parses a `bloody.profile.stats.v1` record emitted to `BDC_PROFILE_STATS_FD`.
 /// Rejects oversized (`> 64 KiB`), empty, malformed, >512-site, zero-count, duplicate-overflow,
 /// or malformed/duplicate-`incomplete` inputs. Demangles `fn_name` via `prof_demangle_with` and merges identical `(fn_name, loc, elem_size)`.
 ///
 /// A record is lines of tab-separated fields. The first is
-/// `blood.profile.stats.v1 <heap_allocs> <heap_bytes> <buffer_copies>`. The rest are optional:
+/// `bloody.profile.stats.v1 <heap_allocs> <heap_bytes> <buffer_copies>`. The rest are optional:
 /// - `site <count> <bytes> <elem_size> <fn> <loc>`, or `sitec` with a comma-separated list of
 ///   caller addresses at the end, and `overflow <count> <bytes>` for sites past the limit
 /// - for blocks still allocated at exit, `live_total` with four totals, and only with it `live`
@@ -226,7 +226,7 @@ pub fn profile_parse_stats(raw: str, glue_labels: Map<str, ProfGlueLabel>) -> Op
         if line == "" { continue }
         let parts = line.split("\t")
         if !have_hdr {
-            if parts.len() != 4u64 || parts[0] != "blood.profile.stats.v1" { return Option<ProfParsedStats>.None }
+            if parts.len() != 4u64 || parts[0] != "bloody.profile.stats.v1" { return Option<ProfParsedStats>.None }
             let Option.Some(ha) = prof_parse_u64_dec(parts[1]) else { return Option<ProfParsedStats>.None }
             let Option.Some(hb) = prof_parse_u64_dec(parts[2]) else { return Option<ProfParsedStats>.None }
             let Option.Some(bc) = prof_parse_u64_dec(parts[3]) else { return Option<ProfParsedStats>.None }
@@ -344,10 +344,10 @@ pub fn profile_parse_stats(raw: str, glue_labels: Map<str, ProfGlueLabel>) -> Op
     }
     if !have_hdr { return Option<ProfParsedStats>.None }
     if live_total is Option.None && (live_lines > 0u64 || seen_live_ov) { return Option<ProfParsedStats>.None }
-    let ord = blood.sort_order<ProfRtAllocOrder>([ProfRtAllocOrder { inv_bytes: std.u64.MAX - s.bytes, inv_count: std.u64.MAX - s.count, fn_name: s.fn_name.clone(), loc: s.loc.clone(), elem_size: s.elem_size } for s in merged])
+    let ord = bloody.sort_order<ProfRtAllocOrder>([ProfRtAllocOrder { inv_bytes: std.u64.MAX - s.bytes, inv_count: std.u64.MAX - s.count, fn_name: s.fn_name.clone(), loc: s.loc.clone(), elem_size: s.elem_size } for s in merged])
     let sites: Vec<ProfileRuntimeAllocSite> = [merged[ord[i]].clone() for i in 0..ord.len()]
     let site_pcs: Vec<Vec<u64>> = [merged_pcs[ord[i]].clone() for i in 0..ord.len()]
-    let lord = blood.sort_order<ProfRtAllocOrder>([ProfRtAllocOrder { inv_bytes: std.u64.MAX - s.bytes, inv_count: std.u64.MAX - s.count, fn_name: s.fn_name.clone(), loc: s.loc.clone(), elem_size: s.elem_size } for s in live_merged])
+    let lord = bloody.sort_order<ProfRtAllocOrder>([ProfRtAllocOrder { inv_bytes: std.u64.MAX - s.bytes, inv_count: std.u64.MAX - s.count, fn_name: s.fn_name.clone(), loc: s.loc.clone(), elem_size: s.elem_size } for s in live_merged])
     let live_sites: Vec<ProfileRuntimeAllocSite> = [live_merged[lord[i]].clone() for i in 0..lord.len()]
     Option<ProfParsedStats>.Some(ProfParsedStats { heap_allocs, heap_bytes, buffer_copies, sites, overflow_count: ov_count, overflow_bytes: ov_bytes, incomplete, pmu_insns, pmu_cycles, retention, load_base, site_pcs, live_total, live_sites, live_overflow_count: live_ov_count, live_overflow_bytes: live_ov_bytes })
 }
@@ -358,7 +358,7 @@ priv fn prof_alloc_skip_frame(name: str) -> bool {
     name == "" || name == "??" || name == "_start" || name == "_end"
         || name.starts_with("0x") || name.starts_with("0X")
         || name == "__libc_start_main" || name == "__libc_start_call_main"
-        || name.starts_with("std.rt.") || name.starts_with("__blood_") || name == "<std.rt>"
+        || name.starts_with("std.rt.") || name.starts_with("__bloody_") || name == "<std.rt>"
 }
 
 priv fn prof_alloc_is_std_frame(name: str) -> bool {
@@ -373,14 +373,14 @@ priv fn prof_fmt_sym_loc(fr: ProfSymLoc) -> Option<str> {
     }
 }
 
-/// Display label for a `__blood_retain_*` / `__blood_buf_cow_*` buffer-copy glue frame from
+/// Display label for a `__bloody_retain_*` / `__bloody_buf_cow_*` buffer-copy glue frame from
 /// `raw` (already sanitized and stripped of a Mach-O leading underscore), remapping its family
 /// to `clone`. Strips `.cold` / `.cold.<n>` symbol suffixes first, prefers the
 /// `glue_labels` label and aliases for the tag, and falls back to the embedded label body
 /// (e.g. `Buf_Str` from `t_Buf_Str_<32hex>`, or the legacy `t_<12hex>` form) so unlabeled
 /// glue still demangles. Returns `None` only when the stem is not a recognized glue tag.
 priv fn prof_alloc_glue_label(raw: str, glue_labels: Map<str, ProfGlueLabel>) -> Option<str> {
-    if !(raw.starts_with("__blood_retain_") || raw.starts_with("__blood_buf_cow_")) { return Option<str>.None }
+    if !(raw.starts_with("__bloody_retain_") || raw.starts_with("__bloody_buf_cow_")) { return Option<str>.None }
     let (base, _) = prof_asm_split_cold(raw)
     let Option.Some((_, tag, body, suffix)) = prof_split_glue_sym(base) else { return Option<str>.None }
     if glue_labels.lookup(tag) is Option.Some(gl) {
@@ -394,9 +394,9 @@ priv fn prof_alloc_glue_label(raw: str, glue_labels: Map<str, ProfGlueLabel>) ->
 
 /// Applies pre-symbolized caller PCs to `ps.sites`, setting `caller` (first non-runtime frame
 /// distinct from `fn_name`) and `first_non_std` (first frame outside `std.`), then re-merging
-/// sites that now share `(fn_name, loc, elem_size, caller, first_non_std)`. Raw `__blood_*` glue
+/// sites that now share `(fn_name, loc, elem_size, caller, first_non_std)`. Raw `__bloody_*` glue
 /// frames are skipped before demangling so labeled `retain<T>` names neither terminate the walk
-/// nor masquerade as callers. For `<std.rt>` rows, a `__blood_retain_`/`__blood_buf_cow_` glue
+/// nor masquerade as callers. For `<std.rt>` rows, a `__bloody_retain_`/`__bloody_buf_cow_` glue
 /// frame rewrites `fn_name` to the labeled or embedded-body `clone<T>`; rows with no observed
 /// retain glue frame keep `fn_name == "<std.rt>"` (fresh `site = 0` allocs and inlined flat
 /// buffer copies are indistinguishable there). In both cases an empty `loc` is filled with the
@@ -419,7 +419,7 @@ pub fn profile_apply_symbolized_callers(sym_map: Map<u64, Vec<ProfSymLoc>>, glue
             for fr in frames {
                 let san = prof_sanitize_ctrl(fr.fn_name)
                 let raw = prof_strip_under(san)
-                if raw.starts_with("__blood_") {
+                if raw.starts_with("__bloody_") {
                     if glue_fn is Option.None && self_fn == "<std.rt>" {
                         if prof_alloc_glue_label(raw, glue_labels) is Option.Some(gn) {
                             glue_fn = Option.Some(gn)
@@ -473,7 +473,7 @@ pub fn profile_apply_symbolized_callers(sym_map: Map<u64, Vec<ProfSymLoc>>, glue
             }
         }
     }
-    let ord = blood.sort_order<ProfRtAllocOrder>([ProfRtAllocOrder {
+    let ord = bloody.sort_order<ProfRtAllocOrder>([ProfRtAllocOrder {
         inv_bytes: std.u64.MAX - s.bytes, inv_count: std.u64.MAX - s.count,
         fn_name: s.fn_name.clone(), loc: s.loc.clone(), elem_size: s.elem_size,
         caller: (s.caller ?? "").clone(), first_non_std: (s.first_non_std ?? "").clone(),
@@ -482,7 +482,7 @@ pub fn profile_apply_symbolized_callers(sym_map: Map<u64, Vec<ProfSymLoc>>, glue
     ps.site_pcs = []
 }
 
-/// Symbolizes raw in-image caller PCs captured under `BLOOD_PROFILE_ALLOC_SITES=1` in one batched
+/// Symbolizes raw in-image caller PCs captured under `BDC_PROFILE_ALLOC_SITES=1` in one batched
 /// call to `prof_symbolize_addrs` (`atos` on macOS, `llvm-symbolizer`/`addr2line` on Linux).
 /// On Linux, checks the ELF header directly: `ps.load_base` comes from `dladdr().dli_fbase`,
 /// which is already the load bias for zero-based PIE (`ET_DYN`), whereas non-PIE (`ET_EXEC`) uses
@@ -497,7 +497,7 @@ priv fn prof_alloc_linux_load_bias(bin_path: str, dli_fbase: u64) -> u64 needs {
     if n >= 18u64 && prof_sample_elf_is_pie_bytes(ehdr.view_of()) { dli_fbase } else { 0u64 }
 }
 
-/// Symbolizes raw in-image caller PCs captured under `BLOOD_PROFILE_ALLOC_SITES=1` in one batched
+/// Symbolizes raw in-image caller PCs captured under `BDC_PROFILE_ALLOC_SITES=1` in one batched
 /// call to `prof_symbolize_addrs` (`atos` on macOS, `llvm-symbolizer`/`addr2line` on Linux).
 /// Returns any symbolizer warning.
 pub fn profile_symbolize_alloc_callers(bin_path: str, cc_path: str, glue_labels: Map<str, ProfGlueLabel>, sym_mode: ProfSymPathMode, mut ps: ProfParsedStats) -> Option<str> needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
@@ -546,10 +546,10 @@ pub fn profile_apply_alloc_stats(sm: ProfileSummary, ps: ProfParsedStats) -> Pro
 }
 
 priv fn prof_is_stats_env(kv: str) -> bool {
-    kv.starts_with("BLOOD_PROFILE_STATS_FD=")
-        || kv.starts_with("BLOOD_PROFILE_ALLOC_SITES=")
-        || kv.starts_with("BLOOD_PROFILE_HEAP_LIVE=")
-        || kv.starts_with("BLOOD_PROFILE_STATS_PPID=")
+    kv.starts_with("BDC_PROFILE_STATS_FD=")
+        || kv.starts_with("BDC_PROFILE_ALLOC_SITES=")
+        || kv.starts_with("BDC_PROFILE_HEAP_LIVE=")
+        || kv.starts_with("BDC_PROFILE_STATS_PPID=")
 }
 
 priv fn prof_env_without_stats(base_env: Vec<str>) -> Vec<str> {
@@ -558,10 +558,10 @@ priv fn prof_env_without_stats(base_env: Vec<str>) -> Vec<str> {
 
 priv fn prof_env_with_stats(base_env: Vec<str>, fd: i32, sites: bool, live: bool, ppid: u32) -> Vec<str> {
     let out = prof_env_without_stats(base_env)
-    out.push("BLOOD_PROFILE_STATS_FD=$fd")
-    if ppid > 0u32 { out.push("BLOOD_PROFILE_STATS_PPID=$ppid") }
-    if sites { out.push("BLOOD_PROFILE_ALLOC_SITES=1") }
-    if live { out.push("BLOOD_PROFILE_HEAP_LIVE=1") }
+    out.push("BDC_PROFILE_STATS_FD=$fd")
+    if ppid > 0u32 { out.push("BDC_PROFILE_STATS_PPID=$ppid") }
+    if sites { out.push("BDC_PROFILE_ALLOC_SITES=1") }
+    if live { out.push("BDC_PROFILE_HEAP_LIVE=1") }
     out
 }
 

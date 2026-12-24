@@ -1,11 +1,11 @@
 import {type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react"
-import {BloodText} from "./bloodUi"
+import {BloodyText} from "./bloodyUi"
 import {clamp, cubicCurve, drawArrow, drawBurst, drawComet, drawTrack, InkBatch, sampleCurve, smooth01, type Curve, type Pt} from "./Comet"
 import {Tabs} from "./FeatureSections"
 import {KAWAII, kawaiiHeart, kawaiiSparkle, unit} from "./Halftone"
 import {isKawaii, REST_DANCE, sampleDance, subscribeDance, subscribeKawaii} from "./Dance"
 import {reducedMotion, simClock, useNarrowSim} from "./inkSim"
-import {CodeRow, Source, Syntax} from "./NeoBloodCode"
+import {CodeRow, Source, Syntax} from "./NeoBloodyCode"
 import {advance} from "./Spring"
 import {playStreamCue, unlockStreamSfx} from "./StreamSfx"
 import {Pages} from "./Travel"
@@ -613,7 +613,7 @@ export function Incremental() {
         </div>
         <Try act="click a function to edit it.">an online order.</Try>
         <div className="ic-stat-box">
-          <p className="bs-store-stat ic-stat" aria-live="polite"><BloodText text={stat}/></p>
+          <p className="bs-store-stat ic-stat" aria-live="polite"><BloodyText text={stat}/></p>
           {ALL_STATS.map((text, i) => <p key={i} className="bs-store-stat ic-stat" aria-hidden="true">{text}</p>)}
         </div>
         <div className="ic-stage" data-narrow={narrow ? "" : undefined}>

@@ -1,6 +1,6 @@
 /// Place projection, bounds checking, and CoW read/store helpers for `comptime_fold_const`.
 /// Covers index decode, record promotion, baked projections, place length, and `ct_owned_record`.
-namespace blood.comptime;
+namespace bloody.comptime;
 
 /// Shared read-only module and enclosing function passed to `ct_fold_inst` op and place helpers.
 @derive(Copy)
@@ -18,15 +18,15 @@ priv fn ct_index_scalar(m: compiler.BirModule, f: compiler.BirFunction, r: u32) 
     .Some(s)
 }
 
-priv fn ct_read_index_reg(m: compiler.BirModule, f: compiler.BirFunction, regs: Map<u32, blood.eval.Val>, r: u32) -> Option<u64> {
+priv fn ct_read_index_reg(m: compiler.BirModule, f: compiler.BirFunction, regs: Map<u32, bloody.eval.Val>, r: u32) -> Option<u64> {
     let .Some(s) = ct_index_scalar(m, f, r) else { return .None }
-    let .Some(blood.eval.Val.Bits { bits }) = regs.get_view(r) else { return .None }
+    let .Some(bloody.eval.Val.Bits { bits }) = regs.get_view(r) else { return .None }
     .Some(compiler.mask_scalar(bits, s))
 }
 
 priv fn ct_read_index(m: compiler.BirModule, f: compiler.BirFunction, regs: CtRegs, r: u32) -> Option<u64> {
     let .Some(s) = ct_index_scalar(m, f, r) else { return .None }
-    let .Some(blood.eval.Val.Bits { bits }) = ct_regs_view(regs, r) else { return .None }
+    let .Some(bloody.eval.Val.Bits { bits }) = ct_regs_view(regs, r) else { return .None }
     .Some(compiler.mask_scalar(bits, s))
 }
 
@@ -49,14 +49,14 @@ priv fn ct_proj_record_idx(m: compiler.BirModule, f: compiler.BirFunction, regs:
     }
 }
 
-priv fn ct_promote_record(heap: blood.eval.Heap, bv: blood.eval.Val, mut items: u64) -> Option<Vec<blood.eval.Val>> {
-    let blood.eval.Val.Cell { id } = bv else { return .None }
-    if !blood.eval.heap_is_record(heap, id) { return .None }
-    let .Ok(n) = (try blood.eval.heap_place_len(heap, bv)) else { return .None }
+priv fn ct_promote_record(heap: bloody.eval.Heap, bv: bloody.eval.Val, mut items: u64) -> Option<Vec<bloody.eval.Val>> {
+    let bloody.eval.Val.Cell { id } = bv else { return .None }
+    if !bloody.eval.heap_is_record(heap, id) { return .None }
+    let .Ok(n) = (try bloody.eval.heap_place_len(heap, bv)) else { return .None }
     if !ct_charge_extra(n, mut items) { return .None }
-    let .Ok(fs) = (try blood.eval.heap_record_fields(heap, bv, n)) else { return .None }
+    let .Ok(fs) = (try bloody.eval.heap_record_fields(heap, bv, n)) else { return .None }
     for x in fs {
-        if x is blood.eval.Val.Str { s, .. } && !ct_charge_extra(s.len, mut items) { return .None }
+        if x is bloody.eval.Val.Str { s, .. } && !ct_charge_extra(s.len, mut items) { return .None }
     }
     .Some(move fs)
 }
@@ -64,18 +64,18 @@ priv fn ct_promote_record(heap: blood.eval.Heap, bv: blood.eval.Val, mut items: 
 priv fn ct_follow_projs(
     m: compiler.BirModule,
     f: compiler.BirFunction,
-    heap: blood.eval.Heap,
+    heap: bloody.eval.Heap,
     regs: CtRegs,
-    move start_val: blood.eval.Val,
+    move start_val: bloody.eval.Val,
     projs: [compiler.BirProj],
     from: u64,
     mut items: u64,
-) -> Option<blood.eval.Val> {
+) -> Option<bloody.eval.Val> {
     let cur = move start_val
     for pi in from..projs.len() {
-        let next: blood.eval.Val = match projs[pi] {
+        let next: bloody.eval.Val = match projs[pi] {
             compiler.BirProj.Field { field_idx, .. } => {
-                let .Ok(fv) = (try blood.eval.heap_record_at(heap, cur, field_idx)) else { return .None }
+                let .Ok(fv) = (try bloody.eval.heap_record_at(heap, cur, field_idx)) else { return .None }
                 if !ct_charge_val(fv, mut items) { return .None }
                 move fv
             },
@@ -84,28 +84,28 @@ priv fn ct_follow_projs(
                 if !ct_bounds_ok(idx, bounds) { return .None }
                 match cur {
                     // A `str` read as `[u8]` indexes its bytes, as the VM's `heap_buf_at` does.
-                    blood.eval.Val.Str { s, .. } => {
+                    bloody.eval.Val.Str { s, .. } => {
                         if idx >= s.len || !ct_charge_extra(0u64, mut items) { return .None }
-                        blood.eval.Val.Bits { bits: s.byte(idx).to_u64() }
+                        bloody.eval.Val.Bits { bits: s.byte(idx).to_u64() }
                     },
-                    blood.eval.Val.Cell { id } => {
-                        if !blood.eval.heap_is_record(heap, id) { return .None }
-                        let .Ok(fv) = (try blood.eval.heap_record_at(heap, cur, idx)) else { return .None }
+                    bloody.eval.Val.Cell { id } => {
+                        if !bloody.eval.heap_is_record(heap, id) { return .None }
+                        let .Ok(fv) = (try bloody.eval.heap_record_at(heap, cur, idx)) else { return .None }
                         if !ct_charge_val(fv, mut items) { return .None }
                         move fv
                     },
-                    blood.eval.Val.Unit | blood.eval.Val.Bool { .. } | blood.eval.Val.Bits { .. } | blood.eval.Val.Fn { .. } => return .None,
+                    bloody.eval.Val.Unit | bloody.eval.Val.Bool { .. } | bloody.eval.Val.Bits { .. } | bloody.eval.Val.Fn { .. } => return .None,
                 }
             },
             compiler.BirProj.Variant { variant_idx, field_idx, .. } => {
-                let .Ok(child) = (try blood.eval.heap_enum_child(heap, cur, variant_idx, field_idx)) else { return .None }
+                let .Ok(child) = (try bloody.eval.heap_enum_child(heap, cur, variant_idx, field_idx)) else { return .None }
                 match child {
-                    blood.eval.HeapChild.Str { len } => {
+                    bloody.eval.HeapChild.Str { len } => {
                         if !ct_charge_extra(len, mut items) { return .None }
-                        let .Ok(fv) = (try blood.eval.heap_enum_at(heap, cur, variant_idx, field_idx)) else { return .None }
+                        let .Ok(fv) = (try bloody.eval.heap_enum_at(heap, cur, variant_idx, field_idx)) else { return .None }
                         move fv
                     },
-                    blood.eval.HeapChild.Val { val } => {
+                    bloody.eval.HeapChild.Val { val } => {
                         if !ct_charge_extra(0u64, mut items) { return .None }
                         move val
                     },
@@ -124,20 +124,20 @@ priv fn ct_follow_projs(
 priv fn ct_read_place(
     m: compiler.BirModule,
     f: compiler.BirFunction,
-    mut heap: blood.eval.Heap,
+    mut heap: bloody.eval.Heap,
     slot_flags: CtSlotFlags,
     mut slots: CtSlots,
     regs: CtRegs,
     place: compiler.BirPlace,
     mut items: u64,
-) -> Option<blood.eval.Val> {
+) -> Option<bloody.eval.Val> {
     if !ct_slot_has_flag(slot_flags, place.root, CT_SLOT_VALID) { return .None }
     let root = ct_base(slots, place.root)
     let np = place.projections.len()
     if np >= 1u64 && ct_slots_view(slots, root) is .Some(FoldSlot.MutRec(_)) {
         if ct_proj_record_idx(m, f, regs, place.projections[0]) is .Some(i0) {
             let i1: Option<u64> = if np >= 2u64 { ct_proj_record_idx(m, f, regs, place.projections[1]) } else { .None }
-            let hit: Option<(blood.eval.Val, u64)> = match ct_slots_view(slots, root) {
+            let hit: Option<(bloody.eval.Val, u64)> = match ct_slots_view(slots, root) {
                 .Some(FoldSlot.MutRec(elems)) => {
                     if i0 >= elems.len() { return .None }
                     match elems[i0] {
@@ -166,7 +166,7 @@ priv fn ct_follow_baked_projs(
     m: compiler.BirModule,
     f: compiler.BirFunction,
     mut cx: FoldCx,
-    mut heap: blood.eval.Heap,
+    mut heap: bloody.eval.Heap,
     regs: CtRegs,
     start: BakedSlice,
     projs: [compiler.BirProj],
@@ -206,7 +206,7 @@ priv fn ct_read_place_fv(
     m: compiler.BirModule,
     f: compiler.BirFunction,
     mut cx: FoldCx,
-    mut heap: blood.eval.Heap,
+    mut heap: bloody.eval.Heap,
     slot_flags: CtSlotFlags,
     mut slots: CtSlots,
     regs: CtRegs,
@@ -226,14 +226,14 @@ priv fn ct_read_place_fv(
 
 /// Turns the nested `FoldElem.Mut` at `root[i0]` back into one record cell so a whole-element read
 /// sees it; the next 2-level write into it promotes it again.
-priv fn ct_settle_elem(mut heap: blood.eval.Heap, mut slots: CtSlots, root: u32, i0: u64) -> bool {
+priv fn ct_settle_elem(mut heap: bloody.eval.Heap, mut slots: CtSlots, root: u32, i0: u64) -> bool {
     if !(ct_slots_view(slots, root) is .Some(FoldSlot.MutRec(_))) { return false }
     let FoldSlot.MutRec(elems) = ct_slots_take(mut slots, root) else { return false }
     if i0 >= elems.len() {
         ct_slots_set(mut slots, root, FoldSlot.MutRec(elems))
         return false
     }
-    let e = std.mem.replace(mut elems[i0], FoldElem.Val(blood.eval.Val.Unit))
+    let e = std.mem.replace(mut elems[i0], FoldElem.Val(bloody.eval.Val.Unit))
     elems[i0] = FoldElem.Val(ct_elem_val(mut heap, move e))
     ct_slots_set(mut slots, root, FoldSlot.MutRec(move elems))
     true
@@ -245,7 +245,7 @@ priv fn ct_place_len(
     m: compiler.BirModule,
     f: compiler.BirFunction,
     mut cx: FoldCx,
-    mut heap: blood.eval.Heap,
+    mut heap: bloody.eval.Heap,
     slot_flags: CtSlotFlags,
     mut slots: CtSlots,
     regs: CtRegs,
@@ -279,10 +279,10 @@ priv fn ct_place_len(
 priv fn ct_store_place(
     env: CtFoldEnv,
     mut cx: FoldCx,
-    mut heap: blood.eval.Heap,
+    mut heap: bloody.eval.Heap,
     mut st: CtFoldState,
     place: compiler.BirPlace,
-    move v: blood.eval.Val,
+    move v: bloody.eval.Val,
     mut items: u64,
 ) -> bool {
     if !ct_slot_has_flag(st.slot_flags, place.root, CT_SLOT_VALID) { return false }
@@ -331,8 +331,8 @@ priv fn ct_store_place(
         return false
     }
     if idx1 is .Some(i1) {
-        let old = std.mem.replace(mut elems[idx0], FoldElem.Val(blood.eval.Val.Unit))
-        let inner: Vec<blood.eval.Val> = match move old {
+        let old = std.mem.replace(mut elems[idx0], FoldElem.Val(bloody.eval.Val.Unit))
+        let inner: Vec<bloody.eval.Val> = match move old {
             FoldElem.Mut(fs) => {
                 if i1 >= fs.len() {
                     elems[idx0] = FoldElem.Mut(fs)

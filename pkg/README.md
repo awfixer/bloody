@@ -121,7 +121,7 @@ Gzip, Deflate and Zstandard are in `std.compress`.
 
 - `abi`: C, Metal, WGSL and HLSL headers from Bloody structs
 - `binfmt`: ELF, Mach-O, PE, archives and DWARF line tables
-- `blood_core`: shared types for assets, snapshots and caches
+- `bloody_core`: shared types for assets, snapshots and caches
 - `git` (early): reads a local Git repository: index, objects, refs, history, diffs and status
 - `jni` (early): Java Native Interface bindings
 - `log`: where `std.Log` output goes: stderr, files or memory

@@ -1,32 +1,32 @@
 /// Regression tests for `resolve_c_symbols` reachability pruning (`rt_nonroot_csym`),
 /// diverged `split_rt_extra` non-shared `@c_fn` parity, `close_split_rt_reaches` deduplication,
 /// and `close_extra_memo_edges` (no dead `rt_extra` edges).
-namespace blood.query;
+namespace bloody.query;
 
 priv const CSR_STD_FFI: str = "namespace std.ffi;\n@repr(transparent) @derive(Copy) pub struct CFn<F> { priv addr: u64 }\n"
 
-priv fn csr_pkg(root: str, is_root: bool) -> blood.PkgMeta {
-    blood.PkgMeta {
-        id: blood.PackageId.of_root(root)
+priv fn csr_pkg(root: str, is_root: bool) -> bloody.PkgMeta {
+    bloody.PkgMeta {
+        id: bloody.PackageId.of_root(root)
         trust: .Std
         allow_ffi: true
         is_root
         is_external: false
-        caps: blood.Cap.Ffi.bit() | blood.Cap.Unsafe.bit()
-        test_caps: blood.Cap.Ffi.bit() | blood.Cap.Unsafe.bit()
+        caps: bloody.Cap.Ffi.bit() | bloody.Cap.Unsafe.bit()
+        test_caps: bloody.Cap.Ffi.bit() | bloody.Cap.Unsafe.bit()
         root: root.clone()
         entry: ""
     }
 }
 
-priv fn csr_import(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>) -> (blood.store_v2.Session, Map<str, blood_core.DefId>) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, blood.store_v2.DiskFault, QueryFault, blood.drive.ImportFault, blood_core.SourceFault } {
+priv fn csr_import(pkgs: Vec<(str, bloody.PkgMeta)>, units: Vec<(str, str, str)>) -> (bloody.store_v2.Session, Map<str, bloody_core.DefId>) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, bloody.store_v2.DiskFault, QueryFault, bloody.drive.ImportFault, bloody_core.SourceFault } {
     std.sys.Fs.make_dir_all("/cache")?
-    let cuts = blood.store_v2.Cuts {}
-    blood.store_v2.initialize("/store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
-    let owner = blood.store_v2.recover_tip("/store")?
-    let names = Map.new<blood.PackageId, str>()
-    let pkg_list: Vec<blood.PkgMeta> = []
-    let ops: Vec<blood.ingest.DeltaOp> = []
+    let cuts = bloody.store_v2.Cuts {}
+    bloody.store_v2.initialize("/store", IMAGE_WRITER, IMAGE_BRANCH, mut cuts)?
+    let owner = bloody.store_v2.recover_tip("/store")?
+    let names = Map.new<bloody.PackageId, str>()
+    let pkg_list: Vec<bloody.PkgMeta> = []
+    let ops: Vec<bloody.ingest.DeltaOp> = []
     let has_std = false
     for (pname, _) in pkgs {
         if pname == "std" { has_std = true }
@@ -35,50 +35,50 @@ priv fn csr_import(pkgs: Vec<(str, blood.PkgMeta)>, units: Vec<(str, str, str)>)
         let std_meta = csr_pkg("std", false)
         names.insert(std_meta.id, "std")
         pkg_list.push(std_meta)
-        ops.push(.Upsert { unit: blood.ingest.SourceUnit { path: "std/ffi.bd", batch: "std", text: CSR_STD_FFI } })
+        ops.push(.Upsert { unit: bloody.ingest.SourceUnit { path: "std/ffi.bd", batch: "std", text: CSR_STD_FFI } })
     }
     for (pname, meta) in pkgs {
         names.insert(meta.id, pname.clone())
         pkg_list.push(meta.clone())
     }
     for (path, batch, text) in units {
-        ops.push(.Upsert { unit: blood.ingest.SourceUnit { path: path.clone(), batch: batch.clone(), text: text.clone() } })
+        ops.push(.Upsert { unit: bloody.ingest.SourceUnit { path: path.clone(), batch: batch.clone(), text: text.clone() } })
     }
-    let delta = blood.ingest.IngestDelta { pkgs: pkg_list, ops }
-    let registry: Vec<blood.drive.V2Decl> = []
-    let sites = blood.drive.ImportSites {}
-    let edits = blood.drive.import_query_edits(mut owner, blood.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
+    let delta = bloody.ingest.IngestDelta { pkgs: pkg_list, ops }
+    let registry: Vec<bloody.drive.V2Decl> = []
+    let sites = bloody.drive.ImportSites {}
+    let edits = bloody.drive.import_query_edits(mut owner, bloody.drive.QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites)?
     let _ = ingest_k2(mut owner, move edits)?
-    let by_name = Map.new<str, blood_core.DefId>()
+    let by_name = Map.new<str, bloody_core.DefId>()
     for entry in owner.admit_catalog()? {
-        let full = blood.ingest.vis_label(display_name(entry.name))
-        let short = blood.ingest.vis_label(entry.name.label)
+        let full = bloody.ingest.vis_label(display_name(entry.name))
+        let short = bloody.ingest.vis_label(entry.name.label)
         by_name.insert("${entry.name.pkg}:$full", entry.id)
         by_name.insert("${entry.name.pkg}:$short", entry.id)
     }
     (owner, by_name)
 }
 
-priv fn csr_req(roots: Vec<blood_core.Product>, pkgs: Vec<(str, blood.PkgMeta)>, target: CloseTarget, cache_dir: str, workers: u64) -> QueryRequest {
+priv fn csr_req(roots: Vec<bloody_core.Product>, pkgs: Vec<(str, bloody.PkgMeta)>, target: CloseTarget, cache_dir: str, workers: u64) -> QueryRequest {
     let req = cutoff_request()
     req.cache_dir = cache_dir.clone()
     req.scope = .Roots(roots.clone())
     req.index = .Selection
     req.workers = workers
     req.copy_answers = false
-    req.parameters.insert(close_target_key(), blood_core.packed(target))
+    req.parameters.insert(close_target_key(), bloody_core.packed(target))
     let has_std = false
     for (pname, meta) in pkgs {
         if pname == "std" { has_std = true }
-        req.parameters.insert(pkg_meta_key(pname), blood_core.packed(meta))
+        req.parameters.insert(pkg_meta_key(pname), bloody_core.packed(meta))
     }
     if !has_std {
-        req.parameters.insert(pkg_meta_key("std"), blood_core.packed(csr_pkg("std", false)))
+        req.parameters.insert(pkg_meta_key("std"), bloody_core.packed(csr_pkg("std", false)))
     }
     req
 }
 
-priv fn csr_count_unit(link: LinkInputs, id: blood_core.DefId) -> u64 {
+priv fn csr_count_unit(link: LinkInputs, id: bloody_core.DefId) -> u64 {
     let n: u64 = 0
     for row in link.units {
         if row.key.specialization is .None && row.key.id == id { n += 1 }
@@ -86,7 +86,7 @@ priv fn csr_count_unit(link: LinkInputs, id: blood_core.DefId) -> u64 {
     n
 }
 
-priv fn csr_count_node(link: LinkInputs, id: blood_core.DefId) -> u64 {
+priv fn csr_count_node(link: LinkInputs, id: bloody_core.DefId) -> u64 {
     let want = CloseNode.Member { def: as_lineage(id) }
     let n: u64 = 0
     for entry in link.graph {
@@ -95,7 +95,7 @@ priv fn csr_count_node(link: LinkInputs, id: blood_core.DefId) -> u64 {
     n
 }
 
-priv fn csr_count_callee(link: LinkInputs, from_id: blood_core.DefId, to_id: blood_core.DefId) -> u64 {
+priv fn csr_count_callee(link: LinkInputs, from_id: bloody_core.DefId, to_id: bloody_core.DefId) -> u64 {
     let want_from = CloseNode.Member { def: as_lineage(from_id) }
     let want_to = as_lineage(to_id)
     let n: u64 = 0
@@ -109,42 +109,42 @@ priv fn csr_count_callee(link: LinkInputs, from_id: blood_core.DefId, to_id: blo
     n
 }
 
-priv fn csr_has_runtime(link: LinkInputs, id: blood_core.DefId) -> bool {
-    let want: Option<blood.link.UnitId> = for row in link.units {
+priv fn csr_has_runtime(link: LinkInputs, id: bloody_core.DefId) -> bool {
+    let want: Option<bloody.link.UnitId> = for row in link.units {
         if row.key.specialization is .None && row.key.id == id { break .Some(row.id) }
     } else { .None }
     let .Some(uid) = want else { return false }
     for rid in link.runtime { if rid == uid { break true } } else { false }
 }
 
-priv fn csr_unit_id(link: LinkInputs, want: blood_core.DefId) -> blood.link.UnitId fails { NotFound } {
+priv fn csr_unit_id(link: LinkInputs, want: bloody_core.DefId) -> bloody.link.UnitId fails { NotFound } {
     for row in link.units {
         if row.key.specialization is .None && row.key.id == want { return row.id }
     }
     fail NotFound {}
 }
 
-priv fn csr_contains_id(xs: Vec<blood_core.DefId>, want: blood_core.DefId) -> bool {
+priv fn csr_contains_id(xs: Vec<bloody_core.DefId>, want: bloody_core.DefId) -> bool {
     for x in xs { if x == want { break true } } else { false }
 }
 
-priv fn csr_contains_pair(xs: Vec<(u64, blood_core.DefId)>, ri: u64, want: blood_core.DefId) -> bool {
+priv fn csr_contains_pair(xs: Vec<(u64, bloody_core.DefId)>, ri: u64, want: bloody_core.DefId) -> bool {
     for (pri, pid) in xs { if pri == ri && pid == want { break true } } else { false }
 }
 
 priv fn csr_fixpoint(
     mut ctx: WaveRecorder,
     target: CloseTarget,
-    roots: Vec<blood_core.DefId>,
-    root_groups: Vec<Vec<blood_core.DefId>>,
-) -> (u64, Vec<Vec<blood_core.DefId>>, Vec<Vec<blood_core.DefId>>, Vec<Vec<(u64, blood_core.DefId)>>) fails { blood_core.ReadFault } {
+    roots: Vec<bloody_core.DefId>,
+    root_groups: Vec<Vec<bloody_core.DefId>>,
+) -> (u64, Vec<Vec<bloody_core.DefId>>, Vec<Vec<bloody_core.DefId>>, Vec<Vec<(u64, bloody_core.DefId)>>) fails { bloody_core.ReadFault } {
     FrontReads.follow_calls(mut ctx, INST_BUDGET)
-    let lins: Vec<blood.ingest.Lineage> = [as_lineage(id) for id in roots]
+    let lins: Vec<bloody.ingest.Lineage> = [as_lineage(id) for id in roots]
     let reach = link_reach(mut ctx, .Tests { tests: move lins }, target, INST_BUDGET)?
     let cached = Map.new<(u64, bool), UnitRecord>()
-    let rt_extra: Vec<Vec<blood_core.DefId>> = [Vec.new<blood_core.DefId>() for _ in 0..target.runtime.len()]
-    let root_extra: Vec<Vec<blood_core.DefId>> = [Vec.new<blood_core.DefId>() for _ in 0..root_groups.len()]
-    let split_rt_extra: Vec<Vec<(u64, blood_core.DefId)>> = [Vec.new<(u64, blood_core.DefId)>() for _ in 0..root_groups.len()]
+    let rt_extra: Vec<Vec<bloody_core.DefId>> = [Vec.new<bloody_core.DefId>() for _ in 0..target.runtime.len()]
+    let root_extra: Vec<Vec<bloody_core.DefId>> = [Vec.new<bloody_core.DefId>() for _ in 0..root_groups.len()]
+    let split_rt_extra: Vec<Vec<(u64, bloody_core.DefId)>> = [Vec.new<(u64, bloody_core.DefId)>() for _ in 0..root_groups.len()]
     let iters: u64 = 0
     loop {
         assert iters < 8
@@ -160,21 +160,21 @@ priv fn csr_fixpoint(
 
 @derive(Copy)
 priv struct CsrSplitNonSharedProbe {
-    priv t_ov_r1: blood_core.DefId
-    priv t_r1: blood_core.DefId
-    priv t_plain: blood_core.DefId
-    priv dep_a: blood_core.DefId
-    priv root_b: blood_core.DefId
+    priv t_ov_r1: bloody_core.DefId
+    priv t_r1: bloody_core.DefId
+    priv t_plain: bloody_core.DefId
+    priv dep_a: bloody_core.DefId
+    priv root_b: bloody_core.DefId
 }
 
-impl blood_core.Stage<WaveRecorder> for CsrSplitNonSharedProbe {
-    fn produce(s: Self, mut ctx: WaveRecorder, product: blood_core.Product) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
+impl bloody_core.Stage<WaveRecorder> for CsrSplitNonSharedProbe {
+    fn produce(s: Self, mut ctx: WaveRecorder, product: bloody_core.Product) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
         if !(product.phase is .Link) {
-            return blood_core.Stage.produce(QueryStage<WaveRecorder> {}, mut ctx, product)?
+            return bloody_core.Stage.produce(QueryStage<WaveRecorder> {}, mut ctx, product)?
         }
         let target = close_target(mut ctx)?
-        let roots: Vec<blood_core.DefId> = [s.t_ov_r1, s.t_r1, s.t_plain]
-        let groups: Vec<Vec<blood_core.DefId>> = [[s.t_ov_r1], [s.t_r1], [s.t_plain]]
+        let roots: Vec<bloody_core.DefId> = [s.t_ov_r1, s.t_r1, s.t_plain]
+        let groups: Vec<Vec<bloody_core.DefId>> = [[s.t_ov_r1], [s.t_r1], [s.t_plain]]
         let (iters, rt_extra, root_extra, split_rt_extra) = csr_fixpoint(mut ctx, target, roots, groups)?
         assert iters == 3
         assert rt_extra[0].len() == 0 && rt_extra[1].len() == 0
@@ -187,7 +187,7 @@ impl blood_core.Stage<WaveRecorder> for CsrSplitNonSharedProbe {
         assert split_rt_extra[2].len() == 2
         assert csr_contains_pair(split_rt_extra[2], 0, s.dep_a)
         assert csr_contains_pair(split_rt_extra[2], 1, s.root_b)
-        [blood_core.Output { facet: .LinkInputs, answer: .Ready([1u8]) }]
+        [bloody_core.Output { facet: .LinkInputs, answer: .Ready([1u8]) }]
     }
 }
 
@@ -199,7 +199,7 @@ test "k2 c_symbol reach: split_rt_extra non-shared transitive @c_fn matches sing
             let rp = csr_pkg("pkg/rp", true)
             let ov = csr_pkg("pkg/ov", true)
             let other = csr_pkg("pkg/other", true)
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("rtpkg", rtpkg), ("dep", dep), ("rp", rp), ("ov", ov), ("other", other)]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("rtpkg", rtpkg), ("dep", dep), ("rp", rp), ("ov", ov), ("other", other)]
             let rt_src = "namespace rtpkg;\npub extern service RtSys {\n    @c_symbol(\"k2_csr_ns_a\") fn a_addr() -> std.ffi.CFn<u64>;\n    @c_symbol(\"k2_csr_ns_b\") fn b_addr() -> std.ffi.CFn<u64>;\n}\npub fn rt0() -> i64 needs { RtSys } { let p = RtSys.a_addr(); let _ = p; 0 }\npub fn rt1() -> i64 needs { RtSys } { let p = RtSys.b_addr(); let _ = p; 0 }\n"
             let rp_src = "namespace rp;\npub extern service RpSys { @c_symbol(\"k2_csr_ns_u\") fn u() -> std.ffi.CFn<u64>; }\npub fn root_b_leaf() -> i64 { 41 }\n@c_fn(\"k2_csr_ns_b\")\npub fn root_b() -> i64 needs { RpSys } { root_b_leaf() }\npub fn call_root_b() -> i64 needs { RpSys } { root_b() }\n"
             let dep_src = "namespace dep;\n@c_fn(\"k2_csr_ns_a\")\npub fn dep_a() -> i64 needs { rp.RpSys } { rp.call_root_b() }\n"
@@ -237,7 +237,7 @@ test "k2 c_symbol reach: split_rt_extra non-shared transitive @c_fn matches sing
             let link = cs.selected_link(prod)?
             assert !csr_has_runtime(link, dep_a) && !csr_has_runtime(link, root_b) && !csr_has_runtime(link, ov_a)
             assert csr_count_callee(link, rt0, dep_a) == 0 && csr_count_callee(link, rt1, root_b) == 0
-            let proc_leaf = Set.new<blood.link.UnitId>()
+            let proc_leaf = Set.new<bloody.link.UnitId>()
             let _ = proc_leaf.insert(csr_unit_id(link, root_b_leaf)?)
             for idx in 0..m.rows.len() {
                 let row = m.rows[idx]
@@ -245,7 +245,7 @@ test "k2 c_symbol reach: split_rt_extra non-shared transitive @c_fn matches sing
                 let sp = member_product(tid, .Test)
                 let sr = csr_req([sp], pkgs.clone(), target.clone(), "/cache-csr-ns-s-$idx", 1)
                 std.sys.Fs.make_dir_all(sr.cache_dir.clone())?
-                let sc = QuerySession.check(blood.store_v2.recover_tip("/store")?, sr)?
+                let sc = QuerySession.check(bloody.store_v2.recover_tip("/store")?, sr)?
                 assert sc.is_clean()
                 let sl = sc.selected_link(sp)?
                 assert row.cone == sl.cones[0] && row.plan == sl.cases[0].plan
@@ -270,7 +270,7 @@ test "k2 c_symbol reach: split_rt_extra non-shared transitive @c_fn matches sing
             let pr = csr_req([pp], pkgs, target, "/cache-csr-ns-probe", 1)
             std.sys.Fs.make_dir_all(pr.cache_dir.clone())?
             let stage = CsrSplitNonSharedProbe { t_ov_r1, t_r1, t_plain, dep_a, root_b }
-            let ev = run_query(blood.store_v2.recover_tip("/store")?, stage, pr, .WhenClean)?
+            let ev = run_query(bloody.store_v2.recover_tip("/store")?, stage, pr, .WhenClean)?
             assert ev.result.issues.len() == 0
         }
     }
@@ -278,23 +278,23 @@ test "k2 c_symbol reach: split_rt_extra non-shared transitive @c_fn matches sing
 
 @derive(Copy)
 priv struct CsrEmptyNonRootProbe {
-    priv t_calls_rt0: blood_core.DefId
-    priv t_own: blood_core.DefId
-    priv t_carried_dir: blood_core.DefId
-    priv t_plain: blood_core.DefId
-    priv dep_rt: blood_core.DefId
-    priv dep_user: blood_core.DefId
-    priv rt_direct: blood_core.DefId
+    priv t_calls_rt0: bloody_core.DefId
+    priv t_own: bloody_core.DefId
+    priv t_carried_dir: bloody_core.DefId
+    priv t_plain: bloody_core.DefId
+    priv dep_rt: bloody_core.DefId
+    priv dep_user: bloody_core.DefId
+    priv rt_direct: bloody_core.DefId
 }
 
-impl blood_core.Stage<WaveRecorder> for CsrEmptyNonRootProbe {
-    fn produce(s: Self, mut ctx: WaveRecorder, product: blood_core.Product) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
+impl bloody_core.Stage<WaveRecorder> for CsrEmptyNonRootProbe {
+    fn produce(s: Self, mut ctx: WaveRecorder, product: bloody_core.Product) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
         if !(product.phase is .Link) {
-            return blood_core.Stage.produce(QueryStage<WaveRecorder> {}, mut ctx, product)?
+            return bloody_core.Stage.produce(QueryStage<WaveRecorder> {}, mut ctx, product)?
         }
         let target = close_target(mut ctx)?
-        let roots: Vec<blood_core.DefId> = [s.t_calls_rt0, s.t_own, s.t_carried_dir, s.t_plain]
-        let groups: Vec<Vec<blood_core.DefId>> = [[s.t_calls_rt0], [s.t_own], [s.t_carried_dir], [s.t_plain]]
+        let roots: Vec<bloody_core.DefId> = [s.t_calls_rt0, s.t_own, s.t_carried_dir, s.t_plain]
+        let groups: Vec<Vec<bloody_core.DefId>> = [[s.t_calls_rt0], [s.t_own], [s.t_carried_dir], [s.t_plain]]
         let (_, rt_extra, root_extra, split_rt_extra) = csr_fixpoint(mut ctx, target, roots, groups)?
         assert rt_extra[0].len() == 1 && csr_contains_id(rt_extra[0], s.dep_rt)
         assert root_extra[0].len() == 0
@@ -302,31 +302,31 @@ impl blood_core.Stage<WaveRecorder> for CsrEmptyNonRootProbe {
         assert root_extra[2].len() == 1 && csr_contains_id(root_extra[2], s.rt_direct)
         assert root_extra[3].len() == 0
         for xs in split_rt_extra { assert xs.len() == 0 }
-        [blood_core.Output { facet: .LinkInputs, answer: .Ready([1u8]) }]
+        [bloody_core.Output { facet: .LinkInputs, answer: .Ready([1u8]) }]
     }
 }
 
 @derive(Copy)
 priv struct CsrNonRootReachProbe {
-    priv t_indirect: blood_core.DefId
-    priv t_via_root: blood_core.DefId
-    priv t_both: blood_core.DefId
-    priv t_plain: blood_core.DefId
-    priv rt_leaf1: blood_core.DefId
-    priv rt_leaf2: blood_core.DefId
-    priv rt0: blood_core.DefId
-    priv cb1: blood_core.DefId
-    priv cb2: blood_core.DefId
+    priv t_indirect: bloody_core.DefId
+    priv t_via_root: bloody_core.DefId
+    priv t_both: bloody_core.DefId
+    priv t_plain: bloody_core.DefId
+    priv rt_leaf1: bloody_core.DefId
+    priv rt_leaf2: bloody_core.DefId
+    priv rt0: bloody_core.DefId
+    priv cb1: bloody_core.DefId
+    priv cb2: bloody_core.DefId
 }
 
-impl blood_core.Stage<WaveRecorder> for CsrNonRootReachProbe {
-    fn produce(s: Self, mut ctx: WaveRecorder, product: blood_core.Product) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
+impl bloody_core.Stage<WaveRecorder> for CsrNonRootReachProbe {
+    fn produce(s: Self, mut ctx: WaveRecorder, product: bloody_core.Product) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
         if !(product.phase is .Link) {
-            return blood_core.Stage.produce(QueryStage<WaveRecorder> {}, mut ctx, product)?
+            return bloody_core.Stage.produce(QueryStage<WaveRecorder> {}, mut ctx, product)?
         }
         let target = close_target(mut ctx)?
-        let roots: Vec<blood_core.DefId> = [s.t_indirect, s.t_via_root, s.t_both, s.t_plain]
-        let groups: Vec<Vec<blood_core.DefId>> = [
+        let roots: Vec<bloody_core.DefId> = [s.t_indirect, s.t_via_root, s.t_both, s.t_plain]
+        let groups: Vec<Vec<bloody_core.DefId>> = [
             [s.t_indirect]
             [s.t_via_root]
             [s.t_both]
@@ -345,7 +345,7 @@ impl blood_core.Stage<WaveRecorder> for CsrNonRootReachProbe {
         assert root_extra[5].len() == 0
         assert root_extra[6].len() == 1 && csr_contains_id(root_extra[6], s.cb2)
         for xs in split_rt_extra { assert xs.len() == 0 }
-        [blood_core.Output { facet: .LinkInputs, answer: .Ready([1u8]) }]
+        [bloody_core.Output { facet: .LinkInputs, answer: .Ready([1u8]) }]
     }
 }
 
@@ -357,7 +357,7 @@ test "k2 c_symbol reach: rt_nonroot_csym empty and non-empty indirect reach stop
             let rtpkg = csr_pkg("pkg/rtpkg", false)
             let dep = csr_pkg("pkg/dep", false)
             let other = csr_pkg("pkg/other", true)
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("rtpkg", rtpkg), ("dep", dep), ("other", other)]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("rtpkg", rtpkg), ("dep", dep), ("other", other)]
             let rt_src = "namespace rtpkg;\npub extern service RtSys {\n    @c_symbol(\"k2_csr_e_rt\") fn rt_addr() -> std.ffi.CFn<u64>;\n}\n@c_fn(\"k2_csr_e_dir\")\npub fn rt_direct() -> i64 needs { RtSys } { 5 }\npub fn rt0() -> i64 needs { RtSys } { let p = RtSys.rt_addr(); let _ = p; rt_direct() }\n"
             let dep_src = "namespace dep;\n@c_fn(\"k2_csr_e_rt\")\npub fn dep_rt() -> i64 { 1 }\n@c_fn(\"k2_csr_e_user\")\npub fn dep_user() -> i64 { 2 }\n"
             let other_src = "namespace other;\npriv extern service USys {\n    @c_symbol(\"k2_csr_e_user\") fn u_addr() -> std.ffi.CFn<u64>;\n    @c_symbol(\"k2_csr_e_dir\") fn d_addr() -> std.ffi.CFn<u64>;\n}\ntest \"t_calls_rt0\" { provide { rtpkg.RtSys } { let _ = rtpkg.rt0(); () } }\ntest \"t_own\" { provide { USys } { let p = USys.u_addr(); let _ = p } }\ntest \"t_carried_dir\" { provide { USys } { let p = USys.d_addr(); let _ = p } }\ntest \"t_plain\" { () }\n"
@@ -391,7 +391,7 @@ test "k2 c_symbol reach: rt_nonroot_csym empty and non-empty indirect reach stop
             let req = csr_req([prod], pkgs.clone(), target.clone(), "/cache-csr-empty-coh", 1)
             req.parameters.insert(test_cohort_param_key(d), move raw)
             std.sys.Fs.make_dir_all(req.cache_dir.clone())?
-            let cs = QuerySession.check(blood.store_v2.recover_tip("/store")?, req)?
+            let cs = QuerySession.check(bloody.store_v2.recover_tip("/store")?, req)?
             assert cs.is_clean()
             let m = cs.test_manifest(prod)?
             for idx in 0..m.rows.len() {
@@ -399,7 +399,7 @@ test "k2 c_symbol reach: rt_nonroot_csym empty and non-empty indirect reach stop
                 let sp = member_product(as_id(row.test_def), .Test)
                 let sr = csr_req([sp], pkgs.clone(), target.clone(), "/cache-csr-empty-s-$idx", 1)
                 std.sys.Fs.make_dir_all(sr.cache_dir.clone())?
-                let sc = QuerySession.check(blood.store_v2.recover_tip("/store")?, sr)?
+                let sc = QuerySession.check(bloody.store_v2.recover_tip("/store")?, sr)?
                 let sl = sc.selected_link(sp)?
                 assert row.cone == sl.cones[0] && row.plan == sl.cases[0].plan
             }
@@ -414,7 +414,7 @@ test "k2 c_symbol reach: rt_nonroot_csym empty and non-empty indirect reach stop
             let rtpkg = csr_pkg("pkg/rtpkg", false)
             let dep = csr_pkg("pkg/dep", false)
             let other = csr_pkg("pkg/other", true)
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("rtpkg", rtpkg), ("dep", dep), ("other", other)]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("rtpkg", rtpkg), ("dep", dep), ("other", other)]
             let rt_src = "namespace rtpkg;\npub extern service RtSys {\n    @c_symbol(\"k2_csr_n_cb1\") fn cb1_addr() -> std.ffi.CFn<u64>;\n    @c_symbol(\"k2_csr_n_cb2\") fn cb2_addr() -> std.ffi.CFn<u64>;\n}\npub fn rt_leaf1() -> i64 needs { RtSys } { let p = RtSys.cb1_addr(); let _ = p; 1 }\npub fn rt_leaf2() -> i64 needs { RtSys } { let p = RtSys.cb2_addr(); let _ = p; 2 }\npub fn rt_mid1() -> i64 needs { RtSys } { rt_leaf1() }\npub fn rt_mid2() -> i64 needs { RtSys } { rt_leaf2() }\npub fn rt0() -> i64 needs { RtSys } { rt_mid1() + rt_mid2() }\n"
             let dep_src = "namespace dep;\n@c_fn(\"k2_csr_n_cb1\")\npub fn cb1() -> i64 { 10 }\n@c_fn(\"k2_csr_n_cb2\")\npub fn cb2() -> i64 { 20 }\n"
             let other_src = "namespace other;\nfn u_mid() -> i64 needs { rtpkg.RtSys } { rtpkg.rt_mid1() }\ntest \"t_indirect\" { provide { rtpkg.RtSys } { let _ = u_mid(); () } }\ntest \"t_via_root\" { provide { rtpkg.RtSys } { let _ = rtpkg.rt0(); () } }\ntest \"t_both\" { provide { rtpkg.RtSys } { let _ = rtpkg.rt0() + u_mid(); () } }\ntest \"t_plain\" { () }\n"
@@ -449,7 +449,7 @@ test "k2 c_symbol reach: rt_nonroot_csym empty and non-empty indirect reach stop
             let req = csr_req([prod], pkgs.clone(), target.clone(), "/cache-csr-nr-coh", 1)
             req.parameters.insert(test_cohort_param_key(d), move raw)
             std.sys.Fs.make_dir_all(req.cache_dir.clone())?
-            let cs = QuerySession.check(blood.store_v2.recover_tip("/store")?, req)?
+            let cs = QuerySession.check(bloody.store_v2.recover_tip("/store")?, req)?
             assert cs.is_clean()
             let link = cs.selected_link(prod)?
             assert csr_count_callee(link, t_indirect, cb1) == 1 && csr_count_callee(link, t_indirect, cb2) == 0
@@ -462,7 +462,7 @@ test "k2 c_symbol reach: rt_nonroot_csym empty and non-empty indirect reach stop
                 let sp = member_product(as_id(row.test_def), .Test)
                 let sr = csr_req([sp], pkgs.clone(), target.clone(), "/cache-csr-nr-s-$idx", 1)
                 std.sys.Fs.make_dir_all(sr.cache_dir.clone())?
-                let sc = QuerySession.check(blood.store_v2.recover_tip("/store")?, sr)?
+                let sc = QuerySession.check(bloody.store_v2.recover_tip("/store")?, sr)?
                 let sl = sc.selected_link(sp)?
                 assert row.cone == sl.cones[0] && row.plan == sl.cases[0].plan
             }
@@ -480,21 +480,21 @@ test "k2 c_symbol reach: rt_nonroot_csym empty and non-empty indirect reach stop
 
 @derive(Copy)
 priv struct CsrNoRedundantSplitProbe {
-    priv t_ov: blood_core.DefId
-    priv t_plain: blood_core.DefId
-    priv dep_a: blood_core.DefId
-    priv dep_b: blood_core.DefId
+    priv t_ov: bloody_core.DefId
+    priv t_plain: bloody_core.DefId
+    priv dep_a: bloody_core.DefId
+    priv dep_b: bloody_core.DefId
     priv expect_rt1: bool
 }
 
-impl blood_core.Stage<WaveRecorder> for CsrNoRedundantSplitProbe {
-    fn produce(s: Self, mut ctx: WaveRecorder, product: blood_core.Product) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
+impl bloody_core.Stage<WaveRecorder> for CsrNoRedundantSplitProbe {
+    fn produce(s: Self, mut ctx: WaveRecorder, product: bloody_core.Product) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
         if !(product.phase is .Link) {
-            return blood_core.Stage.produce(QueryStage<WaveRecorder> {}, mut ctx, product)?
+            return bloody_core.Stage.produce(QueryStage<WaveRecorder> {}, mut ctx, product)?
         }
         let target = close_target(mut ctx)?
-        let roots: Vec<blood_core.DefId> = [s.t_ov, s.t_plain]
-        let groups: Vec<Vec<blood_core.DefId>> = [[s.t_ov], [s.t_plain]]
+        let roots: Vec<bloody_core.DefId> = [s.t_ov, s.t_plain]
+        let groups: Vec<Vec<bloody_core.DefId>> = [[s.t_ov], [s.t_plain]]
         let (iters, rt_extra, root_extra, split_rt_extra) = csr_fixpoint(mut ctx, target, roots, groups)?
         assert iters == 2
         for xs in rt_extra { assert xs.len() == 0 }
@@ -508,7 +508,7 @@ impl blood_core.Stage<WaveRecorder> for CsrNoRedundantSplitProbe {
         } else {
             assert split_rt_extra[1].len() == 1
         }
-        [blood_core.Output { facet: .LinkInputs, answer: .Ready([1u8]) }]
+        [bloody_core.Output { facet: .LinkInputs, answer: .Ready([1u8]) }]
     }
 }
 
@@ -519,7 +519,7 @@ test "k2 c_symbol reach: close_split_rt_reaches skips redundant edge and close_e
             let dep = csr_pkg("pkg/dep", false)
             let app = csr_pkg("pkg/app", true)
             let other = csr_pkg("pkg/other", true)
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("rtpkg", rtpkg), ("dep", dep), ("app", app), ("other", other)]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("rtpkg", rtpkg), ("dep", dep), ("app", app), ("other", other)]
             let rt_src = "namespace rtpkg;\npub extern service RtSys {\n    @c_symbol(\"k2_csr_sr_a\") fn a_addr() -> std.ffi.CFn<u64>;\n    @c_symbol(\"k2_csr_sr_b\") fn b_addr() -> std.ffi.CFn<u64>;\n}\npub fn rt0() -> i64 needs { RtSys } { let p = RtSys.a_addr(); let _ = p; 0 }\npub fn rt1() -> i64 needs { RtSys } { let p = RtSys.b_addr(); let _ = p; 0 }\n"
             let dep_src = "namespace dep;\npriv extern service DepSys {\n    @c_symbol(\"k2_csr_sr_b\") fn b_addr() -> std.ffi.CFn<u64>;\n}\n@c_fn(\"k2_csr_sr_b\")\npub fn dep_b() -> i64 { 11 }\n@c_fn(\"k2_csr_sr_a\")\npub fn dep_a() -> i64 { provide { DepSys } { let p = DepSys.b_addr(); let _ = p }; dep_b() }\n"
             let app_src = "namespace app;\n@c_fn(\"k2_csr_sr_a\")\npub fn app_a() -> i64 { 22 }\n@c_fn(\"k2_csr_sr_b\")\npub fn app_b() -> i64 { 33 }\ntest \"t_ov\" { let _ = app_a(); let _ = app_b(); () }\n"
@@ -550,17 +550,17 @@ test "k2 c_symbol reach: close_split_rt_reaches skips redundant edge and close_e
             }
             let r2 = csr_req([p1], pkgs, t2, "/cache-csr-sr-2", 1)
             std.sys.Fs.make_dir_all(r2.cache_dir.clone())?
-            let ev2 = run_query(blood.store_v2.recover_tip("/store")?, CsrNoRedundantSplitProbe { t_ov, t_plain, dep_a, dep_b, expect_rt1: true }, r2, .WhenClean)?
+            let ev2 = run_query(bloody.store_v2.recover_tip("/store")?, CsrNoRedundantSplitProbe { t_ov, t_plain, dep_a, dep_b, expect_rt1: true }, r2, .WhenClean)?
             assert ev2.result.issues.len() == 0
         }
     }
 
     // Direct `close_split_rt_reaches` (same-`ri` transitive hit, distinct-`ri` miss, and cache
     // invalidation) and `close_extra_memo_edges` (empty vs anchor-only output).
-    let id0 = blood_core.DefId { hi: 1, lo: 10 }
-    let id1 = blood_core.DefId { hi: 1, lo: 11 }
-    let id2 = blood_core.DefId { hi: 1, lo: 12 }
-    let idx = Map.new<blood.Hash, u64>()
+    let id0 = bloody_core.DefId { hi: 1, lo: 10 }
+    let id1 = bloody_core.DefId { hi: 1, lo: 11 }
+    let id2 = bloody_core.DefId { hi: 1, lo: 12 }
+    let idx = Map.new<bloody.Hash, u64>()
     idx.insert(close_identity(id0), 0)
     idx.insert(close_identity(id1), 1)
     idx.insert(close_identity(id2), 2)
@@ -583,28 +583,28 @@ test "k2 c_symbol reach: close_split_rt_reaches skips redundant edge and close_e
 @derive(Copy)
 priv struct BudgetLinkStage { priv budget: u64 }
 
-impl blood_core.Stage<WaveRecorder> for BudgetLinkStage {
-    fn produce(s: Self, mut ctx: WaveRecorder, product: blood_core.Product) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
+impl bloody_core.Stage<WaveRecorder> for BudgetLinkStage {
+    fn produce(s: Self, mut ctx: WaveRecorder, product: bloody_core.Product) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
         if product.phase is .Link {
             return stage_link_with_budget(mut ctx, product, s.budget)?
         }
-        blood_core.Stage.produce(QueryStage<WaveRecorder> {}, mut ctx, product)?
+        bloody_core.Stage.produce(QueryStage<WaveRecorder> {}, mut ctx, product)?
     }
 }
 
 priv fn budget_fault_text(fault_bytes: Vec<u8>) -> (str, str) fails { NotFound } {
-    let fault = blood_core.unpacked<blood.drive_core.Fault>(fault_bytes.view_of()) ?? fail NotFound {}
-    let blood.drive.Why.Rejected { diags } = fault.why else { fail NotFound {} }
+    let fault = bloody_core.unpacked<bloody.drive_core.Fault>(fault_bytes.view_of()) ?? fail NotFound {}
+    let bloody.drive.Why.Rejected { diags } = fault.why else { fail NotFound {} }
     if diags.len() == 0 || diags[0].args.len() == 0 { fail NotFound {} }
-    let blood.DiagArg.Word { text } = diags[0].args[0] else { fail NotFound {} }
+    let bloody.DiagArg.Word { text } = diags[0].args[0] else { fail NotFound {} }
     (fault.item.clone(), text.clone())
 }
 
 test "Reach budget boundary and branching polymorphic recursion refusal under stage_link" {
     // (a) Reach.add exact boundary: 2 distinct + duplicate accepted; 3rd sets overflow without growing; budget 0 overflows immediately.
-    let u0 = UnitCall.root(blood_core.DefId { hi: 9, lo: 1 })
-    let u1 = UnitCall.root(blood_core.DefId { hi: 9, lo: 2 })
-    let u2 = UnitCall.root(blood_core.DefId { hi: 9, lo: 3 })
+    let u0 = UnitCall.root(bloody_core.DefId { hi: 9, lo: 1 })
+    let u1 = UnitCall.root(bloody_core.DefId { hi: 9, lo: 2 })
+    let u2 = UnitCall.root(bloody_core.DefId { hi: 9, lo: 3 })
     let r = Reach { budget: 2 }
     r.add(u0)?
     r.add(u1)?
@@ -621,7 +621,7 @@ test "Reach budget boundary and branching polymorphic recursion refusal under st
     for workers in [1u64, 2u64] {
         provide { std.sim.SimDisk } {
             provide { std.sys.SimFs, std.sys.Process.Test } {
-                let pkgs: Vec<(str, blood.PkgMeta)> = [("poly", csr_pkg("poly", true))]
+                let pkgs: Vec<(str, bloody.PkgMeta)> = [("poly", csr_pkg("poly", true))]
                 let (owner, ids) = csr_import(pkgs, [("poly/src/main.bd", "poly", poly_src.clone())])?
                 let entry = ids.get_cloned("poly:poly.entry") ?? fail NotFound {}
                 let target = CloseTarget { triple: "aarch64-apple-darwin" }
@@ -638,7 +638,7 @@ test "Reach budget boundary and branching polymorphic recursion refusal under st
     // (c) Cohort `stage_link_group` overflow with `budget = 1` for 2 test roots emits structured `GroupRefusal`.
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("poly", csr_pkg("poly", true))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("poly", csr_pkg("poly", true))]
             let coh_src = "namespace poly;\ntest \"t_a\" { () }\ntest \"t_b\" { () }\n"
             let (owner, ids) = csr_import(pkgs, [("poly/src/coh.bd", "poly", coh_src)])?
             let t_a = ids.get_cloned("poly:poly.t_a") ?? fail NotFound {}
@@ -661,7 +661,7 @@ test "Reach budget boundary and branching polymorphic recursion refusal under st
     let step_src = "namespace poly;\nextern service Sys { @c_symbol(\"b877_step_cb\") fn cb() -> std.ffi.CFn<fn(i64) -> i64>; }\n@c_fn(\"b877_step_cb\")\npriv fn cb_fn(x: i64) -> i64 { x }\n@budget(max_steps: 100)\nfn take_cb() -> i64 needs { Sys } { let p = Sys.cb(); let _ = p; 1 }\ntest \"uses_cb\" { provide { Sys } { let _ = take_cb(); () } }\ntest \"plain\" { () }\n"
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("poly", csr_pkg("poly", true))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("poly", csr_pkg("poly", true))]
             let (owner, ids) = csr_import(pkgs, [("poly/src/step.bd", "poly", step_src.clone())])?
             let u_cb = ids.get_cloned("poly:poly.uses_cb") ?? fail NotFound {}
             let plain = ids.get_cloned("poly:poly.plain") ?? fail NotFound {}
@@ -673,7 +673,7 @@ test "Reach budget boundary and branching polymorphic recursion refusal under st
             let ev_ok = run_query(move owner, BudgetLinkStage { budget: 4 }, req_ok, .WhenClean)?
             assert ev_ok.result.issues.len() == 0
             // Confirm `uses_cb` received a non-zero `counted_group` (entering the `reach.any_limit` branch).
-            let cs = QuerySession.check(blood.store_v2.recover_tip("/store")?, req_ok)?
+            let cs = QuerySession.check(bloody.store_v2.recover_tip("/store")?, req_ok)?
             assert cs.is_clean()
             let m = cs.test_manifest(gprod)?
             assert m.rows.len() == 2 && (m.rows[0].counted_group != 0u32) != (m.rows[1].counted_group != 0u32)
@@ -681,7 +681,7 @@ test "Reach budget boundary and branching polymorphic recursion refusal under st
     }
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
-            let pkgs: Vec<(str, blood.PkgMeta)> = [("poly", csr_pkg("poly", true))]
+            let pkgs: Vec<(str, bloody.PkgMeta)> = [("poly", csr_pkg("poly", true))]
             let (owner, ids) = csr_import(pkgs, [("poly/src/step.bd", "poly", step_src)])?
             let u_cb = ids.get_cloned("poly:poly.uses_cb") ?? fail NotFound {}
             let plain = ids.get_cloned("poly:poly.plain") ?? fail NotFound {}
@@ -699,18 +699,18 @@ test "Reach budget boundary and branching polymorphic recursion refusal under st
     }
 
     // (e) `close_walk_with_predecoded_budget` fails `InstBudgetExceeded` and restores consumed `PredecodedUnit` slots.
-    let pid0 = blood_core.DefId { hi: 81, lo: 10 }
-    let pid1 = blood_core.DefId { hi: 81, lo: 11 }
+    let pid0 = bloody_core.DefId { hi: 81, lo: 10 }
+    let pid1 = bloody_core.DefId { hi: 81, lo: 11 }
     let pk0 = DevKey { id: pid0 }
     let ph0 = close_identity(pid0)
     let (fence, probe) = spine_probe()
     let rec = WaveRecorder { at: fence.head, product: probe.product }
     spine_signature(mut rec, pid0, [])
-    let nm0 = blood.store_v2.named("app", "demo", "pre_root")
-    rec.inputs.insert(blood.store_v2.member(pid0, .Binding), blood.store_v2.InputValue { bytes: .Some(blood_core.packed(nm0)), stability: .Sealed })
+    let nm0 = bloody.store_v2.named("app", "demo", "pre_root")
+    rec.inputs.insert(bloody.store_v2.member(pid0, .Binding), bloody.store_v2.InputValue { bytes: .Some(bloody_core.packed(nm0)), stability: .Sealed })
     let pbody = InstanceBody {
         id: ph0,
-        unit: blood.Unit { hash: ph0, strings: [], types: [], refs: [], body: [], type_args: [] },
+        unit: bloody.Unit { hash: ph0, strings: [], types: [], refs: [], body: [], type_args: [] },
         refs: [], nominals: [], origin: .Plain,
     }
     let pre = ClosePredecoded { slots: [.Some(PredecodedUnit { body: pbody, calls: [UnitCall.root(pid1)] })] }
@@ -719,9 +719,9 @@ test "Reach budget boundary and branching polymorphic recursion refusal under st
         let _ = close_walk_with_predecoded_budget(mut rec, [pid0], [], CloseTarget { triple: "aarch64-apple-darwin" }, .None, .None, .None, mut pre, 1)?
         false
     } catch {
-        blood_core.ReadFault.Need(p) => fail blood_core.ReadFault.Need(p)
-        blood_core.ReadFault.Unavailable => fail blood_core.ReadFault.Unavailable
-        blood_core.ReadFault.Inconsistent => fail blood_core.ReadFault.Inconsistent
+        bloody_core.ReadFault.Need(p) => fail bloody_core.ReadFault.Need(p)
+        bloody_core.ReadFault.Unavailable => fail bloody_core.ReadFault.Unavailable
+        bloody_core.ReadFault.Inconsistent => fail bloody_core.ReadFault.Inconsistent
         InstBudgetExceeded { call, budget } => call.id == close_identity(pid1) && budget == 1
     }
     assert hit_over && pre.slots[0] is .Some

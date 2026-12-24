@@ -17,13 +17,13 @@ test "the runtime ABI's declarations keep their bytes" {
 test "library runtime declarations insert exactly the five export globals" {
     let table = runtime_decls(RtMode.Library)
     assert table.len() == 104
-    assert table[45].sym == "@__blood_export_err"
-    assert table[46].line == "@__blood_export_jmp = external dso_local thread_local global ptr, align 8"
-    assert table[47].line == "@__blood_export_empty = external hidden constant [16 x i8], align 16"
+    assert table[45].sym == "@__bloody_export_err"
+    assert table[46].line == "@__bloody_export_jmp = external dso_local thread_local global ptr, align 8"
+    assert table[47].line == "@__bloody_export_empty = external hidden constant [16 x i8], align 16"
     assert table[48].sym == "@.blame_host"
-    assert table[53].line == "declare hidden void @__blood_rt_write_err_escaped(ptr, i64, ptr) cold noinline nounwind"
-    assert table[102].line == "@__blood_ctx_restore_head = external dso_local thread_local global ptr, align 8"
-    assert table[103].line == "@__blood_stack_cap_head = external dso_local thread_local global ptr, align 8"
+    assert table[53].line == "declare hidden void @__bloody_rt_write_err_escaped(ptr, i64, ptr) cold noinline nounwind"
+    assert table[102].line == "@__bloody_ctx_restore_head = external dso_local thread_local global ptr, align 8"
+    assert table[103].line == "@__bloody_stack_cap_head = external dso_local thread_local global ptr, align 8"
 }
 
 test "shared imports every runtime ABI symbol with public general-dynamic TLS" {
@@ -40,7 +40,7 @@ test "shared imports every runtime ABI symbol with public general-dynamic TLS" {
         }
     }
     assert tls == 18
-    assert rows[46].line == "@__blood_export_jmp = external thread_local global ptr, align 8"
+    assert rows[46].line == "@__bloody_export_jmp = external thread_local global ptr, align 8"
 }
 
 test "host declarations expose the same ABI as shared imports with initial-exec TLS" {
@@ -354,7 +354,7 @@ test "unit_stack_probe_attrs covers every LlvmTarget and lowers to real probes i
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
         assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-stack-probe")?
+        let dir = std.os.temp_dir("/tmp", "bdc-stack-probe")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         let cases: Vec<(LlvmTarget, str, str)> = [
             (LlvmTarget.X86_64Linux, "x86_64-unknown-linux-gnu", "lx64"),
@@ -385,23 +385,23 @@ test "unit_stack_probe_attrs covers every LlvmTarget and lowers to real probes i
         shard_test_write(rt_ll, rt_mac)?
         let rt_asm = probe_compile_asm(cc, "arm64-apple-macosx15.0", "-O2", rt_ll)?
         assert !rt_asm.contains("\"inline-asm\""); assert_no_unaligned_sp_sub(rt_asm)
-        assert rt_mac.contains("define hidden void @__blood_unwind_write(")
-        assert rt_mac.contains("define private void @__blood_unwind_write_body(")
-        assert rt_mac.contains("tail call void @__blood_unwind_write_body(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf)")
+        assert rt_mac.contains("define hidden void @__bloody_unwind_write(")
+        assert rt_mac.contains("define private void @__bloody_unwind_write_body(")
+        assert rt_mac.contains("tail call void @__bloody_unwind_write_body(i32 %signo, i64 %addr, i64 %pc, i64 %fp, i64 %sp, i64 %leaf)")
         let rt_lx_ll = "${dir}/rt_linux.ll"
         shard_test_write(rt_lx_ll, rt_linux)?
         let lx_o0 = probe_compile_asm(cc, "x86_64-unknown-linux-gnu", "-O0", rt_lx_ll)?
-        let lx_wrap = asm_fn_slice(lx_o0, "__blood_unwind_write:")
-        assert lx_wrap.len > 0 && lx_wrap.contains("__blood_unwind_write_body")
+        let lx_wrap = asm_fn_slice(lx_o0, "__bloody_unwind_write:")
+        assert lx_wrap.len > 0 && lx_wrap.contains("__bloody_unwind_write_body")
         assert !lx_wrap.contains("4096") && !lx_wrap.contains("0x1000")
         let mac_o0 = probe_compile_asm(cc, "arm64-apple-macosx15.0", "-O0", rt_ll)?
-        let mac_wrap = asm_fn_slice(mac_o0, "___blood_unwind_write:")
-        assert mac_wrap.len > 0 && mac_wrap.contains("__blood_unwind_write_body")
+        let mac_wrap = asm_fn_slice(mac_o0, "___bloody_unwind_write:")
+        assert mac_wrap.len > 0 && mac_wrap.contains("__bloody_unwind_write_body")
         assert !mac_wrap.contains("4096") && !mac_wrap.contains("0x1000") && !mac_wrap.contains("#1, lsl #12")
     }
 }
 
-/// Under the default general-dynamic model every fast-path read of `__blood_arena_base` is a
+/// Under the default general-dynamic model every fast-path read of `__bloody_arena_base` is a
 /// `__tls_get_addr` call, so a program asks for initial-exec; a library a host may `dlopen` keeps
 /// the general model, which needs no static TLS space the loader may not have left.
 test "a program declares every runtime thread-local initial-exec, and a library none" {
@@ -426,11 +426,11 @@ test "a program declares every runtime thread-local initial-exec, and a library 
 priv fn elf_tls_probe_ir(mode: RtMode) -> str {
     let ir: str = ""
     for row in runtime_decls(mode) {
-        if row.sym == "@__blood_arena_base" || row.sym == "@__blood_heap_allocs" { ir.push("${row.line}\n") }
+        if row.sym == "@__bloody_arena_base" || row.sym == "@__bloody_heap_allocs" { ir.push("${row.line}\n") }
     }
     ir.push("declare ptr @llvm.threadlocal.address.p0(ptr)\ndefine i64 @probe() {\n")
-    ir.push("  %dead = call ptr @llvm.threadlocal.address.p0(ptr @__blood_arena_base)\n")
-    ir.push("  %live = call ptr @llvm.threadlocal.address.p0(ptr @__blood_heap_allocs)\n")
+    ir.push("  %dead = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_arena_base)\n")
+    ir.push("  %live = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_heap_allocs)\n")
     ir.push("  %n = load i64, ptr %live\n  ret i64 %n\n}\n")
     ir
 }
@@ -442,17 +442,17 @@ test "ELF drops unused runtime TLS symbols and keeps TLS relocations for live re
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
         assert cc != ""
-        let dir = std.os.temp_dir("/tmp", "blood-elf-tls")?
+        let dir = std.os.temp_dir("/tmp", "bdc-elf-tls")?
         defer { let _ = try { std.os.remove_all(dir)?; true } catch { std.os.Errno { .. } => false } }
         let prog_path = "$dir/probe_prog.ll"
         let lib_path = "$dir/probe_lib.ll"
         shard_test_write(prog_path, prog_ir)?
         shard_test_write(lib_path, lib_ir)?
         let asm = probe_compile_asm(cc.clone(), "x86_64-unknown-linux-gnu", "-O0", prog_path, ["-fPIC"])?
-        assert !asm.contains("__blood_arena_base")
-        assert asm.contains("__blood_heap_allocs@GOTTPOFF")
+        assert !asm.contains("__bloody_arena_base")
+        assert asm.contains("__bloody_heap_allocs@GOTTPOFF")
         let lib_asm = probe_compile_asm(cc, "x86_64-unknown-linux-gnu", "-O0", lib_path, ["-fPIC"])?
-        assert !lib_asm.contains("__blood_arena_base")
+        assert !lib_asm.contains("__bloody_arena_base")
         assert !lib_asm.contains("@GOTTPOFF")
         let low = std.text.lower(lib_asm)
         assert low.contains("tlsgd") || low.contains("tlsld") || low.contains("tlsdesc") || low.contains("__tls_get_addr")
@@ -462,8 +462,8 @@ test "ELF drops unused runtime TLS symbols and keeps TLS relocations for live re
 /// The outside judge: `clang-23 -O3` reads the emitted declaration as one GOT-relative offset load on x86-64
 /// ELF and as its thread-local thunk on arm64 Mach-O, which accepts the model and ignores it.
 test "clang-23 -O3 reads a declared runtime thread-local without __tls_get_addr or spills" {
-    let decl: str = for row in runtime_decls(RtMode.Program) { if row.sym == "@__blood_arena_base" { break row.line.clone() } } else { "" }
-    let ir = "$decl\ndefine i64 @read_base() {\nentry:\n  %v = load ptr, ptr @__blood_arena_base, align 8\n  %w = ptrtoint ptr %v to i64\n  ret i64 %w\n}\n"
+    let decl: str = for row in runtime_decls(RtMode.Program) { if row.sym == "@__bloody_arena_base" { break row.line.clone() } } else { "" }
+    let ir = "$decl\ndefine i64 @read_base() {\nentry:\n  %v = load ptr, ptr @__bloody_arena_base, align 8\n  %w = ptrtoint ptr %v to i64\n  ret i64 %w\n}\n"
     if !std.os.linux() { return }
     provide { std.os.Libc } {
         let cc = ir_judge_cc()
@@ -480,9 +480,9 @@ test "clang-23 -O3 reads a declared runtime thread-local without __tls_get_addr 
 /// The outside judge for a library: `clang-23 -O2 -fPIC` reads the general-dynamic declaration
 /// through `__tls_get_addr` and never the static-TLS `GOTTPOFF` relocation a `dlopen` can refuse.
 test "clang-23 -O2 reads a library's runtime thread-local through the general model, never static TLS" {
-    let decl: str = for row in runtime_decls(RtMode.Library) { if row.sym == "@__blood_arena_base" { break row.line.clone() } } else { "" }
-    assert decl == "@__blood_arena_base = external dso_local thread_local global ptr, align 8"
-    let ir = "$decl\ndefine i64 @read_base() {\nentry:\n  %v = load ptr, ptr @__blood_arena_base, align 8\n  %w = ptrtoint ptr %v to i64\n  ret i64 %w\n}\n"
+    let decl: str = for row in runtime_decls(RtMode.Library) { if row.sym == "@__bloody_arena_base" { break row.line.clone() } } else { "" }
+    assert decl == "@__bloody_arena_base = external dso_local thread_local global ptr, align 8"
+    let ir = "$decl\ndefine i64 @read_base() {\nentry:\n  %v = load ptr, ptr @__bloody_arena_base, align 8\n  %w = ptrtoint ptr %v to i64\n  ret i64 %w\n}\n"
     if std.os.linux() { provide { std.os.Libc } {
         let cc = ir_judge_cc()
         assert cc != ""
@@ -503,7 +503,7 @@ test "TestCheck requires the escaped stderr writer in both runtime symbol passes
         ir_probe_inst(BirOp.TestCheck { site: 0, ok: 1 }),
         ir_probe_const(2, BirLiteral.Unit),
     ], 2)
-    let writer = "@__blood_rt_write_err_escaped"
+    let writer = "@__bloody_rt_write_err_escaped"
     let needed = needed_unit_rt_syms(f, StepCount.Off, false, types, [])
     let have: Set<str> = Set.new()
     for sym in needed { if sym != writer { let _ = have.insert(sym.clone()) } }
@@ -532,7 +532,7 @@ test "needed_unit_rt_syms deduplicates state_cells symbols against later lo-bit 
     let syms = needed_unit_rt_syms(f, StepCount.Off, false, [BirTypeNode.Unit, ty_scalar(BirScalar.U64)], [])
     let seen: Set<str> = Set.new()
     for s in syms { assert seen.insert(s.clone()) }
-    assert seen.contains("@__blood_arena_wm") && seen.contains("@__blood_heap_bytes")
+    assert seen.contains("@__bloody_arena_wm") && seen.contains("@__bloody_heap_bytes")
 }
 
 /// Every state cell's LLVM type, thread-locality and read-only flag is its `RT_SIGS` row's, so the
@@ -600,8 +600,8 @@ test "C_RT_SIGS single table derives unique symbols, exact ASCII first-byte mask
     for miss in [
         "", "!", "A", "WaitOnAddres", "WaitOnAddresse", "_NSGetEnviron0", "__error0",
         "bcopy0", "memch", "memcm", "printf_extra", "strle", "strlen0",
-        "write0", "z_unknown", "_unknown", "blood_restore_abnormal_exit_extra",
-        "blood_clear_abnormal_exit", "blood_exit_step", "blood_finish_exit", "blood_on_abnormal_exit",
+        "write0", "z_unknown", "_unknown", "bloody_restore_abnormal_exit_extra",
+        "bloody_clear_abnormal_exit", "bloody_exit_step", "bloody_finish_exit", "bloody_on_abnormal_exit",
     ] {
         assert !is_c_runtime_sym(miss)
         assert runtime_c_sig(miss) is .None
@@ -692,7 +692,7 @@ test "runtime needs bounds shared visits across wide tuple DAGs" {
     assert ty_may_reach_nominal_or_cycle(types, child, 8)
     let empty_f = rt_parity_fn([], .Return { value: 0, origin: .None }, [])
     let needed = needed_unit_rt_syms(empty_f, .Off, false, types, [])
-    assert needed.contains("@__blood_schedule_clone")
+    assert needed.contains("@__bloody_schedule_clone")
 }
 
 test "needed_unit_rt_syms and check_unit_rt_missing agree across headers, types, traps, ops, and bit boundaries" {
@@ -709,7 +709,7 @@ test "needed_unit_rt_syms and check_unit_rt_missing agree across headers, types,
     assert rt_parity_check(table, empty_f, StepCount.Off, BoundsPolicy.Unchecked, base_types, [])?.len() == 0
     for sc in [StepCount.Shared, StepCount.Own { limit: 16 }] {
         let syms = rt_parity_check(table, empty_f, sc, BoundsPolicy.Checked, base_types, [])?
-        assert syms.len() == 2 && syms.contains("@__blood_steps_left") && syms.contains("@__blood_trap_step_budget_exceeded")
+        assert syms.len() == 2 && syms.contains("@__bloody_steps_left") && syms.contains("@__bloody_trap_step_budget_exceeded")
     }
 
     // Header flags: budget, uses_arena, export_name.
@@ -735,21 +735,21 @@ test "needed_unit_rt_syms and check_unit_rt_missing agree across headers, types,
     let rec_enum: Vec<UnitEnumDef> = [UnitEnumDef { def: 7, hash: Option<LayoutHash>.None, group: [7, 8], variants: [] }]
     assert rt_parity_check(table, empty_f, StepCount.Off, BoundsPolicy.Checked, enum_types, flat_enum)?.len() == 0
     let grouped_syms = rt_parity_check(table, empty_f, StepCount.Off, BoundsPolicy.Checked, enum_types, rec_enum)?
-    assert grouped_syms.len() == 8 && grouped_syms.contains("@__blood_schedule_clone") && grouped_syms.contains("@__blood_cell_alloc") && grouped_syms.contains("@__blood_cell_free") && grouped_syms.contains("@__blood_rt_trap")
+    assert grouped_syms.len() == 8 && grouped_syms.contains("@__bloody_schedule_clone") && grouped_syms.contains("@__bloody_cell_alloc") && grouped_syms.contains("@__bloody_cell_free") && grouped_syms.contains("@__bloody_rt_trap")
     let fn_only_syms = rt_parity_check(table, empty_f, StepCount.Off, BoundsPolicy.Checked, [BirTypeNode.Unit, ty_scalar(BirScalar.U64), BirTypeNode.Fn { params: [], ret: 0 }], [])?
-    assert fn_only_syms.len() == 6 && !fn_only_syms.contains("@__blood_rt_trap")
+    assert fn_only_syms.len() == 6 && !fn_only_syms.contains("@__bloody_rt_trap")
     let fn_and_enum: Vec<BirTypeNode> = [BirTypeNode.Unit, BirTypeNode.Fn { params: [], ret: 0 }, BirTypeNode.Enum { def: 7 }]
     assert rt_parity_check(table, empty_f, StepCount.Off, BoundsPolicy.Checked, fn_and_enum, rec_enum)?.len() == 8
     let buf_types: Vec<BirTypeNode> = [BirTypeNode.Unit, ty_scalar(BirScalar.U64), BirTypeNode.Buf { elem: 1 }]
     let flat_buf_syms = rt_parity_check(table, empty_f, .Off, .Checked, buf_types, [])?
-    assert flat_buf_syms.len() == 5 && !flat_buf_syms.contains("@__blood_schedule_clone")
+    assert flat_buf_syms.len() == 5 && !flat_buf_syms.contains("@__bloody_schedule_clone")
     let nom_buf_types: Vec<BirTypeNode> = [.Unit, .Enum { def: 7 }, .Buf { elem: 1 }]
     let nom_buf_syms = rt_parity_check(table, empty_f, .Off, .Checked, nom_buf_types, flat_enum)?
-    assert nom_buf_syms.len() == 6 && nom_buf_syms.contains("@__blood_schedule_clone") && nom_buf_syms.contains("@__blood_schedule_drop")
+    assert nom_buf_syms.len() == 6 && nom_buf_syms.contains("@__bloody_schedule_clone") && nom_buf_syms.contains("@__bloody_schedule_drop")
     let tup_nom_buf_types: Vec<BirTypeNode> = [.Unit, .Struct { def: 3 }, .Tuple { items: [0, 1] }, .Buf { elem: 2 }]
-    assert rt_parity_check(table, empty_f, .Off, .Checked, tup_nom_buf_types, [])?.contains("@__blood_schedule_clone")
+    assert rt_parity_check(table, empty_f, .Off, .Checked, tup_nom_buf_types, [])?.contains("@__bloody_schedule_clone")
     let oob_buf_types: Vec<BirTypeNode> = [.Unit, .Buf { elem: 99 }]
-    assert rt_parity_check(table, empty_f, .Off, .Checked, oob_buf_types, [])?.contains("@__blood_schedule_clone")
+    assert rt_parity_check(table, empty_f, .Off, .Checked, oob_buf_types, [])?.contains("@__bloody_schedule_clone")
 
     // Every BirTrapKind terminator (15 variants): checked vs unchecked and blame extras.
     let trap_count: u64 = 0
@@ -757,13 +757,13 @@ test "needed_unit_rt_syms and check_unit_rt_missing agree across headers, types,
         let Option.Some(kind) = row.kind else { continue }
         trap_count += 1
         let tf = rt_parity_fn([], BirTerminator.Trap { kind, origin: Option<u32>.None }, [])
-        let want_sym = "@__blood_trap_${trap_name(kind)}"
+        let want_sym = "@__bloody_trap_${trap_name(kind)}"
         let checked_syms = rt_parity_check(table, tf, StepCount.Off, BoundsPolicy.Checked, base_types, [])?
         assert checked_syms.contains(want_sym)
         if kind is BirTrapKind.RequiresViolation {
-            assert checked_syms.len() == 3 && checked_syms.contains("@__blood_blame") && checked_syms.contains("@.blame_caller")
+            assert checked_syms.len() == 3 && checked_syms.contains("@__bloody_blame") && checked_syms.contains("@.blame_caller")
         } else if kind is BirTrapKind.EnsuresViolation {
-            assert checked_syms.len() == 3 && checked_syms.contains("@__blood_blame") && checked_syms.contains("@.blame_callee")
+            assert checked_syms.len() == 3 && checked_syms.contains("@__bloody_blame") && checked_syms.contains("@.blame_callee")
         } else {
             assert checked_syms.len() == 1
         }
@@ -793,8 +793,8 @@ test "needed_unit_rt_syms and check_unit_rt_missing agree across headers, types,
     }
     assert rt_state_rows == cells.len()
     for (op, helper) in [
-        (BirOp.RtStateGet { dst: 0, slot: 0 }, "@__blood_rt_state_get"),
-        (BirOp.RtStateSet { slot: 0, val: 0 }, "@__blood_rt_state_set"),
+        (BirOp.RtStateGet { dst: 0, slot: 0 }, "@__bloody_rt_state_get"),
+        (BirOp.RtStateSet { slot: 0, val: 0 }, "@__bloody_rt_state_set"),
     ] {
         let sf = rt_parity_fn([
             ir_probe_inst(op),
@@ -811,25 +811,25 @@ test "needed_unit_rt_syms and check_unit_rt_missing agree across headers, types,
     let slot0: Vec<BirSlot> = [BirSlot { id: 0, name: "s", ty: 2, kind: BirSlotKind.Local }]
     let slice_proved = ir_probe_inst(BirOp.BufSlice { dst: 0, elem_ty: 1, place: plain_place.clone(), start: 0, end: 0, writable: false, bounds: Bounds.Proved })
     let stack_syms = rt_parity_check(table, rt_parity_fn([slice_proved.clone()], ret0.clone(), slot0.clone()), StepCount.Off, BoundsPolicy.Checked, arr_types, [])?
-    assert stack_syms.len() == 1 && stack_syms[0] == "@__blood_buf_empty"
+    assert stack_syms.len() == 1 && stack_syms[0] == "@__bloody_buf_empty"
     let slice_types: Vec<BirTypeNode> = [BirTypeNode.Unit, ty_scalar(BirScalar.U64), BirTypeNode.Slice { elem: 1 }]
     let non_stack_syms = rt_parity_check(table, rt_parity_fn([slice_proved.clone()], ret0.clone(), slot0.clone()), StepCount.Off, BoundsPolicy.Checked, slice_types, [])?
-    assert non_stack_syms.len() == 3 && non_stack_syms.contains("@__blood_trap_heap_budget_exceeded") && non_stack_syms.contains("@__blood_trap_arena_out_of_memory")
+    assert non_stack_syms.len() == 3 && non_stack_syms.contains("@__bloody_trap_heap_budget_exceeded") && non_stack_syms.contains("@__bloody_trap_arena_out_of_memory")
     let alloc_first = rt_parity_fn([ir_probe_inst(BirOp.StrConcat { dst: 0, lhs: 0, rhs: 0 }), slice_proved], ret0.clone(), slot0)
     assert rt_parity_check(table, alloc_first, StepCount.Off, BoundsPolicy.Checked, arr_types, [])?.len() == 3
 
-    // Checked add/sub/mul include @__blood_trap_overflow_among only when !unchecked && StepCount.Off.
+    // Checked add/sub/mul include @__bloody_trap_overflow_among only when !unchecked && StepCount.Off.
     for op in [
         BirOp.Binary { dst: 0, operand_ty: 1, op: BirBinOp.IntAddChecked, lhs: 0, rhs: 0 },
         BirOp.LaneBinary { dst: 0, ty: 1, op: BirBinOp.IntMulChecked, lhs: 0, rhs: 0 },
     ] {
         let bf = rt_parity_fn([ir_probe_inst(op)], ret0, [])
         let off_chk = rt_parity_check(table, bf, StepCount.Off, BoundsPolicy.Checked, base_types, [])?
-        assert off_chk.len() == 2 && off_chk.contains("@__blood_trap_overflow_among")
+        assert off_chk.len() == 2 && off_chk.contains("@__bloody_trap_overflow_among")
         let off_unchk = rt_parity_check(table, bf, StepCount.Off, BoundsPolicy.Unchecked, base_types, [])?
-        assert off_unchk.len() == 1 && !off_unchk.contains("@__blood_trap_overflow_among")
+        assert off_unchk.len() == 1 && !off_unchk.contains("@__bloody_trap_overflow_among")
         let on_chk = rt_parity_check(table, bf, StepCount.Shared, BoundsPolicy.Checked, base_types, [])?
-        assert on_chk.len() == 3 && !on_chk.contains("@__blood_trap_overflow_among")
+        assert on_chk.len() == 3 && !on_chk.contains("@__bloody_trap_overflow_among")
     }
 
     // Representative bounds-carrying ops, ownership access, call args, LaneOp, MakeFn, CCall, and PerfCounter.
@@ -855,7 +855,7 @@ test "needed_unit_rt_syms and check_unit_rt_missing agree across headers, types,
 
     // TestCheck hits lo bit 45 and all 23 hi bits (0..22: @.str_true .. @.chk_opaque).
     let tc_syms = rt_parity_check(table, rt_parity_fn([ir_probe_inst(BirOp.TestCheck { site: 0, ok: 0 })], ret0.clone(), []), StepCount.Off, BoundsPolicy.Checked, base_types, [])?
-    assert tc_syms.len() == 28 && tc_syms.contains("@__blood_rt_write_err_escaped") && tc_syms.contains("@.str_true") && tc_syms.contains("@.chk_opaque")
+    assert tc_syms.len() == 28 && tc_syms.contains("@__bloody_rt_write_err_escaped") && tc_syms.contains("@.str_true") && tc_syms.contains("@.chk_opaque")
 
     // Full-coverage unit: every lo bit (1..50 under Off; 0..28,30..50 under Shared), all 23 hi bits, and all 4 NO_NEED_BIT state cells.
     let all_blocks: Vec<BirBlock> = [BirBlock {
@@ -909,9 +909,9 @@ test "needed_unit_rt_syms and check_unit_rt_missing agree across headers, types,
     }
     let all_types: Vec<BirTypeNode> = [BirTypeNode.Unit, ty_scalar(BirScalar.U64), BirTypeNode.Fn { params: [], ret: 0 }, BirTypeNode.Buf { elem: 1 }, BirTypeNode.Enum { def: 7 }]
     let all_off = rt_parity_check(table, all_f, StepCount.Off, BoundsPolicy.Checked, all_types, rec_enum)?
-    assert all_off.len() == 77 && !all_off.contains("@__blood_steps_left") && all_off.contains("@__blood_trap_overflow_among") && all_off.contains("@__blood_trap_deadlock")
+    assert all_off.len() == 77 && !all_off.contains("@__bloody_steps_left") && all_off.contains("@__bloody_trap_overflow_among") && all_off.contains("@__bloody_trap_deadlock")
     let all_on = rt_parity_check(table, all_f, StepCount.Shared, BoundsPolicy.Checked, all_types, rec_enum)?
-    assert all_on.len() == 77 && all_on.contains("@__blood_steps_left") && !all_on.contains("@__blood_trap_overflow_among") && all_on.contains("@__blood_trap_deadlock")
+    assert all_on.len() == 77 && all_on.contains("@__bloody_steps_left") && !all_on.contains("@__bloody_trap_overflow_among") && all_on.contains("@__bloody_trap_deadlock")
 }
 priv fn rt_c_ret_valid(ret: str) -> bool {
     ret == "void" || ret == "ptr" || ret == "noalias ptr" || ret == "i16" || ret == "i32" || ret == "i64" || ret == "double"
@@ -1005,10 +1005,10 @@ test "C_RT_SIGS renders valid declarations and target TLS across Linux, Windows,
         assert rows[3].text == "declare ptr @GetCurrentProcess() nounwind\n"
 
         let want_tls = if target_is_windows(target) || target_is_wasm(target) { "thread_local" } else { "thread_local(initialexec)" }
-        let Option.Some(host_decl) = rt_export_global_decl_for(RtMode.HostExport, target, "@__blood_export_err") else { assert false; return }
-        assert host_decl == "@__blood_export_err = external ${want_tls} global ${want_export_ty}, align 16"
-        let Option.Some(lib_def) = rt_global_def(RtMode.Library, target, "hidden ", "@__blood_export_err", "zeroinitializer") else { assert false; return }
-        assert lib_def == "@__blood_export_err = hidden thread_local global ${want_export_ty} zeroinitializer, align 16"
+        let Option.Some(host_decl) = rt_export_global_decl_for(RtMode.HostExport, target, "@__bloody_export_err") else { assert false; return }
+        assert host_decl == "@__bloody_export_err = external ${want_tls} global ${want_export_ty}, align 16"
+        let Option.Some(lib_def) = rt_global_def(RtMode.Library, target, "hidden ", "@__bloody_export_err", "zeroinitializer") else { assert false; return }
+        assert lib_def == "@__bloody_export_err = hidden thread_local global ${want_export_ty} zeroinitializer, align 16"
     }
 }
 
@@ -1018,7 +1018,7 @@ test "EXPORT_ERR_BYTES and EXPORT_ERR_JOIN_CAP stay in parity across RT_SIGS, tr
     assert EXPORT_ERR_JOIN_CAP == 1000u64
     assert EXPORT_ERR_JOIN_CAP == EXPORT_ERR_BYTES - EXPORT_ERR_TAIL_RESERVE
 
-    match rt_sig("@__blood_export_err") {
+    match rt_sig("@__bloody_export_err") {
         Option.Some(sig) => match sig.shape {
             RtShape.Export { ty, storage, align } => {
                 assert ty == "[${EXPORT_ERR_BYTES} x i8]" && ty == "[1024 x i8]"
@@ -1049,15 +1049,15 @@ test "EXPORT_ERR_BYTES and EXPORT_ERR_JOIN_CAP stay in parity across RT_SIGS, tr
     }
 
     let wasm_lib = RtInput { target: "wasm32-unknown-unknown", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.Library }.emit_wasm_rt_ir()?
-    assert wasm_lib.contains("@__blood_export_err = hidden thread_local global [1024 x i8] zeroinitializer, align 16")
+    assert wasm_lib.contains("@__bloody_export_err = hidden thread_local global [1024 x i8] zeroinitializer, align 16")
     let wasm_host = RtInput { target: "wasm32-unknown-unknown", arena_capacity_bytes: 65536, unchecked_bounds: false, mode: RtMode.HostExport }.emit_wasm_rt_ir()?
-    assert wasm_host.contains("@__blood_export_err = thread_local global [1024 x i8] zeroinitializer, align 16")
+    assert wasm_host.contains("@__bloody_export_err = thread_local global [1024 x i8] zeroinitializer, align 16")
 }
 
 priv fn assert_op_needs_bounds(table: Vec<UnitRtDecl>, types: Vec<BirTypeNode>, op: BirOp) fails { BodyGap } {
     let f = rt_parity_fn([ir_probe_inst(op)], BirTerminator.Return { value: 0, origin: Option<u32>.None }, [])
     let syms = rt_parity_check(table, f.clone(), StepCount.Off, BoundsPolicy.Checked, types, [])?
-    assert syms.len() == 2 && syms.contains("@__blood_trap_bounds_check") && syms.contains("@__blood_trap_bounds")
+    assert syms.len() == 2 && syms.contains("@__bloody_trap_bounds_check") && syms.contains("@__bloody_trap_bounds")
     assert rt_parity_check(table, f, StepCount.Off, BoundsPolicy.Unchecked, types, [])?.len() == 0
 }
 
@@ -1188,12 +1188,12 @@ priv fn emit_indexed_atomic_store_unit(container_ty: BirTypeNode, seed: u64) -> 
     emit_fn_unit(ir_probe_unit(wire, [])?)?
 }
 
-test "indexed AtomicStore as the sole bounds-checked op declares @__blood_trap_bounds in a unit shard" {
+test "indexed AtomicStore as the sole bounds-checked op declares @__bloody_trap_bounds in a unit shard" {
     let slice_ir = emit_indexed_atomic_store_unit(ty_slice(1), 0xB122u64)?
     let buf_ir = emit_indexed_atomic_store_unit(ty_buf(1), 0xB132u64)?
     for ir in [slice_ir.clone(), buf_ir.clone()] {
-        assert ir.contains("call void @__blood_trap_bounds(")
-        assert ir.contains("declare hidden void @__blood_trap_bounds(ptr, i64, i64)")
+        assert ir.contains("call void @__bloody_trap_bounds(")
+        assert ir.contains("declare hidden void @__bloody_trap_bounds(ptr, i64, i64)")
         assert ir.contains("store atomic i64 ")
         assert ir.contains("monotonic, align 8")
     }
@@ -1206,8 +1206,8 @@ test "indexed AtomicStore as the sole bounds-checked op declares @__blood_trap_b
 }
 
 test "rt_need_lo_sym guards out-of-range bits before u8 truncation" {
-    assert rt_need_lo_sym(50u64) == "@__blood_trap_deadlock"
-    for bit in [51u64, 255u64, 256u64, std.u64.MAX] { assert rt_need_lo_sym(bit) == "@__blood_trap_deadlock" }
+    assert rt_need_lo_sym(50u64) == "@__bloody_trap_deadlock"
+    for bit in [51u64, 255u64, 256u64, std.u64.MAX] { assert rt_need_lo_sym(bit) == "@__bloody_trap_deadlock" }
 }
 
 test "RtLoBit declaration order, masks, and RT_SIGS need_bit indices stay aligned" {
@@ -1337,11 +1337,11 @@ test "select_unit_rt_decls preserves order, transitive types, duplicates, and mi
 }
 
 test "push_state_helpers uses pointer-width alignment for the volatile environ load" {
-    let cell = StateCell { slot: 0u8, symbol: "@__blood_environ", tls: false, read_only: true, width: 0u64, owner: StateOwner.Environment }
+    let cell = StateCell { slot: 0u8, symbol: "@__bloody_environ", tls: false, read_only: true, width: 0u64, owner: StateOwner.Environment }
     let ir32 = ""
     push_state_helpers(mut ir32, "hidden ", [cell.clone()], StateHelperOptions { with_set: false, process: true, attach_arena: false }, LlvmTarget.Wasm32Wasi)
-    assert ir32.contains("%env = load volatile ptr, ptr @__blood_environ, align 4")
-    assert !ir32.contains("load volatile ptr, ptr @__blood_environ, align 8")
+    assert ir32.contains("%env = load volatile ptr, ptr @__bloody_environ, align 4")
+    assert !ir32.contains("load volatile ptr, ptr @__bloody_environ, align 8")
 
     let ir64 = ""
     push_state_helpers(mut ir64, "hidden ", [cell], StateHelperOptions { with_set: false, process: true, attach_arena: false }, LlvmTarget.X86_64Linux)

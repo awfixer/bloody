@@ -1,4 +1,4 @@
-namespace blood.query;
+namespace bloody.query;
 
 @derive(Copy, Eq)
 priv enum QtType {
@@ -24,7 +24,7 @@ priv fn qt_mark_open(target: Option<QtTarget>) -> Option<QtTarget> {
     }
 }
 
-priv fn qt_nominal_row(v: SigsView, d: blood.Def, ref: std.meta.Def) -> Option<u64> {
+priv fn qt_nominal_row(v: SigsView, d: bloody.Def, ref: std.meta.Def) -> Option<u64> {
     let lin = method_ref(d, ref) ?? return .None
     let row = v.at.get_cloned(as_id(lin)) ?? return .None
     let r = row.to_u64()
@@ -35,13 +35,13 @@ priv fn qt_nominal_row(v: SigsView, d: blood.Def, ref: std.meta.Def) -> Option<u
     .Some(r)
 }
 
-priv fn qt_nominal(v: SigsView, d: blood.Def, ref: std.meta.Def) -> Option<ImplHead> {
+priv fn qt_nominal(v: SigsView, d: bloody.Def, ref: std.meta.Def) -> Option<ImplHead> {
     let .Some(row) = qt_nominal_row(v, d, ref) else { return .None }
     let sig = v.env.sig_view(row)
     ImplHead.declaration(sig.node)
 }
 
-priv fn qt_peel_def_ty(d: blood.Def, start: u64) -> Option<u64> {
+priv fn qt_peel_def_ty(d: bloody.Def, start: u64) -> Option<u64> {
     let cur = start
     let n = d.types.len()
     let steps: u64 = 0u64
@@ -63,7 +63,7 @@ priv fn qt_peel_sig_ty(v: SigsView, row: u64, start: u64) -> Option<u64> {
     while steps < 16u64 {
         if cur >= n { return .None }
         match sig.types.nodes[cur] {
-            .View { elem } => { cur = blood.Ordinal.index(elem); steps = steps + 1u64 }
+            .View { elem } => { cur = bloody.Ordinal.index(elem); steps = steps + 1u64 }
             _ => return .Some(cur)
         }
     }
@@ -72,7 +72,7 @@ priv fn qt_peel_sig_ty(v: SigsView, row: u64, start: u64) -> Option<u64> {
 
 /// The head a written type names: its nominal origin, or the builtin head it spells. A type
 /// parameter, `Self` or an inferred type names none.
-priv fn qt_ty_head(v: SigsView, d: blood.Def, at: u64) -> Option<ImplHead> {
+priv fn qt_ty_head(v: SigsView, d: bloody.Def, at: u64) -> Option<ImplHead> {
     if at >= d.types.len() { return .None }
     match d.types[at] {
         .Named { def, .. } => qt_nominal(v, d, def)
@@ -80,7 +80,7 @@ priv fn qt_ty_head(v: SigsView, d: blood.Def, at: u64) -> Option<ImplHead> {
     }
 }
 
-priv fn qt_def_target(v: SigsView, d: blood.Def, at: u64, self_type: Option<std.meta.Ty>) -> Option<QtTarget> {
+priv fn qt_def_target(v: SigsView, d: bloody.Def, at: u64, self_type: Option<std.meta.Ty>) -> Option<QtTarget> {
     let .Some(cur) = qt_peel_def_ty(d, at) else { return .None }
     let peeled = cur != at
     let ty: QtType = match d.types[cur] {
@@ -136,7 +136,7 @@ priv fn qt_sig_target(v: SigsView, row: u64, idx: u64) -> Option<QtTarget> {
     }
 }
 
-priv fn qt_target_head(v: SigsView, d: blood.Def, target: QtType) -> Option<ImplHead> {
+priv fn qt_target_head(v: SigsView, d: bloody.Def, target: QtType) -> Option<ImplHead> {
     match target {
         .Def { at } => qt_ty_head(v, d, at)
         .Sig { row, idx } => {
@@ -152,7 +152,7 @@ priv fn qt_target_head(v: SigsView, d: blood.Def, target: QtType) -> Option<Impl
 }
 
 /// A parameter's declared target. In an impl, `Self` reads as the impl's own Self type.
-priv fn qt_binder_target(v: SigsView, d: blood.Def, p: blood.Param, self_type: Option<std.meta.Ty>) -> Option<QtTarget> {
+priv fn qt_binder_target(v: SigsView, d: bloody.Def, p: bloody.Param, self_type: Option<std.meta.Ty>) -> Option<QtTarget> {
     let at = match p.binder {
         .View { ty } | .Move { ty } | .Mut { ty } => ty.id
     }
@@ -162,7 +162,7 @@ priv fn qt_binder_target(v: SigsView, d: blood.Def, p: blood.Param, self_type: O
 /// A `.Param` receiver's target. An impl's ops share one expression table, so an impl op parameter
 /// names a target only when every op that has that parameter declares the same head (degrading to
 /// `QtType.Head` when container element types can differ).
-priv fn qt_param_target(v: SigsView, d: blood.Def, index: u32) -> Option<QtTarget> {
+priv fn qt_param_target(v: SigsView, d: bloody.Def, index: u32) -> Option<QtTarget> {
     match d.kind {
         .Fn { func } => {
             if index.to_u64() >= func.params.len() { return .None }
@@ -196,13 +196,13 @@ priv fn qt_param_target(v: SigsView, d: blood.Def, index: u32) -> Option<QtTarge
 priv fn qt_call_ret_idx(v: SigsView, row: u64) -> Option<u64> {
     let sig = v.env.sig_view(row)
     let .Fn { ret, .. } = sig.node else { return .None }
-    .Some(blood.Ordinal.index(ret))
+    .Some(bloody.Ordinal.index(ret))
 }
 
 /// A direct call's result target, read in place from the callee's signature (through `view`):
 /// its declared return type's nominal row (followed through the callee row's own edges) or builtin
 /// head. A generic return (`T`) names none.
-priv fn qt_call_target(v: SigsView, d: blood.Def, callee: std.meta.Def) -> Option<QtTarget> {
+priv fn qt_call_target(v: SigsView, d: bloody.Def, callee: std.meta.Def) -> Option<QtTarget> {
     let lin = method_ref(d, callee) ?? return .None
     let row = v.at.get_cloned(as_id(lin)) ?? return .None
     let r = row.to_u64()
@@ -216,7 +216,7 @@ priv fn qt_struct_field_idx(v: SigsView, row: u64, field: str) -> Option<u64> {
     let .Struct { fields, repr, .. } = sig.node else { return .None }
     if repr is .Union { return .None }
     for f in fields {
-        if f.name == field { return .Some(blood.Ordinal.index(f.ty)) }
+        if f.name == field { return .Some(bloody.Ordinal.index(f.ty)) }
     }
     .None
 }
@@ -232,7 +232,7 @@ priv fn qt_struct_field(v: SigsView, row: u64, field: str) -> Option<QtTarget> {
 priv fn qt_sig_elem_idx(v: SigsView, row: u64, idx: u64) -> Option<u64> {
     let sig = v.env.sig_view(row)
     match sig.types.nodes[idx] {
-        .Slice { elem } | .Array { elem, .. } | .Buf { elem } => .Some(blood.Ordinal.index(elem))
+        .Slice { elem } | .Array { elem, .. } | .Buf { elem } => .Some(bloody.Ordinal.index(elem))
         _ => .None
     }
 }
@@ -248,7 +248,7 @@ priv fn qt_shadow_local(mut w: QtClosure, name: str) {
 }
 
 priv fn qt_shadow_level(mut w: QtClosure, level: u64) {
-    qt_shadow_local(mut w, blood.codec.expr_local_name(level))
+    qt_shadow_local(mut w, bloody.codec.expr_local_name(level))
 }
 
 priv fn qt_shadow_range(mut w: QtClosure, count: u64) {
@@ -257,7 +257,7 @@ priv fn qt_shadow_range(mut w: QtClosure, count: u64) {
     }
 }
 
-priv fn qt_shadow_op_defaults(mut w: QtClosure, ops: Vec<blood.DefOpSig>, methods: blood.ServiceDefaults) {
+priv fn qt_shadow_op_defaults(mut w: QtClosure, ops: Vec<bloody.DefOpSig>, methods: bloody.ServiceDefaults) {
     let max_p: u64 = 0u64
     for m in methods.bodies {
         let k = m.op.to_u64()
@@ -270,7 +270,7 @@ priv fn qt_shadow_op_defaults(mut w: QtClosure, ops: Vec<blood.DefOpSig>, method
 /// index, or `std.u64.MAX` when shadowed by another `.Let`, parameter, postcondition result,
 /// layer binding, loop init, closure param, list comprehension binder, or pattern binder.
 /// Bails out on `Quote` / `QuoteLet`, whose bindings are not represented as plain local names.
-priv fn qt_ensure_locals(d: blood.Def, open: Vec<blood.Open>, mut w: QtClosure) {
+priv fn qt_ensure_locals(d: bloody.Def, open: Vec<bloody.Open>, mut w: QtClosure) {
     if !(w.locals_scan is .Unscanned) { return }
     w.locals_scan = .Scanned
     let has_let = false
@@ -342,7 +342,7 @@ priv fn qt_ensure_locals(d: blood.Def, open: Vec<blood.Open>, mut w: QtClosure) 
             let base = params.len()
             let state: u64 = 0u64
             for st in steps {
-                if st is blood.LayerStep.Let { state = state + 1u64 }
+                if st is bloody.LayerStep.Let { state = state + 1u64 }
             }
             let max_p: u64 = 0u64
             for op in ops {
@@ -360,7 +360,7 @@ priv fn qt_ensure_locals(d: blood.Def, open: Vec<blood.Open>, mut w: QtClosure) 
         .Struct | .Enum | .Const | .Bundle | .Unsupported => ()
     }
     for o in open {
-        if o is blood.Open.LetType { expr } {
+        if o is bloody.Open.LetType { expr } {
             let _ = w.open_let.insert(expr.to_u64())
         }
     }
@@ -371,7 +371,7 @@ priv fn qt_ensure_locals(d: blood.Def, open: Vec<blood.Open>, mut w: QtClosure) 
 /// candidates (compared with `flow_tail_is_local`). Returns `true` on out-of-range indices,
 /// cycles, or deep nesting so an open `let` that may inherit an outer expected type stays
 /// unnarrowed.
-priv fn qt_tail_is_local(d: blood.Def, body: u64, name: str) -> bool {
+priv fn qt_tail_is_local(d: bloody.Def, body: u64, name: str) -> bool {
     let n = d.exprs.len()
     let limit = if n < 256 { n } else { 256 }
     let cur = body
@@ -387,7 +387,7 @@ priv fn qt_tail_is_local(d: blood.Def, body: u64, name: str) -> bool {
                 steps = steps + 1
             }
             .Destructure { pattern, body: next_body, .. } => {
-                match blood.pat_binds_name(d.pats, pattern, name) {
+                match bloody.pat_binds_name(d.pats, pattern, name) {
                     .Some(true) => return false
                     .Some(false) => {
                         cur = next_body.id
@@ -407,7 +407,7 @@ priv fn qt_tail_is_local(d: blood.Def, body: u64, name: str) -> bool {
 /// return that local (unless the initializer is an explicit non-`Refined` nominal constructor,
 /// whose head `flow_let` cannot coerce). Locals are named by scope level, so a name any other `let`, parameter, pattern,
 /// loop or closure could also bind keeps every candidate.
-priv fn qt_local_target(v: SigsView, d: blood.Def, open: Vec<blood.Open>, name: str, depth: u32, mut w: QtClosure) -> Option<QtTarget> {
+priv fn qt_local_target(v: SigsView, d: bloody.Def, open: Vec<bloody.Open>, name: str, depth: u32, mut w: QtClosure) -> Option<QtTarget> {
     qt_ensure_locals(d, open, mut w)
     if w.locals_scan is .Bailed { return .None }
     let .Some(at) = w.locals_let.get_cloned_str(name) else { return .None }
@@ -443,7 +443,7 @@ priv fn qt_local_target(v: SigsView, d: blood.Def, open: Vec<blood.Open>, name: 
 /// type, a declared parameter (a function's or an impl op's), a local's `let`, a direct call's
 /// declared result, a struct field, a built-in slice/array/buf element, a slice expression, a
 /// `move`, or a literal's own head. Anything else, or a chain deeper than a few steps, names none.
-priv fn qt_expr_target(v: SigsView, d: blood.Def, open: Vec<blood.Open>, at: u64, depth: u32, mut w: QtClosure) -> Option<QtTarget> {
+priv fn qt_expr_target(v: SigsView, d: bloody.Def, open: Vec<bloody.Open>, at: u64, depth: u32, mut w: QtClosure) -> Option<QtTarget> {
     if depth > 8 || at >= d.exprs.len() { return .None }
     match d.exprs[at] {
         .StructInit { ty, .. } | .EnumInit { ty, .. } => match qt_nominal_row(v, d, ty) {
@@ -486,7 +486,7 @@ priv fn qt_expr_target(v: SigsView, d: blood.Def, open: Vec<blood.Open>, at: u64
             .Some(bt) => match qt_target_head(v, d, bt.ty) {
                 .Some(.Str) => .Some(QtTarget { ty: .Head { head: .Str }, include_open: true })
                 .Some(.Slice) | .Some(.Array) => .Some(QtTarget { ty: .Head { head: .Slice }, include_open: true })
-                .Some(h) if h == ImplHead.from_origin(blood.STD_VEC_ORIGIN) => .Some(QtTarget { ty: .Head { head: .Slice }, include_open: true })
+                .Some(h) if h == ImplHead.from_origin(bloody.STD_VEC_ORIGIN) => .Some(QtTarget { ty: .Head { head: .Slice }, include_open: true })
                 _ => .None
             }
             .None => .None
@@ -505,7 +505,7 @@ priv struct QtReceiver {
     priv include_open: bool
 }
 
-priv fn qt_receiver_info(v: SigsView, d: blood.Def, open: Vec<blood.Open>, expr: u32, mut w: QtClosure) -> Option<QtReceiver> {
+priv fn qt_receiver_info(v: SigsView, d: bloody.Def, open: Vec<bloody.Open>, expr: u32, mut w: QtClosure) -> Option<QtReceiver> {
     if expr.to_u64() >= d.exprs.len() { return .None }
     let .Call { args, has_member, .. } = d.exprs[expr.to_u64()] else { return .None }
     if has_member || args.len() == 0 { return .None }
@@ -516,7 +516,7 @@ priv fn qt_receiver_info(v: SigsView, d: blood.Def, open: Vec<blood.Open>, expr:
 
 /// The receiver's head is a conservative index key. It cannot decide which
 /// candidate the checker will pick, or even whether any of them will match.
-priv fn qt_receiver(v: SigsView, d: blood.Def, open: Vec<blood.Open>, expr: u32, mut w: QtClosure) -> Option<ImplHead> {
+priv fn qt_receiver(v: SigsView, d: bloody.Def, open: Vec<bloody.Open>, expr: u32, mut w: QtClosure) -> Option<ImplHead> {
     let .Some(recv) = qt_receiver_info(v, d, open, expr, mut w) else { return .None }
     .Some(recv.head)
 }

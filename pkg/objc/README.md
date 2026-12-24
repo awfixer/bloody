@@ -1,6 +1,6 @@
 # objc
 
-Objective-C interop handles, `MainThread` / main-queue dispatch helpers, and the compiler-emitted `blood_objc_try` exception guards for Darwin (macOS and Apple app targets including iOS; `Foundation`).
+Objective-C interop handles, `MainThread` / main-queue dispatch helpers, and the compiler-emitted `bloody_objc_try` exception guards for Darwin (macOS and Apple app targets including iOS; `Foundation`).
 
 ## Files
 
@@ -8,7 +8,7 @@ Objective-C interop handles, `MainThread` / main-queue dispatch helpers, and the
 - `cg.bd` — CoreGraphics 64-bit Darwin geometry types (`CgPoint`, `CgSize`, `CgRect`)
 - `class_builder.bd` — runtime class registration
 - `main_thread.bd` — main-thread affinity and `libdispatch` main-queue helpers (`dispatch_get_main_queue`, `dispatch_async_f`, `dispatch_async_main_f`)
-- `try.bd` — `NSException` guard bridge over compiler-emitted `blood_objc_try`
+- `try.bd` — `NSException` guard bridge over compiler-emitted `bloody_objc_try`
 - `weak.bd` — address-stable zeroing weak references (`Weak<T>`, `WeakSys`, `weak_new`, `weak_upgrade`, `weak_drop`)
 
 ## Block example

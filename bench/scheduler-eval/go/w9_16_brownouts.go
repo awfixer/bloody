@@ -1,4 +1,4 @@
-// Brownout benchmarks w9..w16: identical work, metrics and checksums to the Blood, Rust and C copies.
+// Brownout benchmarks w9..w16: identical work, metrics and checksums to the Bloody, Rust and C copies.
 package main
 
 import (

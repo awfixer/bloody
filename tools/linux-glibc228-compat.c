@@ -1,5 +1,5 @@
 /*
- * tools/linux-glibc228-compat.c — glibc 2.28 compatibility for Linux x86_64 and arm64 Blood compiler
+ * tools/linux-glibc228-compat.c — glibc 2.28 compatibility for Linux x86_64 and arm64 Bloody compiler
  * release link only.
  *
  * The release link passes --wrap=posix_spawn_file_actions_addchdir_np (glibc 2.29+) so
@@ -15,12 +15,12 @@
 #include <spawn.h>
 #include <stddef.h>
 
-typedef int (*blood_addchdir_fn)(posix_spawn_file_actions_t *, const char *);
+typedef int (*bloody_addchdir_fn)(posix_spawn_file_actions_t *, const char *);
 
 int __wrap_posix_spawn_file_actions_addchdir_np(posix_spawn_file_actions_t *actions,
                                                 const char *path) {
-    blood_addchdir_fn real =
-        (blood_addchdir_fn)dlsym(RTLD_DEFAULT, "posix_spawn_file_actions_addchdir_np");
+    bloody_addchdir_fn real =
+        (bloody_addchdir_fn)dlsym(RTLD_DEFAULT, "posix_spawn_file_actions_addchdir_np");
     if (real == NULL) return ENOSYS;
     return real(actions, path);
 }

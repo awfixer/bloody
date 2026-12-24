@@ -1,13 +1,13 @@
 /// Unit tests for the M2 projection (`src/ingest/bind.bd`): a private name two sibling files
 /// answer is refused, never silently left to a public or prelude binding of the same spelling.
-namespace blood.ingest;
+namespace bloody.ingest;
 
 priv fn bt_unit(path: str, text: str) -> SourceUnit {
     SourceUnit { path: path.clone(), batch: "app", text: text.clone() }
 }
 
 /// Stage `units` cold through the one production path and hand back its `NameIndex`.
-priv fn bt_ix(units: Vec<SourceUnit>) -> NameIndex fails { blood.drive_core.Corrupt, blood.Unsupported } {
+priv fn bt_ix(units: Vec<SourceUnit>) -> NameIndex fails { bloody.drive_core.Corrupt, bloody.Unsupported } {
     let delta = IngestDelta { ops: [DeltaOp.Upsert { unit: u.clone() } for u in units] }
     (stage_projected(delta, CommitRule.Always, 2)?).index
 }
@@ -23,8 +23,8 @@ test "two private siblings fail at the declarations even without a caller" {
     assert c.faults.len() == 1 && c.moves.len() == 0
     let f = c.faults[0]
     assert f.path == "src/b.bd" && f.duplicate_owner() == .Some("src/a.bd")
-    assert f.diags[0].code is blood.Code.DuplicateDefinition
-    assert f.diags[0].args[0] is blood.DiagArg.Word { text: "pr.helper" }
+    assert f.diags[0].code is bloody.Code.DuplicateDefinition
+    assert f.diags[0].args[0] is bloody.DiagArg.Word { text: "pr.helper" }
 }
 
 test "a unique sibling private is still projected" {
@@ -33,24 +33,24 @@ test "a unique sibling private is still projected" {
     let ix = bt_ix([fa, fc])?
     let no_own: Vec<ProjectedName> = []
     let pf = project_file_packed(bt_refs(["helper"], ["pr"]), "src/c.bd", no_own, ix, build_dot_index(ix), batch_implicit_names(ix), Option.None)
-    let bound = [p.clone() for p in pf if p.key == ProjectedKey.Unqual { key: blood.resolve.UnqualKey { ns: "pr", short: "helper" } }]
+    let bound = [p.clone() for p in pf if p.key == ProjectedKey.Unqual { key: bloody.resolve.UnqualKey { ns: "pr", short: "helper" } }]
     assert bound.len() == 1
 }
 
 
 /// `project_file_packed` routes sibling `priv` probes through `lookup_priv_trusted`:
-/// a `User`-trusted file under `src/` writing `namespace blood.sec;` never projects a compiler `priv fn`,
+/// a `User`-trusted file under `src/` writing `namespace bloody.sec;` never projects a compiler `priv fn`,
 /// while a `Compiler`-trusted file does.
 test "project_file_packed blocks User trust from projecting compiler privates" {
-    let owner = bt_unit("compiler/real.bd", "namespace blood.sec; priv fn secret() -> u64 { 1 }")
-    let peer = bt_unit("compiler/evil.bd", "namespace blood.sec; fn use_it() -> u64 { secret() }")
+    let owner = bt_unit("compiler/real.bd", "namespace bloody.sec; priv fn secret() -> u64 { 1 }")
+    let peer = bt_unit("compiler/evil.bd", "namespace bloody.sec; fn use_it() -> u64 { secret() }")
     let ix = bt_ix([owner, peer])?
     let no_own: Vec<ProjectedName> = []
     let dot_ix = build_dot_index(ix)
     let imp = batch_implicit_names(ix)
-    let pf_user = project_file_packed(bt_refs(["secret"], ["blood.sec"]), "compiler/evil.bd", no_own, ix, dot_ix, imp, Option<blood.PackageTrust>.Some(blood.PackageTrust.User))
-    let pf_comp = project_file_packed(bt_refs(["secret"], ["blood.sec"]), "compiler/evil.bd", no_own, ix, dot_ix, imp, Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler))
-    let uk = ProjectedKey.Unqual { key: blood.resolve.UnqualKey { ns: "blood.sec", short: "secret" } }
+    let pf_user = project_file_packed(bt_refs(["secret"], ["bloody.sec"]), "compiler/evil.bd", no_own, ix, dot_ix, imp, Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User))
+    let pf_comp = project_file_packed(bt_refs(["secret"], ["bloody.sec"]), "compiler/evil.bd", no_own, ix, dot_ix, imp, Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler))
+    let uk = ProjectedKey.Unqual { key: bloody.resolve.UnqualKey { ns: "bloody.sec", short: "secret" } }
     assert [p.clone() for p in pf_user if p.key == uk].len() == 0
     assert [p.clone() for p in pf_comp if p.key == uk].len() == 1
 }
@@ -58,7 +58,7 @@ test "project_file_packed blocks User trust from projecting compiler privates" {
 /// An attribute written on a struct field, an enum variant or a parameter names a path like any
 /// other: the surface refs carry it, so the binder resolves the definition it names.
 test "surface refs walk attributes on fields, variants and parameters" {
-    let s = blood.parse("namespace t;\nstruct Row { @skip raw: u64 }\nenum Kind { @tag A { @slot index: u64 }, B }\nfn f(@budget(max_steps: 1) x: u64) -> u64 { x }")?
+    let s = bloody.parse("namespace t;\nstruct Row { @skip raw: u64 }\nenum Kind { @tag A { @slot index: u64 }, B }\nfn f(@budget(max_steps: 1) x: u64) -> u64 { x }")?
     let refs = collect_surface_refs(s)
     assert refs.paths.contains("skip") && refs.paths.contains("tag")
     assert refs.paths.contains("slot") && refs.paths.contains("budget")
@@ -96,17 +96,17 @@ test "dot index skips unbound namespace fns and keeps nominal and builtin owners
 }
 
 test "dot_owner_class classifies builtin and excluded owners including std.simd companions" {
-    assert blood.resolve.dot_owner_class("std.text") is blood.resolve.DotOwnerClass.Builtin
-    assert blood.resolve.dot_owner_class("std.bytes") is blood.resolve.DotOwnerClass.Builtin
-    assert blood.resolve.dot_owner_class("std.slice") is blood.resolve.DotOwnerClass.Builtin
-    assert blood.resolve.dot_owner_class("std.u64") is blood.resolve.DotOwnerClass.Builtin
-    assert blood.resolve.dot_owner_class("std.simd.u8x32") is blood.resolve.DotOwnerClass.Builtin
-    assert blood.resolve.dot_owner_class("std.simd.boolx16") is blood.resolve.DotOwnerClass.Builtin
-    assert blood.resolve.dot_owner_class("std.simd.f32x4") is blood.resolve.DotOwnerClass.Builtin
-    assert blood.resolve.dot_owner_class("") is blood.resolve.DotOwnerClass.Excluded
-    assert blood.resolve.dot_owner_class("std.simd") is blood.resolve.DotOwnerClass.Excluded
-    assert blood.resolve.dot_owner_class("std.simd.u8x3") is blood.resolve.DotOwnerClass.NominalCandidate
-    assert blood.resolve.dot_owner_class("tmp") is blood.resolve.DotOwnerClass.NominalCandidate
+    assert bloody.resolve.dot_owner_class("std.text") is bloody.resolve.DotOwnerClass.Builtin
+    assert bloody.resolve.dot_owner_class("std.bytes") is bloody.resolve.DotOwnerClass.Builtin
+    assert bloody.resolve.dot_owner_class("std.slice") is bloody.resolve.DotOwnerClass.Builtin
+    assert bloody.resolve.dot_owner_class("std.u64") is bloody.resolve.DotOwnerClass.Builtin
+    assert bloody.resolve.dot_owner_class("std.simd.u8x32") is bloody.resolve.DotOwnerClass.Builtin
+    assert bloody.resolve.dot_owner_class("std.simd.boolx16") is bloody.resolve.DotOwnerClass.Builtin
+    assert bloody.resolve.dot_owner_class("std.simd.f32x4") is bloody.resolve.DotOwnerClass.Builtin
+    assert bloody.resolve.dot_owner_class("") is bloody.resolve.DotOwnerClass.Excluded
+    assert bloody.resolve.dot_owner_class("std.simd") is bloody.resolve.DotOwnerClass.Excluded
+    assert bloody.resolve.dot_owner_class("std.simd.u8x3") is bloody.resolve.DotOwnerClass.NominalCandidate
+    assert bloody.resolve.dot_owner_class("tmp") is bloody.resolve.DotOwnerClass.NominalCandidate
 }
 
 test "build_dot_index retains std.bytes companion methods" {
@@ -122,7 +122,7 @@ test "build_dot_index retains std.bytes companion methods" {
 }
 
 test "collect_surface_refs registers tagged string begin path and lit/val/finish dot members" {
-    let s = blood.parse("namespace app;\nfn f(x: u64) {\n    let _ = sql\"SELECT 1\"\n    let _ = http.html\"<p>$$x</p>\"\n}\n")?
+    let s = bloody.parse("namespace app;\nfn f(x: u64) {\n    let _ = sql\"SELECT 1\"\n    let _ = http.html\"<p>$$x</p>\"\n}\n")?
     let refs = collect_surface_refs(s)
     assert refs.paths.contains("sql") && refs.paths.contains("sql.begin")
     assert refs.paths.contains("http.html") && refs.paths.contains("http.html.begin")
@@ -133,33 +133,33 @@ test "collect_surface_refs registers tagged string begin path and lit/val/finish
     assert refs.dot_members.contains("finish")
 }
 
-priv fn bt_pub_handle(ix: NameIndex, ns: str, name: str) -> blood.Hash {
+priv fn bt_pub_handle(ix: NameIndex, ns: str, name: str) -> bloody.Hash {
     match lookup_key(ix, BindKey.Item { scope: .Public, ns: ns.clone(), name: name.clone() }) {
         ProbeHit.Hit { lineage } => slot_target_handle(Target.Follow { lineage }),
-        ProbeHit.Missing => blood.zero_hash(),
+        ProbeHit.Missing => bloody.zero_hash(),
     }
 }
 
-priv fn bt_own_qual_handle(own: Vec<ProjectedName>, full: str) -> blood.Hash {
+priv fn bt_own_qual_handle(own: Vec<ProjectedName>, full: str) -> bloody.Hash {
     for pn in own {
         if pn.key is ProjectedKey.Qualified { name } && name == full {
             return slot_target_handle(Target.Follow { lineage: pn.lineage })
         }
     }
-    blood.zero_hash()
+    bloody.zero_hash()
 }
 
 priv fn bt_stage_and_project(
     units: Vec<SourceUnit>,
-    pkgs: Vec<blood.PkgMeta>,
+    pkgs: Vec<bloody.PkgMeta>,
     target_idx: u64,
     ns_override: Option<Vec<str>>,
-) -> (NameIndex, Vec<ProjectedName>, u64, blood.Names) fails { blood.drive_core.Corrupt, blood.Unsupported } {
+) -> (NameIndex, Vec<ProjectedName>, u64, bloody.Names) fails { bloody.drive_core.Corrupt, bloody.Unsupported } {
     let cand = stage_projected(IngestDelta { pkgs: pkgs.clone(), ..sv3_upsert_delta(units) }, .WhenClean, 2)?
     assert cand.faults.len() == 0
     let ix = cand.index
     let u = units[target_idx]
-    let Result.Ok(surf) = cold_parse_unit(u) else { assert false; return (ix, [], 0u64, blood.Names { bindings: Map.new(), by_hash: Map.new(), prelude: Map.new() }) }
+    let Result.Ok(surf) = cold_parse_unit(u) else { assert false; return (ix, [], 0u64, bloody.Names { bindings: Map.new(), by_hash: Map.new(), prelude: Map.new() }) }
     let own_lins = fbt_own_lins(units, ix)
     let own = fb_own_unquals(surf, own_lins[target_idx].clone())
     let refs = collect_surface_refs(surf)
@@ -170,9 +170,9 @@ priv fn bt_stage_and_project(
 }
 
 test "b654: cross-package pub beats same-file priv regardless of order or implicit std" {
-    let make_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/a"), trust: .User, allow_ffi: false, root: "vendor/a", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/b"), trust: .User, allow_ffi: false, root: "vendor/b", entry: "" },
+    let make_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/a"), trust: .User, allow_ffi: false, root: "vendor/a", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/b"), trust: .User, allow_ffi: false, root: "vendor/b", entry: "" },
     ]
     let pub_u = sv3_unit("vendor/a/one.bd", "namespace p; pub fn Foo() -> u64 { 2 } pub fn helper() -> u64 { 4 }")
     // Earlier dotted companion `priv fn Foo.bar` before `priv fn Foo`.
@@ -186,21 +186,21 @@ test "b654: cross-package pub beats same-file priv regardless of order or implic
     let priv_foo1 = bt_own_qual_handle(own1, "p.Foo")
     let pub_h1 = bt_pub_handle(ix1, "p", "helper")
     let priv_h1 = bt_own_qual_handle(own1, "p.helper")
-    assert pub_foo1 != blood.zero_hash() && priv_foo1 != blood.zero_hash() && pub_foo1 != priv_foo1
-    assert pub_h1 != blood.zero_hash() && priv_h1 != blood.zero_hash() && pub_h1 != priv_h1
-    assert (n1.bindings.get("p.Foo") ?? blood.zero_hash()) == pub_foo1
-    assert (n1.bindings.get(blood.resolve.unqual_key("p", "Foo")) ?? blood.zero_hash()) == priv_foo1
-    assert (n1.bindings.get("p.helper") ?? blood.zero_hash()) == pub_h1
-    assert (n1.bindings.get(blood.resolve.unqual_key("p", "helper")) ?? blood.zero_hash()) == priv_h1
+    assert pub_foo1 != bloody.zero_hash() && priv_foo1 != bloody.zero_hash() && pub_foo1 != priv_foo1
+    assert pub_h1 != bloody.zero_hash() && priv_h1 != bloody.zero_hash() && pub_h1 != priv_h1
+    assert (n1.bindings.get("p.Foo") ?? bloody.zero_hash()) == pub_foo1
+    assert (n1.bindings.get(bloody.resolve.unqual_key("p", "Foo")) ?? bloody.zero_hash()) == priv_foo1
+    assert (n1.bindings.get("p.helper") ?? bloody.zero_hash()) == pub_h1
+    assert (n1.bindings.get(bloody.resolve.unqual_key("p", "helper")) ?? bloody.zero_hash()) == priv_h1
 
     // Multi-namespace projection (`["p", "p.Foo"]`) matches the same order-independent precedence.
     let (ix2, own2, ns2, n2) = bt_stage_and_project([pub_u.clone(), comp_first], make_pkgs, 1, .None)?
     assert ns2 == 2u64
     let pub_foo2 = bt_pub_handle(ix2, "p", "Foo")
     let priv_foo2 = bt_own_qual_handle(own2, "p.Foo")
-    assert pub_foo2 != blood.zero_hash() && priv_foo2 != blood.zero_hash() && pub_foo2 != priv_foo2
-    assert (n2.bindings.get("p.Foo") ?? blood.zero_hash()) == pub_foo2
-    assert (n2.bindings.get(blood.resolve.unqual_key("p", "Foo")) ?? blood.zero_hash()) == priv_foo2
+    assert pub_foo2 != bloody.zero_hash() && priv_foo2 != bloody.zero_hash() && pub_foo2 != priv_foo2
+    assert (n2.bindings.get("p.Foo") ?? bloody.zero_hash()) == pub_foo2
+    assert (n2.bindings.get(bloody.resolve.unqual_key("p", "Foo")) ?? bloody.zero_hash()) == priv_foo2
 
     // Reverse declaration order (`priv fn Foo` before `priv fn Foo.bar`) matches.
     let foo_first = sv3_unit("vendor/b/one.bd", "namespace p; priv fn Foo() -> u64 { 1 } priv fn Foo.bar() -> u64 { 3 }")
@@ -208,15 +208,15 @@ test "b654: cross-package pub beats same-file priv regardless of order or implic
     assert ns3 == 2u64
     let pub_foo3 = bt_pub_handle(ix3, "p", "Foo")
     let priv_foo3 = bt_own_qual_handle(own3, "p.Foo")
-    assert pub_foo3 != blood.zero_hash() && priv_foo3 != blood.zero_hash() && pub_foo3 != priv_foo3
-    assert (n3.bindings.get("p.Foo") ?? blood.zero_hash()) == pub_foo3
-    assert (n3.bindings.get(blood.resolve.unqual_key("p", "Foo")) ?? blood.zero_hash()) == priv_foo3
+    assert pub_foo3 != bloody.zero_hash() && priv_foo3 != bloody.zero_hash() && pub_foo3 != priv_foo3
+    assert (n3.bindings.get("p.Foo") ?? bloody.zero_hash()) == pub_foo3
+    assert (n3.bindings.get(bloody.resolve.unqual_key("p", "Foo")) ?? bloody.zero_hash()) == priv_foo3
 
     // Implicit std name (`std.dbg` in `implicit_std_names()`): live public `std.dbg` beats same-file `priv fn dbg`
     // in both single-namespace and multi-namespace modes.
-    let std_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: .Std, allow_ffi: false, root: "std", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/b"), trust: .User, allow_ffi: false, root: "vendor/b", entry: "" },
+    let std_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: .Std, allow_ffi: false, root: "std", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/b"), trust: .User, allow_ffi: false, root: "vendor/b", entry: "" },
     ]
     let std_dbg = sv3_unit("std/dbg.bd", "namespace std; pub fn dbg() -> u64 { 10 }")
     let user_dbg = sv3_unit("vendor/b/dbg.bd", "namespace std; priv fn dbg() -> u64 { 20 }")
@@ -224,26 +224,26 @@ test "b654: cross-package pub beats same-file priv regardless of order or implic
     assert ns4 == 1u64
     let pub_dbg = bt_pub_handle(ix4, "std", "dbg")
     let priv_dbg = bt_own_qual_handle(own4, "std.dbg")
-    assert pub_dbg != blood.zero_hash() && priv_dbg != blood.zero_hash() && pub_dbg != priv_dbg
-    assert (n4.bindings.get("std.dbg") ?? blood.zero_hash()) == pub_dbg
-    assert (n4.bindings.get(blood.resolve.unqual_key("std", "dbg")) ?? blood.zero_hash()) == priv_dbg
+    assert pub_dbg != bloody.zero_hash() && priv_dbg != bloody.zero_hash() && pub_dbg != priv_dbg
+    assert (n4.bindings.get("std.dbg") ?? bloody.zero_hash()) == pub_dbg
+    assert (n4.bindings.get(bloody.resolve.unqual_key("std", "dbg")) ?? bloody.zero_hash()) == priv_dbg
 
     let (ix4m, own4m, ns4m, n4m) = bt_stage_and_project([std_dbg, user_dbg.clone()], std_pkgs, 1, .Some(["std", "q"]))?
     assert ns4m == 2u64
     let pub_dbgm = bt_pub_handle(ix4m, "std", "dbg")
     let priv_dbgm = bt_own_qual_handle(own4m, "std.dbg")
-    assert pub_dbgm != blood.zero_hash() && priv_dbgm != blood.zero_hash() && pub_dbgm != priv_dbgm
-    assert (n4m.bindings.get("std.dbg") ?? blood.zero_hash()) == pub_dbgm
-    assert (n4m.bindings.get(blood.resolve.unqual_key("std", "dbg")) ?? blood.zero_hash()) == priv_dbgm
+    assert pub_dbgm != bloody.zero_hash() && priv_dbgm != bloody.zero_hash() && pub_dbgm != priv_dbgm
+    assert (n4m.bindings.get("std.dbg") ?? bloody.zero_hash()) == pub_dbgm
+    assert (n4m.bindings.get(bloody.resolve.unqual_key("std", "dbg")) ?? bloody.zero_hash()) == priv_dbgm
 
     // When `std.dbg` is absent from the index (still in `imp.implicit_map`, absent from `imp.implicit`),
     // same-file `priv fn dbg` remains visible under its qualified spelling.
-    let only_user: Vec<blood.PkgMeta> = [blood.PkgMeta { id: blood.PackageId.of_root("vendor/b"), trust: .User, allow_ffi: false, root: "vendor/b", entry: "" }]
+    let only_user: Vec<bloody.PkgMeta> = [bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/b"), trust: .User, allow_ffi: false, root: "vendor/b", entry: "" }]
     let (_, own5, ns5, n5) = bt_stage_and_project([user_dbg], only_user, 0, .None)?
     assert ns5 == 1u64
     let priv_dbg5 = bt_own_qual_handle(own5, "std.dbg")
-    assert priv_dbg5 != blood.zero_hash()
-    assert (n5.bindings.get("std.dbg") ?? blood.zero_hash()) == priv_dbg5
+    assert priv_dbg5 != bloody.zero_hash()
+    assert (n5.bindings.get("std.dbg") ?? bloody.zero_hash()) == priv_dbg5
 }
 
 test "ingest bind: names_from_projected omits testing_alias on repeats and stays order-independent" {
@@ -259,11 +259,11 @@ test "ingest bind: names_from_projected omits testing_alias on repeats and stays
     // Unique `std.test.*` does not synthesize `std.testing.*`.
     let uniq = names_from_projected([
         ProjectedName { key: ProjectedKey.Qualified { name: "std.test.check" }, lineage: l1 },
-        ProjectedName { key: ProjectedKey.Unqual { key: blood.resolve.UnqualKey { ns: "p", short: "x" } }, lineage: l4 },
+        ProjectedName { key: ProjectedKey.Unqual { key: bloody.resolve.UnqualKey { ns: "p", short: "x" } }, lineage: l4 },
     ])
     assert uniq.bindings.get("std.test.check")? == h1
     assert uniq.bindings.index_of_str_opt("std.testing.check") is .None
-    assert uniq.bindings.get(blood.resolve.unqual_key("p", "x"))? == h4
+    assert uniq.bindings.get(bloody.resolve.unqual_key("p", "x"))? == h4
     assert uniq.by_hash.len() == 0u64
 
     // Same-hash repeat keeps first binding order and does not add `testing_alias`.
@@ -275,15 +275,15 @@ test "ingest bind: names_from_projected omits testing_alias on repeats and stays
     assert same.bindings.index_of_str_opt("std.testing.check") is .None
     assert same.bindings.get("other.first")? == h1 && same.bindings.get("std.test.check")? == h1
     assert same.by_hash.len() == 0u64
-    let probe = blood.codec.empty_def()
+    let probe = bloody.codec.empty_def()
     probe.slots = [
-        blood.Slot { target: h1, iface: true, body: false, calls: false },
-        blood.Slot { target: h2, iface: true, body: false, calls: false },
-        blood.Slot { target: h3, iface: true, body: false, calls: false },
-        blood.Slot { target: h4, iface: true, body: false, calls: false },
+        bloody.Slot { target: h1, iface: true, body: false, calls: false },
+        bloody.Slot { target: h2, iface: true, body: false, calls: false },
+        bloody.Slot { target: h3, iface: true, body: false, calls: false },
+        bloody.Slot { target: h4, iface: true, body: false, calls: false },
     ]
-    assert blood.resolve.slot_names(probe, uniq) == ["std.test.check", "", "", ""]
-    assert blood.resolve.slot_names(probe, same) == ["other.first", "", "", ""]
+    assert bloody.resolve.slot_names(probe, uniq) == ["std.test.check", "", "", ""]
+    assert bloody.resolve.slot_names(probe, same) == ["other.first", "", "", ""]
 
     // Rebinding a `std.test.*` key is last-write-wins and never overwrites `std.testing.*` in either order.
     let ord_a = names_from_projected([
@@ -299,8 +299,8 @@ test "ingest bind: names_from_projected omits testing_alias on repeats and stays
     assert ord_a.bindings.get("std.test.check")? == h2 && ord_b.bindings.get("std.test.check")? == h2
     assert ord_a.bindings.get("std.testing.check")? == h3 && ord_b.bindings.get("std.testing.check")? == h3
     assert ord_a.by_hash.len() == 0u64 && ord_b.by_hash.len() == 0u64
-    assert blood.resolve.slot_names(probe, ord_a) == ["", "std.test.check", "std.testing.check", ""]
-    assert blood.resolve.slot_names(probe, ord_b) == ["", "std.test.check", "std.testing.check", ""]
+    assert bloody.resolve.slot_names(probe, ord_a) == ["", "std.test.check", "std.testing.check", ""]
+    assert bloody.resolve.slot_names(probe, ord_b) == ["", "std.test.check", "std.testing.check", ""]
 }
 
 priv fn bt_packed_eq(a: Vec<ProjectedName>, b: Vec<ProjectedName>) -> bool {
@@ -331,16 +331,16 @@ priv fn bt_pack_bytes<T: bind.Pack>(x: T) -> Vec<u8> {
     out
 }
 
-priv fn bt_diag_arg_eq(a: blood.DiagArg, b: blood.DiagArg) -> bool {
+priv fn bt_diag_arg_eq(a: bloody.DiagArg, b: bloody.DiagArg) -> bool {
     match (a, b) {
-        (blood.DiagArg.Word { text: x }, blood.DiagArg.Word { text: y }) => x == y,
-        (blood.DiagArg.Num { n: x }, blood.DiagArg.Num { n: y }) => x == y,
-        (blood.DiagArg.Def { slot: x }, blood.DiagArg.Def { slot: y }) => x == y,
-        (blood.DiagArg.Conv { b: x }, blood.DiagArg.Conv { b: y }) => x == y,
-        (blood.DiagArg.Ty { ty: x }, blood.DiagArg.Ty { ty: y }) => bt_pack_bytes<blood.TyTree>(x) == bt_pack_bytes<blood.TyTree>(y),
-        (blood.DiagArg.Refusal { refusal: x }, blood.DiagArg.Refusal { refusal: y }) => bt_pack_bytes<blood.ServiceRefusal>(x) == bt_pack_bytes<blood.ServiceRefusal>(y),
-        (blood.DiagArg.ImplOwner { owner: x, generic: gx },
-            blood.DiagArg.ImplOwner { owner: y, generic: gy }) => x == y && gx == gy,
+        (bloody.DiagArg.Word { text: x }, bloody.DiagArg.Word { text: y }) => x == y,
+        (bloody.DiagArg.Num { n: x }, bloody.DiagArg.Num { n: y }) => x == y,
+        (bloody.DiagArg.Def { slot: x }, bloody.DiagArg.Def { slot: y }) => x == y,
+        (bloody.DiagArg.Conv { b: x }, bloody.DiagArg.Conv { b: y }) => x == y,
+        (bloody.DiagArg.Ty { ty: x }, bloody.DiagArg.Ty { ty: y }) => bt_pack_bytes<bloody.TyTree>(x) == bt_pack_bytes<bloody.TyTree>(y),
+        (bloody.DiagArg.Refusal { refusal: x }, bloody.DiagArg.Refusal { refusal: y }) => bt_pack_bytes<bloody.ServiceRefusal>(x) == bt_pack_bytes<bloody.ServiceRefusal>(y),
+        (bloody.DiagArg.ImplOwner { owner: x, generic: gx },
+            bloody.DiagArg.ImplOwner { owner: y, generic: gy }) => x == y && gx == gy,
         _ => false,
     }
 }
@@ -365,7 +365,7 @@ priv fn bt_faults_eq(a: [LocatedFault], b: [LocatedFault]) -> bool {
     true
 }
 
-priv fn bt_names_eq(a: blood.Names, b: blood.Names) -> bool {
+priv fn bt_names_eq(a: bloody.Names, b: bloody.Names) -> bool {
     if a.by_hash.len() != 0u64 || b.by_hash.len() != 0u64 { return false }
     let ak = a.bindings.keys_view()
     let bk = b.bindings.keys_view()
@@ -386,14 +386,14 @@ priv fn bt_names_eq(a: blood.Names, b: blood.Names) -> bool {
 }
 
 test "ingest bind: project_file_names_batch matches project_file_packed across single-ns, multi-ns, dotted, alias, and frozen privs" {
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("pkg/a"), trust: .User, allow_ffi: false, root: "pkg/a", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("compiler"), trust: .Compiler, allow_ffi: false, root: "compiler", entry: "" },
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("pkg/a"), trust: .User, allow_ffi: false, root: "pkg/a", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("compiler"), trust: .Compiler, allow_ffi: false, root: "compiler", entry: "" },
     ]
     let pkg_a = pkg_id_of_path(pkgs, "pkg/a/use.bd")
     let pkg_c = pkg_id_of_path(pkgs, "compiler/use.bd")
-    let user = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
+    let user = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
 
     let l_box = Lineage { hi: 10u64, lo: 1u64 }
     let l_get = Lineage { hi: 10u64, lo: 2u64 }
@@ -425,7 +425,7 @@ test "ingest bind: project_file_names_batch matches project_file_packed across s
     ix_priv_add_pkg_vis(mut ix, pkg_a, "pkg/a/sib.bd", "p", "helper", l_priv, user, false)
     ix_priv_add_pkg_vis(mut ix, pkg_a, "pkg/a/sib.bd", "α:β", "γ", l_priv_utf, user, false)
     ix_priv_add_pkg_vis(mut ix, pkg_a, "pkg/a/sib.bd", "α", "β:γ", l_priv_col, user, false)
-    ix_priv_add_pkg_vis(mut ix, pkg_c, "compiler/real.bd", "blood.sec", "gate", l_gate, comp, false)
+    ix_priv_add_pkg_vis(mut ix, pkg_c, "compiler/real.bd", "bloody.sec", "gate", l_gate, comp, false)
 
     let tbl_opt = batch_name_table_build(ix)
     let Option.Some(tbl) = move tbl_opt else { fail NotFound {} }
@@ -445,18 +445,18 @@ test "ingest bind: project_file_names_batch matches project_file_packed across s
     ]
     let dot_members: Vec<str> = ["get"]
     let own: Vec<ProjectedName> = [
-        ProjectedName { key: ProjectedKey.Unqual { key: blood.resolve.UnqualKey { ns: "p", short: "local" } }, lineage: l_own1 },
-        ProjectedName { key: ProjectedKey.Unqual { key: blood.resolve.UnqualKey { ns: "p", short: "local" } }, lineage: l_own2 },
-        ProjectedName { key: ProjectedKey.Unqual { key: blood.resolve.UnqualKey { ns: "α:β", short: "γ" } }, lineage: l_own1 },
-        ProjectedName { key: ProjectedKey.Unqual { key: blood.resolve.UnqualKey { ns: "α", short: "β:γ" } }, lineage: l_own2 },
+        ProjectedName { key: ProjectedKey.Unqual { key: bloody.resolve.UnqualKey { ns: "p", short: "local" } }, lineage: l_own1 },
+        ProjectedName { key: ProjectedKey.Unqual { key: bloody.resolve.UnqualKey { ns: "p", short: "local" } }, lineage: l_own2 },
+        ProjectedName { key: ProjectedKey.Unqual { key: bloody.resolve.UnqualKey { ns: "α:β", short: "γ" } }, lineage: l_own1 },
+        ProjectedName { key: ProjectedKey.Unqual { key: bloody.resolve.UnqualKey { ns: "α", short: "β:γ" } }, lineage: l_own2 },
         ProjectedName { key: ProjectedKey.Qualified { name: "dd.Box" }, lineage: l_ownq },
         ProjectedName { key: ProjectedKey.Qualified { name: "dd.Box" }, lineage: l_own1 },
     ]
     let ns_single: Vec<str> = ["p"]
-    let ns_multi: Vec<str> = ["p", "p.Foo", "α:β", "α", "blood.sec", ""]
+    let ns_multi: Vec<str> = ["p", "p.Foo", "α:β", "α", "bloody.sec", ""]
     let refs_s = SurfaceRefs { paths: paths.clone(), namespaces: ns_single, dot_members: dot_members.clone(), has_quote: true }
     let refs_m = SurfaceRefs { paths, namespaces: ns_multi, dot_members, has_quote: false }
-    let trusts: Vec<Option<blood.PackageTrust>> = [Option.None, user, comp]
+    let trusts: Vec<Option<bloody.PackageTrust>> = [Option.None, user, comp]
     let callers: Vec<str> = ["pkg/a/use.bd", "pkg/a/other.bd", "compiler/use.bd"]
     for caller in callers {
         for t in trusts {
@@ -587,7 +587,7 @@ test "DotIndex.resolved matches uncached pre_sorted projection across nominal, b
     // Also cover the all-present `implicit_has_missing == false` fast path.
     let ix_all = NameIndex {}
     let k_id: u64 = 1u64
-    for nm in blood.resolve.implicit_std_names() {
+    for nm in bloody.resolve.implicit_std_names() {
         let (ns, short) = ing_split_qualified(nm)
         NameIndex.seed(mut ix_all, BindKey.Item { scope: VisScope.Public, ns, name: short }, Lineage { hi: 300u64, lo: k_id }, "std/all.bd")
         k_id += 1u64
@@ -718,16 +718,16 @@ test "DotIndex.resolved matches uncached pre_sorted projection across nominal, b
     let (bo_ab, cs_al2) = fb_m2_surface_batch(ix_al, tbl_al, FbM2Ctx { dot_ix: dot_al, imp: imp_al_d, keep_sealed: false, trust: Option.None, reusable: empty_reusable }, mu_al, move cs_al, crefs_al, source_digest(cu_al.text), extra_al)
     let (bo_af, _) = fb_m2_surface(ix_al, FbM2Ctx { dot_ix: dot_al, imp: imp_al_f, keep_sealed: false, trust: Option.None, reusable: empty_reusable }, mu_al, move cs_al2, crefs_al, source_digest(cu_al.text), extra_al)
     assert bo_ab.items.len() == 1u64 && bo_af.items.len() == 1u64 && bo_ab.items[0].sf_key.eq(bo_af.items[0].sf_key) && bo_ab.items[0].def_h.eq(bo_af.items[0].def_h)
-    let hit_map: Map<str, blood.Hash> = Map.new<str, blood.Hash>()
-    hit_map.insert("b.Y.ping", blood.zero_hash())
+    let hit_map: Map<str, bloody.Hash> = Map.new<str, bloody.Hash>()
+    hit_map.insert("b.Y.ping", bloody.zero_hash())
     assert bd_bindings_hit_set(hit_map, imp_al_d.batch_dot_alias_names)
     // Mutation-killing check: poison batch_dots["ping"] with a sentinel candidate. With batch_dot_alias_names intact, fb_m2_surface_batch falls back to full projection and matches bo_af; with batch_dot_alias_names cleared, it reads the poisoned row and diverges.
     let imp_al_poison = imp_al_d.clone()
-    let poison_row = blood.resolve.DotBatchRow {
+    let poison_row = bloody.resolve.DotBatchRow {
         name: "z.Poison.ping",
-        candidate: blood.DotCandidate {
+        candidate: bloody.DotCandidate {
             member: "ping",
-            owner: blood.DotOwner.Nominal { hash: slot_target_handle(Target.Follow { lineage: Lineage { hi: 820u64, lo: 77u64 } }) },
+            owner: bloody.DotOwner.Nominal { hash: slot_target_handle(Target.Follow { lineage: Lineage { hi: 820u64, lo: 77u64 } }) },
             target: slot_target_handle(Target.Follow { lineage: Lineage { hi: 820u64, lo: 78u64 } }),
         },
     }
@@ -1008,7 +1008,7 @@ test "bind batch dots: priv dotted item with public generic default forces full 
     let (bo_f, _) = fb_m2_surface(ix, ctx_f, mu, move cs2, refs, digest, [])
     assert bo_b.faults.len() == 1u64 && bo_f.faults.len() == 1u64
     assert bt_faults_eq(bo_b.faults.view_of(), bo_f.faults.view_of())
-    assert bo_b.faults[0].diags[0].code is blood.Code.PrivacyViolation
+    assert bo_b.faults[0].diags[0].code is bloody.Code.PrivacyViolation
     let Result.Ok(cs_trait) = cold_parse_unit(bt_unit("src/priv_default_trait.bd", "priv struct Foo.Bar {}\nnamespace std.test;\npub trait Tr<T = std.testing.Foo.Bar> {}\npub fn f(x: std.testing.Foo.Bar) -> u64 { x.ping() }\n")) else { fail NotFound {} }
     assert collect_surface_refs(cs_trait).needs_full_dots
     for neg in [

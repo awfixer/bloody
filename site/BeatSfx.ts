@@ -2,15 +2,15 @@
 // interleaved stereo f32 samples by Bloody (`BeatSound.bd`, using `pkg/audio`)
 // inside the same WebAssembly module. This file only copies finished samples
 // into cached AudioBuffers and schedules them through one shared gain bus.
-import {sfxAudible, sfxContext, subscribeSfx} from "./bloodSfx"
+import {sfxAudible, sfxContext, subscribeSfx} from "./bloodySfx"
 
 export type BeatTrack = 0 | 1 | 2 | 3
 const TICK_TRACK = 4
 
 export interface BeatAudioExports {
   memory: WebAssembly.Memory
-  blood_alloc: (size: number, align: number) => number
-  blood_free: (ptr: number, size: number) => void
+  bloody_alloc: (size: number, align: number) => number
+  bloody_free: (ptr: number, size: number) => void
   beat_voice_frames: (track: number, step: number, kawaii: number, sampleRate: number) => number
   render_beat_voice: (track: number, step: number, kawaii: number, sampleRate: number, ptr: number, len: number) => number
 }
@@ -28,7 +28,7 @@ const cache = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>()
 
 function freeScratch() {
   if (wasm && scratchPtr && scratchFloats > 0) {
-    try { wasm.blood_free(scratchPtr, scratchFloats * 4) } catch {}
+    try { wasm.bloody_free(scratchPtr, scratchFloats * 4) } catch {}
   }
   scratchPtr = 0
   scratchFloats = 0
@@ -47,7 +47,7 @@ function ensureScratch(needFloats: number): number {
   freeScratch()
   // Reserve at least the longest voice up front so later renders reuse one block without growing.
   const cap = Math.max(needFloats, 16384)
-  const ptr = wasm.blood_alloc(cap * 4, 4) >>> 0
+  const ptr = wasm.bloody_alloc(cap * 4, 4) >>> 0
   if (!ptr) return 0
   scratchPtr = ptr
   scratchFloats = cap

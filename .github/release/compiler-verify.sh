@@ -96,7 +96,7 @@ api_sigs_name="api-sigs.tar.gz"
 
 verify_one() {
   local platform=$1 ext=$2 dir=$3 want_manifest=$4 want_sha=$5
-  local archive="blood-${version}-${platform}.${ext}"
+  local archive="bdc-${version}-${platform}.${ext}"
   local sums="$dir/SHA256SUMS.txt"
   local expected_list actual_list got_manifest got_sha expected_line
 
@@ -172,16 +172,16 @@ LC_ALL=C tr -d '\000' < "$meta_dir/$upgrade_name" | cmp -s - "$meta_dir/$upgrade
 
 rm -rf "$out_dir"
 mkdir -p "$out_dir"
-linux_archive="blood-${version}-linux-x86_64.tar.gz"
-linux_arm64_archive="blood-${version}-linux-arm64.tar.gz"
-macos_archive="blood-${version}-macos-arm64.tar.gz"
+linux_archive="bdc-${version}-linux-x86_64.tar.gz"
+linux_arm64_archive="bdc-${version}-linux-arm64.tar.gz"
+macos_archive="bdc-${version}-macos-arm64.tar.gz"
 cp "$linux_dir/$linux_archive" "$out_dir/$linux_archive"
 if [ "$include_linux_arm64" = true ]; then
   cp "$linux_arm64_dir/$linux_arm64_archive" "$out_dir/$linux_arm64_archive"
 fi
 cp "$macos_dir/$macos_archive" "$out_dir/$macos_archive"
 if [ "$include_windows" = true ]; then
-  windows_archive="blood-${version}-windows-x86_64.zip"
+  windows_archive="bdc-${version}-windows-x86_64.zip"
   cp "$windows_dir/$windows_archive" "$out_dir/$windows_archive"
 fi
 cp "$meta_dir/$upgrade_name" "$out_dir/$upgrade_name"

@@ -1,10 +1,10 @@
-namespace blood.query;
+namespace bloody.query;
 
 /// Whether an `RT_HELPERS` runtime need is a pure in-process host-reach boundary.
 /// `RtAlloc` and `RtFree` flow through `is_rt_process_boundary`; `Args`, `WallClock`, and
 /// `Print*` expose process/I/O host capabilities; `Equal` and `Utf8` remain explicit-deny
 /// here to preserve the prior allowlist until audited separately.
-priv fn rt_need_is_host_reach_boundary(need: blood.link.RtNeed) -> bool {
+priv fn rt_need_is_host_reach_boundary(need: bloody.link.RtNeed) -> bool {
     match need {
         .BufGlue | .Flush | .Grow | .Regrow | .AllocExact
         | .StrGlue | .Append | .Slice | .Join | .Char | .CopyBytes
@@ -22,17 +22,17 @@ priv fn rt_need_is_host_reach_boundary(need: blood.link.RtNeed) -> bool {
 /// `std.rt.monotonic_ns`, while `@intrinsic("monotonic_ns")` and `@intrinsic("wall_ns")` keep
 /// `Cap.Clock` and `deterministic` stays `false`), or stderr-only `diag_write` (`std.dbg`) do not
 /// expose user-visible host capabilities to callers. Shared runtime helpers come from
-/// `blood.link.RT_HELPERS` via `rt_need_is_host_reach_boundary`, and process boundaries listed in
+/// `bloody.link.RT_HELPERS` via `rt_need_is_host_reach_boundary`, and process boundaries listed in
 /// `is_rt_process_boundary` (`closed_bundle.bd`) are shared directly, both without duplicating
 /// their names. Scheduler entrypoints (`pool_*`/`blocking_*`/`task_native_join`/`cpu_count`),
 /// env/args, wall clock (`wall_ns`), file-backed/raw mmap helpers (including `read_map_close_raw`
-/// and `shared_view_close_raw`), I/O (including `rt_write_fd` and raw `blood_rt_diag_write`),
+/// and `shared_view_close_raw`), I/O (including `rt_write_fd` and raw `bloody_rt_diag_write`),
 /// print, and Win32 PAL functions stay outside this allowlist.
 priv fn rt_host_reach_boundary_label(label: str) -> bool {
     if rt_host_reach_only_boundary_label(label) { return true }
     let full = "std.rt.${label}"
-    if blood.link.rt_need_of(full) is .Some(need) && rt_need_is_host_reach_boundary(need) { return true }
-    is_rt_process_boundary(blood.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol(full)) })
+    if bloody.link.rt_need_of(full) is .Some(need) && rt_need_is_host_reach_boundary(need) { return true }
+    is_rt_process_boundary(bloody.link.UnitId.Symbol { sym: compiler.symbol_hash(compiler.public_symbol(full)) })
 }
 
 /// Explicit host-reach-only labels; both `RT_HELPERS` (via `rt_need_is_host_reach_boundary`) and
@@ -159,10 +159,10 @@ priv fn std_cap_host_reach_boundary(full: str) -> bool {
     }
 }
 
-priv fn body_has_targeted_foreign(env: blood.Sigs) -> bool {
+priv fn body_has_targeted_foreign(env: bloody.Sigs) -> bool {
     for i in 0..env.sig_count() {
         let sig = env.sig_view(i)
-        if sig.node is blood.SigNode.Service { ops, foreign: true, .. } {
+        if sig.node is bloody.SigNode.Service { ops, foreign: true, .. } {
             for op in ops {
                 if op.target_mask != 255u8 { return true }
             }
@@ -174,19 +174,19 @@ priv fn body_has_targeted_foreign(env: blood.Sigs) -> bool {
 /// Active `@target` OS bitmask for `env` (`255` = all OSes, failing closed when no target triple
 /// is pinned). Only observes `host_triple_key()` when `env` contains a `@target`-restricted foreign
 /// op, keeping target-agnostic `Access` memos free of target-input reads.
-priv fn body_target_os_mask<R: blood_core.Reads>(mut ctx: R, env: blood.Sigs) -> u8 fails { blood_core.ReadFault } {
+priv fn body_target_os_mask<R: bloody_core.Reads>(mut ctx: R, env: bloody.Sigs) -> u8 fails { bloody_core.ReadFault } {
     if !body_has_targeted_foreign(env) { return 255u8 }
     pinned_target_os_mask(mut ctx)?
 }
 
-priv fn pinned_target_os_mask<R: blood_core.Reads>(mut ctx: R) -> u8 fails { blood_core.ReadFault } {
-    let .Some(answer) = blood_core.Reads.observe(mut ctx, .Input(host_triple_key()))? else { return 255u8 }
-    let .Ready(bytes) = answer else { fail blood_core.ReadFault.Inconsistent }
+priv fn pinned_target_os_mask<R: bloody_core.Reads>(mut ctx: R) -> u8 fails { bloody_core.ReadFault } {
+    let .Some(answer) = bloody_core.Reads.observe(mut ctx, .Input(host_triple_key()))? else { return 255u8 }
+    let .Ready(bytes) = answer else { fail bloody_core.ReadFault.Inconsistent }
     let host = decode_answer<HostTriple>(bytes)?
-    let .Some(expected) = HostTriple.from_triple(host.triple) else { fail blood_core.ReadFault.Inconsistent }
-    if host != expected { fail blood_core.ReadFault.Inconsistent }
-    let .Some(llvm) = compiler.target_from_triple(host.triple) else { fail blood_core.ReadFault.Inconsistent }
-    let bit = blood.target_os_bit(compiler.target_profile(llvm).os_tag())
+    let .Some(expected) = HostTriple.from_triple(host.triple) else { fail bloody_core.ReadFault.Inconsistent }
+    if host != expected { fail bloody_core.ReadFault.Inconsistent }
+    let .Some(llvm) = compiler.target_from_triple(host.triple) else { fail bloody_core.ReadFault.Inconsistent }
+    let bit = bloody.target_os_bit(compiler.target_profile(llvm).os_tag())
     if bit != 0u8 { bit } else { 255u8 }
 }
 
@@ -194,9 +194,9 @@ priv fn pinned_target_os_mask<R: blood_core.Reads>(mut ctx: R) -> u8 fails { blo
 /// published `host_reach` is masked to 0 (`deterministic` is unchanged). Callers that have not
 /// already read `binding` guard this behind `host_reach != 0u32` (grouped `body_attempt` and
 /// `inst_solve` set `SccMemberInput.host_reach_masked` up front).
-priv fn body_is_rt_host_boundary<R: blood_core.Reads + FrontReads>(mut ctx: R, id: blood_core.DefId) -> bool fails { blood_core.ReadFault } {
+priv fn body_is_rt_host_boundary<R: bloody_core.Reads + FrontReads>(mut ctx: R, id: bloody_core.DefId) -> bool fails { bloody_core.ReadFault } {
     let .Some(name) = FrontReads.binding(mut ctx, id)? else { return false }
-    if name.pkg != "std" || blood.ingest.vis_is_private(name.label) { return false }
+    if name.pkg != "std" || bloody.ingest.vis_is_private(name.label) { return false }
     let allowed = if name.ns == "std.rt" {
         rt_host_reach_boundary_label(name.label)
     } else {
@@ -206,8 +206,8 @@ priv fn body_is_rt_host_boundary<R: blood_core.Reads + FrontReads>(mut ctx: R, i
     FrontReads.pkg_meta(mut ctx, "std")? is .Some(m) && m.trust is .Std
 }
 
-priv fn body_binding_is_trusted_bridge<R: blood_core.Reads + FrontReads>(mut ctx: R, name: blood_core.DefName, full: str) -> bool fails { blood_core.ReadFault } {
-    if !blood.check.provide_is_bridge_name(full) { return false }
+priv fn body_binding_is_trusted_bridge<R: bloody_core.Reads + FrontReads>(mut ctx: R, name: bloody_core.DefName, full: str) -> bool fails { bloody_core.ReadFault } {
+    if !bloody.check.provide_is_bridge_name(full) { return false }
     if full.starts_with("std.") {
         name.pkg == "std" && FrontReads.pkg_meta(mut ctx, "std")? is .Some(m) && m.trust is .Std
     } else {
@@ -217,42 +217,42 @@ priv fn body_binding_is_trusted_bridge<R: blood_core.Reads + FrontReads>(mut ctx
 
 /// Whether `id` is a vouched `std` or `compiler` bridge layer whose non-zero `host_reach`
 /// encapsulates to its declared `target_caps | ambient_caps` when non-zero.
-priv fn body_is_trusted_bridge<R: blood_core.Reads + FrontReads>(mut ctx: R, id: blood_core.DefId) -> bool fails { blood_core.ReadFault } {
+priv fn body_is_trusted_bridge<R: bloody_core.Reads + FrontReads>(mut ctx: R, id: bloody_core.DefId) -> bool fails { bloody_core.ReadFault } {
     let .Some(name) = FrontReads.binding(mut ctx, id)? else { return false }
-    let full = blood.ingest.vis_label(display_name(name))
+    let full = bloody.ingest.vis_label(display_name(name))
     body_binding_is_trusted_bridge(mut ctx, name, full)?
 }
 
-priv fn body_layer_target_caps(own_sig: blood.Sig, env: blood.Sigs, own_row: u32) -> u32 {
-    let blood.SigNode.Layer { services, .. } = own_sig.node else { return 0u32 }
+priv fn body_layer_target_caps(own_sig: bloody.Sig, env: bloody.Sigs, own_row: u32) -> u32 {
+    let bloody.SigNode.Layer { services, .. } = own_sig.node else { return 0u32 }
     let caps: u32 = 0u32
     for svc in services {
-        if blood.row_from(env, own_row, svc) is .Some(r) && r.to_u64() < env.sig_count() {
+        if bloody.row_from(env, own_row, svc) is .Some(r) && r.to_u64() < env.sig_count() {
             let sig = env.sig_view(r.to_u64())
-            if sig.node is blood.SigNode.Service { origin, foreign, .. } {
-                caps = caps | blood.service_cap(origin, foreign)
+            if sig.node is bloody.SigNode.Service { origin, foreign, .. } {
+                caps = caps | bloody.service_cap(origin, foreign)
             }
         }
     }
     caps
 }
 
-priv fn body_row_display_name<R: blood_core.Reads + FrontReads>(mut ctx: R, env: blood.Sigs, row: u64) -> str fails { blood_core.ReadFault } {
+priv fn body_row_display_name<R: bloody_core.Reads + FrontReads>(mut ctx: R, env: bloody.Sigs, row: u64) -> str fails { bloody_core.ReadFault } {
     if row >= env.lineages.len() { return "" }
     let .Some(lin) = qt_lineage(env.lineages[row]) else { return "" }
     match FrontReads.binding(mut ctx, as_id(lin))? {
-        .Some(name) => blood.ingest.vis_label(display_name(name))
+        .Some(name) => bloody.ingest.vis_label(display_name(name))
         .None => ""
     }
 }
 
-priv fn body_layer_services_label<R: blood_core.Reads + FrontReads>(mut ctx: R, env: blood.Sigs, row: u64) -> str fails { blood_core.ReadFault } {
+priv fn body_layer_services_label<R: bloody_core.Reads + FrontReads>(mut ctx: R, env: bloody.Sigs, row: u64) -> str fails { bloody_core.ReadFault } {
     if row >= env.sig_count() { return "" }
     let sig = env.sig_view(row)
-    let blood.SigNode.Layer { services, .. } = sig.node else { return "" }
+    let bloody.SigNode.Layer { services, .. } = sig.node else { return "" }
     let names: Vec<str> = []
     for svc in services {
-        if blood.row_from(env, row.to_u32(), svc) is .Some(sr) {
+        if bloody.row_from(env, row.to_u32(), svc) is .Some(sr) {
             let nm = body_row_display_name(mut ctx, env, sr.to_u64())?
             if nm != "" && !names.contains(nm) { names.push(nm) }
         }
@@ -260,41 +260,41 @@ priv fn body_layer_services_label<R: blood_core.Reads + FrontReads>(mut ctx: R, 
     std.text.join(names, ", ")
 }
 
-priv fn body_provide_is_self(env: blood.Sigs, own_row: u32, path: blood.SlotPath) -> bool {
+priv fn body_provide_is_self(env: bloody.Sigs, own_row: u32, path: bloody.SlotPath) -> bool {
     if path.slots.len() == 0 { return true }
-    blood.row_from(env, std.u32.MAX, path) is .Some(r) && r == own_row
+    bloody.row_from(env, std.u32.MAX, path) is .Some(r) && r == own_row
 }
 
-priv fn body_provide_layer_cost(env: blood.Sigs, callees: Vec<Option<blood.FactsSig>>, own_row: u32, own_ambient: u32, own_host_reach: u32, path: blood.SlotPath) -> Option<(u64, u32)> {
+priv fn body_provide_layer_cost(env: bloody.Sigs, callees: Vec<Option<bloody.FactsSig>>, own_row: u32, own_ambient: u32, own_host_reach: u32, path: bloody.SlotPath) -> Option<(u64, u32)> {
     if path.slots.len() == 0 { return .Some((own_row.to_u64(), own_ambient | own_host_reach)) }
-    let .Some(r) = blood.row_from(env, std.u32.MAX, path) else { return .None }
+    let .Some(r) = bloody.row_from(env, std.u32.MAX, path) else { return .None }
     let row = r.to_u64()
     if row >= env.sig_count() { return .None }
     let sig = env.sig_view(row)
-    let blood.SigNode.Layer { ambient_caps, .. } = sig.node else { return .None }
+    let bloody.SigNode.Layer { ambient_caps, .. } = sig.node else { return .None }
     let reach: u32 = if r == own_row {
         own_host_reach
     } else {
-        let si_opt = if path.slots.len() == 1 { Option.Some(path.slots[0].to_u64()) } else { blood.own.impl_evidence_slot(env, path) }
+        let si_opt = if path.slots.len() == 1 { Option.Some(path.slots[0].to_u64()) } else { bloody.own.impl_evidence_slot(env, path) }
         if si_opt is .Some(si) && si < callees.len() && callees[si] is .Some(cs) { cs.host_reach } else { 0u32 }
     }
     .Some((row, ambient_caps | reach))
 }
 
-priv fn body_demand_provide_path<R: blood_core.Reads + FrontReads>(
-    mut ctx: R, id: blood_core.DefId, env: blood.Sigs,
-    slot_lineages: Vec<Option<blood.ingest.Lineage>>, called: Vec<bool>, n_slots: u64,
-    path: blood.SlotPath, mut prov_seen: Vec<bool>,
-    mut callees: Vec<Option<blood.FactsSig>>, mut waiting: Option<blood_core.ReadFault>,
-) fails { blood_core.ReadFault } {
+priv fn body_demand_provide_path<R: bloody_core.Reads + FrontReads>(
+    mut ctx: R, id: bloody_core.DefId, env: bloody.Sigs,
+    slot_lineages: Vec<Option<bloody.ingest.Lineage>>, called: Vec<bool>, n_slots: u64,
+    path: bloody.SlotPath, mut prov_seen: Vec<bool>,
+    mut callees: Vec<Option<bloody.FactsSig>>, mut waiting: Option<bloody_core.ReadFault>,
+) fails { bloody_core.ReadFault } {
     if path.slots.len() == 0 { return }
-    let si_opt = if path.slots.len() == 1 { Option.Some(path.slots[0].to_u64()) } else { blood.own.impl_evidence_slot(env, path) }
+    let si_opt = if path.slots.len() == 1 { Option.Some(path.slots[0].to_u64()) } else { bloody.own.impl_evidence_slot(env, path) }
     let Option.Some(si) = si_opt else { return }
     if si >= n_slots || called[si] || prov_seen[si] { return }
     prov_seen[si] = true
     if si < slot_lineages.len() && slot_lineages[si] is .Some(callee) && as_id(callee) != id {
         let row = env.slot[si].to_u64()
-        if row >= env.sig_count() { fail blood_core.ReadFault.Inconsistent }
+        if row >= env.sig_count() { fail bloody_core.ReadFault.Inconsistent }
         try { callees[si] = body_loan(mut ctx, as_id(callee), env.sig_view(row))? } catch {
             fault => record_need(mut ctx, mut waiting, fault)?
         }
@@ -304,9 +304,9 @@ priv fn body_demand_provide_path<R: blood_core.Reads + FrontReads>(
 /// Expands `pc.avail` with the non-`Ffi`, non-`Unsafe` target capability bits of each vouched
 /// outer platform-bridge layer in `pc.outer` whose actual `ambient_caps | host_reach` covers them,
 /// so pure `std` test layers (such as `MemFs` or `SimFs`) grant 0.
-priv fn body_provide_outer_avail<R: blood_core.Reads + FrontReads>(mut ctx: R, env: blood.Sigs, callees: Vec<Option<blood.FactsSig>>, own_row: u32, own_ambient: u32, own_host_reach: u32, pc: blood.ProvideCheck) -> u32 fails { blood_core.ReadFault } {
+priv fn body_provide_outer_avail<R: bloody_core.Reads + FrontReads>(mut ctx: R, env: bloody.Sigs, callees: Vec<Option<bloody.FactsSig>>, own_row: u32, own_ambient: u32, own_host_reach: u32, pc: bloody.ProvideCheck) -> u32 fails { bloody_core.ReadFault } {
     if pc.outer.len() == 0 { return pc.avail }
-    let mask = ~(blood.Cap.Ffi.bit() | blood.Cap.Unsafe.bit())
+    let mask = ~(bloody.Cap.Ffi.bit() | bloody.Cap.Unsafe.bit())
     let extra: u32 = 0u32
     for op in pc.outer {
         let .Some((row, cost)) = body_provide_layer_cost(env, callees, own_row, own_ambient, own_host_reach, op.path) else { continue }
@@ -316,7 +316,7 @@ priv fn body_provide_outer_avail<R: blood_core.Reads + FrontReads>(mut ctx: R, e
         let target = body_layer_target_caps(env.sig_view(row).to_owned(), env, row.to_u32()) & mask
         extra = extra | (cost & target & op.caps)
     }
-    let eff = blood.widen_derived_caps(pc.avail | extra) & pc.ceiling
+    let eff = bloody.widen_derived_caps(pc.avail | extra) & pc.ceiling
     if pc.cap_clamp is .Some(clamp) { eff = eff & clamp }
     eff
 }
@@ -325,18 +325,18 @@ priv fn body_provide_outer_avail<R: blood_core.Reads + FrontReads>(mut ctx: R, e
 /// local test or authorized main directly in its body (not a nested closure or task body) providing
 /// a non-bridge layer owned by a direct `User` dependency explicitly granted `allow_ffi: true`
 /// whose foreign `needs` are non-empty and all granted the same way.
-priv fn body_provide_dep_ffi_allowed<R: blood_core.Reads + FrontReads>(
+priv fn body_provide_dep_ffi_allowed<R: bloody_core.Reads + FrontReads>(
     mut ctx: R,
-    entry_id: Option<blood_core.DefId>,
-    env: blood.Sigs,
+    entry_id: Option<bloody_core.DefId>,
+    env: bloody.Sigs,
     own_row: u32,
     layer_row: u64,
     no_authority: bool,
     avail: u32,
-    pc: blood.ProvideCheck,
+    pc: bloody.ProvideCheck,
     cost: u32,
-) -> bool fails { blood_core.ReadFault } {
-    let ffi_bit = blood.Cap.Ffi.bit()
+) -> bool fails { bloody_core.ReadFault } {
+    let ffi_bit = bloody.Cap.Ffi.bit()
     if no_authority || pc.in_nested_body || !pc.has_pkg || pc.external || (cost & ffi_bit) == 0u32 { return false }
     let non_ffi = cost & ~ffi_bit
     if (non_ffi & avail) != non_ffi || (non_ffi & pc.ceiling) != non_ffi { return false }
@@ -348,9 +348,9 @@ priv fn body_provide_dep_ffi_allowed<R: blood_core.Reads + FrontReads>(
     if rm.is_external || rm.allow_ffi_deps.len() == 0u64 { return false }
     let own_sig = env.sig_view(own_row.to_u64())
     let entry_ok = if pc.is_test {
-        own_sig.node is blood.SigNode.Test { .. }
+        own_sig.node is bloody.SigNode.Test { .. }
     } else {
-        if !blood.check.provide_fn_has_entry_shape(own_sig) { return false }
+        if !bloody.check.provide_fn_has_entry_shape(own_sig) { return false }
         let own = front_load_own(mut ctx, id)?
         entry_allowed(own_name, own.visibility, .Some(rm.clone()))
     }
@@ -372,44 +372,44 @@ priv fn body_provide_dep_ffi_allowed<R: blood_core.Reads + FrontReads>(
 /// Bloody-`needs` wrappers such as `std.sys.Env.Overlay`, or unloaded-loan fixtures). Fails closed
 /// with `ReadFault.Inconsistent` if `row` lacks a lineage or binding; returns the resolved
 /// bridge display name when refused so `body_check_provides` does not re-read `FrontReads.binding`.
-priv fn body_provide_takes_machine<R: blood_core.Reads + FrontReads>(mut ctx: R, env: blood.Sigs, pc: blood.ProvideCheck, row: u64, cost: u32) -> Option<str> fails { blood_core.ReadFault } {
+priv fn body_provide_takes_machine<R: bloody_core.Reads + FrontReads>(mut ctx: R, env: bloody.Sigs, pc: bloody.ProvideCheck, row: u64, cost: u32) -> Option<str> fails { bloody_core.ReadFault } {
     if !pc.external || cost == 0u32 { return .None }
-    if row >= env.lineages.len() { fail blood_core.ReadFault.Inconsistent }
-    let .Some(lin) = qt_lineage(env.lineages[row]) else { fail blood_core.ReadFault.Inconsistent }
-    let .Some(name) = FrontReads.binding(mut ctx, as_id(lin))? else { fail blood_core.ReadFault.Inconsistent }
-    let full = blood.ingest.vis_label(display_name(name))
+    if row >= env.lineages.len() { fail bloody_core.ReadFault.Inconsistent }
+    let .Some(lin) = qt_lineage(env.lineages[row]) else { fail bloody_core.ReadFault.Inconsistent }
+    let .Some(name) = FrontReads.binding(mut ctx, as_id(lin))? else { fail bloody_core.ReadFault.Inconsistent }
+    let full = bloody.ingest.vis_label(display_name(name))
     if body_binding_is_trusted_bridge(mut ctx, name, full)? { .Some(full) } else { .None }
 }
 
-priv fn body_provide_machine_refusal(pc: blood.ProvideCheck, pl: blood.ProvideLayer, move layer: str, move services: str) -> ConductFault {
-    let refusal = blood.ServiceRefusal.ExternalBridgeLayer { layer, services }
+priv fn body_provide_machine_refusal(pc: bloody.ProvideCheck, pl: bloody.ProvideLayer, move layer: str, move services: str) -> ConductFault {
+    let refusal = bloody.ServiceRefusal.ExternalBridgeLayer { layer, services }
     ConductFault.Rejected {
         stage: .Access,
-        diags: [blood.Diag {
+        diags: [bloody.Diag {
             code: .ServiceWiring,
             site: pc.at,
-            args: [blood.DiagArg.Def { slot: pl.path.clone() }, blood.DiagArg.Refusal { refusal }],
+            args: [bloody.DiagArg.Def { slot: pl.path.clone() }, bloody.DiagArg.Refusal { refusal }],
         }],
     }
 }
 
-priv fn body_provide_refusal(pc: blood.ProvideCheck, pl: blood.ProvideLayer, cost: u32, missing_all: u32, lname: str, services: str) -> ConductFault {
-    let refusal = blood.check.provide_layer_refusal(
+priv fn body_provide_refusal(pc: bloody.ProvideCheck, pl: bloody.ProvideLayer, cost: u32, missing_all: u32, lname: str, services: str) -> ConductFault {
+    let refusal = bloody.check.provide_layer_refusal(
         pc.has_pkg, pc.is_test, pc.external, pc.test_caps,
         pc.in_plain_fn, pc.is_parallel, pc.ceiling, cost, missing_all,
         lname, services, pl.via_layer, pl.via_service,
     )
     ConductFault.Rejected {
         stage: .Access,
-        diags: [blood.Diag {
+        diags: [bloody.Diag {
             code: .ServiceWiring,
             site: pc.at,
-            args: [blood.DiagArg.Def { slot: pl.path.clone() }, blood.DiagArg.Refusal { refusal }],
+            args: [bloody.DiagArg.Def { slot: pl.path.clone() }, bloody.DiagArg.Refusal { refusal }],
         }],
     }
 }
 
-priv fn body_check_provides<R: blood_core.Reads + FrontReads>(mut ctx: R, entry_id: Option<blood_core.DefId>, env: blood.Sigs, callees: Vec<Option<blood.FactsSig>>, own_row: u32, own_ambient: u32, own_host_reach: u32, skip_self: bool, provides: Vec<blood.ProvideCheck>) -> Option<ConductFault> fails { blood_core.ReadFault } {
+priv fn body_check_provides<R: bloody_core.Reads + FrontReads>(mut ctx: R, entry_id: Option<bloody_core.DefId>, env: bloody.Sigs, callees: Vec<Option<bloody.FactsSig>>, own_row: u32, own_ambient: u32, own_host_reach: u32, skip_self: bool, provides: Vec<bloody.ProvideCheck>) -> Option<ConductFault> fails { bloody_core.ReadFault } {
     for pc in provides {
         let no_authority = pc.in_plain_fn || pc.is_parallel
         let avail = body_provide_outer_avail(mut ctx, env, callees, own_row, own_ambient, own_host_reach, pc)?
@@ -424,7 +424,7 @@ priv fn body_check_provides<R: blood_core.Reads + FrontReads>(mut ctx: R, entry_
                 }
                 .None => ()
             }
-            if blood.check.provide_layer_cost_allowed(no_authority, avail, pc.ceiling, pc.cap_clamp, cost, pl.ffi_held) { continue }
+            if bloody.check.provide_layer_cost_allowed(no_authority, avail, pc.ceiling, pc.cap_clamp, cost, pl.ffi_held) { continue }
             if body_provide_dep_ffi_allowed(mut ctx, entry_id, env, own_row, row, no_authority, avail, pc, cost)? { continue }
             let missing_all: u32 = cost & ~pc.ceiling
             for ql in pc.layers {
@@ -444,20 +444,20 @@ priv fn body_check_provides<R: blood_core.Reads + FrontReads>(mut ctx: R, entry_
 /// mask to permit a call into a host-reaching trusted bridge, unresolved paths, out-of-bounds rows,
 /// and non-`Service` entries fail closed with `ReadFault.Inconsistent`. Foreign services with an
 /// active `@indirect` op on `target_os_mask` include `Cap.Unsafe` (matching
-/// `blood.own.foreign_service_host_cap`); a targeted foreign service with no active ops yields `0`, and
+/// `bloody.own.foreign_service_host_cap`); a targeted foreign service with no active ops yields `0`, and
 /// `STD_MEM_ARENA_ORIGIN` yields `0`.
-priv fn body_needs_caps(env: blood.Sigs, row: u32, needs: Vec<blood.SlotPath>, target_os_mask: u8) -> u32 fails { blood_core.ReadFault } {
+priv fn body_needs_caps(env: bloody.Sigs, row: u32, needs: Vec<bloody.SlotPath>, target_os_mask: u8) -> u32 fails { bloody_core.ReadFault } {
     let caps: u32 = 0u32
     for need in needs {
-        let .Some(r) = blood.row_from(env, row, need) else { fail blood_core.ReadFault.Inconsistent }
-        if r.to_u64() >= env.sig_count() { fail blood_core.ReadFault.Inconsistent }
-        let blood.SigNode.Service { origin, ops, foreign, .. } = env.sig_view(r.to_u64()).node else {
-            fail blood_core.ReadFault.Inconsistent
+        let .Some(r) = bloody.row_from(env, row, need) else { fail bloody_core.ReadFault.Inconsistent }
+        if r.to_u64() >= env.sig_count() { fail bloody_core.ReadFault.Inconsistent }
+        let bloody.SigNode.Service { origin, ops, foreign, .. } = env.sig_view(r.to_u64()).node else {
+            fail bloody_core.ReadFault.Inconsistent
         }
         if foreign {
-            caps = caps | blood.own.foreign_service_host_cap(origin, ops, target_os_mask)
+            caps = caps | bloody.own.foreign_service_host_cap(origin, ops, target_os_mask)
         } else {
-            caps = caps | blood.service_cap(origin, false)
+            caps = caps | bloody.service_cap(origin, false)
         }
     }
     caps
@@ -469,16 +469,16 @@ priv fn body_needs_caps(env: blood.Sigs, row: u32, needs: Vec<blood.SlotPath>, t
 /// (the normal representation for manifestless or unit-test sessions, matching
 /// `body_provide_dep_ffi_allowed` and `body_check_entry_providers`); missing bindings, lineages, or
 /// an unresolved `impl` trait target fail closed with `ReadFault.Inconsistent`.
-priv fn body_grant_pkg<R: blood_core.Reads + FrontReads>(mut ctx: R, id: blood_core.DefId, env: blood.Sigs, own_row: u32) -> Option<(blood.PkgMeta, bool)> fails { blood_core.ReadFault } {
-    let .Some(own) = FrontReads.binding(mut ctx, id)? else { fail blood_core.ReadFault.Inconsistent }
+priv fn body_grant_pkg<R: bloody_core.Reads + FrontReads>(mut ctx: R, id: bloody_core.DefId, env: bloody.Sigs, own_row: u32) -> Option<(bloody.PkgMeta, bool)> fails { bloody_core.ReadFault } {
+    let .Some(own) = FrontReads.binding(mut ctx, id)? else { fail bloody_core.ReadFault.Inconsistent }
     let .Some(pkg) = FrontReads.pkg_meta(mut ctx, own.pkg)? else { return .None }
     if pkg.is_external { return .Some((pkg, false)) }
-    if own_row.to_u64() >= env.sig_count() { fail blood_core.ReadFault.Inconsistent }
-    let blood.SigNode.Impl { target, .. } = env.sig_view(own_row.to_u64()).node else { return .None }
-    let .Some(row) = blood.row_from(env, own_row, target) else { fail blood_core.ReadFault.Inconsistent }
-    if row.to_u64() >= env.lineages.len() { fail blood_core.ReadFault.Inconsistent }
-    let .Some(lin) = qt_lineage(env.lineages[row.to_u64()]) else { fail blood_core.ReadFault.Inconsistent }
-    let .Some(owner) = FrontReads.binding(mut ctx, as_id(lin))? else { fail blood_core.ReadFault.Inconsistent }
+    if own_row.to_u64() >= env.sig_count() { fail bloody_core.ReadFault.Inconsistent }
+    let bloody.SigNode.Impl { target, .. } = env.sig_view(own_row.to_u64()).node else { return .None }
+    let .Some(row) = bloody.row_from(env, own_row, target) else { fail bloody_core.ReadFault.Inconsistent }
+    if row.to_u64() >= env.lineages.len() { fail bloody_core.ReadFault.Inconsistent }
+    let .Some(lin) = qt_lineage(env.lineages[row.to_u64()]) else { fail bloody_core.ReadFault.Inconsistent }
+    let .Some(owner) = FrontReads.binding(mut ctx, as_id(lin))? else { fail bloody_core.ReadFault.Inconsistent }
     let .Some(trait_pkg) = FrontReads.pkg_meta(mut ctx, owner.pkg)? else { return .None }
     if trait_pkg.is_external { .Some((trait_pkg, true)) } else { .None }
 }
@@ -496,7 +496,7 @@ priv fn body_grant_pkg<R: blood_core.Reads + FrontReads>(mut ctx: R, id: blood_c
 /// are bounded by the trait package's grant. Non-`Fn` callee slots, deferred generic helpers
 /// (`callees[s] == None`), derived `impl`s targeting non-external traits, and companion non-`impl`
 /// items emitted by an external `@deriver` are outside this check (tracked on `b1676`).
-priv fn body_check_std_reach<R: blood_core.Reads + FrontReads>(mut ctx: R, id: blood_core.DefId, env: blood.Sigs, own_row: u32, callees: Vec<Option<blood.FactsSig>>, target_os_mask: u8) -> Option<ConductFault> fails { blood_core.ReadFault } {
+priv fn body_check_std_reach<R: bloody_core.Reads + FrontReads>(mut ctx: R, id: bloody_core.DefId, env: bloody.Sigs, own_row: u32, callees: Vec<Option<bloody.FactsSig>>, target_os_mask: u8) -> Option<ConductFault> fails { bloody_core.ReadFault } {
     let has_reach = for c in callees {
         if c is .Some(facts) && facts.host_reach != 0u32 { break true }
     } else { false }
@@ -505,40 +505,40 @@ priv fn body_check_std_reach<R: blood_core.Reads + FrontReads>(mut ctx: R, id: b
     let granted = entry_root_ceiling(.Some(pkg))
     for s in 0..callees.len() {
         if !(callees[s] is .Some(callee) && (callee.host_reach & ~granted) != 0u32) { continue }
-        if s >= env.slot.len() { fail blood_core.ReadFault.Inconsistent }
+        if s >= env.slot.len() { fail bloody_core.ReadFault.Inconsistent }
         let row = env.slot[s].to_u64()
-        if row >= env.sig_count() || row >= env.lineages.len() { fail blood_core.ReadFault.Inconsistent }
-        let blood.SigNode.Fn { needs, .. } = env.sig_view(row).node else { continue }
-        let .Some(lin) = qt_lineage(env.lineages[row]) else { fail blood_core.ReadFault.Inconsistent }
-        let .Some(name) = FrontReads.binding(mut ctx, as_id(lin))? else { fail blood_core.ReadFault.Inconsistent }
-        let full = blood.ingest.vis_label(display_name(name))
+        if row >= env.sig_count() || row >= env.lineages.len() { fail bloody_core.ReadFault.Inconsistent }
+        let bloody.SigNode.Fn { needs, .. } = env.sig_view(row).node else { continue }
+        let .Some(lin) = qt_lineage(env.lineages[row]) else { fail bloody_core.ReadFault.Inconsistent }
+        let .Some(name) = FrontReads.binding(mut ctx, as_id(lin))? else { fail bloody_core.ReadFault.Inconsistent }
+        let full = bloody.ingest.vis_label(display_name(name))
         if !body_binding_is_trusted_bridge(mut ctx, name, full)? { continue }
         let asked = body_needs_caps(env, row.to_u32(), needs, target_os_mask)?
         if asked != 0u32 && (asked & ~granted) == 0u32 { continue }
         if only_derived {
             let input = front_load_own(mut ctx, id)?
-            let def = blood.ingest.hydrate_slot_def(input.form, input.targets) ?? fail blood_core.ReadFault.Inconsistent
-            if !(def.kind is blood.DefKind.Impl { derive_site: .Some(_), .. }) { return .None }
+            let def = bloody.ingest.hydrate_slot_def(input.form, input.targets) ?? fail bloody_core.ReadFault.Inconsistent
+            if !(def.kind is bloody.DefKind.Impl { derive_site: .Some(_), .. }) { return .None }
         }
         return .Some(ConductFault.Rejected {
             stage: .Access,
-            diags: [blood.Diag {
+            diags: [bloody.Diag {
                 code: .ServiceWiring,
-                site: blood.Site.Whole,
-                args: [blood.DiagArg.Word { text: "`${full}` uses the machine itself, whatever layer it is given, and this package was not granted that" }],
+                site: bloody.Site.Whole,
+                args: [bloody.DiagArg.Word { text: "`${full}` uses the machine itself, whatever layer it is given, and this package was not granted that" }],
             }],
         })
     }
     .None
 }
 
-priv fn body_check_self_provides<R: blood_core.Reads + FrontReads>(mut ctx: R, id: blood_core.DefId, cost: u32, services: str, provides: Vec<blood.ProvideCheck>) -> Option<ConductFault> fails { blood_core.ReadFault } {
+priv fn body_check_self_provides<R: bloody_core.Reads + FrontReads>(mut ctx: R, id: bloody_core.DefId, cost: u32, services: str, provides: Vec<bloody.ProvideCheck>) -> Option<ConductFault> fails { bloody_core.ReadFault } {
     for pc in provides {
         let no_authority = pc.in_plain_fn || pc.is_parallel
         for pl in pc.layers {
-            if blood.check.provide_layer_cost_allowed(no_authority, pc.avail, pc.ceiling, pc.cap_clamp, cost, pl.ffi_held) { continue }
+            if bloody.check.provide_layer_cost_allowed(no_authority, pc.avail, pc.ceiling, pc.cap_clamp, cost, pl.ffi_held) { continue }
             let lname = match FrontReads.binding(mut ctx, id)? {
-                .Some(name) => blood.ingest.vis_label(display_name(name))
+                .Some(name) => bloody.ingest.vis_label(display_name(name))
                 .None => ""
             }
             return .Some(body_provide_refusal(pc, pl, cost, cost & ~pc.ceiling, lname, services))
@@ -547,39 +547,39 @@ priv fn body_check_self_provides<R: blood_core.Reads + FrontReads>(mut ctx: R, i
     .None
 }
 
-priv fn body_check_entry_providers<R: blood_core.Reads + FrontReads>(mut ctx: R, id: blood_core.DefId, entry_loans: Vec<(blood_core.DefId, u32)>) -> Option<ConductFault> fails { blood_core.ReadFault } {
+priv fn body_check_entry_providers<R: bloody_core.Reads + FrontReads>(mut ctx: R, id: bloody_core.DefId, entry_loans: Vec<(bloody_core.DefId, u32)>) -> Option<ConductFault> fails { bloody_core.ReadFault } {
     let .Some(own_name) = FrontReads.binding(mut ctx, id)? else { return .None }
     let meta = FrontReads.pkg_meta(mut ctx, own_name.pkg)?
     let path = qt_logical_path(meta, own_name)
     let home = display_name(own_name)
-    if path != "" && blood.resolve.realm_bridges(blood.resolve.realm_def_trusted(path, home, Option.Some(qt_pkg_trust(meta)))) {
+    if path != "" && bloody.resolve.realm_bridges(bloody.resolve.realm_def_trusted(path, home, Option.Some(qt_pkg_trust(meta)))) {
         return .None
     }
     let ceiling = entry_root_ceiling(meta)
     for (pid, cost) in entry_loans {
         let missing = cost & ~ceiling
         if missing == 0u32 { continue }
-        if missing == blood.Cap.Ffi.bit() && meta is .Some(rm) && dep_layer_ffi_allowed(mut ctx, rm, own_name.pkg, pid)? { continue }
+        if missing == bloody.Cap.Ffi.bit() && meta is .Some(rm) && dep_layer_ffi_allowed(mut ctx, rm, own_name.pkg, pid)? { continue }
         let pname = match FrontReads.binding(mut ctx, pid)? {
-            .Some(name) => blood.ingest.vis_label(display_name(name))
+            .Some(name) => bloody.ingest.vis_label(display_name(name))
             .None => "this layer"
         }
-        if meta is .Some(pkg) && blood.cap_dots(missing).len() != 0 {
-            let refusal = blood.ServiceRefusal.PackageCaps {
+        if meta is .Some(pkg) && bloody.cap_dots(missing).len() != 0 {
+            let refusal = bloody.ServiceRefusal.PackageCaps {
                 layer: pname, missing, own: missing,
                 is_test: false, external: pkg.is_external, test_caps: pkg.test_caps,
             }
             return .Some(ConductFault.Rejected {
                 stage: .Access,
-                diags: [blood.Diag { code: .ServiceWiring, site: blood.Site.Whole, args: [blood.DiagArg.Refusal { refusal }] }],
+                diags: [bloody.Diag { code: .ServiceWiring, site: bloody.Site.Whole, args: [bloody.DiagArg.Refusal { refusal }] }],
             })
         }
         return .Some(ConductFault.Rejected {
             stage: .Access,
-            diags: [blood.Diag {
+            diags: [bloody.Diag {
                 code: .ServiceWiring,
-                site: blood.Site.Whole,
-                args: [blood.DiagArg.Word { text: "cannot provide `${pname}`: exceeds package capability ceiling" }],
+                site: bloody.Site.Whole,
+                args: [bloody.DiagArg.Word { text: "cannot provide `${pname}`: exceeds package capability ceiling" }],
             }],
         })
     }

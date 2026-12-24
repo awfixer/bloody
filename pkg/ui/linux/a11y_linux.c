@@ -100,7 +100,7 @@ UiLinuxA11y *ui_linux_a11y_create(const char *title) {
     if (title && title[0]) {
         snprintf(a->title, sizeof(a->title), "%s", title);
     } else {
-        snprintf(a->title, sizeof(a->title), "blood-ui");
+        snprintf(a->title, sizeof(a->title), "bloody-ui");
     }
     DBusError err;
     dbus_error_init(&err);

@@ -1,6 +1,6 @@
 /// Tests separating rewrite availability (`FixAvailability`) from CLI `--fix` support
 /// (`LintFinding.fixable`) across all rules, renderers, and `lint --fix --dry-run`.
-namespace blood.lint;
+namespace bloody.lint;
 
 priv struct ExprRewriteCase {
     rule: RuleId
@@ -19,7 +19,7 @@ priv fn expr_rewrite_cases() -> Vec<ExprRewriteCase> {
     ]
 }
 
-priv fn finding_for_fix_check(rule: RuleId, severity: Severity, site: blood.Site) -> LintFinding {
+priv fn finding_for_fix_check(rule: RuleId, severity: Severity, site: bloody.Site) -> LintFinding {
     LintFinding {
         rule,
         severity,
@@ -30,7 +30,7 @@ priv fn finding_for_fix_check(rule: RuleId, severity: Severity, site: blood.Site
 }
 
 priv fn make_fix_temp_dir(tag: str) -> str needs { std.os.Libc } fails { std.os.Errno } {
-    let base = blood.drive_core.env_text("TMPDIR")
+    let base = bloody.drive_core.env_text("TMPDIR")
     std.os.temp_dir(if base != "" { base } else { "/tmp" }, tag)?
 }
 
@@ -38,18 +38,18 @@ priv fn run_dry_lint_case(
     dir: str,
     name: str,
     src: str,
-    fix: Option<blood.drive.Apply>,
-    format: blood.diag.RenderFormat,
-    id: blood.emit.BinaryIdentity,
-) -> (blood.diag.Rendered, str) needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
+    fix: Option<bloody.drive.Apply>,
+    format: bloody.diag.RenderFormat,
+    id: bloody.emit.BinaryIdentity,
+) -> (bloody.diag.Rendered, str) needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
     let root = "$dir/$name-app"
     let db = "$dir/$name-db"
-    blood.drive.b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
-    blood.drive.b2b_put(root, "lib.bd", src)
-    let base_inv = blood.drive.b2b_inv(db, blood.drive.Command.Lint { targets: ["lib.bd"], fix })
-    let inv = blood.drive.CliInvocation { format, ..base_inv }
-    let out = blood.drive.b2b_lint(root, inv, id)
-    let after = blood.drive.b2b_read(root, "lib.bd")
+    bloody.drive.b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
+    bloody.drive.b2b_put(root, "lib.bd", src)
+    let base_inv = bloody.drive.b2b_inv(db, bloody.drive.Command.Lint { targets: ["lib.bd"], fix })
+    let inv = bloody.drive.CliInvocation { format, ..base_inv }
+    let out = bloody.drive.b2b_lint(root, inv, id)
+    let after = bloody.drive.b2b_read(root, "lib.bd")
     (out, after)
 }
 
@@ -68,8 +68,8 @@ test "separates rewrite availability from CLI fix support across every rule" {
     let decl_count = 0u64
     let none_count = 0u64
     for row in RULE_META {
-        let at_expr = finding_for_fix_check(row.rule, row.severity, blood.Site.Expr { id: 0 })
-        let at_whole = finding_for_fix_check(row.rule, row.severity, blood.Site.Whole)
+        let at_expr = finding_for_fix_check(row.rule, row.severity, bloody.Site.Expr { id: 0 })
+        let at_whole = finding_for_fix_check(row.rule, row.severity, bloody.Site.Whole)
         if row.rule is RuleId.UnmarkedCopy {
             decl_count += 1
             assert LintFinding.fix_availability(at_whole) is .DeclEdit
@@ -105,7 +105,7 @@ test "separates rewrite availability from CLI fix support across every rule" {
     assert decl_count == 1
     assert none_count == 56
     assert expr_count + decl_count + none_count == RULE_META.len()
-    let gated = finding_for_fix_check(RuleId.NeedlessClone, Severity.Advice, blood.Site.Expr { id: 0 })
+    let gated = finding_for_fix_check(RuleId.NeedlessClone, Severity.Advice, bloody.Site.Expr { id: 0 })
     assert LintFinding.fix_availability(gated) is .None
     assert !LintFinding.fixable(gated)
     assert LintFinding.fix(gated) is .None
@@ -113,29 +113,29 @@ test "separates rewrite availability from CLI fix support across every rule" {
 
 // Title kept stable for test-identity continuity after wiring ExprRewrite into `bdc lint --fix`.
 test "keeps all six expression rewrites non-fixable in reports while preserving rewrite anchors" {
-    let empty_ctx = Map.new<str, blood.diag.DiagSpanContext>()
+    let empty_ctx = Map.new<str, bloody.diag.DiagSpanContext>()
     for row in expr_rewrite_cases() {
-        let finding = finding_for_fix_check(row.rule, row.severity, blood.Site.Expr { id: 4 })
+        let finding = finding_for_fix_check(row.rule, row.severity, bloody.Site.Expr { id: 4 })
         assert LintFinding.fix_availability(finding) is .ExprRewrite
         assert LintFinding.fixable(finding)
         assert LintFinding.fix(finding) is .Some(fx) && fx.pattern == row.pattern && fx.to == row.to
         let rep = LintReport { findings: [finding] }
         assert LintReport.count_fixable(rep) == 1
-        let json = blood.diag.render_lint_with_contexts(rep, empty_ctx, .Json)
+        let json = bloody.diag.render_lint_with_contexts(rep, empty_ctx, .Json)
         assert json.text.contains("\"rule\":\"${row.code}\"")
         assert json.text.contains("\"fixable\":true")
         assert !json.text.contains("\"fixable\":false")
         assert (try std.json.decode<std.json.Value>(json.text.trim())).ok() is .Some
-        let tty = blood.diag.render_lint_with_contexts(rep, empty_ctx, .Tty)
+        let tty = bloody.diag.render_lint_with_contexts(rep, empty_ctx, .Tty)
         assert tty.text.contains("fix: 1 with `bdc lint --fix`")
     }
-    let decl = finding_for_fix_check(RuleId.UnmarkedCopy, Severity.Advice, blood.Site.Whole)
+    let decl = finding_for_fix_check(RuleId.UnmarkedCopy, Severity.Advice, bloody.Site.Whole)
     let decl_rep = LintReport { findings: [decl] }
     assert LintReport.count_fixable(decl_rep) == 1
-    let decl_json = blood.diag.render_lint_with_contexts(decl_rep, empty_ctx, .Json)
+    let decl_json = bloody.diag.render_lint_with_contexts(decl_rep, empty_ctx, .Json)
     assert decl_json.text.contains("\"rule\":\"unmarked_copy\"")
     assert decl_json.text.contains("\"fixable\":true")
-    let decl_tty = blood.diag.render_lint_with_contexts(decl_rep, empty_ctx, .Tty)
+    let decl_tty = bloody.diag.render_lint_with_contexts(decl_rep, empty_ctx, .Tty)
     assert decl_tty.text.contains("fix: 1 with `bdc lint --fix`")
 }
 
@@ -143,7 +143,7 @@ test "reports expression rules as unported and non-fixable under lint fix dry ru
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = make_fix_temp_dir("lint-fix-expr-dry")?
         defer { let _ = try std.os.remove_all(dir) }
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 0x31, b: 0x42, c: 0x53, d: 0x64 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 0x31, b: 0x42, c: 0x53, d: 0x64 }, "")?
 
         // 1. RedundantSelfCopy: warning, planned by CLI `--fix --dry-run` without modifying disk.
         let rsc_src = "namespace app;\npub fn keep(x: u64) -> u64 { x.clone() }\n"
@@ -251,7 +251,7 @@ test "keeps unmarked copy eligible for declaration edits under lint fix dry run"
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = make_fix_temp_dir("lint-fix-decl-dry")?
         defer { let _ = try std.os.remove_all(dir) }
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 0x32, b: 0x43, c: 0x54, d: 0x65 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 0x32, b: 0x43, c: 0x54, d: 0x65 }, "")?
 
         let decl_src = "namespace app;\n\nstruct Point {\n    x: u64\n    y: u64\n}\n\npub fn keep(p: Point) -> Point { p }\n"
         let (decl_json, decl_after) = run_dry_lint_case(dir, "decl", decl_src, .Some(.DryRun), .Json, id)
@@ -317,20 +317,20 @@ priv fn run_apply_lint_case(
     dir: str,
     name: str,
     src: str,
-    id: blood.emit.BinaryIdentity,
-) -> (blood.diag.Rendered, str, blood.diag.Rendered, str) needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
+    id: bloody.emit.BinaryIdentity,
+) -> (bloody.diag.Rendered, str, bloody.diag.Rendered, str) needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
     let root = "$dir/$name-app"
     let db = "$dir/$name-db"
-    blood.drive.b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
-    blood.drive.b2b_put(root, "lib.bd", src)
-    let inv = blood.drive.CliInvocation {
+    bloody.drive.b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
+    bloody.drive.b2b_put(root, "lib.bd", src)
+    let inv = bloody.drive.CliInvocation {
         format: .Json,
-        ..blood.drive.b2b_inv(db, blood.drive.Command.Lint { targets: ["lib.bd"], fix: .Some(.Commit) })
+        ..bloody.drive.b2b_inv(db, bloody.drive.Command.Lint { targets: ["lib.bd"], fix: .Some(.Commit) })
     }
-    let first = blood.drive.b2b_lint(root, inv, id)
-    let after1 = blood.drive.b2b_read(root, "lib.bd")
-    let second = blood.drive.b2b_lint(root, inv, id)
-    let after2 = blood.drive.b2b_read(root, "lib.bd")
+    let first = bloody.drive.b2b_lint(root, inv, id)
+    let after1 = bloody.drive.b2b_read(root, "lib.bd")
+    let second = bloody.drive.b2b_lint(root, inv, id)
+    let after2 = bloody.drive.b2b_read(root, "lib.bd")
     (first, after1, second, after2)
 }
 
@@ -338,7 +338,7 @@ test "lint --fix keeps comments around dead Arena bodies" {
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = make_fix_temp_dir("lint-fix-arena-comments")?
         defer { let _ = try std.os.remove_all(dir) }
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 0x71, b: 0x82, c: 0x93, d: 0xa4 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 0x71, b: 0x82, c: 0x93, d: 0xa4 }, "")?
         let src = """
             namespace std.mem
             service Arena {}
@@ -382,10 +382,10 @@ test "applies needless_clone and redundant_self_copy expression rewrites cleanly
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = make_fix_temp_dir("lint-fix-expr-nc")?
         defer { let _ = try std.os.remove_all(dir) }
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 0x41, b: 0x52, c: 0x63, d: 0x74 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 0x41, b: 0x52, c: 0x63, d: 0x74 }, "")?
 
         // NeedlessClone (literal and last-use local): strips `.clone()` (matched via `$$x.copy()`
-        // and `blood.builtin_copy_member`), never emits `.copy()`, keeps needed clones, and is idempotent.
+        // and `bloody.builtin_copy_member`), never emits `.copy()`, keeps needed clones, and is idempotent.
         let nc_src = "namespace app;\n// café 🦀 utf-8 prefix\nstruct Label { text: str }\npub fn lit() -> str { \"café\".clone() }\npub fn last_use() -> Label {\n    let a = Label { text: \"hi\" }\n    let b = a.clone()\n    b\n}\npub fn keep_needed(s: str) -> (str, str) {\n    let first = s.clone()\n    let second = s.clone()\n    (first, second)\n}\n"
         let nc_want = "namespace app;\n// café 🦀 utf-8 prefix\nstruct Label { text: str }\npub fn lit() -> str { \"café\" }\npub fn last_use() -> Label {\n    let a = Label { text: \"hi\" }\n    let b = a\n    b\n}\npub fn keep_needed(s: str) -> (str, str) {\n    let first = s.clone()\n    let second = s.clone()\n    (first, second)\n}\n"
         let (r1, a1, r2, a2) = run_apply_lint_case(dir, "nc", nc_src, id)
@@ -424,7 +424,7 @@ test "converges nested expression rewrites, mixed decl edits, and needless_get_c
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = make_fix_temp_dir("lint-fix-expr-nest")?
         defer { let _ = try std.os.remove_all(dir) }
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 0x42, b: 0x53, c: 0x64, d: 0x75 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 0x42, b: 0x53, c: 0x64, d: 0x75 }, "")?
 
         // Nested same-rule (`x.clone().clone()` and nested `provide { Arena }`), nested cross-rule
         // (`provide { Arena } { x.clone() }`), precedence, statement/defer/empty blocks preserving
@@ -468,20 +468,20 @@ test "converges nested expression rewrites, mixed decl edits, and needless_get_c
         // `get_view` and leaves the escaping `get_cloned` untouched.
         let std_root = "$dir/gc-std-ws"
         let std_db = "$dir/gc-std-db"
-        blood.drive.b2b_put(std_root, "workspace.bd", "Workspace { members: [\"std\", \".\"] }\n")
-        blood.drive.b2b_put(std_root, "package.bd", "Package { name: \"app\", batches: [Batch { name: \"src\", include: [\"src/*.bd\"] }] }\n")
-        blood.drive.b2b_put(std_root, "std/package.bd", "Package { name: \"std\", trust: .Std }\n")
-        blood.drive.b2b_put(std_root, "std/map.bd", "namespace std;\n@derive(Copy) enum std.Option<T> { None, Some { value: T } }\n@derive(Copy) struct std.Map<K, V> { n: u64 }\npub fn std.Map.get_cloned<K, V>(m: std.Map<K, V>, k: K) -> std.Option<V> { std.Option.None }\npub fn std.Map.get_view<K, V>(m: std.Map<K, V>, k: K) -> std.Option<view V> { std.Option.None }\n")
+        bloody.drive.b2b_put(std_root, "workspace.bd", "Workspace { members: [\"std\", \".\"] }\n")
+        bloody.drive.b2b_put(std_root, "package.bd", "Package { name: \"app\", batches: [Batch { name: \"src\", include: [\"src/*.bd\"] }] }\n")
+        bloody.drive.b2b_put(std_root, "std/package.bd", "Package { name: \"std\", trust: .Std }\n")
+        bloody.drive.b2b_put(std_root, "std/map.bd", "namespace std;\n@derive(Copy) enum std.Option<T> { None, Some { value: T } }\n@derive(Copy) struct std.Map<K, V> { n: u64 }\npub fn std.Map.get_cloned<K, V>(m: std.Map<K, V>, k: K) -> std.Option<V> { std.Option.None }\npub fn std.Map.get_view<K, V>(m: std.Map<K, V>, k: K) -> std.Option<view V> { std.Option.None }\n")
         let std_app_src = "namespace app;\npub fn mix(m: std.Map<u64, str>, k: u64) -> std.Option<str> {\n    let _ = if m.get_cloned(k) is .Some(v) { v.len } else { 0u64 }\n    m.get_cloned(k)\n}\n"
-        blood.drive.b2b_put(std_root, "src/lib.bd", std_app_src)
-        let std_inv = blood.drive.CliInvocation {
+        bloody.drive.b2b_put(std_root, "src/lib.bd", std_app_src)
+        let std_inv = bloody.drive.CliInvocation {
             format: .Json,
-            ..blood.drive.b2b_inv(std_db, blood.drive.Command.Lint { targets: ["src/lib.bd"], fix: .Some(.Commit) })
+            ..bloody.drive.b2b_inv(std_db, bloody.drive.Command.Lint { targets: ["src/lib.bd"], fix: .Some(.Commit) })
         }
-        let g1 = blood.drive.b2b_lint(std_root, std_inv, id)
-        let ga1 = blood.drive.b2b_read(std_root, "src/lib.bd")
-        let g2 = blood.drive.b2b_lint(std_root, std_inv, id)
-        let ga2 = blood.drive.b2b_read(std_root, "src/lib.bd")
+        let g1 = bloody.drive.b2b_lint(std_root, std_inv, id)
+        let ga1 = bloody.drive.b2b_read(std_root, "src/lib.bd")
+        let g2 = bloody.drive.b2b_lint(std_root, std_inv, id)
+        let ga2 = bloody.drive.b2b_read(std_root, "src/lib.bd")
         assert g1.code == 0u8
         assert g1.text.contains("\"written\": true")
         assert g1.text.contains("\"sites\": 1")
@@ -494,18 +494,18 @@ test "converges nested expression rewrites, mixed decl edits, and needless_get_c
         // companion method even when trusted `std` is present, so the rewrite stays unapplied.
         let sh_root = "$dir/gc-shadow-ws"
         let sh_db = "$dir/gc-shadow-db"
-        blood.drive.b2b_put(sh_root, "workspace.bd", "Workspace { members: [\"std\", \".\"] }\n")
-        blood.drive.b2b_put(sh_root, "package.bd", "Package { name: \"app\", batches: [Batch { name: \"src\", include: [\"src/*.bd\"] }] }\n")
-        blood.drive.b2b_put(sh_root, "std/package.bd", "Package { name: \"std\", trust: .Std }\n")
-        blood.drive.b2b_put(sh_root, "std/map.bd", "namespace std;\n@derive(Copy) enum std.Option<T> { None, Some { value: T } }\n@derive(Copy) struct std.Map<K, V> { n: u64 }\npub fn std.Map.get_cloned<K, V>(m: std.Map<K, V>, k: K) -> std.Option<V> { std.Option.None }\npub fn std.Map.get_view<K, V>(m: std.Map<K, V>, k: K) -> std.Option<view V> { std.Option.None }\n")
+        bloody.drive.b2b_put(sh_root, "workspace.bd", "Workspace { members: [\"std\", \".\"] }\n")
+        bloody.drive.b2b_put(sh_root, "package.bd", "Package { name: \"app\", batches: [Batch { name: \"src\", include: [\"src/*.bd\"] }] }\n")
+        bloody.drive.b2b_put(sh_root, "std/package.bd", "Package { name: \"std\", trust: .Std }\n")
+        bloody.drive.b2b_put(sh_root, "std/map.bd", "namespace std;\n@derive(Copy) enum std.Option<T> { None, Some { value: T } }\n@derive(Copy) struct std.Map<K, V> { n: u64 }\npub fn std.Map.get_cloned<K, V>(m: std.Map<K, V>, k: K) -> std.Option<V> { std.Option.None }\npub fn std.Map.get_view<K, V>(m: std.Map<K, V>, k: K) -> std.Option<view V> { std.Option.None }\n")
         let sh_app_src = "namespace std;\npriv fn std.Map.get_view<K, V>(m: std.Map<K, V>, k: K) -> std.Option<view V> { std.Option.None }\nnamespace app;\npub fn peek(m: std.Map<u64, str>, k: u64) -> u64 {\n    if m.get_cloned(k) is .Some(v) { v.len } else { 0u64 }\n}\n"
-        blood.drive.b2b_put(sh_root, "src/lib.bd", sh_app_src)
-        let sh_inv = blood.drive.CliInvocation {
+        bloody.drive.b2b_put(sh_root, "src/lib.bd", sh_app_src)
+        let sh_inv = bloody.drive.CliInvocation {
             format: .Json,
-            ..blood.drive.b2b_inv(sh_db, blood.drive.Command.Lint { targets: ["src/lib.bd"], fix: .Some(.Commit) })
+            ..bloody.drive.b2b_inv(sh_db, bloody.drive.Command.Lint { targets: ["src/lib.bd"], fix: .Some(.Commit) })
         }
-        let s1 = blood.drive.b2b_lint(sh_root, sh_inv, id)
-        let sa1 = blood.drive.b2b_read(sh_root, "src/lib.bd")
+        let s1 = bloody.drive.b2b_lint(sh_root, sh_inv, id)
+        let sa1 = bloody.drive.b2b_read(sh_root, "src/lib.bd")
         assert s1.code == 0u8
         assert !s1.text.contains("\"written\": true")
         assert s1.text.contains("\"unported\": 1")
@@ -517,23 +517,23 @@ test "multi-pass lint --fix preserves outside unapplied labels and deduplicates 
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = make_fix_temp_dir("lint-fix-mp-keep")?
         defer { let _ = try std.os.remove_all(dir) }
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 0x43, b: 0x54, c: 0x65, d: 0x76 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 0x43, b: 0x54, c: 0x65, d: 0x76 }, "")?
 
         let root = "$dir/app"
         let db = "$dir/db"
-        blood.drive.b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
+        bloody.drive.b2b_put(root, "package.bd", "Package { name: \"app\", version: \"0.1.0\" }\n")
         // `a.bd` needs two passes (`x.clone().clone()`) and has a same-line unmarkable struct `P`.
-        blood.drive.b2b_put(root, "a.bd", "namespace app;\nfn z() -> u64 { 0u64 } struct P { a: u64 }\npub fn dup(x: u64) -> u64 { let _ = z(); x.clone().clone() }\n")
+        bloody.drive.b2b_put(root, "a.bd", "namespace app;\nfn z() -> u64 { 0u64 } struct P { a: u64 }\npub fn dup(x: u64) -> u64 { let _ = z(); x.clone().clone() }\n")
         // `b.bd` has no edits in pass 0 (so it is outside `relint_paths`) and one unapplied
         // non-std `get_cloned` rewrite whose label must survive pass 1 convergence.
-        blood.drive.b2b_put(root, "b.bd", "namespace std;\n@derive(Copy)\nenum Option<T> { None, Some { value: T } }\n@derive(Copy)\nstruct Map<K, V> { n: u64 }\nfn std.Map.get_cloned<K, V>(m: Map<K, V>, k: K) -> Option<V> { Option.None }\nfn std.Map.get_view<K, V>(m: Map<K, V>, k: K) -> Option<view V> { Option.None }\nnamespace app;\npub fn peek(m: std.Map<u64, str>, k: u64) -> u64 { if m.get_cloned(k) is .Some(v) { v.len } else { 0u64 } }\n")
-        let inv = blood.drive.CliInvocation {
+        bloody.drive.b2b_put(root, "b.bd", "namespace std;\n@derive(Copy)\nenum Option<T> { None, Some { value: T } }\n@derive(Copy)\nstruct Map<K, V> { n: u64 }\nfn std.Map.get_cloned<K, V>(m: Map<K, V>, k: K) -> Option<V> { Option.None }\nfn std.Map.get_view<K, V>(m: Map<K, V>, k: K) -> Option<view V> { Option.None }\nnamespace app;\npub fn peek(m: std.Map<u64, str>, k: u64) -> u64 { if m.get_cloned(k) is .Some(v) { v.len } else { 0u64 } }\n")
+        let inv = bloody.drive.CliInvocation {
             format: .Json,
-            ..blood.drive.b2b_inv(db, blood.drive.Command.Lint { targets: ["a.bd", "b.bd"], fix: .Some(.Commit) })
+            ..bloody.drive.b2b_inv(db, bloody.drive.Command.Lint { targets: ["a.bd", "b.bd"], fix: .Some(.Commit) })
         }
-        let out = blood.drive.b2b_lint(root, inv, id)
-        let a_after = blood.drive.b2b_read(root, "a.bd")
-        let b_after = blood.drive.b2b_read(root, "b.bd")
+        let out = bloody.drive.b2b_lint(root, inv, id)
+        let a_after = bloody.drive.b2b_read(root, "a.bd")
+        let b_after = bloody.drive.b2b_read(root, "b.bd")
         assert a_after.contains("x }") && !a_after.contains(".clone()")
         assert b_after.contains("m.get_cloned(k)")
         assert out.text.contains("\"written\": true")
@@ -546,7 +546,7 @@ test "lint --fix keeps a Copy clone needed to snapshot across a later mutating a
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = make_fix_temp_dir("lint-fix-call-order")?
         defer { let _ = try std.os.remove_all(dir) }
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 0x44, b: 0x55, c: 0x66, d: 0x77 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 0x44, b: 0x55, c: 0x66, d: 0x77 }, "")?
 
         let src = """
             namespace app;

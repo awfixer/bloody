@@ -1,16 +1,16 @@
 /// Tests for `manifest.bd`'s package files: a manifest file decodes with no new grammar, an
 /// unknown field or capability is refused rather than dropped, and a checkout's own package files
 /// load its modules.
-namespace blood.drive_core;
+namespace bloody.drive_core;
 
 test "a package manifest decodes caps, a dep edge and a native link" {
-    let p = pkg_decode("Package {\n  name: \"example\"\n  version: \"0.2.0\"\n  entry: \"example.main\"\n  caps: [.Fs, .Process]\n  test_caps: [.Net]\n  deps: [\n    Dep { name: \"ui\", source: .Git { url: \"https://example.com/blood-ui\", version: \"0.4.0\", rev: \"v0.4.0\", hash: \"blake3:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\" }, caps: [.Clock, .Stdio], allow_ffi: true }\n  ]\n  ffi: .Some { value: Ffi { symbols: [\"example_*\"]\n    macos: Link { c_sources: [\"platform/mac/sys_mac.m\"], include_dirs: [\"platform/mac\"], c_flags: [\"-fobjc-arc\"], frameworks: [\"AVFoundation\", \"Carbon\"] } } }\n}\n")?
+    let p = pkg_decode("Package {\n  name: \"example\"\n  version: \"0.2.0\"\n  entry: \"example.main\"\n  caps: [.Fs, .Process]\n  test_caps: [.Net]\n  deps: [\n    Dep { name: \"ui\", source: .Git { url: \"https://example.com/bdc-ui\", version: \"0.4.0\", rev: \"v0.4.0\", hash: \"blake3:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069\" }, caps: [.Clock, .Stdio], allow_ffi: true }\n  ]\n  ffi: .Some { value: Ffi { symbols: [\"example_*\"]\n    macos: Link { c_sources: [\"platform/mac/sys_mac.m\"], include_dirs: [\"platform/mac\"], c_flags: [\"-fobjc-arc\"], frameworks: [\"AVFoundation\", \"Carbon\"] } } }\n}\n")?
     assert p.name == "example" && p.version == "0.2.0" && p.entry == "example.main"
     assert p.src == ""
     assert p.caps is Option.Some(caps) && caps.len() == 2 && caps[0] == Cap.Fs && caps[1] == Cap.Process
     assert p.test_caps is Option.Some(tests) && tests.len() == 1 && tests[0] == Cap.Net
     assert p.deps.len() == 1 && p.deps[0].name == "ui"
-    assert p.deps[0].source is DepSource.Git { url: "https://example.com/blood-ui", version: "0.4.0", rev: "v0.4.0", hash: "blake3:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069", .. }
+    assert p.deps[0].source is DepSource.Git { url: "https://example.com/bdc-ui", version: "0.4.0", rev: "v0.4.0", hash: "blake3:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069", .. }
     assert p.deps[0].allow_ffi && p.deps[0].caps.len() == 2 && p.deps[0].caps[0] == Cap.Clock
     match p.ffi {
         Option.Some(f) => {
@@ -134,44 +134,44 @@ test "an omitted caps derives host authority locally, and external trees derive 
         pkg_test_put(mut d, "repo/main.bd", "namespace app; fn main() -> u64 { 0 }")?
         let derived = pkg_discover(mut d, "repo")?.pkgs[0]
         assert derived.caps == pkg_derived_caps() && derived.test_caps == 0u32
-        assert (derived.caps & blood.Cap.Fs.bit()) != 0u32 && (derived.caps & blood.Cap.Stdio.bit()) != 0u32
-        assert (derived.caps & (blood.Cap.Ffi.bit() | blood.Cap.Unsafe.bit())) == 0u32
+        assert (derived.caps & bloody.Cap.Fs.bit()) != 0u32 && (derived.caps & bloody.Cap.Stdio.bit()) != 0u32
+        assert (derived.caps & (bloody.Cap.Ffi.bit() | bloody.Cap.Unsafe.bit())) == 0u32
 
         let pure = mem_files()
         pkg_test_put(mut pure, "repo/package.bd", "Package { name: \"app\", caps: [] }\n")?
         pkg_test_put(mut pure, "repo/main.bd", "namespace app; fn main() -> u64 { 0 }")?
         assert pkg_discover(mut pure, "repo")?.pkgs[0].caps == 0u32
 
-        assert pkg_caps_declared(".blood/pkgs/abc", Option<Vec<Cap>>.None) == 0u32
+        assert pkg_caps_declared(".bdc/pkgs/abc", Option<Vec<Cap>>.None) == 0u32
         assert pkg_caps_declared("apps/demo", Option<Vec<Cap>>.None) == pkg_derived_caps()
         assert pkg_caps_declared("apps/demo", Option.Some([])) == 0u32
-        assert pkg_caps_declared(".blood/pkgs/abc", Option.Some([Cap.Fs])) == blood.Cap.Fs.bit()
+        assert pkg_caps_declared(".bdc/pkgs/abc", Option.Some([Cap.Fs])) == bloody.Cap.Fs.bit()
     }
 }
 
 /// The directory spelling is a security boundary, not cosmetics: every way a fetched dep's path can
 /// be written must answer "external" (default-deny), and the cache root itself is external too.
 test "an external package directory is recognized in every spelling, the cache root included" {
-    for dir in [".blood/pkgs/abc", ".blood\\pkgs\\abc", "./.blood/pkgs/abc", ".blood/./pkgs/abc", ".blood/pkgs"] {
+    for dir in [".bdc/pkgs/abc", ".bdc\\pkgs\\abc", "./.bdc/pkgs/abc", ".bdc/./pkgs/abc", ".bdc/pkgs"] {
         assert pkg_external_dir(dir)
         assert pkg_caps_declared(dir, Option<Vec<Cap>>.None) == 0u32
     }
-    assert !pkg_external_dir(".blood")
-    assert !pkg_external_dir(".blood/pkgsx/abc")
+    assert !pkg_external_dir(".bdc")
+    assert !pkg_external_dir(".bdc/pkgsx/abc")
     assert !pkg_external_dir("pkg/ui")
 }
 
-/// A workspace may not list the package cache as a member: `.blood/pkgs` is where fetched deps are
+/// A workspace may not list the package cache as a member: `.bdc/pkgs` is where fetched deps are
 /// mounted, so a member there would load a tree no `Dep` edge granted, and the cache root itself
 /// would otherwise dodge `pkg_external_dir`'s default-deny by having no hash segment.
-test "a workspace member may not name the package cache under .blood" {
+test "a workspace member may not name the package cache under .bdc" {
     provide { std.os.Libc } {
         let d = mem_files()
         pkg_test_put(mut d, "r/package.bd", "Package { name: \"app\", entry: \"app.main\" }\n")?
         pkg_test_put(mut d, "r/main.bd", "namespace app; fn main() -> u64 { 0 }")?
-        pkg_test_put(mut d, "r/.blood/pkgs/package.bd", "Package { name: \"cache\", caps: [] }\n")?
-        pkg_test_put(mut d, "r/.blood/pkgs/e.bd", "namespace cache; fn e() -> u64 { 1 }")?
-        for member in [".blood", ".blood/pkgs", "./.blood/pkgs", ".blood/./pkgs"] {
+        pkg_test_put(mut d, "r/.bdc/pkgs/package.bd", "Package { name: \"cache\", caps: [] }\n")?
+        pkg_test_put(mut d, "r/.bdc/pkgs/e.bd", "namespace cache; fn e() -> u64 { 1 }")?
+        for member in [".bdc", ".bdc/pkgs", "./.bdc/pkgs", ".bdc/./pkgs"] {
             pkg_test_put(mut d, "r/workspace.bd", "Workspace { members: [\"${member}\"] }\n")?
             let refused = try { let _ = pkg_shape(mut d, "r")?; false } catch {
                 WorkspaceFault.Malformed { at, .. } => at.contains("package cache")
@@ -215,8 +215,8 @@ test "a lone root that writes caps: [] still refuses an external Dep edge asking
     assert grant.caps is Option.Some(own) && own.len() == 0
     let ext = pkg_decode("Package { name: \"ext\" }\n")?
     ext.caps = Option<Vec<Cap>>.Some([Cap.Fs])
-    let refused = try { let _ = pkg_caps_gate([PkgFound { dir: ".", manifest: grant }, PkgFound { dir: ".blood/pkgs/abc", manifest: ext }])?; false } catch {
-        blood.drive.ManifestRefusal.CapEscalation { dep, .. } => dep == "ext"
+    let refused = try { let _ = pkg_caps_gate([PkgFound { dir: ".", manifest: grant }, PkgFound { dir: ".bdc/pkgs/abc", manifest: ext }])?; false } catch {
+        bloody.drive.ManifestRefusal.CapEscalation { dep, .. } => dep == "ext"
         _ => ?
     }
     assert refused
@@ -227,7 +227,7 @@ test "a lone root that writes caps: [] still refuses an external Dep edge asking
     let open = pkg_root_grant(open_pkg, open_edges)
     let ext_open = pkg_decode("Package { name: \"ext\" }\n")?
     ext_open.caps = Option<Vec<Cap>>.Some([Cap.Fs])
-    pkg_caps_gate([PkgFound { dir: ".", manifest: open }, PkgFound { dir: ".blood/pkgs/abc", manifest: ext_open }])?
+    pkg_caps_gate([PkgFound { dir: ".", manifest: open }, PkgFound { dir: ".bdc/pkgs/abc", manifest: ext_open }])?
 }
 
 test "an unknown field is refused instead of dropped" {
@@ -405,7 +405,7 @@ test "a checkout read from its own package files names the compiler and stages n
             let disk = system_disk()
             let prog = pkg_discover(mut disk, root.clone())?
             match prog.root {
-                Option.Some(r) => assert r.name == "blood" && r.entry == "blood.drive.main"
+                Option.Some(r) => assert r.name == "bloody" && r.entry == "bloody.drive.main"
                 Option.None => assert false
             }
             let files = pkg_discover(mut disk, root.clone())?.files
@@ -425,7 +425,7 @@ test "a checkout read from its own package files names the compiler and stages n
                 if p.root == "compiler" { b2_entry = p.entry.clone() }
                 if p.root == "pkg/ui" { ui_ffi = p.allow_ffi }
             }
-            assert prog.pkgs.len() >= 11 && b2_entry == "blood.drive.main" && ui_ffi
+            assert prog.pkgs.len() >= 11 && b2_entry == "bloody.drive.main" && ui_ffi
         }
     }
 }
@@ -458,7 +458,7 @@ test "a Dep without allow_ffi withholds its target's ffi until the edge grants i
 
 /// One checkout whose `app` manifest is `app` (its `lib` edge grants whatever it writes) while
 /// `lib`'s own manifest is `lib`: its `CapEscalation` refusal, or None when that graph loads.
-priv fn pkg_test_edge_refusal(app: str, lib: str) -> Option<blood.drive.ManifestRefusal> needs { std.os.Libc } fails { IoFailed, WorkspaceFault, blood.drive.ManifestRefusal } {
+priv fn pkg_test_edge_refusal(app: str, lib: str) -> Option<bloody.drive.ManifestRefusal> needs { std.os.Libc } fails { IoFailed, WorkspaceFault, bloody.drive.ManifestRefusal } {
     let d = mem_files()
     pkg_test_put(mut d, "repo/workspace.bd", "Workspace { members: [\"app\", \"lib\", \"deep\"] }\n")?
     pkg_test_put(mut d, "repo/app/package.bd", app)?
@@ -469,10 +469,10 @@ priv fn pkg_test_edge_refusal(app: str, lib: str) -> Option<blood.drive.Manifest
     pkg_test_put(mut d, "repo/deep/src/d.bd", "namespace deep; fn d() -> u64 { 1 }")?
     try {
         let _ = pkg_discover(mut d, "repo")?.files
-        Option<blood.drive.ManifestRefusal>.None
+        Option<bloody.drive.ManifestRefusal>.None
     } catch {
-        blood.drive.ManifestRefusal.CapEscalation { manifest, dep, missing_edge, missing_own, test_only } =>
-            Option<blood.drive.ManifestRefusal>.Some(blood.drive.ManifestRefusal.CapEscalation { manifest, dep, missing_edge, missing_own, test_only })
+        bloody.drive.ManifestRefusal.CapEscalation { manifest, dep, missing_edge, missing_own, test_only } =>
+            Option<bloody.drive.ManifestRefusal>.Some(bloody.drive.ManifestRefusal.CapEscalation { manifest, dep, missing_edge, missing_own, test_only })
         other => fail other
     }
 }
@@ -483,10 +483,10 @@ test "a dependency edge may not grant less than its target claims or hands on" {
     provide { std.os.Libc } {
         let app = "Package { name: \"app\", caps: [.Fs], deps: [Dep { name: \"lib\", caps: [.Fs] }] }\n"
         let claims = pkg_test_edge_refusal(app, "Package { name: \"lib\", caps: [.Fs, .Net] }\n")?
-        assert claims is Option.Some(blood.drive.ManifestRefusal.CapEscalation { manifest, dep, missing_edge, missing_own, test_only })
+        assert claims is Option.Some(bloody.drive.ManifestRefusal.CapEscalation { manifest, dep, missing_edge, missing_own, test_only })
             && manifest == "app/package.bd" && dep == "lib" && missing_edge == ["Net"] && missing_own == ["Net"] && !test_only
         let onward = pkg_test_edge_refusal(app, "Package { name: \"lib\", deps: [Dep { name: \"deep\", caps: [.Clock] }] }\n")?
-        assert onward is Option.Some(blood.drive.ManifestRefusal.CapEscalation { missing_edge, missing_own, .. })
+        assert onward is Option.Some(bloody.drive.ManifestRefusal.CapEscalation { missing_edge, missing_own, .. })
             && missing_edge == ["Clock"] && missing_own == ["Clock"]
         assert pkg_test_edge_refusal(app, "Package { name: \"lib\", caps: [.Fs] }\n")? is Option.None
     }
@@ -503,7 +503,7 @@ test "a package cannot grant a dependency a capability it does not declare itsel
         pkg_test_put(mut d, "repo/app/src/a.bd", "namespace app; fn a() -> u64 { 1 }")?
         pkg_test_put(mut d, "repo/lib/src/l.bd", "namespace lib; fn l() -> u64 { 1 }")?
         let refused = try { let _ = pkg_discover(mut d, "repo")?.files; false } catch {
-            blood.drive.ManifestRefusal.CapEscalation { manifest, dep, missing_edge, missing_own, test_only } =>
+            bloody.drive.ManifestRefusal.CapEscalation { manifest, dep, missing_edge, missing_own, test_only } =>
                 manifest == "app/package.bd" && dep == "lib" && missing_edge.len() == 0 && missing_own == ["Fs"] && !test_only
             _ => ?
         }
@@ -526,10 +526,10 @@ test "a derived local package is still bounded by each Dep edge's grant" {
         let derived_app = "Package { name: \"app\", deps: [Dep { name: \"lib\", caps: [.Fs] }] }\n"
         assert pkg_test_edge_refusal(derived_app, "Package { name: \"lib\", caps: [.Fs] }\n")? is Option.None
         let widened = pkg_test_edge_refusal(derived_app, "Package { name: \"lib\", caps: [.Fs, .Net] }\n")?
-        assert widened is Option.Some(blood.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. })
+        assert widened is Option.Some(bloody.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. })
             && dep == "lib" && missing_edge == ["Net"] && missing_own.len() == 0 && !test_only
         let default_deny = pkg_test_edge_refusal("Package { name: \"app\", deps: [Dep { name: \"lib\" }] }\n", "Package { name: \"lib\", caps: [.Fs] }\n")?
-        assert default_deny is Option.Some(blood.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. })
+        assert default_deny is Option.Some(bloody.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. })
             && dep == "lib" && missing_edge == ["Fs"] && missing_own.len() == 0 && !test_only
     }
 }
@@ -607,11 +607,11 @@ test "CapEscalation diagnostics distinguish omitted Dep.caps from own ceiling an
 }
 
 test "every capability has the one word a refusal quotes and maps to its host bit" {
-    let rows: [(Cap, str, blood.Cap); 10] = [
-        (Cap.Fs, "Fs", blood.Cap.Fs), (Cap.Net, "Net", blood.Cap.Net), (Cap.Process, "Process", blood.Cap.Process),
-        (Cap.Env, "Env", blood.Cap.Env), (Cap.Stdio, "Stdio", blood.Cap.Stdio), (Cap.Tty, "Tty", blood.Cap.Tty),
-        (Cap.Clock, "Clock", blood.Cap.Clock), (Cap.Random, "Random", blood.Cap.Random), (Cap.Db, "Db", blood.Cap.Db),
-        (Cap.Scheduler, "Scheduler", blood.Cap.Scheduler),
+    let rows: [(Cap, str, bloody.Cap); 10] = [
+        (Cap.Fs, "Fs", bloody.Cap.Fs), (Cap.Net, "Net", bloody.Cap.Net), (Cap.Process, "Process", bloody.Cap.Process),
+        (Cap.Env, "Env", bloody.Cap.Env), (Cap.Stdio, "Stdio", bloody.Cap.Stdio), (Cap.Tty, "Tty", bloody.Cap.Tty),
+        (Cap.Clock, "Clock", bloody.Cap.Clock), (Cap.Random, "Random", bloody.Cap.Random), (Cap.Db, "Db", bloody.Cap.Db),
+        (Cap.Scheduler, "Scheduler", bloody.Cap.Scheduler),
     ]
     let bits: u32 = 0u32
     for row in rows {
@@ -621,8 +621,8 @@ test "every capability has the one word a refusal quotes and maps to its host bi
         assert pkg_cap_bit(c) == host.bit()
         bits = bits | host.bit()
     }
-    assert pkg_derived_caps() == (bits | blood.Cap.Poll.bit() | blood.Cap.TlsRoots.bit() | blood.Cap.Signals.bit())
-    assert (pkg_derived_caps() & (blood.Cap.Ffi.bit() | blood.Cap.Caps.bit() | blood.Cap.HostTelemetry.bit() | blood.Cap.Unsafe.bit())) == 0u32
+    assert pkg_derived_caps() == (bits | bloody.Cap.Poll.bit() | bloody.Cap.TlsRoots.bit() | bloody.Cap.Signals.bit())
+    assert (pkg_derived_caps() & (bloody.Cap.Ffi.bit() | bloody.Cap.Caps.bit() | bloody.Cap.HostTelemetry.bit() | bloody.Cap.Unsafe.bit())) == 0u32
 }
 
 /// A user package with no `batches:` loads every module under its `src`, which is read from the
@@ -665,7 +665,7 @@ test "a build's native link is its entry package's ffi plus every allow_ffi depe
     provide { std.os.Libc } {
         let d = mem_files()
         pkg_test_put(mut d, "repo/workspace.bd", "Workspace { members: [\"pkg/*\", \"apps/*\", \"libs/*\"] }\n")?
-        pkg_test_put(mut d, "repo/pkg/ui/package.bd", "Package {\n  name: \"ui\"\n  ffi: .Some { value: Ffi { symbols: [\"blood_mac_*\"]\n    common: Link { libs: [\"m\"] }\n    macos: Link { c_sources: [\"mac/shell_mac.m\"], include_dirs: [\"mac\"], c_flags: [\"-fobjc-arc\"], frameworks: [\"AppKit\", \"Metal\"] }\n    linux: Link { libs: [\"wayland-client\"] } } }\n}\n")?
+        pkg_test_put(mut d, "repo/pkg/ui/package.bd", "Package {\n  name: \"ui\"\n  ffi: .Some { value: Ffi { symbols: [\"bloody_mac_*\"]\n    common: Link { libs: [\"m\"] }\n    macos: Link { c_sources: [\"mac/shell_mac.m\"], include_dirs: [\"mac\"], c_flags: [\"-fobjc-arc\"], frameworks: [\"AppKit\", \"Metal\"] }\n    linux: Link { libs: [\"wayland-client\"] } } }\n}\n")?
         pkg_test_put(mut d, "repo/pkg/ui/ui.bd", "namespace ui; fn one() -> u64 { 1 }")?
         pkg_test_put(mut d, "repo/libs/gl/package.bd", "Package {\n  name: \"gl\"\n  ffi: .Some { value: Ffi { macos: Link { frameworks: [\"Metal\", \"OpenGL\"] } } }\n}\n")?
         pkg_test_put(mut d, "repo/libs/gl/gl.bd", "namespace gl; fn two() -> u64 { 2 }")?
@@ -957,13 +957,13 @@ test "package trust is root-vouched and the root entry goes to the member that o
         pkg_test_put(mut d, "ws/app/package.bd", "Package { name: \"app\" }\n")?
         pkg_test_put(mut d, "ws/app/main.bd", "namespace app; fn main() -> u64 { 0 }")?
         let ws = pkg_discover(mut d, "ws")?.pkgs
-        assert ws.len() == 2 && ws[0].root == "std" && ws[0].trust == blood.PackageTrust.Std && ws[0].entry == ""
-        assert ws[1].root == "app" && ws[1].trust == blood.PackageTrust.User && ws[1].entry == "app.main" && !ws[1].allow_ffi
-        assert ws[1].id == blood.PackageId.of_root("app") && !(ws[0].id == ws[1].id)
+        assert ws.len() == 2 && ws[0].root == "std" && ws[0].trust == bloody.PackageTrust.Std && ws[0].entry == ""
+        assert ws[1].root == "app" && ws[1].trust == bloody.PackageTrust.User && ws[1].entry == "app.main" && !ws[1].allow_ffi
+        assert ws[1].id == bloody.PackageId.of_root("app") && !(ws[0].id == ws[1].id)
         pkg_test_put(mut d, "evil/package.bd", "Package { name: \"std\", trust: .Std }\n")?
         pkg_test_put(mut d, "evil/x.bd", "namespace std; fn x() -> u64 { 0 }")?
         let lone = pkg_discover(mut d, "evil")?.pkgs
-        assert lone.len() == 1 && lone[0].trust == blood.PackageTrust.User && lone[0].root == ""
+        assert lone.len() == 1 && lone[0].trust == bloody.PackageTrust.User && lone[0].root == ""
         let bad = try { pkg_decode("Package { name: \"x\", trust: .Root }\n")?; false } catch { ManifestError.UnknownWord { word, .. } => word == "Root", _ => ? }
         assert bad
     }
@@ -979,14 +979,14 @@ test "a workspace member outside the platform trees cannot mint Std or Compiler 
         pkg_test_put(mut d, "clone/vendor/std/package.bd", "Package { name: \"std\", trust: .Std }\n")?
         pkg_test_put(mut d, "clone/vendor/std/a.bd", "namespace std; fn a() -> u64 { 1 }")?
         pkg_test_put(mut d, "clone/vendor/b2/package.bd", "Package { name: \"b2clone\", trust: .Compiler }\n")?
-        pkg_test_put(mut d, "clone/vendor/b2/a.bd", "namespace blood; fn a() -> u64 { 1 }")?
-        pkg_test_put(mut d, "clone/src/package.bd", "Package { name: \"blood\", trust: .Compiler }\n")?
-        pkg_test_put(mut d, "clone/src/a.bd", "namespace blood; fn a() -> u64 { 1 }")?
+        pkg_test_put(mut d, "clone/vendor/b2/a.bd", "namespace bloody; fn a() -> u64 { 1 }")?
+        pkg_test_put(mut d, "clone/src/package.bd", "Package { name: \"bloody\", trust: .Compiler }\n")?
+        pkg_test_put(mut d, "clone/src/a.bd", "namespace bloody; fn a() -> u64 { 1 }")?
         pkg_test_put(mut d, "clone/compiler/package.bd", "Package { name: \"compiler\", trust: .Compiler }\n")?
         pkg_test_put(mut d, "clone/compiler/a.bd", "namespace compiler; fn a() -> u64 { 1 }")?
         let p = pkg_discover(mut d, "clone")?.pkgs
-        assert p.len() == 4 && p[0].trust == blood.PackageTrust.User && p[1].trust == blood.PackageTrust.User
-        assert p[2].trust == blood.PackageTrust.User && p[3].trust == blood.PackageTrust.Compiler
+        assert p.len() == 4 && p[0].trust == bloody.PackageTrust.User && p[1].trust == bloody.PackageTrust.User
+        assert p[2].trust == bloody.PackageTrust.User && p[3].trust == bloody.PackageTrust.Compiler
     }
 }
 
@@ -1001,13 +1001,13 @@ test "a pathspec outside its own package, and two members on one root, are refus
         pkg_test_put(mut d, "r/pkg/todo/package.bd", "Package { name: \"todo\" }\n")?
         pkg_test_put(mut d, "r/pkg/todo/o.bd", "namespace todo; fn o() -> u64 { 2 }")?
         let outside = try { let _ = pkg_discover(mut d, "r")?.files; false } catch {
-            blood.drive.ManifestRefusal.NamesOutsidePackage { manifest, spec } => manifest == "pkg/term/package.bd" && spec == "pkg/todo/*.bd"
+            bloody.drive.ManifestRefusal.NamesOutsidePackage { manifest, spec } => manifest == "pkg/term/package.bd" && spec == "pkg/todo/*.bd"
             _ => ?
         }
         assert outside
         pkg_test_put(mut d, "r/pkg/term/package.bd", "Package { name: \"term\", batches: [Batch { name: \"term\", include: [\"pkg/term/../todo/*.bd\"] }] }\n")?
         let climbs = try { let _ = pkg_discover(mut d, "r")?.files; false } catch {
-            blood.drive.ManifestRefusal.NamesOutsidePackage { spec, .. } => spec == "pkg/term/../todo/*.bd"
+            bloody.drive.ManifestRefusal.NamesOutsidePackage { spec, .. } => spec == "pkg/term/../todo/*.bd"
             _ => ?
         }
         assert climbs
@@ -1015,7 +1015,7 @@ test "a pathspec outside its own package, and two members on one root, are refus
         assert pkg_discover(mut d, "r")?.files.len() == 2
         pkg_test_put(mut d, "r/workspace.bd", "Workspace { members: [\"pkg/*\", \"pkg/todo\"] }\n")?
         let twice = try { let _ = pkg_discover(mut d, "r")?.files; false } catch {
-            blood.drive.ManifestRefusal.DuplicatePackage { first, second } => first == "pkg/todo" && second == "pkg/todo"
+            bloody.drive.ManifestRefusal.DuplicatePackage { first, second } => first == "pkg/todo" && second == "pkg/todo"
             _ => ?
         }
         assert twice
@@ -1141,7 +1141,7 @@ test "two workspace members with one package name are refused" {
         pkg_test_put(mut d, "ws/lib/package.bd", "Package { name: \"ui\" }\n")?
         pkg_test_put(mut d, "ws/lib/b.bd", "namespace ui; fn b() -> u64 { 2 }")?
         let twice = try { let _ = pkg_discover(mut d, "ws")?; false } catch {
-            blood.drive.ManifestRefusal.ClaimedTwice { path, first, second } => path == "package `ui`" && first == "app/package.bd" && second == "lib/package.bd"
+            bloody.drive.ManifestRefusal.ClaimedTwice { path, first, second } => path == "package `ui`" && first == "app/package.bd" && second == "lib/package.bd"
             _ => ?
         }
         assert twice
@@ -1191,7 +1191,7 @@ test "a package loaded from its own directory reads the pathspecs its manifest w
         pkg_test_put(mut d, "repo/pkg/http/package.bd", "Package {\n    name: \"http\"\n    batches: [Batch { name: \"http\", include: [\"../other/*.bd\"] }]\n}\n")?
         pkg_test_put(mut d, "repo/other/x.bd", "namespace other; fn x() -> u64 { 1 }")?
         let escaped: bool = try { let _ = pkg_discover(mut d, "repo/pkg/http")?.files; false } catch {
-            blood.drive.ManifestRefusal.NamesOutsidePackage { spec, .. } => spec == "../other/*.bd"
+            bloody.drive.ManifestRefusal.NamesOutsidePackage { spec, .. } => spec == "../other/*.bd"
             _ => ?
         }
         assert escaped
@@ -1533,7 +1533,7 @@ test "root paths fold and climb: `.` then `..` then `../..`, bounded by the work
     assert (pkg_parent_dir("/a", 0) ?? "") == "/" && pkg_parent_dir("/", 0) is Option.None
 }
 
-priv fn pkg_stage_digest(label: str) -> blood.Hash { blood.digest("blood.test.pkg-stage", label) }
+priv fn pkg_stage_digest(label: str) -> bloody.Hash { bloody.digest("bloody.test.pkg-stage", label) }
 
 test "FFI summaries cache empty sets and revalidate current disk files and allowlists" {
     provide { std.os.Libc } {
@@ -1553,7 +1553,7 @@ test "FFI summaries cache empty sets and revalidate current disk files and allow
         let _ = pkg_native_validated(mut d, "repo", "src/app.bd", "linux-x64", target, false)?
         let cache = "store/ffi-symbols/${pkg_symbols_key(stage, marked_empty).hex()}"
         let bytes = disk_read(mut d, cache)?
-        let summary = blood.codec.unpack_bytes<Vec<str>>(bytes.view_of())?
+        let summary = bloody.codec.unpack_bytes<Vec<str>>(bytes.view_of())?
         assert summary.len() == 0
         let _ = pkg_native_validated(mut d, "repo", "src/app.bd", "linux-x64", target, false)?
         pkg_test_put(mut d, "repo/src/app.bd", exported)?
@@ -1615,15 +1615,15 @@ test "checkout FFI cache poisoning cannot bypass validation and verify bypasses 
         let empty: Vec<str> = []
         pkg_test_put(mut d, "repo/package.bd", "Package { name: \"app\", ffi: .Some { value: Ffi { symbols: [] } } }")?
         pkg_test_put(mut d, "repo/src/app.bd", source)?
-        let old = blood.digest("blood.ffi.symbols.parser-v1", source)
-        disk_replace(mut d, "repo/.blood/ffi-symbols/${old.hex()}", blood.codec.pack(empty))?
-        disk_replace(mut d, "repo/.blood/ffi-symbols/${key.hex()}", blood.codec.pack(empty))?
+        let old = bloody.digest("bloody.ffi.symbols.parser-v1", source)
+        disk_replace(mut d, "repo/.bdc/ffi-symbols/${old.hex()}", bloody.codec.pack(empty))?
+        disk_replace(mut d, "repo/.bdc/ffi-symbols/${key.hex()}", bloody.codec.pack(empty))?
         assert pkg_cache_refused(mut d, "does not admit")
         let cache = pkg_symbols_cache("store", stage, false)
         let refused = try { let _ = pkg_native_validated(mut d, "repo", "src/app.bd", "linux-x64", cache, false)?; false }
             catch { WorkspaceFault.Malformed { at, .. } => at.contains("does not admit"), _ => ? }
         assert refused
-        disk_replace(mut d, "store/ffi-symbols/${key.hex()}", blood.codec.pack(empty))?
+        disk_replace(mut d, "store/ffi-symbols/${key.hex()}", bloody.codec.pack(empty))?
         assert pkg_cached_symbols(mut d, cache, source, "src/app.bd")?.len() == 0
         let verify = pkg_symbols_cache("store", stage, true)
         assert verify is Option.None
@@ -1633,7 +1633,7 @@ test "checkout FFI cache poisoning cannot bypass validation and verify bypasses 
         let newer = pkg_symbols_cache("store", pkg_stage_digest("compiler two"), false)
         assert pkg_cached_symbols(mut d, newer, source, "src/app.bd")? == ["unsafe"]
         assert pkg_symbols_cache("", stage, false) is Option.None
-        let blank: Option<(str, blood.Hash)> = Option.Some(("", stage))
+        let blank: Option<(str, bloody.Hash)> = Option.Some(("", stage))
         assert pkg_cached_symbols(mut d, blank, source, "src/app.bd")? == ["unsafe"]
         let absent = try { let _ = disk_read(mut d, "/${key.hex()}")?; false } catch { NotFound => true, _ => ? }
         assert absent
@@ -1699,15 +1699,15 @@ pub extern service PkgMountLink {
     fn symlink(target: str, linkpath: str) -> i32 fails { std.os.Errno } = "symlink";
 }
 
-/// A checkout with `.blood/pkgs` (or `.blood`) as a link writes nothing outside it: the mount is
+/// A checkout with `.bdc/pkgs` (or `.bdc`) as a link writes nothing outside it: the mount is
 /// refused before `/bin/ln -s` runs.
-test "a package mount refuses a symlinked .blood or .blood/pkgs without writing outside" {
+test "a package mount refuses a symlinked .bdc or .bdc/pkgs without writing outside" {
     provide { std.os.Libc, std.sys.SystemFs } {
         let dir = std.os.temp_dir("/tmp", "pkg-mount")?
         let out = std.os.temp_dir("/tmp", "pkg-mount-out")?
         defer { std.os.remove_all(dir) ?? (); std.os.remove_all(out) ?? () }
-        std.os.mkdir_all("$dir/.blood")?
-        provide { PkgMountLink } { let _ = PkgMountLink.symlink(out.clone(), "$dir/.blood/pkgs")? }
+        std.os.mkdir_all("$dir/.bdc")?
+        provide { PkgMountLink } { let _ = PkgMountLink.symlink(out.clone(), "$dir/.bdc/pkgs")? }
         let refused = try { pkg_mount_check(dir.clone())?; false } catch {
             WorkspaceFault.Malformed { at, .. } => at.contains("symlink")
             _ => ?
@@ -1718,7 +1718,7 @@ test "a package mount refuses a symlinked .blood or .blood/pkgs without writing 
         let second = std.os.temp_dir("/tmp", "pkg-mount2")?
         defer { std.os.remove_all(second) ?? () }
         std.os.mkdir_all(second.clone())?
-        provide { PkgMountLink } { let _ = PkgMountLink.symlink(out.clone(), "$second/.blood")? }
+        provide { PkgMountLink } { let _ = PkgMountLink.symlink(out.clone(), "$second/.bdc")? }
         let refused2 = try { pkg_mount_check(second.clone())?; false } catch {
             WorkspaceFault.Malformed { .. } => true
             _ => ?
@@ -1919,20 +1919,20 @@ test "manifest hash includes length-framed member directory paths" {
         let expected: Vec<u8> = []
         expected.push(1u8)
         expected.push(1u8)
-        blood.codec.put_le(mut expected, ws.len(), 8)
+        bloody.codec.put_le(mut expected, ws.len(), 8)
         for i in 0..ws.len() { expected.push(ws.byte(i)) }
         expected.push(2u8)
-        blood.codec.put_le(mut expected, 1u64, 8)
+        bloody.codec.put_le(mut expected, 1u64, 8)
         let dir_a = "pkg/a"
-        blood.codec.put_le(mut expected, dir_a.len(), 8)
+        bloody.codec.put_le(mut expected, dir_a.len(), 8)
         for i in 0..dir_a.len() { expected.push(dir_a.byte(i)) }
-        blood.codec.put_le(mut expected, pkg.len(), 8)
+        bloody.codec.put_le(mut expected, pkg.len(), 8)
         for i in 0..pkg.len() { expected.push(pkg.byte(i)) }
         expected.push(3u8)
         expected.push(0u8)
         expected.push(4u8)
         expected.push(0u8)
-        assert h_a == blood.digest("b2.load.workspace.v4", expected.view_of())
+        assert h_a == bloody.digest("b2.load.workspace.v4", expected.view_of())
 
         std.os.rename("$one/pkg/a", "$one/pkg/b")?
         let h_b = pkg_manifest_hash(mut d, one)?
@@ -2027,22 +2027,22 @@ test "a package src under a symlinked directory is refused, never walked outside
 
 /// Make every mount and cache entry under `root` writable again, then remove it.
 priv fn pkg_sealed_cleanup(root: str) needs { std.os.Libc } {
-    let _ = try blood.drive.pkg_process("/bin/chmod", ["-R", "--", "u+w", root.clone()])
+    let _ = try bloody.drive.pkg_process("/bin/chmod", ["-R", "--", "u+w", root.clone()])
     let _ = try std.os.remove_all(root)
 }
 
 /// A verified cache tree for package `dep` under `<root>/cache`, with `src/<file>` holding `body`:
 /// its locked entry (provenance receipt written) for `https://example.test/dep.git`.
-priv fn pkg_test_cached_dep(mut d: Disk, root: str, manifest: str, file: str, body: str) -> LockedDep needs { std.os.Libc } fails { IoFailed, std.os.Errno, blood.drive.PkgFault } {
+priv fn pkg_test_cached_dep(mut d: Disk, root: str, manifest: str, file: str, body: str) -> LockedDep needs { std.os.Libc } fails { IoFailed, std.os.Errno, bloody.drive.PkgFault } {
     disk_make_dir(mut d, "$root/tree")?
     disk_make_dir(mut d, "$root/tree/src")?
     disk_make_dir(mut d, "$root/cache")?
     pkg_test_put(mut d, "$root/tree/package.bd", manifest)?
     pkg_test_put(mut d, "$root/tree/src/$file", body)?
-    let hex = blood.drive.pkg_tree_at("$root/tree")?.hex()
+    let hex = bloody.drive.pkg_tree_at("$root/tree")?.hex()
     std.os.rename("$root/tree", "$root/cache/$hex")?
     let locked = LockedDep { name: "dep", url: "https://example.test/dep.git", rev: "v1.0.0", hash: "blake3:$hex" }
-    let (rpath, receipt) = blood.drive.pkg_git_receipt("$root/cache", locked.clone())
+    let (rpath, receipt) = bloody.drive.pkg_git_receipt("$root/cache", locked.clone())
     pkg_test_put(mut d, rpath, receipt)?
     locked
 }
@@ -2050,22 +2050,22 @@ priv fn pkg_test_cached_dep(mut d: Disk, root: str, manifest: str, file: str, bo
 /// Whether the file at `path` has no write bit for anyone (`0o222`).
 priv fn pkg_test_sealed(path: str) -> bool needs { std.os.Libc } {
     let st: std.sys.CStat = std.sys.zero_stat()
-    std.os.lstat_code(path, mut st) == 0 && blood.drive.pkg_sealed_file_mode(std.sys.stat_mode(st))
+    std.os.lstat_code(path, mut st) == 0 && bloody.drive.pkg_sealed_file_mode(std.sys.stat_mode(st))
 }
 
 /// Whether the directory at `path` is `0755`: its owner can unlink what it holds.
 priv fn pkg_test_dir_open(path: str) -> bool needs { std.os.Libc } {
     let st: std.sys.CStat = std.sys.zero_stat()
-    std.os.lstat_code(path, mut st) == 0 && blood.drive.pkg_sealed_dir_mode(std.sys.stat_mode(st))
+    std.os.lstat_code(path, mut st) == 0 && bloody.drive.pkg_sealed_dir_mode(std.sys.stat_mode(st))
 }
 
 test "a verified cached dependency mounts as a sealed real directory, replaces a legacy link, and fails closed once edited" {
     provide { std.os.Libc, std.sys.SystemEnv, std.sys.SystemFs } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-mount-load")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let locked = pkg_test_cached_dep(mut d, root, "Package { name: \"dep\", src: \"src\" }", "value.bd", "namespace dep; fn value() -> u64 { 7 }")?
         let hex = locked.hash[7..locked.hash.len()].clone()
@@ -2077,13 +2077,13 @@ test "a verified cached dependency mounts as a sealed real directory, replaces a
         let program = pkg_discover(mut d, "$root/app")?
         assert program.pkgs.len() == 2
         assert program.files.len() == 2
-        assert program.files[1].path == ".blood/pkgs/$hex/src/value.bd"
+        assert program.files[1].path == ".bdc/pkgs/$hex/src/value.bd"
         // The mount is a real directory holding its own sealed copy, never a link into the cache.
-        let mount = "$root/app/.blood/pkgs/$hex"
+        let mount = "$root/app/.bdc/pkgs/$hex"
         assert std.sys.Fs.stat(mount)?.kind is std.sys.FileKind.Dir
         assert pkg_test_sealed("$mount/src/value.bd") && pkg_test_dir_open("$mount/src") && pkg_test_dir_open(mount)
-        let rel = ".blood/pkgs/$hex/src"
-        assert pkg_walk_in(mut d, "$root/app", rel, ".blood/pkgs/$hex", .Checkout)?.len() == 1
+        let rel = ".bdc/pkgs/$hex/src"
+        assert pkg_walk_in(mut d, "$root/app", rel, ".bdc/pkgs/$hex", .Checkout)?.len() == 1
         // Workspace member expansion never reads a mounted tree as this checkout's own files.
         assert try { let _ = pkg_expand_in(mut d, "$root/app", rel)?; false } catch {
             WorkspaceFault.Malformed { at, .. } => at.contains("package cache")
@@ -2092,14 +2092,14 @@ test "a verified cached dependency mounts as a sealed real directory, replaces a
         // A verified mount is reused as it stands.
         assert pkg_discover(mut d, "$root/app")?.files.len() == 2
         // A link an older compiler mounted is unlinked, never followed, and replaced by a real tree.
-        let _ = blood.drive.pkg_process("/bin/chmod", ["-R", "--", "u+w", mount.clone()])?
+        let _ = bloody.drive.pkg_process("/bin/chmod", ["-R", "--", "u+w", mount.clone()])?
         std.os.remove_all(mount)?
         provide { PkgMountLink } { let _ = PkgMountLink.symlink("$root/cache/$hex", mount.clone())? }
         assert pkg_discover(mut d, "$root/app")?.files.len() == 2
         assert std.sys.Fs.stat(mount)?.kind is std.sys.FileKind.Dir
         assert std.sys.Fs.exists("$root/cache/$hex/src/value.bd")?
         // A mount edited in place is refused instead of compiling bytes the lock never pinned.
-        let _ = blood.drive.pkg_process("/bin/chmod", ["-R", "--", "u+w", mount.clone()])?
+        let _ = bloody.drive.pkg_process("/bin/chmod", ["-R", "--", "u+w", mount.clone()])?
         pkg_test_put(mut d, "$mount/src/value.bd", "namespace dep; fn value() -> u64 { 8 }")?
         assert try { let _ = pkg_discover(mut d, "$root/app")?; false } catch {
             WorkspaceFault.Malformed { at, .. } => at.contains("differs from its locked tree")
@@ -2108,7 +2108,7 @@ test "a verified cached dependency mounts as a sealed real directory, replaces a
         // A link planted inside a mount is refused by the walk and by the mount check alike.
         pkg_test_put(mut d, "$mount/src/value.bd", "namespace dep; fn value() -> u64 { 7 }")?
         provide { PkgMountLink } { let _ = PkgMountLink.symlink("$mount/src/value.bd", "$mount/src/link.bd")? }
-        assert try { let _ = pkg_walk_in(mut d, "$root/app", rel, ".blood/pkgs/$hex", .Checkout)?; false } catch {
+        assert try { let _ = pkg_walk_in(mut d, "$root/app", rel, ".bdc/pkgs/$hex", .Checkout)?; false } catch {
             WorkspaceFault.Malformed { path, .. } => path.contains("link.bd")
             _ => ?
         }
@@ -2129,29 +2129,29 @@ test "a package mount is published sealed, a writable or 0555 legacy mount is se
         let pkgs = "$root/pkgs"
         std.sys.Fs.make_dir_all(pkgs)?
         // Sealed before the rename publishes it: no reader ever sees a writable mount.
-        let mount = blood.drive.pkg_mount(tree, locked.hash, pkgs)?
+        let mount = bloody.drive.pkg_mount(tree, locked.hash, pkgs)?
         // Files read-only, directories `0755`: an editor cannot save over a mounted source, and
-        // `rm -rf .blood` or `git clean -fdX` can still unlink every entry.
+        // `rm -rf .bdc` or `git clean -fdX` can still unlink every entry.
         assert pkg_test_sealed("$mount/src/value.bd") && pkg_test_sealed("$mount/package.bd")
         assert pkg_test_dir_open(mount) && pkg_test_dir_open("$mount/src")
         assert std.sys.Fs.list(pkgs)?.len() == 1
         // A mount an older compiler renamed into place before sealing (or never sealed) hashes
         // clean while writable: it is sealed once it verifies.
-        let _ = blood.drive.pkg_process("/bin/chmod", ["-R", "--", "u+w", mount.clone()])?
+        let _ = bloody.drive.pkg_process("/bin/chmod", ["-R", "--", "u+w", mount.clone()])?
         assert !pkg_test_sealed("$mount/src/value.bd")
-        assert blood.drive.pkg_mount_hit(locked.hash, pkgs)? is Option.Some(value) && value == mount
+        assert bloody.drive.pkg_mount_hit(locked.hash, pkgs)? is Option.Some(value) && value == mount
         assert pkg_test_sealed("$mount/src/value.bd") && pkg_test_dir_open(mount) && pkg_test_dir_open("$mount/src")
         // An older compiler's `0555` directories verify too, and get their owner's write bit back.
-        let _ = blood.drive.pkg_process("/bin/chmod", ["-R", "--", "a-w", mount.clone()])?
+        let _ = bloody.drive.pkg_process("/bin/chmod", ["-R", "--", "a-w", mount.clone()])?
         assert !pkg_test_dir_open("$mount/src")
-        assert blood.drive.pkg_mount_hit(locked.hash, pkgs)? is Option.Some(value) && value == mount
+        assert bloody.drive.pkg_mount_hit(locked.hash, pkgs)? is Option.Some(value) && value == mount
         assert pkg_test_sealed("$mount/src/value.bd") && pkg_test_dir_open(mount) && pkg_test_dir_open("$mount/src")
         // A plain `rm -rf`, with no `chmod` first, removes the whole mount.
-        let _ = blood.drive.pkg_process("/bin/rm", ["-rf", "--", mount.clone()])?
+        let _ = bloody.drive.pkg_process("/bin/rm", ["-rf", "--", mount.clone()])?
         assert std.sys.Fs.list(pkgs)?.len() == 0
         // A scratch tree refused after it was sealed is removed.
         pkg_test_put(mut d, "$tree/src/value.bd", "namespace dep; fn value() -> u64 { 8 }")?
-        assert try { let _ = blood.drive.pkg_mount(tree, locked.hash, pkgs)?; false } catch { blood.drive.PkgFault { why } => why.contains("changed while mounting") }
+        assert try { let _ = bloody.drive.pkg_mount(tree, locked.hash, pkgs)?; false } catch { bloody.drive.PkgFault { why } => why.contains("changed while mounting") }
         assert std.sys.Fs.list(pkgs)?.len() == 0
     }
 }
@@ -2160,9 +2160,9 @@ test "a warm locked load gates callbacks from its FFI summary cache, hashes only
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-warm-symbols")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let body = "namespace dep; @c_fn(\"dep_cb\") fn cb() -> u64 { 7 }"
         let base = pkg_test_cached_dep(mut d, root, "Package { name: \"dep\", src: \"src\", ffi: .Some { value: Ffi { symbols: [\"dep_*\"] } } }", "cb.bd", body)?
@@ -2176,25 +2176,25 @@ test "a warm locked load gates callbacks from its FFI summary cache, hashes only
         // The cold load parses the callback's source once and keeps its summary.
         assert pkg_check_cached_with(mut d, "$root/app", app, lock, cache)?.len() == 1
         let bytes = disk_read(mut d, summary)?
-        let (names, exports): (Vec<str>, Vec<str>) = blood.codec.unpack_bytes<(Vec<str>, Vec<str>)>(bytes.view_of())?
+        let (names, exports): (Vec<str>, Vec<str>) = bloody.codec.unpack_bytes<(Vec<str>, Vec<str>)>(bytes.view_of())?
         assert names == ["dep_cb"] && exports == ["dep_cb"]
         // The warm load reads that summary instead of reparsing: one naming a callback the root
         // never approved refuses the load.
         let rogue: (Vec<str>, Vec<str>) = (["dep_cb"], ["dep_rogue"])
-        disk_replace(mut d, summary, blood.codec.pack(rogue))?
+        disk_replace(mut d, summary, bloody.codec.pack(rogue))?
         assert try { let _ = pkg_check_cached_with(mut d, "$root/app", app, lock, cache)?; false } catch {
             WorkspaceFault.Malformed { at, .. } => at.contains("callback dep_rogue is not approved")
             _ => ?
         }
         let honest: (Vec<str>, Vec<str>) = (names.clone(), exports.clone())
-        disk_replace(mut d, summary, blood.codec.pack(honest))?
+        disk_replace(mut d, summary, bloody.codec.pack(honest))?
         // A warm load proves the mount's bytes alone; the cache tree it no longer copies from is
         // not hashed a second time.
         pkg_test_put(mut d, "$root/cache/${base.hash[7..base.hash.len]}/src/cb.bd", "namespace dep; fn cb() -> u64 { 8 }")?
         assert pkg_check_cached_with(mut d, "$root/app", app, lock, cache)?.len() == 1
         // An edited mount is refused before any summary is read.
-        let mount = "$root/app/.blood/pkgs/${base.hash[7..base.hash.len]}"
-        let _ = blood.drive.pkg_process("/bin/chmod", ["-R", "--", "u+w", mount.clone()])?
+        let mount = "$root/app/.bdc/pkgs/${base.hash[7..base.hash.len]}"
+        let _ = bloody.drive.pkg_process("/bin/chmod", ["-R", "--", "u+w", mount.clone()])?
         pkg_test_put(mut d, "$mount/src/cb.bd", "namespace dep; @c_fn(\"dep_rogue\") fn cb() -> u64 { 7 }")?
         assert try { let _ = pkg_check_cached_with(mut d, "$root/app", app, lock, cache)?; false } catch {
             WorkspaceFault.Malformed { at, .. } => at.contains("differs from its locked tree")
@@ -2207,9 +2207,9 @@ test "an external package's @c_fn callback loads only under its root's allow_cal
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-callbacks")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let base = pkg_test_cached_dep(mut d, root, "Package { name: \"dep\", src: \"src\", ffi: .Some { value: Ffi { symbols: [\"dep_*\"] } } }", "cb.bd", "namespace dep; @c_fn(\"dep_cb\") fn cb() -> u64 { 7 }")?
         disk_make_dir(mut d, "$root/app")?
@@ -2239,18 +2239,18 @@ test "an external package's @c_fn callback loads only under its root's allow_cal
 
 test "allow_callbacks parses only beside allow_ffi on an external edge, locks canonically, and never rides a transitive entry" {
     let h = "blake3:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069"
-    let p = pkg_decode("Package { name: \"app\", deps: [Dep { name: \"ui\", source: .Git { url: \"https://example.test/blood\", rev: \"v1\", path: \"pkg/ui\" }, allow_ffi: true, allow_callbacks: [\"ui_b\", \"ui_a\", \"ui_b\"] }] }")?
+    let p = pkg_decode("Package { name: \"app\", deps: [Dep { name: \"ui\", source: .Git { url: \"https://example.test/bloody\", rev: \"v1\", path: \"pkg/ui\" }, allow_ffi: true, allow_callbacks: [\"ui_b\", \"ui_a\", \"ui_b\"] }] }")?
     assert p.deps[0].allow_callbacks.len() == 2 && p.deps[0].allow_callbacks[0] == "ui_a" && p.deps[0].allow_callbacks[1] == "ui_b"
     for bad in [
-        "Dep { name: \"ui\", source: .Git { url: \"https://example.test/blood\", rev: \"v1\" }, allow_callbacks: [\"ui_a\"] }",
+        "Dep { name: \"ui\", source: .Git { url: \"https://example.test/bloody\", rev: \"v1\" }, allow_callbacks: [\"ui_a\"] }",
         "Dep { name: \"ui\", allow_ffi: true, allow_callbacks: [\"ui_a\"] }",
         "Dep { name: \"ui\", source: .Path { path: \"../ui\" }, allow_ffi: true, allow_callbacks: [\"ui_a\"] }",
-        "Dep { name: \"ui\", source: .Git { url: \"https://example.test/blood\", rev: \"v1\" }, allow_ffi: true, allow_callbacks: [\"not a symbol\"] }",
-        "Dep { name: \"ui\", source: .Git { url: \"https://example.test/blood\", rev: \"v1\" }, allow_ffi: true, allow_callbacks: [\"main\"] }",
+        "Dep { name: \"ui\", source: .Git { url: \"https://example.test/bloody\", rev: \"v1\" }, allow_ffi: true, allow_callbacks: [\"not a symbol\"] }",
+        "Dep { name: \"ui\", source: .Git { url: \"https://example.test/bloody\", rev: \"v1\" }, allow_ffi: true, allow_callbacks: [\"main\"] }",
     ] {
         assert (try { let _ = pkg_decode("Package { name: \"app\", deps: [$bad] }")?; false } catch { ManifestError.WrongShape { field, .. } => field == "allow_callbacks", _ => ? })
     }
-    let plain = LockedDep { name: "ui", url: "https://example.test/blood", rev: "v1", hash: h, path: "pkg/ui", allow_ffi: true }
+    let plain = LockedDep { name: "ui", url: "https://example.test/bloody", rev: "v1", hash: h, path: "pkg/ui", allow_ffi: true }
     assert !render_package_lock(PackageLock { deps: [plain.clone()] }).contains("allow_callbacks")
     let held = LockedDep { allow_callbacks: ["ui_b", "ui_a"], ..plain.clone() }
     let back = parse_package_lock(render_package_lock(PackageLock { deps: [held] }))?
@@ -2368,7 +2368,7 @@ test "discovery normalizes accepted dot-slash and trailing-slash manifest spelli
         pkg_test_put(mut d1, "r/package.bd", "Package { name: \"app\", src: \"./src\" }\n")?
         pkg_test_put(mut d1, "r/src/ok.bd", "namespace app; fn ok() -> u64 { 1 }\n")?
         let p1 = pkg_discover(mut d1, "r")?
-        assert p1.pkgs.len() == 1 && p1.pkgs[0].root == "src" && p1.pkgs[0].id == blood.PackageId.of_root("src")
+        assert p1.pkgs.len() == 1 && p1.pkgs[0].root == "src" && p1.pkgs[0].id == bloody.PackageId.of_root("src")
         assert p1.files.len() == 1 && p1.files[0].path == "src/ok.bd"
 
         let d2 = mem_files()
@@ -2376,7 +2376,7 @@ test "discovery normalizes accepted dot-slash and trailing-slash manifest spelli
         pkg_test_put(mut d2, "ws/pkg/ui/package.bd", "Package { name: \"ui\", src: \"./src/\" }\n")?
         pkg_test_put(mut d2, "ws/pkg/ui/src/ui.bd", "namespace ui; fn ok() -> u64 { 2 }\n")?
         let p2 = pkg_discover(mut d2, "ws")?
-        assert p2.pkgs.len() == 1 && p2.pkgs[0].root == "pkg/ui/src" && p2.pkgs[0].id == blood.PackageId.of_root("pkg/ui/src")
+        assert p2.pkgs.len() == 1 && p2.pkgs[0].root == "pkg/ui/src" && p2.pkgs[0].id == bloody.PackageId.of_root("pkg/ui/src")
         assert p2.files.len() == 1 && p2.files[0].path == "pkg/ui/src/ui.bd"
 
         let d3 = mem_files()
@@ -2384,7 +2384,7 @@ test "discovery normalizes accepted dot-slash and trailing-slash manifest spelli
         pkg_test_put(mut d3, "ws/pkg/ui/package.bd", "Package { name: \"ui\" }\n")?
         pkg_test_put(mut d3, "ws/pkg/ui/ui.bd", "namespace ui; fn ok() -> u64 { 3 }\n")?
         let p3 = pkg_discover(mut d3, "ws")?
-        assert p3.pkgs.len() == 1 && p3.pkgs[0].root == "pkg/ui" && p3.pkgs[0].id == blood.PackageId.of_root("pkg/ui")
+        assert p3.pkgs.len() == 1 && p3.pkgs[0].root == "pkg/ui" && p3.pkgs[0].id == bloody.PackageId.of_root("pkg/ui")
         assert p3.files.len() == 1 && p3.files[0].path == "pkg/ui/ui.bd"
 
         // Escaping `src`, doubled-slash `src`, and doubled-slash members remain rejected before folding.
@@ -2501,11 +2501,11 @@ test "pkg_table stamps caps, test_caps, is_root, is_external, and Cap.Ffi iff al
         let saw_app = false; let saw_lib = false; let saw_nat = false
         for p in pkgs {
             if p.root == "app" {
-                saw_app = p.is_root && !p.is_external && !p.allow_ffi && p.caps == (blood.Cap.Fs.bit() | blood.Cap.Net.bit()) && p.test_caps == blood.Cap.Clock.bit() && p.entry == "app.main"
+                saw_app = p.is_root && !p.is_external && !p.allow_ffi && p.caps == (bloody.Cap.Fs.bit() | bloody.Cap.Net.bit()) && p.test_caps == bloody.Cap.Clock.bit() && p.entry == "app.main"
             } else if p.root == "lib" {
-                saw_lib = !p.is_root && !p.is_external && !p.allow_ffi && p.caps == blood.Cap.Fs.bit() && p.test_caps == blood.Cap.Net.bit()
+                saw_lib = !p.is_root && !p.is_external && !p.allow_ffi && p.caps == bloody.Cap.Fs.bit() && p.test_caps == bloody.Cap.Net.bit()
             } else if p.root == "native" {
-                saw_nat = !p.is_root && !p.is_external && p.allow_ffi && p.caps == blood.Cap.Ffi.bit()
+                saw_nat = !p.is_root && !p.is_external && p.allow_ffi && p.caps == bloody.Cap.Ffi.bit()
             }
         }
         assert saw_app && saw_lib && saw_nat
@@ -2526,14 +2526,14 @@ test "pkg_symbol_admitted handles multi-byte UTF-8 without slicing mid-scalar, a
         assert pkg_discover(mut d, "r")?.files.len() == 2
         pkg_test_put(mut d, "r/pkg/term/package.bd", "Package { name: \"term\", batches: [Batch { name: \"term\", include: [\"pkg/term2\"] }] }\n")?
         let refused = try { let _ = pkg_discover(mut d, "r")?.files; false } catch {
-            blood.drive.ManifestRefusal.NamesOutsidePackage { spec, .. } => spec == "pkg/term2"
+            bloody.drive.ManifestRefusal.NamesOutsidePackage { spec, .. } => spec == "pkg/term2"
             _ => ?
         }
         assert refused
     }
 }
 
-test "DepSource sum type classifies workspace, blood, path, git and rejects flat or invalid sources" {
+test "DepSource sum type classifies workspace, bloody, path, git and rejects flat or invalid sources" {
     let ws = pkg_decode("Package { name: \"app\", deps: [Dep { name: \"a\" }, Dep { name: \"a2\", source: .Workspace }, Dep { name: \"b\", source: .Path { path: \"../b\" } }, Dep { name: \"c\", source: .Git { url: \"https://example.com/c\", rev: \"v1\" } }, Dep { name: \"e\", source: .Blood }, Dep { name: \"q\", source: DepSource.Blood }, Dep { name: \"qp\", source: DepSource.Path { path: \"../qp\" } }] }\n")?
     assert ws.deps[0].source is DepSource.Workspace
     assert ws.deps[1].source is DepSource.Workspace
@@ -2579,7 +2579,7 @@ test "DepSource sum type classifies workspace, blood, path, git and rejects flat
         "Dep { name: \"x\", source: DepSource.Forge }",
         "Dep { name: \"x\", source: .Bogus }",
         "Dep { name: \"x\", source: Other.Blood }",
-        "Dep { name: \"x\", source: \"blood\" }",
+        "Dep { name: \"x\", source: \"bloody\" }",
     ] {
         let refused = try { let _ = pkg_decode("Package { name: \"app\", deps: [$bad] }\n")?; false } catch {
             ManifestError.WrongShape { .. } | ManifestError.UnknownField { .. } | ManifestError.MissingField { .. } | ManifestError.UnknownWord { .. } => true
@@ -2656,9 +2656,9 @@ test "manifest hardening: duplicate fields, bad Some wrappers, backslash link fl
         "Package { name: \"a\", ffi: .Some { value: Ffi { symbols: [], symbols: [\"x\"] } } }",
         "Package { name: \"a\", ffi: .Some { value: Ffi { linux: Link { libs: [\"m\"], libs: [\"c\"] } } } }",
     ] {
-        assert (try { let _ = pkg_decode(dup)?; false } catch { blood.Rejected { .. } => true, ManifestError.DuplicateKey { .. } => true, _ => ? })
+        assert (try { let _ = pkg_decode(dup)?; false } catch { bloody.Rejected { .. } => true, ManifestError.DuplicateKey { .. } => true, _ => ? })
     }
-    assert (try { let _ = pkg_workspace_decode("Workspace { members: [\"a\"], members: [\"b\"] }")?; false } catch { blood.Rejected { .. } => true, ManifestError.DuplicateKey { .. } => true, _ => ? })
+    assert (try { let _ = pkg_workspace_decode("Workspace { members: [\"a\"], members: [\"b\"] }")?; false } catch { bloody.Rejected { .. } => true, ManifestError.DuplicateKey { .. } => true, _ => ? })
     assert (try { let _ = pkg_decode("Package { name: \"a\", ffi: .Some { value: Ffi { symbols: [] }, bogus: 1 } }")?; false } catch { ManifestError.UnknownField { name, .. } => name == "bogus", _ => ? })
     assert (try { let _ = pkg_decode("Package { name: \"a\", ffi: .Some { value: .Some { value: Ffi { symbols: [] } } } }")?; false } catch { ManifestError.ExpectedTag { want, .. } => want == "Ffi", _ => ? })
     for bad_link in [
@@ -2718,7 +2718,7 @@ test "windows manifest paths: pkg_seg_count, pkg_parent_dir, pkg_climb_count, pk
     assert runner_bin_name("test_runner", "x86_64-unknown-linux-gnu") == posix_want
 }
 
-priv fn pkg_path_dep_refusal(manifest_body: str, ws_body: Option<str>, member_dir: str) -> str needs { std.os.Libc } fails { IoFailed, WorkspaceFault, blood.drive.ManifestRefusal } {
+priv fn pkg_path_dep_refusal(manifest_body: str, ws_body: Option<str>, member_dir: str) -> str needs { std.os.Libc } fails { IoFailed, WorkspaceFault, bloody.drive.ManifestRefusal } {
     let d = mem_files()
     match ws_body {
         Option.Some(value) => {
@@ -2803,9 +2803,9 @@ test "a transitive package's ffi loads only under the root Grant along a chain i
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-grant")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         // Receipts bind url, rev, path and tree, never the name, so one fixture source serves both.
         let tls_tree = pkg_test_cached_dep(mut d, root, "Package { name: \"tls\", src: \"src\", ffi: .Some { value: Ffi { symbols: [] } } }", "tls.bd", "namespace tls; fn value() -> u64 { 1 }")?
@@ -2870,9 +2870,9 @@ test "a root Grant reaches the FFI and native link of the member whose chain it 
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-grant-ws")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let tls = LockedDep { name: "tls", allow_ffi: true, ..pkg_test_cached_dep(mut d, root, "Package { name: \"tls\", src: \"src\", ffi: .Some { value: Ffi { symbols: [], common: Link { libs: [\"tlsnative\"] } } } }", "tls.bd", "namespace tls; fn value() -> u64 { 1 }")? }
         let http = LockedDep { name: "http", ..pkg_test_cached_dep(mut d, root, "Package { name: \"http\", src: \"src\", deps: [Dep { name: \"tls\", source: .Git { url: \"${tls.url}\", rev: \"${tls.rev}\" }, allow_ffi: true }] }", "http.bd", "namespace http; fn value() -> u64 { tls.value() }")? }
@@ -2903,9 +2903,9 @@ test "a root Grant crosses pure-Bloody local members to the FFI and native link 
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-grant-local")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let tls = LockedDep { name: "tls", allow_ffi: true, ..pkg_test_cached_dep(mut d, root, "Package { name: \"tls\", src: \"src\", ffi: .Some { value: Ffi { symbols: [], common: Link { libs: [\"tlsnative\"], c_sources: [\"tls.c\"] } } } }", "tls.bd", "namespace tls; fn value() -> u64 { 1 }")? }
         let http = LockedDep { name: "http", ..pkg_test_cached_dep(mut d, root, "Package { name: \"http\", src: \"src\", deps: [Dep { name: \"tls\", source: .Git { url: \"${tls.url}\", rev: \"${tls.rev}\" }, allow_ffi: true }] }", "http.bd", "namespace http; fn value() -> u64 { tls.value() }")? }
@@ -2950,9 +2950,9 @@ test "external .Test batches stay excluded from discovery and pkg_symbols_gate, 
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-ext-test-batch")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         disk_make_dir(mut d, "$root/tree")?
         disk_make_dir(mut d, "$root/tree/src")?
@@ -2961,10 +2961,10 @@ test "external .Test batches stay excluded from discovery and pkg_symbols_gate, 
         pkg_test_put(mut d, "$root/tree/package.bd", dep_pkg)?
         pkg_test_put(mut d, "$root/tree/src/lib.bd", "namespace dep;\n@c_fn(\"dep_live_cb\") fn live() -> u64 { 1 }\n")?
         pkg_test_put(mut d, "$root/tree/src/lib_tests.bd", "namespace dep;\nextern service RogueSys { fn rogue_sym() -> u64 = \"rogue_sym\"; }\n@c_fn(\"dep_test_only_cb\") fn test_cb() -> u64 { 2 }\n")?
-        let hex = blood.drive.pkg_tree_at("$root/tree")?.hex()
+        let hex = bloody.drive.pkg_tree_at("$root/tree")?.hex()
         std.os.rename("$root/tree", "$root/cache/$hex")?
         let base = LockedDep { name: "dep", url: "https://example.test/dep.git", rev: "v1.0.0", hash: "blake3:$hex" }
-        let (rpath, receipt) = blood.drive.pkg_git_receipt("$root/cache", base.clone())
+        let (rpath, receipt) = bloody.drive.pkg_git_receipt("$root/cache", base.clone())
         pkg_test_put(mut d, rpath, receipt)?
         disk_make_dir(mut d, "$root/app")?
         pkg_test_put(mut d, "$root/app/main.bd", "namespace app;\nfn main() -> u64 { 0 }\n")?
@@ -2985,7 +2985,7 @@ test "external .Test batches stay excluded from discovery and pkg_symbols_gate, 
         let as_test = pkg_discover_for(mut d, "$root/app", LoadPurpose.Test)?
         assert as_test.files.len() == 2
         let link = pkg_native_link(mut d, "$root/app", "main.bd", "linux-x64")?
-        assert link.include_dirs.len() == 1 && link.include_dirs[0].ends_with("/.blood/pkgs/$hex")
+        assert link.include_dirs.len() == 1 && link.include_dirs[0].ends_with("/.bdc/pkgs/$hex")
     }
 }
 
@@ -3004,9 +3004,9 @@ test "pkg_ffi_counts deduplicates across OS sections, ungranted external c_sourc
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-ext-unit")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let dep_manifest = "Package {\n  name: \"extc\"\n  src: \"src\"\n  ffi: .Some { value: Ffi { symbols: [], common: Link { c_sources: [\"shim.c\"], libs: [\"m\"] } } }\n}\n"
         let base = LockedDep { name: "extc", ..pkg_test_cached_dep(mut d, root, dep_manifest, "lib.bd", "namespace extc; fn v() -> u64 { 1 }")? }
@@ -3023,7 +3023,7 @@ test "pkg_ffi_counts deduplicates across OS sections, ungranted external c_sourc
         let link = pkg_native_link(mut d, "$root/app", "main.bd", "linux-x64")?
         assert link.units.len() == 1
         let u = link.units[0]
-        assert u.is_external && u.name == "extc" && u.pkg.starts_with(".blood/pkgs/") && u.root.ends_with("/${u.pkg}")
+        assert u.is_external && u.name == "extc" && u.pkg.starts_with(".bdc/pkgs/") && u.root.ends_with("/${u.pkg}")
     }
 }
 
@@ -3050,9 +3050,9 @@ test "pkg_check_cached lock errors include dependency name and hash" {
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-lock-err-ctx")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let app_dir = "$root/app"
         disk_make_dir(mut d, app_dir)?
@@ -3226,7 +3226,7 @@ test "test_deps parses cleanly, rejects overlap with deps, and rejects malformed
         let _ = pkg_decode("Package { name: \"app\", test_deps: [], test_deps: [] }\n")?
         false
     } catch {
-        blood.Rejected { .. } => true
+        bloody.Rejected { .. } => true
         ManifestError.DuplicateKey { field, key, .. } => field == "Package" && key == "test_deps"
         _ => ?
     }
@@ -3246,7 +3246,7 @@ test "test_deps parses cleanly, rejects overlap with deps, and rejects malformed
         "Package { name: \"app\", test_deps: [.{ name: \"a\" }] }\n",
         "Package { name: \"app\", test_deps: [Dep { name: \"a\", version: \"1.0.0\" }] }\n",
     ] {
-        assert (try { let _ = pkg_decode(bad_item)?; false } catch { blood.Rejected { .. } => true, ManifestError.ExpectedTag { .. } => true, ManifestError.WrongShape { .. } => true, ManifestError.UnknownField { .. } => true, _ => ? })
+        assert (try { let _ = pkg_decode(bad_item)?; false } catch { bloody.Rejected { .. } => true, ManifestError.ExpectedTag { .. } => true, ManifestError.WrongShape { .. } => true, ManifestError.UnknownField { .. } => true, _ => ? })
     }
 }
 
@@ -3298,7 +3298,7 @@ test "local test_deps gate caps, reject escaping path deps, preserve cycle roots
         pkg_test_put(mut cd, "ws/mid/mid.bd", "namespace mid\npub fn m() -> u64 { 2 }\n")?
         pkg_test_put(mut cd, "ws/helper/package.bd", "Package { name: \"helper\", caps: [.Fs] }\n")?
         pkg_test_put(mut cd, "ws/helper/lib.bd", "namespace helper\n")?
-        assert (try { let _ = pkg_discover(mut cd, "ws")?; false } catch { blood.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "helper" && missing_edge.len() == 0 && missing_own == ["Fs"] && test_only, _ => ? })
+        assert (try { let _ = pkg_discover(mut cd, "ws")?; false } catch { bloody.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "helper" && missing_edge.len() == 0 && missing_own == ["Fs"] && test_only, _ => ? })
 
         // dep.test_deps with real non-empty caps (.Net) does not escalate onto pure caller `app` (Ordinary or Test).
         pkg_test_put(mut cd, "ws/helper/package.bd", "Package { name: \"helper\", caps: [.Net] }\n")?
@@ -3307,9 +3307,9 @@ test "local test_deps gate caps, reject escaping path deps, preserve cycle roots
         let _ = pkg_discover_for(mut cd, "ws", LoadPurpose.Test)?
         // Positive controls: moving helper(.Net) into mid.deps, or adding caps: [.Fs] to mid, fails on pure app.
         pkg_test_put(mut cd, "ws/mid/package.bd", "Package { name: \"mid\", deps: [Dep { name: \"helper\", caps: [.Net] }] }\n")?
-        assert (try { let _ = pkg_discover(mut cd, "ws")?; false } catch { blood.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "mid" && missing_edge == ["Net"] && missing_own == ["Net"] && !test_only, _ => ? })
+        assert (try { let _ = pkg_discover(mut cd, "ws")?; false } catch { bloody.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "mid" && missing_edge == ["Net"] && missing_own == ["Net"] && !test_only, _ => ? })
         pkg_test_put(mut cd, "ws/mid/package.bd", "Package { name: \"mid\", caps: [.Fs] }\n")?
-        assert (try { let _ = pkg_discover(mut cd, "ws")?; false } catch { blood.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "mid" && missing_edge == ["Fs"] && missing_own == ["Fs"] && !test_only, _ => ? })
+        assert (try { let _ = pkg_discover(mut cd, "ws")?; false } catch { bloody.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "mid" && missing_edge == ["Fs"] && missing_own == ["Fs"] && !test_only, _ => ? })
 
         // External package's own test_deps are ignored by pkg_caps_gate and pkg_local_granted_ffi.
         let pin_hex = "7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069"
@@ -3320,8 +3320,8 @@ test "local test_deps gate caps, reject escaping path deps, preserve cycle roots
         let app_via_td = pkg_decode("Package { name: \"app\", test_deps: [Dep { name: \"ext\", source: .Git { url: \"https://example.test/ext\", rev: \"v1\" } }] }\n")?
         let app_via_dep = pkg_decode("Package { name: \"app\", deps: [Dep { name: \"ext\", source: .Git { url: \"https://example.test/ext\", rev: \"v1\" } }] }\n")?
         pkg_caps_gate([
-            PkgFound { dir: ".blood/pkgs/aaa", manifest: ext_manifest.clone() },
-            PkgFound { dir: ".blood/pkgs/bbb", manifest: mid_ext.clone() },
+            PkgFound { dir: ".bdc/pkgs/aaa", manifest: ext_manifest.clone() },
+            PkgFound { dir: ".bdc/pkgs/bbb", manifest: mid_ext.clone() },
         ])?
         let g_mid: Vec<Grant> = [Grant { via: ["mid_ext", "leaf_ext"], allow_ffi: true }]
         let g_ext: Vec<Grant> = [Grant { via: ["ext", "mid_ext", "leaf_ext"], allow_ffi: true }]
@@ -3395,9 +3395,9 @@ priv fn pmt_check_local_granted_ffi(
 ) {
     let ext_found: Vec<PkgFound> = [
         PkgFound { dir: "app", manifest: app_m.clone() },
-        PkgFound { dir: ".blood/pkgs/aaa", manifest: ext_manifest.clone() },
-        PkgFound { dir: ".blood/pkgs/bbb", manifest: mid_ext.clone() },
-        PkgFound { dir: ".blood/pkgs/${pin_hex}", manifest: leaf_ext.clone() },
+        PkgFound { dir: ".bdc/pkgs/aaa", manifest: ext_manifest.clone() },
+        PkgFound { dir: ".bdc/pkgs/bbb", manifest: mid_ext.clone() },
+        PkgFound { dir: ".bdc/pkgs/${pin_hex}", manifest: leaf_ext.clone() },
     ]
     // External `ext` must neither be entered by the local BFS nor start a grant as a root.
     assert pkg_local_granted_ffi(ext_found, [0u64], g_mid, true).len() == 0
@@ -3409,8 +3409,8 @@ priv fn pmt_check_local_granted_ffi(
     let loc_found: Vec<PkgFound> = [
         PkgFound { dir: "app", manifest: app_m.clone() },
         PkgFound { dir: "ext", manifest: ext_manifest.clone() },
-        PkgFound { dir: ".blood/pkgs/bbb", manifest: mid_ext.clone() },
-        PkgFound { dir: ".blood/pkgs/${pin_hex}", manifest: leaf_ext.clone() },
+        PkgFound { dir: ".bdc/pkgs/bbb", manifest: mid_ext.clone() },
+        PkgFound { dir: ".bdc/pkgs/${pin_hex}", manifest: leaf_ext.clone() },
     ]
     let hit_from_app = pkg_local_granted_ffi(loc_found, [0u64], g_mid, true)
     assert hit_from_app.len() == 1 && loc_found[hit_from_app[0]].manifest.name == "leaf_ext"
@@ -3424,8 +3424,8 @@ priv fn pmt_check_local_granted_ffi(
     let loc_prod_found: Vec<PkgFound> = [
         PkgFound { dir: "app", manifest: app_m.clone() },
         PkgFound { dir: "ext", manifest: ext_prod_mid.clone() },
-        PkgFound { dir: ".blood/pkgs/bbb", manifest: mid_ext.clone() },
-        PkgFound { dir: ".blood/pkgs/${pin_hex}", manifest: leaf_ext.clone() },
+        PkgFound { dir: ".bdc/pkgs/bbb", manifest: mid_ext.clone() },
+        PkgFound { dir: ".bdc/pkgs/${pin_hex}", manifest: leaf_ext.clone() },
     ]
     let hit_via_ext = pkg_local_granted_ffi(loc_prod_found, [0u64], g_ext, true)
     assert hit_via_ext.len() == 1 && loc_prod_found[hit_via_ext[0]].manifest.name == "leaf_ext"
@@ -3577,9 +3577,9 @@ test "decodes and merges workspace grants while refusing duplicates and member g
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "pkg-ws-grants")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let tls = LockedDep { name: "tls", allow_ffi: true, ..pkg_test_cached_dep(mut d, root, "Package { name: \"tls\", src: \"src\", ffi: .Some { value: Ffi { symbols: [], common: Link { libs: [\"tlsnative\"] } } } }", "tls.bd", "namespace tls; fn value() -> u64 { 1 }")? }
         let http = LockedDep { name: "http", ..pkg_test_cached_dep(mut d, root, "Package { name: \"http\", src: \"src\", deps: [Dep { name: \"tls\", source: .Git { url: \"${tls.url}\", rev: \"${tls.rev}\" }, allow_ffi: true }] }", "http.bd", "namespace http; fn value() -> u64 { tls.value() }")? }
@@ -3651,9 +3651,9 @@ test "external fetched dependency skips inferred and explicit .Test files even w
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-ext-inferred-test")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         disk_make_dir(mut d, "$root/cache")?
 
@@ -3663,10 +3663,10 @@ test "external fetched dependency skips inferred and explicit .Test files even w
         pkg_test_put(mut d, "$root/tree-inf/package.bd", "Package { name: \"dep_inf\", src: \"src\", ffi: .Some { value: Ffi { symbols: [\"dep_*\"] } } }\n")?
         pkg_test_put(mut d, "$root/tree-inf/src/lib.bd", "namespace dep_inf;\n@c_fn(\"dep_ok_cb\") fn ok() -> u64 { 1 }\n")?
         pkg_test_put(mut d, "$root/tree-inf/src/lib_tests.bd", "namespace dep_inf;\nextern service RogueSys { fn rogue_sym() -> u64 = \"rogue_sym\"; }\n")?
-        let hex_inf = blood.drive.pkg_tree_at("$root/tree-inf")?.hex()
+        let hex_inf = bloody.drive.pkg_tree_at("$root/tree-inf")?.hex()
         std.os.rename("$root/tree-inf", "$root/cache/$hex_inf")?
         let lock_inf = LockedDep { name: "dep_inf", url: "https://example.test/dep_inf.git", rev: "v1.0.0", hash: "blake3:$hex_inf", allow_ffi: true, allow_callbacks: ["dep_ok_cb"] }
-        let (r_inf, rec_inf) = blood.drive.pkg_git_receipt("$root/cache", lock_inf)
+        let (r_inf, rec_inf) = bloody.drive.pkg_git_receipt("$root/cache", lock_inf)
         pkg_test_put(mut d, r_inf, rec_inf)?
 
         // External dep with an explicit `[.Test, .Leaf]` batch.
@@ -3675,10 +3675,10 @@ test "external fetched dependency skips inferred and explicit .Test files even w
         pkg_test_put(mut d, "$root/tree-exp/package.bd", "Package {\n  name: \"dep_exp\"\n  src: \"src\"\n  batches: [\n    Batch { name: \"dep_exp\", include: [\"src/*.bd\"], exclude: [\"src/*_tests.bd\"] }\n    Batch { name: \"tests\", marks: [.Test, .Leaf], include: [\"src/*_tests.bd\"] }\n  ]\n}\n")?
         pkg_test_put(mut d, "$root/tree-exp/src/lib.bd", "namespace dep_exp;\npub fn ok() -> u64 { 2 }\n")?
         pkg_test_put(mut d, "$root/tree-exp/src/lib_tests.bd", "namespace dep_exp;\ntest \"skip\" { assert false }\n")?
-        let hex_exp = blood.drive.pkg_tree_at("$root/tree-exp")?.hex()
+        let hex_exp = bloody.drive.pkg_tree_at("$root/tree-exp")?.hex()
         std.os.rename("$root/tree-exp", "$root/cache/$hex_exp")?
         let lock_exp = LockedDep { name: "dep_exp", url: "https://example.test/dep_exp.git", rev: "v1.0.0", hash: "blake3:$hex_exp" }
-        let (r_exp, rec_exp) = blood.drive.pkg_git_receipt("$root/cache", lock_exp)
+        let (r_exp, rec_exp) = bloody.drive.pkg_git_receipt("$root/cache", lock_exp)
         pkg_test_put(mut d, r_exp, rec_exp)?
 
         // Root package with its own `main_tests.bd` and no `batches:`.
@@ -3711,9 +3711,9 @@ test "external fetched dependency skips non-UTF-8 files in .Test batches under T
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-ext-unnameable")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         disk_make_dir(mut d, "$root/cache")?
 
@@ -3722,10 +3722,10 @@ test "external fetched dependency skips non-UTF-8 files in .Test batches under T
         pkg_test_put(mut d, "$root/tree-dep/package.bd", "Package {\n  name: \"dep\"\n  src: \"src\"\n  batches: [\n    Batch { name: \"dep\", include: [\"src/*.bd\"], exclude: [\"src/*_tests.bd\"] }\n    Batch { name: \"tests\", marks: [.Test, .Leaf], include: [\"src/*_tests.bd\"] }\n  ]\n}\n")?
         pkg_test_put(mut d, "$root/tree-dep/src/lib.bd", "namespace dep;\npub fn ok() -> u64 { 1u64 }\n")?
         pkg_test_put(mut d, "$root/tree-dep/src/lib_tests.bd", "namespace dep;\ntest \"skip\" { assert false }\n")?
-        let hex_dep = blood.drive.pkg_tree_at("$root/tree-dep")?.hex()
+        let hex_dep = bloody.drive.pkg_tree_at("$root/tree-dep")?.hex()
         std.os.rename("$root/tree-dep", "$root/cache/$hex_dep")?
         let lock_dep = LockedDep { name: "dep", url: "https://example.test/dep.git", rev: "v1.0.0", hash: "blake3:$hex_dep" }
-        let (r_dep, rec_dep) = blood.drive.pkg_git_receipt("$root/cache", lock_dep)
+        let (r_dep, rec_dep) = bloody.drive.pkg_git_receipt("$root/cache", lock_dep)
         pkg_test_put(mut d, r_dep, rec_dep)?
 
         disk_make_dir(mut d, "$root/app")?
@@ -3734,7 +3734,7 @@ test "external fetched dependency skips non-UTF-8 files in .Test batches under T
         pkg_test_put(mut d, "$root/app/main.bd", "namespace app;\npub fn main() -> u64 { 0u64 }\n")?
 
         let _ = pkg_discover(mut d, "$root/app")?
-        let mounted_src = "$root/app/.blood/pkgs/$hex_dep/src"
+        let mounted_src = "$root/app/.bdc/pkgs/$hex_dep/src"
         if !mt_write_non_utf8_blood("$mounted_src/bad", 0x80u8, "_tests.bd") { return }
 
         let as_test = pkg_discover_with(mut d, "$root/app", DiscoveryPurpose.CheckoutWithTests)?
@@ -3745,11 +3745,11 @@ test "external fetched dependency skips non-UTF-8 files in .Test batches under T
 
         assert mt_write_non_utf8_blood("$mounted_src/prod", 0x80u8, ".bd")
         let with_prod = pkg_discover_with(mut d, "$root/app", DiscoveryPurpose.CheckoutWithTests)?
-        assert with_prod.unnameable == [".blood/pkgs/$hex_dep/src/prod\\x80.bd"]
+        assert with_prod.unnameable == [".bdc/pkgs/$hex_dep/src/prod\\x80.bd"]
     }
 }
 
-priv fn pm_find_pkg(prog: PkgProgram, root: str) -> blood.PkgMeta fails { NotFound } {
+priv fn pm_find_pkg(prog: PkgProgram, root: str) -> bloody.PkgMeta fails { NotFound } {
     for p in prog.pkgs {
         if p.root == root { return p.clone() }
     }
@@ -3825,9 +3825,9 @@ test "b131: root Grant keeps transitive native allow_ffi for linking without add
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-b131-grant")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let native = LockedDep { name: "native", allow_ffi: true, ..pkg_test_cached_dep(mut d, root, "Package { name: \"native\", src: \"src\", ffi: .Some { value: Ffi { symbols: [], common: Link { libs: [\"nativelib\"] } } } }", "native.bd", "namespace native; pub fn value() -> u64 { 1u64 }")? }
         let mid = LockedDep { name: "mid", ..pkg_test_cached_dep(mut d, root, "Package { name: \"mid\", src: \"src\", deps: [Dep { name: \"native\", source: .Git { url: \"${native.url}\", rev: \"${native.rev}\" }, allow_ffi: true }] }", "mid.bd", "namespace mid; pub fn value() -> u64 { native.value() }")? }
@@ -3853,7 +3853,7 @@ test "b131: root Grant keeps transitive native allow_ffi for linking without add
     }
 }
 
-priv fn pm_find_by_name(pkgs: Vec<blood.PkgMeta>, nm: str) -> Option<blood.PkgMeta> {
+priv fn pm_find_by_name(pkgs: Vec<bloody.PkgMeta>, nm: str) -> Option<bloody.PkgMeta> {
     for p in pkgs { if p.name == nm { break Option.Some(p.clone()) } } else { Option.None }
 }
 
@@ -3861,9 +3861,9 @@ test "b2848: external pure-Bloody wrapper gets allow_ffi_deps only for root-appr
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-b2848-wrap")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let native = LockedDep { name: "native", allow_ffi: true, ..pkg_test_cached_dep(mut d, root, "Package { name: \"native\", src: \"src\", ffi: .Some { value: Ffi { symbols: [\"n_*\"] } } }", "native.bd", "namespace native; pub fn value() -> u64 { 1u64 }")? }
         let n_ref = "source: .Git { url: \"${native.url}\", rev: \"${native.rev}\", hash: \"${native.hash}\" }"
@@ -3915,10 +3915,10 @@ test "b2848: external pure-Bloody wrapper gets allow_ffi_deps only for root-appr
 
         // (C) Direct `pkg_table` guard: missing `d.allow_ffi` on wrap -> native stays empty even under a Grant;
         // a 3-hop Grant `via: ["outer", "inner", "native"]` approves only `inner` (the penultimate hop), not `outer`.
-        let ext_nat = ".blood/pkgs/1111111111111111111111111111111111111111111111111111111111111111"
-        let ext_wn = ".blood/pkgs/2222222222222222222222222222222222222222222222222222222222222222"
-        let ext_out = ".blood/pkgs/3333333333333333333333333333333333333333333333333333333333333333"
-        let ext_in = ".blood/pkgs/4444444444444444444444444444444444444444444444444444444444444444"
+        let ext_nat = ".bdc/pkgs/1111111111111111111111111111111111111111111111111111111111111111"
+        let ext_wn = ".bdc/pkgs/2222222222222222222222222222222222222222222222222222222222222222"
+        let ext_out = ".bdc/pkgs/3333333333333333333333333333333333333333333333333333333333333333"
+        let ext_in = ".bdc/pkgs/4444444444444444444444444444444444444444444444444444444444444444"
         let m_app = PackageManifest { name: "app", entry: "app.main", deps: [DepSpec { name: "wrapno" }, DepSpec { name: "outer" }] }
         let m_wn = PackageManifest { name: "wrapno", deps: [DepSpec { name: "native" }] }
         let m_out = PackageManifest { name: "outer", deps: [DepSpec { name: "inner" }, DepSpec { name: "native", allow_ffi: true }] }
@@ -3935,9 +3935,9 @@ test "b2848: external pure-Bloody wrapper gets allow_ffi_deps only for root-appr
 
         // (D) Withheld own `ffi` block stays empty even when a root `Grant` targets its dep,
         // and `LoadPurpose.Test` matches `LoadPurpose.Ordinary` (test_deps-only wrapper stays empty).
-        let ext_wf = ".blood/pkgs/5555555555555555555555555555555555555555555555555555555555555555"
-        let ext_tw = ".blood/pkgs/6666666666666666666666666666666666666666666666666666666666666666"
-        let ext_tw2 = ".blood/pkgs/7777777777777777777777777777777777777777777777777777777777777777"
+        let ext_wf = ".bdc/pkgs/5555555555555555555555555555555555555555555555555555555555555555"
+        let ext_tw = ".bdc/pkgs/6666666666666666666666666666666666666666666666666666666666666666"
+        let ext_tw2 = ".bdc/pkgs/7777777777777777777777777777777777777777777777777777777777777777"
         let m_app_d = PackageManifest { name: "app", entry: "app.main", deps: [DepSpec { name: "withheld" }], test_deps: [DepSpec { name: "twrap" }, DepSpec { name: "twrap2", allow_ffi: true }] }
         let m_wf = PackageManifest { name: "withheld", ffi: Option.Some(FfiSpec { symbols: ["w_*"] }), deps: [DepSpec { name: "native", allow_ffi: true }] }
         let m_tw = PackageManifest { name: "twrap", deps: [DepSpec { name: "native", allow_ffi: true }] }
@@ -4089,7 +4089,7 @@ test "b1006: external package does not steal root_entry from local member" {
     let ext_desktop = pkg_decode("Package { name: \"ui.desktop\" }\n")?
     let other = pkg_decode("Package { name: \"other\" }\n")?
     let root_pkg = pkg_decode("Package { name: \"root\", entry: \"ui.desktop.main\" }\n")?
-    let ext_dir = ".blood/pkgs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    let ext_dir = ".bdc/pkgs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     let found: Vec<PkgFound> = [
         PkgFound { dir: "pkg/ui", manifest: ui.clone() },
         PkgFound { dir: ext_dir.clone(), manifest: ext_desktop },
@@ -4097,7 +4097,7 @@ test "b1006: external package does not steal root_entry from local member" {
     let want_entries: Vec<str> = ["ui.desktop.main", ""]
     assert pkg_resolved_entries(found, "ui.desktop.main") == want_entries
     let stolen = try { let _ = pkg_table(found, true, Option.Some(root_pkg.clone()), [], DiscoveryPurpose.Checkout)?; false } catch {
-        blood.drive.ManifestRefusal.ClaimedTwice { path, .. } => path.contains("names under `ui.`")
+        bloody.drive.ManifestRefusal.ClaimedTwice { path, .. } => path.contains("names under `ui.`")
         _ => ?
     }
     assert stolen
@@ -4129,7 +4129,7 @@ test "b1006: overlapping wildcard members deduplicate while duplicate literals s
 
         pkg_test_put(mut d, "ws/workspace.bd", "Workspace { members: [\"pkg/ui\", \"pkg/ui\"] }\n")?
         let dup_lit = try { let _ = pkg_discover(mut d, "ws")?; false } catch {
-            blood.drive.ManifestRefusal.DuplicatePackage { first, second } => first == "pkg/ui" && second == "pkg/ui"
+            bloody.drive.ManifestRefusal.DuplicatePackage { first, second } => first == "pkg/ui" && second == "pkg/ui"
             _ => ?
         }
         assert dup_lit
@@ -4231,9 +4231,9 @@ test "b626: PkgNativeResolver ignores external test_deps and honors root grants 
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-b626-ext")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
 
         // (e) External member's own test_deps are never walked, even when takes_tests = true.
@@ -4424,8 +4424,8 @@ test "local test_deps use caps + test_caps while deps and pure consumers stay bo
         let saw_vt = false
         let saw_helper = false
         for p in prog.pkgs {
-            if p.name == "vt" { saw_vt = p.caps == 0u32 && p.test_caps == blood.Cap.Env.bit() }
-            if p.name == "helper" { saw_helper = p.caps == blood.Cap.Env.bit() && p.test_caps == 0u32 }
+            if p.name == "vt" { saw_vt = p.caps == 0u32 && p.test_caps == bloody.Cap.Env.bit() }
+            if p.name == "helper" { saw_helper = p.caps == bloody.Cap.Env.bit() && p.test_caps == 0u32 }
         }
         assert saw_vt && saw_helper
         let ordinary = pkg_discover_for(mut d, "ws", LoadPurpose.Ordinary)?
@@ -4448,7 +4448,7 @@ test "test_caps never widens production deps" {
         pkg_test_put(mut d, "ws/app/app.bd", "namespace app\n")?
         pkg_test_put(mut d, "ws/helper/package.bd", "Package { name: \"helper\", caps: [.Env] }\n")?
         pkg_test_put(mut d, "ws/helper/helper.bd", "namespace helper\n")?
-        assert (try { let _ = pkg_discover(mut d, "ws")?; false } catch { blood.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "helper" && missing_edge.len() == 0 && missing_own == ["Env"] && !test_only, _ => ? })
+        assert (try { let _ = pkg_discover(mut d, "ws")?; false } catch { bloody.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "helper" && missing_edge.len() == 0 && missing_own == ["Env"] && !test_only, _ => ? })
     }
 }
 
@@ -4461,20 +4461,20 @@ test "local test_deps cap outside test_caps or missing on the Dep edge are refus
 
         pkg_test_put(mut d, "ws/helper/package.bd", "Package { name: \"helper\", caps: [.Fs] }\n")?
         pkg_test_put(mut d, "ws/app/package.bd", "Package { name: \"app\", caps: [], test_caps: [.Env], test_deps: [Dep { name: \"helper\", caps: [.Fs] }] }\n")?
-        assert (try { let _ = pkg_discover(mut d, "ws")?; false } catch { blood.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "helper" && missing_edge.len() == 0 && missing_own == ["Fs"] && test_only, _ => ? })
+        assert (try { let _ = pkg_discover(mut d, "ws")?; false } catch { bloody.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "helper" && missing_edge.len() == 0 && missing_own == ["Fs"] && test_only, _ => ? })
 
         pkg_test_put(mut d, "ws/helper/package.bd", "Package { name: \"helper\", caps: [.Env] }\n")?
         pkg_test_put(mut d, "ws/app/package.bd", "Package { name: \"app\", caps: [], test_caps: [.Env], test_deps: [Dep { name: \"helper\" }] }\n")?
-        assert (try { let _ = pkg_discover(mut d, "ws")?; false } catch { blood.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "helper" && missing_edge == ["Env"] && missing_own.len() == 0 && test_only, _ => ? })
+        assert (try { let _ = pkg_discover(mut d, "ws")?; false } catch { bloody.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "helper" && missing_edge == ["Env"] && missing_own.len() == 0 && test_only, _ => ? })
     }
 }
 
 test "pkg_test_caps_declared returns zero for external packages and omitted test_caps" {
-    assert pkg_test_caps_declared(".blood/pkgs/aaa", Option.Some([Cap.Env])) == 0u32
-    assert pkg_test_caps_declared(".blood/pkgs/aaa", Option<Vec<Cap>>.None) == 0u32
+    assert pkg_test_caps_declared(".bdc/pkgs/aaa", Option.Some([Cap.Env])) == 0u32
+    assert pkg_test_caps_declared(".bdc/pkgs/aaa", Option<Vec<Cap>>.None) == 0u32
     assert pkg_test_caps_declared("pkg/vt", Option<Vec<Cap>>.None) == 0u32
     assert pkg_test_caps_declared("pkg/vt", Option.Some([])) == 0u32
-    assert pkg_test_caps_declared("pkg/vt", Option.Some([Cap.Env])) == blood.Cap.Env.bit()
+    assert pkg_test_caps_declared("pkg/vt", Option.Some([Cap.Env])) == bloody.Cap.Env.bit()
 }
 
 test "pkg_root_grant preserves test_caps so external test_deps use caps + test_caps" {
@@ -4485,12 +4485,12 @@ test "pkg_root_grant preserves test_caps so external test_deps use caps + test_c
     assert grant.caps is Option.Some(own) && own.len() == 0
     assert grant.test_caps is Option.Some(tc) && tc.len() == 1 && tc[0] == Cap.Env
     let ext = pkg_decode("Package { name: \"ext\", caps: [.Env] }\n")?
-    pkg_caps_gate([PkgFound { dir: ".", manifest: grant.clone() }, PkgFound { dir: ".blood/pkgs/abc", manifest: ext.clone() }])?
+    pkg_caps_gate([PkgFound { dir: ".", manifest: grant.clone() }, PkgFound { dir: ".bdc/pkgs/abc", manifest: ext.clone() }])?
 
     let prod_root = pkg_decode("Package { name: \"app\", caps: [], test_caps: [.Env], deps: [Dep { name: \"ext\", source: .Git { url: \"https://example.com/ext\" }, caps: [.Env] }] }\n")?
     let prod = pkg_root_grant(prod_root, prod_root.deps.clone())
-    assert (try { pkg_caps_gate([PkgFound { dir: ".", manifest: prod }, PkgFound { dir: ".blood/pkgs/abc", manifest: ext.clone() }])?; false } catch {
-        blood.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "ext" && missing_edge.len() == 0 && missing_own == ["Env"] && !test_only
+    assert (try { pkg_caps_gate([PkgFound { dir: ".", manifest: prod }, PkgFound { dir: ".bdc/pkgs/abc", manifest: ext.clone() }])?; false } catch {
+        bloody.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "ext" && missing_edge.len() == 0 && missing_own == ["Env"] && !test_only
         _ => ?
     })
 
@@ -4498,23 +4498,23 @@ test "pkg_root_grant preserves test_caps so external test_deps use caps + test_c
     let no_tc_td = no_tc_root.test_deps.clone()
     let no_tc = pkg_root_grant(no_tc_root, [])
     no_tc.test_deps = no_tc_td
-    assert (try { pkg_caps_gate([PkgFound { dir: ".", manifest: no_tc }, PkgFound { dir: ".blood/pkgs/abc", manifest: ext.clone() }])?; false } catch {
-        blood.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "ext" && missing_edge.len() == 0 && missing_own == ["Env"] && test_only
+    assert (try { pkg_caps_gate([PkgFound { dir: ".", manifest: no_tc }, PkgFound { dir: ".bdc/pkgs/abc", manifest: ext.clone() }])?; false } catch {
+        bloody.drive.ManifestRefusal.CapEscalation { dep, missing_edge, missing_own, test_only, .. } => dep == "ext" && missing_edge.len() == 0 && missing_own == ["Env"] && test_only
         _ => ?
     })
 
     let ext_tc = pkg_decode("Package { name: \"ext\", caps: [], test_caps: [.Env], test_deps: [Dep { name: \"inner\", caps: [.Env] }] }\n")?
     let inner = pkg_decode("Package { name: \"inner\", caps: [.Env] }\n")?
-    pkg_caps_gate([PkgFound { dir: ".blood/pkgs/aaa", manifest: ext_tc }, PkgFound { dir: ".blood/pkgs/bbb", manifest: inner }])?
+    pkg_caps_gate([PkgFound { dir: ".bdc/pkgs/aaa", manifest: ext_tc }, PkgFound { dir: ".bdc/pkgs/bbb", manifest: inner }])?
 }
 
 test "pkg_check_cached_detailed applies root test_caps to direct test_deps and keeps caps on deps" {
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-testcaps-cache")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let base = LockedDep { name: "ext", ..pkg_test_cached_dep(mut d, root, "Package { name: \"ext\", caps: [.Env] }\n", "lib.bd", "namespace ext; fn v() -> u64 { 1 }")? }
         disk_make_dir(mut d, "$root/app")?
@@ -4583,12 +4583,12 @@ test "pkg_check_cached_detailed splits multi-cap and two-hop external Authority 
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-cached-detailed")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") }
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") }
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
         defer {
             match old {
-                Option.Some(v) => host_setenv("BLOOD_PKG_CACHE", v)
-                Option.None => host_unsetenv("BLOOD_PKG_CACHE")
+                Option.Some(v) => host_setenv("BDC_PKG_CACHE", v)
+                Option.None => host_unsetenv("BDC_PKG_CACHE")
             }
         }
         let d = system_disk()
@@ -4616,7 +4616,7 @@ test "pkg_check_cached_detailed splits multi-cap and two-hop external Authority 
         // Case 2: the external two-hop ManifestRefusal.CapEscalation path. caller locks .Env, .Fs
         // (not .Clock, .Net), so the unsorted four-cap deficit splits across caller (.Clock, .Net)
         // and leaf (.Env, .Fs), with each deficit sorted by capability name and why attributed to
-        // package 'caller' (.blood/pkgs/<hex>/package.bd).
+        // package 'caller' (.bdc/pkgs/<hex>/package.bd).
         let inner = LockedDep { name: "inner", caps: [], test_only: false, ..pkg_test_cached_dep(mut d, root, "Package { name: \"inner\", caps: [] }\n", "lib.bd", "namespace inner; fn v() -> u64 { 2 }")? }
         let leaf = LockedDep { name: "leaf", caps: [Cap.Env, Cap.Fs, Cap.Net, Cap.Clock], test_only: false, ..pkg_test_cached_dep(mut d, root, "Package { name: \"leaf\", caps: [], deps: [Dep { name: \"inner\", source: .Git { url: \"${inner.url}\", rev: \"${inner.rev}\" }, caps: [.Net, .Fs, .Clock, .Env] }] }\n", "lib.bd", "namespace leaf; fn v() -> u64 { 3 }")? }
         let caller = LockedDep { name: "caller", caps: [Cap.Env, Cap.Fs], test_only: false, ..pkg_test_cached_dep(mut d, root, "Package { name: \"caller\", caps: [], deps: [Dep { name: \"leaf\", source: .Git { url: \"${leaf.url}\", rev: \"${leaf.rev}\" }, caps: [.Env, .Fs, .Net, .Clock] }] }\n", "lib.bd", "namespace caller; fn v() -> u64 { 4 }")? }
@@ -4633,7 +4633,7 @@ test "pkg_check_cached_detailed splits multi-cap and two-hop external Authority 
                 assert deficits[1].dep == "leaf"
                 assert deficits[1].caps == [Cap.Env, Cap.Fs]
                 assert !deficits[1].test_only
-                assert why == "package 'caller' (.blood/pkgs/${caller_hex}/package.bd): cannot grant 'leaf' capabilities .Clock, .Env, .Fs, .Net: exceed own caps ceiling"
+                assert why == "package 'caller' (.bdc/pkgs/${caller_hex}/package.bd): cannot grant 'leaf' capabilities .Clock, .Env, .Fs, .Net: exceed own caps ceiling"
             }
             PkgCachedCheck.Ok { .. } => assert false
         }
@@ -4644,9 +4644,9 @@ test "root Grant caps ceiling rejects transitive external test chains beyond roo
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-grant-root-cap")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let b = LockedDep { name: "b", caps: [Cap.Env], test_only: true, ..pkg_test_cached_dep(mut d, root, "Package { name: \"b\", src: \"src\", caps: [.Env] }\n", "lib.bd", "namespace b; fn v() -> u64 { 1 }")? }
         let a = LockedDep { name: "a", caps: [Cap.Env], test_only: true, ..pkg_test_cached_dep(mut d, root, "Package { name: \"a\", src: \"src\", caps: [.Env], deps: [Dep { name: \"b\", source: .Git { url: \"${b.url}\", rev: \"${b.rev}\" }, caps: [.Env] }] }\n", "lib.bd", "namespace a; fn v() -> u64 { 2 }")? }
@@ -4698,9 +4698,9 @@ test "pkg_check_cached reports sorted deduplicated missing caps for manifest and
     provide { std.os.Libc, std.sys.SystemEnv } {
         let root = std.os.temp_dir("/tmp", "b2-pkg-sorted-cap-esc")?
         defer { pkg_sealed_cleanup(root) }
-        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BLOOD_PKG_CACHE") } ?? ""
-        host_setenv("BLOOD_PKG_CACHE", "$root/cache")
-        defer { host_setenv("BLOOD_PKG_CACHE", old) }
+        let old = provide { std.sys.SystemEnv } { std.sys.Env.var("BDC_PKG_CACHE") } ?? ""
+        host_setenv("BDC_PKG_CACHE", "$root/cache")
+        defer { host_setenv("BDC_PKG_CACHE", old) }
         let d = system_disk()
         let app_dir = "$root/app"
         disk_make_dir(mut d, app_dir)?
@@ -4800,19 +4800,19 @@ test "pkg_discover loads package source workspace.bd while excluding real nested
         // External mount root workspace.bd is excluded when it is a real Workspace manifest,
         // and loaded when it is a Bloody source module.
         let ext = mem_files()
-        let m_ws = ".blood/pkgs/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        let m_ws = ".bdc/pkgs/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         pkg_test_put(mut ext, "r/$m_ws/package.bd", "Package { name: \"ext_ws\" }\n")?
         pkg_test_put(mut ext, "r/$m_ws/workspace.bd", "Workspace { members: [\".\"] }\n")?
         pkg_test_put(mut ext, "r/$m_ws/lib.bd", "namespace ext_ws\n\npub fn v() -> u64 { 1 }\n")?
         assert pkg_walk_in(mut ext, "r", m_ws, m_ws, .Checkout)? == ["$m_ws/lib.bd"]
 
-        let m_src = ".blood/pkgs/fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+        let m_src = ".bdc/pkgs/fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
         pkg_test_put(mut ext, "r/$m_src/package.bd", "Package { name: \"ext_src\" }\n")?
         pkg_test_put(mut ext, "r/$m_src/workspace.bd", "namespace ext_src\n\npub fn v() -> u64 { 2 }\n")?
         assert pkg_walk_in(mut ext, "r", m_src, m_src, .Checkout)? == ["$m_src/workspace.bd"]
 
         // Read-only external tree walk (PkgWalkRoot.ExternalTree) and pkg_ordinary_exports must
-        // select the exact same files as mounted .blood/pkgs/<hash> verification.
+        // select the exact same files as mounted .bdc/pkgs/<hash> verification.
         let ext_ro = mem_files()
         let cb_manifest = pkg_decode("Package { name: \"ext_cb\", ffi: .Some { value: Ffi { symbols: [\"ext_cb\"] } } }\n")?
         pkg_test_put(mut ext_ro, "cb_tree/package.bd", "Package { name: \"ext_cb\", ffi: .Some { value: Ffi { symbols: [\"ext_cb\"] } } }\n")?
@@ -4871,7 +4871,7 @@ test "upward and downward workspace.bd classification agree across source, empty
             ("d_shr", "shareable service S { fn ping() -> u64 }\n"),
             ("d_bnd", "bundle B = { A, C }\n"),
             ("d_prp", "prop \"p\" { assert true }\n"),
-            ("d_shb", "#!/usr/bin/env blood\nnamespace repro\n"),
+            ("d_shb", "#!/usr/bin/env bloody\nnamespace repro\n"),
             ("d_cr", "// cr comment\rnamespace repro\n"),
             ("d_empty", ""),
             ("d_cmt", "// comment only\n"),
@@ -4960,7 +4960,7 @@ test "upward and downward workspace.bd classification agree across source, empty
             "/// doc\nWorkspace { members: [\"a\" }\n",
             "Workspace { members: [\"app\"], future_field: 1 }\n",
             "Workspace {\n    foo bar\n}\n",
-            "#!/usr/bin/env blood\nWorkspace { members: [\"app\"] }\n",
+            "#!/usr/bin/env bloody\nWorkspace { members: [\"app\"] }\n",
             ".Workspace { members: [\"app\"] }\n",
             ". Workspace { members: [\"app\"] }\n",
             "\x0B\x0C. \x0BWorkspace\x0C{ members: [\"app\"] }\n",

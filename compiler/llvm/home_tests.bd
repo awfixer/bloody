@@ -351,7 +351,7 @@ test "H4+H1: LendingTemp enum read from buf[i].kind becomes BorrowPtr with zero 
         assert ir.contains("%lptr_2 = alloca ptr, align 8")
         assert ir.contains("store ptr %gep_f_") && ir.contains(", ptr %lptr_2, align 8")
         assert ir.contains("%areg_2 = load ptr, ptr %lptr_2, align 8")
-        assert !ir.contains("call void @__blood_rehome_") && !ir.contains("call void @llvm.memcpy")
+        assert !ir.contains("call void @__bloody_rehome_") && !ir.contains("call void @llvm.memcpy")
         let cc = ir_judge_cc(); assert cc != ""
         ir_judge(cc, "h4_enum_borrow", ir)?
     }
@@ -798,8 +798,8 @@ test "B6: partial-moved owning struct lent via BorrowPtr refuses DestPlace noali
         bridge_ir.push("  %f2 = getelementptr inbounds ${tok_v1_ty}, ptr %hpay, i64 0, i32 2\n  store i64 %c, ptr %f2, align 8\n")
         bridge_ir.push("  %s1v = load { ptr, i64, i64 }, ptr %s1, align 8\n  %ans = call fastcc i64 ${rw_sym}(ptr nonnull readonly align 8 %h, { ptr, i64, i64 } %s1v)\n  ret i64 %ans\n}\n")
 
-        let c_src = "#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nuint64_t __blood_buf_empty = 0;\ntypedef struct { char *ptr; uint64_t len; uint64_t cap; } BStr;\nstatic int g_live = 0;\nvoid c_str_clone(BStr *s) {\n  if (s->cap > 0 && s->cap < (0x80ULL << 56)) {\n    char *p = (char*)malloc(s->cap); memcpy(p, s->ptr, s->len); s->ptr = p; g_live++;\n  }\n}\nvoid c_str_free(BStr *s) {\n  if (s->cap > 0 && s->cap < (0x80ULL << 56)) {\n    if ((unsigned char)s->ptr[0] == 0xdd || g_live <= 0) abort();\n    memset(s->ptr, 0xdd, s->cap); free(s->ptr); s->ptr = NULL; s->len = 0; s->cap = 0; g_live--;\n  }\n}\nextern uint64_t run_b6(const BStr *s0, const BStr *s1, uint64_t a, uint64_t b, uint64_t c);\nstatic BStr mk_heap(const char *txt) {\n  size_t n = strlen(txt); char *p = (char*)malloc(64); memcpy(p, txt, n); g_live++;\n  BStr s = { p, (uint64_t)n, 64 }; return s;\n}\nint main(void) {\n  BStr s0 = mk_heap(\"first-heap-string-over-twenty-three-bytes\");\n  BStr s1 = mk_heap(\"second-heap-string-over-twenty-three-bytes\");\n  uint64_t a = 0x1111222233334444ULL, b = 0x5555666677778888ULL, c = 0x9999aaaabbbbccccULL;\n  uint64_t got = run_b6(&s0, &s1, a, b, c);\n  if (got != (a ^ b ^ c)) return 2;\n  if (g_live != 0) return 3;\n  return 0;\n}\n"
-        let dir = std.os.temp_dir("/tmp", "blood-b6-o3")?
+        let c_src = "#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nuint64_t __bloody_buf_empty = 0;\ntypedef struct { char *ptr; uint64_t len; uint64_t cap; } BStr;\nstatic int g_live = 0;\nvoid c_str_clone(BStr *s) {\n  if (s->cap > 0 && s->cap < (0x80ULL << 56)) {\n    char *p = (char*)malloc(s->cap); memcpy(p, s->ptr, s->len); s->ptr = p; g_live++;\n  }\n}\nvoid c_str_free(BStr *s) {\n  if (s->cap > 0 && s->cap < (0x80ULL << 56)) {\n    if ((unsigned char)s->ptr[0] == 0xdd || g_live <= 0) abort();\n    memset(s->ptr, 0xdd, s->cap); free(s->ptr); s->ptr = NULL; s->len = 0; s->cap = 0; g_live--;\n  }\n}\nextern uint64_t run_b6(const BStr *s0, const BStr *s1, uint64_t a, uint64_t b, uint64_t c);\nstatic BStr mk_heap(const char *txt) {\n  size_t n = strlen(txt); char *p = (char*)malloc(64); memcpy(p, txt, n); g_live++;\n  BStr s = { p, (uint64_t)n, 64 }; return s;\n}\nint main(void) {\n  BStr s0 = mk_heap(\"first-heap-string-over-twenty-three-bytes\");\n  BStr s1 = mk_heap(\"second-heap-string-over-twenty-three-bytes\");\n  uint64_t a = 0x1111222233334444ULL, b = 0x5555666677778888ULL, c = 0x9999aaaabbbbccccULL;\n  uint64_t got = run_b6(&s0, &s1, a, b, c);\n  if (got != (a ^ b ^ c)) return 2;\n  if (g_live != 0) return 3;\n  return 0;\n}\n"
+        let dir = std.os.temp_dir("/tmp", "bdc-b6-o3")?
         shard_test_write("$dir/b6.ll", ir_rw)?
         shard_test_write("$dir/bridge.ll", bridge_ir)?
         shard_test_write("$dir/main.c", c_src)?
@@ -812,7 +812,7 @@ test "B6: partial-moved owning struct lent via BorrowPtr refuses DestPlace noali
             fail std.sys.Nonzero { output: bout }
         }
         let rcmd = std.sys.command("/usr/bin/env")
-        for a in ["BLOOD_RT_SCRUB=1", "BLOOD_RT_NOCACHE=1", "$dir/b6_bin"] { std.sys.arg(mut rcmd, a) }
+        for a in ["BDC_RT_SCRUB=1", "BDC_RT_NOCACHE=1", "$dir/b6_bin"] { std.sys.arg(mut rcmd, a) }
         let rout = provide { std.sys.SystemProcess } { std.sys.Process.run_status(rcmd)? }
         std.os.remove_all(dir)?
         assert rout.status is std.sys.Exit.Code { code: 0 }
@@ -878,7 +878,7 @@ test "b3adb535c P1: OwnershipOp.Copy on non-owning BorrowPtr slot compiles clean
         let ir = emit_fn_unit(fixture_unit_input(wire, 1, StepCount.Off, false)?)?
         assert ir.contains("%lptr_1 = alloca ptr, align 8")
         assert ir.contains("%areg_1 = load ptr, ptr %lptr_1, align 8")
-        assert !ir.contains("@__blood_retain_")
+        assert !ir.contains("@__bloody_retain_")
         let cc = ir_judge_cc(); assert cc != ""
         ir_judge(cc, "b3adb535c_copy_borrowptr", ir)?
     }
@@ -941,7 +941,7 @@ test "H6: DestField homes single-use struct, tuple, and NicheWords fields direct
         let ir = emit_fn_unit(fixture_unit_input(wire, 3, StepCount.Off, false)?)?
         assert !ir.contains("%areg_1 = alloca") && !ir.contains("%areg_2 = alloca") && !ir.contains("%areg_3 = alloca")
         assert !ir.contains("call void @llvm.memcpy")
-        assert !ir.contains("@__blood_drop_")
+        assert !ir.contains("@__bloody_drop_")
         let cc = ir_judge_cc(); assert cc != ""
         ir_judge(cc, "h6_dest_field_sret", ir)?
 
@@ -1236,12 +1236,12 @@ test "H6 refuses inline-array BufSlice root and compiled binary reads original e
         let ir = emit_fn_unit(uin)?
         let bridge = "source_filename = \"h6_bs_bridge\"\n"
         bridge.push("$probe_blame = hidden unnamed_addr constant [6 x i8] c\"probe\\00\", align 1\n")
-        bridge.push("@__blood_buf_empty = global [8 x i8] zeroinitializer, align 64\n")
+        bridge.push("@__bloody_buf_empty = global [8 x i8] zeroinitializer, align 64\n")
         bridge.push("declare fastcc i64 $probe_sym()\n")
         bridge.push("define hidden fastcc i64 $rf_sym(ptr readonly %p, i64 %n) noinline {\nentry:\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\n")
         bridge.push("define i64 @run_h6_bs() {\nentry:\n  %r = call fastcc i64 $probe_sym()\n  ret i64 %r\n}\n")
         let c_src = "#include <stdint.h>\nextern uint64_t run_h6_bs(void);\nint main(void) { return run_h6_bs() == 3ULL ? 0 : 1; }\n"
-        let dir = std.os.temp_dir("/tmp", "blood-h6-bs")?
+        let dir = std.os.temp_dir("/tmp", "bdc-h6-bs")?
         shard_test_write("$dir/probe.ll", ir)?
         shard_test_write("$dir/bridge.ll", bridge)?
         shard_test_write("$dir/main.c", c_src)?
@@ -1473,8 +1473,8 @@ test "H2 compiled binary reads original element 3 (not 9) across live inline-arr
         let probe_blame = unit_sym_text(uin.self_sym.blame_sym)
         let rf_sym = unit_sym_text(uin.callees[0].syms.fn_sym)
         let ir = emit_fn_unit(uin)?
-        let bridge = "source_filename = \"h2_bs_bridge\"\n$probe_blame = hidden unnamed_addr constant [6 x i8] c\"probe\\00\", align 1\n@__blood_buf_empty = global [8 x i8] zeroinitializer, align 64\ndeclare fastcc i64 $probe_sym()\ndefine hidden fastcc i64 $rf_sym(ptr readonly %p, i64 %n) noinline {\nentry:\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine i64 @run_h2_bs() {\nentry:\n  %r = call fastcc i64 $probe_sym()\n  ret i64 %r\n}\n"
-        let dir = std.os.temp_dir("/tmp", "blood-h2-bs")?
+        let bridge = "source_filename = \"h2_bs_bridge\"\n$probe_blame = hidden unnamed_addr constant [6 x i8] c\"probe\\00\", align 1\n@__bloody_buf_empty = global [8 x i8] zeroinitializer, align 64\ndeclare fastcc i64 $probe_sym()\ndefine hidden fastcc i64 $rf_sym(ptr readonly %p, i64 %n) noinline {\nentry:\n  %v = load i64, ptr %p, align 8\n  ret i64 %v\n}\ndefine i64 @run_h2_bs() {\nentry:\n  %r = call fastcc i64 $probe_sym()\n  ret i64 %r\n}\n"
+        let dir = std.os.temp_dir("/tmp", "bdc-h2-bs")?
         defer { let _ = try std.os.remove_all(dir.clone()) }
         shard_test_write("$dir/probe.ll", ir)?
         shard_test_write("$dir/bridge.ll", bridge)?
@@ -2389,7 +2389,7 @@ test "H6: DestField handles LargeAggregate tagged MakeEnum single-field, multi-f
         let ir3 = emit_fn_unit(fixture_unit_input(w3, 6, StepCount.Off, false)?)?
         assert ir3.contains("%areg_0 = getelementptr inbounds i8, ptr %areg_1, i64 8")
         assert !ir3.contains("%areg_0 = alloca") && !ir3.contains("call void @llvm.memcpy")
-        assert !ir3.contains("call void @__blood_drop_")
+        assert !ir3.contains("call void @__bloody_drop_")
         ir_judge(cc, "h6_enum_owning", ir3)?
 
         // 4. Over-aligned enum payload (`u8` tag + `u8` field 0 + `@align(16) BigA` field 1):
@@ -2506,7 +2506,7 @@ test "H6: DestField handles LargeAggregate tagged MakeEnum single-field, multi-f
         bridge.push("declare fastcc void $probe_sym(ptr noalias nonnull sret([88 x i8]) align 8)\n")
         bridge.push("define void @build_nested(ptr %out) {\nentry:\n  call fastcc void $probe_sym(ptr noalias nonnull sret([88 x i8]) align 8 %out)\n  ret void\n}\n")
         let c_src = "#include <stdint.h>\n#include <string.h>\nextern void build_nested(uint8_t *out);\nstatic uint64_t rd(const uint8_t *b, int o) { uint64_t v; memcpy(&v, b + o, 8); return v; }\nint main(void) {\n  _Alignas(8) uint8_t buf[88]; memset(buf, 0xCC, sizeof(buf));\n  build_nested(buf);\n  if (buf[0] != 1 || buf[8] != 1 || buf[16] != 1 || buf[24] != 0xAB) return 1;\n  if (rd(buf,32)!=0x101 || rd(buf,40)!=0x202 || rd(buf,48)!=0x303) return 2;\n  if (rd(buf,56)!=0x404 || rd(buf,64)!=0x505 || rd(buf,72)!=0x606 || rd(buf,80)!=0x707) return 3;\n  return 0;\n}\n"
-        let dir = std.os.temp_dir("/tmp", "blood-h6-enum")?
+        let dir = std.os.temp_dir("/tmp", "bdc-h6-enum")?
         shard_test_write("$dir/probe.ll", irn)?
         shard_test_write("$dir/bridge.ll", bridge)?
         shard_test_write("$dir/main.c", c_src)?
@@ -2960,7 +2960,7 @@ test "H5: ExtractEnumField uses InlinePlace for LargeAggregate, dead, nested, Ni
         ir_judge(cc, "h5_eef_word_pair", ir6)?
 
         // 7. Owning enum `Mix.Plain(BigA)` (non-owning variant) with `single_use_dead` on `!needs_zero` src:
-        //    `InlinePlace` + `mark_move` elides both `memcpy` and `__blood_drop_`.
+        //    `InlinePlace` + `mark_move` elides both `memcpy` and `__bloody_drop_`.
         let op7_0 = BirOp.LoadPlace { dst: 0, place: p0.clone() }
         let op7_1 = BirOp.ExtractEnumField { dst: 1, enum_hash: 12, variant_idx: 2, field_idx: 0, src: 0 }
         let op7_2 = BirOp.ExtractField { dst: 2, base_ty: 4, base: 1, field_idx: 0 }
@@ -2987,7 +2987,7 @@ test "H5: ExtractEnumField uses InlinePlace for LargeAggregate, dead, nested, Ni
         let m7 = m; m7.functions.push(BirFunctionEntry { def: 14, function: f7 })
         let ir7 = emit_fn_unit(fixture_unit_input(BirWire { target: "x86_64-unknown-linux-gnu", entry_abi: EntryAbi.Program, arena_capacity_bytes: 65536, unchecked_bounds: false, module: m7, library: Option<AbiPlan>.None }, 14, StepCount.Off, false)?)?
         assert !ir7.contains("%areg_1 = alloca") && !ir7.contains("call void @llvm.memcpy")
-        assert !ir7.contains("call void @__blood_drop_")
+        assert !ir7.contains("call void @__bloody_drop_")
         ir_judge(cc, "h5_eef_owning_plain_variant", ir7)?
     }
 }

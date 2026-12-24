@@ -1,5 +1,5 @@
 /**
- * Lazy zero-copy bridge to `/wasm/blood_requiem_sim.wasm` (compiled from `site/wasm/requiem_sim.bd`
+ * Lazy zero-copy bridge to `/wasm/bloody_requiem_sim.wasm` (compiled from `site/wasm/requiem_sim.bd`
  * to `wasm32-unknown-unknown`, zero host imports, zero `unsafe`, zero heap allocations per tick).
  *
  * Powers the Requiem floating-word rigid-body simulation (`MAX_SIM_BODIES = 256`, `12` floats/body)
@@ -48,13 +48,13 @@ export type SimModeCode = (typeof SIM_MODE)[keyof typeof SIM_MODE]
 export interface RequiemSimRawExports {
   memory: WebAssembly.Memory
   __wasm_call_ctors?: () => void
-  blood_alloc: (size: number, align: number) => number
-  blood_free: (ptr: number, size: number) => void
-  blood_sim_bodies_ptr: () => number
-  blood_sim_marks_ptr: () => number
-  blood_sim_reset_bodies: (n: number) => void
-  blood_sim_set_body: (i: number, ox: number, oy: number, w: number, h: number, mass: number, z: number) => void
-  blood_sim_step_bodies: (
+  bloody_alloc: (size: number, align: number) => number
+  bloody_free: (ptr: number, size: number) => void
+  bloody_sim_bodies_ptr: () => number
+  bloody_sim_marks_ptr: () => number
+  bloody_sim_reset_bodies: (n: number) => void
+  bloody_sim_set_body: (i: number, ox: number, oy: number, w: number, h: number, mass: number, z: number) => void
+  bloody_sim_step_bodies: (
     dt: number,
     mode: number,
     gust: number,
@@ -68,9 +68,9 @@ export interface RequiemSimRawExports {
     dropY: number,
     retProg: number,
   ) => void
-  blood_sim_impulse_radial: (cx: number, cy: number, strength: number, spinScale: number) => void
-  blood_sim_impulse_lift: (strength: number, spread: number) => void
-  blood_sim_step_particles: (
+  bloody_sim_impulse_radial: (cx: number, cy: number, strength: number, spinScale: number) => void
+  bloody_sim_impulse_lift: (strength: number, spread: number) => void
+  bloody_sim_step_particles: (
     dt: number,
     mode: number,
     fury: number,
@@ -84,7 +84,7 @@ export interface RequiemSimRawExports {
     retProg: number,
     freezeK: number,
   ) => number
-  blood_sim_burst_embers: (
+  bloody_sim_burst_embers: (
     count: number,
     dropX: number,
     dropY: number,
@@ -93,7 +93,7 @@ export interface RequiemSimRawExports {
     sx: number,
     sy: number,
   ) => void
-  blood_sim_prefill_droplets: (
+  bloody_sim_prefill_droplets: (
     count: number,
     vw: number,
     vh: number,
@@ -102,7 +102,7 @@ export interface RequiemSimRawExports {
     dropX: number,
     dropY: number,
   ) => void
-  blood_sim_reset: () => void
+  bloody_sim_reset: () => void
 }
 
 export interface RequiemSimWasm {
@@ -167,10 +167,10 @@ function wrapRequiemSimExports(wasm: RequiemSimRawExports, wasmBytes: number, lo
   if (typeof wasm.__wasm_call_ctors === "function") wasm.__wasm_call_ctors()
 
   // Initialize state and reserve linear-memory headroom once so typed views stay stable.
-  const bodiesPtr = wasm.blood_sim_bodies_ptr() >>> 0
-  const marksPtr = wasm.blood_sim_marks_ptr() >>> 0
-  const reserve = wasm.blood_alloc(1 << 19, 16)
-  if (reserve) wasm.blood_free(reserve, 1 << 19)
+  const bodiesPtr = wasm.bloody_sim_bodies_ptr() >>> 0
+  const marksPtr = wasm.bloody_sim_marks_ptr() >>> 0
+  const reserve = wasm.bloody_alloc(1 << 19, 16)
+  if (reserve) wasm.bloody_free(reserve, 1 << 19)
 
   let bodiesView = new Float32Array(wasm.memory.buffer, bodiesPtr, BODIES_TOTAL_FLOATS)
   let marksView = new Float32Array(wasm.memory.buffer, marksPtr, MARKS_TOTAL_FLOATS)
@@ -194,10 +194,10 @@ function wrapRequiemSimExports(wasm: RequiemSimRawExports, wasmBytes: number, lo
       return marksView
     },
     resetBodies(n: number): void {
-      wasm.blood_sim_reset_bodies(n | 0)
+      wasm.bloody_sim_reset_bodies(n | 0)
     },
     setBody(i: number, ox: number, oy: number, w: number, h: number, mass: number, z = 0): void {
-      wasm.blood_sim_set_body(i | 0, ox, oy, w, h, mass, z)
+      wasm.bloody_sim_set_body(i | 0, ox, oy, w, h, mass, z)
     },
     stepBodies(
       dt: number,
@@ -213,13 +213,13 @@ function wrapRequiemSimExports(wasm: RequiemSimRawExports, wasmBytes: number, lo
       dropY: number,
       retProg: number,
     ): void {
-      wasm.blood_sim_step_bodies(dt, mode | 0, gust, vw, vh, logoX, logoY, logoW, logoH, dropX, dropY, retProg)
+      wasm.bloody_sim_step_bodies(dt, mode | 0, gust, vw, vh, logoX, logoY, logoW, logoH, dropX, dropY, retProg)
     },
     impulseRadial(cx: number, cy: number, strength: number, spinScale = 1): void {
-      wasm.blood_sim_impulse_radial(cx, cy, strength, spinScale)
+      wasm.bloody_sim_impulse_radial(cx, cy, strength, spinScale)
     },
     impulseLift(strength: number, spread = 1): void {
-      wasm.blood_sim_impulse_lift(strength, spread)
+      wasm.bloody_sim_impulse_lift(strength, spread)
     },
     stepParticles(
       dt: number,
@@ -236,7 +236,7 @@ function wrapRequiemSimExports(wasm: RequiemSimRawExports, wasmBytes: number, lo
       freezeK: number,
     ): number {
       return (
-        wasm.blood_sim_step_particles(
+        wasm.bloody_sim_step_particles(
           dt,
           mode | 0,
           fury,
@@ -253,7 +253,7 @@ function wrapRequiemSimExports(wasm: RequiemSimRawExports, wasmBytes: number, lo
       )
     },
     burstEmbers(count: number, dropX: number, dropY: number, vw: number, vh: number, sx = 0, sy = 0): void {
-      wasm.blood_sim_burst_embers(count | 0, dropX, dropY, vw, vh, sx, sy)
+      wasm.bloody_sim_burst_embers(count | 0, dropX, dropY, vw, vh, sx, sy)
     },
     prefillDroplets(
       count: number,
@@ -264,10 +264,10 @@ function wrapRequiemSimExports(wasm: RequiemSimRawExports, wasmBytes: number, lo
       dropX = vw * 0.5,
       dropY = vh * 0.42,
     ): void {
-      wasm.blood_sim_prefill_droplets(count | 0, vw, vh, sx, sy, dropX, dropY)
+      wasm.bloody_sim_prefill_droplets(count | 0, vw, vh, sx, sy, dropX, dropY)
     },
     reset(): void {
-      wasm.blood_sim_reset()
+      wasm.bloody_sim_reset()
     },
   }
 }
@@ -286,8 +286,8 @@ export function peekRequiemSimWasm(): RequiemSimWasm | null {
   return resolvedInstance
 }
 
-/** Lazily fetches and instantiates `/wasm/blood_requiem_sim.wasm` once per page session. */
-export function loadRequiemSimWasm(url = "/wasm/blood_requiem_sim.wasm"): Promise<RequiemSimWasm> {
+/** Lazily fetches and instantiates `/wasm/bloody_requiem_sim.wasm` once per page session. */
+export function loadRequiemSimWasm(url = "/wasm/bloody_requiem_sim.wasm"): Promise<RequiemSimWasm> {
   if (!cachedPromise) {
     cachedPromise = (async () => {
       const t0 = performance.now()

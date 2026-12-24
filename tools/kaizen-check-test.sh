@@ -301,7 +301,7 @@ mkdir -p "$repo/pkg/foo" "$repo/compiler/drive" "$repo/pkg/brotli"
 cat > "$repo/pkg/foo/ok.bd" <<'BLOOD'
 /// Maintains backwards-compatible wire format without a shim or legacy marker.
 /// External spec compat shim // kaizen:allow-compat
-/// Temporary cutover wrapper (compat: expires: 2027-01-10; docs/blood-debt.md row 27)
+/// Temporary cutover wrapper (compat: expires: 2027-01-10; docs/bdc-debt.md row 27)
 BLOOD
 cat > "$repo/pkg/foo/ok_tests.bd" <<'BLOOD'
 /// @deprecated compat shim in a unit test
@@ -425,8 +425,8 @@ fi
 mkdir -p "$repo/scripts"
 # Waived lines stay out of Layer B (comment/script only, cap 0 on uncommented prod .bd B2_*): test Layer C waivers
 # via a waived .bd compat comment plus a waived B2_* export and unset in scripts/.
-printf 'fn base() {}\n/// legacy fallback // compat: expires: 2027-01-10 (docs/blood-debt.md row 27)\n' > "$repo/pkg/foo/a.bd"
-printf 'unset B2_FOO\nexport B2_WAIVED=1 # compat: expires: 2027-01-10 (docs/blood-debt.md row 27)\n' > "$repo/scripts/clean.sh"
+printf 'fn base() {}\n/// legacy fallback // compat: expires: 2027-01-10 (docs/bdc-debt.md row 27)\n' > "$repo/pkg/foo/a.bd"
+printf 'unset B2_FOO\nexport B2_WAIVED=1 # compat: expires: 2027-01-10 (docs/bdc-debt.md row 27)\n' > "$repo/scripts/clean.sh"
 git -C "$repo" add pkg/foo/a.bd scripts/clean.sh
 if (cd "$repo" && BASE_REF=main sh "$tool" --strict >"$out" 2>&1) \
     && grep -qF "no new unwaived back-compat or B2_* in diff vs" "$out"; then
@@ -665,10 +665,10 @@ BASE_REF=main expect_fail_grep "Check #5 rejects new compat: expires without deb
     "pkg/foo/new_missing.bd: /// compat: expires: 2027-01-10" --strict
 
 for _ok in \
-    '/// compat: expires: 2027-01-10 (docs/blood-debt.md row 27)' \
-    '/// compat: expires: 2027-01-10 (blood-debt row 27)' \
-    '/// compat: expires: 2027-01-10 (blood-debt#27)' \
-    '/// compat: expires: 2027-01-10 (blood-debt #27)' \
+    '/// compat: expires: 2027-01-10 (docs/bdc-debt.md row 27)' \
+    '/// compat: expires: 2027-01-10 (bdc-debt row 27)' \
+    '/// compat: expires: 2027-01-10 (bdc-debt#27)' \
+    '/// compat: expires: 2027-01-10 (bdc-debt #27)' \
     '/// compat: expires: 2027-01-10 (#42)' \
     '/// compat: expires: 2027-01-10 (debt #42)'; do
     printf '%s\n' "$_ok" > "$repo/pkg/foo/new_missing.bd"
@@ -677,9 +677,9 @@ for _ok in \
 done
 
 for _noref in \
-    '/// compat: expires: 2027-01-10 (docs/blood-debt.md)' \
-    '/// compat: expires: 2027-01-10 (blood-debtXmd row 27)' \
-    '/// compat: expires: 2027-01-10 (myblood-debt row 27)' \
+    '/// compat: expires: 2027-01-10 (docs/bdc-debt.md)' \
+    '/// compat: expires: 2027-01-10 (bdc-debtXmd row 27)' \
+    '/// compat: expires: 2027-01-10 (mybdc-debt row 27)' \
     '/// compat: expires: 2027-01-10 (#0)' \
     '/// compat: expires: 2027-01-10 (foo#42)' \
     '/// compat: expires: 2027-01-10 (#42abc)' \
@@ -702,11 +702,11 @@ BASE_REF=main expect_fail_grep "Check #5 rejects untracked compat: expires witho
     "pkg/foo/untracked_missing.bd:" --strict
 rm -f "$repo/pkg/foo/untracked_missing.bd"
 
-printf '| 1 | shim (compat: expires: 2027-01-10) | 1 | done |\n' > "$repo/docs/blood-debt.md"
-git -C "$repo" add docs/blood-debt.md
-BASE_REF=main expect_ok "Check #5 exempts docs/blood-debt.md from debt-ref self-reference" --strict
+printf '| 1 | shim (compat: expires: 2027-01-10) | 1 | done |\n' > "$repo/docs/bdc-debt.md"
+git -C "$repo" add docs/bdc-debt.md
+BASE_REF=main expect_ok "Check #5 exempts docs/bdc-debt.md from debt-ref self-reference" --strict
 
-printf '++ b/docs/blood-debt.md\n/// compat: expires: 2027-01-10\n' > "$repo/pkg/foo/spoof.bd"
+printf '++ b/docs/bdc-debt.md\n/// compat: expires: 2027-01-10\n' > "$repo/pkg/foo/spoof.bd"
 git -C "$repo" add pkg/foo/spoof.bd
 BASE_REF=main expect_fail_grep "Check #5 ignores fake diff header in hunk" \
     "pkg/foo/spoof.bd:" --strict
@@ -1976,7 +1976,7 @@ git -C "$repo" config core.quotepath true
 printf 'fn doc_only() { unsafe }\n' > "$repo/docs/ex.bd"
 git -C "$repo" add docs/ex.bd
 expect_ok_grep "Check #2 treats grep exit 1 (only outside-prefix match) as clean" \
-    "ok   no unsafe or .copy() in std/ compiler/ pkg/ apps/ tools/ Blood sources" --strict
+    "ok   no unsafe or .copy() in std/ compiler/ pkg/ apps/ tools/ Bloody sources" --strict
 
 printf 'fn bad() { let _ = x.copy() }\n' > "$repo/pkg/foo/日本語.bd"
 git -C "$repo" add pkg/foo/日本語.bd
@@ -2389,7 +2389,7 @@ expect_fail_grep "Check #9b rejects .sh script piping heredoc into python3" "too
 git -C "$repo" rm -qf tools/pipe.sh
 
 # Excluded directories/extensions are ignored by Check #9b.
-mkdir -p "$repo/docs" "$repo/site" "$repo/bench/wasm/rust" "$repo/bench/1brc" "$repo/apps/blood-image/test"
+mkdir -p "$repo/docs" "$repo/site" "$repo/bench/wasm/rust" "$repo/bench/1brc" "$repo/apps/bdc-image/test"
 for _ex in \
     docs/ex.sh \
     site/ex.sh \
@@ -2399,7 +2399,7 @@ for _ex in \
     tools/kaizen-check-test.sh \
     bench/wasm/rust/ex.sh \
     bench/1brc/ex.sh \
-    apps/blood-image/test/ex.sh; do
+    apps/bdc-image/test/ex.sh; do
     printf '#!/usr/bin/env python3\n' > "$repo/$_ex"
     git -C "$repo" add "$_ex"
 done
@@ -2448,7 +2448,7 @@ let b: str = "  call void @_exit(i32 1)\n"
 let c: str = "declare void @_exit(i32) noreturn\ndefine void @_exit(i32 %x) {\n" // call void @_exit(i32 1)
 let d: str = "define ${link}void @_exit(i32 %x) {\n%r = call i32 @foo()\ndeclare void @_exit(i32)\n"
 let e: [str] = ["@_exit"]
-let f: str = "call void @_exit_helper(i32 1)\ncall void @__blood_arena_foreign_exit()\nrecall void @_exit(i32 1)\n"
+let f: str = "call void @_exit_helper(i32 1)\ncall void @__bloody_arena_foreign_exit()\nrecall void @_exit(i32 1)\n"
 /* call void @_exit(i32 1)
    /* nested */ call void @_exit(i32 1) */
 BLOOD
@@ -2519,7 +2519,7 @@ elif grep -qF "compiler/llvm raw @_exit calls grew (6 file(s))" "$out" \
     && grep -qF "compiler/llvm/untracked.bd: 1 > 0 (+1)" "$out" \
     && grep -qF "compiler/llvm/k=v.bd: 1 > 0 (+1)" "$out" \
     && grep -qF 'compiler/llvm/a\nb.bd: 1 > 0 (+1)' "$out" \
-    && grep -qF "@__blood_rt_trap" "$out" \
+    && grep -qF "@__bloody_rt_trap" "$out" \
     && ! grep -qF "ignored.bd" "$out"; then
     ok "Check #14 catches cap growth, variants, subdirs, untracked, and special paths while skipping ignored"
 else
@@ -2951,11 +2951,11 @@ fi
 
 new_repo
 mkdir -p "$repo/std"
-printf '#!/usr/bin/env -S blood "\nnamespace std;\ntest "after quote shebang" {}\n' > "$repo/std/sh_quote.bd"
-printf '#!/usr/bin/env -S blood """\ntest "after triple-quote shebang" {}\n' > "$repo/std/sh_triple.bd"
-printf '#!/usr/bin/env -S blood {\ntest "after brace shebang" {}\n' > "$repo/std/sh_brace.bd"
-printf '#!/usr/bin/env -S blood r#"\ntest "after raw shebang" {}\n' > "$repo/std/sh_raw.bd"
-printf '#!/usr/bin/env -S blood "\rtest "after cr shebang" {}\n' > "$repo/std/sh_cr.bd"
+printf '#!/usr/bin/env -S bloody "\nnamespace std;\ntest "after quote shebang" {}\n' > "$repo/std/sh_quote.bd"
+printf '#!/usr/bin/env -S bloody """\ntest "after triple-quote shebang" {}\n' > "$repo/std/sh_triple.bd"
+printf '#!/usr/bin/env -S bloody {\ntest "after brace shebang" {}\n' > "$repo/std/sh_brace.bd"
+printf '#!/usr/bin/env -S bloody r#"\ntest "after raw shebang" {}\n' > "$repo/std/sh_raw.bd"
+printf '#!/usr/bin/env -S bloody "\rtest "after cr shebang" {}\n' > "$repo/std/sh_cr.bd"
 git -C "$repo" add std
 _rc=0
 (cd "$repo" && sh "$tool" --strict >"$out" 2>&1) || _rc=$?
@@ -2972,7 +2972,7 @@ fi
 
 new_repo
 mkdir -p "$repo/std"
-printf 'namespace std;\n/* not a Blood block comment\ntest "after slash-star" {}\n' > "$repo/std/blk.bd"
+printf 'namespace std;\n/* not a Bloody block comment\ntest "after slash-star" {}\n' > "$repo/std/blk.bd"
 git -C "$repo" add std
 expect_fail_grep "Check #16 does not treat /* as a block comment" \
     "std/blk.bd:3: inline test declaration in shipped std/ (move to *_tests.bd)" --strict
@@ -3261,8 +3261,8 @@ mkdir -p "$repo/compiler/sub" "$repo/compiler/eval" "$repo/compiler/drive"
 printf 'namespace compiler;\ntest "tracked" {}\n' > "$repo/compiler/bad.bd"
 printf 'namespace compiler;\ntest "nested" {}\n' > "$repo/compiler/sub/nested.bd"
 printf 'namespace compiler;\ntest "ws" {}\n' > "$repo/compiler/workspace.bd"
-printf 'namespace blood.eval;\ntest "runner1" {}\n' > "$repo/compiler/eval/interp_test.bd"
-printf 'namespace blood.drive;\ntest "runner2" {}\n' > "$repo/compiler/drive/cli_verdict_test.bd"
+printf 'namespace bloody.eval;\ntest "runner1" {}\n' > "$repo/compiler/eval/interp_test.bd"
+printf 'namespace bloody.drive;\ntest "runner2" {}\n' > "$repo/compiler/drive/cli_verdict_test.bd"
 printf 'namespace compiler;\ntest "other test" {}\n' > "$repo/compiler/eval/other_test.bd"
 git -C "$repo" add compiler
 printf 'namespace compiler;\ntest "untracked" {}\n' > "$repo/compiler/untracked.bd"

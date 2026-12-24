@@ -14,9 +14,9 @@ From the repository root, with Bloody 0.0.17 and its packaged standard library:
   set -eu
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
-  cp bench/zoekt/blood/*.bd "$work/"
+  cp bench/zoekt/bloody/*.bd "$work/"
   cd "$work"
-  unset BLOOD_DB
+  unset BDC_DB
   bdc check
   bdc test
   bdc lint

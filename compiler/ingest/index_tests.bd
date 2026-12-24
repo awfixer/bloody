@@ -1,7 +1,7 @@
 /// Unit tests for Ingest v2 R1 (`src/ingest/{types,index}.bd`):
 /// `BindKey` (including `Impl`), `NameIndex` + `IndexDiff` delta ordering, privacy rules,
 /// twin-layout distinct-lineage guarantee, and store-name -> `BindKey` conversion.
-namespace blood.ingest;
+namespace bloody.ingest;
 
 priv fn it_unit(path: str, text: str) -> SourceUnit {
     SourceUnit { path: path.clone(), batch: "app", text: text.clone() }
@@ -12,7 +12,7 @@ priv fn it_seed_unit(path: str, text: str) -> SourceUnit {
 }
 
 /// Stage `units` cold through the one production path and hand back its `NameIndex`.
-priv fn it_ix(units: Vec<SourceUnit>) -> NameIndex fails { blood.drive_core.Corrupt, blood.Unsupported } {
+priv fn it_ix(units: Vec<SourceUnit>) -> NameIndex fails { bloody.drive_core.Corrupt, bloody.Unsupported } {
     let delta = IngestDelta { ops: [DeltaOp.Upsert { unit: u.clone() } for u in units] }
     let cand = stage_projected(delta, CommitRule.Always, 2)?
     cand.index
@@ -31,7 +31,7 @@ priv fn it_impl_key(trait_ns: str, trait_name: str, head_ns: str, head_name: str
     BindKey.Impl { trait_key: it_path_key(trait_ns, trait_name), head_key: it_path_key(head_ns, head_name) }
 }
 
-priv fn lookup_priv_trusted<N: NameLookup>(ix: N, file: str, ns: str, short: str, trust: Option<blood.PackageTrust>) -> ProbeHit {
+priv fn lookup_priv_trusted<N: NameLookup>(ix: N, file: str, ns: str, short: str, trust: Option<bloody.PackageTrust>) -> ProbeHit {
     NameLookup.lookup_priv_pkg(ix, file, NameLookup.pkg_id(ix, file), ns, short, trust)
 }
 
@@ -45,7 +45,7 @@ priv fn it_hit_lineage(hit: ProbeHit) -> Lineage fails { NotFound } {
 }
 
 /// A `PrivOwner` for `(file, ns, short)` carrying the trust the load vouches for `file`.
-priv fn it_priv_owner(file: str, ns: str, short: str, trust: Option<blood.PackageTrust>) -> PrivOwner {
+priv fn it_priv_owner(file: str, ns: str, short: str, trust: Option<bloody.PackageTrust>) -> PrivOwner {
     let key = BindKey.Item { scope: VisScope.Private { unit_path: file.clone() }, ns: ns.clone(), name: short.clone() }
     PrivOwner { file: file.clone(), lineage: BindKey.lineage(key, 0), trust }
 }
@@ -109,7 +109,7 @@ test "ingest index: siblings see one owner per package and a second declaration 
     let c2 = stage_mounted(IngestDelta { ops: [DeltaOp.Upsert { unit: fc }] }, CommitRule.WhenClean, 2, move ix1)?
     assert c2.faults.len() == 1 && c2.faults[0].path == "src/c.bd"
     assert c2.faults[0].duplicate_owner() == .Some("src/a.bd")
-    assert c2.faults[0].diags[0].code is blood.Code.DuplicateDefinition
+    assert c2.faults[0].diags[0].code is bloody.Code.DuplicateDefinition
     assert c2.diff.changed.len() == 0 && c2.moves.len() == 0
     assert it_hit_lineage(lookup_priv(c2.index, "src/b.bd", "pr", "helper"))? == la
 }
@@ -134,8 +134,8 @@ test "ingest index: RemoveKey drops a key and RemoveFile drops a whole file" {
 }
 
 test "ingest index: store binding names convert to structured BindKeys" {
-    let pub_key = bind_key_of_store_name("blood.drive.exec_ingest_edit")
-    assert pub_key == BindKey.Item { scope: VisScope.Public, ns: "blood.drive", name: "exec_ingest_edit" }
+    let pub_key = bind_key_of_store_name("bloody.drive.exec_ingest_edit")
+    assert pub_key == BindKey.Item { scope: VisScope.Public, ns: "bloody.drive", name: "exec_ingest_edit" }
     let priv_store = vis_private_key("src/a.bd", "app.helper")
     assert bind_key_of_store_name(priv_store) == BindKey.Item { scope: VisScope.Private { unit_path: "src/a.bd" }, ns: "app", name: "helper" }
 }
@@ -187,7 +187,7 @@ test "ingest index: two namespaces' same-named for types keep two impl markers a
     let cand = stage_projected(IngestDelta { ops: [DeltaOp.Upsert { unit: m }] }, CommitRule.Always, 2)?
     let dups: u64 = 0
     for f in cand.faults {
-        for d in f.diags { if d.code is blood.Code.DuplicateDefinition { dups = dups + 1 } }
+        for d in f.diags { if d.code is bloody.Code.DuplicateDefinition { dups = dups + 1 } }
     }
     assert dups == 0
     let l_a = it_hit_lineage(lookup_key(cand.index, it_impl_key("std", "Show", "ixq_a", "Table")))?
@@ -204,19 +204,19 @@ test "ingest index: two namespaces' same-named for types keep two impl markers a
 /// `User` file under `src/` or `std/` cannot reach a compiler or std `priv fn`, while a
 /// trusted sibling or two `User` files in an app namespace still see each other.
 test "ingest index: lookup_priv_trusted blocks User callers from compiler and std priv items" {
-    let comp_owner = it_unit("compiler/real.bd", "namespace blood.sec; priv fn secret() -> u64 { 1 }")
-    let comp_peer = it_unit("compiler/evil.bd", "namespace blood.sec; fn call_it() -> u64 { secret() }")
+    let comp_owner = it_unit("compiler/real.bd", "namespace bloody.sec; priv fn secret() -> u64 { 1 }")
+    let comp_peer = it_unit("compiler/evil.bd", "namespace bloody.sec; fn call_it() -> u64 { secret() }")
     let std_owner = it_unit("std/real.bd", "namespace std.sec; priv fn ssecret() -> u64 { 1 }")
     let std_peer = it_unit("std/evil.bd", "namespace std.sec; fn call_s() -> u64 { ssecret() }")
     let app_owner = it_unit("src/app_a.bd", "namespace app; priv fn helper() -> u64 { 1 }")
     let app_peer = it_unit("src/app_b.bd", "namespace app; fn call_h() -> u64 { helper() }")
     let ix = it_ix([comp_owner, comp_peer, std_owner, std_peer, app_owner, app_peer])?
-    let user = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
-    let std_t = Option<blood.PackageTrust>.Some(blood.PackageTrust.Std)
-    assert lookup_priv_trusted(ix, "compiler/evil.bd", "blood.sec", "secret", user) is ProbeHit.Missing
+    let user = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
+    let std_t = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Std)
+    assert lookup_priv_trusted(ix, "compiler/evil.bd", "bloody.sec", "secret", user) is ProbeHit.Missing
     assert lookup_priv_trusted(ix, "std/evil.bd", "std.sec", "ssecret", user) is ProbeHit.Missing
-    assert lookup_priv_trusted(ix, "compiler/evil.bd", "blood.sec", "secret", comp) is ProbeHit.Hit
+    assert lookup_priv_trusted(ix, "compiler/evil.bd", "bloody.sec", "secret", comp) is ProbeHit.Hit
     assert lookup_priv_trusted(ix, "std/evil.bd", "std.sec", "ssecret", std_t) is ProbeHit.Hit
     assert lookup_priv_trusted(ix, "src/app_b.bd", "app", "helper", user) is ProbeHit.Hit
 }
@@ -225,21 +225,21 @@ test "ingest index: lookup_priv_trusted blocks User callers from compiler and st
 /// P1-9: the trust an owner is indexed under is the load's `PKG1` vouch, never its path. A package
 /// the manifest declares `User` gets no compiler `priv` reach from a `compiler/` path it spells.
 test "ingest index: a User-trusted compiler/ owner never answers a Compiler caller" {
-    let spoof = it_unit("compiler/spoof.bd", "namespace blood.sec; priv fn secret() -> u64 { 1 }")
-    let delta = IngestDelta { ops: [DeltaOp.Upsert { unit: spoof }], pkgs: [blood.PkgMeta { id: blood.PackageId.of_root("compiler"), trust: blood.PackageTrust.User, allow_ffi: false, root: "compiler", entry: "" }] }
+    let spoof = it_unit("compiler/spoof.bd", "namespace bloody.sec; priv fn secret() -> u64 { 1 }")
+    let delta = IngestDelta { ops: [DeltaOp.Upsert { unit: spoof }], pkgs: [bloody.PkgMeta { id: bloody.PackageId.of_root("compiler"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "compiler", entry: "" }] }
     let cand = stage_projected(delta, CommitRule.Always, 2)?
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
-    let user = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
-    assert lookup_priv_trusted(cand.index, "compiler/evil.bd", "blood.sec", "secret", comp) is ProbeHit.Missing
-    assert lookup_priv_trusted(cand.index, "src/app.bd", "blood.sec", "secret", user) is ProbeHit.Missing
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
+    let user = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
+    assert lookup_priv_trusted(cand.index, "compiler/evil.bd", "bloody.sec", "secret", comp) is ProbeHit.Missing
+    assert lookup_priv_trusted(cand.index, "src/app.bd", "bloody.sec", "secret", user) is ProbeHit.Missing
 }
 
 /// A caller's realm cannot change the trust attached to the single owner.
 test "ingest index: private lookup checks owner trust independently of caller trust" {
-    let ns = "blood.sec"
+    let ns = "bloody.sec"
     let short = "secret"
-    let comp = Option<blood.PackageTrust>.Some(.Compiler)
-    let user = Option<blood.PackageTrust>.Some(.User)
+    let comp = Option<bloody.PackageTrust>.Some(.Compiler)
+    let user = Option<bloody.PackageTrust>.Some(.User)
     for trust in [comp, user] {
         let owner = it_priv_owner("compiler/real.bd", ns, short, trust)
         let ix = NameIndex.empty()
@@ -254,11 +254,11 @@ test "ingest index: private lookup checks owner trust independently of caller tr
 /// P1-9's other side: a `User`-trusted owner under a `std/` path (a vendored std the manifest
 /// refuses) bridges no realm, while a genuine `Std`-trusted owner still answers a `Std` caller.
 test "ingest index: a User-trusted std/ spoof owner bridges no realm, a real Std owner does" {
-    let spoof = it_priv_owner("std/spoof.bd", "std.sec", "ssecret", Option<blood.PackageTrust>.Some(blood.PackageTrust.User))
+    let spoof = it_priv_owner("std/spoof.bd", "std.sec", "ssecret", Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User))
     let spoof_ix = NameIndex.empty()
     spoof_ix.privs.insert(NsShortKey { pkg: package_of_path("std/spoof.bd"), ns: "std.sec", short: "ssecret" }, spoof)
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
-    let std_t = Option<blood.PackageTrust>.Some(blood.PackageTrust.Std)
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
+    let std_t = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Std)
     assert lookup_priv_trusted(spoof_ix, "compiler/evil.bd", "std.sec", "ssecret", comp) is ProbeHit.Missing
     assert lookup_priv_trusted(spoof_ix, "std/evil.bd", "std.sec", "ssecret", std_t) is ProbeHit.Missing
     let real = it_priv_owner("std/real.bd", "std.sec", "ssecret", std_t)
@@ -273,12 +273,12 @@ test "ingest index: a User-trusted std/ spoof owner bridges no realm, a real Std
 /// seeded owner is `None`: the old split made `compiler/b.bd` a User caller of a
 /// Compiler-seeded `compiler/a.bd` and failed a plain sibling `priv` with `UnboundName`.
 test "ingest index: a table-less compiler/ sibling priv binds, one trust for seed and bind" {
-    let a = it_unit("compiler/a.bd", "namespace blood.sec; priv fn secret() -> u64 { 1 }")
-    let b = it_unit("compiler/b.bd", "namespace blood.sec; fn peek() -> u64 { secret() }")
+    let a = it_unit("compiler/a.bd", "namespace bloody.sec; priv fn secret() -> u64 { 1 }")
+    let b = it_unit("compiler/b.bd", "namespace bloody.sec; fn peek() -> u64 { secret() }")
     let cand = stage_projected(IngestDelta { ops: [DeltaOp.Upsert { unit: a }, DeltaOp.Upsert { unit: b }] }, CommitRule.Always, 2)?
     assert cand.faults.len() == 0
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
-    assert lookup_priv_trusted(cand.index, "compiler/b.bd", "blood.sec", "secret", comp) is ProbeHit.Hit
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
+    assert lookup_priv_trusted(cand.index, "compiler/b.bd", "bloody.sec", "secret", comp) is ProbeHit.Hit
 }
 
 /// An out-of-range realm index in `NameSource` must default its trust to `Some(User)` (fail
@@ -286,43 +286,43 @@ test "ingest index: a table-less compiler/ sibling priv binds, one trust for see
 /// instead of trapping OOB.
 test "ingest index: NameSource defaults out-of-range realm to User and ignores OOB row indices" {
     let file = "compiler/spoof.bd"
-    let ns = "blood.sec"
+    let ns = "bloody.sec"
     let short = "secret"
-    let store_name = vis_private_key(file, blood.declared_join(ns, short))
+    let store_name = vis_private_key(file, bloody.declared_join(ns, short))
     let key = bind_key_of_store_name(store_name.clone())
-    let src = NameSource { names: [store_name.clone()], lins: [BindKey.lineage(key, 0)], realms: Vec.new<Option<blood.PackageTrust>>() }
+    let src = NameSource { names: [store_name.clone()], lins: [BindKey.lineage(key, 0)], realms: Vec.new<Option<bloody.PackageTrust>>() }
     let idxs: Vec<u32> = [99u32, 0u32]
-    src.privs.insert(blood.declared_join(ns, short), idxs)
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
-    let user = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
+    src.privs.insert(bloody.declared_join(ns, short), idxs)
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
+    let user = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
     assert lookup_priv_trusted(src, "compiler/caller.bd", ns, short, comp) is ProbeHit.Missing
     assert lookup_priv_trusted(src, "compiler/caller.bd", ns, short, user) is ProbeHit.Hit
     let oob_only = NameSource { names: [store_name], lins: [BindKey.lineage(key, 0)], realms: [comp] }
-    oob_only.privs.insert(blood.declared_join(ns, short), [42u32])
+    oob_only.privs.insert(bloody.declared_join(ns, short), [42u32])
     assert lookup_priv_trusted(oob_only, "compiler/caller.bd", ns, short, comp) is ProbeHit.Missing
 }
 
-test "ingest index: two .blood/pkgs/<hash> deps sharing a namespace cannot see each other's priv items" {
+test "ingest index: two .bdc/pkgs/<hash> deps sharing a namespace cannot see each other's priv items" {
     let h1 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     let h2 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    let r1 = ".blood/pkgs/$h1"
-    let r2 = ".blood/pkgs/$h2"
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root(r1), trust: blood.PackageTrust.User, allow_ffi: false, is_root: false, is_external: true, root: r1.clone(), entry: "", name: "dep_a" },
-        blood.PkgMeta { id: blood.PackageId.of_root(r2), trust: blood.PackageTrust.User, allow_ffi: false, is_root: false, is_external: true, root: r2.clone(), entry: "", name: "dep_b" },
+    let r1 = ".bdc/pkgs/$h1"
+    let r2 = ".bdc/pkgs/$h2"
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root(r1), trust: bloody.PackageTrust.User, allow_ffi: false, is_root: false, is_external: true, root: r1.clone(), entry: "", name: "dep_a" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root(r2), trust: bloody.PackageTrust.User, allow_ffi: false, is_root: false, is_external: true, root: r2.clone(), entry: "", name: "dep_b" },
     ]
     let u1a = it_unit("$r1/src/a.bd", "namespace shared; priv fn secret() -> u64 { 42 }")
     let u1b = it_unit("$r1/src/b.bd", "namespace shared; priv fn mine() -> u64 { secret() }")
     let u2 = it_unit("$r2/src/c.bd", "namespace shared; priv fn steal() -> u64 { secret() }")
     let cand = stage_projected(IngestDelta { ops: [DeltaOp.Upsert { unit: u1a }, DeltaOp.Upsert { unit: u1b }, DeltaOp.Upsert { unit: u2 }], pkgs: pkgs.clone() }, CommitRule.Always, 2)?
-    let user = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
+    let user = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
     assert lookup_priv_trusted(cand.index, "$r1/src/b.bd", "shared", "secret", user) is ProbeHit.Hit
     assert lookup_priv_trusted(cand.index, "$r2/src/c.bd", "shared", "secret", user) is ProbeHit.Missing
     assert cand.faults.len() == 1 && cand.faults[0].path == "$r2/src/c.bd"
     // Also isolate custom nested roots under the same parent via pkg_id_of_path.
-    let sub_pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/alpha"), trust: blood.PackageTrust.User, allow_ffi: false, root: "vendor/alpha", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("vendor/beta"), trust: blood.PackageTrust.User, allow_ffi: false, root: "vendor/beta", entry: "" },
+    let sub_pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/alpha"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "vendor/alpha", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("vendor/beta"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "vendor/beta", entry: "" },
     ]
     let va = it_unit("vendor/alpha/a.bd", "namespace v; priv fn hidden() -> u64 { 1 }")
     let vb = it_unit("vendor/beta/b.bd", "namespace v; fn peek() -> u64 { hidden() }")
@@ -377,7 +377,7 @@ priv fn it_unbound_count(faults: Vec<LocatedFault>, path: str, want: str) -> u64
     for f in faults {
         if f.path != path { continue }
         for d in f.diags {
-            if d.code is blood.Code.UnboundName && d.args.len() >= 1 && d.args[0] is blood.DiagArg.Word { text } && text == want {
+            if d.code is bloody.Code.UnboundName && d.args.len() >= 1 && d.args[0] is bloody.DiagArg.Word { text } && text == want {
                 n = n + 1
             }
         }
@@ -394,10 +394,10 @@ test "ingest index: std.hot box_lease, box_lease_scoped, and try_box_lease_scope
         } else { rel.clone() }
         std.sys.Fs.read_text(path)?
     }
-    let pkgs: Vec<blood.PkgMeta> = [
-        blood.PkgMeta { id: blood.PackageId.of_root("std"), trust: blood.PackageTrust.Std, allow_ffi: false, root: "std", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("apps/evil"), trust: blood.PackageTrust.User, allow_ffi: false, root: "apps/evil", entry: "" },
-        blood.PkgMeta { id: blood.PackageId.of_root("compiler"), trust: blood.PackageTrust.Compiler, allow_ffi: false, root: "compiler", entry: "" },
+    let pkgs: Vec<bloody.PkgMeta> = [
+        bloody.PkgMeta { id: bloody.PackageId.of_root("std"), trust: bloody.PackageTrust.Std, allow_ffi: false, root: "std", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("apps/evil"), trust: bloody.PackageTrust.User, allow_ffi: false, root: "apps/evil", entry: "" },
+        bloody.PkgMeta { id: bloody.PackageId.of_root("compiler"), trust: bloody.PackageTrust.Compiler, allow_ffi: false, root: "compiler", entry: "" },
     ]
     let units: Vec<SourceUnit> = [
         it_seed_unit("std/hot.bd", hot_src),
@@ -444,9 +444,9 @@ test "ingest index: std.hot box_lease, box_lease_scoped, and try_box_lease_scope
     ]
     let delta = IngestDelta { ops: [DeltaOp.Upsert { unit: u.clone() } for u in units], pkgs }
     let cand = stage_projected(delta, CommitRule.Always, 1)?
-    let std_t = Option<blood.PackageTrust>.Some(blood.PackageTrust.Std)
-    let user = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
+    let std_t = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Std)
+    let user = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
     assert lookup_key(cand.index, it_pub_key("std.hot", "with_box")) is ProbeHit.Hit
     assert lookup_key(cand.index, it_pub_key("std.hot", "with_box_mut")) is ProbeHit.Hit
     assert lookup_key(cand.index, it_pub_key("std.hot", "try_with_box")) is ProbeHit.Hit
@@ -470,11 +470,11 @@ test "ingest index: std.hot box_lease, box_lease_scoped, and try_box_lease_scope
     assert it_path_faults(cand.faults, "compiler/hot_vis_comp_c.bd") == 1 && it_unbound_count(cand.faults, "compiler/hot_vis_comp_c.bd", "box_lease") == 1
 }
 
-priv fn it_pkg(root: str, trust: blood.PackageTrust) -> blood.PkgMeta {
-    blood.PkgMeta { id: blood.PackageId.of_root(root), trust, allow_ffi: false, root: root.clone(), entry: "" }
+priv fn it_pkg(root: str, trust: bloody.PackageTrust) -> bloody.PkgMeta {
+    bloody.PkgMeta { id: bloody.PackageId.of_root(root), trust, allow_ffi: false, root: root.clone(), entry: "" }
 }
 
-priv fn it_stage_seq(units: Vec<SourceUnit>, pkgs: Vec<blood.PkgMeta>) -> NameIndex fails { blood.drive_core.Corrupt, blood.Unsupported } {
+priv fn it_stage_seq(units: Vec<SourceUnit>, pkgs: Vec<bloody.PkgMeta>) -> NameIndex fails { bloody.drive_core.Corrupt, bloody.Unsupported } {
     let ix = NameIndex.empty()
     ix.pkgs = pkgs.clone()
     for u in units {
@@ -486,21 +486,21 @@ priv fn it_stage_seq(units: Vec<SourceUnit>, pkgs: Vec<blood.PkgMeta>) -> NameIn
 }
 
 priv fn it_dup_site(f: LocatedFault) -> (str, str, str) fails { NotFound } {
-    assert f.diags.len() == 1 && f.diags[0].code is blood.Code.DuplicateDefinition
-    let .Some(sites) = blood.declaration_sites(f.diags[0]) else { fail NotFound {} }
+    assert f.diags.len() == 1 && f.diags[0].code is bloody.Code.DuplicateDefinition
+    let .Some(sites) = bloody.declaration_sites(f.diags[0]) else { fail NotFound {} }
     (sites.label.clone(), sites.first.clone(), sites.second.clone())
 }
 
 test "ingest index: package reclassification recomputes unstaged priv owner trust to match frozen lookup" {
-    let comp_u = it_unit("compiler/a.bd", "namespace blood.sec;\npriv fn secret() -> u64 { 1 }\n")
+    let comp_u = it_unit("compiler/a.bd", "namespace bloody.sec;\npriv fn secret() -> u64 { 1 }\n")
     let std_u = it_seed_unit("std/a.bd", "namespace std.sec;\npriv fn ssecret() -> u64 { 1 }\n")
-    let comp_k = BindKey.Item { scope: VisScope.Private { unit_path: "compiler/a.bd" }, ns: "blood.sec", name: "secret" }
+    let comp_k = BindKey.Item { scope: VisScope.Private { unit_path: "compiler/a.bd" }, ns: "bloody.sec", name: "secret" }
     let std_k = BindKey.Item { scope: VisScope.Private { unit_path: "std/a.bd" }, ns: "std.sec", name: "ssecret" }
-    let pkgs_trusted: Vec<blood.PkgMeta> = [it_pkg("compiler", .Compiler), it_pkg("std", .Std)]
-    let pkgs_user: Vec<blood.PkgMeta> = [it_pkg("compiler", .User), it_pkg("std", .User)]
-    let user = Option<blood.PackageTrust>.Some(.User)
-    let comp = Option<blood.PackageTrust>.Some(.Compiler)
-    let std_t = Option<blood.PackageTrust>.Some(.Std)
+    let pkgs_trusted: Vec<bloody.PkgMeta> = [it_pkg("compiler", .Compiler), it_pkg("std", .Std)]
+    let pkgs_user: Vec<bloody.PkgMeta> = [it_pkg("compiler", .User), it_pkg("std", .User)]
+    let user = Option<bloody.PackageTrust>.Some(.User)
+    let comp = Option<bloody.PackageTrust>.Some(.Compiler)
+    let std_t = Option<bloody.PackageTrust>.Some(.Std)
 
     let c0 = stage_projected(IngestDelta { ops: [DeltaOp.Upsert { unit: comp_u.clone() }, DeltaOp.Upsert { unit: std_u.clone() }], pkgs: pkgs_trusted.clone() }, .WhenClean, 1)?
     assert c0.faults.len() == 0
@@ -514,17 +514,17 @@ test "ingest index: package reclassification recomputes unstaged priv owner trus
     // Downgrade Compiler/Std -> User while leaving both files unstaged.
     let c1 = stage_mounted(IngestDelta { pkgs: pkgs_user.clone() }, .WhenClean, 1, move c0.index)?
     assert c1.faults.len() == 0
-    let cpk = NsShortKey { pkg: pkg_id_of_path(pkgs_user, "compiler/a.bd"), ns: "blood.sec", short: "secret" }
+    let cpk = NsShortKey { pkg: pkg_id_of_path(pkgs_user, "compiler/a.bd"), ns: "bloody.sec", short: "secret" }
     let spk = NsShortKey { pkg: pkg_id_of_path(pkgs_user, "std/a.bd"), ns: "std.sec", short: "ssecret" }
     assert c1.index.privs.get_view(cpk) is .Some(co) && co.trust == user
     assert c1.index.privs.get_view(spk) is .Some(so) && so.trust == user
     let f_user = NameIndex { pkgs: pkgs_user.clone(), frozen: frozen.clone() }
     for t in [user, comp, std_t] {
-        assert lookup_priv_trusted(c1.index, "compiler/peer.bd", "blood.sec", "secret", t) == lookup_priv_trusted(f_user, "compiler/peer.bd", "blood.sec", "secret", t)
+        assert lookup_priv_trusted(c1.index, "compiler/peer.bd", "bloody.sec", "secret", t) == lookup_priv_trusted(f_user, "compiler/peer.bd", "bloody.sec", "secret", t)
         assert lookup_priv_trusted(c1.index, "std/peer.bd", "std.sec", "ssecret", t) == lookup_priv_trusted(f_user, "std/peer.bd", "std.sec", "ssecret", t)
     }
-    assert lookup_priv_trusted(c1.index, "compiler/peer.bd", "blood.sec", "secret", comp) is .Missing
-    assert lookup_priv_trusted(c1.index, "compiler/peer.bd", "blood.sec", "secret", user) is .Hit
+    assert lookup_priv_trusted(c1.index, "compiler/peer.bd", "bloody.sec", "secret", comp) is .Missing
+    assert lookup_priv_trusted(c1.index, "compiler/peer.bd", "bloody.sec", "secret", user) is .Hit
     assert lookup_priv_trusted(c1.index, "std/peer.bd", "std.sec", "ssecret", std_t) is .Missing
     assert lookup_priv_trusted(c1.index, "std/peer.bd", "std.sec", "ssecret", user) is .Hit
 
@@ -536,32 +536,32 @@ test "ingest index: package reclassification recomputes unstaged priv owner trus
     assert c2.index.privs.get_view(spk) is .Some(so2) && so2.trust == std_t
     let f_trusted = NameIndex { pkgs: pkgs_trusted, frozen: frozen.clone() }
     for t in [user, comp, std_t] {
-        assert lookup_priv_trusted(c2.index, "compiler/peer.bd", "blood.sec", "secret", t) == lookup_priv_trusted(f_trusted, "compiler/peer.bd", "blood.sec", "secret", t)
+        assert lookup_priv_trusted(c2.index, "compiler/peer.bd", "bloody.sec", "secret", t) == lookup_priv_trusted(f_trusted, "compiler/peer.bd", "bloody.sec", "secret", t)
         assert lookup_priv_trusted(c2.index, "std/peer.bd", "std.sec", "ssecret", t) == lookup_priv_trusted(f_trusted, "std/peer.bd", "std.sec", "ssecret", t)
     }
-    assert lookup_priv_trusted(c2.index, "compiler/peer.bd", "blood.sec", "secret", comp) is .Hit
-    assert lookup_priv_trusted(c2.index, "compiler/peer.bd", "blood.sec", "secret", user) is .Missing
+    assert lookup_priv_trusted(c2.index, "compiler/peer.bd", "bloody.sec", "secret", comp) is .Hit
+    assert lookup_priv_trusted(c2.index, "compiler/peer.bd", "bloody.sec", "secret", user) is .Missing
     assert lookup_priv_trusted(c2.index, "std/peer.bd", "std.sec", "ssecret", std_t) is .Hit
     assert lookup_priv_trusted(c2.index, "std/peer.bd", "std.sec", "ssecret", user) is .Missing
 
     // Table-less (None) -> User blocks Compiler callers and lets a User sibling bind in M2; User -> None restores None.
     let bare = stage_projected(IngestDelta { ops: [DeltaOp.Upsert { unit: comp_u }] }, .WhenClean, 1)?
     assert bare.index.privs.get_view(cpk) is .Some(bo) && bo.trust is .None
-    let peer = it_unit("compiler/peer.bd", "namespace blood.sec;\nfn peek() -> u64 { secret() }\n")
+    let peer = it_unit("compiler/peer.bd", "namespace bloody.sec;\nfn peek() -> u64 { secret() }\n")
     let to_user = stage_mounted(IngestDelta { ops: [DeltaOp.Upsert { unit: peer }], pkgs: pkgs_user.clone() }, .WhenClean, 1, move bare.index)?
     assert to_user.faults.len() == 0
     assert to_user.index.privs.get_view(cpk) is .Some(uo) && uo.trust == user
-    assert lookup_priv_trusted(to_user.index, "compiler/peer.bd", "blood.sec", "secret", comp) is .Missing
+    assert lookup_priv_trusted(to_user.index, "compiler/peer.bd", "bloody.sec", "secret", comp) is .Missing
     let to_none = stage_mounted(IngestDelta { pkgs: [] }, .WhenClean, 1, move to_user.index)?
     assert to_none.faults.len() == 0
     assert to_none.index.privs.get_view(cpk) is .Some(no) && no.trust is .None
     let f_none = NameIndex { pkgs: [], frozen }
-    assert lookup_priv_trusted(to_none.index, "compiler/peer.bd", "blood.sec", "secret", comp) == lookup_priv_trusted(f_none, "compiler/peer.bd", "blood.sec", "secret", comp)
+    assert lookup_priv_trusted(to_none.index, "compiler/peer.bd", "bloody.sec", "secret", comp) == lookup_priv_trusted(f_none, "compiler/peer.bd", "bloody.sec", "secret", comp)
 
     // Splitting a nested std/sub root re-keys and downgrades std/sub/x.bd without dropping std/a.bd.
     let sub_u = it_seed_unit("std/sub/x.bd", "namespace std.sec;\npriv fn inner() -> u64 { 2 }\n")
     let s0 = stage_projected(IngestDelta { ops: [DeltaOp.Upsert { unit: std_u }, DeltaOp.Upsert { unit: sub_u }], pkgs: [it_pkg("std", .Std)] }, .WhenClean, 1)?
-    let split: Vec<blood.PkgMeta> = [it_pkg("std", .Std), it_pkg("std/sub", .User)]
+    let split: Vec<bloody.PkgMeta> = [it_pkg("std", .Std), it_pkg("std/sub", .User)]
     let s1 = stage_mounted(IngestDelta { pkgs: split.clone() }, .WhenClean, 1, move s0.index)?
     assert s1.faults.len() == 0
     let sub_pk = NsShortKey { pkg: pkg_id_of_path(split, "std/sub/x.bd"), ns: "std.sec", short: "inner" }
@@ -572,14 +572,14 @@ test "ingest index: package reclassification recomputes unstaged priv owner trus
 }
 
 test "ingest index: merging packages reports deterministic DuplicateDefinition on colliding unstaged privs" {
-    let sep: Vec<blood.PkgMeta> = [it_pkg("vendor/alpha", .User), it_pkg("vendor/beta", .User), it_pkg("vendor/gamma", .User)]
-    let merged: Vec<blood.PkgMeta> = [it_pkg("vendor", .User)]
+    let sep: Vec<bloody.PkgMeta> = [it_pkg("vendor/alpha", .User), it_pkg("vendor/beta", .User), it_pkg("vendor/gamma", .User)]
+    let merged: Vec<bloody.PkgMeta> = [it_pkg("vendor", .User)]
     let vpkg = pkg_id_of_path(merged, "vendor/alpha/a.bd")
     let ua = it_unit("vendor/alpha/a.bd", "namespace v;\npriv fn helper() -> u64 { 1 }\n")
     let ub = it_unit("vendor/beta/b.bd", "namespace v;\npriv fn helper() -> u64 { 2 }\n")
     let k_alpha = BindKey.Item { scope: VisScope.Private { unit_path: "vendor/alpha/a.bd" }, ns: "v", name: "helper" }
     let pk = NsShortKey { pkg: vpkg, ns: "v", short: "helper" }
-    let user = Option<blood.PackageTrust>.Some(.User)
+    let user = Option<bloody.PackageTrust>.Some(.User)
 
     let orders: Vec<Vec<SourceUnit>> = [[ua.clone(), ub.clone()], [ub, ua]]
     for order in orders {
@@ -622,10 +622,10 @@ test "ingest index: merging packages reports deterministic DuplicateDefinition o
 }
 
 test "ingest index: non-colliding merge and simultaneous Upsert or RemoveFile keep surviving privs clean" {
-    let sep: Vec<blood.PkgMeta> = [it_pkg("vendor/alpha", .User), it_pkg("vendor/beta", .User), it_pkg("vendor/gamma", .User)]
-    let merged: Vec<blood.PkgMeta> = [it_pkg("vendor", .User)]
+    let sep: Vec<bloody.PkgMeta> = [it_pkg("vendor/alpha", .User), it_pkg("vendor/beta", .User), it_pkg("vendor/gamma", .User)]
+    let merged: Vec<bloody.PkgMeta> = [it_pkg("vendor", .User)]
     let vpkg = pkg_id_of_path(merged, "vendor/alpha/a.bd")
-    let user = Option<blood.PackageTrust>.Some(.User)
+    let user = Option<bloody.PackageTrust>.Some(.User)
 
     // Non-colliding merge (distinct short, distinct namespace, and file_only companion) stays clean.
     let na = it_unit("vendor/alpha/a.bd", "namespace v;\npriv fn one() -> u64 { 1 }\npriv struct Tag {}\npriv fn Tag.id(x: Tag) -> u64 { 1 }\n")
@@ -777,13 +777,13 @@ test "ingest index: index_apply_removals batches multi-key drops per file with R
 }
 
 test "ingest index: NameSource.lookup_priv_pkg treats denied ix.privs owner as final" {
-    let user = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
+    let user = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
 
     // Case 1: `file_only` owner in `ix.privs` blocks sibling callers even when a flat row exists.
     let ns = "app.sec"
     let short = "hidden"
-    let home = blood.declared_join(ns, short)
+    let home = bloody.declared_join(ns, short)
     let owner_file = "src/owner.bd"
     let flat_file = "src/flat.bd"
     let caller_file = "src/caller.bd"
@@ -802,9 +802,9 @@ test "ingest index: NameSource.lookup_priv_pkg treats denied ix.privs owner as f
     assert lookup_priv_trusted(src, owner_file, ns, short, user) == .Hit { lineage: owner_lin }
 
     // Case 2: realm-denied owner in `ix.privs` blocks `User` caller instead of hitting a `User` flat row.
-    let c_ns = "blood.sec"
+    let c_ns = "bloody.sec"
     let c_short = "internal"
-    let c_home = blood.declared_join(c_ns, c_short)
+    let c_home = bloody.declared_join(c_ns, c_short)
     let c_flat_store = vis_private_key("compiler/spoof.bd", c_home)
     let c_flat_lin = BindKey.lineage(bind_key_of_store_name(c_flat_store), 0)
     let c_owner_key = BindKey.Item { scope: VisScope.Private { unit_path: "compiler/real.bd" }, ns: c_ns.clone(), name: c_short.clone() }
@@ -818,17 +818,17 @@ test "ingest index: NameSource.lookup_priv_pkg treats denied ix.privs owner as f
 }
 
 test "ingest index: NameSource fails closed on non-empty misaligned realms" {
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
-    let user = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
-    let ns = "blood.sec"
-    let s0 = vis_private_key("compiler/real.bd", blood.declared_join(ns, "real"))
-    let s1 = vis_private_key("compiler/spoof.bd", blood.declared_join(ns, "spoof"))
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
+    let user = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
+    let ns = "bloody.sec"
+    let s0 = vis_private_key("compiler/real.bd", bloody.declared_join(ns, "real"))
+    let s1 = vis_private_key("compiler/spoof.bd", bloody.declared_join(ns, "spoof"))
     let l0 = BindKey.lineage(bind_key_of_store_name(s0), 0)
     let l1 = BindKey.lineage(bind_key_of_store_name(s1), 0)
 
     let src = NameSource { names: [s0, s1], lins: [l0, l1], realms: [comp] }
-    src.privs.insert(blood.declared_join(ns, "real"), [0u32])
-    src.privs.insert(blood.declared_join(ns, "spoof"), [1u32])
+    src.privs.insert(bloody.declared_join(ns, "real"), [0u32])
+    src.privs.insert(bloody.declared_join(ns, "spoof"), [1u32])
 
     assert ns_row_info(src, 0u32) is .Some(_)
     assert ns_row_info(src, 1u32) is .None
@@ -840,7 +840,7 @@ test "ingest index: NameSource fails closed on non-empty misaligned realms" {
 }
 
 test "ingest index: NameSource public hits fail closed on non-empty misaligned realms or short lins" {
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
     let k0 = it_pub_key("ns", "alpha")
     let k1 = it_pub_key("ns", "beta")
     let l0 = BindKey.lineage(k0, 0)
@@ -859,11 +859,11 @@ test "ingest index: NameSource public hits fail closed on non-empty misaligned r
     assert NameLookup.hit_public(short_lins, "ns.beta") is .Missing
 }
 test "ingest index: NameSource.lookup_priv_pkg scans descending and stops on highest same-package row" {
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
-    let user = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
+    let user = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
     let ns = "app.dup"
     let short = "hid"
-    let home = blood.declared_join(ns, short)
+    let home = bloody.declared_join(ns, short)
     let s_lo = vis_private_key("app/a.bd", home)
     let s_hi = vis_private_key("app/b.bd", home)
     let s_other = vis_private_key("other/c.bd", home)
@@ -872,7 +872,7 @@ test "ingest index: NameSource.lookup_priv_pkg scans descending and stops on hig
     let l_hi = BindKey.lineage(bind_key_of_store_name(s_hi), 1)
     let l_other = BindKey.lineage(bind_key_of_store_name(s_other), 2)
     let l_held = BindKey.lineage(bind_key_of_store_name(s_held), 3)
-    let pkgs: Vec<blood.PkgMeta> = [it_pkg("app", .User), it_pkg("other", .User)]
+    let pkgs: Vec<bloody.PkgMeta> = [it_pkg("app", .User), it_pkg("other", .User)]
     let held = Set.new<u32>()
     let _ = held.insert(3u32)
     let src = NameSource {
@@ -886,9 +886,9 @@ test "ingest index: NameSource.lookup_priv_pkg scans descending and stops on hig
     assert lookup_priv_trusted(src, "app/caller.bd", ns, short, user) == .Hit { lineage: l_hi }
 
     // Highest same-package row denied by trust realm is final (does not fall through to an earlier kin row).
-    let c_ns = "blood.sec"
+    let c_ns = "bloody.sec"
     let c_short = "gate"
-    let c_home = blood.declared_join(c_ns, c_short)
+    let c_home = bloody.declared_join(c_ns, c_short)
     let c_user_s = vis_private_key("compiler/a.bd", c_home)
     let c_comp_s = vis_private_key("compiler/b.bd", c_home)
     let c_user_l = BindKey.lineage(bind_key_of_store_name(c_user_s), 0)
@@ -952,7 +952,7 @@ test "ingest index: ix_forget_owner_lineage clears all three maps and reports pr
     // `adopt_binding_key` clears both `priv_fold_lex` and `priv_fold_deps` on the old key.
     let from = BindKey.Item { scope: VisScope.Private { unit_path: "src/a.bd" }, ns: "rm", name: "old" }
     let to = BindKey.Item { scope: VisScope.Private { unit_path: "src/a.bd" }, ns: "rm", name: "new" }
-    seed_binding(mut ix, from.clone(), l_keep, UnitOrigin.File { path: "src/a.bd", digest: blood.zero_hash() }, .None)
+    seed_binding(mut ix, from.clone(), l_keep, UnitOrigin.File { path: "src/a.bd", digest: bloody.zero_hash() }, .None)
     ix.priv_fold_lex.insert(from.clone(), "rm")
     ix.priv_fold_deps.insert(from.clone(), PrivFoldDep.Mirror { target_key: to.clone() })
     assert adopt_binding_key(mut ix, from.clone(), to, "src/a.bd", Set.new<str>(), false, .None) is .Some(_)
@@ -1015,7 +1015,7 @@ test "ingest index: priv_fold helpers enforce mutual exclusivity across transiti
     let path = "src/m1_pf.bd"
     let km = BindKey.Item { scope: VisScope.Private { unit_path: path.clone() }, ns: "m.T", name: "f" }
     let sname = vis_private_key(path, "m.T.f")
-    let sp = blood.TextSpan { lo: 0, hi: 1 }
+    let sp = bloody.TextSpan { lo: 0, hi: 1 }
     sv3_set_priv_fold_deps(mut ix, km, move PrivFoldDep.Mirror { target_key: target.clone() })
     let infos_some: Vec<M1FileInfo> = [M1FileInfo {
         origin: sv3_origin(path),
@@ -1072,8 +1072,8 @@ test "ingest index: centralized side-table eviction isolates key, lineage, defer
     let l_bind = Lineage { hi: 0x4556u64, lo: 1u64 }
     let l_full = Lineage { hi: 0x4556u64, lo: 2u64 }
     let l_keep = Lineage { hi: 0x4556u64, lo: 3u64 }
-    let o_drop = UnitOrigin.File { path: f_drop.clone(), digest: blood.zero_hash() }
-    let o_keep = UnitOrigin.File { path: f_keep.clone(), digest: blood.zero_hash() }
+    let o_drop = UnitOrigin.File { path: f_drop.clone(), digest: bloody.zero_hash() }
+    let o_keep = UnitOrigin.File { path: f_keep.clone(), digest: bloody.zero_hash() }
     let pkg_drop = package_of_path(f_drop)
     let pkg_keep = package_of_path(f_keep)
 
@@ -1092,8 +1092,8 @@ test "ingest index: centralized side-table eviction isolates key, lineage, defer
     ix.owner_homes.insert(l_full, "ev.f")
     ix.owner_seeds.insert(l_full, OwnerSeed.Fixed { home: "ev.f" })
     sv3_set_priv_fold_deps(mut ix, k_full, move PrivFoldDep.Mirror { target_key: k_keep.clone() })
-    ix.expand_leaf_digests.insert(k_full.clone(), blood.zero_hash())
-    ix.derive_target_digests.insert(k_full.clone(), blood.zero_hash())
+    ix.expand_leaf_digests.insert(k_full.clone(), bloody.zero_hash())
+    ix.derive_target_digests.insert(k_full.clone(), bloody.zero_hash())
     ix.trait_outputs.insert(l_full, TraitDeriveOutputs { lex: "ev", file: f_drop.clone() })
 
     let _ = ix.type_owners.insert(l_keep)
@@ -1355,8 +1355,8 @@ test "ingest index: ix_may_be_testing_alias and testing_alias_parts cover all fi
         (".std.test", "eq"),
     ]
     for pair in cases {
-        let full = blood.declared_join(pair.0, pair.1)
-        let want: Option<(str, str)> = match blood.testing_alias(full) {
+        let full = bloody.declared_join(pair.0, pair.1)
+        let want: Option<(str, str)> = match bloody.testing_alias(full) {
             Option.Some(alias) => Option<(str, str)>.Some(ing_split_qualified(alias))
             Option.None => Option<(str, str)>.None
         }
@@ -1366,17 +1366,17 @@ test "ingest index: ix_may_be_testing_alias and testing_alias_parts cover all fi
 }
 
 test "ingest index: BatchNameTable matches NameIndex across aliases, privs, frozen shadowing, realms, and UTF-8 colon keys" {
-    let pkgs: Vec<blood.PkgMeta> = [
+    let pkgs: Vec<bloody.PkgMeta> = [
         it_pkg("compiler", .Compiler),
         it_pkg("std", .Std),
         it_pkg("pkg/a", .User),
         it_pkg("pkg/b", .User),
     ]
-    let user = Option<blood.PackageTrust>.Some(blood.PackageTrust.User)
-    let std_t = Option<blood.PackageTrust>.Some(blood.PackageTrust.Std)
-    let comp = Option<blood.PackageTrust>.Some(blood.PackageTrust.Compiler)
-    let none_t = Option<blood.PackageTrust>.None
-    let trusts: Vec<Option<blood.PackageTrust>> = [none_t, user, std_t, comp]
+    let user = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.User)
+    let std_t = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Std)
+    let comp = Option<bloody.PackageTrust>.Some(bloody.PackageTrust.Compiler)
+    let none_t = Option<bloody.PackageTrust>.None
+    let trusts: Vec<Option<bloody.PackageTrust>> = [none_t, user, std_t, comp]
     let pkg_a = pkg_id_of_path(pkgs, "pkg/a/x.bd")
     let pkg_b = pkg_id_of_path(pkgs, "pkg/b/x.bd")
     let pkg_comp = pkg_id_of_path(pkgs, "compiler/x.bd")
@@ -1426,8 +1426,8 @@ test "ingest index: BatchNameTable matches NameIndex across aliases, privs, froz
     let _ = ffo.insert(k_fo)
     fkeys.insert(BindKey.Item { scope: VisScope.Private { unit_path: "pkg/a/sib.bd" }, ns: "app", name: "fr_sib" }, l_fr_sib)
     fkeys.insert(BindKey.Item { scope: VisScope.Private { unit_path: "pkg/a/sib.bd" }, ns: "app", name: "shad_fo" }, l_fr_shad_fo)
-    fkeys.insert(BindKey.Item { scope: VisScope.Private { unit_path: "compiler/old.bd" }, ns: "blood.sec", name: "shad_rlm" }, l_fr_shad_rlm)
-    fkeys.insert(BindKey.Item { scope: VisScope.Private { unit_path: "compiler/gate.bd" }, ns: "blood.sec", name: "gate" }, l_fr_comp)
+    fkeys.insert(BindKey.Item { scope: VisScope.Private { unit_path: "compiler/old.bd" }, ns: "bloody.sec", name: "shad_rlm" }, l_fr_shad_rlm)
+    fkeys.insert(BindKey.Item { scope: VisScope.Private { unit_path: "compiler/gate.bd" }, ns: "bloody.sec", name: "gate" }, l_fr_comp)
     fkeys.insert(BindKey.Item { scope: VisScope.Private { unit_path: "std/gate.bd" }, ns: "std.sec", name: "sgate" }, l_fr_std)
     let k_fown1 = BindKey.Item { scope: VisScope.Private { unit_path: "pkg/a/x:y" }, ns: "z", name: "w" }
     let k_fown2 = BindKey.Item { scope: VisScope.Private { unit_path: "pkg/a/x" }, ns: "y:z", name: "w" }
@@ -1445,13 +1445,13 @@ test "ingest index: BatchNameTable matches NameIndex across aliases, privs, froz
     NameIndex.seed(mut ix, it_pub_key("std.test.ab", "leaf"), l_e_len11, "std/t.bd")
     NameIndex.seed(mut ix, it_pub_key("a.b", "c"), l_dot_split, "pkg/a/d.bd")
     ix_priv_add_pkg_vis(mut ix, pkg_a, "pkg/a/owner.bd", "app", "shad_fo", l_live_fo, user, true)
-    ix_priv_add_pkg_vis(mut ix, pkg_comp, "compiler/real.bd", "blood.sec", "shad_rlm", l_live_rlm, comp, false)
+    ix_priv_add_pkg_vis(mut ix, pkg_comp, "compiler/real.bd", "bloody.sec", "shad_rlm", l_live_rlm, comp, false)
     ix_priv_add_pkg_vis(mut ix, pkg_a, "pkg/a/c1.bd", "a:b", "c", l_col1, user, false)
     ix_priv_add_pkg_vis(mut ix, pkg_a, "pkg/a/c2.bd", "a", "b:c", l_col2, user, false)
     ix_priv_add_pkg_vis(mut ix, pkg_a, "pkg/a/u1.bd", "α:β", "γ:δ", l_utf1, user, false)
     ix_priv_add_pkg_vis(mut ix, pkg_a, "pkg/a/u2.bd", "α", "β:γ:δ", l_utf2, user, false)
-    let id_lo1 = blood.PackageId { hi: 0u64, lo: 1u64 }
-    let id_hi1 = blood.PackageId { hi: 1u64, lo: 0u64 }
+    let id_lo1 = bloody.PackageId { hi: 0u64, lo: 1u64 }
+    let id_hi1 = bloody.PackageId { hi: 1u64, lo: 0u64 }
     ix_priv_add_pkg_vis(mut ix, id_lo1, "pkg/a/h1.bd", "hx", "k", l_hex1, user, false)
     ix_priv_add_pkg_vis(mut ix, id_hi1, "pkg/a/h2.bd", "hx", "k", l_hex2, user, false)
 
@@ -1484,10 +1484,10 @@ test "ingest index: BatchNameTable matches NameIndex across aliases, privs, froz
 
     let scratch = std.bytes.Bytes.with_capacity(64u64)
     let priv_files: Vec<str> = ["pkg/a/fo.bd", "pkg/a/owner.bd", "pkg/a/peer.bd", "compiler/peer.bd", "std/peer.bd", "src/user.bd", "pkg/a/x:y", "pkg/a/x", ""]
-    let priv_pkgs: Vec<blood.PackageId> = [pkg_a, pkg_b, pkg_comp, pkg_std, id_lo1, id_hi1]
+    let priv_pkgs: Vec<bloody.PackageId> = [pkg_a, pkg_b, pkg_comp, pkg_std, id_lo1, id_hi1]
     let priv_names: Vec<(str, str)> = [
-        ("app", "hidden_fo"), ("app", "fr_sib"), ("app", "shad_fo"), ("blood.sec", "shad_rlm"),
-        ("blood.sec", "gate"), ("std.sec", "sgate"), ("a:b", "c"), ("a", "b:c"),
+        ("app", "hidden_fo"), ("app", "fr_sib"), ("app", "shad_fo"), ("bloody.sec", "shad_rlm"),
+        ("bloody.sec", "gate"), ("std.sec", "sgate"), ("a:b", "c"), ("a", "b:c"),
         ("α:β", "γ:δ"), ("α", "β:γ:δ"), ("z", "w"), ("y:z", "w"), ("hx", "k"), ("app", "absent"),
     ]
     for f in priv_files {
@@ -1508,8 +1508,8 @@ test "ingest index: BatchNameTable matches NameIndex across aliases, privs, froz
     assert NameLookup.lookup_priv_pkg(bnl, "pkg/a/fo.bd", pkg_b, "app", "hidden_fo", user) is .Missing
     assert NameLookup.lookup_priv_pkg(bnl, "pkg/a/peer.bd", pkg_a, "app", "shad_fo", user) is .Missing
     assert NameLookup.lookup_priv_pkg(bnl, "pkg/a/owner.bd", pkg_a, "app", "shad_fo", user) == .Hit { lineage: l_live_fo }
-    assert NameLookup.lookup_priv_pkg(bnl, "compiler/peer.bd", pkg_comp, "blood.sec", "shad_rlm", user) is .Missing
-    assert NameLookup.lookup_priv_pkg(bnl, "compiler/peer.bd", pkg_comp, "blood.sec", "shad_rlm", comp) == .Hit { lineage: l_live_rlm }
+    assert NameLookup.lookup_priv_pkg(bnl, "compiler/peer.bd", pkg_comp, "bloody.sec", "shad_rlm", user) is .Missing
+    assert NameLookup.lookup_priv_pkg(bnl, "compiler/peer.bd", pkg_comp, "bloody.sec", "shad_rlm", comp) == .Hit { lineage: l_live_rlm }
     assert NameLookup.lookup_priv_pkg(bnl, "pkg/a/peer.bd", pkg_a, "a:b", "c", user) == .Hit { lineage: l_col1 }
     assert NameLookup.lookup_priv_pkg(bnl, "pkg/a/peer.bd", pkg_a, "a", "b:c", user) == .Hit { lineage: l_col2 }
     assert NameLookup.lookup_priv_pkg(bnl, "pkg/a/peer.bd", pkg_a, "α:β", "γ:δ", user) == .Hit { lineage: l_utf1 }
@@ -1518,31 +1518,31 @@ test "ingest index: BatchNameTable matches NameIndex across aliases, privs, froz
     assert NameLookup.lookup_priv_pkg(bnl, "pkg/a/x", pkg_a, "y:z", "w", user) == .Hit { lineage: l_fown2 }
     assert NameLookup.lookup_priv_pkg(bnl, "pkg/a/peer.bd", id_lo1, "hx", "k", user) == .Hit { lineage: l_hex1 }
     assert NameLookup.lookup_priv_pkg(bnl, "pkg/a/peer.bd", id_hi1, "hx", "k", user) == .Hit { lineage: l_hex2 }
-    assert lookup_priv_trusted(bnl, "compiler/peer.bd", "blood.sec", "gate", user) is .Missing
-    assert lookup_priv_trusted(bnl, "compiler/peer.bd", "blood.sec", "gate", comp) == .Hit { lineage: l_fr_comp }
+    assert lookup_priv_trusted(bnl, "compiler/peer.bd", "bloody.sec", "gate", user) is .Missing
+    assert lookup_priv_trusted(bnl, "compiler/peer.bd", "bloody.sec", "gate", comp) == .Hit { lineage: l_fr_comp }
     assert lookup_priv_trusted(bnl, "std/peer.bd", "std.sec", "sgate", user) is .Missing
     assert lookup_priv_trusted(bnl, "std/peer.bd", "std.sec", "sgate", std_t) == .Hit { lineage: l_fr_std }
 
     // Descending scan and Denied finality inside `frozen.privs`.
-    let desc_pkgs: Vec<blood.PkgMeta> = [it_pkg("compiler", .User), it_pkg("pkg/b", .User)]
+    let desc_pkgs: Vec<bloody.PkgMeta> = [it_pkg("compiler", .User), it_pkg("pkg/b", .User)]
     let desc_map: Map<CatalogName, Vec<(str, Lineage)>> = Map.new()
     let desc_rows: Vec<(str, Lineage)> = [
         ("compiler/a.bd", l_col1),
         ("compiler/b.bd", l_col2),
         ("pkg/b/other.bd", l_utf1),
     ]
-    desc_map.insert(CatalogName { ns: "blood.sec", name: "dup" }, move desc_rows)
+    desc_map.insert(CatalogName { ns: "bloody.sec", name: "dup" }, move desc_rows)
     let desc_ix = NameIndex { pkgs: desc_pkgs.clone(), frozen: FrozenNames { privs: freeze_lookup<CatalogName, Vec<(str, Lineage)>>(desc_map) } }
     let dt_opt = batch_name_table_build(desc_ix)
     let Option.Some(dtbl) = move dt_opt else { fail NotFound {} }
     let d_bnl = BatchNameLookup { ix: desc_ix, tbl: dtbl }
     let d_comp = pkg_id_of_path(desc_pkgs, "compiler/peer.bd")
     for t in trusts {
-        assert NameLookup.lookup_priv_pkg(d_bnl, "compiler/peer.bd", d_comp, "blood.sec", "dup", t)
-            == NameLookup.lookup_priv_pkg(desc_ix, "compiler/peer.bd", d_comp, "blood.sec", "dup", t)
+        assert NameLookup.lookup_priv_pkg(d_bnl, "compiler/peer.bd", d_comp, "bloody.sec", "dup", t)
+            == NameLookup.lookup_priv_pkg(desc_ix, "compiler/peer.bd", d_comp, "bloody.sec", "dup", t)
     }
-    assert NameLookup.lookup_priv_pkg(d_bnl, "compiler/peer.bd", d_comp, "blood.sec", "dup", user) == .Hit { lineage: l_col2 }
-    assert NameLookup.lookup_priv_pkg(d_bnl, "compiler/peer.bd", d_comp, "blood.sec", "dup", comp) is .Missing
+    assert NameLookup.lookup_priv_pkg(d_bnl, "compiler/peer.bd", d_comp, "bloody.sec", "dup", user) == .Hit { lineage: l_col2 }
+    assert NameLookup.lookup_priv_pkg(d_bnl, "compiler/peer.bd", d_comp, "bloody.sec", "dup", comp) is .Missing
 
     // Malformed frozen slabs fail closed (`None`) so callers fall back to `NameIndex`.
     let one_map: Map<BindKey, Lineage> = Map.new()
@@ -1571,8 +1571,8 @@ test "ingest index: BatchNameTable matches NameIndex across aliases, privs, froz
 }
 
 test "ix_hash_public_item and ix_hash_ns_short match derived Hash and zero-clone probes match lookup_key" {
-    let cases: Vec<(str, str)> = [("", "x"), ("std", "Vec"), ("blood.ingest", "DotIndex"), ("a.very.long.namespace.beyond.sso", "a_very_long_identifier_beyond_sso")]
-    let pkg = blood.PackageId.of_root("pkg/test")
+    let cases: Vec<(str, str)> = [("", "x"), ("std", "Vec"), ("bloody.ingest", "DotIndex"), ("a.very.long.namespace.beyond.sso", "a_very_long_identifier_beyond_sso")]
+    let pkg = bloody.PackageId.of_root("pkg/test")
     for pair in cases {
         let (ns, name) = pair
         let bk = BindKey.Item { scope: VisScope.Public, ns: ns.clone(), name: name.clone() }

@@ -6,17 +6,17 @@ project that checks, tests and builds. Then read these examples, smallest first.
 ## Starter programs
 
 The small single-file starters live with the Bloody skill, where
-[`check-examples`](../skills/blood/check-examples) checks them and runs their tests:
+[`check-examples`](../skills/bloody/check-examples) checks them and runs their tests:
 
 | Example | What it shows |
 |---|---|
-| [`hello.bd`](../skills/blood/examples/hello.bd) | A `main` that writes to stdout and passes on an I/O error with `?`, and a `test` |
-| [`cli/main.bd`](../skills/blood/examples/cli/main.bd) | `@derive(cli.Command)` argv parsing, flags with defaults, usage reporting, and an exit code from `try`/`catch` |
-| [`io.bd`](../skills/blood/examples/io.bd) | Reading stdin with `std.sys.Stdio`, counting words in a `Map`, and serving TCP with `std.sys.Net` |
-| [`top3.bd`](../skills/blood/examples/top3.bd) | Parsing `name,score` lines, summing in a `Map`, sorting, and typed failures |
-| [`tour.bd`](../skills/blood/examples/tour.bd) | Derives (generic ones too), structs, generics, failures, `Vec` and `Option` |
+| [`hello.bd`](../skills/bloody/examples/hello.bd) | A `main` that writes to stdout and passes on an I/O error with `?`, and a `test` |
+| [`cli/main.bd`](../skills/bloody/examples/cli/main.bd) | `@derive(cli.Command)` argv parsing, flags with defaults, usage reporting, and an exit code from `try`/`catch` |
+| [`io.bd`](../skills/bloody/examples/io.bd) | Reading stdin with `std.sys.Stdio`, counting words in a `Map`, and serving TCP with `std.sys.Net` |
+| [`top3.bd`](../skills/bloody/examples/top3.bd) | Parsing `name,score` lines, summing in a `Map`, sorting, and typed failures |
+| [`tour.bd`](../skills/bloody/examples/tour.bd) | Derives (generic ones too), structs, generics, failures, `Vec` and `Option` |
 
-The [skill examples folder](../skills/blood/examples/) has the rest. For JSON, the comment at the top of
+The [skill examples folder](../skills/bloody/examples/) has the rest. For JSON, the comment at the top of
 [`std/json.bd`](../std/json.bd) says which function to use.
 
 ## Standalone examples in this folder

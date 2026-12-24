@@ -1,19 +1,19 @@
 /// Unit tests for in-source expect snapshot parsing, escaping, path confinement, rewriting,
 /// policy/verdict gating, and stderr marker stripping (`compiler/drive/test_run/expect.bd`).
-namespace blood.drive;
+namespace bloody.drive;
 
 priv fn eu_marker_line(file: str, line: u64, got: str) -> str {
     let bytes: [u8] = got
     "${file}:${line}: ${EXPECT_MARKER}${bytes.len()}\x1f${std.enc.hex_str(bytes)}\x1e"
 }
 
-priv fn eu_decode_blood_str(lit: str) -> str fails { blood.Rejected } {
-    let frame = blood.string_frame(lit, 0u64)?
+priv fn eu_decode_bloody_str(lit: str) -> str fails { bloody.Rejected } {
+    let frame = bloody.string_frame(lit, 0u64)?
     let out = ""
     for p in frame.pieces {
         match p {
-            blood.StringPiece.Raw { lo, hi } => out.push(lit[lo..hi])
-            blood.StringPiece.Scalar { value } => out.push(std.text.from_scalar(value))
+            bloody.StringPiece.Raw { lo, hi } => out.push(lit[lo..hi])
+            bloody.StringPiece.Scalar { value } => out.push(std.text.from_scalar(value))
             _ => out.push("<HOLE>")
         }
     }
@@ -101,8 +101,8 @@ test "expect_escape_str emits valid plain Bloody literals and round-trips throug
     for s in samples {
         let lit = expect_escape_str(s)
         let bytes: [u8] = lit
-        assert blood.string_ordinary_no_holes(lit, bytes)?
-        assert eu_decode_blood_str(lit)? == s
+        assert bloody.string_ordinary_no_holes(lit, bytes)?
+        assert eu_decode_bloody_str(lit)? == s
     }
 }
 
@@ -179,7 +179,7 @@ test "expect_strip_markers hides marker lines in stderr/detail while keeping oth
     assert expect_strip_markers("hello\nworld\n") == "hello\nworld\n"
     assert expect_strip_markers("${m1}\n") == ""
     assert expect_strip_markers(m1) == ""
-    assert expect_strip_markers("${m1}\nblood failure: assert failed\n") == "blood failure: assert failed\n"
+    assert expect_strip_markers("${m1}\nblood failure: assert failed\n") == "bloody failure: assert failed\n"
     assert expect_strip_markers("before\n${m1}\nafter") == "before\nafter"
     assert expect_strip_markers("before\n${m1}") == "before"
     assert expect_strip_markers("${EXPECT_LEAD}\n${m1}\n") == ""
@@ -187,7 +187,7 @@ test "expect_strip_markers hides marker lines in stderr/detail while keeping oth
     assert expect_strip_markers("before\n${EXPECT_LEAD}\n${m1}\nafter") == "before\nafter"
     assert expect_strip_markers("foo${EXPECT_LEAD}") == "foo"
     // Also verify `k2_render` strips marker lines in text and JSON, and omits empty `expect_notes`.
-    let obs = blood.runner.TestObservation {
+    let obs = bloody.runner.TestObservation {
         engine: .Native,
         stop: .Failed,
         ran: 1u64,
@@ -207,14 +207,14 @@ test "expect_strip_markers hides marker lines in stderr/detail while keeping oth
     let r = k2_reduce(K2Receipt { choices: [choice] })
     let txt = k2_render(r, .Compact).text
     let js = k2_render(r, .Json).text
-    assert !txt.contains("BLOOD_EXPECT_V1") && txt.contains("blood failure: assert failed") && txt.contains("keep stderr")
-    assert !js.contains("BLOOD_EXPECT_V1") && !js.contains("expect_notes")
+    assert !txt.contains("BDC_EXPECT_V1") && txt.contains("bloody failure: assert failed") && txt.contains("keep stderr")
+    assert !js.contains("BDC_EXPECT_V1") && !js.contains("expect_notes")
     r.expect_notes.push("updated 1 expect snapshot(s) in 1 file(s)")
     assert k2_render(r, .Compact).text.contains("updated 1 expect snapshot(s) in 1 file(s)")
     assert k2_render(r, .Json).text.contains("\"expect_notes\":[\"updated 1 expect snapshot(s) in 1 file(s)\"]")
 }
 
-priv fn eu_choice(name: str, stop: blood.runner.TestStop, stderr: str, detail: str, refusal: Option<str>) -> K2Choice {
+priv fn eu_choice(name: str, stop: bloody.runner.TestStop, stderr: str, detail: str, refusal: Option<str>) -> K2Choice {
     K2Choice {
         name: name.clone(),
         id: "0:1",
@@ -224,7 +224,7 @@ priv fn eu_choice(name: str, stop: blood.runner.TestStop, stderr: str, detail: s
         engine: .Some(.Native),
         cases: 1u64,
         refusal: refusal.clone(),
-        observation: .Some(blood.runner.TestObservation { engine: .Native, stop, ran: 1u64, stderr: stderr.clone(), detail: detail.clone() }),
+        observation: .Some(bloody.runner.TestObservation { engine: .Native, stop, ran: 1u64, stderr: stderr.clone(), detail: detail.clone() }),
     }
 }
 
@@ -245,7 +245,7 @@ test "expect_harvest_receipt harvests only Failed choices and keeps all_failed_e
     let m = eu_marker_line("a.bd", 10u64, "next")
     let only_err = "${EXPECT_LEAD}\n${m}\nblood failure: assert failed\n"
     // Non-Failed stops (Complete, Timeout, Crash, Gap, Drift) and refused choices never harvest markers.
-    for stop in [blood.runner.TestStop.Complete, .Timeout, .Crash, .Gap, .Drift] {
+    for stop in [bloody.runner.TestStop.Complete, .Timeout, .Crash, .Gap, .Drift] {
         let r = K2Receipt { choices: [eu_choice("app.x", stop, only_err, "", .None)] }
         let h = expect_harvest_receipt("/repo", r, false)
         assert h.records.len() == 0u64 && h.warnings.len() == 0u64
@@ -274,8 +274,8 @@ test "expect_harvest_receipt harvests only Failed choices and keeps all_failed_e
 
 test "expect_check_sealed_digest requires matching snapshot digest and fails closed" {
     let text = "namespace app;\n"
-    let digest = blood.query.as_digest(blood.ingest.source_digest(text))
-    let pinned: Map<str, blood_core.ContentDigest> = Map.new()
+    let digest = bloody.query.as_digest(bloody.ingest.source_digest(text))
+    let pinned: Map<str, bloody_core.ContentDigest> = Map.new()
     pinned.insert("src/a.bd", digest)
     assert expect_check_sealed_digest(.Some(pinned.clone()), "src/a.bd", text) is Result.Ok(_)
     assert expect_check_sealed_digest(.Some(pinned.clone()), "src/missing.bd", text) is Result.Err(w1) && w1.contains("not in the executed workspace snapshot")
@@ -286,7 +286,7 @@ test "expect_check_sealed_digest requires matching snapshot digest and fails clo
 test "expect update request policy enables output, switches auto to native, disables cache, and refuses frozen" {
     let upd = TestRequest { update: true }
     assert !k2_verdict_request(upd)
-    assert k2_apply_request_policy(blood.runner.TestPolicy {}, upd, .Default).output
+    assert k2_apply_request_policy(bloody.runner.TestPolicy {}, upd, .Default).output
     provide { std.os.Libc } {
         let inv = CliInvocation { db: "/tmp/db", branch: "main", format: .Compact, cmd: .Test { req: upd.clone() } }
         let admitted = k2_test_request(inv)?
@@ -300,32 +300,32 @@ test "expect update request policy enables output, switches auto to native, disa
 
 
 test "expect_strip_markers strips inline fail_tagged prefixes without losing labels" {
-    let raw = "before café\n${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fafter 🚀\nend"
+    let raw = "before café\n${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fafter 🚀\nend"
     assert expect_strip_markers(raw) == "before café\nafter 🚀\nend"
-    assert expect_strip_markers("pre ${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fpost") == "pre post"
+    assert expect_strip_markers("pre ${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fpost") == "pre post"
 
-    let fail_line = blood.format_assert_str_cmp("${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv", "", "!=")
-    assert fail_line.contains(blood.runner.FAIL_TAG_MARKER_ESC)
+    let fail_line = bloody.format_assert_str_cmp("${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv", "", "!=")
+    assert fail_line.contains(bloody.runner.FAIL_TAG_MARKER_ESC)
     let stripped_line = expect_strip_markers(fail_line)
     assert stripped_line == "\"walk breaks inv\" != \"\""
-    assert !stripped_line.contains("BLOOD_FAIL_TAG_V1") && stripped_line.contains("walk breaks inv")
+    assert !stripped_line.contains("BDC_FAIL_TAG_V1") && stripped_line.contains("walk breaks inv")
 
     let long_label = "walk breaks inv "
     for _i: u64 in 0..30 { long_label = "${long_label}0123456789" }
-    let long_formatted = blood.format_assert_str_cmp("${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1flong: ${long_label}", "", "!=")
-    assert long_formatted.contains(blood.runner.FAIL_TAG_MARKER_ESC)
+    let long_formatted = bloody.format_assert_str_cmp("${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1flong: ${long_label}", "", "!=")
+    assert long_formatted.contains(bloody.runner.FAIL_TAG_MARKER_ESC)
     let long_stripped = expect_strip_markers(long_formatted)
-    assert !long_stripped.contains("BLOOD_FAIL_TAG_V1")
+    assert !long_stripped.contains("BDC_FAIL_TAG_V1")
     assert long_stripped.contains("long: walk breaks inv 0123456789")
     assert long_stripped.contains("(len ")
 
-    let bad15 = "${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcde\x1fkeep"
-    let bad17 = "${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef0\x1fkeep"
-    let bad_upper = "${blood.runner.FAIL_TAG_MARKER_RAW}0123456789ABCDEF\x1fkeep"
-    let bad_hex = "${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdeg\x1fkeep"
-    let bad_sep = "${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdefkeep"
-    let bad_mix1 = "${blood.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\x1fkeep"
-    let bad_mix2 = "${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\\u001fkeep"
+    let bad15 = "${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcde\x1fkeep"
+    let bad17 = "${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef0\x1fkeep"
+    let bad_upper = "${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789ABCDEF\x1fkeep"
+    let bad_hex = "${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdeg\x1fkeep"
+    let bad_sep = "${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdefkeep"
+    let bad_mix1 = "${bloody.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\x1fkeep"
+    let bad_mix2 = "${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\\u001fkeep"
     assert expect_strip_markers(bad15) == bad15
     assert expect_strip_markers(bad17) == bad17
     assert expect_strip_markers(bad_upper) == bad_upper
@@ -335,72 +335,72 @@ test "expect_strip_markers strips inline fail_tagged prefixes without losing lab
     assert expect_strip_markers(bad_mix2) == bad_mix2
 
     let m1 = eu_marker_line("a.bd", 4u64, "got")
-    let combined = "${EXPECT_LEAD}\n${m1}\nblood failure: assert failed\n\"${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv\" != \"\"\n\"${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv\" == \"keep\"\n"
-    assert expect_strip_markers(combined) == "blood failure: assert failed\n\"walk breaks inv\" != \"\"\n\"walk breaks inv\" == \"keep\"\n"
+    let combined = "${EXPECT_LEAD}\n${m1}\nblood failure: assert failed\n\"${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv\" != \"\"\n\"${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv\" == \"keep\"\n"
+    assert expect_strip_markers(combined) == "bloody failure: assert failed\n\"walk breaks inv\" != \"\"\n\"walk breaks inv\" == \"keep\"\n"
 
-    let tagged = "err ${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv\n"
-    let formatted = blood.format_assert_str_cmp("${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv", "", "!=")
+    let tagged = "err ${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv\n"
+    let formatted = bloody.format_assert_str_cmp("${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv", "", "!=")
     let r = K2Receipt {
-        choices: [eu_choice("app.tagged", .Failed, "${tagged}${formatted}\n", "det ${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv", .None)],
+        choices: [eu_choice("app.tagged", .Failed, "${tagged}${formatted}\n", "det ${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fwalk breaks inv", .None)],
     }
     expect_sanitize_receipt(mut r)
-    assert r.choices[0].observation is Option.Some(o) && o.detail == "det walk breaks inv" && o.stderr == "err walk breaks inv\n\"walk breaks inv\" != \"\"\n" && !o.stderr.contains("BLOOD_FAIL_TAG_V1") && !o.detail.contains("BLOOD_FAIL_TAG_V1")
+    assert r.choices[0].observation is Option.Some(o) && o.detail == "det walk breaks inv" && o.stderr == "err walk breaks inv\n\"walk breaks inv\" != \"\"\n" && !o.stderr.contains("BDC_FAIL_TAG_V1") && !o.detail.contains("BDC_FAIL_TAG_V1")
 
-    let nested = "${blood.runner.FAIL_TAG_MARKER_RAW}01234567${blood.runner.FAIL_TAG_MARKER_RAW}0000000000000000\x1f89abcdef\x1fkeep"
+    let nested = "${bloody.runner.FAIL_TAG_MARKER_RAW}01234567${bloody.runner.FAIL_TAG_MARKER_RAW}0000000000000000\x1f89abcdef\x1fkeep"
     let nested_out = expect_strip_markers(nested)
-    assert nested_out == "${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fkeep"
-    assert nested_out.contains(blood.runner.FAIL_TAG_MARKER_RAW) && !nested_out.contains("0000000000000000")
+    assert nested_out == "${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fkeep"
+    assert nested_out.contains(bloody.runner.FAIL_TAG_MARKER_RAW) && !nested_out.contains("0000000000000000")
 
-    let hex_line = "blood failure: assert failed: \"${blood.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\x1fwalk breaks inv\" != \"\""
+    let hex_line = "bloody failure: assert failed: \"${bloody.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\x1fwalk breaks inv\" != \"\""
     assert expect_has_marker(hex_line)
-    assert expect_strip_markers(hex_line) == "blood failure: assert failed: \"walk breaks inv\" != \"\""
+    assert expect_strip_markers(hex_line) == "bloody failure: assert failed: \"walk breaks inv\" != \"\""
 
-    let esc_line = "blood failure: assert failed: \"${blood.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\u001fwalk breaks inv\" != \"\""
+    let esc_line = "bloody failure: assert failed: \"${bloody.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\u001fwalk breaks inv\" != \"\""
     assert expect_has_marker(esc_line)
-    assert expect_strip_markers(esc_line) == "blood failure: assert failed: \"walk breaks inv\" != \"\""
+    assert expect_strip_markers(esc_line) == "bloody failure: assert failed: \"walk breaks inv\" != \"\""
 
     let r_hex = K2Receipt {
         choices: [
-            eu_choice("app.hex", .Failed, "stderr ${blood.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\x1fwalk breaks inv\n", "detail ${blood.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\x1fwalk breaks inv", .None),
-            eu_choice("app.esc", .Failed, "stderr ${blood.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\u001fwalk breaks inv\n", "detail ${blood.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\u001fwalk breaks inv", .None),
+            eu_choice("app.hex", .Failed, "stderr ${bloody.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\x1fwalk breaks inv\n", "detail ${bloody.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\x1fwalk breaks inv", .None),
+            eu_choice("app.esc", .Failed, "stderr ${bloody.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\u001fwalk breaks inv\n", "detail ${bloody.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\u001fwalk breaks inv", .None),
         ],
     }
     expect_sanitize_receipt(mut r_hex)
     assert r_hex.choices[0].observation is Option.Some(o_hex) && o_hex.stderr == "stderr walk breaks inv\n" && o_hex.detail == "detail walk breaks inv"
     assert r_hex.choices[1].observation is Option.Some(o_esc) && o_esc.stderr == "stderr walk breaks inv\n" && o_esc.detail == "detail walk breaks inv"
 
-    let mix_hex_raw = "${blood.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\x1fkeep"
-    let mix_hex_json = "${blood.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\u001fkeep"
-    let mix_raw_hex = "${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\\x1fkeep"
-    let mix_esc_hex = "${blood.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\x1fkeep"
+    let mix_hex_raw = "${bloody.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\x1fkeep"
+    let mix_hex_json = "${bloody.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\u001fkeep"
+    let mix_raw_hex = "${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\\x1fkeep"
+    let mix_esc_hex = "${bloody.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\x1fkeep"
     assert expect_strip_markers(mix_hex_raw) == mix_hex_raw
     assert expect_strip_markers(mix_hex_json) == mix_hex_json
     assert expect_strip_markers(mix_raw_hex) == mix_raw_hex
     assert expect_strip_markers(mix_esc_hex) == mix_esc_hex
 
-    let spliced = "${blood.runner.FAIL_TAG_MARKER_RAW}01234567${EXPECT_LEAD}89abcdef\x1fkeep"
+    let spliced = "${bloody.runner.FAIL_TAG_MARKER_RAW}01234567${EXPECT_LEAD}89abcdef\x1fkeep"
     let spliced_out = expect_strip_markers(spliced)
-    assert spliced_out == "${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fkeep"
-    assert spliced_out.contains(blood.runner.FAIL_TAG_MARKER_RAW)
+    assert spliced_out == "${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fkeep"
+    assert spliced_out.contains(bloody.runner.FAIL_TAG_MARKER_RAW)
 
     assert std.text.fmt_hex_u64(0u64, 16u64) == "0000000000000000"
     assert std.text.fmt_hex_u64(std.u64.MAX, 16u64) == "ffffffffffffffff"
-    let min_hex = "${blood.runner.FAIL_TAG_MARKER_HEX}${std.text.fmt_hex_u64(0u64, 16u64)}\\x1fzero"
-    let max_hex = "${blood.runner.FAIL_TAG_MARKER_HEX}${std.text.fmt_hex_u64(std.u64.MAX, 16u64)}\\x1fmax"
+    let min_hex = "${bloody.runner.FAIL_TAG_MARKER_HEX}${std.text.fmt_hex_u64(0u64, 16u64)}\\x1fzero"
+    let max_hex = "${bloody.runner.FAIL_TAG_MARKER_HEX}${std.text.fmt_hex_u64(std.u64.MAX, 16u64)}\\x1fmax"
     assert expect_strip_markers(min_hex) == "zero"
     assert expect_strip_markers(max_hex) == "max"
 
-    let odd_hex = "\\${blood.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\x1fkeep"
-    let odd_esc = "\\${blood.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\u001fkeep"
+    let odd_hex = "\\${bloody.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\x1fkeep"
+    let odd_esc = "\\${bloody.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\u001fkeep"
     assert expect_strip_markers(odd_hex) == odd_hex
     assert expect_strip_markers(odd_esc) == odd_esc
 
-    let even_hex = "\\\\${blood.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\x1fkeep"
-    let even_esc = "\\\\${blood.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\u001fkeep"
+    let even_hex = "\\\\${bloody.runner.FAIL_TAG_MARKER_HEX}0123456789abcdef\\x1fkeep"
+    let even_esc = "\\\\${bloody.runner.FAIL_TAG_MARKER_ESC}0123456789abcdef\\u001fkeep"
     assert expect_strip_markers(even_hex) == "\\\\keep"
     assert expect_strip_markers(even_esc) == "\\\\keep"
 
-    let raw_after_bs = "\\${blood.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fkeep"
+    let raw_after_bs = "\\${bloody.runner.FAIL_TAG_MARKER_RAW}0123456789abcdef\x1fkeep"
     assert expect_strip_markers(raw_after_bs) == "\\keep"
 
     assert expect_strip_markers("${EXPECT_LEAD}\nhello\n") == "hello\n"
@@ -408,7 +408,7 @@ test "expect_strip_markers strips inline fail_tagged prefixes without losing lab
 
 test "expect_sanitize_receipt and k2_render strip once and match test_run_log on nested and spliced tags" {
     let m = eu_marker_line("a.bd", 7u64, "got")
-    let raw_marker = blood.runner.FAIL_TAG_MARKER_RAW
+    let raw_marker = bloody.runner.FAIL_TAG_MARKER_RAW
     let nested = "${raw_marker}01234567${raw_marker}0000000000000000\x1f89abcdef\x1fkeep-detail"
     let spliced = "${raw_marker}01234567${EXPECT_LEAD}89abcdef\x1fkeep-stderr"
     let raw_detail = "${m}\n${nested}"
@@ -456,17 +456,17 @@ test "expect_sanitize_receipt and k2_render strip once and match test_run_log on
 }
 
 test "expect_strip_markers unwraps native fail_msg lines without stopping early on embedded terminators" {
-    let short_raw = "blood failure: assert failed in repro.short (main_tests.bd:3)\n\"\\x1eBLOOD_FAIL_MSG_V1\\x1fexit code was 1\\x1e\" != \"\"\n"
+    let short_raw = "bloody failure: assert failed in repro.short (main_tests.bd:3)\n\"\\x1eBDC_FAIL_MSG_V1\\x1fexit code was 1\\x1e\" != \"\"\n"
     assert expect_has_marker(short_raw)
-    assert expect_strip_markers(short_raw) == "blood failure: assert failed in repro.short (main_tests.bd:3)\nexit code was 1\n"
+    assert expect_strip_markers(short_raw) == "bloody failure: assert failed in repro.short (main_tests.bd:3)\nexit code was 1\n"
 
     let rep = "café-🚀-0123456789 ".repeat(140u64)
     let long_body = "line 1 \" != \"\"\nline 2 \" != \"\" inside\n${rep}END_TAIL"
-    let long_raw = "pre\nblood failure: assert failed in repro.long (main_tests.bd:8)\n\"\\x1eBLOOD_FAIL_MSG_V1\\x1f${long_body}\\x1e\" != \"\"\npost\n"
+    let long_raw = "pre\nblood failure: assert failed in repro.long (main_tests.bd:8)\n\"\\x1eBDC_FAIL_MSG_V1\\x1f${long_body}\\x1e\" != \"\"\npost\n"
     assert expect_strip_markers(long_raw) == "pre\nblood failure: assert failed in repro.long (main_tests.bd:8)\n${long_body}\npost\n"
 
     // Even a message containing literal escaped `\x1e" != ""\n` matches the final closing terminator.
-    let nested_end_raw = "pre\n\"\\x1eBLOOD_FAIL_MSG_V1\\x1ffirst \\x1e\" != \"\"\nsecond line\\x1e\" != \"\"\npost\n"
+    let nested_end_raw = "pre\n\"\\x1eBDC_FAIL_MSG_V1\\x1ffirst \\x1e\" != \"\"\nsecond line\\x1e\" != \"\"\npost\n"
     assert expect_strip_markers(nested_end_raw) == "pre\nfirst \\x1e\" != \"\"\nsecond line\npost\n"
 }
 
@@ -478,9 +478,9 @@ test "expect_update_file_posix_hooked reconciles ambiguous renameat and surfaces
         let root = "$dir/ws"
         let orig = "namespace app;\ntest \"t\" {\n    std.test.expect(x, \"old\")\n}\n"
         let want = "namespace app;\ntest \"t\" {\n    std.test.expect(x, \"new\")\n}\n"
-        let pinned: Map<str, blood_core.ContentDigest> = Map.new()
-        pinned.insert("t.bd", blood.query.as_digest(blood.ingest.source_digest(orig)))
-        let sealed: Option<Map<str, blood_core.ContentDigest>> = .Some(move pinned)
+        let pinned: Map<str, bloody_core.ContentDigest> = Map.new()
+        pinned.insert("t.bd", bloody.query.as_digest(bloody.ingest.source_digest(orig)))
+        let sealed: Option<Map<str, bloody_core.ContentDigest>> = .Some(move pinned)
         let edits: Vec<ExpectRecord> = [ExpectRecord { file: "t.bd", line: 3, got: "new" }]
 
         // 1. `EIO` after rename actually installed `want`: reported as Published with warning.
@@ -587,8 +587,8 @@ test "k2_apply_expect_updates keeps skipped-site count separate from uncertain f
             "",
         ], "\n")
         b2b_put(root, "t.bd", src)
-        let pinned: Map<str, blood_core.ContentDigest> = Map.new()
-        pinned.insert("t.bd", blood.query.as_digest(blood.ingest.source_digest(src)))
+        let pinned: Map<str, bloody_core.ContentDigest> = Map.new()
+        pinned.insert("t.bd", bloody.query.as_digest(bloody.ingest.source_digest(src)))
         let m_skip = eu_marker_line("$root/t.bd", 3, "v")
         let m_ok = eu_marker_line("$root/t.bd", 4, "new")
         let err_txt = "${EXPECT_LEAD}\n${m_skip}\n${EXPECT_LEAD}\n${m_ok}\n"
@@ -597,9 +597,9 @@ test "k2_apply_expect_updates keeps skipped-site count separate from uncertain f
             sealed_files: .Some(move pinned),
             choices: [eu_choice("app.t", .Failed, err_txt, "", .None)],
         }
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let lib = QueryStd {}
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 9, b: 8, c: 7, d: 6 }, "")?
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 9, b: 8, c: 7, d: 6 }, "")?
         let inv = CliInvocation {
             db: "",
             branch: "main",

@@ -1,13 +1,13 @@
 /// End-to-end tests for the read-only `bdc lsp` Phase 1a backend (`b1185`).
-namespace blood.drive;
+namespace bloody.drive;
 
 priv fn lt_put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.write(path, std.bytes.of_str(text))?
 }
 
-priv fn lt_doc(move uri: str, version: i64, move text: str) -> blood.lsp.OpenDoc {
-    let idx = blood.lsp.LineIndex.build(text.clone())
-    blood.lsp.OpenDoc { uri: move uri, language_id: "blood", version, text: move text, index: idx }
+priv fn lt_doc(move uri: str, version: i64, move text: str) -> bloody.lsp.OpenDoc {
+    let idx = bloody.lsp.LineIndex.build(text.clone())
+    bloody.lsp.OpenDoc { uri: move uri, language_id: "bloody", version, text: move text, index: idx }
 }
 
 priv fn lt_find_byte(hay: str, needle: str) -> u64 {
@@ -24,7 +24,7 @@ priv fn lt_find_byte(hay: str, needle: str) -> u64 {
     0u64
 }
 
-priv fn lt_diags_for(reply: blood.lsp.LspReply, uri: str) -> Option<(Option<i64>, Vec<blood.lsp.Diagnostic>)> {
+priv fn lt_diags_for(reply: bloody.lsp.LspReply, uri: str) -> Option<(Option<i64>, Vec<bloody.lsp.Diagnostic>)> {
     let .Diagnostics { batch, .. } = reply else { return .None }
     for item in batch {
         if item.uri == uri { return .Some((item.version, item.diagnostics.clone())) }
@@ -46,8 +46,8 @@ priv fn lt_tree_walk(root: str, rel: str, mut out: Vec<(str, Vec<u8>)>) needs { 
             lt_tree_walk(root, child_rel, mut out)?
         } else {
             let bytes = std.sys.Fs.read(child)?
-            let dig = blood_core.digest("lsp-test.file", bytes.view_of())
-            out.push(("F:$child_rel:${bytes.len()}", blood_core.packed(dig)))
+            let dig = bloody_core.digest("lsp-test.file", bytes.view_of())
+            out.push(("F:$child_rel:${bytes.len()}", bloody_core.packed(dig)))
         }
     }
 }
@@ -65,7 +65,7 @@ priv fn lt_tree_eq(a: [(str, Vec<u8>)], b: [(str, Vec<u8>)]) -> bool {
     } else { true }
 }
 
-priv fn lt_sym_has(syms: Vec<blood.lsp.DocumentSymbol>, needle: str) -> bool {
+priv fn lt_sym_has(syms: Vec<bloody.lsp.DocumentSymbol>, needle: str) -> bool {
     let i: u64 = 0u64
     while i < syms.len() {
         if syms[i].name.contains(needle) { return true }
@@ -76,7 +76,7 @@ priv fn lt_sym_has(syms: Vec<blood.lsp.DocumentSymbol>, needle: str) -> bool {
 }
 
 priv fn lt_hover_has(mut be: LspBackend, uri: str, src: str, off: u64, want: str, doc_want: str) -> bool needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
-    let id = blood.lsp.RpcId.Int { value: 1i64 }
+    let id = bloody.lsp.RpcId.Int { value: 1i64 }
     match lsp_backend_handle(mut be, .Hover { id, doc: lt_doc(uri.clone(), 1i64, src.clone()), byte_offset: off, token: 1u64 }) {
         .Hover { result: .Some(h), .. } => h.contents.value.contains(want) && h.contents.value.contains(doc_want) && !h.contents.value.contains("_for_")
         _ => false
@@ -95,25 +95,25 @@ test "lsp_backend: scratch isolation, diagnostics, Phase.Access, hover/def/symbo
         let src_b = "namespace demo.b;\n\npub fn compute() -> u64 {\n    demo.a.answer() + 1\n}\n"
         lt_put("$root/src/a.bd", src_a.clone())?
         lt_put("$root/src/b.bd", src_b.clone())?
-        let uri_a = blood.lsp.path_to_uri("$root/src/a.bd")?
-        let uri_b = blood.lsp.path_to_uri("$root/src/b.bd")?
-        let root_uri = blood.lsp.path_to_uri(root.clone())?
+        let uri_a = bloody.lsp.path_to_uri("$root/src/a.bd")?
+        let uri_b = bloody.lsp.path_to_uri("$root/src/b.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root.clone())?
         let id = k2r_identity()?
-        let id_rpc = blood.lsp.RpcId.Int { value: 1i64 }
+        let id_rpc = bloody.lsp.RpcId.Int { value: 1i64 }
 
-        // 1. Fresh checkout with NO `.blood/` store: strictly read-only on `root`, uses scratch.
+        // 1. Fresh checkout with NO `.bdc/` store: strictly read-only on `root`, uses scratch.
         let be = lsp_backend_new(LspBackendConfig { identity: id.clone() })
         defer lsp_backend_close(mut be)
         let init_rep = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri.clone()), root_path: .None, encoding: .Utf8 })
         assert init_rep is .None
-        assert (try std.os.lstat("$root/.blood")).is_err()
+        assert (try std.os.lstat("$root/.bdc")).is_err()
 
         let open_b = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(uri_b.clone(), 1i64, src_b.clone()) })
         match lt_diags_for(open_b, uri_b.clone()) {
             .Some((ver, diags)) => assert ver == .Some(1i64) && diags.len() == 0u64
             .None => assert false
         }
-        assert (try std.os.lstat("$root/.blood")).is_err()
+        assert (try std.os.lstat("$root/.bdc")).is_err()
         let scratch_path = be.scratch_db.clone() ?? ""
         assert scratch_path.len() > 0u64 && (try std.os.lstat(scratch_path.clone())).is_ok()
 
@@ -160,7 +160,7 @@ test "lsp_backend: scratch isolation, diagnostics, Phase.Access, hover/def/symbo
         let bad_type_b = "namespace demo.b;\n\npub fn compute() -> u64 {\n    \"wrong\"\n}\n"
         let rep_bad = lsp_backend_handle(mut be, .DidChange { doc: lt_doc(uri_b.clone(), 2i64, bad_type_b) })
         match lt_diags_for(rep_bad, uri_b.clone()) {
-            .Some((ver, diags)) => assert ver == .Some(2i64) && diags.len() >= 1u64 && diags[0u64].severity == .Some(blood.lsp.DIAG_ERROR)
+            .Some((ver, diags)) => assert ver == .Some(2i64) && diags.len() >= 1u64 && diags[0u64].severity == .Some(bloody.lsp.DIAG_ERROR)
             .None => assert false
         }
         let bad_lin_b = "namespace demo.b;\n\nlinear struct Tok { v: u64 }\npub fn compute() -> u64 {\n    let t = Tok { v: 1 }\n    0\n}\n"
@@ -220,7 +220,7 @@ test "lsp_backend: scratch isolation, diagnostics, Phase.Access, hover/def/symbo
 
         lsp_backend_close(mut be)
         assert (try std.os.lstat(scratch_path)).is_err()
-        assert (try std.os.lstat("$root/.blood")).is_err()
+        assert (try std.os.lstat("$root/.bdc")).is_err()
     }
 }
 
@@ -240,7 +240,7 @@ test "lsp_backend: existing store tree stays untouched, reuses Session, recovers
         // Accept an initial HEAD via `qv2_run_resident`.
         let ds = daemon_state_new()
         defer daemon_state_close(mut ds)
-        let prof = blood.drive_core.RunProfile.off()
+        let prof = bloody.drive_core.RunProfile.off()
         let inv = CliInvocation { db: db.clone(), branch: "main", format: .Compact, cmd: .Check { names: [] } }
         let chk = qv2_run_resident(mut ds, inv.clone(), root.clone(), mut QueryStd {}, id.clone(), mut prof)?
         assert chk.code == 0u8
@@ -248,14 +248,14 @@ test "lsp_backend: existing store tree stays untouched, reuses Session, recovers
 
         let be = lsp_backend_new(LspBackendConfig { root: root.clone(), db: db.clone(), identity: id.clone() })
         defer lsp_backend_close(mut be)
-        let uri = blood.lsp.path_to_uri("$root/src/main.bd")?
+        let uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
         let r0 = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(uri.clone(), 1i64, src.clone()) })
         match lt_diags_for(r0, uri.clone()) {
             .Some((_, diags)) => assert diags.len() == 0u64
             .None => assert false
         }
         assert be.scratch_db is .None
-        assert blood.query.ResidentState.stats(be.resident).session_misses == 1u64
+        assert bloody.query.ResidentState.stats(be.resident).session_misses == 1u64
 
         // Unsaved edit reuses the retained clean Session and leaves the entire `--db` tree byte-identical.
         let r1 = lsp_backend_handle(mut be, .DidChange { doc: lt_doc(uri.clone(), 2i64, "namespace ro;\n\npub fn ok() -> u64 { 99 }\n") })
@@ -264,7 +264,7 @@ test "lsp_backend: existing store tree stays untouched, reuses Session, recovers
             .None => assert false
         }
         assert be.scratch_db is .None
-        assert blood.query.ResidentState.stats(be.resident).session_hits == 1u64
+        assert bloody.query.ResidentState.stats(be.resident).session_hits == 1u64
         assert lt_tree_eq(lt_tree_snapshot(db.clone())?.view_of(), tree_before.view_of())
 
         // Re-park the clean session on gen 1, then advance HEAD externally to gen 2.
@@ -313,20 +313,20 @@ test "lsp_backend: symlinked root preserves client URI and UTF-16/UTF-8 non-ASCI
         std.sys.Fs.write("$real_root/src/c.bd", [0xffu8, 0xfeu8])?
         std.sys.Fs.symlink(real_root, link_root.clone())?
 
-        let link_root_uri = blood.lsp.path_to_uri(link_root.clone())?
-        let link_uri_a = blood.lsp.path_to_uri("$link_root/src/a.bd")?
-        let link_uri_b = blood.lsp.path_to_uri("$link_root/src/b.bd")?
-        let link_uri_c = blood.lsp.path_to_uri("$link_root/src/c.bd")?
+        let link_root_uri = bloody.lsp.path_to_uri(link_root.clone())?
+        let link_uri_a = bloody.lsp.path_to_uri("$link_root/src/a.bd")?
+        let link_uri_b = bloody.lsp.path_to_uri("$link_root/src/b.bd")?
+        let link_uri_c = bloody.lsp.path_to_uri("$link_root/src/c.bd")?
         let id = k2r_identity()?
-        let id_rpc = blood.lsp.RpcId.Int { value: 1i64 }
+        let id_rpc = bloody.lsp.RpcId.Int { value: 1i64 }
 
         let link_sub = "$dir/link_sub"
         std.sys.Fs.symlink("$real_root/src", link_sub.clone())?
         let be_sub = lsp_backend_new(LspBackendConfig { identity: id.clone() })
         defer lsp_backend_close(mut be_sub)
-        let _ = lsp_backend_handle(mut be_sub, .Initialize { root_uri: .Some(blood.lsp.path_to_uri(link_sub.clone())?), root_path: .None, encoding: .Utf16 })
-        let sub_uri_c = blood.lsp.path_to_uri("$link_sub/c.bd")?
-        let sub_uri_b = blood.lsp.path_to_uri("$link_sub/b.bd")?
+        let _ = lsp_backend_handle(mut be_sub, .Initialize { root_uri: .Some(bloody.lsp.path_to_uri(link_sub.clone())?), root_path: .None, encoding: .Utf16 })
+        let sub_uri_c = bloody.lsp.path_to_uri("$link_sub/c.bd")?
+        let sub_uri_b = bloody.lsp.path_to_uri("$link_sub/b.bd")?
         let _ = lsp_backend_handle(mut be_sub, .DidOpen { doc: lt_doc(sub_uri_c, 1i64, "namespace sym.c;\npub fn clean() -> u64 { 0 }\n") })
         match lt_diags_for(lsp_backend_handle(mut be_sub, .DidOpen { doc: lt_doc(sub_uri_b.clone(), 1i64, src_b.clone()) }), sub_uri_b) {
             .Some((_, diags)) => assert diags.len() == 0u64
@@ -356,7 +356,7 @@ test "lsp_backend: symlinked root preserves client URI and UTF-16/UTF-8 non-ASCI
         // Verify scalar-column conversion under UTF-16 (é = 1 unit, 😀 = 2 units) and UTF-8 (2 + 4 bytes),
         // including closed-file `byte_lo`/`byte_hi` and line-only spans.
         let line_text = "/* é😀 */ x"
-        let li = blood.lsp.LineIndex.build(line_text.clone())
+        let li = bloody.lsp.LineIndex.build(line_text.clone())
         let x_off = lsp_scalar_col_to_byte(li, line_text, 0u64, 9u64)
         assert x_off == lt_find_byte(line_text, "x")
         let p16 = li.offset_to_position(line_text, x_off, .Utf16)
@@ -364,7 +364,7 @@ test "lsp_backend: symlinked root preserves client URI and UTF-16/UTF-8 non-ASCI
         assert p16.character == 10u32 && p8.character == 13u32
 
         lt_put("$real_root/src/utf.bd", "$line_text\nsecond line\n")?
-        let cache: Map<str, (str, blood.lsp.LineIndex)> = Map.new()
+        let cache: Map<str, (str, bloody.lsp.LineIndex)> = Map.new()
         let wd_col = ws.Diagnostic {
             code: "E0",
             stage: .Check,
@@ -372,7 +372,7 @@ test "lsp_backend: symlinked root preserves client URI and UTF-16/UTF-8 non-ASCI
             span: .Some(ws.FileSpan { file: .Some("src/utf.bd"), line: .Some(1u32), col: .Some(10u32) }),
         }
         match lsp_ws_to_diagnostic(be, wd_col, "", be.uri_by_rel, Set.new(), mut cache, .Utf16) {
-            .Some((u, d)) => assert u == blood.lsp.path_to_uri("$link_root/src/utf.bd")? && d.range.start.line == 0u32 && d.range.start.character == 10u32
+            .Some((u, d)) => assert u == bloody.lsp.path_to_uri("$link_root/src/utf.bd")? && d.range.start.line == 0u32 && d.range.start.character == 10u32
             .None => assert false
         }
         let wd_line = ws.Diagnostic {
@@ -449,7 +449,7 @@ priv layer LtProofCountFs: std.sys.Fs needs { std.sys.Fs, LtProofGate } {
 test "lsp_backend: mounted std-store hover and dot-call hover (frozen), local std/, and fail-closed bad std-store" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
+        bloody.dev_x64.enable_test_host_override()
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp-std")?
         defer { lc_chmod_tree("u+w", dir.clone()); std.os.remove_all(dir) ?? () }
         let std_src = "$dir/std_src"
@@ -459,8 +459,8 @@ test "lsp_backend: mounted std-store hover and dot-call hover (frozen), local st
         let std_lib_src = "namespace std;\n\n/// Doubles a number.\npub fn dbl(x: u64) -> u64 { x + x }\n\npub struct Counter { n: u64 }\n\n/// Increments a counter by one.\npub fn Counter.inc(c: Counter) -> u64 { c.n + 1 }\n"
         lt_put("$std_src/std/lib.bd", std_lib_src.clone())?
 
-        let disk = blood.drive_core.system_disk()
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 11, b: 22, c: 33, d: 44 }, "")?
+        let disk = bloody.drive_core.system_disk()
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 11, b: 22, c: 33, d: 44 }, "")?
         let env = CliEnv { branch: "main", fmt: .Compact, identity: id.clone() }
         let sysroot = "$dir/sysroot"
         let built = build_query_std_in(mut disk, std_src.clone(), sysroot.clone(), env)?
@@ -474,8 +474,8 @@ test "lsp_backend: mounted std-store hover and dot-call hover (frozen), local st
         lt_put("$app/package.bd", "Package { name: \"app\" }\n")?
         let app_src = "namespace app;\npub fn main() -> u64 {\n    let c = std.Counter { n: 2 }\n    std.dbl(3) + c.inc()\n}\n"
         lt_put("$app/src/main.bd", app_src.clone())?
-        let app_uri = blood.lsp.path_to_uri("$app/src/main.bd")?
-        let id_rpc = blood.lsp.RpcId.Int { value: 1i64 }
+        let app_uri = bloody.lsp.path_to_uri("$app/src/main.bd")?
+        let id_rpc = bloody.lsp.RpcId.Int { value: 1i64 }
 
         let be = lsp_backend_new(LspBackendConfig { root: app, std_store: .Some(sysroot.clone()), identity: id.clone() })
         defer lsp_backend_close(mut be)
@@ -507,7 +507,7 @@ test "lsp_backend: mounted std-store hover and dot-call hover (frozen), local st
         assert lt_tree_eq(lt_tree_snapshot(sysroot.clone())?.view_of(), sysroot_before.view_of())
 
         // 2. Local workspace `std/` package skips external `sysroot` and gets full symbols/hover/diagnostics.
-        let local_uri = blood.lsp.path_to_uri("$std_src/std/lib.bd")?
+        let local_uri = bloody.lsp.path_to_uri("$std_src/std/lib.bd")?
         let be_local = lsp_backend_new(LspBackendConfig { root: std_src, std_store: .Some(sysroot), identity: id.clone() })
         defer lsp_backend_close(mut be_local)
         let r_loc = lsp_backend_handle(mut be_local, .DidOpen { doc: lt_doc(local_uri.clone(), 1i64, std_lib_src.clone()) })
@@ -540,13 +540,13 @@ priv fn lt_diag(
     severity: u32,
     code: Option<str>,
     move message: str,
-) -> blood.lsp.Diagnostic {
-    let p = blood.lsp.Position { line, character }
-    blood.lsp.Diagnostic {
-        range: blood.lsp.Range { start: p, end: p },
+) -> bloody.lsp.Diagnostic {
+    let p = bloody.lsp.Position { line, character }
+    bloody.lsp.Diagnostic {
+        range: bloody.lsp.Range { start: p, end: p },
         severity: .Some(severity),
         code: code.clone(),
-        source: .Some(blood.lsp.DIAG_SOURCE_BLOOD),
+        source: .Some(bloody.lsp.DIAG_SOURCE_BLOOD),
         message,
     }
 }
@@ -557,28 +557,28 @@ test "lsp_backend: lsp_build_diag_reply sorts diagnostics deterministically for 
     let uri_c = "file:///repo/c.bd"
     let uri_d = "file:///repo/d.bd"
 
-    let open_docs: Map<str, blood.lsp.OpenDoc> = Map.new()
+    let open_docs: Map<str, bloody.lsp.OpenDoc> = Map.new()
     open_docs.insert(uri_b.clone(), lt_doc(uri_b.clone(), 2i64, "namespace b;\n"))
     open_docs.insert(uri_a.clone(), lt_doc(uri_a.clone(), 1i64, "namespace a;\n"))
 
-    let by_uri: Map<str, Vec<blood.lsp.Diagnostic>> = Map.new()
+    let by_uri: Map<str, Vec<bloody.lsp.Diagnostic>> = Map.new()
     by_uri.insert(uri_d.clone(), [
-        lt_diag(4u32, 0u32, blood.lsp.DIAG_WARNING, .Some("D1"), "d only"),
+        lt_diag(4u32, 0u32, bloody.lsp.DIAG_WARNING, .Some("D1"), "d only"),
     ])
     by_uri.insert(uri_a.clone(), [
-        lt_diag(5u32, 0u32, blood.lsp.DIAG_ERROR, .Some("E5"), "late line"),
-        lt_diag(1u32, 4u32, blood.lsp.DIAG_ERROR, .Some("C2"), "aaa"),
-        lt_diag(1u32, 4u32, blood.lsp.DIAG_ERROR, .Some("C1"), "zeta"),
-        lt_diag(1u32, 4u32, blood.lsp.DIAG_ERROR, .Some("C1"), "alpha"),
-        lt_diag(1u32, 4u32, blood.lsp.DIAG_WARNING, .Some("A0"), "aaa"),
+        lt_diag(5u32, 0u32, bloody.lsp.DIAG_ERROR, .Some("E5"), "late line"),
+        lt_diag(1u32, 4u32, bloody.lsp.DIAG_ERROR, .Some("C2"), "aaa"),
+        lt_diag(1u32, 4u32, bloody.lsp.DIAG_ERROR, .Some("C1"), "zeta"),
+        lt_diag(1u32, 4u32, bloody.lsp.DIAG_ERROR, .Some("C1"), "alpha"),
+        lt_diag(1u32, 4u32, bloody.lsp.DIAG_WARNING, .Some("A0"), "aaa"),
     ])
     by_uri.insert(uri_c.clone(), [
-        lt_diag(2u32, 0u32, blood.lsp.DIAG_ERROR, .None, "c late"),
-        lt_diag(0u32, 0u32, blood.lsp.DIAG_ERROR, .None, "c early"),
+        lt_diag(2u32, 0u32, bloody.lsp.DIAG_ERROR, .None, "c late"),
+        lt_diag(0u32, 0u32, bloody.lsp.DIAG_ERROR, .None, "c early"),
     ])
     by_uri.insert(uri_b.clone(), [
-        lt_diag(3u32, 0u32, blood.lsp.DIAG_INFO, .Some("B2"), "b late"),
-        lt_diag(0u32, 2u32, blood.lsp.DIAG_INFO, .Some("B1"), "b early"),
+        lt_diag(3u32, 0u32, bloody.lsp.DIAG_INFO, .Some("B2"), "b late"),
+        lt_diag(0u32, 2u32, bloody.lsp.DIAG_INFO, .Some("B1"), "b early"),
     ])
 
     match lsp_build_diag_reply(open_docs, by_uri) {
@@ -591,10 +591,10 @@ test "lsp_backend: lsp_build_diag_reply sorts diagnostics deterministically for 
 
             let diags_a = batch[0u64].diagnostics.clone()
             assert diags_a.len() == 5u64
-            assert diags_a[0u64].message == "alpha" && diags_a[0u64].code == .Some("C1") && diags_a[0u64].severity == .Some(blood.lsp.DIAG_ERROR)
+            assert diags_a[0u64].message == "alpha" && diags_a[0u64].code == .Some("C1") && diags_a[0u64].severity == .Some(bloody.lsp.DIAG_ERROR)
             assert diags_a[1u64].message == "zeta" && diags_a[1u64].code == .Some("C1")
             assert diags_a[2u64].message == "aaa" && diags_a[2u64].code == .Some("C2")
-            assert diags_a[3u64].message == "aaa" && diags_a[3u64].severity == .Some(blood.lsp.DIAG_WARNING)
+            assert diags_a[3u64].message == "aaa" && diags_a[3u64].severity == .Some(bloody.lsp.DIAG_WARNING)
             assert diags_a[4u64].message == "late line" && diags_a[4u64].range.start.line == 5u32
 
             let diags_b = batch[1u64].diagnostics.clone()
@@ -623,15 +623,15 @@ test "lsp_backend: hover escapes triple backticks in signature, trims with --- s
         let uri = "file:///repo/consts.bd"
         let text = "namespace demo;\nconst S: str = \"```\"\n"
         let off = lt_find_byte(text.clone(), "S:")
-        let span = blood.lsp.ByteSpan.new(off, off + 2u64)
-        let sel = blood.lsp.ByteSpan.new(off, off + 1u64)
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 5, b: 6, c: 7, d: 8 }, "")?
+        let span = bloody.lsp.ByteSpan.new(off, off + 2u64)
+        let sel = bloody.lsp.ByteSpan.new(off, off + 1u64)
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 5, b: 6, c: 7, d: 8 }, "")?
         let be = lsp_backend_new(LspBackendConfig { identity: id })
         defer lsp_backend_close(mut be)
         be.has_indexed = true
         be.encoding = .Utf8
         be.defs = [LspDefInfo {
-            id: blood_core.DefId { hi: 1u64, lo: 1u64 },
+            id: bloody_core.DefId { hi: 1u64, lo: 1u64 },
             def_index: 0u64,
             name: "S",
             display: "demo.S",
@@ -644,15 +644,15 @@ test "lsp_backend: hover escapes triple backticks in signature, trims with --- s
             span,
             selection_span: sel,
         }]
-        be.snapshots.record_doc(lt_doc(uri.clone(), 1i64, text.clone()), blood.lsp.FileIndex.build([
-            blood.lsp.IndexedDef { def_index: 0u64, span, selection_span: sel, parent_def_index: .None, exprs: [] },
+        be.snapshots.record_doc(lt_doc(uri.clone(), 1i64, text.clone()), bloody.lsp.FileIndex.build([
+            bloody.lsp.IndexedDef { def_index: 0u64, span, selection_span: sel, parent_def_index: .None, exprs: [] },
         ]))
-        let id_rpc = blood.lsp.RpcId.Int { value: 1i64 }
+        let id_rpc = bloody.lsp.RpcId.Int { value: 1i64 }
         match lsp_backend_handle(mut be, .Hover { id: id_rpc.clone(), doc: lt_doc(uri.clone(), 1i64, text.clone()), byte_offset: off, token: 1u64 }) {
             .Hover { result: .Some(h), token, .. } => {
                 assert token == 1u64
-                assert h.contents.kind == blood.lsp.MARKUP_MARKDOWN
-                assert h.contents.value == "````blood\nconst S: str = \"```\"\n````\n\n---\n\nDoc line."
+                assert h.contents.kind == bloody.lsp.MARKUP_MARKDOWN
+                assert h.contents.value == "````bloody\nconst S: str = \"```\"\n````\n\n---\n\nDoc line."
                 assert h.range is .Some(_)
             }
             _ => assert false
@@ -677,13 +677,13 @@ test "lsp_backend: derive stubs are excluded from physical spans, hover, and sym
         lt_put("$root/workspace.bd", "Workspace { members: [\"std\", \".\"] }\n")?
         lt_put("$root/package.bd", "Package { name: \"demo\" }\n")?
         lt_put("$root/std/package.bd", "Package { name: \"std\", trust: .Std }\n")?
-        lt_put("$root/std/probe.bd", blood.query.LIVE_DERIVER_STD_SRC)?
+        lt_put("$root/std/probe.bd", bloody.query.LIVE_DERIVER_STD_SRC)?
         let src = "namespace demo;\n\npub struct GenV<T> { items: buf<T> }\npub struct GenSchema { target: u64, trait_def: u64, defs: u64, types: u64, implemented: u64, uses: u64 }\npub enum GenPlan {\n    Emit { types: GenV<u8>, pats: GenV<u8>, exprs: GenV<u8>, fns: GenV<u8> },\n    Refuse { field: str, reason: str },\n}\npub fn noop_gen(_s: GenSchema) -> GenPlan {\n    GenPlan.Emit { types: GenV<u8> { items: std.test_probe.bnew<u8>() }, pats: GenV<u8> { items: std.test_probe.bnew<u8>() }, exprs: GenV<u8> { items: std.test_probe.bnew<u8>() }, fns: GenV<u8> { items: std.test_probe.bnew<u8>() } }\n}\n@deriver(noop_gen)\npub trait MyEq {}\n@deriver(noop_gen)\npub trait LeafA {}\n@deriver(noop_gen)\npub trait LeafB {}\n@deriver(expand_derives: [LeafA, LeafB])\npub trait Pack {}\n@deriver(noop_gen)\npub trait VeryLongNamespaceLikeTraitName {}\n\n/// A 2D point.\n@derive(MyEq, Pack)\npub struct Point {\n    pub x: i64\n}\n\n@derive(VeryLongNamespaceLikeTraitName)\npub struct S {}\npub fn neighbor(x: i64, y: i64) -> i64 { x + y + 1234567890 }\n\npub struct Det {}\n@derive impl MyEq for Det;\n@derive impl Pack for Det;\n"
         lt_put("$root/src/main.bd", src)?
-        let uri = blood.lsp.path_to_uri("$root/src/main.bd")?
-        let root_uri = blood.lsp.path_to_uri(root)?
+        let uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root)?
         let id = k2r_identity()?
-        let id_rpc = blood.lsp.RpcId.Int { value: 1i64 }
+        let id_rpc = bloody.lsp.RpcId.Int { value: 1i64 }
         let be = lsp_backend_new(LspBackendConfig { identity: id })
         defer lsp_backend_close(mut be)
         let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf8 })
@@ -762,16 +762,16 @@ test "lsp_backend: derive stubs are excluded from physical spans, hover, and sym
     }
 }
 
-priv fn lt_k2_stub(loaded: bool, attached: Option<blood_core.DefId>, move def: blood.Def) -> K2Def {
+priv fn lt_k2_stub(loaded: bool, attached: Option<bloody_core.DefId>, move def: bloody.Def) -> K2Def {
     K2Def {
-        id: blood_core.DefId { hi: 1u64, lo: 1u64 },
-        name: blood.store_v2.named("app", "d", "Stub"),
+        id: bloody_core.DefId { hi: 1u64, lo: 1u64 },
+        name: bloody.store_v2.named("app", "d", "Stub"),
         display: "d.Stub",
         path: "src/a.bd",
         private: false,
-        trust: blood.PackageTrust.User,
+        trust: bloody.PackageTrust.User,
         tag: "impl",
-        stem: blood.Hash { a: 1u64, b: 0u64, c: 0u64, d: 0u64 },
+        stem: bloody.Hash { a: 1u64, b: 0u64, c: 0u64, d: 0u64 },
         source: "",
         spans: [],
         prefix: 0u32,
@@ -779,7 +779,7 @@ priv fn lt_k2_stub(loaded: bool, attached: Option<blood_core.DefId>, move def: b
         line: 0u64,
         slots: [],
         attached,
-        sidecar: blood.query.FormSidecar { owner: blood.query.ImplOwnership.Marker, kinds: [] },
+        sidecar: bloody.query.FormSidecar { owner: bloody.query.ImplOwnership.Marker, kinds: [] },
         def,
         open: [],
         dots: [],
@@ -787,17 +787,17 @@ priv fn lt_k2_stub(loaded: bool, attached: Option<blood_core.DefId>, move def: b
     }
 }
 
-priv fn lt_impl_def(with_op: bool, derive_site: str) -> blood.Def {
-    let def = blood.codec.empty_def()
-    let ops: Vec<blood.DefOp> = if with_op {
-        [blood.DefOp { name: "m", func: blood.DefFn {
+priv fn lt_impl_def(with_op: bool, derive_site: str) -> bloody.Def {
+    let def = bloody.codec.empty_def()
+    let ops: Vec<bloody.DefOp> = if with_op {
+        [bloody.DefOp { name: "m", func: bloody.DefFn {
             type_params: [], budget: .None, todo: .None, params: [], ret: std.meta.Ty { id: 0u64 },
             from_clause: std.meta.FromClause { rows: [] }, errors: [], services: [], pre: [], post: [],
             body: std.meta.Expr { id: 0u64 }, overflow: .Default, always_inline: false,
         } }]
     } else { [] }
     let site = if derive_site.len() == 0u64 { Option<str>.None } else { Option<str>.Some { value: derive_site.clone() } }
-    def.kind = blood.DefKind.Impl {
+    def.kind = bloody.DefKind.Impl {
         type_params: [], target: std.meta.Def { id: 0u64 }, args: [],
         self_type: std.meta.Ty { id: 0u64 }, ops, derive_site: site,
     }
@@ -805,21 +805,21 @@ priv fn lt_impl_def(with_op: bool, derive_site: str) -> blood.Def {
 }
 
 test "lsp_is_derive_stub gates loaded unexpanded derive impl stubs only" {
-    let attached = Option<blood_core.DefId>.Some { value: blood_core.DefId { hi: 2u64, lo: 2u64 } }
-    let attached2 = Option<blood_core.DefId>.Some { value: blood_core.DefId { hi: 2u64, lo: 2u64 } }
+    let attached = Option<bloody_core.DefId>.Some { value: bloody_core.DefId { hi: 2u64, lo: 2u64 } }
+    let attached2 = Option<bloody_core.DefId>.Some { value: bloody_core.DefId { hi: 2u64, lo: 2u64 } }
     assert lsp_is_derive_stub(lt_k2_stub(true, attached, lt_impl_def(false, "d")))
-    assert lsp_is_derive_stub(lt_k2_stub(true, Option<blood_core.DefId>.None, lt_impl_def(false, "d")))
-    assert !lsp_is_derive_stub(lt_k2_stub(false, Option<blood_core.DefId>.None, lt_impl_def(false, "d")))
-    assert !lsp_is_derive_stub(lt_k2_stub(true, Option<blood_core.DefId>.None, lt_impl_def(true, "d")))
-    assert !lsp_is_derive_stub(lt_k2_stub(true, Option<blood_core.DefId>.None, lt_impl_def(false, "")))
-    assert !lsp_is_derive_stub(lt_k2_stub(true, attached2, blood.codec.empty_def()))
-    assert !lsp_is_derive_stub(lt_k2_stub(true, Option<blood_core.DefId>.None, blood.codec.empty_def()))
+    assert lsp_is_derive_stub(lt_k2_stub(true, Option<bloody_core.DefId>.None, lt_impl_def(false, "d")))
+    assert !lsp_is_derive_stub(lt_k2_stub(false, Option<bloody_core.DefId>.None, lt_impl_def(false, "d")))
+    assert !lsp_is_derive_stub(lt_k2_stub(true, Option<bloody_core.DefId>.None, lt_impl_def(true, "d")))
+    assert !lsp_is_derive_stub(lt_k2_stub(true, Option<bloody_core.DefId>.None, lt_impl_def(false, "")))
+    assert !lsp_is_derive_stub(lt_k2_stub(true, attached2, bloody.codec.empty_def()))
+    assert !lsp_is_derive_stub(lt_k2_stub(true, Option<bloody_core.DefId>.None, bloody.codec.empty_def()))
 }
 
 test "lsp_backend: warm store with mounted std-store uses checkout_edit without loading std rows" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
+        bloody.dev_x64.enable_test_host_override()
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp-warm-std")?
         defer { lc_chmod_tree("u+w", dir); std.os.remove_all(dir) ?? () }
         let std_src = "$dir/std_src"
@@ -828,8 +828,8 @@ test "lsp_backend: warm store with mounted std-store uses checkout_edit without 
         lt_put("$std_src/std/package.bd", "Package { name: \"std\", trust: .Std, batches: [Batch { name: \"std\", include: [\"std/lib.bd\"] }] }\n")?
         lt_put("$std_src/std/lib.bd", "namespace std;\n\n/// Doubles a number.\npub fn dbl(x: u64) -> u64 { x + x }\n\npub struct Counter { n: u64 }\n\n/// Increments a counter by one.\npub fn Counter.inc(c: Counter) -> u64 { c.n + 1 }\n")?
 
-        let disk = blood.drive_core.system_disk()
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 17, b: 29, c: 41, d: 53 }, "")?
+        let disk = bloody.drive_core.system_disk()
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 17, b: 29, c: 41, d: 53 }, "")?
         let env = CliEnv { branch: "main", fmt: .Compact, identity: id.clone() }
         let sysroot = "$dir/sysroot"
         let built = build_query_std_in(mut disk, std_src, sysroot, env)?
@@ -849,7 +849,7 @@ test "lsp_backend: warm store with mounted std-store uses checkout_edit without 
         let ds = daemon_state_new()
         defer daemon_state_close(mut ds)
         let lib = query_std(mut disk, sysroot, id.image)?
-        let prof = blood.drive_core.RunProfile.off()
+        let prof = bloody.drive_core.RunProfile.off()
         let inv = CliInvocation { db: db.clone(), branch: "main", format: .Compact, cmd: .Check { names: [] } }
         let chk = qv2_run_resident(mut ds, inv, app, mut lib, id, mut prof)?
         assert chk.code == 0u8
@@ -857,9 +857,9 @@ test "lsp_backend: warm store with mounted std-store uses checkout_edit without 
 
         let be = lsp_backend_new(LspBackendConfig { root: app.clone(), db: db.clone(), std_store: .Some(sysroot.clone()), identity: id })
         defer lsp_backend_close(mut be)
-        let main_uri = blood.lsp.path_to_uri("$app/src/main.bd")?
-        let helper_uri = blood.lsp.path_to_uri("$app/src/helper.bd")?
-        let id_rpc = blood.lsp.RpcId.Int { value: 1i64 }
+        let main_uri = bloody.lsp.path_to_uri("$app/src/main.bd")?
+        let helper_uri = bloody.lsp.path_to_uri("$app/src/helper.bd")?
+        let id_rpc = bloody.lsp.RpcId.Int { value: 1i64 }
 
         // 1. Zero-edit didOpen on warm store reuses checkout_edit without calling `QueryStd.load`.
         let r0 = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(main_uri.clone(), 1i64, main_src.clone()) })
@@ -869,7 +869,7 @@ test "lsp_backend: warm store with mounted std-store uses checkout_edit without 
         }
         assert be.scratch_db is .None
         assert be.std_lib.files is .None
-        let s0 = blood.query.ResidentState.stats(be.resident)
+        let s0 = bloody.query.ResidentState.stats(be.resident)
         assert s0.session_hits == 0u64 && s0.session_misses == 1u64
 
         // Hover on mounted std direct call and dot call, plus cross-file definition into untouched helper.bd.
@@ -898,7 +898,7 @@ test "lsp_backend: warm store with mounted std-store uses checkout_edit without 
             .None => assert false
         }
         assert be.std_lib.files is .None
-        let s1 = blood.query.ResidentState.stats(be.resident)
+        let s1 = bloody.query.ResidentState.stats(be.resident)
         assert s1.session_hits == 1u64 && s1.session_misses == 1u64
 
         // 3. Unsaved didChange fixing the error (without dot calls) clears diagnostics, keeps std
@@ -910,7 +910,7 @@ test "lsp_backend: warm store with mounted std-store uses checkout_edit without 
             .None => assert false
         }
         assert be.std_lib.files is .None
-        let s2 = blood.query.ResidentState.stats(be.resident)
+        let s2 = bloody.query.ResidentState.stats(be.resident)
         assert s2.session_hits == 1u64 && s2.session_misses == 2u64
         let fixed_dbl = lt_find_byte(fixed_src, "std.dbl") + 4u64
         match lsp_backend_handle(mut be, .Hover { id: id_rpc.clone(), doc: lt_doc(main_uri.clone(), 3i64, fixed_src.clone()), byte_offset: fixed_dbl, token: 4u64 }) {
@@ -930,17 +930,17 @@ test "lsp_backend: warm store with mounted std-store uses checkout_edit without 
 test "lsp_backend: staged warm store preserves diagnostics on textless synthetic derive companion" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
+        bloody.dev_x64.enable_test_host_override()
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp-staged-derive")?
         defer { lc_chmod_tree("u+w", dir); std.os.remove_all(dir) ?? () }
         let std_src = "$dir/std_src"
         std.os.mkdir_all("$std_src/std")?
         lt_put("$std_src/workspace.bd", "Workspace { members: [\"std\"] }\n")?
         lt_put("$std_src/std/package.bd", "Package { name: \"std\", trust: .Std, batches: [Batch { name: \"std\", include: [\"std/probe.bd\"] }] }\n")?
-        lt_put("$std_src/std/probe.bd", blood.query.LIVE_DERIVER_STD_SRC)?
+        lt_put("$std_src/std/probe.bd", bloody.query.LIVE_DERIVER_STD_SRC)?
 
-        let disk = blood.drive_core.system_disk()
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 61, b: 67, c: 71, d: 73 }, "")?
+        let disk = bloody.drive_core.system_disk()
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 61, b: 67, c: 71, d: 73 }, "")?
         let env = CliEnv { branch: "main", fmt: .Compact, identity: id.clone() }
         let sysroot = "$dir/sysroot"
         let built = build_query_std_in(mut disk, std_src, sysroot, env)?
@@ -981,7 +981,7 @@ pub struct Row { a: u64 = 1u64 }
 
         // Stage-only warm store (no BranchGreen seal yet; `staged-catalog` carries textless `d.Row.total`).
         let lib = query_std(mut disk, sysroot, id.image)?
-        let prof = blood.drive_core.RunProfile.off()
+        let prof = bloody.drive_core.RunProfile.off()
         let inv = CliInvocation { db: db.clone(), branch: "main", format: .Compact, cmd: .Load { dir: app.clone(), mode: .StageOnly } }
         let staged = qv2_run(inv, app, mut lib, id, mut prof)?
         assert staged.code == 0u8
@@ -990,7 +990,7 @@ pub struct Row { a: u64 = 1u64 }
 
         let be = lsp_backend_new(LspBackendConfig { root: app.clone(), db: db.clone(), std_store: .Some(sysroot.clone()), identity: id })
         defer lsp_backend_close(mut be)
-        let uri = blood.lsp.path_to_uri("$app/src/derive.bd")?
+        let uri = bloody.lsp.path_to_uri("$app/src/derive.bd")?
         let r0 = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(uri.clone(), 1i64, derive_src) })
         match lt_diags_for(r0, uri) {
             .Some((_, diags)) => assert diags.len() >= 1u64
@@ -1006,7 +1006,7 @@ pub struct Row { a: u64 = 1u64 }
 test "lsp_backend: full-stage fallback after staged-only head still attaches std proofs" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
+        bloody.dev_x64.enable_test_host_override()
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp-staged-proofs")?
         defer { lc_chmod_tree("u+w", dir); std.os.remove_all(dir) ?? () }
         let std_src = "$dir/std_src"
@@ -1015,8 +1015,8 @@ test "lsp_backend: full-stage fallback after staged-only head still attaches std
         lt_put("$std_src/std/package.bd", "Package { name: \"std\", trust: .Std, batches: [Batch { name: \"std\", include: [\"std/lib.bd\"] }] }\n")?
         lt_put("$std_src/std/lib.bd", "namespace std;\n\n/// Doubles a number.\npub fn dbl(x: u64) -> u64 { x + x }\n")?
 
-        let disk = blood.drive_core.system_disk()
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 73, b: 79, c: 83, d: 89 }, "")?
+        let disk = bloody.drive_core.system_disk()
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 73, b: 79, c: 83, d: 89 }, "")?
         let env = CliEnv { branch: "main", fmt: .Compact, identity: id.clone() }
         let sysroot = "$dir/sysroot"
         let built = build_query_std_in(mut disk, std_src, sysroot, env)?
@@ -1033,7 +1033,7 @@ test "lsp_backend: full-stage fallback after staged-only head still attaches std
 
         // Stage-only warm store (generation 1 with a staged catalog and no sealed HEAD).
         let lib = query_std(mut disk, sysroot, id.image)?
-        let prof = blood.drive_core.RunProfile.off()
+        let prof = bloody.drive_core.RunProfile.off()
         let inv = CliInvocation { db: db.clone(), branch: "main", format: .Compact, cmd: .Load { dir: app.clone(), mode: .StageOnly } }
         let staged = qv2_run(inv, app, mut lib, id, mut prof)?
         assert staged.code == 0u8
@@ -1045,7 +1045,7 @@ test "lsp_backend: full-stage fallback after staged-only head still attaches std
         // to the full-stage importer; the refresh must still attach frozen std proofs.
         let be = lsp_backend_new(LspBackendConfig { root: app.clone(), db: db.clone(), std_store: .Some(sysroot.clone()), identity: id.clone() })
         defer lsp_backend_close(mut be)
-        let main_uri = blood.lsp.path_to_uri("$app/src/main.bd")?
+        let main_uri = bloody.lsp.path_to_uri("$app/src/main.bd")?
         let edited_src = "namespace app;\n\npub fn main() -> u64 {\n    std.dbl(3)\n}\n\npub fn added_helper(x: u64) -> u64 {\n    std.dbl(x) + 1u64\n}\n"
         provide { LtProofStore("$resolved_sysroot/") } {
             let r0 = provide { LtProofCountFs } {
@@ -1078,7 +1078,7 @@ test "lsp_backend: full-stage fallback after staged-only head still attaches std
         lt_put("$cold_app/package.bd", "Package { name: \"cold\" }\n")?
         let cold_src = "namespace cold;\n\npub fn main() -> u64 {\n    std.dbl(4)\n}\n"
         lt_put("$cold_app/src/main.bd", cold_src)?
-        let cold_uri = blood.lsp.path_to_uri("$cold_app/src/main.bd")?
+        let cold_uri = bloody.lsp.path_to_uri("$cold_app/src/main.bd")?
         let be_cold = lsp_backend_new(LspBackendConfig { root: cold_app, db: "$dir/cold-db", std_store: .Some(sysroot.clone()), identity: id })
         defer lsp_backend_close(mut be_cold)
         let cold_edited = "namespace cold;\n\npub fn main() -> u64 {\n    std.dbl(4)\n}\n\npub fn added_helper(x: u64) -> u64 {\n    std.dbl(x) + 1u64\n}\n"
@@ -1105,7 +1105,7 @@ test "lsp_backend: full-stage fallback after staged-only head still attaches std
 test "lsp_backend: targeted std dot hydration skips unrelated std rows and preserves parity" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
+        bloody.dev_x64.enable_test_host_override()
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp-dot-targ")?
         defer { lc_chmod_tree("u+w", dir); std.os.remove_all(dir) ?? () }
         let std_src = "$dir/std_src"
@@ -1172,8 +1172,8 @@ pub fn UnusedBox.unused_method(b: UnusedBox) -> u64 { b.v }
 """
         lt_put("$std_src/std/lib.bd", "namespace std;\n$std_body")?
 
-        let disk = blood.drive_core.system_disk()
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 79, b: 83, c: 89, d: 97 }, "")?
+        let disk = bloody.drive_core.system_disk()
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 79, b: 83, c: 89, d: 97 }, "")?
         let env = CliEnv { branch: "main", fmt: .Compact, identity: id.clone() }
         let sysroot = "$dir/sysroot"
         let built = build_query_std_in(mut disk, std_src, sysroot, env)?
@@ -1205,13 +1205,13 @@ pub fn via_helper<T: std.Marker>(x: T) -> u64 {
         let ds = daemon_state_new()
         defer daemon_state_close(mut ds)
         let lib = query_std(mut disk, sysroot, id.image)?
-        let prof = blood.drive_core.RunProfile.off()
+        let prof = bloody.drive_core.RunProfile.off()
         let inv = CliInvocation { db: db.clone(), branch: "main", format: .Compact, cmd: .Check { names: [] } }
         let chk = qv2_run_resident(mut ds, inv, app, mut lib, id.clone(), mut prof)?
         assert chk.code == 0u8
         let db_before = lt_tree_snapshot(db)?
 
-        let uri = blood.lsp.path_to_uri("$app/src/main.bd")?
+        let uri = bloody.lsp.path_to_uri("$app/src/main.bd")?
         let be_w = lsp_backend_new(LspBackendConfig { root: app.clone(), db: db.clone(), std_store: .Some(sysroot.clone()), identity: id.clone() })
         let rw = lsp_backend_handle(mut be_w, .DidOpen { doc: lt_doc(uri.clone(), 1i64, clean_src.clone()) })
         match lt_diags_for(rw, uri) {
@@ -1250,7 +1250,7 @@ pub fn via_helper<T: std.Marker>(x: T) -> u64 {
         assert !using_scratch
         let .Some(ix) = checkout_index(be_w.std_lib.key, cap.delta, cap.digests, program.files.view_of(), program.names, req, cmd, app) else { assert false; return }
         let chg = Set.new<str>()
-        let fb = blood.drive_core.QueryFallback.NoFallback
+        let fb = bloody.drive_core.QueryFallback.NoFallback
         let decls: Vec<V2Decl> = []
         let sites = ImportSites {}
         let sf = qv2_source_map(program, cap.digests)
@@ -1258,7 +1258,7 @@ pub fn via_helper<T: std.Marker>(x: T) -> u64 {
         if sites.reuse is .Some((ck, _)) && decls.len() == 0u64 {
             decls = lsp_catalog_user_decls(req.cache_dir, sites.reuse_slot, ck, program.files.view_of(), up_paths, up_pkgs) ?? []
         }
-        let pin = blood.query.PinnedCheckout.open(owner.clone())?
+        let pin = bloody.query.PinnedCheckout.open(owner.clone())?
         let prep = Qv2Prepared { pin: move pin, request: req, lib: QueryStd { frozen: true }, decls: move decls, sites: move sites, root: app.clone(), branch: "main", captured_paths: [], captured_digests: [], dirty: true, checkout: .None }
         let read = k2_read_open_with(move prep, .Some(owner.clone()), K2Open.Lazy, false)?
         let uri_map: Map<str, str> = Map.new()
@@ -1320,7 +1320,7 @@ pub fn broken(b: MyBox) -> u64 {
         std.os.mkdir_all("$app_w/src")?
         lt_put("$app_w/package.bd", "Package { name: \"app\" }\n")?
         lt_put("$app_w/src/main.bd", wide_src)?
-        let w_uri = blood.lsp.path_to_uri("$app_w/src/main.bd")?
+        let w_uri = bloody.lsp.path_to_uri("$app_w/src/main.bd")?
         let be_wide = lsp_backend_new(LspBackendConfig { root: app_w.clone(), db: db_w.clone(), std_store: .Some(sysroot.clone()), identity: id.clone() })
         defer lsp_backend_close(mut be_wide)
         let ok_w_std: Option<bool> = try { lsp_ensure_std(mut be_wide, mut disk)?; true }
@@ -1345,8 +1345,8 @@ pub fn broken(b: MyBox) -> u64 {
         let .Some(w_edits) = be_wide.std_lib.overlay(mut disk, app_w, w_std_cache, cmd, mut w_owner, w_cap.delta, w_workers, w_prog.names, mut w_decls, mut w_sites) else { assert false; return }
         let w_prefix = move w_sites.library.prefix
         w_sites.library.prefix = .None
-        blood.query.ingest_mounted(mut w_owner, move w_edits, move w_prefix)?
-        let w_pin = blood.query.PinnedCheckout.open(w_owner.clone())?
+        bloody.query.ingest_mounted(mut w_owner, move w_edits, move w_prefix)?
+        let w_pin = bloody.query.PinnedCheckout.open(w_owner.clone())?
         let w_prep = Qv2Prepared { pin: move w_pin, request: w_req, lib: QueryStd { frozen: true }, decls: move w_decls, sites: move w_sites, root: app_w.clone(), branch: "main", captured_paths: [], captured_digests: [], dirty: true, checkout: .None }
         let w_read = k2_read_open_with(move w_prep, .Some(w_owner.clone()), K2Open.Lazy, false)?
         assert !w_read.defs.any(|d| d.name.label == "unused_sentinel")
@@ -1354,10 +1354,10 @@ pub fn broken(b: MyBox) -> u64 {
             if w_read.defs[i].name.label == "broken" { break i }
         } else { assert false; return }
         k2_need(mut w_read, [broken_row])?
-        let pinned_sentinel = blood.DotCandidate {
+        let pinned_sentinel = bloody.DotCandidate {
             member: "__unrouted_wide_trigger",
             owner: .Builtin { head: .Bool },
-            target: blood.Hash { a: 999u64, b: 0u64, c: 0u64, d: 0u64 },
+            target: bloody.Hash { a: 999u64, b: 0u64, c: 0u64, d: 0u64 },
         }
         w_read.defs[broken_row].dots.push(pinned_sentinel)
         let w_uri_map: Map<str, str> = Map.new()
@@ -1422,7 +1422,7 @@ test "lsp dot owner-key decode and collector fail closed on unknown tags" {
     assert k2_scalar_from_code(13u64) is .None
     assert k2_scalar_from_code(999u64) is .None
 
-    match k2_decode_owner_key(k2_owner_nominal(blood_core.DefId { hi: 7u64, lo: 42u64 })) {
+    match k2_decode_owner_key(k2_owner_nominal(bloody_core.DefId { hi: 7u64, lo: 42u64 })) {
         .Some(.Nominal { id: got_id }) => assert got_id.hi == 7u64 && got_id.lo == 42u64
         _ => assert false
     }
@@ -1489,51 +1489,51 @@ test "lsp dot owner-key decode and collector fail closed on unknown tags" {
         k2_owner_builtin(.Simd { lane: .U8, width: 16u32 }),
         k2_owner_structural(),
     ]
-    let out: Vec<blood.query.ImplHead> = []
+    let out: Vec<bloody.query.ImplHead> = []
     let saw_simd = false
-    assert lsp_collect_owner_key_heads(owners, [blood.query.ImplHead.Wildcard], mut out, mut saw_simd)
+    assert lsp_collect_owner_key_heads(owners, [bloody.query.ImplHead.Wildcard], mut out, mut saw_simd)
     assert saw_simd
     assert out.len() == 10u64
-    assert out[0u64] == blood.query.ImplHead.Str
-    assert out[1u64] == blood.query.ImplHead.Slice
-    assert out[2u64] == blood.query.ImplHead.Array
-    assert out[3u64] == blood.query.ImplHead.Slice
-    assert out[4u64] == blood.query.ImplHead.Array
-    assert out[5u64] == blood.query.ImplHead.Buf
-    assert out[6u64] == blood.query.ImplHead.Bool
-    assert out[7u64] == blood.query.ImplHead.Float { bits: 16u8 }
-    assert out[8u64] == blood.query.ImplHead.Bool
-    assert out[9u64] == blood.query.ImplHead.Wildcard
+    assert out[0u64] == bloody.query.ImplHead.Str
+    assert out[1u64] == bloody.query.ImplHead.Slice
+    assert out[2u64] == bloody.query.ImplHead.Array
+    assert out[3u64] == bloody.query.ImplHead.Slice
+    assert out[4u64] == bloody.query.ImplHead.Array
+    assert out[5u64] == bloody.query.ImplHead.Buf
+    assert out[6u64] == bloody.query.ImplHead.Bool
+    assert out[7u64] == bloody.query.ImplHead.Float { bits: 16u8 }
+    assert out[8u64] == bloody.query.ImplHead.Bool
+    assert out[9u64] == bloody.query.ImplHead.Wildcard
 
-    let no_simd_out: Vec<blood.query.ImplHead> = []
+    let no_simd_out: Vec<bloody.query.ImplHead> = []
     let no_simd_saw = false
     assert lsp_collect_owner_key_heads([k2_owner_builtin(.Text)], [], mut no_simd_out, mut no_simd_saw)
     assert !no_simd_saw
-    assert no_simd_out.len() == 1u64 && no_simd_out[0u64] == blood.query.ImplHead.Str
+    assert no_simd_out.len() == 1u64 && no_simd_out[0u64] == bloody.query.ImplHead.Str
 
-    let out_bad_kind: Vec<blood.query.ImplHead> = []
+    let out_bad_kind: Vec<bloody.query.ImplHead> = []
     let simd_bad_kind = false
     assert !lsp_collect_owner_key_heads([K2OwnerKey { kind: 9u8, a: 0u64, b: 0u64 }], [], mut out_bad_kind, mut simd_bad_kind)
-    let out_bad_pad: Vec<blood.query.ImplHead> = []
+    let out_bad_pad: Vec<bloody.query.ImplHead> = []
     let simd_bad_pad = false
     assert !lsp_collect_owner_key_heads([K2OwnerKey { kind: 2u8, a: 1u64, b: 0u64 }], [], mut out_bad_pad, mut simd_bad_pad)
-    let out_bad_scalar: Vec<blood.query.ImplHead> = []
+    let out_bad_scalar: Vec<bloody.query.ImplHead> = []
     let simd_bad_scalar = false
     assert !lsp_collect_owner_key_heads([K2OwnerKey { kind: 6u8, a: 99u64, b: 0u64 }], [], mut out_bad_scalar, mut simd_bad_scalar)
-    let out_simd_overflow: Vec<blood.query.ImplHead> = []
+    let out_simd_overflow: Vec<bloody.query.ImplHead> = []
     let simd_overflow = false
     assert !lsp_collect_owner_key_heads([K2OwnerKey { kind: 7u8, a: 1u64, b: std.u32.MAX.to_u64() + 1u64 }], [], mut out_simd_overflow, mut simd_overflow)
-    let out_nominal: Vec<blood.query.ImplHead> = []
+    let out_nominal: Vec<bloody.query.ImplHead> = []
     let simd_nominal = false
-    assert !lsp_collect_owner_key_heads([k2_owner_nominal(blood_core.DefId { hi: 1u64, lo: 2u64 })], [], mut out_nominal, mut simd_nominal)
+    assert !lsp_collect_owner_key_heads([k2_owner_nominal(bloody_core.DefId { hi: 1u64, lo: 2u64 })], [], mut out_nominal, mut simd_nominal)
 
     for i in 0u64..scalars.len() {
         let s = scalars[i]
-        let s_out: Vec<blood.query.ImplHead> = []
+        let s_out: Vec<bloody.query.ImplHead> = []
         let s_simd = false
         assert lsp_collect_owner_key_heads([k2_owner_builtin(.Scalar { kind: s })], [], mut s_out, mut s_simd)
         assert s_out.len() == 1u64 && !s_simd
-        let want: blood.query.ImplHead = match s {
+        let want: bloody.query.ImplHead = match s {
             .U8 => .Int { signed: false, bits: 8u8 }
             .U16 => .Int { signed: false, bits: 16u8 }
             .U32 => .Int { signed: false, bits: 32u8 }
@@ -1566,11 +1566,11 @@ test "lsp_backend: unsaved new file publishes type diagnostics on didOpen/didCha
         let id = k2r_identity()?
         let be = lsp_backend_new(LspBackendConfig { identity: id })
         defer lsp_backend_close(mut be)
-        let root_uri = blood.lsp.path_to_uri(root)?
-        let main_uri = blood.lsp.path_to_uri("$root/main.bd")?
-        let new_uri = blood.lsp.path_to_uri("$root/new.bd")?
-        let sub_uri = blood.lsp.path_to_uri("$root/sub/direct.bd")?
-        let id_rpc = blood.lsp.RpcId.Int { value: 1i64 }
+        let root_uri = bloody.lsp.path_to_uri(root)?
+        let main_uri = bloody.lsp.path_to_uri("$root/main.bd")?
+        let new_uri = bloody.lsp.path_to_uri("$root/new.bd")?
+        let sub_uri = bloody.lsp.path_to_uri("$root/sub/direct.bd")?
+        let id_rpc = bloody.lsp.RpcId.Int { value: 1i64 }
         let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf16 })
 
         // 1. Exact #1425 Helix sequence: didOpen empty unsaved new.bd, then didChange with type error.
@@ -1646,7 +1646,7 @@ test "lsp_backend: unsaved new file publishes type diagnostics on didOpen/didCha
 test "lsp_backend: unsaved new file on warm store with mounted std-store checks against std and keeps store untouched" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
-        blood.dev_x64.enable_test_host_override()
+        bloody.dev_x64.enable_test_host_override()
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp-warm-new")?
         defer { lc_chmod_tree("u+w", dir); std.os.remove_all(dir) ?? () }
         let std_src = "$dir/std_src"
@@ -1655,8 +1655,8 @@ test "lsp_backend: unsaved new file on warm store with mounted std-store checks 
         lt_put("$std_src/std/package.bd", "Package { name: \"std\", trust: .Std, batches: [Batch { name: \"std\", include: [\"std/lib.bd\"] }] }\n")?
         lt_put("$std_src/std/lib.bd", "namespace std;\n/// Doubles a number.\npub fn dbl(x: u64) -> u64 { x + x }\n")?
 
-        let disk = blood.drive_core.system_disk()
-        let id = blood.emit.BinaryIdentity.from_hash(blood.Hash { a: 31, b: 43, c: 59, d: 71 }, "")?
+        let disk = bloody.drive_core.system_disk()
+        let id = bloody.emit.BinaryIdentity.from_hash(bloody.Hash { a: 31, b: 43, c: 59, d: 71 }, "")?
         let env = CliEnv { branch: "main", fmt: .Compact, identity: id.clone() }
         let sysroot = "$dir/sysroot"
         assert build_query_std_in(mut disk, std_src, sysroot, env)?.code == 0u8
@@ -1671,7 +1671,7 @@ test "lsp_backend: unsaved new file on warm store with mounted std-store checks 
         let ds = daemon_state_new()
         defer daemon_state_close(mut ds)
         let lib = query_std(mut disk, sysroot, id.image)?
-        let prof = blood.drive_core.RunProfile.off()
+        let prof = bloody.drive_core.RunProfile.off()
         let inv = CliInvocation { db: db.clone(), branch: "main", format: .Compact, cmd: .Check { names: [] } }
         assert qv2_run_resident(mut ds, inv, app, mut lib, id, mut prof)?.code == 0u8
         let db_before = lt_tree_snapshot(db)?
@@ -1679,8 +1679,8 @@ test "lsp_backend: unsaved new file on warm store with mounted std-store checks 
 
         let be = lsp_backend_new(LspBackendConfig { root: app.clone(), db: db.clone(), std_store: .Some(sysroot.clone()), identity: id })
         defer lsp_backend_close(mut be)
-        let new_uri = blood.lsp.path_to_uri("$app/src/new.bd")?
-        let id_rpc = blood.lsp.RpcId.Int { value: 1i64 }
+        let new_uri = bloody.lsp.path_to_uri("$app/src/new.bd")?
+        let id_rpc = bloody.lsp.RpcId.Int { value: 1i64 }
 
         // Open brand-new unsaved file on warm store calling mounted std with a type mismatch.
         let bad_new = "namespace app;\npub fn bad() -> u64 { std.dbl(\"oops\") }\n"
@@ -1732,14 +1732,14 @@ test "lsp_backend: outside-workspace, untitled, symlink-escape, and non-member u
         let id = k2r_identity()?
         let be = lsp_backend_new(LspBackendConfig { identity: id })
         defer lsp_backend_close(mut be)
-        let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(blood.lsp.path_to_uri(ws_root)?), root_path: .None, encoding: .Utf16 })
+        let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(bloody.lsp.path_to_uri(ws_root)?), root_path: .None, encoding: .Utf16 })
 
-        let a_uri = blood.lsp.path_to_uri("$ws_root/pkg_a/a.bd")?
-        let outside_uri = blood.lsp.path_to_uri("$outside/evil.bd")?
-        let link_uri = blood.lsp.path_to_uri("$ws_root/link_out/escaped.bd")?
-        let stray_uri = blood.lsp.path_to_uri("$ws_root/stray.bd")?
-        let nested_uri = blood.lsp.path_to_uri("$ws_root/pkg_a/nested/inner.bd")?
-        let hidden_uri = blood.lsp.path_to_uri("$ws_root/pkg_a/.hidden.bd")?
+        let a_uri = bloody.lsp.path_to_uri("$ws_root/pkg_a/a.bd")?
+        let outside_uri = bloody.lsp.path_to_uri("$outside/evil.bd")?
+        let link_uri = bloody.lsp.path_to_uri("$ws_root/link_out/escaped.bd")?
+        let stray_uri = bloody.lsp.path_to_uri("$ws_root/stray.bd")?
+        let nested_uri = bloody.lsp.path_to_uri("$ws_root/pkg_a/nested/inner.bd")?
+        let hidden_uri = bloody.lsp.path_to_uri("$ws_root/pkg_a/.hidden.bd")?
         let untitled_uri = "untitled:Untitled-1"
 
         // Outside-only open produces no workspace diagnostics and does not index outside code.
@@ -1767,7 +1767,7 @@ test "lsp_backend: outside-workspace, untitled, symlink-escape, and non-member u
         }
 
         // An eligible unsaved file inside pkg_a still gets immediate type diagnostics alongside them.
-        let member_new_uri = blood.lsp.path_to_uri("$ws_root/pkg_a/real_new.bd")?
+        let member_new_uri = bloody.lsp.path_to_uri("$ws_root/pkg_a/real_new.bd")?
         let r_member = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(member_new_uri.clone(), 1i64, "namespace pkg_a\npub fn bad_in_pkg() -> u8 { \"wrong\" }\n") })
         match lt_diags_for(r_member, member_new_uri) {
             .Some((_, diags)) => assert diags.len() == 1u64 && diags[0u64].code == .Some("type_mismatch")
@@ -1780,15 +1780,15 @@ test "lsp_backend: outside-workspace, untitled, symlink-escape, and non-member u
     }
 }
 
-test "lsp_backend: overlays never overwrite mounted external dependencies under .blood/pkgs" {
+test "lsp_backend: overlays never overwrite mounted external dependencies under .bdc/pkgs" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = std.os.temp_dir(sse_tmp(), "b2-lsp-ext-dep")?
         defer { std.os.remove_all(dir) ?? () }
         let root = "$dir/app"
-        let dep_rel = ".blood/pkgs/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/src/dep.bd"
+        let dep_rel = ".bdc/pkgs/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/src/dep.bd"
         std.os.mkdir_all("$root/src")?
-        std.os.mkdir_all("$root/.blood/pkgs/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/src")?
+        std.os.mkdir_all("$root/.bdc/pkgs/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/src")?
         let local_disk = "namespace app;\npub fn main() -> u8 { 0 }\n"
         let local_ov = "namespace app;\npub fn main() -> u8 { 1 }\n"
         let dep_disk = "namespace dep;\npub fn locked() -> u8 { 7 }\n"
@@ -1797,18 +1797,18 @@ test "lsp_backend: overlays never overwrite mounted external dependencies under 
         lt_put("$root/src/main.bd", local_disk)?
         lt_put("$root/$dep_rel", dep_disk)?
 
-        let program = blood.drive_core.PkgProgram {
+        let program = bloody.drive_core.PkgProgram {
             root: .None,
             files: [
-                blood.drive_core.ManifestFile { path: "src/main.bd", batch: "app", is_test: false },
-                blood.drive_core.ManifestFile { path: dep_rel.clone(), batch: "dep", is_test: false },
+                bloody.drive_core.ManifestFile { path: "src/main.bd", batch: "app", is_test: false },
+                bloody.drive_core.ManifestFile { path: dep_rel.clone(), batch: "dep", is_test: false },
             ],
             pkgs: [],
         }
         let overlays: Map<str, str> = Map.new()
         overlays.insert("src/main.bd", local_ov.clone())
         overlays.insert(dep_rel.clone(), dep_tamper.clone())
-        let disk = blood.drive_core.system_disk()
+        let disk = bloody.drive_core.system_disk()
         let stats = StatCacheV3 {}
         let cap = query_v2_capture_with_overlays(mut disk, root, program, overlays, mut stats, false)
         assert cap.faults.len() == 0u64 && cap.delta.ops.len() == 2u64 && cap.digests.len() == 2u64
@@ -1820,15 +1820,15 @@ test "lsp_backend: overlays never overwrite mounted external dependencies under 
             .Upsert { unit } => assert unit.path == dep_rel && unit.text == dep_disk
             _ => assert false
         }
-        assert cap.digests[1u64] == blood.query.as_digest(blood.ingest.source_digest(dep_disk))
+        assert cap.digests[1u64] == bloody.query.as_digest(bloody.ingest.source_digest(dep_disk))
 
-        // Opening a buffer at .blood/pkgs/<hash>/... in LspBackend must not register it as a local overlay.
+        // Opening a buffer at .bdc/pkgs/<hash>/... in LspBackend must not register it as a local overlay.
         let id = k2r_identity()?
         let be = lsp_backend_new(LspBackendConfig { identity: id })
         defer lsp_backend_close(mut be)
-        let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(blood.lsp.path_to_uri(root)?), root_path: .None, encoding: .Utf16 })
-        let dep_uri = blood.lsp.path_to_uri("$root/$dep_rel")?
-        let main_uri = blood.lsp.path_to_uri("$root/src/main.bd")?
+        let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(bloody.lsp.path_to_uri(root)?), root_path: .None, encoding: .Utf16 })
+        let dep_uri = bloody.lsp.path_to_uri("$root/$dep_rel")?
+        let main_uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
         let _ = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(dep_uri.clone(), 1i64, dep_tamper) })
         assert !be.has_indexed
         let r_main = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(main_uri.clone(), 1i64, local_disk) })
@@ -1855,12 +1855,12 @@ test "lsp_backend: closing last unsaved workspace buffer while untitled and outs
         let id = k2r_identity()?
         let be = lsp_backend_new(LspBackendConfig { identity: id })
         defer lsp_backend_close(mut be)
-        let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(blood.lsp.path_to_uri(root)?), root_path: .None, encoding: .Utf16 })
+        let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(bloody.lsp.path_to_uri(root)?), root_path: .None, encoding: .Utf16 })
 
         let untitled_uri = "untitled:Untitled-1"
-        let outside_uri = blood.lsp.path_to_uri("$outside/scratch.bd")?
-        let new_uri = blood.lsp.path_to_uri("$root/new.bd")?
-        let id_rpc = blood.lsp.RpcId.Int { value: 1i64 }
+        let outside_uri = bloody.lsp.path_to_uri("$outside/scratch.bd")?
+        let new_uri = bloody.lsp.path_to_uri("$root/new.bd")?
+        let id_rpc = bloody.lsp.RpcId.Int { value: 1i64 }
 
         // Open non-workspace buffers alongside an unsaved workspace file.
         let _ = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(untitled_uri.clone(), 1i64, "namespace scratch\npub fn u() -> u8 { \"bad\" }\n") })
@@ -1911,9 +1911,9 @@ test "lsp_backend: normalized URI aliases, dangling final symlink rejection, and
         let id = k2r_identity()?
         let be = lsp_backend_new(LspBackendConfig { identity: id })
         defer lsp_backend_close(mut be)
-        let ws_uri = blood.lsp.path_to_uri(ws)?
+        let ws_uri = bloody.lsp.path_to_uri(ws)?
         let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(ws_uri.clone()), root_path: .None, encoding: .Utf16 })
-        let id_rpc = blood.lsp.RpcId.Int { value: 1i64 }
+        let id_rpc = bloody.lsp.RpcId.Int { value: 1i64 }
 
         // 1. Normalized dot-dot URI alias and percent-encoded URI map cleanly into eligible unsaved files.
         let alias_uri = "$ws_uri/pkg_a/src/../src/alias_new.bd"
@@ -1939,12 +1939,12 @@ test "lsp_backend: normalized URI aliases, dangling final symlink rejection, and
 
         // 2. Final dangling symlink directly inside pkg_a/src (where package membership alone cannot
         // exclude it) is rejected cleanly and never leaks `leaked_link` into defs, symbols, or diags.
-        let main_uri = blood.lsp.path_to_uri("$ws/pkg_a/src/main.bd")?
+        let main_uri = bloody.lsp.path_to_uri("$ws/pkg_a/src/main.bd")?
         let _ = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(main_uri.clone(), 1i64, main_src) })
         assert be.has_indexed
         let dangling_path = "$ws/pkg_a/src/dangling_final.bd"
         std.sys.Fs.symlink("$outside/missing_target.bd", dangling_path)?
-        let dangling_uri = blood.lsp.path_to_uri(dangling_path)?
+        let dangling_uri = bloody.lsp.path_to_uri(dangling_path)?
         let r_dang = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(dangling_uri.clone(), 1i64, "namespace pkg_a\npub fn leaked_link() -> u8 { \"wrong\" }\n") })
         match r_dang {
             .None => ()
@@ -1965,7 +1965,7 @@ test "lsp_backend: normalized URI aliases, dangling final symlink rejection, and
 
         // 3. First-save transition: unsaved didOpen -> didChange fix -> write to disk + didSave -> zero duplicate symbols.
         let save_path = "$ws/pkg_a/src/first_save.bd"
-        let save_uri = blood.lsp.path_to_uri(save_path)?
+        let save_uri = bloody.lsp.path_to_uri(save_path)?
         let r_s1 = lsp_backend_handle(mut be, .DidOpen { doc: lt_doc(save_uri.clone(), 1i64, "namespace pkg_a\npub fn saved_fn() -> u8 { \"bad\" }\n") })
         match lt_diags_for(r_s1, save_uri) {
             .Some((_, diags)) => assert diags.len() == 1u64 && diags[0u64].code == .Some("type_mismatch")
@@ -2028,9 +2028,9 @@ priv fn lt_def_at(
     version: i64,
     src: str,
     byte_offset: u64,
-) -> Option<blood.lsp.Location> needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
+) -> Option<bloody.lsp.Location> needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
     let reply = lsp_backend_handle(mut be, .Definition {
-        id: blood.lsp.RpcId.Int { value: 1i64 },
+        id: bloody.lsp.RpcId.Int { value: 1i64 },
         doc: lt_doc(uri.clone(), version, src.clone()),
         byte_offset,
         token: 1u64,
@@ -2045,7 +2045,7 @@ priv fn lt_def_at(
 }
 
 priv fn lt_assert_loc_at(
-    loc_opt: Option<blood.lsp.Location>,
+    loc_opt: Option<bloody.lsp.Location>,
     want_uri: str,
     target_src: str,
     want_off: u64,
@@ -2056,8 +2056,8 @@ priv fn lt_assert_loc_at(
         return
     }
     assert loc.uri == want_uri
-    let li = blood.lsp.LineIndex.build(target_src)
-    let want_range = blood.lsp.ByteSpan.new(want_off, want_off + want_len).to_range(li, target_src, .Utf8)
+    let li = bloody.lsp.LineIndex.build(target_src)
+    let want_range = bloody.lsp.ByteSpan.new(want_off, want_off + want_len).to_range(li, target_src, .Utf8)
     assert loc.range == want_range
 }
 
@@ -2131,10 +2131,10 @@ test "lsp_backend: go-to-definition resolves explicit signature types, generics,
         ], "\n")
         lt_put("$root/src/main.bd", main_src)?
 
-        let root_uri = blood.lsp.path_to_uri(root)?
-        let main_uri = blood.lsp.path_to_uri("$root/src/main.bd")?
-        let types_uri = blood.lsp.path_to_uri("$root/src/types.bd")?
-        let std_uri = blood.lsp.path_to_uri("$root/std/lib.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root)?
+        let main_uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
+        let types_uri = bloody.lsp.path_to_uri("$root/src/types.bd")?
+        let std_uri = bloody.lsp.path_to_uri("$root/std/lib.bd")?
         let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
         defer lsp_backend_close(mut be)
         let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf8 })
@@ -2266,10 +2266,10 @@ test "lsp_backend: go-to-definition resolves qualified dependency package types 
         ], "\n")
         lt_put("$root/src/main.bd", main_src)?
 
-        let root_uri = blood.lsp.path_to_uri(root)?
-        let main_uri = blood.lsp.path_to_uri("$root/src/main.bd")?
-        let dep_lib_uri = blood.lsp.path_to_uri("$root/dep/src/lib.bd")?
-        let dep_sub_uri = blood.lsp.path_to_uri("$root/dep/src/sub.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root)?
+        let main_uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
+        let dep_lib_uri = bloody.lsp.path_to_uri("$root/dep/src/lib.bd")?
+        let dep_sub_uri = bloody.lsp.path_to_uri("$root/dep/src/sub.bd")?
 
         let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
         defer lsp_backend_close(mut be)
@@ -2378,8 +2378,8 @@ test "lsp_backend: go-to-definition resolves parameters, local bindings, pattern
         ], "\n")
         lt_put("$root/src/main.bd", main_src)?
 
-        let root_uri = blood.lsp.path_to_uri(root)?
-        let main_uri = blood.lsp.path_to_uri("$root/src/main.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root)?
+        let main_uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
         let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
         defer lsp_backend_close(mut be)
         let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf8 })
@@ -2501,8 +2501,8 @@ test "lsp_backend: go-to-definition for signature types and locals across unsave
         let v1_src = "namespace demo;\n\npub fn main() -> u8 { 1u8 }\n"
         lt_put("$root/src/main.bd", v1_src)?
 
-        let root_uri = blood.lsp.path_to_uri(root)?
-        let main_uri = blood.lsp.path_to_uri("$root/src/main.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root)?
+        let main_uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
         let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
         defer lsp_backend_close(mut be)
         let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf8 })
@@ -2629,11 +2629,11 @@ test "lsp_backend: qualified lookup ignores sibling priv items and resolves publ
         ], "\n")
         lt_put("$root/src/main.bd", main_src)?
 
-        let root_uri = blood.lsp.path_to_uri(root)?
-        let main_uri = blood.lsp.path_to_uri("$root/src/main.bd")?
-        let peer_uri = blood.lsp.path_to_uri("$root/src/sub_peer.bd")?
-        let app_sub_uri = blood.lsp.path_to_uri("$root/src/sub.bd")?
-        let dep_sub_uri = blood.lsp.path_to_uri("$root/dep/src/sub.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root)?
+        let main_uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
+        let peer_uri = bloody.lsp.path_to_uri("$root/src/sub_peer.bd")?
+        let app_sub_uri = bloody.lsp.path_to_uri("$root/src/sub.bd")?
+        let dep_sub_uri = bloody.lsp.path_to_uri("$root/dep/src/sub.bd")?
 
         let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
         defer lsp_backend_close(mut be)
@@ -2723,8 +2723,8 @@ test "lsp_backend: go-to-definition resolves locals past 300 sequential let stat
         let main_src = std.text.join(lines, "\n")
         lt_put("$root/src/main.bd", main_src)?
 
-        let root_uri = blood.lsp.path_to_uri(root)?
-        let main_uri = blood.lsp.path_to_uri("$root/src/main.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root)?
+        let main_uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
         let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
         defer lsp_backend_close(mut be)
         let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf8 })
@@ -2764,7 +2764,7 @@ priv fn lt_assert_pat_nav(
         self_target,
         self_path: self_path.clone(),
     }
-    lsp_nav_emit_pat_path(mut ctx, "demo", spelling, blood.TextSpan { lo: 0, hi: spelling.len().to_u32() })
+    lsp_nav_emit_pat_path(mut ctx, "demo", spelling, bloody.TextSpan { lo: 0, hi: spelling.len().to_u32() })
     match want {
         .Some(def_index) => assert ctx.out.len() == 1 && ctx.out[0].target == .Def { def_index }
         .None => assert ctx.out.len() == 0
@@ -2798,8 +2798,8 @@ test "lsp nav: Self.Variant patterns resolve to enclosing enum in impl" {
         ], "\n")
         lt_put("$root/src/main.bd", main_src)?
 
-        let root_uri = blood.lsp.path_to_uri(root)?
-        let main_uri = blood.lsp.path_to_uri("$root/src/main.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root)?
+        let main_uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
         let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
         defer lsp_backend_close(mut be)
         let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf8 })
@@ -2867,7 +2867,7 @@ test "lsp nav: Self.Variant patterns resolve to enclosing enum in impl" {
             self_target: .Some(7),
             self_path: .None,
         }
-        lsp_nav_emit_type_path(mut ctx_self_only, "demo", "Self", blood.TextSpan { lo: 0, hi: 4 })
+        lsp_nav_emit_type_path(mut ctx_self_only, "demo", "Self", bloody.TextSpan { lo: 0, hi: 4 })
         assert ctx_self_only.out.len() == 1 && ctx_self_only.out[0].target == .Def { def_index: 7 }
         let ctx_type_no_sub = LspNavCtx {
             origin: LspNavOrigin { rel: "src/main.bd", pkg: "demo" },
@@ -2876,7 +2876,7 @@ test "lsp nav: Self.Variant patterns resolve to enclosing enum in impl" {
             self_target: .Some(7),
             self_path: .Some("Door"),
         }
-        lsp_nav_emit_type_path(mut ctx_type_no_sub, "demo", "Self.Open", blood.TextSpan { lo: 0, hi: 9 })
+        lsp_nav_emit_type_path(mut ctx_type_no_sub, "demo", "Self.Open", bloody.TextSpan { lo: 0, hi: 9 })
         assert ctx_type_no_sub.out.len() == 0
 
         lt_assert_pat_nav(r, .Some(7), .Some("Door"), "Self.Payload", .Some(10))
@@ -3081,8 +3081,8 @@ test "lsp nav: let-pattern without else treats bare unit struct as type test" {
         ], "\n")
         lt_put("$root/src/main.bd", main_src)?
 
-        let root_uri = blood.lsp.path_to_uri(root)?
-        let main_uri = blood.lsp.path_to_uri("$root/src/main.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root)?
+        let main_uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
         let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
         defer lsp_backend_close(mut be)
         let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf8 })
@@ -3117,8 +3117,8 @@ test "lsp nav: layer op sees later layer let state binding" {
         ], "\n")
         lt_put("$root/src/main.bd", main_src)?
 
-        let root_uri = blood.lsp.path_to_uri(root)?
-        let main_uri = blood.lsp.path_to_uri("$root/src/main.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root)?
+        let main_uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
         let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
         defer lsp_backend_close(mut be)
         let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf8 })
@@ -3162,8 +3162,8 @@ test "lsp nav: impl and derived-impl headers resolve Self and guard blanket type
         ], "\n")
         lt_put("$root/src/main.bd", main_src)?
 
-        let root_uri = blood.lsp.path_to_uri(root)?
-        let main_uri = blood.lsp.path_to_uri("$root/src/main.bd")?
+        let root_uri = bloody.lsp.path_to_uri(root)?
+        let main_uri = bloody.lsp.path_to_uri("$root/src/main.bd")?
         let be = lsp_backend_new(LspBackendConfig { identity: k2r_identity()? })
         defer lsp_backend_close(mut be)
         let _ = lsp_backend_handle(mut be, .Initialize { root_uri: .Some(root_uri), root_path: .None, encoding: .Utf8 })
@@ -3250,9 +3250,9 @@ priv fn lt_hover_at(
     version: i64,
     src: str,
     byte_offset: u64,
-) -> Option<blood.lsp.Hover> needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
+) -> Option<bloody.lsp.Hover> needs { std.os.Libc, std.sys.Fs, std.sys.Process } {
     let reply = lsp_backend_handle(mut be, .Hover {
-        id: blood.lsp.RpcId.Int { value: 1 },
+        id: bloody.lsp.RpcId.Int { value: 1 },
         doc: lt_doc(uri.clone(), version, src.clone()),
         byte_offset,
         token: 1,
@@ -3266,7 +3266,7 @@ priv fn lt_hover_at(
     }
 }
 
-priv fn lt_assert_clean_diags(rep: blood.lsp.LspReply, uri: str) {
+priv fn lt_assert_clean_diags(rep: bloody.lsp.LspReply, uri: str) {
     match lt_diags_for(rep, uri) {
         .Some((_, diags)) => {
             assert std.text.join([d.message.clone() for d in diags], " | ") == ""
@@ -3278,10 +3278,10 @@ priv fn lt_assert_clean_diags(rep: blood.lsp.LspReply, uri: str) {
 priv fn lt_open_implicit_fixture(
     tag: str,
     lib_src: str,
-    identity: blood.emit.BinaryIdentity,
+    identity: bloody.emit.BinaryIdentity,
 ) -> LtImplicitFixture
     needs { std.os.Libc, std.sys.Fs, std.sys.Process }
-    fails { std.os.Errno, std.sys.IoError, blood.lsp.UriError }
+    fails { std.os.Errno, std.sys.IoError, bloody.lsp.UriError }
 {
     let dir = std.os.temp_dir(sse_tmp(), tag)?
     let root = "$dir/app"
@@ -3440,13 +3440,13 @@ priv fn lt_open_implicit_fixture(
     lt_put("$root/src/hop.bd", hop_src)?
     lt_put("$root/src/lib.bd", lib_src)?
 
-    let root_uri = blood.lsp.path_to_uri(root)?
-    let std_uri = blood.lsp.path_to_uri("$root/std/lib.bd")?
-    let lib_uri = blood.lsp.path_to_uri("$root/src/lib.bd")?
-    let role_uri = blood.lsp.path_to_uri("$root/src/role.bd")?
-    let deep_uri = blood.lsp.path_to_uri("$root/src/deep.bd")?
-    let dep_uri = blood.lsp.path_to_uri("$root/dep/src/lib.bd")?
-    let hop_uri = blood.lsp.path_to_uri("$root/src/hop.bd")?
+    let root_uri = bloody.lsp.path_to_uri(root)?
+    let std_uri = bloody.lsp.path_to_uri("$root/std/lib.bd")?
+    let lib_uri = bloody.lsp.path_to_uri("$root/src/lib.bd")?
+    let role_uri = bloody.lsp.path_to_uri("$root/src/role.bd")?
+    let deep_uri = bloody.lsp.path_to_uri("$root/src/deep.bd")?
+    let dep_uri = bloody.lsp.path_to_uri("$root/dep/src/lib.bd")?
+    let hop_uri = bloody.lsp.path_to_uri("$root/src/hop.bd")?
     let be = lsp_backend_new(LspBackendConfig { identity: identity.clone() })
     let _ = lsp_backend_handle(
         mut be,

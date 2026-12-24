@@ -1,8 +1,8 @@
 /// Worker receipts carry process results, never formatted test reports.
-namespace blood.dev_arm64;
+namespace bloody.dev_arm64;
 
 /// Send one packet using `PRECOMMIT_SEND_MS` (shared across `dev_arm64` tests).
-priv fn send<T: bind.Pack>(fd: i32, data: T) needs { std.os.Libc } fails { blood.dev.BackendFault } {
+priv fn send<T: bind.Pack>(fd: i32, data: T) needs { std.os.Libc } fails { bloody.dev.BackendFault } {
     send_packet_timed(fd, data, PRECOMMIT_SEND_MS)?
 }
 
@@ -27,17 +27,17 @@ priv fn unix_connect_fails(path: str) -> bool needs { std.os.Libc } {
 }
 
 test "worker replies preserve arbitrary output, signals and deadline attribution" {
-    let answers: Vec<blood.dev.WorkerCaseResult> = []
+    let answers: Vec<bloody.dev.WorkerCaseResult> = []
     let exits: Vec<i32> = [0, 1, 2, 101, 255, -11, -9, 256]
     for code in exits {
-        answers.push(blood.dev.WorkerCaseResult {
+        answers.push(bloody.dev.WorkerCaseResult {
             status: code, stdout: [0, 128, 255], stderr: [10, 0],
             timed_out: code == -9, elapsed_ms: 57, truncated: false,
         })
     }
-    let packet = encode_packet(blood.dev.WorkerReply { pid: 55, results: answers, run_ns: 4242 })
-    let decoded: blood.dev.WorkerReply = decode_packet(packet.view_of()) ?? return assert false
-    let reply = blood.dev.worker_results(decoded)
+    let packet = encode_packet(bloody.dev.WorkerReply { pid: 55, results: answers, run_ns: 4242 })
+    let decoded: bloody.dev.WorkerReply = decode_packet(packet.view_of()) ?? return assert false
+    let reply = bloody.dev.worker_results(decoded)
     assert reply.pid == 55 && reply.run_ns == 4242
     let rows = reply.outputs
     assert rows.len() == 8
@@ -50,14 +50,14 @@ test "worker replies preserve arbitrary output, signals and deadline attribution
         assert rows[i].timed_out == (i == 6) && rows[i].elapsed_ms == 57
     }
     packet.push(1)
-    assert (try decode_packet<blood.dev.WorkerReply>(packet.view_of())) is .Err
-    assert (try decode_packet<blood.dev.WorkerReply>(packet.view_of()[0..packet.len() - 2])) is .Err
+    assert (try decode_packet<bloody.dev.WorkerReply>(packet.view_of())) is .Err
+    assert (try decode_packet<bloody.dev.WorkerReply>(packet.view_of()[0..packet.len() - 2])) is .Err
 }
 
 test "Darwin worker socket path is terminated and bounded by sockaddr_un" {
     if !std.os.macos() { return }
     provide { std.os.Libc } {
-        let root: str = std.os.temp_dir("/tmp", "blood-arm64-path")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-arm64-path")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
         let leaf_len: u64 = std.os.UNIX_PATH_MAX - root.len - 1u64
         let leaf: str = ""
@@ -128,9 +128,9 @@ priv fn spawn_raise_with_worker_attrs(attrs: std.sys.SpawnAttrs, sig_text: str) 
 }
 
 test "Darwin worker spawn flags and attributes clear inherited signal mask and dispositions" {
-    let flags = blood.dev.worker_spawn_flags(true)
+    let flags = bloody.dev.worker_spawn_flags(true)
     assert flags == 0x400ei16
-    assert (flags & blood.dev.DARWIN_SPAWN_CLOEXEC_DEFAULT) == blood.dev.DARWIN_SPAWN_CLOEXEC_DEFAULT
+    assert (flags & bloody.dev.DARWIN_SPAWN_CLOEXEC_DEFAULT) == bloody.dev.DARWIN_SPAWN_CLOEXEC_DEFAULT
     assert (flags & std.sys.SPAWN_SETPGROUP) == std.sys.SPAWN_SETPGROUP
     assert (flags & std.sys.SPAWN_SETSIGMASK) == std.sys.SPAWN_SETSIGMASK
     assert (flags & std.sys.SPAWN_SETSIGDEF) == std.sys.SPAWN_SETSIGDEF
@@ -141,7 +141,7 @@ test "Darwin worker spawn flags and attributes clear inherited signal mask and d
         let attrs = std.sys.SpawnAttrs { words: [0; 48] }
         assert std.sys.ProcSys.attrs_init(mut attrs) == 0
         defer { let _ = std.sys.ProcSys.attrs_destroy(mut attrs) }
-        assert blood.dev.configure_worker_spawn_attrs(mut attrs)
+        assert bloody.dev.configure_worker_spawn_attrs(mut attrs)
         let got_flags = SpawnFlagsOut { value: 0 }
         let got_pgroup = std.sys.SpawnPid { value: -1 }
         let got_mask = std.sys.SigSet { words: [std.u64.MAX; 16] }
@@ -170,13 +170,13 @@ test "Darwin worker spawn flags and attributes clear inherited signal mask and d
 }
 
 test "parse_worker_idle_ms defaults to 30s and supports 0 one-shot mode" {
-    assert blood.dev.parse_worker_idle_ms("") == 30000
-    assert blood.dev.parse_worker_idle_ms("0") == 0
-    assert blood.dev.parse_worker_idle_ms("2500") == 2500
-    assert blood.dev.parse_worker_idle_ms("+5") == 30000
-    assert blood.dev.parse_worker_idle_ms("-1") == 30000
-    assert blood.dev.parse_worker_idle_ms("nope") == 30000
-    assert blood.dev.parse_worker_idle_ms("999999999999") == 2147483647
+    assert bloody.dev.parse_worker_idle_ms("") == 30000
+    assert bloody.dev.parse_worker_idle_ms("0") == 0
+    assert bloody.dev.parse_worker_idle_ms("2500") == 2500
+    assert bloody.dev.parse_worker_idle_ms("+5") == 30000
+    assert bloody.dev.parse_worker_idle_ms("-1") == 30000
+    assert bloody.dev.parse_worker_idle_ms("nope") == 30000
+    assert bloody.dev.parse_worker_idle_ms("999999999999") == 2147483647
     assert !should_reuse_worker(0i32)
     assert !should_reuse_worker(-1i32)
     assert should_reuse_worker(1000i32)
@@ -191,11 +191,11 @@ test "closes JIT arena handles on partial open failure and repeated open and clo
             return
         }
         let root = provide { std.sys.SystemEnv } { std.sys.Env.var("TMPDIR") } ?? "/tmp"
-        let parent = std.os.temp_dir(root, "blood-arm64-jit")?
+        let parent = std.os.temp_dir(root, "bdc-arm64-jit")?
         defer { std.sys.Fs.remove_tree(parent) ?? () }
         let hash = std.enc.hex_32(std.hash.blake3(b"arm64-jit-probe"))
         let dir = "$parent/$hash"
-        std.sys.Fs.create_dir_mode(dir, blood.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.sys.Fs.create_dir_mode(dir, bloody.dev.PRIVATE_DIR_CREATE_MODE)?
         // Missing receipt and DEV_DYLIB fails pin_provider_dir_for_dlopen and rolls back the mapped arena and libSystem.
         match (try open_arena(dir)) {
             .Ok(a) => { close_arena(a); assert false }
@@ -217,7 +217,7 @@ test "closes JIT arena handles on partial open failure and repeated open and clo
         }
         // Build a side-effect-free dylib so open_arena succeeds without loading rt.ll's constructor.
         let src = "$parent/probe.c"
-        write_text(src, "int blood_arm64_jit_probe(void) { return 7; }\n")?
+        write_text(src, "int bloody_arm64_jit_probe(void) { return 7; }\n")?
         let _ = run_tool("/usr/bin/clang", ["-dynamiclib", "-o", dylib.clone(), src.clone()])?
         tighten_staged_regular(dylib, 493u32)?
         let payload = std.sys.Fs.read(dylib)?
@@ -240,9 +240,9 @@ test "closes JIT arena handles on partial open failure and repeated open and clo
         close_arena(second)
         assert second_ok
         // Darwin RTLD_NOLOAD (0x10) returns NULL once dlclose drops the last handle reference.
-        let lingering = blood.dev.posix_dlopen(dylib, 0x10i32)
+        let lingering = bloody.dev.posix_dlopen(dylib, 0x10i32)
         if lingering != 0 {
-            let _ = blood.dev.posix_dlclose(lingering)
+            let _ = bloody.dev.posix_dlclose(lingering)
             assert false
         }
     }
@@ -300,14 +300,14 @@ test "checks single-threaded before installing an image in prepare_cases" {
     let image = JitImage { path: "", mach, imports, digest }
     let batch = WorkerBatch { image, cases: [], width: 1 }
     provide { std.sys.SystemFs, std.tasks.Tasks = std.tasks.PoolTasks } {
-        if blood.dev.single_threaded() {
+        if bloody.dev.single_threaded() {
             assert (try prepare_cases(mut arena, batch)) is .Err(.InvalidIr(_))
             scope {
                 let t = fork { 1u32 }
                 let _ = std.tasks.Task.join(move t)
             }
         }
-        assert !blood.dev.single_threaded()
+        assert !bloody.dev.single_threaded()
         assert (try prepare_cases(mut arena, batch)) is .Err(.Unsupported(_))
     }
 }
@@ -315,7 +315,7 @@ test "checks single-threaded before installing an image in prepare_cases" {
 test "send_reply_until fails closed with write deadline on an expired monotonic deadline" {
     if std.os.target_os() >= 2u8 { return }
     provide { std.os.Libc } {
-        let root: str = std.os.temp_dir("/tmp", "blood-arm64-dl")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-arm64-dl")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
         let path = std.path.join(root, "sock")
         let listener: std.os.Fd = std.os.unix_listen(path, 1)?
@@ -325,9 +325,9 @@ test "send_reply_until fails closed with write deadline on an expired monotonic 
         let server: std.os.Fd = std.os.unix_accept(listener)?
         defer std.os.close_quiet(move server)
         let sfd = server.borrow().raw_fd()
-        let reply = blood.dev.WorkerReply { pid: 1u32, run_ns: 2u64, results: [] }
+        let reply = bloody.dev.WorkerReply { pid: 1u32, run_ns: 2u64, results: [] }
         let expired = try {
-            send_reply_until(sfd, reply, blood.dev.default_reply_limits(), 0u64)?
+            send_reply_until(sfd, reply, bloody.dev.default_reply_limits(), 0u64)?
             false
         } catch {
             e => match e {
@@ -347,7 +347,7 @@ test "send_reply_until fails closed with write deadline on an expired monotonic 
 test "Darwin channel framing maps oversize headers to LayoutOverflow and bad payloads to InvalidIr" {
     if std.os.target_os() >= 2u8 { return }
     provide { std.os.Libc } {
-        let root: str = std.os.temp_dir("/tmp", "blood-arm64-pkt")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-arm64-pkt")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
         let path: str = std.path.join(root, "sock")
         let listener: std.os.Fd = std.os.unix_listen(path, 1)?
@@ -363,7 +363,7 @@ test "Darwin channel framing maps oversize headers to LayoutOverflow and bad pay
         assert receive<u64>(sfd, 1000)? == 77u64
 
         let hdr = std.bytes.Bytes.with_capacity(8u64)
-        hdr.push_u64_le(blood.dev.MAX_PACKET_BYTES + 1u64)
+        hdr.push_u64_le(bloody.dev.MAX_PACKET_BYTES + 1u64)
         std.os.send_all(client, hdr.view_of())?
         assert (try receive<u64>(sfd, 1000)) is .Err(.LayoutOverflow(_))
 
@@ -384,13 +384,13 @@ test "Darwin channel streams replies past 16 MiB packet cap and rejects oversize
     if std.os.target_os() >= 2u8 { return }
     provide { std.os.Libc, std.tasks.Tasks = std.tasks.PoolTasks } {
         assert (try {
-            let _ = blood.dev.receive_case_results(-1i32, [blood.dev.WorkerCaseHead { status: 0, stdout_len: std.sys.MAX_CAPTURE_BYTES + 1u64, stderr_len: 0u64, timed_out: false, elapsed_ms: 0u64, truncated: false }], 100, blood.dev.REPLY_CHUNK_BYTES, std.sys.MAX_CAPTURE_BYTES)?
+            let _ = bloody.dev.receive_case_results(-1i32, [bloody.dev.WorkerCaseHead { status: 0, stdout_len: std.sys.MAX_CAPTURE_BYTES + 1u64, stderr_len: 0u64, timed_out: false, elapsed_ms: 0u64, truncated: false }], 100, bloody.dev.REPLY_CHUNK_BYTES, std.sys.MAX_CAPTURE_BYTES)?
             false
         } catch {
             bind.TooLarge { .. } => true,
-            blood.dev.Fallback { .. } => false,
+            bloody.dev.Fallback { .. } => false,
         })
-        let root: str = std.os.temp_dir("/tmp", "blood-arm64-stream")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-arm64-stream")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
         let path: str = std.path.join(root, "sock")
         let listener: std.os.Fd = std.os.unix_listen(path, 2)?
@@ -427,13 +427,13 @@ test "Darwin channel streams replies past 16 MiB packet cap and rejects oversize
         let b_out = std.bytes.Bytes.zeroed(big_len).into_vec()
         b_out[0] = 0x44u8
         b_out[big_len - 1u64] = 0x55u8
-        let reply = blood.dev.WorkerReply {
+        let reply = bloody.dev.WorkerReply {
             pid: 909u32,
             run_ns: 12345u64,
             results: [
-                blood.dev.WorkerCaseResult { status: 0, stdout: a_out, stderr: [7u8], timed_out: false, elapsed_ms: 11u64, truncated: false },
-                blood.dev.WorkerCaseResult { status: -9, stdout: [], stderr: b_out, timed_out: true, elapsed_ms: 22u64, truncated: true },
-                blood.dev.WorkerCaseResult { status: 1, stdout: [40u8, 41u8, 10u8], stderr: [], timed_out: false, elapsed_ms: 3u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: 0, stdout: a_out, stderr: [7u8], timed_out: false, elapsed_ms: 11u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: -9, stdout: [], stderr: b_out, timed_out: true, elapsed_ms: 22u64, truncated: true },
+                bloody.dev.WorkerCaseResult { status: 1, stdout: [40u8, 41u8, 10u8], stderr: [], timed_out: false, elapsed_ms: 3u64, truncated: false },
             ],
         }
         let (send_ok, got_res) = scope {
@@ -450,17 +450,17 @@ test "Darwin channel streams replies past 16 MiB packet cap and rejects oversize
         assert got.results[2].status == 1 && got.results[2].stdout == [40u8, 41u8, 10u8] && got.results[2].stderr.len() == 0u64
 
         // Empty reply (0 cases) round-trips cleanly.
-        send_reply(sfd, blood.dev.WorkerReply { pid: 1u32, run_ns: 2u64, results: [] })?
+        send_reply(sfd, bloody.dev.WorkerReply { pid: 1u32, run_ns: 2u64, results: [] })?
         let empty = receive_reply(cfd, 0u64, 1000)?
         assert empty.pid == 1u32 && empty.run_ns == 2u64 && empty.results.len() == 0u64
 
         // Mismatched head count fails as `.Io`.
-        send(sfd, blood.dev.WorkerReplyHead { pid: 1u32, count: 2u64, run_ns: 0u64 })?
+        send(sfd, bloody.dev.WorkerReplyHead { pid: 1u32, count: 2u64, run_ns: 0u64 })?
         assert (try receive_reply(cfd, 1u64, 1000)) is .Err(.Io(_))
 
         // Empty `WorkerCaseHead` batch chunk fails as `.Io` (cannot spin forever).
-        send(sfd, blood.dev.WorkerReplyHead { pid: 1u32, count: 1u64, run_ns: 0u64 })?
-        let no_heads: Vec<blood.dev.WorkerCaseHead> = []
+        send(sfd, bloody.dev.WorkerReplyHead { pid: 1u32, count: 1u64, run_ns: 0u64 })?
+        let no_heads: Vec<bloody.dev.WorkerCaseHead> = []
         send(sfd, no_heads)?
         assert (try receive_reply(cfd, 1u64, 1000)) is .Err(.Io(_))
 
@@ -478,11 +478,11 @@ test "Darwin channel streams replies past 16 MiB packet cap and rejects oversize
         let ts: i32 = std.os.into_raw(move t_server)
         let ts_closed = false
         defer { if !ts_closed { std.sys.close_raw(ts) } }
-        send(ts, blood.dev.WorkerReplyHead { pid: 2u32, count: 1u64, run_ns: 0u64 })?
-        let one_head: Vec<blood.dev.WorkerCaseHead> = [blood.dev.WorkerCaseHead { status: 0, stdout_len: 10u64, stderr_len: 0u64, timed_out: false, elapsed_ms: 0u64, truncated: false }]
+        send(ts, bloody.dev.WorkerReplyHead { pid: 2u32, count: 1u64, run_ns: 0u64 })?
+        let one_head: Vec<bloody.dev.WorkerCaseHead> = [bloody.dev.WorkerCaseHead { status: 0, stdout_len: 10u64, stderr_len: 0u64, timed_out: false, elapsed_ms: 0u64, truncated: false }]
         send(ts, one_head)?
         let partial: Vec<u8> = [1u8, 2u8, 3u8]
-        blood.dev.send_raw(ts, partial.view_of())?
+        bloody.dev.send_raw(ts, partial.view_of())?
         ts_closed = true
         std.sys.close_raw(ts)
         assert (try receive_reply(t_client.borrow().raw_fd(), 1u64, 1000)) is .Err(.Io(_))
@@ -497,7 +497,7 @@ test "Darwin channel streams replies past 16 MiB packet cap and rejects oversize
         defer std.os.close_quiet(move succ_fd)
         let succ_ino = std.sys.stat_ino(std.os.lstat(path)?)
         assert succ_ino != repl_ino
-        assert !blood.dev.unlink_if_inode(path, repl_ino)
+        assert !bloody.dev.unlink_if_inode(path, repl_ino)
         assert (try std.os.lstat(path)) is .Ok
 
         // Sending > 8192 B (1 MiB, exceeding both Darwin 8 KiB and Linux default AF_UNIX buffers)
@@ -506,7 +506,7 @@ test "Darwin channel streams replies past 16 MiB packet cap and rejects oversize
         let stuck_client: std.os.Fd = std.os.unix_connect(path)?
         defer std.os.close_quiet(move stuck_client)
         let scfd = stuck_client.borrow().raw_fd()
-        let huge = std.bytes.Bytes.zeroed(blood.dev.MAX_PACKET_BYTES).into_vec()
+        let huge = std.bytes.Bytes.zeroed(bloody.dev.MAX_PACKET_BYTES).into_vec()
         assert (try send_packet_timed(scfd, huge, 100u64)) is .Err(.LayoutOverflow(_))
         let stall_payload = std.bytes.Bytes.zeroed(1024u64 * 1024u64).into_vec()
         let t0 = std.rt.monotonic_ns()
@@ -543,8 +543,8 @@ priv fn open_raw_pair(path: str, listener: std.os.Fd) -> (i32, i32) needs { std.
 
 test "Darwin channel releases jobs lock after commit and retires only matching inodes" {
     assert batch_reply_limit_ms([]) == 15000i32
-    let timed = blood.dev.WorkerCase { args: [], cwd: "/", env: [], timeout_ns: 2_500_000_000u64 }
-    let untimed = blood.dev.WorkerCase { args: [], cwd: "/", env: [], timeout_ns: 0u64 }
+    let timed = bloody.dev.WorkerCase { args: [], cwd: "/", env: [], timeout_ns: 2_500_000_000u64 }
+    let untimed = bloody.dev.WorkerCase { args: [], cwd: "/", env: [], timeout_ns: 0u64 }
     assert batch_reply_limit_ms([timed.clone(), timed.clone()]) == 20002i32
     assert batch_reply_limit_ms([timed, untimed]) == 2147483647i32
 
@@ -572,7 +572,7 @@ test "Darwin channel releases jobs lock after commit and retires only matching i
             assert (run_worker(dummy_img, [], 1)?) is .None
         }
 
-        let root: str = std.os.temp_dir("/tmp", "blood-arm64-lockrel")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-arm64-lockrel")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
         let lock_path = "$root/provider.jobs.lock"
         let probe = std.sys.Fs.open(lock_path, .ReadWriteCreateNoFollow)?
@@ -641,10 +641,10 @@ test "Darwin channel releases jobs lock after commit and retires only matching i
             assert (try std.sys.Fs.lock(probe, .ExclusiveNonBlocking)).is_ok()
             std.sys.Fs.lock(probe, .Unlock)?
 
-            let reply = blood.dev.WorkerReply {
+            let reply = bloody.dev.WorkerReply {
                 pid: 77u32,
                 run_ns: 99u64,
-                results: [blood.dev.WorkerCaseResult { status: 0, stdout: [65u8], stderr: [], timed_out: false, elapsed_ms: 1u64, truncated: false }],
+                results: [bloody.dev.WorkerCaseResult { status: 0, stdout: [65u8], stderr: [], timed_out: false, elapsed_ms: 1u64, truncated: false }],
             }
             let lock_srv = lock_path.clone()
             c_owned = false
@@ -752,9 +752,9 @@ fn arm_marked_bytes(n: u64, tag: u8) -> Vec<u8> {
         out[n / 2u64] = tag ^ 0x55u8
         out[n - 1u64] = tag ^ 0xaau8
     }
-    if n > blood.dev.REPLY_CHUNK_BYTES {
-        out[blood.dev.REPLY_CHUNK_BYTES - 1u64] = tag ^ 0x33u8
-        out[blood.dev.REPLY_CHUNK_BYTES] = tag ^ 0xccu8
+    if n > bloody.dev.REPLY_CHUNK_BYTES {
+        out[bloody.dev.REPLY_CHUNK_BYTES - 1u64] = tag ^ 0x33u8
+        out[bloody.dev.REPLY_CHUNK_BYTES] = tag ^ 0xccu8
     }
     out
 }
@@ -762,7 +762,7 @@ fn arm_marked_bytes(n: u64, tag: u8) -> Vec<u8> {
 test "Darwin channel reply streams at chunk boundaries and rejects oversized streams" {
     if std.os.target_os() >= 2u8 { return }
     provide { std.os.Libc, std.tasks.Tasks = std.tasks.PoolTasks } {
-        let root: str = std.os.temp_dir("/tmp", "blood-arm64-bounds")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-arm64-bounds")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
         let path: str = std.path.join(root, "sock")
         let listener: std.os.Fd = std.os.unix_listen(path.clone(), 4)?
@@ -772,24 +772,24 @@ test "Darwin channel reply streams at chunk boundaries and rejects oversized str
         defer { if !c_closed { std.sys.close_raw(cfd) } }
         defer std.sys.close_raw(sfd)
 
-        let zero_reply = blood.dev.WorkerReply { pid: 1u32, run_ns: 0u64, results: [] }
-        assert (try send_reply_with(sfd, zero_reply, blood.dev.ReplyLimits { chunk_bytes: 0u64, head_chunk: 1u64, max_stream_bytes: 64u64 })) is .Err(.InvalidIr(_))
-        assert (try send_reply_with(sfd, zero_reply, blood.dev.ReplyLimits { chunk_bytes: 16u64, head_chunk: 0u64, max_stream_bytes: 64u64 })) is .Err(.InvalidIr(_))
-        assert (try send_reply_with(sfd, zero_reply, blood.dev.ReplyLimits { chunk_bytes: 16u64, head_chunk: 1u64, max_stream_bytes: std.sys.MAX_CAPTURE_BYTES + 1u64 })) is .Err(.InvalidIr(_))
-        assert (try receive_reply_with(cfd, 0u64, 100i32, blood.dev.ReplyLimits { chunk_bytes: 0u64, head_chunk: 1u64, max_stream_bytes: 64u64 })) is .Err(.InvalidIr(_))
+        let zero_reply = bloody.dev.WorkerReply { pid: 1u32, run_ns: 0u64, results: [] }
+        assert (try send_reply_with(sfd, zero_reply, bloody.dev.ReplyLimits { chunk_bytes: 0u64, head_chunk: 1u64, max_stream_bytes: 64u64 })) is .Err(.InvalidIr(_))
+        assert (try send_reply_with(sfd, zero_reply, bloody.dev.ReplyLimits { chunk_bytes: 16u64, head_chunk: 0u64, max_stream_bytes: 64u64 })) is .Err(.InvalidIr(_))
+        assert (try send_reply_with(sfd, zero_reply, bloody.dev.ReplyLimits { chunk_bytes: 16u64, head_chunk: 1u64, max_stream_bytes: std.sys.MAX_CAPTURE_BYTES + 1u64 })) is .Err(.InvalidIr(_))
+        assert (try receive_reply_with(cfd, 0u64, 100i32, bloody.dev.ReplyLimits { chunk_bytes: 0u64, head_chunk: 1u64, max_stream_bytes: 64u64 })) is .Err(.InvalidIr(_))
 
         // Exercise 0, cap - 1, cap, cap + 1, 2 * cap, exact max_stream_bytes, and coalescing pairs.
         let cap: u64 = 16u64
-        let small = blood.dev.ReplyLimits { chunk_bytes: cap, head_chunk: 2u64, max_stream_bytes: 64u64 }
-        let reply = blood.dev.WorkerReply {
+        let small = bloody.dev.ReplyLimits { chunk_bytes: cap, head_chunk: 2u64, max_stream_bytes: 64u64 }
+        let reply = bloody.dev.WorkerReply {
             pid: 314u32,
             run_ns: 2718u64,
             results: [
-                blood.dev.WorkerCaseResult { status: 0, stdout: [], stderr: arm_fill_bytes(cap - 1u64, 1u64), timed_out: false, elapsed_ms: 1u64, truncated: false },
-                blood.dev.WorkerCaseResult { status: 1, stdout: arm_fill_bytes(cap, 2u64), stderr: arm_fill_bytes(cap + 1u64, 3u64), timed_out: true, elapsed_ms: 2u64, truncated: false },
-                blood.dev.WorkerCaseResult { status: 2, stdout: arm_fill_bytes(2u64 * cap, 4u64), stderr: arm_fill_bytes(64u64, 5u64), timed_out: false, elapsed_ms: 3u64, truncated: true },
-                blood.dev.WorkerCaseResult { status: 3, stdout: arm_fill_bytes(cap - 1u64, 6u64), stderr: [0x77u8], timed_out: false, elapsed_ms: 4u64, truncated: false },
-                blood.dev.WorkerCaseResult { status: 4, stdout: arm_fill_bytes(cap - 1u64, 7u64), stderr: [0x88u8, 0x99u8], timed_out: false, elapsed_ms: 5u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: 0, stdout: [], stderr: arm_fill_bytes(cap - 1u64, 1u64), timed_out: false, elapsed_ms: 1u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: 1, stdout: arm_fill_bytes(cap, 2u64), stderr: arm_fill_bytes(cap + 1u64, 3u64), timed_out: true, elapsed_ms: 2u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: 2, stdout: arm_fill_bytes(2u64 * cap, 4u64), stderr: arm_fill_bytes(64u64, 5u64), timed_out: false, elapsed_ms: 3u64, truncated: true },
+                bloody.dev.WorkerCaseResult { status: 3, stdout: arm_fill_bytes(cap - 1u64, 6u64), stderr: [0x77u8], timed_out: false, elapsed_ms: 4u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: 4, stdout: arm_fill_bytes(cap - 1u64, 7u64), stderr: [0x88u8, 0x99u8], timed_out: false, elapsed_ms: 5u64, truncated: false },
             ],
         }
         send_reply_with(sfd, reply, small)?
@@ -803,74 +803,74 @@ test "Darwin channel reply streams at chunk boundaries and rejects oversized str
 
         // Header batch boundaries (0, 1, 2, 3, 4) with head_chunk = 2.
         for n in 0u64..5u64 {
-            let cases: Vec<blood.dev.WorkerCaseResult> = []
+            let cases: Vec<bloody.dev.WorkerCaseResult> = []
             for i in 0u64..n {
-                cases.push(blood.dev.WorkerCaseResult { status: i.to_i32(), stdout: arm_fill_bytes(i, i), stderr: [], timed_out: false, elapsed_ms: i, truncated: false })
+                cases.push(bloody.dev.WorkerCaseResult { status: i.to_i32(), stdout: arm_fill_bytes(i, i), stderr: [], timed_out: false, elapsed_ms: i, truncated: false })
             }
-            send_reply_with(sfd, blood.dev.WorkerReply { pid: 10u32 + n.to_u32(), run_ns: n, results: cases }, small)?
+            send_reply_with(sfd, bloody.dev.WorkerReply { pid: 10u32 + n.to_u32(), run_ns: n, results: cases }, small)?
             let rec = receive_reply_with(cfd, n, 1000i32, small)?
             assert rec.pid == 10u32 + n.to_u32() && rec.results.len() == n
         }
 
         // Wire check: arm64 emits a bare WorkerReplyHead followed by WorkerCaseHead batches and raw bytes.
-        let wire_reply = blood.dev.WorkerReply {
+        let wire_reply = bloody.dev.WorkerReply {
             pid: 55u32,
             run_ns: 66u64,
             results: [
-                blood.dev.WorkerCaseResult { status: 0, stdout: [1u8, 2u8], stderr: [3u8], timed_out: false, elapsed_ms: 1u64, truncated: false },
-                blood.dev.WorkerCaseResult { status: 1, stdout: [], stderr: [4u8, 5u8], timed_out: false, elapsed_ms: 2u64, truncated: false },
-                blood.dev.WorkerCaseResult { status: 2, stdout: [6u8], stderr: [], timed_out: false, elapsed_ms: 3u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: 0, stdout: [1u8, 2u8], stderr: [3u8], timed_out: false, elapsed_ms: 1u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: 1, stdout: [], stderr: [4u8, 5u8], timed_out: false, elapsed_ms: 2u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: 2, stdout: [6u8], stderr: [], timed_out: false, elapsed_ms: 3u64, truncated: false },
             ],
         }
         send_reply_with(sfd, wire_reply, small)?
-        let wh: blood.dev.WorkerReplyHead = receive(cfd, 1000i32)?
+        let wh: bloody.dev.WorkerReplyHead = receive(cfd, 1000i32)?
         assert wh.pid == 55u32 && wh.count == 3u64 && wh.run_ns == 66u64
-        let wb1: Vec<blood.dev.WorkerCaseHead> = receive(cfd, 1000i32)?
-        let wb2: Vec<blood.dev.WorkerCaseHead> = receive(cfd, 1000i32)?
+        let wb1: Vec<bloody.dev.WorkerCaseHead> = receive(cfd, 1000i32)?
+        let wb2: Vec<bloody.dev.WorkerCaseHead> = receive(cfd, 1000i32)?
         assert wb1.len() == 2u64 && wb2.len() == 1u64
-        assert blood.dev.receive_bytes(cfd, 6u64, 1000i32)? == [1u8, 2u8, 3u8, 4u8, 5u8, 6u8]
+        assert bloody.dev.receive_bytes(cfd, 6u64, 1000i32)? == [1u8, 2u8, 3u8, 4u8, 5u8, 6u8]
 
         // Oversized sender-side stdout/stderr fail with LayoutOverflow before writing anything to the socket.
-        let over_out = blood.dev.WorkerReply {
+        let over_out = bloody.dev.WorkerReply {
             pid: 2u32,
             run_ns: 0u64,
-            results: [blood.dev.WorkerCaseResult { status: 0, stdout: std.bytes.Bytes.zeroed(65u64).into_vec(), stderr: [], timed_out: false, elapsed_ms: 0u64, truncated: false }],
+            results: [bloody.dev.WorkerCaseResult { status: 0, stdout: std.bytes.Bytes.zeroed(65u64).into_vec(), stderr: [], timed_out: false, elapsed_ms: 0u64, truncated: false }],
         }
-        let over_err = blood.dev.WorkerReply {
+        let over_err = bloody.dev.WorkerReply {
             pid: 2u32,
             run_ns: 0u64,
-            results: [blood.dev.WorkerCaseResult { status: 0, stdout: [], stderr: std.bytes.Bytes.zeroed(65u64).into_vec(), timed_out: false, elapsed_ms: 0u64, truncated: false }],
+            results: [bloody.dev.WorkerCaseResult { status: 0, stdout: [], stderr: std.bytes.Bytes.zeroed(65u64).into_vec(), timed_out: false, elapsed_ms: 0u64, truncated: false }],
         }
         assert (try send_reply_with(sfd, over_out, small)) is .Err(.LayoutOverflow(_))
         assert (try send_reply_with(sfd, over_err, small)) is .Err(.LayoutOverflow(_))
-        assert !blood.dev.readable(cfd, 0i32)
+        assert !bloody.dev.readable(cfd, 0i32)
 
         // Oversized receiver-side declared streams and overshooting head batch fail closed.
-        let blank_h = blood.dev.WorkerCaseHead { status: 0, stdout_len: 0u64, stderr_len: 0u64, timed_out: false, elapsed_ms: 0u64, truncated: false }
-        let two_heads: Vec<blood.dev.WorkerCaseHead> = [blank_h, blank_h]
-        send(sfd, blood.dev.WorkerReplyHead { pid: 1u32, count: 1u64, run_ns: 0u64 })?
+        let blank_h = bloody.dev.WorkerCaseHead { status: 0, stdout_len: 0u64, stderr_len: 0u64, timed_out: false, elapsed_ms: 0u64, truncated: false }
+        let two_heads: Vec<bloody.dev.WorkerCaseHead> = [blank_h, blank_h]
+        send(sfd, bloody.dev.WorkerReplyHead { pid: 1u32, count: 1u64, run_ns: 0u64 })?
         send(sfd, two_heads)?
         assert (try receive_reply_with(cfd, 1u64, 1000i32, small)) is .Err(.Io(_))
 
-        let over_out_h: Vec<blood.dev.WorkerCaseHead> = [blood.dev.WorkerCaseHead { status: 0, stdout_len: 65u64, stderr_len: 0u64, timed_out: false, elapsed_ms: 0u64, truncated: false }]
-        send(sfd, blood.dev.WorkerReplyHead { pid: 1u32, count: 1u64, run_ns: 0u64 })?
+        let over_out_h: Vec<bloody.dev.WorkerCaseHead> = [bloody.dev.WorkerCaseHead { status: 0, stdout_len: 65u64, stderr_len: 0u64, timed_out: false, elapsed_ms: 0u64, truncated: false }]
+        send(sfd, bloody.dev.WorkerReplyHead { pid: 1u32, count: 1u64, run_ns: 0u64 })?
         send(sfd, over_out_h)?
         assert (try receive_reply_with(cfd, 1u64, 1000i32, small)) is .Err(.LayoutOverflow(_))
 
-        let over_err_h: Vec<blood.dev.WorkerCaseHead> = [blood.dev.WorkerCaseHead { status: 0, stdout_len: 0u64, stderr_len: std.sys.MAX_CAPTURE_BYTES + 1u64, timed_out: false, elapsed_ms: 0u64, truncated: false }]
-        send(sfd, blood.dev.WorkerReplyHead { pid: 1u32, count: 1u64, run_ns: 0u64 })?
+        let over_err_h: Vec<bloody.dev.WorkerCaseHead> = [bloody.dev.WorkerCaseHead { status: 0, stdout_len: 0u64, stderr_len: std.sys.MAX_CAPTURE_BYTES + 1u64, timed_out: false, elapsed_ms: 0u64, truncated: false }]
+        send(sfd, bloody.dev.WorkerReplyHead { pid: 1u32, count: 1u64, run_ns: 0u64 })?
         send(sfd, over_err_h)?
         assert (try receive_reply(cfd, 1u64, 1000i32)) is .Err(.LayoutOverflow(_))
 
         // Default 4 MiB chunk boundary round-trip: 0, chunk - 1, chunk, chunk + 1, 2 * chunk.
-        let c4 = blood.dev.REPLY_CHUNK_BYTES
-        let big = blood.dev.WorkerReply {
+        let c4 = bloody.dev.REPLY_CHUNK_BYTES
+        let big = bloody.dev.WorkerReply {
             pid: 808u32,
             run_ns: 404u64,
             results: [
-                blood.dev.WorkerCaseResult { status: 0, stdout: [], stderr: arm_marked_bytes(c4 - 1u64, 0x11u8), timed_out: false, elapsed_ms: 0u64, truncated: false },
-                blood.dev.WorkerCaseResult { status: 1, stdout: arm_marked_bytes(c4, 0x22u8), stderr: arm_marked_bytes(c4 + 1u64, 0x33u8), timed_out: false, elapsed_ms: 1u64, truncated: false },
-                blood.dev.WorkerCaseResult { status: 2, stdout: arm_marked_bytes(2u64 * c4, 0x44u8), stderr: [], timed_out: false, elapsed_ms: 2u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: 0, stdout: [], stderr: arm_marked_bytes(c4 - 1u64, 0x11u8), timed_out: false, elapsed_ms: 0u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: 1, stdout: arm_marked_bytes(c4, 0x22u8), stderr: arm_marked_bytes(c4 + 1u64, 0x33u8), timed_out: false, elapsed_ms: 1u64, truncated: false },
+                bloody.dev.WorkerCaseResult { status: 2, stdout: arm_marked_bytes(2u64 * c4, 0x44u8), stderr: [], timed_out: false, elapsed_ms: 2u64, truncated: false },
             ],
         }
         let (send_ok, big_res) = scope {
@@ -920,14 +920,14 @@ test "reap_child, spawn_worker_with_ino, and dial_or_start_with_idle reap exited
         assert (try reap_child(pid.value)) is .Err(.Io(_))
 
         if !std.os.macos() { return }
-        let root: str = std.os.temp_dir("/tmp", "blood-arm64-reap")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-arm64-reap")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
 
         // spawn_worker_with_ino reaps both zero-exit and non-zero-exit children immediately.
         let ok_script = "$root/ok.sh"
         let ok_body = std.bytes.of_str("#!/bin/sh\necho \"$$$$\" >&3\nexit 0\n")
         save_executable(ok_script, ok_body.view_of())?
-        let ok_pipe = blood.dev.open_cloexec_pipe()?
+        let ok_pipe = bloody.dev.open_cloexec_pipe()?
         let ok_rfd = ok_pipe.read
         let ok_wfd = ok_pipe.write
         defer {
@@ -949,7 +949,7 @@ test "reap_child, spawn_worker_with_ino, and dial_or_start_with_idle reap exited
         let fail_script = "$root/fail.sh"
         let fail_body = std.bytes.of_str("#!/bin/sh\nexit 3\n")
         save_executable(fail_script, fail_body.view_of())?
-        let fail_pipe = blood.dev.open_cloexec_pipe()?
+        let fail_pipe = bloody.dev.open_cloexec_pipe()?
         defer { std.sys.close_raw(fail_pipe.read); std.sys.close_raw(fail_pipe.write) }
         assert (try spawn_worker_with_ino(fail_pipe.write, fail_script, root, "$root/s", false, 1000i32, .None)) is .Err(.Io(_))
 
@@ -992,7 +992,7 @@ test "reap_child, spawn_worker_with_ino, and dial_or_start_with_idle reap exited
 test "open_runtime_lock_bounded times out on contention, acquires after release, and rejects symlinked locks" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.Host } {
-        let base: str = std.os.temp_dir("/tmp", "blood-arm64-rtlock")?
+        let base: str = std.os.temp_dir("/tmp", "bdc-arm64-rtlock")?
         defer { let _ = (try std.os.remove_all(base)).ok() }
         let root: std.os.DirFd = std.os.DirFd.open_dir(base)?
         defer std.os.DirFd.close_quiet(move root)
@@ -1027,7 +1027,7 @@ test "open_runtime_lock_bounded times out on contention, acquires after release,
 test "runtime_digest rejects symlinked files and hashes regular files" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.Host } {
-        let base: str = std.os.temp_dir("/tmp", "blood-arm64-digest")?
+        let base: str = std.os.temp_dir("/tmp", "bdc-arm64-digest")?
         defer { let _ = (try std.os.remove_all(base)).ok() }
         let real = "$base/real"
         std.sys.Fs.write(real, std.bytes.of_str("x"))?
@@ -1048,7 +1048,7 @@ priv fn shrink_sndbuf(fd: i32) needs { std.os.Libc } {
 test "send_reply_until hits the write deadline under backpressure and restores blocking mode" {
     if std.os.target_os() >= 2u8 { return }
     provide { std.os.Libc } {
-        let root: str = std.os.temp_dir("/tmp", "blood-arm64-bp")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-arm64-bp")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
         let path = std.path.join(root, "sock")
         let listener: std.os.Fd = std.os.unix_listen(path, 1)?
@@ -1059,10 +1059,10 @@ test "send_reply_until hits the write deadline under backpressure and restores b
         defer std.os.close_quiet(move server)
         let sfd = server.borrow().raw_fd()
         shrink_sndbuf(sfd)
-        let reply = blood.dev.WorkerReply {
+        let reply = bloody.dev.WorkerReply {
             pid: 3u32,
             run_ns: 4u64,
-            results: [blood.dev.WorkerCaseResult {
+            results: [bloody.dev.WorkerCaseResult {
                 status: 0,
                 stdout: std.bytes.Bytes.zeroed(4u64 * 1024u64 * 1024u64).into_vec(),
                 stderr: [],
@@ -1071,10 +1071,10 @@ test "send_reply_until hits the write deadline under backpressure and restores b
                 truncated: false,
             }],
         }
-        let deadline = blood.dev.deadline_after_ms(50u64)
+        let deadline = bloody.dev.deadline_after_ms(50u64)
         let t0 = std.rt.monotonic_ns()
         let timed_out = try {
-            send_reply_until(sfd, reply, blood.dev.default_reply_limits(), deadline)?
+            send_reply_until(sfd, reply, bloody.dev.default_reply_limits(), deadline)?
             false
         } catch {
             e => match e {
@@ -1088,7 +1088,7 @@ test "send_reply_until hits the write deadline under backpressure and restores b
         assert elapsed_ms < 2_000u64
         let flags: i32 = std.os.Libc.fcntl(sfd, std.os.F_GETFL, 0i32)?
         assert (flags & std.os.O_NONBLOCK) == 0i32
-        let head: blood.dev.WorkerReplyHead = receive(client.borrow().raw_fd(), 500i32)?
+        let head: bloody.dev.WorkerReplyHead = receive(client.borrow().raw_fd(), 500i32)?
         assert head.pid == 3u32 && head.count == 1u64 && head.run_ns == 4u64
     }
 }
@@ -1096,7 +1096,7 @@ test "send_reply_until hits the write deadline under backpressure and restores b
 test "accept_worker_fd_from returns -1 on EAGAIN, reports EBADF/ENOTSOCK, and resets einval_streak on accept" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.Host } {
-        let root: str = std.os.temp_dir("/tmp", "blood-arm64-accept")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-arm64-accept")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
         let path = std.path.join(root, "sock")
         let listener: std.os.Fd = std.os.unix_listen(path, 1)?
@@ -1129,7 +1129,7 @@ test "accept_worker_fd_from returns -1 on EAGAIN, reports EBADF/ENOTSOCK, and re
         assert streak == 5u64
         let client: std.os.Fd = std.os.unix_connect(path)?
         defer std.os.close_quiet(move client)
-        assert blood.dev.readable(listener.borrow().raw_fd(), 1000i32)
+        assert bloody.dev.readable(listener.borrow().raw_fd(), 1000i32)
         let accepted = accept_worker_fd_from(listener.borrow().raw_fd(), mut streak)?
         assert accepted >= 0i32
         std.sys.close_raw(accepted)
@@ -1140,7 +1140,7 @@ test "accept_worker_fd_from returns -1 on EAGAIN, reports EBADF/ENOTSOCK, and re
 test "prepare_worker_socket_path accepts absent paths, rejects symlinks and non-ENOENT lstat errors" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.Host } {
-        let root: str = std.os.temp_dir("/tmp", "blood-arm64-sockprep")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-arm64-sockprep")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
         assert (try prepare_worker_socket_path(std.path.join(root, "absent"))) is .Ok
         let target = std.path.join(root, "target")
@@ -1195,7 +1195,7 @@ test "normalize_worker_rpath trims trailing slashes and stat_worker_exe follows 
 
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.Host } {
-        let root: str = std.os.temp_dir("/tmp", "blood-arm64-wcomp")?
+        let root: str = std.os.temp_dir("/tmp", "bdc-arm64-wcomp")?
         defer { let _ = (try std.os.remove_all(root)).ok() }
         let target = std.path.join(root, "target")
         std.sys.Fs.write(target, [107u8, 101u8, 101u8, 112u8])?
@@ -1259,12 +1259,12 @@ test "rpath validation rejects empty, dot, relative, NUL, and oversize segments 
 test "acquire_jobs_lock and stat_worker_dylib pin 0700 dirs and reject symlinks and loose modes" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let base = std.os.temp_dir("/tmp", "blood-arm64-rpath")?
+        let base = std.os.temp_dir("/tmp", "bdc-arm64-rpath")?
         defer { let _ = (try std.os.remove_all(base)).ok() }
         let cache = "$base/cache"
         let rpath = "$cache/prov"
-        std.os.mkdir(cache, blood.dev.PRIVATE_DIR_CREATE_MODE)?
-        std.os.mkdir(rpath, blood.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.mkdir(cache, bloody.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.mkdir(rpath, bloody.dev.PRIVATE_DIR_CREATE_MODE)?
 
         // Reject malformed, relative, and dot-segment paths without creating files.
         for bad in [
@@ -1318,7 +1318,7 @@ test "acquire_jobs_lock and stat_worker_dylib pin 0700 dirs and reject symlinks 
             let cdfd = open_private_dir(cache)?
             defer std.os.DirFd.close_quiet(move cdfd)
             std.os.fchmod(cdfd.raw_fd(), 0o750u32)?
-            defer { let _ = try std.os.fchmod(cdfd.raw_fd(), blood.dev.PRIVATE_DIR_CREATE_MODE) }
+            defer { let _ = try std.os.fchmod(cdfd.raw_fd(), bloody.dev.PRIVATE_DIR_CREATE_MODE) }
             assert_jobs_declined(acquire_jobs_lock(lock_path, 0u64), "0700")
         }
 
@@ -1339,7 +1339,7 @@ test "acquire_jobs_lock and stat_worker_dylib pin 0700 dirs and reject symlinks 
             let rdfd = open_private_dir(rpath)?
             defer std.os.DirFd.close_quiet(move rdfd)
             std.os.fchmod(rdfd.raw_fd(), 0o750u32)?
-            defer { let _ = try std.os.fchmod(rdfd.raw_fd(), blood.dev.PRIVATE_DIR_CREATE_MODE) }
+            defer { let _ = try std.os.fchmod(rdfd.raw_fd(), bloody.dev.PRIVATE_DIR_CREATE_MODE) }
             assert (try stat_worker_dylib(rpath)) is .Err(.Io(_))
         }
 
@@ -1348,7 +1348,7 @@ test "acquire_jobs_lock and stat_worker_dylib pin 0700 dirs and reject symlinks 
         std.os.symlink(real_dy, dylib)?
         assert (try stat_worker_dylib(rpath)) is .Err(.Io(_))
         std.sys.Fs.remove(dylib)?
-        std.os.mkdir(dylib, blood.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.mkdir(dylib, bloody.dev.PRIVATE_DIR_CREATE_MODE)?
         assert (try stat_worker_dylib(rpath)) is .Err(.Io(_))
     }
 }

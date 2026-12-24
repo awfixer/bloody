@@ -24,7 +24,7 @@
 #include <dlfcn.h>
 #endif
 
-#include "blood_sqlite.h"
+#include "bloody_sqlite.h"
 #include "bsqlite_ext.h"
 
 extern int32_t bsqlite_trusted_schema(uint64_t db, int32_t val, uint32_t force_expire, uint32_t *out);
@@ -392,7 +392,7 @@ struct sqlite3 {
     uint8_t              ext_codes;    /* 1 if extended result codes enabled */
     uint8_t              zombie;       /* 1 after sqlite3_close_v2 with live stmts */
     uint8_t              readonly;     /* 1 if opened read-only */
-    uint8_t              trapped;      /* 1 once a Blood trap fires on this handle */
+    uint8_t              trapped;      /* 1 once a Bloody trap fires on this handle */
     uint8_t              errmsg_dirty; /* 0 => "not an error" literal */
     uint8_t              mtx_inited;   /* 1 if db_mtx was initialized */
     int                  last_primary;
@@ -456,7 +456,7 @@ static pthread_once_t bs_static_mtx_once = PTHREAD_ONCE_INIT;
 static struct sqlite3_mutex bs_static_mtx[BS_STATIC_MTX_N];
 
 static void __attribute__((constructor)) bs_shim_init(void) {
-    (void)blood_thread_enter();
+    (void)bloody_thread_enter();
 #if defined(__APPLE__)
     Dl_info info;
     if (dladdr((const void *)(uintptr_t)bs_shim_init, &info) && info.dli_fname) {
@@ -666,7 +666,7 @@ static inline void bs_maybe_mark_poisoned(sqlite3 *db, int primary) {
 }
 
 BS_COLD static int bs_record_trap(sqlite3 *db) {
-    const char *msg = blood_last_trap_msg();
+    const char *msg = bloody_last_trap_msg();
     if (!msg || !msg[0]) msg = "internal bsqlite trap";
     if (db) {
         db->trapped = 1;

@@ -3,7 +3,7 @@
 #
 #   rt_prog=build-macos-tarball
 #   . "$(dirname "$0")/release-tarball-lib.sh"
-#   rt_args "$@"        # [--channel c] [--app d] tool version blood out, root, app, pkg, entry; cds to the repo root
+#   rt_args "$@"        # [--channel c] [--app d] tool version bloody out, root, app, pkg, entry; cds to the repo root
 #   rt_need tar "install tar"
 #   rt_outdir           # makes $out absolute
 #   rt_workdir db logs stage
@@ -63,7 +63,7 @@ rt_args() {
 
     tool=$1
     version=$2
-    blood=$3
+    bloody=$3
     out=$4
     [ -n "$app" ] || app=$tool
 
@@ -105,14 +105,14 @@ rt_args() {
     printf '%s\n' "$entry" | grep -Eq '^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)+$' ||
         die "$pkg has a malformed entry def: '$entry' (expected a.b or apps.a.main)"
 
-    case $blood in
-        */*) case $blood in /*) ;; *) blood=$root/$blood ;; esac ;;
+    case $bloody in
+        */*) case $bloody in /*) ;; *) bloody=$root/$bloody ;; esac ;;
         *)
-            found=$(command -v "$blood" 2>/dev/null) || die "no blood compiler named '$blood' on PATH"
-            blood=$found
+            found=$(command -v "$bloody" 2>/dev/null) || die "no bloody compiler named '$bloody' on PATH"
+            bloody=$found
             ;;
     esac
-    [ -x "$blood" ] || die "the blood compiler is not executable: $blood"
+    [ -x "$bloody" ] || die "the bloody compiler is not executable: $bloody"
 }
 
 rt_outdir() {
@@ -122,7 +122,7 @@ rt_outdir() {
 
 rt_workdir() { # subdirectories to create under $work
     work=
-    keep=${BLOOD_KEEP_WORK:-0}
+    keep=${BDC_KEEP_WORK:-0}
     _rt_cleaned=0
     trap rt_cleanup EXIT
     trap 'exit 129' HUP
@@ -146,18 +146,18 @@ rt_cleanup() {
     fi
 }
 
-# Loads the workspace into a database and sets $db. BLOOD_SHARED_DB reuses one database across
+# Loads the workspace into a database and sets $db. BDC_SHARED_DB reuses one database across
 # calls and loads it only while it is empty; otherwise the caller's own database is loaded.
 rt_load() { # database, log, label for failures
     db=$1
-    if [ -n "${BLOOD_SHARED_DB:-}" ]; then
-        db=$BLOOD_SHARED_DB
+    if [ -n "${BDC_SHARED_DB:-}" ]; then
+        db=$BDC_SHARED_DB
         if [ -d "$db" ] && [ -n "$(ls -A "$db" 2>/dev/null)" ]; then
             return 0
         fi
     fi
     mkdir -p "$db"
-    if ! "$blood" --db "$db" load . > "$2" 2>&1; then
+    if ! "$bloody" --db "$db" load . > "$2" 2>&1; then
         printf 'FAILED\n'
         tail -n 20 "$2" >&2
         die "bdc load failed for $3 (full log: $2)"

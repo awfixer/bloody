@@ -4,44 +4,44 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#ifndef blood_f32x4_defined
-#define blood_f32x4_defined
+#ifndef bloody_f32x4_defined
+#define bloody_f32x4_defined
 #if defined(__clang__)
-typedef float blood_f32x4 __attribute__((ext_vector_type(4)));
+typedef float bloody_f32x4 __attribute__((ext_vector_type(4)));
 #elif defined(__GNUC__)
-typedef float blood_f32x4 __attribute__((vector_size(16)));
+typedef float bloody_f32x4 __attribute__((vector_size(16)));
 #elif defined(_MSC_VER) && defined(_M_ARM64)
 #include <arm_neon.h>
-typedef __n128 blood_f32x4;
+typedef __n128 bloody_f32x4;
 #else
-#error "blood_f32x4 requires Clang, GCC, or MSVC ARM64 vector ABI support"
+#error "bloody_f32x4 requires Clang, GCC, or MSVC ARM64 vector ABI support"
 #endif
 #endif
-#ifndef blood_f16x4_defined
-#define blood_f16x4_defined
+#ifndef bloody_f16x4_defined
+#define bloody_f16x4_defined
 #if defined(__clang__)
-typedef _Float16 blood_f16x4 __attribute__((ext_vector_type(4)));
+typedef _Float16 bloody_f16x4 __attribute__((ext_vector_type(4)));
 #elif defined(__GNUC__) && defined(__FLT16_MANT_DIG__)
-typedef _Float16 blood_f16x4 __attribute__((vector_size(8)));
+typedef _Float16 bloody_f16x4 __attribute__((vector_size(8)));
 #elif defined(__GNUC__)
-typedef uint16_t blood_f16x4 __attribute__((vector_size(8)));
+typedef uint16_t bloody_f16x4 __attribute__((vector_size(8)));
 #elif defined(_MSC_VER) && defined(_M_ARM64)
 #include <arm_neon.h>
-typedef __n64 blood_f16x4;
+typedef __n64 bloody_f16x4;
 #else
-#error "blood_f16x4 requires Clang, GCC, or MSVC ARM64 vector ABI support"
+#error "bloody_f16x4 requires Clang, GCC, or MSVC ARM64 vector ABI support"
 #endif
 #endif
 typedef struct QuadInst {
-    blood_f32x4 rect;
-    blood_f32x4 clip;
+    bloody_f32x4 rect;
+    bloody_f32x4 clip;
     uint32_t kind;
     uint32_t flags;
-    blood_f16x4 radii;
-    blood_f16x4 border;
-    blood_f16x4 fill;
-    blood_f16x4 second_ink;
-    blood_f16x4 shadow;
+    bloody_f16x4 radii;
+    bloody_f16x4 border;
+    bloody_f16x4 fill;
+    bloody_f16x4 second_ink;
+    bloody_f16x4 shadow;
 } QuadInst;
 _Static_assert(sizeof(QuadInst) == 80, "QuadInst: size");
 _Static_assert(_Alignof(QuadInst) == 16, "QuadInst: align");
@@ -55,37 +55,37 @@ _Static_assert(offsetof(QuadInst, fill) == 56, "QuadInst.fill: offset");
 _Static_assert(offsetof(QuadInst, second_ink) == 64, "QuadInst.second_ink: offset");
 _Static_assert(offsetof(QuadInst, shadow) == 72, "QuadInst.shadow: offset");
 
-#ifndef blood_f32x2_defined
-#define blood_f32x2_defined
+#ifndef bloody_f32x2_defined
+#define bloody_f32x2_defined
 #if defined(__clang__)
-typedef float blood_f32x2 __attribute__((ext_vector_type(2)));
+typedef float bloody_f32x2 __attribute__((ext_vector_type(2)));
 #elif defined(__GNUC__)
-typedef float blood_f32x2 __attribute__((vector_size(8)));
+typedef float bloody_f32x2 __attribute__((vector_size(8)));
 #elif defined(_MSC_VER) && defined(_M_ARM64)
 #include <arm_neon.h>
-typedef __n64 blood_f32x2;
+typedef __n64 bloody_f32x2;
 #else
-#error "blood_f32x2 requires Clang, GCC, or MSVC ARM64 vector ABI support"
+#error "bloody_f32x2 requires Clang, GCC, or MSVC ARM64 vector ABI support"
 #endif
 #endif
-#ifndef blood_f16x2_defined
-#define blood_f16x2_defined
+#ifndef bloody_f16x2_defined
+#define bloody_f16x2_defined
 #if defined(__clang__)
-typedef _Float16 blood_f16x2 __attribute__((ext_vector_type(2)));
+typedef _Float16 bloody_f16x2 __attribute__((ext_vector_type(2)));
 #elif defined(__GNUC__) && defined(__FLT16_MANT_DIG__)
-typedef _Float16 blood_f16x2 __attribute__((vector_size(4)));
+typedef _Float16 bloody_f16x2 __attribute__((vector_size(4)));
 #elif defined(__GNUC__)
-typedef uint16_t blood_f16x2 __attribute__((vector_size(4)));
+typedef uint16_t bloody_f16x2 __attribute__((vector_size(4)));
 #else
-#error "blood_f16x2 requires Clang or GCC vector ABI support"
+#error "bloody_f16x2 requires Clang or GCC vector ABI support"
 #endif
 #endif
 typedef struct GlyphInst {
-    blood_f32x2 pos;
-    blood_f16x4 color;
-    blood_f16x2 size;
-    blood_f16x2 uv_pos;
-    blood_f16x2 uv_size;
+    bloody_f32x2 pos;
+    bloody_f16x4 color;
+    bloody_f16x2 size;
+    bloody_f16x2 uv_pos;
+    bloody_f16x2 uv_size;
     uint32_t clip_ix;
 } GlyphInst;
 _Static_assert(sizeof(GlyphInst) == 32, "GlyphInst: size");
@@ -97,25 +97,25 @@ _Static_assert(offsetof(GlyphInst, uv_pos) == 20, "GlyphInst.uv_pos: offset");
 _Static_assert(offsetof(GlyphInst, uv_size) == 24, "GlyphInst.uv_size: offset");
 _Static_assert(offsetof(GlyphInst, clip_ix) == 28, "GlyphInst.clip_ix: offset");
 
-#ifndef blood_u32x4_defined
-#define blood_u32x4_defined
+#ifndef bloody_u32x4_defined
+#define bloody_u32x4_defined
 #if defined(__clang__)
-typedef uint32_t blood_u32x4 __attribute__((ext_vector_type(4)));
+typedef uint32_t bloody_u32x4 __attribute__((ext_vector_type(4)));
 #elif defined(__GNUC__)
-typedef uint32_t blood_u32x4 __attribute__((vector_size(16)));
+typedef uint32_t bloody_u32x4 __attribute__((vector_size(16)));
 #elif defined(_MSC_VER) && defined(_M_ARM64)
 #include <arm_neon.h>
-typedef __n128 blood_u32x4;
+typedef __n128 bloody_u32x4;
 #else
-#error "blood_u32x4 requires Clang, GCC, or MSVC ARM64 vector ABI support"
+#error "bloody_u32x4 requires Clang, GCC, or MSVC ARM64 vector ABI support"
 #endif
 #endif
 typedef struct StrokeInst {
-    blood_f32x4 ctrl;
-    blood_f32x4 end_w;
-    blood_f16x4 arc;
-    blood_f16x4 ink;
-    blood_u32x4 meta;
+    bloody_f32x4 ctrl;
+    bloody_f32x4 end_w;
+    bloody_f16x4 arc;
+    bloody_f16x4 ink;
+    bloody_u32x4 meta;
 } StrokeInst;
 _Static_assert(sizeof(StrokeInst) == 64, "StrokeInst: size");
 _Static_assert(_Alignof(StrokeInst) == 16, "StrokeInst: align");
@@ -126,13 +126,13 @@ _Static_assert(offsetof(StrokeInst, ink) == 40, "StrokeInst.ink: offset");
 _Static_assert(offsetof(StrokeInst, meta) == 48, "StrokeInst.meta: offset");
 
 typedef struct TriInst {
-    blood_f32x2 a;
-    blood_f32x2 b;
-    blood_f32x2 c;
-    blood_f16x4 ink_a;
-    blood_f16x4 ink_b;
-    blood_f16x4 ink_c;
-    blood_u32x4 meta;
+    bloody_f32x2 a;
+    bloody_f32x2 b;
+    bloody_f32x2 c;
+    bloody_f16x4 ink_a;
+    bloody_f16x4 ink_b;
+    bloody_f16x4 ink_c;
+    bloody_u32x4 meta;
 } TriInst;
 _Static_assert(sizeof(TriInst) == 64, "TriInst: size");
 _Static_assert(_Alignof(TriInst) == 16, "TriInst: align");
@@ -145,10 +145,10 @@ _Static_assert(offsetof(TriInst, ink_c) == 40, "TriInst.ink_c: offset");
 _Static_assert(offsetof(TriInst, meta) == 48, "TriInst.meta: offset");
 
 typedef struct ImageInst {
-    blood_f32x4 rect;
-    blood_f32x4 clip;
-    blood_f32x4 uv;
-    blood_f16x4 tint;
+    bloody_f32x4 rect;
+    bloody_f32x4 clip;
+    bloody_f32x4 uv;
+    bloody_f16x4 tint;
     uint32_t image;
     uint32_t flags;
 } ImageInst;
@@ -162,15 +162,15 @@ _Static_assert(offsetof(ImageInst, image) == 56, "ImageInst.image: offset");
 _Static_assert(offsetof(ImageInst, flags) == 60, "ImageInst.flags: offset");
 
 typedef struct TextRun {
-    blood_f32x4 rect;
-    blood_f32x4 clip;
+    bloody_f32x4 rect;
+    bloody_f32x4 clip;
     uint32_t byte_off;
     uint32_t byte_len;
     uint16_t size_milli;
     uint8_t face;
     uint8_t align;
     uint8_t rgba[4];
-    blood_f32x2 shift;
+    bloody_f32x2 shift;
     float loose;
     float fade_y;
 } TextRun;
@@ -189,8 +189,8 @@ _Static_assert(offsetof(TextRun, loose) == 56, "TextRun.loose: offset");
 _Static_assert(offsetof(TextRun, fade_y) == 60, "TextRun.fade_y: offset");
 
 typedef struct IconRun {
-    blood_f32x4 rect;
-    blood_f32x4 clip;
+    bloody_f32x4 rect;
+    bloody_f32x4 clip;
     uint32_t byte_off;
     uint32_t byte_len;
     uint16_t size_milli;
@@ -225,7 +225,7 @@ _Static_assert(offsetof(HostEvent, b) == 12, "HostEvent.b: offset");
 _Static_assert(offsetof(HostEvent, t_ns) == 16, "HostEvent.t_ns: offset");
 
 typedef struct FrameUniforms {
-    blood_f32x2 viewport_pt;
+    bloody_f32x2 viewport_pt;
     float scale;
     uint32_t frame_ix;
 } FrameUniforms;
@@ -236,13 +236,13 @@ _Static_assert(offsetof(FrameUniforms, scale) == 8, "FrameUniforms.scale: offset
 _Static_assert(offsetof(FrameUniforms, frame_ix) == 12, "FrameUniforms.frame_ix: offset");
 
 typedef struct FrostUniforms {
-    blood_f32x4 rect;
-    blood_f32x2 viewport_pt;
+    bloody_f32x4 rect;
+    bloody_f32x2 viewport_pt;
     float radius;
     float alpha;
     float scale;
     uint32_t squircle;
-    blood_f32x2 pad;
+    bloody_f32x2 pad;
 } FrostUniforms;
 _Static_assert(sizeof(FrostUniforms) == 48, "FrostUniforms: size");
 _Static_assert(_Alignof(FrostUniforms) == 16, "FrostUniforms: align");
@@ -255,8 +255,8 @@ _Static_assert(offsetof(FrostUniforms, squircle) == 36, "FrostUniforms.squircle:
 _Static_assert(offsetof(FrostUniforms, pad) == 40, "FrostUniforms.pad: offset");
 
 typedef struct ClipRect {
-    blood_f32x4 rect;
-    blood_f32x4 radii;
+    bloody_f32x4 rect;
+    bloody_f32x4 radii;
 } ClipRect;
 _Static_assert(sizeof(ClipRect) == 32, "ClipRect: size");
 _Static_assert(_Alignof(ClipRect) == 16, "ClipRect: align");

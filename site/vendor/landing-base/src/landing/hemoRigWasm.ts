@@ -1,9 +1,9 @@
 /**
- * Lazy zero-copy bridge to `/wasm/blood_hemo_rig.wasm` (compiled from `site/wasm/hemo_rig.bd`
- * with `blood 0.0.2` to `wasm32-unknown-unknown`, zero host imports, zero `unsafe`, zero per-frame
+ * Lazy zero-copy bridge to `/wasm/bloody_hemo_rig.wasm` (compiled from `site/wasm/hemo_rig.bd`
+ * with `bloody 0.0.2` to `wasm32-unknown-unknown`, zero host imports, zero `unsafe`, zero per-frame
  * heap allocations).
  *
- * Blood `wasm32` owns 100% of Hemo-chan's springs, 3D spherical face parallax, 8 fps cel boil,
+ * Bloody `wasm32` owns 100% of Hemo-chan's springs, 3D spherical face parallax, 8 fps cel boil,
  * hover perk-up, expressive idle cycle, combo somersault + golden starry eyes, 4-viseme spectral
  * lip-sync followers, 64-particle physics, and emits a flat `Float32Array` Canvas2D draw-command
  * stream (`cmdsF32`) directly in WASM linear memory on every `step(...)` call.
@@ -36,13 +36,13 @@ export const HEMO_CMD_STROKE_RGBA = 23
 export interface HemoRigRawExports {
   memory: WebAssembly.Memory
   __wasm_call_ctors?: () => void
-  blood_alloc: (size: number, align: number) => number
-  blood_free: (ptr: number, size: number) => void
-  blood_hemo_init: (seed: number) => number
-  blood_hemo_tap: (nowSec: number) => number
-  blood_hemo_speak: (amp: number, bright: number, active: number) => void
-  blood_hemo_set_idol: (active: number, beatPhase: number, energy: number) => void
-  blood_hemo_step: (
+  bloody_alloc: (size: number, align: number) => number
+  bloody_free: (ptr: number, size: number) => void
+  bloody_hemo_init: (seed: number) => number
+  bloody_hemo_tap: (nowSec: number) => number
+  bloody_hemo_speak: (amp: number, bright: number, active: number) => void
+  bloody_hemo_set_idol: (active: number, beatPhase: number, energy: number) => void
+  bloody_hemo_step: (
     dt: number,
     ptrDx: number,
     ptrDy: number,
@@ -50,8 +50,8 @@ export interface HemoRigRawExports {
     proximity: number,
     reducedMotion: number,
   ) => number
-  blood_hemo_cmd_ptr: () => number
-  blood_hemo_cmd_cap: () => number
+  bloody_hemo_cmd_ptr: () => number
+  bloody_hemo_cmd_cap: () => number
 }
 
 export interface HemoRigWasm {
@@ -84,11 +84,11 @@ function wrapHemoRigExports(
 ): HemoRigWasm {
   if (typeof wasm.__wasm_call_ctors === "function") wasm.__wasm_call_ctors()
 
-  wasm.blood_hemo_init(seed >>> 0)
-  const cmdPtr = wasm.blood_hemo_cmd_ptr() >>> 0
-  const cmdCap = wasm.blood_hemo_cmd_cap() | 0
-  const reserve = wasm.blood_alloc(1 << 16, 16)
-  if (reserve) wasm.blood_free(reserve, 1 << 16)
+  wasm.bloody_hemo_init(seed >>> 0)
+  const cmdPtr = wasm.bloody_hemo_cmd_ptr() >>> 0
+  const cmdCap = wasm.bloody_hemo_cmd_cap() | 0
+  const reserve = wasm.bloody_alloc(1 << 16, 16)
+  if (reserve) wasm.bloody_free(reserve, 1 << 16)
 
   let cmdsView = new Float32Array(wasm.memory.buffer, cmdPtr, cmdCap)
 
@@ -105,16 +105,16 @@ function wrapHemoRigExports(
       return cmdsView
     },
     init(nextSeed: number): number {
-      return wasm.blood_hemo_init(nextSeed >>> 0) | 0
+      return wasm.bloody_hemo_init(nextSeed >>> 0) | 0
     },
     tap(nowSec: number): number {
-      return wasm.blood_hemo_tap(nowSec) | 0
+      return wasm.bloody_hemo_tap(nowSec) | 0
     },
     speak(amp: number, bright: number, active: boolean | number): void {
-      wasm.blood_hemo_speak(amp, bright, active ? 1 : 0)
+      wasm.bloody_hemo_speak(amp, bright, active ? 1 : 0)
     },
     setIdol(active: boolean | number, beatPhase: number, energy: number): void {
-      wasm.blood_hemo_set_idol(active ? 1 : 0, beatPhase, energy)
+      wasm.bloody_hemo_set_idol(active ? 1 : 0, beatPhase, energy)
     },
     step(
       dt: number,
@@ -125,7 +125,7 @@ function wrapHemoRigExports(
       reducedMotion: boolean | number,
     ): number {
       return (
-        wasm.blood_hemo_step(
+        wasm.bloody_hemo_step(
           dt,
           ptrDx,
           ptrDy,
@@ -161,7 +161,7 @@ interface CompiledHemoModule {
 let modulePromise: Promise<CompiledHemoModule> | null = null
 let resolvedModule: CompiledHemoModule | null = null
 
-/** Synchronous fresh instance once `/wasm/blood_hemo_rig.wasm` has been fetched once. */
+/** Synchronous fresh instance once `/wasm/bloody_hemo_rig.wasm` has been fetched once. */
 export function peekHemoRigWasm(seed = defaultSeed()): HemoRigWasm | null {
   if (!resolvedModule) return null
   const inst = new WebAssembly.Instance(resolvedModule.mod, {})
@@ -173,10 +173,10 @@ export function peekHemoRigWasm(seed = defaultSeed()): HemoRigWasm | null {
   )
 }
 
-/** Lazily fetches & compiles `/wasm/blood_hemo_rig.wasm` once, returning a fresh initialized rig instance. */
+/** Lazily fetches & compiles `/wasm/bloody_hemo_rig.wasm` once, returning a fresh initialized rig instance. */
 export async function loadHemoRigWasm(
   seed = defaultSeed(),
-  url = "/wasm/blood_hemo_rig.wasm",
+  url = "/wasm/bloody_hemo_rig.wasm",
 ): Promise<HemoRigWasm> {
   if (!modulePromise) {
     modulePromise = (async () => {

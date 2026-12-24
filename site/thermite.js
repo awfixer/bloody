@@ -1,4 +1,4 @@
-// blood-lang.org website: Cloudflare Worker + Workers Static Assets.
+// bloody-lang.org website: Cloudflare Worker + Workers Static Assets.
 //
 //   bun run build
 //   thermite plan --stage dev
@@ -10,16 +10,16 @@ const STAGES = {
   dev: {
     accountId: "d8e944f537ceef3f06a5bd3aec1d7a53",
     worker: "bdc-dev-site",
-    host: "dev.blood-lang.org",
-    zone: "dev.blood-lang.org",
+    host: "dev.bloody-lang.org",
+    zone: "dev.bloody-lang.org",
     extraHosts: [],
   },
   production: {
     accountId: "15d29c8639fd3733b1b5486a2acfd968",
-    worker: "blood-production-site",
-    host: "blood-lang.org",
-    zone: "blood-lang.org",
-    extraHosts: ["www.blood-lang.org"],
+    worker: "bloody-production-site",
+    host: "bloody-lang.org",
+    zone: "bloody-lang.org",
+    extraHosts: ["www.bloody-lang.org"],
   },
 }
 

@@ -1,7 +1,7 @@
 /// Tests that cannot fail, or pass by luck: `AssertlessTest` (no check at all),
 /// `ConditionalAssert` (some run of the test performs no check) and `SleepInTest` (a real
 /// sleep, which makes a test slow and its timing flaky). Only `test` definitions are read.
-namespace blood.lint;
+namespace bloody.lint;
 
 /// Fast lookup for same-file callees already proved to run an `assert` or check call, plus
 /// checked-CFG slots whose canonical `env.names` entry satisfies `name_checks` (such as open dot
@@ -13,7 +13,7 @@ priv struct FtCheckCalleeIndex {
     priv has_checked: bool
     priv draft_slots: Set<u16>
     priv env_rows: Set<u64>
-    priv target_handles: Set<blood.Hash>
+    priv target_handles: Set<bloody.Hash>
     priv open_exprs: Set<u32>
 }
 
@@ -23,15 +23,15 @@ priv fn ft_empty_check_index() -> FtCheckCalleeIndex {
         has_checked: false,
         draft_slots: Set.new<u16>(),
         env_rows: Set.new<u64>(),
-        target_handles: Set.new<blood.Hash>(),
+        target_handles: Set.new<bloody.Hash>(),
         open_exprs: Set.new<u32>(),
     }
 }
 
-priv fn ft_collect_check_exprs(g: blood.cfg.Cfg, check_slots: Set<u16>, mut out: Set<u32>, depth: u64) {
+priv fn ft_collect_check_exprs(g: bloody.cfg.Cfg, check_slots: Set<u16>, mut out: Set<u32>, depth: u64) {
     if depth >= MAX_LINT_DEPTH { return }
     for oi in 0..g.ops.rows.len() {
-        let blood.cfg.Op.Call { callee: blood.Callee.Slot { slot }, .. } = g.ops.rows[oi] else { continue }
+        let bloody.cfg.Op.Call { callee: bloody.Callee.Slot { slot }, .. } = g.ops.rows[oi] else { continue }
         if !check_slots.contains(slot) { continue }
         if perf_op_span(g, oi) is Option.Some(sp) { let _ = out.insert(sp) }
     }
@@ -58,21 +58,21 @@ priv fn ft_check_callee_index(subject: LintSubject) -> FtCheckCalleeIndex {
             }
             if check_slots.len() == 0u64 { return ft_empty_check_index() }
             let env_rows = Set.new<u64>()
-            let target_handles = Set.new<blood.Hash>()
+            let target_handles = Set.new<bloody.Hash>()
             for s in check_slots.items_view() {
                 let si = s.to_u64()
                 if si >= subject.env.slot.len() { continue }
                 let row = subject.env.slot[si].to_u64()
                 if row < subject.env.defs.len() { let _ = env_rows.insert(row) }
                 if row < subject.env.lineages.len() {
-                    if subject.env.lineages[row] is blood.DefSubject.Definition { hi, lo } {
-                        let _ = target_handles.insert(blood.slot_lineage_handle(hi, lo))
+                    if subject.env.lineages[row] is bloody.DefSubject.Definition { hi, lo } {
+                        let _ = target_handles.insert(bloody.slot_lineage_handle(hi, lo))
                     }
                 }
             }
             let open_exprs = Set.new<u32>()
             let has_open = for r in subject.def.refs {
-                if r is blood.DefRef.Open { break true }
+                if r is bloody.DefRef.Open { break true }
             } else { false }
             if has_open {
                 ft_collect_check_exprs(checked.cfg, check_slots, mut open_exprs, 0u64)
@@ -94,7 +94,7 @@ priv fn ft_check_callee_index(subject: LintSubject) -> FtCheckCalleeIndex {
                 has_checked: false,
                 draft_slots: check_slots,
                 env_rows: Set.new<u64>(),
-                target_handles: Set.new<blood.Hash>(),
+                target_handles: Set.new<bloody.Hash>(),
                 open_exprs: Set.new<u32>(),
             }
         },
@@ -115,12 +115,12 @@ priv fn ft_call_is_check(
     if call_parts_is_check(subject, callee, has_member, member) { return true }
     if !idx.active || callee.id >= subject.def.refs.len() { return false }
     match subject.def.refs[callee.id] {
-        blood.DefRef.External { slot } if !has_member => {
+        bloody.DefRef.External { slot } if !has_member => {
             if !idx.has_checked { return idx.draft_slots.contains(slot) }
             let si = slot.to_u64()
             if si >= subject.def.slots.len() { return false }
             let target = subject.def.slots[si].target
-            if blood.slot_lineage_words(target) is Option.Some {
+            if bloody.slot_lineage_words(target) is Option.Some {
                 return idx.target_handles.contains(target)
             }
             if def_slot_env_row(subject, slot) is Option.Some(row) {
@@ -128,7 +128,7 @@ priv fn ft_call_is_check(
             }
             false
         }
-        blood.DefRef.Open => idx.has_checked && idx.open_exprs.contains(expr_id)
+        bloody.DefRef.Open => idx.has_checked && idx.open_exprs.contains(expr_id)
         _ => false
     }
 }
@@ -167,12 +167,12 @@ pub fn test_needs_callee_checks(subject: LintSubject, body: std.meta.Expr, cfg: 
 /// `fail` and `?` are intentionally excluded so fallible helpers swallowed via `try`/`??` do not
 /// masquerade as assertion helpers (a caller that writes `helper()?` is already checked by `?`).
 /// When no direct check is found, returns the unique direct external call slots referenced.
-pub fn fn_body_check_scan(def: blood.Def, open: Vec<blood.Open>, slot_names: Vec<str>, body: std.meta.Expr) -> (bool, Vec<u16>) {
+pub fn fn_body_check_scan(def: bloody.Def, open: Vec<bloody.Open>, slot_names: Vec<str>, body: std.meta.Expr) -> (bool, Vec<u16>) {
     let en = def.exprs.len()
     if body.id >= en || body.id > std.u32.MAX.to_u64() { return (false, []) }
     let open_checks = Set.new<u32>()
     for o in open {
-        if o is blood.Open.DotCall { expr, member } && name_checks(member) {
+        if o is bloody.Open.DotCall { expr, member } && name_checks(member) {
             let _ = open_checks.insert(expr)
         }
     }
@@ -192,12 +192,12 @@ pub fn fn_body_check_scan(def: blood.Def, open: Vec<blood.Open>, slot_names: Vec
                 if has_member && member.len != 0 && name_checks(member) { return (true, []) }
                 if callee.id < def.refs.len() {
                     match def.refs[callee.id] {
-                        blood.DefRef.External { slot } if !has_member => {
+                        bloody.DefRef.External { slot } if !has_member => {
                             let si = slot.to_u64()
                             if si < slot_names.len() && name_checks(slot_names[si]) { return (true, []) }
                             if seen_slots.insert(slot) { slots.push(slot) }
                         }
-                        blood.DefRef.Open => if has_open_checks && open_checks.contains(cur_u) { return (true, []) }
+                        bloody.DefRef.Open => if has_open_checks && open_checks.contains(cur_u) { return (true, []) }
                         _ => ()
                     }
                 }
@@ -211,7 +211,7 @@ pub fn fn_body_check_scan(def: blood.Def, open: Vec<blood.Open>, slot_names: Vec
 
 /// Unique direct external call slots reachable from `body` in `def` (used only when `checked` is
 /// absent). Unlike `fn_body_check_scan`, never short-circuits on `assert`.
-pub fn def_direct_call_slots(def: blood.Def, body: std.meta.Expr) -> Vec<u16> {
+pub fn def_direct_call_slots(def: bloody.Def, body: std.meta.Expr) -> Vec<u16> {
     let en = def.exprs.len()
     if body.id >= en || body.id > std.u32.MAX.to_u64() { return [] }
     let seen = Vec.filled<bool>(en, false)
@@ -225,7 +225,7 @@ pub fn def_direct_call_slots(def: blood.Def, body: std.meta.Expr) -> Vec<u16> {
         seen[cur] = true
         if def.exprs[cur] is std.meta.ExprNode.Call { callee, has_member, .. } {
             if !has_member && callee.id < def.refs.len() {
-                if def.refs[callee.id] is blood.DefRef.External { slot } {
+                if def.refs[callee.id] is bloody.DefRef.External { slot } {
                     if seen_slots.insert(slot) { slots.push(slot) }
                 }
             }
@@ -583,13 +583,13 @@ priv fn ft_eval_const(subject: LintSubject, consts: Map<str, FtVal>, e: std.meta
     }
 }
 
-/// Whether `id` carries a `blood.Open.DotCall` receiver (an open dot call may mutate its receiver
+/// Whether `id` carries a `bloody.Open.DotCall` receiver (an open dot call may mutate its receiver
 /// even though its draft `Call` still records `Read` and an empty member). Lazily caches the set.
 priv fn ft_is_open_dot(subject: LintSubject, id: u32, mut open_dots: Option<Set<u32>>) -> bool {
     if open_dots is Option.None {
         let set = Set.new<u32>()
         for o in subject.open {
-            if o is blood.Open.DotCall { expr, .. } {
+            if o is bloody.Open.DotCall { expr, .. } {
                 let _ = set.insert(expr)
             }
         }
@@ -693,7 +693,7 @@ priv fn ft_clobber_expr(
                 }
             }
             std.meta.ExprNode.Call { callee, args, has_member, member, .. } => {
-                let is_open_ref = callee.id >= subject.def.refs.len() || subject.def.refs[callee.id] is blood.DefRef.Open
+                let is_open_ref = callee.id >= subject.def.refs.len() || subject.def.refs[callee.id] is bloody.DefRef.Open
                 let receiver_mutates = has_member || member.len != 0 || is_open_ref || ft_is_open_dot(subject, cur_u, mut cs.open_dots)
                 for ai in 0..args.len() {
                     let arg = args[ai]
@@ -1623,9 +1623,9 @@ priv struct FtSleepFrame {
 @inline
 priv fn ft_locate_slot_name(subject: LintSubject, ref_: std.meta.Def) -> FtSlotName {
     if ref_.id >= subject.def.refs.len() { return FtSlotName.None }
-    let blood.DefRef.External { slot } = subject.def.refs[ref_.id] else { return FtSlotName.None }
+    let bloody.DefRef.External { slot } = subject.def.refs[ref_.id] else { return FtSlotName.None }
     let si = slot.to_u64()
-    if si < subject.def.slots.len() && subject.def.slots[si].target == blood.zero_hash() {
+    if si < subject.def.slots.len() && subject.def.slots[si].target == bloody.zero_hash() {
         return FtSlotName.None
     }
     if def_slot_env_row_in(subject.def, subject.env, slot) is Option.Some(row) {
@@ -1676,7 +1676,7 @@ priv fn ft_name_sleep_kind(name: str, has_member: bool) -> FtSleepKind {
 /// - `FtSleepKind.RawOs`: `std.os.*` sleeps (never virtualized by either)
 priv fn ft_call_sleep_kind(subject: LintSubject, callee: std.meta.Def, has_member: bool) -> FtSleepKind {
     if callee.id >= subject.def.refs.len() { return FtSleepKind.Clock }
-    if subject.def.refs[callee.id] is blood.DefRef.SelfRef {
+    if subject.def.refs[callee.id] is bloody.DefRef.SelfRef {
         return ft_name_sleep_kind(subject.def_name, has_member)
     }
     match ft_locate_slot_name(subject, callee) {
@@ -1700,8 +1700,8 @@ priv fn ft_collect_sleeps(subject: LintSubject, e: std.meta.Expr, mut scratch: V
     let en = subject.def.exprs.len()
     if e.id >= en || e.id > std.u32.MAX.to_u64() { return }
     let open_sleeps = Set.new<u32>()
-    for o: blood.Open in subject.open {
-        if o is blood.Open.DotCall { expr, member } && leaf_eq(member, "sleep") {
+    for o: bloody.Open in subject.open {
+        if o is bloody.Open.DotCall { expr, member } && leaf_eq(member, "sleep") {
             let _ = open_sleeps.insert(expr)
         }
     }
@@ -1827,17 +1827,17 @@ priv fn ft_name_overrides_mask(name: str) -> u8 {
 /// Sleep-exemption delta of `env` row `row` (inspecting `SigNode.Layer` services and
 /// `SigNode.Bundle` members up to bounded depth so inner custom `Tasks`/`Clock` layers clear outer
 /// `Tasks.Deterministic`/`Clock.Fixed` scopes and bundles preserve their member exemptions).
-priv fn ft_env_row_provide_delta(env: blood.Sigs, row: u64, depth: u32) -> FtProvideDelta {
+priv fn ft_env_row_provide_delta(env: bloody.Sigs, row: u64, depth: u32) -> FtProvideDelta {
     let set_mask: u8 = if row < env.names.len() { ft_nosleep_name(env.names[row]) } else { 0u8 }
     let clear_mask: u8 = if row < env.names.len() { ft_name_overrides_mask(env.names[row]) } else { 0u8 }
     if depth >= 8u32 || row >= env.sig_count() || row > std.u32.MAX.to_u64() {
         return FtProvideDelta { set_mask, clear_mask }
     }
     match env.sig_view(row).node {
-        blood.SigNode.Layer { services, .. } => {
+        bloody.SigNode.Layer { services, .. } => {
             let row_u = row.to_u32()
             for svc_path in services {
-                if blood.row_from(env, row_u, svc_path) is Option.Some(svc_row) {
+                if bloody.row_from(env, row_u, svc_path) is Option.Some(svc_row) {
                     let sru = svc_row.to_u64()
                     if sru < env.names.len() {
                         let sname = env.names[sru]
@@ -1848,7 +1848,7 @@ priv fn ft_env_row_provide_delta(env: blood.Sigs, row: u64, depth: u32) -> FtPro
             }
             FtProvideDelta { set_mask, clear_mask }
         }
-        blood.SigNode.Bundle => {
+        bloody.SigNode.Bundle => {
             if row < env.edges.len() {
                 for edge in env.edges[row] {
                     if edge is Option.Some(child) {
@@ -1957,7 +1957,7 @@ priv fn check_fake_test(subject: LintSubject, body: std.meta.Expr, allowed_mask:
                 mut out,
                 RuleId.AssertlessTest,
                 subject.def_name,
-                blood.Site.Whole,
+                bloody.Site.Whole,
                 "test `${subject.label()}` checks nothing: no `assert`, `fail`, `?` or check call, so it passes whatever the code does",
                 "assert the result the test is about",
             )
@@ -1967,7 +1967,7 @@ priv fn check_fake_test(subject: LintSubject, body: std.meta.Expr, allowed_mask:
                 mut out,
                 RuleId.ConditionalAssert,
                 subject.def_name,
-                blood.Site.Whole,
+                bloody.Site.Whole,
                 "test `${subject.label()}` can pass without checking anything: every check sits in a branch some run skips",
                 "assert which branch runs (`assert x is P`), or fail in the other branches",
             )
@@ -1986,7 +1986,7 @@ priv fn check_fake_test(subject: LintSubject, body: std.meta.Expr, allowed_mask:
                 mut out,
                 RuleId.SleepInTest,
                 subject.def_name,
-                blood.Site.Expr { id: site.expr_id },
+                bloody.Site.Expr { id: site.expr_id },
                 "test `${subject.label()}` really sleeps: it is slow, and whatever it waits for can still be late",
                 hint,
             )

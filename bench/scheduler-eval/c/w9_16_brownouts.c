@@ -1,4 +1,4 @@
-// Brownout benchmarks w9..w16: identical work, metrics and checksums to the Blood, Go and Rust copies.
+// Brownout benchmarks w9..w16: identical work, metrics and checksums to the Bloody, Go and Rust copies.
 #include "common.h"
 
 typedef struct { uint64_t sum, xorv, count; } tally_t;

@@ -1,22 +1,22 @@
-namespace blood.query;
+namespace bloody.query;
 
-priv fn pr_product(lo: u64, phase: blood_core.Phase) -> blood_core.Product {
-    member_product(blood_core.DefId { hi: 7, lo }, phase)
+priv fn pr_product(lo: u64, phase: bloody_core.Phase) -> bloody_core.Product {
+    member_product(bloody_core.DefId { hi: 7, lo }, phase)
 }
 
-priv fn pr_store(mut cache: Cache, domain: blood_core.DomainDigest, product: blood_core.Product, reads: Vec<u32>, peers: Vec<Peer>, val: u64) -> (u64, blood_core.ContentDigest) needs { std.sys.Fs } fails { CacheFault } {
+priv fn pr_store(mut cache: Cache, domain: bloody_core.DomainDigest, product: bloody_core.Product, reads: Vec<u32>, peers: Vec<Peer>, val: u64) -> (u64, bloody_core.ContentDigest) needs { std.sys.Fs } fails { CacheFault } {
     let out = log_output(val)
-    let proj = blood_core.projection(out)
+    let proj = bloody_core.projection(out)
     let digest = proj.digest
     let facet = stage_blob(mut cache, product, out, proj, .None)?
-    let probe = blood_core.Probe { domain, product }
+    let probe = bloody_core.Probe { domain, product }
     let task = cache.ordinals.task(product)?
     replace_memo(mut cache, task, .Some(Memo { probe, reads: reads.clone(), peers: peers.clone(), outputs: [facet] }))?
     (task, digest)
 }
 
-priv fn pr_out_read(mut cache: Cache, reader: blood_core.Product, provider: blood_core.Product, facet: blood_core.Facet, seen: blood_core.Presence) -> u32 needs { std.sys.Fs } fails { CacheFault } {
-    observe_node(mut cache.ordinals, reader, blood_core.Read { selector: .Output(output_key(provider, facet)), seen })?
+priv fn pr_out_read(mut cache: Cache, reader: bloody_core.Product, provider: bloody_core.Product, facet: bloody_core.Facet, seen: bloody_core.Presence) -> u32 needs { std.sys.Fs } fails { CacheFault } {
+    observe_node(mut cache.ordinals, reader, bloody_core.Read { selector: .Output(output_key(provider, facet)), seen })?
 }
 
 test "do_reads_hold inspects each unique read once across a dense bipartite diamond" {
@@ -25,14 +25,14 @@ test "do_reads_hold inspects each unique read once across a dense bipartite diam
             let request = cutoff_request()
             let cache = engine_fresh(log_pin()?, request.clone())
             let dom = request.domains.check
-            let input_key = blood.store_v2.member(blood_core.DefId { hi: 7, lo: 1 }, .Form)
+            let input_key = bloody.store_v2.member(bloody_core.DefId { hi: 7, lo: 1 }, .Form)
             let leaf_p = pr_product(1, .Check)
-            let leaf_in = observe_node(mut cache.ordinals, leaf_p, blood_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let leaf_in = observe_node(mut cache.ordinals, leaf_p, bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
             let (_, leaf_digest) = pr_store(mut cache, dom, leaf_p, [leaf_in], [], 1)?
 
             let width: u64 = 32
-            let lower_p: Vec<blood_core.Product> = []
-            let lower_d: Vec<blood_core.ContentDigest> = []
+            let lower_p: Vec<bloody_core.Product> = []
+            let lower_d: Vec<bloody_core.ContentDigest> = []
             for j in 0..width {
                 let p = pr_product(100 + j, .Check)
                 let r = pr_out_read(mut cache, p, leaf_p, .DevInput, .Present(leaf_digest))?
@@ -53,7 +53,7 @@ test "do_reads_hold inspects each unique read once across a dense bipartite diam
                 root_reads.push(pr_out_read(mut cache, root_p, p, .DevInput, .Present(d))?)
             }
             let _ = pr_store(mut cache, dom, root_p, root_reads, [], 1000)?
-            let (rat, ri) = read_memo_slot(mut cache, blood_core.Probe { domain: dom, product: root_p })? ?? fail NotFound {}
+            let (rat, ri) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom, product: root_p })? ?? fail NotFound {}
 
             let wave = Wave { domains: request.domains, parameters: Map.new() }
             assert reads_hold_slots(mut cache, mut wave, [(rat, ri)])?
@@ -77,11 +77,11 @@ test "do_reads_hold still rejects a stale digest on a visited or verified_clean 
             let request = cutoff_request()
             let cache = engine_fresh(log_pin()?, request.clone())
             let dom = request.domains.check
-            let input_key = blood.store_v2.member(blood_core.DefId { hi: 7, lo: 1 }, .Form)
+            let input_key = bloody.store_v2.member(bloody_core.DefId { hi: 7, lo: 1 }, .Form)
             let shared = pr_product(1, .Check)
-            let in_read = observe_node(mut cache.ordinals, shared, blood_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let in_read = observe_node(mut cache.ordinals, shared, bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
             let (_, good) = pr_store(mut cache, dom, shared, [in_read], [], 42)?
-            let bad = blood_core.digest("test.bad", b"stale")
+            let bad = bloody_core.digest("test.bad", b"stale")
 
             // 1. Same walk: two middle nodes target the same `shared` provider, one with the right
             // digest and one with a stale digest. The second hits `checked_slots` and must reject.
@@ -98,15 +98,15 @@ test "do_reads_hold still rejects a stale digest on a visited or verified_clean 
             let _ = pr_store(mut cache, dom, root, [rr2, rr1], [], 4)?
 
             let wave = Wave { domains: request.domains, parameters: Map.new() }
-            let (at, i) = read_memo_slot(mut cache, blood_core.Probe { domain: dom, product: root })? ?? fail NotFound {}
+            let (at, i) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom, product: root })? ?? fail NotFound {}
             assert !reads_hold_slots(mut cache, mut wave, [(at, i)])?
             assert !wave.verified_clean.contains(root)
 
             // 2. Across walks: verify `m1` clean so `shared` enters `wave.verified_clean`.
             // A subsequent caller with a stale digest (both without and with `wave.memo.digests`)
             // and a caller expecting `.Absent` or a missing facet must all still be rejected.
-            let (m1a, m1i) = read_memo_slot(mut cache, blood_core.Probe { domain: dom, product: m1 })? ?? fail NotFound {}
-            let (m2a, m2i) = read_memo_slot(mut cache, blood_core.Probe { domain: dom, product: m2 })? ?? fail NotFound {}
+            let (m1a, m1i) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom, product: m1 })? ?? fail NotFound {}
+            let (m2a, m2i) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom, product: m2 })? ?? fail NotFound {}
             assert reads_hold_slots(mut cache, mut wave, [(m1a, m1i)])?
             assert wave.verified_clean.contains(shared)
             assert !reads_hold_slots(mut cache, mut wave, [(m2a, m2i)])?
@@ -117,13 +117,13 @@ test "do_reads_hold still rejects a stale digest on a visited or verified_clean 
             let m_abs = pr_product(5, .Check)
             let r_abs = pr_out_read(mut cache, m_abs, shared, .DevInput, .Absent)?
             let _ = pr_store(mut cache, dom, m_abs, [r_abs], [], 5)?
-            let (maa, mai) = read_memo_slot(mut cache, blood_core.Probe { domain: dom, product: m_abs })? ?? fail NotFound {}
+            let (maa, mai) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom, product: m_abs })? ?? fail NotFound {}
             assert !reads_hold_slots(mut cache, mut wave, [(maa, mai)])?
 
             let m_sig = pr_product(6, .Check)
             let r_sig = pr_out_read(mut cache, m_sig, shared, .Signature, .Present(good))?
             let _ = pr_store(mut cache, dom, m_sig, [r_sig], [], 6)?
-            let (msa, msi) = read_memo_slot(mut cache, blood_core.Probe { domain: dom, product: m_sig })? ?? fail NotFound {}
+            let (msa, msi) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom, product: m_sig })? ?? fail NotFound {}
             assert !reads_hold_slots(mut cache, mut wave, [(msa, msi)])?
 
             // 3. Matching `target_affected` clean product enters `wave.served` on `.WhenClean`,
@@ -138,11 +138,11 @@ test "do_reads_hold still rejects a stale digest on a visited or verified_clean 
             let sw = Wave { domains: request.domains, parameters: Map.new() }
             let _ = sw.produced.insert(fresh)
             sw.computed.insert(fresh, [log_output(7)])
-            let fd = blood_core.projection(log_output(7)).digest
+            let fd = bloody_core.projection(log_output(7)).digest
             let caller = pr_product(8, .Check)
             let rc = pr_out_read(mut cache, caller, fresh, .DevInput, .Present(fd))?
             let _ = pr_store(mut cache, dom, caller, [rc, r_good], [], 8)?
-            let (ca, ci) = read_memo_slot(mut cache, blood_core.Probe { domain: dom, product: caller })? ?? fail NotFound {}
+            let (ca, ci) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom, product: caller })? ?? fail NotFound {}
             assert reads_hold_slots(mut cache, mut sw, [(ca, ci)])?
             assert !sw.verified_clean.contains(caller) && !sw.verified_clean.contains(shared)
         }
@@ -155,7 +155,7 @@ test "converged_ring accepts valid rings with duplicate peers and rejects open, 
             let request = cutoff_request()
             let cache = engine_fresh(log_pin()?, request.clone())
             let dom = request.domains.access
-            let input_key = blood.store_v2.member(blood_core.DefId { hi: 7, lo: 1 }, .Form)
+            let input_key = bloody.store_v2.member(bloody_core.DefId { hi: 7, lo: 1 }, .Form)
             let pa = pr_product(1, .Access)
             let pb = pr_product(2, .Access)
             let pc = pr_product(3, .Access)
@@ -164,9 +164,9 @@ test "converged_ring accepts valid rings with duplicate peers and rejects open, 
             let tb = cache.ordinals.task(pb)?
             let tc = cache.ordinals.task(pc)?
             let tout = cache.ordinals.task(pout)?
-            let in_a = observe_node(mut cache.ordinals, pa, blood_core.Read { selector: .Input(input_key), seen: .Absent })?
-            let in_b = observe_node(mut cache.ordinals, pb, blood_core.Read { selector: .Input(input_key), seen: .Absent })?
-            let in_c = observe_node(mut cache.ordinals, pc, blood_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let in_a = observe_node(mut cache.ordinals, pa, bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let in_b = observe_node(mut cache.ordinals, pb, bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let in_c = observe_node(mut cache.ordinals, pc, bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
 
             let peer_a = Peer { task: ta.to_u32(), facet: .DevInput }
             let peer_b = Peer { task: tb.to_u32(), facet: .DevInput }
@@ -183,7 +183,7 @@ test "converged_ring accepts valid rings with duplicate peers and rejects open, 
             let caller = pr_product(10, .Check)
             let rc = pr_out_read(mut cache, caller, pa, .DevInput, .Present(da))?
             let _ = pr_store(mut cache, request.domains.check, caller, [rc], [], 10)?
-            let (ca, ci) = read_memo_slot(mut cache, blood_core.Probe { domain: request.domains.check, product: caller })? ?? fail NotFound {}
+            let (ca, ci) = read_memo_slot(mut cache, bloody_core.Probe { domain: request.domains.check, product: caller })? ?? fail NotFound {}
             assert reads_hold_slots(mut cache, mut wave, [(ca, ci)])?
             assert wave.verified_clean.contains(pa) && wave.verified_clean.contains(pb) && wave.verified_clean.contains(pc)
             // `caller -> pa`, `in_a` (foreign=false on pa), `in_b` (foreign=true on pb), and `in_c` (shares foreign=true with in_b).
@@ -193,10 +193,10 @@ test "converged_ring accepts valid rings with duplicate peers and rejects open, 
             cache.dirty.clear()
             let ord_before = cache.ordinals.from_ord.len()
             let blobs_before = cache.stats.work.blobs_read
-            let (aa, ai) = read_memo_slot(mut cache, blood_core.Probe { domain: dom, product: pa })? ?? fail NotFound {}
+            let (aa, ai) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom, product: pa })? ?? fail NotFound {}
             let sw = Wave { domains: request.domains, parameters: Map.new() }
             assert memo_slot_holds(mut cache, mut sw, aa, ai)?
-            let a_memo = read_memo(mut cache, blood_core.Probe { domain: dom, product: pa })? ?? fail NotFound {}
+            let a_memo = read_memo(mut cache, bloody_core.Probe { domain: dom, product: pa })? ?? fail NotFound {}
             let mw = Wave { domains: request.domains, parameters: Map.new() }
             assert memo_holds(mut cache, mut mw, move a_memo)?
             assert cache.stats.work.blobs_read == blobs_before
@@ -242,23 +242,23 @@ test "converged_ring accepts REPLAY_RING_LIMIT members and rejects REPLAY_RING_L
             defer cache.close()
             let dom = request.domains.access
             let total = REPLAY_RING_LIMIT + 1
-            let products: Vec<blood_core.Product> = Vec.with_capacity(total)
+            let products: Vec<bloody_core.Product> = Vec.with_capacity(total)
             let tasks: Vec<u64> = Vec.with_capacity(total)
             for i in 0..total {
                 let p = pr_product(10_000 + i, .Access)
                 tasks.push(cache.ordinals.task(p)?)
                 products.push(p)
             }
-            let input_key = blood.store_v2.member(blood_core.DefId { hi: 7, lo: 10_000 }, .Form)
-            let in_ref = observe_node(mut cache.ordinals, products[0], blood_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let input_key = bloody.store_v2.member(bloody_core.DefId { hi: 7, lo: 10_000 }, .Form)
+            let in_ref = observe_node(mut cache.ordinals, products[0], bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
             let out = log_output(1)
-            let proj = blood_core.projection(out)
+            let proj = bloody_core.projection(out)
             let facet = stage_blob(mut cache, products[0], out, proj, .None)?
 
             let last = REPLAY_RING_LIMIT - 1
             for i in 0..REPLAY_RING_LIMIT {
                 let next_task = if i == last { tasks[0] } else { tasks[i + 1] }
-                let probe = blood_core.Probe { domain: dom, product: products[i] }
+                let probe = bloody_core.Probe { domain: dom, product: products[i] }
                 replace_memo(mut cache, tasks[i], .Some(Memo { probe, reads: [in_ref], peers: [Peer { task: next_task.to_u32(), facet: .DevInput }], outputs: [facet] }))?
                 set_link(mut cache, GroupLink { task: tasks[i], next: next_task })?
             }
@@ -267,13 +267,13 @@ test "converged_ring accepts REPLAY_RING_LIMIT members and rejects REPLAY_RING_L
             assert slots.len() == REPLAY_RING_LIMIT
 
             replace_memo(mut cache, tasks[last], .Some(Memo {
-                probe: blood_core.Probe { domain: dom, product: products[last] }
+                probe: bloody_core.Probe { domain: dom, product: products[last] }
                 reads: [in_ref]
                 peers: [Peer { task: tasks[REPLAY_RING_LIMIT].to_u32(), facet: .DevInput }]
                 outputs: [facet]
             }))?
             replace_memo(mut cache, tasks[REPLAY_RING_LIMIT], .Some(Memo {
-                probe: blood_core.Probe { domain: dom, product: products[REPLAY_RING_LIMIT] }
+                probe: bloody_core.Probe { domain: dom, product: products[REPLAY_RING_LIMIT] }
                 reads: [in_ref]
                 peers: [Peer { task: tasks[0].to_u32(), facet: .DevInput }]
                 outputs: [facet]
@@ -291,7 +291,7 @@ test "WaveRecorder deduplicates peers across observe, peer, threshold promotion,
             let pin = log_pin()?
             let self_p = pr_product(1, .Access)
             let r = WaveRecorder.new(pin.fence.head, self_p)
-            let keys: Vec<blood_core.OutputKey> = []
+            let keys: Vec<bloody_core.OutputKey> = []
             for i in 0..24u64 {
                 let p = pr_product(10 + i, .Access)
                 r.ring.insert(p, [log_output(i)])
@@ -300,32 +300,32 @@ test "WaveRecorder deduplicates peers across observe, peer, threshold promotion,
             // Repeat below and above PEER_SET_THRESHOLD (16) while preserving first-seen order.
             for _ in 0..4u64 {
                 for i in 0..8u64 {
-                    let _ = blood_core.Reads.observe(mut r, .Output(keys[i]))?
+                    let _ = bloody_core.Reads.observe(mut r, .Output(keys[i]))?
                 }
             }
             assert r.peers.len() == 8
             for i in 8..24u64 {
-                let _ = blood_core.Reads.observe(mut r, .Output(keys[i]))?
+                let _ = bloody_core.Reads.observe(mut r, .Output(keys[i]))?
             }
             for i in 0..24u64 {
-                let _ = blood_core.Reads.observe(mut r, .Output(keys[23 - i]))?
+                let _ = bloody_core.Reads.observe(mut r, .Output(keys[23 - i]))?
             }
             assert r.peers == keys
 
             // `Reads.peer` shares the same deduplication without re-adding existing keys.
             r.demands.push(.Output(keys[3]))
-            blood_core.Reads.peer(mut r, keys[3])
+            bloody_core.Reads.peer(mut r, keys[3])
             assert r.peers == keys && r.demands.len() == 0
 
             // `retry` clears both `peers` and `seen_peers`, allowing a fresh reversed order.
             r.retry()
             assert r.peers.len() == 0
-            let rev: Vec<blood_core.OutputKey> = [keys[20], keys[5], keys[2]]
+            let rev: Vec<bloody_core.OutputKey> = [keys[20], keys[5], keys[2]]
             for k in rev {
-                let _ = blood_core.Reads.observe(mut r, .Output(k))?
+                let _ = bloody_core.Reads.observe(mut r, .Output(k))?
             }
             r.demands.push(.Output(keys[5]))
-            blood_core.Reads.peer(mut r, keys[5])
+            bloody_core.Reads.peer(mut r, keys[5])
             assert r.peers == rev
         }
     }
@@ -334,14 +334,14 @@ test "exact unchanged Roots seal sets exact_roots and replays roots and converge
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache/selected")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let ring = "fn f(a: [u8], b: [u8]) -> [u8] { if a.len == 99 { let _ = g(b); b } else { b } }\nfn g(b: [u8]) -> u64 { f(b, b).len }"
             let source = "$ring\nfn p(b: [u8]) -> u64 { g(b) }\nfn z() -> u64 { 1 }"
             assert real_check(source, cutoff_request())?.is_clean()
-            let f = member_product(blood_core.DefId { hi: 7, lo: 1 }, .Access)
-            let g = member_product(blood_core.DefId { hi: 7, lo: 2 }, .Access)
-            let p = member_product(blood_core.DefId { hi: 7, lo: 3 }, .Access)
+            let f = member_product(bloody_core.DefId { hi: 7, lo: 1 }, .Access)
+            let g = member_product(bloody_core.DefId { hi: 7, lo: 2 }, .Access)
+            let p = member_product(bloody_core.DefId { hi: 7, lo: 3 }, .Access)
             let request = cutoff_request()
             request.cache_dir = "/cache/selected"
             request.scope = .Roots([p, f])
@@ -409,38 +409,38 @@ test "exact unchanged Roots seal sets exact_roots and replays roots and converge
 @derive(Copy)
 priv struct SeedUncleanRootStage<R> {}
 
-impl<R: blood_core.Reads> blood_core.Stage<R> for SeedUncleanRootStage<R> {
-    fn produce(stage: Self, mut ctx: R, product: blood_core.Product) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
+impl<R: bloody_core.Reads> bloody_core.Stage<R> for SeedUncleanRootStage<R> {
+    fn produce(stage: Self, mut ctx: R, product: bloody_core.Product) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
         if product.phase is .Members {
-            let kind: blood_core.InputKind = if product.subject is .Root(_) { .Membership } else { .Candidates }
-            let bytes = required(mut ctx, .Input(blood_core.InputKey { subject: product.subject, kind }))?
-            return [blood_core.Output { facet: .Members, answer: .Ready(bytes) }]
+            let kind: bloody_core.InputKind = if product.subject is .Root(_) { .Membership } else { .Candidates }
+            let bytes = required(mut ctx, .Input(bloody_core.InputKey { subject: product.subject, kind }))?
+            return [bloody_core.Output { facet: .Members, answer: .Ready(bytes) }]
         }
-        let .Member(id) = product.subject else { fail blood_core.ReadFault.Inconsistent }
-        let dep_id = blood_core.DefId { hi: 7, lo: 1 }
+        let .Member(id) = product.subject else { fail bloody_core.ReadFault.Inconsistent }
+        let dep_id = bloody_core.DefId { hi: 7, lo: 1 }
         if id.lo == 1 && product.phase is .Expand {
             let target = close_target(mut ctx)?
             let tag: u8 = if target.dev_image { 2u8 } else { 1u8 }
-            return [blood_core.Output { facet: .Generated, answer: .Ready([tag]) }]
+            return [bloody_core.Output { facet: .Generated, answer: .Ready([tag]) }]
         }
         if id.lo == 2 && product.phase is .Contract {
             // Reads `Form(root)` (dirty on the seeding run) and transitively `Expand(dep)`
             // without directly reading `close_target_key`.
-            let _ = required(mut ctx, .Input(blood.store_v2.member(id, .Form)))?
+            let _ = required(mut ctx, .Input(bloody.store_v2.member(id, .Form)))?
             let gen = required(mut ctx, .Output(output_key(member_product(dep_id, .Expand), .Generated)))?
-            return [blood_core.Output { facet: .Signature, answer: .Ready([gen[0]]) }]
+            return [bloody_core.Output { facet: .Signature, answer: .Ready([gen[0]]) }]
         }
         if id.lo == 2 && product.phase is .Check {
             let sig = required(mut ctx, .Output(output_key(member_product(id, .Contract), .Signature)))?
-            return [blood_core.Output { facet: .TypedCore, answer: .Ready(sig) }]
+            return [bloody_core.Output { facet: .TypedCore, answer: .Ready(sig) }]
         }
-        let _ = required(mut ctx, .Input(blood.store_v2.member(id, .Form)))?
+        let _ = required(mut ctx, .Input(bloody.store_v2.member(id, .Form)))?
         match product.phase {
-            .Expand => [blood_core.Output { facet: .Generated, answer: .Ready([0u8]) }]
-            .Contract => [blood_core.Output { facet: .Signature, answer: .Ready([0u8]) }]
-            .Access => [blood_core.Output { facet: .ControlFlowLoan, answer: .Ready([0u8]) }]
-            .Check => [blood_core.Output { facet: .TypedCore, answer: .Ready([0u8]) }]
-            _ => fail blood_core.ReadFault.Inconsistent
+            .Expand => [bloody_core.Output { facet: .Generated, answer: .Ready([0u8]) }]
+            .Contract => [bloody_core.Output { facet: .Signature, answer: .Ready([0u8]) }]
+            .Access => [bloody_core.Output { facet: .ControlFlowLoan, answer: .Ready([0u8]) }]
+            .Check => [bloody_core.Output { facet: .TypedCore, answer: .Ready([0u8]) }]
+            _ => fail bloody_core.ReadFault.Inconsistent
         }
     }
 }
@@ -450,25 +450,25 @@ test "seed_parent retires unclean transitive root so reverting to base_pin recom
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
             std.sys.Fs.make_dir_all("/cache/seed")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
-            let owner = blood.store_v2.recover_tip("/store")?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let owner = bloody.store_v2.recover_tip("/store")?
             let base = owner.current()
             let dep_body = draft_definition(cutoff_member("", "x", "u64", "x", []))?
             let root_body = draft_definition(cutoff_member("", "x", "u64", "v1", []))?
             let prepared = owner.prepare(base, [
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 1 }), name: blood.store_v2.named("main", "sample", "dep"), body: dep_body }
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 2 }), name: blood.store_v2.named("main", "sample", "root"), body: root_body }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 1 }), name: bloody.store_v2.named("main", "sample", "dep"), body: dep_body }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 2 }), name: bloody.store_v2.named("main", "sample", "root"), body: root_body }
             ])?
             if prepared is .Err(fault) { fail QueryFault.Conflict(fault.clone()) }
 
             let base_target = CloseTarget { triple: "aarch64-apple-darwin" }
             let ws_q = cutoff_request()
-            ws_q.parameters.insert(close_target_key(), blood_core.packed(base_target.clone()))
+            ws_q.parameters.insert(close_target_key(), bloody_core.packed(base_target.clone()))
             let ws = run_query(move owner, SeedUncleanRootStage<WaveRecorder> {}, ws_q.clone(), .WhenClean)?
             assert ws.result.issues.len() == 0
 
-            let root_id = blood_core.DefId { hi: 7, lo: 2 }
+            let root_id = bloody_core.DefId { hi: 7, lo: 2 }
             let root_contract = member_product(root_id, .Contract)
             // Workspace seal cached `Contract(root) = [1u8]` under `dev_image = false`.
             let ws_sig = lf_find_outputs(ws.result.answers.view_of(), root_contract) ?? fail NotFound {}
@@ -480,27 +480,27 @@ test "seed_parent retires unclean transitive root so reverting to base_pin recom
                 scope: .Roots([root_contract]),
                 ..ws_q
             }
-            seed_q.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { dev_image: true, ..base_target }))
+            seed_q.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { dev_image: true, ..base_target }))
 
             // Dirty edit on `root` triggers `seed_parent`: `Expand(dep)` is `clean_at_parent`
             // (updating from `[1]` to `[2]`), while `Contract(root)` reads dirty `Form(root)`.
-            let dirty_owner = blood.store_v2.recover_tip("/store")?
+            let dirty_owner = bloody.store_v2.recover_tip("/store")?
             let dirty_body = draft_definition(cutoff_member("", "x", "u64", "v2", []))?
             let dirty_prep = dirty_owner.prepare(dirty_owner.current(), [.UpdateDef { id: root_id, body: dirty_body }])?
             if dirty_prep is .Err(fault) { fail QueryFault.Conflict(fault.clone()) }
             let seeded = run_query_with(move dirty_owner, SeedUncleanRootStage<WaveRecorder> {}, seed_q.clone(), .ReadOnly, true)?
             assert seeded.result.issues.len() == 0
             assert read_seal("/cache/seed")?.pin == ws.result.evaluated
-            assert read_memo(mut seeded.reader.cache, blood_core.Probe { product: root_contract, domain: seed_q.domains.contract })? is .None
+            assert read_memo(mut seeded.reader.cache, bloody_core.Probe { product: root_contract, domain: seed_q.domains.contract })? is .None
 
             // Returning to `base_pin` must recompute `Contract(root)` -> `[2u8]`, never stale `[1u8]`.
-            let at_base = run_query(blood.store_v2.recover_tip("/store")?, SeedUncleanRootStage<WaveRecorder> {}, seed_q.clone(), .WhenClean)?
+            let at_base = run_query(bloody.store_v2.recover_tip("/store")?, SeedUncleanRootStage<WaveRecorder> {}, seed_q.clone(), .WhenClean)?
             assert at_base.result.issues.len() == 0 && at_base.result.stats.producers == 1
             let sig = lf_find_outputs(at_base.result.answers.view_of(), root_contract) ?? fail NotFound {}
             assert sig.len() == 1 && sig[0].answer == .Ready([2u8])
 
             // Once cleanly sealed at `base_pin`, a repeat replays with zero proof reads.
-            let repeat = run_query(blood.store_v2.recover_tip("/store")?, SeedUncleanRootStage<WaveRecorder> {}, seed_q, .WhenClean)?
+            let repeat = run_query(bloody.store_v2.recover_tip("/store")?, SeedUncleanRootStage<WaveRecorder> {}, seed_q, .WhenClean)?
             assert repeat.result.issues.len() == 0 && repeat.result.stats.seal_hit
             assert repeat.result.stats.producers == 0 && repeat.result.stats.work.proof_reads == 0
             let sig2 = lf_find_outputs(repeat.result.answers.view_of(), root_contract) ?? fail NotFound {}
@@ -508,11 +508,11 @@ test "seed_parent retires unclean transitive root so reverting to base_pin recom
         }
     }
 }
-priv fn pr_form_is_dirty(mut ctx: WaveRecorder, id: blood_core.DefId) -> bool fails { blood_core.ReadFault } {
-    let raw = required(mut ctx, .Input(blood.store_v2.member(id, .Form)))?
-    let binding = required(mut ctx, .Input(blood.store_v2.member(id, .Binding)))?
-    let name = decode_answer<blood_core.DefName>(binding)?
-    let member = decode_form(move name, decode_answer<blood_core.DefContent>(raw)?)?
+priv fn pr_form_is_dirty(mut ctx: WaveRecorder, id: bloody_core.DefId) -> bool fails { bloody_core.ReadFault } {
+    let raw = required(mut ctx, .Input(bloody.store_v2.member(id, .Form)))?
+    let binding = required(mut ctx, .Input(bloody.store_v2.member(id, .Binding)))?
+    let name = decode_answer<bloody_core.DefName>(binding)?
+    let member = decode_form(move name, decode_answer<bloody_core.DefContent>(raw)?)?
     member.form.canon.len() != 2
 }
 
@@ -525,44 +525,44 @@ priv struct SeedSettledLazyStage {
     priv const_dep: bool = false
 }
 
-impl blood_core.Stage<WaveRecorder> for SeedSettledLazyStage {
-    fn produce(stage: Self, mut ctx: WaveRecorder, product: blood_core.Product) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
+impl bloody_core.Stage<WaveRecorder> for SeedSettledLazyStage {
+    fn produce(stage: Self, mut ctx: WaveRecorder, product: bloody_core.Product) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
         if product.phase is .Members {
-            let kind: blood_core.InputKind = if product.subject is .Root(_) { .Membership } else { .Candidates }
-            let bytes = required(mut ctx, .Input(blood_core.InputKey { subject: product.subject, kind }))?
-            return [blood_core.Output { facet: .Members, answer: .Ready(bytes) }]
+            let kind: bloody_core.InputKind = if product.subject is .Root(_) { .Membership } else { .Candidates }
+            let bytes = required(mut ctx, .Input(bloody_core.InputKey { subject: product.subject, kind }))?
+            return [bloody_core.Output { facet: .Members, answer: .Ready(bytes) }]
         }
-        let .Member(id) = product.subject else { fail blood_core.ReadFault.Inconsistent }
-        let dep_id = blood_core.DefId { hi: 7, lo: 1 }
+        let .Member(id) = product.subject else { fail bloody_core.ReadFault.Inconsistent }
+        let dep_id = bloody_core.DefId { hi: 7, lo: 1 }
         if id.lo == 1 && product.phase is .Expand {
             let target = close_target(mut ctx)?
             if stage.const_dep {
-                return [blood_core.Output { facet: .Generated, answer: .Ready([1u8]) }]
+                return [bloody_core.Output { facet: .Generated, answer: .Ready([1u8]) }]
             }
             let dirty = pr_form_is_dirty(mut ctx, id)?
             let tag: u8 = if dirty == target.dev_image { 1u8 } else { 2u8 }
-            return [blood_core.Output { facet: .Generated, answer: .Ready([tag]) }]
+            return [bloody_core.Output { facet: .Generated, answer: .Ready([tag]) }]
         }
         if id.lo == 3 && product.phase is .Expand {
             let target = close_target(mut ctx)?
             let tag: u8 = if target.dev_image { 2u8 } else { 1u8 }
-            return [blood_core.Output { facet: .Generated, answer: .Ready([tag]) }]
+            return [bloody_core.Output { facet: .Generated, answer: .Ready([tag]) }]
         }
         if id.lo == 2 && product.phase is .Instance {
             let gen = required(mut ctx, .Output(output_key(member_product(dep_id, .Expand), .Generated)))?
-            return [blood_core.Output { facet: .CheckedUnit, answer: .Ready([gen[0]]) }]
+            return [bloody_core.Output { facet: .CheckedUnit, answer: .Ready([gen[0]]) }]
         }
         if id.lo == 2 && product.phase is .Check {
             let _ = required(mut ctx, .Output(output_key(member_product(id, .Instance), .CheckedUnit)))?
-            return [blood_core.Output { facet: .TypedCore, answer: .Ready([0u8]) }]
+            return [bloody_core.Output { facet: .TypedCore, answer: .Ready([0u8]) }]
         }
-        let _ = required(mut ctx, .Input(blood.store_v2.member(id, .Form)))?
+        let _ = required(mut ctx, .Input(bloody.store_v2.member(id, .Form)))?
         match product.phase {
-            .Expand => [blood_core.Output { facet: .Generated, answer: .Ready([0u8]) }]
-            .Contract => [blood_core.Output { facet: .Signature, answer: .Ready([0u8]) }]
-            .Access => [blood_core.Output { facet: .ControlFlowLoan, answer: .Ready([0u8]) }]
-            .Check => [blood_core.Output { facet: .TypedCore, answer: .Ready([0u8]) }]
-            _ => fail blood_core.ReadFault.Inconsistent
+            .Expand => [bloody_core.Output { facet: .Generated, answer: .Ready([0u8]) }]
+            .Contract => [bloody_core.Output { facet: .Signature, answer: .Ready([0u8]) }]
+            .Access => [bloody_core.Output { facet: .ControlFlowLoan, answer: .Ready([0u8]) }]
+            .Check => [bloody_core.Output { facet: .TypedCore, answer: .Ready([0u8]) }]
+            _ => fail bloody_core.ReadFault.Inconsistent
         }
     }
 }
@@ -573,18 +573,18 @@ test "seed_parent keeps Settled-replayed lazy root live and revalidates before t
             std.sys.Fs.make_dir_all("/cache")?
             std.sys.Fs.make_dir_all("/cache/seed")?
             std.sys.Fs.make_dir_all("/cache/cold")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
-            let owner = blood.store_v2.recover_tip("/store")?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let owner = bloody.store_v2.recover_tip("/store")?
             let base = owner.current()
             let dep_body = draft_definition(cutoff_member("", "x", "u64", "v1", []))?
             let dirty_body = draft_definition(cutoff_member("", "x", "u64", "v22", []))?
             let root_body = draft_definition(cutoff_member("", "x", "u64", "r1", []))?
             let clean_body = draft_definition(cutoff_member("", "x", "u64", "c1", []))?
             let prepared = owner.prepare(base, [
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 1 }), name: blood.store_v2.named("main", "sample", "dep"), body: move dep_body }
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 2 }), name: blood.store_v2.named("main", "sample", "root"), body: move root_body }
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 3 }), name: blood.store_v2.named("main", "sample", "clean"), body: move clean_body }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 1 }), name: bloody.store_v2.named("main", "sample", "dep"), body: move dep_body }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 2 }), name: bloody.store_v2.named("main", "sample", "root"), body: move root_body }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 3 }), name: bloody.store_v2.named("main", "sample", "clean"), body: move clean_body }
             ])?
             if prepared is .Err(fault) { fail QueryFault.Conflict(fault.clone()) }
 
@@ -592,13 +592,13 @@ test "seed_parent keeps Settled-replayed lazy root live and revalidates before t
             let base_target = CloseTarget { triple: "aarch64-apple-darwin" }
             let ws_q = cutoff_request()
             ws_q.copy_answers = false
-            ws_q.parameters.insert(close_target_key(), blood_core.packed(base_target.clone()))
+            ws_q.parameters.insert(close_target_key(), bloody_core.packed(base_target.clone()))
             let ws = run_query(move owner, stage, ws_q.clone(), .WhenClean)?
             assert ws.result.issues.len() == 0
 
-            let dep_id = blood_core.DefId { hi: 7, lo: 1 }
-            let root_id = blood_core.DefId { hi: 7, lo: 2 }
-            let clean_id = blood_core.DefId { hi: 7, lo: 3 }
+            let dep_id = bloody_core.DefId { hi: 7, lo: 1 }
+            let root_id = bloody_core.DefId { hi: 7, lo: 2 }
+            let clean_id = bloody_core.DefId { hi: 7, lo: 3 }
             let dep_expand = member_product(dep_id, .Expand)
             let root_inst = member_product(root_id, .Instance)
             let clean_expand = member_product(clean_id, .Expand)
@@ -612,12 +612,12 @@ test "seed_parent keeps Settled-replayed lazy root live and revalidates before t
                 copy_answers: false,
                 ..ws_q.clone()
             }
-            seed_q.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { dev_image: true, ..base_target.clone() }))
+            seed_q.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { dev_image: true, ..base_target.clone() }))
 
             // Dirty `dep` cancels `dev_image = true` -> `[1u8]`. Lower-rank `Expand(dep)`
             // settles first (`produced`, not `clean_at_parent`), so `Instance(root)` replays
             // lazily on `.Settled` basis (not `verified_clean`, not `produced`).
-            let dirty_owner = blood.store_v2.recover_tip("/store")?
+            let dirty_owner = bloody.store_v2.recover_tip("/store")?
             let dirty_prep = dirty_owner.prepare(dirty_owner.current(), [.UpdateDef { id: dep_id, body: dirty_body.clone() }])?
             if dirty_prep is .Err(fault) { fail QueryFault.Conflict(fault.clone()) }
             let seeded = run_query_with(move dirty_owner, stage, seed_q.clone(), .ReadOnly, true)?
@@ -627,14 +627,14 @@ test "seed_parent keeps Settled-replayed lazy root live and revalidates before t
             assert seeded.reader.wave.lazy_facets.contains(checked_key)
             let seed_seal = read_seal("/cache/seed")?
             assert seed_seal.pin == ws.result.evaluated && seed_seal.unverified_roots
-            assert read_memo(mut seeded.reader.cache, blood_core.Probe { product: root_inst, domain: seed_q.domains.instance })? is .Some(_)
+            assert read_memo(mut seeded.reader.cache, bloody_core.Probe { product: root_inst, domain: seed_q.domains.instance })? is .Some(_)
 
             // Live `PinnedQuery` / `QuerySession` reads must all succeed without `MissingMemo`.
             let Evaluation { result: s_res, reader: s_reader } = move seeded
             let cs = QuerySession { result: move s_res, reader: move s_reader, selected: Set.new() }
             let seed_blobs0 = cs.reader.cache.stats.work.blobs_read
             let seed_one: Vec<u8> = [1u8]
-            assert cs.output_digest(root_inst, .CheckedUnit)? == .Some(blood_core.ready_digest(.CheckedUnit, seed_one.view_of()))
+            assert cs.output_digest(root_inst, .CheckedUnit)? == .Some(bloody_core.ready_digest(.CheckedUnit, seed_one.view_of()))
             assert cs.reader.wave.lazy_facets.contains(checked_key)
             assert cs.reader.cache.stats.work.blobs_read == seed_blobs0
             assert cs.output(root_inst, .CheckedUnit)? == .Some([1u8])
@@ -643,7 +643,7 @@ test "seed_parent keeps Settled-replayed lazy root live and revalidates before t
             assert resident_facet(cs.reader.wave, checked_key) == .Some([1u8])
             assert !cs.reader.wave.lazy_facets.contains(checked_key)
 
-            let cold_owner = blood.store_v2.recover_tip("/store")?
+            let cold_owner = bloody.store_v2.recover_tip("/store")?
             let cold_prep = cold_owner.prepare(cold_owner.current(), [.UpdateDef { id: dep_id, body: move dirty_body }])?
             if cold_prep is .Err(fault) { fail QueryFault.Conflict(fault.clone()) }
             let cold_q = QueryRequest { cache_dir: "/cache/cold", borrow_dir: .None, mode: .Cold, ..seed_q.clone() }
@@ -653,19 +653,19 @@ test "seed_parent keeps Settled-replayed lazy root live and revalidates before t
 
             // Reverting to `base_pin` under `.ReadOnly` must reject the stale `[1u8]` memo,
             // recompute `[2u8]`, and leave `unverified_roots` set on disk.
-            let at_base_ro = run_query(blood.store_v2.recover_tip("/store")?, stage, seed_q.clone(), .ReadOnly)?
+            let at_base_ro = run_query(bloody.store_v2.recover_tip("/store")?, stage, seed_q.clone(), .ReadOnly)?
             assert at_base_ro.result.issues.len() == 0 && at_base_ro.result.stats.work.proof_reads > 0
             assert resident_facet(at_base_ro.reader.wave, checked_key) == .Some([2u8])
             assert read_seal("/cache/seed")?.unverified_roots
 
             // `.WhenClean` at `base_pin` recomputes `[2u8]` and clears `unverified_roots`,
             // enabling a zero-proof-read exact-seal hit on the repeat.
-            let at_base = run_query(blood.store_v2.recover_tip("/store")?, stage, seed_q.clone(), .WhenClean)?
+            let at_base = run_query(bloody.store_v2.recover_tip("/store")?, stage, seed_q.clone(), .WhenClean)?
             assert at_base.result.issues.len() == 0
             assert resident_facet(at_base.reader.wave, checked_key) == .Some([2u8])
             assert !read_seal("/cache/seed")?.unverified_roots
 
-            let repeat = run_query(blood.store_v2.recover_tip("/store")?, stage, seed_q, .WhenClean)?
+            let repeat = run_query(bloody.store_v2.recover_tip("/store")?, stage, seed_q, .WhenClean)?
             assert repeat.result.issues.len() == 0 && repeat.result.stats.seal_hit
             assert repeat.result.stats.producers == 0 && repeat.result.stats.work.proof_reads == 0
             open_facet(mut repeat.reader.cache, mut repeat.reader.wave, checked_key)?
@@ -679,17 +679,17 @@ test "seed_parent unverified_roots seal promotes on zero-producer WhenClean repl
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
             std.sys.Fs.make_dir_all("/cache/seed")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
-            let owner = blood.store_v2.recover_tip("/store")?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let owner = bloody.store_v2.recover_tip("/store")?
             let base = owner.current()
             let dep_body = draft_definition(cutoff_member("", "x", "u64", "v1", []))?
             let root_body = draft_definition(cutoff_member("", "x", "u64", "r1", []))?
             let clean_body = draft_definition(cutoff_member("", "x", "u64", "c1", []))?
             let prepared = owner.prepare(base, [
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 1 }), name: blood.store_v2.named("main", "sample", "dep"), body: move dep_body }
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 2 }), name: blood.store_v2.named("main", "sample", "root"), body: move root_body }
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 3 }), name: blood.store_v2.named("main", "sample", "clean"), body: move clean_body }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 1 }), name: bloody.store_v2.named("main", "sample", "dep"), body: move dep_body }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 2 }), name: bloody.store_v2.named("main", "sample", "root"), body: move root_body }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 3 }), name: bloody.store_v2.named("main", "sample", "clean"), body: move clean_body }
             ])?
             if prepared is .Err(fault) { fail QueryFault.Conflict(fault.clone()) }
 
@@ -697,7 +697,7 @@ test "seed_parent unverified_roots seal promotes on zero-producer WhenClean repl
             let base_target = CloseTarget { triple: "aarch64-apple-darwin" }
             let ws_q = cutoff_request()
             ws_q.copy_answers = false
-            ws_q.parameters.insert(close_target_key(), blood_core.packed(base_target.clone()))
+            ws_q.parameters.insert(close_target_key(), bloody_core.packed(base_target.clone()))
             assert run_query(move owner, stage, ws_q.clone(), .WhenClean)?.result.issues.len() == 0
 
             let dep_expand = pr_product(1, .Expand)
@@ -710,20 +710,20 @@ test "seed_parent unverified_roots seal promotes on zero-producer WhenClean repl
                 copy_answers: false,
                 ..ws_q
             }
-            seed_q.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { dev_image: true, ..base_target }))
+            seed_q.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { dev_image: true, ..base_target }))
 
-            let seeded = run_query_with(blood.store_v2.recover_tip("/store")?, stage, seed_q.clone(), .ReadOnly, true)?
+            let seeded = run_query_with(bloody.store_v2.recover_tip("/store")?, stage, seed_q.clone(), .ReadOnly, true)?
             assert seeded.result.issues.len() == 0 && read_seal("/cache/seed")?.unverified_roots
             assert seeded.reader.wave.clean_at_parent.contains(dep_expand)
             assert !seeded.reader.wave.produced.contains(root_inst) && !seeded.reader.wave.verified_clean.contains(root_inst)
 
             // All roots hold with zero producers, yet `WhenClean` re-seals to clear `unverified_roots`.
-            let verify = run_query(blood.store_v2.recover_tip("/store")?, stage, seed_q.clone(), .WhenClean)?
+            let verify = run_query(bloody.store_v2.recover_tip("/store")?, stage, seed_q.clone(), .WhenClean)?
             assert verify.result.issues.len() == 0 && verify.result.stats.producers == 0
             assert verify.result.stats.work.proof_reads > 0
             assert !read_seal("/cache/seed")?.unverified_roots
 
-            let repeat = run_query(blood.store_v2.recover_tip("/store")?, stage, seed_q, .WhenClean)?
+            let repeat = run_query(bloody.store_v2.recover_tip("/store")?, stage, seed_q, .WhenClean)?
             assert repeat.result.issues.len() == 0 && repeat.result.stats.seal_hit
             assert repeat.result.stats.producers == 0 && repeat.result.stats.work.proof_reads == 0
             open_facet(mut repeat.reader.cache, mut repeat.reader.wave, checked_key)?
@@ -735,14 +735,14 @@ test "seed_parent unverified_roots seal promotes on zero-producer WhenClean repl
 @derive(Copy)
 priv struct SeedSettledRingStage {}
 
-impl blood_core.Stage<WaveRecorder> for SeedSettledRingStage {
-    fn produce(stage: Self, mut ctx: WaveRecorder, product: blood_core.Product) -> Vec<blood_core.Output> fails { blood_core.ReadFault } {
+impl bloody_core.Stage<WaveRecorder> for SeedSettledRingStage {
+    fn produce(stage: Self, mut ctx: WaveRecorder, product: bloody_core.Product) -> Vec<bloody_core.Output> fails { bloody_core.ReadFault } {
         if product.phase is .Members {
-            let kind: blood_core.InputKind = if product.subject is .Root(_) { .Membership } else { .Candidates }
-            let bytes = required(mut ctx, .Input(blood_core.InputKey { subject: product.subject, kind }))?
-            return [blood_core.Output { facet: .Members, answer: .Ready(bytes) }]
+            let kind: bloody_core.InputKind = if product.subject is .Root(_) { .Membership } else { .Candidates }
+            let bytes = required(mut ctx, .Input(bloody_core.InputKey { subject: product.subject, kind }))?
+            return [bloody_core.Output { facet: .Members, answer: .Ready(bytes) }]
         }
-        let .Member(id) = product.subject else { fail blood_core.ReadFault.Inconsistent }
+        let .Member(id) = product.subject else { fail bloody_core.ReadFault.Inconsistent }
         let h1 = pr_product(1, .Contract)
         let h2 = pr_product(2, .Contract)
         let dep = pr_product(4, .Expand)
@@ -750,39 +750,39 @@ impl blood_core.Stage<WaveRecorder> for SeedSettledRingStage {
             let target = close_target(mut ctx)?
             let dirty = pr_form_is_dirty(mut ctx, id)?
             let tag: u8 = if dirty == target.dev_image { 1u8 } else { 2u8 }
-            return [blood_core.Output { facet: .Generated, answer: .Ready([tag]) }]
+            return [bloody_core.Output { facet: .Generated, answer: .Ready([tag]) }]
         }
         if id.lo == 5 && product.phase is .Expand {
             let target = close_target(mut ctx)?
             let tag: u8 = if target.dev_image { 2u8 } else { 1u8 }
-            return [blood_core.Output { facet: .Generated, answer: .Ready([tag]) }]
+            return [bloody_core.Output { facet: .Generated, answer: .Ready([tag]) }]
         }
         if id.lo == 1 && product.phase is .Contract {
             let gen = required(mut ctx, .Output(output_key(dep, .Generated)))?
-            let _ = blood_core.Reads.observe(mut ctx, .Output(output_key(h2, .Signature)))?
-            return [blood_core.Output { facet: .Signature, answer: .Ready([gen[0]]) }]
+            let _ = bloody_core.Reads.observe(mut ctx, .Output(output_key(h2, .Signature)))?
+            return [bloody_core.Output { facet: .Signature, answer: .Ready([gen[0]]) }]
         }
         if id.lo == 2 && product.phase is .Contract {
-            let _ = required(mut ctx, .Input(blood.store_v2.member(id, .Form)))?
-            let _ = blood_core.Reads.observe(mut ctx, .Output(output_key(h1, .Signature)))?
-            return [blood_core.Output { facet: .Signature, answer: .Ready([0u8]) }]
+            let _ = required(mut ctx, .Input(bloody.store_v2.member(id, .Form)))?
+            let _ = bloody_core.Reads.observe(mut ctx, .Output(output_key(h1, .Signature)))?
+            return [bloody_core.Output { facet: .Signature, answer: .Ready([0u8]) }]
         }
         if id.lo == 3 && product.phase is .Contract {
             let sig = required(mut ctx, .Output(output_key(h1, .Signature)))?
-            return [blood_core.Output { facet: .Signature, answer: .Ready(sig) }]
+            return [bloody_core.Output { facet: .Signature, answer: .Ready(sig) }]
         }
-        let _ = required(mut ctx, .Input(blood.store_v2.member(id, .Form)))?
+        let _ = required(mut ctx, .Input(bloody.store_v2.member(id, .Form)))?
         match product.phase {
-            .Expand => [blood_core.Output { facet: .Generated, answer: .Ready([0u8]) }]
-            .Contract => [blood_core.Output { facet: .Signature, answer: .Ready([0u8]) }]
-            .Access => [blood_core.Output { facet: .ControlFlowLoan, answer: .Ready([0u8]) }]
+            .Expand => [bloody_core.Output { facet: .Generated, answer: .Ready([0u8]) }]
+            .Contract => [bloody_core.Output { facet: .Signature, answer: .Ready([0u8]) }]
+            .Access => [bloody_core.Output { facet: .ControlFlowLoan, answer: .Ready([0u8]) }]
             .Check => {
                 if id.lo <= 3 {
                     let _ = required(mut ctx, .Output(output_key(member_product(id, .Contract), .Signature)))?
                 }
-                [blood_core.Output { facet: .TypedCore, answer: .Ready([0u8]) }]
+                [bloody_core.Output { facet: .TypedCore, answer: .Ready([0u8]) }]
             }
-            _ => fail blood_core.ReadFault.Inconsistent
+            _ => fail bloody_core.ReadFault.Inconsistent
         }
     }
 }
@@ -792,18 +792,18 @@ test "seed_parent does not let same-band ring-settled stale root bypass proof wa
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
             std.sys.Fs.make_dir_all("/cache/seed")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
-            let owner = blood.store_v2.recover_tip("/store")?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let owner = bloody.store_v2.recover_tip("/store")?
             let base = owner.current()
             let dep_body = draft_definition(cutoff_member("", "x", "u64", "v1", []))?
             let dirty_body = draft_definition(cutoff_member("", "x", "u64", "v22", []))?
             let prepared = owner.prepare(base, [
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 1 }), name: blood.store_v2.named("main", "sample", "h1"), body: draft_definition(cutoff_member("", "x", "u64", "a", []))? }
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 2 }), name: blood.store_v2.named("main", "sample", "h2"), body: draft_definition(cutoff_member("", "x", "u64", "b", []))? }
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 3 }), name: blood.store_v2.named("main", "sample", "p"), body: draft_definition(cutoff_member("", "x", "u64", "c", []))? }
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 4 }), name: blood.store_v2.named("main", "sample", "dep"), body: move dep_body }
-                .CreateDef { birth: .Fresh(blood_core.DraftId { index: 5 }), name: blood.store_v2.named("main", "sample", "clean"), body: draft_definition(cutoff_member("", "x", "u64", "d", []))? }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 1 }), name: bloody.store_v2.named("main", "sample", "h1"), body: draft_definition(cutoff_member("", "x", "u64", "a", []))? }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 2 }), name: bloody.store_v2.named("main", "sample", "h2"), body: draft_definition(cutoff_member("", "x", "u64", "b", []))? }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 3 }), name: bloody.store_v2.named("main", "sample", "p"), body: draft_definition(cutoff_member("", "x", "u64", "c", []))? }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 4 }), name: bloody.store_v2.named("main", "sample", "dep"), body: move dep_body }
+                .CreateDef { birth: .Fresh(bloody_core.DraftId { index: 5 }), name: bloody.store_v2.named("main", "sample", "clean"), body: draft_definition(cutoff_member("", "x", "u64", "d", []))? }
             ])?
             if prepared is .Err(fault) { fail QueryFault.Conflict(fault.clone()) }
 
@@ -811,13 +811,13 @@ test "seed_parent does not let same-band ring-settled stale root bypass proof wa
             let base_target = CloseTarget { triple: "aarch64-apple-darwin" }
             let ws_q = cutoff_request()
             ws_q.copy_answers = false
-            ws_q.parameters.insert(close_target_key(), blood_core.packed(base_target.clone()))
+            ws_q.parameters.insert(close_target_key(), bloody_core.packed(base_target.clone()))
             assert run_query(move owner, stage, ws_q.clone(), .WhenClean)?.result.issues.len() == 0
 
             let h1 = pr_product(1, .Contract)
             let p = pr_product(3, .Contract)
             let clean = pr_product(5, .Expand)
-            let dep_id = blood_core.DefId { hi: 7, lo: 4 }
+            let dep_id = bloody_core.DefId { hi: 7, lo: 4 }
             let seed_q = QueryRequest {
                 cache_dir: "/cache/seed",
                 borrow_dir: .Some("/cache"),
@@ -825,21 +825,21 @@ test "seed_parent does not let same-band ring-settled stale root bypass proof wa
                 copy_answers: false,
                 ..ws_q
             }
-            seed_q.parameters.insert(close_target_key(), blood_core.packed(CloseTarget { dev_image: true, ..base_target }))
+            seed_q.parameters.insert(close_target_key(), bloody_core.packed(CloseTarget { dev_image: true, ..base_target }))
 
-            let dirty_owner = blood.store_v2.recover_tip("/store")?
+            let dirty_owner = bloody.store_v2.recover_tip("/store")?
             let dirty_prep = dirty_owner.prepare(dirty_owner.current(), [.UpdateDef { id: dep_id, body: move dirty_body }])?
             if dirty_prep is .Err(fault) { fail QueryFault.Conflict(fault.clone()) }
             let seeded = run_query_with(move dirty_owner, stage, seed_q.clone(), .ReadOnly, true)?
             assert seeded.result.issues.len() == 0
             assert !seeded.reader.wave.produced.contains(p) && !seeded.reader.wave.verified_clean.contains(p)
             assert read_seal("/cache/seed")?.unverified_roots
-            assert read_memo(mut seeded.reader.cache, blood_core.Probe { product: h1, domain: seed_q.domains.contract })? is .None
-            assert read_memo(mut seeded.reader.cache, blood_core.Probe { product: p, domain: seed_q.domains.contract })? is .Some(_)
+            assert read_memo(mut seeded.reader.cache, bloody_core.Probe { product: h1, domain: seed_q.domains.contract })? is .None
+            assert read_memo(mut seeded.reader.cache, bloody_core.Probe { product: p, domain: seed_q.domains.contract })? is .Some(_)
 
             // Reverting to `base_pin`: `h1` misses in the same `.Contract` band as `p`.
             // `p` must NOT replay stale `[1u8]` before `h1` produces `[2u8]`.
-            let at_base = run_query(blood.store_v2.recover_tip("/store")?, stage, seed_q, .ReadOnly)?
+            let at_base = run_query(bloody.store_v2.recover_tip("/store")?, stage, seed_q, .ReadOnly)?
             assert at_base.result.issues.len() == 0
             assert resident_facet(at_base.reader.wave, output_key(h1, .Signature)) == .Some([2u8])
             assert resident_facet(at_base.reader.wave, output_key(p, .Signature)) == .Some([2u8])
@@ -854,11 +854,11 @@ test "memo_slot_holds matches memo_holds across singleton, empty, and seed-stale
             let cache = engine_fresh(log_pin()?, request)
             defer cache.close()
             let dom_inst = request.domains.instance
-            let input_key = blood.store_v2.member(blood_core.DefId { hi: 7, lo: 50 }, .Form)
+            let input_key = bloody.store_v2.member(bloody_core.DefId { hi: 7, lo: 50 }, .Form)
             let p_inst = pr_product(50, .Instance)
-            let in_read = observe_node(mut cache.ordinals, p_inst, blood_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let in_read = observe_node(mut cache.ordinals, p_inst, bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
             let _ = pr_store(mut cache, dom_inst, p_inst, [in_read], [], 50)?
-            let (ia, ii) = read_memo_slot(mut cache, blood_core.Probe { domain: dom_inst, product: p_inst })? ?? fail NotFound {}
+            let (ia, ii) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom_inst, product: p_inst })? ?? fail NotFound {}
 
             // Clean singleton holds and populates verified_clean with zero blob reads or dirty pages.
             cache.dirty.clear()
@@ -876,7 +876,7 @@ test "memo_slot_holds matches memo_holds across singleton, empty, and seed-stale
             assert !memo_slot_holds(mut cache, mut w_dirty, ia, ii)?
 
             // Stale seed phase fails closed even when the input is unchanged; clean seed still holds.
-            let zero = blood_core.ContentDigest { a: 0, b: 0, c: 0, d: 0 }
+            let zero = bloody_core.ContentDigest { a: 0, b: 0, c: 0, d: 0 }
             cache.seed = .Some(StdPrefix {
                 members: 1u32, intern_len: 0u32, intern_digest: zero, intern_size: 0u64,
                 memo_size: 0u64, memo_root: Span { at: 0u64, len: 0u32, plain: 0u32, digest: zero }
@@ -893,20 +893,20 @@ test "memo_slot_holds matches memo_holds across singleton, empty, and seed-stale
             let dom_chk = request.domains.check
             let p_noreads = pr_product(51, .Check)
             let _ = pr_store(mut cache, dom_chk, p_noreads, [], [], 51)?
-            let (na, ni) = read_memo_slot(mut cache, blood_core.Probe { domain: dom_chk, product: p_noreads })? ?? fail NotFound {}
+            let (na, ni) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom_chk, product: p_noreads })? ?? fail NotFound {}
             let w_empty = Wave { domains: request.domains, parameters: Map.new() }
             assert !memo_slot_holds(mut cache, mut w_empty, na, ni)?
 
             let p_noouts = pr_product(52, .Check)
             let t_noouts = cache.ordinals.task(p_noouts)?
-            let r_noouts = observe_node(mut cache.ordinals, p_noouts, blood_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let r_noouts = observe_node(mut cache.ordinals, p_noouts, bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
             replace_memo(mut cache, t_noouts, .Some(Memo {
-                probe: blood_core.Probe { domain: dom_chk, product: p_noouts },
+                probe: bloody_core.Probe { domain: dom_chk, product: p_noouts },
                 reads: [r_noouts],
                 peers: [],
                 outputs: [],
             }))?
-            let (oa, oi) = read_memo_slot(mut cache, blood_core.Probe { domain: dom_chk, product: p_noouts })? ?? fail NotFound {}
+            let (oa, oi) = read_memo_slot(mut cache, bloody_core.Probe { domain: dom_chk, product: p_noouts })? ?? fail NotFound {}
             assert !memo_slot_holds(mut cache, mut w_empty, oa, oi)?
         }
     }
@@ -916,9 +916,9 @@ test "QuerySession.output_digest matches ready outputs, rejects non-ready or sta
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
-            let owner = blood.store_v2.recover_tip("/store")?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let owner = bloody.store_v2.recover_tip("/store")?
             let req = cutoff_request()
             req.scope = .Roots([])
             let cs = QuerySession.inspect(move owner, req.clone())?
@@ -926,7 +926,7 @@ test "QuerySession.output_digest matches ready outputs, rejects non-ready or sta
             // Inspect over an empty cache leaves `mode == .Cold`; restore `.Incremental` for synthetic memo checks.
             cs.reader.cache.mode = .Incremental
             let dom_inst = req.domains.instance
-            let input_key = blood.store_v2.member(blood_core.DefId { hi: 7, lo: 60 }, .Form)
+            let input_key = bloody.store_v2.member(bloody_core.DefId { hi: 7, lo: 60 }, .Form)
             let p_res = pr_product(60, .Check)
             let p_bad = pr_product(61, .Check)
             let p_lazy = pr_product(62, .Instance)
@@ -940,27 +940,27 @@ test "QuerySession.output_digest matches ready outputs, rejects non-ready or sta
 
             // Resident .Ready computes ready_digest on memo.digests miss, and reuses memo.digests when present.
             let payload: Vec<u8> = [3u8, 1u8, 4u8]
-            let want_res = blood_core.ready_digest(.Signature, payload.view_of())
-            cs.reader.wave.computed.insert(p_res, [blood_core.Output { facet: .Signature, answer: .Ready(payload.clone()) }])
+            let want_res = bloody_core.ready_digest(.Signature, payload.view_of())
+            cs.reader.wave.computed.insert(p_res, [bloody_core.Output { facet: .Signature, answer: .Ready(payload.clone()) }])
             assert cs.output_digest(p_res, .Signature)? == .Some(want_res)
             assert cs.output_digest(p_res, .Fields)? is .None
             let k_res = output_key(p_res, .Signature)
-            let cached_res = blood_core.ContentDigest { a: 9, b: 8, c: 7, d: 6 }
+            let cached_res = bloody_core.ContentDigest { a: 9, b: 8, c: 7, d: 6 }
             cs.reader.wave.memo.digests.insert(k_res, cached_res)
             assert cs.output_digest(p_res, .Signature)? == .Some(cached_res)
             assert cs.reader.cache.stats.work.blobs_read == blobs0
 
             // Resident non-.Ready facets return .None even if memo.digests holds an entry; sibling .Ready still succeeds.
             let ok_payload: Vec<u8> = [42u8]
-            let want_ok = blood_core.ready_digest(.Signature, ok_payload.view_of())
+            let want_ok = bloody_core.ready_digest(.Signature, ok_payload.view_of())
             cs.reader.wave.computed.insert(p_bad, [
-                blood_core.Output { facet: .Diagnostics, answer: .Rejected([1u8]) },
-                blood_core.Output { facet: .TypedCore, answer: .Failed([2u8]) },
-                blood_core.Output { facet: .Fields, answer: .Blocked([3u8]) },
-                blood_core.Output { facet: .Body, answer: .Passed([4u8]) },
-                blood_core.Output { facet: .Signature, answer: .Ready(ok_payload) },
+                bloody_core.Output { facet: .Diagnostics, answer: .Rejected([1u8]) },
+                bloody_core.Output { facet: .TypedCore, answer: .Failed([2u8]) },
+                bloody_core.Output { facet: .Fields, answer: .Blocked([3u8]) },
+                bloody_core.Output { facet: .Body, answer: .Passed([4u8]) },
+                bloody_core.Output { facet: .Signature, answer: .Ready(ok_payload) },
             ])
-            for f in [blood_core.Facet.Diagnostics, .TypedCore, .Fields, .Body] {
+            for f in [bloody_core.Facet.Diagnostics, .TypedCore, .Fields, .Body] {
                 cs.reader.wave.memo.digests.insert(output_key(p_bad, f), want_ok)
                 assert cs.output_digest(p_bad, f)? is .None
             }
@@ -969,13 +969,13 @@ test "QuerySession.output_digest matches ready outputs, rejects non-ready or sta
             // Lazy facet hits memo.digests first (even with no stored memo yet) without clearing lazy_facets,
             // and falls back to the cached memo slot when absent from memo.digests.
             let k_lazy = output_key(p_lazy, .DevInput)
-            let mem_lazy = blood_core.ContentDigest { a: 1, b: 2, c: 3, d: 4 }
+            let mem_lazy = bloody_core.ContentDigest { a: 1, b: 2, c: 3, d: 4 }
             cs.reader.wave.computed.insert(p_lazy, [])
             let _ = cs.reader.wave.lazy_facets.insert(k_lazy)
             cs.reader.wave.memo.digests.insert(k_lazy, mem_lazy)
             assert cs.output_digest(p_lazy, .DevInput)? == .Some(mem_lazy)
             assert cs.reader.wave.lazy_facets.contains(k_lazy)
-            let in_lazy = observe_node(mut cs.reader.cache.ordinals, p_lazy, blood_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let in_lazy = observe_node(mut cs.reader.cache.ordinals, p_lazy, bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
             let (_, want_lazy) = pr_store(mut cs.reader.cache, dom_inst, p_lazy, [in_lazy], [], 62)?
             let _ = cs.reader.wave.memo.digests.remove(k_lazy)
             assert cs.output_digest(p_lazy, .DevInput)? == .Some(want_lazy)
@@ -984,7 +984,7 @@ test "QuerySession.output_digest matches ready outputs, rejects non-ready or sta
 
             // Non-computed cached memo on .Roots validates via memo_slot_holds without reading blobs,
             // returns .None when its input is dirty, and skips validation on .Workspace scope.
-            let in_memo = observe_node(mut cs.reader.cache.ordinals, p_memo, blood_core.Read { selector: .Input(input_key), seen: .Absent })?
+            let in_memo = observe_node(mut cs.reader.cache.ordinals, p_memo, bloody_core.Read { selector: .Input(input_key), seen: .Absent })?
             let (_, want_memo) = pr_store(mut cs.reader.cache, dom_inst, p_memo, [in_memo], [], 63)?
             let _ = cs.reader.wave.changed.insert(input_key)
             assert cs.output_digest(p_memo, .DevInput)? is .None
@@ -1013,8 +1013,8 @@ test "same_base_ranked_settled delta reuse skips unchanged contracts only when i
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let src1 = cdl_program(4, 1, 2)
             let src2 = cdl_program(4, 1, 100)
             let o1 = real_owner(src1)?
@@ -1060,10 +1060,10 @@ test "same_base_ranked_settled delta reuse skips unchanged contracts only when i
             let mpath = mfiles[0]
             let m_orig = std.sys.Fs.read(mpath)?
             let m = close_read_manifest(mpath) ?? fail NotFound {}
-            let fake_id = blood_core.DefId { hi: 7, lo: 900001 }
+            let fake_id = bloody_core.DefId { hi: 7, lo: 900001 }
             m.contracts.push(CloseContractMeta {
                 id: fake_id
-                sig_digest: blood_core.digest("test.same-base.fake", b"bogus")
+                sig_digest: bloody_core.digest("test.same-base.fake", b"bogus")
                 fields_digest: .None
             })
             assert close_write_manifest_atomic(mpath, m)
@@ -1074,7 +1074,7 @@ test "same_base_ranked_settled delta reuse skips unchanged contracts only when i
             assert !saw
 
             // One uncomputed invalidated product disables the skip and forces live contract verification.
-            let unsettled = member_product(blood_core.DefId { hi: 7, lo: 900002 }, .Contract)
+            let unsettled = member_product(bloody_core.DefId { hi: 7, lo: 900002 }, .Contract)
             let _ = cs2.reader.wave.invalidated.insert(unsettled)
             saw = false
             assert !cdl_try_delta(mut cs2, root, ready.clone(), false, mut saw)
@@ -1107,8 +1107,8 @@ test "clean_prefix returns 0 when a failing ranked wave drains wave.issues into 
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let request = cutoff_request()
             let good = real_check("fn leaf(x: u64) -> u64 { x + 1 }\nfn main(x: u64) -> u64 { leaf(x) + 1 }", request.clone())?
             assert good.is_clean()
@@ -1150,8 +1150,8 @@ test "retire_skipped retires uncomputed invalidated memos and sets unverified_ra
             assert !wave.unverified_ranks
             retire_skipped(mut cache, mut wave)?
             assert wave.unverified_ranks
-            assert (read_memo_slot(mut cache, blood_core.Probe { product: p_ret, domain: dom })?) is .None
-            assert (read_memo_slot(mut cache, blood_core.Probe { product: p_keep, domain: dom })?) is .Some(_)
+            assert (read_memo_slot(mut cache, bloody_core.Probe { product: p_ret, domain: dom })?) is .None
+            assert (read_memo_slot(mut cache, bloody_core.Probe { product: p_keep, domain: dom })?) is .Some(_)
 
             // Computed and absent invalidated products retire nothing and leave the flag clear.
             let idle = Wave { domains: request.domains, parameters: Map.new() }
@@ -1160,7 +1160,7 @@ test "retire_skipped retires uncomputed invalidated memos and sets unverified_ra
             idle.computed.insert(p_keep, [log_output(2)])
             retire_skipped(mut cache, mut idle)?
             assert !idle.unverified_ranks
-            assert (read_memo_slot(mut cache, blood_core.Probe { product: p_keep, domain: dom })?) is .Some(_)
+            assert (read_memo_slot(mut cache, bloody_core.Probe { product: p_keep, domain: dom })?) is .Some(_)
         }
     }
 }
@@ -1170,8 +1170,8 @@ test "ranked inspect_more extends a ranked readonly Roots session without record
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
             std.sys.Fs.make_dir_all("/cache/selected")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
             let source = "fn leaf(x: u64) -> u64 { x + 1 }\nfn spare(x: u64) -> u64 { x * 2 }\nfn main(x: u64) -> u64 { leaf(x) + spare(x) }"
             let ws = real_check(source, cutoff_request())?
             let main_id = find_def_id(mut ws, "main", 16)?
@@ -1212,21 +1212,21 @@ test "QuerySession.member_refusal_causes fails closed on specialized, tainted ri
     provide { std.sim.SimDisk } {
         provide { std.sys.SimFs, std.sys.Process.Test } {
             std.sys.Fs.make_dir_all("/cache")?
-            let cuts = blood.store_v2.Cuts {}
-            blood.store_v2.initialize("/store", 7, "app", mut cuts)?
-            let owner = blood.store_v2.recover_tip("/store")?
+            let cuts = bloody.store_v2.Cuts {}
+            bloody.store_v2.initialize("/store", 7, "app", mut cuts)?
+            let owner = bloody.store_v2.recover_tip("/store")?
             let req = cutoff_request()
             req.scope = .Roots([])
             let cs = QuerySession.inspect(move owner, req)?
             defer cs.close()
             cs.reader.wave.had_issues = true
 
-            let id_c = blood_core.DefId { hi: 7, lo: 70 }
-            let id_t = blood_core.DefId { hi: 7, lo: 71 }
+            let id_c = bloody_core.DefId { hi: 7, lo: 70 }
+            let id_t = bloody_core.DefId { hi: 7, lo: 71 }
             let p_c = pr_product(70, .Check)
             let p_t = pr_product(71, .Instance)
-            cs.reader.wave.computed.insert(p_c, [blood_core.Output { facet: .Diagnostics, answer: .Rejected([1u8]) }])
-            cs.reader.wave.computed.insert(p_t, [blood_core.Output { facet: .Diagnostics, answer: .Blocked([1u8]) }])
+            cs.reader.wave.computed.insert(p_c, [bloody_core.Output { facet: .Diagnostics, answer: .Rejected([1u8]) }])
+            cs.reader.wave.computed.insert(p_t, [bloody_core.Output { facet: .Diagnostics, answer: .Blocked([1u8]) }])
             let _ = cs.reader.wave.refusal.verified.insert(p_t)
             cs.reader.wave.refusal.deps.insert(p_t, [p_c])
             assert cs.member_refusal_causes([id_t], id_c) == [MemberRefusal.Refused]
@@ -1241,9 +1241,9 @@ test "QuerySession.member_refusal_causes fails closed on specialized, tainted ri
 
             // Direct member taint catches a refused entry replacing an existing stub without growing `computed`.
             let p_ring = pr_product(77, .Access)
-            cs.reader.wave.computed.insert(p_ring, [blood_core.Output { facet: .Diagnostics, answer: .Ready([]) }])
+            cs.reader.wave.computed.insert(p_ring, [bloody_core.Output { facet: .Diagnostics, answer: .Ready([]) }])
             let before_t = cs.reader.wave.computed.len()
-            cs.reader.wave.computed.insert(p_ring, [blood_core.Output { facet: .Diagnostics, answer: .Rejected([3u8]) }])
+            cs.reader.wave.computed.insert(p_ring, [bloody_core.Output { facet: .Diagnostics, answer: .Rejected([3u8]) }])
             assert cs.reader.wave.computed.len() == before_t
             wave_taint_refusals(mut cs.reader.wave, [p_ring], before_t)
             assert cs.reader.wave.refusal.tainted.contains(p_ring)
@@ -1278,7 +1278,7 @@ test "QuerySession.member_refusal_causes fails closed on specialized, tainted ri
             let p_bad_b = pr_product(97, .Access)
             let p_acc_d = pr_product(98, .Access)
             let p_acc_clean = pr_product(99, .Access)
-            cs.reader.wave.computed.insert(p_bad_a, [blood_core.Output { facet: .Diagnostics, answer: .Rejected([4u8]) }])
+            cs.reader.wave.computed.insert(p_bad_a, [bloody_core.Output { facet: .Diagnostics, answer: .Rejected([4u8]) }])
             let i_acc = f.enqueue_as(p_acc, 1, true)
             let i_chk = f.enqueue_as(p_chk, 2, true)
             f.todo[i_acc].needs = 1u64
@@ -1290,8 +1290,8 @@ test "QuerySession.member_refusal_causes fails closed on specialized, tainted ri
             f.todo[i_acc_w].needs = 1u64
             f.todo[i_bad_b].readers.push(i_acc_w)
             f.settled = cs.reader.wave.computed.len()
-            cs.reader.wave.computed.insert(p_chk, [blood_core.Output { facet: .TypedCore, answer: .Ready([]) }])
-            cs.reader.wave.computed.insert(p_bad_b, [blood_core.Output { facet: .Diagnostics, answer: .Rejected([5u8]) }])
+            cs.reader.wave.computed.insert(p_chk, [bloody_core.Output { facet: .TypedCore, answer: .Ready([]) }])
+            cs.reader.wave.computed.insert(p_bad_b, [bloody_core.Output { facet: .Diagnostics, answer: .Rejected([5u8]) }])
             f.wake(cs.reader.wave)?
             assert f.todo[i_acc].needs == 0u64 && f.todo[i_acc].ahead is .Open && !f.todo[i_acc].started
             assert f.enqueue(p_acc, 1) == i_acc
@@ -1312,26 +1312,26 @@ test "QuerySession.member_refusal_causes fails closed on specialized, tainted ri
             cs.reader.wave.had_issues = true
 
             // Specialized and non-`Check|Access` root refusals (and specialized blocked products) fail closed.
-            let id_s = blood_core.DefId { hi: 7, lo: 72 }
-            let id_ts = blood_core.DefId { hi: 7, lo: 73 }
-            let spec = blood_core.ContentDigest { a: 1, b: 2, c: 3, d: 4 }
-            let p_spec = blood_core.Product { subject: .Member(id_s), phase: .Instance, specialization: .Some(spec) }
+            let id_s = bloody_core.DefId { hi: 7, lo: 72 }
+            let id_ts = bloody_core.DefId { hi: 7, lo: 73 }
+            let spec = bloody_core.ContentDigest { a: 1, b: 2, c: 3, d: 4 }
+            let p_spec = bloody_core.Product { subject: .Member(id_s), phase: .Instance, specialization: .Some(spec) }
             let spec_calls: Vec<UnitCall> = [UnitCall { id: close_identity(id_s), key: DevKey { id: id_s, specialization: .Some(spec) } }]
-            cs.reader.wave.computed.insert(p_spec, [blood_core.Output { facet: .CheckedUnit, answer: .Failed([2u8]) }])
-            cs.reader.wave.computed.insert(pr_product(73, .Instance), [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(spec_calls)) }])
+            cs.reader.wave.computed.insert(p_spec, [bloody_core.Output { facet: .CheckedUnit, answer: .Failed([2u8]) }])
+            cs.reader.wave.computed.insert(pr_product(73, .Instance), [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(spec_calls)) }])
             assert cs.member_refusal_causes([id_ts], id_s) == [MemberRefusal.Incomplete]
 
-            cs.reader.wave.computed.insert(pr_product(72, .Instance), [blood_core.Output { facet: .CheckedUnit, answer: .Failed([2u8]) }])
+            cs.reader.wave.computed.insert(pr_product(72, .Instance), [bloody_core.Output { facet: .CheckedUnit, answer: .Failed([2u8]) }])
             assert cs.member_refusal_causes([id_ts], id_s) == [MemberRefusal.Incomplete]
 
-            let id_mid = blood_core.DefId { hi: 7, lo: 74 }
-            let id_tm = blood_core.DefId { hi: 7, lo: 78 }
-            let p_mid = blood_core.Product { subject: .Member(id_mid), phase: .Instance, specialization: .Some(spec) }
+            let id_mid = bloody_core.DefId { hi: 7, lo: 74 }
+            let id_tm = bloody_core.DefId { hi: 7, lo: 78 }
+            let p_mid = bloody_core.Product { subject: .Member(id_mid), phase: .Instance, specialization: .Some(spec) }
             let mid_calls: Vec<UnitCall> = [UnitCall { id: close_identity(id_mid), key: DevKey { id: id_mid, specialization: .Some(spec) } }]
-            cs.reader.wave.computed.insert(p_mid, [blood_core.Output { facet: .Diagnostics, answer: .Blocked([1u8]) }])
+            cs.reader.wave.computed.insert(p_mid, [bloody_core.Output { facet: .Diagnostics, answer: .Blocked([1u8]) }])
             let _ = cs.reader.wave.refusal.verified.insert(p_mid)
             cs.reader.wave.refusal.deps.insert(p_mid, [p_c])
-            cs.reader.wave.computed.insert(pr_product(78, .Instance), [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(mid_calls)) }])
+            cs.reader.wave.computed.insert(pr_product(78, .Instance), [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(mid_calls)) }])
             assert cs.member_refusal_causes([id_tm], id_c) == [MemberRefusal.Incomplete]
 
             // `.Selection` waves fail closed.
@@ -1343,88 +1343,88 @@ test "QuerySession.member_refusal_causes fails closed on specialized, tainted ri
             cs.reader.wave.parameters.insert(close_target_key(), [0xffu8])
             assert cs.member_refusal_causes([id_t], id_c) == [MemberRefusal.Incomplete]
 
-            let id_rt = blood_core.DefId { hi: 7, lo: 75 }
-            let id_rt_sub = blood_core.DefId { hi: 7, lo: 76 }
+            let id_rt = bloody_core.DefId { hi: 7, lo: 75 }
+            let id_rt_sub = bloody_core.DefId { hi: 7, lo: 76 }
             let ct = CloseTarget { triple: "aarch64-apple-darwin", runtime: [RuntimeRoot { name: "std.rt_a", id: id_rt }] }
-            cs.reader.wave.parameters.insert(close_target_key(), blood_core.packed(ct))
+            cs.reader.wave.parameters.insert(close_target_key(), bloody_core.packed(ct))
             assert cs.member_refusal_causes([id_t], id_c) == [MemberRefusal.Incomplete]
 
-            let b_app = blood_core.packed(blood_core.DefName { pkg: "app", ns: "app", label: "c" })
-            let d_app = blood_core.input_digest(b_app.view_of())
-            let b_rt = blood_core.packed(blood_core.DefName { pkg: "std", ns: "std", label: "rt_a" })
-            let d_rt = blood_core.input_digest(b_rt.view_of())
-            cs.reader.wave.memo.inputs.insert(blood.store_v2.member(id_c, .Binding), HotInput { seen: .Present(d_app), bytes: .Some(move b_app) })
-            cs.reader.wave.memo.inputs.insert(blood.store_v2.member(id_rt, .Binding), HotInput { seen: .Present(d_rt), bytes: .Some(move b_rt) })
+            let b_app = bloody_core.packed(bloody_core.DefName { pkg: "app", ns: "app", label: "c" })
+            let d_app = bloody_core.input_digest(b_app.view_of())
+            let b_rt = bloody_core.packed(bloody_core.DefName { pkg: "std", ns: "std", label: "rt_a" })
+            let d_rt = bloody_core.input_digest(b_rt.view_of())
+            cs.reader.wave.memo.inputs.insert(bloody.store_v2.member(id_c, .Binding), HotInput { seen: .Present(d_app), bytes: .Some(move b_app) })
+            cs.reader.wave.memo.inputs.insert(bloody.store_v2.member(id_rt, .Binding), HotInput { seen: .Present(d_rt), bytes: .Some(move b_rt) })
             assert cs.member_refusal_causes([id_t], id_c) == [MemberRefusal.Refused]
 
-            let b_std = blood_core.packed(blood_core.DefName { pkg: "std", ns: "std", label: "c" })
-            let d_std = blood_core.input_digest(b_std.view_of())
-            cs.reader.wave.memo.inputs.insert(blood.store_v2.member(id_c, .Binding), HotInput { seen: .Present(d_std), bytes: .Some(move b_std) })
+            let b_std = bloody_core.packed(bloody_core.DefName { pkg: "std", ns: "std", label: "c" })
+            let d_std = bloody_core.input_digest(b_std.view_of())
+            cs.reader.wave.memo.inputs.insert(bloody.store_v2.member(id_c, .Binding), HotInput { seen: .Present(d_std), bytes: .Some(move b_std) })
             assert cs.member_refusal_causes([id_t], id_c) == [MemberRefusal.Incomplete]
 
             let rt_calls: Vec<UnitCall> = [UnitCall.root(id_rt_sub)]
-            cs.reader.wave.computed.insert(pr_product(75, .Instance), [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(rt_calls)) }])
+            cs.reader.wave.computed.insert(pr_product(75, .Instance), [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(rt_calls)) }])
             assert cs.member_refusal_causes([id_t], id_c) == [MemberRefusal.Incomplete]
 
             let empty_calls: Vec<UnitCall> = []
-            cs.reader.wave.computed.insert(pr_product(76, .Instance), [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(empty_calls)) }])
+            cs.reader.wave.computed.insert(pr_product(76, .Instance), [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(empty_calls)) }])
             assert cs.member_refusal_causes([id_t], id_c) == [MemberRefusal.Refused]
 
             // Incomplete `.Calls` cone is memoized on `incomplete_insts` (and ancestors) without poisoning siblings.
             let p_t1 = pr_product(80, .Instance)
             let p_shared = pr_product(81, .Instance)
-            let id_shared = blood_core.DefId { hi: 7, lo: 81 }
-            let id_missing = blood_core.DefId { hi: 7, lo: 82 }
+            let id_shared = bloody_core.DefId { hi: 7, lo: 81 }
+            let id_missing = bloody_core.DefId { hi: 7, lo: 82 }
             let p_side = pr_product(83, .Instance)
-            let id_side = blood_core.DefId { hi: 7, lo: 83 }
+            let id_side = bloody_core.DefId { hi: 7, lo: 83 }
             let p_t2 = pr_product(84, .Instance)
             let t1_calls: Vec<UnitCall> = [UnitCall.root(id_shared), UnitCall.root(id_side)]
             let shared_calls: Vec<UnitCall> = [UnitCall.root(id_missing)]
             let t2_calls: Vec<UnitCall> = [UnitCall.root(id_shared)]
-            cs.reader.wave.computed.insert(p_t1, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(t1_calls)) }])
-            cs.reader.wave.computed.insert(p_shared, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(shared_calls)) }])
-            cs.reader.wave.computed.insert(p_side, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(empty_calls)) }])
-            cs.reader.wave.computed.insert(p_t2, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(t2_calls)) }])
-            let memo_r = Map.new<blood_core.Product, ProductRefusal>()
-            let clean_r = Set.new<blood_core.Product>()
-            let refused_r = Set.new<blood_core.Product>()
-            let incomplete_r = Set.new<blood_core.Product>()
+            cs.reader.wave.computed.insert(p_t1, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(t1_calls)) }])
+            cs.reader.wave.computed.insert(p_shared, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(shared_calls)) }])
+            cs.reader.wave.computed.insert(p_side, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(empty_calls)) }])
+            cs.reader.wave.computed.insert(p_t2, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(t2_calls)) }])
+            let memo_r = Map.new<bloody_core.Product, ProductRefusal>()
+            let clean_r = Set.new<bloody_core.Product>()
+            let refused_r = Set.new<bloody_core.Product>()
+            let incomplete_r = Set.new<bloody_core.Product>()
             assert refusal_reach_single_cause(mut cs, p_t1, id_c, mut memo_r, mut clean_r, mut refused_r, mut incomplete_r) is .Incomplete
             assert incomplete_r.contains(p_t1) && incomplete_r.contains(p_shared)
             assert incomplete_r.contains(pr_product(82, .Instance))
             // Independent clean sibling `p_side` is partitioned immediately into `clean_r` on `p_t1`'s walk.
             assert !incomplete_r.contains(p_side) && clean_r.contains(p_side)
             // Swap `p_shared` to empty and `p_side` to incomplete: callers must hit `incomplete_r`/`clean_r` without re-decoding.
-            cs.reader.wave.computed.insert(p_shared, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(empty_calls)) }])
-            cs.reader.wave.computed.insert(p_side, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(shared_calls)) }])
+            cs.reader.wave.computed.insert(p_shared, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(empty_calls)) }])
+            cs.reader.wave.computed.insert(p_side, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(shared_calls)) }])
             assert refusal_reach_single_cause(mut cs, p_t2, id_c, mut memo_r, mut clean_r, mut refused_r, mut incomplete_r) is .Incomplete
             assert incomplete_r.contains(p_t2)
             let p_t_side = pr_product(89, .Instance)
             let ts_calls: Vec<UnitCall> = [UnitCall.root(id_side)]
-            cs.reader.wave.computed.insert(p_t_side, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(ts_calls)) }])
+            cs.reader.wave.computed.insert(p_t_side, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(ts_calls)) }])
             assert refusal_reach_single_cause(mut cs, p_t_side, id_c, mut memo_r, mut clean_r, mut refused_r, mut incomplete_r) is .CleanOrUnblocked
             assert clean_r.contains(p_t_side)
 
             // Missing `.Calls` facet (`.None`) finishes BFS, keeping independent sibling `p_nc_ok` clean.
-            let id_nocalls = blood_core.DefId { hi: 7, lo: 87 }
+            let id_nocalls = bloody_core.DefId { hi: 7, lo: 87 }
             let p_nocalls = pr_product(87, .Instance)
-            let id_nc_ok = blood_core.DefId { hi: 7, lo: 100 }
+            let id_nc_ok = bloody_core.DefId { hi: 7, lo: 100 }
             let p_nc_ok = pr_product(100, .Instance)
             let p_t3 = pr_product(88, .Instance)
             let t3_calls: Vec<UnitCall> = [UnitCall.root(id_nocalls), UnitCall.root(id_nc_ok)]
-            cs.reader.wave.computed.insert(p_nocalls, [blood_core.Output { facet: .Diagnostics, answer: .Ready([]) }])
-            cs.reader.wave.computed.insert(p_nc_ok, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(empty_calls)) }])
-            cs.reader.wave.computed.insert(p_t3, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(t3_calls)) }])
+            cs.reader.wave.computed.insert(p_nocalls, [bloody_core.Output { facet: .Diagnostics, answer: .Ready([]) }])
+            cs.reader.wave.computed.insert(p_nc_ok, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(empty_calls)) }])
+            cs.reader.wave.computed.insert(p_t3, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(t3_calls)) }])
             assert refusal_reach_single_cause(mut cs, p_t3, id_c, mut memo_r, mut clean_r, mut refused_r, mut incomplete_r) is .Incomplete
             assert incomplete_r.contains(p_t3) && incomplete_r.contains(p_nocalls) && clean_r.contains(p_nc_ok)
 
             // Mixed cone with cached incomplete, `inc > refused` precedence, and cyclic vs independent clean siblings.
-            let id_mix = blood_core.DefId { hi: 7, lo: 101 }
-            let id_cyc = blood_core.DefId { hi: 7, lo: 102 }
-            let id_ref = blood_core.DefId { hi: 7, lo: 103 }
-            let id_both = blood_core.DefId { hi: 7, lo: 104 }
-            let id_cc1 = blood_core.DefId { hi: 7, lo: 105 }
-            let id_cc2 = blood_core.DefId { hi: 7, lo: 106 }
+            let id_mix = bloody_core.DefId { hi: 7, lo: 101 }
+            let id_cyc = bloody_core.DefId { hi: 7, lo: 102 }
+            let id_ref = bloody_core.DefId { hi: 7, lo: 103 }
+            let id_both = bloody_core.DefId { hi: 7, lo: 104 }
+            let id_cc1 = bloody_core.DefId { hi: 7, lo: 105 }
+            let id_cc2 = bloody_core.DefId { hi: 7, lo: 106 }
             let p_mix = pr_product(101, .Instance)
             let p_cyc = pr_product(102, .Instance)
             let p_ref = pr_product(103, .Instance)
@@ -1439,12 +1439,12 @@ test "QuerySession.member_refusal_causes fails closed on specialized, tainted ri
             let both_calls: Vec<UnitCall> = [UnitCall.root(id_t), UnitCall.root(id_shared)]
             let cc1_calls: Vec<UnitCall> = [UnitCall.root(id_cc2)]
             let cc2_calls: Vec<UnitCall> = [UnitCall.root(id_cc1)]
-            cs.reader.wave.computed.insert(p_mix, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(mix_calls)) }])
-            cs.reader.wave.computed.insert(p_cyc, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(cyc_calls)) }])
-            cs.reader.wave.computed.insert(p_ref, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(ref_calls)) }])
-            cs.reader.wave.computed.insert(p_both, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(both_calls)) }])
-            cs.reader.wave.computed.insert(p_cc1, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(cc1_calls)) }])
-            cs.reader.wave.computed.insert(p_cc2, [blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(cc2_calls)) }])
+            cs.reader.wave.computed.insert(p_mix, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(mix_calls)) }])
+            cs.reader.wave.computed.insert(p_cyc, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(cyc_calls)) }])
+            cs.reader.wave.computed.insert(p_ref, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(ref_calls)) }])
+            cs.reader.wave.computed.insert(p_both, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(both_calls)) }])
+            cs.reader.wave.computed.insert(p_cc1, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(cc1_calls)) }])
+            cs.reader.wave.computed.insert(p_cc2, [bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(cc2_calls)) }])
             assert refusal_reach_single_cause(mut cs, p_mix, id_c, mut memo_r, mut clean_r, mut refused_r, mut incomplete_r) is .Incomplete
             assert incomplete_r.contains(p_mix) && incomplete_r.contains(p_cyc) && incomplete_r.contains(p_both)
             assert refused_r.contains(p_ref) && !incomplete_r.contains(p_ref)
@@ -1453,13 +1453,13 @@ test "QuerySession.member_refusal_causes fails closed on specialized, tainted ri
             assert !incomplete_r.contains(p_cc1) && !incomplete_r.contains(p_cc2)
 
             // Clean specialized `Instance` forwarding via `.Calls` to unspecialized `id_t` resolves to `.Refused`.
-            let id_gen = blood_core.DefId { hi: 7, lo: 85 }
-            let id_tg = blood_core.DefId { hi: 7, lo: 86 }
-            let p_gen = blood_core.Product { subject: .Member(id_gen), phase: .Instance, specialization: .Some(spec) }
+            let id_gen = bloody_core.DefId { hi: 7, lo: 85 }
+            let id_tg = bloody_core.DefId { hi: 7, lo: 86 }
+            let p_gen = bloody_core.Product { subject: .Member(id_gen), phase: .Instance, specialization: .Some(spec) }
             let gen_calls: Vec<UnitCall> = [UnitCall.root(id_t)]
             let tg_calls: Vec<UnitCall> = [UnitCall { id: close_identity(id_gen), key: DevKey { id: id_gen, specialization: .Some(spec) } }]
-            let gen_out = blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(gen_calls)) }
-            let tg_out = blood_core.Output { facet: .Calls, answer: .Ready(blood_core.packed(tg_calls)) }
+            let gen_out = bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(gen_calls)) }
+            let tg_out = bloody_core.Output { facet: .Calls, answer: .Ready(bloody_core.packed(tg_calls)) }
             cs.reader.wave.computed.insert(p_gen, [gen_out])
             cs.reader.wave.computed.insert(pr_product(86, .Instance), [tg_out])
             assert cs.member_refusal_causes([id_tg], id_c) == [MemberRefusal.Refused]

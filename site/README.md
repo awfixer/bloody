@@ -15,7 +15,7 @@ Serve `../dist/public` privately and open `/home/`. The page keeps the reader's 
 agents that never run the script can read it. `entry.tsx` then swaps in the live page. A
 component that reads the browser while rendering breaks the build: read it in an effect.
 
-The build is self-contained (`vendor/landing-base/`, `vendor/ui-web-js/`, and `wasm-bin/`) and fetches pinned benchmark receipts from public `anomalyco/blood-benchmarks` with SHA-256 verification.
+The build is self-contained (`vendor/landing-base/`, `vendor/ui-web-js/`, and `wasm-bin/`) and fetches pinned benchmark receipts from public `awfixer/bloody-benchmarks` with SHA-256 verification.
 Edit the files here. The build recreates `../dist/home-src/src` from the
 archive and overlays this directory. CSS updates in place. A code change
 reloads the page and restores the selected tabs and scroll position.
@@ -24,7 +24,7 @@ reloads the page and restores the selected tabs and scroll position.
 
 Run the staging commands here. Transfer each staged directory to a build
 worker with `wasm-ld`. From the root of each staged directory, run
-`BLOOD=/path/to/blood sh build.sh compile` with the compiler listed below.
+`BLOOD=/path/to/bloody sh build.sh compile` with the compiler listed below.
 Copy the resulting file back to `../dist/`. The watcher picks up new bytes.
 
 | Stage | Staged directory | Compiler used | Output |
@@ -126,7 +126,7 @@ should turn around without a jump, and the `@derive` prefix should stay still. C
 and body. Only the selected example should appear. With reduced motion,
 code fades in place and the benchmark chart shows the final values.
 
-`timings.ts` pins the `anomalyco/blood-benchmarks` receipts by commit and
+`timings.ts` pins the `awfixer/bloody-benchmarks` receipts by commit and
 SHA-256, checks parity, lock, hardware, run count (`>= 10`), interleaved order
 (`ABBA`/`random`), `0 < max_load <= 0.5`, and both time and CPU-cycle verdicts,
 caches them outside the served directory, and writes `results.json`.
@@ -139,4 +139,4 @@ The chart reserves space for the tallest result. Keep the same WebGL program
 and section height across benchmark tabs. The song uses all six stems.
 Before publication, remove the `noindex,nofollow` meta tag from `index.html`
 and check the installer, skill and benchmark links from a signed-out browser.
-The pinned receipts live in the public `anomalyco/blood-benchmarks` repository.
+The pinned receipts live in the public `awfixer/bloody-benchmarks` repository.

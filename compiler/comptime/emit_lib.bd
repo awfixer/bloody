@@ -1,16 +1,16 @@
 /// Native comptime's one backend: a prepared module (`prepare_module_with_sites`) emitted through
 /// `compiler/llvm/` as an `RtMode.Resident` shared library (`.so` on Linux, `.dylib` on macOS,
 /// `.dll` on Windows x86-64), content-addressed under the worker's private `libs` directory
-/// (`wk_libs_dir`). The worker loads it (`LoadLib`) and runs `blood_comptime_wrap` (`RunWire`).
+/// (`wk_libs_dir`). The worker loads it (`LoadLib`) and runs `bloody_comptime_wrap` (`RunWire`).
 /// The host target controls `target datalayout` and `target triple` (`shard_finish`),
 /// target-dependent ABI and body lowering (`prepare_unit_shard_batch` and `emit_fn_unit_in_batch`),
 /// library metadata (`unit_library_metadata`), runtime IR (`unit_rt_ir`), `Resident` TLS
 /// declaration binding (`dso_local` on ELF vs `hidden` on non-ELF Darwin/Windows via
 /// `runtime_decls_for_target`), and the target's link flags (`el_emit_and_link_lib`, with the
 /// clang driver and library cache in `emit_lib_cache.bd`). On Darwin, `runtime_decls_for_target`
-/// omits `nounwind` on the `@blood_rt_run_job` declaration; the `unit_rt_ir` definition keeps `#0`
+/// omits `nounwind` on the `@bloody_rt_run_job` declaration; the `unit_rt_ir` definition keeps `#0`
 /// (including `nounwind` in `RtMode.Resident`, where `RtInput.apple_objc` defaults to `false`).
-namespace blood.comptime;
+namespace bloody.comptime;
 
 /// Bit 63 marks a class code in a library run's quote table (`ct_quote_table`): a quoted
 /// definition outside the sealed ones, numbered when the run first evaluates it. Sealed codes are
@@ -29,9 +29,9 @@ pub struct CompiledComptime {
 }
 
 /// Unprefixed symbol name of the generated wrapper entrypoint.
-pub const COMPTIME_WRAP_SYMBOL: str = "blood_comptime_wrap"
+pub const COMPTIME_WRAP_SYMBOL: str = "bloody_comptime_wrap"
 
-/// Success status returned by `blood_comptime_wrap(in_ptr, out_ptr)`.
+/// Success status returned by `bloody_comptime_wrap(in_ptr, out_ptr)`.
 pub const WRAP_OK: u64 = 0u64
 
 priv const EL_TYPE_DEPTH_LIMIT: u64 = 128u64
@@ -77,7 +77,7 @@ priv fn el_push_ref(mut m: compiler.BirModule, domain: str, idx: u64) -> u32 fai
     if m.refs.len() >= std.u32.MAX.to_u64() { fail LowerFault.InvalidEntry("module ref table full") }
     let buf: Vec<u8> = []
     bind.Pack.pack(idx, mut buf.items)
-    let h = blood.digest(domain, buf.view_of())
+    let h = bloody.digest(domain, buf.view_of())
     let def = m.refs.len().to_u32()
     m.refs.push(compiler.BirRef.Callee { sym: compiler.SymbolHash { a: h.a, b: h.b, c: h.c, d: h.d } })
     def
@@ -164,7 +164,7 @@ priv fn el_quote_call(dst: u32, ref_reg: u32) -> compiler.BirOp {
         dst,
         errno: Option.None,
         sig: compiler.CSignature {
-            symbol: "blood_ct_quote",
+            symbol: "bloody_ct_quote",
             kind: compiler.FfiKind.Plain,
             params: [compiler.CParam.Int { scalar: compiler.BirScalar.U64 }],
             ret: compiler.CRet.Int { scalar: compiler.BirScalar.U64 },
@@ -176,28 +176,28 @@ priv fn el_quote_call(dst: u32, ref_reg: u32) -> compiler.BirOp {
     }
 }
 
-/// `blood_ct_quote(ref_id) -> id` numbers a `QuoteDef` the way the VM's `eval_quote_def` does,
-/// while the run evaluates it: the table `blood_comptime_quote_setup` installs (`[base, n,
+/// `bloody_ct_quote(ref_id) -> id` numbers a `QuoteDef` the way the VM's `eval_quote_def` does,
+/// while the run evaluates it: the table `bloody_comptime_quote_setup` installs (`[base, n,
 /// (ref, code) * n]`, `ct_quote_table`) maps each ref to its sealed index, or to a class (one per
 /// distinct unsealed definition) whose id is `base` plus the order the run first reached it. Each
 /// newly numbered class logs its ref. An unknown ref, a missing table or a full log marks the run
-/// bad, and `blood_comptime_quote_len` then reports `QUOTE_LOG_CAP + 1` so the host fails closed.
+/// bad, and `bloody_comptime_quote_len` then reports `QUOTE_LOG_CAP + 1` so the host fails closed.
 priv fn el_quote_log_ir() -> str {
     let cap = QUOTE_LOG_CAP
     let over = cap + 1u64
-    let out = "@__blood_ct_qtab = internal global i64 0, align 8\n@__blood_ct_qbad = internal global i64 0, align 8\n"
-    out.push("@__blood_ct_qclass = internal global [$cap x i64] zeroinitializer, align 8\n")
-    out.push("@__blood_ct_qlog = internal global [$cap x i64] zeroinitializer, align 8\n@__blood_ct_qlen = internal global i64 0, align 8\n")
+    let out = "@__bloody_ct_qtab = internal global i64 0, align 8\n@__bloody_ct_qbad = internal global i64 0, align 8\n"
+    out.push("@__bloody_ct_qclass = internal global [$cap x i64] zeroinitializer, align 8\n")
+    out.push("@__bloody_ct_qlog = internal global [$cap x i64] zeroinitializer, align 8\n@__bloody_ct_qlen = internal global i64 0, align 8\n")
     // Setup: validate the frame, reset the log, and clear every class.
-    out.push("define i64 @blood_comptime_quote_setup(i64 %t, i64 %bytes) {\nentry:\n  %null = icmp eq i64 %t, 0\n  %short = icmp ult i64 %bytes, 16\n  %bad0 = or i1 %null, %short\n  br i1 %bad0, label %bad, label %hdr\n")
+    out.push("define i64 @bloody_comptime_quote_setup(i64 %t, i64 %bytes) {\nentry:\n  %null = icmp eq i64 %t, 0\n  %short = icmp ult i64 %bytes, 16\n  %bad0 = or i1 %null, %short\n  br i1 %bad0, label %bad, label %hdr\n")
     out.push("hdr:\n  %tp = inttoptr i64 %t to ptr\n  %np = getelementptr inbounds i64, ptr %tp, i64 1\n  %n = load i64, ptr %np, align 8\n  %big = icmp ugt i64 %n, $cap\n  br i1 %big, label %bad, label %sz\n")
     out.push("sz:\n  %w = shl i64 %n, 4\n  %need = add i64 %w, 16\n  %fit = icmp eq i64 %need, %bytes\n  br i1 %fit, label %ok, label %bad\n")
-    out.push("ok:\n  store i64 %t, ptr @__blood_ct_qtab, align 8\n  store i64 0, ptr @__blood_ct_qlen, align 8\n  store i64 0, ptr @__blood_ct_qbad, align 8\n  br label %zl\n")
+    out.push("ok:\n  store i64 %t, ptr @__bloody_ct_qtab, align 8\n  store i64 0, ptr @__bloody_ct_qlen, align 8\n  store i64 0, ptr @__bloody_ct_qbad, align 8\n  br label %zl\n")
     out.push("zl:\n  %i = phi i64 [ 0, %ok ], [ %i1, %zb ]\n  %zd = icmp eq i64 %i, $cap\n  br i1 %zd, label %done, label %zb\n")
-    out.push("zb:\n  %zp = getelementptr inbounds [$cap x i64], ptr @__blood_ct_qclass, i64 0, i64 %i\n  store i64 0, ptr %zp, align 8\n  %i1 = add i64 %i, 1\n  br label %zl\n")
-    out.push("done:\n  ret i64 0\nbad:\n  store i64 0, ptr @__blood_ct_qtab, align 8\n  store i64 1, ptr @__blood_ct_qbad, align 8\n  ret i64 1\n}\n")
+    out.push("zb:\n  %zp = getelementptr inbounds [$cap x i64], ptr @__bloody_ct_qclass, i64 0, i64 %i\n  store i64 0, ptr %zp, align 8\n  %i1 = add i64 %i, 1\n  br label %zl\n")
+    out.push("done:\n  ret i64 0\nbad:\n  store i64 0, ptr @__bloody_ct_qtab, align 8\n  store i64 1, ptr @__bloody_ct_qbad, align 8\n  ret i64 1\n}\n")
     // Quote: look the ref up, return its sealed index or its class's (first-reached) id.
-    out.push("define i64 @blood_ct_quote(i64 %r) {\nentry:\n  %t = load i64, ptr @__blood_ct_qtab, align 8\n  %nul = icmp eq i64 %t, 0\n  br i1 %nul, label %bad, label %go\n")
+    out.push("define i64 @bloody_ct_quote(i64 %r) {\nentry:\n  %t = load i64, ptr @__bloody_ct_qtab, align 8\n  %nul = icmp eq i64 %t, 0\n  br i1 %nul, label %bad, label %go\n")
     out.push("go:\n  %tp = inttoptr i64 %t to ptr\n  %base = load i64, ptr %tp, align 8\n  %np = getelementptr inbounds i64, ptr %tp, i64 1\n  %n = load i64, ptr %np, align 8\n  br label %scan\n")
     out.push("scan:\n  %i = phi i64 [ 0, %go ], [ %i1, %next ]\n  %sd = icmp eq i64 %i, %n\n  br i1 %sd, label %bad, label %cmp\n")
     out.push("cmp:\n  %k = shl i64 %i, 1\n  %k2 = add i64 %k, 2\n  %rp = getelementptr inbounds i64, ptr %tp, i64 %k2\n  %rv = load i64, ptr %rp, align 8\n  %eq = icmp eq i64 %rv, %r\n  br i1 %eq, label %hit, label %next\n")
@@ -205,18 +205,18 @@ priv fn el_quote_log_ir() -> str {
     out.push("hit:\n  %k3 = add i64 %k2, 1\n  %cp = getelementptr inbounds i64, ptr %tp, i64 %k3\n  %code = load i64, ptr %cp, align 8\n  %tag = lshr i64 %code, 63\n  %isc = icmp ne i64 %tag, 0\n  br i1 %isc, label %klass, label %sealed\n")
     out.push("sealed:\n  ret i64 %code\n")
     out.push("klass:\n  %c = and i64 %code, 9223372036854775807\n  %cbig = icmp uge i64 %c, $cap\n  br i1 %cbig, label %bad, label %look\n")
-    out.push("look:\n  %slp = getelementptr inbounds [$cap x i64], ptr @__blood_ct_qclass, i64 0, i64 %c\n  %sv = load i64, ptr %slp, align 8\n  %has = icmp ne i64 %sv, 0\n  br i1 %has, label %old, label %new\n")
+    out.push("look:\n  %slp = getelementptr inbounds [$cap x i64], ptr @__bloody_ct_qclass, i64 0, i64 %c\n  %sv = load i64, ptr %slp, align 8\n  %has = icmp ne i64 %sv, 0\n  br i1 %has, label %old, label %new\n")
     out.push("old:\n  %oid = sub i64 %sv, 1\n  ret i64 %oid\n")
-    out.push("new:\n  %ln = load i64, ptr @__blood_ct_qlen, align 8\n  %full = icmp uge i64 %ln, $cap\n  br i1 %full, label %bad, label %push\n")
-    out.push("push:\n  %lp = getelementptr inbounds [$cap x i64], ptr @__blood_ct_qlog, i64 0, i64 %ln\n  store i64 %r, ptr %lp, align 8\n  %ln1 = add i64 %ln, 1\n  store i64 %ln1, ptr @__blood_ct_qlen, align 8\n  %nid = add i64 %base, %ln\n  %nid1 = add i64 %nid, 1\n  store i64 %nid1, ptr %slp, align 8\n  ret i64 %nid\n")
-    out.push("bad:\n  store i64 1, ptr @__blood_ct_qbad, align 8\n  ret i64 0\n}\n")
-    out.push("define i64 @blood_comptime_quote_log() {\nentry:\n  ret i64 ptrtoint (ptr @__blood_ct_qlog to i64)\n}\n")
-    out.push("define i64 @blood_comptime_quote_len() {\nentry:\n  %b = load i64, ptr @__blood_ct_qbad, align 8\n  %isb = icmp ne i64 %b, 0\n  %n = load i64, ptr @__blood_ct_qlen, align 8\n  %r = select i1 %isb, i64 $over, i64 %n\n  ret i64 %r\n}\n")
+    out.push("new:\n  %ln = load i64, ptr @__bloody_ct_qlen, align 8\n  %full = icmp uge i64 %ln, $cap\n  br i1 %full, label %bad, label %push\n")
+    out.push("push:\n  %lp = getelementptr inbounds [$cap x i64], ptr @__bloody_ct_qlog, i64 0, i64 %ln\n  store i64 %r, ptr %lp, align 8\n  %ln1 = add i64 %ln, 1\n  store i64 %ln1, ptr @__bloody_ct_qlen, align 8\n  %nid = add i64 %base, %ln\n  %nid1 = add i64 %nid, 1\n  store i64 %nid1, ptr %slp, align 8\n  ret i64 %nid\n")
+    out.push("bad:\n  store i64 1, ptr @__bloody_ct_qbad, align 8\n  ret i64 0\n}\n")
+    out.push("define i64 @bloody_comptime_quote_log() {\nentry:\n  ret i64 ptrtoint (ptr @__bloody_ct_qlog to i64)\n}\n")
+    out.push("define i64 @bloody_comptime_quote_len() {\nentry:\n  %b = load i64, ptr @__bloody_ct_qbad, align 8\n  %isb = icmp ne i64 %b, 0\n  %n = load i64, ptr @__bloody_ct_qlen, align 8\n  %r = select i1 %isb, i64 $over, i64 %n\n  ret i64 %r\n}\n")
     out
 }
 
-/// The 32 bytes `blood_comptime_abi` holds for digest `h`: its four words, little-endian.
-pub fn el_abi_bytes(h: blood.Hash) -> Vec<u8> {
+/// The 32 bytes `bloody_comptime_abi` holds for digest `h`: its four words, little-endian.
+pub fn el_abi_bytes(h: bloody.Hash) -> Vec<u8> {
     let out: Vec<u8> = Vec.with_capacity(32u64)
     for w in [h.a, h.b, h.c, h.d] {
         for i in 0u64..8u64 { out.push(((w >> (i * 8u64)) & 0xffu64).to_u8()) }
@@ -227,7 +227,7 @@ pub fn el_abi_bytes(h: blood.Hash) -> Vec<u8> {
 /// The digest a library for entry key `lib_key` with this I/O layout and input ownership
 /// (`in_borrowed`) embeds, and the worker demands, so cached metadata cannot pair a key with
 /// another entry's library, layout, or an input the worker would free twice or never.
-pub fn el_lib_abi(lib_key: blood.Hash, in_size: u64, in_align: u64, out_size: u64, out_align: u64, in_borrowed: bool) -> blood.Hash {
+pub fn el_lib_abi(lib_key: bloody.Hash, in_size: u64, in_align: u64, out_size: u64, out_align: u64, in_borrowed: bool) -> bloody.Hash {
     let b: Vec<u8> = []
     bind.Pack.pack(lib_key, mut b.items)
     bind.Pack.pack(in_size, mut b.items)
@@ -235,13 +235,13 @@ pub fn el_lib_abi(lib_key: blood.Hash, in_size: u64, in_align: u64, out_size: u6
     bind.Pack.pack(out_size, mut b.items)
     bind.Pack.pack(out_align, mut b.items)
     bind.Pack.pack(in_borrowed, mut b.items)
-    blood.digest("blood.comptime.lib-abi.v3", b.view_of())
+    bloody.digest("bloody.comptime.lib-abi.v3", b.view_of())
 }
 
-fn el_abi_ir(abi: blood.Hash) -> str {
+fn el_abi_ir(abi: bloody.Hash) -> str {
     let bytes = el_abi_bytes(abi)
     let digits = "0123456789ABCDEF"
-    let out = "@blood_comptime_abi = constant [32 x i8] c\""
+    let out = "@bloody_comptime_abi = constant [32 x i8] c\""
     for b in bytes {
         out.push("\\")
         out.push(digits[(b >> 4u8).to_u64()..(b >> 4u8).to_u64() + 1u64])
@@ -285,7 +285,7 @@ fn el_pair_out_ir(mut out: str, dst: str, size: u64, align: u64) {
     el_copy_bytes_ir(mut out, "outc", dst, "%out_st", n)
 }
 
-/// The body of one quote thunk: `blood_ct_quote(ref)` as a `u64` or wrapped in
+/// The body of one quote thunk: `bloody_ct_quote(ref)` as a `u64` or wrapped in
 /// `std.meta.Def { id: u64 }`, returned whole. It runs `StepCount.Off` (`el_steps`), so the
 /// caller's one `Call` is the only step the quote costs.
 fn el_quote_thunk(def: u32, ref_id: u32, ret_ty: u32, wrap: Option<u32>, u64_ty: u32) -> compiler.BirFunction {
@@ -333,7 +333,7 @@ fn el_quote_thunk(def: u32, ref_id: u32, ret_ty: u32, wrap: Option<u32>, u64_ty:
     }
 }
 
-/// Route every `BirOp.QuoteDef { dst, ref_id }` in `m.functions` through `blood_ct_quote`: each
+/// Route every `BirOp.QuoteDef { dst, ref_id }` in `m.functions` through `bloody_ct_quote`: each
 /// becomes one `Call` of a synthetic thunk (one per ref and destination type, `el_quote_thunk`),
 /// in place, so instruction indices and `counted` ownership stay as they were and the native run
 /// charges the quote exactly one step, as `eval_inst` does. Returns the thunk defs, which run
@@ -360,18 +360,18 @@ fn el_rewrite_quote_defs(mut m: compiler.BirModule, u64_ty: u32) -> Set<u32> fai
                 let callee: u32 = match by_key.lookup(key) {
                     .Some(t) => t,
                     .None => {
-                        let t = el_push_ref(mut m, "blood.comptime.quote_thunk.v1", key)?
+                        let t = el_push_ref(mut m, "bloody.comptime.quote_thunk.v1", key)?
                         made.push(compiler.BirFunctionEntry { def: t, function: el_quote_thunk(t, ref_id, dty, wrap, u64_ty) })
                         by_key.insert(key, t)
                         let _ = thunks.insert(t)
                         t
                     },
                 }
-                // Safe while comptime emit never re-runs `blood.prove.Mode.Check`: `QuoteDef` is treated as
+                // Safe while comptime emit never re-runs `bloody.prove.Mode.Check`: `QuoteDef` is treated as
                 // non-opaque in `bir_opaque_write`/`vb_build_write_info` whereas `Call { args: [] }`
-                // is opaque, and `blood_ct_quote` writes no program memory. If this pipeline ever
+                // is opaque, and `bloody_ct_quote` writes no program memory. If this pipeline ever
                 // re-verifies post-rewrite BIR, treat `QuoteDef` identically to zero-arg `Call`
-                // (or rewrite before `blood.prove.Mode.Infer`).
+                // (or rewrite before `bloody.prove.Mode.Infer`).
                 m.functions[fi].function.blocks[bi].insts[ii].op = compiler.BirOp.Call { dst, callee, args: [] }
             }
         }
@@ -433,7 +433,7 @@ priv fn el_emit_wrap_ir(
     }
     let ret_ir = compiler.render_ret_abi(abi.ret)
     let call_args: Vec<str> = []
-    out.push("\ndefine i64 @blood_comptime_wrap(i64 %in_i, i64 %out_i) {\nentry:\n")
+    out.push("\ndefine i64 @bloody_comptime_wrap(i64 %in_i, i64 %out_i) {\nentry:\n")
     let in_al = if in_align == 0u64 { 1u64 } else { in_align }
     let out_al = if out_align == 0u64 { 1u64 } else { out_align }
     let out_z_al = match abi.ret {
@@ -515,7 +515,7 @@ priv fn el_emit_wrap_ir(
 /// The runtime rows the library may bind as implicit glue: every `m.runtime` row whose body the
 /// module holds must be a verified `Std` definition (`trusted`, from `ct_trusted_runtime`) that
 /// the linker named exactly that row's name (`ct_def_named`), and no name may bind two defs.
-/// Emitter glue and `blood_comptime_alloc` call these by name, not through a BIR edge
+/// Emitter glue and `bloody_comptime_alloc` call these by name, not through a BIR edge
 /// `ct_rt_edge_fault` checks, so any other row declines the library instead of letting an
 /// unverified body serve as runtime glue. A row without a body is left out.
 fn el_rt_rows(m: compiler.BirModule, trusted: Set<u32>) -> Vec<compiler.BirName> fails { LowerFault } {
@@ -542,8 +542,8 @@ fn el_rt_rows(m: compiler.BirModule, trusted: Set<u32>) -> Vec<compiler.BirName>
 /// The emitted symbol of runtime row `name` from the validated runtime rows (`el_rt_rows`), checked
 /// against the exact shape its export calls: an infallible `fastcc` function with no caller site
 /// and `arity` by-value `u64` parameters, returning a `u64` (`i64`) when `returns`, else nothing
-/// (`void`). `blood_comptime_alloc` calls `std.rt.buf_alloc_exact_buf_aligned` (4, `i64`) and
-/// `blood_comptime_free_buf` `std.rt.buf_free_sized` (3, `void`). A missing or different helper
+/// (`void`). `bloody_comptime_alloc` calls `std.rt.buf_alloc_exact_buf_aligned` (4, `i64`) and
+/// `bloody_comptime_free_buf` `std.rt.buf_free_sized` (3, `void`). A missing or different helper
 /// fails the build.
 priv fn el_rt_helper_sym(
     m: compiler.BirModule,
@@ -790,7 +790,7 @@ priv fn el_emit_shard_ir(
                 && (seen_const_syms.contains_str(row.key) || seen_blame_syms.contains_str(row.key)) {
                 continue
             }
-            if job.is_shard0 && row.kind is compiler.RowKind.Declare { .. } && row.key == "@blood_ct_quote" {
+            if job.is_shard0 && row.kind is compiler.RowKind.Declare { .. } && row.key == "@bloody_ct_quote" {
                 continue
             }
             if (try compiler.shard_add_row(mut asm, row)) is .Err(compiler.BodyGap { reason }) {
@@ -805,14 +805,14 @@ priv fn el_emit_shard_ir(
     }
 }
 /// Emit `m` + `entry` through `compiler/llvm/` (`RtMode.Resident`) into a cached `.so`/`.dylib`/`.dll`
-/// that embeds `abi` (`el_lib_abi`) as `blood_comptime_abi`. `trusted` names the verified runtime
+/// that embeds `abi` (`el_lib_abi`) as `bloody_comptime_abi`. `trusted` names the verified runtime
 /// bodies (`ct_trusted_runtime`) whose steps go uncounted (`el_steps`). `clang` is the resolved
 /// compiler (`el_resolved_clang`) the caller keyed the library on.
 pub fn compile_comptime_lib(
     move m: compiler.BirModule,
     host: compiler.LlvmTarget,
     entry: Entry,
-    abi: blood.Hash,
+    abi: bloody.Hash,
     trusted: Set<u32>,
     clang: str,
 ) -> CompiledComptime needs { std.os.Libc, std.sys.Fs, std.sys.Process } fails { LowerFault } {
@@ -834,7 +834,7 @@ pub fn compile_comptime_lib(
         .DeriveFn { fn_index } => (m.functions[fn_index].def, fn_index),
         .ConstInit { const_index } => {
             let init_fn = m.consts[const_index].init_fn.clone()
-            let init_def = el_push_ref(mut m, "blood.comptime.const_init.v1", const_index)?
+            let init_def = el_push_ref(mut m, "bloody.comptime.const_init.v1", const_index)?
             init_fn.def = init_def
             let row = m.functions.len()
             m.functions.push(compiler.BirFunctionEntry { def: init_def, function: move init_fn })
@@ -842,7 +842,7 @@ pub fn compile_comptime_lib(
         },
     }
 
-    // Route every QuoteDef through `blood_ct_quote` (the wrapper is emitted directly as LLVM IR
+    // Route every QuoteDef through `bloody_ct_quote` (the wrapper is emitted directly as LLVM IR
     // below). Every unbaked const read is declined below: a staged const's value comes only from
     // the VM's batch (`eval_staged_consts_for` sends any load of one there), never from `m`.
     let u64_ty = el_find_or_push_type(mut m.types, true)
@@ -1019,9 +1019,9 @@ pub fn compile_comptime_lib(
             user_fis.push(fi)
         }
     }
-    let sorted_base_fis: Vec<u64> = [base_fis[si] for si in blood.sort_order<str>(base_keys)]
+    let sorted_base_fis: Vec<u64> = [base_fis[si] for si in bloody.sort_order<str>(base_keys)]
     // Deriver modules are compiled once and run briefly: -O0 keeps a cold build short.
-    let opt = el_opt_flag(provide { std.sys.Env.Snapshot } { std.sys.Env.var("BLOOD_COMPTIME_OPT") })
+    let opt = el_opt_flag(provide { std.sys.Env.Snapshot } { std.sys.Env.var("BDC_COMPTIME_OPT") })
     let base_src_hex: str = if sorted_base_fis.len() > 0u64 && bad_enum_defs.len() == 0u64 {
         el_base_src_hex(m, sorted_base_fis, syms_by_def, all_callees, callee_at, structs, base_enums, const_refs, base_rt_defs, base_runtime, clang, triple, opt) ?? ""
     } else { "" }
@@ -1138,15 +1138,15 @@ pub fn compile_comptime_lib(
     let wrap_memo = compiler.abi_memo_at(m, .B64)
     el_emit_wrap_ir(mut mod_ir, m, mut wrap_memo, m.functions[callee_row].function, callee_ref, callee_ir_sym, in_size, in_align, out_size, out_align)?
     // The worker calls this `i64 ()` through `wx_call0` and requires `0` before any library call.
-    mod_ir.push("declare hidden void @__blood_rt_init()\ndefine i64 @blood_comptime_rt_init() {\nentry:\n  call void @__blood_rt_init()\n  ret i64 0\n}\n")
+    mod_ir.push("declare hidden void @__bloody_rt_init()\ndefine i64 @bloody_comptime_rt_init() {\nentry:\n  call void @__bloody_rt_init()\n  ret i64 0\n}\n")
 
-    // Export blood_comptime_alloc and blood_comptime_free_buf backed by this library's own std.rt
+    // Export bloody_comptime_alloc and bloody_comptime_free_buf backed by this library's own std.rt
     // heap (no cross-heap frees; a long-lived worker gives each run's blocks back through the
     // latter): each helper must be present with exactly the ABI the bridge calls, or no library.
     let a_ir = el_rt_helper_sym(m, rt_rows, mut wrap_memo, syms_by_def, "std.rt.buf_alloc_exact_buf_aligned", 4u64, true)?
-    mod_ir.push("define i64 @blood_comptime_alloc(i64 %cap, i64 %stride, i64 %align) {\nentry:\n  %r = tail call fastcc i64 ${a_ir}(i64 %cap, i64 %stride, i64 %align, i64 0)\n  ret i64 %r\n}\n")
+    mod_ir.push("define i64 @bloody_comptime_alloc(i64 %cap, i64 %stride, i64 %align) {\nentry:\n  %r = tail call fastcc i64 ${a_ir}(i64 %cap, i64 %stride, i64 %align, i64 0)\n  ret i64 %r\n}\n")
     let f_ir = el_rt_helper_sym(m, rt_rows, mut wrap_memo, syms_by_def, "std.rt.buf_free_sized", 3u64, false)?
-    mod_ir.push("define i64 @blood_comptime_free_buf(i64 %ptr, i64 %cap, i64 %stride) {\nentry:\n  call fastcc i8 ${f_ir}(i64 %ptr, i64 %cap, i64 %stride)\n  ret i64 0\n}\n")
+    mod_ir.push("define i64 @bloody_comptime_free_buf(i64 %ptr, i64 %cap, i64 %stride) {\nentry:\n  call fastcc i8 ${f_ir}(i64 %ptr, i64 %cap, i64 %stride)\n  ret i64 0\n}\n")
 
     let meta_ir = compiler.unit_library_metadata(triple, host, blames, false)
     let hdr = "target triple = \"${triple}\"\n"
@@ -1157,14 +1157,14 @@ pub fn compile_comptime_lib(
     let rt_ir = try {
         compiler.unit_rt_ir(compiler.RtInput {
             target: triple.clone(),
-            arena_capacity_bytes: blood.link.ARENA_CAPACITY_BYTES,
+            arena_capacity_bytes: bloody.link.ARENA_CAPACITY_BYTES,
             unchecked_bounds: false,
             mode: .Resident,
             // Sites are folded VM integers (`prep_process_fn`), never record addresses.
             ignore_site: true,
         })?
     } catch { compiler.BodyGap { reason } => fail LowerFault.Gap { def: 0u32, reason } }
-    rt_ir.push("\ndefine hidden fastcc void @__blood_step_n(i64 %n) nounwind #0 {\nentry:\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__blood_steps_left)\n  %s = load i64, ptr %p, align 8\n  %lt = icmp ult i64 %s, %n\n  br i1 %lt, label %trap, label %ok\ntrap:\n  call void @__blood_trap_step_budget_exceeded(ptr @.rt_site) #1\n  unreachable\nok:\n  %ns = sub i64 %s, %n\n  store i64 %ns, ptr %p, align 8\n  ret void\n}\n")
+    rt_ir.push("\ndefine hidden fastcc void @__bloody_step_n(i64 %n) nounwind #0 {\nentry:\n  %p = call ptr @llvm.threadlocal.address.p0(ptr @__bloody_steps_left)\n  %s = load i64, ptr %p, align 8\n  %lt = icmp ult i64 %s, %n\n  br i1 %lt, label %trap, label %ok\ntrap:\n  call void @__bloody_trap_step_budget_exceeded(ptr @.rt_site) #1\n  unreachable\nok:\n  %ns = sub i64 %s, %n\n  store i64 %ns, ptr %p, align 8\n  ret void\n}\n")
 
     let t_end: u64 = if prof_on { std.rt.monotonic_ns() } else { 0u64 }
     let phases: Option<ElProf> = if !prof_on { .None } else {

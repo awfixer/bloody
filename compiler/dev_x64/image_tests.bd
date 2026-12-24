@@ -1,8 +1,8 @@
-namespace blood.dev_x64;
+namespace bloody.dev_x64;
 
 /// Open `image.root` as a pinned private directory and read body `i` through [[read_unit_from_dir]].
-priv fn read_unit(image: Image, i: u64) -> blood.dev.DevUnit needs { std.os.Libc } fails { blood.dev.Fallback } {
-    let dir: std.os.DirFd = blood.dev.open_private_dir(image.root)?
+priv fn read_unit(image: Image, i: u64) -> bloody.dev.DevUnit needs { std.os.Libc } fails { bloody.dev.Fallback } {
+    let dir: std.os.DirFd = bloody.dev.open_private_dir(image.root)?
     defer std.os.DirFd.close_quiet(move dir)
     read_unit_from_dir(dir, image.bodies[i], i)?
 }
@@ -14,14 +14,14 @@ priv extern service EntryProbe {
 
 /// An independent LLVM caller, through a stable provider veneer, of a
 /// direct unit which in turn calls a hidden LLVM companion via the GOT.
-fn fixture_provider_with(root: str, delta: i32, link_args: Vec<str>) -> Provision needs { std.os.Libc } fails { blood.dev.Fallback } {
+fn fixture_provider_with(root: str, delta: i32, link_args: Vec<str>) -> Provision needs { std.os.Libc } fails { bloody.dev.Fallback } {
     // The provider cache key must name the compiler the modules were built with, exactly as a
     // real build's `DevCold` does; a literal here would make every compiler share one cache row.
     let cc = compiler.ir_judge_cc()
     if cc == "" { fail decline("missing clang for the provider fixture") }
-    let version = try { blood.emit.probe_cc(cc.clone(), blood.drive_core.EmitPurpose.Test)?.version }
+    let version = try { bloody.emit.probe_cc(cc.clone(), bloody.drive_core.EmitPurpose.Test)?.version }
         catch { e => fail decline("probe provider clang") }
-    let main: str = "define hidden void @__blood_rt_init() { ret void }\n"
+    let main: str = "define hidden void @__bloody_rt_init() { ret void }\n"
     main.push("declare hidden fastcc i32 @direct(i32)\n")
     main.push("define hidden fastcc i32 @inc(i32 %x) { %y = add i32 %x, $delta\n ret i32 %y }\n")
     main.push("define i32 @main(i32 %n, ptr %a, ptr %e) { %r = call fastcc i32 @direct(i32 %n)\n ret i32 %r }\n")
@@ -29,21 +29,21 @@ fn fixture_provider_with(root: str, delta: i32, link_args: Vec<str>) -> Provisio
     provision(root, ProviderInput { modules: [main, boundary], clang: cc, toolchain: version, dependencies: [], link_args: link_args.clone(), workers: 2 })?
 }
 
-fn fixture_provider(root: str) -> Provision needs { std.os.Libc } fails { blood.dev.Fallback } {
+fn fixture_provider(root: str) -> Provision needs { std.os.Libc } fails { bloody.dev.Fallback } {
     fixture_provider_with(root, 1i32, [])?
 }
 
-fn fixture_unit() -> blood.dev.DevUnit {
-    blood.dev.DevUnit {
+fn fixture_unit() -> bloody.dev.DevUnit {
+    bloody.dev.DevUnit {
         entry: test_entry(0), code: [0x55, 0xff, 0x15, 0, 0, 0, 0, 0x5d, 0xc3],
-        relocs: [blood.dev.Reloc { at: 3, kind: .Slot32, target: .Import { provider: .Runtime, name: "inc" }, addend: -4 }],
+        relocs: [bloody.dev.Reloc { at: 3, kind: .Slot32, target: .Import { provider: .Runtime, name: "inc" }, addend: -4 }],
     }
 }
 
 test "provider recipe, hidden fastcc edges, resident and cold replays of pinned snapshots" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs, EntryProbe } {
-        let root = std.os.temp_dir("/tmp", "blood-provider")?
+        let root = std.os.temp_dir("/tmp", "bdc-provider")?
         defer { let _ = try std.os.remove_all(root) }
         let provisioned = fixture_provider(root)?
         assert provisioned.tools == 3 && fixture_provider(root)?.tools == 0
@@ -64,7 +64,7 @@ test "provider recipe, hidden fastcc edges, resident and cold replays of pinned 
         assert EntryProbe.invoke(worker.entry, 35, 0, 0) == 42
         assert prepare(mut worker, next)?.changed == 0
         let bad = image.clone()
-        bad.bodies[0] = blood.zero_hash()
+        bad.bodies[0] = bloody.zero_hash()
         assert (try prepare(mut worker, bad)) is .Err
         assert EntryProbe.invoke(worker.entry, 35, 0, 0) == 42
         assert prepare(mut worker, image)?.changed == 1
@@ -80,7 +80,7 @@ test "provider recipe, hidden fastcc edges, resident and cold replays of pinned 
 test "one provider accepts signature edits, divergent appends and older snapshots" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs, EntryProbe } {
-        let root = std.os.temp_dir("/tmp", "blood-layout")?
+        let root = std.os.temp_dir("/tmp", "bdc-layout")?
         defer { let _ = try std.os.remove_all(root) }
         let provider = fixture_provider(root)?.provider
         let worker = start(root, provider)?
@@ -90,9 +90,9 @@ test "one provider accepts signature edits, divergent appends and older snapshot
         let _ = prepare(mut worker, base)?
         let edited = base.clone()
         let entry = test_entry(0)
-        entry.abi = blood.digest("test.abi", b"int(void)")
+        entry.abi = bloody.digest("test.abi", b"int(void)")
         // mov eax, 42; ret. The new body ignores the old argument register.
-        stage(mut edited, [blood.dev.DevUnit { entry, code: [0xb8, 42, 0, 0, 0, 0xc3] }])?
+        stage(mut edited, [bloody.dev.DevUnit { entry, code: [0xb8, 42, 0, 0, 0, 0xc3] }])?
         let _ = prepare(mut worker, edited)?
         assert worker.arena.layout.slots[0].entry == entry
         assert EntryProbe.invoke(worker.entry, 10, 0, 0) == 42
@@ -101,10 +101,10 @@ test "one provider accepts signature edits, divergent appends and older snapshot
         let b = base.clone()
         let caller = test_call(0, 1)
         let leaf = test_increment([])
-        leaf.entry.id = blood.digest("test.entry", b"helper_a")
+        leaf.entry.id = bloody.digest("test.entry", b"helper_a")
         caller.relocs[0].target = .Function(leaf.entry)
         stage(mut a, [caller.clone(), leaf.clone()])?
-        leaf.entry.id = blood.digest("test.entry", b"helper_b")
+        leaf.entry.id = bloody.digest("test.entry", b"helper_b")
         leaf.code[2] = 7
         let stale = a.clone()
         stage(mut stale, [leaf.clone()])?
@@ -127,7 +127,7 @@ test "one provider accepts signature edits, divergent appends and older snapshot
 test "entry witnesses distinguish duplicate draws, unentered roots and wrong dispatch" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let root = std.os.temp_dir("/tmp", "blood-entry")?
+        let root = std.os.temp_dir("/tmp", "bdc-entry")?
         defer { let _ = try std.os.remove_all(root) }
         let provider = fixture_provider(root)?.provider
         let worker = start(root, provider)?
@@ -167,13 +167,13 @@ test "entry witnesses distinguish duplicate draws, unentered roots and wrong dis
 
 /// A direct body answering `answer`, with an identity and ABI that move per `generation`. The
 /// provider already calls this slot through its PLT stub, so only the table may change.
-fn gen_unit(slot: u32, generation: u64, answer: u8) -> blood.dev.DevUnit {
+fn gen_unit(slot: u32, generation: u64, answer: u8) -> bloody.dev.DevUnit {
     let tag = "$slot:$generation"
     // mov eax, answer; ret (fastcc i32; the argument is ignored)
-    blood.dev.DevUnit {
-        entry: blood.dev.Entry {
-            id: blood.digest("test.generation.entry", std.bytes.of_str(tag.clone())),
-            abi: blood.digest("test.generation.abi", std.bytes.of_str(tag)),
+    bloody.dev.DevUnit {
+        entry: bloody.dev.Entry {
+            id: bloody.digest("test.generation.entry", std.bytes.of_str(tag.clone())),
+            abi: bloody.digest("test.generation.abi", std.bytes.of_str(tag)),
             slot,
         },
         code: [0xb8, answer, 0, 0, 0, 0xc3],
@@ -183,7 +183,7 @@ fn gen_unit(slot: u32, generation: u64, answer: u8) -> blood.dev.DevUnit {
 test "a warm worker swaps generations when a slot's identity and ABI change" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs, EntryProbe } {
-        let root = std.os.temp_dir("/tmp", "blood-generation")?
+        let root = std.os.temp_dir("/tmp", "bdc-generation")?
         defer { let _ = try std.os.remove_all(root) }
         let provider = fixture_provider(root)?.provider
         let worker = start(root, provider)?
@@ -207,7 +207,7 @@ test "a warm worker swaps generations when a slot's identity and ABI change" {
 test "a snapshot that deletes slots replaces the generation" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs, EntryProbe } {
-        let root = std.os.temp_dir("/tmp", "blood-generation")?
+        let root = std.os.temp_dir("/tmp", "bdc-generation")?
         defer { let _ = try std.os.remove_all(root) }
         let provider = fixture_provider(root)?.provider
         let worker = start(root, provider)?
@@ -234,7 +234,7 @@ test "a snapshot that deletes slots replaces the generation" {
 test "a failed generation swap leaves the running arena and its slot table untouched" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs, EntryProbe } {
-        let root = std.os.temp_dir("/tmp", "blood-generation")?
+        let root = std.os.temp_dir("/tmp", "bdc-generation")?
         defer { let _ = try std.os.remove_all(root) }
         let provider = fixture_provider(root)?.provider
         let worker = start(root, provider)?
@@ -247,8 +247,8 @@ test "a failed generation swap leaves the running arena and its slot table untou
         // A second slot with the first's identity is refused by the assignment pass, so the fresh
         // arena never receives a complete generation and must be discarded.
         let bad = image.clone()
-        let duplicate = blood.dev.DevUnit {
-            entry: blood.dev.Entry { slot: 1, ..base_unit.entry },
+        let duplicate = bloody.dev.DevUnit {
+            entry: bloody.dev.Entry { slot: 1, ..base_unit.entry },
             code: [0xb8, 32, 0, 0, 0, 0xc3],
         }
         stage(mut bad, [duplicate])?
@@ -286,13 +286,13 @@ test "only typed capacity faults, never Fallback refusals, retry from a fresh ge
     let arena_full = try { let _ = reserve(Span {}, 16, 64, mut cursor)?; false } catch {
         CapacityKind.Arena => true
         CapacityKind.Got => false
-        blood.dev.Fallback { .. } => false
+        bloody.dev.Fallback { .. } => false
     }
     assert arena_full
     let oversized = try { let _ = reserve(Span {}, 80, 64, mut cursor)?; "" } catch {
         CapacityKind.Arena => ""
         CapacityKind.Got => ""
-        blood.dev.Fallback { reason } => reason
+        bloody.dev.Fallback { reason } => reason
     }
     assert oversized == "unit exceeds segment"
     let got_slots = (DATA - GOT) / 8
@@ -303,13 +303,13 @@ test "only typed capacity faults, never Fallback refusals, retry from a fresh ge
 test "cache_root enforces a private 0700 directory and rejects symlinks and loose modes" {
     if std.os.target_os() > 1u8 { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let root = std.os.temp_dir("/tmp", "blood-cache-root")?
+        let root = std.os.temp_dir("/tmp", "bdc-cache-root")?
         defer { let _ = try std.os.remove_all(root) }
         // Creates missing parents and a private 0700 leaf; idempotent on re-open.
         let nested = "$root/a/b/provider"
         let created = cache_root(nested)?
         assert created == std.sys.Fs.resolve(nested)?
-        assert std.sys.stat_mode(std.os.lstat(nested)?).to_u32() == blood.dev.PRIVATE_DIR_MODE
+        assert std.sys.stat_mode(std.os.lstat(nested)?).to_u32() == bloody.dev.PRIVATE_DIR_MODE
         assert cache_root(nested)? == created
         assert cache_root("$nested/")? == created
         // Rejects a 0755 directory (fchmod bypasses any restrictive umask).
@@ -343,13 +343,13 @@ test "cache_root enforces a private 0700 directory and rejects symlinks and loos
 test "start rejects a symlink, directory, or modified provider" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let root = std.os.temp_dir("/tmp", "blood-provider-toctou")?
+        let root = std.os.temp_dir("/tmp", "bdc-provider-toctou")?
         defer { let _ = try std.os.remove_all(root) }
         let provider = fixture_provider(root)?.provider
         let hex = provider.hex()
         // A symlink to the matching provider .so is refused via O_NOFOLLOW.
         let link_root = "$root/via-link"
-        std.os.mkdir(link_root, blood.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.mkdir(link_root, bloody.dev.PRIVATE_DIR_CREATE_MODE)?
         let link_dir = std.os.DirFd.open_dir(link_root)?
         defer std.os.DirFd.close_quiet(move link_dir)
         std.os.symlinkat("$root/$hex.so", link_dir, "$hex.so")?
@@ -359,15 +359,15 @@ test "start rejects a symlink, directory, or modified provider" {
         }
         // A non-regular entry at the provider path is refused via fstat.
         let dir_root = "$root/via-dir"
-        std.os.mkdir(dir_root, blood.dev.PRIVATE_DIR_CREATE_MODE)?
-        std.os.mkdir("$dir_root/$hex.so", blood.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.mkdir(dir_root, bloody.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.mkdir("$dir_root/$hex.so", bloody.dev.PRIVATE_DIR_CREATE_MODE)?
         match (try start(dir_root, provider)) {
             .Err(e) => assert e.reason == "not a regular file: $hex.so",
             .Ok(w) => { stop(w); assert false },
         }
         // Tampered bytes fail the digest check on the open descriptor.
         let bad_root = "$root/via-bad"
-        std.os.mkdir(bad_root, blood.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.mkdir(bad_root, bloody.dev.PRIVATE_DIR_CREATE_MODE)?
         std.sys.Fs.write("$bad_root/$hex.so", std.bytes.of_str("tampered"))?
         match (try start(bad_root, provider)) {
             .Err(e) => assert e.reason == "provider content changed",
@@ -379,7 +379,7 @@ test "start rejects a symlink, directory, or modified provider" {
 test "start, stage and preflight reject a provider directory widened to 0755" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let root = std.os.temp_dir("/tmp", "blood-provider-mode")?
+        let root = std.os.temp_dir("/tmp", "bdc-provider-mode")?
         defer { let _ = try std.os.remove_all(root) }
         let provider = fixture_provider(root)?.provider
         let initial = start(root, provider)?
@@ -405,7 +405,7 @@ test "start, stage and preflight reject a provider directory widened to 0755" {
 test "start keeps distinct concurrent and nodelete-pinned providers isolated across recycled fds" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs, EntryProbe } {
-        let root = std.os.temp_dir("/tmp", "blood-provider-alias")?
+        let root = std.os.temp_dir("/tmp", "bdc-provider-alias")?
         defer { let _ = try std.os.remove_all(root) }
         let p1 = fixture_provider_with(root, 10i32, [])?.provider
         let p2 = fixture_provider_with(root, 30i32, [])?.provider
@@ -426,7 +426,7 @@ test "start keeps distinct concurrent and nodelete-pinned providers isolated acr
             let _ = prepare(mut w2, img2)?
             assert EntryProbe.invoke(w1.entry, 5, 0, 0) == 15
             assert EntryProbe.invoke(w2.entry, 5, 0, 0) == 35
-            // Re-invoking w1 proves loading and preparing w2 did not overwrite w1's blood_dev_plt.
+            // Re-invoking w1 proves loading and preparing w2 did not overwrite w1's bloody_dev_plt.
             let img2b = Image { root: root.clone(), provider: p2, roots: .Program(true) }
             stage(mut img2b, [gen_unit(0, 1, 99)])?
             let _ = prepare(mut w2, img2b)?
@@ -466,23 +466,23 @@ priv fn l1_fixture_ir(tag: i32) -> str {
     ir.push("@g_argv = global ptr null, align 8\n")
     ir.push("@g_arena = global ptr null, align 8\n")
     ir.push("@g_tag = constant i32 $tag, align 4\n")
-    ir.push("define void @blood_dev_rt_init() { ret void }\n")
-    ir.push("define ptr @blood_dev_argc_address() { ret ptr @g_argc }\n")
-    ir.push("define ptr @blood_dev_argv_address() { ret ptr @g_argv }\n")
-    ir.push("define ptr @blood_dev_arena_base_address() { ret ptr @g_arena }\n")
-    ir.push("define void @blood_dev_arena_restore(i64 %x) { ret void }\n")
+    ir.push("define void @bloody_dev_rt_init() { ret void }\n")
+    ir.push("define ptr @bloody_dev_argc_address() { ret ptr @g_argc }\n")
+    ir.push("define ptr @bloody_dev_argv_address() { ret ptr @g_argv }\n")
+    ir.push("define ptr @bloody_dev_arena_base_address() { ret ptr @g_arena }\n")
+    ir.push("define void @bloody_dev_arena_restore(i64 %x) { ret void }\n")
     ir
 }
 
-priv fn l1_fixture_draft(key_tag: u64) -> blood.dev.Layer1Exports {
-    blood.dev.Layer1Exports {
-        key: blood.Hash { a: key_tag, b: 1u64, c: 2u64, d: 3u64 },
+priv fn l1_fixture_draft(key_tag: u64) -> bloody.dev.Layer1Exports {
+    bloody.dev.Layer1Exports {
+        key: bloody.Hash { a: key_tag, b: 1u64, c: 2u64, d: 3u64 },
         target: "x86_64-unknown-linux-gnu",
         lib_name: "",
-        lib_digest: blood.zero_hash(),
+        lib_digest: bloody.zero_hash(),
         has_arena_release: false,
         has_buf_flush: false,
-        symbols: [blood.dev.Layer1Export { raw_sym: "blood_dev_rt_init", dyn_sym: "blood_dev_rt_init", kind: .Direct }],
+        symbols: [bloody.dev.Layer1Export { raw_sym: "bloody_dev_rt_init", dyn_sym: "bloody_dev_rt_init", kind: .Direct }],
     }
 }
 
@@ -491,8 +491,8 @@ test "layer1: digest-bound SONAME, shim image, worker identity, and verified pre
     provide { std.os.Libc, std.sys.Host, LocalSys, JitSys } {
         let cc = compiler.ir_judge_cc()
         assert cc != ""
-        let version = blood.emit.probe_cc(cc.clone(), blood.drive_core.EmitPurpose.Test)?.version
-        let root = std.os.temp_dir("/tmp", "blood-l1-bind")?
+        let version = bloody.emit.probe_cc(cc.clone(), bloody.drive_core.EmitPurpose.Test)?.version
+        let root = std.os.temp_dir("/tmp", "bdc-l1-bind")?
         defer { let _ = try std.os.remove_all(root) }
         let obj_root = cache_root("$root/obj")?
         let prov_root = cache_root("$root/prov")?
@@ -503,14 +503,14 @@ test "layer1: digest-bound SONAME, shim image, worker identity, and verified pre
         let man_a = publish_layer1_dir(l1_dir.clone(), "$obj_root/${p_a.provider.hex()}.so", l1_fixture_draft(1u64))?
         let man_b = publish_layer1_dir(l1_dir.clone(), "$obj_root/${p_b.provider.hex()}.so", l1_fixture_draft(2u64))?
         assert man_a.lib_name != man_b.lib_name
-        assert man_a.lib_name != "libblood_rt_dev.so"
+        assert man_a.lib_name != "libbloody_rt_dev.so"
         assert layer1_so_name_digest(man_a.lib_name) is .Some(_)
         assert layer1_so_name_digest(man_b.lib_name) is .Some(_)
         assert man_a.lib_digest != man_b.lib_digest
 
         let bind_a = Layer1Binding { dir: l1_dir.clone(), lib_name: man_a.lib_name.clone(), lib_digest: man_a.lib_digest, require_private: true }
         let bind_b = Layer1Binding { dir: l1_dir.clone(), lib_name: man_b.lib_name.clone(), lib_digest: man_b.lib_digest, require_private: true }
-        let bind_a_rebuilt = Layer1Binding { lib_digest: blood.Hash { a: man_a.lib_digest.a ^ 1u64, ..man_a.lib_digest }, ..bind_a.clone() }
+        let bind_a_rebuilt = Layer1Binding { lib_digest: bloody.Hash { a: man_a.lib_digest.a ^ 1u64, ..man_a.lib_digest }, ..bind_a.clone() }
         let ir_a = thin_shim_ir(0u32, false, ["main"], [], false, false, bind_a)?
         let ir_b = thin_shim_ir(0u32, false, ["main"], [], false, false, bind_b)?
         let ir_a_rebuilt = thin_shim_ir(0u32, false, ["main"], [], false, false, bind_a_rebuilt)?
@@ -556,30 +556,30 @@ test "layer1: digest-bound SONAME, shim image, worker identity, and verified pre
         assert (try verify_provider_layer1(prov_root.clone(), shim_a)) is .Err
         std.sys.Fs.write(l1_a_path.clone(), saved_a)?
 
-        // Replacing a digest-named library with only a generic libblood_rt_dev.so fails closed.
-        std.sys.Fs.rename(l1_a_path.clone(), "$l1_dir/libblood_rt_dev.so")?
+        // Replacing a digest-named library with only a generic libbloody_rt_dev.so fails closed.
+        std.sys.Fs.rename(l1_a_path.clone(), "$l1_dir/libbloody_rt_dev.so")?
         assert (try start(prov_root.clone(), shim_a)) is .Err
-        std.sys.Fs.rename("$l1_dir/libblood_rt_dev.so", l1_a_path)?
+        std.sys.Fs.rename("$l1_dir/libbloody_rt_dev.so", l1_a_path)?
 
-        // A shim linking Layer 1 (digest-named or generic) without @blood_dev_layer1_binding is rejected.
-        let unbound_ir: str = "@blood_dev_plt = protected global ptr null, align 8\ndefine i32 @blood_dev_entry(i32 %n, ptr %a, ptr %e) { ret i32 0 }\n"
+        // A shim linking Layer 1 (digest-named or generic) without @bloody_dev_layer1_binding is rejected.
+        let unbound_ir: str = "@bloody_dev_plt = protected global ptr null, align 8\ndefine i32 @bloody_dev_entry(i32 %n, ptr %a, ptr %e) { ret i32 0 }\n"
         let unbound = provision(prov_root.clone(), ProviderInput { modules: [unbound_ir.clone()], clang: cc.clone(), toolchain: version.clone(), dependencies: [], link_args: thin_shim_link_args(l1_dir.clone(), man_a.lib_name.clone())?, workers: 1u64 })?.provider
         assert (try start(prov_root.clone(), unbound)) is .Err
 
         let gen_dir = cache_root("$root/gen")?
         let gen_c = "$root/gen.c"
-        std.sys.Fs.write(gen_c.clone(), std.bytes.of_str("int blood_gen_probe(void) { return 1; }\n"))?
-        let gen_so = "$gen_dir/libblood_rt_dev.so"
+        std.sys.Fs.write(gen_c.clone(), std.bytes.of_str("int bloody_gen_probe(void) { return 1; }\n"))?
+        let gen_so = "$gen_dir/libbloody_rt_dev.so"
         let gen_cmd = std.sys.command(cc.clone())
-        gen_cmd.args = ["-shared", "-fPIC", "-Wl,-soname,libblood_rt_dev.so", gen_c, "-o", gen_so]
+        gen_cmd.args = ["-shared", "-fPIC", "-Wl,-soname,libbloody_rt_dev.so", gen_c, "-o", gen_so]
         assert std.sys.Process.run_status(gen_cmd)?.status == .Code(0)
-        let unbound_gen = provision(prov_root.clone(), ProviderInput { modules: [unbound_ir], clang: cc.clone(), toolchain: version, dependencies: [], link_args: ["-L$gen_dir", "-Wl,--no-as-needed", "-l:libblood_rt_dev.so", "-Wl,-rpath,$gen_dir"], workers: 1u64 })?.provider
+        let unbound_gen = provision(prov_root.clone(), ProviderInput { modules: [unbound_ir], clang: cc.clone(), toolchain: version, dependencies: [], link_args: ["-L$gen_dir", "-Wl,--no-as-needed", "-l:libbloody_rt_dev.so", "-Wl,-rpath,$gen_dir"], workers: 1u64 })?.provider
         assert (try start(prov_root.clone(), unbound_gen)) is .Err
 
         // A different-inode library preloaded with the same DT_SONAME fails closed.
         let rogue_c = "$root/rogue.c"
         let rogue_so = "$root/rogue.so"
-        std.sys.Fs.write(rogue_c.clone(), std.bytes.of_str("int blood_rogue_probe(void) { return 99; }\n"))?
+        std.sys.Fs.write(rogue_c.clone(), std.bytes.of_str("int bloody_rogue_probe(void) { return 99; }\n"))?
         let rogue_cmd = std.sys.command(cc)
         rogue_cmd.args = ["-shared", "-fPIC", "-Wl,-soname,${man_a.lib_name}", rogue_c, "-o", rogue_so.clone()]
         assert std.sys.Process.run_status(rogue_cmd)?.status == .Code(0)
@@ -596,7 +596,7 @@ test "layer1: digest-bound SONAME, shim image, worker identity, and verified pre
 test "provider, digest, staged output, and private roots reject group writable modes and symlinks" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let root = std.os.temp_dir("/tmp", "blood-provider-modes")?
+        let root = std.os.temp_dir("/tmp", "bdc-provider-modes")?
         defer { let _ = try std.os.remove_all(root) }
         let provisioned = fixture_provider(root)?
         let provider = provisioned.provider
@@ -615,9 +615,9 @@ test "provider, digest, staged output, and private roots reject group writable m
         let restored = start(root.clone(), provider)?
         stop(restored)
         // Group-writable digest files are rejected by read_digest_at.
-        let id = blood.Hash { a: 1u64, b: 2u64, c: 3u64, d: 4u64 }
+        let id = bloody.Hash { a: 1u64, b: 2u64, c: 3u64, d: 4u64 }
         let digest_path = "$root/test.digest"
-        std.sys.Fs.write(digest_path.clone(), blood.dev.encode(id))?
+        std.sys.Fs.write(digest_path.clone(), bloody.dev.encode(id))?
         let dfd = std.os.DirFd.open_dir_nofollow(root.clone())?
         defer std.os.DirFd.close_quiet(move dfd)
         test_chmod(digest_path, 420u32)? // 0644
@@ -630,33 +630,33 @@ test "provider, digest, staged output, and private roots reject group writable m
         let staged = "$root/staged.o"
         std.sys.Fs.write(staged.clone(), std.bytes.of_str("obj"))?
         test_chmod(staged, 436u32)?
-        blood.dev.tighten_staged_regular(staged.clone(), 420u32)?
+        bloody.dev.tighten_staged_regular(staged.clone(), 420u32)?
         assert (std.sys.stat_mode(std.os.lstat(staged.clone())?).to_u32() & 0xfffu32) == 420u32
         // A restrictive umask (0077) leaves a 0600 staged output owner-only; tightening never widens.
         test_chmod(staged, 384u32)? // 0600
-        blood.dev.tighten_staged_regular(staged, 420u32)? // 0644
+        bloody.dev.tighten_staged_regular(staged, 420u32)? // 0644
         assert (std.sys.stat_mode(std.os.lstat(staged)?).to_u32() & 0xfffu32) == 384u32
         test_chmod(staged, 448u32)? // 0700
-        blood.dev.tighten_staged_regular(staged, LAUNCHER_MODE)? // 0755
+        bloody.dev.tighten_staged_regular(staged, LAUNCHER_MODE)? // 0755
         assert (std.sys.stat_mode(std.os.lstat(staged)?).to_u32() & 0xfffu32) == 448u32
         // Special bits (sticky/setuid/setgid) are never retained by tightening.
         test_chmod(staged, 932u32)? // 01644
         assert (std.sys.stat_mode(std.os.lstat(staged)?).to_u32() & 0xfffu32) == 932u32
-        blood.dev.tighten_staged_regular(staged, 420u32)? // 0644
+        bloody.dev.tighten_staged_regular(staged, 420u32)? // 0644
         assert (std.sys.stat_mode(std.os.lstat(staged)?).to_u32() & 0xfffu32) == 420u32
         let sym_staged = "$root/staged-link.o"
         std.os.symlink(staged.clone(), sym_staged.clone())?
-        assert (try blood.dev.tighten_staged_regular(sym_staged, 420u32)) is .Err
+        assert (try bloody.dev.tighten_staged_regular(sym_staged, 420u32)) is .Err
         // open_private_dir (propagated by link_provider before publishing link recipes) rejects symlink roots.
         let real_root = "$root/real-root"
-        std.os.mkdir(real_root.clone(), blood.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.mkdir(real_root.clone(), bloody.dev.PRIVATE_DIR_CREATE_MODE)?
         let link_root = "$root/link-root"
         std.os.symlink(real_root.clone(), link_root.clone())?
-        match (try blood.dev.open_private_dir(link_root)) {
+        match (try bloody.dev.open_private_dir(link_root)) {
             .Ok(d) => { std.os.DirFd.close_quiet(move d); assert false },
             .Err(_) => (),
         }
-        match (try blood.dev.open_private_dir(real_root)) {
+        match (try bloody.dev.open_private_dir(real_root)) {
             .Ok(d) => std.os.DirFd.close_quiet(move d),
             .Err(_) => assert false,
         }
@@ -666,13 +666,13 @@ test "provider, digest, staged output, and private roots reject group writable m
 test "read_unit rejects symlinked and group or world writable unit files" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let root = std.os.temp_dir("/tmp", "blood-unit-hardening")?
+        let root = std.os.temp_dir("/tmp", "bdc-unit-hardening")?
         defer { let _ = try std.os.remove_all(root) }
         let provider = fixture_provider(root)?.provider
         let image = Image { root: root.clone(), provider, roots: .Program(true) }
         stage(mut image, [fixture_unit()])?
         let unit_path = "$root/${image.bodies[0].hex()}.unit"
-        let dir = blood.dev.open_private_dir(root.clone())?
+        let dir = bloody.dev.open_private_dir(root.clone())?
         defer std.os.DirFd.close_quiet(move dir)
         assert (try read_unit(image, 0u64)) is .Ok
         assert (try read_unit_from_dir(dir, image.bodies[0], 0u64)) is .Ok
@@ -690,7 +690,7 @@ test "read_unit rejects symlinked and group or world writable unit files" {
         let link_image = Image { root: link_root, provider, roots: .Program(true) }
         assert (try read_unit(link_image, 0u64)) is .Err
         let loose_root = "$root/loose-root"
-        std.os.mkdir(loose_root, blood.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.mkdir(loose_root, bloody.dev.PRIVATE_DIR_CREATE_MODE)?
         let loose_dir = std.os.DirFd.open_dir_nofollow(loose_root)?
         defer std.os.DirFd.close_quiet(move loose_dir)
         std.os.fchmod(loose_dir.raw_fd(), 488u32)? // 0750
@@ -707,7 +707,7 @@ test "read_unit rejects symlinked and group or world writable unit files" {
 test "lock_provider creates a 0600 lock under a private DirFd and rejects symlinks and loose modes" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let root = std.os.temp_dir("/tmp", "blood-provider-lock")?
+        let root = std.os.temp_dir("/tmp", "bdc-provider-lock")?
         defer { let _ = try std.os.remove_all(root) }
         let lock_path = "$root/provider.lock"
         let lock = lock_provider(root)?
@@ -737,7 +737,7 @@ test "lock_provider creates a 0600 lock under a private DirFd and rejects symlin
             .Ok(fd) => { std.os.close_quiet(move fd); assert false },
         }
         let loose_root = "$root/loose-root"
-        std.os.mkdir(loose_root, blood.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.mkdir(loose_root, bloody.dev.PRIVATE_DIR_CREATE_MODE)?
         let loose_dir = std.os.DirFd.open_dir_nofollow(loose_root)?
         defer std.os.DirFd.close_quiet(move loose_dir)
         std.os.fchmod(loose_dir.raw_fd(), 488u32)? // 0750
@@ -751,51 +751,51 @@ test "lock_provider creates a 0600 lock under a private DirFd and rejects symlin
 test "digest helpers enforce bounded streaming caps including empty files" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let root = std.os.temp_dir("/tmp", "blood-digest-cap")?
+        let root = std.os.temp_dir("/tmp", "bdc-digest-cap")?
         defer { let _ = try std.os.remove_all(root) }
         std.sys.Fs.write("$root/four", std.bytes.of_str("abcd"))?
         std.sys.Fs.write("$root/five", std.bytes.of_str("abcde"))?
         std.sys.Fs.write("$root/empty", std.bytes.of_str(""))?
-        let dir = blood.dev.open_private_dir(root)?
+        let dir = bloody.dev.open_private_dir(root)?
         defer std.os.DirFd.close_quiet(move dir)
-        let fd4 = blood.dev.open_regular_at(dir, "four", true)?
+        let fd4 = bloody.dev.open_regular_at(dir, "four", true)?
         defer std.os.close_quiet(move fd4)
-        assert blood.dev.hash_fd_bounded(fd4, "$root/four", .Some(FILE_DOMAIN), 4u64)? == blood.digest(FILE_DOMAIN, b"abcd")
-        assert (try blood.dev.hash_fd_bounded(fd4, "$root/four", .Some(FILE_DOMAIN), 3u64)) is .Err
-        let fd5 = blood.dev.open_regular_at(dir, "five", true)?
+        assert bloody.dev.hash_fd_bounded(fd4, "$root/four", .Some(FILE_DOMAIN), 4u64)? == bloody.digest(FILE_DOMAIN, b"abcd")
+        assert (try bloody.dev.hash_fd_bounded(fd4, "$root/four", .Some(FILE_DOMAIN), 3u64)) is .Err
+        let fd5 = bloody.dev.open_regular_at(dir, "five", true)?
         defer std.os.close_quiet(move fd5)
-        assert (try blood.dev.hash_fd_bounded(fd5, "$root/five", .Some(FILE_DOMAIN), 4u64)) is .Err
-        let fd0 = blood.dev.open_regular_at(dir, "empty", true)?
+        assert (try bloody.dev.hash_fd_bounded(fd5, "$root/five", .Some(FILE_DOMAIN), 4u64)) is .Err
+        let fd0 = bloody.dev.open_regular_at(dir, "empty", true)?
         defer std.os.close_quiet(move fd0)
-        assert blood.dev.hash_fd_bounded(fd0, "$root/empty", .Some(FILE_DOMAIN), 4u64)? == blood.digest(FILE_DOMAIN, b"")
-        assert verified_file_output_digest_bounded(root, "four", 4u64, FILE_DOMAIN, blood.digest(FILE_DOMAIN, b"abcd"), UNIT_DOMAIN) == .Some(blood.digest(UNIT_DOMAIN, b"abcd"))
-        assert verified_file_output_digest_bounded(root, "four", 3u64, FILE_DOMAIN, blood.digest(FILE_DOMAIN, b"abcd"), UNIT_DOMAIN) is .None
-        assert verified_file_output_digest_bounded(root, "five", 4u64, FILE_DOMAIN, blood.digest(FILE_DOMAIN, b"abcde"), UNIT_DOMAIN) is .None
-        assert verified_file_output_digest_bounded(root, "empty", 4u64, FILE_DOMAIN, blood.digest(FILE_DOMAIN, b""), UNIT_DOMAIN) == .Some(blood.digest(UNIT_DOMAIN, b""))
-        assert verified_file_output_digest(root, "four", FILE_DOMAIN, blood.digest(FILE_DOMAIN, b"abcd"), UNIT_DOMAIN) == .Some(blood.digest(UNIT_DOMAIN, b"abcd"))
-        let fd_ok = blood.dev.open_regular_at(dir, "four", true)?
+        assert bloody.dev.hash_fd_bounded(fd0, "$root/empty", .Some(FILE_DOMAIN), 4u64)? == bloody.digest(FILE_DOMAIN, b"")
+        assert verified_file_output_digest_bounded(root, "four", 4u64, FILE_DOMAIN, bloody.digest(FILE_DOMAIN, b"abcd"), UNIT_DOMAIN) == .Some(bloody.digest(UNIT_DOMAIN, b"abcd"))
+        assert verified_file_output_digest_bounded(root, "four", 3u64, FILE_DOMAIN, bloody.digest(FILE_DOMAIN, b"abcd"), UNIT_DOMAIN) is .None
+        assert verified_file_output_digest_bounded(root, "five", 4u64, FILE_DOMAIN, bloody.digest(FILE_DOMAIN, b"abcde"), UNIT_DOMAIN) is .None
+        assert verified_file_output_digest_bounded(root, "empty", 4u64, FILE_DOMAIN, bloody.digest(FILE_DOMAIN, b""), UNIT_DOMAIN) == .Some(bloody.digest(UNIT_DOMAIN, b""))
+        assert verified_file_output_digest(root, "four", FILE_DOMAIN, bloody.digest(FILE_DOMAIN, b"abcd"), UNIT_DOMAIN) == .Some(bloody.digest(UNIT_DOMAIN, b"abcd"))
+        let fd_ok = bloody.dev.open_regular_at(dir, "four", true)?
         defer std.os.close_quiet(move fd_ok)
-        assert verified_fd_output_digest(fd_ok, "$root/four", 4u64, false, FILE_DOMAIN, blood.digest(FILE_DOMAIN, b"abcd"), UNIT_DOMAIN)? == .Some(blood.digest(UNIT_DOMAIN, b"abcd"))
-        let fd_cap3 = blood.dev.open_regular_at(dir, "four", true)?
+        assert verified_fd_output_digest(fd_ok, "$root/four", 4u64, false, FILE_DOMAIN, bloody.digest(FILE_DOMAIN, b"abcd"), UNIT_DOMAIN)? == .Some(bloody.digest(UNIT_DOMAIN, b"abcd"))
+        let fd_cap3 = bloody.dev.open_regular_at(dir, "four", true)?
         defer std.os.close_quiet(move fd_cap3)
-        assert verified_fd_output_digest(fd_cap3, "$root/four", 3u64, false, FILE_DOMAIN, blood.digest(FILE_DOMAIN, b"abcd"), UNIT_DOMAIN)? is .None
-        let fd_wrong = blood.dev.open_regular_at(dir, "four", true)?
+        assert verified_fd_output_digest(fd_cap3, "$root/four", 3u64, false, FILE_DOMAIN, bloody.digest(FILE_DOMAIN, b"abcd"), UNIT_DOMAIN)? is .None
+        let fd_wrong = bloody.dev.open_regular_at(dir, "four", true)?
         defer std.os.close_quiet(move fd_wrong)
-        assert verified_fd_output_digest(fd_wrong, "$root/four", 4u64, false, FILE_DOMAIN, blood.zero_hash(), UNIT_DOMAIN)? is .None
-        let fd_empty0 = blood.dev.open_regular_at(dir, "empty", true)?
+        assert verified_fd_output_digest(fd_wrong, "$root/four", 4u64, false, FILE_DOMAIN, bloody.zero_hash(), UNIT_DOMAIN)? is .None
+        let fd_empty0 = bloody.dev.open_regular_at(dir, "empty", true)?
         defer std.os.close_quiet(move fd_empty0)
-        assert verified_fd_output_digest(fd_empty0, "$root/empty", 4u64, false, FILE_DOMAIN, blood.digest(FILE_DOMAIN, b""), UNIT_DOMAIN)? is .None
-        let fd_empty1 = blood.dev.open_regular_at(dir, "empty", true)?
+        assert verified_fd_output_digest(fd_empty0, "$root/empty", 4u64, false, FILE_DOMAIN, bloody.digest(FILE_DOMAIN, b""), UNIT_DOMAIN)? is .None
+        let fd_empty1 = bloody.dev.open_regular_at(dir, "empty", true)?
         defer std.os.close_quiet(move fd_empty1)
-        assert verified_fd_output_digest(fd_empty1, "$root/empty", 4u64, true, FILE_DOMAIN, blood.digest(FILE_DOMAIN, b""), UNIT_DOMAIN)? == .Some(blood.digest(UNIT_DOMAIN, b""))
+        assert verified_fd_output_digest(fd_empty1, "$root/empty", 4u64, true, FILE_DOMAIN, bloody.digest(FILE_DOMAIN, b""), UNIT_DOMAIN)? == .Some(bloody.digest(UNIT_DOMAIN, b""))
     }
 }
 
 /// Write `raw` as a digest-valid `.units` manifest under `root` and report whether
 /// `verify_units_manifest` rejects it on structure rather than digest.
 priv fn units_manifest_rejects_raw(root: str, raw: Vec<u8>, out_domain: str) -> bool needs { std.os.Libc, std.sys.Fs } fails { std.sys.IoError } {
-    let manifest_id = blood.digest(UNITS_MANIFEST_DOMAIN, raw.view_of())
-    let out_d = blood.digest(out_domain, raw.view_of())
+    let manifest_id = bloody.digest(UNITS_MANIFEST_DOMAIN, raw.view_of())
+    let out_d = bloody.digest(out_domain, raw.view_of())
     let name = "${manifest_id.hex()}.units"
     std.sys.Fs.write("$root/$name", raw)?
     !verify_units_manifest(root, name, out_domain, out_d)
@@ -804,15 +804,15 @@ priv fn units_manifest_rejects_raw(root: str, raw: Vec<u8>, out_domain: str) -> 
 test "units manifest stages and verifies >256 bodies, rejects missing, symlink, tamper, mode, and unsettled drift" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let root = std.os.temp_dir("/tmp", "blood-units-manifest")?
+        let root = std.os.temp_dir("/tmp", "bdc-units-manifest")?
         defer { let _ = try std.os.remove_all(root) }
-        let _ = blood.dev.ensure_private_dir(root.clone())?
-        let out_domain = blood.emit.dev_output_file_domain()
-        let bodies: Vec<blood.Hash> = Vec.with_capacity(301u64)
+        let _ = bloody.dev.ensure_private_dir(root.clone())?
+        let out_domain = bloody.emit.dev_output_file_domain()
+        let bodies: Vec<bloody.Hash> = Vec.with_capacity(301u64)
         let names: Vec<str> = Vec.with_capacity(300u64)
         for i in 0u64..300u64 {
             let raw = std.bytes.of_str("unit-$i")
-            let h = blood.digest(UNIT_DOMAIN, raw.view_of())
+            let h = bloody.digest(UNIT_DOMAIN, raw.view_of())
             let name = "${h.hex()}.unit"
             std.sys.Fs.write("$root/$name", raw)?
             bodies.push(h)
@@ -870,10 +870,10 @@ test "units manifest stages and verifies >256 bodies, rejects missing, symlink, 
         assert !verify_units_manifest(root.clone(), name4.clone(), out_domain.clone(), out_d4)
         std.sys.Fs.write("$root/$name4", orig)?
         assert verify_units_manifest(root.clone(), name4.clone(), out_domain.clone(), out_d4)
-        assert !verify_units_manifest(root.clone(), name4.clone(), out_domain.clone(), blood.zero_hash())
+        assert !verify_units_manifest(root.clone(), name4.clone(), out_domain.clone(), bloody.zero_hash())
         assert !verify_units_manifest(root.clone(), "../x", out_domain.clone(), out_d4)
         assert !verify_units_manifest(root.clone(), "abc", out_domain.clone(), out_d4)
-        let empty: Vec<blood.Hash> = []
+        let empty: Vec<bloody.Hash> = []
         assert stage_units_manifest(root.clone(), empty, cut_sec, 0i64, out_domain.clone()) is .None
 
         // Digest-valid malformed manifests fail structural checks rather than digest checks.
@@ -941,19 +941,19 @@ test "units manifest stages and verifies >256 bodies, rejects missing, symlink, 
 test "stage_with_limit rejects oversized units before writing or mutating the image" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let root = std.os.temp_dir("/tmp", "blood-stage-limit")?
+        let root = std.os.temp_dir("/tmp", "bdc-stage-limit")?
         defer { let _ = try std.os.remove_all(root) }
-        let _ = blood.dev.ensure_private_dir(root.clone())?
-        let provider = blood.zero_hash()
+        let _ = bloody.dev.ensure_private_dir(root.clone())?
+        let provider = bloody.zero_hash()
         let u0 = test_call(0, 1)
         let padding: Vec<u8> = []
         for _ in 0..256u64 { padding.push(0x90u8) }
         let u1 = test_increment(padding)
-        let encoded0 = blood.dev.encode(u0.clone())
-        let encoded1 = blood.dev.encode(u1.clone())
+        let encoded0 = bloody.dev.encode(u0.clone())
+        let encoded1 = bloody.dev.encode(u1.clone())
         assert encoded1.len() > encoded0.len()
-        let id0 = blood.digest(UNIT_DOMAIN, encoded0.view_of())
-        let id1 = blood.digest(UNIT_DOMAIN, encoded1.view_of())
+        let id0 = bloody.digest(UNIT_DOMAIN, encoded0.view_of())
+        let id1 = bloody.digest(UNIT_DOMAIN, encoded1.view_of())
         let unit0_path = "$root/${id0.hex()}.unit"
         let unit1_path = "$root/${id1.hex()}.unit"
         let image = Image { root: root.clone(), provider, roots: .Program(true) }
@@ -968,15 +968,15 @@ test "stage_with_limit rejects oversized units before writing or mutating the im
         assert std.sys.Fs.exists(unit0_path)?
         assert std.sys.Fs.exists(unit1_path)?
         // A rejected edit on a non-empty image leaves bodies and unit files unchanged.
-        let edit_root = std.os.temp_dir("/tmp", "blood-stage-limit-edit")?
+        let edit_root = std.os.temp_dir("/tmp", "bdc-stage-limit-edit")?
         defer { let _ = try std.os.remove_all(edit_root) }
-        let _ = blood.dev.ensure_private_dir(edit_root.clone())?
+        let _ = bloody.dev.ensure_private_dir(edit_root.clone())?
         let edit_image = Image { root: edit_root.clone(), provider, roots: .Program(true) }
         stage_with_limit(mut edit_image, [u0], encoded1.len())?
         assert edit_image.bodies.len() == 1u64 && edit_image.bodies[0] == id0
         let u0_edit = test_call(0, 1)
         u0_edit.code.push(0x90u8)
-        let edit_id0 = blood.digest(UNIT_DOMAIN, blood.dev.encode(u0_edit.clone()).view_of())
+        let edit_id0 = bloody.digest(UNIT_DOMAIN, bloody.dev.encode(u0_edit.clone()).view_of())
         let edit_unit0_path = "$edit_root/${edit_id0.hex()}.unit"
         let edit_unit1_path = "$edit_root/${id1.hex()}.unit"
         let rejected_edit = try stage_with_limit(mut edit_image, [u0_edit, u1], encoded1.len() - 1u64)
@@ -984,16 +984,16 @@ test "stage_with_limit rejects oversized units before writing or mutating the im
         assert edit_image.bodies.len() == 1u64 && edit_image.bodies[0] == id0
         assert !std.sys.Fs.exists(edit_unit0_path)?
         assert !std.sys.Fs.exists(edit_unit1_path)?
-        // pub stage uses blood.dev.MAX_PACKET_BYTES and rejects oversized code before any write.
-        let big_root = std.os.temp_dir("/tmp", "blood-stage-limit-big")?
+        // pub stage uses bloody.dev.MAX_PACKET_BYTES and rejects oversized code before any write.
+        let big_root = std.os.temp_dir("/tmp", "bdc-stage-limit-big")?
         defer { let _ = try std.os.remove_all(big_root) }
-        let _ = blood.dev.ensure_private_dir(big_root.clone())?
+        let _ = bloody.dev.ensure_private_dir(big_root.clone())?
         let big_stage = Image { root: big_root.clone(), provider, roots: .Program(true) }
-        let oversize = blood.dev.DevUnit {
+        let oversize = bloody.dev.DevUnit {
             entry: test_entry(0),
-            code: std.bytes.Bytes.zeroed(blood.dev.MAX_PACKET_BYTES + 1u64).into_vec(),
+            code: std.bytes.Bytes.zeroed(bloody.dev.MAX_PACKET_BYTES + 1u64).into_vec(),
         }
-        let big_id = blood.digest(UNIT_DOMAIN, blood.dev.encode(oversize.clone()).view_of())
+        let big_id = bloody.digest(UNIT_DOMAIN, bloody.dev.encode(oversize.clone()).view_of())
         let big_path = "$big_root/${big_id.hex()}.unit"
         let big_res = try stage(mut big_stage, [oversize])
         assert big_res is .Err(e) && e.reason == "unit 0 exceeds maximum size"
@@ -1005,17 +1005,17 @@ test "stage_with_limit rejects oversized units before writing or mutating the im
 test "verify_unit_at and units manifest enforce unit size ceilings" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let root = std.os.temp_dir("/tmp", "blood-unit-limit")?
+        let root = std.os.temp_dir("/tmp", "bdc-unit-limit")?
         defer { let _ = try std.os.remove_all(root) }
-        let _ = blood.dev.ensure_private_dir(root.clone())?
-        let out_domain = blood.emit.dev_output_file_domain()
+        let _ = bloody.dev.ensure_private_dir(root.clone())?
+        let out_domain = bloody.emit.dev_output_file_domain()
         let raw = std.bytes.of_str("unit-small")
-        let body = blood.digest(UNIT_DOMAIN, raw.view_of())
+        let body = bloody.digest(UNIT_DOMAIN, raw.view_of())
         let uname = "${body.hex()}.unit"
         std.sys.Fs.write("$root/$uname", raw)?
-        let dir = blood.dev.open_private_dir(root.clone())?
+        let dir = bloody.dev.open_private_dir(root.clone())?
         defer std.os.DirFd.close_quiet(move dir)
-        let want_uid = blood.dev.checked_worker_uid()?
+        let want_uid = bloody.dev.checked_worker_uid()?
         let name_buf = std.bytes.Bytes.zeroed(70u64)
         write_unit_hex_name(body, mut name_buf)
         let rbuf = std.bytes.Bytes.zeroed(65536u64)
@@ -1026,14 +1026,14 @@ test "verify_unit_at and units manifest enforce unit size ceilings" {
         let .Some((mname, _)) = stage_units_manifest(root.clone(), [body], std.i64.MAX - 1i64, 0i64, out_domain.clone()) else { assert false; return }
         let valid = std.sys.Fs.read("$root/$mname")?
         let over_unit = valid.clone()
-        let big = blood.dev.MAX_PACKET_BYTES + 1u64
+        let big = bloody.dev.MAX_PACKET_BYTES + 1u64
         for i in 0u64..8u64 {
             over_unit[UNITS_MANIFEST_HEADER_BYTES + 48u64 + i] = ((big >> (i * 8u64)) & 0xffu64).to_u8()
         }
         assert units_manifest_rejects_raw(root.clone(), over_unit, out_domain.clone())?
 
         // A 0-byte .unit is rejected by verify_unit_at, staging, and manifest row validation.
-        let empty_body = blood.digest(UNIT_DOMAIN, b"")
+        let empty_body = bloody.digest(UNIT_DOMAIN, b"")
         std.sys.Fs.write("$root/${empty_body.hex()}.unit", std.bytes.of_str(""))?
         write_unit_hex_name(empty_body, mut name_buf)
         assert (try verify_unit_at(dir, root.clone(), name_buf, empty_body, want_uid, raw.len(), mut rbuf)) is .Err(e) && e.reason.starts_with("unit is empty:")
@@ -1045,13 +1045,13 @@ test "verify_unit_at and units manifest enforce unit size ceilings" {
         assert units_manifest_rejects_raw(root.clone(), zero_unit, out_domain.clone())?
 
         // A digest-valid .unit larger than MAX_PACKET_BYTES is rejected before hashing.
-        let huge = std.bytes.Bytes.zeroed(blood.dev.MAX_PACKET_BYTES + 1u64).into_vec()
-        let dummy = blood.digest(UNIT_DOMAIN, huge.view_of())
+        let huge = std.bytes.Bytes.zeroed(bloody.dev.MAX_PACKET_BYTES + 1u64).into_vec()
+        let dummy = bloody.digest(UNIT_DOMAIN, huge.view_of())
         let big_unit = "$root/${dummy.hex()}.unit"
         std.sys.Fs.write(big_unit.clone(), huge)?
         assert stage_units_manifest(root.clone(), [dummy], std.i64.MAX - 1i64, 0i64, out_domain.clone()) is .None
         write_unit_hex_name(dummy, mut name_buf)
-        assert (try verify_unit_at(dir, root.clone(), name_buf, dummy, want_uid, blood.dev.MAX_PACKET_BYTES, mut rbuf)) is .Err(e) && e.reason.starts_with("unit exceeds maximum size:")
+        assert (try verify_unit_at(dir, root.clone(), name_buf, dummy, want_uid, bloody.dev.MAX_PACKET_BYTES, mut rbuf)) is .Err(e) && e.reason.starts_with("unit exceeds maximum size:")
         std.sys.Fs.remove(big_unit)?
     }
 }
@@ -1073,14 +1073,14 @@ priv fn assert_provider_lock_free(dir: std.os.DirFd) needs { std.os.Libc, std.sy
 test "lock_provider_pinned rejects replaced, symlinked, and loosened roots and releases its lock" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let base = std.os.temp_dir("/tmp", "blood-pin-lock")?
+        let base = std.os.temp_dir("/tmp", "bdc-pin-lock")?
         defer { let _ = try std.os.remove_all(base) }
         let root = "$base/root"
         let moved = "$base/moved"
         let other = "$base/other"
-        let _ = blood.dev.ensure_private_dir(root)?
-        let _ = blood.dev.ensure_private_dir(other)?
-        let dir = blood.dev.open_private_dir(root)?
+        let _ = bloody.dev.ensure_private_dir(root)?
+        let _ = bloody.dev.ensure_private_dir(other)?
+        let dir = bloody.dev.open_private_dir(root)?
         defer std.os.DirFd.close_quiet(move dir)
 
         let lock = lock_provider_pinned(root, dir)?
@@ -1117,7 +1117,7 @@ test "lock_provider_pinned rejects replaced, symlinked, and loosened roots and r
             .Ok(fd) => { let _ = close_provider_lock(move fd); assert false },
         }
         assert_provider_lock_free(dir)?
-        std.os.fchmod(dir.raw_fd(), blood.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.fchmod(dir.raw_fd(), bloody.dev.PRIVATE_DIR_CREATE_MODE)?
         let ok_lock = lock_provider_pinned(root, dir)?
         assert close_provider_lock(move ok_lock)
     }
@@ -1126,14 +1126,14 @@ test "lock_provider_pinned rejects replaced, symlinked, and loosened roots and r
 test "write_atomic_at, stage, and stage_units_manifest stay pinned to DirFd, write 0600, and clean temp files" {
     if !std.os.linux() || !supported() { return }
     provide { std.os.Libc, std.sys.SystemFs } {
-        let base = std.os.temp_dir("/tmp", "blood-atomic-at")?
+        let base = std.os.temp_dir("/tmp", "bdc-atomic-at")?
         defer { let _ = try std.os.remove_all(base) }
         let root = "$base/root"
         let moved = "$base/moved"
         let other = "$base/other"
-        let _ = blood.dev.ensure_private_dir(root)?
-        let _ = blood.dev.ensure_private_dir(other)?
-        let dir = blood.dev.open_private_dir(root)?
+        let _ = bloody.dev.ensure_private_dir(root)?
+        let _ = bloody.dev.ensure_private_dir(other)?
+        let dir = bloody.dev.open_private_dir(root)?
         defer std.os.DirFd.close_quiet(move dir)
 
         // Writes remain anchored to the opened DirFd after root is renamed and replaced.
@@ -1147,7 +1147,7 @@ test "write_atomic_at, stage, and stage_units_manifest stay pinned to DirFd, wri
         assert has_no_tmp_entries(moved)?
 
         // Invalid leaf names and a colliding subdirectory target fail without leaving temp files.
-        std.os.mkdir("$moved/sub", blood.dev.PRIVATE_DIR_CREATE_MODE)?
+        std.os.mkdir("$moved/sub", bloody.dev.PRIVATE_DIR_CREATE_MODE)?
         for bad in ["", ".", "..", "sub/escape", "a\0b", "sub"] {
             let res = try write_atomic_at(dir, bad, b"x", "write bad")
             assert res is .Err(e) && e.reason == "write bad"
@@ -1157,13 +1157,13 @@ test "write_atomic_at, stage, and stage_units_manifest stay pinned to DirFd, wri
 
         // stage and stage_units_manifest publish 0600 regular files, replace a manifest symlink
         // without following it, and leave no temp files behind.
-        let image = Image { root: root.clone(), provider: blood.zero_hash(), roots: .Program(true) }
+        let image = Image { root: root.clone(), provider: bloody.zero_hash(), roots: .Program(true) }
         let unit = test_call(0, 1)
-        let uid = blood.digest(UNIT_DOMAIN, blood.dev.encode(unit.clone()).view_of())
+        let uid = bloody.digest(UNIT_DOMAIN, bloody.dev.encode(unit.clone()).view_of())
         stage(mut image, [unit])?
         let ust = std.os.lstat("$root/${uid.hex()}.unit")?
         assert (std.sys.stat_mode(ust).to_u32() & 0xfffu32) == PRIVATE_FILE_MODE
-        let out_domain = blood.emit.dev_output_file_domain()
+        let out_domain = bloody.emit.dev_output_file_domain()
         let cut_sec = std.i64.MAX - 1i64
         let .Some((mname, out_d)) = stage_units_manifest(root, [uid], cut_sec, 0i64, out_domain) else { assert false; return }
         let mst = std.os.lstat("$root/$mname")?

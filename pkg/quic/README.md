@@ -52,15 +52,15 @@ On Apple Silicon macOS with Homebrew (`brew install libngtcp2 openssl`), headers
 
 ```sh
 # Check, lint, and run focused debug & release tests (isolated store DB):
-BLOOD_JOBS=2 bdc --db /tmp/blood-quic-db check pkg/quic/
-BLOOD_JOBS=2 bdc --db /tmp/blood-quic-db lint pkg/quic/
-BLOOD_JOBS=2 bdc --db /tmp/blood-quic-db test pkg/quic/
-BLOOD_JOBS=2 bdc --db /tmp/blood-quic-db test --release pkg/quic/
+BDC_JOBS=2 bdc --db /tmp/bdc-quic-db check pkg/quic/
+BDC_JOBS=2 bdc --db /tmp/bdc-quic-db lint pkg/quic/
+BDC_JOBS=2 bdc --db /tmp/bdc-quic-db test pkg/quic/
+BDC_JOBS=2 bdc --db /tmp/bdc-quic-db test --release pkg/quic/
 ```
 
 ## Trust boundaries & limitations
 
-- **Trusted native FFI (`allow_ffi: true`):** `quic_shim.c`, `libngtcp2`, `libngtcp2_crypto_ossl`, and OpenSSL run as native C code with host process privileges; Bloody does not sandbox foreign C libraries. `package.bd` explicitly enumerates all 36 `blood_quic_*` symbols (no wildcards), all `Native` extern ops are `priv`, and Bloody code uses zero `std.Unsafe`.
+- **Trusted native FFI (`allow_ffi: true`):** `quic_shim.c`, `libngtcp2`, `libngtcp2_crypto_ossl`, and OpenSSL run as native C code with host process privileges; Bloody does not sandbox foreign C libraries. `package.bd` explicitly enumerates all 36 `bloody_quic_*` symbols (no wildcards), all `Native` extern ops are `priv`, and Bloody code uses zero `std.Unsafe`.
 - **Safe defaults:** `ClientConfig.verify` defaults to `VerifyMode.VerifyPeer` and refuses empty `server_name`. `VerifyMode.InsecureSkipVerify` is an explicit opt-in for local test harnesses only. `ServerConfig.max_connections` defaults to `1024` (must be `>= 1`), `Server` advertises `disable_active_migration`, and unread server events drop oldest once `65_536` are queued.
 - **Current scope & limitations:**
   - Targets QUIC v1 (`0x00000001`) over macOS and Linux (Windows `Link` block and Wasm are not supported).
