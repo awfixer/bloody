@@ -181,13 +181,16 @@ rules noted:
    `blood-swift` → `bdc-swift`, `blood-test` → `bdc-test`, `blood-dev` →
    `bdc-dev`, `blood-style` → `bloody-style`, `blood-defaults` →
    `bloody-defaults`, `blood.svg` → `bloody.svg`, `blood-lang.org` →
-   `bloody-lang.org` (target domain; confirm before Phase 1b if different),
+   `bloody.dev` (target domain confirmed 2026-12-24),
    `anomalyco/blood` → `awfixer/bloody`.
 2. **Symbols:** `__blood_` → `__bloody_`, `@blood$$` → `@bloody$$`.
 3. **Identifiers:** `blood_` → `bloody_` (package `blood_core` →
    `bloody_core`, runtime helpers `blood_alloc` → `bloody_alloc`, etc.).
 4. **Environment/constants:** `BLOOD_` → `BDC_` (env vars, `BLOOD_VERSION`
-   constants, workflow inputs). `seed.sh` env vars updated manually because
+   constants, workflow inputs); short aliases `B2_` → `BD_` (decision
+   recorded 2026-12-24, e.g. `B2_CC` → `BD_CC`, `B2_JOBS` → `BD_JOBS`),
+   applied manually alongside the `BLOOD_` rule. `seed.sh` env vars updated
+   manually because
    its archive/executable names remain old for the oracle window.
 5. **Namespace/entry/package qualifier:** `blood.` → `bloody.` (gives
    `namespace bloody`, entry `bloody.drive.main`, `blood.drive.main` docs
