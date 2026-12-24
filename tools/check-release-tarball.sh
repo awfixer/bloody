@@ -1712,7 +1712,7 @@ doc_members() {
             n = split(c, a, "/")
             b = a[n]
             if (b ~ /\.(md|txt)$/ || b ~ /^README/ || b ~ /^CHANGELOG/) { print p; next }
-            if (c ~ /^share\/.*\.(sig|json|blood)$/ || c == "share/skill/.version" || c == "share/blood/skill/.version") print p
+            if (c ~ /^share\/.*\.(sig|json|bd)$/ || c == "share/skill/.version" || c == "share/blood/skill/.version") print p
         }
     ' "$1"
 }

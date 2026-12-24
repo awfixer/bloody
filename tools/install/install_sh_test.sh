@@ -616,7 +616,7 @@ printf '%s  blood-0.0.91-%s.tar.gz\n' "$(sha_of "$arch29_wrong")" "$host" > "$tm
 rc29w=0
 err29w=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.91 --root "$tmp/r28" --archive "$arch29_wrong" --checksums "$tmp/SUMS29_WRONG.txt" 2>&1) || rc29w=$?
 [ "$rc29w" -ne 0 ] || { echo "FAIL: mismatched --version output succeeded" >&2; exit 1; }
-printf '%s\n' "$err29w" | grep -q "unexpected output: blood 0.0.1" || { echo "FAIL: missing mismatched output diagnostic: $err29w" >&2; exit 1; }
+printf '%s\n' "$err29w" | grep -q "unexpected output: bdc 0.0.1" || { echo "FAIL: missing mismatched output diagnostic: $err29w" >&2; exit 1; }
 
 mkdir -p "$tmp/env29/std-store" "$tmp/reltmp29"
 printf '#!/bin/sh\n[ "${BLOOD_TOOLCHAIN:-}" = "local" ] && [ "${BLOOD_TOOLCHAIN_AUTO:-}" = "0" ] && [ "${BLOOD_CALLS:-}" = "off" ] && [ -z "${BLOOD_HOME:-}" ] && [ -z "${BLOOD_DB:-}" ] && [ -z "${BLOOD_STD_STORE:-}" ] || exit 9\ncase "$TMPDIR" in /*) ;; *) exit 10 ;; esac\necho "harmless loader warning" >&2\necho "bdc 0.0.92 (#abc123)"\n' > "$tmp/env29/blood"
