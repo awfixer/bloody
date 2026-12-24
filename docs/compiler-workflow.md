@@ -1,7 +1,6 @@
 # Working on the Bloody compiler
 
-How to change `compiler/`, `std/` or `pkg/`. [`AGENTS.md`](../AGENTS.md) has the rules and wins where
-the two differ. [`SKILL.md`](../skills/blood/SKILL.md) teaches the language.
+How to change `compiler/`, `std/` or `pkg/`. [`SKILL.md`](../skills/blood/SKILL.md) teaches the language.
 
 ## Set up a checkout
 

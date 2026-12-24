@@ -191,7 +191,7 @@ priv fn kill_matrix(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Env, s
 }
 
 priv fn check_busy(ctx: EnvCtx, db: str, sql: str) needs { std.sys.Process } fails { Fail } {
-    let p: RunOut = run_raw([ctx.bd.clone(), db.clone(), sql.clone()], b"", "", .None, 10u64)?
+    let p: RunOut = run_raw([ctx.blood.clone(), db.clone(), sql.clone()], b"", "", .None, 10u64)?
     ensure(is_code(p.exit, 1u8) && p.stdout.len() == 0u64 && bytes_eq_s(p.stderr, "bsqlite: database is locked\n"),
         "expected busy on '$sql': ${exit_str(p.exit)} out=${p.stdout.len()} err='${preview(p.stderr.view_of(), 200u64)}'")?
 }
@@ -257,7 +257,7 @@ priv fn pinned_reader_epoch(
     }
     // `IoChild` keeps raw pipe fds private (no FFI `F_GETPIPE_SZ`); `try_wait() is .None`,
     // the read-mark byte-lock probe, and the blocked checkpoints directly verify pinning.
-    let proc: ChildPipe = spawn_pipe([ctx.bd.clone(), db.clone(), query], "", 30u64, false)?
+    let proc: ChildPipe = spawn_pipe([ctx.blood.clone(), db.clone(), query], "", 30u64, false)?
     let expected: str = "$epoch\n"
     let p_err: Option<str> = try {
         let l1: Option<Vec<u8>> = cp_read_line(mut proc, 15u64)?
@@ -410,7 +410,7 @@ priv fn saturated_marks(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Pr
         say("4 stock read marks [${marks[0u64]}, ${marks[1u64]}, ${marks[2u64]}, ${marks[3u64]}], current mx=$mx")
 
         let query: str = "SELECT x FROM v; SELECT pad FROM ballast; SELECT sum(x) FROM v;"
-        let child: ChildPipe = spawn_pipe([ctx.bd.clone(), db.clone(), query], "", 30u64, false)?
+        let child: ChildPipe = spawn_pipe([ctx.blood.clone(), db.clone(), query], "", 30u64, false)?
         let c_err: Option<str> = try {
             let l1: Option<Vec<u8>> = cp_read_line(mut child, 15u64)?
             ensure(l1 is .Some(b1) && bytes_eq_s(b1, "5\n"), "sat child first line")?
@@ -686,7 +686,7 @@ priv fn transfer(ctx: EnvCtx, folder: str, readers: u64) needs { std.sys.Process
     defer std.sync.Shared.release_mutex(move failures)
 
     let sqlite_bin: str = ctx.sqlite.clone()
-    let blood_bin: str = ctx.bd.clone()
+    let blood_bin: str = ctx.blood.clone()
     let tx: str = "BEGIN IMMEDIATE;\nUPDATE accounts SET balance=balance-1 WHERE id=1;\nUPDATE accounts SET balance=balance+1 WHERE id=4096;\nCOMMIT;\n"
 
     let total: WorkerStats = WorkerStats { correct: 0u64, busy: 0u64, silent: 0u64, unexpected: 0u64, overlap: 0u64, examples: Vec.new() }
@@ -788,10 +788,10 @@ priv fn preflight(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Process,
     ensure(pfx.len() == 91490u64, "preflight prefix len ${pfx.len()}")?
     let pfx_v: Vec<u8> = std.bytes.Bytes.into_vec(move pfx)
 
-    let valid: RunOut = run_raw([ctx.bd.clone(), "--header", db.clone(), "SELECT id, pad FROM big; WITH c AS (SELECT id FROM big) SELECT count(*) AS n FROM c"], b"", "", .None, 15u64)?
+    let valid: RunOut = run_raw([ctx.blood.clone(), "--header", db.clone(), "SELECT id, pad FROM big; WITH c AS (SELECT id FROM big) SELECT count(*) AS n FROM c"], b"", "", .None, 15u64)?
     let want_v: Vec<u8> = concat_bytes(pfx_v.view_of(), b"n\n89\n")
     ensure(is_ok(valid.exit) && bytes_eq_v(valid.stdout, want_v) && valid.stderr.len() == 0u64, "preflight valid")?
-    let indexed: RunOut = run_raw([ctx.bd.clone(), "--header", db.clone(), "SELECT id, pad FROM big; SELECT k FROM w INDEXED BY wx WHERE v=1"], b"", "", .None, 15u64)?
+    let indexed: RunOut = run_raw([ctx.blood.clone(), "--header", db.clone(), "SELECT id, pad FROM big; SELECT k FROM w INDEXED BY wx WHERE v=1"], b"", "", .None, 15u64)?
     let want_ix: Vec<u8> = concat_bytes(pfx_v.view_of(), b"k\none\n")
     ensure(is_ok(indexed.exit) && bytes_eq_v(indexed.stdout, want_ix) && indexed.stderr.len() == 0u64, "preflight indexed")?
 
@@ -812,12 +812,12 @@ priv fn preflight(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Process,
         "PRAGMA wal_checkpoint(TRUNCATE) extra",
     ]
     for ti: u64 in 0u64..14u64 {
-        let p: RunOut = run_raw([ctx.bd.clone(), "--header", db.clone(), "SELECT id, pad FROM big; ${tails[ti]}"], b"", "", .None, 15u64)?
+        let p: RunOut = run_raw([ctx.blood.clone(), "--header", db.clone(), "SELECT id, pad FROM big; ${tails[ti]}"], b"", "", .None, 15u64)?
         ensure(is_code(p.exit, 1u8) && p.stdout.len() == 0u64 && bytes_starts_s(p.stderr.view_of(), "bsqlite: "),
             "preflight tail '${tails[ti]}': ${exit_str(p.exit)} out=${p.stdout.len()} err='${preview(p.stderr.view_of(), 200u64)}'")?
         ensure(snap_eq(files_snap(db)?, before), "preflight mutated files")?
     }
-    let rt: RunOut = run_raw([ctx.bd.clone(), "--header", db.clone(), "SELECT id, pad FROM big; SELECT abs(-9223372036854775808)"], b"", "", .None, 15u64)?
+    let rt: RunOut = run_raw([ctx.blood.clone(), "--header", db.clone(), "SELECT id, pad FROM big; SELECT abs(-9223372036854775808)"], b"", "", .None, 15u64)?
     ensure(is_code(rt.exit, 1u8) && bytes_contains_s(rt.stderr.view_of(), "integer overflow") && rt.stdout.len() == 0u64,
         "preflight runtime overflow: ${exit_str(rt.exit)} out=${rt.stdout.len()}")?
     say("read preflight: 14 late errors, zero stdout, exact files; valid 91495 bytes, runtime overflow zero stdout")
@@ -844,9 +844,9 @@ priv fn strict_parity(
     right: str,
 ) -> Vec<u8> needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { Fail } {
     let argv: Vec<str> = if header {
-        [ctx.bd.clone(), "--header", left.clone()]
+        [ctx.blood.clone(), "--header", left.clone()]
     } else {
-        [ctx.bd.clone(), left.clone()]
+        [ctx.blood.clone(), left.clone()]
     }
     let ref_argv: Vec<str> = [
         ctx.sqlite.clone(), "-init", "/dev/null", "-bail", "-batch", "-noheader",
@@ -1012,7 +1012,7 @@ priv fn persisted_index(ctx: EnvCtx, folder: str) needs { std.sys.Fs, std.sys.Pr
         }
         fs_link("$adb${pa[i]}", "$adb${pb[i]}")?
         let asaved: Vec<FileSnap> = files_snap(adb)?
-        let p: RunOut = run_raw([ctx.bd.clone(), adb.clone(), "CREATE TABLE fresh(v INT)"], b"", "", .None, 15u64)?
+        let p: RunOut = run_raw([ctx.blood.clone(), adb.clone(), "CREATE TABLE fresh(v INT)"], b"", "", .None, 15u64)?
         ensure(is_code(p.exit, 1u8) && p.stdout.len() == 0u64 && bytes_contains_s(p.stderr.view_of(), "i/o error"),
             "alias $i failed: ${exit_str(p.exit)} '${preview(p.stderr.view_of(), 200u64)}'")?
         ensure(snap_eq(files_snap(adb)?, asaved), "alias $i mutated")?

@@ -3621,7 +3621,7 @@ drift_repo
 printf 'docs/a.md\t10\n' >> "$repo/tools/docs-budget.tsv"
 printf 'x\t10\tX\tAll about x\n' > "$repo/docs/guide/topics.tsv"
 expect_fail_grep "Check #18 flags a page over its cap" "docs/a.md: 26 bytes (cap 10)" --strict
-expect_fail_grep "Check #18 flags a card over its cap" "docs/guide/x.md: 86 bytes (cap 10)" --strict
+expect_fail_grep "Check #18 flags a card over its cap" "docs/guide/x.md: 80 bytes (cap 10)" --strict
 
 drift_repo
 printf '# A' > "$repo/docs/a.md"
