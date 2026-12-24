@@ -77,8 +77,37 @@ Commands run from repository root unless noted:
   (1 skipped: no Windows `clang`/`lld-link` toolchain on this host).
 - `sh tools/stage-compiler-share-test.sh` — PASS.
 - `sh tools/ci-select-compiler-tests-test.sh` — 224 passed, 0 failed.
-- Fresh seed-bridge compiler build, repo `check`, focused tests, drift/gate
-  checks: see the notes below (updated as each gate completes).
+- `sh tools/kaizen-check-test.sh` — 402 passed, 0 failed.
+- `sh tools/kaizen-check` — exit 0 (all hard gates pass; docs drift 28 pages
+  clean after regenerating `compiler/drive/guide_data.bd`).
+- Fresh seed-bridge compiler build (`tools/stage-bootstrap-ws.sh` → pinned
+  `v0.0.21` seed → `/tmp/opencode/bdc-new`): succeeded, reporting
+  `bdc 0.0.21 (#f5f3d4b4, store vintage #84dcf744)`.
+- Built `bdev` with the new compiler and regenerated
+  `compiler/drive/guide_data.bd` via `bdev gen-guide --out`.
+- New compiler repo check: `bdc-new check --db … .` — `ok: check` (exit 0).
+- Focused compiler tests (`cli_tests`, `cli/new_tests`, `skill_drift_tests`,
+  `read_tests`, and profile `asm_diff`/`compare`/`measure`/`render` tests):
+  202/204 passed on the first run; both failures were fixed in follow-up
+  commits (`std_store_exe_suffix` accepts the `bdc-` development binary
+  prefix, and the skill-drift README assertion matches the rewritten README).
+  `skill_drift_tests` now passes in full; `cli_tests` passes 58 cases and its
+  remaining filesystem test fails only because this NixOS host has no
+  `/bin/ln` (the test shells out to `/bin/ln` directly, unrelated to the
+  rename).
+- Tool test batch:
+  - `compiler/drive/read/map_tests.bd` initially exposed one more accidental
+    rename (`foo.r#blood` normalized symbol expectation was rewritten to
+    `foo.bd`); restored to `foo.blood` and rerun: 18 passed, 0 failed.
+  - `apps/blood-tools/blood_tools_tests.bd`: 57/63 passed; the 6 failures are
+    host-specific (the tests hardcode `PATH=...:/usr/bin:/bin` and
+    `/bin/ln`/`/bin/echo`, which do not exist on this NixOS host, so shim
+    fallback/real-tool discovery is disabled).
+  - Standalone tool packages (`tools/binsec`, `tools/blood-suggest`,
+    `tools/blood-swift`, `tools/ctgrind`) declare their own workspaces without
+    `std`, so the root `bdc test` refuses those targets as unknown; their
+    sources are covered by the Phase 1a mechanical/manual review and member
+    repair, not by this host's standalone test invocation.
 
 ## Approved exceptions (both phases)
 
