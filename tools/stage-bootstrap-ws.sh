@@ -5,10 +5,11 @@
 #
 # The pinned seed only understands the legacy .blood names. A post-rename source
 # tree (.bd sources, package.bd/workspace.bd manifests) is therefore staged as a
-# legacy old-name view: .bd files are renamed to .blood and manifest path
-# extensions are translated back to .blood. Pre-rename trees are copied as-is.
-# This translation is temporary migration scaffolding for Phase 1; remove it
-# once the seed-free Zig bootstrap replaces the pinned seed in Phase 4.
+# legacy old-name view: .bd files are renamed to .blood, manifest path
+# extensions are translated back to .blood, and the Phase 1b-renamed `bloody`
+# realm names are translated back to `blood` (see below). Pre-rename trees are
+# copied as-is. This translation is temporary migration scaffolding for Phase 1;
+# remove it once the seed-free Zig bootstrap replaces the pinned seed in Phase 4.
 set -eu
 LC_ALL=C; export LC_ALL
 
@@ -212,7 +213,8 @@ EOF
 
 if [ "$source_ext" = bd ]; then
     # Translate staged .bd files and manifests into the legacy .blood view the
-    # pinned seed loads. Rename first, then rewrite path literals in manifests.
+    # pinned seed loads. Rename first, then translate realm names, then rewrite
+    # path literals in manifests.
     bd_list="$dst/.stage-bd-files.$$"
     find "$dst" -type f -name '*.bd' -print > "$bd_list" || die "cannot enumerate .bd files in $dst"
     while IFS= read -r f; do
@@ -227,8 +229,46 @@ if [ "$source_ext" = bd ]; then
             die "cannot rename $f to $legacy"
         }
     done < "$bd_list"
-    rm -f -- "$bd_list"
 
+    # Translate the Phase 1b-renamed `bloody` realm names back to the legacy
+    # `blood` names the pinned seed requires. The seed binds the compiler realm
+    # (and, with it, the sealed std.rt runtime interface) to the source
+    # namespace `blood`/`blood.*`, so namespace declarations, qualified
+    # references, and the workspace entry must say `blood` again in the staged
+    # view. The two expressions invert the Phase 1b rename (`blood` ->
+    # `bloody`, `blood.` -> `bloody.`, including inside identifiers such as
+    # `ws_blood.` -> `ws_bloody.`): word-final `bloody` becomes `blood`, while
+    # `bloody_core`, `bloody_*` identifiers, `BDC_*` env names, and `.bdc`
+    # state names are not realm names and stay. The word-final form keeps
+    # def/use pairs consistent (`w_norm_bloody` and its `.len()` uses rename
+    # together) without colliding with any pre-1b `*_blood` identifier.
+    # $dst/package.blood (the root manifest, staged directly from package.bd)
+    # is not in $bd_list, so it is translated explicitly alongside.
+    { cat -- "$bd_list"; printf '%s\n' "$dst/package.blood"; } > "$bd_list.all.$$" ||
+        die "cannot collect files for realm translation"
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        # $f is the pre-rename .bd path recorded above; the file now lives at
+        # the .blood name it was renamed to. The root manifest line already
+        # names its staged .blood path.
+        case $f in
+            *.bd) f=${f%.bd}.blood ;;
+        esac
+        tmp="$f.stage-tmp.$$"
+        if ! sed -e 's/bloody\([^A-Za-z0-9_]\)/blood\1/g' -e 's/bloody$/blood/' -- "$f" > "$tmp"; then
+            rm -f -- "$tmp" "$bd_list" "$bd_list.all.$$"
+            die "cannot translate realm names in $f"
+        fi
+        cat -- "$tmp" > "$f" || {
+            rm -f -- "$tmp" "$bd_list" "$bd_list.all.$$"
+            die "cannot replace $f"
+        }
+        rm -f -- "$tmp"
+    done < "$bd_list.all.$$"
+    rm -f -- "$bd_list.all.$$" "$bd_list"
+
+    # Translate staged manifests into the legacy .blood view the pinned seed
+    # loads. Rename first, then rewrite path literals in manifests.
     manifest_list="$dst/.stage-manifests.$$"
     find "$dst" -type f -name 'package.blood' -print > "$manifest_list" ||
         die "cannot enumerate staged manifests in $dst"
