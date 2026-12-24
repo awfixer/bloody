@@ -63,9 +63,9 @@
  * a few frames (canvas only; the word itself is never touched).
  *
  * The liturgy: from the lock-in the chart sings (grooveRack.ts `chantRack`): its rows, heads and
- * caption turn into the kit, then the compiler's vows, then BLOOD FOR THE BLOOD GOD, louder every
+ * caption turn into the kit, then the compiler's vows, then BLOODY FOR THE BLOODY GOD, louder every
  * act, and a whisper through the freeze and the return. From the choir the chart tabs chant it
- * (`BLOOD` · `FOR` · `THE` · `BLOOD` · `GOD` on the home page's five), and through the
+ * (`BLOODY` · `FOR` · `THE` · `BLOODY` · `GOD` on the home page's five), and through the
  * choir and the storm a word on the sheet is now and then stamped over with a line of it for half
  * a second, exactly as wide as the word. All of it goes through the one ledger and comes back.
  *
@@ -77,7 +77,7 @@
  * everything hangs and goes dark, the storm's droplets come back, bar 19 swallows it all into the drop
  * and bar 20's bell hands back the serious sheet.
  *
- * The whiplash: a breath after the wipe has given the page back, a bright, dry voice says BLOOD IS
+ * The whiplash: a breath after the wipe has given the page back, a bright, dry voice says BLOODY IS
  * NEATO (`/audio/bloody-is-neato.mp3`, fetched only from bar 18; silence if it cannot be had) and
  * a sunny stamp pops out beside the drop for 2.6 s (`Neato`). It outlives the graceful teardown
  * and goes at once on `reset`.
@@ -243,15 +243,15 @@ const GLITCH_GLYPHS = "0123456789abcdef#/\\|<>=+*%$_░▒▓█▌▐▀▄■"
 const STAMP_RUN = /[A-Za-z0-9]{3,}/g
 /** The liturgy a stamp prints, joined so no line can break inside it (middle dots, never spaces or hyphens). */
 const LITANY = [
-  "GOD", "HEX", "AMEN", "GODS", "BLOOD", "SKULL", "NO·GC", "KYRIE", "BLOOD!", "THRONE", "PROVED", "SKULLS",
-  "DROPPED", "0·UNSAFE", "NO·MERCY", "BLOOD·GOD", "HEX·HASHES", "ZERO·UNSAFE", "PROVED·SAFE", "SKULL·THRONE",
-  "DROPPED·ONCE", "NO·GC·NO·MERCY", "BLOOD·FOR·BLOOD", "FOR·THE·BLOOD·GOD", "BLOOD·FOR·THE·BLOOD·GOD",
+  "GOD", "HEX", "AMEN", "GODS", "BLOODY", "SKULL", "NO·GC", "KYRIE", "BLOODY!", "THRONE", "PROVED", "SKULLS",
+  "DROPPED", "0·UNSAFE", "NO·MERCY", "BLOODY·GOD", "HEX·HASHES", "ZERO·UNSAFE", "PROVED·SAFE", "SKULL·THRONE",
+  "DROPPED·ONCE", "NO·GC·NO·MERCY", "BLOODY·FOR·BLOODY", "FOR·THE·BLOODY·GOD", "BLOODY·FOR·THE·BLOODY·GOD",
 ] as const
 /** The encore's liturgy (Run #2): the same rules, a much happier choir. */
 const ANIME_LITANY = [
-  "UWU", "NYA", "HEMO", "CHAN", "SUGOI", "KAWAII", "BLOOD!", "SENPAI", "GANBARE", "BLOOD·GOD", "HEMO·CHAN",
+  "UWU", "NYA", "HEMO", "CHAN", "SUGOI", "KAWAII", "BLOODY!", "SENPAI", "GANBARE", "BLOODY·GOD", "HEMO·CHAN",
   "VERY·GOOD", "SUPREMACY", "KIRA·KIRA", "DOKI·DOKI", "SUGOI·SUGOI", "HEMO·SUPREMACY", "CHAN·SUPREMACY",
-  "BLOOD·VERY·GOOD", "BLOOD·IS·KAWAII", "HEMO·CHAN·DAISUKI", "HEMO·CHAN·SUPREMACY",
+  "BLOODY·VERY·GOOD", "BLOODY·IS·KAWAII", "HEMO·CHAN·DAISUKI", "HEMO·CHAN·SUPREMACY",
 ] as const
 /** A line of the liturgy exactly `n` cells long: one that fits, or the longest shorter one centred in dots. */
 function litanyFor(n: number, lines: readonly string[] = LITANY): string | null {
@@ -266,19 +266,19 @@ function litanyFor(n: number, lines: readonly string[] = LITANY): string | null 
 }
 /** The chart tabs' chant, by how many tabs the strip has: five on the home page sing it whole. */
 const TAB_LITANY: Record<number, readonly string[]> = {
-  1: ["BLOOD"],
-  2: ["SAFE", "BLOOD"],
-  3: ["BLOOD", "FOR", "GOD"],
-  4: ["BLOOD", "FOR", "THE", "GOD"],
-  5: ["BLOOD", "FOR", "THE", "BLOOD", "GOD"],
+  1: ["BLOODY"],
+  2: ["SAFE", "BLOODY"],
+  3: ["BLOODY", "FOR", "GOD"],
+  4: ["BLOODY", "FOR", "THE", "GOD"],
+  5: ["BLOODY", "FOR", "THE", "BLOODY", "GOD"],
 }
 const tabLitany = (n: number): readonly string[] => TAB_LITANY[n] ?? [...TAB_LITANY[5]!, "SKULLS", "FOR", "THE", "SKULL", "THRONE"]
-/** The encore's tab chant: HEMO · CHAN · SUPREMACY / BLOOD · VERY · GOOD, rolling a line per bar. */
-const ANIME_TABS = ["HEMO", "CHAN", "SUPREMACY", "BLOOD", "VERY", "GOOD"] as const
+/** The encore's tab chant: HEMO · CHAN · SUPREMACY / BLOODY · VERY · GOOD, rolling a line per bar. */
+const ANIME_TABS = ["HEMO", "CHAN", "SUPREMACY", "BLOODY", "VERY", "GOOD"] as const
 const animeTabs = (bar: number) => (n: number): readonly string[] =>
   Array.from({ length: n }, (_, i) => ANIME_TABS[(((bar & 1) * 3 + i) % ANIME_TABS.length + ANIME_TABS.length) % ANIME_TABS.length]!)
 /** The encore's dark turn (bars 18..19): the tabs wake up. */
-const WAKE_TABS = ["WAIT", "WAKE", "UP", "BLOOD", "RUNS", "DEEP"] as const
+const WAKE_TABS = ["WAIT", "WAKE", "UP", "BLOODY", "RUNS", "DEEP"] as const
 const wakeTabs = (n: number): readonly string[] => Array.from({ length: n }, (_, i) => WAKE_TABS[i % WAKE_TABS.length]!)
 
 /** Hemo-chan's karaoke mic (hemoCharacter.ts listens): on with every beat of Run #2's bars 0..17, off at the dark turn. */
@@ -4390,7 +4390,7 @@ class Stage implements StageFx {
   private encoreDark = false
   private fin: FinaleRun | null = null
   private readonly lev: Levitation
-  /** The whiplash after the finale (BLOOD IS NEATO :D). */
+  /** The whiplash after the finale (BLOODY IS NEATO :D). */
   private readonly neato = new Neato()
   private stampAt = 0
   /** When the idol stage last fired a shooting-star strike (ms). */
@@ -5059,7 +5059,7 @@ class Stage implements StageFx {
 
   /**
    * The act's words: the chart's liturgy (grooveRack.ts, louder every act) and, from the choir to
-   * the return, the tabs' chant (`BLOOD` · `FOR` · `THE` · `BLOOD` · `GOD`), through the ledger.
+   * the return, the tabs' chant (`BLOODY` · `FOR` · `THE` · `BLOODY` · `GOD`), through the ledger.
    */
   private sing(phase: RequiemPhase, bar: number): void {
     // Changing the chant reflows the tab strip. Hold its copy with the pose.

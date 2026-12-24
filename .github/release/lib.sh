@@ -437,7 +437,7 @@ compiler_version_at_ref() {
 compiler_version() {
   local file="$1/compiler/ir/version.bd" major minor patch ver
   [ -f "$file" ] || die "Missing $file."
-  _bloody_ver_part() {
+  _bdc_ver_part() {
     awk -v part="$1" '
       $1 == "pub" && $2 == "const" && $3 == "BDC_VERSION_" part ":" {
         v = $6; sub(/\r$/, "", v); sub(/u16$/, "", v); print v; found++
@@ -445,9 +445,9 @@ compiler_version() {
       END { exit found == 1 ? 0 : 1 }
     ' "$file"
   }
-  major=$(_bloody_ver_part MAJOR) || die "$file must declare exactly one BDC_VERSION_MAJOR."
-  minor=$(_bloody_ver_part MINOR) || die "$file must declare exactly one BDC_VERSION_MINOR."
-  patch=$(_bloody_ver_part PATCH) || die "$file must declare exactly one BDC_VERSION_PATCH."
+  major=$(_bdc_ver_part MAJOR) || die "$file must declare exactly one BDC_VERSION_MAJOR."
+  minor=$(_bdc_ver_part MINOR) || die "$file must declare exactly one BDC_VERSION_MINOR."
+  patch=$(_bdc_ver_part PATCH) || die "$file must declare exactly one BDC_VERSION_PATCH."
   ver="$major.$minor.$patch"
   is_semver "$ver" || die "Invalid BDC_VERSION '$ver' in $file."
   printf '%s\n' "$ver"

@@ -9,9 +9,9 @@
 
 import type { BeatEvent, RequiemPhase, StemLevels, VariationCallbacks } from "./requiemLabTypes"
 
-export const BLOOD_SEQ_WASM_URL = "/wasm/bloody_requiem_seq.wasm"
-export const BLOOD_SEQ_WORKLET_URL = "/wasm/bloody_seq_worklet.js"
-export const BLOOD_SEQ_WORKLET_NAME = "bloody-requiem-seq"
+export const BLOODY_SEQ_WASM_URL = "/wasm/bloody_requiem_seq.wasm"
+export const BLOODY_SEQ_WORKLET_URL = "/wasm/bloody_seq_worklet.js"
+export const BLOODY_SEQ_WORKLET_NAME = "bloody-requiem-seq"
 
 export const SEQ_TRACK = {
   animeOp: 0,
@@ -125,7 +125,7 @@ export function canUseRequiemSeqWorklet(ac: BaseAudioContext | null | undefined)
   )
 }
 
-function loadSeqAssets(wasmUrl = BLOOD_SEQ_WASM_URL, workletUrl = BLOOD_SEQ_WORKLET_URL): Promise<SeqAssets> {
+function loadSeqAssets(wasmUrl = BLOODY_SEQ_WASM_URL, workletUrl = BLOODY_SEQ_WORKLET_URL): Promise<SeqAssets> {
   if (!assetsPromise) {
     assetsPromise = (async () => {
       const [res, workletRes] = await Promise.all([fetch(wasmUrl), fetch(workletUrl)])
@@ -156,7 +156,7 @@ export function warmRequiemSeqWorklet(ac: AudioContext): Promise<SeqAssets> {
   let reg = workletRegMap.get(ac)
   if (!reg) {
     reg = ac.audioWorklet
-      .addModule(BLOOD_SEQ_WORKLET_URL)
+      .addModule(BLOODY_SEQ_WORKLET_URL)
       .then(() => {
         readyContexts.add(ac)
         runtimeStats.workletLoaded = true
@@ -255,7 +255,7 @@ export class RequiemSeqWorkletSession {
     const phaseId = SEQ_PHASE_ID[startPhase]
     let node: AudioWorkletNode
     try {
-      node = new AudioWorkletNode(this.ac, BLOOD_SEQ_WORKLET_NAME, {
+      node = new AudioWorkletNode(this.ac, BLOODY_SEQ_WORKLET_NAME, {
         numberOfInputs: 0,
         numberOfOutputs: 1,
         outputChannelCount: [2],
@@ -271,7 +271,7 @@ export class RequiemSeqWorkletSession {
       })
     } catch {
       // Fallback for engines whose structured clone rejects WebAssembly.Module across worklet ports
-      node = new AudioWorkletNode(this.ac, BLOOD_SEQ_WORKLET_NAME, {
+      node = new AudioWorkletNode(this.ac, BLOODY_SEQ_WORKLET_NAME, {
         numberOfInputs: 0,
         numberOfOutputs: 1,
         outputChannelCount: [2],

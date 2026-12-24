@@ -100,10 +100,10 @@ it.
 
 ### Before you change an archive
 
-- The Linux and macOS archives hold `bloody`, `bdc-dev`, a sealed `std-store/`, `share/`, the README and
-  the licenses. The Windows ZIP has `bloody.exe` and `bdev.exe` in `bin/`, `std-store/` and the shared files in
-  `share/bloody/`, and the README, licenses, `uninstall.ps1` and `.bdc-proof-mtimes` at its root.
-- `std-store/` is sealed against one exact binary, so strip and sign `bloody` first.
+- The Linux and macOS archives hold `bdc`, `bdc-dev`, a sealed `std-store/`, `share/`, the README and
+  the licenses. The Windows ZIP has `bdc.exe` and `bdev.exe` in `bin/`, `std-store/` and the shared files in
+  `share/bdc/`, and the README, licenses, `uninstall.ps1` and `.bdc-proof-mtimes` at its root.
+- `std-store/` is sealed against one exact binary, so strip and sign `bdc` first.
 - The compiler trusts the bundled proof of `std` by its file times; if those are lost, a user's first check
   verifies `std` again. Tar archives keep them with the pax format, and the Windows ZIP lists them in
   `.bdc-proof-mtimes`. `tools/check-packaged-std.sh` tests this in an empty home directory.
@@ -113,7 +113,7 @@ it.
   use `apps/bdev`, `pkg/tar`, `pkg/toml` and `pkg/tls`, so those four can still stop a release.
 - `tools/check-release-tarball.sh --strict` must pass on every archive.
 - `tools/build-linux-compiler-release.sh` documents the Linux build. It links against glibc 2.28,
-  so `bloody` needs no symbol newer than 2.27.
+  so `bdc` needs no symbol newer than 2.27.
 
 On Linux, glibc 2.28 or earlier lacks `posix_spawn_file_actions_addchdir_np`: `std.sys.Command`
 starts a child in another directory via `fork`, `chdir`, and `execve`; direct `std.sys.actions_dir`
@@ -138,7 +138,7 @@ its own folder instead:
 
 ```powershell
 pwsh -File tools/install/install.ps1 -Version X.Y.Z `
-    -InstallRoot "$env:LOCALAPPDATA\Bloody\toolchains\vX.Y.Z" -NoPathUpdate
+    -InstallRoot "$env:LOCALAPPDATA\Programs\Bloody\toolchains\vX.Y.Z" -NoPathUpdate
 ```
 
 In GitHub Actions:
@@ -150,5 +150,5 @@ In GitHub Actions:
 It reads the `toolchain` pin and caches the compiler and fetched packages. Passing `token:` signs
 `gh` in on the runner, so use that only on throwaway runners.
 
-Tool releases from before Anomaly Releases stay at `https://bloody-lang.org/releases/<tool>/` so old
+Tool releases from before Anomaly Releases stay at `https://bloody.dev/releases/<tool>/` so old
 installers keep working.

@@ -67,7 +67,7 @@ const WRONG_ANSWER_CLIP = CLIP(1)
 const ANSWERS = {
   promise: ["yes ♡", "no", "yay!! our lifetimes are bound now~ ♡ forever~"],
   path: ["yes ♡", "no", "first in your PATH, first in your heart~ ♡"],
-  race: ["BLOOD ♡", "rust", "yay!! I finished before you clicked!! ♡"],
+  race: ["BLOODY ♡", "rust", "yay!! I finished before you clicked!! ♡"],
   gc: ["yes!!", "I like pauses", "bye bye, garbage collector! I’ll see myself out~"],
   stars: ["★★★★★", "★", "five stars?! on a scale of one?! ♡"],
   root: ["sudo yes", "deny", "♡ mounted /dev/heart read-write ♡"],
@@ -125,7 +125,7 @@ function beatAt(index: number): Beat {
   const level = index - ARC.length
   const round = Math.floor(level / 3)
   const beat = level % 3 === 2 ? ENCORE[round % ENCORE.length]! : LORE[(level - round) % LORE.length]!
-  return { ...beat, tag: "BLOOD_GOD †", mood: "awakened", cursed: true }
+  return { ...beat, tag: "BLOODY_GOD †", mood: "awakened", cursed: true }
 }
 
 const SANS = `"HemoFredoka", "HemoMPlus", ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", sans-serif`
@@ -466,7 +466,7 @@ const HEMO_PHRASE_CSS = `
 .hm-phrase[data-mood="awakened"] .hm-phrase-tag::before,
 .hm-phrase[data-crowned] .hm-phrase-tag::before { content: "♛ "; color: #fff5ac; text-shadow: 0 1px 2px #680d24; }
 .hm-phrase[data-mood="awakened"] .hm-phrase-tag::after {
-  content: "BLOOD GOD AWAKENED"; position: absolute; left: calc(100% + 5px); top: 0;
+  content: "BLOODY GOD AWAKENED"; position: absolute; left: calc(100% + 5px); top: 0;
   font-size: 8px; padding: 2px 5px; border-radius: 6px; background: #230916; color: #ffd877;
 }
 .hm-secret {
@@ -1843,7 +1843,7 @@ function tapVoice(slot: HTMLElement, progress: HemoProgress, listen: (node: Anal
     reaction({
       say: `${nick}~ ♡ what are we whispering about?`,
       slip: {
-        tag: "BLOOD_GOD †",
+        tag: "BLOODY_GOD †",
         mood: "awakened",
         text: CAPTIVE_SCOLDS[scolds++ % CAPTIVE_SCOLDS.length]!,
         punch: `${nick}~ back to smiling on the border, please? ♡`,

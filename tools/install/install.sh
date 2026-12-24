@@ -3,9 +3,9 @@
 #
 # Layout under $HOME/.bdc (or --root DIR):
 #   default -> toolchains/v<ver>
-#   bin/bloody -> ../default/bloody
+#   bin/bdc -> ../default/bdc
 #   bin/bdc-dev -> ../default/bdc-dev   (when present in the archive)
-#   toolchains/v<ver>/{bloody, bdc-dev, std-store/, ...}
+#   toolchains/v<ver>/{bdc, bdc-dev, std-store/, ...}
 #
 # Features:
 #   - Verifies SHA-256 against SHA256SUMS.txt fail-closed before extracting any bytes.
@@ -15,10 +15,10 @@
 #     (symlinks, hard links, fifos, devices).
 #   - Uses HTTPS-only curl with timeouts first, falling back to `gh release download`.
 #   - Extracts into a same-volume staging directory (preserving pax nanosecond mtimes
-#     under std-store/), smoke-runs staged `bloody --version`, and publishes atomically under
+#     under std-store/), smoke-runs staged `bdc --version`, and publishes atomically under
 #     a per-version lock directory.
 #   - Guard-safe: refuses to overwrite any non-symlink file or real directory at shim
-#     paths (including $HOME/.local/bin/bloody).
+#     paths (including $HOME/.local/bin/bdc).
 set -eu
 
 say() { printf '%s\n' "$*"; }
@@ -30,7 +30,7 @@ usage() {
 usage: install.sh [options]
   --version VER      Install exact X.Y.Z version (or "latest"; default: BDC_VERSION or latest)
   --repo OWNER/REPO  GitHub release repository (default: BDC_TOOLCHAIN_REPO, BDC_RELEASE_REPO, or awfixer/bloody)
-  --root DIR         Toolchain root directory (default: BDC_HOME or $HOME/.bdc; note: `bloody` auto-dispatch reads $HOME/.bdc)
+  --root DIR         Toolchain root directory (default: BDC_HOME or $HOME/.bdc; note: `bdc` auto-dispatch reads $HOME/.bdc)
   --archive FILE     Install from a local .tar.gz archive instead of downloading
   --checksums FILE   Local SHA256SUMS.txt to verify --archive against
   --no-default       Install into toolchains/v<ver> without updating default/bin symlinks
@@ -81,7 +81,7 @@ detect_host() {
 is_install_complete() {
   dir=$1
   [ -d "$dir" ] && [ ! -L "$dir" ] &&
-    [ -f "$dir/bloody" ] && [ ! -L "$dir/bloody" ] && [ -x "$dir/bloody" ] &&
+    [ -f "$dir/bdc" ] && [ ! -L "$dir/bdc" ] && [ -x "$dir/bdc" ] &&
     [ -d "$dir/std-store" ] && [ ! -L "$dir/std-store" ] &&
     [ -f "$dir/std-store/sysroot.k2" ] && [ ! -L "$dir/std-store/sysroot.k2" ] && [ -s "$dir/std-store/sysroot.k2" ]
 }
@@ -446,7 +446,7 @@ main() {
   trap 'exit 143' TERM
 
   if is_install_complete "$target_dir" && is_provenance_match "$target_dir" "$repo"; then
-    say "bloody $ver is already installed at $target_dir"
+    say "bdc $ver is already installed at $target_dir"
   else
     if [ -n "$local_archive" ]; then
       [ -f "$local_archive" ] || die "archive not found: $local_archive"
@@ -455,7 +455,7 @@ main() {
       sums_path=$local_sums
     else
       dl_tmp=$(mktemp -d "${TMPDIR:-/tmp}/bdc-install.XXXXXX")
-      say "Downloading bloody $ver ($host) from $repo..."
+      say "Downloading bdc $ver ($host) from $repo..."
       download_asset "$repo" "v$ver" "SHA256SUMS.txt" "$dl_tmp"
       download_asset "$repo" "v$ver" "$archive_name" "$dl_tmp"
       archive_path="$dl_tmp/$archive_name"
@@ -487,26 +487,26 @@ main() {
       tar_tmp=""
     fi
 
-    [ -f "$stage_tmp/bloody" ] && [ ! -L "$stage_tmp/bloody" ] || die "$archive_name did not unpack a regular bloody executable"
-    chmod +x "$stage_tmp/bloody"
+    [ -f "$stage_tmp/bdc" ] && [ ! -L "$stage_tmp/bdc" ] || die "$archive_name did not unpack a regular bdc executable"
+    chmod +x "$stage_tmp/bdc"
     if [ -f "$stage_tmp/bdc-dev" ] && [ ! -L "$stage_tmp/bdc-dev" ]; then
       chmod +x "$stage_tmp/bdc-dev"
     fi
-    is_install_complete "$stage_tmp" || die "$archive_name did not unpack a complete toolchain (bloody + std-store/sysroot.k2)"
+    is_install_complete "$stage_tmp" || die "$archive_name did not unpack a complete toolchain (bdc + std-store/sysroot.k2)"
     stage_abs=$(CDPATH='' cd -P -- "$stage_tmp" && pwd -P) || die "cannot resolve staging directory: $stage_tmp"
     smoke_cwd=$(CDPATH='' cd -P -- "${TMPDIR:-/tmp}" && pwd -P) || die "cannot resolve temporary directory: ${TMPDIR:-/tmp}"
     smoke_err="$stage_abs/.smoke.err"
     smoke_rc=0
-    smoke_out=$(CDPATH='' cd -- "$smoke_cwd" && unset BDC_DB BDC_HOME BDC_STD_STORE && TMPDIR="$smoke_cwd" BDC_TOOLCHAIN=local BDC_TOOLCHAIN_AUTO=0 BDC_CALLS=off "$stage_abs/bloody" --version 2>"$smoke_err") || smoke_rc=$?
+    smoke_out=$(CDPATH='' cd -- "$smoke_cwd" && unset BDC_DB BDC_HOME BDC_STD_STORE && TMPDIR="$smoke_cwd" BDC_TOOLCHAIN=local BDC_TOOLCHAIN_AUTO=0 BDC_CALLS=off "$stage_abs/bdc" --version 2>"$smoke_err") || smoke_rc=$?
     smoke_stderr=$(cat "$smoke_err" 2>/dev/null || true)
     rm -f "$smoke_err"
     if [ "$smoke_rc" -ne 0 ]; then
       smoke_detail=${smoke_stderr:-$smoke_out}
-      die "staged bloody binary failed to run --version (exit $smoke_rc; incompatible CPU/libc or corrupt archive): $smoke_detail"
+      die "staged bdc binary failed to run --version (exit $smoke_rc; incompatible CPU/libc or corrupt archive): $smoke_detail"
     fi
     smoke_first=$(printf '%s\n' "$smoke_out" | head -n 1)
     case "$smoke_first" in
-      "bdc $ver" | "bdc $ver "* | "bloody $ver" | "bloody $ver "*) ;;
+      "bdc $ver" | "bdc $ver "*) ;;
       *) die "staged bdc --version produced unexpected output: ${smoke_first:-<empty>}" ;;
     esac
     rm -f "$stage_tmp/.source-repo"
@@ -519,7 +519,7 @@ main() {
     # Uses a distinct .lock.d directory so it does not collide with manage.bd's
     # persistent flock file at .install-<ver>.lock; this serializes install.sh
     # instances only (not manage.bd), so the nested-mv recovery below cleans up
-    # any concurrent publish race with `bloody update` / `bloody toolchain install`.
+    # any concurrent publish race with `bdc update` / `bdc toolchain install`.
     want_lock="$root/toolchains/.install-$ver.lock.d"
     tries=0
     while ! mkdir -- "$want_lock" 2>/dev/null; do
@@ -537,7 +537,7 @@ main() {
     published_concurrent=0
     if [ -e "$target_dir" ] || [ -L "$target_dir" ]; then
       if is_install_complete "$target_dir" && is_provenance_match "$target_dir" "$repo"; then
-        say "bloody $ver was installed concurrently at $target_dir"
+        say "bdc $ver was installed concurrently at $target_dir"
         published_concurrent=1
       else
         if [ ! -L "$target_dir" ] && [ -d "$target_dir" ]; then
@@ -563,13 +563,13 @@ main() {
         fi
         stage_tmp=""
         if is_install_complete "$target_dir" && is_provenance_match "$target_dir" "$repo"; then
-          say "bloody $ver was installed concurrently at $target_dir"
+          say "bdc $ver was installed concurrently at $target_dir"
         else
           die "concurrent installation raced while publishing $target_dir; please retry"
         fi
       else
         stage_tmp=""
-        say "Installed bloody $ver to $target_dir"
+        say "Installed bdc $ver to $target_dir"
       fi
     fi
     release_lock
@@ -582,7 +582,7 @@ main() {
       has_dev=1
     fi
     # Prepare shims before atomically committing the default symlink.
-    swap_symlink "../default/bloody" "$root/bin/bloody"
+    swap_symlink "../default/bdc" "$root/bin/bdc"
     if [ "$has_dev" -eq 1 ]; then
       swap_symlink "../default/bdc-dev" "$root/bin/bdc-dev"
     fi
@@ -590,11 +590,11 @@ main() {
     if [ "$has_dev" -eq 0 ] && [ -L "$root/bin/bdc-dev" ]; then
       rm -f "$root/bin/bdc-dev"
     fi
-    say "Set default toolchain to $ver ($root/bin/bloody)"
+    say "Set default toolchain to $ver ($root/bin/bdc)"
   fi
 
-  if [ -n "${HOME:-}" ] && [ -f "$HOME/.local/bin/bloody" ] && [ ! -L "$HOME/.local/bin/bloody" ]; then
-    say "Note: $HOME/.local/bin/bloody already exists and may shadow this install; remove it or put $root/bin first in PATH."
+  if [ -n "${HOME:-}" ] && [ -f "$HOME/.local/bin/bdc" ] && [ ! -L "$HOME/.local/bin/bdc" ]; then
+    say "Note: $HOME/.local/bin/bdc already exists and may shadow this install; remove it or put $root/bin first in PATH."
   fi
 
   case ":${PATH:-}:" in

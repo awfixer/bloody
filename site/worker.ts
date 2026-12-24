@@ -82,7 +82,7 @@ export default {
       headers.set(k, v)
     }
 
-    if (env.CANONICAL_HOST !== "bloody-lang.org") {
+    if (env.CANONICAL_HOST !== "bloody.dev") {
       headers.set("X-Robots-Tag", "noindex, nofollow")
     }
 

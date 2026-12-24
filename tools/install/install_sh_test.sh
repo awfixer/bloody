@@ -33,29 +33,29 @@ sha_of() {
 
 # Build valid payload tarball (0.0.99 with bdc-dev)
 mkdir -p "$tmp/p99/std-store"
-printf '#!/bin/sh\necho "bdc 0.0.99"\n' > "$tmp/p99/bloody"
+printf '#!/bin/sh\necho "bdc 0.0.99"\n' > "$tmp/p99/bdc"
 printf '#!/bin/sh\necho "bdc-dev 0.0.99"\n' > "$tmp/p99/bdc-dev"
 printf 'k2\n' > "$tmp/p99/std-store/sysroot.k2"
-chmod +x "$tmp/p99/bloody" "$tmp/p99/bdc-dev"
+chmod +x "$tmp/p99/bdc" "$tmp/p99/bdc-dev"
 arch99="$tmp/bdc-0.0.99-$host.tar.gz"
-tar -czf "$arch99" -C "$tmp/p99" bloody bdc-dev std-store
+tar -czf "$arch99" -C "$tmp/p99" bdc bdc-dev std-store
 sha99=$(sha_of "$arch99")
 
 # Build second payload tarball (0.0.100 without bdc-dev)
 mkdir -p "$tmp/p100/std-store"
-printf '#!/bin/sh\necho "bdc 0.0.100"\n' > "$tmp/p100/bloody"
+printf '#!/bin/sh\necho "bdc 0.0.100"\n' > "$tmp/p100/bdc"
 printf 'k2\n' > "$tmp/p100/std-store/sysroot.k2"
-chmod +x "$tmp/p100/bloody"
+chmod +x "$tmp/p100/bdc"
 arch100="$tmp/bdc-0.0.100-$host.tar.gz"
-tar -czf "$arch100" -C "$tmp/p100" bloody std-store
+tar -czf "$arch100" -C "$tmp/p100" bdc std-store
 sha100=$(sha_of "$arch100")
 
 printf '%s  bdc-0.0.99-%s.tar.gz\n%s  bdc-0.0.100-%s.tar.gz\n' "$sha99" "$host" "$sha100" "$host" > "$tmp/SHA256SUMS.txt"
 
 fake_home="$tmp/home"
 mkdir -p "$fake_home/.local/bin"
-printf '#!/bin/sh\necho GUARD\nexit 77\n' > "$fake_home/.local/bin/bloody"
-chmod +x "$fake_home/.local/bin/bloody"
+printf '#!/bin/sh\necho GUARD\nexit 77\n' > "$fake_home/.local/bin/bdc"
+chmod +x "$fake_home/.local/bin/bdc"
 
 # 1. Tampered checksum fails closed before creating toolchains dir
 printf '0000000000000000000000000000000000000000000000000000000000000000  bdc-0.0.99-%s.tar.gz\n' "$host" > "$tmp/BADSUMS.txt"
@@ -71,16 +71,16 @@ if HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --archive "$arch99" --chec
 fi
 [ ! -e "$fake_home/.bdc/toolchains/v0.0.99" ] || { echo "FAIL: left target on conflicting checksum" >&2; exit 1; }
 
-# 3. Valid install succeeds, creates symlinks, and preserves non-symlink ~/.local/bin/bloody
+# 3. Valid install succeeds, creates symlinks, and preserves non-symlink ~/.local/bin/bdc
 out=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt")
-[ -x "$fake_home/.bdc/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing bloody binary" >&2; exit 1; }
+[ -x "$fake_home/.bdc/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing bdc binary" >&2; exit 1; }
 [ "$(readlink "$fake_home/.bdc/default")" = "toolchains/v0.0.99" ] || { echo "FAIL: bad default link" >&2; exit 1; }
-[ "$(readlink "$fake_home/.bdc/bin/bloody")" = "../default/bloody" ] || { echo "FAIL: bad bin/bloody link" >&2; exit 1; }
+[ "$(readlink "$fake_home/.bdc/bin/bdc")" = "../default/bdc" ] || { echo "FAIL: bad bin/bdc link" >&2; exit 1; }
 [ "$(readlink "$fake_home/.bdc/bin/bdc-dev")" = "../default/bdc-dev" ] || { echo "FAIL: bad bin/bdc-dev link" >&2; exit 1; }
-[ -f "$fake_home/.local/bin/bloody" ] && [ ! -L "$fake_home/.local/bin/bloody" ] || { echo "FAIL: overwrote existing bloody binary" >&2; exit 1; }
-grep -q "GUARD" "$fake_home/.local/bin/bloody" || { echo "FAIL: modified existing bloody binary content" >&2; exit 1; }
-printf '%s\n' "$out" | grep -q "already exists and may shadow" || { echo "FAIL: missing existing bloody binary notice" >&2; exit 1; }
-! printf '%s\n' "$out" | grep -q "bloody\.real" || { echo "FAIL: unexpected bloody.real hint" >&2; exit 1; }
+[ -f "$fake_home/.local/bin/bdc" ] && [ ! -L "$fake_home/.local/bin/bdc" ] || { echo "FAIL: overwrote existing bdc binary" >&2; exit 1; }
+grep -q "GUARD" "$fake_home/.local/bin/bdc" || { echo "FAIL: modified existing bdc binary content" >&2; exit 1; }
+printf '%s\n' "$out" | grep -q "already exists and may shadow" || { echo "FAIL: missing existing bdc binary notice" >&2; exit 1; }
+! printf '%s\n' "$out" | grep -q "bdc\.real" || { echo "FAIL: unexpected bdc.real hint" >&2; exit 1; }
 
 # 4. Idempotent rerun leaves no stray link inside toolchains/v0.0.99
 out2=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt")
@@ -95,26 +95,26 @@ HOME="$fake_home" sh "$INSTALLER" --version 0.0.100 --archive "$arch100" --check
 
 # 6. --no-default installs without touching default
 HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --root "$tmp/custom" --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --no-default >/dev/null
-[ -x "$tmp/custom/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing custom install" >&2; exit 1; }
+[ -x "$tmp/custom/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing custom install" >&2; exit 1; }
 [ ! -e "$tmp/custom/default" ] || { echo "FAIL: --no-default created default link" >&2; exit 1; }
 
-# 7. BDC_HOME=$HOME/.local refuses to overwrite existing non-symlink bloody binary
+# 7. BDC_HOME=$HOME/.local refuses to overwrite existing non-symlink bdc binary
 if HOME="$fake_home" BDC_HOME="$fake_home/.local" sh "$INSTALLER" --version 0.0.99 --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" >/dev/null 2>&1; then
-  echo "FAIL: overwrote non-symlink bloody binary when BDC_HOME=~/.local" >&2; exit 1
+  echo "FAIL: overwrote non-symlink bdc binary when BDC_HOME=~/.local" >&2; exit 1
 fi
-[ -f "$fake_home/.local/bin/bloody" ] && [ ! -L "$fake_home/.local/bin/bloody" ] && grep -q "GUARD" "$fake_home/.local/bin/bloody" || { echo "FAIL: existing bloody binary damaged" >&2; exit 1; }
+[ -f "$fake_home/.local/bin/bdc" ] && [ ! -L "$fake_home/.local/bin/bdc" ] && grep -q "GUARD" "$fake_home/.local/bin/bdc" || { echo "FAIL: existing bdc binary damaged" >&2; exit 1; }
 
 # 8. Invalid version rejected
 if HOME="$fake_home" sh "$INSTALLER" --version "../evil" --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" >/dev/null 2>&1; then
   echo "FAIL: invalid version succeeded" >&2; exit 1
 fi
 
-# 9. Symlinked bloody entry in archive is rejected with explicit diagnostic
+# 9. Symlinked bdc entry in archive is rejected with explicit diagnostic
 mkdir -p "$tmp/sym/std-store"
-ln -s /bin/sh "$tmp/sym/bloody"
+ln -s /bin/sh "$tmp/sym/bdc"
 printf 'k2\n' > "$tmp/sym/std-store/sysroot.k2"
 arch_sym="$tmp/bdc-0.0.97-$host.tar.gz"
-tar -czf "$arch_sym" -C "$tmp/sym" bloody std-store
+tar -czf "$arch_sym" -C "$tmp/sym" bdc std-store
 printf '%s  bdc-0.0.97-%s.tar.gz\n' "$(sha_of "$arch_sym")" "$host" > "$tmp/SYMSUMS.txt"
 sym_err=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.97 --archive "$arch_sym" --checksums "$tmp/SYMSUMS.txt" 2>&1 || true)
 printf '%s\n' "$sym_err" | grep -q "unsafe non-regular entry" || { echo "FAIL: symlinked archive not rejected properly: $sym_err" >&2; exit 1; }
@@ -122,11 +122,11 @@ printf '%s\n' "$sym_err" | grep -q "unsafe non-regular entry" || { echo "FAIL: s
 
 # 10. Traversal archive (verified with tar -tzf) is rejected with explicit diagnostic
 mkdir -p "$tmp/evil/sub/std-store"
-printf '#!/bin/sh\necho ok\n' > "$tmp/evil/sub/bloody"
+printf '#!/bin/sh\necho ok\n' > "$tmp/evil/sub/bdc"
 printf 'k2\n' > "$tmp/evil/sub/std-store/sysroot.k2"
 printf 'escape\n' > "$tmp/evil/outside"
 arch_evil="$tmp/bdc-0.0.96-$host.tar.gz"
-tar -Pczf "$arch_evil" -C "$tmp/evil/sub" bloody std-store ../outside
+tar -Pczf "$arch_evil" -C "$tmp/evil/sub" bdc std-store ../outside
 tar -tzf "$arch_evil" | grep -q '\.\./outside' || { echo "FAIL: fixture did not contain ../outside" >&2; exit 1; }
 printf '%s  bdc-0.0.96-%s.tar.gz\n' "$(sha_of "$arch_evil")" "$host" > "$tmp/EVILSUMS.txt"
 evil_err=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.96 --archive "$arch_evil" --checksums "$tmp/EVILSUMS.txt" 2>&1 || true)
@@ -135,16 +135,16 @@ printf '%s\n' "$evil_err" | grep -q "unsafe parent traversal" || { echo "FAIL: t
 
 # 11. Different --repo replaces existing installation and updates .source-repo atomically
 out_prov=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --repo example-org/mirror --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt")
-printf '%s\n' "$out_prov" | grep -q "Installed bloody 0.0.99" || { echo "FAIL: did not reinstall on repo mismatch: $out_prov" >&2; exit 1; }
+printf '%s\n' "$out_prov" | grep -q "Installed bdc 0.0.99" || { echo "FAIL: did not reinstall on repo mismatch: $out_prov" >&2; exit 1; }
 [ "$(cat "$fake_home/.bdc/toolchains/v0.0.99/.source-repo")" = "example-org/mirror" ] || { echo "FAIL: bad .source-repo" >&2; exit 1; }
 
 # 12. latest resolution uses GitHub web redirect first without hitting api.github.com
 mkdir -p "$tmp/bin12" "$tmp/p17/std-store"
-printf '#!/bin/sh\necho "bdc 0.0.17"\n' > "$tmp/p17/bloody"
+printf '#!/bin/sh\necho "bdc 0.0.17"\n' > "$tmp/p17/bdc"
 printf 'k2\n' > "$tmp/p17/std-store/sysroot.k2"
-chmod +x "$tmp/p17/bloody"
+chmod +x "$tmp/p17/bdc"
 arch17="$tmp/bdc-0.0.17-$host.tar.gz"
-tar -czf "$arch17" -C "$tmp/p17" bloody std-store
+tar -czf "$arch17" -C "$tmp/p17" bdc std-store
 printf '%s  bdc-0.0.17-%s.tar.gz\n' "$(sha_of "$arch17")" "$host" > "$tmp/SUMS17.txt"
 cat > "$tmp/bin12/curl" <<'CURL12'
 #!/bin/sh
@@ -183,7 +183,7 @@ rm -f "$tmp/api12.log"
 PATH="$tmp/bin12:$PATH" TEST_LOG="$tmp/api12.log" TEST_SUMS="$tmp/SUMS17.txt" TEST_ARCH="$arch17" \
   HOME="$fake_home" sh "$INSTALLER" --repo example-org/bloody --root "$tmp/r12" >/dev/null
 [ ! -e "$tmp/api12.log" ] || { echo "FAIL: redirect resolution still hit api.github.com" >&2; exit 1; }
-[ -x "$tmp/r12/toolchains/v0.0.17/bloody" ] || { echo "FAIL: did not install v0.0.17 via redirect" >&2; exit 1; }
+[ -x "$tmp/r12/toolchains/v0.0.17/bdc" ] || { echo "FAIL: did not install v0.0.17 via redirect" >&2; exit 1; }
 
 # 13. Non-tag redirect falls back to API JSON and picks the first tag_name (non-greedy)
 mkdir -p "$tmp/bin13"
@@ -221,7 +221,7 @@ CURL13
 chmod +x "$tmp/bin13/curl"
 PATH="$tmp/bin13:$PATH" TEST_SUMS="$tmp/SUMS17.txt" TEST_ARCH="$arch17" \
   HOME="$fake_home" sh "$INSTALLER" --repo example-org/bloody --root "$tmp/r13" >/dev/null
-[ -x "$tmp/r13/toolchains/v0.0.17/bloody" ] || { echo "FAIL: API fallback did not parse first tag_name" >&2; exit 1; }
+[ -x "$tmp/r13/toolchains/v0.0.17/bdc" ] || { echo "FAIL: API fallback did not parse first tag_name" >&2; exit 1; }
 
 # 14. Failed API fallback preserves curl stderr instead of hiding it
 mkdir -p "$tmp/bin14"
@@ -323,7 +323,7 @@ CURL17
 chmod +x "$tmp/bin17/curl"
 PATH="$tmp/bin17:$PATH" TEST_SUMS="$tmp/SHA256SUMS.txt" TEST_ARCH="$arch99" \
   HOME="$fake_home" sh "$INSTALLER" --repo example-org/bloody --root "$tmp/r17" >/dev/null
-[ -x "$tmp/r17/toolchains/v0.0.99/bloody" ] || { echo "FAIL: did not fall back to API after curl 22" >&2; exit 1; }
+[ -x "$tmp/r17/toolchains/v0.0.99/bdc" ] || { echo "FAIL: did not fall back to API after curl 22" >&2; exit 1; }
 [ ! -e "$tmp/r17/toolchains/v0.0.17" ] || { echo "FAIL: installed bad tag from failed redirect" >&2; exit 1; }
 
 # 18. Reject --root / (and slash/dot/canonical aliases) and BDC_HOME=/ aliases before touching archive
@@ -378,8 +378,8 @@ printf '%s\n' "$err18l" | grep -q "toolchain root must not be '/'" || { echo "FA
 
 # 19. Trailing slashes and /. on --root are stripped (normalized output and symlink aliases rejected)
 out19=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root "$tmp/r19///")
-printf '%s\n' "$out19" | grep -qF "Installed bloody 0.0.99 to $tmp/r19/toolchains/v0.0.99" || { echo "FAIL: unnormalized install path: $out19" >&2; exit 1; }
-printf '%s\n' "$out19" | grep -qF "Set default toolchain to 0.0.99 ($tmp/r19/bin/bloody)" || { echo "FAIL: unnormalized default path: $out19" >&2; exit 1; }
+printf '%s\n' "$out19" | grep -qF "Installed bdc 0.0.99 to $tmp/r19/toolchains/v0.0.99" || { echo "FAIL: unnormalized install path: $out19" >&2; exit 1; }
+printf '%s\n' "$out19" | grep -qF "Set default toolchain to 0.0.99 ($tmp/r19/bin/bdc)" || { echo "FAIL: unnormalized default path: $out19" >&2; exit 1; }
 mkdir -p "$tmp/r19/sub/a" "$tmp/r19/sub/b"
 ln -s "$tmp/r19" "$tmp/r19-link"
 ln -s / "$tmp/root-link"
@@ -401,17 +401,17 @@ done
 # 20. Legitimate relative, trailing /., and nonexistent install roots still work
 mkdir -p "$tmp/rel-base/existing"
 (cd "$tmp/rel-base" && HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root ./existing/. >/dev/null)
-[ -x "$tmp/rel-base/existing/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing install for ./existing/." >&2; exit 1; }
+[ -x "$tmp/rel-base/existing/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing install for ./existing/." >&2; exit 1; }
 (cd "$tmp/rel-base" && HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root nested/new-root >/dev/null)
-[ -x "$tmp/rel-base/nested/new-root/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing install for relative nonexistent root" >&2; exit 1; }
+[ -x "$tmp/rel-base/nested/new-root/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing install for relative nonexistent root" >&2; exit 1; }
 HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root "$tmp/r19/../r20-sib" >/dev/null
-[ -x "$tmp/r20-sib/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing install for sibling .. root" >&2; exit 1; }
+[ -x "$tmp/r20-sib/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing install for sibling .. root" >&2; exit 1; }
 HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root "$tmp/r19/../new-a/new-b" >/dev/null
-[ -x "$tmp/new-a/new-b/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing install for multi-level .. root" >&2; exit 1; }
-(cd "$tmp/rel-base/existing" && HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root ../out/bloody >/dev/null)
-[ -x "$tmp/rel-base/out/bloody/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing install for ../out/bloody" >&2; exit 1; }
-HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root "$tmp/v1..v2/bloody" >/dev/null
-[ -x "$tmp/v1..v2/bloody/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing install for literal .. in dir name" >&2; exit 1; }
+[ -x "$tmp/new-a/new-b/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing install for multi-level .. root" >&2; exit 1; }
+(cd "$tmp/rel-base/existing" && HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root ../out/bdc >/dev/null)
+[ -x "$tmp/rel-base/out/bdc/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing install for ../out/bdc" >&2; exit 1; }
+HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root "$tmp/v1..v2/bdc" >/dev/null
+[ -x "$tmp/v1..v2/bdc/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing install for literal .. in dir name" >&2; exit 1; }
 
 # 21. Symlinked component popped by .. stops lexical unwind (physical target wins)
 mkdir -p "$tmp/phys-t1" "$tmp/phys-t2/child"
@@ -419,7 +419,7 @@ ln -s "$tmp/phys-t1" "$tmp/phys-a"
 ln -s "$tmp/phys-t2/child" "$tmp/phys-t1/b"
 ln -s /usr "$tmp/phys-t1/usr-link"
 HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root "$tmp/phys-a/b/.." >/dev/null
-[ -x "$tmp/phys-t2/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing install for phys-a/b/.." >&2; exit 1; }
+[ -x "$tmp/phys-t2/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing install for phys-a/b/.." >&2; exit 1; }
 rc21=0
 err21=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$tmp/no-such.tar.gz" --checksums "$tmp/no-such.sums" --root "$tmp/phys-a/usr-link/.." 2>&1) || rc21=$?
 [ "$rc21" -ne 0 ] || { echo "FAIL: accepted phys-a/usr-link/.." >&2; exit 1; }
@@ -429,11 +429,11 @@ printf '%s\n' "$err21" | grep -q "toolchain root must not be '/'" || { echo "FAI
 mkdir -p "$tmp/dash-base" "$tmp/dash-base/target"
 ln -s "$tmp/dash-base/target" "$tmp/dash-base/-link"
 (cd "$tmp/dash-base" && mkdir -p -- ./- && OLDPWD=/ HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root - >/dev/null)
-[ -x "$tmp/dash-base/-/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing install for --root -" >&2; exit 1; }
+[ -x "$tmp/dash-base/-/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing install for --root -" >&2; exit 1; }
 (cd "$tmp/dash-base" && rm -rf -- ./- && mkdir -p -- ./- && OLDPWD=/ HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root -/. >/dev/null)
-[ -x "$tmp/dash-base/-/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing install for --root -/." >&2; exit 1; }
+[ -x "$tmp/dash-base/-/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing install for --root -/." >&2; exit 1; }
 (cd "$tmp/dash-base" && HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" --root -local >/dev/null)
-[ -x "$tmp/dash-base/-local/toolchains/v0.0.99/bloody" ] || { echo "FAIL: missing install for --root -local" >&2; exit 1; }
+[ -x "$tmp/dash-base/-local/toolchains/v0.0.99/bdc" ] || { echo "FAIL: missing install for --root -local" >&2; exit 1; }
 rc22=0
 err22=$(cd "$tmp/dash-base" && HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --no-default --archive "$tmp/no-such.tar.gz" --checksums "$tmp/no-such.sums" --root -link/. 2>&1) || rc22=$?
 [ "$rc22" -ne 0 ] || { echo "FAIL: accepted --root -link/." >&2; exit 1; }
@@ -468,7 +468,7 @@ cp "$arch99" "$arch99_arm"
 sha99_arm=$(sha_of "$arch99_arm")
 printf '%s  bdc-0.0.99-linux-arm64.tar.gz\n' "$sha99_arm" > "$tmp/arm-fixture/SHA256SUMS.txt"
 PATH="$tmp/fake-uname-bin:$PATH" HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --root "$tmp/r24" --archive "$arch99_arm" --checksums "$tmp/arm-fixture/SHA256SUMS.txt" >/dev/null
-[ -x "$tmp/r24/toolchains/v0.0.99/bloody" ] || { echo "FAIL: Linux aarch64 install failed" >&2; exit 1; }
+[ -x "$tmp/r24/toolchains/v0.0.99/bdc" ] || { echo "FAIL: Linux aarch64 install failed" >&2; exit 1; }
 [ "$(cat "$tmp/r24/toolchains/v0.0.99/.archive-sha256")" = "$sha99_arm" ] || { echo "FAIL: Linux aarch64 receipt mismatch" >&2; exit 1; }
 
 # 25. curl_fetch hardens every curl call (-q first, https-only proto, TLS 1.2, max-redirs 5, -- before URL)
@@ -512,7 +512,7 @@ chmod +x "$tmp/bin25/curl"
 rm -f "$tmp/curl25.log"
 PATH="$tmp/bin25:$PATH" TEST_LOG="$tmp/curl25.log" TEST_SUMS="$tmp/SHA256SUMS.txt" TEST_ARCH="$arch99" \
   HOME="$fake_home" sh "$INSTALLER" --repo example-org/bloody --root "$tmp/r25" >/dev/null
-[ -x "$tmp/r25/toolchains/v0.0.99/bloody" ] || { echo "FAIL: curl_fetch test install failed" >&2; exit 1; }
+[ -x "$tmp/r25/toolchains/v0.0.99/bdc" ] || { echo "FAIL: curl_fetch test install failed" >&2; exit 1; }
 [ -f "$tmp/curl25.log" ] || { echo "FAIL: curl_fetch test recorded no curl calls" >&2; exit 1; }
 awk '
 function fail(msg) { printf "FAIL: curl_fetch call %d %s\n", calls + 1, msg > "/dev/stderr"; bad = 1 }
@@ -555,7 +555,7 @@ PATH="$tmp/bin26:$PATH" TMPDIR="$tmp/tmp26" TEST_GZIP_LOG="$tmp/gzip26.log" HOME
 [ -f "$tmp/gzip26.log" ] || { echo "FAIL: gzip wrapper was not called" >&2; exit 1; }
 gzip_calls26=$(wc -l < "$tmp/gzip26.log" | tr -d ' ')
 [ "$gzip_calls26" = "1" ] || { echo "FAIL: expected gzip to be called once, got $gzip_calls26" >&2; exit 1; }
-[ -x "$tmp/r26/toolchains/v0.0.99/bloody" ] || { echo "FAIL: gzip-once missing bloody" >&2; exit 1; }
+[ -x "$tmp/r26/toolchains/v0.0.99/bdc" ] || { echo "FAIL: gzip-once missing bdc" >&2; exit 1; }
 [ -x "$tmp/r26/toolchains/v0.0.99/bdc-dev" ] || { echo "FAIL: gzip-once missing bdc-dev" >&2; exit 1; }
 leftover26=$(find "$tmp/tmp26" \( -name 'bdc-tar*' -o -name 'bdc-install*' \))
 [ -z "$leftover26" ] || { echo "FAIL: left temp files after gzip-once install: $leftover26" >&2; exit 1; }
@@ -574,31 +574,31 @@ leftover27=$(find "$tmp/tmp27" \( -name 'bdc-tar*' -o -name 'bdc-install*' \))
 [ -z "$leftover27" ] || { echo "FAIL: left temp files after corrupt gzip: $leftover27" >&2; exit 1; }
 [ ! -e "$tmp/r27/toolchains/v0.0.95" ] || { echo "FAIL: left target on corrupt gzip" >&2; exit 1; }
 
-# 28. Staged bloody that exits non-zero fails closed before publishing or swapping symlinks
+# 28. Staged bdc that exits non-zero fails closed before publishing or swapping symlinks
 mkdir -p "$tmp/badbin28/std-store"
-printf '#!/bin/sh\necho "illegal instruction" >&2\nexit 132\n' > "$tmp/badbin28/bloody"
+printf '#!/bin/sh\necho "illegal instruction" >&2\nexit 132\n' > "$tmp/badbin28/bdc"
 printf 'k2\n' > "$tmp/badbin28/std-store/sysroot.k2"
-chmod +x "$tmp/badbin28/bloody"
+chmod +x "$tmp/badbin28/bdc"
 arch28="$tmp/bdc-0.0.94-$host.tar.gz"
-tar -czf "$arch28" -C "$tmp/badbin28" bloody std-store
+tar -czf "$arch28" -C "$tmp/badbin28" bdc std-store
 printf '%s  bdc-0.0.94-%s.tar.gz\n' "$(sha_of "$arch28")" "$host" > "$tmp/SUMS28.txt"
 HOME="$fake_home" sh "$INSTALLER" --version 0.0.99 --root "$tmp/r28" --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" >/dev/null
 rc28=0
 err28=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.94 --root "$tmp/r28" --archive "$arch28" --checksums "$tmp/SUMS28.txt" 2>&1) || rc28=$?
-[ "$rc28" -ne 0 ] || { echo "FAIL: crashing staged bloody succeeded" >&2; exit 1; }
+[ "$rc28" -ne 0 ] || { echo "FAIL: crashing staged bdc succeeded" >&2; exit 1; }
 printf '%s\n' "$err28" | grep -q "failed to run --version (exit 132" || { echo "FAIL: missing smoke exit diagnostic: $err28" >&2; exit 1; }
 [ ! -e "$tmp/r28/toolchains/v0.0.94" ] || { echo "FAIL: published crashing toolchain" >&2; exit 1; }
 [ "$(readlink "$tmp/r28/default")" = "toolchains/v0.0.99" ] || { echo "FAIL: default symlink changed after smoke failure" >&2; exit 1; }
 leftover28=$(find "$tmp/r28/toolchains" -name '.stage-*')
 [ -z "$leftover28" ] || { echo "FAIL: left staging dir after smoke failure: $leftover28" >&2; exit 1; }
 
-# 29. Staged bloody with unexpected --version output fails closed; smoke check pins BDC_TOOLCHAIN=local
+# 29. Staged bdc with unexpected --version output fails closed; smoke check pins BDC_TOOLCHAIN=local
 mkdir -p "$tmp/empty29/std-store"
-printf '#!/bin/sh\nexit 0\n' > "$tmp/empty29/bloody"
+printf '#!/bin/sh\nexit 0\n' > "$tmp/empty29/bdc"
 printf 'k2\n' > "$tmp/empty29/std-store/sysroot.k2"
-chmod +x "$tmp/empty29/bloody"
+chmod +x "$tmp/empty29/bdc"
 arch29_bad="$tmp/bdc-0.0.93-$host.tar.gz"
-tar -czf "$arch29_bad" -C "$tmp/empty29" bloody std-store
+tar -czf "$arch29_bad" -C "$tmp/empty29" bdc std-store
 printf '%s  bdc-0.0.93-%s.tar.gz\n' "$(sha_of "$arch29_bad")" "$host" > "$tmp/SUMS29_BAD.txt"
 rc29=0
 err29=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.93 --root "$tmp/r28" --archive "$arch29_bad" --checksums "$tmp/SUMS29_BAD.txt" 2>&1) || rc29=$?
@@ -607,11 +607,11 @@ printf '%s\n' "$err29" | grep -q "unexpected output: <empty>" || { echo "FAIL: m
 [ "$(readlink "$tmp/r28/default")" = "toolchains/v0.0.99" ] || { echo "FAIL: default symlink changed after empty output" >&2; exit 1; }
 
 mkdir -p "$tmp/wrong29/std-store"
-printf '#!/bin/sh\necho "bdc 0.0.1"\n' > "$tmp/wrong29/bloody"
+printf '#!/bin/sh\necho "bdc 0.0.1"\n' > "$tmp/wrong29/bdc"
 printf 'k2\n' > "$tmp/wrong29/std-store/sysroot.k2"
-chmod +x "$tmp/wrong29/bloody"
+chmod +x "$tmp/wrong29/bdc"
 arch29_wrong="$tmp/bdc-0.0.91-$host.tar.gz"
-tar -czf "$arch29_wrong" -C "$tmp/wrong29" bloody std-store
+tar -czf "$arch29_wrong" -C "$tmp/wrong29" bdc std-store
 printf '%s  bdc-0.0.91-%s.tar.gz\n' "$(sha_of "$arch29_wrong")" "$host" > "$tmp/SUMS29_WRONG.txt"
 rc29w=0
 err29w=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.91 --root "$tmp/r28" --archive "$arch29_wrong" --checksums "$tmp/SUMS29_WRONG.txt" 2>&1) || rc29w=$?
@@ -619,11 +619,11 @@ err29w=$(HOME="$fake_home" sh "$INSTALLER" --version 0.0.91 --root "$tmp/r28" --
 printf '%s\n' "$err29w" | grep -q "unexpected output: bdc 0.0.1" || { echo "FAIL: missing mismatched output diagnostic: $err29w" >&2; exit 1; }
 
 mkdir -p "$tmp/env29/std-store" "$tmp/reltmp29"
-printf '#!/bin/sh\n[ "${BDC_TOOLCHAIN:-}" = "local" ] && [ "${BDC_TOOLCHAIN_AUTO:-}" = "0" ] && [ "${BDC_CALLS:-}" = "off" ] && [ -z "${BDC_HOME:-}" ] && [ -z "${BDC_DB:-}" ] && [ -z "${BDC_STD_STORE:-}" ] || exit 9\ncase "$TMPDIR" in /*) ;; *) exit 10 ;; esac\necho "harmless loader warning" >&2\necho "bdc 0.0.92 (#abc123)"\n' > "$tmp/env29/bloody"
+printf '#!/bin/sh\n[ "${BDC_TOOLCHAIN:-}" = "local" ] && [ "${BDC_TOOLCHAIN_AUTO:-}" = "0" ] && [ "${BDC_CALLS:-}" = "off" ] && [ -z "${BDC_HOME:-}" ] && [ -z "${BDC_DB:-}" ] && [ -z "${BDC_STD_STORE:-}" ] || exit 9\ncase "$TMPDIR" in /*) ;; *) exit 10 ;; esac\necho "harmless loader warning" >&2\necho "bdc 0.0.92 (#abc123)"\n' > "$tmp/env29/bdc"
 printf 'k2\n' > "$tmp/env29/std-store/sysroot.k2"
-chmod +x "$tmp/env29/bloody"
+chmod +x "$tmp/env29/bdc"
 arch29_ok="$tmp/bdc-0.0.92-$host.tar.gz"
-tar -czf "$arch29_ok" -C "$tmp/env29" bloody std-store
+tar -czf "$arch29_ok" -C "$tmp/env29" bdc std-store
 printf '%s  bdc-0.0.92-%s.tar.gz\n' "$(sha_of "$arch29_ok")" "$host" > "$tmp/SUMS29_OK.txt"
 (cd "$tmp" && TMPDIR=reltmp29 BDC_TOOLCHAIN=9.9.9 BDC_TOOLCHAIN_AUTO=1 BDC_CALLS=on BDC_HOME="$tmp/bogus" BDC_DB="$tmp/bogus.db" BDC_STD_STORE="$tmp/bogus-std" HOME="$fake_home" sh "$INSTALLER" --version 0.0.92 --root "$tmp/r28" --archive "$arch29_ok" --checksums "$tmp/SUMS29_OK.txt" >/dev/null)
 [ "$(readlink "$tmp/r28/default")" = "toolchains/v0.0.92" ] || { echo "FAIL: valid env-isolated smoke install failed" >&2; exit 1; }
@@ -640,7 +640,7 @@ SLEEP30
 chmod +x "$tmp/bin30/sleep"
 PATH="$tmp/bin30:$PATH" HOME="$fake_home" \
   sh "$INSTALLER" --version 0.0.99 --root "$tmp/r30" --archive "$arch99" --checksums "$tmp/SHA256SUMS.txt" >/dev/null
-[ -x "$tmp/r30/toolchains/v0.0.99/bloody" ] || { echo "FAIL: blocked by leftover .install-0.0.99.lock file" >&2; exit 1; }
+[ -x "$tmp/r30/toolchains/v0.0.99/bdc" ] || { echo "FAIL: blocked by leftover .install-0.0.99.lock file" >&2; exit 1; }
 [ -f "$tmp/r30/toolchains/.install-0.0.99.lock" ] && [ ! -L "$tmp/r30/toolchains/.install-0.0.99.lock" ] || { echo "FAIL: disturbed compiler flock file" >&2; exit 1; }
 [ ! -e "$tmp/r30/toolchains/.install-0.0.99.lock.d" ] || { echo "FAIL: left .install-0.0.99.lock.d behind" >&2; exit 1; }
 mkdir -p "$tmp/r30b/toolchains" "$tmp/r30c/toolchains" "$tmp/r30c-target"
@@ -720,10 +720,10 @@ printf '%s  bdc-0.0.99-macos-arm64.tar.gz\n%s  bdc-0.0.100-macos-arm64.tar.gz\n'
 MV31_LOG="$tmp/mv31.log" PATH="$tmp/bin31:$PATH" HOME="$fake_home" \
   sh "$INSTALLER" --version 0.0.99 --root "$tmp/r31" --archive "$arch99_mac" --checksums "$tmp/mac-fixture/SHA256SUMS.txt" >/dev/null
 [ "$(readlink "$tmp/r31/default")" = "toolchains/v0.0.99" ] || { echo "FAIL: GNU mv on Darwin failed initial default symlink" >&2; exit 1; }
-[ "$(readlink "$tmp/r31/bin/bloody")" = "../default/bloody" ] || { echo "FAIL: GNU mv on Darwin failed bin/bloody symlink" >&2; exit 1; }
+[ "$(readlink "$tmp/r31/bin/bdc")" = "../default/bdc" ] || { echo "FAIL: GNU mv on Darwin failed bin/bdc symlink" >&2; exit 1; }
 probe31_1=$(grep -c '^-Tf -- .*/p/src ' "$tmp/mv31.log" || true)
 [ "$probe31_1" -eq 1 ] || { echo "FAIL: expected exactly 1 -Tf probe on initial install, got $probe31_1: $(cat "$tmp/mv31.log")" >&2; exit 1; }
-grep -q "^-Tf -- .*/link ${tmp_re}/r31/bin/bloody\$" "$tmp/mv31.log" || { echo "FAIL: -Tf was not used for bin/bloody: $(cat "$tmp/mv31.log")" >&2; exit 1; }
+grep -q "^-Tf -- .*/link ${tmp_re}/r31/bin/bdc\$" "$tmp/mv31.log" || { echo "FAIL: -Tf was not used for bin/bdc: $(cat "$tmp/mv31.log")" >&2; exit 1; }
 grep -q "^-Tf -- .*/link ${tmp_re}/r31/bin/bdc-dev\$" "$tmp/mv31.log" || { echo "FAIL: -Tf was not used for bin/bdc-dev: $(cat "$tmp/mv31.log")" >&2; exit 1; }
 grep -q "^-Tf -- .*/link ${tmp_re}/r31/default\$" "$tmp/mv31.log" || { echo "FAIL: -Tf was not used for default: $(cat "$tmp/mv31.log")" >&2; exit 1; }
 ! grep -q '^-hf ' "$tmp/mv31.log" || { echo "FAIL: unexpected -hf invocation after -Tf succeeded: $(cat "$tmp/mv31.log")" >&2; exit 1; }
@@ -736,7 +736,7 @@ leftover31=$(find "$tmp/r31" -name '.tc-link.*')
 [ -z "$leftover31" ] || { echo "FAIL: GNU mv on Darwin left .tc-link.* behind: $leftover31" >&2; exit 1; }
 probe31_2=$(grep -c '^-Tf -- .*/p/src ' "$tmp/mv31.log" || true)
 [ "$probe31_2" -eq 1 ] || { echo "FAIL: expected exactly 1 -Tf probe on upgrade, got $probe31_2: $(cat "$tmp/mv31.log")" >&2; exit 1; }
-grep -q "^-Tf -- .*/link ${tmp_re}/r31/bin/bloody\$" "$tmp/mv31.log" || { echo "FAIL: -Tf was not used for upgrade bin/bloody: $(cat "$tmp/mv31.log")" >&2; exit 1; }
+grep -q "^-Tf -- .*/link ${tmp_re}/r31/bin/bdc\$" "$tmp/mv31.log" || { echo "FAIL: -Tf was not used for upgrade bin/bdc: $(cat "$tmp/mv31.log")" >&2; exit 1; }
 grep -q "^-Tf -- .*/link ${tmp_re}/r31/default\$" "$tmp/mv31.log" || { echo "FAIL: -Tf was not used for upgrade default: $(cat "$tmp/mv31.log")" >&2; exit 1; }
 ! grep -q '^-hf ' "$tmp/mv31.log" || { echo "FAIL: unexpected -hf invocation on upgrade: $(cat "$tmp/mv31.log")" >&2; exit 1; }
 
@@ -781,8 +781,8 @@ if [ "\${1:-}" = "--" ] && [ \$# -eq 3 ]; then
           case "\${MV33_MODE:-}" in
             complete)
               mkdir -p "\$3/std-store"
-              printf '#!/bin/sh\necho "bdc 0.0.99"\n' > "\$3/bloody"
-              chmod +x "\$3/bloody"
+              printf '#!/bin/sh\necho "bdc 0.0.99"\n' > "\$3/bdc"
+              chmod +x "\$3/bdc"
               printf 'k2\n' > "\$3/std-store/sysroot.k2"
               printf 'awfixer/bloody\n' > "\$3/.source-repo"
               : > "\$3/.concurrent-winner"
@@ -792,10 +792,10 @@ if [ "\${1:-}" = "--" ] && [ \$# -eq 3 ]; then
               ;;
             mismatch)
               mkdir -p "\$3/std-store"
-              printf '#!/bin/sh\necho "bdc 0.0.99"\n' > "\$3/bloody"
-              chmod +x "\$3/bloody"
+              printf '#!/bin/sh\necho "bdc 0.0.99"\n' > "\$3/bdc"
+              chmod +x "\$3/bdc"
               printf 'k2\n' > "\$3/std-store/sysroot.k2"
-              printf 'other-org/bloody\n' > "\$3/.source-repo"
+              printf 'other-org/bdc\n' > "\$3/.source-repo"
               ;;
             symlink)
               ln -s "\$MV33_VICTIM" "\$3"
@@ -875,7 +875,7 @@ err34=$(MV34_LOG="$tmp/mv34.log" PATH="$tmp/bin34:$PATH" HOME="$fake_home" \
 [ "$rc34" -ne 0 ] || { echo "FAIL: 34 succeeded despite mv failure" >&2; exit 1; }
 printf '%s\n' "$err34" | grep -q "simulated swap failure" || { echo "FAIL: 34 wrong diagnostic: $err34" >&2; exit 1; }
 grep -q '/p/src ' "$tmp/mv34.log" || { echo "FAIL: 34 probe did not run" >&2; exit 1; }
-grep -q " ${tmp_re}/r34/bin/bloody\$" "$tmp/mv34.log" || { echo "FAIL: 34 swap mv did not run" >&2; exit 1; }
+grep -q " ${tmp_re}/r34/bin/bdc\$" "$tmp/mv34.log" || { echo "FAIL: 34 swap mv did not run" >&2; exit 1; }
 leftover34=$(find "$tmp/r34" -name '.tc-link.*')
 [ -z "$leftover34" ] || { echo "FAIL: 34 left swap_tmp .tc-link.* behind after mv failure: $leftover34" >&2; exit 1; }
 

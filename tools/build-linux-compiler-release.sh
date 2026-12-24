@@ -2,7 +2,7 @@
 # tools/build-linux-compiler-release.sh — build, package and gate a Linux Bloody compiler
 # release archive (linux-x86_64 or cross-compiled linux-arm64) from this checkout.
 #
-#   tools/build-linux-compiler-release.sh [--target linux-x86_64|linux-arm64] <seed-bdc-bin> <almalinux8-sysroot> <out-dir>
+#   tools/build-linux-compiler-release.sh [--target linux-x86_64|linux-arm64] <seed-compiler-bin> <almalinux8-sysroot> <out-dir>
 #
 # Runs on a Linux x86_64 host that can execute the pinned seed (or host-built) compiler. The new compiler is
 # linked against <almalinux8-sysroot> through a generated BDC_CC wrapper plus
@@ -17,13 +17,13 @@
 #   - build the sealed std-store with the new compiler (bdc build --std-store);
 #   - build Release bdev.main (bdc-dev) with the new compiler in a minimal workspace and separate
 #     store using the same AlmaLinux 8 sysroot wrapper, and strip it;
-#   - package the flat layout bloody + bdc-dev + std-store/ + share/ (0755 directories, 0644 files) +
+#   - package the flat layout bdc + bdc-dev + std-store/ + share/ (0755 directories, 0644 files) +
 #     LICENSE + README.md + THIRD-PARTY-NOTICES.md + UNICODE-LICENSE.txt into bdc-<version>-<target>.tar.gz (sorted members, 0/0 owners,
 #     pax timestamps, gzip -n);
 #   - gate the archive with tools/check-release-tarball.sh --strict --max-glibc 2.27 (plus --aarch64-sysroot on linux-arm64), the single
 #     source for the numeric GLIBC ceiling, DT_RELR/GLIBC_ABI_DT_RELR rejection and fail-closed
-#     dynamic-ELF version checks on both bloody and bdc-dev;
-#   - write SHA256SUMS.txt and smoke-run the extracted bloody and bdc-dev.
+#     dynamic-ELF version checks on both bdc and bdc-dev;
+#   - write SHA256SUMS.txt and smoke-run the extracted bdc and bdc-dev.
 #
 # Environment:
 #   BDC_CLANG        clang to use (default: clang); needs ld.bfd for native non-LTO (or ld.lld for ThinLTO or linux-arm64 cross builds).
@@ -42,7 +42,7 @@
 #   BDC_AARCH64_RUN_SYSROOT  aarch64 glibc 2.29+ sysroot for qemu-aarch64 during linux-arm64
 #                      std-store sealing (default: /usr/aarch64-linux-gnu from libc6-arm64-cross;
 #                      needs addchdir_np for llvm-ar cwd and must not shadow host /bin/sh or clang).
-#   BDC_HOST_BLOOD   optional same-version host x86_64 bloody binary used to cross-compile
+#   BDC_HOST_BDC   optional same-version host x86_64 bdc binary used to cross-compile
 #                      bdc-dev natively for linux-arm64 instead of running under qemu-aarch64.
 #   BDC_HOST_BDEV    optional host x86_64 bdc-dev binary passed to stage-compiler-share.sh
 #                      for linux-arm64 instead of running the aarch64 bdc-dev under qemu-aarch64.
@@ -118,13 +118,13 @@ case $target in
         cross=0
         target_triple=x86_64-unknown-linux-gnu
         gcc_triple=x86_64-redhat-linux
-        bloody_cpu=x86-64-v3
+        target_cpu=x86-64-v3
         ;;
     linux-arm64)
         cross=1
         target_triple=aarch64-unknown-linux-gnu
         gcc_triple=aarch64-redhat-linux
-        bloody_cpu=generic
+        target_cpu=generic
         ;;
     *)
         die "unsupported --target '$target' (expected linux-x86_64 or linux-arm64)"
@@ -306,7 +306,7 @@ version="$major.$minor.$patch"
 
 case $seed in
     */*) ;;
-    *) seed=$(command -v "$seed" 2>/dev/null) || die "no bloody seed compiler named '$seed' on PATH" ;;
+    *) seed=$(command -v "$seed" 2>/dev/null) || die "no bdc seed compiler named '$seed' on PATH" ;;
 esac
 [ -x "$seed" ] || die "the seed compiler is not executable: $seed"
 case $seed in
@@ -316,8 +316,9 @@ esac
 seed_version=$("$seed" --version 2>&1 | head -n 1) ||
     die "the seed compiler cannot run on this host"
 case $seed_version in
-    'bloody '*) ;;
-    *) die "the seed compiler --version did not start with 'bloody ': $seed_version" ;;
+# The pinned v0.0.21 seed binary keeps its old name and prints 'blood <ver>' (seed/oracle exception).
+    'blood '*) ;;
+    *) die "the seed compiler --version did not start with 'blood ': $seed_version" ;;
 esac
 
 [ -d "$sysroot" ] || die "no such AlmaLinux 8 sysroot directory: $sysroot"
@@ -376,18 +377,18 @@ if [ "$cross" = 1 ]; then
     [ -e "$run_sysroot/lib/ld-linux-aarch64.so.1" ] && [ -e "$run_sysroot/lib/libc.so.6" ] ||
         die "missing aarch64 runtime sysroot at $run_sysroot; install libc6-arm64-cross or set BDC_AARCH64_RUN_SYSROOT"
     run_sysroot=$(CDPATH='' cd "$run_sysroot" && pwd) || die "cannot enter BDC_AARCH64_RUN_SYSROOT: $run_sysroot"
-    host_blood=${BDC_HOST_BLOOD:-}
-    if [ -n "$host_blood" ]; then
-        [ -f "$host_blood" ] && [ ! -L "$host_blood" ] && [ -x "$host_blood" ] || die "BDC_HOST_BLOOD is not an executable regular file: $host_blood"
-        case $host_blood in
+    host_bdc=${BDC_HOST_BDC:-}
+    if [ -n "$host_bdc" ]; then
+        [ -f "$host_bdc" ] && [ ! -L "$host_bdc" ] && [ -x "$host_bdc" ] || die "BDC_HOST_BDC is not an executable regular file: $host_bdc"
+        case $host_bdc in
             /*) ;;
-            *) host_blood=$(CDPATH='' cd "$(dirname "$host_blood")" && pwd)/$(basename "$host_blood") || die "cannot resolve BDC_HOST_BLOOD" ;;
+            *) host_bdc=$(CDPATH='' cd "$(dirname "$host_bdc")" && pwd)/$(basename "$host_bdc") || die "cannot resolve BDC_HOST_BDC" ;;
         esac
-        hb_raw=$("$host_blood" --version 2>&1) || die "BDC_HOST_BLOOD --version failed"
+        hb_raw=$("$host_bdc" --version 2>&1) || die "BDC_HOST_BDC --version failed"
         hb_ver=$(printf '%s\n' "$hb_raw" | head -n 1)
         case $hb_ver in
-            "bdc $version "* | "bdc $version" | "bloody $version "* | "bloody $version") ;;
-            *) die "BDC_HOST_BLOOD printed '$hb_ver', expected bdc $version ..." ;;
+            "bdc $version "* | "bdc $version" | "bdc $version "* | "bdc $version") ;;
+            *) die "BDC_HOST_BDC printed '$hb_ver', expected bdc $version ..." ;;
         esac
     fi
     host_bdev=${BDC_HOST_BDEV:-}
@@ -409,7 +410,7 @@ else
     strip_cmd=strip
     qemu_arm=
     run_sysroot=
-    host_blood=
+    host_bdc=
     host_bdev=
 fi
 need strings "install binutils"
@@ -639,15 +640,15 @@ exec "$real" --sysroot="$sysroot" --gcc-toolchain="$sysroot/usr" -fuse-ld=bfd \
 WRAPPER
 chmod 0755 "$wrapper"
 
-unset BDC_QUERY_V2 B2_QUERY_V2 BDC_DB BDC_LTO BDC_NO_LTO BDC_RELEASE_CC BDC_CPU B2_CPU B2_NO_RELR BDC_STD_STORE B2_STD_STORE BDC_OBJ_CACHE B2_CC BDC_CC BDC_JOBS B2_JOBS 2>/dev/null || true
+unset BDC_QUERY_V2 BD_QUERY_V2 BDC_DB BDC_LTO BDC_NO_LTO BDC_RELEASE_CC BDC_CPU BD_CPU BD_NO_RELR BDC_STD_STORE BD_STD_STORE BDC_OBJ_CACHE BD_CC BDC_CC BDC_JOBS BD_JOBS 2>/dev/null || true
 unset BDC_PGO_GENERATE BDC_PGO_USE BDC_DIRECT_LD BDC_NO_RELR LLVM_PROFILE_FILE BDC_COMPTIME_NATIVE BDC_COMPTIME_DIFF BDC_COMPTIME_OPT 2>/dev/null || true
-unset B2_LTO B2_NO_LTO B2_PGO_GENERATE B2_PGO_USE B2_RELEASE_CC B2_DIRECT_LD 2>/dev/null || true
-unset BDC_HOST_BLOOD BDC_HOST_BDEV BDC_AARCH64_RUN_SYSROOT 2>/dev/null || true
+unset BD_LTO BD_NO_LTO BD_PGO_GENERATE BD_PGO_USE BD_RELEASE_CC BD_DIRECT_LD 2>/dev/null || true
+unset BDC_HOST_BDC BDC_HOST_BDEV BDC_AARCH64_RUN_SYSROOT 2>/dev/null || true
 export HOME="$work/home" TMPDIR="$work/tmp"
 export BDC_CALLS=off BDC_STD_STORE=0 BDC_OBJ_CACHE=0
 export BDC_CC="$wrapper" BDC_JOBS="$jobs"
 # Disable direct ld.lld dispatch so a wrapper named 'clang' is never bypassed on non-LTO links (e.g. bdc-dev).
-export BDC_CPU="$bloody_cpu" BDC_NO_RELR=1 BDC_DIRECT_LD=0
+export BDC_CPU="$target_cpu" BDC_NO_RELR=1 BDC_DIRECT_LD=0
 if [ "$cross" = 1 ]; then
     # Keep host comptime on the BIR VM so the host compiler never invokes the cross BDC_CC wrapper for host code.
     export BDC_COMPTIME_NATIVE=0
@@ -669,7 +670,7 @@ run_target_clean() {
     fi
 }
 
-printf 'build-linux-compiler-release: bloody %s %s\n' "$version" "$target"
+printf 'build-linux-compiler-release: bdc %s %s\n' "$version" "$target"
 printf '  seed       %s (%s, sha256 %s)\n' "$seed" "$seed_version" "$(sha256_file "$seed")"
 printf '  clang      %s (%s)\n' "$clang" "$clang_version"
 if [ "$use_lld" = 1 ]; then
@@ -783,10 +784,10 @@ run_seed_build() {
 cd "$work/src" || die "cannot enter staged source"
 pgo_summary=off
 if [ "$release_pgo" = 1 ] && [ -n "$profdata_in" ]; then
-    cp -- "$profdata_in" "$work/bloody.profdata" || die "cannot read BDC_RELEASE_PROFDATA: $profdata_in"
-    pgo_saved=$(sha256_file "$work/bloody.profdata")
+    cp -- "$profdata_in" "$work/bdc.profdata" || die "cannot read BDC_RELEASE_PROFDATA: $profdata_in"
+    pgo_saved=$(sha256_file "$work/bdc.profdata")
 elif [ "$release_pgo" = 1 ]; then
-    rm -rf "$work/profraw" "$work/train-db" "$work/bloody.profdata" "$work/bin/bdc-pgo-gen"
+    rm -rf "$work/profraw" "$work/train-db" "$work/bdc.profdata" "$work/bin/bdc-pgo-gen"
     mkdir -p "$work/profraw" || die "cannot create PGO profraw directory"
     printf '%s\n' '  pgo-gen    seed builds instrumented Release bloody.drive.main'
     if ! run_seed_build "$work/logs/pgo-gen-build.log" "$work/bin/bdc-pgo-gen" gen "$work/profraw"; then
@@ -810,14 +811,14 @@ elif [ "$release_pgo" = 1 ]; then
     profraw_count=$(find "$work/profraw" -maxdepth 1 -type f -name '*.profraw' -size +0c | wc -l | tr -d ' ')
     [ "$profraw_count" -ge 1 ] || die "PGO training produced no non-empty .profraw files in $work/profraw"
 
-    if ! "$llvm_profdata" merge -o "$work/bloody.profdata" "$work/profraw"/*.profraw > "$work/logs/pgo-merge.log" 2>&1; then
+    if ! "$llvm_profdata" merge -o "$work/bdc.profdata" "$work/profraw"/*.profraw > "$work/logs/pgo-merge.log" 2>&1; then
         cat "$work/logs/pgo-merge.log" >&2
         die "llvm-profdata merge failed (log: $work/logs/pgo-merge.log)"
     fi
-    [ -s "$work/bloody.profdata" ] || die "llvm-profdata merge produced an empty profile"
+    [ -s "$work/bdc.profdata" ] || die "llvm-profdata merge produced an empty profile"
 fi
 if [ "$release_pgo" = 1 ]; then
-    if ! "$llvm_profdata" show "$work/bloody.profdata" > "$work/logs/pgo-show.log" 2>&1; then
+    if ! "$llvm_profdata" show "$work/bdc.profdata" > "$work/logs/pgo-show.log" 2>&1; then
         cat "$work/logs/pgo-show.log" >&2
         die "llvm-profdata show failed (log: $work/logs/pgo-show.log)"
     fi
@@ -839,14 +840,14 @@ if [ "$release_pgo" = 1 ]; then
         [ ! -L "$profdata_out" ] || die "BDC_RELEASE_PROFDATA_OUT must not be a symlink: '$profdata_out'"
         [ ! -e "$profdata_out" ] || [ -f "$profdata_out" ] || die "BDC_RELEASE_PROFDATA_OUT must be a regular file path: '$profdata_out'"
         _ptmp=$(mktemp -- "$(dirname -- "$profdata_out")/.bdc-profdata.XXXXXX") || die "cannot create temp file for BDC_RELEASE_PROFDATA_OUT"
-        if ! cp -- "$work/bloody.profdata" "$_ptmp" || ! chmod 0644 -- "$_ptmp" || ! mv -f -- "$_ptmp" "$profdata_out"; then
+        if ! cp -- "$work/bdc.profdata" "$_ptmp" || ! chmod 0644 -- "$_ptmp" || ! mv -f -- "$_ptmp" "$profdata_out"; then
             rm -f -- "$_ptmp"
             die "cannot save the profile to $profdata_out"
         fi
     fi
 
     printf '%s\n' '  build      seed builds PGO-optimized Release bloody.drive.main'
-    if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/bloody" use "$work/bloody.profdata"; then
+    if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/bdc" use "$work/bdc.profdata"; then
         tail -n 40 "$work/logs/compiler-build.log" >&2
         die "seed PGO-use bdc build failed (log: $work/logs/compiler-build.log)"
     fi
@@ -855,10 +856,12 @@ if [ "$release_pgo" = 1 ]; then
         [ -e "$work/logs/cc-flags/lto-thin" ] || die "BDC_LTO=thin did not reach the compiler wrapper"
     fi
     chmod -R u+rwX "$work/train-db" "$work/profraw" 2>/dev/null || :
-    rm -rf "$work/bin/bdc-pgo-gen" "$work/train-db" "$work/profraw" "$work/bloody.profdata" "$work/home/.cache/bloody/toolchain/pgo"
+    # .cache/bloody is the compiler binary's own toolchain cache root (compiler/** side);
+    # update when the compiler moves it to ~/.cache/bdc.
+    rm -rf "$work/bin/bdc-pgo-gen" "$work/train-db" "$work/profraw" "$work/bdc.profdata" "$work/home/.cache/bloody/toolchain/pgo"
 else
     printf '%s\n' '  build      seed builds Release bloody.drive.main'
-    if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/bloody" off ""; then
+    if ! run_seed_build "$work/logs/compiler-build.log" "$work/bin/bdc" off ""; then
         tail -n 40 "$work/logs/compiler-build.log" >&2
         die "seed bdc build failed (log: $work/logs/compiler-build.log)"
     fi
@@ -868,7 +871,7 @@ else
 fi
 unset BDC_RELEASE_FLAG_DIR 2>/dev/null || true
 unset BDC_LTO BDC_NO_LTO BDC_PGO_GENERATE BDC_PGO_USE LLVM_PROFILE_FILE 2>/dev/null || true
-built_version=$(run_target "$work/bin/bloody" --version 2>&1) || die "built bdc --version failed"
+built_version=$(run_target "$work/bin/bdc" --version 2>&1) || die "built bdc --version failed"
 built_first=$(printf '%s\n' "$built_version" | head -n 1)
 printf '%s\n' "$built_version" > "$work/logs/compiler-version.log"
 case $built_first in
@@ -879,30 +882,30 @@ printf '  compiler   %s\n' "$built_first"
 
 stage=$work/stage
 mkdir -p "$stage" || die "cannot create staging directory"
-cp "$work/bin/bloody" "$stage/bloody" || die "cannot stage bloody"
-chmod 0755 "$stage/bloody"
-readelf -sW "$stage/bloody" > "$work/tmp/bloody.syms" 2>/dev/null || die "readelf -sW failed on staged bloody"
-readelf -SW "$stage/bloody" > "$work/tmp/bloody.sects" 2>/dev/null || die "readelf -SW failed on staged bloody"
-if grep -q '__llvm_profile_' "$work/tmp/bloody.syms" || grep -q '__llvm_prf_' "$work/tmp/bloody.sects"; then
-    die "staged bloody contains LLVM profile instrumentation"
+cp "$work/bin/bdc" "$stage/bdc" || die "cannot stage bdc"
+chmod 0755 "$stage/bdc"
+readelf -sW "$stage/bdc" > "$work/tmp/bdc.syms" 2>/dev/null || die "readelf -sW failed on staged bdc"
+readelf -SW "$stage/bdc" > "$work/tmp/bdc.sects" 2>/dev/null || die "readelf -SW failed on staged bdc"
+if grep -q '__llvm_profile_' "$work/tmp/bdc.syms" || grep -q '__llvm_prf_' "$work/tmp/bdc.sects"; then
+    die "staged bdc contains LLVM profile instrumentation"
 fi
-rm -f "$work/tmp/bloody.syms" "$work/tmp/bloody.sects"
-if ! "$strip_cmd" --strip-all "$stage/bloody" > "$work/logs/strip.log" 2>&1; then
+rm -f "$work/tmp/bdc.syms" "$work/tmp/bdc.sects"
+if ! "$strip_cmd" --strip-all "$stage/bdc" > "$work/logs/strip.log" 2>&1; then
     cat "$work/logs/strip.log" >&2
     die "strip failed on the built compiler"
 fi
-bloody_bytes=$(wc -c < "$stage/bloody" | tr -d ' ')
-readelf -SW "$stage/bloody" > "$work/tmp/bloody.sects" 2>/dev/null || :
-bloody_text_hex=$(awk '{ for (i = 1; i <= NF; i++) if ($i == ".text") { print $(i + 4); exit } }' "$work/tmp/bloody.sects")
-if [ -n "$bloody_text_hex" ]; then
-    bloody_text_bytes=$(printf '%d' "0x$bloody_text_hex" 2>/dev/null || printf '%s' "0x$bloody_text_hex")
-    bloody_size="$bloody_bytes bytes (.text $bloody_text_bytes bytes, 0x$bloody_text_hex)"
+bdc_bytes=$(wc -c < "$stage/bdc" | tr -d ' ')
+readelf -SW "$stage/bdc" > "$work/tmp/bdc.sects" 2>/dev/null || :
+bdc_text_hex=$(awk '{ for (i = 1; i <= NF; i++) if ($i == ".text") { print $(i + 4); exit } }' "$work/tmp/bdc.sects")
+if [ -n "$bdc_text_hex" ]; then
+    bdc_text_bytes=$(printf '%d' "0x$bdc_text_hex" 2>/dev/null || printf '%s' "0x$bdc_text_hex")
+    bdc_size="$bdc_bytes bytes (.text $bdc_text_bytes bytes, 0x$bdc_text_hex)"
 else
-    bloody_size="$bloody_bytes bytes"
+    bdc_size="$bdc_bytes bytes"
 fi
-printf '  size       bloody %s\n' "$bloody_size"
-rm -f "$work/tmp/bloody.sects"
-stripped_version=$(run_target_clean "$stage/bloody" --version 2>&1) ||
+printf '  size       bdc %s\n' "$bdc_size"
+rm -f "$work/tmp/bdc.sects"
+stripped_version=$(run_target_clean "$stage/bdc" --version 2>&1) ||
     die "stripped bdc --version failed"
 stripped_first=$(printf '%s\n' "$stripped_version" | head -n 1)
 case $stripped_first in
@@ -912,7 +915,7 @@ esac
 
 # The K2 seal binds the image. Strip first, then seal with the bytes in the archive.
 printf '%s\n' '  std-store  new compiler builds the sealed standard-library store'
-if ! run_target "$stage/bloody" build --std-store "$stage/std-store" > "$work/logs/std-store.log" 2>&1; then
+if ! run_target "$stage/bdc" build --std-store "$stage/std-store" > "$work/logs/std-store.log" 2>&1; then
     tail -n 40 "$work/logs/std-store.log" >&2
     die "bdc build --std-store failed (log: $work/logs/std-store.log)"
 fi
@@ -933,12 +936,12 @@ cp -R "$root/pkg/binfmt" "$root/pkg/tar" "$bdev_src/pkg/" || die "cannot stage b
 cp -R "$root/apps/bdev" "$bdev_src/apps/bdev" || die "cannot stage apps/bdev"
 printf 'Workspace { members: ["std", "pkg/binfmt", "pkg/tar", "apps/bdev"] }\n' > "$bdev_src/workspace.bd"
 printf '%s\n' '  bdc-dev  new compiler builds Release bdev.main'
-if [ "$cross" = 1 ] && [ -n "$host_blood" ]; then
-    if ! (cd "$bdev_src" && "$host_blood" --db "$work/bdev-db" build --target "$target_triple" bdev.main -o "$work/bin/bdc-dev") > "$work/logs/bdev-build.log" 2>&1; then
+if [ "$cross" = 1 ] && [ -n "$host_bdc" ]; then
+    if ! (cd "$bdev_src" && "$host_bdc" --db "$work/bdev-db" build --target "$target_triple" bdev.main -o "$work/bin/bdc-dev") > "$work/logs/bdev-build.log" 2>&1; then
         tail -n 40 "$work/logs/bdev-build.log" >&2
         die "bdc-dev cross-build failed (log: $work/logs/bdev-build.log)"
     fi
-elif ! (cd "$bdev_src" && run_target "$stage/bloody" --db "$work/bdev-db" build bdev.main -o "$work/bin/bdc-dev") > "$work/logs/bdev-build.log" 2>&1; then
+elif ! (cd "$bdev_src" && run_target "$stage/bdc" --db "$work/bdev-db" build bdev.main -o "$work/bin/bdc-dev") > "$work/logs/bdev-build.log" 2>&1; then
     tail -n 40 "$work/logs/bdev-build.log" >&2
     die "bdc-dev build failed (log: $work/logs/bdev-build.log)"
 fi
@@ -1002,7 +1005,7 @@ find "$stage" -exec touch -h -d "@$epoch" {} + ||
     die "cannot normalize archive timestamps"
 tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner --format=posix \
     --pax-option='exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime' \
-    -cf "$work/archive.tar" bloody bdc-dev std-store share LICENSE README.md THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt ||
+    -cf "$work/archive.tar" bdc bdc-dev std-store share LICENSE README.md THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt ||
     die "cannot create the release tar"
 gzip -n -9 -c "$work/archive.tar" > "$archive_tmp" || die "gzip failed on the release tar"
 rm -f "$work/archive.tar"
@@ -1037,12 +1040,12 @@ archive_sha=$(sha256_file "$out/$archive_name")
 printf '%s  %s\n' "$archive_sha" "$archive_name" > "$out/SHA256SUMS.txt.tmp" &&
     mv "$out/SHA256SUMS.txt.tmp" "$out/SHA256SUMS.txt" || die "cannot write $out/SHA256SUMS.txt"
 
-printf '%s\n' '  smoke      extracted archive bloody and bdc-dev'
+printf '%s\n' '  smoke      extracted archive bdc and bdc-dev'
 if [ "$cross" = 1 ]; then
     smoke_dir=$work/smoke
     mkdir -p "$smoke_dir" || die "cannot create cross smoke directory"
     tar -xzf "$out/$archive_name" -C "$smoke_dir" || die "cannot extract $archive_name for smoke"
-    for req in bloody bdc-dev; do
+    for req in bdc bdc-dev; do
         [ -f "$smoke_dir/$req" ] && [ -x "$smoke_dir/$req" ] || die "archive missing executable $req"
     done
     [ -s "$smoke_dir/std-store/sysroot.k2" ] || die "archive missing std-store/sysroot.k2"
@@ -1051,12 +1054,12 @@ if [ "$cross" = 1 ]; then
     done
     (
         _sv=$(env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" \
-            "$qemu_arm" -L "$run_sysroot" "$smoke_dir/bloody" --version) || exit 1
+            "$qemu_arm" -L "$run_sysroot" "$smoke_dir/bdc" --version) || exit 1
         _sv1=$(printf '%s\n' "$_sv" | head -n 1)
         case $_sv1 in "bdc $version "* | "bdc $version") ;; *) printf 'unexpected runtime bdc --version: %s\n' "$_sv1"; exit 1 ;; esac
         printf 'smoke (runtime): %s\n' "$_sv1"
         _sa=$(env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work/tmp" \
-            "$qemu_arm" -L "$sysroot" "$smoke_dir/bloody" --version) || exit 1
+            "$qemu_arm" -L "$sysroot" "$smoke_dir/bdc" --version) || exit 1
         _sa1=$(printf '%s\n' "$_sa" | head -n 1)
         case $_sa1 in "bdc $version "* | "bdc $version") ;; *) printf 'unexpected almalinux8 bdc --version: %s\n' "$_sa1"; exit 1 ;; esac
         printf 'smoke (almalinux8): %s\n' "$_sa1"
@@ -1079,12 +1082,12 @@ else
     cat "$work/logs/package-smoke.log"
 fi
 
-printf '\nbuild-linux-compiler-release: bloody %s %s is ready\n' "$version" "$target"
+printf '\nbuild-linux-compiler-release: bdc %s %s is ready\n' "$version" "$target"
 printf '  archive    %s\n' "$out/$archive_name"
 printf '  sha256     %s\n' "$archive_sha"
 printf '  glibc      %s\n' "$glibc_check"
 printf '  checksums  %s\n' "$out/SHA256SUMS.txt"
 printf '  std-store  %s files\n' "$store_files"
-printf '  size       %s\n' "$bloody_size"
+printf '  size       %s\n' "$bdc_size"
 printf '  lto        %s\n' "$release_lto"
 printf '  pgo        %s\n' "$pgo_summary"

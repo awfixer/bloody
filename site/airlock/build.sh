@@ -2,8 +2,8 @@
 # Run from site/concepts/home. Only the compile step needs Bloody and wasm-ld.
 set -eu
 if [ "${1:-}" = compile ]; then
-    bdc="${BLOOD:-bdc}"
-    if [ ! -d .bloody ]; then "$bdc" load --stage-only .; fi
+    bdc="${BDC:-bdc}"
+    if [ ! -d .bdc ]; then "$bdc" load --stage-only .; fi
     "$bdc" check airlock
     "$bdc" test airlock
     "$bdc" build airlock --cdylib --target wasm32-unknown-unknown -o airlock.wasm

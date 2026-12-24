@@ -10,19 +10,19 @@
       THIRD-PARTY-NOTICES.md
       README.md
       bin/bdev.exe
-      bin/bloody.exe
-      share/bloody/std-store/...
-      share/bloody/skill/...
-      share/bloody/migrations/...
+      bin/bdc.exe
+      share/bdc/std-store/...
+      share/bdc/skill/...
+      share/bdc/migrations/...
       uninstall.ps1
 
-    Matches compiler/drive/cli/resolve.bd's `..\share\bloody\std-store` probe so `bloody.exe`
+    Matches compiler/drive/cli/resolve.bd's `..\share\bdc\std-store` probe so `bdc.exe`
     works immediately outside a repository checkout without setting BDC_STD_STORE.
 
 .EXAMPLE
     pwsh -File tools/install/package-windows.ps1 `
         -Version 0.0.3 `
-        -BloodExe .\bloody.exe `
+        -BdcExe .\bdc.exe `
         -BdevExe .\bdev.exe `
         -StdStoreDir .\std-store `
         -OutDir .\dist
@@ -32,7 +32,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$Version,
     [Parameter(Mandatory = $true)]
-    [string]$BloodExe,
+    [string]$BdcExe,
     [Parameter(Mandatory = $true)]
     [string]$BdevExe,
     [Parameter(Mandatory = $true)]
@@ -70,7 +70,7 @@ function Get-HostWindowsCanonicalArch {
     return "x86_64"
 }
 
-function Assert-BloodPe64Executable {
+function Assert-BdcPe64Executable {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$Label,
@@ -105,9 +105,9 @@ function Assert-BloodPe64Executable {
     }
 }
 
-function Assert-BloodExeVersionMatches {
+function Assert-BdcExeVersionMatches {
     param(
-        [Parameter(Mandatory = $true)][string]$BloodExePath,
+        [Parameter(Mandatory = $true)][string]$BdcExePath,
         [Parameter(Mandatory = $true)][string]$ExpectedVersion,
         [Parameter(Mandatory = $true)][string]$CanonArch
     )
@@ -118,7 +118,7 @@ function Assert-BloodExeVersionMatches {
         return
     }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $BloodExePath
+    $psi.FileName = $BdcExePath
     $psi.Arguments = "--version"
     $psi.WorkingDirectory = [System.IO.Path]::GetTempPath()
     $psi.UseShellExecute = $false
@@ -131,17 +131,17 @@ function Assert-BloodExeVersionMatches {
         $errTask = $proc.StandardError.ReadToEndAsync()
         if (-not $proc.WaitForExit(15000)) {
             try { $proc.Kill() } catch {}
-            throw "Version probe '$BloodExePath --version' timed out after 15s."
+            throw "Version probe '$BdcExePath --version' timed out after 15s."
         }
         [void]$proc.WaitForExit()
         $stdout = $outTask.GetAwaiter().GetResult().Trim()
         $stderr = $errTask.GetAwaiter().GetResult().Trim()
         if ($proc.ExitCode -ne 0) {
-            throw "Version probe '$BloodExePath --version' failed (exit $($proc.ExitCode)): $stderr"
+            throw "Version probe '$BdcExePath --version' failed (exit $($proc.ExitCode)): $stderr"
         }
         $pattern = "(?:^|\s)" + [regex]::Escape($ExpectedVersion) + "(?:\s|$)"
         if ($stdout -notmatch $pattern) {
-            throw "Version mismatch: '$BloodExePath --version' printed '$stdout', which does not contain requested -Version '$ExpectedVersion'."
+            throw "Version mismatch: '$BdcExePath --version' printed '$stdout', which does not contain requested -Version '$ExpectedVersion'."
         }
     } finally {
         $proc.Dispose()
@@ -283,7 +283,7 @@ $archSpec = Resolve-CanonicalWindowsArch -ArchName $effectiveArch
 $canonArch = $archSpec.Name
 $expectedMachine = $archSpec.Machine
 
-$bloodyFull = [System.IO.Path]::GetFullPath($BloodExe)
+$bdcFull = [System.IO.Path]::GetFullPath($BdcExe)
 $bdevFull = [System.IO.Path]::GetFullPath($BdevExe)
 $stdStoreFull = [System.IO.Path]::GetFullPath($StdStoreDir)
 $licenseFull = [System.IO.Path]::GetFullPath($LicensePath)
@@ -292,11 +292,11 @@ $readmeFull = [System.IO.Path]::GetFullPath($ReadmePath)
 $uninstallFull = [System.IO.Path]::GetFullPath($UninstallScriptPath)
 $outDirFull = [System.IO.Path]::GetFullPath($OutDir)
 
-Assert-BloodPe64Executable -Path $bloodyFull -Label "bloody.exe" -ExpectedMachine $expectedMachine -CanonArch $canonArch
-Assert-BloodPe64Executable -Path $bdevFull -Label "bdev.exe" -ExpectedMachine $expectedMachine -CanonArch $canonArch
-Assert-BloodExeVersionMatches -BloodExePath $bloodyFull -ExpectedVersion $cleanVersion -CanonArch $canonArch
+Assert-BdcPe64Executable -Path $bdcFull -Label "bdc.exe" -ExpectedMachine $expectedMachine -CanonArch $canonArch
+Assert-BdcPe64Executable -Path $bdevFull -Label "bdev.exe" -ExpectedMachine $expectedMachine -CanonArch $canonArch
+Assert-BdcExeVersionMatches -BdcExePath $bdcFull -ExpectedVersion $cleanVersion -CanonArch $canonArch
 
-# A K2 sysroot (`bloody build --std-store`): the `sysroot.k2` manifest, written last, names the
+# A K2 sysroot (`bdc build --std-store`): the `sysroot.k2` manifest, written last, names the
 # sealed `k2-std\<key>\std.pack` bundle the compiler mounts. Both must be present and non-empty.
 $k2Manifest = Join-Path $stdStoreFull "sysroot.k2"
 if (-not (Test-Path -LiteralPath $k2Manifest -PathType Leaf) -or (Get-Item -LiteralPath $k2Manifest -Force).Length -eq 0) {
@@ -342,14 +342,14 @@ $entryMap["UNICODE-LICENSE.txt"] = Join-Path $repoRoot "UNICODE-LICENSE.txt"
 $entryMap["THIRD-PARTY-NOTICES.md"] = $thirdPartyFull
 $entryMap["README.md"] = $readmeFull
 $entryMap["bin/bdev.exe"] = $bdevFull
-$entryMap["bin/bloody.exe"] = $bloodyFull
+$entryMap["bin/bdc.exe"] = $bdcFull
 $entryMap["uninstall.ps1"] = $uninstallFull
 
 $stdFileCount = 0
 foreach ($sf in @(Get-ChildItem -LiteralPath $stdStoreFull -Recurse -File -Force)) {
     $rel = $sf.FullName.Substring($stdPrefixLen).Replace('\', '/')
     if (Test-StdStoreExcludedPath -RelPath $rel) { continue }
-    $entryMap["share/bloody/std-store/$rel"] = $sf.FullName
+    $entryMap["share/bdc/std-store/$rel"] = $sf.FullName
     $stdFileCount++
 }
 
@@ -395,7 +395,7 @@ if (-not [string]::IsNullOrWhiteSpace($ShareDir)) {
                 continue
             }
             if (Test-StdStoreExcludedPath -RelPath $rel) { continue }
-            $entryKey = "share/bloody/$rel"
+            $entryKey = "share/bdc/$rel"
             if ($entryMap.ContainsKey($entryKey)) {
                 throw "Duplicate archive entry '$entryKey' from ShareDir '$shareFull'."
             }
@@ -416,7 +416,7 @@ $sortedEntryNames.Sort([System.StringComparer]::Ordinal)
 $proofTickStream = New-Object System.IO.MemoryStream
 $proofTickWriter = New-Object System.IO.BinaryWriter($proofTickStream)
 foreach ($entryName in $sortedEntryNames) {
-    if ($entryName -eq $proofMetaName -or $entryName -notmatch '^share/bloody/std-store/k2-std/[0-9a-fA-F]+/proofs/') { continue }
+    if ($entryName -eq $proofMetaName -or $entryName -notmatch '^share/bdc/std-store/k2-std/[0-9a-fA-F]+/proofs/') { continue }
     $proofTickWriter.Write([long][System.IO.File]::GetLastWriteTimeUtc($entryMap[$entryName]).Ticks)
 }
 $proofTickWriter.Flush()

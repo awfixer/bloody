@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# seed.sh <platform>: fetches the Blood seed pinned in .github/release/seed.json for <platform>,
-# checks its SHA-256 and puts `blood` on PATH. Build jobs only, plus contributors bootstrapping
+# seed.sh <platform>: fetches the pinned v0.0.21 seed compiler (seed/oracle exception) named in
+# .github/release/seed.json for <platform>, checks its SHA-256 and puts its `blood` binary on
+# PATH. The archive name, members and executable keep their historical old names by contract;
+# the env vars below use the new BDC_ spellings. Build jobs only, plus contributors bootstrapping
 # from source.
 #
 # The archive is a GitHub Release asset. Sources, tried in order:
-#   1. $BLOOD_RELEASE_REPO when set; otherwise this repository ($GITHUB_REPOSITORY) and then the
+#   1. $BDC_RELEASE_REPO when set; otherwise this repository ($GITHUB_REPOSITORY) and then the
 #      public awfixer/bloody.
 #   2. For each, plain unauthenticated `curl` first, so fork pull requests and contributors
 #      without `gh` or a token can bootstrap. When that fails and GH_TOKEN (or GITHUB_TOKEN) is
@@ -12,7 +14,7 @@
 # Whatever the source, the archive must match the SHA-256 in seed.json before it is unpacked.
 #
 # In Actions the seed lands in $RUNNER_TEMP/seed and its directory is appended to $GITHUB_PATH.
-# Elsewhere it lands in ${TMPDIR:-/tmp}/seed (or $BLOOD_SEED_DIR) and the PATH line is printed.
+# Elsewhere it lands in ${TMPDIR:-/tmp}/seed (or $BDC_SEED_DIR) and the PATH line is printed.
 . "$(dirname "$0")/lib.sh"
 
 [ $# -eq 1 ] || die "usage: seed.sh <platform>"
@@ -27,11 +29,11 @@ sha256=$(jq -er --arg p "$platform" '.sha256[$p]' "$manifest") ||
 [[ "$sha256" =~ ^[0-9a-f]{64}$ ]] || die "Invalid sha256 for $platform in $manifest."
 
 archive="blood-${tag#v}-$platform.tar.gz"
-dir="${BLOOD_SEED_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/seed}"
+dir="${BDC_SEED_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/seed}"
 token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
 
-if [ -n "${BLOOD_RELEASE_REPO:-}" ]; then
-  repos=("$BLOOD_RELEASE_REPO")
+if [ -n "${BDC_RELEASE_REPO:-}" ]; then
+  repos=("$BDC_RELEASE_REPO")
 else
   repos=()
   if [ -n "${GITHUB_REPOSITORY:-}" ]; then repos+=("$GITHUB_REPOSITORY"); fi

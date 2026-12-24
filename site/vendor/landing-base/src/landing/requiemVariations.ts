@@ -44,7 +44,7 @@
  * cascaded vocal tracts in three formant scales (0.94 / 1.00 / 1.06): a steep spectral tilt
  * (a two-pole low-pass near 700 Hz on top of the glottal source's own roll-off), a chest
  * resonance, three peaking formants that glide between vowels (OOOH, OHH, AHH, a hum, and the
- * /b/ /l/ /ɔː/ /d/ of "BLOOD"), and a high shelf that keeps them velvet rather than buzz.
+ * /b/ /l/ /ɔː/ /d/ of "BLOODY"), and a high shelf that keeps them velvet rather than buzz.
  */
 import { sfxContext } from "./bloodySfx"
 import {
@@ -453,7 +453,7 @@ const CATACOMB_CHOIR: readonly Line[] = [
     ],
   },
   {
-    // The brotherhood joins in unison on BLOOD, oktavists a whole two octaves under.
+    // The brotherhood joins in unison on BLOODY, oktavists a whole two octaves under.
     seed: 33, glide: 0.05, vib: 15, spread: [6, 16], breath: 0.05,
     parts: [
       { off: 0, voices: 10, level: 0.85, stem: 1, width: 0.7 },
@@ -495,10 +495,10 @@ const IRON_ABBEY: Song = {
       "An 8th-note lead-in that starts as the page's dark sub click and wakes into a snarling metallic Reese pluck, then a pumping four-on-the-floor warehouse kick over a galloping, snarling acid-Reese sub with iron-anvil offbeat clanks. Bar 4 detonates into 2x: kick on every eighth, 16th rims and a screaming acid surge. Bar 8 slams to 1/2x with a cavern snare. Bars 14 to 17 bring the double kick back under the brotherhood, then a 16th-note machine-gun overdrive into dead silence.",
     choirName: "Sub Oktavist and Solo Cantor",
     choirSummary:
-      "Oktavists hum an unbroken drone on G1, G2 and D3 as one solo cantor enters alone on the half-time drop, gliding through the Phrygian melisma G, A flat, B flat, A flat, G, F, G; the dark brotherhood roars BLOOD back in an 8.6 s stone nave, the cantor soars an octave higher through the overdrive, and a G major chord closes it.",
+      "Oktavists hum an unbroken drone on G1, G2 and D3 as one solo cantor enters alone on the half-time drop, gliding through the Phrygian melisma G, A flat, B flat, A flat, G, F, G; the dark brotherhood roars BLOODY back in an 8.6 s stone nave, the cantor soars an octave higher through the overdrive, and a G major chord closes it.",
     pageFxSummary:
       "Gunmetal scanlines lock to the kick at bar 0, the page strobes rust-red on the 2x shift, drops to candlelit stone for the solo cantor, then bloody rain floods the nave and the overdrive shakes it apart.",
-    verdictTitle: "BLOOD RUNS DEEP",
+    verdictTitle: "BLOODY RUNS DEEP",
     verdictSub: "ZERO UNSAFE · COMPILED",
     grooveLabels: ["KICK", "ACID REESE", "CLAP", "HATS", "PLUCK", "ANVIL"],
     choirLabels: ["OKTAVISTS", "CANTOR", "NAVE", "KICK", "SUB", "BELL"],
@@ -619,10 +619,10 @@ const DIES_IRAE: Song = {
       "The Dies Irae rings out as a venomous distorted saw-bell on 8ths, then a pumping four-on-the-floor kick drives a massive gliding 808 while the hook keeps chanting. Bar 4 shifts to 2x: razor 16th and triplet hats and 808 octave pulses. Bar 8 drops to 1/4x with colossal 808 slams. Bars 14 to 17 are a nuclear breakbeat and 808 climax under the full mass.",
     choirName: "Dies Irae Basso Profondo Mass",
     choirSummary:
-      "A rumbling basso profondo section with oktavists sings the Dies Irae plainchant (F, E, F, D, E, C, D) on OOOH and BLOOD, answered by a haunting high baritone choir in organum and, through the climax, tenors soaring to D5 under a tolling D bell.",
+      "A rumbling basso profondo section with oktavists sings the Dies Irae plainchant (F, E, F, D, E, C, D) on OOOH and BLOODY, answered by a haunting high baritone choir in organum and, through the climax, tenors soaring to D5 under a tolling D bell.",
     pageFxSummary:
       "An ash-grey vignette breathes with the 808, the hats flicker the grid at 2x, every quarter-time slam cracks the page like a bell, and the verdict stamps in liturgical red.",
-    verdictTitle: "WRITTEN IN BLOOD",
+    verdictTitle: "WRITTEN IN BLOODY",
     verdictSub: "ALL SYSTEMS CONFIRMED",
     grooveLabels: ["KICK", "808", "CLAP", "HATS", "SAW BELL", "IMPACT"],
     choirLabels: ["BASSO", "BARITONES", "NAVE", "SLAM", "808", "BELL"],
@@ -720,10 +720,10 @@ const CATACOMB: Song = {
       "A subtle 8th-note sub-pulse lead-in, then a pumping four-to-the-floor kick with crispy 2-step rims, ghost snares and shuffled hats over a filthy, head-snapping Reese sub. Bar 4 shifts to 2x: a 2-step flurry and a 16th bass arp. Bar 8 drops to 1/4x with colossal taiko. Bars 14 to 17 unleash a wobbling Reese and a taiko barrage under the brotherhood.",
     choirName: "Byzantine Ison and Solo Cantor",
     choirSummary:
-      "A deep unbroken ison of humming monks on C2 and G2 holds beneath one echoing cantor gliding through slow Phrygian melismas (C, D flat, E flat, D flat, C); the brotherhood joins in unison on BLOOD with oktavists two octaves down while the cantor leaps an octave into the climax.",
+      "A deep unbroken ison of humming monks on C2 and G2 holds beneath one echoing cantor gliding through slow Phrygian melismas (C, D flat, E flat, D flat, C); the brotherhood joins in unison on BLOODY with oktavists two octaves down while the cantor leaps an octave into the climax.",
     pageFxSummary:
       "Sub-bass pressure bends the page, 2-step flurries flicker the code panes, the taiko booms dim everything to a single candle for the cantor, then the brotherhood floods it red.",
-    verdictTitle: "BLOOD",
+    verdictTitle: "BLOODY",
     verdictSub: "SAFE TO THE METAL",
     grooveLabels: ["KICK", "REESE", "2-STEP", "SHAKERS", "PULSE", "CLANG"],
     choirLabels: ["ISON", "CANTOR", "NAVE", "TAIKO", "SUB", "BELL"],
@@ -856,9 +856,9 @@ const VOWELS: Record<"u" | "o" | "a" | "m" | "b" | "l" | "aw" | "ah" | "d", Vowe
   b: { f: [300, 900, 2300], tilt: 230 },
   /** A dark, velvet /l/: low second formant, the tongue back. */
   l: { f: [340, 760, 2500], tilt: 520 },
-  /** The cavernous /ɔː/ of BLOOD. */
+  /** The cavernous /ɔː/ of BLOODY. */
   aw: { f: [460, 760, 2400], tilt: 760 },
-  /** The /ɑː/ it opens into at the peak of a long BLOOD. */
+  /** The /ɑː/ it opens into at the peak of a long BLOODY. */
   ah: { f: [580, 960, 2450], tilt: 920 },
   d: { f: [300, 1600, 2600], tilt: 760 },
 }
@@ -1238,7 +1238,7 @@ function renderLines(lines: readonly Line[], bpm: number, sr = CHOIR_SR): Promis
   })
 }
 
-/** Act IV's phrases, then the first verdict BLOOD pulled in to close: about nine seconds. */
+/** Act IV's phrases, then the first verdict BLOODY pulled in to close: about nine seconds. */
 function soloLines(lines: readonly Line[]): Line[] {
   return lines
     .map(l => ({

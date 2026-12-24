@@ -5,7 +5,7 @@
  * fetched). Holding ← or → lazily loads `requiemLive.ts` (WebGPU/WebGL2 coarse-ink shaders +
  * pre-rendered studio drums + Gregorian choir), playing each page's own Requiem variation through
  * the full 20-bar escalation:
- *   /        07 INFINITE BLOOD (104 BPM · B Phrygian · GPU Shatter)
+ *   /        07 INFINITE BLOODY (104 BPM · B Phrygian · GPU Shatter)
  *   /bgrep   01 IRON ABBEY     (122 BPM · D Phrygian · GPU Shatter)
  *   /bfd     03 CATACOMB DRIVE (130 BPM · E Phrygian · Arterial Bloom)
  *   /bdu     04 ACID MONASTERY (128 BPM · F# Phrygian · Crimson Caustic)

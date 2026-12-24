@@ -29,9 +29,7 @@ const starts = {
   agent: `Set up Bloody from ${repo} and read its skill.`,
   terminal: `curl -fsSLO ${repo}/raw/HEAD/tools/install/install.sh &&
   sh install.sh
-// Phase 1b cutover: installer root/archive rename moves this to $HOME/.bdc/bin together
-// with tools/install/** (see ROADMAP.md Phase 1a scope amendment).
-export PATH="$HOME/.bloody/bin:$PATH"
+export PATH="$HOME/.bdc/bin:$PATH"
 bdc new hello && cd hello && bdc test && bdc run`,
 }
 // The number is centered, so a longer one moves its right edge. The edge rides the digits' spring.

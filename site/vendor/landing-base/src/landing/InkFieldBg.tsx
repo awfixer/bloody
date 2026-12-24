@@ -1,5 +1,5 @@
 /**
- * The hero's ink water (bloody-lang.org's ink.js, scoped to the hero and without its word).
+ * The hero's ink water (bloody.dev's ink.js, scoped to the hero and without its word).
  *
  * A whisper of dark wine murk suspended in the sheet's own #0a0a0a ground: a few tall plumes and
  * silt that bloom in over fourteen seconds, then sink and drift slowly, lit only by the hero drop. The pointer drags the fluid it touches and a press pushes it

@@ -9,7 +9,7 @@
     Bloody bin entry from HKCU\Environment\Path while preserving REG_EXPAND_SZ
     and broadcasting WM_SETTINGCHANGE("Environment").
 
-    Preserves %LOCALAPPDATA%\bloody (caches, toolchain probes, keys) unless
+    Preserves %LOCALAPPDATA%\bdc (caches, toolchain probes, keys) unless
     -PurgeCache is explicitly passed.
 
 .EXAMPLE
@@ -33,7 +33,7 @@ $ErrorActionPreference = "Stop"
 # Pure helpers (safe to unit-test by dot-sourcing tools/install/uninstall.ps1)
 # ---------------------------------------------------------------------------
 
-function Normalize-BloodUninstallPathSegment {
+function Normalize-BdcUninstallPathSegment {
     param([string]$Segment)
     if ($null -eq $Segment) { return "" }
     $s = $Segment.Trim()
@@ -51,7 +51,7 @@ function Normalize-BloodUninstallPathSegment {
     return $s
 }
 
-function Remove-BloodUserPathEntry {
+function Remove-BdcUserPathEntry {
     <#
     .SYNOPSIS
         Pure user PATH entry removal matching raw or expanded forms case-insensitively
@@ -67,9 +67,9 @@ function Remove-BloodUserPathEntry {
     $targets = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($e in $EntriesToRemove) {
         if ([string]::IsNullOrWhiteSpace($e)) { continue }
-        $nr = Normalize-BloodUninstallPathSegment $e
+        $nr = Normalize-BdcUninstallPathSegment $e
         if ($nr.Length -gt 0) { [void]$targets.Add($nr) }
-        $ne = Normalize-BloodUninstallPathSegment ([System.Environment]::ExpandEnvironmentVariables($nr))
+        $ne = Normalize-BdcUninstallPathSegment ([System.Environment]::ExpandEnvironmentVariables($nr))
         if ($ne.Length -gt 0) { [void]$targets.Add($ne) }
     }
 
@@ -80,8 +80,8 @@ function Remove-BloodUserPathEntry {
         foreach ($piece in ($RawPath -split ';')) {
             $trimmed = $piece.Trim()
             if ($trimmed.Length -eq 0) { continue }
-            $normRaw = Normalize-BloodUninstallPathSegment $trimmed
-            $normExp = Normalize-BloodUninstallPathSegment ([System.Environment]::ExpandEnvironmentVariables($trimmed))
+            $normRaw = Normalize-BdcUninstallPathSegment $trimmed
+            $normExp = Normalize-BdcUninstallPathSegment ([System.Environment]::ExpandEnvironmentVariables($trimmed))
             if ($targets.Contains($normRaw) -or $targets.Contains($normExp)) {
                 $removed = $true
                 continue
@@ -96,7 +96,7 @@ function Remove-BloodUserPathEntry {
     }
 }
 
-function Test-BloodPathInsideRoot {
+function Test-BdcPathInsideRoot {
     param(
         [Parameter(Mandatory = $true)][string]$RootFull,
         [Parameter(Mandatory = $true)][string]$RelativePath
@@ -110,7 +110,7 @@ function Test-BloodPathInsideRoot {
     return $candidate.StartsWith($rootWithSep, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
-function ConvertTo-BloodExtendedPath {
+function ConvertTo-BdcExtendedPath {
     <#
     .SYNOPSIS
         Returns the Win32 extended-length form (\\?\ or \\?\UNC\) of an absolute
@@ -130,7 +130,7 @@ function ConvertTo-BloodExtendedPath {
     return $Path
 }
 
-function Get-BloodNormalizedExtendedPath {
+function Get-BdcNormalizedExtendedPath {
     <#
     .SYNOPSIS
         Normalizes an absolute path to extended-length form and trims trailing
@@ -143,7 +143,7 @@ function Get-BloodNormalizedExtendedPath {
     $ext = if ($Path.StartsWith('\\?\') -or $Path.StartsWith('\\.\')) {
         $Path
     } else {
-        ConvertTo-BloodExtendedPath -Path ([System.IO.Path]::GetFullPath($Path))
+        ConvertTo-BdcExtendedPath -Path ([System.IO.Path]::GetFullPath($Path))
     }
     if ($ext.Length -gt 1 -and $ext.EndsWith('\')) {
         $trimmed = $ext.TrimEnd('\')
@@ -155,7 +155,7 @@ function Get-BloodNormalizedExtendedPath {
     return $ext
 }
 
-function Get-BloodAttributesOrNull {
+function Get-BdcAttributesOrNull {
     <#
     .SYNOPSIS
         Returns GetAttributes for a rooted path, or $null when the path does not exist.
@@ -177,7 +177,7 @@ function Get-BloodAttributesOrNull {
     }
 }
 
-function Get-BloodOwnedPathChain {
+function Get-BdcOwnedPathChain {
     <#
     .SYNOPSIS
         Pure path construction for owned-root cleanup: normalizes Root and Path to
@@ -189,8 +189,8 @@ function Get-BloodOwnedPathChain {
         [Parameter(Mandatory = $true)][string]$Path
     )
 
-    $rootExt = Get-BloodNormalizedExtendedPath -Path $Root
-    $pathExt = Get-BloodNormalizedExtendedPath -Path $Path
+    $rootExt = Get-BdcNormalizedExtendedPath -Path $Root
+    $pathExt = Get-BdcNormalizedExtendedPath -Path $Path
     if ([string]::IsNullOrEmpty($rootExt)) {
         throw "Refusing recursive cleanup: invalid owned root '$Root'."
     }
@@ -222,12 +222,12 @@ function Get-BloodOwnedPathChain {
     }
 }
 
-function Assert-BloodOwnedPathChainSafe {
+function Assert-BdcOwnedPathChainSafe {
     <#
     .SYNOPSIS
         Validates that Path is strictly inside Root and that Root and every
         intermediate directory before Path is not a reparse point. Uses the
-        rooted extended-length chain from Get-BloodOwnedPathChain so drive roots
+        rooted extended-length chain from Get-BdcOwnedPathChain so drive roots
         and paths beyond MAX_PATH are inspected correctly under PS 5.1.
         Throws (fails closed) before any destructive operation.
     #>
@@ -236,9 +236,9 @@ function Assert-BloodOwnedPathChainSafe {
         [Parameter(Mandatory = $true)][string]$Path
     )
 
-    $chain = Get-BloodOwnedPathChain -Root $Root -Path $Path
+    $chain = Get-BdcOwnedPathChain -Root $Root -Path $Path
     foreach ($ancestor in $chain.Ancestors) {
-        $attrs = Get-BloodAttributesOrNull -Path $ancestor
+        $attrs = Get-BdcAttributesOrNull -Path $ancestor
         if ($null -eq $attrs) { return }
         if (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
             throw "Refusing recursive cleanup through reparse point '$ancestor'."
@@ -246,26 +246,26 @@ function Assert-BloodOwnedPathChainSafe {
     }
 }
 
-function Assert-BloodSupportedInstallRoot {
+function Assert-BdcSupportedInstallRoot {
     <#
     .SYNOPSIS
         Rejects an existing installation root that is itself a reparse point
         (junction, symlink, mount point) before any install or uninstall mutation.
         A missing root is allowed; reparse points at/below the root are rejected
-        separately by Assert-BloodOwnedPathChainSafe before recursive cleanup.
+        separately by Assert-BdcOwnedPathChainSafe before recursive cleanup.
     #>
     param([Parameter(Mandatory = $true)][string]$Root)
 
-    $rootExt = Get-BloodNormalizedExtendedPath -Path $Root
+    $rootExt = Get-BdcNormalizedExtendedPath -Path $Root
     if ([string]::IsNullOrEmpty($rootExt)) { return }
-    $attrs = Get-BloodAttributesOrNull -Path $rootExt
+    $attrs = Get-BdcAttributesOrNull -Path $rootExt
     if ($null -eq $attrs) { return }
     if (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw "Refusing to use installation root '$Root': it is a reparse point (junction or symlink), which is not supported."
     }
 }
 
-function Assert-BloodDestinationPathChainSafe {
+function Assert-BdcDestinationPathChainSafe {
     <#
     .SYNOPSIS
         Rejects a destination path when Root, any intermediate ancestor, or (with
@@ -278,12 +278,12 @@ function Assert-BloodDestinationPathChainSafe {
         [switch]$IncludePath
     )
 
-    $chain = Get-BloodOwnedPathChain -Root $Root -Path $Path
+    $chain = Get-BdcOwnedPathChain -Root $Root -Path $Path
     $candidates = New-Object System.Collections.Generic.List[string]
     foreach ($ancestor in $chain.Ancestors) { $candidates.Add($ancestor) }
     if ($IncludePath) { $candidates.Add($chain.FullPath) }
     foreach ($candidate in $candidates) {
-        $attrs = Get-BloodAttributesOrNull -Path $candidate
+        $attrs = Get-BdcAttributesOrNull -Path $candidate
         if ($null -eq $attrs) { return }
         if (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
             throw "Refusing to use destination '$Path': '$candidate' is a reparse point (junction or symlink), which is not supported."
@@ -291,10 +291,10 @@ function Assert-BloodDestinationPathChainSafe {
     }
 }
 
-function Assert-BloodManifestDestinationsSafe {
+function Assert-BdcManifestDestinationsSafe {
     <#
     .SYNOPSIS
-        Preflights bin, share\bloody, manifest-owned destinations and the recorded
+        Preflights bin, share\bdc, manifest-owned destinations and the recorded
         std-store slot before any install or uninstall mutation. Rejects missing-safe
         containment, unsafe manifest entries, and reparse points on destination paths
         or their ancestors.
@@ -304,9 +304,9 @@ function Assert-BloodManifestDestinationsSafe {
         [AllowNull()]$Manifest
     )
 
-    foreach ($relDir in @("bin", "share", "share\bloody")) {
+    foreach ($relDir in @("bin", "share", "share\bdc")) {
         $fullDir = [System.IO.Path]::GetFullPath((Join-Path $Root $relDir))
-        Assert-BloodDestinationPathChainSafe -Root $Root -Path $fullDir -IncludePath
+        Assert-BdcDestinationPathChainSafe -Root $Root -Path $fullDir -IncludePath
     }
     if ($null -eq $Manifest) { return }
     foreach ($spec in @(
@@ -321,25 +321,25 @@ function Assert-BloodManifestDestinationsSafe {
             if ([string]::IsNullOrWhiteSpace($relStr)) {
                 throw "Refusing unsafe manifest $($spec.Label) entry: '$entry'"
             }
-            if (-not (Test-BloodPathInsideRoot -RootFull $Root -RelativePath $relStr)) {
+            if (-not (Test-BdcPathInsideRoot -RootFull $Root -RelativePath $relStr)) {
                 throw "Refusing unsafe manifest $($spec.Label) entry: '$entry'"
             }
             $fullPath = [System.IO.Path]::GetFullPath((Join-Path $Root $relStr))
-            Assert-BloodDestinationPathChainSafe -Root $Root -Path $fullPath
+            Assert-BdcDestinationPathChainSafe -Root $Root -Path $fullPath
         }
     }
     $slotProp = $Manifest.PSObject.Properties['std_store_slot']
     if ($null -ne $slotProp -and -not [string]::IsNullOrWhiteSpace([string]$slotProp.Value)) {
-        $slotRel = "share\bloody\$([string]$slotProp.Value)"
-        if (-not (Test-BloodPathInsideRoot -RootFull $Root -RelativePath $slotRel)) {
+        $slotRel = "share\bdc\$([string]$slotProp.Value)"
+        if (-not (Test-BdcPathInsideRoot -RootFull $Root -RelativePath $slotRel)) {
             throw "Refusing unsafe manifest std_store_slot entry: '$($slotProp.Value)'"
         }
         $slotFull = [System.IO.Path]::GetFullPath((Join-Path $Root $slotRel))
-        Assert-BloodDestinationPathChainSafe -Root $Root -Path $slotFull
+        Assert-BdcDestinationPathChainSafe -Root $Root -Path $slotFull
     }
 }
 
-function Remove-BloodPathForce {
+function Remove-BdcPathForce {
     <#
     .SYNOPSIS
         Removes an owned file or directory tree, including paths deeper than MAX_PATH
@@ -355,8 +355,8 @@ function Remove-BloodPathForce {
     )
 
     if ([string]::IsNullOrWhiteSpace($Path)) { return }
-    Assert-BloodOwnedPathChainSafe -Root $Root -Path $Path
-    $ext = Get-BloodNormalizedExtendedPath -Path $Path
+    Assert-BdcOwnedPathChainSafe -Root $Root -Path $Path
+    $ext = Get-BdcNormalizedExtendedPath -Path $Path
     if ([System.IO.Directory]::Exists($ext)) {
         $attrs = [System.IO.File]::GetAttributes($ext)
         if (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
@@ -364,13 +364,13 @@ function Remove-BloodPathForce {
             return
         }
         foreach ($child in [System.IO.Directory]::GetFileSystemEntries($ext)) {
-            $childExt = if ($child.StartsWith('\\?\')) { $child } else { ConvertTo-BloodExtendedPath -Path $child }
+            $childExt = if ($child.StartsWith('\\?\')) { $child } else { ConvertTo-BdcExtendedPath -Path $child }
             $childAttrs = [System.IO.File]::GetAttributes($childExt)
             if (($childAttrs -band [System.IO.FileAttributes]::Directory) -ne 0) {
                 if (($childAttrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
                     [System.IO.Directory]::Delete($childExt, $false)
                 } else {
-                    Remove-BloodPathForce -Root $Root -Path $childExt
+                    Remove-BdcPathForce -Root $Root -Path $childExt
                 }
             } else {
                 if (($childAttrs -band [System.IO.FileAttributes]::ReadOnly) -ne 0) {
@@ -397,7 +397,7 @@ function Remove-BloodPathForce {
     }
 }
 
-function Send-BloodUninstallSettingChange {
+function Send-BdcUninstallSettingChange {
     if (-not ("Bloody.Win32Native" -as [type])) {
         $sig = @'
 using System;
@@ -436,14 +436,14 @@ namespace Bloody {
     )
 }
 
-function Test-BloodUninstallOwnedStdStoreDirName {
+function Test-BdcUninstallOwnedStdStoreDirName {
     param([string]$Name)
     if ([string]::IsNullOrWhiteSpace($Name)) { return $false }
     if ($Name.Equals("std-store", [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
     return ($Name -match '^std-store-[A-Za-z0-9._-]+-[0-9a-fA-F]{12}$')
 }
 
-function Test-BloodUninstallOwnedTombstoneItem {
+function Test-BdcUninstallOwnedTombstoneItem {
     param(
         [Parameter(Mandatory = $true)][string]$Name,
         [Parameter(Mandatory = $true)][bool]$IsDirectory,
@@ -453,12 +453,12 @@ function Test-BloodUninstallOwnedTombstoneItem {
     )
 
     if ([string]::IsNullOrWhiteSpace($Name)) { return $false }
-    if ($Scope -eq "share-blood") {
+    if ($Scope -eq "share-bdc") {
         if (-not $IsDirectory) { return $false }
         if ($Name -notmatch '^\.(.+)\.old-\d{8}T\d{9}Z(?:-[0-9a-fA-F]{6})?$') { return $false }
         $slotName = $Matches[1]
-        if (Test-BloodUninstallOwnedStdStoreDirName -Name $slotName) { return $true }
-        $relDir = "share\bloody\$slotName"
+        if (Test-BdcUninstallOwnedStdStoreDirName -Name $slotName) { return $true }
+        $relDir = "share\bdc\$slotName"
         foreach ($od in $OwnedDirs) {
             if (([string]$od).Replace('/', '\').Equals($relDir, [System.StringComparison]::OrdinalIgnoreCase)) {
                 return $true
@@ -479,7 +479,7 @@ function Test-BloodUninstallOwnedTombstoneItem {
     return $false
 }
 
-function Test-BloodShouldRemoveUserPath {
+function Test-BdcShouldRemoveUserPath {
     param(
         [Parameter(Mandatory = $true)]$Manifest,
         [switch]$NoPathUpdate
@@ -488,14 +488,14 @@ function Test-BloodShouldRemoveUserPath {
     return (-not $NoPathUpdate) -and (($null -eq $Manifest.PSObject.Properties['path_updated']) -or [bool]$Manifest.path_updated)
 }
 
-function Remove-BloodDirectoryItem {
+function Remove-BdcDirectoryItem {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
         [Parameter(Mandatory = $true)][string]$DirPath
     )
 
     try {
-        Remove-BloodPathForce -Root $Root -Path $DirPath
+        Remove-BdcPathForce -Root $Root -Path $DirPath
         return $true
     } catch [System.IO.IOException], [System.UnauthorizedAccessException] {
         return $false
@@ -512,7 +512,7 @@ function Remove-BloodDirectoryItem {
     }
 }
 
-function Remove-BloodUserPathRegistry {
+function Remove-BdcUserPathRegistry {
     param(
         [Parameter(Mandatory = $true)]
         [string[]]$EntriesToRemove,
@@ -530,11 +530,11 @@ function Remove-BloodUserPathRegistry {
             "",
             [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames
         )
-        $res = Remove-BloodUserPathEntry -RawPath $rawPath -EntriesToRemove $EntriesToRemove
+        $res = Remove-BdcUserPathEntry -RawPath $rawPath -EntriesToRemove $EntriesToRemove
         if ($res.Changed) {
             $envKey.SetValue("Path", $res.NewValue, [Microsoft.Win32.RegistryValueKind]::ExpandString)
             if ($subKey.Equals("Environment", [System.StringComparison]::OrdinalIgnoreCase)) {
-                Send-BloodUninstallSettingChange
+                Send-BdcUninstallSettingChange
             }
         }
     } finally {
@@ -542,7 +542,7 @@ function Remove-BloodUserPathRegistry {
     }
 
     if ($subKey.Equals("Environment", [System.StringComparison]::OrdinalIgnoreCase)) {
-        $procRes = Remove-BloodUserPathEntry -RawPath $env:Path -EntriesToRemove $EntriesToRemove
+        $procRes = Remove-BdcUserPathEntry -RawPath $env:Path -EntriesToRemove $EntriesToRemove
         if ($procRes.Changed) {
             $env:Path = $procRes.NewValue
         }
@@ -551,7 +551,7 @@ function Remove-BloodUserPathRegistry {
     return $res
 }
 
-function Remove-BloodDirIfEmpty {
+function Remove-BdcDirIfEmpty {
     param([Parameter(Mandatory = $true)][string]$DirPath)
     if (-not (Test-Path -LiteralPath $DirPath)) { return $false }
     $remaining = @(Get-ChildItem -LiteralPath $DirPath -Force -ErrorAction SilentlyContinue)
@@ -567,7 +567,7 @@ function Remove-BloodDirIfEmpty {
     return $false
 }
 
-function Invoke-BloodUninstall {
+function Invoke-BdcUninstall {
     param(
         [string]$InstallRoot = "",
         [switch]$NoPathUpdate,
@@ -586,12 +586,12 @@ function Invoke-BloodUninstall {
         $resolvedRoot = [System.IO.Path]::GetFullPath($InstallRoot)
     } elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot ".bdc-install-manifest.json"))) {
         $resolvedRoot = [System.IO.Path]::GetFullPath($PSScriptRoot)
-    } elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "bin\bloody.exe"))) {
-        throw "Refusing to uninstall: '$PSScriptRoot' looks like an unpacked portable archive (contains bin\bloody.exe without .bdc-install-manifest.json). Delete the portable folder manually, or pass -InstallRoot explicitly to target an installed Bloody root."
+    } elseif ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "bin\bdc.exe"))) {
+        throw "Refusing to uninstall: '$PSScriptRoot' looks like an unpacked portable archive (contains bin\bdc.exe without .bdc-install-manifest.json). Delete the portable folder manually, or pass -InstallRoot explicitly to target an installed Bloody root."
     } else {
         $resolvedRoot = [System.IO.Path]::GetFullPath($defaultRoot)
     }
-    Assert-BloodSupportedInstallRoot -Root $resolvedRoot
+    Assert-BdcSupportedInstallRoot -Root $resolvedRoot
 
     $manifestPath = Join-Path $resolvedRoot ".bdc-install-manifest.json"
     if (-not (Test-Path -LiteralPath $manifestPath)) {
@@ -599,13 +599,13 @@ function Invoke-BloodUninstall {
     }
 
     $manifest = [System.IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json
-    if ($manifest.product -ne "bloody") {
+    if ($manifest.product -ne "bdc") {
         throw "Refusing to uninstall: unexpected manifest product '$($manifest.product)'."
     }
 
-    # Preflight bin, share\bloody and every manifest-owned destination ancestor before
+    # Preflight bin, share\bdc and every manifest-owned destination ancestor before
     # deleting any owned file, current pointer, directory, or tombstone.
-    Assert-BloodManifestDestinationsSafe -Root $resolvedRoot -Manifest $manifest
+    Assert-BdcManifestDestinationsSafe -Root $resolvedRoot -Manifest $manifest
 
     $removedFiles = New-Object System.Collections.Generic.List[string]
     $deferredFiles = New-Object System.Collections.Generic.List[string]
@@ -616,7 +616,7 @@ function Invoke-BloodUninstall {
     $ownedUninstallRel = $null
     foreach ($relFile in @($manifest.owned_files)) {
         $relStr = ([string]$relFile).Replace('/', '\')
-        if (-not (Test-BloodPathInsideRoot -RootFull $resolvedRoot -RelativePath $relStr)) {
+        if (-not (Test-BdcPathInsideRoot -RootFull $resolvedRoot -RelativePath $relStr)) {
             throw "Refusing unsafe manifest owned_files entry: '$relFile'"
         }
         if ($relStr.Equals("uninstall.ps1", [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -645,13 +645,13 @@ function Invoke-BloodUninstall {
         }
     }
 
-    # Ensure share\bloody\std-store.current is unlinked for manifests recording std_store_slot
+    # Ensure share\bdc\std-store.current is unlinked for manifests recording std_store_slot
     if ($null -ne $manifest.PSObject.Properties['std_store_slot'] -and -not [string]::IsNullOrWhiteSpace([string]$manifest.std_store_slot)) {
-        $currentPtrPath = Join-Path $resolvedRoot "share\bloody\std-store.current"
+        $currentPtrPath = Join-Path $resolvedRoot "share\bdc\std-store.current"
         if (Test-Path -LiteralPath $currentPtrPath) {
             try {
                 Remove-Item -LiteralPath $currentPtrPath -Force -ErrorAction Stop
-                $removedFiles.Add("share\bloody\std-store.current")
+                $removedFiles.Add("share\bdc\std-store.current")
             } catch {
                 $deferredFiles.Add($currentPtrPath)
                 Write-Warning "Could not remove '$currentPtrPath': $_"
@@ -659,32 +659,32 @@ function Invoke-BloodUninstall {
         }
     }
 
-    # 2. Remove ONLY manifest-owned directories (never blindly sweeping unrelated share\bloody\std-store*
+    # 2. Remove ONLY manifest-owned directories (never blindly sweeping unrelated share\bdc\std-store*
     #    directories absent from the manifest) inside per-item lock-resilient handling so a mapped pack
     #    never aborts HKCU\Environment\Path cleanup.
-    $shareBloodDir = Join-Path $resolvedRoot "share\bloody"
+    $shareBdcDir = Join-Path $resolvedRoot "share\bdc"
     $sweptDirs = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
     $dirsToRemove = New-Object System.Collections.Generic.List[string]
     foreach ($relDir in @($manifest.owned_dirs)) {
         $dirsToRemove.Add(([string]$relDir).Replace('/', '\'))
     }
     if ($null -ne $manifest.PSObject.Properties['std_store_slot'] -and -not [string]::IsNullOrWhiteSpace([string]$manifest.std_store_slot)) {
-        $slotRel = "share\bloody\$([string]$manifest.std_store_slot)"
+        $slotRel = "share\bdc\$([string]$manifest.std_store_slot)"
         $dirsToRemove.Add($slotRel)
     }
     foreach ($relDir in $dirsToRemove) {
         if ([string]::IsNullOrWhiteSpace($relDir)) { continue }
-        if (-not (Test-BloodPathInsideRoot -RootFull $resolvedRoot -RelativePath $relDir)) {
+        if (-not (Test-BdcPathInsideRoot -RootFull $resolvedRoot -RelativePath $relDir)) {
             throw "Refusing unsafe manifest owned_dirs entry: '$relDir'"
         }
         $fullDir = [System.IO.Path]::GetFullPath((Join-Path $resolvedRoot $relDir))
         if (-not $sweptDirs.Add($fullDir)) { continue }
         if (-not (Test-Path -LiteralPath $fullDir)) { continue }
-        if (Remove-BloodDirectoryItem -Root $resolvedRoot -DirPath $fullDir) {
+        if (Remove-BdcDirectoryItem -Root $resolvedRoot -DirPath $fullDir) {
             $removedFiles.Add($relDir)
         } else {
             $deferredFiles.Add($fullDir)
-            Write-Warning "Directory '$relDir' is locked by a running process (e.g. mapped std-store pack). Close running bloody processes and re-run uninstall.ps1 to finish cleanup."
+            Write-Warning "Directory '$relDir' is locked by a running process (e.g. mapped std-store pack). Close running bdc processes and re-run uninstall.ps1 to finish cleanup."
         }
     }
 
@@ -699,20 +699,20 @@ function Invoke-BloodUninstall {
     }
     $deferredSet = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($deferredPath in $deferredFiles) {
-        [void]$deferredSet.Add((Get-BloodNormalizedExtendedPath -Path $deferredPath))
+        [void]$deferredSet.Add((Get-BdcNormalizedExtendedPath -Path $deferredPath))
     }
     foreach ($tRel in $manifestOwnedTombstones) {
         $relStr = ([string]$tRel).Replace('/', '\')
         if ([string]::IsNullOrWhiteSpace($relStr)) { continue }
-        if (-not (Test-BloodPathInsideRoot -RootFull $resolvedRoot -RelativePath $relStr)) {
+        if (-not (Test-BdcPathInsideRoot -RootFull $resolvedRoot -RelativePath $relStr)) {
             throw "Refusing unsafe manifest owned_tombstones entry: '$tRel'"
         }
         $tFull = [System.IO.Path]::GetFullPath((Join-Path $resolvedRoot $relStr))
         if (-not (Test-Path -LiteralPath $tFull)) { continue }
-        $tKey = Get-BloodNormalizedExtendedPath -Path $tFull
+        $tKey = Get-BdcNormalizedExtendedPath -Path $tFull
         if ($deferredSet.Contains($tKey)) { continue }
         try {
-            Remove-BloodPathForce -Root $resolvedRoot -Path $tFull
+            Remove-BdcPathForce -Root $resolvedRoot -Path $tFull
         } catch {
             [void]$deferredSet.Add($tKey)
             $deferredFiles.Add($tFull)
@@ -721,18 +721,18 @@ function Invoke-BloodUninstall {
     }
     foreach ($t in @(
         @{ Dir = (Join-Path $resolvedRoot "bin"); Scope = "bin" },
-        @{ Dir = $shareBloodDir; Scope = "share-blood" },
+        @{ Dir = $shareBdcDir; Scope = "share-bdc" },
         @{ Dir = $resolvedRoot; Scope = "root" }
     )) {
         if (-not (Test-Path -LiteralPath $t.Dir)) { continue }
         foreach ($item in @(Get-ChildItem -LiteralPath $t.Dir -Filter ".*.old-*" -Force -ErrorAction SilentlyContinue)) {
-            if (-not (Test-BloodUninstallOwnedTombstoneItem -Name $item.Name -IsDirectory ([bool]$item.PSIsContainer) -Scope $t.Scope -OwnedFiles $manifestOwnedFiles -OwnedDirs $manifestOwnedDirs)) {
+            if (-not (Test-BdcUninstallOwnedTombstoneItem -Name $item.Name -IsDirectory ([bool]$item.PSIsContainer) -Scope $t.Scope -OwnedFiles $manifestOwnedFiles -OwnedDirs $manifestOwnedDirs)) {
                 continue
             }
-            $itemKey = Get-BloodNormalizedExtendedPath -Path $item.FullName
+            $itemKey = Get-BdcNormalizedExtendedPath -Path $item.FullName
             if ($deferredSet.Contains($itemKey)) { continue }
             try {
-                Remove-BloodPathForce -Root $resolvedRoot -Path $item.FullName
+                Remove-BdcPathForce -Root $resolvedRoot -Path $item.FullName
             } catch {
                 [void]$deferredSet.Add($itemKey)
                 $deferredFiles.Add($item.FullName)
@@ -759,10 +759,10 @@ function Invoke-BloodUninstall {
     }
 
     # 4. Prune empty owned parent directories (never delete user-added files!)
-    [void](Remove-BloodDirIfEmpty (Join-Path $resolvedRoot "bin"))
-    [void](Remove-BloodDirIfEmpty $shareBloodDir)
-    [void](Remove-BloodDirIfEmpty (Join-Path $resolvedRoot "share"))
-    $rootRemoved = Remove-BloodDirIfEmpty $resolvedRoot
+    [void](Remove-BdcDirIfEmpty (Join-Path $resolvedRoot "bin"))
+    [void](Remove-BdcDirIfEmpty $shareBdcDir)
+    [void](Remove-BdcDirIfEmpty (Join-Path $resolvedRoot "share"))
+    $rootRemoved = Remove-BdcDirIfEmpty $resolvedRoot
 
     # 5. Remove HKCU\Environment\Path entry (preserving REG_EXPAND_SZ) only when the installer
     #    actually added it (or for legacy manifests without path_updated) and -NoPathUpdate is unset.
@@ -776,8 +776,8 @@ function Invoke-BloodUninstall {
     }
 
     $pathChanged = $false
-    if (Test-BloodShouldRemoveUserPath -Manifest $manifest -NoPathUpdate:$NoPathUpdate) {
-        $pRes = Remove-BloodUserPathRegistry -EntriesToRemove @($pathCandidates) -RegistrySubKey $EnvRegistrySubKey
+    if (Test-BdcShouldRemoveUserPath -Manifest $manifest -NoPathUpdate:$NoPathUpdate) {
+        $pRes = Remove-BdcUserPathRegistry -EntriesToRemove @($pathCandidates) -RegistrySubKey $EnvRegistrySubKey
         $pathChanged = [bool]$pRes.Changed
         if ($pathChanged) {
             Write-Host "Removed Bloody bin entry from user PATH (REG_EXPAND_SZ preserved) and broadcast WM_SETTINGCHANGE."
@@ -788,11 +788,11 @@ function Invoke-BloodUninstall {
         Write-Host "Skipped user PATH removal (manifest records path_updated=false; pre-existing PATH entry preserved)."
     }
 
-    # 6. User cache/data preservation (%LOCALAPPDATA%\bloody kept unless -PurgeCache)
+    # 6. User cache/data preservation (%LOCALAPPDATA%\bdc kept unless -PurgeCache)
     $cacheDir = if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
-        Join-Path $env:LOCALAPPDATA "bloody"
+        Join-Path $env:LOCALAPPDATA "bdc"
     } else {
-        Join-Path ([System.Environment]::GetFolderPath("LocalApplicationData")) "bloody"
+        Join-Path ([System.Environment]::GetFolderPath("LocalApplicationData")) "bdc"
     }
     $cachePurged = $false
     if ($PurgeCache) {
@@ -810,7 +810,7 @@ function Invoke-BloodUninstall {
     if ($rootRemoved) {
         Write-Host "Bloody uninstalled cleanly from: $resolvedRoot"
     } elseif ($deferredFiles.Count -gt 0) {
-        Write-Host "Partially uninstalled Bloody from: $resolvedRoot ($($deferredFiles.Count) locked item(s) deferred; kept uninstall.ps1 and .bdc-install-manifest.json; close running bloody processes and re-run uninstall.ps1 to finish cleanup)."
+        Write-Host "Partially uninstalled Bloody from: $resolvedRoot ($($deferredFiles.Count) locked item(s) deferred; kept uninstall.ps1 and .bdc-install-manifest.json; close running bdc processes and re-run uninstall.ps1 to finish cleanup)."
     } else {
         $remainingEntries = @(Get-ChildItem -LiteralPath $resolvedRoot -Force -ErrorAction SilentlyContinue)
         if ($remainingEntries.Count -gt 0) {
@@ -831,7 +831,7 @@ function Invoke-BloodUninstall {
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
-    [void](Invoke-BloodUninstall `
+    [void](Invoke-BdcUninstall `
         -InstallRoot $InstallRoot `
         -NoPathUpdate:$NoPathUpdate `
         -PurgeCache:$PurgeCache `

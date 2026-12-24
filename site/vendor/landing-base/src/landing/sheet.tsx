@@ -1,6 +1,6 @@
 /**
  * The printed sheet's shared material: the ink filter and the two layers of grain every page
- * sits under, the drop and the BLOOD lockup, and the kinetic energy that couples the sheet's
+ * sits under, the drop and the BLOODY lockup, and the kinetic energy that couples the sheet's
  * moving parts (a wave of bars stirs the hero's ink water), and the footer with its colophon.
  */
 
@@ -39,7 +39,7 @@ export function addSheetKineticImpulse(amount: number): void {
 /* ------------------------------------------------------------------ ink and grain */
 
 /**
- * Printed, not rendered (bloody-lang.org's own material): `#bs-ink` wobbles the edges of the
+ * Printed, not rendered (bloody.dev's own material): `#bs-ink` wobbles the edges of the
  * drop and the wordmark a pixel or two, fixed to the page, and two fixed layers of grain sit over everything,
  * specks of worn ink (multiply) and the tooth of the paper (screen). The router mounts it once,
  * around every page.
@@ -78,7 +78,7 @@ export function SheetInk() {
 const DROP_W = 316
 const DROP_H = 450.54
 const DROP_BOX = `354 297.48 ${DROP_W} ${DROP_H}`
-// bloody-lang.org's drop: one solid shape, the two flanks tangent to the rounded tip and to the bulb.
+// bloody.dev's drop: one solid shape, the two flanks tangent to the rounded tip and to the bulb.
 const DROP_PATH = "M 494.75 307.36 A 20 20 0 0 1 529.25 307.36 L 648.24 510 A 158 158 0 1 1 375.76 510 Z"
 
 /** The Bloody drop, one solid shape, its box exactly its ink. Colored by `currentColor`. */
@@ -105,15 +105,18 @@ export function OutArrow() {
 }
 
 // Anton ink metrics at 404 px (canvas measureText): [advance, ink left, ink right]; cap height
-// 347.19. Every word takes the horizontal stretch that sets BLOOD 1000 wide, so they share their
+// 347.19. Every word takes the horizontal stretch that sets BLOODY 1000 wide, so they share their
 // letterforms, and each SVG box is exactly its ink: cap top to baseline, first stem to last. The
 // public build carries only the six words of the shipped tools.
-type Word = "BLOOD" | "GREP" | "CSV" | "TOKEN" | "DU" | "FD" | "JQ" | "AWK" | "TOML" | "DIFF" | "1BRC"
-/** The words a tool page stamps beside BLOOD. */
-export type StampWord = Exclude<Word, "BLOOD">
+type Word = "BLOODY" | "GREP" | "CSV" | "TOKEN" | "DU" | "FD" | "JQ" | "AWK" | "TOML" | "DIFF" | "1BRC"
+/** The words a tool page stamps beside BLOODY. */
+export type StampWord = Exclude<Word, "BLOODY">
 const ANTON: Partial<Record<Word, readonly [number, number, number]>> = BGREP_LAUNCH
   ? {
-      BLOOD: [946.09, 15.39, 933.07],
+      // TODO(bloody rename): re-measure this row with canvas measureText (Anton 404 px), the
+      // same method the old BLOOD row used. The values below are a 6/5 scale of the measured
+      // BLOOD row ([946.09, 15.39, 933.07]) so the lockup keeps its proportions until then.
+      BLOODY: [1135.31, 18.47, 1119.68],
       GREP: [745.47, 12.63, 738.96],
       FD: [360.4, 15.39, 347.38],
       DU: [390.59, 15.39, 379.34],
@@ -121,7 +124,10 @@ const ANTON: Partial<Record<Word, readonly [number, number, number]>> = BGREP_LA
       AWK: [668.93, 5.92, 672.48],
     }
   : {
-      BLOOD: [946.09, 15.39, 933.07],
+      // TODO(bloody rename): re-measure this row with canvas measureText (Anton 404 px), the
+      // same method the old BLOOD row used. The values below are a 6/5 scale of the measured
+      // BLOOD row ([946.09, 15.39, 933.07]) so the lockup keeps its proportions until then.
+      BLOODY: [1135.31, 18.47, 1119.68],
       GREP: [745.47, 12.63, 738.96],
       CSV: [567.53, 12.63, 562.8],
       TOKEN: [914.52, 3.95, 899.14],
@@ -133,9 +139,9 @@ const ANTON: Partial<Record<Word, readonly [number, number, number]>> = BGREP_LA
       DIFF: [613.1, 15.39, 606.2],
       "1BRC": [710.95, 4.93, 703.25],
     }
-const STRETCH = 1000 / ANTON.BLOOD![0]
+const STRETCH = 1000 / ANTON.BLOODY![0]
 const CAP = 347.19
-const metric = (word: Word) => ANTON[word] ?? ANTON.BLOOD!
+const metric = (word: Word) => ANTON[word] ?? ANTON.BLOODY!
 const inkWidth = (word: Word) => (metric(word)[2] - metric(word)[1]) * STRETCH
 
 function InkWord({ text }: { text: Word }) {
@@ -181,14 +187,14 @@ function Stamp({ word }: { word: StampWord }) {
 
 // The lockup's width in cap heights, from the same proportions landing.css gives its parts
 // (.bs-lockup-drop, .bs-lockup-stamp), so a narrow screen can scale the whole lockup to fit.
-const MARK_CAPS = DROP_W / DROP_H + 0.2 + inkWidth("BLOOD") / CAP
+const MARK_CAPS = DROP_W / DROP_H + 0.2 + inkWidth("BLOODY") / CAP
 const stampCaps = (word: StampWord) => 0.24 + (stampWidth(word) / STAMP_H) * 1.19586
 
 /**
- * The lockup every page hangs on its text edge: the drop, BLOOD, and on a tool page its stamp
- * (GREP, FD, DU, JQ, AWK, and more in dev), one ink. `--bs-cap` (landing.css) is BLOOD's cap height, and the drop
+ * The lockup every page hangs on its text edge: the drop, BLOODY, and on a tool page its stamp
+ * (GREP, FD, DU, JQ, AWK, and more in dev), one ink. `--bs-cap` (landing.css) is BLOODY's cap height, and the drop
  * is exactly as tall: its tip on the cap line, its bulb on the baseline. The stamp's block stands
- * a pad taller than the caps it holds. With `href` BLOOD links home. The drop never does: it is
+ * a pad taller than the caps it holds. With `href` BLOODY links home. The drop never does: it is
  * the one thing on the sheet to press. It dips under the press (landing.css), and where the ink
  * water lies behind the lockup (InkFieldBg, which watches for a press on .bs-lockup-drop) the
  * press pushes the water out from the drop.
@@ -446,7 +452,7 @@ function SheetCorner({ homeHref }: { homeHref?: string }) {
   return (
     <div className="bs-corner" ref={wrapRef}>
       {homeHref && (
-        <a className="bs-corner-btn bs-corner-drop" href={homeHref} aria-label="Back to Bloody" title="bloody-lang.org">
+        <a className="bs-corner-btn bs-corner-drop" href={homeHref} aria-label="Back to Bloody" title="bloody.dev">
           <svg viewBox={DROP_BOX} width={11} height={15} fill="currentColor" aria-hidden="true">
             <path d={DROP_PATH} />
           </svg>
@@ -494,14 +500,14 @@ function SheetCorner({ homeHref }: { homeHref?: string }) {
 }
 
 export function BloodyLockup({ stamp, href }: { stamp?: StampWord; href?: string }) {
-  const mark = <InkWord text="BLOOD" />
+  const mark = <InkWord text="BLOODY" />
   const caps = MARK_CAPS + (stamp ? stampCaps(stamp) : 0)
   const style = { "--bs-lockup-caps": caps.toFixed(3) } as CSSProperties
   return (
     <>
       <SheetCorner homeHref={href} />
       {href ? (
-        <a className="bs-lockup" data-linked="" href={href} aria-label="Back to Bloody" title="bloody-lang.org" style={style}>
+        <a className="bs-lockup" data-linked="" href={href} aria-label="Back to Bloody" title="bloody.dev" style={style}>
           <BloodyDrop className="bs-lockup-drop" />
           <span className="bs-lockup-mark" aria-hidden="true">{mark}</span>
           {stamp && <Stamp word={stamp} />}

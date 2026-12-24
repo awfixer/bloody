@@ -18,7 +18,7 @@ Bloody yourself.
 - **64-bit Windows 10 or 11** on a CPU with AVX2 (Intel Haswell, AMD Zen, or newer).
 - **LLVM:** Clang 16 or newer and `lld-link.exe`, on `PATH` or in the usual LLVM, Visual Studio or
   Scoop directory. To use another `clang.exe`, set `$env:CC` for `bootstrap.ps1` and
-  `$env:BDC_CC` for `bloody` itself. Windows uses `clang.exe`, not in-process `LLVM-C.dll`.
+  `$env:BDC_CC` for `bdc` itself. Windows uses `clang.exe`, not in-process `LLVM-C.dll`.
 - **Visual Studio Build Tools** with the C++ desktop workload and a Windows 10 or 11 SDK. To link for
   ARM64, add `Microsoft.VisualStudio.Component.VC.Tools.ARM64`.
 - **PowerShell 7** (`pwsh`) for the packaging, installing and ABI commands below. The two install scripts
@@ -53,19 +53,19 @@ The first compiler comes from a machine that already runs Bloody.
 
    ```powershell
    & $seed load .
-   & $seed build bloody.drive.main -o .\bloody.exe
-   .\bloody.exe build --std-store .\std-store
+   & $seed build bloody.drive.main -o .\bdc.exe
+   .\bdc.exe build --std-store .\std-store
    $env:BDC_STD_STORE = (Resolve-Path .\std-store).Path
-   .\bloody.exe build bdev.main -o .\bdev.exe
+   .\bdc.exe build bdev.main -o .\bdev.exe
    $env:PATH = (Get-Location).Path + ';' + $env:PATH
    ```
 
-`bloody` now works in this window from any directory.
+`bdc` now works in this window from any directory.
 
 To check that the compiler reproduces itself, run three more stages. The last two must match:
 
 ```powershell
-.\bdev.exe bootstrap --seed .\bloody.exe --out-dir .\target\bootstrap
+.\bdev.exe bootstrap --seed .\bdc.exe --out-dir .\target\bootstrap
 ```
 
 ## Install it
@@ -77,8 +77,8 @@ If a release includes `bdc-<version>-windows-x86_64.zip`, download, inspect, and
 From a local build, package it and install the archive:
 
 ```powershell
-$version = ((& .\bloody.exe --version) -split '\s+')[1]
-pwsh -File tools/install/package-windows.ps1 -Version $version -BloodExe .\bloody.exe `
+$version = ((& .\bdc.exe --version) -split '\s+')[1]
+pwsh -File tools/install/package-windows.ps1 -Version $version -BdcExe .\bdc.exe `
     -BdevExe .\bdev.exe -StdStoreDir .\std-store -OutDir .\dist
 pwsh -File tools/install/install.ps1 -ArchivePath "dist\bdc-$version-windows-x86_64.zip" `
     -ChecksumsPath dist\SHA256SUMS.txt
@@ -87,7 +87,7 @@ pwsh -File tools/install/install.ps1 -ArchivePath "dist\bdc-$version-windows-x86
 The installer checks the archive's SHA-256 first, needs no administrator rights, installs into
 `%LOCALAPPDATA%\Programs\Bloody`, and adds its `bin` to your user `PATH`. Open a new window to use it.
 `-InstallRoot <dir>` picks another directory and `-NoPathUpdate` leaves `PATH` alone. Unset
-`BDC_STD_STORE` if you set it above, so `bloody` uses the library it was installed with.
+`BDC_STD_STORE` if you set it above, so `bdc` uses the library it was installed with.
 
 ## Write a program
 
@@ -114,7 +114,7 @@ bdc build my_lib --emit cdylib --emit-header my_lib.h -o my_lib.dll
   clocks, threads, allocation, traps and C calls. Its README explains the results.
 
   ```powershell
-  pwsh -File tools/verify/windows-abi/run_proof_windows.ps1 -BloodExe C:\path\to\bloody.exe
+  pwsh -File tools/verify/windows-abi/run_proof_windows.ps1 -BloodExe C:\path\to\bdc.exe
   ```
 
 - **The whole bootstrap:** run `.github/workflows/windows.yml` with `cold_bootstrap=true`. Its archive is

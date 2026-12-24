@@ -96,7 +96,7 @@ const LANG_RULES: Record<Exclude<CodeLang, "bloody" | "sh">, [RegExp, Role | nul
 
 /* The tools the docs run, and the everyday commands beside them: a command's own name is crisp
  * white, a Bloody tool's is the drop's crimson. */
-const BLOOD_TOOLS = BGREP_LAUNCH
+const BLOODY_TOOLS = BGREP_LAUNCH
   ? new Set(["bgrep", "bloody"])
   : new Set([
       "bgrep", "bfd", "bcsv", "bdu", "btoml", "btoml-adapter", "bdiff",
@@ -267,7 +267,7 @@ function scanShellLine(line: string, st: ShellState): Run[] {
           put("n", text)
         } else {
           const base = text.slice(text.lastIndexOf("/") + 1)
-          put(BLOOD_TOOLS.has(base) ? "k" : CLI_TOOLS.has(base) ? "f" : null, text)
+          put(BLOODY_TOOLS.has(base) ? "k" : CLI_TOOLS.has(base) ? "f" : null, text)
           const takes = TAKES_COMMAND.has(base)
           st.command = takes
           st.wrapper = takes

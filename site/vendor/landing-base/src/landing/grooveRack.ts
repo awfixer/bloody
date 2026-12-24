@@ -13,7 +13,7 @@
  *
  * Run #2 (the anime encore) sings the same rites in the `idol` voice: HEMO-CHAN · IDOL MODE ·
  * SING IT LOUD from the first bar to the last chorus, and then, at the freeze, the rows wake up
- * (WAIT... · SOMETHING'S WRONG · WAKE UP · BLOOD RUNS DEEP) as the wipe takes the page back.
+ * (WAIT... · SOMETHING'S WRONG · WAKE UP · BLOODY RUNS DEEP) as the wipe takes the page back.
  */
 
 import { useMemo, useSyncExternalStore } from "react"
@@ -50,31 +50,31 @@ const LITURGY: Record<Rite, Liturgy> = {
   },
   // Bars 8..11: the choir sings it whole, the chant running down the rows two to a line of verse.
   choir: {
-    rows: ["BLOOD FOR THE", "BLOOD GOD", "SKULLS FOR THE", "SKULL THRONE", "0 UNSAFE · 0 MERCY", "NO GARBAGE COLLECTOR"],
-    cols: ["LITURGY", "SUNG", "BLOOD", "HERESY", "HERESY (0%)"],
-    foot: "BLOOD FOR THE BLOOD GOD · 0 UNSAFE",
+    rows: ["BLOODY FOR THE", "BLOODY GOD", "SKULLS FOR THE", "SKULL THRONE", "0 UNSAFE · 0 MERCY", "NO GARBAGE COLLECTOR"],
+    cols: ["LITURGY", "SUNG", "BLOODY", "HERESY", "HERESY (0%)"],
+    foot: "BLOODY FOR THE BLOODY GOD · 0 UNSAFE",
   },
   // Bars 12..13: the storm.
   storm: {
-    rows: ["BLOOD FOR THE", "BLOOD GOD", "BORROW CHECKER WEEPS", "ALL MEMORY RECLAIMED", "FORGED IN SAFE BLOOD", "BLOOD IN · BLOOD OUT"],
-    cols: ["THE CHANT", "OFFERED", "BLOOD", "MERCY", "MERCY (0%)"],
+    rows: ["BLOODY FOR THE", "BLOODY GOD", "BORROW CHECKER WEEPS", "ALL MEMORY RECLAIMED", "FORGED IN SAFE BLOODY", "BLOODY IN · BLOODY OUT"],
+    cols: ["THE CHANT", "OFFERED", "BLOODY", "MERCY", "MERCY (0%)"],
     foot: "SKULLS FOR THE SKULL THRONE · NO GC",
   },
   // Bars 14..15: overdrive.
   overdrive: {
-    rows: ["BLOOD FOR THE", "BLOOD GOD", "EVERY VALUE DROPPED", "PROVED AT COMPILE", "0 UNSAFE·100% BLOOD", "NO GC · NO MERCY"],
-    cols: ["THE CHANT", "OFFERED", "BLOOD", "MERCY", "MERCY (0%)"],
-    foot: "BLOOD IN · BLOOD OUT · EVERY VALUE DROPPED",
+    rows: ["BLOODY FOR THE", "BLOODY GOD", "EVERY VALUE DROPPED", "PROVED AT COMPILE", "0 UNSAFE·100% BLOODY", "NO GC · NO MERCY"],
+    cols: ["THE CHANT", "OFFERED", "BLOODY", "MERCY", "MERCY (0%)"],
+    foot: "BLOODY IN · BLOODY OUT · EVERY VALUE DROPPED",
   },
   // Bars 16..17: the apocalypse.
   apocalypse: {
-    rows: ["BLOOD FOR THE", "BLOOD GOD", "SKULLS FOR THE", "SKULL THRONE", "BLOOD BLOOD BLOOD", "BLOOD BLOOD BLOOD!"],
-    cols: ["BLOOD", "BLOOD", "BLOOD", "BLOOD", "BLOOD (100%)"],
-    foot: "BLOOD FOR THE BLOOD GOD · BLOOD · BLOOD",
+    rows: ["BLOODY FOR THE", "BLOODY GOD", "SKULLS FOR THE", "SKULL THRONE", "BLOODY BLOODY BLOODY", "BLOODY BLOODY BLOODY!"],
+    cols: ["BLOODY", "BLOODY", "BLOODY", "BLOODY", "BLOODY (100%)"],
+    foot: "BLOODY FOR THE BLOODY GOD · BLOODY · BLOODY",
   },
   // Bars 18..19: the freeze and the return, in a whisper.
   hush: {
-    rows: ["SILENCE IN THE NAVE", "HOLD YOUR BREATH", "ALL DROPS RETURN", "CONVERGENCE", "WAIT FOR IT...", "BLOOD"],
+    rows: ["SILENCE IN THE NAVE", "HOLD YOUR BREATH", "ALL DROPS RETURN", "CONVERGENCE", "WAIT FOR IT...", "BLOODY"],
     cols: ["silence", "held", "breath", "nave", "nave (still)"],
     foot: "silence in the nave · hold your breath",
   },
@@ -97,7 +97,7 @@ const IDOL_LITURGY: Record<Rite, Liturgy> = {
     foot: "ready, set... HEMO-CHAN! ♥ zero unsafe",
   },
   choir: {
-    rows: ["HEMO-CHAN", "IDOL MODE", "SING IT LOUD", "SO CUTE ♥", "ZERO UNSAFE ♥", "BLOOD IS KAWAII ♥"],
+    rows: ["HEMO-CHAN", "IDOL MODE", "SING IT LOUD", "SO CUTE ♥", "ZERO UNSAFE ♥", "BLOODY IS KAWAII ♥"],
     cols: IDOL_COLS,
     foot: "♥ HEMO-CHAN · IDOL MODE · SING IT LOUD ♥",
   },
@@ -118,7 +118,7 @@ const IDOL_LITURGY: Record<Rite, Liturgy> = {
   },
   // Bars 18..19: the cheer dies, and the rows wake up.
   hush: {
-    rows: ["WAIT...", "SOMETHING'S WRONG", "WAKE UP", "BLOOD RUNS DEEP", "IT WAS NEVER CUTE", "BLOOD"],
+    rows: ["WAIT...", "SOMETHING'S WRONG", "WAKE UP", "BLOODY RUNS DEEP", "IT WAS NEVER CUTE", "BLOODY"],
     cols: ["wait", "wrong", "wake", "deep", "deep (dark)"],
     foot: "wait... something's wrong · wake up",
   },

@@ -37,8 +37,8 @@ async function adapt(file:string, transform:(text:string)=>string){
  const src=await Bun.file(landing+file).text()
  await Bun.write(landing+file,transform(src))
 }
-await adapt("sheet.tsx",text=>text.replaceAll('href={t.href}','href={"https://bloody-lang.org"+t.href}')
- .replace('window.location.href = t.href','window.location.href = "https://bloody-lang.org"+t.href')
+await adapt("sheet.tsx",text=>text.replaceAll('href={t.href}','href={"https://bloody.dev"+t.href}')
+ .replace('window.location.href = t.href','window.location.href = "https://bloody.dev"+t.href')
  .replace(/ +const s = SPEEDS\[i\]!\n/,"")
  .replace(/ +<span className="bs-d2-x">.*\n/,"")
  .replace(/ +<span className="bs-d2-vs">[\s\S]*?(?=              <span className="bs-d2-spec">)/,"              </span>\n")
@@ -46,7 +46,7 @@ await adapt("sheet.tsx",text=>text.replaceAll('href={t.href}','href={"https://bl
  .replace("(kawaii ? equipMenu : specGrid)","specGrid")
  .replace("next week","more tools")
  .replaceAll('href="/"','href="#top"').replaceAll('href="/llms.txt"','href="./llms.txt"')
- .replaceAll('href="/changelog"','href="https://bloody-lang.org/changelog"')
+ .replaceAll('href="/changelog"','href="https://bloody.dev/changelog"')
  .replace('github<OutArrow /></a>\n        <a href="./llms.txt"','github<OutArrow /></a>\n        <a href="https://discord.gg/bloody-lang" {...out} onClick={close}>discord<OutArrow /></a>\n        <a href="./llms.txt"')
  .replace('rel="noopener">github</a>\n','rel="noopener">github</a> · <a href="https://discord.gg/bloody-lang" target="_blank" rel="noopener">discord</a>\n'))
 // Narrow the archived Node readFile declaration for TypeScript 6.
@@ -297,7 +297,7 @@ for(const item of result.outputs){
 const server=await Bun.build({entrypoints:[landing+"prerender.tsx"],outdir:work+"/server",target:"bun",define,external})
 if(!server.success)throw new Error(server.logs.join("\n"))
 const media={matches:false,addEventListener(){},removeEventListener(){}}
-Object.assign(globalThis,{matchMedia:()=>media,location:new URL("https://bloody-lang.org/")})
+Object.assign(globalThis,{matchMedia:()=>media,location:new URL("https://bloody.dev/")})
 const {html:prerender}=await import(resolve(work+"/server/prerender.js")+"?v="+Date.now())
 const body=relative(prerender())
 await cp(work+"/public/fonts",out+"/fonts",{recursive:true})

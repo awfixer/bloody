@@ -24,7 +24,7 @@ reloads the page and restores the selected tabs and scroll position.
 
 Run the staging commands here. Transfer each staged directory to a build
 worker with `wasm-ld`. From the root of each staged directory, run
-`BLOOD=/path/to/bloody sh build.sh compile` with the compiler listed below.
+`BDC=/path/to/bdc sh build.sh compile` with the compiler listed below.
 Copy the resulting file back to `../dist/`. The watcher picks up new bytes.
 
 | Stage | Staged directory | Compiler used | Output |
@@ -92,7 +92,7 @@ mkdir -p "$stage/pkg/preview" ../dist
 cp Beat.bd BeatSound.bd Ui.bd "$stage/pkg/preview/"
 (
   cd "$stage"
-  export BLOOD_STD_STORE=0
+  export BDC_STD_STORE=0
   cat >pkg/preview/package.bd <<'EOF'
 Package {
     name: "preview"

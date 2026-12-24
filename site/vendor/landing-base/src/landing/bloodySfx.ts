@@ -1,5 +1,5 @@
 /**
- * Procedural UI micro-foley & simulation-reactive synth engine for bloody-lang.org:
+ * Procedural UI micro-foley & simulation-reactive synth engine for bloody.dev:
  *  - Short tactile UI cues (tabs, copy, drop, chips) synthesized by `/wasm/bloody_sfx.wasm`
  *    (safe Bloody compiled to wasm32-unknown-unknown, 0 imports, 0 unsafe).
  *  - Sustained, physics-matched simulation gestures (rising held scan hum, ink-arc glides,

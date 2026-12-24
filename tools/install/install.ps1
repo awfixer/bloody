@@ -11,18 +11,18 @@
         against SHA256SUMS.txt before download and before extraction, and against the
         archive's actual SHA-256 before extraction (fail-closed).
       - Extracts into a same-volume .stage-<guid> directory with Zip-Slip path guards.
-      - Smoke-runs .stage-<guid>\bin\bloody.exe --version before modifying live files.
-      - Places versioned share\bloody\std-store-<ver>-<sha12> side-by-side FIRST (or reuses
-        an existing matching slot in place; never moves legacy share\bloody\std-store on the
+      - Smoke-runs .stage-<guid>\bin\bdc.exe --version before modifying live files.
+      - Places versioned share\bdc\std-store-<ver>-<sha12> side-by-side FIRST (or reuses
+        an existing matching slot in place; never moves legacy share\bdc\std-store on the
         critical path), leaf-renames bin\* executables to bin\.*.old-<ts><ext>, atomically
-        switches share\bloody\std-store.current, swaps root files, and retires orphaned files
-        from the prior manifest so upgrades succeed with zero downtime even while bloody.exe
+        switches share\bdc\std-store.current, swaps root files, and retires orphaned files
+        from the prior manifest so upgrades succeed with zero downtime even while bdc.exe
         is running with memory-mapped std-store packs open.
       - Rolls back moved backups on any swap fault and reports cleanly if rollback was complete
         or partial.
       - Writes an ownership manifest (.bdc-install-manifest.json) BEFORE updating user PATH,
         preserves path_updated across upgrades, and opportunistically reaps unlocked tombstones
-        and inactive share\bloody\std-store* directories.
+        and inactive share\bdc\std-store* directories.
       - Updates HKCU\Environment\Path strictly via RegistryValueOptions.DoNotExpandEnvironmentNames
         and RegistryValueKind.ExpandString (preserving REG_EXPAND_SZ) and broadcasts
         WM_SETTINGCHANGE("Environment") via SendMessageTimeoutW(..., SMTO_ABORTIFHUNG, 2000).
@@ -61,7 +61,7 @@ $ErrorActionPreference = "Stop"
 # Pure helpers (safe to unit-test by dot-sourcing tools/install/install.ps1)
 # ---------------------------------------------------------------------------
 
-function Normalize-BloodPathSegment {
+function Normalize-BdcPathSegment {
     param([string]$Segment)
     if ($null -eq $Segment) { return "" }
     $s = $Segment.Trim()
@@ -80,13 +80,13 @@ function Normalize-BloodPathSegment {
     return $s
 }
 
-function Expand-BloodEnvVars {
+function Expand-BdcEnvVars {
     param([string]$Value)
     if ([string]::IsNullOrEmpty($Value)) { return "" }
     return [System.Environment]::ExpandEnvironmentVariables($Value)
 }
 
-function Add-BloodUserPathEntry {
+function Add-BdcUserPathEntry {
     <#
     .SYNOPSIS
         Pure user PATH append with case-insensitive deduplication against both raw
@@ -100,11 +100,11 @@ function Add-BloodUserPathEntry {
         [string]$ExpandedEntry = ""
     )
 
-    $rawTarget = Normalize-BloodPathSegment $EntryToAdd
+    $rawTarget = Normalize-BdcPathSegment $EntryToAdd
     if ([string]::IsNullOrWhiteSpace($rawTarget)) {
         throw "EntryToAdd must not be empty."
     }
-    $expTarget = Normalize-BloodPathSegment $(if ([string]::IsNullOrWhiteSpace($ExpandedEntry)) { Expand-BloodEnvVars $rawTarget } else { $ExpandedEntry })
+    $expTarget = Normalize-BdcPathSegment $(if ([string]::IsNullOrWhiteSpace($ExpandedEntry)) { Expand-BdcEnvVars $rawTarget } else { $ExpandedEntry })
 
     $parts = New-Object System.Collections.Generic.List[string]
     $alreadyPresent = $false
@@ -115,8 +115,8 @@ function Add-BloodUserPathEntry {
             if ($trimmed.Length -eq 0) { continue }
             $parts.Add($trimmed)
 
-            $normRaw = Normalize-BloodPathSegment $trimmed
-            $normExp = Normalize-BloodPathSegment (Expand-BloodEnvVars $trimmed)
+            $normRaw = Normalize-BdcPathSegment $trimmed
+            $normExp = Normalize-BdcPathSegment (Expand-BdcEnvVars $trimmed)
             if ($normRaw.Equals($rawTarget, [System.StringComparison]::OrdinalIgnoreCase) -or
                 $normRaw.Equals($expTarget, [System.StringComparison]::OrdinalIgnoreCase) -or
                 $normExp.Equals($rawTarget, [System.StringComparison]::OrdinalIgnoreCase) -or
@@ -142,7 +142,7 @@ function Add-BloodUserPathEntry {
     }
 }
 
-function Find-BloodArchiveChecksum {
+function Find-BdcArchiveChecksum {
     <#
     .SYNOPSIS
         Parses SHA256SUMS.txt content and returns the expected 64-hex SHA-256 digest
@@ -187,7 +187,7 @@ function Find-BloodArchiveChecksum {
     return $matchedDigest
 }
 
-function Get-BloodFileSha256 {
+function Get-BdcFileSha256 {
     param([Parameter(Mandatory = $true)][string]$Path)
     $stream = $null
     $sha = [System.Security.Cryptography.SHA256]::Create()
@@ -201,7 +201,7 @@ function Get-BloodFileSha256 {
     }
 }
 
-function Test-BloodZipEntrySafe {
+function Test-BdcZipEntrySafe {
     param(
         [Parameter(Mandatory = $true)]
         [string]$StageRootFull,
@@ -218,7 +218,7 @@ function Test-BloodZipEntrySafe {
     return $candidate.StartsWith($rootWithSep, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
-function Test-BloodPathInsideRoot {
+function Test-BdcPathInsideRoot {
     param(
         [Parameter(Mandatory = $true)][string]$RootFull,
         [Parameter(Mandatory = $true)][string]$RelativePath
@@ -232,7 +232,7 @@ function Test-BloodPathInsideRoot {
     return $candidate.StartsWith($rootWithSep, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
-function ConvertTo-BloodExtendedPath {
+function ConvertTo-BdcExtendedPath {
     <#
     .SYNOPSIS
         Returns the Win32 extended-length form (\\?\ or \\?\UNC\) of an absolute
@@ -252,7 +252,7 @@ function ConvertTo-BloodExtendedPath {
     return $Path
 }
 
-function Get-BloodNormalizedExtendedPath {
+function Get-BdcNormalizedExtendedPath {
     <#
     .SYNOPSIS
         Normalizes an absolute path to extended-length form and trims trailing
@@ -265,7 +265,7 @@ function Get-BloodNormalizedExtendedPath {
     $ext = if ($Path.StartsWith('\\?\') -or $Path.StartsWith('\\.\')) {
         $Path
     } else {
-        ConvertTo-BloodExtendedPath -Path ([System.IO.Path]::GetFullPath($Path))
+        ConvertTo-BdcExtendedPath -Path ([System.IO.Path]::GetFullPath($Path))
     }
     if ($ext.Length -gt 1 -and $ext.EndsWith('\')) {
         $trimmed = $ext.TrimEnd('\')
@@ -277,7 +277,7 @@ function Get-BloodNormalizedExtendedPath {
     return $ext
 }
 
-function Get-BloodAttributesOrNull {
+function Get-BdcAttributesOrNull {
     <#
     .SYNOPSIS
         Returns GetAttributes for a rooted path, or $null when the path does not exist.
@@ -299,7 +299,7 @@ function Get-BloodAttributesOrNull {
     }
 }
 
-function Get-BloodOwnedPathChain {
+function Get-BdcOwnedPathChain {
     <#
     .SYNOPSIS
         Pure path construction for owned-root cleanup: normalizes Root and Path to
@@ -311,8 +311,8 @@ function Get-BloodOwnedPathChain {
         [Parameter(Mandatory = $true)][string]$Path
     )
 
-    $rootExt = Get-BloodNormalizedExtendedPath -Path $Root
-    $pathExt = Get-BloodNormalizedExtendedPath -Path $Path
+    $rootExt = Get-BdcNormalizedExtendedPath -Path $Root
+    $pathExt = Get-BdcNormalizedExtendedPath -Path $Path
     if ([string]::IsNullOrEmpty($rootExt)) {
         throw "Refusing recursive cleanup: invalid owned root '$Root'."
     }
@@ -344,12 +344,12 @@ function Get-BloodOwnedPathChain {
     }
 }
 
-function Assert-BloodOwnedPathChainSafe {
+function Assert-BdcOwnedPathChainSafe {
     <#
     .SYNOPSIS
         Validates that Path is strictly inside Root and that Root and every
         intermediate directory before Path is not a reparse point. Uses the
-        rooted extended-length chain from Get-BloodOwnedPathChain so drive roots
+        rooted extended-length chain from Get-BdcOwnedPathChain so drive roots
         and paths beyond MAX_PATH are inspected correctly under PS 5.1.
         Throws (fails closed) before any destructive operation.
     #>
@@ -358,9 +358,9 @@ function Assert-BloodOwnedPathChainSafe {
         [Parameter(Mandatory = $true)][string]$Path
     )
 
-    $chain = Get-BloodOwnedPathChain -Root $Root -Path $Path
+    $chain = Get-BdcOwnedPathChain -Root $Root -Path $Path
     foreach ($ancestor in $chain.Ancestors) {
-        $attrs = Get-BloodAttributesOrNull -Path $ancestor
+        $attrs = Get-BdcAttributesOrNull -Path $ancestor
         if ($null -eq $attrs) { return }
         if (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
             throw "Refusing recursive cleanup through reparse point '$ancestor'."
@@ -368,26 +368,26 @@ function Assert-BloodOwnedPathChainSafe {
     }
 }
 
-function Assert-BloodSupportedInstallRoot {
+function Assert-BdcSupportedInstallRoot {
     <#
     .SYNOPSIS
         Rejects an existing installation root that is itself a reparse point
         (junction, symlink, mount point) before any install or uninstall mutation.
         A missing root is allowed; reparse points at/below the root are rejected
-        separately by Assert-BloodOwnedPathChainSafe before recursive cleanup.
+        separately by Assert-BdcOwnedPathChainSafe before recursive cleanup.
     #>
     param([Parameter(Mandatory = $true)][string]$Root)
 
-    $rootExt = Get-BloodNormalizedExtendedPath -Path $Root
+    $rootExt = Get-BdcNormalizedExtendedPath -Path $Root
     if ([string]::IsNullOrEmpty($rootExt)) { return }
-    $attrs = Get-BloodAttributesOrNull -Path $rootExt
+    $attrs = Get-BdcAttributesOrNull -Path $rootExt
     if ($null -eq $attrs) { return }
     if (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw "Refusing to use installation root '$Root': it is a reparse point (junction or symlink), which is not supported."
     }
 }
 
-function Assert-BloodDestinationPathChainSafe {
+function Assert-BdcDestinationPathChainSafe {
     <#
     .SYNOPSIS
         Rejects a destination path when Root, any intermediate ancestor, or (with
@@ -400,12 +400,12 @@ function Assert-BloodDestinationPathChainSafe {
         [switch]$IncludePath
     )
 
-    $chain = Get-BloodOwnedPathChain -Root $Root -Path $Path
+    $chain = Get-BdcOwnedPathChain -Root $Root -Path $Path
     $candidates = New-Object System.Collections.Generic.List[string]
     foreach ($ancestor in $chain.Ancestors) { $candidates.Add($ancestor) }
     if ($IncludePath) { $candidates.Add($chain.FullPath) }
     foreach ($candidate in $candidates) {
-        $attrs = Get-BloodAttributesOrNull -Path $candidate
+        $attrs = Get-BdcAttributesOrNull -Path $candidate
         if ($null -eq $attrs) { return }
         if (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
             throw "Refusing to use destination '$Path': '$candidate' is a reparse point (junction or symlink), which is not supported."
@@ -413,10 +413,10 @@ function Assert-BloodDestinationPathChainSafe {
     }
 }
 
-function Assert-BloodManifestDestinationsSafe {
+function Assert-BdcManifestDestinationsSafe {
     <#
     .SYNOPSIS
-        Preflights bin, share\bloody, manifest-owned destinations and the recorded
+        Preflights bin, share\bdc, manifest-owned destinations and the recorded
         std-store slot before any install or uninstall mutation. Rejects missing-safe
         containment, unsafe manifest entries, and reparse points on destination paths
         or their ancestors.
@@ -426,9 +426,9 @@ function Assert-BloodManifestDestinationsSafe {
         [AllowNull()]$Manifest
     )
 
-    foreach ($relDir in @("bin", "share", "share\bloody", "share\bloody\skill", "share\bloody\migrations")) {
+    foreach ($relDir in @("bin", "share", "share\bdc", "share\bdc\skill", "share\bdc\migrations")) {
         $fullDir = [System.IO.Path]::GetFullPath((Join-Path $Root $relDir))
-        Assert-BloodDestinationPathChainSafe -Root $Root -Path $fullDir -IncludePath
+        Assert-BdcDestinationPathChainSafe -Root $Root -Path $fullDir -IncludePath
     }
     if ($null -eq $Manifest) { return }
     foreach ($spec in @(
@@ -443,32 +443,32 @@ function Assert-BloodManifestDestinationsSafe {
             if ([string]::IsNullOrWhiteSpace($relStr)) {
                 throw "Refusing unsafe manifest $($spec.Label) entry: '$entry'"
             }
-            if (-not (Test-BloodPathInsideRoot -RootFull $Root -RelativePath $relStr)) {
+            if (-not (Test-BdcPathInsideRoot -RootFull $Root -RelativePath $relStr)) {
                 throw "Refusing unsafe manifest $($spec.Label) entry: '$entry'"
             }
             $fullPath = [System.IO.Path]::GetFullPath((Join-Path $Root $relStr))
-            Assert-BloodDestinationPathChainSafe -Root $Root -Path $fullPath
+            Assert-BdcDestinationPathChainSafe -Root $Root -Path $fullPath
         }
     }
     $slotProp = $Manifest.PSObject.Properties['std_store_slot']
     if ($null -ne $slotProp -and -not [string]::IsNullOrWhiteSpace([string]$slotProp.Value)) {
-        $slotRel = "share\bloody\$([string]$slotProp.Value)"
-        if (-not (Test-BloodPathInsideRoot -RootFull $Root -RelativePath $slotRel)) {
+        $slotRel = "share\bdc\$([string]$slotProp.Value)"
+        if (-not (Test-BdcPathInsideRoot -RootFull $Root -RelativePath $slotRel)) {
             throw "Refusing unsafe manifest std_store_slot entry: '$($slotProp.Value)'"
         }
         $slotFull = [System.IO.Path]::GetFullPath((Join-Path $Root $slotRel))
-        Assert-BloodDestinationPathChainSafe -Root $Root -Path $slotFull
+        Assert-BdcDestinationPathChainSafe -Root $Root -Path $slotFull
     }
 }
 
-function New-BloodDirectoryForce {
+function New-BdcDirectoryForce {
     param([Parameter(Mandatory = $true)][string]$Path)
 
-    $fsPath = if ($Path.Length -ge 240) { ConvertTo-BloodExtendedPath -Path $Path } else { $Path }
+    $fsPath = if ($Path.Length -ge 240) { ConvertTo-BdcExtendedPath -Path $Path } else { $Path }
     [System.IO.Directory]::CreateDirectory($fsPath) | Out-Null
 }
 
-function Remove-BloodPathForce {
+function Remove-BdcPathForce {
     <#
     .SYNOPSIS
         Removes an owned file or directory tree, including paths deeper than MAX_PATH
@@ -484,8 +484,8 @@ function Remove-BloodPathForce {
     )
 
     if ([string]::IsNullOrWhiteSpace($Path)) { return }
-    Assert-BloodOwnedPathChainSafe -Root $Root -Path $Path
-    $ext = Get-BloodNormalizedExtendedPath -Path $Path
+    Assert-BdcOwnedPathChainSafe -Root $Root -Path $Path
+    $ext = Get-BdcNormalizedExtendedPath -Path $Path
     if ([System.IO.Directory]::Exists($ext)) {
         $attrs = [System.IO.File]::GetAttributes($ext)
         if (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
@@ -493,13 +493,13 @@ function Remove-BloodPathForce {
             return
         }
         foreach ($child in [System.IO.Directory]::GetFileSystemEntries($ext)) {
-            $childExt = if ($child.StartsWith('\\?\')) { $child } else { ConvertTo-BloodExtendedPath -Path $child }
+            $childExt = if ($child.StartsWith('\\?\')) { $child } else { ConvertTo-BdcExtendedPath -Path $child }
             $childAttrs = [System.IO.File]::GetAttributes($childExt)
             if (($childAttrs -band [System.IO.FileAttributes]::Directory) -ne 0) {
                 if (($childAttrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
                     [System.IO.Directory]::Delete($childExt, $false)
                 } else {
-                    Remove-BloodPathForce -Root $Root -Path $childExt
+                    Remove-BdcPathForce -Root $Root -Path $childExt
                 }
             } else {
                 if (($childAttrs -band [System.IO.FileAttributes]::ReadOnly) -ne 0) {
@@ -526,7 +526,7 @@ function Remove-BloodPathForce {
     }
 }
 
-function Get-BloodStdStoreSlotName {
+function Get-BdcStdStoreSlotName {
     param(
         [Parameter(Mandatory = $true)][string]$Version,
         [Parameter(Mandatory = $true)][string]$Sha256
@@ -547,10 +547,10 @@ function Get-BloodStdStoreSlotName {
     return "std-store-$safeVer-$shaClean"
 }
 
-function Test-BloodOwnedStdStoreDirName {
+function Test-BdcOwnedStdStoreDirName {
     <#
     .SYNOPSIS
-        Returns $true only for installer-owned share\bloody std-store directory names:
+        Returns $true only for installer-owned share\bdc std-store directory names:
         the legacy exact 'std-store' directory or a versioned 'std-store-<ver>-<sha12>' slot.
         Never matches arbitrary user directories such as 'std-store-notes' or 'std-store-user-custom'.
     #>
@@ -560,7 +560,7 @@ function Test-BloodOwnedStdStoreDirName {
     return ($Name -match '^std-store-[A-Za-z0-9._-]+-[0-9a-fA-F]{12}$')
 }
 
-function Test-BloodOwnedTombstoneItem {
+function Test-BdcOwnedTombstoneItem {
     <#
     .SYNOPSIS
         Returns $true only when an item is an installer-owned tombstone matching both the exact
@@ -577,12 +577,12 @@ function Test-BloodOwnedTombstoneItem {
     )
 
     if ([string]::IsNullOrWhiteSpace($Name)) { return $false }
-    if ($Scope -eq "share-blood") {
+    if ($Scope -eq "share-bdc") {
         if (-not $IsDirectory) { return $false }
         if ($Name -notmatch '^\.(.+)\.old-\d{8}T\d{9}Z(?:-[0-9a-fA-F]{6})?$') { return $false }
         $slotName = $Matches[1]
-        if (Test-BloodOwnedStdStoreDirName -Name $slotName) { return $true }
-        $relDir = "share\bloody\$slotName"
+        if (Test-BdcOwnedStdStoreDirName -Name $slotName) { return $true }
+        $relDir = "share\bdc\$slotName"
         foreach ($od in $OwnedDirs) {
             if (([string]$od).Replace('/', '\').Equals($relDir, [System.StringComparison]::OrdinalIgnoreCase)) {
                 return $true
@@ -603,7 +603,7 @@ function Test-BloodOwnedTombstoneItem {
     return $false
 }
 
-function Test-BloodStdStoreK2Valid {
+function Test-BdcStdStoreK2Valid {
     <#
     .SYNOPSIS
         Validates a K2 std-store: non-empty sysroot.k2 plus a sealed non-empty
@@ -637,7 +637,7 @@ function Test-BloodStdStoreK2Valid {
     }
 }
 
-function Test-BloodStdStoreSlotIntact {
+function Test-BdcStdStoreSlotIntact {
     <#
     .SYNOPSIS
         Validates that an existing live K2 std-store slot matches the staged store before
@@ -653,8 +653,8 @@ function Test-BloodStdStoreSlotIntact {
     )
 
     try {
-        if (-not (Test-BloodStdStoreK2Valid -StdStoreDir $StagedStdStoreDir) -or
-            -not (Test-BloodStdStoreK2Valid -StdStoreDir $LiveSlotDir)) {
+        if (-not (Test-BdcStdStoreK2Valid -StdStoreDir $StagedStdStoreDir) -or
+            -not (Test-BdcStdStoreK2Valid -StdStoreDir $LiveSlotDir)) {
             return $false
         }
         $liveRoot = $LiveSlotDir.TrimEnd('\')
@@ -665,7 +665,7 @@ function Test-BloodStdStoreSlotIntact {
         if (-not ($stagedRoot.StartsWith('\\?\') -or $stagedRoot.StartsWith('\\.\'))) {
             $stagedRoot = if ($stagedRoot.StartsWith('\\')) { '\\?\UNC\' + $stagedRoot.Substring(2) } else { '\\?\' + $stagedRoot }
         }
-        if (-not (Test-BloodFileBytesEqual -PathA ($liveRoot + '\sysroot.k2') -PathB ($stagedRoot + '\sysroot.k2'))) {
+        if (-not (Test-BdcFileBytesEqual -PathA ($liveRoot + '\sysroot.k2') -PathB ($stagedRoot + '\sysroot.k2'))) {
             return $false
         }
         $stagedK2 = $stagedRoot + '\k2-std'
@@ -681,7 +681,7 @@ function Test-BloodStdStoreSlotIntact {
             $liveInfo = [System.IO.FileInfo]::new($liveFile)
             if ($sfInfo.Length -ne $liveInfo.Length) { return $false }
             if ([System.IO.Path]::GetFileName($sf) -ieq 'std.pack' -and $sfInfo.Length -le 0) { return $false }
-            if (-not (Test-BloodFileBytesEqual -PathA $sf -PathB $liveFile)) { return $false }
+            if (-not (Test-BdcFileBytesEqual -PathA $sf -PathB $liveFile)) { return $false }
             if ($rel -match '^[0-9a-fA-F]+\\proofs\\') {
                 if ([System.IO.File]::GetLastWriteTimeUtc($sf).Ticks -ne [System.IO.File]::GetLastWriteTimeUtc($liveFile).Ticks) { return $false }
             }
@@ -692,7 +692,7 @@ function Test-BloodStdStoreSlotIntact {
     }
 }
 
-function Select-BloodReleaseTag {
+function Select-BdcReleaseTag {
     <#
     .SYNOPSIS
         Extracts the first non-draft, non-prerelease tag_name from a GitHub releases API response
@@ -741,7 +741,7 @@ function Select-BloodReleaseTag {
     return $null
 }
 
-function Test-BloodFileBytesEqual {
+function Test-BdcFileBytesEqual {
     param(
         [Parameter(Mandatory = $true)][string]$PathA,
         [Parameter(Mandatory = $true)][string]$PathB
@@ -772,7 +772,7 @@ function Test-BloodFileBytesEqual {
     }
 }
 
-function Invoke-BloodWithRetry {
+function Invoke-BdcWithRetry {
     param(
         [Parameter(Mandatory = $true)]
         [scriptblock]$Action,
@@ -795,7 +795,7 @@ function Invoke-BloodWithRetry {
     }
 }
 
-function Send-BloodEnvironmentSettingChange {
+function Send-BdcEnvironmentSettingChange {
     if (-not ("Bloody.Win32Native" -as [type])) {
         $sig = @'
 using System;
@@ -834,7 +834,7 @@ namespace Bloody {
     )
 }
 
-function Update-BloodUserPathRegistry {
+function Update-BdcUserPathRegistry {
     <#
     .SYNOPSIS
         Appends PathToken to HKCU\Environment\Path using RegistryValueOptions.DoNotExpandEnvironmentNames
@@ -859,11 +859,11 @@ function Update-BloodUserPathRegistry {
             "",
             [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames
         )
-        $res = Add-BloodUserPathEntry -RawPath $rawPath -EntryToAdd $PathToken -ExpandedEntry $ExpandedBinDir
+        $res = Add-BdcUserPathEntry -RawPath $rawPath -EntryToAdd $PathToken -ExpandedEntry $ExpandedBinDir
         if ($res.Changed) {
             $envKey.SetValue("Path", $res.NewValue, [Microsoft.Win32.RegistryValueKind]::ExpandString)
             if ($subKey.Equals("Environment", [System.StringComparison]::OrdinalIgnoreCase)) {
-                Send-BloodEnvironmentSettingChange
+                Send-BdcEnvironmentSettingChange
             }
         }
     } finally {
@@ -873,7 +873,7 @@ function Update-BloodUserPathRegistry {
     # Update current session PATH immediately (deduplicated) when modifying real Environment.
     $processPathChanged = $false
     if ($subKey.Equals("Environment", [System.StringComparison]::OrdinalIgnoreCase)) {
-        $procRes = Add-BloodUserPathEntry -RawPath $env:Path -EntryToAdd $ExpandedBinDir -ExpandedEntry $ExpandedBinDir
+        $procRes = Add-BdcUserPathEntry -RawPath $env:Path -EntryToAdd $ExpandedBinDir -ExpandedEntry $ExpandedBinDir
         if ($procRes.Changed) {
             $env:Path = $procRes.NewValue
             $processPathChanged = $true
@@ -888,7 +888,7 @@ function Update-BloodUserPathRegistry {
     }
 }
 
-function Enable-BloodTls12 {
+function Enable-BdcTls12 {
     try {
         $proto = [Net.ServicePointManager]::SecurityProtocol
         $tls12 = [Net.SecurityProtocolType]::Tls12
@@ -900,16 +900,16 @@ function Enable-BloodTls12 {
     }
 }
 
-function Get-BloodHostCanonicalArch {
+function Get-BdcHostCanonicalArch {
     if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64") {
         return "aarch64"
     }
     return "x86_64"
 }
 
-function Resolve-BloodCanonicalArch {
+function Resolve-BdcCanonicalArch {
     param([string]$ArchName)
-    if ([string]::IsNullOrWhiteSpace($ArchName)) { return (Get-BloodHostCanonicalArch) }
+    if ([string]::IsNullOrWhiteSpace($ArchName)) { return (Get-BdcHostCanonicalArch) }
     switch ($ArchName.Trim().ToLowerInvariant()) {
         "x86_64"  { return "x86_64" }
         "amd64"   { return "x86_64" }
@@ -920,7 +920,7 @@ function Resolve-BloodCanonicalArch {
     }
 }
 
-function Assert-BloodHttpsUrl {
+function Assert-BdcHttpsUrl {
     param(
         [Parameter(Mandatory = $true)][string]$Url,
         [string]$Label = "URL"
@@ -934,7 +934,7 @@ function Assert-BloodHttpsUrl {
     return $parsed
 }
 
-function Get-BloodGitHubHeaders {
+function Get-BdcGitHubHeaders {
     param([string]$TargetUrl = "")
 
     $headers = @{
@@ -961,7 +961,7 @@ function Get-BloodGitHubHeaders {
     return $headers
 }
 
-function Get-BloodHttpStatusCode {
+function Get-BdcHttpStatusCode {
     param($ErrorRecord)
     try {
         if ($null -ne $ErrorRecord -and $null -ne $ErrorRecord.Exception) {
@@ -978,7 +978,7 @@ function Get-BloodHttpStatusCode {
     return 0
 }
 
-function Resolve-BloodReleaseDownloadUrls {
+function Resolve-BdcReleaseDownloadUrls {
     param(
         [string]$Version,
         [string]$Repo,
@@ -987,10 +987,10 @@ function Resolve-BloodReleaseDownloadUrls {
         [string]$ChecksumsUrl
     )
 
-    $canonArch = Resolve-BloodCanonicalArch -ArchName $Arch
+    $canonArch = Resolve-BdcCanonicalArch -ArchName $Arch
 
     if (-not [string]::IsNullOrWhiteSpace($ArchiveUrl)) {
-        $archUri = Assert-BloodHttpsUrl -Url $ArchiveUrl -Label "ArchiveUrl"
+        $archUri = Assert-BdcHttpsUrl -Url $ArchiveUrl -Label "ArchiveUrl"
         $chkUrl = $ChecksumsUrl
         if ([string]::IsNullOrWhiteSpace($chkUrl)) {
             $idx = $ArchiveUrl.LastIndexOf('/')
@@ -999,7 +999,7 @@ function Resolve-BloodReleaseDownloadUrls {
             }
         }
         if (-not [string]::IsNullOrWhiteSpace($chkUrl)) {
-            [void](Assert-BloodHttpsUrl -Url $chkUrl -Label "ChecksumsUrl")
+            [void](Assert-BdcHttpsUrl -Url $chkUrl -Label "ChecksumsUrl")
         }
         $name = [System.IO.Path]::GetFileName($archUri.AbsolutePath)
         return [pscustomobject]@{
@@ -1014,11 +1014,11 @@ function Resolve-BloodReleaseDownloadUrls {
         throw "Invalid -Repo '$Repo': expected a GitHub 'owner/repo' slug."
     }
 
-    Enable-BloodTls12
+    Enable-BdcTls12
     $resolvedVer = $Version.Trim()
     if ([string]::IsNullOrWhiteSpace($resolvedVer) -or $resolvedVer.Equals("latest", [System.StringComparison]::OrdinalIgnoreCase)) {
         $apiUrl = "https://api.github.com/repos/$Repo/releases/latest"
-        $headers = Get-BloodGitHubHeaders -TargetUrl $apiUrl
+        $headers = Get-BdcGitHubHeaders -TargetUrl $apiUrl
         $prevProgress = $ProgressPreference
         $ProgressPreference = 'SilentlyContinue'
         $resolvedTag = $null
@@ -1029,7 +1029,7 @@ function Resolve-BloodReleaseDownloadUrls {
             while ($true) {
                 try {
                     $release = Invoke-RestMethod -Uri $requestUrl -Headers $headers -UseBasicParsing
-                    $resolvedTag = Select-BloodReleaseTag -Releases $release -WindowsArch $canonArch
+                    $resolvedTag = Select-BdcReleaseTag -Releases $release -WindowsArch $canonArch
                     if ([string]::IsNullOrWhiteSpace($resolvedTag) -and -not $usingFallback) {
                         $requestUrl = "https://api.github.com/repos/$Repo/releases?per_page=100"
                         $usingFallback = $true
@@ -1037,7 +1037,7 @@ function Resolve-BloodReleaseDownloadUrls {
                     }
                     break
                 } catch {
-                    $statusCode = Get-BloodHttpStatusCode -ErrorRecord $_
+                    $statusCode = Get-BdcHttpStatusCode -ErrorRecord $_
                     if (($statusCode -eq 401 -or ($statusCode -eq 0 -and $_.Exception.Message -match '\b401\b')) -and $headers.ContainsKey('Authorization') -and $authRetries -eq 0) {
                         $headers.Remove('Authorization')
                         $authRetries++
@@ -1066,8 +1066,8 @@ function Resolve-BloodReleaseDownloadUrls {
     $archiveName = "bdc-$resolvedVer-windows-$canonArch.zip"
     $base = "https://github.com/$Repo/releases/download/$tag"
     $finalChkUrl = if ([string]::IsNullOrWhiteSpace($ChecksumsUrl)) { "$base/SHA256SUMS.txt" } else { $ChecksumsUrl }
-    [void](Assert-BloodHttpsUrl -Url "$base/$archiveName" -Label "ArchiveUrl")
-    [void](Assert-BloodHttpsUrl -Url $finalChkUrl -Label "ChecksumsUrl")
+    [void](Assert-BdcHttpsUrl -Url "$base/$archiveName" -Label "ArchiveUrl")
+    [void](Assert-BdcHttpsUrl -Url $finalChkUrl -Label "ChecksumsUrl")
     return [pscustomobject]@{
         Version      = $resolvedVer
         ArchiveName  = $archiveName
@@ -1076,7 +1076,7 @@ function Resolve-BloodReleaseDownloadUrls {
     }
 }
 
-function Expand-BloodVerifiedArchive {
+function Expand-BdcVerifiedArchive {
     param(
         [Parameter(Mandatory = $true)]
         [string]$ZipPath,
@@ -1086,7 +1086,7 @@ function Expand-BloodVerifiedArchive {
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $stageFull = [System.IO.Path]::GetFullPath($StageDir)
-    New-BloodDirectoryForce -Path $stageFull
+    New-BdcDirectoryForce -Path $stageFull
 
     $stagePrefix = $stageFull.TrimEnd('\') + '\'
     $fileEntries = New-Object System.Collections.Generic.List[object]
@@ -1096,7 +1096,7 @@ function Expand-BloodVerifiedArchive {
     $zip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
     try {
         foreach ($entry in $zip.Entries) {
-            if (-not (Test-BloodZipEntrySafe -StageRootFull $stageFull -EntryFullName $entry.FullName)) {
+            if (-not (Test-BdcZipEntrySafe -StageRootFull $stageFull -EntryFullName $entry.FullName)) {
                 throw "Refusing unsafe archive entry path (Zip-Slip guard): '$($entry.FullName)'"
             }
             if ($entry.FullName.EndsWith('/') -or $entry.FullName.EndsWith('\') -or [string]::IsNullOrEmpty($entry.Name)) { continue }
@@ -1104,7 +1104,7 @@ function Expand-BloodVerifiedArchive {
             $destPath = [System.IO.Path]::GetFullPath((Join-Path $stageFull $rel))
             $relNorm = $destPath.Substring($stagePrefix.Length)
             $fileEntries.Add([pscustomobject]@{ Entry = $entry; Dest = $destPath; Rel = $relNorm })
-            $m = [regex]::Match($relNorm, '^(?:(?<wrap>[^\\]+)\\)?bin\\bloody\.exe$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+            $m = [regex]::Match($relNorm, '^(?:(?<wrap>[^\\]+)\\)?bin\\bdc\.exe$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
             if ($m.Success) {
                 if ($m.Groups['wrap'].Success) { [void]$wrappers.Add($m.Groups['wrap'].Value) } else { $hasRootPayload = $true }
             }
@@ -1130,7 +1130,7 @@ function Expand-BloodVerifiedArchive {
                 }
                 $metaEntry = $fe.Entry
             }
-            if ($payloadRel -match '^share\\bloody\\std-store\\k2-std\\[0-9a-fA-F]+\\proofs\\') {
+            if ($payloadRel -match '^share\\bdc\\std-store\\k2-std\\[0-9a-fA-F]+\\proofs\\') {
                 $fsPath = if ($fe.Dest.StartsWith('\\')) { '\\?\UNC\' + $fe.Dest.Substring(2) } else { '\\?\' + $fe.Dest }
                 $proofDestinations.Add([pscustomobject]@{ Path = $fe.Dest; FsPath = $fsPath; Entry = $fe.Entry })
             }
@@ -1144,16 +1144,16 @@ function Expand-BloodVerifiedArchive {
             $destPath = [System.IO.Path]::GetFullPath((Join-Path $stageFull $rel))
             if ($null -ne $metaEntry -and $entry.FullName.Equals($metaEntry.FullName, [System.StringComparison]::Ordinal)) { continue }
             if ($entry.FullName.EndsWith('/') -or $entry.FullName.EndsWith('\') -or [string]::IsNullOrEmpty($entry.Name)) {
-                New-BloodDirectoryForce -Path $destPath
+                New-BdcDirectoryForce -Path $destPath
             } else {
                 if (-not $seenFiles.Add($destPath)) {
                     throw "Refusing archive with duplicate normalized destination path: '$($entry.FullName)'"
                 }
                 $parent = [System.IO.Path]::GetDirectoryName($destPath)
                 if (-not [string]::IsNullOrEmpty($parent)) {
-                    New-BloodDirectoryForce -Path $parent
+                    New-BdcDirectoryForce -Path $parent
                 }
-                $openPath = if ($destPath.Length -ge 240) { ConvertTo-BloodExtendedPath -Path $destPath } else { $destPath }
+                $openPath = if ($destPath.Length -ge 240) { ConvertTo-BdcExtendedPath -Path $destPath } else { $destPath }
                 $inStream = $entry.Open()
                 $outStream = [System.IO.File]::Open($openPath, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
                 try {
@@ -1191,24 +1191,24 @@ function Expand-BloodVerifiedArchive {
     }
 }
 
-function Resolve-BloodStagedPayloadRoot {
+function Resolve-BdcStagedPayloadRoot {
     param([Parameter(Mandatory = $true)][string]$StageDir)
 
-    if (Test-Path -LiteralPath (Join-Path $StageDir "bin\bloody.exe")) {
+    if (Test-Path -LiteralPath (Join-Path $StageDir "bin\bdc.exe")) {
         return $StageDir
     }
     $topDirs = @(Get-ChildItem -LiteralPath $StageDir -Directory -Force)
     $topFiles = @(Get-ChildItem -LiteralPath $StageDir -File -Force)
     if ($topDirs.Count -eq 1 -and $topFiles.Count -eq 0) {
         $inner = $topDirs[0].FullName
-        if (Test-Path -LiteralPath (Join-Path $inner "bin\bloody.exe")) {
+        if (Test-Path -LiteralPath (Join-Path $inner "bin\bdc.exe")) {
             return $inner
         }
     }
-    throw "Invalid Bloody archive layout: expected bin\bloody.exe at archive root."
+    throw "Invalid Bloody archive layout: expected bin\bdc.exe at archive root."
 }
 
-function Get-BloodPeMachine {
+function Get-BdcPeMachine {
     param([Parameter(Mandatory = $true)][string]$Path)
 
     if (-not (Test-Path -LiteralPath $Path)) {
@@ -1235,32 +1235,32 @@ function Get-BloodPeMachine {
     return [uint16]([System.BitConverter]::ToUInt16($bytes, $peOff + 4))
 }
 
-function Invoke-BloodStagedSmokeTest {
+function Invoke-BdcStagedSmokeTest {
     param(
-        [Parameter(Mandatory = $true)][string]$BloodExePath,
+        [Parameter(Mandatory = $true)][string]$BdcExePath,
         [string]$ExpectedArch = ""
     )
 
-    $peMachine = Get-BloodPeMachine -Path $BloodExePath
+    $peMachine = Get-BdcPeMachine -Path $BdcExePath
     if ($peMachine -ne [uint16]0x8664 -and $peMachine -ne [uint16]0xAA64) {
-        throw "Staged bloody.exe has unsupported PE COFF Machine 0x$($peMachine.ToString('X4')) (expected 0x8664 or 0xAA64)."
+        throw "Staged bdc.exe has unsupported PE COFF Machine 0x$($peMachine.ToString('X4')) (expected 0x8664 or 0xAA64)."
     }
     if (-not [string]::IsNullOrWhiteSpace($ExpectedArch)) {
-        $canonExpected = Resolve-BloodCanonicalArch -ArchName $ExpectedArch
+        $canonExpected = Resolve-BdcCanonicalArch -ArchName $ExpectedArch
         $wantMachine = if ($canonExpected -eq "aarch64") { [uint16]0xAA64 } else { [uint16]0x8664 }
         if ($peMachine -ne $wantMachine) {
-            throw "Staged bloody.exe PE COFF Machine 0x$($peMachine.ToString('X4')) does not match expected architecture '$canonExpected' (0x$($wantMachine.ToString('X4')))."
+            throw "Staged bdc.exe PE COFF Machine 0x$($peMachine.ToString('X4')) does not match expected architecture '$canonExpected' (0x$($wantMachine.ToString('X4')))."
         }
     }
 
-    $hostArch = Get-BloodHostCanonicalArch
+    $hostArch = Get-BdcHostCanonicalArch
     if ($peMachine -eq [uint16]0xAA64 -and $hostArch -ne "aarch64") {
-        Write-Warning "Skipping live '--version' execution for cross-staged ARM64 (0xAA64) bloody.exe on '$hostArch' host (PE32+ header verified)."
+        Write-Warning "Skipping live '--version' execution for cross-staged ARM64 (0xAA64) bdc.exe on '$hostArch' host (PE32+ header verified)."
         return "cross-arch-verified (PE32+ ARM64 0xAA64)"
     }
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $BloodExePath
+    $psi.FileName = $BdcExePath
     $psi.Arguments = "--version"
     $psi.WorkingDirectory = [System.IO.Path]::GetTempPath()
     $psi.UseShellExecute = $false
@@ -1274,16 +1274,16 @@ function Invoke-BloodStagedSmokeTest {
         $errTask = $proc.StandardError.ReadToEndAsync()
         if (-not $proc.WaitForExit(15000)) {
             try { $proc.Kill() } catch {}
-            throw "Staged bloody.exe --version timed out after 15s."
+            throw "Staged bdc.exe --version timed out after 15s."
         }
         [void]$proc.WaitForExit()
         $stdout = $outTask.GetAwaiter().GetResult().Trim()
         $stderr = $errTask.GetAwaiter().GetResult().Trim()
         if ($proc.ExitCode -ne 0) {
-            throw "Staged bloody.exe --version failed (exit $($proc.ExitCode)): $stderr"
+            throw "Staged bdc.exe --version failed (exit $($proc.ExitCode)): $stderr"
         }
         if ([string]::IsNullOrWhiteSpace($stdout)) {
-            throw "Staged bloody.exe --version produced empty output."
+            throw "Staged bdc.exe --version produced empty output."
         }
         return $stdout
     } finally {
@@ -1291,7 +1291,7 @@ function Invoke-BloodStagedSmokeTest {
     }
 }
 
-function Remove-BloodTombstones {
+function Remove-BdcTombstones {
     param(
         [Parameter(Mandatory = $true)][string]$Root,
         [string]$ActiveStdStoreSlot = "",
@@ -1301,19 +1301,19 @@ function Remove-BloodTombstones {
     )
 
     $rootFull = [System.IO.Path]::GetFullPath($Root)
-    $shareBloodDir = Join-Path $rootFull "share\bloody"
+    $shareBdcDir = Join-Path $rootFull "share\bdc"
 
     # 1. Reap explicitly manifest-recorded tombstones (always containment-checked).
     foreach ($tRel in $OwnedTombstones) {
         $relStr = ([string]$tRel).Replace('/', '\')
         if ([string]::IsNullOrWhiteSpace($relStr)) { continue }
-        if (-not (Test-BloodPathInsideRoot -RootFull $rootFull -RelativePath $relStr)) { continue }
+        if (-not (Test-BdcPathInsideRoot -RootFull $rootFull -RelativePath $relStr)) { continue }
         $tFull = [System.IO.Path]::GetFullPath((Join-Path $rootFull $relStr))
         if (-not (Test-Path -LiteralPath $tFull)) { continue }
         try {
-            Remove-BloodPathForce -Root $rootFull -Path $tFull
+            Remove-BdcPathForce -Root $rootFull -Path $tFull
         } catch {
-            # Tombstone is still held open by a running process (e.g. bloody mcp); reap later.
+            # Tombstone is still held open by a running process (e.g. bdc mcp); reap later.
         }
     }
 
@@ -1321,52 +1321,52 @@ function Remove-BloodTombstones {
     #    manifest ownership / owned std-store slot format (never arbitrary user files/dirs).
     $targets = @(
         @{ Dir = (Join-Path $rootFull "bin"); Scope = "bin" },
-        @{ Dir = $shareBloodDir; Scope = "share-blood" },
+        @{ Dir = $shareBdcDir; Scope = "share-bdc" },
         @{ Dir = $rootFull; Scope = "root" }
     )
     foreach ($t in $targets) {
         if (-not (Test-Path -LiteralPath $t.Dir)) { continue }
         $items = @(Get-ChildItem -LiteralPath $t.Dir -Filter ".*.old-*" -Force -ErrorAction SilentlyContinue)
         foreach ($item in $items) {
-            if (-not (Test-BloodOwnedTombstoneItem -Name $item.Name -IsDirectory ([bool]$item.PSIsContainer) -Scope $t.Scope -OwnedFiles $OwnedFiles -OwnedDirs $OwnedDirs)) {
+            if (-not (Test-BdcOwnedTombstoneItem -Name $item.Name -IsDirectory ([bool]$item.PSIsContainer) -Scope $t.Scope -OwnedFiles $OwnedFiles -OwnedDirs $OwnedDirs)) {
                 continue
             }
             try {
-                Remove-BloodPathForce -Root $rootFull -Path $item.FullName
+                Remove-BdcPathForce -Root $rootFull -Path $item.FullName
             } catch {
-                # Tombstone is still held open by a running process (e.g. bloody watch); reap later.
+                # Tombstone is still held open by a running process (e.g. bdc watch); reap later.
             }
         }
     }
 
-    # 3. Opportunistically reap ONLY installer-owned inactive share\bloody\std-store directories
+    # 3. Opportunistically reap ONLY installer-owned inactive share\bdc\std-store directories
     #    (legacy exact 'std-store', versioned 'std-store-<ver>-<sha12>' slots, or manifest owned_dirs)
     #    all-or-nothing: rename to a hidden tombstone FIRST so NTFS fails atomically if any pack
-    #    inside is still memory-mapped, and only Remove-BloodPathForce after the rename succeeds.
-    if (-not [string]::IsNullOrWhiteSpace($ActiveStdStoreSlot) -and (Test-Path -LiteralPath $shareBloodDir)) {
+    #    inside is still memory-mapped, and only Remove-BdcPathForce after the rename succeeds.
+    if (-not [string]::IsNullOrWhiteSpace($ActiveStdStoreSlot) -and (Test-Path -LiteralPath $shareBdcDir)) {
         $ownedDirSet = New-Object 'System.Collections.Generic.HashSet[string]'([System.StringComparer]::OrdinalIgnoreCase)
         foreach ($od in $OwnedDirs) {
             $odRel = ([string]$od).Replace('/', '\')
             if (-not [string]::IsNullOrWhiteSpace($odRel)) { [void]$ownedDirSet.Add($odRel) }
         }
         $reapTs = [DateTime]::UtcNow.ToString("yyyyMMddTHHmmssfffZ") + "-" + ([guid]::NewGuid().ToString('N').Substring(0, 6))
-        $storeDirs = @(Get-ChildItem -LiteralPath $shareBloodDir -Directory -Filter "std-store*" -Force -ErrorAction SilentlyContinue)
+        $storeDirs = @(Get-ChildItem -LiteralPath $shareBdcDir -Directory -Filter "std-store*" -Force -ErrorAction SilentlyContinue)
         foreach ($sd in $storeDirs) {
             if ($sd.Name.Equals($ActiveStdStoreSlot, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
-            $sdRel = "share\bloody\$($sd.Name)"
-            if (-not (Test-BloodOwnedStdStoreDirName -Name $sd.Name) -and -not $ownedDirSet.Contains($sdRel)) {
+            $sdRel = "share\bdc\$($sd.Name)"
+            if (-not (Test-BdcOwnedStdStoreDirName -Name $sd.Name) -and -not $ownedDirSet.Contains($sdRel)) {
                 continue
             }
-            $tombDir = Join-Path $shareBloodDir (".$($sd.Name).old-$reapTs")
+            $tombDir = Join-Path $shareBdcDir (".$($sd.Name).old-$reapTs")
             try {
-                Assert-BloodOwnedPathChainSafe -Root $rootFull -Path $sd.FullName
+                Assert-BdcOwnedPathChainSafe -Root $rootFull -Path $sd.FullName
                 [System.IO.Directory]::Move($sd.FullName, $tombDir)
             } catch {
-                # Still memory-mapped by a running older bloody process, or unsafe reparse ancestor; leave intact and reap later.
+                # Still memory-mapped by a running older bdc process, or unsafe reparse ancestor; leave intact and reap later.
                 continue
             }
             try {
-                Remove-BloodPathForce -Root $rootFull -Path $tombDir
+                Remove-BdcPathForce -Root $rootFull -Path $tombDir
             } catch {
                 # Tombstone will be reaped on a subsequent run.
             }
@@ -1374,7 +1374,7 @@ function Remove-BloodTombstones {
     }
 }
 
-function Write-BloodUtf8FileAtomic {
+function Write-BdcUtf8FileAtomic {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$Content
@@ -1397,14 +1397,14 @@ function Write-BloodUtf8FileAtomic {
     $bak = "$Path.bak-$([guid]::NewGuid().ToString('N'))"
     try {
         if (Test-Path -LiteralPath $Path) {
-            Invoke-BloodWithRetry -Description "replace $Path" -Action {
+            Invoke-BdcWithRetry -Description "replace $Path" -Action {
                 [System.IO.File]::Replace($tmp, $Path, $bak, $true)
             } | Out-Null
             if (Test-Path -LiteralPath $bak) {
                 try { Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue } catch {}
             }
         } else {
-            Invoke-BloodWithRetry -Description "move $Path" -Action {
+            Invoke-BdcWithRetry -Description "move $Path" -Action {
                 [System.IO.File]::Move($tmp, $Path)
             } | Out-Null
         }
@@ -1416,7 +1416,7 @@ function Write-BloodUtf8FileAtomic {
     }
 }
 
-function Get-BloodStandardLlvmDirs {
+function Get-BdcStandardLlvmDirs {
     $isArm64 = ($env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64")
     $archSub = if ($isArm64) { "ARM64" } else { "x64" }
     $dirs = New-Object 'System.Collections.Generic.List[string]'
@@ -1433,7 +1433,7 @@ function Get-BloodStandardLlvmDirs {
     return @($dirs)
 }
 
-function Get-BloodVisualStudioFallbackRoots {
+function Get-BdcVisualStudioFallbackRoots {
     param(
         [string[]]$ProgramFilesRoots = @("C:\Program Files", "C:\Program Files (x86)")
     )
@@ -1452,7 +1452,7 @@ function Get-BloodVisualStudioFallbackRoots {
     return @($roots)
 }
 
-function Find-BloodToolchainExecutable {
+function Find-BdcToolchainExecutable {
     param(
         [Parameter(Mandatory = $true)][string]$ExeName,
         [string]$EnvOverride = ""
@@ -1468,7 +1468,7 @@ function Find-BloodToolchainExecutable {
     }
     $cmd = Get-Command $ExeName -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
-    foreach ($dir in (Get-BloodStandardLlvmDirs)) {
+    foreach ($dir in (Get-BdcStandardLlvmDirs)) {
         $cand = Join-Path $dir $ExeName
         if (Test-Path -LiteralPath $cand) { return $cand }
     }
@@ -1477,7 +1477,7 @@ function Find-BloodToolchainExecutable {
     return $null
 }
 
-function Sort-BloodVersionDirectoriesDesc {
+function Sort-BdcVersionDirectoriesDesc {
     param([System.IO.DirectoryInfo[]]$Dirs)
     if ($null -eq $Dirs -or $Dirs.Count -eq 0) { return @() }
     return @($Dirs | Sort-Object -Descending -Property @(
@@ -1491,7 +1491,7 @@ function Sort-BloodVersionDirectoriesDesc {
     ))
 }
 
-function Invoke-BloodToolchainDoctor {
+function Invoke-BdcToolchainDoctor {
     param([string]$InstallBinDir)
 
     Write-Host ""
@@ -1499,11 +1499,11 @@ function Invoke-BloodToolchainDoctor {
 
     $isArm64 = ($env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64")
     $libArch = if ($isArm64) { "arm64" } else { "x64" }
-    $stdLlvmDirs = Get-BloodStandardLlvmDirs
+    $stdLlvmDirs = Get-BdcStandardLlvmDirs
 
     # 1. clang.exe & lld-link.exe (PATH + standard LLVM / VS BuildTools / Scoop directories)
-    $clangPath = Find-BloodToolchainExecutable -ExeName "clang.exe" -EnvOverride "BDC_CC"
-    $lldPath = Find-BloodToolchainExecutable -ExeName "lld-link.exe"
+    $clangPath = Find-BdcToolchainExecutable -ExeName "clang.exe" -EnvOverride "BDC_CC"
+    $lldPath = Find-BdcToolchainExecutable -ExeName "lld-link.exe"
     if (-not $lldPath -and $clangPath) {
         $siblingLld = Join-Path ([System.IO.Path]::GetDirectoryName($clangPath)) "lld-link.exe"
         if (Test-Path -LiteralPath $siblingLld) { $lldPath = $siblingLld }
@@ -1546,7 +1546,7 @@ function Invoke-BloodToolchainDoctor {
     $sdkLibBase = "C:\Program Files (x86)\Windows Kits\10\Lib"
     $hasWinSdk = $false
     if (Test-Path -LiteralPath $sdkLibBase) {
-        $sdkDirs = Sort-BloodVersionDirectoriesDesc -Dirs @(Get-ChildItem -LiteralPath $sdkLibBase -Directory -ErrorAction SilentlyContinue)
+        $sdkDirs = Sort-BdcVersionDirectoriesDesc -Dirs @(Get-ChildItem -LiteralPath $sdkLibBase -Directory -ErrorAction SilentlyContinue)
         foreach ($sdk in $sdkDirs) {
             if ((Test-Path -LiteralPath (Join-Path $sdk.FullName "um\$libArch\kernel32.lib")) -and
                 (Test-Path -LiteralPath (Join-Path $sdk.FullName "ucrt\$libArch\ucrt.lib"))) {
@@ -1570,7 +1570,7 @@ function Invoke-BloodToolchainDoctor {
             if (-not [string]::IsNullOrWhiteSpace($p)) { $vsRoots.Add($p.Trim()) }
         }
     }
-    foreach ($candVs in (Get-BloodVisualStudioFallbackRoots)) {
+    foreach ($candVs in (Get-BdcVisualStudioFallbackRoots)) {
         if (-not $vsRoots.Contains($candVs)) {
             $vsRoots.Add($candVs)
         }
@@ -1578,7 +1578,7 @@ function Invoke-BloodToolchainDoctor {
     foreach ($vsRoot in $vsRoots) {
         $vcBase = Join-Path $vsRoot "VC\Tools\MSVC"
         if (-not (Test-Path -LiteralPath $vcBase)) { continue }
-        $vcDirs = Sort-BloodVersionDirectoriesDesc -Dirs @(Get-ChildItem -LiteralPath $vcBase -Directory -ErrorAction SilentlyContinue)
+        $vcDirs = Sort-BdcVersionDirectoriesDesc -Dirs @(Get-ChildItem -LiteralPath $vcBase -Directory -ErrorAction SilentlyContinue)
         foreach ($vc in $vcDirs) {
             if (Test-Path -LiteralPath (Join-Path $vc.FullName "lib\$libArch\msvcrt.lib")) {
                 $hasMsvc = $true
@@ -1606,7 +1606,7 @@ function Invoke-BloodToolchainDoctor {
     }
 }
 
-function Invoke-BloodInstall {
+function Invoke-BdcInstall {
     param(
         [string]$Version = "latest",
         [string]$Repo = "awfixer/bloody",
@@ -1640,7 +1640,7 @@ function Invoke-BloodInstall {
     } else {
         [System.IO.Path]::GetFullPath($InstallRoot)
     }
-    Assert-BloodSupportedInstallRoot -Root $resolvedRoot
+    Assert-BdcSupportedInstallRoot -Root $resolvedRoot
 
     # Read the prior ownership manifest and preflight destination ancestors BEFORE any mutation,
     # including archive extraction/staging and tombstone cleanup.
@@ -1669,7 +1669,7 @@ function Invoke-BloodInstall {
             $priorManifest = $null
         }
     }
-    Assert-BloodManifestDestinationsSafe -Root $resolvedRoot -Manifest $priorManifest
+    Assert-BdcManifestDestinationsSafe -Root $resolvedRoot -Manifest $priorManifest
 
     $downloadTemp = $null
     $stageDir = $null
@@ -1698,7 +1698,7 @@ function Invoke-BloodInstall {
                 $resolvedVersion = $Matches[1]
             }
         } else {
-            $urls = Resolve-BloodReleaseDownloadUrls -Version $Version -Repo $Repo -Arch $Arch -ArchiveUrl $ArchiveUrl -ChecksumsUrl $ChecksumsUrl
+            $urls = Resolve-BdcReleaseDownloadUrls -Version $Version -Repo $Repo -Arch $Arch -ArchiveUrl $ArchiveUrl -ChecksumsUrl $ChecksumsUrl
             $resolvedVersion = $urls.Version
             if ([string]::IsNullOrWhiteSpace($urls.ChecksumsUrl)) {
                 throw "Fail-closed checksum verification: could not determine SHA256SUMS.txt URL."
@@ -1709,15 +1709,15 @@ function Invoke-BloodInstall {
             $localArchive = Join-Path $downloadTemp $urls.ArchiveName
             $localChecksums = Join-Path $downloadTemp "SHA256SUMS.txt"
 
-            Enable-BloodTls12
+            Enable-BdcTls12
             $prevProgress = $ProgressPreference
             $ProgressPreference = 'SilentlyContinue'
             try {
                 Write-Host "Downloading $($urls.ChecksumsUrl) ..."
-                $chkHeaders = Get-BloodGitHubHeaders -TargetUrl $urls.ChecksumsUrl
+                $chkHeaders = Get-BdcGitHubHeaders -TargetUrl $urls.ChecksumsUrl
                 Invoke-WebRequest -Uri $urls.ChecksumsUrl -OutFile $localChecksums -Headers $chkHeaders -UseBasicParsing
                 $preChecksumsText = [System.IO.File]::ReadAllText($localChecksums)
-                $preExpectedSha = Find-BloodArchiveChecksum -ChecksumsContent $preChecksumsText -ArchiveFileName $urls.ArchiveName
+                $preExpectedSha = Find-BdcArchiveChecksum -ChecksumsContent $preChecksumsText -ArchiveFileName $urls.ArchiveName
                 if ([string]::IsNullOrWhiteSpace($preExpectedSha)) {
                     if ([string]::IsNullOrWhiteSpace($ArchiveUrl) -and $urls.ArchiveName -match '-windows-aarch64\.zip$') {
                         throw "No Windows ARM64 archive is published for v$resolvedVersion; Bloody for Windows is currently x86_64-only. Retry with -Arch x64."
@@ -1731,7 +1731,7 @@ function Invoke-BloodInstall {
                     throw "SHA-256 mismatch for '$($urls.ArchiveName)'! Release SHA256SUMS.txt has $preExpectedSha, expected manifest digest $normalizedExpectedSha. Aborting before download."
                 }
                 Write-Host "Downloading $($urls.ArchiveUrl) ..."
-                $arcHeaders = Get-BloodGitHubHeaders -TargetUrl $urls.ArchiveUrl
+                $arcHeaders = Get-BdcGitHubHeaders -TargetUrl $urls.ArchiveUrl
                 Invoke-WebRequest -Uri $urls.ArchiveUrl -OutFile $localArchive -Headers $arcHeaders -UseBasicParsing
             } finally {
                 $ProgressPreference = $prevProgress
@@ -1741,14 +1741,14 @@ function Invoke-BloodInstall {
         # 2. Fail-closed SHA-256 verification BEFORE extraction
         $archiveFileName = [System.IO.Path]::GetFileName($localArchive)
         $checksumsText = [System.IO.File]::ReadAllText($localChecksums)
-        $expectedSha = Find-BloodArchiveChecksum -ChecksumsContent $checksumsText -ArchiveFileName $archiveFileName
+        $expectedSha = Find-BdcArchiveChecksum -ChecksumsContent $checksumsText -ArchiveFileName $archiveFileName
         if ([string]::IsNullOrWhiteSpace($expectedSha)) {
             throw "Fail-closed checksum verification: no SHA-256 entry found for '$archiveFileName' in '$localChecksums'."
         }
         if ($normalizedExpectedSha -ne "" -and -not $expectedSha.Equals($normalizedExpectedSha, [System.StringComparison]::OrdinalIgnoreCase)) {
             throw "SHA-256 mismatch for '$archiveFileName'! SHA256SUMS.txt has $expectedSha, expected manifest digest $normalizedExpectedSha. Aborting before extraction."
         }
-        $actualSha = Get-BloodFileSha256 -Path $localArchive
+        $actualSha = Get-BdcFileSha256 -Path $localArchive
         if (-not $actualSha.Equals($expectedSha, [System.StringComparison]::OrdinalIgnoreCase)) {
             throw "SHA-256 mismatch for '$archiveFileName'! Expected $expectedSha, got $actualSha. Aborting before extraction."
         }
@@ -1760,30 +1760,30 @@ function Invoke-BloodInstall {
         # 3. Extract into same-volume staging directory .stage-<guid>
         New-Item -ItemType Directory -Force -Path $resolvedRoot | Out-Null
         $stageDir = Join-Path $resolvedRoot (".stage-" + [guid]::NewGuid().ToString('N'))
-        Expand-BloodVerifiedArchive -ZipPath $localArchive -StageDir $stageDir
+        Expand-BdcVerifiedArchive -ZipPath $localArchive -StageDir $stageDir
 
-        $payloadRoot = Resolve-BloodStagedPayloadRoot -StageDir $stageDir
-        $stagedBloodExe = Join-Path $payloadRoot "bin\bloody.exe"
-        $stagedStdStore = Join-Path $payloadRoot "share\bloody\std-store"
-        if (-not (Test-Path -LiteralPath $stagedBloodExe)) {
-            throw "Staged archive missing bin\bloody.exe."
+        $payloadRoot = Resolve-BdcStagedPayloadRoot -StageDir $stageDir
+        $stagedBdcExe = Join-Path $payloadRoot "bin\bdc.exe"
+        $stagedStdStore = Join-Path $payloadRoot "share\bdc\std-store"
+        if (-not (Test-Path -LiteralPath $stagedBdcExe)) {
+            throw "Staged archive missing bin\bdc.exe."
         }
         if (-not (Test-Path -LiteralPath $stagedStdStore)) {
-            throw "Staged archive missing share\bloody\std-store."
+            throw "Staged archive missing share\bdc\std-store."
         }
-        if (-not (Test-BloodStdStoreK2Valid -StdStoreDir $stagedStdStore)) {
-            throw "Invalid Bloody archive: share\bloody\std-store is missing a non-empty K2 sysroot.k2 or sealed k2-std\<key>\std.pack."
+        if (-not (Test-BdcStdStoreK2Valid -StdStoreDir $stagedStdStore)) {
+            throw "Invalid Bloody archive: share\bdc\std-store is missing a non-empty K2 sysroot.k2 or sealed k2-std\<key>\std.pack."
         }
 
-        # 4. Smoke-run staged bloody.exe --version (or verify PE32+ 0xAA64 header when cross-staging on x64)
+        # 4. Smoke-run staged bdc.exe --version (or verify PE32+ 0xAA64 header when cross-staging on x64)
         $expectedStageArch = $Arch
         if ([string]::IsNullOrWhiteSpace($expectedStageArch) -and $archiveFileName -match '^bdc-.+-windows-([^-]+)\.zip$') {
             $expectedStageArch = $Matches[1]
         }
-        $versionBanner = Invoke-BloodStagedSmokeTest -BloodExePath $stagedBloodExe -ExpectedArch $expectedStageArch
+        $versionBanner = Invoke-BdcStagedSmokeTest -BdcExePath $stagedBdcExe -ExpectedArch $expectedStageArch
         Write-Host "Staged smoke check passed: $versionBanner"
 
-        # 4b. Preflight optional share\bloody\{skill,migrations} destinations against prior manifest ownership.
+        # 4b. Preflight optional share\bdc\{skill,migrations} destinations against prior manifest ownership.
         #     Refuse to overwrite an existing unmanaged path before any mutation.
         $priorOwnedDirSet = New-Object 'System.Collections.Generic.HashSet[string]'([System.StringComparer]::OrdinalIgnoreCase)
         foreach ($pod in $priorOwnedDirs) {
@@ -1791,9 +1791,9 @@ function Invoke-BloodInstall {
             if (-not [string]::IsNullOrWhiteSpace($podRel)) { [void]$priorOwnedDirSet.Add($podRel) }
         }
         foreach ($extraName in @("skill", "migrations")) {
-            $stagedExtra = Join-Path $payloadRoot "share\bloody\$extraName"
+            $stagedExtra = Join-Path $payloadRoot "share\bdc\$extraName"
             if (-not (Test-Path -LiteralPath $stagedExtra -PathType Container)) { continue }
-            $extraRel = "share\bloody\$extraName"
+            $extraRel = "share\bdc\$extraName"
             $liveExtra = Join-Path $resolvedRoot $extraRel
             if ((Test-Path -LiteralPath $liveExtra) -and (-not $priorOwnedDirSet.Contains($extraRel))) {
                 throw "Refusing to overwrite existing unmanaged path '$liveExtra' (not recorded in prior install manifest). Move or remove it, or install to a different -InstallRoot."
@@ -1801,17 +1801,17 @@ function Invoke-BloodInstall {
         }
 
         # 5. Prior ownership manifest was read and destinations preflighted before mutation; reap old unlocked tombstones.
-        Remove-BloodTombstones -Root $resolvedRoot -OwnedFiles $priorOwnedFiles -OwnedDirs $priorOwnedDirs -OwnedTombstones $priorOwnedTombstones
+        Remove-BdcTombstones -Root $resolvedRoot -OwnedFiles $priorOwnedFiles -OwnedDirs $priorOwnedDirs -OwnedTombstones $priorOwnedTombstones
 
         # 6. Zero-downtime side-by-side atomic commit transaction with full rollback on fault
         $liveBinDir = Join-Path $resolvedRoot "bin"
-        $liveShareBloodDir = Join-Path $resolvedRoot "share\bloody"
+        $liveShareBdcDir = Join-Path $resolvedRoot "share\bdc"
         New-Item -ItemType Directory -Force -Path $liveBinDir | Out-Null
-        New-Item -ItemType Directory -Force -Path $liveShareBloodDir | Out-Null
+        New-Item -ItemType Directory -Force -Path $liveShareBdcDir | Out-Null
 
-        $slot = Get-BloodStdStoreSlotName -Version $resolvedVersion -Sha256 $actualSha
-        $liveSlotDir = Join-Path $liveShareBloodDir $slot
-        $currentPtrPath = Join-Path $liveShareBloodDir "std-store.current"
+        $slot = Get-BdcStdStoreSlotName -Version $resolvedVersion -Sha256 $actualSha
+        $liveSlotDir = Join-Path $liveShareBdcDir $slot
+        $currentPtrPath = Join-Path $liveShareBdcDir "std-store.current"
 
         $ts = [DateTime]::UtcNow.ToString("yyyyMMddTHHmmssfffZ") + "-" + ([guid]::NewGuid().ToString('N').Substring(0, 6))
         $movedBackups = New-Object System.Collections.Generic.List[object]
@@ -1825,25 +1825,25 @@ function Invoke-BloodInstall {
         $swapPhase = "std-store-slot"
 
         try {
-            # 6a. Place versioned share\bloody\<slot> side-by-side FIRST (or reuse intact matching slot in place).
-            #     NEVER Directory.Move legacy share\bloody\std-store on the critical path so running
-            #     bloody processes with memory-mapped packs never block an upgrade.
+            # 6a. Place versioned share\bdc\<slot> side-by-side FIRST (or reuse intact matching slot in place).
+            #     NEVER Directory.Move legacy share\bdc\std-store on the critical path so running
+            #     bdc processes with memory-mapped packs never block an upgrade.
             $swapPhase = "std-store-slot"
-            $reuseSlot = Test-BloodStdStoreSlotIntact -LiveSlotDir $liveSlotDir -StagedStdStoreDir $stagedStdStore
+            $reuseSlot = Test-BdcStdStoreSlotIntact -LiveSlotDir $liveSlotDir -StagedStdStoreDir $stagedStdStore
             if (-not $reuseSlot) {
                 if (Test-Path -LiteralPath $liveSlotDir) {
-                    $backupSlotDir = Join-Path $liveShareBloodDir (".$slot.old-$ts")
-                    Invoke-BloodWithRetry -Description "rename live $slot" -Action {
+                    $backupSlotDir = Join-Path $liveShareBdcDir (".$slot.old-$ts")
+                    Invoke-BdcWithRetry -Description "rename live $slot" -Action {
                         [System.IO.Directory]::Move($liveSlotDir, $backupSlotDir)
                     } | Out-Null
                     $movedBackups.Add([pscustomobject]@{ LivePath = $liveSlotDir; BackupPath = $backupSlotDir; IsDir = $true })
                 }
-                Invoke-BloodWithRetry -Description "place $slot" -Action {
+                Invoke-BdcWithRetry -Description "place $slot" -Action {
                     [System.IO.Directory]::Move($stagedStdStore, $liveSlotDir)
                 } | Out-Null
                 $newlyPlaced.Add([pscustomobject]@{ LivePath = $liveSlotDir; IsDir = $true })
             }
-            $ownedDirs.Add("share\bloody\$slot")
+            $ownedDirs.Add("share\bdc\$slot")
 
             # 6b. Swap bin\* leaves (rename running .exe to bin\.<stem>.old-<ts><ext>)
             $swapPhase = "bin"
@@ -1855,23 +1855,23 @@ function Invoke-BloodInstall {
                 $backupPath = Join-Path $liveBinDir (".$stem.old-$ts$ext")
 
                 if (Test-Path -LiteralPath $livePath) {
-                    Invoke-BloodWithRetry -Description "rename live $livePath" -Action {
+                    Invoke-BdcWithRetry -Description "rename live $livePath" -Action {
                         [System.IO.File]::Move($livePath, $backupPath)
                     } | Out-Null
                     $movedBackups.Add([pscustomobject]@{ LivePath = $livePath; BackupPath = $backupPath; IsDir = $false })
                 }
-                Invoke-BloodWithRetry -Description "place $livePath" -Action {
+                Invoke-BdcWithRetry -Description "place $livePath" -Action {
                     [System.IO.File]::Move($bf.FullName, $livePath)
                 } | Out-Null
                 $newlyPlaced.Add([pscustomobject]@{ LivePath = $livePath; IsDir = $false })
                 $ownedFiles.Add("bin\$($bf.Name)")
             }
 
-            # 6c. Atomically publish share\bloody\std-store.current pointing to $slot
+            # 6c. Atomically publish share\bdc\std-store.current pointing to $slot
             $swapPhase = "std-store-current"
-            Write-BloodUtf8FileAtomic -Path $currentPtrPath -Content "$slot`n"
+            Write-BdcUtf8FileAtomic -Path $currentPtrPath -Content "$slot`n"
             $currentPtrUpdated = $true
-            $ownedFiles.Add("share\bloody\std-store.current")
+            $ownedFiles.Add("share\bdc\std-store.current")
 
             # 6d. Swap root owned files (LICENSE, uninstall.ps1, etc.)
             $swapPhase = "root"
@@ -1883,57 +1883,57 @@ function Invoke-BloodInstall {
                 $backupPath = Join-Path $resolvedRoot (".$stem.old-$ts$ext")
 
                 if (Test-Path -LiteralPath $livePath) {
-                    Invoke-BloodWithRetry -Description "rename live $livePath" -Action {
+                    Invoke-BdcWithRetry -Description "rename live $livePath" -Action {
                         [System.IO.File]::Move($livePath, $backupPath)
                     } | Out-Null
                     $movedBackups.Add([pscustomobject]@{ LivePath = $livePath; BackupPath = $backupPath; IsDir = $false })
                 }
-                Invoke-BloodWithRetry -Description "place $livePath" -Action {
+                Invoke-BdcWithRetry -Description "place $livePath" -Action {
                     [System.IO.File]::Move($rf.FullName, $livePath)
                 } | Out-Null
                 $newlyPlaced.Add([pscustomobject]@{ LivePath = $livePath; IsDir = $false })
                 $ownedFiles.Add($rf.Name)
             }
 
-            # 6e. Swap optional share\bloody\{skill,migrations} directories when present in the staged archive
+            # 6e. Swap optional share\bdc\{skill,migrations} directories when present in the staged archive
             $swapPhase = "share-bdc-extras"
             foreach ($extraName in @("skill", "migrations")) {
-                $stagedExtra = Join-Path $payloadRoot "share\bloody\$extraName"
+                $stagedExtra = Join-Path $payloadRoot "share\bdc\$extraName"
                 if (-not (Test-Path -LiteralPath $stagedExtra -PathType Container)) { continue }
-                $liveExtra = Join-Path $liveShareBloodDir $extraName
-                Assert-BloodDestinationPathChainSafe -Root $resolvedRoot -Path $liveExtra -IncludePath
-                $backupExtra = Join-Path $liveShareBloodDir (".$extraName.old-$ts")
+                $liveExtra = Join-Path $liveShareBdcDir $extraName
+                Assert-BdcDestinationPathChainSafe -Root $resolvedRoot -Path $liveExtra -IncludePath
+                $backupExtra = Join-Path $liveShareBdcDir (".$extraName.old-$ts")
                 if (Test-Path -LiteralPath $liveExtra) {
-                    if (-not $priorOwnedDirSet.Contains("share\bloody\$extraName")) {
+                    if (-not $priorOwnedDirSet.Contains("share\bdc\$extraName")) {
                         throw "Refusing to overwrite existing unmanaged path '$liveExtra' (not recorded in prior install manifest)."
                     }
                     if (Test-Path -LiteralPath $liveExtra -PathType Container) {
-                        Invoke-BloodWithRetry -Description "rename live share\bloody\$extraName" -Action {
+                        Invoke-BdcWithRetry -Description "rename live share\bdc\$extraName" -Action {
                             [System.IO.Directory]::Move($liveExtra, $backupExtra)
                         } | Out-Null
                         $movedBackups.Add([pscustomobject]@{ LivePath = $liveExtra; BackupPath = $backupExtra; IsDir = $true })
                     } else {
-                        Invoke-BloodWithRetry -Description "rename live file share\bloody\$extraName" -Action {
+                        Invoke-BdcWithRetry -Description "rename live file share\bdc\$extraName" -Action {
                             [System.IO.File]::Move($liveExtra, $backupExtra)
                         } | Out-Null
                         $movedBackups.Add([pscustomobject]@{ LivePath = $liveExtra; BackupPath = $backupExtra; IsDir = $false })
                     }
                 }
-                Invoke-BloodWithRetry -Description "place share\bloody\$extraName" -Action {
+                Invoke-BdcWithRetry -Description "place share\bdc\$extraName" -Action {
                     [System.IO.Directory]::Move($stagedExtra, $liveExtra)
                 } | Out-Null
                 $newlyPlaced.Add([pscustomobject]@{ LivePath = $liveExtra; IsDir = $true })
-                $ownedDirs.Add("share\bloody\$extraName")
+                $ownedDirs.Add("share\bdc\$extraName")
             }
         } catch {
             $swapError = $_
             $rollbackClean = $true
             Write-Warning "Install swap failed during '$swapPhase' ($($swapError.Exception.Message)); rolling back..."
-            # Restore std-store.current first so new bloody invocations see the prior slot
+            # Restore std-store.current first so new bdc invocations see the prior slot
             if ($currentPtrUpdated) {
                 try {
                     if ($hadPriorCurrent) {
-                        Write-BloodUtf8FileAtomic -Path $currentPtrPath -Content $priorCurrentContent
+                        Write-BdcUtf8FileAtomic -Path $currentPtrPath -Content $priorCurrentContent
                     } elseif (Test-Path -LiteralPath $currentPtrPath) {
                         Remove-Item -LiteralPath $currentPtrPath -Force -ErrorAction Stop
                     }
@@ -1947,12 +1947,12 @@ function Invoke-BloodInstall {
                 $item = $newlyPlaced[$i]
                 if (Test-Path -LiteralPath $item.LivePath) {
                     try {
-                        Remove-BloodPathForce -Root $resolvedRoot -Path $item.LivePath
+                        Remove-BdcPathForce -Root $resolvedRoot -Path $item.LivePath
                     } catch {
                         $removeError = $_
                         $relocateSafe = $true
                         try {
-                            Assert-BloodOwnedPathChainSafe -Root $resolvedRoot -Path $item.LivePath
+                            Assert-BdcOwnedPathChainSafe -Root $resolvedRoot -Path $item.LivePath
                         } catch {
                             $relocateSafe = $false
                         }
@@ -1979,11 +1979,11 @@ function Invoke-BloodInstall {
                 if (Test-Path -LiteralPath $bk.BackupPath) {
                     try {
                         if ($bk.IsDir) {
-                            Invoke-BloodWithRetry -MaxAttempts 4 -Description "rollback dir $($bk.LivePath)" -Action {
+                            Invoke-BdcWithRetry -MaxAttempts 4 -Description "rollback dir $($bk.LivePath)" -Action {
                                 [System.IO.Directory]::Move($bk.BackupPath, $bk.LivePath)
                             } | Out-Null
                         } else {
-                            Invoke-BloodWithRetry -MaxAttempts 4 -Description "rollback file $($bk.LivePath)" -Action {
+                            Invoke-BdcWithRetry -MaxAttempts 4 -Description "rollback file $($bk.LivePath)" -Action {
                                 [System.IO.File]::Move($bk.BackupPath, $bk.LivePath)
                             } | Out-Null
                         }
@@ -2014,7 +2014,7 @@ function Invoke-BloodInstall {
                 $oldRelStr = ([string]$oldRel).Replace('/', '\')
                 if ([string]::IsNullOrWhiteSpace($oldRelStr)) { continue }
                 if ($newOwnedSet.Contains($oldRelStr)) { continue }
-                if (-not (Test-BloodPathInsideRoot -RootFull $resolvedRoot -RelativePath $oldRelStr)) {
+                if (-not (Test-BdcPathInsideRoot -RootFull $resolvedRoot -RelativePath $oldRelStr)) {
                     Write-Warning "Skipping unsafe prior manifest owned_files entry during orphan cleanup: '$oldRelStr'"
                     continue
                 }
@@ -2054,7 +2054,7 @@ function Invoke-BloodInstall {
         foreach ($pod in $priorOwnedDirs) {
             $podRel = ([string]$pod).Replace('/', '\')
             if ([string]::IsNullOrWhiteSpace($podRel) -or $ownedDirSet.Contains($podRel)) { continue }
-            if (-not (Test-BloodPathInsideRoot -RootFull $resolvedRoot -RelativePath $podRel)) { continue }
+            if (-not (Test-BdcPathInsideRoot -RootFull $resolvedRoot -RelativePath $podRel)) { continue }
             $podFull = [System.IO.Path]::GetFullPath((Join-Path $resolvedRoot $podRel))
             if (Test-Path -LiteralPath $podFull) {
                 [void]$ownedDirSet.Add($podRel)
@@ -2077,7 +2077,7 @@ function Invoke-BloodInstall {
         foreach ($pt in $priorOwnedTombstones) {
             $ptRel = ([string]$pt).Replace('/', '\')
             if ([string]::IsNullOrWhiteSpace($ptRel) -or $ownedTombSet.Contains($ptRel)) { continue }
-            if (-not (Test-BloodPathInsideRoot -RootFull $resolvedRoot -RelativePath $ptRel)) { continue }
+            if (-not (Test-BdcPathInsideRoot -RootFull $resolvedRoot -RelativePath $ptRel)) { continue }
             $ptFull = [System.IO.Path]::GetFullPath((Join-Path $resolvedRoot $ptRel))
             if (Test-Path -LiteralPath $ptFull) {
                 [void]$ownedTombSet.Add($ptRel)
@@ -2087,7 +2087,7 @@ function Invoke-BloodInstall {
         $pathUpdated = $priorPathUpdated
         $manifestObj = [ordered]@{
             schema_version   = 1
-            product          = "bloody"
+            product          = "bdc"
             version          = $resolvedVersion
             version_banner   = $versionBanner
             archive          = $archiveFileName
@@ -2101,16 +2101,16 @@ function Invoke-BloodInstall {
             owned_dirs       = @($ownedDirs)
             owned_tombstones = @($ownedTombstones)
         }
-        Write-BloodUtf8FileAtomic -Path $manifestPath -Content (($manifestObj | ConvertTo-Json -Depth 4) + "`n")
+        Write-BdcUtf8FileAtomic -Path $manifestPath -Content (($manifestObj | ConvertTo-Json -Depth 4) + "`n")
 
         # 8. Update HKCU\Environment\Path (REG_EXPAND_SZ) + WM_SETTINGCHANGE unless -NoPathUpdate
         if (-not $NoPathUpdate) {
-            $pathRes = Update-BloodUserPathRegistry -PathToken $pathToken -ExpandedBinDir $liveBinDir -RegistrySubKey $EnvRegistrySubKey
+            $pathRes = Update-BdcUserPathRegistry -PathToken $pathToken -ExpandedBinDir $liveBinDir -RegistrySubKey $EnvRegistrySubKey
             $newPathUpdated = ($priorPathUpdated -or [bool]$pathRes.Changed)
             if ($newPathUpdated -ne $pathUpdated) {
                 $pathUpdated = $newPathUpdated
                 $manifestObj.path_updated = $pathUpdated
-                Write-BloodUtf8FileAtomic -Path $manifestPath -Content (($manifestObj | ConvertTo-Json -Depth 4) + "`n")
+                Write-BdcUtf8FileAtomic -Path $manifestPath -Content (($manifestObj | ConvertTo-Json -Depth 4) + "`n")
             }
             if ($pathRes.Changed) {
                 Write-Host "Added '$pathToken' to user PATH (REG_EXPAND_SZ) and broadcast WM_SETTINGCHANGE."
@@ -2129,17 +2129,17 @@ function Invoke-BloodInstall {
             Write-Host "Skipped user PATH update (-NoPathUpdate)."
         }
 
-        # 9. Opportunistically reap owned tombstones and inactive installer-owned share\bloody\std-store
-        #    slots (skips any still locked/mapped by a running older bloody process), then prune reaped
+        # 9. Opportunistically reap owned tombstones and inactive installer-owned share\bdc\std-store
+        #    slots (skips any still locked/mapped by a running older bdc process), then prune reaped
         #    entries from the ownership manifest.
         $allOwnedFiles = @($priorOwnedFiles) + @($ownedFiles)
         $allOwnedDirs = @($priorOwnedDirs) + @($ownedDirs)
-        Remove-BloodTombstones -Root $resolvedRoot -ActiveStdStoreSlot $slot -OwnedFiles $allOwnedFiles -OwnedDirs $allOwnedDirs -OwnedTombstones @($ownedTombstones)
+        Remove-BdcTombstones -Root $resolvedRoot -ActiveStdStoreSlot $slot -OwnedFiles $allOwnedFiles -OwnedDirs $allOwnedDirs -OwnedTombstones @($ownedTombstones)
         $liveOwnedDirs = New-Object 'System.Collections.Generic.List[string]'
         foreach ($od in $ownedDirs) {
             $odRel = ([string]$od).Replace('/', '\')
             $odFull = [System.IO.Path]::GetFullPath((Join-Path $resolvedRoot $odRel))
-            if ($odRel.Equals("share\bloody\$slot", [System.StringComparison]::OrdinalIgnoreCase) -or (Test-Path -LiteralPath $odFull)) {
+            if ($odRel.Equals("share\bdc\$slot", [System.StringComparison]::OrdinalIgnoreCase) -or (Test-Path -LiteralPath $odFull)) {
                 $liveOwnedDirs.Add($odRel)
             }
         }
@@ -2154,16 +2154,16 @@ function Invoke-BloodInstall {
         if ($liveOwnedDirs.Count -ne $ownedDirs.Count -or $liveOwnedTombstones.Count -ne $ownedTombstones.Count) {
             $manifestObj.owned_dirs = @($liveOwnedDirs)
             $manifestObj.owned_tombstones = @($liveOwnedTombstones)
-            Write-BloodUtf8FileAtomic -Path $manifestPath -Content (($manifestObj | ConvertTo-Json -Depth 4) + "`n")
+            Write-BdcUtf8FileAtomic -Path $manifestPath -Content (($manifestObj | ConvertTo-Json -Depth 4) + "`n")
         }
 
         Write-Host ""
         Write-Host "Bloody $resolvedVersion installed to: $resolvedRoot"
-        Write-Host "  bloody.exe: $(Join-Path $liveBinDir 'bloody.exe')"
+        Write-Host "  bdc.exe: $(Join-Path $liveBinDir 'bdc.exe')"
         Write-Host "  std-store: $liveSlotDir"
 
         if (-not $SkipDoctor) {
-            Invoke-BloodToolchainDoctor -InstallBinDir $liveBinDir
+            Invoke-BdcToolchainDoctor -InstallBinDir $liveBinDir
         }
 
         return [pscustomobject]@{
@@ -2178,12 +2178,12 @@ function Invoke-BloodInstall {
         }
     } finally {
         if ($stageDir) {
-            try { Remove-BloodPathForce -Root $resolvedRoot -Path $stageDir } catch {}
+            try { Remove-BdcPathForce -Root $resolvedRoot -Path $stageDir } catch {}
         }
         if ($downloadTemp) {
             try {
                 $downloadRoot = [System.IO.Path]::GetDirectoryName($downloadTemp)
-                Remove-BloodPathForce -Root $downloadRoot -Path $downloadTemp
+                Remove-BdcPathForce -Root $downloadRoot -Path $downloadTemp
             } catch {}
         }
     }
@@ -2207,5 +2207,5 @@ if ($MyInvocation.InvocationName -ne '.') {
     if ($PSBoundParameters.ContainsKey('ExpectedSha256')) {
         $installArgs['ExpectedSha256'] = $ExpectedSha256
     }
-    [void](Invoke-BloodInstall @installArgs)
+    [void](Invoke-BdcInstall @installArgs)
 }

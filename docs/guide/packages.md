@@ -80,7 +80,7 @@ Bloody's own packages lock to `refs/tags/vX.Y.Z`, so run `bdc pkg update` after 
 
 - `BDC_TOOLCHAIN_REPO=owner/repo`: the GitHub repository for compilers and Bloody's own packages, normally `awfixer/bloody`. If it's unset, compiler downloads try `BDC_RELEASE_REPO`.
 - `BDC_PKG_OFFICIAL_REPO`: changes the official repository URL, keeping the release tag for `.Blood`. Use `https://` or a clone's full path.
-- `BDC_PKG_CACHE`: where fetched packages are kept, normally `~/.cache/bloody/pkgs` (`%LOCALAPPDATA%\bloody\pkgs` on Windows).
+- `BDC_PKG_CACHE`: where fetched packages are kept, normally `~/.cache/bdc/pkgs` (`%LOCALAPPDATA%\bdc\pkgs` on Windows).
 - `BDC_PKG_ALLOW_LOCAL=1`: for testing, lets packages you fetch depend on local `file://` repositories. Your own `deps` never need it.
 - `BDC_STD_STORE`: the precompiled standard library, normally the `std-store` folder beside `bdc`. `0` turns it off. A path is ignored when `bdc` switches to another version.
 

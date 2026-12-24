@@ -2,9 +2,9 @@
 # Run from site/concepts/home. The examples use the nested Star.SoA API.
 set -eu
 if [ "${1:-}" = compile ]; then
-    bdc="${BLOOD:-bdc}"
-    export BLOOD_STD_STORE=0
-    if [ ! -d .bloody ]; then "$bdc" load --stage-only .; fi
+    bdc="${BDC:-bdc}"
+    export BDC_STD_STORE=0
+    if [ ! -d .bdc ]; then "$bdc" load --stage-only .; fi
     "$bdc" check derive
     "$bdc" test derive
     "$bdc" build derived --cdylib --target wasm32-unknown-unknown -o derived.wasm

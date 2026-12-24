@@ -1,5 +1,5 @@
 /**
- * Lazy-loaded live Requiem engine for every public page on bloody-lang.org.
+ * Lazy-loaded live Requiem engine for every public page on bloody.dev.
  * Never imported on cold page load: bloodyGroove.ts fetches this chunk ONLY after a visitor
  * starts holding ← or → across tabs. Each route plays its own Requiem variation and WebGPU/WebGL2
  * coarse-ink finale through the full 20-bar progression.

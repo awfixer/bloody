@@ -1,6 +1,6 @@
 /**
  * Four more Requiem Audition Lab songs, pure Web Audio, no samples: an acid-techno 303 rave,
- * a dark-80s synthwave mass, a neuro drum & bass sub ritual, and INFINITE BLOOD, a hypnotic
+ * a dark-80s synthwave mass, a neuro drum & bass sub ritual, and INFINITE BLOODY, a hypnotic
  * 104 BPM dark midtempo electro mass after Kit's own "Infinite Lives" (2015). They run on the same
  * arrangement as the original three (`requiemVariations.ts`) and follow the same contract.
  * This module is a self-contained fork of that engine (none of its internals are exported), with
@@ -16,7 +16,7 @@
  *   - the neuro Reese: three detuned saws and a sine sub, clipped and then split into two band-pass
  *     formants and a roving notch that twist against each other on the beat grid
  *
- * INFINITE BLOOD opts into four more (`Song.studio`, `silky`, `padVoice`, `arpVoice`): drums
+ * INFINITE BLOODY opts into four more (`Song.studio`, `silky`, `padVoice`, `arpVoice`): drums
  * from requiemDsp.ts's pre-rendered studio bank, the zero-fatigue master measured from the drop of
  * "Infinite Lives" (a warm 40-85 Hz shelf, a 280-450 Hz mud scoop, a silk dip over 2-3.2 kHz, a
  * breath of 5 kHz air, a gentle roof above 8 kHz, a lower ceiling and no siren), a wide stereo
@@ -431,7 +431,7 @@ function cantors(seed: number, phrases: readonly Phrase[], voices = 7): Line {
 
 const ACID_CHOIR: readonly Line[] = [
   {
-    // Monastic unison in octaves: F#1 + F#2 + C#3, roaring BLOOD over the half-time acid.
+    // Monastic unison in octaves: F#1 + F#2 + C#3, roaring BLOODY over the half-time acid.
     seed: 41, glide: 0.05, vib: 14, spread: [6, 16], breath: 0.06,
     parts: [
       { off: -12, voices: 9, level: 0.62, stem: 0, width: 0.3 },
@@ -570,7 +570,7 @@ const RITUAL_CHOIR: readonly Line[] = [
     ],
   },
   {
-    // The brotherhood: BLOOD in unison on E3 and E2.
+    // The brotherhood: BLOODY in unison on E3 and E2.
     seed: 63, glide: 0.05, vib: 15, spread: [6, 16], breath: 0.05,
     parts: [
       { off: 0, voices: 9, level: 0.82, stem: 1, width: 0.7 },
@@ -644,7 +644,7 @@ const INFINITE_CHOIR: readonly Line[] = [
     ],
   },
   {
-    // The brotherhood: BLOOD on B2 and B1 with the fifth above, answering the cantor.
+    // The brotherhood: BLOODY on B2 and B1 with the fifth above, answering the cantor.
     seed: 73, glide: 0.05, vib: 15, spread: [6, 16], breath: 0.05,
     parts: [
       { off: 0, voices: 9, level: 0.82, stem: 1, width: 0.75 },
@@ -957,10 +957,10 @@ const SUB_RITUAL: Song = {
       "A low neuro growl walks the riff in on eighths, then a snapping two-step break locks in, the kick on 1 and the and of 3 and a crisp snare on 2 and 4, shuffled with 16th ghost snares and 32nd flams, over a filthy three-saw Reese whose formants twist and growl on the beat. Bar 4 detonates into 2x: a blistering jungle break and rapid modulated Reese stabs. Bar 8 drops to 1/2x with tectonic sub slams. Bars 14 to 17 bring the jungle back under the brotherhood, then a machine-gun overdrive into silence.",
     choirName: "Sub-Cathedral Oktavist Drone and High Cantor",
     choirSummary:
-      "Twenty-four monks hum an unbroken drone on E1, E2 and B2 beneath one haunting high cantor gliding through slow Phrygian melismas (E, F, G, F, E); the brotherhood answers in unison on BLOOD while the cantor climbs to the high E, and an E major chord closes it.",
+      "Twenty-four monks hum an unbroken drone on E1, E2 and B2 beneath one haunting high cantor gliding through slow Phrygian melismas (E, F, G, F, E); the brotherhood answers in unison on BLOODY while the cantor climbs to the high E, and an E major chord closes it.",
     pageFxSummary:
       "Sub-bass pressure bends the page, the jungle break flickers the code panes at 2x, the slams dim it to a single candle for the cantor, then the brotherhood floods it red.",
-    verdictTitle: "BLOOD RITE",
+    verdictTitle: "BLOODY RITE",
     verdictSub: "SAFE TO THE METAL",
     grooveLabels: ["KICK", "NEURO REESE", "BREAKS", "SHAKERS", "GROWL", "CLANG"],
     choirLabels: ["OKTAVISTS", "CANTOR", "NAVE", "SLAM", "SUB", "BELL"],
@@ -1059,7 +1059,7 @@ const SUB_RITUAL: Song = {
   choir: RITUAL_CHOIR,
 }
 
-// 07 INFINITE BLOOD: B minor with the Phrygian C (B C♯/C D E F♯ G A), the sub on B1 (61.7 Hz).
+// 07 INFINITE BLOODY: B minor with the Phrygian C (B C♯/C D E F♯ G A), the sub on B1 (61.7 Hz).
 const IB_BM = [47, 54, 59, 62, 66]
 /** C major 7, the Phrygian II: C3 G3 B3 E4 G4. */
 const IB_C = [48, 55, 59, 64, 67]
@@ -1098,11 +1098,11 @@ const IB_FURY_BG: readonly HookStep[] = [[0, 74, 1, 3, 75], [3, 71, 0.9, 3], [6,
 /** The breathing gap at the end of bar 9: a quiet D5 into B4 answering the cantor into the echo. */
 const IB_LEAD_ANSWER: readonly HookStep[] = [[12, 74, 0.45, 2, 75], [14, 71, 0.45, 4]]
 
-const INFINITE_BLOOD: Song = {
+const INFINITE_BLOODY: Song = {
   meta: {
     id: "infinite-bloody",
     fxStyle: "dies-irae",
-    name: "INFINITE BLOOD",
+    name: "INFINITE BLOODY",
     bpm: 104,
     key: "B Phrygian",
     tagline: "A hypnotic dark midtempo electro mass in the style of Infinite Lives: warm, wide and easy on the ears.",
@@ -1110,7 +1110,7 @@ const INFINITE_BLOOD: Song = {
       "It opens on the site's own dark tab click, a muted B1 thump that stays deep for a whole bar, then slowly wakes into ultra-wide analog pads, a warm sub gliding B1 to C2 and a soft chime walking B, D, F♯, G, then a sixteenth of dead air. Bar 0 drops the floor out: a sub boom and a taiko under a round electro kick on every beat, a heavy warm sub pushing syncopated under B minor, C major 7, A and B minor with the dark G, a creamy snare and clap on 2 and 4 and silky 16th hats, while the lead-in's motif plays straight on, its chime turning into a warm resonant pulse that opens wider every bar. Bar 4 surges to 2x over an eighth-note B1, C2, D2, B1, A1 pulse and the shimmering arpeggio, and the pulse opens into the percussive synth lead of Infinite Lives: punchy D3 and B3 stabs answered by long glowing high notes sliding E♭5 into D5, down to B4, B♭4 and A4. Bar 8 drops to 1/2x under the choir. Bars 14 to 17 open the pads into a warm supersaw climax with the lead back wider and brighter, with no ice-pick anywhere.",
     choirName: "Sub Oktavist & Solo Cantor",
     choirSummary:
-      "Twenty-one oktavists hum a drone on B1, B2 and F♯3 inside the wide synth ocean while one solo cantor floats slow B Phrygian melismas (F♯, G, B, A, F♯) over the half-time kicks. The brotherhood answers BLOOD while a soprano climbs F♯4, G4, B4, D5 to F♯5; when the freeze cuts everything dead she soars on alone through the frozen nave to the high B5, holds it as the vacuum inhales, and crowns the B major chord as the glass shatters.",
+      "Twenty-one oktavists hum a drone on B1, B2 and F♯3 inside the wide synth ocean while one solo cantor floats slow B Phrygian melismas (F♯, G, B, A, F♯) over the half-time kicks. The brotherhood answers BLOODY while a soprano climbs F♯4, G4, B4, D5 to F♯5; when the freeze cuts everything dead she soars on alone through the frozen nave to the high B5, holds it as the vacuum inhales, and crowns the B major chord as the glass shatters.",
     pageFxSummary:
       "An ash-grey vignette breathes with the wide pads, the 2x surge pulses the grid, the half-time choir dims the page to a nave, then the warm climax floods it red.",
     verdictTitle: "INFINITE VERDICT",
@@ -1248,10 +1248,10 @@ const SONGS: Record<ExtraVariationId, Song> = {
   "acid-monastery": ACID_MONASTERY,
   "phantom-synth": PHANTOM_SYNTH,
   "sub-ritual": SUB_RITUAL,
-  "infinite-bloody": INFINITE_BLOOD,
+  "infinite-bloody": INFINITE_BLOODY,
 }
 
-export const EXTRA_VARIATIONS: readonly ExtraVariationMeta[] = [ACID_MONASTERY.meta, PHANTOM_SYNTH.meta, SUB_RITUAL.meta, INFINITE_BLOOD.meta]
+export const EXTRA_VARIATIONS: readonly ExtraVariationMeta[] = [ACID_MONASTERY.meta, PHANTOM_SYNTH.meta, SUB_RITUAL.meta, INFINITE_BLOODY.meta]
 
 export function getExtraVariationMeta(id: ExtraVariationId): ExtraVariationMeta {
   return SONGS[id].meta
@@ -1279,9 +1279,9 @@ const VOWELS: Record<"u" | "o" | "a" | "m" | "b" | "l" | "aw" | "ah" | "d" | "sa
   b: { f: [300, 900, 2300], tilt: 230 },
   /** A dark, velvet /l/: low second formant, the tongue back. */
   l: { f: [340, 760, 2500], tilt: 520 },
-  /** The cavernous /ɔː/ of BLOOD. */
+  /** The cavernous /ɔː/ of BLOODY. */
   aw: { f: [460, 760, 2400], tilt: 760 },
-  /** The /ɑː/ it opens into at the peak of a long BLOOD. */
+  /** The /ɑː/ it opens into at the peak of a long BLOODY. */
   ah: { f: [580, 960, 2450], tilt: 920 },
   d: { f: [300, 1600, 2600], tilt: 760 },
   /** The soprano's open operatic /a/ (F1 rides her fundamental from about F♯5 up, see `Line.soprano`). */
@@ -1633,7 +1633,7 @@ function renderLines(lines: readonly Line[], bpm: number): Promise<AudioBuffer> 
   })
 }
 
-/** Act IV's phrases, then the first verdict BLOOD pulled in to close: about nine seconds. */
+/** Act IV's phrases, then the first verdict BLOODY pulled in to close: about nine seconds. */
 function soloLines(lines: readonly Line[]): Line[] {
   return lines
     .map(l => ({
