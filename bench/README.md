@@ -101,7 +101,7 @@ The report defaults to `bench/cli-suite/out/cli-suite.json`; the runner creates 
 The harness itself is written in Bloody. It generates the corpus, hashes output, sorts lines and
 assembles the JSON in-process, so it needs no shell, `awk`, `jq` or `sha256sum` of its own. It needs:
 
-- The `blood` compiler CLI (`BLOOD=/path/to/blood`, else `blood` on `PATH`, else `~/blood-head`).
+- The `bdc` compiler CLI (`BLOOD=/path/to/bdc`, else `bdc` on `PATH`, else `~/bdc-head`).
   The runner builds `apps/bbench` and each Bloody tool with `bdc build` into `bin/` of a private
   per-run work directory (`$TMPDIR/cli-suite.XXXXXX`, mode `0700`, removed afterwards unless
   `BENCH_KEEP=1`), so it never times a stale binary. Set `BENCH_BIN` to reuse prebuilt tools from

@@ -1,5 +1,5 @@
 #!/bin/sh
-# bench/tui-stack/run.sh — standalone release-tracking benchmark runner for the Blood TUI stack
+# bench/tui-stack/run.sh — standalone release-tracking benchmark runner for the Bloody TUI stack
 # (`bfzf`). POSIX sh + awk + jq + perl (zero Python, zero eval).
 #
 # Appends one compact `blood.app-bench/1` JSONL row per app to `--out`
@@ -15,7 +15,7 @@ CALL_DIR=$(pwd 2>/dev/null) || { printf 'tui-stack/run: cannot determine working
 SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" 2>/dev/null && pwd 2>/dev/null) || { printf 'tui-stack/run: cannot resolve script directory\n' >&2; exit 2; }
 REPO=$(cd -- "$SCRIPT_DIR/../.." 2>/dev/null && pwd 2>/dev/null) || { printf 'tui-stack/run: cannot resolve repository directory\n' >&2; exit 2; }
 
-BLOOD_BIN=${BLOOD:-blood}
+BLOOD_BIN=${BLOOD:-bdc}
 APPS=bfzf
 DEFAULT_OUT_REL=bench/tui-stack/releases.jsonl
 OUT=$SCRIPT_DIR/releases.jsonl
@@ -48,7 +48,7 @@ usage() {
 usage: bench/tui-stack/run.sh [options]
 
 options:
-  --blood PATH             blood compiler binary (default: $BLOOD or `blood`)
+  --blood PATH             bdc compiler binary (default: $BLOOD or `bdc`)
   --apps LIST              comma-separated subset of: bfzf (default: bfzf)
   --out PATH|-             append JSONL rows to PATH, or `-` for stdout
                            (default: bench/tui-stack/releases.jsonl, gitignored)
@@ -462,14 +462,14 @@ run_pinned() {
 }
 
 # Parse `bdc --version` stdout (never stderr) into strict sanitized fields:
-#   VER_CLEAN  (e.g. `blood 0.0.12`, else empty)
+#   VER_CLEAN  (e.g. `bdc 0.0.12`, else empty)
 #   IMG_CLEAN  (first `#<hex>` = compiler `value.image` per compiler/drive/cli.bd:339)
 #   VINT_CLEAN (`store vintage #<hex>` per compiler/drive/cli.bd:335-336)
 parse_blood_version() {
     _line=$1
-    VER_CLEAN=$(printf '%s\n' "$_line" | sed -n 's/^blood \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\([A-Za-z0-9.+-]*\)\{0,1\}\).*/blood \1/p')
-    IMG_CLEAN=$(printf '%s\n' "$_line" | sed -n 's/^blood [0-9][^ ]* (#\([0-9a-fA-F][0-9a-fA-F]*\)[,)].*/\1/p')
-    VINT_CLEAN=$(printf '%s\n' "$_line" | sed -n 's/^blood [0-9][^ ]* (.*store vintage #\([0-9a-fA-F][0-9a-fA-F]*\)).*/\1/p')
+    VER_CLEAN=$(printf '%s\n' "$_line" | sed -n 's/^bdc \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\([A-Za-z0-9.+-]*\)\{0,1\}\).*/bdc \1/p')
+    IMG_CLEAN=$(printf '%s\n' "$_line" | sed -n 's/^bdc [0-9][^ ]* (#\([0-9a-fA-F][0-9a-fA-F]*\)[,)].*/\1/p')
+    VINT_CLEAN=$(printf '%s\n' "$_line" | sed -n 's/^bdc [0-9][^ ]* (.*store vintage #\([0-9a-fA-F][0-9a-fA-F]*\)).*/\1/p')
 }
 
 validate_row() {
@@ -481,7 +481,7 @@ validate_row() {
         and (.opt | IN(0, 1, 2, 3))
         and (.lto | IN("off", "thin", "full"))
         and (.wasm_bytes == null or (.wasm_bytes | type == "number"))
-        and (.blood_version == null or (.blood_version | test("^blood [0-9]+\\.[0-9]+\\.[0-9]+([A-Za-z0-9.+-]+)?$")))
+        and (.blood_version == null or (.blood_version | test("^bdc [0-9]+\\.[0-9]+\\.[0-9]+([A-Za-z0-9.+-]+)?$")))
         and (.host_profile | type == "object" and has("os") and has("arch") and has("cpu") and has("cores") and has("mem_bytes") and (has("hostname") | not))
         and (.metrics | type == "object" and (keys | all(test("(_ms|_ns|_bytes|_mib_s|_count)$"))))
     ' >/dev/null
@@ -492,11 +492,11 @@ if [ "$SELFTEST" -eq 1 ]; then
     [ "$_med" = "7.0" ] || die "selftest median odd failed: $_med"
     _mede=$(printf '10\n20\n30\n40\n' | median_num)
     [ "$(awk -v v="$_mede" 'BEGIN { print (v == 25) ? "ok" : "bad" }')" = "ok" ] || die "selftest median even failed: $_mede"
-    parse_blood_version "blood 0.0.12 (#c289a641, store vintage #6d46aeab)"
-    [ "$VER_CLEAN" = "blood 0.0.12" ] || die "selftest version parse failed: $VER_CLEAN"
+    parse_blood_version "bdc 0.0.12 (#c289a641, store vintage #6d46aeab)"
+    [ "$VER_CLEAN" = "bdc 0.0.12" ] || die "selftest version parse failed: $VER_CLEAN"
     [ "$IMG_CLEAN" = "c289a641" ] || die "selftest image parse failed: $IMG_CLEAN"
     [ "$VINT_CLEAN" = "6d46aeab" ] || die "selftest vintage parse failed: $VINT_CLEAN"
-    parse_blood_version "warning: /opt/private/bin/blood wrapper"
+    parse_blood_version "warning: /opt/private/bin/bdc wrapper"
     [ -z "$VER_CLEAN" ] && [ -z "$IMG_CLEAN" ] && [ -z "$VINT_CLEAN" ] || die "selftest accepted raw warning line"
     _st_pair=$(time_exec_ms_rc "/tmp" /dev/null /dev/null "=" sh -c 'exit 1')
     set -- $_st_pair
@@ -525,7 +525,7 @@ if [ "$SELFTEST" -eq 1 ]; then
         entry: "bfzf.main",
         repo_rev: "0000000000",
         repo_dirty: false,
-        blood_version: "blood 0.0.12",
+        blood_version: "bdc 0.0.12",
         blood_rev: null,
         blood_image: "c289a641",
         store_vintage: "6d46aeab",
@@ -541,7 +541,7 @@ if [ "$SELFTEST" -eq 1 ]; then
         peak_rss_floor_bytes: 1048576,
         metrics: { build_cold_ms: 100.0, binary_bytes: 1024, cli_verdict_ms: 3.5, cli_verdict_mib_s: 900.0, cli_verdict_matches_count: 60 }
     }' | validate_row || die "selftest valid row rejected"
-    if jq -n '{schema_version:1,v:"blood.app-bench/1",app:"x",opt:2,lto:"thin",wasm_bytes:null,blood_version:"blood 0.0.12",host_profile:{os:"L",arch:"x",cpu:"c",cores:1,mem_bytes:1},metrics:{bad_key:1}}' | validate_row; then
+    if jq -n '{schema_version:1,v:"blood.app-bench/1",app:"x",opt:2,lto:"thin",wasm_bytes:null,blood_version:"bdc 0.0.12",host_profile:{os:"L",arch:"x",cpu:"c",cores:1,mem_bytes:1},metrics:{bad_key:1}}' | validate_row; then
         die "selftest accepted unsuffixed metric key"
     fi
     if jq -n '{schema_version:1,v:"blood.app-bench/1",app:"x",opt:2,lto:"thin",wasm_bytes:null,blood_version:"/opt/x/blood",host_profile:{os:"L",arch:"x",cpu:"c",cores:1,mem_bytes:1},metrics:{a_ms:1}}' | validate_row; then

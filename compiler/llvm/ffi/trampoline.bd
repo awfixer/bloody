@@ -1,4 +1,4 @@
-/// The inverse of C-call marshalling: a real C function pointer with Blood's lifted
+/// The inverse of C-call marshalling: a real C function pointer with Bloody's lifted
 /// closure and (for captures) the caller's thread-local context behind it.
 namespace compiler;
 
@@ -145,12 +145,12 @@ pub fn tramp_trap_if(mut body: str, t: Tramp, mut traps: TrapSiteTable, kind: st
     body.push("  br i1 $bad, label %${ok}_trap, label %$ok\n${ok}_trap:\n${trap_ir(t.signal_safe, kind, site)}$ok:\n")
 }
 
-/// C memory handed a Blood parameter as is: its bytes (an `i64` operand), whether the callee writes it and promises `noalias` over it.
-/// `lent` memory is a capture Blood lent the closure, which the access checker already kept apart from every other capture.
+/// C memory handed a Bloody parameter as is: its bytes (an `i64` operand), whether the callee writes it and promises `noalias` over it.
+/// `lent` memory is a capture Bloody lent the closure, which the access checker already kept apart from every other capture.
 pub struct CRegion { ptr: str, bytes: str, mutable: bool, noalias: bool, lent: bool = false }
 
 /// How C memory reaches the callee: as the pointer itself, or (a `mut` slice) through a
-/// `{ ptr, i64 }` cell of the entry point's own. No LLVM `noalias` covers a cell's data, but Blood's
+/// `{ ptr, i64 }` cell of the entry point's own. No LLVM `noalias` covers a cell's data, but Bloody's
 /// `mut` exclusivity does (a slice copy is a `memcpy`), so a written cell promises what a pointer does.
 @derive(Copy)
 pub enum CReach { Direct, Cell }
@@ -165,7 +165,7 @@ pub fn c_region(ptr: str, bytes: str, pa: ParamAbi, reach: CReach) -> CRegion {
 }
 
 /// Whether overlapping `a` and `b` at entry violates a `noalias` promise: at least one region is
-/// not a lent Blood capture, at least one is writable (`Read` vs `Write` included; `Read` vs `Read`
+/// not a lent Bloody capture, at least one is writable (`Read` vs `Write` included; `Read` vs `Read`
 /// and two `SharedInteriorMut` regions may overlap), and at least one promises `noalias`.
 pub fn c_pair_checked(a: CRegion, b: CRegion) -> bool { !(a.lent && b.lent) && (a.mutable || b.mutable) && (a.noalias || b.noalias) }
 
@@ -315,7 +315,7 @@ pub fn tramp_nonnull(mut body: str, t: Tramp, mut traps: TrapSiteTable, j: u64) 
     tramp_trap_if(mut body, t, mut traps, "assertion_failed", "%pn$j", "pok$j")
 }
 
-/// Traps when C hands a slice of `len` > 0 elements at a null `ptr`: Blood reads its data as
+/// Traps when C hands a slice of `len` > 0 elements at a null `ptr`: Bloody reads its data as
 /// real memory. `pfx` names the values and the label, apart from any other check of parameter `j`.
 pub fn tramp_slice_nonnull(mut body: str, t: Tramp, mut traps: TrapSiteTable, pfx: str, ptr: str, len: str, j: u64) {
     body.push("  %${pfx}nz$j = icmp ne i64 $len, 0\n  %${pfx}null$j = icmp eq ptr $ptr, null\n  %${pfx}bad$j = and i1 %${pfx}nz$j, %${pfx}null$j\n")
@@ -356,15 +356,15 @@ pub fn tramp_handle_ret_ty(mut body: str, t: Tramp, mut traps: TrapSiteTable, m:
     "%rh"
 }
 
-/// Mutability of a foreign C pointer or slice entering Blood through `@export` or a C callback.
+/// Mutability of a foreign C pointer or slice entering Bloody through `@export` or a C callback.
 @derive(Copy)
 pub enum CEntryAccess { ReadOnly, Writable }
 
-/// Enforces the single-invariant on a non-null C struct/record pointer entering Blood: when `ty`
+/// Enforces the single-invariant on a non-null C struct/record pointer entering Bloody: when `ty`
 /// contains a `@repr(C, union)`, a `Writable` pointer is frozen in place (exclusive `&mut`), while
 /// a `ReadOnly` pointer (`const U*`) is freeze-copied into a fresh wrapper entry-block alloca
 /// `%pfz<j>` so concurrent C readers never observe a write (neither `@export` nor C callbacks can
-/// return an escaping `view`). Returns the pointer Blood should check and receive.
+/// return an escaping `view`). Returns the pointer Bloody should check and receive.
 pub fn tramp_freeze_struct_ptr(mut body: str, mut t: Tramp, m: BirModule, mut memo: EmitMemo, pw: PtrWidth, ty: u32, ptr: str, j: u64, access: CEntryAccess) -> str fails { BodyGap } {
     let inner = peel_ref_ty(m, ty)
     if !ty_contains_union(m, memo.abi, inner, 0) { return ptr.clone() }
@@ -388,7 +388,7 @@ pub fn tramp_freeze_struct_ptr(mut body: str, mut t: Tramp, m: BirModule, mut me
     }
 }
 
-/// Enforces the single-invariant on a C slice entering Blood when its element type contains a
+/// Enforces the single-invariant on a C slice entering Bloody when its element type contains a
 /// `@repr(C, union)`. A `Writable` slice is frozen in place (handling `len64 == 0` without
 /// dereferencing `ptr`). A `ReadOnly` slice of unbounded runtime length cannot be frozen in place
 /// without racing concurrent C readers and is refused with `BodyGap`.
@@ -530,7 +530,7 @@ priv fn objc_struct_walk(mut out: str, m: BirModule, abi: AbiMemo, def: u32, mut
     objc_enc_push(mut out, mut st, "}")?
 }
 
-/// Encode a tagged C enum matching `clang`'s `@encode` of Blood's C ABI struct layout
+/// Encode a tagged C enum matching `clang`'s `@encode` of Bloody's C ABI struct layout
 /// (`struct { tag; union { struct { ... }; ... }; }`, see `compiler/emit/cdylib_header/render.bd`).
 /// Nested enum fields delegate to [[objc_type_walk]] (`?`), matching [[objc_struct_walk]].
 priv fn objc_encode_enum(mut out: str, m: BirModule, abi: AbiMemo, def: u32, tag: BirScalar, mut st: ObjcEncState) fails { BodyGap } {
@@ -839,13 +839,13 @@ pub fn push_cb_cont_node(mut body: str, mut t: Tramp, mut traps: TrapSiteTable, 
 @derive(Copy)
 pub enum TrampEntry {
     /// `@__blood_cb_*`: no leading parameter; an `ffi.Ctx` handle slot at `ctx_mode` forwards the
-    /// raw pointer as `i64` (or `0` when `hide_ctx` marks it as Blood's internal stack env).
+    /// raw pointer as `i64` (or `0` when `hide_ctx` marks it as Bloody's internal stack env).
     Callback { ctx_mode: CbCtxMode, hide_ctx: bool },
     /// `@__blood_blk_invoke_*`: leading `ptr %block` occupies C slot 0, with no `ffi.Ctx` slot.
     ObjcBlock,
 }
 
-/// Lowered C parameter list, Blood call arguments, copy-backs, alias regions, and IR prelude
+/// Lowered C parameter list, Bloody call arguments, copy-backs, alias regions, and IR prelude
 /// returned by [[tramp_lower_params]].
 pub struct TrampParams { c_params: Vec<str>, args: Vec<str>, backs: Vec<str>, regions: Vec<CRegion>, body: str, post_disjoint: str }
 

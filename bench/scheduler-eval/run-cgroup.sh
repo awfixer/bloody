@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run-cgroup.sh [options]: runs the pure-Blood suite inside a transient cgroup v2 scope with a CPU
+# run-cgroup.sh [options]: runs the pure-Bloody suite inside a transient cgroup v2 scope with a CPU
 # quota, a task cap and, optionally, a CPU set (Linux with systemd). The runner and benchmark
 # binaries are built first, outside the scope, so compilers are neither throttled nor counted
 # against the task cap.

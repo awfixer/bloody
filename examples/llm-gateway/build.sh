@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the standalone LLM gateway binary from a Blood repository checkout.
+# Builds the standalone LLM gateway binary from a Bloody repository checkout.
 # Usage: ./build.sh [output-path]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -9,10 +9,10 @@ case "$out" in
     /*) ;;
     *) out="$(pwd)/$out" ;;
 esac
-blood=${BLOOD:-blood}
-case "$blood" in
+bdc=${BLOOD:-bdc}
+case "$bdc" in
     /*) ;;
-    */*) blood="$(pwd)/$blood" ;;
+    */*) bdc="$(pwd)/$bdc" ;;
 esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -22,4 +22,4 @@ mkdir -p "$work/examples/llm-gateway"
 cp "$here/package.bd" "$work/examples/llm-gateway/"
 cp -R "$here/src" "$work/examples/llm-gateway/src"
 printf 'Workspace { members: ["std", "pkg/**", "examples/llm-gateway"] }\n' > "$work/workspace.bd"
-(cd "$work" && BLOOD_STD_STORE=0 "$blood" load --stage-only . && BLOOD_STD_STORE=0 "$blood" --frozen build --release llm_gateway.main -o "$out")
+(cd "$work" && BLOOD_STD_STORE=0 "$bdc" load --stage-only . && BLOOD_STD_STORE=0 "$bdc" --frozen build --release llm_gateway.main -o "$out")

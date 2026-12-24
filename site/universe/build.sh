@@ -6,8 +6,8 @@ if [ "${1:-}" = stage ]; then
     cp universe/*.bd universe/build.sh ../dist/universe-build/
     exit
 fi
-blood="${BLOOD:-blood}"
-if [ ! -d .blood ]; then "$blood" load --stage-only .; fi
-"$blood" check .
-"$blood" test light_tests.bd
-"$blood" build universe --cdylib --target wasm32-unknown-unknown -o universe.wasm
+bdc="${BLOOD:-bdc}"
+if [ ! -d .blood ]; then "$bdc" load --stage-only .; fi
+"$bdc" check .
+"$bdc" test light_tests.bd
+"$bdc" build universe --cdylib --target wasm32-unknown-unknown -o universe.wasm

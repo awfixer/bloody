@@ -1,12 +1,12 @@
 #!/bin/sh
-# run.sh [options]: builds the pure-Blood scheduler-eval runner outside the repository (when
+# run.sh [options]: builds the pure-Bloody scheduler-eval runner outside the repository (when
 # missing or stale) and execs it. Zero Python required.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 bin_dir=${TMPDIR:-/tmp}/scheduler-eval-bin
-blood=${BLOOD:-blood}
-blood_wrap=${BLOOD_WRAP:-}
+bdc=${BLOOD:-bdc}
+bdc_wrap=${BLOOD_WRAP:-}
 skip_build=0
 print_bin_dir=0
 
@@ -14,8 +14,8 @@ prev=
 for arg in "$@"; do
     case "$prev" in
         --bin-dir) bin_dir=$arg; prev=; continue ;;
-        --blood) blood=$arg; prev=; continue ;;
-        --blood-wrap) blood_wrap=$arg; prev=; continue ;;
+        --blood) bdc=$arg; prev=; continue ;;
+        --blood-wrap) bdc_wrap=$arg; prev=; continue ;;
     esac
     case "$arg" in
         --bin-dir|--blood|--blood-wrap) prev=$arg ;;
@@ -83,18 +83,18 @@ fi
 
 runner="$bin_dir/se-runner"
 stamp="$bin_dir/se-runner.stamp"
-blood_abs=$(command -v "$blood" 2>/dev/null || printf '%s' "$blood")
-case "$blood_abs" in /*) ;; *) blood_abs=$(pwd -P)/$blood_abs ;; esac
-if [ -e "$blood_abs" ]; then
-    blood_dir=$(resolve_phys "$(dirname -- "$blood_abs")")
-    blood_real="$blood_dir/$(basename -- "$blood_abs")"
+bdc_abs=$(command -v "$bdc" 2>/dev/null || printf '%s' "$bdc")
+case "$bdc_abs" in /*) ;; *) bdc_abs=$(pwd -P)/$bdc_abs ;; esac
+if [ -e "$bdc_abs" ]; then
+    bdc_dir=$(resolve_phys "$(dirname -- "$bdc_abs")")
+    bdc_real="$bdc_dir/$(basename -- "$bdc_abs")"
 else
-    blood_real=$blood_abs
+    bdc_real=$bdc_abs
 fi
 
 compute_key() {
-    printf 'here=%s\nblood=%s\n' "$here" "$blood_real"
-    if [ -f "$blood_real" ]; then ls -Ln "$blood_real" 2>/dev/null || :; fi
+    printf 'here=%s\nbdc=%s\n' "$here" "$bdc_real"
+    if [ -f "$bdc_real" ]; then ls -Ln "$bdc_real" 2>/dev/null || :; fi
     for src in "$here"/runner/*.bd; do
         [ -f "$src" ] || continue
         case "$src" in
@@ -139,11 +139,11 @@ if [ "$need_build" -eq 1 ]; then
     fi
     rm -f "$runner" "$stamp"
     rc=0
-    if [ -n "$blood_wrap" ]; then
+    if [ -n "$bdc_wrap" ]; then
         # shellcheck disable=SC2086
-        (cd "$stage" && BLOOD_CPU=native BLOOD_DB="$db" $blood_wrap "$blood_abs" build --release bench.sched_runner.main -o "$runner") || rc=$?
+        (cd "$stage" && BLOOD_CPU=native BLOOD_DB="$db" $bdc_wrap "$bdc_abs" build --release bench.sched_runner.main -o "$runner") || rc=$?
     else
-        (cd "$stage" && BLOOD_CPU=native BLOOD_DB="$db" "$blood_abs" build --release bench.sched_runner.main -o "$runner") || rc=$?
+        (cd "$stage" && BLOOD_CPU=native BLOOD_DB="$db" "$bdc_abs" build --release bench.sched_runner.main -o "$runner") || rc=$?
     fi
     [ -n "$tmp_db" ] && rm -rf "$tmp_db"
     if [ "$rc" -ne 0 ]; then rm -f "$runner" "$stamp"; exit "$rc"; fi

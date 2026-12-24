@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the standalone concurrency-arena binary from a Blood repository checkout.
+# Builds the standalone concurrency-arena binary from a Bloody repository checkout.
 # Usage: ./build.sh [output-path]
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -9,10 +9,10 @@ case "$out" in
     /*) ;;
     *) out="$(pwd)/$out" ;;
 esac
-blood=${BLOOD:-blood}
-case "$blood" in
+bdc=${BLOOD:-bdc}
+case "$bdc" in
     /*) ;;
-    */*) blood="$(pwd)/$blood" ;;
+    */*) bdc="$(pwd)/$bdc" ;;
 esac
 work=$(mktemp -d)
 cleanup_work() { rm -rf "$work"; }
@@ -25,4 +25,4 @@ mkdir -p "$work/bench"
 cp -R "$here" "$work/bench/concurrency-arena"
 rm -rf "$work/bench/concurrency-arena/concurrency-arena" "$work/bench/concurrency-arena/out"
 printf 'Workspace { members: ["std", "pkg/**", "bench/concurrency-arena"] }\n' > "$work/workspace.bd"
-(cd "$work" && BLOOD_STD_STORE=0 "$blood" load --stage-only . && BLOOD_STD_STORE=0 "$blood" --frozen build --release bench.conc.main -o "$out")
+(cd "$work" && BLOOD_STD_STORE=0 "$bdc" load --stage-only . && BLOOD_STD_STORE=0 "$bdc" --frozen build --release bench.conc.main -o "$out")

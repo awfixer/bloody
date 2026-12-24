@@ -7,7 +7,7 @@
 # Options:
 #   --repo DIR                Repository root (default: parent of tools/bsqlite-trust)
 #   --out DIR                 Output report directory (default: ./bsqlite-trust-report)
-#   --blood BIN               Blood compiler binary (default: $BLOOD or blood on PATH)
+#   --blood BIN               Bloody compiler binary (default: $BLOOD or bdc on PATH)
 #   --lib PATH                Prebuilt bsqlite libsqlite3 shared library
 #   --ref-lib PATH            Stock libsqlite3 shared library for diff_fuzz --mode ref
 #   --slt-dir DIR             Pre-fetched sqllogictest corpus directory
@@ -497,7 +497,7 @@ fi
 BLOOD_BIN=""
 if [ "$NEED_BLOOD" -eq 1 ]; then
     if [ -z "$BLOOD_ARG" ]; then
-        BLOOD_BIN="blood"
+        BLOOD_BIN="bdc"
     else
         case "$BLOOD_ARG" in
             /*)  BLOOD_BIN=$BLOOD_ARG ;;
@@ -506,7 +506,7 @@ if [ "$NEED_BLOOD" -eq 1 ]; then
         esac
     fi
     if ! command -v -- "$BLOOD_BIN" >/dev/null 2>&1; then
-        die_usage "required blood compiler not found: $BLOOD_BIN"
+        die_usage "required bdc compiler not found: $BLOOD_BIN"
     fi
 fi
 

@@ -1,12 +1,12 @@
 #!/bin/sh
 # Linux and Apple Darwin interop and crash oracle. Drives the pinned sqlite3
-# executable and bsqlite CLI via the pure-Blood runner in acid/.
+# executable and bsqlite CLI via the pure-Bloody runner in acid/.
 #
 # Usage:
 #   sh pkg/bsqlite/oracle/acid.sh BSQLITE SQLITE3
 #
 # Environment:
-#   BLOOD  Compiler binary (default: blood on PATH)
+#   BLOOD  Compiler binary (default: bdc on PATH)
 #   OUT    Optional path to keep the compiled oracle binary
 set -eu
 unset CDPATH
@@ -42,10 +42,10 @@ BSQLITE=$(abspath "$BSQLITE_ARG")
 SQLITE3=$(abspath "$SQLITE3_ARG")
 
 if [ -z "${BLOOD:-}" ]; then
-    if command -v blood >/dev/null 2>&1; then
-        BLOOD=blood
+    if command -v bdc >/dev/null 2>&1; then
+        BLOOD=bdc
     else
-        printf 'acid.sh: set BLOOD or put blood on PATH\n' >&2
+        printf 'acid.sh: set BLOOD or put bdc on PATH\n' >&2
         exit 1
     fi
 fi

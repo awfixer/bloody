@@ -1,0 +1,101 @@
+name: build-bdc-final
+description: Stage the bootstrap closure through the pinned seed bridge and build bdc-final.
+
+inputs:
+  output:
+    description: Output path for the built bdc-final binary.
+    required: true
+  jobs:
+    description: BLOOD_JOBS value for the compiler build.
+    required: false
+    default: '3'
+  platform:
+    description: Seed platform passed to .github/release/seed.sh.
+    required: false
+    default: linux-x86_64
+
+outputs:
+  path:
+    description: Built binary path.
+    value: ${{ inputs.output }}
+  version:
+    description: Output of bdc-final --version.
+    value: ${{ steps.build.outputs.version }}
+  sha256:
+    description: SHA-256 of the built binary.
+    value: ${{ steps.build.outputs.sha256 }}
+
+runs:
+  using: composite
+  steps:
+    - name: Provision build tools
+      shell: bash
+      run: |
+        set -euo pipefail
+        missing=()
+        for tool in git curl jq gh tar gzip sha256sum clang ld.lld; do
+          command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+        done
+        if [ "${#missing[@]}" -gt 0 ]; then
+          echo "Installing missing build tools: ${missing[*]}"
+          sudo apt-get update -qq
+          sudo apt-get install -yqq --no-install-recommends \
+            ca-certificates clang lld binutils file gzip tar coreutils curl jq gh
+        fi
+        clang --version | head -n 1
+
+    - name: Download pinned seed compiler
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BLOOD_SEED_DIR: ${{ runner.temp }}/seed
+      run: |
+        set -euo pipefail
+        rm -rf -- "$BLOOD_SEED_DIR"
+        bash .github/release/seed.sh "${{ inputs.platform }}"
+        seed="$BLOOD_SEED_DIR/blood"
+        [ -f "$seed" ] && [ ! -L "$seed" ] && [ -x "$seed" ] || {
+          echo "::error::seed binary missing or invalid: $seed"
+          exit 1
+        }
+        "$seed" --version
+
+    - name: Stage bootstrap workspace
+      shell: bash
+      run: |
+        set -euo pipefail
+        rm -rf -- "$RUNNER_TEMP/bootstrap-ws" "$RUNNER_TEMP/bdc-db"
+        sh tools/stage-bootstrap-ws.sh "$RUNNER_TEMP/bootstrap-ws"
+
+    - name: Build bdc-final
+      id: build
+      shell: bash
+      env:
+        OUTPUT: ${{ inputs.output }}
+        JOBS: ${{ inputs.jobs }}
+      run: |
+        set -euo pipefail
+        mkdir -p -- "$(dirname -- "$OUTPUT")"
+        rm -f -- "$OUTPUT"
+        (
+          cd "$RUNNER_TEMP/bootstrap-ws"
+          SOURCE_DATE_EPOCH=0 BLOOD_OBJ_CACHE=0 BLOOD_JOBS="$JOBS" \
+            "$RUNNER_TEMP/seed/blood" build --dev \
+            --db "$RUNNER_TEMP/bdc-db" blood.drive.main -o "$OUTPUT"
+        )
+        [ -f "$OUTPUT" ] && [ ! -L "$OUTPUT" ] || {
+          echo "::error::bdc-final was not produced at $OUTPUT"
+          exit 1
+        }
+        chmod 0755 "$OUTPUT"
+        version=$("$OUTPUT" --version 2>&1 | head -n 1)
+        case "$version" in
+          'bdc '*) ;;
+          *) echo "::error::unexpected bdc-final --version output: $version"; exit 1 ;;
+        esac
+        "$OUTPUT" guide list >/dev/null
+        sha=$(sha256sum "$OUTPUT" | awk '{print $1}')
+        printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+        printf 'sha256=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+        echo "bdc-final: $version"
+        echo "sha256: $sha"

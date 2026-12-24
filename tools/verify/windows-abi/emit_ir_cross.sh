@@ -18,7 +18,7 @@ case "$TARGET" in
         exit 1
         ;;
 esac
-BLOOD="${BLOOD:-$(command -v blood || true)}"
+BLOOD="${BLOOD:-$(command -v bdc || true)}"
 if [[ -z "$BLOOD" && -x "$HOME/.local/bin/blood" ]]; then
     BLOOD="$HOME/.local/bin/blood"
 fi

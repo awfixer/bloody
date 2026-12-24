@@ -503,7 +503,7 @@ const TOOL_TABS: [ToolTab, string][] = [["edit", "edit"], ["test", "test"], ["pr
 /** Each pane: the exact command, what it does in one plain line, then what it prints. */
 const TOOL_OUT: Record<ToolTab, { cmd: string; say: string; lines: { text: string; tone?: "hi" | "red" }[] }> = {
   edit: {
-    cmd: "$ blood edit pkg/csv/parse.bd",
+    cmd: "$ bdc edit pkg/csv/parse.bd",
     say: "# rechecks only what your edit can change, not the whole project",
     lines: [
       { text: "staged   1 definition changed (parse_row)", tone: "hi" },

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const OUT = resolve(ROOT, 'bench/wasm/out');
-const blood = process.env.BLOOD || 'blood';
+const blood = process.env.BLOOD || 'bdc';
 mkdirSync(OUT, { recursive: true });
 const dbPath = resolve(OUT, 'resolver-probe-store');
 rmSync(dbPath, { recursive: true, force: true });

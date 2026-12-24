@@ -6,7 +6,7 @@
 #   --repo DIR        Repository root (default: two levels above this script)
 #   --lib PATH        Path to libsqlite3 shared library (stages a temp prefix if --prefix omitted)
 #   --prefix DIR      Installed prefix containing lib/, include/, and lib/pkgconfig/sqlite3.pc
-#   --blood PATH      Blood compiler binary used when building (default: $BLOOD or blood)
+#   --blood PATH      Bloody compiler binary used when building (default: $BLOOD or bdc)
 #   --out DIR         Output directory for per-driver logs and summary.json
 #   --drivers LIST    Comma-separated drivers or "all" (default: all)
 #                     Valid: c,python,python-stdlib,rusqlite,go-sqlite3,bun,better-sqlite3
@@ -122,8 +122,8 @@ if [ -n "$BLOOD_BIN" ]; then
         /*) ;;
         */*) BLOOD_BIN=$(abs_path "$BLOOD_BIN") ;;
     esac
-elif command -v blood >/dev/null 2>&1; then
-    BLOOD_BIN=$(command -v blood)
+elif command -v bdc >/dev/null 2>&1; then
+    BLOOD_BIN=$(command -v bdc)
 fi
 
 if [ "$OS" = "Darwin" ]; then

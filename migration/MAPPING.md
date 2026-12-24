@@ -1,6 +1,6 @@
 # Bloody migration mapping spec
 
-Status: pre-Phase 1a, approved ruleset for execution. Decisions D1–D18 in
+Status: Phase 1a executed; release/install packaging explicitly moved to Phase 1b by the ROADMAP scope amendment recorded 2026-12-24. Decisions D1–D18 in
 [`ROADMAP.md`](../ROADMAP.md) govern this document.
 
 Phase 1 is split into:
@@ -32,11 +32,14 @@ mechanical rewrites:
 | `tools/stage-bootstrap-ws.sh`, `tools/stage-bootstrap-ws-test.sh` | Seed bridge translates renamed trees back to `.blood` for the pinned seed; remove in Phase 4 |
 | `.github/release/seed.sh` | Fetches and unpacks the pinned old-name seed archive (old binary is literally `blood`); env vars updated manually in Phase 1b |
 
-Additional Phase 1a exceptions: `tools/install/**` keeps old installer code
-until its own rewrite in Phase 1a review/Phase 4 (extensions/manifests inside
-it still follow the mechanical rules). Historical examples inside test fixtures
-are rewritten consistently with the product source; anything intentionally
-kept gets added here with a reason.
+Additional Phase 1a exceptions: `tools/install/**` and the release/install
+packaging contract (`blood-<ver>-<target>.*` archives, `blood`/`bdev` archive
+members, `~/.blood`/Programs/Blood layout, `share/blood/`, `setup-blood` action,
+release/install workflows and tests) are explicitly moved to Phase 1b by the
+scope amendment recorded in `ROADMAP.md` (2026-12-24); extensions/manifests
+inside installer tests still follow the mechanical rules. Historical examples
+inside test fixtures are rewritten consistently with the product source;
+anything intentionally kept gets added here with a reason.
 
 ## Phase 1a mapping
 
@@ -213,6 +216,13 @@ rules noted:
   outputs, release archive names → D4 naming (`bdc0`/`bdc1`/`bdc2`/`bdc-b`/
   `bdc`/`bdc-dev`); keep the old pinned seed asset names unchanged for the
   re-hosted seed/oracle.
+- Release/install packaging moved from 1a (ROADMAP scope amendment,
+  2026-12-24): compiler archive `bdc-<ver>-<target>.*` and archive members
+  `bdc`/`bdc-dev`; install root `~/.bdc` / Windows `Programs/Bloody` and
+  `share/bdc/`; `setup-blood` → `setup-bdc`; `tools/install/**`,
+  `tools/build-*-compiler-*`, `.github/release/*`, release/windows workflows,
+  installer/release tests, and docs/site install snippets; keep the pinned
+  seed archive/member names as the seed/oracle exception.
 - `seed.sh` env vars (`BLOOD_RELEASE_REPO`, `BLOOD_SEED_DIR`,
   `BLOOD_RELEASE_REPO` overrides) → `BDC_*` while preserving old archive
   member names (`blood`, `blood-dev` inside the v0.0.21 archive) and remove

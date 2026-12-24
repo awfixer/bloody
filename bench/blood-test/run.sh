@@ -38,7 +38,7 @@ usage() {
 usage: sh bench/blood-test/run.sh [options]
 
 options:
-  --blood PATH          blood compiler binary (default: $BLOOD or `blood` on PATH)
+  --blood PATH          bdc compiler binary (default: $BLOOD or `bdc` on PATH)
   --std-store DIR       std-store path (default: $BLOOD_STD_STORE; else sealed from HEAD std/)
   --runs N              timed repeats per case (default: 3, no leading zeros)
   --profile NAME        quick | default | full (default: default)
@@ -197,16 +197,16 @@ command -v jq >/dev/null 2>&1 || die "required command not found: jq"
 command -v awk >/dev/null 2>&1 || die "required command not found: awk"
 
 if [ -z "$BT_BLOOD_BIN" ]; then
-    BT_BLOOD_BIN=$(command -v blood 2>/dev/null || true)
+    BT_BLOOD_BIN=$(command -v bdc 2>/dev/null || true)
 else
     case $BT_BLOOD_BIN in
         */*) ;;
         *) BT_BLOOD_BIN=$(command -v "$BT_BLOOD_BIN" 2>/dev/null || true) ;;
     esac
 fi
-[ -n "$BT_BLOOD_BIN" ] || die "no blood compiler found (pass --blood or set BLOOD)"
+[ -n "$BT_BLOOD_BIN" ] || die "no bdc compiler found (pass --blood or set BLOOD)"
 BT_BLOOD_BIN=$(to_abs "$BT_BLOOD_BIN")
-[ -f "$BT_BLOOD_BIN" ] && [ -x "$BT_BLOOD_BIN" ] || die "blood compiler is not an executable file: $BT_BLOOD_BIN"
+[ -f "$BT_BLOOD_BIN" ] && [ -x "$BT_BLOOD_BIN" ] || die "bdc compiler is not an executable file: $BT_BLOOD_BIN"
 
 STD_STORE_SOURCE=
 if [ -n "$STD_STORE" ]; then
@@ -2434,7 +2434,7 @@ if [ "$SHOW_TABLE" -eq 1 ]; then
     fi
 
     if [ -s "$RIVALS_FILE" ]; then
-        printf '\nHead-to-head (51 pure tests, ratio > 1.0x means Blood is faster):\n' >&2
+        printf '\nHead-to-head (51 pure tests, ratio > 1.0x means Bloody is faster):\n' >&2
         jq -r '
             (.rows | map({key: .name, value: .}) | from_entries) as $m
             | def cell($r; $br):

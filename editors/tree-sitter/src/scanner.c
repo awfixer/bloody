@@ -45,20 +45,20 @@ enum TokenType {
   ERROR_SENTINEL,
 };
 
-void *tree_sitter_blood_external_scanner_create(void) { return NULL; }
+void *tree_sitter_bloody_external_scanner_create(void) { return NULL; }
 
-void tree_sitter_blood_external_scanner_destroy(void *payload) {
+void tree_sitter_bloody_external_scanner_destroy(void *payload) {
   (void)payload;
 }
 
-unsigned tree_sitter_blood_external_scanner_serialize(void *payload,
+unsigned tree_sitter_bloody_external_scanner_serialize(void *payload,
                                                       char *buffer) {
   (void)payload;
   (void)buffer;
   return 0;
 }
 
-void tree_sitter_blood_external_scanner_deserialize(void *payload,
+void tree_sitter_bloody_external_scanner_deserialize(void *payload,
                                                     const char *buffer,
                                                     unsigned length) {
   (void)payload;
@@ -99,7 +99,7 @@ static int32_t peek_next_token_char(TSLexer *lexer) {
   return 0;
 }
 
-bool tree_sitter_blood_external_scanner_scan(void *payload, TSLexer *lexer,
+bool tree_sitter_bloody_external_scanner_scan(void *payload, TSLexer *lexer,
                                              const bool *valid_symbols) {
   (void)payload;
   if (valid_symbols[ERROR_SENTINEL]) return false;

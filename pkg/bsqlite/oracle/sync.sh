@@ -3,7 +3,7 @@
 # identifies the WAL by descriptor path, including descriptor reuse.
 set -eu
 
-blood_arg=${1:?usage: sync.sh bsqlite [oracle_dir]}
+bdc_arg=${1:?usage: sync.sh bsqlite [oracle_dir]}
 root_arg=${2:-target/oracle}
 
 die() { printf 'sync.sh: %s\n' "$*" >&2; exit 1; }
@@ -19,7 +19,7 @@ resolve_path() {
   fi
 }
 
-blood=$(resolve_path "$blood_arg")
+bdc=$(resolve_path "$bdc_arg")
 root=$(resolve_path "$root_arg")
 sqlite="$root/sqlite3"
 
@@ -48,7 +48,7 @@ for mode in normal full; do
     min_wal=1000
   fi
 
-  for engine in "$sqlite" "$root/bench_acid_lib" "$blood"; do
+  for engine in "$sqlite" "$root/bench_acid_lib" "$bdc"; do
     name=$(basename -- "$engine")
     db="$tmp/${name}-${mode}.db"
     log="$tmp/sync.trace"
@@ -57,9 +57,9 @@ for mode in normal full; do
     if [ "$engine" = "$sqlite" ]; then
       timeout 120 strace -qq -y -o "$log" -e trace=fsync,fdatasync \
         "$sqlite" -init /dev/null -batch -bail "$db" <"$sql" >/dev/null
-    elif [ "$engine" = "$blood" ]; then
+    elif [ "$engine" = "$bdc" ]; then
       timeout 120 strace -qq -y -o "$log" -e trace=fsync,fdatasync \
-        "$blood" "$db" <"$sql" >/dev/null
+        "$bdc" "$db" <"$sql" >/dev/null
     else
       timeout 120 strace -qq -y -o "$log" -e trace=fsync,fdatasync \
         "$engine" --exec "$db" "$sql" <"$sql" >/dev/null

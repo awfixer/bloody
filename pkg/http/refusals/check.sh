@@ -13,20 +13,20 @@ unset CDPATH BLOOD_DB
 BLOOD_DAEMON=0
 BLOOD_STD_STORE=${BLOOD_STD_STORE:-0}
 export BLOOD_DAEMON BLOOD_STD_STORE
-blood=
+bdc=
 db=
 has_db=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --blood)
             [ $# -ge 2 ] || { echo "FAIL: --blood needs a path" >&2; exit 2; }
-            blood=$2
-            [ -n "$blood" ] || { echo "FAIL: --blood must not be empty" >&2; exit 2; }
+            bdc=$2
+            [ -n "$bdc" ] || { echo "FAIL: --blood must not be empty" >&2; exit 2; }
             shift 2
             ;;
-        --blood=*)
-            blood=${1#--blood=}
-            [ -n "$blood" ] || { echo "FAIL: --blood must not be empty" >&2; exit 2; }
+        --bdc=*)
+            bdc=${1#--bdc=}
+            [ -n "$bdc" ] || { echo "FAIL: --blood must not be empty" >&2; exit 2; }
             shift
             ;;
         --db)
@@ -59,15 +59,15 @@ while [ $# -gt 0 ]; do
             ;;
     esac
 done
-blood=${blood:-blood}
+bdc=${bdc:-bdc}
 script_dir=$(dirname -- "$0") || exit 1
 here=$(cd -- "$script_dir" && pwd -P) || exit 1
 repo=$(cd -- "$here/../../.." && pwd -P) || exit 1
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=../../../tools/refusal-verdict.sh
 . "$repo/tools/refusal-verdict.sh"
-refusal_resolve_blood "$blood" || exit 1
-blood=$rv_blood
+refusal_resolve_blood "$bdc" || exit 1
+bdc=$rv_blood
 check_not_in_dot_blood() {
     checked_path=$1
     case "/$checked_path" in
@@ -127,7 +127,7 @@ if [ "$has_db" -eq 1 ]; then
     [ -n "$db" ] && [ -d "$db" ] || { echo "FAIL: --db $db is not a directory" >&2; exit 2; }
     db_real=$(cd -- "$db" && pwd -P) || exit 2
     [ ! -L "$db_real/k2" ] || { echo "FAIL: --db must not contain symlinks (found $db_real/k2)" >&2; exit 2; }
-    [ -d "$db_real/k2" ] || { echo "FAIL: --db must point to a Blood store directory containing k2/ (e.g. .blood/store-main)" >&2; exit 2; }
+    [ -d "$db_real/k2" ] || { echo "FAIL: --db must point to a Bloody store directory containing k2/ (e.g. .blood/store-main)" >&2; exit 2; }
     links=$(find "$db_real" -type l -print) || { echo "FAIL: could not scan --db $db" >&2; exit 2; }
     if [ -n "$links" ]; then
         first_link=$(printf '%s\n' "$links" | head -n 1)
@@ -319,7 +319,7 @@ if [ "$has_db" -eq 1 ]; then
     fi
     chmod -R -- u+w "$tmp/base.db" || exit 1
 else
-    (cd -- "$ws" && "$blood" --db "$tmp/base.db" load --stage-only . >/dev/null) || { echo "FAIL: load --stage-only failed" >&2; exit 1; }
+    (cd -- "$ws" && "$bdc" --db "$tmp/base.db" load --stage-only . >/dev/null) || { echo "FAIL: load --stage-only failed" >&2; exit 1; }
 fi
 
 fail=0
@@ -388,7 +388,7 @@ while IFS= read -r f; do
         fail=1
         continue
     fi
-    out=$(cd -- "$ws" && "$blood" --db "$tmp/one.db" --color never check pkg/http/zz_refusal_probe.bd 2>&1)
+    out=$(cd -- "$ws" && "$bdc" --db "$tmp/one.db" --color never check pkg/http/zz_refusal_probe.bd 2>&1)
     rc=$?
     rm -f -- "$probe"
     remove_tree "$tmp/one.db"

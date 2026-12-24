@@ -44,7 +44,7 @@ const SCALARS = [
 ];
 
 module.exports = grammar({
-  name: 'blood',
+  name: 'bloody',
 
   word: $ => $.identifier,
 

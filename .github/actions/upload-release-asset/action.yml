@@ -1,0 +1,68 @@
+name: upload-release-asset
+description: Upload a downloadable asset to a GitHub prerelease, creating the release if needed.
+
+inputs:
+  token:
+    description: GitHub token with contents write permission.
+    required: true
+  tag:
+    description: Release tag to create or update.
+    required: true
+  path:
+    description: File to upload; its basename is the asset name.
+    required: true
+  checksum-path:
+    description: Optional checksum file uploaded beside the asset.
+    required: false
+    default: ''
+  title:
+    description: Release title used when creating the release.
+    required: false
+    default: bdc-final CI build
+  notes:
+    description: Release notes used when creating the release.
+    required: false
+    default: Automated bdc-final build.
+
+outputs:
+  url:
+    description: Download URL for the uploaded asset.
+    value: ${{ steps.upload.outputs.url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Upload release asset
+      id: upload
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        TAG: ${{ inputs.tag }}
+        FILE: ${{ inputs.path }}
+        CHECKSUM_FILE: ${{ inputs.checksum-path }}
+        TITLE: ${{ inputs.title }}
+        NOTES: ${{ inputs.notes }}
+      run: |
+        set -euo pipefail
+        command -v gh >/dev/null 2>&1 || { echo "::error::gh CLI not found"; exit 1; }
+        [ -f "$FILE" ] && [ ! -L "$FILE" ] || { echo "::error::asset missing or symlinked: $FILE"; exit 1; }
+        if [ -n "$CHECKSUM_FILE" ]; then
+          [ -f "$CHECKSUM_FILE" ] && [ ! -L "$CHECKSUM_FILE" ] || {
+            echo "::error::checksum missing or symlinked: $CHECKSUM_FILE"
+            exit 1
+          }
+        fi
+        if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease \
+            --title "$TITLE" --notes "$NOTES"
+        fi
+        if [ -n "$CHECKSUM_FILE" ]; then
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            "$FILE" "$CHECKSUM_FILE"
+        else
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$FILE"
+        fi
+        asset=$(basename -- "$FILE")
+        url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${TAG}/${asset}"
+        printf 'url=%s\n' "$url" >> "$GITHUB_OUTPUT"
+        echo "uploaded $asset to $TAG: $url"

@@ -143,10 +143,10 @@ else
 fi
 
 if [ -z "${BLOOD:-}" ]; then
-    if command -v blood >/dev/null 2>&1; then
-        BLOOD=blood
+    if command -v bdc >/dev/null 2>&1; then
+        BLOOD=bdc
     else
-        echo "build_fuzz.sh: set BLOOD or put blood on PATH (needs cdylib trap recovery)" >&2
+        echo "build_fuzz.sh: set BLOOD or put bdc on PATH (needs cdylib trap recovery)" >&2
         exit 1
     fi
 fi
@@ -201,7 +201,7 @@ echo "build_fuzz.sh: emitting IR ($BLOOD)"
 
 MANIFEST="$IR/MANIFEST.txt"
 if [ ! -f "$MANIFEST" ]; then
-    echo "build_fuzz.sh: blood did not emit MANIFEST.txt" >&2
+    echo "build_fuzz.sh: bdc did not emit MANIFEST.txt" >&2
     exit 1
 fi
 BASE_CFLAGS=$(sed -n 's/^cflags: //p' "$MANIFEST")
@@ -234,7 +234,7 @@ for src in "$IR"/*.ll; do
     mv "$src.tmp" "$src"
 done
 if [ "$ll_count" -eq 0 ]; then
-    echo "build_fuzz.sh: blood emitted no .ll shards in $IR" >&2
+    echo "build_fuzz.sh: bdc emitted no .ll shards in $IR" >&2
     exit 1
 fi
 if [ "$rt_count" -ne 1 ]; then

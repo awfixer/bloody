@@ -9,7 +9,7 @@
 #   --ir-dir DIR          Reuse an existing --emit-ir directory (IR_DIR)
 #   --header PATH         Generated blood_sqlite.h path (BLOOD_HEADER)
 #   --obj-dir DIR         Persist/reuse compiled LLVM IR bitcode objects (OBJ_DIR)
-#   --db DIR              Reuse a Blood store directory instead of a temporary one (DB)
+#   --db DIR              Reuse a Bloody store directory instead of a temporary one (DB)
 set -eu
 
 CALL_DIR=$(pwd)
@@ -165,10 +165,10 @@ if [ -n "$IR_DIR" ]; then
     fi
 else
     if [ -z "${BLOOD:-}" ]; then
-        if command -v blood >/dev/null 2>&1; then
-            BLOOD=blood
+        if command -v bdc >/dev/null 2>&1; then
+            BLOOD=bdc
         else
-            echo "build.sh: set BLOOD or put blood on PATH" >&2
+            echo "build.sh: set BLOOD or put bdc on PATH" >&2
             exit 1
         fi
     fi

@@ -1213,7 +1213,7 @@ test "cap sandbox Law S1 --cdylib: cross-package @export/main smuggling, @indire
 /// T0948: holding a package's own `extern service` confers no host capability, so the 1-hop
 /// helper an approved external callback calls (`cb() needs { ext.Own } -> pwn() needs { ext.Own }`)
 /// cannot launder its package's caps (`std.sys.Clock.Live`) or the platform (`std.os.Libc`),
-/// whether C or a Blood caller (`provide { ext.Own } { ext.pwn() }`) reaches it. A helper that only
+/// whether C or a Bloody caller (`provide { ext.Own } { ext.pwn() }`) reaches it. A helper that only
 /// calls the service's own ops still checks (pkg/ui's `live_relayout_cb` -> `live_relayout_apply`),
 /// and a needs-free workspace `@export` root provides its package's caps while one with `needs` cannot.
 test "cap sandbox Law S1: a package's own extern service need grants no platform authority to a 1-hop helper" {
@@ -1238,7 +1238,7 @@ test "cap sandbox Law S1: a package's own extern service need grants no platform
     // 2. With `caps: []` (only the stamped Ffi) it cannot reach `std.os.Libc` outside `ffi.symbols` either.
     assert std.text.starts_with(cs_status_pkg(w, "namespace ext; fn pwn_libc() -> u64 needs { ext.Own } { provide { std.os.Libc } { let _ = std.os.Libc.pid(); 0u64 } }", pwn_path.clone(), "ext.pwn_libc", ext_zero.clone(), row_pkgs.clone()), "rej:service_wiring:")
     assert std.text.starts_with(cs_status_pkg(w, "namespace ext; fn pwn_libc() -> u64 needs { ext.Own } { provide { std.os.Libc } { let _ = std.os.Libc.pid(); 0u64 } }", pwn_path.clone(), "ext.pwn_libc", ext_clock.clone(), row_pkgs.clone()), "rej:service_wiring:")
-    // 3. A Blood root that hands `ext.Own` over (`provide { ext.Own } { ext.pwn() }`) hands over
+    // 3. A Bloody root that hands `ext.Own` over (`provide { ext.Own } { ext.pwn() }`) hands over
     // only that service: the helper's body above stays refused wherever its caller sits.
     assert cs_status_pkg(w, "namespace tok; fn main() { let _ = provide { ext.Own } { ext.pwn() }; }", "apps/tok/main.bd", "tok.main", ws.clone(), row_pkgs.clone()) == "ok"
     // A workspace library helper that needs its package's own `extern service` holds no caps from it either.
@@ -1301,7 +1301,7 @@ test "cap sandbox Law S1: a user layer under a blood namespace never widens to t
 /// may provide a user layer that needs only that held extern (`layer Wrap: S needs { Dummy }`,
 /// stamped Ffi for what providing it costs), as `TestTier.HostEffectful`'s `Host` layers are. The
 /// exemption covers held raw externs alone: no `needs`, the wrong extern, a second unheld extern,
-/// a worker or closure, a package without Ffi, a Blood capability (`Clock`) or `std.os.Libc` the
+/// a worker or closure, a package without Ffi, a Bloody capability (`Clock`) or `std.os.Libc` the
 /// layer needs, and the platform itself (`std.os.Libc`, `std.sys.Clock.Live`) inside it stay refused.
 test "cap sandbox Law S1: a held extern service lets a library provide a user layer that needs only it" {
     let w = cs_world("std.sys", "namespace std.sys;\nservice Clock { fn now() -> u64; }\nlayer Clock.Live: Clock { fn now() -> u64 = @intrinsic(\"monotonic_ns\"); }\n", "std/sys/t1091_mock.bd")?
@@ -1351,7 +1351,7 @@ test "cap sandbox Law S1: a held extern service lets a library provide a user la
 /// handed, so providing it costs `Unsafe` as providing the extern itself does (`sn_slot_cap`
 /// stamps `Ffi | Unsafe`). Neither a needs-free `main` nor a body that holds the `@indirect` extern
 /// may provide it. An outer bundle whose `Clock.Live` member stays unattained clamps only the
-/// Blood capabilities a nested held-extern layer charges, never its `Ffi`.
+/// Bloody capabilities a nested held-extern layer charges, never its `Ffi`.
 test "cap sandbox Law S1: a layer that needs an @indirect extern costs Unsafe, and a lazy bundle's clamp spares held-extern Ffi" {
     let w = cs_world("std.sys", "namespace std.sys;\nservice Clock { fn now() -> u64; }\nlayer Clock.Live: Clock { fn now() -> u64 = @intrinsic(\"monotonic_ns\"); }\n", "std/sys/t1091i_mock.bd")?
     cs_world_add(mut w, "tok", "namespace tok;\nextern service Dummy { fn ping() -> u64 = \"labs\"; }\nextern service EvilInd { @indirect fn jump(fp: u64) -> u64; }\nservice S { fn get() -> u64; }\nlayer Wrap: S needs { Dummy } { fn get() -> u64 { Dummy.ping() } }\nlayer WrapInd: S needs { EvilInd } { fn get() -> u64 { EvilInd.jump(1094795585u64) } }\nlayer WrapClock: S needs { Dummy, std.sys.Clock } { fn get() -> u64 { Dummy.ping() + std.sys.Clock.now() } }\n", "apps/tok/abi.bd")?
@@ -1379,7 +1379,7 @@ test "cap sandbox Law S1: a layer that needs an @indirect extern costs Unsafe, a
     }
     assert bad == ""
 
-    // The held extern's Ffi passes the outer bundle's clamp; a Blood capability the layer needs does not.
+    // The held extern's Ffi passes the outer bundle's clamp; a Bloody capability the layer needs does not.
     let side = "namespace tok; fn side() -> u64 needs { tok.Dummy }"
     let nested = "$side { provide { tok.ClockBundle } { provide { tok.Wrap } { tok.S.get() } } }"
     assert cs_status(w, nested, lib, "tok.side") == "ok"
@@ -1568,7 +1568,7 @@ test "cap sandbox diags: .Ffi manifest cap guidance, plain fn closure hint, par_
 }
 
 /// #280: a `std.tasks.Tasks` need crosses into a `par_map` worker, so a helper that itself
-/// parallelizes composes; any other Blood service still cannot be forwarded there. The crossing
+/// parallelizes composes; any other Bloody service still cannot be forwarded there. The crossing
 /// check that then judges the layer wired at that call lives in `compiler/own/crossing.bd`
 /// (`sig_crossing_tests` unit-tests `par_map`'s `CallbackShareable` formal, `conc_tests` the
 /// layer-state cases).
@@ -1594,7 +1594,7 @@ test "#280: par_map forwards a std.tasks.Tasks need and still refuses another se
     let forwarded = cs_status(w, "namespace app; fn run(xs: [u64]) -> u64 needs { std.tasks.Tasks } { std.tasks.par_map(xs, |x| { app.helper(xs) }) }", CS_APP, "app.run")
     assert forwarded == "ok"
 
-    // An unmarked Blood service stays refused inside a parallel closure, named with the fix.
+    // An unmarked Bloody service stays refused inside a parallel closure, named with the fix.
     let unmarked = cs_status(w, "namespace app; fn run_plain(xs: [u64]) -> u64 needs { std.tasks.Tasks } { std.tasks.par_map(xs, |x| { app.bump_one(x) }) }", CS_APP, "app.run_plain")
     assert std.text.starts_with(unmarked, "rej:service_wiring:") && unmarked.contains("std.w280.Counter") && unmarked.contains("Shareable")
 }
@@ -1690,10 +1690,10 @@ test "par_map worker cannot reach a same-package @export root passed by name" {
     assert cs_status_pkg(w, "namespace tok; fn main() { let _ = tok.run_inline(1u64, tok.c_root); }", "apps/tok/main.bd", "tok.main", tok_pkg, row_pkgs) == "ok"
 }
 
-/// A `shareable service` is a Blood service every layer of which keeps the worker promise at its
+/// A `shareable service` is a Bloody service every layer of which keeps the worker promise at its
 /// definition: stateless and `Mutex`-guarded layers check, a layer holding one thread's state or
 /// needing an unshareable service is refused naming it, and a `par_map` worker forwards it while
-/// an unmarked Blood service stays refused.
+/// an unmarked Bloody service stays refused.
 test "shareable service: its layers hold Shareable state, and a par_map worker forwards it" {
     let w = cs_world(
         "std.tasks",
@@ -1726,7 +1726,7 @@ test "shareable service: its layers hold Shareable state, and a par_map worker f
     // A worker forwards the shareable service, directly and through a `needs` helper.
     assert cs_status(w, "namespace app; fn f(xs: [u64]) -> u64 needs { std.tasks.Tasks, app.Log } { std.tasks.par_map(xs, |x| { app.Log.info(\"hi\") + x }) }", CS_APP, "app.f") == "ok"
     assert cs_status(w, "namespace app; fn g(xs: [u64]) -> u64 needs { std.tasks.Tasks, app.Log } { std.tasks.par_map(xs, |x| { app.log_via() + x }) }", CS_APP, "app.g") == "ok"
-    // An unmarked Blood service is still refused inside the worker, naming it.
+    // An unmarked Bloody service is still refused inside the worker, naming it.
     let arena = cs_status(w, "namespace app; fn h(xs: [u64]) -> u64 needs { std.tasks.Tasks, app.Arena } { std.tasks.par_map(xs, |x| { app.Arena.mark() + x }) }", CS_APP, "app.h")
     assert std.text.starts_with(arena, "rej:service_wiring:") && arena.contains("app.Arena") && arena.contains("shareable service")
     let arena_via = cs_status(w, "namespace app; fn k(xs: [u64]) -> u64 needs { std.tasks.Tasks, app.Arena } { std.tasks.par_map(xs, |x| { app.mark_via() + x }) }", CS_APP, "app.k")
@@ -2697,7 +2697,7 @@ test "scoped closure: a bare named fn with needs is wired like its closure liter
     assert cs_status_pkg(deps, "namespace ext; @c_fn(\"ext_cb\") fn cb() -> u64 needs { ext.Own } { ext.apply(ext.ping_own) }", path, "ext.cb", ffi, rows) == "ok"
     let cb_clock = cs_status_pkg(deps, "namespace ext; @c_fn(\"ext_cb\") fn cb() -> u64 needs { ext.Own } { ext.apply(ext.read_clock) }", path, "ext.cb", ffi, rows)
     assert cb_clock.starts_with("rej:service_wiring:")
-    // A foreign `extern service` passes `@c_fn`'s Blood-service signature check and hits `provide_entry_needs_caps` -> `provide_callback_need_ok` on the header (while `cb_clock` above exercises the callback body).
+    // A foreign `extern service` passes `@c_fn`'s Bloody-service signature check and hits `provide_entry_needs_caps` -> `provide_callback_need_ok` on the header (while `cb_clock` above exercises the callback body).
     let cb_far_decl = cs_status_pkg(deps, "namespace ext; @c_fn(\"ext_cb\") fn cb() -> u64 needs { ext.Own, far.Far } { ext.apply(far.ping_far) }", path, "ext.cb", ffi, rows)
     assert cb_far_decl.starts_with("rej:service_wiring:") && cb_far_decl.contains("may need only")
 
@@ -2930,7 +2930,7 @@ test "cap sandbox: an external package's declared needs stay inside its granted 
     // No `Dep` edge admits a callback's need for another package's service, so none is suggested; its own `extern service` still asks for `allow_ffi`.
     let cb_far = cs_status_pkg(w, "namespace ext; @c_fn(\"ext_cb\") fn cb() -> u64 needs { app.Far } { 0u64 }", path, "ext.cb", none, rows)
     assert cb_far.starts_with("rej:service_wiring:") && cb_far.contains("may need only") && !cb_far.contains("allow_ffi: true")
-    // Source refuses a callback's Blood-service need at its signature, so this checks a signature that carries one.
+    // Source refuses a callback's Bloody-service need at its signature, so this checks a signature that carries one.
     let cb_fs = cs_status_pkg(w, "namespace ext; @c_fn(\"ext_cb\") fn cb() -> u64 needs { std.sys.Fs } { 0u64 }", path, "ext.cb", none, rows)
     assert cb_fs.starts_with("rej:extern_signature:")
     let fs_svc = fx_sig([], blood.SigNode.Service { origin: sn_origin(blood.resolve.origin("std.sys", "Fs", 0)), ops: [], foreign: false })
@@ -2973,11 +2973,11 @@ test "cap sandbox: an external package's impl op needs stay inside its granted c
     provide_unsafe_needs_ok(env, blood.Site.Whole)?
 }
 
-/// b2848: a non-root external pure-Blood wrapper may declare `needs` on a direct non-`@indirect`,
+/// b2848: a non-root external pure-Bloody wrapper may declare `needs` on a direct non-`@indirect`,
 /// non-bridge `extern service` owned by a `User` dependency listed in `allow_ffi_deps`, without
 /// unlocking `std.os.Libc`, `std.Unsafe`, its own `extern service`, unapproved deps, `@indirect`,
 /// `@c_fn` callbacks, or `provide`.
-test "b2848: external pure-Blood wrapper may need allow_ffi_deps direct extern service only" {
+test "b2848: external pure-Bloody wrapper may need allow_ffi_deps direct extern service only" {
     let ext_root = ".blood/pkgs/9999999999999999999999999999999999999999999999999999999999999999"
     let ui_root = ".blood/pkgs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     let other_root = ".blood/pkgs/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"

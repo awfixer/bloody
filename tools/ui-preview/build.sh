@@ -5,7 +5,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 view="${1:-$here/switches.bd}"
 out="${2:-$root/target/ui-preview}"
-blood="${BLOOD:-blood}"
+bdc="${BLOOD:-bdc}"
 stage="$root/.blood/ui-preview"
 mkdir -p "$stage/pkg/preview" "$out"
 
@@ -37,7 +37,7 @@ cp "$view" "$stage/pkg/preview/view.bd"
     mkdir -p modules
     key=$(
         {
-            sha256 "$(command -v "$blood")" "$here/build.sh" workspace.bd
+            sha256 "$(command -v "$bdc")" "$here/build.sh" workspace.bd
             printf 'lto=%s\0no_lto=%s\0cpu=%s\n' "${BLOOD_LTO:-}" "${BLOOD_NO_LTO:-}" "${BLOOD_CPU:-}"
             find std pkg -type f ! -path 'pkg/ui/web/js/*' -print0 | LC_ALL=C sort -z | xargs -0 bash -c 'if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi' _
         } | sha256 | cut -d' ' -f1
@@ -54,10 +54,10 @@ cp "$view" "$stage/pkg/preview/view.bd"
         } | sha256 | cut -d' ' -f1
     )
     if [[ ! -f .loaded ]] || [[ "$(cat .loaded)" != "$deps_hash" ]]; then
-        "$blood" --db db load .
+        "$bdc" --db db load .
         printf '%s\n' "$deps_hash" > .loaded
     fi
-    "$blood" --db db build preview --cdylib --target wasm32-unknown-unknown -o surface.wasm
+    "$bdc" --db db build preview --cdylib --target wasm32-unknown-unknown -o surface.wasm
     cp surface.wasm "modules/$key.tmp"
     mv "modules/$key.tmp" "modules/$key.wasm"
     # Content-hash filenames only. Bound scratch to the eight latest builds.

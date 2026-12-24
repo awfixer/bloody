@@ -3,7 +3,7 @@
 #
 #   tools/lint-ratchet.sh [options] [FILE...]
 #
-#   --blood BIN        Blood compiler binary (default: blood)
+#   --blood BIN        Bloody compiler binary (default: bdc)
 #   --base REF         Base git commit or ref to compare against (required)
 #   --head REF         Head git commit or ref for diff selection (default: HEAD)
 #   --scope DIR        Restrict diff-selected .bd files to DIR (repeatable)

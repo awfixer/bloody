@@ -9,7 +9,7 @@
 #   sh bench/bsqlite/native/run.sh build -o OUT
 #
 # Environment:
-#   BLOOD      Compiler binary or name on PATH (default: blood)
+#   BLOOD      Compiler binary or name on PATH (default: bdc)
 #   STAGE_DIR  Optional persistent directory holding both ws/ and db/ so a warm
 #              store matches its staged checkout root across repeated runs.
 set -eu
@@ -73,8 +73,8 @@ resolve_path_or_tag() {
 }
 
 if [ -z "${BLOOD:-}" ]; then
-    found=$(command -v blood || true)
-    [ -n "$found" ] || { printf 'run.sh: set BLOOD or put blood on PATH\n' >&2; exit 1; }
+    found=$(command -v bdc || true)
+    [ -n "$found" ] || { printf 'run.sh: set BLOOD or put bdc on PATH\n' >&2; exit 1; }
     BLOOD=$(resolve_path "$found")
 else
     case "$BLOOD" in

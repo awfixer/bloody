@@ -5,7 +5,7 @@
 #   tools/tls-bogo/run.sh [--test PATTERN] [--skip PATTERN] [--strict-xfail] [--fail-on-xpass]
 #
 # Environment overrides (explicitly setting an empty value fails with exit 2):
-#   BLOOD_BIN              Path or command name for `blood` (default: blood)
+#   BLOOD_BIN              Path or command name for `bdc` (default: bdc)
 #   BOGO_SHIM_BIN          Prebuilt shim executable file path (skips `bdc build` when set)
 #   BOGO_CACHE_DIR         User-private cache dir for the pinned BoringSSL clone (mode 0700;
 #                          default: ${XDG_CACHE_HOME:-${HOME}/.cache}/blood-tls-bogo when HOME is
@@ -129,7 +129,7 @@ check_private_dir() {
 if [ "${BLOOD_BIN+set}" = "set" ]; then
     [ -n "$BLOOD_BIN" ] || die_config "BLOOD_BIN must not be empty"
 else
-    BLOOD_BIN="blood"
+    BLOOD_BIN="bdc"
 fi
 
 HAS_SHIM_BIN=0

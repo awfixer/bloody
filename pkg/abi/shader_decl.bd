@@ -1,8 +1,8 @@
-/// WGSL and HLSL declaration emitters and identifier checks, sharing `c_layout.bd`'s C/Blood
+/// WGSL and HLSL declaration emitters and identifier checks, sharing `c_layout.bd`'s C/Bloody
 /// `Placement` and `type_spell.bd`'s `Lane`/`Spelled` types rather than duplicating layout math.
 ///
 /// - **WGSL (`storage` rules):** `u32`, `i32`, `f32`, `f16`, `vec2`/`vec3`/`vec4`, `array<T, N>`,
-///   `@repr(C)` structs (with `@align` / `@size` emitted only where needed to match Blood's offset,
+///   `@repr(C)` structs (with `@align` / `@size` emitted only where needed to match Bloody's offset,
 ///   alignment, and size; `vec3<T>` has natural align `4 * sizeof(T)` and size `3 * sizeof(T)`),
 ///   `@repr(transparent)` `alias`, and fieldless `@repr(u32)`/`@repr(i32)` enums. Note that WGSL
 ///   `uniform` buffers additionally require 16-byte array strides and 16-byte alignment on nested
@@ -10,7 +10,7 @@
 /// - **HLSL (SM 6.x `StructuredBuffer` / scalar-packed rules):** `uint`, `int`, `float`, `double`,
 ///   `float16_t`, `uint16_t`, `int16_t`, `uint64_t`, `int64_t`, 2..4-lane vectors, `T name[N]`,
 ///   `@repr(C)` structs with explicit padding fields (`uint16_t` / `uint`) for every inter-field
-///   hole and tail pad so D3D12 `StructuredBuffer` and DXC `-fvk-use-scalar-layout` match Blood
+///   hole and tail pad so D3D12 `StructuredBuffer` and DXC `-fvk-use-scalar-layout` match Bloody
 ///   byte-for-byte (not `cbuffer` 16-byte packing), `@repr(transparent)` `typedef`, and fieldless
 ///   `@repr(u16|i16|u32|i32|u64|i64)` enums.
 namespace abi
@@ -173,7 +173,7 @@ priv fn shader_check_ident(d: Dialect, name: str, what: str, field: str) fails {
 
 priv fn wgsl_check_wrapper(name: str, e: Spelled, field: str) fails { std.meta.Refused } {
     if e.target_size != e.size || e.target_align != e.align {
-        fail refuse(field, "transparent WGSL alias `${name} = ${e.base}` has WGSL size/align ${e.target_size}/${e.target_align}, but Blood has ${e.size}/${e.align}")
+        fail refuse(field, "transparent WGSL alias `${name} = ${e.base}` has WGSL size/align ${e.target_size}/${e.target_align}, but Bloody has ${e.size}/${e.align}")
     }
 }
 
@@ -185,10 +185,10 @@ priv fn wgsl_wrapper_decl(name: str, e: Spelled, field: str) -> str fails { std.
 /// Verified per-field effective `@align` and `@size` values for one WGSL struct.
 priv struct WgslPlan { priv eff_align: Vec<u64>, priv eff_size: Vec<u64> }
 
-/// Verify that a Blood/C `Placement` is representable as a WGSL `storage` struct (since WGSL
+/// Verify that a Bloody/C `Placement` is representable as a WGSL `storage` struct (since WGSL
 /// `@align` and `@size` can only widen above a member's natural alignment and size, never shrink),
 /// and compute the minimal effective `@align` / `@size` per field so every offset, `AlignOf(S)`,
-/// and `SizeOf(S)` equals Blood's layout.
+/// and `SizeOf(S)` equals Bloody's layout.
 priv fn wgsl_struct_plan(name: str, p: Placement) -> WgslPlan fails { std.meta.Refused } {
     let n: u64 = p.fields.len()
     if n == 0u64 { fail refuse("", "an empty struct has no WGSL layout") }
@@ -200,10 +200,10 @@ priv fn wgsl_struct_plan(name: str, p: Placement) -> WgslPlan fails { std.meta.R
         let ta: u64 = p.fields[i].target_align
         let ts: u64 = p.fields[i].target_size
         if off % ta != 0u64 {
-            fail refuse(p.fields[i].name, "WGSL `${p.fields[i].base}` requires ${ta}-byte alignment, but Blood places `${name}.${p.fields[i].name}` at offset ${off}")
+            fail refuse(p.fields[i].name, "WGSL `${p.fields[i].base}` requires ${ta}-byte alignment, but Bloody places `${name}.${p.fields[i].name}` at offset ${off}")
         }
         if ts > p.fields[i].size {
-            fail refuse(p.fields[i].name, "WGSL `${p.fields[i].base}` is ${ts} bytes, exceeding Blood's ${p.fields[i].size}-byte field `${name}.${p.fields[i].name}`")
+            fail refuse(p.fields[i].name, "WGSL `${p.fields[i].base}` is ${ts} bytes, exceeding Bloody's ${p.fields[i].size}-byte field `${name}.${p.fields[i].name}`")
         }
         natural_max = larger(natural_max, ta)
         let ea: u64 = larger(ta, p.fields[i].align)
@@ -214,7 +214,7 @@ priv fn wgsl_struct_plan(name: str, p: Placement) -> WgslPlan fails { std.meta.R
         eff_size.push(ts)
     }
     if natural_max > p.align {
-        fail refuse("", "WGSL requires ${natural_max}-byte alignment for struct `${name}`, exceeding Blood's ${p.align}-byte alignment; add `@align(${natural_max})` or use a 4-lane vector")
+        fail refuse("", "WGSL requires ${natural_max}-byte alignment for struct `${name}`, exceeding Bloody's ${p.align}-byte alignment; add `@align(${natural_max})` or use a 4-lane vector")
     }
     if p.fields[0u64].offset != 0u64 {
         fail refuse(p.fields[0u64].name, "WGSL requires the first field of `${name}` at offset 0")
@@ -224,7 +224,7 @@ priv fn wgsl_struct_plan(name: str, p: Placement) -> WgslPlan fails { std.meta.R
         let off: u64 = p.fields[i].offset
         let aligned: u64 = round_up(prev_end, eff_align[i], p.fields[i].name)?
         if aligned > off {
-            fail refuse(p.fields[i].name, "WGSL places `${name}.${p.fields[i].name}` at offset ${aligned}, past Blood's offset ${off}")
+            fail refuse(p.fields[i].name, "WGSL places `${name}.${p.fields[i].name}` at offset ${aligned}, past Bloody's offset ${off}")
         }
         if aligned < off {
             eff_size[i - 1u64] = off - p.fields[i - 1u64].offset
@@ -233,7 +233,7 @@ priv fn wgsl_struct_plan(name: str, p: Placement) -> WgslPlan fails { std.meta.R
     }
     let wgsl_size: u64 = round_up(prev_end, p.align, "")?
     if wgsl_size > p.size {
-        fail refuse("", "WGSL struct `${name}` is ${wgsl_size} bytes, exceeding Blood's ${p.size}-byte size")
+        fail refuse("", "WGSL struct `${name}` is ${wgsl_size} bytes, exceeding Bloody's ${p.size}-byte size")
     }
     if wgsl_size < p.size {
         let last: u64 = n - 1u64
@@ -269,11 +269,11 @@ priv fn hlsl_next_pad(mut seen: std.Set<str>, mut pad_idx: u64) -> str {
 }
 
 /// Emit explicit `uint16_t` / `uint` padding fields spanning `[from, to)` so D3D12
-/// `StructuredBuffer` and DXC `-fvk-use-scalar-layout` both match Blood's offsets with no
+/// `StructuredBuffer` and DXC `-fvk-use-scalar-layout` both match Bloody's offsets with no
 /// implicit padding. Fails closed on odd-byte holes since HLSL has no 1-byte scalar type.
 priv fn hlsl_push_pad(mut lines: str, mut seen: std.Set<str>, mut pad_idx: u64, mut scalar_align: u64, from: u64, to: u64, field: str) fails { std.meta.Refused } {
     let cur: u64 = from
-    if cur > to { fail refuse(field, "HLSL cursor ${cur} passed Blood offset ${to}") }
+    if cur > to { fail refuse(field, "HLSL cursor ${cur} passed Bloody offset ${to}") }
     let rem: u64 = to - cur
     if rem == 0u64 { return }
     if rem % 2u64 != 0u64 || cur % 2u64 != 0u64 {
@@ -321,10 +321,10 @@ priv fn hlsl_struct_body(name: str, p: Placement) -> HlslBody fails { std.meta.R
         let ta: u64 = p.fields[i].target_align
         let ts: u64 = p.fields[i].target_size
         if off % ta != 0u64 {
-            fail refuse(p.fields[i].name, "HLSL `${p.fields[i].base}` requires ${ta}-byte scalar alignment, but Blood places `${name}.${p.fields[i].name}` at offset ${off}")
+            fail refuse(p.fields[i].name, "HLSL `${p.fields[i].base}` requires ${ta}-byte scalar alignment, but Bloody places `${name}.${p.fields[i].name}` at offset ${off}")
         }
         if ts > p.fields[i].size {
-            fail refuse(p.fields[i].name, "HLSL `${p.fields[i].base}` is ${ts} bytes, exceeding Blood's ${p.fields[i].size}-byte field `${name}.${p.fields[i].name}`")
+            fail refuse(p.fields[i].name, "HLSL `${p.fields[i].base}` is ${ts} bytes, exceeding Bloody's ${p.fields[i].size}-byte field `${name}.${p.fields[i].name}`")
         }
         hlsl_push_pad(mut lines, mut seen, mut pad_idx, mut scalar_align, cursor, off, p.fields[i].name)?
         lines.push("    ${p.fields[i].base} ${p.fields[i].name}${p.fields[i].suffix}; // offset ${off}\n")

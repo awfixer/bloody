@@ -6,7 +6,7 @@
 #
 # Options:
 #   --harness NAME   Verification target: binsec (default) or wycheproof
-#   --blood PATH     Path or command name for the blood compiler (default: blood)
+#   --blood PATH     Path or command name for the bdc compiler (default: bdc)
 #   --cc PATH        C/LLVM compiler driver (default: $BLOOD_CC, clang, or cc)
 #   --objdump PATH   Disassembler (default: llvm-objdump, else objdump)
 #   --target TRIPLE  Target triple passed to `bdc build --target`
@@ -146,7 +146,7 @@ print_quoted_cmd() {
 }
 
 harness="binsec"
-blood_spec="blood"
+blood_spec="bdc"
 cc_spec="${BLOOD_CC:-}"
 objdump_spec=""
 target=""
@@ -433,7 +433,7 @@ if [ "$dry_run" -eq 1 ]; then
 fi
 
 command -v git >/dev/null 2>&1 || die_usage "git not found on PATH"
-blood_abs=$(resolve_cmd "$blood_spec" "blood compiler")
+blood_abs=$(resolve_cmd "$blood_spec" "bdc compiler")
 cc_abs=$(resolve_cmd "$cc_label" "C/LLVM compiler")
 
 objdump_abs=""

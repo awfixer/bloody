@@ -1,12 +1,12 @@
 #!/bin/sh
-# Run from site/concepts/home. Only the compile step needs Blood and wasm-ld.
+# Run from site/concepts/home. Only the compile step needs Bloody and wasm-ld.
 set -eu
 if [ "${1:-}" = compile ]; then
-    blood="${BLOOD:-blood}"
-    if [ ! -d .blood ]; then "$blood" load --stage-only .; fi
-    "$blood" check airlock
-    "$blood" test airlock
-    "$blood" build airlock --cdylib --target wasm32-unknown-unknown -o airlock.wasm
+    bdc="${BLOOD:-bdc}"
+    if [ ! -d .blood ]; then "$bdc" load --stage-only .; fi
+    "$bdc" check airlock
+    "$bdc" test airlock
+    "$bdc" build airlock --cdylib --target wasm32-unknown-unknown -o airlock.wasm
     exit
 fi
 dir=../dist/airlock-build

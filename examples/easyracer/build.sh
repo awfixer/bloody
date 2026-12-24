@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the standalone EasyRacer client binary from a Blood repository checkout.
+# Builds the standalone EasyRacer client binary from a Bloody repository checkout.
 # Usage: ./build.sh [output-path]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -9,10 +9,10 @@ case "$out" in
     /*) ;;
     *) out="$(pwd)/$out" ;;
 esac
-blood=${BLOOD:-blood}
-case "$blood" in
+bdc=${BLOOD:-bdc}
+case "$bdc" in
     /*) ;;
-    */*) blood="$(pwd)/$blood" ;;
+    */*) bdc="$(pwd)/$bdc" ;;
 esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -22,4 +22,4 @@ mkdir -p "$work/examples/easyracer"
 cp "$here/package.bd" "$work/examples/easyracer/"
 cp -R "$here/src" "$work/examples/easyracer/src"
 printf 'Workspace { members: ["std", "pkg/**", "examples/easyracer"] }\n' > "$work/workspace.bd"
-(cd "$work" && BLOOD_STD_STORE=0 "$blood" load --stage-only . && BLOOD_STD_STORE=0 "$blood" --frozen build --release easyracer.main -o "$out")
+(cd "$work" && BLOOD_STD_STORE=0 "$bdc" load --stage-only . && BLOOD_STD_STORE=0 "$bdc" --frozen build --release easyracer.main -o "$out")

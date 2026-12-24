@@ -1,0 +1,96 @@
+name: build-bdc-final
+
+# Build this commit's bdc-final binary through the pinned seed bridge on push and
+# same-repository pull requests. Only repository-owner-triggered runs execute, and
+# the workflow uses only local actions defined in .github/actions.
+#
+# The binary and its .sha256 checksum are attached to a prerelease asset:
+#   push:     tag bdc-final            -> bdc-final-linux-x86_64
+#   pull_request: tag bdc-final-pr-<N> -> bdc-final-linux-x86_64
+
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-bdc-final-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-bdc-final:
+    name: build bdc-final
+    if: >-
+      github.actor == github.repository_owner &&
+      (github.event_name == 'push' ||
+       github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        !github.event.pull_request.draft))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout source
+        uses: ./.github/actions/checkout-source
+        with:
+          token: ${{ github.token }}
+
+      - name: Build bdc-final
+        id: build
+        uses: ./.github/actions/build-bdc-final
+        with:
+          output: ${{ runner.temp }}/bdc-final-linux-x86_64
+          jobs: '3'
+
+      - name: Write checksum
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          chmod 0755 bdc-final-linux-x86_64
+          sha256sum bdc-final-linux-x86_64 > bdc-final-linux-x86_64.sha256
+          cat bdc-final-linux-x86_64.sha256
+
+      - name: Select release tag
+        id: release
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            tag="bdc-final-pr-${PR_NUMBER}"
+          else
+            tag="bdc-final"
+          fi
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Upload bdc-final asset
+        id: upload
+        uses: ./.github/actions/upload-release-asset
+        with:
+          token: ${{ github.token }}
+          tag: ${{ steps.release.outputs.tag }}
+          path: ${{ runner.temp }}/bdc-final-linux-x86_64
+          checksum-path: ${{ runner.temp }}/bdc-final-linux-x86_64.sha256
+          title: bdc-final CI build
+          notes: Automated bdc-final build from ${{ github.sha }} (${{ github.event_name }}).
+
+      - name: Job summary
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.build.outputs.version }}
+          BDC_SHA: ${{ steps.build.outputs.sha256 }}
+          URL: ${{ steps.upload.outputs.url }}
+        run: |
+          {
+            echo "### bdc-final built"
+            echo ""
+            echo "- version: \`$VERSION\`"
+            echo "- sha256: \`$BDC_SHA\`"
+            echo "- release tag: \`$TAG\`"
+            echo "- download: $URL"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -29,7 +29,7 @@ options:
   --rounds N                       rounds per engine, 1..15 (default: 3)
   --mutex fullmutex|nomutex|both   SQLite open mutex mode (default: fullmutex)
   --out JSON|-                     output JSON path (default: bench/bsqlite/out/bsqlite.json; - for stdout)
-  --blood PATH                     blood compiler binary path
+  --blood PATH                     bdc compiler binary path
   --bsqlite-so PATH                reuse a prebuilt libbsqlite.so
   --header PATH                    path to blood_sqlite.h when using --bsqlite-so
   --out-dir DIR                    directory for built binaries (default: bench/bsqlite/out)
@@ -589,22 +589,22 @@ m_kernel=$(uname -r)
 m_cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || getconf NPROCESSORS_ONLN 2>/dev/null) || m_cores=0
 case $m_cores in '' | *[!0-9]*) m_cores=0 ;; esac
 
-blood_path=
+bdc_path=
 if [ -n "$BLOOD_ARG" ]; then
     case $BLOOD_ARG in
-        */*) blood_path=$BLOOD_ARG ;;
-        *) blood_path=$(command -v "$BLOOD_ARG" 2>/dev/null) || blood_path= ;;
+        */*) bdc_path=$BLOOD_ARG ;;
+        *) bdc_path=$(command -v "$BLOOD_ARG" 2>/dev/null) || bdc_path= ;;
     esac
 elif [ -z "$BSQLITE_SO" ]; then
-    if command -v blood >/dev/null 2>&1; then
-        blood_path=$(command -v blood)
-    elif [ -n "${HOME:-}" ] && [ -x "$HOME/blood-head" ]; then
-        blood_path=$HOME/blood-head
+    if command -v bdc >/dev/null 2>&1; then
+        bdc_path=$(command -v bdc)
+    elif [ -n "${HOME:-}" ] && [ -x "$HOME/bdc-head" ]; then
+        bdc_path=$HOME/bdc-head
     fi
 fi
-blood_ver=
-if [ -n "$blood_path" ] && [ -x "$blood_path" ] && [ ! -d "$blood_path" ]; then
-    blood_ver=$("$blood_path" --version 2>&1 | sed -n '1p' | cut -c1-160) || blood_ver=
+bdc_ver=
+if [ -n "$bdc_path" ] && [ -x "$bdc_path" ] && [ ! -d "$bdc_path" ]; then
+    bdc_ver=$("$bdc_path" --version 2>&1 | sed -n '1p' | cut -c1-160) || bdc_ver=
 fi
 
 sq_ver=
@@ -625,7 +625,7 @@ if [ "$MUTEX" = "both" ]; then
     jq -n \
         --arg generated_at "$gen_at" \
         --arg os "$m_os" --arg arch "$m_arch" --arg kernel "$m_kernel" --argjson cores "$m_cores" \
-        --arg blood_path "$blood_path" --arg blood_ver "$blood_ver" \
+        --arg bdc_path "$bdc_path" --arg bdc_ver "$bdc_ver" \
         --arg sq_ver "$sq_ver" --arg mutex "$MUTEX" \
         --argjson rver "$RUNNER_VERSION" --argjson rounds "$ROUNDS" \
         --slurpfile fm "$WORK/mode-fullmutex.json" \
@@ -641,8 +641,8 @@ if [ "$MUTEX" = "both" ]; then
                      else "error" end),
             machine: { os: $os, arch: $arch, kernel: $kernel, cores: $cores },
             compiler: {
-                path: (if $blood_path == "" then null else $blood_path end),
-                version: (if $blood_ver == "" then null else $blood_ver end)
+                path: (if $bdc_path == "" then null else $bdc_path end),
+                version: (if $bdc_ver == "" then null else $bdc_ver end)
             },
             sqlite: { version: (if $sq_ver == "" then null else $sq_ver end), mutex: $mutex },
             runner: { name: "bench/bsqlite/run.sh", version: $rver, rounds: $rounds, mutex: $mutex },
@@ -667,7 +667,7 @@ else
     jq -n \
         --arg generated_at "$gen_at" \
         --arg os "$m_os" --arg arch "$m_arch" --arg kernel "$m_kernel" --argjson cores "$m_cores" \
-        --arg blood_path "$blood_path" --arg blood_ver "$blood_ver" \
+        --arg bdc_path "$bdc_path" --arg bdc_ver "$bdc_ver" \
         --arg sq_ver "$sq_ver" --arg mutex "$MUTEX" \
         --argjson rver "$RUNNER_VERSION" --argjson rounds "$ROUNDS" \
         --slurpfile p "$PRIMARY" \
@@ -679,8 +679,8 @@ else
             status: $m.status,
             machine: { os: $os, arch: $arch, kernel: $kernel, cores: $cores },
             compiler: {
-                path: (if $blood_path == "" then null else $blood_path end),
-                version: (if $blood_ver == "" then null else $blood_ver end)
+                path: (if $bdc_path == "" then null else $bdc_path end),
+                version: (if $bdc_ver == "" then null else $bdc_ver end)
             },
             sqlite: { version: (if $sq_ver == "" then null else $sq_ver end), mutex: $mutex },
             runner: { name: "bench/bsqlite/run.sh", version: $rver, rounds: $rounds, mutex: $mutex },

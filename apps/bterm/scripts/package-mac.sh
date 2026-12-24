@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build, bundle, sign, verify, and optionally install `Blood Terminal.app` on macOS.
+# Build, bundle, sign, verify, and optionally install `Bloody Terminal.app` on macOS.
 #
 # Usage:
 #   bash apps/bterm/scripts/package-mac.sh [OPTIONS]
 #
 # Options:
-#   --dev                  Build `Blood Terminal Dev.app` (com.anomaly.blood-terminal.dev)
+#   --dev                  Build `Bloody Terminal Dev.app` (com.anomaly.blood-terminal.dev)
 #   --release              Require timestamped hardened-runtime signing (no ad-hoc/dev fallback)
 #   --no-build             Reuse the existing staged binary at `<out>/bterm.stage`
 #   --stage-only <bin> <app.app>  Package an already-built binary into `<app.app>` without compiling
@@ -13,9 +13,9 @@
 #   --install [DIR]        Copy the verified bundle into DIR (default: /Applications) and register
 #   --update-bin <path>    Atomically install a standalone signed copy of the binary at <path>
 #   --out <dir>            Output staging directory (default: `<repo>/target/bterm-mac`)
-#   --blood <path>         Blood compiler binary (default: BLOOD env, `blood` on PATH, or
+#   --blood <path>         bdc compiler binary (default: BLOOD env, `bdc` on PATH, or
 #                          `~/.blood/toolchains/<tag>/blood` from `.github/release/seed.json`)
-#   --db <dir>             Blood store directory (default: `<out>/store`)
+#   --db <dir>             Bloody store directory (default: `<out>/store`)
 #   --id <bundle-id>       Override CFBundleIdentifier (also reads BTERM_BUNDLE_ID)
 #   --version <ver>        Override CFBundleShortVersionString (default: 0.1.0; BTERM_VERSION)
 #   --build-number <n>     Override CFBundleVersion (default: 1; BTERM_BUILD_NUMBER)
@@ -139,19 +139,19 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-[[ "$(uname -s)" == "Darwin" ]] || die "macOS (Darwin) is required to build Blood Terminal.app"
+[[ "$(uname -s)" == "Darwin" ]] || die "macOS (Darwin) is required to build Bloody Terminal.app"
 [[ "$DEV_MODE" == "1" && "$RELEASE_MODE" == "1" ]] && die_usage "--dev and --release are mutually exclusive"
 [[ "$STAGE_ONLY" == "1" && ( "$DO_INSTALL" == "1" || -n "$UPDATE_BIN" ) ]] && die_usage "--stage-only cannot be combined with --install or --update-bin"
 [[ "$RELEASE_MODE" == "1" && "$UNSIGNED" == "1" ]] && die_usage "--release cannot be combined with --unsigned"
 [[ "$RELEASE_MODE" == "1" && "$SIGN_ID" == "-" ]] && die_usage "--release cannot use ad-hoc signing (--sign-id -)"
 
 if [[ "$DEV_MODE" == "1" ]]; then
-  DISPLAY_NAME="Blood Terminal Dev"
-  BUNDLE_NAME="Blood Terminal Dev.app"
+  DISPLAY_NAME="Bloody Terminal Dev"
+  BUNDLE_NAME="Bloody Terminal Dev.app"
   BUNDLE_ID="${BUNDLE_ID_OVERRIDE:-com.anomaly.blood-terminal.dev}"
 else
-  DISPLAY_NAME="Blood Terminal"
-  BUNDLE_NAME="Blood Terminal.app"
+  DISPLAY_NAME="Bloody Terminal"
+  BUNDLE_NAME="Bloody Terminal.app"
   BUNDLE_ID="${BUNDLE_ID_OVERRIDE:-com.anomaly.blood-terminal}"
 fi
 
@@ -200,7 +200,7 @@ resolve_blood() {
     [[ -f "$BLOOD_BIN" && -x "$BLOOD_BIN" ]] || die "compiler not executable: $BLOOD_BIN"
     return
   fi
-  if cand="$(command -v -- blood 2>/dev/null || true)" && [[ "$cand" == */* ]]; then
+  if cand="$(command -v -- bdc 2>/dev/null || true)" && [[ "$cand" == */* ]]; then
     cand="$(abs_path "$cand")"
     if [[ -f "$cand" && -x "$cand" ]]; then
       BLOOD_BIN="$cand"
@@ -223,7 +223,7 @@ resolve_blood() {
       fi
     fi
   fi
-  die "could not locate blood compiler (pass --blood, put blood on PATH, or install the pinned toolchain)"
+  die "could not locate bdc compiler (pass --blood, put bdc on PATH, or install the pinned toolchain)"
 }
 
 resolve_signing() {

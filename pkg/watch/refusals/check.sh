@@ -1,22 +1,22 @@
 #!/bin/sh
-# Checks each fixture here on its own against the std the given `blood` mounts (outside a Blood
+# Checks each fixture here on its own against the std the given `bdc` mounts (outside a Bloody
 # checkout, the sealed `std-store` beside it or `$BLOOD_STD_STORE`): every one must be refused,
 # with the kind its first line ends on.
 #
-#   sh pkg/watch/refusals/check.sh [path/to/blood]
+#   sh pkg/watch/refusals/check.sh [path/to/bdc]
 set -u
 unset CDPATH BLOOD_DB
 BLOOD_DAEMON=0
 export BLOOD_DAEMON
-blood=${1:-blood}
+bdc=${1:-bdc}
 script_dir=$(dirname -- "$0") || exit 1
 here=$(cd -- "$script_dir" && pwd -P) || exit 1
 repo=$(cd -- "$here/../../.." && pwd -P) || exit 1
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=../../../tools/refusal-verdict.sh
 . "$repo/tools/refusal-verdict.sh"
-refusal_resolve_blood "$blood" || exit 1
-blood=$rv_blood
+refusal_resolve_blood "$bdc" || exit 1
+bdc=$rv_blood
 tmp=$(mktemp -d) || exit 1
 [ -n "$tmp" ] || exit 1
 cleanup() {
@@ -49,7 +49,7 @@ for f in "$here"/*.bd; do
     printf 'Package {\n    name: "watch"\n}\n' > "$pkg/package.bd" || exit 1
     cp -- "$f" "$pkg/$name.bd" || exit 1
     rc=0
-    out=$(cd -- "$pkg" && "$blood" --color never check 2>&1) || rc=$?
+    out=$(cd -- "$pkg" && "$bdc" --color never check 2>&1) || rc=$?
     if ! refusal_check_verdict "$name" "$rc" "$out" "$kind"; then
         fail=1
     fi

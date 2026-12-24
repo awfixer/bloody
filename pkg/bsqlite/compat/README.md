@@ -6,7 +6,7 @@ Pure-C11, ThinLTO-linked `libsqlite3` shared library backed by `pkg/bsqlite`. Ex
 
 ```sh
 mkdir -p build/inc
-BLOOD=/path/to/blood
+BLOOD=/path/to/bdc
 "$BLOOD" build bsqlite.cabi --cdylib --dev -o build/libbsqlite_hdr.so --emit-header build/inc/blood_sqlite.h
 BLOOD="$BLOOD" pkg/bsqlite/compat/build.sh --header build/inc/blood_sqlite.h --symlink -o build/libsqlite3.so.0
 ```
@@ -23,7 +23,7 @@ Pass `--dual` (`DUAL_EXPORT=1`) to also export `bsqlite_*` and the `blood_*` emb
 Pass `--prefix DIR` (or set `PREFIX=DIR`, optionally with `--install`) to stage a self-contained installation prefix without needing a system `sqlite3.h`:
 
 ```sh
-BLOOD=/path/to/blood pkg/bsqlite/compat/build.sh --prefix /path/to/prefix
+BLOOD=/path/to/bdc pkg/bsqlite/compat/build.sh --prefix /path/to/prefix
 ```
 
 Installed layout:

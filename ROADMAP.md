@@ -1,6 +1,6 @@
 # Bloody Migration Roadmap
 
-**Status:** Decisions recorded 2026-12-23 (owner: iResolved / maintainer). Phase 0 is complete. Phase 1 preflight is complete (seed re-host, legacy-name seed bridge with tests, mapping spec and deterministic tooling, pre-rename baseline verification). Phase 1a user-facing rename is complete; validation and the deferred-1b stale-name exception report are in [`migration/PHASE-1A-REPORT.md`](migration/PHASE-1A-REPORT.md). Phase 1b has not started.
+**Status:** Decisions recorded 2026-12-23 (owner: iResolved / maintainer). Phase 0 is complete. Phase 1 preflight is complete (seed re-host, legacy-name seed bridge with tests, mapping spec and deterministic tooling, pre-rename baseline verification). Phase 1a user-facing rename is complete, including the finish-checklist fixes and the 2026-12-24 scope amendment moving release/install packaging to Phase 1b; validation and the deferred-1b stale-name exception report are in [`migration/PHASE-1A-REPORT.md`](migration/PHASE-1A-REPORT.md). Phase 1b has not started.
 
 **Archive of removed pre-migration guidelines:** [`OLD_GUIDELINES.md`](OLD_GUIDELINES.md)
 
@@ -108,7 +108,7 @@ Mechanical and script-friendly, but broad. Split into two gated passes so failur
    - Update generated-output suffix conventions (`.pb.blood` / `.grpc.blood` → `.pb.bd` / `.grpc.bd`), file-type maps in tools (`apps/bgrep`, `apps/bbat`, `apps/blood-loc`, etc.), manifest batch globs, and discovery caches.
    - Update `tools/kaizen-check`, `apps/bdev` gates, drift tests, docs-budget/ratchet tables, and CI path filters (including dead `README.md`/`AGENTS.md` entries).
 4. **CLI, display, docs, and editor surfaces**
-   - `DRIVE_CLI_NAME` and `--version`/help/diagnostic prefixes → `bdc`; binary/install paths; release/PGO/dev naming (`bdc`, `bdc-dev`); release packaging names per D4.
+   - `DRIVE_CLI_NAME` and `--version`/help/diagnostic prefixes → `bdc`; compiler binary/help/version defaults in tooling and scripts (`bdc`, `bdc-dev` display naming). Release/install packaging, archive member/archive names, install-root paths, and the setup action are explicitly moved to Phase 1b by the scope amendment below.
    - Display strings, docs prose/examples, `docs/guide/examples.bd` (renamed from `examples.blood`), `docs/package.bd`, skills docs, editor language IDs/scopes (`source.bloody`, language id `bloody`), tree-sitter config, local queries, and site display references; delete external `tree-sitter-blood` mirror references (D5).
    - Rewrite test fixture paths and inline examples to `.bd`/`bdc`/Bloody; regenerate derived artifacts and guides from source rather than hand-editing generated files.
    - Do not yet rename internal namespace/package/entry, runtime/codegen symbols, env vars, hidden stores, tool names, or internal directory paths (Phase 1b).
@@ -119,6 +119,33 @@ Mechanical and script-friendly, but broad. Split into two gated passes so failur
    - Fresh clean-store rebuild through the seed bridge with zero undocumented `.blood`/manifest/CLI/docs/editor stale-name hits in 1a scope.
    - Full repository parse/check; focused and full test suites as feasible; drift tests, gate/style checks, editor drift tests; inspect rename diff for accidental prose/identifier damage.
    - Produce a stale-name exception report covering deferred 1b surfaces and approved exceptions (`OLD_GUIDELINES.md`, `LICENSE` copyright notice, seed bridge/oracle artifacts).
+
+**Phase 1a scope amendment (release/install naming, recorded 2026-12-24):**
+
+`ROADMAP.md` line 111 originally placed binary/install paths and release
+packaging names (`bdc`, `bdc-dev`) in Phase 1a, while `migration/MAPPING.md`
+listed release archive/member/install naming under the Phase 1b manual review.
+The conflict is resolved in favor of **Phase 1b** for release/install
+packaging:
+
+- **Reason:** the installer/release archive member and install-root contract
+  (`blood`/`bdev`, `blood-<ver>-<target>.*`, `~/.blood`, `share/blood/`,
+  `setup-blood`) shares one contract with the deferred Phase 1b hidden-state
+  (`~/.blood` → `~/.bdc`), tool-name (`bdev`/`blood-*` → `bdc-*`), and Windows
+  layout changes; splitting it across phases would leave the installer and
+  release automation half-renamed and unable to validate its own archives.
+  The pinned `v0.0.21` seed archive and bridge remain old-name inputs to the
+  same pipeline until Phase 4.
+- **1a state:** the compiler binary name/version/help surface itself is `bdc`
+  (`DRIVE_CLI_NAME`), and scripts/help/tool defaults in 1a scope invoke `bdc`.
+  Release archives, archive members, installer/install root, setup action, and
+  their tests/docs keep old `blood` names until the Phase 1b cutover.
+- **User-facing consequence:** downloads and installs continue to use
+  `blood-<ver>-<target>.*` archives, the `blood`/`bdev` member names, the
+  `setup-blood` action, and `~/.blood/bin` until Phase 1b lands; the visible
+  site install snippet is marked as the 1b cutover. This is logged as a
+  deferred 1a surface in `migration/PHASE-1A-REPORT.md` and tracked in the
+  Phase 1b checklist below.
 
 **Deliverables (1a):** checked-in mapping spec and migration scripts, user-facing renamed tree, updated manifests/gates/CI/editors/docs, green 1a validation report.
 
@@ -133,6 +160,7 @@ Mechanical and script-friendly, but broad. Split into two gated passes so failur
    - Remove old repo/tool URLs and references (`blood-lang.org`, `anomalyco/blood`, external tree-sitter mirror references); update docs, site, and release automation metadata.
 3. **Paths, tools, and infrastructure names**
    - Rename remaining paths containing `blood` (`skills/blood`, `editors/zed/languages/blood`, `apps/blood-*`, `tools/blood-*`, `bench/blood-test`, etc.) and tool names (`blood-dev`, `blood-loc`, `blood-sd`, `blood-suggest`, `blood-swift` → `bdc-*`).
+   - Complete the release/install packaging cutover moved from 1a: compiler archive `bdc-<ver>-<target>.*`, archive members `bdc`/`bdc-dev` (and D4 stage/PGO names), install root `~/.bdc` / Windows `Programs/Bloody` layout, `share/bdc/`, setup action rename to `setup-bdc`, `tools/install/**`, `tools/build-*-compiler-*`, `.github/release/*`, release/windows/bench workflows, installer/release tests, and the docs/site install snippets (`docs/releasing.md`, `docs/windows-bootstrap.md`, `skills/blood/SKILL.md`, `docs/guide/packages.md`, `site/Home.tsx`). Keep the pinned `v0.0.21` seed archive member names as the old-name seed/oracle exception.
    - Update workflows, release scripts, setup action, installers, site, skills, `THIRD-PARTY-NOTICES.md`, and `site/vendor` wasm asset names/references.
    - Prefer rewriting any non-Bloody/non-Zig helpers touched here in Bloody or Zig per D12, using Zig micro tools where practical.
 4. **Verification gates 1b**

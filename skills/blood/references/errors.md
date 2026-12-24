@@ -2,18 +2,8 @@
      run sh skills/blood/gen-errors > skills/blood/references/errors.md. -->
 # Checker diagnostics
 
-For checker and source-load reports, `bdc --json check` emits a compiler diagnostic report with `ok: bool`
-and `diagnostics: Vec<str>` containing sorted compact rendered diagnostic strings (no separate
-`code`, `span`, or `fix` fields). Query-engine host refusals (such as workspace discovery or
-manifest failures) return a host refusal object with `route: "query-v2"`, `ok: false`,
-`error: "workspace_refused"`, and `message` (exit 1, no `diagnostics`). Earlier refusals exit 2
-with smaller shapes: outside a project under default store selection (`--db` absent, `$BLOOD_DB`
-unset or empty, and no existing `.blood/` store), `bdc --json check` (and other store-opening
-verbs except `load` and standalone `--profdata` profiles) emits
-`{"ok":false,"error":"no_project","message":"..."}` (no `route`); past that check, `bdc --json build`
-without `ENTRY` reads the nearest enclosing `package.bd` first and returns only
-`{"ok":false,"error":"..."}` on failures such as a missing, unreadable, or malformed manifest or
-missing `entry:`. The table follows `compiler/ir/codes.bd` in declaration order.
+`bdc --json check` reports a code in `diagnostics[].code`, with an optional source `span`
+and `fix` hint. The table follows `compiler/ir/codes.bd` in declaration order.
 `blood.Name` derives the spelling of each code (for example, `Code.TypeMismatch` is
 `type_mismatch`) unless the variant overrides it.
 

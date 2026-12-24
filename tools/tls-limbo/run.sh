@@ -10,7 +10,7 @@ LIMBO_URL="https://raw.githubusercontent.com/C2SP/x509-limbo/${LIMBO_REV}/limbo.
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(CDPATH='' cd -- "${SCRIPT_DIR}/../.." && pwd)
 
-BLOOD_BIN="${BLOOD:-blood}"
+BLOOD_BIN="${BLOOD:-bdc}"
 RUNNER_BIN=""
 LIMBO_FILE=""
 CACHE_DIR=""
@@ -25,7 +25,7 @@ usage: tools/tls-limbo/run.sh [options] [-- <tls-limbo args>]
   --cache-dir DIR   Cache downloaded limbo.json under DIR
                     (default: ${XDG_CACHE_HOME:-${HOME}/.cache}/tls-limbo when HOME is set,
                     or a private temporary directory removed on exit when HOME is unset)
-  --blood BIN       Blood compiler binary (default: $BLOOD or blood)
+  --blood BIN       Bloody compiler binary (default: $BLOOD or bdc)
   --bin FILE        Use a prebuilt tls-limbo binary (skip staging/build)
   --skips FILE      Override skips.tsv path
   --xfail FILE      Override xfail.tsv path

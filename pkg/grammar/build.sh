@@ -5,7 +5,7 @@ set -eu
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 ROOT=$(CDPATH='' cd -- "$SCRIPT_DIR/../.." && pwd)
-BLOOD=${BLOOD:-blood}
+BLOOD=${BLOOD:-bdc}
 BLOOD_CPU=${BLOOD_CPU:-}
 DB=${DB:-}
 HEADER=${HEADER:-}

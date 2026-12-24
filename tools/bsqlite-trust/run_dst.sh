@@ -4,8 +4,8 @@
 #   tools/bsqlite-trust/run_dst.sh [--suite dst2|dst3|all] [--epochs N] [--steps N] [--seed U64] [--dump-dir DIR] [--dump-every N] [--max-failures N] [--only-epoch N] [--selftest-drop-sync] [--replay-check]
 #
 # Environment:
-#   BLOOD   Compiler binary (default: blood on PATH)
-#   BLOOD_CPU  Optional target CPU override forwarded to blood (e.g. x86-64-v3)
+#   BLOOD   Compiler binary (default: bdc on PATH)
+#   BLOOD_CPU  Optional target CPU override forwarded to bdc (e.g. x86-64-v3)
 #   OUT     Optional path to keep the built release binary
 set -eu
 unset CDPATH
@@ -65,10 +65,10 @@ if [ -n "$DUMP_DIR" ]; then
 fi
 
 if [ -z "${BLOOD:-}" ]; then
-    if command -v blood >/dev/null 2>&1; then
-        BLOOD=blood
+    if command -v bdc >/dev/null 2>&1; then
+        BLOOD=bdc
     else
-        echo "run_dst.sh: set BLOOD or put blood on PATH" >&2
+        echo "run_dst.sh: set BLOOD or put bdc on PATH" >&2
         exit 1
     fi
 fi

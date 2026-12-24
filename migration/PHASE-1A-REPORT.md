@@ -1,6 +1,8 @@
 # Phase 1a validation and stale-name report
 
-Status: Phase 1a user-facing rename executed on branch `main`.
+Status: Phase 1a user-facing rename completed on branch `main`, including the
+finish-checklist items (language registries, tree-sitter grammar identity,
+display sweep, script/tool defaults, and the release/install scope decision).
 
 This report records the Phase 1a execution, validation gates, and the remaining
 old-name surfaces that are deliberately deferred to Phase 1b or Phase 4 (or kept
@@ -24,90 +26,128 @@ as migration exceptions) per `ROADMAP.md` and `MAPPING.md`.
      `.bd`, plus suffix-length assumptions left over from the 6-byte `.blood`
      extension (`_tests.bd`, `/package.bd`, `/workspace.bd`, and bare file
      stems).
-2. **Manual review completed**:
-   - Extension logic: suffix lengths/checks updated for `.bd` in
-     `compiler/bir/symbol_id.bd`, `compiler/drive/cli/resolve.bd`,
-     `compiler/drive_core/workspace/manifest.bd`, `apps/bdev/gates/shape.bd`,
-     `tools/kaizen-check`, and every extension-matching script/gate reviewed.
-     File-type maps (`apps/bbat`, `apps/bdev/bench/cli/corpus.bd`,
-     `bench/scheduler-eval/runner/build.bd`), discovery/walk comments and error
-     messages, and test fixtures updated to `.bd`.
-   - CLI/display: `DRIVE_CLI_NAME` remains `bdc`; hardcoded `usage: bdc`,
-     help/retired-verb hints, `bdc load`/`bdc edit`/`bdc daemon` messages, guide
-     titles (`Bloody guide`, `Bloody std`), scaffold/refusal strings, update
-     notices, and runtime CLI tests updated.
-   - Docs/prose/examples: markdown code fences moved to `bd`; docs/guide/
-     skills prose and examples updated to Bloody/`bdc`/`.bd` (including
-     `docs/guide/examples.bd`, `docs/guide/testing.md`, `skills/blood`
-     examples/references, and generated `errors.md`).
-   - Editors (D5): local configs use `.bd`, `source.bloody`, language id
-     `bloody`; external `tree-sitter-blood` mirror references removed from
-     `editors/zed/extension.toml`, `editors/nvim/README.md`,
-     `editors/README.md`, `.gitignore`, and tree-sitter metadata; the external
-     mirror sync workflow was deleted. The Zed grammar entry points at the new
-     repository's `editors/tree-sitter` directory.
-   - CI/gates: `.github/workflows/ci.yml` path filters use `.bd`/`package.bd`/
-     `workspace.bd`, dead `README.md`/`AGENTS.md` entries removed; seed-vs-new
-     compiler invocations repaired for the staged seed bridge; crypto workflows
-     build a Stage-1 compiler through the bridge before running on `.bd`
-     sources. `tools/kaizen-check`, `tools/kaizen-check-test.sh`,
-     `tools/lint-ratchet.sh`, `tools/ci-select-compiler-tests*.sh`,
-     `tools/win-release-smoke.sh`, `apps/bdev/gates/{docs,shape,compat,symbol}.bd`,
-     `apps/bdev/ci/pkg_runner.bd` (`.bd:` source-location marker), and
-     `pkg/{http,watch}/refusals/check.sh` updated.
-   - Site display: visible `Blood` strings in non-vendored site sources and
-     metadata updated to `Bloody`; `watch.ts` recognizes `.bd`.
-   - Release/install compatibility: expected compiler `--version` prefix
-     checks in release/smoke/install tests updated to `bdc` (the new compiler's
-     `DRIVE_CLI_NAME`); installer/release archive member/archive renaming is
-     tracked below as deferred per the approved 1b manual-review list.
+2. **Language registries and extension pairs (finish checklist item 1)**:
+   - `apps/bbat/detect.bd`: language display name `Bloody`, extensions
+     `bd,b2`; `parse_lang_name` and `--list-languages` tests now assert
+     `Bloody`/`.bd` -> `Lang.Blood`.
+   - `apps/blood-loc/lang.bd`: display name `Bloody`, extension `bd`, packed
+     extension key `0x6264` (`bd`); tests updated for `main.BD`, `a.BD`,
+     `Bloody` display, and `-t bd,rs`.
+   - `apps/bgrep/walk/types.bd`: user-facing type renamed from `blood` to
+     `bloody` (`*.bd`); output/walk tests updated. `apps/bfd` and `apps/bproto`
+     uppercase-extension fixtures (`BLOOD`, `PB.BLOOD`) also moved to `.BD`.
+3. **Tree-sitter grammar identity (D5, finish checklist item 2)**:
+   - `editors/tree-sitter/grammar.js` grammar name is `bloody`.
+   - `editors/tree-sitter/src/scanner.c` exports
+     `tree_sitter_bloody_external_scanner_*`; parser regenerated locally with
+     `npx tree-sitter generate` (generated `parser.c` exposes
+     `tree_sitter_bloody` and references the matching scanner symbols).
+   - `compiler/syntax/editor_drift_tests.bd` has a grammar-identity drift test
+     checking `grammar.js`, scanner prefix, `tree-sitter.json`, and Zed
+     `extension.toml`/`config.toml` all agree on `bloody`; stale TextMate
+     display expectations (`Blood`/`blood`) were updated to `Bloody`/`bloody`.
+4. **User-facing display sweep (finish checklist item 3)**:
+   - Compiler/guide output: `compiler/diag/render/human.bd` guide heading uses
+     `Bloody Guide` and help title uses `bdc`; `apps/bdev/skill/guide.bd`
+     defines `Bloody Guide`/`Bloody Std`; `compiler/drive/guide_data.bd` and
+     `skills/blood/references/errors.md` regenerated from source.
+   - Apps/tools: all `.bd` display/diagnostic/help prose moved from `Blood` to
+     `Bloody` (bbat, blood-loc, bfd, bgrep, bterm themes/title/help/tests,
+     bdev release catalog and `.github/release/tools.json` summaries, bduct,
+     bwc, bhash, bjq, package prose, etc.); `apps/bdev/bench/cli/suite.bd` help
+     names the `bdc` compiler default. `apps/bterm` app icon metadata and macOS
+     package display names use `Bloody Terminal`.
+   - Docs/site: `docs/guide/examples.bd`, `docs/assets/bloody.svg`, and
+     landing-page command (`$ bdc edit pkg/csv/parse.bd`) updated. The visible
+     `site/Home.tsx` `$HOME/.blood/bin` install snippet is explicitly marked as
+     the Phase 1b cutover (see scope amendment below).
+   - Markdown guide fences use `bd`; `apps/bdev/kaizen/docs_drift.bd` and its
+     tests now check `bd`/`bloody` fences so guide examples are gated.
+5. **Scripts and tool defaults (finish checklist item 4)**:
+   - Compiler default/search/help moved to `bdc` in example/bench/site scripts,
+     `pkg/http`, `pkg/watch`, `pkg/bsqlite`, `pkg/grammar`, `site/universe`,
+     `skills/blood/check-examples`, `tools/ui-preview`, `tools/lint-ratchet`,
+     `tools/tls-*`, `tools/bsqlite-trust`, `tools/verify/windows-abi`, and
+     `bench/wasm/resolver-probe`.
+   - `bench/scheduler-eval` runner version parsing matches `bdc ` and its help
+     default is `bdc`; `bench/tui-stack/run.sh` parses `bdc`, validates
+     `blood_version` with the `bdc ` prefix, and its selftest expects `bdc`.
+   - `apps/bdev` compiler defaults (`default_blood_bin`,
+     `bootstrap_exe_name`, bench cli/run PATH search, usage help), `apps/bdev`
+     CI package/seed default, `tools/binsec`/`ctgrind` help, and
+     `tools/blood-swift/src/derive.bd` invocation now name `bdc`; tool CLI
+     defaults in `tools/blood-suggest`, `tools/blood-swift`, and
+     `tools/diff-fuzz` are `bdc`.
+   - Compiler CLI diagnostic prefixes in toolchain dispatch/update/manage,
+     host exec paths, runner guard notices, and `emit/native/dev` now print
+     `bdc:` (runtime trap/failure/blame prefixes remain deferred to 1b).
+6. **Release/install naming scope decision (finish checklist item 5)**:
+   - Resolved the `ROADMAP.md` vs `MAPPING.md` conflict in favor of moving
+     release/install packaging to **Phase 1b**, recorded in the
+     `ROADMAP.md` Phase 1a scope amendment (2026-12-24) and reflected in
+     `MAPPING.md`. Reason: archive/member/install-root/setup-action naming
+     shares one contract with deferred 1b hidden-state (`~/.blood` -> `~/.bdc`),
+     tool-name (`bdev`/`blood-*` -> `bdc-*`), and Windows layout changes; the
+     pinned `v0.0.21` seed archive/bridge remains an old-name input until
+     Phase 4. User-facing consequence: releases/installers still use
+     `blood-<ver>-<target>.*` archives, `blood`/`bdev` members, `setup-blood`,
+     and `~/.blood/bin` until the Phase 1b cutover. The Phase 1b checklist now
+     explicitly includes this cutover.
+7. **Minor residue (finish checklist item 6)**:
+   - `apps/bfzf/bfzf_tests.bd` `.blood` fixture changed to `.bd`.
+   - `compiler/drive/read/map_tests.bd` raw-identifier test uses
+     `foo.r#bloody -> foo.bloody` so no stale `.blood` extension token remains
+     and `audit 1a` is mechanical-clean.
+   - Cosmetic comments in `compiler/drive/cli_tests.bd` and
+     `apps/bdev/ci/clean_room.bd` updated.
 
 ## Validation
 
 Commands run from repository root unless noted:
 
-- `zig test migration/bloody-migrate.zig` — all 5 tests passed.
-- `sh migration/bloody-migrate-test.sh` — 1a/1b fixture integration test PASS.
+- `zig test migration/bloody-migrate.zig` (Zig 0.17.1) — all 5 tests passed.
+- `sh migration/bloody-migrate-test.sh` (Zig 0.17.1) — 1a/1b fixture
+  integration test PASS.
 - `zig run -O ReleaseSafe migration/bloody-migrate.zig -- audit 1a` — clean
   (0 path changes, 0 content-changed files).
 - `sh tools/stage-bootstrap-ws-test.sh` — PASS (identity, legacy translation,
   delimiter handling, ambiguous/missing manifest refusals).
-- `sh tools/install/install_sh_test.sh` — 34/34 PASS.
-- `sh tools/check-release-tarball-test.sh` — 167/167 controls behaved
-  (1 skipped: no Windows `clang`/`lld-link` toolchain on this host).
-- `sh tools/stage-compiler-share-test.sh` — PASS.
-- `sh tools/ci-select-compiler-tests-test.sh` — 224 passed, 0 failed.
+- Local tree-sitter generate/parse/highlight for `.bd` — parser/scanner compile
+  and expose `tree_sitter_bloody`/`tree_sitter_bloody_external_scanner_*`;
+  `tree-sitter parse`/`highlight` succeed on `docs/guide/examples.bd`.
 - `sh tools/kaizen-check-test.sh` — 402 passed, 0 failed.
-- `sh tools/kaizen-check` — exit 0 (all hard gates pass; docs drift 28 pages
-  clean after regenerating `compiler/drive/guide_data.bd`).
-- Fresh seed-bridge compiler build (`tools/stage-bootstrap-ws.sh` → pinned
-  `v0.0.21` seed → `/tmp/opencode/bdc-new`): succeeded, reporting
-  `bdc 0.0.21 (#f5f3d4b4, store vintage #84dcf744)`.
-- Built `bdev` with the new compiler and regenerated
-  `compiler/drive/guide_data.bd` via `bdev gen-guide --out`.
-- New compiler repo check: `bdc-new check --db … .` — `ok: check` (exit 0).
-- Focused compiler tests (`cli_tests`, `cli/new_tests`, `skill_drift_tests`,
-  `read_tests`, and profile `asm_diff`/`compare`/`measure`/`render` tests):
-  202/204 passed on the first run; both failures were fixed in follow-up
-  commits (`std_store_exe_suffix` accepts the `bdc-` development binary
-  prefix, and the skill-drift README assertion matches the rewritten README).
-  `skill_drift_tests` now passes in full; `cli_tests` passes 58 cases and its
-  remaining filesystem test fails only because this NixOS host has no
-  `/bin/ln` (the test shells out to `/bin/ln` directly, unrelated to the
-  rename).
-- Tool test batch:
-  - `compiler/drive/read/map_tests.bd` initially exposed one more accidental
-    rename (`foo.r#blood` normalized symbol expectation was rewritten to
-    `foo.bd`); restored to `foo.blood` and rerun: 18 passed, 0 failed.
-  - `apps/blood-tools/blood_tools_tests.bd`: 57/63 passed; the 6 failures are
-    host-specific (the tests hardcode `PATH=...:/usr/bin:/bin` and
-    `/bin/ln`/`/bin/echo`, which do not exist on this NixOS host, so shim
-    fallback/real-tool discovery is disabled).
-  - Standalone tool packages (`tools/binsec`, `tools/blood-suggest`,
-    `tools/blood-swift`, `tools/ctgrind`) declare their own workspaces without
-    `std`, so the root `bdc test` refuses those targets as unknown; their
-    sources are covered by the Phase 1a mechanical/manual review and member
-    repair, not by this host's standalone test invocation.
+- `sh tools/ci-select-compiler-tests-test.sh` — 224 passed, 0 failed.
+- `sh tools/tui-stack/run.sh --selftest` — selftest ok.
+- `sh tools/install/install_sh_test.sh` — 34/34 PASS.
+
+### Rebuilt compiler and test sweep
+
+- Fresh clean-store seed-bridge build (`tools/stage-bootstrap-ws.sh` -> pinned
+  `v0.0.21` seed -> `/tmp/opencode/bdc-final`): succeeded; the rebuilt binary
+  reports `bdc 0.0.21 (#093e3ef3, store vintage #84dcf744)`.
+- `bdc-final guide`, `guide std`, `guide list`, `guide list --json` checked:
+  headings/list JSON titles use `Bloody`; `apps/bdev` rebuilt with the new
+  compiler and regenerated `compiler/drive/guide_data.bd` and
+  `skills/blood/references/errors.md`.
+- Focused tests on the rebuilt compiler:
+  - `apps/blood-loc/loc_tests.bd` — 45 executed, 45 passed.
+  - `compiler/syntax/editor_drift_tests.bd` — 8 executed, 8 passed.
+  - `apps/bbat/bbat_cli_render_tests.bd` — 117/118 initially; the one failure
+    was a host-specific `/usr/bin/true` path assumption on NixOS (the test was
+    changed to `/bin/sh -c 'exit 0'`/`'exit 1'`, not rerun locally).
+- Local validation was stopped by the maintainer due host resource
+  constraints; the full repository check/test sweep is intended to run via CI.
+- New `.github/workflows/build-bdc-final.yml` builds `bdc-final` through the
+  seed bridge on push and same-repo pull requests (owner-triggered only), using
+  only local actions under `.github/actions/`, and uploads
+  `bdc-final-linux-x86_64` plus its `.sha256` to a downloadable prerelease
+  asset (`bdc-final` on push, `bdc-final-pr-<N>` on PRs).
+
+### Open validation work
+
+- Run the full feasible repository check/test sweep against a freshly built
+  `bdc-final` in CI (including the bbat/loc/editor-drift/guide/bgrep/bdev/
+  scheduler/install/tarball and gate suites listed in the finish checklist).
 
 ## Approved exceptions (both phases)
 
@@ -122,18 +162,21 @@ Commands run from repository root unless noted:
   Phase 4.
 - `.github/release/seed.sh` — fetches/unpacks the pinned old-name `v0.0.21`
   seed archive (literal `blood` binary); remove at Phase 4/oracle end.
-- `tools/README.md` seed-bridge line describing the temporary `.bd` → legacy
+- `tools/README.md` seed-bridge line describing the temporary `.bd` -> legacy
   `.blood` view.
 
 ## Deferred old-name surfaces (Phase 1b / Phase 4)
 
-These are intentionally **not** renamed by Phase 1a per D1/D3/D11 and the 1b
-manual-review list in `MAPPING.md`; they are not 1a defects.
+These are intentionally **not** renamed by Phase 1a per D1/D3/D11, the 1a
+release/install scope amendment, and the 1b manual-review list in `MAPPING.md`;
+they are not 1a defects.
 
 - **Internal identifiers/symbols**: `blood.*` namespaces, package `"blood"`,
   entry `blood.drive.main`, `blood_core`, `blood_*`, `__blood_*`, `@blood$$`,
   `@__blood_*`, `@blood_*`, `DepSource.Blood`/`.Blood`, `rt-prefix blood`,
-  `libblood_*` runtime names, and corresponding tests/fixtures.
+  `libblood_*` runtime names, language-enum internal variants (`Lang.Blood`,
+  `CFamKind.Blood`, `ServiceCost.Blood`, `SretAccess.Blood`, `NativeEntry.Blood`,
+  `pkg/syntax/syntax.bd`), and corresponding tests/fixtures.
 - **Environment and hidden state**: `BLOOD_*`/`B2_*` env vars, `.blood/`,
   `.blood-db/`, `~/.blood`, `~/.cache/blood`, `%LOCALAPPDATA%\blood`, and
   hidden temp/state names (`.blood-rewrite`, `.blood-tmp-*`, `.blood-test`,
@@ -144,17 +187,24 @@ manual-review list in `MAPPING.md`; they are not 1a defects.
   `blood-loc`/`blood-sd`/`blood-tools`/`blood-suggest`/`blood-swift`,
   `--blood` tool flags, `blood-lint.json`, and internal tool package names
   (`blood_loc.main`, `blood_sd.main`, etc.).
-- **Release/install packaging and automation naming** (listed in the 1b
-  manual-review section): compiler archives `blood-<ver>-<target>.*`, archive
-  members `blood`/`bdev.exe`, `share/blood/`, install root `~/.blood` /
-  `%LOCALAPPDATA%\Programs\Bloody` layout, Windows/Linux installer member and
+- **Release/install packaging and automation naming** (moved from 1a to 1b by
+  the ROADMAP scope amendment, 2026-12-24; includes the old 1b manual-review
+  list): compiler archives `blood-<ver>-<target>.*`, archive members
+  `blood`/`bdc-dev`/`bdev.exe`, `share/blood/`, install root `~/.blood` /
+  `%LOCALAPPDATA%\Programs\Blood` layout, Windows/Linux installer member and
   archive names, `tools/install/**` scripts/tests, `tools/build-*-compiler-*`,
-  `.github/release/*.sh`, setup action name/path, PGO artifact filenames,
-  CI stage/artifact names (`blood-stage1`, `blood-pr`, `blood-binsec-receipt`,
+  `.github/release/*.sh`, setup action name/path, PGO artifact filenames, CI
+  stage/artifact names (`blood-stage1`, `blood-pr`, `blood-binsec-receipt`,
   cache keys), and toolchain auto-update archive/member paths in
   `compiler/drive_core/toolchain/{manage,dispatch,update}.bd` and tests.
   Version-prefix expectations for newly built compilers were already moved to
   `bdc` so archives built from this tree pass their own smoke checks.
+  Docs/site install snippets still on the old surface until this cutover:
+  `docs/releasing.md`, `docs/windows-bootstrap.md`, `skills/blood/SKILL.md`
+  install section, `docs/guide/packages.md` env/store lines, `site/Home.tsx`
+  (`$HOME/.blood/bin`, marked with a 1b cutover comment), `site/build.ts` /
+  `site/worker.ts` URLs, and `bench/README.md`/`pkg/bsqlite/compat/README.md`
+  remaining old-name path examples where they describe the deferred contract.
 - **Runtime/diagnostic message prefixes** (`blood failure:`, `blood trap:`,
   `blood blame:`, `blood crash:`, `blood lockdep:`) and their docs/tests:
   `compiler/llvm/llvm_rt_prelude.bd`, `compiler/llvm/llvm_crash_unwind.bd`,
@@ -172,8 +222,12 @@ manual-review list in `MAPPING.md`; they are not 1a defects.
   internal assets (`blood_*` wasm symbols, CSS/DOM classes), and site/README
   references (D3/D1 1b).
 - **Vendored/UI internals**: `site/vendor/**`, `pkg/ui/**` (`org.bloodlang.ui`,
-  `.blood-*` CSS/DOM names), `tools/ui-preview` classes, and `pkg/ui/tokens`
-  generated names (1b folder overrides).
+  `.blood-*` CSS/DOM names, native shell display strings/tests),
+  `tools/ui-preview` classes, and `pkg/ui/tokens` generated names (1b folder
+  overrides).
+- **Historical benchmark receipts/notes**: `bench/receipts/**`,
+  `bench/manifest.json`, and sibling source-comment twins under `bench/`
+  (records of earlier runs and non-user-facing benchmark sources).
 - **Docs that describe deferred installer/archive/store surfaces**:
   `docs/releasing.md`, `docs/windows-bootstrap.md`, `docs/guide/packages.md`
   installer/env lines, `skills/blood/SKILL.md` install section, and

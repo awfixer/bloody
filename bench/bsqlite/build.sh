@@ -8,7 +8,7 @@ SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd) || exit 2
 REPO=$(cd "$SCRIPT_DIR/../.." && pwd) || exit 2
 
 OUT_DIR=$SCRIPT_DIR/out
-BLOOD_ARG=${BLOOD:-}
+BDC_ARG=${BLOOD:-}
 BSQLITE_SO=
 HEADER_ARG=
 CC_ARG=${CC:-}
@@ -22,7 +22,7 @@ bench_v2_sqlite, and bench_v2_driver into --out-dir.
 
 options:
   --out-dir DIR       output directory (default: bench/bsqlite/out)
-  --blood PATH        blood compiler binary path (default: $BLOOD, blood, ~/blood-head)
+  --blood PATH        bdc compiler binary path (default: $BLOOD, bdc, ~/bdc-head)
   --bsqlite-so PATH   reuse a prebuilt libbsqlite.so instead of building pkg/bsqlite
   --header PATH       path to blood_sqlite.h when using --bsqlite-so
   --cc PATH           C11 compiler (default: $CC, clang-23, clang, gcc)
@@ -49,8 +49,8 @@ while [ $# -gt 0 ]; do
     case $1 in
         --out-dir) [ $# -ge 2 ] || die "--out-dir needs a value"; OUT_DIR=$2; shift 2 ;;
         --out-dir=*) OUT_DIR=${1#*=}; shift ;;
-        --blood) [ $# -ge 2 ] || die "--blood needs a value"; BLOOD_ARG=$2; shift 2 ;;
-        --blood=*) BLOOD_ARG=${1#*=}; shift ;;
+        --blood) [ $# -ge 2 ] || die "--blood needs a value"; BDC_ARG=$2; shift 2 ;;
+        --blood=*) BDC_ARG=${1#*=}; shift ;;
         --bsqlite-so) [ $# -ge 2 ] || die "--bsqlite-so needs a value"; BSQLITE_SO=$2; shift 2 ;;
         --bsqlite-so=*) BSQLITE_SO=${1#*=}; shift ;;
         --header) [ $# -ge 2 ] || die "--header needs a value"; HEADER_ARG=$2; shift 2 ;;
@@ -94,32 +94,32 @@ resolve_cc() {
     die "no C11 compiler found (tried clang-23, clang, gcc)"
 }
 
-resolve_blood() {
-    if [ -n "$BLOOD_ARG" ]; then
-        case $BLOOD_ARG in
+resolve_bdc() {
+    if [ -n "$BDC_ARG" ]; then
+        case $BDC_ARG in
             */*)
-                rb_p=$(to_abs_path "$BLOOD_ARG")
-                [ -x "$rb_p" ] && [ ! -d "$rb_p" ] || die "blood compiler not executable: $rb_p"
+                rb_p=$(to_abs_path "$BDC_ARG")
+                [ -x "$rb_p" ] && [ ! -d "$rb_p" ] || die "bdc compiler not executable: $rb_p"
                 printf '%s\n' "$rb_p"
                 return 0
                 ;;
             *)
-                rb_p=$(command -v "$BLOOD_ARG" 2>/dev/null) || die "blood compiler not found: $BLOOD_ARG"
-                [ -x "$rb_p" ] && [ ! -d "$rb_p" ] || die "blood compiler not executable: $rb_p"
+                rb_p=$(command -v "$BDC_ARG" 2>/dev/null) || die "bdc compiler not found: $BDC_ARG"
+                [ -x "$rb_p" ] && [ ! -d "$rb_p" ] || die "bdc compiler not executable: $rb_p"
                 printf '%s\n' "$rb_p"
                 return 0
                 ;;
         esac
     fi
-    if command -v blood >/dev/null 2>&1; then
-        command -v blood
+    if command -v bdc >/dev/null 2>&1; then
+        command -v bdc
         return 0
     fi
-    if [ -n "${HOME:-}" ] && [ -x "$HOME/blood-head" ] && [ ! -d "$HOME/blood-head" ]; then
-        printf '%s\n' "$HOME/blood-head"
+    if [ -n "${HOME:-}" ] && [ -x "$HOME/bdc-head" ] && [ ! -d "$HOME/bdc-head" ]; then
+        printf '%s\n' "$HOME/bdc-head"
         return 0
     fi
-    die "no blood compiler found (pass --blood or set BLOOD)"
+    die "no bdc compiler found (pass --blood or set BLOOD)"
 }
 
 CC_BIN=$(resolve_cc)
@@ -172,7 +172,7 @@ if [ -n "$BSQLITE_SO" ]; then
     fi
     note "reusing $so_src"
 else
-    BLOOD_BIN=$(resolve_blood)
+    BDC_BIN=$(resolve_bdc)
     [ -d "$REPO/std" ] || die "std directory missing: $REPO/std"
     [ -d "$REPO/pkg/bsqlite" ] || die "pkg/bsqlite directory missing: $REPO/pkg/bsqlite"
     STAGE=$(mktemp -d "${TMPDIR:-/tmp}/bench-bsqlite-stage.XXXXXX") || die "cannot create staging dir"
@@ -192,10 +192,10 @@ else
         done
     fi
 
-    note "building libbsqlite.so with $BLOOD_BIN"
+    note "building libbsqlite.so with $BDC_BIN"
     if ! (
         cd "$STAGE/ws" || exit 2
-        "$BLOOD_BIN" --db "$STAGE/db" build --release --cdylib bsqlite.cabi \
+        "$BDC_BIN" --db "$STAGE/db" build --release --cdylib bsqlite.cabi \
             --emit-header "$OUT_DIR/blood_sqlite.h" \
             -o "$OUT_DIR/libbsqlite.so"
     ) >"$STAGE/build.log" 2>&1; then
