@@ -14,7 +14,17 @@ Phase 1a migration artifacts live here. The rules and manual-review lists are in
       skills, editors, CI filters, gates, and test fixtures; accidental
       mechanical member-access damage and `.bd` suffix lengths repaired.
 - [x] Validation run and recorded in [`PHASE-1A-REPORT.md`](PHASE-1A-REPORT.md).
-- [ ] Phase 1b internal / ABI / state cutover (not started).
+- [x] Phase 1b internal / ABI / state cutover — mechanical core applied and
+      committed (133 path renames, ~2,942 content rewrites; `audit 1b`
+      mechanical-clean); manual-review checkpoint committed across compiler,
+      std, apps, tools, pkg, skills, editors, release/install packaging, site,
+      docs, and workflows; seed bridge updated for the post-1b tree (realm
+      translation `bloody.*` → `blood.*` for the pinned seed, verified with a
+      full-closure seed `check`: exit 0, 0 rejections) and added to CI.
+      Heavy validation (seed-bridge rebuild, full workspace check, test and
+      drift lanes) is delegated to CI (`ci.yml` stage1-build / apps-check /
+      test lanes plus `build-bdc-final.yml`); the Phase 1b report
+      (`PHASE-1B-REPORT.md`) is to be finalized from the CI run results.
 
 ## Preflight status (done)
 

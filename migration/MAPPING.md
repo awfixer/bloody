@@ -31,6 +31,8 @@ mechanical rewrites:
 | `migration/**` | Mapping spec and tooling contain old tokens |
 | `tools/stage-bootstrap-ws.sh`, `tools/stage-bootstrap-ws-test.sh` | Seed bridge translates renamed trees back to `.blood` for the pinned seed; remove in Phase 4 |
 | `.github/release/seed.sh` | Fetches and unpacks the pinned old-name seed archive (old binary is literally `blood`); env vars updated manually in Phase 1b |
+| Seed-facing tokens in release/CI scripts | `tools/build-linux-compiler-release.sh`, `.github/release/build.sh`, and workflows keep literal `blood` seed-binary/entry/archive-member names (and mirror `BLOOD_*` env for the seed) until Phase 4 removes the seed window |
+| Legacy `.blood` forbidden segments | Post-1b cache/store guards forbid the legacy `.blood` name (case-folded) fail-closed so pre-1b stores are never adopted; test fixtures deliberately exercise it |
 
 Additional Phase 1a exceptions: `tools/install/**` and the release/install
 packaging contract (`blood-<ver>-<target>.*` archives, `blood`/`bdev` archive
