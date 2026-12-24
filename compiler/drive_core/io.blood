@@ -1,0 +1,77 @@
+/// Shared I/O and backing-store fault types, canonical I/O error formatters, and the
+/// effective-uid cache helper.
+namespace blood.drive_core;
+
+/// An I/O call failed: the path and the OS error number (0 when not from the OS).
+pub struct IoFailed { path: str, code: i32 }
+
+priv fn io_detail_with_errno(code: i32) -> str {
+    if code <= 0 {
+        return "I/O error"
+    }
+    let e = std.os.Errno { code }
+    let name = e.name()
+    if name == "" {
+        "I/O error (errno $code)"
+    } else {
+        "${e.message()} ($name, errno $code)"
+    }
+}
+
+/// Human-readable description of `kind`. `Denied` merges `EACCES` and `EPERM` and
+/// `UnexpectedEof` has no OS errno, so both keep `kind.message()` without fabricating a
+/// potentially wrong errno; every exact OS kind uses the errno table for consistent wording.
+priv fn io_kind_text(kind: std.sys.IoKind) -> str {
+    if kind is .Denied | .UnexpectedEof {
+        return kind.message()
+    }
+    io_detail_with_errno(fs_code(kind))
+}
+
+/// Canonical one-line I/O fault text for `err`, falling back to `fallback_path` when `err.path`
+/// is empty. Includes the failing path (when non-empty), the error description, and the exact
+/// errno symbol/number whenever `err.kind` uniquely determines it.
+pub fn io_error_text(err: std.sys.IoError, fallback_path: str = "") -> str {
+    let path = if err.path != "" { err.path } else { fallback_path }
+    let detail = io_kind_text(err.kind)
+    if path != "" { "$path: $detail" } else { detail }
+}
+
+/// Canonical one-line I/O fault text for a raw OS errno `code` and `path`, preserving the
+/// exact errno (including `EPERM` vs `EACCES`).
+pub fn io_code_text(path: str, code: i32) -> str {
+    let detail = io_detail_with_errno(code)
+    if path != "" { "$path: $detail" } else { detail }
+}
+
+/// A record or file is not what its frame, key or index says (truncated tail, bad Pack, wrong key).
+pub struct Corrupt { what: str, at: u64 }
+
+/// The backing store at `dir` (the std-store a project mounts) is one this compiler cannot read:
+/// the store refusing it is never the one at fault.
+pub struct BackingRefused { dir: str, fault: BackingFault }
+
+/// Why `open_backed` refused a backing store.
+pub enum BackingFault {
+    /// Its `main` head records another compiler's store vintage.
+    Vintage { expected: blood.Hash, recorded: blood.Hash }
+    /// Its `main` head or its packs do not decode.
+    Unreadable { what: str, at: u64 }
+}
+
+/// One line blaming the backing store `r` names (the std-store), never the project store mounting
+/// it: what this compiler could not accept and the command that rebuilds it.
+pub fn backing_refused_summary(r: BackingRefused) -> str {
+    let why: str = match r.fault {
+        BackingFault.Vintage { expected, recorded } =>
+            "was built by a different compiler (its store vintage ${short_hash(recorded)}, this compiler's ${short_hash(expected)}, the `store vintage` `blood --version` prints)"
+        BackingFault.Unreadable { what, at } =>
+            "cannot be read by this compiler ($what at byte $at: another compiler's format or a damaged copy)"
+    }
+    "std-store ${r.dir} $why; rebuild it with this compiler from its Blood source checkout, `blood build --std-store DIR` into an empty DIR, then replace ${r.dir} with DIR or set BLOOD_STD_STORE=DIR"
+}
+
+pub fn dir_cache_euid() -> u32 {
+    if std.os.target() is .Windows | .Wasm { return 0u32 }
+    host_geteuid()
+}
