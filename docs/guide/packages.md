@@ -9,10 +9,10 @@ Package {
     name: "app"
     entry: "app.main" // `bdc run` starts this
     deps: [
-        Dep { name: "regex", source: .Blood }
-        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "regex", source: .Bloody }
+        Dep { name: "http", source: .Bloody, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
     ]
-    test_deps: [Dep { name: "verify", source: .Blood }]
+    test_deps: [Dep { name: "verify", source: .Bloody }]
     grants: [
         Grant { via: ["http", "schedule"], caps: [.Clock] }
         Grant { via: ["http", "tls"], caps: [.Fs] }
@@ -24,7 +24,7 @@ Package {
 Only `name` is required: up to 128 ASCII letters, digits, `_`, `-` and `.`, such as `app` or `ui.app`. Each part between dots starts with a letter or `_`.
 
 - **Programs:** `entry` is the default. Public, parameterless, non-generic root-package `main`s run by name with `caps`. With `entry`, only it provides `std.Unsafe` among `main`s (`ffi`); tests and needs-free cdylib `@export`s differ.
-- **Sources:** `.Blood` fetches at your compiler's `vX.Y.Z` tag. `.Path { path: "../shared" }` names a workspace folder relative to this package; without `source`, find the member by name. `.Git { url, tag | branch | rev, path? }` names a repository (`path` picks a subfolder). `package.lock` pins contents.
+- **Sources:** `.Bloody` fetches at your compiler's `vX.Y.Z` tag. `.Path { path: "../shared" }` names a workspace folder relative to this package; without `source`, find the member by name. `.Git { url, tag | branch | rev, path? }` names a repository (`path` picks a subfolder). `package.lock` pins contents.
 - **Capabilities:** without `caps`, `needs` set the ceiling. Otherwise allow only some of `.Fs .Net .Process .Env .Stdio .Tty .Clock .Random .Db .Scheduler`; `[]` allows none. Tests also get `test_caps`. For a workspace dependency, your `caps` and its `Dep.caps` must cover what it declares and passes on (including your `test_caps` for `test_deps`).
 - **External packages get nothing by default.** Direct dependencies get their `Dep { caps }`. Others need a `Grant` for access; `via` starts at the package you added. `bdc pkg add http` prints these lines (`--caps` covers only the `Dep`). Run `bdc pkg lock`. A `deps` package can't also have a `Grant`.
 - **`grants`** go in `workspace.bd`, or in `package.bd` if there's no workspace. Those in a fetched package don't count, and its `test_deps` aren't fetched.
@@ -57,7 +57,7 @@ bdc pkg info NAME
 
 `add` also takes `--name`, `--test`, `--path`, `--hash`, `--caps`, `--allow-ffi`, `--allow-callback IDENT`, `--dry-run` and `--offline`; a Git URL takes one of `--tag`, `--branch` or `--rev`.
 
-`.Blood` uses the release tag, so `csv@ref`, `--tag`, `--branch` and `--rev` are refused. Between releases a source build can keep the last version number while `std` changes. To match that build, use its full lowercase commit SHA for each direct dependency: change `http`'s `source` to `.Git { url: "https://github.com/awfixer/bloody.git", rev: "SHA", path: "pkg/http" }`, keep `caps` and `grants`, then run `bdc pkg lock`. Workspace siblings follow that commit.
+`.Bloody` uses the release tag, so `csv@ref`, `--tag`, `--branch` and `--rev` are refused. Between releases a source build can keep the last version number while `std` changes. To match that build, use its full lowercase commit SHA for each direct dependency: change `http`'s `source` to `.Git { url: "https://github.com/awfixer/bloody.git", rev: "SHA", path: "pkg/http" }`, keep `caps` and `grants`, then run `bdc pkg lock`. Workspace siblings follow that commit.
 
 **Publishing:** there's no central registry. Run `bdc new mylib --lib`, push it to Git and tag it (`git tag v0.1.0 && git push --tags`). Others add `github:owner/mylib@v0.1.0`, with `--path` for a folder in a bigger repository.
 
@@ -79,7 +79,7 @@ Bloody's own packages lock to `refs/tags/vX.Y.Z`, so run `bdc pkg update` after 
 ## Environment variables
 
 - `BDC_TOOLCHAIN_REPO=owner/repo`: the GitHub repository for compilers and Bloody's own packages, normally `awfixer/bloody`. If it's unset, compiler downloads try `BDC_RELEASE_REPO`.
-- `BDC_PKG_OFFICIAL_REPO`: changes the official repository URL, keeping the release tag for `.Blood`. Use `https://` or a clone's full path.
+- `BDC_PKG_OFFICIAL_REPO`: changes the official repository URL, keeping the release tag for `.Bloody`. Use `https://` or a clone's full path.
 - `BDC_PKG_CACHE`: where fetched packages are kept, normally `~/.cache/bdc/pkgs` (`%LOCALAPPDATA%\bdc\pkgs` on Windows).
 - `BDC_PKG_ALLOW_LOCAL=1`: for testing, lets packages you fetch depend on local `file://` repositories. Your own `deps` never need it.
 - `BDC_STD_STORE`: the precompiled standard library, normally the `std-store` folder beside `bdc`. `0` turns it off. A path is ignored when `bdc` switches to another version.

@@ -1,7 +1,9 @@
 #!/bin/sh
-# tools/stage-bootstrap-ws.sh <dst> [root] — stage the minimal compiler bootstrap
-# workspace listed in tools/bootstrap-members.txt into <dst> using real directory
-# copies (never symlinks), leaving the git checkout untouched.
+# tools/stage-bootstrap-ws.sh <dst> [root [members-file [workspace-decl]]] — stage the
+# minimal compiler bootstrap workspace listed in tools/bootstrap-members.txt into <dst>
+# using real directory copies (never symlinks), leaving the git checkout untouched.
+# Optional 3rd/4th arguments override the members file and the generated workspace
+# declaration for trimmed workflows such as bench-receipts.
 #
 # The pinned seed only understands the legacy .blood names. A post-rename source
 # tree (.bd sources, package.bd/workspace.bd manifests) is therefore staged as a
@@ -14,7 +16,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 
 usage() {
-    printf 'usage: %s <dst> [root]\n' "$0" >&2
+    printf 'usage: %s <dst> [root [members-file [workspace-decl]]]\n' "$0" >&2
     exit 2
 }
 die() {
@@ -94,7 +96,7 @@ check_dst_safe() {
     esac
 }
 
-[ $# -ge 1 ] && [ $# -le 2 ] || usage
+[ $# -ge 1 ] && [ $# -le 4 ] || usage
 dst_raw=$1
 case $dst_raw in
     '' | *'
@@ -116,7 +118,12 @@ esac
 
 here=$(cd_phys "$(dirname -- "$0")") || die "cannot resolve script directory"
 root=${2:-$(cd_phys "$here/..")}
-members_file=$here/bootstrap-members.txt
+members_file=${3:-$here/bootstrap-members.txt}
+workspace_decl=${4:-'Workspace { members: ["std", "compiler", "pkg/*"] }'}
+case $workspace_decl in
+    *'
+'*) die "workspace declaration must be a single line" ;;
+esac
 
 [ -d "$root" ] || die "source root is not a directory: $root"
 if [ -f "$root/package.bd" ] && [ ! -L "$root/package.bd" ]; then
@@ -235,17 +242,195 @@ if [ "$source_ext" = bd ]; then
     # (and, with it, the sealed std.rt runtime interface) to the source
     # namespace `blood`/`blood.*`, so namespace declarations, qualified
     # references, and the workspace entry must say `blood` again in the staged
-    # view. The two expressions invert the Phase 1b rename (`blood` ->
-    # `bloody`, `blood.` -> `bloody.`, including inside identifiers such as
-    # `ws_blood.` -> `ws_bloody.`): word-final `bloody` becomes `blood`, while
-    # `bloody_core`, `bloody_*` identifiers, `BDC_*` env names, and `.bdc`
-    # state names are not realm names and stay. The word-final form keeps
-    # def/use pairs consistent (`w_norm_bloody` and its `.len()` uses rename
-    # together) without colliding with any pre-1b `*_blood` identifier.
+    # view. The source translation below is token-aware: `bloody` tokens in
+    # code (including code inside `${...}` string holes) and their word-final
+    # migration repair (`ws_bloody.` -> `ws_blood.`, `w_norm_bloody` ->
+    # `w_norm_blood`) become legacy `blood`, while string text, comments,
+    # `bloody_*` identifiers, `bloody$` symbols, `BDC_*` env names, and `.bdc`
+    # state names stay on the new spelling. That keeps the produced compiler's
+    # embedded cold-prefix table, realm checks, diagnostics, schema names,
+    # `source_filename`, and layout/symbol domains on the new tree spelling even
+    # though the seed links the staged compiler itself against legacy names.
+    # Manifests translate legacy names in strings too because package/entry
+    # names are string fields. The tiny set of compile-time path/declared-use
+    # strings in compiler/derive/map_ids.bd and compiler/eval/*.bd must name
+    # the staged `blood.*` declarations while the seed expands derives, so they
+    # are translated explicitly after the token scan.
     # $dst/package.blood (the root manifest, staged directly from package.bd)
     # is not in $bd_list, so it is translated explicitly alongside.
     { cat -- "$bd_list"; printf '%s\n' "$dst/package.blood"; } > "$bd_list.all.$$" ||
         die "cannot collect files for realm translation"
+    realm_awk="$dst/.stage-realm-translate.awk.$$"
+    cat > "$realm_awk" <<'STAGE_REALM_AWK'
+BEGIN {
+    sq = sprintf("%c", 39)
+    dq = "\""
+    sp = 1
+    mode[1] = "N"
+    depth[1] = 0
+    aux[1] = 0
+    pat_str = "\\\\|\\$|\""
+    pat_code = "\"|" sq "|//|r#*\"" "|bloody"
+    pat_hole = "\\{|\\}|\"|" sq "|//|r#*\"" "|bloody"
+}
+{
+    line = $0
+    n = length(line)
+    if (mode[sp] == "N" && (line ~ /^[ \t]*\/\// || (index(line, "bloody") == 0 && index(line, dq) == 0 && index(line, sq) == 0))) {
+        print line
+        next
+    }
+    out = ""
+    i = 1
+    while (i <= n) {
+        m = mode[sp]
+        if (m == "S" || m == "B") {
+            rest = substr(line, i)
+            if (!match(rest, pat_str)) {
+                out = out rest
+                i = n + 1
+                continue
+            }
+            abs = i + RSTART - 1
+            out = out substr(rest, 1, RSTART - 1)
+            c = substr(line, abs, 1)
+            if (c == "\\") {
+                if (abs + 1 <= n) out = out substr(line, abs, 2)
+                else out = out "\\"
+                i = abs + 2
+            } else if (c == dq) {
+                if (m == "B" && substr(line, abs, 3) == dq dq dq) {
+                    out = out dq dq dq
+                    sp--
+                    i = abs + 3
+                } else if (m == "S") {
+                    out = out dq
+                    sp--
+                    i = abs + 1
+                } else {
+                    out = out dq
+                    i = abs + 1
+                }
+            } else {
+                nxt = (abs + 1 <= n ? substr(line, abs + 1, 1) : "")
+                if (nxt == "$") {
+                    out = out "$$"
+                    i = abs + 2
+                } else if (nxt == "{") {
+                    out = out "${"
+                    sp++
+                    mode[sp] = "H"
+                    depth[sp] = 1
+                    aux[sp] = 0
+                    i = abs + 2
+                } else if (nxt ~ /[A-Za-z_]/) {
+                    j = abs + 2
+                    while (j <= n && substr(line, j, 1) ~ /[A-Za-z0-9_]/) j++
+                    name = substr(line, abs + 1, j - (abs + 1))
+                    delim = (j <= n ? substr(line, j, 1) : "")
+                    if (name ~ /bloody$/ && (delim == "" || delim !~ /[A-Za-z0-9_$]/)) {
+                        name = substr(name, 1, length(name) - 6) "blood"
+                    }
+                    out = out "$" name
+                    i = j
+                } else {
+                    out = out "$"
+                    i = abs + 1
+                }
+            }
+        } else if (m == "R") {
+            closer = dq
+            for (k = 1; k <= aux[sp]; k++) closer = closer "#"
+            rest = substr(line, i)
+            p = index(rest, closer)
+            if (p == 0) {
+                out = out rest
+                i = n + 1
+            } else {
+                out = out substr(rest, 1, p - 1 + length(closer))
+                sp--
+                i = i + p - 1 + length(closer)
+            }
+        } else {
+            rest = substr(line, i)
+            pat = (m == "H" ? pat_hole : pat_code)
+            if (!match(rest, pat)) {
+                out = out rest
+                i = n + 1
+                continue
+            }
+            abs = i + RSTART - 1
+            out = out substr(rest, 1, RSTART - 1)
+            tok = substr(line, abs, RLENGTH)
+            if (tok == "//") {
+                out = out substr(line, abs)
+                i = n + 1
+            } else if (tok == "bloody") {
+                nxt = (abs + 6 <= n ? substr(line, abs + 6, 1) : "")
+                if (nxt != "" && nxt ~ /[A-Za-z0-9_$]/) out = out "bloody"
+                else out = out "blood"
+                i = abs + 6
+            } else if (tok == dq) {
+                if (substr(line, abs, 3) == dq dq dq) {
+                    out = out dq dq dq
+                    sp++
+                    mode[sp] = "B"
+                    depth[sp] = 0
+                    aux[sp] = 0
+                    i = abs + 3
+                } else {
+                    out = out dq
+                    sp++
+                    mode[sp] = "S"
+                    depth[sp] = 0
+                    aux[sp] = 0
+                    i = abs + 1
+                }
+            } else if (tok == sq) {
+                j = abs + 1
+                while (j <= n) {
+                    c = substr(line, j, 1)
+                    if (c == "\\") { j += 2; continue }
+                    if (c == sq) { j += 1; break }
+                    j += 1
+                }
+                if (j > n + 1) j = n + 1
+                out = out substr(line, abs, j - abs)
+                i = j
+            } else if (m == "H" && tok == "{") {
+                out = out "{"
+                depth[sp]++
+                i = abs + 1
+            } else if (m == "H" && tok == "}") {
+                out = out "}"
+                depth[sp]--
+                i = abs + 1
+                if (depth[sp] <= 0) sp--
+            } else if (substr(tok, 1, 1) == "r" && substr(tok, length(tok), 1) == dq) {
+                prev = (abs > 1 ? substr(line, abs - 1, 1) : "")
+                if (prev != "" && prev ~ /[A-Za-z0-9_]/) {
+                    out = out "r"
+                    i = abs + 1
+                } else {
+                    out = out tok
+                    sp++
+                    mode[sp] = "R"
+                    depth[sp] = 0
+                    aux[sp] = length(tok) - 2
+                    i = abs + RLENGTH
+                }
+            } else {
+                out = out tok
+                i = abs + RLENGTH
+            }
+        }
+    }
+    if (realm_file ~ /\/compiler\/derive\/map_ids\.blood$/) gsub(/"bloody\.LocalId"/, "\"blood.LocalId\"", out)
+    if (realm_file ~ /\/compiler\/eval\/[^\/]*\.blood$/) gsub(/"bloody\.eval\./, "\"blood.eval.", out)
+    print out
+}
+STAGE_REALM_AWK
+
     while IFS= read -r f; do
         [ -n "$f" ] || continue
         # $f is the pre-rename .bd path recorded above; the file now lives at
@@ -255,17 +440,37 @@ if [ "$source_ext" = bd ]; then
             *.bd) f=${f%.bd}.blood ;;
         esac
         tmp="$f.stage-tmp.$$"
-        if ! sed -e 's/bloody\([^A-Za-z0-9_]\)/blood\1/g' -e 's/bloody$/blood/' -- "$f" > "$tmp"; then
-            rm -f -- "$tmp" "$bd_list" "$bd_list.all.$$"
-            die "cannot translate realm names in $f"
-        fi
+        # The pinned seed's codegen links against its old built-in runtime symbols
+        # (`blood_rt_*`, `__blood_*`), so staged std sources must use those legacy names
+        # too. Everything else keeps string text on the new spelling and translates
+        # only code tokens (with the two compile-time path exceptions above).
+        case $f in
+            */package.blood|*/workspace.blood)
+                if ! sed -e 's/bloody\([^A-Za-z0-9_$]\)/blood\1/g' -e 's/bloody$/blood/' -- "$f" > "$tmp"; then
+                    rm -f -- "$tmp" "$realm_awk" "$bd_list" "$bd_list.all.$$"
+                    die "cannot translate realm names in $f"
+                fi
+                ;;
+            "$dst"/std/*)
+                if ! sed -e 's/bloody_/blood_/g' -e 's/@bloody\$\$/@blood$$/g' -- "$f" > "$tmp"; then
+                    rm -f -- "$tmp" "$realm_awk" "$bd_list" "$bd_list.all.$$"
+                    die "cannot translate runtime names in $f"
+                fi
+                ;;
+            *)
+                if ! awk -v realm_file="$f" -f "$realm_awk" < "$f" > "$tmp"; then
+                    rm -f -- "$tmp" "$realm_awk" "$bd_list" "$bd_list.all.$$"
+                    die "cannot translate realm names in $f"
+                fi
+                ;;
+        esac
         cat -- "$tmp" > "$f" || {
-            rm -f -- "$tmp" "$bd_list" "$bd_list.all.$$"
+            rm -f -- "$tmp" "$realm_awk" "$bd_list" "$bd_list.all.$$"
             die "cannot replace $f"
         }
         rm -f -- "$tmp"
     done < "$bd_list.all.$$"
-    rm -f -- "$bd_list.all.$$" "$bd_list"
+    rm -f -- "$bd_list.all.$$" "$bd_list" "$realm_awk"
 
     # Translate staged manifests into the legacy .blood view the pinned seed
     # loads. Rename first, then rewrite path literals in manifests.
@@ -290,4 +495,4 @@ if [ "$source_ext" = bd ]; then
     rm -f -- "$manifest_list"
 fi
 
-printf 'Workspace { members: ["std", "compiler", "pkg/*"] }\n' > "$dst/workspace.blood"
+printf '%s\n' "$workspace_decl" > "$dst/workspace.blood"
