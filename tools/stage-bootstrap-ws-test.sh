@@ -95,6 +95,7 @@ pub fn main() -> () {
     let _b = bloody_core.DEF_ID_BYTES
     let _sym = "@bloody$$demo.f$00"
     let _msg = "bloody trap: static"
+    let _q = "printf 'ok'"
     let _src = "source_filename = \"bloody\""
 }
 EOF
@@ -211,6 +212,8 @@ grep -Fq 'let _msg = "bloody trap: static"' "$work/ws-p1b/compiler/drive/main.bl
     fail "compiler diagnostic string text must stay on the new spelling"
 grep -Fq 'let _src = "source_filename = \"bloody\""' "$work/ws-p1b/compiler/drive/main.blood" ||
     fail "compiler source_filename string must stay on the new spelling"
+grep -Fq 'let _q = "printf '"'"'ok'"'"'"' "$work/ws-p1b/compiler/drive/main.blood" ||
+    fail "single quotes inside staged string literals must stay unchanged"
 grep -Fq 'pub fn diag() -> str { "bloody lockdep: static" }' "$work/ws-p1b/std/lib.blood" ||
     fail "std diagnostic string text must stay on the new spelling"
 grep -Fq 'pub const L: str = "blood.LocalId"' "$work/ws-p1b/compiler/derive/map_ids.blood" ||

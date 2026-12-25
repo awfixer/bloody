@@ -269,7 +269,7 @@ BEGIN {
     mode[1] = "N"
     depth[1] = 0
     aux[1] = 0
-    pat_str = "\\\\|\\$|\"|" sq
+    pat_str = "\\\\|\\$|\""
     pat_code = "\"|" sq "|//|r#*\"" "|bloody"
     pat_hole = "\\{|\\}|\"|" sq "|//|r#*\"" "|bloody"
 }
