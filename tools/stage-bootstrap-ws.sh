@@ -1,7 +1,9 @@
 #!/bin/sh
-# tools/stage-bootstrap-ws.sh <dst> [root] — stage the minimal compiler bootstrap
-# workspace listed in tools/bootstrap-members.txt into <dst> using real directory
-# copies (never symlinks), leaving the git checkout untouched.
+# tools/stage-bootstrap-ws.sh <dst> [root [members-file [workspace-decl]]] — stage the
+# minimal compiler bootstrap workspace listed in tools/bootstrap-members.txt into <dst>
+# using real directory copies (never symlinks), leaving the git checkout untouched.
+# Optional 3rd/4th arguments override the members file and the generated workspace
+# declaration for trimmed workflows such as bench-receipts.
 #
 # The pinned seed only understands the legacy .blood names. A post-rename source
 # tree (.bd sources, package.bd/workspace.bd manifests) is therefore staged as a
@@ -14,7 +16,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 
 usage() {
-    printf 'usage: %s <dst> [root]\n' "$0" >&2
+    printf 'usage: %s <dst> [root [members-file [workspace-decl]]]\n' "$0" >&2
     exit 2
 }
 die() {
@@ -94,7 +96,7 @@ check_dst_safe() {
     esac
 }
 
-[ $# -ge 1 ] && [ $# -le 2 ] || usage
+[ $# -ge 1 ] && [ $# -le 4 ] || usage
 dst_raw=$1
 case $dst_raw in
     '' | *'
@@ -116,7 +118,12 @@ esac
 
 here=$(cd_phys "$(dirname -- "$0")") || die "cannot resolve script directory"
 root=${2:-$(cd_phys "$here/..")}
-members_file=$here/bootstrap-members.txt
+members_file=${3:-$here/bootstrap-members.txt}
+workspace_decl=${4:-'Workspace { members: ["std", "compiler", "pkg/*"] }'}
+case $workspace_decl in
+    *'
+'*) die "workspace declaration must be a single line" ;;
+esac
 
 [ -d "$root" ] || die "source root is not a directory: $root"
 if [ -f "$root/package.bd" ] && [ ! -L "$root/package.bd" ]; then
@@ -255,10 +262,25 @@ if [ "$source_ext" = bd ]; then
             *.bd) f=${f%.bd}.blood ;;
         esac
         tmp="$f.stage-tmp.$$"
-        if ! sed -e 's/bloody\([^A-Za-z0-9_]\)/blood\1/g' -e 's/bloody$/blood/' -- "$f" > "$tmp"; then
-            rm -f -- "$tmp" "$bd_list" "$bd_list.all.$$"
-            die "cannot translate realm names in $f"
-        fi
+        # The pinned seed's codegen links against its old built-in runtime symbols
+        # (`blood_rt_*`, `__blood_*`), so staged std sources must use those legacy names
+        # too. Compiler emitter strings stay on the new `bloody_*` spelling so the
+        # produced compiler emits current-tree symbols.
+        case $f in
+            "$dst"/std/*)
+                if ! sed -e 's/bloody\([^A-Za-z0-9_]\)/blood\1/g' -e 's/bloody$/blood/' \
+                    -e 's/bloody_/blood_/g' -e 's/@bloody\$\$/@blood$$/g' -- "$f" > "$tmp"; then
+                    rm -f -- "$tmp" "$bd_list" "$bd_list.all.$$"
+                    die "cannot translate realm names in $f"
+                fi
+                ;;
+            *)
+                if ! sed -e 's/bloody\([^A-Za-z0-9_]\)/blood\1/g' -e 's/bloody$/blood/' -- "$f" > "$tmp"; then
+                    rm -f -- "$tmp" "$bd_list" "$bd_list.all.$$"
+                    die "cannot translate realm names in $f"
+                fi
+                ;;
+        esac
         cat -- "$tmp" > "$f" || {
             rm -f -- "$tmp" "$bd_list" "$bd_list.all.$$"
             die "cannot replace $f"
@@ -290,4 +312,4 @@ if [ "$source_ext" = bd ]; then
     rm -f -- "$manifest_list"
 fi
 
-printf 'Workspace { members: ["std", "compiler", "pkg/*"] }\n' > "$dst/workspace.blood"
+printf '%s\n' "$workspace_decl" > "$dst/workspace.blood"
