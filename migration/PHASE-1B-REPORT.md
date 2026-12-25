@@ -136,20 +136,23 @@ ChaCha20, P-256, and P-384 targets. That failure was the direct symptom of the
 `summary.json` artifact records `schema_version: 1`, `overall: pass`,
 `passed: 491`, `failed: 0`.
 
-### Runner availability note
+### GitHub-hosted runner configuration
 
-The `ci` heavy lanes and compiler-release archive jobs use Blacksmith runner
-labels (`blacksmith-16vcpu-ubuntu-2404`, `blacksmith-8vcpu-ubuntu-2404`,
-`blacksmith-32vcpu-ubuntu-2404`, `blacksmith-6vcpu-macos-15`). In this
-environment those jobs stayed `queued` with no runner allocated (the same
-labels queued for over 50 minutes on the prior commit), while GitHub-hosted
-`ubuntu-24.04`/`ubuntu-latest` jobs ran and passed. No Blacksmith runner is
-registered for the repository (`actions/runners` total 0). The heavy
-`ci.yml` lanes (`stage1-build`, `compiler-build`, `compiler-tests`,
-`apps-check`, `ui-preview`, `everyday-bench`, `skill-drift`, `k2-stage2`,
-`k2-stage2-macos`) therefore could not be executed in this environment and
-remain the follow-up validation once a Blacksmith/self-hosted runner is
-available; they should not be marked as passed from this report.
+The heavy `ci` and compiler-release jobs previously targeted Blacksmith runner
+labels, which are not available as free runners for this public repository.
+All workflow jobs now target standard GitHub-hosted runners that are free for
+public repositories (`ubuntu-24.04` 4 vCPU / 16 GB, `macos-15` 3 vCPU / 7 GB,
+and `windows-2025`), with timeouts raised for the 4-vCPU Linux jobs.
+
+Two macOS lanes are explicitly paused because their documented memory use
+exceeds the 7 GB available on standard `macos-15` and they cannot run on free
+GitHub-hosted runners for an open-source repository:
+
+- `ci.yml` `k2-stage2-macos` (documented peak ~12.2–12.4 GiB RSS) is paused
+  with `if: false`; `ci-merge-gate` accepts it as skipped.
+- `compiler-release.yml` `macos` archive job (PGO compiler self-build needs
+  more than 7 GB) is paused with `if: false`; `release`, `publish`, and
+  `seed-pr` require that job and remain paused with it.
 
 ## Approved old-name exceptions
 
@@ -187,9 +190,8 @@ available; they should not be marked as passed from this report.
   release infrastructure rather than PR-required compiler lanes, so this PR
   leaves them as a documented follow-up to avoid triggering the full
   release-tool matrix.
-- Run the Blacksmith-sized `ci.yml` heavy lanes and `compiler-release.yml`
-  Linux/macOS archive jobs once a Blacksmith/self-hosted runner is available
-  (the GitHub-hosted `check`, `scope`, crypto, final build, benchmark,
-  bsqlite-trust, and kaizen workflows above are green).
+- Re-enable the paused `ci.yml` `k2-stage2-macos` and
+  `compiler-release.yml` macOS archive lanes if a free/self-hosted macOS
+  runner with sufficient memory (above the standard 7 GB) becomes available.
 - Remove the pinned-seed bridge, seed download, and oracle exceptions after the
   Phase 4 seed-free Zig bootstrap / bounded oracle window (D11, D17).

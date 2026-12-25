@@ -13,21 +13,24 @@ name: ci
 # the installer changes. A PR that touches what compiler/drive/skill_drift_tests.bd reads runs
 # `skill-drift` on `bdc-stage1`. `ci-merge-gate` is the single required status check for
 # branch protection.
-# A push to dev and the daily schedule run the two self-builds and `warm-apt-cache` (on a 4 vCPU /
-# 16 GB `blacksmith-4vcpu-ubuntu-2404` runner); workflow_dispatch runs every job except the PR-only
-# `ci-merge-gate` and `warm-apt-cache`.
+# A push to dev and the daily schedule run the two self-builds and `warm-apt-cache` on
+# standard GitHub-hosted `ubuntu-24.04` runners; workflow_dispatch runs every job except the
+# PR-only `ci-merge-gate` and `warm-apt-cache`.
 #
 # The seed comes from the release pinned in .github/release/seed.json through
 # .github/release/seed.sh: unauthenticated curl first, checked against its SHA-256 pin.
 #
-# `stage1-build`, `apps-check`, and `ui-preview` run on 16 vCPU / 64 GB runners; the remaining
-# Linux Bloody jobs run on 8 vCPU / 32 GB runners (the build peaks near 10 GB and focused tests
-# near 12.4 GB). Same-repo PRs perform exact-key restore-only lookups (no `restore-keys` and no
-# cache writes on PRs); fork PRs and `workflow_dispatch` restore nothing and build cold. Trusted
-# `push`/`schedule` runs on `dev` of `awfixer/bloody` build Stage-1 cold and publish both
-# `bdc-ci-stage1-linux-x86_64-v1-*` and `bdc-apt-llvm23-ubuntu2404-v1` on cache miss. The
-# token is read-only: no job holds secrets. Fork pull requests still run untrusted code on these
-# runners, so the repository requires maintainer approval before a fork PR's workflows run.
+# All Linux Bloody jobs run on standard GitHub-hosted `ubuntu-24.04` runners (4 vCPU / 16 GB
+# for public repositories; the documented build peak is near 10 GB and focused tests near
+# 12.4 GB, which fit the 16 GB runner). `k2-stage2-macos` is paused because standard
+# GitHub-hosted `macos-15` provides 3 vCPU / 7 GB RAM, below that job's ~12.4 GiB peak RSS;
+# it cannot run on a free GitHub-hosted runner for a public repository. Same-repo PRs perform
+# exact-key restore-only lookups (no `restore-keys` and no cache writes on PRs); fork PRs and
+# `workflow_dispatch` restore nothing and build cold. Trusted `push`/`schedule` runs on `dev`
+# of `awfixer/bloody` build Stage-1 cold and publish both `bdc-ci-stage1-linux-x86_64-v1-*`
+# and `bdc-apt-llvm23-ubuntu2404-v1` on cache miss. The token is read-only: no job holds
+# secrets. Fork pull requests still run untrusted code on these runners, so the repository
+# requires maintainer approval before a fork PR's workflows run.
 #
 # Every job is gated to awfixer/bloody (or a manual dispatch), so forks and mirrors, which have
 # no access to these runners, do not queue it.
@@ -235,8 +238,8 @@ jobs:
     concurrency:
       group: warm-apt-cache-${{ github.ref }}
       cancel-in-progress: false
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Check whether LLVM 23 apt cache already exists
         id: probe-apt
@@ -277,7 +280,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.install_test == 'true'
     runs-on: macos-15
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -291,8 +294,8 @@ jobs:
     name: stage1-build (optimized PR bdc binary, Linux)
     needs: scope
     if: needs.scope.outputs.compiler == 'true' || needs.scope.outputs.workspace_pkg == 'true' || needs.scope.outputs.pr_tests == 'true' || needs.scope.outputs.ui_preview == 'true' || needs.scope.outputs.everyday_bench == 'true'
-    runs-on: blacksmith-16vcpu-ubuntu-2404
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         # The pinned seed cannot load 64 packages. Keep workspace.bd intact and leave apps/* empty.
@@ -569,8 +572,8 @@ jobs:
     name: compiler-build (PR bdc binary, Linux)
     needs: [scope, stage1-build]
     if: needs.scope.outputs.compiler == 'true'
-    runs-on: blacksmith-8vcpu-ubuntu-2404
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -721,11 +724,11 @@ jobs:
     name: compiler-tests (Stage-1 runs PR tests, Linux)
     needs: [scope, stage1-build]
     if: needs.scope.outputs.compiler == 'true' || needs.scope.outputs.pr_tests == 'true'
-    runs-on: blacksmith-8vcpu-ubuntu-2404
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
     env:
-      # Native drive e2e tests compile scratch workspaces in parallel on the 8-vCPU runner and hit
-      # the 30 s default; 120 s also stays above the 60 s implicit sanitizer default.
+      # Native drive e2e tests compile scratch workspaces in parallel on the standard 4-vCPU
+      # runner and hit the 30 s default; 120 s also stays above the 60 s implicit sanitizer default.
       BDC_TEST_TIMEOUT_MS: "120000"
     steps:
       # Keep default credentials so the pull_request base `git fetch` and `git sparse-checkout disable`
@@ -833,8 +836,8 @@ jobs:
     name: apps-check (Linux)
     needs: [scope, stage1-build]
     if: needs.scope.outputs.compiler == 'true' || needs.scope.outputs.workspace_pkg == 'true'
-    runs-on: blacksmith-16vcpu-ubuntu-2404
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       # Full checkout (no sparse-checkout): every workspace member must be present so we stage the
       # complete workspace name table and check 100% of selected members in one pass.
@@ -986,8 +989,8 @@ jobs:
     name: ui-preview (wasm32 build + replay, Linux)
     needs: [scope, stage1-build]
     if: needs.scope.outputs.ui_preview == 'true'
-    runs-on: blacksmith-16vcpu-ubuntu-2404
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -1062,8 +1065,8 @@ jobs:
     name: everyday-bench (Linux)
     needs: [scope, stage1-build]
     if: needs.scope.outputs.everyday_bench == 'true' || needs.scope.outputs.compiler == 'true'
-    runs-on: blacksmith-8vcpu-ubuntu-2404
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -1116,8 +1119,8 @@ jobs:
   skill-drift:
     needs: [scope, stage1-build]
     if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.skill_drift == 'true' && (needs.stage1-build.result == 'success' || needs.stage1-build.result == 'skipped') }}
-    runs-on: blacksmith-8vcpu-ubuntu-2404
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -1412,8 +1415,8 @@ jobs:
     name: k2-stage2 (this commit's compiler builds itself, Linux)
     needs: [scope, stage1-build]
     if: ${{ !cancelled() && (github.repository == 'awfixer/bloody' || github.event_name == 'workflow_dispatch') && ((github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch') || (needs.scope.result == 'success' && needs.scope.outputs.compiler == 'true' && needs.stage1-build.result == 'success')) && (needs.stage1-build.result == 'success' || needs.stage1-build.result == 'skipped') }}
-    runs-on: blacksmith-8vcpu-ubuntu-2404
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
     steps:
       # Check out the full tree directly: PRs and workflow_dispatch reuse `bdc-stage1` from
       # `stage1-build`, and the push/schedule fallback copies only the packages listed in
@@ -1705,8 +1708,11 @@ jobs:
   k2-stage2-macos:
     name: k2-stage2 (this commit's compiler builds itself, macOS arm64)
     needs: scope
-    if: ${{ !cancelled() && (github.repository == 'awfixer/bloody' || github.event_name == 'workflow_dispatch') && (github.event_name != 'pull_request' || (needs.scope.result == 'success' && needs.scope.outputs.compiler == 'true')) }}
-    runs-on: blacksmith-6vcpu-macos-15
+    # PAUSED: standard GitHub-hosted macos-15 provides 3 vCPU / 7 GB RAM, below this job's
+    # 12.21-12.43 GiB peak RSS, so it cannot run on free GitHub-hosted runners for a public repo.
+    # Re-enable when a free macOS runner with enough memory is available.
+    if: false
+    runs-on: macos-15
     timeout-minutes: 120
     # Worker and pool counts default via compiler/drive_core/host.bd (RAM-aware since #1334) and
     # std/rt_sync.bd. Keeping BDC_WORKERS=1 serialized Stage 2 to 1/6 cores once #1334 aliased
@@ -1824,8 +1830,7 @@ jobs:
           if [ "$COMPILER" = "true" ]; then
             for pair in \
               "compiler-build:$COMPILER_BUILD_RESULT" \
-              "k2-stage2:$K2_STAGE2_RESULT" \
-              "k2-stage2-macos:$K2_STAGE2_MACOS_RESULT"; do
+              "k2-stage2:$K2_STAGE2_RESULT"; do
               name=${pair%%:*}
               res=${pair#*:}
               if [ "$res" != "success" ]; then
@@ -1833,6 +1838,11 @@ jobs:
                 fail=1
               fi
             done
+            # k2-stage2-macos is paused on free GitHub-hosted runners (7 GB macOS limit).
+            if [ "$K2_STAGE2_MACOS_RESULT" != "success" ] && [ "$K2_STAGE2_MACOS_RESULT" != "skipped" ]; then
+              echo "::error::k2-stage2-macos must succeed or be skipped while paused for free runners (got: $K2_STAGE2_MACOS_RESULT)"
+              fail=1
+            fi
           elif [ "$COMPILER" = "false" ]; then
             for pair in \
               "compiler-build:$COMPILER_BUILD_RESULT" \
