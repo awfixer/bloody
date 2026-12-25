@@ -52,15 +52,33 @@ runs:
             exit 1
           }
         fi
-        if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease \
-            --title "$TITLE" --notes "$NOTES"
+        # Immutable releases cannot accept assets after publication. Repositories with
+        # immutable releases must use a fresh tag per publication; an existing published
+        # immutable release with the same tag is refused rather than deleted. Draft releases
+        # upload their assets and are published explicitly only after the upload succeeds.
+        state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+          --json isDraft,isImmutable 2>/dev/null || true)
+        if [ -n "$state" ]; then
+          is_draft=$(printf '%s' "$state" | jq -r '.isDraft')
+          is_immutable=$(printf '%s' "$state" | jq -r '.isImmutable // false')
+          if [ "$is_immutable" = "true" ] && [ "$is_draft" != "true" ]; then
+            echo "::error::release $TAG is immutable; publish under a fresh tag instead"
+            exit 1
+          fi
+        fi
+        if [ -z "$state" ]; then
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES"
+          is_draft=true
         fi
         if [ -n "$CHECKSUM_FILE" ]; then
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
             "$FILE" "$CHECKSUM_FILE"
         else
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$FILE"
+        fi
+        if [ "$is_draft" = "true" ]; then
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
         fi
         asset=$(basename -- "$FILE")
         url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${TAG}/${asset}"

@@ -174,10 +174,10 @@ else
     fi
     case "$BDC_BIN" in
         /*) ;;
-        */*) BLOOD=$(abs_path "$BDC_BIN") ;;
+        */*) BDC_BIN=$(abs_path "$BDC_BIN") ;;
     esac
     if ! command -v "$BDC_BIN" >/dev/null 2>&1; then
-        echo "build.sh: BLOOD compiler not found: $BDC_BIN" >&2
+        echo "build.sh: bdc compiler not found: $BDC_BIN" >&2
         exit 1
     fi
 

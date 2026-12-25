@@ -686,7 +686,7 @@ priv fn sd_next_span_token(span: str, mut i: u64, state: SdSpanState) -> Option<
 
 /// First dead `bdc <verb>` inside a backticked `` `...` `` span, advancing past leading
 /// global flags (`--json`, `--frozen`, `--db "/tmp/my store"`, optional `[--db DIR]` synopses)
-/// and chained commands (`cd app && bloody ...`, `bdc --version && bloody ...`, `...; bloody ...`).
+/// and chained commands (`cd app && bdc ...`, `bdc --version && bdc ...`, `...; bdc ...`).
 priv fn sd_stale_verb_in_span(span: str) -> str {
     let i: u64 = 0
     let state = SdSpanState.CmdStart
@@ -1289,7 +1289,7 @@ priv fn sd_write_exec(mut disk: bloody.drive_core.Disk, path: str, body: str) ne
 priv fn sd_has_install_tmp(local_dir: str) -> bool needs { std.os.Libc } {
     let entries: Vec<std.sys.DirEntry> = try { std.os.list_dir(local_dir)? } catch { std.os.Errno { .. } => return false }
     for entry in entries {
-        if entry.name.starts_with("bloody.") { return true }
+        if entry.name.starts_with("bdc.") { return true }
     }
     false
 }
@@ -1337,17 +1337,17 @@ priv fn sd_run_install_case(
         "#!/bin/sh\nprintf 'Linux x86_64\\n'\n"
     }
     sd_write_exec(mut disk, "$bin/uname", uname_body)?
-    sd_write_exec(mut disk, "$bin/bloody", "#!/bin/sh\necho fallback >> \"$log/fallback.log\"\nprintf 'bloody 0.0.0 (old)\\n'\n")?
+    sd_write_exec(mut disk, "$bin/bdc", "#!/bin/sh\necho fallback >> \"$log/fallback.log\"\nprintf 'bdc 0.0.0 (old)\\n'\n")?
 
     match mode {
         SdInstallCase.ExistsFile => {
             bloody.drive_core.disk_make_dir_all(mut disk, "$home/.local")?
-            bloody.drive_core.disk_replace_fast(mut disk, "$home/.local/bloody", std.bytes.of_str("keep-file\n"))?
+            bloody.drive_core.disk_replace_fast(mut disk, "$home/.local/bdc", std.bytes.of_str("keep-file\n"))?
             sd_write_exec(mut disk, "$bin/mkdir", "#!/bin/sh\necho mkdir >> \"$log/mkdir.log\"\nexit 99\n")?
         }
         SdInstallCase.ExistsDir => {
-            bloody.drive_core.disk_make_dir_all(mut disk, "$home/.local/bloody")?
-            sd_write_exec(mut disk, "$home/.local/bloody/bloody", "#!/bin/sh\necho old >> \"$log/old-installed.log\"\nprintf 'bloody 0.0.0 (existing)\\n'\n")?
+            bloody.drive_core.disk_make_dir_all(mut disk, "$home/.local/bdc")?
+            sd_write_exec(mut disk, "$home/.local/bdc/bdc", "#!/bin/sh\necho old >> \"$log/old-installed.log\"\nprintf 'bdc 0.0.0 (existing)\\n'\n")?
             sd_write_exec(mut disk, "$bin/mkdir", "#!/bin/sh\necho mkdir >> \"$log/mkdir.log\"\nexit 99\n")?
         }
         SdInstallCase.BadPlatform => {
@@ -1392,8 +1392,8 @@ priv fn sd_run_install_case(
 
     let tar_action = match mode {
         SdInstallCase.TarFail => "exit 1\n"
-        SdInstallCase.BadLayout => "PATH=\"$base_path\" mkdir -p \"$$dest/std-store\"\nprintf '#!/bin/sh\\nprintf ok\\\\n\\n' > \"$$dest/bloody\"\nPATH=\"$base_path\" chmod 0755 \"$$dest/bloody\"\n: > \"$$dest/std-store/sysroot.k2\"\nPATH=\"$base_path\" chmod 0555 \"$$dest/std-store\"\n"
-        _ => "PATH=\"$base_path\" mkdir -p \"$$dest/std-store\"\nprintf '#!/bin/sh\\necho installed >> \"%s/installed.log\"\\nprintf \"bloody %s (installed)\\\\n\"\\n' \"$log\" \"$ver\" > \"$$dest/bloody\"\nPATH=\"$base_path\" chmod 0755 \"$$dest/bloody\"\nprintf 'sysroot' > \"$$dest/std-store/sysroot.k2\"\n"
+        SdInstallCase.BadLayout => "PATH=\"$base_path\" mkdir -p \"$$dest/std-store\"\nprintf '#!/bin/sh\\nprintf ok\\\\n\\n' > \"$$dest/bdc\"\nPATH=\"$base_path\" chmod 0755 \"$$dest/bdc\"\n: > \"$$dest/std-store/sysroot.k2\"\nPATH=\"$base_path\" chmod 0555 \"$$dest/std-store\"\n"
+        _ => "PATH=\"$base_path\" mkdir -p \"$$dest/std-store\"\nprintf '#!/bin/sh\\necho installed >> \"%s/installed.log\"\\nprintf \"bdc %s (installed)\\\\n\"\\n' \"$log\" \"$ver\" > \"$$dest/bdc\"\nPATH=\"$base_path\" chmod 0755 \"$$dest/bdc\"\nprintf 'sysroot' > \"$$dest/std-store/sysroot.k2\"\n"
     }
     let tar_body = "#!/bin/sh\necho tar >> \"$log/tar.log\"\ndest=\"\"\nprev=\"\"\nfor a in \"$$@\"; do\n  if [ \"$$prev\" = \"-C\" ]; then dest=\"$$a\"; prev=\"\"; continue; fi\n  prev=\"$$a\"\ndone\n$tar_action"
     sd_write_exec(mut disk, "$bin/tar", tar_body)?
@@ -1432,16 +1432,16 @@ priv fn sd_run_install_case(
     match mode {
         SdInstallCase.Ok => {
             assert rc == 0u32
-            assert stdout.contains("bloody $ver (installed)")
+            assert stdout.contains("bdc $ver (installed)")
             assert sd_path_exists("$log/installed.log")
             assert !sd_has_install_tmp("$home/.local")
             if check_path {
-                assert sd_read_str(mut disk, "$log/after.path")? == "$home/.local/bloody:$path_env"
+                assert sd_read_str(mut disk, "$log/after.path")? == "$home/.local/bdc:$path_env"
             }
         }
         SdInstallCase.ExistsFile => {
             assert rc != 0u32
-            assert sd_read_str(mut disk, "$home/.local/bloody")? == "keep-file\n"
+            assert sd_read_str(mut disk, "$home/.local/bdc")? == "keep-file\n"
             assert !sd_path_exists("$log/mkdir.log") && !sd_path_exists("$log/curl.log")
         }
         SdInstallCase.ExistsDir => {
@@ -1452,23 +1452,23 @@ priv fn sd_run_install_case(
         SdInstallCase.BadPlatform => {
             assert rc != 0u32
             assert !sd_path_exists("$log/mkdir.log") && !sd_path_exists("$log/curl.log")
-            assert !sd_path_exists("$home/.local/bloody")
+            assert !sd_path_exists("$home/.local/bdc")
         }
         SdInstallCase.MkdirLocalFail => {
             assert rc != 0u32
             assert !sd_path_exists("$log/curl.log") && !sd_path_exists("$log/tar.log")
-            assert !sd_path_exists("$home/.local/bloody")
+            assert !sd_path_exists("$home/.local/bdc")
         }
         SdInstallCase.MktempFail => {
             assert rc != 0u32
             assert !sd_path_exists("$log/curl.log") && !sd_path_exists("$log/tar.log")
-            assert !sd_path_exists("$home/.local/bloody")
+            assert !sd_path_exists("$home/.local/bdc")
         }
         SdInstallCase.CurlArchiveFail => {
             assert rc != 0u32
             assert !sd_read_str(mut disk, "$log/curl.log")?.contains("SHA256SUMS.txt")
             assert !sd_path_exists("$log/hash.log") && !sd_path_exists("$log/tar.log") && !sd_path_exists("$log/mv.log")
-            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bloody")
+            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bdc")
             if check_path {
                 assert sd_read_str(mut disk, "$log/after.path")? == path_env
             }
@@ -1476,44 +1476,44 @@ priv fn sd_run_install_case(
         SdInstallCase.CurlSumsFail => {
             assert rc != 0u32
             assert !sd_path_exists("$log/hash.log") && !sd_path_exists("$log/tar.log") && !sd_path_exists("$log/mv.log")
-            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bloody")
+            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bdc")
         }
         SdInstallCase.CdFail => {
             assert rc != 0u32
             assert sd_read_str(mut disk, "$log/curl.log")?.contains("SHA256SUMS.txt")
             assert !sd_path_exists("$log/grep.log") && !sd_path_exists("$log/hash.log") && !sd_path_exists("$log/tar.log") && !sd_path_exists("$log/mv.log")
-            assert !sd_path_exists("$home/.local/bloody")
+            assert !sd_path_exists("$home/.local/bdc")
         }
         SdInstallCase.GrepFail => {
             assert rc != 0u32
             assert !sd_path_exists("$log/hash.log") && !sd_path_exists("$log/tar.log") && !sd_path_exists("$log/mv.log")
-            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bloody")
+            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bdc")
         }
         SdInstallCase.Sha256sumFail | SdInstallCase.ShasumFail => {
             assert rc != 0u32
             assert sd_path_exists("$log/hash.log")
             assert !sd_path_exists("$log/tar.log") && !sd_path_exists("$log/mv.log")
-            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bloody")
+            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bdc")
         }
         SdInstallCase.MkdirInstallFail => {
             assert rc != 0u32
             assert !sd_path_exists("$log/tar.log") && !sd_path_exists("$log/mv.log")
-            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bloody")
+            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bdc")
         }
         SdInstallCase.TarFail => {
             assert rc != 0u32
             assert sd_path_exists("$log/tar.log") && !sd_path_exists("$log/mv.log")
-            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bloody")
+            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bdc")
         }
         SdInstallCase.BadLayout => {
             assert rc != 0u32
             assert sd_path_exists("$log/tar.log") && !sd_path_exists("$log/mv.log")
-            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bloody")
+            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bdc")
         }
         SdInstallCase.MvFail => {
             assert rc != 0u32
             assert sd_path_exists("$log/mv.log")
-            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bloody")
+            assert !sd_has_install_tmp("$home/.local") && !sd_path_exists("$home/.local/bdc")
         }
     }
 }
@@ -1532,7 +1532,7 @@ test "skill drift: SKILL.md install snippet aborts safely on failure" {
         assert !skill_script.contains("&& bdc --version")
         assert skill_script.contains("cd -- \"$$tmp\" || exit 1")
         assert skill_script.contains(") || exit 1")
-        assert skill_script.contains("); [ $$? -eq 0 ] && export PATH=\"$$HOME/.local/bloody:$$PATH\" && \"$$HOME/.local/bloody/bloody\" --version")
+        assert skill_script.contains("); [ $$? -eq 0 ] && export PATH=\"$$HOME/.local/bdc:$$PATH\" && \"$$HOME/.local/bdc/bdc\" --version")
 
         if std.os.target() is .Windows { return }
         let inherited_path = provide { std.sys.SystemEnv } { std.sys.Env.var("PATH") } ?? ""

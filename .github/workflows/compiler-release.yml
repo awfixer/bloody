@@ -21,6 +21,12 @@ run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.publish && for
 # reviewed scripts, verify every digest against the upstream job outputs, and treat artifacts
 # strictly as data. Existing tags and releases are never deleted, moved or overwritten
 # (docs/releasing.md).
+#
+# Standard GitHub-hosted runners (ubuntu-24.04 4 vCPU / 16 GB, macos-15 3 vCPU / 7 GB) are used
+# for the free public-repository lanes. The macOS arm64 archive job is paused because its PGO
+# compiler self-build needs more than the 7 GB available on standard macos-15; `release`,
+# `publish`, and `seed-pr` require that job and therefore pause until it can run on a runner
+# with sufficient memory.
 
 on:
   pull_request:
@@ -48,6 +54,7 @@ on:
       - tools/smoke-linux-compiler-release.sh
       - tools/smoke-real-pkg.sh
       - tools/stage-bootstrap-ws.sh
+      - tools/stage-current-ws.sh
       - tools/stage-compiler-share-test.sh
       - tools/stage-compiler-share.sh
   workflow_dispatch:
@@ -650,8 +657,8 @@ jobs:
   build:
     name: Linux x86_64 compiler archive
     needs: [plan]
-    runs-on: blacksmith-32vcpu-ubuntu-2404
-    timeout-minutes: 90
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
     outputs:
       manifest_digest: ${{ steps.digest.outputs.manifest_digest }}
       archive_sha256: ${{ steps.digest.outputs.archive_sha256 }}
@@ -902,8 +909,8 @@ jobs:
     name: Linux arm64 compiler archive
     needs: [plan, build]
     if: needs.plan.outputs.include_linux_arm64 == 'true'
-    runs-on: blacksmith-32vcpu-ubuntu-2404
-    timeout-minutes: 90
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
     outputs:
       manifest_digest: ${{ steps.digest.outputs.manifest_digest }}
       archive_sha256: ${{ steps.digest.outputs.archive_sha256 }}
@@ -1141,14 +1148,21 @@ jobs:
   macos:
     name: macOS arm64 compiler archive
     needs: [plan]
-    runs-on: blacksmith-6vcpu-macos-15
+    # PAUSED: standard GitHub-hosted macos-15 provides 3 vCPU / 7 GB RAM, below the PGO
+    # compiler self-build's memory needs. Re-enable when a free macOS runner with enough
+    # memory is available; downstream release/publish jobs require this job and stay paused
+    # with it.
+    if: false
+    runs-on: macos-15
     timeout-minutes: 120
     outputs:
       manifest_digest: ${{ steps.digest.outputs.manifest_digest }}
       archive_sha256: ${{ steps.digest.outputs.archive_sha256 }}
     env:
       BDC_THREADS: 2
+      BLOOD_THREADS: 2
       BDC_JOBS: 2
+      BLOOD_JOBS: 2
       COPYFILE_DISABLE: 1
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1192,10 +1206,11 @@ jobs:
           set -euo pipefail
           test "$(uname -sm)" = "Darwin arm64"
           test -f apps/bdev/package.bd
-          unset BDC_LTO BDC_NO_LTO BDC_PGO_GENERATE BDC_PGO_USE LLVM_PROFILE_FILE
+          unset BDC_LTO BDC_NO_LTO BDC_PGO_GENERATE BDC_PGO_USE LLVM_PROFILE_FILE BLOOD_LTO BLOOD_NO_LTO BLOOD_PGO_GENERATE BLOOD_PGO_USE
           xcrun --find llvm-profdata >/dev/null
           xcrun llvm-profdata --version | head -n 1
           boot_ws="$RUNNER_TEMP/bootstrap-ws"
+          current_ws="$RUNNER_TEMP/current-ws"
           stage="$RUNNER_TEMP/stage"
           rel_db="$RUNNER_TEMP/rel-db"
           pgo_gen="$RUNNER_TEMP/bdc-pgo-gen"
@@ -1207,12 +1222,13 @@ jobs:
           for d in "$stage" "$train_db" "$rel_db" "$profraw"; do
             if [ -d "$d" ]; then chmod -R u+rwX "$d" 2>/dev/null || true; fi
           done
-          rm -rf "$stage" "$rel_db" "$pgo_gen" "$profraw" "$profdata" "$train_db" "$bdev_src" "$bdev_db" "$RUNNER_TEMP/dist"
+          rm -rf "$stage" "$rel_db" "$pgo_gen" "$profraw" "$profdata" "$train_db" "$bdev_src" "$bdev_db" "$current_ws" "$RUNNER_TEMP/dist"
           mkdir -p "$stage" "$profraw" "$bdev_src/pkg" "$bdev_src/apps" "$RUNNER_TEMP/dist"
           sh tools/stage-bootstrap-ws.sh "$boot_ws"
-          (cd "$boot_ws" && BDC_STD_STORE=0 BDC_LTO=thin BDC_PGO_GENERATE="$profraw" "$RUNNER_TEMP/seed/blood" --db "$rel_db" build bloody.drive.main -o "$pgo_gen")
+          sh tools/stage-current-ws.sh "$current_ws"
+          (cd "$boot_ws" && BDC_STD_STORE=0 BLOOD_STD_STORE=0 BDC_LTO=thin BLOOD_LTO=thin BDC_PGO_GENERATE="$profraw" BLOOD_PGO_GENERATE="$profraw" "$RUNNER_TEMP/seed/blood" --db "$rel_db" build blood.drive.main -o "$pgo_gen")
           codesign --force --sign - --timestamp=none "$pgo_gen"
-          (cd "$boot_ws" && BDC_STD_STORE=0 BDC_CALLS=off LLVM_PROFILE_FILE="$profraw/bdc-%p-%m.profraw" "$pgo_gen" --db "$train_db" check .)
+          (cd "$current_ws" && BDC_STD_STORE=0 BDC_CALLS=off LLVM_PROFILE_FILE="$profraw/bdc-%p-%m.profraw" "$pgo_gen" --db "$train_db" check .)
           profraw_count=$(find "$profraw" -maxdepth 1 -type f -name '*.profraw' -size +0c | wc -l | tr -d ' ')
           test "$profraw_count" -ge 1
           xcrun llvm-profdata merge -o "$profdata" "$profraw"/*.profraw
@@ -1223,7 +1239,7 @@ jobs:
           pgo_max=$(awk -F': ' '/^Maximum function count:/ { gsub(/[^0-9]/, "", $2); print $2; exit }' "$RUNNER_TEMP/pgo-show.log")
           test "${pgo_funcs:-0}" -gt 0
           test "${pgo_max:-0}" -gt 0
-          (cd "$boot_ws" && BDC_STD_STORE=0 BDC_LTO=thin BDC_PGO_USE="$profdata" "$RUNNER_TEMP/seed/blood" --db "$rel_db" build bloody.drive.main -o "$stage/bdc")
+          (cd "$boot_ws" && BDC_STD_STORE=0 BLOOD_STD_STORE=0 BDC_LTO=thin BLOOD_LTO=thin BDC_PGO_USE="$profdata" BLOOD_PGO_USE="$profdata" "$RUNNER_TEMP/seed/blood" --db "$rel_db" build blood.drive.main -o "$stage/bdc")
           for d in "$train_db" "$rel_db" "$profraw"; do
             if [ -d "$d" ]; then chmod -R u+rwX "$d" 2>/dev/null || true; fi
           done
@@ -1242,7 +1258,7 @@ jobs:
           codesign --verify --strict "$stage/bdc"
           version=$("$stage/bdc" --json --version | jq -er '.version | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))')
           test "$version" = "$EXPECTED_VERSION"
-          (cd "$boot_ws" && BDC_STD_STORE=0 "$stage/bdc" build --std-store "$stage/std-store")
+          (cd "$current_ws" && BDC_STD_STORE=0 "$stage/bdc" build --std-store "$stage/std-store")
           test -s "$stage/std-store/sysroot.k2"
           chmod -R u+rwX,go+rX,go-w "$stage/std-store"
           cp -R std "$bdev_src/std"
@@ -1417,9 +1433,9 @@ jobs:
           trap cleanup_pull EXIT
           # Run `bdc-binsec` unit tests once (on shard 1); every shard runs `check-spec` and harness build/smoke.
           if [ "$SHARD_INDEX" = "1" ]; then
-            (cd tools/binsec && "$bdc" --db "$RUNNER_TEMP/binsec-db" test && "$bdc" --db "$RUNNER_TEMP/binsec-db" build bloody_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec")
+            (cd tools/binsec && "$bdc" --db "$RUNNER_TEMP/binsec-db" test && "$bdc" --db "$RUNNER_TEMP/binsec-db" build bdc_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec")
           else
-            (cd tools/binsec && "$bdc" --db "$RUNNER_TEMP/binsec-db" build bloody_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec")
+            (cd tools/binsec && "$bdc" --db "$RUNNER_TEMP/binsec-db" build bdc_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec")
           fi
           chmod +x "$RUNNER_TEMP/binsec-bin/bdc-binsec"
           "$RUNNER_TEMP/binsec-bin/bdc-binsec" check-spec
@@ -1633,8 +1649,8 @@ jobs:
               (.binsec_version | type == "string" and length > 0) and
               .solver == "bitwuzla:native" and
               .features == "control-flow,memory-access,dividend,divisor" and
-              .bloody_cpu == "x86-64" and
-              .bloody_lto == "off" and
+              .bdc_cpu == "x86-64" and
+              .bdc_lto == "off" and
               (.results | type == "array") and
               .passed == (.results | length) and
               .passed >= 4 and
@@ -2313,7 +2329,7 @@ jobs:
         (inputs.mirror_tag != '' && !inputs.publish && needs.plan.result == 'skipped') ||
         (inputs.mirror_tag == '' && inputs.publish && needs.publish.result == 'success')
       )
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       channel: ${{ steps.check.outputs.channel }}
@@ -2365,7 +2381,7 @@ jobs:
         (inputs.mirror_tag != '' && !inputs.publish && needs.plan.result == 'skipped') ||
         (inputs.mirror_tag == '' && inputs.publish && needs.publish.result == 'success')
       )
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: release
     concurrency:
