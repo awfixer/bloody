@@ -56,7 +56,7 @@ test "toolchain_repo_slug_ok and release repo precedence" {
     assert toolchain_repo_slug_ok("awfixer/bloody")
     assert toolchain_repo_slug_ok("example-org/bdc-mirror")
     assert toolchain_repo_slug_ok("org.name/repo_1")
-    for bad in ["", "bloody", "a/b/c", "https://github.com/a/b", "../a/b", "a/..", "a/b c", "/a", "a/"] {
+    for bad in ["", "bdc", "a/b/c", "https://github.com/a/b", "../a/b", "a/..", "a/b c", "/a", "a/"] {
         assert !toolchain_repo_slug_ok(bad)
     }
 
@@ -89,7 +89,7 @@ test "toolchain_repo_slug_ok and release repo precedence" {
 }
 
 test "toolchain_bin_path joins roots without doubling a leading separator" {
-    let suffix = if std.os.target() is .Windows { "bin/bloody.exe" } else { "bloody" }
+    let suffix = if std.os.target() is .Windows { "bin/bdc.exe" } else { "bdc" }
     assert toolchain_bin_path("/", "0.0.99") == "/toolchains/v0.0.99/$suffix"
     assert toolchain_bin_path("/opt/tc/", "0.0.99") == "/opt/tc/toolchains/v0.0.99/$suffix"
     assert toolchain_bin_path("/opt/tc", "0.0.99") == "/opt/tc/toolchains/v0.0.99/$suffix"
@@ -104,9 +104,9 @@ test "toolchain directory joins preserve Windows verbatim roots and POSIX paths"
     assert tc_toolchains_dir_for(PathStyle.Windows, "C:\\Bloody") == "C:\\Bloody/toolchains"
     assert tc_version_dir_for(PathStyle.Windows, "C:\\Bloody", "0.1.0") == "C:\\Bloody/toolchains/v0.1.0"
     assert tc_bin_dir_for(PathStyle.Windows, "C:\\Bloody") == "C:\\Bloody/bin"
-    assert tc_toolchains_dir_for(PathStyle.Posix, "/opt/bloody") == "/opt/bloody/toolchains"
-    assert tc_version_dir_for(PathStyle.Posix, "/opt/bloody", "0.1.0") == "/opt/bloody/toolchains/v0.1.0"
-    assert tc_bin_dir_for(PathStyle.Posix, "/opt/bloody") == "/opt/bloody/bin"
+    assert tc_toolchains_dir_for(PathStyle.Posix, "/opt/bdc") == "/opt/bdc/toolchains"
+    assert tc_version_dir_for(PathStyle.Posix, "/opt/bdc", "0.1.0") == "/opt/bdc/toolchains/v0.1.0"
+    assert tc_bin_dir_for(PathStyle.Posix, "/opt/bdc") == "/opt/bdc/bin"
 }
 
 test "toolchain_maybe_dispatch skips local, active, and self verbs" {
@@ -239,7 +239,7 @@ test "toolchain_auto_install_allowed honors BDC_TOOLCHAIN_AUTO, BDC_OFFLINE, and
     assert !toolchain_auto_install_allowed(["pkg", "fetch", "--offline"], "", "")
 
     // Archive path safety (Unix, Windows drive letters, mixed separators, traversal).
-    assert toolchain_archive_member_safe("bloody")
+    assert toolchain_archive_member_safe("bdc")
     assert toolchain_archive_member_safe("./std-store/sysroot.k2")
     assert !toolchain_archive_member_safe("/etc/passwd")
     assert !toolchain_archive_member_safe("\\server\\share\\x")
@@ -309,17 +309,17 @@ test "toolchain_install_from_local, toolchain_set_default, toolchain_list, and t
             std.sys.Fs.make_dir_all("$src_dir/std-store")?
             std.sys.Fs.make_dir_all(ws_dir.clone())?
         }
-        tcm_write("$src_dir/bloody", "#!/bin/sh\necho bdc-fake\n")?
+        tcm_write("$src_dir/bdc", "#!/bin/sh\necho bdc-fake\n")?
         tcm_write("$src_dir/bdc-dev", "#!/bin/sh\necho bdc-dev-fake\n")?
         tcm_write("$src_dir/std-store/sysroot.k2", "k2\n")?
         let _ = provide { std.sys.SystemProcess } {
-            std.sys.Process.run_status(std.sys.argv_command(["chmod", "+x", "$src_dir/bloody", "$src_dir/bdc-dev"]))?
+            std.sys.Process.run_status(std.sys.argv_command(["chmod", "+x", "$src_dir/bdc", "$src_dir/bdc-dev"]))?
         }
 
         let archive_name = "bdc-0.0.99-linux-x86_64.tar.gz"
         let archive_path = "$root/$archive_name"
         let tar_res = provide { std.sys.SystemProcess } {
-            std.sys.Process.run_status(std.sys.argv_command(["tar", "-czf", archive_path.clone(), "-C", src_dir.clone(), "bloody", "bdc-dev", "std-store"]))?
+            std.sys.Process.run_status(std.sys.argv_command(["tar", "-czf", archive_path.clone(), "-C", src_dir.clone(), "bdc", "bdc-dev", "std-store"]))?
         }
         assert exit_code(tar_res.status) == 0u32
 
@@ -349,12 +349,12 @@ test "toolchain_install_from_local, toolchain_set_default, toolchain_list, and t
         // Second call is idempotent even with empty sums (short-circuits on already installed).
         assert toolchain_install_from_local(tc_root, "0.0.99", "linux-x86_64", archive_path, "", "") == Result.Ok(installed)
 
-        // Set default swaps ~/.bdc/default and ~/.bdc/bin/bloody symlinks.
+        // Set default swaps ~/.bdc/default and ~/.bdc/bin/bdc symlinks.
         assert toolchain_set_default(tc_root, "0.0.100") is Result.Err { .. }
         assert toolchain_set_default(tc_root, "0.0.99") is Result.Ok
         provide { std.sys.SystemFs } {
             assert std.sys.Fs.read_link("$tc_root/default")? == "toolchains/v0.0.99"
-            assert std.sys.Fs.read_link("$tc_root/bin/bloody")? == "../default/bloody"
+            assert std.sys.Fs.read_link("$tc_root/bin/bdc")? == "../default/bdc"
             assert std.sys.Fs.read_link("$tc_root/bin/bdc-dev")? == "../default/bdc-dev"
         }
 
@@ -364,11 +364,11 @@ test "toolchain_install_from_local, toolchain_set_default, toolchain_list, and t
             std.sys.Fs.make_dir_all("$tc_root/toolchains/v0.0.9/std-store")?
             std.sys.Fs.make_dir_all("$tc_root/toolchains/v0.0.98")?
         }
-        tcm_write("$tc_root/toolchains/v0.0.9/bloody", "#!/bin/sh\n")?
+        tcm_write("$tc_root/toolchains/v0.0.9/bdc", "#!/bin/sh\n")?
         tcm_write("$tc_root/toolchains/v0.0.9/std-store/sysroot.k2", "k2\n")?
-        tcm_write("$tc_root/toolchains/v0.0.98/bloody", "#!/bin/sh\n")?
+        tcm_write("$tc_root/toolchains/v0.0.98/bdc", "#!/bin/sh\n")?
         let _ = provide { std.sys.SystemProcess } {
-            std.sys.Process.run_status(std.sys.argv_command(["chmod", "+x", "$tc_root/toolchains/v0.0.9/bloody", "$tc_root/toolchains/v0.0.98/bloody"]))?
+            std.sys.Process.run_status(std.sys.argv_command(["chmod", "+x", "$tc_root/toolchains/v0.0.9/bdc", "$tc_root/toolchains/v0.0.98/bdc"]))?
         }
         let Result.Ok(entries) = toolchain_list(tc_root, "0.0.9") else {
             assert false
@@ -404,10 +404,10 @@ test "toolchain_install_from_local, toolchain_set_default, toolchain_list, and t
             std.sys.Fs.make_dir_all(victim_dir.clone())?
             std.sys.Fs.symlink(victim_dir.clone(), "$sym_root/bin")?
         }
-        tcm_write("$sym_root/toolchains/v0.0.99/bloody", "#!/bin/sh\n")?
+        tcm_write("$sym_root/toolchains/v0.0.99/bdc", "#!/bin/sh\n")?
         tcm_write("$sym_root/toolchains/v0.0.99/std-store/sysroot.k2", "k2\n")?
         let _ = provide { std.sys.SystemProcess } {
-            std.sys.Process.run_status(std.sys.argv_command(["chmod", "+x", "$sym_root/toolchains/v0.0.99/bloody"]))?
+            std.sys.Process.run_status(std.sys.argv_command(["chmod", "+x", "$sym_root/toolchains/v0.0.99/bdc"]))?
         }
         assert tc_install_complete(sym_root, "0.0.99")
         assert toolchain_set_default(sym_root, "0.0.99") is Result.Err { .. }
@@ -480,8 +480,8 @@ priv fn tcm_has_verify_dir(dir: str) -> bool needs { std.os.Libc } fails { std.s
 
 priv fn tcm_make_complete_dir(dir: str, with_dev: bool) needs { std.os.Libc } fails { std.sys.IoError } {
     provide { std.sys.SystemFs } { std.sys.Fs.make_dir_all("$dir/std-store")? }
-    tcm_write("$dir/bloody", "#!/bin/sh\necho ok\n")?
-    tcm_chmod("0755", "$dir/bloody")?
+    tcm_write("$dir/bdc", "#!/bin/sh\necho ok\n")?
+    tcm_chmod("0755", "$dir/bdc")?
     tcm_write("$dir/std-store/sysroot.k2", "k2\n")?
     if with_dev {
         tcm_write("$dir/bdc-dev", "#!/bin/sh\necho dev\n")?
@@ -495,7 +495,7 @@ priv fn tcm_make_archive(root: str, ver: str) -> (str, str) needs { std.os.Libc 
     let archive_name = "bdc-$ver-linux-x86_64.tar.gz"
     let archive_path = "$root/$archive_name"
     let tar_res = provide { std.sys.SystemProcess } {
-        std.sys.Process.run_status(std.sys.argv_command(["tar", "-czf", archive_path.clone(), "-C", src_dir.clone(), "bloody", "std-store"]))?
+        std.sys.Process.run_status(std.sys.argv_command(["tar", "-czf", archive_path.clone(), "-C", src_dir.clone(), "bdc", "std-store"]))?
     }
     assert exit_code(tar_res.status) == 0u32
     let sha = tcm_sha256_file_hex(archive_path)?
@@ -595,26 +595,26 @@ test "toolchain_set_default pre-checks all swap targets before mutating earlier 
         let root = std.os.temp_dir(host_temp_dir(), "tc-default-precheck")?
         defer tcm_rm_rf(root)
 
-        // Case 1: bin/bloody is a regular file -> refused, contents preserved, default absent.
+        // Case 1: bin/bdc is a regular file -> refused, contents preserved, default absent.
         let r1 = "$root/r1"
         tcm_make_complete_dir("$r1/toolchains/v0.0.99", true)?
         provide { std.sys.SystemFs } { std.sys.Fs.make_dir_all("$r1/bin")? }
-        tcm_write("$r1/bin/bloody", "user-bloody")?
+        tcm_write("$r1/bin/bdc", "user-bloody")?
         let Result.Err(e1) = toolchain_set_default(r1, "0.0.99") else {
             assert false
             return
         }
         assert e1.contains("non-symlink")
-        assert !tc_is_symlink("$r1/bin/bloody")
-        assert tcm_read("$r1/bin/bloody")? == "user-bloody"
+        assert !tc_is_symlink("$r1/bin/bdc")
+        assert tcm_read("$r1/bin/bdc")? == "user-bloody"
         assert provide { std.sys.SystemFs } { (try std.sys.Fs.lstat("$r1/default")).ok() is Option.None }
 
-        // Case 2: bin/bloody is an existing symlink and default is a regular file -> bin/bloody untouched.
+        // Case 2: bin/bdc is an existing symlink and default is a regular file -> bin/bdc untouched.
         let r2 = "$root/r2"
         tcm_make_complete_dir("$r2/toolchains/v0.0.99", false)?
         provide { std.sys.SystemFs } {
             std.sys.Fs.make_dir_all("$r2/bin")?
-            std.sys.Fs.symlink("prev-bdc-target", "$r2/bin/bloody")?
+            std.sys.Fs.symlink("prev-bdc-target", "$r2/bin/bdc")?
         }
         tcm_write("$r2/default", "user-default")?
         let Result.Err(e2) = toolchain_set_default(r2, "0.0.99") else {
@@ -623,11 +623,11 @@ test "toolchain_set_default pre-checks all swap targets before mutating earlier 
         }
         assert e2.contains("non-symlink")
         provide { std.sys.SystemFs } {
-            assert std.sys.Fs.read_link("$r2/bin/bloody")? == "prev-bdc-target"
+            assert std.sys.Fs.read_link("$r2/bin/bdc")? == "prev-bdc-target"
         }
         assert tcm_read("$r2/default")? == "user-default"
 
-        // Case 3: bin/bloody absent and default is a directory -> bin/bloody remains absent, dir intact.
+        // Case 3: bin/bdc absent and default is a directory -> bin/bdc remains absent, dir intact.
         let r3 = "$root/r3"
         tcm_make_complete_dir("$r3/toolchains/v0.0.99", false)?
         provide { std.sys.SystemFs } { std.sys.Fs.make_dir_all("$r3/default")? }
@@ -637,15 +637,15 @@ test "toolchain_set_default pre-checks all swap targets before mutating earlier 
             return
         }
         assert e3.contains("non-symlink")
-        assert provide { std.sys.SystemFs } { (try std.sys.Fs.lstat("$r3/bin/bloody")).ok() is Option.None }
+        assert provide { std.sys.SystemFs } { (try std.sys.Fs.lstat("$r3/bin/bdc")).ok() is Option.None }
         assert tcm_read("$r3/default/keep")? == "stay"
 
-        // Case 4: bin/bloody is a symlink, bin/bdc-dev is a regular file, toolchain has bdc-dev -> untouched.
+        // Case 4: bin/bdc is a symlink, bin/bdc-dev is a regular file, toolchain has bdc-dev -> untouched.
         let r4 = "$root/r4"
         tcm_make_complete_dir("$r4/toolchains/v0.0.99", true)?
         provide { std.sys.SystemFs } {
             std.sys.Fs.make_dir_all("$r4/bin")?
-            std.sys.Fs.symlink("prev-bdc-target", "$r4/bin/bloody")?
+            std.sys.Fs.symlink("prev-bdc-target", "$r4/bin/bdc")?
         }
         tcm_write("$r4/bin/bdc-dev", "user-dev")?
         let Result.Err(e4) = toolchain_set_default(r4, "0.0.99") else {
@@ -654,7 +654,7 @@ test "toolchain_set_default pre-checks all swap targets before mutating earlier 
         }
         assert e4.contains("non-symlink")
         provide { std.sys.SystemFs } {
-            assert std.sys.Fs.read_link("$r4/bin/bloody")? == "prev-bdc-target"
+            assert std.sys.Fs.read_link("$r4/bin/bdc")? == "prev-bdc-target"
         }
         assert !tc_is_symlink("$r4/bin/bdc-dev")
         assert tcm_read("$r4/bin/bdc-dev")? == "user-dev"
@@ -689,25 +689,25 @@ test "tc_install_complete checks every component without following symlinks and 
         // Missing, empty, non-executable, or symlinked bloody.
         let miss_bin = "$root/miss-bin"
         tcm_make_complete_dir("$miss_bin/toolchains/v0.0.99", false)?
-        provide { std.sys.SystemFs } { std.sys.Fs.remove("$miss_bin/toolchains/v0.0.99/bloody")? }
+        provide { std.sys.SystemFs } { std.sys.Fs.remove("$miss_bin/toolchains/v0.0.99/bdc")? }
         assert !tc_install_complete(miss_bin, "0.0.99")
 
         let empty_bin = "$root/empty-bin"
         tcm_make_complete_dir("$empty_bin/toolchains/v0.0.99", false)?
-        tcm_write("$empty_bin/toolchains/v0.0.99/bloody", "")?
-        tcm_chmod("0755", "$empty_bin/toolchains/v0.0.99/bloody")?
+        tcm_write("$empty_bin/toolchains/v0.0.99/bdc", "")?
+        tcm_chmod("0755", "$empty_bin/toolchains/v0.0.99/bdc")?
         assert !tc_install_complete(empty_bin, "0.0.99")
 
         let nonexec_bin = "$root/nonexec-bin"
         tcm_make_complete_dir("$nonexec_bin/toolchains/v0.0.99", false)?
-        tcm_chmod("0644", "$nonexec_bin/toolchains/v0.0.99/bloody")?
+        tcm_chmod("0644", "$nonexec_bin/toolchains/v0.0.99/bdc")?
         assert !tc_install_complete(nonexec_bin, "0.0.99")
 
         let sym_bin = "$root/sym-bin"
         tcm_make_complete_dir("$sym_bin/toolchains/v0.0.99", false)?
         provide { std.sys.SystemFs } {
-            std.sys.Fs.remove("$sym_bin/toolchains/v0.0.99/bloody")?
-            std.sys.Fs.symlink("$ext/bloody", "$sym_bin/toolchains/v0.0.99/bloody")?
+            std.sys.Fs.remove("$sym_bin/toolchains/v0.0.99/bdc")?
+            std.sys.Fs.symlink("$ext/bdc", "$sym_bin/toolchains/v0.0.99/bdc")?
         }
         assert !tc_install_complete(sym_bin, "0.0.99")
 
@@ -873,12 +873,12 @@ test "toolchain_set_default rejects symlinked bloody and incomplete toolchains w
         provide { std.sys.SystemFs } {
             std.sys.Fs.make_dir_all("$sym_root/toolchains/v0.0.99/std-store")?
             std.sys.Fs.make_dir_all("$sym_root/bin")?
-            std.sys.Fs.symlink("$external/bloody", "$sym_root/toolchains/v0.0.99/bloody")?
+            std.sys.Fs.symlink("$external/bdc", "$sym_root/toolchains/v0.0.99/bdc")?
             std.sys.Fs.symlink("toolchains/v0.0.98", "$sym_root/default")?
-            std.sys.Fs.symlink("../default/bloody", "$sym_root/bin/bloody")?
+            std.sys.Fs.symlink("../default/bdc", "$sym_root/bin/bdc")?
         }
         tcm_write("$sym_root/toolchains/v0.0.99/std-store/sysroot.k2", "k2\n")?
-        assert tc_bin_executable("$sym_root/toolchains/v0.0.99/bloody")
+        assert tc_bin_executable("$sym_root/toolchains/v0.0.99/bdc")
         assert !tc_install_complete(sym_root, "0.0.99")
         let Result.Err(sym_err) = toolchain_set_default(sym_root, "0.0.99") else {
             assert false
@@ -887,7 +887,7 @@ test "toolchain_set_default rejects symlinked bloody and incomplete toolchains w
         assert sym_err.contains("not installed")
         provide { std.sys.SystemFs } {
             assert std.sys.Fs.read_link("$sym_root/default")? == "toolchains/v0.0.98"
-            assert std.sys.Fs.read_link("$sym_root/bin/bloody")? == "../default/bloody"
+            assert std.sys.Fs.read_link("$sym_root/bin/bdc")? == "../default/bdc"
         }
 
         // Missing std-store/sysroot.k2 is refused even with an executable bloody binary.
@@ -897,9 +897,9 @@ test "toolchain_set_default rejects symlinked bloody and incomplete toolchains w
             std.sys.Fs.remove("$inc_root/toolchains/v0.0.99/std-store/sysroot.k2")?
             std.sys.Fs.make_dir_all("$inc_root/bin")?
             std.sys.Fs.symlink("toolchains/v0.0.98", "$inc_root/default")?
-            std.sys.Fs.symlink("../default/bloody", "$inc_root/bin/bloody")?
+            std.sys.Fs.symlink("../default/bdc", "$inc_root/bin/bdc")?
         }
-        assert tc_bin_executable("$inc_root/toolchains/v0.0.99/bloody")
+        assert tc_bin_executable("$inc_root/toolchains/v0.0.99/bdc")
         assert !tc_install_complete(inc_root, "0.0.99")
         let Result.Err(inc_err) = toolchain_set_default(inc_root, "0.0.99") else {
             assert false
@@ -908,7 +908,7 @@ test "toolchain_set_default rejects symlinked bloody and incomplete toolchains w
         assert inc_err.contains("not installed")
         provide { std.sys.SystemFs } {
             assert std.sys.Fs.read_link("$inc_root/default")? == "toolchains/v0.0.98"
-            assert std.sys.Fs.read_link("$inc_root/bin/bloody")? == "../default/bloody"
+            assert std.sys.Fs.read_link("$inc_root/bin/bdc")? == "../default/bdc"
         }
     }
 }
@@ -1067,8 +1067,8 @@ test "toolchain_list includes complete installs and omits incomplete ones missin
             std.sys.Fs.remove("$root/toolchains/v0.0.98/std-store/sysroot.k2")?
             std.sys.Fs.make_dir_all("$root/toolchains/v0.0.97")?
         }
-        tcm_write("$root/toolchains/v0.0.97/bloody", "#!/bin/sh\n")?
-        tcm_chmod("0755", "$root/toolchains/v0.0.97/bloody")?
+        tcm_write("$root/toolchains/v0.0.97/bdc", "#!/bin/sh\n")?
+        tcm_chmod("0755", "$root/toolchains/v0.0.97/bdc")?
         let Result.Ok(entries) = toolchain_list(root, "0.0.99") else {
             assert false
             return
@@ -1091,7 +1091,7 @@ test "toolchain_set_default retargets a stale bin/bdc-dev symlink when the toolc
         assert toolchain_set_default(root, "0.0.99") is Result.Ok
         provide { std.sys.SystemFs } {
             assert std.sys.Fs.read_link("$root/default")? == "toolchains/v0.0.99"
-            assert std.sys.Fs.read_link("$root/bin/bloody")? == "../default/bloody"
+            assert std.sys.Fs.read_link("$root/bin/bdc")? == "../default/bdc"
             assert std.sys.Fs.read_link("$root/bin/bdc-dev")? == "../default/bdc-dev"
         }
     }
@@ -1141,7 +1141,7 @@ test "toolchain_use chooses the manifest and updates it under the package mutati
         assert path2b == "$expected_pkg/package.bd" && changed2b
         assert pkg_decode(tcm_read(path2b)?)?.toolchain == "0.0.101"
         assert tcm_read("$pkg_dir/src/workspace.bd")? == src_ws
-        // Checkout-root workspace.bd follows the same root contract as pkg_shape/bloody check:
+        // Checkout-root workspace.bd follows the same root contract as pkg_shape/bdc check:
         // a non-Workspace file at checkout root is refused instead of silently editing package.bd.
         tcm_write("$pkg_dir/workspace.bd", src_ws)?
         assert toolchain_use(pkg_dir, "0.0.102") is .Err(msg) && msg.contains("workspace.bd") && msg.contains("not a valid Workspace or Package manifest")
@@ -2152,7 +2152,7 @@ test "toolchain_set_default rolls back bloody and bdc-dev shims when default swa
         provide { std.sys.SystemFs } {
             std.sys.Fs.make_dir_all("$tc_root/bin")?
             std.sys.Fs.symlink("toolchains/v0.0.98", "$tc_root/default")?
-            std.sys.Fs.symlink("old-bdc-target", "$tc_root/bin/bloody")?
+            std.sys.Fs.symlink("old-bdc-target", "$tc_root/bin/bdc")?
             std.sys.Fs.symlink("old-dev-target", "$tc_root/bin/bdc-dev")?
         }
         tcm_write("$tc_root/.default.lock", "")?
@@ -2170,7 +2170,7 @@ test "toolchain_set_default rolls back bloody and bdc-dev shims when default swa
             assert err.contains("failed to create temp dir for symlink")
             provide { std.sys.SystemFs } {
                 assert std.sys.Fs.read_link("$tc_root/default")? == "toolchains/v0.0.98"
-                assert std.sys.Fs.read_link("$tc_root/bin/bloody")? == "old-bdc-target"
+                assert std.sys.Fs.read_link("$tc_root/bin/bdc")? == "old-bdc-target"
                 assert std.sys.Fs.read_link("$tc_root/bin/bdc-dev")? == "old-dev-target"
             }
             assert !tcm_has_tmp_link("$tc_root/bin")?
@@ -2374,7 +2374,7 @@ test "toolchain_set_default removes a stale bdc-dev shim when target lacks bdc-d
         assert toolchain_set_default(tc_root.clone(), "0.0.99") is Result.Ok
         provide { std.sys.SystemFs } {
             assert std.sys.Fs.read_link("$tc_root/default")? == "toolchains/v0.0.99"
-            assert std.sys.Fs.read_link("$tc_root/bin/bloody")? == "../default/bloody"
+            assert std.sys.Fs.read_link("$tc_root/bin/bdc")? == "../default/bdc"
             assert (try std.sys.Fs.lstat("$tc_root/bin/bdc-dev")).ok() is Option.None
         }
     }
@@ -2917,7 +2917,7 @@ test "tc_check_root_not_symlink normalizes and rejects root, dot-dot, and symlin
         assert set_err.contains("not a symlink")
         assert !tc_is_symlink("$real_root/default")
         provide { std.sys.SystemFs } {
-            assert (try std.sys.Fs.lstat("$real_root/bin/bloody")).ok() is Option.None
+            assert (try std.sys.Fs.lstat("$real_root/bin/bdc")).ok() is Option.None
         }
     }
 }
@@ -2944,7 +2944,7 @@ test "toolchain_set_default rejects symlinked bin and lock and leaves no staging
         assert bin_err.contains("symlinked bin directory")
         assert tcm_read("$victim_bin/keep")? == "stay"
         provide { std.sys.SystemFs } {
-            assert (try std.sys.Fs.lstat("$victim_bin/bloody")).ok() is Option.None
+            assert (try std.sys.Fs.lstat("$victim_bin/bdc")).ok() is Option.None
             assert (try std.sys.Fs.lstat("$bin_root/default")).ok() is Option.None
             assert (try std.sys.Fs.lstat("$bin_root/.default.lock")).ok() is Option.None
         }
@@ -3053,7 +3053,7 @@ test "toolchain_install_from_local omits a bundled .source-repo when provenance 
         let archive_name = "bdc-0.0.99-linux-x86_64.tar.gz"
         let archive_path = "$root/$archive_name"
         let tar_res = provide { std.sys.SystemProcess } {
-            std.sys.Process.run_status(std.sys.argv_command(["tar", "-czf", archive_path.clone(), "-C", src_dir.clone(), "bloody", "std-store", ".source-repo"]))?
+            std.sys.Process.run_status(std.sys.argv_command(["tar", "-czf", archive_path.clone(), "-C", src_dir.clone(), "bdc", "std-store", ".source-repo"]))?
         }
         assert exit_code(tar_res.status) == 0u32
         let sha = tcm_sha256_file_hex(archive_path)?
@@ -3139,7 +3139,7 @@ test "POSIX sibling roots keep literal trailing backslashes distinct across tool
             return
         }
         assert installed == toolchain_bin_path(root_bs, "0.0.99")
-        assert installed == "$root_bs/toolchains/v0.0.99/bloody"
+        assert installed == "$root_bs/toolchains/v0.0.99/bdc"
         assert installed != toolchain_bin_path(root_plain, "0.0.99")
         assert tc_install_complete(root_bs, "0.0.99")
         assert !tc_install_complete(root_plain, "0.0.99")
@@ -3296,7 +3296,7 @@ exec "$TCM_REAL_TAR" "$@"
             let archive_name = "bdc-0.0.99-linux-x86_64.tar.gz"
             let archive_path = "$root/$archive_name"
             let tar_res = provide { std.sys.SystemProcess } {
-                std.sys.Process.run_status(std.sys.argv_command(["tar", "-czf", archive_path.clone(), "-C", src_dir.clone(), "bloody", "bdc-dev", "std-store"]))?
+                std.sys.Process.run_status(std.sys.argv_command(["tar", "-czf", archive_path.clone(), "-C", src_dir.clone(), "bdc", "bdc-dev", "std-store"]))?
             }
             assert exit_code(tar_res.status) == 0u32
             let sha = tcm_sha256_file_hex(archive_path)?
@@ -3379,7 +3379,7 @@ test "toolchain_install_from_local ignores stored gzip FNAME under GZIP=-N and h
         tcm_make_complete_dir(src_dir, true)?
         let raw_tar = "$root/custom-name.tar"
         let tar_res = provide { std.sys.SystemProcess } {
-            std.sys.Process.run_status(std.sys.argv_command(["tar", "-cf", raw_tar.clone(), "-C", src_dir.clone(), "bloody", "bdc-dev", "std-store"]))?
+            std.sys.Process.run_status(std.sys.argv_command(["tar", "-cf", raw_tar.clone(), "-C", src_dir.clone(), "bdc", "bdc-dev", "std-store"]))?
         }
         assert exit_code(tar_res.status) == 0u32
         let gzip_res = provide { std.sys.SystemProcess } {
