@@ -101,7 +101,7 @@ markers, or any unexpected/new error still fail the run).
 - **`.github/workflows/crypto-ctgrind.yml`** — fast single-config check (`x86-64-v3`, `lto=off`)
   built — including the driver's own `lint-driver` and `test-driver` checks — in a disposable workspace against the checkout's `std` with the pinned Linux seed on path-filtered `push` to `dev` (see the workflow for the full filter), path-filtered `pull_request`
   (`tools/ctgrind/**`, `std/crypto/**`, `std/bits.bd`, `std/bytes.bd`, `std/hash.bd`, `std/mem.bd`, `std/cli/**`, `pkg/verify/**`, `pkg/tls/**`, the workflow file, and `.github/release/{seed.json,seed.sh,lib.sh}`), and
-  `workflow_dispatch` (selectable `bloody_cpu` and `bloody_lto`).
+  `workflow_dispatch` (selectable `bdc_cpu` and `bdc_lto`).
 - **`.github/workflows/compiler-release.yml`** — release-only `crypto-ctgrind` 2×3 matrix
   (`cpu: [x86-64-v3, generic]` × `lto: [off, thin, full]`) running against the **newly built shipping
   Linux compiler archive** (verified against `needs.build.outputs.{manifest_digest,archive_sha256}`

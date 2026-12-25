@@ -1522,7 +1522,7 @@ else
     esac
 fi
 _fx_count=$(grep -c -e ' -T ' "$FAKETAR_LOG" || :)
-if [ "$_fx_count" = 1 ] && grep -q -e '/x-blood ' "$FAKETAR_LOG" && ! grep -q -e 'x-bdc-dev' "$FAKETAR_LOG"; then
+if [ "$_fx_count" = 1 ] && grep -q -e '/x-bdc ' "$FAKETAR_LOG" && ! grep -q -e 'x-bdc-dev' "$FAKETAR_LOG"; then
     ok "a failed first tar -xf stops after one extraction"
 else
     no "a failed first tar -xf ran $_fx_count -T extraction(s) or extracted an unexpected member"
