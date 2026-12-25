@@ -45,8 +45,8 @@ EOF
 # renamed together with its uses).
 make_post1b_fixture() {
     root=$1
-    mkdir -p "$root/std" "$root/compiler/drive" "$root/pkg/core" \
-        "$root/pkg/binfmt" "$root/pkg/diff" "$root/pkg/verify"
+    mkdir -p "$root/std" "$root/compiler/drive" "$root/compiler/derive" "$root/compiler/eval" \
+        "$root/pkg/core" "$root/pkg/binfmt" "$root/pkg/diff" "$root/pkg/verify"
     cat > "$root/package.bd" <<'EOF'
 Package {
     name: "bloody"
@@ -81,6 +81,7 @@ pub fn three() -> u64 { 3 }
 namespace std.rt;
 pub fn monotonic_ns() -> u64 { 0 }
 pub fn runtime_hooks() -> str { "__bloody_rt_thread_init bloody_rt_run_job @bloody$$" }
+pub fn diag() -> str { "bloody lockdep: static" }
 EOF
     cat > "$root/compiler/drive/main.bd" <<'EOF'
 namespace bloody.drive;
@@ -93,8 +94,12 @@ pub fn main() -> () {
     let _t = std.rt.monotonic_ns()
     let _b = bloody_core.DEF_ID_BYTES
     let _sym = "@bloody$$demo.f$00"
+    let _msg = "bloody trap: static"
+    let _src = "source_filename = \"bloody\""
 }
 EOF
+    printf 'pub const L: str = "bloody.LocalId"\n' > "$root/compiler/derive/map_ids.bd"
+    printf 'pub const MA: str = "bloody.eval.MaCatalog"\n' > "$root/compiler/eval/meta_adapt.bd"
     printf 'namespace bloody_core;\npub const DEF_ID_BYTES: u64 = 8\npub fn ident(x: u64) -> u64 { x }\n' \
         > "$root/pkg/core/lib.bd"
     printf 'namespace binfmt;\npub fn one() -> u64 { 1 }\n' > "$root/pkg/binfmt/lib.bd"
@@ -202,6 +207,16 @@ grep -q 'bloody_core\.DEF_ID_BYTES' "$work/ws-p1b/compiler/drive/main.blood" ||
     fail "bloody_core cross-package reference must stay"
 grep -Fq '@bloody$$demo.f$00' "$work/ws-p1b/compiler/drive/main.blood" ||
     fail "compiler emitted function-symbol prefix must stay on the new bloody$ spelling"
+grep -Fq 'let _msg = "bloody trap: static"' "$work/ws-p1b/compiler/drive/main.blood" ||
+    fail "compiler diagnostic string text must stay on the new spelling"
+grep -Fq 'let _src = "source_filename = \"bloody\""' "$work/ws-p1b/compiler/drive/main.blood" ||
+    fail "compiler source_filename string must stay on the new spelling"
+grep -Fq 'pub fn diag() -> str { "bloody lockdep: static" }' "$work/ws-p1b/std/lib.blood" ||
+    fail "std diagnostic string text must stay on the new spelling"
+grep -Fq 'pub const L: str = "blood.LocalId"' "$work/ws-p1b/compiler/derive/map_ids.blood" ||
+    fail "staged derive path string must name the staged blood.LocalId declaration"
+grep -Fq 'pub const MA: str = "blood.eval.MaCatalog"' "$work/ws-p1b/compiler/eval/meta_adapt.blood" ||
+    fail "staged declared_use string must name the staged blood.eval declaration"
 if grep -q 'ws_bloody' "$work/ws-p1b/compiler/drive/main.blood"; then
     fail "ws_blood def/use pair left inconsistent (ws_bloody survived staging)"
 fi
