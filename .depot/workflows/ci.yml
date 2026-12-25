@@ -19,8 +19,8 @@ name: ci
 # Runners: Compile and test jobs use `depot-ubuntu-24.04-4` (4 vCPU, 16 GB). `check`, `scope`,
 # `warm-apt-cache` and `ci-merge-gate` use `depot-ubuntu-24.04` (2 vCPU, 8 GB). macOS jobs use
 # `depot-macos-15` (7 vCPU, 20 GB). `compiler-tests` runs its focused directories one at a time
-# because they peak near 12.4 GB. `k2-stage2-macos` is kept off (`if: false`): its ~12.4 GiB peak
-# RSS fits `depot-macos-15`, but turning it on is a cost decision.
+# because they peak near 12.4 GB. `k2-stage2-macos` runs on `depot-macos-15`: its ~12.4 GiB peak
+# RSS fits the runner's 20 GB, the same runner `install-test-macos` uses.
 #
 # The seed comes from the release pinned in .github/release/seed.json through
 # .github/release/seed.sh: unauthenticated curl first, checked against its SHA-256 pin.
@@ -1777,11 +1777,10 @@ jobs:
   k2-stage2-macos:
     name: k2-stage2 (this commit's compiler builds itself, macOS arm64)
     needs: scope
-    # KEPT OFF: depot-macos-15 (7 vCPU / 20 GB) has the memory for this job's 12.21-12.43 GiB peak
-    # RSS, which standard GitHub-hosted macos-15 (7 GB) did not. Enabling it (replace `if: false`
-    # with the `k2-stage2` condition) adds a macOS run to every compiler PR and push to main, so it
-    # waits on a cost decision.
-    if: false
+    # depot-macos-15 (7 vCPU / 20 GB) has the memory for this job's 12.21-12.43 GiB peak RSS, which
+    # standard GitHub-hosted macos-15 (7 GB) did not. It runs with the compiler scope, as the Linux
+    # k2-stage2 does, so every compiler PR and push to main also runs it.
+    if: needs.scope.outputs.compiler == 'true'
     runs-on: depot-macos-15
     timeout-minutes: 120
     # Worker and pool counts default via compiler/drive_core/host.bd (RAM-aware since #1334) and
@@ -1900,7 +1899,8 @@ jobs:
           if [ "$COMPILER" = "true" ]; then
             for pair in \
               "compiler-build:$COMPILER_BUILD_RESULT" \
-              "k2-stage2:$K2_STAGE2_RESULT"; do
+              "k2-stage2:$K2_STAGE2_RESULT" \
+              "k2-stage2-macos:$K2_STAGE2_MACOS_RESULT"; do
               name=${pair%%:*}
               res=${pair#*:}
               if [ "$res" != "success" ]; then
@@ -1908,11 +1908,6 @@ jobs:
                 fail=1
               fi
             done
-            # k2-stage2-macos is kept off (see its job).
-            if [ "$K2_STAGE2_MACOS_RESULT" != "success" ] && [ "$K2_STAGE2_MACOS_RESULT" != "skipped" ]; then
-              echo "::error::k2-stage2-macos must succeed or be skipped while it is kept off (got: $K2_STAGE2_MACOS_RESULT)"
-              fail=1
-            fi
           elif [ "$COMPILER" = "false" ]; then
             for pair in \
               "compiler-build:$COMPILER_BUILD_RESULT" \
