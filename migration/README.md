@@ -1,10 +1,11 @@
 # Bloody migration tooling
 
-Phase 1a migration artifacts live here. The rules and manual-review lists are in
+Phase 1 migration artifacts live here. The rules and manual-review lists are in
 [`MAPPING.md`](MAPPING.md); the deterministic helper is
 [`bloody-migrate.zig`](bloody-migrate.zig); execution and validation results
-(including the stale-name exception report for deferred 1b surfaces) are in
-[`PHASE-1A-REPORT.md`](PHASE-1A-REPORT.md).
+(including stale-name exception reports) are in
+[`PHASE-1A-REPORT.md`](PHASE-1A-REPORT.md) and
+[`PHASE-1B-REPORT.md`](PHASE-1B-REPORT.md).
 
 ## Phase 1a status (done)
 
@@ -14,17 +15,25 @@ Phase 1a migration artifacts live here. The rules and manual-review lists are in
       skills, editors, CI filters, gates, and test fixtures; accidental
       mechanical member-access damage and `.bd` suffix lengths repaired.
 - [x] Validation run and recorded in [`PHASE-1A-REPORT.md`](PHASE-1A-REPORT.md).
-- [x] Phase 1b internal / ABI / state cutover — mechanical core applied and
-      committed (133 path renames, ~2,942 content rewrites; `audit 1b`
-      mechanical-clean); manual-review checkpoint committed across compiler,
-      std, apps, tools, pkg, skills, editors, release/install packaging, site,
-      docs, and workflows; seed bridge updated for the post-1b tree (realm
-      translation `bloody.*` → `blood.*` for the pinned seed, verified with a
-      full-closure seed `check`: exit 0, 0 rejections) and added to CI.
-      Heavy validation (seed-bridge rebuild, full workspace check, test and
-      drift lanes) is delegated to CI (`ci.yml` stage1-build / apps-check /
-      test lanes plus `build-bdc-final.yml`); the Phase 1b report
-      (`PHASE-1B-REPORT.md`) is to be finalized from the CI run results.
+
+## Phase 1b status (done)
+
+- [x] Mechanical core applied and committed (133 path renames, ~2,942 content
+      rewrites; `audit 1b` mechanical-clean).
+- [x] Manual-review cutover completed across compiler, std, apps, tools, pkg,
+      skills, editors, release/install packaging, site, docs, and workflows,
+      including cache/ABI/store cutoff, legacy `.blood` fail-closed guards,
+      runtime/codegen symbols, env knobs, tool paths, and URLs.
+- [x] Seed bridge updated for the post-1b tree (token-aware realm translation
+      `bloody.*` → `blood.*` for the pinned seed, compiler strings preserved on
+      the new spelling, verified with a full-closure seed `check`: exit 0, 0
+      rejections) and added to CI.
+- [x] Pinned nominal-origin constants and known-answer codec/member/derived
+      hash fixtures refreshed for the `bloody.*` domains; `BDC_*` env-prefix
+      slicing and symbol-prefix offsets corrected.
+- [x] Rebuilt `bdc-final` through the seed bridge and recorded validation,
+      approved exceptions, and follow-ups in
+      [`PHASE-1B-REPORT.md`](PHASE-1B-REPORT.md).
 
 ## Preflight status (done)
 
