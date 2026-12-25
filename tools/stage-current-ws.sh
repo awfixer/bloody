@@ -2,7 +2,7 @@
 # tools/stage-current-ws.sh <dst> [root [members-file]] — stage the minimal post-1b compiler
 # bootstrap workspace into <dst> using real directory copies. This is the current-name (.bd /
 # package.bd) view for compilers built from this tree. The pinned v0.0.21 seed still needs the
-# legacy .blood / blood.* view produced by tools/stage-bootstrap-ws.sh.
+# legacy view produced by tools/stage-bootstrap-ws.sh.
 set -eu
 LC_ALL=C; export LC_ALL
 
