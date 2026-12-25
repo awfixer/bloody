@@ -80,6 +80,7 @@ namespace std;
 pub fn three() -> u64 { 3 }
 namespace std.rt;
 pub fn monotonic_ns() -> u64 { 0 }
+pub fn runtime_hooks() -> str { "__bloody_rt_thread_init bloody_rt_run_job @bloody$$" }
 EOF
     cat > "$root/compiler/drive/main.bd" <<'EOF'
 namespace bloody.drive;
@@ -91,6 +92,7 @@ pub fn main() -> () {
     let _n = w_norm_bloody
     let _t = std.rt.monotonic_ns()
     let _b = bloody_core.DEF_ID_BYTES
+    let _sym = "@bloody$$demo.f$00"
 }
 EOF
     printf 'namespace bloody_core;\npub const DEF_ID_BYTES: u64 = 8\npub fn ident(x: u64) -> u64 { x }\n' \
@@ -194,8 +196,12 @@ grep -q 'BDC_RT_GUARD=1' "$work/ws-p1b/std/lib.blood" ||
     fail "BDC_* env name must stay"
 grep -q '`\.bdc` store dir' "$work/ws-p1b/std/lib.blood" ||
     fail ".bdc state name must stay"
+grep -q '"__blood_rt_thread_init blood_rt_run_job @blood$$"' "$work/ws-p1b/std/lib.blood" ||
+    fail "staged std runtime symbols were not translated to the pinned seed's legacy names"
 grep -q 'bloody_core\.DEF_ID_BYTES' "$work/ws-p1b/compiler/drive/main.blood" ||
     fail "bloody_core cross-package reference must stay"
+grep -Fq '@bloody$$demo.f$00' "$work/ws-p1b/compiler/drive/main.blood" ||
+    fail "compiler emitted function-symbol prefix must stay on the new bloody$ spelling"
 if grep -q 'ws_bloody' "$work/ws-p1b/compiler/drive/main.blood"; then
     fail "ws_blood def/use pair left inconsistent (ws_bloody survived staging)"
 fi
@@ -211,6 +217,18 @@ grep -q 'let w_norm_blood = "n"' "$work/ws-p1b/compiler/drive/main.blood" &&
 grep -q 'Workspace { members: \["std", "compiler", "pkg/\*"\] }' "$work/ws-p1b/workspace.blood" ||
     fail "post-1b workspace member list wrong"
 pass "post-1b tree stages to legacy blood realm view"
+
+# 6b. Optional members-file and workspace-declaration arguments stage a trimmed tree.
+make_post1b_fixture "$work/trim"
+printf 'std\npkg/core\n' > "$work/trim-members.txt"
+sh "$script" "$work/ws-trim" "$work/trim" "$work/trim-members.txt" \
+    'Workspace { members: ["std", "pkg/core"] }' || fail "trimmed staging failed"
+[ -f "$work/ws-trim/std/lib.blood" ] || fail "trimmed std missing"
+[ -f "$work/ws-trim/pkg/core/lib.blood" ] || fail "trimmed pkg/core missing"
+[ ! -e "$work/ws-trim/compiler" ] || fail "trimmed staging copied unlisted member"
+grep -q 'Workspace { members: \["std", "pkg/core"\] }' "$work/ws-trim/workspace.blood" ||
+    fail "trimmed workspace declaration differs"
+pass "optional members-file and workspace declaration stage trimmed tree"
 
 # 7. Real pinned-seed smoke (opt-in via BLOOD_SEED_BIN): the staged post-1b view
 #    typechecks, builds, and runs under the seed with the translated entry.

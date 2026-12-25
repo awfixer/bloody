@@ -1148,7 +1148,9 @@ jobs:
       archive_sha256: ${{ steps.digest.outputs.archive_sha256 }}
     env:
       BDC_THREADS: 2
+      BLOOD_THREADS: 2
       BDC_JOBS: 2
+      BLOOD_JOBS: 2
       COPYFILE_DISABLE: 1
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1192,7 +1194,7 @@ jobs:
           set -euo pipefail
           test "$(uname -sm)" = "Darwin arm64"
           test -f apps/bdev/package.bd
-          unset BDC_LTO BDC_NO_LTO BDC_PGO_GENERATE BDC_PGO_USE LLVM_PROFILE_FILE
+          unset BDC_LTO BDC_NO_LTO BDC_PGO_GENERATE BDC_PGO_USE LLVM_PROFILE_FILE BLOOD_LTO BLOOD_NO_LTO BLOOD_PGO_GENERATE BLOOD_PGO_USE
           xcrun --find llvm-profdata >/dev/null
           xcrun llvm-profdata --version | head -n 1
           boot_ws="$RUNNER_TEMP/bootstrap-ws"
@@ -1210,7 +1212,7 @@ jobs:
           rm -rf "$stage" "$rel_db" "$pgo_gen" "$profraw" "$profdata" "$train_db" "$bdev_src" "$bdev_db" "$RUNNER_TEMP/dist"
           mkdir -p "$stage" "$profraw" "$bdev_src/pkg" "$bdev_src/apps" "$RUNNER_TEMP/dist"
           sh tools/stage-bootstrap-ws.sh "$boot_ws"
-          (cd "$boot_ws" && BDC_STD_STORE=0 BDC_LTO=thin BDC_PGO_GENERATE="$profraw" "$RUNNER_TEMP/seed/blood" --db "$rel_db" build bloody.drive.main -o "$pgo_gen")
+          (cd "$boot_ws" && BDC_STD_STORE=0 BLOOD_STD_STORE=0 BDC_LTO=thin BLOOD_LTO=thin BDC_PGO_GENERATE="$profraw" BLOOD_PGO_GENERATE="$profraw" "$RUNNER_TEMP/seed/blood" --db "$rel_db" build blood.drive.main -o "$pgo_gen")
           codesign --force --sign - --timestamp=none "$pgo_gen"
           (cd "$boot_ws" && BDC_STD_STORE=0 BDC_CALLS=off LLVM_PROFILE_FILE="$profraw/bdc-%p-%m.profraw" "$pgo_gen" --db "$train_db" check .)
           profraw_count=$(find "$profraw" -maxdepth 1 -type f -name '*.profraw' -size +0c | wc -l | tr -d ' ')
@@ -1223,7 +1225,7 @@ jobs:
           pgo_max=$(awk -F': ' '/^Maximum function count:/ { gsub(/[^0-9]/, "", $2); print $2; exit }' "$RUNNER_TEMP/pgo-show.log")
           test "${pgo_funcs:-0}" -gt 0
           test "${pgo_max:-0}" -gt 0
-          (cd "$boot_ws" && BDC_STD_STORE=0 BDC_LTO=thin BDC_PGO_USE="$profdata" "$RUNNER_TEMP/seed/blood" --db "$rel_db" build bloody.drive.main -o "$stage/bdc")
+          (cd "$boot_ws" && BDC_STD_STORE=0 BLOOD_STD_STORE=0 BDC_LTO=thin BLOOD_LTO=thin BDC_PGO_USE="$profdata" BLOOD_PGO_USE="$profdata" "$RUNNER_TEMP/seed/blood" --db "$rel_db" build blood.drive.main -o "$stage/bdc")
           for d in "$train_db" "$rel_db" "$profraw"; do
             if [ -d "$d" ]; then chmod -R u+rwX "$d" 2>/dev/null || true; fi
           done
@@ -1417,9 +1419,9 @@ jobs:
           trap cleanup_pull EXIT
           # Run `bdc-binsec` unit tests once (on shard 1); every shard runs `check-spec` and harness build/smoke.
           if [ "$SHARD_INDEX" = "1" ]; then
-            (cd tools/binsec && "$bdc" --db "$RUNNER_TEMP/binsec-db" test && "$bdc" --db "$RUNNER_TEMP/binsec-db" build bloody_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec")
+            (cd tools/binsec && "$bdc" --db "$RUNNER_TEMP/binsec-db" test && "$bdc" --db "$RUNNER_TEMP/binsec-db" build bdc_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec")
           else
-            (cd tools/binsec && "$bdc" --db "$RUNNER_TEMP/binsec-db" build bloody_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec")
+            (cd tools/binsec && "$bdc" --db "$RUNNER_TEMP/binsec-db" build bdc_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec")
           fi
           chmod +x "$RUNNER_TEMP/binsec-bin/bdc-binsec"
           "$RUNNER_TEMP/binsec-bin/bdc-binsec" check-spec
@@ -1633,8 +1635,8 @@ jobs:
               (.binsec_version | type == "string" and length > 0) and
               .solver == "bitwuzla:native" and
               .features == "control-flow,memory-access,dividend,divisor" and
-              .bloody_cpu == "x86-64" and
-              .bloody_lto == "off" and
+              .bdc_cpu == "x86-64" and
+              .bdc_lto == "off" and
               (.results | type == "array") and
               .passed == (.results | length) and
               .passed >= 4 and
