@@ -282,7 +282,7 @@ or the workflow file itself, daily on `schedule`
   verifies `sqlite3.map`/`sqlite3.exp` parity, builds `diff_fuzz` and
   `slt_runner`, syntax-checks `pkg/bsqlite/compat/test_abi.c` (direct and
   `-DBS_TEST_DLOPEN`), and runs `nightly.sh --dry-run` for all three profiles.
-- `trust-pr` (`blacksmith-8vcpu-ubuntu-2404`): installs `clang-23`, `lld-23`,
+- `trust-pr` (`ubuntu-24.04`, standard GitHub-hosted 4 vCPU / 16 GB): installs `clang-23`, `lld-23`,
   `libclang-rt-23-dev`, `libsqlite3-dev`, `sqlite3`, and `jq`, downloads the
   seed pinned in `.github/release/seed.json` via `.github/release/seed.sh` to
   build the checkout's Stage-1 `bdc` compiler (via

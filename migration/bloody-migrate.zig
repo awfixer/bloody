@@ -298,6 +298,35 @@ fn isInstallPath(path: []const u8) bool {
     return std.mem.startsWith(u8, path, "tools/install/");
 }
 
+/// Files that intentionally retain old-name tokens in Phase 1b:
+/// - seed-window release/CI files that feed the pinned v0.0.21 seed (old `blood`
+///   binary/entry/env spellings must stay for the oracle window);
+/// - legacy `.blood` fail-closed cache/store guards and their test fixtures.
+fn isPhase1bPathException(path: []const u8) bool {
+    const exact = [_][]const u8{
+        ".github/release/build.sh",
+        ".github/actions/build-bdc-final/action.yml",
+        ".github/workflows/bconform.yml",
+        ".github/workflows/bench-receipts.yml",
+        ".github/workflows/bsqlite-trust.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/compiler-release.yml",
+        ".github/workflows/crypto-binsec.yml",
+        ".github/workflows/crypto-ctgrind.yml",
+        ".github/workflows/crypto-limbo.yml",
+        ".github/workflows/crypto-wycheproof.yml",
+        ".github/workflows/tool-windows-release.yml",
+        ".github/workflows/windows.yml",
+        "tools/build-linux-compiler-release.sh",
+        "compiler/drive/cache/roots.bd",
+        "compiler/drive/cache/cache_tests.bd",
+        "compiler/drive_core/workspace/manifest.bd",
+        "compiler/drive_core/workspace/manifest_tests.bd",
+    };
+    for (exact) |p| if (std.mem.eql(u8, path, p)) return true;
+    return false;
+}
+
 // ---------------------------------------------------------------------------
 // Phase 1a content rules
 // ---------------------------------------------------------------------------
@@ -578,7 +607,7 @@ const explicit_1b = [_][2][]const u8{
     .{ "blood-style", "bloody-style" },
     .{ "blood-defaults", "bloody-defaults" },
     .{ "blood.svg", "bloody.svg" },
-    .{ "blood-lang.org", "bloody-lang.org" },
+    .{ "blood-lang.org", "bloody.dev" },
     .{ "anomalyco/blood", "awfixer/bloody" },
 };
 
@@ -641,6 +670,7 @@ fn transformUiAll(arena: Allocator, input: []const u8, counts: *Counts) ![]const
 
 fn transformContentB(arena: Allocator, path: []const u8, input: []const u8, counts: *Counts) ![]const u8 {
     if (isHistoricalOrMeta(path)) return input;
+    if (isPhase1bPathException(path)) return input;
     if (hasNul(input)) return input;
 
     if (std.mem.startsWith(u8, path, "site/") or std.mem.startsWith(u8, path, "pkg/ui/")) {
@@ -1110,4 +1140,20 @@ test "1b paths and content" {
     try std.testing.expect(std.mem.indexOf(u8, out, "BDC_DB") != null);
     try std.testing.expect(std.mem.indexOf(u8, out, "bdc-dev") != null);
     try std.testing.expect(std.mem.indexOf(u8, out, "Bloody language") != null);
+}
+
+test "1b seed-window and legacy-store exceptions are preserved and URL maps to bloody.dev" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var counts: Counts = .{};
+    const seed = "SOURCE_DATE_EPOCH=0 \"$RUNNER_TEMP/seed/blood\" build blood.drive.main\n";
+    const seed_out = try transformContentB(a, ".github/workflows/ci.yml", seed, &counts);
+    try std.testing.expectEqualStrings(seed, seed_out);
+    const guard = "ascii_eq_ignore_case(folded, \".blood\")\n";
+    const guard_out = try transformContentB(a, "compiler/drive/cache/roots.bd", guard, &counts);
+    try std.testing.expectEqualStrings(guard, guard_out);
+    const url = "visit https://blood-lang.org and https://github.com/anomalyco/blood\n";
+    const url_out = try transformContentB(a, "docs/example.md", url, &counts);
+    try std.testing.expectEqualStrings("visit https://bloody.dev and https://github.com/awfixer/bloody\n", url_out);
 }
