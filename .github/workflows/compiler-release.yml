@@ -54,6 +54,7 @@ on:
       - tools/smoke-linux-compiler-release.sh
       - tools/smoke-real-pkg.sh
       - tools/stage-bootstrap-ws.sh
+      - tools/stage-current-ws.sh
       - tools/stage-compiler-share-test.sh
       - tools/stage-compiler-share.sh
   workflow_dispatch:
@@ -1209,6 +1210,7 @@ jobs:
           xcrun --find llvm-profdata >/dev/null
           xcrun llvm-profdata --version | head -n 1
           boot_ws="$RUNNER_TEMP/bootstrap-ws"
+          current_ws="$RUNNER_TEMP/current-ws"
           stage="$RUNNER_TEMP/stage"
           rel_db="$RUNNER_TEMP/rel-db"
           pgo_gen="$RUNNER_TEMP/bdc-pgo-gen"
@@ -1220,12 +1222,13 @@ jobs:
           for d in "$stage" "$train_db" "$rel_db" "$profraw"; do
             if [ -d "$d" ]; then chmod -R u+rwX "$d" 2>/dev/null || true; fi
           done
-          rm -rf "$stage" "$rel_db" "$pgo_gen" "$profraw" "$profdata" "$train_db" "$bdev_src" "$bdev_db" "$RUNNER_TEMP/dist"
+          rm -rf "$stage" "$rel_db" "$pgo_gen" "$profraw" "$profdata" "$train_db" "$bdev_src" "$bdev_db" "$current_ws" "$RUNNER_TEMP/dist"
           mkdir -p "$stage" "$profraw" "$bdev_src/pkg" "$bdev_src/apps" "$RUNNER_TEMP/dist"
           sh tools/stage-bootstrap-ws.sh "$boot_ws"
+          sh tools/stage-current-ws.sh "$current_ws"
           (cd "$boot_ws" && BDC_STD_STORE=0 BLOOD_STD_STORE=0 BDC_LTO=thin BLOOD_LTO=thin BDC_PGO_GENERATE="$profraw" BLOOD_PGO_GENERATE="$profraw" "$RUNNER_TEMP/seed/blood" --db "$rel_db" build blood.drive.main -o "$pgo_gen")
           codesign --force --sign - --timestamp=none "$pgo_gen"
-          (cd "$boot_ws" && BDC_STD_STORE=0 BDC_CALLS=off LLVM_PROFILE_FILE="$profraw/bdc-%p-%m.profraw" "$pgo_gen" --db "$train_db" check .)
+          (cd "$current_ws" && BDC_STD_STORE=0 BDC_CALLS=off LLVM_PROFILE_FILE="$profraw/bdc-%p-%m.profraw" "$pgo_gen" --db "$train_db" check .)
           profraw_count=$(find "$profraw" -maxdepth 1 -type f -name '*.profraw' -size +0c | wc -l | tr -d ' ')
           test "$profraw_count" -ge 1
           xcrun llvm-profdata merge -o "$profdata" "$profraw"/*.profraw
@@ -1255,7 +1258,7 @@ jobs:
           codesign --verify --strict "$stage/bdc"
           version=$("$stage/bdc" --json --version | jq -er '.version | select(test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"))')
           test "$version" = "$EXPECTED_VERSION"
-          (cd "$boot_ws" && BDC_STD_STORE=0 "$stage/bdc" build --std-store "$stage/std-store")
+          (cd "$current_ws" && BDC_STD_STORE=0 "$stage/bdc" build --std-store "$stage/std-store")
           test -s "$stage/std-store/sysroot.k2"
           chmod -R u+rwX,go+rX,go-w "$stage/std-store"
           cp -R std "$bdev_src/std"
