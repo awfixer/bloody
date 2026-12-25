@@ -97,7 +97,10 @@ compiler builds and full test suites are delegated to CI:
   (`0 path changes`, `0 content-changed files`).
 - `zig run migration/bloody-migrate.zig -- audit 1b --root .` — clean
   (`0 path changes`, `0 content-changed files`; internal/symbol/env/hidden/
-  tool-name counters all 0).
+  tool-name counters all 0). The final pass found one leftover hit, a
+  `.blood` / `blood.*` description in the header of
+  `tools/stage-current-ws.sh` (added by `848824ae`); it now names the legacy
+  view without the old tokens.
 - `sh tools/kaizen-check --strict` — exit 0 (existing warnings only).
 - `sh tools/kaizen-check-test.sh` — 402 passed, 0 failed.
 - `sh tools/install/install_sh_test.sh` — 34/34 passed.
@@ -154,6 +157,25 @@ GitHub-hosted runners for an open-source repository:
   more than 7 GB) is paused with `if: false`; `release`, `publish`, and
   `seed-pr` require that job and remain paused with it.
 
+### Standard-runner status of `compiler-tests`
+
+`compiler-tests` is the one `ci` lane that did not finish on the standard
+runner (`ubuntu-24.04`: 4 vCPU, 15 GiB RAM, 3 GiB swap, 14 GB disk). Its
+`bdc load .` step completes, and then the focused step (`bdc --frozen test`
+over 79 files in `compiler/query`, `compiler/store_v2`, `compiler/dev_arm64`
+and three shared suites) ends with `The operation was canceled.` or `The
+runner has received a shutdown signal` about 2.5 to 3 minutes in. That
+happened in runs `51755536476` (`f08a5844`), `51759808584` (`e5d938fe`), and
+`51845250070` (`c417072`). The earlier `6845ba19` failure was a stale-name
+load error, fixed by `848824ae`. The cause is not confirmed: memory (a
+documented ~12.4 GB focused peak against about 14 GiB available) and disk
+(14 GB) are the two limits this job can reach. This PR runs the focused list
+one directory per `bdc test` invocation, frees preinstalled toolchains before
+the LLVM install, logs memory and disk every 20 seconds into the focused
+step's log, and gives the PR-touched step 30 minutes instead of 15 (the job
+limit is 180 minutes). The sampler output of the next run identifies which
+resource ran out and in which chunk.
+
 ## Approved old-name exceptions
 
 - `ROADMAP.md` — migration plan describes old and new names.
@@ -182,14 +204,22 @@ GitHub-hosted runners for an open-source repository:
 
 ## Deferred follow-ups
 
-- **Tool-release staging** (`.github/release/build.sh` and
-  `.github/workflows/tool-windows-release.yml`): Linux/macOS tool builds and
-  Windows cross-emit still invoke the pinned `v0.0.21` seed directly on the
-  post-1b `.bd` tree/source. They need the same seed-bridge staging (or a
-  stage-1 compiler build) before the next tool release; they are seed-window
-  release infrastructure rather than PR-required compiler lanes, so this PR
-  leaves them as a documented follow-up to avoid triggering the full
-  release-tool matrix.
+- **Tool-release staging** (`.github/release/build.sh` for the Linux and macOS
+  tool archives in `release-tool.yml`, and the Win64 IR emit step in
+  `tool-windows-release.yml`): both still run the pinned `v0.0.21` seed
+  directly on a `workspace.bd` tree of `.bd` sources. The seed reads only
+  `.blood` manifests and sources, so the next tool release fails at `load`.
+  The tool scripts also derive the repository root from their own path and
+  read `apps/<app>/package.bd` (`tools/release-tarball-lib.sh`), so the staged
+  root must carry the tool scripts and the app manifest alongside the legacy
+  view. Two options: (1) stage the trimmed tool workspace through
+  `tools/stage-bootstrap-ws.sh`, as `bench-receipts.yml` does, which also
+  covers macOS; (2) build a stage-1 compiler from this tree and build the tools
+  with it, which needs a macOS stage-1 build that no active lane runs today.
+  These are seed-window release jobs, so they are not PR-required compiler
+  lanes. PR CI reaches them only when `.github/release/**` or the tool scripts
+  change, and then it builds every tool, so the fix needs its own validation
+  change.
 - Re-enable the paused `ci.yml` `k2-stage2-macos` and
   `compiler-release.yml` macOS archive lanes if a free/self-hosted macOS
   runner with sufficient memory (above the standard 7 GB) becomes available.
