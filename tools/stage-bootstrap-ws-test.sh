@@ -80,6 +80,7 @@ namespace std;
 pub fn three() -> u64 { 3 }
 namespace std.rt;
 pub fn monotonic_ns() -> u64 { 0 }
+pub fn runtime_hooks() -> str { "__bloody_rt_thread_init bloody_rt_run_job @bloody$$" }
 EOF
     cat > "$root/compiler/drive/main.bd" <<'EOF'
 namespace bloody.drive;
@@ -194,6 +195,8 @@ grep -q 'BDC_RT_GUARD=1' "$work/ws-p1b/std/lib.blood" ||
     fail "BDC_* env name must stay"
 grep -q '`\.bdc` store dir' "$work/ws-p1b/std/lib.blood" ||
     fail ".bdc state name must stay"
+grep -q '"__blood_rt_thread_init blood_rt_run_job @blood$$"' "$work/ws-p1b/std/lib.blood" ||
+    fail "staged std runtime symbols were not translated to the pinned seed's legacy names"
 grep -q 'bloody_core\.DEF_ID_BYTES' "$work/ws-p1b/compiler/drive/main.blood" ||
     fail "bloody_core cross-package reference must stay"
 if grep -q 'ws_bloody' "$work/ws-p1b/compiler/drive/main.blood"; then
