@@ -212,6 +212,18 @@ grep -q 'Workspace { members: \["std", "compiler", "pkg/\*"\] }' "$work/ws-p1b/w
     fail "post-1b workspace member list wrong"
 pass "post-1b tree stages to legacy blood realm view"
 
+# 6b. Optional members-file and workspace-declaration arguments stage a trimmed tree.
+make_post1b_fixture "$work/trim"
+printf 'std\npkg/core\n' > "$work/trim-members.txt"
+sh "$script" "$work/ws-trim" "$work/trim" "$work/trim-members.txt" \
+    'Workspace { members: ["std", "pkg/core"] }' || fail "trimmed staging failed"
+[ -f "$work/ws-trim/std/lib.blood" ] || fail "trimmed std missing"
+[ -f "$work/ws-trim/pkg/core/lib.blood" ] || fail "trimmed pkg/core missing"
+[ ! -e "$work/ws-trim/compiler" ] || fail "trimmed staging copied unlisted member"
+grep -q 'Workspace { members: \["std", "pkg/core"\] }' "$work/ws-trim/workspace.blood" ||
+    fail "trimmed workspace declaration differs"
+pass "optional members-file and workspace declaration stage trimmed tree"
+
 # 7. Real pinned-seed smoke (opt-in via BLOOD_SEED_BIN): the staged post-1b view
 #    typechecks, builds, and runs under the seed with the translated entry.
 seed=${BLOOD_SEED_BIN:-}
