@@ -1,15 +1,15 @@
 /// Toolchain installation, listing, default switching, and manifest pinning (`bdc toolchain`).
 ///
-/// Layout under `~/.bdc` (POSIX) or `%LOCALAPPDATA%/Bloody` (Windows):
+/// Layout under `~/.bdc` (POSIX) or `%LOCALAPPDATA%/Programs/Bloody` (Windows):
 ///   default -> toolchains/v<ver>
-///   bin/bloody -> ../default/bloody
+///   bin/bdc -> ../default/bdc
 ///   bin/bdc-dev -> ../default/bdc-dev
-///   toolchains/v<ver>/{bloody, bdc-dev, std-store/, ...}
+///   toolchains/v<ver>/{bdc, bdc-dev, std-store/, ...}
 ///
 /// Downloads use `curl` first with `gh release download` fallback (matching `.github/release/seed.sh`
 /// so unaudited `pkg/tls` stays out of `tools/bootstrap-members.txt`). Archives are verified against
 /// `SHA256SUMS.txt` fail-closed via `std.crypto.sha256` before unpacking into a same-volume staging
-/// directory and atomically renaming into `toolchains/v<ver>`. Never modifies `~/.local/bin/bloody`.
+/// directory and atomically renaming into `toolchains/v<ver>`. Never modifies `~/.local/bin/bdc`.
 namespace bloody.drive_core;
 
 pub const TOOLCHAIN_DEFAULT_REPO: str = "awfixer/bloody"
@@ -1250,7 +1250,7 @@ pub fn toolchain_archive_member_safe(raw: str) -> bool {
     true
 }
 
-/// Whether `tc_root/toolchains/v<ver>` holds a non-empty executable `bloody` binary and a non-empty
+/// Whether `tc_root/toolchains/v<ver>` holds a non-empty executable `bdc` binary and a non-empty
 /// sealed `std-store/sysroot.k2` manifest (POSIX), verified with no-follow `lstat` on every
 /// component so incomplete installs and symlinked entries are not treated as complete.
 priv fn tc_install_complete(tc_root: str, ver: str) -> bool needs { std.os.Libc } {
@@ -1265,10 +1265,10 @@ priv fn tc_install_complete(tc_root: str, ver: str) -> bool needs { std.os.Libc 
     if std.os.target() is .Windows {
         let win_bin_dir = tc_bin_dir_for(style, target_dir)
         if !tc_is_dir_nofollow(win_bin_dir) { return false }
-        let Option.Some(st) = tc_lstat_opt(join_root_rel_for(win_bin_dir, "bloody.exe", style)) else { return false }
+        let Option.Some(st) = tc_lstat_opt(join_root_rel_for(win_bin_dir, "bdc.exe", style)) else { return false }
         return st.kind is std.sys.FileKind.File && st.len > 0u64
     }
-    if !tc_is_regular_exec(join_root_rel_for(target_dir, "bloody", style)) { return false }
+    if !tc_is_regular_exec(join_root_rel_for(target_dir, "bdc", style)) { return false }
     let store_dir = join_root_rel_for(target_dir, "std-store", style)
     if !tc_is_dir_nofollow(store_dir) { return false }
     let Option.Some(sys_st) = tc_lstat_opt(join_root_rel_for(store_dir, "sysroot.k2", style)) else { return false }
@@ -1758,9 +1758,9 @@ pub fn toolchain_install_from_local(
     if !tc_run_ok(extract_argv) {
         return Result.Err("failed to extract '$archive_name'")
     }
-    let stage_bloody = join_root_rel(stage, "bloody")
+    let stage_bloody = join_root_rel(stage, "bdc")
     if !tc_is_regular_file_nofollow(stage_bloody) {
-        return Result.Err("'$archive_name' did not unpack a regular bloody executable")
+        return Result.Err("'$archive_name' did not unpack a regular bdc executable")
     }
     let stage_sysroot = join_root_rel(join_root_rel(stage, "std-store"), "sysroot.k2")
     if !tc_is_regular_file_nofollow(stage_sysroot) {
@@ -2054,8 +2054,8 @@ priv fn tc_restore_or_unlink_symlink_at(dir: std.os.BorrowedDirFd, name: str, ha
     }
 }
 
-/// Atomically point `<tc_root>/default` at `toolchains/v<ver>` and ensure `<tc_root>/bin/bloody`
-/// (and `bdc-dev` when present) symlink through `../default/`. Never touches `~/.local/bin/bloody`.
+/// Atomically point `<tc_root>/default` at `toolchains/v<ver>` and ensure `<tc_root>/bin/bdc`
+/// (and `bdc-dev` when present) symlink through `../default/`. Never touches `~/.local/bin/bdc`.
 pub fn toolchain_set_default(tc_root: str, ver: str) -> Result<(), str> needs { std.os.Libc } {
     if std.os.target() is .Windows || std.os.target() is .Wasm {
         return Result.Err("bdc toolchain default is not yet supported on this platform; use BDC_TOOLCHAIN=$ver or tools/install/install.ps1")
@@ -2123,8 +2123,8 @@ pub fn toolchain_set_default(tc_root: str, ver: str) -> Result<(), str> needs { 
     }
     defer std.os.DirFd.close_quiet(move ver_fd)
     let version_dir = tc_version_dir_for(style, clean, ver)
-    let bloody_rel = join_root_rel(version_dir, "bloody")
-    let bloody_entry = tc_fstatat_entry(ver_fd.borrow_dir(), "bloody", bloody_rel)?
+    let bloody_rel = join_root_rel(version_dir, "bdc")
+    let bloody_entry = tc_fstatat_entry(ver_fd.borrow_dir(), "bdc", bloody_rel)?
     let bloody_ok: bool = match bloody_entry {
         Option.Some(cst) => {
             let meta = std.sys.stat_meta(cst)
@@ -2225,22 +2225,22 @@ pub fn toolchain_set_default(tc_root: str, ver: str) -> Result<(), str> needs { 
         }
     }
     defer std.os.DirFd.close_quiet(move bin_fd)
-    let bloody_link = join_root_rel(bin_dir, "bloody")
+    let bloody_link = join_root_rel(bin_dir, "bdc")
     let dev_link = join_root_rel(bin_dir, "bdc-dev")
     let default_link = join_root_rel(clean, "default")
     // Refuse any non-symlink swap target, then snapshot existing shims before mutating anything.
-    tc_require_absent_or_symlink_at(bin_fd.borrow_dir(), "bloody", bloody_link)?
+    tc_require_absent_or_symlink_at(bin_fd.borrow_dir(), "bdc", bloody_link)?
     if has_dev {
         tc_require_absent_or_symlink_at(bin_fd.borrow_dir(), "bdc-dev", dev_link)?
     }
     tc_require_absent_or_symlink_at(root_fd.borrow_dir(), "default", default_link)?
-    let bloody_now = tc_fstatat_entry(bin_fd.borrow_dir(), "bloody", bloody_link)?
+    let bloody_now = tc_fstatat_entry(bin_fd.borrow_dir(), "bdc", bloody_link)?
     let had_bloody_link: bool = match bloody_now {
         Option.Some(cst) => std.sys.stat_meta(cst).kind is std.sys.FileKind.Symlink
         Option.None => false
     }
     let prev_bloody_target: Option<str> = if had_bloody_link {
-        match tc_readlink_at_opt(bin_fd.borrow_dir(), "bloody") {
+        match tc_readlink_at_opt(bin_fd.borrow_dir(), "bdc") {
             Option.Some(target) => Option.Some(target)
             Option.None => return Result.Err("failed to read existing symlink target for '$bloody_link' before updating")
         }
@@ -2261,10 +2261,10 @@ pub fn toolchain_set_default(tc_root: str, ver: str) -> Result<(), str> needs { 
         Option.None
     }
     // Prepare relative shims before atomically swapping `default` as the single commit point.
-    tc_swap_symlink_at(bin_fd.borrow_dir(), "bloody", "../default/bloody", bloody_link)?
+    tc_swap_symlink_at(bin_fd.borrow_dir(), "bdc", "../default/bdc", bloody_link)?
     if has_dev {
         if tc_swap_symlink_at(bin_fd.borrow_dir(), "bdc-dev", "../default/bdc-dev", dev_link) is Result.Err(msg) {
-            tc_restore_or_unlink_symlink_at(bin_fd.borrow_dir(), "bloody", had_bloody_link, prev_bloody_target)
+            tc_restore_or_unlink_symlink_at(bin_fd.borrow_dir(), "bdc", had_bloody_link, prev_bloody_target)
             return Result.Err(msg)
         }
     }
@@ -2272,7 +2272,7 @@ pub fn toolchain_set_default(tc_root: str, ver: str) -> Result<(), str> needs { 
         if has_dev {
             tc_restore_or_unlink_symlink_at(bin_fd.borrow_dir(), "bdc-dev", had_dev_link, prev_dev_target)
         }
-        tc_restore_or_unlink_symlink_at(bin_fd.borrow_dir(), "bloody", had_bloody_link, prev_bloody_target)
+        tc_restore_or_unlink_symlink_at(bin_fd.borrow_dir(), "bdc", had_bloody_link, prev_bloody_target)
         return Result.Err(msg)
     }
     // Remove stale bdc-dev shim only after `default` has committed so a failed swap keeps the old one working.
