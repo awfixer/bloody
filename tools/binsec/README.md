@@ -130,7 +130,7 @@ pass it through to `run` to record the matching metadata).
   non-private repositories, or forks), on `0.0.x` seed-only cuts and non-release check runs
   (never on public releases or non-seed publishes), `plan` may skip
   `BINSEC/Rel` when the executing workflow and the full compiler/stdlib/TLS/harness/release build
-  closure match the latest executed green `dev` `compiler-release.yml` receipt by Git tree/blob
+  closure match the latest executed green `main` `compiler-release.yml` receipt by Git tree/blob
   OID (failing closed to a full run on any lookup error, ambiguity, or mismatch; pass
   `force_binsec=true` to override).
 
