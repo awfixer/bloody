@@ -92,6 +92,7 @@ pub fn main() -> () {
     let _n = w_norm_bloody
     let _t = std.rt.monotonic_ns()
     let _b = bloody_core.DEF_ID_BYTES
+    let _sym = "@bloody$$demo.f$00"
 }
 EOF
     printf 'namespace bloody_core;\npub const DEF_ID_BYTES: u64 = 8\npub fn ident(x: u64) -> u64 { x }\n' \
@@ -199,6 +200,8 @@ grep -q '"__blood_rt_thread_init blood_rt_run_job @blood$$"' "$work/ws-p1b/std/l
     fail "staged std runtime symbols were not translated to the pinned seed's legacy names"
 grep -q 'bloody_core\.DEF_ID_BYTES' "$work/ws-p1b/compiler/drive/main.blood" ||
     fail "bloody_core cross-package reference must stay"
+grep -Fq '@bloody$$demo.f$00' "$work/ws-p1b/compiler/drive/main.blood" ||
+    fail "compiler emitted function-symbol prefix must stay on the new bloody$ spelling"
 if grep -q 'ws_bloody' "$work/ws-p1b/compiler/drive/main.blood"; then
     fail "ws_blood def/use pair left inconsistent (ws_bloody survived staging)"
 fi

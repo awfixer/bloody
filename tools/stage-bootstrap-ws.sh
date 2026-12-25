@@ -264,18 +264,20 @@ if [ "$source_ext" = bd ]; then
         tmp="$f.stage-tmp.$$"
         # The pinned seed's codegen links against its old built-in runtime symbols
         # (`blood_rt_*`, `__blood_*`), so staged std sources must use those legacy names
-        # too. Compiler emitter strings stay on the new `bloody_*` spelling so the
-        # produced compiler emits current-tree symbols.
+        # too. Compiler emitter strings stay on the new `bloody_*`/`bloody$` spelling
+        # so the produced compiler emits current-tree symbols: `bloody$` is the
+        # function-symbol prefix, so the realm sed leaves a `bloody` followed by `$`
+        # untouched.
         case $f in
             "$dst"/std/*)
-                if ! sed -e 's/bloody\([^A-Za-z0-9_]\)/blood\1/g' -e 's/bloody$/blood/' \
+                if ! sed -e 's/bloody\([^A-Za-z0-9_$]\)/blood\1/g' -e 's/bloody$/blood/' \
                     -e 's/bloody_/blood_/g' -e 's/@bloody\$\$/@blood$$/g' -- "$f" > "$tmp"; then
                     rm -f -- "$tmp" "$bd_list" "$bd_list.all.$$"
                     die "cannot translate realm names in $f"
                 fi
                 ;;
             *)
-                if ! sed -e 's/bloody\([^A-Za-z0-9_]\)/blood\1/g' -e 's/bloody$/blood/' -- "$f" > "$tmp"; then
+                if ! sed -e 's/bloody\([^A-Za-z0-9_$]\)/blood\1/g' -e 's/bloody$/blood/' -- "$f" > "$tmp"; then
                     rm -f -- "$tmp" "$bd_list" "$bd_list.all.$$"
                     die "cannot translate realm names in $f"
                 fi
