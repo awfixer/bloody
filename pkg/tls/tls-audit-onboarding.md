@@ -582,7 +582,7 @@ mkdir -p "$tmp/bin" "$tmp/out"
 (
   cd tools/binsec
   BDC_LTO=off bdc --db "$tmp/db" test
-  BDC_LTO=off bdc --db "$tmp/db" build bloody_binsec.main -o "$tmp/bin/bdc-binsec"
+  BDC_LTO=off bdc --db "$tmp/db" build bdc_binsec.main -o "$tmp/bin/bdc-binsec"
 )
 "$tmp/bin/bdc-binsec" check-spec
 BDC_CPU=x86-64 BDC_LTO=off "$tmp/bin/bdc-binsec" build \
