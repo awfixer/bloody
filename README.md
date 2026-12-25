@@ -14,7 +14,7 @@ Bloody is not planning on ever contributing upstream. The original Blood reposit
 
 ## Status
 
-Bloody is currently being prepared for its migration from the original Blood naming and bootstrap toolchain. See [ROADMAP.md](ROADMAP.md) for the migration plan and current phase status.
+Phase 1 of the migration from the original Blood naming is complete: the repository uses the Bloody `bdc` CLI, `.bd` source and manifest extension, `bloody` internals, `BDC_*` environment knobs, and `.bdc` state directories. See [ROADMAP.md](ROADMAP.md) for the roadmap and [migration/PHASE-1B-REPORT.md](migration/PHASE-1B-REPORT.md) for the Phase 1b validation and exception report. Phase 2 (Zig 0.17.1 stage-0 bootstrap design) is next.
 
 ## Thank you
 

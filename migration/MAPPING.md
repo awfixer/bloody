@@ -1,7 +1,6 @@
 # Bloody migration mapping spec
 
-Status: Phase 1a executed; release/install packaging explicitly moved to Phase 1b by the ROADMAP scope amendment recorded 2026-12-24. Decisions D1–D18 in
-[`ROADMAP.md`](../ROADMAP.md) govern this document.
+Status: Phase 1a and Phase 1b executed and validated; release/install packaging was explicitly moved to Phase 1b by the ROADMAP scope amendment recorded 2026-12-24. Validation and stale-name exception reports are in [`PHASE-1A-REPORT.md`](PHASE-1A-REPORT.md) and [`PHASE-1B-REPORT.md`](PHASE-1B-REPORT.md). Decisions D1–D18 in [`ROADMAP.md`](../ROADMAP.md) govern this document.
 
 Phase 1 is split into:
 

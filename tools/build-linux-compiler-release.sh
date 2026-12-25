@@ -13,7 +13,9 @@
 #   - validate the AlmaLinux 8 glibc 2.28 sysroot and probe the wrapper's link path;
 #   - stage the compiler bootstrap closure via tools/stage-bootstrap-ws.sh
 #     (tools/bootstrap-members.txt) and build blood.drive.main directly with the seed in Release (no --dev;
-#     the staged view keeps the pinned seed's realm names; see tools/stage-bootstrap-ws.sh):
+#     the staged view keeps the pinned seed's realm names; see tools/stage-bootstrap-ws.sh); the new
+#     compiler's PGO training and std-store seal run in the current-name .bd view staged by
+#     tools/stage-current-ws.sh:
 #     LLVM -O3, x86-64-v3 (linux-x86_64) or generic (linux-arm64), no DT_RELR, BDC_OBJ_CACHE=0, BDC_JOBS (2), plus optional ThinLTO (and PGO on linux-x86_64);
 #   - build the sealed std-store with the new compiler (bdc build --std-store);
 #   - build Release bdev.main (bdc-dev) with the new compiler in a minimal workspace and separate
@@ -280,7 +282,7 @@ version_file=$root/compiler/ir/version.bd
 for f in compiler/ir/version.bd apps/bdev/package.bd pkg/binfmt/package.bd pkg/tar/package.bd tools/check-release-tarball.sh tools/smoke-linux-compiler-release.sh tools/linux-glibc228-compat.c; do
     [ -f "$root/$f" ] || die "missing $f"
 done
-for f in tools/bootstrap-members.txt tools/stage-bootstrap-ws.sh tools/stage-compiler-share.sh; do
+for f in tools/bootstrap-members.txt tools/stage-bootstrap-ws.sh tools/stage-current-ws.sh tools/stage-compiler-share.sh; do
     [ -f "$root/$f" ] || die "missing $f"
 done
 
@@ -492,8 +494,10 @@ work=$work_target
 mkdir -p "$work/bin" "$work/cc" "$work/logs" "$work/logs/cc-flags" "$work/home" "$work/tmp" || die "cannot populate work directory"
 
 # Stage only the compiler bootstrap closure so unrelated pkg/* or apps/* changes cannot break
-# the pinned seed build. bdc-dev and release docs are copied from $root below.
+# the pinned seed build. bdc-dev and release docs are copied from $root below. The new compiler
+# gets the same closure in the current-name .bd view for PGO training and std-store sealing.
 sh "$root/tools/stage-bootstrap-ws.sh" "$work/src" "$root" || die "cannot stage bootstrap workspace"
+sh "$root/tools/stage-current-ws.sh" "$work/current-src" "$root" || die "cannot stage current-name workspace"
 
 compat_src=$root/tools/linux-glibc228-compat.c
 compat_obj=$work/cc/linux-glibc228-compat.o
@@ -806,8 +810,9 @@ elif [ "$release_pgo" = 1 ]; then
         [ -e "$work/logs/cc-flags/lto-thin" ] || die "BDC_LTO=thin did not reach the compiler wrapper during PGO-generate"
     fi
 
-    printf '%s\n' '  pgo-train  bdc-pgo-gen check . on staged workspace'
+    printf '%s\n' '  pgo-train  bdc-pgo-gen check . on current-name workspace'
     if ! (
+        cd "$work/current-src" || exit 1
         unset BDC_LTO BDC_NO_LTO BDC_PGO_GENERATE BDC_PGO_USE 2>/dev/null || true
         export LLVM_PROFILE_FILE="$work/profraw/bdc-%p-%m.profraw"
         exec "$work/bin/bdc-pgo-gen" --db "$work/train-db" check .
@@ -922,7 +927,7 @@ esac
 
 # The K2 seal binds the image. Strip first, then seal with the bytes in the archive.
 printf '%s\n' '  std-store  new compiler builds the sealed standard-library store'
-if ! run_target "$stage/bdc" build --std-store "$stage/std-store" > "$work/logs/std-store.log" 2>&1; then
+if ! (cd "$work/current-src" && run_target "$stage/bdc" build --std-store "$stage/std-store") > "$work/logs/std-store.log" 2>&1; then
     tail -n 40 "$work/logs/std-store.log" >&2
     die "bdc build --std-store failed (log: $work/logs/std-store.log)"
 fi

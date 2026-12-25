@@ -36,7 +36,7 @@ public). It sits alongside complementary checks:
 
 - **ISA baseline:** compiled with `BDC_CPU=x86-64` (baseline SSE2, avoiding AVX2/AVX-512/BMI2)
   to target the instruction subset supported by BINSEC's x86-64 decoder.
-- **CPUID latches:** `bdc-binsec` verifies every `__bdc_cpuid_*` symbol is 1 byte (and fails
+- **CPUID latches:** `bdc-binsec` verifies every `__bloody_cpuid_*` symbol is 1 byte (and fails
   closed if `__bloody_sha256_dispatch`, `__bloody_has_aesni`/`__bloody_try_aes_ctr`, or
   `__bloody_has_pclmul`/`__bloody_try_ghash`/`__bloody_try_ghash_pows` is present without its matching latch) and latches them
   to `1` (software path), verifying the pure-Bloody/scalar compressors without executing `cpuid`,

@@ -94,7 +94,7 @@ static inline size_t x11_format_wm_class(const char *inst, char buf[512]) {
             if (c != ' ') has_nonspace = true;
         }
     }
-    if (!has_nonspace) { memcpy(buf, "bloody", 5u); pos = 5u; }
+    if (!has_nonspace) { memcpy(buf, "bloody", 6u); pos = 6u; }
     size_t ilen = pos;
     buf[pos++] = '\0';
     memcpy(buf + pos, buf, ilen);

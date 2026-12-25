@@ -1,6 +1,6 @@
 # Bloody Migration Roadmap
 
-**Status:** Decisions recorded 2026-12-23 (owner: iResolved / maintainer). Phase 0 is complete. Phase 1 preflight is complete (seed re-host, legacy-name seed bridge with tests, mapping spec and deterministic tooling, pre-rename baseline verification). Phase 1a user-facing rename is complete, including the finish-checklist fixes and the 2026-12-24 scope amendment moving release/install packaging to Phase 1b; validation and the deferred-1b stale-name exception report are in [`migration/PHASE-1A-REPORT.md`](migration/PHASE-1A-REPORT.md). Phase 1b has not started.
+**Status:** Decisions recorded 2026-12-23 (owner: iResolved / maintainer). Phase 0 is complete. Phase 1 preflight is complete (seed re-host, legacy-name seed bridge with tests, mapping spec and deterministic tooling, pre-rename baseline verification). Phase 1a user-facing rename is complete, including the finish-checklist fixes and the 2026-12-24 scope amendment moving release/install packaging to Phase 1b; validation and the deferred-1b stale-name exception report are in [`migration/PHASE-1A-REPORT.md`](migration/PHASE-1A-REPORT.md). Phase 1b internal / ABI / state cutover is also complete; validation and the final stale-name exception report are in [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md). Phase 1 is complete; Phase 2 is next.
 
 **Archive of removed pre-migration guidelines:** [`OLD_GUIDELINES.md`](OLD_GUIDELINES.md)
 
@@ -149,7 +149,20 @@ packaging:
 
 **Deliverables (1a):** checked-in mapping spec and migration scripts, user-facing renamed tree, updated manifests/gates/CI/editors/docs, green 1a validation report.
 
-### Phase 1b — Internal / ABI / state cutover
+### Phase 1b — Internal / ABI / state cutover — complete
+
+- [x] **Phase 1b complete** — internal/ABI/state cutover landed, validated, and reported.
+- [x] Internal identifiers, runtime/codegen symbols, environment variables, hidden state, tool paths/names, URLs, and release/install packaging cut over.
+- [x] Cache/ABI/store cutoff, legacy `.blood` fail-closed guards, and updated seed bridge staged for the pinned seed.
+- [x] Verification gates 1b and final stale-name exception report recorded in [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md).
+
+#### Summary of what was done
+
+- Applied the deterministic Phase 1b mechanical core and completed the manual-review pass across compiler, std, apps, tools, pkg, skills, editors, release/install packaging, site, docs, and workflows.
+- Cut over namespace/package/entry names (`bloody.*`, `bloody`, `bloody.drive.main`), runtime/codegen symbols (`__bloody_*`, `bloody$`, `@bloody$`), environment knobs (`BDC_*`), hidden state (`.bdc/`, `.bdc-db/`, `~/.bdc`, `~/.cache/bdc`), tool names, and `bloody.dev` URLs; added fail-closed legacy-store guards and a new deterministic store vintage.
+- Updated the seed bridge and seed-window CI/release invocations to translate `.bd`/`bloody` source to the pinned `v0.0.21` seed's legacy view while keeping compiler string literals on the new spelling; fixed staged std runtime symbols and stale Rosetta anchor offsets.
+- Refreshed pinned nominal-origin constants for `bloody.origin.v1`, known-answer hashes for `bloody.*` codec/member/derived domains, symbol-prefix offsets, and the four-byte `BDC_` environment prefix handling.
+- Rebuilt `bdc-final` through the seed bridge and completed validation across local fast checks and the CI workflows; details, approved exceptions, and follow-ups are in [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md).
 
 1. **Internal identifiers**
    - Rename namespace `blood.*` → `bloody.*`, package `"blood"` → `"bloody"`, entry `blood.drive.main` → `bloody.drive.main`, `blood_core` and other internal identifiers to Bloody forms; update build invocations and docs/commands, and update the staged-workspace bridge for the renamed package/entry.
