@@ -196,6 +196,15 @@ resource ran out and in which chunk.
   `.github/actions/build-bdc-final/action.yml`) keep the literal pinned seed
   binary/entry/archive names and `BLOOD_*` env mirrors for the seed window
   only.
+- Depot CI mirrors of the same seed-window workflows:
+  `.depot/actions/build-bdc-final/action.yml` and `.depot/workflows/{bconform,
+  bench-receipts,bsqlite-trust,ci,crypto-binsec,crypto-ctgrind,crypto-limbo,
+  crypto-wycheproof}.yml`. They invoke `$RUNNER_TEMP/seed/blood`, the
+  `blood.drive.main` entry, and `BLOOD_*` mirrors, so the 1b rewrite would break
+  the seed. The Depot CI merge (`efd1c4b6`, PR #4) added them without an
+  exception; `audit 1b` then reported 9 content-changed files. They are on the
+  exception list as of Phase 2 execution (C4), and the seed-window removal in
+  Phase 4 covers them.
 - Legacy `.blood` forbidden segments and fail-closed fixtures: post-1b
   cache/store guards deliberately reject legacy `.blood` names so pre-1b
   stores are never adopted; tests exercise those guards.

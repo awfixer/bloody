@@ -300,7 +300,8 @@ fn isInstallPath(path: []const u8) bool {
 
 /// Files that intentionally retain old-name tokens in Phase 1b:
 /// - seed-window release/CI files that feed the pinned v0.0.21 seed (old `blood`
-///   binary/entry/env spellings must stay for the oracle window);
+///   binary/entry/env spellings must stay for the oracle window), including the
+///   Depot CI mirrors of the GitHub workflows under `.depot/`;
 /// - legacy `.blood` fail-closed cache/store guards and their test fixtures.
 fn isPhase1bPathException(path: []const u8) bool {
     const exact = [_][]const u8{
@@ -317,6 +318,15 @@ fn isPhase1bPathException(path: []const u8) bool {
         ".github/workflows/crypto-wycheproof.yml",
         ".github/workflows/tool-windows-release.yml",
         ".github/workflows/windows.yml",
+        ".depot/actions/build-bdc-final/action.yml",
+        ".depot/workflows/bconform.yml",
+        ".depot/workflows/bench-receipts.yml",
+        ".depot/workflows/bsqlite-trust.yml",
+        ".depot/workflows/ci.yml",
+        ".depot/workflows/crypto-binsec.yml",
+        ".depot/workflows/crypto-ctgrind.yml",
+        ".depot/workflows/crypto-limbo.yml",
+        ".depot/workflows/crypto-wycheproof.yml",
         "tools/build-linux-compiler-release.sh",
         "compiler/drive/cache/roots.bd",
         "compiler/drive/cache/cache_tests.bd",
