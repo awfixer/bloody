@@ -171,6 +171,10 @@ These are intentionally **not** renamed by Phase 1a per D1/D3/D11, the 1a
 release/install scope amendment, and the 1b manual-review list in `MAPPING.md`;
 they are not 1a defects.
 
+Update (plan C5): the language-enum variants named in the list below (`Lang`, `CFamKind`,
+`SretAccess`, `ServiceCost`, `NativeEntry`, `DepSource`) are `Bloody` in the tree. They were
+renamed in `3f1691dd`, the 1b checkpoint. See [`PHASE-1B-REPORT.md`](PHASE-1B-REPORT.md), C5.
+
 - **Internal identifiers/symbols**: `blood.*` namespaces, package `"blood"`,
   entry `blood.drive.main`, `blood_core`, `blood_*`, `__blood_*`, `@blood$$`,
   `@__blood_*`, `@blood_*`, `DepSource.Blood`/`.Blood`, `rt-prefix blood`,
