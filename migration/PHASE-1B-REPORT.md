@@ -139,42 +139,54 @@ ChaCha20, P-256, and P-384 targets. That failure was the direct symptom of the
 `summary.json` artifact records `schema_version: 1`, `overall: pass`,
 `passed: 491`, `failed: 0`.
 
-### GitHub-hosted runner configuration
+### Runner configuration (updated 2026-12-25, plan C7)
 
-The heavy `ci` and compiler-release jobs previously targeted Blacksmith runner
-labels, which are not available as free runners for this public repository.
-All workflow jobs now target standard GitHub-hosted runners that are free for
-public repositories (`ubuntu-24.04` 4 vCPU / 16 GB, `macos-15` 3 vCPU / 7 GB,
-and `windows-2025`), with timeouts raised for the 4-vCPU Linux jobs.
+Since the Depot CI merge (PR #4), the jobs under `.depot/workflows/` run on
+Depot runners: `depot-ubuntu-24.04` (2 vCPU / 8 GB) for the hygiene and gate
+jobs, `depot-ubuntu-24.04-4` (4 vCPU / 16 GB) for the compile and test jobs, and
+`depot-macos-15` (7 vCPU / 20 GB) for the macOS lanes. The `.github/workflows/`
+release, installer, and Windows workflows still target GitHub-hosted runners
+(`ubuntu-24.04`, `macos-15` at 3 vCPU / 7 GB, `windows-2025`) as described
+below.
 
-Two macOS lanes are explicitly paused because their documented memory use
-exceeds the 7 GB available on standard `macos-15` and they cannot run on free
-GitHub-hosted runners for an open-source repository:
+- `ci.yml` `k2-stage2-macos` (documented peak ~12.2–12.4 GiB RSS) runs on
+  `depot-macos-15` and is gated on the compiler scope. It no longer uses
+  `if: false`, so the 2026-12-25 status above supersedes the earlier pause.
+- `compiler-release.yml` `macos` archive job is still paused with `if: false` on
+  the GitHub-hosted `macos-15`, because its PGO compiler self-build needs more
+  than 7 GB. `release`, `publish`, and `seed-pr` require that job and remain
+  paused with it. Open item: choose a runner for it (`PHASE-2-PLAN.md`,
+  section 1, item 1).
 
-- `ci.yml` `k2-stage2-macos` (documented peak ~12.2–12.4 GiB RSS) is paused
-  with `if: false`; `ci-merge-gate` accepts it as skipped.
-- `compiler-release.yml` `macos` archive job (PGO compiler self-build needs
-  more than 7 GB) is paused with `if: false`; `release`, `publish`, and
-  `seed-pr` require that job and remain paused with it.
+### Standard-runner status of `compiler-tests` (closed 2026-12-25, plan C1)
 
-### Standard-runner status of `compiler-tests`
+The earlier failures (`51755536476`, `51759808584`, `51845250070`) were on the
+GitHub-hosted 4-vCPU image, where the focused step ended with a cancel or
+shutdown about 2.5 to 3 minutes in. The lane runs on `depot-ubuntu-24.04-4` now,
+and the most recent `main` run finished it:
 
-`compiler-tests` is the one `ci` lane that did not finish on the standard
-runner (`ubuntu-24.04`: 4 vCPU, 15 GiB RAM, 3 GiB swap, 14 GB disk). Its
-`bdc load .` step completes, and then the focused step (`bdc --frozen test`
-over 79 files in `compiler/query`, `compiler/store_v2`, `compiler/dev_arm64`
-and three shared suites) ends with `The operation was canceled.` or `The
-runner has received a shutdown signal` about 2.5 to 3 minutes in. That
-happened in runs `51755536476` (`f08a5844`), `51759808584` (`e5d938fe`), and
-`51845250070` (`c417072`). The earlier `6845ba19` failure was a stale-name
-load error, fixed by `848824ae`. The cause is not confirmed: memory (a
-documented ~12.4 GB focused peak against about 14 GiB available) and disk
-(14 GB) are the two limits this job can reach. This PR runs the focused list
-one directory per `bdc test` invocation, frees preinstalled toolchains before
-the LLVM install, logs memory and disk every 20 seconds into the focused
-step's log, and gives the PR-touched step 30 minutes instead of 15 (the job
-limit is 180 minutes). The sampler output of the next run identifies which
-resource ran out and in which chunk.
+- **Run:** `ps_drlhl0hlx0` (push to `main`, commit `efd1c4b6`), job
+  `ci.yml:compiler-tests`, attempt 1, conclusion **success**. Started 02:56:53 UTC,
+  finished 03:11:33 UTC on 2026-12-26 (14 min 40 s). Runner: 4 vCPU, 16 GB, 150 GB
+  disk, with `BDC_JOBS=2` and `BDC_THREADS=2`.
+- **Results (step log):** `dev_arm64` 74 of 74, `query` 850 of 850, `store_v2`
+  163 of 163, `extra` 154 of 154, and the skill-drift `needs {} callers` check 1 of 1.
+  That is 1,242 passed, 0 failed, 0 skipped, 0 refused.
+- **Sampler (`free -m` and `df` every 20 s, 21 samples):** the lowest
+  `MemAvailable` was 3,823 MB at 03:03:54 UTC, during the `query` chunk; swap
+  in use peaked at 1,425 MB at 03:08:14 UTC; available disk never fell below
+  106 GB.
+- **Depot metrics for the attempt:** peak CPU 60.8% (average 41.8%), 177
+  samples, no OOM kills. Depot also reports a peak memory utilization of 99.7%.
+  That figure is not the same measure as the sampler's `MemAvailable` floor
+  (about 76% of 16 GB in use at the lowest point), and Depot's output does not
+  give its formula, so the 99.7% is not a margin estimate.
+
+The margin is therefore real but thin: one run is one data point, and the
+`query` chunk is the closest approach. C1 requires only one green run with the
+sampler attached, which this is. Keep the sampler lines, and treat a red
+`compiler-tests` on a later run as a memory question first: lower `BDC_JOBS` or
+split the chunk, and do not raise the timeout.
 
 ## Approved old-name exceptions
 
