@@ -1,8 +1,10 @@
 name: probe-rel-share
 
-# Throwaway diagnostic (not for merge): runs the exact compiler release archive container
-# build with instrumented sig.bd / stage-compiler-share.sh to see why bdev gen-std-sig
-# emits header-only output inside that pipeline.
+# Throwaway diagnostic (not for merge): first runs a fast (~4 min) host matrix of bdev
+# variants (Release ThinLTO + strip --strip-all, Release ThinLTO unstripped, --dev) and
+# runs the exact stage-compiler-share.sh --stage step on each, plus container-like env
+# vars. Only runs the 16-min full PGO compiler container build if fast matrix does not
+# reproduce the empty-std.sig failure.
 on:
   push:
     paths:
@@ -16,30 +18,98 @@ permissions:
 jobs:
   build:
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 60
+    timeout-minutes: 75
+    env:
+      BDC_JOBS: "2"
+      BDC_THREADS: "2"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           fetch-depth: 1
-      - name: Free disk and prepare sysroot
+      - name: Free runner disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Build bdc-final
+        uses: ./.depot/actions/build-bdc-final
+        with:
+          output: ${{ runner.temp }}/bdc-final/bdc
+          jobs: '3'
+      - name: Install clang-23
+        uses: ./.depot/actions/install-clang-23
+        with:
+          packages: 'clang-23 lld-23 libclang-rt-23-dev'
+      - name: Fast bdev variant matrix + exact share --stage check
+        id: fast
+        shell: bash
         run: |
           set -euo pipefail
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          bdc="$RUNNER_TEMP/bdc-final/bdc"
+          src="$RUNNER_TEMP/bdev-src"
+          rm -rf "$src"
+          mkdir -p "$src/pkg" "$src/apps"
+          cp -R std "$src/std"
+          cp -R pkg/binfmt pkg/tar "$src/pkg/"
+          cp -R apps/bdev "$src/apps/bdev"
+          printf 'Workspace { members: ["std", "pkg/binfmt", "pkg/tar", "apps/bdev"] }\n' > "$src/workspace.bd"
+          mkdir -p "$RUNNER_TEMP/bin"
+
+          echo "== pre-flight type check of apps/bdev sources with bdc-final =="
+          (cd "$src" && "$bdc" --db "$RUNNER_TEMP/db-check" check bdev.main)
+
+          echo "== building bdev variants =="
+          (cd "$src" && BDC_LTO=thin "$bdc" --db "$RUNNER_TEMP/db-lto" build bdev.main -o "$RUNNER_TEMP/bin/bdev-lto-nostrip")
+          cp "$RUNNER_TEMP/bin/bdev-lto-nostrip" "$RUNNER_TEMP/bin/bdev-lto-strip"
+          strip --strip-all "$RUNNER_TEMP/bin/bdev-lto-strip"
+          (cd "$src" && "$bdc" --db "$RUNNER_TEMP/db-dev" build --dev bdev.main -o "$RUNNER_TEMP/bin/bdev-dev")
+
+          reproduced=0
+          run_share_case() {
+            label="$1"; bdev_bin="$2"; shift 2
+            out="$RUNNER_TEMP/share-$label"
+            rm -rf "$out"
+            mkdir -p "$out"
+            set +e
+            env "$@" sh "$GITHUB_WORKSPACE/tools/stage-compiler-share.sh" --stage \
+              --root "$GITHUB_WORKSPACE" --version 0.0.21 --bdev "$bdev_bin" \
+              --share-out "$out/share" --readme-out "$out/README.md" --epoch 0 \
+              > "$out/share.log" 2>&1
+            rc=$?
+            set -e
+            sig="$out/share/skill/std.sig"
+            bytes=0; nonc=0
+            if [ -f "$sig" ]; then
+              bytes=$(wc -c < "$sig" | tr -d ' ')
+              nonc=$(grep -Ec '^[^#[:space:]]' "$sig" || true)
+            fi
+            echo "SHARE-CASE $label | rc=$rc bytes=$bytes noncomment_lines=$nonc"
+            grep -E "SIG-|DIAG|gen-std-sig" "$out/share.log" || true
+            if [ "$rc" -ne 0 ] || [ "$nonc" -lt 100 ]; then
+              reproduced=1
+            fi
+          }
+
+          run_share_case "lto-strip-normalenv" "$RUNNER_TEMP/bin/bdev-lto-strip"
+          run_share_case "lto-strip-containerenv" "$RUNNER_TEMP/bin/bdev-lto-strip" BDC_LTO=thin BDC_RELEASE_LTO=thin BDC_RELEASE_PGO=1
+          run_share_case "lto-nostrip-containerenv" "$RUNNER_TEMP/bin/bdev-lto-nostrip" BDC_LTO=thin BDC_RELEASE_LTO=thin BDC_RELEASE_PGO=1
+          run_share_case "dev-containerenv" "$RUNNER_TEMP/bin/bdev-dev" BDC_LTO=thin BDC_RELEASE_LTO=thin BDC_RELEASE_PGO=1
+
+          echo "reproduced=$reproduced" >> "$GITHUB_OUTPUT"
+          echo "fast matrix done: reproduced=$reproduced"
+      - name: Prepare sysroot and seed for container (only if fast did not reproduce)
+        if: steps.fast.outputs.reproduced != '1'
+        run: |
+          set -euo pipefail
           scratch="$RUNNER_TEMP/compiler-release"
           mkdir -p "$scratch/logs" "$scratch/tmp"
           tools/prepare-almalinux8-sysroot.sh "$scratch/sysroot-al8" > "$scratch/logs/sysroot.log" 2>&1
-          tail -5 "$scratch/logs/sysroot.log"
-      - name: Fetch the pinned Linux seed compiler
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          scratch="$RUNNER_TEMP/compiler-release"
-          mkdir -p "$scratch/logs"
-          RUNNER_TEMP="$scratch" .github/release/seed.sh linux-x86_64 > "$scratch/logs/seed.log" 2>&1
-          cat "$scratch/logs/seed.log"
-      - name: Build in pinned Ubuntu 24.04 container (instrumented)
+          mkdir -p "$scratch"
+          RUNNER_TEMP="$scratch" .github/release/seed.sh linux-x86_64 > "$scratch/logs/seed.log" 2>&1 || { mkdir -p "$scratch"; RUNNER_TEMP="$scratch" .github/release/seed.sh linux-x86_64 > "$scratch/logs/seed.log" 2>&1; }
+          tail -3 "$scratch/logs/seed.log"
+      - name: Full container build (only if fast did not reproduce)
+        if: steps.fast.outputs.reproduced != '1'
         shell: bash
         run: |
           set -euo pipefail
@@ -60,16 +130,10 @@ jobs:
               export BDC_RELEASE_PGO=1
               export BDC_RELEASE_PROFDATA_OUT=/scratch/logs/bdc.profdata
               rc=0
-              BDC_KEEP_WORK=1 sh /workspace/tools/build-linux-compiler-release.sh /scratch/seed/blood /scratch/sysroot-al8 /scratch/dist > /scratch/logs/build.log 2>&1 || rc=$?
+              sh /workspace/tools/build-linux-compiler-release.sh /scratch/seed/blood /scratch/sysroot-al8 /scratch/dist > /scratch/logs/build.log 2>&1 || rc=$?
               cat /scratch/logs/build.log
-              echo "=== direct inspection of built share bdc-dev and work dir (outside container rebuild) ==="
-              find /scratch/tmp -maxdepth 2 -name logs -print || true
-              for lg in $(find /scratch/tmp -path "*/logs/share.log" 2>/dev/null); do
-                echo "--- share.log ($lg) ---"
-                tail -40 "$lg"
-              done
-              for ge in $(find /scratch/tmp -name "gen-std-sig.err" 2>/dev/null); do
-                echo "--- gen-std-sig.err ($ge) ---"
+              for ge in $(find /scratch/tmp -name "gen-std-sig.err" -o -name "rerun.err" 2>/dev/null); do
+                echo "--- $ge ---"
                 cat "$ge"
               done
               exit "$rc"
