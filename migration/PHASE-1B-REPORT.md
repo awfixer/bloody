@@ -48,7 +48,8 @@ Decisions D1–D18 and the Phase 1b checklist are in
      use the post-1b entry `bloody.drive.main`. Release-tool seed exceptions
      remain documented below until Phase 4.
    - `build-bdc-final.yml` publishes commit-qualified immutable prerelease tags
-     (`bdc-final-<sha12>` and PR tags) instead of reusing mutable release tags.
+     (`bdc-final-<sha12>`) instead of reusing mutable release tags. Pull requests no
+      longer publish (`933a3991`); the PR tags created before that stay on GitHub.
 3. **Compiler, codec, symbol, and crypto-fixture correctness**:
    - Rebased all 109 pinned nominal-origin constants onto the new
      `bloody.origin.v1` domain (`compiler/ir/sig.bd`, `id.bd`,
@@ -139,15 +140,19 @@ ChaCha20, P-256, and P-384 targets. That failure was the direct symptom of the
 `summary.json` artifact records `schema_version: 1`, `overall: pass`,
 `passed: 491`, `failed: 0`.
 
-### Runner configuration (updated 2026-12-25, plan C7)
+### Runner configuration (updated 2026-12-26, plan C7)
 
 Since the Depot CI merge (PR #4), the jobs under `.depot/workflows/` run on
 Depot runners: `depot-ubuntu-24.04` (2 vCPU / 8 GB) for the hygiene and gate
 jobs, `depot-ubuntu-24.04-4` (4 vCPU / 16 GB) for the compile and test jobs, and
-`depot-macos-15` (7 vCPU / 20 GB) for the macOS lanes. The `.github/workflows/`
-release, installer, and Windows workflows still target GitHub-hosted runners
-(`ubuntu-24.04`, `macos-15` at 3 vCPU / 7 GB, `windows-2025`) as described
-below.
+`depot-macos-15` (7 vCPU / 20 GB) for the macOS lanes. Since the routing change,
+the Linux and macOS build and test checks on pull requests run there:
+`release-tool-check.yml` (tools), `compiler-release-check.yml` (Linux compiler archive
+and arm64 cross build), and the `crypto-*.yml` gates. On pull requests, GitHub-hosted runners
+(`ubuntu-24.04`, `macos-15` at 3 vCPU / 7 GB, `windows-2025`) run only the plan
+jobs and the Windows jobs, which stay automatic. Dispatch runs the release
+pipeline on them, including the Linux and crypto jobs and the publish jobs in the
+`release` environment.
 
 - `ci.yml` `k2-stage2-macos` (documented peak ~12.2–12.4 GiB RSS) runs on
   `depot-macos-15` and is gated on the compiler scope. It no longer uses
@@ -227,6 +232,60 @@ split the chunk, and do not raise the timeout.
   rebuild.
 - The C5 LSP identity strings (`compiler/lsp/`) already use `bloody`, with no bare `blood` word.
   The runtime diagnostic prefix `blood failure:` appears nowhere in the tree.
+
+### Tool releases through the bridge (C2, plan section 2)
+
+- **Change:** `release-tool.yml` and `tool-windows-release.yml` stage their tool workspace
+  through `tools/stage-tool-ws.sh`, which calls `tools/stage-bootstrap-ws.sh` (option 1,
+  decision O7). The helper stages `std`, every `pkg/` package with a `package.bd` (nested
+  ones included), and `apps/<app>`. Its five fixture checks run in `check`
+  (`tools/stage-tool-ws-test.sh`). Commit `1bb29091`; the two faults below are fixed in
+  `666677d8` and `06844048`.
+- **Checks:**
+  - Depot `release-tool-check.yml`, run `xgmmdj7sd4` (pull request merge commit `5c343b20`):
+    all 22 Linux and macOS tool jobs finished without failure (11 each), including the release
+    gate (`check-release-tarball`). The plan job finished too.
+  - Same run, `ci.yml` on that merge commit: `compiler-build` failed on one test timeout
+    (`bloody.dev_x64.a peer disappearing before the acknowledgement gets one locked redial`,
+    30 s; log `depot ci logs z68xfrj4s8`), and `compiler-tests` was cancelled. Neither is part of C2.
+  - GitHub `release-tool.yml`, run `51921096110` (PR head `4f0bf5b4`): 41 jobs succeeded. The
+    Linux and macOS matrices and the publish jobs were skipped, as the pull-request gate now
+    intends. The Windows jobs ran and passed.
+- **Routing:** the plan names `release-tool.yml` for the Linux and macOS gate. The routing
+  decision moved that gate to Depot, where `release-tool-check.yml` runs the same `plan.sh`
+  and `build.sh`. Windows stays in `release-tool.yml`, automatic on pull requests.
+- **Two faults found on the way:**
+  1. **Seed environment (`666677d8`).** The 1b rename changed `BLOOD_CPU`, `BLOOD_CC`, and
+     `BLOOD_OBJ_CACHE` in `tools/build-linux-tarballs.sh` to `BDC_*`. The pinned v0.0.21
+     seed reads the `BLOOD_` names and ignored the `BDC_` ones, so its DT_RELR and
+     baseline-AVX settings were not applied. The release gate then failed with
+     `GLIBC_ABI_DT_RELR version need present`. The seed-facing names are restored. The
+     script's own options keep `BDC_` names.
+  2. **Smoke key (`06844048`).** `tools/win-release-smoke.sh` expected `"bloody": "bgrep"`,
+     but the `StatusRow` field has been `bdc` since `3f1691dd`, so the JSON key is `bdc`. The
+     Windows link job got past link and `--version`; only this key failed.
+- **Superseded runs:** GitHub runs `51916882326`, `51917965587`, `51918291604`, and
+  `51918341157` were cancelled by later pushes. Run `51919489377` was cancelled by the
+  agent, which should have asked first.
+
+### Pre-existing test failures on `main` (found in PR #6)
+
+Two test files fail on `main`'s code. Neither is in the focused `compiler-tests` selection (C1)
+or in the Phase 1a list (C3), so `main`'s CI never ran them. Both are fixed on this branch. The
+PR-head run recorded in `PHASE-1A-REPORT.md` must confirm them.
+
+- **`compiler/drive/profile/alloc_tests.bd`:** `pa_has_u64_site` required `s.loc` to contain
+  `.bdc:`. Locations are `<file>:<line>` and the sources are `.bd`, so no site could match, and the
+  three positive asserts (lines 644, 658, 695) could not pass. The `.bdc:` form came from the Phase
+  1b rename (`53663005`). Fixed to `.bd:`. The failing run on `main` is not recorded here.
+- **`compiler/drive/std_derive_vm_parity_tests.bd`:** the test asserted `pure_count > 0` (line
+  1386). A deriver is stubbed when it is compiled for `Mode.Vm`
+  (`compiler/query/stage/expand/wire.bd`), and VM is the default (`comptime_mode_of` in
+  `compiler/comptime/pipeline.bd`), so every deriver has host stubs and the count is 0. Probe run
+  `1xz4x0n39l` (`phase1a-suites.yml`, `sha=832317726fc2`, job `j37t77dzqs`) failed this assertion on
+  `main`'s `bdc-final`: `0 <= 0`. The assertion now runs only outside `Mode.Vm`. The byte-for-byte
+  parity check still runs for every deriver in VM. The un-stubbed path has no coverage in the
+  default mode; a Native-mode run of this test is the follow-up.
 
 ## Approved old-name exceptions
 
