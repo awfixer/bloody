@@ -7,7 +7,7 @@
 Bloody is built on the base, [blood](https://github.com/anomalyco/blood). The old repository was a helpful base for this project.
 
 Bloody is not planning on ever contributing upstream. The original Blood repository was simply a helpful base; Bloody is developed independently from here.
-
+> [!CAUTION]
 > # ⚠️ **BE CAREFUL WITH BLOODY**
 >
 > ## **If you're not careful, your hands will get bloody very fast.**
