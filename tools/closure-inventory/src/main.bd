@@ -79,9 +79,11 @@ priv fn process_one_file(
 }
 
 priv fn render_derive_tsv(fams: Vec<FamilyCount>) -> str {
-    let out = "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\n".clone()
+    let out = "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\tcanonical_family\n".clone()
     for f in fams {
-        out.push("${f.name}\t${f.arg_count}\t${f.stub_count}\t${f.arg_count + f.stub_count}\t${f.attr_files}\t${last_segment_of(f.name)}\n")
+        let ls = last_segment_of(f.name)
+        let cf = canonical_derive_family(f.name)
+        out.push("${f.name}\t${f.arg_count}\t${f.stub_count}\t${f.arg_count + f.stub_count}\t${f.attr_files}\t${ls}\t${cf}\n")
     }
     out
 }
@@ -218,6 +220,18 @@ priv fn run_inventory(checkout_root: str, out_dir: str) -> u8 needs { std.sys.Fs
     }
     if kind_sum_errs > 0u64 {
         std.sys.Stdio.eprintln("cross-check failed: ${kind_sum_errs} files failed item-kind arena sum")
+    }
+
+    let canon_rows = build_canonical_families(tables.fams)
+    let canon_arg_sum: u64 = 0
+    let canon_stub_sum: u64 = 0
+    for c in canon_rows {
+        canon_arg_sum += c.attr_arg_count
+        canon_stub_sum += c.stub_count
+    }
+    if canon_arg_sum != fams_arg_sum || canon_stub_sum != stub_rows_sum {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: canonical derive family sums differ from raw derive arg/stub sums")
     }
 
     let fc = compute_ffi_counts(rows)
