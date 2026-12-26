@@ -77,7 +77,7 @@ case "$BDC_BIN" in
     */*) BDC_BIN="${CALL_DIR%/}/${BDC_BIN#./}" ;;
 esac
 if ! command -v "$BDC_BIN" >/dev/null 2>&1; then
-    echo "run_dst.sh: BLOOD compiler not found or not executable: $BDC_BIN" >&2
+    echo "run_dst.sh: BDC compiler not found or not executable: $BDC_BIN" >&2
     exit 1
 fi
 

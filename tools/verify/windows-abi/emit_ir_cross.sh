@@ -4,7 +4,7 @@
 #
 # Usage:
 #   ./tools/verify/windows-abi/emit_ir_cross.sh [OUT_DIR] [TARGET]
-#   TARGET=aarch64-pc-windows-msvc BLOOD=/path/to/bdc BDC_STD_STORE=/path/to/std-store \
+#   TARGET=aarch64-pc-windows-msvc BDC_BIN=/path/to/bdc BDC_STD_STORE=/path/to/std-store \
 #       ./tools/verify/windows-abi/emit_ir_cross.sh /tmp/win-m1-out
 set -euo pipefail
 
