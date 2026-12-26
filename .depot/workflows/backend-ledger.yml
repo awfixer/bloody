@@ -80,18 +80,24 @@ jobs:
         run: |
           set -euo pipefail
           zig test bootstrap/backend/ledger_check.zig 2>&1 | tee "$RUNNER_TEMP/zig-test.log"
+      - name: "Build ledger-check binary once (avoids 3 cold zig run compiles)"
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          zig build-exe bootstrap/backend/ledger_check.zig -O Debug -femit-bin="$RUNNER_TEMP/ledger-check"
       - name: "Generate fresh LEDGER.tsv via emit (uploaded for inspection)"
         id: emit_gen
         if: always()
         shell: bash
         run: |
-          zig run bootstrap/backend/ledger_check.zig -- emit --root . > "$RUNNER_TEMP/LEDGER.generated.tsv"
+          time "$RUNNER_TEMP/ledger-check" emit --root . > "$RUNNER_TEMP/LEDGER.generated.tsv"
       - name: "Measured ledger stats (kind, surface, exit_code, slice counts)"
         id: stats_gen
         if: always()
         shell: bash
         run: |
-          zig run bootstrap/backend/ledger_check.zig -- stats --root . 2>&1 | tee "$RUNNER_TEMP/ledger-stats.txt"
+          time "$RUNNER_TEMP/ledger-check" stats --root . 2>&1 | tee "$RUNNER_TEMP/ledger-stats.txt"
       - name: "Upload generated ledger output"
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -110,4 +116,4 @@ jobs:
           if [ -s "$RUNNER_TEMP/LEDGER.generated.tsv" ] && [ -f bootstrap/backend/LEDGER.tsv ]; then
             diff -u bootstrap/backend/LEDGER.tsv "$RUNNER_TEMP/LEDGER.generated.tsv" | head -n 60 || true
           fi
-          zig run bootstrap/backend/ledger_check.zig -- check --root .
+          time "$RUNNER_TEMP/ledger-check" check --root .

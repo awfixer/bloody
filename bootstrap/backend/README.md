@@ -30,8 +30,11 @@ branch `push` (path-scoped to all scanned directories and files plus this direct
 
 1. `zig fmt --check` on both `.zig` files,
 2. `zig test bootstrap/backend/ledger_check.zig`,
-3. `emit` and `stats` (outputs uploaded as `backend-ledger-output` artifact even on failure),
-4. `check` (the gating step): tree ↔ curated table exact set equality, live `anchor`
+3. a single `zig build-exe` of `ledger_check.zig` into `$RUNNER_TEMP/ledger-check` followed by
+   `emit` and `stats` subcommands (outputs uploaded as `backend-ledger-output` artifact even
+   on failure; building once avoids three separate ~64 s cold `zig run` compilations seen in
+   early CI runs — subcommands are identical to `zig run ... -- <subcommand>`),
+4. `check` (the gating step, run on the prebuilt binary): tree ↔ curated table exact set equality, live `anchor`
    presence in comment-stripped code, field hygiene and retired-name guard,
    `perf-harness.tsv` ↔ `DESIGN.md` consistency, and byte-for-byte equality of committed
    `LEDGER.tsv` with fresh `emit` output.

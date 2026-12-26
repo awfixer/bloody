@@ -20,6 +20,45 @@ const OWNER: []const u8 = "iResolved";
 const HEADER_LINE: []const u8 = "path\tsurface\tkind\tconstruct\tslice\texit_code\towner\tanchor\tnotes\n";
 const EXPECTED_NEEDLE_COUNT: usize = 107;
 
+const PROTECTED_NEEDLES = [_][]const u8{
+    "\"clang",
+    "clang-",
+    "clang.exe",
+    "ld.lld",
+    "lld-link",
+    "wasm-ld",
+    "-fuse-ld",
+    "--ld-path",
+    "-flto=",
+    "-faddrsig",
+    "libllvm",
+    "LibLlvm",
+    "libLLVM",
+    "BDC_LIBLLVM",
+    "LIBLLVM",
+    "LLVM-C.dll",
+    "TargetMachineEmitToMemoryBuffer",
+    "CcBackend",
+    "emit_fn_unit_in_",
+    "@llvm.",
+    "@llvm_",
+    "target triple = ",
+    "compile_objects",
+    "llvm-",
+    "dsymutil",
+    "SHT_LLVM_",
+    "ir_judge",
+    "BDC_CC",
+    "BDC_WASM_LD",
+    "BDC_DIRECT_LD",
+    "BDC_WIN_DIRECT_LLD",
+    "c_sources",
+    "dev_program_rt_ir(",
+    "unit_rt_ir(",
+    "shard_finish(",
+    "compile_comptime_lib(",
+};
+
 const Boundary = enum { any, left, both };
 const Needle = struct { text: []const u8, boundary: Boundary };
 
@@ -245,7 +284,7 @@ const IssueKind = enum {
     bad_field,
     bad_exit_code,
     bad_slice,
-    blood_word,
+    retired_word,
 };
 
 const Issue = struct {
@@ -544,10 +583,14 @@ fn skipString(b: []const u8, i: usize) usize {
     return n;
 }
 
-/// Returns a copy of `.bd` source with every `//` and `///` comment's non-newline bytes
-/// replaced by spaces. String literals (ordinary, raw `r#*`, block `"""`, byte `b"`, C `c"`,
-/// char `'x'`) and `${...}` holes are kept verbatim, matching Bloody's quote-aware lexer rules
-/// (Bloody has no `/* ... */` block comments: compiler/syntax/parse/lex.bd:500).
+/// Returns a copy of `.bd` source with every `//` and `///` comment outside string literals
+/// replaced by spaces (newlines preserved). String literals (ordinary `"..."`, byte `b"`,
+/// C `c"`, raw `r#*"..."#`, block `"""..."""`) and char literals `'x'` are kept verbatim as
+/// opaque spans; `${...}` holes inside strings are scanned only to find the true closing
+/// quote past nested strings/comments and are kept verbatim with their enclosing string
+/// (so `//` text inside a string or hole stays in `code` — documented conservative rule that
+/// never hides code outside strings). Bloody has no `/* */` block comments
+/// (compiler/syntax/parse/lex.bd:500).
 fn stripCommentsBd(allocator: Allocator, src: []const u8) Allocator.Error![]u8 {
     const out = try allocator.dupe(u8, src);
     const n = src.len;
@@ -703,7 +746,7 @@ fn verifyDetected(allocator: Allocator, detected_files_in: []const FileInput, en
             hasBloodWord(e.anchor) or hasBloodWord(e.notes) or hasBloodWord(ks.exit_code) or
             hasBloodWord(OWNER))
         {
-            try issues.append(allocator, .{ .kind = .blood_word, .path = e.path });
+            try issues.append(allocator, .{ .kind = .retired_word, .path = e.path });
         }
     }
 
@@ -833,9 +876,8 @@ fn verifyPerfHarness(allocator: Allocator, tsv_bytes: []const u8, design_md: []c
         row_count += 1;
     }
     if (!header_seen) return error.PerfBadHeader;
-    for (PERF_REQUIRED, 0..) |spec, si| {
+    for (PERF_REQUIRED, 0..) |_, si| {
         if (!seen[si]) return error.PerfMissingKey;
-        _ = spec;
     }
     // Re-check doc strings against the *parsed* values (not defaults) so tampered values
     // that are inside numeric bounds but different from defaults also fail doc sync.
@@ -958,7 +1000,7 @@ fn issueKindText(k: IssueKind) []const u8 {
         .bad_field => "empty field or forbidden tab/newline character in field",
         .bad_exit_code => "kind maps to unknown exit_code",
         .bad_slice => "kind maps to malformed slice value",
-        .blood_word => "whole-word retired project name in ledger field",
+        .retired_word => "whole-word retired project name in ledger field",
     };
 }
 
@@ -1236,19 +1278,21 @@ test "raw strings block strings and char literals protect literal content" {
     try std_test.expect(std.mem.indexOf(u8, code, "trailing") == null);
 }
 
-test "interpolation hole comments are stripped while hole identifiers stay live" {
+test "interpolation hole scanning finds outer string end and keeps string span verbatim" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const alloc = arena_state.allocator();
-    // `//` inside ${...} hole is code comment; `//` outside holes but inside "..." is string text.
-    const src =
-        \\let s = "count=${f( // hidden_cc_comment
-        \\ clangArg)} and // string_tail_kept";
-    ;
+    // Strings and their ${...} holes are kept verbatim as one span; nested quotes inside a
+    // hole must not terminate the outer string early, so the trailing // after the closing
+    // quote IS stripped. This exact rule is documented on stripCommentsBd and in DESIGN.md.
+    const src = "let s = \"outer ${f(\"q\", clangArg)} tail // kept_inside_string\"; let y = 2; // removed_after_string shard_finish(\n";
     const code = try stripCommentsBd(alloc, src);
+    try std_test.expect(std.mem.indexOf(u8, code, "\"q\"") != null);
     try std_test.expect(std.mem.indexOf(u8, code, "clangArg") != null);
-    try std_test.expect(std.mem.indexOf(u8, code, "hidden_cc_comment") == null);
-    try std_test.expect(std.mem.indexOf(u8, code, "string_tail_kept") != null);
+    try std_test.expect(std.mem.indexOf(u8, code, "kept_inside_string") != null);
+    try std_test.expect(std.mem.indexOf(u8, code, "let y = 2;") != null);
+    try std_test.expect(std.mem.indexOf(u8, code, "removed_after_string") == null);
+    try std_test.expect(!hasNeedleText(code, "shard_finish("));
 }
 
 test "boundary modes prevent substring false positives" {
@@ -1283,6 +1327,23 @@ test "NEEDLE_SPEC is sorted unique and pinned to expected count" {
         try std_test.expect(n.text.len > 0);
         if (idx > 0) try std_test.expect(std.mem.order(u8, NEEDLE_SPEC[idx - 1].text, n.text) == .lt);
     }
+}
+
+test "PROTECTED_NEEDLES core IR/Clang/LLD detectors can never be removed" {
+    try std_test.expectEqual(@as(usize, 36), PROTECTED_NEEDLES.len);
+    for (PROTECTED_NEEDLES) |p| {
+        var found = false;
+        for (NEEDLE_SPEC) |n| {
+            if (std.mem.eql(u8, n.text, p)) found = true;
+        }
+        try std_test.expect(found);
+    }
+    // Representative core tokens each make a fresh out-of-dir file detected by S2.
+    try std_test.expect(isDetectedText("compiler/emit/probe_new_file.bd", "let c = clang;"));
+    try std_test.expect(isDetectedText("compiler/emit/probe_new_file.bd", "let l = ld.lld;"));
+    try std_test.expect(isDetectedText("compiler/emit/probe_new_file.bd", "compiler.shard_finish(a, b)"));
+    try std_test.expect(isDetectedText("compiler/emit/probe_new_file.bd", "compiler.emit_fn_unit_in_shard(x)"));
+    try std_test.expect(isDetectedText("compiler/emit/probe_new_file.bd", "let cc = CcBackend.LibLlvm;"));
 }
 
 test "KINDS and EXIT_CODES closed tables are mutually consistent and owner is iResolved" {
@@ -1412,8 +1473,9 @@ test "whole-word retired-name detector matches audit 1b semantics and blocks led
     try std_test.expect(hasBloodWord("run " ++ w ++ " test"));
     try std_test.expect(hasBloodWord("x." ++ w));
     try std_test.expect(hasBloodWord("BLO" ++ "OD=/tmp/x"));
-    try std_test.expect(!hasBloodWord("bloody and blood_core and __blood_rt and bloodline"));
-    // The two literals above "blood_core"/"__blood_rt"/"bloodline" have underscore/letter continuations, not whole words.
+    const cont_cases = "bloody and " ++ "blo" ++ "od_core and __blo" ++ "od_rt and bloodline";
+    try std_test.expect(!hasBloodWord(cont_cases));
+    // Continuation cases with '_' or letters after the stem must not count as whole words.
 
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
@@ -1421,7 +1483,7 @@ test "whole-word retired-name detector matches audit 1b semantics and blocks led
     const bad_e = [_]Entry{.{ .path = "compiler/emit/a.bd", .kind = "llvm-ir-emit", .construct = "names " ++ w, .anchor = "shard_finish(", .notes = "ok" }};
     const files = [_]FileInput{.{ .path = "compiler/emit/a.bd", .code = "shard_finish(a, c)" }};
     const res = try verifyDetected(alloc, &files, &bad_e);
-    try std_test.expect(hasIssue(res.issues, .blood_word, "compiler/emit/a.bd"));
+    try std_test.expect(hasIssue(res.issues, .retired_word, "compiler/emit/a.bd"));
 }
 
 test "TSV row builder rejects tabs newlines carriage returns and wrong field counts" {
