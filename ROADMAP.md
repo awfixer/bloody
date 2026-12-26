@@ -215,6 +215,22 @@ Detailed plan, including the Phase 1 closeout items that block G2: [`migration/P
 
 **Deliverables:** approved architecture decision record, bootstrap dialect spec, Zig build skeleton with pinned/checksummed toolchain and stored-binary plan, feature matrix, closure-reduction report, end-to-end spike report, and verification plan with per-slice exit criteria.
 
+**Tracking (plan package numbers).** G2 is checked against [`migration/PHASE-2-PLAN.md`](migration/PHASE-2-PLAN.md) section 8. The status column is a working record, not a gate decision.
+
+| Package | Status | Where |
+|---|---|---|
+| C1 `compiler-tests` on the standard runner | Done (run `ps_drlhl0hlx0`) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |
+| C4 audits in CI | Job green in a dispatched run; the pull-request check is still to be run | `.depot/workflows/ci.yml`, `migration-audit` |
+| W0 freeze rule and this tracking table | Done | [`migration/PHASE-2-PLAN.md`](migration/PHASE-2-PLAN.md) section 5 |
+| W2 toolchain pin | Done; `zig-toolchain` green in `stage0.yml` | `build.zig`, `bootstrap/zig-toolchain.json`, `bootstrap/TRUST.md` |
+| W3 end-to-end spike | Done; `spike` green in run `ps_059flj1750` | [`migration/PHASE-2-SPIKE.md`](migration/PHASE-2-SPIKE.md), `bootstrap/spike/` |
+| C8 `bdc-final` built twice from one commit, byte-identical | Done (run `wqt2sp6bfh`) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |
+| C6 `blood` residue classified; `audit 1b` enforces it | Done locally; the three test fixes wait for a selected CI run | [`migration/PHASE-1-RESIDUE.md`](migration/PHASE-1-RESIDUE.md) |
+| C5 variant rename and its hash and cache check | Done (renamed in `3f1691dd`; check in [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md)) | plan section 2 |
+| C2 tool releases through the bridge | Done (Depot `xgmmdj7sd4`; GitHub `51921096110`) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |
+| C3 1a finish suites on the PR head's `bdc-final` | Open: `main` baseline `61tkrk0m11`; head runs pending or failed | [`migration/PHASE-2-EXECUTION-SUMMARY.md`](migration/PHASE-2-EXECUTION-SUMMARY.md) |
+| W1, W1a, W4 to W10 | Open | plan section 5 |
+
 ## Phase 3 — Implement the Zig bootstrap compiler
 
 Implement in thin vertical slices, each with a runnable gate. Do not wait for full feature parity to start compiling real closure files. Each slice is gated by the exit criteria defined in the Phase 2 verification plan (D18).

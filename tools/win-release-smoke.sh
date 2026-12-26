@@ -126,7 +126,7 @@ bsort)
 bdc-tools)
     got=$("$exe" status --json --dir "$tmp/shims" --log "$tmp/fb.log") || fail "bdc-tools status --json exited $?"
     case $got in
-        *'"standard": "rg"'*'"bloody": "bgrep"'*) ;;
+        *'"standard": "rg"'*'"bdc": "bgrep"'*) ;;
         *) fail "bdc-tools status --json printed '$got'" ;;
     esac
     "$exe" shim --dir "$tmp/shims" > "$tmp/shim.out" || fail "bdc-tools shim exited $?"

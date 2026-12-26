@@ -15,6 +15,7 @@ on:
       - ".github/release/seed.sh"
       - ".github/release/lib.sh"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "std/crypto/**"
       - "std/bits.bd"
@@ -25,6 +26,36 @@ on:
       - "pkg/tls/**"
       - "tools/binsec/**"
       - ".depot/workflows/crypto-binsec.yml"
+      # Stage-1 compiler inputs: the pinned seed builds this commit's driver from package.bd and the
+      # bootstrap closure. compiler/llvm/crypto holds the intrinsic kernels that std/crypto lowers to.
+      - "package.bd"
+      - "tools/bootstrap-members.txt"
+      - "tools/stage-bootstrap-ws.sh"
+      - "compiler/drive_core/link_policy.bd"
+      - "compiler/ir/version.bd"
+      - "compiler/llvm/crypto/**"
+      - ".github/release/seed.json"
+      - ".github/release/seed.sh"
+      - ".github/release/lib.sh"
+      # Read by check-spec, which this job runs, to verify the BINSEC_IMAGE pin.
+      - ".github/workflows/compiler-release.yml"
+      # Linux compiler-release paths: the pull-request paths the GitHub crypto gates ran on before the
+      # Linux checks moved to Depot. Windows release paths stay on GitHub.
+      - ".github/release/compiler-*.sh"
+      - "apps/bdev/package.bd"
+      - "compiler/drive_core/link_policy_tests.bd"
+      - "releases/pending/**"
+      - "tools/build-linux-compiler-release.sh"
+      - "tools/check-packaged-std.sh"
+      - "tools/check-release-tarball.sh"
+      - "tools/check-release-tarball-test.sh"
+      - "tools/linux-glibc228-compat.c"
+      - "tools/prepare-almalinux8-sysroot.sh"
+      - "tools/smoke-linux-compiler-release.sh"
+      - "tools/smoke-real-pkg.sh"
+      - "tools/stage-current-ws.sh"
+      - "tools/stage-compiler-share-test.sh"
+      - "tools/stage-compiler-share.sh"
   workflow_dispatch:
     inputs:
       target:
@@ -50,12 +81,15 @@ env:
   # Official binsec/binsec:0.11.2 (Ubuntu 24.04.4 LTS, commit dfe4739, native Bitwuzla C binding).
   BINSEC_IMAGE: binsec/binsec@sha256:09b9e4387d108777ded752dbb6ba3887dff2126656563c03db8c464e55bcd819
   BINSEC_IMAGE_GID: "1001"
+  # Must match the shard matrix in checkct-shard and the -of-6 artifact names (asserted in checkct).
+  BINSEC_SHARDS: "6"
 
 jobs:
-  checkct:
-    name: binsec -checkct (std/crypto)
+  build:
+    name: binsec build (stage 1, unit tests, harness)
+    if: (github.repository == 'awfixer/bloody' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)) || github.event_name == 'workflow_dispatch'
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 50
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -70,7 +104,6 @@ jobs:
             sudo apt-get update -qq && sudo apt-get install -yqq --no-install-recommends clang lld
           fi
           .github/release/seed.sh linux-x86_64
-
       - name: Seed builds the commit compiler (Stage 1)
         run: |
           set -eu
@@ -84,8 +117,8 @@ jobs:
         run: |
           set -eu
           WORK="$RUNNER_TEMP/binsec-ws"
-          rm -rf "$WORK" "$RUNNER_TEMP/binsec-bin" "$RUNNER_TEMP/binsec-out"
-          mkdir -p "$WORK/tools" "$RUNNER_TEMP/binsec-bin" "$RUNNER_TEMP/binsec-out"
+          rm -rf "$WORK" "$RUNNER_TEMP/binsec-bin"
+          mkdir -p "$WORK/tools" "$RUNNER_TEMP/binsec-bin"
           cp -R std "$WORK/std"
           cp -R tools/binsec "$WORK/tools/binsec"
           printf 'Workspace { members: ["std", "tools/binsec"] }\n' > "$WORK/workspace.bd"
@@ -98,29 +131,69 @@ jobs:
             "$RUNNER_TEMP/bdc-stage1" build --db .db bdc_binsec.main -o "$RUNNER_TEMP/binsec-bin/bdc-binsec"
           )
           chmod +x "$RUNNER_TEMP/binsec-bin/bdc-binsec"
-          "$RUNNER_TEMP/binsec-bin/bdc-binsec" check-spec
           "$RUNNER_TEMP/binsec-bin/bdc-binsec" build --bdc "$RUNNER_TEMP/bdc-stage1" --bin "$RUNNER_TEMP/binsec-bin/harness"
-      - name: Run BINSEC/Rel verification
-        id: verify
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          DISPATCH_TARGET: ${{ inputs.target }}
-          BDC_CPU: x86-64
-          BDC_LTO: ${{ inputs.bdc_lto || 'off' }}
+      - name: Upload BINSEC binaries
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: crypto-binsec-bin
+          path: ${{ runner.temp }}/binsec-bin
+          if-no-files-found: error
+          retention-days: 1
+
+  checkct-shard:
+    needs: [build]
+    # Runs even when the build fails, so the shards fail on the missing artifact instead of being skipped.
+    if: ${{ !cancelled() && ((github.repository == 'awfixer/bloody' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)) || github.event_name == 'workflow_dispatch') }}
+    name: binsec -checkct (std/crypto) shard ${{ matrix.shard }}/6
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # --shard only combines with `all`, so a single target or selftest runs once, as shard 1.
+        shard: ${{ (inputs.target || 'all') == 'all' && fromJSON('[1,2,3,4,5,6]') || fromJSON('[1]') }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download BINSEC binaries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: crypto-binsec-bin
+          path: ${{ runner.temp }}/binsec-bin
+      - name: Check the spec and prepare the output directory
         run: |
           set -eu
-          target="$DISPATCH_TARGET"
-          if [ "$EVENT_NAME" != "workflow_dispatch" ]; then target=all; fi
+          chmod +x "$RUNNER_TEMP/binsec-bin/bdc-binsec" "$RUNNER_TEMP/binsec-bin/harness"
+          rm -rf "$RUNNER_TEMP/binsec-out"
+          mkdir -p "$RUNNER_TEMP/binsec-out"
+          "$RUNNER_TEMP/binsec-bin/bdc-binsec" check-spec
+      - name: Run BINSEC/Rel verification (shard)
+        id: verify
+        env:
+          BDC_CPU: x86-64
+          BDC_LTO: ${{ inputs.bdc_lto || 'off' }}
+          TARGET: ${{ inputs.target || 'all' }}
+          SHARD_INDEX: ${{ matrix.shard }}
+        run: |
+          set -eu
+          if [ "$TARGET" = "all" ]; then
+            set -- --shard "${SHARD_INDEX}/${BINSEC_SHARDS}" -- all
+          else
+            set -- -- "$TARGET"
+          fi
           for i in 1 2 3; do docker pull "$BINSEC_IMAGE" && break; [ "$i" -eq 3 ] && exit 1; sleep 5; done
           docker run --rm --network none --user "$(id -u):$(id -g)" --group-add "$BINSEC_IMAGE_GID" \
             -e BDC_CPU -e BDC_LTO \
             -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/binsec-bin:/bin-in:ro" -v "$RUNNER_TEMP/binsec-out:/out:rw" \
             -w /src --entrypoint /bin-in/bdc-binsec "$BINSEC_IMAGE" \
-            run --bin /bin-in/harness --out /out --summary-md /out/summary.md -- "$target"
+            run --bin /bin-in/harness --out /out --summary-md /out/summary.md "$@"
       - name: Append step summary
         if: always()
         env:
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          TARGET: ${{ inputs.target || 'all' }}
         run: |
           set -eu
           if [ -s "$RUNNER_TEMP/binsec-out/summary.md" ]; then
@@ -129,11 +202,157 @@ jobs:
             echo "error: verify succeeded without summary.md" >&2; exit 1
           fi
           [ "$VERIFY_OUTCOME" != "success" ] || [ -s "$RUNNER_TEMP/binsec-out/summary.json" ]
-      - name: Upload BINSEC logs and summary
+          if [ "$VERIFY_OUTCOME" = "success" ] && [ "$TARGET" = "all" ]; then
+            jq -e '.schema_version == 1 and .overall == "pass" and .failed == 0 and .passed >= 4' \
+              "$RUNNER_TEMP/binsec-out/summary.json" >/dev/null
+          fi
+      - name: Upload BINSEC shard logs and summary
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: crypto-binsec-${{ github.run_id }}-${{ github.run_attempt }}
+          name: crypto-binsec-shard-${{ matrix.shard }}-of-${{ env.BINSEC_SHARDS }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/binsec-out
           if-no-files-found: ${{ steps.verify.outcome == 'success' && 'error' || 'warn' }}
           retention-days: 14
+
+  checkct:
+    # Runs even when a shard fails, so the gate fails here instead of being skipped.
+    if: ${{ !cancelled() && ((github.repository == 'awfixer/bloody' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)) || github.event_name == 'workflow_dispatch') }}
+    name: binsec -checkct (std/crypto)
+    needs: [checkct-shard]
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download BINSEC shard logs and summaries
+        if: needs.checkct-shard.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: crypto-binsec-shard-*-of-${{ env.BINSEC_SHARDS }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/binsec-shards
+          merge-multiple: false
+      - name: Verify BINSEC/Rel shard coverage
+        env:
+          SHARD_RESULT: ${{ needs.checkct-shard.result }}
+          TARGET: ${{ inputs.target || 'all' }}
+          BDC_LTO: ${{ inputs.bdc_lto || 'off' }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          die() { echo "::error::$*" >&2; exit 1; }
+          is_pos_int() { [[ "${1:-}" =~ ^[1-9][0-9]*$ ]]; }
+
+          [ "$SHARD_RESULT" = "success" ] || die "BINSEC/Rel shards did not succeed (result='$SHARD_RESULT')."
+          [ "$BINSEC_SHARDS" = "6" ] || die "BINSEC_SHARDS ($BINSEC_SHARDS) must match the 6-shard matrix in crypto-binsec.yml."
+          is_pos_int "$RUN_ID" || die "Invalid github.run_id."
+          is_pos_int "$RUN_ATTEMPT" || die "Invalid github.run_attempt."
+          if [ "$TARGET" != "all" ]; then
+            echo "Single target '$TARGET' ran on shard 1 only; cross-shard coverage applies to target all." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          [ -f "tools/binsec/targets.tsv" ] && [ ! -L "tools/binsec/targets.tsv" ] || die "Missing tools/binsec/targets.tsv."
+          root="$RUNNER_TEMP/binsec-shards"
+          [ -d "$root" ] || die "Missing downloaded shard directory."
+
+          expected_dirs=$(for k in $(seq 1 "$BINSEC_SHARDS"); do printf 'crypto-binsec-shard-%s-of-%s-%s-%s\n' "$k" "$BINSEC_SHARDS" "$RUN_ID" "$RUN_ATTEMPT"; done | LC_ALL=C sort)
+          actual_dirs=$(cd "$root" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | LC_ALL=C sort)
+          [ "$actual_dirs" = "$expected_dirs" ] || die "Shard artifact directory set mismatch."
+
+          work="$RUNNER_TEMP/binsec-gate-work"
+          rm -rf "$work"
+          mkdir -p "$work"
+          : > "$work/all-targets.txt"
+          : > "$work/non-selftest.txt"
+          common_ver=""
+          {
+            echo "### binsec -checkct (std/crypto), cross-shard"
+            echo ""
+            echo "| Shard | Passed | Total time (s) |"
+            echo "|---|---:|---:|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for k in $(seq 1 "$BINSEC_SHARDS"); do
+            sdir="$root/crypto-binsec-shard-${k}-of-${BINSEC_SHARDS}-${RUN_ID}-${RUN_ATTEMPT}"
+            [ -d "$sdir" ] && [ ! -L "$sdir" ] || die "Shard $k directory is missing or a symlink."
+            sj="$sdir/summary.json"
+            [ -f "$sj" ] && [ ! -L "$sj" ] || die "Shard $k missing regular summary.json."
+            jq -e --arg lto "$BDC_LTO" '
+              .schema_version == 1 and
+              .overall == "pass" and
+              .failed == 0 and
+              (.binsec_version | type == "string" and length > 0) and
+              .solver == "bitwuzla:native" and
+              .features == "control-flow,memory-access,dividend,divisor" and
+              .bdc_cpu == "x86-64" and
+              .bdc_lto == $lto and
+              (.results | type == "array") and
+              .passed == (.results | length) and
+              .passed >= 4 and
+              (.results | map(.target) | length) == (.results | map(.target) | unique | length) and
+              (.results | all(
+                (.target | type == "string" and test("\\A[a-z0-9_]+\\z")) and
+                (.symbol | type == "string" and test("\\A[A-Za-z0-9_]+\\z")) and
+                (.expected == "secure" or .expected == "insecure") and
+                (.expect_leak | type == "string" and test("\\A[a-z-]+\\z")) and
+                (.verdict == .expected) and
+                (.status == "pass") and
+                (.time_s | type == "number")
+              ))
+            ' "$sj" >/dev/null || die "Shard $k summary.json failed invariant checks."
+            jq -e '
+              ["selftest_branch_leak", "selftest_mem_leak", "selftest_bit_leak", "selftest_erasure_leak"] as $req
+              | .results as $rows
+              | all($req[]; . as $r | any($rows[]; .target == $r and .expected == "insecure" and .verdict == "insecure" and .status == "pass"))
+            ' "$sj" >/dev/null || die "Shard $k missing one or more required passing selftests."
+
+            sver=$(jq -r '.binsec_version' "$sj")
+            if [ -z "$common_ver" ]; then
+              common_ver="$sver"
+            elif [ "$sver" != "$common_ver" ]; then
+              die "Shard $k binsec_version '$sver' disagrees with '$common_ver'."
+            fi
+
+            spassed=$(jq -r '.passed' "$sj")
+            stime=$(jq -r '[.results[].time_s] | add // 0 | (. * 10 | round / 10)' "$sj")
+            printf '| %s/%s | %s | %s |\n' "$k" "$BINSEC_SHARDS" "$spassed" "$stime" >> "$GITHUB_STEP_SUMMARY"
+
+            jq -r '.results[] | "\(.target)\t\(.symbol)\t\(.expected)\t\(.expect_leak)"' "$sj" >> "$work/all-targets.txt"
+            jq -r '
+              ["selftest_branch_leak", "selftest_mem_leak", "selftest_bit_leak", "selftest_erasure_leak"] as $req
+              | .results[]
+              | select(.target as $t | ($req | index($t)) == null)
+              | "\(.target)\t\(.symbol)\t\(.expected)\t\(.expect_leak)"
+            ' "$sj" >> "$work/non-selftest.txt"
+          done
+
+          awk -F '\t' '
+            /^[[:space:]]*($|#)/ { next }
+            NF < 4 { exit 2 }
+            { print $1 "\t" $2 "\t" $3 "\t" $4 }
+          ' tools/binsec/targets.tsv > "$work/expected-raw.txt" || die "Malformed row in tools/binsec/targets.tsv."
+          cut -f1 "$work/expected-raw.txt" | LC_ALL=C sort > "$work/expected-names.txt"
+          LC_ALL=C sort -u "$work/expected-names.txt" > "$work/expected-names-uniq.txt"
+          cmp -s "$work/expected-names.txt" "$work/expected-names-uniq.txt" || die "Duplicate target names in targets.tsv."
+          LC_ALL=C sort "$work/expected-raw.txt" > "$work/expected-uniq.txt"
+
+          LC_ALL=C sort -u "$work/all-targets.txt" > "$work/actual-uniq.txt"
+          if ! cmp -s "$work/expected-uniq.txt" "$work/actual-uniq.txt"; then
+            echo "::error::BINSEC/Rel shard union does not match tools/binsec/targets.tsv:" >&2
+            diff -u "$work/expected-uniq.txt" "$work/actual-uniq.txt" >&2 || true
+            exit 1
+          fi
+
+          awk -F '\t' '$1 !~ /^(selftest_branch_leak|selftest_mem_leak|selftest_bit_leak|selftest_erasure_leak)$/' \
+            "$work/expected-uniq.txt" | LC_ALL=C sort > "$work/expected-non-st.txt"
+          LC_ALL=C sort "$work/non-selftest.txt" > "$work/actual-non-st.txt"
+          cmp -s "$work/expected-non-st.txt" "$work/actual-non-st.txt" || \
+            die "Non-selftest BINSEC/Rel targets were not partitioned disjointly across shards."
+
+          unique_targets=$(wc -l < "$work/expected-uniq.txt" | tr -d '[:space:]')
+          printf "\nVerified **%s** unique targets across **%s** disjoint shards (4 required selftests verified on every shard; \`%s\`).\n" \
+            "$unique_targets" "$BINSEC_SHARDS" "$common_ver" >> "$GITHUB_STEP_SUMMARY"

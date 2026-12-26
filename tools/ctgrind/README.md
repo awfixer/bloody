@@ -98,11 +98,9 @@ markers, or any unexpected/new error still fail the run).
 
 ## CI & Release Triggers
 
-- **`.depot/workflows/crypto-ctgrind.yml`** — fast single-config check (`x86-64-v3`, `lto=off`)
-  built — including the driver's own `lint-driver` and `test-driver` checks — in a disposable workspace against the checkout's `std` with the pinned Linux seed on path-filtered `push` to `main` (see the workflow for the full filter), path-filtered `pull_request`
-  (`tools/ctgrind/**`, `std/crypto/**`, `std/bits.bd`, `std/bytes.bd`, `std/hash.bd`, `std/mem.bd`, `std/cli/**`, `pkg/verify/**`, `pkg/tls/**`, the workflow file, and `.github/release/{seed.json,seed.sh,lib.sh}`), and
-  `workflow_dispatch` (selectable `bdc_cpu` and `bdc_lto`).
-- **`.github/workflows/compiler-release.yml`** — release-only `crypto-ctgrind` 2×3 matrix
+- **`.depot/workflows/crypto-ctgrind.yml`** — a `build` job makes the stage-1 compiler with the pinned Linux seed and builds the ctgrind driver once. A six-job matrix (`cpu: [x86-64-v3, generic]` × `lto: [off, thin, full]`) runs the driver against that compiler, and the driver's own `lint-driver` and `test-driver` checks run in each job.
+  It runs on path-filtered `pull_request` (non-draft, same repository; the list is in the workflow and includes the Linux compiler-release paths and the stage-1 inputs), on path-filtered `push` to `main`, and on `workflow_dispatch` (`bdc_cpu` and `bdc_lto` select one configuration). On pull requests it tests a stage-1 compiler built from the commit, not the shipping archive.
+- **`.github/workflows/compiler-release.yml`** — `workflow_dispatch` only, never on pull requests: the `crypto-ctgrind` 2×3 matrix
   (`cpu: [x86-64-v3, generic]` × `lto: [off, thin, full]`) running against the **newly built shipping
   Linux compiler archive** (verified against `needs.build.outputs.{manifest_digest,archive_sha256}`
   and `SHA256SUMS.txt` before unpacking, with `contents: read` and no secrets, environment, or
@@ -141,9 +139,10 @@ manifest's compiler flags (no ARM64 sysroot or linker required), disassembles ev
   stack-spill/indexed-load issue was fixed on `main`, so all 13 fail-closed suites at the time
   passed on `--cpu generic` with the updated shipping compiler (`lto=off` and `lto=full`, included
   in `v0.0.9+`); the fail-closed set was later expanded to 33 suites.
-  `crypto-ctgrind.yml` runs fast `x86-64-v3` / `lto=off` by default (with `workflow_dispatch`
-  selectable CPU/LTO), while `compiler-release.yml` gates both `x86-64-v3` and `generic` against
-  the newly built compiler.
+  `crypto-ctgrind.yml` runs the `x86-64-v3` / `generic` × `lto=off` / `thin` / `full` matrix on
+  pull requests and pushes (`workflow_dispatch` selects one configuration), while
+  `compiler-release.yml` runs the same matrix on `workflow_dispatch` against the newly built
+  shipping compiler.
 - **Single-bit declassification & pre-existing `pkg/tls` findings:** `aes_gcm_open`,
   `chacha20_poly1305_open`, and `x25519_shared`/`x25519_shared_into` intentionally branch once on
   `ct_eq` (tag validity) or `ct_is_zero_u64` (low-order point). Without production declassification

@@ -56,6 +56,13 @@ Phase 1 migration artifacts live here. The rules and manual-review lists are in
       files with zero `.bd` leaks and manifests byte-identical to the
       pre-rename staged workspace.
 
+## Phase 2 status (in progress)
+
+- [x] Plan: [`PHASE-2-PLAN.md`](PHASE-2-PLAN.md).
+- [x] Zig-native spike: [`PHASE-2-SPIKE.md`](PHASE-2-SPIKE.md).
+- [ ] Phase 1 closeout (C-track) and execution on PR #6, not closed:
+      [`PHASE-2-EXECUTION-SUMMARY.md`](PHASE-2-EXECUTION-SUMMARY.md).
+
 ## Baseline (pre-Phase 1a)
 
 - Seed: `v0.0.21` (`linux-x86_64`), SHA-256

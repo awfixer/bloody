@@ -7,7 +7,9 @@ run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.publish && for
 # windows.yml cold-bootstrap unless include_windows=false) compiler archives from this checkout,
 # then opens a 1-file PR updating .github/release/seed.json for /.github/ CODEOWNERS approval.
 #
-#   pull_request                 builds, gates and uploads Actions artifacts only (no publish)
+#   pull_request                 runs `plan` and `windows` only. The Linux x86_64 and arm64 checks
+#                                run on Depot CI in .depot/workflows/compiler-release-check.yml. The
+#                                other jobs are skipped, so nothing is published from a pull request.
 #   workflow_dispatch            publish=false (default) builds and gates artifacts only;
 #                                publish=true with tag=v<BDC_VERSION> on main/production publishes
 #                                the immutable GitHub release and optionally opens ci/seed-v<version>.
@@ -657,6 +659,7 @@ jobs:
   build:
     name: Linux x86_64 compiler archive
     needs: [plan]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     outputs:
@@ -908,7 +911,7 @@ jobs:
   linux-arm64:
     name: Linux arm64 compiler archive
     needs: [plan, build]
-    if: needs.plan.outputs.include_linux_arm64 == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.include_linux_arm64 == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     outputs:
@@ -1344,6 +1347,7 @@ jobs:
     name: Crypto constant-time gate (BINSEC/Rel shard ${{ matrix.shard }}/6)
     needs: [plan, build]
     if: >-
+      github.event_name != 'pull_request' &&
       !cancelled() &&
       needs.plan.result == 'success' &&
       needs.build.result == 'success' &&
@@ -1492,6 +1496,7 @@ jobs:
     name: Crypto constant-time gate (BINSEC/Rel)
     needs: [plan, build, crypto-binsec-shard]
     if: >-
+      github.event_name != 'pull_request' &&
       !cancelled() &&
       needs.plan.result == 'success' &&
       needs.build.result == 'success'
@@ -1764,6 +1769,7 @@ jobs:
   crypto-ctgrind:
     name: Crypto constant-time gate (ctgrind ${{ matrix.cpu }}, lto=${{ matrix.lto }})
     needs: [plan, build]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:
@@ -1858,6 +1864,7 @@ jobs:
   crypto-wycheproof:
     name: Crypto vector gate (Wycheproof, BLAKE3)
     needs: [plan, build]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -1953,6 +1960,7 @@ jobs:
   crypto-limbo:
     name: Crypto vector gate (X.509 Limbo)
     needs: [plan, build]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -2079,6 +2087,7 @@ jobs:
     name: Combined release assets
     needs: [plan, build, linux-arm64, macos, crypto-binsec, crypto-ctgrind, crypto-wycheproof, crypto-limbo, windows]
     if: >-
+      github.event_name != 'pull_request' &&
       !cancelled() &&
       needs.plan.result == 'success' &&
       needs.build.result == 'success' &&
@@ -2188,6 +2197,7 @@ jobs:
     name: Publish immutable GitHub release
     needs: [plan, build, linux-arm64, macos, crypto-binsec, crypto-ctgrind, crypto-wycheproof, crypto-limbo, windows, release]
     if: >-
+      github.event_name != 'pull_request' &&
       !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production') &&
@@ -2275,6 +2285,7 @@ jobs:
     name: Open seed-bump PR
     needs: [plan, build, linux-arm64, macos, publish]
     if: >-
+      github.event_name != 'pull_request' &&
       !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production') &&
@@ -2320,6 +2331,7 @@ jobs:
     name: Verify case-sensitive release-head eligibility
     needs: [plan, publish]
     if: >-
+      github.event_name != 'pull_request' &&
       always() &&
       !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
@@ -2370,6 +2382,7 @@ jobs:
     name: Publish compiler release head to Anomaly Releases
     needs: [plan, publish, release-head-check]
     if: >-
+      github.event_name != 'pull_request' &&
       always() &&
       !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
@@ -2407,6 +2420,7 @@ jobs:
     name: Verify requested publish executed
     needs: [plan, publish, release-head]
     if: >-
+      github.event_name != 'pull_request' &&
       always() &&
       !cancelled() &&
       github.event_name == 'workflow_dispatch' &&

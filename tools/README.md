@@ -32,6 +32,7 @@ Repository verification scripts, conformance harnesses, fuzzers, release helpers
 ## Bootstrap, release & verification scripts
 
 - `k2-stage2.sh`, `stage-bootstrap-ws.sh` (`stage-bootstrap-ws-test.sh`) — stage-2 self-hosting verification and bootstrap staging, including the temporary `.bd`→legacy `.bd` seed bridge
+- `stage-tool-ws.sh` (`stage-tool-ws-test.sh`) — stages one tool release's workspace (std, every `pkg/` package, `apps/<app>`) through `stage-bootstrap-ws.sh`, for `.github/release/build.sh` and the Windows IR emit step
 - `build-linux-compiler-release.sh`, `build-linux-tarballs.sh`, `build-macos-tarball.sh`, `prepare-almalinux8-sysroot.sh`, `linux-glibc228-compat.c` — compiler and tool release builds
 - `release-tarball-lib.sh`, `release-readme.sh` (`release-readme-test.sh`), `check-release-tarball.sh` (`check-release-tarball-test.sh`) — tarball packaging, generated READMEs, and verification
 - `win-release-readme.md`, `win-release-smoke.sh`, `win-release-targets.tsv` — Windows release packaging and smoke tests
