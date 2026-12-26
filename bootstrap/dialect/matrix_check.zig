@@ -1662,7 +1662,7 @@ test "blank interior line and missing final LF rejected" {
     try expectFailWith(&f, "blank line");
 
     var f2 = TestFixture.init(arena);
-    f2.matrix = f2.matrix.items[0 .. f2.matrix.items.len - 1];
+    f2.matrix.items.len -= 1;
     try expectFailWith(&f2, "missing final LF");
 }
 
