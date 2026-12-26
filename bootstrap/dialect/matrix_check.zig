@@ -1363,7 +1363,8 @@ const TestFixture = struct {
                 "zb-intr1\tintrinsics\tintrinsic:rt_load_u8\timplement\t7\tiResolved\tLoad u8 (SPEC §7)\n" ++
                 "zc-intr2\tintrinsics\tintrinsic:size_of\timplement\t7\tiResolved\tSize of (SPEC §7)\n" ++
                 "zd-asm\tinline_asm\tattr:llvm\texclude\t7\tiResolved\tNo llvm attr (SPEC §7)\n" ++
-                "ze-entry\truntime_entry\tmetric:expr_arena_nodes\timplement\t7\tiResolved\tEntry code exprs overlap metric (SPEC §7)\n",
+                "ze-entry\truntime_entry\tmetric:expr_arena_nodes\timplement\t7\tiResolved\tEntry code exprs overlap metric (SPEC §7)\n" ++
+                "zf-pkg\tpackages_batches\tattr:load\texclude\t1\tiResolved\tNo batch loader attr (SPEC §4)\n",
         );
         return f;
     }
@@ -1662,7 +1663,7 @@ test "blank interior line and missing final LF rejected" {
     try expectFailWith(&f, "blank line");
 
     var f2 = TestFixture.init(arena);
-    f2.matrix.items.len -= 1;
+    f2.matrix.items = f2.matrix.items[0 .. f2.matrix.items.len - 1];
     try expectFailWith(&f2, "missing final LF");
 }
 
@@ -1949,7 +1950,7 @@ test "ast-no-kind proofs succeed only on complete canonical 90-kind AST surface"
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    var f = makeAstNoKindFixture(arena);
+    const f = makeAstNoKindFixture(arena);
     try expectOk(&f);
 
     var f2 = makeAstNoKindFixture(arena);
@@ -1968,7 +1969,7 @@ test "ast-no-kind proofs succeed only on complete canonical 90-kind AST surface"
 test "interp_test.bd Ordinary delta forbidden token scan passes clean source and catches dyn or let mut" {
     var arena_state = std.heap.ArenaAllocator.init(t.allocator);
     defer arena_state.deinit();
-    var f = TestFixture.init(arena_state.allocator());
+    const f = TestFixture.init(arena_state.allocator());
     var inp = f.inputs();
     inp.interp_test_bd = "pub fn f(mut x: u64) -> u64 { x + 1 }\n";
     const ok = try validate(f.arena, inp);
