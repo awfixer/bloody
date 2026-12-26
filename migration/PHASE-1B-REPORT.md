@@ -193,6 +193,8 @@ split the chunk, and do not raise the timeout.
 - Workflow: `.depot/workflows/bdc-final-determinism.yml`, dispatch only. Run `wqt2sp6bfh`,
   job `rebuild-and-compare`, attempt `zk2bt5f1pj`, on `depot-ubuntu-24.04-4`. Conclusion
   **success**, 06:16:16 to 06:20:33 UTC. Commit `45dedd5d` on `migration/phase-2-execute`.
+- To repeat it on a branch: `depot ci dispatch --repo awfixer/bloody --workflow bdc-final-determinism.yml --ref <branch>`.
+  It builds twice, compares the binaries, and publishes nothing.
 - Each build calls the `build-bdc-final` action. The job sets `SOURCE_DATE_EPOCH=0`,
   `BDC_OBJ_CACHE=0`, `BDC_CPU=x86-64` and `BDC_LTO=off`, the W7 environment.
 - Result: **byte-identical.** Both builds are 122,231,648 bytes, SHA-256
