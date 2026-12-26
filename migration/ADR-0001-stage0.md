@@ -141,13 +141,36 @@ Measured results:
   tiny subset), (ii) W1's measured construct weights (`bootstrap/inventory/summary.md`),
   and (iii) W6's reduction targets — informing Q12 slice effort ranges (S/M/L) in the G2
   report.
-- **Extension closing original section-11 front-end gaps:** after the original W3 report,
-  the maintainer approved extending the spike so the committed `hello.bd` is also parsed,
-  checked, compiled, and run by real `bdc-final` in `stage0.yml` (adding `fails {
-  std.sys.IoError }` and postfix `?` on `write_out` to the spike). The current test counts,
-  encoder rows, and CI run IDs for that extended input are recorded in
-  [`PHASE-2-SPIKE.md`](PHASE-2-SPIKE.md) sections 4, 6, and 10; they update, but do not
-  change, the backend decision in this ADR.
+- **Extended spike input verified by both `bdc0-spike` and real `bdc-final` (2026-12-26,
+  PR #10 / `PHASE-2-SPIKE.md`):** the maintainer approved closing section 11's parser,
+  `fails`, and argument-coercion gaps. `hello.bd` is now the exact real Bloody input
+  (sha256 `a7264f66cb5d5e4d4c2b9b7d94b0be85a6fc39a79c20836dde83bf5631662bef`):
+  `pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError }` with
+  `std.sys.Stdio.write_out("hello, bloody\n")?` and integer `let`/tail arithmetic.
+  Both `bdc0-spike` and real `bdc-final` (`bdc 0.0.21 (#12ef2890)`, sha256
+  `d65853410dda425e1f338a1c1279c71625a5aad0cdc680c0b2455a350a81a1d1`) parse, check,
+  compile, link, and run it to byte-identical `hello, bloody\n` stdout and exit status 0.
+  - CI: `stage0.yml` run `4ptzswv7zq` (all three jobs green: `spike` attempt `fctdzr73g1`,
+    `real-hello` attempt `vdg7p7k0tw`) and pull-request run `gs5n81g5dt` on PR #10 final head
+    `d174fb45` (code paths byte-identical to tested commits); PR `check` and
+    `migration-audit` green.
+  - Unit tests: **21** (up from 14; +7 covering `fails`/`?` lex, parse, check, codegen,
+    encoder). Zig `test` passes locally (`zig test`, AGENTS.md-allowed) and CI
+    (`zig build test-spike` + explicit `zig test`).
+  - Encoder: **22 instruction forms** (`hello` uses **21**, only `imul` test-only). Three
+    forms added: `test rax, rax` (`48 85 C0`), `js rel32` (`0F 88 cd`), and `jmp rel32`
+    (`E9 cd`), with internal `.text` relative jumps patched by `Asm.patchRel32` (no new
+    ELF relocations or symbols).
+  - Sizes (extended build): spike `program.o` = **944 bytes**, linked spike `program` =
+    **8,206 bytes** (`.text` = 178 bytes), real `bdc-final --dev` binary = **183,496 bytes**
+    (`sha256` reproduced byte-for-byte across runs). Report section 5 has updated CI
+    per-stage timings; order-of-magnitude conclusion (single tiny function, not closure
+    throughput) is unchanged.
+  - Failure propagation proof: with stdout fd 1 closed, **both** executables exit with
+    status **1** — the spike checks negative `rax` (`-EBADF`) after `write` and branches
+    to `mov eax, 1` in the shared epilogue (`_start` runs `exit_group(1)`), and the real
+    runtime reports uncaught `std.sys.IoError` (`kind: Other { code: 9 }`, `EBADF`) and
+    exits 1. The string literal also coerces cleanly to `write_out`'s `[u8]` parameter.
 
 ### Remaining backend gaps between spike and slice 7/8 (carried into W5 and W7)
 
@@ -165,7 +188,8 @@ Recorded honestly from `PHASE-2-SPIKE.md` sections 7–9 and 11 (and W5 inputs):
 - **Integers and values:** spike uses 64-bit slots with no width/overflow model and no SSA
   or register allocation; closure requires all integer widths, signed/unsigned overflow
   rules, float/SIMD paths used by closure, and layout-exact structs/enums/slices matching
-  `compiler/bir/layout_hash.bd` (slice 4 oracle).
+  `compiler/bir/layout_hash.bd` (slice 4 oracle). In the extended spike `hello` values
+  (`u8` return and literals) are still held in 64-bit slots without width range checks.
 - **Syscall/runtime breadth:** spike syscall set is only `{write, exit_group}`. The real
   runtime (`std/rt/`, `std/sys/`) uses a much larger syscall surface (io_uring/epoll/
   pidfd/futex etc.) and `__bloody_rt_tls` (~140 references — whether TLS segment or
