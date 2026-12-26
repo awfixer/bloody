@@ -4,9 +4,10 @@
 # for the Anomaly Releases channel (dev or stable, default stable) their READMEs name.
 # Runs only in build jobs (no secrets, no id-token).
 #
-# Builds in a trimmed copy of the repo (std, pkg/*, apps/<tool>, the release scripts and
-# .github/release/tools.json, whose homepage the README links) at the same paths so each per-target
-# `blood load .` (seed binary name) skips the compiler and unrelated workspace members. linux runs
+# Builds in a trimmed copy of the repo that tools/stage-tool-ws.sh stages (std, every pkg/ package,
+# apps/<tool>, in the legacy .blood view the seed loads), plus the release scripts and
+# .github/release/tools.json, whose homepage the README links, at the same paths. Each per-target
+# `blood load .` (seed binary name) then skips the compiler and unrelated workspace members. linux runs
 # tools/build-linux-tarballs.sh (linux-x64, linux-x64-baseline, linux-arm64); macos runs
 # tools/build-macos-tarball.sh (macos-arm64). Both gate every archive with
 # tools/check-release-tarball.sh --strict and check it prints `<tool> <version>`.
@@ -18,14 +19,12 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 work="${RUNNER_TEMP:?}/workspace"
-rm -rf "$work"
-mkdir -p "$work/apps" "$work/tools" "$work/.github/release"
-cp -R "$root/std" "$root/pkg" "$root/LICENSE" "$root/UNICODE-LICENSE.txt" "$root/THIRD-PARTY-NOTICES.md" "$work/"
-cp -R "$root/apps/$app" "$work/apps/"
+sh "$root/tools/stage-tool-ws.sh" "$work" "$app"
+cp "$root/LICENSE" "$root/UNICODE-LICENSE.txt" "$root/THIRD-PARTY-NOTICES.md" "$work/"
+mkdir -p "$work/tools" "$work/.github/release"
 cp "$root"/tools/{build-linux-tarballs,build-macos-tarball,release-tarball-lib,check-release-tarball,release-readme}.sh \
   "$root/tools/win-release-targets.tsv" "$work/tools/"
 cp "$root/.github/release/tools.json" "$work/.github/release/"
-echo "Workspace { members: [\"std\", \"pkg/**\", \"apps/$app\"] }" > "$work/workspace.bd"
 cd "$work"
 case $os in
   linux)

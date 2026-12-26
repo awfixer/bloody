@@ -2,7 +2,8 @@ name: ci
 
 # The public CI for awfixer/bloody, run by Depot CI from `.depot/workflows/`. Every non-draft pull
 # request runs `check` (the repository hygiene gate, including the public installer and shell-tool
-# self-tests). A PR that touches compiler inputs runs `stage1-build` (the pinned seed loads the
+# self-tests) and `migration-audit` (the Phase 1 rename audits 1a and 1b, which must report zero
+# remaining rewrites). A PR that touches compiler inputs runs `stage1-build` (the pinned seed loads the
 # bootstrap closure listed in `tools/bootstrap-members.txt`, builds this PR's compiler and uploads
 # `bdc-stage1`), followed in parallel by `compiler-build` (downstream validation), `compiler-tests`
 # (PR compiler and std tests on `bdc-stage1`), `apps-check` (full-workspace check plus
@@ -77,7 +78,29 @@ jobs:
             sh "$t"
           done
       - name: Seed bridge self-test
-        run: sh tools/stage-bootstrap-ws-test.sh
+        run: |
+          sh tools/stage-bootstrap-ws-test.sh
+          sh tools/stage-tool-ws-test.sh
+
+  # Phase 1 rename gate (plan C4). The mechanical audits must find nothing left to rewrite, so a
+  # stale `blood` name in a file the exception list does not cover fails the PR. Exemptions live
+  # only in isPhase1bPathException and isHistoricalOrMeta in migration/bloody-migrate.zig. Remove
+  # this job with migration/ in Phase 4.
+  migration-audit:
+    if: (github.repository == 'awfixer/bloody' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)) || github.event_name == 'workflow_dispatch'
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install pinned Zig
+        uses: ./.depot/actions/setup-zig
+      - name: Audit 1a and 1b (must report zero rewrites)
+        run: |
+          set -euo pipefail
+          zig run -O ReleaseSafe migration/bloody-migrate.zig -- audit 1a --root .
+          zig run -O ReleaseSafe migration/bloody-migrate.zig -- audit 1b --root .
 
   # Reads the PR's file list via a blobless git diff of the merge commit (zero REST API calls), so
   # the heavy jobs start in seconds and in parallel with `check` without burning the GITHUB_TOKEN
@@ -1826,7 +1849,7 @@ jobs:
   # defaults all booleans to true when its file list is untrustworthy.
   ci-merge-gate:
     name: ci-merge-gate
-    needs: [check, scope, stage1-build, apps-check, compiler-build, compiler-tests, k2-stage2, k2-stage2-macos, ui-preview, everyday-bench, install-test-macos]
+    needs: [check, migration-audit, scope, stage1-build, apps-check, compiler-build, compiler-tests, k2-stage2, k2-stage2-macos, ui-preview, everyday-bench, install-test-macos]
     if: always() && github.repository == 'awfixer/bloody' && github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 5
@@ -1834,6 +1857,7 @@ jobs:
       - name: Verify required checks passed
         env:
           CHECK_RESULT: ${{ needs.check.result }}
+          MIGRATION_AUDIT_RESULT: ${{ needs.migration-audit.result }}
           SCOPE_RESULT: ${{ needs.scope.result }}
           STAGE1_BUILD_RESULT: ${{ needs.stage1-build.result }}
           COMPILER: ${{ needs.scope.outputs.compiler }}
@@ -1852,10 +1876,14 @@ jobs:
           INSTALL_TEST_MACOS_RESULT: ${{ needs.install-test-macos.result }}
         run: |
           set -eu
-          echo "check=$CHECK_RESULT scope=$SCOPE_RESULT stage1-build=$STAGE1_BUILD_RESULT compiler=$COMPILER workspace-pkg=$WORKSPACE_PKG pr-tests=$PR_TESTS ui-preview=$UI_PREVIEW everyday-bench=$EVERYDAY_BENCH install-test=$INSTALL_TEST apps-check=$APPS_CHECK_RESULT compiler-build=$COMPILER_BUILD_RESULT compiler-tests=$COMPILER_TESTS_RESULT k2-stage2=$K2_STAGE2_RESULT k2-stage2-macos=$K2_STAGE2_MACOS_RESULT ui-preview-result=$UI_PREVIEW_RESULT everyday-bench-result=$EVERYDAY_BENCH_RESULT install-test-macos=$INSTALL_TEST_MACOS_RESULT"
+          echo "check=$CHECK_RESULT migration-audit=$MIGRATION_AUDIT_RESULT scope=$SCOPE_RESULT stage1-build=$STAGE1_BUILD_RESULT compiler=$COMPILER workspace-pkg=$WORKSPACE_PKG pr-tests=$PR_TESTS ui-preview=$UI_PREVIEW everyday-bench=$EVERYDAY_BENCH install-test=$INSTALL_TEST apps-check=$APPS_CHECK_RESULT compiler-build=$COMPILER_BUILD_RESULT compiler-tests=$COMPILER_TESTS_RESULT k2-stage2=$K2_STAGE2_RESULT k2-stage2-macos=$K2_STAGE2_MACOS_RESULT ui-preview-result=$UI_PREVIEW_RESULT everyday-bench-result=$EVERYDAY_BENCH_RESULT install-test-macos=$INSTALL_TEST_MACOS_RESULT"
           fail=0
           if [ "$CHECK_RESULT" != "success" ]; then
             echo "::error::check must succeed (got: $CHECK_RESULT)"
+            fail=1
+          fi
+          if [ "$MIGRATION_AUDIT_RESULT" != "success" ]; then
+            echo "::error::migration-audit must succeed (got: $MIGRATION_AUDIT_RESULT)"
             fail=1
           fi
           if [ "$SCOPE_RESULT" != "success" ]; then
