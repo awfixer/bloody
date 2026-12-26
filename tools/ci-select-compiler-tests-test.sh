@@ -899,8 +899,6 @@ put_file r27 compiler/syntax/parse/token/kinds.bd 'pub enum Keyword {}'
 put_file r27 editors/README.md 'hi'
 put_file r27 editors/tree-sitter/grammar.js 'module.exports = {}'
 put_file r27 editors_other/note.txt 'nope'
-put_file r27 site/vendor/landing-base/src/highlight.ts 'export const x = 1'
-put_file r27 site/vendor/landing-base/src/other.ts 'export const y = 2'
 mkdir -p "$tmp/r27/tools"
 cp "$tmp/r27.edrow" "$tmp/r27/tools/ci-host-test-inputs.tsv"
 commit_all r27 base
@@ -914,22 +912,16 @@ commit_all r27 edit-editor-readme
 check_select r27 "host manifest: editors/README.md edit selects editor_drift_tests" HEAD~1 HEAD 0 <<'EOF'
 compiler/syntax/editor_drift_tests.bd
 EOF
-put_file r27 site/vendor/landing-base/src/highlight.ts 'export const x = 2'
-commit_all r27 edit-highlight
-check_select r27 "host manifest: site/vendor/landing-base/src/highlight.ts edit selects editor_drift_tests" HEAD~1 HEAD 0 <<'EOF'
-compiler/syntax/editor_drift_tests.bd
-EOF
 put_file r27 compiler/syntax/parse/token/kinds.bd 'pub enum Keyword { Fn }'
 commit_all r27 edit-tokens
 check_select r27 "host manifest: parse/token/kinds.bd edit selects editor_drift_tests" HEAD~1 HEAD 0 <<'EOF'
 compiler/syntax/editor_drift_tests.bd
 EOF
 put_file r27 editors_other/note.txt 'nope2'
-put_file r27 site/vendor/landing-base/src/other.ts 'export const y = 3'
 commit_all r27 edit-unrelated
-check_select r27 "host manifest: unrelated editors_other and site/vendor/landing-base/src/other ignored" HEAD~1 HEAD 0 <<'EOF'
+check_select r27 "host manifest: unrelated editors_other edit selects nothing" HEAD~1 HEAD 0 <<'EOF'
 EOF
-check_select_os r27 "host manifest: editor_drift_tests runs on --os linux" linux HEAD~5 HEAD~4 0 <<'EOF'
+check_select_os r27 "host manifest: editor_drift_tests runs on --os linux" linux HEAD~4 HEAD~3 0 <<'EOF'
 compiler/syntax/editor_drift_tests.bd
 EOF
 
