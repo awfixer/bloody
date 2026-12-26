@@ -1,0 +1,539 @@
+/// Surface AST counters and global derive/intrinsic frequency tables.
+/// Expression counts iterate Surface.exprs; item/member field counts iterate s.items and s.members.
+namespace closure_inventory;
+
+pub struct InventoryTables {
+    pub fams: Vec<FamilyCount> = []
+    pub intrs: Vec<IntrCount> = []
+}
+
+priv fn vec_has_str(v: Vec<str>, s: str) -> bool {
+    for x in v {
+        if x == s { return true }
+    }
+    false
+}
+
+/// Dotted path text of a derive/path expression (`Path`, `Field`, `Applied`), or "" when non-path.
+priv fn derive_expr_path(s: bloody.Surface, eid: bloody.SurfaceExprId) -> str {
+    let idx = bloody.Ordinal.index(eid)
+    if idx >= s.exprs.len() { return "" }
+    match s.exprs[idx].kind {
+        bloody.SurfaceExprKind.Path { name } => name.clone(),
+        bloody.SurfaceExprKind.Field { base, name } => {
+            let head = derive_expr_path(s, base)
+            if head == "" { "" } else { std.text.concat(std.text.concat(head, "."), name) }
+        },
+        bloody.SurfaceExprKind.Applied { base, .. } => derive_expr_path(s, base),
+        _ => "",
+    }
+}
+
+priv fn is_unsafe_name(name: str) -> bool {
+    name == "std.Unsafe" || name == "Unsafe"
+}
+
+priv fn bump_family(mut rows: Vec<FamilyCount>, name: str, new_in_file: bool) {
+    let found = rows.len()
+    let i: u64 = 0
+    while i < rows.len() {
+        if rows[i].name == name {
+            found = i
+            break
+        }
+        i += 1
+    }
+    if found == rows.len() {
+        rows.push(FamilyCount { name: name.clone(), arg_count: 0, attr_files: 0 })
+        found = rows.len() - 1u64
+    }
+    rows[found].arg_count += 1
+    if new_in_file { rows[found].attr_files += 1 }
+}
+
+pub fn last_segment_of(name: str) -> str {
+    let i = name.len
+    while i > 0u64 {
+        if name.byte(i - 1u64) == '.' { return name[i..name.len].clone() }
+        i -= 1
+    }
+    name.clone()
+}
+
+priv fn bump_stub_family(mut rows: Vec<FamilyCount>, name: str) {
+    let found = rows.len()
+    let i: u64 = 0
+    while i < rows.len() {
+        if rows[i].name == name {
+            found = i
+            break
+        }
+        i += 1
+    }
+    if found == rows.len() {
+        rows.push(FamilyCount { name: name.clone(), arg_count: 0, attr_files: 0, stub_count: 0 })
+        found = rows.len() - 1u64
+    }
+    rows[found].stub_count += 1
+}
+
+priv fn type_path_name_of(s: bloody.Surface, tid: bloody.SurfaceTyId) -> str {
+    let idx = bloody.Ordinal.index(tid)
+    if idx >= s.types.len() { return "" }
+    match s.types[idx].kind {
+        bloody.SurfaceTypeKind.Path { name, .. } => name.clone(),
+        _ => "",
+    }
+}
+
+priv fn bump_intrinsic(mut rows: Vec<IntrCount>, name: str) {
+    let found = rows.len()
+    let i: u64 = 0
+    while i < rows.len() {
+        if rows[i].name == name {
+            found = i
+            break
+        }
+        i += 1
+    }
+    if found == rows.len() {
+        let reg = if bloody.intrinsics.id_of(name) is Option.Some { 1u64 } else { 0u64 }
+        rows.push(IntrCount { name: name.clone(), decl_count: 0, in_reg: reg })
+        found = rows.len() - 1u64
+    }
+    rows[found].decl_count += 1
+}
+
+priv fn ty_id_is_unsafe(s: bloody.Surface, tid: bloody.SurfaceTyId) -> bool {
+    let idx = bloody.Ordinal.index(tid)
+    if idx >= s.types.len() { return false }
+    match s.types[idx].kind {
+        bloody.SurfaceTypeKind.Path { name, .. } => is_unsafe_name(name),
+        _ => false,
+    }
+}
+
+priv fn scan_attrs(
+    s: bloody.Surface,
+    attrs: Vec<bloody.SurfaceAttr>,
+    is_item_attr: bool,
+    mut m: FileMetrics,
+    mut tables: InventoryTables,
+    mut file_fams: Vec<str>,
+) {
+    for a in attrs {
+        m.attr_nodes += 1
+        let is_derive = a.path == "derive"
+        if is_derive {
+            m.derive_attrs += 1
+            if is_item_attr {
+                m.derive_item_attrs += 1
+            } else {
+                m.derive_nonitem_attrs += 1
+            }
+            if a.args.len() == 0u64 { m.derive_zero_arg_attrs += 1 }
+        } else if a.path == "llvm" {
+            m.llvm_attr_count += 1
+        } else if a.path == "intrinsic" {
+            m.intrinsic_attr_count += 1
+        } else if a.path == "export" {
+            m.attr_export += 1
+        } else if a.path == "c_fn" {
+            m.attr_c_fn += 1
+        } else if a.path == "c_symbol" {
+            m.attr_c_symbol += 1
+        } else if a.path == "indirect" {
+            m.attr_indirect += 1
+        } else if a.path == "objc" || a.path == "objc_super" || a.path == "objc_class" {
+            m.attr_objc_family += 1
+        } else if a.path == "ptr" {
+            m.attr_ptr += 1
+        } else if a.path == "target" {
+            m.attr_target += 1
+        } else if a.path == "target_feature" {
+            m.attr_target_feature += 1
+            m.attr_target_feature_args += a.args.len()
+        } else if a.path == "deriver" {
+            m.deriver_attrs += 1
+        }
+        for arg in a.args {
+            if arg.key == "signal_safe" { m.signal_safe_args += 1 }
+            if is_derive {
+                let raw = derive_expr_path(s, arg.value)
+                let nonpath = raw == ""
+                let fam: str = if nonpath { "<non-path>" } else { raw }
+                m.derive_args += 1
+                if nonpath { m.derive_non_path_args += 1 }
+                let new_in_file = !vec_has_str(file_fams, fam)
+                if new_in_file { file_fams.push(fam.clone()) }
+                bump_family(mut tables.fams, fam, new_in_file)
+            }
+        }
+    }
+}
+
+priv fn scan_needs_row(s: bloody.Surface, needs_row: Option<Vec<bloody.SurfaceTyId>>, mut m: FileMetrics) {
+    match needs_row {
+        Option.Some(row) => {
+            m.needs_clauses += 1
+            m.needs_entries += row.len()
+            for tid in row {
+                if ty_id_is_unsafe(s, tid) { m.unsafe_needs_entries += 1 }
+            }
+        }
+        Option.None => {}
+    }
+}
+
+priv fn scan_fails_row(fails_row: bloody.FailsRow, mut m: FileMetrics) {
+    match fails_row {
+        bloody.FailsRow.None => {}
+        bloody.FailsRow.Declared { errors } => {
+            m.fails_clauses += 1
+            m.fails_declared_clauses += 1
+            m.fails_error_types += errors.len()
+        }
+        bloody.FailsRow.Forwarded { errors } => {
+            m.fails_clauses += 1
+            m.fails_forwarded_clauses += 1
+            m.fails_error_types += errors.len()
+        }
+    }
+}
+
+priv fn add_generics(g: Vec<bloody.SurfaceGeneric>, mut m: FileMetrics) {
+    let n = g.len()
+    m.generic_params += n
+    if n > 0u64 { m.generic_items += 1 }
+}
+
+priv fn scan_item_kind(
+    s: bloody.Surface,
+    kind: bloody.SurfaceItemKind,
+    is_top: bool,
+    outer_generics: u64,
+    pub_vis: bool,
+    mut m: FileMetrics,
+    mut tables: InventoryTables,
+    mut file_fams: Vec<str>,
+) {
+    match kind {
+        bloody.SurfaceItemKind.Fn { generics, params, needs_row, fails_row, .. } => {
+            m.fn_items += 1
+            if is_top { m.top_fn_items += 1; if pub_vis { m.pub_fn_items += 1 } }
+            add_generics(generics, mut m)
+            m.param_count += params.len()
+            for p in params { scan_attrs(s, p.attrs, false, mut m, mut tables, mut file_fams) }
+            scan_needs_row(s, needs_row, mut m)
+            scan_fails_row(fails_row, mut m)
+        }
+        bloody.SurfaceItemKind.Sig { generics, params, needs_row, fails_row, .. } => {
+            m.sig_items += 1
+            add_generics(generics, mut m)
+            m.param_count += params.len()
+            for p in params { scan_attrs(s, p.attrs, false, mut m, mut tables, mut file_fams) }
+            scan_needs_row(s, needs_row, mut m)
+            scan_fails_row(fails_row, mut m)
+        }
+        bloody.SurfaceItemKind.Struct { fields } => {
+            m.struct_items += 1
+            if pub_vis && is_top { m.pub_struct_items += 1 }
+            add_generics_field(outer_generics, mut m)
+            for f in fields { scan_attrs(s, f.attrs, false, mut m, mut tables, mut file_fams) }
+        }
+        bloody.SurfaceItemKind.Enum { variants } => {
+            m.enum_items += 1
+            add_generics_field(outer_generics, mut m)
+            for v in variants {
+                scan_attrs(s, v.attrs, false, mut m, mut tables, mut file_fams)
+                for f in v.fields { scan_attrs(s, f.attrs, false, mut m, mut tables, mut file_fams) }
+            }
+        }
+        bloody.SurfaceItemKind.Const { .. } => {
+            m.const_items += 1
+        }
+        bloody.SurfaceItemKind.Test { is_prop, .. } => {
+            m.test_items += 1
+            if is_prop { m.prop_items += 1 }
+        }
+        bloody.SurfaceItemKind.Trait { generics, .. } => {
+            m.trait_items += 1
+            add_generics(generics, mut m)
+        }
+        bloody.SurfaceItemKind.Service { members, shareable, default_layer } => {
+            m.service_items += 1
+            if shareable { m.shareable_services += 1 }
+            if default_layer is Option.Some { m.services_with_default_layer += 1 }
+            let has_extern: bool = false
+            for mid in members {
+                let idx = bloody.Ordinal.index(mid)
+                if idx < s.members.len() && s.members[idx].extern_binding is Option.Some {
+                    has_extern = true
+                }
+            }
+            if has_extern { m.extern_services += 1 }
+        }
+        bloody.SurfaceItemKind.Layer { params, services, needs_row, fails_row, forward, .. } => {
+            m.layer_items += 1
+            m.layer_param_count += params.len()
+            m.layer_service_refs += services.len()
+            if forward is Option.Some { m.layer_forwards += 1 }
+            scan_needs_row(s, needs_row, mut m)
+            scan_fails_row(fails_row, mut m)
+        }
+        bloody.SurfaceItemKind.LayerLet { .. } => {
+            m.layer_let_items += 1
+        }
+        bloody.SurfaceItemKind.Bundle { items } => {
+            m.bundle_items += 1
+            m.bundle_members_total += items.len()
+        }
+        bloody.SurfaceItemKind.Impl { generics, members, .. } => {
+            m.impl_items += 1
+            m.impl_members_total += members.len()
+            add_generics(generics, mut m)
+        }
+        bloody.SurfaceItemKind.DerivedImpl { generics, trait_ty, .. } => {
+            m.derived_impl_items += 1
+            add_generics(generics, mut m)
+            let raw_tn = type_path_name_of(s, trait_ty)
+            let tn: str = if raw_tn == "" { "<non-path-stub-trait>" } else { raw_tn }
+            bump_stub_family(mut tables.fams, tn)
+        }
+        bloody.SurfaceItemKind.Alias { rule, .. } => {
+            m.alias_items += 1
+            if rule is Option.Some { m.alias_rule_items += 1 }
+        }
+        bloody.SurfaceItemKind.Cleanup { .. } => {
+            m.cleanup_items += 1
+        }
+    }
+}
+
+priv fn add_generics_field(n: u64, mut m: FileMetrics) {
+    m.generic_params += n
+    if n > 0u64 { m.generic_items += 1 }
+}
+
+priv fn scan_one_item(
+    s: bloody.Surface,
+    it: bloody.SurfaceItem,
+    top_level: bool,
+    mut m: FileMetrics,
+    mut tables: InventoryTables,
+    mut file_fams: Vec<str>,
+) {
+    scan_attrs(s, it.attrs, true, mut m, mut tables, mut file_fams)
+    let is_pub = it.vis is bloody.Vis.Public
+    if is_pub { m.pub_items += 1 }
+    match it.from_clause {
+        Option.Some(names) => {
+            m.from_clauses += 1
+            m.from_clause_names += names.len()
+        }
+        Option.None => {}
+    }
+    if it.ownership is bloody.DeclOwnership.Linear {
+        m.linear_items += 1
+        m.ownership_marked_items += 1
+    } else if it.ownership is bloody.DeclOwnership.Copy {
+        m.copy_marker_items += 1
+        m.ownership_marked_items += 1
+    }
+    for c in it.contracts {
+        if c.promise {
+            m.ensures_contracts += 1
+        } else {
+            m.requires_contracts += 1
+        }
+    }
+    match it.intrinsic {
+        Option.Some(op) => {
+            m.intrinsic_decls += 1
+            if op == "black_box" { m.black_box_decls += 1 }
+            bump_intrinsic(mut tables.intrs, op)
+        }
+        Option.None => {}
+    }
+    match it.extern_binding {
+        Option.Some(sym) => {
+            m.extern_ops += 1
+            if sym.variadic_from is Option.Some { m.extern_variadic_ops += 1 }
+            if sym.ptr_params != 0u64 { m.extern_ptr_mask_ops += 1 }
+        }
+        Option.None => {}
+    }
+    if top_level && (it.kind is bloody.SurfaceItemKind.Fn) && it.name == "main" {
+        m.main_fn_items += 1
+    }
+    scan_item_kind(s, it.kind, top_level, it.generics.len(), is_pub, mut m, mut tables, mut file_fams)
+}
+
+priv fn scan_types_arena(s: bloody.Surface, mut m: FileMetrics) {
+    for i in 0..s.types.len() {
+        match s.types[i].kind {
+            bloody.SurfaceTypeKind.Unit => { m.unit_types += 1 }
+            bloody.SurfaceTypeKind.Path { name, .. } => {
+                m.path_types += 1
+                if is_unsafe_name(name) { m.unsafe_type_paths += 1 }
+            }
+            bloody.SurfaceTypeKind.Slice { .. } => { m.slice_types += 1 }
+            bloody.SurfaceTypeKind.Buf { .. } => { m.buf_types += 1 }
+            bloody.SurfaceTypeKind.Array { .. } => { m.array_types += 1 }
+            bloody.SurfaceTypeKind.Tuple { .. } => { m.tuple_types += 1 }
+            bloody.SurfaceTypeKind.Fn { .. } => { m.fn_type_nodes += 1 }
+            bloody.SurfaceTypeKind.Closure { from_clause, .. } => {
+                m.closure_types += 1
+                if from_clause is Option.Some { m.closure_type_from_clauses += 1 }
+            }
+            bloody.SurfaceTypeKind.Simd { .. } => { m.simd_types += 1 }
+            bloody.SurfaceTypeKind.View { .. } => { m.view_types += 1 }
+            bloody.SurfaceTypeKind.Splice { .. } => { m.type_splices += 1 }
+            bloody.SurfaceTypeKind.Any { .. } => { m.dyn_types += 1 }
+        }
+    }
+}
+
+priv fn scan_exprs_arena(s: bloody.Surface, text: str, mut m: FileMetrics) {
+    for i in 0..s.exprs.len() {
+        match s.exprs[i].kind {
+            bloody.SurfaceExprKind.Lit { spelling } => {
+                if spelling.contains("@llvm") {
+                    m.llvm_string_lits += 1
+                    m.llvm_string_occs += count_sub(spelling, "@llvm")
+                }
+                if spelling.contains("asm sideeffect") { m.asm_sideeffect_string_lits += 1 }
+            }
+            bloody.SurfaceExprKind.Format { spelling, .. } => {
+                if spelling.contains("@llvm") { m.llvm_format_lits += 1 }
+            }
+            bloody.SurfaceExprKind.TaggedFormat { spelling, .. } => {
+                if spelling.contains("@llvm") { m.llvm_format_lits += 1 }
+            }
+            bloody.SurfaceExprKind.Closure { .. } => { m.closures += 1 }
+            bloody.SurfaceExprKind.Provide { items, .. } => {
+                m.provide_exprs += 1
+                m.provide_items_total += items.len()
+                for arg in items {
+                    let p = derive_expr_path(s, arg.value)
+                    if is_unsafe_name(p) { m.provide_unsafe_items += 1 }
+                }
+            }
+            bloody.SurfaceExprKind.Match { arms, .. } => {
+                m.match_exprs += 1
+                m.match_arms_total += arms.len()
+                if span_has_newline(text, s.exprs[i].span.lo, s.exprs[i].span.hi) {
+                    m.match_multiline_spans += 1
+                }
+            }
+            bloody.SurfaceExprKind.QuoteMatch { .. } => { m.quote_match_exprs += 1 }
+            bloody.SurfaceExprKind.Quote { .. } => { m.quote_exprs += 1 }
+            bloody.SurfaceExprKind.Splice { .. } => { m.splice_exprs += 1 }
+            bloody.SurfaceExprKind.SpliceList { .. } => { m.splice_list_exprs += 1 }
+            bloody.SurfaceExprKind.SpliceField { .. } => { m.splice_field_exprs += 1 }
+            bloody.SurfaceExprKind.QuoteRecord { .. } => { m.quote_record_exprs += 1 }
+            bloody.SurfaceExprKind.Hole { .. } => { m.hole_exprs += 1 }
+            bloody.SurfaceExprKind.Try { .. } => { m.try_catch_exprs += 1 }
+            bloody.SurfaceExprKind.TryResult { .. } => { m.try_result_exprs += 1 }
+            bloody.SurfaceExprKind.Propagate { .. } => { m.propagate_exprs += 1 }
+            bloody.SurfaceExprKind.Default { .. } => { m.default_exprs += 1 }
+            bloody.SurfaceExprKind.Fail { .. } => { m.fail_exprs += 1 }
+            bloody.SurfaceExprKind.Move { .. } => { m.move_exprs += 1 }
+            bloody.SurfaceExprKind.Defer { .. } => { m.defer_exprs += 1 }
+            bloody.SurfaceExprKind.Errdefer { .. } => { m.errdefer_exprs += 1 }
+            bloody.SurfaceExprKind.Is { .. } => { m.is_exprs += 1 }
+            bloody.SurfaceExprKind.Call { callee, .. } => {
+                m.call_exprs += 1
+                let cp = derive_expr_path(s, callee)
+                if cp == "black_box" || cp.ends_with(".black_box") { m.black_box_path_calls += 1 }
+                if cp == "comptime" || cp.ends_with(".comptime") { m.comptime_named_calls += 1 }
+            }
+            bloody.SurfaceExprKind.DotCall { member, .. } => {
+                m.dot_call_exprs += 1
+                if member == "black_box" { m.black_box_method_calls += 1 }
+            }
+            bloody.SurfaceExprKind.Scope { .. } => { m.scope_exprs += 1 }
+            bloody.SurfaceExprKind.All { .. } => { m.all_exprs += 1 }
+            bloody.SurfaceExprKind.Race { .. } => { m.race_exprs += 1 }
+            bloody.SurfaceExprKind.Fork { .. } => { m.fork_exprs += 1 }
+            bloody.SurfaceExprKind.WithTimeout { .. } => { m.with_timeout_exprs += 1 }
+            _ => ()
+        }
+    }
+}
+
+pub fn scan_module_ast(
+    s: bloody.Surface,
+    text: str,
+    mut m: FileMetrics,
+    mut tables: InventoryTables,
+    mut file_fams: Vec<str>,
+) {
+    m.items = s.items.len()
+    m.members = s.members.len()
+    m.namespace_scopes = s.scopes.len()
+    m.expr_arena_nodes = s.exprs.len()
+    m.type_arena_nodes = s.types.len()
+    m.pat_arena_nodes = s.pats.len()
+    for i in 0..s.items.len() {
+        let it = s.items[i]
+        scan_one_item(s, it, true, mut m, mut tables, mut file_fams)
+    }
+    for i in 0..s.members.len() {
+        let it = s.members[i]
+        scan_one_item(s, it, false, mut m, mut tables, mut file_fams)
+    }
+    scan_types_arena(s, mut m)
+    scan_exprs_arena(s, text, mut m)
+    m.comptime_blocks = 0
+    m.asm_blocks = 0
+    let kind_sum = m.fn_items + m.sig_items + m.struct_items + m.enum_items + m.const_items + m.test_items + m.trait_items + m.service_items + m.layer_items + m.layer_let_items + m.bundle_items + m.impl_items + m.derived_impl_items + m.alias_items + m.cleanup_items
+    if kind_sum != m.items + m.members { m.kind_sum_errors = 1 }
+}
+
+priv fn list_len_of_expr(s: bloody.Surface, eid: bloody.SurfaceExprId) -> u64 {
+    let idx = bloody.Ordinal.index(eid)
+    if idx >= s.exprs.len() { return 0u64 }
+    match s.exprs[idx].kind {
+        bloody.SurfaceExprKind.List { items } => items.len(),
+        _ => 0u64,
+    }
+}
+
+pub fn scan_manifest_extra(s: bloody.Surface, root: bloody.SurfaceExprId, mut m: FileMetrics) {
+    let ridx = bloody.Ordinal.index(root)
+    if ridx >= s.exprs.len() { return }
+    match s.exprs[ridx].kind {
+        bloody.SurfaceExprKind.Construct { fields, .. } => {
+            for f in fields {
+                if f.name == "deps" {
+                    m.manifest_deps_declared += list_len_of_expr(s, f.value)
+                } else if f.name == "test_deps" {
+                    m.manifest_test_deps_declared += list_len_of_expr(s, f.value)
+                } else if f.name == "batches" {
+                    m.manifest_batch_count += list_len_of_expr(s, f.value)
+                } else if f.name == "ffi" {
+                    m.manifests_with_ffi += 1
+                    let fidx = bloody.Ordinal.index(f.value)
+                    if fidx < s.exprs.len() {
+                        match s.exprs[fidx].kind {
+                            bloody.SurfaceExprKind.Construct { fields: ff, .. } => {
+                                for sub in ff {
+                                    if sub.name == "symbols" {
+                                        m.manifest_ffi_symbols += list_len_of_expr(s, sub.value)
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn is_w1_test_batch_path(path: str) -> bool {
+    path == "compiler/bind_spec.bd" || path == "compiler/resolve/resolve_spec.bd" || path == "compiler/syntax/tests.bd" || path == "pkg/verify/verify_walks.bd"
+}

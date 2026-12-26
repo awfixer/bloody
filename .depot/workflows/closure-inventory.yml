@@ -1,0 +1,165 @@
+name: closure-inventory
+
+# Phase 2 W1 parser-based closure inventory. Builds closure_inventory with this commit's bdc-final
+# in a disposable LoadPurpose.Ordinary workspace, runs it over the closure file set, uploads the
+# generated files even on parse failure, checks two-run determinism, and diffs the committed
+# baseline so closure feature drift is visible on pull requests and on main.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'tools/closure-inventory/**'
+      - 'bootstrap/inventory/**'
+      - '.depot/workflows/closure-inventory.yml'
+      - '.depot/actions/build-bdc-final/**'
+      - '.depot/actions/install-clang-23/**'
+      - 'compiler/**'
+      - 'std/**'
+      - 'pkg/core/**'
+      - 'pkg/binfmt/**'
+      - 'pkg/diff/**'
+      - 'pkg/verify/**'
+  push:
+    branches: ['**']
+    paths:
+      - 'tools/closure-inventory/**'
+      - 'bootstrap/inventory/**'
+      - '.depot/workflows/closure-inventory.yml'
+      - '.depot/actions/build-bdc-final/**'
+      - '.depot/actions/install-clang-23/**'
+      - 'compiler/**'
+      - 'std/**'
+      - 'pkg/core/**'
+      - 'pkg/binfmt/**'
+      - 'pkg/diff/**'
+      - 'pkg/verify/**'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: closure-inventory-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  closure-inventory:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 90
+    env:
+      BDC_JOBS: "2"
+      BDC_THREADS: "2"
+      BDC_STD_STORE: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Free runner disk space
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build bdc-final
+        uses: ./.depot/actions/build-bdc-final
+        with:
+          output: ${{ runner.temp }}/bdc-final/bdc
+          jobs: '3'
+
+      - name: Install clang-23, lld-23, and libclang-rt-23-dev
+        uses: ./.depot/actions/install-clang-23
+        with:
+          packages: 'clang-23 lld-23 libclang-rt-23-dev'
+          use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+
+      - name: Stage disposable Ordinary workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          ws="$RUNNER_TEMP/inv-ws"
+          rm -rf -- "$ws"
+          mkdir -p "$ws/pkg" "$ws/tools"
+          cp -a std compiler "$ws/"
+          cp -a pkg/core pkg/binfmt pkg/diff pkg/verify "$ws/pkg/"
+          cp -a tools/closure-inventory "$ws/tools/"
+          printf '%s\n' 'Workspace { members: ["std", "compiler", "pkg/core", "pkg/binfmt", "pkg/diff", "pkg/verify", "tools/closure-inventory"] }' > "$ws/workspace.bd"
+          test ! -e "$ws/package.bd"
+          ls -la "$ws"
+
+      - name: Build closure-inventory tool with bdc-final
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/bdc-final/bdc" --version
+          (
+            cd "$RUNNER_TEMP/inv-ws"
+            "$RUNNER_TEMP/bdc-final/bdc" --db "$RUNNER_TEMP/inv-db" build --dev closure_inventory.main -o "$RUNNER_TEMP/closure-inventory"
+          )
+          test -f "$RUNNER_TEMP/closure-inventory" && test -x "$RUNNER_TEMP/closure-inventory"
+
+      - name: Run closure inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf -- "$RUNNER_TEMP/inv-out" "$RUNNER_TEMP/inv-out-2"
+          "$RUNNER_TEMP/closure-inventory" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/inv-out" 2>&1 | tee "$RUNNER_TEMP/inv-run.log"
+
+      - name: Upload generated inventory output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: closure-inventory-output
+          path: ${{ runner.temp }}/inv-out/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Determinism check and committed baseline diff
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/inv-out"
+          out2="$RUNNER_TEMP/inv-out-2"
+          base="$GITHUB_WORKSPACE/bootstrap/inventory"
+
+          expected=$(printf '%s\n' closure.tsv derive-families.tsv intrinsics.tsv summary.md | LC_ALL=C sort)
+          entries=$(find "$out" -mindepth 1 | wc -l)
+          files=$(find "$out" -mindepth 1 -type f | wc -l)
+          actual=$(cd "$out" && find . -mindepth 1 -type f -printf '%P\n' | LC_ALL=C sort)
+          if [ "$entries" -ne 4 ] || [ "$files" -ne 4 ] || [ "$actual" != "$expected" ]; then
+            echo "::error::inv-out must contain exactly the four regular files closure.tsv, derive-families.tsv, intrinsics.tsv, summary.md"
+            ls -la "$out" || true
+            exit 1
+          fi
+
+          if [ -f "$out/summary.md" ]; then
+            cat "$out/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          "$RUNNER_TEMP/closure-inventory" "$GITHUB_WORKSPACE" "$out2"
+          diff -r -u "$out" "$out2" || {
+            echo "::error::closure-inventory output is not byte-identical across two runs in one job"
+            exit 1
+          }
+          echo "Determinism check passed: run 1 and run 2 outputs are byte-identical."
+
+          rc=0
+          for f in closure.tsv derive-families.tsv intrinsics.tsv summary.md; do
+            if [ ! -f "$base/$f" ]; then
+              echo "::error::Missing committed baseline bootstrap/inventory/$f; download artifact closure-inventory-output from this run and commit its four files"
+              rc=1
+            elif ! diff -u "$base/$f" "$out/$f"; then
+              echo "::error::Committed baseline differs from regenerated $f; update bootstrap/inventory/ from artifact closure-inventory-output"
+              rc=1
+            fi
+          done
+          if [ "$rc" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Baseline diff passed: committed bootstrap/inventory files match regenerated output."
