@@ -593,7 +593,7 @@ fn stripScriptComments(allocator: Allocator, src: []const u8) Allocator.Error![]
         const line_end: usize = nl orelse src.len;
         const next_pos: usize = if (nl != null) line_end + 1 else src.len;
         const ln = src[pos..line_end];
-        const trimmed = std.mem.trimLeft(u8, ln, " \t");
+        const trimmed = std.mem.trimStart(u8, ln, " \t");
         if (std.mem.startsWith(u8, trimmed, "#")) {
             if (nl != null) try out.append(allocator, '\n');
         } else {
@@ -765,10 +765,11 @@ fn buildTsv(allocator: Allocator, sorted_entries: []const Entry) ![]u8 {
 fn parseDecU64(s: []const u8) ?u64 {
     if (s.len == 0) return null;
     var v: u64 = 0;
+    const max_u64: u64 = 0xFFFF_FFFF_FFFF_FFFF;
     for (s) |c| {
         if (c < '0' or c > '9') return null;
         const d: u64 = @as(u64, c - '0');
-        if (v > (0xFFFF_FFFF_FFFF_FFFFu64 - d) / 10) return null;
+        if (v > (max_u64 - d) / 10) return null;
         v = v * 10 + d;
     }
     return v;
