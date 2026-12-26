@@ -381,11 +381,11 @@ if [ "$dry_run" -eq 1 ]; then
     printf 'harness_src: %s\n' "$harness_src"
     printf 'mode: %s\n' "$([ "$ir_only" -eq 1 ] && printf 'ir-only' || printf 'full')"
     printf 'target: %s\n' "${target:-host-default}"
-    printf 'bloody_cpu: %s\n' "${cpu:-compiler-default}"
+    printf 'bdc_cpu: %s\n' "${cpu:-compiler-default}"
     printf 'lto: %s (ir: off)\n' "$lto"
     printf 'opt: %s (ir: compiler-default)\n' "${opt:-compiler-default}"
-    printf 'bloody_std_store: 0\n'
-    printf 'bloody_obj_cache: 0\n'
+    printf 'bdc_std_store: 0\n'
+    printf 'bdc_obj_cache: 0\n'
     printf 'bdc: %s\n' "$bloody_spec"
     printf 'cc: %s\n' "$cc_label"
     if [ "$ir_only" -eq 0 ]; then
@@ -605,13 +605,13 @@ fi
     printf 'target_triple=%s\n' "$effective_triple"
     printf 'host_triple=%s\n' "$host_triple"
     printf 'host_uname=%s\n' "$host_uname"
-    printf 'bloody_cpu=%s\n' "${cpu:-compiler-default}"
+    printf 'bdc_cpu=%s\n' "${cpu:-compiler-default}"
     printf 'binary_lto=%s\n' "$([ "$ir_only" -eq 1 ] && printf 'skipped' || printf '%s' "$lto")"
     printf 'binary_opt=%s\n' "$([ "$ir_only" -eq 1 ] && printf 'skipped' || printf '%s' "${opt:-compiler-default}")"
     printf 'ir_lto=off\n'
     printf 'ir_opt=compiler-default\n'
-    printf 'bloody_std_store=0\n'
-    printf 'bloody_obj_cache=0\n'
+    printf 'bdc_std_store=0\n'
+    printf 'bdc_obj_cache=0\n'
     printf 'bloody_tool=%s\n' "$(basename -- "$bloody_abs")"
     printf 'bloody_version=%s\n' "$bloody_version"
     printf 'cc_tool=%s\n' "$(basename -- "$cc_abs")"
