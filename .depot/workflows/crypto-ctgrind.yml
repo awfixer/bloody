@@ -16,6 +16,7 @@ on:
       - '.github/release/seed.sh'
       - '.github/release/lib.sh'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'tools/ctgrind/**'
       - 'std/crypto/**'
@@ -30,6 +31,33 @@ on:
       - '.github/release/seed.json'
       - '.github/release/seed.sh'
       - '.github/release/lib.sh'
+      # The ctgrind driver copies the root package.bd into its harness workspace.
+      - 'package.bd'
+      # Stage-1 compiler inputs: the pinned seed builds this commit's driver from package.bd and the
+      # bootstrap closure. compiler/llvm/crypto holds the intrinsic kernels that std/crypto lowers to.
+      - 'tools/bootstrap-members.txt'
+      - 'tools/stage-bootstrap-ws.sh'
+      - 'compiler/drive_core/link_policy.bd'
+      - 'compiler/ir/version.bd'
+      - 'compiler/llvm/crypto/**'
+      # Linux compiler-release paths: the pull-request paths the GitHub crypto gates ran on before the
+      # Linux checks moved to Depot. Windows release paths stay on GitHub.
+      - '.github/release/compiler-*.sh'
+      - '.github/workflows/compiler-release.yml'
+      - 'apps/bdev/package.bd'
+      - 'compiler/drive_core/link_policy_tests.bd'
+      - 'releases/pending/**'
+      - 'tools/build-linux-compiler-release.sh'
+      - 'tools/check-packaged-std.sh'
+      - 'tools/check-release-tarball.sh'
+      - 'tools/check-release-tarball-test.sh'
+      - 'tools/linux-glibc228-compat.c'
+      - 'tools/prepare-almalinux8-sysroot.sh'
+      - 'tools/smoke-linux-compiler-release.sh'
+      - 'tools/smoke-real-pkg.sh'
+      - 'tools/stage-current-ws.sh'
+      - 'tools/stage-compiler-share-test.sh'
+      - 'tools/stage-compiler-share.sh'
   workflow_dispatch:
     inputs:
       bdc_cpu:
@@ -58,9 +86,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ctgrind:
+  build:
+    name: ctgrind build (stage 1 and driver)
+    if: (github.repository == 'awfixer/bloody' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)) || github.event_name == 'workflow_dispatch'
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -76,7 +106,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/release/seed.sh linux-x86_64
-
       - name: Seed builds this commit's compiler (Stage 1)
         run: |
           set -eu
@@ -87,8 +116,8 @@ jobs:
         run: |
           set -eu
           WORK="$RUNNER_TEMP/ctgrind-ws"
-          rm -rf "$WORK" "$RUNNER_TEMP/ctgrind-logs" "$RUNNER_TEMP/ctgrind"
-          mkdir -p "$WORK/tools"
+          rm -rf "$WORK" "$RUNNER_TEMP/ctgrind-bin"
+          mkdir -p "$WORK/tools" "$RUNNER_TEMP/ctgrind-bin"
           cp -R std "$WORK/std"
           cp -R tools/ctgrind "$WORK/tools/ctgrind"
           printf 'Workspace { members: ["std", "tools/ctgrind"] }\n' > "$WORK/workspace.bd"
@@ -98,15 +127,54 @@ jobs:
             export BDC_LTO=off
             export BDC_OBJ_CACHE=0
             "$RUNNER_TEMP/bdc-stage1" load --stage-only --db .db .
-            "$RUNNER_TEMP/bdc-stage1" build --db .db ctgrind.main -o "$RUNNER_TEMP/ctgrind"
+            "$RUNNER_TEMP/bdc-stage1" build --db .db ctgrind.main -o "$RUNNER_TEMP/ctgrind-bin/ctgrind"
           )
+          mv "$RUNNER_TEMP/bdc-stage1" "$RUNNER_TEMP/ctgrind-bin/bdc-stage1"
+          chmod +x "$RUNNER_TEMP/ctgrind-bin/ctgrind" "$RUNNER_TEMP/ctgrind-bin/bdc-stage1"
+      - name: Upload ctgrind binaries
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: crypto-ctgrind-bin
+          path: ${{ runner.temp }}/ctgrind-bin
+          if-no-files-found: error
+          retention-days: 1
+
+  ctgrind:
+    needs: [build]
+    # Runs even when the build fails, so each configuration fails on the missing artifact instead of being skipped.
+    if: ${{ !cancelled() && ((github.repository == 'awfixer/bloody' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)) || github.event_name == 'workflow_dispatch') }}
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        # A dispatch runs only the configuration its inputs select; pull requests and pushes run the full matrix.
+        cpu: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.bdc_cpu || 'x86-64-v3')) || fromJSON('["x86-64-v3","generic"]') }}
+        lto: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.bdc_lto || 'off')) || fromJSON('["off","thin","full"]') }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download ctgrind binaries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: crypto-ctgrind-bin
+          path: ${{ runner.temp }}/ctgrind-bin
+      - name: Install toolchain
+        run: |
+          if ! command -v valgrind >/dev/null || [ ! -f /usr/include/valgrind/memcheck.h ] || ! command -v clang >/dev/null || ! command -v ld.lld >/dev/null || ! command -v objdump >/dev/null || ! command -v llvm-objdump >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends valgrind clang lld binutils llvm
+          fi
       - name: Run ctgrind
         id: ctgrind
         env:
-          BDC_CPU: ${{ inputs.bdc_cpu || 'x86-64-v3' }}
-          BDC_LTO: ${{ inputs.bdc_lto || 'off' }}
+          BDC_CPU: ${{ matrix.cpu }}
+          BDC_LTO: ${{ matrix.lto }}
         run: |
-          "$RUNNER_TEMP/ctgrind" --bdc "$RUNNER_TEMP/bdc-stage1" --root "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/ctgrind-logs" --cpu "$BDC_CPU" --lto "$BDC_LTO" --include-known-leaks --arm64-div
+          chmod +x "$RUNNER_TEMP/ctgrind-bin/ctgrind" "$RUNNER_TEMP/ctgrind-bin/bdc-stage1"
+          "$RUNNER_TEMP/ctgrind-bin/ctgrind" --bdc "$RUNNER_TEMP/ctgrind-bin/bdc-stage1" --root "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/ctgrind-logs" --cpu "$BDC_CPU" --lto "$BDC_LTO" --include-known-leaks --arm64-div
       - name: Write job summary
         if: always()
         env:
@@ -124,7 +192,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: crypto-ctgrind-logs
+          name: crypto-ctgrind-${{ matrix.cpu }}-${{ matrix.lto }}-logs
           path: ${{ runner.temp }}/ctgrind-logs
           if-no-files-found: ${{ steps.ctgrind.outcome == 'success' && 'error' || 'warn' }}
           retention-days: 14
