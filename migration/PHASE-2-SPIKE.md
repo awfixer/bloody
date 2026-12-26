@@ -7,10 +7,14 @@ and R9. Owner: iResolved (O2, unassigned packages).
 Status: checkpoints 1 to 3 are reached, and `bootstrap/spike/hello/hello.bd` is now also
 accepted, built, and run by the real compiler (`bdc-final`). Both the Zig-native spike and
 `bdc-final` print `hello, bloody` and a newline and exit 0 on `hello.bd`, and both exit 1
-when stdout is closed. CI run `dqfl7c79p7` (`workflow_dispatch`, commit `63cb483a`) confirms
-this on `x86_64-linux` across `zig-toolchain`, `spike` (attempt `21274mkms7`), and
-`real-hello` (attempt `nf1bxbx3xc`). PR #10's `pull_request` run `vx0mbnvdbs` (same commit
-`63cb483a`) confirms the same three jobs plus `ci.yml` `check` and `migration-audit`.
+when stdout is closed. CI run `4ptzswv7zq` (`workflow_dispatch`, commit `7ec54907`, the
+commit that introduced this report text) confirms this on `x86_64-linux` across
+`zig-toolchain` (attempt `sz99qqqtns`), `spike` (attempt `fctdzr73g1`), and `real-hello`
+(attempt `vdg7p7k0tw`); its code is byte-identical to `63cb483a` (verified by an empty
+`git diff` over `bootstrap/`, `build.zig`, and `stage0.yml`). Earlier green runs on the same
+code are `dqfl7c79p7` (commit `63cb483a`, `spike` attempt `21274mkms7`, `real-hello` attempt
+`nf1bxbx3xc`) and PR #10's `pull_request` run `vx0mbnvdbs` (same commit `63cb483a`). PR #10
+also passes `ci.yml` `check` and `migration-audit` on `7ec54907` (run `w34p1bgrm5`).
 Section 10 has the full record.
 
 ## 1. Result
@@ -178,14 +182,14 @@ both binaries exit 1 (verified with stdout fd 1 closed in CI).
 Spike stage timings are the driver's own `Stages.mark` stderr lines
 (`spike: <stage> <ns> ns`). All runs below are Debug builds on `depot-ubuntu-24.04`:
 
-| Stage | CI run `dqfl7c79p7` (attempt `21274mkms7`, ns) | CI PR run `vx0mbnvdbs` (attempt `qnj4cnddsq`, ns) | Earlier run `ps_059flj1750` (ns) |
-|---|---|---|---|
-| parse | 75,530 | 67,050 | 67,040 |
-| check | 34,650 | 29,250 | 34,860 |
-| lower | 10,760 | 9,020 | 10,700 |
-| codegen | 24,020 | 22,050 | 19,940 |
-| link | 14,140 | 12,600 | 14,170 |
-| write | 54,330 | 46,070 | 64,370 |
+| Stage | Run `4ptzswv7zq` on commit `7ec54907` (attempt `fctdzr73g1`, ns) | CI run `dqfl7c79p7` (attempt `21274mkms7`, ns) | CI PR run `vx0mbnvdbs` (attempt `qnj4cnddsq`, ns) | Earlier run `ps_059flj1750` (ns) |
+|---|---|---|---|---|
+| parse | 66,000 | 75,530 | 67,050 | 67,040 |
+| check | 28,530 | 34,650 | 29,250 | 34,860 |
+| lower | 9,060 | 10,760 | 9,020 | 10,700 |
+| codegen | 21,960 | 24,020 | 22,050 | 19,940 |
+| link | 12,840 | 14,140 | 12,600 | 14,170 |
+| write | 45,800 | 54,330 | 46,070 | 64,370 |
 
 These times measure a one-function input. They are not a proxy for the closure, which the
 plan counts at 1,529 files and about 935,000 lines. The Phase 3 estimate must come from the
@@ -198,8 +202,9 @@ Other measured times (from `depot ci steps` and CI log timestamps, not local bui
 - `dqfl7c79p7` `spike` unit test step (`zig build test-spike` plus `zig test`, cold test
   compilation included): 58.243 s; `Build the spike` step after it: 0.457 s.
 - `dqfl7c79p7` `real-hello` `Build bdc-final` seed-bridge step: 113.898 s (`vx0mbnvdbs`
-  PR attempt: 127.346 s). Whole `real-hello` step running `load`, both `check`s, `build`,
-  both binary runs, and size/summary logging: 24.922 s.
+  PR attempt: 127.346 s; `4ptzswv7zq` final dispatch: 121.279 s). Whole `real-hello` step
+  running `load`, both `check`s, `build`, both binary runs, and size/summary logging:
+  24.922 s in `dqfl7c79p7` (26.952 s in `4ptzswv7zq`).
 - Real `bdc-final` per-command log-timestamp intervals in `dqfl7c79p7` `real-hello` (log
   timestamps bracket each command's completion, so these are wall intervals including
   process startup and output, not internal compiler stage timers): `load --stage-only .`
@@ -283,8 +288,8 @@ with size 0 (5 `.symtab` entries including the null symbol). The relocations are
 debug sections, local labels, symbol sizes, GOT and PLT entries, TLS, COMDAT, and
 `R_X86_64_64`.
 
-Measured object and executable layout from CI run `dqfl7c79p7` (identical sizes in PR run
-`vx0mbnvdbs`):
+Measured object and executable layout from CI run `dqfl7c79p7` (identical sizes and
+SHA-256 hashes reproduced byte-for-byte in `4ptzswv7zq` and in PR run `vx0mbnvdbs`):
 
 - `program.o` (`ET_REL`): **944 bytes** (SHA-256
   `9c11e7c88db0f521158808d58d66b1dd30310b06a59615ac03e88b89543274ed`), 7 section headers,
@@ -414,6 +419,12 @@ on the byte-identical `hello.bd` on `depot-ubuntu-24.04-4`. Durations below are 
 |---|---|---|---|---|---|
 | `dqfl7c79p7` | `workflow_dispatch` | `63cb483a` (full `63cb483a5079a77879745c012f0e86dda072d02d`) | success, attempt `zgtw8dkzb2`, 13:05:54.338–13:06:31.494 UTC (37.2 s) | success, attempt `21274mkms7`, 13:06:37.035–13:08:08.160 UTC (91.1 s); 21/21 tests; hello stdout/exit 0; closed stdout exit 1 | success, attempt `nf1bxbx3xc`, 13:05:54.334–13:08:36.406 UTC (162.1 s, `build-bdc-final` step 113.898 s); `check`/`build` ok, real binary exit 0 and exact stdout, closed stdout exit 1 |
 | `vx0mbnvdbs` | `pull_request` (PR #10, opened) | `63cb483a` (PR head `63cb483a5079a77879745c012f0e86dda072d02d`) | `stage0.yml` success, attempt `zccnvts6q7`, 13:05:55.089–13:06:38.014 UTC (42.9 s; `gh pr checks` 46 s) | `stage0.yml` success, attempt `qnj4cnddsq`, 13:06:43.270–13:08:11.320 UTC (88.1 s; `gh pr checks` 1m32s); 21/21 tests; closed stdout exit 1 | `stage0.yml` success, attempt `h7qd91nlhr`, 13:05:55.609–13:08:57.904 UTC (182.3 s; `gh pr checks` 3m5s); `build-bdc-final` step 127.346 s; real binary checks passed |
+| `4ptzswv7zq` | `workflow_dispatch` (final run on report commit) | `7ec54907` (full `7ec54907e942c4659e25f4237b163aeffed7d859`; `bootstrap/`, `build.zig`, `stage0.yml` byte-identical to `63cb483a`) | success, attempt `sz99qqqtns`, 13:16:01.087–13:16:21.769 UTC (20.7 s; `gh pr checks` on `7ec54907` 23 s) | success, attempt `fctdzr73g1`, 13:16:26.975–13:17:33.315 UTC (66.3 s; `gh pr checks` 1m9s); 21/21 tests; same `program.o`/`program` SHA-256 as `dqfl7c79p7`; closed stdout exit 1 | success, attempt `vdg7p7k0tw`, 13:16:01.271–13:18:56.145 UTC (174.9 s, `build-bdc-final` step 121.279 s; `gh pr checks` 2m44s); same `bdc-final` SHA-256 `d6585341...`, real binary 183,496 bytes, exit 0 and exact stdout, closed stdout exit 1 |
+
+PR #10 `ci.yml` checks on the docs commit `7ec54907` (run `w34p1bgrm5`): `ci.yml` `check`
+passed (attempt `53bw3cp3kc`, 13:15:58.938–13:16:40.715 UTC, 41.8 s; `gh pr checks` 45 s),
+`migration-audit` passed (attempt `796v3k43f6`, 13:16:00.176–13:16:36.831 UTC, 36.7 s;
+`gh pr checks` 40 s), and `ci-merge-gate` passed (attempt `kwn16dk365`, `gh pr checks` 3 s).
 
 PR #10 `ci.yml` and hygiene checks on `vx0mbnvdbs` (commit `63cb483a`):
 
@@ -426,9 +437,11 @@ PR #10 `ci.yml` and hygiene checks on `vx0mbnvdbs` (commit `63cb483a`):
 | `kaizen-check.yml` `check` | pass (`gh pr checks` 21 s) | attempt `8624fw77lv` |
 | Local pre-push hygiene | pass | `sh tools/kaizen-check --strict` exit 0, `zig run migration/bloody-migrate.zig -- audit 1a --root .` clean, `audit 1b --root .` clean, `zig fmt --check` clean, `zig test` 21/21 pass |
 
-No `stage0.yml` run failed on `phase2/w3-real-hello`: the first code push (`63cb483a`)
-passed every job in both the dispatch run and the PR run. (Historical failure
-`ps_xp65r3h8x0` from `migration/phase-2-execute` is retained above.)
+No `stage0.yml` run failed on `phase2/w3-real-hello`: the code push (`63cb483a`), its PR
+run (`vx0mbnvdbs`), and the final dispatch run on the report commit (`4ptzswv7zq`, commit
+`7ec54907`) all passed every job (`depot ci steps` `conclusion` verified `success` or
+`skipped` for every step of every listed attempt). (Historical failure `ps_xp65r3h8x0`
+from `migration/phase-2-execute` is retained above.)
 
 Process finding. `zig build --help` compiles `build.zig`, but it cannot catch a step that
 never installs its artifact. The local check passed, and CI caught the error. Stage-0 build
