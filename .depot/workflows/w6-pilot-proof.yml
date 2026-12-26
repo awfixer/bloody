@@ -1,0 +1,1516 @@
+name: w6-pilot-proof
+
+# Phase 2 W6 pilot proof for bloody.cfg.MapIds (6 pre-expanded derive sites in
+# compiler/cfg/cfg.bd). Branch-local proof on an unmerged pilot branch during the W0 freeze.
+
+on:
+  push:
+    branches: ["phase2/w6-pilot-mapids"]
+    paths:
+      - "compiler/cfg/cfg.bd"
+      - ".depot/workflows/w6-pilot-proof.yml"
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "compiler/cfg/cfg.bd"
+      - ".depot/workflows/w6-pilot-proof.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: w6-pilot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  w6-pilot-proof:
+    name: "w6-pilot-proof (MapIds pre-expansion before/after and determinism)"
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 180
+    env:
+      BDC_JOBS: "2"
+      BDC_THREADS: "2"
+      BDC_STD_STORE: "0"
+      BDC_COMPTIME_NATIVE: "0"
+      BDC_COMPTIME_DIFF: "0"
+      ENFORCE_COMMITTED_MATCH: "1"
+      LC_ALL: C
+      TZ: UTC
+      W1_SHA: "3558da47aa13e2cd2a5317bed184cd1032caa4fa"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Resolve base commit and materialize clean base tree
+        id: base
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          BASE_SHA=$(git merge-base HEAD origin/main)
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "BASE_SHA=$BASE_SHA HEAD_SHA=$(git rev-parse HEAD)"
+          mkdir -p "$RUNNER_TEMP/base-repo" "$RUNNER_TEMP/meta" "$RUNNER_TEMP/report" "$RUNNER_TEMP/logs"
+          printf '%s\n' "$BASE_SHA" > "$RUNNER_TEMP/meta/base_sha"
+          printf '%s\n' "$(git rev-parse HEAD)" > "$RUNNER_TEMP/meta/head_sha"
+          git archive "$BASE_SHA" | tar -x -C "$RUNNER_TEMP/base-repo"
+          base_repo="$RUNNER_TEMP/base-repo"
+          test -f "$base_repo/package.bd"
+          test -f "$base_repo/workspace.bd"
+          test -f "$base_repo/compiler/cfg/cfg.bd"
+          test -f "$base_repo/compiler/eval/interp_test.bd"
+          count=0
+          while IFS= read -r m || [ -n "$m" ]; do
+            case "$m" in '' | \#*) continue ;; esac
+            test -f "$base_repo/$m/package.bd"
+            count=$((count + 1))
+          done < "$base_repo/tools/bootstrap-members.txt"
+          echo "Verified $count bootstrap member manifests plus root package.bd/workspace.bd in base tree."
+          sha256sum "$base_repo/compiler/cfg/cfg.bd" > "$RUNNER_TEMP/meta/base-cfg.sha256"
+
+      - name: Free runner disk space
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Install clang-23, lld-23, and libclang-rt-23-dev
+        uses: ./.depot/actions/install-clang-23
+        with:
+          packages: 'clang-23 lld-23 libclang-rt-23-dev'
+          use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+
+      - name: Download pinned seed compiler
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BDC_SEED_DIR: ${{ runner.temp }}/seed
+        run: |
+          set -euo pipefail
+          rm -rf -- "$BDC_SEED_DIR"
+          bash .github/release/seed.sh linux-x86_64
+          seed="$BDC_SEED_DIR/blood"
+          test -f "$seed" && test -x "$seed" && test ! -L "$seed"
+          vout=$("$seed" --version 2>&1)
+          vline=${vout%%$'\n'*}
+          case "$vline" in
+            blood\ *) ;;
+            *) echo "::error::unexpected seed --version: $vline"; exit 1 ;;
+          esac
+          echo "seed version: $vline"
+          sha256sum "$seed" | tee "$RUNNER_TEMP/meta/seed.sha256"
+          command -v clang-23
+          command -v clang || true
+
+      - name: Build base bdc-final from clean base tree via pinned seed
+        id: base_bdc
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_repo="$RUNNER_TEMP/base-repo"
+          rm -rf -- "$RUNNER_TEMP/base-bootstrap-ws" "$RUNNER_TEMP/base-bdc-db" "$RUNNER_TEMP/base-bdc"
+          (cd "$base_repo" && sh tools/stage-bootstrap-ws.sh "$RUNNER_TEMP/base-bootstrap-ws")
+          mkdir -p "$RUNNER_TEMP/base-bdc"
+          start_s=$(date +%s)
+          (
+            cd "$RUNNER_TEMP/base-bootstrap-ws"
+            SOURCE_DATE_EPOCH=0 BDC_OBJ_CACHE=0 BLOOD_OBJ_CACHE=0 BDC_JOBS=3 BLOOD_JOBS=3 \
+              "$RUNNER_TEMP/seed/blood" build --dev \
+              --db "$RUNNER_TEMP/base-bdc-db" blood.drive.main -o "$RUNNER_TEMP/base-bdc/bdc"
+          ) 2>&1 | tee "$RUNNER_TEMP/logs/base-bdc-build.log"
+          end_s=$(date +%s)
+          wall=$((end_s - start_s))
+          printf '%s\n' "$wall" > "$RUNNER_TEMP/meta/base-bdc.wall_s"
+          chmod 0755 "$RUNNER_TEMP/base-bdc/bdc"
+          vout=$("$RUNNER_TEMP/base-bdc/bdc" --version 2>&1)
+          vline=${vout%%$'\n'*}
+          case "$vline" in
+            bdc\ *) ;;
+            *) echo "::error::unexpected base-bdc --version: $vline"; exit 1 ;;
+          esac
+          printf '%s\n' "$vline" > "$RUNNER_TEMP/meta/base-bdc.version"
+          "$RUNNER_TEMP/base-bdc/bdc" guide list >/dev/null
+          sha256sum "$RUNNER_TEMP/base-bdc/bdc" | tee "$RUNNER_TEMP/meta/base-bdc.sha256"
+          echo "base-bdc built in ${wall}s: $vline"
+          rm -rf -- "$RUNNER_TEMP/base-bootstrap-ws" "$RUNNER_TEMP/base-bdc-db"
+          df -h /
+
+      - name: Stage base current workspace and dump MapIds expansions twice
+        id: show
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_repo="$RUNNER_TEMP/base-repo"
+          (cd "$base_repo" && sh tools/stage-current-ws.sh "$RUNNER_TEMP/ws-base")
+          ws_base="$RUNNER_TEMP/ws-base"
+          test -f "$ws_base/workspace.bd"
+          test -f "$ws_base/package.bd"
+          test -f "$ws_base/compiler/cfg/cfg.bd"
+          cmp -s "$base_repo/compiler/cfg/cfg.bd" "$ws_base/compiler/cfg/cfg.bd"
+          sha_before=$(sha256sum "$ws_base/compiler/cfg/cfg.bd")
+          sha_before=${sha_before%% *}
+          printf '%s\n' "$sha_before" > "$RUNNER_TEMP/meta/ws-base-cfg-before.sha256"
+
+          targets="Root Arg Op Catch Term SplicedArg"
+          for run_label in a b; do
+            exp_dir="$RUNNER_TEMP/exp-$run_label"
+            dbdir="$RUNNER_TEMP/show-db-$run_label"
+            rm -rf -- "$exp_dir" "$dbdir"
+            mkdir -p "$exp_dir"
+            for t in $targets; do
+              target="bloody.cfg.$t"
+              start_ns=$(date +%s%N)
+              set +e
+              (cd "$ws_base" && "$RUNNER_TEMP/base-bdc/bdc" --db "$dbdir" show --expanded --format=json "$target") > "$exp_dir/$t.json" 2> "$exp_dir/$t.err"
+              rc=$?
+              set -e
+              end_ns=$(date +%s%N)
+              wall_ms=$(( (end_ns - start_ns) / 1000000 ))
+              printf '%s\n' "$wall_ms" > "$exp_dir/$t.wall_ms"
+              echo "show[$run_label] $target rc=$rc wall_ms=$wall_ms bytes=$(wc -c < "$exp_dir/$t.json")"
+              if [ "$rc" -ne 0 ]; then
+                echo "::error::show failed for $target (run $run_label, rc=$rc)"
+                cat "$exp_dir/$t.err"
+                head -c 4000 "$exp_dir/$t.json" || true
+                exit 1
+              fi
+              if [ -s "$exp_dir/$t.err" ]; then
+                echo "stderr for $run_label/$t (first 30 lines):"
+                sed -n '1,30p' "$exp_dir/$t.err"
+              fi
+              python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); assert isinstance(d.get("items"), list), "items missing"; print("  target=%r binding=%r count=%s returned=%d names=%s" % (d.get("target"), d.get("binding"), d.get("count"), len(d["items"]), [i.get("name") for i in d["items"]]))' "$exp_dir/$t.json"
+            done
+          done
+
+          sha_after=$(sha256sum "$ws_base/compiler/cfg/cfg.bd")
+          sha_after=${sha_after%% *}
+          test "$sha_before" = "$sha_after"
+          echo "Base staged cfg.bd unchanged by show calls (sha256 $sha_after)."
+          for t in $targets; do
+            if cmp -s "$RUNNER_TEMP/exp-a/$t.json" "$RUNNER_TEMP/exp-b/$t.json"; then
+              echo "exp-$t raw JSON identical across fresh DBs A and B"
+              printf 'true\n' > "$RUNNER_TEMP/meta/raw-json-equal-$t"
+            else
+              echo "::warning::exp-$t raw JSON bytes differ across fresh DBs A and B (generated source compared next)"
+              printf 'false\n' > "$RUNNER_TEMP/meta/raw-json-equal-$t"
+            fi
+          done
+
+      - name: Generate pre-expanded cfg.bd deterministically
+        id: gen
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/rw.py" <<'PYEOF'
+          import json
+          import os
+          import re
+          import sys
+
+          TARGETS = ["Root", "Arg", "Op", "Catch", "Term", "SplicedArg"]
+          EXPECTED_SET = set(TARGETS)
+          NS_PREFIX = "namespace bloody.cfg;\n\n"
+
+          exp_dir, in_path, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
+
+          with open(in_path, "rb") as f:
+              raw_bytes = f.read()
+          raw = raw_bytes.decode("utf-8")
+          if "\r" in raw:
+              raise SystemExit("input contains CR line endings")
+          if not raw.endswith("\n"):
+              raise SystemExit("input does not end with LF newline")
+
+          lines = raw[:-1].split("\n")
+          orig_line_count = len(lines)
+          if "namespace bloody.cfg;" not in lines:
+              raise SystemExit("input missing 'namespace bloody.cfg;' line")
+
+
+          def split_args(s):
+              out = []
+              cur = []
+              depth = 0
+              for ch in s:
+                  if ch in "(<[{":
+                      depth += 1
+                  elif ch in ")>]}":
+                      depth -= 1
+                  if ch == "," and depth == 0:
+                      out.append("".join(cur).strip())
+                      cur = []
+                  else:
+                      cur.append(ch)
+              if cur or s.strip():
+                  out.append("".join(cur).strip())
+              return out
+
+
+          edited_indices = []
+          before_after = []
+          type_order = []
+
+          for i, line in enumerate(lines):
+              st = line.strip()
+              if not st.startswith("@derive("):
+                  continue
+              if not st.endswith(")"):
+                  raise SystemExit("multi-line @derive not expected at line %d: %s" % (i + 1, line))
+              inner = st[len("@derive("):-1]
+              args = split_args(inner)
+              hits = [a for a in args if a == "MapIds"]
+              if not hits:
+                  continue
+              if len(hits) != 1:
+                  raise SystemExit("expected 1 MapIds arg on line %d, got %d" % (i + 1, len(hits)))
+              tname = None
+              for j in range(i + 1, min(len(lines), i + 8)):
+                  cand = lines[j].strip()
+                  if not cand or cand.startswith("//"):
+                      continue
+                  m = re.match(r"^(?:pub\s+|priv\s+)?(?:enum|struct)\s+([A-Za-z_][A-Za-z0-9_]*)", cand)
+                  if m:
+                      tname = m.group(1)
+                  break
+              if tname not in EXPECTED_SET:
+                  raise SystemExit("line %d MapIds derive target %r not in expected set" % (i + 1, tname))
+              remaining = [a for a in args if a != "MapIds"]
+              if not remaining:
+                  raise SystemExit("refusing to leave empty @derive() on line %d" % (i + 1))
+              indent = line[: len(line) - len(line.lstrip())]
+              newline = indent + "@derive(" + ", ".join(remaining) + ")"
+              edited_indices.append(i)
+              type_order.append(tname)
+              before_after.append((i + 1, line, newline))
+              lines[i] = newline
+
+          if set(type_order) != EXPECTED_SET or len(type_order) != 6:
+              raise SystemExit("expected exactly 6 distinct targets, got %r" % (type_order,))
+          if len(edited_indices) != 6:
+              raise SystemExit("expected exactly 6 edited lines, got %d" % len(edited_indices))
+          if len(lines) != orig_line_count:
+              raise SystemExit("line count changed in base portion")
+
+          print("Edited @derive lines (1-based line numbers):")
+          for ln, b, a in before_after:
+              print("  line %d: %s  ->  %s" % (ln, b, a))
+          print("Derived target order in file:", type_order)
+
+          base_text = "\n".join(lines) + "\n"
+          scope_attr = "@bloody.cfg.MapIds(scope: true)"
+          scope_count_in = raw.count("@bloody.cfg.MapIds(")
+          scope_count_base = base_text.count("@bloody.cfg.MapIds(")
+          if scope_count_in != 1 or scope_count_base != 1 or scope_attr not in base_text:
+              raise SystemExit("expected exactly 1 scope attr occurrence, got in=%d base=%d" % (scope_count_in, scope_count_base))
+          if base_text.count("@bloody.cfg.MapIds(") != raw.count("@bloody.cfg.MapIds("):
+              raise SystemExit("@bloody.cfg.MapIds( count changed")
+
+          blocks = []
+          block_meta = []
+          for t in TARGETS:
+              jp = os.path.join(exp_dir, t + ".json")
+              with open(jp, "r", encoding="utf-8") as f:
+                  doc = json.load(f)
+              items = doc.get("items")
+              if not isinstance(items, list):
+                  raise SystemExit("%s items is not a list" % jp)
+              print("Target %s: count=%r len(items)=%d" % (t, doc.get("count"), len(items)))
+              for e in items:
+                  src_e = e.get("source")
+                  print("  item name=%r binding=%r error=%r source_len=%s" % (
+                      e.get("name"), e.get("binding"), e.get("error"), len(src_e) if isinstance(src_e, str) else None))
+              stub_display = "bloody.cfg.MapIds_for_" + t
+              matches = [e for e in items if e.get("name") == stub_display]
+              if len(matches) != 1:
+                  raise SystemExit("expected exactly 1 item named %r for %s, got %d; all names=%r" % (
+                      stub_display, t, len(matches), [e.get("name") for e in items]))
+              entry = matches[0]
+              if entry.get("error"):
+                  raise SystemExit("non-empty error on %s: %r" % (stub_display, entry.get("error")))
+              src = entry.get("source")
+              if not isinstance(src, str):
+                  raise SystemExit("source is not string for %s" % stub_display)
+              if not src.startswith(NS_PREFIX):
+                  raise SystemExit("source for %s missing prefix %r; first 80 chars=%r" % (stub_display, NS_PREFIX, src[:80]))
+              block = src[len(NS_PREFIX):]
+              if any(l.startswith("namespace ") for l in block.split("\n")):
+                  raise SystemExit("stripped block for %s still has namespace line" % stub_display)
+              if "impl MapIds" not in block or not block.startswith("impl"):
+                  raise SystemExit("block for %s unexpected header: %r" % (stub_display, block[:120]))
+              block_clean = block.rstrip("\n")
+              code_lines = [l for l in block_clean.split("\n") if not l.strip().startswith("//")]
+              code_text = "\n".join(code_lines)
+              if re.search(r"\bunsafe\b", code_text) or ".copy()" in code_text:
+                  raise SystemExit("block for %s contains unsafe or .copy() in code" % stub_display)
+              first3 = block_clean.split("\n")[:3]
+              print("  accepted %s: %d lines; first lines: %r" % (stub_display, len(block_clean.split("\n")), first3))
+              blocks.append(block_clean)
+              block_meta.append({"target": t, "stub_display": stub_display, "block_lines": len(block_clean.split("\n"))})
+
+          new_text = base_text + "\n" + "\n\n".join(blocks) + "\n"
+          if not new_text.startswith(base_text):
+              raise SystemExit("base prefix bytes changed")
+          new_lines = new_text.count("\n")
+          new_bytes = len(new_text.encode("utf-8"))
+          orig_bytes = len(raw_bytes)
+          stats = {
+              "orig_lines": orig_line_count,
+              "new_lines": new_lines,
+              "added_lines": new_lines - orig_line_count,
+              "orig_bytes": orig_bytes,
+              "new_bytes": new_bytes,
+              "added_bytes": new_bytes - orig_bytes,
+              "edited_lines_1based": [x[0] for x in before_after],
+              "edited_before_after": before_after,
+              "scope_attr_remaining": scope_count_base,
+              "mapids_arg_refs_removed": 6,
+              "blocks": block_meta,
+          }
+
+          out_abs = os.path.abspath(out_path)
+          os.makedirs(os.path.dirname(out_abs), exist_ok=True)
+          with open(out_abs, "wb") as f:
+              f.write(new_text.encode("utf-8"))
+          with open(out_abs + ".stats.json", "w", encoding="utf-8") as f:
+              json.dump(stats, f, indent=2, sort_keys=True)
+
+          print("REWRITE_STATS " + json.dumps({
+              "orig_lines": stats["orig_lines"],
+              "new_lines": stats["new_lines"],
+              "added_lines": stats["added_lines"],
+              "orig_bytes": stats["orig_bytes"],
+              "new_bytes": stats["new_bytes"],
+              "added_bytes": stats["added_bytes"],
+              "scope_attr_remaining": stats["scope_attr_remaining"],
+          }, sort_keys=True))
+          PYEOF
+          mkdir -p "$RUNNER_TEMP/gen-a" "$RUNNER_TEMP/gen-b"
+          python3 "$RUNNER_TEMP/rw.py" "$RUNNER_TEMP/exp-a" "$RUNNER_TEMP/ws-base/compiler/cfg/cfg.bd" "$RUNNER_TEMP/gen-a/cfg.bd" 2>&1 | tee "$RUNNER_TEMP/logs/rw-a.log"
+          python3 "$RUNNER_TEMP/rw.py" "$RUNNER_TEMP/exp-b" "$RUNNER_TEMP/ws-base/compiler/cfg/cfg.bd" "$RUNNER_TEMP/gen-b/cfg.bd" 2>&1 | tee "$RUNNER_TEMP/logs/rw-b.log"
+          cmp -s "$RUNNER_TEMP/gen-a/cfg.bd" "$RUNNER_TEMP/gen-b/cfg.bd"
+          cmp -s "$RUNNER_TEMP/gen-a/cfg.bd.stats.json" "$RUNNER_TEMP/gen-b/cfg.bd.stats.json"
+          echo "Generator determinism passed: gen-a and gen-b cfg.bd byte-identical."
+
+          rm -rf -- "$RUNNER_TEMP/ws-after"
+          cp -R "$RUNNER_TEMP/ws-base" "$RUNNER_TEMP/ws-after"
+          cat > "$RUNNER_TEMP/apply_rewrite.py" <<'PYEOF'
+          import shutil
+          import sys
+
+          src, dst = sys.argv[1], sys.argv[2]
+          shutil.copyfile(src, dst)
+          PYEOF
+          python3 "$RUNNER_TEMP/apply_rewrite.py" "$RUNNER_TEMP/gen-a/cfg.bd" "$RUNNER_TEMP/ws-after/compiler/cfg/cfg.bd"
+          cmp -s "$RUNNER_TEMP/ws-after/compiler/cfg/cfg.bd" "$RUNNER_TEMP/gen-a/cfg.bd"
+          echo "Applied generated cfg.bd to ws-after/compiler/cfg/cfg.bd."
+
+      - name: Enforce committed cfg.bd matches generator when enabled
+        id: match
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '0\n' > "$RUNNER_TEMP/meta/committed_match"
+          if [ "$ENFORCE_COMMITTED_MATCH" = "1" ]; then
+            committed="$GITHUB_WORKSPACE/compiler/cfg/cfg.bd"
+            if ! cmp -s "$committed" "$RUNNER_TEMP/gen-a/cfg.bd"; then
+              echo "::error::Committed compiler/cfg/cfg.bd differs from fresh generator output"
+              diff -u "$committed" "$RUNNER_TEMP/gen-a/cfg.bd" | sed -n '1,120p' || true
+              exit 1
+            fi
+            printf '1\n' > "$RUNNER_TEMP/meta/committed_match"
+            echo "Committed cfg.bd matches fresh generator output byte-for-byte (ENFORCE_COMMITTED_MATCH=1)."
+          else
+            echo "ENFORCE_COMMITTED_MATCH=0: generation-only mode (bootstrap run before committing cfg.bd)."
+          fi
+
+      - name: Upload generated cfg.bd artifact
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: w6-pilot-generated-cfg
+          path: ${{ runner.temp }}/gen-a/cfg.bd
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Run W1 closure_inventory before and after and machine-verify deltas
+        id: w1
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          rm -rf -- "$RUNNER_TEMP/w1-src"
+          mkdir -p "$RUNNER_TEMP/w1-src"
+          git -C "$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$W1_SHA"
+          git -C "$GITHUB_WORKSPACE" archive "$W1_SHA" tools/closure-inventory bootstrap/inventory | tar -x -C "$RUNNER_TEMP/w1-src"
+          test -f "$RUNNER_TEMP/w1-src/tools/closure-inventory/package.bd"
+          test -f "$RUNNER_TEMP/w1-src/bootstrap/inventory/closure.tsv"
+
+          ws="$RUNNER_TEMP/inv-ws"
+          rm -rf -- "$ws" "$RUNNER_TEMP/inv-db" "$RUNNER_TEMP/closure-inventory"
+          mkdir -p "$ws/pkg" "$ws/tools"
+          cp -R "$RUNNER_TEMP/base-repo/std" "$ws/std"
+          cp -R "$RUNNER_TEMP/base-repo/compiler" "$ws/compiler"
+          for p in core binfmt diff verify; do
+            cp -R "$RUNNER_TEMP/base-repo/pkg/$p" "$ws/pkg/$p"
+          done
+          cp -R "$RUNNER_TEMP/w1-src/tools/closure-inventory" "$ws/tools/closure-inventory"
+          printf '%s\n' 'Workspace { members: ["std", "compiler", "pkg/core", "pkg/binfmt", "pkg/diff", "pkg/verify", "tools/closure-inventory"] }' > "$ws/workspace.bd"
+          test ! -e "$ws/package.bd"
+
+          start_s=$(date +%s)
+          (cd "$ws" && "$RUNNER_TEMP/base-bdc/bdc" --db "$RUNNER_TEMP/inv-db" --all-errors build --dev closure_inventory.main -o "$RUNNER_TEMP/closure-inventory") > "$RUNNER_TEMP/logs/inv-tool-build.log" 2>&1
+          end_s=$(date +%s)
+          printf '%s\n' "$((end_s - start_s))" > "$RUNNER_TEMP/meta/inv-tool-build.wall_s"
+          test -x "$RUNNER_TEMP/closure-inventory"
+          rm -rf -- "$ws" "$RUNNER_TEMP/inv-db"
+
+          inv_after="$RUNNER_TEMP/inv-after-src"
+          rm -rf -- "$inv_after" "$RUNNER_TEMP/inv-out-base" "$RUNNER_TEMP/inv-out-after" "$RUNNER_TEMP/inv-out-after-2"
+          mkdir -p "$inv_after/pkg"
+          cp -R "$RUNNER_TEMP/base-repo/compiler" "$inv_after/compiler"
+          cp -R "$RUNNER_TEMP/base-repo/std" "$inv_after/std"
+          for p in core binfmt diff verify; do
+            cp -R "$RUNNER_TEMP/base-repo/pkg/$p" "$inv_after/pkg/$p"
+          done
+          rm -f "$inv_after/compiler/cfg/cfg.bd"
+          cp "$RUNNER_TEMP/gen-a/cfg.bd" "$inv_after/compiler/cfg/cfg.bd"
+          cmp -s "$inv_after/compiler/cfg/cfg.bd" "$RUNNER_TEMP/gen-a/cfg.bd"
+          test -f "$inv_after/compiler/eval/interp_test.bd"
+
+          set +e
+          "$RUNNER_TEMP/closure-inventory" "$RUNNER_TEMP/base-repo" "$RUNNER_TEMP/inv-out-base" > "$RUNNER_TEMP/logs/inv-base.log" 2>&1
+          rc_base=$?
+          "$RUNNER_TEMP/closure-inventory" "$inv_after" "$RUNNER_TEMP/inv-out-after" > "$RUNNER_TEMP/logs/inv-after.log" 2>&1
+          rc_after=$?
+          "$RUNNER_TEMP/closure-inventory" "$inv_after" "$RUNNER_TEMP/inv-out-after-2" > "$RUNNER_TEMP/logs/inv-after-2.log" 2>&1
+          rc_after2=$?
+          set -e
+          printf '%s\n' "$rc_base" > "$RUNNER_TEMP/meta/inv-rc-base"
+          printf '%s\n' "$rc_after" > "$RUNNER_TEMP/meta/inv-rc-after"
+          printf '%s\n' "$rc_after2" > "$RUNNER_TEMP/meta/inv-rc-after2"
+          echo "closure_inventory exit codes: base=$rc_base after=$rc_after after2=$rc_after2"
+          echo "--- inv-base.log ---"; cat "$RUNNER_TEMP/logs/inv-base.log"
+          echo "--- inv-after.log ---"; cat "$RUNNER_TEMP/logs/inv-after.log"
+          test "$rc_after2" -eq 0
+          diff -r -u "$RUNNER_TEMP/inv-out-after" "$RUNNER_TEMP/inv-out-after-2"
+
+          mkdir -p "$RUNNER_TEMP/report"
+          cat > "$RUNNER_TEMP/compare_w1.py" <<'PYEOF'
+          import csv
+          import json
+          import os
+          import sys
+
+          base_dir, after_dir, committed_dir, report_dir = sys.argv[1:5]
+          rc_base, rc_after = int(sys.argv[5]), int(sys.argv[6])
+
+          NAMES7 = ["ast-kinds.tsv", "attributes.tsv", "closure.tsv", "derive-families.tsv", "ffi-kinds.tsv", "intrinsics.tsv", "summary.md"]
+          result = {"rc_base": rc_base, "rc_after": rc_after, "checks": {}}
+
+
+          def fail(msg):
+              result["ok"] = False
+              result["error"] = msg
+              with open(os.path.join(report_dir, "w1-delta.json"), "w", encoding="utf-8") as f:
+                  json.dump(result, f, indent=2, sort_keys=True)
+              raise SystemExit("W1 delta check failed: " + msg)
+
+
+          if rc_base != 0:
+              fail("base inventory rc=%d (expected 0)" % rc_base)
+          if rc_after != 0:
+              fail("after inventory rc=%d (expected 0: cross-checks are internal consistency invariants)" % rc_after)
+
+          for label, d in (("base", base_dir), ("after", after_dir)):
+              actual = sorted(os.listdir(d))
+              if actual != sorted(NAMES7):
+                  fail("%s inventory files mismatch: %r" % (label, actual))
+
+          baseline_equal = {}
+          for n in NAMES7:
+              with open(os.path.join(base_dir, n), "rb") as fa, open(os.path.join(committed_dir, n), "rb") as fc:
+                  baseline_equal[n] = fa.read() == fc.read()
+          result["base_equals_committed_w1"] = baseline_equal
+          print("Base inventory equals committed W1 baseline per file:", baseline_equal)
+          if not baseline_equal["closure.tsv"] or not baseline_equal["derive-families.tsv"]:
+              fail("base closure.tsv/derive-families.tsv differs from committed W1 baseline at 3558da47")
+
+
+          def read_closure(d):
+              with open(os.path.join(d, "closure.tsv"), newline="", encoding="utf-8") as f:
+                  rows = list(csv.DictReader(f, delimiter="\t"))
+              return rows
+
+
+          def read_fams_raw(d):
+              with open(os.path.join(d, "derive-families.tsv"), newline="", encoding="utf-8") as f:
+                  rows = list(csv.DictReader(f, delimiter="\t"))
+              return {r["family"]: r for r in rows}
+
+
+          def canon_sums(raw_map):
+              out = {}
+              for r in raw_map.values():
+                  c = r["canonical_family"]
+                  t = out.setdefault(c, [0, 0, 0])
+                  t[0] += int(r["attr_arg_count"])
+                  t[1] += int(r["stub_count"])
+                  t[2] += int(r["total"])
+              return out
+
+
+          b_rows = read_closure(base_dir)
+          a_rows = read_closure(after_dir)
+          if len(b_rows) != 1529 or len(a_rows) != 1529:
+              fail("closure.tsv row count changed: %d -> %d" % (len(b_rows), len(a_rows)))
+          if [r["path"] for r in b_rows] != [r["path"] for r in a_rows]:
+              fail("closure.tsv path set/order changed")
+
+          changed_rows = []
+          unchanged_other_rows = 0
+          for rb, ra in zip(b_rows, a_rows):
+              if rb != ra:
+                  diff_cols = {}
+                  for k in rb:
+                      if rb[k] != ra[k]:
+                          diff_cols[k] = {"before": rb[k], "after": ra[k]}
+                  changed_rows.append({"path": rb["path"], "diff_columns": diff_cols})
+                  if rb["path"] != "compiler/cfg/cfg.bd":
+                      fail("unexpected closure.tsv row change outside cfg.bd: %s" % rb["path"])
+              else:
+                  unchanged_other_rows += 1
+
+          if unchanged_other_rows != 1528 or len(changed_rows) != 1:
+              fail("expected 1 changed closure.tsv row, got %d" % len(changed_rows))
+
+          b_mod = [r for r in b_rows if r["row_kind"] == "module"]
+          a_mod = [r for r in a_rows if r["row_kind"] == "module"]
+          sums = {}
+          for col in ["parse_errors", "lex_errors", "kind_sum_errors", "derive_attrs", "derive_call_attrs", "derive_zero_arg_attrs", "derive_args", "derived_impl_items", "attr_nodes", "impl_items"]:
+              sb = sum(int(r[col]) for r in b_mod)
+              sa = sum(int(r[col]) for r in a_mod)
+              sums[col] = {"before": sb, "after": sa, "delta": sa - sb}
+
+          expected_deltas = {
+              "parse_errors": 0,
+              "lex_errors": 0,
+              "kind_sum_errors": 0,
+              "derive_attrs": 0,
+              "derive_call_attrs": 0,
+              "derive_zero_arg_attrs": 0,
+              "derive_args": -6,
+              "derived_impl_items": 0,
+              "attr_nodes": 0,
+          }
+          for k, want in expected_deltas.items():
+              if sums[k]["delta"] != want:
+                  fail("closure.tsv %s delta=%d, expected %d" % (k, sums[k]["delta"], want))
+          if sums["derive_args"]["before"] != 6699 or sums["derive_args"]["after"] != 6693:
+              fail("derive_args sums %r unexpected" % sums["derive_args"])
+
+          b_raw = read_fams_raw(base_dir)
+          a_raw = read_fams_raw(after_dir)
+          all_raw = sorted(set(b_raw) | set(a_raw))
+          raw_changes = []
+          for k in all_raw:
+              rb = b_raw.get(k)
+              ra = a_raw.get(k)
+              if rb is None or ra is None:
+                  raw_changes.append({
+                      "family": k,
+                      "before": None if rb is None else {c: int(rb[c]) for c in ("attr_arg_count", "stub_count", "total", "attr_files")},
+                      "after": None if ra is None else {c: int(ra[c]) for c in ("attr_arg_count", "stub_count", "total", "attr_files")},
+                  })
+              else:
+                  cols = ("attr_arg_count", "stub_count", "total", "attr_files")
+                  if any(rb[c] != ra[c] for c in cols):
+                      raw_changes.append({
+                          "family": k,
+                          "before": {c: int(rb[c]) for c in cols},
+                          "after": {c: int(ra[c]) for c in cols},
+                      })
+          if len(raw_changes) != 1 or raw_changes[0]["family"] != "MapIds":
+              fail("raw family rows changed beyond MapIds: %r" % raw_changes)
+          mc = raw_changes[0]
+          if mc["before"] != {"attr_arg_count": 6, "stub_count": 0, "total": 6, "attr_files": 1} or mc["after"] is not None:
+              fail("MapIds raw row before/after unexpected: %r" % mc)
+
+          b_can = canon_sums(b_raw)
+          a_can = canon_sums(a_raw)
+          if len(b_can) != 24:
+              fail("base canonical family count %d != 24" % len(b_can))
+          canon_table = []
+          for c in sorted(b_can.keys(), key=lambda k: (-b_can[k][2], k)):
+              bt = b_can[c]
+              at = a_can.get(c, [0, 0, 0])
+              delta = at[2] - bt[2]
+              canon_table.append({
+                  "canonical_family": c,
+                  "before_attr_args": bt[0], "before_stubs": bt[1], "before_total": bt[2],
+                  "after_attr_args": at[0], "after_stubs": at[1], "after_total": at[2],
+                  "delta_total": delta,
+              })
+              if c == "bloody.cfg.MapIds":
+                  if bt != [6, 0, 6] or at != [0, 0, 0]:
+                      fail("MapIds canonical before/after mismatch: %r -> %r" % (bt, at))
+              else:
+                  if bt != at:
+                      fail("non-pilot canonical family changed: %s %r -> %r" % (c, bt, at))
+
+          sum_deltas = sum(r["delta_total"] for r in canon_table)
+          if sum_deltas != -6:
+              fail("canonical total deltas sum %d != -6" % sum_deltas)
+
+          fam_tot_b = sum(int(r["attr_arg_count"]) for r in b_raw.values())
+          fam_tot_a = sum(int(r["attr_arg_count"]) for r in a_raw.values())
+          stub_tot_b = sum(int(r["stub_count"]) for r in b_raw.values())
+          stub_tot_a = sum(int(r["stub_count"]) for r in a_raw.values())
+          if (fam_tot_b, fam_tot_a) != (6699, 6693) or (stub_tot_b, stub_tot_a) != (136, 136):
+              fail("family arg/stub sums mismatch")
+
+          result.update({
+              "ok": True,
+              "rows_before": len(b_rows),
+              "rows_after": len(a_rows),
+              "module_rows_before": len(b_mod),
+              "module_rows_after": len(a_mod),
+              "unchanged_other_closure_rows": unchanged_other_rows,
+              "closure_sums": sums,
+              "cfg_bd_changed_columns": changed_rows[0]["diff_columns"],
+              "raw_family_changes": raw_changes,
+              "canonical_table": canon_table,
+              "canonical_after_nonzero_count": len(a_can),
+              "attr_arg_sum": [fam_tot_b, fam_tot_a],
+              "stub_sum": [stub_tot_b, stub_tot_a],
+              "family_ref_total_sum": [fam_tot_b + stub_tot_b, fam_tot_a + stub_tot_a],
+              "aux_tsv_identical": {
+                  n: open(os.path.join(base_dir, n), "rb").read() == open(os.path.join(after_dir, n), "rb").read()
+                  for n in ["ffi-kinds.tsv", "intrinsics.tsv", "attributes.tsv", "ast-kinds.tsv"]
+              },
+          })
+          result["checks"] = {
+              "mapids_6_to_0": True,
+              "other_23_canonical_unchanged": True,
+              "rows_1529_unchanged": True,
+              "parse_errors_zero_both": True,
+              "internal_crosschecks_zero_both": True,
+          }
+
+          with open(os.path.join(report_dir, "w1-delta.json"), "w", encoding="utf-8") as f:
+              json.dump(result, f, indent=2, sort_keys=True)
+
+          for name, src in (("derive-families-base.tsv", os.path.join(base_dir, "derive-families.tsv")),
+                            ("derive-families-after.tsv", os.path.join(after_dir, "derive-families.tsv"))):
+              with open(src, "rb") as fi, open(os.path.join(report_dir, name), "wb") as fo:
+                  fo.write(fi.read())
+
+          md = []
+          md.append("## W1 `closure_inventory` machine-verified delta (same binary on base tree vs after tree)")
+          md.append("")
+          md.append("- Tool source pinned at W1 commit `3558da47aa13e2cd2a5317bed184cd1032caa4fa` (PR #11), built once with base `bdc-final`.")
+          md.append("- `closure_inventory` exit codes: base `%d`, after `%d` (second after run also `0` and byte-identical outputs)." % (rc_base, rc_after))
+          md.append("- Note on exit codes: `tools/closure-inventory/src/main.bd` checks internal consistency invariants (family/attr/stub sums, arena sums, attribute sums, `interp_test` parse), not hardcoded `main` totals. The committed-baseline `diff` lives in W1's CI workflow, not in the binary. Both trees pass all internal cross-checks with `crosscheck_errors=0`, `parse_errors=0`, `lex_errors=0` (`kind_sum_errors=0`). `summary.md` on the after tree still prints its historical survey-reference comparison column, showing `MapIds` delta `-6` and 23 live canonical rows; that is reference prose, not an internal cross-check failure.")
+          md.append("- `closure.tsv` rows: `%d -> %d` (`module` `%d -> %d`); `%d` of `1,529` file rows are byte-identical, and the single changed row is `compiler/cfg/cfg.bd`." % (len(b_rows), len(a_rows), len(b_mod), len(a_mod), unchanged_other_rows))
+          md.append("- W1 baseline reproduction on base: `closure.tsv` and `derive-families.tsv` byte-equal W1 committed baseline at `3558da47`: `%s` / `%s`." % (baseline_equal["closure.tsv"], baseline_equal["derive-families.tsv"]))
+          md.append("")
+          md.append("| Metric | Before | After | Delta |")
+          md.append("|---|---:|---:|---:|")
+          for k in ["derive_args", "derive_attrs", "derive_call_attrs", "derive_zero_arg_attrs", "derived_impl_items", "attr_nodes", "impl_items"]:
+              s = sums[k]
+              md.append("| `closure.tsv` `%s` | %d | %d | %+d |" % (k, s["before"], s["after"], s["delta"]))
+          md.append("| `derive-families.tsv` `attr_arg_count` sum | %d | %d | %+d |" % (fam_tot_b, fam_tot_a, fam_tot_a - fam_tot_b))
+          md.append("| `derive-families.tsv` `stub_count` sum | %d | %d | %+d |" % (stub_tot_b, stub_tot_a, stub_tot_a - stub_tot_b))
+          md.append("| `derive-families.tsv` `total` family refs | %d | %d | %+d |" % (fam_tot_b + stub_tot_b, fam_tot_a + stub_tot_a, (fam_tot_a + stub_tot_a) - (fam_tot_b + stub_tot_b)))
+          md.append("| Raw family `MapIds` `total` | 6 | 0 (row absent) | -6 |")
+          md.append("")
+          md.append("### All 24 canonical families: before / after / delta")
+          md.append("")
+          md.append("| Canonical family | Attr args before | Stubs before | Total before | Total after | Delta total |")
+          md.append("|---|---:|---:|---:|---:|---:|")
+          for r in canon_table:
+              md.append("| `%s` | %d | %d | %d | %d | %+d |" % (r["canonical_family"], r["before_attr_args"], r["before_stubs"], r["before_total"], r["after_total"], r["delta_total"]))
+          md.append("")
+          md.append("Only `compiler/cfg/cfg.bd` changed among `closure.tsv` rows; its changed columns were (AST body/impl counts and source line metrics grow from the appended `impl` items; derive attribute count is unchanged because all 6 `@derive(...)` attributes still carry `Eq`):")
+          md.append("")
+          md.append("```json")
+          md.append(json.dumps(changed_rows[0]["diff_columns"], indent=2, sort_keys=True))
+          md.append("```")
+          md.append("")
+
+          with open(os.path.join(report_dir, "w1-delta.md"), "w", encoding="utf-8") as f:
+              f.write("\n".join(md) + "\n")
+
+          print("W1 DELTA OK: MapIds 6 -> 0, other 23 canonical deltas 0, attr args 6699 -> 6693, stubs 136 -> 136, rows 1529, parse errors 0.")
+          PYEOF
+          python3 "$RUNNER_TEMP/compare_w1.py" "$RUNNER_TEMP/inv-out-base" "$RUNNER_TEMP/inv-out-after" "$RUNNER_TEMP/w1-src/bootstrap/inventory" "$RUNNER_TEMP/report" "$rc_base" "$rc_after" 2>&1 | tee "$RUNNER_TEMP/logs/compare-w1.log"
+          rm -rf -- "$inv_after"
+
+      - name: Build closure six times under 1b deterministic environment
+        id: builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          clang23=$(command -v clang-23)
+          printf '%s\n' "$clang23" > "$RUNNER_TEMP/meta/clang23.path"
+          "$clang23" --version > "$RUNNER_TEMP/meta/clang23.version"
+          sha_before=$(cat "$RUNNER_TEMP/meta/ws-base-cfg-before.sha256")
+          sha_now=$(sha256sum "$RUNNER_TEMP/ws-base/compiler/cfg/cfg.bd")
+          sha_now=${sha_now%% *}
+          test "$sha_before" = "$sha_now"
+          cmp -s "$RUNNER_TEMP/ws-after/compiler/cfg/cfg.bd" "$RUNNER_TEMP/gen-a/cfg.bd"
+
+          COMMON_ENV=(
+            SOURCE_DATE_EPOCH=0
+            BDC_OBJ_CACHE=0
+            BDC_CPU=x86-64
+            BDC_LTO=off
+            LC_ALL=C
+            TZ=UTC
+            BDC_JOBS=2
+            BDC_THREADS=2
+            BDC_STD_STORE=0
+            BDC_COMPTIME_NATIVE=0
+            BDC_COMPTIME_DIFF=0
+            BDC_CC="$clang23"
+          )
+          printf '%s\n' "${COMMON_ENV[@]}" > "$RUNNER_TEMP/meta/build-common-env.txt"
+
+          run_build() {
+            local label=$1 src_kind=$2 mode=$3
+            local root="$RUNNER_TEMP/builds/$label"
+            rm -rf -- "$root"
+            mkdir -p "$root/out"
+            local tmpl="$RUNNER_TEMP/ws-base"
+            if [ "$src_kind" = after ]; then tmpl="$RUNNER_TEMP/ws-after"; fi
+            cp -R "$tmpl" "$root/ws"
+            rm -rf -- "$root/ws/.bdc"
+            local db="$root/db"
+            local extra=(--dev --lto=off)
+            if [ "$mode" = strip ]; then extra=(--release --strip-blame --lto=off); fi
+            echo "=== build $label (src=$src_kind mode=$mode) start $(date -u +%FT%TZ) ==="
+            local start_s end_s rc
+            start_s=$(date +%s)
+            set +e
+            (cd "$root/ws" && env "${COMMON_ENV[@]}" "$RUNNER_TEMP/base-bdc/bdc" --db "$db" build bloody.drive.main "${extra[@]}" -o "$root/out/bdc") > "$RUNNER_TEMP/logs/$label.build.log" 2>&1 &
+            bpid=$!
+            while kill -0 "$bpid" 2>/dev/null; do
+              sleep 30
+              if kill -0 "$bpid" 2>/dev/null; then
+                now_s=$(date +%s)
+                echo "[$label] running... elapsed=$((now_s - start_s))s log_bytes=$(wc -c < "$RUNNER_TEMP/logs/$label.build.log") mem_avail_mb=$(free -m | awk '/^Mem:/{print $7}')"
+              fi
+            done
+            wait "$bpid"
+            rc=$?
+            set -e
+            end_s=$(date +%s)
+            printf '%s\n' "$((end_s - start_s))" > "$root/wall_seconds"
+            printf '%s\n' "$rc" > "$root/rc"
+            echo "build $label finished rc=$rc wall_s=$((end_s - start_s))"
+            if [ "$rc" -ne 0 ]; then
+              echo "::error::build $label failed (rc=$rc); tail of log:"
+              tail -n 120 "$RUNNER_TEMP/logs/$label.build.log"
+              return 1
+            fi
+            tail -n 20 "$RUNNER_TEMP/logs/$label.build.log"
+            test -f "$root/out/bdc" && test ! -L "$root/out/bdc"
+            chmod 0755 "$root/out/bdc"
+            local vout
+            vout=$("$root/out/bdc" --version 2>&1)
+            printf '%s\n' "$vout" > "$root/version.txt"
+            case "$vout" in
+              bdc\ *) echo "$label --version: $vout" ;;
+              *) echo "::error::unexpected version from $label: $vout"; return 1 ;;
+            esac
+            if ! "$root/out/bdc" guide list >/dev/null 2>"$root/guide-list.err"; then
+              echo "::error::$label guide list smoke failed"
+              cat "$root/guide-list.err"
+              return 1
+            fi
+            printf 'ok\n' > "$root/guide-list.ok"
+            du -sh "$root/ws" "$db" 2>/dev/null || true
+            rm -rf -- "$root/ws" "$db"
+            df -h /
+          }
+
+          run_build before-dev-1 base dev
+          run_build before-dev-2 base dev
+          run_build after-dev-1 after dev
+          run_build after-dev-2 after dev
+          run_build before-strip base strip
+          run_build after-strip after strip
+
+      - name: Compare ELF binaries, sections, functions, hashes, and build proof report
+        id: compare
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/compare.py" <<'PYEOF'
+          import collections
+          import hashlib
+          import json
+          import os
+          import shutil
+          import struct
+          import subprocess
+          import sys
+
+          rt = sys.argv[1]
+          report = sys.argv[2]
+          os.makedirs(report, exist_ok=True)
+
+          LABELS = ["before-dev-1", "before-dev-2", "after-dev-1", "after-dev-2", "before-strip", "after-strip"]
+          PAIRS = [
+              ("before-dev-1", "before-dev-2", "control_before_dev"),
+              ("after-dev-1", "after-dev-2", "control_after_dev"),
+              ("before-dev-1", "after-dev-1", "default_dev_before_after"),
+              ("before-strip", "after-strip", "release_strip_blame_before_after"),
+          ]
+
+
+          def sha256_bytes(b):
+              return hashlib.sha256(b).hexdigest()
+
+
+          def sha256_file(path):
+              h = hashlib.sha256()
+              with open(path, "rb") as f:
+                  while True:
+                      b = f.read(4 * 1024 * 1024)
+                      if not b:
+                          break
+                      h.update(b)
+              return h.hexdigest()
+
+
+          def parse_elf(path):
+              with open(path, "rb") as f:
+                  ident = f.read(16)
+                  if len(ident) != 16 or ident[:4] != b"\x7fELF" or ident[4] != 2 or ident[5] != 1:
+                      raise SystemExit("not an ELF64 little-endian binary: " + path)
+                  hdr = f.read(48)
+                  (e_type, e_machine, e_version, e_entry, e_phoff, e_shoff, e_flags,
+                   e_ehsize, e_phentsize, e_phnum, e_shentsize, e_shnum, e_shstrndx) = struct.unpack("<HHIQQQIHHHHHH", hdr)
+                  f.seek(e_shoff)
+                  sh_raw = f.read(e_shentsize * e_shnum)
+                  shdrs = []
+                  for i in range(e_shnum):
+                      vals = struct.unpack_from("<IIQQQQIIQQ", sh_raw, i * e_shentsize)
+                      shdrs.append(vals)
+                  shstr_hdr = shdrs[e_shstrndx]
+                  f.seek(shstr_hdr[4])
+                  shstr = f.read(shstr_hdr[5])
+
+                  def cstr(buf, off):
+                      end = buf.find(b"\x00", off)
+                      if end < 0:
+                          end = len(buf)
+                      return buf[off:end].decode("utf-8", "replace")
+
+                  sections = []
+                  for i, sh in enumerate(shdrs):
+                      name = cstr(shstr, sh[0]) if sh[0] < len(shstr) else ""
+                      sections.append({
+                          "index": i, "name": name, "type": sh[1], "flags": sh[2],
+                          "addr": sh[3], "offset": sh[4], "size": sh[5],
+                          "link": sh[6], "info": sh[7], "align": sh[8], "entsize": sh[9],
+                      })
+
+                  phdrs = []
+                  if e_phoff and e_phnum:
+                      f.seek(e_phoff)
+                      ph_raw = f.read(e_phentsize * e_phnum)
+                      for i in range(e_phnum):
+                          vals = struct.unpack_from("<IIQQQQQQ", ph_raw, i * e_phentsize)
+                          phdrs.append({"type": vals[0], "flags": vals[1], "offset": vals[2], "vaddr": vals[3],
+                                        "filesz": vals[5], "memsz": vals[6]})
+
+              load_segs = [p for p in phdrs if p["type"] == 1 and p["filesz"] > 0]
+
+              def vaddr_to_off(vaddr, size):
+                  for p in load_segs:
+                      if p["vaddr"] <= vaddr and vaddr + size <= p["vaddr"] + p["filesz"]:
+                          off = p["offset"] + (vaddr - p["vaddr"])
+                          return off
+                  return None
+
+              sec_info = []
+              for s in sections:
+                  info = {
+                      "name": s["name"], "type": s["type"], "flags": s["flags"],
+                      "offset": s["offset"], "size": s["size"], "addr": s["addr"],
+                  }
+                  if s["type"] == 1 and s["size"] > 0:
+                      with open(path, "rb") as f:
+                          f.seek(s["offset"])
+                          data = f.read(s["size"])
+                      info["sha256"] = sha256_bytes(data)
+                  elif s["type"] == 8:
+                      info["sha256"] = None
+                  else:
+                      info["sha256"] = None
+                  sec_info.append(info)
+
+              symtab = None
+              for s in sections:
+                  if s["type"] == 2:
+                      symtab = s
+                      break
+              sym_source = ".symtab"
+              if symtab is None:
+                  for s in sections:
+                      if s["type"] == 11:
+                          symtab = s
+                          sym_source = ".dynsym"
+                          break
+
+              def read_str_from(buf, idx):
+                  end = buf.find(b"\x00", idx)
+                  if end < 0:
+                      end = len(buf)
+                  return buf[idx:end].decode("utf-8", "replace")
+
+              dynstr_bytes = b""
+              for s in sections:
+                  if s["name"] == ".dynstr" and s["type"] == 3:
+                      with open(path, "rb") as f:
+                          f.seek(s["offset"])
+                          dynstr_bytes = f.read(s["size"])
+                      break
+
+              interp_path = None
+              for p in phdrs:
+                  if p["type"] == 3:
+                      with open(path, "rb") as f:
+                          f.seek(p["offset"])
+                          rawi = f.read(p["filesz"])
+                      interp_path = rawi.split(b"\x00")[0].decode("utf-8", "replace")
+
+              dt_needed = []
+              for s in sections:
+                  if s["type"] == 6:
+                      with open(path, "rb") as f:
+                          f.seek(s["offset"])
+                          dbytes = f.read(s["size"])
+                      nent = s["size"] // (s["entsize"] or 16)
+                      tags_vals = []
+                      for i in range(nent):
+                          d_tag, d_val = struct.unpack_from("<qQ", dbytes, i * (s["entsize"] or 16))
+                          if d_tag == 0:
+                              break
+                          tags_vals.append((d_tag, d_val))
+                      for d_tag, d_val in tags_vals:
+                          if d_tag == 1:
+                              dt_needed.append(read_str_from(dynstr_bytes, d_val))
+                      break
+
+              dynsym_undef_all = []
+              dynsym_undef_global = []
+              for s in sections:
+                  if s["type"] == 11:
+                      strh = sections[s["link"]]
+                      with open(path, "rb") as f:
+                          f.seek(strh["offset"])
+                          sstr = f.read(strh["size"])
+                          f.seek(s["offset"])
+                          sraw = f.read(s["size"])
+                      entsz = s["entsize"] or 24
+                      for i in range(s["size"] // entsz):
+                          st_name, st_info, st_other, st_shndx, st_value, st_size = struct.unpack_from("<IBBHQQ", sraw, i * entsz)
+                          if st_shndx == 0 and st_name != 0:
+                              nm = read_str_from(sstr, st_name)
+                              dynsym_undef_all.append(nm)
+                              if (st_info >> 4) == 1:
+                                  dynsym_undef_global.append(nm)
+                      break
+
+              link_summary = {
+                  "has_pt_interp": interp_path is not None,
+                  "interp_path": interp_path,
+                  "dt_needed": dt_needed,
+                  "undef_dynsym_count": len(dynsym_undef_all),
+                  "undef_dynsym_stb_global": len(dynsym_undef_global),
+                  "pthread_undef_names": sorted(set(x for x in dynsym_undef_all if "pthread" in x)),
+                  "undef_dynsym_names_sample": sorted(set(dynsym_undef_all))[:100],
+              }
+
+              func_entries = []
+              total_syms = 0
+              if symtab is not None and symtab["size"] > 0:
+                  strtab = sections[symtab["link"]]
+                  with open(path, "rb") as f:
+                      f.seek(strtab["offset"])
+                      strs = f.read(strtab["size"])
+                      f.seek(symtab["offset"])
+                      raw = f.read(symtab["size"])
+                  entsz = symtab["entsize"] or 24
+                  n = symtab["size"] // entsz
+                  total_syms = n
+                  for i in range(n):
+                      st_name, st_info, st_other, st_shndx, st_value, st_size = struct.unpack_from("<IBBHQQ", raw, i * entsz)
+                      stype = st_info & 0xF
+                      if stype != 2 or st_shndx == 0 or st_size == 0:
+                          continue
+                      off = vaddr_to_off(st_value, st_size)
+                      if off is None or off + st_size > os.path.getsize(path):
+                          continue
+                      with open(path, "rb") as f:
+                          f.seek(off)
+                          body = f.read(st_size)
+                      name_end = strs.find(b"\x00", st_name)
+                      if name_end < 0:
+                          name_end = len(strs)
+                      name = strs[st_name:name_end].decode("utf-8", "replace")
+                      func_entries.append((name, st_size, sha256_bytes(body), st_shndx, st_value))
+
+              text_secs = [s for s in sec_info if s["name"] == ".text" or s["name"].startswith(".text.")]
+              return {
+                  "path": path, "sections": sec_info, "sym_source": sym_source,
+                  "total_syms": total_syms, "func_entries": func_entries,
+                  "load_segments": len(load_segs),
+                  "link": link_summary,
+              }
+
+
+          def compare_pair(pa, pb, key):
+              size_a = os.path.getsize(pa)
+              size_b = os.path.getsize(pb)
+              differing_bytes = 0
+              first_offsets = []
+              off = 0
+              with open(pa, "rb") as fa, open(pb, "rb") as fb:
+                  while True:
+                      ca = fa.read(4 * 1024 * 1024)
+                      cb = fb.read(4 * 1024 * 1024)
+                      if not ca and not cb:
+                          break
+                      if ca != cb:
+                          n = min(len(ca), len(cb))
+                          for sub in range(0, n, 256):
+                              sa = ca[sub:sub + 256]
+                              sb = cb[sub:sub + 256]
+                              if sa != sb:
+                                  for i in range(len(sa)):
+                                      if sa[i] != sb[i]:
+                                          differing_bytes += 1
+                                          if len(first_offsets) < 20:
+                                              first_offsets.append({"offset": off + sub + i, "byte_a": sa[i], "byte_b": sb[i]})
+                          differing_bytes += abs(len(ca) - len(cb))
+                      off += max(len(ca), len(cb))
+
+              ea = parse_elf(pa)
+              eb = parse_elf(pb)
+              map_a = {s["name"]: s for s in ea["sections"] if s["name"]}
+              map_b = {s["name"]: s for s in eb["sections"] if s["name"]}
+              names = sorted(set(map_a) | set(map_b))
+              sec_rows = []
+              for n in names:
+                  sa = map_a.get(n)
+                  sb = map_b.get(n)
+                  if sa is None or sb is None:
+                      sec_rows.append({
+                          "name": n, "present_before": sa is not None, "present_after": sb is not None,
+                          "size_a": sa["size"] if sa else 0, "size_b": sb["size"] if sb else 0,
+                          "sha256_a": sa["sha256"] if sa else None, "sha256_b": sb["sha256"] if sb else None,
+                          "equal": False, "diff_bytes": None,
+                      })
+                      continue
+                  equal = (sa["type"] == sb["type"] and sa["size"] == sb["size"] and sa["sha256"] == sb["sha256"])
+                  diff_b = 0 if equal else None
+                  if sa["type"] == 1 and sb["type"] == 1 and not equal:
+                      with open(pa, "rb") as fa, open(pb, "rb") as fb:
+                          fa.seek(sa["offset"]); fb.seek(sb["offset"])
+                          ba = fa.read(sa["size"]); bb = fb.read(sb["size"])
+                      m = min(len(ba), len(bb))
+                      diff_b = sum(1 for i in range(m) if ba[i] != bb[i]) + abs(len(ba) - len(bb))
+                  sec_rows.append({
+                      "name": n, "present_before": True, "present_after": True,
+                      "type_a": sa["type"], "type_b": sb["type"],
+                      "size_a": sa["size"], "size_b": sb["size"],
+                      "sha256_a": sa["sha256"], "sha256_b": sb["sha256"],
+                      "equal": equal, "diff_bytes": diff_b,
+                  })
+
+              text_rows = [r for r in sec_rows if r["name"] == ".text" or r["name"].startswith(".text.")]
+              t_a = map_a.get(".text")
+              t_b = map_b.get(".text")
+              text_cmp = {
+                  "sections_checked": len(text_rows),
+                  "all_text_equal": all(r["equal"] for r in text_rows) and len(text_rows) > 0,
+                  "dot_text_sha256_a": t_a["sha256"] if t_a else None,
+                  "dot_text_sha256_b": t_b["sha256"] if t_b else None,
+                  "dot_text_size_a": t_a["size"] if t_a else None,
+                  "dot_text_size_b": t_b["size"] if t_b else None,
+                  "dot_text_equal": bool(t_a and t_b and t_a["sha256"] == t_b["sha256"] and t_a["size"] == t_b["size"]),
+              }
+
+              ca = collections.Counter((n, sz, h) for (n, sz, h, sh, v) in ea["func_entries"])
+              cb = collections.Counter((n, sz, h) for (n, sz, h, sh, v) in eb["func_entries"])
+              names_a = collections.Counter(n for (n, sz, h, sh, v) in ea["func_entries"])
+              names_b = collections.Counter(n for (n, sz, h, sh, v) in eb["func_entries"])
+              n_both_names = len(set(names_a) & set(names_b))
+              n_only_a = len(set(names_a) - set(names_b))
+              n_only_b = len(set(names_b) - set(names_a))
+              matched_by_name = sum(min(names_a[k], names_b[k]) for k in set(names_a) & set(names_b))
+              equal_count = sum((ca & cb).values())
+              total_a = sum(ca.values())
+              total_b = sum(cb.values())
+              diff_count = max(total_a, total_b) - equal_count
+              minus = list((ca - cb).elements())
+              plus = list((cb - ca).elements())
+              diff_names_sorted = sorted(set([x[0] for x in minus] + [x[0] for x in plus]))
+              differing_examples = []
+              for nm in diff_names_sorted[:40]:
+                  a_sz = sorted(set(sz for (n2, sz, h) in minus if n2 == nm))[:6]
+                  b_sz = sorted(set(sz for (n2, sz, h) in plus if n2 == nm))[:6]
+                  differing_examples.append({"name": nm, "sizes_only_before": a_sz, "sizes_only_after": b_sz})
+
+              return {
+                  "key": key,
+                  "link_a": ea["link"], "link_b": eb["link"],
+                  "size_a": size_a, "size_b": size_b,
+                  "sha256_a": sha256_file(pa), "sha256_b": sha256_file(pb),
+                  "byte_equal": size_a == size_b and differing_bytes == 0,
+                  "differing_bytes": differing_bytes,
+                  "first_offsets": first_offsets,
+                  "sections": sec_rows,
+                  "sections_total": len(sec_rows),
+                  "sections_equal": sum(1 for r in sec_rows if r["equal"]),
+                  "sections_differing_names": [r["name"] for r in sec_rows if not r["equal"]],
+                  "text": text_cmp,
+                  "funcs": {
+                      "sym_source_a": ea["sym_source"], "sym_source_b": eb["sym_source"],
+                      "symtab_entries_a": ea["total_syms"], "symtab_entries_b": eb["total_syms"],
+                      "funcs_before": total_a, "funcs_after": total_b,
+                      "distinct_names_before": len(names_a), "distinct_names_after": len(names_b),
+                      "names_in_both": n_both_names, "names_only_before": n_only_a, "names_only_after": n_only_b,
+                      "funcs_matched_by_name": matched_by_name,
+                      "funcs_byte_equal_count": equal_count,
+                      "funcs_differing_count": diff_count,
+                      "differing_name_count": len(diff_names_sorted),
+                      "differing_examples": differing_examples,
+                      "all_differing_names": diff_names_sorted[:2000],
+                  },
+              }
+
+
+          builds = {}
+          for lbl in LABELS:
+              root = os.path.join(rt, "builds", lbl)
+              bp = os.path.join(root, "out", "bdc")
+              with open(os.path.join(root, "wall_seconds")) as f:
+                  wall_s = int(f.read().strip())
+              with open(os.path.join(root, "rc")) as f:
+                  rc = int(f.read().strip())
+              with open(os.path.join(root, "version.txt"), encoding="utf-8") as f:
+                  ver = f.read().strip()
+              guide_ok = os.path.exists(os.path.join(root, "guide-list.ok"))
+              builds[lbl] = {
+                  "label": lbl,
+                  "wall_seconds": wall_s,
+                  "rc": rc,
+                  "size": os.path.getsize(bp),
+                  "sha256": sha256_file(bp),
+                  "version": ver,
+                  "guide_list_ok": guide_ok,
+              }
+
+          pair_results = {}
+          for a, b, key in PAIRS:
+              pair_results[key] = compare_pair(os.path.join(rt, "builds", a, "out", "bdc"), os.path.join(rt, "builds", b, "out", "bdc"), key)
+              pr = pair_results[key]
+              print("PAIR %s: byte_equal=%s size=%d/%d diff_bytes=%d text_equal=%s funcs=%d/%d equal=%d diff=%d" % (
+                  key, pr["byte_equal"], pr["size_a"], pr["size_b"], pr["differing_bytes"],
+                  pr["text"]["all_text_equal"], pr["funcs"]["funcs_before"], pr["funcs"]["funcs_after"],
+                  pr["funcs"]["funcs_byte_equal_count"], pr["funcs"]["funcs_differing_count"]))
+
+          with open(os.path.join(rt, "gen-a", "cfg.bd.stats.json"), encoding="utf-8") as f:
+              cfg_stats = json.load(f)
+
+          with open(os.path.join(rt, "meta", "base-cfg.sha256")) as f:
+              base_cfg_sha_line = f.read().strip()
+          cfg_before_sha = base_cfg_sha_line.split()[0]
+          cfg_after_sha = sha256_file(os.path.join(rt, "gen-a", "cfg.bd"))
+
+          targets = ["Root", "Arg", "Op", "Catch", "Term", "SplicedArg"]
+          show_info = {}
+          os.makedirs(os.path.join(report, "expanded-a"), exist_ok=True)
+          for t in targets:
+              with open(os.path.join(rt, "exp-a", t + ".wall_ms")) as f:
+                  wa = int(f.read().strip())
+              with open(os.path.join(rt, "exp-b", t + ".wall_ms")) as f:
+                  wb = int(f.read().strip())
+              pja = os.path.join(rt, "exp-a", t + ".json")
+              pjb = os.path.join(rt, "exp-b", t + ".json")
+              with open(os.path.join(rt, "meta", "raw-json-equal-" + t)) as f:
+                  raw_eq = f.read().strip() == "true"
+              show_info[t] = {
+                  "wall_ms_a": wa, "wall_ms_b": wb,
+                  "raw_json_equal": raw_eq,
+                  "json_sha256_a": sha256_file(pja), "json_sha256_b": sha256_file(pjb),
+              }
+              shutil.copyfile(pja, os.path.join(report, "expanded-a", t + ".json"))
+
+          base_sha = open(os.path.join(rt, "meta", "base_sha")).read().strip()
+          head_sha = open(os.path.join(rt, "meta", "head_sha")).read().strip()
+          clang_path = open(os.path.join(rt, "meta", "clang23.path")).read().strip()
+          with open(os.path.join(rt, "meta", "clang23.version"), encoding="utf-8") as f:
+              clang_ver = f.read().splitlines()[0]
+          env_common = open(os.path.join(rt, "meta", "build-common-env.txt")).read().split()
+
+          w1_delta = {}
+          w1p = os.path.join(report, "w1-delta.json")
+          if os.path.exists(w1p):
+              with open(w1p, encoding="utf-8") as f:
+                  w1_delta = json.load(f)
+
+          committed_match = open(os.path.join(rt, "meta", "committed_match")).read().strip() == "1"
+          enforce_mode = os.environ.get("ENFORCE_COMMITTED_MATCH", "0")
+
+          comp = {
+              "base_sha": base_sha,
+              "head_sha": head_sha,
+              "enforce_committed_match": enforce_mode,
+              "committed_matches_fresh_generator": committed_match,
+              "clang": {"path": clang_path, "version_line": clang_ver},
+              "build_common_env": env_common,
+              "base_bdc": {
+                  "version": open(os.path.join(rt, "meta", "base-bdc.version")).read().strip(),
+                  "wall_seconds": int(open(os.path.join(rt, "meta", "base-bdc.wall_s")).read().strip()),
+              },
+              "cfg": {
+                  "before_sha256": cfg_before_sha,
+                  "after_sha256": cfg_after_sha,
+                  "before_source_sha256_base_repo": base_cfg_sha_line,
+                  "stats": cfg_stats,
+              },
+              "show": show_info,
+              "builds": builds,
+              "pairs": pair_results,
+          }
+
+          with open(os.path.join(report, "comparison.json"), "w", encoding="utf-8") as f:
+              json.dump(comp, f, indent=2, sort_keys=True)
+
+          shutil.copyfile(os.path.join(rt, "gen-a", "cfg.bd"), os.path.join(report, "cfg.generated.bd"))
+          if os.path.exists(os.path.join(rt, "meta", "build-common-env.txt")):
+              shutil.copyfile(os.path.join(rt, "meta", "build-common-env.txt"), os.path.join(report, "build-common-env.txt"))
+          for fn in os.listdir(os.path.join(rt, "logs")):
+              src = os.path.join(rt, "logs", fn)
+              if os.path.isfile(src):
+                  shutil.copyfile(src, os.path.join(report, fn))
+
+          md = []
+          md.append("# W6 pilot proof: MapIds pre-expansion before/after comparison")
+          md.append("")
+          md.append("- Base commit: `%s`" % base_sha)
+          md.append("- Pilot branch head checked out (generator run tree): `%s`" % head_sha)
+          md.append("- `ENFORCE_COMMITTED_MATCH`: `%s`; committed `compiler/cfg/cfg.bd` equals fresh generator output: `%s`" % (enforce_mode, committed_match))
+          md.append("- Base `bdc-final` (built once by pinned seed from clean base tree and used as the compiler for ALL six before/after builds): `%s`" % comp["base_bdc"]["version"])
+          md.append("- Clang C compiler pinned via `BDC_CC`: `%s` (`%s`)" % (clang_path, clang_ver))
+          md.append("- Deterministic env on every closure build: `%s`" % (" ".join(env_common)))
+          md.append("- Fresh `--db` and fresh workspace copy per build (no DB/workspace reuse); each produced binary ran `--version` and `guide list` successfully.")
+          md.append("")
+          md.append("## `cfg.bd` rewrite size and hashes")
+          md.append("")
+          md.append("| Metric | Value |")
+          md.append("|---|---:|")
+          md.append("| Original lines | %d |" % cfg_stats["orig_lines"])
+          md.append("| New lines | %d |" % cfg_stats["new_lines"])
+          md.append("| Added lines | %d |" % cfg_stats["added_lines"])
+          md.append("| Original bytes | %d |" % cfg_stats["orig_bytes"])
+          md.append("| New bytes | %d |" % cfg_stats["new_bytes"])
+          md.append("| Added bytes | %d |" % cfg_stats["added_bytes"])
+          md.append("| Inert `@bloody.cfg.MapIds(scope: true)` field attrs retained | %d |" % cfg_stats["scope_attr_remaining"])
+          md.append("")
+          md.append("- Base `cfg.bd` sha256: `%s`" % cfg_before_sha)
+          md.append("- Generated `cfg.bd` sha256: `%s`" % cfg_after_sha)
+          md.append("- Edited `@derive` lines (1-based, line count above EOF unchanged): `%s`" % ", ".join(str(x) for x in cfg_stats["edited_lines_1based"]))
+          for ln, b, a in cfg_stats["edited_before_after"]:
+              md.append("  - line %d: `%s` -> `%s`" % (ln, b.strip(), a.strip()))
+          md.append("")
+          md.append("## `show --expanded` determinism across independent fresh DBs")
+          md.append("")
+          md.append("| Target | Wall ms run A | Wall ms run B | Raw JSON byte-equal A/B | Run A JSON sha256 |")
+          md.append("|---|---:|---:|---|---|")
+          for t in targets:
+              s = show_info[t]
+              md.append("| `bloody.cfg.%s` | %d | %d | %s | `%s` |" % (t, s["wall_ms_a"], s["wall_ms_b"], s["raw_json_equal"], s["json_sha256_a"]))
+          md.append("- Generated `cfg.bd` from `exp-a` and `exp-b` are byte-identical (`cmp -s` passed in generator step).")
+          md.append("")
+          md.append("## Six closure builds")
+          md.append("")
+          md.append("| Build label | Mode | Wall seconds | Size (bytes) | Exit code | `--version` | `guide list` | SHA-256 |")
+          md.append("|---|---|---:|---:|---:|---|---|---|")
+          modes_desc = {
+              "before-dev-1": "--dev --lto=off", "before-dev-2": "--dev --lto=off",
+              "after-dev-1": "--dev --lto=off", "after-dev-2": "--dev --lto=off",
+              "before-strip": "--release --strip-blame --lto=off", "after-strip": "--release --strip-blame --lto=off",
+          }
+          for lbl in LABELS:
+              b = builds[lbl]
+              md.append("| `%s` | `%s` | %d | %d | %d | `%s` | %s | `%s` |" % (lbl, modes_desc[lbl], b["wall_seconds"], b["size"], b["rc"], b["version"], b["guide_list_ok"], b["sha256"]))
+          md.append("")
+
+          pair_titles = {
+              "control_before_dev": "Determinism control: `before-dev-1` vs `before-dev-2`",
+              "control_after_dev": "Determinism control: `after-dev-1` vs `after-dev-2`",
+              "default_dev_before_after": "Primary default build comparison: `before-dev-1` vs `after-dev-1` (`--dev --lto=off`)",
+              "release_strip_blame_before_after": "`--strip-blame` release comparison: `before-strip` vs `after-strip` (`--release --strip-blame --lto=off`)",
+          }
+          for key in ["control_before_dev", "control_after_dev", "default_dev_before_after", "release_strip_blame_before_after"]:
+              pr = pair_results[key]
+              fstats = pr["funcs"]
+              md.append("## %s" % pair_titles[key])
+              md.append("")
+              md.append("- Whole binary byte-identical (`cmp -s` semantics): **%s**" % pr["byte_equal"])
+              md.append("- Binary sizes: `%d` vs `%d` bytes; differing byte positions across the whole file: `%d`" % (pr["size_a"], pr["size_b"], pr["differing_bytes"]))
+              md.append("- Whole `.text` section byte-equal: **%s** (all `.text*` sections equal: **%s**); `.text` size `%s` vs `%s`" % (pr["text"]["dot_text_equal"], pr["text"]["all_text_equal"], pr["text"]["dot_text_size_a"], pr["text"]["dot_text_size_b"]))
+              md.append("- `.text` sha256 before: `%s`" % pr["text"]["dot_text_sha256_a"])
+              md.append("- `.text` sha256 after:  `%s`" % pr["text"]["dot_text_sha256_b"])
+              md.append("- Defined sized `STT_FUNC` bodies (symbol table `%s` / `%s`): before `%d`, after `%d`, matched by symbol name `%d`, byte-identical `(name, size, sha256)` bodies `%d`, differing/unmatched bodies `%d` (distinct differing symbol names `%d`, only-before names `%d`, only-after names `%d`)." % (
+                  fstats["sym_source_a"], fstats["sym_source_b"], fstats["funcs_before"], fstats["funcs_after"], fstats["funcs_matched_by_name"], fstats["funcs_byte_equal_count"], fstats["funcs_differing_count"], fstats["differing_name_count"], fstats["names_only_before"], fstats["names_only_after"]))
+              md.append("- ELF sections equal: `%d / %d`; differing section names: `%s`" % (pr["sections_equal"], pr["sections_total"], ", ".join(pr["sections_differing_names"])))
+              la, lb = pr["link_a"], pr["link_b"]
+              md.append("- ELF dynamic link baseline/after: `PT_INTERP` `%s` / `%s`; `DT_NEEDED` before `%s` after `%s`; undefined named `.dynsym` entries before/after `%s` / `%s`; `STB_GLOBAL` undefined `.dynsym` before/after `%s` / `%s`; undefined `pthread*` names before `%s` after `%s`." % (la["interp_path"], lb["interp_path"], la["dt_needed"], lb["dt_needed"], la["undef_dynsym_count"], lb["undef_dynsym_count"], la["undef_dynsym_stb_global"], lb["undef_dynsym_stb_global"], la["pthread_undef_names"][:12], lb["pthread_undef_names"][:12]))
+              if fstats["differing_examples"]:
+                  md.append("- First differing function names and sizes:")
+                  for ex in fstats["differing_examples"][:20]:
+                      md.append("  - `%s` (sizes only before %s, only after %s)" % (ex["name"], ex["sizes_only_before"], ex["sizes_only_after"]))
+              md.append("")
+              md.append("| ELF section | Size before | Size after | Differing bytes (PROGBITS) | Byte-equal (PROGBITS hash / NOBITS size) |")
+              md.append("|---|---:|---:|---:|---|")
+              for r in pr["sections"]:
+                  if r["name"] in (".text", ".rodata", ".data", ".bss", ".eh_frame", ".eh_frame_hdr", ".gcc_except_table", ".rela.dyn", ".rela.plt", ".dynsym", ".dynstr", ".symtab", ".strtab", ".data.rel.ro", ".got", ".init_array", ".fini_array", ".note.gnu.build-id", ".comment") or not r["equal"]:
+                      md.append("| `%s` | %d | %d | %s | %s |" % (r["name"], r["size_a"], r["size_b"], r["diff_bytes"] if r["diff_bytes"] is not None else "n/a", r["equal"]))
+              md.append("")
+
+          md.append("## Why default non-`strip-blame` binaries can differ in non-code metadata while bit-stable code is identical")
+          md.append("")
+          md.append("1. Default builds request `SourceRequest.Traps` (`compiler/drive/qv2/artifacts.bd:188-191`), which builds `UnitSource { file, line = anchor.start_line, expr_locs }` (`compiler/drive/qv2/import.bd:864-909`). Before pre-expansion those `UnitSource` records for the six impls come from synthetic derive stubs and their synthetic source maps (`compiler/ingest/frozen_bind/unit_bind.bd:557-596`); after pre-expansion they come from written `impl` items whose spans sit at the end of `compiler/cfg/cfg.bd` (lines ~597+).")
+          md.append("2. Located trap metadata emits `\"file:line\"` C strings (`loc_symbol`, `@.loc_<hex>`), located site symbols (`@.lsite_<hash>`), and 12-byte `SITE_LOCATED_EXPR` records (`compiler/codegen/sites.bd:13-105`), and code materializes addresses of site records (`compiler/llvm/body/ops.bd:44-67` and native `compiler/asm/native/emit.bd:34-57`). Thus non-`strip-blame` `.rodata`/trap-data bytes — and any instruction immediates holding addresses of relocated site objects — can change without any change to program semantics.")
+          md.append("3. `--release --strip-blame` sets `LocateMode.Strip` (`compiler/codegen/source_meta.bd:5-8`, `cli_parse.bd:536-540`), collapsing every trap site to `@.site_anon` and blame references to `@.fn_anon` / `SITE_EXPR_NONE`. Combined with preserved `DefName {pkg, ns, label}` sets (hence identical store `DefId` ranks, `LinkUnit.id` `u.id` sort order, and `close_symbol` symbol names — `compiler/query/close.bd:203-237`, `compiler/query/closed_bundle.bd:820`), `derive_site = .None` byte `0` in `put_impl` (`compiler/codec/items.bd:24-36`), and `print_open` `codec.encode` round-trip guarantees (`compiler/print/items_tests.bd:651-656`), linked machine code is expected bit-identical.")
+          md.append("4. Store `DefContent` K2 blobs for the impl rows do change by design (`FormSidecar.owner` `.Marker` vs `.WrittenHead`, `derive_site` `.Some` vs `.None`, `FormSidecar.op_params`); those are internal K2 store/cache records (`compiler/query/schema.bd:554-577`), not linked binary code, and `Def.derived` / `TextSpan`s are never encoded into `canon`.")
+          md.append("")
+
+          with open(os.path.join(report, "W6-PILOT-COMPARISON.md"), "w", encoding="utf-8") as f:
+              f.write("\n".join(md) + "\n")
+
+          print("Wrote comparison.json and W6-PILOT-COMPARISON.md.")
+          PYEOF
+          python3 "$RUNNER_TEMP/compare.py" "$RUNNER_TEMP" "$RUNNER_TEMP/report" 2>&1 | tee "$RUNNER_TEMP/logs/compare.log"
+          cp "$RUNNER_TEMP/logs/compare.log" "$RUNNER_TEMP/report/compare.log"
+          cat "$RUNNER_TEMP/report/W6-PILOT-COMPARISON.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/report/w1-delta.md" ]; then
+            printf '\n\n' >> "$GITHUB_STEP_SUMMARY"
+            cat "$RUNNER_TEMP/report/w1-delta.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload proof output report and diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: w6-pilot-proof-output
+          path: ${{ runner.temp }}/report
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Objective green gate on bit-stable comparison and construct deltas
+        if: always()
+        shell: bash
+        env:
+          GEN_OUTCOME: ${{ steps.gen.outcome }}
+          MATCH_OUTCOME: ${{ steps.match.outcome }}
+          W1_OUTCOME: ${{ steps.w1.outcome }}
+          BUILDS_OUTCOME: ${{ steps.builds.outcome }}
+          COMPARE_OUTCOME: ${{ steps.compare.outcome }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/gate.py" <<'PYEOF'
+          import json
+          import os
+          import sys
+
+          rt = os.environ["RUNNER_TEMP"]
+          report = os.path.join(rt, "report")
+          outcomes = {
+              "gen": os.environ.get("GEN_OUTCOME"),
+              "match": os.environ.get("MATCH_OUTCOME"),
+              "w1": os.environ.get("W1_OUTCOME"),
+              "builds": os.environ.get("BUILDS_OUTCOME"),
+              "compare": os.environ.get("COMPARE_OUTCOME"),
+          }
+          failures = []
+          for k, v in outcomes.items():
+              ok = v == "success"
+              print("step outcome %-8s = %s (%s)" % (k, v, "OK" if ok else "FAIL"))
+              if not ok:
+                  failures.append("step %s outcome %s" % (k, v))
+
+          comp_path = os.path.join(report, "comparison.json")
+          w1_path = os.path.join(report, "w1-delta.json")
+
+          if os.path.exists(comp_path):
+              comp = json.load(open(comp_path, encoding="utf-8"))
+              enforce = os.environ.get("ENFORCE_COMMITTED_MATCH", "0")
+              cm = comp.get("committed_matches_fresh_generator")
+              print("committed_match: enforce=%s value=%s" % (enforce, cm))
+              if enforce == "1" and not cm:
+                  failures.append("committed cfg.bd != fresh generator output while ENFORCE_COMMITTED_MATCH=1")
+
+              for key in ("control_before_dev", "control_after_dev"):
+                  pr = comp["pairs"][key]
+                  ok = pr["byte_equal"]
+                  print("%s byte_equal=%s (%s)" % (key, ok, "OK" if ok else "FAIL"))
+                  if not ok:
+                      failures.append("%s determinism control failed" % key)
+
+              for key in ("default_dev_before_after", "release_strip_blame_before_after"):
+                  pr = comp["pairs"][key]
+                  text_ok = pr["text"]["dot_text_equal"] and pr["text"]["all_text_equal"]
+                  fstats = pr["funcs"]
+                  f_ok = (fstats["funcs_differing_count"] == 0 and
+                          fstats["funcs_byte_equal_count"] == fstats["funcs_before"] == fstats["funcs_after"])
+                  full_eq = pr["byte_equal"]
+                  print("%s: byte_equal(full)=%s text_equal=%s funcs_equal=%s (before=%s after=%s equal=%s diff=%s) (%s)" % (
+                      key, full_eq, text_ok, f_ok, fstats["funcs_before"], fstats["funcs_after"],
+                      fstats["funcs_byte_equal_count"], fstats["funcs_differing_count"],
+                      "OK" if (text_ok and f_ok) else "FAIL"))
+                  if not text_ok:
+                      failures.append("%s .text section not byte-identical" % key)
+                  if not f_ok:
+                      failures.append("%s FUNC bodies not all byte-identical (%s differing)" % (key, fstats["funcs_differing_count"]))
+          else:
+              failures.append("comparison.json missing")
+
+          if os.path.exists(w1_path):
+              w1 = json.load(open(w1_path, encoding="utf-8"))
+              ok = w1.get("ok") is True and w1.get("rows_before") == 1529 and w1.get("rows_after") == 1529
+              print("w1_delta ok=%s (%s)" % (w1.get("ok"), "OK" if ok else "FAIL"))
+              if not ok:
+                  failures.append("W1 inventory delta check not ok")
+          else:
+              failures.append("w1-delta.json missing")
+
+          if failures:
+              print("GATE FAILED:")
+              for f in failures:
+                  print("  - " + f)
+              sys.exit(1)
+
+          print("GATE PASSED: determinism controls byte-identical, .text and all FUNC bodies byte-identical for both before/after pairs, committed-match rule satisfied, W1 MapIds 6->0 and other 23 canonical families unchanged.")
+          PYEOF
+          python3 "$RUNNER_TEMP/gate.py"
