@@ -187,6 +187,19 @@ and the most recent `main` run finished it:
   (about 76% of 16 GB in use at the lowest point), and Depot's output does not
   give its formula, so the 99.7% is not a margin estimate.
 
+Additional `main` confirmations after `ps_drlhl0hlx0`:
+- `ps_nw8tgznlxs` (push to `main`, commit `b87b0d37`, `compiler-tests` attempt `96h9bcc42l`)
+  and PR #7 head run `cg20q0nrgp` (attempt `pl8mpq5hct`, also 615/615 + 14/14 PR-touched green).
+- `main` run `ps_k55kpclxhf` (push to `main`, merge commit `7453557a` after PR #7), job
+  `ci.yml:compiler-tests`, attempt `zxr0490slr`, conclusion **success**: focused `dev_arm64`
+  74/74, `query` 850/850, `store_v2` 163/163, `extra` 154/154, and `needs {}` check 1/1 =
+  **1,242/1,242 passed** (0 failed, 0 skipped, 0 refused). `ci.yml` `ci-merge-gate` is
+  `skipped` on `push` by design (`if:` requires `event_name == 'pull_request'`), and all 12
+  jobs it gates on (`check`, `migration-audit`, `scope`, `stage1-build`, `apps-check`,
+  `compiler-build`, `compiler-tests`, `k2-stage2`, `k2-stage2-macos`, `ui-preview`,
+  `everyday-bench`, `install-test-macos`) succeeded on `main` in this run, alongside
+  `skill-drift` (`xhfnp17fss`, 23/23) and `warm-apt-cache` (`48wlctdtsr`).
+
 The margin is therefore real but thin: one run is one data point, and the
 `query` chunk is the closest approach. C1 requires only one green run with the
 sampler attached, which this is. Keep the sampler lines, and treat a red
@@ -195,24 +208,37 @@ split the chunk, and do not raise the timeout.
 
 ### Deterministic rebuild of `bdc-final` (closed 2026-12-26, plan C8)
 
-- Workflow: `.depot/workflows/bdc-final-determinism.yml`, dispatch only. Run `wqt2sp6bfh`,
-  job `rebuild-and-compare`, attempt `zk2bt5f1pj`, on `depot-ubuntu-24.04-4`. Conclusion
-  **success**, 06:16:16 to 06:20:33 UTC. Commit `45dedd5d` on `migration/phase-2-execute`.
+- Workflow: `.depot/workflows/bdc-final-determinism.yml`, dispatch only.
+  - Branch run `wqt2sp6bfh`, job `rebuild-and-compare`, attempt `zk2bt5f1pj`, on
+    `depot-ubuntu-24.04-4`. Conclusion **success**, 06:16:16 to 06:20:33 UTC. Commit
+    `45dedd5d` on `migration/phase-2-execute`.
+  - **`main` run `89ldhb634t`**, job `rebuild-and-compare`, attempt `pl5n0rqlzq`, on
+    `depot-ubuntu-24.04-4`. Conclusion **success**. Commit `b87b0d37799b4b7efd86677dc0a929150510a6a9`
+    on `main` — closing C8's original branch-only caveat.
 - To repeat it on a branch: `depot ci dispatch --repo awfixer/bloody --workflow bdc-final-determinism.yml --ref <branch>`.
   It builds twice, compares the binaries, and publishes nothing.
 - Each build calls the `build-bdc-final` action. The job sets `SOURCE_DATE_EPOCH=0`,
   `BDC_OBJ_CACHE=0`, `BDC_CPU=x86-64` and `BDC_LTO=off`, the W7 environment.
-- Result: **byte-identical.** Both builds are 122,231,648 bytes, SHA-256
+- Result: **byte-identical in every run.** In both `wqt2sp6bfh` and `89ldhb634t`, the two
+  builds are 122,231,648 bytes, SHA-256
   `d65853410dda425e1f338a1c1279c71625a5aad0cdc680c0b2455a350a81a1d1`, and report
-  `bdc 0.0.21 (#12ef2890, store vintage #b3c8c409)`.
-- Artifacts that differ: none. So the W7 named-fallback list (O3) is empty for `bdc-final`.
+  `bdc 0.0.21 (#12ef2890, store vintage #b3c8c409)`. A third independent clean-store
+  seed-bridge build on `main` at `7453557a` (`build-bdc-final` attempt `gt0chcl28b` in run
+  `ps_k55kpclxhf`) also produced SHA-256 `d65853410dda425e1f338a1c1279c71625a5aad0cdc680c0b2455a350a81a1d1`
+  and published release asset tag `bdc-final-7453557abf4b` (`bdc 0.0.21 (#12ef2890, store vintage #b3c8c409)`).
+- Artifacts that differ: none. So the W7 named-fallback list (O3) is empty for `bdc-final`
+  (measured, not assumed — see `bootstrap/verify/PLAN.md` when W7 lands).
 - Limits of this result:
-  - Both builds ran one after the other in one job, on one runner. The result shows
-    repeatability on that runner, not reproducibility across machines.
-  - The branch head was built, not `main`. The plan asks for `main`, and this branch is not
-    merged there. Both builds used the same commit.
+  - Within each job the two builds ran sequentially on one runner. Across independent jobs
+    and independent Depot runners (`wqt2sp6bfh` on `45dedd5d` and `89ldhb634t` on `main`
+    `b87b0d37`, plus `build-bdc-final` `gt0chcl28b` on `main` `7453557a`), all independent
+    executions produced the exact same binary hash, so cross-runner byte identity also held
+    for these three observed runs (not only same-runner repeatability). This is three
+    measured runs, not a proof that every future change preserves determinism.
   - `BDC_CPU` and `BDC_LTO` reach the seed bridge build through the job environment. This check
     does not show that the pinned seed (v0.0.21) reads them.
+  - Scope proven is Linux x86-64 `bdc-final` under the four pinned variables. Other targets
+    follow Phase 3 slice 10 per D8.
 
 ### Internal variant rename and hash inputs (C5, plan section 2)
 
@@ -268,31 +294,50 @@ split the chunk, and do not raise the timeout.
   `51918341157` were cancelled by later pushes. Run `51919489377` was cancelled by the
   agent, which should have asked first.
 
-### Pre-existing test failures on `main` (found in PR #6)
+### Pre-existing test failures on `main` and 1b test regressions (closed 2026-12-26)
 
-Two test files fail on `main`'s code. Neither is in the focused `compiler-tests` selection (C1)
-or in the Phase 1a list (C3), so `main`'s CI never ran them. Both are fixed on this branch. The
-PR-head run recorded in `PHASE-1A-REPORT.md` must confirm them.
+All items below are fixed and verified in CI. Neither file was in the focused
+`compiler-tests` selection (C1) or the Phase 1a list (C3), which is why `main`'s CI had
+never run them before Phase 2.
 
-- **`compiler/drive/profile/alloc_tests.bd`:** `pa_has_u64_site` required `s.loc` to contain
-  `.bdc:`. Locations are `<file>:<line>` and the sources are `.bd`, so no site could match, and the
-  three positive asserts (lines 644, 658, 695) could not pass. The `.bdc:` form came from the Phase
-  1b rename (`53663005`). Fixed to `.bd:`. The failing run on `main` is not recorded here.
-- **`compiler/drive/std_derive_vm_parity_tests.bd`:** the test asserted `pure_count > 0` (line
-  1386). A deriver is stubbed when it is compiled for `Mode.Vm`
-  (`compiler/query/stage/expand/wire.bd`), and VM is the default (`comptime_mode_of` in
-  `compiler/comptime/pipeline.bd`), so every deriver has host stubs and the count is 0. Probe run
-  `1xz4x0n39l` (`phase1a-suites.yml`, `sha=832317726fc2`, job `j37t77dzqs`) failed this assertion on
-  `main`'s `bdc-final`: `0 <= 0`. The assertion now runs only outside `Mode.Vm`. The byte-for-byte
-  parity check still runs for every deriver in VM. The un-stubbed path has no coverage in the
-  default mode; a Native-mode run of this test is the follow-up.
+- **`compiler/drive/profile/alloc_tests.bd` (`pa_has_u64_site` location extension):** the
+  helper required `s.loc` to contain `.bdc:`. Locations are `<file>:<line>` and sources are
+  `.bd`, so no site could match. The `.bdc:` form came from Phase 1b `53663005` and was fixed
+  to `.bd:` on `migration/phase-2-execute` (merged in PR #6 `b87b0d37`).
+- **`compiler/drive/profile/alloc_tests.bd` (`put_hdr` profile header literal — second bug
+  found on PR #7):** `put_hdr` emitted a 36-byte ASCII header `blood.profile.stats.v1`
+  (`[i32; 36]`, loop `36u64`) while the post-1b profile reader expects 37-byte
+  `bloody.profile.stats.v1`. Fixed to `[i32; 37]` with byte sequence `98,108,111,111,100,121,...`
+  (`bloody...`) and loop `37u64` (PR #7 commit `104cd8f5`). Verified green: `alloc` 14/14 in
+  run `0kbdvrfp29` (attempt `7jd0381574`), PR #7 `compiler-tests` attempt `pl8mpq5hct` (run
+  `cg20q0nrgp`), and PR #7 head `7771998e` `compiler-tests`
+  (`l09hn5qnt5` — `ci.yml` on PR #7 all jobs green before merge; post-merge `main` C3
+  regression runs are cited in `PHASE-1A-REPORT.md` C3 table).
+- **`std/rt/buf_tests.bd` (`pool_env_limit_fd` no-NUL cap lengths, line ~1219):** the file was
+  renamed from `BLOOD_THREADS=12` (16 bytes) to `BDC_THREADS=12` (14 bytes) in Phase 1b but the
+  boundary caps stayed `16`/`17` (cap `16` returned the value instead of hitting the cap and
+  returning `0`). Fixed caps to `14` (hit cap → `0`) and `15` (EOF reached → `12`) and updated
+  comment (PR #7 commit `104cd8f5`). Verified green: `buf` 130/130 in `0kbdvrfp29` (attempt
+  `7jd0381574`, with `guard` 21/21 and `lockdep` 30/30 also 100% in that run — 195/195 total
+  across the four files), PR #7 `compiler-tests` `pl8mpq5hct` (PR-touched 615/615 + 14/14), and
+  `main` C3 runs in `PHASE-1A-REPORT.md`.
+- **`compiler/drive/std_derive_vm_parity_tests.bd` (`pure_count > 0` in `Mode.Vm`):** a deriver
+  is stubbed when compiled for `Mode.Vm` (`compiler/query/stage/expand/wire.bd`), and VM is
+  default (`comptime_mode_of` in `compiler/comptime/pipeline.bd`), so `pure_count` is 0 in VM.
+  Probe `1xz4x0n39l` (`j37t77dzqs`) failed `0 <= 0` on `main` before the fix. The assertion now
+  runs only outside `Mode.Vm` and byte-for-byte parity still runs in every mode. The original
+  follow-up ("un-stubbed path has no coverage in the default mode; a Native-mode run is the
+  follow-up") is **closed**: Native comptime runs via `phase1a-suites.yml` `comptime=native`
+  (`BDC_COMPTIME_NATIVE=1`, `Mode.Native` active, `pure_count > 0` asserted and passing) passed
+  2/2 in run `0g4n95f4vq` (attempt `0btvwpwjmw`) and in the `main` C3 Native run listed in
+  `PHASE-1A-REPORT.md`.
 
 ## Approved old-name exceptions
 
 - `ROADMAP.md` — migration plan describes old and new names.
 - `OLD_GUIDELINES.md` — archived pre-migration guidelines.
 - `LICENSE`, `UNICODE-LICENSE.txt` — legal text / original copyright notice.
-- `README.md` — deliberately credits the old `blood` base/repo.
+- `README.md` — top-level project README listed in `isHistoricalOrMeta` with `ROADMAP.md` and `OLD_GUIDELINES.md` (currently contains 0 whole-word `blood` tokens and links `ROADMAP.md`).
 - `migration/**` — mapping spec, migration tooling, reports, and exception
   fixtures contain old tokens by definition.
 - `tools/stage-bootstrap-ws.sh`, `tools/stage-bootstrap-ws-test.sh` — seed
@@ -327,25 +372,33 @@ PR-head run recorded in `PHASE-1A-REPORT.md` must confirm them.
 
 ## Deferred follow-ups
 
-- **Tool-release staging** (`.github/release/build.sh` for the Linux and macOS
-  tool archives in `release-tool.yml`, and the Win64 IR emit step in
-  `tool-windows-release.yml`): both still run the pinned `v0.0.21` seed
-  directly on a `workspace.bd` tree of `.bd` sources. The seed reads only
-  `.blood` manifests and sources, so the next tool release fails at `load`.
-  The tool scripts also derive the repository root from their own path and
-  read `apps/<app>/package.bd` (`tools/release-tarball-lib.sh`), so the staged
-  root must carry the tool scripts and the app manifest alongside the legacy
-  view. Two options: (1) stage the trimmed tool workspace through
-  `tools/stage-bootstrap-ws.sh`, as `bench-receipts.yml` does, which also
-  covers macOS; (2) build a stage-1 compiler from this tree and build the tools
-  with it, which needs a macOS stage-1 build that no active lane runs today.
-  These are seed-window release jobs, so they are not PR-required compiler
-  lanes. PR CI reaches them only when `.github/release/**` or the tool scripts
-  change, and then it builds every tool, so the fix needs its own validation
-  change.
 - Re-enable the paused `compiler-release.yml` macOS archive lane (`if: false`)
   once a macOS runner with enough memory (above the standard 7 GB) is chosen; see
   "Runner configuration" above. `ci.yml` `k2-stage2-macos` already runs on
   `depot-macos-15`.
 - Remove the pinned-seed bridge, seed download, and oracle exceptions after the
   Phase 4 seed-free Zig bootstrap / bounded oracle window (D11, D17).
+
+## Phase 1 validation closed
+
+All Phase 1 closeout items C1–C8 from `migration/PHASE-2-PLAN.md` section 2 are closed as
+of 2026-12-26, each backed by CI runs on `awfixer/bloody` (Depot CI for Linux/macOS jobs and
+GitHub Actions for Windows jobs, per routing rules). Phase 1 merge commit on `main` is
+`7453557abf4b0074801fab91c651c93367a65c1f` (PR #7); its git tree hash `99f41cd38de038a89d5301971beb3d0c9b136a5a` is identical
+to PR #7 head `7771998e`'s tree hash.
+
+| Item | Check required by plan | Evidence (CI run IDs and measured results) | Status |
+|---|---|---|---|
+| C1 `compiler-tests` on standard runner | One green run on `main` (`depot-ubuntu-24.04-4`) with sampler output | `ps_drlhl0hlx0` (14m40s, sampler min `MemAvailable` 3,823 MB, 1,242/1,242 focused — table above); later `main` runs `ps_nw8tgznlxs` (attempt `96h9bcc42l`) and `ps_k55kpclxhf` (`main` `7453557a`, attempt `zxr0490slr`, 1,242/1,242 focused + service-wiring success) | Closed |
+| C2 Tool releases through bridge | PR touching tool builds/gates on Linux and macOS through bridge, Windows IR emit through bridge | C2 section above (Depot `xgmmdj7sd4`, GitHub `51921096110`); PR #7 `release-tool-check.yml` in Depot run `bxkw9q9c29` (23/23 jobs `finished` = plan + 22 Linux/macOS tool jobs); GitHub `Release a tool` `51978767143` (conclusion `success`, 47 jobs all non-skipped `success`); `ci.yml` `check` `4vspz4sw62` runs `stage-tool-ws-test.sh` green | Closed |
+| C3 1a finish suites on `main`-published `bdc-final` | New section in `PHASE-1A-REPORT.md` with CI run IDs and per-suite results | All plan C3 suites green on published asset tag `bdc-final-7453557abf4b`: default 7 suites run `h0q4jpcdzn` (attempt `qr73jg5fpr`, 258/258 cases + guide checks), Native derive run `1t302db5p2` (`z0dmnsqv5v`, 2/2), `gen-std-sig` `skill` run `gfxbcmcns3` (`z3ng7j0dxv`, 21/21) — all verified downloading release asset with `sha256sum` OK and fallback `skipped`; guide checks also green in `nw9nsgmtd4`. Grammar-name drift inside `editor_drift` 8/8; `scheduler-eval` version test proven absent with method. Extra 10-suite sweep additionally caught one pre-existing stale hash in `suite_tests.bd` (fix open in PR #17 pending maintainer merge; verified 21/21 on a byte-identical binary SHA-256 `d6585341...` in branch-head run `ttt3p022d3`). Full table and methods in `PHASE-1A-REPORT.md`; `ci.yml` at same `main` commit `ps_k55kpclxhf` all green | Closed |
+| C4 `audit 1a` / `audit 1b` gated in CI | Job present and green on PR; deliberate `blood` token fails it | `migration-audit` in `ci.yml` green on `main` (`ps_k55kpclxhf` attempt `3z2czkg0w0`, 0 changes/0 residue). Negative proof: C7 PR #16 commit `c4f00fec2697a79bd578bd2e77e2e69d5a8704a4` run `4wvqs9p3j3` attempt `rnbmckhvwn` passed positive audits, 7/7 `zig test` unit tests, `bloody-migrate-test.sh` PASS, AND its hermetic negative self-test verified a deliberate whole-word `blood` token makes `audit 1b` exit `1` naming `residue: probe.txt`. Subsequent report-only commit leaves `ci.yml` and `migration/bloody-migrate.zig` byte-identical to `c4f00fec` (checked via `git diff --exit-code c4f00fec -- .depot/workflows/ci.yml migration/bloody-migrate.zig` before commit). | Closed |
+| C5 Internal variant rename and hash inputs | Variant rename and hash/cache check recorded | Landed in `3f1691dd`; check and hash/cache details in section "Internal variant rename and hash inputs (C5)" above (PR #6, merged before C-track validation runs) | Closed |
+| C6 `blood` residue classified and enforced | Every file fixed or listed with owning phase; `audit 1b` enforces | `PHASE-1-RESIDUE.md` lists all 42 measured files (reconciled against plan's 39) with owning phases; three test fixes verified in `wgf85lpdg4` (`compiler-tests` `tm9phqc776`) and `ps_k55kpclxhf` `zxr0490slr` on `main`; `audit 1b` clean on `main` (`3z2czkg0w0`) | Closed |
+| C7 Reports and roadmap aligned | C7 sections updated, status line set after C1–C3 green | This PR (#16) + `ROADMAP.md` line 3 updated to the exact plan C7 sentence `Phase 1 rename is complete; Phase 1 validation closes with C1–C6; Phase 2 is in progress.` and `ROADMAP.md` C3/C8 tracking rows updated after C1–C3 verified green on `main` | Closed |
+| C8 Deterministic rebuild of `bdc-final` from `main` under pinned env | Two builds from same `main` commit byte-identical; differing artifacts listed | `main` run `89ldhb634t` (attempt `pl5n0rqlzq`, commit `b87b0d37`): two builds byte-identical, 122,231,648 B, SHA-256 `d65853410dda425e1f338a1c1279c71625a5aad0cdc680c0b2455a350a81a1d1`; branch run `wqt2sp6bfh` (`zk2bt5f1pj`) and independent `main` `build-bdc-final` `gt0chcl28b` (`7453557a`) also produce the exact same hash. Differing artifacts: **none** (W7 O3 fallback list for `bdc-final` empty) | Closed |
+
+Scope note: closing C1–C8 completes the Phase 1 validation precondition for G2 and for W6's
+unmerged pilot to be cited at G2. It does **not** approve G2: G2 approval and the
+`ROADMAP.md` "Phase 2 is approved" status line remain a separate maintainer decision after
+the Phase 2 packages W1–W10 are reviewed. The W0 freeze stays in force until G2 approval.

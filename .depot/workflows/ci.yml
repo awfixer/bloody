@@ -101,6 +101,33 @@ jobs:
           set -euo pipefail
           zig run -O ReleaseSafe migration/bloody-migrate.zig -- audit 1a --root .
           zig run -O ReleaseSafe migration/bloody-migrate.zig -- audit 1b --root .
+      - name: Migration tool unit and fixture tests (G1a section 7 item 1)
+        run: |
+          set -euo pipefail
+          zig test migration/bloody-migrate.zig
+          sh migration/bloody-migrate-test.sh
+      - name: Audit self-test (deliberate blood token must fail audit 1b)
+        run: |
+          set -euo pipefail
+          neg_dir="$RUNNER_TEMP/audit-neg-repo"
+          rm -rf "$neg_dir"
+          mkdir -p "$neg_dir"
+          trap 'rm -rf "$neg_dir"' EXIT
+          git -C "$neg_dir" init -q
+          printf 'deliberate negative probe: blood\n' > "$neg_dir/probe.txt"
+          git -C "$neg_dir" add probe.txt
+          neg_rc=0
+          neg_out=$(zig run -O ReleaseSafe migration/bloody-migrate.zig -- audit 1b --root "$neg_dir" 2>&1) || neg_rc=$?
+          printf '%s\n' "$neg_out"
+          if [ "$neg_rc" -eq 0 ]; then
+            echo "::error::audit 1b accepted a deliberate whole-word blood token (expected non-zero exit)"
+            exit 1
+          fi
+          if ! printf '%s\n' "$neg_out" | grep -q 'residue: probe.txt'; then
+            echo "::error::audit 1b failed for an unexpected reason (missing 'residue: probe.txt' diagnostic)"
+            exit 1
+          fi
+          echo "audit 1b negative self-test passed (exit $neg_rc, named probe.txt residue)"
 
   # Reads the PR's file list via a blobless git diff of the merge commit (zero REST API calls), so
   # the heavy jobs start in seconds and in parallel with `check` without burning the GITHUB_TOKEN

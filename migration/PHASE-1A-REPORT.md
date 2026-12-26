@@ -143,18 +143,178 @@ Commands run from repository root unless noted:
   `bdc-final-linux-x86_64` plus its `.sha256` to a downloadable prerelease
   asset (`bdc-final` on push, `bdc-final-pr-<N>` on PRs).
 
-### Open validation work
+### Open validation work (closed 2026-12-26, plan C3)
 
-- Run the full feasible repository check/test sweep against a freshly built
-  `bdc-final` in CI (including the bbat/loc/editor-drift/guide/bgrep/bdev/
-  scheduler/install/tarball and gate suites listed in the finish checklist).
+All Phase 1a finish suites from `PHASE-1A-FINISH.md` section 7 and plan C3 ran
+in Depot CI on the `bdc-final` artifact **built and published from `main`** by
+`build-bdc-final.yml` at commit `7453557abf4b0074801fab91c651c93367a65c1f` (merge of PR #7).
+
+- Published release tag: `bdc-final-7453557abf4b` (assets `bdc-final-linux-x86_64` and
+  `bdc-final-linux-x86_64.sha256`; release URL
+  `https://github.com/awfixer/bloody/releases/tag/bdc-final-7453557abf4b`).
+- Build provenance on `main`: Depot umbrella run `ps_k55kpclxhf` (commit `7453557abf4b0074801fab91c651c93367a65c1f`),
+  `build-bdc-final` attempt `gt0chcl28b` and `publish-bdc-final` attempt `95xhgxbfv5`
+  (both `success`). Binary reports `bdc 0.0.21 (#12ef2890, store vintage #b3c8c409)` and binary SHA-256 is
+  `d65853410dda425e1f338a1c1279c71625a5aad0cdc680c0b2455a350a81a1d1` — identical to C8's measured SHA-256 (section C8 in the 1b report).
+- **Every C3 run below downloaded and checksum-verified that published asset**:
+  step `Download this commit's bdc-final` has conclusion `success` in all four
+  runs, log contains `bdc-final-linux-x86_64: OK` (`sha256sum -c` pass), and every
+  `Build bdc-final in-workflow` fallback sub-step has conclusion `skipped`
+  (no in-workflow fallback build ran in any of the four runs).
+- Lane environment: `BDC_JOBS=2`, `BDC_THREADS=2`, `BDC_TEST_TIMEOUT_MS=120000`
+  (`phase1a-suites.yml` job env), default VM comptime unless marked `native`;
+  lane deliberately does not run `bdc load .` (per workflow comment `run t5pz8jpt50`).
+
+| Suite / gate | Depot CI run (attempt) | Published compiler / mode | Result |
+|---|---|---|---|
+| `bdc guide list --json` (jq JSON type check), `bdc guide list`, `bdc guide overview` | `h0q4jpcdzn` (`qr73jg5fpr`) | tag `bdc-final-7453557abf4b`, VM | all 4 commands exit 0 (`Guide list and overview` conclusion `success`) |
+| `apps/bbat/bbat_cli_render_tests.bd` (extension/name detection) | `h0q4jpcdzn` (`qr73jg5fpr`) | VM default | **118/118 passed** (0 failed, 0 skipped, 0 refused) |
+| `apps/bdc-loc/loc_tests.bd` (renamed from `apps/blood-loc`) | `h0q4jpcdzn` (`qr73jg5fpr`) | VM default | **45/45 passed** (0 failed, 0 skipped, 0 refused) |
+| `compiler/syntax/editor_drift_tests.bd` (incl. grammar-name drift case) | `h0q4jpcdzn` (`qr73jg5fpr`) | VM default | **8/8 passed** (0 failed, 0 skipped, 0 refused) |
+| `compiler/drive/cli_tests.bd` | `h0q4jpcdzn` (`qr73jg5fpr`) | VM default | **59/59 passed** (0 failed, 0 skipped, 0 refused) |
+| `apps/bgrep/types_tests.bd` (`bloody` type rename, item 1c) | `h0q4jpcdzn` (`qr73jg5fpr`) | VM default | **3/3 passed** (0 failed, 0 skipped, 0 refused) |
+| `apps/bterm/args_tests.bd` | `h0q4jpcdzn` (`qr73jg5fpr`) | VM default | **12/12 passed** (0 failed, 0 skipped, 0 refused) |
+| `apps/bterm/main_tests.bd` | `h0q4jpcdzn` (`qr73jg5fpr`) | VM default | **13/13 passed** (0 failed, 0 skipped, 0 refused) |
+| **C3 default 7-suite subtotal** | `h0q4jpcdzn` (`qr73jg5fpr`) | tag `bdc-final-7453557abf4b` | **258/258 passed** |
+| Default run guide checks (also run in each of the 4 runs) | `extra` `nw9nsgmtd4`, `native` `1t302db5p2`, `skill` `gfxbcmcns3` | tag `bdc-final-7453557abf4b` | `Guide list and overview` conclusion `success` in all three too |
+
+### Additional display/help, Phase 1b regression, and VM-derive sweep (outside plan C3's 7 named suites)
+
+Also dispatched `tests` override on the same published `bdc-final` tag `bdc-final-7453557abf4b` (initial run
+`nw9nsgmtd4`, attempt `w7pg8cf8pb`, VM mode):
+
+| Suite | Result in initial run `nw9nsgmtd4` |
+|---|---|
+| `apps/bterm/chrome_tests.bd` | 17/17 passed (0 failed, 0 skipped, 0 refused) |
+| `apps/bterm/cli_cmds_tests.bd` | 11/11 passed (0 failed, 0 skipped, 0 refused) |
+| `apps/bgrep/cli_path_fidelity_tests.bd` | 5/5 passed (0 failed, 0 skipped, 0 refused) |
+| `apps/bfd/output_tests.bd` | 32/32 passed (0 failed, 0 skipped, 0 refused) |
+| `apps/bdev/bench/cli/suite_tests.bd` | **failed in initial run** (`fail cases=1` at `suite_tests.bd:134`, stale filename hash — see below); with fix on PR #17 branch head **21/21 passed** in run `ttt3p022d3` (attempt `953xk7qx48`, byte-identical binary `d6585341...`) |
+| `compiler/drive/std_derive_vm_parity_tests.bd` | 2/2 passed (0 failed, 0 skipped, 0 refused) |
+| `compiler/drive/profile/alloc_tests.bd` | 14/14 passed (0 failed, 0 skipped, 0 refused) |
+| `std/rt/buf_tests.bd` | 130/130 passed (0 failed, 0 skipped, 0 refused) |
+| `std/rt/guard_tests.bd` | 21/21 passed (0 failed, 0 skipped, 0 refused) |
+| `std/rt/lockdep_tests.bd` | 30/30 passed (0 failed, 0 skipped, 0 refused) |
+
+The 9 other extra suites all passed (`262/262` cases across them) and the lane's
+fail-at-end step (`set -u`, not `set -e` inside loop) still ran every suite and wrote `suite-results.tsv`,
+then failed the job at end (`Phase 1a finish suites` conclusion `failure`, run status `failed`) solely
+because of `apps/bdev/bench/cli/suite_tests.bd`. That single failure was **caught by this sweep, root-caused
+and fixed** (pre-existing Phase 1a rename omission in a test no CI lane ran):
+
+- `suite_tests.bd:134` expected `names == "5457079e17fd4337223bab4da202b6309663d9680e91a705afcc7aac8115fbe3"`
+  while `cli_gen_tree` produced names hashing to `a8f4096ec8104c66f5fe6d19e6a200e9e0d26d16cc1c2baf6c8b41a8f78c9209`.
+- Python reproduction of `cli_tree_rel` over all 10,000 files (local, no compiler run) proved byte-for-byte:
+  `.bd` extensions hash to `a8f4096e...` (exact actual), and the legacy pre-1a 5-letter extension hashes to
+  `5457079e...` (exact old constant). `cli_tree_ext` in `corpus.bd` maps 20% to `bd` and its doc comment and
+  `cli_tree_ext(708) == 'bd'` assert were updated in Phase 1a; only the hash literal was missed.
+- Fix: PR **#17** (`migration/phase-1b-suite-hash-fix`, commit `50c77359`) updates only that one hash literal
+  (PR #17 is open for maintainer merge at the time of writing). Green CI verification of the full
+  `suite_tests.bd` file: `phase1a-suites.yml` run **`ttt3p022d3`** (job attempt **`953xk7qx48`**) on branch
+  head `50c77359` (tree = `main` `7453557a` plus only that one test expectation line) → **21/21 passed**
+  (`ok listed=0 picked=21 executed=21 passed=21 failed=0 skipped=0 refused=0`, `Phase 1a finish suites`
+  conclusion `success`, `Guide list and overview` `success`). Because branch commits have no published
+  release tag, `ttt3p022d3` built `bdc-final` in-workflow (`Download this commit's bdc-final` `skipped`,
+  fallback `Build bdc-final` `success`), and its built binary reported the **exact same SHA-256**
+  `d65853410dda425e1f338a1c1279c71625a5aad0cdc680c0b2455a350a81a1d1` as `main`-published
+  `bdc-final-7453557abf4b` — so the fixed `suite_tests.bd` was verified against a byte-identical
+  `main` compiler binary (and `ttt3p022d3` is a fourth independent build matching C8's hash).
+  PR #17's own `ci.yml` checks on `50c77359` are also green (10 pass / 0 fail, `suite_tests.bd` outside
+  closure roots so `check`/`migration-audit`/selected `compiler-tests` cover it).
+
+
+- Native-comptime derive run: `1t302db5p2` (attempt `z0dmnsqv5v`),
+  input `comptime=native`; log records `comptime input: 'native' (BDC_COMPTIME_NATIVE=1, BDC_COMPTIME_DIFF=unset)`;
+  `compiler/drive/std_derive_vm_parity_tests.bd` **2/2 passed** (asserts `pure_count > 0`
+  in `Mode.Native` and byte-for-byte parity). Guide checks also green in that run.
+- `gen-std-sig` skill run: `gfxbcmcns3` (attempt `z3ng7j0dxv`),
+  `tests=apps/bdev/skill/skill_tests.bd`, `flags=-k gen-std-sig` → **21/21 passed**
+  (includes live byte-for-byte `std/` and `pkg/` parity against `sh skills/bloody/gen-std-sig`,
+  `--exclude-from` rule tests, and `bdev` CLI `gen-std-sig` parse tests). Guide checks green too.
+- Comptime input lines recorded by lane: default `comptime input: 'vm' (BDC_COMPTIME_NATIVE=unset, BDC_COMPTIME_DIFF=unset)`;
+  extra `comptime input: 'vm' (BDC_COMPTIME_NATIVE=unset, BDC_COMPTIME_DIFF=unset)`; skill `comptime input: 'vm' (BDC_COMPTIME_NATIVE=unset, BDC_COMPTIME_DIFF=unset)`.
+
+Supplemental pre-merge runs on the exact same tree or PR head (cross-reference):
+
+- PR #7 merge tree equality: PR #7 head commit `7771998e` and `main` merge commit `7453557a`
+  have the **identical git tree hash** `99f41cd38de038a89d5301971beb3d0c9b136a5a`
+  (`git rev-parse 7771998e^{tree}` == `git rev-parse 7453557a^{tree}`). So every PR #7 CI run
+  on `7771998e` executed on the exact tree that landed on `main`.
+- PR #7 head `58725a3f` pre-merge runs (same source tests, same 7 suites): default 7 suites
+  `1m4gs81rs1` (attempt `scd60h0f53`, 258/258 + guide checks); alloc/buf/guard/lockdep
+  `0kbdvrfp29` (attempt `7jd0381574`, 195/195 across 14+130+21+30); Native derive `0g4n95f4vq`
+  (attempt `0btvwpwjmw`, 2/2); VM derive `krqljr7mv9` (2/2); `gen-std-sig` live parity on earlier
+  `main` `b87b0d37` published `bdc-final` `ftsx3bcqgh` (attempt `1wwnbl696j`, 21/21).
+
+Grammar-name drift check (`PHASE-1A-FINISH.md` section 2): the dedicated test case
+`editor drift: tree-sitter grammar identity agrees with tree-sitter.json and Zed` in
+`compiler/syntax/editor_drift_tests.bd:269` is inside the 8/8 passing `editor_drift_tests.bd`
+run above on `main`-published `bdc-final`. It verifies `editors/tree-sitter/grammar.js`
+`name: 'bloody'`, scanner export symbols `tree_sitter_bloody_external_scanner_*`,
+`editors/tree-sitter/tree-sitter.json` grammar name `bloody`, and Zed `[grammars.bloody]`
+`grammar = "bloody"`. Tree source confirmed directly: `grammar.js` line 47 `name: 'bloody'`,
+`scanner.c` lines 48–102 `tree_sitter_bloody_external_scanner_*`.
+
+`bench/scheduler-eval` version parse test: **not present** (plan C3 "if present"
+condition satisfied by recorded method). Method: `git grep -i version --
+bench/scheduler-eval/runner/runner_tests.bd` returns 0 matches; `bench/scheduler-eval/bloody/`
+has no test files; `version` fields in `runner/build.bd` record tool `--version` strings
+scrubbed for private tokens, not a parsed-version assertion.
+
+Remaining `PHASE-1A-FINISH.md` section 7 gates and item 5 release/install/tarball gates:
+
+- **Zig tool tests and migration self-tests (items 1, 2, 3):** on PR #16 commit `c4f00fec`,
+  `migration-audit` run `4wvqs9p3j3` (attempt `rnbmckhvwn`) ran `audit 1a` and `audit 1b`
+  (both clean, 0 changes, 0 residue), `zig test migration/bloody-migrate.zig` (**All 7 tests
+  passed**, Zig 0.17.1), `sh migration/bloody-migrate-test.sh` (**PASS**: 1a and 1b apply/audit
+  fixtures ok), and the new hermetic negative self-test (deliberate whole-word `blood` token in
+  a temp git repo caused `audit 1b` to exit `1` with `residue: probe.txt` and `word/display: 1/0`,
+  proving C4's negative check permanently in CI). Locally verified before push with the same
+  allowed commands: `zig version` 0.17.1, `All 7 tests passed`, `bloody-migrate-test: PASS`.
+  These tests also now run on every non-draft PR in `migration-audit`.
+- **`ci.yml` on `main` at `7453557abf4b0074801fab91c651c93367a65c1f` (Depot umbrella run `ps_k55kpclxhf`, all jobs below `success`/`finished`)**:
+  - `check` (attempt `4vspz4sw62`): `kaizen-check --strict` (includes docs-drift check 18 verifying
+    `compiler/drive/guide_data.bd` matches guide sources — closes item 4 guide-table freshness),
+    seed manifest check, `install_sh_test.sh` (**34/34**), `kaizen-check-test.sh` (**402 passed, 0 failed**),
+    `ci-select-compiler-tests-test.sh` (**223 passed, 0 failed**), `release-readme-test.sh` (**70 checks ok**),
+    `smoke-real-pkg-test.sh` (**21 passed, 0 failed**), `stage-bootstrap-ws-test.sh` (**PASS**),
+    `stage-tool-ws-test.sh` (all cases ok).
+  - `migration-audit` (attempt `3z2czkg0w0`): `audit 1a: clean` and `audit 1b: clean (mechanical rules and residue)`.
+  - `compiler-tests` (attempt `zxr0490slr`): focused 1,242/1,242 (74 + 850 + 163 + 154 + 1),
+    `std service-wiring regression` step completed success (1m42s); PR-touched step ran 0 files on push.
+  - `compiler-build` (`0p6fjpnccg`), `k2-stage2` Linux (`3lxfrgjd4k`), `k2-stage2` macOS arm64 (`q1ps7hx89l`),
+    `stage1-build` (`wb3gk06886`), `apps-check` (`bmk8f1fbpt`), `ui-preview` (`lg0prpcws7`),
+    `everyday-bench` (`51ztltcp9g`), `install-test-macos` (`pjwwzvv18k`), `skill-drift` (`xhfnp17fss`, 23/23 passed),
+    `warm-apt-cache` (`48wlctdtsr`) — all `finished` (success). `ci-merge-gate` is `skipped` on `push`
+    because its `if:` explicitly requires `github.event_name == 'pull_request'`; all 12 jobs in its `needs` list succeeded.
+- **Clean-store compiler rebuild through pinned seed bridge (item 4):** performed fresh on `main`
+  push `7453557a` by `build-bdc-final` (`gt0chcl28b` inside `ps_k55kpclxhf`, which runs `stage-bootstrap-ws.sh`
+  and builds with pinned seed in a fresh `--db` store) producing `bdc 0.0.21 (#12ef2890, store vintage #b3c8c409)`,
+  SHA-256 `d65853410dda425e1f338a1c1279c71625a5aad0cdc680c0b2455a350a81a1d1`, and publishing tag `bdc-final-7453557abf4b`. On PR #7's `7771998e`
+  (tree-identical to `main` merge), release builds also rebuilt `bdev`/`bdc-dev` and sealed `std-store`.
+- **Stale-name sweep and residue enforcement (item 7):** tracked `.blood` / `package.blood` /
+  `workspace.blood` file count is **0** (`git ls-files -- '*.blood' 'package.blood' 'workspace.blood' | wc -l` → 0);
+  `audit 1a` and `audit 1b` clean (`3z2czkg0w0`); residue method and owning phases documented in
+  `PHASE-1-RESIDUE.md` (42 files / 374 lines measured vs plan's 39 explained there) and exception lists below.
+- **Release / tarball / cold-bootstrap gates after item 5** (all on tree-identical PR #7 head `7771998e`):
+  - Depot run `bxkw9q9c29`: `release-tool-check.yml` **23/23 jobs `finished`** (plan + 22 Linux/macOS tool
+    archive jobs building through bridge and gating), `compiler-release-check.yml` **3/3 jobs `finished`**
+    (`plan`, `build` Linux x86_64 compiler archive attempt `mckwvztw6p`, `linux-arm64` cross compiler archive
+    attempt `1033cd6dnf` passing strict `check-release-tarball` with `--max-glibc 2.27` and 4-distro arm64 smoke),
+    and `ci.yml` all 14 non-main-only jobs `finished` (incl. `compiler-tests` attempt `l09hn5qnt5` with
+    **1,871/1,871 passed** = 1,242 focused + 615 + 14 PR-touched, and `ci-merge-gate` `pass`).
+  - GitHub Actions on PR #7 head `7771998e` (tree-identical to `main` merge): `Compiler release archives`
+    run `51978767134` conclusion **success** (20 jobs, non-skipped all `success`, including both Windows cold
+    bootstrap jobs `Cold Bootstrap — Emit Win64 IR (Linux)` and `Cold Bootstrap — Link B0 & 3-Stage B2 == B3
+    (windows-2025)`); `Windows Native CI` `51978766931` conclusion **success** (all non-skipped jobs success);
+    `Release a tool` `51978767143` conclusion **success** (47 jobs, all non-skipped `success`).
 
 ## Approved exceptions (both phases)
 
 - `ROADMAP.md` — migration plan describes old and new names.
 - `OLD_GUIDELINES.md` — archived pre-migration guidelines.
 - `LICENSE`, `UNICODE-LICENSE.txt` — legal text / original copyright notice.
-- `README.md` — deliberately credits the old `blood` base/repo.
+- `README.md` — top-level project README listed in `isHistoricalOrMeta` with `ROADMAP.md` and `OLD_GUIDELINES.md` (currently contains 0 whole-word retired-name tokens and links `ROADMAP.md`).
 - `migration/**` — mapping spec, migration tooling, and reports contain old
   tokens by definition.
 - `tools/stage-bootstrap-ws.sh`, `tools/stage-bootstrap-ws-test.sh` — seed
