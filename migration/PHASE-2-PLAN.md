@@ -437,8 +437,10 @@ This is the only executable Phase 2 product. It is timeboxed.
 - **Backend (decided, D19): a Zig-native x86-64 emitter and a Zig-native linker.**
   No LLVM, no LLD, and no C compiler in the stage-0 path. The spike proves hello
   world through this path: source → typed form → x86-64 machine code → ELF object
-  → ELF link → run. Inline asm uses a native encoder for the instruction subset
-  the closure uses (R5). The emit-C and emit-LLVM options are rejected for stage-0.
+  → ELF link → run. The output is a static executable with no libc; the runtime
+  makes raw syscalls (R9), and the report lists the syscall set the spike needs.
+  Inline asm uses a native encoder for the instruction subset the closure uses
+  (R5). The emit-C and emit-LLVM options are rejected for stage-0.
   The report must record the encoder's coverage, the ELF writer's coverage, and
   every point where the spike had to deviate from the closure's lowering model in
   `compiler/llvm/` (used as a reference only).
