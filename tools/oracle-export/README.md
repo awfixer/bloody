@@ -503,8 +503,12 @@ Deterministic Markdown containing:
 1. Builds `bdc-final` via `./.depot/actions/build-bdc-final` and installs `clang-23`/`lld-23`/`libclang-rt-23-dev`
    via `./.depot/actions/install-clang-23` (clang links the tool binary).
 2. Stages `$RUNNER_TEMP/oec-build-ws` with the 6 closure members plus `tools/oracle-export` (7 `workspace.bd`
-   members, no root `package.bd`) and builds `oracle_export.main` with `bdc-final` (Release `build` —
-   `--dev` made the in-process query wave and deriver VM loops slow in CI).
+   members, no root `package.bd`) and builds `oracle_export.main` with `bdc-final` (`build --dev` — native
+   dev-backend binary; non-`--dev` `build` rejects at `[lower]` `stage_ids` with unbound compiler stage
+   root `bloody.query.conduct_close_full` when an external tool links `bloody`). Measured in CI under
+   `--dev`: manifest pass ~0.07s, AST pass over 1,529 files ~2.6s, bound graph/stub pass ~8.7s — `--dev`
+   is native code, not an interpreter; batch wave setup dominated expansion time and is reduced by
+   scoping to closure stubs and 512-product batches.
 3. Stages **two separate fresh source trees** `$RUNNER_TEMP/closure-ws-1` and `$RUNNER_TEMP/closure-ws-2`
    (each containing only the 6 closure packages and the 6-member `workspace.bd`, no root `package.bd`,
    and verified free of `.bdc`), and runs the binary once into fresh `<out>` with a fresh `<db>` for each
