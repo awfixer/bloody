@@ -549,24 +549,32 @@ This is the only executable Phase 2 product. It is timeboxed.
 This is the contract that G3 uses. It is written now, while the Phase 3 slices
 are still unbuilt, so that nobody can move the goalposts later.
 
-- **Stage equality (proposal):**
-  - Fixed point (R8): `bdc2` and `bdc3` are compared byte-for-byte. `bdc2` is built by
-    `bdc1` and `bdc3` by `bdc2`, both with the Bloody-written Zig backend (R7). `bdc1`
-    is a bootstrap build and is not part of the equality. The text below was written
-    for `bdc1`/`bdc2`; read it as `bdc2`/`bdc3` after R8.
-  - Definition: `bdc1` and `bdc2` are compared byte-for-byte, under the pinned
+- **Stage equality (R8):**
+  - Fixed point: `bdc2` and `bdc3` are compared byte-for-byte. `bdc2` is built by
+    `bdc1` and `bdc3` by `bdc2`, both with the Bloody-written native backend (R6,
+    R7). `bdc1` is built by `bdc0` and is a bootstrap-only stage; it is not part of
+    the stage-equality comparison (R8).
+  - Definition: `bdc2` and `bdc3` are compared byte-for-byte, under the pinned
     environment from section 3 (`SOURCE_DATE_EPOCH=0`, `BDC_OBJ_CACHE=0`,
-    `BDC_CPU=x86-64`, `BDC_LTO=off`). If byte equality is impossible for a named
-    artifact, the report names the artifact and the reason, and a semantic
-    comparison (identical output of a fixed smoke set and identical `layout_hash`
-    and `digest` values, `compiler/bir/digest.bd`) is used instead.
+    `BDC_CPU=x86-64`, `BDC_LTO=off`), with comptime mode pinned and the
+    `BDC_BACKEND` selector pinned to the same value for both `bdc2` and `bdc3`
+    (`O-W10-8` ruling below; `llvm` vs `native` pinned explicitly per comparison
+    arm). W7 `bootstrap/verify/PLAN.md` records the exact link profile and sysroot
+    pin for the native backend. If byte equality is impossible for a named
+    artifact and proven so in CI (C8 shows `bdc-final` has an empty fallback list),
+    the artifact and reason are named in `bootstrap/oracle/DIFFS.md` and a semantic
+    comparison (identical output of the fixed smoke set and identical `layout_hash`
+    and `digest` values, `compiler/bir/digest.bd`) is used instead. Never relax a
+    threshold without a named `DIFFS.md` row.
   - The equality gate runs on every stage-0 change and on the dialect spec.
 - **Oracle policy:**
   - Primary oracle: `bdc-final` built from the same commit in CI (no seed needed).
-  - Secondary oracle: none in Phase 2. The pinned `v0.0.21` seed is not used as an
-    oracle (Q9, answered: remove the seed as quickly as possible). Phase 3 slices
-    compare against `bdc-final` from the same commit. After cutover the seed is
-    kept for one release as a differential oracle, then removed (D17, O1).
+  - Secondary oracle: none in Phase 2 or Phase 3. The pinned `v0.0.21` seed is not
+    used as an oracle (Q9: remove the seed as quickly as possible). Phase 3 slices
+    compare against `bdc-final` from the same commit. The bounded seed differential
+    oracle lane named in D17 and ROADMAP Phase 2 item 6 applies only in the
+    **one-release window after cutover** (Phase 4, D17/O1), never in Phase 2 or in
+    Phase 3 slices 1–10; after that one release the seed is removed.
   - Known intentional differences are listed in `bootstrap/oracle/DIFFS.md`, one
     row each, with the reason.
 - **Per-slice exit criteria (the table G3 uses):**
@@ -578,10 +586,10 @@ are still unbuilt, so that nobody can move the goalposts later.
   | 3 Name resolution and module graph | Zero resolution errors on the closure; import edges match `bdc-final`'s module graph per file | `bdc-final` graph export |
   | 4 Type and layout checking | Layout hashes match `compiler/bir/layout_hash.bd` output for every nominal type in the closure | `bdc-final` `layout_hash` |
   | 5 Ownership and effects | Zero ownership or effect diagnostics on the closure; the set of accepted programs in the W3/W5 smoke set matches `bdc-final` | `bdc-final` check on the same set |
-  | 6 Derives and comptime | Expanded output for every `@derive` site in the closure is byte-identical to `bdc-final`'s expansion | `bdc-final` expansion dump |
+  | 6 Derives and comptime | Per W5 matrix and maintainer hybrid ruling: `implement` native families match `bdc-final` expansion per site (`Copy` matches ownership parity with 0 impl emitted); `pre-expand` families have 0 remaining `@derive` sites in closure source at slice 6 gate (W1 parser check) and `layout_hash`/digest parity with `bdc-final` | `bdc-final` expansion dump (W1a); W1 inventory parser |
   | 7 Lowering, codegen, runtime, link | Hello-world (W3) passes; then the smoke-program set passes with output equal to `bdc-final`'s output | `bdc-final` run output |
   | 8 Compile the closure | `bdc0` produces `bdc1`; the diagnostic backlog is zero | `bdc-final` closure build |
-  | 9 Self-host proof | `bdc1` builds `bdc2`; `bdc1`/`bdc2` byte-equal under the pinned environment (or the named semantic fallback); compiler test suite passes on the output | stage equality (above); `compiler-tests` |
+  | 9 Self-host proof | `bdc0` builds `bdc1`; `bdc1` builds `bdc2` and `bdc2` builds `bdc3` with the Bloody-written native backend; `bdc2` and `bdc3` byte-equal under the pinned environment (or named `DIFFS.md` fallback for artifacts proven non-byte-identical); `compiler-tests` passes on the self-host output (stage `bdc2` per R8) | stage equality (above); `compiler-tests` |
   | 10 Targets and hardening | Each added target has a green CI lane and a stage-equality result | per target |
 
   The exit numbers in the "per file" rows are 100% by default. A slice that
@@ -591,7 +599,7 @@ are still unbuilt, so that nobody can move the goalposts later.
 - **Test strategy:**
   - Zig unit tests for each stage (CI).
   - Closure parse and check coverage, reported per slice (the W1 tool is reused).
-  - The `compiler-tests` suites run on the `bdc1` output (slice 9).
+  - The `compiler-tests` suites run on the self-host compiler output at slice 9 (`bdc2` per R8; exact invocation and C-source-fixture non-core test scope per maintainer ruling in W7 `PLAN.md`).
 - **Outputs:** `bootstrap/verify/PLAN.md`, `bootstrap/oracle/DIFFS.md`, and the
   CI jobs that implement the gates.
 - **Acceptance:** G2 reviewers can name the oracle and the threshold for every
