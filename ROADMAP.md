@@ -227,7 +227,8 @@ Detailed plan, including the Phase 1 closeout items that block G2: [`migration/P
 | C8 `bdc-final` built twice from one commit, byte-identical | Done (run `wqt2sp6bfh`) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |
 | C6 `blood` residue classified; `audit 1b` enforces it | Done locally; the three test fixes wait for a selected CI run | [`migration/PHASE-1-RESIDUE.md`](migration/PHASE-1-RESIDUE.md) |
 | C5 variant rename and its hash and cache check | Done (renamed in `3f1691dd`; check in [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md)) | plan section 2 |
-| C2, C3 | Open | plan section 2 |
+| C2 tool releases through the bridge | Done (Depot `xgmmdj7sd4`; GitHub `51921096110`) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |
+| C3 1a finish suites on the PR head's `bdc-final` | Open: `main` baseline `61tkrk0m11`; head runs pending or failed | [`migration/PHASE-2-EXECUTION-SUMMARY.md`](migration/PHASE-2-EXECUTION-SUMMARY.md) |
 | W1, W1a, W4 to W10 | Open | plan section 5 |
 
 ## Phase 3 — Implement the Zig bootstrap compiler
