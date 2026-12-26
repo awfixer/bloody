@@ -22,10 +22,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const spike = b.addExecutable(.{ .name = "bdc0-spike", .root_module = spike_root });
-    b.installArtifact(spike);
+    const install_spike = b.addInstallArtifact(spike, .{});
+    b.getInstallStep().dependOn(&install_spike.step);
 
-    const spike_step = b.step("spike", "Build the W3 spike (bdc0-spike)");
-    spike_step.dependOn(&spike.step);
+    const spike_step = b.step("spike", "Build the W3 spike (bdc0-spike) into zig-out/bin");
+    spike_step.dependOn(&install_spike.step);
 
     const spike_tests = b.addTest(.{ .root_module = spike_root });
     const test_spike_step = b.step("test-spike", "Run the W3 spike's Zig unit tests");
