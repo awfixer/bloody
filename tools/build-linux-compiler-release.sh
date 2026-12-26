@@ -1008,6 +1008,29 @@ if ! BDC_RELEASE_QEMU="$qemu_arm" BDC_RELEASE_RUN_SYSROOT="$run_sysroot" \
     BDC_RELEASE_STAGE_BDEV="$stage/bdc-dev" \
     sh "$root/tools/stage-compiler-share.sh" "$@" > "$work/logs/share.log" 2>&1; then
     tail -n 40 "$work/logs/share.log" >&2
+    echo "PROBE === full share.log tail ===" >&2
+    tail -n 120 "$work/logs/share.log" >&2 || true
+    echo "PROBE === binary matrix ===" >&2
+    for pb in "$stage/bdc-dev" "$work/bin/bdc-dev"; do
+        echo "PROBE binary=$pb exists=$([ -x "$pb" ] && echo yes || echo no)" >&2
+        if [ -x "$pb" ]; then
+            for pargs in "std" "--root $root std" "std --root $root" "--root $root pkg"; do
+                : > "$work/probe.out" || true
+                : > "$work/probe.err" || true
+                ( cd "$root" && "$pb" gen-std-sig $pargs > "$work/probe.out" 2> "$work/probe.err" ) || true
+                prc_bytes=$(wc -c < "$work/probe.out" 2>/dev/null || echo 0)
+                nonc=$(grep -Ec '^[^#[:space:]]' "$work/probe.out" 2>/dev/null || echo 0)
+                echo "PROBE-RUN b=$pb args=$pargs out_bytes=$prc_bytes noncomment=$nonc" >&2
+                grep "SIG-" "$work/probe.err" >&2 || true
+                grep -v "SIG-" "$work/probe.err" | head -n 5 >&2 || true
+            done
+            echo "PROBE-HELP b=$pb" >&2
+            "$pb" gen-std-sig --help 2>&1 | head -n 25 >&2 || true
+        fi
+    done
+    echo "PROBE env (filtered):" >&2
+    env | grep -E '^(BDC|LC_|LANG|PWD|TMPDIR)=' | LC_ALL=C sort >&2 || true
+    ls -la "$root/std" 2>&1 | head -n 15 >&2 || true
     die "stage-compiler-share failed (log: $work/logs/share.log)"
 fi
 
