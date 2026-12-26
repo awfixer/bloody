@@ -334,6 +334,7 @@ fn isPhase1bPathException(path: []const u8) bool {
         ".depot/workflows/crypto-limbo.yml",
         ".depot/workflows/crypto-wycheproof.yml",
         "tools/build-linux-compiler-release.sh",
+        "tools/build-linux-tarballs.sh",
         "compiler/drive/cache/roots.bd",
         "compiler/drive/cache/cache_tests.bd",
         "compiler/drive_core/workspace/manifest.bd",

@@ -22,12 +22,14 @@
 #   linux-arm64         aarch64, runs under qemu-aarch64 against the sysroot
 #
 # The compiler's own link step packs relative relocations (DT_RELR), so each target links through
-# a tiny BDC_CC shim that appends -Wl,-z,nopack-relative-relocs after the compiler's flags (last
+# a tiny BLOOD_CC shim that appends -Wl,-z,nopack-relative-relocs after the compiler's flags (last
 # wins) and, for x86-64-v3, the -Wl,-z,x86-64-v3 property note the gate requires. The baseline shim
 # also pins -mno-avx -mno-avx2 -mno-bmi -mno-bmi2, so no compiler-chosen VEX can reach that asset;
 # a per-function target feature the emitter wrote into the IR still wins, and then the gate refuses
 # the asset instead of shipping a baseline that needs AVX. Every target
-# builds in its own compiler database with BDC_OBJ_CACHE=0, so no object crosses an ISA.
+# builds in its own compiler database with BLOOD_OBJ_CACHE=0, so no object crosses an ISA.
+# The seed reads the BLOOD_ spellings of CPU, CC and the object cache. The BDC_ spellings are
+# ignored by it, so a BDC_CC shim leaves DT_RELR and the baseline AVX unchecked by the build.
 #
 # Needs: <bdc-bin> (a release Bloody compiler), clang 16+, GNU binutils (readelf, objdump, strip,
 # aarch64-linux-gnu-strip), qemu-user (qemu-x86_64, qemu-aarch64) and an aarch64 sysroot at
@@ -111,7 +113,7 @@ if [ -z "$gcc_dir" ]; then
 fi
 [ -n "$gcc_dir" ] || die "no aarch64 gcc-cross directory with crtbegin.o; install gcc-aarch64-linux-gnu (or set BDC_AARCH64_GCC)"
 
-# Both paths are pasted into the BDC_CC shim below, so refuse anything that is not a plain path.
+# Both paths are pasted into the BLOOD_CC shim below, so refuse anything that is not a plain path.
 case $sysroot in
     '' | -* | *[!A-Za-z0-9._/+:-]*) die "the sysroot may not be empty, start with '-', or contain spaces or odd characters: $sysroot" ;;
 esac
@@ -127,9 +129,9 @@ printf '  app        %s (entry %s)\n' "$pkg" "$entry"
 printf '  compiler   %s (%s)\n' "$bdc" "$("$bdc" --version 2>/dev/null | head -n 1)"
 printf '  sysroot    %s (gcc %s)\n' "$sysroot" "$gcc_dir"
 
-# One BDC_CC shim per target: forward probes unchanged, and append the link flags last so they
+# One BLOOD_CC shim per target: forward probes unchanged, and append the link flags last so they
 # override the compiler's own -Wl,-z,pack-relative-relocs. The shim is deliberately not named
-# clang*: when BDC_CC's basename starts with clang, the compiler links through lld-23 with
+# clang*: when BLOOD_CC's basename starts with clang, the compiler links through lld-23 with
 # --icf=safe and the GNU property note (the x86-64-v3 ISA declaration) disappears.
 make_cc() { # path, leading flags, trailing link flags
     {
@@ -157,7 +159,7 @@ do_build() { # target, cpu, cc shim, triple ("" = host)
     printf '  build      %-22s ' "$1"
     rt_load "$work/db/$1" "$log" "$1"
     if [ -n "$4" ]; then
-        BDC_OBJ_CACHE=0 BDC_CPU=$2 BDC_CC=$3 \
+        BLOOD_OBJ_CACHE=0 BLOOD_CPU=$2 BLOOD_CC=$3 \
             "$bdc" --db "$db" build --target "$4" "$entry" -o "$work/bin/$1/$tool" >> "$log" 2>&1 ||
             {
                 printf 'FAILED\n'
@@ -165,7 +167,7 @@ do_build() { # target, cpu, cc shim, triple ("" = host)
                 die "bdc build failed for $1 (full log: $log)"
             }
     else
-        BDC_OBJ_CACHE=0 BDC_CPU=$2 BDC_CC=$3 \
+        BLOOD_OBJ_CACHE=0 BLOOD_CPU=$2 BLOOD_CC=$3 \
             "$bdc" --db "$db" build "$entry" -o "$work/bin/$1/$tool" >> "$log" 2>&1 ||
             {
                 printf 'FAILED\n'
