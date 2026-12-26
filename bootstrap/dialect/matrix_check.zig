@@ -18,7 +18,7 @@ const OWNER: []const u8 = "iResolved";
 const MATRIX_HEADER: []const u8 = "id\tcategory\tw1_ref\tdecision\tphase3_slice\towner\tnote";
 const AST_KINDS_HEADER: []const u8 = "category\tkind\tcount";
 const ATTRIBUTES_HEADER: []const u8 = "attr_path\tattr_count";
-const FAMILIES_HEADER: []const u8 = "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment";
+const FAMILIES_HEADER: []const u8 = "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\tcanonical_family";
 const FFI_HEADER: []const u8 = "key\tcount";
 const INTRINSICS_HEADER: []const u8 = "intrinsic_name\tdecl_count\tin_registry";
 
@@ -119,7 +119,7 @@ const MatrixRow = struct {
 
 const KindEntry = struct { category: []const u8, kind: []const u8, count: u64 };
 const AttrEntry = struct { path: []const u8, count: u64 };
-const FamilyEntry = struct { family: []const u8, arg_count: u64, stub_count: u64, total: u64 };
+const FamilyEntry = struct { family: []const u8, arg_count: u64, stub_count: u64, total: u64, canonical: []const u8 };
 const FfiEntry = struct { key: []const u8, count: u64 };
 const IntrinsicEntry = struct { name: []const u8, decls: u64, in_registry: u64 };
 
@@ -495,8 +495,8 @@ fn parseFamilies(ctx: *Ctx, text: []const u8) ![]const FamilyEntry {
     var i: usize = 1;
     while (i < lines.len) : (i += 1) {
         const fields = try splitTabs(ctx, lines[i]);
-        if (fields.len != 6) {
-            try ctx.fail("derive-families.tsv line {d}: expected 6 fields, got {d}", .{ i + 1, fields.len });
+        if (fields.len != 7) {
+            try ctx.fail("derive-families.tsv line {d}: expected 7 fields, got {d}", .{ i + 1, fields.len });
             continue;
         }
         if (fields[0].len == 0) {
@@ -522,6 +522,14 @@ fn parseFamilies(ctx: *Ctx, text: []const u8) ![]const FamilyEntry {
         if (fields[5].len == 0) {
             try ctx.fail("derive-families.tsv line {d}: empty last_segment", .{i + 1});
         }
+        if (fields[6].len == 0) {
+            try ctx.fail("derive-families.tsv line {d}: empty canonical_family", .{i + 1});
+        }
+        const dot_pos = std.mem.lastIndexOfScalar(u8, fields[0], '.');
+        const expected_ls = if (dot_pos) |dp| fields[0][dp + 1 ..] else fields[0];
+        if (!eq(expected_ls, fields[5])) {
+            try ctx.fail("derive-families.tsv line {d}: last_segment '{s}' does not match last dot segment '{s}' of family '{s}'", .{ i + 1, fields[5], expected_ls, fields[0] });
+        }
         if (std.math.add(u64, ac, sc)) |sum| {
             if (sum != tot) {
                 try ctx.fail("derive-families.tsv line {d} family '{s}': attr_arg_count ({d}) + stub_count ({d}) != total ({d})", .{ i + 1, fields[0], ac, sc, tot });
@@ -533,7 +541,7 @@ fn parseFamilies(ctx: *Ctx, text: []const u8) ![]const FamilyEntry {
             try ctx.fail("derive-families.tsv line {d}: duplicate family '{s}'", .{ i + 1, fields[0] });
             continue;
         }
-        try out.append(ctx.arena, .{ .family = fields[0], .arg_count = ac, .stub_count = sc, .total = tot });
+        try out.append(ctx.arena, .{ .family = fields[0], .arg_count = ac, .stub_count = sc, .total = tot, .canonical = fields[6] });
     }
     return out.items;
 }
@@ -1312,9 +1320,9 @@ const TestFixture = struct {
                 "derive\t10\n" ++
                 "inline\t4\n",
             .families = "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\n" ++
-                "Eq\t5\t0\t5\t3\tEq\n" ++
-                "Unused\t0\t0\t0\t0\tUnused\n" ++
-                "std.Eq\t2\t1\t3\t2\tEq\n",
+                "Eq\t5\t0\t5\t3\tEq\tstd.Eq\n" ++
+                "Unused\t0\t0\t0\t0\tUnused\tUnused\n" ++
+                "std.Eq\t2\t1\t3\t2\tEq\tstd.Eq\n",
             .ffis = "key\tcount\n" ++
                 "ffi:c_symbol\t1\n" ++
                 "ffi:indirect\t2\n" ++
@@ -1924,9 +1932,9 @@ test "derive-families total mismatch rejected and category non-empty enforced" {
     var f = TestFixture.init(arena_state.allocator());
     f.families =
         "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\n" ++
-        "Eq\t5\t0\t6\t3\tEq\n" ++
-        "Unused\t0\t0\t0\t0\tUnused\n" ++
-        "std.Eq\t2\t1\t3\t2\tEq\n";
+        "Eq\t5\t0\t6\t3\tEq\tstd.Eq\n" ++
+        "Unused\t0\t0\t0\t0\tUnused\tUnused\n" ++
+        "std.Eq\t2\t1\t3\t2\tEq\tstd.Eq\n";
     try expectFailWith(&f, "attr_arg_count (5) + stub_count (0) != total (6)");
 
     var f2 = TestFixture.init(arena_state.allocator());
