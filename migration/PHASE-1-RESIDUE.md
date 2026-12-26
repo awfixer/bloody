@@ -83,6 +83,15 @@ Each file is in `isPhase1bPathException` or `isHistoricalOrMeta` in `migration/b
   lanes are no longer paused, so the rename should ride with the first macOS run that includes this
   test. **Owner:** Phase 2 W9 (lanes). Added to `isPhase1bPathException` until then.
 
+## Updates after C6
+
+- **2026-12-26 (`README.md` and `LICENSE`):** the maintainer replaced `README.md` on `main`
+  (`90c5f58a`) and replaced `LICENSE` with `LICENSE.txt` (`05293712`, `448ac0e0`); on `migration/phase-1-closeout`
+  `LICENSE.txt` was renamed back to `LICENSE` with its MITNC-1.0 text unchanged so release
+  and installer scripts find it. The new `README.md` contains no `blood` word and no longer
+  credits the old base; its `isHistoricalOrMeta` entry remains as a harmless exemption. The
+  42-file table above is the unchanged historical record of C6 at `45dedd5d`.
+
 ## Enforcement
 
 - `audit 1b` (`computePlan` in `migration/bloody-migrate.zig`) fails when a tracked file outside

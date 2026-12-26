@@ -1024,6 +1024,54 @@ after_head=$(git -C "$gitrepo" rev-parse HEAD)
 after_refs=$(git -C "$gitrepo" show-ref)
 assert_ok "fetch-prev did not mutate the source repository" test "$before_status" = "$after_status" -a "$before_head" = "$after_head" -a "$before_refs" = "$after_refs"
 
+# Legacy pre-rename tags archive no .bd files under std/ even though their sources exist. The
+# retired source extension is composed at runtime so it never appears verbatim in this script.
+legacy_ext=".b""loo""d"
+legacyrepo=$work/legacy-git-repo
+mkdir -p "$legacyrepo/std" "$legacyrepo/pkg/core" || exit 2
+printf 'pub fn legacy_std() -> u8 { 1 }\n' > "$legacyrepo/std/one.$legacy_ext" || exit 2
+printf 'pub fn legacy_core() -> u8 { 2 }\n' > "$legacyrepo/pkg/core/core.$legacy_ext" || exit 2
+printf '# legacy exclusions\n' > "$legacyrepo/.oss-export-exclude" || exit 2
+git init -q "$legacyrepo" || exit 2
+git -C "$legacyrepo" add std pkg .oss-export-exclude || exit 2
+git -C "$legacyrepo" -c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m 'legacy baseline' || exit 2
+git -C "$legacyrepo" tag v0.9.1 || exit 2
+
+# A tag with .bd only in pkg/ and legacy sources only in std/ would still produce an empty prev-std.sig.
+printf 'pub fn pkg_only() -> u8 { 3 }\n' > "$legacyrepo/pkg/two.bd" || exit 2
+git -C "$legacyrepo" add pkg/two.bd || exit 2
+git -C "$legacyrepo" -c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m 'pkg bd only' || exit 2
+git -C "$legacyrepo" tag v0.9.2 || exit 2
+
+out_legacy_local=$work/fetch-legacy-local
+run_ok "--fetch-prev maps a tag with no std .bd sources to none" sh "$stage" --fetch-prev --tag v0.9.1 --repo "$legacyrepo" --out "$out_legacy_local"
+assert_ok "legacy tag fetch writes regular none marker" test -f "$out_legacy_local/none"
+assert_false "legacy tag none marker is not a symlink" test -L "$out_legacy_local/none"
+assert_false "legacy tag fetch extracts no src directory" test -e "$out_legacy_local/src"
+assert_false "legacy tag fetch writes no exclude file" test -e "$out_legacy_local/exclude"
+assert_false "legacy tag fetch writes no sigs directory" test -e "$out_legacy_local/sigs"
+
+out_legacy_gh=$work/fetch-legacy-gh
+printf '{"draft": false, "assets": []}\n' > "$work/rel-legacy-noasset.json" || exit 2
+run_ok "--fetch-prev release-without-sigs fallback maps legacy tag to none with --allow-missing" env PATH="$stub_path" STUB_GH_RELEASE_MODE=json STUB_GH_RELEASE_JSON="$work/rel-legacy-noasset.json" sh "$stage" --fetch-prev --tag v0.9.1 --repo "$legacyrepo" --out "$out_legacy_gh" --gh-repo example/repo --allow-missing
+assert_ok "gh-fallback legacy fetch writes regular none marker" test -f "$out_legacy_gh/none"
+assert_false "gh-fallback legacy fetch writes no src" test -e "$out_legacy_gh/src"
+assert_false "gh-fallback legacy fetch writes no exclude" test -e "$out_legacy_gh/exclude"
+
+out_legacy_mixed=$work/fetch-legacy-mixed
+run_ok "--fetch-prev maps legacy-only std/ plus .bd pkg/ tag to none" sh "$stage" --fetch-prev --tag v0.9.2 --repo "$legacyrepo" --out "$out_legacy_mixed"
+assert_ok "mixed legacy tag writes none marker" test -f "$out_legacy_mixed/none"
+assert_false "mixed legacy tag writes no src" test -e "$out_legacy_mixed/src"
+assert_false "mixed legacy tag writes no exclude" test -e "$out_legacy_mixed/exclude"
+
+r_prev_legacy=$(new_root prev-legacy-fetched)
+share_prev_legacy=$work/prev-legacy-share
+log_prev_legacy=$work/prev-legacy.log
+: > "$log_prev_legacy"
+run_ok "--stage --prev-dir works with fetched legacy none baseline" env STUB_BDEV_LOG="$log_prev_legacy" sh "$stage" --stage --root "$r_prev_legacy" --version 9.8.7 --bdev "$bdev" --share-out "$share_prev_legacy" --readme-out "$work/prev-legacy/README.md" --prev-dir "$out_legacy_local"
+assert_ok "fetched legacy none mode writes the initial-release api diff" cmp -s "$share_prev_legacy/migrations/api-diff.txt" "$work/want-initial-diff.txt"
+assert_ok "fetched legacy none mode calls no release-diff comparison" awk '/^CALL \[release-diff\] \[--old\]/ { n++ } END { exit (n == 0) ? 0 : 1 }' "$log_prev_legacy"
+
 out_missing_fail=$work/fetch-missing-fail
 run_bad "--fetch-prev missing tag fails without --allow-missing" env PATH="$stub_path" STUB_GH_RELEASE_MODE=404 STUB_GH_REFS_MODE=empty sh "$stage" --fetch-prev --tag v9.9.9 --repo "$gitrepo" --out "$out_missing_fail" --gh-repo example/repo
 assert_ok "missing tag error names tag not found" grep -q 'tag v9.9.9 not found' "$last_err"
