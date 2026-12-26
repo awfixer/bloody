@@ -362,7 +362,7 @@ verification only).
   `x86-64` only; `arm64` receives the static `udiv`/`sdiv` disassembly gate via
   `ctgrind --arm64-div`. Exact automated coverage is:
   - **BINSEC/Rel (`tools/binsec`):** runs **only** with `BDC_CPU=x86-64` and `BDC_LTO=off` in
-    both `.github/workflows/crypto-binsec.yml` (push/PR) and
+    both `.depot/workflows/crypto-binsec.yml` (push/PR) and
     `.github/workflows/compiler-release.yml` (6-way sharded release gate); `BDC_LTO=thin` and
     `full` are available only via manual `workflow_dispatch`. Latches `__bloody_cpuid_*` to `1`
     (software path only, skipping AES-NI, PCLMULQDQ, and SHA-NI). Covers AES-128/256-GCM key init,
@@ -372,7 +372,7 @@ verification only).
     `p256_*`/`p384_*` targets restrict scalars to odd values below `2^255`/`2^383` against
     generator `G`.
   - **Valgrind `ctgrind` (`tools/ctgrind`):** runs `BDC_CPU=x86-64-v3` with `BDC_LTO=off` on
-    push/PR in `.github/workflows/crypto-ctgrind.yml` (`generic`, `thin`, and `full` are manual
+    push/PR in `.depot/workflows/crypto-ctgrind.yml` (`generic`, `thin`, and `full` are manual
     `workflow_dispatch` only), and runs the 2×3 matrix `cpu: [x86-64-v3, generic]` ×
     `lto: [off, thin, full]` in `.github/workflows/compiler-release.yml` (so `generic`, `thin`,
     and `full` are release-only, not run on push/PR). In the 33 fail-closed suites (including `aead`, `tls_aead`, and
@@ -389,7 +389,7 @@ verification only).
     supported) rather than forcing both software and hardware paths separately. See Section 4.4
     regarding raw-log inspection of the 4 capped suites.
 - **Protocol conformance and fuzzing:** C2SP `x509-limbo` (`tools/tls-limbo`,
-  `.github/workflows/crypto-limbo.yml`, `.github/workflows/compiler-release.yml`, pinned
+  `.depot/workflows/crypto-limbo.yml`, `.github/workflows/compiler-release.yml`, pinned
   `5a527272010712a5f27ba70eaacb3cc3e72f30cd`: 9,810 total, 9,762 run, 9,740 passing, 22
   `xfail.tsv`, 9 `skips.tsv` rules covering 48 non-goal cases), BoringSSL BoGo (`tools/tls-bogo`, standalone shim pinned at
   `f825229291043d674fffa6bad2086ebdc2a0b936`, 200 `DisabledTests`, 20 `XFailTests`; not wired into
@@ -399,8 +399,8 @@ verification only).
   CI, and aren't in the public repository yet. TLS-Anvil / tlsfuzzer, `dudect`, and dynamic `arm64`
   constant-time execution are not yet in the repository. `pkg/tls/server_fuzz_tests.bd` is a
   deterministic PRNG test, not a coverage-guided fuzzer.
-- **Release-workflow gating:** `.github/workflows/crypto-wycheproof.yml` and
-  `.github/workflows/crypto-limbo.yml` each run on path-filtered pushes to `dev`, path-filtered
+- **Release-workflow gating:** `.depot/workflows/crypto-wycheproof.yml` and
+  `.depot/workflows/crypto-limbo.yml` each run on path-filtered pushes to `main`, path-filtered
   PRs, and `workflow_dispatch`; in `.github/workflows/compiler-release.yml`, `crypto-wycheproof`
   and `crypto-limbo` are required jobs for both `release` and `publish` alongside
   `crypto-binsec` and `crypto-ctgrind`.
@@ -526,7 +526,7 @@ internal free-list cache so allocations go directly to `malloc`/`free`.
 
 ### 4.2 C2SP Wycheproof (`tools/wycheproof`)
 
-Matches `.github/workflows/crypto-wycheproof.yml` and `tools/wycheproof/README.md`. Covers 52
+Matches `.depot/workflows/crypto-wycheproof.yml` and `tools/wycheproof/README.md`. Covers 52
 SHA-256-pinned `testvectors_v1` files (15,469 total tests, 14,963 executed, 506 explicitly skipped)
 at C2SP/wycheproof commit `cb2308fa39a7451e03405ef4796d62dc9924d82d` (including DER SPKI ECDH and
 `RSASSA-PSS-params` suites plus `publicKeyDer` cross-checks via `tls.Cert.parse` across all 35
@@ -565,7 +565,7 @@ git -C "$tmp/wycheproof-vectors" checkout -q --detach cb2308fa39a7451e03405ef479
 
 ### 4.3 BINSEC/Rel (`tools/binsec`, Linux x86-64)
 
-Matches `.github/workflows/crypto-binsec.yml` and `tools/binsec/README.md`.
+Matches `.depot/workflows/crypto-binsec.yml` and `tools/binsec/README.md`.
 `tools/binsec/targets.tsv` is the catalog of `secure` targets (covering `std.crypto` and `pkg/tls`,
 including secret-erasure checks) and `insecure` negative controls (unwiped erasure controls plus
 branch/memory/bit self-tests). Both PR/push CI and `.github/workflows/compiler-release.yml` (which
@@ -599,7 +599,7 @@ cat "$tmp/out/summary.md"
 
 ### 4.4 Valgrind `ctgrind` (`tools/ctgrind`, Linux x86-64)
 
-Matches `.github/workflows/crypto-ctgrind.yml` and `tools/ctgrind/README.md`. Requires `valgrind`
+Matches `.depot/workflows/crypto-ctgrind.yml` and `tools/ctgrind/README.md`. Requires `valgrind`
 (with `/usr/include/valgrind/memcheck.h`), `clang`, `ld.lld`, and `objdump`. PR/push CI runs
 `x86-64-v3` with `lto=off` (`generic`, `thin`, and `full` are manual `workflow_dispatch` options
 only); `.github/workflows/compiler-release.yml` runs the 2×3 matrix `cpu: [x86-64-v3, generic]` ×

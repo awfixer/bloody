@@ -98,8 +98,8 @@ markers, or any unexpected/new error still fail the run).
 
 ## CI & Release Triggers
 
-- **`.github/workflows/crypto-ctgrind.yml`** — fast single-config check (`x86-64-v3`, `lto=off`)
-  built — including the driver's own `lint-driver` and `test-driver` checks — in a disposable workspace against the checkout's `std` with the pinned Linux seed on path-filtered `push` to `dev` (see the workflow for the full filter), path-filtered `pull_request`
+- **`.depot/workflows/crypto-ctgrind.yml`** — fast single-config check (`x86-64-v3`, `lto=off`)
+  built — including the driver's own `lint-driver` and `test-driver` checks — in a disposable workspace against the checkout's `std` with the pinned Linux seed on path-filtered `push` to `main` (see the workflow for the full filter), path-filtered `pull_request`
   (`tools/ctgrind/**`, `std/crypto/**`, `std/bits.bd`, `std/bytes.bd`, `std/hash.bd`, `std/mem.bd`, `std/cli/**`, `pkg/verify/**`, `pkg/tls/**`, the workflow file, and `.github/release/{seed.json,seed.sh,lib.sh}`), and
   `workflow_dispatch` (selectable `bdc_cpu` and `bdc_lto`).
 - **`.github/workflows/compiler-release.yml`** — release-only `crypto-ctgrind` 2×3 matrix
@@ -126,7 +126,7 @@ scanned without satisfying the `std.crypto` count). Zero `div`/`idiv` instructio
 on x86-64: every signed `idiv*` and unsigned `div*` instruction in any scanned scope is immediately
 a violation. Floating-point division (`divsd`/`vdivpd`) is not integer division and is ignored.
 
-With `--arm64-div` (enabled in `.github/workflows/crypto-ctgrind.yml`) or `--arm64-div-only`,
+With `--arm64-div` (enabled in `.depot/workflows/crypto-ctgrind.yml`) or `--arm64-div-only`,
 the driver also emits `aarch64-unknown-linux-gnu` release LLVM IR shards via `bdc build
 --release --symbols --target aarch64-unknown-linux-gnu --emit-ir`, validates `MANIFEST.txt`
 (target, `--target=` flag, LTO off, shard names), compiles each shard with `clang -c` using the

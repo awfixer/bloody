@@ -68,7 +68,7 @@ CI pins the official Docker Hub image `binsec/binsec:0.11.2` by digest
 (`sha256:09b9e4387d108777ded752dbb6ba3887dff2126656563c03db8c464e55bcd819`, Ubuntu 24.04.4 LTS,
 commit `dfe4739`), which bundles `unisim_archisec` and the native Bitwuzla C binding
 (`-smt-solver bitwuzla:native`) with zero OCaml compilation on CI runners. `check-spec` enforces
-exact digest parity across `src/spec.bd`, `.github/workflows/crypto-binsec.yml`, and
+exact digest parity across `src/spec.bd`, `.depot/workflows/crypto-binsec.yml`, and
 `.github/workflows/compiler-release.yml`. `bdc-binsec` also works with native `binsec`.
 
 ## Layout
@@ -118,7 +118,7 @@ pass it through to `run` to record the matching metadata).
 
 ## CI workflows
 
-- `.github/workflows/crypto-binsec.yml` — builds the driver in a disposable workspace against the checkout's `std` with the pinned Linux seed; runs on path-filtered `push` to `dev` (see the workflow for the full filter), on `pull_request` touching
+- `.depot/workflows/crypto-binsec.yml` — builds the driver in a disposable workspace against the checkout's `std` with the pinned Linux seed; runs on path-filtered `push` to `main` (see the workflow for the full filter), on `pull_request` touching
   `std/crypto/**`, `std/bits.bd`, `std/bytes.bd`, `std/hash.bd`, `std/mem.bd`, `std/cli/**`, `pkg/tls/**`, `tools/binsec/**`, or the workflow itself, and on manual
   `workflow_dispatch` (optional `target` and `bdc_lto`).
 - `.github/workflows/compiler-release.yml` — shards the `BINSEC/Rel` gate across 6 parallel
@@ -130,7 +130,7 @@ pass it through to `run` to record the matching metadata).
   non-private repositories, or forks), on `0.0.x` seed-only cuts and non-release check runs
   (never on public releases or non-seed publishes), `plan` may skip
   `BINSEC/Rel` when the executing workflow and the full compiler/stdlib/TLS/harness/release build
-  closure match the latest executed green `dev` `compiler-release.yml` receipt by Git tree/blob
+  closure match the latest executed green `main` `compiler-release.yml` receipt by Git tree/blob
   OID (failing closed to a full run on any lookup error, ambiguity, or mismatch; pass
   `force_binsec=true` to override).
 

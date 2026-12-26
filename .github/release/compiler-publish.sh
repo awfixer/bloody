@@ -53,7 +53,7 @@ windows_sha=${WINDOWS_SHA256:-}
 run_url=${RUN_URL:-}
 [ -n "${GH_TOKEN:-}" ] || die "GH_TOKEN is required."
 
-[ "$ref" = refs/heads/dev ] || [ "$ref" = refs/heads/production ] || die "Publishing is only allowed on refs/heads/dev or refs/heads/production (got '$ref')."
+[ "$ref" = refs/heads/main ] || [ "$ref" = refs/heads/production ] || die "Publishing is only allowed on refs/heads/main or refs/heads/production (got '$ref')."
 [[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die "Invalid GH_REPO: '$repo'."
 is_semver "$version" || die "Invalid VERSION: '$version'."
 [ "$tag" = "v$version" ] || die "TAG '$tag' does not match v$version."

@@ -160,7 +160,7 @@ release_body_sha=${RELEASE_BODY_SHA256:?RELEASE_BODY_SHA256 is required}
 run_url=${RUN_URL:-}
 [ -n "${GH_TOKEN:-}" ] || die "GH_TOKEN is required."
 
-[ "$ref" = refs/heads/dev ] || [ "$ref" = refs/heads/production ] || die "seed-pr is only allowed on refs/heads/dev or refs/heads/production (got '$ref')."
+[ "$ref" = refs/heads/main ] || [ "$ref" = refs/heads/production ] || die "seed-pr is only allowed on refs/heads/main or refs/heads/production (got '$ref')."
 [[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die "Invalid GH_REPO: '$repo'."
 is_semver "$version" || die "Invalid VERSION: '$version'."
 [ "$tag" = "v$version" ] || die "TAG '$tag' does not match v$version."
@@ -231,9 +231,9 @@ else
 fi
 validate_seed_manifest "$tmp/want.0"
 
-main_sha=$(gh api "repos/$repo/git/matching-refs/heads/dev" |
-  jq -er '.[] | select(.ref == "refs/heads/dev") | .object.sha') ||
-  die "Could not resolve refs/heads/dev."
+main_sha=$(gh api "repos/$repo/git/matching-refs/heads/main" |
+  jq -er '.[] | select(.ref == "refs/heads/main") | .object.sha') ||
+  die "Could not resolve refs/heads/main."
 [[ "$main_sha" =~ ^[0-9a-f]{40}$ ]] || die "Invalid main SHA: '$main_sha'."
 
 main_blob=()

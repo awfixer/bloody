@@ -2,17 +2,21 @@
 
 ## Run long work in CI, not locally
 
-Keep local work minimal. All long tests and expensive builds belong in CI (`.github/workflows/ci.yml`).
+Keep local work minimal. All long tests and expensive builds belong in CI (`.depot/workflows/ci.yml`, run by Depot CI).
 
 - **Do not build the compiler locally.** Compiler builds (stage builds, `bdc build` of the driver, release builds, bootstrap builds, and similar) run remotely in CI.
-- **Do not run long test suites, benchmarks, or full validation sweeps locally.** Push a branch or open a pull request; the CI workflow runs `check`, `stage1-build`, `compiler-build`, `compiler-tests`, `k2-stage2`, and the other long jobs remotely.
-- To run CI on demand, trigger the workflow remotely and watch it:
+- **Do not run long test suites, benchmarks, or full validation sweeps locally.** Open a pull request to run the path-scoped jobs (`check` runs on every non-draft pull request), or dispatch the full suite on a branch as described below. Pushes to `main`, the daily schedule, and dispatches run every job, including `check`, `stage1-build`, `compiler-build`, `compiler-tests`, `k2-stage2`, and the other long jobs.
+- To run the full suite on demand, dispatch `ci.yml` on a branch and watch it. `--workflow` takes the file's basename:
 
   ```sh
-  gh workflow run ci.yml --ref <branch>
-  gh run watch
-  gh run view --log-failed
+  depot ci dispatch --repo awfixer/bloody --workflow ci.yml --ref <branch>
+  depot ci status <run-id> --wait
+  depot ci diagnose --run <run-id>
   ```
+
+  Do not use `depot ci run --workflow .depot/workflows/ci.yml` for this. It starts an API run, and `ci.yml`'s `scope` job only runs for pull requests, pushes, schedules, and dispatches, so most jobs would not run. `ci.yml` is also about 107 KB, over Depot's 65 KB inline limit.
+
+- The Windows and release workflows still run on GitHub Actions from `.github/workflows/` (`windows.yml`, `tool-windows-release.yml`, `compiler-release.yml`, `release-tool.yml`). Depot CI has no Windows runners, and it does not enforce the `release` environment's protections. Trigger those with `gh workflow run <file> --ref <branch>`. `windows.yml`'s PR check also runs on pushes to `main` when a path it watches changes.
 
 - **Local work is limited to fast, targeted tasks:** reading and searching the code, editing files, and lightweight sanity checks.
 - **Zig checks are fine locally:** `zig run migration/bloody-migrate.zig -- <plan|apply|audit> ...` and `zig test migration/bloody-migrate.zig` are allowed locally.

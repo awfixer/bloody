@@ -271,7 +271,7 @@ removed on `EXIT`, `HUP`, `INT`, and `TERM` after `chmod -R u+w`.
 
 ### GitHub Actions workflow
 
-`.github/workflows/bsqlite-trust.yml` runs with `permissions: contents: read` on
+`.depot/workflows/bsqlite-trust.yml` runs with `permissions: contents: read` on
 non-draft pull requests touching `pkg/bsqlite/**`, `pkg/bsqlite/compat/**`,
 `pkg/verify/**`, `tools/bsqlite-trust/**`, `compiler/own/**`, `compiler/cfg/**`,
 or the workflow file itself, daily on `schedule`
