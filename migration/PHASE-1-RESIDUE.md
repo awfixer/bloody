@@ -42,10 +42,17 @@ fails the audit (see [Enforcement](#enforcement)).
 | `apps/bdev/release_check_parity_tests.bd` | Expects `…/BLOOD/releases` to be no private hit. `is_public_project_repo` in `apps/bdev/release/check.bd` (line 250) allows only `bloody`, so the detector reports a hit | `BLOODY` |
 | `compiler/drive_core/workspace/pkg_mount_tests.bd` | The case-variant check cut 9 characters from `PKG_OFFICIAL_REPO_URL`, which ends in `bloody.git` (10 characters). It never tested a case variant | Cuts 10 characters and uses `BLOODY.git`. Same length, different case |
 
-The three test fixes (`std/mime_tests.bd`, `apps/bdev/release_check_parity_tests.bd`,
-`compiler/drive_core/workspace/pkg_mount_tests.bd`) were found by reading the code, not by running
-it. No workflow names these files. They run only when a compiler-tests selection includes them, so
-the first selected run is their check.
+The four test edits were found by reading the code. CI status:
+
+- `std/mime_tests.bd`, `compiler/drive_core/workspace/pkg_mount_tests.bd` and
+  `compiler/drive/test_run/fast_tests.bd` are in the compiler-tests selection of PR #6. Run
+  `wgf85lpdg4` (compiler-tests `tm9phqc776`, head `c14a17b6`) ran all three, and none of them
+  failed. That run's two failures are in other tests; `PHASE-1B-REPORT.md` records them.
+- `apps/bdev/release_check_parity_tests.bd` is run by no lane. `apps-check` type-checks the
+  `apps/bdev` members and runs only `apps/bdev/ab/ab_tests.bd`, and `bench-receipts` runs only the
+  receipts tests. Its check is by reading: line 404 of the same file already asserts that the
+  lowercase `bloody` repository is no private hit, and the corrected line 408 folds to the same
+  input. It stays unverified by CI until a lane runs that file.
 
 ## Exempt: kept, with the owning phase
 
