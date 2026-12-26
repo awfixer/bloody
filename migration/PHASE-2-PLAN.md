@@ -399,10 +399,12 @@ criteria. Acceptance criteria are checkable, as D18 requires.
     with the Zig 0.17.1 archive URL and SHA-256 for each host: `x86_64-linux`
     first. Add `aarch64-macos`, `x86_64-windows` as entries marked "not yet
     gated" (D8 says later).
-  - Document the trusted base in `bootstrap/TRUST.md`: Zig 0.17.1 plus its
-    bundled Clang, lld, and libc; host libc where required (glibc on this NixOS
-    host needed a clang wrapper in the 1a baseline, so record that); the
-    `BDC_CC` override as a non-default knob.
+  - Document the trusted base in `bootstrap/TRUST.md`. Stage-0's trusted base is
+    Zig 0.17.1 alone (D19): no Clang, no LLD, and no C compiler in the stage-0
+    path. Host libc is recorded only where the runtime needs it. D15 lists
+    bundled Clang and lld as part of the trusted base for the migration tooling
+    and the seed path; stage-0 narrows that. Record the `BDC_CC` override as a
+    knob that the production compiler (`bdc1`) uses, not stage-0.
   - Write the Zig upgrade checklist: new checksums, re-run W1 inventory, re-run
     stage-0 unit tests, re-run stage equality (W7), and review the ADR's backend
     assumptions.
@@ -432,16 +434,14 @@ This is the only executable Phase 2 product. It is timeboxed.
     a Zig function with a test.
   - Output: a hello-world executable that prints the expected line and exits 0,
     built by a Zig program with the pinned toolchain.
-- **Two backends to evaluate (both get a short trial, then one is chosen in W4):**
-  - **Emit C, compile with `zig cc`.** Uses the Zig-bundled Clang already in the
-    trusted base (D15). Smallest TCB. Risks: `asm` blocks, intrinsics, TLS, and
-    calling conventions need to fit C constructs (`asm` blocks, `__thread`,
-    `__attribute__`).
-  - **Emit LLVM IR, compile with Clang.** Reuses the existing lowering model in
-    `compiler/llvm/` as a reference, so the port is more direct. Risks: a second
-    IR surface to keep in sync, and a larger TCB.
-  - The spike may test one of these in full and the other as a short probe. Note
-    in the report which was which.
+- **Backend (decided, D19): a Zig-native x86-64 emitter and a Zig-native linker.**
+  No LLVM, no LLD, and no C compiler in the stage-0 path. The spike proves hello
+  world through this path: source → typed form → x86-64 machine code → ELF object
+  → ELF link → run. Inline asm uses a native encoder for the instruction subset
+  the closure uses (R5). The emit-C and emit-LLVM options are rejected for stage-0.
+  The report must record the encoder's coverage, the ELF writer's coverage, and
+  every point where the spike had to deviate from the closure's lowering model in
+  `compiler/llvm/` (used as a reference only).
 - **Findings to record (required, even if the spike fails):**
   - Which backend was used, and why.
   - How the closure's entry and runtime (`std/rt/`, `std/rt/sys.bd`, the entry
@@ -459,11 +459,10 @@ This is the only executable Phase 2 product. It is timeboxed.
 
 ### W4. Architecture decision record and backend choice (D7, D12)
 
-- **Backend (Q4, reopened 2026-12-25).** No backend is chosen. The options and
-  their trade-offs are in section 9, R1. The spike shape depends on R1, so W3's
-  two-backend trial is on hold until R1 is answered. The maintainer's position is
-  that stage-0 is a self-hosted compiler written in Zig, and an LLVM-backed
-  stage-0 is not wanted.
+- **Backend (Q4, superseded by R1, decided 2026-12-25).** Stage-0 uses a
+  Zig-native x86-64 emitter and linker (D19). See W3 and section 9. The W4 ADR
+  records this decision and the R1 trade-offs, and it names the production
+  compiler's Zig-only goal (D20) as a separate decision.
 - **Work:**
   - Write `migration/ADR-0001-stage0.md` (or `docs/adr/`, see Q1). It records:
     - Option A (stage-0 compiler `bdc0`, D7) as the chosen architecture, and why
@@ -642,6 +641,36 @@ are still unbuilt, so that nobody can move the goalposts later.
 
 ---
 
+### W10. Production backend design and the LLVM/LLD ledger (D20)
+
+- **Why:** D20 sets the goal that the production compiler moves to the Zig
+  backend exclusively. LLVM and LLD stay only where required, until the bar in
+  R3 is met. Nothing in the tree yet records where LLVM and LLD are used, or
+  what would remove each use.
+- **Scope:** design and tracking only. Implementation of the production Zig
+  backend is not Phase 2 work.
+- **Work:**
+  - Design the production Zig backend for `bdc1` and `bdc`. It reuses the
+    stage-0 emitter and linker (D19) where possible, and it is written in Bloody
+    unless a Zig implementation is justified under D12. The design states which
+    decision applies.
+  - Build the ledger `bootstrap/backend/LEDGER.tsv`. Each row is one LLVM or LLD
+    use: the file, the construct, the owning slice, and the exit condition. Seed
+    it from `compiler/comptime/emit_lib_cache/clang.bd` (the clang and `ld.lld`
+    lookup) and from every `compiler/llvm/` use, found by W1.
+  - CI check: the ledger matches the tree. A new LLVM or LLD use with no row
+    fails the job, and a row whose use is gone fails the job.
+  - Performance harness for R4: compare the Zig backend against LLVM on the
+    `bench/` set, under the W7 pinned environment. The harness is defined here and
+    runs in CI once the Zig backend exists.
+- **Outputs:** the backend design (`bootstrap/backend/DESIGN.md`), the ledger,
+  the CI check, and the performance-harness definition.
+- **Owner:** iResolved (O2).
+- **Acceptance:** the ledger is complete for the tree at the W10 commit, the CI
+  check passes, and the design names an owner for each exit condition in R3.
+
+---
+
 ## 6. Sequencing and parallelism
 
 Rough order. Dates are not set here; the owner sets them.
@@ -687,7 +716,7 @@ defines its scope.
 | 4 Type and layout | W5 (generics, traits, layouts); W7 `layout_hash` oracle | layout oracle exists for every closure nominal type |
 | 5 Ownership and effects | W5 (ownership, regions, effects, `needs`/`provide`); W7 | the constructs in scope are fixed; the smoke set is written |
 | 6 Derives and comptime | W6 (pre-expansion decisions); W5 (derive families) | the derive families to implement are fixed; the expansion oracle exists |
-| 7 Lowering, codegen, link | W4 (backend); W3 (hello world) | the backend is chosen; the spike's findings are the starting point |
+| 7 Lowering, codegen, link | W4 (D19 Zig-native backend and linker); W3 (hello world); W10 (ledger) | the backend is chosen; the spike's findings and encoder coverage are the starting point; LLVM/LLD uses are ledgered |
 | 8 Compile the closure | W1 (the backlog is the diagnostic list); W6 | the closure file list and ratchets are final for this phase |
 | 9 Self-host proof | W7 stage equality; W8 stored binary | the equality definition and environment are fixed |
 | 10 Targets | W5 (per-target notes); W2 (per-target checksums) | the target list and checksums are written |
@@ -721,6 +750,11 @@ maintainer (owner in ROADMAP).
 12. W1a oracle exports (Q11) exist, are reproducible from `main`, and have a named
     owner. C8 is green, so the stage-equality definition in W7 rests on a
     measured result.
+13. The stage-0 backend and linker decision (D19) is recorded in the ADR, and the
+    spike proves hello world through the Zig-native path (W3).
+14. The W10 ledger exists, matches the tree, and is checked in CI (D20).
+15. R6 is answered, and the W7 equality definition states which backend builds
+    each stage.
 
 ---
 
@@ -750,6 +784,13 @@ the answer column governs.
 | O8 | W6 pilot chosen after the W1 ranking |
 | O9 | Zig pinned to exactly 0.17.1 |
 | O10 | Spike lives in `bootstrap/spike/` |
+| R1 | Stage-0 codegen: Zig-native x86-64 emitter (D19) |
+| R1b | Design both; production goal is exclusively the Zig backend; LLVM/LLD temporary with a ledger (D20) |
+| R2 | Stage-0 linker: Zig-native (D19) |
+| R3 | Zig-backend bar: stage equality, full compiler-tests suite, perf budget, every release target has a lane (D20) |
+| R4 | Perf budget: within 10% of LLVM on `bench/` |
+| R5 | Inline asm: native encoder for the closure's used subset |
+| R6 | Open: stage equality when stages use different backends (blocks W7 slice 9) |
 | Q10 | C5 and C6 close before W1 starts (section 6) |
 | Q11 | Oracle exports are a new package, W1a, with an owner |
 | Q12 | Rough effort ranges at G2, no calendar dates |
@@ -757,7 +798,8 @@ the answer column governs.
 **Open item O1 (closed).** One release after cutover. ROADMAP.md D17 is updated
 to match. The earlier default of two releases is superseded.
 
-**R1 (open, blocks W3 and W4). Backend for stage-0 code generation.** Facts first:
+**R1 (decided 2026-12-25): stage-0 uses a Zig-native x86-64 emitter and a Zig-native linker (D19).**
+Background facts, then the options with their status:
 
 - The production compiler already emits LLVM IR and invokes `clang` and
   `ld.lld` (`compiler/comptime/emit_lib_cache/clang.bd`). The LLVM dependency is
@@ -773,18 +815,35 @@ The options:
 - **(b) Emit C and compile with `zig cc`.** Zig's bundled Clang generates code.
   No LLVM in the Zig source, but a C compiler still does codegen, and the
   stage-0 is a C emitter. Smallest trusted base of the Clang options (D15).
-- **(c) Zig-native x86-64 machine code.** Stage-0 emits machine code itself, with
-  an ELF writer and a linker step in Zig. No LLVM, no C compiler in the codegen
-  path. Largest effort. Inline asm, TLS, and intrinsics map to native code. This
-  is the literal reading of "stage 0 written in Zig."
+- **(c) Zig-native x86-64 machine code. CHOSEN (D19).** Stage-0 emits machine code
+  itself, with an ELF writer and a Zig-native linker. No LLVM, no LLD, and no C
+  compiler in the codegen path. Largest effort. Inline asm, TLS, and intrinsics
+  map to native code.
 
-Also to decide, because it is the other half of the same question:
+**R1b (decided 2026-12-25): design both, and the goal is exclusively the Zig
+backend (D20).** The maintainer's position: LLVM and LLD are used in the
+production compiler only where needed, until the Zig backend meets the bar. The
+W10 package designs the production backend and keeps the LLVM/LLD ledger.
 
-- **R1b. Does `bdc1` keep calling Clang and `ld.lld`?** If yes, the self-hosted
-  production compiler stays LLVM-backed, and only stage-0 changes. If no, `bdc1`
-  must use the Zig backend too, and the closure changes: `compiler/llvm` and the
-  clang lookup become part of the rewrite. That is a larger project, and it
-  changes the D7 scope. It needs a roadmap decision, not a plan decision.
+**R2 (decided): Zig-native linker.** The stage-0 link step is written in Zig.
+LLD is not used by stage-0.
+
+**R3 (decided): exit bar for the Zig backend (D20).** All four must hold: stage
+equality with the Zig backend; the full compiler-tests suite passes on it; runtime
+performance within the budget in R4; every release-matrix target has a Zig-backend
+lane.
+
+**R4 (decided): performance budget.** Within 10% of LLVM on the `bench/` set.
+
+**R5 (decided): inline asm.** A native encoder for the instruction subset the
+closure uses. The W1 inventory lists that subset. Any instruction outside it is a
+finding, not a silent fallback.
+
+**R6 (open, blocks W7 slice 9). Stage equality when the two stages use different
+backends.** If `bdc0` (Zig backend) builds `bdc1`, and `bdc1` (LLVM still, until
+the bar is met) builds `bdc2`, then `bdc1` and `bdc2` are produced by different
+backends and will not be byte-identical even when the compiler is correct. See the
+open question in section 9.
 
 Original questions and defaults:
 
@@ -846,6 +905,14 @@ Original questions and defaults:
 - **Stored binary growth.** Each committed `bdc0` is a git blob. Mitigation:
   commit only on stage-0 source change, and set a size budget (W8; location
   `bootstrap/bin/` per Q2, no LFS per Q3).
+- **Zig-native backend effort and performance (D19, D20).** Writing an x86-64
+  emitter, ELF writer, and linker in Zig is the largest single item in Phase 2 and
+  3. The 10% performance bar (R4) may not be reachable early. Mitigation: the spike
+  measures the encoder and linker on hello world only; the W10 harness measures
+  performance against LLVM before any LLVM use is removed; LLVM and LLD stay in the
+  ledger until the bar is met.
+- **Mixed-backend stage equality (R6).** Stage equality can fail for backend reasons,
+  not compiler bugs. Mitigation: R6 must be answered before W7 slice 9 is defined.
 - **Zig upgrade churn.** Pinning 0.17.1 is the right start, but the spike and the
   inventory both depend on Zig behaviour. Mitigation: `UPGRADE.md` (W2) is written
   before any stage-0 source depends on a version-specific feature.
@@ -870,6 +937,8 @@ Original questions and defaults:
 - It does not change the production compiler's behaviour, except for the W6 pilot,
   which is a behaviour-preserving source rewrite proven by the before/after build
   comparison.
+- It does not implement the production Zig backend. W10 designs it and tracks the
+  LLVM/LLD ledger; implementation is later work under D20.
 - It does not add Windows or macOS stage-0 targets (D8 puts them after Linux
   x86-64). The `aarch64-macos` and `x86_64-windows` toolchain entries in W2 are
   placeholders with checksums marked "not yet gated."
