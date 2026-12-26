@@ -1,15 +1,17 @@
 name: build-bdc-final
 
-# Build this commit's bdc-final binary through the pinned seed bridge on push and
-# same-repository pull requests. Only repository-owner-triggered runs execute, and
-# the workflow uses only local actions defined in .depot/actions (the checkout runs
-# inline because local actions are not available in the workspace before checkout).
+# Build this commit's bdc-final binary through the pinned seed bridge on push, on dispatch, and on
+# same-repository pull requests as a check. Only repository-owner-triggered runs execute, and the
+# workflow uses only local actions defined in .depot/actions (the checkout runs inline because local
+# actions are not available in the workspace before checkout).
 #
-# The binary and its .sha256 checksum are attached to a prerelease asset. The repository
-# enforces immutable releases, so each build uses a commit-qualified tag that can be
-# published once:
-#   push:     tag bdc-final-<sha12>        -> bdc-final-linux-x86_64
-#   pull_request: tag bdc-final-pr-<N>-<sha12> -> bdc-final-linux-x86_64
+# Pull requests never publish. The build job has read-only permissions and uploads nothing on pull
+# requests. The publish job is the only job with write permission, and it runs only for pushes and
+# dispatches, so a pull request cannot create a release or a release asset.
+#
+# The binary and its .sha256 checksum are attached to a prerelease asset. The repository enforces
+# immutable releases, so each build uses a commit-qualified tag that can be published once:
+#   push and dispatch: tag bdc-final-<sha12> -> bdc-final-linux-x86_64
 
 on:
   push:
@@ -18,7 +20,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-bdc-final-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
@@ -30,6 +32,9 @@ jobs:
     if: github.repository == 'awfixer/bloody' && github.actor == 'awfixer' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft))
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      sha256: ${{ steps.build.outputs.sha256 }}
     steps:
       - name: Checkout source
         shell: bash
@@ -74,20 +79,62 @@ jobs:
           sha256sum bdc-final-linux-x86_64 > bdc-final-linux-x86_64.sha256
           cat bdc-final-linux-x86_64.sha256
 
-      - name: Select release tag
-        id: release
+      - name: Upload bdc-final for the publish job
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bdc-final-linux-x86_64
+          path: |
+            ${{ runner.temp }}/bdc-final-linux-x86_64
+            ${{ runner.temp }}/bdc-final-linux-x86_64.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Job summary
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          VERSION: ${{ steps.build.outputs.version }}
+          BDC_SHA: ${{ steps.build.outputs.sha256 }}
+        run: |
+          {
+            echo "### bdc-final built"
+            echo ""
+            echo "- version: \`$VERSION\`"
+            echo "- sha256: \`$BDC_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-bdc-final:
+    name: publish bdc-final
+    needs: build-bdc-final
+    if: github.repository == 'awfixer/bloody' && github.actor == 'awfixer' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download bdc-final
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: bdc-final-linux-x86_64
+          path: ${{ runner.temp }}/bdc-final
+
+      - name: Verify the checksum
         run: |
           set -euo pipefail
-          sha12=${GITHUB_SHA:0:12}
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            tag="bdc-final-pr-${PR_NUMBER}-${sha12}"
-          else
-            tag="bdc-final-${sha12}"
-          fi
-          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+          cd "$RUNNER_TEMP/bdc-final"
+          chmod 0755 bdc-final-linux-x86_64
+          sha256sum -c bdc-final-linux-x86_64.sha256
+
+      - name: Select release tag
+        id: release
+        run: |
+          set -euo pipefail
+          printf 'tag=bdc-final-%s\n' "${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
 
       - name: Upload bdc-final asset
         id: upload
@@ -95,20 +142,20 @@ jobs:
         with:
           token: ${{ github.token }}
           tag: ${{ steps.release.outputs.tag }}
-          path: ${{ runner.temp }}/bdc-final-linux-x86_64
-          checksum-path: ${{ runner.temp }}/bdc-final-linux-x86_64.sha256
+          path: ${{ runner.temp }}/bdc-final/bdc-final-linux-x86_64
+          checksum-path: ${{ runner.temp }}/bdc-final/bdc-final-linux-x86_64.sha256
           title: bdc-final CI build
           notes: Automated bdc-final build from ${{ github.sha }} (${{ github.event_name }}).
 
       - name: Job summary
         env:
           TAG: ${{ steps.release.outputs.tag }}
-          VERSION: ${{ steps.build.outputs.version }}
-          BDC_SHA: ${{ steps.build.outputs.sha256 }}
+          VERSION: ${{ needs.build-bdc-final.outputs.version }}
+          BDC_SHA: ${{ needs.build-bdc-final.outputs.sha256 }}
           URL: ${{ steps.upload.outputs.url }}
         run: |
           {
-            echo "### bdc-final built"
+            echo "### bdc-final published"
             echo ""
             echo "- version: \`$VERSION\`"
             echo "- sha256: \`$BDC_SHA\`"
