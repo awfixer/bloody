@@ -808,8 +808,18 @@ run_gen_sig() {
     _rgs_rc=0
     "$bdev" gen-std-sig "$@" > "$_rgs_out" 2> "$_rgs_err" || _rgs_rc=$?
     if [ "$_rgs_rc" -eq 0 ]; then
-        [ -s "$_rgs_out" ] || die "gen-std-sig produced no signatures for $_rgs_label"
-        grep -Eq '^[[:space:]]*[^[:space:]#]' "$_rgs_out" || die "gen-std-sig produced no signatures for $_rgs_label"
+        if [ ! -s "$_rgs_out" ] || ! grep -Eq '^[[:space:]]*[^[:space:]#]' "$_rgs_out"; then
+            echo "DIAG-FAIL cwd=$(pwd) label=$_rgs_label bdev=$bdev" >&2
+            echo "DIAG rgs_out bytes=$(wc -c < "$_rgs_out") err_bytes=$(wc -c < "$_rgs_err")" >&2
+            echo "DIAG root listing:" >&2
+            ls -la "$_root/std" 2>&1 | head -8 >&2 || true
+            echo "DIAG stderr follows:" >&2
+            cat "$_rgs_err" >&2
+            echo "DIAG rerun with explicit root via sh:" >&2
+            (cd "$_root" && "$bdev" gen-std-sig std 2>"$work/rerun.err" | wc -c) >&2 || true
+            cat "$work/rerun.err" >&2
+            die "gen-std-sig produced no signatures for $_rgs_label"
+        fi
         return 0
     fi
     if [ "$_rgs_rc" -eq 1 ]; then
