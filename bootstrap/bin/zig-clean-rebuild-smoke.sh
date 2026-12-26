@@ -69,7 +69,7 @@ run_clean_build() {
     cd "$proj" || exit 1
     unset BDC_CC BDC_CPU BDC_LTO
     SOURCE_DATE_EPOCH=0 LC_ALL=C TZ=UTC ZIG_GLOBAL_CACHE_DIR="$tmp/g-$tag" \
-      "$zig_bin" build -Dtarget=x86_64-linux -Doptimize=safe --seed 0 \
+      "$zig_bin" build -Dtarget=x86_64-linux -Doptimize=safe --seed=0 \
       --cache-dir "$tmp/l-$tag" --prefix "$tmp/p-$tag" --color off
   )
 }

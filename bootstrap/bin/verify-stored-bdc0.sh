@@ -226,4 +226,4 @@ rebuilt_sha=$(sha256_of "$rebuilt")
 [ "$rebuilt_size" = "$actual_size" ] || die "clean rebuild size $rebuilt_size != stored size $actual_size"
 cmp -s "$bin_file" "$rebuilt" || die "cmp reports stored binary and clean rebuild differ"
 
-echo "verify-stored-bdc0: OK: $rebuilt_size bytes sha256=$rebuilt_sha matches clean rebuild (seed 0, fresh caches)"
+echo "verify-stored-bdc0: OK: $rebuilt_size bytes sha256=$rebuilt_sha matches clean rebuild (seed=0, fresh caches)"

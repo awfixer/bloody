@@ -118,7 +118,7 @@ the binary was built from the exact current stage-0 source. The verifier also ch
 Canonical command (in `policy.json` `build_args`):
 
 ```
-zig build -Dtarget=x86_64-linux -Doptimize=safe --seed 0
+zig build -Dtarget=x86_64-linux -Doptimize=safe --seed=0
 ```
 
 The verifier adds `--cache-dir <fresh-dir>` and `--prefix <fresh-dir>`, sets
@@ -134,8 +134,10 @@ Two Zig 0.17.1 CLI facts verified from `zig build --help` on the pinned toolchai
    `ReleaseSafe` / `ReleaseFast`). Stage-0's stored profile is `safe` (`ReleaseSafe` in
    older spelling).
 2. `zig build --seed` defaults to **`random`**, shuffling dependency traversal order on
-   every run. Deterministic stage builds and stored-binary rebuilds **must** pin `--seed 0`.
-   The W7 verification plan inherits this flag requirement for stage builds.
+   every run, and in 0.17.1 the value must be attached with `=`: **`--seed=0`**. Space-separated
+   `--seed 0` is rejected (`error: unrecognized argument: --seed`, verified in Depot CI run
+   `s887qkxvwj`). Deterministic stage builds and stored-binary rebuilds **must** pass
+   `--seed=0`. The W7 verification plan inherits this flag requirement for stage builds.
 
 `build.zig` itself still refuses any non-0.17.1 compiler at `comptime` (`build.zig` lines
 6–11), and `setup-zig` verifies the toolchain archive SHA-256 before putting `zig` on
