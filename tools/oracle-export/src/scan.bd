@@ -1,0 +1,130 @@
+/// Surface AST kind tables, pure derive-path helpers, and closure directory walk (W1 conventions).
+namespace oracle_export;
+
+pub fn item_kind_names() -> Vec<str> {
+    let v: Vec<str> = ["Fn", "Struct", "Enum", "Const", "Test", "Sig", "Trait", "Service", "Layer", "LayerLet", "Bundle", "Impl", "DerivedImpl", "Alias", "Cleanup"]
+    v
+}
+
+pub fn item_kind_index(k: bloody.SurfaceItemKind) -> u64 {
+    match k {
+        bloody.SurfaceItemKind.Fn { .. } => 0u64,
+        bloody.SurfaceItemKind.Struct { .. } => 1u64,
+        bloody.SurfaceItemKind.Enum { .. } => 2u64,
+        bloody.SurfaceItemKind.Const { .. } => 3u64,
+        bloody.SurfaceItemKind.Test { .. } => 4u64,
+        bloody.SurfaceItemKind.Sig { .. } => 5u64,
+        bloody.SurfaceItemKind.Trait { .. } => 6u64,
+        bloody.SurfaceItemKind.Service { .. } => 7u64,
+        bloody.SurfaceItemKind.Layer { .. } => 8u64,
+        bloody.SurfaceItemKind.LayerLet { .. } => 9u64,
+        bloody.SurfaceItemKind.Bundle { .. } => 10u64,
+        bloody.SurfaceItemKind.Impl { .. } => 11u64,
+        bloody.SurfaceItemKind.DerivedImpl { .. } => 12u64,
+        bloody.SurfaceItemKind.Alias { .. } => 13u64,
+        bloody.SurfaceItemKind.Cleanup { .. } => 14u64,
+    }
+}
+
+/// Dotted path text of a derive/path expression (`Path`, `Field`, `Applied`), or "" when non-path.
+pub fn derive_expr_path(s: bloody.Surface, eid: bloody.SurfaceExprId) -> str {
+    let idx = bloody.Ordinal.index(eid)
+    if idx >= s.exprs.len() { return "" }
+    match s.exprs[idx].kind {
+        bloody.SurfaceExprKind.Path { name } => name.clone(),
+        bloody.SurfaceExprKind.Field { base, name } => {
+            let head = derive_expr_path(s, base)
+            if head == "" { "" } else { std.text.concat(std.text.concat(head, "."), name) }
+        },
+        bloody.SurfaceExprKind.Applied { base, .. } => derive_expr_path(s, base),
+        _ => "",
+    }
+}
+
+pub fn type_path_name_of(s: bloody.Surface, tid: bloody.SurfaceTyId) -> str {
+    let idx = bloody.Ordinal.index(tid)
+    if idx >= s.types.len() { return "" }
+    match s.types[idx].kind {
+        bloody.SurfaceTypeKind.Path { name, .. } => name.clone(),
+        _ => "",
+    }
+}
+
+pub fn item_member_count(k: bloody.SurfaceItemKind) -> u64 {
+    match k {
+        bloody.SurfaceItemKind.Trait { members, .. } => members.len(),
+        bloody.SurfaceItemKind.Service { members, .. } => members.len(),
+        bloody.SurfaceItemKind.Layer { members, .. } => members.len(),
+        bloody.SurfaceItemKind.Impl { members, .. } => members.len(),
+        _ => 0u64,
+    }
+}
+
+pub fn item_member_ids(k: bloody.SurfaceItemKind) -> Vec<bloody.SurfaceMemberId> {
+    let out: Vec<bloody.SurfaceMemberId> = Vec.new()
+    match k {
+        bloody.SurfaceItemKind.Trait { members, .. } => {
+            for mid in members { out.push(mid) }
+        },
+        bloody.SurfaceItemKind.Service { members, .. } => {
+            for mid in members { out.push(mid) }
+        },
+        bloody.SurfaceItemKind.Layer { members, .. } => {
+            for mid in members { out.push(mid) }
+        },
+        bloody.SurfaceItemKind.Impl { members, .. } => {
+            for mid in members { out.push(mid) }
+        },
+        _ => (),
+    }
+    out
+}
+
+pub fn item_generic_arity(it: bloody.SurfaceItem) -> u64 {
+    match it.kind {
+        bloody.SurfaceItemKind.Fn { generics, .. } => generics.len(),
+        bloody.SurfaceItemKind.Sig { generics, .. } => generics.len(),
+        bloody.SurfaceItemKind.Trait { generics, .. } => generics.len(),
+        bloody.SurfaceItemKind.Impl { generics, .. } => generics.len(),
+        bloody.SurfaceItemKind.DerivedImpl { generics, .. } => generics.len(),
+        bloody.SurfaceItemKind.Struct { .. } => it.generics.len(),
+        bloody.SurfaceItemKind.Enum { .. } => it.generics.len(),
+        _ => 0u64,
+    }
+}
+
+pub fn item_fields_or_variants(k: bloody.SurfaceItemKind) -> u64 {
+    match k {
+        bloody.SurfaceItemKind.Struct { fields } => fields.len(),
+        bloody.SurfaceItemKind.Enum { variants } => variants.len(),
+        _ => 0u64,
+    }
+}
+
+pub fn item_vis_word(v: bloody.Vis) -> str {
+    match v {
+        bloody.Vis.Bare => "bare",
+        bloody.Vis.Public => "pub",
+        bloody.Vis.Private => "priv",
+    }
+}
+
+/// Walk `abs_dir` recursively, appending checkout-root-relative `.bd` paths not ending `_tests.bd`
+/// or `_test.bd` to `paths` (identical filename filter to W1's `walk_closure_dir`).
+pub fn walk_closure_dir(abs_dir: str, rel_dir: str, mut paths: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for e in std.sys.Fs.list(abs_dir)? {
+        let rel = if rel_dir == "" { e.name.clone() } else { std.path.join(rel_dir, e.name) }
+        match e.kind {
+            .Dir => {
+                let child_abs = std.path.join(abs_dir, e.name)
+                walk_closure_dir(child_abs, rel, mut paths)?
+            },
+            .File => {
+                if rel.ends_with(".bd") && !rel.ends_with("_tests.bd") && !rel.ends_with("_test.bd") {
+                    paths.push(rel)
+                }
+            },
+            _ => {}
+        }
+    }
+}

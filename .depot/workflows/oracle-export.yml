@@ -1,0 +1,248 @@
+name: oracle-export
+
+# Phase 2 W1a (Q11) oracle exports, owner iResolved (decision O2). Builds oracle_export with this
+# commit's bdc-final, runs it twice from two separate fresh 6-member closure trees and two fresh
+# databases, checks exact 13-file inventory, clean-path hygiene, and byte determinism, and diffs
+# the committed baseline under bootstrap/oracle/exports/. Never hand-edit baseline numbers.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'tools/oracle-export/**'
+      - 'bootstrap/oracle/exports/**'
+      - '.depot/workflows/oracle-export.yml'
+      - '.depot/actions/build-bdc-final/**'
+      - '.depot/actions/install-clang-23/**'
+      - 'compiler/**'
+      - 'std/**'
+      - 'pkg/core/**'
+      - 'pkg/binfmt/**'
+      - 'pkg/diff/**'
+      - 'pkg/verify/**'
+      - 'tools/bootstrap-members.txt'
+  push:
+    branches: ['**']
+    paths:
+      - 'tools/oracle-export/**'
+      - 'bootstrap/oracle/exports/**'
+      - '.depot/workflows/oracle-export.yml'
+      - '.depot/actions/build-bdc-final/**'
+      - '.depot/actions/install-clang-23/**'
+      - 'compiler/**'
+      - 'std/**'
+      - 'pkg/core/**'
+      - 'pkg/binfmt/**'
+      - 'pkg/diff/**'
+      - 'pkg/verify/**'
+      - 'tools/bootstrap-members.txt'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oracle-export-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  oracle-export:
+    name: "oracle-export (W1a oracle exports regenerate and diff)"
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 90
+    env:
+      BDC_JOBS: "2"
+      BDC_THREADS: "2"
+      BDC_STD_STORE: "0"
+      BDC_COMPTIME_NATIVE: "0"
+      BDC_COMPTIME_DIFF: "0"
+      SOURCE_DATE_EPOCH: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Free runner disk space
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build bdc-final
+        uses: ./.depot/actions/build-bdc-final
+        with:
+          output: ${{ runner.temp }}/bdc-final/bdc
+          jobs: '3'
+
+      - name: Install clang-23, lld-23, and libclang-rt-23-dev
+        uses: ./.depot/actions/install-clang-23
+        with:
+          packages: 'clang-23 lld-23 libclang-rt-23-dev'
+          use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+
+      - name: Stage tool build workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          ws="$RUNNER_TEMP/oec-build-ws"
+          rm -rf -- "$ws"
+          mkdir -p "$ws/pkg" "$ws/tools"
+          cp -a std compiler "$ws/"
+          cp -a pkg/core pkg/binfmt pkg/diff pkg/verify "$ws/pkg/"
+          cp -a tools/oracle-export "$ws/tools/"
+          printf '%s\n' 'Workspace { members: ["std", "compiler", "pkg/core", "pkg/binfmt", "pkg/diff", "pkg/verify", "tools/oracle-export"] }' > "$ws/workspace.bd"
+          test ! -e "$ws/package.bd"
+          test ! -e "$ws/.bdc"
+          ls -la "$ws"
+
+      - name: Build oracle-export tool with bdc-final
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/bdc-final/bdc" --version
+          (
+            cd "$RUNNER_TEMP/oec-build-ws"
+            "$RUNNER_TEMP/bdc-final/bdc" --db "$RUNNER_TEMP/oec-tool-build-db" --all-errors build --dev oracle_export.main -o "$RUNNER_TEMP/oracle-export"
+          )
+          test -f "$RUNNER_TEMP/oracle-export" && test -x "$RUNNER_TEMP/oracle-export"
+
+      - name: Run oracle-export twice from fresh closure roots and fresh databases
+        id: runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          for n in 1 2; do
+            ws="$RUNNER_TEMP/closure-ws-$n"
+            out="$RUNNER_TEMP/out$n"
+            db="$RUNNER_TEMP/db$n"
+            rm -rf -- "$ws" "$out" "$db"
+            mkdir -p "$ws/pkg"
+            cp -a std compiler "$ws/"
+            cp -a pkg/core pkg/binfmt pkg/diff pkg/verify "$ws/pkg/"
+            printf '%s\n' 'Workspace { members: ["std", "compiler", "pkg/core", "pkg/binfmt", "pkg/diff", "pkg/verify"] }' > "$ws/workspace.bd"
+            test ! -e "$ws/package.bd"
+            test ! -e "$ws/.bdc"
+          done
+          for n in 1 2; do
+            ws="$RUNNER_TEMP/closure-ws-$n"
+            out="$RUNNER_TEMP/out$n"
+            db="$RUNNER_TEMP/db$n"
+            echo "=== oracle-export run $n starting (closure root distinct per run) ==="
+            start_s=$(date +%s)
+            set +e
+            set -o pipefail
+            "$RUNNER_TEMP/oracle-export" "$ws" "$out" "$db" 2>&1 | tee "$RUNNER_TEMP/oracle-run-$n.log"
+            rc=${PIPESTATUS[0]}
+            set -e
+            end_s=$(date +%s)
+            echo "$rc" > "$RUNNER_TEMP/run$n.rc"
+            echo "run $n exit code $rc, wall seconds $((end_s - start_s))" | tee "$RUNNER_TEMP/wall$n.txt"
+          done
+          echo "run1 rc=$(cat "$RUNNER_TEMP/run1.rc") run2 rc=$(cat "$RUNNER_TEMP/run2.rc")"
+
+      - name: Upload generated oracle exports and logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: oracle-exports-output
+          path: |
+            ${{ runner.temp }}/out1
+            ${{ runner.temp }}/out2
+            ${{ runner.temp }}/oracle-run-1.log
+            ${{ runner.temp }}/oracle-run-2.log
+            ${{ runner.temp }}/run1.rc
+            ${{ runner.temp }}/run2.rc
+            ${{ runner.temp }}/wall1.txt
+            ${{ runner.temp }}/wall2.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Append oracle summary to job summary
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [ -f "$RUNNER_TEMP/out1/summary.md" ]; then
+            cat "$RUNNER_TEMP/out1/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Exports generated, exact file set, clean paths, and two-run determinism
+        id: repro
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=$(printf '%s\n' ast-files.tsv ast-items.tsv expansion-sites.tsv expansions-sources.txt expansions.tsv layout-hashes.tsv layout-omissions.tsv manifest-batches.tsv manifest-claims.tsv manifest-packages.tsv module-graph.tsv summary.md workspace-manifest.tsv | LC_ALL=C sort)
+          n_expected=$(printf '%s\n' "$expected" | wc -l | tr -d ' ')
+          if [ "$n_expected" -ne 13 ]; then
+            echo "::error::expected export list itself must have 13 entries, got $n_expected"
+            exit 1
+          fi
+
+          for d in "$RUNNER_TEMP/out1" "$RUNNER_TEMP/out2"; do
+            if [ ! -d "$d" ]; then
+              echo "::error::missing output directory $d"
+              exit 1
+            fi
+            entries=$(find "$d" -mindepth 1 | wc -l | tr -d ' ')
+            files=$(find "$d" -mindepth 1 -type f | wc -l | tr -d ' ')
+            actual=$(cd "$d" && find . -mindepth 1 -type f -printf '%P\n' | LC_ALL=C sort)
+            if [ "$entries" -ne 13 ] || [ "$files" -ne 13 ] || [ "$actual" != "$expected" ]; then
+              echo "::error::$d must contain exactly the 13 expected regular export files (entries=$entries files=$files)"
+              ls -la "$d" || true
+              exit 1
+            fi
+            if grep -rF "$RUNNER_TEMP" "$d"; then
+              echo "::error::$d contains a runner temp path leak (listed above)"
+              exit 1
+            fi
+          done
+
+          test ! -e "$RUNNER_TEMP/closure-ws-1/.bdc"
+          test ! -e "$RUNNER_TEMP/closure-ws-2/.bdc"
+
+          if ! diff -r "$RUNNER_TEMP/out1" "$RUNNER_TEMP/out2"; then
+            echo "::error::oracle-export outputs are not byte-identical across two fresh runs"
+            ( diff -ru "$RUNNER_TEMP/out1" "$RUNNER_TEMP/out2" || true ) | head -120
+            exit 1
+          fi
+          echo "Determinism gate passed: run 1 and run 2 outputs are byte-identical from distinct roots and dbs."
+
+          rc1=$(cat "$RUNNER_TEMP/run1.rc" 2>/dev/null || echo 99)
+          rc2=$(cat "$RUNNER_TEMP/run2.rc" 2>/dev/null || echo 99)
+          if [ "$rc1" -ne 0 ] || [ "$rc2" -ne 0 ]; then
+            echo "::error::oracle-export tool exited non-zero (run1=$rc1 run2=$rc2), meaning internal cross-checks or a pass failed"
+            grep -E "CROSSCHECK FAIL|TSV validation failed|parse Rejected|ManifestError|WorkspaceFault|ManifestRefusal" "$RUNNER_TEMP/oracle-run-1.log" || true
+            exit 1
+          fi
+          echo "Tool cross-check gate passed: both runs exited 0 (all internal cross-checks PASS)."
+
+      - name: Committed baseline diff
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          base="$GITHUB_WORKSPACE/bootstrap/oracle/exports"
+          out="$RUNNER_TEMP/out1"
+          if [ ! -d "$out" ]; then
+            echo "::error::out1 missing; cannot compare against committed baseline"
+            exit 1
+          fi
+          rc=0
+          for f in ast-files.tsv ast-items.tsv expansion-sites.tsv expansions-sources.txt expansions.tsv layout-hashes.tsv layout-omissions.tsv manifest-batches.tsv manifest-claims.tsv manifest-packages.tsv module-graph.tsv summary.md workspace-manifest.tsv; do
+            if [ ! -f "$base/$f" ]; then
+              echo "::error::Missing committed baseline bootstrap/oracle/exports/$f. Regenerate baseline from this run's artifact oracle-exports-output (copy the 13 files in out1 verbatim; never hand-edit numbers)."
+              rc=1
+            elif ! diff -u "$base/$f" "$out/$f"; then
+              echo "::error::Committed baseline differs from regenerated $f. Regenerate baseline from a run whose reproducibility and cross-check gates passed (artifact oracle-exports-output, out1/; never hand-edit numbers)."
+              rc=1
+            fi
+          done
+          if [ "$rc" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Baseline diff passed: all 13 committed bootstrap/oracle/exports files match regenerated output byte-for-byte."

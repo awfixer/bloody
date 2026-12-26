@@ -1,0 +1,366 @@
+/// Closed nominal layout hashing via `nominal_structural_hashes` over merged `ClosedBundle` nominals.
+namespace oracle_export;
+
+pub struct LayoutOut {
+    pub hashes_tsv: str = "nominal_name\tlayout_id_hex\tlayout_hash_hex\n"
+    pub omissions_tsv: str = "layout_id_hex\treason\n"
+    pub rows: u64 = 0u64
+    pub omissions: u64 = 0u64
+    pub hashes_map_size: u64 = 0u64
+    pub union_order_count: u64 = 0u64
+    pub union_map_count: u64 = 0u64
+    pub union_hash_ok: bool = false
+    pub unlabeled_rows: u64 = 0u64
+    pub lid_hex_collisions: u64 = 0u64
+    pub hex_len_bad: u64 = 0u64
+    pub overlap_checked_pairs: u64 = 0u64
+    pub overlap_missing: u64 = 0u64
+    pub overlap_hash_mismatches: u64 = 0u64
+    pub overlap_hash_faults: u64 = 0u64
+    pub candidates_total: u64 = 0u64
+    pub candidate_dup_ids: u64 = 0u64
+    pub chunks_run: u64 = 0u64
+    pub roots_in_scope_total: u64 = 0u64
+    pub roots_closed: u64 = 0u64
+    pub closed_none_count: u64 = 0u64
+    pub check_session_faults: u64 = 0u64
+    pub layout_sessions_clean: u64 = 0u64
+    pub layout_sessions_unclean: u64 = 0u64
+    pub layout_issues_total: u64 = 0u64
+    pub owner_open_failures: u64 = 0u64
+    pub owner_stamp_mismatches: u64 = 0u64
+    pub owner_stamp_matches: u64 = 0u64
+    pub cache_dir_mk_errors: u64 = 0u64
+    pub stop_reason: str = ""
+}
+
+priv struct LRow {
+    nominal_name: str
+    layout_id_hex: str
+    layout_hash_hex: str
+}
+
+priv struct ORow {
+    layout_id_hex: str
+    reason: str
+}
+
+priv fn lid_hex_of(lh: bloody.link.LayoutId) -> str {
+    bloody.Hash.hex(bloody.link.layout_id_hash(lh))
+}
+
+/// Port of `prof_k2_def_row_label` (`compiler/drive/labels/nominal.bd:5–11`).
+priv fn row_label_of(prog: bloody.query.ClosedBundle, lh: bloody.link.LayoutId) -> Option<str> {
+    match prog.def_rows.get_cloned(bloody.link.layout_id_hash(lh)) {
+        Option.Some(r) => {
+            let ru = r.to_u64()
+            if ru < prog.sigs.names.len() && prog.sigs.names[ru] != "" {
+                Option<str>.Some(bloody.ingest.vis_label(prog.sigs.names[ru]))
+            } else {
+                Option<str>.None
+            }
+        },
+        Option.None => Option<str>.None,
+    }
+}
+
+priv fn collect_bundle_into(
+    prog: bloody.query.ClosedBundle,
+    mut union_nominals: Map<bloody.link.LayoutId, bloody.link.NominalLayout>,
+    mut union_order: Vec<bloody.link.LayoutId>,
+    mut best_label: Map<bloody.link.LayoutId, str>,
+    mut sample_map: Map<str, str>,
+    sample_this_bundle: bool,
+    mut overlap_faults: u64,
+) {
+    for lh in prog.nominal_order {
+        match prog.nominals.get_cloned(lh) {
+            Option.Some(nl) => {
+                if !union_nominals.contains(lh) { union_order.push(lh) }
+                union_nominals.insert(lh, nl)
+            },
+            Option.None => {},
+        }
+        let lbl_opt = row_label_of(prog, lh)
+        match lbl_opt {
+            Option.Some(lbl) => {
+                if lbl != "" {
+                    let should_up = match best_label.get_cloned(lh) {
+                        Option.None => true,
+                        Option.Some(cs) => lbl.cmp(cs) is std.Ordering.Less,
+                    }
+                    if should_up { best_label.insert(lh, lbl) }
+                }
+            },
+            Option.None => {},
+        }
+    }
+    if sample_this_bundle {
+        let sh_opt = try {
+            Option<Map<bloody.link.LayoutId, compiler.LayoutHash>>.Some(bloody.link.nominal_structural_hashes(prog.nominals, prog.nominal_order.view_of())?)
+        } catch {
+            _ => Option<Map<bloody.link.LayoutId, compiler.LayoutHash>>.None,
+        }
+        match sh_opt {
+            Option.None => { overlap_faults += 1u64 },
+            Option.Some(shm) => {
+                for lh2 in prog.nominal_order {
+                    match shm.get_cloned(lh2) {
+                        Option.Some(sh2) => {
+                            sample_map.insert(lid_hex_of(lh2), compiler.layout_hex(sh2, 64u64))
+                        },
+                        Option.None => {},
+                    }
+                }
+            },
+        }
+    }
+}
+
+/// Close chunks of candidate link roots at the accepted head and hash unioned nominals once.
+pub fn run_layout_pass(
+    db_dir: str,
+    base_request: bloody.query.QueryRequest,
+    cands_in: Vec<LayoutCand>,
+    accepted_stamp: bloody.query.CacheStamp,
+) -> LayoutOut needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let t0 = std.perf.now_ns()
+    let out = LayoutOut {}
+    out.candidates_total = cands_in.len()
+
+    let seen_ids = Set.new<bloody_core.DefId>()
+    let dedup_cands: Vec<LayoutCand> = Vec.new()
+    for c in cands_in {
+        if seen_ids.insert(c.id) {
+            dedup_cands.push(c)
+        } else {
+            out.candidate_dup_ids += 1u64
+        }
+    }
+
+    let main_idx: u64 = dedup_cands.len()
+    let found_main: u64 = 0u64
+    for i in 0u64..dedup_cands.len() {
+        if found_main == 0u64 && dedup_cands[i].full_name == "bloody.drive.main" {
+            found_main = 1u64
+            main_idx = i
+        }
+    }
+    let ordered: Vec<LayoutCand> = Vec.new()
+    if found_main == 1u64 { ordered.push(dedup_cands[main_idx].clone()) }
+    for i in 0u64..dedup_cands.len() {
+        if found_main == 0u64 || i != main_idx { ordered.push(dedup_cands[i].clone()) }
+    }
+
+    let layout_batch = 128u64
+    let min_chunks = 8u64
+    let stop_zero_streak = 6u64
+    let max_chunks = 160u64
+    let store_dir = std.path.join(db_dir, "k2")
+
+    let union_nominals = Map.new<bloody.link.LayoutId, bloody.link.NominalLayout>()
+    let union_order: Vec<bloody.link.LayoutId> = Vec.new()
+    let best_label = Map.new<bloody.link.LayoutId, str>()
+    let sample_map = Map.new<str, str>()
+    let overlap_faults: u64 = 0u64
+
+    let lo: u64 = 0u64
+    let zero_streak: u64 = 0u64
+    let bundles_seen: u64 = 0u64
+
+    while lo < ordered.len() && out.chunks_run < max_chunks {
+        let hi = if lo + layout_batch < ordered.len() { lo + layout_batch } else { ordered.len() }
+        let prods: Vec<bloody_core.Product> = []
+        for i in lo..hi {
+            prods.push(bloody.query.member_product(ordered[i].id, bloody_core.Phase.Link))
+        }
+        out.roots_in_scope_total += prods.len()
+
+        let prev_len = union_nominals.len()
+        let req_c = base_request.clone()
+        req_c.scope = bloody.query.QueryScope.Roots(prods.clone())
+
+        let mk_ok = try {
+            std.sys.Fs.make_dir_all(req_c.cache_dir)?
+            true
+        } catch {
+            _ => false,
+        }
+        if !mk_ok { out.cache_dir_mk_errors += 1u64 }
+
+        let owner_opt = try {
+            Option<bloody.store_v2.Session>.Some(bloody.query.QuerySession.open(store_dir)?)
+        } catch {
+            _ => Option<bloody.store_v2.Session>.None,
+        }
+
+        match owner_opt {
+            Option.None => { out.owner_open_failures += 1u64 },
+            Option.Some(owner) => {
+                let cur_stamp = bloody.query.CacheStamp.of(owner)
+                let stamp_same = bloody.query.CacheStamp.digest(cur_stamp) == bloody.query.CacheStamp.digest(accepted_stamp)
+                if stamp_same {
+                    out.owner_stamp_matches += 1u64
+                    let cs_res = try {
+                        Result<bloody.query.QuerySession, u8>.Ok(bloody.query.QuerySession.check(move owner, req_c)?)
+                    } catch {
+                        _ => Result<bloody.query.QuerySession, u8>.Err(0u8),
+                    }
+                    match cs_res {
+                        Result.Err(_) => { out.check_session_faults += 1u64 },
+                        Result.Ok(cs) => {
+                            let clean = cs.is_clean()
+                            if clean { out.layout_sessions_clean += 1u64 } else { out.layout_sessions_unclean += 1u64 }
+                            out.layout_issues_total += cs.result.issues.len()
+
+                            if clean {
+                                for p in prods {
+                                    let prog_opt = try {
+                                        Option<bloody.query.ClosedBundle>.Some(cs.closed(p)?)
+                                    } catch {
+                                        _ => Option<bloody.query.ClosedBundle>.None,
+                                    }
+                                    match prog_opt {
+                                        Option.Some(prog) => {
+                                            out.roots_closed += 1u64
+                                            let sample_flag = bundles_seen < 4u64
+                                            collect_bundle_into(prog, mut union_nominals, mut union_order, mut best_label, mut sample_map, sample_flag, mut overlap_faults)
+                                            bundles_seen += 1u64
+                                        },
+                                        Option.None => { out.closed_none_count += 1u64 },
+                                    }
+                                }
+                            }
+                            cs.close()
+                        },
+                    }
+                } else {
+                    out.owner_stamp_mismatches += 1u64
+                }
+            },
+        }
+
+        let now_len = union_nominals.len()
+        let new_added = if now_len >= prev_len { now_len - prev_len } else { 0u64 }
+        if new_added == 0u64 {
+            zero_streak += 1u64
+        } else {
+            zero_streak = 0u64
+        }
+        out.chunks_run += 1u64
+        lo = hi
+
+        if out.chunks_run % 4u64 == 0u64 {
+            let ms = (std.perf.now_ns() - t0) / 1000000u64
+            std.sys.Stdio.eprintln("oracle-export layout progress: chunks=${out.chunks_run} roots_closed=${out.roots_closed} union_nominals=$now_len new_last=$new_added zero_streak=$zero_streak in ${ms}ms")
+        }
+        if out.chunks_run >= min_chunks && zero_streak >= stop_zero_streak {
+            out.stop_reason = "saturation"
+            break
+        }
+    }
+    if out.stop_reason == "" {
+        if out.chunks_run >= max_chunks {
+            out.stop_reason = "max_chunks"
+        } else {
+            out.stop_reason = "exhausted_candidates"
+        }
+    }
+    out.overlap_hash_faults = overlap_faults
+
+    // Deterministic sort of union_order by layout_id_hex.
+    union_order.sort_by(|a: bloody.link.LayoutId, b: bloody.link.LayoutId| -> std.Ordering {
+        lid_hex_of(a).cmp(lid_hex_of(b))
+    })
+    out.union_order_count = union_order.len()
+    out.union_map_count = union_nominals.len()
+
+    let sh_opt = try {
+        Option<Map<bloody.link.LayoutId, compiler.LayoutHash>>.Some(bloody.link.nominal_structural_hashes(union_nominals, union_order.view_of())?)
+    } catch {
+        _ => Option<Map<bloody.link.LayoutId, compiler.LayoutHash>>.None,
+    }
+    let union_ok_b = sh_opt is .Some
+    out.union_hash_ok = union_ok_b
+
+    let lrows: Vec<LRow> = Vec.new()
+    let orows: Vec<ORow> = Vec.new()
+    let row_hash_by_lid = Map.new<str, str>()
+    let seen_lid_hex = Set.new<str>()
+    let unlabeled_rows: u64 = 0u64
+    let lid_collisions: u64 = 0u64
+    let hex_bad: u64 = 0u64
+
+    match sh_opt {
+        Option.Some(hmap) => {
+            out.hashes_map_size = hmap.len()
+            for lh in union_order {
+                let lid_hex = lid_hex_of(lh)
+                if !seen_lid_hex.insert(lid_hex.clone()) { lid_collisions += 1u64 }
+                if lid_hex.len != 64u64 { hex_bad += 1u64 }
+                match hmap.get_cloned(lh) {
+                    Option.Some(sh) => {
+                        let h_hex = compiler.layout_hex(sh, 64u64)
+                        if h_hex.len != 64u64 { hex_bad += 1u64 }
+                        let nm = match best_label.get_cloned(lh) {
+                            Option.Some(lbl) => {
+                                if lbl != "" { lbl } else { "~unlabeled-${h_hex}" }
+                            },
+                            Option.None => "~unlabeled-${h_hex}",
+                        }
+                        if nm.starts_with("~unlabeled-") { unlabeled_rows += 1u64 }
+                        lrows.push(LRow { nominal_name: nm, layout_id_hex: lid_hex.clone(), layout_hash_hex: h_hex.clone() })
+                        row_hash_by_lid.insert(lid_hex, h_hex)
+                    },
+                    Option.None => {
+                        orows.push(ORow { layout_id_hex: lid_hex, reason: "omitted by compute_nominal_layouts or nominal intern" })
+                    },
+                }
+            }
+        },
+        Option.None => {
+            out.hashes_map_size = 0u64
+            for lh2 in union_order {
+                let lid_hex2 = lid_hex_of(lh2)
+                orows.push(ORow { layout_id_hex: lid_hex2, reason: "nominal_structural_hashes union call refused" })
+            }
+        },
+    }
+
+    lrows.sort_by(|a: LRow, b: LRow| -> std.Ordering { a.nominal_name.cmp(b.nominal_name).then(a.layout_id_hex.cmp(b.layout_id_hex)) })
+    orows.sort_by(|a: ORow, b: ORow| -> std.Ordering { a.layout_id_hex.cmp(b.layout_id_hex) })
+
+    let htsv = "nominal_name\tlayout_id_hex\tlayout_hash_hex\n".clone()
+    for r in lrows {
+        let hf: Vec<str> = [r.nominal_name.clone(), r.layout_id_hex.clone(), r.layout_hash_hex.clone()]
+        emit_tsv_row(mut htsv, hf)
+    }
+    let otsv = "layout_id_hex\treason\n".clone()
+    for o in orows {
+        let of: Vec<str> = [o.layout_id_hex.clone(), o.reason.clone()]
+        emit_tsv_row(mut otsv, of)
+    }
+
+    for sk in bloody.sorted<str>(sample_map.keys_view()) {
+        let expected_h = sample_map.get_cloned(sk) ?? ""
+        out.overlap_checked_pairs += 1u64
+        match row_hash_by_lid.get_cloned(sk) {
+            Option.None => { out.overlap_missing += 1u64 },
+            Option.Some(got_h) => {
+                if got_h != expected_h { out.overlap_hash_mismatches += 1u64 }
+            },
+        }
+    }
+
+    out.hashes_tsv = htsv
+    out.omissions_tsv = otsv
+    out.rows = lrows.len()
+    out.omissions = orows.len()
+    out.unlabeled_rows = unlabeled_rows
+    out.lid_hex_collisions = lid_collisions
+    out.hex_len_bad = hex_bad
+
+    let ms = (std.perf.now_ns() - t0) / 1000000u64
+    std.sys.Stdio.eprintln("oracle-export layout pass done in ${ms}ms: stop=${out.stop_reason} chunks=${out.chunks_run} roots_closed=${out.roots_closed} union=${out.union_order_count} rows=${out.rows} omissions=${out.omissions} unlabeled=${out.unlabeled_rows} closed_none=${out.closed_none_count}")
+    out
+}

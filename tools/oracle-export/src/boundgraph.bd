@@ -1,0 +1,562 @@
+/// Single hydrated pass over admitted catalog entries producing module-graph edges, primary
+/// derive stub index, catalog id/name tables, and layout candidate roots.
+namespace oracle_export;
+
+const OE_USE_CALL: u8 = 1u8
+const OE_USE_IFACE: u8 = 2u8
+const OE_USE_BODY: u8 = 4u8
+const OE_USE_PROVEN: u8 = 15u8
+
+pub struct LayoutCand {
+    pub path: str
+    pub label: str
+    pub full_name: str
+    pub id: bloody_core.DefId
+}
+
+pub struct StubInfo {
+    pub id: bloody_core.DefId
+    pub name: bloody_core.DefName
+    pub file: str
+    pub target_name: str
+    pub target_label: str
+    pub trait_label: str
+    pub trait_full: str
+    pub derive_site: str
+    pub slots: Vec<bloody_core.DefId>
+}
+
+pub struct BoundOut {
+    pub graph_tsv: str = "edge_kind\tfrom\tto\tcount\n"
+    pub graph_rows: u64 = 0u64
+    pub file_rows: u64 = 0u64
+    pub ns_rows: u64 = 0u64
+    pub pkg_rows: u64 = 0u64
+    pub file_count_sum: u64 = 0u64
+    pub ns_count_sum: u64 = 0u64
+    pub pkg_count_sum: u64 = 0u64
+    pub stubs: Vec<StubInfo> = []
+    pub layout_cands: Vec<LayoutCand> = []
+    pub name_of_id: Map<bloody_core.DefId, bloody_core.DefName> = Map.new()
+    pub display_of_id: Map<bloody_core.DefId, str> = Map.new()
+    pub entries_total: u64 = 0u64
+    pub entries_with_decl: u64 = 0u64
+    pub dup_decl_names: u64 = 0u64
+    pub graph_source_defs: u64 = 0u64
+    pub member_missing_all: u64 = 0u64
+    pub graph_member_missing: u64 = 0u64
+    pub graph_hydrate_faults: u64 = 0u64
+    pub impl_only_hydrate_faults: u64 = 0u64
+    pub non_external_refs: u64 = 0u64
+    pub refs_slot_oob: u64 = 0u64
+    pub refs_zero_slot: u64 = 0u64
+    pub refs_mask_zero: u64 = 0u64
+    pub self_def_skipped: u64 = 0u64
+    pub distinct_pairs: u64 = 0u64
+    pub cross_file_pairs: u64 = 0u64
+    pub same_file_pairs: u64 = 0u64
+    pub unresolved_file_pairs: u64 = 0u64
+    pub cross_ns_pairs: u64 = 0u64
+    pub same_ns_pairs: u64 = 0u64
+    pub unknown_ns_pairs: u64 = 0u64
+    pub dot_candidate_count: u64 = 0u64
+    pub companion_placeholder_stubs: u64 = 0u64
+    pub derive_site_nonzero_ops_impls: u64 = 0u64
+    pub stub_attached_target_none: u64 = 0u64
+    pub stub_file_fallback: u64 = 0u64
+    pub stub_target_name_missing: u64 = 0u64
+    pub stub_trait_id_missing: u64 = 0u64
+    pub nonrel_decl_paths: u64 = 0u64
+    pub entries_dup_ids: u64 = 0u64
+    pub bad_graph_key: u64 = 0u64
+    pub graph_key_split_bad: u64 = 0u64
+}
+
+priv struct GraphTables {
+    file_of_def: Map<bloody_core.DefId, str> = Map.new()
+    name_of_id: Map<bloody_core.DefId, bloody_core.DefName> = Map.new()
+    display_of_id: Map<bloody_core.DefId, str> = Map.new()
+    name_to_path: Map<bloody_core.DefName, str> = Map.new()
+}
+
+priv struct TargetInfo {
+    path: str = ""
+    has_path: bool = false
+    ns: str = ""
+    has_ns: bool = false
+}
+
+priv struct GraphOutRow {
+    edge_kind: str
+    from: str
+    to: str
+    count: u64
+}
+
+priv fn is_impl_canon(canon: Vec<u8>) -> bool {
+    if canon.len() == 0u64 { return false }
+    match bloody.codec.def_tag_of(canon[0]) {
+        Option.Some(t) => t is bloody.codec.DefTag.Impl,
+        Option.None => false,
+    }
+}
+
+priv fn slot_ids_of(targets: Vec<bloody.ingest.Target>) -> Vec<bloody_core.DefId> {
+    let slot_ids: Vec<bloody_core.DefId> = Vec.new()
+    for t in targets {
+        if t is .Follow { lineage } {
+            slot_ids.push(bloody.query.as_id(lineage))
+        } else {
+            slot_ids.push(bloody_core.DefId { hi: 0u64, lo: 0u64 })
+        }
+    }
+    slot_ids
+}
+
+/// Port of `k2_attached` (`compiler/drive/read/model.bd:129–139`) with zero-id guard.
+priv fn attached_target_port(d: bloody.Def, slots: Vec<bloody_core.DefId>) -> Option<bloody_core.DefId> {
+    let .Impl { self_type, derive_site, ops, .. } = d.kind else { return .None }
+    let .Some(site) = derive_site else { return .None }
+    if bloody.ingest.derive_site_is_companion(site) || ops.len() != 0u64 { return .None }
+    if self_type.id >= d.types.len() { return .None }
+    let .Named { def, .. } = d.types[self_type.id] else { return .None }
+    if def.id >= d.refs.len() { return .None }
+    let .External { slot } = d.refs[def.id] else { return .None }
+    let sidx = slot.to_u64()
+    if sidx >= slots.len() { return .None }
+    let out = slots[sidx]
+    if out.hi == 0u64 && out.lo == 0u64 { return .None }
+    .Some(out)
+}
+
+/// Port of `expand_ref_id` (`compiler/query/stage/expand.bd:43–47`) on an already-hydrated `Def`.
+priv fn ref_target_id(d: bloody.Def, r_id: u64, slots: Vec<bloody_core.DefId>) -> Option<bloody_core.DefId> {
+    if r_id >= d.refs.len() { return .None }
+    if d.refs[r_id] is .External { slot } {
+        let sidx = slot.to_u64()
+        if sidx >= slots.len() { return .None }
+        let tid = slots[sidx]
+        if tid.hi == 0u64 && tid.lo == 0u64 { return .None }
+        return .Some(tid)
+    }
+    .None
+}
+
+priv fn name_of_id_cached(tid: bloody_core.DefId, mut pin: bloody.query.PinnedCheckout, mut tabs: GraphTables) -> Option<bloody_core.DefName> needs { std.sys.Fs } {
+    let held = tabs.name_of_id.get_cloned(tid)
+    if held is .Some(_) { return held }
+    let nm = pin.name(tid)
+    match nm {
+        Option.Some(n) => {
+            tabs.name_of_id.insert(tid, n.clone())
+            tabs.display_of_id.insert(tid, bloody.declared_join(n.ns, n.label))
+            Option<bloody_core.DefName>.Some(n)
+        },
+        Option.None => Option<bloody_core.DefName>.None,
+    }
+}
+
+priv fn target_info_of(tid: bloody_core.DefId, mut pin: bloody.query.PinnedCheckout, mut tabs: GraphTables) -> TargetInfo needs { std.sys.Fs } {
+    let out = TargetInfo {}
+    let nm_opt = name_of_id_cached(tid, mut pin, mut tabs)
+    match nm_opt {
+        Option.Some(nm) => {
+            out.ns = nm.ns.clone()
+            out.has_ns = true
+        },
+        Option.None => {},
+    }
+    let fp_opt = tabs.file_of_def.get_cloned(tid)
+    match fp_opt {
+        Option.Some(p) => {
+            if p != "" {
+                out.path = p
+                out.has_path = true
+                return out
+            }
+        },
+        Option.None => {},
+    }
+    match nm_opt {
+        Option.Some(nm) => {
+            let np_opt = tabs.name_to_path.get_cloned(nm)
+            match np_opt {
+                Option.Some(p2) => {
+                    if p2 != "" {
+                        tabs.file_of_def.insert(tid, p2.clone())
+                        out.path = p2
+                        out.has_path = true
+                    }
+                },
+                Option.None => {},
+            }
+        },
+        Option.None => {},
+    }
+    out
+}
+
+priv fn accumulate_source_graph(
+    d: bloody.Def,
+    slot_ids: Vec<bloody_core.DefId>,
+    src_id: bloody_core.DefId,
+    from_path: str,
+    from_ns: str,
+    dot_cands: u64,
+    mut pin: bloody.query.PinnedCheckout,
+    mut tabs: GraphTables,
+    mut out: BoundOut,
+    mut file_edges: Map<str, u64>,
+    mut ns_edges: Map<str, u64>,
+) needs { std.sys.Fs } {
+    out.dot_candidate_count += dot_cands
+    let bits: Vec<u8> = Vec.filled<u8>(d.refs.len(), OE_USE_BODY)
+    for e in 0u64..d.exprs.len() {
+        match d.exprs[e] {
+            .Call { callee, .. } => {
+                if callee.id < bits.len() { bits[callee.id] = bits[callee.id] | OE_USE_CALL }
+            },
+            .Def { target, .. } => {
+                if target.id < bits.len() { bits[target.id] = bits[target.id] | OE_USE_BODY }
+            },
+            .StructInit { ty, .. } => {
+                if ty.id < bits.len() { bits[ty.id] = bits[ty.id] | OE_USE_IFACE }
+            },
+            .EnumInit { ty, .. } => {
+                if ty.id < bits.len() { bits[ty.id] = bits[ty.id] | OE_USE_IFACE }
+            },
+            _ => {},
+        }
+    }
+    for t in d.types {
+        if t is .Named { def } && def.id < bits.len() { bits[def.id] = bits[def.id] | OE_USE_IFACE }
+    }
+
+    let seen_targets = Set.new<bloody_core.DefId>()
+    for r in 0u64..d.refs.len() {
+        let mask_bits = bits[r] & OE_USE_PROVEN
+        if mask_bits == 0u8 {
+            out.refs_mask_zero += 1u64
+        } else {
+            if d.refs[r] is .External { slot } {
+                let sidx = slot.to_u64()
+                if sidx >= slot_ids.len() {
+                    out.refs_slot_oob += 1u64
+                } else {
+                    let tid = slot_ids[sidx]
+                    if tid.hi == 0u64 && tid.lo == 0u64 {
+                        out.refs_zero_slot += 1u64
+                    } else {
+                        let _ = seen_targets.insert(tid)
+                    }
+                }
+            } else {
+                out.non_external_refs += 1u64
+            }
+        }
+    }
+
+    for tid_item in seen_targets.items_view() {
+        let tid_v: bloody_core.DefId = tid_item
+        if tid_v.hi == src_id.hi && tid_v.lo == src_id.lo {
+            out.self_def_skipped += 1u64
+            continue
+        }
+        let tinfo = target_info_of(tid_v, mut pin, mut tabs)
+        out.distinct_pairs += 1u64
+        if !tinfo.has_path {
+            out.unresolved_file_pairs += 1u64
+        } else if tinfo.path == from_path {
+            out.same_file_pairs += 1u64
+        } else {
+            out.cross_file_pairs += 1u64
+            if from_path.contains("\t") || tinfo.path.contains("\t") { out.bad_graph_key += 1u64 }
+            let fk = "${from_path}\t${tinfo.path}"
+            let hf = file_edges.get_cloned(fk) ?? 0u64
+            file_edges.insert(fk, hf + 1u64)
+        }
+
+        if !tinfo.has_ns {
+            out.unknown_ns_pairs += 1u64
+        } else if tinfo.ns == from_ns {
+            out.same_ns_pairs += 1u64
+        } else {
+            out.cross_ns_pairs += 1u64
+            if from_ns.contains("\t") || tinfo.ns.contains("\t") { out.bad_graph_key += 1u64 }
+            let nk = "${from_ns}\t${tinfo.ns}"
+            let hn = ns_edges.get_cloned(nk) ?? 0u64
+            ns_edges.insert(nk, hn + 1u64)
+        }
+    }
+}
+
+/// Run graph + stub index + catalog maps + layout root candidate extraction over one pin.
+pub fn run_bound_pass(
+    mut pin: bloody.query.PinnedCheckout,
+    decls: Vec<bloody.drive.V2Decl>,
+    entries: Vec<bloody_core.DefEntry>,
+    ord_paths: Set<str>,
+    pkg_edges: Vec<PkgEdgeRow>,
+) -> BoundOut needs { std.sys.Fs, std.sys.Stdio } {
+    let t0 = std.perf.now_ns()
+    let out = BoundOut {}
+    out.entries_total = entries.len()
+
+    let decl_at = Map.new<bloody_core.DefName, u64>()
+    let mut tabs = GraphTables {}
+    for i in 0u64..decls.len() {
+        let d = decls[i]
+        if decl_at.contains(d.name) { out.dup_decl_names += 1u64 }
+        decl_at.insert(d.name.clone(), i)
+        if d.path != "" {
+            tabs.name_to_path.insert(d.name.clone(), d.path.clone())
+            if d.path.starts_with("/") { out.nonrel_decl_paths += 1u64 }
+        }
+    }
+
+    let seen_eids = Set.new<bloody_core.DefId>()
+    for e in entries {
+        if !seen_eids.insert(e.id) { out.entries_dup_ids += 1u64 }
+        tabs.name_of_id.insert(e.id, e.name.clone())
+        tabs.display_of_id.insert(e.id, bloody.declared_join(e.name.ns, e.name.label))
+        match decl_at.get_cloned(e.name) {
+            Option.Some(di) => {
+                out.entries_with_decl += 1u64
+                let p = decls[di].path
+                if p != "" { tabs.file_of_def.insert(e.id, p) }
+            },
+            Option.None => {},
+        }
+    }
+
+    let sorted_entries = entries.clone()
+    sorted_entries.sort_by(|a: bloody_core.DefEntry, b: bloody_core.DefEntry| -> std.Ordering {
+        a.name.pkg.cmp(b.name.pkg).then(a.name.ns.cmp(b.name.ns)).then(a.name.label.cmp(b.name.label)).then(a.id.hi.cmp(b.id.hi)).then(a.id.lo.cmp(b.id.lo))
+    })
+
+    let file_edges = Map.new<str, u64>()
+    let ns_edges = Map.new<str, u64>()
+    let layout_cands: Vec<LayoutCand> = Vec.new()
+    let stubs: Vec<StubInfo> = Vec.new()
+
+    let processed: u64 = 0u64
+    for e in sorted_entries {
+        processed += 1u64
+        if processed % 5000u64 == 0u64 {
+            let ms = (std.perf.now_ns() - t0) / 1000000u64
+            std.sys.Stdio.eprintln("oracle-export bound pass progress: ${processed}/${sorted_entries.len()} entries in ${ms}ms stubs=${stubs.len()} sources=${out.graph_source_defs}")
+        }
+
+        let decl_path = match decl_at.get_cloned(e.name) {
+            Option.Some(di) => decls[di].path.clone(),
+            Option.None => "",
+        }
+        let is_ord_mod = decl_path != "" && ord_paths.contains_str(decl_path)
+
+        let m_opt = pin.member(e.id)
+        match m_opt {
+            Option.None => {
+                out.member_missing_all += 1u64
+                if is_ord_mod { out.graph_member_missing += 1u64 }
+            },
+            Option.Some(m) => {
+                let from_ns = m.name.ns.clone()
+                let slot_ids = slot_ids_of(m.targets)
+                let impl_tag = is_impl_canon(m.form.canon)
+                if is_ord_mod || impl_tag {
+                    let dres = try {
+                        Result<bloody.Draft, u8>.Ok(bloody.ingest.hydrate_slot_draft(m.form, m.targets)?)
+                    } catch {
+                        _ => Result<bloody.Draft, u8>.Err(0u8),
+                    }
+                    match dres {
+                        Result.Ok(draft) => {
+                            if is_ord_mod {
+                                out.graph_source_defs += 1u64
+                                accumulate_source_graph(draft.def, slot_ids, e.id, decl_path, from_ns, draft.dots.len(), mut pin, mut tabs, mut out, mut file_edges, mut ns_edges)
+
+                                match draft.def.kind {
+                                    .Fn { func } => {
+                                        if func.type_params.len() == 0u64 && func.todo is Option.None {
+                                            layout_cands.push(LayoutCand {
+                                                path: decl_path.clone(),
+                                                label: e.name.label.clone(),
+                                                full_name: bloody.declared_join(e.name.ns, e.name.label),
+                                                id: e.id
+                                            })
+                                        }
+                                    },
+                                    _ => {},
+                                }
+                            }
+
+                            if impl_tag {
+                                match draft.def.kind {
+                                    .Impl { target: tr_ref, ops: ops_v, derive_site: site_opt, .. } => {
+                                        match site_opt {
+                                            .None => {},
+                                            .Some(site) => {
+                                                if bloody.ingest.derive_site_is_companion(site) {
+                                                    out.companion_placeholder_stubs += 1u64
+                                                } else if ops_v.len() != 0u64 {
+                                                    out.derive_site_nonzero_ops_impls += 1u64
+                                                } else {
+                                                    let mut_tl = last_segment_of(m.name.label)
+                                                    let mut_tf = mut_tl.clone()
+                                                    let mut_file = decl_path.clone()
+                                                    let mut_file_fb = false
+                                                    let at_opt = attached_target_port(draft.def, slot_ids)
+                                                    match at_opt {
+                                                        Option.Some(tid) => {
+                                                            let tnm_opt = name_of_id_cached(tid, mut pin, mut tabs)
+                                                            match tnm_opt {
+                                                                Option.Some(nm) => {
+                                                                    mut_tl = nm.label.clone()
+                                                                    mut_tf = bloody.declared_join(nm.ns, nm.label)
+                                                                },
+                                                                Option.None => { out.stub_target_name_missing += 1u64 },
+                                                            }
+                                                            let mut_found_file = false
+                                                            let fp1 = tabs.file_of_def.get_cloned(tid)
+                                                            match fp1 {
+                                                                Option.Some(p) => {
+                                                                    if p != "" {
+                                                                        mut_file = p
+                                                                        mut_found_file = true
+                                                                    }
+                                                                },
+                                                                Option.None => {},
+                                                            }
+                                                            if !mut_found_file {
+                                                                match tnm_opt {
+                                                                    Option.Some(nm2) => {
+                                                                        let np2 = tabs.name_to_path.get_cloned(nm2)
+                                                                        match np2 {
+                                                                            Option.Some(p2) => {
+                                                                                if p2 != "" {
+                                                                                    mut_file = p2
+                                                                                    mut_found_file = true
+                                                                                    tabs.file_of_def.insert(tid, p2.clone())
+                                                                                }
+                                                                            },
+                                                                            Option.None => {},
+                                                                        }
+                                                                    },
+                                                                    Option.None => {},
+                                                                }
+                                                            }
+                                                            if !mut_found_file {
+                                                                mut_file_fb = true
+                                                                out.stub_file_fallback += 1u64
+                                                            }
+                                                        },
+                                                        Option.None => {
+                                                            out.stub_attached_target_none += 1u64
+                                                        },
+                                                    }
+                                                    let _ = mut_file_fb
+
+                                                    let mut_tr_label = ""
+                                                    let mut_tr_full = ""
+                                                    let tr_tid_opt = ref_target_id(draft.def, tr_ref.id, slot_ids)
+                                                    match tr_tid_opt {
+                                                        Option.Some(tr_tid) => {
+                                                            let tr_nm_opt = name_of_id_cached(tr_tid, mut pin, mut tabs)
+                                                            match tr_nm_opt {
+                                                                Option.Some(tr_nm) => {
+                                                                    mut_tr_label = tr_nm.label.clone()
+                                                                    mut_tr_full = bloody.declared_join(tr_nm.ns, tr_nm.label)
+                                                                },
+                                                                Option.None => { out.stub_trait_id_missing += 1u64 },
+                                                            }
+                                                        },
+                                                        Option.None => { out.stub_trait_id_missing += 1u64 },
+                                                    }
+
+                                                    stubs.push(StubInfo {
+                                                        id: e.id,
+                                                        name: m.name.clone(),
+                                                        file: mut_file,
+                                                        target_name: mut_tf,
+                                                        target_label: mut_tl,
+                                                        trait_label: mut_tr_label,
+                                                        trait_full: mut_tr_full,
+                                                        derive_site: site.clone(),
+                                                        slots: slot_ids
+                                                    })
+                                                }
+                                            },
+                                        }
+                                    },
+                                    _ => {},
+                                }
+                            }
+                        },
+                        Result.Err(_) => {
+                            if is_ord_mod {
+                                out.graph_hydrate_faults += 1u64
+                            } else {
+                                out.impl_only_hydrate_faults += 1u64
+                            }
+                        },
+                    }
+                }
+            },
+        }
+    }
+
+    layout_cands.sort_by(|a: LayoutCand, b: LayoutCand| -> std.Ordering {
+        a.path.cmp(b.path).then(a.label.cmp(b.label)).then(a.id.hi.cmp(b.id.hi)).then(a.id.lo.cmp(b.id.lo))
+    })
+
+    let graph_rows: Vec<GraphOutRow> = Vec.new()
+    for k in bloody.sorted<str>(file_edges.keys_view()) {
+        let parts = std.text.split(k, "\t")
+        if parts.len() == 2u64 {
+            graph_rows.push(GraphOutRow { edge_kind: "file", from: parts[0].clone(), to: parts[1].clone(), count: file_edges.get_cloned(k) ?? 0u64 })
+        } else {
+            out.graph_key_split_bad += 1u64
+        }
+    }
+    for k in bloody.sorted<str>(ns_edges.keys_view()) {
+        let parts = std.text.split(k, "\t")
+        if parts.len() == 2u64 {
+            graph_rows.push(GraphOutRow { edge_kind: "namespace", from: parts[0].clone(), to: parts[1].clone(), count: ns_edges.get_cloned(k) ?? 0u64 })
+        } else {
+            out.graph_key_split_bad += 1u64
+        }
+    }
+    for pe in pkg_edges {
+        graph_rows.push(GraphOutRow { edge_kind: "package", from: pe.from.clone(), to: pe.to.clone(), count: pe.count })
+    }
+    graph_rows.sort_by(|a: GraphOutRow, b: GraphOutRow| -> std.Ordering {
+        a.edge_kind.cmp(b.edge_kind).then(a.from.cmp(b.from)).then(a.to.cmp(b.to))
+    })
+
+    let gtsv = "edge_kind\tfrom\tto\tcount\n".clone()
+    for r in graph_rows {
+        let g_fields: Vec<str> = [r.edge_kind.clone(), r.from.clone(), r.to.clone(), "${r.count}"]
+        emit_tsv_row(mut gtsv, g_fields)
+        out.graph_rows += 1u64
+        if r.edge_kind == "file" {
+            out.file_rows += 1u64
+            out.file_count_sum += r.count
+        } else if r.edge_kind == "namespace" {
+            out.ns_rows += 1u64
+            out.ns_count_sum += r.count
+        } else if r.edge_kind == "package" {
+            out.pkg_rows += 1u64
+            out.pkg_count_sum += r.count
+        }
+    }
+
+    out.graph_tsv = gtsv
+    out.stubs = stubs
+    out.layout_cands = layout_cands
+    out.name_of_id = tabs.name_of_id
+    out.display_of_id = tabs.display_of_id
+
+    let ms = (std.perf.now_ns() - t0) / 1000000u64
+    std.sys.Stdio.eprintln("oracle-export bound pass done in ${ms}ms: entries=${entries.len()} sources=${out.graph_source_defs} stubs=${out.stubs.len()} graph_rows=${out.graph_rows} layout_cands=${out.layout_cands.len()} graph_hydrate_faults=${out.graph_hydrate_faults}")
+    out
+}
