@@ -1,0 +1,86 @@
+name: dialect-matrix
+
+# W5 bootstrap dialect spec and feature matrix (D8, D9, D16). Path-scoped to dialect material,
+# W1 committed inventory baselines, and the pinned Zig toolchain setup. Read-only (contents: read).
+# Branch pushes and pull_request events trigger automatically on Depot without workflow_dispatch.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - bootstrap/dialect/**
+      - bootstrap/inventory/**
+      - .depot/workflows/dialect-matrix.yml
+      - .depot/actions/setup-zig/**
+      - bootstrap/zig-toolchain.json
+      - bootstrap/zig-fetch.sh
+  push:
+    branches: ["**"]
+    paths:
+      - bootstrap/dialect/**
+      - bootstrap/inventory/**
+      - .depot/workflows/dialect-matrix.yml
+      - .depot/actions/setup-zig/**
+      - bootstrap/zig-toolchain.json
+      - bootstrap/zig-fetch.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dialect-matrix-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dialect-matrix:
+    name: "dialect-matrix (W5 SPEC/MATRIX vs W1 inventory)"
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: "Fetch pinned Zig 0.17.1"
+        uses: ./.depot/actions/setup-zig
+        with:
+          target: x86_64-linux
+      - name: "Confirm Zig 0.17.1 and zig fmt"
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          v=$(zig version)
+          [ "$v" = "0.17.1" ] || { echo "::error::expected zig 0.17.1, got $v"; exit 1; }
+          zig fmt --check bootstrap/dialect/matrix_check.zig
+      - name: "Unit tests for matrix validation, coverage, and exclude proofs"
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          zig test bootstrap/dialect/matrix_check.zig 2>&1 | tee "$RUNNER_TEMP/dialect-matrix-zig-test.log"
+      - name: "Enforce MATRIX.tsv coverage, exclude==0, and SPEC cross-references"
+        id: matrix_check
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          zig run bootstrap/dialect/matrix_check.zig -- check --root . > "$RUNNER_TEMP/dialect-matrix-check.log" 2>&1 || rc=$?
+          rc=${rc:-0}
+          cat "$RUNNER_TEMP/dialect-matrix-check.log"
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::dialect-matrix check failed with exit code $rc"
+            exit "$rc"
+          fi
+          grep -q "dialect-matrix: OK" "$RUNNER_TEMP/dialect-matrix-check.log"
+          grep -Eq "exclude_rows_verified_at_zero: [1-9][0-9]*" "$RUNNER_TEMP/dialect-matrix-check.log"
+      - name: "Upload dialect-matrix logs"
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dialect-matrix-output
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/dialect-matrix-check.log
+            ${{ runner.temp }}/dialect-matrix-zig-test.log
