@@ -188,6 +188,25 @@ sampler attached, which this is. Keep the sampler lines, and treat a red
 `compiler-tests` on a later run as a memory question first: lower `BDC_JOBS` or
 split the chunk, and do not raise the timeout.
 
+### Deterministic rebuild of `bdc-final` (closed 2026-12-26, plan C8)
+
+- Workflow: `.depot/workflows/bdc-final-determinism.yml`, dispatch only. Run `wqt2sp6bfh`,
+  job `rebuild-and-compare`, attempt `zk2bt5f1pj`, on `depot-ubuntu-24.04-4`. Conclusion
+  **success**, 06:16:16 to 06:20:33 UTC. Commit `45dedd5d` on `migration/phase-2-execute`.
+- Each build calls the `build-bdc-final` action. The job sets `SOURCE_DATE_EPOCH=0`,
+  `BDC_OBJ_CACHE=0`, `BDC_CPU=x86-64` and `BDC_LTO=off`, the W7 environment.
+- Result: **byte-identical.** Both builds are 122,231,648 bytes, SHA-256
+  `d65853410dda425e1f338a1c1279c71625a5aad0cdc680c0b2455a350a81a1d1`, and report
+  `bdc 0.0.21 (#12ef2890, store vintage #b3c8c409)`.
+- Artifacts that differ: none. So the W7 named-fallback list (O3) is empty for `bdc-final`.
+- Limits of this result:
+  - Both builds ran one after the other in one job, on one runner. The result shows
+    repeatability on that runner, not reproducibility across machines.
+  - The branch head was built, not `main`. The plan asks for `main`, and this branch is not
+    merged there. Both builds used the same commit.
+  - `BDC_CPU` and `BDC_LTO` reach the seed bridge build through the job environment. This check
+    does not show that the pinned seed (v0.0.21) reads them.
+
 ## Approved old-name exceptions
 
 - `ROADMAP.md` — migration plan describes old and new names.
@@ -219,7 +238,10 @@ split the chunk, and do not raise the timeout.
   Phase 4 covers them.
 - Legacy `.blood` forbidden segments and fail-closed fixtures: post-1b
   cache/store guards deliberately reject legacy `.blood` names so pre-1b
-  stores are never adopted; tests exercise those guards.
+  stores are never adopted; tests exercise those guards. The legacy `.BLOOD` extension
+  rejection in `compiler/drive/span_apply_tests.bd` is the same kind of guard.
+- `pkg/ui/mac_smoke_tests.bd`: the `BLOOD` text run in the macOS trim-and-cap smoke test.
+  A rename changes its length, so it waits for a macOS run (`PHASE-1-RESIDUE.md`, deferred).
 - Historical benchmark receipts/notes (`bench/receipts/**`,
   `bench/manifest.json`) and `THIRD-PARTY-NOTICES.md` historical attribution.
 

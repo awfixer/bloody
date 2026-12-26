@@ -224,7 +224,9 @@ Detailed plan, including the Phase 1 closeout items that block G2: [`migration/P
 | W0 freeze rule and this tracking table | Done | [`migration/PHASE-2-PLAN.md`](migration/PHASE-2-PLAN.md) section 5 |
 | W2 toolchain pin | Done; `zig-toolchain` green in `stage0.yml` | `build.zig`, `bootstrap/zig-toolchain.json`, `bootstrap/TRUST.md` |
 | W3 end-to-end spike | Done; `spike` green in run `ps_059flj1750` | [`migration/PHASE-2-SPIKE.md`](migration/PHASE-2-SPIKE.md), `bootstrap/spike/` |
-| C2, C3, C5, C6, C8 | Open | plan section 2 |
+| C8 `bdc-final` built twice from one commit, byte-identical | Done (run `wqt2sp6bfh`) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |
+| C6 `blood` residue classified; `audit 1b` enforces it | Done locally; the three test fixes wait for a selected CI run | [`migration/PHASE-1-RESIDUE.md`](migration/PHASE-1-RESIDUE.md) |
+| C2, C3, C5 | Open | plan section 2 |
 | W1, W1a, W4 to W10 | Open | plan section 5 |
 
 ## Phase 3 — Implement the Zig bootstrap compiler
