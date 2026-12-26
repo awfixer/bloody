@@ -378,3 +378,27 @@ never run them before Phase 2.
   `depot-macos-15`.
 - Remove the pinned-seed bridge, seed download, and oracle exceptions after the
   Phase 4 seed-free Zig bootstrap / bounded oracle window (D11, D17).
+
+## Phase 1 validation closed
+
+All Phase 1 closeout items C1–C8 from `migration/PHASE-2-PLAN.md` section 2 are closed as
+of 2026-12-26, each backed by CI runs on `awfixer/bloody` (Depot CI for Linux/macOS jobs and
+GitHub Actions for Windows jobs, per routing rules). Phase 1 merge commit on `main` is
+`7453557abf4b0074801fab91c651c93367a65c1f` (PR #7); its git tree hash `99f41cd38de038a89d5301971beb3d0c9b136a5a` is identical
+to PR #7 head `7771998e`'s tree hash.
+
+| Item | Check required by plan | Evidence (CI run IDs and measured results) | Status |
+|---|---|---|---|
+| C1 `compiler-tests` on standard runner | One green run on `main` (`depot-ubuntu-24.04-4`) with sampler output | `ps_drlhl0hlx0` (14m40s, sampler min `MemAvailable` 3,823 MB, 1,242/1,242 focused — table above); later `main` runs `ps_nw8tgznlxs` (attempt `96h9bcc42l`) and `ps_k55kpclxhf` (`main` `7453557a`, attempt `zxr0490slr`, 1,242/1,242 focused + service-wiring success) | Closed |
+| C2 Tool releases through bridge | PR touching tool builds/gates on Linux and macOS through bridge, Windows IR emit through bridge | C2 section above (Depot `xgmmdj7sd4`, GitHub `51921096110`); PR #7 `release-tool-check.yml` in Depot run `bxkw9q9c29` (23/23 jobs `finished` = plan + 22 Linux/macOS tool jobs); GitHub `Release a tool` `51978767143` (conclusion `success`, 47 jobs all non-skipped `success`); `ci.yml` `check` `4vspz4sw62` runs `stage-tool-ws-test.sh` green | Closed |
+| C3 1a finish suites on `main`-published `bdc-final` | New section in `PHASE-1A-REPORT.md` with CI run IDs and per-suite results | All plan C3 suites green on published asset tag `bdc-final-7453557abf4b`: default 7 suites run `h0q4jpcdzn` (attempt `qr73jg5fpr`, 258/258 cases + guide checks), Native derive run `1t302db5p2` (`z0dmnsqv5v`, 2/2), `gen-std-sig` `skill` run `gfxbcmcns3` (`z3ng7j0dxv`, 21/21) — all verified downloading release asset with `sha256sum` OK and fallback `skipped`; guide checks also green in `nw9nsgmtd4`. Grammar-name drift inside `editor_drift` 8/8; `scheduler-eval` version test proven absent with method. Extra 10-suite sweep additionally caught one pre-existing stale hash in `suite_tests.bd` (fix open in PR #17 pending maintainer merge; verified 21/21 on a byte-identical binary SHA-256 `d6585341...` in branch-head run `ttt3p022d3`). Full table and methods in `PHASE-1A-REPORT.md`; `ci.yml` at same `main` commit `ps_k55kpclxhf` all green | Closed |
+| C4 `audit 1a` / `audit 1b` gated in CI | Job present and green on PR; deliberate `blood` token fails it | `migration-audit` in `ci.yml` green on `main` (`ps_k55kpclxhf` attempt `3z2czkg0w0`, 0 changes/0 residue). Negative proof: C7 PR #16 commit `c4f00fec2697a79bd578bd2e77e2e69d5a8704a4` run `4wvqs9p3j3` attempt `rnbmckhvwn` passed positive audits, 7/7 `zig test` unit tests, `bloody-migrate-test.sh` PASS, AND its hermetic negative self-test verified a deliberate whole-word `blood` token makes `audit 1b` exit `1` naming `residue: probe.txt`. Subsequent report-only commit leaves `ci.yml` and `migration/bloody-migrate.zig` byte-identical to `c4f00fec` (checked via `git diff --exit-code c4f00fec -- .depot/workflows/ci.yml migration/bloody-migrate.zig` before commit). | Closed |
+| C5 Internal variant rename and hash inputs | Variant rename and hash/cache check recorded | Landed in `3f1691dd`; check and hash/cache details in section "Internal variant rename and hash inputs (C5)" above (PR #6, merged before C-track validation runs) | Closed |
+| C6 `blood` residue classified and enforced | Every file fixed or listed with owning phase; `audit 1b` enforces | `PHASE-1-RESIDUE.md` lists all 42 measured files (reconciled against plan's 39) with owning phases; three test fixes verified in `wgf85lpdg4` (`compiler-tests` `tm9phqc776`) and `ps_k55kpclxhf` `zxr0490slr` on `main`; `audit 1b` clean on `main` (`3z2czkg0w0`) | Closed |
+| C7 Reports and roadmap aligned | C7 sections updated, status line set after C1–C3 green | This PR (#16) + `ROADMAP.md` line 3 updated to the exact plan C7 sentence `Phase 1 rename is complete; Phase 1 validation closes with C1–C6; Phase 2 is in progress.` and `ROADMAP.md` C3/C8 tracking rows updated after C1–C3 verified green on `main` | Closed |
+| C8 Deterministic rebuild of `bdc-final` from `main` under pinned env | Two builds from same `main` commit byte-identical; differing artifacts listed | `main` run `89ldhb634t` (attempt `pl5n0rqlzq`, commit `b87b0d37`): two builds byte-identical, 122,231,648 B, SHA-256 `d65853410dda425e1f338a1c1279c71625a5aad0cdc680c0b2455a350a81a1d1`; branch run `wqt2sp6bfh` (`zk2bt5f1pj`) and independent `main` `build-bdc-final` `gt0chcl28b` (`7453557a`) also produce the exact same hash. Differing artifacts: **none** (W7 O3 fallback list for `bdc-final` empty) | Closed |
+
+Scope note: closing C1–C8 completes the Phase 1 validation precondition for G2 and for W6's
+unmerged pilot to be cited at G2. It does **not** approve G2: G2 approval and the
+`ROADMAP.md` "Phase 2 is approved" status line remain a separate maintainer decision after
+the Phase 2 packages W1–W10 are reviewed. The W0 freeze stays in force until G2 approval.
