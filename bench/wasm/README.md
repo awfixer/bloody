@@ -42,7 +42,7 @@ roughly 71 KiB resolver call chain trapped in `num_suffix_code`; current builds 
 1 MiB stack. Set `BDC_BIN` to select the compiler binary:
 
 ```sh
-BLOOD=/path/to/bloody node bench/wasm/resolver-probe/run.mjs
+BDC_BIN=/path/to/bdc node bench/wasm/resolver-probe/run.mjs
 ```
 
 The probe requires all seven cases to return one resolved expression and rejects host imports.

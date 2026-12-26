@@ -1,0 +1,79 @@
+name: bdc-final-determinism
+
+# C8 (migration/PHASE-2-PLAN.md, section 2): build bdc-final twice from one commit under one
+# environment, and compare the two binaries byte for byte. It runs only when dispatched, because
+# each run is two full seed-bridge compiler builds. It publishes nothing: build-bdc-final.yml owns
+# the release tags, and a second build of the same commit would collide with its immutable tag.
+#
+# The job sets the four variables named in the plan's W7 environment. The build action sets
+# SOURCE_DATE_EPOCH and BDC_OBJ_CACHE itself. Composite steps inherit the job environment, so
+# BDC_CPU and BDC_LTO also reach the seed bridge build. This workflow does not check that the
+# pinned seed reads them. It checks only that the two builds agree.
+#
+# Each build removes its own bootstrap workspace and --db directory first, and the std copy ships
+# inside the checkout, so the second build does not reuse the first build's state.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild-and-compare:
+    name: build bdc-final twice and compare
+    if: github.repository == 'awfixer/bloody'
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 45
+    env:
+      SOURCE_DATE_EPOCH: "0"
+      BDC_OBJ_CACHE: "0"
+      BDC_CPU: x86-64
+      BDC_LTO: "off"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build bdc-final, first time
+        id: first
+        uses: ./.depot/actions/build-bdc-final
+        with:
+          output: ${{ runner.temp }}/determinism/first/bdc-final-linux-x86_64
+      - name: Build bdc-final, second time
+        id: second
+        uses: ./.depot/actions/build-bdc-final
+        with:
+          output: ${{ runner.temp }}/determinism/second/bdc-final-linux-x86_64
+      - name: Compare the two builds
+        env:
+          FIRST: ${{ steps.first.outputs.path }}
+          SECOND: ${{ steps.second.outputs.path }}
+        run: |
+          set -euo pipefail
+          echo "first:  $(stat -c %s "$FIRST") bytes, sha256 ${{ steps.first.outputs.sha256 }}"
+          echo "second: $(stat -c %s "$SECOND") bytes, sha256 ${{ steps.second.outputs.sha256 }}"
+          if cmp -s "$FIRST" "$SECOND"; then
+            echo "byte-identical"
+            exit 0
+          fi
+          echo "::error::the two bdc-final builds differ"
+          cmp -l "$FIRST" "$SECOND" > "$RUNNER_TEMP/determinism-diff.txt" 2>&1 || true
+          echo "differing byte offsets: $(wc -l < "$RUNNER_TEMP/determinism-diff.txt")"
+          head -40 "$RUNNER_TEMP/determinism-diff.txt"
+          if command -v readelf >/dev/null 2>&1; then
+            readelf -SW "$FIRST" > "$RUNNER_TEMP/first-sections.txt"
+            readelf -SW "$SECOND" > "$RUNNER_TEMP/second-sections.txt"
+            diff "$RUNNER_TEMP/first-sections.txt" "$RUNNER_TEMP/second-sections.txt" || true
+          fi
+          exit 1
+      - name: Keep both binaries when they differ
+        if: ${{ failure() && steps.second.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bdc-final-determinism
+          path: |
+            ${{ steps.first.outputs.path }}
+            ${{ steps.second.outputs.path }}
+            ${{ runner.temp }}/determinism-diff.txt
+          if-no-files-found: error
+          retention-days: 14

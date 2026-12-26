@@ -139,42 +139,92 @@ ChaCha20, P-256, and P-384 targets. That failure was the direct symptom of the
 `summary.json` artifact records `schema_version: 1`, `overall: pass`,
 `passed: 491`, `failed: 0`.
 
-### GitHub-hosted runner configuration
+### Runner configuration (updated 2026-12-25, plan C7)
 
-The heavy `ci` and compiler-release jobs previously targeted Blacksmith runner
-labels, which are not available as free runners for this public repository.
-All workflow jobs now target standard GitHub-hosted runners that are free for
-public repositories (`ubuntu-24.04` 4 vCPU / 16 GB, `macos-15` 3 vCPU / 7 GB,
-and `windows-2025`), with timeouts raised for the 4-vCPU Linux jobs.
+Since the Depot CI merge (PR #4), the jobs under `.depot/workflows/` run on
+Depot runners: `depot-ubuntu-24.04` (2 vCPU / 8 GB) for the hygiene and gate
+jobs, `depot-ubuntu-24.04-4` (4 vCPU / 16 GB) for the compile and test jobs, and
+`depot-macos-15` (7 vCPU / 20 GB) for the macOS lanes. The `.github/workflows/`
+release, installer, and Windows workflows still target GitHub-hosted runners
+(`ubuntu-24.04`, `macos-15` at 3 vCPU / 7 GB, `windows-2025`) as described
+below.
 
-Two macOS lanes are explicitly paused because their documented memory use
-exceeds the 7 GB available on standard `macos-15` and they cannot run on free
-GitHub-hosted runners for an open-source repository:
+- `ci.yml` `k2-stage2-macos` (documented peak ~12.2–12.4 GiB RSS) runs on
+  `depot-macos-15` and is gated on the compiler scope. It no longer uses
+  `if: false`, so the 2026-12-25 status above supersedes the earlier pause.
+- `compiler-release.yml` `macos` archive job is still paused with `if: false` on
+  the GitHub-hosted `macos-15`, because its PGO compiler self-build needs more
+  than 7 GB. `release`, `publish`, and `seed-pr` require that job and remain
+  paused with it. Open item: choose a runner for it (`PHASE-2-PLAN.md`,
+  section 1, item 1).
 
-- `ci.yml` `k2-stage2-macos` (documented peak ~12.2–12.4 GiB RSS) is paused
-  with `if: false`; `ci-merge-gate` accepts it as skipped.
-- `compiler-release.yml` `macos` archive job (PGO compiler self-build needs
-  more than 7 GB) is paused with `if: false`; `release`, `publish`, and
-  `seed-pr` require that job and remain paused with it.
+### Standard-runner status of `compiler-tests` (closed 2026-12-25, plan C1)
 
-### Standard-runner status of `compiler-tests`
+The earlier failures (`51755536476`, `51759808584`, `51845250070`) were on the
+GitHub-hosted 4-vCPU image, where the focused step ended with a cancel or
+shutdown about 2.5 to 3 minutes in. The lane runs on `depot-ubuntu-24.04-4` now,
+and the most recent `main` run finished it:
 
-`compiler-tests` is the one `ci` lane that did not finish on the standard
-runner (`ubuntu-24.04`: 4 vCPU, 15 GiB RAM, 3 GiB swap, 14 GB disk). Its
-`bdc load .` step completes, and then the focused step (`bdc --frozen test`
-over 79 files in `compiler/query`, `compiler/store_v2`, `compiler/dev_arm64`
-and three shared suites) ends with `The operation was canceled.` or `The
-runner has received a shutdown signal` about 2.5 to 3 minutes in. That
-happened in runs `51755536476` (`f08a5844`), `51759808584` (`e5d938fe`), and
-`51845250070` (`c417072`). The earlier `6845ba19` failure was a stale-name
-load error, fixed by `848824ae`. The cause is not confirmed: memory (a
-documented ~12.4 GB focused peak against about 14 GiB available) and disk
-(14 GB) are the two limits this job can reach. This PR runs the focused list
-one directory per `bdc test` invocation, frees preinstalled toolchains before
-the LLVM install, logs memory and disk every 20 seconds into the focused
-step's log, and gives the PR-touched step 30 minutes instead of 15 (the job
-limit is 180 minutes). The sampler output of the next run identifies which
-resource ran out and in which chunk.
+- **Run:** `ps_drlhl0hlx0` (push to `main`, commit `efd1c4b6`), job
+  `ci.yml:compiler-tests`, attempt 1, conclusion **success**. Started 02:56:53 UTC,
+  finished 03:11:33 UTC on 2026-12-26 (14 min 40 s). Runner: 4 vCPU, 16 GB, 150 GB
+  disk, with `BDC_JOBS=2` and `BDC_THREADS=2`.
+- **Results (step log):** `dev_arm64` 74 of 74, `query` 850 of 850, `store_v2`
+  163 of 163, `extra` 154 of 154, and the skill-drift `needs {} callers` check 1 of 1.
+  That is 1,242 passed, 0 failed, 0 skipped, 0 refused.
+- **Sampler (`free -m` and `df` every 20 s, 21 samples):** the lowest
+  `MemAvailable` was 3,823 MB at 03:03:54 UTC, during the `query` chunk; swap
+  in use peaked at 1,425 MB at 03:08:14 UTC; available disk never fell below
+  106 GB.
+- **Depot metrics for the attempt:** peak CPU 60.8% (average 41.8%), 177
+  samples, no OOM kills. Depot also reports a peak memory utilization of 99.7%.
+  That figure is not the same measure as the sampler's `MemAvailable` floor
+  (about 76% of 16 GB in use at the lowest point), and Depot's output does not
+  give its formula, so the 99.7% is not a margin estimate.
+
+The margin is therefore real but thin: one run is one data point, and the
+`query` chunk is the closest approach. C1 requires only one green run with the
+sampler attached, which this is. Keep the sampler lines, and treat a red
+`compiler-tests` on a later run as a memory question first: lower `BDC_JOBS` or
+split the chunk, and do not raise the timeout.
+
+### Deterministic rebuild of `bdc-final` (closed 2026-12-26, plan C8)
+
+- Workflow: `.depot/workflows/bdc-final-determinism.yml`, dispatch only. Run `wqt2sp6bfh`,
+  job `rebuild-and-compare`, attempt `zk2bt5f1pj`, on `depot-ubuntu-24.04-4`. Conclusion
+  **success**, 06:16:16 to 06:20:33 UTC. Commit `45dedd5d` on `migration/phase-2-execute`.
+- Each build calls the `build-bdc-final` action. The job sets `SOURCE_DATE_EPOCH=0`,
+  `BDC_OBJ_CACHE=0`, `BDC_CPU=x86-64` and `BDC_LTO=off`, the W7 environment.
+- Result: **byte-identical.** Both builds are 122,231,648 bytes, SHA-256
+  `d65853410dda425e1f338a1c1279c71625a5aad0cdc680c0b2455a350a81a1d1`, and report
+  `bdc 0.0.21 (#12ef2890, store vintage #b3c8c409)`.
+- Artifacts that differ: none. So the W7 named-fallback list (O3) is empty for `bdc-final`.
+- Limits of this result:
+  - Both builds ran one after the other in one job, on one runner. The result shows
+    repeatability on that runner, not reproducibility across machines.
+  - The branch head was built, not `main`. The plan asks for `main`, and this branch is not
+    merged there. Both builds used the same commit.
+  - `BDC_CPU` and `BDC_LTO` reach the seed bridge build through the job environment. This check
+    does not show that the pinned seed (v0.0.21) reads them.
+
+### Internal variant rename and hash inputs (C5, plan section 2)
+
+- The six variants that `PHASE-1A-REPORT.md` lists as deferred are `Bloody` in the tree.
+  `git grep -E '\b(Lang|CFamKind|SretAccess|ServiceCost|NativeEntry|DepSource)\.Bloody\b' -- '*.bd'`
+  finds 55 lines. A case-sensitive `git grep -w Blood -- '*.bd'` finds none. The rename landed
+  in `3f1691dd`, the 1b manual-review checkpoint.
+- Before this section was written, the rename was checked against the hash and cache inputs:
+  - `compiler/bir/layout_hash.bd` hashes domain labels (`bloody.layout.v2`) and names no variant.
+  - `compiler/bir/digest.bd` names no variant.
+  - No file under `compiler/drive/cache/` names one.
+  - `compiler/drive_core/workspace/locked_cache.bd` tests the variants (`is DepSource.Bloody`)
+    and builds no key from them.
+  - `package.lock` stores the official URL, not the variant
+    (`compiler/drive_core/workspace/pkg_mount.bd`, comment above `PKG_OFFICIAL_REPO_URL`).
+- So the rename changes no layout hash, digest or cache key, and it needs no further clean-store
+  rebuild.
+- The C5 LSP identity strings (`compiler/lsp/`) already use `bloody`, with no bare `blood` word.
+  The runtime diagnostic prefix `blood failure:` appears nowhere in the tree.
 
 ## Approved old-name exceptions
 
@@ -196,9 +246,21 @@ resource ran out and in which chunk.
   `.github/actions/build-bdc-final/action.yml`) keep the literal pinned seed
   binary/entry/archive names and `BLOOD_*` env mirrors for the seed window
   only.
+- Depot CI mirrors of the same seed-window workflows:
+  `.depot/actions/build-bdc-final/action.yml` and `.depot/workflows/{bconform,
+  bench-receipts,bsqlite-trust,ci,crypto-binsec,crypto-ctgrind,crypto-limbo,
+  crypto-wycheproof}.yml`. They invoke `$RUNNER_TEMP/seed/blood`, the
+  `blood.drive.main` entry, and `BLOOD_*` mirrors, so the 1b rewrite would break
+  the seed. The Depot CI merge (`efd1c4b6`, PR #4) added them without an
+  exception; `audit 1b` then reported 9 content-changed files. They are on the
+  exception list as of Phase 2 execution (C4), and the seed-window removal in
+  Phase 4 covers them.
 - Legacy `.blood` forbidden segments and fail-closed fixtures: post-1b
   cache/store guards deliberately reject legacy `.blood` names so pre-1b
-  stores are never adopted; tests exercise those guards.
+  stores are never adopted; tests exercise those guards. The legacy `.BLOOD` extension
+  rejection in `compiler/drive/span_apply_tests.bd` is the same kind of guard.
+- `pkg/ui/mac_smoke_tests.bd`: the `BLOOD` text run in the macOS trim-and-cap smoke test.
+  A rename changes its length, so it waits for a macOS run (`PHASE-1-RESIDUE.md`, deferred).
 - Historical benchmark receipts/notes (`bench/receipts/**`,
   `bench/manifest.json`) and `THIRD-PARTY-NOTICES.md` historical attribution.
 
@@ -220,8 +282,9 @@ resource ran out and in which chunk.
   lanes. PR CI reaches them only when `.github/release/**` or the tool scripts
   change, and then it builds every tool, so the fix needs its own validation
   change.
-- Re-enable the paused `ci.yml` `k2-stage2-macos` and
-  `compiler-release.yml` macOS archive lanes if a free/self-hosted macOS
-  runner with sufficient memory (above the standard 7 GB) becomes available.
+- Re-enable the paused `compiler-release.yml` macOS archive lane (`if: false`)
+  once a macOS runner with enough memory (above the standard 7 GB) is chosen; see
+  "Runner configuration" above. `ci.yml` `k2-stage2-macos` already runs on
+  `depot-macos-15`.
 - Remove the pinned-seed bridge, seed download, and oracle exceptions after the
   Phase 4 seed-free Zig bootstrap / bounded oracle window (D11, D17).
