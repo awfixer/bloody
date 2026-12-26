@@ -273,7 +273,10 @@ fn isHistoricalOrMeta(path: []const u8) bool {
     if (std.mem.startsWith(u8, path, "migration/")) return true;
     if (std.mem.eql(u8, path, "tools/stage-bootstrap-ws.sh")) return true;
     if (std.mem.eql(u8, path, "tools/stage-bootstrap-ws-test.sh")) return true;
+    if (std.mem.eql(u8, path, "tools/stage-tool-ws.sh")) return true;
+    if (std.mem.eql(u8, path, "tools/stage-tool-ws-test.sh")) return true;
     if (std.mem.eql(u8, path, ".github/release/seed.sh")) return true;
+    if (std.mem.eql(u8, path, "tools/release-tarball-lib.sh")) return true;
     return false;
 }
 

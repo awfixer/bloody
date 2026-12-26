@@ -68,6 +68,8 @@ Each file is in `isPhase1bPathException` or `isHistoricalOrMeta` in `migration/b
 | `.depot/actions/build-bdc-final/action.yml`, `.depot/workflows/bconform.yml`, `bench-receipts.yml`, `bsqlite-trust.yml`, `ci.yml`, `crypto-binsec.yml`, `crypto-ctgrind.yml`, `crypto-limbo.yml`, `crypto-wycheproof.yml` | Depot mirrors of the seed-window workflows. They run `$RUNNER_TEMP/seed/blood` and `blood.drive.main`, so the 1b rewrite would break the seed | Phase 4, seed removal |
 | `.github/release/seed.sh` | Fetches and unpacks the pinned old-name seed archive | Phase 4, seed removal |
 | `tools/stage-bootstrap-ws.sh`, `tools/stage-bootstrap-ws-test.sh` | Seed bridge that translates the renamed tree to the pinned legacy view | Phase 4 |
+| `tools/stage-tool-ws.sh`, `tools/stage-tool-ws-test.sh` | Chooses one tool release's members (std, every `pkg/` package, `apps/<app>`) and hands them to the seed bridge. Its comments name the legacy view | Phase 4 |
+| `tools/release-tarball-lib.sh` | Reads the app's entry def from `apps/<app>/package.bd`, or from `package.blood` in the staged legacy view. The release build runs the pinned seed | Phase 4, seed removal |
 | `README.md` | Credits the original `blood` base (1b decision) | Kept |
 | `OLD_GUIDELINES.md` | Archived pre-migration guidelines | Kept |
 | `ROADMAP.md` | The migration plan describes old and new names | Kept |
