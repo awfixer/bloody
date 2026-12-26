@@ -16,6 +16,8 @@ Keep local work minimal. All long tests and expensive builds belong in CI (`.dep
 
   Do not use `depot ci run --workflow .depot/workflows/ci.yml` for this. It starts an API run, and `ci.yml`'s `scope` job only runs for pull requests, pushes, schedules, and dispatches, so most jobs would not run. `ci.yml` is also about 107 KB, over Depot's 65 KB inline limit.
 
+- To check that two `bdc-final` builds of one commit are byte-identical (plan C8), dispatch the dispatch-only `bdc-final-determinism.yml` the same way, with `--workflow bdc-final-determinism.yml`. It builds twice, compares the binaries, and publishes nothing.
+- `audit 1b` fails on a bare `blood` word in a tracked file that no exemption list covers (`migration/PHASE-1-RESIDUE.md`). Do not add one to a non-exempt file, and do not add an exemption without a reason in that file.
 - The Windows and release workflows still run on GitHub Actions from `.github/workflows/` (`windows.yml`, `tool-windows-release.yml`, `compiler-release.yml`, `release-tool.yml`). Depot CI has no Windows runners, and it does not enforce the `release` environment's protections. Trigger those with `gh workflow run <file> --ref <branch>`. `windows.yml`'s PR check also runs on pushes to `main` when a path it watches changes.
 
 - **Local work is limited to fast, targeted tasks:** reading and searching the code, editing files, and lightweight sanity checks.
