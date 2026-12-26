@@ -548,6 +548,10 @@ This is the contract that G3 uses. It is written now, while the Phase 3 slices
 are still unbuilt, so that nobody can move the goalposts later.
 
 - **Stage equality (proposal):**
+  - Open (R6): `bdc1` is built by `bdc0` (Zig-native backend, D19). `bdc2` is built by
+    `bdc1`, which still uses LLVM until the D20 bar is met. The two stages then use
+    different backends, so byte equality can fail for backend reasons. The definition
+    below is not final until R6 is answered.
   - Definition: `bdc1` and `bdc2` are compared byte-for-byte, under the pinned
     environment from section 3 (`SOURCE_DATE_EPOCH=0`, `BDC_OBJ_CACHE=0`,
     `BDC_CPU=x86-64`, `BDC_LTO=off`). If byte equality is impossible for a named
