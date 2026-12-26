@@ -1,6 +1,6 @@
 # Phase 2 plan: Zig 0.17.1 bootstrap design, with Phase 1 closeout
 
-Status: proposed. Written against `main` at `efd1c4b6` (Depot CI merge). This plan
+Status: proposed; open questions answered 2026-12-25 (section 9); awaiting G2. Written against `main` at `efd1c4b6` (Depot CI merge). This plan
 does not change the decisions in [`../ROADMAP.md`](../ROADMAP.md) (D1–D18); it
 turns the Phase 2 list into executable work, and it adds the Phase 1 items that
 must close before, or alongside, Phase 2 work. Where this plan proposes a value
@@ -137,12 +137,16 @@ needed, it is listed in section 9.
 The 1b report defers several surfaces to 1b or Phase 4. They are not all
 owned by a phase yet. Current counts from the tree (not from a report):
 
-- **8 `.bd` references** to `Lang.Blood`, `CFamKind.Blood`, `SretAccess.Blood`,
-  `ServiceCost.Blood`, `NativeEntry.Blood`, and `DepSource.Blood` (the list in
-  `PHASE-1A-REPORT.md` "Deferred old-name surfaces"). Decide: rename to
-  `Bloody` (the internal variant is part of the same internal cutover, so this
-  is cheap now and expensive after Phase 2 hard-codes the names) or record each
-  as an exception owned by Phase 4.
+- **Variants named in `PHASE-1A-REPORT.md` "Deferred old-name surfaces":** `Lang.Blood`,
+  `CFamKind.Blood`, `SretAccess.Blood`, `ServiceCost.Blood`, `NativeEntry.Blood`,
+  and `DepSource.Blood`. A search for those six names finds 55 lines in `.bd`
+  files, not 8. The 8 figure came from an unstated method; the count must be
+  retaken with a stated method before the rename. Decision (Q5): rename to
+  `Bloody`. D1 already requires a full internal rename, so this closes a D1 item.
+  **Before renaming**, check whether variant names feed `layout_hash`
+  (`compiler/bir/layout_hash.bd`), `digest` (`compiler/bir/digest.bd`), or cache
+  keys. If they do, the rename changes the 1b cache/ABI cutoff, and the rename
+  PR must re-run the 1b clean-store rebuild and say so in the report.
 - **LSP identity strings** in `compiler/lsp/server.bd` (3 hits): `server_name`,
   `languageId`, diagnostic source, and hover fence info. These are 1b items in
   the deferred list. Rename or record.
@@ -157,7 +161,10 @@ spelling) or record as exceptions.
 ### C6. Classify the remaining `blood` tokens in tracked files
 
 A search for `\bblood\b` outside `migration/`, `bench/receipts/`, and the
-approved exception files finds 39 files. Most are expected: the seed bridge, the
+approved exception files finds 39 files. Recount on 2026-12-25: `git grep -w blood`
+(case-sensitive, same exclusions) finds 26 files; case-insensitive finds 42. The 39
+figure does not reproduce from either method. C6 must state its method, and the
+file list is re-derived from that method before classification. Most are expected: the seed bridge, the
 seed-window release scripts, `.depot` workflows that reference the pinned seed,
 and `tools/bsqlite-trust`/`tools/ctgrind` README text. Some are not
 self-evidently expected and need a decision rather than a blind rename:
@@ -191,6 +198,19 @@ After C4, `audit` enforces the list.
   paused" sections with the current state (section 1 of this plan lists what
   changed).
 - `PHASE-1A-REPORT.md`: close "Open validation work" with the C3 results.
+
+### C8. Demonstrate deterministic rebuild of `bdc-final`
+
+- **Why:** W7 requires byte-identical stage builds under the 1b environment
+  (`SOURCE_DATE_EPOCH=0`, `BDC_OBJ_CACHE=0`, `BDC_CPU=x86-64`, `BDC_LTO=off`).
+  Nothing in the tree shows that two builds of one commit are byte-identical
+  today. Stage equality cannot be meaningful until this holds.
+- **Work:** in CI, build `bdc-final` twice from the same `main` commit under the
+  pinned environment and compare the artifacts. Record the artifacts that differ
+  and why.
+- **Check:** one CI run with both builds and the comparison result. If artifacts
+  differ, list each one and its cause in `PHASE-1B-REPORT.md`; that list becomes
+  the W7 named-fallback list.
 
 ### C-track exit
 
@@ -301,8 +321,9 @@ criteria. Acceptance criteria are checkable, as D18 requires.
   - Freeze rule. From the start of W1 until G2 approval, the bootstrap closure
     (`compiler/`, `std/`, `pkg/core`, `pkg/binfmt`, `pkg/diff`, `pkg/verify`) takes
     no mass renames, no formatting sweeps, and no reorganisation. Behaviour-
-    preserving fixes are allowed. Reason: W1 measures the tree, and W6 changes
-    it. Moving files during measurement makes the numbers unreproducible.
+    preserving fixes are allowed. C5 and C6 close before W1 starts (Q10), so the
+    freeze never has to exempt a rename. Reason: W1 measures the tree, and W6
+    changes it. Moving files during measurement makes the numbers unreproducible.
   - Set up a Phase 2 tracking section in `ROADMAP.md` under "Phase 2" with the
     W-numbers, so G2 can be checked against this plan.
 - **Outputs:** the freeze rule written in `migration/PHASE-2-PLAN.md` (this file)
@@ -346,6 +367,28 @@ criteria. Acceptance criteria are checkable, as D18 requires.
   - The reconciliation table explains every difference from section 3 by a
     specific cause.
 
+### W1a. Oracle exports (Q11)
+
+- **Why:** The W7 per-slice oracles (manifest, per-file AST, module graph,
+  expansion dump, and `layout_hash` per nominal type) are not in the tree. The
+  search of `compiler/drive` and `compiler/bir` found no export or dump tooling.
+  Phase 2 must build them, or slices 1–6 have no oracle.
+- **Location (proposal):** `tools/oracle-export/` with its own `package.bd`,
+  built by `bdc-final` in CI. Shares the parser walk with W1.
+- **Work:**
+  - Manifest export: `package.bd` and `workspace.bd` in the closure, as members
+    and batches.
+  - Per-file AST export: items, spans, and item counts, one row per file.
+  - Module-graph export: import edges per file.
+  - Expansion dump: the expanded output of each `@derive` site.
+  - `layout_hash` per nominal type, using `compiler/bir/layout_hash.bd`.
+  - Each export is deterministic (C8 must hold first).
+- **Outputs:** `tools/oracle-export/*`, the exports under
+  `bootstrap/oracle/exports/`, and a CI job that regenerates and diffs them.
+- **Owner:** unassigned. G2 needs a named owner for this package.
+- **Acceptance:** every oracle named in the W7 table exists as a CI-generated
+  export, and each export is reproducible from `main`.
+
 ### W2. Toolchain pin and trusted base (D15)
 
 - **Work:**
@@ -375,10 +418,11 @@ criteria. Acceptance criteria are checkable, as D18 requires.
 
 This is the only executable Phase 2 product. It is timeboxed.
 
-- **Timebox (proposal):** five working days of effort. If the spike is not
-  producing a running executable by the end of day three, stop and write up
-  what blocks it. An overrun is a finding, and it is reported at G2 rather than
-  absorbed.
+- **Timebox (Q7, answered):** scope-based, not calendar-based. Checkpoint 1: the
+  source file parses, resolves, and type-checks to a typed form. Checkpoint 2: an
+  object file is emitted and linked. Checkpoint 3: the executable prints the
+  expected line. If checkpoint 2 is not reached, stop and write up what blocks
+  it. An overrun is a finding, and it is reported at G2 rather than absorbed.
 - **Scope:**
   - Input: a single Bloody file with `fn main`, one `println`-equivalent through
     the C standard output path, and integer arithmetic. Use the smallest syntax
@@ -415,6 +459,9 @@ This is the only executable Phase 2 product. It is timeboxed.
 
 ### W4. Architecture decision record and backend choice (D7, D12)
 
+- **Backend (Q4, answered):** emit C and compile with `zig cc`, provided the
+  spike confirms it. If the spike shows C cannot carry `asm`, TLS, or the calling
+  conventions the closure needs, the ADR switches to LLVM IR and says why.
 - **Work:**
   - Write `migration/ADR-0001-stage0.md` (or `docs/adr/`, see Q1). It records:
     - Option A (stage-0 compiler `bdc0`, D7) as the chosen architecture, and why
@@ -509,10 +556,11 @@ are still unbuilt, so that nobody can move the goalposts later.
   - The equality gate runs on every stage-0 change and on the dialect spec.
 - **Oracle policy:**
   - Primary oracle: `bdc-final` built from the same commit in CI (no seed needed).
-  - Secondary oracle: the pinned `v0.0.21` seed, used only in the differential
-    lane that D17 allows. The D17 bounded window (default two releases) starts at
-    cutover (Phase 4), not now, so the seed remains available to Phase 2 and 3
-    differential tests.
+  - Secondary oracle: none in Phase 2. The pinned `v0.0.21` seed is not used as an
+    oracle (Q9, answered: remove the seed as quickly as possible). Phase 3 slices
+    compare against `bdc-final` from the same commit. The seed's removal date
+    depends on the D17 window; D17 sets the default at two releases after cutover,
+    and shortening it is a roadmap change (see section 9, open item O1).
   - Known intentional differences are listed in `bootstrap/oracle/DIFFS.md`, one
     row each, with the reason.
 - **Per-slice exit criteria (the table G3 uses):**
@@ -598,16 +646,16 @@ are still unbuilt, so that nobody can move the goalposts later.
 Rough order. Dates are not set here; the owner sets them.
 
 1. **Immediately:** C1 (read the latest `compiler-tests` result), C4 (add the
-   audit job), W0 (freeze rule), and the tool-release decision for C2.
-2. **In parallel, once C1 and C4 are green:**
-   - W1 (inventory) and W2 (toolchain pin) start.
+   audit job), C8 (deterministic rebuild check), W0 (freeze rule), and the
+   tool-release decision for C2.
+2. **Before W1 starts:** C5 and C6 (residue) close, because they touch
+   `compiler/` and `std/`, which the freeze covers from W1 onward (Q10).
+3. **In parallel, once C1, C4, and C8 are green and C5/C6 are closed:**
+   - W1 (inventory) and W2 (toolchain pin) start. W1a (oracle exports) starts
+     after W1's parser walk exists.
    - W3 (spike) starts after W2, because the spike needs the pinned toolchain.
    - C2 (tool release through the bridge) and C3 (1a suite record) run alongside,
      because they touch different surfaces.
-   - C5 and C6 (residue) run alongside. They change files that W1 does not
-     measure (scripts and tests), but they touch the freeze list at
-     `compiler/` and `std/`, so coordinate with the freeze rule (W0) and do them
-     before W6 starts.
 3. **After W1:** W5 (dialect and matrix).
 4. **After W3 and W5:** W4 (ADR and backend choice).
 5. **After W1 and W5:** W6 (closure reduction report). The pilot PR waits for the
@@ -666,13 +714,42 @@ maintainer (owner in ROADMAP).
    have a stored binary, because no stage-0 source exists before Phase 3).
 10. `ROADMAP.md`'s status line updated to say Phase 2 is approved and Phase 3 is
     next.
+11. Phase 3 effort (Q12): a rough effort range per slice (S, M, or L, with the
+    main driver named), without calendar dates. The range is a planning input,
+    not a commitment.
+12. W1a oracle exports (Q11) exist, are reproducible from `main`, and have a named
+    owner. C8 is green, so the stage-equality definition in W7 rests on a
+    measured result.
 
 ---
 
 ## 9. Decisions needed from the maintainer
 
-Each question has a proposed default. The default applies if no answer arrives
-before the decision is needed.
+**Answers (2026-12-25, maintainer).** The defaults below are kept for the record;
+the answer column governs.
+
+| # | Answer |
+|---|---|
+| Q1 | `stage0/` plus `bootstrap/` (default) |
+| Q2 | `bootstrap/bin/`, committed only on stage-0 source change (default; matches D16) |
+| Q3 | No LFS; size budget set in W8 after the spike (default) |
+| Q4 | Emit C via `zig cc`, subject to spike confirmation (W4) |
+| Q5 | Rename variants to `Bloody` before W6, after the layout/cache check (C5) |
+| Q6 | Construct counts from the W1 inventory (default) |
+| Q7 | Scope checkpoints, not calendar days (W3) |
+| Q8 | Production closure first; tests join at slice 9 (default) |
+| Q9 | Remove the seed as quickly as possible; no seed oracle in Phase 2 (W7). Open item O1 |
+| Q10 | C5 and C6 close before W1 starts (section 6) |
+| Q11 | Oracle exports are a new package, W1a, with an owner |
+| Q12 | Rough effort ranges at G2, no calendar dates |
+
+**Open item O1 (needs a ROADMAP decision, not a plan decision).** Q9 asks for the
+seed to be removed sooner than D17's default two-release window. D17 says the
+window is "bounded," so a shorter window fits D17's wording. The number is still
+a roadmap decision. The plan does not change D17. The maintainer sets the window
+length before cutover, and ROADMAP.md D17 records it.
+
+Original questions and defaults:
 
 - **Q1. Where does stage-0 Zig source live?** Default: `stage0/` at the repository
   root, with `build.zig` at the root and the dialect, inventory, and verify
@@ -705,6 +782,12 @@ before the decision is needed.
 
 ---
 
+- **Q10. Freeze versus C5/C6.** Default: C5 and C6 close before W1 starts.
+- **Q11. Oracle exports.** Default: a new package, W1a, with an owner.
+- **Q12. Phase 3 estimate.** Default: rough effort ranges at G2, no dates.
+
+---
+
 ## 10. Risks specific to running Phase 1 closeout and Phase 2 together
 
 - **The test lane is the oracle.** If `compiler-tests` cannot finish on Depot, Phase
@@ -724,13 +807,14 @@ before the decision is needed.
   not, the roadmap's numbers should be corrected in `ROADMAP.md`. Either way, G2
   must not cite a figure the inventory has not produced.
 - **Stored binary growth.** Each committed `bdc0` is a git blob. Mitigation:
-  commit only on stage-0 source change, and set a size budget (W8, Q2/Q3).
+  commit only on stage-0 source change, and set a size budget (W8; location
+  `bootstrap/bin/` per Q2, no LFS per Q3).
 - **Zig upgrade churn.** Pinning 0.17.1 is the right start, but the spike and the
   inventory both depend on Zig behaviour. Mitigation: `UPGRADE.md` (W2) is written
   before any stage-0 source depends on a version-specific feature.
-- **Scope creep in the spike.** The spike can absorb weeks. Mitigation: the timebox
-  (Q7) and the required findings list (W3) make an overrun visible and reportable,
-  not silently absorbed.
+- **Scope creep in the spike.** The spike can absorb weeks. Mitigation: the scope
+  checkpoints (Q7, W3) and the required findings list make an overrun visible and
+  reportable, not silently absorbed.
 - **Repo rules drift.** `AGENTS.md` describes what runs locally and what runs in
   CI. Phase 2 adds `build.zig`, which changes that boundary. Mitigation: the
   AGENTS.md update is part of W9, in the same PR as `build.zig`.
@@ -744,7 +828,8 @@ before the decision is needed.
 
 - It does not implement stage-0. Slices 1–10 are Phase 3.
 - It does not remove the seed, the seed bridge, or `migration/`. Those are Phase 4,
-  and the D17 window is counted from cutover.
+  and the D17 window is counted from cutover. Q9 asks for the seed to go sooner;
+  that timing is open item O1 and is a ROADMAP decision.
 - It does not change the production compiler's behaviour, except for the W6 pilot,
   which is a behaviour-preserving source rewrite proven by the before/after build
   comparison.
@@ -759,10 +844,11 @@ before the decision is needed.
 
 This plan is done when:
 
-- The maintainer has answered Q1–Q9 or accepted the defaults.
-- `ROADMAP.md`'s Phase 2 section links to this file.
-- The C-track has a named owner and a date for C1 (the first gate).
+- The maintainer has answered Q1–Q12 (done, section 9). Open item O1 is pending.
+- `ROADMAP.md`'s Phase 2 section links to this file (done).
+- The C-track has a named owner for C1 (the first gate). No date, per Q7/Q12.
 - W0's freeze rule is in force and visible in `ROADMAP.md`.
+- W1a has a named owner.
 
 The plan is replaced, not extended, once G2 is approved. At that point the G2
 package (W9) becomes the Phase 2 record, and this file is kept as the history of
