@@ -1,0 +1,110 @@
+name: backend-ledger
+
+# W10 LLVM/LLD ledger (D20). Path-scoped to ledger material and every scanned source/manifest/
+# release surface. Read-only (contents: read). New workflows do not need workflow_dispatch to
+# run on Depot: push and pull_request events below trigger automatically on branch pushes and PRs.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - bootstrap/backend/**
+      - .depot/workflows/backend-ledger.yml
+      - .depot/workflows/ci.yml
+      - .depot/actions/setup-zig/**
+      - bootstrap/zig-toolchain.json
+      - bootstrap/zig-fetch.sh
+      - compiler/**
+      - std/**
+      - pkg/**
+      - "**/package.bd"
+      - tools/build-linux-compiler-release.sh
+      - tools/build-linux-tarballs.sh
+      - .github/workflows/windows.yml
+      - .github/workflows/tool-windows-release.yml
+      - .github/workflows/compiler-release.yml
+      - .github/workflows/release-tool.yml
+  push:
+    branches: ["**"]
+    paths:
+      - bootstrap/backend/**
+      - .depot/workflows/backend-ledger.yml
+      - .depot/workflows/ci.yml
+      - .depot/actions/setup-zig/**
+      - bootstrap/zig-toolchain.json
+      - bootstrap/zig-fetch.sh
+      - compiler/**
+      - std/**
+      - pkg/**
+      - "**/package.bd"
+      - tools/build-linux-compiler-release.sh
+      - tools/build-linux-tarballs.sh
+      - .github/workflows/windows.yml
+      - .github/workflows/tool-windows-release.yml
+      - .github/workflows/compiler-release.yml
+      - .github/workflows/release-tool.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ledger-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend-ledger:
+    name: "backend-ledger (W10 ledger matches tree and emit)"
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: "Fetch pinned Zig 0.17.1"
+        uses: ./.depot/actions/setup-zig
+        with:
+          target: x86_64-linux
+      - name: "Confirm Zig version and format"
+        shell: bash
+        run: |
+          set -euo pipefail
+          v=$(zig version)
+          [ "$v" = "0.17.1" ] || { echo "::error::expected zig 0.17.1, got $v"; exit 1; }
+          zig fmt --check bootstrap/backend/ledger_check.zig bootstrap/backend/ledger_entries.zig
+      - name: "Unit tests for pure scanners, detectors, verification and harness checks"
+        shell: bash
+        run: |
+          set -euo pipefail
+          zig test bootstrap/backend/ledger_check.zig 2>&1 | tee "$RUNNER_TEMP/zig-test.log"
+      - name: "Generate fresh LEDGER.tsv via emit (always uploaded for inspection)"
+        id: emit_gen
+        continue-on-error: true
+        shell: bash
+        run: |
+          zig run bootstrap/backend/ledger_check.zig -- emit --root . > "$RUNNER_TEMP/LEDGER.generated.tsv"
+      - name: "Measured ledger stats (kind, surface, exit_code, slice counts)"
+        id: stats_gen
+        continue-on-error: true
+        shell: bash
+        run: |
+          zig run bootstrap/backend/ledger_check.zig -- stats --root . 2>&1 | tee "$RUNNER_TEMP/ledger-stats.txt"
+      - name: "Upload generated ledger output"
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: backend-ledger-output
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/LEDGER.generated.tsv
+            ${{ runner.temp }}/ledger-stats.txt
+            ${{ runner.temp }}/zig-test.log
+      - name: "Enforce ledger matches tree and LEDGER.tsv equals fresh emit"
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -s "$RUNNER_TEMP/LEDGER.generated.tsv" ] && [ -f bootstrap/backend/LEDGER.tsv ]; then
+            diff -u bootstrap/backend/LEDGER.tsv "$RUNNER_TEMP/LEDGER.generated.tsv" | head -n 60 || true
+          fi
+          zig run bootstrap/backend/ledger_check.zig -- check --root .
