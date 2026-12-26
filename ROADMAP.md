@@ -187,7 +187,7 @@ packaging:
 
 ## Phase 2 — Zig 0.17.1 bootstrap design
 
-Detailed plan, including the Phase 1 closeout items that block G2: [`migration/PHASE-2-PLAN.md`](migration/PHASE-2-PLAN.md). Freeze rule (W0): from the start of W1 until G2 approval, the bootstrap closure takes no mass renames, formatting sweeps, or reorganisation; C5 and C6 close before W1 starts. The D17 seed window is one release after cutover (decided 2026-12-25). The stage-0 backend (plan section 9, R1) is open.
+Detailed plan, including the Phase 1 closeout items that block G2: [`migration/PHASE-2-PLAN.md`](migration/PHASE-2-PLAN.md). Freeze rule (W0): from the start of W1 until G2 approval, the bootstrap closure takes no mass renames, formatting sweeps, or reorganisation; C5 and C6 close before W1 starts. The D17 seed window is one release after cutover (decided 2026-12-25). The stage-0 backend is decided (D19, plan section 9 R1): a Zig-native x86-64 emitter and Zig-native linker, no LLVM, no LLD.
 
 1. **Confirm architecture (D7, D16)**
    - Zig stage-0 `bdc0` implements the bootstrap dialect and compiles the Bloody self-hosted compiler closure; `bdc0` builds `bdc1`, and `bdc1` builds `bdc2` (arbitrary-stage equality). Bloody remains the production compiler.
@@ -220,12 +220,12 @@ Detailed plan, including the Phase 1 closeout items that block G2: [`migration/P
 | Package | Status | Where |
 |---|---|---|
 | C1 `compiler-tests` on the standard runner | Done (run `ps_drlhl0hlx0`) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |
-| C4 audits in CI | Job green in a dispatched run; the pull-request check is still to be run | `.depot/workflows/ci.yml`, `migration-audit` |
+| C4 audits in CI | Done (`migration-audit` green on PR #6 and on `main` run `ps_nw8tgznlxs`) | `.depot/workflows/ci.yml`, `migration-audit` |
 | W0 freeze rule and this tracking table | Done | [`migration/PHASE-2-PLAN.md`](migration/PHASE-2-PLAN.md) section 5 |
 | W2 toolchain pin | Done; `zig-toolchain` green in `stage0.yml` | `build.zig`, `bootstrap/zig-toolchain.json`, `bootstrap/TRUST.md` |
 | W3 end-to-end spike | Done; `spike` green in run `ps_059flj1750` | [`migration/PHASE-2-SPIKE.md`](migration/PHASE-2-SPIKE.md), `bootstrap/spike/` |
 | C8 `bdc-final` built twice from one commit, byte-identical | Done (run `wqt2sp6bfh`) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |
-| C6 `blood` residue classified; `audit 1b` enforces it | Done locally; the three test fixes wait for a selected CI run | [`migration/PHASE-1-RESIDUE.md`](migration/PHASE-1-RESIDUE.md) |
+| C6 `blood` residue classified; `audit 1b` enforces it | Done (enforced by `migration-audit`; the three test fixes passed in run `wgf85lpdg4`, compiler-tests `tm9phqc776`) | [`migration/PHASE-1-RESIDUE.md`](migration/PHASE-1-RESIDUE.md) |
 | C5 variant rename and its hash and cache check | Done (renamed in `3f1691dd`; check in [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md)) | plan section 2 |
 | C2 tool releases through the bridge | Done (Depot `xgmmdj7sd4`; GitHub `51921096110`) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |
 | C3 1a finish suites on the PR head's `bdc-final` | Open: `main` baseline `61tkrk0m11`; head runs pending or failed | [`migration/PHASE-2-EXECUTION-SUMMARY.md`](migration/PHASE-2-EXECUTION-SUMMARY.md) |

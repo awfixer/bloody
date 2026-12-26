@@ -7,5 +7,10 @@
 >
 > **If you're not careful, your hands will get very bloody very fast.**
 
-# License 
-MITNC 1.0 or later
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for the migration plan and validation gates.
+
+# License
+
+[MITNC-1.0](LICENSE) (MIT + NO CLAUDE License)
