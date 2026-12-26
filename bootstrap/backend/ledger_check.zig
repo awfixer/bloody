@@ -240,10 +240,10 @@ const EXIT_CODES = [_]ExitSpec{
     .{ .code = "E3-NATIVE-RT-GLUE", .owner = "iResolved", .text = "Emit runtime (rt.ll / unit_rt_ir / dev_program_rt_ir / RtInput runtime modules), entry wrapper (entry.ll / unit_entry_ir_tracked), per-type ownership/closure glue (dev_type_glue, llvm_type_glue, type-glue bridges), crash-unwind, preemption, export-frame and Layer 1 provider runtime modules natively as machine code and native objects instead of LLVM IR modules compiled by Clang or libLLVM. Includes the Layer 1 .so companion loaded by direct dynamic PIE images and provider runtime .ll builds." },
     .{ .code = "E4-OBJ-NO-LLVM", .owner = "iResolved", .text = "Remove LLVM-IR-to-object compilation (in-process libLLVM loading/pass pipelines/TargetMachineEmitToMemoryBuffer object codegen and Clang compiling .ll shards or runtime/provider .ll modules) and retire/split CcBackend { Clang, LibLlvm } and CcIdentity.backend, object compile stages, LLVM object cache/digest/verdict/receipt tags, and LLVM object worker sizing so the native backend writes objects directly. Exit completes only after all four R3 bars hold and native object output is default." },
     .{ .code = "E5-NATIVE-LINK", .owner = "iResolved", .text = "Replace LLD (ld.lld, lld-link, wasm-ld, ld.lld -r LTO prelink, -fuse-ld=lld*, --ld-path, --icf) and Clang driver linking of compiler-produced objects with Bloody native linkers (ELF, Mach-O, and new COFF/PE writers) handling symbols, relocations, TLS and archives; retire LLVM ThinLTO/FullLTO bitcode link flags (BDC_LTO thin/full bitcode paths, lldltocachepolicy) and clang/LLD toolchain preflight proofs or reduce them to non-LLVM platform tools. Foreign C/system library link flags follow E9-C-POLICY." },
-    .{ .code = "E6-COMPTIME-NATIVE", .owner = "iResolved", .text = "Eliminate LLVM IR, Clang and LLD from Mode.Native and Mode.Diff comptime Resident libraries, cached base runtime objects and worker clang-cache lookups: either compile comptime deriver libraries through the native backend once R3 bars hold, or keep Mode.Native/Mode.Diff disabled and Mode.Vm (already LLVM-free by default) as the sole production comptime mode. Host target gating (host_llvm_target) no longer routes comptime into LLVM toolchains." },
+    .{ .code = "E6-COMPTIME-NATIVE", .owner = "iResolved", .text = "Eliminate LLVM IR, Clang and LLD from Mode.Native and Mode.Diff comptime Resident libraries, cached base runtime objects and worker clang-cache lookups: exit by disabling or deleting LLVM native/diff Resident library builds and using non-LLVM compile-time paths (default LLVM-free VM Mode.Vm evaluation, pre-expanded derive outputs per W6 and the maintainer 2026-12-26 stage-0 hybrid derive policy — native generators for simple structural derives and pre-expand for complex families in Phase 3 slice 6 — or compiling remaining comptime evaluation natively via the Bloody-written native backend only after R3 bars hold). Native deriver execution never requires LLVM-compiled comptime libraries. Host target gating (host_llvm_target) no longer routes comptime into LLVM toolchains; Mode.Native and Mode.Diff knobs map to non-LLVM paths or fail with a clear diagnostic once LLVM comptime exits." },
     .{ .code = "E7-R3-BARS", .owner = "iResolved", .text = "Retire only at the R3 cutover gate when all four R3 bars hold simultaneously (R8 stage equality bdc2 == bdc3 built by Bloody compilers using the native Zig backend, full compiler-tests green on it, R4 runtime budget on the R10 everyday set via the W10 harness, and green native-backend lanes on every release-matrix target): switch LLVM fallback lane selectors/cohort tags and --emit-ir LLVM export/bootstrap defaults to the native backend, retire the LLVM fallback paths and flags, and convert release/cold-bootstrap scripts and CI workflows off clang/LLD LLVM-IR builds." },
     .{ .code = "E8-TESTS", .owner = "iResolved", .text = "Bring the full compiler-tests suite (R3 bar 2, tests joining at slice 9 per Q8) to green on the native Zig backend: replace LLVM IR text/judge (clang ir_judge) assertions with native object/behavior checks (or keep IR judging solely in non-gating differential lanes until R3 removal), port clang/lld-spawning tests off compiler LLVM IR builds (foreign C compiler probes follow E9-C-POLICY), and update tests touching relocated schemas or renamed LlvmTarget types to their new neutral module/type names. Pure retained format-constant tests exit ledger rows once confirmed backend-neutral at R3 review." },
-    .{ .code = "E9-C-POLICY", .owner = "iResolved", .text = "Foreign C boundary policy (never Bloody LLVM IR after R3): at G2 the maintainer (owner iResolved) records the decision between D12-sanctioned bundled C toolchain (Zig bundled Clang/lld used strictly to compile package c_sources, C header syntax probes and system C SDK shims) versus native C ingestion or system C compiler. Under either option Clang must not compile Bloody LLVM IR after R3; generated __clang__ header guards remain only while C consumers include Clang or clang-compatible compilers, and external C oracle probes move to explicit compat/test lanes." },
+    .{ .code = "E9-C-POLICY", .owner = "iResolved", .text = "Decided by maintainer iResolved on 2026-12-26 (ban C sources in core builds): move all c_sources packages and C probes out of default/core package graphs into labeled opt-in external-tool lanes only; core bdc never invokes a C compiler under any flag after cutover. Core C compile/probe code rows exit LEDGER.tsv when clang/C-probe spawning or c_sources coupling code is removed from those files so S2 detectors no longer match and verifyDetected stale_row and Table equality checks pass. Files whose text still spells c_sources or __clang__ in scanScope stay S2-detected and keep truthful rows (never deleted while detected): their exit from core is exclusion from default/core package graphs and core build paths, verified in Phase 3 by the core workspace/graph partition check and R3 core-no-C-compiler PATH-shim zero-C-compiler-spawn gate, and their ledger rows retire when those tokens leave scanScope or the files are removed/restructured out of scope. Under no option may any C compiler compile Bloody LLVM IR; D12 bundled Clang applies only to opt-in non-core external C lanes (and Zig toolchain internal builds where D12 applies), never core bdc. Generated __clang__ guards remain only as external C consumer macros without core C probes; C oracle probes stay in explicit non-core compat/oracle lanes. Owner remains iResolved." },
     .{ .code = "E10-SLOTS-ABI", .owner = "iResolved", .text = "Reclaim std/rt/mem.bd root-table slots ROOT_LIBLLVM_TARGETS, ROOT_LIBLLVM_STATE_LO, ROOT_LIBLLVM_STATE_HI and ROOT_COMPTIME_CC_CACHE only after every libLLVM and native-comptime clang reader/writer is deleted (E4 and E6 complete), reallocating the shared 8-byte root words atomically with adjacent lockdep, comptime security state and dev-x64 test host slots without layout or race regressions. Verified by lockdep/runtime tests and full compiler-tests on the native backend." },
     .{ .code = "E11-TOOLS", .owner = "iResolved", .text = "Replace auxiliary LLVM CLI tool lookup and invocation (llvm-ar, llvm-objcopy, llvm-strip, llvm-profdata, llvm-objdump, llvm-mca, llvm-symbolizer, llvm-readobj, dsymutil and BDC_LLVM_BIN/ToolKind LLVM lookups) with Bloody native archive/object writers and readers, Bloody symbol/profile/disassembly tooling and platform equivalents, or list a maintainer-approved non-codegen diagnostic tool exception explicitly at R3 review. Archive tools handling compiler-produced LLVM bitcode/objects must be replaced with native object archive handling under E5/E7." },
     .{ .code = "E12-BITFMT", .owner = "iResolved", .text = "LLVM bitcode magic detection (lp_is_llvm_bitcode / prof_is_llvm_bitcode BC 0xC0DE / wrapper magics) is kept as a defensive format guard that cleanly rejects bitcode inputs with a diagnostic (renaming LLVM-named symbols is optional). SHT_LLVM_* ELF section constants and .deplibs / .llvm_addrsig handling remain only while Clang-compiled foreign C objects carrying them are linked (E9-C-POLICY) and exit with native C/object policy; libLLVM .llvm_addrsig object emission exits with E4-OBJ-NO-LLVM." },
@@ -890,6 +890,16 @@ fn findPerfSpec(key: []const u8) ?usize {
     return null;
 }
 
+/// Pure check: how many EXIT_CODES canonical text strings do not appear verbatim in `design_md`.
+/// Used by `check` so DESIGN.md's exit-code table can never drift from EXIT_CODES text.
+fn missingExitTexts(design_md: []const u8) usize {
+    var missing: usize = 0;
+    for (EXIT_CODES) |ex| {
+        if (std.mem.indexOf(u8, design_md, ex.text) == null) missing += 1;
+    }
+    return missing;
+}
+
 /// Validates perf-harness.tsv (4 columns: key, value, unit, description; blank lines and
 /// full-line `#` comments skipped after the header) against PERF_REQUIRED and checks that
 /// DESIGN.md contains each `key = value` string verbatim.
@@ -1099,6 +1109,11 @@ fn verifyPerfFiles(arena: Allocator, io: Io, root: []const u8) !usize {
     return try verifyPerfHarness(arena, tsv, design);
 }
 
+fn missingExitTextsInDesignFile(arena: Allocator, io: Io, root: []const u8) !usize {
+    const design = readRootFile(arena, io, root, "bootstrap/backend/DESIGN.md") catch return error.DesignReadFailed;
+    return missingExitTexts(design);
+}
+
 fn runCheck(arena: Allocator, gpa: Allocator, io: Io, root: []const u8) !u8 {
     const scan = scanAndVerify(arena, gpa, io, root) catch |err| {
         try printErr(io, arena, "ledger-check: FAIL scan error: {s}\n", .{@errorName(err)});
@@ -1125,12 +1140,21 @@ fn runCheck(arena: Allocator, gpa: Allocator, io: Io, root: []const u8) !u8 {
         try printErr(io, arena, "ledger-check: FAIL perf-harness.tsv / DESIGN.md consistency: {s}\n", .{@errorName(err)});
         failed = true;
     }
+    if (missingExitTextsInDesignFile(arena, io, root)) |m| {
+        if (m > 0) {
+            try printErr(io, arena, "ledger-check: FAIL {d} of {d} EXIT_CODES canonical exit-condition texts missing verbatim from DESIGN.md\n", .{ m, EXIT_CODES.len });
+            failed = true;
+        }
+    } else |err| {
+        try printErr(io, arena, "ledger-check: FAIL DESIGN.md read for EXIT_CODES check: {s}\n", .{@errorName(err)});
+        failed = true;
+    }
     if (failed) {
         try printErr(io, arena, "ledger-check: FAIL ({d} ledger discrepancies)\n", .{scan.verified.issues.len});
         return 1;
     }
-    try printOut(io, arena, "ledger-check: OK rows={d} scoped_files_scanned={d} detector_needles={d} tsv_bytes={d} perf_keys={d}\n", .{
-        scan.verified.sorted_entries.len, scan.scoped_files, NEEDLE_SPEC.len, scan.generated_tsv.len, PERF_REQUIRED.len,
+    try printOut(io, arena, "ledger-check: OK rows={d} scoped_files_scanned={d} detector_needles={d} tsv_bytes={d} perf_keys={d} exit_texts={d}\n", .{
+        scan.verified.sorted_entries.len, scan.scoped_files, NEEDLE_SPEC.len, scan.generated_tsv.len, PERF_REQUIRED.len, EXIT_CODES.len,
     });
     return 0;
 }
@@ -1439,6 +1463,8 @@ test "KINDS and EXIT_CODES closed tables are mutually consistent and owner is iR
         const ex = findExit(ks.exit_code) orelse return error.TestUnexpectedResult;
         try std_test.expectEqualStrings("iResolved", ex.owner);
         try std_test.expect(ex.text.len > 40);
+        try std_test.expect(std.mem.indexOf(u8, ex.text, "|") == null);
+        try std_test.expect(!hasForbiddenTsvChars(ex.text));
         try std_test.expect(isValidSlice(ks.slice));
     }
     for (EXIT_CODES) |ex| {
@@ -1689,6 +1715,32 @@ test "perf-harness.tsv validator enforces bounds, ratio cap, doc sync, and unkno
     try dup_tsv.appendSlice(alloc, good[0]);
     try dup_tsv.appendSlice(alloc, "warmup_runs\t5\truns_per_arm\tagain\n");
     try std_test.expectError(error.PerfDuplicateKey, verifyPerfHarness(alloc, dup_tsv.items, good[1]));
+}
+
+test "EXIT_CODES canonical texts are table-safe and checked verbatim against DESIGN.md text" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const alloc = arena_state.allocator();
+    for (EXIT_CODES) |ex| {
+        try std_test.expectEqualStrings("iResolved", ex.owner);
+        try std_test.expect(!hasForbiddenTsvChars(ex.text));
+        try std_test.expect(std.mem.indexOf(u8, ex.text, "|") == null);
+    }
+    var full_doc: std.ArrayList(u8) = .empty;
+    for (EXIT_CODES) |ex| {
+        try full_doc.appendSlice(alloc, ex.text);
+        try full_doc.appendSlice(alloc, "\n\n");
+    }
+    try std_test.expectEqual(@as(usize, 0), missingExitTexts(full_doc.items));
+
+    // Doc omitting one canonical text (e.g. E9 policy edited in only one place) is caught.
+    var partial_doc: std.ArrayList(u8) = .empty;
+    for (EXIT_CODES, 0..) |ex, idx| {
+        if (idx == 0) continue;
+        try partial_doc.appendSlice(alloc, ex.text);
+        try partial_doc.appendSlice(alloc, "\n\n");
+    }
+    try std_test.expectEqual(@as(usize, 1), missingExitTexts(partial_doc.items));
 }
 
 test "stripScriptComments matches full-line hash comment behavior" {

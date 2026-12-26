@@ -530,7 +530,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: build_companion_mode_private, build_stamp_private_companion, build_product_has_dev_unit_companion, build_fast_env; primary detectors: c_sources",
         .anchor = "c_sources",
-        .notes = "detectors (1): c_sources",
+        .notes = "detectors (1): c_sources; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/drive/build/product_tests.bd",
@@ -544,7 +544,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: qv2_build_shape, qv2_link_refusal, qv2_target_program, qv2_export_params; primary detectors: c_sources",
         .anchor = "c_sources",
-        .notes = "detectors (1): c_sources",
+        .notes = "detectors (1): c_sources; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/drive/build/targets_tests.bd",
@@ -621,7 +621,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: pkg_prune_mounts, pkg_warm_ws_siblings, pkg_resolve_graph, pkg_grant; primary detectors: c_sources",
         .anchor = "c_sources",
-        .notes = "detectors (1): c_sources",
+        .notes = "detectors (1): c_sources; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/drive/profile/alloc_tests.bd",
@@ -887,7 +887,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "llvm-c-compile",
         .construct = "Clang driver flag classifier (`cc_driver_flag_takes_next_arg` recognizing `-Xclang`, `-mllvm` and related flags that consume an argument)",
         .anchor = "-Xclang",
-        .notes = "detectors (3): -Xclang, -mllvm, clang",
+        .notes = "detectors (3): -Xclang, -mllvm, clang; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/drive_core/env_knob_tests.bd",
@@ -1167,7 +1167,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: LinkSpec.has_native_code, pkg_ffi_counts, pkg_ffi_summary, DepSource.is_external; primary detectors: c_sources",
         .anchor = "c_sources",
-        .notes = "detectors (1): c_sources",
+        .notes = "detectors (1): c_sources; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/drive_core/workspace/manifest_parse_tests.bd",
@@ -1188,7 +1188,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: pkg_manifest_hash, pkg_source_symbols, pkg_source_symbol_split, pkg_ordinary_exports; primary detectors: c_sources",
         .anchor = "c_sources",
-        .notes = "detectors (1): c_sources",
+        .notes = "detectors (1): c_sources; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/drive_core/workspace/pkg_manifest_tests.bd",
@@ -1300,7 +1300,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "c-header-clang",
         .construct = "C header generator emits `__clang__` preprocessor guards; also takes `LlvmTarget` target profile type parameter",
         .anchor = "LlvmTarget",
-        .notes = "detectors (4): Llvm, LlvmTarget, __clang__, clang; secondary: LlvmTarget param (E13-TARGET-TYPE)",
+        .notes = "detectors (4): Llvm, LlvmTarget, __clang__, clang; secondary: LlvmTarget param (E13-TARGET-TYPE); G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/emit/cdylib_header/state.bd",
@@ -1342,7 +1342,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: dev_arm64_candidate, dev_package, dev_native_pin_holds, dev_stats; primary detectors: c_sources",
         .anchor = "c_sources",
-        .notes = "detectors (1): c_sources",
+        .notes = "detectors (1): c_sources; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/emit/dev/index.bd",
@@ -1482,7 +1482,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "llvm-c-compile",
         .construct = "Collects `c_sources`/C headers for `--emit-ir` export bundle (C sources only, not LLVM IR emission itself)",
         .anchor = "c_sources",
-        .notes = "detectors (1): c_sources; Subdirectory of emit_ir but handles C sources/headers for export bundle, not LLVM IR rendering itself; primary coupling is C compilation policy E9",
+        .notes = "detectors (1): c_sources; Subdirectory of emit_ir but handles C sources/headers for export bundle, not LLVM IR rendering itself; primary coupling is C compilation policy E9; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/emit/emit_ir_tests.bd",
@@ -1636,14 +1636,14 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: NativePlan.for_spec, native_spec_refused, native_cc_env, native_obj_path; primary detectors: Llvm, LlvmTarget, c_sources",
         .anchor = "LlvmTarget",
-        .notes = "detectors (3): Llvm, LlvmTarget, c_sources; secondary: LlvmTarget param (E13-TARGET-TYPE)",
+        .notes = "detectors (3): Llvm, LlvmTarget, c_sources; secondary: LlvmTarget param (E13-TARGET-TYPE); G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/emit/native/compile.bd",
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: native_flags, native_with_external_no_asm, native_cc_argv, native_obj_argv; primary detectors: -Xclang, clang",
         .anchor = "-Xclang",
-        .notes = "detectors (2): -Xclang, clang",
+        .notes = "detectors (2): -Xclang, clang; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/emit/native/dev.bd",
@@ -1657,35 +1657,35 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: native_flags_has_option, native_has_opt_flag, native_opt_flags, native_is_cpu_flag; primary detectors: -mllvm, clang",
         .anchor = "-mllvm",
-        .notes = "detectors (2): -mllvm, clang",
+        .notes = "detectors (2): -mllvm, clang; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/emit/native/probe.bd",
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: NativeProbeMemo.new, native_jobs_with_stats, NATIVE_PROBE_TIMEOUT_NS, NativeProbeMemo; primary detectors: clang",
         .anchor = "clang",
-        .notes = "detectors (1): clang",
+        .notes = "detectors (1): clang; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/emit/native/probe/external.bd",
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: np_ext_label, np_external_root, np_check_external_search_dir, np_has_external_c_ext; primary detectors: \"clang, -Xclang, clang",
         .anchor = "\"clang",
-        .notes = "detectors (3): \"clang, -Xclang, clang",
+        .notes = "detectors (3): \"clang, -Xclang, clang; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/emit/native/probe/paths.bd",
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: np_darwin_tool_candidates, np_resolve_cc_no_xcrun, np_c_driver_id_from_hash, np_c_driver_id; primary detectors: \"clang, -Xclang, .cc.backend, /clang",
         .anchor = "\"clang\"",
-        .notes = "detectors (7): \"clang, -Xclang, .cc.backend, /clang, LibLlvm, Llvm, clang; secondary: libLLVM object path token (E4-OBJ-NO-LLVM)",
+        .notes = "detectors (7): \"clang, -Xclang, .cc.backend, /clang, LibLlvm, Llvm, clang; secondary: libLLVM object path token (E4-OBJ-NO-LLVM); G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/emit/native/probe/scan.bd",
         .kind = "llvm-c-compile",
         .construct = "Clang foreign C source/header compilation or C flag/probe handling; symbols: np_next_line, np_ascii_str, np_is_ident, np_skip_hws; primary detectors: \"clang, clang",
         .anchor = "\"clang\"",
-        .notes = "detectors (2): \"clang, clang",
+        .notes = "detectors (2): \"clang, clang; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "compiler/emit/native_dev_tests.bd",
@@ -3512,7 +3512,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "manifest-c-sources",
         .construct = "Package manifest Link block declares c_sources compiled via Clang (foreign C sources for native package link)",
         .anchor = "c_sources",
-        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit",
+        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "pkg/abi/abi_bridge_tests.bd",
@@ -3526,7 +3526,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "c-header-clang",
         .construct = "Generated C header text embeds `__clang__` preprocessor guards for clang-specific vector type extension handling",
         .anchor = "__clang__",
-        .notes = "detectors (2): __clang__, clang",
+        .notes = "detectors (2): __clang__, clang; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "pkg/abi/export_tests/live_export_tests.bd",
@@ -3540,7 +3540,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "c-header-clang",
         .construct = "C type spelling for generated C headers uses `__clang__` preprocessor conditional type spellings",
         .anchor = "__clang__",
-        .notes = "detectors (2): __clang__, clang",
+        .notes = "detectors (2): __clang__, clang; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "pkg/binfmt/binfmt_tests.bd",
@@ -3568,21 +3568,21 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "llvm-c-compile",
         .construct = "External ACID oracle probe `build_probe` spawns `xcrun clang -dynamiclib -x c -` via `std.sys.command` to compile a C reference probe (not Bloody code)",
         .anchor = "\"clang\"",
-        .notes = "detectors (2): \"clang, clang",
+        .notes = "detectors (2): \"clang, clang; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "pkg/pty/package.bd",
         .kind = "manifest-c-sources",
         .construct = "Package manifest Link block declares c_sources compiled via Clang (foreign C sources for native package link)",
         .anchor = "c_sources",
-        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit",
+        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "pkg/quic/package.bd",
         .kind = "manifest-c-sources",
         .construct = "Package manifest Link block declares c_sources compiled via Clang (foreign C sources for native package link)",
         .anchor = "c_sources",
-        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit",
+        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "pkg/terminal/exit_ir_audit_tests.bd",
@@ -3610,7 +3610,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "manifest-c-sources",
         .construct = "Package manifest Link block declares c_sources compiled via Clang (foreign C sources for native package link)",
         .anchor = "c_sources",
-        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit",
+        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "pkg/ui/gpu_abi_tests.bd",
@@ -3659,7 +3659,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "manifest-c-sources",
         .construct = "Package manifest Link block declares c_sources compiled via Clang (foreign C sources for native package link)",
         .anchor = "c_sources",
-        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit",
+        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "pkg/ui/round21_field_tests.bd",
@@ -3680,7 +3680,7 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "manifest-c-sources",
         .construct = "Package manifest Link block declares c_sources compiled via Clang (foreign C sources for native package link)",
         .anchor = "c_sources",
-        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit",
+        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
     .{
         .path = "pkg/ui/win_shell_tests.bd",
@@ -3778,6 +3778,6 @@ pub const ENTRIES: []const Entry = &[_]Entry{
         .kind = "manifest-c-sources",
         .construct = "Package manifest Link block declares c_sources compiled via Clang (foreign C sources for native package link)",
         .anchor = "c_sources",
-        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit",
+        .notes = "surface=manifest; foreign C compilation policy E9-C-POLICY vs LLVM IR codegen exit; G2 ruling 2026-12-26 (owner iResolved): ban C sources in core builds -- core bdc invokes no C compiler under any flag; c_sources packages and C probes move out of default/core package graphs into labeled opt-in external-tool lanes",
     },
 };
