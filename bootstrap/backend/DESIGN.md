@@ -907,7 +907,21 @@ Total across `kind` rows: **538**.
   - `bootstrap/backend/ledger_entries.zig`: `157c9d3e0007d84eefa07e583f0159a12cd3062cad85136c3109698b3b353fd6`
   - `bootstrap/backend/perf-harness.tsv`: `577efbb0b6d83dd03db1807089d8f755acfe9197d3f35fd843a6fb4b19b2d659` (unchanged — R4 perf harness runs native Linux x86-64 and contains no `BDC_BACKEND`/`--backend` selector keys or C-policy constants)
 - **Counts consistency:** the 28 appended `notes` tags change only `LEDGER.tsv` byte size (194,949 → 200,934) and SHA-256. Total row count stays **538** and every `kind`, `surface`, `exit_code` and `slice` count and distribution is unchanged — `ledger-stats.txt` is byte-identical to batch 1 (SHA-256 `1ef41cf1363ca0df7d370fafb7f34ea5848fbf19713902597ec1ff3c72d6f8f2`, 1,820 bytes), matching the verbatim `ledger-stats.txt` below and the Markdown stats tables earlier in this section.
-- **Prior batch green verification reference (first 2026-12-26 ruling batch on commit `75ab7fa6b4208eec56be840bb6a4b5ad5bda91ff`, `tsv_bytes=194949` then):** `backend-ledger` PR run `txn16tr51z` (job `hf926lrcnr`, attempt `hnnd4t47pc`) and push run `ps_63bbznh2hd` (job `9fb5c3h4zq`, attempt `85wph183kk`) both succeeded with `All 21 tests passed.` and `ledger-check: OK ... tsv_bytes=194949 perf_keys=20 exit_texts=14`. Batch-3 green CI run/attempt IDs on the final head SHA (for the 200,934-byte `LEDGER.tsv` above) are verified via Depot `get_ci_job` and recorded in PR #12's body.
+- **Prior batch green verification reference (first 2026-12-26 ruling batch on commit `75ab7fa6b4208eec56be840bb6a4b5ad5bda91ff`, `tsv_bytes=194949` then):** `backend-ledger` PR run `txn16tr51z` (job `hf926lrcnr`, attempt `hnnd4t47pc`) and push run `ps_63bbznh2hd` (job `9fb5c3h4zq`, attempt `85wph183kk`) both succeeded with `All 21 tests passed.` and `ledger-check: OK ... tsv_bytes=194949 perf_keys=20 exit_texts=14`.
+- **Batch-3 green CI evidence on regenerated commit `3a2673eddc55d805d7a07f6403914125559deb9d`** (this doc-only evidence-record commit differs from `3a2673ed` only by this section 6.8 evidence text in `DESIGN.md` — `LEDGER.tsv`, `ledger_check.zig`, `ledger_entries.zig` and `perf-harness.tsv` bytes are identical, matching the SHA-256 values above; every `jobConclusion` below verified `"success"` via Depot `get_ci_job`):
+  - **`backend-ledger` (PR trigger):** Depot run ID `s9b5zkq5nl` (workflow `93gg1q69pb`, event `pull_request`, `headSha` `3a2673eddc55d805d7a07f6403914125559deb9d`), job ID `0cwmd91rq9`, attempt ID `3nbwcfgslp` — `jobConclusion: success`.
+  - **`backend-ledger` (push trigger, same commit):** Depot run ID `ps_9h44zjzg6l` (workflow `wpz4h120f0`, event `push`), job ID `8ht2wsfl5d`, attempt ID `5b1b80bq84` — `jobConclusion: success`.
+  - **`ci / check`:** run `s9b5zkq5nl` (workflow `7qcf537rxm`), job ID `rz7vvvhvtj`, attempt ID `lxdtvzplnf` — `jobConclusion: success`.
+  - **`ci / migration-audit`:** run `s9b5zkq5nl` (workflow `7qcf537rxm`), job ID `fgtg81t7pg`, attempt ID `smkrkgh86x` — `jobConclusion: success` (`audit 1a: clean`, `audit 1b: clean`).
+  - **`ci / ci-merge-gate`:** run `s9b5zkq5nl` (workflow `7qcf537rxm`), job ID `f4r2lnv9f0`, attempt ID `srzkwz7t40` — `jobConclusion: success` (log: `check=success migration-audit=success scope=success`).
+  - **`kaizen-check / check`:** run `s9b5zkq5nl` (workflow `njdts4zxbk`), job ID `qtn5mdzrj6`, attempt ID `xmzz693rhj` — `jobConclusion: success`.
+  - Verbatim lines from PR `backend-ledger` attempt `3nbwcfgslp` log (ANSI/timestamp prefixes omitted):
+    ```text
+    All 21 tests passed.
+    LEDGER STATS total_rows=538 scoped_files_scanned=5227 needles=107
+    ledger-check: OK rows=538 scoped_files_scanned=5227 detector_needles=107 tsv_bytes=200934 perf_keys=20 exit_texts=14
+    ```
+    Subcommand timings on PR attempt `3nbwcfgslp`: `emit` `real 0m1.332s`, `stats` `real 0m1.335s`, `check` `real 0m1.329s` (push attempt `5b1b80bq84`: `0m1.297s`, `0m1.297s`, `0m1.305s`). `exit_texts=14` confirms every one of the 14 `EXIT_CODES` canonical exit-condition texts appears verbatim in this document. Final head commit green run/attempt IDs (after this doc-only update) are verified via `get_ci_job` and recorded in PR #12's body.
 
 Verbatim CI `stats` output (`ledger-stats.txt` from batch-3 commit-A CI push run `ps_p11fwscf9w` / attempt `z9bwd8xgb0` — 1,820 bytes, SHA-256 `1ef41cf1363ca0df7d370fafb7f34ea5848fbf19713902597ec1ff3c72d6f8f2`, byte-identical to prior stats and verified against PR run `6xvl7g8kbt` artifact):
 
