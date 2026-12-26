@@ -273,7 +273,10 @@ fn isHistoricalOrMeta(path: []const u8) bool {
     if (std.mem.startsWith(u8, path, "migration/")) return true;
     if (std.mem.eql(u8, path, "tools/stage-bootstrap-ws.sh")) return true;
     if (std.mem.eql(u8, path, "tools/stage-bootstrap-ws-test.sh")) return true;
+    if (std.mem.eql(u8, path, "tools/stage-tool-ws.sh")) return true;
+    if (std.mem.eql(u8, path, "tools/stage-tool-ws-test.sh")) return true;
     if (std.mem.eql(u8, path, ".github/release/seed.sh")) return true;
+    if (std.mem.eql(u8, path, "tools/release-tarball-lib.sh")) return true;
     return false;
 }
 
@@ -300,8 +303,12 @@ fn isInstallPath(path: []const u8) bool {
 
 /// Files that intentionally retain old-name tokens in Phase 1b:
 /// - seed-window release/CI files that feed the pinned v0.0.21 seed (old `blood`
-///   binary/entry/env spellings must stay for the oracle window);
-/// - legacy `.blood` fail-closed cache/store guards and their test fixtures.
+///   binary/entry/env spellings must stay for the oracle window), including the
+///   Depot CI mirrors of the GitHub workflows under `.depot/`;
+/// - legacy `.blood` fail-closed cache/store guards and their test fixtures, including the
+///   `.BLOOD` edit-path rejection in `span_apply_tests.bd`;
+/// - `mac_smoke_tests.bd`: a label that the trim/cap check measures, so renaming it changes
+///   what the test measures. It waits for a macOS run (PHASE-1-RESIDUE.md, C6).
 fn isPhase1bPathException(path: []const u8) bool {
     const exact = [_][]const u8{
         ".github/release/build.sh",
@@ -317,13 +324,47 @@ fn isPhase1bPathException(path: []const u8) bool {
         ".github/workflows/crypto-wycheproof.yml",
         ".github/workflows/tool-windows-release.yml",
         ".github/workflows/windows.yml",
+        ".depot/actions/build-bdc-final/action.yml",
+        ".depot/workflows/bconform.yml",
+        ".depot/workflows/bench-receipts.yml",
+        ".depot/workflows/bsqlite-trust.yml",
+        ".depot/workflows/ci.yml",
+        ".depot/workflows/crypto-binsec.yml",
+        ".depot/workflows/crypto-ctgrind.yml",
+        ".depot/workflows/crypto-limbo.yml",
+        ".depot/workflows/crypto-wycheproof.yml",
         "tools/build-linux-compiler-release.sh",
         "compiler/drive/cache/roots.bd",
         "compiler/drive/cache/cache_tests.bd",
         "compiler/drive_core/workspace/manifest.bd",
         "compiler/drive_core/workspace/manifest_tests.bd",
+        "compiler/drive/span_apply_tests.bd",
+        "pkg/ui/mac_smoke_tests.bd",
     };
     for (exact) |p| if (std.mem.eql(u8, path, p)) return true;
+    return false;
+}
+
+/// C6 residue scope (migration/PHASE-1-RESIDUE.md): a tracked file that no exemption covers
+/// must not contain a bare `blood` word. Benchmark receipts are historical records.
+fn isResidueScope(path: []const u8) bool {
+    if (std.mem.startsWith(u8, path, "bench/receipts/")) return false;
+    return !isHistoricalOrMeta(path) and !isPhase1bPathException(path);
+}
+
+/// Whether `data` contains `blood` as a whole word, ASCII case-insensitively. `_` and letters
+/// continue a word, so `bloody`, `blood_core` and `__blood_rt` do not match, and `x.blood` does.
+fn hasBloodWord(data: []const u8) bool {
+    const word = "blood";
+    var i: usize = 0;
+    while (i + word.len <= data.len) : (i += 1) {
+        var k: usize = 0;
+        while (k < word.len and std.ascii.toLower(data[i + k]) == word[k]) : (k += 1) {}
+        if (k < word.len) continue;
+        if (i > 0 and isWordChar(data[i - 1])) continue;
+        if (i + word.len < data.len and isWordChar(data[i + word.len])) continue;
+        return true;
+    }
     return false;
 }
 
@@ -777,6 +818,7 @@ const RunResult = struct {
     plans: []PlanItem,
     files_scanned: usize,
     changed_contents: usize,
+    residue: []const []const u8,
 };
 
 fn computePlan(
@@ -790,6 +832,7 @@ fn computePlan(
     var counts: Counts = .{};
     var plans: std.ArrayList(PlanItem) = .empty;
     var changed_contents: usize = 0;
+    var residue: std.ArrayList([]const u8) = .empty;
 
     for (files) |rel| {
         const new_rel = (try mapPath(arena, phase, rel)) orelse rel;
@@ -807,6 +850,9 @@ fn computePlan(
         };
         const out = try transformContent(fa, phase, rel, data, &counts);
         if (!std.mem.eql(u8, out, data)) changed_contents += 1;
+        if (phase == .b and isResidueScope(rel) and !hasNul(data) and hasBloodWord(data)) {
+            try residue.append(arena, rel);
+        }
     }
 
     std.mem.sort(PlanItem, plans.items, {}, lessPlan);
@@ -821,7 +867,13 @@ fn computePlan(
         if (pathExists(io, full_new)) return error.DestinationExists;
     }
 
-    return .{ .counts = counts, .plans = plans.items, .files_scanned = files.len, .changed_contents = changed_contents };
+    return .{
+        .counts = counts,
+        .plans = plans.items,
+        .files_scanned = files.len,
+        .changed_contents = changed_contents,
+        .residue = residue.items,
+    };
 }
 
 fn applyPlan(arena: Allocator, gpa: Allocator, io: Io, phase: Phase, root: []const u8) !void {
@@ -941,9 +993,13 @@ pub fn main(init: std.process.Init) !u8 {
             for (result.plans) |item| try printOut(io, arena, "  mv {s} -> {s}\n", .{ item.old, item.new });
         }
         if (is_audit) {
-            const remaining = result.counts.paths + result.changed_contents;
+            for (result.residue) |path| try printOut(io, arena, "residue: {s}\n", .{path});
+            const remaining = result.counts.paths + result.changed_contents + result.residue.len;
             if (remaining > 0) return 1;
-            try printOut(io, arena, "audit {s}: clean (mechanical rules)\n", .{if (opts.phase == .a) "1a" else "1b"});
+            try printOut(io, arena, "audit {s}: clean (mechanical rules{s})\n", .{
+                if (opts.phase == .a) "1a" else "1b",
+                if (opts.phase == .b) " and residue" else "",
+            });
             return 0;
         }
         return 0;
@@ -1156,4 +1212,17 @@ test "1b seed-window and legacy-store exceptions are preserved and URL maps to b
     const url = "visit https://blood-lang.org and https://github.com/anomalyco/blood\n";
     const url_out = try transformContentB(a, "docs/example.md", url, &counts);
     try std.testing.expectEqualStrings("visit https://bloody.dev and https://github.com/awfixer/bloody\n", url_out);
+}
+
+test "1b residue check matches whole blood words outside the exemptions" {
+    try std.testing.expect(hasBloodWord("Blood is the old name"));
+    try std.testing.expect(hasBloodWord("run `blood test` now"));
+    try std.testing.expect(hasBloodWord("the file is x.blood"));
+    try std.testing.expect(hasBloodWord("BLOOD=/path/to/bdc"));
+    try std.testing.expect(!hasBloodWord("bloody and blood_core and __blood_rt and bloodline"));
+    try std.testing.expect(isResidueScope("compiler/drive/new_check.bd"));
+    try std.testing.expect(!isResidueScope("migration/PHASE-1-RESIDUE.md"));
+    try std.testing.expect(!isResidueScope("bench/receipts/2025.txt"));
+    try std.testing.expect(!isResidueScope("compiler/drive/span_apply_tests.bd"));
+    try std.testing.expect(!isResidueScope("README.md"));
 }
