@@ -276,6 +276,38 @@ to that choice so stage-0 does not paint production into a corner:
    Owners for each R3 exit bar and each ledger exit condition are named in
    `bootstrap/backend/DESIGN.md` (W10 acceptance).
 
+Maintainer rulings on 2026-12-26 further settle the W10 target, unwind, and selector scope
+(recorded verbatim in `PHASE-2-PLAN.md` section 9, "Maintainer rulings recorded
+2026-12-26 (second decision batch)"):
+
+- **`O-W10-1` confirmed:** x86-64 first implementation order (D8) with AArch64 native
+  lowering required for R3 bar 4 — R7's "x86-64" names first target order, not an arm64
+  exclusion.
+- **`O-W10-2` decided ("4 targets + wasm native by R3"):** in addition to the 4
+  release-matrix native lanes, wasm32 exits LLVM by R3/cutover and requires a **native
+  wasm32 object writer implemented before cutover** (a 5th native object format on the
+  cutover critical path; W10's `E7-R3-BARS` gate conjunction includes its green native
+  lane and removal of wasm LLVM codegen). Non-release cross targets (`macos-x86_64`,
+  `Aarch64Windows`, mobile) stay outside R3 bars and follow post-R3 on native paths with
+  transition-only LLVM cross fallback.
+- **`O-W10-3` confirmed:** production native backend emits native DWARF `.eh_frame` CFI
+  on ELF (Mach-O unwind sections on arm64) from shared frame layout plus a compact
+  signal-safe frame-chain walker on an alternate stack (distinct from stage-0 `bdc1`'s
+  deterministic trap-code exit helpers in W5's runtime plan).
+- **`O-W10-8` confirmed:** backend selector is `BDC_BACKEND=llvm|native` and
+  `--backend=llvm|native` — no silent fallback to LLVM on explicit `native` request;
+  default `llvm` during transition until R3 then `native`; `BDC_DEV_BACKEND` stays a
+  dev-provider debug knob retired after `E7`. W7 and R4 pin both comparison arms
+  explicitly (`llvm` vs `native`) and pin the identical selector value for `bdc2` and
+  `bdc3` fixed-point builds (alongside `SOURCE_DATE_EPOCH=0`, `BDC_OBJ_CACHE=0`,
+  `BDC_CPU=x86-64`, `BDC_LTO=off`, comptime mode pin, and the chosen L-B/L-A link profile
+  and sysroot pin). Stage-0 `bdc0` takes no `--backend` flag.
+
+With those eight rulings, every G2-gated policy item is decided. Only W10's two
+R3-review items remain open for R3: `O-W10-4` (non-default developer sanitizer lane)
+and `O-W10-7` (optional diagnostic LLVM tool exceptions), neither of which affects
+codegen, linking, or self-host equality.
+
 ## 6. Stage naming, stage chain, and self-host fixed point (D4, D7, R6, R8)
 
 Names follow D4:
