@@ -125,7 +125,7 @@ const IntrinsicEntry = struct { name: []const u8, decls: u64, in_registry: u64 }
 
 const ClosureTable = struct {
     header: []const []const u8 = &.{},
-    metric_sums: []u64 = &.{}, // indexed by header index (0..2 are non-numeric meta columns)
+    metric_sums: []u64 = &.{}, // sums over row_kind == "module" rows indexed by header position; meta columns skipped by header name
     module_rows: usize = 0,
     manifest_rows: usize = 0,
 };
@@ -332,6 +332,113 @@ fn countSubstring(text: []const u8, needle: []const u8) usize {
     return n;
 }
 
+/// Replaces string literal interiors (incl. quotes) and `//` line comment bytes with spaces
+/// (preserving `\n` newlines) so whole-word/substring scans on the result see code tokens only.
+/// Handles `"..."` strings with backslash escapes and `//` comments; returns error.UnsupportedTextShape
+/// if input contains raw strings `r#"` or triple-quoted strings or char literals containing `"` so a
+/// caller never mistakes an unhandled lexical shape for clean code.
+fn maskBdStringsAndComments(allocator: Allocator, src: []const u8) ![]u8 {
+    if (std.mem.indexOf(u8, src, "r#\"") != null or std.mem.indexOf(u8, src, "\"\"\"") != null or std.mem.indexOf(u8, src, "'\"") != null) {
+        return error.UnsupportedTextShape;
+    }
+    const out = try allocator.dupe(u8, src);
+    var i: usize = 0;
+    var in_str = false;
+    var in_com = false;
+    while (i < src.len) {
+        if (in_com) {
+            if (src[i] == '\n') {
+                in_com = false;
+            } else {
+                out[i] = ' ';
+            }
+            i += 1;
+        } else if (in_str) {
+            if (src[i] == '\\' and i + 1 < src.len) {
+                out[i] = ' ';
+                out[i + 1] = ' ';
+                i += 2;
+                continue;
+            }
+            if (src[i] == '"') {
+                out[i] = ' ';
+                in_str = false;
+            } else if (src[i] != '\n') {
+                out[i] = ' ';
+            }
+            i += 1;
+        } else {
+            if (src[i] == '/' and i + 1 < src.len and src[i + 1] == '/') {
+                out[i] = ' ';
+                out[i + 1] = ' ';
+                in_com = true;
+                i += 2;
+            } else if (src[i] == '"') {
+                out[i] = ' ';
+                in_str = true;
+                i += 1;
+            } else {
+                i += 1;
+            }
+        }
+    }
+    if (in_str) return error.UnsupportedTextShape;
+    return out;
+}
+
+/// Counts opening string quotes in code (outside strings/comments) whose immediately preceding
+/// byte in source is an ASCII identifier byte (no space between tag expr and quote). `expr.bd:493`
+/// recognizes `tag"..."` only when `peek_lo == base.span.hi` (strict byte adjacency), and tag base
+/// paths/fields end in an identifier byte, so 0 here proves 0 `TaggedFormat` nodes for ANY tag name.
+fn countTagAdjacentOpenQuotes(src: []const u8) !usize {
+    if (std.mem.indexOf(u8, src, "r#\"") != null or std.mem.indexOf(u8, src, "\"\"\"") != null or std.mem.indexOf(u8, src, "'\"") != null) {
+        return error.UnsupportedTextShape;
+    }
+    var n: usize = 0;
+    var i: usize = 0;
+    var in_str = false;
+    var in_com = false;
+    while (i < src.len) {
+        if (in_com) {
+            if (src[i] == '\n') in_com = false;
+            i += 1;
+        } else if (in_str) {
+            if (src[i] == '\\' and i + 1 < src.len) {
+                i += 2;
+                continue;
+            }
+            if (src[i] == '"') in_str = false;
+            i += 1;
+        } else {
+            if (src[i] == '/' and i + 1 < src.len and src[i + 1] == '/') {
+                in_com = true;
+                i += 2;
+            } else if (src[i] == '"') {
+                if (i > 0 and isWordByte(src[i - 1])) n += 1;
+                in_str = true;
+                i += 1;
+            } else {
+                i += 1;
+            }
+        }
+    }
+    if (in_str) return error.UnsupportedTextShape;
+    return n;
+}
+
+/// Counts `?` tokens in masked code (outside strings/comments) whose next non-space byte is an ASCII digit.
+fn countHoleQuestionDigit(masked: []const u8) usize {
+    var n: usize = 0;
+    var i: usize = 0;
+    while (i < masked.len) : (i += 1) {
+        if (masked[i] != '?') continue;
+        var j = i + 1;
+        while (j < masked.len and masked[j] == ' ') : (j += 1) {}
+        if (j < masked.len and isDigit(masked[j])) n += 1;
+    }
+    return n;
+}
+
 /// True when `## <num>.` or `## <num> ` appears at the start of a line in SPEC.md.
 fn specHasSection(spec_md: []const u8, num: u32) bool {
     var it = std.mem.splitScalar(u8, spec_md, '\n');
@@ -418,9 +525,50 @@ fn findIntrinsic(intrs: []const IntrinsicEntry, name: []const u8) ?u64 {
     return null;
 }
 
+fn isClosureMetaCol(name: []const u8) bool {
+    return eq(name, "path") or eq(name, "row_kind") or eq(name, "ns");
+}
+
+/// Looks up `name` in TSV header requiring it to exist exactly once; emits clean issues otherwise.
+fn requireCol(ctx: *Ctx, label: []const u8, header: []const []const u8, name: []const u8) Allocator.Error!?usize {
+    var found: ?usize = null;
+    for (header, 0..) |h, idx| {
+        if (eq(h, name)) {
+            if (found != null) {
+                try ctx.fail("{s}: header mismatch: required column '{s}' appears more than once", .{ label, name });
+                return null;
+            }
+            found = idx;
+        }
+    }
+    if (found == null) {
+        try ctx.fail("{s}: header mismatch: missing required column '{s}'", .{ label, name });
+        return null;
+    }
+    return found;
+}
+
+/// Validates header names are non-empty and unique; returns false on any invalid header.
+fn validateHeaderUnique(ctx: *Ctx, label: []const u8, header: []const []const u8) Allocator.Error!bool {
+    var ok = true;
+    for (header, 0..) |h, idx| {
+        if (h.len == 0) {
+            try ctx.fail("{s}: header mismatch: empty column name at index {d}", .{ label, idx });
+            ok = false;
+        }
+        for (header[0..idx]) |prev| {
+            if (eq(prev, h)) {
+                try ctx.fail("{s}: header mismatch: duplicate column name '{s}'", .{ label, h });
+                ok = false;
+            }
+        }
+    }
+    return ok;
+}
+
 fn closureMetric(closure: ClosureTable, col: []const u8) ?u64 {
+    if (isClosureMetaCol(col)) return null;
     for (closure.header, 0..) |h, idx| {
-        if (idx < 3) continue;
         if (eq(h, col)) return closure.metric_sums[idx];
     }
     return null;
@@ -428,17 +576,23 @@ fn closureMetric(closure: ClosureTable, col: []const u8) ?u64 {
 
 fn parseAstKinds(ctx: *Ctx, text: []const u8) ![]const KindEntry {
     const lines = try splitTsvLines(ctx, "ast-kinds.tsv", text);
-    _ = checkHeader(ctx, "ast-kinds.tsv", lines, AST_KINDS_HEADER);
+    if (lines.len == 0) return &.{};
+    const header = try splitTabs(ctx, lines[0]);
+    const ok_h = try validateHeaderUnique(ctx, "ast-kinds.tsv", header);
+    const ic = (try requireCol(ctx, "ast-kinds.tsv", header, "category")) orelse return &.{};
+    const ik = (try requireCol(ctx, "ast-kinds.tsv", header, "kind")) orelse return &.{};
+    const inum = (try requireCol(ctx, "ast-kinds.tsv", header, "count")) orelse return &.{};
+    if (!ok_h) return &.{};
     var out: std.ArrayList(KindEntry) = .empty;
     var i: usize = 1;
     while (i < lines.len) : (i += 1) {
         const fields = try splitTabs(ctx, lines[i]);
-        if (fields.len != 3) {
-            try ctx.fail("ast-kinds.tsv line {d}: expected 3 fields, got {d}", .{ i + 1, fields.len });
+        if (fields.len != header.len) {
+            try ctx.fail("ast-kinds.tsv line {d}: expected {d} fields, got {d}", .{ i + 1, header.len, fields.len });
             continue;
         }
-        const c = fields[0];
-        const k = fields[1];
+        const c = fields[ic];
+        const k = fields[ik];
         if (!isKindCategory(c)) {
             try ctx.fail("ast-kinds.tsv line {d}: invalid category '{s}'", .{ i + 1, c });
             continue;
@@ -447,8 +601,8 @@ fn parseAstKinds(ctx: *Ctx, text: []const u8) ![]const KindEntry {
             try ctx.fail("ast-kinds.tsv line {d}: empty kind", .{i + 1});
             continue;
         }
-        const cnt = parseU64Strict(fields[2]) orelse {
-            try ctx.fail("ast-kinds.tsv line {d}: invalid u64 count '{s}'", .{ i + 1, fields[2] });
+        const cnt = parseU64Strict(fields[inum]) orelse {
+            try ctx.fail("ast-kinds.tsv line {d}: invalid u64 count '{s}'", .{ i + 1, fields[inum] });
             continue;
         };
         if (hasKindRow(out.items, c, k)) {
@@ -462,143 +616,170 @@ fn parseAstKinds(ctx: *Ctx, text: []const u8) ![]const KindEntry {
 
 fn parseAttributes(ctx: *Ctx, text: []const u8) ![]const AttrEntry {
     const lines = try splitTsvLines(ctx, "attributes.tsv", text);
-    _ = checkHeader(ctx, "attributes.tsv", lines, ATTRIBUTES_HEADER);
+    if (lines.len == 0) return &.{};
+    const header = try splitTabs(ctx, lines[0]);
+    const ok_h = try validateHeaderUnique(ctx, "attributes.tsv", header);
+    const ip = (try requireCol(ctx, "attributes.tsv", header, "attr_path")) orelse return &.{};
+    const inum = (try requireCol(ctx, "attributes.tsv", header, "attr_count")) orelse return &.{};
+    if (!ok_h) return &.{};
     var out: std.ArrayList(AttrEntry) = .empty;
     var i: usize = 1;
     while (i < lines.len) : (i += 1) {
         const fields = try splitTabs(ctx, lines[i]);
-        if (fields.len != 2) {
-            try ctx.fail("attributes.tsv line {d}: expected 2 fields, got {d}", .{ i + 1, fields.len });
+        if (fields.len != header.len) {
+            try ctx.fail("attributes.tsv line {d}: expected {d} fields, got {d}", .{ i + 1, header.len, fields.len });
             continue;
         }
-        if (fields[0].len == 0) {
+        if (fields[ip].len == 0) {
             try ctx.fail("attributes.tsv line {d}: empty attr_path", .{i + 1});
             continue;
         }
-        const cnt = parseU64Strict(fields[1]) orelse {
-            try ctx.fail("attributes.tsv line {d}: invalid u64 attr_count '{s}'", .{ i + 1, fields[1] });
+        const cnt = parseU64Strict(fields[inum]) orelse {
+            try ctx.fail("attributes.tsv line {d}: invalid u64 attr_count '{s}'", .{ i + 1, fields[inum] });
             continue;
         };
-        if (findAttr(out.items, fields[0]) != null) {
-            try ctx.fail("attributes.tsv line {d}: duplicate attr_path '{s}'", .{ i + 1, fields[0] });
+        if (findAttr(out.items, fields[ip]) != null) {
+            try ctx.fail("attributes.tsv line {d}: duplicate attr_path '{s}'", .{ i + 1, fields[ip] });
             continue;
         }
-        try out.append(ctx.arena, .{ .path = fields[0], .count = cnt });
+        try out.append(ctx.arena, .{ .path = fields[ip], .count = cnt });
     }
     return out.items;
 }
 
 fn parseFamilies(ctx: *Ctx, text: []const u8) ![]const FamilyEntry {
     const lines = try splitTsvLines(ctx, "derive-families.tsv", text);
-    _ = checkHeader(ctx, "derive-families.tsv", lines, FAMILIES_HEADER);
+    if (lines.len == 0) return &.{};
+    const header = try splitTabs(ctx, lines[0]);
+    const ok_h = try validateHeaderUnique(ctx, "derive-families.tsv", header);
+    const ifam = (try requireCol(ctx, "derive-families.tsv", header, "family")) orelse return &.{};
+    const iac = (try requireCol(ctx, "derive-families.tsv", header, "attr_arg_count")) orelse return &.{};
+    const isc = (try requireCol(ctx, "derive-families.tsv", header, "stub_count")) orelse return &.{};
+    const itot = (try requireCol(ctx, "derive-families.tsv", header, "total")) orelse return &.{};
+    const ifiles = (try requireCol(ctx, "derive-families.tsv", header, "attr_files")) orelse return &.{};
+    const ils = (try requireCol(ctx, "derive-families.tsv", header, "last_segment")) orelse return &.{};
+    const ican = (try requireCol(ctx, "derive-families.tsv", header, "canonical_family")) orelse return &.{};
+    if (!ok_h) return &.{};
     var out: std.ArrayList(FamilyEntry) = .empty;
     var i: usize = 1;
     while (i < lines.len) : (i += 1) {
         const fields = try splitTabs(ctx, lines[i]);
-        if (fields.len != 7) {
-            try ctx.fail("derive-families.tsv line {d}: expected 7 fields, got {d}", .{ i + 1, fields.len });
+        if (fields.len != header.len) {
+            try ctx.fail("derive-families.tsv line {d}: expected {d} fields, got {d}", .{ i + 1, header.len, fields.len });
             continue;
         }
-        if (fields[0].len == 0) {
+        const fname = fields[ifam];
+        if (fname.len == 0) {
             try ctx.fail("derive-families.tsv line {d}: empty family", .{i + 1});
             continue;
         }
-        const ac = parseU64Strict(fields[1]) orelse {
-            try ctx.fail("derive-families.tsv line {d}: invalid attr_arg_count '{s}'", .{ i + 1, fields[1] });
+        const ac = parseU64Strict(fields[iac]) orelse {
+            try ctx.fail("derive-families.tsv line {d}: invalid attr_arg_count '{s}'", .{ i + 1, fields[iac] });
             continue;
         };
-        const sc = parseU64Strict(fields[2]) orelse {
-            try ctx.fail("derive-families.tsv line {d}: invalid stub_count '{s}'", .{ i + 1, fields[2] });
+        const sc = parseU64Strict(fields[isc]) orelse {
+            try ctx.fail("derive-families.tsv line {d}: invalid stub_count '{s}'", .{ i + 1, fields[isc] });
             continue;
         };
-        const tot = parseU64Strict(fields[3]) orelse {
-            try ctx.fail("derive-families.tsv line {d}: invalid total '{s}'", .{ i + 1, fields[3] });
+        const tot = parseU64Strict(fields[itot]) orelse {
+            try ctx.fail("derive-families.tsv line {d}: invalid total '{s}'", .{ i + 1, fields[itot] });
             continue;
         };
-        _ = parseU64Strict(fields[4]) orelse {
-            try ctx.fail("derive-families.tsv line {d}: invalid attr_files '{s}'", .{ i + 1, fields[4] });
+        _ = parseU64Strict(fields[ifiles]) orelse {
+            try ctx.fail("derive-families.tsv line {d}: invalid attr_files '{s}'", .{ i + 1, fields[ifiles] });
             continue;
         };
-        if (fields[5].len == 0) {
+        if (fields[ils].len == 0) {
             try ctx.fail("derive-families.tsv line {d}: empty last_segment", .{i + 1});
         }
-        if (fields[6].len == 0) {
+        if (fields[ican].len == 0) {
             try ctx.fail("derive-families.tsv line {d}: empty canonical_family", .{i + 1});
         }
-        const dot_pos = std.mem.lastIndexOfScalar(u8, fields[0], '.');
-        const expected_ls = if (dot_pos) |dp| fields[0][dp + 1 ..] else fields[0];
-        if (!eq(expected_ls, fields[5])) {
-            try ctx.fail("derive-families.tsv line {d}: last_segment '{s}' does not match last dot segment '{s}' of family '{s}'", .{ i + 1, fields[5], expected_ls, fields[0] });
+        const dot_pos = std.mem.lastIndexOfScalar(u8, fname, '.');
+        const expected_ls = if (dot_pos) |dp| fname[dp + 1 ..] else fname;
+        if (!eq(expected_ls, fields[ils])) {
+            try ctx.fail("derive-families.tsv line {d}: last_segment '{s}' does not match last dot segment '{s}' of family '{s}'", .{ i + 1, fields[ils], expected_ls, fname });
         }
         if (std.math.add(u64, ac, sc)) |sum| {
             if (sum != tot) {
-                try ctx.fail("derive-families.tsv line {d} family '{s}': attr_arg_count ({d}) + stub_count ({d}) != total ({d})", .{ i + 1, fields[0], ac, sc, tot });
+                try ctx.fail("derive-families.tsv line {d} family '{s}': attr_arg_count ({d}) + stub_count ({d}) != total ({d})", .{ i + 1, fname, ac, sc, tot });
             }
         } else |_| {
-            try ctx.fail("derive-families.tsv line {d} family '{s}': attr_arg_count + stub_count overflow u64", .{ i + 1, fields[0] });
+            try ctx.fail("derive-families.tsv line {d} family '{s}': attr_arg_count + stub_count overflow u64", .{ i + 1, fname });
         }
-        if (findFamily(out.items, fields[0]) != null) {
-            try ctx.fail("derive-families.tsv line {d}: duplicate family '{s}'", .{ i + 1, fields[0] });
+        if (findFamily(out.items, fname) != null) {
+            try ctx.fail("derive-families.tsv line {d}: duplicate family '{s}'", .{ i + 1, fname });
             continue;
         }
-        try out.append(ctx.arena, .{ .family = fields[0], .arg_count = ac, .stub_count = sc, .total = tot, .canonical = fields[6] });
+        try out.append(ctx.arena, .{ .family = fname, .arg_count = ac, .stub_count = sc, .total = tot, .canonical = fields[ican] });
     }
     return out.items;
 }
 
 fn parseFfi(ctx: *Ctx, text: []const u8) ![]const FfiEntry {
     const lines = try splitTsvLines(ctx, "ffi-kinds.tsv", text);
-    _ = checkHeader(ctx, "ffi-kinds.tsv", lines, FFI_HEADER);
+    if (lines.len == 0) return &.{};
+    const header = try splitTabs(ctx, lines[0]);
+    const ok_h = try validateHeaderUnique(ctx, "ffi-kinds.tsv", header);
+    const ikey = (try requireCol(ctx, "ffi-kinds.tsv", header, "key")) orelse return &.{};
+    const inum = (try requireCol(ctx, "ffi-kinds.tsv", header, "count")) orelse return &.{};
+    if (!ok_h) return &.{};
     var out: std.ArrayList(FfiEntry) = .empty;
     var i: usize = 1;
     while (i < lines.len) : (i += 1) {
         const fields = try splitTabs(ctx, lines[i]);
-        if (fields.len != 2) {
-            try ctx.fail("ffi-kinds.tsv line {d}: expected 2 fields, got {d}", .{ i + 1, fields.len });
+        if (fields.len != header.len) {
+            try ctx.fail("ffi-kinds.tsv line {d}: expected {d} fields, got {d}", .{ i + 1, header.len, fields.len });
             continue;
         }
-        const cnt = parseU64Strict(fields[1]) orelse {
-            try ctx.fail("ffi-kinds.tsv line {d}: invalid u64 count '{s}'", .{ i + 1, fields[1] });
+        const cnt = parseU64Strict(fields[inum]) orelse {
+            try ctx.fail("ffi-kinds.tsv line {d}: invalid u64 count '{s}'", .{ i + 1, fields[inum] });
             continue;
         };
-        if (findFfi(out.items, fields[0]) != null) {
-            try ctx.fail("ffi-kinds.tsv line {d}: duplicate key '{s}'", .{ i + 1, fields[0] });
+        if (findFfi(out.items, fields[ikey]) != null) {
+            try ctx.fail("ffi-kinds.tsv line {d}: duplicate key '{s}'", .{ i + 1, fields[ikey] });
             continue;
         }
-        try out.append(ctx.arena, .{ .key = fields[0], .count = cnt });
+        try out.append(ctx.arena, .{ .key = fields[ikey], .count = cnt });
     }
     return out.items;
 }
 
 fn parseIntrinsics(ctx: *Ctx, text: []const u8) ![]const IntrinsicEntry {
     const lines = try splitTsvLines(ctx, "intrinsics.tsv", text);
-    _ = checkHeader(ctx, "intrinsics.tsv", lines, INTRINSICS_HEADER);
+    if (lines.len == 0) return &.{};
+    const header = try splitTabs(ctx, lines[0]);
+    const ok_h = try validateHeaderUnique(ctx, "intrinsics.tsv", header);
+    const iname = (try requireCol(ctx, "intrinsics.tsv", header, "intrinsic_name")) orelse return &.{};
+    const idl = (try requireCol(ctx, "intrinsics.tsv", header, "decl_count")) orelse return &.{};
+    const ireg = (try requireCol(ctx, "intrinsics.tsv", header, "in_registry")) orelse return &.{};
+    if (!ok_h) return &.{};
     var out: std.ArrayList(IntrinsicEntry) = .empty;
     var i: usize = 1;
     while (i < lines.len) : (i += 1) {
         const fields = try splitTabs(ctx, lines[i]);
-        if (fields.len != 3) {
-            try ctx.fail("intrinsics.tsv line {d}: expected 3 fields, got {d}", .{ i + 1, fields.len });
+        if (fields.len != header.len) {
+            try ctx.fail("intrinsics.tsv line {d}: expected {d} fields, got {d}", .{ i + 1, header.len, fields.len });
             continue;
         }
-        if (fields[0].len == 0) {
+        if (fields[iname].len == 0) {
             try ctx.fail("intrinsics.tsv line {d}: empty intrinsic_name", .{i + 1});
             continue;
         }
-        const decls = parseU64Strict(fields[1]) orelse {
-            try ctx.fail("intrinsics.tsv line {d}: invalid u64 decl_count '{s}'", .{ i + 1, fields[1] });
+        const decls = parseU64Strict(fields[idl]) orelse {
+            try ctx.fail("intrinsics.tsv line {d}: invalid u64 decl_count '{s}'", .{ i + 1, fields[idl] });
             continue;
         };
-        if (!eq(fields[2], "0") and !eq(fields[2], "1")) {
-            try ctx.fail("intrinsics.tsv line {d}: in_registry must be 0 or 1, got '{s}'", .{ i + 1, fields[2] });
+        if (!eq(fields[ireg], "0") and !eq(fields[ireg], "1")) {
+            try ctx.fail("intrinsics.tsv line {d}: in_registry must be 0 or 1, got '{s}'", .{ i + 1, fields[ireg] });
             continue;
         }
-        const reg: u64 = if (eq(fields[2], "1")) 1 else 0;
-        if (findIntrinsic(out.items, fields[0]) != null) {
-            try ctx.fail("intrinsics.tsv line {d}: duplicate intrinsic_name '{s}'", .{ i + 1, fields[0] });
+        const reg: u64 = if (eq(fields[ireg], "1")) 1 else 0;
+        if (findIntrinsic(out.items, fields[iname]) != null) {
+            try ctx.fail("intrinsics.tsv line {d}: duplicate intrinsic_name '{s}'", .{ i + 1, fields[iname] });
             continue;
         }
-        try out.append(ctx.arena, .{ .name = fields[0], .decls = decls, .in_registry = reg });
+        try out.append(ctx.arena, .{ .name = fields[iname], .decls = decls, .in_registry = reg });
     }
     return out.items;
 }
@@ -607,20 +788,18 @@ fn parseClosure(ctx: *Ctx, text: []const u8) !ClosureTable {
     const lines = try splitTsvLines(ctx, "closure.tsv", text);
     if (lines.len == 0) return .{};
     const header = try splitTabs(ctx, lines[0]);
-    if (header.len < 4 or !eq(header[0], "path") or !eq(header[1], "row_kind") or !eq(header[2], "ns")) {
-        try ctx.fail("closure.tsv: header must start with path, row_kind, ns columns (got {d} fields)", .{header.len});
-        return .{ .header = header };
-    }
-    for (header, 0..) |h, idx| {
-        if (h.len == 0) try ctx.fail("closure.tsv header: empty column name at index {d}", .{idx});
-        var j: usize = 0;
-        while (j < idx) : (j += 1) {
-            if (eq(header[j], h)) try ctx.fail("closure.tsv header: duplicate column '{s}'", .{h});
-        }
-    }
     const sums = try ctx.arena.alloc(u64, header.len);
     @memset(sums, 0);
     var table = ClosureTable{ .header = header, .metric_sums = sums };
+    if (header.len < 4) {
+        try ctx.fail("closure.tsv: header must contain at least 4 columns (path, row_kind, ns, metrics), got {d}", .{header.len});
+        return table;
+    }
+    const ok_h = try validateHeaderUnique(ctx, "closure.tsv", header);
+    const ipath = (try requireCol(ctx, "closure.tsv", header, "path")) orelse return table;
+    const irk = (try requireCol(ctx, "closure.tsv", header, "row_kind")) orelse return table;
+    _ = (try requireCol(ctx, "closure.tsv", header, "ns")) orelse return table;
+    if (!ok_h) return table;
     var i: usize = 1;
     while (i < lines.len) : (i += 1) {
         const fields = try splitTabs(ctx, lines[i]);
@@ -628,24 +807,24 @@ fn parseClosure(ctx: *Ctx, text: []const u8) !ClosureTable {
             try ctx.fail("closure.tsv line {d}: expected {d} fields, got {d}", .{ i + 1, header.len, fields.len });
             continue;
         }
-        if (eq(fields[1], "module")) {
+        if (eq(fields[irk], "module")) {
             table.module_rows += 1;
-            var c: usize = 3;
-            while (c < header.len) : (c += 1) {
+            for (header, 0..) |col_name, c| {
+                if (isClosureMetaCol(col_name)) continue;
                 const v = parseU64Strict(fields[c]) orelse {
-                    try ctx.fail("closure.tsv line {d} path '{s}': non-numeric u64 metric in column '{s}': '{s}'", .{ i + 1, fields[0], header[c], fields[c] });
+                    try ctx.fail("closure.tsv line {d} path '{s}': non-numeric u64 metric in column '{s}': '{s}'", .{ i + 1, fields[ipath], col_name, fields[c] });
                     continue;
                 };
                 if (std.math.add(u64, sums[c], v)) |next| {
                     sums[c] = next;
                 } else |_| {
-                    try ctx.fail("closure.tsv column '{s}': module sum overflows u64", .{header[c]});
+                    try ctx.fail("closure.tsv column '{s}': module sum overflows u64", .{col_name});
                 }
             }
-        } else if (eq(fields[1], "manifest")) {
+        } else if (eq(fields[irk], "manifest")) {
             table.manifest_rows += 1;
         } else {
-            try ctx.fail("closure.tsv line {d}: invalid row_kind '{s}' (expected module or manifest)", .{ i + 1, fields[1] });
+            try ctx.fail("closure.tsv line {d}: invalid row_kind '{s}' (expected module or manifest)", .{ i + 1, fields[irk] });
         }
     }
     return table;
@@ -653,23 +832,40 @@ fn parseClosure(ctx: *Ctx, text: []const u8) !ClosureTable {
 
 fn parseMatrix(ctx: *Ctx, text: []const u8, closure: ClosureTable, kinds: []const KindEntry, attrs: []const AttrEntry, fams: []const FamilyEntry, ffis: []const FfiEntry, intrs: []const IntrinsicEntry, spec_md: ?[]const u8, summary: *Summary) ![]MatrixRow {
     const lines = try splitTsvLines(ctx, "MATRIX.tsv", text);
-    _ = checkHeader(ctx, "MATRIX.tsv", lines, MATRIX_HEADER);
+    if (lines.len == 0) {
+        try ctx.fail("MATRIX.tsv: header mismatch: missing header line", .{});
+        return &.{};
+    }
+    const header = try splitTabs(ctx, lines[0]);
+    const ok_h = try validateHeaderUnique(ctx, "MATRIX.tsv", header);
+    if (header.len != 7) {
+        try ctx.fail("MATRIX.tsv: header mismatch: expected exactly 7 columns, got {d}", .{header.len});
+        return &.{};
+    }
+    const iid = (try requireCol(ctx, "MATRIX.tsv", header, "id")) orelse return &.{};
+    const icat = (try requireCol(ctx, "MATRIX.tsv", header, "category")) orelse return &.{};
+    const iref = (try requireCol(ctx, "MATRIX.tsv", header, "w1_ref")) orelse return &.{};
+    const idec = (try requireCol(ctx, "MATRIX.tsv", header, "decision")) orelse return &.{};
+    const isl = (try requireCol(ctx, "MATRIX.tsv", header, "phase3_slice")) orelse return &.{};
+    const iown = (try requireCol(ctx, "MATRIX.tsv", header, "owner")) orelse return &.{};
+    const inote = (try requireCol(ctx, "MATRIX.tsv", header, "note")) orelse return &.{};
+    if (!ok_h) return &.{};
     var rows: std.ArrayList(MatrixRow) = .empty;
     var i: usize = 1;
     while (i < lines.len) : (i += 1) {
         const line_no = i + 1;
         const fields = try splitTabs(ctx, lines[i]);
-        if (fields.len != 7) {
+        if (fields.len != header.len) {
             try ctx.fail("MATRIX.tsv line {d}: expected exactly 7 tab-separated fields, got {d}", .{ line_no, fields.len });
             continue;
         }
-        const id = fields[0];
-        const category = fields[1];
-        const w1_ref = fields[2];
-        const decision_text = fields[3];
-        const slice_text = fields[4];
-        const owner = fields[5];
-        const note = fields[6];
+        const id = fields[iid];
+        const category = fields[icat];
+        const w1_ref = fields[iref];
+        const decision_text = fields[idec];
+        const slice_text = fields[isl];
+        const owner = fields[iown];
+        const note = fields[inote];
 
         if (!hasCleanTokenChars(id)) {
             try ctx.fail("MATRIX.tsv line {d}: id must be non-empty with no whitespace or control characters, got '{s}'", .{ line_no, id });
@@ -980,7 +1176,7 @@ fn checkEqualMetric(ctx: *Ctx, summary: *Summary, label: []const u8, expected: ?
     }
 }
 
-fn runCrossChecks(ctx: *Ctx, summary: *Summary, closure: ClosureTable, kinds: []const KindEntry, attrs: []const AttrEntry, fams: []const FamilyEntry, ffis: []const FfiEntry, intrs: []const IntrinsicEntry, interp_src: ?[]const u8, strict: bool) !void {
+fn runCrossChecks(ctx: *Ctx, summary: *Summary, rows: []const MatrixRow, closure: ClosureTable, kinds: []const KindEntry, attrs: []const AttrEntry, fams: []const FamilyEntry, ffis: []const FfiEntry, intrs: []const IntrinsicEntry, interp_src: ?[]const u8, strict: bool) !void {
     summary.closure_module_rows = closure.module_rows;
     summary.closure_manifest_rows = closure.manifest_rows;
 
@@ -1089,6 +1285,20 @@ fn runCrossChecks(ctx: *Ctx, summary: *Summary, closure: ClosureTable, kinds: []
         try checkEqualMetric(ctx, summary, p.kind, findKind(kinds, p.cat, p.kind), closureMetric(closure, p.metric));
     }
 
+    // Canonical derive-family decision consistency: all family:<raw> matrix rows mapping to the
+    // same W1 canonical_family must carry the same decision.
+    for (rows, 0..) |a, ai| {
+        if (!hasPrefix(a.w1_ref, "family:") or !a.ref_valid) continue;
+        const fa = findFamily(fams, a.w1_ref["family:".len..]) orelse continue;
+        for (rows[ai + 1 ..]) |b| {
+            if (!hasPrefix(b.w1_ref, "family:") or !b.ref_valid) continue;
+            const fb = findFamily(fams, b.w1_ref["family:".len..]) orelse continue;
+            if (eq(fa.canonical, fb.canonical) and a.decision != b.decision) {
+                try ctx.fail("family decision consistency failed: rows '{s}' ({s}) and '{s}' ({s}) map to canonical_family '{s}' but have different decisions '{s}' and '{s}' (all raw spellings of one canonical family must share one decision)", .{ a.id, a.w1_ref, b.id, b.w1_ref, fa.canonical, decisionText(a.decision), decisionText(b.decision) });
+            }
+        }
+    }
+
     if (strict) {
         _ = astKindsExhaustive(ctx, kinds);
         if (ffis.len != EXPECTED_FFI_KEYS.len) {
@@ -1114,6 +1324,10 @@ fn runCrossChecks(ctx: *Ctx, summary: *Summary, closure: ClosureTable, kinds: []
             .{ .word = "unsafe", .whole = true },
             .{ .word = "@llvm", .whole = false },
             .{ .word = "let mut", .whole = false },
+            .{ .word = "@target_feature", .whole = false },
+            .{ .word = "@caller", .whole = false },
+            .{ .word = "@todo", .whole = false },
+            .{ .word = "@intrinsic", .whole = false },
         };
         for (checks) |wc| {
             const n = if (wc.whole) countWholeWord(src, wc.word) else countSubstring(src, wc.word);
@@ -1122,6 +1336,43 @@ fn runCrossChecks(ctx: *Ctx, summary: *Summary, closure: ClosureTable, kinds: []
                 try ctx.fail("interp_test.bd Ordinary-delta check: found {d} occurrence(s) of excluded token '{s}' in compiler/eval/interp_test.bd (1,523 module rows exclude this file)", .{ n, wc.word });
             }
         }
+
+        // AST-kind-specific parser-trigger absence proofs on interp_test.bd so every kind: exclude
+        // row is also proven 0 on the single Ordinary file outside W1's 1,523 module rows:
+        // - Pinned: parser emits Pinned only from @# pin token; check raw "@#" substring == 0.
+        // - TaggedFormat: parser emits TaggedFormat only for tag"..." with strict byte adjacency
+        //   between base expr end and opening quote (expr.bd:493 peek_lo == base.span.hi). Check 0
+        //   opening string quotes immediately preceded by a word byte for ANY tag name.
+        // - All / Race (covers both race and race_ok): ExprHead spellings in token/kinds.bd:44,45,47,48
+        //   are all, race, race_ok; WithTimeout is with_timeout. Check whole-word counts == 0 on
+        //   string/comment-masked code so string contents never create false positives or negatives.
+        // - Hole: parse_quote_dollar is called on Punct.Dollar tokens outside string literals
+        //   (quote.bd:17-31) and `?N` primary branch emits Hole from `?` followed by a number.
+        //   Outside-string `$` count == 0 and `?N` count == 0 prove 0 Hole nodes on interp_test
+        //   (string interpolation holes are SurfaceStringPart.Hole, not SurfaceExprKind.Hole).
+        const tag_q_n = countTagAdjacentOpenQuotes(src) catch |err| {
+            try ctx.fail("interp_test.bd tag-adjacency scan could not run safely ({s})", .{@errorName(err)});
+            return;
+        };
+        summary.interp_words_checked += 1;
+        if (tag_q_n != 0) try ctx.fail("interp_test.bd AST-kind delta check: {d} tag-adjacent opening string quote(s) found, disproving TaggedFormat==0 on interp_test", .{tag_q_n});
+        const masked = maskBdStringsAndComments(ctx.arena, src) catch |err| {
+            try ctx.fail("interp_test.bd mask scan could not run safely ({s}); refusing unverified AST exclude delta", .{@errorName(err)});
+            return;
+        };
+        const masked_words = [_][]const u8{ "all", "race", "race_ok", "with_timeout" };
+        for (masked_words) |w| {
+            const n = countWholeWord(masked, w);
+            summary.interp_words_checked += 1;
+            if (n != 0) try ctx.fail("interp_test.bd AST-kind delta check: masked code contains {d} occurrence(s) of excluded concurrency trigger word '{s}'", .{ n, w });
+        }
+        summary.interp_words_checked += 3;
+        const pin_n = countSubstring(src, "@#");
+        if (pin_n != 0) try ctx.fail("interp_test.bd AST-kind delta check: '@#' occurs {d} time(s), disproving Pinned==0", .{pin_n});
+        const dollar_n = countSubstring(masked, "$");
+        if (dollar_n != 0) try ctx.fail("interp_test.bd AST-kind delta check: outside-string '$' occurs {d} time(s) outside quote, disproving Hole==0", .{dollar_n});
+        const qdig_n = countHoleQuestionDigit(masked);
+        if (qdig_n != 0) try ctx.fail("interp_test.bd AST-kind delta check: outside-string '?N' hole marker occurs {d} time(s), disproving Hole==0", .{qdig_n});
     }
 }
 
@@ -1138,7 +1389,7 @@ pub fn validate(allocator: Allocator, inputs: Inputs) Allocator.Error!Outcome {
     const rows = try parseMatrix(&ctx, inputs.matrix_tsv, closure, kinds, attrs, fams, ffis, intrs, inputs.spec_md, &summary);
 
     try runCoverage(&ctx, rows, kinds, attrs, fams, ffis, intrs, &summary);
-    try runCrossChecks(&ctx, &summary, closure, kinds, attrs, fams, ffis, intrs, inputs.interp_test_bd, inputs.strict_w1_shape);
+    try runCrossChecks(&ctx, &summary, rows, closure, kinds, attrs, fams, ffis, intrs, inputs.interp_test_bd, inputs.strict_w1_shape);
 
     return .{ .summary = summary, .issues = ctx.issues.items };
 }
@@ -1205,10 +1456,12 @@ fn runCheck(arena: Allocator, io: Io, root: []const u8) !u8 {
         try printErr(io, arena, "dialect-matrix: FAIL cannot read SPEC.md: {s}\n", .{@errorName(err)});
         return 2;
     };
-    const interp_bd: ?[]const u8 = readRootFile(arena, io, root, interp_path) catch |err| blk: {
-        try printErr(io, arena, "dialect-matrix: WARN cannot read {s} ({s}); Ordinary 1-file delta token proof skipped\n", .{ interp_path, @errorName(err) });
-        break :blk null;
+    // interp_test.bd is a required proof input in CLI `check` (never skip the 1-file Ordinary delta proofs):
+    const interp_bd_bytes = readRootFile(arena, io, root, interp_path) catch |err| {
+        try printErr(io, arena, "dialect-matrix: FAIL cannot read interp_test.bd: {s}\n", .{@errorName(err)});
+        return 2;
     };
+    const interp_bd: ?[]const u8 = interp_bd_bytes;
 
     const outcome = try validate(arena, .{
         .matrix_tsv = matrix_tsv,
@@ -1319,7 +1572,7 @@ const TestFixture = struct {
             .attributes = "attr_path\tattr_count\n" ++
                 "derive\t10\n" ++
                 "inline\t4\n",
-            .families = "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\n" ++
+            .families = "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\tcanonical_family\n" ++
                 "Eq\t5\t0\t5\t3\tEq\tstd.Eq\n" ++
                 "Unused\t0\t0\t0\t0\tUnused\tUnused\n" ++
                 "std.Eq\t2\t1\t3\t2\tEq\tstd.Eq\n",
@@ -1379,7 +1632,7 @@ const TestFixture = struct {
 
     fn setMatrix(self: *TestFixture, text: []const u8) void {
         self.matrix = .empty;
-        self.matrix.appendSlice(self.arena, "id\tcategory\tw1_ref\tdecision\tphase3_slice\towner\tnote\n") catch unreachable;
+        self.matrix.appendSlice(self.arena, MATRIX_HEADER ++ "\n") catch unreachable;
         self.matrix.appendSlice(self.arena, text) catch unreachable;
         self.sortMatrixLines();
     }
@@ -1931,7 +2184,7 @@ test "derive-families total mismatch rejected and category non-empty enforced" {
     defer arena_state.deinit();
     var f = TestFixture.init(arena_state.allocator());
     f.families =
-        "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\n" ++
+        "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\tcanonical_family\n" ++
         "Eq\t5\t0\t6\t3\tEq\tstd.Eq\n" ++
         "Unused\t0\t0\t0\t0\tUnused\tUnused\n" ++
         "std.Eq\t2\t1\t3\t2\tEq\tstd.Eq\n";
@@ -1982,7 +2235,7 @@ test "interp_test.bd Ordinary delta forbidden token scan passes clean source and
     inp.interp_test_bd = "pub fn f(mut x: u64) -> u64 { x + 1 }\n";
     const ok = try validate(f.arena, inp);
     try t.expectEqual(@as(usize, 0), ok.issues.len);
-    try t.expectEqual(@as(usize, 9), ok.summary.interp_words_checked);
+    try t.expectEqual(@as(usize, 21), ok.summary.interp_words_checked);
 
     inp.interp_test_bd = "pub fn g(x: dyn Shape) -> u64 { 0 }\n";
     const bad = try validate(f.arena, inp);
@@ -2015,4 +2268,140 @@ test "strict_w1_shape enforces exact 90 kinds, 8 ffi keys, and 1523/6 closure ro
     }
     try t.expect(saw_exhaustive);
     try t.expect(saw_rows);
+}
+
+test "maskBdStringsAndComments strips string and comment bodies and rejects unsupported shapes" {
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const src = "let x = \"all // not code \\\" quoted\" // with_timeout comment\nall { a, b }\n";
+    const masked = try maskBdStringsAndComments(arena, src);
+    try t.expectEqual(src.len, masked.len);
+    try t.expect(std.mem.startsWith(u8, masked, "let x = "));
+    try t.expect(std.mem.endsWith(u8, masked, "all { a, b }\n"));
+    try t.expect(std.mem.indexOf(u8, masked, "quoted") == null);
+    try t.expect(std.mem.indexOf(u8, masked, "comment") == null);
+    try t.expect(countWholeWord(masked, "with_timeout") == 0);
+    try t.expect(countWholeWord(masked, "all") == 1);
+    try t.expectError(error.UnsupportedTextShape, maskBdStringsAndComments(arena, "let r = r#\"raw\"#;\n"));
+    try t.expectError(error.UnsupportedTextShape, maskBdStringsAndComments(arena, "let s = \"\"\"tri\"\"\";\n"));
+}
+
+test "interp_test AST-kind delta trigger checks reject tagged strings, Pin, Hole, and All/Race triggers" {
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const bad_samples = [_][]const u8{
+        "let s = std.sys.ShBuilder\"hi\"\n",
+        "let s = std.url\"https://x\"\n",
+        "let s = custom_tag\"anything\"\n",
+        "let p = name@#c4ed\n",
+        "let h = $myhole\n",
+        "let h = ?0\n",
+        "let a = all { x, y }\n",
+        "let r = race { a, b }\n",
+        "let r = race_ok { a }\n",
+        "let w = with_timeout(10) { a }\n",
+    };
+    for (bad_samples) |sample| {
+        const f = TestFixture.init(arena);
+        var inp = f.inputs();
+        inp.interp_test_bd = sample;
+        const out = try validate(arena, inp);
+        try t.expect(out.issues.len > 0);
+    }
+    // A string literal containing the word `all` (and no raw-checked token) is masked out and must pass.
+    var fok = TestFixture.init(arena);
+    var inp_ok = fok.inputs();
+    inp_ok.interp_test_bd = "let s = \"all hands on deck\"\nlet x = 1\n";
+    const ok = try validate(arena, inp_ok);
+    try t.expectEqual(@as(usize, 0), ok.issues.len);
+}
+
+/// Pure test helper: reorders every TSV line's tab-separated fields by `order` indices.
+fn reorderTsvForTest(arena: Allocator, text: []const u8, order: []const usize) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    while (it.next()) |line| {
+        if (line.len == 0) continue;
+        var fields: std.ArrayList([]const u8) = .empty;
+        var fit = std.mem.splitScalar(u8, line, '\t');
+        while (fit.next()) |f| try fields.append(arena, f);
+        for (order, 0..) |src_idx, pos| {
+            if (pos > 0) try out.append(arena, '\t');
+            try out.appendSlice(arena, fields.items[src_idx]);
+        }
+        try out.append(arena, '\n');
+    }
+    return out.items;
+}
+
+/// Pure test helper: appends one extra trailing column with `module_val` on module rows, `other_val` otherwise.
+fn appendTsvColForTest(arena: Allocator, text: []const u8, extra_name: []const u8, module_val: []const u8, other_val: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var line_no: usize = 0;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    while (it.next()) |line| {
+        if (line.len == 0) continue;
+        line_no += 1;
+        try out.appendSlice(arena, line);
+        try out.append(arena, '\t');
+        if (line_no == 1) {
+            try out.appendSlice(arena, extra_name);
+        } else if (std.mem.indexOf(u8, line, "\tmodule\t") != null) {
+            try out.appendSlice(arena, module_val);
+        } else {
+            try out.appendSlice(arena, other_val);
+        }
+        try out.append(arena, '\n');
+    }
+    return out.items;
+}
+
+test "TSV columns resolve by header name with permuted order and extra W1 columns" {
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var f = TestFixture.init(arena);
+    // First append an exclude row referencing an extra numeric metric in normal column order and sort by id:
+    var mbuf: std.ArrayList(u8) = .empty;
+    try mbuf.appendSlice(arena, f.matrix.items);
+    try mbuf.appendSlice(arena, "zz-extra-zero\tcore_syntax\tmetric:extra_zero_metric\texclude\t4\tiResolved\tExtra zero metric (SPEC §4)\n");
+    f.matrix = mbuf;
+    f.sortMatrixLines();
+
+    // Now permute column order across ALL seven TSVs so no parser can rely on fixed field positions.
+    // Permuting columns preserves row order so matrix ids stay strictly byte-ascending.
+    f.ast_kinds = try reorderTsvForTest(arena, f.ast_kinds, &.{ 2, 0, 1 }); // count, category, kind
+    f.attributes = try reorderTsvForTest(arena, f.attributes, &.{ 1, 0 }); // attr_count, attr_path
+    f.families = try reorderTsvForTest(arena, f.families, &.{ 6, 0, 3, 1, 2, 5, 4 }); // canonical_family first
+    f.families = try appendTsvColForTest(arena, f.families, "survey_total", "999", "999"); // extra 8th column
+    f.ffis = try reorderTsvForTest(arena, f.ffis, &.{ 1, 0 }); // count, key
+    f.intrinsics = try reorderTsvForTest(arena, f.intrinsics, &.{ 2, 0, 1 }); // in_registry, intrinsic_name, decl_count
+    // closure with row_kind NOT at index 1 and extra numeric column (module value 0, manifest value 88):
+    f.closure = try reorderTsvForTest(arena, f.closure, &.{ 3, 8, 0, 2, 1, 5, 4, 6, 7 });
+    f.closure = try appendTsvColForTest(arena, f.closure, "extra_zero_metric", "0", "88");
+    const perm_matrix = try reorderTsvForTest(arena, f.matrix.items, &.{ 4, 6, 0, 3, 1, 5, 2 });
+    f.matrix = .empty;
+    try f.matrix.appendSlice(arena, perm_matrix);
+
+    // metric:extra_zero_metric resolves by header name to the extra column whose module sum is 0
+    // (manifest rows carry 88 there, so a positional or manifest-inclusive sum would wrongly see 88).
+    try expectOk(&f);
+}
+
+test "family matrix rows for same canonical_family must share one decision" {
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    const f_ok = TestFixture.init(arena);
+    // Fixture has h-eq (family:Eq) and i-std-eq (family:std.Eq) both implement with canonical_family std.Eq.
+    try expectOk(&f_ok);
+
+    var f = TestFixture.init(arena);
+    f.replaceRefRow("family:std.Eq\timplement", "i-std-eq\tgenerics_traits_impls\tfamily:std.Eq\tpre-expand\t6\tiResolved\tMismatch family decision (SPEC §4)\n");
+    try expectFailWith(&f, "family decision consistency failed");
+    try expectFailWith(&f, "canonical_family 'std.Eq'");
 }
