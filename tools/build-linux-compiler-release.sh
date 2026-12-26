@@ -4,7 +4,10 @@
 #
 #   tools/build-linux-compiler-release.sh [--target linux-x86_64|linux-arm64] <seed-compiler-bin> <almalinux8-sysroot> <out-dir>
 #
-# Runs on a Linux x86_64 host that can execute the pinned seed (or host-built) compiler. The new compiler is
+# <seed-compiler-bin> is the pinned legacy seed binary (reports 'blood <ver>' and builds
+# blood.drive.main from the seed-bridge view; on linux-arm64 cross builds BDC_HOST_BDC supplies
+# the host-built 'bdc' binary used to cross-build bdev.main).
+# Runs on a Linux x86_64 host. The new compiler is
 # linked against <almalinux8-sysroot> through a generated BDC_CC wrapper plus
 # tools/linux-glibc228-compat.c (--wrap for the glibc 2.29+ addchdir_np spawn action so static
 # musl keeps calling it directly, dlsym(RTLD_DEFAULT) on a newer runtime and ENOSYS on 2.28,

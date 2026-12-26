@@ -526,7 +526,7 @@ This is the only executable Phase 2 product. It is timeboxed.
     count of constructs removed from the closure, not a percentage guess (Q6).
   - Pilot one reduction end to end. Pick the derive family or construct with the
     best savings-to-risk ratio from the ranking. Implement the rewrite in the
-    closure, then prove it:
+    closure on a pilot branch, and open an unmerged pilot PR, then prove it:
     - Build the closure with the pinned seed or `bdc-final` before and after the
       rewrite, in CI.
     - Compare the output: `bdc-final`'s build of the closure before the rewrite
@@ -536,6 +536,10 @@ This is the only executable Phase 2 product. It is timeboxed.
     - Run the affected test suites (`compiler-tests` in CI).
     - Update the ratchet files and `bootstrap-members.txt` in the same PR, with a
       written reason for each change.
+    - The W0 freeze stays in force while the pilot runs: the pilot PR is proven on
+      its branch and cited by its CI run IDs at G2, and it merges into `main` only
+      after G2 approves and lifts the freeze (maintainer decision 2026-12-26,
+      resolving the section 6 step 5 versus section 8 item 7 conflict).
 - **Outputs:** `migration/PHASE-2-CLOSURE-REDUCTION.md` (report), one pilot PR,
   updated ratchets.
 - **Acceptance:**
@@ -695,9 +699,10 @@ Rough order. Dates are not set here; the owner sets them.
      because they touch different surfaces.
 3. **After W1:** W5 (dialect and matrix).
 4. **After W3 and W5:** W4 (ADR and backend choice).
-5. **After W1 and W5:** W6 (closure reduction report). The pilot PR waits for the
-   freeze to lift at G2, and for C1 to be green, because the pilot's before/after
-   comparison runs in the test lane.
+5. **After W1 and W5:** W6 (closure reduction report and pilot). The pilot runs and
+   proves its before/after comparison on an unmerged branch PR during Phase 2
+   (maintainer decision 2026-12-26). The pilot merges into `main` only after G2
+   lifts the freeze; C1 must be green for the pilot's test-lane comparison.
 6. **After W4, W5, W6:** W7 (verification plan), because the per-slice criteria
    depend on which constructs are implemented in Zig and which are pre-expanded.
 7. **Last:** W8 (stored binary) and W9 (G2 package and approval).
@@ -744,7 +749,8 @@ maintainer (owner in ROADMAP).
    and every exclude row is proven absent.
 6. Inventory (W1) reconciled with section 3, and every difference explained.
 7. Closure-reduction report (W6) written, with the pilot's before/after
-   comparison green.
+   comparison green in CI on the unmerged pilot branch PR (the pilot merges after
+   G2 lifts the W0 freeze).
 8. Verification plan (W7) complete, with the per-slice table filled in and the
    oracle for every slice named.
 9. Stored-binary plan (W8) written, with the rebuild job defined (it may not yet
@@ -972,7 +978,8 @@ Original questions and defaults:
 
 This plan is done when:
 
-- The maintainer has answered Q1–Q12 (done, section 9). Open item O1 is pending.
+- The maintainer has answered Q1–Q12 (done, section 9). Open item O1 is closed
+  (one release after cutover, recorded in D17).
 - `ROADMAP.md`'s Phase 2 section links to this file (done).
 - The C-track has a named owner for C1 (the first gate). No date, per Q7/Q12.
 - W0's freeze rule is in force and visible in `ROADMAP.md`.

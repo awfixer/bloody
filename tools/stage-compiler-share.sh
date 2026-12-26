@@ -11,7 +11,9 @@
 # POSIX sh, tar, awk, gzip and mktemp; zero Python. Both --stamp-doc and --stage run bash on
 # .github/release/compiler-seed-pr.sh (and .github/release/lib.sh). --fetch-prev requires git,
 # plus gh and jq when --gh-repo is set, and sha256sum or shasum for --gh-repo asset verification.
-# cygpath is used when present on Windows/MSYS/Cygwin.
+# cygpath is used when present on Windows/MSYS/Cygwin. When a tag without an api-sigs.tar.gz
+# asset archives no std/*.bd sources (a pre-rename source tree), --fetch-prev writes the none
+# initial-baseline marker instead of src/ because gen-std-sig indexes .bd files only.
 set -eu
 LC_ALL=C
 TZ=UTC
@@ -779,6 +781,17 @@ ASKPASS_EOF
         }
         END { exit bad ? 1 : 0 }
     ' "$work/prev-long" || die "unsupported member type in previous archive"
+    # Pre-rename tags (such as the pinned seed tag) carry no api-sigs.tar.gz asset and archive
+    # legacy-extension sources rather than .bd sources. gen-std-sig only indexes .bd files, and
+    # pre-rename symbol names are not an incremental baseline for renamed symbols: exporting
+    # src/ from such a tag yields an empty index and fails --stage. Record the none sentinel
+    # (initial baseline) instead. Tags with std/*.bd sources keep the src/ fallback unchanged.
+    if ! awk '/^std\/.*\.bd$/ { found = 1 } END { exit found ? 0 : 1 }' "$work/prev-list"; then
+        printf 'legacy-source:%s\n' "$_tag" > "$_out/none" || die "cannot write none marker"
+        chmod 0644 "$_out/none" || die "cannot chmod none marker"
+        return 0
+    fi
+
     mkdir -p -- "$_out/src" || die "cannot create src directory"
     tar -xf "$work/prev.tar" -C "$_out/src" || die "cannot unpack previous archive"
     [ -d "$_out/src/std" ] && [ ! -L "$_out/src/std" ] || die "previous archive is missing std/"

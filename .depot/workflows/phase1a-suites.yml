@@ -7,16 +7,18 @@ name: phase1a-suites
 #   depot ci dispatch --repo awfixer/bloody --workflow phase1a-suites.yml --ref <branch> \
 #     --input sha=<40-hex commit> [--input tests=<one test file per line>] [--input flags=<bdc test args>]
 #
-# The compiler is the release asset bdc-final-linux-x86_64 under tag bdc-final-<sha12>, checked
-# against its .sha256 before it runs. The sources are the same commit, checked out in full, so the
-# suites and the compiler come from one tree. An empty `tests` input runs the Phase 1a list. Every
-# suite runs even when an earlier one fails, and the job fails if any did.
+# The compiler is the release asset bdc-final-linux-x86_64 under tag bdc-final-<sha12> when that
+# release exists, checked against its .sha256 before it runs. Otherwise (for example a branch head
+# before build-bdc-final.yml has published main) it builds bdc-final in-workflow with
+# .depot/actions/build-bdc-final and publishes nothing. The sources are the same commit, checked out,
+# so the suites and the compiler come from one tree. An empty `tests` input runs the Phase 1a list.
+# Every suite runs even when an earlier one fails, and the job fails if any did.
 
 on:
   workflow_dispatch:
     inputs:
       sha:
-        description: Commit whose published bdc-final and sources are tested (40 hex characters)
+        description: Commit whose sources (and published bdc-final when available) are tested (40 hex characters)
         required: true
         type: string
       tests:
@@ -26,6 +28,11 @@ on:
         default: ""
       flags:
         description: Extra arguments for every bdc test run, for diagnosis (for example --json); empty adds none
+        required: false
+        type: string
+        default: ""
+      comptime:
+        description: "Comptime mode for the suites: native sets BDC_COMPTIME_NATIVE=1, diff sets BDC_COMPTIME_DIFF=1, empty keeps default VM"
         required: false
         type: string
         default: ""
@@ -47,15 +54,39 @@ jobs:
       TESTS_INPUT: ${{ inputs.tests }}
       FLAGS: ${{ inputs.flags }}
     steps:
-      - name: Check the commit
+      - name: Check the commit and comptime mode
+        env:
+          COMPTIME: ${{ inputs.comptime }}
         run: |
           set -euo pipefail
           printf '%s\n' "$SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::sha must be a full 40-character commit"; exit 2; }
+          case "$COMPTIME" in
+            ""|native|diff) ;;
+            *) echo "::error::comptime must be empty, native, or diff (got '$COMPTIME')"; exit 2 ;;
+          esac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.sha }}
           fetch-depth: 1
+      # The runner's disk holds the compiler build, LLVM install, the store and the test builds.
+      - name: Free runner disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Check for a published bdc-final release
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "bdc-final-${SHA:0:12}" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            echo "present=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=0" >> "$GITHUB_OUTPUT"
+          fi
       - name: Download this commit's bdc-final
+        if: steps.rel.outputs.present == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -67,15 +98,17 @@ jobs:
           (cd "$dir" && sha256sum -c bdc-final-linux-x86_64.sha256)
           mv "$dir/bdc-final-linux-x86_64" "$dir/bdc"
           chmod 0755 "$dir/bdc"
-          echo "$dir" >> "$GITHUB_PATH"
-      - name: Show the compiler
-        run: bdc --version
-      # The runner's disk holds the LLVM install, the store and the test builds together.
-      - name: Free runner disk space
+      - name: Build bdc-final in-workflow (no published release for this commit)
+        if: steps.rel.outputs.present != '1'
+        uses: ./.depot/actions/build-bdc-final
+        with:
+          output: ${{ runner.temp }}/bdc-final/bdc
+          jobs: '3'
+      - name: Put bdc-final on PATH and show it
         run: |
-          df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
-          df -h /
+          set -euo pipefail
+          echo "$RUNNER_TEMP/bdc-final" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bdc-final/bdc" --version
       # Native comptime and the native-engine suites need LLVM 23 before the compiler runs.
       - name: Install clang-23, lld-23, and libclang-rt-23-dev
         uses: ./.depot/actions/install-clang-23
@@ -91,8 +124,17 @@ jobs:
       # No `bdc load .` here. On a full checkout the eager load checks every package, and in
       # run t5pz8jpt50 it had not finished after 20 minutes. `bdc test` loads what each file needs.
       - name: Phase 1a finish suites
+        env:
+          COMPTIME: ${{ inputs.comptime }}
         run: |
           set -uo pipefail
+          unset BDC_COMPTIME_NATIVE BDC_COMPTIME_DIFF
+          if [ "$COMPTIME" = native ]; then
+            export BDC_COMPTIME_NATIVE=1
+          elif [ "$COMPTIME" = diff ]; then
+            export BDC_COMPTIME_DIFF=1
+          fi
+          echo "comptime input: '${COMPTIME:-vm}' (BDC_COMPTIME_NATIVE=${BDC_COMPTIME_NATIVE:-unset}, BDC_COMPTIME_DIFF=${BDC_COMPTIME_DIFF:-unset})"
           tests=()
           if [ -n "$TESTS_INPUT" ]; then
             mapfile -t tests < <(printf '%s\n' "$TESTS_INPUT" | sed '/^[[:space:]]*$/d')
