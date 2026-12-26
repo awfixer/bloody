@@ -1,7 +1,7 @@
 name: Compiler release archives
 run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.publish && format('Compiler release publish {0}', inputs.tag || '(missing tag)') || (github.event_name == 'workflow_dispatch' && 'Compiler release check' || format('Compiler release: {0}', github.event.pull_request.title)) }}"
 
-# Builds, gates, and (on explicit workflow_dispatch from dev/production with publish=true) publishes
+# Builds, gates, and (on explicit workflow_dispatch from main/production with publish=true) publishes
 # immutable Linux x86_64, Linux arm64 (cross-compiled from Linux x86_64 unless
 # include_linux_arm64=false), macOS arm64, and Windows x86_64 (experimental in 0.x, built via
 # windows.yml cold-bootstrap unless include_windows=false) compiler archives from this checkout,
@@ -9,7 +9,7 @@ run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.publish && for
 #
 #   pull_request                 builds, gates and uploads Actions artifacts only (no publish)
 #   workflow_dispatch            publish=false (default) builds and gates artifacts only;
-#                                publish=true with tag=v<BDC_VERSION> on dev/production publishes
+#                                publish=true with tag=v<BDC_VERSION> on main/production publishes
 #                                the immutable GitHub release and optionally opens ci/seed-v<version>.
 #                                Pass include_windows=false to omit bdc-<ver>-windows-x86_64.zip.
 #
@@ -274,8 +274,8 @@ jobs:
 
           case "${EVENT_NAME:-}" in
             workflow_dispatch)
-              if [ "${EVENT_REF:-}" != "refs/heads/dev" ] && [ "${EVENT_REF:-}" != "refs/heads/production" ]; then
-                run_full "workflow_dispatch outside refs/heads/dev or refs/heads/production"
+              if [ "${EVENT_REF:-}" != "refs/heads/main" ] && [ "${EVENT_REF:-}" != "refs/heads/production" ]; then
+                run_full "workflow_dispatch outside refs/heads/main or refs/heads/production"
               fi
               if [ "${PUBLISH:-}" = "true" ]; then
                 if [ "${OPEN_SEED_PR:-}" != "true" ] || [ "${INPUT_OPEN_SEED_PR:-}" != "true" ]; then
@@ -295,8 +295,8 @@ jobs:
               if [ "${PUBLISH:-}" != "false" ]; then
                 run_full "pull_request with publish != false"
               fi
-              if [ "${PR_HEAD_REPO:-}" != "$GH_REPO" ] || [ "${PR_BASE_REF:-}" != "dev" ]; then
-                run_full "pull_request not targeting dev from same repository"
+              if [ "${PR_HEAD_REPO:-}" != "$GH_REPO" ] || [ "${PR_BASE_REF:-}" != "main" ]; then
+                run_full "pull_request not targeting main from same repository"
               fi
               ;;
             *)
@@ -318,7 +318,7 @@ jobs:
 
           # 2. Locate the most recent completed green `main` compiler-release.yml run whose
           # BINSEC/Rel shards actually executed (skipping past skipped runs so skips never chain).
-          runs_json=$(gh api "repos/${GH_REPO}/actions/workflows/compiler-release.yml/runs?branch=dev&status=success&per_page=30" 2>/dev/null) || \
+          runs_json=$(gh api "repos/${GH_REPO}/actions/workflows/compiler-release.yml/runs?branch=main&status=success&per_page=30" 2>/dev/null) || \
             run_full "failed to query compiler-release.yml runs"
           cands=$(jq -er --arg repo "$GH_REPO" --arg cur "$CUR_RUN_ID" '
             [
@@ -326,7 +326,7 @@ jobs:
               | select(
                   .status == "completed" and
                   .conclusion == "success" and
-                  .head_branch == "dev" and
+                  .head_branch == "main" and
                   (.event == "workflow_dispatch" or .event == "push") and
                   (.head_repository.full_name // "") == $repo and
                   ((.id | tostring) != $cur)
@@ -1570,7 +1570,7 @@ jobs:
             is_pos_int "$BINSEC_BASE_RUN_ID" || die "Missing/invalid baseline run ID for BINSEC/Rel skip."
             case "$EVENT_NAME" in
               workflow_dispatch)
-                [ "$EVENT_REF" = "refs/heads/dev" ] || [ "$EVENT_REF" = "refs/heads/production" ] || die "Refusing workflow_dispatch skip outside refs/heads/dev or refs/heads/production."
+                [ "$EVENT_REF" = "refs/heads/main" ] || [ "$EVENT_REF" = "refs/heads/production" ] || die "Refusing workflow_dispatch skip outside refs/heads/main or refs/heads/production."
                 if [ "$PUBLISH" = "true" ]; then
                   if [ "$OPEN_SEED_PR" != "true" ] || [ "$INPUT_OPEN_SEED_PR" != "true" ]; then
                     die "Refusing skip on non-seed publish."
@@ -1583,7 +1583,7 @@ jobs:
                 ;;
               pull_request)
                 [ "$PUBLISH" = "false" ] || die "Refusing pull_request skip with publish != false."
-                if [ "$PR_HEAD_REPO" != "$GH_REPO" ] || [ "$PR_BASE_REF" != "dev" ]; then
+                if [ "$PR_HEAD_REPO" != "$GH_REPO" ] || [ "$PR_BASE_REF" != "main" ]; then
                   die "Refusing pull_request skip outside same-repo -> dev."
                 fi
                 ;;
@@ -1752,7 +1752,7 @@ jobs:
           github.repository != 'awfixer/bloody' &&
           github.event.repository.private == true &&
           (github.event_name == 'workflow_dispatch' || github.event_name == 'push') &&
-          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production')
+          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: bdc-binsec-receipt
@@ -2190,7 +2190,7 @@ jobs:
     if: >-
       !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
-      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production') &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production') &&
       inputs.publish &&
       !inputs.initial_release &&
       needs.plan.outputs.publish == 'true' &&
@@ -2277,7 +2277,7 @@ jobs:
     if: >-
       !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
-      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production') &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production') &&
       inputs.publish &&
       needs.plan.outputs.open_seed_pr == 'true' &&
       needs.plan.result == 'success' &&
@@ -2345,14 +2345,14 @@ jobs:
         run: |
           set -euo pipefail
           case "$REF" in
-            refs/heads/dev)
+            refs/heads/main)
               channel=dev
               ;;
             refs/heads/production|refs/tags/v*)
               channel=stable
               ;;
             *)
-              echo "::error::release-head requires exact ref refs/heads/dev, refs/heads/production, or refs/tags/v* (got '$REF')." >&2
+              echo "::error::release-head requires exact ref refs/heads/main, refs/heads/production, or refs/tags/v* (got '$REF')." >&2
               exit 1
               ;;
           esac
@@ -2373,7 +2373,7 @@ jobs:
       always() &&
       !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
-      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production' || startsWith(github.ref, 'refs/tags/v')) &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production' || startsWith(github.ref, 'refs/tags/v')) &&
       github.repository == 'awfixer/bloody' &&
       toJSON(github.event.repository.private) == 'false' &&
       needs.release-head-check.result == 'success' &&
@@ -2437,19 +2437,19 @@ jobs:
           fi
           valid_ref=false
           case "$REF" in
-            refs/heads/dev|refs/heads/production|refs/tags/v*)
+            refs/heads/main|refs/heads/production|refs/tags/v*)
               valid_ref=true
               ;;
           esac
           if [ "$INPUT_PUBLISH" = true ] && [ "$REPO" = "awfixer/bloody" ] && [ "$IS_PRIVATE" = false ] && [ "$valid_ref" = true ]; then
             if [ "$RELEASE_HEAD_RESULT" != success ]; then
-              echo "::error::publish=true on refs/heads/dev, refs/heads/production, or refs/tags/v* of public awfixer/bloody ended with release-head result '$RELEASE_HEAD_RESULT'." >&2
+              echo "::error::publish=true on refs/heads/main, refs/heads/production, or refs/tags/v* of public awfixer/bloody ended with release-head result '$RELEASE_HEAD_RESULT'." >&2
               exit 1
             fi
           fi
           if [ -n "$MIRROR_TAG" ]; then
             if [ "$REPO" != "awfixer/bloody" ] || [ "$IS_PRIVATE" != false ] || [ "$valid_ref" != true ]; then
-              echo "::error::mirror_tag is only allowed on refs/heads/dev, refs/heads/production, or refs/tags/v* of public awfixer/bloody." >&2
+              echo "::error::mirror_tag is only allowed on refs/heads/main, refs/heads/production, or refs/tags/v* of public awfixer/bloody." >&2
               exit 1
             fi
             if [ "$RELEASE_HEAD_RESULT" != success ]; then

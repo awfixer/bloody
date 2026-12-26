@@ -91,6 +91,16 @@ run_leg() {
             END {exit (bad || counts["cases"]!=n+m || counts["witnessed"]!=n+m || counts["direct_x64_executed"]!=n || counts["companion"]!=m)}' "$file.stats.runner"
     fi
 }
+# Supervisors from earlier commands stay resident for their idle window (BDC_WORKER_IDLE_MS, 30 s
+# by default) and hold slots in the per-user pool. A strict x64 leg that starts inside that window
+# is refused as "worker pool busy", so wait until they have retired their sidecars.
+wait_for_worker_pool() {
+    local pool=/tmp/bdc-x64-$(id -u) i
+    for i in $(seq 1 120); do
+        compgen -G "$pool/*.meta" >/dev/null || return 0
+        sleep 1
+    done
+}
 # Run the independent LLVM reference leg concurrently with the sequential x64 cold -> warm
 # pair in two separate unguarded subshells (so `set -e` stays active inside every command of
 # `run_leg`, unlike `run_leg ... || rc=$?`). LLVM uses an isolated clone of the resolved
@@ -147,6 +157,7 @@ trap 'pending_sig=TERM' TERM
 trap 'pending_sig=INT' INT
 (
     set -eu -o pipefail
+    wait_for_worker_pool
     run_leg cold x64 1 "$BDC_DB" "$@" >"$out/cold.out" 2>"$out/cold.err"
     run_leg warm x64 0 "$BDC_DB" "$@" >"$out/warm.out" 2>"$out/warm.err"
 ) &

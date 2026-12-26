@@ -1,37 +1,36 @@
 name: ci
 
-# The public CI for awfixer/bloody. Every non-draft pull request runs `check` (the repository hygiene gate,
-# well under a minute, including the public installer and shell-tool self-tests). A PR that touches
-# compiler inputs runs `stage1-build` (the pinned seed loads the bootstrap closure listed in
-# `tools/bootstrap-members.txt`, builds this PR's compiler and uploads `bdc-stage1`), followed in
-# parallel by `compiler-build` (downstream validation), `compiler-tests` (PR compiler and std tests
-# on `bdc-stage1`), `apps-check` (full-workspace check plus `apps/bdev/ab` for compiler or
-# workspace-package inputs), `ui-preview` (wasm32 build and replay when `pkg/ui/` or
-# `tools/ui-preview/` changes), `everyday-bench` (everyday benchmark apps), and Linux
-# `k2-stage2` (reusing `bdc-stage1`), alongside `k2-stage2-macos` (macOS arm64, which along
-# with `windows.yml` still exercises the `--dev` seed bootstrap) and `install-test-macos` when
-# the installer changes. A PR that touches what compiler/drive/skill_drift_tests.bd reads runs
-# `skill-drift` on `bdc-stage1`. `ci-merge-gate` is the single required status check for
-# branch protection.
-# A push to dev and the daily schedule run the two self-builds and `warm-apt-cache` on
-# standard GitHub-hosted `ubuntu-24.04` runners; workflow_dispatch runs every job except the
-# PR-only `ci-merge-gate` and `warm-apt-cache`.
+# The public CI for awfixer/bloody, run by Depot CI from `.depot/workflows/`. Every non-draft pull
+# request runs `check` (the repository hygiene gate, including the public installer and shell-tool
+# self-tests). A PR that touches compiler inputs runs `stage1-build` (the pinned seed loads the
+# bootstrap closure listed in `tools/bootstrap-members.txt`, builds this PR's compiler and uploads
+# `bdc-stage1`), followed in parallel by `compiler-build` (downstream validation), `compiler-tests`
+# (PR compiler and std tests on `bdc-stage1`), `apps-check` (full-workspace check plus
+# `apps/bdev/ab` for compiler or workspace-package inputs), `ui-preview` (wasm32 build and replay
+# when `pkg/ui/` or `tools/ui-preview/` changes), `everyday-bench` (everyday benchmark apps), and
+# Linux `k2-stage2` (reusing `bdc-stage1`). `install-test-macos` runs when the installer changes. A
+# PR that touches what compiler/drive/skill_drift_tests.bd reads runs `skill-drift` on `bdc-stage1`.
+# `ci-merge-gate` is the single required status check for branch protection.
+#
+# A push to main, the daily schedule and a manual dispatch run every job, as if every scope boolean
+# were true, so a merged commit gets the same validation as the PR that carried it. `warm-apt-cache`
+# runs on pushes to main and on the schedule only.
+#
+# Runners: Compile and test jobs use `depot-ubuntu-24.04-4` (4 vCPU, 16 GB). `check`, `scope`,
+# `warm-apt-cache` and `ci-merge-gate` use `depot-ubuntu-24.04` (2 vCPU, 8 GB). macOS jobs use
+# `depot-macos-15` (7 vCPU, 20 GB). `compiler-tests` runs its focused directories one at a time
+# because they peak near 12.4 GB. `k2-stage2-macos` runs on `depot-macos-15`: its ~12.4 GiB peak
+# RSS fits the runner's 20 GB, the same runner `install-test-macos` uses.
 #
 # The seed comes from the release pinned in .github/release/seed.json through
 # .github/release/seed.sh: unauthenticated curl first, checked against its SHA-256 pin.
 #
-# All Linux Bloody jobs run on standard GitHub-hosted `ubuntu-24.04` runners (4 vCPU, 15 GiB RAM
-# and 3 GiB swap, 14 GB disk, for public repositories; the documented build peak is near 10 GB
-# and focused tests near 12.4 GB, which leaves little headroom, so compiler-tests runs them one
-# directory at a time). `k2-stage2-macos` is paused because standard
-# GitHub-hosted `macos-15` provides 3 vCPU / 7 GB RAM, below that job's ~12.4 GiB peak RSS;
-# it cannot run on a free GitHub-hosted runner for a public repository. Same-repo PRs perform
-# exact-key restore-only lookups (no `restore-keys` and no cache writes on PRs); fork PRs and
-# `workflow_dispatch` restore nothing and build cold. Trusted `push`/`schedule` runs on `dev`
-# of `awfixer/bloody` build Stage-1 cold and publish both `bdc-ci-stage1-linux-x86_64-v1-*`
-# and `bdc-apt-llvm23-ubuntu2404-v1` on cache miss. The token is read-only: no job holds
-# secrets. Fork pull requests still run untrusted code on these runners, so the repository
-# requires maintainer approval before a fork PR's workflows run.
+# Same-repo PRs perform exact-key restore-only lookups (no `restore-keys` and no cache writes on
+# PRs); fork PRs and `workflow_dispatch` restore nothing and build cold. Trusted `push`/`schedule`
+# runs on `main` of `awfixer/bloody` publish `bdc-ci-stage1-linux-x86_64-v1-*` on a Stage-1 cache
+# miss, and `warm-apt-cache` publishes `bdc-apt-llvm23-ubuntu2404-v1`. The token is read-only: no
+# job holds secrets. Fork pull requests still run untrusted code on these runners, so the
+# repository requires maintainer approval before a fork PR's workflows run.
 #
 # Every job is gated to awfixer/bloody (or a manual dispatch), so forks and mirrors, which have
 # no access to these runners, do not queue it.
@@ -40,7 +39,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [dev]
+    branches: [main]
   schedule:
     - cron: '17 9 * * *'
   workflow_dispatch:
@@ -55,7 +54,7 @@ concurrency:
 jobs:
   check:
     if: (github.repository == 'awfixer/bloody' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)) || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -82,10 +81,10 @@ jobs:
 
   # Reads the PR's file list via a blobless git diff of the merge commit (zero REST API calls), so
   # the heavy jobs start in seconds and in parallel with `check` without burning the GITHUB_TOKEN
-  # rate limit. A manual dispatch runs every job.
+  # rate limit. Pushes, schedules and manual dispatches emit every boolean as true.
   scope:
-    if: (github.repository == 'awfixer/bloody' && github.event_name == 'pull_request' && !github.event.pull_request.draft) || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    if: (github.repository == 'awfixer/bloody' && ((github.event_name == 'pull_request' && !github.event.pull_request.draft) || github.event_name == 'push' || github.event_name == 'schedule')) || github.event_name == 'workflow_dispatch'
+    runs-on: depot-ubuntu-24.04
     permissions:
       contents: read
     outputs:
@@ -197,7 +196,7 @@ jobs:
           OUT_COMPILER=false; OUT_WORKSPACE_PKG=false; OUT_PR_TESTS=false; OUT_SKILL=false; OUT_UI=false; OUT_BENCH=false; OUT_INSTALL=false
           # Keep the bootstrap closure (tools/bootstrap-members.txt) plus pkg/toml/ (exercised by
           # compiler-build's smoke-real-pkg.sh gate).
-          if match_scope "$CODE_CHANGED_FILE" -e '^(compiler/|std/|pkg/(binfmt|core|diff|toml|verify)/|workspace\.bd$|package\.bd$|tools/bootstrap-members\.txt$|tools/stage-bootstrap-ws\.sh$|tools/k2-stage2\.sh$|tools/query-arm64-test\.sh$|tools/smoke-real-pkg\.sh$|\.github/actions/|\.github/release/(lib\.sh|seed\.(sh|json))$|\.github/workflows/ci\.yml$)'; then OUT_COMPILER=true; fi
+          if match_scope "$CODE_CHANGED_FILE" -e '^(compiler/|std/|pkg/(binfmt|core|diff|toml|verify)/|workspace\.bd$|package\.bd$|tools/bootstrap-members\.txt$|tools/stage-bootstrap-ws\.sh$|tools/k2-stage2\.sh$|tools/query-arm64-test\.sh$|tools/smoke-real-pkg\.sh$|\.depot/actions/|\.github/release/(lib\.sh|seed\.(sh|json))$|\.depot/workflows/ci\.yml$)'; then OUT_COMPILER=true; fi
           if match_scope "$CODE_CHANGED_FILE" -e '^(pkg/|apps/|bench/(compress|everyday/(etl|todobackend|webhook-hub)|ui|wasm/resolver-probe)/)'; then OUT_WORKSPACE_PKG=true; fi
           if match_scope "$CHANGED_FILE" -e '^docs/.*\.bd$'; then OUT_WORKSPACE_PKG=true; fi
           # Route pkg/{tls,http/tls,ui/terminal} to compiler-tests (pr) without triggering
@@ -214,10 +213,10 @@ jobs:
           # syntax/, lint/), the pkg/syntax keyword/scalar parity sources, the guide parity
           # inputs, and the private-leak scan's roots. (The std/ service-wiring regression runs
           # in compiler-tests instead.)
-          if match_scope "$CHANGED_FILE" -e '^(skills/|docs/|LICENSE$|workspace\.bd$|compiler/drive/skill_drift_tests\.bd$|compiler/drive/cli\.bd$|compiler/drive/cli_guide\.bd$|compiler/drive/cli_parse\.bd$|compiler/ir/codes\.bd$|compiler/ir/diag\.bd$|compiler/drive_core/why_summary\.bd$|compiler/diag/|compiler/check/|compiler/resolve/|compiler/syntax/|compiler/lint/|compiler/codec/type/derive\.bd$|pkg/syntax/syntax\.bd$|compiler/drive/guide_data\.bd$|apps/bdev/skill/|tools/kaizen-check$|\.github/release/seed\.json$|\.github/workflows/ci\.yml$)'; then OUT_SKILL=true; fi
-          if match_scope "$CHANGED_FILE" -e '^(pkg/ui/|tools/ui-preview/|\.github/actions/|\.github/workflows/ci\.yml$)'; then OUT_UI=true; fi
+          if match_scope "$CHANGED_FILE" -e '^(skills/|docs/|LICENSE$|workspace\.bd$|compiler/drive/skill_drift_tests\.bd$|compiler/drive/cli\.bd$|compiler/drive/cli_guide\.bd$|compiler/drive/cli_parse\.bd$|compiler/ir/codes\.bd$|compiler/ir/diag\.bd$|compiler/drive_core/why_summary\.bd$|compiler/diag/|compiler/check/|compiler/resolve/|compiler/syntax/|compiler/lint/|compiler/codec/type/derive\.bd$|pkg/syntax/syntax\.bd$|compiler/drive/guide_data\.bd$|apps/bdev/skill/|tools/kaizen-check$|\.github/release/seed\.json$|\.depot/workflows/ci\.yml$)'; then OUT_SKILL=true; fi
+          if match_scope "$CHANGED_FILE" -e '^(pkg/ui/|tools/ui-preview/|\.depot/actions/|\.depot/workflows/ci\.yml$)'; then OUT_UI=true; fi
           if match_scope "$CODE_CHANGED_FILE" -e '^(bench/everyday/|pkg/(bsqlite|csv|http|schedule|sql|tls|verify|diff)/)'; then OUT_BENCH=true; fi
-          if match_scope "$CHANGED_FILE" -e '^(tools/install/install(\.sh|_sh_test\.sh)$|\.github/workflows/ci\.yml$)'; then OUT_INSTALL=true; fi
+          if match_scope "$CHANGED_FILE" -e '^(tools/install/install(\.sh|_sh_test\.sh)$|\.depot/workflows/ci\.yml$)'; then OUT_INSTALL=true; fi
           {
             echo "compiler=$OUT_COMPILER"
             echo "workspace_pkg=$OUT_WORKSPACE_PKG"
@@ -235,11 +234,11 @@ jobs:
   # once populated. It is the key's only writer; a failed download fails the job.
   warm-apt-cache:
     name: warm-apt-cache (LLVM 23 .debs, main)
-    if: github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule')
+    if: github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
     concurrency:
       group: warm-apt-cache-${{ github.ref }}
       cancel-in-progress: false
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Check whether LLVM 23 apt cache already exists
@@ -280,7 +279,7 @@ jobs:
     name: install-test-macos
     needs: scope
     if: needs.scope.outputs.install_test == 'true'
-    runs-on: macos-15
+    runs-on: depot-macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -295,7 +294,7 @@ jobs:
     name: stage1-build (optimized PR bdc binary, Linux)
     needs: scope
     if: needs.scope.outputs.compiler == 'true' || needs.scope.outputs.workspace_pkg == 'true' || needs.scope.outputs.pr_tests == 'true' || needs.scope.outputs.ui_preview == 'true' || needs.scope.outputs.everyday_bench == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -320,7 +319,7 @@ jobs:
           echo "staged=true" >> "$GITHUB_OUTPUT"
       - name: Compute exact-key Stage-1 cache key
         id: stage1-key
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule'))
         continue-on-error: true
         run: |
           set -euo pipefail
@@ -339,7 +338,7 @@ jobs:
             .github/release/seed.json
             .github/release/seed.sh
             .github/release/lib.sh
-            .github/workflows/ci.yml
+            .depot/workflows/ci.yml
             tools/bootstrap-members.txt
             tools/stage-bootstrap-ws.sh
           )
@@ -560,6 +559,37 @@ jobs:
           fi
           rm -rf -- "$RUNNER_TEMP/stage1-db"
           (cd "$RUNNER_TEMP/bootstrap-ws" && SOURCE_DATE_EPOCH=0 "$RUNNER_TEMP/seed/blood" build --db "$RUNNER_TEMP/stage1-db" blood.drive.main -o "$RUNNER_TEMP/bdc-pr")
+      - name: Probe exact-key Stage-1 cache (trusted main push/schedule only)
+        id: probe-stage1
+        if: success() && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/stage1-cache
+          key: ${{ steps.stage1-key.outputs.key }}
+          lookup-only: true
+      - name: Stage Stage-1 binary for cache publish
+        id: stage-stage1-cache
+        if: success() && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != '' && steps.probe-stage1.outcome == 'success' && steps.probe-stage1.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          STAGE1_KEY: ${{ steps.stage1-key.outputs.key }}
+        run: |
+          set -euo pipefail
+          rm -rf -- "$RUNNER_TEMP/stage1-cache"
+          mkdir -p -- "$RUNNER_TEMP/stage1-cache"
+          [ -f "$RUNNER_TEMP/bdc-pr" ] && [ ! -L "$RUNNER_TEMP/bdc-pr" ] || { echo "::error::missing or symlinked Stage-1 binary"; exit 1; }
+          cp -- "$RUNNER_TEMP/bdc-pr" "$RUNNER_TEMP/stage1-cache/bdc-pr"
+          chmod 0755 "$RUNNER_TEMP/stage1-cache/bdc-pr"
+          printf '%s\n' "$STAGE1_KEY" > "$RUNNER_TEMP/stage1-cache/cache.key"
+          sha256sum "$RUNNER_TEMP/stage1-cache/bdc-pr" | awk '{print $1}' > "$RUNNER_TEMP/stage1-cache/bdc.sha256"
+      - name: Publish exact-key Stage-1 cache (trusted main push/schedule only)
+        if: success() && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != '' && steps.probe-stage1.outcome == 'success' && steps.probe-stage1.outputs.cache-hit != 'true' && steps.stage-stage1-cache.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/stage1-cache
+          key: ${{ steps.stage1-key.outputs.key }}
       - name: Upload Stage-1 compiler artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -573,7 +603,7 @@ jobs:
     name: compiler-build (PR bdc binary, Linux)
     needs: [scope, stage1-build]
     if: needs.scope.outputs.compiler == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -592,7 +622,7 @@ jobs:
         run: chmod +x "$RUNNER_TEMP/bdc-pr"
       # Native comptime and the LLVM 23 IR judge / x64 differential lane both need clang-23 before load.
       - name: Install clang-23 (native comptime)
-        uses: ./.github/actions/install-clang-23
+        uses: ./.depot/actions/install-clang-23
         with:
           use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
       - name: New binary loads the PR's sources into a fresh store
@@ -725,11 +755,11 @@ jobs:
     name: compiler-tests (Stage-1 runs PR tests, Linux)
     needs: [scope, stage1-build]
     if: needs.scope.outputs.compiler == 'true' || needs.scope.outputs.pr_tests == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 180
     env:
-      # Standard GitHub-hosted ubuntu-24.04 runners have 4 vCPU, 15 GiB RAM and 14 GB of disk; cap
-      # compiler/query worker parallelism so focused tests stay near the documented ~12.4 GB peak.
+      # depot-ubuntu-24.04-4 runners have 4 vCPU and 16 GB RAM; cap compiler/query worker parallelism
+      # so focused tests stay near the documented ~12.4 GB peak.
       BDC_JOBS: "2"
       BDC_THREADS: "2"
       # Native drive e2e tests compile scratch workspaces in parallel on the standard 4-vCPU
@@ -755,8 +785,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/stage1/bdc"
           echo "$RUNNER_TEMP/stage1" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/stage1/bdc" --version
-      # The runner's 14 GB disk holds the LLVM install, the workspace store and the focused test
-      # builds together; drop the preinstalled toolchains this job never uses first.
+      # The runner's disk holds the LLVM install, the workspace store and the focused test builds
+      # together; drop the preinstalled toolchains this job never uses first.
       - name: Free runner disk space
         run: |
           df -h /
@@ -764,7 +794,7 @@ jobs:
           df -h /
       # Native comptime and K2-reachable outside-judge tests need LLVM 23 before Stage-1 loads.
       - name: Install clang-23, lld-23, and libclang-rt-23-dev
-        uses: ./.github/actions/install-clang-23
+        uses: ./.depot/actions/install-clang-23
         with:
           packages: 'clang-23 lld-23 libclang-rt-23-dev'
           use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
@@ -875,7 +905,7 @@ jobs:
     name: apps-check (Linux)
     needs: [scope, stage1-build]
     if: needs.scope.outputs.compiler == 'true' || needs.scope.outputs.workspace_pkg == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 90
     steps:
       # Full checkout (no sparse-checkout): every workspace member must be present so we stage the
@@ -891,7 +921,7 @@ jobs:
       - name: Make Stage-1 executable
         run: chmod +x "$RUNNER_TEMP/stage1-pkg/bdc-pr"
       - name: Install clang-23 (native comptime)
-        uses: ./.github/actions/install-clang-23
+        uses: ./.depot/actions/install-clang-23
         with:
           use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
       - name: Stage-1 checks workspace members
@@ -1028,7 +1058,7 @@ jobs:
     name: ui-preview (wasm32 build + replay, Linux)
     needs: [scope, stage1-build]
     if: needs.scope.outputs.ui_preview == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -1052,7 +1082,7 @@ jobs:
           echo "$RUNNER_TEMP/stage1" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/stage1/bdc" --version
       - name: Install clang-23, lld-23, and rsync
-        uses: ./.github/actions/install-clang-23
+        uses: ./.depot/actions/install-clang-23
         with:
           packages: clang-23 lld-23 rsync
           use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
@@ -1104,7 +1134,7 @@ jobs:
     name: everyday-bench (Linux)
     needs: [scope, stage1-build]
     if: needs.scope.outputs.everyday_bench == 'true' || needs.scope.outputs.compiler == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -1122,7 +1152,7 @@ jobs:
       - name: Make Stage-1 executable
         run: chmod +x "$RUNNER_TEMP/stage1/bdc-pr"
       - name: Install clang-23 (native comptime)
-        uses: ./.github/actions/install-clang-23
+        uses: ./.depot/actions/install-clang-23
         with:
           use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
       - name: Check, test, lint, and build everyday benchmark apps
@@ -1158,7 +1188,7 @@ jobs:
   skill-drift:
     needs: [scope, stage1-build]
     if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.skill_drift == 'true' && (needs.stage1-build.result == 'success' || needs.stage1-build.result == 'skipped') }}
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -1198,7 +1228,7 @@ jobs:
             .github/release/seed.json
             .github/release/seed.sh
             .github/release/lib.sh
-            .github/workflows/ci.yml
+            .depot/workflows/ci.yml
             tools/bootstrap-members.txt
             tools/stage-bootstrap-ws.sh
           )
@@ -1434,7 +1464,7 @@ jobs:
           echo "$RUNNER_TEMP/stage1" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/stage1/bdc" --version
       - name: Install clang-23 (native comptime)
-        uses: ./.github/actions/install-clang-23
+        uses: ./.depot/actions/install-clang-23
         with:
           use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
       - name: Run skill_drift_tests
@@ -1454,12 +1484,12 @@ jobs:
     name: k2-stage2 (this commit's compiler builds itself, Linux)
     needs: [scope, stage1-build]
     if: ${{ !cancelled() && (github.repository == 'awfixer/bloody' || github.event_name == 'workflow_dispatch') && ((github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch') || (needs.scope.result == 'success' && needs.scope.outputs.compiler == 'true' && needs.stage1-build.result == 'success')) && (needs.stage1-build.result == 'success' || needs.stage1-build.result == 'skipped') }}
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 150
     steps:
-      # Check out the full tree directly: PRs and workflow_dispatch reuse `bdc-stage1` from
-      # `stage1-build`, and the push/schedule fallback copies only the packages listed in
-      # `tools/bootstrap-members.txt` into a staged workspace.
+      # Check out the full tree directly: PRs, pushes, schedules and workflow_dispatch reuse
+      # `bdc-stage1` from `stage1-build`; the fallback for a skipped `stage1-build` copies only the
+      # packages listed in `tools/bootstrap-members.txt` into a staged workspace.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -1478,7 +1508,7 @@ jobs:
           echo "staged=true" >> "$GITHUB_OUTPUT"
       - name: Compute exact-key Stage-1 cache key
         id: stage1-key
-        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule')
+        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
         continue-on-error: true
         run: |
           set -euo pipefail
@@ -1497,7 +1527,7 @@ jobs:
             .github/release/seed.json
             .github/release/seed.sh
             .github/release/lib.sh
-            .github/workflows/ci.yml
+            .depot/workflows/ci.yml
             tools/bootstrap-members.txt
             tools/stage-bootstrap-ws.sh
           )
@@ -1651,8 +1681,8 @@ jobs:
         run: |
           mv "$RUNNER_TEMP/stage1/bdc-pr" "$RUNNER_TEMP/bdc-stage1"
           chmod +x "$RUNNER_TEMP/bdc-stage1"
-      # Build an optimized Stage-1 when `stage1-build` was skipped (push/schedule) so Stage 2 runs
-      # on an optimized driver matching PR runs rather than an unoptimized `--dev` binary.
+      # Build an optimized Stage-1 when `stage1-build` was skipped so Stage 2 runs on an optimized
+      # driver matching PR runs rather than an unoptimized `--dev` binary.
       - name: Seed builds this commit's optimized compiler (Stage 1, stage1-build was skipped)
         if: needs.stage1-build.result == 'skipped'
         env:
@@ -1675,7 +1705,7 @@ jobs:
           printf 'tracked Bloody files: %s\n' "$(git ls-files '*.bd' | wc -l)"
       - name: Probe exact-key Stage-1 cache (trusted main push/schedule only)
         id: probe-stage1
-        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != ''
+        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != ''
         continue-on-error: true
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -1684,7 +1714,7 @@ jobs:
           lookup-only: true
       - name: Stage Stage-1 binary for cache publish
         id: stage-stage1-cache
-        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != '' && steps.probe-stage1.outcome == 'success' && steps.probe-stage1.outputs.cache-hit != 'true'
+        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != '' && steps.probe-stage1.outcome == 'success' && steps.probe-stage1.outputs.cache-hit != 'true'
         continue-on-error: true
         env:
           STAGE1_KEY: ${{ steps.stage1-key.outputs.key }}
@@ -1698,14 +1728,14 @@ jobs:
           printf '%s\n' "$STAGE1_KEY" > "$RUNNER_TEMP/stage1-cache/cache.key"
           sha256sum "$RUNNER_TEMP/stage1-cache/bdc-pr" | awk '{print $1}' > "$RUNNER_TEMP/stage1-cache/bdc.sha256"
       - name: Publish exact-key Stage-1 cache (trusted main push/schedule only)
-        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != '' && steps.probe-stage1.outcome == 'success' && steps.probe-stage1.outputs.cache-hit != 'true' && steps.stage-stage1-cache.outcome == 'success'
+        if: success() && needs.stage1-build.result == 'skipped' && github.repository == 'awfixer/bloody' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') && steps.stage1-key.outcome == 'success' && steps.stage1-key.outputs.key != '' && steps.probe-stage1.outcome == 'success' && steps.probe-stage1.outputs.cache-hit != 'true' && steps.stage-stage1-cache.outcome == 'success'
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/stage1-cache
           key: ${{ steps.stage1-key.outputs.key }}
       - name: Install clang-23 (native comptime)
-        uses: ./.github/actions/install-clang-23
+        uses: ./.depot/actions/install-clang-23
         with:
           use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
       # tools/k2-stage2.sh asserts every claim of this gate itself: the build JSON, the
@@ -1747,11 +1777,11 @@ jobs:
   k2-stage2-macos:
     name: k2-stage2 (this commit's compiler builds itself, macOS arm64)
     needs: scope
-    # PAUSED: standard GitHub-hosted macos-15 provides 3 vCPU / 7 GB RAM, below this job's
-    # 12.21-12.43 GiB peak RSS, so it cannot run on free GitHub-hosted runners for a public repo.
-    # Re-enable when a free macOS runner with enough memory is available.
-    if: false
-    runs-on: macos-15
+    # depot-macos-15 (7 vCPU / 20 GB) has the memory for this job's 12.21-12.43 GiB peak RSS, which
+    # standard GitHub-hosted macos-15 (7 GB) did not. It runs with the compiler scope, as the Linux
+    # k2-stage2 does, so every compiler PR and push to main also runs it.
+    if: needs.scope.outputs.compiler == 'true'
+    runs-on: depot-macos-15
     timeout-minutes: 120
     # Worker and pool counts default via compiler/drive_core/host.bd (RAM-aware since #1334) and
     # std/rt_sync.bd. Keeping BDC_WORKERS=1 serialized Stage 2 to 1/6 cores once #1334 aliased
@@ -1798,7 +1828,7 @@ jobs:
     name: ci-merge-gate
     needs: [check, scope, stage1-build, apps-check, compiler-build, compiler-tests, k2-stage2, k2-stage2-macos, ui-preview, everyday-bench, install-test-macos]
     if: always() && github.repository == 'awfixer/bloody' && github.event_name == 'pull_request' && !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Verify required checks passed
@@ -1869,7 +1899,8 @@ jobs:
           if [ "$COMPILER" = "true" ]; then
             for pair in \
               "compiler-build:$COMPILER_BUILD_RESULT" \
-              "k2-stage2:$K2_STAGE2_RESULT"; do
+              "k2-stage2:$K2_STAGE2_RESULT" \
+              "k2-stage2-macos:$K2_STAGE2_MACOS_RESULT"; do
               name=${pair%%:*}
               res=${pair#*:}
               if [ "$res" != "success" ]; then
@@ -1877,11 +1908,6 @@ jobs:
                 fail=1
               fi
             done
-            # k2-stage2-macos is paused on free GitHub-hosted runners (7 GB macOS limit).
-            if [ "$K2_STAGE2_MACOS_RESULT" != "success" ] && [ "$K2_STAGE2_MACOS_RESULT" != "skipped" ]; then
-              echo "::error::k2-stage2-macos must succeed or be skipped while paused for free runners (got: $K2_STAGE2_MACOS_RESULT)"
-              fail=1
-            fi
           elif [ "$COMPILER" = "false" ]; then
             for pair in \
               "compiler-build:$COMPILER_BUILD_RESULT" \

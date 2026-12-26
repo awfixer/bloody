@@ -1,17 +1,17 @@
 # Releasing
 
 Two GitHub Actions workflows publish releases: one for the command-line tools in `apps/`, one for
-the compiler. Both run on `dev` or `production`, and neither changes a file it has already published.
+the compiler. Both run on `main` or `production`, and neither changes a file it has already published.
 
 ## Release a tool
 
 [`.github/release/tools.json`](../.github/release/tools.json) lists the tools and their targets.
 Each tool is its own app at `https://anoma.ly/release/<tool>` with its own version.
 
-1. Bump the `VERSION_TRIPLE` (or `VERSION`) const in the tool's app and merge it to `dev`. The version
+1. Bump the `VERSION_TRIPLE` (or `VERSION`) const in the tool's app and merge it to `main`. The version
    lives nowhere else, and the built binary must print it for `--version`. `bawk` is `apps/bawk2`;
    every other tool is `apps/<tool>`.
-2. Run **Actions → Release a tool** on `dev` with the tool and the `dev` channel.
+2. Run **Actions → Release a tool** on `main` with the tool and the `dev` channel.
 3. Check `https://anoma.ly/release/<tool>/cli/dev.json`.
 4. Run it again on `production` with the `stable` channel.
 
@@ -40,7 +40,7 @@ from the AUR or `anomalyco/tap/<tool>` with Homebrew.
    and `aur_provides: false` if another AUR package owns the name.
 3. Add it to `release-tool.yml`: the `tool` choice and the `pull_request` paths.
 4. Ask a maintainer to register it on the release service.
-5. Release `dev`, then `stable`. The first stable run creates the AUR package and the formula.
+5. Release from `main` (the `dev` channel), then `stable`. The first stable run creates the AUR package and the formula.
 
 ## Release the compiler
 
@@ -54,16 +54,16 @@ The version is in [`compiler/ir/version.bd`](../compiler/ir/version.bd) and the 
 3. Merge both, then start the release:
 
    ```sh
-   gh workflow run compiler-release.yml --ref dev -f publish=true -f tag=v<version>
+   gh workflow run compiler-release.yml --ref main -f publish=true -f tag=v<version>
    ```
 
 4. Review and merge the `ci/seed-v<version>` pull request it opens. That moves the pinned compiler in
    `.github/release/seed.json` and the version in `skills/bloody/SKILL.md`, and files the release notes under
    `releases/`.
 
-Each version can be released once, from `dev` or from `production` (`--ref production`), and GitHub
+Each version can be released once, from `main` or from `production` (`--ref production`), and GitHub
 marks it as the latest release either way. In the public `awfixer/bloody` repository, a run also
-updates the release service: the `dev` channel from `dev`, and `stable` from `production` or a `v*`
+updates the release service: the `dev` channel from `main`, and `stable` from `production` or a `v*`
 tag. Before publishing, the workflow checks that the commit's `.github/workflows/` matches the default
 branch, so keep `production` in step with it.
 
@@ -123,7 +123,7 @@ systems such as Alpine. Programs you build link against your own machine's C lib
 ## Security
 
 - Build jobs run repository code with read-only access and no publishing credentials.
-- Publishing jobs run in the `release` environment, which only `dev`, `production` and `v*` tags can
+- Publishing jobs run in the `release` environment, which only `main`, `production` and `v*` tags can
   use. They check out only `.github/release/` and never run what a build job produced. They check
   every digest before and after upload.
 - Tools publish with the job's short-lived OIDC token. The AUR and Homebrew keys come from AWS Secrets
