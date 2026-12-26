@@ -712,7 +712,7 @@ Baseline ledger statistics over `main` tree state `b87b0d37799b4b7efd86677dc0a92
 - Outside `compiler/llvm/` detected by S2: **342** (`163` `prod` non-manifest `.bd`, `163` `test`, `8` `manifest`, `5` `workflow`, `3` `release`; by top directory: `compiler` 298, `pkg` 26, `std` 9, `.github` 4, `tools` 3, `.depot` 1, `examples` 1 — sums to 342: 298+26+9+4+3+1+1 = 342).
 - Total `surface` counts: `prod` **256** (93 + 163), `test` **266** (103 + 163), `manifest` **8**, `workflow` **5**, `release` **3** (sum = 538).
 - Distinct needles matching outside `compiler/llvm/` is not needed — detector rule count is **107** (`needles=107` in `stats`).
-- `LEDGER.tsv` canonical byte size: **188,917 bytes** (539 lines = 1 header + 538 rows — verified by `check` byte comparison in CI).
+- `LEDGER.tsv` canonical byte size: **194,949 bytes** (539 lines = 1 header + 538 rows — exact CI `emit` artifact bytes written verbatim to `LEDGER.tsv`; byte comparison with fresh `buildTsv` is enforced by `check`).
 
 #### Measured counts by `kind` (parsed directly from CI `stats` artifact `ledger-stats.txt`)
 
@@ -790,50 +790,20 @@ Total across `kind` rows: **538**.
 | **total** | **538** |
 
 
-**CI verification evidence and reproducibility hashes (filled from real CI logs — no guessed values):**
+**CI verification evidence and reproducibility hashes (2026-12-26 maintainer-rulings update):**
 
+- **`LEDGER.tsv` identity and hash:** current committed `LEDGER.tsv` has SHA-256 **`6f02edc49136867fd8cfda356e8d04ae9ed0bcd46ebedd771e7939fb2ae9bbcd`** and **`194,949` bytes** (`tsv_bytes=194949`), 539 lines (1 header + 538 rows). It was written **byte-for-byte from CI `emit` artifact `LEDGER.generated.tsv`**, never hand-edited (`git diff` on `LEDGER.tsv` contains only the 26 `E9-C-POLICY` rows whose `notes` gained the 2026-12-26 ruling suffix).
+- **`emit` provenance runs on policy commit `fd6127f88e11d514a2510190cf4245e92345234b` (which produced the fresh `LEDGER.tsv` bytes now committed):**
+  - Push-trigger `backend-ledger` run: Depot run ID `ps_gbrh17rvzp` (workflow `844mw8vmsp`, event `push`, `headSha` `fd6127f8...`), job ID `1zfk4hdvcb`, attempt ID `pqxqh99qz6`; `backend-ledger-output` artifact ID `01a2b34e-ca0a-7153-bea9-ede785d55440`. Downloaded artifact contains `LEDGER.generated.tsv` (194,949 bytes, SHA-256 `6f02edc49136867fd8cfda356e8d04ae9ed0bcd46ebedd771e7939fb2ae9bbcd`) and `ledger-stats.txt` (1,820 bytes, SHA-256 `1ef41cf1363ca0df7d370fafb7f34ea5848fbf19713902597ec1ff3c72d6f8f2`); `zig-test.log` / step log shows `All 21 tests passed.` and `LEDGER STATS total_rows=538 scoped_files_scanned=5227 needles=107`. On that run `check` printed `ledger-check: FAIL (0 ledger discrepancies)` and failed only on the intentionally pre-regeneration `LEDGER.tsv` diff (`first diff at byte 24439; committed 188917 bytes, generated 194949 bytes`) — confirming `missingExitTexts` found **0** missing canonical texts in `DESIGN.md` and `perf-harness.tsv` sync passed.
+  - PR-trigger `backend-ledger` run on the same `fd6127f8` commit: Depot run ID `cvjhn5lncw` (workflow `kqz5ft89m2`, event `pull_request`), job ID `rp59nrt7cj`, attempt ID `f5hd5d26bm`, artifact ID `01a2b34e-e36c-740a-a423-03ccc5c1d84a` — its `LEDGER.generated.tsv` was downloaded and verified **byte-identical** to the push-run `emit` artifact (`True`).
+- **Input file SHA-256 values (unchanged by the final evidence-record edit):**
+  - `bootstrap/backend/LEDGER.tsv`: `6f02edc49136867fd8cfda356e8d04ae9ed0bcd46ebedd771e7939fb2ae9bbcd`
+  - `bootstrap/backend/ledger_check.zig`: `851baa5b156fea1cbc89ecb146b14916fba09bf751119fc056f4dd9caf9874ba`
+  - `bootstrap/backend/ledger_entries.zig`: `da72123453d2e11834bf7a098bbccd421356c7adb03bfc787bc9601c3bd51194`
+  - `bootstrap/backend/perf-harness.tsv`: `577efbb0b6d83dd03db1807089d8f755acfe9197d3f35fd843a6fb4b19b2d659` (unchanged — perf harness has no C-policy constants)
+- **Counts consistency:** the 26 appended `notes` tags change only `LEDGER.tsv` byte size and SHA-256. Total row count stays **538** and every `kind`, `surface`, `exit_code` and `slice` count and distribution is unchanged, matching the verbatim `ledger-stats.txt` below and the Markdown stats tables earlier in this section. On the regenerated commit, `check` enforces `LEDGER.tsv` == fresh `emit` and `EXIT_CODES` canonical text presence in `DESIGN.md`; final green run IDs and `ledger-check: OK ... tsv_bytes=194949 perf_keys=20 exit_texts=14` line on the committed regenerated head are recorded in the PR body (and updated here on the doc-only evidence commit).
 
-**Primary green CI evidence (verified from CI logs and PR check status):**
-
-- **`LEDGER.tsv` identity and hash:** `LEDGER.tsv` SHA-256 is **`53312ffb5fa80a6b21b4ba7f0ae8116c843f7fca09212660829de3df5a2ba041`** (`188,917` bytes, 1 header + 538 rows, `tsv_bytes=188917` in `check` output) and is **byte-identical** to fresh `emit` output (enforced by `check` and verified independently by downloading CI `emit` artifact `LEDGER.generated.tsv` from run `ps_sp2g2kh5r2` artifact `01a2b2a4-76ef-7706-a14f-9ccb88d8604c` and comparing bytes: equal).
-- **Green PR-trigger `backend-ledger` run on commit `7ce2264c4cce5827f9cb836aa4d1d6c47edf7624` (checker and ledger bytes identical to this file revision):**
-  - Depot run ID: `jz6q779hcc` (workflow `11gxsr11k5`, path `backend-ledger.yml`, event `pull_request`); job ID: `c6ljslhlm7`; **attempt ID: `51nvf3mprr`**.
-  - GitHub/Depot check status on PR #12: `backend-ledger / backend-ledger (W10 ledger matches tree and emit)` = **`pass` (job wall time `40s`)** — URL `https://depot.dev/orgs/zq45253sg7/workflows/11gxsr11k5?job=c6ljslhlm7&repo=awfixer%2Fbloody`.
-  - Verbatim lines from `depot ci logs 51nvf3mprr` log (ANSI codes stripped here for readability):
-    ```text
-    All 20 tests passed.
-    real	0m1.281s
-    LEDGER STATS total_rows=538 scoped_files_scanned=5227 needles=107
-    kind_sum_check	538
-    real	0m1.285s
-    ledger-check: OK rows=538 scoped_files_scanned=5227 detector_needles=107 tsv_bytes=188917 perf_keys=20
-    real	0m1.279s
-    ```
-    (The three `real` timings are `emit`, `stats`, and `check` respectively — each prebuilt-binary invocation scans all 5,227 in-scope tracked files in ~1.28 s wall; `tsv_bytes=188917` confirms `check`'s in-memory fresh `buildTsv` matched committed `LEDGER.tsv` byte-for-byte, and `perf_keys=20` confirms `perf-harness.tsv` and this document's `key = value` lines matched.)
-- **Green push-trigger `backend-ledger` run on the same commit `7ce2264c`:** Depot run ID `ps_sv5qqxpsh9` (workflow `drzdj76cl4`, event `push`), job ID `8q6v49wjxn`, attempt ID `5mr6fprw1c` — `depot ci logs ... --follow` exited `0` with `All 20 tests passed.` and `ledger-check: OK rows=538 scoped_files_scanned=5227 detector_needles=107 tsv_bytes=188917 perf_keys=20` (`emit` `0m1.291s`, `stats` `0m1.304s`, `check` `0m1.291s`).
-- **Input file SHA-256 values on `7ce2264c` (unchanged by the doc-only CI-evidence edit):**
-  - `bootstrap/backend/LEDGER.tsv`: `53312ffb5fa80a6b21b4ba7f0ae8116c843f7fca09212660829de3df5a2ba041`
-  - `bootstrap/backend/ledger_check.zig`: `eaf2a0be68da01bf63dcabc6d258d131a0747c55585091f81b9b6267619fda10`
-  - `bootstrap/backend/ledger_entries.zig`: `bcf693e0c3e7823b32e3c932e865d38dec6dde9af66fe20a1abfd2c3e6878a45`
-  - `bootstrap/backend/perf-harness.tsv`: `577efbb0b6d83dd03db1807089d8f755acfe9197d3f35fd843a6fb4b19b2d659`
-- **Other PR gates green on commit `7ce2264c` (from `gh pr checks 12`):**
-  - `ci / check` = `pass` (`44s`, job ID `h9kbrnnd18`, workflow `xvgj5lh815`),
-  - `ci / migration-audit` = `pass` (`37s`, job ID `s6nwv0m42q`, workflow `xvgj5lh815` — runs `audit 1a` and `audit 1b`),
-  - `kaizen-check / check` = `pass` (`21s`, job ID `66jcljd7k2`, workflow `rmktwn93cw`),
-  - `ci / ci-merge-gate` = `pass` (job ID `29nz7x1z2z`).
-- **Local hygiene verification (within repo local allowlist only):** `zig fmt --check` run locally on both `.zig` files; `.depot/workflows/backend-ledger.yml` parsed in a fresh `bun -e` process with `Bun.YAML.parse`; `zig run -O ReleaseSafe migration/bloody-migrate.zig -- audit 1a --root .` and `... -- audit 1b --root . --verbose` run locally (explicitly allowed by `AGENTS.md` line 23 and prompt rules) and both printed `clean` with `0` content-changed files and `0` residue counts. **No local `zig test`, no local `zig run` of `ledger_check.zig`, no local `zig build` of the compiler, and no local `bdc` invocation was ever executed** — all `ledger_check` unit tests, `emit`, `stats`, and `check` executions ran in Depot CI only.
-
-**Earlier CI iteration history (honest record of failures and root causes, all on this branch):**
-
-| Commit / run / attempt | Result | Root cause and fix |
-|---|---|---|
-| `a5d1bb2c` — push run `ps_d0n7ptmp2w`, attempt `s0p28jmnr9`; PR run `lbmrx80tb4` (attempt `q66pxlrt75`) | Failed `zig test` compile | Zig 0.17 API differences: `std.mem.trimLeft` was renamed `std.mem.trimStart`, and hex integer literal `0x...u64` suffix is invalid Zig syntax. Fixed in `f4a1f8ed` (`trimStart` and typed `const max_u64: u64`). |
-| `f4a1f8ed` — push run `ps_9xvvh568l6`, attempt `8x9l453gcb` | Failed `zig test` compile | `verifyPerfHarness` return error set `PerfError` did not include `error.OutOfMemory` from `std.fmt.allocPrint` — unioned `Allocator.Error` into `PerfError` in `3e775c63`. |
-| `3e775c63` — push run `ps_mqj88n0g52`, attempt `jbg365gd6c` | 16/18 tests passed (2 failed), `emit`/`stats` skipped | (1) Hole-comment unit test placed `//` after closing `}` inside a string literal where `//` is string text; (2) `webhook_events_per_batch = 512` passed row max `512` and failed strict `< 512` cross-invariant (`PerfCrossInvariant`) rather than `PerfBounds`. Also non-`continue-on-error` failure skipped later steps; fixed test expectations and switched verification steps to `if: always()` (no `continue-on-error`) in `8bdbdb83`. |
-| `8bdbdb83` (also PR #12 `ci / migration-audit` on `8bdbdb83` or prior commits — attempt `9frpjq4bxw` flagged by parent CI review) | `zig test` 17/18 on push; `audit 1b` failed `internal: 6, symbols: 2` | (a) `audit 1b` `transformContentB` mechanical rules rewrite internal prefix substrings (`bl` + `ood` + `_` spellings, written here without literal tokens to avoid re-triggering the same rule) anywhere in non-exempt files — our original `IssueKind` enum tag (the retired stem followed by `_word`) and unit test literal (underscore-prefixed and plain stem forms) contained those exact substrings even though whole-word residue count was `0`. Fixed in `3d217f1c` by renaming tag to `retired_word` and constructing continuation literals via `"blo" ++ "od..."` at compile time; `audit 1a` and `audit 1b` verified `0` changes locally and `ci / migration-audit` then green on `3d217f1c` and `7ce2264c`. (b) On push run `ps_sp2g2kh5r2` attempt `7xvjljqjz8` (`8bdbdb83`): 17/18 tests passed (hole comment inside string span kept verbatim as documented — test updated to assert exact rule in `3d217f1c`); `emit` succeeded and produced `LEDGER.tsv` byte-identical output, `stats` measured 538 rows, and `check` printed `ledger-check: FAIL (0 ledger discrepancies)` failing only `PerfFileRead` because `DESIGN.md` had not yet been committed. |
-| `3d217f1c` — PR `65x3jwblwz` job `6f6jjw7rc9` attempt `7xxrshct4j` (and push `ph45tl9t15` job `1qprnrxl2z` attempt `wgm9hjp4k1`) | **Fully green** (`All 19 tests passed.`, `ledger-check: OK`), slow (4m42s PR job) | Proved full tree↔ledger and byte-identical `emit` correctness on complete tree including `DESIGN.md`. Follow-up commit `7ce2264c` optimized scanner single-pass and `-O ReleaseSafe` (20 tests incl. equivalence test), reducing job wall time to **40 s** and each scan to **~1.28 s** with identical `LEDGER.tsv` (`check` byte equality still green). |
-
-Verbatim CI `stats` tool output (from clean `ledger-stats.txt` artifact; identical `kind`, `surface`, `exit_code` and `slice` counts also printed in green run `jz6q779hcc` log at `2026-12-26T14:26:25Z`; artifact byte count `1,820`, SHA-256 `1ef41cf1363ca0df7d370fafb7f34ea5848fbf19713902597ec1ff3c72d6f8f2`):
+Verbatim CI `stats` output (`ledger-stats.txt` from commit-A CI run `ps_gbrh17rvzp` / attempt `pqxqh99qz6` — byte-identical content verified from artifact):
 
 ```text
 LEDGER STATS total_rows=538 scoped_files_scanned=5227 needles=107
