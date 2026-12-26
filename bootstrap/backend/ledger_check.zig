@@ -670,13 +670,78 @@ fn hasNeedleText(code: []const u8, text: []const u8) bool {
     return std.mem.indexOf(u8, code, text) != null;
 }
 
-fn isDetectedText(path: []const u8, code: []const u8) bool {
-    if (!inScope(path)) return false;
-    if (std.mem.startsWith(u8, path, "compiler/llvm/") and std.mem.endsWith(u8, path, ".bd")) return true;
+/// Test one candidate match position `idx` for needle `n`. Equivalent to testing whether
+/// `hasNeedle` would return true from this specific match index.
+fn hasNeedleAt(code: []const u8, idx: usize, n: Needle) bool {
+    if (idx >= code.len or idx + n.text.len > code.len) return false;
+    if (!std.mem.eql(u8, code[idx .. idx + n.text.len], n.text)) return false;
+    if (n.boundary == .any) return true;
+    const end = idx + n.text.len;
+    const left_ok = idx == 0 or !isIdentByte(code[idx - 1]);
+    const right_ok = end >= code.len or !isIdentByte(code[end]);
+    if (n.boundary == .left) return left_ok;
+    return left_ok and right_ok;
+}
+
+const FirstMasks = struct {
+    lo: [256]u64,
+    hi: [256]u64,
+};
+
+fn buildFirstMasks() FirstMasks {
+    @setEvalBranchQuota(20000);
+    var m: FirstMasks = undefined;
+    for (&m.lo) |*v| v.* = 0;
+    for (&m.hi) |*v| v.* = 0;
+    for (NEEDLE_SPEC, 0..) |n, idx| {
+        const b = n.text[0];
+        if (idx < 64) {
+            m.lo[b] |= (@as(u64, 1) << @as(u6, @intCast(idx)));
+        } else {
+            m.hi[b] |= (@as(u64, 1) << @as(u6, @intCast(idx - 64)));
+        }
+    }
+    return m;
+}
+
+const FIRST_MASKS = buildFirstMasks();
+
+/// Single-pass multi-needle OR matcher: walks `code` once using first-byte bitmasks
+/// (32 distinct starting bytes cover all 107 needles) and tests candidate needles only
+/// at positions matching their first byte. Result is identical to naive per-needle
+/// `hasNeedle` OR (unit-tested against the naive reference), but avoids scanning full
+/// large files 107 times per non-matching file (~16 GB of Debug-mode scans -> ~0.1 s).
+fn containsAnyNeedle(code: []const u8) bool {
+    var i: usize = 0;
+    while (i < code.len) : (i += 1) {
+        const b = code[i];
+        var lo = FIRST_MASKS.lo[b];
+        while (lo != 0) {
+            const bit: usize = @intCast(@ctz(lo));
+            lo &= lo - 1;
+            if (hasNeedleAt(code, i, NEEDLE_SPEC[bit])) return true;
+        }
+        var hi = FIRST_MASKS.hi[b];
+        while (hi != 0) {
+            const bit: usize = @intCast(@ctz(hi));
+            hi &= hi - 1;
+            if (hasNeedleAt(code, i, NEEDLE_SPEC[64 + bit])) return true;
+        }
+    }
+    return false;
+}
+
+fn naiveAnyNeedle(code: []const u8) bool {
     for (NEEDLE_SPEC) |n| {
         if (hasNeedle(code, n)) return true;
     }
     return false;
+}
+
+fn isDetectedText(path: []const u8, code: []const u8) bool {
+    if (!inScope(path)) return false;
+    if (std.mem.startsWith(u8, path, "compiler/llvm/") and std.mem.endsWith(u8, path, ".bd")) return true;
+    return containsAnyNeedle(code);
 }
 
 fn findKind(kind: []const u8) ?KindSpec {
@@ -1306,6 +1371,29 @@ test "boundary modes prevent substring false positives" {
     try std_test.expect(hasNeedleText("compiler.UnitInput", "UnitInput"));
     try std_test.expect(hasNeedleText("x: UnitInput,", "UnitInput"));
     try std_test.expect(!hasNeedleText("symbol_fn_syms_labeled(", "symbol_fn_syms"));
+}
+
+test "single-pass containsAnyNeedle matches naive per-needle reference scan" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const alloc = arena_state.allocator();
+    const pieces = [_][]const u8{
+        "",                                      "c",                                                 "L",                                                                 "-",                                        "\"",                                  "@",                                                                                                  "c_sources",                                                               "ct_atomic_sources",                                                                         "x c_sources,",
+        "MyUnitInput",                           "compiler.UnitInput",                                "<UnitInput>",                                                       "symbol_fn_syms",                           "symbol_fn_syms_labeled",              "my_shard_finish(",                                                                                   "compiler.shard_finish(a, b)",                                             "shard_finish(",                                                                             "shard_add_row(",
+        "clang-23 \"clang.exe\" /usr/bin/clang", "ld.lld lld-link wasm-ld -fuse-ld=lld --ld-path=/x", "BDC_CC BDC_LTO CcBackend.LibLlvm .LibLlvm LibLlvm libLLVM LIBLLVM", "@llvm.memcpy @llvm_used target triple = ", "LlvmTarget LlvmFault LlvmEmitResult", "UnitInput ConstUnitInput UnitEmitterId UnitSym ShardAssembly EmitRow ShardConfig IrGlueDef RtInput", "verify_unit_input( check_entry( compile_objects compile_objects_backed(", "env_knob(\"CC\") SHT_LLVM_ __clang__ ir_judge_cc dev_type_glue( runtime_decls_for_target(",
+    };
+    for (pieces) |p| {
+        try std_test.expectEqual(naiveAnyNeedle(p), containsAnyNeedle(p));
+    }
+    // Exhaustive pairwise concatenations cover boundary adjacency interactions (~900 strings).
+    for (pieces) |a| {
+        for (pieces) |b| {
+            for ([_][]const u8{ "", " ", "\n", "_", ".", "x" }) |sep| {
+                const joined = try std.mem.concat(alloc, u8, &.{ a, sep, b });
+                try std_test.expectEqual(naiveAnyNeedle(joined), containsAnyNeedle(joined));
+            }
+        }
+    }
 }
 
 test "LlvmTarget-only code triggers detector while script full-line comments are ignored" {
