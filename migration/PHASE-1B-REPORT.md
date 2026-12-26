@@ -207,6 +207,25 @@ split the chunk, and do not raise the timeout.
   - `BDC_CPU` and `BDC_LTO` reach the seed bridge build through the job environment. This check
     does not show that the pinned seed (v0.0.21) reads them.
 
+### Internal variant rename and hash inputs (C5, plan section 2)
+
+- The six variants that `PHASE-1A-REPORT.md` lists as deferred are `Bloody` in the tree.
+  `git grep -E '\b(Lang|CFamKind|SretAccess|ServiceCost|NativeEntry|DepSource)\.Bloody\b' -- '*.bd'`
+  finds 55 lines. A case-sensitive `git grep -w Blood -- '*.bd'` finds none. The rename landed
+  in `3f1691dd`, the 1b manual-review checkpoint.
+- Before this section was written, the rename was checked against the hash and cache inputs:
+  - `compiler/bir/layout_hash.bd` hashes domain labels (`bloody.layout.v2`) and names no variant.
+  - `compiler/bir/digest.bd` names no variant.
+  - No file under `compiler/drive/cache/` names one.
+  - `compiler/drive_core/workspace/locked_cache.bd` tests the variants (`is DepSource.Bloody`)
+    and builds no key from them.
+  - `package.lock` stores the official URL, not the variant
+    (`compiler/drive_core/workspace/pkg_mount.bd`, comment above `PKG_OFFICIAL_REPO_URL`).
+- So the rename changes no layout hash, digest or cache key, and it needs no further clean-store
+  rebuild.
+- The C5 LSP identity strings (`compiler/lsp/`) already use `bloody`, with no bare `blood` word.
+  The runtime diagnostic prefix `blood failure:` appears nowhere in the tree.
+
 ## Approved old-name exceptions
 
 - `ROADMAP.md` — migration plan describes old and new names.
