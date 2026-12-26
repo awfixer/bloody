@@ -28,14 +28,14 @@ jobs:
     name: "w6-pilot-proof (MapIds pre-expansion before/after and determinism)"
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 90
+    timeout-minutes: 180
     env:
       BDC_JOBS: "2"
       BDC_THREADS: "2"
       BDC_STD_STORE: "0"
       BDC_COMPTIME_NATIVE: "0"
       BDC_COMPTIME_DIFF: "0"
-      ENFORCE_COMMITTED_MATCH: "0"
+      ENFORCE_COMMITTED_MATCH: "1"
       LC_ALL: C
       TZ: UTC
       W1_SHA: "3558da47aa13e2cd2a5317bed184cd1032caa4fa"
@@ -804,7 +804,16 @@ jobs:
             local start_s end_s rc
             start_s=$(date +%s)
             set +e
-            (cd "$root/ws" && env "${COMMON_ENV[@]}" "$RUNNER_TEMP/base-bdc/bdc" --db "$db" build bloody.drive.main "${extra[@]}" -o "$root/out/bdc") > "$RUNNER_TEMP/logs/$label.build.log" 2>&1
+            (cd "$root/ws" && env "${COMMON_ENV[@]}" "$RUNNER_TEMP/base-bdc/bdc" --db "$db" build bloody.drive.main "${extra[@]}" -o "$root/out/bdc") > "$RUNNER_TEMP/logs/$label.build.log" 2>&1 &
+            bpid=$!
+            while kill -0 "$bpid" 2>/dev/null; do
+              sleep 30
+              if kill -0 "$bpid" 2>/dev/null; then
+                now_s=$(date +%s)
+                echo "[$label] running... elapsed=$((now_s - start_s))s log_bytes=$(wc -c < "$RUNNER_TEMP/logs/$label.build.log") mem_avail_mb=$(free -m | awk '/^Mem:/{print $7}')"
+              fi
+            done
+            wait "$bpid"
             rc=$?
             set -e
             end_s=$(date +%s)
@@ -968,6 +977,76 @@ jobs:
                           sym_source = ".dynsym"
                           break
 
+              def read_str_from(buf, idx):
+                  end = buf.find(b"\x00", idx)
+                  if end < 0:
+                      end = len(buf)
+                  return buf[idx:end].decode("utf-8", "replace")
+
+              dynstr_bytes = b""
+              for s in sections:
+                  if s["name"] == ".dynstr" and s["type"] == 3:
+                      with open(path, "rb") as f:
+                          f.seek(s["offset"])
+                          dynstr_bytes = f.read(s["size"])
+                      break
+
+              interp_path = None
+              for p in phdrs:
+                  if p["type"] == 3:
+                      with open(path, "rb") as f:
+                          f.seek(p["offset"])
+                          rawi = f.read(p["filesz"])
+                      interp_path = rawi.split(b"\x00")[0].decode("utf-8", "replace")
+
+              dt_needed = []
+              for s in sections:
+                  if s["type"] == 6:
+                      with open(path, "rb") as f:
+                          f.seek(s["offset"])
+                          dbytes = f.read(s["size"])
+                      nent = s["size"] // (s["entsize"] or 16)
+                      tags_vals = []
+                      for i in range(nent):
+                          d_tag, d_val = struct.unpack_from("<qQ", dbytes, i * (s["entsize"] or 16))
+                          if d_tag == 0:
+                              break
+                          tags_vals.append((d_tag, d_val))
+                      for d_tag, d_val in tags_vals:
+                          if d_tag == 1:
+                              dt_needed.append(read_str_from(dynstr_bytes, d_val))
+                      break
+
+              dynsym_undef_all = []
+              dynsym_undef_global = []
+              for s in sections:
+                  if s["type"] == 11:
+                      strh = sections[s["link"]]
+                      with open(path, "rb") as f:
+                          f.seek(strh["offset"])
+                          sstr = f.read(strh["size"])
+                          f.seek(s["offset"])
+                          sraw = f.read(s["size"])
+                      entsz = s["entsize"] or 24
+                      for i in range(s["size"] // entsz):
+                          st_name, st_info, st_other, st_shndx, st_value, st_size = struct.unpack_from("<IBBHQQ", sraw, i * entsz)
+                          if st_shndx == 0 and st_name != 0:
+                              nm = read_str_from(sstr, st_name)
+                              dynsym_undef_all.append(nm)
+                              if (st_info >> 4) == 1:
+                                  dynsym_undef_global.append(nm)
+                      break
+
+              link_summary = {
+                  "has_pt_interp": interp_path is not None,
+                  "interp_path": interp_path,
+                  "dt_needed": dt_needed,
+                  "undef_dynsym_count": len(dynsym_undef_all),
+                  "undef_dynsym_stb_global": len(dynsym_undef_global),
+                  "pthread_undef_names": sorted(set(x for x in dynsym_undef_all if "pthread" in x)),
+                  "undef_dynsym_names_sample": sorted(set(dynsym_undef_all))[:100],
+              }
+
               func_entries = []
               total_syms = 0
               if symtab is not None and symtab["size"] > 0:
@@ -1002,6 +1081,7 @@ jobs:
                   "path": path, "sections": sec_info, "sym_source": sym_source,
                   "total_syms": total_syms, "func_entries": func_entries,
                   "load_segments": len(load_segs),
+                  "link": link_summary,
               }
 
 
@@ -1100,6 +1180,7 @@ jobs:
 
               return {
                   "key": key,
+                  "link_a": ea["link"], "link_b": eb["link"],
                   "size_a": size_a, "size_b": size_b,
                   "sha256_a": sha256_file(pa), "sha256_b": sha256_file(pb),
                   "byte_equal": size_a == size_b and differing_bytes == 0,
@@ -1303,6 +1384,8 @@ jobs:
               md.append("- Defined sized `STT_FUNC` bodies (symbol table `%s` / `%s`): before `%d`, after `%d`, matched by symbol name `%d`, byte-identical `(name, size, sha256)` bodies `%d`, differing/unmatched bodies `%d` (distinct differing symbol names `%d`, only-before names `%d`, only-after names `%d`)." % (
                   fstats["sym_source_a"], fstats["sym_source_b"], fstats["funcs_before"], fstats["funcs_after"], fstats["funcs_matched_by_name"], fstats["funcs_byte_equal_count"], fstats["funcs_differing_count"], fstats["differing_name_count"], fstats["names_only_before"], fstats["names_only_after"]))
               md.append("- ELF sections equal: `%d / %d`; differing section names: `%s`" % (pr["sections_equal"], pr["sections_total"], ", ".join(pr["sections_differing_names"])))
+              la, lb = pr["link_a"], pr["link_b"]
+              md.append("- ELF dynamic link baseline/after: `PT_INTERP` `%s` / `%s`; `DT_NEEDED` before `%s` after `%s`; undefined named `.dynsym` entries before/after `%s` / `%s`; `STB_GLOBAL` undefined `.dynsym` before/after `%s` / `%s`; undefined `pthread*` names before `%s` after `%s`." % (la["interp_path"], lb["interp_path"], la["dt_needed"], lb["dt_needed"], la["undef_dynsym_count"], lb["undef_dynsym_count"], la["undef_dynsym_stb_global"], lb["undef_dynsym_stb_global"], la["pthread_undef_names"][:12], lb["pthread_undef_names"][:12]))
               if fstats["differing_examples"]:
                   md.append("- First differing function names and sizes:")
                   for ex in fstats["differing_examples"][:20]:
