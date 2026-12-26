@@ -1,0 +1,72 @@
+name: stage0
+
+# Stage-0 (bdc0, Zig 0.17.1) gates. Path-scoped: runs when the toolchain pin, the Zig build
+# skeleton, the bootstrap material, or this workflow changes. Read-only (contents: read).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - build.zig
+      - build.zig.zon
+      - bootstrap/**
+      - .depot/actions/setup-zig/**
+      - .depot/workflows/stage0.yml
+  push:
+    paths:
+      - build.zig
+      - build.zig.zon
+      - bootstrap/**
+      - .depot/actions/setup-zig/**
+      - .depot/workflows/stage0.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage0-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  zig-toolchain:
+    name: zig-toolchain (pinned Zig 0.17.1)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned toolchain (checksum-verified)
+        uses: ./.depot/actions/setup-zig
+        with:
+          target: x86_64-linux
+      - name: Fetch script refuses bad checksums and ungated targets
+        run: sh bootstrap/zig-fetch-test.sh
+      - name: Confirm zig 0.17.1 is on PATH
+        run: |
+          set -euo pipefail
+          v=$(zig version)
+          [ "$v" = 0.17.1 ] || { echo "::error::expected zig 0.17.1 on PATH, got $v"; exit 1; }
+          echo "zig $v"
+
+  spike:
+    name: spike (W3 hello world through the Zig-native x86-64 path)
+    needs: zig-toolchain
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned toolchain (checksum-verified)
+        uses: ./.depot/actions/setup-zig
+        with:
+          target: x86_64-linux
+      - name: Unit tests for every spike stage
+        run: zig build test-spike
+      - name: Build the spike
+        run: zig build spike
+      - name: Compile hello, run it, and compare stdout and the exit status
+        run: sh bootstrap/spike/run-hello.sh zig-out/bin/bdc0-spike "$RUNNER_TEMP/spike-out"

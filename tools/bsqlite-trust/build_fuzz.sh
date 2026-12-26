@@ -155,7 +155,7 @@ case "$BDC_BIN" in
     */*) BDC_BIN="${CALL_DIR%/}/${BDC_BIN#./}" ;;
 esac
 if ! command -v "$BDC_BIN" >/dev/null 2>&1; then
-    echo "build_fuzz.sh: BLOOD compiler not found or not executable: $BDC_BIN" >&2
+    echo "build_fuzz.sh: BDC compiler not found or not executable: $BDC_BIN" >&2
     exit 1
 fi
 
