@@ -548,10 +548,10 @@ This is the contract that G3 uses. It is written now, while the Phase 3 slices
 are still unbuilt, so that nobody can move the goalposts later.
 
 - **Stage equality (proposal):**
-  - Open (R6): `bdc1` is built by `bdc0` (Zig-native backend, D19). `bdc2` is built by
-    `bdc1`, which still uses LLVM until the D20 bar is met. The two stages then use
-    different backends, so byte equality can fail for backend reasons. The definition
-    below is not final until R6 is answered.
+  - Fixed point (R8): `bdc2` and `bdc3` are compared byte-for-byte. `bdc2` is built by
+    `bdc1` and `bdc3` by `bdc2`, both with the Bloody-written Zig backend (R7). `bdc1`
+    is a bootstrap build and is not part of the equality. The text below was written
+    for `bdc1`/`bdc2`; read it as `bdc2`/`bdc3` after R8.
   - Definition: `bdc1` and `bdc2` are compared byte-for-byte, under the pinned
     environment from section 3 (`SOURCE_DATE_EPOCH=0`, `BDC_OBJ_CACHE=0`,
     `BDC_CPU=x86-64`, `BDC_LTO=off`). If byte equality is impossible for a named
@@ -757,8 +757,8 @@ maintainer (owner in ROADMAP).
 13. The stage-0 backend and linker decision (D19) is recorded in the ADR, and the
     spike proves hello world through the Zig-native path (W3).
 14. The W10 ledger exists, matches the tree, and is checked in CI (D20).
-15. R6 is answered, and the W7 equality definition states which backend builds
-    each stage.
+15. R6, R7, and R8 are answered, and the W7 equality definition uses the fixed
+    point `bdc2 == bdc3`.
 
 ---
 
@@ -794,7 +794,9 @@ the answer column governs.
 | R3 | Zig-backend bar: stage equality, full compiler-tests suite, perf budget, every release target has a lane (D20) |
 | R4 | Perf budget: within 10% of LLVM on `bench/` |
 | R5 | Inline asm: native encoder for the closure's used subset |
-| R6 | Open: stage equality when stages use different backends (blocks W7 slice 9) |
+| R6 | Answered: `bdc2` is built by `bdc1` with the Bloody-written Zig backend too, so `bdc1` must contain that backend before slice 9 |
+| R7 | Answered: "the Zig backend" for the production compiler is the native backend written in Bloody (no LLVM, no LLD). It is not a call to Zig's toolchain |
+| R8 | Answered: the self-host fixed point is `bdc2 == bdc3`, both built by the Bloody compiler. `bdc1` is a bootstrap build only |
 | Q10 | C5 and C6 close before W1 starts (section 6) |
 | Q11 | Oracle exports are a new package, W1a, with an owner |
 | Q12 | Rough effort ranges at G2, no calendar dates |
@@ -843,11 +845,20 @@ lane.
 closure uses. The W1 inventory lists that subset. Any instruction outside it is a
 finding, not a silent fallback.
 
-**R6 (open, blocks W7 slice 9). Stage equality when the two stages use different
-backends.** If `bdc0` (Zig backend) builds `bdc1`, and `bdc1` (LLVM still, until
-the bar is met) builds `bdc2`, then `bdc1` and `bdc2` are produced by different
-backends and will not be byte-identical even when the compiler is correct. See the
-open question in section 9.
+**R6 (decided). Stage equality when the stages use different backends.** `bdc1`
+is built by `bdc0` (Zig-native backend, written in Zig). `bdc2` is built by `bdc1`,
+whose backend is the Bloody-written Zig backend (R7). The two backends are different
+implementations, so `bdc1 == bdc2` would test the backends against each other.
+
+**R7 (decided). Meaning of "the Zig backend" for the production compiler.** The
+native x86-64 backend with no LLVM and no LLD, written in Bloody. It is not a call
+to Zig's own toolchain (D12 keeps the implementation in Bloody). The term is the
+maintainer's; D20 defines it.
+
+**R8 (decided). Self-host fixed point.** `bdc2 == bdc3`, both built by the Bloody
+compiler. `bdc1` is a bootstrap build only. This is the arbitrary-stage equality
+in D7. The bdc1 Zig backend (R7) must exist before slice 9, because `bdc2` is built
+with it.
 
 Original questions and defaults:
 
@@ -915,8 +926,10 @@ Original questions and defaults:
   measures the encoder and linker on hello world only; the W10 harness measures
   performance against LLVM before any LLVM use is removed; LLVM and LLD stay in the
   ledger until the bar is met.
-- **Mixed-backend stage equality (R6).** Stage equality can fail for backend reasons,
-  not compiler bugs. Mitigation: R6 must be answered before W7 slice 9 is defined.
+- **Mixed-backend stage equality (R6, R8).** Stage equality can fail for backend
+  reasons, not compiler bugs. Mitigation: the fixed point is `bdc2 == bdc3` (R8), and
+  the bdc1 Zig backend (R7) must exist before slice 9. That moves a W10 deliverable
+  into the Phase 3 critical path.
 - **Zig upgrade churn.** Pinning 0.17.1 is the right start, but the spike and the
   inventory both depend on Zig behaviour. Mitigation: `UPGRADE.md` (W2) is written
   before any stage-0 source depends on a version-specific feature.
