@@ -38,6 +38,8 @@ pub struct ExpandOut {
     pub sites_with_non_path_args: u64 = 0u64
     pub sites_zero_family_tokens: u64 = 0u64
     pub global_label_candidates_sites: u64 = 0u64
+    pub non_marker_zero_sites: u64 = 0u64
+    pub non_marker_zero_samples: Vec<str> = []
     pub zero_families_md_rows: Vec<str> = []
     pub refusal_top_rows: Vec<str> = []
     pub unlinked_samples: Vec<str> = []
@@ -463,7 +465,7 @@ pub fn run_expand_pass(
     let src_txt = "ORACLE_EXPORT_EXPANSIONS_V1\n".clone()
     let stat_rows: Vec<StubStat> = Vec.new()
     let reason_counts = Map.new<str, u64>()
-    let exp_batch = 128u64
+    let exp_batch = 512u64
     let refused_total: u64 = 0u64
     let empty_ok_total: u64 = 0u64
     let wave_calls_l: u64 = 0u64
@@ -515,10 +517,8 @@ pub fn run_expand_pass(
         }
 
         batch_no += 1u64
-        if batch_no % 4u64 == 0u64 || hi == m_count {
-            let ms = (std.perf.now_ns() - t0) / 1000000u64
-            std.sys.Stdio.eprintln("oracle-export expand progress: batch=$batch_no stubs_done=$hi/${m_count} fetched=${out.products_fetched_non_none} none=${out.products_none_count} refused_parts=$refused_total in ${ms}ms")
-        }
+        let ms = (std.perf.now_ns() - t0) / 1000000u64
+        std.sys.Stdio.eprintln("oracle-export expand progress: batch=$batch_no stubs_done=$hi/${m_count} fetched=${out.products_fetched_non_none} none=${out.products_none_count} refused_parts=$refused_total in ${ms}ms")
         v_lo = hi
     }
     out.refused_parts = refused_total
@@ -599,7 +599,14 @@ pub fn run_expand_pass(
             out.sites_without_stubs += 1u64
             let held_z = zero_fam_counts.get_cloned(s.families_text) ?? 0u64
             zero_fam_counts.insert(s.families_text.clone(), held_z + 1u64)
-            if site_is_marker_only(s) { out.marker_only_zero_stub_sites += 1u64 }
+            if site_is_marker_only(s) {
+                out.marker_only_zero_stub_sites += 1u64
+            } else {
+                out.non_marker_zero_sites += 1u64
+                if out.non_marker_zero_samples.len() < 25u64 {
+                    out.non_marker_zero_samples.push("- `${s.path}` bucket=`${s.bucket}` index=${s.item_index} name=`${escape_md_cell(s.item_name)}` families=`${escape_md_cell(s.families_text)}`")
+                }
+            }
         }
 
         let sid_s = "${si}"
@@ -632,7 +639,7 @@ pub fn run_expand_pass(
     }
     v_ft.sort_by(|a: FamCount, b: FamCount| -> std.Ordering { b.n.cmp(a.n).then(a.fam.cmp(b.fam)) })
     for k in 0u64..v_ft.len() {
-        if k < 20u64 {
+        if k < 25u64 {
             out.zero_families_md_rows.push("| `${escape_md_cell(v_ft[k].fam)}` | ${v_ft[k].n} |")
         }
     }
@@ -670,6 +677,15 @@ pub fn run_expand_pass(
     out.expansions_tsv = et
 
     let ms = (std.perf.now_ns() - t0) / 1000000u64
-    std.sys.Stdio.eprintln("oracle-export expand pass done in ${ms}ms: stubs=$m_count sites=${out.site_count} parts_sum=${out.part_count_sum} payload_bytes=${out.payload_bytes_sum} sites_with_stubs=${out.sites_with_stubs} sites_without_stubs=${out.sites_without_stubs} refused_parts=${out.refused_parts}")
+    std.sys.Stdio.eprintln("oracle-export expand pass done in ${ms}ms: stubs=$m_count sites=${out.site_count} parts_sum=${out.part_count_sum} payload_bytes=${out.payload_bytes_sum} sites_with_stubs=${out.sites_with_stubs} sites_without_stubs=${out.sites_without_stubs} marker_only_zero_stub_sites=${out.marker_only_zero_stub_sites} non_marker_zero_sites=${out.non_marker_zero_sites} linked_stubs_unique=${out.linked_stubs_unique} unlinked_stubs=${out.unlinked_stubs} refused_parts=${out.refused_parts}")
+    for frow in out.zero_families_md_rows {
+        std.sys.Stdio.eprintln("zero-stub families row: $frow")
+    }
+    for srow in out.non_marker_zero_samples {
+        std.sys.Stdio.eprintln("non-marker zero-stub sample: $srow")
+    }
+    for urow in out.unlinked_samples {
+        std.sys.Stdio.eprintln("unlinked stub sample: $urow")
+    }
     out
 }

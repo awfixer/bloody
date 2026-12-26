@@ -274,6 +274,12 @@ a bound member whose `DefKind` is `Impl` with `derive_site: .Some(site)`, `!deri
   (`derive_site_nonzero_ops_impls`) and excluded from `.Expand` products so none appear as fake missing
   products.
 
+Scope of committed stub rows: to keep `expansions.tsv` and `expansion-sites.tsv` on the same file set
+and keep test-only fixture strings out of committed files, committed primary stubs are those declared
+in the 1,523 filename-set module files (`decl_path` in `ast.module_paths`). Primary stubs declared only
+in other `.Test`-batch files are counted as an integer (`excluded_non_filename_stub_defs_integer_only`)
+in `summary.md`; their source text is never written to committed files.
+
 Stub rows are sorted by `(file, target_name, derive_site, trait_full, id.hi, id.lo)` before `stub_id`
 `0..M-1` is assigned (`DefId` allocation is deterministic: `compiler/store_v2/model.bd` `allocate` sorts
 `DraftId` handles before assigning sequential ids from `writer`, and store tests assert serial/parallel
@@ -288,7 +294,7 @@ structural hash domain `"bloody.layout.v2"`), and `linked_site_count` is how man
 rows list this `stub_id`.
 
 Products are fetched with `pin.expand(base_request, batch_products)` — verbatim
-`PinnedCheckout.expand` (`compiler/query/session/observe.bd:77`) — in batches of 128 `Phase.Expand`
+`PinnedCheckout.expand` (`compiler/query/session/observe.bd:77`) — in batches of 512 `Phase.Expand`
 products (`bloody.query.member_product(stub_id, bloody_core.Phase.Expand)`), the exact call
 `compiler/drive/read/show.bd` `k2_expanded` makes at `show.bd:1006–1007`. `PinnedCheckout.expand` scopes
 `request` to `.Roots(products)` and runs the read-only query wave (`stage_expand` + the in-process BIR VM
@@ -412,40 +418,34 @@ Header of `layout-omissions.tsv`: `layout_id_hex	reason`
 How closed nominal layouts are obtained:
 1. `qv2_prepare` (`compiler/drive/query_v2.bd:546`) binds the staged 6-member workspace at an exact
    `PinnedCheckout` (`prep.pin`) and `QueryRequest` (`prep.request`) — the same preparation `show` uses.
-   Manifest discovery, AST parse, graph, and expansion passes all read through this pin before any
-   publication.
-2. `PinnedCheckout.accept(pin, request)` (`compiler/query/session/observe.bd:66`) runs the full workspace
-   check wave (`QuerySession.check` on `.Workspace([])` scope, which selects `.WhenClean` publication via
-   `query_check_policy` `compiler/query/session.bd:168–180`) and publishes the accepted head to the
-   on-disk branch head when clean, returning `Option<CacheStamp>` (`Some` iff `cs.is_clean()`). Its result
-   and `is_clean` semantics (`session.bd:295`: `cs.result.issues.len() == 0`) give check wave cleanliness
-   and issue count without running a second full workspace check. On failure, a diagnostic-only fallback
-   (`qv2_b2b_prepare_at`) opens an inspection session to render up to 20 issue `why` texts through
-   `bloody.drive_core.render_why_human` into `summary.md` for diagnosis.
-3. Layout closes read at that published accepted head: each chunk of 128 candidate `Phase.Link` root
-   products (`member_product(id, Phase.Link)`) opens `owner = QuerySession.open("<db>/k2")` and runs
-   `QuerySession.check(move owner, req)` with `req.scope = .Roots(products)` (and
-   `std.sys.Fs.make_dir_all(req.cache_dir)` first) so `cs.selected` contains every root product
-   (`selected_root` at `compiler/query/session/select.bd:217–222`) and close caches under `<db>/k2-cache`
-   are writable/reusable. On the first chunk the pass verifies
-   `CacheStamp.digest(CacheStamp.of(owner)) == CacheStamp.digest(accepted_stamp)` so the reopened session
-   provably sits at the exact published accepted pin.
-4. For each root product `cs.closed(root_product)` (`compiler/query/session/close.bd:758`, production
-   `labels`/`profdata` pattern) returns a `ClosedBundle`. The pass merges `prog.nominals` into a union
-   `Map<LayoutId, NominalLayout>` and `union_order` (`LayoutId` deduplicated, order-independent union), and
-   collects labels with the `prof_k2_def_row_label` recipe (`compiler/drive/labels/nominal.bd:5–11`):
-   `prog.def_rows` lookup of `bloody.link.layout_id_hash(lh)` → row `r` → `prog.sigs.names[r.to_u64()]`
-   cleaned by `bloody.ingest.vis_label` (`compiler/ingest/name_key.bd:100`). When the same `LayoutId` is
-   labeled in multiple bundles, the lexicographically smallest non-empty label is kept (deterministic
-   independent of bundle order). Unlabeled `LayoutId`s fall back to `~unlabeled-<layout_hash_hex>` and are
-   counted in `summary.md`.
-5. Candidate roots are non-generic (`func.type_params.len() == 0`), non-`todo` `DefKind.Fn` definitions
-   declared in Ordinary module files, ordered deterministically by `(path, label, id.hi, id.lo)` with
-   `bloody.drive.main` placed first when present. Chunks are processed in fixed candidate order with a
-   **deterministic** saturation rule (stop after `>= 8` chunks once 6 consecutive chunks add 0 new
-   `LayoutId`s, or after 160 chunks / candidate exhaustion). Wall-clock time is never used in a branch
-   condition; timing is logged to stderr only.
-6. `bloody.link.nominal_structural_hashes(union_nominals, union_order_sorted.view_of())`
+   Manifest discovery, AST parse, graph, and expansion passes all read through this pin; no full
+   `.Workspace` publication step is run (`PinnedCheckout.accept` is intentionally not called because a
+   full check wave over all test-bearing modules took >13 minutes per run in CI and is unnecessary for
+   the layout `ClosedBundle` cone, which `cs.closed` closes from its own read-only link products).
+2. Layout opens ONE read-only `QuerySession` via `qv2_b2b_prepare_at` (`prepare_readonly.bd:341`) with
+   `Qv2Roots.Named(layout_names)` where `layout_names` is `["bloody.drive.main"]` plus up to 31 evenly
+   spaced non-generic `Fn` full names from Ordinary candidates (deterministically deduplicated to a
+   bounded set of about 32 names). `qv2_b2b_roots` builds `Phase.Link` root products, sets
+   `request.scope = .Roots(products)` and `CloseTarget` parameters, and `qv2_b2b_prepare_at` runs
+   `QuerySession.inspect` (`:530`, read-only — never publishes). `inspect` populates `cs.selected` from
+   scope products (`observe.bd:233–237`), which is the exact session shape `profdata` closes on
+   (`compiler/drive/profile/profdata.bd:672–680`).
+3. The session's `cs.is_clean()` and `cs.result.issues.len()` are recorded (`is_clean` = `issues.len() == 0`,
+   `session.bd:295`). If unclean, up to 20 issue `why` strings via `bloody.drive_core.render_why_human`
+   are reported and layout fails fast with exact diagnostics instead of calling `cs.closed` on an
+   unsettled wave. When clean, `cs.closed(r.product)` (`compiler/query/session/close.bd:758`) is called
+   for each root in `read.roots` **on the same session** (reusing wave caches and `cs.closed_full`
+   memoization), with start/finish progress and exact `QueryFault` tag names logged to stderr for every
+   root. `cs.closed` also enforces `live_fence` `is_clean()` and empty pending wave (`session.bd:390–399`).
+4. For each returned `ClosedBundle`, the pass merges `prog.nominals` into a union
+   `Map<LayoutId, NominalLayout>` (cloning a `NominalLayout` only on first insertion of its `LayoutId`)
+   and `union_order` (`LayoutId` deduplicated, order-independent union), then releases the bundle each
+   iteration so peak memory stays bounded. Labels use the `prof_k2_def_row_label` recipe
+   (`compiler/drive/labels/nominal.bd:5–11`): `prog.def_rows` lookup of `layout_id_hash(lh)` → row `r` →
+   `prog.sigs.names[r.to_u64()]` cleaned by `bloody.ingest.vis_label` (`name_key.bd:100`); when a
+   `LayoutId` is labeled in multiple bundles, the lexicographically smallest non-empty label wins.
+   Unlabeled `LayoutId`s fall back to `~unlabeled-<layout_hash_hex>` and are counted in `summary.md`.
+5. `bloody.link.nominal_structural_hashes(union_nominals, union_order_sorted.view_of())`
    (`compiler/link/prepare_direct/finish.bd:251`, wrapper over `compiler.compute_nominal_layouts` at
    `finish.bd:239` and `compiler/bir/layout_hash.bd:416`) is called once on the deduplicated union with
    `union_order` sorted by `layout_id_hex` (`bloody.Hash.hex(bloody.link.layout_id_hash(lh))`,
@@ -483,16 +483,16 @@ Deterministic Markdown containing:
 - `Ordinary` vs `1,529` filename-set reconciliation: exact measured counts, `in_ordinary`/`is_test_batch`
   table, and full sorted path lists of every difference direction (both module-to-module and including
   manifests), plus the `interp_test.bd` side-check AST summary.
-- Check wave cleanliness (`is_clean` boolean as `1`/`0`, issue count; issue samples when unclean).
+- Check/session wave cleanliness (`true`/`false` from `cs.is_clean()`, issue count; issue samples when unclean).
 - Derive expansion summary: stub/placeholder counts, products fetched/missing/wave calls, parts and
   payload byte totals, `sites_with_stubs` vs `sites_without_stubs`, marker-only `Copy`/`Clone` 0-stub count
-  cross-checked against `bloody.resolve.derive_copy_marker` / `derive_clone_marker`, 0-stub breakdown by
-  `families` (top 20 with counts, plus distinct group count), non-path arg count, unlinked stub count and
-  sample unlinked stubs, top refused-part reasons if any.
+  and non-marker 0-stub count, excluded non-filename stub integer count, 0-stub breakdown by `families`
+  (top 25 with counts, plus distinct group count), up to 25 non-marker 0-stub samples, non-path arg count,
+  unlinked stub count and sample unlinked stubs, top refused-part reasons if any.
 - Graph summary: per-`edge_kind` row counts and `count` sums, all conservation counters, ref/slot/hydration
   diagnostics, and the edge-definition explanation.
-- Layout summary: candidate roots, roots closed, chunks run and stop reason, union `LayoutId` count,
-  hashed/omitted/unlabeled rows, overlap comparison count, and monomorphization note.
+- Layout summary: candidate names, roots in scope, roots closed, close fault tags, stop reason, union
+  `LayoutId` count, hashed/omitted/unlabeled rows, overlap comparison count, and monomorphization note.
 - `## Cross-checks` table (`name`, `expected`, `actual`, `status` `PASS`/`FAIL`) — the single source of
   truth for the exit code (`0` iff every row is `PASS`).
 
@@ -503,7 +503,8 @@ Deterministic Markdown containing:
 1. Builds `bdc-final` via `./.depot/actions/build-bdc-final` and installs `clang-23`/`lld-23`/`libclang-rt-23-dev`
    via `./.depot/actions/install-clang-23` (clang links the tool binary).
 2. Stages `$RUNNER_TEMP/oec-build-ws` with the 6 closure members plus `tools/oracle-export` (7 `workspace.bd`
-   members, no root `package.bd`) and builds `oracle_export.main` with `bdc-final` (`build --dev`).
+   members, no root `package.bd`) and builds `oracle_export.main` with `bdc-final` (Release `build` —
+   `--dev` made the in-process query wave and deriver VM loops slow in CI).
 3. Stages **two separate fresh source trees** `$RUNNER_TEMP/closure-ws-1` and `$RUNNER_TEMP/closure-ws-2`
    (each containing only the 6 closure packages and the 6-member `workspace.bd`, no root `package.bd`,
    and verified free of `.bdc`), and runs the binary once into fresh `<out>` with a fresh `<db>` for each

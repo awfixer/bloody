@@ -88,9 +88,9 @@ pub fn build_summary_markdown(
     s.push("| Manifest | `bloody.drive_core.pkg_workspace_decode`, `bloody.drive_core.pkg_decode`, `bloody.drive_core.pkg_discover_for` (`LoadPurpose.Ordinary` and `.Test`) | `compiler/drive_core/workspace/manifest/parse.bd:921,998`, `compiler/drive_core/workspace/discover.bd:494` |\n")
     s.push("| Per-file AST | `bloody.resolve.parse_for_unit_with_scratch`, `bloody.parse_scratch_new` / `bloody.parse_scratch_recycle`, `bloody.parse_data_expr` (manifests) | `compiler/resolve/names.bd:70`, `compiler/syntax/parse.bd:184,194,625` |\n")
     s.push("| Module graph | `PinnedCheckout.entries` / `member`, `bloody.ingest.hydrate_slot_draft`, proven `Def.refs` bits mask (`1|2|4|8 = 15`) and per-`(from,to)` dedup from `map` | `compiler/query/session/observe.bd:24,48`, `compiler/ingest/slot_codec.bd:386`, `compiler/drive/read/graph_map.bd:6-12,19-31,79-95,466-474`, `compiler/drive/read/lazy.bd:97-101` |\n")
-    s.push("| Layout hash | `QuerySession.open`, `QuerySession.check` on `.Roots` link products, `cs.closed`, `bloody.link.nominal_structural_hashes`, `compiler.layout_hex`, `bloody.Hash.hex` | `compiler/query/session/close.bd:758`, `compiler/link/prepare_direct/finish.bd:239,251`, `compiler/bir/layout_hash.bd:13,18,416`, `compiler/ir/hash.bd:53` |\n")
+    s.push("| Layout hash | `qv2_b2b_prepare_at` with `Qv2Roots.Named` (one read-only `QuerySession.inspect` `.Roots` session with `cs.selected` populated), `cs.closed(root.product)` on that same session, `bloody.link.nominal_structural_hashes`, `compiler.layout_hex`, `bloody.Hash.hex` | `compiler/drive/session/prepare_readonly.bd:341,530`, `compiler/drive/profile/profdata.bd:672-680`, `compiler/query/session/close.bd:758`, `compiler/query/session/select.bd:217-222`, `compiler/link/prepare_direct/finish.bd:239,251`, `compiler/bir/layout_hash.bd:13,18,416`, `compiler/ir/hash.bd:53` |\n")
     s.push("| Expansion dump | `PinnedCheckout.expand` on batches of `member_product(id, Phase.Expand)`, `bloody_core.unpacked`, `decode_generated_contents`, `decode_form`, `hydrate_slot_draft`, `bloody.print.print_open` | `compiler/query/session/observe.bd:77`, `compiler/query/ingest.bd:356,419`, `compiler/drive/read/show.bd:919-1022`, `compiler/drive/read/model.bd:74,78-101`, `compiler/print/print.bd:64` |\n")
-    s.push("\nCheck wave bridge: `PinnedCheckout.accept` (`compiler/query/session/observe.bd:66`) runs `QuerySession.check` over `.Workspace([])` with `.WhenClean` publication (`compiler/query/session.bd:168-180`) and returns `Some(stamp)` iff `cs.is_clean()`. `is_clean` is defined as `cs.result.issues.len() == 0` (`compiler/query/session.bd:295`), so `accept` returning `Some` proves issue count 0 and publishes the exact accepted snapshot that reopened `QuerySession.open` sessions read at (verified by `CacheStamp.digest` equality per layout chunk).\n")
+    s.push("\nLayout and session check bridge: `qv2_b2b_prepare_at` (`compiler/drive/session/prepare_readonly.bd:341`) builds the `CloseTarget` parameters for the selected roots, sets `request.scope = .Roots(products)`, and runs `bloody.query.QuerySession.inspect` (`:530`, read-only — never publishes or advances a branch). `inspect` populates `cs.selected` from scope products (`compiler/query/session/observe.bd:233-237`), so `read.cs.closed(r.product)` works directly on that one session for every root in `read.roots` with in-memory wave caches and `cs.closed_full` memoization reused (the exact pattern of `compiler/drive/profile/profdata.bd:672-680`). `cs.is_clean()` is `cs.result.issues.len() == 0` (`compiler/query/session.bd:295`), and `cs.closed` additionally enforces `live_fence` `is_clean()` and empty pending wave (`compiler/query/session.bd:390-399`). Each `ClosedBundle` is read for `nominals`/`nominal_order` labels and released per loop iteration so peak memory stays bounded.\n")
 
     h3(mut s, "layout_hash generic and monomorphization policy")
     s.push("`BirTypeNode` has no type-parameter variant, and `layout_hash` (`compiler/bir/layout_hash.bd`, structural domain `bloody.layout.v2`) is defined only over closed, fully substituted monomorphized nominal layouts. `nominal_structural_hashes` (`compiler/link/prepare_direct/finish.bd:251`) calls `compiler.compute_nominal_layouts` (`finish.bd:239`, `compiler/bir/layout_hash.bd:416`) under FailClosed interning. Therefore every row in `layout-hashes.tsv` is the structural layout digest of a closed monomorphized nominal present in closed program cones: non-generic types have their canonical closed layout hash, and generic types appear under their concrete instantiations' `LayoutId`s and labels. Uninstantiated generic type parameters have no parametric `layout_hash` in `layout_hash.bd`; slice 4 generic parameter rows (if checked separately) can be enumerated from `ast-items.tsv` (`kind` `Struct`/`Enum` with `generic_arity > 0`) and checked for instantiation coverage rather than assigned a fabricated parametric hash.\n")
@@ -140,6 +140,7 @@ pub fn build_summary_markdown(
     s.push("`\n")
 
     h2(mut s, "Check wave status")
+    kv_line(mut s, "session_scope", ".Roots(layout link products) via qv2_b2b_prepare_at read-only QuerySession.inspect")
     kv_line(mut s, "bound_program_prepared", tf(info.bound_prepared))
     kv_line(mut s, "check_wave_ran", tf(info.check_wave_ran))
     kv_line(mut s, "check_is_clean", tf(info.check_wave_clean))
@@ -185,7 +186,8 @@ pub fn build_summary_markdown(
     kv_line(mut s, "sites_with_stubs", "${exp.sites_with_stubs}")
     kv_line(mut s, "sites_without_stubs", "${exp.sites_without_stubs}")
     kv_line(mut s, "marker_only_zero_stub_sites_Copy_or_Clone", "${exp.marker_only_zero_stub_sites}")
-    kv_line(mut s, "sites_without_stubs_non_marker_estimate", "${exp.sites_without_stubs - exp.marker_only_zero_stub_sites}")
+    kv_line(mut s, "non_marker_zero_sites", "${exp.non_marker_zero_sites}")
+    kv_line(mut s, "excluded_non_filename_stub_defs_integer_only", "${bnd.excluded_non_filename_stubs}")
     kv_line(mut s, "sites_with_non_path_derive_args", "${exp.sites_with_non_path_args}")
     kv_line(mut s, "non_path_derive_args_total", "${ast.site_non_path_args}")
     kv_line(mut s, "sites_zero_family_tokens", "${exp.sites_zero_family_tokens}")
@@ -194,7 +196,7 @@ pub fn build_summary_markdown(
     kv_line(mut s, "unlinked_stubs", "${exp.unlinked_stubs}")
     s.push("\n`Copy` and `Clone` note: `Copy` (`Copy`/`std.Copy`) and `Clone` (`Clone`/`std.Clone`) are ownership/type-level markers skipped before deriver stub claims (`compiler/ingest/frozen_bind.bd` claim extraction and `compiler/resolve/items.bd` `derive_copy_marker` / `derive_clone_marker` / `nominal_ownership`). Pure marker-only `@derive` sites produce 0 primary stubs, so 0-stub sites are expected and are not cross-check failures. `Copy` on non-struct/enum items (if any exist) is not skipped by `frozen_bind`'s nominal-only copy rule and would appear in the non-marker residual if any.\n")
 
-    h3(mut s, "Sites without stubs grouped by families (top 20 by count desc, family asc)")
+    h3(mut s, "Sites without stubs grouped by families (top 25 by count desc, family asc)")
     s.push("Distinct 0-stub `families` groups total: **${exp.zero_families_groups}**.\n\n")
     s.push("| families | sites_without_stubs |\n| --- | --- |\n")
     if exp.zero_families_md_rows.len() == 0u64 {
@@ -202,6 +204,15 @@ pub fn build_summary_markdown(
     } else {
         for r in exp.zero_families_md_rows { s.push("${r}\n") }
     }
+
+    h3(mut s, "Sample non-marker 0-stub sites (up to 25)")
+    if exp.non_marker_zero_samples.len() == 0u64 {
+        s.push("- (none — every 0-stub site consists solely of `Copy`/`std.Copy`/`Clone`/`std.Clone` markers)\n")
+    } else {
+        for r in exp.non_marker_zero_samples { s.push("${r}\n") }
+    }
+
+    s.push("\nExpansion stub scope: `expansions.tsv` and `expansions-sources.txt` contain primary derive stubs declared in the 1,523 filename-set module files (the exact file set of `expansion-sites.tsv`), so test-only `.Test`-batch fixture stubs are excluded from committed source text. Their count (`excluded_non_filename_stub_defs_integer_only`) is recorded as an integer above. `unlinked_stubs` counts stubs in `expansions.tsv` not referenced by any `expansion-sites.tsv` `stub_ids` cell (for example forwarded or multi-stub cases); conservation `linked_stubs_unique + unlinked_stubs == stubs_total_primary_M` holds by cross-check.\n")
 
     h3(mut s, "Top refused or missing-product reasons")
     if exp.refusal_top_rows.len() == 0u64 {
@@ -251,21 +262,15 @@ pub fn build_summary_markdown(
 
     h2(mut s, "Layout summary")
     kv_line(mut s, "layout_pass_ran", tf(info.layout_ran))
-    kv_line(mut s, "candidate_root_fns_non_generic_total", "${lay.candidates_total}")
-    kv_line(mut s, "candidate_dup_ids_removed", "${lay.candidate_dup_ids}")
-    kv_line(mut s, "chunks_run", "${lay.chunks_run}")
+    kv_line(mut s, "layout_session_prepared", tf(lay.session_prepared))
+    kv_line(mut s, "layout_session_is_clean", tf(lay.session_is_clean))
+    kv_line(mut s, "layout_session_issues", "${lay.session_issues}")
+    kv_line(mut s, "layout_candidate_names_total", "${lay.candidate_names_total}")
+    kv_line(mut s, "layout_roots_in_scope", "${lay.roots_in_scope}")
+    kv_line(mut s, "layout_roots_closed", "${lay.roots_closed}")
+    kv_line(mut s, "layout_closed_root_fault_count", "${lay.closed_none_count}")
+    kv_line(mut s, "layout_bundles_seen", "${lay.bundles_seen}")
     kv_line(mut s, "stop_reason", "${lay.stop_reason}")
-    kv_line(mut s, "roots_in_scope_total", "${lay.roots_in_scope_total}")
-    kv_line(mut s, "roots_closed", "${lay.roots_closed}")
-    kv_line(mut s, "closed_root_none_count", "${lay.closed_none_count}")
-    kv_line(mut s, "layout_check_sessions_clean", "${lay.layout_sessions_clean}")
-    kv_line(mut s, "layout_check_sessions_unclean", "${lay.layout_sessions_unclean}")
-    kv_line(mut s, "layout_check_session_faults", "${lay.check_session_faults}")
-    kv_line(mut s, "layout_issues_total_in_chunk_sessions", "${lay.layout_issues_total}")
-    kv_line(mut s, "owner_stamp_digest_matches", "${lay.owner_stamp_matches}")
-    kv_line(mut s, "owner_stamp_digest_mismatches", "${lay.owner_stamp_mismatches}")
-    kv_line(mut s, "owner_open_failures", "${lay.owner_open_failures}")
-    kv_line(mut s, "cache_dir_mk_errors", "${lay.cache_dir_mk_errors}")
     kv_line(mut s, "union_nominal_order_count_dedup", "${lay.union_order_count}")
     kv_line(mut s, "union_nominals_map_size", "${lay.union_map_count}")
     kv_line(mut s, "union_nominal_structural_hashes_map_size", "${lay.hashes_map_size}")
@@ -274,6 +279,11 @@ pub fn build_summary_markdown(
     kv_line(mut s, "layout_unlabeled_fallback_rows", "${lay.unlabeled_rows}")
     kv_line(mut s, "overlap_pairs_compared_first_4_bundles_vs_union", "${lay.overlap_checked_pairs}")
     kv_line(mut s, "overlap_missing_or_hash_mismatches_or_faults", "${lay.overlap_missing + lay.overlap_hash_mismatches + lay.overlap_hash_faults}")
+    if lay.fault_tag_rows.len() > 0u64 {
+        s.push("\nClose fault tags:\n")
+        for fr in lay.fault_tag_rows { s.push("- ${fr}\n") }
+    }
+    s.push("\nLayout root selection: `bloody.drive.main` (the compiler CLI entry) plus up to 32 evenly spaced non-generic `Fn` full names from Ordinary candidates (`layout_names` deduplicated), passed in ONE `Qv2Roots.Named` `.Roots` query. Uninstantiated generic types have no parametric `layout_hash` (see policy above).\n")
 
     h2(mut s, "AST and text hygiene counters")
     kv_line(mut s, "ast_parse_error_files", "${ast.parse_err_files}")

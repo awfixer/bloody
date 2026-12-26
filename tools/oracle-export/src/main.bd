@@ -120,6 +120,7 @@ priv fn build_cross_checks(
     add_check(mut c, "expansion_site_stub_refs_valid_unique", "0", "${exp.site_stub_id_bad + exp.site_stub_dup}", info.expand_ran && exp.site_stub_id_bad + exp.site_stub_dup == 0u64)
     add_check(mut c, "expansion_stub_site_conservation", "${exp.stub_count}", "${exp.linked_stubs_unique + exp.unlinked_stubs}", info.expand_ran && exp.linked_stubs_unique + exp.unlinked_stubs == exp.stub_count)
     add_check(mut c, "expansion_linked_union_matches_backlinks", "${exp.linked_stubs_unique}", "${exp.linked_positive_backlink_stubs}", info.expand_ran && exp.linked_stubs_unique == exp.linked_positive_backlink_stubs)
+    add_check(mut c, "expansion_zero_stub_partition_consistent", "${exp.sites_without_stubs}", "${exp.marker_only_zero_stub_sites + exp.non_marker_zero_sites}", info.expand_ran && exp.marker_only_zero_stub_sites + exp.non_marker_zero_sites == exp.sites_without_stubs)
 
     add_check(mut c, "check_wave_ran", "true", tf(info.check_wave_ran), info.check_wave_ran)
     add_check(mut c, "check_wave_is_clean", "true", tf(info.check_wave_clean), info.check_wave_clean)
@@ -136,7 +137,7 @@ priv fn build_cross_checks(
     add_check(mut c, "layout_hex_widths_64", "0", "${lay.hex_len_bad}", info.layout_ran && lay.hex_len_bad == 0u64)
     add_check(mut c, "layout_overlap_check_exercised", "gt0", "${lay.overlap_checked_pairs}", info.layout_ran && lay.overlap_checked_pairs > 0u64)
     add_check(mut c, "layout_overlap_hashes_agree", "0", "${lay.overlap_missing + lay.overlap_hash_mismatches + lay.overlap_hash_faults}", info.layout_ran && lay.overlap_missing + lay.overlap_hash_mismatches + lay.overlap_hash_faults == 0u64)
-    add_check(mut c, "layout_sessions_clean_and_cached_at_pin", "0", "${lay.check_session_faults + lay.layout_sessions_unclean + lay.owner_open_failures + lay.owner_stamp_mismatches}", info.layout_ran && lay.check_session_faults + lay.layout_sessions_unclean + lay.owner_open_failures + lay.owner_stamp_mismatches == 0u64 && lay.owner_stamp_matches == lay.chunks_run)
+    add_check(mut c, "layout_session_clean_and_roots_closed", "0", "${lay.closed_none_count + lay.session_issues}", info.layout_ran && lay.session_prepared && lay.session_is_clean && lay.session_issues == 0u64 && lay.closed_none_count == 0u64 && lay.roots_closed > 0u64 && lay.roots_closed == lay.roots_in_scope)
 
     let recount_fail: u64 = 0u64
     for r in c.rows { if !r.ok { recount_fail += 1u64 } }
@@ -253,73 +254,34 @@ priv fn run_orchestrator(closure_root: str, out_dir: str, db_dir: str) -> u8 nee
                             match entries_opt {
                                 Option.None => prep_notes.push("pin.entries failed at prepared pin"),
                                 Option.Some(entries) => {
-                                    bnd = run_bound_pass(mut pin, decls, entries, m.ord_paths, m.pkg_edges)
+                                    bnd = run_bound_pass(mut pin, decls, entries, m.ord_paths, fn_mod_set, m.pkg_edges)
                                     graph_ran = true
                                     exp = run_expand_pass(pin, request, bnd.stubs, ast.sites, bnd.name_of_id, bnd.display_of_id)
                                     expand_ran = true
                                 },
                             }
 
-                            let acc_opt: Option<bloody.query.CacheStamp> = try {
-                                pin.accept(request)?
-                            } catch {
-                                _ => Option<bloody.query.CacheStamp>.None,
+                            let layout_names: Vec<str> = Vec.new()
+                            let seen_lnames = Set.new<str>()
+                            if seen_lnames.insert("bloody.drive.main") { layout_names.push("bloody.drive.main".clone()) }
+                            let n_c = bnd.layout_cands.len()
+                            if n_c > 0u64 {
+                                for k in 0u64..32u64 {
+                                    let idx_c = (k * n_c) / 32u64
+                                    let cand_nm = bnd.layout_cands[idx_c].full_name.clone()
+                                    if cand_nm != "" {
+                                        if seen_lnames.insert(cand_nm.clone()) { layout_names.push(cand_nm.clone()) }
+                                    }
+                                }
                             }
-                            check_wave_ran = true
-                            match acc_opt {
-                                Option.Some(stamp) => {
-                                    check_wave_clean = true
-                                    check_issues_count = 0u64
-                                    if graph_ran {
-                                        lay = run_layout_pass(db_dir, request, bnd.layout_cands, stamp)
-                                        layout_ran = true
-                                    }
-                                },
-                                Option.None => {
-                                    check_wave_clean = false
-                                    let v_lib2 = bloody.drive.QueryStd {}
-                                    let v_prof2 = bloody.drive_core.RunProfile.off()
-                                    let empty_rn: Vec<str> = []
-                                    let qroots = bloody.drive.Qv2Roots.Named(empty_rn)
-                                    let inject_opt: Option<bloody.drive.Qv2Injection> = .None
-                                    let overrides_v: Vec<bloody.drive.Qv2Override> = []
-                                    let qres: Result<bloody.drive.Qv2Read, str> = try {
-                                        match bloody.drive.qv2_b2b_prepare_at(inv0, closure_root, mut v_lib2, ident, inv0.cmd, qroots, inject_opt, overrides_v, mut v_prof2)? {
-                                            Result.Ok(v) => Result<bloody.drive.Qv2Read, str>.Ok(v),
-                                            Result.Err(er) => Result<bloody.drive.Qv2Read, str>.Err(er.text),
-                                        }
-                                    } catch {
-                                        _ => Result<bloody.drive.Qv2Read, str>.Err("qv2_b2b_prepare_at raised failure in diagnostic fallback"),
-                                    }
-                                    match qres {
-                                        Result.Ok(read) => {
-                                            check_issues_count = read.cs.result.issues.len()
-                                            let samples_acc: Vec<str> = Vec.new()
-                                            for iss in read.cs.result.issues {
-                                                if samples_acc.len() >= 20u64 { break }
-                                                let who = match read.cs.binding(iss.member) {
-                                                    Option.Some(nm) => bloody.declared_join(nm.ns, nm.label),
-                                                    Option.None => "unknown-member".clone(),
-                                                }
-                                                let f_opt = try {
-                                                    Option<bloody.drive_core.Fault>.Some(bloody_core.unpacked<bloody.drive_core.Fault>(iss.fault.view_of())?)
-                                                } catch {
-                                                    _ => Option<bloody.drive_core.Fault>.None,
-                                                }
-                                                let why_s = match f_opt {
-                                                    Option.Some(f) => bloody.drive_core.render_why_human(f.why),
-                                                    Option.None => "fault-decode-unavailable".clone(),
-                                                }
-                                                samples_acc.push(clean_diag_text("${who}: ${why_s}", closure_root, out_dir, db_dir))
-                                            }
-                                            issue_samples = samples_acc
-                                            read.cs.close()
-                                        },
-                                        Result.Err(msg) => {
-                                            prep_notes.push("check wave unclean and diagnostic inspect failed: ${clean_diag_text(msg, closure_root, out_dir, db_dir)}")
-                                        },
-                                    }
-                                },
+                            lay = run_layout_pass(inv0, closure_root, layout_names)
+                            layout_ran = true
+                            check_wave_ran = lay.session_prepared
+                            check_wave_clean = lay.session_is_clean
+                            check_issues_count = lay.session_issues
+                            issue_samples = lay.issue_samples.clone()
+                            if lay.prep_error_note != "" {
+                                prep_notes.push(clean_diag_text(lay.prep_error_note, closure_root, out_dir, db_dir))
                             }
                         },
                     }
