@@ -906,9 +906,11 @@ Original questions and defaults:
 
 ### Maintainer rulings recorded 2026-12-26 (second decision batch)
 
-The maintainer answered four consequential G2 policy questions on 2026-12-26. These
-rulings refine R9, W5/slice-6 derive handling, W10's `O-W10-6` / `E9-C-POLICY` row, and
-W10's `O-W10-5` row. They supersede earlier open-option defaults where noted. W0
+The maintainer answered eight consequential G2 policy questions on 2026-12-26. These
+rulings refine R9, W5/slice-6 derive handling, and W10's `O-W10-1`, `O-W10-2`, `O-W10-3`,
+`O-W10-5`, `O-W10-6` / `E9-C-POLICY`, and `O-W10-8` register items. They supersede earlier
+open-option defaults where noted (only two R3-review items remain open for R3, listed at
+the end of this subsection). W0
 freeze still applies: no closure source rewrite from these rulings happens during
 Phase 2; closure source rewrites run in Phase 3 after G2 lifts the freeze (or on an
 unmerged W6 pilot branch proven in CI per W6).
@@ -975,12 +977,52 @@ unmerged W6 pilot branch proven in CI per W6).
      (slice 10 / freestanding). W7 records the exact pinned link profile and sysroot
      inputs used for `bdc2 == bdc3` byte equality.
 
-**Still open for G2/R3 maintainer review (not decided by this batch):** W10 register items
-`O-W10-1` (x86-64-first wording vs arm64 release lanes; W10 default one Bloody-written
-backend with x86-64 first and AArch64 native lanes through the same pipeline), `O-W10-2`
-(non-release cross targets and wasm), `O-W10-3` (native `.eh_frame`/Mach-O unwind format),
-`O-W10-8` (`BDC_BACKEND` / `--backend` selector spelling), and at R3 review `O-W10-4`
-(non-default developer sanitizer lane) and `O-W10-7` (auxiliary diagnostic tool exceptions).
+5. **`O-W10-1` backend target scope — x86-64 first + arm64 required for R3 bar 4.**
+   - Maintainer's selected option: **"x86-64 first + arm64 for R3 (Recommended)"**.
+   - One Bloody-written native backend (no LLVM/LLD) with x86-64 first implementation
+     order (D8), and AArch64 native lowering required through the same pipeline for
+     R3 bar 4 (reusing `compiler/asm/arm64.bd` / `lower_arm64.bd` and Mach-O/ELF writers).
+     R7's "x86-64" wording records first-target order, not an arm64 exclusion from R3.
+     R3 bar 4's 4 release-matrix native lanes (including `linux-arm64` and `macos-arm64`)
+     stand unchanged.
+
+6. **`O-W10-2` cross and wasm scope — wasm32 native object writer by R3 (overrides W10 wasm-LLVM-exception default).**
+   - Maintainer's selected option: **"4 targets + wasm native by R3"**.
+   - Verbatim scope: same 4 release-matrix targets at R3, but wasm32 must also exit LLVM
+     by R3/cutover, which requires implementing a **native wasm32 object writer before
+     cutover** (adds a 5th native object format to the cutover critical path).
+   - W10's earlier recommendation to retain a wasm32 LLVM lane as a named G2 exception is
+     superseded. W10's `E7-R3-BARS` exit condition and R3 gate table include a green
+     native wasm32 object-writer lane and removal of the wasm LLVM codegen path by R3.
+   - Non-release cross targets outside the release matrix (`macos-x86_64`,
+     `Aarch64Windows`, mobile variants) are not part of R3 bars and follow W10's post-R3
+     default: native paths after R3, with LLVM cross-target fallback only during the
+     transition.
+
+7. **`O-W10-3` native unwind format — native DWARF CFI plus frame-chain walker.**
+   - Maintainer's selected option: **"Native DWARF CFI + walker (Recommended)"**.
+   - Native backend emits native DWARF `.eh_frame` CFI on ELF (and Mach-O unwind sections
+     on arm64) generated from shared frame layout (`compiler/codegen/frame_layout.bd`),
+     plus a compact signal-safe frame-chain walker on an alternate stack for crash
+     handlers, so external debuggers/profilers and signal traces agree without LLVM.
+
+8. **`O-W10-8` backend selector — `BDC_BACKEND` and `--backend` flag.**
+   - Maintainer's selected option: **"BDC_BACKEND + --backend flag (Recommended)"**.
+   - Adopt `BDC_BACKEND=llvm|native` and `--backend=llvm|native`. An explicit request never
+     silently falls back to LLVM on failure. Default stays `llvm` during transition until
+     R3 cutover, then becomes `native`. `BDC_DEV_BACKEND` remains a dev-provider debug knob
+     retired after `E7`. W7 and R4 pin both comparison arms explicitly (`llvm` vs
+     `native`) so ambient defaults cannot confound comparisons, and pin the selector value
+     identically for `bdc2` and `bdc3` in fixed-point checks. Stage-0 `bdc0` itself takes no
+     `--backend` flag (D19: native x86-64 only in `stage0/`).
+
+**Still open (R3 review only — nothing left open at G2):** after this batch, every
+G2-gated policy question in W10's register is decided. Only the two items W10 explicitly
+assigns to R3 review remain open: `O-W10-4` (whether to retain a non-default developer
+sanitizer lane using Clang strictly as sanitizer instrumentation at R3) and `O-W10-7`
+(whether to allow maintainer-listed optional diagnostic LLVM tool exceptions such as
+`llvm-mca` in R3 review notes). Neither affects `bdc` codegen, linking, or self-host
+equality.
 
 ---
 
