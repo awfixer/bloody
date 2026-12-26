@@ -1,7 +1,8 @@
 //! Parser for the W3 spike subset. Functions have no parameters; bodies hold `let`
-//! statements, expression statements (calls), and an optional tail expression. A
-//! statement may end with `;` or with the next token, as the guide's examples do.
-//! Effects are parsed into `Fn.needs` and checked by `check.zig`.
+//! statements, expression statements (calls and postfix `?` on calls), and an optional tail
+//! expression. A statement may end with `;` or with the next token, as real Bloody allows.
+//! Effect and failure rows are parsed into `Fn.needs` and `Fn.fails` and checked by
+//! `check.zig`. Postfix `?` binds tighter than `*` and `+` and produces `Expr.propagate`.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -19,6 +20,7 @@ pub const Expr = union(enum) {
     string: struct { bytes: []const u8, line: u32, col: u32 },
     binary: struct { op: BinOp, lhs: *const Expr, rhs: *const Expr, line: u32, col: u32 },
     call: struct { callee: []const u8, args: []const *const Expr, line: u32, col: u32 },
+    propagate: struct { inner: *const Expr, line: u32, col: u32 },
 };
 
 pub const Stmt = union(enum) {
@@ -36,6 +38,7 @@ pub const Fn = struct {
     is_pub: bool,
     ret: ?[]const u8,
     needs: []const []const u8,
+    fails: []const []const u8,
     body: Block,
     line: u32,
     col: u32,
@@ -122,16 +125,24 @@ fn parseFn(p: *Parser) Error!Fn {
     }
 
     var needs: std.ArrayList([]const u8) = .empty;
-    if (p.peekKind() == .kw_needs) {
-        _ = p.advance();
-        _ = try p.expect(.lbrace, "'{' after 'needs'");
+    var fails: std.ArrayList([]const u8) = .empty;
+    var seen_needs = false;
+    var seen_fails = false;
+    while (p.peekKind() == .kw_needs or p.peekKind() == .kw_fails) {
+        const is_needs = p.peekKind() == .kw_needs;
+        const row_kw = p.advance();
+        if (is_needs and seen_needs) return p.fail(row_kw, "at most one 'needs' clause");
+        if (!is_needs and seen_fails) return p.fail(row_kw, "at most one 'fails' clause");
+        if (is_needs) seen_needs = true else seen_fails = true;
+        _ = try p.expect(.lbrace, "'{' after effect or failure keyword");
+        const list = if (is_needs) &needs else &fails;
         while (p.peekKind() != .rbrace) {
-            try needs.append(p.arena, try parsePath(p));
+            try list.append(p.arena, try parsePath(p));
             if (p.peekKind() == .comma) {
                 _ = p.advance();
             } else break;
         }
-        _ = try p.expect(.rbrace, "'}' closing the needs list");
+        _ = try p.expect(.rbrace, "'}' closing the effect or failure list");
     }
 
     const body = try parseBlock(p);
@@ -140,6 +151,7 @@ fn parseFn(p: *Parser) Error!Fn {
         .is_pub = is_pub,
         .ret = ret,
         .needs = needs.items,
+        .fails = fails.items,
         .body = body,
         .line = kw.line,
         .col = kw.col,
@@ -201,13 +213,22 @@ fn parseExpr(p: *Parser) Error!*const Expr {
 }
 
 fn parseTerm(p: *Parser) Error!*const Expr {
-    var lhs = try parsePrimary(p);
+    var lhs = try parsePostfix(p);
     while (p.peekKind() == .star) {
         const op = p.advance();
-        const rhs = try parsePrimary(p);
+        const rhs = try parsePostfix(p);
         lhs = try p.node(.{ .binary = .{ .op = .mul, .lhs = lhs, .rhs = rhs, .line = op.line, .col = op.col } });
     }
     return lhs;
+}
+
+fn parsePostfix(p: *Parser) Error!*const Expr {
+    var e = try parsePrimary(p);
+    while (p.peekKind() == .question) {
+        const q = p.advance();
+        e = try p.node(.{ .propagate = .{ .inner = e, .line = q.line, .col = q.col } });
+    }
+    return e;
 }
 
 fn parsePrimary(p: *Parser) Error!*const Expr {
@@ -290,14 +311,14 @@ fn unescape(p: *Parser, t: lex.Token) Error![]const u8 {
     return out.items;
 }
 
-test "parses the hello program's shape" {
+test "parses the hello program's shape with fails and question mark" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const a = arena_state.allocator();
     var diag: lex.Diag = .{};
     const src =
-        \\pub fn main() -> u8 needs { std.sys.Stdio } {
-        \\    std.sys.Stdio.write_out("hello, bloody\n")
+        \\pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+        \\    std.sys.Stdio.write_out("hello, bloody\n")?
         \\    let answer = 40 + 2
         \\    answer - 42
         \\}
@@ -310,10 +331,36 @@ test "parses the hello program's shape" {
     try std.testing.expectEqualStrings("u8", f.ret.?);
     try std.testing.expectEqual(@as(usize, 1), f.needs.len);
     try std.testing.expectEqualStrings("std.sys.Stdio", f.needs[0]);
+    try std.testing.expectEqual(@as(usize, 1), f.fails.len);
+    try std.testing.expectEqualStrings("std.sys.IoError", f.fails[0]);
     try std.testing.expectEqual(@as(usize, 2), f.body.stmts.len);
     try std.testing.expect(f.body.tail != null);
-    try std.testing.expectEqualStrings("std.sys.Stdio.write_out", f.body.stmts[0].expr.call.callee);
-    try std.testing.expectEqualStrings("hello, bloody\n", f.body.stmts[0].expr.call.args[0].string.bytes);
+    const pr = f.body.stmts[0].expr.propagate;
+    const line2 = "    std.sys.Stdio.write_out(\"hello, bloody\\n\")?";
+    const q_col: u32 = @intCast(std.mem.indexOf(u8, line2, "?").? + 1);
+    try std.testing.expectEqual(@as(u32, 2), pr.line);
+    try std.testing.expectEqual(q_col, pr.col);
+    try std.testing.expectEqualStrings("std.sys.Stdio.write_out", pr.inner.call.callee);
+    try std.testing.expectEqualStrings("hello, bloody\n", pr.inner.call.args[0].string.bytes);
+}
+
+test "parses fails before needs with semicolon, and rejects duplicate rows" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var diag: lex.Diag = .{};
+    const m = try parseText(a, "fn main() fails { std.sys.IoError } needs { std.sys.Stdio } { std.sys.Stdio.write_out(\"x\")?; }", &diag);
+    const f = m.funcs[0];
+    try std.testing.expect(f.ret == null);
+    try std.testing.expectEqual(@as(usize, 1), f.fails.len);
+    try std.testing.expectEqual(@as(usize, 1), f.needs.len);
+    try std.testing.expectEqual(@as(usize, 1), f.body.stmts.len);
+    try std.testing.expect(f.body.tail == null);
+    try std.testing.expect(f.body.stmts[0].expr.* == .propagate);
+
+    try std.testing.expectError(error.SyntaxError, parseText(a, "fn main() fails { std.sys.IoError } fails { std.sys.IoError } {}", &diag));
+    try std.testing.expectEqualStrings("expected at most one 'fails' clause, found 'fails'", diag.message);
+    try std.testing.expectError(error.SyntaxError, parseText(a, "fn main() needs { std.sys.Stdio } needs { std.sys.Stdio } {}", &diag));
 }
 
 test "reports the first token it cannot place" {

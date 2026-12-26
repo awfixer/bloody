@@ -1,6 +1,7 @@
-//! Tokenizer for the W3 spike subset. It accepts the surface syntax of the guide's
-//! examples (`pub fn main() -> u8 needs { ... } { ... }`, `let`, integer arithmetic,
-//! string literals). Anything else is a diagnostic, never a silent skip.
+//! Tokenizer for the W3 spike subset. It accepts the surface syntax of real hello-world
+//! Bloody (`pub fn main() -> u8 needs { ... } fails { ... } { ... }`, `let`, integer
+//! arithmetic, string literals, and postfix `?` on `write_out`). Anything else is a
+//! diagnostic, never a silent skip.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -10,6 +11,7 @@ pub const Kind = enum {
     kw_fn,
     kw_let,
     kw_needs,
+    kw_fails,
     ident,
     int,
     string,
@@ -20,6 +22,7 @@ pub const Kind = enum {
     comma,
     semi,
     dot,
+    question,
     eq,
     arrow,
     plus,
@@ -48,6 +51,7 @@ fn keyword(word: []const u8) ?Kind {
     if (std.mem.eql(u8, word, "fn")) return .kw_fn;
     if (std.mem.eql(u8, word, "let")) return .kw_let;
     if (std.mem.eql(u8, word, "needs")) return .kw_needs;
+    if (std.mem.eql(u8, word, "fails")) return .kw_fails;
     return null;
 }
 
@@ -123,6 +127,7 @@ pub fn tokenize(arena: Allocator, src: []const u8, diag: *Diag) Error![]const To
                 ',' => .comma,
                 ';' => .semi,
                 '.' => .dot,
+                '?' => .question,
                 '=' => .eq,
                 '+' => .plus,
                 '-' => .minus,
@@ -149,6 +154,18 @@ test "tokenizes the hello program" {
     for (want, toks) |k, t| try std.testing.expectEqual(k, t.kind);
     try std.testing.expectEqual(@as(u32, 1), toks[0].line);
     try std.testing.expectEqual(@as(u32, 1), toks[0].col);
+}
+
+test "tokenizes fails and postfix question mark" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var diag: Diag = .{};
+    const toks = try tokenize(a, "fails { std.sys.IoError } f()?;", &diag);
+    const want = [_]Kind{ .kw_fails, .lbrace, .ident, .dot, .ident, .dot, .ident, .rbrace, .ident, .lparen, .rparen, .question, .semi, .eof };
+    try std.testing.expectEqual(want.len, toks.len);
+    for (want, toks) |k, t| try std.testing.expectEqual(k, t.kind);
+    try std.testing.expectEqual(@as(u32, 30), toks[11].col);
 }
 
 test "reports interpolation and unknown bytes as diagnostics" {

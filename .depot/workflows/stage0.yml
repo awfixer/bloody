@@ -65,8 +65,130 @@ jobs:
         with:
           target: x86_64-linux
       - name: Unit tests for every spike stage
-        run: zig build test-spike
+        run: |
+          set -euo pipefail
+          zig build test-spike
+          zig test bootstrap/spike/src/main.zig
       - name: Build the spike
         run: zig build spike
       - name: Compile hello, run it, and compare stdout and the exit status
         run: sh bootstrap/spike/run-hello.sh zig-out/bin/bdc0-spike "$RUNNER_TEMP/spike-out"
+      - name: Inspect spike ELF sizes, headers, relocations, and disassembly
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/spike-out"
+          stat -c '%n: %s bytes' "$out/program.o" "$out/program"
+          sha256sum "$out/program.o" "$out/program"
+          echo "== readelf -h -l program =="
+          readelf -h -l "$out/program"
+          echo "== readelf -h -S -s -r program.o =="
+          readelf -h -S -s -r "$out/program.o"
+          echo "== objdump -d program =="
+          objdump -d "$out/program"
+          echo "== objdump -dr program.o =="
+          objdump -dr "$out/program.o"
+      - name: Closed stdout makes the spike binary exit non-zero
+        run: |
+          set -euo pipefail
+          prog="$RUNNER_TEMP/spike-out/program"
+          test -x "$prog"
+          set +e
+          ( exec 1>&-; exec "$prog" ) 2>"$RUNNER_TEMP/spike-closed-stderr.txt"
+          rc=$?
+          set -e
+          echo "spike program with stdout closed exited with status $rc (expected 1)"
+          [ "$rc" -eq 1 ] || { echo "::error::expected exit status 1 with stdout closed, got $rc"; exit 1; }
+
+  real-hello:
+    name: real-hello (hello.bd through bdc-final parser, checker, codegen)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Free runner disk space
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Build bdc-final
+        id: bdc
+        uses: ./.depot/actions/build-bdc-final
+        with:
+          output: ${{ runner.temp }}/bdc-final/bdc
+          jobs: '3'
+      - name: Install clang-23, lld-23, and libclang-rt-23-dev
+        uses: ./.depot/actions/install-clang-23
+        with:
+          packages: 'clang-23 lld-23 libclang-rt-23-dev'
+          use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+      - name: Real bdc-final checks, builds, and runs hello.bd
+        env:
+          BDC_STD_STORE: '0'
+          BDC_OBJ_CACHE: '0'
+        run: |
+          set -euo pipefail
+          repo=$(pwd)
+          bdc="${{ steps.bdc.outputs.path }}"
+          ws="$RUNNER_TEMP/real-hello-ws"
+          rm -rf "$ws"
+          mkdir -p "$ws/app/src"
+          cp -R std "$ws/std"
+          cp "$repo/bootstrap/spike/hello/hello.bd" "$ws/app/src/main.bd"
+          printf 'Package {\n    name: "spike_hello"\n    src: "src"\n    entry: "main"\n}\n' > "$ws/app/package.bd"
+          printf 'Workspace { members: ["std", "app"] }\n' > "$ws/workspace.bd"
+
+          orig_sum=$(sha256sum "$repo/bootstrap/spike/hello/hello.bd" | awk '{print $1}')
+          copy_sum=$(sha256sum "$ws/app/src/main.bd" | awk '{print $1}')
+          echo "committed hello.bd sha256: $orig_sum"
+          echo "staged src/main.bd sha256: $copy_sum"
+          [ "$orig_sum" = "$copy_sum" ] || { echo "::error::staged hello.bd differs from committed file"; exit 1; }
+          cmp "$repo/bootstrap/spike/hello/hello.bd" "$ws/app/src/main.bd"
+
+          cd "$ws"
+          "$bdc" --version
+          clang-23 --version | sed -n '1p'
+          "$bdc" load --stage-only .
+          "$bdc" --frozen check app/src/main.bd
+          "$bdc" --frozen check main
+          "$bdc" --frozen build --dev main -o "$RUNNER_TEMP/real-hello-bin"
+
+          real_bin="$RUNNER_TEMP/real-hello-bin"
+          test -x "$real_bin"
+          real_status=0
+          "$real_bin" > "$RUNNER_TEMP/real-stdout.txt" || real_status=$?
+          if [ "$real_status" -ne 0 ]; then
+            echo "::error::real binary exited with status $real_status, expected 0"
+            exit 1
+          fi
+          cmp "$repo/bootstrap/spike/hello/expected.txt" "$RUNNER_TEMP/real-stdout.txt"
+          diff -u "$repo/bootstrap/spike/hello/expected.txt" "$RUNNER_TEMP/real-stdout.txt"
+          echo "real hello: stdout matches expected.txt and the exit status is 0"
+          cat "$RUNNER_TEMP/real-stdout.txt"
+
+          set +e
+          ( exec 1>&-; exec "$real_bin" ) 2>"$RUNNER_TEMP/real-closed-stderr.txt"
+          real_rc=$?
+          set -e
+          echo "real binary with stdout closed exited with status $real_rc (expected non-zero)"
+          cat "$RUNNER_TEMP/real-closed-stderr.txt" || true
+          [ "$real_rc" -ne 0 ] || { echo "::error::expected non-zero exit with stdout closed, got 0"; exit 1; }
+
+          real_size=$(stat -c '%s' "$real_bin")
+          echo "real binary size: $real_size bytes"
+          real_bin_sum=$(sha256sum "$real_bin" | awk '{print $1}')
+          {
+            echo "## W3 real hello verification"
+            echo ""
+            echo "- Commit: \`${{ github.sha }}\`"
+            echo "- bdc-final version: \`${{ steps.bdc.outputs.version }}\`"
+            echo "- bdc-final sha256: \`${{ steps.bdc.outputs.sha256 }}\`"
+            echo "- hello.bd sha256 (byte-identical staged copy): \`$orig_sum\`"
+            echo "- Real binary size: $real_size bytes (sha256 \`$real_bin_sum\`)"
+            echo "- Normal run: exit 0, stdout equals expected.txt"
+            echo "- Stdout closed run: exit $real_rc"
+          } >> "$GITHUB_STEP_SUMMARY"
