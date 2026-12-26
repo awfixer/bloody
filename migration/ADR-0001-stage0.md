@@ -136,11 +136,30 @@ Measured results:
   `call`), `R_X86_64_PC32` and `R_X86_64_PLT32` relocations patched as `S + A - P` checked
   to 32 bits, entry `_start`, syscalls `{write (1), exit_group (231)}`.
 - **Phase 3 estimate implication (plan W3 finding):** spike timings measure a single tiny
-  function and are not extrapolated to 1,529 files. Effort implications come from (i) the
-  measured size of a working end-to-end slice (~1.6k Zig lines for 19 instructions and a
-  tiny subset), (ii) W1's measured construct weights (`bootstrap/inventory/summary.md`),
-  and (iii) W6's reduction targets — informing Q12 slice effort ranges (S/M/L) in the G2
-  report.
+  function and are not extrapolated to closure scale. Effort implications come from (i) the
+  measured size of a working end-to-end slice (~1.6k Zig lines for the original 19 encoder
+  forms; W3 real-hello extension on PR #10 uses 22 forms with `test rax, rax`, `js rel32`,
+  `jmp rel32`), (ii) W1's now-committed parser-measured construct weights
+  (`bootstrap/inventory/summary.md`, PR #11 head `3558da47`), and (iii) W6's reduction
+  targets — informing Q12 slice effort ranges (S/M/L) in the G2 report.
+- **W1 parser-based closure inventory measured and CI-verified (PR #11, head `3558da47`,
+  2026-12-26):** `closure-inventory` green on push run `ps_qs7f0lpfjt` (attempt
+  `d4mv33x9fm`) and PR run `ptcrtk9nm3` (attempt `djtqkf8697`), each passing a two-run
+  `diff -r` determinism gate and committed-baseline `diff -u` gate on all 7 generated files
+  in `bootstrap/inventory/`, with 0 parse errors, 0 lex errors, and 0 internal cross-check
+  errors. The filename scope is **1,529 files** = **1,523 non-manifest modules**
+  (`bloody.parse`, `row_kind = module`) + **6 `package.bd` manifests**
+  (`bloody.parse_data_expr`, `row_kind = manifest`), including the 2 `*_spec.bd` files.
+  `LoadPurpose.Ordinary` production module graph is **1,520 modules** — exact set bridge:
+  1,523 filename modules − 4 `.Test`-batch modules (`compiler/bind_spec.bd`,
+  `compiler/resolve/resolve_spec.bd`, `compiler/syntax/tests.bd`,
+  `pkg/verify/verify_walks.bd`) + 1 `compiler/eval/interp_test.bd` (ends `_test.bd` so the
+  filename filter omits it, yet claimed by `eval` batch under `Ordinary` because explicit
+  batches do not run implicit test-file splitting) = 1,520. All 20 `test_items` on the
+  1,523-module filename scope sit in 3 of those 4 `.Test` files; `Ordinary` has **0**
+  `test_items`. ROADMAP's earlier `1,527 / 935,062` baseline bridge is also exact in
+  `summary.md` (`1,527` `_spec`-excluded files + `2` `_spec.bd` files = `1,529`; lines
+  bridge exactly with the 4 named post-snapshot edits and 47 no-trailing-newline files).
 - **Extended spike input verified by both `bdc0-spike` and real `bdc-final` (2026-12-26,
   PR #10 / `PHASE-2-SPIKE.md`):** the maintainer approved closing section 11's parser,
   `fails`, and argument-coercion gaps. `hello.bd` is now the exact real Bloody input
@@ -236,13 +255,20 @@ to that choice so stage-0 does not paint production into a corner:
 4. **The four R3 exit bars (all must hold before LLVM/LLD removal):**
    - Stage equality holds with the Zig backend (`bdc2 == bdc3` per R8, or W7 named
      semantic fallback where byte equality is proven impossible).
-   - The full `compiler-tests` suite passes on it (no skipped closure tests without an
-     approved exception row in `bootstrap/oracle/DIFFS.md`).
+   - The full core `compiler-tests` suite passes on it (no skipped closure tests without
+     an approved exception row in `bootstrap/oracle/DIFFS.md`). Core scope excludes the
+     C-source-compiling fixture tests that the maintainer's 2026-12-26 foreign-C decision
+     places in opt-in external-tool test lanes outside core/default graphs (explicit
+     policy scope, not silent waivers — see C-source policy bullet in section 11).
    - Runtime performance is within **10% of LLVM** (`T_zig <= 1.10 × T_llvm`) on the R10
      benchmark set (everyday benchmarks), measured under the W7 pinned environment by
-     the W10 performance harness (`bootstrap/backend/DESIGN.md` defines the exact
-     workload and measurement protocol, because today's `everyday-bench` CI job builds
-     and tests three apps without timing them).
+     the W10 performance harness (`bootstrap/backend/DESIGN.md` and machine-checked
+     `bootstrap/backend/perf-harness.tsv` specify the three offline deterministic
+     Bloody driver workloads on `etl`, `todobackend`, and `webhook-hub` and the `bbench`
+     ABBA protocol: parity clean, median ratio `R <= 1.10` AND one-sided 95% bootstrap
+     upper bound `R_hi95 <= 1.10`, native runtime/std Phase B on both arms, and unequal
+     binary hashes, because today's `everyday-bench` CI job builds and tests three apps
+     without timing them).
    - Every target in the release matrix has a green Zig-backend lane (compiler release
      matrix targets and their triples are enumerated in `bootstrap/backend/DESIGN.md`;
      x86-64-only emission is slice 7's start, not the R3 end state — arm64 lanes require
@@ -427,29 +453,85 @@ Output contract (machine-checked in W7):
 ### Special handling required for closure (cross-reference to W5 and slice 7)
 
 - **Intrinsics:** closure declarations of the form `fn ... = @intrinsic("name")` are
-  counted by W1 (`intrinsic_decls` per file and `bootstrap/inventory/intrinsics.tsv` per
-  intrinsic name — research count ~874 bindings across ~154 names before W1 baseline;
-  W1 baseline numbers supersede research estimates in `summary.md`). `bdc0` implements
-  every intrinsic name present in the matrix's implement rows directly in Zig codegen
-  (lowering to native instructions, layout queries, or direct runtime helpers); any
-  intrinsic without native lowering is a dialect-matrix finding, never an LLVM fallback.
-  `@target_feature` attributes affecting CPU feature selection are part of W5's codegen
-  matrix rows.
+  measured by W1 (`bootstrap/inventory/intrinsics.tsv` and `intrinsic_decls` in
+  `closure.tsv`): **874** declarations across **153** distinct names (**851** in `std/`,
+  **23** in `compiler/`; all 153 names belong to the 169-variant `IntrinsicId` registry;
+  `= @intrinsic` sets `SurfaceItem.intrinsic` with `Sig` item kind and 0 `attrs` entries).
+  `bdc0` implements every intrinsic name present in the matrix's implement rows directly
+  in Zig codegen (lowering to native instructions, layout queries, or direct native
+  runtime helpers — no libc `memcpy` calls under R9); any intrinsic without native
+  lowering is a dialect-matrix finding, never an LLVM fallback. `@target_feature`
+  attributes have **0** non-test closure uses (`attr_target_feature` = 0 in W1), so
+  `@target_feature` is an `exclude` row proven by W1's 0 count in W5's matrix.
+- **Derive and comptime expansion (maintainer-confirmed hybrid strategy, 2026-12-26):**
+  W1 measured **4,231** `derive` path attributes (**4,095** call-form `@derive(...)` plus
+  **136** empty stub attributes on `DerivedImpl` items), **6,699** positional family args
+  plus **136** stub targets = **6,835** family references across **33** raw written
+  spellings mapping to **24** canonical families in W1's `derive-families.tsv`
+  (`canonical_family` column). `Copy` alone is **3,253** family references and is a
+  structural ownership marker (sets `DeclOwnership.Copy` in resolve; emits no impl).
+  Per maintainer decision 2026-12-26, stage-0 uses the **hybrid native + pre-expand**
+  strategy: (a) `Copy` = native ownership flag in `bdc0` (no VM, no generated impl);
+  (b) simple structural families (`Eq`, `Hash`, `Ord`, `Show`, `Default`, `BitFlags`) =
+  native Zig structural generators in Phase 3 slice 6, checked against `bdc-final`
+  expansion dumps from W1a (`bootstrap/oracle/exports/`); (c) complex, `quote`/`std.meta`,
+  and multi-output families (`Tokens`, `BirIds`, `Pack`, `Json`, `Canon`, `MapIds`,
+  `SoA`, `Reflect`, `MetaCatalog`, etc.) = `pre-expand` into closure source in Phase 3
+  slice 6. Consequently `bdc0` needs **no BIR/`std.meta` interpreter** for derive
+  expansion. Quote/splice grammar itself is still `implement` in parser (slice 2) and
+  `quote` lowers to ordinary runtime meta-value construction in codegen (slice 7) so
+  deriver functions in closure source compile into `bdc1` for `bdc1`'s own use. Absent
+  comptime constructs are proven absent by W1: no `comptime` keyword/block (0 AST blocks;
+  compile-time surfaces are `const` initializers — 7,474 `Const` items — `@derive`/
+  `@deriver` — 30 `@deriver` trait headers — and `quote`/`$` splice).
 - **Inline asm / native instruction subset (R5):** native encoder in `stage0/` covers the
   closure's used subset enumerated by W1 and fixed in W5's matrix. Instructions outside
   that subset fail compilation with a named unsupported-instruction diagnostic (finding,
   not silent fallback). `black_box` (`BirOp.BlackBox`) is an optimizer barrier that maps
   to register-preserving data movement, not inline asm text.
-- **C symbols and C FFI:** `extern service` declarations bind C symbols via
-  `SurfaceItem.extern_binding` (`SurfaceSymbol` name, variadic index, `@ptr` mask). The
-  number of `extern service` declarations and ops in the closure is in W1's
-  `closure.tsv` / `summary.md`. How `bdc0` links those symbols without violating R9's
-  static no-libc rule for stage-0 output is an explicit W5 dialect decision per row
-  (`bootstrap/dialect/MATRIX.tsv` C FFI rows: implement syscall-backed freestanding shim
-  vs rewrite source away from libc for the bootstrap dialect vs link freestanding runtime
-  objects built without LLVM). No silent reliance on host glibc dynamic linking is
-  assumed for `bdc0` output. (Production `bdc1` during transition may still use LLVM/libc
-  under W10's ledger until R3 holds.)
+- **C symbols, C FFI, and the R9 no-libc path (maintainer decision 2026-12-26):**
+  `extern service` declarations bind symbols via `SurfaceItem.extern_binding`
+  (`SurfaceSymbol` name, `variadic_from`, `ptr_params`). W1 measured **132** `extern service`
+  declarations (**102** shareable, **30** nonshareable) and **702** extern operations in
+  `ffi-kinds.tsv` (**603** plain, **80** indirect, **19** `c_symbol`, **0** ObjC; **39**
+  variadic, **0** `@ptr` param ops; parser folds binding attrs into `SurfaceSymbol`, which
+  is why `ffi-kinds.tsv` and not raw `attributes.tsv` proves these counts). R9 static
+  no-libc output of `bdc0` (i.e. **`bdc1`**, the executable `bdc0` emits) is now settled by
+  maintainer decision 2026-12-26 (**"Rewrite syscall seams in source"**): in Phase 3
+  (before/at slice 7, after G2 lifts the W0 freeze) the C extern syscall seams in `std/rt`
+  and `std/os` are rewritten in closure source to a dedicated **syscall intrinsic** and a
+  **native thread-spawn abstraction** (replacing libc `pthread_create` and variadic C
+  `"syscall"` imports as well as libc allocation/file/clock/errno imports), so `bdc1`
+  links static with raw syscalls and **no C shim layer and no libc**. W5 `MATRIX.tsv`
+  records these syscall-seam rows as `rewrite`. The other extern-binding kinds do not
+  import libc symbols: `indirect` (80 ops) calls function pointers passed in `fp` and is
+  `implement` native indirect-call codegen; `c_symbol` (19 ops) takes the address of
+  Bloody `@c_fn` functions compiled into the program and is `implement` native symbol
+  addressing. `@export` (10 sites, all `pkg/diff/ffi.bd`) and `@c_fn` (24 sites, 8
+  `signal_safe: true`) are `implement` native C-ABI definitions kept as link roots.
+  `extern service` declaration syntax and typechecking itself is still `implement` in
+  parser/checker so closure sources parse and check before and during the rewrite.
+- **Foreign C source files (`c_sources`) policy (maintainer decision 2026-12-26):**
+  maintainer chose **"Ban C sources in core builds"** (`O-W10-6` / `E9-C-POLICY`): core
+  `bdc` never invokes a C compiler under any flag. All 7 `c_sources` manifests and C
+  header probes move out of default/core package graphs into opt-in external-tool lanes
+  only, and C oracle probes stay in explicit non-core compat/oracle test lanes. C-string
+  fixture tests in `.Test` batches that shell out to compile C move to opt-in non-core
+  external-tool test lanes as well. This resolves the D12-vs-R7 foreign-C tension
+  strictly in core: after R3/cutover Clang/libLLVM neither compiles Bloody code or LLVM IR
+  nor compiles C sources for core builds. D12's bundled Clang remains part of the pinned
+  Zig toolchain archive contents only (unused by `bdc0` codegen/link per D19/R1 and
+  confined to opt-in non-core external C tooling). `__clang__` compatibility macros in
+  emitted C headers only concern external C consumers in those opt-in lanes.
+- **Production native link policy (maintainer-confirmed `O-W10-5`, 2026-12-26):**
+  distinct from R9's static no-libc rule for `bdc0`-emitted `bdc1`, the production
+  Bloody-written native backend's Linux link default is **L-B dynamic PIE** against OS
+  glibc `.so` sysroot libraries (AlmaLinux 8 glibc 2.28 compatibility) emitted by the
+  Bloody native linker (no clang/lld, native runtime objects linked directly in, and the
+  identical OS glibc on both R4 performance arms), with **L-A static raw-syscall**
+  profile developed alongside (slice 10 / freestanding). Stage equality `bdc2 == bdc3`
+  (R8) compares two compilers built by that same native backend under one pinned link
+  profile and environment recorded in W7's plan.
 - **TLS and runtime symbols:** `__bloody_rt_tls` (~140 closure references noted in spike
   report section 9) and `__bloody_*` runtime symbols (`std/rt/mem.bd` root slots, runtime
   entry init like `__bloody_rt_init`, trap/failure runtime entry points) must be handled
