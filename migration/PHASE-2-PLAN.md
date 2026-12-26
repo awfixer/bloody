@@ -400,8 +400,8 @@ criteria. Acceptance criteria are checkable, as D18 requires.
     first. Add `aarch64-macos`, `x86_64-windows` as entries marked "not yet
     gated" (D8 says later).
   - Document the trusted base in `bootstrap/TRUST.md`. Stage-0's trusted base is
-    Zig 0.17.1 alone (D19): no Clang, no LLD, and no C compiler in the stage-0
-    path. Host libc is recorded only where the runtime needs it. D15 lists
+    Zig 0.17.1 alone (D19): no Clang, no LLD, no C compiler, and no libc in the
+    stage-0 path (R9: static executable, raw syscalls). D15 lists
     bundled Clang and lld as part of the trusted base for the migration tooling
     and the seed path; stage-0 narrows that. Record the `BDC_CC` override as a
     knob that the production compiler (`bdc1`) uses, not stage-0.
@@ -665,7 +665,8 @@ are still unbuilt, so that nobody can move the goalposts later.
   - CI check: the ledger matches the tree. A new LLVM or LLD use with no row
     fails the job, and a row whose use is gone fails the job.
   - Performance harness for R4: compare the Zig backend against LLVM on the
-    `bench/` set, under the W7 pinned environment. The harness is defined here and
+    everyday benchmarks (R10, the set the `everyday-bench` job runs), under the W7
+    pinned environment. The harness is defined here and
     runs in CI once the Zig backend exists.
 - **Outputs:** the backend design (`bootstrap/backend/DESIGN.md`), the ledger,
   the CI check, and the performance-harness definition.
@@ -796,6 +797,8 @@ the answer column governs.
 | R5 | Inline asm: native encoder for the closure's used subset |
 | R6 | Answered: `bdc2` is built by `bdc1` with the Bloody-written Zig backend too, so `bdc1` must contain that backend before slice 9 |
 | R7 | Answered: "the Zig backend" for the production compiler is the native backend written in Bloody (no LLVM, no LLD). It is not a call to Zig's toolchain |
+| R9 | Answered: stage-0 output is a static executable with no libc; the runtime makes raw syscalls, and the spike records the syscall set |
+| R10 | Answered: "the bench/ set" for the LLVM comparison is the everyday benchmarks (the `everyday-bench` job) |
 | R8 | Answered: the self-host fixed point is `bdc2 == bdc3`, both built by the Bloody compiler. `bdc1` is a bootstrap build only |
 | Q10 | C5 and C6 close before W1 starts (section 6) |
 | Q11 | Oracle exports are a new package, W1a, with an owner |
