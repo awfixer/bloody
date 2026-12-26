@@ -32,8 +32,10 @@ the stored binary and its provenance file and checks that a clean rebuild from t
 tree equals the stored bytes. `build.zig` must therefore:
 
 - install the stage-0 executable under the name `bdc0` via `b.addInstallArtifact` on the
-  default `install` step (so `zig build -Dtarget=x86_64-linux -Doptimize=safe --seed=0`
-  installs `<prefix>/bin/bdc0`);
+  default `install` step (so `zig build -Dtarget=x86_64-linux -Doptimize=safe -Dstrip=true --seed=0`
+  installs `<prefix>/bin/bdc0`), and declare
+  `b.option(bool, "strip", "Omit debug symbols")` passed to the module's `.strip` field so
+  `-Dstrip=true` is accepted;
 - keep every stage-0 Zig source module under `stage0/` (so `git rev-parse HEAD:stage0`
   binds the full stage-0 source input set);
 - keep `build.zig` and `build.zig.zon` in sync with the binary (`build_zig_blob` and

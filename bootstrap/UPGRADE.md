@@ -20,8 +20,7 @@ step is reviewable, and the pin, the build check, and the trusted-base text chan
    spike job in CI, which runs the hello-world executable and compares its stdout.
 7. **Re-run stage equality** (W7) once stage-0 builds `bdc1` and `bdc2`/`bdc3` exist (R8 fixed
    point is `bdc2 == bdc3`, not `bdc1 == bdc2`). Until then, record that stage equality
-   does not apply yet. All `zig build` stage invocations use `-Doptimize=safe` (or
-   `-Dtarget=x86_64-linux -Doptimize=safe`) and **`--seed=0`** — Zig 0.17.1's `--seed`
+   does not apply yet. All `zig build` stage invocations use `-Doptimize=safe -Dstrip=true` and **attached `--seed=0`** — Zig 0.17.1's `--seed`
    defaults to `random`, which would break byte comparisons.
 8. **Update stored binary and provenance** (`bootstrap/bin/`, W8): because the toolchain
    SHA-256 (`toolchain.manifest_sha256` and `archive_sha256`) is part of provenance, any

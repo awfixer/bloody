@@ -35,12 +35,14 @@ prefix=""
 seen_opt=0
 seen_seed=0
 seen_target=0
+seen_strip=0
 for a in "$@"; do
   case "$a" in
     -Doptimize=safe) seen_opt=1 ;;
     --seed=0) seen_seed=1 ;;
     --seed) echo "fake-zig: space-separated --seed rejected; use --seed=0" >&2; exit 1 ;;
     -Dtarget=x86_64-linux) seen_target=1 ;;
+    -Dstrip=true) seen_strip=1 ;;
   esac
 done
 while [ $# -gt 0 ]; do
@@ -52,8 +54,8 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -n "$prefix" ] || { echo "fake-zig: --prefix not passed" >&2; exit 1; }
-[ "$seen_opt" = 1 ] && [ "$seen_seed" = 1 ] && [ "$seen_target" = 1 ] || {
-  echo "fake-zig: verifier omitted -Doptimize=safe, -Dtarget=x86_64-linux, or --seed=0" >&2
+[ "$seen_opt" = 1 ] && [ "$seen_seed" = 1 ] && [ "$seen_target" = 1 ] && [ "$seen_strip" = 1 ] || {
+  echo "fake-zig: verifier omitted canonical optimize/target/strip/--seed=0 flags" >&2
   exit 1
 }
 mkdir -p "$prefix/bin"

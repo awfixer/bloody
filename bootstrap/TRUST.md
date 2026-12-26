@@ -118,7 +118,7 @@ the binary was built from the exact current stage-0 source. The verifier also ch
 Canonical command (in `policy.json` `build_args`):
 
 ```
-zig build -Dtarget=x86_64-linux -Doptimize=safe --seed=0
+zig build -Dtarget=x86_64-linux -Doptimize=safe -Dstrip=true --seed=0
 ```
 
 The verifier adds `--cache-dir <fresh-dir>` and `--prefix <fresh-dir>`, sets
@@ -126,6 +126,17 @@ The verifier adds `--cache-dir <fresh-dir>` and `--prefix <fresh-dir>`, sets
 unsets `BDC_CC`, `BDC_CPU`, and `BDC_LTO` (stage-0 never reads `BDC_CC`, D19/R9). Every
 rebuild uses brand-new empty local and global caches, so it is a cold clean rebuild, not a
 cache hit.
+
+`-Dstrip=true` is part of the canonical command because two non-stripped `zig build` runs
+with fresh isolated caches produced different SHA-256 hashes on the same commit in CI
+(`stored-binary` run attempt `tq4zn6hr92`: `cbc2452e...` vs `5afc4fea...`). Zig's build
+system passes `--cache-dir`, `--global-cache-dir`, and `--build-root` to child compile
+steps (`lib/compiler/Maker/Step/Compile.zig` lines 666–670), which enter non-stripped debug
+metadata. Omitting debug symbols (`-Dstrip=true`, module `.strip = true`) also matches D9
+(debug info is outside stage-0's scope). `bootstrap/bin/zig-clean-rebuild-smoke.sh`
+proves the stripped canonical flags are byte-identical across two different absolute
+build-root directories and two fresh cache sets on real pinned Zig 0.17.1, and logs a
+non-stripped comparison matrix for W7 stage-equality reference.
 
 Two Zig 0.17.1 CLI facts verified from `zig build --help` on the pinned toolchain
 (important for W7 stage equality and stored-binary rebuilds):
@@ -183,6 +194,10 @@ archive SHA-256 against provenance before rebuilding.
 - Generated and cached build artifacts: `zig-out/` and `/.zig-cache/` are gitignored
   (`.gitignore` lines for `/zig-out/` and `/.zig-cache/`); CI overrides `--prefix` and
   `--cache-dir` for clean rebuild checks.
-- Required `build.zig` steps as slices land: default `install` (builds and installs `bdc0`
-  to `<prefix>/bin/bdc0`), `bdc0` (explicit build step alias), and `test` (stage-0 unit
-  tests). Existing spike steps `spike` and `test-spike` stay untouched until Phase 4.
+- Required `build.zig` interface as slices land: default `install` (builds and installs
+  `bdc0` to `<prefix>/bin/bdc0`), `bdc0` (explicit build step alias), and `test` (stage-0
+  unit tests). The `bdc0` root module must set `.strip` from
+  `b.option(bool, "strip", "Omit debug symbols") orelse true` (`standardOptimizeOption`
+  does not define `-Dstrip` on its own; without this `b.option`, `-Dstrip=true` fails CLI
+  parsing). Also add `"stage0"` to `build.zig.zon` `.paths`. Existing spike steps
+  `spike` and `test-spike` stay untouched until Phase 4.
