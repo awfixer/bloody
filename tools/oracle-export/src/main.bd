@@ -1,0 +1,450 @@
+/// W1a oracle exports entry point (`oracle_export.main`) and pass orchestration.
+/// Owner: iResolved (decision O2, Phase 2 plan).
+namespace oracle_export;
+
+priv struct FileSpec {
+    name: str
+    text: str
+    cols: u64
+    rows: u64
+    is_tsv: bool
+}
+
+priv fn clean_diag_text(text: str, closure_root: str, out_dir: str, db_dir: str) -> str {
+    let s = text.clone()
+    if closure_root != "" { s = std.text.replace(s, closure_root, "<closure>") }
+    if out_dir != "" { s = std.text.replace(s, out_dir, "<out>") }
+    if db_dir != "" { s = std.text.replace(s, db_dir, "<db>") }
+    s = std.text.replace(s, "\r", " ")
+    let lines = std.text.split(s, "\n")
+    let keep: Vec<str> = Vec.new()
+    for i in 0u64..lines.len() {
+        if keep.len() >= 12u64 { break }
+        let ln = lines[i]
+        if ln != "" { keep.push(ln.clone()) }
+    }
+    std.text.join(keep, " | ")
+}
+
+priv fn build_cross_checks(
+    m: ManifestOut,
+    ast: AstOut,
+    bnd: BoundOut,
+    exp: ExpandOut,
+    lay: LayoutOut,
+    info: ExtraInfo,
+) -> Checks {
+    let c = checks_new()
+
+    add_check(mut c, "export_list_13_sorted", "true", tf(expected_export_files_ok()), expected_export_files_ok())
+    add_check(mut c, "written_file_names_exact_12_non_summary", "0", "${info.written_name_mismatches}", info.written_name_mismatches == 0u64)
+    add_check(mut c, "non_summary_file_count_is_12", "12", "${info.non_summary_file_count}", info.non_summary_file_count == 12u64)
+    add_check(mut c, "non_summary_tsv_count_is_11", "11", "${info.non_summary_tsv_count}", info.non_summary_tsv_count == 11u64)
+    add_check(mut c, "non_summary_tsv_all_well_formed", "0", "${info.non_summary_tsv_bad}", info.non_summary_tsv_bad == 0u64)
+    add_check(mut c, "non_summary_lf_and_no_cr", "0", "${info.non_summary_cr_or_nl_bad}", info.non_summary_cr_or_nl_bad == 0u64)
+    add_check(mut c, "non_summary_no_host_path_leaks", "0", "${info.non_summary_host_leaks}", info.non_summary_host_leaks == 0u64)
+    add_check(mut c, "non_summary_no_retired_residue", "0", "${info.non_summary_residue_hits}", info.non_summary_residue_hits == 0u64)
+    add_check(mut c, "diagnostic_notes_sanitized", "0", "${info.diag_notes_unsanitized}", info.diag_notes_unsanitized == 0u64)
+
+    add_check(mut c, "manifest_members_exact_6", "true", tf(m.members_exact_6), m.members_exact_6)
+    add_check(mut c, "manifest_ws_rows_count", "6", "${m.ws_rows}", m.ws_rows == 6u64)
+    add_check(mut c, "manifest_pkg_rows_count", "6", "${m.pkg_rows}", m.pkg_rows == 6u64)
+    add_check(mut c, "manifest_pass_no_errors", "0", "${m.errors.len()}", m.errors.len() == 0u64)
+    add_check(mut c, "manifest_caps_words_no_comma", "0", "${m.cap_word_comma_bad}", m.cap_word_comma_bad == 0u64)
+    add_check(mut c, "manifest_fields_no_comma", "0", "${m.field_comma_bad}", m.field_comma_bad == 0u64)
+    add_check(mut c, "manifest_batch_names_no_tab", "0", "${m.batch_name_tab_bad}", m.batch_name_tab_bad == 0u64)
+    add_check(mut c, "manifest_batch_spec_comma_zero", "0", "${m.spec_comma_count}", m.spec_comma_count == 0u64)
+    add_check(mut c, "manifest_batch_list_split_counts", "0", "${m.batch_comma_split_bad}", m.batch_comma_split_bad == 0u64)
+    add_check(mut c, "manifest_batch_no_dup_keys", "0", "${m.batch_dup_keys}", m.batch_dup_keys == 0u64)
+    add_check(mut c, "manifest_batch_test_mark_matches_explicit", "0", "${m.batch_mark_mismatch_on_explicit}", m.batch_mark_mismatch_on_explicit == 0u64)
+    let root_bad_sum = m.member_root_zero_match + m.member_root_multi_match + m.ord_outside_roots + m.test_outside_roots
+    add_check(mut c, "manifest_claims_member_roots_unique", "0", "${root_bad_sum}", root_bad_sum == 0u64)
+    add_check(mut c, "manifest_ord_claims_is_test_zero", "0", "${m.ord_is_test_true}", m.ord_is_test_true == 0u64)
+    let dup_claims_sum = m.ord_dup_paths + m.test_dup_paths
+    add_check(mut c, "manifest_claims_no_dup_paths", "0", "${dup_claims_sum}", dup_claims_sum == 0u64)
+    add_check(mut c, "pkg_graph_edges_match_dependencies", "${m.pkg_dep_pairs_total}", "${m.pkg_edges_count_sum}", m.pkg_edges_count_sum == m.pkg_dep_pairs_total)
+    add_check(mut c, "pkg_graph_names_resolved", "0", "${m.pkg_name_misses + m.pkg_name_tab_bad}", m.pkg_name_misses + m.pkg_name_tab_bad == 0u64)
+    add_check(mut c, "ordinary_set_reconciliation_exact", "0", "${info.recon_set_diff_errors}", info.recon_set_diff_errors == 0u64)
+
+    add_check(mut c, "ast_files_row_count", "1529", "${ast.file_rows}", ast.file_rows == 1529u64)
+    add_check(mut c, "ast_module_rows_count", "1523", "${ast.module_rows}", ast.module_rows == 1523u64)
+    add_check(mut c, "ast_manifest_rows_count", "6", "${ast.manifest_rows}", ast.manifest_rows == 6u64)
+    let ast_walk_bad = ast.walk_errors + ast.dup_walk_paths + ast.nonrel_paths + ast.read_err_files + ast.module_missing_test_claim
+    add_check(mut c, "ast_walk_and_claims_lookup_clean", "0", "${ast_walk_bad}", ast_walk_bad == 0u64)
+    add_check(mut c, "ast_parse_all_ok", "0", "${ast.parse_err_files}", ast.parse_err_files == 0u64)
+    add_check(mut c, "ast_test_batch_plus_in_ord_consistent", "0", "${ast.is_test_plus_in_ord_bad}", ast.is_test_plus_in_ord_bad == 0u64)
+    add_check(mut c, "ast_files_sorted_by_path", "true", tf(ast.files_sorted_ok), ast.files_sorted_ok)
+    add_check(mut c, "ast_items_rows_match_module_items_plus_members", "${ast.items_plus_members_mod_sum}", "${ast.acc.item_rows}", ast.acc.item_rows == ast.items_plus_members_mod_sum)
+    add_check(mut c, "ast_items_rows_match_all_items_plus_members", "${ast.items_plus_members_all_sum}", "${ast.acc.item_rows}", ast.acc.item_rows == ast.items_plus_members_all_sum)
+
+    let kind_tally_sum: u64 = 0u64
+    for v in ast.acc.kind_tally { kind_tally_sum += v }
+    add_check(mut c, "ast_kind_tally_sum_matches_items", "${ast.acc.item_rows}", "${kind_tally_sum}", kind_tally_sum == ast.acc.item_rows && ast.acc.kind_index_bad == 0u64)
+    add_check(mut c, "ast_member_count_sum_matches_members_arena", "${ast.members_mod_arena_from_rows}", "${ast.acc.member_count_items_sum}", ast.acc.member_count_items_sum == ast.members_mod_arena_from_rows && ast.acc.members_arena_sum == ast.members_mod_arena_from_rows)
+    add_check(mut c, "ast_unattributed_members_zero", "0", "${ast.acc.unattributed_sum}", ast.acc.unattributed_sum == 0u64)
+    let owner_ref_bad = ast.acc.dup_owner_sum + ast.acc.dangling_member_sum
+    add_check(mut c, "ast_member_owner_refs_unique_in_bounds", "0", "${owner_ref_bad}", owner_ref_bad == 0u64)
+    add_check(mut c, "ast_owner_member_list_counts_match", "0", "${ast.acc.owner_list_count_bad}", ast.acc.owner_list_count_bad == 0u64)
+    add_check(mut c, "ast_span_bounds_valid", "0", "${ast.acc.span_violations}", ast.acc.span_violations == 0u64)
+    add_check(mut c, "ast_attr_count_cross_file_sum", "${ast.attr_nodes_sum}", "${ast.acc.attr_count_items_sum}", ast.acc.attr_count_items_sum == ast.attr_nodes_sum)
+    add_check(mut c, "ast_contract_count_cross_file_sum", "${ast.contracts_sum}", "${ast.acc.contract_count_items_sum}", ast.acc.contract_count_items_sum == ast.contracts_sum)
+    add_check(mut c, "ast_derive_attrs_two_loops_match", "${ast.derive_attrs_sum}", "${ast.acc.derive_attrs_loop}", ast.acc.derive_attrs_loop == ast.derive_attrs_sum)
+    add_check(mut c, "ast_derive_token_comma_zero", "0", "${ast.acc.token_comma_bad}", ast.acc.token_comma_bad == 0u64)
+
+    add_check(mut c, "bound_program_prepared", "true", tf(info.bound_prepared), info.bound_prepared)
+    add_check(mut c, "graph_pass_ran", "true", tf(info.graph_ran), info.graph_ran)
+    let graph_file_part = bnd.cross_file_pairs + bnd.same_file_pairs + bnd.unresolved_file_pairs
+    let graph_ns_part = bnd.cross_ns_pairs + bnd.same_ns_pairs + bnd.unknown_ns_pairs
+    add_check(mut c, "graph_file_conservation", "${bnd.distinct_pairs}", "${graph_file_part}", info.graph_ran && graph_file_part == bnd.distinct_pairs)
+    add_check(mut c, "graph_ns_conservation", "${bnd.distinct_pairs}", "${graph_ns_part}", info.graph_ran && graph_ns_part == bnd.distinct_pairs)
+    add_check(mut c, "graph_file_edge_count_sum_matches_cross_file", "${bnd.cross_file_pairs}", "${bnd.file_count_sum}", info.graph_ran && bnd.file_count_sum == bnd.cross_file_pairs)
+    add_check(mut c, "graph_ns_edge_count_sum_matches_cross_ns", "${bnd.cross_ns_pairs}", "${bnd.ns_count_sum}", info.graph_ran && bnd.ns_count_sum == bnd.cross_ns_pairs)
+    add_check(mut c, "graph_pkg_edge_count_sum_matches_deps", "${m.pkg_dep_pairs_total}", "${bnd.pkg_count_sum}", info.graph_ran && bnd.pkg_count_sum == m.pkg_dep_pairs_total)
+    add_check(mut c, "graph_pkg_edge_rows_match_pkg_edges", "${m.pkg_edges.len()}", "${bnd.pkg_rows}", info.graph_ran && bnd.pkg_rows == m.pkg_edges.len())
+    let gkey_bad = bnd.bad_graph_key + bnd.graph_key_split_bad + bnd.nonrel_decl_paths + bnd.dup_decl_names + bnd.entries_dup_ids
+    add_check(mut c, "graph_keys_and_catalog_unique_clean", "0", "${gkey_bad}", info.graph_ran && gkey_bad == 0u64)
+
+    add_check(mut c, "expansion_pass_ran", "true", tf(info.expand_ran), info.expand_ran)
+    add_check(mut c, "expansion_stub_count_positive", "gt0", "${exp.stub_count}", info.expand_ran && exp.stub_count > 0u64)
+    add_check(mut c, "expansion_sites_match_derive_attrs_sum", "${ast.derive_attrs_sum}", "${exp.site_count}", info.expand_ran && exp.site_count == ast.derive_attrs_sum)
+    add_check(mut c, "expansion_derive_arg_sums_match", "${ast.acc.derive_arg_items_sum}", "${exp.site_raw_arg_sum}", info.expand_ran && exp.site_raw_arg_sum == ast.acc.derive_arg_items_sum)
+    add_check(mut c, "expansion_unique_products_per_stub", "${exp.stub_count}", "${exp.product_unique_requested}", info.expand_ran && exp.product_unique_requested == exp.stub_count)
+    add_check(mut c, "expansion_products_requested_once_each", "${exp.stub_count}", "${exp.product_requested_total}", info.expand_ran && exp.product_requested_total == exp.stub_count)
+    add_check(mut c, "expansion_products_fetched_plus_none", "${exp.product_unique_requested}", "${exp.products_fetched_non_none + exp.products_none_count}", info.expand_ran && exp.products_fetched_non_none + exp.products_none_count == exp.product_unique_requested)
+    add_check(mut c, "expansion_products_none_zero", "0", "${exp.products_none_count}", info.expand_ran && exp.products_none_count == 0u64)
+    add_check(mut c, "expansion_refused_parts_zero", "0", "${exp.refused_parts}", info.expand_ran && exp.refused_parts == 0u64)
+    add_check(mut c, "expansion_framing_roundtrip_clean", "0", "${exp.framing_roundtrip_bad + info.sources_magic_bad}", info.expand_ran && exp.framing_roundtrip_bad == 0u64 && info.sources_magic_bad == 0u64)
+    add_check(mut c, "expansion_payload_bytes_conservation", "${exp.payload_bytes_sum}", "${exp.written_payload_bytes}", info.expand_ran && exp.payload_bytes_sum == exp.written_payload_bytes)
+    add_check(mut c, "expansion_part_count_conservation", "${exp.part_count_sum}", "${exp.written_part_count_sum}", info.expand_ran && exp.part_count_sum == exp.written_part_count_sum)
+    add_check(mut c, "expansion_hash_hex_widths_64", "0", "${exp.content_hex_bad_len}", info.expand_ran && exp.content_hex_bad_len == 0u64)
+    add_check(mut c, "expansion_site_stub_refs_valid_unique", "0", "${exp.site_stub_id_bad + exp.site_stub_dup}", info.expand_ran && exp.site_stub_id_bad + exp.site_stub_dup == 0u64)
+    add_check(mut c, "expansion_stub_site_conservation", "${exp.stub_count}", "${exp.linked_stubs_unique + exp.unlinked_stubs}", info.expand_ran && exp.linked_stubs_unique + exp.unlinked_stubs == exp.stub_count)
+    add_check(mut c, "expansion_linked_union_matches_backlinks", "${exp.linked_stubs_unique}", "${exp.linked_positive_backlink_stubs}", info.expand_ran && exp.linked_stubs_unique == exp.linked_positive_backlink_stubs)
+    add_check(mut c, "expansion_zero_stub_partition_consistent", "${exp.sites_without_stubs}", "${exp.marker_only_zero_stub_sites + exp.non_marker_zero_sites}", info.expand_ran && exp.marker_only_zero_stub_sites + exp.non_marker_zero_sites == exp.sites_without_stubs)
+
+    add_check(mut c, "check_wave_ran", "true", tf(info.check_wave_ran), info.check_wave_ran)
+    add_check(mut c, "check_wave_is_clean", "true", tf(info.check_wave_clean), info.check_wave_clean)
+    add_check(mut c, "check_wave_issues_count_zero", "0", "${info.check_issues_count}", info.check_issues_count == 0u64)
+
+    add_check(mut c, "layout_pass_ran", "true", tf(info.layout_ran), info.layout_ran)
+    add_check(mut c, "layout_union_hash_call_ok", "true", tf(lay.union_hash_ok), info.layout_ran && lay.union_hash_ok)
+    add_check(mut c, "layout_union_map_equals_order_count", "${lay.union_order_count}", "${lay.union_map_count}", info.layout_ran && lay.union_map_count == lay.union_order_count)
+    add_check(mut c, "layout_rows_equal_hash_map_size", "${lay.hashes_map_size}", "${lay.rows}", info.layout_ran && lay.rows == lay.hashes_map_size)
+    add_check(mut c, "layout_rows_plus_omitted_equal_union", "${lay.union_order_count}", "${lay.rows + lay.omissions}", info.layout_ran && lay.rows + lay.omissions == lay.union_order_count)
+    add_check(mut c, "layout_rows_positive", "gt0", "${lay.rows}", info.layout_ran && lay.rows > 0u64)
+    add_check(mut c, "layout_omissions_zero", "0", "${lay.omissions}", info.layout_ran && lay.omissions == 0u64)
+    add_check(mut c, "layout_lid_hex_unique", "0", "${lay.lid_hex_collisions}", info.layout_ran && lay.lid_hex_collisions == 0u64)
+    add_check(mut c, "layout_hex_widths_64", "0", "${lay.hex_len_bad}", info.layout_ran && lay.hex_len_bad == 0u64)
+    add_check(mut c, "layout_overlap_check_exercised", "gt0", "${lay.overlap_checked_pairs}", info.layout_ran && lay.overlap_checked_pairs > 0u64)
+    add_check(mut c, "layout_overlap_hashes_agree", "0", "${lay.overlap_missing + lay.overlap_hash_mismatches + lay.overlap_hash_faults}", info.layout_ran && lay.overlap_missing + lay.overlap_hash_mismatches + lay.overlap_hash_faults == 0u64)
+    add_check(mut c, "layout_overlap_missing_zero", "0", "${lay.overlap_missing}", info.layout_ran && lay.overlap_missing == 0u64)
+    add_check(mut c, "layout_overlap_mismatches_zero", "0", "${lay.overlap_hash_mismatches}", info.layout_ran && lay.overlap_hash_mismatches == 0u64)
+    add_check(mut c, "layout_session_clean_and_roots_closed", "0", "${lay.closed_none_count + lay.session_issues}", info.layout_ran && lay.session_prepared && lay.session_is_clean && lay.session_issues == 0u64 && lay.closed_none_count == 0u64 && lay.roots_closed > 0u64 && lay.roots_closed == lay.roots_in_scope)
+
+    let recount_fail: u64 = 0u64
+    for r in c.rows { if !r.ok { recount_fail += 1u64 } }
+    let pre_failures = c.failures
+    add_check(mut c, "crosscheck_counter_bookkeeping_consistent", "${recount_fail}", "${pre_failures}", recount_fail == pre_failures)
+    c
+}
+
+priv fn run_orchestrator(closure_root: str, out_dir: str, db_dir: str) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(out_dir)?
+
+    let m = run_manifest_pass(closure_root)
+    let ast = run_ast_pass(closure_root, m.ord_paths, m.ord_batch_of, m.test_batch_of, m.test_is_test_of)
+
+    let info = ExtraInfo {}
+    info.ord_paths_total = m.ord_paths.len()
+    let fn_mod_set = Set.new<str>()
+    let all1529_set = Set.new<str>()
+    let fn_in_ord: u64 = 0u64
+    let fn_not_ord: Vec<str> = Vec.new()
+    let all_not_ord: Vec<str> = Vec.new()
+    for p in ast.module_paths {
+        let _ = fn_mod_set.insert(p.clone())
+        if m.ord_paths.contains_str(p) {
+            fn_in_ord += 1u64
+        } else {
+            fn_not_ord.push(p.clone())
+        }
+    }
+    for p in ast.file_paths {
+        let _ = all1529_set.insert(p.clone())
+        if !m.ord_paths.contains_str(p) { all_not_ord.push(p.clone()) }
+    }
+    let ord_not_mod: Vec<str> = Vec.new()
+    let ord_not_all: Vec<str> = Vec.new()
+    for p_item in m.ord_paths.items_view() {
+        let ps: str = p_item.clone()
+        if !fn_mod_set.contains_str(ps) { ord_not_mod.push(ps.clone()) }
+        if !all1529_set.contains_str(ps) { ord_not_all.push(ps) }
+    }
+    ord_not_mod.sort_by(|a: str, b: str| -> std.Ordering { a.cmp(b) })
+    ord_not_all.sort_by(|a: str, b: str| -> std.Ordering { a.cmp(b) })
+    fn_not_ord.sort_by(|a: str, b: str| -> std.Ordering { a.cmp(b) })
+    all_not_ord.sort_by(|a: str, b: str| -> std.Ordering { a.cmp(b) })
+
+    let recon_set = Set.new<str>()
+    for p in ast.module_paths {
+        if m.ord_paths.contains_str(p) { let _ = recon_set.insert(p.clone()) }
+    }
+    for p in ord_not_mod { let _ = recon_set.insert(p.clone()) }
+    let recon_errs: u64 = 0u64
+    if recon_set.len() != m.ord_paths.len() { recon_errs += 1u64 }
+    for p_item in recon_set.items_view() {
+        let ps: str = p_item.clone()
+        if !m.ord_paths.contains_str(ps) { recon_errs += 1u64 }
+    }
+    for p_item in m.ord_paths.items_view() {
+        let ps: str = p_item.clone()
+        if !recon_set.contains_str(ps) { recon_errs += 1u64 }
+    }
+
+    info.fn_mod_in_ord_count = fn_in_ord
+    info.ord_not_in_fn_mod = ord_not_mod
+    info.fn_mod_not_in_ord = fn_not_ord
+    info.ord_not_in_all1529 = ord_not_all
+    info.all1529_not_in_ord = all_not_ord
+    info.recon_set_diff_errors = recon_errs
+
+    let bnd = BoundOut {}
+    let exp = ExpandOut {}
+    let lay = LayoutOut {}
+    let prep_notes: Vec<str> = Vec.new()
+    let issue_samples: Vec<str> = Vec.new()
+    let graph_ran: bool = false
+    let expand_ran: bool = false
+    let layout_ran: bool = false
+    let bound_prepared: bool = false
+    let check_wave_ran: bool = false
+    let check_wave_clean: bool = false
+    let check_issues_count: u64 = 0u64
+
+    let cli_args: Vec<str> = ["--db", db_dir.clone(), "check"]
+    let inv_opt = try {
+        Option<bloody.drive.CliInvocation>.Some(bloody.drive.parse_args(cli_args, db_dir, bloody.diag.RenderFormat.Compact)?)
+    } catch {
+        _ => Option<bloody.drive.CliInvocation>.None,
+    }
+    let ident_opt = try {
+        Option<bloody.emit.BinaryIdentity>.Some(bloody.emit.resolve_image_identity_cached()?)
+    } catch {
+        _ => Option<bloody.emit.BinaryIdentity>.None,
+    }
+
+    match inv_opt {
+        Option.None => prep_notes.push("parse_args failed for internal check invocation"),
+        Option.Some(inv0) => {
+            match ident_opt {
+                Option.None => prep_notes.push("resolve_image_identity_cached failed"),
+                Option.Some(ident) => {
+                    let qlib1 = bloody.drive.QueryStd {}
+                    let prep_res = bloody.drive.qv2_prepare(inv0, closure_root, mut qlib1, ident)
+                    match prep_res {
+                        Result.Err(rerr) => {
+                            prep_notes.push(clean_diag_text(rerr.text, closure_root, out_dir, db_dir))
+                        },
+                        Result.Ok(prep) => {
+                            bound_prepared = true
+                            let bloody.drive.Qv2Prepared { pin, request, decls, .. } = move prep
+                            let entries_opt = try {
+                                Option<Vec<bloody_core.DefEntry>>.Some(pin.entries()?)
+                            } catch {
+                                _ => Option<Vec<bloody_core.DefEntry>>.None,
+                            }
+                            match entries_opt {
+                                Option.None => prep_notes.push("pin.entries failed at prepared pin"),
+                                Option.Some(entries) => {
+                                    bnd = run_bound_pass(mut pin, decls, entries, m.ord_paths, fn_mod_set, m.pkg_edges)
+                                    graph_ran = true
+                                    exp = run_expand_pass(pin, request, bnd.stubs, ast.sites, bnd.name_of_id, bnd.display_of_id)
+                                    expand_ran = true
+                                },
+                            }
+
+                            let layout_ids: Vec<bloody_core.DefId> = Vec.new()
+                            let layout_names: Vec<str> = Vec.new()
+                            let seen_lids = Set.new<bloody_core.DefId>()
+                            let n_c = bnd.layout_cands.len()
+                            let main_li: u64 = n_c
+                            for i in 0u64..n_c {
+                                if main_li == n_c && bnd.layout_cands[i].full_name == "bloody.drive.main" { main_li = i }
+                            }
+                            if main_li < n_c {
+                                let mid_v = bnd.layout_cands[main_li].id
+                                if seen_lids.insert(mid_v) {
+                                    layout_ids.push(mid_v)
+                                    layout_names.push(bnd.layout_cands[main_li].full_name.clone())
+                                }
+                            }
+                            if n_c > 0u64 {
+                                for k in 0u64..32u64 {
+                                    let idx_c = (k * n_c) / 32u64
+                                    let cid_v = bnd.layout_cands[idx_c].id
+                                    if seen_lids.insert(cid_v) {
+                                        layout_ids.push(cid_v)
+                                        layout_names.push(bnd.layout_cands[idx_c].full_name.clone())
+                                    }
+                                }
+                            }
+                            lay = run_layout_pass(move pin, request, std.path.join(db_dir, "k2"), layout_ids, layout_names)
+                            layout_ran = true
+                            check_wave_ran = lay.session_prepared
+                            check_wave_clean = lay.session_is_clean
+                            check_issues_count = lay.session_issues
+                            issue_samples = lay.issue_samples.clone()
+                            if lay.prep_error_note != "" {
+                                prep_notes.push(clean_diag_text(lay.prep_error_note, closure_root, out_dir, db_dir))
+                            }
+                        },
+                    }
+                },
+            }
+        },
+    }
+
+    let clean_notes: Vec<str> = Vec.new()
+    let notes_bad: u64 = 0u64
+    for n in m.errors {
+        clean_notes.push(tsv_escape(n))
+    }
+    for n in prep_notes {
+        clean_notes.push(tsv_escape(n))
+    }
+    let v_issues: Vec<str> = Vec.new()
+    for s in issue_samples {
+        let cs2 = tsv_escape(s)
+        if has_run_path_leak(cs2, closure_root, out_dir, db_dir) || retired_residue_count(cs2) > 0u64 { notes_bad += 1u64 }
+        v_issues.push(cs2)
+    }
+    for n in clean_notes {
+        if has_run_path_leak(n, closure_root, out_dir, db_dir) || retired_residue_count(n) > 0u64 || n.contains("\n") || n.contains("\r") { notes_bad += 1u64 }
+    }
+
+    info.diag_notes = clean_notes
+    info.issue_samples = v_issues
+    info.bound_prepared = bound_prepared
+    info.check_wave_ran = check_wave_ran
+    info.check_wave_clean = check_wave_clean
+    info.check_issues_count = check_issues_count
+    info.graph_ran = graph_ran
+    info.expand_ran = expand_ran
+    info.layout_ran = layout_ran
+    info.diag_notes_unsanitized = notes_bad
+
+    let specs: Vec<FileSpec> = [
+        FileSpec { name: "workspace-manifest.tsv", text: m.workspace_tsv.clone(), cols: 3u64, rows: m.ws_rows, is_tsv: true },
+        FileSpec { name: "manifest-packages.tsv", text: m.packages_tsv.clone(), cols: 11u64, rows: m.pkg_rows, is_tsv: true },
+        FileSpec { name: "manifest-batches.tsv", text: m.batches_tsv.clone(), cols: 9u64, rows: m.batch_rows, is_tsv: true },
+        FileSpec { name: "manifest-claims.tsv", text: m.claims_tsv.clone(), cols: 5u64, rows: m.claim_rows, is_tsv: true },
+        FileSpec { name: "ast-files.tsv", text: ast.files_tsv.clone(), cols: 20u64, rows: ast.file_rows, is_tsv: true },
+        FileSpec { name: "ast-items.tsv", text: ast.items_tsv.clone(), cols: 21u64, rows: ast.acc.item_rows, is_tsv: true },
+        FileSpec { name: "expansion-sites.tsv", text: exp.sites_tsv.clone(), cols: 9u64, rows: exp.site_count, is_tsv: true },
+        FileSpec { name: "expansions.tsv", text: exp.expansions_tsv.clone(), cols: 8u64, rows: exp.stub_count, is_tsv: true },
+        FileSpec { name: "expansions-sources.txt", text: exp.sources_txt.clone(), cols: 0u64, rows: exp.stub_count, is_tsv: false },
+        FileSpec { name: "layout-hashes.tsv", text: lay.hashes_tsv.clone(), cols: 3u64, rows: lay.rows, is_tsv: true },
+        FileSpec { name: "layout-omissions.tsv", text: lay.omissions_tsv.clone(), cols: 2u64, rows: lay.omissions, is_tsv: true },
+        FileSpec { name: "module-graph.tsv", text: bnd.graph_tsv.clone(), cols: 4u64, rows: bnd.graph_rows, is_tsv: true }
+    ]
+    specs.sort_by(|a: FileSpec, b: FileSpec| -> std.Ordering { a.name.cmp(b.name) })
+
+    let expected_ns: Vec<str> = Vec.new()
+    for fname in expected_export_files() { if fname != "summary.md" { expected_ns.push(fname.clone()) } }
+    let name_mismatch: u64 = 0u64
+    for i in 0u64..specs.len() {
+        if i >= expected_ns.len() {
+            name_mismatch += 1u64
+        } else if specs[i].name != expected_ns[i] {
+            name_mismatch += 1u64
+        }
+    }
+    if specs.len() != expected_ns.len() { name_mismatch += 1u64 }
+
+    info.written_name_mismatches = name_mismatch
+    info.non_summary_file_count = specs.len()
+    info.sources_magic_bad = if exp.sources_txt.starts_with("ORACLE_EXPORT_EXPANSIONS_V1\n") { 0u64 } else { 1u64 }
+    for spec in specs {
+        if spec.is_tsv {
+            info.non_summary_tsv_count += 1u64
+            if !validate_tsv(spec.text, spec.cols, spec.rows) {
+                info.non_summary_tsv_bad += 1u64
+                std.sys.Stdio.eprintln("oracle-export TSV validation failed for ${spec.name} expected_cols=${spec.cols} expected_rows=${spec.rows}")
+            }
+        }
+        if !spec.text.ends_with("\n") || has_cr(spec.text) { info.non_summary_cr_or_nl_bad += 1u64 }
+        if has_run_path_leak(spec.text, closure_root, out_dir, db_dir) {
+            info.non_summary_host_leaks += 1u64
+            std.sys.Stdio.eprintln("oracle-export host path leak in ${spec.name}")
+        }
+        let rh = retired_residue_count(spec.text)
+        if rh > 0u64 {
+            info.non_summary_residue_hits += rh
+            std.sys.Stdio.eprintln("oracle-export retired-name residue ${rh} hits in ${spec.name}")
+        }
+        info.inv_counts.insert(spec.name.clone(), "${spec.rows}")
+    }
+    info.inv_counts.insert("summary.md", "-")
+
+    let checks = build_cross_checks(m, ast, bnd, exp, lay, info)
+    let exit_code: u8 = if checks.failures == 0u64 { 0u8 } else { 1u8 }
+
+    for spec in specs {
+        std.sys.write_text(std.path.join(out_dir, spec.name), spec.text)?
+    }
+    let summary_md = build_summary_markdown(m, ast, bnd, exp, lay, checks, info)
+    std.sys.write_text(std.path.join(out_dir, "summary.md"), summary_md)?
+
+    for r in checks.rows {
+        if !r.ok {
+            std.sys.Stdio.eprintln("CROSSCHECK FAIL: ${r.name} expected=${r.expected} actual=${r.actual}")
+        }
+    }
+    if exp.refused_parts > 0u64 || exp.products_none_count > 0u64 {
+        for rline in exp.refusal_top_rows {
+            std.sys.Stdio.eprintln("expand refusal summary: $rline")
+        }
+    }
+    for dn in info.diag_notes {
+        std.sys.Stdio.eprintln("oracle-export diag note: $dn")
+    }
+    std.sys.Stdio.eprintln("oracle-export finished: exit_code=$exit_code crosscheck_failures=${checks.failures} total_checks=${checks.rows.len()}")
+    exit_code
+}
+
+priv fn run_main() -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } {
+    let args = std.os.args()
+    let closure_root = ""
+    let out_dir = ""
+    let db_dir = ""
+    let ok_args = false
+    if args.len() == 3u64 {
+        closure_root = args[0].clone()
+        out_dir = args[1].clone()
+        db_dir = args[2].clone()
+        ok_args = true
+    } else if args.len() == 4u64 && last_segment_of(args[0]) == "oracle-export" {
+        closure_root = args[1].clone()
+        out_dir = args[2].clone()
+        db_dir = args[3].clone()
+        ok_args = true
+    }
+    if !ok_args {
+        std.sys.Stdio.eprintln("usage: oracle-export <closure_root> <out_dir> <db_dir>")
+        return 2u8
+    }
+    try {
+        run_orchestrator(closure_root, out_dir, db_dir)?
+    } catch {
+        std.sys.IoError { kind, .. } => {
+            std.sys.Stdio.eprintln("oracle-export io error: ${kind.message()}")
+            2u8
+        },
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.os.Libc, std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemEnv, std.sys.SystemStdio, std.tasks.PoolTasks } {
+        run_main()
+    }
+}

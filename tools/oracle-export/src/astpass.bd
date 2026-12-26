@@ -1,0 +1,561 @@
+/// Per-file AST item/span/count export (1,529 filename rows) and derive-site skeleton records.
+namespace oracle_export;
+
+pub struct SiteRec {
+    pub path: str
+    pub bucket: str
+    pub item_index: u64
+    pub span_lo: u64
+    pub span_hi: u64
+    pub families_text: str
+    pub tokens: Vec<str>
+    pub raw_arg_count: u64
+    pub item_name: str
+    pub item_leaf: str
+    pub non_path_args: u64
+}
+
+pub struct FileAstRow {
+    pub path: str = ""
+    pub row_kind: str = ""
+    pub batch: str = "-"
+    pub is_test_batch: u64 = 0u64
+    pub in_ordinary: u64 = 0u64
+    pub parse_ok: u64 = 0u64
+    pub ns: str = ""
+    pub scopes_count: u64 = 0u64
+    pub items: u64 = 0u64
+    pub members: u64 = 0u64
+    pub items_plus_members: u64 = 0u64
+    pub exprs: u64 = 0u64
+    pub types: u64 = 0u64
+    pub pats: u64 = 0u64
+    pub derive_attrs: u64 = 0u64
+    pub unattributed_members: u64 = 0u64
+    pub attr_nodes: u64 = 0u64
+    pub contracts: u64 = 0u64
+    pub size_bytes: u64 = 0u64
+    pub diag_count: u64 = 0u64
+}
+
+pub struct AstCounters {
+    pub item_rows: u64 = 0u64
+    pub member_count_items_sum: u64 = 0u64
+    pub members_arena_sum: u64 = 0u64
+    pub unattributed_sum: u64 = 0u64
+    pub dup_owner_sum: u64 = 0u64
+    pub dangling_member_sum: u64 = 0u64
+    pub owner_list_count_bad: u64 = 0u64
+    pub span_violations: u64 = 0u64
+    pub attr_count_items_sum: u64 = 0u64
+    pub contract_count_items_sum: u64 = 0u64
+    pub derive_arg_items_sum: u64 = 0u64
+    pub derive_attrs_loop: u64 = 0u64
+    pub kind_index_bad: u64 = 0u64
+    pub token_comma_bad: u64 = 0u64
+    pub kind_tally: Vec<u64> = []
+}
+
+pub fn ast_counters_new() -> AstCounters {
+    AstCounters { kind_tally: Vec.filled<u64>(15u64, 0u64) }
+}
+
+pub struct AstOut {
+    pub files_tsv: str = "path\trow_kind\tbatch\tis_test_batch\tin_ordinary\tparse_ok\tns\tscopes_count\titems\tmembers\titems_plus_members\texprs\ttypes\tpats\tderive_attrs\tunattributed_members\tattr_nodes\tcontracts\tsize_bytes\tdiag_count\n"
+    pub items_tsv: str = "path\tbucket\tindex\towner_index\tkind_index\tkind\tns\tname\tname_lo\tname_hi\tspan_lo\tspan_hi\thead\tvis\tprivate_item\tgeneric_arity\tattr_count\tderive_arg_count\tmember_count\tcontract_count\tfields_or_variants\n"
+    pub file_rows: u64 = 0u64
+    pub module_rows: u64 = 0u64
+    pub manifest_rows: u64 = 0u64
+    pub derive_attrs_sum: u64 = 0u64
+    pub items_plus_members_mod_sum: u64 = 0u64
+    pub items_plus_members_all_sum: u64 = 0u64
+    pub members_mod_arena_from_rows: u64 = 0u64
+    pub attr_nodes_sum: u64 = 0u64
+    pub contracts_sum: u64 = 0u64
+    pub parse_err_files: u64 = 0u64
+    pub read_err_files: u64 = 0u64
+    pub walk_errors: u64 = 0u64
+    pub module_missing_test_claim: u64 = 0u64
+    pub is_test_plus_in_ord_bad: u64 = 0u64
+    pub dup_walk_paths: u64 = 0u64
+    pub files_sorted_ok: bool = false
+    pub nonrel_paths: u64 = 0u64
+    pub site_non_path_args: u64 = 0u64
+    pub site_raw_arg_sum: u64 = 0u64
+    pub sites: Vec<SiteRec> = []
+    pub acc: AstCounters = AstCounters {}
+    pub interp_note: str = ""
+    pub interp_in_ord: u64 = 0u64
+    pub interp_batch: str = ""
+    pub file_paths: Vec<str> = []
+    pub module_paths: Vec<str> = []
+}
+
+pub fn item_kind_name_at(ki: u64) -> str {
+    match ki {
+        0u64 => "Fn",
+        1u64 => "Struct",
+        2u64 => "Enum",
+        3u64 => "Const",
+        4u64 => "Test",
+        5u64 => "Sig",
+        6u64 => "Trait",
+        7u64 => "Service",
+        8u64 => "Layer",
+        9u64 => "LayerLet",
+        10u64 => "Bundle",
+        11u64 => "Impl",
+        12u64 => "DerivedImpl",
+        13u64 => "Alias",
+        14u64 => "Cleanup",
+        _ => "Unknown",
+    }
+}
+
+priv fn item_row_fields(path: str, bucket: str, index: u64, owner_s: str, it: bloody.SurfaceItem) -> Vec<str> {
+    let ki = item_kind_index(it.kind)
+    let dc: u64 = 0u64
+    for a in it.attrs {
+        if a.path == "derive" { dc += a.args.len() }
+    }
+    let index_s = "${index}"
+    let kind_i_s = "${ki}"
+    let ga_s = "${item_generic_arity(it)}"
+    let ac_s = "${it.attrs.len()}"
+    let dc_s = "${dc}"
+    let mc_s = "${item_member_count(it.kind)}"
+    let cc_s = "${it.contracts.len()}"
+    let fv_s = "${item_fields_or_variants(it.kind)}"
+    let nl_s = "${it.name_span.lo.to_u64()}"
+    let nh_s = "${it.name_span.hi.to_u64()}"
+    let sl_s = "${it.span.lo.to_u64()}"
+    let sh_s = "${it.span.hi.to_u64()}"
+    let head_s = "${it.head.to_u64()}"
+    let fields: Vec<str> = [
+        path.clone(), bucket.clone(), index_s, owner_s.clone(), kind_i_s, item_kind_name_at(ki), it.ns.clone(), it.name.clone(),
+        nl_s, nh_s, sl_s, sh_s, head_s, item_vis_word(it.vis), word01(it.private_item), ga_s, ac_s, dc_s, mc_s, cc_s, fv_s
+    ]
+    fields
+}
+
+priv fn derive_site_tokens(s: bloody.Surface, a: bloody.SurfaceAttr, kind: bloody.SurfaceItemKind, mut nonpath: u64) -> Vec<str> {
+    let toks: Vec<str> = Vec.new()
+    for arg in a.args {
+        let p = derive_expr_path(s, arg.value)
+        if p == "" {
+            toks.push("~expr")
+            nonpath += 1u64
+        } else {
+            toks.push(p)
+        }
+    }
+    if toks.len() == 0u64 {
+        match kind {
+            bloody.SurfaceItemKind.DerivedImpl { trait_ty, .. } => {
+                let tp = type_path_name_of(s, trait_ty)
+                if tp != "" { toks.push(tp) }
+            },
+            _ => {},
+        }
+    }
+    toks
+}
+
+priv fn push_derive_sites_for_bucket(
+    s: bloody.Surface,
+    text: str,
+    it: bloody.SurfaceItem,
+    rel: str,
+    bucket: str,
+    index: u64,
+    mut sites_out: Vec<SiteRec>,
+    mut non_path_args_sum: u64,
+    mut raw_arg_sum: u64,
+    mut acc: AstCounters,
+) {
+    for a in it.attrs {
+        if a.path == "derive" {
+            let np_local: u64 = 0u64
+            let toks = derive_site_tokens(s, a, it.kind, mut np_local)
+            let fam = if toks.len() == 0u64 { "-" } else { std.text.join(toks, ",") }
+            let item_name = it.name.clone()
+            let final_name = if item_name == "" {
+                match it.kind {
+                    bloody.SurfaceItemKind.DerivedImpl { for_ty, .. } => type_path_name_of(s, for_ty),
+                    _ => "",
+                }
+            } else {
+                item_name
+            }
+            let leaf = last_segment_of(final_name)
+            let alo = a.span.lo.to_u64()
+            let ahi = a.span.hi.to_u64()
+            if alo > ahi || ahi > text.len { acc.span_violations += 1u64 }
+            for t in toks {
+                if t.contains(",") { acc.token_comma_bad += 1u64 }
+            }
+            non_path_args_sum += np_local
+            raw_arg_sum += a.args.len()
+            sites_out.push(SiteRec {
+                path: rel.clone(),
+                bucket: bucket.clone(),
+                item_index: index,
+                span_lo: alo,
+                span_hi: ahi,
+                families_text: fam,
+                tokens: toks,
+                raw_arg_count: a.args.len(),
+                item_name: final_name,
+                item_leaf: leaf,
+                non_path_args: np_local
+            })
+        }
+    }
+}
+
+/// Fill all `Surface`-derived fields of `m` and optionally emit item rows and site records.
+/// `m` and all `mut` accumulators must be caller-local variables (never pass struct field expressions).
+priv fn analyze_surface_all(
+    s: bloody.Surface,
+    text: str,
+    rel: str,
+    mut m: FileAstRow,
+    collect_rows: bool,
+    mut items_out: str,
+    mut sites_out: Vec<SiteRec>,
+    mut acc: AstCounters,
+    mut non_path_args_sum: u64,
+    mut raw_arg_sum: u64,
+) {
+    m.ns = s.ns.clone()
+    m.size_bytes = text.len
+    m.scopes_count = s.scopes.len()
+    m.items = s.items.len()
+    m.members = s.members.len()
+    m.items_plus_members = s.items.len() + s.members.len()
+    m.exprs = s.exprs.len()
+    m.types = s.types.len()
+    m.pats = s.pats.len()
+
+    let owner_of: Vec<u64> = Vec.filled<u64>(s.members.len(), std.u64.MAX)
+    let assigned_per_item: Vec<u64> = Vec.filled<u64>(s.items.len(), 0u64)
+
+    for i in 0u64..s.items.len() {
+        let it = s.items[i]
+        m.attr_nodes += it.attrs.len()
+        m.contracts += it.contracts.len()
+        for a in it.attrs {
+            if a.path == "derive" {
+                m.derive_attrs += 1u64
+                acc.derive_arg_items_sum += a.args.len()
+                acc.derive_attrs_loop += 1u64
+            }
+        }
+        let mids = item_member_ids(it.kind)
+        for mid in mids {
+            let idx = bloody.Ordinal.index(mid)
+            if idx < s.members.len() {
+                if owner_of[idx] != std.u64.MAX {
+                    acc.dup_owner_sum += 1u64
+                } else {
+                    owner_of[idx] = i
+                    assigned_per_item[i] += 1u64
+                }
+            } else {
+                acc.dangling_member_sum += 1u64
+            }
+        }
+        let ki = item_kind_index(it.kind)
+        if ki >= 15u64 {
+            acc.kind_index_bad += 1u64
+        } else {
+            acc.kind_tally[ki] += 1u64
+        }
+        acc.item_rows += 1u64
+        acc.member_count_items_sum += item_member_count(it.kind)
+        acc.attr_count_items_sum += it.attrs.len()
+        acc.contract_count_items_sum += it.contracts.len()
+        let sl = it.span.lo.to_u64()
+        let sh = it.span.hi.to_u64()
+        let nl = it.name_span.lo.to_u64()
+        let nh = it.name_span.hi.to_u64()
+        if sl > sh || sh > text.len || nl > nh || nh > text.len { acc.span_violations += 1u64 }
+        if collect_rows {
+            let fields = item_row_fields(rel, "item", i, "-1", it)
+            emit_tsv_row(mut items_out, fields)
+            push_derive_sites_for_bucket(s, text, it, rel, "item", i, mut sites_out, mut non_path_args_sum, mut raw_arg_sum, mut acc)
+        }
+    }
+
+    for j in 0u64..s.members.len() {
+        let it = s.members[j]
+        m.attr_nodes += it.attrs.len()
+        m.contracts += it.contracts.len()
+        for a in it.attrs {
+            if a.path == "derive" {
+                m.derive_attrs += 1u64
+                acc.derive_arg_items_sum += a.args.len()
+                acc.derive_attrs_loop += 1u64
+            }
+        }
+        let ki = item_kind_index(it.kind)
+        if ki >= 15u64 {
+            acc.kind_index_bad += 1u64
+        } else {
+            acc.kind_tally[ki] += 1u64
+        }
+        acc.item_rows += 1u64
+        acc.member_count_items_sum += item_member_count(it.kind)
+        acc.attr_count_items_sum += it.attrs.len()
+        acc.contract_count_items_sum += it.contracts.len()
+        let sl = it.span.lo.to_u64()
+        let sh = it.span.hi.to_u64()
+        let nl = it.name_span.lo.to_u64()
+        let nh = it.name_span.hi.to_u64()
+        if sl > sh || sh > text.len || nl > nh || nh > text.len { acc.span_violations += 1u64 }
+        if collect_rows {
+            let owner_s = if owner_of[j] == std.u64.MAX { "-1" } else { "${owner_of[j]}" }
+            let fields = item_row_fields(rel, "member", j, owner_s, it)
+            emit_tsv_row(mut items_out, fields)
+            push_derive_sites_for_bucket(s, text, it, rel, "member", j, mut sites_out, mut non_path_args_sum, mut raw_arg_sum, mut acc)
+        }
+    }
+
+    for i in 0u64..s.items.len() {
+        if assigned_per_item[i] != item_member_count(s.items[i].kind) { acc.owner_list_count_bad += 1u64 }
+    }
+    for j in 0u64..s.members.len() {
+        if owner_of[j] == std.u64.MAX { m.unattributed_members += 1u64 }
+    }
+    acc.unattributed_sum += m.unattributed_members
+    acc.members_arena_sum += s.members.len()
+}
+
+priv fn parse_unit_safe(rel: str, batch: str, text: str, mut scratch: bloody.ParseScratch) -> Result<bloody.Surface, u64> needs { std.sys.Stdio } {
+    try {
+        Result<bloody.Surface, u64>.Ok(bloody.resolve.parse_for_unit_with_scratch(rel, batch, text, mut scratch)?)
+    } catch {
+        bloody.Rejected { diags: pdiags } => {
+            let code_s = if pdiags.len() > 0u64 { bloody.code_name(pdiags[0].code) } else { "none" }
+            std.sys.Stdio.eprintln("oracle-export parse Rejected in ${tsv_escape(rel)}: code=$code_s diags=${pdiags.len()}")
+            Result<bloody.Surface, u64>.Err(pdiags.len())
+        },
+    }
+}
+
+priv fn parse_manifest_safe(rel: str, text: str) -> Result<bloody.Surface, u64> needs { std.sys.Stdio } {
+    try {
+        let pair = bloody.parse_data_expr(text)?
+        let t = pair.0
+        Result<bloody.Surface, u64>.Ok(t)
+    } catch {
+        bloody.Rejected { diags: pdiags } => {
+            let code_s = if pdiags.len() > 0u64 { bloody.code_name(pdiags[0].code) } else { "none" }
+            std.sys.Stdio.eprintln("oracle-export manifest parse Rejected in ${tsv_escape(rel)}: code=$code_s diags=${pdiags.len()}")
+            Result<bloody.Surface, u64>.Err(pdiags.len())
+        },
+    }
+}
+
+priv fn read_source_text_safe(abs_path: str) -> Option<str> needs { std.sys.Fs } {
+    try {
+        Option<str>.Some(std.sys.Fs.read_text(abs_path)?)
+    } catch {
+        std.sys.IoError { .. } => Option<str>.None,
+        _ => Option<str>.None,
+    }
+}
+
+/// Run the 1,529-file filename-set AST pass plus the `interp_test.bd` side-check.
+pub fn run_ast_pass(
+    closure_root: str,
+    ord_paths: Set<str>,
+    ord_batch_of: Map<str, str>,
+    test_batch_of: Map<str, str>,
+    test_is_test_of: Map<str, u64>,
+) -> AstOut needs { std.sys.Fs, std.sys.Stdio } {
+    let t0 = std.perf.now_ns()
+    let out = AstOut {}
+    let paths: Vec<str> = Vec.new()
+    let roots: [str; 6] = ["compiler", "std", "pkg/core", "pkg/binfmt", "pkg/diff", "pkg/verify"]
+    for r in roots {
+        let wok = try {
+            walk_closure_dir(std.path.join(closure_root, r), r, mut paths)?
+            true
+        } catch {
+            std.sys.IoError { .. } => false,
+        }
+        if !wok { out.walk_errors += 1u64 }
+    }
+    paths.sort_by(|a: str, b: str| -> std.Ordering { a.cmp(b) })
+    for i in 0u64..paths.len() {
+        if paths[i].starts_with("/") { out.nonrel_paths += 1u64 }
+        if i > 0u64 && paths[i - 1u64] == paths[i] { out.dup_walk_paths += 1u64 }
+    }
+
+    let scratch = bloody.parse_scratch_new()
+    let all_rows: Vec<FileAstRow> = Vec.new()
+    let items_out = "path\tbucket\tindex\towner_index\tkind_index\tkind\tns\tname\tname_lo\tname_hi\tspan_lo\tspan_hi\thead\tvis\tprivate_item\tgeneric_arity\tattr_count\tderive_arg_count\tmember_count\tcontract_count\tfields_or_variants\n".clone()
+    let sites: Vec<SiteRec> = Vec.new()
+    let acc = ast_counters_new()
+    let np_sum: u64 = 0u64
+    let raw_sum: u64 = 0u64
+    let parse_err_files: u64 = 0u64
+    let read_err_files: u64 = 0u64
+    let first_parse_codes: Vec<str> = Vec.new()
+
+    for rel in paths {
+        let is_manifest = rel.ends_with("/package.bd") || rel == "package.bd"
+        let row_kind = if is_manifest { "manifest" } else { "module" }
+        let ord_flag = if ord_paths.contains_str(rel) { 1u64 } else { 0u64 }
+        let tb_opt = test_batch_of.get_cloned(rel)
+        let test_b = tb_opt.clone() ?? ""
+        let ord_b = ord_batch_of.get_cloned(rel) ?? ""
+        let is_test_b = if is_manifest { 0u64 } else { test_is_test_of.get_cloned(rel) ?? 0u64 }
+        let batch_for_parse = (if test_b != "" { test_b } else { ord_b }).clone()
+        let batch_cell = (if is_manifest { "-" } else if batch_for_parse != "" { batch_for_parse } else { "-" }).clone()
+        if !is_manifest && tb_opt is .None { out.module_missing_test_claim += 1u64 }
+
+        let abs_path = std.path.join(closure_root, rel)
+        let text_opt = read_source_text_safe(abs_path)
+        let m = FileAstRow { path: rel.clone(), row_kind: row_kind, batch: batch_cell, is_test_batch: is_test_b, in_ordinary: ord_flag }
+
+        match text_opt {
+            Option.None => {
+                read_err_files += 1u64
+                m.parse_ok = 0u64
+                all_rows.push(m)
+            },
+            Option.Some(text) => {
+                if is_manifest {
+                    let pres = parse_manifest_safe(rel, text)
+                    match pres {
+                        Result.Ok(tree) => {
+                            m.parse_ok = 1u64
+                            m.diag_count = 0u64
+                            let v_ditems = "".clone()
+                            let v_dsites: Vec<SiteRec> = Vec.new()
+                            let v_dacc = ast_counters_new()
+                            let dnp: u64 = 0u64
+                            let draw: u64 = 0u64
+                            analyze_surface_all(tree, text, rel, mut m, false, mut v_ditems, mut v_dsites, mut v_dacc, mut dnp, mut draw)
+                        },
+                        Result.Err(dn) => {
+                            m.parse_ok = 0u64
+                            m.diag_count = dn
+                            parse_err_files += 1u64
+                            first_parse_codes.push("${rel}:diag_count=${dn}")
+                        },
+                    }
+                } else {
+                    let pres = parse_unit_safe(rel, batch_for_parse, text, mut scratch)
+                    match pres {
+                        Result.Ok(tree) => {
+                            m.parse_ok = 1u64
+                            m.diag_count = 0u64
+                            analyze_surface_all(tree, text, rel, mut m, true, mut items_out, mut sites, mut acc, mut np_sum, mut raw_sum)
+                            bloody.parse_scratch_recycle(mut scratch, move tree)
+                        },
+                        Result.Err(dn) => {
+                            m.parse_ok = 0u64
+                            m.diag_count = dn
+                            parse_err_files += 1u64
+                            first_parse_codes.push("${rel}:diag_count=${dn}")
+                        },
+                    }
+                }
+                all_rows.push(m)
+            },
+        }
+    }
+    all_rows.sort_by(|a: FileAstRow, b: FileAstRow| -> std.Ordering { a.path.cmp(b.path) })
+    out.files_sorted_ok = all_rows.len() > 0u64
+    for i in 0u64..all_rows.len() {
+        if i > 0u64 {
+            let less = all_rows[i - 1u64].path.cmp(all_rows[i].path) is std.Ordering.Less
+            if !less { out.files_sorted_ok = false }
+        }
+    }
+
+    let files_tsv = "path\trow_kind\tbatch\tis_test_batch\tin_ordinary\tparse_ok\tns\tscopes_count\titems\tmembers\titems_plus_members\texprs\ttypes\tpats\tderive_attrs\tunattributed_members\tattr_nodes\tcontracts\tsize_bytes\tdiag_count\n".clone()
+    let all_paths: Vec<str> = Vec.new()
+    let mod_paths: Vec<str> = Vec.new()
+    for r in all_rows {
+        all_paths.push(r.path.clone())
+        if r.row_kind == "module" { mod_paths.push(r.path.clone()) }
+        let da_s = "${r.derive_attrs}"
+        let un_s = "${r.unattributed_members}"
+        let an_s = "${r.attr_nodes}"
+        let co_s = "${r.contracts}"
+        let sb_s = "${r.size_bytes}"
+        let dc_s = "${r.diag_count}"
+        let f_fields: Vec<str> = [
+            r.path.clone(), r.row_kind.clone(), r.batch.clone(), word01(r.is_test_batch == 1u64), word01(r.in_ordinary == 1u64),
+            word01(r.parse_ok == 1u64), r.ns.clone(), "${r.scopes_count}", "${r.items}", "${r.members}",
+            "${r.items_plus_members}", "${r.exprs}", "${r.types}", "${r.pats}", da_s, un_s, an_s, co_s, sb_s, dc_s
+        ]
+        emit_tsv_row(mut files_tsv, f_fields)
+        out.derive_attrs_sum += r.derive_attrs
+        out.items_plus_members_all_sum += r.items_plus_members
+        out.attr_nodes_sum += r.attr_nodes
+        out.contracts_sum += r.contracts
+        if r.row_kind == "module" {
+            out.module_rows += 1u64
+            out.items_plus_members_mod_sum += r.items_plus_members
+            out.members_mod_arena_from_rows += r.members
+            if r.is_test_batch + r.in_ordinary != 1u64 { out.is_test_plus_in_ord_bad += 1u64 }
+        } else {
+            out.manifest_rows += 1u64
+        }
+    }
+
+    out.files_tsv = files_tsv
+    out.items_tsv = items_out
+    out.file_rows = all_rows.len()
+    out.parse_err_files = parse_err_files
+    out.read_err_files = read_err_files
+    out.sites = sites
+    out.acc = acc
+    out.site_non_path_args = np_sum
+    out.site_raw_arg_sum = raw_sum
+    out.file_paths = all_paths
+    out.module_paths = mod_paths
+
+    for p in first_parse_codes {
+        std.sys.Stdio.eprintln("oracle-export ast parse failure: $p")
+    }
+
+    // Side-check of compiler/eval/interp_test.bd (excluded from filename set, claimed by eval in Ordinary).
+    let interp_rel = "compiler/eval/interp_test.bd"
+    out.interp_in_ord = if ord_paths.contains_str(interp_rel) { 1u64 } else { 0u64 }
+    out.interp_batch = test_batch_of.get_cloned(interp_rel) ?? "-"
+    let interp_text_opt = read_source_text_safe(std.path.join(closure_root, interp_rel))
+    match interp_text_opt {
+        Option.None => {
+            out.interp_note = "compiler/eval/interp_test.bd missing or unreadable"
+        },
+        Option.Some(itext) => {
+            let ipres = parse_unit_safe(interp_rel, out.interp_batch, itext, mut scratch)
+            match ipres {
+                Result.Ok(itree) => {
+                    let im = FileAstRow {}
+                    let id_items = "".clone()
+                    let id_sites: Vec<SiteRec> = Vec.new()
+                    let id_acc = ast_counters_new()
+                    let idnp: u64 = 0u64
+                    let idraw: u64 = 0u64
+                    analyze_surface_all(itree, itext, interp_rel, mut im, false, mut id_items, mut id_sites, mut id_acc, mut idnp, mut idraw)
+                    bloody.parse_scratch_recycle(mut scratch, move itree)
+                    out.interp_note = "parse_ok=1 ns=${im.ns} scopes=${im.scopes_count} items=${im.items} members=${im.members} items_plus_members=${im.items_plus_members} exprs=${im.exprs} types=${im.types} pats=${im.pats} derive_attrs=${im.derive_attrs} attr_nodes=${im.attr_nodes} contracts=${im.contracts} size_bytes=${im.size_bytes} in_ordinary=${out.interp_in_ord} batch=${out.interp_batch} diag_count=0"
+                },
+                Result.Err(dn) => {
+                    out.interp_note = "compiler/eval/interp_test.bd parse failed diag_count=${dn} in_ordinary=${out.interp_in_ord} batch=${out.interp_batch}"
+                },
+            }
+        },
+    }
+
+    let ms = (std.perf.now_ns() - t0) / 1000000u64
+    std.sys.Stdio.eprintln("oracle-export ast pass done in ${ms}ms: files=${out.file_rows} modules=${out.module_rows} items_rows=${out.acc.item_rows} sites=${out.sites.len()} parse_err=${out.parse_err_files}")
+    out
+}

@@ -1,0 +1,485 @@
+/// Manifest (`workspace.bd`, `package.bd`) decode and Ordinary/Test claim export passes.
+namespace oracle_export;
+
+pub struct PkgEdgeRow {
+    pub from: str
+    pub to: str
+    pub count: u64
+}
+
+pub struct ManifestOut {
+    pub workspace_tsv: str = "index\tmember\tis_default\n"
+    pub packages_tsv: str = "path\tname\ttrust\tsrc\tentry\tversion\tcaps\ttest_caps\tffi_symbols\tdeps\ttest_deps\n"
+    pub batches_tsv: str = "package_path\tbatch_index\tbatch_name\tmarks\tis_test_mark\tinclude\texclude\tinclude_count\texclude_count\n"
+    pub claims_tsv: str = "path\tpackage_root\tpackage_name\tbatch\tis_test\n"
+    pub ws_rows: u64 = 0u64
+    pub pkg_rows: u64 = 0u64
+    pub batch_rows: u64 = 0u64
+    pub claim_rows: u64 = 0u64
+    pub members: Vec<str> = []
+    pub ord_paths: Set<str> = Set.new<str>()
+    pub ord_batch_of: Map<str, str> = Map.new()
+    pub ord_root_of: Map<str, str> = Map.new()
+    pub test_batch_of: Map<str, str> = Map.new()
+    pub test_is_test_of: Map<str, u64> = Map.new()
+    pub pkg_edges: Vec<PkgEdgeRow> = []
+    pub pkg_dep_pairs_total: u64 = 0u64
+    pub pkg_edges_count_sum: u64 = 0u64
+    pub errors: Vec<str> = []
+    pub cap_word_comma_bad: u64 = 0u64
+    pub field_comma_bad: u64 = 0u64
+    pub spec_comma_count: u64 = 0u64
+    pub batch_comma_split_bad: u64 = 0u64
+    pub batch_name_tab_bad: u64 = 0u64
+    pub member_root_zero_match: u64 = 0u64
+    pub member_root_multi_match: u64 = 0u64
+    pub ord_outside_roots: u64 = 0u64
+    pub test_outside_roots: u64 = 0u64
+    pub ord_is_test_true: u64 = 0u64
+    pub ord_dup_paths: u64 = 0u64
+    pub test_dup_paths: u64 = 0u64
+    pub batch_mark_mismatch_on_explicit: u64 = 0u64
+    pub batch_dup_keys: u64 = 0u64
+    pub implicit_batch_claim_rows: u64 = 0u64
+    pub implicit_test_mark_rows: u64 = 0u64
+    pub explicit_test_claim_rows: u64 = 0u64
+    pub pkg_name_misses: u64 = 0u64
+    pub pkg_name_tab_bad: u64 = 0u64
+    pub members_exact_6: bool = false
+    pub ws_default_count: u64 = 0u64
+    pub test_claim_rows_total: u64 = 0u64
+    pub test_is_test_true_total: u64 = 0u64
+}
+
+priv struct PkgEntry {
+    root: str
+    path: str
+    pm: bloody.drive_core.PackageManifest
+}
+
+priv struct ClaimOutRow {
+    path: str
+    package_root: str
+    package_name: str
+    batch: str
+    is_test: u64
+}
+
+priv fn trust_word(t: bloody.PackageTrust) -> str {
+    match t {
+        bloody.PackageTrust.User => "user",
+        bloody.PackageTrust.Compiler => "compiler",
+        bloody.PackageTrust.Std => "std",
+    }
+}
+
+priv fn mark_word(m: bloody.drive_core.ManifestMark) -> str {
+    match m {
+        bloody.drive_core.ManifestMark.Early => "Early",
+        bloody.drive_core.ManifestMark.Group => "Group",
+        bloody.drive_core.ManifestMark.Leaf => "Leaf",
+        bloody.drive_core.ManifestMark.Test => "Test",
+    }
+}
+
+priv fn marks_text(marks: Vec<bloody.drive_core.ManifestMark>) -> str {
+    let words: Vec<str> = Vec.new()
+    for m in marks { words.push(mark_word(m)) }
+    std.text.join(words, ",")
+}
+
+priv fn marks_has_test(marks: Vec<bloody.drive_core.ManifestMark>) -> u64 {
+    for m in marks {
+        if m is bloody.drive_core.ManifestMark.Test { return 1u64 }
+    }
+    0u64
+}
+
+priv fn caps_field(c: Option<Vec<bloody.drive_core.Cap>>) -> str {
+    match c {
+        Option.None => "none",
+        Option.Some(list) => {
+            let words: Vec<str> = Vec.new()
+            for cap in list { words.push(bloody.drive_core.pkg_cap_word(cap)) }
+            std.text.join(words, ",")
+        },
+    }
+}
+
+priv fn ffi_symbols_field(f: Option<bloody.drive_core.FfiSpec>) -> str {
+    match f {
+        Option.None => "-",
+        Option.Some(spec) => std.text.join(spec.symbols, ","),
+    }
+}
+
+priv fn dep_names_field(ds: Vec<bloody.drive_core.DepSpec>) -> str {
+    let words: Vec<str> = Vec.new()
+    for d in ds { words.push(d.name.clone()) }
+    std.text.join(words, ",")
+}
+
+priv fn comma_list_len(s: str) -> u64 {
+    if s == "" { return 0u64 }
+    std.text.split(s, ",").len()
+}
+
+priv fn decode_workspace_safe(text: str, mut errs: Vec<str>) -> Option<bloody.drive_core.WorkspaceManifest> {
+    try {
+        Option<bloody.drive_core.WorkspaceManifest>.Some(bloody.drive_core.pkg_workspace_decode(text)?)
+    } catch {
+        bloody.Rejected { diags: pdiags } => {
+            let code_s = if pdiags.len() > 0u64 { bloody.code_name(pdiags[0].code) } else { "none" }
+            errs.push("workspace.bd Rejected: $code_s diags=${pdiags.len()}")
+            Option<bloody.drive_core.WorkspaceManifest>.None
+        },
+        err => {
+            errs.push("workspace.bd ManifestError: ${tsv_escape(bloody.drive_core.pkg_error_at(text, err))}")
+            Option<bloody.drive_core.WorkspaceManifest>.None
+        },
+    }
+}
+
+priv fn decode_package_safe(text: str, rel_path: str, mut errs: Vec<str>) -> Option<bloody.drive_core.PackageManifest> {
+    try {
+        Option<bloody.drive_core.PackageManifest>.Some(bloody.drive_core.pkg_decode(text)?)
+    } catch {
+        bloody.Rejected { diags: pdiags } => {
+            let code_s = if pdiags.len() > 0u64 { bloody.code_name(pdiags[0].code) } else { "none" }
+            errs.push("$rel_path Rejected: $code_s diags=${pdiags.len()}")
+            Option<bloody.drive_core.PackageManifest>.None
+        },
+        err => {
+            errs.push("$rel_path ManifestError: ${tsv_escape(bloody.drive_core.pkg_error_at(text, err))}")
+            Option<bloody.drive_core.PackageManifest>.None
+        },
+    }
+}
+
+priv fn discover_safe(closure_root: str, purpose: bloody.drive_core.LoadPurpose, label: str, mut errs: Vec<str>) -> Option<bloody.drive_core.PkgProgram> needs { std.os.Libc } {
+    let disk = bloody.drive_core.system_disk()
+    try {
+        Option<bloody.drive_core.PkgProgram>.Some(bloody.drive_core.pkg_discover_for(mut disk, closure_root, purpose)?)
+    } catch {
+        bloody.drive_core.WorkspaceFault.Missing { path: p } => {
+            errs.push("$label WorkspaceFault.Missing: $p")
+            Option<bloody.drive_core.PkgProgram>.None
+        },
+        bloody.drive_core.WorkspaceFault.Unreadable { path: p } => {
+            errs.push("$label WorkspaceFault.Unreadable: $p")
+            Option<bloody.drive_core.PkgProgram>.None
+        },
+        bloody.drive_core.WorkspaceFault.Malformed { path: p, at: at } => {
+            errs.push("$label WorkspaceFault.Malformed: ${tsv_escape(p)} ${tsv_escape(at)}")
+            Option<bloody.drive_core.PkgProgram>.None
+        },
+        err => {
+            errs.push("$label ManifestRefusal: ${tsv_escape(bloody.drive_core.pkg_manifest_refusal_text(err))}")
+            Option<bloody.drive_core.PkgProgram>.None
+        },
+    }
+}
+
+priv fn owning_member_of(path: str, members: Vec<str>, mut zero_m: u64, mut multi_m: u64) -> str {
+    let found: str = ""
+    let count: u64 = 0u64
+    for m in members {
+        if m != "" {
+            let prefix = std.text.concat(m, "/")
+            if path.starts_with(prefix) {
+                count += 1u64
+                found = m.clone()
+            }
+        }
+    }
+    if count == 0u64 { zero_m += 1u64 }
+    if count > 1u64 { multi_m += 1u64 }
+    found
+}
+
+priv fn read_text_safe(abs_path: str, rel_label: str, mut errs: Vec<str>) -> Option<str> needs { std.sys.Fs } {
+    try {
+        Option<str>.Some(std.sys.Fs.read_text(abs_path)?)
+    } catch {
+        std.sys.IoError { kind, .. } => {
+            errs.push("$rel_label read failed: ${tsv_escape(kind.message())}")
+            Option<str>.None
+        },
+        _ => {
+            errs.push("$rel_label read failed with non-IoError fault")
+            Option<str>.None
+        },
+    }
+}
+
+/// Run manifest decode and Ordinary/Test discovery passes; never throws, records diagnostics.
+pub fn run_manifest_pass(closure_root: str) -> ManifestOut needs { std.os.Libc, std.sys.Fs, std.sys.Stdio } {
+    let out = ManifestOut {}
+    let v_errs: Vec<str> = Vec.new()
+    let zero_m: u64 = 0u64
+    let multi_m: u64 = 0u64
+    let t0 = std.perf.now_ns()
+
+    let ws_text_opt = read_text_safe(std.path.join(closure_root, "workspace.bd"), "workspace.bd", mut v_errs)
+    match ws_text_opt {
+        Option.Some(ws_text) => {
+            let wm_opt = decode_workspace_safe(ws_text, mut v_errs)
+            match wm_opt {
+                Option.Some(wm) => {
+                    let ws_members = wm.members.clone()
+                    out.members = ws_members.clone()
+                    out.ws_default_count = wm.default.len()
+                    let default_set = Set.new<str>()
+                    for d in wm.default { let _ = default_set.insert(d.clone()) }
+
+                    let v_ws_tsv = "index\tmember\tis_default\n".clone()
+                    for i in 0u64..ws_members.len() {
+                        let m = ws_members[i]
+                        let is_def = if default_set.contains_str(m) { "1" } else { "0" }
+                        let idx_s = "${i}"
+                        let fields: Vec<str> = [idx_s, m.clone(), is_def]
+                        emit_tsv_row(mut v_ws_tsv, fields)
+                    }
+                    out.workspace_tsv = v_ws_tsv
+                    out.ws_rows = ws_members.len()
+                    let roots_ok = ws_members.len() == 6u64
+                        && contains_str(ws_members, "std")
+                        && contains_str(ws_members, "compiler")
+                        && contains_str(ws_members, "pkg/core")
+                        && contains_str(ws_members, "pkg/binfmt")
+                        && contains_str(ws_members, "pkg/diff")
+                        && contains_str(ws_members, "pkg/verify")
+                    out.members_exact_6 = roots_ok
+
+                    let pkgs: Vec<PkgEntry> = Vec.new()
+                    for pkg_dir in ws_members {
+                        let rel_path = std.path.join(pkg_dir, "package.bd")
+                        let abs_path = std.path.join(closure_root, rel_path)
+                        let ptext_opt = read_text_safe(abs_path, rel_path, mut v_errs)
+                        match ptext_opt {
+                            Option.Some(ptext) => {
+                                let pm_opt = decode_package_safe(ptext, rel_path, mut v_errs)
+                                match pm_opt {
+                                    Option.Some(pm) => { pkgs.push(PkgEntry { root: pkg_dir.clone(), path: rel_path, pm: pm }) },
+                                    Option.None => {},
+                                }
+                            },
+                            Option.None => {},
+                        }
+                    }
+                    pkgs.sort_by(|a: PkgEntry, b: PkgEntry| -> std.Ordering { a.path.cmp(b.path) })
+
+                    let v_pkg_tsv = "path\tname\ttrust\tsrc\tentry\tversion\tcaps\ttest_caps\tffi_symbols\tdeps\ttest_deps\n".clone()
+                    let v_batch_tsv = "package_path\tbatch_index\tbatch_name\tmarks\tis_test_mark\tinclude\texclude\tinclude_count\texclude_count\n".clone()
+                    let pkg_name_of_root = Map.new<str, str>()
+                    let batch_mark_by_key = Map.new<str, u64>()
+                    let batch_seen_keys = Set.new<str>()
+                    let v_pkg_rows: u64 = 0u64
+                    let v_batch_rows: u64 = 0u64
+
+                    for e in pkgs {
+                        let pm = e.pm
+                        if pm.name.contains(",") { out.field_comma_bad += 1u64 }
+                        pkg_name_of_root.insert(e.root.clone(), pm.name.clone())
+                        if pm.src.contains("\t") || pm.entry.contains("\t") || pm.version.contains("\t") { out.field_comma_bad += 1u64 }
+
+                        match pm.caps {
+                            Option.None => {},
+                            Option.Some(cl) => {
+                                for c in cl { if bloody.drive_core.pkg_cap_word(c).contains(",") { out.cap_word_comma_bad += 1u64 } }
+                            },
+                        }
+                        match pm.test_caps {
+                            Option.None => {},
+                            Option.Some(tcl) => {
+                                for c in tcl { if bloody.drive_core.pkg_cap_word(c).contains(",") { out.cap_word_comma_bad += 1u64 } }
+                            },
+                        }
+                        match pm.ffi {
+                            Option.None => {},
+                            Option.Some(fs) => {
+                                for sym in fs.symbols { if sym.contains(",") { out.field_comma_bad += 1u64 } }
+                            },
+                        }
+                        for d in pm.deps { if d.name.contains(",") { out.field_comma_bad += 1u64 } }
+                        for d in pm.test_deps { if d.name.contains(",") { out.field_comma_bad += 1u64 } }
+
+                        let pkg_fields: Vec<str> = [
+                            e.path.clone(),
+                            pm.name.clone(),
+                            trust_word(pm.trust),
+                            pm.src.clone(),
+                            pm.entry.clone(),
+                            pm.version.clone(),
+                            caps_field(pm.caps),
+                            caps_field(pm.test_caps),
+                            ffi_symbols_field(pm.ffi),
+                            dep_names_field(pm.deps),
+                            dep_names_field(pm.test_deps)
+                        ]
+                        emit_tsv_row(mut v_pkg_tsv, pkg_fields)
+                        v_pkg_rows += 1u64
+
+                        for bi in 0u64..pm.batches.len() {
+                            let b = pm.batches[bi]
+                            if b.name.contains("\t") { out.batch_name_tab_bad += 1u64 }
+                            let inc_t = std.text.join(b.include, ",")
+                            let exc_t = std.text.join(b.exclude, ",")
+                            for spec in b.include { if spec.contains(",") { out.spec_comma_count += 1u64 } }
+                            for spec in b.exclude { if spec.contains(",") { out.spec_comma_count += 1u64 } }
+                            if comma_list_len(inc_t) != b.include.len() || comma_list_len(exc_t) != b.exclude.len() {
+                                out.batch_comma_split_bad += 1u64
+                            }
+                            let tmark = marks_has_test(b.marks)
+                            let bi_s = "${bi}"
+                            let tmark_s = word01(tmark == 1u64)
+                            let ilen_s = "${b.include.len()}"
+                            let elen_s = "${b.exclude.len()}"
+                            let b_fields: Vec<str> = [
+                                e.path.clone(),
+                                bi_s,
+                                b.name.clone(),
+                                marks_text(b.marks),
+                                tmark_s,
+                                inc_t,
+                                exc_t,
+                                ilen_s,
+                                elen_s
+                            ]
+                            emit_tsv_row(mut v_batch_tsv, b_fields)
+                            let bkey = "${e.path}\t${b.name}"
+                            if !batch_seen_keys.insert(bkey.clone()) { out.batch_dup_keys += 1u64 }
+                            batch_mark_by_key.insert(bkey, tmark)
+                            v_batch_rows += 1u64
+                        }
+                    }
+                    out.packages_tsv = v_pkg_tsv
+                    out.batches_tsv = v_batch_tsv
+                    out.pkg_rows = v_pkg_rows
+                    out.batch_rows = v_batch_rows
+
+                    let ord_prog_opt = discover_safe(closure_root, bloody.drive_core.LoadPurpose.Ordinary, "Ordinary", mut v_errs)
+                    match ord_prog_opt {
+                        Option.Some(op) => {
+                            let ord_paths: Set<str> = Set.new<str>()
+                            let v_ord_batch = Map.new<str, str>()
+                            let v_ord_root = Map.new<str, str>()
+                            let claim_rows: Vec<ClaimOutRow> = Vec.new()
+                            out.pkg_dep_pairs_total = op.dependencies.len()
+                            for f in op.files {
+                                let root = owning_member_of(f.path, ws_members, mut zero_m, mut multi_m)
+                                if root == "" {
+                                    out.ord_outside_roots += 1u64
+                                } else {
+                                    if !ord_paths.insert(f.path.clone()) { out.ord_dup_paths += 1u64 }
+                                    if f.is_test { out.ord_is_test_true += 1u64 }
+                                    let pname = pkg_name_of_root.get_cloned(root) ?? ""
+                                    v_ord_batch.insert(f.path.clone(), f.batch.clone())
+                                    v_ord_root.insert(f.path.clone(), root.clone())
+                                    claim_rows.push(ClaimOutRow { path: f.path.clone(), package_root: root.clone(), package_name: pname, batch: f.batch.clone(), is_test: if f.is_test { 1u64 } else { 0u64 } })
+                                }
+                            }
+                            claim_rows.sort_by(|a: ClaimOutRow, b: ClaimOutRow| -> std.Ordering { a.path.cmp(b.path) })
+                            let v_claims_tsv = "path\tpackage_root\tpackage_name\tbatch\tis_test\n".clone()
+                            for r in claim_rows {
+                                let it_s = word01(r.is_test == 1u64)
+                                let c_fields: Vec<str> = [r.path.clone(), r.package_root.clone(), r.package_name.clone(), r.batch.clone(), it_s]
+                                emit_tsv_row(mut v_claims_tsv, c_fields)
+                            }
+                            out.claims_tsv = v_claims_tsv
+                            out.claim_rows = claim_rows.len()
+                            out.ord_paths = ord_paths
+                            out.ord_batch_of = v_ord_batch
+                            out.ord_root_of = v_ord_root
+
+                            let edge_counts = Map.new<str, u64>()
+                            for pair in op.dependencies {
+                                let fn_opt = op.names.get_cloned(pair.0)
+                                let tn_opt = op.names.get_cloned(pair.1)
+                                match fn_opt {
+                                    Option.Some(fn_s) => {
+                                        match tn_opt {
+                                            Option.Some(tn_s) => {
+                                                if fn_s.contains("\t") || tn_s.contains("\t") { out.pkg_name_tab_bad += 1u64 }
+                                                let k = "${fn_s}\t${tn_s}"
+                                                let held = edge_counts.get_cloned(k) ?? 0u64
+                                                edge_counts.insert(k, held + 1u64)
+                                            },
+                                            Option.None => { out.pkg_name_misses += 1u64 },
+                                        }
+                                    },
+                                    Option.None => { out.pkg_name_misses += 1u64 },
+                                }
+                            }
+                            let v_pkg_edges: Vec<PkgEdgeRow> = Vec.new()
+                            for k in bloody.sorted<str>(edge_counts.keys_view()) {
+                                let parts = std.text.split(k, "\t")
+                                if parts.len() == 2u64 {
+                                    let from_s = parts[0].clone()
+                                    let to_s = parts[1].clone()
+                                    let cnt = edge_counts.get_cloned(k) ?? 0u64
+                                    v_pkg_edges.push(PkgEdgeRow { from: from_s, to: to_s, count: cnt })
+                                }
+                            }
+                            v_pkg_edges.sort_by(|a: PkgEdgeRow, b: PkgEdgeRow| -> std.Ordering { a.from.cmp(b.from).then(a.to.cmp(b.to)) })
+                            let v_pe_sum: u64 = 0u64
+                            for r in v_pkg_edges { v_pe_sum += r.count }
+                            out.pkg_edges = v_pkg_edges
+                            out.pkg_edges_count_sum = v_pe_sum
+                        },
+                        Option.None => {},
+                    }
+
+                    let test_prog_opt = discover_safe(closure_root, bloody.drive_core.LoadPurpose.Test, "Test", mut v_errs)
+                    match test_prog_opt {
+                        Option.Some(tp) => {
+                            let test_seen = Set.new<str>()
+                            let v_tbatch = Map.new<str, str>()
+                            let v_tistest = Map.new<str, u64>()
+                            for f in tp.files {
+                                let root = owning_member_of(f.path, ws_members, mut zero_m, mut multi_m)
+                                if root == "" {
+                                    out.test_outside_roots += 1u64
+                                } else {
+                                    out.test_claim_rows_total += 1u64
+                                    if f.is_test { out.test_is_test_true_total += 1u64 }
+                                    if !test_seen.insert(f.path.clone()) { out.test_dup_paths += 1u64 }
+                                    v_tbatch.insert(f.path.clone(), f.batch.clone())
+                                    v_tistest.insert(f.path.clone(), if f.is_test { 1u64 } else { 0u64 })
+                                    let pkg_path = std.path.join(root, "package.bd")
+                                    let bkey = "${pkg_path}\t${f.batch}"
+                                    match batch_mark_by_key.get_cloned(bkey) {
+                                        Option.Some(tmark) => {
+                                            out.explicit_test_claim_rows += 1u64
+                                            let claim_t = if f.is_test { 1u64 } else { 0u64 }
+                                            if claim_t != tmark { out.batch_mark_mismatch_on_explicit += 1u64 }
+                                        },
+                                        Option.None => {
+                                            out.implicit_batch_claim_rows += 1u64
+                                            if f.is_test { out.implicit_test_mark_rows += 1u64 }
+                                        },
+                                    }
+                                }
+                            }
+                            out.test_batch_of = v_tbatch
+                            out.test_is_test_of = v_tistest
+                        },
+                        Option.None => {},
+                    }
+                },
+                Option.None => {},
+            }
+        },
+        Option.None => {},
+    }
+
+    out.errors = v_errs
+    out.member_root_zero_match = zero_m
+    out.member_root_multi_match = multi_m
+    let ms = (std.perf.now_ns() - t0) / 1000000u64
+    std.sys.Stdio.eprintln("oracle-export manifest pass done in ${ms}ms: ws_rows=${out.ws_rows} pkg_rows=${out.pkg_rows} batch_rows=${out.batch_rows} ord_claims=${out.claim_rows} test_claims=${out.test_claim_rows_total} errors=${out.errors.len()}")
+    for e in out.errors {
+        std.sys.Stdio.eprintln("oracle-export manifest error: $e")
+    }
+    out
+}

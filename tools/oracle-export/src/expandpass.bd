@@ -1,0 +1,691 @@
+/// Derive expansion product fetch, `bdc show --expanded`-equivalent formatting, length-framed source
+/// writer with self-roundtrip verification, and `@derive` site to stub linking.
+namespace oracle_export;
+
+pub struct ExpandOut {
+    pub expansions_tsv: str = "stub_id\tfile\ttarget_name\tderive_site_key\tpart_count\tpayload_bytes\tcontent_hash_hex\tlinked_site_count\n"
+    pub sites_tsv: str = "site_id\tpath\tbucket\titem_index\tspan_lo\tspan_hi\tfamilies\traw_arg_count\tstub_ids\n"
+    pub sources_txt: str = "ORACLE_EXPORT_EXPANSIONS_V1\n"
+    pub stub_count: u64 = 0u64
+    pub site_count: u64 = 0u64
+    pub part_count_sum: u64 = 0u64
+    pub payload_bytes_sum: u64 = 0u64
+    pub written_payload_bytes: u64 = 0u64
+    pub written_part_count_sum: u64 = 0u64
+    pub framing_roundtrip_bad: u64 = 0u64
+    pub product_unique_requested: u64 = 0u64
+    pub product_requested_total: u64 = 0u64
+    pub products_fetched_non_none: u64 = 0u64
+    pub products_none_count: u64 = 0u64
+    pub expand_wave_calls: u64 = 0u64
+    pub expand_wave_faults: u64 = 0u64
+    pub expand_batch_dup_pairs: u64 = 0u64
+    pub missing_product_stubs: u64 = 0u64
+    pub empty_zero_out_stubs: u64 = 0u64
+    pub refused_parts: u64 = 0u64
+    pub content_hex_bad_len: u64 = 0u64
+    pub site_stub_id_bad: u64 = 0u64
+    pub site_stub_dup: u64 = 0u64
+    pub site_raw_arg_sum: u64 = 0u64
+    pub linked_stubs_unique: u64 = 0u64
+    pub unlinked_stubs: u64 = 0u64
+    pub linked_positive_backlink_stubs: u64 = 0u64
+    pub sites_with_stubs: u64 = 0u64
+    pub sites_without_stubs: u64 = 0u64
+    pub marker_only_zero_stub_sites: u64 = 0u64
+    pub marker_pred_disagreements: u64 = 0u64
+    pub zero_families_groups: u64 = 0u64
+    pub sites_with_non_path_args: u64 = 0u64
+    pub sites_zero_family_tokens: u64 = 0u64
+    pub global_label_candidates_sites: u64 = 0u64
+    pub non_marker_zero_sites: u64 = 0u64
+    pub non_marker_zero_samples: Vec<str> = []
+    pub zero_families_md_rows: Vec<str> = []
+    pub refusal_top_rows: Vec<str> = []
+    pub unlinked_samples: Vec<str> = []
+}
+
+priv struct BlockRes {
+    text: str = ""
+    ok: bool = false
+    payload_len: u64 = 0u64
+    part_count: u64 = 0u64
+    hash_hex: str = ""
+}
+
+priv struct StubStat {
+    part_count: u64 = 0u64
+    payload_bytes: u64 = 0u64
+    content_hash_hex: str = ""
+}
+
+priv struct FamCount {
+    fam: str
+    n: u64
+}
+
+priv fn expanded_presentation(d: bloody.Def, display: str, label: str, side: bloody.query.FormSidecar, slots: Vec<str>) -> bloody.Presentation {
+    let leaf = if d.kind is .Test { label.clone() } else { "" }
+    let pres = bloody.Presentation {
+        name: display.clone(),
+        leaf: leaf,
+        docs: side.docs.clone(),
+        locals: side.locals.clone(),
+        slots: slots.clone(),
+        type_params: side.type_params.clone(),
+        member_docs: side.member_docs.clone()
+    }
+    if d.kind is .Trait { defaults: .None, .. } || d.kind is .Service { defaults: .None, .. } {
+        pres.locals = []
+        for params in side.op_params { pres.locals.append_move(move params.clone()) }
+    }
+    pres
+}
+
+priv fn print_one_open(d: bloody.Def, display: str, label: str, side: bloody.query.FormSidecar, slots: Vec<str>, open: Vec<bloody.Open>) -> Option<str> {
+    let pres = expanded_presentation(d, display, label, side, slots)
+    let printed = bloody.print.print_open(d, pres, open) ?? return Option<str>.None
+    Option<str>.Some(printed.text)
+}
+
+priv fn bump_reason(reason: str, mut reason_counts: Map<str, u64>) {
+    let held = reason_counts.get_cloned(reason) ?? 0u64
+    reason_counts.insert(reason.clone(), held + 1u64)
+}
+
+priv fn refused_part_text(reason: str) -> str {
+    "// oracle-export refused: ${tsv_escape(reason)}\n"
+}
+
+/// Port of `k2_expanded_one` (`compiler/drive/read/show.bd:919–938`).
+priv fn expanded_one(
+    stub_name: bloody_core.DefName,
+    content: bloody_core.DefContent,
+    display_of_id: Map<bloody_core.DefId, str>,
+    mut reason_counts: Map<str, u64>,
+    mut refused_total: u64,
+) -> str {
+    let mres = try {
+        Result<bloody.query.MemberInput, str>.Ok(bloody.query.decode_form(stub_name.clone(), content)?)
+    } catch {
+        _ => Result<bloody.query.MemberInput, str>.Err("decode_form ReadFault"),
+    }
+    let member: bloody.query.MemberInput = match mres {
+        Result.Ok(m) => m,
+        Result.Err(rsn) => {
+            refused_total += 1u64
+            bump_reason(rsn, mut reason_counts)
+            return refused_part_text(rsn)
+        },
+    }
+    let dres = try {
+        Result<bloody.Draft, str>.Ok(bloody.ingest.hydrate_slot_draft(member.form, member.targets)?)
+    } catch {
+        bloody.drive_core.Corrupt { what, .. } => Result<bloody.Draft, str>.Err("expanded form corrupt: $what"),
+        bloody.Unsupported { .. } => Result<bloody.Draft, str>.Err("expanded form uses construct printer does not support"),
+    }
+    let draft: bloody.Draft = match dres {
+        Result.Ok(d) => d,
+        Result.Err(rsn2) => {
+            refused_total += 1u64
+            bump_reason(rsn2, mut reason_counts)
+            return refused_part_text(rsn2)
+        },
+    }
+    let slots: Vec<str> = []
+    for t in member.targets {
+        match t {
+            bloody.ingest.Target.Follow { lineage } => slots.push(display_of_id.get_cloned(bloody.query.as_id(lineage)) ?? ""),
+            bloody.ingest.Target.Pinned { def } => slots.push(bloody.drive_core.short_hash(def)),
+        }
+    }
+    let display = bloody.declared_join(stub_name.ns, stub_name.label)
+    let label = stub_name.label.clone()
+    let text_opt = print_one_open(draft.def, display, label, member.sidecar, slots, draft.open)
+    match text_opt {
+        Option.Some(t) => t,
+        Option.None => {
+            refused_total += 1u64
+            bump_reason("could not format expanded definition", mut reason_counts)
+            refused_part_text("could not format expanded definition")
+        },
+    }
+}
+
+/// Port of `k2_expanded_companion_row` (`compiler/drive/read/show.bd:940–950`) returning companion `DefId`.
+priv fn companion_sid_of(stub_slots: Vec<bloody_core.DefId>, comps: Vec<(u64, u64)>, want_idx: u64) -> Option<bloody_core.DefId> {
+    for p in comps {
+        if p.0 == want_idx {
+            if p.1 >= stub_slots.len() { return .None }
+            let sid = stub_slots[p.1]
+            if sid.hi == 0u64 && sid.lo == 0u64 { return .None }
+            return .Some(sid)
+        }
+    }
+    .None
+}
+
+/// Port of `k2_expanded_source` (`compiler/drive/read/show.bd:952–985`) producing ordered part texts.
+priv fn expanded_parts_of_stub(
+    st: StubInfo,
+    bytes: Vec<u8>,
+    name_of_id: Map<bloody_core.DefId, bloody_core.DefName>,
+    display_of_id: Map<bloody_core.DefId, str>,
+    mut reason_counts: Map<str, u64>,
+    mut refused_total: u64,
+    mut empty_ok_stubs: u64,
+) -> Vec<str> {
+    let cres = try {
+        Result<bloody_core.DefContent, str>.Ok(bloody_core.unpacked<bloody_core.DefContent>(bytes)?)
+    } catch {
+        _ => Result<bloody_core.DefContent, str>.Err("derivation answered non-DefContent bytes"),
+    }
+    let content: bloody_core.DefContent = match cres {
+        Result.Ok(c) => c,
+        Result.Err(r0) => {
+            refused_total += 1u64
+            bump_reason(r0, mut reason_counts)
+            let single0: Vec<str> = [refused_part_text(r0)]
+            return single0
+        },
+    }
+    let gres = try {
+        Result<Vec<(Option<u64>, bloody_core.DefContent)>, str>.Ok(bloody.query.decode_generated_contents(content)?)
+    } catch {
+        _ => Result<Vec<(Option<u64>, bloody_core.DefContent)>, str>.Err("decode_generated_contents failed"),
+    }
+    let contents: Vec<(Option<u64>, bloody_core.DefContent)> = match gres {
+        Result.Ok(cs) => cs,
+        Result.Err(r1) => {
+            refused_total += 1u64
+            bump_reason(r1, mut reason_counts)
+            let single1: Vec<str> = [refused_part_text(r1)]
+            return single1
+        },
+    }
+    let site_info = bloody.ingest.parse_primary_derive_site(st.derive_site)
+    if contents.len() == 0u64 {
+        let legit_zero = match site_info {
+            Option.Some(ps) => ps.total == 0u64 && ps.companions.len() == 0u64,
+            Option.None => false,
+        }
+        if legit_zero {
+            empty_ok_stubs += 1u64
+            let ev: Vec<str> = Vec.new()
+            return ev
+        }
+        refused_total += 1u64
+        bump_reason("derivation produced no definition", mut reason_counts)
+        let single2: Vec<str> = [refused_part_text("derivation produced no definition")]
+        return single2
+    }
+    let comps: Vec<(u64, u64)> = match site_info {
+        .Some(ps) => ps.companions,
+        .None => [],
+    }
+    let out_parts: Vec<str> = Vec.new()
+    for row in move contents {
+        let (idx, part) = move row
+        match idx {
+            .None => {
+                let ptext = expanded_one(st.name, part, display_of_id, mut reason_counts, mut refused_total)
+                out_parts.push(ptext)
+            },
+            .Some(want) => {
+                let csid_opt = companion_sid_of(st.slots, comps, want)
+                match csid_opt {
+                    Option.Some(csid) => {
+                        let cn_opt = name_of_id.get_cloned(csid)
+                        match cn_opt {
+                            Option.Some(cname) => {
+                                let ctext = expanded_one(cname, part, display_of_id, mut reason_counts, mut refused_total)
+                                out_parts.push(ctext)
+                            },
+                            Option.None => {
+                                let rsn = "companion DefId missing from catalog names map"
+                                refused_total += 1u64
+                                bump_reason(rsn, mut reason_counts)
+                                out_parts.push(refused_part_text(rsn))
+                            },
+                        }
+                    },
+                    Option.None => {
+                        let rsn = "companion definition for generated output ${want} is missing"
+                        refused_total += 1u64
+                        bump_reason(rsn, mut reason_counts)
+                        out_parts.push(refused_part_text(rsn))
+                    },
+                }
+            },
+        }
+    }
+    out_parts
+}
+
+/// Build one length-framed stub block and verify its byte round-trip before returning it.
+priv fn build_verified_block(stub_id: u64, parts: Vec<str>) -> BlockRes {
+    let out = BlockRes {}
+    let lens: Vec<u64> = Vec.new()
+    let sum_lens: u64 = 0u64
+    for p in parts {
+        lens.push(p.len)
+        sum_lens += p.len
+    }
+    let payload = "".clone()
+    for p in parts {
+        payload.push(p)
+    }
+    let praw: [u8] = payload
+    let lh = compiler.layout_hash_bytes(praw)
+    let hash_hex = compiler.layout_hex(lh, 64u64)
+
+    let lens_words: Vec<str> = Vec.new()
+    for l in lens { lens_words.push("${l}") }
+    let lens_line = if lens.len() == 0u64 { "-" } else { std.text.join(lens_words, " ") }
+
+    let block = "".clone()
+    block.push("STUB ${stub_id} ${parts.len()} ${sum_lens}\n")
+    block.push("${lens_line}\n")
+    block.push(payload)
+    block.push("\nEND\n")
+
+    let v_ok = payload.len == sum_lens
+    // Parse header line back from bytes.
+    let nl1_opt = find_byte_from(block, 10u8, 0u64)
+    let nl1: u64 = match nl1_opt { Option.Some(v) => v, Option.None => 0u64 }
+    if nl1 == 0u64 { return BlockRes { ok: false } }
+    let l1 = block[0u64..nl1].clone()
+    let f1 = std.text.split(l1, " ")
+    if f1.len() != 4u64 || f1[0] != "STUB" { return BlockRes { ok: false } }
+    let psid = parse_u64_dec(f1[1])
+    let ppc = parse_u64_dec(f1[2])
+    let ptot = parse_u64_dec(f1[3])
+    match psid { Option.Some(v) => { if v != stub_id { v_ok = false } }, Option.None => { v_ok = false } }
+    match ppc { Option.Some(v) => { if v != parts.len() { v_ok = false } }, Option.None => { v_ok = false } }
+    match ptot { Option.Some(v) => { if v != sum_lens { v_ok = false } }, Option.None => { v_ok = false } }
+
+    let nl2_opt = find_byte_from(block, 10u8, nl1 + 1u64)
+    let nl2: u64 = match nl2_opt { Option.Some(v) => v, Option.None => 0u64 }
+    if nl2 == 0u64 || nl2 <= nl1 + 1u64 { return BlockRes { ok: false } }
+    let l2 = block[nl1 + 1u64..nl2].clone()
+    let off: u64 = nl2 + 1u64
+    let cur_off: u64 = off
+    if lens.len() == 0u64 {
+        if l2 != "-" { v_ok = false }
+    } else {
+        let fw = std.text.split(l2, " ")
+        if fw.len() != lens.len() { v_ok = false }
+        for k in 0u64..lens.len() {
+            if k >= fw.len() {
+                v_ok = false
+            } else {
+                let pk = parse_u64_dec(fw[k])
+                match pk {
+                    Option.Some(lk) => {
+                        if lk != lens[k] {
+                            v_ok = false
+                        } else if cur_off + lk <= off + sum_lens {
+                            let seg = block[cur_off..cur_off + lk].clone()
+                            if seg != parts[k] { v_ok = false }
+                            cur_off += lk
+                        } else {
+                            v_ok = false
+                        }
+                    },
+                    Option.None => { v_ok = false },
+                }
+            }
+        }
+    }
+    if cur_off != off + sum_lens { v_ok = false }
+    if block.len != cur_off + 5u64 { v_ok = false }
+    if cur_off <= block.len {
+        let tail = block[cur_off..block.len].clone()
+        if tail != "\nEND\n" { v_ok = false }
+    } else {
+        v_ok = false
+    }
+
+    out.text = block
+    out.ok = v_ok
+    out.payload_len = sum_lens
+    out.part_count = parts.len()
+    out.hash_hex = hash_hex
+    out
+}
+
+priv fn expand_fetch_collect(
+    pin: bloody.query.PinnedCheckout,
+    request: bloody.query.QueryRequest,
+    products: Vec<bloody_core.Product>,
+    mut out_pairs: Vec<(bloody_core.Product, Vec<u8>)>,
+    mut failed_prods: Vec<bloody_core.Product>,
+    mut wave_calls: u64,
+    mut wave_faults: u64,
+) needs { std.sys.Fs, std.sys.Process } {
+    wave_calls += 1u64
+    let got = try {
+        Option<Vec<(bloody_core.Product, Vec<u8>)>>.Some(pin.expand(request, products)?)
+    } catch {
+        _ => Option<Vec<(bloody_core.Product, Vec<u8>)>>.None,
+    }
+    match got {
+        Option.Some(pairs) => {
+            for pair in move pairs { out_pairs.push(pair) }
+        },
+        Option.None => {
+            wave_faults += 1u64
+            if products.len() <= 1u64 {
+                for p in products { failed_prods.push(p) }
+            } else {
+                let half = products.len() / 2u64
+                let left: Vec<bloody_core.Product> = [products[i] for i in 0u64..half]
+                let right: Vec<bloody_core.Product> = [products[i] for i in half..products.len()]
+                expand_fetch_collect(pin, request, left, mut out_pairs, mut failed_prods, mut wave_calls, mut wave_faults)
+                expand_fetch_collect(pin, request, right, mut out_pairs, mut failed_prods, mut wave_calls, mut wave_faults)
+            }
+        },
+    }
+}
+
+priv fn local_key_of(path: str, target_label: str) -> str {
+    "${path.len()}:${path}${target_label}"
+}
+
+priv fn bump_map_vec_u64(mut map: Map<str, Vec<u64>>, key: str, val: u64) {
+    let cur = map.get_cloned(key) ?? []
+    let next = cur.clone()
+    next.push(val)
+    map.insert(key.clone(), next)
+}
+
+priv fn append_unique_u64(mut dst: Vec<u64>, src: Vec<u64>) {
+    for x in src {
+        if !dst.contains(x) { dst.push(x) }
+    }
+}
+
+priv fn token_is_marker_name(tok: str) -> bool {
+    let p_copy = bloody.resolve.derive_copy_marker(tok)
+    let p_clone = bloody.resolve.derive_clone_marker(tok)
+    p_copy || p_clone
+}
+
+priv fn site_is_marker_only(s: SiteRec) -> bool {
+    if s.tokens.len() == 0u64 { return false }
+    for t in s.tokens {
+        if t == "~expr" { return false }
+        if !token_is_marker_name(t) { return false }
+    }
+    true
+}
+
+priv fn stub_matches_tokens(st: StubInfo, tokens: Vec<str>) -> bool {
+    if tokens.len() == 0u64 { return false }
+    if st.trait_label == "" { return false }
+    for tok in tokens {
+        if tok == "~expr" { continue }
+        if tok == st.trait_label || tok == st.trait_full {
+            return true
+        }
+        if tok.len() > 1u64 {
+            let suffix = std.text.concat(".", tok)
+            if st.trait_full.ends_with(suffix) { return true }
+        }
+    }
+    false
+}
+
+/// Run derive expansion dump and site linkage. Expects `raw_stubs` and `sites_in` from deterministic passes.
+pub fn run_expand_pass(
+    pin: bloody.query.PinnedCheckout,
+    base_request: bloody.query.QueryRequest,
+    raw_stubs: Vec<StubInfo>,
+    sites_in: Vec<SiteRec>,
+    name_of_id: Map<bloody_core.DefId, bloody_core.DefName>,
+    display_of_id: Map<bloody_core.DefId, str>,
+) -> ExpandOut needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let t0 = std.perf.now_ns()
+    let out = ExpandOut {}
+    let stubs = raw_stubs.clone()
+    stubs.sort_by(|a: StubInfo, b: StubInfo| -> std.Ordering {
+        a.file.cmp(b.file).then(a.target_name.cmp(b.target_name)).then(a.derive_site.cmp(b.derive_site)).then(a.trait_full.cmp(b.trait_full)).then(a.id.hi.cmp(b.id.hi)).then(a.id.lo.cmp(b.id.lo))
+    })
+    let m_count = stubs.len()
+    out.stub_count = m_count
+    out.site_count = sites_in.len()
+
+    let unique_prods = Set.new<bloody_core.Product>()
+    for s in stubs {
+        let p = bloody.query.member_product(s.id, bloody_core.Phase.Expand)
+        let _ = unique_prods.insert(p)
+    }
+    out.product_unique_requested = unique_prods.len()
+
+    let src_txt = "ORACLE_EXPORT_EXPANSIONS_V1\n".clone()
+    let stat_rows: Vec<StubStat> = Vec.new()
+    let reason_counts = Map.new<str, u64>()
+    let exp_batch = 512u64
+    let refused_total: u64 = 0u64
+    let empty_ok_total: u64 = 0u64
+    let wave_calls_l: u64 = 0u64
+    let wave_faults_l: u64 = 0u64
+
+    let v_lo: u64 = 0u64
+    let batch_no: u64 = 0u64
+    while v_lo < m_count {
+        let hi = if v_lo + exp_batch < m_count { v_lo + exp_batch } else { m_count }
+        let bprods: Vec<bloody_core.Product> = []
+        for i in v_lo..hi {
+            bprods.push(bloody.query.member_product(stubs[i].id, bloody_core.Phase.Expand))
+        }
+        out.product_requested_total += bprods.len()
+
+        let got_pairs: Vec<(bloody_core.Product, Vec<u8>)> = Vec.new()
+        let failed_prods: Vec<bloody_core.Product> = Vec.new()
+        expand_fetch_collect(pin, base_request, bprods, mut got_pairs, mut failed_prods, mut wave_calls_l, mut wave_faults_l)
+
+        let bmap = Map.new<bloody_core.Product, Vec<u8>>()
+        for pair in got_pairs {
+            bmap.insert(pair.0, pair.1.clone())
+        }
+        if bmap.len() != got_pairs.len() { out.expand_batch_dup_pairs += 1u64 }
+
+        for i in v_lo..hi {
+            let st = stubs[i]
+            let bytes_opt = bmap.get_cloned(bprods[i - v_lo])
+            let parts: Vec<str> = match bytes_opt {
+                Option.Some(bytes) => {
+                    out.products_fetched_non_none += 1u64
+                    expanded_parts_of_stub(st, bytes, name_of_id, display_of_id, mut reason_counts, mut refused_total, mut empty_ok_total)
+                },
+                Option.None => {
+                    out.products_none_count += 1u64
+                    out.missing_product_stubs += 1u64
+                    bump_reason("product bytes missing from pin.expand result", mut reason_counts)
+                    let missing_parts: Vec<str> = Vec.new()
+                    missing_parts
+                },
+            }
+            let br = build_verified_block(i, parts)
+            if !br.ok { out.framing_roundtrip_bad += 1u64 }
+            src_txt.push(br.text)
+            out.written_payload_bytes += br.payload_len
+            out.written_part_count_sum += br.part_count
+            if br.hash_hex.len != 64u64 { out.content_hex_bad_len += 1u64 }
+            stat_rows.push(StubStat { part_count: br.part_count, payload_bytes: br.payload_len, content_hash_hex: br.hash_hex })
+        }
+
+        batch_no += 1u64
+        let ms = (std.perf.now_ns() - t0) / 1000000u64
+        std.sys.Stdio.eprintln("oracle-export expand progress: batch=$batch_no stubs_done=$hi/${m_count} fetched=${out.products_fetched_non_none} none=${out.products_none_count} refused_parts=$refused_total in ${ms}ms")
+        v_lo = hi
+    }
+    out.refused_parts = refused_total
+    out.empty_zero_out_stubs = empty_ok_total
+    out.expand_wave_calls = wave_calls_l
+    out.expand_wave_faults = wave_faults_l
+    out.sources_txt = src_txt
+
+    // Site matching.
+    let by_local = Map.new<str, Vec<u64>>()
+    let by_label = Map.new<str, Vec<u64>>()
+    for i in 0u64..m_count {
+        let st = stubs[i]
+        if st.target_label != "" {
+            bump_map_vec_u64(mut by_local, local_key_of(st.file, st.target_label), i)
+            bump_map_vec_u64(mut by_label, st.target_label, i)
+        }
+    }
+
+    let linked_counts: Vec<u64> = Vec.filled<u64>(m_count, 0u64)
+    let seen_linked_bool: Vec<bool> = Vec.filled<bool>(m_count, false)
+    let zero_fam_counts = Map.new<str, u64>()
+    let sites_tsv = "site_id\tpath\tbucket\titem_index\tspan_lo\tspan_hi\tfamilies\traw_arg_count\tstub_ids\n".clone()
+
+    for si in 0u64..sites_in.len() {
+        let s = sites_in[si]
+        out.site_raw_arg_sum += s.raw_arg_count
+        if s.tokens.len() == 0u64 { out.sites_zero_family_tokens += 1u64 }
+        if s.non_path_args > 0u64 { out.sites_with_non_path_args += 1u64 }
+
+        let cand: Vec<u64> = Vec.new()
+        let l1 = by_local.get_cloned(local_key_of(s.path, s.item_name)) ?? []
+        append_unique_u64(mut cand, l1)
+        if s.item_leaf != s.item_name {
+            let l2 = by_local.get_cloned(local_key_of(s.path, s.item_leaf)) ?? []
+            append_unique_u64(mut cand, l2)
+        }
+        if cand.len() == 0u64 {
+            let g1 = by_label.get_cloned(s.item_name) ?? []
+            append_unique_u64(mut cand, g1)
+            if s.item_leaf != s.item_name {
+                let g2 = by_label.get_cloned(s.item_leaf) ?? []
+                append_unique_u64(mut cand, g2)
+            }
+            if cand.len() > 0u64 { out.global_label_candidates_sites += 1u64 }
+        }
+
+        let matched: Vec<u64> = Vec.new()
+        for cu in cand {
+            if cu < m_count && stub_matches_tokens(stubs[cu], s.tokens) {
+                matched.push(cu)
+            }
+        }
+        matched.sort_by(|a: u64, b: u64| -> std.Ordering { a.cmp(b) })
+
+        for k in 0u64..matched.len() {
+            let msid = matched[k]
+            if msid >= m_count {
+                out.site_stub_id_bad += 1u64
+            } else {
+                if k > 0u64 && matched[k - 1u64] == msid { out.site_stub_dup += 1u64 }
+                linked_counts[msid] += 1u64
+                seen_linked_bool[msid] = true
+            }
+        }
+
+        let stub_ids_cell = if matched.len() == 0u64 {
+            "-"
+        } else {
+            let id_words: Vec<str> = Vec.new()
+            for msid in matched { id_words.push("${msid}") }
+            std.text.join(id_words, ",")
+        }
+
+        if matched.len() > 0u64 {
+            out.sites_with_stubs += 1u64
+        } else {
+            out.sites_without_stubs += 1u64
+            let held_z = zero_fam_counts.get_cloned(s.families_text) ?? 0u64
+            zero_fam_counts.insert(s.families_text.clone(), held_z + 1u64)
+            if site_is_marker_only(s) {
+                out.marker_only_zero_stub_sites += 1u64
+            } else {
+                out.non_marker_zero_sites += 1u64
+                if out.non_marker_zero_samples.len() < 25u64 {
+                    out.non_marker_zero_samples.push("- `${s.path}` bucket=`${s.bucket}` index=${s.item_index} name=`${escape_md_cell(s.item_name)}` families=`${escape_md_cell(s.families_text)}`")
+                }
+            }
+        }
+
+        let sid_s = "${si}"
+        let ii_s = "${s.item_index}"
+        let slo_s = "${s.span_lo}"
+        let shi_s = "${s.span_hi}"
+        let rac_s = "${s.raw_arg_count}"
+        let s_fields: Vec<str> = [
+            sid_s, s.path.clone(), s.bucket.clone(), ii_s, slo_s, shi_s, s.families_text.clone(), rac_s, stub_ids_cell
+        ]
+        emit_tsv_row(mut sites_tsv, s_fields)
+    }
+    out.sites_tsv = sites_tsv
+
+    let v_union: u64 = 0u64
+    let v_pos_back: u64 = 0u64
+    let v_unlinked: u64 = 0u64
+    for i in 0u64..m_count {
+        if seen_linked_bool[i] { v_union += 1u64 }
+        if linked_counts[i] > 0u64 { v_pos_back += 1u64 } else { v_unlinked += 1u64 }
+    }
+    out.linked_stubs_unique = v_union
+    out.linked_positive_backlink_stubs = v_pos_back
+    out.unlinked_stubs = v_unlinked
+
+    let v_ft: Vec<FamCount> = Vec.new()
+    for fam in bloody.sorted<str>(zero_fam_counts.keys_view()) {
+        out.zero_families_groups += 1u64
+        v_ft.push(FamCount { fam: fam.clone(), n: zero_fam_counts.get_cloned(fam) ?? 0u64 })
+    }
+    v_ft.sort_by(|a: FamCount, b: FamCount| -> std.Ordering { b.n.cmp(a.n).then(a.fam.cmp(b.fam)) })
+    for k in 0u64..v_ft.len() {
+        if k < 25u64 {
+            out.zero_families_md_rows.push("| `${escape_md_cell(v_ft[k].fam)}` | ${v_ft[k].n} |")
+        }
+    }
+
+    let v_rt: Vec<FamCount> = Vec.new()
+    for rk in bloody.sorted<str>(reason_counts.keys_view()) {
+        v_rt.push(FamCount { fam: rk.clone(), n: reason_counts.get_cloned(rk) ?? 0u64 })
+    }
+    v_rt.sort_by(|a: FamCount, b: FamCount| -> std.Ordering { b.n.cmp(a.n).then(a.fam.cmp(b.fam)) })
+    for k in 0u64..v_rt.len() {
+        if k < 20u64 {
+            out.refusal_top_rows.push("- ${v_rt[k].n} × `${escape_md_cell(v_rt[k].fam)}`")
+        }
+    }
+
+    for i in 0u64..m_count {
+        if linked_counts[i] == 0u64 && out.unlinked_samples.len() < 20u64 {
+            let st = stubs[i]
+            out.unlinked_samples.push("- file `${st.file}` target `${escape_md_cell(st.target_name)}` trait `${escape_md_cell(st.trait_full)}` site `${escape_md_cell(st.derive_site)}`")
+        }
+    }
+
+    let et = "stub_id\tfile\ttarget_name\tderive_site_key\tpart_count\tpayload_bytes\tcontent_hash_hex\tlinked_site_count\n".clone()
+    for i in 0u64..m_count {
+        let st = stubs[i]
+        let sr = stat_rows[i]
+        out.part_count_sum += sr.part_count
+        out.payload_bytes_sum += sr.payload_bytes
+        let e_fields: Vec<str> = [
+            "${i}", st.file.clone(), st.target_name.clone(), st.derive_site.clone(),
+            "${sr.part_count}", "${sr.payload_bytes}", sr.content_hash_hex.clone(), "${linked_counts[i]}"
+        ]
+        emit_tsv_row(mut et, e_fields)
+    }
+    out.expansions_tsv = et
+
+    let ms = (std.perf.now_ns() - t0) / 1000000u64
+    std.sys.Stdio.eprintln("oracle-export expand pass done in ${ms}ms: stubs=$m_count sites=${out.site_count} parts_sum=${out.part_count_sum} payload_bytes=${out.payload_bytes_sum} sites_with_stubs=${out.sites_with_stubs} sites_without_stubs=${out.sites_without_stubs} marker_only_zero_stub_sites=${out.marker_only_zero_stub_sites} non_marker_zero_sites=${out.non_marker_zero_sites} linked_stubs_unique=${out.linked_stubs_unique} unlinked_stubs=${out.unlinked_stubs} refused_parts=${out.refused_parts}")
+    for frow in out.zero_families_md_rows {
+        std.sys.Stdio.eprintln("zero-stub families row: $frow")
+    }
+    for srow in out.non_marker_zero_samples {
+        std.sys.Stdio.eprintln("non-marker zero-stub sample: $srow")
+    }
+    for urow in out.unlinked_samples {
+        std.sys.Stdio.eprintln("unlinked stub sample: $urow")
+    }
+    out
+}
