@@ -1,0 +1,346 @@
+/// Phase 2 W1 parser-based closure inventory entry point (`closure_inventory.main`).
+namespace closure_inventory;
+
+priv fn walk_closure_dir(abs_dir: str, rel_dir: str, mut paths: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for e in std.sys.Fs.list(abs_dir)? {
+        let rel = if rel_dir == "" { e.name.clone() } else { std.path.join(rel_dir, e.name) }
+        match e.kind {
+            .Dir => {
+                let child_abs = std.path.join(abs_dir, e.name)
+                walk_closure_dir(child_abs, rel, mut paths)?
+            },
+            .File => {
+                if rel.ends_with(".bd") && !rel.ends_with("_tests.bd") && !rel.ends_with("_test.bd") {
+                    paths.push(rel)
+                }
+            },
+            _ => {}
+        }
+    }
+}
+
+priv fn record_diags(rel_path: str, stage: str, text: str, diags: Vec<bloody.Diag>, mut out: Vec<DiagNote>) {
+    if diags.len() == 0u64 {
+        out.push(DiagNote { path: rel_path.clone(), stage: stage.clone(), code: "NoDiagnosticsAttached".clone(), line: 0u64, col: 0u64 })
+    }
+    for d in diags {
+        let off = bloody.parse_offset(d)
+        let (line, col) = byte_line_col(text, off)
+        let cn = bloody.code_name(d.code)
+        out.push(DiagNote { path: rel_path.clone(), stage: stage.clone(), code: cn, line: line, col: col })
+    }
+}
+
+priv fn process_one_file(
+    checkout_root: str,
+    rel_path: str,
+    mut tables: InventoryTables,
+    mut diags: Vec<DiagNote>,
+    mut kt: KindTally,
+) -> FileRow needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = std.sys.Fs.read_text(std.path.join(checkout_root, rel_path))?
+    let m = FileMetrics {}
+    scan_text_and_refs(text, mut m)
+    let is_manifest = rel_path.ends_with("/package.bd")
+    let file_fams: Vec<str> = Vec.new()
+    if is_manifest {
+        try {
+            let (tree, root_id) = bloody.parse_data_expr(text)?
+            scan_manifest_extra(tree, root_id, mut m)
+        } catch {
+            bloody.Rejected { diags: pdiags } => {
+                m.parse_errors = 1
+                record_diags(rel_path, "parse_data_expr", text, pdiags, mut diags)
+            }
+        }
+    } else {
+        try {
+            let tree = bloody.parse(text)?
+            m.ns = tree.ns.clone()
+            scan_module_ast(tree, text, mut m, mut tables, mut file_fams, mut kt)
+        } catch {
+            bloody.Rejected { diags: pdiags } => {
+                m.parse_errors = 1
+                record_diags(rel_path, "parse", text, pdiags, mut diags)
+            }
+        }
+    }
+    try {
+        let toks = bloody.parse_lex(text)?
+        scan_tokens(toks, mut m)
+    } catch {
+        bloody.Rejected { diags: ldiags } => {
+            m.lex_errors = 1
+            record_diags(rel_path, "parse_lex", text, ldiags, mut diags)
+        }
+    }
+    let rk: str = if is_manifest { "manifest" } else { "module" }
+    FileRow { path: rel_path.clone(), row_kind: rk, m }
+}
+
+priv fn render_derive_tsv(fams: Vec<FamilyCount>) -> str {
+    let out = "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\tcanonical_family\n".clone()
+    for f in fams {
+        let ls = last_segment_of(f.name)
+        let cf = canonical_derive_family(f.name)
+        out.push("${f.name}\t${f.arg_count}\t${f.stub_count}\t${f.arg_count + f.stub_count}\t${f.attr_files}\t${ls}\t${cf}\n")
+    }
+    out
+}
+
+priv fn append_kind_group(mut rows: Vec<KindRow>, category: str, names: Vec<str>, counts: Vec<u64>) {
+    for i in 0..names.len() {
+        rows.push(KindRow { category: category.clone(), kind: names[i].clone(), count: counts[i] })
+    }
+}
+
+priv fn render_ast_kinds_tsv(kt: KindTally) -> str {
+    let rows: Vec<KindRow> = Vec.new()
+    append_kind_group(mut rows, "item", item_kind_names(), kt.item)
+    append_kind_group(mut rows, "expr", expr_kind_names(), kt.expr)
+    append_kind_group(mut rows, "type", type_kind_names(), kt.type_)
+    append_kind_group(mut rows, "pat", pat_kind_names(), kt.pat)
+    rows.sort_by(|a: KindRow, b: KindRow| -> std.Ordering { a.category.cmp(b.category).then(a.kind.cmp(b.kind)) })
+    let out = "category\tkind\tcount\n".clone()
+    for r in rows {
+        out.push("${r.category}\t${r.kind}\t${r.count}\n")
+    }
+    out
+}
+
+priv fn render_attributes_tsv(attr_rows: Vec<AttrPathCount>) -> str {
+    let out = "attr_path\tattr_count\n".clone()
+    for r in attr_rows {
+        out.push("${r.attr_path}\t${r.attr_count}\n")
+    }
+    out
+}
+
+priv fn render_ffi_kinds_tsv(fc: FfiCounts) -> str {
+    let out = "key\tcount\n".clone()
+    for p in ffi_sorted_pairs(fc) {
+        let k = p.0
+        let v = p.1
+        out.push("${k}\t${v}\n")
+    }
+    out
+}
+
+priv fn render_intrinsics_tsv(intrs: Vec<IntrCount>) -> str {
+    let out = "intrinsic_name\tdecl_count\tin_registry\n".clone()
+    for i in intrs {
+        out.push("${i.name}\t${i.decl_count}\t${i.in_reg}\n")
+    }
+    out
+}
+
+priv fn scan_extra_ordinary_file(checkout_root: str, rel_path: str, mut tables: InventoryTables) -> FileRow needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let abs_path = std.path.join(checkout_root, rel_path)
+    if !std.sys.Fs.exists(abs_path)? {
+        let missing = FileMetrics {}
+        missing.lex_errors = 1
+        return FileRow { path: rel_path.clone(), row_kind: "module", m: missing }
+    }
+    let text = std.sys.Fs.read_text(abs_path)?
+    let m = FileMetrics {}
+    let file_fams: Vec<str> = Vec.new()
+    let local_kt = kind_tally_new()
+    try {
+        let tree = bloody.parse(text)?
+        m.ns = tree.ns.clone()
+        scan_module_ast(tree, text, mut m, mut tables, mut file_fams, mut local_kt)
+    } catch {
+        bloody.Rejected { .. } => {
+            m.parse_errors = 1
+        }
+    }
+    FileRow { path: rel_path.clone(), row_kind: "module", m }
+}
+
+priv fn run_inventory(checkout_root: str, out_dir: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let paths: Vec<str> = Vec.new()
+    let roots: [str; 6] = ["compiler", "std", "pkg/core", "pkg/binfmt", "pkg/diff", "pkg/verify"]
+    for r in roots {
+        walk_closure_dir(std.path.join(checkout_root, r), r, mut paths)?
+    }
+    paths.sort_by(|a: str, b: str| -> std.Ordering { a.cmp(b) })
+
+    let tables = InventoryTables {}
+    let diags: Vec<DiagNote> = Vec.new()
+    let rows: Vec<FileRow> = Vec.new()
+    let kt = kind_tally_new()
+    for rel in paths {
+        let row = process_one_file(checkout_root, rel, mut tables, mut diags, mut kt)?
+        rows.push(row)
+    }
+
+    tables.fams.sort_by(|a: FamilyCount, b: FamilyCount| -> std.Ordering { b.arg_count.cmp(a.arg_count).then(a.name.cmp(b.name)) })
+    tables.intrs.sort_by(|a: IntrCount, b: IntrCount| -> std.Ordering { b.decl_count.cmp(a.decl_count).then(a.name.cmp(b.name)) })
+    tables.attr_paths.sort_by(|a: AttrPathCount, b: AttrPathCount| -> std.Ordering { a.attr_path.cmp(b.attr_path) })
+
+    let derive_args_sum: u64 = 0
+    let intr_decl_sum: u64 = 0
+    let parse_err_files: u64 = 0
+    let lex_err_files: u64 = 0
+    let kind_sum_errs: u64 = 0
+    let item_member_sum: u64 = 0
+    let expr_arena_sum: u64 = 0
+    let type_arena_sum: u64 = 0
+    let pat_arena_sum: u64 = 0
+    let attr_nodes_sum: u64 = 0
+    let attr_csym_sum: u64 = 0
+    let attr_ind_sum: u64 = 0
+    for r in rows {
+        derive_args_sum += r.m.derive_args
+        intr_decl_sum += r.m.intrinsic_decls
+        parse_err_files += r.m.parse_errors
+        lex_err_files += r.m.lex_errors
+        kind_sum_errs += r.m.kind_sum_errors
+        item_member_sum += r.m.items + r.m.members
+        expr_arena_sum += r.m.expr_arena_nodes
+        type_arena_sum += r.m.type_arena_nodes
+        pat_arena_sum += r.m.pat_arena_nodes
+        attr_nodes_sum += r.m.attr_nodes
+        attr_csym_sum += r.m.attr_c_symbol
+        attr_ind_sum += r.m.attr_indirect
+    }
+    let fams_arg_sum: u64 = 0
+    for f in tables.fams { fams_arg_sum += f.arg_count }
+    let intr_rows_sum: u64 = 0
+    for i in tables.intrs { intr_rows_sum += i.decl_count }
+
+    let crosscheck_errors: u64 = kind_sum_errs
+    if fams_arg_sum != derive_args_sum {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: derive-families attr_arg_count sum ${fams_arg_sum} != derive_args sum ${derive_args_sum}")
+    }
+    if intr_rows_sum != intr_decl_sum {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: intrinsics decl_count sum ${intr_rows_sum} != intrinsic_decls sum ${intr_decl_sum}")
+    }
+    if kind_sum_errs > 0u64 {
+        std.sys.Stdio.eprintln("cross-check failed: ${kind_sum_errs} files failed item-kind arena sum")
+    }
+
+    let canon_rows = build_canonical_families(tables.fams)
+    let canon_arg_sum: u64 = 0
+    let canon_stub_sum: u64 = 0
+    for c in canon_rows {
+        canon_arg_sum += c.attr_arg_count
+        canon_stub_sum += c.stub_count
+    }
+    let canon_stub_decl_sum: u64 = 0
+    for r in rows { canon_stub_decl_sum += r.m.derived_impl_items }
+    if canon_arg_sum != fams_arg_sum || canon_stub_sum != canon_stub_decl_sum {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: canonical derive family sums differ from raw derive arg/stub sums")
+    }
+
+    let fc = compute_ffi_counts(rows)
+    if fc.plain + fc.indirect + fc.c_symbol + fc.objc != fc.extern_ops_total {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: ffi-kinds prefix buckets != extern_ops sum")
+    }
+    if attr_csym_sum != fc.c_symbol || attr_ind_sum != fc.indirect {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: attr_c_symbol/attr_indirect sums differ from ffi c_symbol/indirect counts")
+    }
+    if fc.shareable_extern_services + fc.nonshareable_extern_services != fc.extern_services_total {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: ffi-kinds shareable + nonshareable extern services != extern_services sum")
+    }
+
+    let interp_tables = InventoryTables {}
+    let interp_row = scan_extra_ordinary_file(checkout_root, "compiler/eval/interp_test.bd", mut interp_tables)?
+    if interp_row.m.parse_errors > 0u64 || interp_row.m.lex_errors > 0u64 {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: compiler/eval/interp_test.bd failed parser side-check")
+    }
+    if interp_row.m.kind_sum_errors > 0u64 {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: interp_test item-kind sum mismatch")
+    }
+    let item_kt_sum: u64 = 0
+    for v in kt.item { item_kt_sum += v }
+    let expr_kt_sum: u64 = 0
+    for v in kt.expr { expr_kt_sum += v }
+    let type_kt_sum: u64 = 0
+    for v in kt.type_ { type_kt_sum += v }
+    let pat_kt_sum: u64 = 0
+    for v in kt.pat { pat_kt_sum += v }
+    if item_kt_sum != item_member_sum {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: ast-kinds item sum ${item_kt_sum} != items+members sum ${item_member_sum}")
+    }
+    if expr_kt_sum != expr_arena_sum {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: ast-kinds expr sum ${expr_kt_sum} != expr arena sum ${expr_arena_sum}")
+    }
+    if type_kt_sum != type_arena_sum {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: ast-kinds type sum ${type_kt_sum} != type arena sum ${type_arena_sum}")
+    }
+    if pat_kt_sum != pat_arena_sum {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: ast-kinds pat sum ${pat_kt_sum} != pat arena sum ${pat_arena_sum}")
+    }
+    let attr_table_sum: u64 = 0
+    for r in tables.attr_paths { attr_table_sum += r.attr_count }
+    if attr_table_sum != attr_nodes_sum {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: attributes attr_count sum ${attr_table_sum} != module attr_nodes sum ${attr_nodes_sum}")
+    }
+
+    let stub_rows_sum: u64 = 0
+    for f in tables.fams { stub_rows_sum += f.stub_count }
+    let stub_decl_sum: u64 = 0
+    for r in rows { stub_decl_sum += r.m.derived_impl_items }
+    if stub_rows_sum != stub_decl_sum {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: derive-families stub_count sum ${stub_rows_sum} != derived_impl_items sum ${stub_decl_sum}")
+    }
+
+    let tsv = closure_tsv_header()
+    tsv.push("\n")
+    for r in rows { tsv.push(closure_tsv_row(r)) }
+
+    let fam_tsv = render_derive_tsv(tables.fams)
+    let intr_tsv = render_intrinsics_tsv(tables.intrs)
+
+    std.sys.Fs.make_dir_all(out_dir)?
+    std.sys.write_text(std.path.join(out_dir, "closure.tsv"), tsv)?
+    std.sys.write_text(std.path.join(out_dir, "derive-families.tsv"), fam_tsv)?
+    std.sys.write_text(std.path.join(out_dir, "intrinsics.tsv"), intr_tsv)?
+    let ast_kinds_tsv = render_ast_kinds_tsv(kt)
+    let attributes_tsv = render_attributes_tsv(tables.attr_paths)
+    let ffi_tsv = render_ffi_kinds_tsv(fc)
+    let summary = build_summary(rows, tables.fams, tables.intrs, diags, crosscheck_errors, interp_row, tables.attr_paths.len(), fc)
+    std.sys.write_text(std.path.join(out_dir, "summary.md"), summary)?
+    std.sys.write_text(std.path.join(out_dir, "ast-kinds.tsv"), ast_kinds_tsv)?
+    std.sys.write_text(std.path.join(out_dir, "attributes.tsv"), attributes_tsv)?
+    std.sys.write_text(std.path.join(out_dir, "ffi-kinds.tsv"), ffi_tsv)?
+
+    std.sys.Stdio.eprintln("closure-inventory: rows=${rows.len()} parse_error_files=${parse_err_files} lex_error_files=${lex_err_files} diag_notes=${diags.len()} crosscheck_errors=${crosscheck_errors}")
+    if parse_err_files > 0u64 || lex_err_files > 0u64 || crosscheck_errors > 0u64 || interp_row.m.parse_errors > 0u64 { return 1u8 }
+    0u8
+}
+
+priv fn run_main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let args = std.os.args()
+    if args.len() != 2u64 {
+        std.sys.Stdio.eprintln("usage: closure-inventory <checkout-root> <output-dir>")
+        return 2u8
+    }
+    try {
+        run_inventory(args[0], args[1])?
+    } catch {
+        std.sys.IoError { kind, path } => { std.sys.Stdio.eprintln("$path: $kind"); 2u8 },
+        std.Malformed { .. } => { std.sys.Stdio.eprintln("expected a UTF-8 source file"); 2u8 },
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemStdio } {
+        run_main()
+    }
+}
