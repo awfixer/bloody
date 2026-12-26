@@ -14,7 +14,9 @@ pub const Reg = u32;
 pub const Op = union(enum) {
     const_int: struct { dst: Reg, value: i64 },
     binary: struct { op: parse.BinOp, dst: Reg, lhs: Reg, rhs: Reg },
-    write_stdout: struct { string: u32 },
+    /// One `write` syscall on fd 1. When `propagate` is true, a negative syscall return
+    /// branches to `main`'s exit-status-1 failure path (`?` on `std.sys.IoError`).
+    write_stdout: struct { string: u32, propagate: bool = false },
     ret: Reg,
 };
 
@@ -63,21 +65,27 @@ const Lowerer = struct {
                 try l.emit(.{ .binary = .{ .op = b.op, .dst = dst, .lhs = lhs, .rhs = rhs } });
                 return dst;
             },
-            .string, .call => return error.Unsupported,
+            .string, .call, .propagate => return error.Unsupported,
         }
+    }
+
+    fn writeArgs(l: *Lowerer, args: []const *const parse.Expr, propagate: bool) Error!void {
+        if (args.len != 1) return error.Unsupported;
+        const bytes = switch (args[0].*) {
+            .string => |s| s.bytes,
+            else => return error.Unsupported,
+        };
+        const index: u32 = @intCast(l.strings.items.len);
+        try l.strings.append(l.arena, bytes);
+        try l.emit(.{ .write_stdout = .{ .string = index, .propagate = propagate } });
     }
 
     fn statement(l: *Lowerer, e: *const parse.Expr) Error!void {
         switch (e.*) {
-            .call => |c| {
-                if (c.args.len != 1) return error.Unsupported;
-                const bytes = switch (c.args[0].*) {
-                    .string => |s| s.bytes,
-                    else => return error.Unsupported,
-                };
-                const index: u32 = @intCast(l.strings.items.len);
-                try l.strings.append(l.arena, bytes);
-                try l.emit(.{ .write_stdout = .{ .string = index } });
+            .call => |c| try l.writeArgs(c.args, false),
+            .propagate => |pr| switch (pr.inner.*) {
+                .call => |c| try l.writeArgs(c.args, true),
+                else => return error.Unsupported,
             },
             else => return error.Unsupported,
         }
@@ -94,7 +102,7 @@ pub fn lower(arena: Allocator, c: check.Checked) Error!Program {
         .expr => |e| try l.statement(e),
     };
     const result: Reg = if (c.main.body.tail) |t| switch (t.*) {
-        .call => blk: {
+        .call, .propagate => blk: {
             try l.statement(t);
             break :blk try l.constant(0);
         },
@@ -105,14 +113,14 @@ pub fn lower(arena: Allocator, c: check.Checked) Error!Program {
 }
 
 const hello_src =
-    \\pub fn main() -> u8 needs { std.sys.Stdio } {
-    \\    std.sys.Stdio.write_out("hello, bloody\n")
+    \\pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    \\    std.sys.Stdio.write_out("hello, bloody\n")?
     \\    let answer = 40 + 2
     \\    answer - 42
     \\}
 ;
 
-test "lowers the hello program to one write, two adds and one return" {
+test "lowers the hello program to one checked write, two arithmetic ops, and one return" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -123,6 +131,7 @@ test "lowers the hello program to one write, two adds and one return" {
     const p = try lower(a, c);
     try std.testing.expectEqual(@as(usize, 7), p.ops.len);
     try std.testing.expect(p.ops[0] == .write_stdout);
+    try std.testing.expect(p.ops[0].write_stdout.propagate);
     try std.testing.expect(p.ops[3] == .binary);
     try std.testing.expect(p.ops[5] == .binary);
     try std.testing.expect(p.ops[6] == .ret);

@@ -143,6 +143,37 @@ pub const Asm = struct {
     pub fn syscall(a: *Asm) Allocator.Error!void {
         try a.put(&.{ 0x0F, 0x05 });
     }
+
+    pub fn testRaxRax(a: *Asm) Allocator.Error!void {
+        try a.put(&.{ 0x48, 0x85, 0xC0 });
+    }
+
+    /// Near `js rel32` (`0F 88 cd`) with a placeholder zero displacement. Returns the offset
+    /// of the 4-byte displacement field for `patchRel32`; resolved inside `.text` with no
+    /// ELF relocation.
+    pub fn jsRel32(a: *Asm) Allocator.Error!u32 {
+        try a.put(&.{ 0x0F, 0x88 });
+        const field = a.here();
+        try a.imm32(0);
+        return field;
+    }
+
+    /// Near `jmp rel32` (`E9 cd`) with a placeholder zero displacement. Returns the offset
+    /// of the 4-byte displacement field for `patchRel32`; resolved inside `.text` with no
+    /// ELF relocation.
+    pub fn jmpRel32(a: *Asm) Allocator.Error!u32 {
+        try a.put(&.{0xE9});
+        const field = a.here();
+        try a.imm32(0);
+        return field;
+    }
+
+    /// Resolves an internal `.text` jump's `rel32` field (`field`) to `target`, an offset in
+    /// the same `.text` buffer: `disp32 = target - (field + 4)`.
+    pub fn patchRel32(a: *Asm, field: u32, target: u32) void {
+        const rel: i64 = @as(i64, target) - @as(i64, field) - 4;
+        std.mem.writeInt(i32, a.bytes.items[field..][0..4], @intCast(rel), .little);
+    }
 };
 
 test "encodes frame, slot, and arithmetic forms byte for byte" {
@@ -167,6 +198,33 @@ test "encodes frame, slot, and arithmetic forms byte for byte" {
         0xB8, 0x28, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xB8, 0xE7,
         0x00, 0x00, 0x00, 0xC9, 0xC3,
     }, a.bytes.items);
+}
+
+test "encodes test, js, and jmp and patches relative displacements without relocations" {
+    var a: Asm = .{ .gpa = std.testing.allocator };
+    defer a.bytes.deinit(a.gpa);
+    defer a.relocs.deinit(a.gpa);
+    try a.testRaxRax();
+    const js_field = try a.jsRel32();
+    try a.movEaxImm32(1);
+    const jmp_field = try a.jmpRel32();
+    const leave_off = a.here();
+    try a.leave();
+    const ret_off = a.here();
+    try a.ret();
+    a.patchRel32(js_field, leave_off);
+    a.patchRel32(jmp_field, ret_off);
+    try std.testing.expectEqual(@as(u32, 5), js_field);
+    try std.testing.expectEqual(@as(u32, 15), jmp_field);
+    try std.testing.expectEqual(@as(usize, 0), a.relocs.items.len);
+    try std.testing.expectEqualSlices(u8, &.{
+        0x48, 0x85, 0xC0, 0x0F, 0x88, 0x0A, 0x00, 0x00, 0x00, 0xB8,
+        0x01, 0x00, 0x00, 0x00, 0xE9, 0x01, 0x00, 0x00, 0x00, 0xC9,
+        0xC3,
+    }, a.bytes.items);
+
+    a.patchRel32(jmp_field, 0);
+    try std.testing.expectEqualSlices(u8, &.{ 0xED, 0xFF, 0xFF, 0xFF }, a.bytes.items[jmp_field..][0..4]);
 }
 
 test "records PC-relative relocations for rodata and calls" {

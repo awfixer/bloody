@@ -82,8 +82,8 @@ test "the hello program compiles and links to a static executable" {
     const a = arena_state.allocator();
     var diag: lex.Diag = .{};
     const src =
-        \\pub fn main() -> u8 needs { std.sys.Stdio } {
-        \\    std.sys.Stdio.write_out("hello, bloody\n")
+        \\pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+        \\    std.sys.Stdio.write_out("hello, bloody\n")?
         \\    let answer = 40 + 2
         \\    answer - 42
         \\}
