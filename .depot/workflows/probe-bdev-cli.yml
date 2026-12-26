@@ -1,0 +1,90 @@
+name: probe-bdev-cli
+
+# Throwaway diagnostic workflow (not for merge to main): reproduces
+# `bdev gen-std-sig --root <dir> std` from tools/stage-compiler-share.sh on real bdev
+# binaries built with bdc-final, in --dev and Release profiles, and prints a matrix of
+# exit codes and output line counts across arg order and working directory.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 45
+    env:
+      BDC_JOBS: "2"
+      BDC_THREADS: "2"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Free runner disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Build bdc-final
+        uses: ./.depot/actions/build-bdc-final
+        with:
+          output: ${{ runner.temp }}/bdc-final/bdc
+          jobs: '3'
+      - name: Install clang-23
+        uses: ./.depot/actions/install-clang-23
+        with:
+          packages: 'clang-23 lld-23 libclang-rt-23-dev'
+      - name: Build bdev (--dev and Release) in minimal workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          bdc="$RUNNER_TEMP/bdc-final/bdc"
+          src="$RUNNER_TEMP/bdev-src"
+          rm -rf "$src"
+          mkdir -p "$src/pkg" "$src/apps"
+          cp -R std "$src/std"
+          cp -R pkg/binfmt pkg/tar "$src/pkg/"
+          cp -R apps/bdev "$src/apps/bdev"
+          printf 'Workspace { members: ["std", "pkg/binfmt", "pkg/tar", "apps/bdev"] }\n' > "$src/workspace.bd"
+          mkdir -p "$RUNNER_TEMP/bin"
+          echo "== building bdev --dev =="
+          (cd "$src" && "$bdc" --db "$RUNNER_TEMP/db-dev" build --dev bdev.main -o "$RUNNER_TEMP/bin/bdev-dev")
+          echo "== building bdev Release =="
+          (cd "$src" && BDC_LTO=off "$bdc" --db "$RUNNER_TEMP/db-rel" build bdev.main -o "$RUNNER_TEMP/bin/bdev-rel")
+          ls -la "$RUNNER_TEMP/bin"
+      - name: Run gen-std-sig matrix
+        shell: bash
+        run: |
+          set +e
+          ws="$GITHUB_WORKSPACE"
+          echo "sh reference std lines: $(sh skills/bloody/gen-std-sig std 2>/dev/null | wc -l)"
+          echo "sh reference std non-comment lines: $(sh skills/bloody/gen-std-sig std 2>/dev/null | grep -Ec '^[^#[:space:]]')"
+          run_case() {
+            label="$1"; bin="$2"; cwd="$3"; shift 3
+            d="$RUNNER_TEMP/cases/$label"
+            mkdir -p "$d"
+            ( cd "$cwd" && "$bin" "$@" > "$d/out" 2> "$d/err" )
+            rc=$?
+            bytes=$(wc -c < "$d/out" | tr -d ' ')
+            nonc=$(grep -Ec '^[^#[:space:]]' "$d/out" || true)
+            errl=$(wc -l < "$d/err" | tr -d ' ')
+            echo "CASE $label | rc=$rc bytes=$bytes noncomment_lines=$nonc stderr_lines=$errl | bin=$(basename "$bin") cwd=$cwd args=$*"
+            if [ "$rc" -ne 0 ] || [ "$nonc" -lt 100 ]; then
+              echo "  stderr head: $(head -3 "$d/err")"
+              echo "  stdout tail: $(tail -2 "$d/out")"
+            fi
+          }
+          for kind in dev rel; do
+            bin="$RUNNER_TEMP/bin/bdev-$kind"
+            "$bin" --version
+            run_case "$kind-A-root-then-std-ws-cwd" "$bin" "$ws" gen-std-sig --root "$ws" std
+            run_case "$kind-B-std-then-root-ws-cwd" "$bin" "$ws" gen-std-sig std --root "$ws"
+            run_case "$kind-C-eq-root-ws-cwd" "$bin" "$ws" gen-std-sig --root="$ws" std
+            run_case "$kind-D-repeat-A" "$bin" "$ws" gen-std-sig --root "$ws" std
+            run_case "$kind-E-root-then-std-slash-cwd" "$bin" / gen-std-sig --root "$ws" std
+            run_case "$kind-F-bdev-src-root-and-cwd" "$bin" "$RUNNER_TEMP/bdev-src" gen-std-sig --root "$RUNNER_TEMP/bdev-src" std
+            run_case "$kind-G-no-root-cwd-ws" "$bin" "$ws" gen-std-sig std
+          done
+          exit 0
