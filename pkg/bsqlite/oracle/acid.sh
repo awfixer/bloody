@@ -51,10 +51,10 @@ if [ -z "${BDC_BIN:-}" ]; then
 fi
 case "$BDC_BIN" in
     /*) ;;
-    */*) BLOOD=$(abspath "$BDC_BIN") ;;
+    */*) BDC_BIN=$(abspath "$BDC_BIN") ;;
 esac
 if ! command -v "$BDC_BIN" >/dev/null 2>&1; then
-    printf 'acid.sh: BLOOD compiler not found or not executable: %s\n' "$BDC_BIN" >&2
+    printf 'acid.sh: BDC compiler not found or not executable: %s\n' "$BDC_BIN" >&2
     exit 1
 fi
 

@@ -14,7 +14,7 @@ long=$(jq -r 'to_entries[] | select((.value.summary | length) >= 80) | .key' .gi
 
 if [ "$want" = changed ]; then
   changed=$(git diff --name-only HEAD^1 HEAD)
-  if grep -Eq '^(\.github/release/|\.github/workflows/(release-tool|tool-windows-release)\.yml$|tools/(build-linux-tarballs|build-macos-tarball|release-tarball-lib|check-release-tarball|release-readme|win-release-smoke)\.sh$|tools/win-release-)' <<< "$changed"; then
+  if grep -Eq '^(\.github/release/|\.github/workflows/(release-tool|tool-windows-release)\.yml$|tools/(build-linux-tarballs|build-macos-tarball|release-tarball-lib|check-release-tarball|release-readme|stage-tool-ws|stage-bootstrap-ws|win-release-smoke)\.sh$|tools/win-release-)' <<< "$changed"; then
     tools=("${all[@]}")
   else
     tools=()

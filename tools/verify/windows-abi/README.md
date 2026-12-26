@@ -19,7 +19,7 @@ Kept outside `workspace.bd` so the compiler workspace stays clean while still va
 ### 1. Check, lint, and emit Win64 artifacts on macOS/Linux
 
 ```sh
-BLOOD=/path/to/bdc BDC_STD_STORE=/path/to/std-store \
+BDC_BIN=/path/to/bdc BDC_STD_STORE=/path/to/std-store \
     ./tools/verify/windows-abi/emit_ir_cross.sh /tmp/win-m1-out
 ```
 
