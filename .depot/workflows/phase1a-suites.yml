@@ -1,11 +1,11 @@
 name: phase1a-suites
 
 # Phase 1 C3 (migration/PHASE-2-PLAN.md, section 2): run the 1a finish suites on the bdc-final that
-# build-bdc-final.yml published for one commit (main's head by default). Dispatch-only. It publishes
-# nothing: the results are this run's job summary and log.
+# build-bdc-final.yml published for the commit `sha` names. Dispatch-only. It publishes nothing: the
+# results are this run's job summary and log. The plan's record uses main's head.
 #
 #   depot ci dispatch --repo awfixer/bloody --workflow phase1a-suites.yml --ref <branch> \
-#     --input sha=<40-hex commit> [--input tests=<one test file per line>]
+#     --input sha=<40-hex commit> [--input tests=<one test file per line>] [--input flags=<bdc test args>]
 #
 # The compiler is the release asset bdc-final-linux-x86_64 under tag bdc-final-<sha12>, checked
 # against its .sha256 before it runs. The sources are the same commit, checked out in full, so the
@@ -21,6 +21,11 @@ on:
         type: string
       tests:
         description: Test files to run, one per line (empty runs the Phase 1a finish list)
+        required: false
+        type: string
+        default: ""
+      flags:
+        description: Extra arguments for every bdc test run, for diagnosis (for example --json); empty adds none
         required: false
         type: string
         default: ""
@@ -40,6 +45,7 @@ jobs:
       BDC_TEST_TIMEOUT_MS: "120000"
       SHA: ${{ inputs.sha }}
       TESTS_INPUT: ${{ inputs.tests }}
+      FLAGS: ${{ inputs.flags }}
     steps:
       - name: Check the commit
         run: |
@@ -101,13 +107,15 @@ jobs:
               apps/bterm/main_tests.bd
             )
           fi
+          extra=()
+          if [ -n "$FLAGS" ]; then read -r -a extra <<< "$FLAGS"; fi
           results="$RUNNER_TEMP/suite-results.tsv"
           : > "$results"
           failed=0
           for t in "${tests[@]}"; do
             echo "::group::$t"
             rc=0
-            bdc test "$t" || rc=$?
+            bdc test "$t" "${extra[@]}" || rc=$?
             echo "::endgroup::"
             printf '%s\t%s\n' "$rc" "$t" >> "$results"
             [ "$rc" -eq 0 ] || failed=$((failed + 1))
