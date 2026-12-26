@@ -370,9 +370,9 @@ Summary of binding policy:
   of `HEAD` and a clean worktree for stage-0 inputs), Zig version, manifest SHA-256,
   archive SHA-256, canonical build command, binary SHA-256 and byte size, CI run ID, and
   producing workflow.
-- Canonical deterministic build: `zig build -Dtarget=x86_64-linux -Doptimize=safe --seed 0`
+- Canonical deterministic build: `zig build -Dtarget=x86_64-linux -Doptimize=safe --seed=0`
   (Zig 0.17.1 uses lowercase optimize names and `--seed` defaults to `random`; W8 pins
-  `--seed 0`), cold rebuild in fresh local/global caches and fresh prefix with
+  `--seed=0`), cold rebuild in fresh local/global caches and fresh prefix with
   `SOURCE_DATE_EPOCH=0`, `BDC_CC` unset, compared byte-for-byte against the stored binary
   in CI on every `stage0/` change and on `main`.
 - Before Phase 3 slice 1 adds `stage0/` Zig files, the job verifies policy, runs 14 offline
