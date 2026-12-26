@@ -320,7 +320,7 @@ elif [ -n "$PREFIX" ]; then
             exit 1
         fi
         printf 'run_drivers.sh: building prefix into %s\n' "$PREFIX"
-        if ! BLOOD="$BDC_BIN" sh "$REPO/pkg/bsqlite/compat/build.sh" --prefix "$PREFIX" >"$OUT_DIR/build.log" 2>&1; then
+        if ! BDC_BIN="$BDC_BIN" sh "$REPO/pkg/bsqlite/compat/build.sh" --prefix "$PREFIX" >"$OUT_DIR/build.log" 2>&1; then
             tail -n 40 "$OUT_DIR/build.log" >&2
             exit 1
         fi
@@ -337,7 +337,7 @@ else
     fi
     PREFIX="$WORK/prefix"
     printf 'run_drivers.sh: building temporary prefix\n'
-    if ! BLOOD="$BDC_BIN" sh "$REPO/pkg/bsqlite/compat/build.sh" --prefix "$PREFIX" >"$OUT_DIR/build.log" 2>&1; then
+    if ! BDC_BIN="$BDC_BIN" sh "$REPO/pkg/bsqlite/compat/build.sh" --prefix "$PREFIX" >"$OUT_DIR/build.log" 2>&1; then
         tail -n 40 "$OUT_DIR/build.log" >&2
         exit 1
     fi
