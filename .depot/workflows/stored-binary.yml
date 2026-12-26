@@ -1,0 +1,67 @@
+name: stored-binary
+
+# W8 (D16, migration/PHASE-2-PLAN.md): stored bdc0 binary, provenance, and clean-rebuild
+# verification. Path-scoped to stored-binary policy/provenance, stage-0 source and build
+# files, and the toolchain pin. Read-only (contents: read); never pushes or publishes.
+#
+# Before Phase 3 slice 1 adds stage0/**/*.zig sources, there is no stored bdc0 yet
+# (G2 criterion 9 allows this): the job runs the offline provenance/policy unit tests
+# (verify-stored-bdc0-test.sh), the real pinned-Zig clean-rebuild determinism smoke
+# test (zig-clean-rebuild-smoke.sh), and verify-stored-bdc0.sh's policy check. Once
+# stage0/**/*.zig exists, verify-stored-bdc0.sh enforces the stored binary, its
+# provenance, and a byte-identical clean rebuild on every run.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - bootstrap/bin/**
+      - bootstrap/TRUST.md
+      - bootstrap/zig-toolchain.json
+      - stage0/**
+      - build.zig
+      - build.zig.zon
+      - .depot/actions/setup-zig/**
+      - .depot/workflows/stored-binary.yml
+  push:
+    branches: [main]
+    paths:
+      - bootstrap/bin/**
+      - bootstrap/TRUST.md
+      - bootstrap/zig-toolchain.json
+      - stage0/**
+      - build.zig
+      - build.zig.zon
+      - .depot/actions/setup-zig/**
+      - .depot/workflows/stored-binary.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stored-binary-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  stored-binary:
+    name: stored-binary (W8 provenance, policy, and clean rebuild)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install pinned Zig 0.17.1 (checksum-verified)
+        uses: ./.depot/actions/setup-zig
+        with:
+          target: x86_64-linux
+      - name: Provenance and policy unit tests (offline, stand-in zig)
+        run: sh bootstrap/bin/verify-stored-bdc0-test.sh
+      - name: Clean-rebuild determinism smoke on real pinned Zig
+        run: sh bootstrap/bin/zig-clean-rebuild-smoke.sh
+      - name: Verify stored bdc0 binary and rebuild (or pre-Phase-3 policy check)
+        run: sh bootstrap/bin/verify-stored-bdc0.sh
