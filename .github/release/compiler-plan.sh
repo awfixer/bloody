@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # compiler-plan.sh: validates compiler release inputs, release scripts and seed.json, reads
 # BDC_VERSION from compiler/ir/version.bd, and fails fast if a publish run names the wrong
-# tag, runs outside refs/heads/dev or refs/heads/production, or targets an existing tag or release.
+# tag, runs outside refs/heads/main or refs/heads/production, or targets an existing tag or release.
 . "$(dirname "$0")/lib.sh"
 
 dir=$(cd "$(dirname "$0")" && pwd)
@@ -140,8 +140,8 @@ check_release_metadata_parity "${parity_args[@]}"
 if [ "$publish" = true ]; then
   [ "$event" = workflow_dispatch ] ||
     die "Publishing requires workflow_dispatch (got '$event')."
-  [ "$ref" = refs/heads/dev ] || [ "$ref" = refs/heads/production ] ||
-    die "Publishing is only allowed from refs/heads/dev or refs/heads/production (got '$ref')."
+  [ "$ref" = refs/heads/main ] || [ "$ref" = refs/heads/production ] ||
+    die "Publishing is only allowed from refs/heads/main or refs/heads/production (got '$ref')."
   verify_workflows_match_main "$repo" "$target_sha"
   [ -n "$input_tag" ] ||
     die "Set the 'tag' input to '$expected_tag' when publish=true (must match v<BDC_VERSION> in compiler/ir/version.bd)."
