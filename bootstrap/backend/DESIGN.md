@@ -801,7 +801,16 @@ Total across `kind` rows: **538**.
   - `bootstrap/backend/ledger_check.zig`: `851baa5b156fea1cbc89ecb146b14916fba09bf751119fc056f4dd9caf9874ba`
   - `bootstrap/backend/ledger_entries.zig`: `da72123453d2e11834bf7a098bbccd421356c7adb03bfc787bc9601c3bd51194`
   - `bootstrap/backend/perf-harness.tsv`: `577efbb0b6d83dd03db1807089d8f755acfe9197d3f35fd843a6fb4b19b2d659` (unchanged — perf harness has no C-policy constants)
-- **Counts consistency:** the 26 appended `notes` tags change only `LEDGER.tsv` byte size and SHA-256. Total row count stays **538** and every `kind`, `surface`, `exit_code` and `slice` count and distribution is unchanged, matching the verbatim `ledger-stats.txt` below and the Markdown stats tables earlier in this section. On the regenerated commit, `check` enforces `LEDGER.tsv` == fresh `emit` and `EXIT_CODES` canonical text presence in `DESIGN.md`; final green run IDs and `ledger-check: OK ... tsv_bytes=194949 perf_keys=20 exit_texts=14` line on the committed regenerated head are recorded in the PR body (and updated here on the doc-only evidence commit).
+- **Counts consistency:** the 26 appended `notes` tags change only `LEDGER.tsv` byte size and SHA-256. Total row count stays **538** and every `kind`, `surface`, `exit_code` and `slice` count and distribution is unchanged, matching the verbatim `ledger-stats.txt` below and the Markdown stats tables earlier in this section. - **Final green CI evidence on regenerated commit `75ab7fa6b4208eec56be840bb6a4b5ad5bda91ff`** (this commit differs from it only by this evidence text in `DESIGN.md`; `LEDGER.tsv`, checker, curated table and perf harness bytes are identical — SHA-256 values above match):
+  - PR-trigger `backend-ledger` run: Depot run ID `txn16tr51z` (workflow `gn1qp105r6`, event `pull_request`), job ID `hf926lrcnr`, attempt ID `hnnd4t47pc` — `conclusion: success` / `pass` on PR #12.
+  - Push-trigger `backend-ledger` run on the same commit: Depot run ID `ps_63bbznh2hd` (workflow `7p8fgvgp26`, event `push`), job ID `9fb5c3h4zq`, attempt ID `85wph183kk` — `conclusion: success` via Depot `get_ci_job`.
+  - Verbatim lines from PR attempt `hnnd4t47pc` log (ANSI/timestamp prefixes omitted):
+    ```text
+    All 21 tests passed.
+    LEDGER STATS total_rows=538 scoped_files_scanned=5227 needles=107
+    ledger-check: OK rows=538 scoped_files_scanned=5227 detector_needles=107 tsv_bytes=194949 perf_keys=20 exit_texts=14
+    ```
+    Subcommand timings on that run: `emit` `real 0m1.294s`, `stats` `real 0m1.292s`, `check` `real 0m1.292s`. `exit_texts=14` confirms every one of the 14 `EXIT_CODES` canonical exit-condition texts appeared verbatim in `DESIGN.md`. Final head evidence run IDs (after this doc-only update) are also cited in the PR body.
 
 Verbatim CI `stats` output (`ledger-stats.txt` from commit-A CI run `ps_gbrh17rvzp` / attempt `pqxqh99qz6` — byte-identical content verified from artifact):
 
