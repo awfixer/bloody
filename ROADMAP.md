@@ -185,6 +185,8 @@ packaging:
 
 ## Phase 2 — Zig 0.17.1 bootstrap design
 
+Detailed plan, including the Phase 1 closeout items that block G2: [`migration/PHASE-2-PLAN.md`](migration/PHASE-2-PLAN.md).
+
 1. **Confirm architecture (D7, D16)**
    - Zig stage-0 `bdc0` implements the bootstrap dialect and compiles the Bloody self-hosted compiler closure; `bdc0` builds `bdc1`, and `bdc1` builds `bdc2` (arbitrary-stage equality). Bloody remains the production compiler.
    - Explicitly document why a full Zig compiler rewrite (option B) is not committed now; evaluate a staged path from A toward B only if it proves beneficial. Do not build two full compilers without deciding ownership of each.

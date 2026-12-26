@@ -1,0 +1,769 @@
+# Phase 2 plan: Zig 0.17.1 bootstrap design, with Phase 1 closeout
+
+Status: proposed. Written against `main` at `efd1c4b6` (Depot CI merge). This plan
+does not change the decisions in [`../ROADMAP.md`](../ROADMAP.md) (D1–D18); it
+turns the Phase 2 list into executable work, and it adds the Phase 1 items that
+must close before, or alongside, Phase 2 work. Where this plan proposes a value
+the roadmap does not fix (a timebox, a location, a target), it is marked
+**proposal** and needs maintainer sign-off at G2.
+
+Sources read for this plan:
+
+- `ROADMAP.md`: Phase 0–4, decisions D1–D18, validation gates G0–G5, risks.
+- `migration/PHASE-1A-REPORT.md`, `migration/PHASE-1A-FINISH.md`,
+  `migration/PHASE-1B-REPORT.md`, `migration/MAPPING.md`, `migration/README.md`.
+- The current tree and CI configuration (`.depot/workflows/*.yml`,
+  `.github/workflows/*.yml`, `tools/`, `apps/`, `compiler/`, `std/`).
+- Fresh counts over the bootstrap closure (section 3).
+
+---
+
+## 1. Where Phase 1 actually stands
+
+The roadmap and the 1b report say "Phase 1 is complete." That is true for the
+rename itself. The gates are another matter. Checked against the gate text in
+`ROADMAP.md`:
+
+| Gate | Requirement (abridged from ROADMAP) | Evidence on `main` | Status |
+|---|---|---|---|
+| G0 | Fresh history, archived guidelines, license, decisions recorded | Phase 0 checklist complete; decisions D1–D18 recorded | Met |
+| G1a | Zero undocumented stale names in 1a scope; manifests/globs/extension logic updated; full parse/check; clean-store rebuild through the seed bridge; migration report | Mechanical audit clean (`audit 1a`); 1a finish items 1–6 fixed in source (`bbat` is `Bloody`/`bd,b2`; `bdc-loc` replaces `blood-loc`; grammar is `bloody`; the guide heading reads `Bloody`). The 1a report's own "Open validation work" section still lists the full CI sweep against `bdc-final` as not done. | Mostly met; validation record incomplete |
+| G1b | Namespace/package/entry/symbols/env/store/tools/URLs renamed; cache/ABI cutoff clean-store rebuild; zero stale hits except approved exceptions; full tests/symbol/gate checks | Renames landed (`bloody.drive.main`, `__bloody_*`, `BDC_*`, `.bdc/`, `bdc-*` tools). `compiler-tests` did not finish on standard runners in three recorded runs; cause unconfirmed. Tool-release staging still runs the seed on `.bd` trees. | **Not met** (two open items) |
+| G2 | Architecture, dialect spec, toolchain pin, feature matrix, closure-reduction report, spike report, verification plan | Not started (no `build.zig`, no `stage0/`, no spike, no dialect spec). | Not started |
+
+Three things the reports say that are now out of date:
+
+1. **The macOS lanes are no longer paused.** The 1b report (lines 154–158)
+   says `k2-stage2-macos` is disabled with `if: false`. In
+   `.depot/workflows/ci.yml` it now runs on `depot-macos-15` and is gated on
+   `needs.scope.outputs.compiler == 'true'`. The macOS archive job in
+   `compiler-release.yml` needs its own check (C1 below).
+2. **The 1a finish items for `bbat`, `blood-loc`, and the guide heading are fixed
+   in source.** `PHASE-1A-FINISH.md` describes those suites as failing. The tree
+   now has `Bloody` and `.bd` in `apps/bbat/detect.bd`, `apps/bdc-loc/lang.bd`
+   (the tool is renamed from `blood-loc`), and `"Bloody Guide"` in
+   `compiler/diag/render/human.bd`. Whether the suites pass has not been recorded
+   in a report.
+3. **`compiler-tests` moved to `depot-ubuntu-24.04-4`** with `BDC_JOBS: "2"`
+   and `BDC_THREADS: "2"` (ci.yml line ~754). That is a different runner from the
+   one in the 1b report, which was a GitHub-hosted 4-vCPU image. Whether it
+   finishes is unknown until a run is read.
+
+The conclusion for planning: **Phase 1 is complete in its rename scope and
+incomplete in its validation scope.** Phase 2 should start now, but four Phase 1
+items (C1–C4 below) must close before G2 is approved, and two of them (C1, C4)
+are on Phase 2's critical path because the test lane is Phase 2's oracle.
+
+---
+
+## 2. Phase 1 closeout items (C-track)
+
+These are Phase 1 work. They are scheduled here because they block G2, and
+because Phase 2 touches the same surfaces. Each has a check that proves it is
+done. Nothing in this track changes a Phase 1 decision; where a decision is
+needed, it is listed in section 9.
+
+### C1. Prove `compiler-tests` runs green on the Depot standard runner
+
+- **Why:** It is the only lane that runs the compiler's own focused suites on
+  the compiler the closure produces. Phase 2's verification plan (W7) depends on
+  having a working compiler test oracle. A lane that cannot finish is not an
+  oracle.
+- **Work:**
+  - Read the most recent `ci.yml` run on `main` and the `compiler-tests` step
+    logs. Record runtime, peak memory, and whether the focused step ends
+    normally. Use `depot ci status <run-id>` and `depot ci diagnose --run <run-id>`
+    as `AGENTS.md` specifies; do not reproduce it locally.
+  - If it passes: record the run ID and timing in `PHASE-1B-REPORT.md` and
+    close the "Standard-runner status" section.
+  - If it fails: the 1b report's sampler (memory and disk every 20 s) should
+    name the limit. Fix by chunking further or lowering `BDC_JOBS`, not by
+    raising the timeout.
+- **Check:** one green `compiler-tests` run on `main` with the sampler output
+  attached to the report.
+
+### C2. Make tool releases build through the bridge
+
+- **Why:** `release-tool.yml` (`.github/release/seed.sh linux-x86_64` at line
+  106, `macos-arm64` at line 137) and `tool-windows-release.yml` still give the
+  pinned `v0.0.21` seed a `workspace.bd` tree. The 1b report (deferred
+  follow-ups) says the next tool release fails at `load`. This is a release
+  blocker, and it is also a Phase 1b gate miss.
+- **Work:** the 1b report offers two options. Use option 1: stage the trimmed
+  tool workspace through `tools/stage-bootstrap-ws.sh`, as
+  `bench-receipts.yml` already does. Option 2 (a stage-1 build of the tools)
+  needs a macOS stage-1 lane nobody runs, so it is out. The tool scripts also
+  read `apps/<app>/package.bd` (`tools/release-tarball-lib.sh`), so the staged
+  root must include the tool scripts and that manifest. Cover both
+  `.github/release/build.sh` and `tool-windows-release.yml`'s IR emit step.
+- **Check:** a PR that touches one tool under `apps/` builds and gates that tool
+  on Linux and macOS through `release-tool.yml`, and the Windows emit step runs
+  through the bridge.
+
+### C3. Record the 1a finish suites on current `main`
+
+- **Why:** `PHASE-1A-FINISH.md` section 7 lists the suites that were failing
+  before the finish work. The 1a report never records them passing. The 1b
+  report's validation is `kaizen-check`, `check`, and the release/install tests.
+  The name-sensitive suites are not in that list.
+- **Work:** run the list on the `bdc-final` artifact that
+  `build-bdc-final.yml` publishes from `main` (not on a local build):
+  - `apps/bbat/bbat_cli_render_tests.bd`
+  - `apps/bdc-loc/loc_tests.bd` (renamed from `apps/blood-loc/loc_tests.bd`)
+  - `compiler/syntax/editor_drift_tests.bd`, plus the grammar-name drift check
+    from `PHASE-1A-FINISH.md` section 2
+  - `compiler/drive/cli_tests.bd` and a `bdc guide list --json` check
+  - `apps/bgrep` type tests (the `bloody` type rename, item 1c)
+  - `bench/scheduler-eval` version parse test, if present
+  - bterm/app help tests touched by the display sweep
+- **Check:** a new section in `PHASE-1A-REPORT.md` with the CI run IDs and
+  results for each suite.
+
+### C4. Gate `audit 1a` and `audit 1b` in CI
+
+- **Why:** `bloody-migrate.zig audit 1a` and `audit 1b` are clean today, but
+  nothing in CI runs them (`git grep` finds no reference outside `migration/`).
+  Phase 2 will edit the compiler closure heavily. Without a gate, a Phase 2
+  change can reintroduce `blood` names with nothing to catch it.
+- **Work:** add a fast job to `.depot/workflows/ci.yml` (or a new path-scoped
+  workflow) that runs `zig run migration/bloody-migrate.zig -- audit 1a` and
+  `audit 1b` on every PR. The tool is a Zig micro-tool, which matches D12.
+  Remove the gate when Phase 4 removes `migration/`.
+- **Check:** the job is present and green on a PR, and a deliberate
+  `blood` token in a non-exception file makes it fail.
+
+### C5. Decide the remaining internal residue
+
+The 1b report defers several surfaces to 1b or Phase 4. They are not all
+owned by a phase yet. Current counts from the tree (not from a report):
+
+- **8 `.bd` references** to `Lang.Blood`, `CFamKind.Blood`, `SretAccess.Blood`,
+  `ServiceCost.Blood`, `NativeEntry.Blood`, and `DepSource.Blood` (the list in
+  `PHASE-1A-REPORT.md` "Deferred old-name surfaces"). Decide: rename to
+  `Bloody` (the internal variant is part of the same internal cutover, so this
+  is cheap now and expensive after Phase 2 hard-codes the names) or record each
+  as an exception owned by Phase 4.
+- **LSP identity strings** in `compiler/lsp/server.bd` (3 hits): `server_name`,
+  `languageId`, diagnostic source, and hover fence info. These are 1b items in
+  the deferred list. Rename or record.
+- **Runtime diagnostic prefixes** (`blood failure:` and friends). A grep of
+  `*.bd` finds none now. Confirm across all file types and, if they are gone,
+  note it in the 1b report.
+
+**Decision needed (section 9, Q5):** rename now (recommended for internal enum
+variants, because Phase 2's stage-0 dialect spec will otherwise encode the old
+spelling) or record as exceptions.
+
+### C6. Classify the remaining `blood` tokens in tracked files
+
+A search for `\bblood\b` outside `migration/`, `bench/receipts/`, and the
+approved exception files finds 39 files. Most are expected: the seed bridge, the
+seed-window release scripts, `.depot` workflows that reference the pinned seed,
+and `tools/bsqlite-trust`/`tools/ctgrind` README text. Some are not
+self-evidently expected and need a decision rather than a blind rename:
+
+- `compiler/drive_core/workspace/manifest.bd`, `manifest_tests.bd`, and
+  `pkg_mount_tests.bd`: probably the legacy `package.blood` fail-closed guard.
+  If so, record it as an approved exception (the 1b report already lists
+  "Legacy `.blood` forbidden segments").
+- `compiler/drive/cache/roots.bd` and `cache_tests.bd`: the legacy `.blood`
+  store guards. Same treatment.
+- `std/mime_tests.bd`, `apps/bdev/release_check_parity_tests.bd`,
+  `pkg/ui/mac_smoke_tests.bd`: test expectations that may still assert old
+  display text. Fix them.
+- `examples/easyracer/build.sh`, `examples/llm-gateway/build.sh`,
+  `bench/concurrency-arena/README.md`, `bench/wasm/README.md`,
+  `bench/wasm/bloody/package.bd`: default-compiler and example text. The 1a
+  finish document (section 4) listed these as fixes. Fix them or record.
+- `tools/verify/windows-abi/*`, `tools/bsqlite-trust/*`, `pkg/bsqlite/oracle/acid.sh`:
+  script defaults. Fix to `bdc` unless the script runs the seed.
+
+**Check:** every one of the 39 files is either fixed or listed in
+`PHASE-1B-REPORT.md` (or a new `PHASE-1-RESIDUE.md`) with its owning phase.
+After C4, `audit` enforces the list.
+
+### C7. Bring the reports and the roadmap in line with the tree
+
+- `ROADMAP.md` line 3: change "Phase 1 is complete; Phase 2 is next" to
+  "Phase 1 rename is complete; Phase 1 validation closes with C1–C6; Phase 2 is
+  in progress." Do this when C1–C3 are green, not before.
+- `PHASE-1B-REPORT.md`: replace the "Standard-runner status" and "macOS lanes
+  paused" sections with the current state (section 1 of this plan lists what
+  changed).
+- `PHASE-1A-REPORT.md`: close "Open validation work" with the C3 results.
+
+### C-track exit
+
+All of C1–C7 closed, and `PHASE-1B-REPORT.md` has a final "Phase 1 validation
+closed" section that cites run IDs. This is a precondition for G2 approval and
+for merging any Phase 2 change that edits the bootstrap closure (W6).
+
+---
+
+## 3. Phase 2 inputs, measured
+
+These numbers were taken from `git ls-files` on `main` for this plan. They are
+rough. The file set is `compiler/`, `std/`, `pkg/core`, `pkg/binfmt`,
+`pkg/diff`, and `pkg/verify`, minus `*_tests.bd` and `*_test.bd`. The grep counts
+are line matches, so they include comments and string literals. They are not
+AST counts.
+
+| Measure | This plan (line grep, closure) | `ROADMAP.md` (Baseline) | Note |
+|---|---|---|---|
+| Non-test `.bd` files | 1,529 | ~1,527 | Two-file difference; reconcile in the inventory |
+| Lines | 935,327 | ~935,000 | Consistent |
+| `@derive` | 4,692 lines | 3,645 uses (compiler) | Different scope and method; reconcile |
+| `comptime` | 680 lines | 766 sites | Reconcile |
+| `@intrinsic` | 952 lines | 88 | Large gap; grep likely counts doc comments or declarations; the AST inventory decides |
+| `@llvm` | 524 lines | 675 | Reconcile |
+| `asm` | 159 lines | 331 | Reconcile |
+| `extern service` | 252 lines | 134 | Reconcile |
+| `needs` | 6,290 lines | 4,247 | Includes prose; reconcile |
+| `provide` | 2,301 lines | 3,468 | Reconcile |
+| `match` | 17,588 lines | 15,471 | Reconcile |
+
+**Conclusion.** The roadmap's counts cannot be reproduced by a line grep over
+the same file set, and some of the gaps are large. That is the reason D13 asks
+for an inventory. Phase 2 must replace these figures with a parser-based count
+(W1). Until W1 lands, no closure-reduction target (W6) and no feature-matrix
+decision (W5) should cite a number from this table as if it were measured by a
+parser.
+
+Other bootstrap-scope facts that matter for Phase 2:
+
+- `tools/bootstrap-members.txt` (9 lines) and the ratchet files
+  (`tools/symbol-ratchet.tsv` 88 lines, `tools/folder-shape-ratchet.tsv` 22,
+  `tools/std-silent-clone-ratchet.tsv` 46, `tools/docs-budget.tsv` 18,
+  `tools/dual-accept-ratchet.tsv` 16) track the closure. Any change to the file
+  set or to symbols or directory shape changes them. W6 will touch all of them.
+- `compiler/bir/digest.bd`, `compiler/bir/layout_hash.bd`, and
+  `compiler/ir/hash.bd` already exist. Those are oracle surfaces for W7: a Zig
+  stage-0 type-layout result can be compared to the seed-built compiler's
+  `layout_hash` output without a new oracle.
+- The compiler already has a deterministic build recipe in the 1b report:
+  `SOURCE_DATE_EPOCH=0`, `BDC_OBJ_CACHE=0`, `BDC_CPU=x86-64`, `BDC_LTO=off`.
+  W7 uses the same pinned environment for stage equality.
+
+---
+
+## 4. Phase 2 objectives and the path through them
+
+Phase 2 is a design phase with one executable product: a spike. It ends when
+G2 is approved. It does not write the stage-0 compiler (that is Phase 3).
+
+Its deliverables, from the roadmap, are:
+
+1. Approved architecture decision record (ADR).
+2. Bootstrap dialect spec.
+3. Zig build skeleton with a pinned, checksummed toolchain and a stored-binary
+   plan.
+4. Feature matrix.
+5. Closure-reduction report.
+6. End-to-end spike report.
+7. Verification plan with per-slice exit criteria.
+
+Each deliverable maps to a work package below. The order is set by dependency,
+not by the roadmap's numbering.
+
+```
+C1–C7 (Phase 1 closeout)            W0 (preconditions)
+        │                                  │
+        ├──────────────┐                   │
+        ▼              ▼                   ▼
+W1 inventory ──► W5 dialect + feature matrix ──► W6 closure reduction report
+        │                 │                             │
+        │                 ▼                             │
+        │            W3 spike ──► W4 ADR (backend) ◄────┘
+        │                 │
+        │                 ▼
+        └──────────► W7 verification plan (per-slice criteria)
+                          │
+W2 toolchain pin ─────────┤
+W8 stored binary + CI ────┤
+                          ▼
+                  W9 G2 package and approval
+```
+
+Critical path: **C1 and C4 → W1 → W5 → W6 → W7 → W9**. The spike (W3) runs in
+parallel with W1 and W5 and feeds the ADR (W4).
+
+---
+
+## 5. Work packages
+
+Each package lists its inputs, the work, its outputs, and its acceptance
+criteria. Acceptance criteria are checkable, as D18 requires.
+
+### W0. Preconditions
+
+- **Inputs:** section 2 (C-track).
+- **Work:**
+  - Freeze rule. From the start of W1 until G2 approval, the bootstrap closure
+    (`compiler/`, `std/`, `pkg/core`, `pkg/binfmt`, `pkg/diff`, `pkg/verify`) takes
+    no mass renames, no formatting sweeps, and no reorganisation. Behaviour-
+    preserving fixes are allowed. Reason: W1 measures the tree, and W6 changes
+    it. Moving files during measurement makes the numbers unreproducible.
+  - Set up a Phase 2 tracking section in `ROADMAP.md` under "Phase 2" with the
+    W-numbers, so G2 can be checked against this plan.
+- **Outputs:** the freeze rule written in `migration/PHASE-2-PLAN.md` (this file)
+  and linked from `ROADMAP.md`.
+- **Acceptance:** the freeze rule is linked from `ROADMAP.md`'s Phase 2 section.
+
+### W1. Parser-based closure inventory
+
+- **Why:** D13 requires measured feature weight. Section 3 shows that line
+  greps are not enough.
+- **Language:** the inventory is a first-party tool, so D12 requires Bloody
+  first. Write it in Bloody, using the compiler's own syntax module
+  (`compiler/syntax/`), and build it with `bdc-final` in CI. Do not write it in
+  Python, shell, or TypeScript. If a required parser entry point is not
+  exported, record that as the first finding and expose it in the Bloody source
+  before writing the tool; do not work around it with grep.
+- **Location (proposal):** `tools/closure-inventory/` with its own
+  `package.bd`.
+- **Work:**
+  - Parse every file in the closure with the existing parser. Count, per file:
+    items, `@derive` attribute uses and the derive families used, `comptime`
+    blocks and const-eval call sites, `@intrinsic` declarations and uses, `@llvm`
+    uses, inline `asm` blocks, `extern service` declarations, `needs` and
+    `provide` clauses, layers, closures, `match` expressions, failure types, and
+    `unsafe` or C-FFI sites.
+  - Record which of those constructs the Zig stage-0 must handle (the feature
+    matrix, W5).
+  - Output a TSV keyed by file path and one summary, under
+    `bootstrap/inventory/`. Commit the baseline snapshot. A CI job regenerates
+    it and diffs it, so drift is visible.
+  - Reconcile the file-count and construct-count differences in section 3, and
+    write the reasons down.
+- **Outputs:** `tools/closure-inventory/*`, `bootstrap/inventory/closure.tsv`,
+  `bootstrap/inventory/summary.md`, and a reconciliation table.
+- **Acceptance:**
+  - The inventory parses 100% of the closure files (1,529 at the time of this
+    plan, or the reconciled count), with zero parse errors. Any parse error is a
+    finding, not a skip.
+  - Every row in `summary.md` is produced by the tool and can be regenerated in
+    CI from `main`.
+  - The reconciliation table explains every difference from section 3 by a
+    specific cause.
+
+### W2. Toolchain pin and trusted base (D15)
+
+- **Work:**
+  - Add `build.zig` and `build.zig.zon` at the repository root with
+    `minimum_zig_version = "0.17.1"` (or the field the 0.17 release uses; check
+    the Zig release notes at pin time, do not assume).
+  - Add `bootstrap/zig-toolchain.json` (or a TSV, matching `seed.json`'s shape)
+    with the Zig 0.17.1 archive URL and SHA-256 for each host: `x86_64-linux`
+    first. Add `aarch64-macos`, `x86_64-windows` as entries marked "not yet
+    gated" (D8 says later).
+  - Document the trusted base in `bootstrap/TRUST.md`: Zig 0.17.1 plus its
+    bundled Clang, lld, and libc; host libc where required (glibc on this NixOS
+    host needed a clang wrapper in the 1a baseline, so record that); the
+    `BDC_CC` override as a non-default knob.
+  - Write the Zig upgrade checklist: new checksums, re-run W1 inventory, re-run
+    stage-0 unit tests, re-run stage equality (W7), and review the ADR's backend
+    assumptions.
+- **Outputs:** `build.zig`, `build.zig.zon`, `bootstrap/zig-toolchain.json`,
+  `bootstrap/TRUST.md`, `bootstrap/UPGRADE.md`.
+- **Acceptance:**
+  - A CI job downloads the pinned Zig, verifies the SHA-256, and runs
+    `zig version`, which prints 0.17.1.
+  - A mismatched checksum fails the job.
+  - Local check: `zig build --help` only. Do not build locally (AGENTS.md).
+
+### W3. End-to-end spike (D14)
+
+This is the only executable Phase 2 product. It is timeboxed.
+
+- **Timebox (proposal):** five working days of effort. If the spike is not
+  producing a running executable by the end of day three, stop and write up
+  what blocks it. An overrun is a finding, and it is reported at G2 rather than
+  absorbed.
+- **Scope:**
+  - Input: a single Bloody file with `fn main`, one `println`-equivalent through
+    the C standard output path, and integer arithmetic. Use the smallest syntax
+    the parser already accepts. The file goes in `bootstrap/spike/hello/`.
+  - Pipeline: source → parse → resolve (names only) → minimal type check →
+    lower to the chosen intermediate form → codegen → link → run. Each stage is
+    a Zig function with a test.
+  - Output: a hello-world executable that prints the expected line and exits 0,
+    built by a Zig program with the pinned toolchain.
+- **Two backends to evaluate (both get a short trial, then one is chosen in W4):**
+  - **Emit C, compile with `zig cc`.** Uses the Zig-bundled Clang already in the
+    trusted base (D15). Smallest TCB. Risks: `asm` blocks, intrinsics, TLS, and
+    calling conventions need to fit C constructs (`asm` blocks, `__thread`,
+    `__attribute__`).
+  - **Emit LLVM IR, compile with Clang.** Reuses the existing lowering model in
+    `compiler/llvm/` as a reference, so the port is more direct. Risks: a second
+    IR surface to keep in sync, and a larger TCB.
+  - The spike may test one of these in full and the other as a short probe. Note
+    in the report which was which.
+- **Findings to record (required, even if the spike fails):**
+  - Which backend was used, and why.
+  - How the closure's entry and runtime (`std/rt/`, `std/rt/sys.bd`, the entry
+    point) would link. The spike may stub the runtime, but the report must say
+    what the real runtime needs.
+  - Time spent per stage, and what it implies for the Phase 3 estimate.
+  - Every parser or checker surface the spike had to bypass or special-case.
+    Those are candidates for the dialect spec (W5).
+- **Outputs:** `bootstrap/spike/` (source, Zig prototype, README),
+  `migration/PHASE-2-SPIKE.md` (report).
+- **Acceptance:**
+  - CI builds the spike and runs the executable on `x86_64-linux`, comparing
+    stdout to the expected line.
+  - The report lists the findings above with no empty sections.
+
+### W4. Architecture decision record and backend choice (D7, D12)
+
+- **Work:**
+  - Write `migration/ADR-0001-stage0.md` (or `docs/adr/`, see Q1). It records:
+    - Option A (stage-0 compiler `bdc0`, D7) as the chosen architecture, and why
+      option B (a full Zig rewrite) is not committed now.
+    - The backend choice from W3, with the evidence.
+    - The stage naming (`bdc0`, `bdc1`, `bdc2`, `bdc-b`; `bdc` and `bdc-dev` for
+      complete compilers, D4).
+    - The language policy (D12) applied to stage-0 code: Zig is the implementation
+      language, and no other outside language is used.
+    - The stored-binary policy (D16) as a link to W8.
+    - The "two full compilers" ownership rule: `bdc` (Bloody's own compiler) stays
+      the production compiler; `bdc0` only builds `bdc1`/`bdc2` and is not a
+      second production compiler.
+  - Get approval through G2 (W9).
+- **Acceptance:** the ADR lists the backend trade-off with the spike's measured
+  numbers, has a named approver, and states the decision in one sentence.
+
+### W5. Bootstrap dialect spec and feature matrix (D8, D9)
+
+- **Inputs:** W1 inventory (the constructs and their counts) and the W3 spike
+  findings (where the parser and checker were bypassed).
+- **Work:**
+  - Write `bootstrap/dialect/SPEC.md`. For each feature listed in ROADMAP Phase 2
+    item 3 (packages and batches, modules, generics/traits/impls, derive
+    expansion, comptime, ownership and regions, effects, `needs`, `provide`,
+    layers, `extern service`, failures, closures, C FFI, intrinsics, inline asm,
+    runtime and entry support), record:
+    - whether the closure uses it (from W1),
+    - the decision (implement in Zig, pre-expand in source, rewrite the source to
+      avoid it, or exclude and prove absence),
+    - the owner and the Phase 3 slice that implements it (section 7).
+  - Write the feature matrix as `bootstrap/dialect/MATRIX.tsv`, one row per
+    feature, machine-checkable. A CI check fails when a closure construct from
+    W1 has no matrix row, or when a row is marked "exclude" and W1 still finds
+    the construct.
+  - Write the rule that keeps compiler and std source inside the dialect (roadmap
+    step 3, last bullet): a change that uses a construct outside the matrix must
+    update the spec and the stage-0 source together (D16).
+- **Outputs:** `bootstrap/dialect/SPEC.md`, `bootstrap/dialect/MATRIX.tsv`, and a
+  CI check.
+- **Acceptance:**
+  - Every construct W1 finds in the closure has a matrix row.
+  - The exclude rows are provably absent (the CI check shows zero hits).
+
+### W6. Closure reduction report (D13)
+
+- **Why:** The roadmap asks for expected savings before implementation. This
+  package produces the estimate and a pilot. It does not do the bulk rewrite;
+  that belongs in Phase 3 slices.
+- **Work:**
+  - From the W1 inventory, rank the feature families by weight: derive families,
+    `comptime` sites, `needs`/`provide`/layers, `@intrinsic`/`@llvm`, `asm`,
+    `extern service`.
+  - For each candidate reduction, estimate the savings in the stage-0 work
+    (constructs to implement, lines of Zig, Phase 3 slice affected) and the cost
+    (source rewrite size, ratchets affected, risk of semantic change). Record the
+    estimate and the method used to make it.
+  - Propose targets. The roadmap says "measured targets," so every target is a
+    count of constructs removed from the closure, not a percentage guess (Q6).
+  - Pilot one reduction end to end. Pick the derive family or construct with the
+    best savings-to-risk ratio from the ranking. Implement the rewrite in the
+    closure, then prove it:
+    - Build the closure with the pinned seed or `bdc-final` before and after the
+      rewrite, in CI.
+    - Compare the output: `bdc-final`'s build of the closure before the rewrite
+      and after it must be byte-identical for the bit-stable artifacts, or the
+      difference must be explained and approved. Use the 1b deterministic
+      environment from section 3.
+    - Run the affected test suites (`compiler-tests` in CI).
+    - Update the ratchet files and `bootstrap-members.txt` in the same PR, with a
+      written reason for each change.
+- **Outputs:** `migration/PHASE-2-CLOSURE-REDUCTION.md` (report), one pilot PR,
+  updated ratchets.
+- **Acceptance:**
+  - The report's expected savings come from the W1 inventory, with the method
+    stated.
+  - The pilot's before/after build comparison is green, with CI run IDs cited.
+  - No ratchet changed without a written reason.
+
+### W7. Verification plan with per-slice exit criteria (D18)
+
+This is the contract that G3 uses. It is written now, while the Phase 3 slices
+are still unbuilt, so that nobody can move the goalposts later.
+
+- **Stage equality (proposal):**
+  - Definition: `bdc1` and `bdc2` are compared byte-for-byte, under the pinned
+    environment from section 3 (`SOURCE_DATE_EPOCH=0`, `BDC_OBJ_CACHE=0`,
+    `BDC_CPU=x86-64`, `BDC_LTO=off`). If byte equality is impossible for a named
+    artifact, the report names the artifact and the reason, and a semantic
+    comparison (identical output of a fixed smoke set and identical `layout_hash`
+    and `digest` values, `compiler/bir/digest.bd`) is used instead.
+  - The equality gate runs on every stage-0 change and on the dialect spec.
+- **Oracle policy:**
+  - Primary oracle: `bdc-final` built from the same commit in CI (no seed needed).
+  - Secondary oracle: the pinned `v0.0.21` seed, used only in the differential
+    lane that D17 allows. The D17 bounded window (default two releases) starts at
+    cutover (Phase 4), not now, so the seed remains available to Phase 2 and 3
+    differential tests.
+  - Known intentional differences are listed in `bootstrap/oracle/DIFFS.md`, one
+    row each, with the reason.
+- **Per-slice exit criteria (the table G3 uses):**
+
+  | Slice (ROADMAP Phase 3) | Exit criterion (checkable) | Oracle |
+  |---|---|---|
+  | 1 Skeleton and loader | `bdc0 --help` runs; every `package.bd` and `workspace.bd` in the closure parses to the same member and batch set as `bdc-final`'s manifest export | `bdc-final` manifest export |
+  | 2 Lexer and parser | 100% of closure files parse with zero diagnostics; spans and item counts match `bdc-final` per file | `bdc-final` AST export, per file |
+  | 3 Name resolution and module graph | Zero resolution errors on the closure; import edges match `bdc-final`'s module graph per file | `bdc-final` graph export |
+  | 4 Type and layout checking | Layout hashes match `compiler/bir/layout_hash.bd` output for every nominal type in the closure | `bdc-final` `layout_hash` |
+  | 5 Ownership and effects | Zero ownership or effect diagnostics on the closure; the set of accepted programs in the W3/W5 smoke set matches `bdc-final` | `bdc-final` check on the same set |
+  | 6 Derives and comptime | Expanded output for every `@derive` site in the closure is byte-identical to `bdc-final`'s expansion | `bdc-final` expansion dump |
+  | 7 Lowering, codegen, runtime, link | Hello-world (W3) passes; then the smoke-program set passes with output equal to `bdc-final`'s output | `bdc-final` run output |
+  | 8 Compile the closure | `bdc0` produces `bdc1`; the diagnostic backlog is zero | `bdc-final` closure build |
+  | 9 Self-host proof | `bdc1` builds `bdc2`; `bdc1`/`bdc2` byte-equal under the pinned environment (or the named semantic fallback); compiler test suite passes on the output | stage equality (above); `compiler-tests` |
+  | 10 Targets and hardening | Each added target has a green CI lane and a stage-equality result | per target |
+
+  The exit numbers in the "per file" rows are 100% by default. A slice that
+  exits with fewer than 100% needs a named exception row in `DIFFS.md`, not a
+  relaxed threshold.
+
+- **Test strategy:**
+  - Zig unit tests for each stage (CI).
+  - Closure parse and check coverage, reported per slice (the W1 tool is reused).
+  - The `compiler-tests` suites run on the `bdc1` output (slice 9).
+- **Outputs:** `bootstrap/verify/PLAN.md`, `bootstrap/oracle/DIFFS.md`, and the
+  CI jobs that implement the gates.
+- **Acceptance:** G2 reviewers can name the oracle and the threshold for every
+  Phase 3 slice without asking.
+
+### W8. Stored `bdc0` binary, provenance, and rebuild verification (D16)
+
+- **Work:**
+  - Define where the built `bdc0` binary is stored (Q2) and the naming
+    (`bootstrap/bin/bdc0-x86_64-linux`).
+  - Provenance file (`bootstrap/bin/bdc0-x86_64-linux.provenance.json`): the
+    source commit, the Zig version and checksum (W2), the build command, the
+    binary SHA-256, and the CI run ID that produced it.
+  - Rebuild verification: a CI job rebuilds `bdc0` from the stored source at the
+    commit in the provenance file and compares the SHA-256. A mismatch fails the
+    job. This is the "stored binary matches the source build" check from ROADMAP
+    Phase 3 step 9.
+  - Size and history policy: each stored binary is a git blob. Record the size
+    budget and the rule (commit the binary only when stage-0 source changes, not
+    on every CI run). Decide whether to use Git LFS (Q3).
+- **Outputs:** the binary, its provenance file, the rebuild job, and the policy
+  text in `bootstrap/TRUST.md`.
+- **Acceptance:** the rebuild job matches the stored binary's SHA-256 on `main`.
+
+### W9. CI lanes, repository rules, and the G2 package
+
+- **CI lanes (new workflow, proposal):** `.depot/workflows/stage0.yml`, path-scoped
+  to `build.zig*`, `bootstrap/**`, `stage0/**`, and the inventory tool. Jobs:
+  - `zig-toolchain` (W2 checksum check),
+  - `stage0-test` (Zig unit tests),
+  - `closure-inventory` (W1 regen and diff),
+  - `dialect-matrix` (W5 check),
+  - `spike` (W3),
+  - `stored-binary` (W8 rebuild check, on `main` and on stage-0 changes only).
+  - `audit-1a` and `audit-1b` from C4 are in `ci.yml`. Phase 2 does not duplicate
+    them.
+- **Repository rules to update:**
+  - `AGENTS.md` currently allows only `zig run migration/...` and `zig test
+    migration/...` locally. Phase 2 adds `build.zig`, so the rule needs a precise
+    update. Proposal: local `zig build --help` and `zig fmt --check` are allowed;
+    `zig build` of `bdc0` and any test run are CI-only, because they are compiler
+    builds. Update the file in the same PR that adds `build.zig` (the repo's rule
+    that a stale AGENTS.md is worse than none).
+  - `.github/release/seed.sh` and the seed-window release jobs stay as they are
+    until Phase 4.
+- **G2 package** (`migration/PHASE-2-REPORT.md`): links to the ADR, the spike
+  report, the dialect spec and matrix, the closure reduction report, the
+  inventory summary, the verification plan, the toolchain pin, the stored-binary
+  plan, and the C-track closure. Each item states its status (done, deferred, or
+  rejected) and its owner.
+- **Acceptance:** all lanes above are green on `main` (where they run there), and
+  the G2 package is complete and approved (section 8).
+
+---
+
+## 6. Sequencing and parallelism
+
+Rough order. Dates are not set here; the owner sets them.
+
+1. **Immediately:** C1 (read the latest `compiler-tests` result), C4 (add the
+   audit job), W0 (freeze rule), and the tool-release decision for C2.
+2. **In parallel, once C1 and C4 are green:**
+   - W1 (inventory) and W2 (toolchain pin) start.
+   - W3 (spike) starts after W2, because the spike needs the pinned toolchain.
+   - C2 (tool release through the bridge) and C3 (1a suite record) run alongside,
+     because they touch different surfaces.
+   - C5 and C6 (residue) run alongside. They change files that W1 does not
+     measure (scripts and tests), but they touch the freeze list at
+     `compiler/` and `std/`, so coordinate with the freeze rule (W0) and do them
+     before W6 starts.
+3. **After W1:** W5 (dialect and matrix).
+4. **After W3 and W5:** W4 (ADR and backend choice).
+5. **After W1 and W5:** W6 (closure reduction report). The pilot PR waits for the
+   freeze to lift at G2, and for C1 to be green, because the pilot's before/after
+   comparison runs in the test lane.
+6. **After W4, W5, W6:** W7 (verification plan), because the per-slice criteria
+   depend on which constructs are implemented in Zig and which are pre-expanded.
+7. **Last:** W8 (stored binary) and W9 (G2 package and approval).
+
+What can run in parallel is set by the freeze rule: W1, W2, W3, and C2/C3 do not
+change the closure, so they can run at the same time. Anything that changes the
+closure (C5, C6 fixes that touch `compiler/`/`std/`, and the W6 pilot) has to be
+serialized with the others.
+
+---
+
+## 7. Phase 3 slice map (what Phase 2 must make ready)
+
+Phase 2 does not implement these, but it must make each one unambiguous enough
+that Phase 3 can start on day one. Each row names the Phase 2 artifact that
+defines its scope.
+
+| Phase 3 slice | Depends on Phase 2 artifact | Ready when |
+|---|---|---|
+| 1 Skeleton and loader | W2 build skeleton; W5 matrix (manifest rows) | `zig build` produces a `bdc0` stub; manifest oracle exists |
+| 2 Lexer and parser | W1 inventory (the parse set); W7 slice-2 criterion | the 1,529-file parse set is fixed and its AST oracle is exported |
+| 3 Name resolution and module graph | W5 (imports, visibility, realms); W7 | the graph oracle is exported |
+| 4 Type and layout | W5 (generics, traits, layouts); W7 `layout_hash` oracle | layout oracle exists for every closure nominal type |
+| 5 Ownership and effects | W5 (ownership, regions, effects, `needs`/`provide`); W7 | the constructs in scope are fixed; the smoke set is written |
+| 6 Derives and comptime | W6 (pre-expansion decisions); W5 (derive families) | the derive families to implement are fixed; the expansion oracle exists |
+| 7 Lowering, codegen, link | W4 (backend); W3 (hello world) | the backend is chosen; the spike's findings are the starting point |
+| 8 Compile the closure | W1 (the backlog is the diagnostic list); W6 | the closure file list and ratchets are final for this phase |
+| 9 Self-host proof | W7 stage equality; W8 stored binary | the equality definition and environment are fixed |
+| 10 Targets | W5 (per-target notes); W2 (per-target checksums) | the target list and checksums are written |
+
+---
+
+## 8. Gate G2 approval criteria
+
+G2 is approved when all of the following hold. The G2 reviewer is the
+maintainer (owner in ROADMAP).
+
+1. C-track closed: C1–C7 done, with run IDs cited in the reports (section 2).
+2. ADR (W4) approved, with the backend choice justified by the spike.
+3. Spike (W3) produced a running hello world, and the report has no empty
+   findings sections.
+4. Toolchain pin (W2) verified in CI, with the trust base documented.
+5. Dialect spec and feature matrix (W5) complete: every W1 construct has a row,
+   and every exclude row is proven absent.
+6. Inventory (W1) reconciled with section 3, and every difference explained.
+7. Closure-reduction report (W6) written, with the pilot's before/after
+   comparison green.
+8. Verification plan (W7) complete, with the per-slice table filled in and the
+   oracle for every slice named.
+9. Stored-binary plan (W8) written, with the rebuild job defined (it may not yet
+   have a stored binary, because no stage-0 source exists before Phase 3).
+10. `ROADMAP.md`'s status line updated to say Phase 2 is approved and Phase 3 is
+    next.
+
+---
+
+## 9. Decisions needed from the maintainer
+
+Each question has a proposed default. The default applies if no answer arrives
+before the decision is needed.
+
+- **Q1. Where does stage-0 Zig source live?** Default: `stage0/` at the repository
+  root, with `build.zig` at the root and the dialect, inventory, and verify
+  material under `bootstrap/`. Alternative: everything under `bootstrap/`.
+- **Q2. Where is the stored `bdc0` binary?** Default: `bootstrap/bin/`, committed
+  only when stage-0 source changes, with provenance (W8). Alternative: a release
+  asset plus a checksum in the repo, which avoids git growth but breaks the "source
+  and binary in repo" wording of D16.
+- **Q3. Git LFS for the stored binary?** Default: no LFS; the binary is a plain git
+  blob with a size budget set in W8. Decide after the spike reports the binary
+  size.
+- **Q4. Backend.** Default: decide in W4 from the spike. Lean: emit C and compile
+  with `zig cc`, because it keeps the trusted base smallest (D15) and needs no
+  second IR. This is a lean, not a decision; the spike tests it.
+- **Q5. Internal `Blood` variants (C5).** Default: rename `Lang.Blood` and the other
+  enum variants to `Bloody` now, in a small PR, before W6, because Phase 2's
+  dialect spec will otherwise encode the old spelling. Alternative: record them as
+  Phase 4 exceptions.
+- **Q6. Closure-reduction targets.** Default: targets are construct counts from the
+  W1 inventory (for example, "remove N derive families from the closure"), not
+  percentages. Set them in W6 and approve at G2.
+- **Q7. Spike timebox.** Default: five working days, with a day-three checkpoint.
+- **Q8. Test scope in Phase 3.** Default: production closure first (the 1,529
+  non-test files). Test files (1,349 `*_tests.bd` in `compiler/` and `std/`) join
+  the stage-0 scope at slice 9, when the test suite runs on `bdc1`. Alternative:
+  include tests from slice 2.
+- **Q9. Seed in Phase 2.** Default: keep the seed in the differential lane only (no
+  new seed use), and prefer `bdc-final` from the same commit as the oracle. The
+  D17 window starts at cutover.
+
+---
+
+## 10. Risks specific to running Phase 1 closeout and Phase 2 together
+
+- **The test lane is the oracle.** If `compiler-tests` cannot finish on Depot, Phase
+  2 has no way to check a closure change. Mitigation: C1 comes first, and a
+  change that touches the closure does not merge while C1 is red.
+- **Closure changes ripple into ratchets and the bridge.** Every change to the file
+  set or to symbol and directory shape changes `tools/bootstrap-members.txt`, the
+  five ratchets, and the seed bridge's manifest translation
+  (`tools/stage-bootstrap-ws.sh`). A pre-expansion PR that looks small can fail
+  `kaizen-check` for reasons that have nothing to do with the rewrite.
+  Mitigation: W6's pilot updates these in the same PR and records the reason for
+  each change. The bridge test (`tools/stage-bootstrap-ws-test.sh`) runs in CI
+  for any closure change.
+- **The inventory can disagree with the roadmap.** Section 3 shows large gaps for
+  `@intrinsic`, `needs`, and `provide`. If the parser-based count confirms the
+  roadmap's numbers, the closure is heavier than the grep suggests; if it does
+  not, the roadmap's numbers should be corrected in `ROADMAP.md`. Either way, G2
+  must not cite a figure the inventory has not produced.
+- **Stored binary growth.** Each committed `bdc0` is a git blob. Mitigation:
+  commit only on stage-0 source change, and set a size budget (W8, Q2/Q3).
+- **Zig upgrade churn.** Pinning 0.17.1 is the right start, but the spike and the
+  inventory both depend on Zig behaviour. Mitigation: `UPGRADE.md` (W2) is written
+  before any stage-0 source depends on a version-specific feature.
+- **Scope creep in the spike.** The spike can absorb weeks. Mitigation: the timebox
+  (Q7) and the required findings list (W3) make an overrun visible and reportable,
+  not silently absorbed.
+- **Repo rules drift.** `AGENTS.md` describes what runs locally and what runs in
+  CI. Phase 2 adds `build.zig`, which changes that boundary. Mitigation: the
+  AGENTS.md update is part of W9, in the same PR as `build.zig`.
+- **Phase 1 reports keep reporting the old state.** Two reports describe lanes and
+  runners that have since changed. Mitigation: C7 updates them before G2, and the
+  G2 package links the corrected versions only.
+
+---
+
+## 11. What Phase 2 explicitly does not do
+
+- It does not implement stage-0. Slices 1–10 are Phase 3.
+- It does not remove the seed, the seed bridge, or `migration/`. Those are Phase 4,
+  and the D17 window is counted from cutover.
+- It does not change the production compiler's behaviour, except for the W6 pilot,
+  which is a behaviour-preserving source rewrite proven by the before/after build
+  comparison.
+- It does not add Windows or macOS stage-0 targets (D8 puts them after Linux
+  x86-64). The `aarch64-macos` and `x86_64-windows` toolchain entries in W2 are
+  placeholders with checksums marked "not yet gated."
+- It does not rename the remaining 1b surfaces beyond the C5/C6 decisions.
+
+---
+
+## 12. Definition of done for this plan
+
+This plan is done when:
+
+- The maintainer has answered Q1–Q9 or accepted the defaults.
+- `ROADMAP.md`'s Phase 2 section links to this file.
+- The C-track has a named owner and a date for C1 (the first gate).
+- W0's freeze rule is in force and visible in `ROADMAP.md`.
+
+The plan is replaced, not extended, once G2 is approved. At that point the G2
+package (W9) becomes the Phase 2 record, and this file is kept as the history of
+the plan that was approved.
