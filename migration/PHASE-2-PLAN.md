@@ -553,24 +553,32 @@ This is the only executable Phase 2 product. It is timeboxed.
 This is the contract that G3 uses. It is written now, while the Phase 3 slices
 are still unbuilt, so that nobody can move the goalposts later.
 
-- **Stage equality (proposal):**
-  - Fixed point (R8): `bdc2` and `bdc3` are compared byte-for-byte. `bdc2` is built by
-    `bdc1` and `bdc3` by `bdc2`, both with the Bloody-written Zig backend (R7). `bdc1`
-    is a bootstrap build and is not part of the equality. The text below was written
-    for `bdc1`/`bdc2`; read it as `bdc2`/`bdc3` after R8.
-  - Definition: `bdc1` and `bdc2` are compared byte-for-byte, under the pinned
+- **Stage equality (R8):**
+  - Fixed point: `bdc2` and `bdc3` are compared byte-for-byte. `bdc2` is built by
+    `bdc1` and `bdc3` by `bdc2`, both with the Bloody-written native backend (R6,
+    R7). `bdc1` is built by `bdc0` and is a bootstrap-only stage; it is not part of
+    the stage-equality comparison (R8).
+  - Definition: `bdc2` and `bdc3` are compared byte-for-byte, under the pinned
     environment from section 3 (`SOURCE_DATE_EPOCH=0`, `BDC_OBJ_CACHE=0`,
-    `BDC_CPU=x86-64`, `BDC_LTO=off`). If byte equality is impossible for a named
-    artifact, the report names the artifact and the reason, and a semantic
-    comparison (identical output of a fixed smoke set and identical `layout_hash`
-    and `digest` values, `compiler/bir/digest.bd`) is used instead.
+    `BDC_CPU=x86-64`, `BDC_LTO=off`), with comptime mode pinned and the
+    `BDC_BACKEND` selector pinned to the same value for both `bdc2` and `bdc3`
+    (`O-W10-8` ruling below; `llvm` vs `native` pinned explicitly per comparison
+    arm). W7 `bootstrap/verify/PLAN.md` records the exact link profile and sysroot
+    pin for the native backend. If byte equality is impossible for a named
+    artifact and proven so in CI (C8 shows `bdc-final` has an empty fallback list),
+    the artifact and reason are named in `bootstrap/oracle/DIFFS.md` and a semantic
+    comparison (identical output of the fixed smoke set and identical `layout_hash`
+    and `digest` values, `compiler/bir/digest.bd`) is used instead. Never relax a
+    threshold without a named `DIFFS.md` row.
   - The equality gate runs on every stage-0 change and on the dialect spec.
 - **Oracle policy:**
   - Primary oracle: `bdc-final` built from the same commit in CI (no seed needed).
-  - Secondary oracle: none in Phase 2. The pinned `v0.0.21` seed is not used as an
-    oracle (Q9, answered: remove the seed as quickly as possible). Phase 3 slices
-    compare against `bdc-final` from the same commit. After cutover the seed is
-    kept for one release as a differential oracle, then removed (D17, O1).
+  - Secondary oracle: none in Phase 2 or Phase 3. The pinned `v0.0.21` seed is not
+    used as an oracle (Q9: remove the seed as quickly as possible). Phase 3 slices
+    compare against `bdc-final` from the same commit. The bounded seed differential
+    oracle lane named in D17 and ROADMAP Phase 2 item 6 applies only in the
+    **one-release window after cutover** (Phase 4, D17/O1), never in Phase 2 or in
+    Phase 3 slices 1–10; after that one release the seed is removed.
   - Known intentional differences are listed in `bootstrap/oracle/DIFFS.md`, one
     row each, with the reason.
 - **Per-slice exit criteria (the table G3 uses):**
@@ -582,10 +590,10 @@ are still unbuilt, so that nobody can move the goalposts later.
   | 3 Name resolution and module graph | Zero resolution errors on the closure; import edges match `bdc-final`'s module graph per file | `bdc-final` graph export |
   | 4 Type and layout checking | Layout hashes match `compiler/bir/layout_hash.bd` output for every nominal type in the closure | `bdc-final` `layout_hash` |
   | 5 Ownership and effects | Zero ownership or effect diagnostics on the closure; the set of accepted programs in the W3/W5 smoke set matches `bdc-final` | `bdc-final` check on the same set |
-  | 6 Derives and comptime | Expanded output for every `@derive` site in the closure is byte-identical to `bdc-final`'s expansion | `bdc-final` expansion dump |
+  | 6 Derives and comptime | Per W5 matrix and maintainer hybrid ruling: `implement` native families match `bdc-final` expansion per site (`Copy` matches ownership parity with 0 impl emitted); `pre-expand` families have 0 remaining `@derive` sites in closure source at slice 6 gate (W1 parser check) and `layout_hash`/digest parity with `bdc-final` | `bdc-final` expansion dump (W1a); W1 inventory parser |
   | 7 Lowering, codegen, runtime, link | Hello-world (W3) passes; then the smoke-program set passes with output equal to `bdc-final`'s output | `bdc-final` run output |
   | 8 Compile the closure | `bdc0` produces `bdc1`; the diagnostic backlog is zero | `bdc-final` closure build |
-  | 9 Self-host proof | `bdc1` builds `bdc2`; `bdc1`/`bdc2` byte-equal under the pinned environment (or the named semantic fallback); compiler test suite passes on the output | stage equality (above); `compiler-tests` |
+  | 9 Self-host proof | `bdc0` builds `bdc1`; `bdc1` builds `bdc2` and `bdc2` builds `bdc3` with the Bloody-written native backend; `bdc2` and `bdc3` byte-equal under the pinned environment (or named `DIFFS.md` fallback for artifacts proven non-byte-identical); `compiler-tests` passes on the self-host output (stage `bdc2` per R8) | stage equality (above); `compiler-tests` |
   | 10 Targets and hardening | Each added target has a green CI lane and a stage-equality result | per target |
 
   The exit numbers in the "per file" rows are 100% by default. A slice that
@@ -595,7 +603,7 @@ are still unbuilt, so that nobody can move the goalposts later.
 - **Test strategy:**
   - Zig unit tests for each stage (CI).
   - Closure parse and check coverage, reported per slice (the W1 tool is reused).
-  - The `compiler-tests` suites run on the `bdc1` output (slice 9).
+  - The `compiler-tests` suites run on the self-host compiler output at slice 9 (`bdc2` per R8; exact invocation and C-source-fixture non-core test scope per maintainer ruling in W7 `PLAN.md`).
 - **Outputs:** `bootstrap/verify/PLAN.md`, `bootstrap/oracle/DIFFS.md`, and the
   CI jobs that implement the gates.
 - **Acceptance:** G2 reviewers can name the oracle and the threshold for every
@@ -907,6 +915,128 @@ Original questions and defaults:
 - **Q10. Freeze versus C5/C6.** Default: C5 and C6 close before W1 starts.
 - **Q11. Oracle exports.** Default: a new package, W1a, with an owner.
 - **Q12. Phase 3 estimate.** Default: rough effort ranges at G2, no dates.
+
+---
+
+### Maintainer rulings recorded 2026-12-26 (second decision batch)
+
+The maintainer answered eight consequential G2 policy questions on 2026-12-26. These
+rulings refine R9, W5/slice-6 derive handling, and W10's `O-W10-1`, `O-W10-2`, `O-W10-3`,
+`O-W10-5`, `O-W10-6` / `E9-C-POLICY`, and `O-W10-8` register items. They supersede earlier
+open-option defaults where noted (only two R3-review items remain open for R3, listed at
+the end of this subsection). W0
+freeze still applies: no closure source rewrite from these rulings happens during
+Phase 2; closure source rewrites run in Phase 3 after G2 lifts the freeze (or on an
+unmerged W6 pilot branch proven in CI per W6).
+
+1. **R9 no-libc `bdc1` runtime — source rewrite of syscall seams (refines R9).**
+   - Maintainer's selected option: **"Rewrite syscall seams in source"**.
+   - Verbatim scope: pre-Phase-3/slice-7 rewrite in `std/rt` and `std/os` replacing C
+     extern calls with a dedicated syscall intrinsic (and native thread spawn
+     abstraction), so `bdc1` links static no-libc with raw syscalls and **no C shim
+     layer**. This also covers replacing libc `pthread_create` and variadic C
+     `"syscall"` extern imports with the native thread-spawn abstraction and syscall
+     intrinsic.
+   - W5 `MATRIX.tsv` marks the runtime syscall C extern seam rows `rewrite` (slice 7);
+     W7's slice-7 and slice-8 criteria and pinned environment assume the rewritten
+     syscall seams. C-ABI freestanding shims linked into `bdc1` were considered and
+     **rejected**.
+   - Scope distinction: R9 governs executables emitted by stage-0 `bdc0` (i.e. `bdc1`).
+     It is separate from the production native backend link default in item 4 below.
+
+2. **Stage-0 derive expansion — hybrid native + pre-expand (confirms W5/slice-6 split).**
+   - Maintainer's selected option: **"Hybrid native + pre-expand (Recommended)"**.
+   - `Copy` is a native ownership flag in `bdc0` (`DeclOwnership.Copy`, no VM, 0 impl
+     items emitted; W1 measured 3,253 `Copy` family references).
+   - Simple structural families (`std.Eq`, `std.Hash`, `std.Ord`, `std.Show`,
+     `std.Default`, `std.BitFlags`) are `implement` as native Zig structural generators
+     in Phase 3 slice 6, verified against `bdc-final` expansion dumps from W1a
+     (`bootstrap/oracle/exports/`).
+   - Complex, `quote`/`std.meta`, and multi-output families (`bloody.Tokens`,
+     `compiler.BirIds`, `bind.Pack`, `std.Json`, `syntax.Canon`, `bloody.cfg.MapIds`,
+     `std.SoA`, `bloody.eval.Reflect`, `bloody.eval.MetaCatalog`, etc.) are
+     `pre-expand` into closure source in Phase 3 slice 6.
+   - Consequence: `bdc0` does not implement a BIR or `std.meta` interpreter for derive
+     expansion. `quote`/splice syntax and runtime meta-value lowering remain
+     `implement` so deriver definitions in closure source still compile into `bdc1`.
+     W6's pilot and W7's slice-6 exit criteria must use this split (W6 chooses its pilot
+     after the W1 ranking per O8 among families eligible for that reduction strategy,
+     and W6 and W5 keep `MATRIX.tsv` decisions consistent).
+
+3. **Foreign C sources policy — ban C sources in core builds (overrides `O-W10-6` default).**
+   - Maintainer's selected option: **"Ban C sources in core builds"**.
+   - Verbatim scope: move all `c_sources` packages (7 manifests in W10's measured ledger:
+     `pkg/pty`, `pkg/quic`, `pkg/ui`, `pkg/ui/desktop`, `pkg/ui/terminal`,
+     `examples/c-library`, `tools/ctgrind/harness`) and C probes out of default/core
+     package graphs into opt-in external-tool lanes only; core `bdc` never invokes a
+     C compiler under any flag.
+   - This overrides W10's initial recommendation of D12-bundled Clang (`zig cc`) on C
+     inputs for core builds. After R3/cutover, Clang/libLLVM neither compiles Bloody
+     code or LLVM IR nor compiles foreign C sources in core/default builds. C oracle
+     probes remain in explicit non-core compat/oracle test lanes, and `.Test`-batch
+     tests that compile C-string fixtures move to explicitly labeled non-core opt-in
+     external-tool test lanes (W7 states slice 9 core `compiler-tests` scope and R3 bar 2
+     accordingly, without silent waivers). `E9-C-POLICY` exit condition and ledger rows
+     in `bootstrap/backend/` are updated to match this ruling. Closure `extern service`
+     / `@export` / `@c_fn` / `@c_symbol` FFI from Bloody code itself is unaffected by
+     this `.c`-source rule and follows item 1 and W5's `c_ffi_abi` rows.
+
+4. **Production Linux native link policy — L-B first + L-A alongside (confirms `O-W10-5`).**
+   - Maintainer's selected option: **"L-B PIE first + L-A static (Recommended)"**.
+   - Production Bloody-written native backend (`bdc` post-R3 and R4 performance lanes)
+     defaults on Linux to **L-B**: native ELF dynamic PIE linking OS glibc `.so` sysroot
+     libraries (AlmaLinux 8 glibc 2.28 compatibility) via the Bloody native linker with
+     no clang/lld and native runtime objects linked in, using the identical OS glibc on
+     both R4 performance arms. **L-A** static raw-syscall profile is developed alongside
+     (slice 10 / freestanding). W7 records the exact pinned link profile and sysroot
+     inputs used for `bdc2 == bdc3` byte equality.
+
+5. **`O-W10-1` backend target scope — x86-64 first + arm64 required for R3 bar 4.**
+   - Maintainer's selected option: **"x86-64 first + arm64 for R3 (Recommended)"**.
+   - One Bloody-written native backend (no LLVM/LLD) with x86-64 first implementation
+     order (D8), and AArch64 native lowering required through the same pipeline for
+     R3 bar 4 (reusing `compiler/asm/arm64.bd` / `lower_arm64.bd` and Mach-O/ELF writers).
+     R7's "x86-64" wording records first-target order, not an arm64 exclusion from R3.
+     R3 bar 4's 4 release-matrix native lanes (including `linux-arm64` and `macos-arm64`)
+     stand unchanged.
+
+6. **`O-W10-2` cross and wasm scope — wasm32 native object writer by R3 (overrides W10 wasm-LLVM-exception default).**
+   - Maintainer's selected option: **"4 targets + wasm native by R3"**.
+   - Verbatim scope: same 4 release-matrix targets at R3, but wasm32 must also exit LLVM
+     by R3/cutover, which requires implementing a **native wasm32 object writer before
+     cutover** (adds a 5th native object format to the cutover critical path).
+   - W10's earlier recommendation to retain a wasm32 LLVM lane as a named G2 exception is
+     superseded. W10's `E7-R3-BARS` exit condition and R3 gate table include a green
+     native wasm32 object-writer lane and removal of the wasm LLVM codegen path by R3.
+   - Non-release cross targets outside the release matrix (`macos-x86_64`,
+     `Aarch64Windows`, mobile variants) are not part of R3 bars and follow W10's post-R3
+     default: native paths after R3, with LLVM cross-target fallback only during the
+     transition.
+
+7. **`O-W10-3` native unwind format — native DWARF CFI plus frame-chain walker.**
+   - Maintainer's selected option: **"Native DWARF CFI + walker (Recommended)"**.
+   - Native backend emits native DWARF `.eh_frame` CFI on ELF (and Mach-O unwind sections
+     on arm64) generated from shared frame layout (`compiler/codegen/frame_layout.bd`),
+     plus a compact signal-safe frame-chain walker on an alternate stack for crash
+     handlers, so external debuggers/profilers and signal traces agree without LLVM.
+
+8. **`O-W10-8` backend selector — `BDC_BACKEND` and `--backend` flag.**
+   - Maintainer's selected option: **"BDC_BACKEND + --backend flag (Recommended)"**.
+   - Adopt `BDC_BACKEND=llvm|native` and `--backend=llvm|native`. An explicit request never
+     silently falls back to LLVM on failure. Default stays `llvm` during transition until
+     R3 cutover, then becomes `native`. `BDC_DEV_BACKEND` remains a dev-provider debug knob
+     retired after `E7`. W7 and R4 pin both comparison arms explicitly (`llvm` vs
+     `native`) so ambient defaults cannot confound comparisons, and pin the selector value
+     identically for `bdc2` and `bdc3` in fixed-point checks. Stage-0 `bdc0` itself takes no
+     `--backend` flag (D19: native x86-64 only in `stage0/`).
+
+**Still open (R3 review only — nothing left open at G2):** after this batch, every
+G2-gated policy question in W10's register is decided. Only the two items W10 explicitly
+assigns to R3 review remain open: `O-W10-4` (whether to retain a non-default developer
+sanitizer lane using Clang strictly as sanitizer instrumentation at R3) and `O-W10-7`
+(whether to allow maintainer-listed optional diagnostic LLVM tool exceptions such as
+`llvm-mca` in R3 review notes). Neither affects `bdc` codegen, linking, or self-host
+equality.
 
 ---
 
