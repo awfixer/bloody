@@ -1,0 +1,515 @@
+name: compiler-release-check
+
+# The Linux compiler release checks for pull requests, run by Depot CI from `.depot/workflows/`.
+# They replace the pull_request runs of the Linux x86_64 and Linux arm64 jobs in
+# .github/workflows/compiler-release.yml, which skips them on pull requests. Windows stays on GitHub
+# Actions because Depot CI has no Windows runners, and publishing stays there too, dispatch only.
+#
+#   plan          compiler-plan.sh on the pull request's merge commit: version, previous tag, release SHA
+#   build         Linux x86_64 archive: archive gate tests, pinned AlmaLinux 8 sysroot and seed, the
+#                 Ubuntu 24.04 build/package/gate container, four-distro smoke tests, clang-23, the
+#                 real-package gate and the packaged-bdc program test
+#   linux-arm64   Linux arm64 archive cross-built from the x86_64 archive: QEMU binfmt_misc, the cross
+#                 build, the arm64 smoke tests and the arm64 program test
+#
+# Not ported: the crypto gates (see the crypto-* workflows in this directory), the release job's
+# artifact join (compiler-verify.sh needs the macOS archive, and the macOS job is paused), and the
+# macos, publish, seed-pr and release-head jobs. Nothing is published or attached to a release. The
+# x86_64 archive goes to linux-arm64 as a run artifact, and logs are uploaded for diagnosis.
+#
+# Runners: `plan` uses depot-ubuntu-24.04 (2 vCPU, 8 GB); `build` and `linux-arm64` use
+# depot-ubuntu-24.04-4 (4 vCPU, 16 GB), the size of the GitHub jobs. Every job has read-only
+# permissions (contents: read), no environment and no repository secrets. Keep these steps in
+# line with compiler-release.yml.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - .depot/actions/install-clang-23/**
+      - .depot/workflows/compiler-release-check.yml
+      - .github/release/compiler-*.sh
+      - .github/release/lib.sh
+      - .github/release/seed.json
+      - .github/release/seed.sh
+      - .github/workflows/compiler-release.yml
+      - apps/bdev/package.bd
+      - compiler/drive_core/link_policy.bd
+      - compiler/drive_core/link_policy_tests.bd
+      - compiler/ir/version.bd
+      - compiler/llvm/crypto/**
+      - releases/pending/**
+      - tools/bootstrap-members.txt
+      - tools/build-linux-compiler-release.sh
+      - tools/check-packaged-std.sh
+      - tools/check-release-tarball.sh
+      - tools/check-release-tarball-test.sh
+      - tools/linux-glibc228-compat.c
+      - tools/prepare-almalinux8-sysroot.sh
+      - tools/smoke-linux-compiler-release.sh
+      - tools/smoke-real-pkg.sh
+      - tools/stage-bootstrap-ws.sh
+      - tools/stage-compiler-share-test.sh
+      - tools/stage-compiler-share.sh
+      - tools/stage-current-ws.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compiler-release-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILDER_IMAGE: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+  DEBIAN12_IMAGE: debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+  UBUNTU2204_IMAGE: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+  ALMALINUX9_IMAGE: almalinux:9@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047
+  ALMALINUX8_IMAGE: almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+  # linux/arm64 child manifest digests from the four pinned multi-arch indexes above (avoids
+  # Docker refusing to overwrite a cached amd64 index digest on the same runner).
+  DEBIAN12_ARM64_IMAGE: debian:12@sha256:4184f9eb21de4caff3f5437c44cabdd00732da98610ea65135159cba2d9d31dc
+  UBUNTU2204_ARM64_IMAGE: ubuntu:22.04@sha256:2926e8e6ef0b816e19849e33ccc728c72b921a428286e6595d52fa92c5716626
+  ALMALINUX9_ARM64_IMAGE: almalinux:9@sha256:bdf7eb2a14ecc124e9266dce40c2dcbb6aab8da0e4ef5eaa0f99b580d63b2f38
+  ALMALINUX8_ARM64_IMAGE: almalinux:8@sha256:34a85f19e05e28243249d45dd3842621741a43b110865ca80575c9b4e083cc29
+
+jobs:
+  plan:
+    name: Plan compiler release
+    if: github.repository == 'awfixer/bloody' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      prev_tag: ${{ steps.plan.outputs.prev_tag }}
+      release_sha: ${{ steps.plan.outputs.release_sha }}
+      include_linux_arm64: ${{ steps.plan.outputs.include_linux_arm64 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/release
+            compiler/ir
+            releases
+            skills/bloody
+      - id: plan
+        name: Validate release plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          EVENT_REPO_PRIVATE: ${{ toJSON(github.event.repository.private) }}
+          INPUT_PUBLISH: 'false'
+          INPUT_INCLUDE_LINUX_ARM64: 'true'
+          INITIAL_RELEASE: 'false'
+        run: .github/release/compiler-plan.sh
+
+  build:
+    name: Linux x86_64 compiler archive
+    needs: [plan]
+    if: github.repository == 'awfixer/bloody' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 300
+    outputs:
+      manifest_digest: ${{ steps.digest.outputs.manifest_digest }}
+      archive_sha256: ${{ steps.digest.outputs.archive_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.plan.outputs.release_sha }}
+          persist-credentials: false
+
+      - name: Exercise the archive gate controls
+        run: |
+          sh tools/check-release-tarball-test.sh
+          sh tools/stage-compiler-share-test.sh
+
+      - name: Prepare pinned AlmaLinux 8 glibc 2.28 sysroot
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/compiler-release"
+          mkdir -p "$scratch/logs" "$scratch/tmp"
+          tools/prepare-almalinux8-sysroot.sh "$scratch/sysroot-al8" > "$scratch/logs/sysroot.log" 2>&1
+          cat "$scratch/logs/sysroot.log"
+
+      - name: Fetch the pinned Linux seed compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/compiler-release"
+          mkdir -p "$scratch/logs"
+          RUNNER_TEMP="$scratch" .github/release/seed.sh linux-x86_64 > "$scratch/logs/seed.log" 2>&1
+          cat "$scratch/logs/seed.log"
+
+      - name: Fetch previous release signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREV_TAG: ${{ needs.plan.outputs.prev_tag }}
+        run: |
+          set -euo pipefail
+          sh tools/stage-compiler-share.sh --fetch-prev \
+            --tag "$PREV_TAG" \
+            --repo "$GITHUB_WORKSPACE" \
+            --gh-repo "$GH_REPO" \
+            --out "$RUNNER_TEMP/compiler-release/prev-sigs" \
+            --allow-missing
+
+      - name: Build, package and gate in a pinned Ubuntu 24.04 container
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/compiler-release"
+          docker run --rm --platform linux/amd64 \
+            -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+            -e BDC_REQUIRE_UPGRADE=0 \
+            -v "$GITHUB_WORKSPACE:/workspace:ro" \
+            -v "$scratch:/scratch" \
+            "$BUILDER_IMAGE" sh -eu -c '
+              export DEBIAN_FRONTEND=noninteractive
+              trap "chown -R $HOST_UID:$HOST_GID /scratch" EXIT
+              apt-get update -qq > /scratch/logs/apt.log 2>&1
+              apt-get install -yqq --no-install-recommends clang lld llvm libclang-rt-dev binutils file gzip tar coreutils ca-certificates >> /scratch/logs/apt.log 2>&1
+              clang --version | head -n 1 > /scratch/logs/toolchain.log
+              ld.bfd --version | head -n 1 >> /scratch/logs/toolchain.log
+              ld.lld --version | head -n 1 >> /scratch/logs/toolchain.log
+              llvm-profdata --version | head -n 1 >> /scratch/logs/toolchain.log
+              readelf --version | head -n 1 >> /scratch/logs/toolchain.log
+              ldd --version | head -n 1 >> /scratch/logs/toolchain.log
+              export TMPDIR=/scratch/tmp
+              export BDC_JOBS=4
+              export BDC_RELEASE_LTO=thin
+              export BDC_RELEASE_PGO=1
+              export BDC_RELEASE_PROFDATA_OUT=/scratch/logs/bdc.profdata
+              export BDC_PREV_SIGS_DIR=/scratch/prev-sigs
+              export BDC_META_OUT=/scratch/meta
+              rc=0
+              sh /workspace/tools/build-linux-compiler-release.sh /scratch/seed/blood /scratch/sysroot-al8 /scratch/dist > /scratch/logs/build.log 2>&1 || rc=$?
+              cat /scratch/logs/build.log
+              exit "$rc"
+            '
+
+      - name: Smoke packaged bdc and bdc-dev on debian:12, ubuntu:22.04, almalinux:9 and almalinux:8
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/compiler-release"
+          archive=$(basename "$(ls "$scratch"/dist/bdc-*-linux-x86_64.tar.gz)")
+          for spec in "$DEBIAN12_IMAGE" "$UBUNTU2204_IMAGE" "$ALMALINUX9_IMAGE" "$ALMALINUX8_IMAGE"; do
+            name=${spec%%@*}
+            log_name=$(printf '%s' "$name" | tr ':' '_')
+            echo "== smoke $name ($spec) =="
+            docker run --rm --network none --platform linux/amd64 \
+              -e ARCHIVE="$archive" \
+              -v "$scratch:/scratch:ro" \
+              -v "$GITHUB_WORKSPACE:/workspace:ro" \
+              "$spec" sh -eu -c '
+                TMPDIR=/tmp sh /workspace/tools/smoke-linux-compiler-release.sh "/scratch/dist/$ARCHIVE"
+              ' 2>&1 | tee "$scratch/logs/smoke-$log_name.log"
+          done
+          cat "$scratch/dist/SHA256SUMS.txt"
+
+      # The clang-23 action restores the same-repo LLVM 23 apt cache (continue-on-error, key
+      # bdc-apt-llvm23-ubuntu2404-v1) before it installs clang-23 for the native comptime checks below.
+      - name: Install clang-23 (native comptime)
+        uses: ./.depot/actions/install-clang-23
+        with:
+          use-cache: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+
+      # The packaged bdc, unpacked outside the checkout, drives a real package (pkg/toml) through
+      # check, show --sig, map --sig, lint and cold/warm test plus a VM smoke against a fresh store;
+      # the warm loop must answer from the verdict cache under loose wall and peak-RSS ceilings.
+      - name: Real-package gate (pkg/toml) on the packaged bdc
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/compiler-release"
+          unpack="$RUNNER_TEMP/real-pkg-unpack"
+          trap 'chmod -R u+rwX "$unpack" 2>/dev/null || :; rm -rf "$unpack"' EXIT
+          chmod -R u+rwX "$unpack" 2>/dev/null || true
+          rm -rf "$unpack"
+          mkdir -p "$unpack"
+          tar -xzf "$scratch"/dist/bdc-*-linux-x86_64.tar.gz -C "$unpack"
+          . .github/release/lib.sh
+          check_release_metadata_parity --allow-older-seed --root . --staged-skill "$unpack/share/skill/SKILL.md"
+          [ -x /usr/bin/time ] || { sudo apt-get update -qq && sudo apt-get install -yqq --no-install-recommends time; }
+          sh tools/smoke-real-pkg.sh "$unpack/bdc" pkg/toml 2>&1 | tee "$scratch/logs/real-pkg.log"
+
+      - name: Test, compile and run a trivial program with packaged bdc on debian:12
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/compiler-release"
+          archive=$(basename "$(ls "$scratch"/dist/bdc-*-linux-x86_64.tar.gz)")
+          docker run --rm --platform linux/amd64 \
+            -e ARCHIVE="$archive" \
+            -v "$scratch:/scratch:ro" \
+            -v "$GITHUB_WORKSPACE:/workspace:ro" \
+            "$DEBIAN12_IMAGE" sh -eu -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq >&2
+              apt-get install -y -qq --no-install-recommends clang-16 lld-16 >&2
+              TMPDIR=/tmp sh /workspace/tools/smoke-linux-compiler-release.sh --compile-run "/scratch/dist/$ARCHIVE"
+            ' 2>&1 | tee "$scratch/logs/native-debian_12.log"
+
+      - id: digest
+        name: Record Linux archive manifest digest
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/compiler-release/dist"
+          archive="bdc-${VERSION}-linux-x86_64.tar.gz"
+          [ -f "$dist/$archive" ] && [ ! -L "$dist/$archive" ] || { echo "::error::Missing $dist/$archive"; exit 1; }
+          count=$(find "$dist" -maxdepth 1 -type f -name 'bdc-*.tar.gz' | wc -l | tr -d ' ')
+          [ "$count" -eq 1 ] || { echo "::error::Expected 1 tarball in $dist, found $count"; exit 1; }
+          (cd "$dist" && sha256sum -c SHA256SUMS.txt)
+          echo "manifest_digest=$(sha256sum "$dist/SHA256SUMS.txt" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          echo "archive_sha256=$(sha256sum "$dist/$archive" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          meta="$RUNNER_TEMP/compiler-release/meta"
+          for f in UPGRADE.md api-diff.txt api-sigs.tar.gz; do
+            [ -f "$meta/$f" ] && [ ! -L "$meta/$f" ] || { echo "::error::Missing or invalid $meta/$f"; exit 1; }
+          done
+          meta_entries=$(cd "$meta" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | LC_ALL=C sort)
+          expected_meta=$(printf '%s\n' UPGRADE.md api-diff.txt api-sigs.tar.gz | LC_ALL=C sort)
+          [ "$meta_entries" = "$expected_meta" ] || {
+            echo "::error::Unexpected files in $meta (expected: UPGRADE.md, api-diff.txt, api-sigs.tar.gz; got: $(tr '\n' ' ' <<< "$meta_entries"))"
+            exit 1
+          }
+
+      # The archive is handed to linux-arm64 as a run artifact only. Nothing downstream publishes it.
+      - name: Upload Linux x86_64 archive for linux-arm64
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bdc-linux-x86_64-check
+          path: |
+            ${{ runner.temp }}/compiler-release/dist/bdc-*-linux-x86_64.tar.gz
+            ${{ runner.temp }}/compiler-release/dist/SHA256SUMS.txt
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload compiler release logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bdc-linux-x86_64-logs
+          path: ${{ runner.temp }}/compiler-release/logs
+          if-no-files-found: warn
+          retention-days: 7
+
+  linux-arm64:
+    name: Linux arm64 compiler archive
+    needs: [plan, build]
+    if: github.repository == 'awfixer/bloody' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.plan.outputs.include_linux_arm64 == 'true'
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.plan.outputs.release_sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: bdc-linux-x86_64-check
+          path: ${{ runner.temp }}/linux-release
+
+      - name: Verify host Linux x86_64 compiler digest and unpack
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          MANIFEST_DIGEST: ${{ needs.build.outputs.manifest_digest }}
+          ARCHIVE_SHA256: ${{ needs.build.outputs.archive_sha256 }}
+        run: |
+          set -euo pipefail
+          . .github/release/lib.sh
+          is_semver "$VERSION" || die "Invalid version: '$VERSION'."
+          is_sha256 "$MANIFEST_DIGEST" || die "Invalid manifest digest."
+          is_sha256 "$ARCHIVE_SHA256" || die "Invalid archive digest."
+          dir="$RUNNER_TEMP/linux-release"
+          archive="bdc-${VERSION}-linux-x86_64.tar.gz"
+          expected_list=$(printf '%s\n%s\n' "SHA256SUMS.txt" "$archive" | LC_ALL=C sort)
+          actual_list=$(cd "$dir" && find . -mindepth 1 | sed 's|^\./||' | LC_ALL=C sort)
+          [ "$actual_list" = "$expected_list" ] || die "Unexpected files in linux release artifact."
+          [ -f "$dir/SHA256SUMS.txt" ] && [ ! -L "$dir/SHA256SUMS.txt" ] || die "SHA256SUMS.txt is not a regular file."
+          [ -f "$dir/$archive" ] && [ ! -L "$dir/$archive" ] || die "$archive is not a regular file."
+          [ "$(sha256_of "$dir/SHA256SUMS.txt")" = "$MANIFEST_DIGEST" ] || die "SHA256SUMS.txt digest mismatch."
+          cmp -s "$dir/SHA256SUMS.txt" <(printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive") || die "SHA256SUMS.txt entry mismatch."
+          [ "$(sha256_of "$dir/$archive")" = "$ARCHIVE_SHA256" ] || die "$archive digest mismatch."
+          (cd "$dir" && sha256_check SHA256SUMS.txt) || die "Checksum verification failed."
+          scratch="$RUNNER_TEMP/compiler-release-arm64"
+          unpack="$scratch/host-bdc"
+          if [ -d "$unpack" ]; then chmod -R u+rwX "$unpack" 2>/dev/null || true; fi
+          rm -rf "$unpack"
+          mkdir -p "$unpack" "$scratch/logs" "$scratch/tmp"
+          tar -xzf "$dir/$archive" -C "$unpack"
+          if [ -d "$unpack/std-store" ] && [ ! -L "$unpack/std-store" ]; then
+            chmod -R u+rwX "$unpack/std-store"
+          fi
+          [ -f "$unpack/bdc" ] && [ ! -L "$unpack/bdc" ] || die "Missing host bdc binary."
+          [ -f "$unpack/bdc-dev" ] && [ ! -L "$unpack/bdc-dev" ] || die "Missing host bdc-dev binary."
+          chmod +x "$unpack/bdc" "$unpack/bdc-dev"
+
+      - name: Enable QEMU binfmt_misc for linux/arm64 containers
+        run: |
+          set -euo pipefail
+          if [ ! -e /proc/sys/fs/binfmt_misc/register ]; then
+            sudo modprobe binfmt_misc 2>/dev/null || true
+            sudo mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc || true
+          fi
+          binfmt_ready() {
+            [ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ] &&
+              grep -qx 'enabled' /proc/sys/fs/binfmt_misc/qemu-aarch64 2>/dev/null &&
+              grep -q '^flags:.*F' /proc/sys/fs/binfmt_misc/qemu-aarch64 2>/dev/null
+          }
+          if ! binfmt_ready; then
+            sudo apt-get update -qq
+            sudo apt-get install -yqq --no-install-recommends qemu-user-static
+            sudo /usr/lib/systemd/systemd-binfmt 2>/dev/null || true
+          fi
+          if ! binfmt_ready; then
+            [ -e /proc/sys/fs/binfmt_misc/register ] || {
+              echo "::error::/proc/sys/fs/binfmt_misc/register is unavailable on this runner." >&2
+              exit 1
+            }
+            [ ! -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ] || echo -1 | sudo tee /proc/sys/fs/binfmt_misc/qemu-aarch64 >/dev/null
+            if [ -x /usr/libexec/qemu-binfmt/aarch64-binfmt-P ]; then
+              interp=/usr/libexec/qemu-binfmt/aarch64-binfmt-P
+              flags=POCF
+            elif [ -x /usr/bin/qemu-aarch64-static ]; then
+              interp=/usr/bin/qemu-aarch64-static
+              flags=OCF
+            else
+              echo "::error::qemu-aarch64-static not found after installing qemu-user-static." >&2
+              exit 1
+            fi
+            printf ':qemu-aarch64:M::\\x7fELF\\x02\\x01\\x01\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\xb7\\x00:\\xff\\xff\\xff\\xff\\xff\\xff\\xff\\x00\\xff\\xff\\xff\\xff\\xff\\xff\\xff\\xff\\xfe\\xff\\xff\\xff:%s:%s\n' "$interp" "$flags" | sudo tee /proc/sys/fs/binfmt_misc/register >/dev/null
+          fi
+          cat /proc/sys/fs/binfmt_misc/qemu-aarch64
+          if ! got=$(docker run --rm --platform linux/arm64 "$ALMALINUX8_ARM64_IMAGE" uname -m) || [ "$got" != aarch64 ]; then
+            echo "::error::linux/arm64 container check failed (got '${got:-error}')." >&2
+            exit 1
+          fi
+          echo "qemu-aarch64 binfmt ok: $got"
+
+      - name: Prepare pinned AlmaLinux 8 glibc 2.28 aarch64 sysroot
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/compiler-release-arm64"
+          mkdir -p "$scratch/logs" "$scratch/tmp"
+          tools/prepare-almalinux8-sysroot.sh --arch aarch64 "$scratch/sysroot-al8-arm64" > "$scratch/logs/sysroot.log" 2>&1
+          cat "$scratch/logs/sysroot.log"
+
+      - name: Fetch previous release signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREV_TAG: ${{ needs.plan.outputs.prev_tag }}
+        run: |
+          set -euo pipefail
+          sh tools/stage-compiler-share.sh --fetch-prev \
+            --tag "$PREV_TAG" \
+            --repo "$GITHUB_WORKSPACE" \
+            --gh-repo "$GH_REPO" \
+            --out "$RUNNER_TEMP/compiler-release-arm64/prev-sigs" \
+            --allow-missing
+
+      - name: Cross-build, package and gate in a pinned Ubuntu 24.04 container
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/compiler-release-arm64"
+          docker run --rm --platform linux/amd64 \
+            -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+            -e BDC_REQUIRE_UPGRADE=0 \
+            -v "$GITHUB_WORKSPACE:/workspace:ro" \
+            -v "$scratch:/scratch" \
+            "$BUILDER_IMAGE" sh -eu -c '
+              export DEBIAN_FRONTEND=noninteractive
+              trap "chown -R $HOST_UID:$HOST_GID /scratch" EXIT
+              apt-get update -qq > /scratch/logs/apt.log 2>&1
+              apt-get install -yqq --no-install-recommends clang lld llvm binutils file gzip tar coreutils ca-certificates qemu-user libc6-arm64-cross >> /scratch/logs/apt.log 2>&1
+              clang --version | head -n 1 > /scratch/logs/toolchain.log
+              ld.lld --version | head -n 1 >> /scratch/logs/toolchain.log
+              llvm-strip --version | head -n 1 >> /scratch/logs/toolchain.log
+              qemu-aarch64 --version | head -n 1 >> /scratch/logs/toolchain.log
+              readelf --version | head -n 1 >> /scratch/logs/toolchain.log
+              export TMPDIR=/scratch/tmp
+              export BDC_JOBS=4
+              export BDC_RELEASE_LTO=thin
+              export BDC_RELEASE_PGO=0
+              export BDC_PREV_SIGS_DIR=/scratch/prev-sigs
+              export BDC_HOST_BDC=/scratch/host-bdc/bdc
+              export BDC_HOST_BDEV=/scratch/host-bdc/bdc-dev
+              rc=0
+              sh /workspace/tools/build-linux-compiler-release.sh --target linux-arm64 /scratch/host-bdc/bdc /scratch/sysroot-al8-arm64 /scratch/dist > /scratch/logs/build.log 2>&1 || rc=$?
+              cat /scratch/logs/build.log
+              exit "$rc"
+            '
+
+      - name: Smoke packaged bdc and bdc-dev on debian:12, ubuntu:22.04, almalinux:9 and almalinux:8 (arm64)
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/compiler-release-arm64"
+          archive=$(basename "$(ls "$scratch"/dist/bdc-*-linux-arm64.tar.gz)")
+          for spec in "$DEBIAN12_ARM64_IMAGE" "$UBUNTU2204_ARM64_IMAGE" "$ALMALINUX9_ARM64_IMAGE" "$ALMALINUX8_ARM64_IMAGE"; do
+            name=${spec%%@*}
+            log_name=$(printf '%s' "$name" | tr ':' '_')
+            echo "== smoke $name arm64 ($spec) =="
+            docker run --rm --network none --platform linux/arm64 \
+              -e ARCHIVE="$archive" \
+              -e VERSION="$VERSION" \
+              -v "$scratch:/scratch:ro" \
+              -v "$GITHUB_WORKSPACE:/workspace:ro" \
+              "$spec" sh -eu -c '
+                TMPDIR=/tmp sh /workspace/tools/smoke-linux-compiler-release.sh "/scratch/dist/$ARCHIVE" "$VERSION"
+              ' 2>&1 | tee "$scratch/logs/smoke-$log_name.log"
+          done
+          cat "$scratch/dist/SHA256SUMS.txt"
+
+      - name: Test, compile and run a trivial program with packaged bdc on debian:12 (arm64)
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/compiler-release-arm64"
+          archive=$(basename "$(ls "$scratch"/dist/bdc-*-linux-arm64.tar.gz)")
+          docker run --rm --platform linux/arm64 \
+            -e ARCHIVE="$archive" \
+            -e VERSION="$VERSION" \
+            -v "$scratch:/scratch:ro" \
+            -v "$GITHUB_WORKSPACE:/workspace:ro" \
+            "$DEBIAN12_ARM64_IMAGE" sh -eu -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq >&2
+              apt-get install -y -qq --no-install-recommends clang-16 lld-16 >&2
+              TMPDIR=/tmp sh /workspace/tools/smoke-linux-compiler-release.sh --compile-run "/scratch/dist/$ARCHIVE" "$VERSION"
+            ' 2>&1 | tee "$scratch/logs/native-debian_12.log"
+
+      - name: Verify Linux arm64 archive digest and metadata
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/compiler-release-arm64/dist"
+          archive="bdc-${VERSION}-linux-arm64.tar.gz"
+          [ -f "$dist/$archive" ] && [ ! -L "$dist/$archive" ] || { echo "::error::Missing $dist/$archive"; exit 1; }
+          [ -f "$dist/SHA256SUMS.txt" ] && [ ! -L "$dist/SHA256SUMS.txt" ] || { echo "::error::Missing $dist/SHA256SUMS.txt"; exit 1; }
+          count=$(find "$dist" -maxdepth 1 -type f -name 'bdc-*.tar.gz' | wc -l | tr -d ' ')
+          [ "$count" -eq 1 ] || { echo "::error::Expected 1 tarball in $dist, found $count"; exit 1; }
+          (cd "$dist" && sha256sum -c SHA256SUMS.txt)
+          staged_skill=$(mktemp)
+          trap 'rm -f "$staged_skill"' EXIT
+          tar -xOzf "$dist/$archive" share/skill/SKILL.md > "$staged_skill"
+          . .github/release/lib.sh
+          check_release_metadata_parity --allow-older-seed --root . --staged-skill "$staged_skill"
+
+      - name: Upload compiler release logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bdc-linux-arm64-logs
+          path: ${{ runner.temp }}/compiler-release-arm64/logs
+          if-no-files-found: warn
+          retention-days: 7

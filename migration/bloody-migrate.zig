@@ -329,6 +329,7 @@ fn isPhase1bPathException(path: []const u8) bool {
         ".depot/workflows/bench-receipts.yml",
         ".depot/workflows/bsqlite-trust.yml",
         ".depot/workflows/ci.yml",
+        ".depot/workflows/compiler-release-check.yml",
         ".depot/workflows/crypto-binsec.yml",
         ".depot/workflows/crypto-ctgrind.yml",
         ".depot/workflows/crypto-limbo.yml",
