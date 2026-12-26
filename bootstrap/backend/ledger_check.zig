@@ -1240,10 +1240,15 @@ test "interpolation hole comments are stripped while hole identifiers stay live"
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const alloc = arena_state.allocator();
-    const src = "let s = \"count=${f(clangArg)} // hidden_cc_comment\";";
+    // `//` inside ${...} hole is code comment; `//` outside holes but inside "..." is string text.
+    const src =
+        \\let s = "count=${f( // hidden_cc_comment
+        \\ clangArg)} and // string_tail_kept";
+    ;
     const code = try stripCommentsBd(alloc, src);
     try std_test.expect(std.mem.indexOf(u8, code, "clangArg") != null);
     try std_test.expect(std.mem.indexOf(u8, code, "hidden_cc_comment") == null);
+    try std_test.expect(std.mem.indexOf(u8, code, "string_tail_kept") != null);
 }
 
 test "boundary modes prevent substring false positives" {
@@ -1511,7 +1516,9 @@ test "perf-harness.tsv validator enforces bounds, ratio cap, doc sync, and unkno
     try std_test.expectError(error.PerfCrossInvariant, verifyPerfHarness(alloc, op_bad[0], op_bad[1]));
 
     const ev_bad = try makePerfInputs(alloc, "", "webhook_events_per_batch", "512", "");
-    try std_test.expectError(error.PerfBounds, verifyPerfHarness(alloc, ev_bad[0], ev_bad[1]));
+    try std_test.expectError(error.PerfCrossInvariant, verifyPerfHarness(alloc, ev_bad[0], ev_bad[1]));
+    const ev_over = try makePerfInputs(alloc, "", "webhook_events_per_batch", "600", "");
+    try std_test.expectError(error.PerfBounds, verifyPerfHarness(alloc, ev_over[0], ev_over[1]));
 
     const non_dec = try makePerfInputs(alloc, "", "warmup_runs", "5.5", "");
     try std_test.expectError(error.PerfBadNumber, verifyPerfHarness(alloc, non_dec[0], non_dec[1]));
