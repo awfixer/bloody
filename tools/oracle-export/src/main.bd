@@ -137,6 +137,8 @@ priv fn build_cross_checks(
     add_check(mut c, "layout_hex_widths_64", "0", "${lay.hex_len_bad}", info.layout_ran && lay.hex_len_bad == 0u64)
     add_check(mut c, "layout_overlap_check_exercised", "gt0", "${lay.overlap_checked_pairs}", info.layout_ran && lay.overlap_checked_pairs > 0u64)
     add_check(mut c, "layout_overlap_hashes_agree", "0", "${lay.overlap_missing + lay.overlap_hash_mismatches + lay.overlap_hash_faults}", info.layout_ran && lay.overlap_missing + lay.overlap_hash_mismatches + lay.overlap_hash_faults == 0u64)
+    add_check(mut c, "layout_overlap_missing_zero", "0", "${lay.overlap_missing}", info.layout_ran && lay.overlap_missing == 0u64)
+    add_check(mut c, "layout_overlap_mismatches_zero", "0", "${lay.overlap_hash_mismatches}", info.layout_ran && lay.overlap_hash_mismatches == 0u64)
     add_check(mut c, "layout_session_clean_and_roots_closed", "0", "${lay.closed_none_count + lay.session_issues}", info.layout_ran && lay.session_prepared && lay.session_is_clean && lay.session_issues == 0u64 && lay.closed_none_count == 0u64 && lay.roots_closed > 0u64 && lay.roots_closed == lay.roots_in_scope)
 
     let recount_fail: u64 = 0u64
@@ -261,20 +263,32 @@ priv fn run_orchestrator(closure_root: str, out_dir: str, db_dir: str) -> u8 nee
                                 },
                             }
 
+                            let layout_ids: Vec<bloody_core.DefId> = Vec.new()
                             let layout_names: Vec<str> = Vec.new()
-                            let seen_lnames = Set.new<str>()
-                            if seen_lnames.insert("bloody.drive.main") { layout_names.push("bloody.drive.main".clone()) }
+                            let seen_lids = Set.new<bloody_core.DefId>()
                             let n_c = bnd.layout_cands.len()
+                            let main_li: u64 = n_c
+                            for i in 0u64..n_c {
+                                if main_li == n_c && bnd.layout_cands[i].full_name == "bloody.drive.main" { main_li = i }
+                            }
+                            if main_li < n_c {
+                                let mid_v = bnd.layout_cands[main_li].id
+                                if seen_lids.insert(mid_v) {
+                                    layout_ids.push(mid_v)
+                                    layout_names.push(bnd.layout_cands[main_li].full_name.clone())
+                                }
+                            }
                             if n_c > 0u64 {
                                 for k in 0u64..32u64 {
                                     let idx_c = (k * n_c) / 32u64
-                                    let cand_nm = bnd.layout_cands[idx_c].full_name.clone()
-                                    if cand_nm != "" {
-                                        if seen_lnames.insert(cand_nm.clone()) { layout_names.push(cand_nm.clone()) }
+                                    let cid_v = bnd.layout_cands[idx_c].id
+                                    if seen_lids.insert(cid_v) {
+                                        layout_ids.push(cid_v)
+                                        layout_names.push(bnd.layout_cands[idx_c].full_name.clone())
                                     }
                                 }
                             }
-                            lay = run_layout_pass(inv0, closure_root, layout_names)
+                            lay = run_layout_pass(move pin, request, std.path.join(db_dir, "k2"), layout_ids, layout_names)
                             layout_ran = true
                             check_wave_ran = lay.session_prepared
                             check_wave_clean = lay.session_is_clean

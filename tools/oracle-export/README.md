@@ -418,26 +418,43 @@ Header of `layout-omissions.tsv`: `layout_id_hex	reason`
 How closed nominal layouts are obtained:
 1. `qv2_prepare` (`compiler/drive/query_v2.bd:546`) binds the staged 6-member workspace at an exact
    `PinnedCheckout` (`prep.pin`) and `QueryRequest` (`prep.request`) — the same preparation `show` uses.
-   Manifest discovery, AST parse, graph, and expansion passes all read through this pin; no full
-   `.Workspace` publication step is run (`PinnedCheckout.accept` is intentionally not called because a
-   full check wave over all test-bearing modules took >13 minutes per run in CI and is unnecessary for
-   the layout `ClosedBundle` cone, which `cs.closed` closes from its own read-only link products).
-2. Layout opens ONE read-only `QuerySession` via `qv2_b2b_prepare_at` (`prepare_readonly.bd:341`) with
-   `Qv2Roots.Named(layout_names)` where `layout_names` is `["bloody.drive.main"]` plus up to 31 evenly
-   spaced non-generic `Fn` full names from Ordinary candidates (deterministically deduplicated to a
-   bounded set of about 32 names). `qv2_b2b_roots` builds `Phase.Link` root products, sets
-   `request.scope = .Roots(products)` and `CloseTarget` parameters, and `qv2_b2b_prepare_at` runs
-   `QuerySession.inspect` (`:530`, read-only — never publishes). `inspect` populates `cs.selected` from
-   scope products (`observe.bd:233–237`), which is the exact session shape `profdata` closes on
-   (`compiler/drive/profile/profdata.bd:672–680`).
-3. The session's `cs.is_clean()` and `cs.result.issues.len()` are recorded (`is_clean` = `issues.len() == 0`,
-   `session.bd:295`). If unclean, up to 20 issue `why` strings via `bloody.drive_core.render_why_human`
-   are reported and layout fails fast with exact diagnostics instead of calling `cs.closed` on an
-   unsettled wave. When clean, `cs.closed(r.product)` (`compiler/query/session/close.bd:758`) is called
-   for each root in `read.roots` **on the same session** (reusing wave caches and `cs.closed_full`
-   memoization), with start/finish progress and exact `QueryFault` tag names logged to stderr for every
-   root. `cs.closed` also enforces `live_fence` `is_clean()` and empty pending wave (`session.bd:390–399`).
-4. For each returned `ClosedBundle`, the pass merges `prog.nominals` into a union
+   Manifest discovery, AST parse, graph, and expansion passes read through this pin. A full `.Workspace`
+   `pin.accept` over all test-bearing modules was measured to take ~789 s per run in CI, so the full
+   `.Workspace` publication check is intentionally avoided.
+2. Root products are exact `member_product(id, Phase.Link)` products built from `DefId`s selected from
+   bound-pass `layout_cands` (`bloody.drive.main` matched by `full_name` for its exact `DefId`, plus up to
+   32 evenly spaced non-generic `Fn` candidates, deduplicated by `DefId` — no ambiguous `ns.label`
+   re-resolution). `req` is `base_req.clone()` (`Qv2Prepared.request`, which already carries
+   `close_target_key` runtime roots, `pkg_meta` parameters, `domains`, `ban`, `cache_dir`, and
+   `copy_answers = false`) with:
+   - `req.parameters.insert(bloody.query.close_root_mode_key(), bloody_core.packed<bloody.query.LinkRootMode>(.FunctionCone))`
+   - `req.scope = .Roots(products.clone())`, `req.copy_answers = false`, and default `req.index` (as in
+     `query_prove`).
+   Setting `close_root_mode_key()` is essential: `qv2_request` never inserts it, and `copy_parameters`
+   (`compiler/query/wave.bd:142–146`) defaults it to `.BinaryEntry`, under which `entry_link_root_check`
+   (`compiler/query/stage/entry_needs.bd:564–583`) enforces `"a binary entry must be pub"` on private
+   functions with `needs` and fails the session (`entry_needs.bd:543,554–556`). `FunctionCone` skips
+   that binary-entry authorization (`entry_needs.bd:580`, doc at `:563`), matching `query_prove`
+   (`compiler/drive/profile/query_prove.bd:394–414,435–439`).
+3. Because `qv2_prepare` staged on an in-memory cursor and `QuerySession.open` (`recover_tip`) opens the
+   on-disk branch tip, a scoped `pin.accept(req)` over ONLY those bounded `.FunctionCone` `.Link` roots
+   runs `QuerySession.check` on them and publishes their snapshot when clean (fast — small cone, not
+   `.Workspace`). Then `QuerySession.open(store_dir)` + `owner.checkout(stamp.snapshot)`
+   (`compiler/store_v2/disk/admit.bd:412`, `pub`) + `Snapshot.id` root digest equality verification
+   guarantees the reopened `Session` is at that exact snapshot, and `QuerySession.inspect(move owner, req)`
+   (`observe.bd:226`) opens the read-only session whose `cs.selected` holds all scope products
+   (`observe.bd:233–237`). Per-run `store_dir` is `"$db_dir/k2"` for the exact per-run `db_dir` passed to
+   that invocation (`k2` leaf at `compiler/drive/qv2/import.bd:20,24`).
+4. The session's `cs.is_clean()` and `cs.result.issues.len()` are recorded (`session.bd:295`). If unclean,
+   up to 20 issue `why` strings via `bloody.drive_core.render_why_human` are reported and layout fails
+   fast after `cs.close()` instead of calling `cs.closed` on an unsettled wave. When clean,
+   `cs.closed(product)` (`close.bd:758`) is called for each product **on the same `cs`** (as in
+   `query_prove.bd:435–439`), with start/finish progress and exact `QueryFault` tag names on stderr for
+   every root, then `cs.close()`. `cs.closed` also enforces `live_fence` `is_clean()` and empty pending
+   wave (`session.bd:390–399`). Overlap cross-check keys in both `sample_map` and `row_hash_by_lid` are
+   `lid_hex_of` strings, and separate cross-check rows assert `overlap_missing == 0` and
+   `overlap_hash_mismatches == 0` in addition to the combined check.
+5. For each returned `ClosedBundle`, the pass merges `prog.nominals` into a union
    `Map<LayoutId, NominalLayout>` (cloning a `NominalLayout` only on first insertion of its `LayoutId`)
    and `union_order` (`LayoutId` deduplicated, order-independent union), then releases the bundle each
    iteration so peak memory stays bounded. Labels use the `prof_k2_def_row_label` recipe
@@ -495,6 +512,30 @@ Deterministic Markdown containing:
   `LayoutId` count, hashed/omitted/unlabeled rows, overlap comparison count, and monomorphization note.
 - `## Cross-checks` table (`name`, `expected`, `actual`, `status` `PASS`/`FAIL`) — the single source of
   truth for the exit code (`0` iff every row is `PASS`).
+
+## Verified CI measurements recorded so far
+
+Measured from earlier CI runs of this tool (also cited as fixed reference notes in generated `summary.md`;
+live tables always carry current counters):
+
+- Manifest pass (commit `406dfbdd` run 1, 69 ms): `ws_rows=6`, `pkg_rows=6`, `batch_rows=61`, Ordinary
+  `ord_claims=1520` (exact 1,520 `LoadPurpose.Ordinary` module claims), `test_claims=2911`, `errors=0`.
+- AST pass (2.6 s): `files=1529`, `modules=1523` (+6 manifests), `items_rows=62572`, derive sites `4231`,
+  `parse_err=0`.
+- Bound pass (8.7 s over all 108,685 catalog entries including test entries): `graph_hydrate_faults=0`.
+- Expansion pass scoped to the 1,523 filename module set (commit `24f594c8` run 1): **78.3 s** (down from
+  326 s before scoping), `stubs=3582`, `fetched=3582`, `none=0`, `refused_parts=0`, `parts_sum=3602`,
+  `linked_stubs_unique=3582`, `unlinked_stubs=0`, `sites_with_stubs=2201`.
+- Zero-stub `@derive` sites in that run were **100% `Copy` markers**:
+  `sites_without_stubs=2030` = `marker_only_zero_stub_sites` **2,030**, `non_marker_zero_sites` **0**,
+  broken down by `families` as **`Copy` = 2,029** and **`std.Copy` = 1** (2,029 + 1 = 2,030). Every
+  non-marker family produced stubs. This confirms the 2026-12-26 maintainer hybrid-derive ruling that
+  `Copy` is a native ownership marker producing zero impl outputs (skipped in stub claims at
+  `compiler/ingest/frozen_bind.bd` via `derive_copy_marker` and applied as `DeclOwnership.Copy` in
+  `compiler/resolve/items.bd`).
+- `Copy` marker background: W1's `derive-families.tsv` counts 3,251 `Copy` and 2 `std.Copy` positional
+  `@derive` args; `sites_with_stubs=2,201` and `sites_without_stubs=2,030` partition the 4,231 `@derive`
+  sites cleanly (`2,201 + 2,030 = 4,231`, cross-checked by `expansion_sites_match_derive_attrs_sum`).
 
 ## CI workflow behavior
 

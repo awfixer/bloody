@@ -42,11 +42,6 @@ priv struct ORow {
     reason: str
 }
 
-priv struct TagCount {
-    tag: str
-    n: u64
-}
-
 priv fn lid_hex_of(lh: bloody.link.LayoutId) -> str {
     bloody.Hash.hex(bloody.link.layout_id_hash(lh))
 }
@@ -141,71 +136,119 @@ priv fn collect_bundle_into(
     }
 }
 
-/// Open ONE read-only `QuerySession` via `qv2_b2b_prepare_at` on a bounded `.Roots` scope of link
-/// products (same `QuerySession.inspect` session `profdata` closes on), call `cs.closed` per root on
-/// that same session, merge `nominals` and labels, and run `nominal_structural_hashes` once.
+/// Close exact link `Phase.Link` products in `FunctionCone` mode on a read-only `QuerySession` and
+/// hash their merged closed nominals once via `nominal_structural_hashes`.
+/// Mode recipe: `query_prove.bd:394-439` + `close_root_mode_key` (skips binary-entry authorization at
+/// `entry_needs.bd:580` instead of defaulting to `.BinaryEntry` at `wave.bd:145`).
+/// Store bridge: a scoped `pin.accept(req)` over only those `.FunctionCone` `.Link` roots publishes
+/// the staged snapshot to the branch head when clean; `QuerySession.open` + `Session.checkout` +
+/// snapshot-id verification then puts a fresh `Session` at that exact snapshot for `inspect`.
 pub fn run_layout_pass(
-    inv: bloody.drive.CliInvocation,
-    closure_root: str,
+    move pin: bloody.query.PinnedCheckout,
+    base_req: bloody.query.QueryRequest,
+    store_dir: str,
+    layout_ids: Vec<bloody_core.DefId>,
     layout_names: Vec<str>,
-) -> LayoutOut needs { std.os.Libc, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+) -> LayoutOut needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let t0 = std.perf.now_ns()
     let out = LayoutOut {}
-    out.candidate_names_total = layout_names.len()
+    out.candidate_names_total = layout_ids.len()
 
-    let ident_opt = try {
-        Option<bloody.emit.BinaryIdentity>.Some(bloody.emit.resolve_image_identity_cached()?)
-    } catch {
-        _ => Option<bloody.emit.BinaryIdentity>.None,
+    let products: Vec<bloody_core.Product> = Vec.new()
+    for id_v in layout_ids {
+        products.push(bloody.query.member_product(id_v, bloody_core.Phase.Link))
     }
-    let ident = match ident_opt {
-        Option.Some(v) => v,
-        Option.None => {
-            out.stop_reason = "identity_failed"
-            out.prep_error_note = "resolve_image_identity_cached failed in layout pass".clone()
-            return out
-        },
+    out.roots_in_scope = products.len()
+    if products.len() == 0u64 || products.len() != layout_names.len() {
+        out.stop_reason = "empty_or_mismatched_roots".clone()
+        out.prep_error_note = "products count does not match names count or is zero".clone()
+        return out
     }
 
-    let lib = bloody.drive.QueryStd {}
-    let prof = bloody.drive_core.RunProfile.off()
-    let qroots = bloody.drive.Qv2Roots.Named(layout_names.clone())
-    let inject_opt: Option<bloody.drive.Qv2Injection> = .None
-    let overrides_v: Vec<bloody.drive.Qv2Override> = []
+    let req = base_req.clone()
+    req.parameters.insert(bloody.query.close_root_mode_key(), bloody_core.packed<bloody.query.LinkRootMode>(.FunctionCone))
+    req.scope = bloody.query.QueryScope.Roots(products.clone())
+    req.copy_answers = false
 
-    std.sys.Stdio.eprintln("oracle-export layout prepare start (qv2_b2b_prepare_at .Roots Named): names=${layout_names.len()}")
-    let qres: Result<bloody.drive.Qv2Read, str> = try {
-        match bloody.drive.qv2_b2b_prepare_at(inv, closure_root, mut lib, ident, inv.cmd, qroots, inject_opt, overrides_v, mut prof)? {
-            Result.Ok(v) => Result<bloody.drive.Qv2Read, str>.Ok(v),
-            Result.Err(er) => Result<bloody.drive.Qv2Read, str>.Err(er.text),
+    let ms_pre_accept = (std.perf.now_ns() - t0) / 1000000u64
+    std.sys.Stdio.eprintln("oracle-export layout scoped accept start (.Roots FunctionCone): products=${products.len()} store_ready at ${ms_pre_accept}ms")
+
+    let acc_r: Result<bloody.query.CacheStamp, str> = try {
+        match pin.accept(req)? {
+            Option.Some(s) => Result<bloody.query.CacheStamp, str>.Ok(s),
+            Option.None => Result<bloody.query.CacheStamp, str>.Err("scoped pin.accept returned None (roots check not clean)".clone()),
         }
     } catch {
-        _ => Result<bloody.drive.Qv2Read, str>.Err("qv2_b2b_prepare_at failed with IoFailed or BackingRefused"),
+        f => Result<bloody.query.CacheStamp, str>.Err(query_fault_tag(f)),
     }
 
-    match qres {
-        Result.Err(msg) => {
+    let stamp = match acc_r {
+        Result.Err(emsg) => {
             let ms = (std.perf.now_ns() - t0) / 1000000u64
-            out.stop_reason = "prepare_failed".clone()
-            out.prep_error_note = msg.clone()
-            std.sys.Stdio.eprintln("oracle-export layout prepare FAILED in ${ms}ms")
-            std.sys.Stdio.eprintln("oracle-export layout prepare error: ${out.prep_error_note}")
+            out.stop_reason = "scoped_accept_failed".clone()
+            out.prep_error_note = emsg.clone()
+            std.sys.Stdio.eprintln("oracle-export layout scoped accept failed in ${ms}ms: $emsg")
             return out
         },
-        Result.Ok(read) => {
+        Result.Ok(s) => s,
+    }
+    let ms_acc = (std.perf.now_ns() - t0) / 1000000u64
+    std.sys.Stdio.eprintln("oracle-export layout scoped accept ok in ${ms_acc}ms; opening session at accepted snapshot")
+
+    let open_r: Result<bloody.store_v2.Session, str> = try {
+        Result<bloody.store_v2.Session, str>.Ok(bloody.query.QuerySession.open(store_dir)?)
+    } catch {
+        _ => Result<bloody.store_v2.Session, str>.Err("QuerySession.open failed on store_dir".clone()),
+    }
+    let owner = match open_r {
+        Result.Err(omsg) => {
+            out.stop_reason = "store_open_failed".clone()
+            out.prep_error_note = omsg.clone()
+            return out
+        },
+        Result.Ok(o) => o,
+    }
+
+    let checkout_ok = try {
+        owner.checkout(stamp.snapshot)?
+        true
+    } catch {
+        _ => false,
+    }
+    let snap_match = checkout_ok && (bloody_core.Snapshot.id(owner.current()).root == bloody_core.Snapshot.id(stamp.snapshot).root)
+    if !snap_match {
+        out.stop_reason = "snapshot_select_mismatch".clone()
+        out.prep_error_note = "reopened store session snapshot does not match accepted stamp snapshot".clone()
+        std.sys.Stdio.eprintln("oracle-export layout snapshot select failed")
+        return out
+    }
+
+    let cs_r: Result<bloody.query.QuerySession, str> = try {
+        Result<bloody.query.QuerySession, str>.Ok(bloody.query.QuerySession.inspect(move owner, req)?)
+    } catch {
+        f => Result<bloody.query.QuerySession, str>.Err(query_fault_tag(f)),
+    }
+
+    match cs_r {
+        Result.Err(cmsg) => {
+            out.stop_reason = "inspect_failed".clone()
+            out.prep_error_note = cmsg.clone()
+            std.sys.Stdio.eprintln("oracle-export layout inspect failed: $cmsg")
+            return out
+        },
+        Result.Ok(cs) => {
             out.session_prepared = true
-            out.session_is_clean = read.cs.is_clean()
-            out.session_issues = read.cs.result.issues.len()
-            out.roots_in_scope = read.roots.len()
+            out.session_is_clean = cs.is_clean()
+            out.session_issues = cs.result.issues.len()
             let ms_prep = (std.perf.now_ns() - t0) / 1000000u64
-            std.sys.Stdio.eprintln("oracle-export layout prepare done in ${ms_prep}ms: roots=${out.roots_in_scope} is_clean=${out.session_is_clean} issues=${out.session_issues}")
+            std.sys.Stdio.eprintln("oracle-export layout inspect session ready in ${ms_prep}ms: products=${products.len()} is_clean=${out.session_is_clean} issues=${out.session_issues}")
 
             if !out.session_is_clean {
                 out.stop_reason = "session_not_clean".clone()
                 let v_samples: Vec<str> = Vec.new()
-                for iss in read.cs.result.issues {
+                for iss in cs.result.issues {
                     if v_samples.len() >= 20u64 { break }
-                    let who = match read.cs.binding(iss.member) {
+                    let who = match cs.binding(iss.member) {
                         Option.Some(nm) => bloody.declared_join(nm.ns, nm.label),
                         Option.None => "unknown-member".clone(),
                     }
@@ -224,7 +267,7 @@ pub fn run_layout_pass(
                 for sline in out.issue_samples {
                     std.sys.Stdio.eprintln("oracle-export layout session issue: $sline")
                 }
-                read.cs.close()
+                cs.close()
                 return out
             }
 
@@ -237,13 +280,12 @@ pub fn run_layout_pass(
             let bundles_seen: u64 = 0u64
             let closed_faults: u64 = 0u64
 
-            let ri: u64 = 0u64
-            for r in read.roots {
-                let root_p = r.product
-                let rname = r.name.clone()
-                std.sys.Stdio.eprintln("oracle-export layout closed start idx=$ri name=$rname union_so_far=${union_nominals.len()}")
+            for i in 0u64..products.len() {
+                let root_p = products[i]
+                let rname = names_at(layout_names, i)
+                std.sys.Stdio.eprintln("oracle-export layout closed start idx=$i name=$rname union_so_far=${union_nominals.len()}")
                 let pr = try {
-                    Result<bloody.query.ClosedBundle, str>.Ok(read.cs.closed(root_p)?)
+                    Result<bloody.query.ClosedBundle, str>.Ok(cs.closed(root_p)?)
                 } catch {
                     f => Result<bloody.query.ClosedBundle, str>.Err(query_fault_tag(f)),
                 }
@@ -254,19 +296,18 @@ pub fn run_layout_pass(
                         collect_bundle_into(prog, mut union_nominals, mut union_order, mut best_label, mut sample_map, sample_flag, mut overlap_faults)
                         bundles_seen += 1u64
                         let ms = (std.perf.now_ns() - t0) / 1000000u64
-                        std.sys.Stdio.eprintln("oracle-export layout closed ok idx=$ri name=$rname nominals_in_bundle=${prog.nominal_order.len()} union_now=${union_nominals.len()} elapsed=${ms}ms")
+                        std.sys.Stdio.eprintln("oracle-export layout closed ok idx=$i name=$rname nominals_in_bundle=${prog.nominal_order.len()} union_now=${union_nominals.len()} elapsed=${ms}ms")
                     },
                     Result.Err(tag) => {
                         closed_faults += 1u64
                         out.closed_none_count = closed_faults
                         let held_t = fault_tags.get_cloned(tag) ?? 0u64
                         fault_tags.insert(tag.clone(), held_t + 1u64)
-                        std.sys.Stdio.eprintln("oracle-export layout closed FAULT idx=$ri name=$rname fault=$tag")
+                        std.sys.Stdio.eprintln("oracle-export layout closed FAULT idx=$i name=$rname fault=$tag")
                     },
                 }
-                ri += 1u64
             }
-            read.cs.close()
+            cs.close()
             out.bundles_seen = bundles_seen
             out.overlap_hash_faults = overlap_faults
 
@@ -370,8 +411,13 @@ pub fn run_layout_pass(
             out.stop_reason = if closed_faults == 0u64 { "closed_all_roots".clone() } else { "some_roots_failed_close".clone() }
 
             let ms = (std.perf.now_ns() - t0) / 1000000u64
-            std.sys.Stdio.eprintln("oracle-export layout pass done in ${ms}ms: stop=${out.stop_reason} roots_closed=${out.roots_closed} closed_faults=$closed_faults union=${out.union_order_count} rows=${out.rows} omissions=${out.omissions} unlabeled=${out.unlabeled_rows}")
+            std.sys.Stdio.eprintln("oracle-export layout pass done in ${ms}ms: stop=${out.stop_reason} roots_closed=${out.roots_closed} closed_faults=$closed_faults union=${out.union_order_count} rows=${out.rows} omissions=${out.omissions} unlabeled=${out.unlabeled_rows} overlap_pairs=${out.overlap_checked_pairs}")
             return out
         },
     }
+}
+
+priv fn names_at(names: Vec<str>, i: u64) -> str {
+    if i >= names.len() { return "unknown".clone() }
+    names[i].clone()
 }
