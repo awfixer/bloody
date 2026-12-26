@@ -282,8 +282,9 @@ split the chunk, and do not raise the timeout.
   lanes. PR CI reaches them only when `.github/release/**` or the tool scripts
   change, and then it builds every tool, so the fix needs its own validation
   change.
-- Re-enable the paused `ci.yml` `k2-stage2-macos` and
-  `compiler-release.yml` macOS archive lanes if a free/self-hosted macOS
-  runner with sufficient memory (above the standard 7 GB) becomes available.
+- Re-enable the paused `compiler-release.yml` macOS archive lane (`if: false`)
+  once a macOS runner with enough memory (above the standard 7 GB) is chosen; see
+  "Runner configuration" above. `ci.yml` `k2-stage2-macos` already runs on
+  `depot-macos-15`.
 - Remove the pinned-seed bridge, seed download, and oracle exceptions after the
   Phase 4 seed-free Zig bootstrap / bounded oracle window (D11, D17).
