@@ -1,6 +1,6 @@
 # Bloody Migration Roadmap
 
-**Status:** Decisions recorded 2026-12-23 (owner: iResolved / maintainer). Phase 0 is complete. Phase 1 preflight is complete (seed re-host, legacy-name seed bridge with tests, mapping spec and deterministic tooling, pre-rename baseline verification). Phase 1a user-facing rename is complete, including the finish-checklist fixes and the 2026-12-24 scope amendment moving release/install packaging to Phase 1b; validation and the deferred-1b stale-name exception report are in [`migration/PHASE-1A-REPORT.md`](migration/PHASE-1A-REPORT.md). Phase 1b internal / ABI / state cutover is also complete; validation and the final stale-name exception report are in [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md). Phase 1 is complete; Phase 2 is next.
+**Status:** Decisions recorded 2026-12-23 (owner: iResolved / maintainer). Phase 0 is complete. Phase 1 preflight is complete (seed re-host, legacy-name seed bridge with tests, mapping spec and deterministic tooling, pre-rename baseline verification). Phase 1a user-facing rename is complete, including the finish-checklist fixes and the 2026-12-24 scope amendment moving release/install packaging to Phase 1b; validation and the deferred-1b stale-name exception report are in [`migration/PHASE-1A-REPORT.md`](migration/PHASE-1A-REPORT.md). Phase 1b internal / ABI / state cutover is also complete; validation and the final stale-name exception report are in [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md). Phase 1 rename is complete; Phase 1 validation closes with C1–C6; Phase 2 is in progress.
 
 **Archive of removed pre-migration guidelines:** [`OLD_GUIDELINES.md`](OLD_GUIDELINES.md)
 
@@ -224,7 +224,7 @@ Detailed plan, including the Phase 1 closeout items that block G2: [`migration/P
 | W0 freeze rule and this tracking table | Done | [`migration/PHASE-2-PLAN.md`](migration/PHASE-2-PLAN.md) section 5 |
 | W2 toolchain pin | Done; `zig-toolchain` green in `stage0.yml` | `build.zig`, `bootstrap/zig-toolchain.json`, `bootstrap/TRUST.md` |
 | W3 end-to-end spike | Done; `spike` green in run `ps_059flj1750` | [`migration/PHASE-2-SPIKE.md`](migration/PHASE-2-SPIKE.md), `bootstrap/spike/` |
-| C8 `bdc-final` built twice from one commit, byte-identical | Done (run `wqt2sp6bfh`) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |
+| C8 `bdc-final` built twice from one commit, byte-identical | Done (branch run `wqt2sp6bfh` and `main` run `89ldhb634t`, byte-identical) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |
 | C6 `blood` residue classified; `audit 1b` enforces it | Done (enforced by `migration-audit`; the three test fixes passed in run `wgf85lpdg4`, compiler-tests `tm9phqc776`) | [`migration/PHASE-1-RESIDUE.md`](migration/PHASE-1-RESIDUE.md) |
 | C5 variant rename and its hash and cache check | Done (renamed in `3f1691dd`; check in [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md)) | plan section 2 |
 | C2 tool releases through the bridge | Done (Depot `xgmmdj7sd4`; GitHub `51921096110`) | [`migration/PHASE-1B-REPORT.md`](migration/PHASE-1B-REPORT.md) |

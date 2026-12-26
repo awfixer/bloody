@@ -154,7 +154,7 @@ Commands run from repository root unless noted:
 - `ROADMAP.md` — migration plan describes old and new names.
 - `OLD_GUIDELINES.md` — archived pre-migration guidelines.
 - `LICENSE`, `UNICODE-LICENSE.txt` — legal text / original copyright notice.
-- `README.md` — deliberately credits the old `blood` base/repo.
+- `README.md` — top-level project README listed in `isHistoricalOrMeta` with `ROADMAP.md` and `OLD_GUIDELINES.md` (currently contains 0 whole-word retired-name tokens and links `ROADMAP.md`).
 - `migration/**` — mapping spec, migration tooling, and reports contain old
   tokens by definition.
 - `tools/stage-bootstrap-ws.sh`, `tools/stage-bootstrap-ws-test.sh` — seed
