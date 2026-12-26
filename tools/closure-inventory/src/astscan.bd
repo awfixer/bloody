@@ -57,7 +57,7 @@ pub fn pat_kind_names() -> Vec<str> {
     v
 }
 
-pub fn item_kind_index(k: SurfaceItemKind) -> u64 {
+pub fn item_kind_index(k: bloody.SurfaceItemKind) -> u64 {
     match k {
         bloody.SurfaceItemKind.Fn { .. } => 0u64,
         bloody.SurfaceItemKind.Struct { .. } => 1u64,
@@ -76,7 +76,7 @@ pub fn item_kind_index(k: SurfaceItemKind) -> u64 {
         bloody.SurfaceItemKind.Cleanup { .. } => 14u64,
     }
 }
-pub fn expr_kind_index(k: SurfaceExprKind) -> u64 {
+pub fn expr_kind_index(k: bloody.SurfaceExprKind) -> u64 {
     match k {
         bloody.SurfaceExprKind.Lit { .. } => 0u64,
         bloody.SurfaceExprKind.Format { .. } => 1u64,
@@ -135,7 +135,7 @@ pub fn expr_kind_index(k: SurfaceExprKind) -> u64 {
         bloody.SurfaceExprKind.Move { .. } => 54u64,
     }
 }
-pub fn type_kind_index(k: SurfaceTypeKind) -> u64 {
+pub fn type_kind_index(k: bloody.SurfaceTypeKind) -> u64 {
     match k {
         bloody.SurfaceTypeKind.Unit => 0u64,
         bloody.SurfaceTypeKind.Path { .. } => 1u64,
@@ -151,7 +151,7 @@ pub fn type_kind_index(k: SurfaceTypeKind) -> u64 {
         bloody.SurfaceTypeKind.Any { .. } => 11u64,
     }
 }
-pub fn pat_kind_index(k: SurfacePatKind) -> u64 {
+pub fn pat_kind_index(k: bloody.SurfacePatKind) -> u64 {
     match k {
         bloody.SurfacePatKind.Wildcard => 0u64,
         bloody.SurfacePatKind.Name { .. } => 1u64,
@@ -310,10 +310,6 @@ priv fn scan_attrs(
             m.attr_export += 1
         } else if a.path == "c_fn" {
             m.attr_c_fn += 1
-        } else if a.path == "c_symbol" {
-            m.attr_c_symbol += 1
-        } else if a.path == "indirect" {
-            m.attr_indirect += 1
         } else if a.path == "objc" || a.path == "objc_super" || a.path == "objc_class" {
             m.attr_objc_family += 1
         } else if a.path == "ptr" {
@@ -543,8 +539,14 @@ priv fn scan_one_item(
             if sym.ptr_params != 0u64 { m.extern_ptr_mask_ops += 1 }
             match bloody.ffi_binding(sym.name) {
                 bloody.FfiBinding.Plain => { m.ffi_plain_ops += 1 }
-                bloody.FfiBinding.Indirect => { m.ffi_indirect_ops += 1 }
-                bloody.FfiBinding.Address => { m.ffi_c_symbol_ops += 1 }
+                bloody.FfiBinding.Indirect => {
+                    m.ffi_indirect_ops += 1
+                    m.attr_indirect += 1
+                }
+                bloody.FfiBinding.Address => {
+                    m.ffi_c_symbol_ops += 1
+                    m.attr_c_symbol += 1
+                }
                 bloody.FfiBinding.ObjcMsg => { m.ffi_objc_ops += 1 }
                 bloody.FfiBinding.ObjcSuper => { m.ffi_objc_ops += 1 }
                 bloody.FfiBinding.ObjcClass => { m.ffi_objc_ops += 1 }
@@ -769,4 +771,57 @@ pub fn ffi_sorted_pairs(fc: FfiCounts) -> Vec<(str, u64)> {
     ]
     rows.sort_by(|a: (str, u64), b: (str, u64)| -> std.Ordering { a.0.cmp(b.0) })
     rows
+}
+
+pub fn canonical_derive_family(written: str) -> str {
+    if written == "Copy" || written == "std.Copy" { return "Copy" }
+    if written == "Eq" || written == "std.Eq" { return "std.Eq" }
+    if written == "bind.Pack" { return "bind.Pack" }
+    if written == "Show" || written == "std.Show" { return "std.Show" }
+    if written == "Hash" || written == "std.Hash" { return "std.Hash" }
+    if written == "std.Json" { return "std.Json" }
+    if written == "Ord" || written == "std.Ord" { return "std.Ord" }
+    if written == "syntax.Canon" { return "syntax.Canon" }
+    if written == "bloody.Name" { return "bloody.Name" }
+    if written == "compiler.BirIds" || written == "BirIds" { return "compiler.BirIds" }
+    if written == "bloody.codec.WireOrdinal" || written == "WireOrdinal" { return "bloody.codec.WireOrdinal" }
+    if written == "MapIds" { return "bloody.cfg.MapIds" }
+    if written == "bloody.Tokens" { return "bloody.Tokens" }
+    if written == "bloody.codec.WireValues" || written == "WireValues" { return "bloody.codec.WireValues" }
+    if written == "std.BitFlags" { return "std.BitFlags" }
+    if written == "Reflect" { return "bloody.eval.Reflect" }
+    if written == "std.Variants" { return "std.Variants" }
+    if written == "std.arena.Ordinal" { return "std.arena.Ordinal" }
+    if written == "Default" || written == "std.Default" { return "std.Default" }
+    if written == "MetaCatalog" { return "bloody.eval.MetaCatalog" }
+    if written == "bloody.VariantName" { return "bloody.VariantName" }
+    if written == "std.EnumTag" { return "std.EnumTag" }
+    if written == "std.Name" { return "std.Name" }
+    if written == "std.SoA" { return "std.SoA" }
+    written.clone()
+}
+
+pub fn build_canonical_families(fams: Vec<FamilyCount>) -> Vec<CanonicalFamilyCount> {
+    let out: Vec<CanonicalFamilyCount> = Vec.new()
+    for f in fams {
+        let cf = canonical_derive_family(f.name)
+        let found = out.len()
+        let i: u64 = 0
+        while i < out.len() {
+            if out[i].family == cf {
+                found = i
+                break
+            }
+            i += 1
+        }
+        if found == out.len() {
+            out.push(CanonicalFamilyCount { family: cf.clone(), attr_arg_count: 0, stub_count: 0, total: 0 })
+            found = out.len() - 1u64
+        }
+        out[found].attr_arg_count += f.arg_count
+        out[found].stub_count += f.stub_count
+        out[found].total = out[found].attr_arg_count + out[found].stub_count
+    }
+    out.sort_by(|a: CanonicalFamilyCount, b: CanonicalFamilyCount| -> std.Ordering { b.total.cmp(a.total).then(a.family.cmp(b.family)) })
+    out
 }

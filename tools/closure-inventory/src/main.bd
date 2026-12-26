@@ -79,9 +79,11 @@ priv fn process_one_file(
 }
 
 priv fn render_derive_tsv(fams: Vec<FamilyCount>) -> str {
-    let out = "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\n".clone()
+    let out = "family\tattr_arg_count\tstub_count\ttotal\tattr_files\tlast_segment\tcanonical_family\n".clone()
     for f in fams {
-        out.push("${f.name}\t${f.arg_count}\t${f.stub_count}\t${f.arg_count + f.stub_count}\t${f.attr_files}\t${last_segment_of(f.name)}\n")
+        let ls = last_segment_of(f.name)
+        let cf = canonical_derive_family(f.name)
+        out.push("${f.name}\t${f.arg_count}\t${f.stub_count}\t${f.arg_count + f.stub_count}\t${f.attr_files}\t${ls}\t${cf}\n")
     }
     out
 }
@@ -186,6 +188,8 @@ priv fn run_inventory(checkout_root: str, out_dir: str) -> u8 needs { std.sys.Fs
     let type_arena_sum: u64 = 0
     let pat_arena_sum: u64 = 0
     let attr_nodes_sum: u64 = 0
+    let attr_csym_sum: u64 = 0
+    let attr_ind_sum: u64 = 0
     for r in rows {
         derive_args_sum += r.m.derive_args
         intr_decl_sum += r.m.intrinsic_decls
@@ -197,6 +201,8 @@ priv fn run_inventory(checkout_root: str, out_dir: str) -> u8 needs { std.sys.Fs
         type_arena_sum += r.m.type_arena_nodes
         pat_arena_sum += r.m.pat_arena_nodes
         attr_nodes_sum += r.m.attr_nodes
+        attr_csym_sum += r.m.attr_c_symbol
+        attr_ind_sum += r.m.attr_indirect
     }
     let fams_arg_sum: u64 = 0
     for f in tables.fams { fams_arg_sum += f.arg_count }
@@ -216,10 +222,28 @@ priv fn run_inventory(checkout_root: str, out_dir: str) -> u8 needs { std.sys.Fs
         std.sys.Stdio.eprintln("cross-check failed: ${kind_sum_errs} files failed item-kind arena sum")
     }
 
+    let canon_rows = build_canonical_families(tables.fams)
+    let canon_arg_sum: u64 = 0
+    let canon_stub_sum: u64 = 0
+    for c in canon_rows {
+        canon_arg_sum += c.attr_arg_count
+        canon_stub_sum += c.stub_count
+    }
+    let canon_stub_decl_sum: u64 = 0
+    for r in rows { canon_stub_decl_sum += r.m.derived_impl_items }
+    if canon_arg_sum != fams_arg_sum || canon_stub_sum != canon_stub_decl_sum {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: canonical derive family sums differ from raw derive arg/stub sums")
+    }
+
     let fc = compute_ffi_counts(rows)
     if fc.plain + fc.indirect + fc.c_symbol + fc.objc != fc.extern_ops_total {
         crosscheck_errors += 1
         std.sys.Stdio.eprintln("cross-check failed: ffi-kinds prefix buckets != extern_ops sum")
+    }
+    if attr_csym_sum != fc.c_symbol || attr_ind_sum != fc.indirect {
+        crosscheck_errors += 1
+        std.sys.Stdio.eprintln("cross-check failed: attr_c_symbol/attr_indirect sums differ from ffi c_symbol/indirect counts")
     }
     if fc.shareable_extern_services + fc.nonshareable_extern_services != fc.extern_services_total {
         crosscheck_errors += 1
