@@ -50,7 +50,7 @@ Decisions recorded 2026-12-23; owner: iResolved / maintainer.
 | D14 | Should Phase 2 require an end-to-end spike before approving the architecture? | **Yes: tiny spike.** Before G2 approval, prove a timeboxed slice from source → lowering → codegen → link producing a hello-world executable, and record backend/runtime findings. |
 | D15 | How should the Zig 0.17.1 toolchain be pinned and the trusted base documented? | **Checksum-pinned Zig + documented TCB.** Pin Zig 0.17.1 per platform with SHA-256 (like `seed.json`), document the trusted base as Zig plus its bundled Clang/lld/libc (and host libc where required), and keep a documented Zig upgrade checklist. |
 | D16 | Stage-0 lifecycle and storage? | **Source + built binary in repo; maintained as language and Zig move.** Store stage-0 Zig source in the repository along with a built `bdc0` binary. Expect to update/rewrite stage-0 and its bootstrap dialect deliberately as the language and Zig move, with versioned specs, update gates, and recorded ownership; define stored-binary provenance, checksum, and rebuild verification in Phase 2. |
-| D17 | Should the pinned seed be retained as a test-only oracle after cutover? | **Test-only for a bounded window.** Keep a seed download only in a differential/oracle test lane for a bounded window (default: 2 releases after cutover), then remove it; document the endpoint in Phase 4. |
+| D17 | Should the pinned seed be retained as a test-only oracle after cutover? | **Test-only for a bounded window.** Keep a seed download only in a differential/oracle test lane for a bounded window (decided 2026-12-25: 1 release after cutover; the earlier default was 2), then remove it; document the endpoint in Phase 4. |
 | D18 | How should Phase 3 slice gates be made checkable? | **Per-slice criteria in the Phase 2 verification plan.** Phase 2 defines quantitative/checkable exit criteria for every Phase 3 slice (closure parse/check coverage, diff parity, targeted tests, smoke programs); G3 uses them. |
 
 ## Phase 0 — Repository preparation (done)
@@ -185,7 +185,7 @@ packaging:
 
 ## Phase 2 — Zig 0.17.1 bootstrap design
 
-Detailed plan, including the Phase 1 closeout items that block G2: [`migration/PHASE-2-PLAN.md`](migration/PHASE-2-PLAN.md). Freeze rule (W0): from the start of W1 until G2 approval, the bootstrap closure takes no mass renames, formatting sweeps, or reorganisation; C5 and C6 close before W1 starts. Open item O1 (D17 window length, sooner than the two-release default) needs a maintainer decision before cutover.
+Detailed plan, including the Phase 1 closeout items that block G2: [`migration/PHASE-2-PLAN.md`](migration/PHASE-2-PLAN.md). Freeze rule (W0): from the start of W1 until G2 approval, the bootstrap closure takes no mass renames, formatting sweeps, or reorganisation; C5 and C6 close before W1 starts. The D17 seed window is one release after cutover (decided 2026-12-25). The stage-0 backend (plan section 9, R1) is open.
 
 1. **Confirm architecture (D7, D16)**
    - Zig stage-0 `bdc0` implements the bootstrap dialect and compiles the Bloody self-hosted compiler closure; `bdc0` builds `bdc1`, and `bdc1` builds `bdc2` (arbitrary-stage equality). Bloody remains the production compiler.

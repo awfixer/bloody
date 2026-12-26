@@ -459,9 +459,11 @@ This is the only executable Phase 2 product. It is timeboxed.
 
 ### W4. Architecture decision record and backend choice (D7, D12)
 
-- **Backend (Q4, answered):** emit C and compile with `zig cc`, provided the
-  spike confirms it. If the spike shows C cannot carry `asm`, TLS, or the calling
-  conventions the closure needs, the ADR switches to LLVM IR and says why.
+- **Backend (Q4, reopened 2026-12-25).** No backend is chosen. The options and
+  their trade-offs are in section 9, R1. The spike shape depends on R1, so W3's
+  two-backend trial is on hold until R1 is answered. The maintainer's position is
+  that stage-0 is a self-hosted compiler written in Zig, and an LLVM-backed
+  stage-0 is not wanted.
 - **Work:**
   - Write `migration/ADR-0001-stage0.md` (or `docs/adr/`, see Q1). It records:
     - Option A (stage-0 compiler `bdc0`, D7) as the chosen architecture, and why
@@ -558,9 +560,8 @@ are still unbuilt, so that nobody can move the goalposts later.
   - Primary oracle: `bdc-final` built from the same commit in CI (no seed needed).
   - Secondary oracle: none in Phase 2. The pinned `v0.0.21` seed is not used as an
     oracle (Q9, answered: remove the seed as quickly as possible). Phase 3 slices
-    compare against `bdc-final` from the same commit. The seed's removal date
-    depends on the D17 window; D17 sets the default at two releases after cutover,
-    and shortening it is a roadmap change (see section 9, open item O1).
+    compare against `bdc-final` from the same commit. After cutover the seed is
+    kept for one release as a differential oracle, then removed (D17, O1).
   - Known intentional differences are listed in `bootstrap/oracle/DIFFS.md`, one
     row each, with the reason.
 - **Per-slice exit criteria (the table G3 uses):**
@@ -733,21 +734,57 @@ the answer column governs.
 | Q1 | `stage0/` plus `bootstrap/` (default) |
 | Q2 | `bootstrap/bin/`, committed only on stage-0 source change (default; matches D16) |
 | Q3 | No LFS; size budget set in W8 after the spike (default) |
-| Q4 | Emit C via `zig cc`, subject to spike confirmation (W4) |
+| Q4 | **Reopened 2026-12-25.** The emit-C answer is withdrawn pending the backend decision in section 9, R1. |
 | Q5 | Rename variants to `Bloody` before W6, after the layout/cache check (C5) |
 | Q6 | Construct counts from the W1 inventory (default) |
 | Q7 | Scope checkpoints, not calendar days (W3) |
 | Q8 | Production closure first; tests join at slice 9 (default) |
-| Q9 | Remove the seed as quickly as possible; no seed oracle in Phase 2 (W7). Open item O1 |
+| Q9 | Remove the seed as quickly as possible; no seed oracle in Phase 2 (W7). Seed window after cutover: one release (O1, answered) |
+| O1 | One release after cutover. ROADMAP D17 updated to match |
+| O2 | Owner for C1, W1a, and all unassigned packages: iResolved |
+| O3 | Stage equality uses a named semantic fallback for artifacts that C8 shows cannot be byte-identical |
+| O4 | Parser entry points that are not exported are exported in Bloody source (D12) |
+| O5 | Stored `bdc0` size budget decided after the spike |
+| O6 | Audit 1a and 1b run as a new job in `ci.yml` |
+| O7 | C2 uses option 1 (stage the trimmed tool workspace through `tools/stage-bootstrap-ws.sh`) |
+| O8 | W6 pilot chosen after the W1 ranking |
+| O9 | Zig pinned to exactly 0.17.1 |
+| O10 | Spike lives in `bootstrap/spike/` |
 | Q10 | C5 and C6 close before W1 starts (section 6) |
 | Q11 | Oracle exports are a new package, W1a, with an owner |
 | Q12 | Rough effort ranges at G2, no calendar dates |
 
-**Open item O1 (needs a ROADMAP decision, not a plan decision).** Q9 asks for the
-seed to be removed sooner than D17's default two-release window. D17 says the
-window is "bounded," so a shorter window fits D17's wording. The number is still
-a roadmap decision. The plan does not change D17. The maintainer sets the window
-length before cutover, and ROADMAP.md D17 records it.
+**Open item O1 (closed).** One release after cutover. ROADMAP.md D17 is updated
+to match. The earlier default of two releases is superseded.
+
+**R1 (open, blocks W3 and W4). Backend for stage-0 code generation.** Facts first:
+
+- The production compiler already emits LLVM IR and invokes `clang` and
+  `ld.lld` (`compiler/comptime/emit_lib_cache/clang.bd`). The LLVM dependency is
+  pre-existing in the production compiler, not something stage-0 adds.
+- Stage-0 only has to produce `bdc1`. Whatever `bdc1` does for codegen is set by
+  the closure, not by the stage-0 backend choice.
+
+The options:
+
+- **(a) Emit LLVM IR and call Clang.** Reuses the existing lowering. This is an
+  LLVM-backed stage-0. The maintainer does not want that. Withdrawn as a
+  stage-0 backend.
+- **(b) Emit C and compile with `zig cc`.** Zig's bundled Clang generates code.
+  No LLVM in the Zig source, but a C compiler still does codegen, and the
+  stage-0 is a C emitter. Smallest trusted base of the Clang options (D15).
+- **(c) Zig-native x86-64 machine code.** Stage-0 emits machine code itself, with
+  an ELF writer and a linker step in Zig. No LLVM, no C compiler in the codegen
+  path. Largest effort. Inline asm, TLS, and intrinsics map to native code. This
+  is the literal reading of "stage 0 written in Zig."
+
+Also to decide, because it is the other half of the same question:
+
+- **R1b. Does `bdc1` keep calling Clang and `ld.lld`?** If yes, the self-hosted
+  production compiler stays LLVM-backed, and only stage-0 changes. If no, `bdc1`
+  must use the Zig backend too, and the closure changes: `compiler/llvm` and the
+  clang lookup become part of the rewrite. That is a larger project, and it
+  changes the D7 scope. It needs a roadmap decision, not a plan decision.
 
 Original questions and defaults:
 
