@@ -12,6 +12,9 @@ tracking only: Phase 2 does not implement the production backend (plan line 656)
   stage-0 algorithms and existing `compiler/asm` native lowering/encoders/writers),
   R3 exit bars with named owners and CI gates, gap analysis per release-matrix target,
   ledger policy/scope/detectors, and the R4/R10 performance harness specification.
+  Section 8 records maintainer G2 rulings of 2026-12-26: `O-W10-1/2/3/5/6/8` are DECIDED
+  and only `O-W10-4` (sanitizer non-default lane) and `O-W10-7` (auxiliary diagnostic
+  LLVM tools) remain open for R3 review.
 - `LEDGER.tsv` — generated ledger, one row per ledgered file (9 columns). Never
   hand-edit: it is produced verbatim by `ledger_check.zig emit` and byte-compared in CI.
 - `ledger_check.zig` — standalone Zig 0.17.1 micro-tool with pure scanners, closed
@@ -36,8 +39,9 @@ branch `push` (path-scoped to all scanned directories and files plus this direct
    early CI runs — subcommands are identical to `zig run ... -- <subcommand>`),
 4. `check` (the gating step, run on the prebuilt binary): tree ↔ curated table exact set equality, live `anchor`
    presence in comment-stripped code, field hygiene and retired-name guard,
-   `perf-harness.tsv` ↔ `DESIGN.md` consistency, and byte-for-byte equality of committed
-   `LEDGER.tsv` with fresh `emit` output.
+   `perf-harness.tsv` ↔ `DESIGN.md` consistency, verbatim presence of all 14 `EXIT_CODES`
+   canonical exit texts in `DESIGN.md` (`exit_texts=14` in `OK` output), and byte-for-byte
+   equality of committed `LEDGER.tsv` with fresh `emit` output.
 
 To regenerate after an intentional backend/LLVM change: push your source change, download
 `LEDGER.generated.tsv` from the `backend-ledger-output` artifact (or run `emit` in an
