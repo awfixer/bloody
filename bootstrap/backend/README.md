@@ -30,7 +30,7 @@ branch `push` (path-scoped to all scanned directories and files plus this direct
 
 1. `zig fmt --check` on both `.zig` files,
 2. `zig test bootstrap/backend/ledger_check.zig`,
-3. a single `zig build-exe` of `ledger_check.zig` into `$RUNNER_TEMP/ledger-check` followed by
+3. a single `zig build-exe -O ReleaseSafe` of `ledger_check.zig` into `$RUNNER_TEMP/ledger-check` (single-pass first-byte bitmask scanner runs each subcommand in ~1.3 s) followed by
    `emit` and `stats` subcommands (outputs uploaded as `backend-ledger-output` artifact even
    on failure; building once avoids three separate ~64 s cold `zig run` compilations seen in
    early CI runs — subcommands are identical to `zig run ... -- <subcommand>`),
