@@ -264,7 +264,7 @@ const VerifyResult = struct {
     sorted_detected: []FileInput,
 };
 
-const PerfError = error{
+const PerfError = Allocator.Error || error{
     PerfBadHeader,
     PerfBadLine,
     PerfMissingKey,
