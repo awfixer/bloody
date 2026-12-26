@@ -118,10 +118,9 @@ pass it through to `run` to record the matching metadata).
 
 ## CI workflows
 
-- `.depot/workflows/crypto-binsec.yml` — builds the driver in a disposable workspace against the checkout's `std` with the pinned Linux seed; runs on path-filtered `push` to `main` (see the workflow for the full filter), on `pull_request` touching
-  `std/crypto/**`, `std/bits.bd`, `std/bytes.bd`, `std/hash.bd`, `std/mem.bd`, `std/cli/**`, `pkg/tls/**`, `tools/binsec/**`, or the workflow itself, and on manual
-  `workflow_dispatch` (optional `target` and `bdc_lto`).
-- `.github/workflows/compiler-release.yml` — shards the `BINSEC/Rel` gate across 6 parallel
+- `.depot/workflows/crypto-binsec.yml` — a `build` job makes the stage-1 compiler from this commit's sources with the pinned Linux seed, runs the `tools/binsec` unit tests once, and builds `bdc-binsec` and the harness. Six `checkct-shard` jobs (`--shard K/6`) run them in Docker, and the `checkct` aggregator checks every shard summary, the four negative controls on every shard, and the disjoint cover of `targets.tsv`.
+  It runs on path-filtered `pull_request` (non-draft, same repository; the list is in the workflow and includes the Linux compiler-release paths and the stage-1 inputs), on path-filtered `push` to `main`, and on `workflow_dispatch` (optional `target` and `bdc_lto`). On pull requests it tests a stage-1 compiler built from the commit, not the shipping archive that the release gate tests.
+- `.github/workflows/compiler-release.yml` — `workflow_dispatch` only, never on pull requests: shards the `BINSEC/Rel` gate across 6 parallel
   `crypto-binsec-shard` jobs (`--shard K/6`, overlapping `docker pull` with the harness build)
   after `build` using the newly built, digest-verified shipping Linux `bdc` compiler, then runs
   the `crypto-binsec` aggregator to verify every target in `targets.tsv` passed disjointly (with
